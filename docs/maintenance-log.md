@@ -203,3 +203,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 将教程中的探针片段放入 Deployment，用 kubeconform 0.8.0 和 Kubernetes 1.35.0 严格 Schema 校验通过。把数字端口换成字符串的对照被拒绝。实际 RPC 联调在本机完成，状态变化通过命令触发。Kubernetes 流量摘除和容器重启留给目标部署环境验证。首页、组件目录、网络编程与发布手册、学习路线均补上入口。[运行教程](../labs/grpc-health-probe/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/23204f600564fcd46c605601d2d8623656ec34cc)
 
 从 GitHub 干净检出 `4a20555` 后，以 OpenJDK 17.0.16 构建，用 OpenJDK 17.0.16 和 Amazon Corretto 21.0.5 分别复跑，全部通过。相邻 gRPC 截止时间实验的 1 项回归测试也通过。另用同一个 Java 进程持续运行 21 分 28.8 秒，执行 37 次状态切换和 111 次本地探测。就绪和空名称检查随状态变化，存活检查始终通过。测试进程退出后确认端口已释放。
+
+## 2026-11-30 · Core NATS 库存请求应答
+
+从 `e7347e5` 同步并检查首页、组件目录、既有实验和近期提交。现有 NATS 实例覆盖 JetStream 消费重投与 KV 版本更新，近期 gRPC 已补调用健康检查。RabbitMQ 仍可补死信路由场景，仓库已有 Artemis 死信案例作为同类参考。本轮选择此前缺少的 Core NATS 在线请求应答，解决结算方怎样区分库存实例全离线和请求已送达但未应答。[官方请求应答示例](https://examples.nats.io/examples/messaging/request-reply/go) · [队列组](https://docs.nats.io/learn/core-nats/queue-groups/) · [RabbitMQ 死信交换机](https://www.rabbitmq.com/docs/dlx)
+
+在 macOS 26.5 ARM64、Go 1.24.2 和 nats.go 1.47.0 上联调。通过 SHA-256 校验的 NATS Server 2.15.3 发行包摘要为 `a7e25e32247024449e32dcb7129ff416dca3a2cd569fe3c205603ecf8fe5f810`。以单独进程运行 `nats-server -a 127.0.0.1 -p -1 --ports_file_dir /path/to/temp`，从端口文件读取实际地址。使用三个独立连接，运行 `(cd labs/nats-core-request-reply && go run -mod=readonly . -url nats://127.0.0.1:<port>)`。同组两实例实际只有一个收到每条查询，`SKU-42` 返回库存 7。首次应答方退出订阅后另一实例仍返回 7。两个订阅均退出时报 `ErrNoResponders`，订阅确认收到 SKU 及应答地址却保持沉默时，调用方按 600 毫秒预算得到 `ErrTimeout`。
+
+`go vet -mod=readonly ./...` 和 `go run -race -mod=readonly . -url nats://127.0.0.1:<port>` 均通过。相邻 JetStream KV 实验也复跑成功，旧 revision 被拒绝，重读后得到最终计数 15。验证范围为单 Broker、Core NATS 在线投递和 Go 客户端错误分类。首页、组件目录、消息手册和学习路线均已加入入口。[运行教程](../labs/nats-core-request-reply/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb2fa041d3528453451fd24732ad8b42a1948208)
