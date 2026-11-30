@@ -239,3 +239,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 临时副本移除 `@Version` 和拦截器后，旧表单更新了 1 行，商品名称被覆盖回旧值，断言按预期失败。只移除拦截器时，第一次更新报原版本参数缺失。
 
 相邻 MyBatis 库存扣减用例复跑通过。仓库根项目验证有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。新增实验用一个 Spring Boot 应用和 H2 中的一条商品记录验证持久层行为。首页、组件目录、数据库分册和学习路线均已加入入口。[运行教程](../labs/mybatis-plus-optimistic-lock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b75abd08388610c118d0fc74fe8d297092a6174b)
+
+## 2026-11-30 · MyBatis-Plus 多租户订单与雪花 ID
+
+从 `c346df9` 检查首页、组件手册、实验和近期提交。现有 MyBatis-Plus 示例只覆盖商品版本控制。本轮按指定内容，把同表租户隔离与应用生成订单主键放入一个实验，让同一次新增同时验证租户归属与主键回填。[多租户文档](https://baomidou.com/plugins/tenant/) · [官方租户样例](https://github.com/baomidou/mybatis-plus-samples/tree/master/mybatis-plus-sample-tenant) · [主键注解](https://baomidou.com/reference/annotation/#tableid)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`。Spring Boot 4.2.0、MyBatis-Plus 3.5.18.1、JSQLParser 5.4 和 H2 2.5.252 联调，两项测试通过。新增两笔订单时，分别对租户 101 和 202 自动生成不同的 `Long` ID，JDBC 复核数据库主键及租户归属。租户列表各返回一条，跨租户按 ID 查询为 0 条，更新与删除各影响 0 行，同租户更新影响 1 行。缺少上下文的查询被拒绝，异常后恢复外层上下文，退出外层后清理。
+
+另以 `worker-id=9`、`datacenter-id=4` 进行单实例复跑，两项测试通过，两个订单主键的节点位均为 `(9, 4)`。既有 MyBatis-Plus 乐观锁用例通过。仓库根项目回归有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。首页、组件目录、数据库分册、乐观锁教程和学习路线均已加入入口。[运行教程](../labs/mybatis-plus-tenant-id/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a0f906b46e5bd3535efcdbba8cb32bd028fc280)
