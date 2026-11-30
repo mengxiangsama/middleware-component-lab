@@ -49,6 +49,7 @@
 | CSV 导入接口临时失败时怎样重投和归档 | [Camel File + HTTP](labs/camel-file-http-import/README.md)，运行 `./mvnw -B -f labs/camel-file-http-import/pom.xml clean verify` 验证重投及成功后的文件移动。 |
 | 怎样把完整的对账 CSV 交给合作方读取 | [Apache MINA SSHD + SFTP](labs/sftp-staged-upload/README.md)，运行 `./mvnw -B -ntp -f labs/sftp-staged-upload/pom.xml test` 核对主机密钥、临时文件和最终内容。 |
 | 两个请求同时购买最后一件商品怎样防止超卖 | [MyBatis + H2 条件更新](labs/mybatis-stock-update/README.md)，运行 `./mvnw -B -f labs/mybatis-stock-update/pom.xml clean verify` 核对成功次数和最终余量。 |
+| 两个运营编辑同一个商品怎样防止旧表单覆盖新修改 | [MyBatis-Plus + Spring Boot 4 乐观锁](labs/mybatis-plus-optimistic-lock/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-optimistic-lock/pom.xml clean verify`，核对受影响行数、版本和最终商品内容。 |
 | 多个 Spring 应用副本怎样避免同时跑同一份日报 | [Spring Scheduling + ShedLock + JDBC](labs/shedlock-jdbc/README.md)，运行 `./mvnw -B -f labs/shedlock-jdbc/pom.xml clean test` 核对持锁时跳过和释放后的执行。 |
 | 应用重启后怎样补跑错过的门店对账 | [Spring Boot + Quartz JDBC](labs/quartz-jdbc/README.md)，核对原触发器、misfire 和补跑记录。 |
 | 定时任务重启后怎样从下一批接着跑 | [Quartz JDBC 作业进度](labs/quartz-jdbc/README.md#重启后继续处理下一批)，运行 `./mvnw -B -f labs/quartz-jdbc/pom.xml -Dtest=QuartzJobCheckpointTest test` 验证游标恢复。 |
@@ -241,7 +242,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
 | 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
 | 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、ElasticJob、DolphinScheduler |
-| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、MyBatis、H2、SQLite、MySQL InnoDB、PostgreSQL |
+| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、MyBatis、MyBatis-Plus、H2、SQLite、MySQL InnoDB、PostgreSQL |
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、Kafka Connect、Apicurio Registry |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
 | 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Spring Cloud Gateway |

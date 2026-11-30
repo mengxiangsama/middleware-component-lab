@@ -14,6 +14,12 @@ MyBatis 将 Java 接口方法映射到 SQL。通过 XML 或注解配置语句，
 
 运行 [MyBatis + H2 库存条件扣减](../../labs/mybatis-stock-update/README.md)，核对两次并发更新的影响行数和最终库存。
 
+## MyBatis-Plus
+
+MyBatis-Plus 在 MyBatis 上提供 `BaseMapper<T>`、条件构造器与插件。Spring Boot 4 项目通过 `mybatis-plus-spring-boot4-starter` 接入数据源和 Mapper。实体映射到表后，Mapper 自带常见的新增、按主键查询、更新和删除。[Maven 接入](https://baomidou.com/getting-started/install/) · [持久层接口](https://baomidou.com/guides/data-interface/)
+
+两个运营同时编辑一个商品时，用 `@Version` 和乐观锁插件让 `updateById` 带上读取时的版本。先保存的人更新数据和版本，旧版本提交的影响行数为 0，调用方可以据此提示刷新并确认修改。[MyBatis-Plus + Spring Boot 4 实测](../../labs/mybatis-plus-optimistic-lock/README.md) · [乐观锁插件](https://baomidou.com/plugins/optimistic-locker/)
+
 ## H2
 
 H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重新打开连接后保留数据时，用 `jdbc:h2:file:...` 指向本地文件。业务表与框架元数据表可以放在同一个数据库，由同一个事务提交。[H2 数据库 URL](https://h2database.com/html/features.html#database_url)
