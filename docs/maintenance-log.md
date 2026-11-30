@@ -221,3 +221,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 首页、组件目录、搜索分册和学习路线均已加入入口。[运行教程](../labs/lucene-nrt-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/26ebf7718dd0d6adb3831785074a894fa228b0ae)
 
 从 GitHub 干净检出 `98bc7a0` 后，分别在 OpenJDK 17.0.16 和 Amazon Corretto 21.0.5 上重新构建和运行，均通过。对临时副本分别省略刷新和第二次提交时，测试各自在新搜索器和新目录读者处读到旧值 7，并按预期失败。另用同一进程与写入端持续运行 14 分 35.3 秒，完成 30 轮刷新与提交对照。每轮只命中一个 SKU，整个过程中最早持有的搜索器始终读到 7。
+
+## 2026-11-30 · PostgreSQL LISTEN/NOTIFY 唤醒发货工作者
+
+从 `4bfa1da` 盘点首页、组件目录、现有实验和近期提交。PostgreSQL 已有逻辑复制与 Debezium 事务 Outbox 实验，数据库连接与 JDBC 分册还缺少同一数据库内的事务通知。对照过 RabbitMQ 死信路由候选，该方向需要单独联调 Broker，仓库已有 Artemis 死信案例。本轮选择可在本机直接验证的 PostgreSQL + JDBC，解决提交后及时唤醒发货工作者，以及监听晚接入时从表里找回待办的问题。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 上游通知测试](https://github.com/pgjdbc/pgjdbc/blob/REL42.7.14/pgjdbc/src/test/java/org/postgresql/test/jdbc2/NotifyTest.java) · [RabbitMQ 死信交换机](https://www.rabbitmq.com/docs/dlx)
+
+在 macOS 26.5 ARM64 和 OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/postgres-listen-notify/pom.xml clean verify`，由 PostgreSQL 17.12 本地进程和 pgJDBC 42.7.14 联调，1 项测试通过。监听在注册事务提交后才生效。待办 101 提交前查不到且没有通知，提交后收到 101 并按 ID 查到 `PENDING`。待办 102 回滚后查表只见 101，原监听连接的下一条通知是随后提交的 103。晚加入的连接补扫到 101，收到的第一条通知也是 103，并能按 ID 查到这条新待办。
+
+相邻 Lucene 库存刷新实验复跑通过。根项目 `./mvnw -B -ntp verify` 有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。验证范围为单个 PostgreSQL 实例内的事务、在线通知和启动补扫。首页、组件目录、数据库分册和学习路线均已加入运行入口。[运行教程](../labs/postgres-listen-notify/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6ed365e79a50bb43ff0b8efdef33f1484e42447b)
