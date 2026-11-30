@@ -76,6 +76,7 @@
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
 | [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务与 WAL。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md)。 |
 | [MySQL InnoDB](database-connectivity.md#mysql-innodb) | 行级锁、锁定读与事务。**联调实测** · [搭配 JDBC 领取发货任务](../../labs/mysql-skip-locked/README.md)。 |
+| [PostgreSQL](database-connectivity.md#postgresql) | 事务通知、独立监听连接与待办补扫。**联调实测** · [搭配 JDBC 唤醒发货工作者](../../labs/postgres-listen-notify/README.md)。 |
 
 ## 数据同步与处理
 

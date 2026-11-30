@@ -31,3 +31,9 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKED` 让多个事务领取各自可见的可用行，在同一事务更新状态。调用方需要用合适的索引限制扫描范围，并处理事务失败后的重试与领取后的业务恢复。[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)
 
 运行 [MySQL + JDBC 发货任务领取实验](../../labs/mysql-skip-locked/README.md)，核对 A 持锁、B 领取另一行，以及 A 回滚后 C 接手。需要复制数据时另见 [MySQL Replication](data-pipelines.md#mysql-replication)。
+
+## PostgreSQL
+
+PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库中已用 `LISTEN` 注册的会话。Java 工作者可用独立的 pgJDBC 连接等待通知，收到待办 ID 后查业务表。启动和重新连接时先注册监听并提交，再查询待办表，以找回监听空窗期产生的记录。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 通知示例](https://jdbc.postgresql.org/documentation/server-prepare/#listen--notify)
+
+运行 [PostgreSQL + JDBC 发货待办实验](../../labs/postgres-listen-notify/README.md)，核对提交后可读、回滚无记录和晚接入补扫。需要让独立下游按位点消费业务事件时，另见 [PostgreSQL 事务 Outbox + Debezium](../../labs/debezium-postgres-outbox/README.md)。
