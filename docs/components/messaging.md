@@ -1,6 +1,6 @@
 # 消息队列与事件流
 
-本页收录消息队列与事件流组件的典型用法、接入步骤和投递边界。仓库附 RabbitMQ、ActiveMQ Artemis、RocketMQ、Kafka 和 NATS JetStream 的可运行实验。
+本页收录消息队列与事件流组件的典型用法、接入步骤和投递边界。仓库附 RabbitMQ、ActiveMQ Artemis、RocketMQ、Kafka、Core NATS 和 NATS JetStream 的可运行实验。
 
 ## RabbitMQ
 
@@ -185,7 +185,15 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 消费者数量需要随故障或扩缩容变化时，可以用 `AUTO_SPLIT` 让 Broker 管理键的分配。运行 [消费者掉线接手](../../labs/pulsar-key-shared/README.md#auto_split-消费者接手)，核对 A 未确认就退出时 B 收到同一 Message ID，以及其确认后的同键下一条消息。处理写入时按业务事件 ID 去重。
 
+## Core NATS
+
+Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含一个应答地址，处理方可以将结果发到该地址。同一队列组让多个在线实例分担请求。调用端设定等待预算，并根据 `ErrNoResponders` 或 `ErrTimeout` 记录不同的故障信号。[请求应答](https://docs.nats.io/learn/core-nats/request-reply/) · [队列组](https://docs.nats.io/learn/core-nats/queue-groups/)
+
+运行 [Core NATS + Go 库存查询](../../labs/nats-core-request-reply/README.md)，核对队列组实际投递、退出订阅后的接手、无订阅和有订阅但无应答。需要保存消息、在恢复后继续消费时，可使用 [NATS JetStream](#nats-jetstream)。
+
 ## NATS JetStream
+
+在线库存查询可用 [Core NATS 的请求应答](#core-nats)。需要保存订单事件或跟踪消费进度时，可用 JetStream 的 Stream 和 Consumer。
 
 - **适用与代价**｜适合已有 NATS Subject 路由、还需要持久化消息和按需重放的服务。Stream 接收匹配 Subject 的消息，具有状态的 Consumer 保存消费进度。不同业务使用各自的 Consumer，处理相同任务的一组 worker 可共享 durable pull consumer。需要给 Stream 设置保留、存储与复制边界。 [JetStream 概念](https://docs.nats.io/concepts/jetstream) · [Pull Consumer](https://docs.nats.io/learn/jetstream/pull-consumers)
 - **接入用法**｜启用 JetStream，创建匹配 `orders.*` 的 Stream，用 JetStream 客户端向 `orders.paid` 发布并检查 PubAck。创建持久 pull consumer，按需拉取，成功显式 ACK，短暂失败可 NAK 并延迟重投。回放时创建有指定起点的 consumer，并确认保留策略仍包含所需记录。 [第一个 Stream](https://docs.nats.io/learn/jetstream/your-first-stream) · [Pull Consumer](https://docs.nats.io/learn/jetstream/pull-consumers)
