@@ -247,3 +247,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`。Spring Boot 4.2.0、MyBatis-Plus 3.5.18.1、JSQLParser 5.4 和 H2 2.5.252 联调，两项测试通过。新增两笔订单时，分别对租户 101 和 202 自动生成不同的 `Long` ID，JDBC 复核数据库主键及租户归属。租户列表各返回一条，跨租户按 ID 查询为 0 条，更新与删除各影响 0 行，同租户更新影响 1 行。缺少上下文的查询被拒绝，异常后恢复外层上下文，退出外层后清理。
 
 另以 `worker-id=9`、`datacenter-id=4` 进行单实例复跑，两项测试通过，两个订单主键的节点位均为 `(9, 4)`。既有 MyBatis-Plus 乐观锁用例通过。仓库根项目回归有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。首页、组件目录、数据库分册、乐观锁教程和学习路线均已加入入口。[运行教程](../labs/mybatis-plus-tenant-id/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a0f906b46e5bd3535efcdbba8cb32bd028fc280)
+
+## 2026-11-30 · Apache Seata AT 订单与库存两库事务
+
+从 `a55d799` 盘点首页、组件手册、实验和近期提交。RocketMQ 已有订单延时检查与事务消息的运行教程，Seata 分册已有模式概览和接入步骤。本轮选择补 Seata AT 的两库联调，展示订单与库存完成本地写入后，怎样依据全局结果保留或撤销变更。首页及组件目录同时补上既有延时消息的直接入口。[RocketMQ 延时与定时消息](components/messaging.md#订单定时消息) · [RocketMQ 事务消息](components/messaging.md#订单事务消息) · [Seata AT 官方示例](https://github.com/apache/incubator-seata-samples/tree/master/at-sample)
+
+在 macOS 26.5 ARM64 使用 Apache Seata 2.6.0 官方二进制包。SHA-512 校验通过，摘要为 `8240366802761c7263186497f79334172613d1b5adc63b9b8bea69f6d7d73fdf8e4df9ec14cde57de517f3e4dd6e248171d25696cf6391f5094c91e2fe7c0752`。以 OpenJDK 25 启动文件存储模式协调器，JDBC 客户端以 OpenJDK 17.0.16 和 25 分别执行 `./mvnw -B -ntp -f labs/seata-at-jdbc/pom.xml -Dservice.default.grouplist=127.0.0.1:38091 clean verify`，均通过。[官方二进制包与校验文件](https://seata.apache.org/download/seata-server/)
+
+两个独立的 PostgreSQL 17.12 实例分别登记为订单库和库存库，pgJDBC 为 42.7.14。全局状态 `Committed` 时订单 101 保留，库存 10 → 7。订单 102 的两个本地分支提交后，订单可见、库存为 5、两库各有一条该 XID 的 `undo_log`。主动触发业务异常后，协调器返回 `Rollbacked`，订单 102 撤销、库存恢复为 7、两条日志清理，订单 101 保留。根项目回归有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。实测范围为单协调器、单 Java 客户端、两个 PostgreSQL 数据源。[运行教程](../labs/seata-at-jdbc/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ceea38b9d4d33ecd6d74c084c37361b29d30a115)
