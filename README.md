@@ -61,6 +61,7 @@
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
 | 商品改价后怎样更新多实例缓存 | [Spring Cache + Caffeine](labs/spring-cache-caffeine/README.md) · [Redis 广播失效与并发读价](labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) |
 | 商品价格怎样本地命中并跟踪改价 | [Valkey + Lettuce 客户端缓存](labs/valkey-client-cache/README.md)，核对 RESP3 失效前后的服务端 GET 次数。 |
+| Java 商品索引更新后何时能搜到新的库存数 | [Apache Lucene + Java](labs/lucene-nrt-stock/README.md)，用 JDK 17+ 运行 `./mvnw -B -ntp -f labs/lucene-nrt-stock/pom.xml clean verify` 核对刷新与提交。 |
 | 商品搜索怎样筛出有库存的结果并按价格排序 | [Meilisearch 商品搜索实验](labs/meilisearch-storefront/README.md)，运行 `python3 labs/meilisearch-storefront/verify.py` 核对异步写入、过滤和价格顺序。 |
 | 对账导出翻页时怎样避免被新的订单变更打乱 | [OpenSearch + Python PIT 分页](labs/opensearch-pit-pagination/README.md)，运行 `sh labs/opensearch-pit-pagination/run.sh /path/to/opensearch-3.10.0`，对照快照和最新查询。 |
 | 多个报价服务实例怎样共享供应商调用额度 | [Redisson + Valkey 全局限流](labs/redisson-shared-rate/README.md)，运行 `VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -f labs/redisson-shared-rate/pom.xml clean verify`。 |
@@ -237,7 +238,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | --- | --- |
 | 单体应用的模块边界与事件投递 | [应用模块化](docs/components/application-modularity.md) · Spring Modulith |
 | 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
-| 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
+| 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
 | 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、ElasticJob、DolphinScheduler |
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、Kafka Connect、Apicurio Registry |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |

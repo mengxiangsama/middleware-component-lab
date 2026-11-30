@@ -9,13 +9,19 @@
 - 写入与搜索可见之间隔着 refresh。批量响应按条检查状态，区分可重试故障和映射错误。使用并发控制时要区分 Elasticsearch 的 `if_seq_no` / `if_primary_term` 与外部版本。
 - 验证刷新前后能否搜索到新文档、批量写入部分失败、并发更新版本冲突，以及 PIT 分页期间并发写入对结果的影响。[Mapping](https://www.elastic.co/docs/manage-data/data-store/mapping) · [近实时搜索](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search) · [Bulk API](https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk) · [分页](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
 
+## Apache Lucene
+
+Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜索视图，适合把查询嵌入同一个进程。SKU 用 `StringField` 保存完整标识，用同一个精确词项查询和替换文档。用 `SearcherManager` 管理搜索器引用与刷新，用 `commit()` 建立新的提交点。[SearcherManager](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/search/SearcherManager.html)
+
+运行 [Lucene + Java 库存索引实验](../../labs/lucene-nrt-stock/README.md)，同时对照旧搜索器、刷新后的新搜索器和按目录打开的读者。需要检查搜索服务的导出快照时，可继续看 [OpenSearch PIT](#opensearch)。
+
 ## OpenSearch
 
 - 用于全文检索和日志查询。客户应用连接集群后，先建索引和 mapping，写入样本文档，再经查询 API 验证分词、过滤和排序。用索引别名提供稳定查询入口。深分页可以使用 PIT 和 `search_after`。
 - refresh 推进索引可见性。用同一个 `_aliases` 请求移除旧指向并添加新指向，可原子切换别名。别名切换只更新索引指向，重建期间的数据变更仍需要追平。别名关联多个索引时，写入需指定写索引。
 - 验证 refresh 前后查询，确认切换期间写请求的目标索引。迁移时单独测试实际版本的客户端、映射、插件与查询兼容性。[刷新](https://docs.opensearch.org/latest/api-reference/index-apis/refresh/) · [索引别名](https://docs.opensearch.org/latest/im-plugin/index-alias/) · [分页](https://docs.opensearch.org/latest/search-plugins/searching-data/paginate/)
 
-运行 [OpenSearch + Python PIT 分页](../../labs/opensearch-pit-pagination/README.md)。按时间和唯一订单号排序，在两页之间写入并刷新订单，对比快照和最新查询，然后关闭 PIT。
+运行 [OpenSearch + Python PIT 分页](../../labs/opensearch-pit-pagination/README.md)。按时间和唯一订单号排序，在两页之间写入并刷新订单，对比快照和最新查询，然后关闭 PIT。Java 应用直接管理本机索引时，可运行 [Lucene 刷新与提交实验](../../labs/lucene-nrt-stock/README.md)。
 
 ## Meilisearch
 
