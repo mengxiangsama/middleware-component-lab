@@ -52,6 +52,8 @@ WHERE id = ? AND version = ?;
 
 该实验覆盖同一条商品记录的版本检查。业务里所有参与编辑的写入路径都要推进版本，手写 SQL 更新也要与版本机制配合。按库存余额做原子扣减可以练习 [MyBatis + H2 条件更新](../mybatis-stock-update/README.md)。
 
+多个商家共用一张表时，可接着运行 [MyBatis-Plus 多租户与雪花 ID](../mybatis-plus-tenant-id/README.md)。
+
 ## 官方资料
 
 - [MyBatis-Plus 3.5.18.1 发行记录](https://github.com/baomidou/mybatis-plus/releases/tag/v3.5.18.1)
