@@ -219,3 +219,5 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Lucene 9.12.3 上执行 `./mvnw -B -ntp -f labs/lucene-nrt-stock/pom.xml clean verify`。使用真实 `FSDirectory`，将 `SKU-42` 从库存 7 更新为 3。刷新后，新搜索器命中一条库存为 3 的记录，始终持有的旧搜索器仍读取 7。显式提交前后，分别从同一个目录新打开的读者读到 7 和 3。所有视图均只命中一条记录，JUnit 验证通过。范围为本机索引刷新、已提交版本重开及旧视图持有，崩溃与故障磁盘下的恢复留给对应环境测试。
 
 首页、组件目录、搜索分册和学习路线均已加入入口。[运行教程](../labs/lucene-nrt-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/26ebf7718dd0d6adb3831785074a894fa228b0ae)
+
+从 GitHub 干净检出 `98bc7a0` 后，分别在 OpenJDK 17.0.16 和 Amazon Corretto 21.0.5 上重新构建和运行，均通过。对临时副本分别省略刷新和第二次提交时，测试各自在新搜索器和新目录读者处读到旧值 7，并按预期失败。另用同一进程与写入端持续运行 14 分 35.3 秒，完成 30 轮刷新与提交对照。每轮只命中一个 SKU，整个过程中最早持有的搜索器始终读到 7。
