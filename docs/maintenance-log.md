@@ -211,3 +211,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64、Go 1.24.2 和 nats.go 1.47.0 上联调。通过 SHA-256 校验的 NATS Server 2.15.3 发行包摘要为 `a7e25e32247024449e32dcb7129ff416dca3a2cd569fe3c205603ecf8fe5f810`。以单独进程运行 `nats-server -a 127.0.0.1 -p -1 --ports_file_dir /path/to/temp`，从端口文件读取实际地址。使用三个独立连接，运行 `(cd labs/nats-core-request-reply && go run -mod=readonly . -url nats://127.0.0.1:<port>)`。同组两实例实际只有一个收到每条查询，`SKU-42` 返回库存 7。首次应答方退出订阅后另一实例仍返回 7。两个订阅均退出时报 `ErrNoResponders`，订阅确认收到 SKU 及应答地址却保持沉默时，调用方按 600 毫秒预算得到 `ErrTimeout`。
 
 `go vet -mod=readonly ./...` 和 `go run -race -mod=readonly . -url nats://127.0.0.1:<port>` 均通过。相邻 JetStream KV 实验也复跑成功，旧 revision 被拒绝，重读后得到最终计数 15。验证范围为单 Broker、Core NATS 在线投递和 Go 客户端错误分类。首页、组件目录、消息手册和学习路线均已加入入口。[运行教程](../labs/nats-core-request-reply/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb2fa041d3528453451fd24732ad8b42a1948208)
+
+## 2026-11-30 · Apache Lucene 库存索引刷新与提交
+
+从 `35513b1` 同步并检查首页、组件目录、既有实验和近期提交。现有 Meilisearch 实验关注通过 HTTP 提交异步索引任务及查询结果，OpenSearch 实验关注服务端 PIT 分页快照。仓库尚缺 Java 进程直接管理索引时，对搜索视图刷新和文件提交进行对照的例子。本轮选择支持 Java 17 的 Lucene 9.12.3，验证同一 SKU 在不同读者中的库存值。[Lucene 9.12.3 发行版](https://github.com/apache/lucene/releases/tag/releases%2Flucene%2F9.12.3) · [SearcherManager](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/search/SearcherManager.html)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、Lucene 9.12.3 上执行 `./mvnw -B -ntp -f labs/lucene-nrt-stock/pom.xml clean verify`。使用真实 `FSDirectory`，将 `SKU-42` 从库存 7 更新为 3。刷新后，新搜索器命中一条库存为 3 的记录，始终持有的旧搜索器仍读取 7。显式提交前后，分别从同一个目录新打开的读者读到 7 和 3。所有视图均只命中一条记录，JUnit 验证通过。范围为本机索引刷新、已提交版本重开及旧视图持有，崩溃与故障磁盘下的恢复留给对应环境测试。
+
+首页、组件目录、搜索分册和学习路线均已加入入口。[运行教程](../labs/lucene-nrt-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/26ebf7718dd0d6adb3831785074a894fa228b0ae)
