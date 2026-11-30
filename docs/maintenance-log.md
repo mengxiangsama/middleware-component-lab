@@ -229,3 +229,13 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64 和 OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/postgres-listen-notify/pom.xml clean verify`，由 PostgreSQL 17.12 本地进程和 pgJDBC 42.7.14 联调，1 项测试通过。监听在注册事务提交后才生效。待办 101 提交前查不到且没有通知，提交后收到 101 并按 ID 查到 `PENDING`。待办 102 回滚后查表只见 101，原监听连接的下一条通知是随后提交的 103。晚加入的连接补扫到 101，收到的第一条通知也是 103，并能按 ID 查到这条新待办。
 
 相邻 Lucene 库存刷新实验复跑通过。根项目 `./mvnw -B -ntp verify` 有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。验证范围为单个 PostgreSQL 实例内的事务、在线通知和启动补扫。首页、组件目录、数据库分册和学习路线均已加入运行入口。[运行教程](../labs/postgres-listen-notify/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6ed365e79a50bb43ff0b8efdef33f1484e42447b)
+
+## 2026-11-30 · MyBatis-Plus + Spring Boot 4 商品编辑乐观锁
+
+从 `b18919e` 盘点首页、组件手册、实验和近期提交。按本轮指定主题补首次收录的 MyBatis-Plus。既有 MyBatis 实验覆盖手写 SQL 的库存条件扣减。对照了 MyBatis-Plus 基础 CRUD、商品分页和乐观锁，本轮用最小 `BaseMapper` 接入演示带版本保存，解决商品后台的旧表单覆盖问题。[官方安装](https://baomidou.com/getting-started/install/) · [官方乐观锁示例](https://github.com/baomidou/mybatis-plus-samples/tree/master/mybatis-plus-sample-optimistic-locker) · [3.5.18.1 发行记录](https://github.com/baomidou/mybatis-plus/releases/tag/v3.5.18.1)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/mybatis-plus-optimistic-lock/pom.xml clean verify`。Spring Boot 4.2.0、MyBatis-Plus 3.5.18.1 和 H2 2.5.252 联调，1 项测试通过。三次更新 SQL 均包含 `WHERE id=? AND version=?`，影响行数为 `1 → 0 → 1`。旧表单被拒绝时，入参实体已被回填版本 1，数据库仍保留 A 的名称和旧描述。重新读取并确认修改描述后，两人的变更均已落库，数据库版本为 2。
+
+临时副本移除 `@Version` 和拦截器后，旧表单更新了 1 行，商品名称被覆盖回旧值，断言按预期失败。只移除拦截器时，第一次更新报原版本参数缺失。
+
+相邻 MyBatis 库存扣减用例复跑通过。仓库根项目验证有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。新增实验用一个 Spring Boot 应用和 H2 中的一条商品记录验证持久层行为。首页、组件目录、数据库分册和学习路线均已加入入口。[运行教程](../labs/mybatis-plus-optimistic-lock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b75abd08388610c118d0fc74fe8d297092a6174b)
