@@ -310,3 +310,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Bucket4j 8.23.0 上运行 `./mvnw -B -ntp -f labs/bucket4j-http-quota/pom.xml clean verify`。3 项测试通过。真实 HTTP 中，同店 3 次成功后第 4 次返回 429 和 `Retry-After: 2`，另一门店仍成功。时钟到 1.999 秒还会收到 429，等待提示为 1 秒。到 2 秒正好恢复一笔。冻结时钟向同店并发发送 8 次，3 次为 200、5 次为 429。
 
 在临时对照中，把连续补发改为整周期补发，测试检出等待时间从 2 秒变为 6 秒。两家店误用同一个桶时，测试检出第二家也被限流。根项目回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、目录、服务治理分册和学习路线均已加入入口。[运行教程](../labs/bucket4j-http-quota/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c713e0f682b18e87e5e227c472830e2ca7f9fef4)
+
+## 2026-12-01 · Spring for GraphQL 批量查询订单仓库
+
+从 `dd1525d` 检查首页、组件目录和已发布实验。Spring MVC 已覆盖版本路由，gRPC/Protobuf 已覆盖服务调用，仓库尚无 GraphQL 按请求选择字段和批量关联的示例。本轮收录 Spring for GraphQL，通过真实 HTTP 和 H2 SQL 统计验证订单列表的仓库查询次数。[BatchMapping 说明](https://docs.spring.io/spring-graphql/reference/controllers.html) · [官方请求执行示例](https://docs.spring.io/spring-graphql/reference/request-execution.html)
+
+用 macOS 26.5 ARM64、OpenJDK 17.0.16、Spring Boot 4.2.0、Spring for GraphQL 2.1.0、GraphQL Java 26.1、H2 2.5.252 和 Tomcat 11.0.27，运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify` 通过。三个真实 HTTP 请求的仓库 SQL 增量依次为 0、1、1。订单 101、102 共用 North Hub，103 使用 South Hub，两个仓库在一次 `IN` 查询中返回。
+
+隔离对照改为逐单查仓，返回相同数据时实际执行 3 次点查，测试按预期失败。独立启动打包 JAR 也返回正确的关联数据。首页、组件目录、网络分册和学习路线均加入入口。[运行教程](../labs/spring-graphql-batch-orders/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/441b5c5401f07fad49cd5da911922b4ea6a740ec)
