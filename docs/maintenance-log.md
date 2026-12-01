@@ -295,3 +295,10 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、Go 1.24.2、`golang.org/x/sync v0.19.0` 下运行 `go vet -mod=readonly ./...` 与 `go test -mod=readonly -race -count=50 -timeout=60s -v ./...`，均通过。在真实本机 HTTP 测试服务上，首个调用取消时得到 `context.Canceled`，其他两个调用随后共享 `1280` 分的价格，上游只收到 1 次 GET。上一轮结束后再查得到 `1290` 分，总请求数增到 2。临时对照把回源上下文改绑首个调用方，测试按预期检出共享查询随首个调用被取消。
 
 验证范围为一个 Go 进程、同一商品键的在途请求与单调用方取消。首页、组件目录、搜索与缓存分册及学习路线均已加入入口。[运行教程](../labs/go-singleflight-price/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fbb7811237e066366575726a58045b08bab54009)
+
+## 2026-12-01 · 本次手动维护的持续复验
+
+- **Kafka Share Group**。15:28:39 至 15:38:39（北京时间），在同一个 Kafka 4.4.0 单节点 Broker 上使用不同主题和共享组持续执行 14 轮，全部通过。逐轮核对 B 在 A 占用 offset 0 时仍能接受 offset 1，以及 A 释放后同一个 offset 0 以投递次数 2 被 B 接受。
+- **Spring MVC**。15:34:40 至 15:42:40（北京时间），保持同一个打包应用运行，每 20 秒请求五种版本输入，共 25 轮、125 次 HTTP 请求。缺省版本和 1.0 返回旧 JSON，2.0 返回新 JSON，三个成功响应均带 `Vary: API-Version`，未知与非法版本均为 400。
+- **对照和整体验证**。从 GitHub 干净检出 `3bccffb`，四个新教程、根项目和 WireMock 回归均通过。临时副本删除 jOOQ 游标的第二个排序键，两个测试都检出相同时间戳的订单被跳过。把 Spring MVC 缺省版本改成 2.0，兼容旧客户端的断言按预期失败。
+- **CI**。`3bccffb` 的首次验证遇到 Maven Wrapper 从 Central 下载 Maven 3.9.11 失败。同一提交重跑失败任务后通过。[GitHub Actions](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/46599451628)
