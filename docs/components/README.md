@@ -165,6 +165,7 @@
 | [Consul](service-tools.md#consul) | 服务注册、HTTP 健康检查和服务发现。**联调实测** · [发现可用的门店查询实例](../../labs/consul-health-discovery/README.md)。 |
 | [Nacos](service-tools.md#nacos) | 服务发现、实例元数据、配置监听与配置灰度 |
 | [Sentinel](service-tools.md#sentinel) | 流控、熔断和系统保护。**可运行** · [按商品 ID 限制库存查询](service-tools.md#按商品-id-限制库存查询)。 |
+| [Bucket4j](service-tools.md#bucket4j) | Java 令牌桶、独立额度和重新放行时间。**联调实测** · [搭配 Java HTTP 验证门店查价限流](../../labs/bucket4j-http-quota/README.md)。 |
 | [etcd](service-tools.md#etcd) | 键值读写、事务、Watch、租约与任务选主。**联调实测** · [租约过期后的接手与写入保护](../../labs/etcd-leader-election/README.md)。 |
 | [ZooKeeper](service-tools.md#zookeeper) | znode、会话、版本与 Watch。**联调实测** · [搭配 Curator 监听门店配置](../../labs/curator-zookeeper-cache/README.md)。 |
 | [Apache Curator](service-tools.md#apache-curator) | ZooKeeper Java 客户端、会话管理和常用协调组件。**联调实测** · [CuratorCache 单节点快照](../../labs/curator-zookeeper-cache/README.md)。 |

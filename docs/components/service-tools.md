@@ -90,6 +90,10 @@ sku-featured BLOCK
 
 **官方文档**　[热点参数限流](https://sentinelguard.io/en-us/docs/parameter-flow-control.html)说明依赖、参数位置和例外项。[资源与规则](https://sentinelguard.io/en-us/docs/basic-api-resource-rule.html)说明如何进入和退出资源。[1.8.9 规则定义](https://raw.githubusercontent.com/alibaba/Sentinel/1.8.9/sentinel-extension/sentinel-parameter-flow-control/src/main/java/com/alibaba/csp/sentinel/slots/block/flow/param/ParamFlowRule.java)与 [1.8.9 检查逻辑](https://raw.githubusercontent.com/alibaba/Sentinel/1.8.9/sentinel-extension/sentinel-parameter-flow-control/src/main/java/com/alibaba/csp/sentinel/slots/block/flow/param/ParamFlowChecker.java)对应本例的统计时长、配额及参数校验行为。
 
+## Bucket4j
+
+应用可以用 Bucket4j 为各门店维护独立的令牌桶。报价请求消耗一个令牌，桶耗尽后返回 HTTP 429。用 `tryConsumeAndReturnRemaining` 得到接受结果和等待下一令牌的时间，再换算成 `Retry-After` 秒数。运行 [Bucket4j + Java HTTP 门店限流](../../labs/bucket4j-http-quota/README.md)，对照两家门店的额度和补发边界。[Bucket4j 接入示例](https://github.com/bucket4j/bucket4j/tree/8.23.0)
+
 ## Resilience4j
 
 Resilience4j 是嵌入 JVM 的调用侧库，无独立服务端或容器。仓库根 POM、Spring Modulith 实验和 Compose 均未配置 Resilience4j 运行依赖或镜像。本节选用 Resilience4j 2.3.0 和 Java 17。 [官方 2.3.0 发布记录](https://github.com/resilience4j/resilience4j/releases/tag/v2.3.0) · [2.3.0 模块与示例](https://github.com/resilience4j/resilience4j/tree/v2.3.0)

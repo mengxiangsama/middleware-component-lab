@@ -122,6 +122,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 库存 HTTP 接口已收到请求却迟迟不返回时，运行 [Toxiproxy + Java HttpClient](../labs/toxiproxy-http-timeout/README.md)，验证客户端请求超时、实际调用次数和移除网络延迟后的恢复。
 
+需要给同一报价服务中的门店分配独立额度时，运行 [Bucket4j + Java HTTP](../labs/bucket4j-http-quota/README.md)，核对突发请求、429 的等待提示和令牌补发。
+
 调试承运商运单接口的重试时，运行 [WireMock + Java HttpClient](../labs/wiremock-shipment-retry/README.md)，核对请求次数、错误处理以及每次请求携带的幂等键。
 
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
