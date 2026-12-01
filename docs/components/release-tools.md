@@ -39,6 +39,8 @@ Spring Boot 用 starter 集中接入数据源等基础设施，通过自动配�
 
 定时任务也能使用 Spring Boot 配好的数据源。见 [搭配 Quartz 用 JDBC 保存并恢复对账任务](scheduling.md#搭配-spring-boot-用-jdbc-恢复错过的触发)。
 
+旧客户端需要继续读原订单字段时，见 [Spring MVC 订单 API 版本实验](../../labs/spring-mvc-api-version/README.md)，用 Spring Boot 4 的版本头配置保留旧版默认响应。
+
 ## Spring Boot Actuator
 
 - **常用功能**。Actuator 可暴露 `/actuator/health/liveness` 与 `/actuator/health/readiness`。在 Kubernetes 之外验证时可用 `management.endpoint.health.probes.enabled=true` 启用。若管理端口独立，设置 `management.endpoint.health.probes.add-additional-paths=true` 可在主服务端口加 `/livez` 与 `/readyz`，用实际承载请求的端口做检查。 [Actuator 探针](https://docs.spring.io/spring-boot/3.5/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes)

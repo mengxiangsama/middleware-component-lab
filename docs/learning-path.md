@@ -104,6 +104,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 ## 服务保护与灰度
 
+订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
+
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
 发布前要确认环境覆盖参数合法时，运行 [Helm Schema 实验](../labs/helm-values-schema/README.md)。用本地渲染核对副本数和 Service 端口，并确认参数拼错或越界时 Helm 会报错。

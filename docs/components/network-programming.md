@@ -60,3 +60,7 @@ gRPC 通过远程方法连接服务。用 [Protocol Buffers](#protocol-buffers) 
 ## Protocol Buffers
 
 Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。消息字段按数字编号识别。接入时先定义请求与返回类型，再用 `protoc` 生成对应语言的消息。如果还要通过 [gRPC](#grpc) 调用服务，在 `.proto` 声明服务，并用对应的 gRPC 插件生成 Stub。[Proto3 指南](https://protobuf.dev/programming-guides/proto3/) · [实验接口](../../labs/grpc-deadline/src/test/proto/order_inventory.proto)
+
+## Spring MVC
+
+一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
