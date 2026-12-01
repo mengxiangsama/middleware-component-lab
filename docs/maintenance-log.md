@@ -302,3 +302,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 - **Spring MVC**。15:34:40 至 15:42:40（北京时间），保持同一个打包应用运行，每 20 秒请求五种版本输入，共 25 轮、125 次 HTTP 请求。缺省版本和 1.0 返回旧 JSON，2.0 返回新 JSON，三个成功响应均带 `Vary: API-Version`，未知与非法版本均为 400。
 - **对照和整体验证**。从 GitHub 干净检出 `3bccffb`，四个新教程、根项目和 WireMock 回归均通过。临时副本删除 jOOQ 游标的第二个排序键，两个测试都检出相同时间戳的订单被跳过。把 Spring MVC 缺省版本改成 2.0，兼容旧客户端的断言按预期失败。
 - **CI**。`3bccffb` 的首次验证遇到 Maven Wrapper 从 Central 下载 Maven 3.9.11 失败。同一提交重跑失败任务后通过。[GitHub Actions](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/46599451628)
+
+## 2026-12-01 · Bucket4j 门店报价限流与 Retry-After
+
+从 `e57db9f` 盘点首页、组件目录、现有实验和近期提交。Sentinel 已覆盖商品热点参数规则，Redisson + Valkey 已覆盖多个报价服务实例共用总额度，仓库尚缺用令牌桶按门店返回 HTTP 重试时间的示例。本轮收录 Bucket4j，验证进程内门店额度、突发请求和连续补发。[8.23.0 发行记录](https://github.com/bucket4j/bucket4j/releases/tag/8.23.0) · [ConsumptionProbe](https://github.com/bucket4j/bucket4j/blob/8.23.0/bucket4j-core/src/main/java/io/github/bucket4j/ConsumptionProbe.java)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、Bucket4j 8.23.0 上运行 `./mvnw -B -ntp -f labs/bucket4j-http-quota/pom.xml clean verify`。3 项测试通过。真实 HTTP 中，同店 3 次成功后第 4 次返回 429 和 `Retry-After: 2`，另一门店仍成功。时钟到 1.999 秒还会收到 429，等待提示为 1 秒。到 2 秒正好恢复一笔。冻结时钟向同店并发发送 8 次，3 次为 200、5 次为 429。
+
+在临时对照中，把连续补发改为整周期补发，测试检出等待时间从 2 秒变为 6 秒。两家店误用同一个桶时，测试检出第二家也被限流。根项目回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、目录、服务治理分册和学习路线均已加入入口。[运行教程](../labs/bucket4j-http-quota/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c713e0f682b18e87e5e227c472830e2ca7f9fef4)
