@@ -255,3 +255,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64 使用 Apache Seata 2.6.0 官方二进制包。SHA-512 校验通过，摘要为 `8240366802761c7263186497f79334172613d1b5adc63b9b8bea69f6d7d73fdf8e4df9ec14cde57de517f3e4dd6e248171d25696cf6391f5094c91e2fe7c0752`。以 OpenJDK 25 启动文件存储模式协调器，JDBC 客户端以 OpenJDK 17.0.16 和 25 分别执行 `./mvnw -B -ntp -f labs/seata-at-jdbc/pom.xml -Dservice.default.grouplist=127.0.0.1:38091 clean verify`，均通过。[官方二进制包与校验文件](https://seata.apache.org/download/seata-server/)
 
 两个独立的 PostgreSQL 17.12 实例分别登记为订单库和库存库，pgJDBC 为 42.7.14。全局状态 `Committed` 时订单 101 保留，库存 10 → 7。订单 102 的两个本地分支提交后，订单可见、库存为 5、两库各有一条该 XID 的 `undo_log`。主动触发业务异常后，协调器返回 `Rollbacked`，订单 102 撤销、库存恢复为 7、两条日志清理，订单 101 保留。根项目回归有 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。实测范围为单协调器、单 Java 客户端、两个 PostgreSQL 数据源。[运行教程](../labs/seata-at-jdbc/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ceea38b9d4d33ecd6d74c084c37361b29d30a115)
+
+## 2026-12-01 · WireMock 校验发货客户端重试
+
+从 `c0c5e22` 盘点首页、组件目录、现有实验和近期提交。Toxiproxy 已覆盖网络延迟与超时，Resilience4j 已覆盖库存调用的重试和熔断。对照 MockServer 的请求匹配和场景后，本轮首次收录 WireMock，演示如何固定承运商响应顺序，并验证发货客户端每次提交的幂等键和 JSON。[WireMock 状态场景](https://wiremock.org/docs/stateful-behaviour/) · [3.13.2 上游测试](https://github.com/wiremock/wiremock/blob/3.13.2/src/test/java/com/github/tomakehurst/wiremock/ScenarioAcceptanceTest.java) · [MockServer 请求匹配](https://www.mock-server.com/mock_server/creating_expectations.html)
+
+在 macOS 26.5 ARM64 和 OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`。WireMock 3.13.2 启动本地 HTTP 服务，Java HttpClient 实际发送 `POST /waybills`，3 项测试通过。返回 `503 → 201` 时实际调用 2 次，拿到 `WB-101`，两次请求的幂等键与原始 JSON 相同。返回 `400` 时只发送 1 次，持续返回 `503` 时发 2 次并交回最终状态。实际请求日志逐条核对了方法、路径、请求头、请求体和响应状态。
+
+根项目回归 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。本轮实测范围为发货客户端和本地模拟 HTTP 服务，承运商的幂等存储由对方测试环境验证。首页、组件目录、服务治理分册和学习路线均已加入入口。[运行教程](../labs/wiremock-shipment-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/386c3bb552f5006064d7750adcd71cee7fb53561)
