@@ -319,6 +319,12 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 运行 [Toxiproxy + Java HttpClient](../../labs/toxiproxy-http-timeout/README.md)，核对正常库存查询、仅增加响应延迟时的请求超时，以及移除延迟后恢复。实验用后端请求数确认超时的请求确实到达过后端。
 
+## WireMock
+
+项目对接承运商等外部 HTTP 服务时，可以在集成测试里用 WireMock 提供本地测试接口。用路径、请求头和 JSON 匹配预设响应，用 Scenario 让首次请求返回 `503`、重试返回 `201`，再用请求日志核对应用发出的次数、请求体和幂等键。[请求匹配](https://wiremock.org/docs/request-matching/) · [状态场景](https://wiremock.org/docs/stateful-behaviour/) · [请求核对](https://wiremock.org/docs/verifying/)
+
+运行 [WireMock + Java HttpClient 运单重试](../../labs/wiremock-shipment-retry/README.md)，核对暂时失败后恢复、参数错误和持续不可用三种结果。
+
 ## Apache Seata
 
 - **常用功能**：事务协调器管理全局事务。AT 依赖受支持的关系数据库、数据源代理和回滚日志。TCC 使用显式 Try/Confirm/Cancel，Saga 使用补偿，XA 依赖参与方支持 XA。

@@ -115,6 +115,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 库存 HTTP 接口已收到请求却迟迟不返回时，运行 [Toxiproxy + Java HttpClient](../labs/toxiproxy-http-timeout/README.md)，验证客户端请求超时、实际调用次数和移除网络延迟后的恢复。
 
+调试承运商运单接口的重试时，运行 [WireMock + Java HttpClient](../labs/wiremock-shipment-retry/README.md)，核对请求次数、错误处理以及每次请求携带的幂等键。
+
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
 
 应用通过 gRPC 提供库存查询时，运行 [gRPC Java + grpc_health_probe](../labs/grpc-health-probe/README.md)，核对依赖未就绪时存活和就绪探针的差别，再按文档设置 Kubernetes 容器探针。
