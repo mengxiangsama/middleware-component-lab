@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package order.v1;
+
+message OrderCreated {
+  string order_id = 1;
+  string buyer_id = 2;
+  optional string trace_id = 3;
+}

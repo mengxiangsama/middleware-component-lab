@@ -31,6 +31,7 @@
 | [Netty](network-programming.md#netty) | Java 异步网络编程、协议编解码及长连接管理。**可运行** · [WebSocket 回显](../../labs/netty-websocket/README.md)、[读空闲时回收长连接](network-programming.md#读空闲时回收长连接)。 |
 | [gRPC](network-programming.md#grpc) | 服务间调用、状态码、截止时间、取消与健康检查。**联调实测** · [订单查询的两跳超时](../../labs/grpc-deadline/README.md) · [标准 Health 服务的就绪与存活](../../labs/grpc-health-probe/README.md)。 |
 | [Protocol Buffers](network-programming.md#protocol-buffers) | 消息结构定义、序列化及代码生成。**联调实测** · [生成订单与库存的 RPC 接口](../../labs/grpc-deadline/README.md)。 |
+| [Buf CLI](network-programming.md#buf-cli) | 检查 Protobuf 规范、编译和协议变更。**实测** · [核对订单事件的字段类型与重命名](../../labs/buf-protobuf-breaking/README.md)。 |
 | [Spring MVC](network-programming.md#spring-mvc) | HTTP 请求映射、响应序列化和 API 版本。**联调实测** · [搭配 Spring Boot 4 在同一订单地址提供两个版本](../../labs/spring-mvc-api-version/README.md)。 |
 | [Spring for GraphQL](network-programming.md#spring-for-graphql) | Schema、字段映射和批量加载。**联调实测** · [搭配 Spring Boot 4 和 H2 批量查发货仓库](../../labs/spring-graphql-batch-orders/README.md)。 |
 

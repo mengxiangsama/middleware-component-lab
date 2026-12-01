@@ -110,6 +110,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../labs/spring-graphql-batch-orders/README.md)，对照请求的字段、返回的数据和真实数据库查询次数。
 
+订单事件的 Protobuf 定义准备变更时，运行 [Buf CLI + Protocol Buffers](../labs/buf-protobuf-breaking/README.md)，对照新增字段、改类型和改名在不同兼容性规则下的结果。
+
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
 发布前要确认环境覆盖参数合法时，运行 [Helm Schema 实验](../labs/helm-values-schema/README.md)。用本地渲染核对副本数和 Service 端口，并确认参数拼错或越界时 Helm 会报错。
