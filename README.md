@@ -27,6 +27,7 @@
 | 客户端怎样建立长连接并双向收发消息 | [Netty WebSocket 回显实验](labs/netty-websocket/README.md)，建立连接、核对文本回显并正常关闭。 |
 | gRPC 进程已启动时怎样判断能否接库存流量 | [gRPC Java + grpc_health_probe](labs/grpc-health-probe/README.md)，用标准 Health RPC 核对就绪、存活和恢复。 |
 | 订单 API 改了字段结构，怎样让新旧客户端共用一个地址 | [Spring MVC + Spring Boot 4 API 版本](labs/spring-mvc-api-version/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，核对旧默认版本、新版本和无效版本。 |
+| GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | 订单服务调用库存时怎样共用请求的超时预算 | [gRPC + Protocol Buffers](labs/grpc-deadline/README.md)，运行 `./mvnw -B -f labs/grpc-deadline/pom.xml clean verify` 验证两跳调用和取消。 |
 | 发货资格检查变慢时怎样查达标次数 | [Micrometer Timer + Actuator + Prometheus](labs/micrometer-actuator-timer/README.md)，查询检查通过和拒绝的次数及耗时桶。 |
 | 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查短暂故障、持续故障和等待时间重置。 |
