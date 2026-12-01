@@ -74,6 +74,7 @@
 | 热点商品同时回源时怎样合并同进程查询 | [Go singleflight + HTTP 价格服务](labs/go-singleflight-price/README.md)，准备 Go 1.24 后运行 `(cd labs/go-singleflight-price && go test -mod=readonly -race -v ./...)`。 |
 | 商品价格怎样本地命中并跟踪改价 | [Valkey + Lettuce 客户端缓存](labs/valkey-client-cache/README.md)，核对 RESP3 失效前后的服务端 GET 次数。 |
 | Java 商品索引更新后何时能搜到新的库存数 | [Apache Lucene + Java](labs/lucene-nrt-stock/README.md)，用 JDK 17+ 运行 `./mvnw -B -ntp -f labs/lucene-nrt-stock/pom.xml clean verify` 核对刷新与提交。 |
+| 商品批量同步到 ES 后，怎样只补写失败的 SKU | [Elasticsearch + Python](labs/elasticsearch-bulk-retry/README.md)，运行 `python3 labs/elasticsearch-bulk-retry/verify.py /path/to/elasticsearch-9.5.7` 核对部分失败、修正补写和搜索结果。 |
 | 商品搜索怎样筛出有库存的结果并按价格排序 | [Meilisearch 商品搜索实验](labs/meilisearch-storefront/README.md)，运行 `python3 labs/meilisearch-storefront/verify.py` 核对异步写入、过滤和价格顺序。 |
 | 对账导出翻页时怎样避免被新的订单变更打乱 | [OpenSearch + Python PIT 分页](labs/opensearch-pit-pagination/README.md)，运行 `sh labs/opensearch-pit-pagination/run.sh /path/to/opensearch-3.10.0`，对照快照和最新查询。 |
 | 多个报价服务实例怎样共享供应商调用额度 | [Redisson + Valkey 全局限流](labs/redisson-shared-rate/README.md)，运行 `VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -f labs/redisson-shared-rate/pom.xml clean verify`。 |

@@ -9,6 +9,8 @@
 - 写入与搜索可见之间隔着 refresh。批量响应按条检查状态，区分可重试故障和映射错误。使用并发控制时要区分 Elasticsearch 的 `if_seq_no` / `if_primary_term` 与外部版本。
 - 验证刷新前后能否搜索到新文档、批量写入部分失败、并发更新版本冲突，以及 PIT 分页期间并发写入对结果的影响。[Mapping](https://www.elastic.co/docs/manage-data/data-store/mapping) · [近实时搜索](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search) · [Bulk API](https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk) · [分页](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results)
 
+商品同步任务使用固定 SKU 写入，同批有部分失败时，根据 `items` 找出失败记录，修正后单独补写。运行 [Elasticsearch + Python 商品批量索引](../../labs/elasticsearch-bulk-retry/README.md)，核对两次搜索和已成功文档的版本。
+
 ## Apache Lucene
 
 Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜索视图，适合把查询嵌入同一个进程。SKU 用 `StringField` 保存完整标识，用同一个精确词项查询和替换文档。用 `SearcherManager` 管理搜索器引用与刷新，用 `commit()` 建立新的提交点。[SearcherManager](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/search/SearcherManager.html)
