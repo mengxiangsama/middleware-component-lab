@@ -326,3 +326,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 使用 Jib Maven 3.5.2，运行 `python3 labs/jib-java-layered-tar/verify.py` 两次。每次用经固定摘要的 Distroless Java 17 基础镜像构建 Linux ARM64 OCI 归档，首次在线、后两次离线复用隔离缓存。两次同输入构建的镜像摘要均为 `sha256:15681e353294c624521d113da6e63d55d896bcf4e99e536bc4dfcc4a2a830967`。将订单状态从 `ready` 改为 `shipped` 后，镜像摘要变为 `sha256:4ff74e66954cdb453f39b6bcf102327f59de31f510836a5c3a38463a8483f1d3`，只有类层摘要发生变化，依赖层仍以 `bc18212b03d9` 开头。
 
 脚本重新计算实际归档的 manifest、配置和校验到的应用层摘要，并用宿主 Java 执行归档中的类与 Gson，得到 `ready`、`ready`、`shipped`。验证范围是 OCI 构建产物和应用入口，临时归档及缓存已清理。首页、组件目录、构建分册和学习路线均已链接。[运行教程](../labs/jib-java-layered-tar/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/36b01ddfb1757bcf5f7c81a115c75ac018ebe0cb)
+
+## 2026-12-01 · Buf CLI 检查 Protobuf 订单事件变更
+
+从 `9def97d` 检查首页、目录、消息与网络分册。已有 Apicurio + Avro 版本兼容教程，以及 gRPC 的 Protobuf 接口生成。仓库还缺 Protobuf 提交前的兼容性检查。本轮收录 Buf CLI，并用同一业务事件区分生成接口和二进制格式的要求。[Buf 1.75.0 发行记录](https://github.com/bufbuild/buf/releases/tag/v1.75.0) · [规则说明](https://buf.build/docs/breaking/rules/)
+
+在 macOS 26.5 ARM64 用官方 Buf 1.75.0 和 Python 3.13.7 运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。官方 Darwin ARM64 二进制的 SHA-256 校验通过，摘要 `f71b009ebd8530b12fd85b060c6c245e15d6e5110ccc8da48d8b6fa71e59330b`。四份协议的 lint、build 均通过。新增 `optional trace_id` 在 FILE 和 WIRE 都通过。tag 1 从 `string` 改为 `uint64` 时，两种规则各自报类型兼容错误。仅改字段名时，FILE 检出字段名和 JSON 名称变化，WIRE 通过。脚本按用例核对了拒绝退出码 100、诊断文件和规则 ID。
+
+另用 `buf build -o` 固化已发布基线的二进制描述符，添加可选字段仍可通过检查。把应失败的类型改回原类型，脚本按预期检出拒绝条件未触发。首页、组件目录、网络分册和学习路线均已链接。[运行教程](../labs/buf-protobuf-breaking/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2946e73c1d4174968d967694385c3a9fd67347dc)
