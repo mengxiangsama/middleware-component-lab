@@ -263,3 +263,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64 和 OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`。WireMock 3.13.2 启动本地 HTTP 服务，Java HttpClient 实际发送 `POST /waybills`，3 项测试通过。返回 `503 → 201` 时实际调用 2 次，拿到 `WB-101`，两次请求的幂等键与原始 JSON 相同。返回 `400` 时只发送 1 次，持续返回 `503` 时发 2 次并交回最终状态。实际请求日志逐条核对了方法、路径、请求头、请求体和响应状态。
 
 根项目回归 11 项通过，3 项依赖 RocketMQ Broker 的测试按现有条件跳过。本轮实测范围为发货客户端和本地模拟 HTTP 服务，承运商的幂等存储由对方测试环境验证。首页、组件目录、服务治理分册和学习路线均已加入入口。[运行教程](../labs/wiremock-shipment-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/386c3bb552f5006064d7750adcd71cee7fb53561)
+
+## 2026-12-01 · jOOQ 订单列表游标分页
+
+从 `58d7443` 盘点首页、组件目录、现有实验和近期提交。MyBatis 示例已覆盖条件更新和乐观锁，OpenSearch 有服务端快照分页，关系数据库列表的双字段游标仍缺运行示例。Kafka 共享消费组也值得补充，本轮优先收录此前没有的 jOOQ，通过真实 JDBC 查询比较新订单插入后的两种分页结果。[jOOQ SEEK](https://www.jooq.org/doc/3.21/manual/sql-building/sql-statements/select-statement/seek-clause/) · [3.21.10 源码](https://github.com/jOOQ/jOOQ/tree/version-3.21.10)
+
+在 macOS 26.5 ARM64 上使用 Corretto 21.0.5 和 OpenJDK 25 分别运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，两项测试均通过。jOOQ 开源版 3.21.10 搭配 H2 2.5.252。第一页为 `[105, 104]`，另一 JDBC 会话提交订单 106 后，以行数偏移查询第二页得到 `[104, 103]`。用订单 104 的创建时间和 ID 继续读取，得到 `[103, 102]`、`[101]` 后结束。同时间戳用例以每页一条读取，依次得到 `[3]`、`[2]`、`[1]`。
+
+验证范围为固定排序下的新订单插入和相同时间戳的边界。根项目 JDK 17 回归 11 项通过，3 项依赖 RocketMQ Broker 的测试按既有条件跳过。首页、组件目录、数据库分册和学习路线均已加入入口。[运行教程](../labs/jooq-seek-pagination/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/503d2a920c97dce06dd5bef7b7d1f3cc281c5821)
