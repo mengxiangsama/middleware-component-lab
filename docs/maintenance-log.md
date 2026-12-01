@@ -279,3 +279,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 使用 Apache Kafka Broker 与 Java 客户端 4.4.0。官方二进制包的 SHA-512 校验通过，摘要为 `f5ceba8a265ab6bb2d68362b1f6859a95e15d60ef92ba83b43fdf065b557dc18e98d6383c15b9977320e25b3a2c8b6f11decb17b0fa6c0f163423793a0eb95cb`。单节点 KRaft 的 `share.version` 为 2，按教程在本机 `19092` 运行并用 `./mvnw -B -ntp -f labs/kafka-share-group/pom.xml -Dkafka.bootstrap.servers=127.0.0.1:19092 clean verify` 实测通过。[下载与校验](https://kafka.apache.org/community/downloads/)
 
 A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `ACCEPT`。A 提交 `RELEASE` 后，B 收到同一 offset 0 和相同订单 ID，投递次数从 1 变为 2，随后提交 `ACCEPT`。三次确认均检查了分区级返回结果。另在同版本的单节点 Broker 用独立主题和消费组复跑，结果一致。首页、组件目录、消息手册和学习路线均已加入入口。[运行教程](../labs/kafka-share-group/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/62815825e5d27e98c8b3245e707824f2b01c9d2e)
+
+## 2026-12-01 · Spring MVC 订单 API 版本路由
+
+从 `5f3b298` 检查首页、组件手册和近期提交。现有 Spring Boot 教程集中在数据源、探针和发布，Gateway 已覆盖流量路由，HTTP 接口层缺少使用版本条件保持旧字段的例子。本轮补 Spring MVC 7.1 自带的 API 版本配置，用同一路径为两代客户端提供不同的订单 JSON。[Spring Boot 配置](https://docs.spring.io/spring-boot/4.2/reference/web/servlet.html#web.servlet.spring-mvc.api-versioning) · [Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html) · [ApiVersionConfigurer 源码](https://github.com/spring-projects/spring-framework/blob/v7.1.0/spring-webmvc/src/main/java/org/springframework/web/servlet/config/annotation/ApiVersionConfigurer.java)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，Spring Boot 4.2.0 / Spring MVC 7.1.0 / Tomcat 11.0.27 的 4 项真实 HTTP 集成测试通过。再以前台运行打包后的 JAR，请求同一订单地址。缺省版本和显式 1.0 返回旧 `status` 字段，2.0 返回 `state` 对象，三种响应均为 200 且包含 `Vary: API-Version`。3.0 和格式无效的版本均返回 400。测试覆盖本机应用的版本路由、响应结构和响应头。
+
+首页、组件目录、网络编程与发布分册和学习路线均已加入入口。[运行教程](../labs/spring-mvc-api-version/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f43def0593955684614c725590c187d7961d2475)
