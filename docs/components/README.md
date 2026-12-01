@@ -74,6 +74,7 @@
 | [HikariCP](database-connectivity.md#hikaricp) | JDBC 连接复用、获取超时和池状态。**联调实测** · [搭配 H2 验证连接池耗尽](../../labs/hikaricp-pool/README.md)。 |
 | [MyBatis](database-connectivity.md#mybatis) | Java Mapper、参数绑定和结果映射。**联调实测** · [搭配 H2 验证库存条件扣减](../../labs/mybatis-stock-update/README.md)。 |
 | [MyBatis-Plus](database-connectivity.md#mybatis-plus) | `BaseMapper`、乐观锁、租户隔离和雪花 ID。**联调实测** · [拦截过期商品修改](../../labs/mybatis-plus-optimistic-lock/README.md) · [搭配 Spring Boot 4 和 H2 隔离租户订单并生成主键](../../labs/mybatis-plus-tenant-id/README.md)。 |
+| [jOOQ](database-connectivity.md#jooq) | Java SQL DSL、数据库方言和游标分页。**联调实测** · [搭配 H2 对照订单翻页中的并发插入](../../labs/jooq-seek-pagination/README.md)。 |
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
 | [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务与 WAL。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md)。 |
 | [MySQL InnoDB](database-connectivity.md#mysql-innodb) | 行级锁、锁定读与事务。**联调实测** · [搭配 JDBC 领取发货任务](../../labs/mysql-skip-locked/README.md)。 |
