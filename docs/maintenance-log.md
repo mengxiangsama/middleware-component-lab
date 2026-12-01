@@ -334,3 +334,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64 用官方 Buf 1.75.0 和 Python 3.13.7 运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。官方 Darwin ARM64 二进制的 SHA-256 校验通过，摘要 `f71b009ebd8530b12fd85b060c6c245e15d6e5110ccc8da48d8b6fa71e59330b`。四份协议的 lint、build 均通过。新增 `optional trace_id` 在 FILE 和 WIRE 都通过。tag 1 从 `string` 改为 `uint64` 时，两种规则各自报类型兼容错误。仅改字段名时，FILE 检出字段名和 JSON 名称变化，WIRE 通过。脚本按用例核对了拒绝退出码 100、诊断文件和规则 ID。
 
 另用 `buf build -o` 固化已发布基线的二进制描述符，添加可选字段仍可通过检查。把应失败的类型改回原类型，脚本按预期检出拒绝条件未触发。首页、组件目录、网络分册和学习路线均已链接。[运行教程](../labs/buf-protobuf-breaking/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2946e73c1d4174968d967694385c3a9fd67347dc)
+
+## 2026-12-01 · Elasticsearch Bulk 商品失败条目补写
+
+从 `7b8e860` 检查首页、搜索分册和现有实验。Lucene 已有进程内索引刷新实验，OpenSearch 已覆盖 PIT 分页，ES 只有用法手册。本轮回应商品索引实测需求，补 ES 服务端批量写入，并说明如何接入 PostgreSQL Outbox 与 Kafka 的商品同步流程。[9.5.7 发行记录](https://github.com/elastic/elasticsearch/releases/tag/v9.5.7) · [Bulk API](https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk) · [刷新参数](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter)
+
+在 macOS 26.5 ARM64 用 Elasticsearch 9.5.7 官方发行包、自带 JDK 和 Python 3.13.7，运行 `python3 labs/elasticsearch-bulk-retry/verify.py /path/to/elasticsearch-9.5.7`，两次从临时单节点实测通过。Darwin ARM64 发行包官方 SHA-512 校验通过，摘要为 `a2c6ff3bffcb47d09c31763f90efb3539c29e90b2fc0334c4f993553e2706a110a98f9c5aab12c8dd6024087f28d40a60dbbf080d13a9e86c2dcdce0e58b4925`。
+
+首批 Bulk 的 HTTP 状态为 200，`errors=true`，SKU-101 为 201，SKU-102 因 `stock` 违反 Mapping 为 400。第一次搜索只见 SKU-101。修正库存，并用响应中的失败结果组装补写批次，仅发送 SKU-102。第二次搜索返回两件商品，SKU-101 的版本、序列号和主分片任期保持不变。本机剩余空间触发默认磁盘水位，本次只对临时环回节点关闭该检查。脚本自动停止节点并清理运行目录。首页、组件目录、搜索分册和学习路线均加了入口。[运行教程](../labs/elasticsearch-bulk-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cf92c1875a53057f0d40b96a6f2409a90aa4ea59)
