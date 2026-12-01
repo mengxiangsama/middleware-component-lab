@@ -318,3 +318,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 用 macOS 26.5 ARM64、OpenJDK 17.0.16、Spring Boot 4.2.0、Spring for GraphQL 2.1.0、GraphQL Java 26.1、H2 2.5.252 和 Tomcat 11.0.27，运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify` 通过。三个真实 HTTP 请求的仓库 SQL 增量依次为 0、1、1。订单 101、102 共用 North Hub，103 使用 South Hub，两个仓库在一次 `IN` 查询中返回。
 
 隔离对照改为逐单查仓，返回相同数据时实际执行 3 次点查，测试按预期失败。独立启动打包 JAR 也返回正确的关联数据。首页、组件目录、网络分册和学习路线均加入入口。[运行教程](../labs/spring-graphql-batch-orders/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/441b5c5401f07fad49cd5da911922b4ea6a740ec)
+
+## 2026-12-01 · Jib Maven 直接构建分层 OCI 镜像
+
+从 `9dddd40` 盘点首页、容器构建分册和近期提交。仓库已有 Dockerfile、BuildKit 和 Compose，Java 服务通过 Maven 导出镜像并核对业务类与依赖层的示例还缺少。本轮收录 Jib，实测固定基础镜像后重复构建的摘要，以及仅改变应用类时的层复用。[Jib Maven 3.5.2](https://github.com/GoogleContainerTools/jib/releases/tag/v3.5.2-maven) · [本地归档示例](https://github.com/GoogleContainerTools/jib/tree/v3.5.2-maven/jib-maven-plugin#build-an-image-tarball)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 使用 Jib Maven 3.5.2，运行 `python3 labs/jib-java-layered-tar/verify.py` 两次。每次用经固定摘要的 Distroless Java 17 基础镜像构建 Linux ARM64 OCI 归档，首次在线、后两次离线复用隔离缓存。两次同输入构建的镜像摘要均为 `sha256:15681e353294c624521d113da6e63d55d896bcf4e99e536bc4dfcc4a2a830967`。将订单状态从 `ready` 改为 `shipped` 后，镜像摘要变为 `sha256:4ff74e66954cdb453f39b6bcf102327f59de31f510836a5c3a38463a8483f1d3`，只有类层摘要发生变化，依赖层仍以 `bc18212b03d9` 开头。
+
+脚本重新计算实际归档的 manifest、配置和校验到的应用层摘要，并用宿主 Java 执行归档中的类与 Gson，得到 `ready`、`ready`、`shipped`。验证范围是 OCI 构建产物和应用入口，临时归档及缓存已清理。首页、组件目录、构建分册和学习路线均已链接。[运行教程](../labs/jib-java-layered-tar/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/36b01ddfb1757bcf5f7c81a115c75ac018ebe0cb)
