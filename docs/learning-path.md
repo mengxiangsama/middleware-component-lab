@@ -58,6 +58,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 涉及商品价格时，先运行 [Spring Cache + Caffeine 改价实验](../labs/spring-cache-caffeine/README.md)，核对提交后只清除对应商品、回滚时原缓存仍可用。
 
+Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + HTTP 价格服务](../labs/go-singleflight-price/README.md)，核对请求合并、调用方取消和上游实际次数。
+
 部署多实例后，运行 [Redis 广播失效与回源合并](../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)，确认各实例都清除了旧价，再核对并发请求各触发几次回源。
 
 先查询商品详情和列表，修改源数据中的商品名称，再分别触发缓存失效和索引更新。记录两条读路径何时返回新值，并检查缓存被清理后首次读取是否能从数据源补齐。分别为详情和搜索结果定义可接受的陈旧时间。

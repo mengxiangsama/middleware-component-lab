@@ -1253,6 +1253,10 @@ after refresh: price-v2
 
 Spring Cache 是 Spring Framework 的方法级缓存抽象。应用用 `@EnableCaching` 启用，再接一个具体的 `CacheManager`。读方法可用 `@Cacheable`，写成功后用 `@CacheEvict` 清除相同的键。需要本机热点缓存时可选 Caffeine，接入步骤见 [商品改价组合](#搭配-spring-cache-处理商品改价)。[Spring Cache 注解说明](https://docs.spring.io/spring-framework/reference/6.2/integration/cache/annotations.html)
 
+## Go singleflight
+
+同一 Go 进程里多个请求同时遇到商品缓存未命中时，可以用 `singleflight.Group` 按商品键合并在途查询。用 `DoChan` 等待共享结果，各调用方可以按自己的上下文停止等待，共享 HTTP 查询使用独立的超时。运行 [Go singleflight + HTTP 价格服务](../../labs/go-singleflight-price/README.md)，核对首个调用取消后其他请求仍收到结果，以及后续请求重新查询上游。[Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
+
 ## ClickHouse
 
 - 用于明细扫描、报表和聚合查询。连接测试实例后创建 `MergeTree` 系列表，按常用过滤条件选择 `ORDER BY` 排序键，用 `INSERT` 批量写入样本，再用 `GROUP BY` 与聚合函数校验结果。排序键允许重复值。
