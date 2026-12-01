@@ -38,6 +38,8 @@
 
 结算需要马上获得库存查询结果时，运行 [Core NATS + Go](../labs/nats-core-request-reply/README.md)，核对单请求分配给哪个在线实例，以及无订阅者和应答超时的差别。
 
+多个 Worker 需要从 Kafka 同一分区处理彼此独立的任务时，运行 [Kafka Share Group + Java](../labs/kafka-share-group/README.md)，核对两成员领取的 offset 和释放后的投递次数。
+
 需要确认提交积分后断开连接会不会重复入账时，运行 [NATS JetStream + SQLite 实验](../labs/nats-jetstream-sqlite/README.md)，将同一消息的两次投递和最终余额对照起来。
 
 多个 Worker 都要更新批次进度时，运行 [NATS JetStream KV + Go](../labs/nats-kv-cas/README.md)，核对旧 revision 被拒绝后的重读与最终累计值。
