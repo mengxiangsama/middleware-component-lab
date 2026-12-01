@@ -21,6 +21,10 @@ docker run --rm --entrypoint java rocketmq-transaction-lab:local -version
 docker run --rm --entrypoint sh rocketmq-transaction-lab:local -c 'test -s /app/app.jar'
 ```
 
+## Jib Maven
+
+Java 服务可以用 Jib 的 `jib:buildTar` 从 Maven 直接生成本地 OCI 镜像归档。它把应用类和依赖放到不同的层，便于构建时复用未变化的内容。运行 [Jib Maven + OCI 镜像层实验](../../labs/jib-java-layered-tar/README.md)，核对重建摘要与 Java 代码改动影响的层。[Jib Maven 构建归档](https://github.com/GoogleContainerTools/jib/tree/v3.5.2-maven/jib-maven-plugin#build-an-image-tarball)
+
 ## Docker Compose
 
 - **常用功能**。用同一份 YAML 启动多个容器，声明环境变量、端口、网络、卷、健康检查与启动条件。先用 `docker compose config --quiet` 校验配置，再用 `docker compose up -d` 启动，通过 `docker compose ps -a` 与 `docker compose logs` 核对长运行服务和一次性初始化任务。 [Compose CLI](https://docs.docker.com/reference/cli/docker/compose/) · [启动顺序](https://docs.docker.com/compose/how-tos/startup-order/)

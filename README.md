@@ -34,6 +34,7 @@
 | 两个订单实例同时出故障时怎样只发一条告警 | [Prometheus + Alertmanager](labs/alertmanager-webhook/README.md)，在本地 Webhook 核对合并后的触发和恢复通知。 |
 | 库存 API 错误比例过高时怎样自动卡住发布 | [Grafana k6 + HTTP 库存 API](labs/k6-http-release-gate/README.md)，准备 Python 3.9+ 和 k6 2.4.0 后运行 `python3 -B labs/k6-http-release-gate/verify.py --k6 /path/to/k6`。 |
 | 发布前怎样发现 Helm 环境参数填错 | [Helm 参数校验实验](labs/helm-values-schema/README.md)，用 `values.schema.json` 检查端口类型、取值范围和键名拼写。 |
+| Java 项目怎样用 Maven 导出分层镜像并核对变化 | [Jib Maven + OCI](labs/jib-java-layered-tar/README.md)，准备 JDK 17 和 Python 3 后运行 `python3 labs/jib-java-layered-tar/verify.py`。 |
 | 仓库操作员怎样只查询本仓库的运单 | [Open Policy Agent + Python HTTP 网关](labs/opa-shipment-authorization/README.md)，安装 OPA 1.23.0 后运行 `OPA_BIN=opa python3 -B -m unittest discover -s labs/opa-shipment-authorization -v` 核对授权与失败响应。 |
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
@@ -258,7 +259,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Spring Cloud Gateway |
 | 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、etcd、Sentinel、Resilience4j、Seata、OPA |
 | 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、Alertmanager、Tempo |
-| 打包和构建镜像 | [Dockerfile 与 Compose](docs/components/docker-build.md) · Maven Wrapper、BuildKit、镜像和容器检查 |
+| 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |
 | 镜像仓库、部署模板和 Git 同步 | [制品与持续交付](docs/components/delivery-tools.md) · Harbor、Helm、Kustomize、kubeconform、Argo CD |
 
 ## 学习路线

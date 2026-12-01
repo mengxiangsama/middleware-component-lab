@@ -114,6 +114,8 @@ GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../
 
 发布前要确认环境覆盖参数合法时，运行 [Helm Schema 实验](../labs/helm-values-schema/README.md)。用本地渲染核对副本数和 Service 端口，并确认参数拼错或越界时 Helm 会报错。
 
+Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](../labs/jib-java-layered-tar/README.md)，比较相同输入和仅改 Java 源码时的类层、依赖层及镜像摘要。
+
 共用 Kubernetes YAML 并按环境修改发布配置时，运行 [Kustomize + kubeconform 实验](../labs/kustomize-overlays/README.md)。渲染预发和生产 overlay，核对副本数和镜像标签，再用 Schema 拦截错误字段。
 
 两个版本的业务逻辑可以在同一个应用进程里共存时，运行 [OpenFeature + flagd](../labs/openfeature-flagd/README.md)。对照不同门店的求值原因，并核对规则缺失时的默认值。
