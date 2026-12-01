@@ -287,3 +287,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 上运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，Spring Boot 4.2.0 / Spring MVC 7.1.0 / Tomcat 11.0.27 的 4 项真实 HTTP 集成测试通过。再以前台运行打包后的 JAR，请求同一订单地址。缺省版本和显式 1.0 返回旧 `status` 字段，2.0 返回 `state` 对象，三种响应均为 200 且包含 `Vary: API-Version`。3.0 和格式无效的版本均返回 400。测试覆盖本机应用的版本路由、响应结构和响应头。
 
 首页、组件目录、网络编程与发布分册和学习路线均已加入入口。[运行教程](../labs/spring-mvc-api-version/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f43def0593955684614c725590c187d7961d2475)
+
+## 2026-12-01 · Go singleflight 合并热点商品回源
+
+从 `c422451` 检查首页、已有缓存教程和近期提交。Spring Cache + Caffeine 已覆盖 Java 进程内合并加载，Redis Pub/Sub 已覆盖多实例改价失效。本轮选仓库尚未收录的 Go `singleflight`，补发起者取消时如何让同键的等待者继续共享一次查价结果。[包文档与示例](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight) · [v0.19.0 源码](https://github.com/golang/sync/blob/v0.19.0/singleflight/singleflight.go)
+
+在 macOS 26.5 ARM64、Go 1.24.2、`golang.org/x/sync v0.19.0` 下运行 `go vet -mod=readonly ./...` 与 `go test -mod=readonly -race -count=50 -timeout=60s -v ./...`，均通过。在真实本机 HTTP 测试服务上，首个调用取消时得到 `context.Canceled`，其他两个调用随后共享 `1280` 分的价格，上游只收到 1 次 GET。上一轮结束后再查得到 `1290` 分，总请求数增到 2。临时对照把回源上下文改绑首个调用方，测试按预期检出共享查询随首个调用被取消。
+
+验证范围为一个 Go 进程、同一商品键的在途请求与单调用方取消。首页、组件目录、搜索与缓存分册及学习路线均已加入入口。[运行教程](../labs/go-singleflight-price/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fbb7811237e066366575726a58045b08bab54009)
