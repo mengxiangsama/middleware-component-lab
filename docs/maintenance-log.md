@@ -271,3 +271,11 @@ Docker 存储在后半段发生元数据 I/O 错误。Apicurio 与 OpenSearch �
 在 macOS 26.5 ARM64 上使用 Corretto 21.0.5 和 OpenJDK 25 分别运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，两项测试均通过。jOOQ 开源版 3.21.10 搭配 H2 2.5.252。第一页为 `[105, 104]`，另一 JDBC 会话提交订单 106 后，以行数偏移查询第二页得到 `[104, 103]`。用订单 104 的创建时间和 ID 继续读取，得到 `[103, 102]`、`[101]` 后结束。同时间戳用例以每页一条读取，依次得到 `[3]`、`[2]`、`[1]`。
 
 验证范围为固定排序下的新订单插入和相同时间戳的边界。根项目 JDK 17 回归 11 项通过，3 项依赖 RocketMQ Broker 的测试按既有条件跳过。首页、组件目录、数据库分册和学习路线均已加入入口。[运行教程](../labs/jooq-seek-pagination/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/503d2a920c97dce06dd5bef7b7d1f3cc281c5821)
+
+## 2026-12-01 · Kafka Share Group 同分区领用和释放重投
+
+从 `1944695` 检查首页、组件手册、现有实验和近期提交。Kafka 现有教程覆盖普通消费组的位点续读、历史重放和 Connect。RabbitMQ 与 JetStream 已有各自的确认场景，Kafka 共享组还有逐条确认的使用缺口。本轮选择单分区发货任务，验证一个 Worker 持有记录时，同组另一 Worker 仍可取得该分区的其他记录。[Kafka 4.4 Java API](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaShareConsumer.html) · [上游投递测试](https://github.com/apache/kafka/blob/4.4.0/clients/clients-integration-tests/src/test/java/org/apache/kafka/clients/consumer/ShareConsumerDeliveryTest.java)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 使用 Apache Kafka Broker 与 Java 客户端 4.4.0。官方二进制包的 SHA-512 校验通过，摘要为 `f5ceba8a265ab6bb2d68362b1f6859a95e15d60ef92ba83b43fdf065b557dc18e98d6383c15b9977320e25b3a2c8b6f11decb17b0fa6c0f163423793a0eb95cb`。单节点 KRaft 的 `share.version` 为 2，按教程在本机 `19092` 运行并用 `./mvnw -B -ntp -f labs/kafka-share-group/pom.xml -Dkafka.bootstrap.servers=127.0.0.1:19092 clean verify` 实测通过。[下载与校验](https://kafka.apache.org/community/downloads/)
+
+A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `ACCEPT`。A 提交 `RELEASE` 后，B 收到同一 offset 0 和相同订单 ID，投递次数从 1 变为 2，随后提交 `ACCEPT`。三次确认均检查了分区级返回结果。另在同版本的单节点 Broker 用独立主题和消费组复跑，结果一致。首页、组件目录、消息手册和学习路线均已加入入口。[运行教程](../labs/kafka-share-group/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/62815825e5d27e98c8b3245e707824f2b01c9d2e)
