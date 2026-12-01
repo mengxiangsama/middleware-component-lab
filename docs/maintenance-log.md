@@ -342,3 +342,9 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64 用 Elasticsearch 9.5.7 官方发行包、自带 JDK 和 Python 3.13.7，运行 `python3 labs/elasticsearch-bulk-retry/verify.py /path/to/elasticsearch-9.5.7`，两次从临时单节点实测通过。Darwin ARM64 发行包官方 SHA-512 校验通过，摘要为 `a2c6ff3bffcb47d09c31763f90efb3539c29e90b2fc0334c4f993553e2706a110a98f9c5aab12c8dd6024087f28d40a60dbbf080d13a9e86c2dcdce0e58b4925`。
 
 首批 Bulk 的 HTTP 状态为 200，`errors=true`，SKU-101 为 201，SKU-102 因 `stock` 违反 Mapping 为 400。第一次搜索只见 SKU-101。修正库存，并用响应中的失败结果组装补写批次，仅发送 SKU-102。第二次搜索返回两件商品，SKU-101 的版本、序列号和主分片任期保持不变。本机剩余空间触发默认磁盘水位，本次只对临时环回节点关闭该检查。脚本自动停止节点并清理运行目录。首页、组件目录、搜索分册和学习路线均加了入口。[运行教程](../labs/elasticsearch-bulk-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cf92c1875a53057f0d40b96a6f2409a90aa4ea59)
+
+## 2026-12-01 · 本次五项维护的持续复验
+
+- **Spring for GraphQL**。在同一个应用和 H2 进程持续 725 秒，30 轮共发出 90 次 HTTP 请求。每轮只查订单字段、关联仓库和下一次关联请求分别新增 0、1、1 次仓库 SQL，总数为 60。
+- **Elasticsearch**。17:42:51 至 17:49:17（北京时间），同一个 Elasticsearch 9.5.7 临时节点用独立索引通过 20 轮验证，包含 40 次 Bulk 调用和 40 次搜索。对照组额外重写已成功的 SKU，版本和序列号断言按预期检出。
+- **整体验证**。从 GitHub 干净检出 `86e5922`，Bucket4j、Spring for GraphQL、Jib、Buf 和 Elasticsearch 均按教程复跑通过。根项目 11 项通过，3 项依赖 RocketMQ Broker 的测试按既有条件跳过。核对 42 个相对链接和 5 段 Shell 命令的语法。[通过的 GitHub Actions](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/46618862682)
