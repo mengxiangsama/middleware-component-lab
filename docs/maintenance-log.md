@@ -348,3 +348,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 - **Spring for GraphQL**。在同一个应用和 H2 进程持续 725 秒，30 轮共发出 90 次 HTTP 请求。每轮只查订单字段、关联仓库和下一次关联请求分别新增 0、1、1 次仓库 SQL，总数为 60。
 - **Elasticsearch**。17:42:51 至 17:49:17（北京时间），同一个 Elasticsearch 9.5.7 临时节点用独立索引通过 20 轮验证，包含 40 次 Bulk 调用和 40 次搜索。对照组额外重写已成功的 SKU，版本和序列号断言按预期检出。
 - **整体验证**。从 GitHub 干净检出 `86e5922`，Bucket4j、Spring for GraphQL、Jib、Buf 和 Elasticsearch 均按教程复跑通过。根项目 11 项通过，3 项依赖 RocketMQ Broker 的测试按既有条件跳过。核对 42 个相对链接和 5 段 Shell 命令的语法。[通过的 GitHub Actions](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/46618862682)
+
+## 2026-12-02 · PgBouncer 让多个发货服务共用 PostgreSQL 连接
+
+从 `dfdbeaa` 检查首页、组件目录、既有实验和近期提交。HikariCP + H2 已覆盖单应用池耗尽，PostgreSQL + JDBC 已覆盖提交后通知和补扫。本轮收录此前未覆盖的 PgBouncer，用发货状态更新验证多个客户端如何共享 PostgreSQL 后端，以及后端被事务占用时如何确认排队。[PgBouncer 1.26.1](https://github.com/pgbouncer/pgbouncer/releases/tag/pgbouncer_1_26_1) · [事务池配置](https://www.pgbouncer.org/config.html#pool_mode) · [SHOW POOLS](https://www.pgbouncer.org/usage.html#show-pools)
+
+在 macOS 26.5 ARM64、Docker Engine 27.3.1 和 Python 3.13.7 上运行 `python3 labs/pgbouncer-transaction-pool/verify.py`。PgBouncer 1.26.1 编译自官方源码，构建校验 SHA-256 为 `00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9`，数据库为 PostgreSQL 17.12。首次运行和干净检出复跑均通过。A 将订单 101 改为 `READY` 并保持事务打开，独立观察连接仍读到 `PENDING`，PgBouncer 报告 `cl_waiting=1`、`sv_active=1`。提交后 A 的前端保持打开，B 分别在两次运行中复用了 PID 123、128，并读到 `READY`。
+
+本轮实测覆盖 PgBouncer 与 PostgreSQL 的真实连接及 SQL 结果。Spring Boot JDBC 地址和不同会话特性的用法作为接入说明。根项目回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、组件目录、数据库分册和学习路线均加入入口。[运行教程](../labs/pgbouncer-transaction-pool/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a16cdf947ba33259d85bcaa6d0668e1e35ddc1ef)
