@@ -8,6 +8,12 @@ HikariCP 是 JVM 内的 JDBC 连接池。应用向同一个 `DataSource` 借取�
 - **定位连接耗尽**。若活跃数触到上限、空闲数降到零，并且出现排队或获取连接超时，检查事务持有时间、慢查询和连接归还情况。获取连接的超时由连接池控制，SQL 的执行耗时和锁等待由 JDBC 驱动及数据库的配置约束。[连接池统计](https://github.com/brettwooldridge/HikariCP/wiki/MBean-(JMX)-Monitoring-and-Management)
 - **联调验证**。运行 [HikariCP + H2 订单查询](../../labs/hikaricp-pool/README.md)，观察连接都借出时的获取超时，并核对归还连接后订单查询恢复。
 
+## PgBouncer
+
+PgBouncer 位于应用和 PostgreSQL 之间。多个发货服务副本连接它时，事务池让同一数据库和角色的客户端共享后端连接。应用持有事务时会占用一条后端连接，提交或回滚后，PgBouncer 可把它借给排队的另一个客户端。[池模式和配额](https://www.pgbouncer.org/config.html#pool_mode)
+
+把 HikariCP 的 JDBC URL 指向 PgBouncer，保留应用的事务边界。使用 `LISTEN` 的长连接工人可直连 PostgreSQL 或使用会话池。运行 [PgBouncer + PostgreSQL 发货事务](../../labs/pgbouncer-transaction-pool/README.md)，用 `SHOW POOLS` 核对排队，再看提交后后端 PID 和发货状态。[兼容性](https://www.pgbouncer.org/features.html#sql-feature-map-for-pooling-modes)
+
 ## MyBatis
 
 MyBatis 将 Java 接口方法映射到 SQL。通过 XML 或注解配置语句，用 JDBC 参数绑定传入值并映射结果。接入时配置数据源、创建 `SqlSessionFactory` 并注册 Mapper。写入操作可检查受影响行数，用于识别执行结果是否满足业务条件。[Java API](https://mybatis.org/mybatis-3/java-api.html)
