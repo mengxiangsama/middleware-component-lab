@@ -356,3 +356,13 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、Docker Engine 27.3.1 和 Python 3.13.7 上运行 `python3 labs/pgbouncer-transaction-pool/verify.py`。PgBouncer 1.26.1 编译自官方源码，构建校验 SHA-256 为 `00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9`，数据库为 PostgreSQL 17.12。首次运行和干净检出复跑均通过。A 将订单 101 改为 `READY` 并保持事务打开，独立观察连接仍读到 `PENDING`，PgBouncer 报告 `cl_waiting=1`、`sv_active=1`。提交后 A 的前端保持打开，B 分别在两次运行中复用了 PID 123、128，并读到 `READY`。
 
 本轮实测覆盖 PgBouncer 与 PostgreSQL 的真实连接及 SQL 结果。Spring Boot JDBC 地址和不同会话特性的用法作为接入说明。根项目回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、组件目录、数据库分册和学习路线均加入入口。[运行教程](../labs/pgbouncer-transaction-pool/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a16cdf947ba33259d85bcaa6d0668e1e35ddc1ef)
+
+## 2026-12-02 · ProxySQL 复用 MySQL 发货事务连接
+
+从 `b59b54d` 检查首页、已有实验和近期提交。PgBouncer 实验覆盖了 PostgreSQL 事务连接池，MySQL 已有行锁和任务领取示例。本轮选 ProxySQL，验证使用 MySQL 的多个发货服务能否共享后端连接，以及如何通过管理端定位占用与等待。[ProxySQL 3.0.13](https://github.com/sysown/proxysql/releases/tag/v3.0.13) · [后端配置](https://proxysql.com/documentation/backend-server-configuration/) · [连接复用](https://proxysql.com/documentation/multiplexing/)
+
+在 macOS 26.5 ARM64、Docker Engine 27.3.1 和 Python 3.13.7 上运行 `python3 labs/proxysql-mysql-multiplexing/verify.py`，使用固定镜像摘要的 ProxySQL 3.0.13 和 MySQL 8.4.13。首次通过与干净检出复跑均观察到 A 持有 MySQL 连接 11 时 `ConnUsed=1`、`ConnFree=0`，B 显示为 `Connect` 且后端为空，直连查询读到 `PENDING`。A 提交并保留前端连接后，B 的原查询复用连接 11 并读到 `READY`。
+
+实测范围为 MySQL CLI、ProxySQL 和 MySQL 的真实联调。Spring Boot、MyBatis 与 HikariCP 的连接参数用于应用接入说明。根项目 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、组件目录、数据库分册和学习路线均加入入口。[运行教程](../labs/proxysql-mysql-multiplexing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/740636cb4e60275b1300c3e6eb813fa3730396b3)
+
+在同一个 ProxySQL 和 MySQL 进程上按 18 秒间隔持续复验 7 轮。每轮使用新的客户端会话并重建发货表，所有轮次均确认 A 持有事务期间 B 等待，提交后 B 复用后端连接 12，`ConnOK` 始终为 1。
