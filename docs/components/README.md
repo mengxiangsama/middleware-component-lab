@@ -77,6 +77,7 @@
 | --- | --- |
 | [HikariCP](database-connectivity.md#hikaricp) | JDBC 连接复用、获取超时和池状态。**联调实测** · [搭配 H2 验证连接池耗尽](../../labs/hikaricp-pool/README.md)。 |
 | [PgBouncer](database-connectivity.md#pgbouncer) | 在多个应用客户端之间按事务复用 PostgreSQL 后端连接。**联调实测** · [发货事务排队和提交后复用](../../labs/pgbouncer-transaction-pool/README.md)。 |
+| [ProxySQL](database-connectivity.md#proxysql) | MySQL 主机组、连接复用、查询路由与统计。**联调实测** · [发货事务占用和释放连接](../../labs/proxysql-mysql-multiplexing/README.md)。 |
 | [MyBatis](database-connectivity.md#mybatis) | Java Mapper、参数绑定和结果映射。**联调实测** · [搭配 H2 验证库存条件扣减](../../labs/mybatis-stock-update/README.md)。 |
 | [MyBatis-Plus](database-connectivity.md#mybatis-plus) | `BaseMapper`、乐观锁、租户隔离和雪花 ID。**联调实测** · [拦截过期商品修改](../../labs/mybatis-plus-optimistic-lock/README.md) · [搭配 Spring Boot 4 和 H2 隔离租户订单并生成主键](../../labs/mybatis-plus-tenant-id/README.md)。 |
 | [jOOQ](database-connectivity.md#jooq) | Java SQL DSL、数据库方言和游标分页。**联调实测** · [搭配 H2 对照订单翻页中的并发插入](../../labs/jooq-seek-pagination/README.md)。 |

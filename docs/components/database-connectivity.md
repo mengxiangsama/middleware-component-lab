@@ -14,6 +14,12 @@ PgBouncer 位于应用和 PostgreSQL 之间。多个发货服务副本连接它�
 
 把 HikariCP 的 JDBC URL 指向 PgBouncer，保留应用的事务边界。使用 `LISTEN` 的长连接工人可直连 PostgreSQL 或使用会话池。运行 [PgBouncer + PostgreSQL 发货事务](../../labs/pgbouncer-transaction-pool/README.md)，用 `SHOW POOLS` 核对排队，再看提交后后端 PID 和发货状态。[兼容性](https://www.pgbouncer.org/features.html#sql-feature-map-for-pooling-modes)
 
+## ProxySQL
+
+ProxySQL 让多个 MySQL 客户端复用后端连接。把数据库地址加入主机组，设置该后端的连接上限。业务账号通过 ProxySQL 的应用端口访问 MySQL，管理员通过独立端口查询连接池统计。[后端配置](https://proxysql.com/documentation/backend-server-configuration/)
+
+Java 应用保留 HikariCP 和 MyBatis 的事务调用，将 JDBC 地址指向 ProxySQL。活动事务仍占用同一条后端连接，提交后，符合复用条件的连接可以服务别的客户端。运行 [ProxySQL + MySQL 发货事务](../../labs/proxysql-mysql-multiplexing/README.md)，核对连接 ID 和发货状态。[复用条件](https://proxysql.com/documentation/multiplexing/)
+
 ## MyBatis
 
 MyBatis 将 Java 接口方法映射到 SQL。通过 XML 或注解配置语句，用 JDBC 参数绑定传入值并映射结果。接入时配置数据源、创建 `SqlSessionFactory` 并注册 Mapper。写入操作可检查受影响行数，用于识别执行结果是否满足业务条件。[Java API](https://mybatis.org/mybatis-3/java-api.html)

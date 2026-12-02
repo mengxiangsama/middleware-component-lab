@@ -86,6 +86,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 发货服务副本增多、需要控制 PostgreSQL 后端连接数时，运行 [PgBouncer + PostgreSQL](../labs/pgbouncer-transaction-pool/README.md)，观察事务持有后端时的排队，以及提交后同一后端怎样服务下一条连接。
 
+发货服务使用 MySQL 时，运行 [ProxySQL + MySQL](../labs/proxysql-mysql-multiplexing/README.md)，用连接池统计和 `CONNECTION_ID()` 核对多个客户端何时可以复用同一条后端连接。
+
 发货工作者需要在待办提交后尽快开始处理时，运行 [PostgreSQL LISTEN/NOTIFY + JDBC](../labs/postgres-listen-notify/README.md)，核对通知时机以及工作者启动后如何补扫待办。
 
 工作流调用的外部接口可能写入成功、响应却失败时，运行 [Temporal + Go](../labs/temporal-activity-retry/README.md)，同时核对 Activity 尝试次数与实际写入数。
