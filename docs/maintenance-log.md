@@ -859,3 +859,9 @@ jOOQ MULTISET + H2 查询发货单与有序明细
 jOOQ 已有游标分页示例，仓库缺少一条 SQL 返回父记录及嵌套明细集合的实测。本轮对照 H2 实际 SQL 与一次执行计数。[jOOQ MULTISET](https://www.jooq.org/doc/3.21/manual/sql-building/column-expressions/multiset-value-constructor/)
 
 jOOQ 3.21.10、H2 2.5.252，在 JDK 21 与 25 多次实测。一次查询返回三张发货单。101 有四条有序明细，两条同 SKU 同量均保留；102 有一条，103 为空列表。H2 实际执行有序 JSON_ARRAYAGG 与空集合回退。临时构建已清理，未打包 JAR。 [运行教程](../labs/jooq-shipment-multiset/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2c8aa84c938d445867d0fdb193cbc1546ec398ae)
+
+Undertow + XNIO 将阻塞报表移交 Worker
+
+网络分册已覆盖 Netty TCP 分帧及 Spring HTTP，缺少已进入 HTTP handler 的阻塞 I/O 如何移交工作线程的实测。本轮收录 Undertow dispatch。[Undertow 请求生命周期](https://undertow.io/undertow-docs/undertow-docs-2.1.0/undertow-request-lifecycle.html)
+
+JDK 21、Undertow 2.4.4.Final、XNIO 3.8.16.Final 两次真实 HTTP 测试通过。Worker 阻塞报表时，唯一 I/O 线程返回状态 200；放行后报表返回 200 和 east:42。把相同等待留在 I/O 线程的对照导致状态请求超时。监听及 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/undertow-report-dispatch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d925f2865cddaf8eba2ec68fd90e44b093c940ba)
