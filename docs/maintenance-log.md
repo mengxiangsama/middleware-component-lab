@@ -1381,3 +1381,9 @@ Eclipse Jetty + Jakarta Servlet 接收发货文件
 现有 CSV 和文件类型教程处理附件内容，缺少 Servlet 接收入参、单文件限制和失败后正常上传。通过嵌入 Jetty 与 Java HTTP 客户端实测。
 
 JDK 17、Jetty 12.1.15 与 Servlet 6.1 实跑。64 字节 east 文件返回 200，65 字节在容器解析时返回 400 且无新增业务记录，新连接上传 west 的 64 字节文件返回 200，两个接收摘要一致，临时目录为空。独立检出测试通过并清理构建目录。 [运行教程](../labs/jetty-shipment-multipart/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0dd7ca2228caadf36804e68b4a883869b0c863ee)
+
+JSONata + Node.js 统一承运商状态回调
+
+已有 JSON Schema 校验和数据传输，缺少多个供应商以不同字段、状态码与时间表达同一发货事件时的映射。用 JSONata 与 Node.js 测试执行。
+
+Node.js 22.16.0 和 JSONata 2.3.0 实跑四项。两个合成来源的揽收与签收各自归一成相同状态、运单与 UTC 时间，未知来源或状态及无效运单号或时间均拒绝。按锁文件在干净目录复跑通过，临时依赖已清。 [运行教程](../labs/jsonata-carrier-webhook/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0357e6369cbadeeedd3bcc880ce4d1c7c6de080c)
