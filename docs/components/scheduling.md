@@ -100,6 +100,10 @@ Temporal 运行带状态的工作流。Workflow 安排步骤，Activity 执行 H
 
 Spring Batch 在 Java 里运行分批处理作业。Job 由一个或多个 Step 组成。典型 Step 由 reader 读取数据，由 writer 按 chunk 写入，并在事务内提交。使用 JDBC `JobRepository` 保存 Job、Step 和读取进度。用作业名称和标识参数表示同一次导入，失败后可以继续这一作业实例。[分批处理](https://docs.spring.io/spring-batch/reference/5.2/step/chunk-oriented-processing.html) · [作业重启](https://docs.spring.io/spring-batch/reference/5.2/job/configuring.html#restartability)
 
+### 按仓库分区并行汇总发货
+
+各仓日结互不依赖时，可由 `Partitioner` 为每个仓库创建 `ExecutionContext`，再用本地任务执行器启动一组同样的 worker step。运行 [Spring Batch + H2 仓库分区](../../labs/spring-batch-warehouse-partitions/README.md)，核对三个工作线程、各仓业务结果及 JDBC JobRepository 里保存的分区状态。[Spring Batch 扩展和并行运行](https://docs.spring.io/spring-batch/reference/scalability.html)
+
 ### 搭配 H2 续跑发货对账导入
 
 用 [H2 文件库](database-connectivity.md#h2)保存发货数据和框架元数据。把固定 CSV 接到 `FlatFileItemReader`，由 JDBC writer 插入业务表，保持 writer 和仓库使用同一个事务管理器。运行[发货 CSV 导入实验](../../labs/spring-batch-chunk-restart/README.md)，检查第二批回滚、检查点持久化和相同作业实例的续跑。

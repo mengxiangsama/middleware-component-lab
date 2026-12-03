@@ -92,7 +92,7 @@
 | [JobRunr](scheduling.md#jobrunr) | 持久化后台方法调用，由独立 Worker 领取并更新状态。**联调实测** · [搭配 H2 接手待执行发货任务](../../labs/jobrunr-persistent-shipment-job/README.md)。 |
 | [Temporal](scheduling.md#temporal) | Workflow、Activity、重试、Signal 和 Query。**联调实测** · [搭配 Go 和 HTTP 库存服务验证重试](../../labs/temporal-activity-retry/README.md) · [通过 Signal 放行指定发货单](../../labs/temporal-shipment-approval-signal/README.md)。 |
 | [LiteFlow](scheduling.md#liteflow) | Java 业务流程节点、条件与分支规则。**本机实测** · [按履约方式分流并跟踪实际节点](../../labs/liteflow-shipment-routing/README.md)。 |
-| [Spring Batch](scheduling.md#spring-batch) | Java 批处理、分批提交、作业元数据与续跑。**联调实测** · [搭配 H2 恢复发货 CSV 导入](../../labs/spring-batch-chunk-restart/README.md)。 |
+| [Spring Batch](scheduling.md#spring-batch) | Java 批处理、分批提交、作业元数据与续跑。**联调实测** · [搭配 H2 恢复发货 CSV 导入](../../labs/spring-batch-chunk-restart/README.md) · [按仓库并行执行汇总](../../labs/spring-batch-warehouse-partitions/README.md)。 |
 | [ElasticJob](scheduling.md#elasticjob) | 注册中心、作业分片、分片执行和故障转移 |
 | [Apache DolphinScheduler](scheduling.md#apache-dolphinscheduler) | DAG、定时发布、失败重跑和补数据 |
 

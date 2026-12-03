@@ -142,6 +142,7 @@
 | 供应商只提供 HTML 商品目录时怎样导入 | [jsoup + Java](labs/jsoup-supplier-catalog/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jsoup-supplier-catalog/pom.xml clean test`，核对 SKU、价格及允许保留的说明格式。 |
 | 怎样分批导入承运商 XML 清单并拦住截断文件 | [Woodstox + StAX](labs/woodstox-shipment-manifest/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/woodstox-shipment-manifest/pom.xml clean test`，核对批次、包裹数和导入标记。 |
 | 大批发货明细怎样逐行写进 XLSX | [Apache POI SXSSF + Java](labs/apache-poi-shipment-export/README.md)，运行 `./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml clean test`，核对行窗口、临时文件和最终读回。 |
+| 日结发货汇总怎样按仓库拆成并行步骤 | [Spring Batch Partitioner + H2](labs/spring-batch-warehouse-partitions/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/spring-batch-warehouse-partitions/pom.xml clean test`，核对分仓输出和步骤元数据。 |
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
 | 库存接口已写入却返回 503，流程怎样安全重试 | [Temporal + Go Activity](labs/temporal-activity-retry/README.md)，启动本地 Temporal 后运行 `(cd labs/temporal-activity-retry && go run -mod=readonly .)`。 |
 | 发货工作流怎样等待审批并只接受当前单号 | [Temporal + Java 审批 Signal](labs/temporal-shipment-approval-signal/README.md)，运行 `./mvnw -B -ntp -f labs/temporal-shipment-approval-signal/pom.xml clean test`，用 Query 核对等待状态。 |

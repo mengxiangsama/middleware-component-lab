@@ -142,6 +142,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 把大批发货明细写成 XLSX 时，运行 [POI SXSSF 流式导出](../labs/apache-poi-shipment-export/README.md)，分别查看写入行窗口、正式工作簿的数据和关闭后磁盘临时文件。
 
+不同仓库的发货汇总可独立运行时，运行 [Spring Batch 仓库分区](../labs/spring-batch-warehouse-partitions/README.md)，检查多个 worker 各自处理的仓库及无单仓库的零值结果。
+
 文件导入中途失败后需要继续处理时，运行 [Spring Batch + H2](../labs/spring-batch-chunk-restart/README.md)，用同一导入编号重跑，核对已提交行、持久化检查点和续跑写入数。
 
 接口登记发货任务后可能退出时，运行 [JobRunr + H2](../labs/jobrunr-persistent-shipment-job/README.md)，验证后来启动的 Worker 能用同一个 Job ID 完成持久化任务。
