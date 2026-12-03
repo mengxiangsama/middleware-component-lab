@@ -1237,3 +1237,9 @@ APScheduler 合并或逐期执行积压的仓库对账
 已有 Quartz Java 的一次性任务补跑，尚无 Python 调度器在多次到期时控制合并并观察原计划时间的例子。
 
 Python 3.13.7、APScheduler 3.11.3 用实际后台调度器注册四次已到期运行。设宽限 600 秒时，coalesce=True 仅执行最后一次，coalesce=False 按计划时间顺序执行四次。两次独立运行均 2 项通过，已关闭调度器和执行线程并删除独占 venv。 [运行教程](../labs/apscheduler-reconciliation-coalescing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8198bc8c9c81fcefe1e959e74c38063413119e93)
+
+FastAPI Lifespan 管理 HTTPX 仓库连接
+
+已有 Python Pydantic 启动配置、Java HTTP 客户端及 Node.js 路由示例，缺少 Python API 在一个实例内按生命周期共用客户端并关停释放的教程。
+
+FastAPI 0.165.0、HTTPX 0.29.0、Python 3.13.7。入站经 ASGITransport 和 LifespanManager，出站用真实回环仓库端点。两次 200 和一次上游 503 共复用同一条 TCP，503 映射为 502，停机关闭客户端和连接。独立复跑通过，临时 venv 和本机测试资源已清。 [运行教程](../labs/fastapi-httpx-lifespan/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/faedc9d7a9f7663bfbf6284de002cb32f90220b2)
