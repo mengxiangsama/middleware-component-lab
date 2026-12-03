@@ -526,3 +526,18 @@ chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把
 在原来的真实 Kafka 死信实验补消费组提交和重启验证，确认失败记录隔离后后续进度已经由 broker 持久化。[Kafka 消费者提交](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html)
 
 相同 Kafka 4.4.0 与 Spring Kafka 4.2.0 环境再次通过。Kafka Admin 查询得到 shipping-worker 的下一位点为 2。关闭原容器，追加 shipment-103 后启动独立的同组容器，只收到位点 2 的这条新记录。DLT 仍只有一条原失败记录，原 topic、partition 和 offset 的断言均通过。 [运行教程](../labs/spring-kafka-shipment-dlt/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/80ec8f2c9233dbf5ae96e6a4d9edf31fe08eb4ca)
+
+## 2026-12-03 · 十二项中间件实验持续复验与清理
+
+本轮从 `630199d` 开始，新增 12 个可运行场景。首页列出各实验的验证命令，组件目录、分册和学习路线都能找到相应入口。
+
+- GitHub 干净检出 `fa2cd2f` 复跑前 11 项实验，`5123d1e` 补验 ClickHouse 跨分区与真实 Prometheus 远程写入，`4b960f5` 复跑 Spring Kafka 死信和同组续读。根项目在 JDK 17 下通过 11 项测试，3 项依赖 RocketMQ Broker 的用例按条件跳过。核对 106 个仓库内相对链接与 79 个官方文档及发布地址。[功能提交的 CI](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/47025849780)
+- Spring 并发拒绝及 Caffeine HTTP 刷新对照各连续复跑 10 次，持续 292.05 秒。临时将 Spring 并发上限改为 3 时，第三次请求到达下游并取得 504，实验检出了差异。临时去掉 Caffeine 的刷新配置时，两项测试都检测到实际 HTTP 刷新未开始。
+- 同一 Nacos 实例和两个 SDK 客户端运行 270.246 秒。订单组与仓库组各更新 10 次，两个分组的回调与服务端复读均匹配。每轮按当前上限重新检查第 136 单的接单结果。
+- 同一 MongoDB 副本集和检查点文件持续复验 351.73 秒。首次处理后重启消费者 10 次，保存 11 个不同的令牌。每轮只应用预期状态，备注被过滤，最终仍只有一条 `DELIVERED` 投影。
+- 同一 OpenBao 和 PostgreSQL 运行 240.370 秒，完成 5 次自然到期轮换。旧用户约 60.059–60.221 秒后从 `pg_roles` 消失，旧凭据的新连接均被拒绝，已建立的连接仍能 `SELECT 1`。每次重叠期用新凭据读取的发货状态均为 `READY`。
+- 同一 Collector 运行 335.033 秒，接收 36 个跨度，保留 12 条错误链路并舍弃 12 条健康链路。共导出 24 个跨度，每条故障链路的成功父跨度与错误子跨度均匹配。
+- Prometheus 以 1 秒间隔抓取两仓，持续远程写入同一 VictoriaMetrics。在初次收到样本后的 280.010 秒内，两仓最终各累计 282 个样本，各轮时间序列与仓库、环境、实例标签均匹配。
+- MySQL 对照中，将签收单外键改为 `ON DELETE RESTRICT` 后，`REPLACE` 返回错误 1451。原教程的 `ON DELETE CASCADE` 场景实测删除原签收单，按列更新保留原签收单。
+- 同一 Kafka Broker 与 Spring Kafka 消费组持续处理 400.297 秒。10 组发货记录产生 30 次失败调用、10 次正常调用及 10 条独立死信。原分区为 0，原位点依次为 0、2 至 18，最终已提交的下一位点为 20。
+- 本轮下载的 MySQL 8.4.13、OpenBao 2.7.3、PostgreSQL 17.12、Nacos 3.3.1 和 Kafka 4.4.0 镜像在各自实测结束后删除。本轮本地 JAR 产物为 0，临时容器、网络、构建目录和下载的原生验证工具已清理。
