@@ -96,6 +96,10 @@ scrape_configs:
 
 应用需要记录发货资格检查的耗时时，增加 Micrometer 的业务 Timer，按检查结果导出累计桶，再由 Prometheus 抓取。实验同时验证应用导出、实际抓取和即时查询。[发货耗时实验](../../labs/micrometer-actuator-timer/README.md)
 
+## Pydantic Settings
+
+Python 发货 Worker 可用 `BaseSettings` 统一读取本地 dotenv、部署环境变量和挂载的凭据文件。先声明参数类型和边界，再在启动消费循环前完成一次加载。运行 [Pydantic Settings 发货配置](../../labs/pydantic-settings-shipment-worker/README.md)，核对部署变量覆盖部分嵌套键，以及无效配置和缺少凭据时的启动校验。[Pydantic Settings 配置来源](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/)
+
 ## OpenFeature 与 flagd
 
 OpenFeature 提供类型化功能开关 API，应用在请求上下文中传入业务条件，并提供失败时的默认值。flagd provider 把求值交给 flagd。flagd 按规则选择变体并返回原因，便于核对试点范围。[OpenFeature Go SDK](https://openfeature.dev/docs/reference/sdks/server/go/) · [flagd 规则定义](https://flagd.dev/reference/flag-definitions/)

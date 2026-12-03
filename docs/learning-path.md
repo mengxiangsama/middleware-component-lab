@@ -284,6 +284,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 共用 Kubernetes YAML 并按环境修改发布配置时，运行 [Kustomize + kubeconform 实验](../labs/kustomize-overlays/README.md)。渲染预发和生产 overlay，核对副本数和镜像标签，再用 Schema 拦截错误字段。
 
+Python 发货 Worker 在本地和容器里使用不同队列或参数时，运行 [Pydantic Settings](../labs/pydantic-settings-shipment-worker/README.md)，分别核对 dotenv、部署变量和挂载凭据。
+
 两个版本的业务逻辑可以在同一个应用进程里共存时，运行 [OpenFeature + flagd](../labs/openfeature-flagd/README.md)。对照不同门店的求值原因，并核对规则缺失时的默认值。
 
 发货报表主要变更视图定义时，运行 [Flyway 可重复迁移](../labs/flyway-repeatable-report-view/README.md)，分别核对脚本不变、更新视图和再次运行时的行为。
