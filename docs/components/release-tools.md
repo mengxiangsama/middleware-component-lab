@@ -182,6 +182,8 @@ Flyway 管理数据库结构的版本化变更，适合将建表、加列等脚�
 
 新版订单服务使用新增的状态列时，[Spring Boot](#spring-boot) 先初始化数据源并调用 Flyway，Flyway 从 V1 升到 V2，业务层再用 JDBC 读取历史订单。如果已执行的 SQL 被改写，校验失败使应用启动中止。[接入配置与联调步骤](../../labs/flyway/README.md)。
 
+发货报表视图可由 Flyway 的 `R__` 可重复迁移维护。使用 `CREATE OR REPLACE VIEW`，并由实际运行验证脚本内容变化触发重新应用。运行 [Flyway 可重复视图](../../labs/flyway-repeatable-report-view/README.md)，核对四次执行数量、视图结果和历史记录。[Flyway Repeatable Migrations](https://documentation.red-gate.com/fd/repeatable-migrations-273973335.html)
+
 ## Liquibase
 
 - **常用功能**。在 changelog 中用 changeset 管理变更。配置测试数据库和 changelog 后运行 `validate` 校验文件，`update-sql` 查看将执行的 SQL，`update` 应用并在 `DATABASECHANGELOG` 记录。changeset 通过 ID、作者和路径标识。 [update 命令](https://docs.liquibase.com/community/reference-guide-5-0/init-update-and-rollback-commands/update) · [validate 命令](https://docs.liquibase.com/community/reference-guide-5-0-3/database-inspection-change-tracking-and-utility-commands/validate)

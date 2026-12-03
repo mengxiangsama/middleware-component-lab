@@ -46,6 +46,7 @@
 | 仓库操作员怎样只查询本仓库的运单 | [Open Policy Agent + Python HTTP 网关](labs/opa-shipment-authorization/README.md)，安装 OPA 1.23.0 后运行 `OPA_BIN=opa python3 -B -m unittest discover -s labs/opa-shipment-authorization -v` 核对授权与失败响应。 |
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
+| 发货报表视图改定义时怎样只重跑这一份 SQL | [Flyway 可重复迁移](labs/flyway-repeatable-report-view/README.md)，运行 `./mvnw -B -ntp -f labs/flyway-repeatable-report-view/pom.xml clean test` 核对校验和和报表结果。 |
 | 新版应用如何在启动时升级旧订单表 | [Spring Boot + Flyway](labs/flyway/README.md)，验证自动迁移、重启和脚本校验失败时的启动行为。 |
 | 发版失败时怎样撤销新列并保留旧订单 | [Liquibase + H2 按标签回退](labs/liquibase-rollback/README.md)，运行 `./mvnw -B -f labs/liquibase-rollback/pom.xml clean verify` 检查列结构、订单数据和迁移记录。 |
 | 订单表怎样从主库同步到报表库 | [PostgreSQL 逻辑复制](labs/postgres-logical-replication/README.md)，运行 `./mvnw -B -f labs/postgres-logical-replication/pom.xml clean verify` 验证全量、增量和暂停恢复。 |
