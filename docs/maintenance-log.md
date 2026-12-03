@@ -811,3 +811,9 @@ Pulsar Shared + Java 用重试主题和死信隔离失败发货事件
 现有 Pulsar 实验覆盖 Key_Shared 同键路由与掉线接手，现有死信实践使用 Kafka。本轮补 Pulsar Shared 的独立重试主题、持久计数和死信复读。[Pulsar 重试与死信](https://pulsar.apache.org/docs/5.0.x/concepts-messaging/#retry-letter-topic)
 
 Pulsar 5.0.1、Java 17 和客户端 4.0.14 三次隔离联调。订单 101 在主主题收到一次、重试计数 1 和 2 后进入死信，原始主题、ID、键和正文一致；订单 102 正常消费且收到 broker 确认。经镜像 ID 与容器检查后删除本轮镜像，临时编译目录已清理，未打包 JAR。 [运行教程](../labs/pulsar-shipment-dead-letter/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d4ffaae45772fd7e6ed99cb89037e6e6fefc625)
+
+MapStruct + Java 按字段白名单部分更新运单
+
+HTTP 示例覆盖请求版本和客户端响应。应用模块册缺少生成式 DTO 到业务对象映射。本轮用 MapStruct 注解处理器验证可写字段、缺省字段和已加载业务对象。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)
+
+JDK 17、MapStruct 1.6.3 编译实际 Mapper，多次实测，两项断言全部通过。地址和电话分别更新，未更新字段保持，运单编号、仓库和状态保留原值。分别去掉白名单与 null 忽略的对照均失败。已清理生成类、构建目录和本轮专用 Maven 缓存，未打包 JAR。 [运行教程](../labs/mapstruct-shipment-patch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/adb49e4ca80e8042c82ddf1edb2d2dbe1e3b0938)
