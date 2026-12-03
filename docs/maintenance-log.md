@@ -1177,3 +1177,9 @@ Maven Enforcer 构建前拦截依赖版本冲突
 已有运行前的 Kubernetes 和数据契约校验，缺少 Java 构建验证阶段检查直接与传递依赖收敛的实例。用实际 Commons Text 的传递路径演示。
 
 JDK 17、Maven Wrapper 3.9.11、Enforcer 3.7.0 实跑。Commons Text 1.15.0 与直接依赖都选 Lang 3.20.0 时通过。将直接版本改为 3.12.0 后 `validate` 返回非零并报告两条路径。独立干净检出两种情况一致，未打包 JAR，隔离 Maven 依赖已清。 [运行教程](../labs/maven-enforcer-dependency-convergence/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/566b923bd1d2a10a79de7c05e615679ed7155304)
+
+OpenAPI Generator 生成 Java 运单查询客户端
+
+仓库已有 TypeSpec 生成契约和 Spring HTTP 声明式手写接口，没有消费既有 OpenAPI 并在 Maven 构建生成客户端后实际调用的教程。
+
+JDK 17、OpenAPI Generator 7.28.0 的 java/native 模板生成并编译客户代码。实际回环 HTTP 验证 SHIP-42 返回 200、READY、2 个包裹，缺失运单返回 404 与 SHIPMENT_NOT_FOUND。独立测试通过，生成代码、编译输出及专用 Maven 依赖已清，仓库保留契约、配置和测试源码。 [运行教程](../labs/openapi-generator-shipment-client/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cd04327eb4763f7937b7213ebc3bbde14e7705e6)
