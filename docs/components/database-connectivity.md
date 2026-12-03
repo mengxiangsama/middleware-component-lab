@@ -80,6 +80,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 按分区顺序消费发货事件的 Java 服务，可在本机 RocksDB 同一 `WriteBatch` 中写入累计件数和已处理位点。重启后按保存的位点接着读取。运行 [RocksDB + Java 位点实验](../../labs/rocksdb-shipment-checkpoint/README.md)，对照批次提交和分步写入后重新打开数据库，再重放同一事件。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)
 
+## Apache TinkerPop TinkerGraph
+
+仓配系统可将仓库、转运站和门店建成顶点，将配送线路建成带启用标记的有向边。用 Gremlin 查询允许方向及限制在两跳内的路径。运行 [TinkerGraph 仓配线路](../../labs/tinkergraph-warehouse-lanes/README.md)，对照直达、中转、停用、反向和超出跳数的结果。[TinkerPop Gremlin](https://tinkerpop.apache.org/docs/3.8.3/reference/#repeat-step)
+
 ## Litestream
 
 依靠 SQLite 文件保存业务状态的服务可以用 Litestream 同步快照与后续 WAL 变更。恢复时将副本写入新数据库，再检查业务数据和 `PRAGMA integrity_check`。运行 [Litestream + SQLite 发货恢复](../../labs/litestream-sqlite-restore/README.md)，核对新提交仍留在 WAL 时能否经副本恢复，以及回滚内容是否被排除。[Litestream 恢复](https://litestream.io/reference/restore/)

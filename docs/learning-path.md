@@ -188,6 +188,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 单分区发货看板要在本机保存累计值及消费进度时，运行 [RocksDB + Java 位点实验](../labs/rocksdb-shipment-checkpoint/README.md)，核对重新打开库后的两个键与事件重放结果。
 
+仓配页面要查询直达和可中转线路时，运行 [TinkerGraph + Gremlin](../labs/tinkergraph-warehouse-lanes/README.md)，核对线路启用状态、方向和最大跳数。
+
 通过 SFTP 交付对账文件时，运行 [Apache MINA SSHD + SFTP](../labs/sftp-staged-upload/README.md)，核对主机密钥、最终文件出现的时机和文件内容。
 
 通过 S3 上传较大的对账文件时，运行 [SeaweedFS + AWS SDK 分段上传](../labs/seaweedfs-s3-multipart/README.md)，对照完成与取消，核对分段列表和完整对象内容。

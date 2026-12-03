@@ -101,6 +101,7 @@
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
 | [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务与 WAL。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md)。 |
 | [RocksDB](database-connectivity.md#rocksdb) | 嵌入式键值存储、WAL 和原子写入批次。**本机实测** · [一批提交发货累计量和位点](../../labs/rocksdb-shipment-checkpoint/README.md)。 |
+| [Apache TinkerPop TinkerGraph](database-connectivity.md#apache-tinkerpop-tinkergraph) | 进程内属性图与 Gremlin 遍历。**本机实测** · [仓配线路按方向、状态和跳数查询](../../labs/tinkergraph-warehouse-lanes/README.md)。 |
 | [MySQL InnoDB](database-connectivity.md#mysql-innodb) | 行级锁、事务、复合索引和唯一键补写。**联调实测** · [搭配 JDBC 领取发货任务](../../labs/mysql-skip-locked/README.md) · [发货流水索引](../../labs/mysql-shipment-index/README.md) · [运费补写、审计与关联签收单](../../labs/mysql-callback-upsert/README.md)。 |
 | [Apache Cassandra](database-connectivity.md#apache-cassandra) | 按分区查询、复制一致性与条件写入。**联调实测** · [两人同时预占最后一件库存](../../labs/cassandra-single-unit-lwt/README.md)。 |
 | [PostgreSQL](database-connectivity.md#postgresql) | 事务通知、独立监听连接与待办补扫。**联调实测** · [搭配 JDBC 唤醒发货工作者](../../labs/postgres-listen-notify/README.md) · [在数据库按商家限制订单读写](../../labs/postgresql-rls-store-orders/README.md)。 |
