@@ -1339,3 +1339,9 @@ OpenTelemetry Span Links 关联发货批次与多个生产链路
 已有 HTTP 链路传递、尾采样和增量指标实验，缺少一批消息由多个独立 trace 产生时的关联方式。用 Java SDK、W3C traceparent 和内存导出验证。
 
 JDK 17 和 OpenTelemetry Java 1.68.0 实跑。三条发货消息中两条携带 traceparent，消费 Span 是新 root、批次大小为 3，没有父级，实际导出的两个 Link 各对应原始 Trace/Span ID 与运单号。无 traceparent 的消息计入批次。最终干净复跑通过，构建与隔离依赖已清。 [运行教程](../labs/otel-shipment-batch-span-links/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8621ae762b46b36a4d8caf502a2b4881a715773b)
+
+MCP Java SDK + Tomcat 提供只读库存工具
+
+已有 gRPC 和 HTTP 服务调用实验，缺少内部助手发现并调用具有参数和返回结构的只读工具示例。用 Java SDK 和 Tomcat 通过 HTTP 完成联调。
+
+JDK 17、MCP Java SDK 2.2.0 和 Tomcat 11.0.29 实跑。回环 HTTP 发现 get_warehouse_stock 并核对 SKU 参数，BIKE-42 返回 17，新客户端查 EMPTY-18 得到 0，未知 SKU 与数字参数均返回工具错误。在独立检出复跑通过并清理构建目录。 [运行教程](../labs/mcp-java-warehouse-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a06a8ae4da942cf2312f910bb91c3d00285c2cec)
