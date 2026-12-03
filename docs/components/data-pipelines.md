@@ -139,6 +139,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货费用 CSV 可能有 UTF-8 BOM、乱序列或带逗号和换行的备注。用 Commons IO 去掉 BOM，交给 Commons CSV 按表头名称读取，校验重复及缺失列，再将费用解析成 `BigDecimal`。运行 [Commons CSV + Commons IO 导入实验](../../labs/commons-csv-shipment-import/README.md)，核对两条记录和分币精度。[Apache Commons CSV 指南](https://commons.apache.org/proper/commons-csv/apidocs/index.html)
 
+## Apache POI
+
+运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
+
 ## Apache Arrow
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)

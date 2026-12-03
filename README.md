@@ -107,6 +107,7 @@
 | 定时任务重启后怎样从下一批接着跑 | [Quartz JDBC 作业进度](labs/quartz-jdbc/README.md#重启后继续处理下一批)，运行 `./mvnw -B -f labs/quartz-jdbc/pom.xml -Dtest=QuartzJobCheckpointTest test` 验证游标恢复。 |
 | 发货接口退出后怎样让新 Worker 接手已登记的任务 | [JobRunr + H2 后台拣货任务](labs/jobrunr-persistent-shipment-job/README.md)，运行 `./mvnw -B -ntp -f labs/jobrunr-persistent-shipment-job/pom.xml clean test`，核对 Job ID、状态和实际拣货单。 |
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
+| 大批发货明细怎样逐行写进 XLSX | [Apache POI SXSSF + Java](labs/apache-poi-shipment-export/README.md)，运行 `./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml clean test`，核对行窗口、临时文件和最终读回。 |
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
 | 库存接口已写入却返回 503，流程怎样安全重试 | [Temporal + Go Activity](labs/temporal-activity-retry/README.md)，启动本地 Temporal 后运行 `(cd labs/temporal-activity-retry && go run -mod=readonly .)`。 |
 | 发货工作流怎样等待审批并只接受当前单号 | [Temporal + Java 审批 Signal](labs/temporal-shipment-approval-signal/README.md)，运行 `./mvnw -B -ntp -f labs/temporal-shipment-approval-signal/pom.xml clean test`，用 Query 核对等待状态。 |

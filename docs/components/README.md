@@ -124,6 +124,7 @@
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
 | [Apache Commons CSV](data-pipelines.md#apache-commons-csv) | CSV 表头、转义与记录解析。**本机实测** · [搭配 Commons IO 读取带 BOM 的发货费用文件](../../labs/commons-csv-shipment-import/README.md)。 |
+| [Apache POI](data-pipelines.md#apache-poi) | Java 读写 Office 文件，SXSSF 支持按窗口流式写出 XLSX。**本机实测** · [逐行导出发货明细并读回](../../labs/apache-poi-shipment-export/README.md)。 |
 | [Apache Iceberg](data-pipelines.md#apache-iceberg) | 表快照、数据文件管理和历史读取。**联调实测** · [搭配 PyIceberg 复算结账和当前金额](../../labs/iceberg-shipment-snapshots/README.md)。 |
 | [Apache SeaTunnel](data-pipelines.md#apache-seatunnel) | Source、Transform、Sink 数据集成任务 |
 | [Apache Camel](data-pipelines.md#apache-camel) | 应用间消息路由、协议连接和异常处理。**联调实测** · [搭配 File 和 HTTP 导入 CSV](../../labs/camel-file-http-import/README.md) · [用 JDBC 仓库跨重启去重](../../labs/camel-jdbc-event-dedup/README.md)。 |
