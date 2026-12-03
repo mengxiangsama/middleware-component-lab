@@ -607,3 +607,9 @@ macOS ARM64、官方 CUE 0.18.0 原生二进制已通过摘要校验，初测、
 检查已有 MyBatis 条件扣减、Memcached CAS 及数据库分册。加入 Cassandra 存储单 SKU 的条件预占，核对两个独立的真实客户端并发操作以及补货对旧版本请求的影响。[Cassandra 条件更新](https://cassandra.apache.org/doc/5.0.9/cassandra/developing/cql/dml.html#update-statement)
 
 macOS ARM64、Docker Engine 27.3.1、Cassandra 5.0.9 与镜像内置驱动 3.29.0 初测、两个干净检出及独立复跑通过。两人同时读到库存 1、版本 1，只有一人成功。普通 QUORUM 复读得到 0、版本 2 和实测获胜订单。补货后库存 1、版本 3，带版本 1 的请求仍被拒。范围为单节点、复制因子 1 和单分区，已清理容器、数据与本轮下载镜像，JAR 产物为 0。 [运行教程](../labs/cassandra-single-unit-lwt/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/520480ee58893067a06fc8a976160081f9cda472)
+
+## 2026-12-03 · Spring Boot 下线时保留在途发货请求
+
+检查已有 Actuator 启动探针、发布分册和 NGINX 长连接实验。缺少 Spring Boot 实例先拒收流量，再关闭 Tomcat 时仍能完成旧 HTTP 请求的端到端验证。[Spring Boot 优雅停机](https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html) · [Actuator 探针](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes)
+
+macOS ARM64、JDK 17.0.16 与 Spring Boot 4.2.0，独立两次实测通过。就绪由 HTTP 200 变为 503，存活仍为 200。关闭上下文后新回环 TCP 被拒绝，旧查询放行后返回 HTTP 200 与 shipment-101:READY。临时设为 immediate 时关闭先结束，验证器检出没有等待旧请求。范围为应用上下文关闭和本机探针，临时构建已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/spring-boot-shipment-drain/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0d57aa73511269285fc99a9ecb22e5c90b618a48)
