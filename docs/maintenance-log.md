@@ -907,3 +907,9 @@ MyBatis-Plus + H2 用数据权限限制仓库订单查询
 MyBatis-Plus 已覆盖租户、雪花 ID、乐观锁和批量导入，缺少单租户中员工可访问仓库的联表过滤。本轮收录 DataPermissionInterceptor 与带别名的 SQL 条件。[MyBatis-Plus 数据权限插件](https://baomidou.com/plugins/data-permission/)
 
 JDK 17、MyBatis-Plus 3.5.19、JSQLParser 5.4、H2 2.5.252 实测。东仓返回 101、103，西仓 102，两仓管理员返回 101、102、103，无权或缺少上下文返回空。保留业务状态过滤，异常后恢复外层权限并清空调用上下文。两项测试通过，构建目录已清理，未打包 JAR。 [运行教程](../labs/mybatis-plus-warehouse-row-permission/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1f7974c458af930ea7a25ffb13fee1c7db10d9fc)
+
+SQLite FTS5 + Python 同步已有商品表全文索引
+
+SQLite 已覆盖 WAL 读快照与恢复，全文检索常见示例使用 Lucene 或 Elasticsearch。本轮补 SQLite 应用原表的外部内容搜索、历史回填和事务同步。[SQLite FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
+
+Python 3.13.7 与 SQLite 3.50.4 两次实测通过。历史商品在 rebuild 后才命中，未提交的改名只对写连接可见，回滚恢复旧词项。提交改名与删除后，独立连接只查到新词项且通过 integrity-check。去掉更新触发器的对照未查到新关键词。临时数据库已清理，未生成镜像或打包 JAR。 [运行教程](../labs/sqlite-fts5-product-index/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6ee511e406dc7336074a77f20a64416567b3244c)
