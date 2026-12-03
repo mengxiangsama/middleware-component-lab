@@ -116,6 +116,10 @@ Spring Framework 的 `@ConcurrencyLimit` 可以限制某个受代理方法正在
 
 发货落库偶发暂时故障时，可启用 `@EnableResilientMethods`，在经 Spring 代理调用的服务方法上配置 `@Retryable` 和 `@Transactional`。在示例的代理次序下，重试包在事务外，每次失败先完成回滚，下一次调用才开启自己的事务。运行 [Spring Framework + H2 发货重试](../../labs/spring-transactional-shipment-retry/README.md)，核对首次回滚后提交、永久异常与重试耗尽。[Spring Framework 方法韧性](https://docs.spring.io/spring-framework/reference/core/resilience.html)
 
+## Go rate
+
+Go 询价 Worker 可用 `x/time/rate` 为每个承运商账户预约请求时刻，任务超期或提前取消时归还额度。运行 [Go rate 承运商询价](../../labs/go-rate-carrier-reservations/README.md)，用固定时刻核对取消前后的实际等待。 [Go rate API](https://pkg.go.dev/golang.org/x/time@v0.14.0/rate)
+
 ## Failsafe
 
 询价服务可把 Timeout 放到 RetryPolicy 外层，限制所有尝试及等待的总时长。把 Timeout 放到内层时，每次请求单独计时，已超时的调用可以交给重试策略处理。运行 [Failsafe 承运商询价](../../labs/failsafe-carrier-time-budget/README.md)，核对实际中断、单次与两次尝试的结果。 [Failsafe Timeout](https://failsafe.dev/timeout/)

@@ -406,6 +406,8 @@ SQLite 版本迁移含新增列和已有运单回填时，运行 [Goose + SQLite
 
 异步面单创建需要端到端核对最终状态时，运行 [Awaitility + JUnit](../labs/awaitility-shipment-eventually/README.md)，核对就绪与明确拒绝时的测试结果。
 
+Go 询价 Worker 需要给承运商限额预约并撤销过期任务时，运行 [Go x/time/rate](../labs/go-rate-carrier-reservations/README.md)，对照后续等待和预约归还。
+
 询价接口需要决定超时预算覆盖整次调用还是每次尝试时，运行 [Failsafe Timeout + RetryPolicy](../labs/failsafe-carrier-time-budget/README.md)，对照两种排列的中断、重试和报价结果。
 
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。

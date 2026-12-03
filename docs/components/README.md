@@ -278,6 +278,7 @@
 | [etcd](service-tools.md#etcd) | 键值读写、事务、Watch、租约与任务选主。**联调实测** · [租约过期后的接手与写入保护](../../labs/etcd-leader-election/README.md) · [从压缩历史恢复 Worker 列表](../../labs/etcd-watch-compaction/README.md)。 |
 | [ZooKeeper](service-tools.md#zookeeper) | znode、会话、版本与 Watch。**联调实测** · [搭配 Curator 监听门店配置](../../labs/curator-zookeeper-cache/README.md)。 |
 | [Apache Curator](service-tools.md#apache-curator) | ZooKeeper Java 客户端、会话管理和常用协调组件。**联调实测** · [CuratorCache 单节点快照](../../labs/curator-zookeeper-cache/README.md) · [仓库级互斥与日结去重](../../labs/curator-warehouse-mutex/README.md)。 |
+| [Go x/time/rate](service-tools.md#go-rate) | Go 进程内令牌桶、预约时刻和取消归还。**本机实测** · [承运商询价额度预约](../../labs/go-rate-carrier-reservations/README.md)。 |
 | [Failsafe](service-tools.md#failsafe) | JVM 重试、超时与策略组合。**本机实测** · [区分整笔询价与单次查询的时间预算](../../labs/failsafe-carrier-time-budget/README.md)。 |
 | [Resilience4j](service-tools.md#resilience4j) | Java 调用侧熔断、限流、并发隔离与异步超时。**可运行** · [按异常类型有限重试](service-tools.md#按异常类型有限重试)。**联调实测** · [搭配 Java HttpClient 保护库存查询](../../labs/resilience4j-inventory/README.md) · [按承运商隔离报价请求](../../labs/resilience4j-shipping-bulkheads/README.md) · [用有界线程池处理阻塞报价](../../labs/resilience4j-thread-pool-shipments/README.md)。 |
 | [Spring Framework 事务重试](service-tools.md#spring-framework-事务重试) | 指定可重试异常、尝试上限和事务代理次序。**联调实测** · [搭配 JDBC 与 H2 验证每次尝试的事务结果](../../labs/spring-transactional-shipment-retry/README.md)。 |

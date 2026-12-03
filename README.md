@@ -231,6 +231,7 @@
 | 承运商接口暂时失败时，怎样验证申请运单的重试 | [WireMock + Java HttpClient](labs/wiremock-shipment-retry/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`，核对 HTTP 状态、调用次数和幂等键。 |
 | 承运商测试接口怎样用一个模板响应不同运单 | [WireMock + Java 响应模板](labs/wiremock-shipment-response-template/README.md)，运行 `./mvnw -B -ntp -f labs/wiremock-shipment-response-template/pom.xml clean test`，核对不同请求和日志。 |
 | 异步生成面单时怎样在测试里识别就绪和明确拒绝 | [Awaitility + JUnit 面单状态](labs/awaitility-shipment-eventually/README.md)，运行 `./mvnw -B -ntp -f labs/awaitility-shipment-eventually/pom.xml clean test`，核对有界轮询与提前失败。 |
+| Go 承运商询价取消后怎样归还限流预约 | [Go x/time/rate](labs/go-rate-carrier-reservations/README.md)，运行 `go -C labs/go-rate-carrier-reservations test -count=1 -v`，核对超期归还和后续等待。 |
 | 承运商报价怎样区分整笔超时和单次超时 | [Failsafe Timeout + RetryPolicy](labs/failsafe-carrier-time-budget/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/failsafe-carrier-time-budget/pom.xml clean test`，核对超时中断、尝试次数及报价结果。 |
 | 库存接口持续返回 503 时怎样限制重试并恢复 | [Resilience4j + Java HttpClient](labs/resilience4j-inventory/README.md)，检查熔断后下游请求数和半开恢复。 |
 | 阻塞式承运商报价怎样放到专用线程，队列满就拒绝 | [Resilience4j ThreadPoolBulkhead](labs/resilience4j-thread-pool-shipments/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/resilience4j-thread-pool-shipments/pom.xml clean test`，核对执行线程、等待和拒绝。 |
