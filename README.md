@@ -205,6 +205,7 @@
 | 首选库存实例不就绪时怎样自动切到备用 | [Caddy + HTTP 就绪探针](labs/caddy-active-health/README.md)，准备 Python 3.10+ 和 Caddy 2.11.9 后运行 `python3 -B labs/caddy-active-health/verify.py --caddy /path/to/caddy`。 |
 | 本地 HTTP API 怎样通过 HTTPS 入口转发 | [Caddy + Python HTTP API](labs/caddy-tls-proxy/README.md)，运行 `python3 labs/caddy-tls-proxy/verify.py --caddy /absolute/path/to/caddy` 核对证书、转发和路径匹配。 |
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
+| 同名对账 CSV 被重算覆盖后怎样取回原来的报表 | [Restic 历史快照恢复](labs/restic-shipment-report-restore/README.md)，准备官方二进制后运行验证脚本，核对旧版、最新版和仓库完整性。 |
 | 对账程序怎样从含文本层的 PDF 运费发票提取金额 | [Apache PDFBox + Java](labs/pdfbox-freight-invoice/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/pdfbox-freight-invoice/pom.xml clean test`，核对字段及重复金额。 |
 | 发货凭证怎样按实际内容校验上传格式 | [Apache Tika + Java 文件类型识别](labs/tika-upload-content-type/README.md)，运行 `./mvnw -B -ntp -f labs/tika-upload-content-type/pom.xml clean test`，核对类型、后缀和探测后的流。 |
 | 大型发货对账文件怎样分段上传、完成或取消 | [SeaweedFS + AWS SDK S3 分段上传](labs/seaweedfs-s3-multipart/README.md)，准备 `weed` 后运行 Go 集成测试，核对拼接摘要、对象可见性与取消结果。 |
