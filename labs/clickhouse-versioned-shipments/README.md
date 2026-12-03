@@ -48,4 +48,8 @@ python3.13 -m venv "$env_dir"
 
 2026-12-03 在 macOS 26.5 ARM64、Python 3.13.7 和 chDB 4.0.2 中实测通过，内置 ClickHouse 引擎版本为 25.8.2.1。
 
-[验证脚本](verify.py)使用一个本地表和两组业务键。生产查询成本需按实际排序键、分区和数据量验证。按日期分区时，规划同一业务键的写入位置，后台合并发生在分区内。[合并行为](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree)
+## 更正跨分区时的对照
+
+[验证脚本](verify.py)另建一张按 `reported_day` 分区的表，故意把同一运单的第 1 版和第 2 版写进两天。执行实验合并后，普通查询仍有 2 行、2,500 分。用 `FINAL` 并设置 `do_not_merge_across_partitions_select_final = 0`，跨分区只保留第 2 版 1,500 分。将该设置改为 `1` 后，每个分区内独立去重，查询又得到 2 行、2,500 分。
+
+使用分区内的 `FINAL` 优化前，确认同一业务键的所有版本都按稳定字段分到同一个分区，例如采用首次发货日期。生产查询成本需用实际排序键、分区与数据量验证。[ClickHouse 的 `FINAL` 与分区](https://clickhouse.com/resources/engineering/clickhouse-optimize-table-final)

@@ -51,7 +51,33 @@ def verify(session):
     print("After the lab merge: raw table has 2 rows / 2300 cents.")
 
 
+def verify_partition_boundary(session):
+    session.query("""
+        CREATE TABLE shipment_by_report_day (
+            reported_day Date,
+            shop_id UInt16,
+            shipment_no String,
+            event_version UInt64,
+            amount_cents UInt64
+        ) ENGINE = ReplacingMergeTree(event_version)
+        PARTITION BY reported_day
+        ORDER BY (shop_id, shipment_no)
+    """)
+    session.query("""
+        INSERT INTO shipment_by_report_day VALUES
+            ('2026-12-01', 101, 'S-11', 1, 1000),
+            ('2026-12-02', 101, 'S-11', 2, 1500)
+    """)
+    session.query("OPTIMIZE TABLE shipment_by_report_day FINAL")
+    expect(session, "SELECT count(), sum(amount_cents) FROM shipment_by_report_day", "2\t2500")
+    final_query = "SELECT count(), sum(amount_cents) FROM shipment_by_report_day FINAL"
+    expect(session, final_query + " SETTINGS do_not_merge_across_partitions_select_final = 0", "1\t1500")
+    expect(session, final_query + " SETTINGS do_not_merge_across_partitions_select_final = 1", "2\t2500")
+    print("Across reporting partitions: FINAL = 1 row / 1500 cents; partition-local FINAL = 2 rows / 2500 cents.")
+
+
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="mcl-clickhouse-shipments-") as scratch:
         with closing(Session(str(Path(scratch) / "session"))) as session:
             verify(session)
+            verify_partition_boundary(session)
