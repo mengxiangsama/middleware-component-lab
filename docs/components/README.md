@@ -192,6 +192,7 @@
 | [Spring Boot Actuator](release-tools.md#spring-boot-actuator) | 健康探针、应用信息与 JVM 指标。**可运行** · [HTTP 探针](release-tools.md#搭配-kubernetes-使用-http-探针) · [导出 JVM 指标](release-tools.md#搭配-prometheus-采集应用指标)。**联调实测** · [导出发货业务耗时](../../labs/micrometer-actuator-timer/README.md) · [就绪摘流和在途请求排空](../../labs/spring-boot-shipment-drain/README.md)。 |
 | [Grafana k6](release-tools.md#grafana-k6) | 用脚本发送请求、统计指标，并按阈值给出退出状态。**联调实测** · [搭配 HTTP 库存 API 做发布门禁](../../labs/k6-http-release-gate/README.md)。 |
 | [Argo Rollouts](release-tools.md#argo-rollouts) | 灰度权重、观察与自动分析、晋级或中止 |
+| [Micronaut](release-tools.md#micronaut) | 类型化配置、编译期依赖注入及按名称创建 Bean。**本机实测** · [按承运商生成报价客户端](../../labs/micronaut-carrier-quote-config/README.md)。 |
 | [fsnotify](release-tools.md#fsnotify) | Go 本地文件系统通知与目录监听。**联调实测** · [原子替换发货 Worker 配置并保留最后有效值](../../labs/fsnotify-worker-config-reload/README.md)。 |
 | [Pydantic Settings](release-tools.md#pydantic-settings) | Python 配置来源、优先级、嵌套字段与启动校验。**本机实测** · [合并发货 Worker 的 `.env`、环境变量和挂载凭据](../../labs/pydantic-settings-shipment-worker/README.md)。 |
 | [OpenFeature 与 flagd](release-tools.md#openfeature-与-flagd) | 类型化功能开关、请求上下文、规则求值和默认值。**联调实测** · [搭配 Go 按门店灰度运费预估](../../labs/openfeature-flagd/README.md)。 |

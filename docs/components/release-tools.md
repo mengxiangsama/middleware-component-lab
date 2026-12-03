@@ -96,6 +96,10 @@ scrape_configs:
 
 应用需要记录发货资格检查的耗时时，增加 Micrometer 的业务 Timer，按检查结果导出累计桶，再由 Prometheus 抓取。实验同时验证应用导出、实际抓取和即时查询。[发货耗时实验](../../labs/micrometer-actuator-timer/README.md)
 
+## Micronaut
+
+Java 报价服务可以用 `@EachProperty` 将 `shipping.carriers` 下的子配置分别绑定，再用 `@EachBean` 为每家承运商自动建立按名称查找的客户端。运行 [Micronaut 承运商配置](../../labs/micronaut-carrier-quote-config/README.md)，用 JDK 25 核对不同费率、默认值和某组缺失必填键时的行为。[Micronaut 配置指南](https://docs.micronaut.io/5.2.x/core/)
+
 ## fsnotify
 
 Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的父目录。写入方先创建临时文件再用 Rename 替换目标，监听方收到目标路径事件后重读、校验并发布新配置。运行 [fsnotify 配置热加载](../../labs/fsnotify-worker-config-reload/README.md)，核对有效更新、无效 JSON 保留旧值及下一次更正生效。[fsnotify 文件监听建议](https://pkg.go.dev/github.com/fsnotify/fsnotify#hdr-Watching_a_file_doesn_t_work_well)

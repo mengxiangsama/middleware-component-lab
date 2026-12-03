@@ -328,6 +328,8 @@ Java 项目准备升级公共依赖时，运行 [Maven Enforcer 依赖收敛验�
 
 共用 Kubernetes YAML 并按环境修改发布配置时，运行 [Kustomize + kubeconform 实验](../labs/kustomize-overlays/README.md)。渲染预发和生产 overlay，核对副本数和镜像标签，再用 Schema 拦截错误字段。
 
+Java 报价服务想让每家承运商拥有各自的费用配置时，运行 [Micronaut 命名配置](../labs/micronaut-carrier-quote-config/README.md)，检查独立客户端、默认费率和缺失配置的异常。
+
 Go Worker 需要在本地配置文件替换后调整批次时，运行 [fsnotify 配置热加载](../labs/fsnotify-worker-config-reload/README.md)，核对事件触发重读、错误值和恢复。
 
 Python 发货 Worker 在本地和容器里使用不同队列或参数时，运行 [Pydantic Settings](../labs/pydantic-settings-shipment-worker/README.md)，分别核对 dotenv、部署变量和挂载凭据。
