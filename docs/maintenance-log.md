@@ -655,3 +655,9 @@ macOS ARM64、官方 CoreDNS 1.15.0 原生二进制通过摘要校验，两次�
 检查 Camel File→HTTP 重试、MQ 消费去重及数据同步示例。已有故障重试与文件归档，缺少通过持久去重仓库在重启后避免重复写业务历史的案例。[Camel Idempotent Consumer](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html)
 
 macOS ARM64、OpenJDK 17.0.16、Camel 4.22.3 LTS 与 H2 2.5.252，初测、两次干净检出和独立复跑通过。第一个 Camel Context 保存 PAID，关闭后另一个 Context 使用同一 H2 文件，跳过重复的 PAID，接受同一订单的 SHIPPED。JDBC 业务表和去重仓库最终各有两条。禁用跳过重复的对照导致重写 PAID 并被验证脚本检出。范围为正常重启，独立业务写入与去重存储的崩溃间隙需在项目中处理。临时数据库与构建目录已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/camel-jdbc-event-dedup/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4b33dd77c49aa80125c188f2512db868b6e75d82)
+
+## 2026-12-03 · Flyway 可重复迁移维护发货报表视图
+
+检查 Flyway 版本迁移、校验失败与 Spring Boot 自动迁移。已有示例核对 V 脚本，本轮增加使用校验和控制 R 脚本何时重新创建视图的实际场景。[Flyway 可重复迁移](https://documentation.red-gate.com/fd/repeatable-migrations-273973335.html)
+
+macOS ARM64、OpenJDK 17.0.16、Flyway 13.13.0 与 H2 2.5.252 初测、两次干净检出和独立复跑通过。首次迁移 V1、V2 与 R 视图共 3 个脚本，再次为 0。只更新 R 文件后执行 1 个脚本，校验和从 241186614 变成 -369309460，报表东仓从 7 到 4，西仓从 16 到 6；版本历史保留 V1/V2，四条源数据可复读，旧视图记录显示 Superseded。再次运行是 0。临时数据库与构建已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/flyway-repeatable-report-view/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2bd6f998121d978c49451d59aa2c07cefec4b86e)
