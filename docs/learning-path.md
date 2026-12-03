@@ -484,6 +484,8 @@ HikariCP 需要观察连接池等待时，运行 [HikariCP + Micrometer 指标](
 
 Go 服务要试采集原生延迟直方图时，运行 [Prometheus Go Client](../labs/prometheus-go-native-quote-histogram/README.md)，检查经典累计计数和原生稀疏桶实际通过 HTTP 导出时的格式。
 
+发货应用已用 StatsD 上报计数时，运行 [Telegraf + StatsD](../labs/telegraf-statsd-warehouse-counts/README.md)，核对两次输出间东仓累加和西仓计数。
+
 仓库对账是很快退出的批处理时，运行 [Prometheus Pushgateway](../labs/prometheus-pushgateway-warehouse-batch/README.md)，核对同一仓的结果覆盖和停用后分组的清理。
 
 需要从应用外观察就绪端点时，运行 [Prometheus + Blackbox Exporter](../labs/prometheus-blackbox-http/README.md)，对照三种状态下的 `up`、`probe_success` 和 HTTP 状态码。

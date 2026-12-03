@@ -1,0 +1,15 @@
+[agent]
+  interval = "250ms"
+  flush_interval = "250ms"
+  round_interval = false
+  omit_hostname = true
+
+[[inputs.statsd]]
+  protocol = "udp"
+  service_address = "127.0.0.1:${LAB_STATSD_PORT}"
+  datadog_extensions = true
+  delete_counters = false
+
+[[outputs.file]]
+  files = ["${LAB_STATSD_METRICS}"]
+  data_format = "influx"

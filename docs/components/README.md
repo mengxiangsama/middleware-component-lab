@@ -304,6 +304,7 @@
 | [Micrometer](service-tools.md#micrometer) | 在 Java 中记录计数、耗时和分布。**联调实测** · [搭配 Actuator 与 Prometheus 查看发货耗时](../../labs/micrometer-actuator-timer/README.md) · [限制一个指标的标签值数量](../../labs/micrometer-prometheus-tag-budget/README.md)。 |
 | [Prometheus](service-tools.md#prometheus) | 抓取指标、PromQL、记录规则和告警。**联调实测** · [抓取应用业务指标并查询耗时桶](../../labs/micrometer-actuator-timer/README.md) · [用 Go Client 导出原生与经典直方图](../../labs/prometheus-go-native-quote-histogram/README.md)。**可运行** · [测试订单服务抓取失败告警](service-tools.md#测试订单服务抓取失败告警)，含 [pending 状态与等待重置验证](../../labs/prometheus-rules/README.md)。 |
 | [VictoriaMetrics](observability-tools.md#victoriametrics) | 时序存储、Prometheus 兼容读写与 MetricsQL。**联调实测** · [按实例处理发货计数器重置再汇总](../../labs/victoriametrics-shipment-counter/README.md)。 |
+| [Telegraf](observability-tools.md#telegraf) | 指标采集、StatsD 聚合和 Influx 行协议。**联调实测** · [按仓区汇总发货计数](../../labs/telegraf-statsd-warehouse-counts/README.md)。 |
 | [Prometheus Pushgateway](observability-tools.md#prometheus-pushgateway) | 短命批任务推送、分组指标覆盖及下线清理。**实测** · [按仓库暴露对账结果](../../labs/prometheus-pushgateway-warehouse-batch/README.md)。 |
 | [Blackbox Exporter](observability-tools.md#blackbox-exporter) | HTTP 等协议的外部探测与状态诊断。**联调实测** · [搭配 Prometheus 验证就绪、失败与恢复](../../labs/prometheus-blackbox-http/README.md)。 |
 | [Alertmanager](observability-tools.md#alertmanager) | 告警路由、分组、抑制、静默与通知。**联调实测** · [搭配 Prometheus 合并订单告警](../../labs/alertmanager-webhook/README.md)。 |
