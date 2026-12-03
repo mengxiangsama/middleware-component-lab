@@ -1033,3 +1033,9 @@ ArchUnit 校验发货模块分层
 仓库已有 Spring Modulith 的业务模块约束。补上 ArchUnit 在原生 Java 项目中检查 Web、应用、领域和存储层依赖的接法。
 
 JDK 17 和 ArchUnit 1.5.1 读取真实编译类。正常 Web→应用→领域端口流程读出发货单 42 的 READY 状态，测试定位应用层 DirectShipmentLookup.find(long) 对存储实现 InMemoryShipmentStatus.statusOf(long) 的调用。移除该约束的反例使预期违规断言失败。2 项测试通过，所用构建目录及独占 Maven 缓存已清理。 [运行教程](../labs/archunit-shipment-layering/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93b903a649bc4d12c6a3c10a78d07c883cf7a886)
+
+Go decimal 整单优惠分摊与分币尾差
+
+近期多为 Java 与数据库。已有费用精确求和教程，缺少 Go 订单结算把整单优惠分摊到商品行并复用到对账的实测。
+
+Go 1.24.2 和 shopspring/decimal 1.6.0 实测。1.00 元按固定行 ID 分成 0.34/0.33/0.33，2.53 元分为 2.02/0.51/0.00，反转输入顺序结果一致。三行独立舍入的对照为 0.99。五种无效输入被拒绝，测试、go vet 和独立复跑通过，临时 Go 缓存已清。 [运行教程](../labs/go-decimal-invoice-discount/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/71b0447a612024ef12487fd1405a5b1e4eface78)
