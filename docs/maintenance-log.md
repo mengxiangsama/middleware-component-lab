@@ -1135,3 +1135,9 @@ Liquibase 显式 demo 上下文限制样例数据
 已有 Liquibase 标签回退验证，尚无多个环境共用 changelog 时隔离演示种子数据的实测。选 @ 上下文加 H2 验证省略过滤条件时的行为。
 
 Liquibase 5.0.4、JDK 17、H2 2.5.252 实测，无上下文及 production 都执行建表，样例数为 0。显式 demo 连续更新两次只有一条样例和两条已执行迁移记录。去掉 @ 的对照在无上下文时意外写入，断言检测到。独立两项测试通过，三个构建目录及隔离依赖已清。 [运行教程](../labs/liquibase-demo-context/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01a7acb74a23a4a6ed217590b450017a8e031314)
+
+Apache PDFBox 读取运费发票并核对金额
+
+已有 Apache Tika 核对上传文件的 MIME，缺少将固定版式文本 PDF 提取为对账字段的独立示例。选 PDFBox 的页面位置排序与金额校验。
+
+JDK 17 和 PDFBox 3.0.8 实际生成并解析两份合成发票。按位置排序得到 FRT-DEMO-101、CNY、BigDecimal 138.40；两条合计字段被拒绝。关闭排序的对照因发票号无法正确提取而失败。独立两项通过，合成 PDF、字体缓存、Maven 依赖和构建输出已清。 [运行教程](../labs/pdfbox-freight-invoice/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c61cdf7b15483cc5cc31644c9c08f51729dcb993)
