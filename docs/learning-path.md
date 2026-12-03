@@ -178,6 +178,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 应用通过 gRPC 提供库存查询时，运行 [gRPC Java + grpc_health_probe](../labs/grpc-health-probe/README.md)，核对依赖未就绪时存活和就绪探针的差别，再按文档设置 Kubernetes 容器探针。
 
+发货服务同时运行稳定版与灰度版时，运行 [Envoy 加权灰度](../labs/envoy-shipment-canary/README.md)，核对内部验收固定路由、普通请求的权重和上游实际收到的请求头。
+
 需要让 HTTP 入口根据就绪状态在主备实例间切换时，运行 [Caddy 主动健康检查](../labs/caddy-active-health/README.md)，对照后端探针状态和代理实际选择的实例。
 
 本地 HTTP 服务需要 HTTPS 测试入口时，运行 [Caddy + Python](../labs/caddy-tls-proxy/README.md)，验证连接使用的 CA、代理传递的协议和路径匹配。

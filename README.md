@@ -104,6 +104,7 @@
 | 库存接口响应很慢时怎样实测 Java 请求超时 | [Toxiproxy + Java HttpClient](labs/toxiproxy-http-timeout/README.md)，准备 JDK 17 和 Toxiproxy 2.13.0 后运行 `java labs/toxiproxy-http-timeout/HttpTimeoutDemo.java /path/to/toxiproxy-server`。 |
 | 承运商接口暂时失败时，怎样验证申请运单的重试 | [WireMock + Java HttpClient](labs/wiremock-shipment-retry/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`，核对 HTTP 状态、调用次数和幂等键。 |
 | 库存接口持续返回 503 时怎样限制重试并恢复 | [Resilience4j + Java HttpClient](labs/resilience4j-inventory/README.md)，检查熔断后下游请求数和半开恢复。 |
+| 发货接口怎样让普通流量加权分流、指定验收请求走灰度版 | [Envoy 加权灰度](labs/envoy-shipment-canary/README.md)，运行 `python3 -B -u labs/envoy-shipment-canary/verify.py` 核对分流、头部和实际上游。 |
 | 怎样让带标记的商品查询走灰度版本 | [Spring Cloud Gateway Header 路由实验](labs/spring-cloud-gateway/README.md)，运行 `./mvnw -B -f labs/spring-cloud-gateway/pom.xml verify` 核对实际转发。 |
 | 订单状态怎样通过代理逐条到达客户端 | [NGINX + SSE 流式响应实验](labs/nginx-sse/README.md)，运行 `python3 labs/nginx-sse/verify.py` 核对首条事件在流结束前到达。 |
 | WebSocket 后端准备下线时怎样保留旧连接 | [NGINX + Netty WebSocket](labs/nginx-netty-websocket/README.md)，构建 Netty 示例并准备 NGINX 和 Python websockets，运行 `python3 labs/nginx-netty-websocket/verify.py --nginx /path/to/nginx`。 |
@@ -282,7 +283,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、ShardingSphere-JDBC、R2DBC、H2、SQLite、MySQL InnoDB、PostgreSQL |
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、MongoDB Change Stream、Kafka Connect、Apicurio Registry |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
-| 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Spring Cloud Gateway |
+| 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Envoy、Spring Cloud Gateway |
 | 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
 | 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、VictoriaMetrics、Alertmanager、Tempo |
 | 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |

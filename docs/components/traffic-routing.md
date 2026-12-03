@@ -72,6 +72,10 @@ Tag Router 按每次 RPC 的 `dubbo.tag` 从候选 Provider 地址中筛选实�
 - Dubbo 3 可在 Consumer 调用前用 `RpcContext.getClientAttachment().setAttachment("dubbo.tag", "canary")`。Provider 通过 `RpcContext.getServerAttachment()` 读取本次入站标签。需要继续调用下游时，在该次出站调用前设置 `ClientAttachment`，并核对实际标签。Dubbo 3 默认清理调用上下文，不自动将上游附件带入下一跳，可用 `PenetrateAttachmentSelector` 显式选出需透传的键。老版本的附件 API 和透传行为不同。[Dubbo 3 附件传递](https://dubbo.apache.org/en/overview/mannual/java-sdk/tasks/framework/attachment/)
 - 分别测试带标签、无标签和 canary Provider 下线。动态规则的 `force: true` 在标签子集为空时返回无 Provider 异常，`force: false` 可回退至无标签子集。停用动态规则前先确认是否仍有静态标签，并复测 Consumer 实际命中的版本。[TagRule 字段](https://dubbo.apache.org/en/overview/what/core-features/traffic/tag-rule/) · [流量隔离示例](https://dubbo.apache.org/en/overview/mannual/java-sdk/tasks/traffic-management/isolation/)
 
+## Envoy
+
+发货接口保留相同的请求路径时，可在 Envoy 设置两条有顺序的路由。第一条把可信入口标记的验收请求发给灰度版，第二条按权重分配普通请求。运行 [Envoy + HTTP 发货灰度](../../labs/envoy-shipment-canary/README.md)，用真实上游响应核对分流比例，并确认内部标记在选路后移除。[Envoy 路由配置](https://www.envoyproxy.io/docs/envoy/v1.40.2/api-v3/config/route/v3/route_components.proto)
+
 ## Spring Cloud Gateway
 
 运行 [WebFlux Header 路由实验](../../labs/spring-cloud-gateway/README.md)，用两个本地 HTTP 上游验证精确匹配和 Header 转发，再停止灰度上游核对响应以及稳定版是否收到请求。
