@@ -460,3 +460,9 @@ JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问�
 检查首页、缓存分析分册和既有 ClickHouse 支付汇总。原示例验证增量聚合与去重，本轮补同一发货记录的重复投递、旧版本迟到和金额更正，观察普通报表和当前值查询的差异。[ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) · [chDB 4.0.2](https://github.com/chdb-io/chdb/releases/tag/v4.0.2)
 
 macOS 26.5 ARM64、Python 3.13.7、chDB 4.0.2 内置 ClickHouse 25.8.2.1。运行 `python -B labs/clickhouse-versioned-shipments/verify.py`，真实 ClickHouse 表在合并前普通聚合为 4 行 4,800 分，FINAL 为 2 行 2,300 分，保留门店 101 的更正 1,500 分和门店 202 的 800 分。恢复并执行实验合并后，普通聚合也为 2 行 2,300 分。首页、目录、分册和学习路线已更新。 [运行教程](../labs/clickhouse-versioned-shipments/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/42386e0884007f0b8de55cb1caf8a490cf0fb544)
+
+## 2026-12-03 · etcd Watch 历史压缩后恢复派单 Worker
+
+核对首页、服务治理分册和既有 etcd 租约选主实验。选主验证执行资格，派单副本的本地 Worker 列表还需要能处理断线期间的覆盖和删除。本轮补足旧 Watch 修订号不可用后的完整恢复过程。[etcd 历史压缩](https://etcd.io/docs/v3.6/dev-guide/interacting_v3/#compacted-revisions) · [一致性保证](https://etcd.io/docs/v3.6/learning/api_guarantees/)
+
+macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版客户端，运行 `sh labs/etcd-watch-compaction/verify.sh` 初测和独立复跑通过。Watch 从修订号 3 开始时返回 CompactRevision=4。修订号 4 的全量快照移除了已删除 Worker；从 5 恢复收到读取和建连之间的更新，修订号 6 的事务再删除一个 Worker 并新增一个。端口冲突对照中独立已有实例留在修订号 1，未写入实验键。首页、目录、分册和学习路线已更新。 [运行教程](../labs/etcd-watch-compaction/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1989df961af5a2c8ae62c0626ea0b99caec9214)
