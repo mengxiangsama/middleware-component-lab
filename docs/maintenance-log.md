@@ -817,3 +817,9 @@ MapStruct + Java 按字段白名单部分更新运单
 HTTP 示例覆盖请求版本和客户端响应。应用模块册缺少生成式 DTO 到业务对象映射。本轮用 MapStruct 注解处理器验证可写字段、缺省字段和已加载业务对象。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)
 
 JDK 17、MapStruct 1.6.3 编译实际 Mapper，多次实测，两项断言全部通过。地址和电话分别更新，未更新字段保持，运单编号、仓库和状态保留原值。分别去掉白名单与 null 忽略的对照均失败。已清理生成类、构建目录和本轮专用 Maven 缓存，未打包 JAR。 [运行教程](../labs/mapstruct-shipment-patch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/adb49e4ca80e8042c82ddf1edb2d2dbe1e3b0938)
+
+Cosign + SHA-256 签名并校验发布清单
+
+制品分册已有构建及 SBOM，缺少可离线实测的发布文件签名校验。本轮用临时自管密钥签名合成发布清单，在独立公钥下验证文件与发布清单。[Cosign 文件签名](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/)
+
+Cosign 3.1.6 原生二进制在网络禁用环境三次验证。原始清单验签通过且文件摘要一致，单独修改文件触发摘要不匹配，再改清单返回 invalid signature，退出码 1。测试密钥、清单、签名包及下载二进制已清理，未打包 JAR。 [运行教程](../labs/cosign-release-manifest/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/911657ab7ae6badeed29a188ebfd911d38c20c04)
