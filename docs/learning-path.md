@@ -124,6 +124,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 如果关停期间可能错过门店日结，运行 [Spring Boot + Quartz JDBC 补跑](../labs/quartz-jdbc/README.md)。先检查重启后仍有原触发器，再核对补跑写入的门店和业务日期。
 
+整单优惠涉及按商品行退款时，运行 [Go decimal 分摊](../labs/go-decimal-invoice-discount/README.md)，核对尾差分给哪一条明细，并重排明细检查结果一致。
+
 业务上传的 CSV 有可能换列或使用多行备注时，运行 [Commons CSV + Commons IO](../labs/commons-csv-shipment-import/README.md)，核对真实文件的表头、引号、换行和金额。
 
 供应商货品清单用 HTML 提供时，运行 [jsoup 商品目录导入](../labs/jsoup-supplier-catalog/README.md)，核对哪些商品、价格和说明格式入库。

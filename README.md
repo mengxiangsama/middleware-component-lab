@@ -128,6 +128,7 @@
 | 仓库对账怎样按北京时间在工作日触发，并跳过临时停业日 | [Quartz CronTrigger + HolidayCalendar](labs/quartz-holiday-calendar/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/quartz-holiday-calendar/pom.xml clean test`，核对触发时间和日期排除。 |
 | 定时任务重启后怎样从下一批接着跑 | [Quartz JDBC 作业进度](labs/quartz-jdbc/README.md#重启后继续处理下一批)，运行 `./mvnw -B -f labs/quartz-jdbc/pom.xml -Dtest=QuartzJobCheckpointTest test` 验证游标恢复。 |
 | 发货接口退出后怎样让新 Worker 接手已登记的任务 | [JobRunr + H2 后台拣货任务](labs/jobrunr-persistent-shipment-job/README.md)，运行 `./mvnw -B -ntp -f labs/jobrunr-persistent-shipment-job/pom.xml clean test`，核对 Job ID、状态和实际拣货单。 |
+| 整单优惠怎样分摊到商品行并补齐一分钱尾差 | [Go shopspring/decimal](labs/go-decimal-invoice-discount/README.md)，运行 `go -C labs/go-decimal-invoice-discount test -count=1 -v`，检查分币合计及输入顺序变化后的结果。 |
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
 | 供应商只提供 HTML 商品目录时怎样导入 | [jsoup + Java](labs/jsoup-supplier-catalog/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jsoup-supplier-catalog/pom.xml clean test`，核对 SKU、价格及允许保留的说明格式。 |
 | 大批发货明细怎样逐行写进 XLSX | [Apache POI SXSSF + Java](labs/apache-poi-shipment-export/README.md)，运行 `./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml clean test`，核对行窗口、临时文件和最终读回。 |
