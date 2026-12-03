@@ -360,6 +360,8 @@ Node.js 路由需要在运行时验证运单格式并按约定返回字段时，
 
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
+运维命令需要明确指定仓区范围时，运行 [Picocli 对账命令](../labs/picocli-shipment-reconciliation-scope/README.md)，核对合法参数的计划和非法组合的退出状态。
+
 仓库出入库报表共用同一个输入时，运行 [Go Task + Taskfile](../labs/taskfile-warehouse-reports/README.md)，核对一次校验、两份汇总和清单。
 
 基础设施代码需要更改资源地址时，运行 [OpenTofu moved](../labs/opentofu-warehouse-resource-move/README.md)，核对计划差异和应用后的本地状态。

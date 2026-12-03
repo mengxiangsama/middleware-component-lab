@@ -76,6 +76,7 @@
 | 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查短暂故障、持续故障和等待时间重置。 |
 | 两个订单实例同时出故障时怎样只发一条告警 | [Prometheus + Alertmanager](labs/alertmanager-webhook/README.md)，在本地 Webhook 核对合并后的触发和恢复通知。 |
 | 库存 API 错误比例过高时怎样自动卡住发布 | [Grafana k6 + HTTP 库存 API](labs/k6-http-release-gate/README.md)，准备 Python 3.9+ 和 k6 2.4.0 后运行 `python3 -B labs/k6-http-release-gate/verify.py --k6 /path/to/k6`。 |
+| 发货对账命令怎样要求单仓或全仓恰选一个 | [Picocli + Java](labs/picocli-shipment-reconciliation-scope/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/picocli-shipment-reconciliation-scope/pom.xml clean test`，核对退出码与计划。 |
 | 入库和出库报表怎样共用一次校验并在生成后组装清单 | [Go Task + Taskfile](labs/taskfile-warehouse-reports/README.md)，准备 Task CLI 后用验证脚本核对共享依赖、两份报表和坏输入。 |
 | 基础设施配置重命名时怎样迁移 OpenTofu 状态地址 | [OpenTofu moved](labs/opentofu-warehouse-resource-move/README.md)，准备 CLI 后运行 `python3 -B labs/opentofu-warehouse-resource-move/verify.py`，核对计划动作和应用后的资源 ID。 |
 | 扩容前怎样核对 Spring 连接池的总预算 | [CUE + Kubernetes 发布值](labs/cue-database-budget/README.md)，准备 CUE 后运行 `sh labs/cue-database-budget/verify.sh` 核对超额拦截和预算边界。 |

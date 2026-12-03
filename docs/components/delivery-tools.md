@@ -2,6 +2,10 @@
 
 以下示例使用测试命名空间和测试项目。开始前确认当前 Kubernetes context、命名空间和镜像仓库地址。
 
+## Picocli
+
+Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让脚本明确传入单仓或全仓。运行 [Picocli 发货对账计划](../../labs/picocli-shipment-reconciliation-scope/README.md)，核对计划输出、参数错误和退出码。 [Picocli 互斥选项](https://picocli.info/#_mutually_exclusive_options)
+
 ## Go Task
 
 仓库报表可用 Taskfile 为入库和出库任务安排同一个输入校验，再让清单等待两份汇总。运行 [Go Task 出入库报表](../../labs/taskfile-warehouse-reports/README.md)，核对共享校验只运行一次和无效输入阻止后续任务。 [Task 依赖与执行](https://taskfile.dev/docs/guide/)
