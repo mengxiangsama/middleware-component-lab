@@ -160,6 +160,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 ## 指标、日志与链路
 
+需要知道 Java 应用里的发货查询执行了几次、哪类超过慢查询阈值时，运行 [Druid + MySQL](../labs/druid-mysql-stat/README.md)，核对业务记录、SQL 模板与连接池统计。
+
 需要从应用外观察就绪端点时，运行 [Prometheus + Blackbox Exporter](../labs/prometheus-blackbox-http/README.md)，对照三种状态下的 `up`、`probe_success` 和 HTTP 状态码。
 
 告警上线前，先运行 [Prometheus 告警规则实验](../labs/prometheus-rules/README.md)，用固定样本核对短暂故障不触发、持续故障触发、恢复解除，以及等待时间重置。再运行 [Prometheus + Alertmanager 实验](../labs/alertmanager-webhook/README.md)，核对两个实例的故障和恢复是否分别合成一条 Webhook 通知。

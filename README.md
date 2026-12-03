@@ -52,6 +52,7 @@
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |
 | 支付事件乱序到达时怎样按付款时间汇总 | [Flink 事件时间窗口](labs/flink-event-time/README.md)，运行 `./mvnw -B -f labs/flink-event-time/pom.xml clean verify` 核对两个窗口和迟到输出。 |
 | 订单查询拿不到数据库连接时怎样定位 | [HikariCP + H2](labs/hikaricp-pool/README.md)，运行 `./mvnw -B -f labs/hikaricp-pool/pom.xml clean verify` 验证连接池满载和归还后的恢复。 |
+| 哪类发货查询执行频繁或超过慢查询阈值 | [Druid + MySQL](labs/druid-mysql-stat/README.md)，准备 JDK 17 和 Docker，运行 `sh labs/druid-mysql-stat/verify.sh` 核对 SQL 归组、耗时和连接归还。 |
 | 多个发货服务副本怎样共用 PostgreSQL 后端连接 | [PgBouncer + PostgreSQL](labs/pgbouncer-transaction-pool/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/pgbouncer-transaction-pool/verify.py` 核对排队、提交和连接复用。 |
 | 多个发货服务副本怎样共用 MySQL 后端连接 | [ProxySQL + MySQL](labs/proxysql-mysql-multiplexing/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/proxysql-mysql-multiplexing/verify.py` 核对事务占用和提交后的复用。 |
 | 报表读取期间怎样继续登记新发货 | [SQLite + JDBC 读写快照](labs/sqlite-wal-snapshot/README.md)，运行 `./mvnw -B -f labs/sqlite-wal-snapshot/pom.xml clean verify` 核对报表金额与写入竞争。 |
@@ -261,7 +262,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
 | 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
 | 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、ElasticJob、DolphinScheduler |
-| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、H2、SQLite、MySQL InnoDB、PostgreSQL |
+| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、H2、SQLite、MySQL InnoDB、PostgreSQL |
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、Kafka Connect、Apicurio Registry |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
 | 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Spring Cloud Gateway |
