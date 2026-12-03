@@ -99,6 +99,7 @@
 | 发货接口退出后怎样让新 Worker 接手已登记的任务 | [JobRunr + H2 后台拣货任务](labs/jobrunr-persistent-shipment-job/README.md)，运行 `./mvnw -B -ntp -f labs/jobrunr-persistent-shipment-job/pom.xml clean test`，核对 Job ID、状态和实际拣货单。 |
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
 | 库存接口已写入却返回 503，流程怎样安全重试 | [Temporal + Go Activity](labs/temporal-activity-retry/README.md)，启动本地 Temporal 后运行 `(cd labs/temporal-activity-retry && go run -mod=readonly .)`。 |
+| 快递和自提共用校验后怎样走各自的履约步骤 | [LiteFlow + Java 履约规则](labs/liteflow-shipment-routing/README.md)，运行 `./mvnw -B -ntp -f labs/liteflow-shipment-routing/pom.xml clean test`，核对 XML 规则和节点轨迹。 |
 | 发货看板怎样用短期数据库账号查订单 | [OpenBao + PostgreSQL](labs/openbao-postgres-credentials/README.md)，运行 `python3 -B -u labs/openbao-postgres-credentials/verify.py` 核对 60 秒租约和撤销后的连接。 |
 | 多个日结进程怎样选出当前执行者 | [etcd 租约选主](labs/etcd-leader-election/README.md)，实测接手和旧执行者的条件写入拒绝。 |
 | 派单 Worker 列表监听断线太久怎样恢复 | [etcd Watch + Go](labs/etcd-watch-compaction/README.md)，运行 `sh labs/etcd-watch-compaction/verify.sh`，核对历史压缩后重读与续接。 |

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<flow>
+    <nodes>
+        <node id="validate" class="io.github.middlewarelab.liteflow.ShipmentNodes$Validate"/>
+        <node id="chooseMethod" class="io.github.middlewarelab.liteflow.ShipmentNodes$ChooseMethod"/>
+        <node id="shipOrder" class="io.github.middlewarelab.liteflow.ShipmentNodes$ShipOrder"/>
+        <node id="authorizePickup" class="io.github.middlewarelab.liteflow.ShipmentNodes$AuthorizePickup"/>
+        <node id="rejectOrder" class="io.github.middlewarelab.liteflow.ShipmentNodes$RejectOrder"/>
+    </nodes>
+    <chain name="shipmentRouting">
+        IF(validate, SWITCH(chooseMethod).TO(shipOrder, authorizePickup), rejectOrder);
+    </chain>
+</flow>
