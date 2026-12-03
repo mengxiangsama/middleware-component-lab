@@ -919,3 +919,9 @@ QuestDB + HTTP ILP 乱序写入与分钟汇总
 Flink 已用事件时间窗口，DuckDB 与 Iceberg 覆盖文件和快照，仓库缺少时序库原生写入、指定时间戳和 SQL 时间桶联动。本轮收录 QuestDB。[QuestDB 指定时间戳](https://questdb.com/docs/concepts/designated-timestamp/)
 
 QuestDB 10.2.0、OpenJDK 25 ARM64 三次实测。HTTP ILP 依次提交并确认 103、102、104、101 可见；SQL 按时间排序为 101、102、103、104。指定 event_time、DAY 及 WAL 检查通过；UTC 两个分钟桶分别 18 和 38 件。数据库、下载包与本轮运行 JAR 已清除。 [运行教程](../labs/questdb-shipment-event-time/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e67ff4f19078d38100ccc71e30d704ac1240d8a9)
+
+Spring Security 发货方法同时校验操作权限和仓库
+
+OPA 与 SpiceDB 已覆盖独立策略服务，MyBatis-Plus 数据权限覆盖读查询。本轮补 Spring 服务方法的代理授权，联合角色权限和仓库归属后再执行写入。[Spring Security 方法授权](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html)
+
+JDK 17、Spring Security 7.2.0、Spring Framework 7.1.0 三次实测，各四项通过。真实代理允许东仓操作员发送东仓运单，同仓仅查看、跨仓和无认证上下文均拒绝且订单状态未改。测试服务和 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/spring-security-warehouse-method/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/15c1f6ea7e8f77408fbb00834a10048792db133f)
