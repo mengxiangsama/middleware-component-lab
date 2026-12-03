@@ -84,6 +84,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 文件导入中途失败后需要继续处理时，运行 [Spring Batch + H2](../labs/spring-batch-chunk-restart/README.md)，用同一导入编号重跑，核对已提交行、持久化检查点和续跑写入数。
 
+订单服务与仓库服务分别管理发货时限时，运行 [Nacos + Java 配置监听](../labs/nacos-order-config/README.md)，检查同名配置的两个分组，以及线上更新前后的业务判断。
+
 多副本共享日结执行资格时，运行 [etcd 租约选主实验](../labs/etcd-leader-election/README.md)，核对旧任务失去租约后何时接手，以及旧进程写入是否被拦截。
 
 发货任务以数据库行保存时，运行 [MySQL + JDBC 任务领取](../labs/mysql-skip-locked/README.md)。让一个事务持有行锁，核对其他连接可领取另一行，以及回滚后的接手。
