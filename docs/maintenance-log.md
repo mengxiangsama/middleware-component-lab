@@ -1327,3 +1327,9 @@ Tantivy Python 商品标题权重与匹配高亮
 已有 Elasticsearch、Meilisearch 和 Lucene，补上 Python 进程内索引按字段权重调整同一关键词排序、并生成匹配片段的例子。
 
 Python 3.13.7、Tantivy 0.27.0 本地实际索引。搜索 steel 时标题与描述权重 6:1 先排 bottle-01，改为 1:6 先排 carrier-02；不匹配文档排除，描述给出 <b>Steel</b> shell for cold storage。独立复跑通过，校验过的 wheel、私有安装和临时索引已清。 [运行教程](../labs/tantivy-product-relevance/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1ab5dc0c690eed36d82b87d6467eebf04c0ad7c)
+
+Conftest 校验 Service 与 Deployment 的选择器关系
+
+已有 Kustomize/kubeconform 检查字段结构和独立 OPA 网关权限。补上发布前用 Conftest 同时读取两类 YAML 资源，验证 Service 的标签范围有目标。
+
+校验官方原生 Conftest 0.71.1、OPA 1.21.1 的归档后在 macOS arm64 实跑。正确标签和命名空间返回 0，标签错误或命名空间不同时返回 1 并定位对应 Service。多文件合并和多文档 YAML 均验证，独立复跑通过，临时清单、归档和可执行文件已清。 [运行教程](../labs/conftest-service-deployment-selector/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/771dae80b82fcc32aff6047e156935ce0773fc88)
