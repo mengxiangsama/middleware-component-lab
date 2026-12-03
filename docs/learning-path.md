@@ -222,6 +222,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/undertow-report-dispatch/README.md)，检查唯一 I/O 线程在报表等待期间是否仍能响应。
 
+验证 Java 虚拟线程 HTTP 服务时，运行 [Helidon SE + Java 21](../labs/helidon-virtual-shipment-requests/README.md)，观察在承运商调用等待期间的状态请求以及两个处理器的线程类型。
+
 结算接口要并行请求仓库报价并保留权重排序时，运行 [Project Reactor 报价顺序](../labs/reactor-warehouse-quote-order/README.md)，核对更早完成的响应何时对下游可见。
 
 订单页面的 WebSocket 后端准备下线时，运行 [NGINX + Netty WebSocket](../labs/nginx-netty-websocket/README.md)，检查摘除后新连接的去向，以及旧连接是否还能收发。

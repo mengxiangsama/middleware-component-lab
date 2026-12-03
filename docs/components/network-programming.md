@@ -55,6 +55,10 @@ channel.pipeline().addLast(new IdleStateHandler(10, 0, 0), new CloseOnReadIdle()
 
 当 HTTP 报表需要等待数据库时，可用 `HttpServerExchange.dispatch(...)` 把任务交给 XNIO Worker，留出 I/O 线程处理状态等短请求。运行 [Undertow + XNIO 报表实验](../../labs/undertow-report-dispatch/README.md)，保持报表阻塞，同时在真实 HTTP 请求中核对状态响应和执行线程。[Undertow 请求生命周期](https://undertow.io/undertow-docs/undertow-docs-2.1.0/undertow-request-lifecycle.html)
 
+## Helidon SE
+
+使用 Helidon SE WebServer 处理会等待外部结果的请求时，可以用 `Thread.currentThread().isVirtual()` 在测试中核对处理器的实际执行线程。运行 [Helidon SE 发货请求](../../labs/helidon-virtual-shipment-requests/README.md)，让承运商请求等待，并在释放前用另一个真实 HTTP 请求查询服务状态。[Helidon WebServer](https://helidon.io/docs/v4/se/webserver/webserver)
+
 ## Aeron
 
 同机进程或应用模块要快速交接发货信号时，用 Aeron MediaDriver 为 `aeron:ipc` 管理共享日志缓冲区。发布端处理 `offer()` 的返回码，订阅端通过 `poll()` 推进读取位置。运行 [Aeron + Java IPC 背压实验](../../labs/aeron-ipc-back-pressure/README.md)，让订阅暂停到发布受拒，再恢复读取并重试同一条记录。[Aeron 发布与订阅](https://aeron.io/docs/aeron/publications-subscriptions/)

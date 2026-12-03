@@ -35,6 +35,7 @@
 | [Netty](network-programming.md#netty) | Java 异步网络编程、协议编解码及长连接管理。**可运行** · [WebSocket 回显](../../labs/netty-websocket/README.md)、[读空闲时回收长连接](network-programming.md#读空闲时回收长连接) · [按长度拆分 TCP 帧](../../labs/netty-length-field-framing/README.md)。 |
 | [Aeron](network-programming.md#aeron) | 低延迟 UDP 与 IPC 消息传输，发布端可根据返回码响应背压。**本机实测** · [暂停与恢复发货信号消费](../../labs/aeron-ipc-back-pressure/README.md)。 |
 | [Undertow](network-programming.md#undertow) | HTTP handler、I/O 线程与阻塞任务调度。**联调实测** · [把慢报表交给 XNIO Worker](../../labs/undertow-report-dispatch/README.md)。 |
+| [Helidon SE](network-programming.md#helidon-se) | Java HTTP 服务、路由和虚拟线程处理。**联调实测** · [核对发货状态和承运商请求的虚拟线程](../../labs/helidon-virtual-shipment-requests/README.md)。 |
 | [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md)。 |
 | [gRPC](network-programming.md#grpc) | 服务间调用、状态码、截止时间、取消与健康检查。**联调实测** · [订单查询的两跳超时](../../labs/grpc-deadline/README.md) · [标准 Health 服务的就绪与存活](../../labs/grpc-health-probe/README.md) · [短暂不可用时等待后端恢复](../../labs/grpc-wait-for-ready/README.md) · [按客户端配额接收发货消息流](../../labs/grpc-shipment-stream-flow/README.md)。 |
 | [Protocol Buffers](network-programming.md#protocol-buffers) | 消息结构定义、序列化及代码生成。**联调实测** · [生成订单与库存的 RPC 接口](../../labs/grpc-deadline/README.md)。 |
