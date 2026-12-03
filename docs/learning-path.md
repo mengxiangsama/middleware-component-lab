@@ -388,6 +388,8 @@ SQLite 版本迁移含新增列和已有运单回填时，运行 [Goose + SQLite
 
 Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/spring-boot-shipment-drain/README.md)，在一个在途请求期间核对就绪拒收、存活以及停止接收新连接。
 
+内部助手要读取仓库库存时，运行 [MCP Java SDK + Tomcat](../labs/mcp-java-warehouse-stock/README.md)，用两个客户端核对工具发现、库存值和工具错误。
+
 本地 gRPC 服务需要验证 Endpoint 的定义和实际返回时，运行 [Reflection + grpcurl](../labs/grpc-shipment-reflection/README.md)，核对 `list`、`describe` 和运单状态应答。
 
 对 gRPC 后端重启期间允许等待的读请求，运行 [gRPC Java Wait-for-Ready](../labs/grpc-wait-for-ready/README.md)，核对默认立即失败、恢复后返回，以及未恢复时达到截止时间。

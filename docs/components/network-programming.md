@@ -87,6 +87,10 @@ gRPC 通过远程方法连接服务。用 [Protocol Buffers](#protocol-buffers) 
 
 调试本机 gRPC 服务时，可以在 Java 服务注册 Reflection，由 `grpcurl` 查询服务和消息描述，再调用只读的运单状态方法。运行 [gRPC Reflection 发货查询](../../labs/grpc-shipment-reflection/README.md)，核对没有本地 `.proto` 时的服务发现、实际应答及关闭反射时的行为。[gRPC Reflection](https://grpc.io/docs/guides/reflection/)
 
+## MCP Java SDK
+
+内部助手或客服工具可以经 MCP 发现仓库查询工具，再按定义提交 SKU。将 Java 工具注册到 SDK 并由 Tomcat 承载 `/mcp`，客户端依次发现服务、列工具和调用只读查询。运行 [MCP Java SDK + Tomcat](../../labs/mcp-java-warehouse-stock/README.md)，核对有效库存、零库存、未知 SKU 和错误参数。 [MCP Java SDK](https://java.sdk.modelcontextprotocol.io/2.2.0/)
+
 ## Protocol Buffers
 
 Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。消息字段按数字编号识别。接入时先定义请求与返回类型，再用 `protoc` 生成对应语言的消息。如果还要通过 [gRPC](#grpc) 调用服务，在 `.proto` 声明服务，并用对应的 gRPC 插件生成 Stub。[Proto3 指南](https://protobuf.dev/programming-guides/proto3/) · [实验接口](../../labs/grpc-deadline/src/test/proto/order_inventory.proto)
