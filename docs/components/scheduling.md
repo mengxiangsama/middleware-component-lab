@@ -20,6 +20,10 @@
 
 运行 [Spring Scheduling + ShedLock + H2](../../labs/shedlock-jdbc/README.md)，在两个独立 Spring 上下文中核对锁行、跳过和释放后的新调用。持久化触发器和错过计划补跑见 [Quartz JDBC](#搭配-spring-boot-用-jdbc-恢复错过的触发)。
 
+## gocron
+
+库存快照只需要最新结果时，可以用 gocron 的单实例重排策略跳过上次任务尚未结束时的触发点。运行 [gocron 库存快照](../../labs/gocron-inventory-snapshot-singleton/README.md)，通过调度状态观察跳过，并核对任务空闲后按正常计划恢复。 [gocron 单实例选项](https://pkg.go.dev/github.com/go-co-op/gocron/v2#WithSingletonMode)
+
 ## APScheduler
 
 Python 对账任务恢复执行时可由 `misfire_grace_time` 决定哪些旧计划可以补跑，再设置 `coalesce` 选择合并为最近一次或逐次运行。运行 [APScheduler 仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)，用实际后台调度器和任务完成事件核对四个到期时间。[APScheduler 晚运行与合并](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)
