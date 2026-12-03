@@ -559,3 +559,9 @@ macOS ARM64、Python 3.13.7 内的 SQLite 3.50.4 与官方 Litestream 0.5.19 实
 检查搜索分册和近期推荐、订单与缓存实验。原有全文检索示例覆盖文本和商品筛选，已有商品表需要同一个 SQL 完成业务范围过滤和向量排序。本轮选 PostgreSQL 与 pgvector 的精确余弦距离查询。[pgvector 距离和筛选](https://github.com/pgvector/pgvector/tree/v0.8.7#querying)
 
 macOS 26.5 ARM64、Docker Engine 27.3.1、摘要固定的 PostgreSQL 19.0 与 pgvector 0.8.7 通过初测、两次干净检出和独立复跑。Top 3 为 sku-a、sku-b、sku-c，距离 0.2、0.2、0.4；更近的三条不合格候选被过滤，Top 1 以 SKU 决定并列顺序。来源商品不在范围时返回空。实验限精确查询，无 HNSW 性能测量。已清理容器、临时数据和本轮下载的镜像，JAR 产物为 0。 [运行教程](../labs/pgvector-product-search/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7dcaa0f34543d29913300e524a5c16401c914991)
+
+## 2026-12-03 · Spring R2DBC 保持写订单和扣库在同一事务
+
+检查 MyBatis 库存条件更新和数据库分册。已有同步 SQL 的影响行数检查，响应式订单服务还需要验证在事务边界内外处理拒绝信号的实际区别。[Spring R2DBC](https://docs.spring.io/spring-framework/reference/data-access/r2dbc.html) · [TransactionalOperator](https://docs.spring.io/spring-framework/reference/data-access/transaction/programmatic.html#tx-prog-operator)
+
+OpenJDK 17.0.16、Spring Framework 7.1.0、R2DBC H2 1.1.0.RELEASE 与 H2 2.4.240，用 `./mvnw -B -ntp -f labs/spring-r2dbc-stock-transaction/pom.xml clean test` 实测及独立复跑均通过。一次成功扣减后库存从 4 到 2。库存不足时，事务外处理拒绝，刚保存的订单回滚。对照把拒绝转换放在事务内，库存仍为 2，但对照订单被提交。验证范围为单库和一种业务错误。两份临时构建目录已清理，镜像和 JAR 产物均为 0。 [运行教程](../labs/spring-r2dbc-stock-transaction/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83b3b7cf5ec03ccf5315106c6d42b71bdef012b3)
