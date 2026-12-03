@@ -174,6 +174,7 @@
 | [Kustomize](delivery-tools.md#kustomize) | 复用 Kubernetes 基础清单，按环境设置差异。**联调实测** · [预发与生产 overlay 渲染和校验](../../labs/kustomize-overlays/README.md)。 |
 | [kubeconform](delivery-tools.md#kubeconform) | 以目标 Kubernetes 版本的 Schema 校验清单。**联调实测** · [拦截错误副本字段](../../labs/kustomize-overlays/README.md#验证方法)。 |
 | [Harbor](delivery-tools.md#harbor) | 镜像推拉、Digest、机器人账号与扫描 |
+| [Syft](delivery-tools.md#syft) | 生成软件物料清单，记录包标识、版本和来源。**本机实测** · [按 npm 锁文件对比发布依赖](../../labs/syft-service-sbom/README.md)。 |
 | [Argo CD](delivery-tools.md#argo-cd) | Git 同步、资源健康、漂移和自动同步 |
 
 ## 全链路灰度路由

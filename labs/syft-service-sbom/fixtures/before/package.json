@@ -1,0 +1,12 @@
+{
+  "name": "shipment-tracking-service",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "picocolors": "1.1.0",
+    "strip-ansi": "7.1.2"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

@@ -38,6 +38,10 @@ helm history demo -n helm-lab
 - **最小接入**。先由 [Kustomize](#kustomize) 渲染，再用 `kubeconform -strict -summary -kubernetes-version 1.35.0 rendered.yaml` 对齐目标集群的 Kubernetes 版本。默认从上游下载 Schema，CI 也可提供已准备的本地 Schema。已有 CRD 的应用需给相应资源提供 Schema。 [kubeconform 选项与 Schema 位置](https://github.com/yannh/kubeconform/blob/v0.8.0/Readme.md#overriding-schemas-location)
 - **验证**。运行 [环境清单实验](../../labs/kustomize-overlays/README.md#验证方法)，确认合法 Deployment 校验通过，错误用例指出 `/spec/replicas` 的类型问题。
 
+## Syft
+
+发布流程可将 Syft 输出与版本或制品一起保存。固定比较范围后，用软件物料清单核对直接依赖、传递依赖和版本变化。运行 [Syft + npm 锁文件实验](../../labs/syft-service-sbom/README.md)，对照仅运行依赖与包含开发依赖的结果，以及两份锁文件之间真实发生的版本变化。[Syft JavaScript 扫描](https://oss.anchore.com/docs/capabilities/javascript/)
+
 ## Harbor
 
 Harbor 按项目管理镜像和权限。先在 Harbor 界面创建私有测试项目 `lab`，将 `registry.example.invalid` 换成自己的测试地址，使用允许推送该项目的账号。以下示例假定已有本地镜像 `demo:local`。[Docker 客户端推拉镜像](https://goharbor.io/docs/2.14.0/working-with-projects/working-with-images/pulling-pushing-images/)
