@@ -2,6 +2,10 @@
 
 本页收录日志采集、解析转发与集中查询组件的常用入口。示例用测试日志，部署和插件配置以对应版本的文档为准。
 
+## Zap
+
+Go 报价服务面对反复超时时，可给 JSON 输出 Core 加上 `NewSamplerWithOptions`，稳定的消息文本和级别决定采样组，仓库和请求号作为结构化字段保留。运行 [Zap 承运商日志采样](../../labs/zap-carrier-log-sampling/README.md)，核对窗口内放行次数、不同级别和新一秒窗口。[Zap 采样 API](https://pkg.go.dev/go.uber.org/zap/zapcore#NewSamplerWithOptions)
+
 ## Logback
 
 发货应用需要把普通运行日志交给后台线程时，可用 `AsyncAppender` 包装写文件或采集端的 appender。低于剩余容量阈值时可丢弃低级别日志，队列填满后是否阻塞调用线程由 `neverBlock` 决定。运行 [Logback 异步日志过载](../../labs/logback-async-overload/README.md)，在可控的慢下游验证 INFO 丢弃、WARN 入队及下游恢复后的顺序。[Logback AsyncAppender](https://logback.qos.ch/manual/appenders-async-sift.html#AsyncAppender)
