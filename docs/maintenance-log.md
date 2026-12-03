@@ -1267,3 +1267,9 @@ Go errgroup 取消并查中的其他仓库请求
 已有 Reactor 并发输出顺序和 Java 调用链时限，尚无 Go 并行 HTTP 请求用同一 context 做首个错误传播与取消的例子。
 
 Go 1.26.11、x/sync v0.25.0 实际回环 HTTP。西仓 503 后，组合结果为空，东仓处理器观察到请求 context 取消。两仓正常时返回 4900、5200 分。独立 test -count=3、go vet 和 test -race 均通过，隔离 Go 工具链、依赖、编译缓存和本机 listener 已清。 [运行教程](../labs/go-errgroup-warehouse-cancel/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d792e6a49e62c29a928adfe275498cd6037766c1)
+
+HikariCP 归还连接时回滚未提交发货记录
+
+已有连接池满载和指标监测，缺少真实 JDBC 归还连接时未提交 SQL 与状态恢复的实测。用 H2 单槽池跟踪同一会话，比较显式提交的结果。
+
+JDK 17、HikariCP 7.1.0 与 H2 2.5.252 同一会话三次借用。未提交 1250 分归还后 0 行，autoCommit 恢复 true；同一单号显式提交 1600 分可见，重复插入返回 23505 原记录保留。提前提交或去掉应有提交的反例均被断言捕获。独立复跑通过，构建目录已清。 [运行教程](../labs/hikaricp-transaction-cleanup/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0ea5e5709f777b2ce8a323601b43525cdde8b126)
