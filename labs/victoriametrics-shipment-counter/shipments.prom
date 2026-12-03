@@ -1,0 +1,13 @@
+# TYPE shipment_completed_total counter
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="east",instance="worker-a"} 100 1767225600000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="east",instance="worker-a"} 110 1767225660000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="east",instance="worker-a"} 3 1767225720000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="east",instance="worker-a"} 10 1767225780000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="west",instance="worker-b"} 1000 1767225600000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="west",instance="worker-b"} 1020 1767225660000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="west",instance="worker-b"} 1040 1767225720000
+shipment_completed_total{job="shipment-worker",environment="production",warehouse="west",instance="worker-b"} 1060 1767225780000
+shipment_completed_total{job="shipment-worker",environment="staging",warehouse="east",instance="worker-a"} 500 1767225600000
+shipment_completed_total{job="shipment-worker",environment="staging",warehouse="east",instance="worker-a"} 550 1767225660000
+shipment_completed_total{job="shipment-worker",environment="staging",warehouse="east",instance="worker-a"} 600 1767225720000
+shipment_completed_total{job="shipment-worker",environment="staging",warehouse="east",instance="worker-a"} 650 1767225780000

@@ -6,6 +6,10 @@
 - **最小接入**。在 Connections 添加 Prometheus 数据源，填写 Grafana 服务端可访问的 URL 和所需认证，保存并测试连接。在 Explore 选择该数据源，查询 `up` 并缩小时间范围。新建 Dashboard，添加使用同一数据源和查询的 Time series 面板，再保存仪表盘。 [第一个仪表盘](https://grafana.com/docs/grafana/latest/fundamentals/getting-started/first-dashboards/)
 - **验证**。保留 Prometheus 的抓取配置，停止一个测试目标。确认 Explore 和面板在同一时间段都显示该目标的 `up` 从 1 变为 0。连接测试成功但图表为空时，用固定时间范围验证原始查询，再检查面板数据源、变量和查询条件。
 
+## VictoriaMetrics
+
+VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `remote_write` 后面。看板用 MetricsQL 先对各实例的 Counter 算出窗口增量，再按环境或仓库聚合。运行 [多实例发货量实验](../../labs/victoriametrics-shipment-counter/README.md)，对照一个实例重启前后的原始样本与统计结果。[单节点读写接口](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/)
+
 ## Blackbox Exporter
 
 Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 将要探测的 URL 作为 `target` 传给 Exporter 的 `/probe`。用 `up` 判断指标抓取，用 `probe_success` 与 `probe_http_status_code` 判断 HTTP 端点的表现。[多目标 Exporter](https://prometheus.io/docs/guides/multi-target-exporter/) · [HTTP 探测模块](https://github.com/prometheus/blackbox_exporter/blob/v0.29.1/CONFIGURATION.md#http_probe)
