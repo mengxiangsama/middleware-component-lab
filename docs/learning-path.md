@@ -72,6 +72,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 本机商品目录已经用 SQLite 存储时，运行 [SQLite FTS5 商品索引](../labs/sqlite-fts5-product-index/README.md)，核对历史回填、改名、回滚和删除前后的搜索。
 
+本地运单页面希望随 SQL 数据变化更新时，运行 [PGlite 查询订阅](../labs/pglite-live-shipment-list/README.md)，对照事务回滚和成功提交后的回调。
+
 需要分页导出正在更新的订单索引时，运行 [OpenSearch + Python PIT 分页](../labs/opensearch-pit-pagination/README.md)。保持查询和排序条件一致，核对中途新增或更新的订单在两种查询中的结果。
 
 用同一批测试商品分别练习 [Redis](components/search-cache.md#redis) 的按键读取和 [Elasticsearch](components/search-cache.md#elasticsearch) 的关键词检索。有进程内热点数据时，再比较 [Caffeine](components/search-cache.md#caffeine) 和共享缓存的更新方式。

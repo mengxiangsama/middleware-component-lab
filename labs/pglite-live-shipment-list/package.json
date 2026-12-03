@@ -1,0 +1,14 @@
+{
+  "name": "pglite-live-shipment-list-lab",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1"
+  }
+}
