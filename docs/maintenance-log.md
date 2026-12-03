@@ -1429,3 +1429,9 @@ Retrofit + OkHttp 流式下载发货 CSV
 已有 ETag 和 Range 示例，缺少 Java 声明式接口在同一次请求内边接收边写出的实验。用 Retrofit Streaming、OkHttp 和可控制尾部发送的本机服务器。
 
 JDK 17、Retrofit 3.0.0 和 OkHttp 4.12.0 实跑两项。尾行未发时流式客户端已写出 32 字节，完成后 47 字节及 SHA-256 与原文相同；默认方法在尾行闸门未打开的 250 毫秒内未返回。独立检出通过，下载与构建已清。 [运行教程](../labs/retrofit-shipment-streaming/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/92afc2cbc96058f0776c2ac175c51159293cf855)
+
+uv + HTTPX 区分库存 Worker 的开发与运行依赖
+
+Java 有构建依赖校验，多个 Python 教程只安装各自的 requirements，缺少部署和测试如何共享锁文件并按需同步。用 uv、HTTPX 和 pytest 验证隔离。
+
+Python 3.13.7 和 uv 0.13.12 实跑。开发组一项 pytest 通过，运行环境可加载 HTTPX 0.29.0 且无 pytest；只改依赖下界后 uv lock --check 报过期，锁文件字节一致。用缓存离线复跑通过，临时环境、CLI 和隔离缓存已清。 [运行教程](../labs/uv-warehouse-dependency-groups/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/920b00c5520cce9e0a8552540853381a88c127ef)
