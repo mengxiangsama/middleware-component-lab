@@ -793,3 +793,9 @@ TypeSpec + OpenAPI 生成并核对物流接口契约
 Buf 已覆盖 Protobuf 的协议演进，Spring MVC 已覆盖运行时 API 版本，缺少从类型定义生成 HTTP OpenAPI 的独立实践。本轮用 TypeSpec 和实际 emitter 验证物流查询契约。[TypeSpec OpenAPI emitter](https://typespec.io/docs/emitters/openapi3/openapi/)
 
 Node.js 24.22.3、npm 10.9.2、TypeSpec 1.18.0 实际编译通过。确认生成 OpenAPI 3.1.0、getShipment、必填路径和可选布尔参数、200 的枚举及可选轨迹、404 固定错误码。对照改成 410 后 404 检查失败。已清理本轮 npm 依赖、下载缓存和生成的 OpenAPI 文件，未打包 JAR。 [运行教程](../labs/typespec-shipment-openapi/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bf956aab921940da4ba90a3ccff66c9975953290)
+
+Hazelcast + Java 客户端 Near Cache 失效
+
+Hazelcast IMap 教程已覆盖同步备份与接管。Caffeine 和 Redis 教程覆盖独立本地缓存的失效。本轮补 Hazelcast 自带 Near Cache 的实际成员更新、失效通知和客户端读取。[Hazelcast Near Cache](https://docs.hazelcast.com/hazelcast/5.7/cluster-performance/near-cache)
+
+JDK 17、Hazelcast 5.7.0 三次真实客户端与成员联调。先两次读到 7，成员改成 3 后客户端收到一次失效、条目清零，后两次读到 3，最终命中和未命中各 2 次。关闭失效的对照在等待旧条目清除时按预期失败。服务及 Maven 输出清理，未生成镜像或打包 JAR。 [运行教程](../labs/hazelcast-near-cache-invalidation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/909866f391d468ae45c1a2ba62aa4183426d743d)
