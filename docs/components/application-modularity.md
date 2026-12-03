@@ -28,6 +28,10 @@ Python 仓库服务可用 Wasmtime 加载一份 WebAssembly 报价规则，再�
 
 Java 仓库后台可以用 ICU4J 的中文拼音 Collator 排列仓库名称，再以稳定仓库 ID 决定同名项顺序。运行 [ICU4J 中文仓库分页](../../labs/icu4j-warehouse-pinyin/README.md)，核对反转输入后的三页结果和两个同名仓库的页边界。 [ICU 排序规则](https://unicode-org.github.io/icu/userguide/collation/)
 
+## Guice
+
+Java 发货应用可让独立模块通过 MapBinder 注册各自的履约策略，再由业务服务注入策略表。运行 [Guice 发货履约策略](../../labs/guice-fulfillment-mapbinder/README.md)，核对自提、承运、未注册方式和重复注册报错。 [Guice MapBinder](https://github.com/google/guice/wiki/Multibindings#mapbinder)
+
 ## MapStruct
 
 客服仅修改运单地址或电话时，可以让 MapStruct 在编译期生成字段更新代码。用 `@MappingTarget` 接收已加载运单，显式列出允许更新的字段，并用 null 忽略策略保留未提供的字段。运行 [MapStruct + Java 运单 PATCH](../../labs/mapstruct-shipment-patch/README.md)，核对生成类和地址、电话、编号、仓库、状态的更新结果。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)

@@ -53,6 +53,7 @@
 | 订单 API 改了字段结构，怎样让新旧客户端共用一个地址 | [Spring MVC + Spring Boot 4 API 版本](labs/spring-mvc-api-version/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，核对旧默认版本、新版本和无效版本。 |
 | PATCH 运单时怎样区分保留、清空备注和替换通知渠道 | [Parsson + JSON Merge Patch](labs/parsson-shipment-merge-patch/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/parsson-shipment-merge-patch/pom.xml clean test`，核对三个情况和字段校验。 |
 | 中文仓库名怎样按拼音排序并稳定分页 | [ICU4J + Java](labs/icu4j-warehouse-pinyin/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/icu4j-warehouse-pinyin/pom.xml clean test`，核对同名仓库的分页边界。 |
+| Java 发货模块怎样按履约方式注册并选择处理策略 | [Guice MapBinder + Java](labs/guice-fulfillment-mapbinder/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/guice-fulfillment-mapbinder/pom.xml clean test`，核对策略选择、未注册方式与重复键。 |
 | 修改运单地址时怎样只更新允许的字段 | [MapStruct + Java 运单 PATCH](labs/mapstruct-shipment-patch/README.md)，运行 `./mvnw -B -ntp -f labs/mapstruct-shipment-patch/pom.xml clean test`，核对生成的 Mapper 和字段更新结果。 |
 | 创建和部分修改运单怎样用不同参数校验规则 | [Hibernate Validator + Jakarta Validation](labs/hibernate-validator-shipment-request/README.md)，运行 `./mvnw -B -ntp -f labs/hibernate-validator-shipment-request/pom.xml clean test`，核对必填、格式和嵌套地址。 |
 | Go 并查两仓时一方报价失败，怎样取消另一笔 HTTP 请求 | [Go errgroup + net/http](labs/go-errgroup-warehouse-cancel/README.md)，用 Go 1.26 运行 `go -C labs/go-errgroup-warehouse-cancel test -count=3 -v`，核对真实 HTTP 取消与两仓都成功。 |

@@ -336,6 +336,8 @@ HTTP PATCH 需要区分保留备注、清空备注及替换通知渠道时，运
 
 仓库后台需要对中文名称按拼音分页时，运行 [ICU4J + Java](../labs/icu4j-warehouse-pinyin/README.md)，核对同名项与输入顺序变化时的分页结果。
 
+发货服务要按履约方式执行不同 Java 策略时，运行 [Guice MapBinder](../labs/guice-fulfillment-mapbinder/README.md)，核对两种策略的下一站与重复注册的启动诊断。
+
 Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
 
 同一 DTO 同时用于创建和部分修改时，运行 [Hibernate Validator 运单分组](../labs/hibernate-validator-shipment-request/README.md)，核对必填规则、部分修改和嵌套地址错误路径。
