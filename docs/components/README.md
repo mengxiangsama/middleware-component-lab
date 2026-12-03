@@ -159,6 +159,7 @@
 | [Apache Kafka Connect](data-pipelines.md#apache-kafka-connect) | Source/Sink 插件、Worker、REST 与位点管理。**联调实测** · [搭配 Kafka 传输追加文件并续跑](../../labs/kafka-connect-filestream/README.md)。 |
 | [Apache Avro](data-pipelines.md#apache-avro) | 事件 Schema、二进制编码与逻辑类型。**本机实测** · [以 decimal 精确传递发货费用](../../labs/avro-shipment-fee-decimal/README.md)。 |
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
+| [JSONata](data-pipelines.md#jsonata) | JSON 查询、字段映射、格式转换和断言。**本机实测** · [Node.js 统一承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)。 |
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
 | [Polars](data-pipelines.md#polars) | Python LazyFrame、列式扫描、筛选下推和时区处理。**本机实测** · [按北京时间统计各仓周运费](../../labs/polars-shipment-weekly/README.md)。 |

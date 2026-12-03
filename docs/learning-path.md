@@ -276,6 +276,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 多个发货事件类型共用一个 Topic 时，运行 [Jackson 3 Java 事件映射](../labs/jackson-shipment-event-types/README.md)，核对生产端写出事件名和消费端按名称取得不同字段。
 
+多个承运商的状态回调要进入同一发货流程时，运行 [JSONata + Node.js](../labs/jsonata-carrier-webhook/README.md)，核对状态映射、UTC 时间和无效数据的报错。
+
 订单事件先按自身内容校验时，运行 [NetworkNT + JSON Schema](../labs/json-schema-order-validation/README.md)，比较自提与配送的字段要求，核对哪些消息进入发布回调。
 
 发货费用事件需要保留精确小数和冲减符号时，运行 [Apache Avro decimal](../labs/avro-shipment-fee-decimal/README.md)，对照正常往返和超出小数位限制的写入。

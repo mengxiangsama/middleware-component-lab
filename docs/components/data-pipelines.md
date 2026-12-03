@@ -106,6 +106,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 将 FileStream 插件接入 standalone Worker，使用 Source 从追加文件逐行读取，用 [Kafka](messaging.md#apache-kafka) Topic 传递，再由 Sink 追加到目标文件。Worker 本地保存 Source 的文件位置，Kafka 保存 Sink 的消费组位点。运行 [FileStream 发货记录实验](../../labs/kafka-connect-filestream/README.md)，观察 Worker 重启前后的两端位点及输出。[Kafka Connect 4.4 用户指南](https://kafka.apache.org/44/kafka-connect/user-guide/)
 
+## JSONata
+
+承运商回调接收层可以用 JSONata 将不同字段、状态码与时间格式统一成发货事件。用本地映射文件处理各来源，再让 Node.js 调用同一转换入口。运行 [JSONata 承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)，核对两个输入格式生成同一 JSON，以及无效输入的报错。 [JSONata Node.js 集成](https://docs.jsonata.org/using-nodejs)
+
 ## NetworkNT JSON Schema
 
 订单事件在发往队列前，可用同一份 Draft 2020-12 Schema 检查实际 JSON。用 `if` 与 `then` 按配送方式要求地址，在顶层和地址对象上分别限制额外字段。运行 [NetworkNT + JSON Schema 订单事件实验](../../labs/json-schema-order-validation/README.md)，核对合法订单的发布回调和非法字段的错误位置。[NetworkNT Validator](https://github.com/networknt/json-schema-validator)

@@ -1,0 +1,13 @@
+(
+    $states := {"collected": "PICKED_UP", "signed": "DELIVERED"};
+    $state := $lookup($states, scan.kind);
+    $assert($exists($state), "unmapped Beta event code");
+    $assert($type(parcel.reference) = "string", "Beta parcel reference required");
+    $assert($trim(parcel.reference) != "", "Beta parcel reference required");
+    $assert($type(scan.epochSeconds) = "number", "Beta timestamp must be numeric");
+    {
+        "shipmentId": $trim(parcel.reference),
+        "status": $state,
+        "occurredAt": $fromMillis(scan.epochSeconds * 1000)
+    }
+)

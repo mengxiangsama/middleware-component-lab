@@ -1,0 +1,13 @@
+(
+    $states := {"PU": "PICKED_UP", "DL": "DELIVERED"};
+    $state := $lookup($states, eventCode);
+    $assert($exists($state), "unmapped Alpha event code");
+    $assert($type(trackingId) = "string", "Alpha tracking ID required");
+    $assert($trim(trackingId) != "", "Alpha tracking ID required");
+    $assert($type(eventTime) = "string", "Alpha event timestamp required");
+    {
+        "shipmentId": $trim(trackingId),
+        "status": $state,
+        "occurredAt": $fromMillis($toMillis(eventTime))
+    }
+)
