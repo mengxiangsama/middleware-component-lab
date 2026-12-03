@@ -20,6 +20,10 @@
 
 运行 [Spring Scheduling + ShedLock + H2](../../labs/shedlock-jdbc/README.md)，在两个独立 Spring 上下文中核对锁行、跳过和释放后的新调用。持久化触发器和错过计划补跑见 [Quartz JDBC](#搭配-spring-boot-用-jdbc-恢复错过的触发)。
 
+## APScheduler
+
+Python 对账任务恢复执行时可由 `misfire_grace_time` 决定哪些旧计划可以补跑，再设置 `coalesce` 选择合并为最近一次或逐次运行。运行 [APScheduler 仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)，用实际后台调度器和任务完成事件核对四个到期时间。[APScheduler 晚运行与合并](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)
+
 ## Quartz
 
 Quartz 是嵌入 Java 应用的调度库。应用用 `JobDetail` 描述执行内容，用 `Trigger` 描述什么时候执行。单机可以用内存存储，计划需要跨重启时可落到数据库。并发示例使用 Quartz 2.5.0，Spring Boot JDBC 示例使用 2.5.2，两者都用 JDK 17。

@@ -95,6 +95,7 @@
 | [XXL-JOB](scheduling.md#xxl-job) | 执行器注册、Cron、路由、分片广播和失败重试 |
 | [PowerJob](scheduling.md#powerjob) | Worker 接入、单机或广播执行、Map/MapReduce 和工作流 |
 | [ShedLock](scheduling.md#shedlock) | 协调多个 Spring 实例上的同名定时任务。**联调实测** · [搭配 JDBC 共享日报任务锁](../../labs/shedlock-jdbc/README.md)。 |
+| [APScheduler](scheduling.md#apscheduler) | Python 任务调度、迟到宽限与积压合并。**本机实测** · [一次或逐期补跑仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)。 |
 | [Quartz](scheduling.md#quartz) | Job 与 Trigger、持久化和 misfire。**可运行** · [按 JobKey 串行执行对账任务](scheduling.md#按-jobkey-串行执行对账任务)。**联调实测** · [恢复错过的触发](scheduling.md#搭配-spring-boot-用-jdbc-恢复错过的触发) · [用 JDBC 保存和恢复任务游标](../../labs/quartz-jdbc/README.md#重启后继续处理下一批) · [按仓库时区排除停业日](../../labs/quartz-holiday-calendar/README.md)。 |
 | [JobRunr](scheduling.md#jobrunr) | 持久化后台方法调用，由独立 Worker 领取并更新状态。**联调实测** · [搭配 H2 接手待执行发货任务](../../labs/jobrunr-persistent-shipment-job/README.md)。 |
 | [Temporal](scheduling.md#temporal) | Workflow、Activity、重试、Signal 和 Query。**联调实测** · [搭配 Go 和 HTTP 库存服务验证重试](../../labs/temporal-activity-retry/README.md) · [通过 Signal 放行指定发货单](../../labs/temporal-shipment-approval-signal/README.md)。 |
