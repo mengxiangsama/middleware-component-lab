@@ -91,6 +91,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 仓库报价需要并发查询又要按输入顺序输出时，可用 `flatMapSequential` 限制提前订阅的数量、暂存后返回顺序不同的结果。运行 [Project Reactor 报价顺序](../../labs/reactor-warehouse-quote-order/README.md)，对照 `flatMap` 与 `flatMapSequential` 实际订阅及输出的顺序。[Project Reactor Flux](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html)
 
+## Fastify
+
+运单查询可以在 Fastify 路由中定义请求参数 Schema 以及各状态的响应 Schema。用真实请求核对 400 校验、404 业务错误和 200 公开字段。运行 [Fastify 运单查询 Schema](../../labs/fastify-shipment-response-schema/README.md)，对照数据库对象与 HTTP 返回。[Fastify 校验与序列化](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/)
+
 ## Spring MVC
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)

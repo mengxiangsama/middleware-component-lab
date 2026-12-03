@@ -240,6 +240,8 @@ GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../
 
 HTTP 接口先约定契约再开发时，运行 [TypeSpec + OpenAPI](../labs/typespec-shipment-openapi/README.md)，编译源定义并使用实际 OpenAPI JSON 检查参数与响应。
 
+Node.js 路由需要在运行时验证运单格式并按约定返回字段时，运行 [Fastify 请求与响应 Schema](../labs/fastify-shipment-response-schema/README.md)，核对三个真实 HTTP 状态与响应 JSON。
+
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
 扩容前需要同时校验数据库连接池和副本数量时，运行 [CUE 数据库连接预算](../labs/cue-database-budget/README.md)，用三份配置对照通过、超额以及刚好等于上限的情况。

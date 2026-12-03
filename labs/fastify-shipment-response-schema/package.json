@@ -1,0 +1,14 @@
+{
+  "name": "fastify-shipment-response-schema-lab",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "fastify": "5.12.8"
+  }
+}
