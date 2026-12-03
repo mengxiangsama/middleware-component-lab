@@ -206,6 +206,7 @@
 | 发货服务下线时怎样先摘流再让在途请求完成 | [Spring Boot + Actuator 优雅停机](labs/spring-boot-shipment-drain/README.md)，运行 `./mvnw -B -ntp -f labs/spring-boot-shipment-drain/pom.xml clean test` 核对探针、新连接与旧请求。 |
 | 库存服务异常时怎样暂停发货入口并保留应用存活 | [Spring Boot Actuator 自定义就绪组](labs/actuator-warehouse-readiness/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/actuator-warehouse-readiness/pom.xml clean test`，核对实际探针 200、503 和恢复。 |
 | 怎样检查应用健康和 JVM 指标 | [Actuator 健康探针](#actuator-健康探针) · [应用信息和指标](#应用信息和指标) |
+| Go 报价服务怎样同时导出经典和原生延迟直方图 | [Prometheus Go Client](labs/prometheus-go-native-quote-histogram/README.md)，运行 `go -C labs/prometheus-go-native-quote-histogram test -count=1 -v`，核对实际 HTTP 文本和 Protobuf 响应。 |
 | 短命仓库对账任务退出后怎样让 Prometheus 还能抓到结果 | [Prometheus Pushgateway](labs/prometheus-pushgateway-warehouse-batch/README.md)，准备官方二进制后运行 `python3 labs/prometheus-pushgateway-warehouse-batch/verify.py /path/to/pushgateway`，核对覆盖与分组清理。 |
 | 监控端能抓到指标时，怎样发现应用其实未就绪 | [Prometheus + Blackbox Exporter](labs/prometheus-blackbox-http/README.md)，准备两个官方二进制后运行 `python3 labs/prometheus-blackbox-http/verify.py`，对照抓取、探测与状态码。 |
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
