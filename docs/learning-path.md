@@ -132,6 +132,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 报表要同时读取改版前后的订单导出时，运行 [DuckDB + Parquet 结构合并](../labs/duckdb-parquet-schema/README.md)，交换文件的读取顺序并核对金额与优惠覆盖。
 
+用响应式服务创建订单并预留库存时，运行 [Spring R2DBC + H2](../labs/spring-r2dbc-stock-transaction/README.md)，比较拒绝信号在事务边界内外处理时的数据库结果。
+
 在本机做多查询报表时，运行 [SQLite + JDBC 快照实验](../labs/sqlite-wal-snapshot/README.md)。保持报表事务打开，再让另一连接提交发货，核对事务内外看到的金额。
 
 单机发货服务要演练数据库恢复时，运行 [Litestream + SQLite](../labs/litestream-sqlite-restore/README.md)，分两次复制，移开原库后核对最近已同步的订单状态。
