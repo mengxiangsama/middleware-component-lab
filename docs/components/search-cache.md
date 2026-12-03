@@ -15,6 +15,10 @@
 
 商品搜索与同步服务共用稳定别名时，可以先建新 Mapping，复制并追平数据，然后在一个 `_aliases` 请求中移除旧指向并添加新版写索引。运行 [Elasticsearch 商品读写别名](../../labs/elasticsearch-index-alias/README.md)，核对新版 keyword 搜索、同别名继续写入以及直接查看旧索引的商品值。[Elasticsearch Alias API](https://www.elastic.co/docs/manage-data/data-store/aliases)
 
+## Tantivy
+
+Python 应用可以直接维护 Tantivy 商品索引，并在查询时给标题和描述设置权重。运行 [Tantivy 商品相关性](../../labs/tantivy-product-relevance/README.md)，用同一个关键词对照两类字段权重带来的排名变化及描述高亮片段。[Tantivy Python](https://github.com/quickwit-oss/tantivy-py)
+
 ## Apache Lucene
 
 Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜索视图，适合把查询嵌入同一个进程。SKU 用 `StringField` 保存完整标识，用同一个精确词项查询和替换文档。用 `SearcherManager` 管理搜索器引用与刷新，用 `commit()` 建立新的提交点。[SearcherManager](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/search/SearcherManager.html)

@@ -199,6 +199,7 @@
 | Java 商品索引更新后何时能搜到新的库存数 | [Apache Lucene + Java](labs/lucene-nrt-stock/README.md)，用 JDK 17+ 运行 `./mvnw -B -ntp -f labs/lucene-nrt-stock/pom.xml clean verify` 核对刷新与提交。 |
 | SQLite 已有商品表怎样加全文搜索并跟随改名或删除 | [SQLite FTS5 + Python](labs/sqlite-fts5-product-index/README.md)，运行 `python3 -B labs/sqlite-fts5-product-index/verify.py`，核对历史回填、事务回滚和索引同步。 |
 | 本机发货列表怎样在数据库事务提交后更新 | [PGlite + Live Query](labs/pglite-live-shipment-list/README.md)，用 Node.js 安装锁定依赖并执行 `npm run verify`，核对回滚、提交和仓库条件。 |
+| 本地商品搜索怎样调标题和描述的权重并生成高亮 | [Tantivy + Python](labs/tantivy-product-relevance/README.md)，按教程运行验证，核对同一词查询的排序与片段。 |
 | 商品标题写 USB C 或 Type C 时怎样都搜到 | [Lucene 查询时同义短语](labs/lucene-query-synonyms/README.md)，用 JDK 21+ 运行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test`，核对两种名称和词间位置。 |
 | 商品索引换 Mapping 后怎样让 ES 搜索和写入使用同一个入口 | [Elasticsearch 读写别名](labs/elasticsearch-index-alias/README.md)，准备官方发行包后执行脚本，核对重建、切换后的写入以及旧索引。 |
 | 商品批量同步到 ES 后，怎样只补写失败的 SKU | [Elasticsearch + Python](labs/elasticsearch-bulk-retry/README.md)，运行 `python3 labs/elasticsearch-bulk-retry/verify.py /path/to/elasticsearch-9.5.7` 核对部分失败、修正补写和搜索结果。 |

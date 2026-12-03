@@ -80,6 +80,8 @@ Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka
 
 活动名单来自多个系统时，运行 [RoaringBitmap 优惠券人群](../labs/roaring-bitmap-coupon-audience/README.md)，核对重复编号、排除名单及精确恢复后的成员数量。
 
+Python 商品工具需要本地搜索和标题权重时，运行 [Tantivy 商品排名](../labs/tantivy-product-relevance/README.md)，对照标题和描述各自优先时的排名与搜索片段。
+
 Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../labs/lucene-nrt-stock/README.md)，看新搜索是否已读到库存改动，再检查重开读者时能看到哪个提交。
 
 用户会用多种名称搜索同一类商品时，运行 [Lucene 查询时同义词展开](../labs/lucene-query-synonyms/README.md)，在同一个索引上比较普通短语、同义短语和中间插入词的商品。
