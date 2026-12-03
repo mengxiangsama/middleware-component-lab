@@ -204,6 +204,8 @@ Python 对账任务遇到积压时，运行 [APScheduler](../labs/apscheduler-re
 
 发货流程需要等待外部审批时，运行 [Temporal + Java Signal](../labs/temporal-shipment-approval-signal/README.md)，用 Query 检查其他单号的 Signal 是否让流程继续等待。
 
+宿主希望把仓库报价规则作为 Wasm 模块加载时，运行 [Wasmtime + Python](../labs/wasmtime-shipment-rule/README.md)，核对模块复用与每次调用的资源额度。
+
 运营需要配置快送资格条件时，运行 [CEL Java 履约规则](../labs/cel-java-shipment-routing/README.md)，观察同一编译结果对不同订单的判断，以及无效配置何时被拦住。
 
 发货和自提需要共用校验、分别推进业务动作时，运行 [LiteFlow + Java](../labs/liteflow-shipment-routing/README.md)，核对快递、自提和拒绝的实际规则轨迹。

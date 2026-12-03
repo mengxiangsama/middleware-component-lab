@@ -4,6 +4,10 @@
 
 多个工作者在同一进程并发申请同张发货单的箱位时，可按运单查找对应的 Typed Actor，由它按实际到达顺序处理申请和扣减，管理方可在运单完成后停掉该 Actor。运行 [Pekko 运单箱位预约](../../labs/pekko-shipment-reservation/README.md)，核对并发不超占及其他运单自己的状态。[Apache Pekko Typed Actors](https://pekko.apache.org/docs/pekko/current/typed/actors.html)
 
+## Wasmtime
+
+Python 仓库服务可用 Wasmtime 加载一份 WebAssembly 报价规则，再为每次请求创建带独立 fuel 额度的 Store。运行 [Wasmtime 发货报价](../../labs/wasmtime-shipment-rule/README.md)，核对成功、用尽预算、下一次重新执行及调整预算后的结果。 [Wasmtime 执行中断](https://docs.wasmtime.dev/examples-interrupting-wasm.html)
+
 ## CEL Java
 
 快送条件由运营配置时，Java 应用可为仓库、箱数、重量和商家开关声明类型，先用 CEL 编译器检查布尔表达式，校验通过后将同一个执行计划用于多笔发货。运行 [CEL Java 快送判断](../../labs/cel-java-shipment-routing/README.md)，核对箱数、重量边界及类型错误。[CEL Java](https://github.com/cel-expr/cel-java/tree/v0.15.0)

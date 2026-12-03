@@ -32,6 +32,7 @@
 | --- | --- |
 | [Spring Modulith](application-modularity.md#spring-modulith) | 应用内模块边界和事件投递。**可运行** · [模块结构校验](application-modularity.md#在测试中校验订单与积分模块边界)。 |
 | [Apache Pekko Typed](application-modularity.md#apache-pekko-typed) | Actor 信箱、类型化消息与进程内状态。**联调实测** · [按运单预约箱位并观察 Actor 停止](../../labs/pekko-shipment-reservation/README.md)。 |
+| [Wasmtime](application-modularity.md#wasmtime) | WebAssembly 宿主、模块复用与 fuel 执行限制。**本机实测** · [搭配 Python 运行发货报价规则](../../labs/wasmtime-shipment-rule/README.md)。 |
 | [CEL Java](application-modularity.md#cel-java) | 类型化业务表达式、检查、编译与执行。**本机实测** · [根据仓库和包裹条件判断是否可走当日达](../../labs/cel-java-shipment-routing/README.md)。 |
 | [ArchUnit](application-modularity.md#archunit) | 分析 Java 编译类并校验包依赖与分层。**本机实测** · [检查发货应用层绕过领域端口的调用](../../labs/archunit-shipment-layering/README.md)。 |
 | [jte](application-modularity.md#jte) | Java 类型化 HTML 模板、构建时生成与上下文转义。**本机实测** · [预编译发货邮件模板](../../labs/jte-shipment-email/README.md)。 |
