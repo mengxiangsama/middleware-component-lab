@@ -1105,3 +1105,9 @@ Caffeine getAll + JDBC 批量回源商品价
 Caffeine 已有热点刷新、权重和跨实例失效，尚无商品列表在一轮请求中把不同缺失 SKU 合并查询的实测。补上 getAll 与 JDBC 批量读取的用法。
 
 JDK 17、Caffeine 3.3.1 和实际 H2 JDBC。第一轮 A, A, B 只查询 A/B，第二轮 B, C, UNKNOWN 只查询 C/UNKNOWN 并保留命中 B，第三轮 A/C 全部命中。数据库实际只有两条 SQL，不存在商品未出现在结果。两次复跑通过并清理构建和隔离依赖。 [运行教程](../labs/caffeine-bulk-product-prices/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3e9bfb2a0b9fe7cc6de5a1bb2fe1b727c68e0fb6)
+
+SQLGlot SQLite 发货日报迁移到 DuckDB
+
+已有 DuckDB 报表、Calcite SQL 读适配器及各数据库的业务例子，尚无用 Python 做方言转换后两边执行验证。选 SQLite 日报迁移 DuckDB，保留日期分组、NULL 和金额样本。
+
+Python 3.13.7、SQLGlot 30.37.0 与 DuckDB 2.0.1 对实际 SQLite/DuckDB 两端执行。方括号变双引号，STRFTIME 参数换序，报表 3 行完全相同，运费 775/420/900 分。原方言直接执行的对照被 DuckDB 拒绝，缺表名在转换时被拒绝。两次各 2 项测试通过，独占 venv 已删。 [运行教程](../labs/sqlglot-shipment-report/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b51612e66f220bb7cf27d39e9923d73559726ca0)
