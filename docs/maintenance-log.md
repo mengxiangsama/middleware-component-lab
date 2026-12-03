@@ -697,3 +697,9 @@ Lucene + Java 查询时展开商品同义短语
 Lucene 已覆盖近实时库存刷新与提交，商品搜索现有实验尚缺多词同义写法和位置校验。本轮用同一 Lucene 索引对照普通短语和查询时图展开。[Lucene 10.6.0](https://github.com/apache/lucene/releases/tag/releases%2Flucene%2F10.6.0)
 
 JDK 21、Lucene 10.6.0 三次实测通过。普通 USB C 和 Type C 查询各命中自己的标题，展开后两种查询均命中两条，夹有 Fast 的第三条仍被排除。增大 slop 到 1 后第三条也命中，原断言如预期失败。索引只存内存，临时 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/lucene-query-synonyms/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ddcbcbb4fe7abe9d81d3ac2b2cc530c8606f28a)
+
+Resilience4j + Java 隔离承运商报价并发
+
+组件分册已有单接口的并发限制、实际库存 HTTP 重试和熔断教程，缺少不同下游之间的隔离及多实例限额实测。本轮用两个本地 HTTP 承运商端点验证按名称分配信号量。[Resilience4j Bulkhead](https://resilience4j.readme.io/docs/bulkhead)
+
+JDK 17 与 Resilience4j 2.4.0 四次实测。A 的首个请求占用唯一许可，同实例第二次 A 在 HTTP 前被拒，B 正常返回，另一 Registry 仍可访问 A。首请求成功及后续 HTTP 503 都归还许可，A 后续正常。测试端点和临时 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/resilience4j-shipping-bulkheads/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/95008667ebdf44b874e4bd179c13d585184187cb)
