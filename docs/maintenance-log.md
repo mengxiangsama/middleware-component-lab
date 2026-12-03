@@ -763,3 +763,9 @@ SpiceDB + HTTP 仓库团队权限和撤销
 OPA 教程已验证按请求输入求值，仓库还缺 Zanzibar 风格关系授权和团队成员撤销的实测。本轮收录 SpiceDB 的 Team member 引用和权限检查一致性。[SpiceDB Schema](https://authzed.com/docs/spicedb/concepts/schema)
 
 SpiceDB 1.57.1、Python 3.13.7 三次原生联调通过，每轮核对 10 个决策。东仓查看组只可读，管理组可读写，东仓身份跨仓被拒。删除东仓主管团队成员关系后，两项权限在完全一致查询中均被拒，查看组仍可读。运行进程、临时数据和原生二进制已清理，未打包 JAR。 [运行教程](../labs/spicedb-warehouse-permissions/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/14f9936ae8c6bd0de12b589a4c65bdeab598c18d)
+
+WireMock + Java 按请求渲染运单响应
+
+WireMock 已用 Scenario 验证 HTTP 重试，尚缺一个模版复用到多笔运单及严格匹配查询参数的教程。本轮用 Response Templating 渲染动态字段并读取真实请求日志。[WireMock 响应模板](https://wiremock.org/docs/response-templating/)
+
+JDK 17、WireMock 3.13.2 三次联调通过。同一条规则为 STANDARD 及 EXPRESS 请求分别返回 120 与 45 分钟，两个重复 service 值返回 404，共 3 条实际 HTTP 日志。把严格的 havingExactly 改为宽松匹配，重复参数返回 200 并触发断言。临时服务及 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/wiremock-shipment-response-template/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76af3ac083c76ab242c40cc26f4b5ff39558a6a0)
