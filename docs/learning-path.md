@@ -310,6 +310,8 @@ gRPC 流消费端需要按本地处理能力安排接收时，运行 [Java gRPC 
 
 需要知道 Java 应用里的发货查询执行了几次、哪类超过慢查询阈值时，运行 [Druid + MySQL](../labs/druid-mysql-stat/README.md)，核对业务记录、SQL 模板与连接池统计。
 
+HikariCP 需要观察连接池等待时，运行 [HikariCP + Micrometer 指标](../labs/hikaricp-prometheus-pool-metrics/README.md)，对照真实 JDBC 排队和归还后的 Prometheus 数据。
+
 需要从应用外观察就绪端点时，运行 [Prometheus + Blackbox Exporter](../labs/prometheus-blackbox-http/README.md)，对照三种状态下的 `up`、`probe_success` 和 HTTP 状态码。
 
 发货量看板汇总多个实例时，运行 [VictoriaMetrics + MetricsQL](../labs/victoriametrics-shipment-counter/README.md)，通过固定样本验证计数器重置、按仓分组和环境过滤。

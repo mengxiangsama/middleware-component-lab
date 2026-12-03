@@ -90,7 +90,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
-| [HikariCP](database-connectivity.md#hikaricp) | JDBC 连接复用、获取超时和池状态。**联调实测** · [搭配 H2 验证连接池耗尽](../../labs/hikaricp-pool/README.md)。 |
+| [HikariCP](database-connectivity.md#hikaricp) | JDBC 连接复用、获取超时和池状态。**联调实测** · [搭配 H2 验证连接池耗尽](../../labs/hikaricp-pool/README.md) · [用 Micrometer 导出排队及归还指标](../../labs/hikaricp-prometheus-pool-metrics/README.md)。 |
 | [Druid](database-connectivity.md#druid) | JDBC 连接池和 SQL 执行统计。**联调实测** · [搭配 MySQL 核对发货查询与慢查询](../../labs/druid-mysql-stat/README.md)。 |
 | [PgBouncer](database-connectivity.md#pgbouncer) | 在多个应用客户端之间按事务复用 PostgreSQL 后端连接。**联调实测** · [发货事务排队和提交后复用](../../labs/pgbouncer-transaction-pool/README.md)。 |
 | [ProxySQL](database-connectivity.md#proxysql) | MySQL 主机组、连接复用、查询路由与统计。**联调实测** · [发货事务占用和释放连接](../../labs/proxysql-mysql-multiplexing/README.md)。 |

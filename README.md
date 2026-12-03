@@ -87,6 +87,7 @@
 | 支付事件乱序到达时怎样按付款时间汇总 | [Flink 事件时间窗口](labs/flink-event-time/README.md)，运行 `./mvnw -B -f labs/flink-event-time/pom.xml clean verify` 核对两个窗口和迟到输出。 |
 | 响应式订单服务库存不足时怎样一并回滚订单 | [Spring R2DBC + H2](labs/spring-r2dbc-stock-transaction/README.md)，运行 `./mvnw -B -ntp -f labs/spring-r2dbc-stock-transaction/pom.xml clean test` 验证提交、回滚和错误恢复位置。 |
 | 订单查询拿不到数据库连接时怎样定位 | [HikariCP + H2](labs/hikaricp-pool/README.md)，运行 `./mvnw -B -f labs/hikaricp-pool/pom.xml clean verify` 验证连接池满载和归还后的恢复。 |
+| HikariCP 怎样导出活跃连接、等待线程和空闲数 | [HikariCP + Micrometer Prometheus](labs/hikaricp-prometheus-pool-metrics/README.md)，运行 `./mvnw -B -ntp -f labs/hikaricp-prometheus-pool-metrics/pom.xml clean test`，核对 JDBC 排队及指标恢复。 |
 | 哪类发货查询执行频繁或超过慢查询阈值 | [Druid + MySQL](labs/druid-mysql-stat/README.md)，准备 JDK 17 和 Docker，运行 `sh labs/druid-mysql-stat/verify.sh` 核对 SQL 归组、耗时和连接归还。 |
 | 多个发货服务副本怎样共用 PostgreSQL 后端连接 | [PgBouncer + PostgreSQL](labs/pgbouncer-transaction-pool/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/pgbouncer-transaction-pool/verify.py` 核对排队、提交和连接复用。 |
 | 多个发货服务副本怎样共用 MySQL 后端连接 | [ProxySQL + MySQL](labs/proxysql-mysql-multiplexing/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/proxysql-mysql-multiplexing/verify.py` 核对事务占用和提交后的复用。 |
