@@ -168,6 +168,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 如果运单接口需要按角色和仓库授予访问权限，运行 [OPA + Python 网关](../labs/opa-shipment-authorization/README.md)，用同仓库、跨仓库和决策不可用的请求核对放行与拒绝。
 
+发货看板只需临时读取 PostgreSQL 时，运行 [OpenBao + PostgreSQL 短期凭据](../labs/openbao-postgres-credentials/README.md)，核对应用令牌、数据库角色和租约的分工，以及连接池切换要处理的旧连接。
+
 ## 指标、日志与链路
 
 需要知道 Java 应用里的发货查询执行了几次、哪类超过慢查询阈值时，运行 [Druid + MySQL](../labs/druid-mysql-stat/README.md)，核对业务记录、SQL 模板与连接池统计。

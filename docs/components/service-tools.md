@@ -349,6 +349,10 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 运行 [OPA + Python 网关实验](../../labs/opa-shipment-authorization/README.md)，核对身份缺失、授权拒绝和策略服务不可用时的 HTTP 响应。
 
+## OpenBao
+
+服务需要短期数据库凭据时，可让 OpenBao 根据应用令牌签发带租约的账号。PostgreSQL 固定业务角色承载权限，临时登录角色只得到查询所需权限。运行 [OpenBao + PostgreSQL 只读凭据](../../labs/openbao-postgres-credentials/README.md)，分别验证应用权限、数据库读写限制、撤销后的新连接，以及已经认证的连接。[动态数据库凭据](https://openbao.org/docs/secrets/databases/)
+
 ## OpenTelemetry
 
 - **常用功能**：采集和导出追踪、指标、日志。可先用 Java Agent 自动接入常用框架，再按需用 API 增加业务 span 或指标。
