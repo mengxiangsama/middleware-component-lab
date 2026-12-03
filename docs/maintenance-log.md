@@ -374,3 +374,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、Docker Engine 27.3.1 和 Python 3.13.7 上运行 `python3 labs/mysql-shipment-index/verify.py`，用固定镜像摘要的 MySQL 8.4.13 生成 20,000 条模拟记录。首次与干净检出复跑均通过。原计划的全表扫描节点分别估算 19,982 和 19,704 行，实际均为 20,000 行。添加 `(shop_id, shipped_at)` 后，优化器自行选择范围扫描，节点实际行数均为 29，前后的查询记录和排序逐行一致。
 
 实测覆盖 MySQL CLI 与 InnoDB，MyBatis 和迁移脚本作为接入说明。根项目 JDK 17 回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、组件目录、数据库分册和学习路线均加入入口。[运行教程](../labs/mysql-shipment-index/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8827ef314ccb6c270c1f506bd59b9f9e1210cd67)
+
+## 2026-12-03 · NGINX 摘除 WebSocket 后端并保留旧连接
+
+从 `a228454` 盘点首页、路由分册、近期提交和实验。仓库已有 NGINX 代理 SSE 以及 Netty 直连 WebSocket，本轮补网关升级握手和计划下线一个后端的使用场景。[WebSocket 代理](https://nginx.org/en/docs/http/websocket.html) · [上游状态](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#server)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、NGINX 1.30.8、Netty 4.2.21.Final、Python 3.13.7 和 websockets 16.0 上，运行 `./mvnw -B -ntp -f labs/netty-websocket/pom.xml clean verify` 与 `python3 labs/nginx-netty-websocket/verify.py --nginx /path/to/nginx`。原版 Netty 两项测试通过。用 NGINX 官方源码构建，SHA-256 为 `f867314ada32e717b949930859656c48a72dc6657aec598db58af2f98a40e1c1`。
+
+四次实测与一次干净检出复跑均通过。初始两个 HTTP 101 分别命中 A、B。将 A 标记为 `down` 并重载后，三次新握手均返回 101 并命中 B，原有 A 连接仍回显中文文本。测试范围为计划摘除与平滑重载，首页、组件目录、路由分册和学习路线均已加入口。[运行教程](../labs/nginx-netty-websocket/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab1e2ad2952478e41eb6ea10891a052a3819a36f)
