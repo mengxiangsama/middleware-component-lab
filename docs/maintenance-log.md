@@ -1519,3 +1519,9 @@ Wasmtime 为仓库报价规则设置请求执行预算
 已有宿主语言表达式，缺少把报价逻辑编译一次并在 WebAssembly 宿主中为每次请求单独限制执行量的例子。用 Wasmtime Python 与合成规则验证。
 
 Python 3.13.7 与 Wasmtime 51.0.0 实跑。500 fuel 的 3 件报价 605 分，1000 件触发 OUT_OF_FUEL，下一次独立 Store 仍得 605 分；增加到 100000 fuel 时 1000 件得 35500 分。独立检出复跑通过，隔离原生运行时已清。 [运行教程](../labs/wasmtime-shipment-rule/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9332a893c502153374891b481a4c3df2c656dc6c)
+
+Guice MapBinder 按发货履约方式选择策略
+
+已有命名客户端和规则组件，缺少独立 Java 模块将不同履约处理贡献给同一个策略表的示例。用真实 Guice 注入器核对自提、承运、未注册键及重复注册。
+
+JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到 pickup-desk 和 carrier-handoff，未注册的 LOCKER 被拒绝，两模块占用 PICKUP 触发 CreationException 与 DuplicateMapKey。独立检出复跑通过，构建和隔离缓存已清。 [运行教程](../labs/guice-fulfillment-mapbinder/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c390782179bf5888c5e5bf691c70f4808f84fcf1)
