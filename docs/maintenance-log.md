@@ -1357,3 +1357,9 @@ Armeria 同端口承载 HTTP 和 gRPC 运单查询
 已有 gRPC 独立服务、健康与反射示例，缺少保留 HTTP 运维入口时在同一个 Java 服务和端口部署 gRPC 的验证。用 Armeria、Protobuf 和两种真实本机客户端。
 
 JDK 17 和 Armeria 1.43.1 实跑。一个回环监听上，HTTP/1.1 GET /ops/status 返回 200 与 ok，gRPC HTTP/2 查 shipment-101 返回 packed，未知运单返回 NOT_FOUND。独立检出复跑一项网络测试通过，构建和隔离缓存已清。 [运行教程](../labs/armeria-http-grpc-shipment/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1187d3ad1f4b579485c5f2feba25dd1ef80711e7)
+
+Hypothesis + unittest 验证发货库存状态
+
+已有单步订单与库存示例，缺少预占、取消、发货和重复请求交错时自动生成操作序列的测试。用 Hypothesis 状态机和独立订单模型逐步核对。
+
+Python 3.13.7 和 Hypothesis 6.170.27 实跑，两项测试通过。状态机最多每个样例 25 步，核对可用、预占、已发和总量。故意把取消回补改成两倍后，缩短到初始库存 1、预占 1、取消，观察实际可用 2、应为 1。未修改版本复跑通过，临时环境已清。 [运行教程](../labs/hypothesis-stock-state-machine/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25f920688b252d75fd563900d6e13f39f3ee45ef)
