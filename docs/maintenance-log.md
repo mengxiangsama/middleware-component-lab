@@ -1081,3 +1081,9 @@ jte 预编译发货通知 HTML 模板
 现有模块教程涵盖 DTO 映射、校验和事件投递，缺少 Java 通知服务用类型化数据生成发货邮件的示例。选择 Maven 构建期生成并编译 HTML 模板的用法。
 
 JDK 17 和 jte 3.2.5 生成 Java 再编译，运行时加载已编译模板。实际显示运单 42、包裹 2，收件人的符号和引号按正文及属性上下文转义。将整数误作字符串调用的独立反例由 javac 在构建时报错。干净检出复跑通过，模板编译产物及独占依赖已清。 [运行教程](../labs/jte-shipment-email/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/738d0280b1b442b9743e0affb739ce3e9f3694a7)
+
+Polars 按北京时间统计各仓运费周报
+
+此前 DuckDB、Arrow 和 Calcite 已覆盖结构、输入批次以及 SQL 过滤。补上 Python Polars 按业务时区跨多个物流 CSV 统计周报，并检查实际计划。
+
+Python 3.13.7、Polars 2.2.0 对两个 CSV 惰性扫描。11 月 23 日周 EAST/WEST 分别 2 单 1399 分、1 单 350 分；11 月 30 日周分别 1 单 500 分、2 单 2350 分。先按 UTC 划周和把结束零点算入的对照均被断言捕获。优化计划实际只扫 4/6 列并下推状态筛选，独立 2 项通过，虚拟环境和下载轮子均已清。 [运行教程](../labs/polars-shipment-weekly/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0021cfeee44450285bca37912eab46979ce8c0cb)
