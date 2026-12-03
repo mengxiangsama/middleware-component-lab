@@ -514,3 +514,9 @@ chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把
 补出计数器示例中的真实采集和传输接法。固定导入适合复现重置数值，本轮同时启动 Prometheus 和 VictoriaMetrics，从两个 `/metrics` 端点实际抓取并经 remote_write 写入，验证看板所需的标签。[Prometheus remote_write](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#remote_write) · [VictoriaMetrics 写入接口](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-import-time-series-data)
 
 官方 ARM64 Prometheus 3.16.0 与 VictoriaMetrics 1.157.0 实测、干净检出两次复跑均通过。VictoriaMetrics 导出两个真实抓取地址的生产序列，仓库和远程写入标签均保留。东仓读到 100、102，西仓至少有 1000、1003；采到的点数随抓取时刻变化。原固定样本仍得到生产总量 80。 [运行教程](../labs/victoriametrics-shipment-counter/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/44937ca8e4f0572892f6ae18b997e05614ad1968)
+
+## 2026-12-03 · Spring Kafka 在死信主题隔离坏发货事件
+
+检查 Kafka 续读、共享消费组和 Artemis 死信实验。原有 Kafka 示例关注进度与逐条确认，缺少 Spring Kafka 的阻塞重试、DLT 原始位点和同分区继续处理过程。[Spring Kafka 错误处理](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html) · [Kafka 4.4.0](https://github.com/apache/kafka/releases/tag/4.4.0)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、Python 3.13.7、Docker Engine 27.3.1、Spring Kafka 4.2.0 与固定摘要的 Kafka 4.4.0 上运行 `python3 -B -u labs/spring-kafka-shipment-dlt/verify.py`，初测及独立复跑通过。监听器先执行三次 shipment-101，再处理同一分区 offset 1 的 shipment-102。实际死信只有一条，保留原键与 carrier=UNKNOWN，原主题 shipment-events、分区 0、位点 0 均匹配。首页、目录、消息分册和学习路线已更新。 [运行教程](../labs/spring-kafka-shipment-dlt/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d58d8c2af99df456d3af55c14fc2f550e95dbc37)
