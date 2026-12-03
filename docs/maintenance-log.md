@@ -1345,3 +1345,9 @@ MCP Java SDK + Tomcat 提供只读库存工具
 已有 gRPC 和 HTTP 服务调用实验，缺少内部助手发现并调用具有参数和返回结构的只读工具示例。用 Java SDK 和 Tomcat 通过 HTTP 完成联调。
 
 JDK 17、MCP Java SDK 2.2.0 和 Tomcat 11.0.29 实跑。回环 HTTP 发现 get_warehouse_stock 并核对 SKU 参数，BIKE-42 返回 17，新客户端查 EMPTY-18 得到 0，未知 SKU 与数字参数均返回工具错误。在独立检出复跑通过并清理构建目录。 [运行教程](../labs/mcp-java-warehouse-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a06a8ae4da942cf2312f910bb91c3d00285c2cec)
+
+Zstandard + Go 压缩与校验仓库 CSV
+
+已有 CSV 读取和 SFTP 交付流程，缺少大批发货记录在发出和接收时边处理边核对的例子。用 Go Zstandard 流、encoding/csv 和 SHA-256 验证。
+
+Go 1.26.11 和 klauspost/compress v1.20.5 实跑。512 条合成记录从 31,792 压至 579 字节，带换行备注仍是同一记录，解压后 SHA-256 与原稿一致。帧尾截断、错误摘要和错误记录数均拒绝。独立检出复跑与 go vet 通过，隔离工具链及缓存已清。 [运行教程](../labs/zstd-warehouse-csv-export/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/defe0398eb89631887f204b79a491309f4343e71)
