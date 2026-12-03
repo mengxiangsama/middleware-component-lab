@@ -937,3 +937,9 @@ gRPC + Java 手动控制服务端流的入站配额
 已有 gRPC 截止时间、健康、Wait-for-Ready，缺少服务端流与客户端应用处理进度的联调。本轮用真实本机 gRPC 端点验证手动入站请求。[gRPC 流控](https://grpc.io/docs/guides/flow-control/)
 
 JDK 17、gRPC Java 1.86.0、Protobuf 4.33.0 两次联调。服务端提交三条后应用先获得 SHIP-101，逐次 request(1) 得到 102 与 103 并结束。自动请求的对照在继续申请前已交付 102，故意未通过断言。临时监听与代码生成输出已清理，未打包 JAR。 [运行教程](../labs/grpc-shipment-stream-flow/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0788285d89463e2dba91daffb0519a26f74a81f1)
+
+OpenTelemetry Collector + OTLP 转换发货累计指标
+
+Collector 已覆盖追踪转发和尾采样，指标教程已有 Prometheus。仓库缺少 OTLP 指标两种时间语义之间的真实转换，本轮收录 Contrib 的有状态处理器。[OpenTelemetry 指标模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/)
+
+Collector Contrib 0.166.0 原生 ARM64 三次联调通过。两次增量 2、3 发往真实 HTTP 指标管道，后端收到累计 2、5，结束时间各自保留、开始时间共用 T0，保持单调整数与仓库、服务等属性。进程、临时目录、归档和原生二进制已清理，未生成镜像或打包 JAR。 [运行教程](../labs/otel-delta-to-cumulative/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81a4ae440338e40c50b1a4d12e42a7c861392641)
