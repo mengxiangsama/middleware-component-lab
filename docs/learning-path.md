@@ -186,6 +186,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow + DuckDB 发货流](../labs/arrow-duckdb-shipment-stream/README.md)，核对各仓发货号和十进制金额。
 
+发货事件的上报顺序与发生顺序不一致时，运行 [QuestDB + HTTP ILP](../labs/questdb-shipment-event-time/README.md)，核对真实可见的到达顺序和事件时间分钟报表。
+
 用响应式服务创建订单并预留库存时，运行 [Spring R2DBC + H2](../labs/spring-r2dbc-stock-transaction/README.md)，比较拒绝信号在事务边界内外处理时的数据库结果。
 
 在本机做多查询报表时，运行 [SQLite + JDBC 快照实验](../labs/sqlite-wal-snapshot/README.md)。保持报表事务打开，再让另一连接提交发货，核对事务内外看到的金额。

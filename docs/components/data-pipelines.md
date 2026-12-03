@@ -147,6 +147,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
+## QuestDB
+
+发货记录可能延迟上报时，通过 HTTP ILP 写入实际业务发生时间，用 QuestDB 的指定时间戳和 `SAMPLE BY` 按事件发生时间查询。运行 [QuestDB + HTTP ILP 乱序发货](../../labs/questdb-shipment-event-time/README.md)，按不同顺序逐条写入，核对 SQL 的实际排序和 UTC 分钟总量。[QuestDB 指定时间戳](https://questdb.com/docs/concepts/designated-timestamp/)
+
 ## Apache Iceberg
 
 把结账报表对应的 Iceberg 快照编号保留下来，可在新一批金额更正提交后复跑当时的计算。运行 [PyIceberg 发货金额快照](../../labs/iceberg-shipment-snapshots/README.md)，用 SQLite catalog 重新打开表，读取两个真实 Parquet 快照，核对订单、金额和结账标签。[Iceberg 快照与保留](https://iceberg.apache.org/spec/#snapshot-retention-policy)

@@ -79,6 +79,7 @@
 | 发货金额补录后怎样复算结账时的旧报表 | [Iceberg + PyIceberg + Parquet](labs/iceberg-shipment-snapshots/README.md)，安装实验依赖后运行 `python labs/iceberg-shipment-snapshots/verify.py` 比较快照金额。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 发货报表怎样通过进程管道接收分批数据并保留金额精度 | [Apache Arrow + DuckDB](labs/arrow-duckdb-shipment-stream/README.md)，安装实验依赖后运行 `python labs/arrow-duckdb-shipment-stream/verify.py`，核对两个批次和十进制金额。 |
+| 乱序上报的发货记录怎样按事件时间做分钟汇总 | [QuestDB + HTTP ILP](labs/questdb-shipment-event-time/README.md)，用 JDK 25 启动实验并核对实际写入顺序、SQL 排序和分钟汇总。 |
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |
 | 支付事件乱序到达时怎样按付款时间汇总 | [Flink 事件时间窗口](labs/flink-event-time/README.md)，运行 `./mvnw -B -f labs/flink-event-time/pom.xml clean verify` 核对两个窗口和迟到输出。 |
 | 响应式订单服务库存不足时怎样一并回滚订单 | [Spring R2DBC + H2](labs/spring-r2dbc-stock-transaction/README.md)，运行 `./mvnw -B -ntp -f labs/spring-r2dbc-stock-transaction/pom.xml clean test` 验证提交、回滚和错误恢复位置。 |
