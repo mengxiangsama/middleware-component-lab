@@ -1294,6 +1294,10 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 优惠券活动需要将回访与同意名单取交集，再剔除退款、测试和人工名单时，可用 Java RoaringBitmap 保存精确的整数集合。各输入共用同一稳定编号映射。运行 [RoaringBitmap 优惠券人群实验](../../labs/roaring-bitmap-coupon-audience/README.md)，检查重复编号去重、交集和差集，最后将名单序列化再恢复。[RoaringBitmap Java](https://github.com/RoaringBitmap/RoaringBitmap)
 
+## H3
+
+仓库给同一配送区域的运单做合单候选时，可以用 H3 把经纬度映射到固定分辨率的网格，在中心格和邻格内找候选，再按原始坐标的球面距离筛选。运行 [H3 配送点归组](../../labs/h3-shipment-neighborhood/README.md)，核对分桶、一圈候选和距离剔除。[H3 GridDisk](https://h3geo.org/docs/api/traversal/#griddisk)
+
 ## ClickHouse
 
 - 用于明细扫描、报表和聚合查询。连接测试实例后创建 `MergeTree` 系列表，按常用过滤条件选择 `ORDER BY` 排序键，用 `INSERT` 批量写入样本，再用 `GROUP BY` 与聚合函数校验结果。排序键允许重复值。

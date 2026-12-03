@@ -87,6 +87,7 @@
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
 | 物流查询接口怎样生成并核对 OpenAPI 契约 | [TypeSpec + OpenAPI](labs/typespec-shipment-openapi/README.md)，用 Node.js 安装锁定依赖后执行 `npm run verify`，核对路径参数、状态码和响应体。 |
 | 运单查询接口怎样拒绝错误参数并只输出约定字段 | [Fastify 请求与响应 Schema](labs/fastify-shipment-response-schema/README.md)，用 Node.js 执行 `npm run verify`，对照真实 HTTP 200、400、404。 |
+| 怎样把周边送货点按网格归组并选出合单候选 | [H3 网格 + Python](labs/h3-shipment-neighborhood/README.md)，按教程运行验证脚本，核对分桶、邻格和球面距离。 |
 | 发货报表怎样按发货时已生效的报价计算货品成本 | [ClickHouse ASOF JOIN + chDB](labs/clickhouse-asof-shipment-cost/README.md)，按教程执行验证脚本，核对历史价格、未匹配记录及零成本。 |
 | 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，安装教程中的 chDB 后运行 `python labs/clickhouse-versioned-shipments/verify.py` 对照明细与最新金额。 |
 | 商品详情怎样找同门店同仓的在售相似商品 | [PostgreSQL + pgvector](labs/pgvector-product-search/README.md)，运行 `sh labs/pgvector-product-search/verify.sh` 核对筛选范围、余弦距离和排序。 |
