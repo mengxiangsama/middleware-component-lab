@@ -60,6 +60,10 @@ jOOQ 用 Java DSL 构建 SQL，由 JDBC 执行。订单按创建时间和主键�
 
 发货列表需要每张单一行，并在行内返回货品列表时，可用 jOOQ `multiset(select(...))` 加入按发货单关联的有序子查询。运行 [jOOQ MULTISET + H2](../../labs/jooq-shipment-multiset/README.md)，核对数据库实际执行一次、重复明细保留和无明细时的空列表。[jOOQ MULTISET](https://www.jooq.org/doc/3.21/manual/sql-building/column-expressions/multiset-value-constructor/)
 
+## Hibernate ORM
+
+Java 服务把发货单和货品明细映射为实体及一对多关联，列表明确需要展开明细时，可在该查询使用 HQL `LEFT JOIN FETCH`。运行 [Hibernate ORM + H2 发货读取](../../labs/hibernate-shipment-fetch-plan/README.md)，用 Hibernate Statistics 对照逐个加载关联的四次 SQL 与一次联结查询，并核对没有明细的发货单仍返回空集合。[Hibernate HQL 关联抓取](https://docs.hibernate.org/orm/7.4/querylanguage/html_single/Hibernate_Query_Language.html#explicit-join-fetch)
+
 ## Jdbi
 
 Java 订单服务使用 SQL Object 定义 DAO，把多个 DAO 用 `handle.attach(...)` 绑定在同一次 `inTransaction(...)` 回调中。运行 [Jdbi + H2 订单与审计实验](../../labs/jdbi-order-transaction/README.md)，让第二次写入撞上审计请求号约束，再用独立 JDBC 对照订单回滚和两次 `onDemand()` 调用下的提交结果。[Jdbi 托管事务](https://jdbi.org/releases/3.55.0/#_managed_transactions)
