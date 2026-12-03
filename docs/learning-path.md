@@ -320,6 +320,8 @@ Python 发货 Worker 在本地和容器里使用不同队列或参数时，运�
 
 两个版本的业务逻辑可以在同一个应用进程里共存时，运行 [OpenFeature + flagd](../labs/openfeature-flagd/README.md)。对照不同门店的求值原因，并核对规则缺失时的默认值。
 
+SQLite 版本迁移含新增列和已有运单回填时，运行 [Goose + SQLite](../labs/goose-shipment-migration/README.md)，对照迁移失败后的结构、业务行和版本记录，再验证修正后重跑。
+
 发货服务的本地演示环境需要样例数据时，运行 [Liquibase `@demo` + H2](../labs/liquibase-demo-context/README.md)，核对默认建表、显式选择和重复部署结果。
 
 发货报表主要变更视图定义时，运行 [Flyway 可重复迁移](../labs/flyway-repeatable-report-view/README.md)，分别核对脚本不变、更新视图和再次运行时的行为。
