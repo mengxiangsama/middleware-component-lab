@@ -1435,3 +1435,9 @@ uv + HTTPX 区分库存 Worker 的开发与运行依赖
 Java 有构建依赖校验，多个 Python 教程只安装各自的 requirements，缺少部署和测试如何共享锁文件并按需同步。用 uv、HTTPX 和 pytest 验证隔离。
 
 Python 3.13.7 和 uv 0.13.12 实跑。开发组一项 pytest 通过，运行环境可加载 HTTPX 0.29.0 且无 pytest；只改依赖下界后 uv lock --check 报过期，锁文件字节一致。用缓存离线复跑通过，临时环境、CLI 和隔离缓存已清。 [运行教程](../labs/uv-warehouse-dependency-groups/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/920b00c5520cce9e0a8552540853381a88c127ef)
+
+gocron 忙时跳过重叠的库存快照
+
+已有 Java Quartz 并发和 Python APScheduler 补跑示例，缺少 Go 单进程按固定周期刷新当前库存且忙时跳过的实测。用 gocron 和调度状态验证。
+
+Go 1.24.2 和 gocron v2.23.2 实跑。首轮处理期间，后两次触发上报 singleton_rescheduled，任务只进入一次；完成后后续周期正常运行，两次快照合计各 17 件。独立检出带 -race 连续复跑三次和 go vet 通过。 [运行教程](../labs/gocron-inventory-snapshot-singleton/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d0fae75dcbde5a8823eb0e12473b4bb804c08bf)
