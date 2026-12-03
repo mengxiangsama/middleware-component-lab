@@ -48,6 +48,10 @@ jOOQ 用 Java DSL 构建 SQL，由 JDBC 执行。订单按创建时间和主键�
 
 运行 [jOOQ + H2 订单分页](../../labs/jooq-seek-pagination/README.md)，在取得第一页后插入一笔新订单，核对偏移分页、游标分页和时间相同的两笔记录。
 
+## Jdbi
+
+Java 订单服务使用 SQL Object 定义 DAO，把多个 DAO 用 `handle.attach(...)` 绑定在同一次 `inTransaction(...)` 回调中。运行 [Jdbi + H2 订单与审计实验](../../labs/jdbi-order-transaction/README.md)，让第二次写入撞上审计请求号约束，再用独立 JDBC 对照订单回滚和两次 `onDemand()` 调用下的提交结果。[Jdbi 托管事务](https://jdbi.org/releases/3.55.0/#_managed_transactions)
+
 ## Apache ShardingSphere-JDBC
 
 ShardingSphere-JDBC 把逻辑表 SQL 路由到数据节点，并合并返回结果。订单按 `order_id` 分表时，在数据源配置里写明各个物理表与分片规则。运行 [ShardingSphere-JDBC + MySQL](../../labs/shardingsphere-mysql-orders/README.md)，观察按订单号定点查表和按状态跨表查询，并核对 MySQL 实际执行的语句。[分片路由](https://shardingsphere.apache.org/document/5.5.3/en/reference/sharding/route/)

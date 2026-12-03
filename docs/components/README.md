@@ -89,6 +89,7 @@
 | [MyBatis](database-connectivity.md#mybatis) | Java Mapper、参数绑定和结果映射。**联调实测** · [搭配 H2 验证库存条件扣减](../../labs/mybatis-stock-update/README.md)。 |
 | [MyBatis-Plus](database-connectivity.md#mybatis-plus) | `BaseMapper`、乐观锁、租户隔离和雪花 ID。**联调实测** · [拦截过期商品修改](../../labs/mybatis-plus-optimistic-lock/README.md) · [搭配 Spring Boot 4 和 H2 隔离租户订单并生成主键](../../labs/mybatis-plus-tenant-id/README.md) · [按事务批量导入库存](../../labs/mybatis-plus-batch-stock-import/README.md)。 |
 | [jOOQ](database-connectivity.md#jooq) | Java SQL DSL、数据库方言和游标分页。**联调实测** · [搭配 H2 对照订单翻页中的并发插入](../../labs/jooq-seek-pagination/README.md)。 |
+| [Jdbi](database-connectivity.md#jdbi) | JDBC 封装、命名参数、SQL Object 和作用域事务。**联调实测** · [用同一 Handle 写订单和审计](../../labs/jdbi-order-transaction/README.md)。 |
 | [Apache ShardingSphere-JDBC](database-connectivity.md#apache-shardingsphere-jdbc) | JDBC 逻辑表、SQL 路由和结果合并。**联调实测** · [搭配 MySQL 验证按订单号和按状态查询的分表范围](../../labs/shardingsphere-mysql-orders/README.md)。 |
 | [Spring R2DBC](database-connectivity.md#spring-r2dbc) | 响应式关系库访问、SQL 参数绑定和单库事务。**联调实测** · [搭配 H2 验证库存与订单回滚](../../labs/spring-r2dbc-stock-transaction/README.md)。 |
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
