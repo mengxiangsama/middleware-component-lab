@@ -997,3 +997,9 @@ Mosquitto + Paho MQTT 5 遗嘱报告意外掉线
 现有 MQTT 实验覆盖设备持久会话和离线指令，本轮补 Broker 代设备报告意外断开及正常维护下线时的区别。[MQTT 5.0 规范](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html)
 
 Mosquitto 2.1.4 macOS ARM64、Paho 2.1.0 三次真实联调。普通维护发送 DISCONNECT，异常终端关闭 TCP 后监控收到该终端 QoS 1 离线遗嘱。收到后续标记时整个观察序列中没有维护遗嘱。构建源码、专用二进制、虚拟环境和临时进程均清理，未生成镜像或打包 JAR。 [运行教程](../labs/mosquitto-warehouse-last-will/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e56283f408573e962d8005a673aaa28bb8c7aa3)
+
+Hibernate ORM + H2 发货单与货品明细抓取
+
+目录已有 jOOQ 的嵌套明细查询和 MyBatis 的映射示例，Hibernate ORM 尚无实际教程。选取发货单列表展开一对多货品明细的读取场景，说明在保留实体映射的情况下如何控制查询次数。
+
+macOS arm64 上用 JDK 17、Hibernate ORM 7.4.17.Final 和 H2 2.5.252 在独立 Session 中实测。延迟加载执行 4 条 JDBC 语句，HQL `LEFT JOIN FETCH` 执行 1 条。两组结果均为 101→[1001, 1002]、102→[2001]、103→[]。单独改用内联结时，空明细发货单断言失败。已删除实验构建产物和独占 Maven 依赖。 [运行教程](../labs/hibernate-shipment-fetch-plan/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df7c08b89b898f30c3ab3fb84a873a4db99c6dce)
