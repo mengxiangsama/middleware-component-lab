@@ -775,3 +775,9 @@ Dapr + HTTP 按 ETag 防止库存旧写覆盖
 现有库存条件更新主要通过 JDBC、MyBatis 或 Redisson。仓库尚缺 sidecar 状态 API 和跨存储抽象下的 ETag 验证，本轮收录 Dapr 原生 standalone 状态服务。[Dapr State API](https://docs.dapr.io/reference/api/state_api/#concurrency)
 
 Dapr 1.19.3、Python 3.13.7 原生 HTTP 实测。A 和 B 均读得 10 件及相同 ETag。A 提交后库存 7，B 的旧版本返回 409 且库存仍 7。B 重读再提交后库存 5。省略 ETag 的对照返回 204 并触发冲突断言。已删除发行包、可执行文件、日志夹和运行进程，未打包 JAR。 [运行教程](../labs/dapr-state-etag/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/819cabac55050d32fe51bd843895d19cef3cc069)
+
+Temporal + Java 等待匹配发货单的审批 Signal
+
+现有 Go 实验覆盖 Activity 遇到 HTTP 故障后的重试，本轮补 Workflow 等待外部业务事件与状态查询。使用 Java SDK 测试服务、实际 Worker 和类型化 Signal/Query。[Temporal Java 测试](https://docs.temporal.io/develop/java/best-practices/testing-suite)
+
+Temporal Java SDK 1.41.1、JDK 17 三次测试通过。初始 Query 为 WAITING/0，发送 SHIP-404 后为 WAITING/1，匹配 SHIP-101 后流程完成且查询为 APPROVED/1，审批人和单号均匹配。已关闭测试服务和 Worker，Maven 输出已清理，未打包 JAR。 [运行教程](../labs/temporal-shipment-approval-signal/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/418f2c53be3f054a5ff602517f1a1d3ab986f156)
