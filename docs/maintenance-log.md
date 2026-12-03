@@ -430,3 +430,9 @@ JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问�
 从 `630199d` 检查首页、服务治理分册和近期提交。Bucket4j 已验证门店额度，Resilience4j 已验证下游重试和熔断，Spring 原生的代理方法并发限制还缺实测。本轮选 `@ConcurrencyLimit` 的快速拒绝策略，用真实 HTTP 请求验证到达供应商的数量。[Spring Resilience](https://docs.spring.io/spring-framework/reference/core/resilience.html) · [7.1.0](https://github.com/spring-projects/spring-framework/releases/tag/v7.1.0)
 
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Spring Framework 7.1.0 上运行 `./mvnw -B -ntp -f labs/spring-concurrency-limit/pom.xml clean test`。两个请求在本机 HTTP 服务端保持在途，第三次调用立即抛出 `InvocationRejectedException`，供应商计数仍为 2。放行后两个旧报价均正常返回，随后新的报价也成功，总请求数为 3。范围为单个 Spring Bean 的代理调用与实际下游 HTTP。首页、组件目录、服务治理分册和学习路线均有入口。[运行教程](../labs/spring-concurrency-limit/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9df7c0e1efe7b56f0a098171817d7d0f92864f38)
+
+## 2026-12-03 · MySQL 补写运费时保留人工备注
+
+检查首页、数据库分册、现有 MySQL 索引与发货任务实验。按外部运单号重复写入时，仓库还缺少主键、备注和审计记录的验证。本轮用同样的运费更正对照 `REPLACE` 与按列更新。[REPLACE](https://dev.mysql.com/doc/refman/8.4/en/replace.html) · [唯一键更新](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
+
+在 macOS 26.5 ARM64、Docker Engine 27.3.1 与固定摘要的 MySQL 8.4.13 上运行 `sh labs/mysql-callback-upsert/verify.sh` 两次通过。两笔运费均为 1,200 分。替换写入改了主键，人工备注回到默认值，真实触发器依次记录删除旧主键和插入新主键。按列更新保留主键和人工备注，只记录一次更新。验证范围为单个唯一键冲突与单机 InnoDB。首页、组件目录、数据库分册和学习路线已同步。[运行教程](../labs/mysql-callback-upsert/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e6bfec86c3953d14b4227b0506bbdeaadd48edb4)
