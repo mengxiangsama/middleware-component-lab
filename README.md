@@ -52,6 +52,7 @@
 | 订单消息增加字段时怎样检查旧消息仍可读 | [Apicurio Registry + Avro](labs/apicurio-avro-compatibility/README.md)，运行 `python3 labs/apicurio-avro-compatibility/verify.py /path/to/quarkus-run.jar` 核对版本兼容与拒绝。 |
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
 | 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，安装教程中的 chDB 后运行 `python labs/clickhouse-versioned-shipments/verify.py` 对照明细与最新金额。 |
+| 商品详情怎样找同门店同仓的在售相似商品 | [PostgreSQL + pgvector](labs/pgvector-product-search/README.md)，运行 `sh labs/pgvector-product-search/verify.sh` 核对筛选范围、余弦距离和排序。 |
 | 支付看板怎样增量汇总并跨批去重 | [ClickHouse + chDB](labs/clickhouse-payment-rollup/README.md)，用 Python 核对北京时间分日、回填和买家去重。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |

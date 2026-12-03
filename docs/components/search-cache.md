@@ -1278,6 +1278,10 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 - **按版本对账**。运行 [ClickHouse + chDB 发货金额](../../labs/clickhouse-versioned-shipments/README.md)，重放同一更正并迟到旧版本，在后台合并前后对照 `FINAL`、明细行数和金额。
 - **增量汇总**。物化视图对新写入批次计算聚合状态，目标表用 `AggregatingMergeTree` 保存。查询用 `...Merge` 函数合并同组的状态。[ClickHouse + chDB 支付实验](../../labs/clickhouse-payment-rollup/README.md)验证旧数据回填、跨批次去重和按北京时间分日。
 
+## pgvector
+
+商品业务数据已经在 PostgreSQL 时，可用 pgvector 在同一查询中筛选在售门店、仓库，再按余弦距离给候选排序。运行 [pgvector 相似商品实验](../../labs/pgvector-product-search/README.md)，核对三个距离为零的越范围候选从结果排除，以及同距离时按 SKU 排序。[pgvector 查询](https://github.com/pgvector/pgvector/tree/v0.8.7#querying)
+
 ## DuckDB
 
 DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件。Python 项目安装 `duckdb` 后调用 `duckdb.connect()`，将文件路径作为 `read_parquet` 的参数。使用分区目录时按同一列筛选，并在查询计划中观察读取了多少文件。[DuckDB Parquet 文档](https://duckdb.org/docs/stable/data/parquet/overview.html)

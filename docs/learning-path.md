@@ -52,6 +52,8 @@ Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka
 
 ## 缓存与检索
 
+商品存于 PostgreSQL 并已有向量时，运行 [pgvector 相似商品实验](../labs/pgvector-product-search/README.md)，核对业务过滤后返回的相似商品、分数及并列顺序。
+
 Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../labs/lucene-nrt-stock/README.md)，看新搜索是否已读到库存改动，再检查重开读者时能看到哪个提交。
 
 需要分页导出正在更新的订单索引时，运行 [OpenSearch + Python PIT 分页](../labs/opensearch-pit-pagination/README.md)。保持查询和排序条件一致，核对中途新增或更新的订单在两种查询中的结果。
