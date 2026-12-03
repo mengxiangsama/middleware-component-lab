@@ -1093,3 +1093,9 @@ Spring Framework 重试与 JDBC 事务边界
 已有 Spring 并发限制和 Resilience4j 对 HTTP 调用的重试。补上 Spring Framework 7 代理在本地发货事务失败后回滚，再独立开始下次尝试的接入示例。
 
 JDK 17、Spring Framework 7.1.0 与 H2 测试用实际 JDBC 写入和事务完成回调。暂时异常首次写入后回滚，第二次用同一主键提交 1 条 READY。业务异常仅尝试 1 次；连续暂时异常共尝试 3 次并全部回滚。禁用事务的对照失败。独立 3 项通过并清理构建。 [运行教程](../labs/spring-transactional-shipment-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/af020ae9c0e7650c522ccf163af160c6eed7ee71)
+
+ClickHouse ASOF JOIN 匹配发货时供货成本
+
+ClickHouse 已有增量汇总和多版本更正去重，缺少以实际发生时间关联供应商历史报价。选发货商品成本对账，验证缺失历史与真实零价。
+
+使用 Python 3.13.7、chDB 4.5.1 和 ClickHouse 26.11.1.1 实跑六笔。刚生效用 11.20 两件计 22.40，随后生效的 13.45 三件计 40.35，未来价 99.00 未用。无早期同供应商和货品价格为 NULL，匹配零价仍是 0.00。独立复跑通过，临时会话目录和专用虚拟环境均已清。 [运行教程](../labs/clickhouse-asof-shipment-cost/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f79067b953291fe3f21afd4fbfecbb139f7d1d74)
