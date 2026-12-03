@@ -883,3 +883,9 @@ TinkerGraph + Gremlin 查找已启用仓配线路
 仓库已覆盖关系型游标分页、行权限与向量检索，缺少按方向和最大跳数查询多层关系的属性图示例。本轮选择嵌入式 TinkerGraph 与 Gremlin。[TinkerPop Gremlin](https://tinkerpop.apache.org/docs/3.8.3/reference/#repeat-step)
 
 JDK 17、TinkerPop 3.8.3 三次实测。WH-EAST 到 STORE-OPEN 返回直达和经 HUB-NORTH 的路径，停用门店、反向路线和仅可经三跳到达的门店均返回空。测试进程和 Maven 输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/tinkergraph-warehouse-lanes/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c10bb2af567d9892de8ccd71c8544ec5bb8c9bd)
+
+Project Reactor 并发订阅仓库报价并保留顺序
+
+Spring R2DBC 已用 Reactor 验证事务，Undertow 已覆盖移交阻塞操作。本轮补 Reactor 自身组合异步报价流的并发和输出顺序，对照同一个可控下游。[Project Reactor Flux](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html)
+
+JDK 17、Reactor 3.9.0 两次执行，每次两项测试通过。两组均先订阅 east、west。west 提前结束时 flatMap 立刻输出并订阅 north，最终 west、north、east。flatMapSequential 等到 east 后依次输出 east、west、north。Maven 输出已清理，未打包 JAR。 [运行教程](../labs/reactor-warehouse-quote-order/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81435c476d0db2e3ab419cf8d3600e3711b6988f)
