@@ -98,6 +98,8 @@ Hazelcast 客户端需要对库存使用 Near Cache 时，运行 [Near Cache 变
 
 涉及商品价格时，先运行 [Spring Cache + Caffeine 改价实验](../labs/spring-cache-caffeine/README.md)，核对提交后只清除对应商品、回滚时原缓存仍可用。
 
+商品列表一次读取多个 SKU 时，运行 [Caffeine getAll + JDBC](../labs/caffeine-bulk-product-prices/README.md)，比较冷读、部分命中和全部命中的实际数据库查询。
+
 Java 服务允许热点商品短时展示旧送达时间时，运行 [Caffeine + Java HTTP](../labs/caffeine-refresh-http/README.md)，分别观察慢刷新、刷新失败与硬过期，并核对下游请求次数。
 
 商品快照大小差异显著时，运行 [Caffeine 商品缓存权重](../labs/caffeine-weighted-product-cache/README.md)，对照替换前后的总权重，并检查超预算后的移除原因。
