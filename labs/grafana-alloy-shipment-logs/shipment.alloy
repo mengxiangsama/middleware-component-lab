@@ -1,0 +1,25 @@
+loki.source.file "shipments" {
+  targets = [{
+    __path__  = sys.env("ALLOY_LAB_LOG_PATH"),
+    service   = "shipment-worker",
+    warehouse = "wh-shanghai",
+  }]
+
+  forward_to = [loki.relabel.stable_labels.receiver]
+}
+
+loki.relabel "stable_labels" {
+  forward_to = [loki.write.shipments.receiver]
+
+  rule {
+    action = "labeldrop"
+    regex  = "filename"
+  }
+}
+
+loki.write "shipments" {
+  endpoint {
+    url        = sys.env("ALLOY_LAB_LOKI_URL")
+    batch_wait = "200ms"
+  }
+}

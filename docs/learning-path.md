@@ -296,6 +296,8 @@ Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/
 
 需要控制发送给接收端的日志字段时，运行 [Vector + HTTP](../labs/vector-log-routing/README.md)，核对允许字段和拒绝原因。
 
+应用日志从文件实时追加时，运行 [Grafana Alloy 发货日志](../labs/grafana-alloy-shipment-logs/README.md)，用 Loki 格式的接收端核对实际到达的两条日志与服务、仓库标签。
+
 用 [Prometheus](components/service-tools.md#prometheus) 找出错误率或延迟变化的时间段，用 [OpenTelemetry](components/service-tools.md#opentelemetry) 和 [Tempo](components/observability-tools.md#grafana-tempo) 定位耗时的调用，再用 [Loki](components/distributed-logging.md#grafana-loki) 按时间和服务筛选日志，并用 Trace ID 核对同一次请求。
 
 同一请求把部分工作放进线程池时，运行 [Micrometer Context Propagation + Logback](../labs/micrometer-mdc-executor/README.md)，核对成功、异常和随后独立任务的异步日志编号。

@@ -63,6 +63,10 @@ Vector 将日志接进 source，使用 Remap 和 Vector Remap Language 校验、
 
 运行 [Vector + HTTP 日志接收端](../../labs/vector-log-routing/README.md)，核对合格的发货事件只带允许字段，坏记录走诊断输出。
 
+## Grafana Alloy
+
+发货服务写文件日志时，可用 Alloy `loki.source.file` 继续读取新行，再由 `loki.write` 转发到 Loki 写入端点。将服务和仓库放进标签，订单号留在正文。运行 [Grafana Alloy + Loki 写入实验](../../labs/grafana-alloy-shipment-logs/README.md)，在测试端解码两次真实请求并核对正文和标签。[Grafana Alloy loki.source.file](https://grafana.com/docs/alloy/latest/reference/components/loki/loki.source.file/) · [Loki 写入 API](https://grafana.com/docs/loki/latest/reference/loki-http-api/#ingest-logs)
+
 ## Grafana Loki
 
 Loki 负责集中存储和查询日志。已使用 Fluent Bit 采集应用文件时，沿用同一条采集链路即可送入 Loki。示例见 [搭配 Fluent Bit 采集和查询 Java 堆栈](#搭配-loki-集中检索完整堆栈)。

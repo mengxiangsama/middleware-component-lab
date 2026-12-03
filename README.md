@@ -162,6 +162,7 @@
 | Java 发货确认变慢时怎样找出正在等待的锁 | [JDK Flight Recorder 锁竞争](labs/jfr-shipment-lock/README.md)，用 JDK 21 运行示例并打印 `jdk.JavaMonitorEnter`，核对线程、调用栈和等待时长。 |
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
 | 发货日志怎样筛选字段并区分坏记录 | [Vector + HTTP 日志接收端](labs/vector-log-routing/README.md)，运行 `python3 labs/vector-log-routing/verify.py --vector /absolute/path/to/vector` 核对转发内容与拒绝原因。 |
+| 发货日志怎样用 Alloy 采集并带上稳定标签 | [Grafana Alloy + Loki 写入](labs/grafana-alloy-shipment-logs/README.md)，准备 Alloy 后运行 Go 集成测试，解码真实写入请求并核对正文。 |
 | 订单服务和库存服务怎样接出同一条调用链 | [OpenTelemetry Java + JDK HTTP](labs/otel-java-http-propagation/README.md)，运行 `./mvnw -B -f labs/otel-java-http-propagation/pom.xml clean verify` 核对 `traceparent` 与 span 父子关系。 |
 | 怎样保留失败发货的整条链路并减少健康轨迹量 | [OpenTelemetry Collector 尾采样](labs/otel-tail-sampling-errors/README.md)，把 Collector Contrib 加入 `PATH`，运行 `python3 labs/otel-tail-sampling-errors/verify.py` 核对错误链路。 |
 | 下单变慢时怎样查入口和库存调用各花多久 | [OpenTelemetry Collector + Grafana Tempo](labs/otel-collector-tempo/README.md)，按一个 Trace ID 核对两段 span 的父子关系和耗时。 |
