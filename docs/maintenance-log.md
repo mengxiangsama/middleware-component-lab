@@ -865,3 +865,9 @@ Undertow + XNIO 将阻塞报表移交 Worker
 网络分册已覆盖 Netty TCP 分帧及 Spring HTTP，缺少已进入 HTTP handler 的阻塞 I/O 如何移交工作线程的实测。本轮收录 Undertow dispatch。[Undertow 请求生命周期](https://undertow.io/undertow-docs/undertow-docs-2.1.0/undertow-request-lifecycle.html)
 
 JDK 21、Undertow 2.4.4.Final、XNIO 3.8.16.Final 两次真实 HTTP 测试通过。Worker 阻塞报表时，唯一 I/O 线程返回状态 200；放行后报表返回 200 和 east:42。把相同等待留在 I/O 线程的对照导致状态请求超时。监听及 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/undertow-report-dispatch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d925f2865cddaf8eba2ec68fd90e44b093c940ba)
+
+Grafana Alloy + Loki 写入协议采集发货日志
+
+Fluent Bit 已覆盖多行日志与 Loki，Vector 已覆盖字段路由，缺少 Alloy 原生文件采集和实际 Loki 写入格式。本轮收录 Alloy，使用本机接收端从真实请求解码。[Grafana Alloy](https://grafana.com/docs/alloy/latest/reference/components/loki/loki.source.file/)
+
+Alloy 1.22.0 原生 ARM64、Go 1.24.2 三次通过。空文件及新 positions 就绪后分别追加 S101 接单与 S102 发货，实际收到两次 Loki push。通过 Snappy 和官方 PushRequest 解码核对完整正文及 service/warehouse 标签。专用 Go 缓存、下载包、二进制和临时进程已清理，未生成镜像或打包 JAR。 [运行教程](../labs/grafana-alloy-shipment-logs/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/17092db74cea9c307bd0ee98d8ce7cee389b9fa6)
