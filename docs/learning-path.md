@@ -44,6 +44,8 @@
 
 Pulsar 消费者需要隔离反复失败的事件时，运行 [Pulsar Shared 重试与死信](../labs/pulsar-shipment-dead-letter/README.md)，对照主主题、重试主题和死信主题，再确认后续订单可以收到 broker 回执。
 
+希望在等待一笔失败单重投时继续消费时，运行 [NSQ + Go](../labs/nsq-shipment-requeue/README.md)，对照消息 ID、投递次数以及 broker 的延迟和处理计数。
+
 结算需要马上获得库存查询结果时，运行 [Core NATS + Go](../labs/nats-core-request-reply/README.md)，核对单请求分配给哪个在线实例，以及无订阅者和应答超时的差别。
 
 Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka 死信实验](../labs/spring-kafka-shipment-dlt/README.md)，核对失败订单的记录、原位点及同分区下一条消息。

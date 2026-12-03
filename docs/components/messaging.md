@@ -203,6 +203,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 发货服务用 `Shared` 订阅分摊消费任务时，可以配合 `enableRetry(true)`、`DeadLetterPolicy` 和 `reconsumeLater`，让客户端把重试次数保存在重试消息里。运行 [Pulsar + Java 发货死信实验](../../labs/pulsar-shipment-dead-letter/README.md)，核对重试计数、原始消息元数据和后续正常事件的确认。[Pulsar 重试主题](https://pulsar.apache.org/docs/5.0.x/concepts-messaging/#retry-letter-topic)
 
+## NSQ
+
+承运商暂时失败时，发货消费者可用 `REQ` 将事件放回 nsqd 并设置延迟，用 `FIN` 确认已处理事件。运行 [NSQ + Go 延迟发货重投](../../labs/nsq-shipment-requeue/README.md)，核对延迟队列里有失败单的同时另一单先完成，以及原单重投后队列清空。[NSQ REQ 协议](https://nsq.io/clients/tcp_protocol_spec.html#req)
+
 ## Core NATS
 
 Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含一个应答地址，处理方可以将结果发到该地址。同一队列组让多个在线实例分担请求。调用端设定等待预算，并根据 `ErrNoResponders` 或 `ErrTimeout` 记录不同的故障信号。[请求应答](https://docs.nats.io/learn/core-nats/request-reply/) · [队列组](https://docs.nats.io/learn/core-nats/queue-groups/)
