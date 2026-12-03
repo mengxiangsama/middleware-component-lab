@@ -1279,3 +1279,9 @@ Apache Avro decimal 精确传递发货费用
 已有 Avro 与 Apicurio 的兼容性验证，缺少 Java 生产及消费侧直接处理精确金额和编码限制的演示。选费用与冲减事件的 decimal 逻辑类型。
 
 JDK 17 和 Apache Avro 1.12.2 真实二进制往返。精度 8、小数 2 时 138.40、-12.30、0.00 保留精确值；49.999 和 1000000.00 在写入抛 AvroTypeException。两次各 2 项通过，临时 Maven 依赖和构建产物已清。 [运行教程](../labs/avro-shipment-fee-decimal/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/05522fd90152db277fd635b84f7061b505f77d08)
+
+Psycopg Pipeline 的批次回滚与同步恢复
+
+已有 PostgreSQL 事务通知、复制与访问规则，缺少 Python 客户端 Pipeline 的提交分组及错误恢复实测。选发货写入，核对失败组和后续组的可见数据。
+
+实际 PostgreSQL 19.0 ARM64、Psycopg 3.3.9、libpq 18.6。第二组错误 23505，103 回滚、104 跳过，Sync 后同一 Pipeline 可提交 105。独立 SQL 连接只看到 101、102、105。三次及独立复跑通过，清理本轮 PostgreSQL 镜像、容器、临时数据和 venv。 [运行教程](../labs/psycopg-pipeline-shipment-batches/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb098706673c6d5b5a9aa01614532c98881a78a7)
