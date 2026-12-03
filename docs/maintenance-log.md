@@ -1201,3 +1201,9 @@ Resilience4j 有界线程池处理阻塞报价
 Resilience4j 分册已有信号量并发控制与多承运商隔离，待补有界线程池模式。选承运商阻塞报价，用返回阶段和实际队列状态验证调用方、工作线程及等待槽。
 
 JDK 17、Resilience4j 2.4.0。一个专用线程和一个队列槽时，S101 在 bulkhead-carrier-quotes-1 执行，S102 等待，S103 同步抛 BulkheadFullException 并记录一次拒绝。释放首笔后实际执行顺序 S101/S102，队列清零。独立复跑通过，关闭线程池并清理构建与隔离依赖。 [运行教程](../labs/resilience4j-thread-pool-shipments/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/168dd97c858ad44dddc688fec3df2fe0aea13e8c)
+
+Goose SQLite 发货迁移失败回滚与重跑
+
+已有 Flyway 和 Liquibase Java 迁移，缺少用独立 Goose CLI 与 SQLite 核对 DDL 和数据回填在同一次失败后的一致性。
+
+校验官方 SHA256 的 Goose v3.30.2 macOS arm64 原生 CLI 实测。v2 的新增列后写入重复主键失败，新增列与 v2 记录都回滚，运单 101 仍为 READY。修正未完成的 v2 后出现 PENDING_LABEL，版本为 0/1/2；重复 up 不变。独立复跑通过，临时数据库和 Goose 可执行文件已删除。 [运行教程](../labs/goose-shipment-migration/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0b6c1e57d21370431f95e7c979ba09fed0e603e)
