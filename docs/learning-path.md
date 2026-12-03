@@ -244,6 +244,8 @@ Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/
 
 如果运单接口需要按角色和仓库授予访问权限，运行 [OPA + Python 网关](../labs/opa-shipment-authorization/README.md)，用同仓库、跨仓库和决策不可用的请求核对放行与拒绝。
 
+员工通过团队获得读写权限时，运行 [SpiceDB 仓库授权](../labs/spicedb-warehouse-permissions/README.md)，核对直接撤销一条团队关系后的权限变化和其他成员的访问。
+
 数据库层按商家限制订单读写时，运行 [PostgreSQL RLS](../labs/postgresql-rls-store-orders/README.md)，以两个普通角色复读订单，核对漏写查询条件时的实际范围。
 
 发货看板只需临时读取 PostgreSQL 时，运行 [OpenBao + PostgreSQL 短期凭据](../labs/openbao-postgres-credentials/README.md)，核对应用令牌、数据库角色和租约的分工，以及连接池切换要处理的旧连接。

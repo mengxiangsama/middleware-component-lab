@@ -204,6 +204,7 @@
 | [WireMock](service-tools.md#wiremock) | 模拟 HTTP 依赖、按状态切换响应、核对实际请求。**联调实测** · [搭配 Java HttpClient 验证运单重试](../../labs/wiremock-shipment-retry/README.md)。 |
 | [Apache Seata](service-tools.md#apache-seata) | AT、TCC、Saga、XA 与全局事务协调。**联调实测** · [搭配 PostgreSQL 验证订单和库存两库提交与回滚](../../labs/seata-at-jdbc/README.md)。 |
 | [Open Policy Agent](service-tools.md#open-policy-agent) | 用 Rego 对请求做策略决策，由应用执行结果。**联调实测** · [搭配 Python 网关按仓库授权查运单](../../labs/opa-shipment-authorization/README.md)。 |
+| [SpiceDB](service-tools.md#spicedb) | 关系授权、权限表达式与一致性检查。**联调实测** · [通过团队授权和撤销仓库权限](../../labs/spicedb-warehouse-permissions/README.md)。 |
 | [OpenBao](service-tools.md#openbao) | 短期数据库凭据、租约和权限策略。**联调实测** · [搭配 PostgreSQL 给发货看板签发只读账号](../../labs/openbao-postgres-credentials/README.md)。 |
 | [OpenTelemetry](service-tools.md#opentelemetry) | Java Agent、追踪、指标、日志与 OTLP 导出。**联调实测** · [Java HTTP 调用传播 Trace Context](../../labs/otel-java-http-propagation/README.md) · [Collector 搭配 Tempo 转发 trace](../../labs/otel-collector-tempo/README.md) · [保留出错发货的整条链路](../../labs/otel-tail-sampling-errors/README.md)。 |
 | [Micrometer](service-tools.md#micrometer) | 在 Java 中记录计数、耗时和分布。**联调实测** · [搭配 Actuator 与 Prometheus 查看发货耗时](../../labs/micrometer-actuator-timer/README.md) · [限制一个指标的标签值数量](../../labs/micrometer-prometheus-tag-budget/README.md)。 |

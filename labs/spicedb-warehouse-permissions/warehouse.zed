@@ -1,0 +1,13 @@
+definition employee {}
+
+definition team {
+    relation member: employee
+}
+
+definition warehouse {
+    relation reader: team#member
+    relation manager: team#member
+
+    permission view = reader + manager
+    permission write = manager
+}

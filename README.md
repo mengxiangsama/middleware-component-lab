@@ -47,6 +47,7 @@
 | 发布前怎样发现 Helm 环境参数填错 | [Helm 参数校验实验](labs/helm-values-schema/README.md)，用 `values.schema.json` 检查端口类型、取值范围和键名拼写。 |
 | Java 项目怎样用 Maven 导出分层镜像并核对变化 | [Jib Maven + OCI](labs/jib-java-layered-tar/README.md)，准备 JDK 17 和 Python 3 后运行 `python3 labs/jib-java-layered-tar/verify.py`。 |
 | 仓库操作员怎样只查询本仓库的运单 | [Open Policy Agent + Python HTTP 网关](labs/opa-shipment-authorization/README.md)，安装 OPA 1.23.0 后运行 `OPA_BIN=opa python3 -B -m unittest discover -s labs/opa-shipment-authorization -v` 核对授权与失败响应。 |
+| 怎样按员工团队分配仓库权限并验证撤销 | [SpiceDB + Python 权限查询](labs/spicedb-warehouse-permissions/README.md)，准备 `spicedb` 后运行 `python3 -B -u labs/spicedb-warehouse-permissions/verify.py --binary /path/to/spicedb`。 |
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
 | 发货报表视图改定义时怎样只重跑这一份 SQL | [Flyway 可重复迁移](labs/flyway-repeatable-report-view/README.md)，运行 `./mvnw -B -ntp -f labs/flyway-repeatable-report-view/pom.xml clean test` 核对校验和和报表结果。 |
