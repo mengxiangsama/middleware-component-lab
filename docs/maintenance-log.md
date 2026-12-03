@@ -1399,3 +1399,9 @@ Hibernate Envers + H2 查询库存的已提交历史
 已有 ORM 实体关联和库侧更新教程，缺少用同一个业务事务管理库存历史，以及回滚后怎样查询的例子。用 Envers、Hibernate ORM 和 H2 验证。
 
 JDK 17、Hibernate ORM 与 Envers 7.4.17.Final、H2 2.5.252 实跑。两次提交的快照分别为 5 和 9；第三笔刷新到库时本事务读到 13，回滚后新会话仍读 9，AuditReader 仅找到前两笔。独立检出通过，构建与隔离缓存已清。 [运行教程](../labs/envers-stock-history/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/acd2723dae1ed0d4430bf3aad06d953f8146bf78)
+
+Apache Commons Configuration 按仓区覆盖发货参数
+
+已有远程监听、Go 文件重载及 Python 部署配置示例，缺少 Java 两层配置组合和跨层变量展开。用真实 properties 文件验证不同仓区和非法覆盖。
+
+JDK 17 和 Apache Commons Configuration 2.15.1 实跑两项。西仓批量 80、默认超时 12 秒、报表路径 /warehouse/reports/west；东仓沿用 50 和默认路径；非法西仓批量 eighty 触发明确配置项的 ConversionException。独立检出复跑通过，构建与缓存已清。 [运行教程](../labs/commons-configuration-warehouse-overrides/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3640f7c932f686272d8393ff8ab5796f78380248)
