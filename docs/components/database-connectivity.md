@@ -62,6 +62,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。
 
+## Litestream
+
+依靠 SQLite 文件保存业务状态的服务可以用 Litestream 同步快照与后续 WAL 变更。恢复时将副本写入新数据库，再检查业务数据和 `PRAGMA integrity_check`。运行 [Litestream + SQLite 发货恢复](../../labs/litestream-sqlite-restore/README.md)，核对新提交仍留在 WAL 时能否经副本恢复，以及回滚内容是否被排除。[Litestream 恢复](https://litestream.io/reference/restore/)
+
 ## MySQL InnoDB
 
 InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKED` 让多个事务领取各自可见的可用行，在同一事务更新状态。调用方需要用合适的索引限制扫描范围，并处理事务失败后的重试与领取后的业务恢复。[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)
