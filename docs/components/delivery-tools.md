@@ -2,6 +2,10 @@
 
 以下示例使用测试命名空间和测试项目。开始前确认当前 Kubernetes context、命名空间和镜像仓库地址。
 
+## Go Task
+
+仓库报表可用 Taskfile 为入库和出库任务安排同一个输入校验，再让清单等待两份汇总。运行 [Go Task 出入库报表](../../labs/taskfile-warehouse-reports/README.md)，核对共享校验只运行一次和无效输入阻止后续任务。 [Task 依赖与执行](https://taskfile.dev/docs/guide/)
+
 ## OpenTofu
 
 重构对账基础设施配置时，可以用 OpenTofu 的 `moved` 块把旧状态地址映射到新地址，并在应用前查看计划变化。运行 [OpenTofu 资源改名](../../labs/opentofu-warehouse-resource-move/README.md)，比较有无迁移声明的计划，以及迁移后的资源 ID。 [OpenTofu 模块重构](https://opentofu.org/docs/language/modules/develop/refactoring/)

@@ -1,0 +1,33 @@
+version: '3'
+
+tasks:
+  assemble:
+    deps: [inbound, outbound]
+    cmds:
+      - test -s inbound.total && test -s outbound.total
+      - |
+        printf 'inbound=%s\noutbound=%s\n' "$(cat inbound.total)" "$(cat outbound.total)" > manifest.txt
+
+  inbound:
+    deps: [validate-input]
+    cmds:
+      - awk -F, '$2 == "inbound" { units += $3 } END { print units+0 }' shipments.csv > inbound.total
+
+  outbound:
+    deps: [validate-input]
+    cmds:
+      - awk -F, '$2 == "outbound" { units += $3 } END { print units+0 }' shipments.csv > outbound.total
+
+  validate-input:
+    run: once
+    cmds:
+      - printf 'validate-input\n' >> validation.log
+      - test "$(head -n 1 shipments.csv)" = "warehouse,direction,units"
+      - |
+        awk -F, '
+          NR > 1 && (NF != 3 || $1 == "" || $2 !~ /^(inbound|outbound)$/ || $3 !~ /^[0-9]+$/) {
+            print "invalid shipment row " NR > "/dev/stderr"
+            exit 1
+          }
+          END { if (NR < 2) exit 1 }
+        ' shipments.csv
