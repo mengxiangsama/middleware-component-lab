@@ -296,6 +296,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 订单事件先按自身内容校验时，运行 [NetworkNT + JSON Schema](../labs/json-schema-order-validation/README.md)，比较自提与配送的字段要求，核对哪些消息进入发布回调。
 
+库存系统接收字段顺序不同但业务内容相同的 CBOR 时，运行 [Go CBOR + SHA-256](../labs/cbor-stock-fingerprint/README.md)，对照原报文、确定性重编码和指纹。
+
 发货费用事件需要保留精确小数和冲减符号时，运行 [Apache Avro decimal](../labs/avro-shipment-fee-decimal/README.md)，对照正常往返和超出小数位限制的写入。
 
 向已有订单事件增加字段时，运行 [Apicurio Registry + Avro](../labs/apicurio-avro-compatibility/README.md)，对照新增字段带默认值和缺少默认值时的注册结果。
