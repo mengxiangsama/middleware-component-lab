@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<m:manifest xmlns:m="urn:example:shipment-manifest:1">
+    <m:shipment id="S101" pieces="2"/>
+    <m:shipment id="S102" pieces="1"/>
+    <m:shipment id="S103" pieces="4"/>
+    <m:shipment id="S104" pieces="3"/>
+    <m:shipment id="S105" pieces="2"/>
+</m:manifest>

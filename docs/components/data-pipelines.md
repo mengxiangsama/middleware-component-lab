@@ -147,6 +147,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 供应商用 HTML 交付商品目录时，可用 jsoup 在商品区域内按 CSS 选择器取 SKU、名称和价格。保留少量富文本格式时，按业务需求设置许可清单，使用供应商页面地址解析相对链接。运行 [jsoup + Java 商品目录](../../labs/jsoup-supplier-catalog/README.md)，核对两件商品、精确小数及允许的标签和链接。[jsoup 选择器](https://jsoup.org/cookbook/extracting-data/selector-syntax) · [Safelist API](https://jsoup.org/apidocs/org/jsoup/safety/Safelist)
 
+## Woodstox
+
+承运商交付大批 XML 运单时，可用 Woodstox 的 StAX 游标逐条读，每凑够一批就写入同一个导入 ID 的暂存区。读完整份文档后再标记该导入可用。运行 [Woodstox 发货 XML 清单](../../labs/woodstox-shipment-manifest/README.md)，核对批次大小、截断文件未发布和无效包裹数的行号。[Woodstox](https://github.com/FasterXML/woodstox)
+
 ## Apache POI
 
 运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
