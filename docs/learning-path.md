@@ -350,6 +350,8 @@ Node.js 路由需要在运行时验证运单格式并按约定返回字段时，
 
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
+基础设施代码需要更改资源地址时，运行 [OpenTofu moved](../labs/opentofu-warehouse-resource-move/README.md)，核对计划差异和应用后的本地状态。
+
 扩容前需要同时校验数据库连接池和副本数量时，运行 [CUE 数据库连接预算](../labs/cue-database-budget/README.md)，用三份配置对照通过、超额以及刚好等于上限的情况。
 
 发布前要确认环境覆盖参数合法时，运行 [Helm Schema 实验](../labs/helm-values-schema/README.md)。用本地渲染核对副本数和 Service 端口，并确认参数拼错或越界时 Helm 会报错。

@@ -237,6 +237,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
+| [OpenTofu](delivery-tools.md#opentofu) | 声明式基础设施配置、计划和状态地址迁移。**本机实测** · [用 moved 重命名仓库对账资源](../../labs/opentofu-warehouse-resource-move/README.md)。 |
 | [Helm](delivery-tools.md#helm) | Chart 渲染、values、安装、升级与回滚。**可运行** · [用 Schema 校验环境覆盖参数](delivery-tools.md#用-schema-校验环境覆盖参数)。 |
 | [CUE](delivery-tools.md#cue) | 声明式数据约束、跨字段检查和配置计算。**实测** · [发布前校验应用数据库连接预算](../../labs/cue-database-budget/README.md)。 |
 | [uv](delivery-tools.md#uv) | Python 项目依赖组、锁文件检查和环境同步。**本机实测** · [区分库存 Worker 的运行和测试依赖](../../labs/uv-warehouse-dependency-groups/README.md)。 |

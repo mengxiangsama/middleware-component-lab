@@ -2,6 +2,10 @@
 
 以下示例使用测试命名空间和测试项目。开始前确认当前 Kubernetes context、命名空间和镜像仓库地址。
 
+## OpenTofu
+
+重构对账基础设施配置时，可以用 OpenTofu 的 `moved` 块把旧状态地址映射到新地址，并在应用前查看计划变化。运行 [OpenTofu 资源改名](../../labs/opentofu-warehouse-resource-move/README.md)，比较有无迁移声明的计划，以及迁移后的资源 ID。 [OpenTofu 模块重构](https://opentofu.org/docs/language/modules/develop/refactoring/)
+
 ## Helm
 
 Helm 用 Chart 定义模板和默认值，以 release 为单位安装、升级和回滚。下面在空目录生成一个示例 Chart，先跑 `lint` 和本地渲染，再安装到测试命名空间。[Helm 快速开始](https://helm.sh/docs/intro/quickstart/) · [Helm 升级选项](https://helm.sh/docs/helm/helm_upgrade/)
