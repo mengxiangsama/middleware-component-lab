@@ -1471,3 +1471,9 @@ Go Task 编排仓库出入库报表的共享依赖
 已有发布清单与构建校验，缺少并行报表作业如何共用一次校验并等待汇总出齐的例子。用真实 Task CLI、Taskfile 和两份合成流水验证。
 
 Task 3.55.0 与 Python 3.13.7 实跑。有效流水只校验一次，入库 10、出库 4 并生成清单；非法方向使两份汇总和清单均未生成。取消 run: once 的对照实际校验两次。独立检出复跑通过，校验过 SHA-256 的 CLI 和临时产物已清。 [运行教程](../labs/taskfile-warehouse-reports/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/647b3203f6b8742b4c1143c76c801e7014156e11)
+
+cron-utils 预览仓库定时任务和夏令时时刻
+
+已有 Quartz 实际调度和停业日，缺少运营后台保存前预览多个方言及地方时区执行时间。用 cron-utils、Java 时区规则和固定日期验证。
+
+JDK 17 与 cron-utils 9.2.1 实跑三项。纽约当地 09:00 不变，转为 UTC 在 3 月 7 至 9 日依次为 14:00、13:00、13:00，前两次相隔 23 小时。错方言及未知时区均拒绝。独立检出复跑通过，构建和隔离缓存已清。 [运行教程](../labs/cron-utils-warehouse-schedule-preview/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/13f5b1c3f4e92e1fccc34d3251b39254e7ae2156)
