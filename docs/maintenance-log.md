@@ -1189,3 +1189,9 @@ Kafka Streams 订单与运单的事件时间关联
 近期 Kafka 教程覆盖位点、事务可见性和死信，还没有流处理的晚到消息关联。选相同订单键的确认和运单，用 TopologyTestDriver 验证窗口和 grace。
 
 JDK 17、Kafka Streams 4.4.0 的实际拓扑测试。流推进至 10:06 后同一条 10:04 运单输出 order-101→confirmed|tracking-101，保留 10:04 事件时间；推进至 10:08 时原订单窗口状态已过期，输出 0 条。独立两项通过，本机状态目录、构建和 Maven 隔离依赖已清。 [运行教程](../labs/kafka-streams-shipment-join/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/91ed32bfec079e9b61a8f6fe4d9105f2f83c8e9e)
+
+Restic 恢复发货对账导出的历史快照
+
+已有 Litestream 恢复 SQLite 副本，用独立文件目录保存和复核反复覆盖的 CSV 是另一个真实任务。选 Restic 加密快照、按版本恢复和完整性检查。
+
+使用核验官方校验和的 Restic 0.20.0 macOS ARM64 原生程序。创建两份不同快照，旧快照恢复 101/1120 分，最新恢复 101/1345 分和 102/890 分。新目录下字节一致，原报表未被改写，check --read-data 通过，错误测试密码被拒。独立复跑成功，已删除测试仓库、归档与二进制。 [运行教程](../labs/restic-shipment-report-restore/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c926833662abf5081e15d09cd6d3ffab4a813ae)
