@@ -5,7 +5,7 @@
 ## 接入步骤
 
 1. 用 Micrometer 在发货成功后递增 `shipment.completed`，由 Spring Boot Actuator 的 `/actuator/prometheus` 暴露 `shipment_completed_total`。Prometheus 抓取各实例，自带 `job`、`instance` 标签。用稳定的 `environment` 区分生产和预发，按实际仓库给指标加有限取值的 `warehouse` 标签。发货单号放在业务日志里。[Micrometer 与 Actuator 接入示例](../micrometer-actuator-timer/README.md)
-2. 在 Prometheus 的 `remote_write` 中配置 VictoriaMetrics 单节点的写入地址，例如 `http://victoriametrics:8428/api/v1/write`。实验通过 `/api/v1/import/prometheus` 导入带时间戳的固定样本，便于重现相同的重启和统计窗口。[VictoriaMetrics 写入协议](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-import-time-series-data)
+2. 在 Prometheus 的 `remote_write` 中配置 VictoriaMetrics 单节点的写入地址，例如 `http://victoriametrics:8428/api/v1/write`。下方分别验证 Prometheus 远程写入链路和固定窗口中的计数器重置。[VictoriaMetrics 对接 Prometheus](https://docs.victoriametrics.com/victoriametrics/integrations/prometheus/)
 3. 看板可以用 VictoriaMetrics 自带的 VMUI 或 Grafana 的 Prometheus 数据源查询。分别运行两条表达式获取最近 3 分钟的生产发货总量和分仓数据。两个表达式都保留实例区分直到 `increase` 算完。[VictoriaMetrics 查询 API](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#prometheus-querying-api-usage)
 
 Prometheus 配置中的写入地址示例。
@@ -60,6 +60,17 @@ python3 labs/victoriametrics-shipment-counter/verify.py --victoriametrics /path/
 | 去掉 `environment="production"`，把预发也算入 | 230 |
 
 先求和会把重启实例的回落和正常实例的增长合成 `1100 → 1130 → 1043 → 1070`，合并后的序列已丢失各实例的重置信息。生产和预发可以使用相同的实例名，所以看板需要明确选择环境。MetricsQL 的 `increase` 使用窗口前最后一个原始样本作为基线。这里的值描述采样到的计数变化，财务和库存精确对账应查询业务记录。[MetricsQL increase](https://docs.victoriametrics.com/victoriametrics/metricsql/#increase)
+
+### 验证 Prometheus 抓取与远程写入
+
+准备官方 Prometheus 3.16.0 和上面的 VictoriaMetrics 二进制。脚本在回环地址启动 east、west 两个发货指标端点、Prometheus 和 VictoriaMetrics。Prometheus 每秒抓取 `/metrics`，给样本加上 `job`、`instance`，发送到 VictoriaMetrics 的 `/api/v1/write`，并附带 `collector="prometheus-lab"`。实际接入时用应用的 `/actuator/prometheus` 路径和真实目标地址。[Prometheus 官方发行版](https://github.com/prometheus/prometheus/releases/tag/v3.16.0) · [远程写入配置](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#remote_write)
+
+```sh
+python3 -B labs/victoriametrics-shipment-counter/verify_remote_write.py \
+  --victoriametrics /path/to/victoria-metrics-prod --prometheus /path/to/prometheus
+```
+
+2026-12-03 在 macOS ARM64 下，用 Prometheus 3.16.0 和 VictoriaMetrics 1.157.0 实测。VictoriaMetrics 的原始样本导出 API 返回两个不同的 `instance`，各自保留 `warehouse`、`environment="production"` 和 `collector="prometheus-lab"`。一次运行采集到 east 的 `100, 102` 和 west 的 `1000, 1003, 1006`。脚本验证每条序列至少两个递增样本，实际抓取时刻会影响样本数。进程和临时数据在退出时清理。[原始样本导出 API](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-export-time-series)
 
 ## 官方资料
 
