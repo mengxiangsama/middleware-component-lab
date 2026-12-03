@@ -252,3 +252,5 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 Mosquitto 提供 MQTT 发布订阅。设备端通过 Paho 用固定 Client ID 建立持久会话并订阅设备主题。客户端短时离线期间，Broker 可为该会话排队匹配的 QoS 1 消息。设备重连时检查 `session_present` 决定是否重新订阅。[Mosquitto 配置手册](https://mosquitto.org/man/mosquitto-conf-5.html) · [Paho 客户端](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html)
 
 运行 [Mosquitto + Paho MQTT 离线指令](../../labs/mosquitto-offline-qos1/README.md)，核对离线发布、重新连接和清理会话三步。
+
+终端意外掉线时，可在连接前配置 MQTT 遗嘱。Mosquitto 按连接关闭原因决定是否发布状态消息。运行 [Mosquitto + Paho MQTT 5 遗嘱](../../labs/mosquitto-warehouse-last-will/README.md)，用实际监控订阅区分异常断开和正常 `DISCONNECT`。[MQTT 5.0 规范](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html)

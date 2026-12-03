@@ -33,6 +33,7 @@
 | 慢发货 Worker 占用任务时怎样避免堆在它的通道里 | [RabbitMQ 消费预取](labs/rabbitmq-worker-prefetch/README.md)，准备 JDK 17 和 Docker，运行 `sh labs/rabbitmq-worker-prefetch/verify.sh` 核对 ready 与未确认数量。 |
 | 怎样限制订单服务只发布、发货服务只消费 | [RabbitMQ vhost 与 Java 权限实验](labs/rabbitmq-shipment-permissions/README.md)，准备 Docker 和 JDK 17，运行 `sh labs/rabbitmq-shipment-permissions/verify.sh`。 |
 | 设备短时断网后怎样接回离线指令 | [Mosquitto + Paho MQTT](labs/mosquitto-offline-qos1/README.md)，安装实验依赖后运行 `python labs/mosquitto-offline-qos1/verify.py` 核对会话恢复。 |
+| 仓库终端突然掉线时怎样通知监控 | [Mosquitto + Paho MQTT 5 遗嘱](labs/mosquitto-warehouse-last-will/README.md)，运行实验核对异常断开后的 QoS 1 通知和维护下线。 |
 | 同一服务内，订单支付后怎样给用户发积分 | [Spring Modulith 订单积分实验](#spring-modulith-订单积分实验)，用集成测试复现失败重投、重复投递和投递记录清理。 |
 | 客户端怎样建立长连接并双向收发消息 | [Netty WebSocket 回显实验](labs/netty-websocket/README.md)，建立连接、核对文本回显并正常关闭。 |
 | 发货终端分段或连在一起发送时怎样还原每条消息 | [Netty + TCP 长度字段分帧](labs/netty-length-field-framing/README.md)，运行 `./mvnw -B -ntp -f labs/netty-length-field-framing/pom.xml test` 核对拆帧、回显与超长拒绝。 |

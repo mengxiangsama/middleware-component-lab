@@ -66,6 +66,8 @@ Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka
 
 设备需要在短时断网后继续接收指令时，运行 [Mosquitto + Paho MQTT](../labs/mosquitto-offline-qos1/README.md)，核对同 ID 重连后自动收到离线发布的消息。
 
+设备监控需要区分维护和意外掉线时，运行 [Mosquitto MQTT 5 遗嘱](../labs/mosquitto-warehouse-last-will/README.md)，核对终端断开原因及实际状态主题输出。
+
 ## 缓存与检索
 
 商品存于 PostgreSQL 并已有向量时，运行 [pgvector 相似商品实验](../labs/pgvector-product-search/README.md)，核对业务过滤后返回的相似商品、分数及并列顺序。
