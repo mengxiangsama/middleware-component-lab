@@ -2,6 +2,10 @@
 
 本页收录消息队列与事件流组件的典型用法、接入步骤和投递边界。仓库附 RabbitMQ、ActiveMQ Artemis、RocketMQ、Kafka、Core NATS 和 NATS JetStream 的可运行实验。
 
+## CloudEvents
+
+仓库通过 HTTP 把包裹状态发给处理服务时，可以约定 CloudEvents 的事件 ID、来源和类型。structured 模式将事件信封放在 JSON 正文，binary 模式用 `ce-*` 请求头携带元数据。运行 [CloudEvents Go SDK 包裹事件](../../labs/cloudevents-http-parcel/README.md)，核对真实 HTTP 上传输的布局、等价事件及缺失字段返回的状态。[CloudEvents HTTP Binding](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/bindings/http-protocol-binding.md)
+
 ## Jackson 3
 
 打包和承运交接消息共用 Topic 时，可以约定同一个 `eventType` 字段，在 Java 中为每个名称登记一个 record。运行 [Jackson 3 发货事件类型](../../labs/jackson-shipment-event-types/README.md)，核对同批消息按类型读取、生产端将事件名写入 JSON，以及未登记或缺失类型被拒绝。[Jackson 类型注解](https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations#type-handling)

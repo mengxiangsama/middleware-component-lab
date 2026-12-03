@@ -11,6 +11,7 @@
 | [Jakarta JMS](messaging.md#jakarta-jms) | Java 消息发送、消费、确认与事务 API。**联调实测** · [用事务回滚触发重投](../../labs/artemis-jms-dead-letter/README.md)。 |
 | [Apache RocketMQ](messaging.md#apache-rocketmq) | 普通、顺序、定时、事务消息，以及重试和死信 |
 | [Apache Kafka](messaging.md#apache-kafka) | 分区事件流、消费组、位点提交和历史回放。**联调实测** · [Java Client 位点恢复与独立重放](../../labs/kafka-offset-replay/README.md) · [共享消费组的逐条确认与重投](../../labs/kafka-share-group/README.md) · [对照已提交和已中止事务的消费可见性](../../labs/kafka-shipment-transaction-visibility/README.md)。 |
+| [CloudEvents](messaging.md#cloudevents) | 事件统一元数据和 HTTP structured、binary 内容模式。**联调实测** · [用 Go SDK 发送和接收包裹事件](../../labs/cloudevents-http-parcel/README.md)。 |
 | [Jackson 3](messaging.md#jackson-3) | JSON 映射、Java record 与命名事件类型。**本机实测** · [区分打包和承运交接事件](../../labs/jackson-shipment-event-types/README.md)。 |
 | [Spring Integration](messaging.md#spring-integration) | Java 应用内消息通道、消息分组与结果聚合。**联调实测** · [按运单合并包裹扫码事件](../../labs/spring-integration-shipment-aggregator/README.md)。 |
 | [Kafka Streams](messaging.md#kafka-streams) | 键控事件流、时间窗关联与本地状态。**本机实测** · [按宽限窗口关联订单和晚到运单](../../labs/kafka-streams-shipment-join/README.md)。 |

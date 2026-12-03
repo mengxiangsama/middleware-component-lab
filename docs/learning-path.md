@@ -252,6 +252,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 附件转存到对象存储前需要核对内容格式时，运行 [Apache Tika 发货凭证](../labs/tika-upload-content-type/README.md)，比较文件后缀、实际 MIME 和原始输入流。
 
+仓库用 HTTP 通知其他服务包裹状态时，运行 [CloudEvents Go SDK](../labs/cloudevents-http-parcel/README.md)，比较 structured 与 binary 的报文，同时核对事件 ID 校验。
+
 多个发货事件类型共用一个 Topic 时，运行 [Jackson 3 Java 事件映射](../labs/jackson-shipment-event-types/README.md)，核对生产端写出事件名和消费端按名称取得不同字段。
 
 订单事件先按自身内容校验时，运行 [NetworkNT + JSON Schema](../labs/json-schema-order-validation/README.md)，比较自提与配送的字段要求，核对哪些消息进入发布回调。
