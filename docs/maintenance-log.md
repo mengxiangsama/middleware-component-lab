@@ -398,3 +398,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Python 3.13.7、Docker Engine 27.3.1 上，运行 `python3 labs/spring-session-redis/verify.py`。Spring Boot 4.2.0、Spring Session 4.2.0、Spring Security 7.2.0、Tomcat 11.0.27 搭配固定摘要的 Redis 8.12.0。两次实测加一次干净检出复跑均通过。A 登录轮换 Cookie，B 用同一会话和有效 CSRF 令牌把草稿数量改为 2，A 读到 2。Redis 会话 hash 存有草稿且 TTL 为 300 秒。
 
 从 B 退出后 Redis hash 删除，主动重放原 Cookie 时，A、B 均返回 401。实测为同一 Redis 与两个独立 JVM 的顺序 HTTP 请求，首页、组件目录、缓存分册和学习路线均加入口。[运行教程](../labs/spring-session-redis/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/23df6d71dbb6fc1370a54ac321c2f286e94b0e8e)
+
+## 2026-12-03 · Druid 归组 MySQL 发货查询与慢查询统计
+
+查看数据库分册、MySQL 索引实验与 HikariCP 池耗尽实验。MySQL 已能定位单次查询的访问行数，仓库缺少从 Java 连接池统计一类查询执行频率和慢调用的示例。本轮收录 Druid 的 `StatFilter`，比较实际业务返回和池内统计。[Druid 1.2.28](https://github.com/alibaba/druid/releases/tag/1.2.28) · [StatFilter 源码](https://github.com/alibaba/druid/blob/1.2.28/core/src/main/java/com/alibaba/druid/filter/stat/StatFilter.java)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 与 Docker Engine 27.3.1 下，用 Druid 1.2.28、Connector/J 26.10.0 与 MySQL 8.4.13，运行 `sh labs/druid-mysql-stat/verify.sh`。两次实测和一次干净检出复跑均通过。绑定不同订单号并使用不同格式的 SQL，分别得到 `READY` 和 `SHIPPED`。固定条件 `deleted=0` 被转成占位符，发货查询模板的成功计数为 2，错误为 0。
+
+独立的 `SLEEP(0.75)` 查询返回 0，测得 754–755 ms，500 ms 阈值回调触发一次。关闭 JDBC 连接后池中借出数为 0、空闲数为 1。实测覆盖 JDBC 与 MySQL，观察数据为 SQL 模板与计数。首页、组件目录、数据库分册和学习路线均已加入口。[运行教程](../labs/druid-mysql-stat/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2b83bd67d5749d3e5dc4b63b26de2c26913a50ee)
