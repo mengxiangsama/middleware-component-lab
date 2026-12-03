@@ -375,6 +375,10 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 同时管理多个仓库和团队时，可用 SpiceDB 表达员工加入团队、团队获授仓库权限的关系，再按员工、操作与仓库调用 `CheckPermission`。运行 [SpiceDB 仓库权限实验](../../labs/spicedb-warehouse-permissions/README.md)，对照同仓和跨仓的读写权限，并在删除团队成员关系后做完全一致的复查。[SpiceDB Schema](https://authzed.com/docs/spicedb/concepts/schema) · [一致性](https://authzed.com/docs/spicedb/concepts/consistency)
 
+## Spring Security
+
+同一个发货方法既需要操作权限也需要校验目标仓库时，可开启 `@EnableMethodSecurity`，通过 Spring 管理的代理对象调用带 `@PreAuthorize` 的方法。运行 [Spring Security 仓库方法授权](../../labs/spring-security-warehouse-method/README.md)，验证授权发货，以及权限不足、跨仓和缺少认证时状态未变化。[Spring Security 方法授权](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html)
+
 ## OpenBao
 
 服务需要短期数据库凭据时，可让 OpenBao 根据应用令牌签发带租约的账号。PostgreSQL 固定业务角色承载权限，临时登录角色只得到查询所需权限。运行 [OpenBao + PostgreSQL 只读凭据](../../labs/openbao-postgres-credentials/README.md)，分别验证应用权限、数据库读写限制、撤销后的新连接，以及已经认证的连接。[动态数据库凭据](https://openbao.org/docs/secrets/databases/)
