@@ -871,3 +871,9 @@ Grafana Alloy + Loki 写入协议采集发货日志
 Fluent Bit 已覆盖多行日志与 Loki，Vector 已覆盖字段路由，缺少 Alloy 原生文件采集和实际 Loki 写入格式。本轮收录 Alloy，使用本机接收端从真实请求解码。[Grafana Alloy](https://grafana.com/docs/alloy/latest/reference/components/loki/loki.source.file/)
 
 Alloy 1.22.0 原生 ARM64、Go 1.24.2 三次通过。空文件及新 positions 就绪后分别追加 S101 接单与 S102 发货，实际收到两次 Loki push。通过 Snappy 和官方 PushRequest 解码核对完整正文及 service/warehouse 标签。专用 Go 缓存、下载包、二进制和临时进程已清理，未生成镜像或打包 JAR。 [运行教程](../labs/grafana-alloy-shipment-logs/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/17092db74cea9c307bd0ee98d8ce7cee389b9fa6)
+
+Apache POI SXSSF + Java 导出发货 XLSX
+
+已有 CSV 解析及 Parquet 报表，缺少在 JVM 中逐行生成供业务使用的 Excel 明细。本轮收录 POI SXSSF，对照写入窗口、磁盘与最终读回。[Apache POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
+
+JDK 17、POI 6.0.0 多次实测，8 行窗口写 250 条明细，最后刷出索引 242，旧行不可再编辑。临时文件从 1 降到 0；XSSF 读回 251 行并核对首尾运单和包裹数。关闭窗口限制的对照未刷旧行。工作簿、临时文件及专用 Maven 缓存已清理，未打包 JAR。 [运行教程](../labs/apache-poi-shipment-export/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ada77beb0f5567b8e4d879944c1b3e42210055c3)
