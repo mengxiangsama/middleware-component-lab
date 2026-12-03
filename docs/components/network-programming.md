@@ -79,6 +79,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
 
+## Spring HTTP Service Client
+
+Java 发货服务可用 `@GetExchange` 等注解定义承运商接口，由 `HttpServiceProxyFactory` 和 `RestClientAdapter` 创建代理并映射 JSON。运行 [Spring HTTP 声明式物流客户端](../../labs/spring-http-service-client-shipment/README.md)，验证真实请求路径、查询和请求头，对照 404 的业务异常与 503 的 HTTP 响应信息。[Spring HTTP Interface](https://docs.spring.io/spring-framework/reference/integration/rest-clients.html#rest-http-interface)
+
 ## Spring for GraphQL
 
 GraphQL 客户端可按需选择发货订单及关联仓库字段。用 `@QueryMapping` 查询订单，再用 `@BatchMapping` 批量解析本次请求里的仓库。运行 [Spring for GraphQL + H2](../../labs/spring-graphql-batch-orders/README.md)，根据真实 H2 统计验证只请求订单时查仓库 0 次，带仓库字段时查 1 次。[Spring for GraphQL 请求执行](https://docs.spring.io/spring-graphql/reference/request-execution.html)

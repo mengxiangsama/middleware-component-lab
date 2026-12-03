@@ -196,6 +196,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
 
+Java 服务需要调用承运商HTTP接口时，运行 [Spring HTTP Service Client](../labs/spring-http-service-client-shipment/README.md)，对照实际请求、正常 JSON 结果和错误映射。
+
 GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../labs/spring-graphql-batch-orders/README.md)，对照请求的字段、返回的数据和真实数据库查询次数。
 
 订单事件的 Protobuf 定义准备变更时，运行 [Buf CLI + Protocol Buffers](../labs/buf-protobuf-breaking/README.md)，对照新增字段、改类型和改名在不同兼容性规则下的结果。

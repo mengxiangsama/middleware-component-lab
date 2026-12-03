@@ -35,6 +35,7 @@
 | [Protocol Buffers](network-programming.md#protocol-buffers) | 消息结构定义、序列化及代码生成。**联调实测** · [生成订单与库存的 RPC 接口](../../labs/grpc-deadline/README.md)。 |
 | [Buf CLI](network-programming.md#buf-cli) | 检查 Protobuf 规范、编译和协议变更。**实测** · [核对订单事件的字段类型与重命名](../../labs/buf-protobuf-breaking/README.md)。 |
 | [Spring MVC](network-programming.md#spring-mvc) | HTTP 请求映射、响应序列化和 API 版本。**联调实测** · [搭配 Spring Boot 4 在同一订单地址提供两个版本](../../labs/spring-mvc-api-version/README.md)。 |
+| [Spring HTTP Service Client](network-programming.md#spring-http-service-client) | 声明式接口定义出站 HTTP 请求，支持 `RestClient` 和响应映射。**联调实测** · [查询运单并区分 404、503](../../labs/spring-http-service-client-shipment/README.md)。 |
 | [Spring for GraphQL](network-programming.md#spring-for-graphql) | Schema、字段映射和批量加载。**联调实测** · [搭配 Spring Boot 4 和 H2 批量查发货仓库](../../labs/spring-graphql-batch-orders/README.md)。 |
 
 ## 搜索、缓存与分析
