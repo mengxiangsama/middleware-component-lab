@@ -44,6 +44,8 @@ Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka
 
 多个 Worker 需要从 Kafka 同一分区处理彼此独立的任务时，运行 [Kafka Share Group + Java](../labs/kafka-share-group/README.md)，核对两成员领取的 offset 和释放后的投递次数。
 
+消息发布方未收到确认需要重试时，运行 [NATS JetStream 发布去重](../labs/nats-jetstream-publish-dedup/README.md)，核对重复 ACK、首次保存的消息内容和窗口结束后新序号。
+
 需要确认提交积分后断开连接会不会重复入账时，运行 [NATS JetStream + SQLite 实验](../labs/nats-jetstream-sqlite/README.md)，将同一消息的两次投递和最终余额对照起来。
 
 多个 Worker 都要更新批次进度时，运行 [NATS JetStream KV + Go](../labs/nats-kv-cas/README.md)，核对旧 revision 被拒绝后的重读与最终累计值。
