@@ -727,3 +727,9 @@ Jdbi SQL Object + H2 订单与审计共用事务
 MyBatis 已演示 Mapper 绑定，Spring R2DBC 已演示响应式事务，仓库尚缺 Jdbi 命名参数 SQL Object 和同一 Handle 的多 DAO 事务。收录使用 H2 主键约束对照独立调用和同一事务。[Jdbi 托管事务](https://jdbi.org/releases/3.55.0/#_managed_transactions)
 
 JDK 17、Jdbi 3.55.0 与 H2 2.5.252 四次实测。首个订单和审计一起提交，重复请求号返回 SQLState 23505，事务中的第二个订单回滚。两次独立 onDemand 调用遇到同样的错误，已提交的第三个订单仍存在。独立 JDBC 核对了订单和审计内容，临时数据库及 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/jdbi-order-transaction/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffcb0aff3aa0a175df464d9bd8bd77cc13316e53)
+
+Caffeine + Java 按商品缓存快照权重淘汰
+
+Caffeine 已覆盖改价失效、慢刷新和硬过期，组件表里的权重淘汰及移除通知仍待补。本轮用实际 UTF-8 商品快照以不同大小占用同一 JVM 预算。[Caffeine 淘汰策略](https://github.com/ben-manes/caffeine/wiki/Eviction)
+
+JDK 17、Caffeine 3.3.1 三次实测通过。替换不可变快照后总权重从 4096 增至 6144 字节。再提交 4096 字节时触发 SIZE 移除，维护后回到 8192 字节预算内。测试核对已留与已移除权重，同一负对照省略替换会失败。Maven 构建输出已清理，未打包 JAR。 [运行教程](../labs/caffeine-weighted-product-cache/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5730aac09989cab4b67f90776ef64a4ad66f46f2)
