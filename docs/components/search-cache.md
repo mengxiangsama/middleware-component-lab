@@ -1245,6 +1245,8 @@ after refresh: price-v2
 - [Caffeine v3.2.3 配置 API 源码](https://github.com/ben-manes/caffeine/blob/v3.2.3/caffeine/src/main/java/com/github/benmanes/caffeine/cache/Caffeine.java)
 - [Caffeine v3.2.3 发布记录](https://github.com/ben-manes/caffeine/releases/tag/v3.2.3)
 
+如果详情页可展示暂时的旧预计送达时间，运行 [Caffeine + HTTP 热点刷新实验](../../labs/caffeine-refresh-http/README.md)，核对慢回源期间有多少并发读及实际下游次数，并检查刷新失败、硬过期和恢复时的行为。
+
 ### 搭配 Spring Cache 处理商品改价
 
 商品详情走 [Spring Cache](#spring-cache) 和 Caffeine 读取缓存，数据库负责保存价格。改价事务提交后清掉对应商品键，再访问时查库并回填。用 [商品改价缓存实验](../../labs/spring-cache-caffeine/README.md) 核对命中、单键失效和回滚。
