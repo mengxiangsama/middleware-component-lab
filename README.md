@@ -35,6 +35,7 @@
 | 怎样限制订单服务只发布、发货服务只消费 | [RabbitMQ vhost 与 Java 权限实验](labs/rabbitmq-shipment-permissions/README.md)，准备 Docker 和 JDK 17，运行 `sh labs/rabbitmq-shipment-permissions/verify.sh`。 |
 | 设备短时断网后怎样接回离线指令 | [Mosquitto + Paho MQTT](labs/mosquitto-offline-qos1/README.md)，安装实验依赖后运行 `python labs/mosquitto-offline-qos1/verify.py` 核对会话恢复。 |
 | 仓库终端突然掉线时怎样通知监控 | [Mosquitto + Paho MQTT 5 遗嘱](labs/mosquitto-warehouse-last-will/README.md)，运行实验核对异常断开后的 QoS 1 通知和维护下线。 |
+| 多个发货工作者同时申请同一运单箱位时怎样控制余量 | [Apache Pekko Typed Actor + Java](labs/pekko-shipment-reservation/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/pekko-shipment-reservation/pom.xml clean test`，核对并发申请和单个 Actor 的停止。 |
 | 怎样在测试中阻止发货应用层直接依赖存储实现 | [ArchUnit + JUnit](labs/archunit-shipment-layering/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/archunit-shipment-layering/pom.xml clean test`，核对正常调用与越层依赖。 |
 | 同一服务内，订单支付后怎样给用户发积分 | [Spring Modulith 订单积分实验](#spring-modulith-订单积分实验)，用集成测试复现失败重投、重复投递和投递记录清理。 |
 | 客户端怎样建立长连接并双向收发消息 | [Netty WebSocket 回显实验](labs/netty-websocket/README.md)，建立连接、核对文本回显并正常关闭。 |

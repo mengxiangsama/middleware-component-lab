@@ -250,6 +250,8 @@ HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/und
 
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
 
+同一进程的多个工作者可能同时给一张运单预留箱位时，运行 [Apache Pekko Typed Actor](../labs/pekko-shipment-reservation/README.md)，核对余量、并发结果和停止单张运单的 Actor 后的行为。
+
 Java 发货模块准备把层间约束加入测试时，运行 [ArchUnit + JUnit](../labs/archunit-shipment-layering/README.md)，检查正常查询和应用层直接调用存储实现时的断言。
 
 Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
