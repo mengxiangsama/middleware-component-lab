@@ -8,7 +8,7 @@
 
 ## 怎么使用
 
-1. 创建 `shipping_lab` vhost，用部署账号创建 direct 交换机 `shipment.events` 和队列 `shipment.ready`，按路由键 `shipment.ready` 绑定。名称和绑定在 [Java 测试](src/test/java/io/github/middlewarelab/rabbitmq/ShipmentPermissionsTest.java) 中可查。
+1. 创建 `shipping_lab` vhost，用部署账号创建 direct 交换机 `shipment.events` 和队列 `shipment.ready`，按路由键 `shipment.ready` 绑定。实验另建 `inventory_lab` 来验证 vhost 范围。名称和绑定在 [Java 测试](src/test/java/io/github/middlewarelab/rabbitmq/ShipmentPermissionsTest.java) 中可查。
 2. 为订单服务和发货服务分别创建账号。以下命令按 `configure`、`write`、`read` 的顺序赋权。`^$` 表示不匹配资源名，点号用 `[.]` 匹配字面字符。[rabbitmqctl](https://www.rabbitmq.com/docs/man/rabbitmqctl.8#User_Management)
 
    ```sh
@@ -36,7 +36,8 @@ sh labs/rabbitmq-shipment-permissions/verify.sh
 | 订单服务 | 读取发货队列 | 返回 `403 ACCESS_REFUSED` |
 | 发货服务 | 向发货交换机发布 | 返回 `403 ACCESS_REFUSED`，未产生额外消息 |
 | 两个业务账号 | 主动声明队列 | 各自收到 `403 ACCESS_REFUSED` |
+| 两个业务账号 | 尝试连接 `inventory_lab` | Broker 拒绝建立 Connection，各自收到 `530 NOT_ALLOWED` |
 
-测试检查了拒绝码、对应 AMQP 操作及仍打开的连接。被拒绝的 Channel 关闭后，同一连接可重新开启 Channel 执行获准的操作。
+在已授权的 vhost 内，资源操作被拒绝时，Broker 关闭对应 Channel。同一 Connection 可重新开启 Channel 执行获准的操作。vhost 权限则在打开 Connection 时检查。
 
-2026-12-03 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Docker Engine 27.3.1、RabbitMQ 4.4.1 与 Java 客户端 5.38.0 上实测。四次越权操作均收到 AMQP 403，订单事件正常发布、入队并确认。
+2026-12-03 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Docker Engine 27.3.1、RabbitMQ 4.4.1 与 Java 客户端 5.38.0 上实测。四次资源操作均收到 AMQP 403，两次连接另一 vhost 均收到 530，合法订单事件正常发布、入队并确认。

@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShipmentPermissionsTest {
@@ -56,6 +57,30 @@ class ShipmentPermissionsTest {
         }
     }
 
+    @Test
+    void shippingAccountsCannotOpenTheInventoryVhost() {
+        expectVhostDenied("orders_publisher", "RABBITMQ_PUBLISHER_PASSWORD");
+        expectVhostDenied("shipment_worker", "RABBITMQ_WORKER_PASSWORD");
+    }
+
+    private static void expectVhostDenied(String user, String passwordEnvironment) {
+        var refusal = assertThrows(IOException.class, () -> {
+            try (Connection unexpected = connect(user, passwordEnvironment, "inventory_lab")) {
+                // Close the connection if a permission change mistakenly lets the account in.
+            }
+        });
+        Throwable reason = refusal;
+        while (reason != null && !(reason instanceof ShutdownSignalException)) {
+            reason = reason.getCause();
+        }
+        var signal = assertInstanceOf(ShutdownSignalException.class, reason);
+        assertTrue(signal.isHardError());
+        var response = assertInstanceOf(AMQP.Connection.Close.class, signal.getReason());
+        assertEquals(530, response.getReplyCode());
+        assertTrue(response.getReplyText().contains("inventory_lab"));
+        System.out.println(user + " cannot open inventory_lab (530 NOT_ALLOWED)");
+    }
+
     private static void createTopology() throws Exception {
         try (Connection admin = connect("topology_lab", "RABBITMQ_TOPOLOGY_PASSWORD");
              Channel channel = admin.createChannel()) {
@@ -66,10 +91,14 @@ class ShipmentPermissionsTest {
     }
 
     private static Connection connect(String user, String passwordEnvironment) throws Exception {
+        return connect(user, passwordEnvironment, "shipping_lab");
+    }
+
+    private static Connection connect(String user, String passwordEnvironment, String vhost) throws Exception {
         var factory = new ConnectionFactory();
         factory.setHost("127.0.0.1");
         factory.setPort(Integer.parseInt(required("RABBITMQ_LAB_PORT")));
-        factory.setVirtualHost("shipping_lab");
+        factory.setVirtualHost(vhost);
         factory.setUsername(user);
         factory.setPassword(required(passwordEnvironment));
         factory.setConnectionTimeout(5_000);

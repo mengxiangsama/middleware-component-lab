@@ -36,6 +36,7 @@ ctl() {
 }
 ctl add_user orders_publisher "$RABBITMQ_PUBLISHER_PASSWORD"
 ctl add_user shipment_worker "$RABBITMQ_WORKER_PASSWORD"
+ctl add_vhost inventory_lab
 ctl set_permissions -p shipping_lab orders_publisher '^$' '^shipment[.]events$' '^$'
 ctl set_permissions -p shipping_lab shipment_worker '^$' '^$' '^shipment[.]ready$'
 ctl list_permissions -p shipping_lab
