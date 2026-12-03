@@ -745,3 +745,9 @@ Apache Arrow + DuckDB 进程管道汇总发货流
 DuckDB 教程已有 Parquet 结构合并和本地文件查询，缺少进程间流式传输与十进制类型保留。本轮收录 Arrow IPC stream，把独立导出进程的管道直接注册为查询来源。[DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
 Python 3.13.7、PyArrow 26.0.1、DuckDB 2.0.1 两次实测输出一致。独立进程发送两批六行，消费端核对 schema，east 金额 0.30、west 12.35，均为 DECIMAL(38,2)。去掉第二批对照时余额降为 0.10、12.30，精确断言失败。临时虚拟环境已清理，未生成镜像或打包 JAR。 [运行教程](../labs/arrow-duckdb-shipment-stream/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b934e1963d286a2f410c0c7db62a5badb5fa24d9)
+
+NetworkNT + JSON Schema 校验订单事件后发布
+
+已有 Apicurio 版本兼容和 Helm 配置 Schema 示例，缺少 Java 订单事件的条件校验与错误位置。本轮收录 NetworkNT，使自提和配送共用同一份 Draft 2020-12 JSON Schema。[NetworkNT 校验器](https://github.com/networknt/json-schema-validator)
+
+JDK 17、NetworkNT 3.0.9 三次实测通过。两条合法事件到达发布回调；配送缺地址、未知顶层字段和未知地址字段均被拦截，错误分别定位根对象或 /shippingAddress。移除条件规则后缺地址配送被接受，负对照如预期失败。Maven 构建输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/json-schema-order-validation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/98422fef9e9738cbda66e08fb62b6682ad71e057)
