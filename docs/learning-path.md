@@ -464,6 +464,8 @@ Go 报价服务需要限制重复超时日志量时，运行 [Zap 结构化日�
 
 指标上报端是逐周期增量而下游读累计时，运行 [OpenTelemetry Collector 增量转累计](../labs/otel-delta-to-cumulative/README.md)，核对真实 OTLP 输出的值、起止时间和维度。
 
+消费者把多条发货消息作为一批时，运行 [OpenTelemetry Span Links](../labs/otel-shipment-batch-span-links/README.md)，核对处理批次如何关联不同的生产链路。
+
 运行 [OpenTelemetry Java + JDK HTTP](../labs/otel-java-http-propagation/README.md)，核对真实库存请求怎样把两侧 span 连成一条 trace。随后运行 [OpenTelemetry Collector + Tempo](../labs/otel-collector-tempo/README.md)，用两条模拟 span 核对 OTLP 转发及 Trace ID 查询。
 
 先确认应用日志包含 Trace ID，再给测试下游的一条调用加延迟。观察指标变化，找出变慢的 span，并关联调用两端的日志。若请求经过消息队列，也核对生产端到消费端的追踪上下文是否成功传递。

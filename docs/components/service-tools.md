@@ -401,6 +401,10 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 用 Collector 的 `tail_sampling` 等待同一 Trace 的跨度后再决定是否导出。运行 [尾采样实验](../../labs/otel-tail-sampling-errors/README.md)，核对迟到的承运商错误跨度让成功的入口跨度一起保留。多 Collector 实例部署时，按 Trace ID 把同一链路的跨度路由到同一采样实例。
 
+### 将一个处理批次关联到多个生产链路
+
+批处理消费者可以从每条消息的 `traceparent` 提取各自上下文，为批次独立创建消费 Span，并对有效来源分别添加 Link。运行 [OpenTelemetry Java 发货 Span Links](../../labs/otel-shipment-batch-span-links/README.md)，核对一条新消费 trace、两个真实 Span ID 与缺少来源时的行为。[OpenTelemetry Span Links](https://opentelemetry.io/docs/specs/otel/trace/data-model/#links)
+
 ### 将发货指标增量转换为累计值
 
 如果上报端每次发送最近周期的单调增量，而接收端使用累计计数，可用 Collector Contrib `delta_to_cumulative` 在同一处理实例内累计同一指标流。运行 [Collector 增量转累计](../../labs/otel-delta-to-cumulative/README.md)，核对连续上报的实际累计值与指标点时间。[OpenTelemetry 数据模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/)
