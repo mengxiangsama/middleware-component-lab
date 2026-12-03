@@ -106,6 +106,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 将 FileStream 插件接入 standalone Worker，使用 Source 从追加文件逐行读取，用 [Kafka](messaging.md#apache-kafka) Topic 传递，再由 Sink 追加到目标文件。Worker 本地保存 Source 的文件位置，Kafka 保存 Sink 的消费组位点。运行 [FileStream 发货记录实验](../../labs/kafka-connect-filestream/README.md)，观察 Worker 重启前后的两端位点及输出。[Kafka Connect 4.4 用户指南](https://kafka.apache.org/44/kafka-connect/user-guide/)
 
+## Redpanda Connect
+
+发货事件流可以用 Bloblang 映射出下游字段，通过 `catch` 保留坏消息的原文和错误原因，再用 `switch` 将两类结果写到不同输出。运行 [Redpanda Connect 发货事件](../../labs/redpanda-connect-shipment-quarantine/README.md)，检查消息经过实跑管道后写入的两个文件。 [Redpanda Connect catch](https://docs.redpanda.com/connect/components/processors/catch/)
+
 ## JSONata
 
 承运商回调接收层可以用 JSONata 将不同字段、状态码与时间格式统一成发货事件。用本地映射文件处理各来源，再让 Node.js 调用同一转换入口。运行 [JSONata 承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)，核对两个输入格式生成同一 JSON，以及无效输入的报错。 [JSONata Node.js 集成](https://docs.jsonata.org/using-nodejs)

@@ -1,0 +1,43 @@
+http:
+  enabled: false
+
+input:
+  stdin: {}
+
+pipeline:
+  processors:
+    - mapping: |
+        meta original_line = content().string()
+        root = content()
+    - mapping: |
+        let record = content().parse_json()
+        let id = $record.shipment_id
+        root.shipmentId = if $id.type() == "string" {
+          $id.trim().not_empty()
+        } else {
+          throw("shipment_id must be a string")
+        }
+        root.status = match $record.status {
+          "READY" => "ready"
+          "SHIPPED" => "shipped"
+          _ => throw("unknown shipment status")
+        }
+        meta route = "accepted"
+    - catch:
+        - mapping: |
+            root.original = meta("original_line")
+            root.error = error()
+            meta route = "quarantine"
+
+output:
+  switch:
+    cases:
+      - check: meta("route") == "quarantine"
+        output:
+          file:
+            path: ${QUARANTINE_OUTPUT}
+            codec: lines
+      - output:
+          file:
+            path: ${ACCEPTED_OUTPUT}
+            codec: lines
