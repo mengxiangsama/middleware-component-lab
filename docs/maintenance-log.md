@@ -1477,3 +1477,9 @@ cron-utils 预览仓库定时任务和夏令时时刻
 已有 Quartz 实际调度和停业日，缺少运营后台保存前预览多个方言及地方时区执行时间。用 cron-utils、Java 时区规则和固定日期验证。
 
 JDK 17 与 cron-utils 9.2.1 实跑三项。纽约当地 09:00 不变，转为 UTC 在 3 月 7 至 9 日依次为 14:00、13:00、13:00，前两次相隔 23 小时。错方言及未知时区均拒绝。独立检出复跑通过，构建和隔离缓存已清。 [运行教程](../labs/cron-utils-warehouse-schedule-preview/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/13f5b1c3f4e92e1fccc34d3251b39254e7ae2156)
+
+Redpanda Connect 发货事件校验和隔离
+
+已有 JSONata 独立映射和多种消息管道，缺少实际数据流边解析边把坏消息发往独立输出的例子。用 Redpanda Connect、Bloblang、catch 与 switch 验证。
+
+Redpanda Connect 4.120.0 与 Python 3.13.7 实跑六条。两条正常事件归一并写入有效文件，未知状态、坏 JSON、缺失或数组运单号四条分别带原文与原因进入隔离文件。配置 lint 和干净复跑通过，官方包核对 SHA-256，CLI 与输出已清。 [运行教程](../labs/redpanda-connect-shipment-quarantine/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1669faa8b63a72dd8a6e7f3483dd20b8314caa84)
