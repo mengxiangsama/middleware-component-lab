@@ -1045,3 +1045,9 @@ Logback AsyncAppender 在日志过载下的保留规则
 日志分册已有 Logback 和 Micrometer 传播 MDC 的做法，缺少业务线程异步写日志时的队列过载实测。补上慢下游与队列丢弃阈值的应用方式。
 
 JDK 17 和 Logback 1.6.8 用真实 AsyncAppender 和可控阻塞的下游。10 槽队列剩 1 槽时下一条 INFO 被丢弃，WARN 作为第 10 条入队。释放下游后，含已经处理中的 INFO，共 11 条被接收事件按 FIFO 写出，队列清空。独立 JUnit 复跑通过，构建输出已清。 [运行教程](../labs/logback-async-overload/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/87148b5b6c9451abcec338b71dfb07ee4aa3c064)
+
+Spring Integration 按运单聚合包裹扫码
+
+现有消息教程主要验证 Broker 投递、消费和重试，应用层在相同运单的包裹全部扫齐时才输出结果的聚合场景尚无实测。
+
+JDK 17 和 Spring Integration 7.2.0 使用真 DirectChannel 与 Aggregator。42、43 两单交错，重复 A-2 时无齐件输出。补齐 A-1 后输出 42 的 [A-1, A-2]，补齐 B-2 后独立输出 43。迟到重复和错单包裹走丢弃通道。以消息条数作反例会提前输出 42，断言能拦住。独立 2 项通过，构建和独占依赖已清。 [运行教程](../labs/spring-integration-shipment-aggregator/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8579f8a30af1c53a51f8c5fe84d220cd734f9687)
