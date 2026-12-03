@@ -197,7 +197,7 @@
 | [Open Policy Agent](service-tools.md#open-policy-agent) | 用 Rego 对请求做策略决策，由应用执行结果。**联调实测** · [搭配 Python 网关按仓库授权查运单](../../labs/opa-shipment-authorization/README.md)。 |
 | [OpenBao](service-tools.md#openbao) | 短期数据库凭据、租约和权限策略。**联调实测** · [搭配 PostgreSQL 给发货看板签发只读账号](../../labs/openbao-postgres-credentials/README.md)。 |
 | [OpenTelemetry](service-tools.md#opentelemetry) | Java Agent、追踪、指标、日志与 OTLP 导出。**联调实测** · [Java HTTP 调用传播 Trace Context](../../labs/otel-java-http-propagation/README.md) · [Collector 搭配 Tempo 转发 trace](../../labs/otel-collector-tempo/README.md) · [保留出错发货的整条链路](../../labs/otel-tail-sampling-errors/README.md)。 |
-| [Micrometer](service-tools.md#micrometer) | 在 Java 中记录计数、耗时和分布。**联调实测** · [搭配 Actuator 与 Prometheus 查看发货耗时](../../labs/micrometer-actuator-timer/README.md)。 |
+| [Micrometer](service-tools.md#micrometer) | 在 Java 中记录计数、耗时和分布。**联调实测** · [搭配 Actuator 与 Prometheus 查看发货耗时](../../labs/micrometer-actuator-timer/README.md) · [限制一个指标的标签值数量](../../labs/micrometer-prometheus-tag-budget/README.md)。 |
 | [Prometheus](service-tools.md#prometheus) | 抓取指标、PromQL、记录规则和告警。**联调实测** · [抓取应用业务指标并查询耗时桶](../../labs/micrometer-actuator-timer/README.md)。**可运行** · [测试订单服务抓取失败告警](service-tools.md#测试订单服务抓取失败告警)，含 [pending 状态与等待重置验证](../../labs/prometheus-rules/README.md)。 |
 | [VictoriaMetrics](observability-tools.md#victoriametrics) | 时序存储、Prometheus 兼容读写与 MetricsQL。**联调实测** · [按实例处理发货计数器重置再汇总](../../labs/victoriametrics-shipment-counter/README.md)。 |
 | [Blackbox Exporter](observability-tools.md#blackbox-exporter) | HTTP 等协议的外部探测与状态诊断。**联调实测** · [搭配 Prometheus 验证就绪、失败与恢复](../../labs/prometheus-blackbox-http/README.md)。 |

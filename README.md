@@ -35,6 +35,7 @@
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | gRPC 后端重启时怎样让读请求等连接恢复 | [gRPC Java Wait-for-Ready](labs/grpc-wait-for-ready/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-wait-for-ready/pom.xml clean test` 核对快速失败、恢复与截止时间。 |
 | 订单服务调用库存时怎样共用请求的超时预算 | [gRPC + Protocol Buffers](labs/grpc-deadline/README.md)，运行 `./mvnw -B -f labs/grpc-deadline/pom.xml clean verify` 验证两跳调用和取消。 |
+| 仓库标签出现意外值时怎样约束指标序列数 | [Micrometer + Prometheus 标签上限](labs/micrometer-prometheus-tag-budget/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-prometheus-tag-budget/pom.xml clean test` 核对真实抓取文本。 |
 | 发货资格检查变慢时怎样查达标次数 | [Micrometer Timer + Actuator + Prometheus](labs/micrometer-actuator-timer/README.md)，查询检查通过和拒绝的次数及耗时桶。 |
 | 发货服务实例重启后怎样正确统计发货量 | [VictoriaMetrics + MetricsQL](labs/victoriametrics-shipment-counter/README.md)，把单节点二进制加入 `PATH`，运行 `python3 labs/victoriametrics-shipment-counter/verify.py` 核对重置与汇总。 |
 | 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查短暂故障、持续故障和等待时间重置。 |

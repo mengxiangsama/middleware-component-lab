@@ -379,6 +379,8 @@ Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、�
 
 运行 [Actuator + Prometheus 发货耗时实验](../../labs/micrometer-actuator-timer/README.md)，核对通过、拒绝及超过 50 毫秒的检查次数。
 
+指标标签要控制系列数量时，可用 `MeterFilter.maximumAllowableTags` 限制特定前缀的标签值数量。运行 [Micrometer + Prometheus 标签上限](../../labs/micrometer-prometheus-tag-budget/README.md)，通过实际抓取内容确认第四个仓库未增加发货计数序列，而既有仓库仍正常计数。[Micrometer Meter Filter](https://docs.micrometer.io/micrometer/reference/concepts/meter-filters.html)
+
 ## Prometheus
 
 采集 Spring Boot 应用的 JVM 指标，见 [Actuator 搭配 Prometheus](release-tools.md#搭配-prometheus-采集应用指标)。下方告警规则实验使用官方镜像 `prom/prometheus:v3.16.0` 中的 `promtool` 直接注入样本，无需启动应用或 Prometheus 服务端。[3.16.0 发布记录](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
