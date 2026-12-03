@@ -74,6 +74,7 @@
 | Go 发货 Worker 怎样在配置文件被替换后热加载并保留有效值 | [fsnotify + Go](labs/fsnotify-worker-config-reload/README.md)，运行 `go -C labs/fsnotify-worker-config-reload test -count=3 -v`，核对真实文件事件和解析失败后的恢复。 |
 | Python 发货任务怎样读取环境变量和挂载文件并校验配置 | [Pydantic Settings](labs/pydantic-settings-shipment-worker/README.md)，用 Python 3.11+ 按教程运行 `unittest`，核对部署覆盖、缺失凭据和非法批次。 |
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
+| Java 构建怎样在编译前发现同一个依赖要求两个版本 | [Maven Enforcer 依赖收敛](labs/maven-enforcer-dependency-convergence/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/maven-enforcer-dependency-convergence/pom.xml validate`，按教程对照两条冲突路径。 |
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
 | 发货报表视图改定义时怎样只重跑这一份 SQL | [Flyway 可重复迁移](labs/flyway-repeatable-report-view/README.md)，运行 `./mvnw -B -ntp -f labs/flyway-repeatable-report-view/pom.xml clean test` 核对校验和和报表结果。 |
 | 新版应用如何在启动时升级旧订单表 | [Spring Boot + Flyway](labs/flyway/README.md)，验证自动迁移、重启和脚本校验失败时的启动行为。 |

@@ -304,6 +304,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 交付文件需要在下载后核对来源和内容时，运行 [Cosign + SHA-256 发布清单](../labs/cosign-release-manifest/README.md)，分别观察摘要变化和签名验证失败。
 
+Java 项目准备升级公共依赖时，运行 [Maven Enforcer 依赖收敛验证](../labs/maven-enforcer-dependency-convergence/README.md)，观察直接依赖与传递路径冲突时，构建报告会指出的位置。
+
 共用 Kubernetes YAML 并按环境修改发布配置时，运行 [Kustomize + kubeconform 实验](../labs/kustomize-overlays/README.md)。渲染预发和生产 overlay，核对副本数和镜像标签，再用 Schema 拦截错误字段。
 
 Go Worker 需要在本地配置文件替换后调整批次时，运行 [fsnotify 配置热加载](../labs/fsnotify-worker-config-reload/README.md)，核对事件触发重读、错误值和恢复。
