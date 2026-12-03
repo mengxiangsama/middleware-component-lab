@@ -173,6 +173,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 配置化接入文件等外部系统时，参见 [Kafka Connect FileStream](data-pipelines.md#搭配-kafka-传输文件并按位点续跑)，用 Source、Kafka Topic 和 Sink 连通两份发货文件并验证重启续跑。
 
+### 搭配 Spring Kafka 把失败记录转入死信主题
+
+有限次重试后，Spring Kafka `DefaultErrorHandler` 使用 `DeadLetterPublishingRecoverer` 记录原主题、分区和位点，并将失败记录送进死信主题。运行 [Spring Kafka 发货死信实验](../../labs/spring-kafka-shipment-dlt/README.md)，核对实际的监听次数、死信内容和同分区下一笔发货结果。
+
 ### 共享消费组逐条确认
 
 彼此独立的发货任务可以用 `KafkaShareConsumer` 配合 Share Group。多个成员从同一分区领取不同记录，并各自提交 `ACCEPT`。处理暂时失败时用 `RELEASE` 让该记录重新可领取。运行 [Kafka Share Group + Java](../../labs/kafka-share-group/README.md)，核对 B 在 A 占用 offset 0 时仍可处理 offset 1，以及 offset 0 释放后的第二次投递。[Kafka 4.4 Java API](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaShareConsumer.html)
