@@ -318,6 +318,8 @@ Java 通知服务需要从运单对象生成 HTML 邮件时，运行 [jte 发货
 
 HTTP PATCH 需要区分保留备注、清空备注及替换通知渠道时，运行 [Parsson + JSON Merge Patch](../labs/parsson-shipment-merge-patch/README.md)，按三种请求核对合并后的运单。
 
+仓库后台需要对中文名称按拼音分页时，运行 [ICU4J + Java](../labs/icu4j-warehouse-pinyin/README.md)，核对同名项与输入顺序变化时的分页结果。
+
 Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
 
 同一 DTO 同时用于创建和部分修改时，运行 [Hibernate Validator 运单分组](../labs/hibernate-validator-shipment-request/README.md)，核对必填规则、部分修改和嵌套地址错误路径。

@@ -20,6 +20,10 @@
 
 客服需要通过 HTTP PATCH 清空运单备注时，可用 Jakarta JSON-P 和 Parsson 解析原始 JSON，再按业务许可校验字段并应用 RFC 7396。运行 [Parsson 运单 Merge Patch](../../labs/parsson-shipment-merge-patch/README.md)，核对省略字段、显式 `null`、通知数组及禁止修改的字段。[RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html) · [Eclipse Parsson](https://github.com/eclipse-ee4j/parsson)
 
+## ICU4J
+
+Java 仓库后台可以用 ICU4J 的中文拼音 Collator 排列仓库名称，再以稳定仓库 ID 决定同名项顺序。运行 [ICU4J 中文仓库分页](../../labs/icu4j-warehouse-pinyin/README.md)，核对反转输入后的三页结果和两个同名仓库的页边界。 [ICU 排序规则](https://unicode-org.github.io/icu/userguide/collation/)
+
 ## MapStruct
 
 客服仅修改运单地址或电话时，可以让 MapStruct 在编译期生成字段更新代码。用 `@MappingTarget` 接收已加载运单，显式列出允许更新的字段，并用 null 忽略策略保留未提供的字段。运行 [MapStruct + Java 运单 PATCH](../../labs/mapstruct-shipment-patch/README.md)，核对生成类和地址、电话、编号、仓库、状态的更新结果。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)
