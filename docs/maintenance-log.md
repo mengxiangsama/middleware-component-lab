@@ -1405,3 +1405,9 @@ Apache Commons Configuration 按仓区覆盖发货参数
 已有远程监听、Go 文件重载及 Python 部署配置示例，缺少 Java 两层配置组合和跨层变量展开。用真实 properties 文件验证不同仓区和非法覆盖。
 
 JDK 17 和 Apache Commons Configuration 2.15.1 实跑两项。西仓批量 80、默认超时 12 秒、报表路径 /warehouse/reports/west；东仓沿用 50 和默认路径；非法西仓批量 eighty 触发明确配置项的 ConversionException。独立检出复跑通过，构建与缓存已清。 [运行教程](../labs/commons-configuration-warehouse-overrides/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3640f7c932f686272d8393ff8ab5796f78380248)
+
+dbt Core + DuckDB 按修订号增量更新发货费用
+
+已有 DuckDB 文件查询、方言迁移和表格式的合并例子，缺少把增量运费 SQL 模型与数据测试交给 dbt 运行的示例。使用实际 dbt build 和文件数据库验证。
+
+Python 3.13.7、dbt Core 1.12.8、dbt-duckdb 1.11.1 与 DuckDB 2.0.1 实跑四批，各一模型和两项数据测试通过。最高修订覆盖旧值，晚到的旧修订被忽略，同批重放仍是 4 张运单、4350 分。去掉修订判断后观察到 1500 分被迟到的 1300 分覆盖。干净复跑通过，数据库与环境已清。 [运行教程](../labs/dbt-duckdb-shipment-revisions/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ae2828f57c9c6e52684aa56323fc51f82061c6a)
