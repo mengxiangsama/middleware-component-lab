@@ -1183,3 +1183,9 @@ OpenAPI Generator 生成 Java 运单查询客户端
 仓库已有 TypeSpec 生成契约和 Spring HTTP 声明式手写接口，没有消费既有 OpenAPI 并在 Maven 构建生成客户端后实际调用的教程。
 
 JDK 17、OpenAPI Generator 7.28.0 的 java/native 模板生成并编译客户代码。实际回环 HTTP 验证 SHIP-42 返回 200、READY、2 个包裹，缺失运单返回 404 与 SHIPMENT_NOT_FOUND。独立测试通过，生成代码、编译输出及专用 Maven 依赖已清，仓库保留契约、配置和测试源码。 [运行教程](../labs/openapi-generator-shipment-client/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cd04327eb4763f7937b7213ebc3bbde14e7705e6)
+
+Kafka Streams 订单与运单的事件时间关联
+
+近期 Kafka 教程覆盖位点、事务可见性和死信，还没有流处理的晚到消息关联。选相同订单键的确认和运单，用 TopologyTestDriver 验证窗口和 grace。
+
+JDK 17、Kafka Streams 4.4.0 的实际拓扑测试。流推进至 10:06 后同一条 10:04 运单输出 order-101→confirmed|tracking-101，保留 10:04 事件时间；推进至 10:08 时原订单窗口状态已过期，输出 0 条。独立两项通过，本机状态目录、构建和 Maven 隔离依赖已清。 [运行教程](../labs/kafka-streams-shipment-join/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/91ed32bfec079e9b61a8f6fe4d9105f2f83c8e9e)
