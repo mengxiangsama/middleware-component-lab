@@ -1162,13 +1162,17 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 | 功能 | 状态 |
 | --- | --- |
 | 手动加载、自动加载与异步加载 | 待补 |
-| 按容量或权重淘汰 | 待补 |
+| 按容量或权重淘汰 | 本机实测 · [按商品快照正文权重淘汰](../../labs/caffeine-weighted-product-cache/README.md) |
 | 按写入或访问时间过期 | 待补 |
 | 读取触发的异步刷新 | 已有教程 · [热点商品详情异步刷新](#热点商品详情异步刷新) |
 | 事务提交后按商品 ID 失效 | 联调实测 · [搭配 Spring Cache 处理商品改价](#搭配-spring-cache-处理商品改价) |
 | 弱引用键、弱引用或软引用值 | 待补 |
-| 移除与淘汰通知 | 待补 |
+| 移除与淘汰通知 | 本机实测 · [核对超预算导致的 SIZE 移除](../../labs/caffeine-weighted-product-cache/README.md) |
 | 命中、加载和淘汰统计 | 待补 |
+
+### 按快照正文总权重淘汰
+
+商品快照体积差异大时，在每个 JVM 内配置 `maximumWeight` 与 `weigher`，以约定的正文大小衡量预算。用不可变快照替换原值触发重新计权，收集 `SIZE` 移除通知并读当前 `weightedSize`。运行 [Caffeine 商品缓存权重实验](../../labs/caffeine-weighted-product-cache/README.md)，核对正文预算和增长时的淘汰结果。这个权重模型仅计算 UTF-8 正文，实际堆占用还包括其他对象。[Caffeine 淘汰策略](https://github.com/ben-manes/caffeine/wiki/Eviction)
 
 ### 热点商品详情异步刷新
 

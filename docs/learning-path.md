@@ -80,6 +80,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 Java 服务允许热点商品短时展示旧送达时间时，运行 [Caffeine + Java HTTP](../labs/caffeine-refresh-http/README.md)，分别观察慢刷新、刷新失败与硬过期，并核对下游请求次数。
 
+商品快照大小差异显著时，运行 [Caffeine 商品缓存权重](../labs/caffeine-weighted-product-cache/README.md)，对照替换前后的总权重，并检查超预算后的移除原因。
+
 Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + HTTP 价格服务](../labs/go-singleflight-price/README.md)，核对请求合并、调用方取消和上游实际次数。
 
 部署多实例后，运行 [Redis 广播失效与回源合并](../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)，确认各实例都清除了旧价，再核对并发请求各触发几次回源。

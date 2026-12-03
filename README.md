@@ -111,6 +111,7 @@
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
 | 两个任务更新库存展示缓存时怎样避免丢失一次更新 | [Memcached CAS](labs/memcached-cas-stock/README.md)，运行 `bash labs/memcached-cas-stock/build-and-verify.sh` 对照普通写入和 CAS 的结果。 |
 | 热点商品的履约服务变慢时怎样避免同时等待回源 | [Caffeine + Java HTTP 热点刷新](labs/caffeine-refresh-http/README.md)，运行 `./mvnw -B -ntp -f labs/caffeine-refresh-http/pom.xml test` 核对异步刷新、失败和硬过期。 |
+| 商品快照大小不一时怎样按总字节预算淘汰 | [Caffeine 商品缓存权重](labs/caffeine-weighted-product-cache/README.md)，运行 `./mvnw -B -ntp -f labs/caffeine-weighted-product-cache/pom.xml clean test`，核对替换重计权和 SIZE 移除。 |
 | 商品改价后怎样更新多实例缓存 | [Spring Cache + Caffeine](labs/spring-cache-caffeine/README.md) · [Redis 广播失效与并发读价](labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) |
 | 多个应用实例怎样共享登录与订单草稿 | [Spring Session + Redis](labs/spring-session-redis/README.md)，准备 JDK 17、Python 和 Docker，运行 `python3 labs/spring-session-redis/verify.py` 核对跨实例写入与退出。 |
 | 热点商品同时回源时怎样合并同进程查询 | [Go singleflight + HTTP 价格服务](labs/go-singleflight-price/README.md)，准备 Go 1.24 后运行 `(cd labs/go-singleflight-price && go test -mod=readonly -race -v ./...)`。 |
