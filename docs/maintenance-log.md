@@ -661,3 +661,9 @@ macOS ARM64、OpenJDK 17.0.16、Camel 4.22.3 LTS 与 H2 2.5.252，初测、两�
 检查 Flyway 版本迁移、校验失败与 Spring Boot 自动迁移。已有示例核对 V 脚本，本轮增加使用校验和控制 R 脚本何时重新创建视图的实际场景。[Flyway 可重复迁移](https://documentation.red-gate.com/fd/repeatable-migrations-273973335.html)
 
 macOS ARM64、OpenJDK 17.0.16、Flyway 13.13.0 与 H2 2.5.252 初测、两次干净检出和独立复跑通过。首次迁移 V1、V2 与 R 视图共 3 个脚本，再次为 0。只更新 R 文件后执行 1 个脚本，校验和从 241186614 变成 -369309460，报表东仓从 7 到 4，西仓从 16 到 6；版本历史保留 V1/V2，四条源数据可复读，旧视图记录显示 Superseded。再次运行是 0。临时数据库与构建已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/flyway-repeatable-report-view/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2bd6f998121d978c49451d59aa2c07cefec4b86e)
+
+## 2026-12-03 · Micrometer 限制仓库标签的指标基数
+
+检查发货计时指标、线程池 MDC 与 Prometheus 示例。监控可随仓库标签被动态创建许多序列，本轮用定向的 MeterFilter 配合真实 Prometheus 注册表验证新增标签上限和既有指标。[Micrometer Meter Filter](https://docs.micrometer.io/micrometer/reference/concepts/meter-filters.html)
+
+macOS ARM64、OpenJDK 17.0.16 与 Micrometer 1.18.0。真实注册表初测、两次干净检出和独立复跑通过。发货指标抓取只有 east=5、north=3、west=2。第四个仓库的计数器为 Noop，上报 7 次未进入抓取结果。拒绝后 east 仍可累加；另一个健康检查指标保留 unexpected 标签并为 1。将上限放宽到 4 的对照检测到意外记录。构建目录已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/micrometer-prometheus-tag-budget/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35d515c0aa2d37877c32d2475362f35dd104852a)
