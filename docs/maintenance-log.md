@@ -757,3 +757,9 @@ LiteFlow + Java 按履约方式选择处理节点
 现有任务和工作流分册覆盖定时执行、补跑和外部 Activity 重试，缺少 Java 进程内以声明规则组合校验和互斥业务分支。本轮收录 LiteFlow 的 IF 与 SWITCH。[LiteFlow 官方仓库](https://github.com/dromara/liteflow)
 
 JDK 17、LiteFlow 2.16.3 三次验证，各三项通过。快递执行 validate、chooseMethod、shipOrder，自提执行 validate、chooseMethod、authorizePickup；零箱记录仅执行 validate 与 rejectOrder。响应实际轨迹及上下文状态均匹配。Maven 构建输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/liteflow-shipment-routing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3f9b01a4d5b9de2917b99e1c8fe43a61acb5079d)
+
+SpiceDB + HTTP 仓库团队权限和撤销
+
+OPA 教程已验证按请求输入求值，仓库还缺 Zanzibar 风格关系授权和团队成员撤销的实测。本轮收录 SpiceDB 的 Team member 引用和权限检查一致性。[SpiceDB Schema](https://authzed.com/docs/spicedb/concepts/schema)
+
+SpiceDB 1.57.1、Python 3.13.7 三次原生联调通过，每轮核对 10 个决策。东仓查看组只可读，管理组可读写，东仓身份跨仓被拒。删除东仓主管团队成员关系后，两项权限在完全一致查询中均被拒，查看组仍可读。运行进程、临时数据和原生二进制已清理，未打包 JAR。 [运行教程](../labs/spicedb-warehouse-permissions/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/14f9936ae8c6bd0de12b589a4c65bdeab598c18d)
