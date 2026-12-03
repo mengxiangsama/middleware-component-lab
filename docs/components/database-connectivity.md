@@ -64,6 +64,10 @@ jOOQ 用 Java DSL 构建 SQL，由 JDBC 执行。订单按创建时间和主键�
 
 发货列表需要每张单一行，并在行内返回货品列表时，可用 jOOQ `multiset(select(...))` 加入按发货单关联的有序子查询。运行 [jOOQ MULTISET + H2](../../labs/jooq-shipment-multiset/README.md)，核对数据库实际执行一次、重复明细保留和无明细时的空列表。[jOOQ MULTISET](https://www.jooq.org/doc/3.21/manual/sql-building/column-expressions/multiset-value-constructor/)
 
+## Hibernate Envers
+
+库存实体使用 Hibernate ORM 管理时，可以通过 Envers 的 `@Audited` 记录随事务提交的实体修订，并用 `AuditReader` 查询历史快照。运行 [Envers 库存历史](../../labs/envers-stock-history/README.md)，在 H2 中核对两笔提交、已刷到库但随后回滚的值，以及最终的库存和修订列表。 [AuditReader](https://docs.hibernate.org/orm/7.4/javadocs/org/hibernate/envers/AuditReader.html)
+
 ## Hibernate ORM
 
 Java 服务把发货单和货品明细映射为实体及一对多关联，列表明确需要展开明细时，可在该查询使用 HQL `LEFT JOIN FETCH`。运行 [Hibernate ORM + H2 发货读取](../../labs/hibernate-shipment-fetch-plan/README.md)，用 Hibernate Statistics 对照逐个加载关联的四次 SQL 与一次联结查询，并核对没有明细的发货单仍返回空集合。[Hibernate HQL 关联抓取](https://docs.hibernate.org/orm/7.4/querylanguage/html_single/Hibernate_Query_Language.html#explicit-join-fetch)

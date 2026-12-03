@@ -226,6 +226,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 发货列表要一次查询返回主单和明细时，运行 [jOOQ MULTISET + H2](../labs/jooq-shipment-multiset/README.md)，核对明细顺序、重复和空集合。
 
+仓库系统要查库存实体以前的已提交数量时，运行 [Hibernate Envers + H2](../labs/envers-stock-history/README.md)，比较当前库存、历史修订及回滚后的结果。
+
 发货单及明细已映射为 Hibernate 实体时，运行 [Hibernate ORM + H2](../labs/hibernate-shipment-fetch-plan/README.md)，对照默认延迟加载和查询内显式抓取的 SQL 次数与结果。
 
 一笔业务需要两个 DAO 共同写入时，运行 [Jdbi SQL Object + H2](../labs/jdbi-order-transaction/README.md)，对照同一事务 Handle 和分别调用两个 DAO 时审计失败后的订单状态。

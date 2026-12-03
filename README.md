@@ -145,6 +145,7 @@
 | 报表读取期间怎样继续登记新发货 | [SQLite + JDBC 读写快照](labs/sqlite-wal-snapshot/README.md)，运行 `./mvnw -B -f labs/sqlite-wal-snapshot/pom.xml clean verify` 核对报表金额与写入竞争。 |
 | 订单列表翻页时有新订单插入，怎样避免重复读取 | [jOOQ + H2 游标分页](labs/jooq-seek-pagination/README.md)，准备 JDK 21 后运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，对照偏移分页和双字段游标。 |
 | 发货列表怎样一次返回每张单及其货品明细 | [jOOQ MULTISET + H2](labs/jooq-shipment-multiset/README.md)，用 JDK 21 运行 `./mvnw -B -ntp -f labs/jooq-shipment-multiset/pom.xml clean test`，核对查询次数、顺序和空明细。 |
+| 仓库库存改动后怎样查看已提交的历史值 | [Hibernate Envers + H2](labs/envers-stock-history/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/envers-stock-history/pom.xml clean test`，核对提交、回滚和快照。 |
 | Hibernate ORM 如何一次读出发货单及货品明细 | [Hibernate ORM + H2](labs/hibernate-shipment-fetch-plan/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/hibernate-shipment-fetch-plan/pom.xml clean test`，对照 SQL 次数并确认空明细的发货单仍在。 |
 | 订单与审计分属两个 DAO，怎样保证一起提交或回滚 | [Jdbi SQL Object + H2](labs/jdbi-order-transaction/README.md)，运行 `./mvnw -B -ntp -f labs/jdbi-order-transaction/pom.xml clean test`，对照共享 Handle 和两次独立调用。 |
 | 仓库最后一件库存怎样只允许一个买家预占 | [Cassandra 轻量事务](labs/cassandra-single-unit-lwt/README.md)，运行 `sh labs/cassandra-single-unit-lwt/verify.sh` 核对并发、条件写入和补货后的旧版本请求。 |
