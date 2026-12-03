@@ -895,3 +895,9 @@ NSQ + Go 延迟重试并继续处理下一笔发货
 现有 NATS 与 Pulsar 实验分别覆盖发布去重及重试主题。仓库缺少 NSQ topic/channel、REQ 延迟重投和 FIN 的真实统计。本轮收录原生 nsqd 与 go-nsq。[NSQ TCP 协议](https://nsq.io/clients/tcp_protocol_spec.html#req)
 
 NSQ 1.3.0、go-nsq 1.1.0、Go 1.24.2 三次通过。shipment-101 首次 REQ 后进入延迟队列，shipment-102 在其等待期间 FIN。原单第二次投递的 ID 和正文一致并完成。最终 2 条消息、1 条重投，deferred/in-flight/depth/timeouts 都为 0。下载归档、原生二进制及专用缓存已清理，未生成镜像或打包 JAR。 [运行教程](../labs/nsq-shipment-requeue/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb6b254f6086f8eaa1102cdba5fcc76e95ca96db)
+
+Hibernate Validator + Jakarta Validation 运单创建与修改校验
+
+JSON Schema 教程覆盖原始事件，MapStruct 已覆盖更新赋值，仓库缺少同一 Java DTO 在创建和修改时使用分组并验证嵌套地址。本轮收录 Hibernate Validator。[Hibernate Validator 9.2 文档](https://docs.hibernate.org/validator/9.2/reference/en-US/html_single/)
+
+JDK 17、Hibernate Validator 9.2.0.Final、Expressly 6.0.0 三次实测，每次四项通过。创建缺少电话和地址会被拒；部分修改允许省略，已提交的错误电话与邮编精确报告路径和约束。移除 PATCH 分组转换的对照漏掉地址检查并触发断言。构建与本轮专用 Maven 缓存已清理，未打包 JAR。 [运行教程](../labs/hibernate-validator-shipment-request/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d89a2d6708e676c003878eed5c196e1cadd4eb4c)
