@@ -643,3 +643,9 @@ macOS ARM64、JDK 17.0.16 与 Apache Artemis 2.57.0 嵌入式真实 Broker 初�
 检查 MyBatis-Plus 租户、雪花主键与乐观锁示例，以及 Spring Batch 按块续跑。仓库缺少 MybatisBatch 执行与外层事务提交不同步的真实对照。本轮用一次库存导入的多次 flush 验证重复 SKU 的回滚。[MyBatis-Plus 批量操作](https://baomidou.com/guides/batch-operation/)
 
 macOS ARM64、JDK 17.0.16、Spring Boot 4.2.0、MyBatis-Plus 3.5.19 和 H2 2.5.252 初测、两个干净检出和独立复跑通过。两次 flush 后事务内看见 3 条，独立连接提交前 0 条、提交后 3 条。第二批库存导入在后一次 flush 遇到重复 SKU，SQLSTATE 23505，JDBC 返回 [1,-3]。回滚后独立连接仍只有前一批的 3 条。去掉外层事务的对照写入了 3 条额外记录并被测试检出。构建已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/mybatis-plus-batch-stock-import/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83774e3cad6105322f0d0df3b9b019a70f6e0a35)
+
+## 2026-12-03 · CoreDNS 为发货与退货域使用各自 DNS 上游
+
+检查 Nacos、Consul 和服务发现章节。仓库缺少把不同内部域分派给独立权威 DNS 的配置，以及不存在名称和未配置域的真实回应。本轮用三个原生进程验证 CoreDNS 条件转发。[CoreDNS forward](https://coredns.io/plugins/forward/) · [CoreDNS file](https://coredns.io/plugins/file/)
+
+macOS ARM64、官方 CoreDNS 1.15.0 原生二进制通过摘要校验，两次干净复跑和独立复跑均通过。发货与退货分别从独立回环权威服务器收到 192.0.2.10、198.51.100.10，本地域直出 203.0.113.10。不存在名称均由对应域返回带 AA 与正确 SOA 的 NXDOMAIN，未配置域返回 REFUSED，发货域 TCP 查询返回相同记录。临时监听和原生工具已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/coredns-conditional-forwarding/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/513ba2eba621ec29f4cfc113943b305ede3d9834)
