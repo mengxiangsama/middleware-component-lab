@@ -170,6 +170,7 @@
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
 | 供应商只提供 HTML 商品目录时怎样导入 | [jsoup + Java](labs/jsoup-supplier-catalog/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jsoup-supplier-catalog/pom.xml clean test`，核对 SKU、价格及允许保留的说明格式。 |
 | 怎样分批导入承运商 XML 清单并拦住截断文件 | [Woodstox + StAX](labs/woodstox-shipment-manifest/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/woodstox-shipment-manifest/pom.xml clean test`，核对批次、包裹数和导入标记。 |
+| 下载仓库对账报表中断后怎样按版本续传 | [Go net/http + Range](labs/go-http-range-report-download/README.md)，运行 `go -C labs/go-http-range-report-download test -count=1 -v`，核对原版本续传、版本切换和偏移超限。 |
 | 发货 CSV 怎样压缩传输并在接收端核对记录 | [Zstandard + Go](labs/zstd-warehouse-csv-export/README.md)，运行 `go -C labs/zstd-warehouse-csv-export test -count=1 -v`，核对解压、记录数和内容摘要。 |
 | 大批发货明细怎样逐行写进 XLSX | [Apache POI SXSSF + Java](labs/apache-poi-shipment-export/README.md)，运行 `./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml clean test`，核对行窗口、临时文件和最终读回。 |
 | 日结发货汇总怎样按仓库拆成并行步骤 | [Spring Batch Partitioner + H2](labs/spring-batch-warehouse-partitions/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/spring-batch-warehouse-partitions/pom.xml clean test`，核对分仓输出和步骤元数据。 |
