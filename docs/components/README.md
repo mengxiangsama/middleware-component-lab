@@ -111,6 +111,7 @@
 | [MongoDB Change Stream](data-pipelines.md#mongodb-change-stream) | 订阅集合变更、持久化恢复令牌、重启续读。**联调实测** · [恢复订单看板消费者](../../labs/mongodb-change-stream-resume/README.md)。 |
 | [Apache Kafka Connect](data-pipelines.md#apache-kafka-connect) | Source/Sink 插件、Worker、REST 与位点管理。**联调实测** · [搭配 Kafka 传输追加文件并续跑](../../labs/kafka-connect-filestream/README.md)。 |
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
+| [Apache Iceberg](data-pipelines.md#apache-iceberg) | 表快照、数据文件管理和历史读取。**联调实测** · [搭配 PyIceberg 复算结账和当前金额](../../labs/iceberg-shipment-snapshots/README.md)。 |
 | [Apache SeaTunnel](data-pipelines.md#apache-seatunnel) | Source、Transform、Sink 数据集成任务 |
 | [Apache Camel](data-pipelines.md#apache-camel) | 应用间消息路由、协议连接和异常处理。**联调实测** · [搭配 File 和 HTTP 导入 CSV](../../labs/camel-file-http-import/README.md)。 |
 | [Apache MINA SSHD 与 SFTP](data-pipelines.md#apache-mina-sshd-与-sftp) | Java SFTP、主机密钥核验和文件交付。**联调实测** · [传完后发布对账 CSV](../../labs/sftp-staged-upload/README.md)。 |

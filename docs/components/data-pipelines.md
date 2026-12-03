@@ -131,6 +131,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 订单状态保存在 MongoDB 时，投影消费者可通过 PyMongo 的 `collection.watch()` 读取变更。应用到看板之后持久化事件恢复令牌，重启时以相同管道传入 `resume_after`，从该事件之后继续。运行 [MongoDB 状态投影恢复](../../labs/mongodb-change-stream-resume/README.md)，观察消费者离线期间的状态更新和备注筛选，并核对恢复之后的投影。[MongoDB 恢复令牌](https://www.mongodb.com/docs/v8.0/changeStreams/#resume-a-change-stream)
 
+## Apache Iceberg
+
+把结账报表对应的 Iceberg 快照编号保留下来，可在新一批金额更正提交后复跑当时的计算。运行 [PyIceberg 发货金额快照](../../labs/iceberg-shipment-snapshots/README.md)，用 SQLite catalog 重新打开表，读取两个真实 Parquet 快照，核对订单、金额和结账标签。[Iceberg 快照与保留](https://iceberg.apache.org/spec/#snapshot-retention-policy)
+
 ## Apache SeaTunnel
 
 - 适合通过 Source、Transform、Sink 组合完成异构迁移、批量装载或 CDC 同步。优先确认具体连接器能否处理全量与增量衔接、类型映射、主键 upsert、删除和 DDL，并核查引擎与连接器版本的兼容性。 [SeaTunnel CDC 管道](https://seatunnel.apache.org/docs/architecture/cdc-pipeline-architecture/)
