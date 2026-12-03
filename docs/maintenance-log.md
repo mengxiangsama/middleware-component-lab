@@ -1027,3 +1027,9 @@ jsoup 导入供应商商品目录
 现有文件导入示例包含 CSV 和 JSON 结构校验，供应商只提供 HTML 目录时还没有接入实例。选择按商品区域抽取结构化数据、保留说明中约定格式的用法。
 
 用 JDK 17 和 jsoup 1.24.1 从本地样例抽取 CRATE-42 与 PAD-08 两件商品，价格分别为 29.90 和 8.05，排除侧栏。说明保留 p、strong、em、a 及允许的 HTTPS 链接，移除无关标签和属性。相对地址转换为供应商绝对 HTTPS 地址。独立复跑 2 项通过，构建目录已清理。 [运行教程](../labs/jsoup-supplier-catalog/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c46cb36284eef15b511c1aea17051be8036343b)
+
+ArchUnit 校验发货模块分层
+
+仓库已有 Spring Modulith 的业务模块约束。补上 ArchUnit 在原生 Java 项目中检查 Web、应用、领域和存储层依赖的接法。
+
+JDK 17 和 ArchUnit 1.5.1 读取真实编译类。正常 Web→应用→领域端口流程读出发货单 42 的 READY 状态，测试定位应用层 DirectShipmentLookup.find(long) 对存储实现 InMemoryShipmentStatus.statusOf(long) 的调用。移除该约束的反例使预期违规断言失败。2 项测试通过，所用构建目录及独占 Maven 缓存已清理。 [运行教程](../labs/archunit-shipment-layering/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93b903a649bc4d12c6a3c10a78d07c883cf7a886)
