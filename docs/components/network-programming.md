@@ -10,7 +10,7 @@
 | HTTP 编解码、WebSocket 握手、控制帧及消息聚合 | 已有教程 · [WebSocket 回显实验](../../labs/netty-websocket/README.md) |
 | 读空闲事件与连接关闭 | 已有教程 · [读空闲时回收长连接](#读空闲时回收长连接) |
 | 写空闲与双向空闲事件、应用层心跳 | 待补 |
-| TCP 自定义协议的帧边界与编解码 | 待补 |
+| TCP 自定义协议的帧边界与编解码 | 已有教程 · [发货终端长度字段分帧](../../labs/netty-length-field-framing/README.md) |
 | ByteBuf 池化与引用计数 | 待补 |
 | 写缓冲水位线与背压 | 待补 |
 | TLS 握手与加密 | 待补 |
@@ -46,6 +46,10 @@ channel.pipeline().addLast(new IdleStateHandler(10, 0, 0), new CloseOnReadIdle()
 - [Netty 4.2 IdleStateHandler API](https://netty.io/4.2/api/io/netty/handler/timeout/IdleStateHandler.html)
 - [Netty 4.2 EmbeddedChannel API](https://netty.io/4.2/api/io/netty/channel/embedded/EmbeddedChannel.html)
 - [Netty 4.2.21.Final IdleStateHandler 源码](https://github.com/netty/netty/blob/netty-4.2.21.Final/handler/src/main/java/io/netty/handler/timeout/IdleStateHandler.java)
+
+### 用长度字段拆分发货终端的 TCP 消息
+
+终端先写四字节正文长度，再发送 UTF-8 数据。服务端将 `LengthFieldBasedFrameDecoder` 放在业务处理器前，先拼出完整消息，再用 `LengthFieldPrepender` 编码回复。运行 [Netty TCP 分帧](../../labs/netty-length-field-framing/README.md)，核对一条半包、两条合并、上限正文和超长声明导致的单连接关闭。[Netty 解码器](https://netty.io/4.2/api/io/netty/handler/codec/LengthFieldBasedFrameDecoder.html)
 
 ## Aeron
 

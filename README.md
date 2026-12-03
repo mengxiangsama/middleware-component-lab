@@ -30,6 +30,7 @@
 | 设备短时断网后怎样接回离线指令 | [Mosquitto + Paho MQTT](labs/mosquitto-offline-qos1/README.md)，安装实验依赖后运行 `python labs/mosquitto-offline-qos1/verify.py` 核对会话恢复。 |
 | 同一服务内，订单支付后怎样给用户发积分 | [Spring Modulith 订单积分实验](#spring-modulith-订单积分实验)，用集成测试复现失败重投、重复投递和投递记录清理。 |
 | 客户端怎样建立长连接并双向收发消息 | [Netty WebSocket 回显实验](labs/netty-websocket/README.md)，建立连接、核对文本回显并正常关闭。 |
+| 发货终端分段或连在一起发送时怎样还原每条消息 | [Netty + TCP 长度字段分帧](labs/netty-length-field-framing/README.md)，运行 `./mvnw -B -ntp -f labs/netty-length-field-framing/pom.xml test` 核对拆帧、回显与超长拒绝。 |
 | 同机发货信号消费跟不上时怎样暂停并恢复发布 | [Aeron + Java IPC 背压](labs/aeron-ipc-back-pressure/README.md)，运行 `./mvnw -B -ntp -f labs/aeron-ipc-back-pressure/pom.xml clean test`，核对受拒记录和恢复后的顺序。 |
 | gRPC 进程已启动时怎样判断能否接库存流量 | [gRPC Java + grpc_health_probe](labs/grpc-health-probe/README.md)，用标准 Health RPC 核对就绪、存活和恢复。 |
 | 订单 API 改了字段结构，怎样让新旧客户端共用一个地址 | [Spring MVC + Spring Boot 4 API 版本](labs/spring-mvc-api-version/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，核对旧默认版本、新版本和无效版本。 |
