@@ -1243,3 +1243,9 @@ FastAPI Lifespan 管理 HTTPX 仓库连接
 已有 Python Pydantic 启动配置、Java HTTP 客户端及 Node.js 路由示例，缺少 Python API 在一个实例内按生命周期共用客户端并关停释放的教程。
 
 FastAPI 0.165.0、HTTPX 0.29.0、Python 3.13.7。入站经 ASGITransport 和 LifespanManager，出站用真实回环仓库端点。两次 200 和一次上游 503 共复用同一条 TCP，503 映射为 502，停机关闭客户端和连接。独立复跑通过，临时 venv 和本机测试资源已清。 [运行教程](../labs/fastapi-httpx-lifespan/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/faedc9d7a9f7663bfbf6284de002cb32f90220b2)
+
+Vert.x Event Bus 请求 worker 核对发货库存
+
+已有 Core NATS 跨进程请求应答及 Spring Integration 分组聚合。补上 Vert.x 本地 Event Bus 调用阻塞库存逻辑的线程归属和回报结果。
+
+JDK 17、Vert.x 5.2.3 的真实本地 Event Bus。库存 6 时申请 2 件通过，申请 7 件收到 RECIPIENT_FAILURE 409，件数 0 收到 400。卸载 worker 后同地址返回 NO_HANDLERS。核对库存读发生在 worker 线程，独立复跑 4 条路径通过，线程、构建目录与隔离缓存已清。 [运行教程](../labs/vertx-shipment-eligibility/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6529f68b6baba57ef034143bd8c5079032f2f1af)
