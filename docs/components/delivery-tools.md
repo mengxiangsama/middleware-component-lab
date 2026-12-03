@@ -42,6 +42,10 @@ helm history demo -n helm-lab
 
 发布流程可将 Syft 输出与版本或制品一起保存。固定比较范围后，用软件物料清单核对直接依赖、传递依赖和版本变化。运行 [Syft + npm 锁文件实验](../../labs/syft-service-sbom/README.md)，对照仅运行依赖与包含开发依赖的结果，以及两份锁文件之间真实发生的版本变化。[Syft JavaScript 扫描](https://oss.anchore.com/docs/capabilities/javascript/)
 
+## Cosign
+
+发布流程可计算文件的 SHA-256 并签名摘要清单。部署端使用预先配置的发布公钥先验签清单，再对实际制品重算摘要。运行 [Cosign 发布清单](../../labs/cosign-release-manifest/README.md)，复测原始文件、文件被改以及清单也被改的结果。[Cosign 文件签名](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/)
+
 ## Harbor
 
 Harbor 按项目管理镜像和权限。先在 Harbor 界面创建私有测试项目 `lab`，将 `registry.example.invalid` 换成自己的测试地址，使用允许推送该项目的账号。以下示例假定已有本地镜像 `demo:local`。[Docker 客户端推拉镜像](https://goharbor.io/docs/2.14.0/working-with-projects/working-with-images/pulling-pushing-images/)

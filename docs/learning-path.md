@@ -220,6 +220,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 发布前需要归档并比较依赖清单时，运行 [Syft 软件物料清单](../labs/syft-service-sbom/README.md)，核对运行与开发依赖的范围和升级差异。
 
+交付文件需要在下载后核对来源和内容时，运行 [Cosign + SHA-256 发布清单](../labs/cosign-release-manifest/README.md)，分别观察摘要变化和签名验证失败。
+
 共用 Kubernetes YAML 并按环境修改发布配置时，运行 [Kustomize + kubeconform 实验](../labs/kustomize-overlays/README.md)。渲染预发和生产 overlay，核对副本数和镜像标签，再用 Schema 拦截错误字段。
 
 两个版本的业务逻辑可以在同一个应用进程里共存时，运行 [OpenFeature + flagd](../labs/openfeature-flagd/README.md)。对照不同门店的求值原因，并核对规则缺失时的默认值。

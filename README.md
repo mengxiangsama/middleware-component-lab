@@ -50,6 +50,7 @@
 | 发布前怎样发现 Helm 环境参数填错 | [Helm 参数校验实验](labs/helm-values-schema/README.md)，用 `values.schema.json` 检查端口类型、取值范围和键名拼写。 |
 | Java 项目怎样用 Maven 导出分层镜像并核对变化 | [Jib Maven + OCI](labs/jib-java-layered-tar/README.md)，准备 JDK 17 和 Python 3 后运行 `python3 labs/jib-java-layered-tar/verify.py`。 |
 | 前端服务发布时怎样列出依赖并核对升级 | [Syft + npm 锁文件 SBOM](labs/syft-service-sbom/README.md)，准备 `syft` 后运行 `python3 labs/syft-service-sbom/verify.py /path/to/syft`，核对直接、传递和开发依赖。 |
+| 怎样确认下载的发布文件与原签名清单对应 | [Cosign + SHA-256 发布清单](labs/cosign-release-manifest/README.md)，准备 `cosign` 后运行 `python3 labs/cosign-release-manifest/verify.py /path/to/cosign`，分别验证文件和签名。 |
 | 仓库操作员怎样只查询本仓库的运单 | [Open Policy Agent + Python HTTP 网关](labs/opa-shipment-authorization/README.md)，安装 OPA 1.23.0 后运行 `OPA_BIN=opa python3 -B -m unittest discover -s labs/opa-shipment-authorization -v` 核对授权与失败响应。 |
 | 怎样按员工团队分配仓库权限并验证撤销 | [SpiceDB + Python 权限查询](labs/spicedb-warehouse-permissions/README.md)，准备 `spicedb` 后运行 `python3 -B -u labs/spicedb-warehouse-permissions/verify.py --binary /path/to/spicedb`。 |
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
