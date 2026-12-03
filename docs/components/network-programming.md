@@ -147,6 +147,10 @@ Go 报价服务并行访问多个仓库时，可以用 `errgroup.WithContext` �
 
 报价服务共用一个客户端时，可以用 `PoolingHttpClientConnectionManager` 设置全局连接额度和每个承运商路由的上限。运行 [HttpClient 5 承运商路由连接池](../../labs/httpclient5-carrier-route-pool/README.md)，核对东仓占用与等待、西仓先响应、东仓恢复后继续处理。[Apache HttpClient 连接管理](https://hc.apache.org/httpcomponents-client-5.6.x/connection-management.html)
 
+## Retrofit
+
+对账任务要随着响应到达逐步处理 CSV 时，可以用 Retrofit 声明 HTTP 接口，再用 `@Streaming` 把底层 OkHttp 响应体交给文件写入或解析流程。运行 [Retrofit 发货 CSV](../../labs/retrofit-shipment-streaming/README.md)，核对最后一行仍未发送时的读取差异和文件摘要。 [Retrofit 3.0.0](https://github.com/square/retrofit/releases/tag/3.0.0)
+
 ## OkHttp
 
 商品服务读取价格时，可将 OkHttp 磁盘缓存和定价接口的 `ETag` 配合使用。过期的响应有标签时，客户端可用 `If-None-Match` 检查版本。运行 [OkHttp 商品价重新验证](../../labs/okhttp-product-cache-revalidation/README.md)，用真实本机 HTTP 核对源站 304、客户端读取缓存价格和改价后的缓存更新。[OkHttp 缓存](https://github.com/square/okhttp/blob/parent-5.5.1/docs/features/caching.md)

@@ -328,6 +328,8 @@ Go 配送报价要求多个仓库结果齐全时，运行 [errgroup 并行报价
 
 两家承运商共享 Java HTTP 客户端时，运行 [Apache HttpClient 5 按路由连接池](../labs/httpclient5-carrier-route-pool/README.md)，对照一个路由的连接申请开始排队和另一个路由的真实响应。
 
+Java 对账程序需要边收边写报表时，运行 [Retrofit + OkHttp](../labs/retrofit-shipment-streaming/README.md)，核对首段写入和完整文件摘要。
+
 Java 商品服务反复读取可缓存的 HTTP 响应时，运行 [OkHttp + ETag](../labs/okhttp-product-cache-revalidation/README.md)，对照条件请求、价格未变时的 304 和改价后的返回值。
 
 Java 服务需要调用承运商HTTP接口时，运行 [Spring HTTP Service Client](../labs/spring-http-service-client-shipment/README.md)，对照实际请求、正常 JSON 结果和错误映射。

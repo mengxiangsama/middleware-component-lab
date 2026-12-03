@@ -57,6 +57,7 @@
 | 创建和部分修改运单怎样用不同参数校验规则 | [Hibernate Validator + Jakarta Validation](labs/hibernate-validator-shipment-request/README.md)，运行 `./mvnw -B -ntp -f labs/hibernate-validator-shipment-request/pom.xml clean test`，核对必填、格式和嵌套地址。 |
 | Go 并查两仓时一方报价失败，怎样取消另一笔 HTTP 请求 | [Go errgroup + net/http](labs/go-errgroup-warehouse-cancel/README.md)，用 Go 1.26 运行 `go -C labs/go-errgroup-warehouse-cancel test -count=3 -v`，核对真实 HTTP 取消与两仓都成功。 |
 | 一家承运商占着 HTTP 连接时，怎样给另一家留连接容量 | [Apache HttpClient 5 路由连接池](labs/httpclient5-carrier-route-pool/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/httpclient5-carrier-route-pool/pom.xml clean test`，核对等待和跨路由响应。 |
+| Java 对账程序怎样边接收边写出发货 CSV | [Retrofit + OkHttp](labs/retrofit-shipment-streaming/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/retrofit-shipment-streaming/pom.xml clean test`，对照流式读取和默认缓冲。 |
 | Java 商品服务怎样在价格未变时跳过重复下载 | [OkHttp + HTTP ETag](labs/okhttp-product-cache-revalidation/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/okhttp-product-cache-revalidation/pom.xml clean test`，核对 304、磁盘缓存和改价后的新响应。 |
 | 仓库导出进度流断开后怎样从上次收到的事件继续 | [Spring WebFlux SSE](labs/webflux-export-progress-sse/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/webflux-export-progress-sse/pom.xml clean test`，核对实际重连、补发和完成通知。 |
 | Java 服务怎样用声明式接口查询承运商轨迹 | [Spring HTTP Service Client + Jackson](labs/spring-http-service-client-shipment/README.md)，运行 `./mvnw -B -ntp -f labs/spring-http-service-client-shipment/pom.xml clean test`，检查实际请求和 HTTP 错误。 |

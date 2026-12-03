@@ -64,6 +64,7 @@
 | [Go net/http](network-programming.md#go-nethttp) | HTTP 服务和客户端，支持按字节范围发送文件。**联调实测** · [带强 ETag 续传对账 CSV](../../labs/go-http-range-report-download/README.md)。 |
 | [Go errgroup](network-programming.md#go-errgroup) | Go 并行任务同步、首个错误传播及上下文取消。**联调实测** · [并查仓库报价时取消失效查询](../../labs/go-errgroup-warehouse-cancel/README.md)。 |
 | [Apache HttpClient 5](network-programming.md#apache-httpclient-5) | HTTP 连接复用、总量与路由额度。**联调实测** · [核对不同承运商的申请和等待](../../labs/httpclient5-carrier-route-pool/README.md)。 |
+| [Retrofit](network-programming.md#retrofit) | Java 声明式 HTTP 接口、响应转换和流式下载。**联调实测** · [搭配 OkHttp 下载发货 CSV](../../labs/retrofit-shipment-streaming/README.md)。 |
 | [OkHttp](network-programming.md#okhttp) | Java HTTP 客户端、连接池与响应缓存。**联调实测** · [搭配 ETag 重新验证商品价](../../labs/okhttp-product-cache-revalidation/README.md)。 |
 | [Spring HTTP Service Client](network-programming.md#spring-http-service-client) | 声明式接口定义出站 HTTP 请求，支持 `RestClient` 和响应映射。**联调实测** · [查询运单并区分 404、503](../../labs/spring-http-service-client-shipment/README.md)。 |
 | [Spring for GraphQL](network-programming.md#spring-for-graphql) | Schema、字段映射和批量加载。**联调实测** · [搭配 Spring Boot 4 和 H2 批量查发货仓库](../../labs/spring-graphql-batch-orders/README.md)。 |
