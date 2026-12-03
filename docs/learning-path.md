@@ -90,6 +90,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 多副本共享日结执行资格时，运行 [etcd 租约选主实验](../labs/etcd-leader-election/README.md)，核对旧任务失去租约后何时接手，以及旧进程写入是否被拦截。
 
+派单服务需在断线后重建 Worker 列表时，运行 [etcd Watch + Go 压缩恢复](../labs/etcd-watch-compaction/README.md)，核对修订号、全量替换和恢复后新增删除。
+
 发货任务以数据库行保存时，运行 [MySQL + JDBC 任务领取](../labs/mysql-skip-locked/README.md)。让一个事务持有行锁，核对其他连接可领取另一行，以及回滚后的接手。
 
 发货服务副本增多、需要控制 PostgreSQL 后端连接数时，运行 [PgBouncer + PostgreSQL](../labs/pgbouncer-transaction-pool/README.md)，观察事务持有后端时的排队，以及提交后同一后端怎样服务下一条连接。
