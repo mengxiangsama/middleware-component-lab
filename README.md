@@ -137,6 +137,7 @@
 | 首选库存实例不就绪时怎样自动切到备用 | [Caddy + HTTP 就绪探针](labs/caddy-active-health/README.md)，准备 Python 3.10+ 和 Caddy 2.11.9 后运行 `python3 -B labs/caddy-active-health/verify.py --caddy /path/to/caddy`。 |
 | 本地 HTTP API 怎样通过 HTTPS 入口转发 | [Caddy + Python HTTP API](labs/caddy-tls-proxy/README.md)，运行 `python3 labs/caddy-tls-proxy/verify.py --caddy /absolute/path/to/caddy` 核对证书、转发和路径匹配。 |
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
+| 大型发货对账文件怎样分段上传、完成或取消 | [SeaweedFS + AWS SDK S3 分段上传](labs/seaweedfs-s3-multipart/README.md)，准备 `weed` 后运行 Go 集成测试，核对拼接摘要、对象可见性与取消结果。 |
 | 发货检查交给线程池后怎样把请求号写进日志 | [Micrometer Context Propagation + Logback](labs/micrometer-mdc-executor/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-mdc-executor/pom.xml clean test` 核对日志字段和异常后恢复。 |
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
 | 发货日志怎样筛选字段并区分坏记录 | [Vector + HTTP 日志接收端](labs/vector-log-routing/README.md)，运行 `python3 labs/vector-log-routing/verify.py --vector /absolute/path/to/vector` 核对转发内容与拒绝原因。 |
@@ -314,6 +315,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 优雅上线、探针和灰度与网关 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Envoy、HAProxy、Spring Cloud Gateway |
 | 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、CoreDNS、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
 | 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、VictoriaMetrics、Alertmanager、Tempo |
+| 报表和附件直传、分段与取消 | [对象存储](docs/components/object-storage.md) · SeaweedFS、S3 |
 | 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |
 | 镜像仓库、部署模板和 Git 同步 | [制品与持续交付](docs/components/delivery-tools.md) · Harbor、Helm、CUE、Kustomize、kubeconform、Argo CD |
 

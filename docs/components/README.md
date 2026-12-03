@@ -158,7 +158,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
-| [SeaweedFS](object-storage.md#seaweedfs) | S3 对象、bucket 和元数据。**联调实测** · [搭配 AWS SDK 直传报表](../../labs/seaweedfs-s3-presign/README.md)。 |
+| [SeaweedFS](object-storage.md#seaweedfs) | S3 对象、bucket 和元数据。**联调实测** · [搭配 AWS SDK 直传报表](../../labs/seaweedfs-s3-presign/README.md) · [大型对账文件分段上传和取消](../../labs/seaweedfs-s3-multipart/README.md)。 |
 
 ## 制品与持续交付
 

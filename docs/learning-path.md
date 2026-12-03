@@ -172,6 +172,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 通过 SFTP 交付对账文件时，运行 [Apache MINA SSHD + SFTP](../labs/sftp-staged-upload/README.md)，核对主机密钥、最终文件出现的时机和文件内容。
 
+通过 S3 上传较大的对账文件时，运行 [SeaweedFS + AWS SDK 分段上传](../labs/seaweedfs-s3-multipart/README.md)，对照完成与取消，核对分段列表和完整对象内容。
+
 向已有订单事件增加字段时，运行 [Apicurio Registry + Avro](../labs/apicurio-avro-compatibility/README.md)，对照新增字段带默认值和缺少默认值时的注册结果。
 
 ## 服务保护与灰度
