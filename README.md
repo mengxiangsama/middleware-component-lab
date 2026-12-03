@@ -45,6 +45,7 @@
 | 订单 API 改了字段结构，怎样让新旧客户端共用一个地址 | [Spring MVC + Spring Boot 4 API 版本](labs/spring-mvc-api-version/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，核对旧默认版本、新版本和无效版本。 |
 | 修改运单地址时怎样只更新允许的字段 | [MapStruct + Java 运单 PATCH](labs/mapstruct-shipment-patch/README.md)，运行 `./mvnw -B -ntp -f labs/mapstruct-shipment-patch/pom.xml clean test`，核对生成的 Mapper 和字段更新结果。 |
 | 创建和部分修改运单怎样用不同参数校验规则 | [Hibernate Validator + Jakarta Validation](labs/hibernate-validator-shipment-request/README.md)，运行 `./mvnw -B -ntp -f labs/hibernate-validator-shipment-request/pom.xml clean test`，核对必填、格式和嵌套地址。 |
+| Java 商品服务怎样在价格未变时跳过重复下载 | [OkHttp + HTTP ETag](labs/okhttp-product-cache-revalidation/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/okhttp-product-cache-revalidation/pom.xml clean test`，核对 304、磁盘缓存和改价后的新响应。 |
 | Java 服务怎样用声明式接口查询承运商轨迹 | [Spring HTTP Service Client + Jackson](labs/spring-http-service-client-shipment/README.md)，运行 `./mvnw -B -ntp -f labs/spring-http-service-client-shipment/pom.xml clean test`，检查实际请求和 HTTP 错误。 |
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | gRPC 后端重启时怎样让读请求等连接恢复 | [gRPC Java Wait-for-Ready](labs/grpc-wait-for-ready/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-wait-for-ready/pom.xml clean test` 核对快速失败、恢复与截止时间。 |
