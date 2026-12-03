@@ -1333,3 +1333,9 @@ Conftest 校验 Service 与 Deployment 的选择器关系
 已有 Kustomize/kubeconform 检查字段结构和独立 OPA 网关权限。补上发布前用 Conftest 同时读取两类 YAML 资源，验证 Service 的标签范围有目标。
 
 校验官方原生 Conftest 0.71.1、OPA 1.21.1 的归档后在 macOS arm64 实跑。正确标签和命名空间返回 0，标签错误或命名空间不同时返回 1 并定位对应 Service。多文件合并和多文档 YAML 均验证，独立复跑通过，临时清单、归档和可执行文件已清。 [运行教程](../labs/conftest-service-deployment-selector/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/771dae80b82fcc32aff6047e156935ce0773fc88)
+
+OpenTelemetry Span Links 关联发货批次与多个生产链路
+
+已有 HTTP 链路传递、尾采样和增量指标实验，缺少一批消息由多个独立 trace 产生时的关联方式。用 Java SDK、W3C traceparent 和内存导出验证。
+
+JDK 17 和 OpenTelemetry Java 1.68.0 实跑。三条发货消息中两条携带 traceparent，消费 Span 是新 root、批次大小为 3，没有父级，实际导出的两个 Link 各对应原始 Trace/Span ID 与运单号。无 traceparent 的消息计入批次。最终干净复跑通过，构建与隔离依赖已清。 [运行教程](../labs/otel-shipment-batch-span-links/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8621ae762b46b36a4d8caf502a2b4881a715773b)
