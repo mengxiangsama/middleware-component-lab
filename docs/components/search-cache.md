@@ -1255,6 +1255,10 @@ after refresh: price-v2
 
 Spring Cache 是 Spring Framework 的方法级缓存抽象。应用用 `@EnableCaching` 启用，再接一个具体的 `CacheManager`。读方法可用 `@Cacheable`，写成功后用 `@CacheEvict` 清除相同的键。需要本机热点缓存时可选 Caffeine，接入步骤见 [商品改价组合](#搭配-spring-cache-处理商品改价)。[Spring Cache 注解说明](https://docs.spring.io/spring-framework/reference/6.2/integration/cache/annotations.html)
 
+## Spring Session
+
+Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实例配置相同 Redis 数据库及命名空间，并使用兼容的会话序列化。浏览器通过同一服务入口转发 `SESSION` Cookie，登录身份和短时草稿可随会话在实例间读取。运行 [Spring Session + Redis](../../labs/spring-session-redis/README.md)，检查跨实例读写和退出后旧 Cookie 的响应。[Redis 会话指南](https://docs.spring.io/spring-session/reference/guides/boot-redis.html)
+
 ## Go singleflight
 
 同一 Go 进程里多个请求同时遇到商品缓存未命中时，可以用 `singleflight.Group` 按商品键合并在途查询。用 `DoChan` 等待共享结果，各调用方可以按自己的上下文停止等待，共享 HTTP 查询使用独立的超时。运行 [Go singleflight + HTTP 价格服务](../../labs/go-singleflight-price/README.md)，核对首个调用取消后其他请求仍收到结果，以及后续请求重新查询上游。[Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)

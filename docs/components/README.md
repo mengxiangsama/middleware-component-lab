@@ -50,6 +50,7 @@
 | [Hazelcast](search-cache.md#hazelcast) | Java 分布式内存数据和分区备份。**联调实测** · [搭配 Java 验证订单状态同步备份与接管](../../labs/hazelcast-imap-backup/README.md)。 |
 | [Caffeine](search-cache.md#caffeine) | JVM 进程内缓存、加载和淘汰。**可运行** · [异步刷新](search-cache.md#热点商品详情异步刷新)。**联调实测** · [搭配 Spring Cache 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价) · [Redis 广播失效](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)。 |
 | [Spring Cache](search-cache.md#spring-cache) | 用注解声明读取、写入和失效策略。**联调实测** · [搭配 Caffeine 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价)。 |
+| [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md)。 |
 | [Go singleflight](search-cache.md#go-singleflight) | 合并同键的在途调用。**联调实测** · [搭配 Go HTTP 客户端合并热点商品回源](../../labs/go-singleflight-price/README.md)。 |
 | [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md)。 |
 | [DuckDB](search-cache.md#duckdb) | 嵌入式分析 SQL、CSV 与 Parquet 查询。**联调实测** · [按 Parquet 日期分区核对订单](../../labs/duckdb-parquet-report/README.md)。 |
