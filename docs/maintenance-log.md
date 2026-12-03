@@ -769,3 +769,9 @@ WireMock + Java 按请求渲染运单响应
 WireMock 已用 Scenario 验证 HTTP 重试，尚缺一个模版复用到多笔运单及严格匹配查询参数的教程。本轮用 Response Templating 渲染动态字段并读取真实请求日志。[WireMock 响应模板](https://wiremock.org/docs/response-templating/)
 
 JDK 17、WireMock 3.13.2 三次联调通过。同一条规则为 STANDARD 及 EXPRESS 请求分别返回 120 与 45 分钟，两个重复 service 值返回 404，共 3 条实际 HTTP 日志。把严格的 havingExactly 改为宽松匹配，重复参数返回 200 并触发断言。临时服务及 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/wiremock-shipment-response-template/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76af3ac083c76ab242c40cc26f4b5ff39558a6a0)
+
+Dapr + HTTP 按 ETag 防止库存旧写覆盖
+
+现有库存条件更新主要通过 JDBC、MyBatis 或 Redisson。仓库尚缺 sidecar 状态 API 和跨存储抽象下的 ETag 验证，本轮收录 Dapr 原生 standalone 状态服务。[Dapr State API](https://docs.dapr.io/reference/api/state_api/#concurrency)
+
+Dapr 1.19.3、Python 3.13.7 原生 HTTP 实测。A 和 B 均读得 10 件及相同 ETag。A 提交后库存 7，B 的旧版本返回 409 且库存仍 7。B 重读再提交后库存 5。省略 ETag 的对照返回 204 并触发冲突断言。已删除发行包、可执行文件、日志夹和运行进程，未打包 JAR。 [运行教程](../labs/dapr-state-etag/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/819cabac55050d32fe51bd843895d19cef3cc069)
