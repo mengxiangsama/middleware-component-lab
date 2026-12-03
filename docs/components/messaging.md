@@ -10,6 +10,10 @@
 
 打包和承运交接消息共用 Topic 时，可以约定同一个 `eventType` 字段，在 Java 中为每个名称登记一个 record。运行 [Jackson 3 发货事件类型](../../labs/jackson-shipment-event-types/README.md)，核对同批消息按类型读取、生产端将事件名写入 JSON，以及未登记或缺失类型被拒绝。[Jackson 类型注解](https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations#type-handling)
 
+## Vert.x Event Bus
+
+发货入口可用 Vert.x 本地 Event Bus 向库存核验的 worker verticle 发送请求，阻塞式库存读取在 worker 线程执行。运行 [Vert.x 发货资格检查](../../labs/vertx-shipment-eligibility/README.md)，核对正常回复、业务拒绝、无效件数和卸载后的 `NO_HANDLERS`。[Vert.x Worker Verticles](https://vertx.io/docs/vertx-core/java/#worker_verticles)
+
 ## Spring Integration
 
 多包裹运单会收到交错、重复的扫码消息时，可用 Spring Integration 的 `DirectChannel` 把消息交给 Aggregator。按运单号分组，等收到的不同包裹 ID 覆盖应扫清单再发齐件消息。运行 [Spring Integration 包裹扫描聚合](../../labs/spring-integration-shipment-aggregator/README.md)，核对两个运单独立聚合及重复、迟到或错单时的行为。[Spring Integration Aggregator](https://docs.spring.io/spring-integration/reference/aggregator.html)

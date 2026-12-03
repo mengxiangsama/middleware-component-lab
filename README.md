@@ -27,6 +27,7 @@
 | 两个 Worker 怎样领取同一分区的独立发货任务 | [Kafka Share Group + Java](labs/kafka-share-group/README.md)，启动 Kafka 4.4.0 后运行 `./mvnw -B -ntp -f labs/kafka-share-group/pom.xml -Dkafka.bootstrap.servers=127.0.0.1:19092 clean verify`，核对逐条确认和释放后重投。 |
 | 多个发货消费者怎样分摊订单并保持同一订单的事件顺序 | [Pulsar Key_Shared + Java](labs/pulsar-key-shared/README.md)，运行 `sh labs/pulsar-key-shared/verify.sh` 核对同键路由和状态顺序，并验证 [A 掉线后 B 接手未确认事件](labs/pulsar-key-shared/README.md#auto_split-消费者接手)。 |
 | Pulsar 的失败发货事件怎样有限重试并进入死信主题 | [Pulsar Shared + Java](labs/pulsar-shipment-dead-letter/README.md)，运行 `sh labs/pulsar-shipment-dead-letter/verify.sh`，核对重试计数、死信原始信息和后续订单确认。 |
+| Java 应用怎样通过本地 Event Bus 请求库存核验 | [Vert.x Worker Verticle](labs/vertx-shipment-eligibility/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/vertx-shipment-eligibility/pom.xml clean test`，核对应用内回复及接收者下线结果。 |
 | 一个运单有多个包裹时怎样等各包裹都扫到再发齐件消息 | [Spring Integration Aggregator](labs/spring-integration-shipment-aggregator/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/spring-integration-shipment-aggregator/pom.xml clean test`，核对分组、去重、缺件及丢弃通道。 |
 | 东仓加急 Worker 怎样只接同仓加急发货任务 | [Apache Artemis + Jakarta Messaging selector](labs/artemis-shipment-selector/README.md)，运行 `./mvnw -B -ntp -f labs/artemis-shipment-selector/pom.xml clean test` 核对按属性消费。 |
 | 延时提货提醒与即时发货任务怎样共用一个 Artemis 队列 | [Artemis + Jakarta JMS 延时投递](labs/artemis-scheduled-shipment-delivery/README.md)，运行 `./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test`，核对到期时间和接收顺序。 |
