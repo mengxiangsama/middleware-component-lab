@@ -96,6 +96,10 @@ scrape_configs:
 
 应用需要记录发货资格检查的耗时时，增加 Micrometer 的业务 Timer，按检查结果导出累计桶，再由 Prometheus 抓取。实验同时验证应用导出、实际抓取和即时查询。[发货耗时实验](../../labs/micrometer-actuator-timer/README.md)
 
+## fsnotify
+
+Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的父目录。写入方先创建临时文件再用 Rename 替换目标，监听方收到目标路径事件后重读、校验并发布新配置。运行 [fsnotify 配置热加载](../../labs/fsnotify-worker-config-reload/README.md)，核对有效更新、无效 JSON 保留旧值及下一次更正生效。[fsnotify 文件监听建议](https://pkg.go.dev/github.com/fsnotify/fsnotify#hdr-Watching_a_file_doesn_t_work_well)
+
 ## Pydantic Settings
 
 Python 发货 Worker 可用 `BaseSettings` 统一读取本地 dotenv、部署环境变量和挂载的凭据文件。先声明参数类型和边界，再在启动消费循环前完成一次加载。运行 [Pydantic Settings 发货配置](../../labs/pydantic-settings-shipment-worker/README.md)，核对部署变量覆盖部分嵌套键，以及无效配置和缺少凭据时的启动校验。[Pydantic Settings 配置来源](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/)
