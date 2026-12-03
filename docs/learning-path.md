@@ -274,6 +274,8 @@ HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/und
 
 订单页面的 WebSocket 后端准备下线时，运行 [NGINX + Netty WebSocket](../labs/nginx-netty-websocket/README.md)，检查摘除后新连接的去向，以及旧连接是否还能收发。
 
+仓库导出的页面需要在断线后继续接收进度时，运行 [Spring WebFlux SSE](../labs/webflux-export-progress-sse/README.md)，核对带游标重连时的补发和后续实时事件。
+
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
 
 同一进程的多个工作者可能同时给一张运单预留箱位时，运行 [Apache Pekko Typed Actor](../labs/pekko-shipment-reservation/README.md)，核对余量、并发结果和停止单张运单的 Actor 后的行为。

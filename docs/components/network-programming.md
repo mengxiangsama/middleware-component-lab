@@ -103,6 +103,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 运单查询可以在 Fastify 路由中定义请求参数 Schema 以及各状态的响应 Schema。用真实请求核对 400 校验、404 业务错误和 200 公开字段。运行 [Fastify 运单查询 Schema](../../labs/fastify-shipment-response-schema/README.md)，对照数据库对象与 HTTP 返回。[Fastify 校验与序列化](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/)
 
+## Spring WebFlux
+
+导出任务可以给每次进度更新分配递增事件 ID，用 `Flux<ServerSentEvent<...>>` 写到 HTTP 响应。客户端重连携带 `Last-Event-ID` 时，应用读取保存的历史并从该 ID 之后补发，同时继续推送新的更新。运行 [Spring WebFlux 导出 SSE](../../labs/webflux-export-progress-sse/README.md)，核对实际断开、重连、历史补发及完成关闭。[Spring WebFlux SSE](https://docs.spring.io/spring-framework/reference/web/webflux/controller/ann-methods/return-types.html)
+
 ## Spring MVC
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
