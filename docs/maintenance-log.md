@@ -1423,3 +1423,9 @@ ICU4J 中文仓库名称按拼音稳定分页
 已有 Java 参数、对象映射及应用结构，缺少业务后台用中文语言规则排序并稳定分页的示例。用 ICU4J 和 ID 次排序键验证同名仓库。
 
 JDK 17 和 ICU4J 79.1 实跑。六条合成记录每页两条，安庆和第一个北京在第 1 页，第二个北京和广州在第 2 页，杭州和上海在第 3 页；把输入反转后结果仍一致。独立检出复跑通过，构建与隔离缓存已清。 [运行教程](../labs/icu4j-warehouse-pinyin/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6370c87fa701db45099c6f185042644ba2fee06d)
+
+Retrofit + OkHttp 流式下载发货 CSV
+
+已有 ETag 和 Range 示例，缺少 Java 声明式接口在同一次请求内边接收边写出的实验。用 Retrofit Streaming、OkHttp 和可控制尾部发送的本机服务器。
+
+JDK 17、Retrofit 3.0.0 和 OkHttp 4.12.0 实跑两项。尾行未发时流式客户端已写出 32 字节，完成后 47 字节及 SHA-256 与原文相同；默认方法在尾行闸门未打开的 250 毫秒内未返回。独立检出通过，下载与构建已清。 [运行教程](../labs/retrofit-shipment-streaming/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/92afc2cbc96058f0776c2ac175c51159293cf855)
