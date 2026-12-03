@@ -1147,3 +1147,9 @@ fsnotify 热加载 Go Worker 本地配置
 已有 Nacos 远端配置和 Pydantic 进程启动读取，缺少 Go 进程用文件事件重读部署侧原子替换后的配置并保留有效值。
 
 Go 1.24.2、fsnotify 1.10.1 在 macOS ARM64 用真实文件事件。连续三次原子替换触发目标重读，生效批次 16→32，损坏 JSON 返回 SyntaxError 且保留 32，下一次有效替换生效为 64。独立 `go test -count=3` 与 `go vet` 通过，临时文件和隔离 Go 缓存已清。 [运行教程](../labs/fsnotify-worker-config-reload/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a83073f8f7cf5f392b9229042dc96e87ef27749a)
+
+Dropwizard Metrics 装箱件数滚动直方图
+
+已有 Micrometer 耗时桶和指标标签预算。补上应用端按时间窗口观察仓库每批装箱件数，并区分窗口样本与累计计数的做法。
+
+JDK 17 与 Dropwizard Metrics 5.0.8 实测 5 秒窗口。t3 样本 10/20/60/90，中位数 40，累计 4；t6 剩 10/20，中位 15，累计仍 4；t9 窗口空，追加 30 后窗口仅 30，累计 5。错误的 60 秒窗口被断言捕获。独立复跑通过，构建和隔离 Maven 依赖已清。 [运行教程](../labs/dropwizard-rolling-packing-metrics/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8856fd20daef38b3449515aeb3e988d9c64e703f)
