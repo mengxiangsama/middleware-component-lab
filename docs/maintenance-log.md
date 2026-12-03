@@ -1375,3 +1375,9 @@ Failsafe 区分承运商询价的总超时和单次超时
 已有重试配合熔断及隔离实验，缺少策略顺序如何决定总调用超时与单次尝试超时的对照。用 Failsafe 和可中断的只读询价夹具实测。
 
 JDK 17 和 Failsafe 3.3.2 实跑两项。400 毫秒 Timeout 在外层时中断一次只尝试一次后失败；Timeout 在内层时同样中断一次，等待 700 毫秒后第二次返回 860 分。独立检出两项测试通过，构建和隔离依赖已清。 [运行教程](../labs/failsafe-carrier-time-budget/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dfcee040ceca0776467c211bc5b5ac3dad3f2214)
+
+Eclipse Jetty + Jakarta Servlet 接收发货文件
+
+现有 CSV 和文件类型教程处理附件内容，缺少 Servlet 接收入参、单文件限制和失败后正常上传。通过嵌入 Jetty 与 Java HTTP 客户端实测。
+
+JDK 17、Jetty 12.1.15 与 Servlet 6.1 实跑。64 字节 east 文件返回 200，65 字节在容器解析时返回 400 且无新增业务记录，新连接上传 west 的 64 字节文件返回 200，两个接收摘要一致，临时目录为空。独立检出测试通过并清理构建目录。 [运行教程](../labs/jetty-shipment-multipart/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0dd7ca2228caadf36804e68b4a883869b0c863ee)
