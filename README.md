@@ -32,7 +32,7 @@
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | 订单服务调用库存时怎样共用请求的超时预算 | [gRPC + Protocol Buffers](labs/grpc-deadline/README.md)，运行 `./mvnw -B -f labs/grpc-deadline/pom.xml clean verify` 验证两跳调用和取消。 |
 | 发货资格检查变慢时怎样查达标次数 | [Micrometer Timer + Actuator + Prometheus](labs/micrometer-actuator-timer/README.md)，查询检查通过和拒绝的次数及耗时桶。 |
-| 发货服务实例重启后怎样正确统计发货量 | [VictoriaMetrics + MetricsQL](labs/victoriametrics-shipment-counter/README.md)，按各实例处理计数器重置后再汇总，并核对生产和预发标签。 |
+| 发货服务实例重启后怎样正确统计发货量 | [VictoriaMetrics + MetricsQL](labs/victoriametrics-shipment-counter/README.md)，把单节点二进制加入 `PATH`，运行 `python3 labs/victoriametrics-shipment-counter/verify.py` 核对重置与汇总。 |
 | 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查短暂故障、持续故障和等待时间重置。 |
 | 两个订单实例同时出故障时怎样只发一条告警 | [Prometheus + Alertmanager](labs/alertmanager-webhook/README.md)，在本地 Webhook 核对合并后的触发和恢复通知。 |
 | 库存 API 错误比例过高时怎样自动卡住发布 | [Grafana k6 + HTTP 库存 API](labs/k6-http-release-gate/README.md)，准备 Python 3.9+ 和 k6 2.4.0 后运行 `python3 -B labs/k6-http-release-gate/verify.py --k6 /path/to/k6`。 |
@@ -46,12 +46,12 @@
 | 订单表怎样从主库同步到报表库 | [PostgreSQL 逻辑复制](labs/postgres-logical-replication/README.md)，运行 `./mvnw -B -f labs/postgres-logical-replication/pom.xml clean verify` 验证全量、增量和暂停恢复。 |
 | 发货待办提交后怎样唤醒 Java 工作者 | [PostgreSQL LISTEN/NOTIFY + JDBC](labs/postgres-listen-notify/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/postgres-listen-notify/pom.xml clean verify`，核对提交、回滚和启动时补扫。 |
 | 下游怎样从订单表读到新增、修改和删除事件 | [Debezium + PostgreSQL](labs/debezium-postgres-events/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-events/pom.xml clean verify`，核对快照和 CDC 事件。 |
-| MongoDB 订单消费者重启后怎样补齐离线期间的状态 | [MongoDB Change Stream + PyMongo](labs/mongodb-change-stream-resume/README.md)，核对磁盘检查点与 `PACKED`、`SHIPPED` 的续读顺序。 |
+| MongoDB 订单消费者重启后怎样补齐离线期间的状态 | [MongoDB Change Stream + PyMongo](labs/mongodb-change-stream-resume/README.md)，准备 PyMongo 和 `mongod` 后运行 `python labs/mongodb-change-stream-resume/verify.py --mongod /path/to/mongod`。 |
 | 保存发货状态时怎样让下游只收到已提交的事件 | [PostgreSQL 事务 Outbox + Debezium](labs/debezium-postgres-outbox/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-outbox/pom.xml clean verify` 核对事务和事件映射。 |
 | Worker 重启后怎样继续传输新增的发货文件记录 | [Kafka Connect FileStream + Kafka](labs/kafka-connect-filestream/README.md)，运行 `python3 labs/kafka-connect-filestream/verify.py /path/to/kafka_2.13-4.4.0` 核对输出和两端位点。 |
 | 订单消息增加字段时怎样检查旧消息仍可读 | [Apicurio Registry + Avro](labs/apicurio-avro-compatibility/README.md)，运行 `python3 labs/apicurio-avro-compatibility/verify.py /path/to/quarkus-run.jar` 核对版本兼容与拒绝。 |
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
-| 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，对照普通聚合、`FINAL` 和合并后的金额。 |
+| 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，安装教程中的 chDB 后运行 `python labs/clickhouse-versioned-shipments/verify.py` 对照明细与最新金额。 |
 | 支付看板怎样增量汇总并跨批去重 | [ClickHouse + chDB](labs/clickhouse-payment-rollup/README.md)，用 Python 核对北京时间分日、回填和买家去重。 |
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |
 | 支付事件乱序到达时怎样按付款时间汇总 | [Flink 事件时间窗口](labs/flink-event-time/README.md)，运行 `./mvnw -B -f labs/flink-event-time/pom.xml clean verify` 核对两个窗口和迟到输出。 |
@@ -75,7 +75,7 @@
 | 定时任务重启后怎样从下一批接着跑 | [Quartz JDBC 作业进度](labs/quartz-jdbc/README.md#重启后继续处理下一批)，运行 `./mvnw -B -f labs/quartz-jdbc/pom.xml -Dtest=QuartzJobCheckpointTest test` 验证游标恢复。 |
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
 | 库存接口已写入却返回 503，流程怎样安全重试 | [Temporal + Go Activity](labs/temporal-activity-retry/README.md)，启动本地 Temporal 后运行 `(cd labs/temporal-activity-retry && go run -mod=readonly .)`。 |
-| 发货看板怎样用短期数据库账号查订单 | [OpenBao + PostgreSQL](labs/openbao-postgres-credentials/README.md)，核对 60 秒租约、查询权限和撤销后的连接。 |
+| 发货看板怎样用短期数据库账号查订单 | [OpenBao + PostgreSQL](labs/openbao-postgres-credentials/README.md)，运行 `python3 -B -u labs/openbao-postgres-credentials/verify.py` 核对 60 秒租约和撤销后的连接。 |
 | 多个日结进程怎样选出当前执行者 | [etcd 租约选主](labs/etcd-leader-election/README.md)，实测接手和旧执行者的条件写入拒绝。 |
 | 派单 Worker 列表监听断线太久怎样恢复 | [etcd Watch + Go](labs/etcd-watch-compaction/README.md)，运行 `sh labs/etcd-watch-compaction/verify.sh`，核对历史压缩后重读与续接。 |
 | 后台改门店接单上限后怎样更新本地配置 | [ZooKeeper + Apache Curator](labs/curator-zookeeper-cache/README.md)，运行 `./mvnw -B -f labs/curator-zookeeper-cache/pom.xml clean verify` 核对初始加载、更新和删除。 |
@@ -84,8 +84,8 @@
 | 怎样检查应用健康和 JVM 指标 | [Actuator 健康探针](#actuator-健康探针) · [应用信息和指标](#应用信息和指标) |
 | 监控端能抓到指标时，怎样发现应用其实未就绪 | [Prometheus + Blackbox Exporter](labs/prometheus-blackbox-http/README.md)，准备两个官方二进制后运行 `python3 labs/prometheus-blackbox-http/verify.py`，对照抓取、探测与状态码。 |
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
-| 两个任务更新库存展示缓存时怎样避免丢失一次更新 | [Memcached CAS](labs/memcached-cas-stock/README.md)，对照两个连接用 `set` 和 `gets`、`cas` 更新同一键的结果。 |
-| 热点商品的履约服务变慢时怎样避免同时等待回源 | [Caffeine + Java HTTP 热点刷新](labs/caffeine-refresh-http/README.md)，核对异步刷新期间的 24 个并发读、失败和硬过期。 |
+| 两个任务更新库存展示缓存时怎样避免丢失一次更新 | [Memcached CAS](labs/memcached-cas-stock/README.md)，运行 `bash labs/memcached-cas-stock/build-and-verify.sh` 对照普通写入和 CAS 的结果。 |
+| 热点商品的履约服务变慢时怎样避免同时等待回源 | [Caffeine + Java HTTP 热点刷新](labs/caffeine-refresh-http/README.md)，运行 `./mvnw -B -ntp -f labs/caffeine-refresh-http/pom.xml test` 核对异步刷新、失败和硬过期。 |
 | 商品改价后怎样更新多实例缓存 | [Spring Cache + Caffeine](labs/spring-cache-caffeine/README.md) · [Redis 广播失效与并发读价](labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) |
 | 多个应用实例怎样共享登录与订单草稿 | [Spring Session + Redis](labs/spring-session-redis/README.md)，准备 JDK 17、Python 和 Docker，运行 `python3 labs/spring-session-redis/verify.py` 核对跨实例写入与退出。 |
 | 热点商品同时回源时怎样合并同进程查询 | [Go singleflight + HTTP 价格服务](labs/go-singleflight-price/README.md)，准备 Go 1.24 后运行 `(cd labs/go-singleflight-price && go test -mod=readonly -race -v ./...)`。 |
@@ -109,7 +109,7 @@
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
 | 发货日志怎样筛选字段并区分坏记录 | [Vector + HTTP 日志接收端](labs/vector-log-routing/README.md)，运行 `python3 labs/vector-log-routing/verify.py --vector /absolute/path/to/vector` 核对转发内容与拒绝原因。 |
 | 订单服务和库存服务怎样接出同一条调用链 | [OpenTelemetry Java + JDK HTTP](labs/otel-java-http-propagation/README.md)，运行 `./mvnw -B -f labs/otel-java-http-propagation/pom.xml clean verify` 核对 `traceparent` 与 span 父子关系。 |
-| 怎样保留失败发货的整条链路并减少健康轨迹量 | [OpenTelemetry Collector 尾采样](labs/otel-tail-sampling-errors/README.md)，核对同一 Trace 的成功父 span 和错误子 span 一起保留。 |
+| 怎样保留失败发货的整条链路并减少健康轨迹量 | [OpenTelemetry Collector 尾采样](labs/otel-tail-sampling-errors/README.md)，把 Collector Contrib 加入 `PATH`，运行 `python3 labs/otel-tail-sampling-errors/verify.py` 核对错误链路。 |
 | 下单变慢时怎样查入口和库存调用各花多久 | [OpenTelemetry Collector + Grafana Tempo](labs/otel-collector-tempo/README.md)，按一个 Trace ID 核对两段 span 的父子关系和耗时。 |
 
 这些 Java 实验都需要 Java 17+，在仓库根目录运行自带的 Maven Wrapper。RocketMQ 事务消息的端到端演示还需要 Docker Compose，Spring Modulith 的测试使用内嵌 H2。Prometheus 规则实验只需 Docker 和 Shell，运行 `sh labs/prometheus-rules/verify.sh`。
