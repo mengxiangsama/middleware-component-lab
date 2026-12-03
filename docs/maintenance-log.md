@@ -1297,3 +1297,9 @@ Elasticsearch 新旧商品索引的读写别名切换
 已有 Elasticsearch 批量失败补写，索引换 Mapping 后保持同一读写地址的操作还没有真实 ES 实验。选通过别名完成复制、切换及历史核对。
 
 校验官方 SHA-512 的 Elasticsearch 9.5.7 macOS ARM64 发行包，实际启动回环 ES。复制 SKU-101 后一次 _aliases 把 products-live 切到唯一 v2，title.raw 精确搜索命中。之后仍按别名改库存到 9，旧 v1 直接查询仍为 5。独立复跑成功，归档、内置 JDK、测试数据目录及进程已清。 [运行教程](../labs/elasticsearch-index-alias/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/de8fbf38fc786d59571527ccfd38adb94efba252)
+
+gRPC Reflection + grpcurl 检查本地发货查询
+
+已有 gRPC 健康检查、截止时间、恢复和流控，仍缺少依据服务反射在无本地 proto 时完成开发环境接口检查的示例。
+
+JDK 17、gRPC Java 1.86.0、Protobuf 4.33.0 和校验过的 grpcurl 1.9.4。实际回环 HTTP/2 服务从空目录支持 list、describe 并读出 SHP-42 READY；关闭反射时 grpcurl list 失败，已有类型的 Java 客户端仍读到 READY。独立两项通过，停止监听并清理生成代码、原生二进制、归档和 Maven 依赖。 [运行教程](../labs/grpc-shipment-reflection/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45281afca82aa5454329cdbc1a220f5797f0e648)
