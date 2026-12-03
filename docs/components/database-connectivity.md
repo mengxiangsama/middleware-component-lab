@@ -70,6 +70,8 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 门店按日期查发货流水时，对照访问节点的实际行数，判断复合索引是否缩小了扫描范围。运行 [MySQL 发货流水索引实验](../../labs/mysql-shipment-index/README.md)，用同一条查询核对两份执行计划和返回记录。[MySQL EXPLAIN ANALYZE](https://dev.mysql.com/doc/refman/8.4/en/explain.html#explain-analyze)
 
+承运商补写已有运单的运费时，用唯一键定位原记录，并明确写出要更新的列。运行 [MySQL 运单回调补写](../../labs/mysql-callback-upsert/README.md)，比较两种冲突处理下的主键、人工备注和触发器记录。[唯一键冲突更新](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
+
 ## PostgreSQL
 
 PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库中已用 `LISTEN` 注册的会话。Java 工作者可用独立的 pgJDBC 连接等待通知，收到待办 ID 后查业务表。启动和重新连接时先注册监听并提交，再查询待办表，以找回监听空窗期产生的记录。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 通知示例](https://jdbc.postgresql.org/documentation/server-prepare/#listen--notify)
