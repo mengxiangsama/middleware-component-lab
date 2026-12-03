@@ -90,6 +90,7 @@
 | 同一消息 Topic 里的打包和交接事件怎样映射到各自的 Java 类型 | [Jackson 3 类型字段](labs/jackson-shipment-event-types/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jackson-shipment-event-types/pom.xml clean test`，核对 JSON 往返和未知事件。 |
 | 订单事件怎样按配送方式验证地址并拦住未知字段 | [NetworkNT + JSON Schema](labs/json-schema-order-validation/README.md)，运行 `./mvnw -B -ntp -f labs/json-schema-order-validation/pom.xml clean test`，核对错误位置和发布回调。 |
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
+| 怎样从 OpenAPI 契约生成 Java 运单查询客户端 | [OpenAPI Generator + Maven](labs/openapi-generator-shipment-client/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/openapi-generator-shipment-client/pom.xml clean test`，核对生成代码和真实 HTTP 200、404。 |
 | 物流查询接口怎样生成并核对 OpenAPI 契约 | [TypeSpec + OpenAPI](labs/typespec-shipment-openapi/README.md)，用 Node.js 安装锁定依赖后执行 `npm run verify`，核对路径参数、状态码和响应体。 |
 | 运单查询接口怎样拒绝错误参数并只输出约定字段 | [Fastify 请求与响应 Schema](labs/fastify-shipment-response-schema/README.md)，用 Node.js 执行 `npm run verify`，对照真实 HTTP 200、400、404。 |
 | 怎样把周边送货点按网格归组并选出合单候选 | [H3 网格 + Python](labs/h3-shipment-neighborhood/README.md)，按教程运行验证脚本，核对分桶、邻格和球面距离。 |

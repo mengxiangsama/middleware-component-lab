@@ -87,6 +87,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 发布前可用 Buf 比较当前 `.proto` 和已发布版本。`buf breaking` 的 `FILE` 类别覆盖更严格的生成代码兼容性，`WIRE` 检查二进制编码兼容性。运行 [Buf CLI + Protocol Buffers](../../labs/buf-protobuf-breaking/README.md)，验证新增可选字段、复用已发布标签并更改类型，以及同标签重命名的不同结果。[规则类别](https://buf.build/docs/breaking/rules/)
 
+## OpenAPI Generator
+
+物流接口已发布 OpenAPI 契约时，可以由 Maven 插件在构建期生成 Java 客户端和响应模型。运行 [OpenAPI Generator 运单查询](../../labs/openapi-generator-shipment-client/README.md)，用生成的 Client 请求真实本机 HTTP 服务，核对业务字段和 404 错误。[OpenAPI Generator Maven 插件](https://openapi-generator.tech/docs/plugins/)
+
 ## TypeSpec
 
 物流查询接口可以用 TypeSpec 声明路径、参数和响应模型，再由 OpenAPI emitter 生成契约给服务端、客户端和文档使用。运行 [TypeSpec + OpenAPI 运单契约](../../labs/typespec-shipment-openapi/README.md)，核对必填运单号、可选查询与轨迹字段，以及 200 和 404 对应的 JSON Schema。[TypeSpec OpenAPI emitter](https://typespec.io/docs/emitters/openapi3/openapi/)

@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info:
+  title: Shipment Status
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1
+paths:
+  /shipments/{shipmentId}/status:
+    get:
+      operationId: getShipmentStatus
+      tags: [Shipments]
+      parameters:
+        - name: shipmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current shipment state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentStatus'
+        '404':
+          description: Shipment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentError'
+components:
+  schemas:
+    ShipmentStatus:
+      type: object
+      required: [shipmentId, state, packageCount]
+      properties:
+        shipmentId:
+          type: string
+        state:
+          type: string
+          enum: [READY, IN_TRANSIT]
+        packageCount:
+          type: integer
+          format: int32
+    ShipmentError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [SHIPMENT_NOT_FOUND]
+        message:
+          type: string

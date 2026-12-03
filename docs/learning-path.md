@@ -288,6 +288,8 @@ GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../
 
 订单事件的 Protobuf 定义准备变更时，运行 [Buf CLI + Protocol Buffers](../labs/buf-protobuf-breaking/README.md)，对照新增字段、改类型和改名在不同兼容性规则下的结果。
 
+已有 OpenAPI 契约并需要把调用接入 Java 服务时，运行 [OpenAPI Generator + Maven](../labs/openapi-generator-shipment-client/README.md)，核对生成、编译及实际 HTTP 调用。
+
 HTTP 接口先约定契约再开发时，运行 [TypeSpec + OpenAPI](../labs/typespec-shipment-openapi/README.md)，编译源定义并使用实际 OpenAPI JSON 检查参数与响应。
 
 Node.js 路由需要在运行时验证运单格式并按约定返回字段时，运行 [Fastify 请求与响应 Schema](../labs/fastify-shipment-response-schema/README.md)，核对三个真实 HTTP 状态与响应 JSON。
