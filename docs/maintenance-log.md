@@ -490,3 +490,9 @@ macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版�
 检查首页、Prometheus 探针和告警规则、Micrometer 耗时示例。现有验证关注抓取和告警，缺少多实例计数器重置时的看板聚合。本轮收录 VictoriaMetrics，比较先按实例计算与先求和，并核对预发标签过滤。[单节点接入](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/) · [MetricsQL increase](https://docs.victoriametrics.com/victoriametrics/metricsql/#increase)
 
 在 macOS 26.5 ARM64、Python 3.13.7 与校验过的官方 VictoriaMetrics v1.157.0 上，通过本地写入和查询 API 导入并核对 3 条序列的 12 条固定样本。生产实例 A 重置一次，生产总量 80，其中东仓 20、西仓 60。直接期末减期初为 -30，先求和再算增量为 57，漏掉生产环境筛选为 230。初测与干净检出复跑通过。首页、目录、分册和学习路线已更新。 [运行教程](../labs/victoriametrics-shipment-counter/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a285c563728b41c3a8237e9808dd90248e95e74e)
+
+## 2026-12-03 · Memcached CAS 避免并发覆盖库存展示值
+
+检查首页、缓存分册和 MySQL 库存教程。已有 Redis 和 JVM 缓存，缺少 Memcached 版本条件写入的真实示例。本轮用独立连接验证两个展示任务同时读改写的结果，并核对失效后的处理。[文本协议](https://docs.memcached.org/protocols/basic/) · [Memcached 1.6.46](https://github.com/memcached/memcached/wiki/ReleaseNotes1646)
+
+在 macOS 26.5 ARM64、Python 3.13.7 与按官方摘要验证构建的 Memcached 1.6.46、libevent 2.1.13 上实测。两条临时 Unix socket 连接各用 SET 修改从 10 读到的值，最终只到 9。改用 GETS 与 CAS 时，旧标识收到 EXISTS，重新读取后写入成功，最终为 8。清除键后 CAS 返回 NOT_FOUND，键仍缺失。首页、目录、缓存分册和学习路线已更新。 [运行教程](../labs/memcached-cas-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93e1c1ba6a376ae2631709d1e3e3e32833a59930)
