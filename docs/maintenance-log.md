@@ -943,3 +943,9 @@ OpenTelemetry Collector + OTLP 转换发货累计指标
 Collector 已覆盖追踪转发和尾采样，指标教程已有 Prometheus。仓库缺少 OTLP 指标两种时间语义之间的真实转换，本轮收录 Contrib 的有状态处理器。[OpenTelemetry 指标模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/)
 
 Collector Contrib 0.166.0 原生 ARM64 三次联调通过。两次增量 2、3 发往真实 HTTP 指标管道，后端收到累计 2、5，结束时间各自保留、开始时间共用 T0，保持单调整数与仓库、服务等属性。进程、临时目录、归档和原生二进制已清理，未生成镜像或打包 JAR。 [运行教程](../labs/otel-delta-to-cumulative/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81a4ae440338e40c50b1a4d12e42a7c861392641)
+
+PGlite + Live Query 在事务提交后更新发货列表
+
+SQLite 教程覆盖本机数据文件和全文索引，PostgreSQL 教程覆盖服务端通知。本轮收录 WebAssembly PostgreSQL 的进程内 Live Query，验证绑定条件和事务回调。[PGlite Live Queries](https://pglite.dev/docs/live-queries)
+
+Node.js 24.22.3、PGlite 0.6.1 多次实测。东仓初查为 PENDING，取消状态回滚后没有进入回调。提交打包事务后收到 PACKED，事务同时写入的西仓单不进入结果。扩大查询条件的对照多返回西仓 ID 并触发断言。进程内数据库、本轮 npm 依赖与下载缓存已清理，未打包 JAR。 [运行教程](../labs/pglite-live-shipment-list/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0c105779203c3e2f3e980cda07c0d80fe9042bd6)
