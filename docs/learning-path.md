@@ -110,6 +110,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 先查询商品详情和列表，修改源数据中的商品名称，再分别触发缓存失效和索引更新。记录两条读路径何时返回新值，并检查缓存被清理后首次读取是否能从数据源补齐。分别为详情和搜索结果定义可接受的陈旧时间。
 
+供应商会调价而对账要用发货时的价格时，运行 [ClickHouse ASOF JOIN 发货成本](../labs/clickhouse-asof-shipment-cost/README.md)，核对刚生效的报价、未来调价、缺失和零价。
+
 运费明细会收到更正、重复投递和迟到版本时，运行 [ClickHouse ReplacingMergeTree + chDB](../labs/clickhouse-versioned-shipments/README.md)，用同一批数据比较原始聚合、`FINAL` 和物理合并后的报表。
 
 ## 任务调度与补跑
