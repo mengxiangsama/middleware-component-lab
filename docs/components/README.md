@@ -235,6 +235,7 @@
 | [CUE](delivery-tools.md#cue) | 声明式数据约束、跨字段检查和配置计算。**实测** · [发布前校验应用数据库连接预算](../../labs/cue-database-budget/README.md)。 |
 | [Maven Enforcer](delivery-tools.md#maven-enforcer) | Maven 阶段校验和依赖图版本收敛。**实测** · [发现直接依赖与 Commons Text 的版本冲突](../../labs/maven-enforcer-dependency-convergence/README.md)。 |
 | [Kustomize](delivery-tools.md#kustomize) | 复用 Kubernetes 基础清单，按环境设置差异。**联调实测** · [预发与生产 overlay 渲染和校验](../../labs/kustomize-overlays/README.md)。 |
+| [goleak](delivery-tools.md#goleak) | Go 测试中的 goroutine 残留检测与栈定位。**本机实测** · [检查库存 Worker 取消和退出](../../labs/goleak-stock-worker-shutdown/README.md)。 |
 | [Hypothesis](delivery-tools.md#hypothesis) | Python 生成测试数据和操作序列，缩短失败用例。**本机实测** · [搭配 unittest 验证发货库存状态](../../labs/hypothesis-stock-state-machine/README.md)。 |
 | [Conftest](delivery-tools.md#conftest) | 用 Rego 校验配置清单和跨资源关系。**实测** · [核对 Service 与同命名空间 Pod 标签](../../labs/conftest-service-deployment-selector/README.md)。 |
 | [kubeconform](delivery-tools.md#kubeconform) | 以目标 Kubernetes 版本的 Schema 校验清单。**联调实测** · [拦截错误副本字段](../../labs/kustomize-overlays/README.md#验证方法)。 |

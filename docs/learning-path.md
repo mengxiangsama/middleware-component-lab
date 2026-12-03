@@ -350,6 +350,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 Java 项目准备升级公共依赖时，运行 [Maven Enforcer 依赖收敛验证](../labs/maven-enforcer-dependency-convergence/README.md)，观察直接依赖与传递路径冲突时，构建报告会指出的位置。
 
+Go 盘点任务为每次运行启动 Worker 时，运行 [goleak + Go Context](../labs/goleak-stock-worker-shutdown/README.md)，核对漏收尾的 goroutine 栈和正常退出后的检测结果。
+
 库存服务准备升级预占和发货逻辑时，运行 [Hypothesis + unittest 状态机](../labs/hypothesis-stock-state-machine/README.md)，核对每次操作后的库存总量和取消多退时的失败序列。
 
 发布流水线需要检查 Kubernetes Service 是否能选到本次清单里的 Deployment 时，运行 [Conftest + Rego](../labs/conftest-service-deployment-selector/README.md)，核对跨文件和跨命名空间的规则结果。
