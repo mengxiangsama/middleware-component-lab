@@ -1015,3 +1015,9 @@ MySQL JSON_TABLE 拆分发货费用
 现有 MySQL 教程涵盖事务行锁、索引、回调冲突写入和复制。缺少对供应商回调 JSON 中多项费用展开、合计和异常字段核对的实测。
 
 在 ARM64 Docker 运行官方 MySQL 8.4.13.1 镜像，SELECT VERSION() 为 8.4.13。展开 7 项，前两单合计 16.55 和 1.75。第三单金额缺失标记为 0，显式 JSON null 标记为 1，汇总返回 SQL NULL。金额为对象的合法 JSON 被金额转换拒绝，收到 3666 (2203F)。验完清理本轮容器、数据卷及镜像。 [运行教程](../labs/mysql-json-table-shipment-fees/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/53efcae7647fadf2992f5209b267d2c8f107d962)
+
+OkHttp + HTTP ETag 重新验证商品价
+
+已有 Spring 声明式出站调用、回源合并和应用内缓存。补上 OkHttp 按 HTTP 规则管理磁盘响应并重验商品价格的接法。
+
+JDK 17、OkHttp JVM 5.5.1 用回环 HTTP 和真实磁盘缓存实测。源站依次返回 200、304、200、304，收到的标签依次为空、v1、v1、v2。两次网络 304 均由调用方读到带缓存价格的 200。改价 4900→5200 后重验使用 v2。实测 4 次网络请求、2 次缓存命中，已清理两个构建目录和隔离依赖。 [运行教程](../labs/okhttp-product-cache-revalidation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f1371ae5e184e0b09f65601d98019468367faea)
