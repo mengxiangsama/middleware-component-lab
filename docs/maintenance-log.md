@@ -1069,3 +1069,9 @@ Pydantic Settings 校验 Python 发货 Worker 启动配置
 已有 Java 配置监听和 Go 功能灰度，缺少 Python Worker 把本地 dotenv、容器设置和凭据文件合成类型化启动配置的示例。
 
 Python 3.13.7、Pydantic 2.14.4、pydantic-settings 2.16.3 复跑。环境变量把队列从 shipment-dev 改为 shipment-east、批次 20 改为 50，间隔保留 8 秒。挂载文件提供凭据，默认模型 JSON 遮盖值。批次 0 与缺失凭据精准定位字段。两次各 3 项通过，pip check 无依赖异常，独占虚拟环境已删除。 [运行教程](../labs/pydantic-settings-shipment-worker/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5c909776454cdfb1931a9b9821a63407f20796a6)
+
+bbolt + Go 按租户续读本地发货快照
+
+已有 RocksDB 双键原子写和 jOOQ 数据库游标页。补上 Go Worker 扫描本地键值存储时，先固定读事务的一致视图、再按租户边界续读的用法。
+
+Go 1.25.11 与 bbolt 1.5.0 用真实临时数据库。首次读 010 后独立写事务提交 020，原快照仍续读 030/040，新快照沿同一游标读到 020/030、随后 040。跨租户游标被拒绝，删掉上一页末键后继续读取 030 没少一行。3 项测试和 go vet 通过，已清理临时数据库、独占工具链及 Go 缓存。 [运行教程](../labs/bbolt-tenant-shipment-scan/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1795384266ec2481e787685ece80ac9d9cb76543)
