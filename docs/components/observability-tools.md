@@ -14,6 +14,10 @@
 
 VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `remote_write` 后面。看板用 MetricsQL 先对各实例的 Counter 算出窗口增量，再按环境或仓库聚合。运行 [多实例发货量实验](../../labs/victoriametrics-shipment-counter/README.md)，对照一个实例重启前后的原始样本与统计结果。[单节点读写接口](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/)
 
+## Prometheus Pushgateway
+
+短命的仓库对账任务可把本次结果推给长期运行的 Pushgateway，再由 Prometheus 抓取它的 `/metrics`。用稳定的 job 和 warehouse 作为分组，下一次完整结果用 HTTP `PUT` 覆盖该组。运行 [Pushgateway 仓库对账任务](../../labs/prometheus-pushgateway-warehouse-batch/README.md)，检查覆盖时省略的指标被移除、删除一个仓分组保持另一个仓的数据。[Pushgateway API](https://github.com/prometheus/pushgateway/tree/v1.11.4#api)
+
 ## Blackbox Exporter
 
 Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 将要探测的 URL 作为 `target` 传给 Exporter 的 `/probe`。用 `up` 判断指标抓取，用 `probe_success` 与 `probe_http_status_code` 判断 HTTP 端点的表现。[多目标 Exporter](https://prometheus.io/docs/guides/multi-target-exporter/) · [HTTP 探测模块](https://github.com/prometheus/blackbox_exporter/blob/v0.29.1/CONFIGURATION.md#http_probe)

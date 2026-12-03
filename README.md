@@ -162,6 +162,7 @@
 | 门店查询实例故障后怎样从可用列表摘除 | [Consul + HTTP 服务发现](labs/consul-health-discovery/README.md)，运行 `python3 labs/consul-health-discovery/verify.py --consul /absolute/path/to/consul` 验证健康筛选和恢复。 |
 | 发货服务下线时怎样先摘流再让在途请求完成 | [Spring Boot + Actuator 优雅停机](labs/spring-boot-shipment-drain/README.md)，运行 `./mvnw -B -ntp -f labs/spring-boot-shipment-drain/pom.xml clean test` 核对探针、新连接与旧请求。 |
 | 怎样检查应用健康和 JVM 指标 | [Actuator 健康探针](#actuator-健康探针) · [应用信息和指标](#应用信息和指标) |
+| 短命仓库对账任务退出后怎样让 Prometheus 还能抓到结果 | [Prometheus Pushgateway](labs/prometheus-pushgateway-warehouse-batch/README.md)，准备官方二进制后运行 `python3 labs/prometheus-pushgateway-warehouse-batch/verify.py /path/to/pushgateway`，核对覆盖与分组清理。 |
 | 监控端能抓到指标时，怎样发现应用其实未就绪 | [Prometheus + Blackbox Exporter](labs/prometheus-blackbox-http/README.md)，准备两个官方二进制后运行 `python3 labs/prometheus-blackbox-http/verify.py`，对照抓取、探测与状态码。 |
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
 | Hazelcast 成员改了库存后怎样让客户端近缓存重新读 | [Hazelcast IMap + Java Near Cache](labs/hazelcast-near-cache-invalidation/README.md)，运行 `./mvnw -B -ntp -f labs/hazelcast-near-cache-invalidation/pom.xml clean test` 核对命中、失效和新值。 |
