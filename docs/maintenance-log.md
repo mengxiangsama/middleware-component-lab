@@ -414,3 +414,13 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 与 Docker Engine 27.3.1 下，运行 `python3 labs/shardingsphere-mysql-orders/verify.py`，使用 ShardingSphere-JDBC 5.5.3、HikariCP 6.3.3、Connector/J 9.7.0 和真实 MySQL 8.4.13。两次实测和一次干净检出复跑均通过，直连物理表确认订单 1001 位于 `t_order_1`，1002 位于 `t_order_0`。
 
 JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问对应分表的一条 SELECT。只筛选 `NEW` 状态时，MySQL 分别收到访问两张表的查询，应用按订单号合并返回 1001 和 1002。物理访问范围由临时数据库的查询日志验证。首页、组件目录、数据库分册和学习路线均已加入口。[运行教程](../labs/shardingsphere-mysql-orders/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/adc3d95ef5703b6da564a9d97d601b5c062d2d37)
+
+## 2026-12-03 · 五项实验的持续复验
+
+- **整体验证**。从 GitHub 干净检出 `ed03fed`，NGINX + Netty、RabbitMQ、Spring Session、Druid 和 ShardingSphere-JDBC 五个新实验复跑通过。核对 35 个相对链接和 6 段 Shell 命令。根项目 JDK 17 回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。
+- **对照验证**。在临时检出修改单一条件，五个实验分别检出了 NGINX 漏传升级头的 400、Spring Session 命名空间不同的 401、Druid 关闭归组后变成两条 SQL 统计、RabbitMQ 发布者被错误授予读取权限，以及取模规则反转导致订单进错分表。
+- **NGINX + Netty**。平滑重载后持续 300.020 秒，同一条 A WebSocket 完成 13 次回显。期间新建的 13 条连接均通过 B 获得 HTTP 101 和回显。
+- **Spring Session**。同一对 Spring JVM 和一个 Redis 持续运行 390.425 秒，完成 11 轮登录、跨实例读写和退出。22 次旧 Cookie 重放全部返回 HTTP 401，每轮退出后 Redis 会话键数量为 0。
+- **会话自然过期**。另用原配置登录 A，在 B 确认会话可用后停止请求。Redis 会话键约在 300.3 秒空闲后过期，原 Cookie 随后在 A、B 均收到 HTTP 401。
+- **RabbitMQ**。同一个 Broker 持续 361.8 秒，按 45 秒间隔用新客户端完成 9 轮。36 次被拒的资源操作均返回 403，9 条合法订单消息正常发布并确认。随后另建库存 vhost，两个发货账号都收到 Connection 级的 530。扩展后的两项 JUnit 用例通过。[vhost 验证提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4367f266c139b302bb3c0e2e327e116390eb44d)
+- **CI**。`ed03fed` 首次遇到 Maven Wrapper 下载 Maven 3.9.11 失败。同一提交重跑失败任务后通过。[GitHub Actions](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/47019060438)
