@@ -76,6 +76,10 @@ management:
 
 运行 `./mvnw -B -Dtest=ActuatorEndpointsTest test` 实测两条 HTTP 路径。正常时都返回 200，拒绝流量时 readiness 返回 503 而 liveness 仍为 200，存活状态异常时 liveness 返回 503。实验隔离 RocketMQ，验证范围是应用 HTTP 端点。实际摘流与重启要在目标 Kubernetes 环境核对。[运行方法](../../README.md#actuator-健康探针) · [官方探针配置](https://docs.spring.io/spring-boot/3.5/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes)。
 
+### 把仓库依赖加入就绪组
+
+发货接口需要库存服务才能接请求时，注册专用 `HealthIndicator`，并把 `warehouse` 与 `readinessState` 一起放入 readiness 组，liveness 继续检查进程状态。运行 [Actuator 仓库依赖就绪检查](../../labs/actuator-warehouse-readiness/README.md)，核对上游从 200 到 503 再恢复时的两个实际 HTTP 探针。[Spring Boot Actuator 健康组](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.health.groups)
+
 ### 搭配 Prometheus 采集应用指标
 
 排查订单服务的 JVM 内存变化时，Micrometer 在应用进程里收集指标，Actuator 提供 HTTP 接口供人工查看，Prometheus 则按间隔抓取指标以便查询历史趋势。

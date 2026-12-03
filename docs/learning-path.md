@@ -380,6 +380,8 @@ SQLite 版本迁移含新增列和已有运单回填时，运行 [Goose + SQLite
 
 一家承运商变慢且其他报价仍需返回时，运行 [Resilience4j + Java 按承运商隔离](../labs/resilience4j-shipping-bulkheads/README.md)，观察单个应用内的拒绝、另一承运商的应答和失败后的许可归还。
 
+发货入口要随必需仓库接口的状态决定能否接流量时，运行 [Actuator 自定义 readiness](../labs/actuator-warehouse-readiness/README.md)，核对库存故障和恢复时两个 HTTP 探针的结果。
+
 Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/spring-boot-shipment-drain/README.md)，在一个在途请求期间核对就绪拒收、存活以及停止接收新连接。
 
 本地 gRPC 服务需要验证 Endpoint 的定义和实际返回时，运行 [Reflection + grpcurl](../labs/grpc-shipment-reflection/README.md)，核对 `list`、`describe` 和运单状态应答。
