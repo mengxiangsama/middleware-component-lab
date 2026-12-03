@@ -99,6 +99,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 仓库报价需要并发查询又要按输入顺序输出时，可用 `flatMapSequential` 限制提前订阅的数量、暂存后返回顺序不同的结果。运行 [Project Reactor 报价顺序](../../labs/reactor-warehouse-quote-order/README.md)，对照 `flatMap` 与 `flatMapSequential` 实际订阅及输出的顺序。[Project Reactor Flux](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html)
 
+## FastAPI 与 HTTPX
+
+Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的 `httpx.AsyncClient`，重复请求共用连接池，应用退出时统一关闭客户端。运行 [FastAPI + HTTPX 仓库查询](../../labs/fastapi-httpx-lifespan/README.md)，核对回环上游的实际 TCP 复用、错误响应和应用关闭后连接状态。[FastAPI Lifespan](https://fastapi.tiangolo.com/advanced/events/) · [HTTPX Clients](https://www.python-httpx.org/advanced/clients/)
+
 ## Fastify
 
 运单查询可以在 Fastify 路由中定义请求参数 Schema 以及各状态的响应 Schema。用真实请求核对 400 校验、404 业务错误和 200 公开字段。运行 [Fastify 运单查询 Schema](../../labs/fastify-shipment-response-schema/README.md)，对照数据库对象与 HTTP 返回。[Fastify 校验与序列化](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/)
