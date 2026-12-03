@@ -149,6 +149,7 @@
 | [Debezium](data-pipelines.md#debezium) | 数据库连接器、变更事件、快照和 offset 恢复。**联调实测** · [搭配 PostgreSQL 读取订单 CDC](../../labs/debezium-postgres-events/README.md) · [路由发货事务 Outbox 事件](../../labs/debezium-postgres-outbox/README.md)。 |
 | [MongoDB Change Stream](data-pipelines.md#mongodb-change-stream) | 订阅集合变更、持久化恢复令牌、重启续读。**联调实测** · [恢复订单看板消费者](../../labs/mongodb-change-stream-resume/README.md)。 |
 | [Apache Kafka Connect](data-pipelines.md#apache-kafka-connect) | Source/Sink 插件、Worker、REST 与位点管理。**联调实测** · [搭配 Kafka 传输追加文件并续跑](../../labs/kafka-connect-filestream/README.md)。 |
+| [Apache Avro](data-pipelines.md#apache-avro) | 事件 Schema、二进制编码与逻辑类型。**本机实测** · [以 decimal 精确传递发货费用](../../labs/avro-shipment-fee-decimal/README.md)。 |
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |

@@ -94,6 +94,7 @@
 | MongoDB 订单消费者重启后怎样补齐离线期间的状态 | [MongoDB Change Stream + PyMongo](labs/mongodb-change-stream-resume/README.md)，准备 PyMongo 和 `mongod` 后运行 `python labs/mongodb-change-stream-resume/verify.py --mongod /path/to/mongod`。 |
 | 保存发货状态时怎样让下游只收到已提交的事件 | [PostgreSQL 事务 Outbox + Debezium](labs/debezium-postgres-outbox/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-outbox/pom.xml clean verify` 核对事务和事件映射。 |
 | Worker 重启后怎样继续传输新增的发货文件记录 | [Kafka Connect FileStream + Kafka](labs/kafka-connect-filestream/README.md)，运行 `python3 labs/kafka-connect-filestream/verify.py /path/to/kafka_2.13-4.4.0` 核对输出和两端位点。 |
+| 发货费用、冲减和零值在事件中怎样保留两位小数 | [Apache Avro decimal + Java](labs/avro-shipment-fee-decimal/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/avro-shipment-fee-decimal/pom.xml clean test`，核对实际二进制往返及精度错误。 |
 | 订单消息增加字段时怎样检查旧消息仍可读 | [Apicurio Registry + Avro](labs/apicurio-avro-compatibility/README.md)，运行 `python3 labs/apicurio-avro-compatibility/verify.py /path/to/quarkus-run.jar` 核对版本兼容与拒绝。 |
 | 发货事件走 HTTP 时，CloudEvents 元数据放在请求头还是正文 | [CloudEvents Go SDK](labs/cloudevents-http-parcel/README.md)，运行 `go -C labs/cloudevents-http-parcel test -count=1 -v`，核对两种模式和缺失事件 ID。 |
 | 同一消息 Topic 里的打包和交接事件怎样映射到各自的 Java 类型 | [Jackson 3 类型字段](labs/jackson-shipment-event-types/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jackson-shipment-event-types/pom.xml clean test`，核对 JSON 往返和未知事件。 |

@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "namespace": "example.shipping",
+  "name": "ShipmentFeeAdjusted",
+  "fields": [
+    {"name": "shipmentId", "type": "string"},
+    {"name": "currency", "type": "string"},
+    {
+      "name": "amount",
+      "type": {"type": "bytes", "logicalType": "decimal", "precision": 8, "scale": 2}
+    }
+  ]
+}
