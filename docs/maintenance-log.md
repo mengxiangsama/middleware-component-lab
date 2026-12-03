@@ -1483,3 +1483,9 @@ Redpanda Connect 发货事件校验和隔离
 已有 JSONata 独立映射和多种消息管道，缺少实际数据流边解析边把坏消息发往独立输出的例子。用 Redpanda Connect、Bloblang、catch 与 switch 验证。
 
 Redpanda Connect 4.120.0 与 Python 3.13.7 实跑六条。两条正常事件归一并写入有效文件，未知状态、坏 JSON、缺失或数组运单号四条分别带原文与原因进入隔离文件。配置 lint 和干净复跑通过，官方包核对 SHA-256，CLI 与输出已清。 [运行教程](../labs/redpanda-connect-shipment-quarantine/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1669faa8b63a72dd8a6e7f3483dd20b8314caa84)
+
+Prometheus Go Client 同时导出报价延迟直方图
+
+已有 Micrometer 耗时桶、Prometheus 告警和 Pushgateway，缺少同一 Go 指标在 HTTP 文本及原生稀疏桶两种格式下的验证。用真正的客户端 Registry 和回环抓取。
+
+Go 1.26.11、client_golang v1.25.0 实跑。HTTP 文本五个经典桶计数为 0、2、3、4、4；Protobuf 原生 schema 3、四个正向稀疏桶。两种格式均为四次观测合计 0.28 秒。独立检出复跑与 go vet 通过，隔离工具链和缓存已清。 [运行教程](../labs/prometheus-go-native-quote-histogram/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/94cf168a199e083600d2c2e0c23579ea065b79a1)
