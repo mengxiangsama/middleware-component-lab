@@ -365,6 +365,8 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 [Collector 搭配 Grafana Tempo 实验](../../labs/otel-collector-tempo/README.md)实测 OTLP/HTTP 接收、OTLP/gRPC 导出，以及按 Trace ID 读回父子 span。
 
+用 Collector 的 `tail_sampling` 等待同一 Trace 的跨度后再决定是否导出。运行 [尾采样实验](../../labs/otel-tail-sampling-errors/README.md)，核对迟到的承运商错误跨度让成功的入口跨度一起保留。多 Collector 实例部署时，按 Trace ID 把同一链路的跨度路由到同一采样实例。
+
 ## Micrometer
 
 Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、计时和状态交给不同的监控后端。Spring Boot 自动配置注册表。接入时可用 `Counter` 记录发生次数，用 `Timer` 同时记录操作次数、累计耗时和可选的直方图桶。检查结果可以作标签，订单或用户 ID 适合保留在日志和追踪中。[Micrometer 概念](https://docs.micrometer.io/micrometer/reference/concepts.html) · [Spring Boot 指标配置](https://docs.spring.io/spring-boot/3.5/reference/actuator/metrics.html)
