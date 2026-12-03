@@ -366,3 +366,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 实测范围为 MySQL CLI、ProxySQL 和 MySQL 的真实联调。Spring Boot、MyBatis 与 HikariCP 的连接参数用于应用接入说明。根项目 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、组件目录、数据库分册和学习路线均加入入口。[运行教程](../labs/proxysql-mysql-multiplexing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/740636cb4e60275b1300c3e6eb813fa3730396b3)
 
 在同一个 ProxySQL 和 MySQL 进程上按 18 秒间隔持续复验 7 轮。每轮使用新的客户端会话并重建发货表，所有轮次均确认 A 持有事务期间 B 等待，提交后 B 复用后端连接 12，`ConnOK` 始终为 1。
+
+## 2026-12-03 · MySQL 发货流水的复合索引与执行计划
+
+从 `57fc6a1` 检查首页、组件目录和近期提交。MySQL 已有发货任务行锁及 ProxySQL 连接复用实验，缺少用同一业务查询核对索引收益的方法。本轮选择按门店与日期查询发货流水，用相同数据对照实际访问行数及返回记录。[MySQL EXPLAIN ANALYZE](https://dev.mysql.com/doc/refman/8.4/en/explain.html#explain-analyze) · [复合索引](https://dev.mysql.com/doc/refman/8.4/en/multiple-column-indexes.html)
+
+在 macOS 26.5 ARM64、Docker Engine 27.3.1 和 Python 3.13.7 上运行 `python3 labs/mysql-shipment-index/verify.py`，用固定镜像摘要的 MySQL 8.4.13 生成 20,000 条模拟记录。首次与干净检出复跑均通过。原计划的全表扫描节点分别估算 19,982 和 19,704 行，实际均为 20,000 行。添加 `(shop_id, shipped_at)` 后，优化器自行选择范围扫描，节点实际行数均为 29，前后的查询记录和排序逐行一致。
+
+实测覆盖 MySQL CLI 与 InnoDB，MyBatis 和迁移脚本作为接入说明。根项目 JDK 17 回归 11 项通过，3 项依赖 RocketMQ Broker 的用例按既有条件跳过。首页、组件目录、数据库分册和学习路线均加入入口。[运行教程](../labs/mysql-shipment-index/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8827ef314ccb6c270c1f506bd59b9f9e1210cd67)
