@@ -347,6 +347,8 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 运行 [WireMock + Java HttpClient 运单重试](../../labs/wiremock-shipment-retry/README.md)，核对暂时失败后恢复、参数错误和持续不可用三种结果。
 
+预计送达时间需要随真实 HTTP 请求中的运单和服务级别变化时，用 WireMock Response Templating 渲染固定 JSON 模板。运行 [WireMock 运单响应模板](../../labs/wiremock-shipment-response-template/README.md)，验证一个 stub 支持两种合法查询，并拒绝重复参数。[WireMock 响应模板](https://wiremock.org/docs/response-templating/)
+
 ## Apache Seata
 
 - **常用功能**：事务协调器管理全局事务。AT 依赖受支持的关系数据库、数据源代理和回滚日志。TCC 使用显式 Try/Confirm/Cancel，Saga 使用补偿，XA 依赖参与方支持 XA。

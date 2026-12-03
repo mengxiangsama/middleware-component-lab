@@ -222,6 +222,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 调试承运商运单接口的重试时，运行 [WireMock + Java HttpClient](../labs/wiremock-shipment-retry/README.md)，核对请求次数、错误处理以及每次请求携带的幂等键。
 
+测试承运商查询接口的多种运单时，运行 [WireMock 运单响应模板](../labs/wiremock-shipment-response-template/README.md)，核对同一规则生成不同 JSON，以及重复查询参数的拒绝结果。
+
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
 
 一家承运商变慢且其他报价仍需返回时，运行 [Resilience4j + Java 按承运商隔离](../labs/resilience4j-shipping-bulkheads/README.md)，观察单个应用内的拒绝、另一承运商的应答和失败后的许可归还。
