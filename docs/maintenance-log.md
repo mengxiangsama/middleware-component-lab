@@ -1225,3 +1225,9 @@ Spring WebFlux SSE 导出进度断线续接
 已有 NGINX SSE 转发，缺少 WebFlux 应用保存历史事件并让客户端按已接收的 SSE ID 续接的做法。选仓库导出进度，验证历史补发与持续实时更新。
 
 JDK 17、Spring WebFlux 7.1.0 与 Reactor Netty 1.4.0 用真实本机客户端验证。客户端收到事件 1 后断开，重连带 Last-Event-ID: 1 后补收 2，同连接继续收新事件 3 并结束。坏游标 400、未知任务 404。独立两项通过，监听、目标目录和专用 Maven 缓存均清理。 [运行教程](../labs/webflux-export-progress-sse/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8c0ba8ae7ff33bf5944623cef4d6eca8a33e2ec3)
+
+Apache HttpClient 5 按路由给承运商分配连接
+
+已有 OkHttp 响应缓存及 JDBC 池指标，缺少在同一个 HTTP 连接池内限制某个承运商路由占用并验证另一个还能响应的例子。
+
+JDK 17 与 Apache HttpClient 5.6.5 使用两个真实回环端口。全局 2、每路由 1 时，东仓 1 条已租用且 1 条等待，西仓先返回，释放东仓后两单按序响应，等待为 0。放大东仓路由上限的对照观测到 2 租用、0 等待，断言拒绝。独立复跑通过，监听、构建输出和专用 Maven 依赖已清。 [运行教程](../labs/httpclient5-carrier-route-pool/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43352dffe7d775b0b91b820aef04d90fd94f8ad9)
