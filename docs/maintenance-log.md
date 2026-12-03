@@ -1057,3 +1057,9 @@ Woodstox 分批读取 XML 发货清单
 现有教程覆盖 CSV、HTML 和 XLSX，缺少读取 XML 清单且在文件截断时保留导入状态的演示。选用 Woodstox 和 StAX 模拟按批写暂存。
 
 JDK 17 和 Woodstox 7.3.0 用实际 XML 解析实测。有效文件 5 单 12 件，按 2、2、1 暂存后标记可用一次；截断第三单时仅暂存前两单，可用导入为 0；无效件数返回运单和第 2 行位置。两次运行均 3 项通过，清掉构建输出和独占 Maven 依赖。 [运行教程](../labs/woodstox-shipment-manifest/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eed0fcc0dac9f3c3172fd75a91cb7cbcef391938)
+
+Apache Pekko Typed Actor 按运单安排箱位
+
+目录已有消息 Broker 和应用内事件，尚无 Java Actor 并发更新同一业务对象的示例。选取多工作者争用同一张发货单箱位的场景，说明信箱、状态和生命周期。
+
+JDK 17 和 Apache Pekko 2.0.0 启动真实 Typed ActorSystem。对同张 3 箱余量运单并发申请 2+2，始终只有一笔成功且剩 1。两次独立跑的获胜工作者不同。收到该 Actor 终止通知后，另一单仍正常申请 4 箱，余量 0。独立复跑通过，ActorSystem 和构建目录已清理。 [运行教程](../labs/pekko-shipment-reservation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0c7311bfc9ca12716f3936cf389a7b1b24264a4)
