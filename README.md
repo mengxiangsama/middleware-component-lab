@@ -57,6 +57,7 @@
 | gRPC 服务端流怎样按客户端处理速度逐条交付 | [gRPC + Java 发货流控](labs/grpc-shipment-stream-flow/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-shipment-stream-flow/pom.xml clean test`，核对入站配额和完成通知。 |
 | 订单服务调用库存时怎样共用请求的超时预算 | [gRPC + Protocol Buffers](labs/grpc-deadline/README.md)，运行 `./mvnw -B -f labs/grpc-deadline/pom.xml clean verify` 验证两跳调用和取消。 |
 | 仓库标签出现意外值时怎样约束指标序列数 | [Micrometer + Prometheus 标签上限](labs/micrometer-prometheus-tag-budget/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-prometheus-tag-budget/pom.xml clean test` 核对真实抓取文本。 |
+| 怎样查看最近几秒的装箱批次分布，同时保留累计批次数 | [Dropwizard Metrics Histogram](labs/dropwizard-rolling-packing-metrics/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/dropwizard-rolling-packing-metrics/pom.xml clean test`，核对时间窗和中位数。 |
 | 发货资格检查变慢时怎样查达标次数 | [Micrometer Timer + Actuator + Prometheus](labs/micrometer-actuator-timer/README.md)，查询检查通过和拒绝的次数及耗时桶。 |
 | 发货服务实例重启后怎样正确统计发货量 | [VictoriaMetrics + MetricsQL](labs/victoriametrics-shipment-counter/README.md)，把单节点二进制加入 `PATH`，运行 `python3 labs/victoriametrics-shipment-counter/verify.py` 核对重置与汇总。 |
 | 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查短暂故障、持续故障和等待时间重置。 |

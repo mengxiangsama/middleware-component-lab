@@ -396,6 +396,8 @@ HikariCP 需要观察连接池等待时，运行 [HikariCP + Micrometer 指标](
 
 发货指标需要约束仓库标签的数量时，运行 [Micrometer + Prometheus 标签上限](../labs/micrometer-prometheus-tag-budget/README.md)，核对拒绝新增序列、现有值正常计数和抓取结果。
 
+查看最近几秒的装箱批次件数时，运行 [Dropwizard Metrics 滚动分布](../labs/dropwizard-rolling-packing-metrics/README.md)，分别核对窗口样本、中位数和累计批次。
+
 先用 [Micrometer Timer + Actuator + Prometheus](../labs/micrometer-actuator-timer/README.md) 实测业务请求如何进入累计耗时桶，再用查询确定慢的是通过请求还是拒绝请求。
 
 追踪写入量高且需要保留失败请求时，运行 [OpenTelemetry Collector 尾采样](../labs/otel-tail-sampling-errors/README.md)，核对独立 OTLP 请求中的父子跨度、采样计数与导出结果。

@@ -252,6 +252,7 @@
 | [Spring Security](service-tools.md#spring-security) | 应用认证、授权与 Spring 方法代理。**本机实测** · [在方法入口核对发货权限和仓库](../../labs/spring-security-warehouse-method/README.md)。 |
 | [OpenBao](service-tools.md#openbao) | 短期数据库凭据、租约和权限策略。**联调实测** · [搭配 PostgreSQL 给发货看板签发只读账号](../../labs/openbao-postgres-credentials/README.md)。 |
 | [OpenTelemetry](service-tools.md#opentelemetry) | Java Agent、追踪、指标、日志与 OTLP 导出。**联调实测** · [Java HTTP 调用传播 Trace Context](../../labs/otel-java-http-propagation/README.md) · [Collector 搭配 Tempo 转发 trace](../../labs/otel-collector-tempo/README.md) · [保留出错发货的整条链路](../../labs/otel-tail-sampling-errors/README.md) · [将发货指标增量转换为累计值](../../labs/otel-delta-to-cumulative/README.md)。 |
+| [Dropwizard Metrics](service-tools.md#dropwizard-metrics) | Java 应用计数、分布快照和时间窗样本。**本机实测** · [计算最近装箱批次件数分布](../../labs/dropwizard-rolling-packing-metrics/README.md)。 |
 | [Micrometer](service-tools.md#micrometer) | 在 Java 中记录计数、耗时和分布。**联调实测** · [搭配 Actuator 与 Prometheus 查看发货耗时](../../labs/micrometer-actuator-timer/README.md) · [限制一个指标的标签值数量](../../labs/micrometer-prometheus-tag-budget/README.md)。 |
 | [Prometheus](service-tools.md#prometheus) | 抓取指标、PromQL、记录规则和告警。**联调实测** · [抓取应用业务指标并查询耗时桶](../../labs/micrometer-actuator-timer/README.md)。**可运行** · [测试订单服务抓取失败告警](service-tools.md#测试订单服务抓取失败告警)，含 [pending 状态与等待重置验证](../../labs/prometheus-rules/README.md)。 |
 | [VictoriaMetrics](observability-tools.md#victoriametrics) | 时序存储、Prometheus 兼容读写与 MetricsQL。**联调实测** · [按实例处理发货计数器重置再汇总](../../labs/victoriametrics-shipment-counter/README.md)。 |

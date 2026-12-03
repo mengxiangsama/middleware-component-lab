@@ -403,6 +403,10 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 如果上报端每次发送最近周期的单调增量，而接收端使用累计计数，可用 Collector Contrib `delta_to_cumulative` 在同一处理实例内累计同一指标流。运行 [Collector 增量转累计](../../labs/otel-delta-to-cumulative/README.md)，核对连续上报的实际累计值与指标点时间。[OpenTelemetry 数据模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/)
 
+## Dropwizard Metrics
+
+装箱服务每完成一批，可用 `Histogram` 更新该批件数，并通过 `SlidingTimeWindowArrayReservoir` 查看最近窗口的分布。同时读 `Histogram.getCount()` 获取累计批次数。运行 [Dropwizard Metrics 装箱窗口](../../labs/dropwizard-rolling-packing-metrics/README.md)，核对早期峰值移出窗口、空窗及下一批到达后的样本。[Dropwizard Metrics Core](https://metrics.dropwizard.io/5.0.0/manual/core/)
+
 ## Micrometer
 
 Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、计时和状态交给不同的监控后端。Spring Boot 自动配置注册表。接入时可用 `Counter` 记录发生次数，用 `Timer` 同时记录操作次数、累计耗时和可选的直方图桶。检查结果可以作标签，订单或用户 ID 适合保留在日志和追踪中。[Micrometer 概念](https://docs.micrometer.io/micrometer/reference/concepts.html) · [Spring Boot 指标配置](https://docs.spring.io/spring-boot/3.5/reference/actuator/metrics.html)
