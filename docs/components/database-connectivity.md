@@ -100,6 +100,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 Node.js 或浏览器中的运单列表可以在 PGlite 中读取本地 PostgreSQL 数据，用 `live.query` 订阅带参数的查询。运行 [PGlite 发货列表订阅](../../labs/pglite-live-shipment-list/README.md)，验证回滚保留旧状态，提交后列表收到匹配仓库的新状态。[PGlite Live Queries](https://pglite.dev/docs/live-queries)
 
+## Drizzle ORM
+
+Node.js 发货任务可用 Drizzle 的 TypeScript 表定义编写库存预留和审计，在同一 SQLite 事务中应用库存条件并记录审计 ID。运行 [Drizzle ORM 库存与审计](../../labs/drizzle-sqlite-inventory-audit/README.md)，用独立读连接核对已提交库存，以及审计重复或库存不足时的数据库状态。[Drizzle 事务](https://orm.drizzle.team/docs/transactions)
+
 ## bbolt
 
 Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范围，在同一个只读事务内用 Cursor 分批续读。运行 [bbolt 发货快照扫描](../../labs/bbolt-tenant-shipment-scan/README.md)，核对另一事务提交新记录后，原快照和新事务的读出差异，以及跨租户续读键和已删续读键的处理。[bbolt Cursor](https://github.com/etcd-io/bbolt/tree/v1.5.0#iterating-over-keys)

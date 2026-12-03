@@ -131,6 +131,7 @@
 | 多个发货服务副本怎样共用 PostgreSQL 后端连接 | [PgBouncer + PostgreSQL](labs/pgbouncer-transaction-pool/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/pgbouncer-transaction-pool/verify.py` 核对排队、提交和连接复用。 |
 | 多个发货服务副本怎样共用 MySQL 后端连接 | [ProxySQL + MySQL](labs/proxysql-mysql-multiplexing/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/proxysql-mysql-multiplexing/verify.py` 核对事务占用和提交后的复用。 |
 | SQLite 主库不可用时怎样恢复最近的发货订单 | [Litestream + SQLite](labs/litestream-sqlite-restore/README.md)，准备官方二进制后运行 `python3 labs/litestream-sqlite-restore/verify.py` 核对 WAL 提交和副本恢复。 |
+| Node.js 发货预留怎样把库存扣减和审计写在同一笔事务 | [Drizzle ORM + SQLite](labs/drizzle-sqlite-inventory-audit/README.md)，按教程安装锁定依赖并执行检查，核对重复审计和库存不足时的数据。 |
 | 本地发货缓存扫描多久会看到批次中途新增的记录 | [bbolt + Go](labs/bbolt-tenant-shipment-scan/README.md)，用 Go 1.25 运行 `go -C labs/bbolt-tenant-shipment-scan test -count=1 -v`，核对同一读事务续读、租户边界及新事务可见性。 |
 | 发货看板重启后怎样避免把同一事件重复累计 | [RocksDB + Java 发货消费位点](labs/rocksdb-shipment-checkpoint/README.md)，运行 `./mvnw -B -ntp -f labs/rocksdb-shipment-checkpoint/pom.xml clean test`，对照原子批次与两次单独写入。 |
 | 仓库怎样找到两跳内启用的有向配送线路 | [TinkerGraph + Gremlin](labs/tinkergraph-warehouse-lanes/README.md)，运行 `./mvnw -B -ntp -f labs/tinkergraph-warehouse-lanes/pom.xml clean test`，核对直达、中转和禁止路径。 |
