@@ -1369,3 +1369,9 @@ Go net/http 按文件版本续传仓库报表
 已有 S3 分段上传与 HTTP ETag 缓存示例，缺少下载一半遇到连接中断或报表重算的处理。用 Go ServeContent、Range 和 If-Range 验证。
 
 Go 1.24.2 本地 HTTP 服务实跑。保存 29 字节后同版返回 206，下载 26 字节后与原文件逐字节相同。旧 ETag 对新版返回 200 与完整 71 字节，偏移超限返回 416，错误 206 起点被客户端拒绝。独立检出复跑和 go vet 通过，测试临时文件已清。 [运行教程](../labs/go-http-range-report-download/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f916b7c9235326037e6d4cf74dbaa40f25fc3139)
+
+Failsafe 区分承运商询价的总超时和单次超时
+
+已有重试配合熔断及隔离实验，缺少策略顺序如何决定总调用超时与单次尝试超时的对照。用 Failsafe 和可中断的只读询价夹具实测。
+
+JDK 17 和 Failsafe 3.3.2 实跑两项。400 毫秒 Timeout 在外层时中断一次只尝试一次后失败；Timeout 在内层时同样中断一次，等待 700 毫秒后第二次返回 860 分。独立检出两项测试通过，构建和隔离依赖已清。 [运行教程](../labs/failsafe-carrier-time-budget/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dfcee040ceca0776467c211bc5b5ac3dad3f2214)
