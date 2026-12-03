@@ -1273,3 +1273,9 @@ HikariCP 归还连接时回滚未提交发货记录
 已有连接池满载和指标监测，缺少真实 JDBC 归还连接时未提交 SQL 与状态恢复的实测。用 H2 单槽池跟踪同一会话，比较显式提交的结果。
 
 JDK 17、HikariCP 7.1.0 与 H2 2.5.252 同一会话三次借用。未提交 1250 分归还后 0 行，autoCommit 恢复 true；同一单号显式提交 1600 分可见，重复插入返回 23505 原记录保留。提前提交或去掉应有提交的反例均被断言捕获。独立复跑通过，构建目录已清。 [运行教程](../labs/hikaricp-transaction-cleanup/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0ea5e5709f777b2ce8a323601b43525cdde8b126)
+
+Apache Avro decimal 精确传递发货费用
+
+已有 Avro 与 Apicurio 的兼容性验证，缺少 Java 生产及消费侧直接处理精确金额和编码限制的演示。选费用与冲减事件的 decimal 逻辑类型。
+
+JDK 17 和 Apache Avro 1.12.2 真实二进制往返。精度 8、小数 2 时 138.40、-12.30、0.00 保留精确值；49.999 和 1000000.00 在写入抛 AvroTypeException。两次各 2 项通过，临时 Maven 依赖和构建产物已清。 [运行教程](../labs/avro-shipment-fee-decimal/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/05522fd90152db277fd635b84f7061b505f77d08)
