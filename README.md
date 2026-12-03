@@ -59,6 +59,7 @@
 | 订单列表翻页时有新订单插入，怎样避免重复读取 | [jOOQ + H2 游标分页](labs/jooq-seek-pagination/README.md)，准备 JDK 21 后运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，对照偏移分页和双字段游标。 |
 | 多个发货 Worker 怎样从同一张表领取任务 | [MySQL + JDBC 跳过锁定任务](labs/mysql-skip-locked/README.md)，运行 `sh labs/mysql-skip-locked/verify.sh` 核对并行领取和回滚后的接手。 |
 | 按门店和日期查发货流水时怎样验证索引有效 | [MySQL 复合索引与执行计划](labs/mysql-shipment-index/README.md)，准备 Docker 和 Python 3，运行 `python3 labs/mysql-shipment-index/verify.py`，核对实际扫描行数和查询结果。 |
+| 订单分表后怎样知道查询会访问几张表 | [ShardingSphere-JDBC + MySQL](labs/shardingsphere-mysql-orders/README.md)，准备 JDK 17、Python 和 Docker，运行 `python3 labs/shardingsphere-mysql-orders/verify.py`。 |
 | CSV 导入接口临时失败时怎样重投和归档 | [Camel File + HTTP](labs/camel-file-http-import/README.md)，运行 `./mvnw -B -f labs/camel-file-http-import/pom.xml clean verify` 验证重投及成功后的文件移动。 |
 | 怎样把完整的对账 CSV 交给合作方读取 | [Apache MINA SSHD + SFTP](labs/sftp-staged-upload/README.md)，运行 `./mvnw -B -ntp -f labs/sftp-staged-upload/pom.xml test` 核对主机密钥、临时文件和最终内容。 |
 | 两个请求同时购买最后一件商品怎样防止超卖 | [MyBatis + H2 条件更新](labs/mybatis-stock-update/README.md)，运行 `./mvnw -B -f labs/mybatis-stock-update/pom.xml clean verify` 核对成功次数和最终余量。 |
@@ -262,7 +263,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
 | 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
 | 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、ElasticJob、DolphinScheduler |
-| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、H2、SQLite、MySQL InnoDB、PostgreSQL |
+| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、ShardingSphere-JDBC、H2、SQLite、MySQL InnoDB、PostgreSQL |
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、Kafka Connect、Apicurio Registry |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
 | 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Spring Cloud Gateway |

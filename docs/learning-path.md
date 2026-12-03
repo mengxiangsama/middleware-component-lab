@@ -94,6 +94,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 门店按日期查发货流水变慢时，运行 [MySQL 复合索引与执行计划](../labs/mysql-shipment-index/README.md)，比较索引前后访问节点的实际行数，确认查询结果一致。
 
+订单按 ID 分表时，运行 [ShardingSphere-JDBC + MySQL](../labs/shardingsphere-mysql-orders/README.md)，对照分片中的实际数据与查询日志，检查只按状态筛选会访问哪些分表。
+
 发货工作者需要在待办提交后尽快开始处理时，运行 [PostgreSQL LISTEN/NOTIFY + JDBC](../labs/postgres-listen-notify/README.md)，核对通知时机以及工作者启动后如何补扫待办。
 
 工作流调用的外部接口可能写入成功、响应却失败时，运行 [Temporal + Go](../labs/temporal-activity-retry/README.md)，同时核对 Activity 尝试次数与实际写入数。
