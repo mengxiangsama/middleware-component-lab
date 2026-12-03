@@ -1171,3 +1171,9 @@ Prometheus Pushgateway 暴露短命仓库对账结果
 已有 Prometheus 应用抓取、Blackbox 外部探测和告警规则。补上退出很快的服务级批任务推送结果，并实测稳定分组的更新和下线清理。
 
 用官方 Pushgateway 1.11.4 macOS arm64 实跑两仓分组。上海 PUT 使未匹配数 3→1，移除未随本次推送的耗时值，北京仍 7 和 0.75 秒。DELETE 上海返回 202，轮询 /metrics 到只剩北京。独立复跑通过；已按 SHA 清理下载归档、二进制和实验进程。 [运行教程](../labs/prometheus-pushgateway-warehouse-batch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1cb46d5e9d5cb646593ea96c4a25e672d46c8f9c)
+
+Maven Enforcer 构建前拦截依赖版本冲突
+
+已有运行前的 Kubernetes 和数据契约校验，缺少 Java 构建验证阶段检查直接与传递依赖收敛的实例。用实际 Commons Text 的传递路径演示。
+
+JDK 17、Maven Wrapper 3.9.11、Enforcer 3.7.0 实跑。Commons Text 1.15.0 与直接依赖都选 Lang 3.20.0 时通过。将直接版本改为 3.12.0 后 `validate` 返回非零并报告两条路径。独立干净检出两种情况一致，未打包 JAR，隔离 Maven 依赖已清。 [运行教程](../labs/maven-enforcer-dependency-convergence/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/566b923bd1d2a10a79de7c05e615679ed7155304)
