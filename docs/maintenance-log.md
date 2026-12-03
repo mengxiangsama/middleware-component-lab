@@ -835,3 +835,9 @@ JDK Flight Recorder 录制发货确认锁竞争
 现有可观测性分册有 HTTP 指标、日志上下文和分布式 Trace，缺少从 JVM 事件定位同步锁等待的实测。本轮收录 JFR `jdk.JavaMonitorEnter` 和命令行复读。[OpenJDK 事件定义](https://github.com/openjdk/jdk/blob/master/src/hotspot/share/jfr/metadata/metadata.xml)
 
 Corretto 21.0.5 两次录制读到约 127–128 ms 的真实锁等待。监视器 ShipmentDesk、等待 shipment-confirm、上一持有者 shipment-import，方法 confirmShipment 均匹配；JDK CLI 复读一致。将阈值改为 2 秒后预期未录到目标事件。临时 JFR 文件已删除，未打包 JAR。 [运行教程](../labs/jfr-shipment-lock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0662d3ca5bf8ddc5f100142dd7ec667b692269ab)
+
+Traefik + HTTP 发货与退货路径分流
+
+Envoy 已覆盖加权灰度，HAProxy 已覆盖按商户限制请求。本轮收录 Traefik file provider，把路径段匹配与 StripPrefix 在真实 HTTP 转发中联调。[Traefik StripPrefix](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/stripprefix/)
+
+Traefik 3.8.0 ARM64、Python 3.13.7 三次真实转发通过。发货两个请求、退货一个请求分别进入各自后端，查询保留且请求头记录原前缀。两个相似名称路径及未知路径均为 404，上游计数不增加。临时监听、下载归档和原生二进制已清理，未打包 JAR。 [运行教程](../labs/traefik-shipment-route/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5d4f89dcda6c3c2c2c56576cc03d4feeb3f9d60f)
