@@ -613,3 +613,9 @@ macOS ARM64、Docker Engine 27.3.1、Cassandra 5.0.9 与镜像内置驱动 3.29.
 检查已有 Actuator 启动探针、发布分册和 NGINX 长连接实验。缺少 Spring Boot 实例先拒收流量，再关闭 Tomcat 时仍能完成旧 HTTP 请求的端到端验证。[Spring Boot 优雅停机](https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html) · [Actuator 探针](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes)
 
 macOS ARM64、JDK 17.0.16 与 Spring Boot 4.2.0，独立两次实测通过。就绪由 HTTP 200 变为 503，存活仍为 200。关闭上下文后新回环 TCP 被拒绝，旧查询放行后返回 HTTP 200 与 shipment-101:READY。临时设为 immediate 时关闭先结束，验证器检出没有等待旧请求。范围为应用上下文关闭和本机探针，临时构建已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/spring-boot-shipment-drain/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0d57aa73511269285fc99a9ecb22e5c90b618a48)
+
+## 2026-12-03 · RabbitMQ 限制慢发货 Worker 持有的未确认任务
+
+检查发布确认、vhost 分权和发货 Worker 示例。现有实验覆盖是否入队与访问权限，快慢任务共用队列时还需核对每个消费者的未确认额度。本轮采用手动确认和预取 1。[RabbitMQ 消费者预取](https://www.rabbitmq.com/docs/consumer-prefetch)
+
+JDK 17.0.16、RabbitMQ Java Client 5.38.0、RabbitMQ 4.4.1 与 Docker Engine 27.3.1 初测、两次干净检出与独立复跑通过。慢 Worker 保留一条未确认时，Broker 待投递与未确认分别为 3 和 1。快 Worker 完成另三条后为 0 和 1；慢 Worker 确认后两者归零，再接收并确认下一个任务。已清理本轮容器、镜像和构建目录，JAR 产物为 0。 [运行教程](../labs/rabbitmq-worker-prefetch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01258b13ce7b4e287f29fd410b6a0d9742268dba)
