@@ -619,3 +619,9 @@ macOS ARM64、JDK 17.0.16 与 Spring Boot 4.2.0，独立两次实测通过。就
 检查发布确认、vhost 分权和发货 Worker 示例。现有实验覆盖是否入队与访问权限，快慢任务共用队列时还需核对每个消费者的未确认额度。本轮采用手动确认和预取 1。[RabbitMQ 消费者预取](https://www.rabbitmq.com/docs/consumer-prefetch)
 
 JDK 17.0.16、RabbitMQ Java Client 5.38.0、RabbitMQ 4.4.1 与 Docker Engine 27.3.1 初测、两次干净检出与独立复跑通过。慢 Worker 保留一条未确认时，Broker 待投递与未确认分别为 3 和 1。快 Worker 完成另三条后为 0 和 1；慢 Worker 确认后两者归零，再接收并确认下一个任务。已清理本轮容器、镜像和构建目录，JAR 产物为 0。 [运行教程](../labs/rabbitmq-worker-prefetch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01258b13ce7b4e287f29fd410b6a0d9742268dba)
+
+## 2026-12-03 · Iceberg 保留发货结账前后的金额快照
+
+检查 Parquet 扫描、更正对账和数据同步示例。缺少在接收迟到记录后按原数据版本复算报表的功能。本轮用 Iceberg 快照、PyIceberg、SQLite catalog 和 PyArrow 验证本地提交及历史读取。[Iceberg 表规范](https://iceberg.apache.org/spec/) · [PyIceberg API](https://py.iceberg.apache.org/api/)
+
+macOS ARM64、Python 3.13.7、PyIceberg 0.12.0、PyArrow 26.0.1、SQLAlchemy 2.1.9、SQLite 3.50.4 两次实际验收和独立复跑均通过。结账快照 2 条事件为 200 元。迟到订单新增 45 元且已有订单调减 12 元，当前快照 4 条事件为 233 元。两份均重新打开 SQLite catalog 后从真实本地 Parquet 读出，结账标签仍指向第一份。原生依赖下载包、虚拟环境与临时数据已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/iceberg-shipment-snapshots/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3ee36067860d995c97296455c3ba2a811c54d5d)
