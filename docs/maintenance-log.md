@@ -1021,3 +1021,9 @@ OkHttp + HTTP ETag 重新验证商品价
 已有 Spring 声明式出站调用、回源合并和应用内缓存。补上 OkHttp 按 HTTP 规则管理磁盘响应并重验商品价格的接法。
 
 JDK 17、OkHttp JVM 5.5.1 用回环 HTTP 和真实磁盘缓存实测。源站依次返回 200、304、200、304，收到的标签依次为空、v1、v1、v2。两次网络 304 均由调用方读到带缓存价格的 200。改价 4900→5200 后重验使用 v2。实测 4 次网络请求、2 次缓存命中，已清理两个构建目录和隔离依赖。 [运行教程](../labs/okhttp-product-cache-revalidation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f1371ae5e184e0b09f65601d98019468367faea)
+
+jsoup 导入供应商商品目录
+
+现有文件导入示例包含 CSV 和 JSON 结构校验，供应商只提供 HTML 目录时还没有接入实例。选择按商品区域抽取结构化数据、保留说明中约定格式的用法。
+
+用 JDK 17 和 jsoup 1.24.1 从本地样例抽取 CRATE-42 与 PAD-08 两件商品，价格分别为 29.90 和 8.05，排除侧栏。说明保留 p、strong、em、a 及允许的 HTTPS 链接，移除无关标签和属性。相对地址转换为供应商绝对 HTTPS 地址。独立复跑 2 项通过，构建目录已清理。 [运行教程](../labs/jsoup-supplier-catalog/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c46cb36284eef15b511c1aea17051be8036343b)
