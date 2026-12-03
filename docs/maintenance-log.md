@@ -1303,3 +1303,9 @@ gRPC Reflection + grpcurl 检查本地发货查询
 已有 gRPC 健康检查、截止时间、恢复和流控，仍缺少依据服务反射在无本地 proto 时完成开发环境接口检查的示例。
 
 JDK 17、gRPC Java 1.86.0、Protobuf 4.33.0 和校验过的 grpcurl 1.9.4。实际回环 HTTP/2 服务从空目录支持 list、describe 并读出 SHP-42 READY；关闭反射时 grpcurl list 失败，已有类型的 Java 客户端仍读到 READY。独立两项通过，停止监听并清理生成代码、原生二进制、归档和 Maven 依赖。 [运行教程](../labs/grpc-shipment-reflection/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45281afca82aa5454329cdbc1a220f5797f0e648)
+
+Drizzle ORM 与 SQLite 库存预留和审计
+
+已有 Java DAO 事务与 SQLite 查询教程，缺少 Node.js 的 TypeScript schema、原子库存扣减与审计共同提交的应用。
+
+Node.js 22.16.0、Drizzle 0.45.4、better-sqlite3 13.2.0 与 SQLite 3.54.1。实际预留 3 件使 10→7 并新增一条审计；同审计 ID 失败先回滚扣减，库存不足也维持 7 和一条审计。独立锁定依赖安装、类型检查和复跑通过，原生 Node 驱动、依赖、缓存和临时库均已清。 [运行教程](../labs/drizzle-sqlite-inventory-audit/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/09e6bbd2ccf68177da24e78c2a0bd7289ed2f162)
