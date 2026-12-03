@@ -847,3 +847,9 @@ Awaitility + JUnit 等待异步面单及提前失败
 现有 Quartz 和缓存测试中有条件等待，缺少明确演示成功状态、测试总时间上限和失败终态的教程。本轮收录 Awaitility，连接独立消费线程与只读状态查询。[Awaitility 提前失败](https://github.com/awaitility/awaitility/wiki/Usage#fail-fast-conditions)
 
 JDK 17、Awaitility 4.4.0 三次实测，每次两项通过。正常分支观测 PENDING 到 LABEL_READY，并取到 LBL-101。拒绝分支抛出含业务原因的 TerminalFailureException，检测拒绝后就绪检查增量为 0。线程与 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/awaitility-shipment-eventually/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1bca90b88c255ed9c3d212073720b5e02fcdac1c)
+
+Apache Commons CSV + Commons IO 导入发货费用文件
+
+Spring Batch 教程覆盖分批写入与续跑，缺少真实 CSV 的 BOM、引号、换行、表头和金额解析实测。本轮收录 Commons CSV 与 Commons IO。[Apache Commons CSV](https://commons.apache.org/proper/commons-csv/)
+
+JDK 17、Commons CSV 1.14.1、Commons IO 2.22.0 多次实测，各三项通过。带 BOM、乱序表头和跨行备注的文件读取两条，费用 0.10 加 0.20 得 0.30。重复或缺少 fee_cny 的文件在处理坏金额前被拒。保留 BOM 的对照找不到首列。已清理构建输出及专用 Maven 缓存，未打包 JAR。 [运行教程](../labs/commons-csv-shipment-import/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d811efe09a97ba62cfd74a8b9c2e81ddc67ab374)
