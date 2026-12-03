@@ -180,6 +180,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 发货流程需要等待外部审批时，运行 [Temporal + Java Signal](../labs/temporal-shipment-approval-signal/README.md)，用 Query 检查其他单号的 Signal 是否让流程继续等待。
 
+运营需要配置快送资格条件时，运行 [CEL Java 履约规则](../labs/cel-java-shipment-routing/README.md)，观察同一编译结果对不同订单的判断，以及无效配置何时被拦住。
+
 发货和自提需要共用校验、分别推进业务动作时，运行 [LiteFlow + Java](../labs/liteflow-shipment-routing/README.md)，核对快递、自提和拒绝的实际规则轨迹。
 
 选一个按业务日期执行的测试对账任务，先让其中一批失败，再用相同业务日期补跑。核对失败批次能恢复、已完成批次的业务结果只生效一次，并保留任务参数、批次范围和执行日志。
