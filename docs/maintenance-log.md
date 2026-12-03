@@ -424,3 +424,9 @@ JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问�
 - **会话自然过期**。另用原配置登录 A，在 B 确认会话可用后停止请求。Redis 会话键约在 300.3 秒空闲后过期，原 Cookie 随后在 A、B 均收到 HTTP 401。
 - **RabbitMQ**。同一个 Broker 持续 361.8 秒，按 45 秒间隔用新客户端完成 9 轮。36 次被拒的资源操作均返回 403，9 条合法订单消息正常发布并确认。随后另建库存 vhost，两个发货账号都收到 Connection 级的 530。扩展后的两项 JUnit 用例通过。[vhost 验证提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4367f266c139b302bb3c0e2e327e116390eb44d)
 - **CI**。`ed03fed` 首次遇到 Maven Wrapper 下载 Maven 3.9.11 失败。同一提交重跑失败任务后通过。[GitHub Actions](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/47019060438)
+
+## 2026-12-03 · Spring Framework 限制承运商报价并发
+
+从 `630199d` 检查首页、服务治理分册和近期提交。Bucket4j 已验证门店额度，Resilience4j 已验证下游重试和熔断，Spring 原生的代理方法并发限制还缺实测。本轮选 `@ConcurrencyLimit` 的快速拒绝策略，用真实 HTTP 请求验证到达供应商的数量。[Spring Resilience](https://docs.spring.io/spring-framework/reference/core/resilience.html) · [7.1.0](https://github.com/spring-projects/spring-framework/releases/tag/v7.1.0)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、Spring Framework 7.1.0 上运行 `./mvnw -B -ntp -f labs/spring-concurrency-limit/pom.xml clean test`。两个请求在本机 HTTP 服务端保持在途，第三次调用立即抛出 `InvocationRejectedException`，供应商计数仍为 2。放行后两个旧报价均正常返回，随后新的报价也成功，总请求数为 3。范围为单个 Spring Bean 的代理调用与实际下游 HTTP。首页、组件目录、服务治理分册和学习路线均有入口。[运行教程](../labs/spring-concurrency-limit/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9df7c0e1efe7b56f0a098171817d7d0f92864f38)
