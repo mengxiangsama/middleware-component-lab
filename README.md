@@ -35,6 +35,7 @@
 | 同机发货信号消费跟不上时怎样暂停并恢复发布 | [Aeron + Java IPC 背压](labs/aeron-ipc-back-pressure/README.md)，运行 `./mvnw -B -ntp -f labs/aeron-ipc-back-pressure/pom.xml clean test`，核对受拒记录和恢复后的顺序。 |
 | gRPC 进程已启动时怎样判断能否接库存流量 | [gRPC Java + grpc_health_probe](labs/grpc-health-probe/README.md)，用标准 Health RPC 核对就绪、存活和恢复。 |
 | 订单 API 改了字段结构，怎样让新旧客户端共用一个地址 | [Spring MVC + Spring Boot 4 API 版本](labs/spring-mvc-api-version/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，核对旧默认版本、新版本和无效版本。 |
+| 修改运单地址时怎样只更新允许的字段 | [MapStruct + Java 运单 PATCH](labs/mapstruct-shipment-patch/README.md)，运行 `./mvnw -B -ntp -f labs/mapstruct-shipment-patch/pom.xml clean test`，核对生成的 Mapper 和字段更新结果。 |
 | Java 服务怎样用声明式接口查询承运商轨迹 | [Spring HTTP Service Client + Jackson](labs/spring-http-service-client-shipment/README.md)，运行 `./mvnw -B -ntp -f labs/spring-http-service-client-shipment/pom.xml clean test`，检查实际请求和 HTTP 错误。 |
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | gRPC 后端重启时怎样让读请求等连接恢复 | [gRPC Java Wait-for-Ready](labs/grpc-wait-for-ready/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-wait-for-ready/pom.xml clean test` 核对快速失败、恢复与截止时间。 |
@@ -316,7 +317,7 @@ curl -i http://localhost:8088/actuator/prometheus
 
 | 想查什么 | 分册与常见组件 |
 | --- | --- |
-| 单体应用的模块边界与事件投递 | [应用模块化](docs/components/application-modularity.md) · Spring Modulith |
+| 应用模块、事件投递与对象映射 | [应用模块化](docs/components/application-modularity.md) · Spring Modulith、MapStruct |
 | 长连接、服务调用和进程间传输 | [网络编程](docs/components/network-programming.md) · Netty、gRPC、Aeron、Protocol Buffers |
 | 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
 | 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、Memcached、ClickHouse |

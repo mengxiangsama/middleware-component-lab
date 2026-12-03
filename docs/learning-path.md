@@ -200,6 +200,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
 
+Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
+
 Java 服务需要调用承运商HTTP接口时，运行 [Spring HTTP Service Client](../labs/spring-http-service-client-shipment/README.md)，对照实际请求、正常 JSON 结果和错误映射。
 
 GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../labs/spring-graphql-batch-orders/README.md)，对照请求的字段、返回的数据和真实数据库查询次数。

@@ -1,5 +1,9 @@
 # 应用模块化
 
+## MapStruct
+
+客服仅修改运单地址或电话时，可以让 MapStruct 在编译期生成字段更新代码。用 `@MappingTarget` 接收已加载运单，显式列出允许更新的字段，并用 null 忽略策略保留未提供的字段。运行 [MapStruct + Java 运单 PATCH](../../labs/mapstruct-shipment-patch/README.md)，核对生成类和地址、电话、编号、仓库、状态的更新结果。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)
+
 ## Spring Modulith
 
 Spring Modulith 以 Java 库形式运行在 Spring Boot 应用内。仓库的[实验 POM](../../labs/spring-modulith/pom.xml)固定 Spring Modulith 1.4.14 和 Spring Boot 3.5.16，使用 JDBC starter 和 Boot 管理的 H2 2.3.232。框架没有独立服务端或客户端，也不需要容器镜像。结构校验只分析编译后的类，订单积分的投递实验使用内嵌 H2。 [兼容矩阵](https://docs.spring.io/spring-modulith/reference/1.4/appendix.html) · [1.4.14 发布记录](https://github.com/spring-projects/spring-modulith/releases/tag/1.4.14)
