@@ -823,3 +823,9 @@ Cosign + SHA-256 签名并校验发布清单
 制品分册已有构建及 SBOM，缺少可离线实测的发布文件签名校验。本轮用临时自管密钥签名合成发布清单，在独立公钥下验证文件与发布清单。[Cosign 文件签名](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/)
 
 Cosign 3.1.6 原生二进制在网络禁用环境三次验证。原始清单验签通过且文件摘要一致，单独修改文件触发摘要不匹配，再改清单返回 invalid signature，退出码 1。测试密钥、清单、签名包及下载二进制已清理，未打包 JAR。 [运行教程](../labs/cosign-release-manifest/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/911657ab7ae6badeed29a188ebfd911d38c20c04)
+
+Apache Tika + Java 校验发货凭证格式
+
+SeaweedFS 已覆盖直传和分段上传，仓库缺少在应用保存附件前识别实际内容并保持原输入流可读的例子。本轮收录 Tika Core，不需外部存储服务。[Tika Java API](https://tika.apache.org/4.2.x/using-tika/java-api/index.html)
+
+JDK 17、Tika 4.2.0 至少三轮实测，三项用例均通过。PNG 正常，HTML 取名 .png 仍识别为 text/html 并拒绝，PNG 用 .txt 也被后缀规则拒绝。探测后完整读到原字节，并由调用方关闭源流。已清理生成类及本轮专用 Maven 缓存，未打包 JAR。 [运行教程](../labs/tika-upload-content-type/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cda546f193efcb260482c02f41d2d30c227f0067)
