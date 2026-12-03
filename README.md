@@ -63,6 +63,7 @@
 | 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，安装教程中的 chDB 后运行 `python labs/clickhouse-versioned-shipments/verify.py` 对照明细与最新金额。 |
 | 商品详情怎样找同门店同仓的在售相似商品 | [PostgreSQL + pgvector](labs/pgvector-product-search/README.md)，运行 `sh labs/pgvector-product-search/verify.sh` 核对筛选范围、余弦距离和排序。 |
 | 支付看板怎样增量汇总并跨批去重 | [ClickHouse + chDB](labs/clickhouse-payment-rollup/README.md)，用 Python 核对北京时间分日、回填和买家去重。 |
+| 优惠券发给谁，怎样合并候选并排除退款和测试账号 | [RoaringBitmap + Java 发券人群](labs/roaring-bitmap-coupon-audience/README.md)，运行 `./mvnw -B -ntp -f labs/roaring-bitmap-coupon-audience/pom.xml clean test` 核对交集、剔除和名单恢复。 |
 | 发货金额补录后怎样复算结账时的旧报表 | [Iceberg + PyIceberg + Parquet](labs/iceberg-shipment-snapshots/README.md)，安装实验依赖后运行 `python labs/iceberg-shipment-snapshots/verify.py` 比较快照金额。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |

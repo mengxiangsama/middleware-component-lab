@@ -56,6 +56,7 @@
 | [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md)。 |
 | [Go singleflight](search-cache.md#go-singleflight) | 合并同键的在途调用。**联调实测** · [搭配 Go HTTP 客户端合并热点商品回源](../../labs/go-singleflight-price/README.md)。 |
 | [pgvector](search-cache.md#pgvector) | PostgreSQL 向量字段、距离函数及索引。**联调实测** · [按门店与仓库过滤后推荐相似商品](../../labs/pgvector-product-search/README.md)。 |
+| [RoaringBitmap](search-cache.md#roaringbitmap) | Java 压缩整数集合、交并差和序列化。**本机实测** · [合并优惠券发放名单](../../labs/roaring-bitmap-coupon-audience/README.md)。 |
 | [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md) · [按版本对账发货金额](../../labs/clickhouse-versioned-shipments/README.md)。 |
 | [DuckDB](search-cache.md#duckdb) | 嵌入式分析 SQL、CSV 与 Parquet 查询。**联调实测** · [按 Parquet 日期分区核对订单](../../labs/duckdb-parquet-report/README.md) · [合并改版前后的订单结构](../../labs/duckdb-parquet-schema/README.md)。 |
 

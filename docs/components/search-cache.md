@@ -1277,6 +1277,10 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 同一 Go 进程里多个请求同时遇到商品缓存未命中时，可以用 `singleflight.Group` 按商品键合并在途查询。用 `DoChan` 等待共享结果，各调用方可以按自己的上下文停止等待，共享 HTTP 查询使用独立的超时。运行 [Go singleflight + HTTP 价格服务](../../labs/go-singleflight-price/README.md)，核对首个调用取消后其他请求仍收到结果，以及后续请求重新查询上游。[Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
 
+## RoaringBitmap
+
+优惠券活动需要将回访与同意名单取交集，再剔除退款、测试和人工名单时，可用 Java RoaringBitmap 保存精确的整数集合。各输入共用同一稳定编号映射。运行 [RoaringBitmap 优惠券人群实验](../../labs/roaring-bitmap-coupon-audience/README.md)，检查重复编号去重、交集和差集，最后将名单序列化再恢复。[RoaringBitmap Java](https://github.com/RoaringBitmap/RoaringBitmap)
+
 ## ClickHouse
 
 - 用于明细扫描、报表和聚合查询。连接测试实例后创建 `MergeTree` 系列表，按常用过滤条件选择 `ORDER BY` 排序键，用 `INSERT` 批量写入样本，再用 `GROUP BY` 与聚合函数校验结果。排序键允许重复值。
