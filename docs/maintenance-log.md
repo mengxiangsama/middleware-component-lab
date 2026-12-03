@@ -973,3 +973,9 @@ Fastify + JSON Schema 校验参数并约束运单响应
 TypeSpec 实验验证生成的 HTTP 契约，Spring MVC 已覆盖版本路由。本轮收录 Node.js 的 Fastify，实测运行时请求校验及按响应状态序列化字段。[Fastify 校验与序列化](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/)
 
 Node.js 24.22.3、Fastify 5.12.8 两次本地 HTTP 实测通过。合法单返回 200 和两个公开字段，格式错误返回 400 且不查询，未知合法单返回 404。去掉 200 Schema 后合成内部字段也被序列化，负对照失败。测试监听、npm 依赖与专用缓存已清理，未打包 JAR。 [运行教程](../labs/fastify-shipment-response-schema/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0ca2f02a3c5e0c876eb6e2064a264e1deefc0ce6)
+
+Helidon SE + Java 21 实测 HTTP 虚拟线程处理器
+
+Undertow 已演示 XNIO Worker 移交，现有代码缺少 Java 21 虚拟线程 WebServer 的真实请求验证。本轮收录 Helidon SE，检测进程内处理线程及两个请求的顺序。[Helidon WebServer](https://helidon.io/docs/v4/se/webserver/webserver)
+
+JDK 21、Helidon 4.5.7 三次真实 HTTP 验证。承运商调用等待时状态请求返回 READY，释放后承运商返回 carrier-confirmed，两次均为 200，实际线程标志为虚拟。提前放行的反例触发顺序断言。回环监听、构建输出及专用 Maven 缓存已清理，未打包 JAR。 [运行教程](../labs/helidon-virtual-shipment-requests/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25ef61243e996295acd13d60ad1f4ccbb54a1f53)
