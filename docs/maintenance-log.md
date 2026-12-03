@@ -520,3 +520,9 @@ chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把
 检查 Kafka 续读、共享消费组和 Artemis 死信实验。原有 Kafka 示例关注进度与逐条确认，缺少 Spring Kafka 的阻塞重试、DLT 原始位点和同分区继续处理过程。[Spring Kafka 错误处理](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html) · [Kafka 4.4.0](https://github.com/apache/kafka/releases/tag/4.4.0)
 
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Python 3.13.7、Docker Engine 27.3.1、Spring Kafka 4.2.0 与固定摘要的 Kafka 4.4.0 上运行 `python3 -B -u labs/spring-kafka-shipment-dlt/verify.py`，初测及独立复跑通过。监听器先执行三次 shipment-101，再处理同一分区 offset 1 的 shipment-102。实际死信只有一条，保留原键与 carrier=UNKNOWN，原主题 shipment-events、分区 0、位点 0 均匹配。首页、目录、消息分册和学习路线已更新。 [运行教程](../labs/spring-kafka-shipment-dlt/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d58d8c2af99df456d3af55c14fc2f550e95dbc37)
+
+## 2026-12-03 · Spring Kafka 死信恢复后核对重启位点
+
+在原来的真实 Kafka 死信实验补消费组提交和重启验证，确认失败记录隔离后后续进度已经由 broker 持久化。[Kafka 消费者提交](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html)
+
+相同 Kafka 4.4.0 与 Spring Kafka 4.2.0 环境再次通过。Kafka Admin 查询得到 shipping-worker 的下一位点为 2。关闭原容器，追加 shipment-103 后启动独立的同组容器，只收到位点 2 的这条新记录。DLT 仍只有一条原失败记录，原 topic、partition 和 offset 的断言均通过。 [运行教程](../labs/spring-kafka-shipment-dlt/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/80ec8f2c9233dbf5ae96e6a4d9edf31fe08eb4ca)
