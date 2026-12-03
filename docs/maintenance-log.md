@@ -484,3 +484,9 @@ macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版�
 复查运费补写的真实关系数据。在相同的触发器与同一唯一键冲突下增加签收单子表，用 `ON DELETE CASCADE` 核对两种写入是否会影响原主键引用。[MySQL 外键动作](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html)
 
 固定摘要的 MySQL 8.4.13 实测通过。两笔各有一张签收单。`REPLACE` 触发父行删除，按原主键查询确认签收单被级联删除。按列更新保留原主键和 `receipt-upsert-101`，金额与审计结果仍正确。首页、目录、分册和学习路线已补入口说明。 [运行教程](../labs/mysql-callback-upsert/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83a0ca135b0bad64a501782774ef54472f02ed73)
+
+## 2026-12-03 · VictoriaMetrics 对多实例发货计数去重置后汇总
+
+检查首页、Prometheus 探针和告警规则、Micrometer 耗时示例。现有验证关注抓取和告警，缺少多实例计数器重置时的看板聚合。本轮收录 VictoriaMetrics，比较先按实例计算与先求和，并核对预发标签过滤。[单节点接入](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/) · [MetricsQL increase](https://docs.victoriametrics.com/victoriametrics/metricsql/#increase)
+
+在 macOS 26.5 ARM64、Python 3.13.7 与校验过的官方 VictoriaMetrics v1.157.0 上，通过本地写入和查询 API 导入并核对 3 条序列的 12 条固定样本。生产实例 A 重置一次，生产总量 80，其中东仓 20、西仓 60。直接期末减期初为 -30，先求和再算增量为 57，漏掉生产环境筛选为 230。初测与干净检出复跑通过。首页、目录、分册和学习路线已更新。 [运行教程](../labs/victoriametrics-shipment-counter/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a285c563728b41c3a8237e9808dd90248e95e74e)
