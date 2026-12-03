@@ -244,6 +244,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 单机发货服务要演练数据库恢复时，运行 [Litestream + SQLite](../labs/litestream-sqlite-restore/README.md)，分两次复制，移开原库后核对最近已同步的订单状态。
 
+Python 发货服务要检测缓存的库存对象是否过期时，运行 [SQLAlchemy version_id_col](../labs/sqlalchemy-stock-version/README.md)，核对读到旧值、拒绝旧提交和重新读取后的更新。
+
 Node.js 发货服务在 SQLite 中预留库存时，运行 [Drizzle ORM 库存和审计](../labs/drizzle-sqlite-inventory-audit/README.md)，核对扣减、避免超卖的条件和审计冲突时的回滚结果。
 
 Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续读](../labs/bbolt-tenant-shipment-scan/README.md)，核对写入提交后原读事务和新读事务各自看见哪些记录。
