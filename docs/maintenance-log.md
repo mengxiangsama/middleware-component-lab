@@ -1501,3 +1501,9 @@ Picocli 验证发货对账命令的仓区范围
 已有 Taskfile 流水线和后台任务，缺少 Java 运维命令在生成执行计划前校验日期与互斥范围的例子。用 Picocli 参数组和退出码验证。
 
 JDK 17 与 Picocli 4.7.7 实跑五项。单仓和全仓成功输出各自计划，缺少范围、重叠范围和非法日期退出码均为 2、无计划输出，帮助返回 0。独立检出复跑通过，构建、CLI 进程和隔离缓存已清。 [运行教程](../labs/picocli-shipment-reconciliation-scope/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67f7159f416396e6d780a4e5efee608c83952f2e)
+
+Telegraf + StatsD 按仓区采集发货计数
+
+已有 Prometheus 直接抓取和日志管道，缺少仓库 Worker 已发 StatsD 指标时如何按标签采集的例子。用 Telegraf、UDP 和 Influx 行协议验证。
+
+Telegraf 1.40.4 与 Python 3.13.7 回环联调。第一批输出东仓 3、西仓 1，下一批东仓加 2 后文件输出东仓 5、西仓仍为 1。干净目录连续复跑三次通过，实际 CLI、官方归档与临时指标已清。 [运行教程](../labs/telegraf-statsd-warehouse-counts/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1dfee6cc86eeb2ecefefcb803c1d5c547c9f7fcb)
