@@ -925,3 +925,9 @@ Spring Security 发货方法同时校验操作权限和仓库
 OPA 与 SpiceDB 已覆盖独立策略服务，MyBatis-Plus 数据权限覆盖读查询。本轮补 Spring 服务方法的代理授权，联合角色权限和仓库归属后再执行写入。[Spring Security 方法授权](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html)
 
 JDK 17、Spring Security 7.2.0、Spring Framework 7.1.0 三次实测，各四项通过。真实代理允许东仓操作员发送东仓运单，同仓仅查看、跨仓和无认证上下文均拒绝且订单状态未改。测试服务和 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/spring-security-warehouse-method/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/15c1f6ea7e8f77408fbb00834a10048792db133f)
+
+Apache Calcite + Java 自定义发货表过滤下推
+
+jOOQ 展示构造关系库 SQL，DuckDB 与 QuestDB 使用内建表。本轮收录 Calcite FilterableTable，把自定义数据源支持的过滤和交还给引擎的条件用实际 JDBC 核对。[Calcite FilterableTable](https://calcite.apache.org/javadocAggregate/org/apache/calcite/schema/FilterableTable.html)
+
+JDK 17、Calcite 1.42.0 三次实测，各三项通过。单仓库等值完整下推；混合 AND 时先筛出东仓三行，完整 AND 由 Calcite 计算后返回两行。错误移除整个 AND 会多返回 SHP-101，负对照失败。临时 Maven 依赖和构建目录已清理，未打包 JAR。 [运行教程](../labs/calcite-shipment-filter-pushdown/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7e4912d2300704580e47c014ee3f6c16770e13e6)
