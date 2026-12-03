@@ -185,6 +185,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 彼此独立的发货任务可以用 `KafkaShareConsumer` 配合 Share Group。多个成员从同一分区领取不同记录，并各自提交 `ACCEPT`。处理暂时失败时用 `RELEASE` 让该记录重新可领取。运行 [Kafka Share Group + Java](../../labs/kafka-share-group/README.md)，核对 B 在 A 占用 offset 0 时仍可处理 offset 1，以及 offset 0 释放后的第二次投递。[Kafka 4.4 Java API](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaShareConsumer.html)
 
+### Kafka 事务提交和中止后的消费可见性
+
+生产者可对 Kafka 消息开启事务并选择提交或中止。发货消费者使用 `read_committed` 时，已中止事务的数据不会交付给应用。运行 [Kafka + Java 事务可见性](../../labs/kafka-shipment-transaction-visibility/README.md)，让两种隔离级别都读到同一分区末尾，比较业务消息键和所处位点。[Kafka 消费者隔离级别](https://kafka.apache.org/44/configuration/consumer-configs/#isolation.level)
+
 ## Apache Pulsar
 
 - **适用与代价**｜适合同时需要多租户、多个独立订阅及按订阅分摊工作。以 Tenant 和 Namespace 组织 Topic 与策略，Subscription 记录独立消费进度。Broker 与 BookKeeper 分开扩容，部署和故障定位涉及更多组件。 [架构](https://pulsar.apache.org/docs/concepts-architecture-overview/) · [消息与订阅](https://pulsar.apache.org/docs/concepts-messaging/)

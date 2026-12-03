@@ -50,6 +50,8 @@ Pulsar 消费者需要隔离反复失败的事件时，运行 [Pulsar Shared 重
 
 Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka 死信实验](../labs/spring-kafka-shipment-dlt/README.md)，核对失败订单的记录、原位点及同分区下一条消息。
 
+发货生产者使用 Kafka 事务时，运行 [Kafka 提交与中止可见性](../labs/kafka-shipment-transaction-visibility/README.md)，对照两种消费隔离级别分别收到的记录。
+
 多个 Worker 需要从 Kafka 同一分区处理彼此独立的任务时，运行 [Kafka Share Group + Java](../labs/kafka-share-group/README.md)，核对两成员领取的 offset 和释放后的投递次数。
 
 消息发布方未收到确认需要重试时，运行 [NATS JetStream 发布去重](../labs/nats-jetstream-publish-dedup/README.md)，核对重复 ACK、首次保存的消息内容和窗口结束后新序号。
