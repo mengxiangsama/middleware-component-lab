@@ -256,6 +256,8 @@ HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/und
 
 Java 发货模块准备把层间约束加入测试时，运行 [ArchUnit + JUnit](../labs/archunit-shipment-layering/README.md)，检查正常查询和应用层直接调用存储实现时的断言。
 
+Java 通知服务需要从运单对象生成 HTML 邮件时，运行 [jte 发货模板](../labs/jte-shipment-email/README.md)，检查模板在构建时生成，以及运单号、包裹数和收件人的渲染。
+
 Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
 
 同一 DTO 同时用于创建和部分修改时，运行 [Hibernate Validator 运单分组](../labs/hibernate-validator-shipment-request/README.md)，核对必填规则、部分修改和嵌套地址错误路径。
