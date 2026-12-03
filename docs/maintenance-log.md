@@ -1141,3 +1141,9 @@ Apache PDFBox 读取运费发票并核对金额
 已有 Apache Tika 核对上传文件的 MIME，缺少将固定版式文本 PDF 提取为对账字段的独立示例。选 PDFBox 的页面位置排序与金额校验。
 
 JDK 17 和 PDFBox 3.0.8 实际生成并解析两份合成发票。按位置排序得到 FRT-DEMO-101、CNY、BigDecimal 138.40；两条合计字段被拒绝。关闭排序的对照因发票号无法正确提取而失败。独立两项通过，合成 PDF、字体缓存、Maven 依赖和构建输出已清。 [运行教程](../labs/pdfbox-freight-invoice/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c61cdf7b15483cc5cc31644c9c08f51729dcb993)
+
+fsnotify 热加载 Go Worker 本地配置
+
+已有 Nacos 远端配置和 Pydantic 进程启动读取，缺少 Go 进程用文件事件重读部署侧原子替换后的配置并保留有效值。
+
+Go 1.24.2、fsnotify 1.10.1 在 macOS ARM64 用真实文件事件。连续三次原子替换触发目标重读，生效批次 16→32，损坏 JSON 返回 SyntaxError 且保留 32，下一次有效替换生效为 64。独立 `go test -count=3` 与 `go vet` 通过，临时文件和隔离 Go 缓存已清。 [运行教程](../labs/fsnotify-worker-config-reload/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a83073f8f7cf5f392b9229042dc96e87ef27749a)
