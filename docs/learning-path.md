@@ -146,6 +146,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 需要给同一报价服务中的门店分配独立额度时，运行 [Bucket4j + Java HTTP](../labs/bucket4j-http-quota/README.md)，核对突发请求、429 的等待提示和令牌补发。
 
+报价接口慢时需要限制同时在途的请求数，可以运行 [Spring Framework 并发限制](../labs/spring-concurrency-limit/README.md)，比较代理前的拒绝和供应商实际收到的调用。
+
 调试承运商运单接口的重试时，运行 [WireMock + Java HttpClient](../labs/wiremock-shipment-retry/README.md)，核对请求次数、错误处理以及每次请求携带的幂等键。
 
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。

@@ -178,6 +178,7 @@
 | [ZooKeeper](service-tools.md#zookeeper) | znode、会话、版本与 Watch。**联调实测** · [搭配 Curator 监听门店配置](../../labs/curator-zookeeper-cache/README.md)。 |
 | [Apache Curator](service-tools.md#apache-curator) | ZooKeeper Java 客户端、会话管理和常用协调组件。**联调实测** · [CuratorCache 单节点快照](../../labs/curator-zookeeper-cache/README.md)。 |
 | [Resilience4j](service-tools.md#resilience4j) | Java 调用侧熔断、限流、并发隔离与异步超时。**可运行** · [按异常类型有限重试](service-tools.md#按异常类型有限重试)。**联调实测** · [搭配 Java HttpClient 保护库存查询](../../labs/resilience4j-inventory/README.md)。 |
+| [Spring Framework 并发限制](service-tools.md#spring-framework-并发限制) | 在代理方法上限制正在执行的调用数。**联调实测** · [核对拒绝与真实下游请求](../../labs/spring-concurrency-limit/README.md)。 |
 | [Toxiproxy](service-tools.md#toxiproxy) | 用 TCP 代理注入延迟等网络异常。**联调实测** · [搭配 Java HttpClient 验证超时和恢复](../../labs/toxiproxy-http-timeout/README.md)。 |
 | [WireMock](service-tools.md#wiremock) | 模拟 HTTP 依赖、按状态切换响应、核对实际请求。**联调实测** · [搭配 Java HttpClient 验证运单重试](../../labs/wiremock-shipment-retry/README.md)。 |
 | [Apache Seata](service-tools.md#apache-seata) | AT、TCC、Saga、XA 与全局事务协调。**联调实测** · [搭配 PostgreSQL 验证订单和库存两库提交与回滚](../../labs/seata-at-jdbc/README.md)。 |

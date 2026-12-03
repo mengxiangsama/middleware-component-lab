@@ -94,6 +94,10 @@ sku-featured BLOCK
 
 应用可以用 Bucket4j 为各门店维护独立的令牌桶。报价请求消耗一个令牌，桶耗尽后返回 HTTP 429。用 `tryConsumeAndReturnRemaining` 得到接受结果和等待下一令牌的时间，再换算成 `Retry-After` 秒数。运行 [Bucket4j + Java HTTP 门店限流](../../labs/bucket4j-http-quota/README.md)，对照两家门店的额度和补发边界。[Bucket4j 接入示例](https://github.com/bucket4j/bucket4j/tree/8.23.0)
 
+## Spring Framework 并发限制
+
+Spring Framework 的 `@ConcurrencyLimit` 可以限制某个受代理方法正在执行的调用。在配置类启用 `@EnableResilientMethods`，通过 Spring Bean 代理调用方法。使用 `REJECT` 策略时达到上限会立即抛出 `InvocationRejectedException`。运行 [Spring 并发限制与报价 HTTP 实验](../../labs/spring-concurrency-limit/README.md)，核对拒绝的调用没有到达供应商，以及请求结束后可再次调用。[官方配置](https://docs.spring.io/spring-framework/reference/core/resilience.html)
+
 ## Resilience4j
 
 Resilience4j 是嵌入 JVM 的调用侧库，无独立服务端或容器。仓库根 POM、Spring Modulith 实验和 Compose 均未配置 Resilience4j 运行依赖或镜像。本节选用 Resilience4j 2.3.0 和 Java 17。 [官方 2.3.0 发布记录](https://github.com/resilience4j/resilience4j/releases/tag/v2.3.0) · [2.3.0 模块与示例](https://github.com/resilience4j/resilience4j/tree/v2.3.0)
