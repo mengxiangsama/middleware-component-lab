@@ -565,3 +565,9 @@ macOS 26.5 ARM64、Docker Engine 27.3.1、摘要固定的 PostgreSQL 19.0 与 pg
 检查 MyBatis 库存条件更新和数据库分册。已有同步 SQL 的影响行数检查，响应式订单服务还需要验证在事务边界内外处理拒绝信号的实际区别。[Spring R2DBC](https://docs.spring.io/spring-framework/reference/data-access/r2dbc.html) · [TransactionalOperator](https://docs.spring.io/spring-framework/reference/data-access/transaction/programmatic.html#tx-prog-operator)
 
 OpenJDK 17.0.16、Spring Framework 7.1.0、R2DBC H2 1.1.0.RELEASE 与 H2 2.4.240，用 `./mvnw -B -ntp -f labs/spring-r2dbc-stock-transaction/pom.xml clean test` 实测及独立复跑均通过。一次成功扣减后库存从 4 到 2。库存不足时，事务外处理拒绝，刚保存的订单回滚。对照把拒绝转换放在事务内，库存仍为 2，但对照订单被提交。验证范围为单库和一种业务错误。两份临时构建目录已清理，镜像和 JAR 产物均为 0。 [运行教程](../labs/spring-r2dbc-stock-transaction/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83b3b7cf5ec03ccf5315106c6d42b71bdef012b3)
+
+## 2026-12-03 · Envoy 让发货流量按权重灰度并保留验收入口
+
+检查路由分册、Spring Cloud Gateway Header 匹配及 Caddy 主备实验。既有教程覆盖有标记的确定性路由，缺少采用权重的普通流量、精确验收覆盖以及上游实收 Header 的联调。本轮使用 Envoy 和两个 HTTP 发货上游。[Envoy 路由](https://www.envoyproxy.io/docs/envoy/v1.40.2/api-v3/config/route/v3/route_components.proto)
+
+在 macOS 26.5 ARM64、Docker Engine 27.3.1、Envoy 1.40.2、Python 3.15.2 下实测两次及独立复跑均通过。每次 16 个 QA 请求全部命中灰度，普通请求每批 800 个，分别有 176、169、155 个命中灰度。精确条件与前缀不相同的标记照常加权，无关路径得到 404。上游按实际请求 ID 核对内部标记已删除。三个容器、临时网络和本轮下载的 Envoy 与 Python 镜像已清理，JAR 产物为 0。 [运行教程](../labs/envoy-shipment-canary/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/977c3d4803ef8d27a18f49c2e7561c9d6d1ae958)
