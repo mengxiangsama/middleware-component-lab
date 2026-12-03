@@ -52,7 +52,7 @@
 | [Spring Cache](search-cache.md#spring-cache) | 用注解声明读取、写入和失效策略。**联调实测** · [搭配 Caffeine 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价)。 |
 | [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md)。 |
 | [Go singleflight](search-cache.md#go-singleflight) | 合并同键的在途调用。**联调实测** · [搭配 Go HTTP 客户端合并热点商品回源](../../labs/go-singleflight-price/README.md)。 |
-| [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md)。 |
+| [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md) · [按版本对账发货金额](../../labs/clickhouse-versioned-shipments/README.md)。 |
 | [DuckDB](search-cache.md#duckdb) | 嵌入式分析 SQL、CSV 与 Parquet 查询。**联调实测** · [按 Parquet 日期分区核对订单](../../labs/duckdb-parquet-report/README.md)。 |
 
 运行 [Redis 键过期与缓存更新](search-cache.md#键过期与缓存更新)，检查覆盖写入后的 TTL。运行 [Redis 键空间通知](search-cache.md#键空间通知与缓存过期观察)，对照按键和按事件订阅的消息内容。试跑 [Redis Streams 消费组接管](search-cache.md#streams-消费组确认与接管)，核对未确认消息的归属和投递次数。用两个 `redis-cli` 连接复现 [Redis 事务与乐观锁](search-cache.md#事务与乐观锁)的提交冲突和重试。运行 [Redis Functions 单件库存扣减](search-cache.md#redis-functions-单件库存扣减)，从独立连接调用已注册的函数并核对库存余量。

@@ -1269,6 +1269,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 - `ReplacingMergeTree` 在后台合并时按排序键处理重复记录，查询可能看到合并前的多版本数据。需要当前版本时明确查询口径及对应成本，并区分业务去重与插入批次重试去重。
 - 追加同排序键的多版本与删除标记，比较普通查询和 `FINAL` 的结果及开销。不同数据批次用样本校验插入重试和回填的结果。[排序键](https://clickhouse.com/docs/concepts/best-practices/choosing-a-primary-key) · [ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) · [去重策略](https://clickhouse.com/docs/concepts/features/operations/insert/deduplication)
 
+- **按版本对账**。运行 [ClickHouse + chDB 发货金额](../../labs/clickhouse-versioned-shipments/README.md)，重放同一更正并迟到旧版本，在后台合并前后对照 `FINAL`、明细行数和金额。
 - **增量汇总**。物化视图对新写入批次计算聚合状态，目标表用 `AggregatingMergeTree` 保存。查询用 `...Merge` 函数合并同组的状态。[ClickHouse + chDB 支付实验](../../labs/clickhouse-payment-rollup/README.md)验证旧数据回填、跨批次去重和按北京时间分日。
 
 ## DuckDB
