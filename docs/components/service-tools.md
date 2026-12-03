@@ -10,7 +10,7 @@
 
 请求标记、实例匹配和全链路验证见 [灰度路由组件](traffic-routing.md)。
 
-多个服务共用同一个 `dataId` 时，按服务划分 `Group`，各 Java 客户端只监听自己的分组。运行 [Nacos + Java 发货时限](../../labs/nacos-order-config/README.md)，核对仓库组更新时订单规则保持原值，以及订单组后续发布如何改变订单的承诺时限。
+多个服务共用同一个 `dataId` 时，按服务划分 `Group`，各 Java 客户端只监听自己的分组。运行 [Nacos + Java 接单上限](../../labs/nacos-order-config/README.md)，核对仓库组更新时订单规则保持原值，以及订单组后续发布如何改变第 136 单的接单判断。
 
 ## Consul
 

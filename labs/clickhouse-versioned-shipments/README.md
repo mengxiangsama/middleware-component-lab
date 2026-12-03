@@ -2,7 +2,7 @@
 
 ## 在项目中解决什么问题
 
-发货金额会更正，原事件还可能重投或迟到。报表按当前值汇总时，每家门店的同一发货编号应只计一次，并保留最大业务版本。ClickHouse 的 `ReplacingMergeTree` 用排序键识别同一业务记录，用版本列决定保留哪条。查询需要马上得到当前金额时，可用 `FINAL` 按引擎规则合并结果。[ReplacingMergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree)
+发货金额会更正，原事件还可能重投或迟到。报表按当前值汇总时，每家门店的同一发货编号应只计一次，并保留最大业务版本。ClickHouse 的 `ReplacingMergeTree` 用排序键识别同一业务记录，用版本列决定保留哪条。查询需要马上得到当前金额时，可用 `FINAL` 按引擎规则合并结果。[ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree)
 
 ## 怎么使用
 
@@ -19,7 +19,7 @@
    ```
 
 2. 每次更正插入一行。实验先写入门店 101 运单第 2 版和它的重投，再写入迟到的第 1 版。门店 202 使用相同运单号，按自己的业务键保留。
-3. 查询用于当前报表的记录或金额时，在表上使用 `FINAL`。在合并尚未完成的情况下，核对普通查询与当前状态查询的差异。[查询去重](https://clickhouse.com/docs/guides/replacing-merge-tree#querying-replacingmergetree-table)
+3. 查询用于当前报表的记录或金额时，在表上使用 `FINAL`。在合并尚未完成的情况下，核对普通查询与当前状态查询的差异。[查询去重](https://clickhouse.com/docs/concepts/features/operations/update/replacing-merge-tree)
 
    ```sql
    SELECT shop_id, sum(amount_cents)

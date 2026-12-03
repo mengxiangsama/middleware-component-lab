@@ -437,11 +437,11 @@ JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问�
 
 在 macOS 26.5 ARM64、Docker Engine 27.3.1 与固定摘要的 MySQL 8.4.13 上运行 `sh labs/mysql-callback-upsert/verify.sh` 两次通过。两笔运费均为 1,200 分。替换写入改了主键，人工备注回到默认值，真实触发器依次记录删除旧主键和插入新主键。按列更新保留主键和人工备注，只记录一次更新。验证范围为单个唯一键冲突与单机 InnoDB。首页、组件目录、数据库分册和学习路线已同步。[运行教程](../labs/mysql-callback-upsert/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e6bfec86c3953d14b4227b0506bbdeaadd48edb4)
 
-## 2026-12-03 · Nacos 同名发货配置按服务热更新
+## 2026-12-03 · Nacos 同名接单配置按服务热更新
 
-检查首页、服务治理分册和近期的协调配置实验。Nacos 已有灰度和实例元数据说明，缺少 Java 服务分别监听同名配置、并检查规则实际生效的例子。本轮在同一命名空间用两个分组分别管理订单与仓库的发货时限。[Nacos Java SDK](https://nacos.io/en/docs/latest/manual/user/java-sdk/usage/) · [Nacos 3.3.1](https://github.com/alibaba/nacos/releases/tag/3.3.1)
+检查首页、服务治理分册和近期的协调配置实验。Nacos 已有灰度和实例元数据说明，缺少 Java 服务分别监听同名配置、并检查规则实际生效的例子。本轮在同一命名空间用两个分组分别管理订单与仓库每分钟接单的上限。[Nacos Java SDK](https://nacos.io/en/docs/latest/manual/user/java-sdk/usage/) · [Nacos 3.3.1](https://github.com/alibaba/nacos/releases/tag/3.3.1)
 
-在 macOS 26.5 ARM64、Docker Engine 27.3.1、OpenJDK 17.0.16 上运行 `sh labs/nacos-order-config/verify.sh`。Nacos 3.3.1 服务端与同版 Java SDK 的初测和独立复跑通过。先把仓库时限从 48 改到 30 小时，订单组仍为 120 小时。再把订单时限改为 180 小时，预计 136 小时的订单从拒绝变为接受，仓库仍为 30 小时。两个独立客户端均核对读值与回调。首页、目录、服务治理分册和学习路线已更新。 [运行教程](../labs/nacos-order-config/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9599b888a63f821f8c9bbbdc9137453641fabee4)
+在 macOS 26.5 ARM64、Docker Engine 27.3.1、OpenJDK 17.0.16 上运行 `sh labs/nacos-order-config/verify.sh`。Nacos 3.3.1 服务端与同版 Java SDK 的初测和独立复跑通过。先把仓库上限从每分钟 48 单改到 30 单，订单组仍为 120 单。再把订单组上限改为每分钟 180 单，第 136 单可从拒绝变为接收，仓库仍为 30 单。两个独立客户端均核对读值与回调。首页、目录、服务治理分册和学习路线已更新。 [运行教程](../labs/nacos-order-config/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9599b888a63f821f8c9bbbdc9137453641fabee4)
 
 ## 2026-12-03 · MongoDB 恢复离线订单消费者的读位点
 
