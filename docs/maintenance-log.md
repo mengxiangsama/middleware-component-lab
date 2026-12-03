@@ -1453,3 +1453,9 @@ OpenTofu 用 moved 重命名仓库对账资源
 已有部署清单和发布校验，缺少基础设施重构时配置地址变动与资源状态的关系。用本地内置资源对照计划，再验证无新增删除的迁移。
 
 OpenTofu 1.13.11 实跑。单改地址的计划含一次删除和一次创建，仅查看该计划。补充 moved 后变为 no-op 并记录旧地址，应用后新地址保留原 ID 和输入。官方 ARM64 包核对 SHA-256，干净复跑通过，CLI、归档和临时状态已清。 [运行教程](../labs/opentofu-warehouse-resource-move/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3dd5d2d9610fd3e51507edd3e125a538f3d4964f)
+
+JavaMoney 与 Moneta 按单据汇总发货费用
+
+已有发货费用的消息精度和 Go 订单优惠分摊，缺少 Java 单据的币种、结算规则和汇总舍入顺序。用 Moneta 验证同币种和混币。
+
+JDK 17、JavaMoney 1.1 和 Moneta 1.4.5 实跑三项。USD 2.325 与 1.325 整单得 3.65、逐行得 3.66，JPY 两笔 100.25 整单 HALF_UP 得 201，混加 USD 与 JPY 抛币种不匹配。独立检出复跑通过，构建与缓存已清。 [运行教程](../labs/javamoney-shipment-invoice-rounding/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ff10124b1e86ca9159f96fc45897ac9d9c0f516)
