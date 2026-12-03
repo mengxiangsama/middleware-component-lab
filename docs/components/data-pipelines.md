@@ -135,6 +135,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 订单状态保存在 MongoDB 时，投影消费者可通过 PyMongo 的 `collection.watch()` 读取变更。应用到看板之后持久化事件恢复令牌，重启时以相同管道传入 `resume_after`，从该事件之后继续。运行 [MongoDB 状态投影恢复](../../labs/mongodb-change-stream-resume/README.md)，观察消费者离线期间的状态更新和备注筛选，并核对恢复之后的投影。[MongoDB 恢复令牌](https://www.mongodb.com/docs/v8.0/changeStreams/#resume-a-change-stream)
 
+## Apache Commons CSV
+
+发货费用 CSV 可能有 UTF-8 BOM、乱序列或带逗号和换行的备注。用 Commons IO 去掉 BOM，交给 Commons CSV 按表头名称读取，校验重复及缺失列，再将费用解析成 `BigDecimal`。运行 [Commons CSV + Commons IO 导入实验](../../labs/commons-csv-shipment-import/README.md)，核对两条记录和分币精度。[Apache Commons CSV 指南](https://commons.apache.org/proper/commons-csv/apidocs/index.html)
+
 ## Apache Arrow
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)

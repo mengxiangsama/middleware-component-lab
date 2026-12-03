@@ -108,6 +108,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 如果关停期间可能错过门店日结，运行 [Spring Boot + Quartz JDBC 补跑](../labs/quartz-jdbc/README.md)。先检查重启后仍有原触发器，再核对补跑写入的门店和业务日期。
 
+业务上传的 CSV 有可能换列或使用多行备注时，运行 [Commons CSV + Commons IO](../labs/commons-csv-shipment-import/README.md)，核对真实文件的表头、引号、换行和金额。
+
 文件导入中途失败后需要继续处理时，运行 [Spring Batch + H2](../labs/spring-batch-chunk-restart/README.md)，用同一导入编号重跑，核对已提交行、持久化检查点和续跑写入数。
 
 接口登记发货任务后可能退出时，运行 [JobRunr + H2](../labs/jobrunr-persistent-shipment-job/README.md)，验证后来启动的 Worker 能用同一个 Job ID 完成持久化任务。
