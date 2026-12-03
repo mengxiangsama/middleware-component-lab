@@ -117,7 +117,7 @@ Resilience4j 是嵌入 JVM 的调用侧库，无独立服务端或容器。仓�
 | Retry 重试 | 已有教程 | [按异常类型有限重试](#按异常类型有限重试) |
 | CircuitBreaker 熔断 | 已有教程 | [搭配 Retry 保护库存 HTTP 查询](../../labs/resilience4j-inventory/README.md)。 |
 | RateLimiter 限流 | 待补 | 按周期分配调用许可。 |
-| Bulkhead 并发隔离 | 已有教程 | [用信号量限制库存查询的并发](#用信号量限制库存查询的并发)。有界线程池隔离待补。 |
+| Bulkhead 并发隔离 | 已有教程 | [用信号量限制库存查询的并发](#用信号量限制库存查询的并发) · [独立隔离多个承运商](../../labs/resilience4j-shipping-bulkheads/README.md)。有界线程池隔离待补。 |
 | TimeLimiter 异步超时 | 待补 | 为异步结果设置等待上限。 |
 | Cache 缓存装饰器 | 待补 | 用 JCache 缓存函数结果。 |
 
@@ -140,6 +140,10 @@ resilience4j:
 - **验证**。让测试调用连续抛出被计入失败率的异常，记录实际下游请求数、熔断是否打开和后续请求是否被拒绝。恢复接口后等待开路窗口，再发请求验证半开试探和恢复。若启用重试，单独记录每次业务调用到达下游的次数。 [事件与指标](https://resilience4j.readme.io/docs/getting-started-3)
 
 需要同时处理短暂 503 和持续故障时，运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。Retry 在外层决定是否安排下一次尝试，CircuitBreaker 在内层决定是否允许发送 HTTP 请求。实验直接在库存 HTTP 服务端核对请求次数。
+
+### 按承运商隔离报价并发
+
+对多个承运商发起 HTTP 询价时，用同一 `BulkheadRegistry` 按承运商 ID 获取不同的信号量，并在线程发出请求前申请许可。运行 [Resilience4j 承运商隔离](../../labs/resilience4j-shipping-bulkheads/README.md)，让 A 的请求占住许可，核对同实例第二次 A 调用在网络前被拒、B 仍正常返回，以及另一应用实例有自己的额度。[Resilience4j Bulkhead](https://resilience4j.readme.io/docs/bulkhead)
 
 ### 按异常类型有限重试
 
