@@ -1165,3 +1165,9 @@ Jackson 3 通过类型字段映射发货事件
 现有 Spring HTTP 和 JSON Schema 教程已用 Jackson 做简单映射或校验，缺少同一 Topic 中多个 Java 业务类型的命名合约。补上打包和承运交接的用法。
 
 JDK 17、Jackson 3.3.0 实测同一 JSON 列表解析出 3 箱的打包 record 与 east-courier 的交接 record。序列化写出 shipment.packed 并能往返同一值。未登记的 shipment.rerouted 和缺少类型字段均抛 InvalidTypeIdException。独立两项通过，目标目录和隔离依赖已清。 [运行教程](../labs/jackson-shipment-event-types/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81c5dee5b43513df3f0f77edc2c8339fff15c10f)
+
+Prometheus Pushgateway 暴露短命仓库对账结果
+
+已有 Prometheus 应用抓取、Blackbox 外部探测和告警规则。补上退出很快的服务级批任务推送结果，并实测稳定分组的更新和下线清理。
+
+用官方 Pushgateway 1.11.4 macOS arm64 实跑两仓分组。上海 PUT 使未匹配数 3→1，移除未随本次推送的耗时值，北京仍 7 和 0.75 秒。DELETE 上海返回 202，轮询 /metrics 到只剩北京。独立复跑通过；已按 SHA 清理下载归档、二进制和实验进程。 [运行教程](../labs/prometheus-pushgateway-warehouse-batch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1cb46d5e9d5cb646593ea96c4a25e672d46c8f9c)
