@@ -1039,3 +1039,9 @@ Go decimal 整单优惠分摊与分币尾差
 近期多为 Java 与数据库。已有费用精确求和教程，缺少 Go 订单结算把整单优惠分摊到商品行并复用到对账的实测。
 
 Go 1.24.2 和 shopspring/decimal 1.6.0 实测。1.00 元按固定行 ID 分成 0.34/0.33/0.33，2.53 元分为 2.02/0.51/0.00，反转输入顺序结果一致。三行独立舍入的对照为 0.99。五种无效输入被拒绝，测试、go vet 和独立复跑通过，临时 Go 缓存已清。 [运行教程](../labs/go-decimal-invoice-discount/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/71b0447a612024ef12487fd1405a5b1e4eface78)
+
+Logback AsyncAppender 在日志过载下的保留规则
+
+日志分册已有 Logback 和 Micrometer 传播 MDC 的做法，缺少业务线程异步写日志时的队列过载实测。补上慢下游与队列丢弃阈值的应用方式。
+
+JDK 17 和 Logback 1.6.8 用真实 AsyncAppender 和可控阻塞的下游。10 槽队列剩 1 槽时下一条 INFO 被丢弃，WARN 作为第 10 条入队。释放下游后，含已经处理中的 INFO，共 11 条被接收事件按 FIFO 写出，队列清空。独立 JUnit 复跑通过，构建输出已清。 [运行教程](../labs/logback-async-overload/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/87148b5b6c9451abcec338b71dfb07ee4aa3c064)
