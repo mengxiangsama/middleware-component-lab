@@ -1351,3 +1351,9 @@ Zstandard + Go 压缩与校验仓库 CSV
 已有 CSV 读取和 SFTP 交付流程，缺少大批发货记录在发出和接收时边处理边核对的例子。用 Go Zstandard 流、encoding/csv 和 SHA-256 验证。
 
 Go 1.26.11 和 klauspost/compress v1.20.5 实跑。512 条合成记录从 31,792 压至 579 字节，带换行备注仍是同一记录，解压后 SHA-256 与原稿一致。帧尾截断、错误摘要和错误记录数均拒绝。独立检出复跑与 go vet 通过，隔离工具链及缓存已清。 [运行教程](../labs/zstd-warehouse-csv-export/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/defe0398eb89631887f204b79a491309f4343e71)
+
+Armeria 同端口承载 HTTP 和 gRPC 运单查询
+
+已有 gRPC 独立服务、健康与反射示例，缺少保留 HTTP 运维入口时在同一个 Java 服务和端口部署 gRPC 的验证。用 Armeria、Protobuf 和两种真实本机客户端。
+
+JDK 17 和 Armeria 1.43.1 实跑。一个回环监听上，HTTP/1.1 GET /ops/status 返回 200 与 ok，gRPC HTTP/2 查 shipment-101 返回 packed，未知运单返回 NOT_FOUND。独立检出复跑一项网络测试通过，构建和隔离缓存已清。 [运行教程](../labs/armeria-http-grpc-shipment/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1187d3ad1f4b579485c5f2feba25dd1ef80711e7)
