@@ -1465,3 +1465,9 @@ Badger 持久化承运商报价和原有效期限
 已有 Go 本地扫描和磁盘写入批次示例，缺少重启后仍保留逐条到期时间的报价缓存。用 Badger 真实磁盘库、短长报价与无 TTL 配置验证。
 
 Go 1.24.2、Badger v4.9.6 实跑。标准报价 1299 分重新打开后仍可读且绝对到期时间一致，过期返回 ErrKeyNotFound；快递报价 2499 分和长期币种 CNY 仍可读。独立检出复跑与 go vet 通过，数据库临时目录和缓存已清。 [运行教程](../labs/badger-carrier-quote-ttl/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd1771fede061e388844c92d37582a46852ae093)
+
+Go Task 编排仓库出入库报表的共享依赖
+
+已有发布清单与构建校验，缺少并行报表作业如何共用一次校验并等待汇总出齐的例子。用真实 Task CLI、Taskfile 和两份合成流水验证。
+
+Task 3.55.0 与 Python 3.13.7 实跑。有效流水只校验一次，入库 10、出库 4 并生成清单；非法方向使两份汇总和清单均未生成。取消 run: once 的对照实际校验两次。独立检出复跑通过，校验过 SHA-256 的 CLI 和临时产物已清。 [运行教程](../labs/taskfile-warehouse-reports/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/647b3203f6b8742b4c1143c76c801e7014156e11)
