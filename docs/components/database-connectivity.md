@@ -118,6 +118,10 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 承运商补写已有运单的运费时，用唯一键定位原记录，并明确写出要更新的列。运行 [MySQL 运单回调补写](../../labs/mysql-callback-upsert/README.md)，比较两种冲突处理下的主键、人工备注和触发器记录，并检查 `ON DELETE CASCADE` 下的原签收单。[唯一键冲突更新](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
 
+## MySQL JSON_TABLE
+
+物流服务将回调保存到 MySQL JSON 列，SQL 可用 `JSON_TABLE` 拆出费用行，以 `FOR ORDINALITY` 保留原数组中的位置，并把金额转为 `DECIMAL`。运行 [MySQL 发货费用对账](../../labs/mysql-json-table-shipment-fees/README.md)，核对完整单据的合计，以及金额字段缺失、显式 JSON `null` 和类型不符的处理。[MySQL 8.4 JSON_TABLE](https://dev.mysql.com/doc/refman/8.4/en/json-table-functions.html)
+
 ## Apache Cassandra
 
 仓库 SKU 的库存行保存在 Cassandra 的同一分区时，可以用轻量事务 `UPDATE ... IF` 验证数量和版本后写入。运行 [最后一件库存预占](../../labs/cassandra-single-unit-lwt/README.md)，让两个独立客户端同时抢同一件库存，再核对获胜订单及补货后旧版本重试。[Cassandra 条件更新](https://cassandra.apache.org/doc/5.0.9/cassandra/developing/cql/dml.html#update-statement)

@@ -158,6 +158,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 承运商再次提交已有运单的运费时，运行 [MySQL 运单回调补写](../labs/mysql-callback-upsert/README.md)，核对两种写入方式对原主键、人工备注、审计记录和已有签收单的影响。
 
+物流回调在一个 JSON 数组中携带多种费用时，运行 [MySQL JSON_TABLE 发货费用](../labs/mysql-json-table-shipment-fees/README.md)，核对逐项拆分、金额合计和待人工确认的单据。
+
 订单按 ID 分表时，运行 [ShardingSphere-JDBC + MySQL](../labs/shardingsphere-mysql-orders/README.md)，对照分片中的实际数据与查询日志，检查只按状态筛选会访问哪些分表。
 
 发货工作者需要在待办提交后尽快开始处理时，运行 [PostgreSQL LISTEN/NOTIFY + JDBC](../labs/postgres-listen-notify/README.md)，核对通知时机以及工作者启动后如何补扫待办。
