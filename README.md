@@ -24,6 +24,7 @@
 | 多个发货消费者怎样分摊订单并保持同一订单的事件顺序 | [Pulsar Key_Shared + Java](labs/pulsar-key-shared/README.md)，运行 `sh labs/pulsar-key-shared/verify.sh` 核对同键路由和状态顺序，并验证 [A 掉线后 B 接手未确认事件](labs/pulsar-key-shared/README.md#auto_split-消费者接手)。 |
 | 坏的订单消息总是处理失败时怎样隔离 | [ActiveMQ Artemis + Jakarta JMS](labs/artemis-jms-dead-letter/README.md)，运行 `./mvnw -B -f labs/artemis-jms-dead-letter/pom.xml clean verify` 核对重投、死信与正常提交。 |
 | 收到 Broker 确认后怎样核对消息确实有路由 | [RabbitMQ + Java 发布确认](labs/rabbitmq-publisher-confirms/README.md)，运行 `sh labs/rabbitmq-publisher-confirms/verify.sh` 对照入队和 `NO_ROUTE` 返回。 |
+| 慢发货 Worker 占用任务时怎样避免堆在它的通道里 | [RabbitMQ 消费预取](labs/rabbitmq-worker-prefetch/README.md)，准备 JDK 17 和 Docker，运行 `sh labs/rabbitmq-worker-prefetch/verify.sh` 核对 ready 与未确认数量。 |
 | 怎样限制订单服务只发布、发货服务只消费 | [RabbitMQ vhost 与 Java 权限实验](labs/rabbitmq-shipment-permissions/README.md)，准备 Docker 和 JDK 17，运行 `sh labs/rabbitmq-shipment-permissions/verify.sh`。 |
 | 设备短时断网后怎样接回离线指令 | [Mosquitto + Paho MQTT](labs/mosquitto-offline-qos1/README.md)，安装实验依赖后运行 `python labs/mosquitto-offline-qos1/verify.py` 核对会话恢复。 |
 | 同一服务内，订单支付后怎样给用户发积分 | [Spring Modulith 订单积分实验](#spring-modulith-订单积分实验)，用集成测试复现失败重投、重复投递和投递记录清理。 |

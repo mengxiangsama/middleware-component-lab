@@ -12,6 +12,8 @@
 
 运行 [RabbitMQ + Java 发布确认](../../labs/rabbitmq-publisher-confirms/README.md)。用 `confirmSelect` 开启确认，用 `mandatory=true` 发布并监听返回。分别核对匹配路由时的入队结果，以及未匹配路由时的 ACK、`312 NO_ROUTE` 和原始消息标识。
 
+快慢 Worker 共用工作队列时，可用每消费者的 `basicQos(1)` 限制同时未确认的任务。运行 [RabbitMQ 发货预取实验](../../labs/rabbitmq-worker-prefetch/README.md)，核对慢任务未确认时其他任务仍能被快 Worker 处理，以及随后 ACK 如何推进数量。
+
 订单和发货服务共用 Broker 时，用 vhost 和资源权限分别授权。运行 [RabbitMQ vhost 与 Java 权限实验](../../labs/rabbitmq-shipment-permissions/README.md)，比较允许的交换机发布、队列消费和拒绝的操作。[权限说明](https://www.rabbitmq.com/docs/access-control)
 
 ## Apache ActiveMQ Artemis

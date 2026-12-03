@@ -22,6 +22,8 @@
 
 排查订单事件发出后没到队列时，运行 [RabbitMQ + Java 发布确认](../labs/rabbitmq-publisher-confirms/README.md)，同时记录 Broker 确认、无路由返回和队列内容。
 
+发货任务耗时不均时，运行 [RabbitMQ 预取与手动确认](../labs/rabbitmq-worker-prefetch/README.md)，同时查看待投递、未确认和两个 Worker 的实际结果。
+
 订单服务和发货服务需要分开授权时，运行 [RabbitMQ vhost 与 Java 权限实验](../labs/rabbitmq-shipment-permissions/README.md)，比较合法的发货事件与 Broker 的拒绝回复。
 
 按[本地实验步骤](../README.md#run-locally)启动服务。用 `docker compose ps -a` 查看 `broker` 和 `topic-init` 的状态，确认 Broker 健康且主题初始化以状态码 0 退出，再分别发出三种请求。每次保存响应中的 `orderId`，用它关联查询结果和应用日志。
