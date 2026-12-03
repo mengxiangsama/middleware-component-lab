@@ -111,6 +111,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
 
+## Apache HttpClient 5
+
+报价服务共用一个客户端时，可以用 `PoolingHttpClientConnectionManager` 设置全局连接额度和每个承运商路由的上限。运行 [HttpClient 5 承运商路由连接池](../../labs/httpclient5-carrier-route-pool/README.md)，核对东仓占用与等待、西仓先响应、东仓恢复后继续处理。[Apache HttpClient 连接管理](https://hc.apache.org/httpcomponents-client-5.6.x/connection-management.html)
+
 ## OkHttp
 
 商品服务读取价格时，可将 OkHttp 磁盘缓存和定价接口的 `ETag` 配合使用。过期的响应有标签时，客户端可用 `If-None-Match` 检查版本。运行 [OkHttp 商品价重新验证](../../labs/okhttp-product-cache-revalidation/README.md)，用真实本机 HTTP 核对源站 304、客户端读取缓存价格和改价后的缓存更新。[OkHttp 缓存](https://github.com/square/okhttp/blob/parent-5.5.1/docs/features/caching.md)
