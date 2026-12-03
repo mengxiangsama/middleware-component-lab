@@ -889,3 +889,9 @@ Project Reactor 并发订阅仓库报价并保留顺序
 Spring R2DBC 已用 Reactor 验证事务，Undertow 已覆盖移交阻塞操作。本轮补 Reactor 自身组合异步报价流的并发和输出顺序，对照同一个可控下游。[Project Reactor Flux](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html)
 
 JDK 17、Reactor 3.9.0 两次执行，每次两项测试通过。两组均先订阅 east、west。west 提前结束时 flatMap 立刻输出并订阅 north，最终 west、north、east。flatMapSequential 等到 east 后依次输出 east、west、north。Maven 输出已清理，未打包 JAR。 [运行教程](../labs/reactor-warehouse-quote-order/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81435c476d0db2e3ab419cf8d3600e3711b6988f)
+
+NSQ + Go 延迟重试并继续处理下一笔发货
+
+现有 NATS 与 Pulsar 实验分别覆盖发布去重及重试主题。仓库缺少 NSQ topic/channel、REQ 延迟重投和 FIN 的真实统计。本轮收录原生 nsqd 与 go-nsq。[NSQ TCP 协议](https://nsq.io/clients/tcp_protocol_spec.html#req)
+
+NSQ 1.3.0、go-nsq 1.1.0、Go 1.24.2 三次通过。shipment-101 首次 REQ 后进入延迟队列，shipment-102 在其等待期间 FIN。原单第二次投递的 ID 和正文一致并完成。最终 2 条消息、1 条重投，deferred/in-flight/depth/timeouts 都为 0。下载归档、原生二进制及专用缓存已清理，未生成镜像或打包 JAR。 [运行教程](../labs/nsq-shipment-requeue/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb6b254f6086f8eaa1102cdba5fcc76e95ca96db)
