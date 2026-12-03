@@ -68,6 +68,7 @@
 | SQLite 主库不可用时怎样恢复最近的发货订单 | [Litestream + SQLite](labs/litestream-sqlite-restore/README.md)，准备官方二进制后运行 `python3 labs/litestream-sqlite-restore/verify.py` 核对 WAL 提交和副本恢复。 |
 | 报表读取期间怎样继续登记新发货 | [SQLite + JDBC 读写快照](labs/sqlite-wal-snapshot/README.md)，运行 `./mvnw -B -f labs/sqlite-wal-snapshot/pom.xml clean verify` 核对报表金额与写入竞争。 |
 | 订单列表翻页时有新订单插入，怎样避免重复读取 | [jOOQ + H2 游标分页](labs/jooq-seek-pagination/README.md)，准备 JDK 21 后运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，对照偏移分页和双字段游标。 |
+| 仓库最后一件库存怎样只允许一个买家预占 | [Cassandra 轻量事务](labs/cassandra-single-unit-lwt/README.md)，运行 `sh labs/cassandra-single-unit-lwt/verify.sh` 核对并发、条件写入和补货后的旧版本请求。 |
 | 多个发货 Worker 怎样从同一张表领取任务 | [MySQL + JDBC 跳过锁定任务](labs/mysql-skip-locked/README.md)，运行 `sh labs/mysql-skip-locked/verify.sh` 核对并行领取和回滚后的接手。 |
 | 按门店和日期查发货流水时怎样验证索引有效 | [MySQL 复合索引与执行计划](labs/mysql-shipment-index/README.md)，准备 Docker 和 Python 3，运行 `python3 labs/mysql-shipment-index/verify.py`，核对实际扫描行数和查询结果。 |
 | 运费回调重复到达时怎样保留原发货记录 | [MySQL 运单回调补写](labs/mysql-callback-upsert/README.md)，准备 Docker 和 OpenSSL，运行 `sh labs/mysql-callback-upsert/verify.sh` 核对主键、备注、审计和原签收单。 |

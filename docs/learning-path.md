@@ -104,6 +104,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 派单服务需在断线后重建 Worker 列表时，运行 [etcd Watch + Go 压缩恢复](../labs/etcd-watch-compaction/README.md)，核对修订号、全量替换和恢复后新增删除。
 
+仓库商品库存存放在 Cassandra 时，运行 [最后一件库存轻量事务](../labs/cassandra-single-unit-lwt/README.md)，检查两个竞争买家的返回值、保存的赢家订单和旧版本重试。
+
 发货任务以数据库行保存时，运行 [MySQL + JDBC 任务领取](../labs/mysql-skip-locked/README.md)。让一个事务持有行锁，核对其他连接可领取另一行，以及回滚后的接手。
 
 发货服务副本增多、需要控制 PostgreSQL 后端连接数时，运行 [PgBouncer + PostgreSQL](../labs/pgbouncer-transaction-pool/README.md)，观察事务持有后端时的排队，以及提交后同一后端怎样服务下一条连接。
