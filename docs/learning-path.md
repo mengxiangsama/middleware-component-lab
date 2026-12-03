@@ -384,6 +384,8 @@ SQLite 版本迁移含新增列和已有运单回填时，运行 [Goose + SQLite
 
 异步面单创建需要端到端核对最终状态时，运行 [Awaitility + JUnit](../labs/awaitility-shipment-eventually/README.md)，核对就绪与明确拒绝时的测试结果。
 
+询价接口需要决定超时预算覆盖整次调用还是每次尝试时，运行 [Failsafe Timeout + RetryPolicy](../labs/failsafe-carrier-time-budget/README.md)，对照两种排列的中断、重试和报价结果。
+
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
 
 报价客户端使用阻塞式调用并需要限制积压时，运行 [Resilience4j ThreadPoolBulkhead](../labs/resilience4j-thread-pool-shipments/README.md)，核对工作线程、等待任务与队列饱和后的拒绝。

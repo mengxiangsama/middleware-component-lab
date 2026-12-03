@@ -116,6 +116,10 @@ Spring Framework 的 `@ConcurrencyLimit` 可以限制某个受代理方法正在
 
 发货落库偶发暂时故障时，可启用 `@EnableResilientMethods`，在经 Spring 代理调用的服务方法上配置 `@Retryable` 和 `@Transactional`。在示例的代理次序下，重试包在事务外，每次失败先完成回滚，下一次调用才开启自己的事务。运行 [Spring Framework + H2 发货重试](../../labs/spring-transactional-shipment-retry/README.md)，核对首次回滚后提交、永久异常与重试耗尽。[Spring Framework 方法韧性](https://docs.spring.io/spring-framework/reference/core/resilience.html)
 
+## Failsafe
+
+询价服务可把 Timeout 放到 RetryPolicy 外层，限制所有尝试及等待的总时长。把 Timeout 放到内层时，每次请求单独计时，已超时的调用可以交给重试策略处理。运行 [Failsafe 承运商询价](../../labs/failsafe-carrier-time-budget/README.md)，核对实际中断、单次与两次尝试的结果。 [Failsafe Timeout](https://failsafe.dev/timeout/)
+
 ## Resilience4j
 
 Resilience4j 是嵌入 JVM 的调用侧库，无独立服务端或容器。仓库根 POM、Spring Modulith 实验和 Compose 均未配置 Resilience4j 运行依赖或镜像。本节选用 Resilience4j 2.3.0 和 Java 17。 [官方 2.3.0 发布记录](https://github.com/resilience4j/resilience4j/releases/tag/v2.3.0) · [2.3.0 模块与示例](https://github.com/resilience4j/resilience4j/tree/v2.3.0)
