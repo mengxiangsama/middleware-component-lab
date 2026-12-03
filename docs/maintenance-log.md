@@ -1285,3 +1285,9 @@ Psycopg Pipeline 的批次回滚与同步恢复
 已有 PostgreSQL 事务通知、复制与访问规则，缺少 Python 客户端 Pipeline 的提交分组及错误恢复实测。选发货写入，核对失败组和后续组的可见数据。
 
 实际 PostgreSQL 19.0 ARM64、Psycopg 3.3.9、libpq 18.6。第二组错误 23505，103 回滚、104 跳过，Sync 后同一 Pipeline 可提交 105。独立 SQL 连接只看到 101、102、105。三次及独立复跑通过，清理本轮 PostgreSQL 镜像、容器、临时数据和 venv。 [运行教程](../labs/psycopg-pipeline-shipment-batches/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb098706673c6d5b5a9aa01614532c98881a78a7)
+
+Netty ByteBuf 异步交接与引用计数
+
+Netty 已覆盖分帧和读空闲，引用计数表项待补。选择发货终端帧交给异步业务线程的场景，核对入站自动释放及 worker 或拒绝分支分别归还引用。
+
+JDK 17 与 Netty 4.2.21.Final 实测池化 ByteBuf 和真实单线程 worker。入站处理器返回时引用数为 1，读取 PCK-101 并完成后为 0。关闭池后提交立即被拒，引用数也为 0。两次各 2 项通过，启用 paranoid 检查，工作线程、构建目录和独占 Maven 依赖均清。 [运行教程](../labs/netty-retained-frame-worker/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67e358b5fde1b55043babdb1529f1fd468063e51)
