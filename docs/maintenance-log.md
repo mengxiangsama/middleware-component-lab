@@ -961,3 +961,9 @@ Kafka + Java 验证提交与中止事务的读取差异
 仓库已覆盖 RocketMQ 事务消息、Kafka 消费位点与 Spring Kafka 死信，缺少 Kafka 生产者事务和消费者隔离的真实对照。本轮验证同一个分区实际记录的可见性。[Kafka isolation.level](https://kafka.apache.org/44/configuration/consumer-configs/#isolation.level)
 
 Kafka 4.4.0、Java 客户端 4.4.0、JDK 17 三次真实联调。中止 shipment-101 处于位点 0，提交 shipment-102 位点 2。两个消费者都读到分区末尾 4；read_committed 只读到 102，read_uncommitted 读到 101 与 102。实验镜像、容器和编译目录已清理，未打包 JAR。 [运行教程](../labs/kafka-shipment-transaction-visibility/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/38e6595102c0699e133c7876d93b5d63baea9bfb)
+
+Apache Dubbo Triple + Java 直连查询仓库运费
+
+已有 Dubbo Tag Router 说明，尚缺实际 Triple 服务提供者和直连消费端的配合。本轮使用 Java 服务接口与两个隔离进程验证回环 RPC。[Dubbo Triple Java 接口](https://dubbo.apache.org/en/overview/mannual/java-sdk/tasks/protocols/triple/interface/)
+
+JDK 17、Dubbo 3.3.7 三次实测通过。东仓和西仓三箱报价分别 1100 与 1800 分，提供者观察到两个实际 IPv6 回环请求。关闭后子 JVM 正常退出，原地址可重新绑定。临时进程、生成类和构建输出已清理，未打包 JAR。 [运行教程](../labs/dubbo-triple-shipment-quote/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1f0bbdc3a97577e0d666266fa99e5d17d14e34d)
