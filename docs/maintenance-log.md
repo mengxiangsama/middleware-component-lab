@@ -496,3 +496,9 @@ macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版�
 检查首页、缓存分册和 MySQL 库存教程。已有 Redis 和 JVM 缓存，缺少 Memcached 版本条件写入的真实示例。本轮用独立连接验证两个展示任务同时读改写的结果，并核对失效后的处理。[文本协议](https://docs.memcached.org/protocols/basic/) · [Memcached 1.6.46](https://github.com/memcached/memcached/wiki/ReleaseNotes1646)
 
 在 macOS 26.5 ARM64、Python 3.13.7 与按官方摘要验证构建的 Memcached 1.6.46、libevent 2.1.13 上实测。两条临时 Unix socket 连接各用 SET 修改从 10 读到的值，最终只到 9。改用 GETS 与 CAS 时，旧标识收到 EXISTS，重新读取后写入成功，最终为 8。清除键后 CAS 返回 NOT_FOUND，键仍缺失。首页、目录、缓存分册和学习路线已更新。 [运行教程](../labs/memcached-cas-stock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93e1c1ba6a376ae2631709d1e3e3e32833a59930)
+
+## 2026-12-03 · Caffeine 两份缓存各自刷新同一 SKU
+
+补出热点刷新在多副本使用时的下游次数。用两份独立 LoadingCache 和刷新执行器连接同一个实际 HTTP 服务，核对每份缓存的本地请求合并范围。[Caffeine 刷新说明](https://github.com/ben-manes/caffeine/wiki/Refresh)
+
+JDK 17 与 Caffeine 3.3.1 的两项测试通过，干净检出连续三次通过。每份缓存 12 个同步发起的读，全都在响应放行前得到 48 小时。共享 HTTP 实收两次异步刷新请求。放行后两份缓存各更新至 72 小时，含冷启动共收到四次 HTTP 请求。 [运行教程](../labs/caffeine-refresh-http/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a607cc7c704b022fbe48f890ff90058d91764ee0)
