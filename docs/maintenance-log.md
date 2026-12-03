@@ -508,3 +508,9 @@ JDK 17 与 Caffeine 3.3.1 的两项测试通过，干净检出连续三次通过
 在已有运费更正示例增加独立的按上报日分区表，核对业务键的两个版本跨天时，存储合并与查询设置对总金额的影响。[ClickHouse FINAL 分区设置](https://clickhouse.com/resources/engineering/clickhouse-optimize-table-final)
 
 chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把旧版本和更正分别写入连续两天，实验合并后普通查询仍为 2 行、2,500 分。允许跨分区的 FINAL 为 1 行、1,500 分，按分区分别运行 FINAL 又是 2 行、2,500 分。 [运行教程](../labs/clickhouse-versioned-shipments/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9efadfb27861096f6909fa61215b78d9b997671c)
+
+## 2026-12-03 · Prometheus 把两个发货实例的样本写入 VictoriaMetrics
+
+补出计数器示例中的真实采集和传输接法。固定导入适合复现重置数值，本轮同时启动 Prometheus 和 VictoriaMetrics，从两个 `/metrics` 端点实际抓取并经 remote_write 写入，验证看板所需的标签。[Prometheus remote_write](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#remote_write) · [VictoriaMetrics 写入接口](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-import-time-series-data)
+
+官方 ARM64 Prometheus 3.16.0 与 VictoriaMetrics 1.157.0 实测、干净检出两次复跑均通过。VictoriaMetrics 导出两个真实抓取地址的生产序列，仓库和远程写入标签均保留。东仓读到 100、102，西仓至少有 1000、1003；采到的点数随抓取时刻变化。原固定样本仍得到生产总量 80。 [运行教程](../labs/victoriametrics-shipment-counter/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/44937ca8e4f0572892f6ae18b997e05614ad1968)
