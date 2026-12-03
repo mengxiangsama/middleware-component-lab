@@ -1261,3 +1261,9 @@ Delta Lake 与 PyArrow 重放发货增量批次
 已有 Iceberg 结账快照和 DuckDB Parquet，缺少用轻量 Python/Arrow 批次合并 Delta Lake 并验证重复批次、晚到旧版本和实际事务日志的例子。
 
 Python 3.13.7、deltalake 1.7.0 与 PyArrow 26.0.1 对实际 Parquet 和 Delta 日志验证。首次 MERGE 更新 1 插入 1，3 条费用共 4799 分，提交至版本 1。重放和较旧版本均 0 更新/插入并停在版本 1。独立复跑通过，临时表数据、pip 临时目录和 venv 已清。 [运行教程](../labs/delta-rs-shipment-merge/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/813e1319f851ca707a64ce6b943ff3efb3260670)
+
+Go errgroup 取消并查中的其他仓库请求
+
+已有 Reactor 并发输出顺序和 Java 调用链时限，尚无 Go 并行 HTTP 请求用同一 context 做首个错误传播与取消的例子。
+
+Go 1.26.11、x/sync v0.25.0 实际回环 HTTP。西仓 503 后，组合结果为空，东仓处理器观察到请求 context 取消。两仓正常时返回 4900、5200 分。独立 test -count=3、go vet 和 test -race 均通过，隔离 Go 工具链、依赖、编译缓存和本机 listener 已清。 [运行教程](../labs/go-errgroup-warehouse-cancel/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d792e6a49e62c29a928adfe275498cd6037766c1)
