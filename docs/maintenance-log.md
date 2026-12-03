@@ -1309,3 +1309,9 @@ Drizzle ORM 与 SQLite 库存预留和审计
 已有 Java DAO 事务与 SQLite 查询教程，缺少 Node.js 的 TypeScript schema、原子库存扣减与审计共同提交的应用。
 
 Node.js 22.16.0、Drizzle 0.45.4、better-sqlite3 13.2.0 与 SQLite 3.54.1。实际预留 3 件使 10→7 并新增一条审计；同审计 ID 失败先回滚扣减，库存不足也维持 7 和一条审计。独立锁定依赖安装、类型检查和复跑通过，原生 Node 驱动、依赖、缓存和临时库均已清。 [运行教程](../labs/drizzle-sqlite-inventory-audit/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/09e6bbd2ccf68177da24e78c2a0bd7289ed2f162)
+
+SQLAlchemy 版本列保护过期库存对象
+
+已有 Java 与 Node.js 事务及库存条件写入，没有为 Python ORM 的版本检测和失败后重新读取设计实测。选真实文件 SQLite 中两个会话保留相同库存对象的场景。
+
+Python 3.13.7、SQLAlchemy 2.1.9 与文件 SQLite。两会话读 10 件版本 1，东仓扣 3 后为 7/2，西仓凭旧对象写入被 StaleDataError 拒绝，独立读仍为 7/2。失败会话回滚重读再扣 4 后为 3/3。独立测试与依赖核对通过，临时数据库和 venv 已清。 [运行教程](../labs/sqlalchemy-stock-version/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5059359ee8be4b9e950c735a046837facc8ead16)
