@@ -1315,3 +1315,9 @@ SQLAlchemy 版本列保护过期库存对象
 已有 Java 与 Node.js 事务及库存条件写入，没有为 Python ORM 的版本检测和失败后重新读取设计实测。选真实文件 SQLite 中两个会话保留相同库存对象的场景。
 
 Python 3.13.7、SQLAlchemy 2.1.9 与文件 SQLite。两会话读 10 件版本 1，东仓扣 3 后为 7/2，西仓凭旧对象写入被 StaleDataError 拒绝，独立读仍为 7/2。失败会话回滚重读再扣 4 后为 3/3。独立测试与依赖核对通过，临时数据库和 venv 已清。 [运行教程](../labs/sqlalchemy-stock-version/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5059359ee8be4b9e950c735a046837facc8ead16)
+
+Spring Boot Actuator 把仓库接口加入 readiness
+
+仓库已有基本 liveness/readiness、Maven 依赖和优雅停机实验，补上必需 HTTP 仓库依赖主动失败时的实际健康组与流量恢复。
+
+Spring Boot 4.2.0、Tomcat 11.0.27、JDK 17 对两个真实回环 HTTP 服务实测。仓库 200→503→200，readiness 200→503→200，liveness 全程 200、访问仓库 0 次，内建 readinessState 在仓库异常时仍 UP。关键信息配置反例均失败，独立复跑通过，构建产物已清。 [运行教程](../labs/actuator-warehouse-readiness/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cd87a056c8ff32b61c01991114467b95fad35623)
