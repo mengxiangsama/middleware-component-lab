@@ -406,3 +406,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 与 Docker Engine 27.3.1 下，用 Druid 1.2.28、Connector/J 26.10.0 与 MySQL 8.4.13，运行 `sh labs/druid-mysql-stat/verify.sh`。两次实测和一次干净检出复跑均通过。绑定不同订单号并使用不同格式的 SQL，分别得到 `READY` 和 `SHIPPED`。固定条件 `deleted=0` 被转成占位符，发货查询模板的成功计数为 2，错误为 0。
 
 独立的 `SLEEP(0.75)` 查询返回 0，测得 754–755 ms，500 ms 阈值回调触发一次。关闭 JDBC 连接后池中借出数为 0、空闲数为 1。实测覆盖 JDBC 与 MySQL，观察数据为 SQL 模板与计数。首页、组件目录、数据库分册和学习路线均已加入口。[运行教程](../labs/druid-mysql-stat/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2b83bd67d5749d3e5dc4b63b26de2c26913a50ee)
+
+## 2026-12-03 · ShardingSphere-JDBC 路由 MySQL 订单分表
+
+检查首页、数据库分册、已发布的 MySQL 行锁、连接复用、复合索引和 Druid 查询统计实验。仓库缺少对同一个逻辑表核对实际物理分表范围的示例。本轮收录 ShardingSphere-JDBC，比较订单号查询和后台状态筛选。[5.5.3 发布记录](https://github.com/apache/shardingsphere/releases/tag/5.5.3) · [分片路由文档](https://shardingsphere.apache.org/document/5.5.3/en/reference/sharding/route/)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 与 Docker Engine 27.3.1 下，运行 `python3 labs/shardingsphere-mysql-orders/verify.py`，使用 ShardingSphere-JDBC 5.5.3、HikariCP 6.3.3、Connector/J 9.7.0 和真实 MySQL 8.4.13。两次实测和一次干净检出复跑均通过，直连物理表确认订单 1001 位于 `t_order_1`，1002 位于 `t_order_0`。
+
+JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问对应分表的一条 SELECT。只筛选 `NEW` 状态时，MySQL 分别收到访问两张表的查询，应用按订单号合并返回 1001 和 1002。物理访问范围由临时数据库的查询日志验证。首页、组件目录、数据库分册和学习路线均已加入口。[运行教程](../labs/shardingsphere-mysql-orders/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/adc3d95ef5703b6da564a9d97d601b5c062d2d37)
