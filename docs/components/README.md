@@ -164,6 +164,7 @@
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
 | [Polars](data-pipelines.md#polars) | Python LazyFrame、列式扫描、筛选下推和时区处理。**本机实测** · [按北京时间统计各仓周运费](../../labs/polars-shipment-weekly/README.md)。 |
+| [dbt Core](data-pipelines.md#dbt-core) | SQL 模型、增量构建和数据测试。**联调实测** · [搭配 DuckDB 按修订号更新发货费用](../../labs/dbt-duckdb-shipment-revisions/README.md)。 |
 | [SQLGlot](data-pipelines.md#sqlglot) | Python SQL 解析、方言转换和生成。**联调实测** · [把 SQLite 发货日报迁移到 DuckDB 并比对结果](../../labs/sqlglot-shipment-report/README.md)。 |
 | [Apache Calcite](data-pipelines.md#apache-calcite) | SQL 解析、优化、适配器及过滤下推。**本机实测** · [Java 发货数据源部分下推条件](../../labs/calcite-shipment-filter-pushdown/README.md)。 |
 | [QuestDB](data-pipelines.md#questdb) | 时序数据、ILP 写入、指定时间戳和 SQL 窗口。**联调实测** · [乱序发货上报与分钟汇总](../../labs/questdb-shipment-event-time/README.md)。 |

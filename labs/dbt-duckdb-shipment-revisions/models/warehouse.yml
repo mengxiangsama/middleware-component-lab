@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: warehouse_raw
+    schema: raw
+    tables:
+      - name: shipment_batch
+
+models:
+  - name: shipment_fees
+    description: Most recent accepted freight fee revision per shipment.
+    columns:
+      - name: shipment_id
+        data_tests:
+          - not_null
+          - unique

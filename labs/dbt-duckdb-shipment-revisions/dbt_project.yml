@@ -1,0 +1,7 @@
+name: warehouse_revisions
+version: 1.0.0
+config-version: 2
+profile: warehouse_revisions
+model-paths: [models]
+flags:
+  send_anonymous_usage_stats: false

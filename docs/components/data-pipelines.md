@@ -175,6 +175,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 运费明细分在多个 CSV 时，可用 Polars `scan_csv` 先构建懒执行查询，筛选已发货状态，在北京时间取周一日期后按周和仓库汇总分币。运行 [Polars 发货周报](../../labs/polars-shipment-weekly/README.md)，核对日期右边界、四组仓库结果和优化计划里的列裁剪、筛选下推。[Polars LazyFrame 优化](https://docs.pola.rs/user-guide/lazy/optimizations/)
 
+## dbt Core
+
+运费对账可用 dbt 管理 SQL 模型和数据测试，让 DuckDB 根据运单号合并修订。先保留当前批次的最高修订，再按目标表的修订号过滤旧数据。运行 [dbt Core + DuckDB 发货费用](../../labs/dbt-duckdb-shipment-revisions/README.md)，核对首次构建、更新、晚到修订和同批重跑。 [dbt 增量模型](https://docs.getdbt.com/docs/build/incremental-models)
+
 ## SQLGlot
 
 将旧 SQLite 日报迁移到 DuckDB 时，可以在 Python 中指定原方言和目标方言，用 SQLGlot 生成 SQL。将同一批发货数据写入两个测试库，分别运行原查询和转换查询，核对日期、金额和列名。运行 [SQLGlot 发货日报迁移实验](../../labs/sqlglot-shipment-report/README.md)，观察 `STRFTIME` 参数、标识符和实测输出。[SQLGlot](https://github.com/tobymao/sqlglot)

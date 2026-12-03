@@ -1,0 +1,8 @@
+warehouse_revisions:
+  target: lab
+  outputs:
+    lab:
+      type: duckdb
+      path: "{{ env_var('WAREHOUSE_DBT_DB') }}"
+      schema: main
+      threads: 1

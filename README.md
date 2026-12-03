@@ -122,6 +122,7 @@
 | 优惠券发给谁，怎样合并候选并排除退款和测试账号 | [RoaringBitmap + Java 发券人群](labs/roaring-bitmap-coupon-audience/README.md)，运行 `./mvnw -B -ntp -f labs/roaring-bitmap-coupon-audience/pom.xml clean test` 核对交集、剔除和名单恢复。 |
 | 发货批次重放或旧版本晚到时怎样更新数据湖 | [Delta Lake + PyArrow MERGE](labs/delta-rs-shipment-merge/README.md)，按教程运行单元测试，核对行数、费用和 Delta 提交历史。 |
 | 发货金额补录后怎样复算结账时的旧报表 | [Iceberg + PyIceberg + Parquet](labs/iceberg-shipment-snapshots/README.md)，安装实验依赖后运行 `python labs/iceberg-shipment-snapshots/verify.py` 比较快照金额。 |
+| 运费更正和旧批重发时怎样增量更新对账报表 | [dbt Core + DuckDB](labs/dbt-duckdb-shipment-revisions/README.md)，安装实验依赖后运行 `python -B labs/dbt-duckdb-shipment-revisions/verify.py`，核对晚到旧版本和同批重跑。 |
 | SQLite 发货日报迁移到 DuckDB 后怎样核对结果 | [SQLGlot + SQLite + DuckDB](labs/sqlglot-shipment-report/README.md)，按教程运行单元测试，对照转换后的 SQL、日报边界、单量和运费。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 发货报表怎样通过进程管道接收分批数据并保留金额精度 | [Apache Arrow + DuckDB](labs/arrow-duckdb-shipment-stream/README.md)，安装实验依赖后运行 `python labs/arrow-duckdb-shipment-stream/verify.py`，核对两个批次和十进制金额。 |
