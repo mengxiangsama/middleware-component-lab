@@ -601,3 +601,9 @@ macOS ARM64、JDK 17.0.16、Micrometer Context Propagation 1.2.1、Logback 1.5.3
 检查 Helm 参数校验与 Kustomize 清单。现有验证关注单字段和渲染清单，扩容时副本数与应用连接池上限的乘积可能超过数据库预算。本轮增加 CUE 跨字段检查。[CUE 校验 YAML](https://cuelang.org/docs/howto/validate-yaml-using-cue/)
 
 macOS ARM64、官方 CUE 0.18.0 原生二进制已通过摘要校验，初测、两个干净检出与独立复跑均通过。6×12=72 通过，10×12=120 被拒，报告 plannedConnections 超过预算 100。10×10=100 在边界通过。三个最小值为 0 的字段被分别拒绝，删去上界的对照被验证脚本捕获。原生验证工具和归档已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/cue-database-budget/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1b6b4137f3b63af0c5623c1fbf1377aa99ca3ae0)
+
+## 2026-12-03 · Cassandra 条件更新预占最后一件仓库库存
+
+检查已有 MyBatis 条件扣减、Memcached CAS 及数据库分册。加入 Cassandra 存储单 SKU 的条件预占，核对两个独立的真实客户端并发操作以及补货对旧版本请求的影响。[Cassandra 条件更新](https://cassandra.apache.org/doc/5.0.9/cassandra/developing/cql/dml.html#update-statement)
+
+macOS ARM64、Docker Engine 27.3.1、Cassandra 5.0.9 与镜像内置驱动 3.29.0 初测、两个干净检出及独立复跑通过。两人同时读到库存 1、版本 1，只有一人成功。普通 QUORUM 复读得到 0、版本 2 和实测获胜订单。补货后库存 1、版本 3，带版本 1 的请求仍被拒。范围为单节点、复制因子 1 和单分区，已清理容器、数据与本轮下载镜像，JAR 产物为 0。 [运行教程](../labs/cassandra-single-unit-lwt/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/520480ee58893067a06fc8a976160081f9cda472)
