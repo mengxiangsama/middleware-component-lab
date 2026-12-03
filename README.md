@@ -75,6 +75,7 @@
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
 | 发货报表视图改定义时怎样只重跑这一份 SQL | [Flyway 可重复迁移](labs/flyway-repeatable-report-view/README.md)，运行 `./mvnw -B -ntp -f labs/flyway-repeatable-report-view/pom.xml clean test` 核对校验和和报表结果。 |
 | 新版应用如何在启动时升级旧订单表 | [Spring Boot + Flyway](labs/flyway/README.md)，验证自动迁移、重启和脚本校验失败时的启动行为。 |
+| 共用数据库迁移时怎样只给演示环境写样例运单 | [Liquibase `@demo` 上下文 + H2](labs/liquibase-demo-context/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/liquibase-demo-context/pom.xml clean test`，核对建表、样例行和迁移记录。 |
 | 发版失败时怎样撤销新列并保留旧订单 | [Liquibase + H2 按标签回退](labs/liquibase-rollback/README.md)，运行 `./mvnw -B -f labs/liquibase-rollback/pom.xml clean verify` 检查列结构、订单数据和迁移记录。 |
 | 订单表怎样从主库同步到报表库 | [PostgreSQL 逻辑复制](labs/postgres-logical-replication/README.md)，运行 `./mvnw -B -f labs/postgres-logical-replication/pom.xml clean verify` 验证全量、增量和暂停恢复。 |
 | 发货待办提交后怎样唤醒 Java 工作者 | [PostgreSQL LISTEN/NOTIFY + JDBC](labs/postgres-listen-notify/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/postgres-listen-notify/pom.xml clean verify`，核对提交、回滚和启动时补扫。 |
