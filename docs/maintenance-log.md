@@ -781,3 +781,9 @@ Temporal + Java 等待匹配发货单的审批 Signal
 现有 Go 实验覆盖 Activity 遇到 HTTP 故障后的重试，本轮补 Workflow 等待外部业务事件与状态查询。使用 Java SDK 测试服务、实际 Worker 和类型化 Signal/Query。[Temporal Java 测试](https://docs.temporal.io/develop/java/best-practices/testing-suite)
 
 Temporal Java SDK 1.41.1、JDK 17 三次测试通过。初始 Query 为 WAITING/0，发送 SHIP-404 后为 WAITING/1，匹配 SHIP-101 后流程完成且查询为 APPROVED/1，审批人和单号均匹配。已关闭测试服务和 Worker，Maven 输出已清理，未打包 JAR。 [运行教程](../labs/temporal-shipment-approval-signal/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/418f2c53be3f054a5ff602517f1a1d3ab986f156)
+
+Spring HTTP Service Client + Jackson 声明式物流查询
+
+Spring MVC 已覆盖服务端 API 版本，仓库尚少 Spring Framework 的出站声明式接口、状态处理及请求映射。本轮用 RestClientAdapter、代理工厂和 Jackson 调真实回环 HTTP 服务。[Spring 客户端](https://docs.spring.io/spring-framework/reference/integration/rest-clients.html)
+
+JDK 17、Spring Framework 7.1.0、Jackson 3.1.8 三次实测，每次三项通过。真实 GET 带运单路径、warehouse 查询、X-Request-Id 与 Accept，200 映射 IN_TRANSIT。404 返回保留 URI 的业务异常，503 保留状态与上游响应体。监听和构建输出已清理，未打包 JAR。 [运行教程](../labs/spring-http-service-client-shipment/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fca2ffb56dd69b6e0c967e5c49dd120a74d0329b)
