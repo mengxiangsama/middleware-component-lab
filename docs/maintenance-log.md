@@ -1291,3 +1291,9 @@ Netty ByteBuf 异步交接与引用计数
 Netty 已覆盖分帧和读空闲，引用计数表项待补。选择发货终端帧交给异步业务线程的场景，核对入站自动释放及 worker 或拒绝分支分别归还引用。
 
 JDK 17 与 Netty 4.2.21.Final 实测池化 ByteBuf 和真实单线程 worker。入站处理器返回时引用数为 1，读取 PCK-101 并完成后为 0。关闭池后提交立即被拒，引用数也为 0。两次各 2 项通过，启用 paranoid 检查，工作线程、构建目录和独占 Maven 依赖均清。 [运行教程](../labs/netty-retained-frame-worker/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67e358b5fde1b55043babdb1529f1fd468063e51)
+
+Elasticsearch 新旧商品索引的读写别名切换
+
+已有 Elasticsearch 批量失败补写，索引换 Mapping 后保持同一读写地址的操作还没有真实 ES 实验。选通过别名完成复制、切换及历史核对。
+
+校验官方 SHA-512 的 Elasticsearch 9.5.7 macOS ARM64 发行包，实际启动回环 ES。复制 SKU-101 后一次 _aliases 把 products-live 切到唯一 v2，title.raw 精确搜索命中。之后仍按别名改库存到 9，旧 v1 直接查询仍为 5。独立复跑成功，归档、内置 JDK、测试数据目录及进程已清。 [运行教程](../labs/elasticsearch-index-alias/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/de8fbf38fc786d59571527ccfd38adb94efba252)
