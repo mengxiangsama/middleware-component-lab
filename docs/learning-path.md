@@ -304,6 +304,8 @@ Python 发货 Worker 在本地和容器里使用不同队列或参数时，运�
 
 需要给同一报价服务中的门店分配独立额度时，运行 [Bucket4j + Java HTTP](../labs/bucket4j-http-quota/README.md)，核对突发请求、429 的等待提示和令牌补发。
 
+发货 JDBC 事务遇到明确的暂时异常时，运行 [Spring Framework 事务重试](../labs/spring-transactional-shipment-retry/README.md)，对照业务异常、暂时恢复和重试耗尽后的数据库状态。
+
 报价接口慢时需要限制同时在途的请求数，可以运行 [Spring Framework 并发限制](../labs/spring-concurrency-limit/README.md)，比较代理前的拒绝和供应商实际收到的调用。
 
 调试承运商运单接口的重试时，运行 [WireMock + Java HttpClient](../labs/wiremock-shipment-retry/README.md)，核对请求次数、错误处理以及每次请求携带的幂等键。
