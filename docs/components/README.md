@@ -152,6 +152,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
+| [Logback](distributed-logging.md#logback) | Java 日志输出、异步队列和过载丢弃。**联调实测** · [慢下游时核对 INFO、WARN 与写入顺序](../../labs/logback-async-overload/README.md)。 |
 | [Micrometer Context Propagation](distributed-logging.md#micrometer-context-propagation) | 快照捕获、线程池任务装饰和上下文恢复。**联调实测** · [搭配 Logback 保留异步日志的请求号](../../labs/micrometer-mdc-executor/README.md)。 |
 | [Fluent Bit](distributed-logging.md#fluent-bit) | 采集和转发日志。**可运行** · [合并 Java 异常堆栈](distributed-logging.md#合并-java-异常堆栈)。**联调实测** · [搭配 Loki 查完整异常](distributed-logging.md#搭配-loki-集中检索完整堆栈)。 |
 | [Logstash](distributed-logging.md#logstash) | Input、Filter、Output，日志解析、字段处理与持久队列 |

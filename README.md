@@ -185,6 +185,7 @@
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
 | 发货凭证怎样按实际内容校验上传格式 | [Apache Tika + Java 文件类型识别](labs/tika-upload-content-type/README.md)，运行 `./mvnw -B -ntp -f labs/tika-upload-content-type/pom.xml clean test`，核对类型、后缀和探测后的流。 |
 | 大型发货对账文件怎样分段上传、完成或取消 | [SeaweedFS + AWS SDK S3 分段上传](labs/seaweedfs-s3-multipart/README.md)，准备 `weed` 后运行 Go 集成测试，核对拼接摘要、对象可见性与取消结果。 |
+| 应用日志下游变慢时，哪些日志会先被 Logback 丢弃 | [Logback AsyncAppender](labs/logback-async-overload/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/logback-async-overload/pom.xml clean test`，核对 INFO、WARN 和恢复后的写入顺序。 |
 | 发货检查交给线程池后怎样把请求号写进日志 | [Micrometer Context Propagation + Logback](labs/micrometer-mdc-executor/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-mdc-executor/pom.xml clean test` 核对日志字段和异常后恢复。 |
 | Java 发货确认变慢时怎样找出正在等待的锁 | [JDK Flight Recorder 锁竞争](labs/jfr-shipment-lock/README.md)，用 JDK 21 运行示例并打印 `jdk.JavaMonitorEnter`，核对线程、调用栈和等待时长。 |
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |

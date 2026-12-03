@@ -354,6 +354,8 @@ HikariCP 需要观察连接池等待时，运行 [HikariCP + Micrometer 指标](
 
 用 [Prometheus](components/service-tools.md#prometheus) 找出错误率或延迟变化的时间段，用 [OpenTelemetry](components/service-tools.md#opentelemetry) 和 [Tempo](components/observability-tools.md#grafana-tempo) 定位耗时的调用，再用 [Loki](components/distributed-logging.md#grafana-loki) 按时间和服务筛选日志，并用 Trace ID 核对同一次请求。
 
+日志写入变慢并且发货服务要核对日志保留策略时，运行 [Logback AsyncAppender](../labs/logback-async-overload/README.md)，观察队列快满时的 INFO、WARN 和恢复后的写入顺序。
+
 同一请求把部分工作放进线程池时，运行 [Micrometer Context Propagation + Logback](../labs/micrometer-mdc-executor/README.md)，核对成功、异常和随后独立任务的异步日志编号。
 
 当 Java 请求延迟与线程锁等待有关时，运行 [JDK Flight Recorder 锁竞争](../labs/jfr-shipment-lock/README.md)，打印一段真实录制并对照等待者、上一持有者和栈顶方法。

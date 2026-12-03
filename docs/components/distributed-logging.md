@@ -2,6 +2,10 @@
 
 本页收录日志采集、解析转发与集中查询组件的常用入口。示例用测试日志，部署和插件配置以对应版本的文档为准。
 
+## Logback
+
+发货应用需要把普通运行日志交给后台线程时，可用 `AsyncAppender` 包装写文件或采集端的 appender。低于剩余容量阈值时可丢弃低级别日志，队列填满后是否阻塞调用线程由 `neverBlock` 决定。运行 [Logback 异步日志过载](../../labs/logback-async-overload/README.md)，在可控的慢下游验证 INFO 丢弃、WARN 入队及下游恢复后的顺序。[Logback AsyncAppender](https://logback.qos.ch/manual/appenders-async-sift.html#AsyncAppender)
+
 ## Micrometer Context Propagation
 
 异步任务的日志可以用 MDC 带发货请求号。通过 `Slf4jThreadLocalAccessor` 选定字段，再用 `ContextExecutorService` 在提交时捕获字段并在执行时临时恢复。运行 [Micrometer + Logback 线程池日志](../../labs/micrometer-mdc-executor/README.md)，核对两个请求号、失败日志和后续任务的真实 MDC。[Micrometer 上下文传播](https://docs.micrometer.io/context-propagation/reference/purpose.html)
