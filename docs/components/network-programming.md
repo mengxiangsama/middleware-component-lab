@@ -51,6 +51,10 @@ channel.pipeline().addLast(new IdleStateHandler(10, 0, 0), new CloseOnReadIdle()
 
 终端先写四字节正文长度，再发送 UTF-8 数据。服务端将 `LengthFieldBasedFrameDecoder` 放在业务处理器前，先拼出完整消息，再用 `LengthFieldPrepender` 编码回复。运行 [Netty TCP 分帧](../../labs/netty-length-field-framing/README.md)，核对一条半包、两条合并、上限正文和超长声明导致的单连接关闭。[Netty 解码器](https://netty.io/4.2/api/io/netty/handler/codec/LengthFieldBasedFrameDecoder.html)
 
+## Undertow
+
+当 HTTP 报表需要等待数据库时，可用 `HttpServerExchange.dispatch(...)` 把任务交给 XNIO Worker，留出 I/O 线程处理状态等短请求。运行 [Undertow + XNIO 报表实验](../../labs/undertow-report-dispatch/README.md)，保持报表阻塞，同时在真实 HTTP 请求中核对状态响应和执行线程。[Undertow 请求生命周期](https://undertow.io/undertow-docs/undertow-docs-2.1.0/undertow-request-lifecycle.html)
+
 ## Aeron
 
 同机进程或应用模块要快速交接发货信号时，用 Aeron MediaDriver 为 `aeron:ipc` 管理共享日志缓冲区。发布端处理 `offer()` 的返回码，订阅端通过 `poll()` 推进读取位置。运行 [Aeron + Java IPC 背压实验](../../labs/aeron-ipc-back-pressure/README.md)，让订阅暂停到发布受拒，再恢复读取并重试同一条记录。[Aeron 发布与订阅](https://aeron.io/docs/aeron/publications-subscriptions/)
