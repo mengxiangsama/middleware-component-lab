@@ -1513,3 +1513,9 @@ Polars 多对一关联校验防止运费重复
 已有 Polars 时间区间与懒执行，缺少财务对账关联档案时防止重复记录放大金额的对照。用 Polars 复合键、左连接和基数校验验证。
 
 Python 3.13.7 和 Polars 2.2.0 实跑两项。合法档案保留四行合计 4509 分，缺档案的 700 分仍入对账；重复档案在无约束时变六行 7808 分，开启 m:1 后明确拒绝。独立检出复跑通过，隔离环境已清。 [运行教程](../labs/polars-shipment-join-cardinality/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/661109830481dac84a8d18622c5cef8a6b6d9a29)
+
+Wasmtime 为仓库报价规则设置请求执行预算
+
+已有宿主语言表达式，缺少把报价逻辑编译一次并在 WebAssembly 宿主中为每次请求单独限制执行量的例子。用 Wasmtime Python 与合成规则验证。
+
+Python 3.13.7 与 Wasmtime 51.0.0 实跑。500 fuel 的 3 件报价 605 分，1000 件触发 OUT_OF_FUEL，下一次独立 Store 仍得 605 分；增加到 100000 fuel 时 1000 件得 35500 分。独立检出复跑通过，隔离原生运行时已清。 [运行教程](../labs/wasmtime-shipment-rule/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9332a893c502153374891b481a4c3df2c656dc6c)
