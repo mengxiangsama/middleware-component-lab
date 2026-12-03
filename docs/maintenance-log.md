@@ -799,3 +799,9 @@ Hazelcast + Java 客户端 Near Cache 失效
 Hazelcast IMap 教程已覆盖同步备份与接管。Caffeine 和 Redis 教程覆盖独立本地缓存的失效。本轮补 Hazelcast 自带 Near Cache 的实际成员更新、失效通知和客户端读取。[Hazelcast Near Cache](https://docs.hazelcast.com/hazelcast/5.7/cluster-performance/near-cache)
 
 JDK 17、Hazelcast 5.7.0 三次真实客户端与成员联调。先两次读到 7，成员改成 3 后客户端收到一次失效、条目清零，后两次读到 3，最终命中和未命中各 2 次。关闭失效的对照在等待旧条目清除时按预期失败。服务及 Maven 输出清理，未生成镜像或打包 JAR。 [运行教程](../labs/hazelcast-near-cache-invalidation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/909866f391d468ae45c1a2ba62aa4183426d743d)
+
+Syft + npm 锁文件提取和对比发布依赖
+
+现有 Jib 和 Harbor 教程覆盖镜像层与仓库，缺少交付时归档软件物料清单并核对依赖范围的实测。本轮收录 Syft，比较两份固定 npm 锁文件。[Syft JavaScript 扫描](https://oss.anchore.com/docs/capabilities/javascript/)
+
+Syft 1.57.2 原生扫描三次实测。运行清单各 4 条，加入开发依赖各 5 条，保留 strip-ansi 到 ansi-regex 的关系；运行清单只有 picocolors 从 1.1.0 变为 1.1.1。已删除下载归档、生成的 SBOM 和专用二进制，未打包 JAR。 [运行教程](../labs/syft-service-sbom/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffc0adec134b6b06ac74726183511cb099ce9d2d)
