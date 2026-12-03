@@ -48,6 +48,7 @@
 | [Undertow](network-programming.md#undertow) | HTTP handler、I/O 线程与阻塞任务调度。**联调实测** · [把慢报表交给 XNIO Worker](../../labs/undertow-report-dispatch/README.md)。 |
 | [Helidon SE](network-programming.md#helidon-se) | Java HTTP 服务、路由和虚拟线程处理。**联调实测** · [核对发货状态和承运商请求的虚拟线程](../../labs/helidon-virtual-shipment-requests/README.md)。 |
 | [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md)。 |
+| [Eclipse Jetty](network-programming.md#eclipse-jetty) | Java HTTP 服务器、Servlet 及 multipart 上传。**联调实测** · [接收发货 CSV 和仓区并限制大小](../../labs/jetty-shipment-multipart/README.md)。 |
 | [Armeria](network-programming.md#armeria) | Java 异步 HTTP 和 gRPC 服务，支持同端口监听。**联调实测** · [HTTP 运维状态与 gRPC 运单查询](../../labs/armeria-http-grpc-shipment/README.md)。 |
 | [MCP Java SDK](network-programming.md#mcp-java-sdk) | 工具发现、参数及结果结构、HTTP 传输。**联调实测** · [搭配 Tomcat 提供只读仓库查询](../../labs/mcp-java-warehouse-stock/README.md)。 |
 | [gRPC](network-programming.md#grpc) | 服务间调用、状态码、截止时间、取消与健康检查。**联调实测** · [订单查询的两跳超时](../../labs/grpc-deadline/README.md) · [标准 Health 服务的就绪与存活](../../labs/grpc-health-probe/README.md) · [短暂不可用时等待后端恢复](../../labs/grpc-wait-for-ready/README.md) · [按客户端配额接收发货消息流](../../labs/grpc-shipment-stream-flow/README.md) · [搭配 grpcurl 检查本地反射和方法调用](../../labs/grpc-shipment-reflection/README.md)。 |

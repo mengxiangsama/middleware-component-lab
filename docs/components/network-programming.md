@@ -87,6 +87,10 @@ gRPC 通过远程方法连接服务。用 [Protocol Buffers](#protocol-buffers) 
 
 调试本机 gRPC 服务时，可以在 Java 服务注册 Reflection，由 `grpcurl` 查询服务和消息描述，再调用只读的运单状态方法。运行 [gRPC Reflection 发货查询](../../labs/grpc-shipment-reflection/README.md)，核对没有本地 `.proto` 时的服务发现、实际应答及关闭反射时的行为。[gRPC Reflection](https://grpc.io/docs/guides/reflection/)
 
+## Eclipse Jetty
+
+仓库后台可用 Jetty 嵌入 Jakarta Servlet，从 multipart 表单提取仓区字段与发货 CSV。用 Servlet 的 multipart 配置在解析阶段限制单文件和整体请求。运行 [Jetty 接收发货清单](../../labs/jetty-shipment-multipart/README.md)，核对边界字节、超限响应、接收记录和临时目录。 [Jetty Servlet 接入](https://jetty.org/docs/jetty/12.1/programming-guide/server/http.html#handler-use-servlet-context)
+
 ## Armeria
 
 仓库服务可以在同一 Armeria 监听端口保留 HTTP 运维路由，并注册以 Protobuf 定义的 gRPC 运单查询。运行 [Armeria HTTP 与 gRPC 同端口](../../labs/armeria-http-grpc-shipment/README.md)，用两个客户端核对 HTTP 200、gRPC 运单状态和 `NOT_FOUND`。 [Armeria gRPC](https://armeria.dev/docs/server/grpc/)

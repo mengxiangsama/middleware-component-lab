@@ -268,6 +268,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 物流账单是有文本层的固定版式 PDF 时，运行 [Apache PDFBox 运费发票](../labs/pdfbox-freight-invoice/README.md)，观察文字顺序、金额精度和重复字段拒绝。
 
+后台需要在同一个表单里接收仓区和发货 CSV 时，运行 [Jetty + Jakarta Servlet](../labs/jetty-shipment-multipart/README.md)，核对文件边界、超限拒绝和后续正常上传。
+
 附件转存到对象存储前需要核对内容格式时，运行 [Apache Tika 发货凭证](../labs/tika-upload-content-type/README.md)，比较文件后缀、实际 MIME 和原始输入流。
 
 仓库用 HTTP 通知其他服务包裹状态时，运行 [CloudEvents Go SDK](../labs/cloudevents-http-parcel/README.md)，比较 structured 与 binary 的报文，同时核对事件 ID 校验。

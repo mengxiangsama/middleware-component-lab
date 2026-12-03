@@ -236,6 +236,7 @@
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
 | 同名对账 CSV 被重算覆盖后怎样取回原来的报表 | [Restic 历史快照恢复](labs/restic-shipment-report-restore/README.md)，准备官方二进制后运行验证脚本，核对旧版、最新版和仓库完整性。 |
 | 对账程序怎样从含文本层的 PDF 运费发票提取金额 | [Apache PDFBox + Java](labs/pdfbox-freight-invoice/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/pdfbox-freight-invoice/pom.xml clean test`，核对字段及重复金额。 |
+| 仓库后台怎样在一次请求上传仓区和 CSV 并限制文件大小 | [Eclipse Jetty + Servlet](labs/jetty-shipment-multipart/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jetty-shipment-multipart/pom.xml clean test`，核对容器拒绝超限文件和后续上传。 |
 | 发货凭证怎样按实际内容校验上传格式 | [Apache Tika + Java 文件类型识别](labs/tika-upload-content-type/README.md)，运行 `./mvnw -B -ntp -f labs/tika-upload-content-type/pom.xml clean test`，核对类型、后缀和探测后的流。 |
 | 大型发货对账文件怎样分段上传、完成或取消 | [SeaweedFS + AWS SDK S3 分段上传](labs/seaweedfs-s3-multipart/README.md)，准备 `weed` 后运行 Go 集成测试，核对拼接摘要、对象可见性与取消结果。 |
 | Go 报价服务怎样减少大量重复的承运商超时日志 | [Zap JSON 采样](labs/zap-carrier-log-sampling/README.md)，运行 `go -C labs/zap-carrier-log-sampling test -count=3 -v`，核对采样数、级别和结构化字段。 |
