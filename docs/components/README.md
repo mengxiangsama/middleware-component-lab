@@ -26,6 +26,7 @@
 | --- | --- |
 | [Spring Modulith](application-modularity.md#spring-modulith) | 应用内模块边界和事件投递。**可运行** · [模块结构校验](application-modularity.md#在测试中校验订单与积分模块边界)。 |
 | [MapStruct](application-modularity.md#mapstruct) | 编译时生成映射代码，支持现有对象和字段白名单更新。**本机实测** · [运单 PATCH 保留未修改字段](../../labs/mapstruct-shipment-patch/README.md)。 |
+| [Hibernate Validator](application-modularity.md#hibernate-validator) | Jakarta Validation 实现、分组与嵌套级联。**本机实测** · [按创建和部分修改校验运单参数](../../labs/hibernate-validator-shipment-request/README.md)。 |
 
 ## 网络编程
 

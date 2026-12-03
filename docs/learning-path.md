@@ -218,6 +218,8 @@ HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/und
 
 Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
 
+同一 DTO 同时用于创建和部分修改时，运行 [Hibernate Validator 运单分组](../labs/hibernate-validator-shipment-request/README.md)，核对必填规则、部分修改和嵌套地址错误路径。
+
 Java 服务需要调用承运商HTTP接口时，运行 [Spring HTTP Service Client](../labs/spring-http-service-client-shipment/README.md)，对照实际请求、正常 JSON 结果和错误映射。
 
 GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../labs/spring-graphql-batch-orders/README.md)，对照请求的字段、返回的数据和真实数据库查询次数。
