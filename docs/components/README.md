@@ -196,7 +196,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [Istio](traffic-routing.md#istio) | HTTP Header、版本 subset、权重和默认路由 |
-| [Apache Dubbo](traffic-routing.md#apache-dubbo) | Tag Router、请求标签与 Provider 分组 |
+| [Apache Dubbo](traffic-routing.md#apache-dubbo) | Triple RPC、Tag Router、请求标签与 Provider 分组。**联调实测** · [搭配 Java 接口直连运费服务](../../labs/dubbo-triple-shipment-quote/README.md)。 |
 | [Envoy](traffic-routing.md#envoy) | HTTP 路由、Cluster 与请求加权。**联调实测** · [稳定版与灰度版的加权流量](../../labs/envoy-shipment-canary/README.md)。 |
 | [HAProxy](traffic-routing.md#haproxy) | HTTP 反向代理、规则与 stick table。**联调实测** · [报价接口按认证商户限流](../../labs/haproxy-merchant-rate/README.md)。 |
 | [Traefik](traffic-routing.md#traefik) | HTTP 路由、动态配置和转发中间件。**联调实测** · [发货与退货按路径分流](../../labs/traefik-shipment-route/README.md)。 |

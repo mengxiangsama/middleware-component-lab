@@ -282,6 +282,8 @@ Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/
 
 对 gRPC 后端重启期间允许等待的读请求，运行 [gRPC Java Wait-for-Ready](../labs/grpc-wait-for-ready/README.md)，核对默认立即失败、恢复后返回，以及未恢复时达到截止时间。
 
+Java 服务需要先验证 Dubbo Triple 连通时，运行 [Dubbo Triple 运费直连](../labs/dubbo-triple-shipment-quote/README.md)，核对两个实际 RPC 响应和关闭后端口。
+
 gRPC 流消费端需要按本地处理能力安排接收时，运行 [Java gRPC 发货流控](../labs/grpc-shipment-stream-flow/README.md)，比较手动请求之间的回调和最终完成。
 
 应用通过 gRPC 提供库存查询时，运行 [gRPC Java + grpc_health_probe](../labs/grpc-health-probe/README.md)，核对依赖未就绪时存活和就绪探针的差别，再按文档设置 Kubernetes 容器探针。
