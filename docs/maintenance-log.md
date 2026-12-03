@@ -1003,3 +1003,9 @@ Hibernate ORM + H2 发货单与货品明细抓取
 目录已有 jOOQ 的嵌套明细查询和 MyBatis 的映射示例，Hibernate ORM 尚无实际教程。选取发货单列表展开一对多货品明细的读取场景，说明在保留实体映射的情况下如何控制查询次数。
 
 macOS arm64 上用 JDK 17、Hibernate ORM 7.4.17.Final 和 H2 2.5.252 在独立 Session 中实测。延迟加载执行 4 条 JDBC 语句，HQL `LEFT JOIN FETCH` 执行 1 条。两组结果均为 101→[1001, 1002]、102→[2001]、103→[]。单独改用内联结时，空明细发货单断言失败。已删除实验构建产物和独占 Maven 依赖。 [运行教程](../labs/hibernate-shipment-fetch-plan/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df7c08b89b898f30c3ab3fb84a873a4db99c6dce)
+
+Quartz 按仓库时区跳过停业日
+
+已有 JobKey 并发限制、JDBC 补跑和任务进度恢复。调度指南的 Cron 时区及日历排除尚无实测，补上仓库按北京时间做工作日对账并排除临时停业的接法。
+
+用 JDK 17 和 Quartz 2.5.2 注册实际 CronTrigger、HolidayCalendar 和 RAMJobStore。固定时间窗口内，基本工作日计划为北京时间 2025-12-05、08、09 的 10:00，排除 08 日后仅剩 05、09 日。两个 JVM 默认时区下计算结果一致，已清理实验构建产物。 [运行教程](../labs/quartz-holiday-calendar/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d37f720bdb26919fa5b0a027c06f8b046822a615)
