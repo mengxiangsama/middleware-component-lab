@@ -1129,3 +1129,9 @@ Spring Batch 本地并行分仓发货汇总
 已有 Spring Batch CSV 分块重启，用一个 worker。选有独立分仓数据的日结，用 Spring Batch 6 的本地分区和 H2 元数据实测并行步骤及完成状态。
 
 JDK 17、Spring Batch 6.1.0 和 H2 2.5.252。三个工作线程在同一屏障会合，东仓 2 单 1500 分、北仓 0 单 0 分、西仓 1 单 2000 分。JDBC 作业库记录 manager 与 3 个 worker 均 COMPLETED，重读可见各自仓库上下文。去掉仓库条件的对照导致误汇总并被断言捕获。独立复跑通过，构建目录和隔离缓存已清。 [运行教程](../labs/spring-batch-warehouse-partitions/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae574119f164e2ffda0093d36e39ab1a74e3bbf6)
+
+Liquibase 显式 demo 上下文限制样例数据
+
+已有 Liquibase 标签回退验证，尚无多个环境共用 changelog 时隔离演示种子数据的实测。选 @ 上下文加 H2 验证省略过滤条件时的行为。
+
+Liquibase 5.0.4、JDK 17、H2 2.5.252 实测，无上下文及 production 都执行建表，样例数为 0。显式 demo 连续更新两次只有一条样例和两条已执行迁移记录。去掉 @ 的对照在无上下文时意外写入，断言检测到。独立两项测试通过，三个构建目录及隔离依赖已清。 [运行教程](../labs/liquibase-demo-context/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01a7acb74a23a4a6ed217590b450017a8e031314)
