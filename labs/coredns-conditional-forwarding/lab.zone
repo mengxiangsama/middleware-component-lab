@@ -1,0 +1,6 @@
+$ORIGIN lab.corp.example.
+$TTL 60
+@ IN SOA ns.lab.corp.example. dns-admin.lab.corp.example. 2026120301 300 120 3600 60
+@ IN NS ns.lab.corp.example.
+ns IN A 203.0.113.53
+status IN A 203.0.113.10

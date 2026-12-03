@@ -181,6 +181,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
+| [CoreDNS](service-tools.md#coredns) | DNS zone 匹配、条件转发和本地权威解析。**联调实测** · [按发货与退货域转发](../../labs/coredns-conditional-forwarding/README.md)。 |
 | [Consul](service-tools.md#consul) | 服务注册、HTTP 健康检查和服务发现。**联调实测** · [发现可用的门店查询实例](../../labs/consul-health-discovery/README.md)。 |
 | [Nacos](service-tools.md#nacos) | 服务发现、实例元数据、配置监听与配置灰度。**联调实测** · [按服务在线更新每分钟接单上限](../../labs/nacos-order-config/README.md)。 |
 | [Sentinel](service-tools.md#sentinel) | 流控、熔断和系统保护。**可运行** · [按商品 ID 限制库存查询](service-tools.md#按商品-id-限制库存查询)。 |

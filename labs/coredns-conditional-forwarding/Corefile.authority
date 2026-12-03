@@ -1,0 +1,6 @@
+{$LAB_ZONE} {
+    bind 127.0.0.1
+    file {$LAB_ZONE_FILE} {
+        reload 0
+    }
+}

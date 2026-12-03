@@ -1,0 +1,6 @@
+$ORIGIN shipping.corp.example.
+$TTL 60
+@ IN SOA ns.shipping.corp.example. dns-admin.shipping.corp.example. 2026120301 300 120 3600 60
+@ IN NS ns.shipping.corp.example.
+ns IN A 192.0.2.53
+api IN A 192.0.2.10

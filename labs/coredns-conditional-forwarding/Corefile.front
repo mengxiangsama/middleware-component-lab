@@ -1,0 +1,20 @@
+shipping.corp.example {
+    bind 127.0.0.1
+    forward . 127.0.0.1:{$LAB_SHIPPING_PORT} {
+        max_fails 0
+    }
+}
+
+returns.corp.example {
+    bind 127.0.0.1
+    forward . 127.0.0.1:{$LAB_RETURNS_PORT} {
+        max_fails 0
+    }
+}
+
+lab.corp.example {
+    bind 127.0.0.1
+    file lab.zone {
+        reload 0
+    }
+}

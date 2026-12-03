@@ -1,0 +1,6 @@
+$ORIGIN returns.corp.example.
+$TTL 60
+@ IN SOA ns.returns.corp.example. dns-admin.returns.corp.example. 2026120301 300 120 3600 60
+@ IN NS ns.returns.corp.example.
+ns IN A 198.51.100.53
+api IN A 198.51.100.10

@@ -94,6 +94,7 @@
 | 多个 Worker 怎样避免重复执行同一仓库的日结 | [ZooKeeper + Curator 仓库级互斥](labs/curator-warehouse-mutex/README.md)，运行 `./mvnw -B -ntp -f labs/curator-warehouse-mutex/pom.xml clean test` 核对同仓超时、跨仓并行和日结结果。 |
 | 后台改门店接单上限后怎样更新本地配置 | [ZooKeeper + Apache Curator](labs/curator-zookeeper-cache/README.md)，运行 `./mvnw -B -f labs/curator-zookeeper-cache/pom.xml clean verify` 核对初始加载、更新和删除。 |
 | 订单与仓库怎样分别在线调整每分钟接单上限 | [Nacos + Java SDK](labs/nacos-order-config/README.md)，运行 `sh labs/nacos-order-config/verify.sh` 核对同名配置的分组隔离与生效。 |
+| 不同内部 DNS 域怎样转交给各自的上游 | [CoreDNS 条件转发](labs/coredns-conditional-forwarding/README.md)，准备 CoreDNS 和 dig 后运行 `python3 -B labs/coredns-conditional-forwarding/verify.py` 核对域匹配和响应。 |
 | 门店查询实例故障后怎样从可用列表摘除 | [Consul + HTTP 服务发现](labs/consul-health-discovery/README.md)，运行 `python3 labs/consul-health-discovery/verify.py --consul /absolute/path/to/consul` 验证健康筛选和恢复。 |
 | 发货服务下线时怎样先摘流再让在途请求完成 | [Spring Boot + Actuator 优雅停机](labs/spring-boot-shipment-drain/README.md)，运行 `./mvnw -B -ntp -f labs/spring-boot-shipment-drain/pom.xml clean test` 核对探针、新连接与旧请求。 |
 | 怎样检查应用健康和 JVM 指标 | [Actuator 健康探针](#actuator-健康探针) · [应用信息和指标](#应用信息和指标) |
@@ -296,7 +297,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、MongoDB Change Stream、Kafka Connect、Apicurio Registry、Apache Iceberg |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
 | 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Envoy、Spring Cloud Gateway |
-| 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
+| 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、CoreDNS、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
 | 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、VictoriaMetrics、Alertmanager、Tempo |
 | 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |
 | 镜像仓库、部署模板和 Git 同步 | [制品与持续交付](docs/components/delivery-tools.md) · Harbor、Helm、CUE、Kustomize、kubeconform、Argo CD |
