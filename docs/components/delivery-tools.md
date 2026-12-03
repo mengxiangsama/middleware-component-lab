@@ -26,6 +26,10 @@ helm history demo -n helm-lab
 
 发布参数需要同时约束副本数和应用连接池上限时，可用 CUE 计算跨字段预算并在 CI 校验。运行 [CUE 连接预算实验](../../labs/cue-database-budget/README.md)，核对扩容前后 Kubernetes 副本与 HikariCP 池值，以及预算上界的诊断结果。[校验 YAML](https://cuelang.org/docs/howto/validate-yaml-using-cue/)
 
+## uv
+
+Python 库存 Worker 可用同一份 `uv.lock` 固定开发和部署环境的依赖版本。CI 校验锁文件后同步开发依赖，部署可用 `--no-dev` 同步运行依赖。运行 [uv 库存 Worker](../../labs/uv-warehouse-dependency-groups/README.md)，核对测试环境、运行环境与过期锁文件。 [uv 锁定和同步](https://docs.astral.sh/uv/concepts/projects/sync/)
+
 ## Maven Enforcer
 
 Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建时检查同一坐标是否沿不同依赖路径使用不同版本。运行 [Maven Enforcer 依赖收敛](../../labs/maven-enforcer-dependency-convergence/README.md)，对照版本一致时通过，以及直接和传递依赖版本冲突时的完整路径。[依赖收敛规则](https://maven.apache.org/enforcer/enforcer-rules/dependencyConvergence.html)

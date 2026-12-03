@@ -358,6 +358,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 交付文件需要在下载后核对来源和内容时，运行 [Cosign + SHA-256 发布清单](../labs/cosign-release-manifest/README.md)，分别观察摘要变化和签名验证失败。
 
+Python Worker 要让 CI 与部署沿用同一依赖锁时，运行 [uv + HTTPX + pytest](../labs/uv-warehouse-dependency-groups/README.md)，核对两个独立环境和依赖约束修改后的锁文件检查。
+
 Java 项目准备升级公共依赖时，运行 [Maven Enforcer 依赖收敛验证](../labs/maven-enforcer-dependency-convergence/README.md)，观察直接依赖与传递路径冲突时，构建报告会指出的位置。
 
 Go 盘点任务为每次运行启动 Worker 时，运行 [goleak + Go Context](../labs/goleak-stock-worker-shutdown/README.md)，核对漏收尾的 goroutine 栈和正常退出后的检测结果。
