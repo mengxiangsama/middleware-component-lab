@@ -805,3 +805,9 @@ Syft + npm 锁文件提取和对比发布依赖
 现有 Jib 和 Harbor 教程覆盖镜像层与仓库，缺少交付时归档软件物料清单并核对依赖范围的实测。本轮收录 Syft，比较两份固定 npm 锁文件。[Syft JavaScript 扫描](https://oss.anchore.com/docs/capabilities/javascript/)
 
 Syft 1.57.2 原生扫描三次实测。运行清单各 4 条，加入开发依赖各 5 条，保留 strip-ansi 到 ansi-regex 的关系；运行清单只有 picocolors 从 1.1.0 变为 1.1.1。已删除下载归档、生成的 SBOM 和专用二进制，未打包 JAR。 [运行教程](../labs/syft-service-sbom/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffc0adec134b6b06ac74726183511cb099ce9d2d)
+
+Pulsar Shared + Java 用重试主题和死信隔离失败发货事件
+
+现有 Pulsar 实验覆盖 Key_Shared 同键路由与掉线接手，现有死信实践使用 Kafka。本轮补 Pulsar Shared 的独立重试主题、持久计数和死信复读。[Pulsar 重试与死信](https://pulsar.apache.org/docs/5.0.x/concepts-messaging/#retry-letter-topic)
+
+Pulsar 5.0.1、Java 17 和客户端 4.0.14 三次隔离联调。订单 101 在主主题收到一次、重试计数 1 和 2 后进入死信，原始主题、ID、键和正文一致；订单 102 正常消费且收到 broker 确认。经镜像 ID 与容器检查后删除本轮镜像，临时编译目录已清理，未打包 JAR。 [运行教程](../labs/pulsar-shipment-dead-letter/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d4ffaae45772fd7e6ed99cb89037e6e6fefc625)
