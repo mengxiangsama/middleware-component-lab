@@ -1063,3 +1063,9 @@ Apache Pekko Typed Actor 按运单安排箱位
 目录已有消息 Broker 和应用内事件，尚无 Java Actor 并发更新同一业务对象的示例。选取多工作者争用同一张发货单箱位的场景，说明信箱、状态和生命周期。
 
 JDK 17 和 Apache Pekko 2.0.0 启动真实 Typed ActorSystem。对同张 3 箱余量运单并发申请 2+2，始终只有一笔成功且剩 1。两次独立跑的获胜工作者不同。收到该 Actor 终止通知后，另一单仍正常申请 4 箱，余量 0。独立复跑通过，ActorSystem 和构建目录已清理。 [运行教程](../labs/pekko-shipment-reservation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0c7311bfc9ca12716f3936cf389a7b1b24264a4)
+
+Pydantic Settings 校验 Python 发货 Worker 启动配置
+
+已有 Java 配置监听和 Go 功能灰度，缺少 Python Worker 把本地 dotenv、容器设置和凭据文件合成类型化启动配置的示例。
+
+Python 3.13.7、Pydantic 2.14.4、pydantic-settings 2.16.3 复跑。环境变量把队列从 shipment-dev 改为 shipment-east、批次 20 改为 50，间隔保留 8 秒。挂载文件提供凭据，默认模型 JSON 遮盖值。批次 0 与缺失凭据精准定位字段。两次各 3 项通过，pip check 无依赖异常，独占虚拟环境已删除。 [运行教程](../labs/pydantic-settings-shipment-worker/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5c909776454cdfb1931a9b9821a63407f20796a6)
