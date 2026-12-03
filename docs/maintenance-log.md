@@ -1213,3 +1213,9 @@ Parsson 与 JSON Merge Patch 区分省略和显式删除
 已有 MapStruct 更新 Java 对象的部分字段，尚缺传入 JSON 时清楚区分省略、显式删除及整体替换数组的教程。选运单备注和通知渠道。
 
 JDK 17、Parsson 1.1.9、JSON-P 2.1.3 实跑 12 项。只传渠道保留备注；显式 null 删备注、空数组保留字段并清空渠道。非法字段和顶层数组被拒绝。把 null 当省略的反例被断言捕获，独立复跑通过，隔离 Maven 依赖和构建目录已清。 [运行教程](../labs/parsson-shipment-merge-patch/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76335552a70f20db60df6ca0243ec443177137dc)
+
+CloudEvents Go SDK 对比两种包裹 HTTP 事件格式
+
+已有 Broker 投递、Dapr 状态和 Jackson 业务类型映射，尚无独立 CloudEvents SDK 在 HTTP 上验证事件信封和头部的例子。
+
+Go 1.24.2、CloudEvents SDK v2.16.2 用真实回环 HTTP 运行。同一个 evt-parcel-101 以 structured JSON 信封或 binary ce-* 请求头加业务 JSON 送达，均返回 204。缺 ce-id 返回 400 且未接收包裹业务事件。独立 go test 和 go vet 通过，临时 Go 模块/编译缓存已清。 [运行教程](../labs/cloudevents-http-parcel/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a406f1e8ccea32c032a207dfd6ea52767638094b)
