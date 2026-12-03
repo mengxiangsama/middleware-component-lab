@@ -721,3 +721,9 @@ RocksDB + Java 原子保存累计件数和消费位点
 消息教程覆盖 Broker ACK 和数据库幂等，SQLite 教程覆盖报表快照与恢复。仓库尚缺嵌入式键值数据库把事件处理结果和消费进度写入同一个原子批次。本轮收录 RocksDB WriteBatch。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)
 
 JDK 17、RocksDB JNI 11.12.0 两次执行，每次两项测试通过。批次提交后重开得到 5 件和位点 41，重放不变，下一事件得到 7 件和位点 42。分步更新在提交位点前重开得到 5 件和位点 40，重放误增到 8 件。临时数据库和 Maven 构建输出已清理，未打包 JAR。 [运行教程](../labs/rocksdb-shipment-checkpoint/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/333b72b9a20df597c88e328ab9399774464749fe)
+
+Jdbi SQL Object + H2 订单与审计共用事务
+
+MyBatis 已演示 Mapper 绑定，Spring R2DBC 已演示响应式事务，仓库尚缺 Jdbi 命名参数 SQL Object 和同一 Handle 的多 DAO 事务。收录使用 H2 主键约束对照独立调用和同一事务。[Jdbi 托管事务](https://jdbi.org/releases/3.55.0/#_managed_transactions)
+
+JDK 17、Jdbi 3.55.0 与 H2 2.5.252 四次实测。首个订单和审计一起提交，重复请求号返回 SQLState 23505，事务中的第二个订单回滚。两次独立 onDemand 调用遇到同样的错误，已提交的第三个订单仍存在。独立 JDBC 核对了订单和审计内容，临时数据库及 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/jdbi-order-transaction/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffcb0aff3aa0a175df464d9bd8bd77cc13316e53)
