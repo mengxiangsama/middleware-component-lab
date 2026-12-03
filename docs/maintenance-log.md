@@ -1489,3 +1489,9 @@ Prometheus Go Client 同时导出报价延迟直方图
 已有 Micrometer 耗时桶、Prometheus 告警和 Pushgateway，缺少同一 Go 指标在 HTTP 文本及原生稀疏桶两种格式下的验证。用真正的客户端 Registry 和回环抓取。
 
 Go 1.26.11、client_golang v1.25.0 实跑。HTTP 文本五个经典桶计数为 0、2、3、4、4；Protobuf 原生 schema 3、四个正向稀疏桶。两种格式均为四次观测合计 0.28 秒。独立检出复跑与 go vet 通过，隔离工具链和缓存已清。 [运行教程](../labs/prometheus-go-native-quote-histogram/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/94cf168a199e083600d2c2e0c23579ea065b79a1)
+
+确定性 CBOR 为库存快照生成可复现的摘要
+
+已有 Avro、Protobuf 和文件摘要示例，缺少 CBOR 消息因字段顺序产生不同字节时如何核对同一业务快照。用 fxamacker/cbor 和 SHA-256 验证。
+
+Go 1.24.2 与 fxamacker/cbor v2.10.0 实跑两项。两种字段顺序重编码字节和 SHA-256 一致，库存或修订号改变时指纹不同；重复、未知、缺失字段及截断均拒绝。独立检出复跑与 go vet 通过，隔离缓存已清。 [运行教程](../labs/cbor-stock-fingerprint/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/193b76a22d87f2d1e9bfae25e7fb7f6eb2062769)
