@@ -1363,3 +1363,9 @@ Hypothesis + unittest 验证发货库存状态
 已有单步订单与库存示例，缺少预占、取消、发货和重复请求交错时自动生成操作序列的测试。用 Hypothesis 状态机和独立订单模型逐步核对。
 
 Python 3.13.7 和 Hypothesis 6.170.27 实跑，两项测试通过。状态机最多每个样例 25 步，核对可用、预占、已发和总量。故意把取消回补改成两倍后，缩短到初始库存 1、预占 1、取消，观察实际可用 2、应为 1。未修改版本复跑通过，临时环境已清。 [运行教程](../labs/hypothesis-stock-state-machine/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25f920688b252d75fd563900d6e13f39f3ee45ef)
+
+Go net/http 按文件版本续传仓库报表
+
+已有 S3 分段上传与 HTTP ETag 缓存示例，缺少下载一半遇到连接中断或报表重算的处理。用 Go ServeContent、Range 和 If-Range 验证。
+
+Go 1.24.2 本地 HTTP 服务实跑。保存 29 字节后同版返回 206，下载 26 字节后与原文件逐字节相同。旧 ETag 对新版返回 200 与完整 71 字节，偏移超限返回 416，错误 206 起点被客户端拒绝。独立检出复跑和 go vet 通过，测试临时文件已清。 [运行教程](../labs/go-http-range-report-download/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f916b7c9235326037e6d4cf74dbaa40f25fc3139)
