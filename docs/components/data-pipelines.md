@@ -159,6 +159,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
+## Polars
+
+运费明细分在多个 CSV 时，可用 Polars `scan_csv` 先构建懒执行查询，筛选已发货状态，在北京时间取周一日期后按周和仓库汇总分币。运行 [Polars 发货周报](../../labs/polars-shipment-weekly/README.md)，核对日期右边界、四组仓库结果和优化计划里的列裁剪、筛选下推。[Polars LazyFrame 优化](https://docs.pola.rs/user-guide/lazy/optimizations/)
+
 ## Apache Calcite
 
 Java 服务要给自定义发货数据源提供 SQL 查询时，可以使用 Calcite `FilterableTable` 承接可执行过滤。适配器可以先做仓库筛选，完整条件仍由 Calcite 按协议求值。运行 [Calcite 发货过滤](../../labs/calcite-shipment-filter-pushdown/README.md)，核对适配器交出的行、保留的条件和 JDBC 结果。[Calcite FilterableTable](https://calcite.apache.org/javadocAggregate/org/apache/calcite/schema/FilterableTable.html)

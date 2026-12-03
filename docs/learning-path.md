@@ -210,6 +210,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow + DuckDB 发货流](../labs/arrow-duckdb-shipment-stream/README.md)，核对各仓发货号和十进制金额。
 
+物流财务要按北京时间周一汇总各仓运费时，运行 [Polars + Python 发货周报](../labs/polars-shipment-weekly/README.md)，核对跨日记录归属、半开时间区间和实际 CSV 扫描计划。
+
 自定义数据源需要接入 SQL 查询时，运行 [Apache Calcite 发货过滤下推](../labs/calcite-shipment-filter-pushdown/README.md)，核对可下推与必须保留的原条件对应的 JDBC 结果。
 
 发货事件的上报顺序与发生顺序不一致时，运行 [QuestDB + HTTP ILP](../labs/questdb-shipment-event-time/README.md)，核对真实可见的到达顺序和事件时间分钟报表。

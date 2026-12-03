@@ -1,0 +1,5 @@
+shipment_id,warehouse,status,shipped_at_utc,freight_fen,carrier
+SHIP-100,EAST,SHIPPED,2026-11-22T15:59:59Z,9999,standard
+SHIP-101,EAST,SHIPPED,2026-11-22T16:00:00Z,1200,standard
+SHIP-102,EAST,SHIPPED,2026-11-29T15:59:59Z,199,express
+SHIP-103,WEST,SHIPPED,2026-11-29T15:10:00Z,350,standard
