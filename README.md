@@ -22,6 +22,7 @@
 | 一条失败发货事件怎样隔离并继续处理同分区订单 | [Spring Kafka + Kafka 死信主题](labs/spring-kafka-shipment-dlt/README.md)，运行 `python3 -B -u labs/spring-kafka-shipment-dlt/verify.py` 核对有限重试与原位点。 |
 | 两个 Worker 怎样领取同一分区的独立发货任务 | [Kafka Share Group + Java](labs/kafka-share-group/README.md)，启动 Kafka 4.4.0 后运行 `./mvnw -B -ntp -f labs/kafka-share-group/pom.xml -Dkafka.bootstrap.servers=127.0.0.1:19092 clean verify`，核对逐条确认和释放后重投。 |
 | 多个发货消费者怎样分摊订单并保持同一订单的事件顺序 | [Pulsar Key_Shared + Java](labs/pulsar-key-shared/README.md)，运行 `sh labs/pulsar-key-shared/verify.sh` 核对同键路由和状态顺序，并验证 [A 掉线后 B 接手未确认事件](labs/pulsar-key-shared/README.md#auto_split-消费者接手)。 |
+| 东仓加急 Worker 怎样只接同仓加急发货任务 | [Apache Artemis + Jakarta Messaging selector](labs/artemis-shipment-selector/README.md)，运行 `./mvnw -B -ntp -f labs/artemis-shipment-selector/pom.xml clean test` 核对按属性消费。 |
 | 坏的订单消息总是处理失败时怎样隔离 | [ActiveMQ Artemis + Jakarta JMS](labs/artemis-jms-dead-letter/README.md)，运行 `./mvnw -B -f labs/artemis-jms-dead-letter/pom.xml clean verify` 核对重投、死信与正常提交。 |
 | 收到 Broker 确认后怎样核对消息确实有路由 | [RabbitMQ + Java 发布确认](labs/rabbitmq-publisher-confirms/README.md)，运行 `sh labs/rabbitmq-publisher-confirms/verify.sh` 对照入队和 `NO_ROUTE` 返回。 |
 | 慢发货 Worker 占用任务时怎样避免堆在它的通道里 | [RabbitMQ 消费预取](labs/rabbitmq-worker-prefetch/README.md)，准备 JDK 17 和 Docker，运行 `sh labs/rabbitmq-worker-prefetch/verify.sh` 核对 ready 与未确认数量。 |

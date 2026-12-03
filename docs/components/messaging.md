@@ -26,6 +26,8 @@ Artemis 是消息 Broker。生产者发到地址，Broker 按路由类型把消�
 
 Jakarta Messaging（JMS）是 Java 消息客户端规范。应用由 Broker 提供的 `ConnectionFactory` 创建上下文，选择队列、发送消息和接收消息。选择 `SESSION_TRANSACTED` 后，客户端通过提交或回滚结束本次消息事务。示例使用 [Apache ActiveMQ Artemis](#apache-activemq-artemis) 按源地址执行重投和死信规则。[Jakarta Messaging 3.1](https://jakarta.ee/specifications/messaging/3.1/)
 
+同一 ANYCAST 队列的 Worker 只处理部分发货属性时，可用 Jakarta Messaging selector。运行 [Apache Artemis 发货属性实验](../../labs/artemis-shipment-selector/README.md)，核对东仓加急 Worker 只消费符合条件的任务，其他消息留给后续消费者。[Artemis 消费者过滤](https://artemis.apache.org/components/artemis/documentation/latest/address-model.html)
+
 ## Apache RocketMQ
 
 本仓库的 NameServer 和 Broker 使用 [Compose 镜像 `apache/rocketmq:5.5.0`](../../compose.yaml)，Java 客户端使用 [`org.apache.rocketmq:rocketmq-client:5.5.1`](../../pom.xml)，通过 Remoting 连接 NameServer 和 Broker。以下清单以这组版本为准。 [5.5.0 与 5.5.1 发布记录](https://github.com/apache/rocketmq/releases)

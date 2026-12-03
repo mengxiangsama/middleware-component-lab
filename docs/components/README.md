@@ -7,7 +7,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [RabbitMQ](messaging.md#rabbitmq) | 工作队列、Exchange 路由、发布确认、消费 ACK 和 vhost 权限。**联调实测** · [发布确认和无路由返回](../../labs/rabbitmq-publisher-confirms/README.md) · [发布和消费权限隔离](../../labs/rabbitmq-shipment-permissions/README.md) · [用预取预算协调快慢 Worker](../../labs/rabbitmq-worker-prefetch/README.md)。 |
-| [Apache ActiveMQ Artemis](messaging.md#apache-activemq-artemis) | 地址、队列、投递与死信。**联调实测** · [搭配 Jakarta JMS 隔离坏消息](../../labs/artemis-jms-dead-letter/README.md)。 |
+| [Apache ActiveMQ Artemis](messaging.md#apache-activemq-artemis) | 地址、队列、投递与死信。**联调实测** · [搭配 Jakarta JMS 隔离坏消息](../../labs/artemis-jms-dead-letter/README.md) · [按仓库和承运类型消费](../../labs/artemis-shipment-selector/README.md)。 |
 | [Jakarta JMS](messaging.md#jakarta-jms) | Java 消息发送、消费、确认与事务 API。**联调实测** · [用事务回滚触发重投](../../labs/artemis-jms-dead-letter/README.md)。 |
 | [Apache RocketMQ](messaging.md#apache-rocketmq) | 普通、顺序、定时、事务消息，以及重试和死信 |
 | [Apache Kafka](messaging.md#apache-kafka) | 分区事件流、消费组、位点提交和历史回放。**联调实测** · [Java Client 位点恢复与独立重放](../../labs/kafka-offset-replay/README.md) · [共享消费组的逐条确认与重投](../../labs/kafka-share-group/README.md)。 |
