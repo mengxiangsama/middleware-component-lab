@@ -673,3 +673,9 @@ Redisson + Valkey 拒绝过期持锁者扣库存
 ZooKeeper + Curator 已覆盖日结同仓互斥，Redisson + Valkey 已覆盖跨实例限流，缺少持锁进程暂停后数据库如何拒绝迟到写入的实验。本轮用 RFencedLock 取递增令牌，由 JDBC 库存更新原子比较与写入 last_fence。[Redisson Fenced Lock](https://redisson.pro/docs/data-and-services/locks-and-synchronizers/#fenced-lock)
 
 Java 17、Redisson 4.8.0、Valkey 9.2.1、H2 2.5.252 三次实测通过。A 的 2 秒租约实际剩 1998–1999 ms，过期后 B 取得令牌 2 并更新 1 行。迟到的 A 持令牌 1、库存余量充足，仍更新 0 行，最终库存 7、last_fence=2。临时容器、测试目录和本轮下载的专用 Valkey 镜像均已清理。 [运行教程](../labs/redisson-fenced-inventory/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e632f994e5b98da2939dfe380fa651e1103ab48)
+
+Aeron + Java 同机发货信号背压
+
+Netty 已覆盖长连接和空闲回收，NATS 与 RabbitMQ 已覆盖 Broker 投递控制。现有分册缺少同机共享日志回压的实测，本轮收录 Aeron Publication 与 Subscription 的显式返回码。[Aeron 发布与订阅](https://aeron.io/docs/aeron/publications-subscriptions/)
+
+Aeron 1.54.3、JDK 17 三次实测通过。暂停轮询时成功提交 1–29，记录 30 返回 BACK_PRESSURED（-2）且发布位置未推进。恢复轮询再提交记录 30 后按序收到 1–30。将重试改为 ID 31 会触发顺序断言。测试验证 IPC 驱动目录已删除，Maven 输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/aeron-ipc-back-pressure/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/72181eafac3f0a4409a8cebf9df07b1c45ef1081)
