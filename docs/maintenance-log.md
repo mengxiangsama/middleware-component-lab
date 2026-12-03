@@ -1195,3 +1195,9 @@ Restic 恢复发货对账导出的历史快照
 已有 Litestream 恢复 SQLite 副本，用独立文件目录保存和复核反复覆盖的 CSV 是另一个真实任务。选 Restic 加密快照、按版本恢复和完整性检查。
 
 使用核验官方校验和的 Restic 0.20.0 macOS ARM64 原生程序。创建两份不同快照，旧快照恢复 101/1120 分，最新恢复 101/1345 分和 102/890 分。新目录下字节一致，原报表未被改写，check --read-data 通过，错误测试密码被拒。独立复跑成功，已删除测试仓库、归档与二进制。 [运行教程](../labs/restic-shipment-report-restore/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c926833662abf5081e15d09cd6d3ffab4a813ae)
+
+Resilience4j 有界线程池处理阻塞报价
+
+Resilience4j 分册已有信号量并发控制与多承运商隔离，待补有界线程池模式。选承运商阻塞报价，用返回阶段和实际队列状态验证调用方、工作线程及等待槽。
+
+JDK 17、Resilience4j 2.4.0。一个专用线程和一个队列槽时，S101 在 bulkhead-carrier-quotes-1 执行，S102 等待，S103 同步抛 BulkheadFullException 并记录一次拒绝。释放首笔后实际执行顺序 S101/S102，队列清零。独立复跑通过，关闭线程池并清理构建与隔离依赖。 [运行教程](../labs/resilience4j-thread-pool-shipments/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/168dd97c858ad44dddc688fec3df2fe0aea13e8c)
