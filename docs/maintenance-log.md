@@ -541,3 +541,9 @@ chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把
 - MySQL 对照中，将签收单外键改为 `ON DELETE RESTRICT` 后，`REPLACE` 返回错误 1451。原教程的 `ON DELETE CASCADE` 场景实测删除原签收单，按列更新保留原签收单。
 - 同一 Kafka Broker 与 Spring Kafka 消费组持续处理 400.297 秒。10 组发货记录产生 30 次失败调用、10 次正常调用及 10 条独立死信。原分区为 0，原位点依次为 0、2 至 18，最终已提交的下一位点为 20。
 - 本轮下载的 MySQL 8.4.13、OpenBao 2.7.3、PostgreSQL 17.12、Nacos 3.3.1 和 Kafka 4.4.0 镜像在各自实测结束后删除。本轮本地 JAR 产物为 0，临时容器、网络、构建目录和下载的原生验证工具已清理。
+
+## 2026-12-03 · DuckDB 合并改版前后的 Parquet 订单导出
+
+检查根 README、数据同步学习路线、现有 DuckDB 日期分区实验与近期提交。既有示例处理同一结构的日期分区，本轮补充订单导出新增字段及改变顺序时，如何保留历史订单并按已知值核对优惠。[合并结构](https://duckdb.org/docs/lts/data/multiple_files/combining_schemas) · [Parquet 读取](https://duckdb.org/docs/stable/data/parquet/overview)
+
+在 macOS 26.5 ARM64、Python 3.13.7 与 DuckDB 2.0.1 上实际写入两份 Parquet 并连续两次运行 `python -B labs/duckdb-parquet-schema/verify.py`。普通读取以旧文件为首时结果保留旧列。启用 `union_by_name` 后交换文件顺序，五条明细与两个渠道汇总均一致。app 有 3 单、4,700 分，2 单优惠已知、合计 200 分；web 有 2 单、4,300 分，优惠已知数为 0、合计为 NULL。旧记录缺字段保持 NULL，新记录明确填写的 0 保持为 0。示例限于增列和列换序，首页、组件目录、分册和学习路线均有入口。 [运行教程](../labs/duckdb-parquet-schema/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b077217e47872ac1b65373c29e49db171920a8d2)
