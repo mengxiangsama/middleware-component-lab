@@ -703,3 +703,9 @@ Resilience4j + Java 隔离承运商报价并发
 组件分册已有单接口的并发限制、实际库存 HTTP 重试和熔断教程，缺少不同下游之间的隔离及多实例限额实测。本轮用两个本地 HTTP 承运商端点验证按名称分配信号量。[Resilience4j Bulkhead](https://resilience4j.readme.io/docs/bulkhead)
 
 JDK 17 与 Resilience4j 2.4.0 四次实测。A 的首个请求占用唯一许可，同实例第二次 A 在 HTTP 前被拒，B 正常返回，另一 Registry 仍可访问 A。首请求成功及后续 HTTP 503 都归还许可，A 后续正常。测试端点和临时 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/resilience4j-shipping-bulkheads/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/95008667ebdf44b874e4bd179c13d585184187cb)
+
+Netty + TCP 发货终端长度字段分帧
+
+Netty 已覆盖 WebSocket 与读空闲回收，分册把 TCP 自定义协议的帧边界列为待补。本轮用发货扫描终端消息演示带限长的长度字段解码。[Netty 长度字段解码器](https://netty.io/4.2/api/io/netty/handler/codec/LengthFieldBasedFrameDecoder.html)
+
+JDK 17、Netty 4.2.21.Final 三次实测，每次三项测试通过。分段输入到齐后产出消息，合并输入按序拆成两条。1024 字节正文正常、声明 1025 字节立即拒绝。真实 TCP 验证超长帧只关闭该连接，服务仍可响应。构建输出与临时监听已清理，未打包 JAR。 [运行教程](../labs/netty-length-field-framing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/feaec78ff0b727a513e0615ead0bd0601f1f52d8)
