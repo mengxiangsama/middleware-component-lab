@@ -56,6 +56,7 @@
 | 报表读取期间怎样继续登记新发货 | [SQLite + JDBC 读写快照](labs/sqlite-wal-snapshot/README.md)，运行 `./mvnw -B -f labs/sqlite-wal-snapshot/pom.xml clean verify` 核对报表金额与写入竞争。 |
 | 订单列表翻页时有新订单插入，怎样避免重复读取 | [jOOQ + H2 游标分页](labs/jooq-seek-pagination/README.md)，准备 JDK 21 后运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，对照偏移分页和双字段游标。 |
 | 多个发货 Worker 怎样从同一张表领取任务 | [MySQL + JDBC 跳过锁定任务](labs/mysql-skip-locked/README.md)，运行 `sh labs/mysql-skip-locked/verify.sh` 核对并行领取和回滚后的接手。 |
+| 按门店和日期查发货流水时怎样验证索引有效 | [MySQL 复合索引与执行计划](labs/mysql-shipment-index/README.md)，准备 Docker 和 Python 3，运行 `python3 labs/mysql-shipment-index/verify.py`，核对实际扫描行数和查询结果。 |
 | CSV 导入接口临时失败时怎样重投和归档 | [Camel File + HTTP](labs/camel-file-http-import/README.md)，运行 `./mvnw -B -f labs/camel-file-http-import/pom.xml clean verify` 验证重投及成功后的文件移动。 |
 | 怎样把完整的对账 CSV 交给合作方读取 | [Apache MINA SSHD + SFTP](labs/sftp-staged-upload/README.md)，运行 `./mvnw -B -ntp -f labs/sftp-staged-upload/pom.xml test` 核对主机密钥、临时文件和最终内容。 |
 | 两个请求同时购买最后一件商品怎样防止超卖 | [MyBatis + H2 条件更新](labs/mybatis-stock-update/README.md)，运行 `./mvnw -B -f labs/mybatis-stock-update/pom.xml clean verify` 核对成功次数和最终余量。 |
