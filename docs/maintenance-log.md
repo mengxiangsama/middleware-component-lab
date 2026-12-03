@@ -595,3 +595,9 @@ JDK 17.0.16、Curator 5.9.0、嵌入式 ZooKeeper 3.9.3，通过初测、两次�
 检查日志采集、链路传播和近期指标实验。现有示例验证集中采集与跨 HTTP 链路传播，应用将发货查询提交给本地线程池时，还要核对请求内日志字段的捕获与异常退出后的恢复。[Micrometer Context Propagation](https://docs.micrometer.io/context-propagation/reference/purpose.html)
 
 macOS ARM64、JDK 17.0.16、Micrometer Context Propagation 1.2.1、Logback 1.5.38 初测和独立复跑通过。锁住工作线程直到主线程提交两个任务并清空 MDC，真正的 Logback 事件仍分别写出 shipment-101 和 shipment-102；第二个任务抛出异常，下一条普通任务的日志没有这两个编号。四条记录都保留工作线程的 stock-pool 字段。两份构建目录已清理，镜像和 JAR 产物均为 0。 [运行教程](../labs/micrometer-mdc-executor/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4a214a6bd3b4c8a1b09fb5f7559df2ea27c91a9f)
+
+## 2026-12-03 · CUE 在扩容前核对数据库连接预算
+
+检查 Helm 参数校验与 Kustomize 清单。现有验证关注单字段和渲染清单，扩容时副本数与应用连接池上限的乘积可能超过数据库预算。本轮增加 CUE 跨字段检查。[CUE 校验 YAML](https://cuelang.org/docs/howto/validate-yaml-using-cue/)
+
+macOS ARM64、官方 CUE 0.18.0 原生二进制已通过摘要校验，初测、两个干净检出与独立复跑均通过。6×12=72 通过，10×12=120 被拒，报告 plannedConnections 超过预算 100。10×10=100 在边界通过。三个最小值为 0 的字段被分别拒绝，删去上界的对照被验证脚本捕获。原生验证工具和归档已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/cue-database-budget/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1b6b4137f3b63af0c5623c1fbf1377aa99ca3ae0)
