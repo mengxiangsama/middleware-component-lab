@@ -80,6 +80,10 @@ Tag Router 按每次 RPC 的 `dubbo.tag` 从候选 Provider 地址中筛选实�
 
 多个商户通过同一出口 IP 请求报价时，可以让 HAProxy 使用认证得到的商户 ID 作为 stick table 键，超限请求在代理层返回 `429`。运行 [HAProxy + HTTP 商户限流](../../labs/haproxy-merchant-rate/README.md)，核对共享 IP 的两个商户各有额度、外部同名头不会改变计数归属，以及统计窗口过后请求恢复。[HAProxy 流量限制](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/security/traffic-policing/)
 
+## Traefik
+
+发货和退货应用共用 HTTP 入口时，用 Traefik file provider 加载动态路由，并结合 `Path`、带斜杠的 `PathPrefix` 与 `StripPrefix`。运行 [Traefik + HTTP 发货退货分流](../../labs/traefik-shipment-route/README.md)，检查两个真实后端的收到路径、查询、原前缀头以及相似但未匹配的 URL。[Traefik 路由规则](https://doc.traefik.io/traefik/reference/routing-configuration/http/routing/rules-and-priority/) · [StripPrefix](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/stripprefix/)
+
 ## Spring Cloud Gateway
 
 运行 [WebFlux Header 路由实验](../../labs/spring-cloud-gateway/README.md)，用两个本地 HTTP 上游验证精确匹配和 Header 转发，再停止灰度上游核对响应以及稳定版是否收到请求。

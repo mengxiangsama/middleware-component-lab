@@ -1,0 +1,20 @@
+[http.routers.shipments]
+  entryPoints = ["web"]
+  rule = "Path(`/fulfillment/shipments`) || PathPrefix(`/fulfillment/shipments/`)"
+  middlewares = ["strip-fulfillment"]
+  service = "shipments"
+
+[http.routers.returns]
+  entryPoints = ["web"]
+  rule = "Path(`/fulfillment/returns`) || PathPrefix(`/fulfillment/returns/`)"
+  middlewares = ["strip-fulfillment"]
+  service = "returns"
+
+[http.middlewares.strip-fulfillment.stripPrefix]
+  prefixes = ["/fulfillment"]
+
+[[http.services.shipments.loadBalancer.servers]]
+  url = "http://127.0.0.1:SHIPMENTS_PORT"
+
+[[http.services.returns.loadBalancer.servers]]
+  url = "http://127.0.0.1:RETURNS_PORT"
