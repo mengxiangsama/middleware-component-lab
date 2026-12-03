@@ -829,3 +829,9 @@ Apache Tika + Java 校验发货凭证格式
 SeaweedFS 已覆盖直传和分段上传，仓库缺少在应用保存附件前识别实际内容并保持原输入流可读的例子。本轮收录 Tika Core，不需外部存储服务。[Tika Java API](https://tika.apache.org/4.2.x/using-tika/java-api/index.html)
 
 JDK 17、Tika 4.2.0 至少三轮实测，三项用例均通过。PNG 正常，HTML 取名 .png 仍识别为 text/html 并拒绝，PNG 用 .txt 也被后缀规则拒绝。探测后完整读到原字节，并由调用方关闭源流。已清理生成类及本轮专用 Maven 缓存，未打包 JAR。 [运行教程](../labs/tika-upload-content-type/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cda546f193efcb260482c02f41d2d30c227f0067)
+
+JDK Flight Recorder 录制发货确认锁竞争
+
+现有可观测性分册有 HTTP 指标、日志上下文和分布式 Trace，缺少从 JVM 事件定位同步锁等待的实测。本轮收录 JFR `jdk.JavaMonitorEnter` 和命令行复读。[OpenJDK 事件定义](https://github.com/openjdk/jdk/blob/master/src/hotspot/share/jfr/metadata/metadata.xml)
+
+Corretto 21.0.5 两次录制读到约 127–128 ms 的真实锁等待。监视器 ShipmentDesk、等待 shipment-confirm、上一持有者 shipment-import，方法 confirmShipment 均匹配；JDK CLI 复读一致。将阈值改为 2 秒后预期未录到目标事件。临时 JFR 文件已删除，未打包 JAR。 [运行教程](../labs/jfr-shipment-lock/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0662d3ca5bf8ddc5f100142dd7ec667b692269ab)
