@@ -583,3 +583,9 @@ macOS ARM64、Go 1.24.2、nats.go 1.49.0 与官方 NATS Server 2.15.3 实测、�
 检查 gRPC 的健康探针、截止时间传播和现有调用示例。待补场景为后端已经停机时送来的读请求怎样在单次时限内等连接恢复，并核对后台从未恢复时的结果。[gRPC Wait-for-Ready](https://grpc.io/docs/guides/wait-for-ready/) · [gRPC 截止时间](https://grpc.io/docs/guides/deadlines/)
 
 OpenJDK 17.0.16、gRPC Java 1.86.0、Protobuf 4.33.0，真实环回服务和 Maven 两项测试通过，初测、两个独立干净检出和集成复跑均验证。集成复跑中默认 RPC 在连接 TRANSIENT_FAILURE 时立即返回 UNAVAILABLE，Wait-for-Ready 在服务恢复后约 1,027 毫秒读到 SHIPPED，后端只执行一次。服务始终缺席时约 512 毫秒返回 DEADLINE_EXCEEDED。移除 Wait-for-Ready 的对照触发提前失败。临时构建目录清理完毕，本轮没有镜像，JAR 产物为 0。 [运行教程](../labs/grpc-wait-for-ready/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6db48c8bed771d4a6716f0ccebf7e29726afcfb5)
+
+## 2026-12-03 · Curator 按仓库协调发货日结
+
+检查 CuratorCache、etcd 选主和已有发货用例。已有配置监听和全局选主，仓库批次需要同仓互斥、跨仓独立与持久去重。本轮使用 Curator 和 ZooKeeper 实测路径锁行为。[Curator 共享可重入锁](https://curator.apache.org/docs/recipes-shared-reentrant-lock/) · [ZooKeeper 锁协调](https://zookeeper.apache.org/doc/r3.9.3/recipes.html#sc_recipes_Locks)
+
+JDK 17.0.16、Curator 5.9.0、嵌入式 ZooKeeper 3.9.3，通过初测、两次干净检出和独立复跑。两个独立会话中 A 持有东仓锁，B 用 300 毫秒预算申请超时，结果保持 PENDING 版本 0。西仓仍可获锁。A 释放后 B 写入 CLOSED:worker-b 版本 1，重复操作返回 ALREADY_CLOSED。用错锁路径的对照被验证器抓到。验证结束已清理构建目录和临时服务，镜像和 JAR 产物均为 0。 [运行教程](../labs/curator-warehouse-mutex/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5e9e72458f46c5a848caefd1b105ef163d69209d)
