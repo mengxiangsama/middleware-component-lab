@@ -1393,3 +1393,9 @@ goleak 检测 Go 库存 Worker 退出残留
 已有 errgroup 请求取消示例，缺少单独的 Worker 收尾检查和 goroutine 栈定位。用 Go Context 和 goleak 验证调用方是否等待退出。
 
 Go 1.24.2 与 goleak v1.3.0 实跑。接收仓库库存 17 件后，未取消时找到阻塞中的 RunStockWorker 栈，取消并等待 done 后无新增 goroutine。独立检出 -race 复跑和 go vet 均通过，隔离缓存已清。 [运行教程](../labs/goleak-stock-worker-shutdown/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e63f6f4e93b4caf447ceea463c9dd07468de7792)
+
+Hibernate Envers + H2 查询库存的已提交历史
+
+已有 ORM 实体关联和库侧更新教程，缺少用同一个业务事务管理库存历史，以及回滚后怎样查询的例子。用 Envers、Hibernate ORM 和 H2 验证。
+
+JDK 17、Hibernate ORM 与 Envers 7.4.17.Final、H2 2.5.252 实跑。两次提交的快照分别为 5 和 9；第三笔刷新到库时本事务读到 13，回滚后新会话仍读 9，AuditReader 仅找到前两笔。独立检出通过，构建与隔离缓存已清。 [运行教程](../labs/envers-stock-history/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/acd2723dae1ed0d4430bf3aad06d953f8146bf78)
