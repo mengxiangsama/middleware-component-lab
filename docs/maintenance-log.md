@@ -991,3 +991,9 @@ Apache Artemis + Jakarta JMS 同队列延时提货提醒
 已验证 Artemis 消费者选择器及死信，RocketMQ 教程已有定时事件。本轮补 Artemis 的 JMS 发送延迟与 Broker 调度状态，验证同队列即时和延时消息。[Artemis 调度消息](https://artemis.apache.org/components/artemis/documentation/latest/scheduled-messages.html)
 
 JDK 17、Artemis 2.57.0 三次真实内嵌 Broker 验证。先发送的 SHIP-101 在调度记录中，后发送的 SHIP-202 先到；到期前查询为空，SHIP-101 达到到期时间后收到，调度数量归零。Broker、临时数据及编译目录已清理，未打包 JAR。 [运行教程](../labs/artemis-scheduled-shipment-delivery/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6dc58bd9be4ef7ee4972ea9ad8ae7706e428b807)
+
+Mosquitto + Paho MQTT 5 遗嘱报告意外掉线
+
+现有 MQTT 实验覆盖设备持久会话和离线指令，本轮补 Broker 代设备报告意外断开及正常维护下线时的区别。[MQTT 5.0 规范](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html)
+
+Mosquitto 2.1.4 macOS ARM64、Paho 2.1.0 三次真实联调。普通维护发送 DISCONNECT，异常终端关闭 TCP 后监控收到该终端 QoS 1 离线遗嘱。收到后续标记时整个观察序列中没有维护遗嘱。构建源码、专用二进制、虚拟环境和临时进程均清理，未生成镜像或打包 JAR。 [运行教程](../labs/mosquitto-warehouse-last-will/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e56283f408573e962d8005a673aaa28bb8c7aa3)
