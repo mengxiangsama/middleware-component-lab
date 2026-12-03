@@ -75,6 +75,10 @@ store-a manual rerun started after release
 
 门店日结任务需要跨重启保留时，用 Spring Boot 提供的数据源，把 Quartz 的任务和触发器写到 JDBC JobStore。重启保持调度器名和数据库配置一致，Quartz 就能读回原触发器，再按 `FireNow` 补跑一次。用 [门店对账联调](../../labs/quartz-jdbc/README.md) 核对持久化记录、misfire 回调和对账结果。
 
+## JobRunr
+
+接单接口需要先返回，再由后台 Worker 创建拣货单时，用 `JobScheduler` 把任务参数持久化到 SQL 存储，把 Job ID 留给调用方查询。Worker 使用同一数据库和匹配的方法签名，再开启 `BackgroundJobServer`。运行 [JobRunr + H2 发货任务](../../labs/jobrunr-persistent-shipment-job/README.md)，让发布进程先退出，核对新 Worker 读到同一个 `ENQUEUED` Job，执行后数据库中有一条拣货单。[JobRunr 入队](https://www.jobrunr.io/en/documentation/background-methods/enqueueing-jobs/)
+
 ## Temporal
 
 Temporal 运行带状态的工作流。Workflow 安排步骤，Activity 执行 HTTP 或数据库操作，并可配置每次尝试的超时、重试间隔和次数。Activity 调用写接口时携带稳定的业务幂等键，外部服务用该键识别重试并复用已有结果。[Temporal 重试策略](https://docs.temporal.io/encyclopedia/retry-policies) · [Activity 与幂等性](https://docs.temporal.io/activity-definition)

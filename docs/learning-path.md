@@ -100,6 +100,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 文件导入中途失败后需要继续处理时，运行 [Spring Batch + H2](../labs/spring-batch-chunk-restart/README.md)，用同一导入编号重跑，核对已提交行、持久化检查点和续跑写入数。
 
+接口登记发货任务后可能退出时，运行 [JobRunr + H2](../labs/jobrunr-persistent-shipment-job/README.md)，验证后来启动的 Worker 能用同一个 Job ID 完成持久化任务。
+
 需要按内部域联邦 DNS 时，运行 [CoreDNS 条件转发](../labs/coredns-conditional-forwarding/README.md)，对照解析记录、权威 NXDOMAIN 和未配置域。
 
 订单服务与仓库服务分别管理每分钟接单上限时，运行 [Nacos + Java 配置监听](../labs/nacos-order-config/README.md)，检查同名配置的两个分组，以及线上更新前后的业务判断。
