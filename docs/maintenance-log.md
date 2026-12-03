@@ -979,3 +979,9 @@ Helidon SE + Java 21 实测 HTTP 虚拟线程处理器
 Undertow 已演示 XNIO Worker 移交，现有代码缺少 Java 21 虚拟线程 WebServer 的真实请求验证。本轮收录 Helidon SE，检测进程内处理线程及两个请求的顺序。[Helidon WebServer](https://helidon.io/docs/v4/se/webserver/webserver)
 
 JDK 21、Helidon 4.5.7 三次真实 HTTP 验证。承运商调用等待时状态请求返回 READY，释放后承运商返回 carrier-confirmed，两次均为 200，实际线程标志为虚拟。提前放行的反例触发顺序断言。回环监听、构建输出及专用 Maven 缓存已清理，未打包 JAR。 [运行教程](../labs/helidon-virtual-shipment-requests/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25ef61243e996295acd13d60ad1f4ccbb54a1f53)
+
+ZeroMQ + JeroMQ 按仓库前缀分发即时通知
+
+现有消息分册多通过独立 Broker 演示确认和重试，缺少直接 Java 消息套接字与 XPUB 订阅可见性的实际用法。本轮收录 ZeroMQ 与 JeroMQ。[ZeroMQ Pub/Sub](https://rfc.zeromq.org/spec/29/)
+
+JDK 17、JeroMQ 0.6.0 两次真实 TCP 通过。发布端先收到东仓和西仓订阅帧，再发送主题与正文，两个订阅端各仅得到自己的状态。加宽西仓前缀的对照收到东仓消息并触发断言。套接字和 Maven 构建输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/zeromq-warehouse-subscription/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae492f9b1f2d7aea0774d52100d43c834f9415b2)
