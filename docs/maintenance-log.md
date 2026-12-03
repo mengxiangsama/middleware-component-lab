@@ -667,3 +667,9 @@ macOS ARM64、OpenJDK 17.0.16、Flyway 13.13.0 与 H2 2.5.252 初测、两次干
 检查发货计时指标、线程池 MDC 与 Prometheus 示例。监控可随仓库标签被动态创建许多序列，本轮用定向的 MeterFilter 配合真实 Prometheus 注册表验证新增标签上限和既有指标。[Micrometer Meter Filter](https://docs.micrometer.io/micrometer/reference/concepts/meter-filters.html)
 
 macOS ARM64、OpenJDK 17.0.16 与 Micrometer 1.18.0。真实注册表初测、两次干净检出和独立复跑通过。发货指标抓取只有 east=5、north=3、west=2。第四个仓库的计数器为 Noop，上报 7 次未进入抓取结果。拒绝后 east 仍可累加；另一个健康检查指标保留 unexpected 标签并为 1。将上限放宽到 4 的对照检测到意外记录。构建目录已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/micrometer-prometheus-tag-budget/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35d515c0aa2d37877c32d2475362f35dd104852a)
+
+Redisson + Valkey 拒绝过期持锁者扣库存
+
+ZooKeeper + Curator 已覆盖日结同仓互斥，Redisson + Valkey 已覆盖跨实例限流，缺少持锁进程暂停后数据库如何拒绝迟到写入的实验。本轮用 RFencedLock 取递增令牌，由 JDBC 库存更新原子比较与写入 last_fence。[Redisson Fenced Lock](https://redisson.pro/docs/data-and-services/locks-and-synchronizers/#fenced-lock)
+
+Java 17、Redisson 4.8.0、Valkey 9.2.1、H2 2.5.252 三次实测通过。A 的 2 秒租约实际剩 1998–1999 ms，过期后 B 取得令牌 2 并更新 1 行。迟到的 A 持令牌 1、库存余量充足，仍更新 0 行，最终库存 7、last_fence=2。临时容器、测试目录和本轮下载的专用 Valkey 镜像均已清理。 [运行教程](../labs/redisson-fenced-inventory/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e632f994e5b98da2939dfe380fa651e1103ab48)
