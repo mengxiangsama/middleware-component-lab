@@ -571,3 +571,9 @@ OpenJDK 17.0.16、Spring Framework 7.1.0、R2DBC H2 1.1.0.RELEASE 与 H2 2.4.240
 检查路由分册、Spring Cloud Gateway Header 匹配及 Caddy 主备实验。既有教程覆盖有标记的确定性路由，缺少采用权重的普通流量、精确验收覆盖以及上游实收 Header 的联调。本轮使用 Envoy 和两个 HTTP 发货上游。[Envoy 路由](https://www.envoyproxy.io/docs/envoy/v1.40.2/api-v3/config/route/v3/route_components.proto)
 
 在 macOS 26.5 ARM64、Docker Engine 27.3.1、Envoy 1.40.2、Python 3.15.2 下实测两次及独立复跑均通过。每次 16 个 QA 请求全部命中灰度，普通请求每批 800 个，分别有 176、169、155 个命中灰度。精确条件与前缀不相同的标记照常加权，无关路径得到 404。上游按实际请求 ID 核对内部标记已删除。三个容器、临时网络和本轮下载的 Envoy 与 Python 镜像已清理，JAR 产物为 0。 [运行教程](../labs/envoy-shipment-canary/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/977c3d4803ef8d27a18f49c2e7561c9d6d1ae958)
+
+## 2026-12-03 · JetStream 发布确认丢失后的窗口内重发
+
+检查 JetStream 消费去重、发货任务和批次 KV 实验。消费端已有业务去重流程，发布端缺少用同一个 ID 重试、核对原内容和测试窗口边界的验证。[JetStream 发布者去重](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive#message-deduplication)
+
+macOS ARM64、Go 1.24.2、nats.go 1.49.0 与官方 NATS Server 2.15.3 实测、独立复跑和两次干净检出均通过。无确认订阅的首条完整消息被存为序号 1，同 ID 在 5 秒窗口内重发返回 duplicate=true 和序号 1，仍保留原 east 内容。不同 ID 获得序号 2；窗口过后重发原 ID 获得序号 3，真实 Stream 包含三条消息。试验进程、原生二进制及 JetStream 数据均已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/nats-jetstream-publish-dedup/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ca6eef27c914308fde2b05392f2e95691074d39)
