@@ -11,6 +11,10 @@
 
 商品同步任务使用固定 SKU 写入，同批有部分失败时，根据 `items` 找出失败记录，修正后单独补写。运行 [Elasticsearch + Python 商品批量索引](../../labs/elasticsearch-bulk-retry/README.md)，核对两次搜索和已成功文档的版本。
 
+### 重建商品索引后切换读写别名
+
+商品搜索与同步服务共用稳定别名时，可以先建新 Mapping，复制并追平数据，然后在一个 `_aliases` 请求中移除旧指向并添加新版写索引。运行 [Elasticsearch 商品读写别名](../../labs/elasticsearch-index-alias/README.md)，核对新版 keyword 搜索、同别名继续写入以及直接查看旧索引的商品值。[Elasticsearch Alias API](https://www.elastic.co/docs/manage-data/data-store/aliases)
+
 ## Apache Lucene
 
 Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜索视图，适合把查询嵌入同一个进程。SKU 用 `StringField` 保存完整标识，用同一个精确词项查询和替换文档。用 `SearcherManager` 管理搜索器引用与刷新，用 `commit()` 建立新的提交点。[SearcherManager](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/search/SearcherManager.html)

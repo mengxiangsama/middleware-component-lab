@@ -196,6 +196,7 @@
 | SQLite 已有商品表怎样加全文搜索并跟随改名或删除 | [SQLite FTS5 + Python](labs/sqlite-fts5-product-index/README.md)，运行 `python3 -B labs/sqlite-fts5-product-index/verify.py`，核对历史回填、事务回滚和索引同步。 |
 | 本机发货列表怎样在数据库事务提交后更新 | [PGlite + Live Query](labs/pglite-live-shipment-list/README.md)，用 Node.js 安装锁定依赖并执行 `npm run verify`，核对回滚、提交和仓库条件。 |
 | 商品标题写 USB C 或 Type C 时怎样都搜到 | [Lucene 查询时同义短语](labs/lucene-query-synonyms/README.md)，用 JDK 21+ 运行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test`，核对两种名称和词间位置。 |
+| 商品索引换 Mapping 后怎样让 ES 搜索和写入使用同一个入口 | [Elasticsearch 读写别名](labs/elasticsearch-index-alias/README.md)，准备官方发行包后执行脚本，核对重建、切换后的写入以及旧索引。 |
 | 商品批量同步到 ES 后，怎样只补写失败的 SKU | [Elasticsearch + Python](labs/elasticsearch-bulk-retry/README.md)，运行 `python3 labs/elasticsearch-bulk-retry/verify.py /path/to/elasticsearch-9.5.7` 核对部分失败、修正补写和搜索结果。 |
 | 商品搜索怎样筛出有库存的结果并按价格排序 | [Meilisearch 商品搜索实验](labs/meilisearch-storefront/README.md)，运行 `python3 labs/meilisearch-storefront/verify.py` 核对异步写入、过滤和价格顺序。 |
 | 对账导出翻页时怎样避免被新的订单变更打乱 | [OpenSearch + Python PIT 分页](labs/opensearch-pit-pagination/README.md)，运行 `sh labs/opensearch-pit-pagination/run.sh /path/to/opensearch-3.10.0`，对照快照和最新查询。 |

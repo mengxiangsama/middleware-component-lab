@@ -92,6 +92,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 用同一批测试商品分别练习 [Redis](components/search-cache.md#redis) 的按键读取和 [Elasticsearch](components/search-cache.md#elasticsearch) 的关键词检索。有进程内热点数据时，再比较 [Caffeine](components/search-cache.md#caffeine) 和共享缓存的更新方式。
 
+商品索引要修改 Mapping 并保留稳定的查询和写入入口时，运行 [Elasticsearch 读写别名](../labs/elasticsearch-index-alias/README.md)，核对重建、切换和旧索引里的存量值。
+
 商品数据已入库，需要同步到搜索服务时，运行 [Elasticsearch + Python 商品批量索引](../labs/elasticsearch-bulk-retry/README.md)，观察一次批次内的成功、映射失败与失败条目补写。
 
 如果 Java 实例需要共享一份逻辑订单状态，运行 [Hazelcast IMap + Java](../labs/hazelcast-imap-backup/README.md)，把订单状态写入分区并同步到备份，再观察主成员退出后的读取。
