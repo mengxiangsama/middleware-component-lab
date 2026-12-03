@@ -4,6 +4,10 @@
 
 应用在保存发货凭证前可用 Tika 从输入流识别内容类型，再按业务许可格式和文件后缀判定。运行 [Apache Tika + Java 凭证实验](../../labs/tika-upload-content-type/README.md)，核对文件声明与实际类型不同的情况，以及读取和关闭输入流的边界。[Tika Java API](https://tika.apache.org/4.2.x/using-tika/java-api/index.html)
 
+## Apache PDFBox
+
+物流对账可以从供应商的文本 PDF 中读取发票号、币种和运费合计。用 PDFBox 按页面位置整理文本，再按供应商固定字段校验内容，以 `BigDecimal` 读取金额。运行 [PDFBox 运费发票](../../labs/pdfbox-freight-invoice/README.md)，核对实际 PDF 的提取结果和重复金额被拒绝的情况。[PDFBox 文字提取](https://pdfbox.apache.org/3.0/faq.html#text-extraction)
+
 ## SeaweedFS
 
 SeaweedFS 的 S3 网关按 bucket 和对象键管理文件，可用 S3 SDK 上传和读取。应用可把订单附件或报表放在对象存储中，在业务数据库保存对象键和上传状态。

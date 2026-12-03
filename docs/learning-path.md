@@ -244,6 +244,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 通过 S3 上传较大的对账文件时，运行 [SeaweedFS + AWS SDK 分段上传](../labs/seaweedfs-s3-multipart/README.md)，对照完成与取消，核对分段列表和完整对象内容。
 
+物流账单是有文本层的固定版式 PDF 时，运行 [Apache PDFBox 运费发票](../labs/pdfbox-freight-invoice/README.md)，观察文字顺序、金额精度和重复字段拒绝。
+
 附件转存到对象存储前需要核对内容格式时，运行 [Apache Tika 发货凭证](../labs/tika-upload-content-type/README.md)，比较文件后缀、实际 MIME 和原始输入流。
 
 订单事件先按自身内容校验时，运行 [NetworkNT + JSON Schema](../labs/json-schema-order-validation/README.md)，比较自提与配送的字段要求，核对哪些消息进入发布回调。
