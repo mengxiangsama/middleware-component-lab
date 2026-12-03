@@ -141,6 +141,7 @@
 | 库存接口响应很慢时怎样实测 Java 请求超时 | [Toxiproxy + Java HttpClient](labs/toxiproxy-http-timeout/README.md)，准备 JDK 17 和 Toxiproxy 2.13.0 后运行 `java labs/toxiproxy-http-timeout/HttpTimeoutDemo.java /path/to/toxiproxy-server`。 |
 | 承运商接口暂时失败时，怎样验证申请运单的重试 | [WireMock + Java HttpClient](labs/wiremock-shipment-retry/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`，核对 HTTP 状态、调用次数和幂等键。 |
 | 承运商测试接口怎样用一个模板响应不同运单 | [WireMock + Java 响应模板](labs/wiremock-shipment-response-template/README.md)，运行 `./mvnw -B -ntp -f labs/wiremock-shipment-response-template/pom.xml clean test`，核对不同请求和日志。 |
+| 异步生成面单时怎样在测试里识别就绪和明确拒绝 | [Awaitility + JUnit 面单状态](labs/awaitility-shipment-eventually/README.md)，运行 `./mvnw -B -ntp -f labs/awaitility-shipment-eventually/pom.xml clean test`，核对有界轮询与提前失败。 |
 | 库存接口持续返回 503 时怎样限制重试并恢复 | [Resilience4j + Java HttpClient](labs/resilience4j-inventory/README.md)，检查熔断后下游请求数和半开恢复。 |
 | 一家承运商报价变慢时怎样让其他承运商继续响应 | [Resilience4j + HTTP 承运商隔离](labs/resilience4j-shipping-bulkheads/README.md)，运行 `./mvnw -B -ntp -f labs/resilience4j-shipping-bulkheads/pom.xml clean test`，核对独立许可证和后端请求数。 |
 | 发货接口怎样让普通流量加权分流、指定验收请求走灰度版 | [Envoy 加权灰度](labs/envoy-shipment-canary/README.md)，运行 `python3 -B -u labs/envoy-shipment-canary/verify.py` 核对分流、头部和实际上游。 |
