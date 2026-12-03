@@ -87,6 +87,10 @@ gRPC 通过远程方法连接服务。用 [Protocol Buffers](#protocol-buffers) 
 
 调试本机 gRPC 服务时，可以在 Java 服务注册 Reflection，由 `grpcurl` 查询服务和消息描述，再调用只读的运单状态方法。运行 [gRPC Reflection 发货查询](../../labs/grpc-shipment-reflection/README.md)，核对没有本地 `.proto` 时的服务发现、实际应答及关闭反射时的行为。[gRPC Reflection](https://grpc.io/docs/guides/reflection/)
 
+## Armeria
+
+仓库服务可以在同一 Armeria 监听端口保留 HTTP 运维路由，并注册以 Protobuf 定义的 gRPC 运单查询。运行 [Armeria HTTP 与 gRPC 同端口](../../labs/armeria-http-grpc-shipment/README.md)，用两个客户端核对 HTTP 200、gRPC 运单状态和 `NOT_FOUND`。 [Armeria gRPC](https://armeria.dev/docs/server/grpc/)
+
 ## MCP Java SDK
 
 内部助手或客服工具可以经 MCP 发现仓库查询工具，再按定义提交 SKU。将 Java 工具注册到 SDK 并由 Tomcat 承载 `/mcp`，客户端依次发现服务、列工具和调用只读查询。运行 [MCP Java SDK + Tomcat](../../labs/mcp-java-warehouse-stock/README.md)，核对有效库存、零库存、未知 SKU 和错误参数。 [MCP Java SDK](https://java.sdk.modelcontextprotocol.io/2.2.0/)

@@ -59,6 +59,7 @@
 | 仓库导出进度流断开后怎样从上次收到的事件继续 | [Spring WebFlux SSE](labs/webflux-export-progress-sse/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/webflux-export-progress-sse/pom.xml clean test`，核对实际重连、补发和完成通知。 |
 | Java 服务怎样用声明式接口查询承运商轨迹 | [Spring HTTP Service Client + Jackson](labs/spring-http-service-client-shipment/README.md)，运行 `./mvnw -B -ntp -f labs/spring-http-service-client-shipment/pom.xml clean test`，检查实际请求和 HTTP 错误。 |
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
+| 仓库服务怎样让 HTTP 状态页和 gRPC 查询共用监听端口 | [Armeria + Protobuf](labs/armeria-http-grpc-shipment/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/armeria-http-grpc-shipment/pom.xml clean test`，核对两种协议及查询错误。 |
 | 内部助手怎样发现并调用只读库存工具 | [MCP Java SDK + Tomcat](labs/mcp-java-warehouse-stock/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/mcp-java-warehouse-stock/pom.xml clean test`，核对工具发现、库存结果和参数错误。 |
 | 手头没有 `.proto` 时怎样查本地 gRPC 服务并验证一次查询 | [gRPC Reflection + grpcurl](labs/grpc-shipment-reflection/README.md)，用 JDK 17 和 grpcurl 运行测试，核对服务发现、描述和库存状态查询。 |
 | gRPC 后端重启时怎样让读请求等连接恢复 | [gRPC Java Wait-for-Ready](labs/grpc-wait-for-ready/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-wait-for-ready/pom.xml clean test` 核对快速失败、恢复与截止时间。 |
