@@ -877,3 +877,9 @@ Apache POI SXSSF + Java 导出发货 XLSX
 已有 CSV 解析及 Parquet 报表，缺少在 JVM 中逐行生成供业务使用的 Excel 明细。本轮收录 POI SXSSF，对照写入窗口、磁盘与最终读回。[Apache POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
 
 JDK 17、POI 6.0.0 多次实测，8 行窗口写 250 条明细，最后刷出索引 242，旧行不可再编辑。临时文件从 1 降到 0；XSSF 读回 251 行并核对首尾运单和包裹数。关闭窗口限制的对照未刷旧行。工作簿、临时文件及专用 Maven 缓存已清理，未打包 JAR。 [运行教程](../labs/apache-poi-shipment-export/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ada77beb0f5567b8e4d879944c1b3e42210055c3)
+
+TinkerGraph + Gremlin 查找已启用仓配线路
+
+仓库已覆盖关系型游标分页、行权限与向量检索，缺少按方向和最大跳数查询多层关系的属性图示例。本轮选择嵌入式 TinkerGraph 与 Gremlin。[TinkerPop Gremlin](https://tinkerpop.apache.org/docs/3.8.3/reference/#repeat-step)
+
+JDK 17、TinkerPop 3.8.3 三次实测。WH-EAST 到 STORE-OPEN 返回直达和经 HUB-NORTH 的路径，停用门店、反向路线和仅可经三跳到达的门店均返回空。测试进程和 Maven 输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/tinkergraph-warehouse-lanes/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c10bb2af567d9892de8ccd71c8544ec5bb8c9bd)
