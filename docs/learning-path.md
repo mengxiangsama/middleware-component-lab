@@ -120,6 +120,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 如果定时对账与人工补跑可能同时运行，先做 [Quartz 同一 JobKey 并发限制实验](components/scheduling.md#按-jobkey-串行执行对账任务)，观察同一门店的补跑何时开始，以及另一家门店能否同时执行。
 
+仓库周一至周五对账且遇停业日跳过时，运行 [Quartz CronTrigger + HolidayCalendar](../labs/quartz-holiday-calendar/README.md)，核对北京时间触发时刻、周末和停业日期。
+
 如果关停期间可能错过门店日结，运行 [Spring Boot + Quartz JDBC 补跑](../labs/quartz-jdbc/README.md)。先检查重启后仍有原触发器，再核对补跑写入的门店和业务日期。
 
 业务上传的 CSV 有可能换列或使用多行备注时，运行 [Commons CSV + Commons IO](../labs/commons-csv-shipment-import/README.md)，核对真实文件的表头、引号、换行和金额。

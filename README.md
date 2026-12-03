@@ -122,6 +122,7 @@
 | 多个商家共用订单表，怎样隔离读写并给订单生成 ID | [MyBatis-Plus + Spring Boot 4 多租户与雪花 ID](labs/mybatis-plus-tenant-id/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`，核对租户范围和自动生成的主键。 |
 | 多个 Spring 应用副本怎样避免同时跑同一份日报 | [Spring Scheduling + ShedLock + JDBC](labs/shedlock-jdbc/README.md)，运行 `./mvnw -B -f labs/shedlock-jdbc/pom.xml clean test` 核对持锁时跳过和释放后的执行。 |
 | 应用重启后怎样补跑错过的门店对账 | [Spring Boot + Quartz JDBC](labs/quartz-jdbc/README.md)，核对原触发器、misfire 和补跑记录。 |
+| 仓库对账怎样按北京时间在工作日触发，并跳过临时停业日 | [Quartz CronTrigger + HolidayCalendar](labs/quartz-holiday-calendar/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/quartz-holiday-calendar/pom.xml clean test`，核对触发时间和日期排除。 |
 | 定时任务重启后怎样从下一批接着跑 | [Quartz JDBC 作业进度](labs/quartz-jdbc/README.md#重启后继续处理下一批)，运行 `./mvnw -B -f labs/quartz-jdbc/pom.xml -Dtest=QuartzJobCheckpointTest test` 验证游标恢复。 |
 | 发货接口退出后怎样让新 Worker 接手已登记的任务 | [JobRunr + H2 后台拣货任务](labs/jobrunr-persistent-shipment-job/README.md)，运行 `./mvnw -B -ntp -f labs/jobrunr-persistent-shipment-job/pom.xml clean test`，核对 Job ID、状态和实际拣货单。 |
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
