@@ -75,6 +75,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 发布前可用 Buf 比较当前 `.proto` 和已发布版本。`buf breaking` 的 `FILE` 类别覆盖更严格的生成代码兼容性，`WIRE` 检查二进制编码兼容性。运行 [Buf CLI + Protocol Buffers](../../labs/buf-protobuf-breaking/README.md)，验证新增可选字段、复用已发布标签并更改类型，以及同标签重命名的不同结果。[规则类别](https://buf.build/docs/breaking/rules/)
 
+## TypeSpec
+
+物流查询接口可以用 TypeSpec 声明路径、参数和响应模型，再由 OpenAPI emitter 生成契约给服务端、客户端和文档使用。运行 [TypeSpec + OpenAPI 运单契约](../../labs/typespec-shipment-openapi/README.md)，核对必填运单号、可选查询与轨迹字段，以及 200 和 404 对应的 JSON Schema。[TypeSpec OpenAPI emitter](https://typespec.io/docs/emitters/openapi3/openapi/)
+
 ## Spring MVC
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)

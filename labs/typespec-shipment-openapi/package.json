@@ -1,0 +1,17 @@
+{
+  "name": "typespec-shipment-openapi-lab",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "^22.19.0 || >=24.11.0"
+  },
+  "scripts": {
+    "verify": "tsp compile . --warn-as-error && node verify.mjs"
+  },
+  "devDependencies": {
+    "@typespec/compiler": "1.18.0",
+    "@typespec/http": "1.18.0",
+    "@typespec/openapi": "1.18.0",
+    "@typespec/openapi3": "1.18.0"
+  }
+}

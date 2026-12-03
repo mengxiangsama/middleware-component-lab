@@ -202,6 +202,8 @@ GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../
 
 订单事件的 Protobuf 定义准备变更时，运行 [Buf CLI + Protocol Buffers](../labs/buf-protobuf-breaking/README.md)，对照新增字段、改类型和改名在不同兼容性规则下的结果。
 
+HTTP 接口先约定契约再开发时，运行 [TypeSpec + OpenAPI](../labs/typespec-shipment-openapi/README.md)，编译源定义并使用实际 OpenAPI JSON 检查参数与响应。
+
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
 扩容前需要同时校验数据库连接池和副本数量时，运行 [CUE 数据库连接预算](../labs/cue-database-budget/README.md)，用三份配置对照通过、超额以及刚好等于上限的情况。
