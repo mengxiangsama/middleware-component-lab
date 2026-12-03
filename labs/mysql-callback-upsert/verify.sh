@@ -37,10 +37,10 @@ printf 'MySQL %s\n' "$version"
 
 mysql < "$lab/schema.sql"
 actual=$(mysql < "$lab/replay.sql")
-expected=$(printf 'replace-101\tchanged\t1200\tUNREVIEWED\tDELETE:old,INSERT:new\nupsert-101\tkept\t1200\tREVIEWED\tUPDATE:old')
+expected=$(printf 'replace-101\tchanged\t1200\tUNREVIEWED\tDELETE:old,INSERT:new\t-\nupsert-101\tkept\t1200\tREVIEWED\tUPDATE:old\treceipt-upsert-101')
 if [ "$actual" != "$expected" ]; then
     printf 'Unexpected replay output:\n%s\n' "$actual" >&2
     exit 1
 fi
 printf '%s\n' "$actual"
-printf 'Verified freight, operator note, primary key and replay audit.\n'
+printf 'Verified freight, operator note, primary key, replay audit and child receipt.\n'

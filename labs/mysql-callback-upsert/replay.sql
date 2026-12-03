@@ -18,11 +18,13 @@ SELECT current_row.source_no,
            CONCAT(audit.action_name, ':',
                   IF(audit.shipment_id = original.shipment_id, 'old', 'new'))
            ORDER BY audit.event_id SEPARATOR ','
-       ) AS replay_events
+       ) AS replay_events,
+       COALESCE(receipt.receipt_no, '-') AS original_receipt
 FROM shipments AS current_row
 JOIN before_replay AS original ON original.source_no = current_row.source_no
 JOIN shipment_audit AS audit ON audit.source_no = current_row.source_no
+LEFT JOIN shipment_receipts AS receipt ON receipt.shipment_id = original.shipment_id
 WHERE audit.event_id > @last_initial_audit
 GROUP BY current_row.source_no, current_row.shipment_id, original.shipment_id,
-         current_row.freight_cents, current_row.operator_note
+         current_row.freight_cents, current_row.operator_note, receipt.receipt_no
 ORDER BY current_row.source_no;
