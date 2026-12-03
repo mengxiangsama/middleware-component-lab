@@ -43,7 +43,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
-| [Netty](network-programming.md#netty) | Java 异步网络编程、协议编解码及长连接管理。**可运行** · [WebSocket 回显](../../labs/netty-websocket/README.md)、[读空闲时回收长连接](network-programming.md#读空闲时回收长连接) · [按长度拆分 TCP 帧](../../labs/netty-length-field-framing/README.md)。 |
+| [Netty](network-programming.md#netty) | Java 异步网络编程、协议编解码及长连接管理。**可运行** · [WebSocket 回显](../../labs/netty-websocket/README.md)、[读空闲时回收长连接](network-programming.md#读空闲时回收长连接) · [按长度拆分 TCP 帧](../../labs/netty-length-field-framing/README.md) · [ByteBuf 交接给工作线程](../../labs/netty-retained-frame-worker/README.md)。 |
 | [Aeron](network-programming.md#aeron) | 低延迟 UDP 与 IPC 消息传输，发布端可根据返回码响应背压。**本机实测** · [暂停与恢复发货信号消费](../../labs/aeron-ipc-back-pressure/README.md)。 |
 | [Undertow](network-programming.md#undertow) | HTTP handler、I/O 线程与阻塞任务调度。**联调实测** · [把慢报表交给 XNIO Worker](../../labs/undertow-report-dispatch/README.md)。 |
 | [Helidon SE](network-programming.md#helidon-se) | Java HTTP 服务、路由和虚拟线程处理。**联调实测** · [核对发货状态和承运商请求的虚拟线程](../../labs/helidon-virtual-shipment-requests/README.md)。 |

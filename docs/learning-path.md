@@ -272,6 +272,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 同机发货信号消费放缓时，运行 [Aeron IPC 背压](../labs/aeron-ipc-back-pressure/README.md)，暂停订阅轮询，随后核对恢复前后的发布位置和接收顺序。
 
+Netty 服务端要将已拆分的帧交给异步工作线程时，运行 [ByteBuf 引用计数](../labs/netty-retained-frame-worker/README.md)，核对线程交接、读取和拒绝时的引用释放。
+
 发货扫描终端通过 TCP 长连接发送事件时，运行 [Netty 长度字段分帧](../labs/netty-length-field-framing/README.md)，检查半包、合并传输和消息大小上限。
 
 HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/undertow-report-dispatch/README.md)，检查唯一 I/O 线程在报表等待期间是否仍能响应。

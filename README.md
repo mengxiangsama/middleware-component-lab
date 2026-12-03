@@ -42,6 +42,7 @@
 | 怎样在测试中阻止发货应用层直接依赖存储实现 | [ArchUnit + JUnit](labs/archunit-shipment-layering/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/archunit-shipment-layering/pom.xml clean test`，核对正常调用与越层依赖。 |
 | 同一服务内，订单支付后怎样给用户发积分 | [Spring Modulith 订单积分实验](#spring-modulith-订单积分实验)，用集成测试复现失败重投、重复投递和投递记录清理。 |
 | 客户端怎样建立长连接并双向收发消息 | [Netty WebSocket 回显实验](labs/netty-websocket/README.md)，建立连接、核对文本回显并正常关闭。 |
+| Netty 把收到的发货帧交给异步线程时怎样保留并释放缓冲 | [Netty ByteBuf 引用计数](labs/netty-retained-frame-worker/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/netty-retained-frame-worker/pom.xml clean test`，核对正常交接及拒绝后的引用数。 |
 | 发货终端分段或连在一起发送时怎样还原每条消息 | [Netty + TCP 长度字段分帧](labs/netty-length-field-framing/README.md)，运行 `./mvnw -B -ntp -f labs/netty-length-field-framing/pom.xml test` 核对拆帧、回显与超长拒绝。 |
 | 阻塞的发货报表查询怎样避免占住 HTTP I/O 线程 | [Undertow + XNIO Worker](labs/undertow-report-dispatch/README.md)，用 JDK 21 运行 `./mvnw -B -ntp -f labs/undertow-report-dispatch/pom.xml clean test`，核对状态请求与报表的执行线程。 |
 | Helidon 的 HTTP 处理器怎样验证实际使用 JDK 虚拟线程 | [Helidon SE + Java 21](labs/helidon-virtual-shipment-requests/README.md)，运行 `./mvnw -B -ntp -f labs/helidon-virtual-shipment-requests/pom.xml clean test`，核对两个请求的线程与完成顺序。 |
