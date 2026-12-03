@@ -625,3 +625,9 @@ JDK 17.0.16、RabbitMQ Java Client 5.38.0、RabbitMQ 4.4.1 与 Docker Engine 27.
 检查 Parquet 扫描、更正对账和数据同步示例。缺少在接收迟到记录后按原数据版本复算报表的功能。本轮用 Iceberg 快照、PyIceberg、SQLite catalog 和 PyArrow 验证本地提交及历史读取。[Iceberg 表规范](https://iceberg.apache.org/spec/) · [PyIceberg API](https://py.iceberg.apache.org/api/)
 
 macOS ARM64、Python 3.13.7、PyIceberg 0.12.0、PyArrow 26.0.1、SQLAlchemy 2.1.9、SQLite 3.50.4 两次实际验收和独立复跑均通过。结账快照 2 条事件为 200 元。迟到订单新增 45 元且已有订单调减 12 元，当前快照 4 条事件为 233 元。两份均重新打开 SQLite catalog 后从真实本地 Parquet 读出，结账标签仍指向第一份。原生依赖下载包、虚拟环境与临时数据已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/iceberg-shipment-snapshots/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3ee36067860d995c97296455c3ba2a811c54d5d)
+
+## 2026-12-03 · PostgreSQL 在共用订单表上执行行级隔离
+
+检查 MyBatis-Plus 的租户过滤、OpenBao 临时读权限和数据库分册。本轮补 PostgreSQL 在数据库层按普通应用角色限制行的示例，用实际普通登录验证读、改和新增三条路径。[PostgreSQL 行级安全](https://www.postgresql.org/docs/19/ddl-rowsecurity.html) · [CREATE POLICY](https://www.postgresql.org/docs/19/sql-createpolicy.html)
+
+macOS ARM64、Docker Engine 27.3.1 与锁定摘要的 PostgreSQL 19.0 初测、两次干净检出和独立复跑通过。shop_a 和 shop_b 各自只看见 101 与 202。A 执行无 WHERE 的更新，仅 101 变为 SHIPPED；A 插入自己的 303 成功，替 B 插入 404 得到 SQLSTATE 42501，B 的 202 仍为 PACKED。放宽写入策略的对照触发验证失败。已清理容器、匿名卷和本轮新增镜像，JAR 产物为 0。 [运行教程](../labs/postgresql-rls-store-orders/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4f4ee09b9b5a814353b43a32a3fcab38e9d7b874)
