@@ -62,6 +62,8 @@ Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka
 
 Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../labs/lucene-nrt-stock/README.md)，看新搜索是否已读到库存改动，再检查重开读者时能看到哪个提交。
 
+用户会用多种名称搜索同一类商品时，运行 [Lucene 查询时同义词展开](../labs/lucene-query-synonyms/README.md)，在同一个索引上比较普通短语、同义短语和中间插入词的商品。
+
 需要分页导出正在更新的订单索引时，运行 [OpenSearch + Python PIT 分页](../labs/opensearch-pit-pagination/README.md)。保持查询和排序条件一致，核对中途新增或更新的订单在两种查询中的结果。
 
 用同一批测试商品分别练习 [Redis](components/search-cache.md#redis) 的按键读取和 [Elasticsearch](components/search-cache.md#elasticsearch) 的关键词检索。有进程内热点数据时，再比较 [Caffeine](components/search-cache.md#caffeine) 和共享缓存的更新方式。
