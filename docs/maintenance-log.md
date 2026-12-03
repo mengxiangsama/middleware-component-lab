@@ -841,3 +841,9 @@ Traefik + HTTP 发货与退货路径分流
 Envoy 已覆盖加权灰度，HAProxy 已覆盖按商户限制请求。本轮收录 Traefik file provider，把路径段匹配与 StripPrefix 在真实 HTTP 转发中联调。[Traefik StripPrefix](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/stripprefix/)
 
 Traefik 3.8.0 ARM64、Python 3.13.7 三次真实转发通过。发货两个请求、退货一个请求分别进入各自后端，查询保留且请求头记录原前缀。两个相似名称路径及未知路径均为 404，上游计数不增加。临时监听、下载归档和原生二进制已清理，未打包 JAR。 [运行教程](../labs/traefik-shipment-route/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5d4f89dcda6c3c2c2c56576cc03d4feeb3f9d60f)
+
+Awaitility + JUnit 等待异步面单及提前失败
+
+现有 Quartz 和缓存测试中有条件等待，缺少明确演示成功状态、测试总时间上限和失败终态的教程。本轮收录 Awaitility，连接独立消费线程与只读状态查询。[Awaitility 提前失败](https://github.com/awaitility/awaitility/wiki/Usage#fail-fast-conditions)
+
+JDK 17、Awaitility 4.4.0 三次实测，每次两项通过。正常分支观测 PENDING 到 LABEL_READY，并取到 LBL-101。拒绝分支抛出含业务原因的 TerminalFailureException，检测拒绝后就绪检查增量为 0。线程与 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/awaitility-shipment-eventually/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1bca90b88c255ed9c3d212073720b5e02fcdac1c)
