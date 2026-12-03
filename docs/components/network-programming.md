@@ -47,6 +47,10 @@ channel.pipeline().addLast(new IdleStateHandler(10, 0, 0), new CloseOnReadIdle()
 - [Netty 4.2 EmbeddedChannel API](https://netty.io/4.2/api/io/netty/channel/embedded/EmbeddedChannel.html)
 - [Netty 4.2.21.Final IdleStateHandler 源码](https://github.com/netty/netty/blob/netty-4.2.21.Final/handler/src/main/java/io/netty/handler/timeout/IdleStateHandler.java)
 
+## Aeron
+
+同机进程或应用模块要快速交接发货信号时，用 Aeron MediaDriver 为 `aeron:ipc` 管理共享日志缓冲区。发布端处理 `offer()` 的返回码，订阅端通过 `poll()` 推进读取位置。运行 [Aeron + Java IPC 背压实验](../../labs/aeron-ipc-back-pressure/README.md)，让订阅暂停到发布受拒，再恢复读取并重试同一条记录。[Aeron 发布与订阅](https://aeron.io/docs/aeron/publications-subscriptions/)
+
 ## gRPC
 
 gRPC 通过远程方法连接服务。用 [Protocol Buffers](#protocol-buffers) 定义服务和消息，在 Java 构建中生成两端接口。客户端从 Channel 创建 Stub，并为 RPC 指定截止时间。服务处理方法在当前 gRPC Context 中继续发起调用时，下游使用剩余预算。[gRPC Java 接入示例](https://grpc.io/docs/languages/java/basics/) · [截止时间传播](https://grpc.io/docs/guides/deadlines/)

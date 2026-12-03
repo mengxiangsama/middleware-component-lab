@@ -162,6 +162,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 ## 服务保护与灰度
 
+同机发货信号消费放缓时，运行 [Aeron IPC 背压](../labs/aeron-ipc-back-pressure/README.md)，暂停订阅轮询，随后核对恢复前后的发布位置和接收顺序。
+
 订单页面的 WebSocket 后端准备下线时，运行 [NGINX + Netty WebSocket](../labs/nginx-netty-websocket/README.md)，检查摘除后新连接的去向，以及旧连接是否还能收发。
 
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
