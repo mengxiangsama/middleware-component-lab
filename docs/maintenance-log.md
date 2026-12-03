@@ -949,3 +949,9 @@ PGlite + Live Query 在事务提交后更新发货列表
 SQLite 教程覆盖本机数据文件和全文索引，PostgreSQL 教程覆盖服务端通知。本轮收录 WebAssembly PostgreSQL 的进程内 Live Query，验证绑定条件和事务回调。[PGlite Live Queries](https://pglite.dev/docs/live-queries)
 
 Node.js 24.22.3、PGlite 0.6.1 多次实测。东仓初查为 PENDING，取消状态回滚后没有进入回调。提交打包事务后收到 PACKED，事务同时写入的西仓单不进入结果。扩大查询条件的对照多返回西仓 ID 并触发断言。进程内数据库、本轮 npm 依赖与下载缓存已清理，未打包 JAR。 [运行教程](../labs/pglite-live-shipment-list/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0c105779203c3e2f3e980cda07c0d80fe9042bd6)
+
+HikariCP + Micrometer Prometheus 观察连接排队
+
+现有 HikariCP 教程验证获取超时和连接恢复，Micrometer 已覆盖 HTTP 指标。本轮验证实际数据源排队如何通过指标导出，核对抓取内容和池名。[HikariCP 指标](https://github.com/brettwooldridge/HikariCP/wiki/Metrics)
+
+JDK 17、HikariCP 7.1.0、H2 2.5.252、Micrometer 1.18.0 多次实测。等待时 active/pending/idle 为 1/1/0，另一借用者查到发货单并归还后为 0/0/1，三项使用同一池标签。省略指标工厂的对照没有生成指标而按预期失败。连接池、H2 临时数据和 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/hikaricp-prometheus-pool-metrics/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e65727e239de9f559e458a6fc48880dbf0b19794)
