@@ -106,6 +106,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 将 FileStream 插件接入 standalone Worker，使用 Source 从追加文件逐行读取，用 [Kafka](messaging.md#apache-kafka) Topic 传递，再由 Sink 追加到目标文件。Worker 本地保存 Source 的文件位置，Kafka 保存 Sink 的消费组位点。运行 [FileStream 发货记录实验](../../labs/kafka-connect-filestream/README.md)，观察 Worker 重启前后的两端位点及输出。[Kafka Connect 4.4 用户指南](https://kafka.apache.org/44/kafka-connect/user-guide/)
 
+## NetworkNT JSON Schema
+
+订单事件在发往队列前，可用同一份 Draft 2020-12 Schema 检查实际 JSON。用 `if` 与 `then` 按配送方式要求地址，在顶层和地址对象上分别限制额外字段。运行 [NetworkNT + JSON Schema 订单事件实验](../../labs/json-schema-order-validation/README.md)，核对合法订单的发布回调和非法字段的错误位置。[NetworkNT Validator](https://github.com/networknt/json-schema-validator)
+
 ## Apicurio Registry
 
 - **常用用法**。集中登记 Avro、JSON Schema 或 Protobuf 等消息 Schema。用 `groupId` 归类、用 `artifactId` 标识 Schema，按 version 管理演进。每个版本有独立的 `globalId`，内容相同的多个版本可共享 `contentId`。在控制台创建一项 Avro artifact 并上传首版，例如 `lab/orders-value` 的版本 `1`，Schema 可使用含 `id: long` 和 `status: string` 的 `OrderStatus` record。 [核心概念](https://www.apicur.io/registry/docs/apicurio-registry/3.3.x/getting-started/assembly-registry-concepts-glossary.html) · [控制台注册](https://www.apicur.io/registry/docs/apicurio-registry/3.3.x/getting-started/assembly-managing-registry-artifacts-ui.html)

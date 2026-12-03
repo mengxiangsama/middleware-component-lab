@@ -176,6 +176,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 通过 S3 上传较大的对账文件时，运行 [SeaweedFS + AWS SDK 分段上传](../labs/seaweedfs-s3-multipart/README.md)，对照完成与取消，核对分段列表和完整对象内容。
 
+订单事件先按自身内容校验时，运行 [NetworkNT + JSON Schema](../labs/json-schema-order-validation/README.md)，比较自提与配送的字段要求，核对哪些消息进入发布回调。
+
 向已有订单事件增加字段时，运行 [Apicurio Registry + Avro](../labs/apicurio-avro-compatibility/README.md)，对照新增字段带默认值和缺少默认值时的注册结果。
 
 ## 服务保护与灰度

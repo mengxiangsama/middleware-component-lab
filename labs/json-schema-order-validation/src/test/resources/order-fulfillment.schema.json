@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "orderId": { "type": "string", "minLength": 1 },
+    "fulfillmentMethod": { "enum": ["PICKUP", "SHIP"] },
+    "shippingAddress": {
+      "type": "object",
+      "properties": {
+        "city": { "type": "string", "minLength": 1 },
+        "line1": { "type": "string", "minLength": 1 }
+      },
+      "required": ["city", "line1"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["orderId", "fulfillmentMethod"],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "fulfillmentMethod": { "const": "SHIP" }
+    },
+    "required": ["fulfillmentMethod"]
+  },
+  "then": {
+    "required": ["shippingAddress"]
+  }
+}
