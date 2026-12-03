@@ -132,6 +132,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 订单创建后只需在付款截止时触发一次状态检查时，运行 [RocketMQ 订单定时消息实验](components/messaging.md#订单定时消息)，对比分别记录的发送、计划投递和消费时间。
 
+仓库运营后台保存日报排程之前，运行 [cron-utils 运行时间预览](../labs/cron-utils-warehouse-schedule-preview/README.md)，核对 cron 方言、IANA 时区及变更夏令时时的 UTC。
+
 Go 库存快照任务只保留周期性最新数据时，运行 [gocron 单实例模式](../labs/gocron-inventory-snapshot-singleton/README.md)，观察忙时跳过和任务结束后恢复计划。
 
 Python 对账任务遇到积压时，运行 [APScheduler](../labs/apscheduler-reconciliation-coalescing/README.md)，对照只要当前快照和需要每期结果时的实际执行次数。

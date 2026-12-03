@@ -105,6 +105,7 @@
 | [XXL-JOB](scheduling.md#xxl-job) | 执行器注册、Cron、路由、分片广播和失败重试 |
 | [PowerJob](scheduling.md#powerjob) | Worker 接入、单机或广播执行、Map/MapReduce 和工作流 |
 | [ShedLock](scheduling.md#shedlock) | 协调多个 Spring 实例上的同名定时任务。**联调实测** · [搭配 JDBC 共享日报任务锁](../../labs/shedlock-jdbc/README.md)。 |
+| [cron-utils](scheduling.md#cron-utils) | Java cron 方言校验和指定时区下的触发预览。**本机实测** · [预览仓库日报跨夏令时的运行时间](../../labs/cron-utils-warehouse-schedule-preview/README.md)。 |
 | [gocron](scheduling.md#gocron) | Go 周期任务、单实例模式与调度状态。**本机实测** · [库存快照忙时跳过重叠触发](../../labs/gocron-inventory-snapshot-singleton/README.md)。 |
 | [APScheduler](scheduling.md#apscheduler) | Python 任务调度、迟到宽限与积压合并。**本机实测** · [一次或逐期补跑仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)。 |
 | [Quartz](scheduling.md#quartz) | Job 与 Trigger、持久化和 misfire。**可运行** · [按 JobKey 串行执行对账任务](scheduling.md#按-jobkey-串行执行对账任务)。**联调实测** · [恢复错过的触发](scheduling.md#搭配-spring-boot-用-jdbc-恢复错过的触发) · [用 JDBC 保存和恢复任务游标](../../labs/quartz-jdbc/README.md#重启后继续处理下一批) · [按仓库时区排除停业日](../../labs/quartz-holiday-calendar/README.md)。 |

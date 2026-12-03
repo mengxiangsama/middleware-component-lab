@@ -173,6 +173,7 @@
 | PostgreSQL 多商家共表时怎样让数据库限制读写范围 | [PostgreSQL 行级安全](labs/postgresql-rls-store-orders/README.md)，运行 `python3 -B -u labs/postgresql-rls-store-orders/verify.py` 核对角色、无条件更新和跨商家写入。 |
 | 多个商家共用订单表，怎样隔离读写并给订单生成 ID | [MyBatis-Plus + Spring Boot 4 多租户与雪花 ID](labs/mybatis-plus-tenant-id/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`，核对租户范围和自动生成的主键。 |
 | 多个 Spring 应用副本怎样避免同时跑同一份日报 | [Spring Scheduling + ShedLock + JDBC](labs/shedlock-jdbc/README.md)，运行 `./mvnw -B -f labs/shedlock-jdbc/pom.xml clean test` 核对持锁时跳过和释放后的执行。 |
+| 保存仓库的日报计划前怎样核对 cron 方言和时区 | [cron-utils + Java](labs/cron-utils-warehouse-schedule-preview/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/cron-utils-warehouse-schedule-preview/pom.xml clean test`，核对当地运行时间与 UTC。 |
 | Go 库存快照未结束时怎样跳过本轮重叠触发 | [gocron + Go](labs/gocron-inventory-snapshot-singleton/README.md)，运行 `go -C labs/gocron-inventory-snapshot-singleton test -count=3 -v`，核对跳过、恢复和库存结果。 |
 | Python 对账任务恢复时怎样只补最新一次或逐次追上 | [APScheduler 积压合并](labs/apscheduler-reconciliation-coalescing/README.md)，按教程运行单元测试，核对四个到期时间在两种配置下的实际触发。 |
 | 应用重启后怎样补跑错过的门店对账 | [Spring Boot + Quartz JDBC](labs/quartz-jdbc/README.md)，核对原触发器、misfire 和补跑记录。 |
