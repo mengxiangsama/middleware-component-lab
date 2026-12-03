@@ -1231,3 +1231,9 @@ Apache HttpClient 5 按路由给承运商分配连接
 已有 OkHttp 响应缓存及 JDBC 池指标，缺少在同一个 HTTP 连接池内限制某个承运商路由占用并验证另一个还能响应的例子。
 
 JDK 17 与 Apache HttpClient 5.6.5 使用两个真实回环端口。全局 2、每路由 1 时，东仓 1 条已租用且 1 条等待，西仓先返回，释放东仓后两单按序响应，等待为 0。放大东仓路由上限的对照观测到 2 租用、0 等待，断言拒绝。独立复跑通过，监听、构建输出和专用 Maven 依赖已清。 [运行教程](../labs/httpclient5-carrier-route-pool/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43352dffe7d775b0b91b820aef04d90fd94f8ad9)
+
+APScheduler 合并或逐期执行积压的仓库对账
+
+已有 Quartz Java 的一次性任务补跑，尚无 Python 调度器在多次到期时控制合并并观察原计划时间的例子。
+
+Python 3.13.7、APScheduler 3.11.3 用实际后台调度器注册四次已到期运行。设宽限 600 秒时，coalesce=True 仅执行最后一次，coalesce=False 按计划时间顺序执行四次。两次独立运行均 2 项通过，已关闭调度器和执行线程并删除独占 venv。 [运行教程](../labs/apscheduler-reconciliation-coalescing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8198bc8c9c81fcefe1e959e74c38063413119e93)
