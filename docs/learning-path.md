@@ -364,6 +364,8 @@ Java 报价服务想让每家承运商拥有各自的费用配置时，运行 [M
 
 Go Worker 需要在本地配置文件替换后调整批次时，运行 [fsnotify 配置热加载](../labs/fsnotify-worker-config-reload/README.md)，核对事件触发重读、错误值和恢复。
 
+多个仓区的 Java 发货 Worker 需要共享默认参数时，运行 [Commons Configuration + Java](../labs/commons-configuration-warehouse-overrides/README.md)，核对覆盖顺序、跨文件变量和错误值。
+
 Python 发货 Worker 在本地和容器里使用不同队列或参数时，运行 [Pydantic Settings](../labs/pydantic-settings-shipment-worker/README.md)，分别核对 dotenv、部署变量和挂载凭据。
 
 两个版本的业务逻辑可以在同一个应用进程里共存时，运行 [OpenFeature + flagd](../labs/openfeature-flagd/README.md)。对照不同门店的求值原因，并核对规则缺失时的默认值。
