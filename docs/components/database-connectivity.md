@@ -40,6 +40,8 @@ MyBatis-Plus 在 MyBatis 上提供 `BaseMapper<T>`、条件构造器与插件。
 
 订单需要由应用生成主键时，用 `@TableId(type = IdType.ASSIGN_ID)` 配合 Java `Long` 和数据库 `BIGINT`。新增时保持 ID 为空，MyBatis-Plus 自带的雪花生成器分配 ID 并回填实体。[主键注解](https://baomidou.com/reference/annotation/#tableid) · [雪花 ID 实测](../../labs/mybatis-plus-tenant-id/README.md#雪花-id)
 
+库存批量导入可用 `MybatisBatch` 和应用事务包住多个批次。运行 [MyBatis-Plus 库存导入](../../labs/mybatis-plus-batch-stock-import/README.md)，对比分批 flush 后事务内外的可见性，以及后续重复 SKU 触发的整批回滚。[MyBatis-Plus 批量操作](https://baomidou.com/guides/batch-operation/)
+
 ## jOOQ
 
 jOOQ 用 Java DSL 构建 SQL，由 JDBC 执行。订单按创建时间和主键排序时，可以保存上一页最后一行的排序值，并用 `seek()` 查询后面的记录。排序时间相同时，主键给游标提供唯一的边界。[jOOQ 入门](https://www.jooq.org/doc/3.21/manual/getting-started/tutorials/jooq-in-7-steps/) · [SEEK 子句](https://www.jooq.org/doc/3.21/manual/sql-building/sql-statements/select-statement/seek-clause/)

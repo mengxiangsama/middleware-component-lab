@@ -142,6 +142,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 发货结账要保留历史口径并继续接收修正时，运行 [Iceberg + PyIceberg 快照复算](../labs/iceberg-shipment-snapshots/README.md)，比较结账与最新快照的金额、订单范围和快照标签。
 
+Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/mybatis-plus-batch-stock-import/README.md)，核对两次 flush、独立 JDBC 读结果和重复 SKU 导致的回滚。
+
 报表要同时读取改版前后的订单导出时，运行 [DuckDB + Parquet 结构合并](../labs/duckdb-parquet-schema/README.md)，交换文件的读取顺序并核对金额与优惠覆盖。
 
 用响应式服务创建订单并预留库存时，运行 [Spring R2DBC + H2](../labs/spring-r2dbc-stock-transaction/README.md)，比较拒绝信号在事务边界内外处理时的数据库结果。
