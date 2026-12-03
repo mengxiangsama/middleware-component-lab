@@ -103,6 +103,7 @@
 | 怎样把完整的对账 CSV 交给合作方读取 | [Apache MINA SSHD + SFTP](labs/sftp-staged-upload/README.md)，运行 `./mvnw -B -ntp -f labs/sftp-staged-upload/pom.xml test` 核对主机密钥、临时文件和最终内容。 |
 | 两个请求同时购买最后一件商品怎样防止超卖 | [MyBatis + H2 条件更新](labs/mybatis-stock-update/README.md)，运行 `./mvnw -B -f labs/mybatis-stock-update/pom.xml clean verify` 核对成功次数和最终余量。 |
 | 批量导入库存碰到重复 SKU 怎样撤回整批 | [MyBatis-Plus 批量导入与事务](labs/mybatis-plus-batch-stock-import/README.md)，运行 `./mvnw -B -ntp -f labs/mybatis-plus-batch-stock-import/pom.xml clean test` 核对分批执行、提交和整批回滚。 |
+| 同一个运单查询怎样按员工权限筛出可访问的仓库 | [MyBatis-Plus 数据权限 + H2](labs/mybatis-plus-warehouse-row-permission/README.md)，运行 `./mvnw -B -ntp -f labs/mybatis-plus-warehouse-row-permission/pom.xml clean test`，核对实际 SQL、权限结果和上下文清理。 |
 | 两个运营编辑同一个商品怎样防止旧表单覆盖新修改 | [MyBatis-Plus + Spring Boot 4 乐观锁](labs/mybatis-plus-optimistic-lock/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-optimistic-lock/pom.xml clean verify`，核对受影响行数、版本和最终商品内容。 |
 | PostgreSQL 多商家共表时怎样让数据库限制读写范围 | [PostgreSQL 行级安全](labs/postgresql-rls-store-orders/README.md)，运行 `python3 -B -u labs/postgresql-rls-store-orders/verify.py` 核对角色、无条件更新和跨商家写入。 |
 | 多个商家共用订单表，怎样隔离读写并给订单生成 ID | [MyBatis-Plus + Spring Boot 4 多租户与雪花 ID](labs/mybatis-plus-tenant-id/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`，核对租户范围和自动生成的主键。 |

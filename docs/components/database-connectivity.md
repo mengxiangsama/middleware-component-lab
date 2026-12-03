@@ -42,6 +42,10 @@ MyBatis-Plus 在 MyBatis 上提供 `BaseMapper<T>`、条件构造器与插件。
 
 库存批量导入可用 `MybatisBatch` 和应用事务包住多个批次。运行 [MyBatis-Plus 库存导入](../../labs/mybatis-plus-batch-stock-import/README.md)，对比分批 flush 后事务内外的可见性，以及后续重复 SKU 触发的整批回滚。[MyBatis-Plus 批量操作](https://baomidou.com/guides/batch-operation/)
 
+### 联表查询按员工仓库权限过滤
+
+同一个发货 Mapper 可通过 MyBatis-Plus `DataPermissionInterceptor` 根据服务端权限附加条件。联合查询用目标表的别名限定仓库列，权限为空时使查询返回空结果。运行 [MyBatis-Plus 仓库权限 + H2](../../labs/mybatis-plus-warehouse-row-permission/README.md)，对照东仓、西仓、跨仓管理员与无权员工的实际 SQL，以及异常调用后的上下文。[MyBatis-Plus 数据权限](https://baomidou.com/plugins/data-permission/)
+
 ## jOOQ
 
 jOOQ 用 Java DSL 构建 SQL，由 JDBC 执行。订单按创建时间和主键排序时，可以保存上一页最后一行的排序值，并用 `seek()` 查询后面的记录。排序时间相同时，主键给游标提供唯一的边界。[jOOQ 入门](https://www.jooq.org/doc/3.21/manual/getting-started/tutorials/jooq-in-7-steps/) · [SEEK 子句](https://www.jooq.org/doc/3.21/manual/sql-building/sql-statements/select-statement/seek-clause/)

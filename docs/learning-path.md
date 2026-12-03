@@ -174,6 +174,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/mybatis-plus-batch-stock-import/README.md)，核对两次 flush、独立 JDBC 读结果和重复 SKU 导致的回滚。
 
+员工共用同一个 Mapper 但仓库授权不同，运行 [MyBatis-Plus 数据权限](../labs/mybatis-plus-warehouse-row-permission/README.md)，复查联表条件和上下文缺失时的数据库结果。
+
 发货列表要一次查询返回主单和明细时，运行 [jOOQ MULTISET + H2](../labs/jooq-shipment-multiset/README.md)，核对明细顺序、重复和空集合。
 
 一笔业务需要两个 DAO 共同写入时，运行 [Jdbi SQL Object + H2](../labs/jdbi-order-transaction/README.md)，对照同一事务 Handle 和分别调用两个 DAO 时审计失败后的订单状态。
