@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: warehouse-carrier
+  namespace: warehouse-preview
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
