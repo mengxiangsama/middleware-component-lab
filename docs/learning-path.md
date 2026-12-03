@@ -170,6 +170,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/mybatis-plus-batch-stock-import/README.md)，核对两次 flush、独立 JDBC 读结果和重复 SKU 导致的回滚。
 
+发货列表要一次查询返回主单和明细时，运行 [jOOQ MULTISET + H2](../labs/jooq-shipment-multiset/README.md)，核对明细顺序、重复和空集合。
+
 一笔业务需要两个 DAO 共同写入时，运行 [Jdbi SQL Object + H2](../labs/jdbi-order-transaction/README.md)，对照同一事务 Handle 和分别调用两个 DAO 时审计失败后的订单状态。
 
 报表要同时读取改版前后的订单导出时，运行 [DuckDB + Parquet 结构合并](../labs/duckdb-parquet-schema/README.md)，交换文件的读取顺序并核对金额与优惠覆盖。
