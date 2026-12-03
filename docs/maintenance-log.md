@@ -955,3 +955,9 @@ HikariCP + Micrometer Prometheus 观察连接排队
 现有 HikariCP 教程验证获取超时和连接恢复，Micrometer 已覆盖 HTTP 指标。本轮验证实际数据源排队如何通过指标导出，核对抓取内容和池名。[HikariCP 指标](https://github.com/brettwooldridge/HikariCP/wiki/Metrics)
 
 JDK 17、HikariCP 7.1.0、H2 2.5.252、Micrometer 1.18.0 多次实测。等待时 active/pending/idle 为 1/1/0，另一借用者查到发货单并归还后为 0/0/1，三项使用同一池标签。省略指标工厂的对照没有生成指标而按预期失败。连接池、H2 临时数据和 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/hikaricp-prometheus-pool-metrics/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e65727e239de9f559e458a6fc48880dbf0b19794)
+
+Kafka + Java 验证提交与中止事务的读取差异
+
+仓库已覆盖 RocketMQ 事务消息、Kafka 消费位点与 Spring Kafka 死信，缺少 Kafka 生产者事务和消费者隔离的真实对照。本轮验证同一个分区实际记录的可见性。[Kafka isolation.level](https://kafka.apache.org/44/configuration/consumer-configs/#isolation.level)
+
+Kafka 4.4.0、Java 客户端 4.4.0、JDK 17 三次真实联调。中止 shipment-101 处于位点 0，提交 shipment-102 位点 2。两个消费者都读到分区末尾 4；read_committed 只读到 102，read_uncommitted 读到 101 与 102。实验镜像、容器和编译目录已清理，未打包 JAR。 [运行教程](../labs/kafka-shipment-transaction-visibility/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/38e6595102c0699e133c7876d93b5d63baea9bfb)
