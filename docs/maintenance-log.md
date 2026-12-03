@@ -553,3 +553,9 @@ chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把
 检查 SQLite 报表快照、进度持久化和现有主库示例。单机发货服务需要在原文件不可用时恢复已复制提交，仓库缺少真正的 WAL 同步和独立恢复流程。[文件复制](https://litestream.io/guides/file/) · [SQLite WAL](https://www.sqlite.org/wal.html)
 
 macOS ARM64、Python 3.13.7 内的 SQLite 3.50.4 与官方 Litestream 0.5.19 实测，初测、两次干净检出及独立复跑均通过。首次恢复 101 和 102。主库文件摘要保持不变时提交迁移 101 至 SHIPPED 和新增 103 PACKED；复制后将原库移开，副本恢复三条记录，回滚的 CANCELLED 与 104 未进入。两次完整性检查均为 ok。跳过第二次复制的对照只能恢复旧状态。验证结束后清理原生二进制和临时目录，本轮镜像和 JAR 产物均为 0。 [运行教程](../labs/litestream-sqlite-restore/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dff248e4a686ff7e64451dc8541f2e38f9814710)
+
+## 2026-12-03 · pgvector 推荐当前门店当前仓库的在售商品
+
+检查搜索分册和近期推荐、订单与缓存实验。原有全文检索示例覆盖文本和商品筛选，已有商品表需要同一个 SQL 完成业务范围过滤和向量排序。本轮选 PostgreSQL 与 pgvector 的精确余弦距离查询。[pgvector 距离和筛选](https://github.com/pgvector/pgvector/tree/v0.8.7#querying)
+
+macOS 26.5 ARM64、Docker Engine 27.3.1、摘要固定的 PostgreSQL 19.0 与 pgvector 0.8.7 通过初测、两次干净检出和独立复跑。Top 3 为 sku-a、sku-b、sku-c，距离 0.2、0.2、0.4；更近的三条不合格候选被过滤，Top 1 以 SKU 决定并列顺序。来源商品不在范围时返回空。实验限精确查询，无 HNSW 性能测量。已清理容器、临时数据和本轮下载的镜像，JAR 产物为 0。 [运行教程](../labs/pgvector-product-search/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7dcaa0f34543d29913300e524a5c16401c914991)
