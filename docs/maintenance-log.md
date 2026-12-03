@@ -985,3 +985,9 @@ ZeroMQ + JeroMQ 按仓库前缀分发即时通知
 现有消息分册多通过独立 Broker 演示确认和重试，缺少直接 Java 消息套接字与 XPUB 订阅可见性的实际用法。本轮收录 ZeroMQ 与 JeroMQ。[ZeroMQ Pub/Sub](https://rfc.zeromq.org/spec/29/)
 
 JDK 17、JeroMQ 0.6.0 两次真实 TCP 通过。发布端先收到东仓和西仓订阅帧，再发送主题与正文，两个订阅端各仅得到自己的状态。加宽西仓前缀的对照收到东仓消息并触发断言。套接字和 Maven 构建输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/zeromq-warehouse-subscription/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae492f9b1f2d7aea0774d52100d43c834f9415b2)
+
+Apache Artemis + Jakarta JMS 同队列延时提货提醒
+
+已验证 Artemis 消费者选择器及死信，RocketMQ 教程已有定时事件。本轮补 Artemis 的 JMS 发送延迟与 Broker 调度状态，验证同队列即时和延时消息。[Artemis 调度消息](https://artemis.apache.org/components/artemis/documentation/latest/scheduled-messages.html)
+
+JDK 17、Artemis 2.57.0 三次真实内嵌 Broker 验证。先发送的 SHIP-101 在调度记录中，后发送的 SHIP-202 先到；到期前查询为空，SHIP-101 达到到期时间后收到，调度数量归零。Broker、临时数据及编译目录已清理，未打包 JAR。 [运行教程](../labs/artemis-scheduled-shipment-delivery/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6dc58bd9be4ef7ee4972ea9ad8ae7706e428b807)
