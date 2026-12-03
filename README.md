@@ -44,6 +44,7 @@
 | 订单表怎样从主库同步到报表库 | [PostgreSQL 逻辑复制](labs/postgres-logical-replication/README.md)，运行 `./mvnw -B -f labs/postgres-logical-replication/pom.xml clean verify` 验证全量、增量和暂停恢复。 |
 | 发货待办提交后怎样唤醒 Java 工作者 | [PostgreSQL LISTEN/NOTIFY + JDBC](labs/postgres-listen-notify/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/postgres-listen-notify/pom.xml clean verify`，核对提交、回滚和启动时补扫。 |
 | 下游怎样从订单表读到新增、修改和删除事件 | [Debezium + PostgreSQL](labs/debezium-postgres-events/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-events/pom.xml clean verify`，核对快照和 CDC 事件。 |
+| MongoDB 订单消费者重启后怎样补齐离线期间的状态 | [MongoDB Change Stream + PyMongo](labs/mongodb-change-stream-resume/README.md)，核对磁盘检查点与 `PACKED`、`SHIPPED` 的续读顺序。 |
 | 保存发货状态时怎样让下游只收到已提交的事件 | [PostgreSQL 事务 Outbox + Debezium](labs/debezium-postgres-outbox/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-outbox/pom.xml clean verify` 核对事务和事件映射。 |
 | Worker 重启后怎样继续传输新增的发货文件记录 | [Kafka Connect FileStream + Kafka](labs/kafka-connect-filestream/README.md)，运行 `python3 labs/kafka-connect-filestream/verify.py /path/to/kafka_2.13-4.4.0` 核对输出和两端位点。 |
 | 订单消息增加字段时怎样检查旧消息仍可读 | [Apicurio Registry + Avro](labs/apicurio-avro-compatibility/README.md)，运行 `python3 labs/apicurio-avro-compatibility/verify.py /path/to/quarkus-run.jar` 核对版本兼容与拒绝。 |
@@ -267,7 +268,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
 | 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、ElasticJob、DolphinScheduler |
 | 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、ShardingSphere-JDBC、H2、SQLite、MySQL InnoDB、PostgreSQL |
-| 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、Kafka Connect、Apicurio Registry |
+| 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、MongoDB Change Stream、Kafka Connect、Apicurio Registry |
 | 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
 | 优雅上线、探针和灰度 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Spring Cloud Gateway |
 | 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、etcd、Sentinel、Resilience4j、Seata、OPA |

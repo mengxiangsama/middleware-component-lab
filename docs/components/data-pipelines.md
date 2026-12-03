@@ -127,6 +127,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 订单状态和待发布事件写入同一个数据库事务。Debezium 只订阅 Outbox 表，Event Router 根据业务类型设置主题、根据订单号设置消息键，并把稳定事件 ID 放入消息头。运行 [发货事务 Outbox](../../labs/debezium-postgres-outbox/README.md)，对照回滚和提交后的数据库行数，并核对 Java Engine 收到的事件。[Outbox Event Router](https://debezium.io/documentation/reference/3.2/transformations/outbox-event-router.html)
 
+## MongoDB Change Stream
+
+订单状态保存在 MongoDB 时，投影消费者可通过 PyMongo 的 `collection.watch()` 读取变更。应用到看板之后持久化事件恢复令牌，重启时以相同管道传入 `resume_after`，从该事件之后继续。运行 [MongoDB 状态投影恢复](../../labs/mongodb-change-stream-resume/README.md)，观察消费者离线期间的状态更新和备注筛选，并核对恢复之后的投影。[MongoDB 恢复令牌](https://www.mongodb.com/docs/v8.0/changeStreams/#resume-a-change-stream)
+
 ## Apache SeaTunnel
 
 - 适合通过 Source、Transform、Sink 组合完成异构迁移、批量装载或 CDC 同步。优先确认具体连接器能否处理全量与增量衔接、类型映射、主键 upsert、删除和 DDL，并核查引擎与连接器版本的兼容性。 [SeaTunnel CDC 管道](https://seatunnel.apache.org/docs/architecture/cdc-pipeline-architecture/)
