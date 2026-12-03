@@ -201,7 +201,7 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 ### Shared 订阅的重试与死信
 
-发货消费按订单键接收事件时，选择 `Shared` 订阅可以配合 `enableRetry(true)`、`DeadLetterPolicy` 和 `reconsumeLater`，让客户端把重试次数保存在重试消息里。运行 [Pulsar + Java 发货死信实验](../../labs/pulsar-shipment-dead-letter/README.md)，核对重试计数、原始消息元数据和后续正常事件的确认。[Pulsar 重试主题](https://pulsar.apache.org/docs/5.0.x/concepts-messaging/#retry-letter-topic)
+发货服务用 `Shared` 订阅分摊消费任务时，可以配合 `enableRetry(true)`、`DeadLetterPolicy` 和 `reconsumeLater`，让客户端把重试次数保存在重试消息里。运行 [Pulsar + Java 发货死信实验](../../labs/pulsar-shipment-dead-letter/README.md)，核对重试计数、原始消息元数据和后续正常事件的确认。[Pulsar 重试主题](https://pulsar.apache.org/docs/5.0.x/concepts-messaging/#retry-letter-topic)
 
 ## Core NATS
 
