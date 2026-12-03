@@ -1159,3 +1159,9 @@ Zap 按级别与消息采样承运商超时日志
 近期有 Java Logback 的队列过载实验，缺少 Go 报价应用根据重复消息做时间窗采样并核对结构化字段的示例。
 
 Go 1.24.2 与 Zap 1.28.0 用真实 JSON Core 和可控时间。单秒 8 条重复 WARN 保留第 1/2/5/8 条，变更级别或文本后分别放行。推进 1.1 秒，同类型超时重新放行。11 条共实际写出 7 条，回调记录 4 条丢弃。独立 `go test -count=3`、`go vet` 通过，专用模块与编译缓存已清。 [运行教程](../labs/zap-carrier-log-sampling/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d0a86ab3cf742daa265b13c94de1cdc2c23510e)
+
+Jackson 3 通过类型字段映射发货事件
+
+现有 Spring HTTP 和 JSON Schema 教程已用 Jackson 做简单映射或校验，缺少同一 Topic 中多个 Java 业务类型的命名合约。补上打包和承运交接的用法。
+
+JDK 17、Jackson 3.3.0 实测同一 JSON 列表解析出 3 箱的打包 record 与 east-courier 的交接 record。序列化写出 shipment.packed 并能往返同一值。未登记的 shipment.rerouted 和缺少类型字段均抛 InvalidTypeIdException。独立两项通过，目标目录和隔离依赖已清。 [运行教程](../labs/jackson-shipment-event-types/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81c5dee5b43513df3f0f77edc2c8339fff15c10f)
