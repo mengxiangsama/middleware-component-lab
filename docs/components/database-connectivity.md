@@ -80,6 +80,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。
 
+### 为已有商品表添加 FTS5 搜索
+
+在 SQLite 内使用 FTS5 外部内容表按标题索引，用 `rebuild` 补齐历史行，再用原表触发器同步索引。运行 [SQLite FTS5 商品搜索](../../labs/sqlite-fts5-product-index/README.md)，检查独立连接读取、改名回滚、提交后的关键词和完整性核对。[SQLite FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
+
 ## RocksDB
 
 按分区顺序消费发货事件的 Java 服务，可在本机 RocksDB 同一 `WriteBatch` 中写入累计件数和已处理位点。重启后按保存的位点接着读取。运行 [RocksDB + Java 位点实验](../../labs/rocksdb-shipment-checkpoint/README.md)，对照批次提交和分步写入后重新打开数据库，再重放同一事件。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)

@@ -102,7 +102,7 @@
 | [Spring R2DBC](database-connectivity.md#spring-r2dbc) | 响应式关系库访问、SQL 参数绑定和单库事务。**联调实测** · [搭配 H2 验证库存与订单回滚](../../labs/spring-r2dbc-stock-transaction/README.md)。 |
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
-| [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务与 WAL。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md)。 |
+| [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务、WAL 与 FTS5。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md) · [为已有商品表补齐并维护全文索引](../../labs/sqlite-fts5-product-index/README.md)。 |
 | [RocksDB](database-connectivity.md#rocksdb) | 嵌入式键值存储、WAL 和原子写入批次。**本机实测** · [一批提交发货累计量和位点](../../labs/rocksdb-shipment-checkpoint/README.md)。 |
 | [Apache TinkerPop TinkerGraph](database-connectivity.md#apache-tinkerpop-tinkergraph) | 进程内属性图与 Gremlin 遍历。**本机实测** · [仓配线路按方向、状态和跳数查询](../../labs/tinkergraph-warehouse-lanes/README.md)。 |
 | [MySQL InnoDB](database-connectivity.md#mysql-innodb) | 行级锁、事务、复合索引和唯一键补写。**联调实测** · [搭配 JDBC 领取发货任务](../../labs/mysql-skip-locked/README.md) · [发货流水索引](../../labs/mysql-shipment-index/README.md) · [运费补写、审计与关联签收单](../../labs/mysql-callback-upsert/README.md)。 |
