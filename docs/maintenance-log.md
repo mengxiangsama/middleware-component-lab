@@ -1441,3 +1441,9 @@ gocron 忙时跳过重叠的库存快照
 已有 Java Quartz 并发和 Python APScheduler 补跑示例，缺少 Go 单进程按固定周期刷新当前库存且忙时跳过的实测。用 gocron 和调度状态验证。
 
 Go 1.24.2 和 gocron v2.23.2 实跑。首轮处理期间，后两次触发上报 singleton_rescheduled，任务只进入一次；完成后后续周期正常运行，两次快照合计各 17 件。独立检出带 -race 连续复跑三次和 go vet 通过。 [运行教程](../labs/gocron-inventory-snapshot-singleton/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d0fae75dcbde5a8823eb0e12473b4bb804c08bf)
+
+Go x/time/rate 预约并归还承运商询价额度
+
+已有服务限流和调用超时示例，缺少本地令牌桶中已预约请求取消后如何释放额度的验证。用 Go x/time/rate 及固定时刻对照保留预约。
+
+Go 1.24.2 和 x/time v0.14.0 实跑两项。超期预约取消后下一笔等 1 秒，保留对照要等 2 秒；已接受预约在 250 毫秒后取消时，下一笔等待 750 毫秒。独立检出测试和 go vet 通过，隔离缓存已清。 [运行教程](../labs/go-rate-carrier-reservations/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8885df57cf5ad3c6f1fb8b610d2be41fd8a63891)
