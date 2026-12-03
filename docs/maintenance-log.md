@@ -1249,3 +1249,9 @@ Vert.x Event Bus 请求 worker 核对发货库存
 已有 Core NATS 跨进程请求应答及 Spring Integration 分组聚合。补上 Vert.x 本地 Event Bus 调用阻塞库存逻辑的线程归属和回报结果。
 
 JDK 17、Vert.x 5.2.3 的真实本地 Event Bus。库存 6 时申请 2 件通过，申请 7 件收到 RECIPIENT_FAILURE 409，件数 0 收到 400。卸载 worker 后同地址返回 NO_HANDLERS。核对库存读发生在 worker 线程，独立复跑 4 条路径通过，线程、构建目录与隔离缓存已清。 [运行教程](../labs/vertx-shipment-eligibility/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6529f68b6baba57ef034143bd8c5079032f2f1af)
+
+Micronaut 按承运商绑定配置及创建客户端
+
+已有 Python 启动配置和 Go 热加载，缺少 Java 框架把同一前缀下多个业务配置生成独立命名客户端的用法。选不同承运商的费用配置。
+
+JDK 25 与 Micronaut 5.2.27 实际编译生成 Bean 定义和启动 ApplicationContext。2 公斤 express 报价 1310 分，economy 使用默认费率报价 600 分。未知 Bean 以及缺少起步价的配置组均被发现，完整组仍可报价。独立两项通过，生成代码与专用依赖已清。 [运行教程](../labs/micronaut-carrier-quote-config/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3bdd9285208303ff36720d2557c28e1f162d7e4c)
