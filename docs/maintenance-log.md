@@ -967,3 +967,9 @@ Apache Dubbo Triple + Java 直连查询仓库运费
 已有 Dubbo Tag Router 说明，尚缺实际 Triple 服务提供者和直连消费端的配合。本轮使用 Java 服务接口与两个隔离进程验证回环 RPC。[Dubbo Triple Java 接口](https://dubbo.apache.org/en/overview/mannual/java-sdk/tasks/protocols/triple/interface/)
 
 JDK 17、Dubbo 3.3.7 三次实测通过。东仓和西仓三箱报价分别 1100 与 1800 分，提供者观察到两个实际 IPv6 回环请求。关闭后子 JVM 正常退出，原地址可重新绑定。临时进程、生成类和构建输出已清理，未打包 JAR。 [运行教程](../labs/dubbo-triple-shipment-quote/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1f0bbdc3a97577e0d666266fa99e5d17d14e34d)
+
+Fastify + JSON Schema 校验参数并约束运单响应
+
+TypeSpec 实验验证生成的 HTTP 契约，Spring MVC 已覆盖版本路由。本轮收录 Node.js 的 Fastify，实测运行时请求校验及按响应状态序列化字段。[Fastify 校验与序列化](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/)
+
+Node.js 24.22.3、Fastify 5.12.8 两次本地 HTTP 实测通过。合法单返回 200 和两个公开字段，格式错误返回 400 且不查询，未知合法单返回 404。去掉 200 Schema 后合成内部字段也被序列化，负对照失败。测试监听、npm 依赖与专用缓存已清理，未打包 JAR。 [运行教程](../labs/fastify-shipment-response-schema/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0ca2f02a3c5e0c876eb6e2064a264e1deefc0ce6)
