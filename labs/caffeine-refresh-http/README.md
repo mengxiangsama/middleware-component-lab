@@ -12,7 +12,7 @@
 2. 设置 `.refreshAfterWrite(Duration.ofSeconds(5))`、`.expireAfterWrite(Duration.ofSeconds(20))`。给异步刷新指定应用管理的执行器，正式运行使用 `Ticker.systemTicker()`。一次成功的写入重新开始计算时限，失败的刷新保留旧值直到该期限，后续查询仍可能再次触发刷新。[异步刷新](https://github.com/ben-manes/caffeine/wiki/Refresh) · [时间淘汰](https://github.com/ben-manes/caffeine/wiki/Eviction#time-based)
 3. 业务通过 `cache.get(sku)` 读值。达到硬过期后，读取同步加载新值。例中的回源 503 会通过 `CompletionException` 传到调用方，应用在这一层决定如何展示不可用。使用 `.recordStats()` 后可监控加载失败数，并对照下游请求量。[缓存统计](https://github.com/ben-manes/caffeine/wiki/Statistics)
 
-同一个 JVM 中，相同的 key 可共享一次在途刷新。多个应用副本各自保存缓存和发起刷新。多 key 或多副本同时硬过期时，下游仍会受到集中回源的流量，可在下游设置限流预算，并让不同键的过期策略适当错开。需要在商品变更后主动清理多个实例缓存时，可参考[事务提交后失效与 Redis 通知](../spring-cache-caffeine/README.md#多实例改价通知与回源合并)。
+同一份 `LoadingCache` 中，相同的 key 可共享一次在途刷新。多个应用副本各自保存缓存和发起刷新。多 key 或多副本同时硬过期时，下游仍会受到集中回源的流量，可在下游设置限流预算，并让不同键的过期策略适当错开。需要在商品变更后主动清理多个实例缓存时，可参考[事务提交后失效与 Redis 通知](../spring-cache-caffeine/README.md#多实例改价通知与回源合并)。
 
 ## 怎么运行和验证
 
@@ -33,4 +33,6 @@ JUnit 启动真实 HTTP 后端，监听 `127.0.0.1` 随机端口。使用可控 
 | 距上次成功写入 21 秒，距失败仅 15 秒 | 4 | 已达到 20 秒硬过期。新查询重新调用后端并接到 HTTP 503。 |
 | 后端恢复 | 5 | 下一次查询重新取得 96 小时，随后读取命中缓存。 |
 
-2026-12-03 在 macOS 26.5 ARM64、JDK 17.0.16 上使用 Caffeine 3.3.1 验证，JUnit 1 项通过。[Caffeine 3.3.1 发行说明](https://github.com/ben-manes/caffeine/releases/tag/v3.3.1) · [测试代码](src/test/java/io/github/mengxiangsama/caffeine/DeliveryEtaCacheTest.java)
+用两个独立的 `LoadingCache` 模拟两个应用副本，分别使用自己的刷新线程，共享同一个 HTTP 后端。每份缓存各收到 12 个并发读，刷新期间都返回旧值 48 小时。后端实收两次刷新请求，每份缓存各一次。放行响应后，两份缓存都更新到 72 小时。
+
+2026-12-03 在 macOS 26.5 ARM64、JDK 17.0.16 上使用 Caffeine 3.3.1 验证，JUnit 2 项通过。[Caffeine 3.3.1 发行说明](https://github.com/ben-manes/caffeine/releases/tag/v3.3.1) · [测试代码](src/test/java/io/github/mengxiangsama/caffeine/DeliveryEtaCacheTest.java)

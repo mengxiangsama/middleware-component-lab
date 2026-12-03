@@ -46,10 +46,10 @@ class DeliveryEtaCacheTest {
 
             // Six seconds after the first write, an ordinary read starts an asynchronous refresh.
             nanos.addAndGet(Duration.ofSeconds(6).toNanos());
-            try (Reply pending = backend.respondWith(200, "72", true)) {
+            try (Reply pending = backend.respondWith(200, "72", 1)) {
                 assertEquals(48, cache.get(SKU));
                 await(pending.started);
-                readConcurrently(cache, 48);
+                readConcurrently(List.of(cache), READER_COUNT, 48);
                 assertEquals(2, backend.calls.get());
                 System.out.println("One refresh HTTP call in flight; 24 parallel readers received the old 48h ETA.");
             }
@@ -59,7 +59,7 @@ class DeliveryEtaCacheTest {
             System.out.println("The successful refresh installed 72h.");
 
             nanos.addAndGet(Duration.ofSeconds(6).toNanos());
-            try (Reply failing = backend.respondWith(503, "temporarily unavailable", true)) {
+            try (Reply failing = backend.respondWith(503, "temporarily unavailable", 1)) {
                 assertEquals(72, cache.get(SKU));
                 await(failing.started);
             }
@@ -80,7 +80,7 @@ class DeliveryEtaCacheTest {
             assertEquals(2L, cache.stats().loadFailureCount());
             System.out.println("Hard expiry forced a fresh HTTP call; 503 reached the caller without a stale ETA.");
 
-            try (Reply recovered = backend.respondWith(200, "96", false)) {
+            try (Reply recovered = backend.respondWith(200, "96", 0)) {
                 assertEquals(96, cache.get(SKU));
                 assertEquals(96, cache.get(SKU));
                 assertEquals(5, backend.calls.get());
@@ -91,18 +91,58 @@ class DeliveryEtaCacheTest {
         }
     }
 
-    private static void readConcurrently(LoadingCache<String, Integer> cache, int expected) throws Exception {
-        ExecutorService readers = Executors.newFixedThreadPool(READER_COUNT);
-        CountDownLatch ready = new CountDownLatch(READER_COUNT);
+    @Test
+    @Timeout(35)
+    void coalescesRefreshesWithinEachCacheInstance() throws Exception {
+        AtomicLong nanos = new AtomicLong(Duration.ofSeconds(1).toNanos());
+        Ticker ticker = nanos::get;
+        ExecutorService refreshA = Executors.newSingleThreadExecutor();
+        ExecutorService refreshB = Executors.newSingleThreadExecutor();
+        try (EtaBackend backend = new EtaBackend()) {
+            LoadingCache<String, Integer> cacheA = DeliveryEtaCache.create(backend.origin(), ticker, refreshA);
+            LoadingCache<String, Integer> cacheB = DeliveryEtaCache.create(backend.origin(), ticker, refreshB);
+            assertEquals(48, cacheA.get(SKU));
+            assertEquals(48, cacheB.get(SKU));
+            assertEquals(2, backend.calls.get());
+
+            nanos.addAndGet(Duration.ofSeconds(6).toNanos());
+            try (Reply pending = backend.respondWith(200, "72", 2)) {
+                readConcurrently(List.of(cacheA, cacheB), READER_COUNT / 2, 48);
+                await(pending.started);
+                assertEquals(4, backend.calls.get());
+                System.out.println("Two independent caches served 48h to 12 readers each; shared backend saw two in-flight refreshes.");
+            }
+
+            drain(refreshA);
+            drain(refreshB);
+            assertEquals(72, cacheA.get(SKU));
+            assertEquals(72, cacheB.get(SKU));
+            assertEquals(2L, cacheA.stats().loadSuccessCount());
+            assertEquals(2L, cacheB.stats().loadSuccessCount());
+            assertEquals(4, backend.calls.get());
+            System.out.println("Both caches installed 72h after one successful refresh per instance.");
+        } finally {
+            refreshA.shutdownNow();
+            refreshB.shutdownNow();
+        }
+    }
+
+    private static void readConcurrently(List<LoadingCache<String, Integer>> caches,
+                                         int readersPerCache, int expected) throws Exception {
+        int count = caches.size() * readersPerCache;
+        ExecutorService readers = Executors.newFixedThreadPool(count);
+        CountDownLatch ready = new CountDownLatch(count);
         CountDownLatch start = new CountDownLatch(1);
         try {
             List<Future<Integer>> results = new ArrayList<>();
-            for (int i = 0; i < READER_COUNT; i++) {
-                results.add(readers.submit(() -> {
-                    ready.countDown();
-                    await(start);
-                    return cache.get(SKU);
-                }));
+            for (LoadingCache<String, Integer> cache : caches) {
+                for (int i = 0; i < readersPerCache; i++) {
+                    results.add(readers.submit(() -> {
+                        ready.countDown();
+                        await(start);
+                        return cache.get(SKU);
+                    }));
+                }
             }
             await(ready);
             start.countDown();
@@ -126,7 +166,7 @@ class DeliveryEtaCacheTest {
     private static final class EtaBackend implements AutoCloseable {
         private final HttpServer server;
         private final ExecutorService serverExecutor = Executors.newCachedThreadPool();
-        private final AtomicReference<Reply> reply = new AtomicReference<>(new Reply(200, "48", false));
+        private final AtomicReference<Reply> reply = new AtomicReference<>(new Reply(200, "48", 0));
         private final AtomicInteger calls = new AtomicInteger();
 
         EtaBackend() throws IOException {
@@ -140,8 +180,8 @@ class DeliveryEtaCacheTest {
             return URI.create("http://127.0.0.1:" + server.getAddress().getPort());
         }
 
-        Reply respondWith(int status, String body, boolean hold) {
-            Reply next = new Reply(status, body, hold);
+        Reply respondWith(int status, String body, int expectedPending) {
+            Reply next = new Reply(status, body, expectedPending);
             reply.set(next);
             return next;
         }
@@ -174,13 +214,14 @@ class DeliveryEtaCacheTest {
     private static final class Reply implements AutoCloseable {
         private final int status;
         private final byte[] body;
-        private final CountDownLatch started = new CountDownLatch(1);
+        private final CountDownLatch started;
         private final CountDownLatch release;
 
-        Reply(int status, String body, boolean hold) {
+        Reply(int status, String body, int expectedPending) {
             this.status = status;
             this.body = body.getBytes(StandardCharsets.UTF_8);
-            this.release = new CountDownLatch(hold ? 1 : 0);
+            this.started = new CountDownLatch(expectedPending);
+            this.release = new CountDownLatch(expectedPending > 0 ? 1 : 0);
         }
 
         @Override
