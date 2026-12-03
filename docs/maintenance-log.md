@@ -649,3 +649,9 @@ macOS ARM64、JDK 17.0.16、Spring Boot 4.2.0、MyBatis-Plus 3.5.19 和 H2 2.5.2
 检查 Nacos、Consul 和服务发现章节。仓库缺少把不同内部域分派给独立权威 DNS 的配置，以及不存在名称和未配置域的真实回应。本轮用三个原生进程验证 CoreDNS 条件转发。[CoreDNS forward](https://coredns.io/plugins/forward/) · [CoreDNS file](https://coredns.io/plugins/file/)
 
 macOS ARM64、官方 CoreDNS 1.15.0 原生二进制通过摘要校验，两次干净复跑和独立复跑均通过。发货与退货分别从独立回环权威服务器收到 192.0.2.10、198.51.100.10，本地域直出 203.0.113.10。不存在名称均由对应域返回带 AA 与正确 SOA 的 NXDOMAIN，未配置域返回 REFUSED，发货域 TCP 查询返回相同记录。临时监听和原生工具已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/coredns-conditional-forwarding/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/513ba2eba621ec29f4cfc113943b305ede3d9834)
+
+## 2026-12-03 · Camel 用 JDBC 仓库跨重启去重订单事件
+
+检查 Camel File→HTTP 重试、MQ 消费去重及数据同步示例。已有故障重试与文件归档，缺少通过持久去重仓库在重启后避免重复写业务历史的案例。[Camel Idempotent Consumer](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html)
+
+macOS ARM64、OpenJDK 17.0.16、Camel 4.22.3 LTS 与 H2 2.5.252，初测、两次干净检出和独立复跑通过。第一个 Camel Context 保存 PAID，关闭后另一个 Context 使用同一 H2 文件，跳过重复的 PAID，接受同一订单的 SHIPPED。JDBC 业务表和去重仓库最终各有两条。禁用跳过重复的对照导致重写 PAID 并被验证脚本检出。范围为正常重启，独立业务写入与去重存储的崩溃间隙需在项目中处理。临时数据库与构建目录已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/camel-jdbc-event-dedup/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4b33dd77c49aa80125c188f2512db868b6e75d82)
