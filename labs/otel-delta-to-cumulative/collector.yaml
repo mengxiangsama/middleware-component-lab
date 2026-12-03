@@ -1,0 +1,29 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: ${env:LAB_OTLP_INPUT}
+
+processors:
+  delta_to_cumulative:
+    max_stale: 1m
+
+exporters:
+  otlp_http:
+    endpoint: ${env:LAB_OTLP_OUTPUT}
+    encoding: json
+    compression: none
+    sending_queue:
+      enabled: false
+    retry_on_failure:
+      enabled: false
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [delta_to_cumulative]
+      exporters: [otlp_http]

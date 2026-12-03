@@ -176,6 +176,7 @@
 | 发货日志怎样用 Alloy 采集并带上稳定标签 | [Grafana Alloy + Loki 写入](labs/grafana-alloy-shipment-logs/README.md)，准备 Alloy 后运行 Go 集成测试，解码真实写入请求并核对正文。 |
 | 订单服务和库存服务怎样接出同一条调用链 | [OpenTelemetry Java + JDK HTTP](labs/otel-java-http-propagation/README.md)，运行 `./mvnw -B -f labs/otel-java-http-propagation/pom.xml clean verify` 核对 `traceparent` 与 span 父子关系。 |
 | 怎样保留失败发货的整条链路并减少健康轨迹量 | [OpenTelemetry Collector 尾采样](labs/otel-tail-sampling-errors/README.md)，把 Collector Contrib 加入 `PATH`，运行 `python3 labs/otel-tail-sampling-errors/verify.py` 核对错误链路。 |
+| Collector 怎样把每次发货增量转换为累计计数 | [OpenTelemetry Collector 增量转累计](labs/otel-delta-to-cumulative/README.md)，准备 Collector Contrib 后运行验证脚本，核对真实 OTLP 点的值、时间区间和仓库。 |
 | 下单变慢时怎样查入口和库存调用各花多久 | [OpenTelemetry Collector + Grafana Tempo](labs/otel-collector-tempo/README.md)，按一个 Trace ID 核对两段 span 的父子关系和耗时。 |
 
 这些 Java 实验都需要 Java 17+，在仓库根目录运行自带的 Maven Wrapper。RocketMQ 事务消息的端到端演示还需要 Docker Compose，Spring Modulith 的测试使用内嵌 H2。Prometheus 规则实验只需 Docker 和 Shell，运行 `sh labs/prometheus-rules/verify.sh`。
