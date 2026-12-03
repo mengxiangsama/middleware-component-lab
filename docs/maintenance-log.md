@@ -733,3 +733,9 @@ Caffeine + Java 按商品缓存快照权重淘汰
 Caffeine 已覆盖改价失效、慢刷新和硬过期，组件表里的权重淘汰及移除通知仍待补。本轮用实际 UTF-8 商品快照以不同大小占用同一 JVM 预算。[Caffeine 淘汰策略](https://github.com/ben-manes/caffeine/wiki/Eviction)
 
 JDK 17、Caffeine 3.3.1 三次实测通过。替换不可变快照后总权重从 4096 增至 6144 字节。再提交 4096 字节时触发 SIZE 移除，维护后回到 8192 字节预算内。测试核对已留与已移除权重，同一负对照省略替换会失败。Maven 构建输出已清理，未打包 JAR。 [运行教程](../labs/caffeine-weighted-product-cache/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5730aac09989cab4b67f90776ef64a4ad66f46f2)
+
+SeaweedFS + AWS SDK 分段上传并取消发货对账文件
+
+对象存储分册已有预签名直传，缺少大型对象的分段完成与中断取消。本轮使用 SeaweedFS 原生 S3 网关与 AWS SDK for Go v2 验证两条路径。[S3 分段上传](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html)
+
+SeaweedFS 4.56、Go 1.24.2、AWS SDK S3 1.95.0 三次实测。两段 5242880 和 1024 字节合成 5243904 字节，下载摘要一致。另一上传先登记一段再取消，上传 ID 返回 NoSuchUpload，对象始终 404。列表仅有已完成对象且无未完成上传。二进制、应用数据与专用 Go 缓存已清理，未打包 JAR。 [运行教程](../labs/seaweedfs-s3-multipart/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d95e0e2125de056c9bd1ddd6bb708515c9f18956)
