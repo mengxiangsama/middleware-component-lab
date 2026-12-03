@@ -547,3 +547,9 @@ chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把
 检查根 README、数据同步学习路线、现有 DuckDB 日期分区实验与近期提交。既有示例处理同一结构的日期分区，本轮补充订单导出新增字段及改变顺序时，如何保留历史订单并按已知值核对优惠。[合并结构](https://duckdb.org/docs/lts/data/multiple_files/combining_schemas) · [Parquet 读取](https://duckdb.org/docs/stable/data/parquet/overview)
 
 在 macOS 26.5 ARM64、Python 3.13.7 与 DuckDB 2.0.1 上实际写入两份 Parquet 并连续两次运行 `python -B labs/duckdb-parquet-schema/verify.py`。普通读取以旧文件为首时结果保留旧列。启用 `union_by_name` 后交换文件顺序，五条明细与两个渠道汇总均一致。app 有 3 单、4,700 分，2 单优惠已知、合计 200 分；web 有 2 单、4,300 分，优惠已知数为 0、合计为 NULL。旧记录缺字段保持 NULL，新记录明确填写的 0 保持为 0。示例限于增列和列换序，首页、组件目录、分册和学习路线均有入口。 [运行教程](../labs/duckdb-parquet-schema/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b077217e47872ac1b65373c29e49db171920a8d2)
+
+## 2026-12-03 · Litestream 从文件副本恢复 SQLite 发货数据
+
+检查 SQLite 报表快照、进度持久化和现有主库示例。单机发货服务需要在原文件不可用时恢复已复制提交，仓库缺少真正的 WAL 同步和独立恢复流程。[文件复制](https://litestream.io/guides/file/) · [SQLite WAL](https://www.sqlite.org/wal.html)
+
+macOS ARM64、Python 3.13.7 内的 SQLite 3.50.4 与官方 Litestream 0.5.19 实测，初测、两次干净检出及独立复跑均通过。首次恢复 101 和 102。主库文件摘要保持不变时提交迁移 101 至 SHIPPED 和新增 103 PACKED；复制后将原库移开，副本恢复三条记录，回滚的 CANCELLED 与 104 未进入。两次完整性检查均为 ok。跳过第二次复制的对照只能恢复旧状态。验证结束后清理原生二进制和临时目录，本轮镜像和 JAR 产物均为 0。 [运行教程](../labs/litestream-sqlite-restore/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dff248e4a686ff7e64451dc8541f2e38f9814710)
