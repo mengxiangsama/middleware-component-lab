@@ -454,3 +454,9 @@ JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问�
 检查首页、服务治理分册以及 PostgreSQL 日结和连接池实验。已有业务授权和连接复用验证，缺少动态数据库账号发放、回收和连接切换。本轮收录 OpenBao 数据库 Secrets Engine，通过 PostgreSQL 验证实际权限与撤销边界。[OpenBao PostgreSQL 插件](https://openbao.org/docs/secrets/databases/postgresql/) · [租约 API](https://openbao.org/docs/api/system/leases/)
 
 在 macOS 26.5 ARM64、Python 3.13.7、Docker Engine 27.3.1、固定摘要的 OpenBao 2.7.3 与 PostgreSQL 17.12 上，运行 `python3 -B -u labs/openbao-postgres-credentials/verify.py` 实测及复跑通过。应用可申请 60 秒租约，读数据库配置返回 HTTP 403。临时账号读到订单 101 的 READY，错误密码登录失败，UPDATE 返回 SQLSTATE 42501。同步撤销删除账号并拒绝新认证，原连接仍执行 SELECT 1。首页、目录、分册和学习路线已更新。 [运行教程](../labs/openbao-postgres-credentials/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f842c25227a67d464dc4dcd46c973171e8937799)
+
+## 2026-12-03 · ClickHouse 更正发货金额后按最新版本汇总
+
+检查首页、缓存分析分册和既有 ClickHouse 支付汇总。原示例验证增量聚合与去重，本轮补同一发货记录的重复投递、旧版本迟到和金额更正，观察普通报表和当前值查询的差异。[ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) · [chDB 4.0.2](https://github.com/chdb-io/chdb/releases/tag/v4.0.2)
+
+macOS 26.5 ARM64、Python 3.13.7、chDB 4.0.2 内置 ClickHouse 25.8.2.1。运行 `python -B labs/clickhouse-versioned-shipments/verify.py`，真实 ClickHouse 表在合并前普通聚合为 4 行 4,800 分，FINAL 为 2 行 2,300 分，保留门店 101 的更正 1,500 分和门店 202 的 800 分。恢复并执行实验合并后，普通聚合也为 2 行 2,300 分。首页、目录、分册和学习路线已更新。 [运行教程](../labs/clickhouse-versioned-shipments/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/42386e0884007f0b8de55cb1caf8a490cf0fb544)
