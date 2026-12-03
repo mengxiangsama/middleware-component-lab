@@ -1051,3 +1051,9 @@ Spring Integration 按运单聚合包裹扫码
 现有消息教程主要验证 Broker 投递、消费和重试，应用层在相同运单的包裹全部扫齐时才输出结果的聚合场景尚无实测。
 
 JDK 17 和 Spring Integration 7.2.0 使用真 DirectChannel 与 Aggregator。42、43 两单交错，重复 A-2 时无齐件输出。补齐 A-1 后输出 42 的 [A-1, A-2]，补齐 B-2 后独立输出 43。迟到重复和错单包裹走丢弃通道。以消息条数作反例会提前输出 42，断言能拦住。独立 2 项通过，构建和独占依赖已清。 [运行教程](../labs/spring-integration-shipment-aggregator/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8579f8a30af1c53a51f8c5fe84d220cd734f9687)
+
+Woodstox 分批读取 XML 发货清单
+
+现有教程覆盖 CSV、HTML 和 XLSX，缺少读取 XML 清单且在文件截断时保留导入状态的演示。选用 Woodstox 和 StAX 模拟按批写暂存。
+
+JDK 17 和 Woodstox 7.3.0 用实际 XML 解析实测。有效文件 5 单 12 件，按 2、2、1 暂存后标记可用一次；截断第三单时仅暂存前两单，可用导入为 0；无效件数返回运单和第 2 行位置。两次运行均 3 项通过，清掉构建输出和独占 Maven 依赖。 [运行教程](../labs/woodstox-shipment-manifest/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eed0fcc0dac9f3c3172fd75a91cb7cbcef391938)
