@@ -502,3 +502,9 @@ macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版�
 补出热点刷新在多副本使用时的下游次数。用两份独立 LoadingCache 和刷新执行器连接同一个实际 HTTP 服务，核对每份缓存的本地请求合并范围。[Caffeine 刷新说明](https://github.com/ben-manes/caffeine/wiki/Refresh)
 
 JDK 17 与 Caffeine 3.3.1 的两项测试通过，干净检出连续三次通过。每份缓存 12 个同步发起的读，全都在响应放行前得到 48 小时。共享 HTTP 实收两次异步刷新请求。放行后两份缓存各更新至 72 小时，含冷启动共收到四次 HTTP 请求。 [运行教程](../labs/caffeine-refresh-http/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a607cc7c704b022fbe48f890ff90058d91764ee0)
+
+## 2026-12-03 · ClickHouse 跨分区的更正金额对照
+
+在已有运费更正示例增加独立的按上报日分区表，核对业务键的两个版本跨天时，存储合并与查询设置对总金额的影响。[ClickHouse FINAL 分区设置](https://clickhouse.com/resources/engineering/clickhouse-optimize-table-final)
+
+chDB 4.0.2 内的 ClickHouse 25.8.2.1 实测通过。用相同门店与运单把旧版本和更正分别写入连续两天，实验合并后普通查询仍为 2 行、2,500 分。允许跨分区的 FINAL 为 1 行、1,500 分，按分区分别运行 FINAL 又是 2 行、2,500 分。 [运行教程](../labs/clickhouse-versioned-shipments/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9efadfb27861096f6909fa61215b78d9b997671c)
