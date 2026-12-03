@@ -472,3 +472,9 @@ macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版�
 核对首页、服务治理分册、Java 链路传播和 Tempo 查询。现有实验覆盖生成、传递与查询，缺少按完整链路决定保留哪些 Trace 的 Collector 验证。本轮用承运商出错、发货入口仍返回成功的链路，核对诊断所需的父子跨度同时导出。[官方尾采样配置](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/tailsamplingprocessor) · [Collector Contrib 0.166.0](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.166.0)
 
 在 macOS 26.5 ARM64、Python 3.13.7 和摘要校验过的 Collector Contrib 0.166.0 上，运行 `python3 -B labs/otel-tail-sampling-errors/verify.py --collector /path/to/otelcol-contrib`，初测和独立复跑通过。三个 OTLP HTTP 请求分别提交 3 个跨度，采样计数保留 1 条、舍弃 1 条。真实导出两个跨度，同一 Trace ID 下成功父跨度与 ERROR 子跨度的父子 ID 匹配，健康 Trace 未导出。改成只匹配 OK 时验证器能检出异常计数。首页、目录、分册和学习路线已更新。 [运行教程](../labs/otel-tail-sampling-errors/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e79995d74cff5de41aed2b73ebca1d1b93891cca)
+
+## 2026-12-03 · Caffeine 热点履约时间异步刷新与硬过期
+
+检查首页、缓存分册和现有 Caffeine 实验。现有配置样例演示刷新，Spring Cache 实验展示改价事务和 Redis 通知。本轮补上真实慢回源、并发读、后台失败与过期后的行为，区分展示可接受的短时旧值和必须重新查的状态。[Caffeine Refresh](https://github.com/ben-manes/caffeine/wiki/Refresh) · [3.3.1](https://github.com/ben-manes/caffeine/releases/tag/v3.3.1)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、Caffeine 3.3.1 和 Java HTTP 客户端上运行 `./mvnw -B -ntp -f labs/caffeine-refresh-http/pom.xml clean test`，实测和三次干净检出复跑均通过。暂停真实 HTTP 响应时，24 个并发读都获得 48 小时的旧值，下游只收到一次刷新。成功更新到 72 小时。后一轮 HTTP 503 保留旧值，距上次成功写入 21 秒后同步回源并收到 503。后端恢复后重新获得 96 小时。首页、目录、分册和学习路线已更新。 [运行教程](../labs/caffeine-refresh-http/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5ec82bc317a1baf5bdf82ded43e972b85334bc78)
