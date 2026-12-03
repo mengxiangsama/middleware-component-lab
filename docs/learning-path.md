@@ -248,6 +248,8 @@ Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续�
 
 附件转存到对象存储前需要核对内容格式时，运行 [Apache Tika 发货凭证](../labs/tika-upload-content-type/README.md)，比较文件后缀、实际 MIME 和原始输入流。
 
+多个发货事件类型共用一个 Topic 时，运行 [Jackson 3 Java 事件映射](../labs/jackson-shipment-event-types/README.md)，核对生产端写出事件名和消费端按名称取得不同字段。
+
 订单事件先按自身内容校验时，运行 [NetworkNT + JSON Schema](../labs/json-schema-order-validation/README.md)，比较自提与配送的字段要求，核对哪些消息进入发布回调。
 
 向已有订单事件增加字段时，运行 [Apicurio Registry + Avro](../labs/apicurio-avro-compatibility/README.md)，对照新增字段带默认值和缺少默认值时的注册结果。

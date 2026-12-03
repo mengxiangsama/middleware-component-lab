@@ -2,6 +2,10 @@
 
 本页收录消息队列与事件流组件的典型用法、接入步骤和投递边界。仓库附 RabbitMQ、ActiveMQ Artemis、RocketMQ、Kafka、Core NATS 和 NATS JetStream 的可运行实验。
 
+## Jackson 3
+
+打包和承运交接消息共用 Topic 时，可以约定同一个 `eventType` 字段，在 Java 中为每个名称登记一个 record。运行 [Jackson 3 发货事件类型](../../labs/jackson-shipment-event-types/README.md)，核对同批消息按类型读取、生产端将事件名写入 JSON，以及未登记或缺失类型被拒绝。[Jackson 类型注解](https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations#type-handling)
+
 ## Spring Integration
 
 多包裹运单会收到交错、重复的扫码消息时，可用 Spring Integration 的 `DirectChannel` 把消息交给 Aggregator。按运单号分组，等收到的不同包裹 ID 覆盖应扫清单再发齐件消息。运行 [Spring Integration 包裹扫描聚合](../../labs/spring-integration-shipment-aggregator/README.md)，核对两个运单独立聚合及重复、迟到或错单时的行为。[Spring Integration Aggregator](https://docs.spring.io/spring-integration/reference/aggregator.html)
