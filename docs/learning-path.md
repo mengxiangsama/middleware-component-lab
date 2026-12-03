@@ -248,6 +248,8 @@ SQLite 发货日报要移到 DuckDB 时，运行 [SQLGlot 方言转换](../labs/
 
 Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow + DuckDB 发货流](../labs/arrow-duckdb-shipment-stream/README.md)，核对各仓发货号和十进制金额。
 
+运费报表需要关联仓库档案时，运行 [Polars 多对一连接校验](../labs/polars-shipment-join-cardinality/README.md)，核对原费用金额、缺档案记录和重复档案。
+
 物流财务要按北京时间周一汇总各仓运费时，运行 [Polars + Python 发货周报](../labs/polars-shipment-weekly/README.md)，核对跨日记录归属、半开时间区间和实际 CSV 扫描计划。
 
 自定义数据源需要接入 SQL 查询时，运行 [Apache Calcite 发货过滤下推](../labs/calcite-shipment-filter-pushdown/README.md)，核对可下推与必须保留的原条件对应的 JDBC 结果。

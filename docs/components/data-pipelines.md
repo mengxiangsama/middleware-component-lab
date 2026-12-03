@@ -187,6 +187,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 运费明细分在多个 CSV 时，可用 Polars `scan_csv` 先构建懒执行查询，筛选已发货状态，在北京时间取周一日期后按周和仓库汇总分币。运行 [Polars 发货周报](../../labs/polars-shipment-weekly/README.md)，核对日期右边界、四组仓库结果和优化计划里的列裁剪、筛选下推。[Polars LazyFrame 优化](https://docs.pola.rs/user-guide/lazy/optimizations/)
 
+### 用关联基数校验防止运费重复计入
+
+按商家与仓库的复合键做左连接时，可用 Polars `validate="m:1"` 确认档案侧每个键最多一行。运行 [Polars 运费对账](../../labs/polars-shipment-join-cardinality/README.md)，对照缺档案的费用保留、重复档案造成的金额放大，以及启用校验后的错误。 [Polars LazyFrame.join](https://docs.pola.rs/api/python/stable/reference/lazyframe/api/polars.LazyFrame.join.html)
+
 ## dbt Core
 
 运费对账可用 dbt 管理 SQL 模型和数据测试，让 DuckDB 根据运单号合并修订。先保留当前批次的最高修订，再按目标表的修订号过滤旧数据。运行 [dbt Core + DuckDB 发货费用](../../labs/dbt-duckdb-shipment-revisions/README.md)，核对首次构建、更新、晚到修订和同批重跑。 [dbt 增量模型](https://docs.getdbt.com/docs/build/incremental-models)
