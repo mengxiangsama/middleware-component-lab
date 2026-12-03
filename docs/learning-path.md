@@ -210,6 +210,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 一笔业务需要两个 DAO 共同写入时，运行 [Jdbi SQL Object + H2](../labs/jdbi-order-transaction/README.md)，对照同一事务 Handle 和分别调用两个 DAO 时审计失败后的订单状态。
 
+SQLite 发货日报要移到 DuckDB 时，运行 [SQLGlot 方言转换](../labs/sqlglot-shipment-report/README.md)，核对改写的日期函数及两个引擎的实际输出。
+
 报表要同时读取改版前后的订单导出时，运行 [DuckDB + Parquet 结构合并](../labs/duckdb-parquet-schema/README.md)，交换文件的读取顺序并核对金额与优惠覆盖。
 
 Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow + DuckDB 发货流](../labs/arrow-duckdb-shipment-stream/README.md)，核对各仓发货号和十进制金额。

@@ -163,6 +163,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 运费明细分在多个 CSV 时，可用 Polars `scan_csv` 先构建懒执行查询，筛选已发货状态，在北京时间取周一日期后按周和仓库汇总分币。运行 [Polars 发货周报](../../labs/polars-shipment-weekly/README.md)，核对日期右边界、四组仓库结果和优化计划里的列裁剪、筛选下推。[Polars LazyFrame 优化](https://docs.pola.rs/user-guide/lazy/optimizations/)
 
+## SQLGlot
+
+将旧 SQLite 日报迁移到 DuckDB 时，可以在 Python 中指定原方言和目标方言，用 SQLGlot 生成 SQL。将同一批发货数据写入两个测试库，分别运行原查询和转换查询，核对日期、金额和列名。运行 [SQLGlot 发货日报迁移实验](../../labs/sqlglot-shipment-report/README.md)，观察 `STRFTIME` 参数、标识符和实测输出。[SQLGlot](https://github.com/tobymao/sqlglot)
+
 ## Apache Calcite
 
 Java 服务要给自定义发货数据源提供 SQL 查询时，可以使用 Calcite `FilterableTable` 承接可执行过滤。适配器可以先做仓库筛选，完整条件仍由 Calcite 按协议求值。运行 [Calcite 发货过滤](../../labs/calcite-shipment-filter-pushdown/README.md)，核对适配器交出的行、保留的条件和 JDBC 结果。[Calcite FilterableTable](https://calcite.apache.org/javadocAggregate/org/apache/calcite/schema/FilterableTable.html)
