@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package middlewarelab.shipment.v1;
+
+option java_package = "io.github.middlewarelab.grpcreflection";
+option java_multiple_files = true;
+
+service ShipmentStatusService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message GetStatusRequest {
+  string shipment_id = 1;
+}
+
+message GetStatusResponse {
+  string shipment_id = 1;
+  string status = 2;
+}
