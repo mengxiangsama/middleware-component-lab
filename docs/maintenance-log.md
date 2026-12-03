@@ -1075,3 +1075,9 @@ bbolt + Go 按租户续读本地发货快照
 已有 RocksDB 双键原子写和 jOOQ 数据库游标页。补上 Go Worker 扫描本地键值存储时，先固定读事务的一致视图、再按租户边界续读的用法。
 
 Go 1.25.11 与 bbolt 1.5.0 用真实临时数据库。首次读 010 后独立写事务提交 020，原快照仍续读 030/040，新快照沿同一游标读到 020/030、随后 040。跨租户游标被拒绝，删掉上一页末键后继续读取 030 没少一行。3 项测试和 go vet 通过，已清理临时数据库、独占工具链及 Go 缓存。 [运行教程](../labs/bbolt-tenant-shipment-scan/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1795384266ec2481e787685ece80ac9d9cb76543)
+
+jte 预编译发货通知 HTML 模板
+
+现有模块教程涵盖 DTO 映射、校验和事件投递，缺少 Java 通知服务用类型化数据生成发货邮件的示例。选择 Maven 构建期生成并编译 HTML 模板的用法。
+
+JDK 17 和 jte 3.2.5 生成 Java 再编译，运行时加载已编译模板。实际显示运单 42、包裹 2，收件人的符号和引号按正文及属性上下文转义。将整数误作字符串调用的独立反例由 javac 在构建时报错。干净检出复跑通过，模板编译产物及独占依赖已清。 [运行教程](../labs/jte-shipment-email/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/738d0280b1b442b9743e0affb739ce3e9f3694a7)
