@@ -715,3 +715,9 @@ RoaringBitmap + Java 计算优惠券发放人群
 现有 Redis Bitmap 教程验证每日签到和交集，缺少 Java 进程中稀疏编号集合的精确交并差及可移植快照。本轮收录 RoaringBitmap，验证同意、回访和三类排除名单。[Java 官方仓库](https://github.com/RoaringBitmap/RoaringBitmap)
 
 JDK 17 与 RoaringBitmap 1.6.29 三次实测通过。交集有 7 人，剔除退款、测试和人工排除后剩 4 人。48 字节序列化往返保留精确编号，包含 1500000001。省略差集的对照失败。构建输出已清理，未打包 JAR。 [运行教程](../labs/roaring-bitmap-coupon-audience/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ad12796bd28956e8e0a2f1fd10ab3d6f810292c)
+
+RocksDB + Java 原子保存累计件数和消费位点
+
+消息教程覆盖 Broker ACK 和数据库幂等，SQLite 教程覆盖报表快照与恢复。仓库尚缺嵌入式键值数据库把事件处理结果和消费进度写入同一个原子批次。本轮收录 RocksDB WriteBatch。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)
+
+JDK 17、RocksDB JNI 11.12.0 两次执行，每次两项测试通过。批次提交后重开得到 5 件和位点 41，重放不变，下一事件得到 7 件和位点 42。分步更新在提交位点前重开得到 5 件和位点 40，重放误增到 8 件。临时数据库和 Maven 构建输出已清理，未打包 JAR。 [运行教程](../labs/rocksdb-shipment-checkpoint/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/333b72b9a20df597c88e328ab9399774464749fe)
