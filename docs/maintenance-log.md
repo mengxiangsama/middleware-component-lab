@@ -1417,3 +1417,9 @@ NATS NKeys + Go 验证库存 Worker 身份
 已有请求应答、持久化和键值示例，缺少 Worker 连接时如何使用 NKey 的实测。用嵌入式 Broker、Go 客户端和临时密钥。
 
 Go 1.26.11、NATS Server 2.15.3、Go 客户端 1.56.0 和 NKeys 0.4.17 实跑。已登记密钥签署一次质询，收到可用量 17 的消息；无凭据和签名密钥不匹配均被拒绝。独立检出和 go vet 通过，密钥只在内存中使用，隔离工具链与缓存已清。 [运行教程](../labs/nats-nkey-stock-auth/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/919728c52724c3cd2b01e594eaeeb620825d79b2)
+
+ICU4J 中文仓库名称按拼音稳定分页
+
+已有 Java 参数、对象映射及应用结构，缺少业务后台用中文语言规则排序并稳定分页的示例。用 ICU4J 和 ID 次排序键验证同名仓库。
+
+JDK 17 和 ICU4J 79.1 实跑。六条合成记录每页两条，安庆和第一个北京在第 1 页，第二个北京和广州在第 2 页，杭州和上海在第 3 页；把输入反转后结果仍一致。独立检出复跑通过，构建与隔离缓存已清。 [运行教程](../labs/icu4j-warehouse-pinyin/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6370c87fa701db45099c6f185042644ba2fee06d)
