@@ -195,6 +195,7 @@
 | 承运商测试接口怎样用一个模板响应不同运单 | [WireMock + Java 响应模板](labs/wiremock-shipment-response-template/README.md)，运行 `./mvnw -B -ntp -f labs/wiremock-shipment-response-template/pom.xml clean test`，核对不同请求和日志。 |
 | 异步生成面单时怎样在测试里识别就绪和明确拒绝 | [Awaitility + JUnit 面单状态](labs/awaitility-shipment-eventually/README.md)，运行 `./mvnw -B -ntp -f labs/awaitility-shipment-eventually/pom.xml clean test`，核对有界轮询与提前失败。 |
 | 库存接口持续返回 503 时怎样限制重试并恢复 | [Resilience4j + Java HttpClient](labs/resilience4j-inventory/README.md)，检查熔断后下游请求数和半开恢复。 |
+| 阻塞式承运商报价怎样放到专用线程，队列满就拒绝 | [Resilience4j ThreadPoolBulkhead](labs/resilience4j-thread-pool-shipments/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/resilience4j-thread-pool-shipments/pom.xml clean test`，核对执行线程、等待和拒绝。 |
 | 一家承运商报价变慢时怎样让其他承运商继续响应 | [Resilience4j + HTTP 承运商隔离](labs/resilience4j-shipping-bulkheads/README.md)，运行 `./mvnw -B -ntp -f labs/resilience4j-shipping-bulkheads/pom.xml clean test`，核对独立许可证和后端请求数。 |
 | 发货接口怎样让普通流量加权分流、指定验收请求走灰度版 | [Envoy 加权灰度](labs/envoy-shipment-canary/README.md)，运行 `python3 -B -u labs/envoy-shipment-canary/verify.py` 核对分流、头部和实际上游。 |
 | 共用出口 IP 的商户怎样各自使用报价额度 | [HAProxy + HTTP 商户限流](labs/haproxy-merchant-rate/README.md)，准备 HAProxy 后运行 `python3 -B -u labs/haproxy-merchant-rate/verify.py --binary /path/to/haproxy`，核对 401、429 和额度恢复。 |

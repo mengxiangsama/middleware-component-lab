@@ -344,6 +344,8 @@ Python 发货 Worker 在本地和容器里使用不同队列或参数时，运�
 
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
 
+报价客户端使用阻塞式调用并需要限制积压时，运行 [Resilience4j ThreadPoolBulkhead](../labs/resilience4j-thread-pool-shipments/README.md)，核对工作线程、等待任务与队列饱和后的拒绝。
+
 一家承运商变慢且其他报价仍需返回时，运行 [Resilience4j + Java 按承运商隔离](../labs/resilience4j-shipping-bulkheads/README.md)，观察单个应用内的拒绝、另一承运商的应答和失败后的许可归还。
 
 Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/spring-boot-shipment-drain/README.md)，在一个在途请求期间核对就绪拒收、存活以及停止接收新连接。
