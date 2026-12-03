@@ -1140,6 +1140,10 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 
 运行 [Hazelcast IMap + Java](../../labs/hazelcast-imap-backup/README.md)，对照订单状态更新、B 的备份数量与 A 终止后的分区归属。若服务仍用各 JVM 独立的本地缓存，可另做 [Caffeine + Redis 失效实验](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)。
 
+## Memcached
+
+服务副本可从同一个 Memcached 读取库存展示缓存，库存扣减由数据库处理。后台更新一个已有缓存键时，用 `gets` 读取值和 CAS 标识，`cas` 检查该版本后再写。应用收到 `EXISTS` 时重新读取并有限重试，键已过期或失效则依据数据库回填。运行 [Memcached CAS 库存展示实验](../../labs/memcached-cas-stock/README.md)，比较两个连接的写入结果和最后库存值。[Memcached 文本协议](https://docs.memcached.org/protocols/basic/)
+
 ## Caffeine
 
 - JVM 应用接入 Caffeine 后，用 `Caffeine.newBuilder()` 指定容量或权重上限与过期策略。使用 `Cache.get(key, loader)` 按需加载，或者用 `build(loader)` 创建 `LoadingCache`。显式失效用 `invalidate`。

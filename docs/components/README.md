@@ -48,6 +48,7 @@
 | [Lettuce](search-cache.md#lettuce) | Java 同步、异步和 Reactive Redis 命令。**联调实测** · [RESP3 价格缓存与失效](../../labs/valkey-client-cache/README.md)。 |
 | [Valkey](search-cache.md#valkey) | 键值与数据结构命令、过期和故障转移。**联调实测** · [搭配 Lettuce 按键推送失效](../../labs/valkey-client-cache/README.md)。 |
 | [Hazelcast](search-cache.md#hazelcast) | Java 分布式内存数据和分区备份。**联调实测** · [搭配 Java 验证订单状态同步备份与接管](../../labs/hazelcast-imap-backup/README.md)。 |
+| [Memcached](search-cache.md#memcached) | 共享键值缓存、TTL 与 CAS 条件更新。**联调实测** · [库存展示值并发更新与冲突重试](../../labs/memcached-cas-stock/README.md)。 |
 | [Caffeine](search-cache.md#caffeine) | JVM 进程内缓存、加载和淘汰。**可运行** · [异步刷新](search-cache.md#热点商品详情异步刷新)。**联调实测** · [搭配 Spring Cache 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价) · [Redis 广播失效](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) · [真实 HTTP 慢刷新、失败和硬过期](../../labs/caffeine-refresh-http/README.md)。 |
 | [Spring Cache](search-cache.md#spring-cache) | 用注解声明读取、写入和失效策略。**联调实测** · [搭配 Caffeine 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价)。 |
 | [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md)。 |

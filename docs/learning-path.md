@@ -60,6 +60,8 @@ Java 服务直接维护本机商品索引时，运行 [Apache Lucene + Java](../
 
 如果 Java 实例需要共享一份逻辑订单状态，运行 [Hazelcast IMap + Java](../labs/hazelcast-imap-backup/README.md)，把订单状态写入分区并同步到备份，再观察主成员退出后的读取。
 
+多个任务并发更新库存展示时，运行 [Memcached CAS](../labs/memcached-cas-stock/README.md)，用两个缓存连接核对版本冲突、重试结果和缓存失效。
+
 涉及商品价格时，先运行 [Spring Cache + Caffeine 改价实验](../labs/spring-cache-caffeine/README.md)，核对提交后只清除对应商品、回滚时原缓存仍可用。
 
 Java 服务允许热点商品短时展示旧送达时间时，运行 [Caffeine + Java HTTP](../labs/caffeine-refresh-http/README.md)，分别观察慢刷新、刷新失败与硬过期，并核对下游请求次数。

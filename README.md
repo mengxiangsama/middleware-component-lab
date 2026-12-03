@@ -83,6 +83,7 @@
 | 怎样检查应用健康和 JVM 指标 | [Actuator 健康探针](#actuator-健康探针) · [应用信息和指标](#应用信息和指标) |
 | 监控端能抓到指标时，怎样发现应用其实未就绪 | [Prometheus + Blackbox Exporter](labs/prometheus-blackbox-http/README.md)，准备两个官方二进制后运行 `python3 labs/prometheus-blackbox-http/verify.py`，对照抓取、探测与状态码。 |
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
+| 两个任务更新库存展示缓存时怎样避免丢失一次更新 | [Memcached CAS](labs/memcached-cas-stock/README.md)，对照两个连接用 `set` 和 `gets`、`cas` 更新同一键的结果。 |
 | 热点商品的履约服务变慢时怎样避免同时等待回源 | [Caffeine + Java HTTP 热点刷新](labs/caffeine-refresh-http/README.md)，核对异步刷新期间的 24 个并发读、失败和硬过期。 |
 | 商品改价后怎样更新多实例缓存 | [Spring Cache + Caffeine](labs/spring-cache-caffeine/README.md) · [Redis 广播失效与并发读价](labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) |
 | 多个应用实例怎样共享登录与订单草稿 | [Spring Session + Redis](labs/spring-session-redis/README.md)，准备 JDK 17、Python 和 Docker，运行 `python3 labs/spring-session-redis/verify.py` 核对跨实例写入与退出。 |
@@ -271,7 +272,7 @@ curl -i http://localhost:8088/actuator/prometheus
 | --- | --- |
 | 单体应用的模块边界与事件投递 | [应用模块化](docs/components/application-modularity.md) · Spring Modulith |
 | 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
-| 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、ClickHouse |
+| 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、Memcached、ClickHouse |
 | 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、ElasticJob、DolphinScheduler |
 | 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、ShardingSphere-JDBC、H2、SQLite、MySQL InnoDB、PostgreSQL |
 | 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、MongoDB Change Stream、Kafka Connect、Apicurio Registry |
