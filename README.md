@@ -17,6 +17,7 @@
 | 结算查询库存时怎样区分无订阅者和应答超时 | [Core NATS + Go](labs/nats-core-request-reply/README.md)，核对两实例分发、取消订阅和沉默订阅。 |
 | 发布确认丢失后怎样安全重发同一条发货事件 | [NATS JetStream + Go 发布去重](labs/nats-jetstream-publish-dedup/README.md)，准备 NATS Server 后运行 `sh labs/nats-jetstream-publish-dedup/verify.sh` 核对窗口内外的序号和存储。 |
 | 发货消息延迟重试时怎样让下一笔订单先处理 | [NSQ + Go 延迟重投](labs/nsq-shipment-requeue/README.md)，准备 nsqd 后运行 Go 测试，核对 REQ、FIN 和队列状态。 |
+| 仓库屏幕怎样用 ZeroMQ 收到各自的即时发货通知 | [ZeroMQ + JeroMQ 订阅](labs/zeromq-warehouse-subscription/README.md)，运行 `./mvnw -B -ntp -f labs/zeromq-warehouse-subscription/pom.xml clean test`，核对订阅帧、主题与正文。 |
 | 订单支付消息重投后怎样避免积分重复发放 | [NATS JetStream + SQLite](labs/nats-jetstream-sqlite/README.md)，实测 Worker 提交后断开、Broker 重投与数据库去重。 |
 | 两个 Worker 更新同一个批次进度时怎样避免覆盖 | [NATS JetStream KV + Go](labs/nats-kv-cas/README.md)，运行 `(cd labs/nats-kv-cas && go run -mod=readonly .)` 检查版本冲突与重试。 |
 | 发货消费者重启与补数时怎样控制读取位置 | [Kafka 消费位点恢复与独立重放](labs/kafka-offset-replay/README.md)，运行 `./mvnw -B -f labs/kafka-offset-replay/pom.xml clean verify`。 |

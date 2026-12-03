@@ -211,6 +211,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 承运商暂时失败时，发货消费者可用 `REQ` 将事件放回 nsqd 并设置延迟，用 `FIN` 确认已处理事件。运行 [NSQ + Go 延迟发货重投](../../labs/nsq-shipment-requeue/README.md)，核对延迟队列里有失败单的同时另一单先完成，以及原单重投后队列清空。[NSQ REQ 协议](https://nsq.io/clients/tcp_protocol_spec.html#req)
 
+## ZeroMQ
+
+仓库多个在线屏幕需要接收各自的即时通知时，可使用 JeroMQ 的 `XPUB` 和 `SUB`。发布端读取订阅帧，收到约定的两个前缀后先发主题帧再发业务数据。运行 [ZeroMQ 仓库订阅](../../labs/zeromq-warehouse-subscription/README.md)，用实际 TCP 核对两个前缀分别收到的内容。[ZeroMQ 发布订阅](https://rfc.zeromq.org/spec/29/)
+
 ## Core NATS
 
 Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含一个应答地址，处理方可以将结果发到该地址。同一队列组让多个在线实例分担请求。调用端设定等待预算，并根据 `ErrNoResponders` 或 `ErrTimeout` 记录不同的故障信号。[请求应答](https://docs.nats.io/learn/core-nats/request-reply/) · [队列组](https://docs.nats.io/learn/core-nats/queue-groups/)
