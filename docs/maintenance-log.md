@@ -1087,3 +1087,9 @@ Polars 按北京时间统计各仓运费周报
 此前 DuckDB、Arrow 和 Calcite 已覆盖结构、输入批次以及 SQL 过滤。补上 Python Polars 按业务时区跨多个物流 CSV 统计周报，并检查实际计划。
 
 Python 3.13.7、Polars 2.2.0 对两个 CSV 惰性扫描。11 月 23 日周 EAST/WEST 分别 2 单 1399 分、1 单 350 分；11 月 30 日周分别 1 单 500 分、2 单 2350 分。先按 UTC 划周和把结束零点算入的对照均被断言捕获。优化计划实际只扫 4/6 列并下推状态筛选，独立 2 项通过，虚拟环境和下载轮子均已清。 [运行教程](../labs/polars-shipment-weekly/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0021cfeee44450285bca37912eab46979ce8c0cb)
+
+Spring Framework 重试与 JDBC 事务边界
+
+已有 Spring 并发限制和 Resilience4j 对 HTTP 调用的重试。补上 Spring Framework 7 代理在本地发货事务失败后回滚，再独立开始下次尝试的接入示例。
+
+JDK 17、Spring Framework 7.1.0 与 H2 测试用实际 JDBC 写入和事务完成回调。暂时异常首次写入后回滚，次次尝试用同主键最后提交 1 条 READY。业务异常仅尝试 1 次；连续暂时异常共尝试 3 次并全部回滚。禁用事务的对照失败。独立 3 项通过并清理构建。 [运行教程](../labs/spring-transactional-shipment-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/af020ae9c0e7650c522ccf163af160c6eed7ee71)
