@@ -42,6 +42,8 @@
 
 需要在同一个订阅下让两个消费者分摊订单时，运行 [Pulsar Key_Shared + Java](../labs/pulsar-key-shared/README.md)，按订单号核对接收者和状态顺序。接着用 [AUTO_SPLIT 掉线接手](../labs/pulsar-key-shared/README.md#auto_split-消费者接手) 对照 A、B 收到的 Message ID。
 
+Pulsar 消费者需要隔离反复失败的事件时，运行 [Pulsar Shared 重试与死信](../labs/pulsar-shipment-dead-letter/README.md)，对照主主题、重试主题和死信主题，再确认后续订单可以收到 broker 回执。
+
 结算需要马上获得库存查询结果时，运行 [Core NATS + Go](../labs/nats-core-request-reply/README.md)，核对单请求分配给哪个在线实例，以及无订阅者和应答超时的差别。
 
 Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka 死信实验](../labs/spring-kafka-shipment-dlt/README.md)，核对失败订单的记录、原位点及同分区下一条消息。

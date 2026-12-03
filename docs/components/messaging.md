@@ -199,6 +199,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 消费者数量需要随故障或扩缩容变化时，可以用 `AUTO_SPLIT` 让 Broker 管理键的分配。运行 [消费者掉线接手](../../labs/pulsar-key-shared/README.md#auto_split-消费者接手)，核对 A 未确认就退出时 B 收到同一 Message ID，以及其确认后的同键下一条消息。处理写入时按业务事件 ID 去重。
 
+### Shared 订阅的重试与死信
+
+发货消费按订单键接收事件时，选择 `Shared` 订阅可以配合 `enableRetry(true)`、`DeadLetterPolicy` 和 `reconsumeLater`，让客户端把重试次数保存在重试消息里。运行 [Pulsar + Java 发货死信实验](../../labs/pulsar-shipment-dead-letter/README.md)，核对重试计数、原始消息元数据和后续正常事件的确认。[Pulsar 重试主题](https://pulsar.apache.org/docs/5.0.x/concepts-messaging/#retry-letter-topic)
+
 ## Core NATS
 
 Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含一个应答地址，处理方可以将结果发到该地址。同一队列组让多个在线实例分担请求。调用端设定等待预算，并根据 `ErrNoResponders` 或 `ErrTimeout` 记录不同的故障信号。[请求应答](https://docs.nats.io/learn/core-nats/request-reply/) · [队列组](https://docs.nats.io/learn/core-nats/queue-groups/)
