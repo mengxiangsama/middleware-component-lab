@@ -1092,4 +1092,4 @@ Spring Framework 重试与 JDBC 事务边界
 
 已有 Spring 并发限制和 Resilience4j 对 HTTP 调用的重试。补上 Spring Framework 7 代理在本地发货事务失败后回滚，再独立开始下次尝试的接入示例。
 
-JDK 17、Spring Framework 7.1.0 与 H2 测试用实际 JDBC 写入和事务完成回调。暂时异常首次写入后回滚，次次尝试用同主键最后提交 1 条 READY。业务异常仅尝试 1 次；连续暂时异常共尝试 3 次并全部回滚。禁用事务的对照失败。独立 3 项通过并清理构建。 [运行教程](../labs/spring-transactional-shipment-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/af020ae9c0e7650c522ccf163af160c6eed7ee71)
+JDK 17、Spring Framework 7.1.0 与 H2 测试用实际 JDBC 写入和事务完成回调。暂时异常首次写入后回滚，第二次用同一主键提交 1 条 READY。业务异常仅尝试 1 次；连续暂时异常共尝试 3 次并全部回滚。禁用事务的对照失败。独立 3 项通过并清理构建。 [运行教程](../labs/spring-transactional-shipment-retry/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/af020ae9c0e7650c522ccf163af160c6eed7ee71)
