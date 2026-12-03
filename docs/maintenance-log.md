@@ -390,3 +390,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16 与 Docker Engine 27.3.1 下，用 RabbitMQ 4.4.1 官方镜像和 Java Client 5.38.0，运行 `sh labs/rabbitmq-shipment-permissions/verify.sh` 两次均通过。发布者读队列、消费者写交换机、两者主动声明队列，四个操作分别收到 AMQP `403 ACCESS_REFUSED`，且只关闭相应 Channel。
 
 使用同样的连接新开 Channel，发布方收到 `order-101` 的确认，消费方读到原始消息并手动 ACK，随后队列为空。覆盖 AMQP 0-9-1 的资源授权与真实读写。首页、组件目录、消息分册和学习路线均已加入口。[运行教程](../labs/rabbitmq-shipment-permissions/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec94beec3b9db0a2dca7a1815925d3d2f94d0cbf)
+
+## 2026-12-03 · Spring Session 与 Redis 跨实例共享登录
+
+检查首页、缓存分册和近期提交。已有 Redis 广播缓存失效与 Caffeine 多实例缓存实验，缺少跨实例读写 HTTP 会话和统一退出的示例。本轮用登录后编辑订单草稿验证 Spring Session、Spring Security 与 Redis 的分工。[Spring Session 官方示例](https://docs.spring.io/spring-session/reference/guides/boot-redis.html) · [Spring Security 退出](https://docs.spring.io/spring-security/reference/servlet/authentication/logout.html)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16、Python 3.13.7、Docker Engine 27.3.1 上，运行 `python3 labs/spring-session-redis/verify.py`。Spring Boot 4.2.0、Spring Session 4.2.0、Spring Security 7.2.0、Tomcat 11.0.27 搭配固定摘要的 Redis 8.12.0。两次实测加一次干净检出复跑均通过。A 登录轮换 Cookie，B 用同一会话和有效 CSRF 令牌把草稿数量改为 2，A 读到 2。Redis 会话 hash 存有草稿且 TTL 为 300 秒。
+
+从 B 退出后 Redis hash 删除，主动重放原 Cookie 时，A、B 均返回 401。实测为同一 Redis 与两个独立 JVM 的顺序 HTTP 请求，首页、组件目录、缓存分册和学习路线均加入口。[运行教程](../labs/spring-session-redis/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/23df6d71dbb6fc1370a54ac321c2f286e94b0e8e)
