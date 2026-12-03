@@ -150,6 +150,8 @@ Python 对账任务遇到积压时，运行 [APScheduler](../labs/apscheduler-re
 
 承运商清单为 XML 时，运行 [Woodstox + StAX](../labs/woodstox-shipment-manifest/README.md)，核对逐条解析、分批暂存和文件读完后才标记可用。
 
+仓库需要把发货 CSV 压缩给对账系统时，运行 [Zstandard + Go 流式交付](../labs/zstd-warehouse-csv-export/README.md)，核对解压后的记录数和 SHA-256，并尝试验证截断文件。
+
 把大批发货明细写成 XLSX 时，运行 [POI SXSSF 流式导出](../labs/apache-poi-shipment-export/README.md)，分别查看写入行窗口、正式工作簿的数据和关闭后磁盘临时文件。
 
 不同仓库的发货汇总可独立运行时，运行 [Spring Batch 仓库分区](../labs/spring-batch-warehouse-partitions/README.md)，检查多个 worker 各自处理的仓库及无单仓库的零值结果。

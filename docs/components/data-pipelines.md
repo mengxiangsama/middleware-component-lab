@@ -155,6 +155,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 承运商交付大批 XML 运单时，可用 Woodstox 的 StAX 游标逐条读，每凑够一批就写入同一个导入 ID 的暂存区。读完整份文档后再标记该导入可用。运行 [Woodstox 发货 XML 清单](../../labs/woodstox-shipment-manifest/README.md)，核对批次大小、截断文件未发布和无效包裹数的行号。[Woodstox](https://github.com/FasterXML/woodstox)
 
+## Zstandard
+
+发货 CSV 可以经 Go 流式写成 `.csv.zst`，接收方再边解压边解析，核对发送端提供的记录数和原始字节摘要。运行 [Zstandard + Go 仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md)，观察文件大小、带换行字段的记录数，以及截断或清单不符时的错误。 [klauspost/compress Zstandard](https://pkg.go.dev/github.com/klauspost/compress@v1.20.5/zstd)
+
 ## Apache POI
 
 运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
