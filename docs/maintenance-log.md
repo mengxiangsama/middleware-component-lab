@@ -1219,3 +1219,9 @@ CloudEvents Go SDK 对比两种包裹 HTTP 事件格式
 已有 Broker 投递、Dapr 状态和 Jackson 业务类型映射，尚无独立 CloudEvents SDK 在 HTTP 上验证事件信封和头部的例子。
 
 Go 1.24.2、CloudEvents SDK v2.16.2 用真实回环 HTTP 运行。同一个 evt-parcel-101 以 structured JSON 信封或 binary ce-* 请求头加业务 JSON 送达，均返回 204。缺 ce-id 返回 400 且未接收包裹业务事件。独立 go test 和 go vet 通过，临时 Go 模块/编译缓存已清。 [运行教程](../labs/cloudevents-http-parcel/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a406f1e8ccea32c032a207dfd6ea52767638094b)
+
+Spring WebFlux SSE 导出进度断线续接
+
+已有 NGINX SSE 转发，缺少 WebFlux 应用保存历史事件并让客户端按已接收的 SSE ID 续接的做法。选仓库导出进度，验证历史补发与持续实时更新。
+
+JDK 17、Spring WebFlux 7.1.0 与 Reactor Netty 1.4.0 用真实本机客户端验证。客户端收到事件 1 后断开，重连带 Last-Event-ID: 1 后补收 2，同连接继续收新事件 3 并结束。坏游标 400、未知任务 404。独立两项通过，监听、目标目录和专用 Maven 缓存均清理。 [运行教程](../labs/webflux-export-progress-sse/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8c0ba8ae7ff33bf5944623cef4d6eca8a33e2ec3)
