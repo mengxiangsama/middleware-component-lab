@@ -85,6 +85,8 @@ Temporal 运行带状态的工作流。Workflow 安排步骤，Activity 执行 H
 
 运行 [Temporal + Go 库存预留实验](../../labs/temporal-activity-retry/README.md)，核对接口先写入再返回 503、第二次请求复用预留号，以及 Workflow 返回的结果。
 
+发货流程要等待主管审批时，Workflow 可用 `Workflow.await` 等待对应 Signal，用 Query 提供等待状态。运行 [Temporal + Java 发货审批](../../labs/temporal-shipment-approval-signal/README.md)，用实际 Worker 和 SDK 测试服务核对无关 Signal 以及匹配 Signal 对发货状态的影响。[Temporal Java 消息传递](https://docs.temporal.io/develop/java/message-passing)
+
 ## LiteFlow
 
 履约服务需要把通用校验、快递、自提和拒绝操作拆成可组合节点时，用 LiteFlow XML 规则编排 `IF` 与 `SWITCH`。应用把请求交给规则执行器，根据上下文状态决定下一步。运行 [LiteFlow + Java 履约分流](../../labs/liteflow-shipment-routing/README.md)，通过实际执行轨迹检查每条订单只访问对应节点。[LiteFlow 条件与分支](https://liteflow.cc/pages/e76999/)
