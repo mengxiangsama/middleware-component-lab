@@ -114,6 +114,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 ## 服务保护与灰度
 
+订单页面的 WebSocket 后端准备下线时，运行 [NGINX + Netty WebSocket](../labs/nginx-netty-websocket/README.md)，检查摘除后新连接的去向，以及旧连接是否还能收发。
+
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
 
 GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../labs/spring-graphql-batch-orders/README.md)，对照请求的字段、返回的数据和真实数据库查询次数。
