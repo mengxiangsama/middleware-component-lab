@@ -739,3 +739,9 @@ SeaweedFS + AWS SDK 分段上传并取消发货对账文件
 对象存储分册已有预签名直传，缺少大型对象的分段完成与中断取消。本轮使用 SeaweedFS 原生 S3 网关与 AWS SDK for Go v2 验证两条路径。[S3 分段上传](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html)
 
 SeaweedFS 4.56、Go 1.24.2、AWS SDK S3 1.95.0 三次实测。两段 5242880 和 1024 字节合成 5243904 字节，下载摘要一致。另一上传先登记一段再取消，上传 ID 返回 NoSuchUpload，对象始终 404。列表仅有已完成对象且无未完成上传。二进制、应用数据与专用 Go 缓存已清理，未打包 JAR。 [运行教程](../labs/seaweedfs-s3-multipart/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d95e0e2125de056c9bd1ddd6bb708515c9f18956)
+
+Apache Arrow + DuckDB 进程管道汇总发货流
+
+DuckDB 教程已有 Parquet 结构合并和本地文件查询，缺少进程间流式传输与十进制类型保留。本轮收录 Arrow IPC stream，把独立导出进程的管道直接注册为查询来源。[DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
+
+Python 3.13.7、PyArrow 26.0.1、DuckDB 2.0.1 两次实测输出一致。独立进程发送两批六行，消费端核对 schema，east 金额 0.30、west 12.35，均为 DECIMAL(38,2)。去掉第二批对照时余额降为 0.10、12.30，精确断言失败。临时虚拟环境已清理，未生成镜像或打包 JAR。 [运行教程](../labs/arrow-duckdb-shipment-stream/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b934e1963d286a2f410c0c7db62a5badb5fa24d9)
