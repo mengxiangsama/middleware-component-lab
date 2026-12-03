@@ -577,3 +577,9 @@ OpenJDK 17.0.16、Spring Framework 7.1.0、R2DBC H2 1.1.0.RELEASE 与 H2 2.4.240
 检查 JetStream 消费去重、发货任务和批次 KV 实验。消费端已有业务去重流程，发布端缺少用同一个 ID 重试、核对原内容和测试窗口边界的验证。[JetStream 发布者去重](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive#message-deduplication)
 
 macOS ARM64、Go 1.24.2、nats.go 1.49.0 与官方 NATS Server 2.15.3 实测、独立复跑和两次干净检出均通过。无确认订阅的首条完整消息被存为序号 1，同 ID 在 5 秒窗口内重发返回 duplicate=true 和序号 1，仍保留原 east 内容。不同 ID 获得序号 2；窗口过后重发原 ID 获得序号 3，真实 Stream 包含三条消息。试验进程、原生二进制及 JetStream 数据均已清理，镜像和 JAR 产物为 0。 [运行教程](../labs/nats-jetstream-publish-dedup/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ca6eef27c914308fde2b05392f2e95691074d39)
+
+## 2026-12-03 · gRPC 读请求在后端重启时等待连接恢复
+
+检查 gRPC 的健康探针、截止时间传播和现有调用示例。待补场景为后端已经停机时送来的读请求怎样在单次时限内等连接恢复，并核对后台从未恢复时的结果。[gRPC Wait-for-Ready](https://grpc.io/docs/guides/wait-for-ready/) · [gRPC 截止时间](https://grpc.io/docs/guides/deadlines/)
+
+OpenJDK 17.0.16、gRPC Java 1.86.0、Protobuf 4.33.0，真实环回服务和 Maven 两项测试通过，初测、两个独立干净检出和集成复跑均验证。集成复跑中默认 RPC 在连接 TRANSIENT_FAILURE 时立即返回 UNAVAILABLE，Wait-for-Ready 在服务恢复后约 1,027 毫秒读到 SHIPPED，后端只执行一次。服务始终缺席时约 512 毫秒返回 DEADLINE_EXCEEDED。移除 Wait-for-Ready 的对照触发提前失败。临时构建目录清理完毕，本轮没有镜像，JAR 产物为 0。 [运行教程](../labs/grpc-wait-for-ready/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6db48c8bed771d4a6716f0ccebf7e29726afcfb5)
