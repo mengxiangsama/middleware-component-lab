@@ -43,6 +43,7 @@
 | Java 服务怎样用声明式接口查询承运商轨迹 | [Spring HTTP Service Client + Jackson](labs/spring-http-service-client-shipment/README.md)，运行 `./mvnw -B -ntp -f labs/spring-http-service-client-shipment/pom.xml clean test`，检查实际请求和 HTTP 错误。 |
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | gRPC 后端重启时怎样让读请求等连接恢复 | [gRPC Java Wait-for-Ready](labs/grpc-wait-for-ready/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-wait-for-ready/pom.xml clean test` 核对快速失败、恢复与截止时间。 |
+| gRPC 服务端流怎样按客户端处理速度逐条交付 | [gRPC + Java 发货流控](labs/grpc-shipment-stream-flow/README.md)，运行 `./mvnw -B -ntp -f labs/grpc-shipment-stream-flow/pom.xml clean test`，核对入站配额和完成通知。 |
 | 订单服务调用库存时怎样共用请求的超时预算 | [gRPC + Protocol Buffers](labs/grpc-deadline/README.md)，运行 `./mvnw -B -f labs/grpc-deadline/pom.xml clean verify` 验证两跳调用和取消。 |
 | 仓库标签出现意外值时怎样约束指标序列数 | [Micrometer + Prometheus 标签上限](labs/micrometer-prometheus-tag-budget/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-prometheus-tag-budget/pom.xml clean test` 核对真实抓取文本。 |
 | 发货资格检查变慢时怎样查达标次数 | [Micrometer Timer + Actuator + Prometheus](labs/micrometer-actuator-timer/README.md)，查询检查通过和拒绝的次数及耗时桶。 |

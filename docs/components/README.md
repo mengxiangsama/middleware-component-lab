@@ -36,7 +36,7 @@
 | [Aeron](network-programming.md#aeron) | 低延迟 UDP 与 IPC 消息传输，发布端可根据返回码响应背压。**本机实测** · [暂停与恢复发货信号消费](../../labs/aeron-ipc-back-pressure/README.md)。 |
 | [Undertow](network-programming.md#undertow) | HTTP handler、I/O 线程与阻塞任务调度。**联调实测** · [把慢报表交给 XNIO Worker](../../labs/undertow-report-dispatch/README.md)。 |
 | [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md)。 |
-| [gRPC](network-programming.md#grpc) | 服务间调用、状态码、截止时间、取消与健康检查。**联调实测** · [订单查询的两跳超时](../../labs/grpc-deadline/README.md) · [标准 Health 服务的就绪与存活](../../labs/grpc-health-probe/README.md) · [短暂不可用时等待后端恢复](../../labs/grpc-wait-for-ready/README.md)。 |
+| [gRPC](network-programming.md#grpc) | 服务间调用、状态码、截止时间、取消与健康检查。**联调实测** · [订单查询的两跳超时](../../labs/grpc-deadline/README.md) · [标准 Health 服务的就绪与存活](../../labs/grpc-health-probe/README.md) · [短暂不可用时等待后端恢复](../../labs/grpc-wait-for-ready/README.md) · [按客户端配额接收发货消息流](../../labs/grpc-shipment-stream-flow/README.md)。 |
 | [Protocol Buffers](network-programming.md#protocol-buffers) | 消息结构定义、序列化及代码生成。**联调实测** · [生成订单与库存的 RPC 接口](../../labs/grpc-deadline/README.md)。 |
 | [Buf CLI](network-programming.md#buf-cli) | 检查 Protobuf 规范、编译和协议变更。**实测** · [核对订单事件的字段类型与重命名](../../labs/buf-protobuf-breaking/README.md)。 |
 | [TypeSpec](network-programming.md#typespec) | 声明式 HTTP 接口类型与 OpenAPI 生成。**实测** · [检查物流查询接口契约](../../labs/typespec-shipment-openapi/README.md)。 |

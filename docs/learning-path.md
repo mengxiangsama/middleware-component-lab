@@ -278,6 +278,8 @@ Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/
 
 对 gRPC 后端重启期间允许等待的读请求，运行 [gRPC Java Wait-for-Ready](../labs/grpc-wait-for-ready/README.md)，核对默认立即失败、恢复后返回，以及未恢复时达到截止时间。
 
+gRPC 流消费端需要按本地处理能力安排接收时，运行 [Java gRPC 发货流控](../labs/grpc-shipment-stream-flow/README.md)，比较手动请求之间的回调和最终完成。
+
 应用通过 gRPC 提供库存查询时，运行 [gRPC Java + grpc_health_probe](../labs/grpc-health-probe/README.md)，核对依赖未就绪时存活和就绪探针的差别，再按文档设置 Kubernetes 容器探针。
 
 发货服务同时运行稳定版与灰度版时，运行 [Envoy 加权灰度](../labs/envoy-shipment-canary/README.md)，核对内部验收固定路由、普通请求的权重和上游实际收到的请求头。
