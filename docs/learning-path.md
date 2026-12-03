@@ -164,6 +164,8 @@ Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/my
 
 单机发货服务要演练数据库恢复时，运行 [Litestream + SQLite](../labs/litestream-sqlite-restore/README.md)，分两次复制，移开原库后核对最近已同步的订单状态。
 
+单分区发货看板要在本机保存累计值及消费进度时，运行 [RocksDB + Java 位点实验](../labs/rocksdb-shipment-checkpoint/README.md)，核对重新打开库后的两个键与事件重放结果。
+
 通过 SFTP 交付对账文件时，运行 [Apache MINA SSHD + SFTP](../labs/sftp-staged-upload/README.md)，核对主机密钥、最终文件出现的时机和文件内容。
 
 向已有订单事件增加字段时，运行 [Apicurio Registry + Avro](../labs/apicurio-avro-compatibility/README.md)，对照新增字段带默认值和缺少默认值时的注册结果。

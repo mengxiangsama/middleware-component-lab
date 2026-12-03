@@ -74,6 +74,7 @@
 | 多个发货服务副本怎样共用 PostgreSQL 后端连接 | [PgBouncer + PostgreSQL](labs/pgbouncer-transaction-pool/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/pgbouncer-transaction-pool/verify.py` 核对排队、提交和连接复用。 |
 | 多个发货服务副本怎样共用 MySQL 后端连接 | [ProxySQL + MySQL](labs/proxysql-mysql-multiplexing/README.md)，准备 Python 3 和 Docker，运行 `python3 labs/proxysql-mysql-multiplexing/verify.py` 核对事务占用和提交后的复用。 |
 | SQLite 主库不可用时怎样恢复最近的发货订单 | [Litestream + SQLite](labs/litestream-sqlite-restore/README.md)，准备官方二进制后运行 `python3 labs/litestream-sqlite-restore/verify.py` 核对 WAL 提交和副本恢复。 |
+| 发货看板重启后怎样避免把同一事件重复累计 | [RocksDB + Java 发货消费位点](labs/rocksdb-shipment-checkpoint/README.md)，运行 `./mvnw -B -ntp -f labs/rocksdb-shipment-checkpoint/pom.xml clean test`，对照原子批次与两次单独写入。 |
 | 报表读取期间怎样继续登记新发货 | [SQLite + JDBC 读写快照](labs/sqlite-wal-snapshot/README.md)，运行 `./mvnw -B -f labs/sqlite-wal-snapshot/pom.xml clean verify` 核对报表金额与写入竞争。 |
 | 订单列表翻页时有新订单插入，怎样避免重复读取 | [jOOQ + H2 游标分页](labs/jooq-seek-pagination/README.md)，准备 JDK 21 后运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，对照偏移分页和双字段游标。 |
 | 仓库最后一件库存怎样只允许一个买家预占 | [Cassandra 轻量事务](labs/cassandra-single-unit-lwt/README.md)，运行 `sh labs/cassandra-single-unit-lwt/verify.sh` 核对并发、条件写入和补货后的旧版本请求。 |

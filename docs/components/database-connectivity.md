@@ -68,6 +68,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。
 
+## RocksDB
+
+按分区顺序消费发货事件的 Java 服务，可在本机 RocksDB 同一 `WriteBatch` 中写入累计件数和已处理位点。重启后按保存的位点接着读取。运行 [RocksDB + Java 位点实验](../../labs/rocksdb-shipment-checkpoint/README.md)，对照批次提交和分步写入后重新打开数据库，再重放同一事件。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)
+
 ## Litestream
 
 依靠 SQLite 文件保存业务状态的服务可以用 Litestream 同步快照与后续 WAL 变更。恢复时将副本写入新数据库，再检查业务数据和 `PRAGMA integrity_check`。运行 [Litestream + SQLite 发货恢复](../../labs/litestream-sqlite-restore/README.md)，核对新提交仍留在 WAL 时能否经副本恢复，以及回滚内容是否被排除。[Litestream 恢复](https://litestream.io/reference/restore/)
