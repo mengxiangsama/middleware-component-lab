@@ -448,3 +448,9 @@ JDBC 从逻辑表按两个订单号分别查询，每次 MySQL 只收到访问�
 检查首页、数据同步分册和近期 CDC 实验。现有续读示例主要覆盖关系库和 Kafka Connect。MongoDB 订单状态保存在文档集合时，可以直接订阅 MongoDB 变更流，本轮验证独立消费者重启和投影追平。[变更流](https://www.mongodb.com/docs/v8.0/changeStreams/) · [PyMongo 续读](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/monitoring-and-logging/change-streams/)
 
 在 macOS 26.5 ARM64、官方 MongoDB 8.0.38 单节点副本集、Python 3.13.7 与 PyMongo 4.20.2 下，依教程运行 `verify.py --mongod /path/to/mongod`，初测和独立复跑通过。第一个消费者以 PAID 保存检查点并退出。离线期间三次写入包含 PACKED、备注与 SHIPPED。第二个消费者从磁盘令牌续读，依次应用 PACKED 和 SHIPPED，备注被筛掉，最终仅有一条 SHIPPED 投影，新令牌对应最后一次状态事件。首页、目录、数据同步分册和学习路线已更新。 [运行教程](../labs/mongodb-change-stream-resume/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/96198e11979d819df4861b2a7eba1a1e7009478c)
+
+## 2026-12-03 · OpenBao 给发货看板签发短期只读账号
+
+检查首页、服务治理分册以及 PostgreSQL 日结和连接池实验。已有业务授权和连接复用验证，缺少动态数据库账号发放、回收和连接切换。本轮收录 OpenBao 数据库 Secrets Engine，通过 PostgreSQL 验证实际权限与撤销边界。[OpenBao PostgreSQL 插件](https://openbao.org/docs/secrets/databases/postgresql/) · [租约 API](https://openbao.org/docs/api/system/leases/)
+
+在 macOS 26.5 ARM64、Python 3.13.7、Docker Engine 27.3.1、固定摘要的 OpenBao 2.7.3 与 PostgreSQL 17.12 上，运行 `python3 -B -u labs/openbao-postgres-credentials/verify.py` 实测及复跑通过。应用可申请 60 秒租约，读数据库配置返回 HTTP 403。临时账号读到订单 101 的 READY，错误密码登录失败，UPDATE 返回 SQLSTATE 42501。同步撤销删除账号并拒绝新认证，原连接仍执行 SELECT 1。首页、目录、分册和学习路线已更新。 [运行教程](../labs/openbao-postgres-credentials/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f842c25227a67d464dc4dcd46c973171e8937799)
