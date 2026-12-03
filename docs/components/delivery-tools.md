@@ -42,6 +42,10 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 - **最小接入**。先由 [Kustomize](#kustomize) 渲染，再用 `kubeconform -strict -summary -kubernetes-version 1.35.0 rendered.yaml` 对齐目标集群的 Kubernetes 版本。默认从上游下载 Schema，CI 也可提供已准备的本地 Schema。已有 CRD 的应用需给相应资源提供 Schema。 [kubeconform 选项与 Schema 位置](https://github.com/yannh/kubeconform/blob/v0.8.0/Readme.md#overriding-schemas-location)
 - **验证**。运行 [环境清单实验](../../labs/kustomize-overlays/README.md#验证方法)，确认合法 Deployment 校验通过，错误用例指出 `/spec/replicas` 的类型问题。
 
+## Hypothesis
+
+仓库库存服务需要验证预占、取消和发货的不同执行顺序时，可以让 Hypothesis 生成操作序列，再用 unittest 执行，并在每步核对库存是否与订单状态一致。运行 [Hypothesis 库存状态机](../../labs/hypothesis-stock-state-machine/README.md)，观察正常库存测试和取消多退时缩短得到的失败序列。 [Hypothesis 状态机](https://hypothesis.readthedocs.io/en/latest/stateful.html)
+
 ## Conftest
 
 渲染后的 Kubernetes Service 与 Deployment 可以交给 Conftest `--combine` 校验跨资源关系。用 Rego 检查同命名空间的工作负载模板满足 selector 的所有标签。运行 [Conftest Service 选择器](../../labs/conftest-service-deployment-selector/README.md)，核对正确、缺标签及命名空间不同的情况。[Conftest 文档](https://www.conftest.dev/)

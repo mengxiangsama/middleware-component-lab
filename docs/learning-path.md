@@ -344,6 +344,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 Java 项目准备升级公共依赖时，运行 [Maven Enforcer 依赖收敛验证](../labs/maven-enforcer-dependency-convergence/README.md)，观察直接依赖与传递路径冲突时，构建报告会指出的位置。
 
+库存服务准备升级预占和发货逻辑时，运行 [Hypothesis + unittest 状态机](../labs/hypothesis-stock-state-machine/README.md)，核对每次操作后的库存总量和取消多退时的失败序列。
+
 发布流水线需要检查 Kubernetes Service 是否能选到本次清单里的 Deployment 时，运行 [Conftest + Rego](../labs/conftest-service-deployment-selector/README.md)，核对跨文件和跨命名空间的规则结果。
 
 共用 Kubernetes YAML 并按环境修改发布配置时，运行 [Kustomize + kubeconform 实验](../labs/kustomize-overlays/README.md)。渲染预发和生产 overlay，核对副本数和镜像标签，再用 Schema 拦截错误字段。
