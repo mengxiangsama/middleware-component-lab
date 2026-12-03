@@ -382,3 +382,11 @@ A 保持占用分区 0 的 offset 0 时，B 取得同分区 offset 1 并提交 `
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、NGINX 1.30.8、Netty 4.2.21.Final、Python 3.13.7 和 websockets 16.0 上，运行 `./mvnw -B -ntp -f labs/netty-websocket/pom.xml clean verify` 与 `python3 labs/nginx-netty-websocket/verify.py --nginx /path/to/nginx`。原版 Netty 两项测试通过。用 NGINX 官方源码构建，SHA-256 为 `f867314ada32e717b949930859656c48a72dc6657aec598db58af2f98a40e1c1`。
 
 四次实测与一次干净检出复跑均通过。初始两个 HTTP 101 分别命中 A、B。将 A 标记为 `down` 并重载后，三次新握手均返回 101 并命中 B，原有 A 连接仍回显中文文本。测试范围为计划摘除与平滑重载，首页、组件目录、路由分册和学习路线均已加入口。[运行教程](../labs/nginx-netty-websocket/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab1e2ad2952478e41eb6ea10891a052a3819a36f)
+
+## 2026-12-03 · RabbitMQ 发货发布者与消费者分权
+
+检查首页、消息分册和既有发布确认实验。仓库已有确认和无路由返回，缺少按资源拆分发货发布者、消费者及拓扑管理者的真实授权示例。本轮在单独的 `shipping_lab` vhost 把写交换机、读队列和声明拓扑拆给不同账号。[RabbitMQ 4.4.1](https://github.com/rabbitmq/rabbitmq-server/releases/tag/v4.4.1) · [权限表](https://www.rabbitmq.com/docs/access-control#authorisation-how-permissions-work)
+
+在 macOS 26.5 ARM64、OpenJDK 17.0.16 与 Docker Engine 27.3.1 下，用 RabbitMQ 4.4.1 官方镜像和 Java Client 5.38.0，运行 `sh labs/rabbitmq-shipment-permissions/verify.sh` 两次均通过。发布者读队列、消费者写交换机、两者主动声明队列，四个操作分别收到 AMQP `403 ACCESS_REFUSED`，且只关闭相应 Channel。
+
+使用同样的连接新开 Channel，发布方收到 `order-101` 的确认，消费方读到原始消息并手动 ACK，随后队列为空。覆盖 AMQP 0-9-1 的资源授权与真实读写。首页、组件目录、消息分册和学习路线均已加入口。[运行教程](../labs/rabbitmq-shipment-permissions/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec94beec3b9db0a2dca7a1815925d3d2f94d0cbf)
