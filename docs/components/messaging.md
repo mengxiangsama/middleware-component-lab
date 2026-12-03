@@ -12,6 +12,8 @@
 
 运行 [RabbitMQ + Java 发布确认](../../labs/rabbitmq-publisher-confirms/README.md)。用 `confirmSelect` 开启确认，用 `mandatory=true` 发布并监听返回。分别核对匹配路由时的入队结果，以及未匹配路由时的 ACK、`312 NO_ROUTE` 和原始消息标识。
 
+订单和发货服务共用 Broker 时，用 vhost 和资源权限分别授权。运行 [RabbitMQ vhost 与 Java 权限实验](../../labs/rabbitmq-shipment-permissions/README.md)，比较允许的交换机发布、队列消费和拒绝的操作。[权限说明](https://www.rabbitmq.com/docs/access-control)
+
 ## Apache ActiveMQ Artemis
 
 Artemis 是消息 Broker。生产者发到地址，Broker 按路由类型把消息交给绑定的队列。接入任务队列时，先创建 `ANYCAST` 地址及其队列，然后用 [Jakarta JMS](#jakarta-jms) 客户端连接 Broker 进行事务消费。按源地址设置投递上限、重投间隔和死信地址，确认死信地址已有绑定队列。[地址模型](https://artemis.apache.org/components/artemis/documentation/latest/address-model.html) · [重投与死信](https://artemis.apache.org/components/artemis/documentation/latest/undelivered-messages.html)
