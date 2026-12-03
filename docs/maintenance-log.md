@@ -1495,3 +1495,9 @@ Go 1.26.11、client_golang v1.25.0 实跑。HTTP 文本五个经典桶计数为 
 已有 Avro、Protobuf 和文件摘要示例，缺少 CBOR 消息因字段顺序产生不同字节时如何核对同一业务快照。用 fxamacker/cbor 和 SHA-256 验证。
 
 Go 1.24.2 与 fxamacker/cbor v2.10.0 实跑两项。两种字段顺序重编码字节和 SHA-256 一致，库存或修订号改变时指纹不同；重复、未知、缺失字段及截断均拒绝。独立检出复跑与 go vet 通过，隔离缓存已清。 [运行教程](../labs/cbor-stock-fingerprint/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/193b76a22d87f2d1e9bfae25e7fb7f6eb2062769)
+
+Picocli 验证发货对账命令的仓区范围
+
+已有 Taskfile 流水线和后台任务，缺少 Java 运维命令在生成执行计划前校验日期与互斥范围的例子。用 Picocli 参数组和退出码验证。
+
+JDK 17 与 Picocli 4.7.7 实跑五项。单仓和全仓成功输出各自计划，缺少范围、重叠范围和非法日期退出码均为 2、无计划输出，帮助返回 0。独立检出复跑通过，构建、CLI 进程和隔离缓存已清。 [运行教程](../labs/picocli-shipment-reconciliation-scope/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67f7159f416396e6d780a4e5efee608c83952f2e)
