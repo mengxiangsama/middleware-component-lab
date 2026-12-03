@@ -913,3 +913,9 @@ SQLite FTS5 + Python 同步已有商品表全文索引
 SQLite 已覆盖 WAL 读快照与恢复，全文检索常见示例使用 Lucene 或 Elasticsearch。本轮补 SQLite 应用原表的外部内容搜索、历史回填和事务同步。[SQLite FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
 
 Python 3.13.7 与 SQLite 3.50.4 两次实测通过。历史商品在 rebuild 后才命中，未提交的改名只对写连接可见，回滚恢复旧词项。提交改名与删除后，独立连接只查到新词项且通过 integrity-check。去掉更新触发器的对照未查到新关键词。临时数据库已清理，未生成镜像或打包 JAR。 [运行教程](../labs/sqlite-fts5-product-index/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6ee511e406dc7336074a77f20a64416567b3244c)
+
+QuestDB + HTTP ILP 乱序写入与分钟汇总
+
+Flink 已用事件时间窗口，DuckDB 与 Iceberg 覆盖文件和快照，仓库缺少时序库原生写入、指定时间戳和 SQL 时间桶联动。本轮收录 QuestDB。[QuestDB 指定时间戳](https://questdb.com/docs/concepts/designated-timestamp/)
+
+QuestDB 10.2.0、OpenJDK 25 ARM64 三次实测。HTTP ILP 依次提交并确认 103、102、104、101 可见；SQL 按时间排序为 101、102、103、104。指定 event_time、DAY 及 WAL 检查通过；UTC 两个分钟桶分别 18 和 38 件。数据库、下载包与本轮运行 JAR 已清除。 [运行教程](../labs/questdb-shipment-event-time/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e67ff4f19078d38100ccc71e30d704ac1240d8a9)
