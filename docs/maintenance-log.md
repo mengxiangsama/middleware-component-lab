@@ -679,3 +679,9 @@ Aeron + Java 同机发货信号背压
 Netty 已覆盖长连接和空闲回收，NATS 与 RabbitMQ 已覆盖 Broker 投递控制。现有分册缺少同机共享日志回压的实测，本轮收录 Aeron Publication 与 Subscription 的显式返回码。[Aeron 发布与订阅](https://aeron.io/docs/aeron/publications-subscriptions/)
 
 Aeron 1.54.3、JDK 17 三次实测通过。暂停轮询时成功提交 1–29，记录 30 返回 BACK_PRESSURED（-2）且发布位置未推进。恢复轮询再提交记录 30 后按序收到 1–30。将重试改为 ID 31 会触发顺序断言。测试验证 IPC 驱动目录已删除，Maven 输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/aeron-ipc-back-pressure/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/72181eafac3f0a4409a8cebf9df07b1c45ef1081)
+
+JobRunr + H2 接手待执行拣货任务
+
+Quartz 已覆盖触发器、补跑和定时作业检查点，Temporal 已覆盖工作流调用重试。收录一次性后台方法持久化，演示发货接口退出与后台 Worker 启动之间怎样交接任务。[JobRunr 入队](https://www.jobrunr.io/en/documentation/background-methods/enqueueing-jobs/)
+
+JDK 17、JobRunr 9.1.0、Gson 2.15.0、H2 2.5.252 四次测试通过。先退出的登记进程留下 ENQUEUED 和零拣货单，后启动的独立 JVM 找到同一 Job ID，状态经历一次 PROCESSING 并最终 SUCCEEDED。第二进程退出后独立 JDBC 查得唯一一条拣货单。测试数据库和构建输出已清理，未打包 JAR。 [运行教程](../labs/jobrunr-persistent-shipment-job/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2a09193819beb32bf92fd04178ee39c07eb6d86f)
