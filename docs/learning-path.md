@@ -126,6 +126,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 业务上传的 CSV 有可能换列或使用多行备注时，运行 [Commons CSV + Commons IO](../labs/commons-csv-shipment-import/README.md)，核对真实文件的表头、引号、换行和金额。
 
+供应商货品清单用 HTML 提供时，运行 [jsoup 商品目录导入](../labs/jsoup-supplier-catalog/README.md)，核对哪些商品、价格和说明格式入库。
+
 把大批发货明细写成 XLSX 时，运行 [POI SXSSF 流式导出](../labs/apache-poi-shipment-export/README.md)，分别查看写入行窗口、正式工作簿的数据和关闭后磁盘临时文件。
 
 文件导入中途失败后需要继续处理时，运行 [Spring Batch + H2](../labs/spring-batch-chunk-restart/README.md)，用同一导入编号重跑，核对已提交行、持久化检查点和续跑写入数。

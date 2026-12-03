@@ -139,6 +139,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货费用 CSV 可能有 UTF-8 BOM、乱序列或带逗号和换行的备注。用 Commons IO 去掉 BOM，交给 Commons CSV 按表头名称读取，校验重复及缺失列，再将费用解析成 `BigDecimal`。运行 [Commons CSV + Commons IO 导入实验](../../labs/commons-csv-shipment-import/README.md)，核对两条记录和分币精度。[Apache Commons CSV 指南](https://commons.apache.org/proper/commons-csv/apidocs/index.html)
 
+## jsoup
+
+供应商用 HTML 交付商品目录时，可用 jsoup 在商品区域内按 CSS 选择器取 SKU、名称和价格。保留少量富文本格式时，按业务需求设置许可清单，使用供应商页面地址解析相对链接。运行 [jsoup + Java 商品目录](../../labs/jsoup-supplier-catalog/README.md)，核对两件商品、精确小数及允许的标签和链接。[jsoup 选择器](https://jsoup.org/cookbook/extracting-data/selector-syntax) · [Safelist API](https://jsoup.org/apidocs/org/jsoup/safety/Safelist)
+
 ## Apache POI
 
 运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
