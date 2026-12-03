@@ -138,6 +138,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 发货状态和待投递消息需要一起提交时，运行 [PostgreSQL 事务 Outbox + Debezium](../labs/debezium-postgres-outbox/README.md)，核对回滚后两表均无记录，以及提交后下游收到的订单键和事件 ID。
 
+事件经 Camel 路由写入历史表时，运行 [Camel + JDBC 事件去重](../labs/camel-jdbc-event-dedup/README.md)，切换到新的 Context 后核对同一订单的重复旧事件和新状态。
+
 订单状态来自 MongoDB 时，运行 [MongoDB Change Stream + PyMongo](../labs/mongodb-change-stream-resume/README.md)，在两次独立的消费进程之间继续写入，核对恢复令牌与发货投影。
 
 在测试表完成首次全量后，各做一次插入、更新和删除。记录连接器位点，暂停任务并产生新变更，再恢复任务。核对源表和目标表的主键集合、关键字段和删除结果，并观察积压是否回落。行数可以先用来筛查差异，再按主键定位不一致。

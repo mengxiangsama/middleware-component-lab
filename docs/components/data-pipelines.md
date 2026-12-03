@@ -148,6 +148,8 @@ Camel 用路由连接文件、消息队列和 HTTP 等输入输出。配置 `fro
 
 运行 [Camel 文件到 HTTP 导入实验](../../labs/camel-file-http-import/README.md)，检查 503 后的请求正文以及接口确认前后的文件位置。
 
+订单事件在路由重启后可能再次到达。让 Camel Idempotent Consumer 用稳定事件 ID 和持久 JDBC 仓库判断重复，再写业务历史。运行 [Camel JDBC 去重实验](../../labs/camel-jdbc-event-dedup/README.md)，用不同 Context 复读 H2 文件，核对业务写入与仓库键。[Camel Idempotent Consumer](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html)
+
 ## Apache MINA SSHD 与 SFTP
 
 Java 应用通过 Apache MINA SSHD 连接 SFTP。连接时核验从可信渠道取得的服务器主机公钥。发送方先向目标目录中的临时文件写入全部内容，关闭后更名为约定的文件名，接收方只读取最终名称。部署前用实际服务端和文件系统确认选用的重命名方式与失败处理。[Apache MINA SSHD SFTP](https://github.com/apache/mina-sshd/blob/sshd-2.20.0/docs/sftp.md)

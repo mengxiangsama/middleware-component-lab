@@ -1,0 +1,52 @@
+# Apache Camel 用 JDBC 去重仓库跨重启跳过发货事件
+
+订单事件来源可能重复投递。发货历史路由若每次都写一行，同一次支付会在历史中出现多次。Camel 的 Idempotent Consumer 用事件 ID 识别重投，JDBC 仓库把已收录的 ID 存到数据库。路由关闭并重新启动后，新的 Camel Context 仍能读取同一份去重记录。
+
+| 组件 | 在项目中的分工 |
+| --- | --- |
+| Camel Direct 与 Idempotent Consumer | 同步接收发货事件，从 `eventId` 请求头取键，跳过已经收录的 ID。 |
+| `camel-sql` 的 `JdbcMessageIdRepository` | 将 `processorName` 和 `messageId` 存入持久化去重仓库。 |
+| H2 文件库 | 在临时目录持久保存仓库键和业务历史，两套 Camel Context 访问同一个数据库文件。 |
+
+## 接入步骤
+
+1. 将 `camel-core-engine`、`camel-core-languages`、`camel-direct` 与 `camel-sql` 固定为同一版本。给仓库提供 JDBC `DataSource`，再创建 `new JdbcMessageIdRepository(dataSource, "shipment-history")`。同一路由升级或重启时保持这个处理器名称和数据库不变。[实验 POM](pom.xml) · [Camel JDBC 去重仓库](https://camel.apache.org/components/4.22.x/sql-component.html#_using_the_jdbc_based_idempotent_repository)
+2. 使用来源系统的稳定事件 ID。一次重投沿用原始 ID。订单号用于标识订单，同一订单的支付和发货事件可以有不同 ID。
+3. 将业务操作放入 Idempotent Consumer 的处理块。默认表 `CAMEL_MESSAGEPROCESSED` 以 `(processorName, messageId)` 为主键。实验由仓库创建这张表。使用迁移管理表结构时，可预建带相同唯一约束的表，再将 `createTableIfNotExists` 设为 `false`。[路由与测试代码](src/test/java/io/github/middlewarelab/cameljdbcdedup/PersistentEventDedupTest.java)
+
+```java
+from("direct:shipment-events")
+    .idempotentConsumer(header("eventId"), repository)
+        .eager(true)
+        .skipDuplicate(true)
+        .removeOnFailure(true)
+        .process(shipmentWriter)
+    .end();
+```
+
+## 运行与验证
+
+准备 JDK 17+ 和可下载 Maven 依赖的网络。从仓库根目录执行。
+
+```sh
+./mvnw -B -ntp -f labs/camel-jdbc-event-dedup/pom.xml clean test
+```
+
+测试先写入支付事件，然后关闭 Context 和生产模板。在同一 JVM 中创建新的 Context、JDBC 数据源和仓库对象，重新打开原来的 H2 文件。业务历史表允许相同事件 ID 写入多行，因此直接查表可以核对 Camel 是否阻止了第二次写入。临时数据库随测试清理。
+
+| 阶段 | 实测结果 |
+| --- | --- |
+| 首次提交 `event-101-paid` | 订单 101 写入一条 `PAID` 历史，仓库保留支付事件 ID。 |
+| 新 Context 收到原支付事件 | Exchange 标记为重复，历史仍只有一条。 |
+| 新 Context 收到 `event-101-shipped` | 同一订单追加一条 `SHIPPED` 历史。最终业务表为两行，去重仓库有对应的两个事件 ID。 |
+
+2026-12-03 在 macOS ARM64、JDK 17.0.16、Camel 4.22.3 LTS 和 H2 2.5.252 上实测，1 项测试通过。实验使用 `direct:` 端点和本地 H2 文件，无需消息队列或外部数据库。
+
+## 事务边界
+
+本例在处理前写入去重键，业务处理器通过另一条 JDBC 连接提交历史。即便使用同一个数据库文件，这两个操作也有各自的事务边界。`removeOnFailure(true)` 可在 Camel 收到 Exchange 失败完成通知时移除键。进程如果在键写入后、历史提交前崩溃，键可能已经留在仓库里。要求业务变更与去重一起提交时，可在业务数据库事务内按事件 ID 登记处理记录并写入业务数据。本实验验证正常关闭与重启后的重投行为。[Idempotent Consumer 选项](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html) · [JDBC 仓库的崩溃边界](https://camel.apache.org/components/4.22.x/sql-component.html#_orphan_lock_aware_jdbc_idempotentrepository)
+
+## 官方资料
+
+- [Apache Camel 4.22.3 LTS](https://camel.apache.org/releases/release-4.22.3/) · [JdbcMessageIdRepository 4.22.3 源码](https://github.com/apache/camel/blob/camel-4.22.3/components/camel-sql/src/main/java/org/apache/camel/processor/idempotent/jdbc/JdbcMessageIdRepository.java)
+- [H2 持久化数据库连接 URL](https://h2database.com/html/features.html#database_url)

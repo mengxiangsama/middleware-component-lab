@@ -76,6 +76,7 @@
 | 按门店和日期查发货流水时怎样验证索引有效 | [MySQL 复合索引与执行计划](labs/mysql-shipment-index/README.md)，准备 Docker 和 Python 3，运行 `python3 labs/mysql-shipment-index/verify.py`，核对实际扫描行数和查询结果。 |
 | 运费回调重复到达时怎样保留原发货记录 | [MySQL 运单回调补写](labs/mysql-callback-upsert/README.md)，准备 Docker 和 OpenSSL，运行 `sh labs/mysql-callback-upsert/verify.sh` 核对主键、备注、审计和原签收单。 |
 | 订单分表后怎样知道查询会访问几张表 | [ShardingSphere-JDBC + MySQL](labs/shardingsphere-mysql-orders/README.md)，准备 JDK 17、Python 和 Docker，运行 `python3 labs/shardingsphere-mysql-orders/verify.py`。 |
+| Camel 路由重启后怎样避免重复写入历史事件 | [Camel + JDBC 去重仓库](labs/camel-jdbc-event-dedup/README.md)，运行 `./mvnw -B -ntp -f labs/camel-jdbc-event-dedup/pom.xml clean test` 核对重启后的业务记录和去重键。 |
 | CSV 导入接口临时失败时怎样重投和归档 | [Camel File + HTTP](labs/camel-file-http-import/README.md)，运行 `./mvnw -B -f labs/camel-file-http-import/pom.xml clean verify` 验证重投及成功后的文件移动。 |
 | 怎样把完整的对账 CSV 交给合作方读取 | [Apache MINA SSHD + SFTP](labs/sftp-staged-upload/README.md)，运行 `./mvnw -B -ntp -f labs/sftp-staged-upload/pom.xml test` 核对主机密钥、临时文件和最终内容。 |
 | 两个请求同时购买最后一件商品怎样防止超卖 | [MyBatis + H2 条件更新](labs/mybatis-stock-update/README.md)，运行 `./mvnw -B -f labs/mybatis-stock-update/pom.xml clean verify` 核对成功次数和最终余量。 |
