@@ -96,6 +96,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 Node.js 或浏览器中的运单列表可以在 PGlite 中读取本地 PostgreSQL 数据，用 `live.query` 订阅带参数的查询。运行 [PGlite 发货列表订阅](../../labs/pglite-live-shipment-list/README.md)，验证回滚保留旧状态，提交后列表收到匹配仓库的新状态。[PGlite Live Queries](https://pglite.dev/docs/live-queries)
 
+## bbolt
+
+Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范围，在同一个只读事务内用 Cursor 分批续读。运行 [bbolt 发货快照扫描](../../labs/bbolt-tenant-shipment-scan/README.md)，核对另一事务提交新记录后，原快照和新事务的读出差异，以及跨租户续读键和已删续读键的处理。[bbolt Cursor](https://github.com/etcd-io/bbolt/tree/v1.5.0#iterating-over-keys)
+
 ## RocksDB
 
 按分区顺序消费发货事件的 Java 服务，可在本机 RocksDB 同一 `WriteBatch` 中写入累计件数和已处理位点。重启后按保存的位点接着读取。运行 [RocksDB + Java 位点实验](../../labs/rocksdb-shipment-checkpoint/README.md)，对照批次提交和分步写入后重新打开数据库，再重放同一事件。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)
