@@ -1117,3 +1117,9 @@ CEL Java 校验并执行当日快送规则
 已有 CUE 部署校验、OPA 仓库授权和 LiteFlow 履约工作流。补上同一 Java 进程中编译带明确输入类型的运营业务表达式，再复用到多笔发货的用法。
 
 JDK 17 和 CEL Java 0.15.0 实测。东仓、4 箱、12000 克、商家开启时返回当日快送，错仓、多一箱、重一克和未开启各自返回标准配送。整数和字符串比较及返回字符串的两个配置在编译阶段被拒绝。独立 3 项通过，临时 Maven 缓存和构建输出已清。 [运行教程](../labs/cel-java-shipment-routing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/714fdc76173cf3aee4e205bcd207730aaee61424)
+
+H3 配送点网格归组与合单候选
+
+已有 Redis 地理坐标查询，缺少用固定分辨率空间网格为运单分桶、圈出近邻并按距离筛选的应用例子。选仓库配送的合单候选。
+
+Python 3.13.7 与 H3 Python 4.5.1、Core 4.5.0 实测。5 点落入 4 格，中心格有 2 点。一圈候选 4 个；按 0.65 公里球面距离保留 3 个，分别为 0.131、0.250、0.598 公里。邻格中 1.013 公里的点被距离筛除，另一点没进入候选。独立 2 项通过，临时 Python 环境已清。 [运行教程](../labs/h3-shipment-neighborhood/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7d3034e8a4f891ba92492e62480baded634ebf10)
