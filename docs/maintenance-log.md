@@ -1447,3 +1447,9 @@ Go x/time/rate 预约并归还承运商询价额度
 已有服务限流和调用超时示例，缺少本地令牌桶中已预约请求取消后如何释放额度的验证。用 Go x/time/rate 及固定时刻对照保留预约。
 
 Go 1.24.2 和 x/time v0.14.0 实跑两项。超期预约取消后下一笔等 1 秒，保留对照要等 2 秒；已接受预约在 250 毫秒后取消时，下一笔等待 750 毫秒。独立检出测试和 go vet 通过，隔离缓存已清。 [运行教程](../labs/go-rate-carrier-reservations/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8885df57cf5ad3c6f1fb8b610d2be41fd8a63891)
+
+OpenTofu 用 moved 重命名仓库对账资源
+
+已有部署清单和发布校验，缺少基础设施重构时配置地址变动与资源状态的关系。用本地内置资源对照计划，再验证无新增删除的迁移。
+
+OpenTofu 1.13.11 实跑。单改地址的计划含一次删除和一次创建，仅查看该计划。补充 moved 后变为 no-op 并记录旧地址，应用后新地址保留原 ID 和输入。官方 ARM64 包核对 SHA-256，干净复跑通过，CLI、归档和临时状态已清。 [运行教程](../labs/opentofu-warehouse-resource-move/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3dd5d2d9610fd3e51507edd3e125a538f3d4964f)
