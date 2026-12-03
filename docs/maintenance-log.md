@@ -478,3 +478,9 @@ macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版�
 检查首页、缓存分册和现有 Caffeine 实验。现有配置样例演示刷新，Spring Cache 实验展示改价事务和 Redis 通知。本轮补上真实慢回源、并发读、后台失败与过期后的行为，区分展示可接受的短时旧值和必须重新查的状态。[Caffeine Refresh](https://github.com/ben-manes/caffeine/wiki/Refresh) · [3.3.1](https://github.com/ben-manes/caffeine/releases/tag/v3.3.1)
 
 在 macOS 26.5 ARM64、OpenJDK 17.0.16、Caffeine 3.3.1 和 Java HTTP 客户端上运行 `./mvnw -B -ntp -f labs/caffeine-refresh-http/pom.xml clean test`，实测和三次干净检出复跑均通过。暂停真实 HTTP 响应时，24 个并发读都获得 48 小时的旧值，下游只收到一次刷新。成功更新到 72 小时。后一轮 HTTP 503 保留旧值，距上次成功写入 21 秒后同步回源并收到 503。后端恢复后重新获得 96 小时。首页、目录、分册和学习路线已更新。 [运行教程](../labs/caffeine-refresh-http/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5ec82bc317a1baf5bdf82ded43e972b85334bc78)
+
+## 2026-12-03 · MySQL 运费更正保留已有签收单
+
+复查运费补写的真实关系数据。在相同的触发器与同一唯一键冲突下增加签收单子表，用 `ON DELETE CASCADE` 核对两种写入是否会影响原主键引用。[MySQL 外键动作](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html)
+
+固定摘要的 MySQL 8.4.13 实测通过。两笔各有一张签收单。`REPLACE` 触发父行删除，按原主键查询确认签收单被级联删除。按列更新保留原主键和 `receipt-upsert-101`，金额与审计结果仍正确。首页、目录、分册和学习路线已补入口说明。 [运行教程](../labs/mysql-callback-upsert/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83a0ca135b0bad64a501782774ef54472f02ed73)
