@@ -1,5 +1,9 @@
 # 应用模块化
 
+## ArchUnit
+
+发货模块按 Web、应用、领域和存储分层时，可让应用只依赖领域端口，由存储适配器实现端口。在 JUnit 中用 ArchUnit 读取已编译的类、检查各层允许的访问。运行 [ArchUnit 发货模块分层](../../labs/archunit-shipment-layering/README.md)，核对正常查询返回 `READY`，以及绕过端口的调用被定位到实际方法。[ArchUnit 用户指南](https://www.archunit.org/userguide/html/000_Index.html)
+
 ## MapStruct
 
 客服仅修改运单地址或电话时，可以让 MapStruct 在编译期生成字段更新代码。用 `@MappingTarget` 接收已加载运单，显式列出允许更新的字段，并用 null 忽略策略保留未提供的字段。运行 [MapStruct + Java 运单 PATCH](../../labs/mapstruct-shipment-patch/README.md)，核对生成类和地址、电话、编号、仓库、状态的更新结果。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)
