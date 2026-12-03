@@ -637,3 +637,9 @@ macOS ARM64、Docker Engine 27.3.1 与锁定摘要的 PostgreSQL 19.0 初测、�
 检查 Artemis 死信及 RocketMQ Tag 示例。共享 ANYCAST 队列里的发货 Worker 需要按两个业务属性筛选消费，本轮验证 Jakarta Messaging selector 和未匹配消息的实际去向。[Artemis 消费者过滤](https://artemis.apache.org/components/artemis/documentation/latest/address-model.html) · [Artemis 2.57.0](https://artemis.apache.org/components/artemis/download/release-notes-2.57.0)
 
 macOS ARM64、JDK 17.0.16 与 Apache Artemis 2.57.0 嵌入式真实 Broker 初测和干净检出复跑通过。先投三个不匹配的发货任务，再投 shipment-104。东仓加急 Worker 仅收到 104，其余三条由随后启动的普通消费者全部读到，含正文有 EXPRESS 但未设承运属性的记录。临时移除 selector 的对照错误收到 101，被测试检出。已清理构建和嵌入式临时数据，镜像和 JAR 产物为 0。 [运行教程](../labs/artemis-shipment-selector/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cdc032a1be38be537bf45d81e0b6d62444316a03)
+
+## 2026-12-03 · MyBatis-Plus 批量导入库存时整批提交或回滚
+
+检查 MyBatis-Plus 租户、雪花主键与乐观锁示例，以及 Spring Batch 按块续跑。仓库缺少 MybatisBatch 执行与外层事务提交不同步的真实对照。本轮用一次库存导入的多次 flush 验证重复 SKU 的回滚。[MyBatis-Plus 批量操作](https://baomidou.com/guides/batch-operation/)
+
+macOS ARM64、JDK 17.0.16、Spring Boot 4.2.0、MyBatis-Plus 3.5.19 和 H2 2.5.252 初测、两个干净检出和独立复跑通过。两次 flush 后事务内看见 3 条，独立连接提交前 0 条、提交后 3 条。第二批库存导入在后一次 flush 遇到重复 SKU，SQLSTATE 23505，JDBC 返回 [1,-3]。回滚后独立连接仍只有前一批的 3 条。去掉外层事务的对照写入了 3 条额外记录并被测试检出。构建已清理，镜像与 JAR 产物为 0。 [运行教程](../labs/mybatis-plus-batch-stock-import/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83774e3cad6105322f0d0df3b9b019a70f6e0a35)
