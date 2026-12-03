@@ -931,3 +931,9 @@ Apache Calcite + Java 自定义发货表过滤下推
 jOOQ 展示构造关系库 SQL，DuckDB 与 QuestDB 使用内建表。本轮收录 Calcite FilterableTable，把自定义数据源支持的过滤和交还给引擎的条件用实际 JDBC 核对。[Calcite FilterableTable](https://calcite.apache.org/javadocAggregate/org/apache/calcite/schema/FilterableTable.html)
 
 JDK 17、Calcite 1.42.0 三次实测，各三项通过。单仓库等值完整下推；混合 AND 时先筛出东仓三行，完整 AND 由 Calcite 计算后返回两行。错误移除整个 AND 会多返回 SHP-101，负对照失败。临时 Maven 依赖和构建目录已清理，未打包 JAR。 [运行教程](../labs/calcite-shipment-filter-pushdown/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7e4912d2300704580e47c014ee3f6c16770e13e6)
+
+gRPC + Java 手动控制服务端流的入站配额
+
+已有 gRPC 截止时间、健康、Wait-for-Ready，缺少服务端流与客户端应用处理进度的联调。本轮用真实本机 gRPC 端点验证手动入站请求。[gRPC 流控](https://grpc.io/docs/guides/flow-control/)
+
+JDK 17、gRPC Java 1.86.0、Protobuf 4.33.0 两次联调。服务端提交三条后应用先获得 SHIP-101，逐次 request(1) 得到 102 与 103 并结束。自动请求的对照在继续申请前已交付 102，故意未通过断言。临时监听与代码生成输出已清理，未打包 JAR。 [运行教程](../labs/grpc-shipment-stream-flow/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0788285d89463e2dba91daffb0519a26f74a81f1)
