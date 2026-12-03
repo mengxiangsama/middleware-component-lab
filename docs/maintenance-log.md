@@ -1111,3 +1111,9 @@ SQLGlot SQLite 发货日报迁移到 DuckDB
 已有 DuckDB 报表、Calcite SQL 读适配器及各数据库的业务例子，尚无用 Python 做方言转换后两边执行验证。选 SQLite 日报迁移 DuckDB，保留日期分组、NULL 和金额样本。
 
 Python 3.13.7、SQLGlot 30.37.0 与 DuckDB 2.0.1 对实际 SQLite/DuckDB 两端执行。方括号变双引号，STRFTIME 参数换序，报表 3 行完全相同，运费 775/420/900 分。原方言直接执行的对照被 DuckDB 拒绝，缺表名在转换时被拒绝。两次各 2 项测试通过，独占 venv 已删。 [运行教程](../labs/sqlglot-shipment-report/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b51612e66f220bb7cf27d39e9923d73559726ca0)
+
+CEL Java 校验并执行当日快送规则
+
+已有 CUE 部署校验、OPA 仓库授权和 LiteFlow 履约工作流。补上同一 Java 进程中编译带明确输入类型的运营业务表达式，再复用到多笔发货的用法。
+
+JDK 17 和 CEL Java 0.15.0 实测。东仓、4 箱、12000 克、商家开启时返回当日快送，错仓、多一箱、重一克和未开启各自返回标准配送。整数和字符串比较及返回字符串的两个配置在编译阶段被拒绝。独立 3 项通过，临时 Maven 缓存和构建输出已清。 [运行教程](../labs/cel-java-shipment-routing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/714fdc76173cf3aee4e205bcd207730aaee61424)
