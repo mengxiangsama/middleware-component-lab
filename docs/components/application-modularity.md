@@ -16,6 +16,10 @@
 
 发货通知服务可以把运单、包裹数和收件人作为 Java 类型传入 jte HTML 模板，Maven 构建生成并编译模板类。运行 [jte 发货邮件](../../labs/jte-shipment-email/README.md)，核对已编译模板的输出、HTML 正文与属性上下文中的转义。示例把渲染的 HTML 交给上层发送流程。[jte 预编译](https://jte.gg/pre-compiling/)
 
+## Eclipse Parsson
+
+客服需要通过 HTTP PATCH 清空运单备注时，可用 Jakarta JSON-P 和 Parsson 解析原始 JSON，再按业务许可校验字段并应用 RFC 7396。运行 [Parsson 运单 Merge Patch](../../labs/parsson-shipment-merge-patch/README.md)，核对省略字段、显式 `null`、通知数组及禁止修改的字段。[RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html) · [Eclipse Parsson](https://github.com/eclipse-ee4j/parsson)
+
 ## MapStruct
 
 客服仅修改运单地址或电话时，可以让 MapStruct 在编译期生成字段更新代码。用 `@MappingTarget` 接收已加载运单，显式列出允许更新的字段，并用 null 忽略策略保留未提供的字段。运行 [MapStruct + Java 运单 PATCH](../../labs/mapstruct-shipment-patch/README.md)，核对生成类和地址、电话、编号、仓库、状态的更新结果。[MapStruct 参考文档](https://mapstruct.org/documentation/1.6/reference/html/)

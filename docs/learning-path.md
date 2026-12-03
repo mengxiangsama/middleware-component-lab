@@ -280,6 +280,8 @@ Java 发货模块准备把层间约束加入测试时，运行 [ArchUnit + JUnit
 
 Java 通知服务需要从运单对象生成 HTML 邮件时，运行 [jte 发货模板](../labs/jte-shipment-email/README.md)，检查模板在构建时生成，以及运单号、包裹数和收件人的渲染。
 
+HTTP PATCH 需要区分保留备注、清空备注及替换通知渠道时，运行 [Parsson + JSON Merge Patch](../labs/parsson-shipment-merge-patch/README.md)，按三种请求核对合并后的运单。
+
 Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 运单 PATCH](../labs/mapstruct-shipment-patch/README.md)，对照显式允许字段和保留的原始业务信息。
 
 同一 DTO 同时用于创建和部分修改时，运行 [Hibernate Validator 运单分组](../labs/hibernate-validator-shipment-request/README.md)，核对必填规则、部分修改和嵌套地址错误路径。

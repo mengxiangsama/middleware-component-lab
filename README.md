@@ -48,6 +48,7 @@
 | 同机发货信号消费跟不上时怎样暂停并恢复发布 | [Aeron + Java IPC 背压](labs/aeron-ipc-back-pressure/README.md)，运行 `./mvnw -B -ntp -f labs/aeron-ipc-back-pressure/pom.xml clean test`，核对受拒记录和恢复后的顺序。 |
 | gRPC 进程已启动时怎样判断能否接库存流量 | [gRPC Java + grpc_health_probe](labs/grpc-health-probe/README.md)，用标准 Health RPC 核对就绪、存活和恢复。 |
 | 订单 API 改了字段结构，怎样让新旧客户端共用一个地址 | [Spring MVC + Spring Boot 4 API 版本](labs/spring-mvc-api-version/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-mvc-api-version/pom.xml clean verify`，核对旧默认版本、新版本和无效版本。 |
+| PATCH 运单时怎样区分保留、清空备注和替换通知渠道 | [Parsson + JSON Merge Patch](labs/parsson-shipment-merge-patch/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/parsson-shipment-merge-patch/pom.xml clean test`，核对三个情况和字段校验。 |
 | 修改运单地址时怎样只更新允许的字段 | [MapStruct + Java 运单 PATCH](labs/mapstruct-shipment-patch/README.md)，运行 `./mvnw -B -ntp -f labs/mapstruct-shipment-patch/pom.xml clean test`，核对生成的 Mapper 和字段更新结果。 |
 | 创建和部分修改运单怎样用不同参数校验规则 | [Hibernate Validator + Jakarta Validation](labs/hibernate-validator-shipment-request/README.md)，运行 `./mvnw -B -ntp -f labs/hibernate-validator-shipment-request/pom.xml clean test`，核对必填、格式和嵌套地址。 |
 | Java 商品服务怎样在价格未变时跳过重复下载 | [OkHttp + HTTP ETag](labs/okhttp-product-cache-revalidation/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/okhttp-product-cache-revalidation/pom.xml clean test`，核对 304、磁盘缓存和改价后的新响应。 |
