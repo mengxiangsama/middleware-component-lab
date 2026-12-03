@@ -20,6 +20,8 @@
 
 先读 [RocketMQ 事务消息](components/messaging.md#订单事务消息)，弄清半消息、本地事务和回查的先后关系。需要比较消费确认与历史重放时，再看 [RabbitMQ](components/messaging.md#rabbitmq) 和 [Kafka](components/messaging.md#apache-kafka)。选型时分别记录顺序约束的范围、失败后的重试方式和允许回放的时间窗口。
 
+发货服务要等同一运单的包裹全部扫齐时，运行 [Spring Integration Aggregator](../labs/spring-integration-shipment-aggregator/README.md)，检查交错运单、重复扫描和齐件后的输出。
+
 排查订单事件发出后没到队列时，运行 [RabbitMQ + Java 发布确认](../labs/rabbitmq-publisher-confirms/README.md)，同时记录 Broker 确认、无路由返回和队列内容。
 
 发货任务耗时不均时，运行 [RabbitMQ 预取与手动确认](../labs/rabbitmq-worker-prefetch/README.md)，同时查看待投递、未确认和两个 Worker 的实际结果。

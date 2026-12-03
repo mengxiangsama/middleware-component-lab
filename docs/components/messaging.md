@@ -2,6 +2,10 @@
 
 本页收录消息队列与事件流组件的典型用法、接入步骤和投递边界。仓库附 RabbitMQ、ActiveMQ Artemis、RocketMQ、Kafka、Core NATS 和 NATS JetStream 的可运行实验。
 
+## Spring Integration
+
+多包裹运单会收到交错、重复的扫码消息时，可用 Spring Integration 的 `DirectChannel` 把消息交给 Aggregator。按运单号分组，等收到的不同包裹 ID 覆盖应扫清单再发齐件消息。运行 [Spring Integration 包裹扫描聚合](../../labs/spring-integration-shipment-aggregator/README.md)，核对两个运单独立聚合及重复、迟到或错单时的行为。[Spring Integration Aggregator](https://docs.spring.io/spring-integration/reference/aggregator.html)
+
 ## RabbitMQ
 
 - **适用与代价**｜适合按路由键或广播规则分发任务和业务事件。AMQP 0-9-1 的 Exchange 根据 Binding 将消息投到 Queue。独立订阅各用一个队列，多个 worker 共享任务队列。队列类型、绑定和死信路由需要维护。需复制的工作队列可评估 quorum queue。 [队列](https://www.rabbitmq.com/docs/queues) · [Quorum Queue](https://www.rabbitmq.com/docs/quorum-queues)

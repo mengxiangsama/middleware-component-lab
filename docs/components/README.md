@@ -11,6 +11,7 @@
 | [Jakarta JMS](messaging.md#jakarta-jms) | Java 消息发送、消费、确认与事务 API。**联调实测** · [用事务回滚触发重投](../../labs/artemis-jms-dead-letter/README.md)。 |
 | [Apache RocketMQ](messaging.md#apache-rocketmq) | 普通、顺序、定时、事务消息，以及重试和死信 |
 | [Apache Kafka](messaging.md#apache-kafka) | 分区事件流、消费组、位点提交和历史回放。**联调实测** · [Java Client 位点恢复与独立重放](../../labs/kafka-offset-replay/README.md) · [共享消费组的逐条确认与重投](../../labs/kafka-share-group/README.md) · [对照已提交和已中止事务的消费可见性](../../labs/kafka-shipment-transaction-visibility/README.md)。 |
+| [Spring Integration](messaging.md#spring-integration) | Java 应用内消息通道、消息分组与结果聚合。**联调实测** · [按运单合并包裹扫码事件](../../labs/spring-integration-shipment-aggregator/README.md)。 |
 | [Spring Kafka](messaging.md#搭配-spring-kafka-把失败记录转入死信主题) | Java 监听容器、记录确认和消费错误处理。**联调实测** · [搭配 Kafka 隔离重试耗尽的订单](../../labs/spring-kafka-shipment-dlt/README.md)。 |
 | [Apache Pulsar](messaging.md#apache-pulsar) | 持久主题、订阅模式、确认和重投递。**联调实测** · [搭配 Java 按订单键分发事件](../../labs/pulsar-key-shared/README.md) · [消费者掉线后的接手](../../labs/pulsar-key-shared/README.md#auto_split-消费者接手) · [有限重试与发货死信](../../labs/pulsar-shipment-dead-letter/README.md)。 |
 | [NSQ](messaging.md#nsq) | 通过 topic/channel 投递、显式延迟重投和 TCP 确认。**联调实测** · [延迟重试一笔发货并继续处理下一笔](../../labs/nsq-shipment-requeue/README.md)。 |
