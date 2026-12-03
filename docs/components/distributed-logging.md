@@ -2,6 +2,10 @@
 
 本页收录日志采集、解析转发与集中查询组件的常用入口。示例用测试日志，部署和插件配置以对应版本的文档为准。
 
+## Micrometer Context Propagation
+
+异步任务的日志可以用 MDC 带发货请求号。通过 `Slf4jThreadLocalAccessor` 选定字段，再用 `ContextExecutorService` 在提交时捕获字段并在执行时临时恢复。运行 [Micrometer + Logback 线程池日志](../../labs/micrometer-mdc-executor/README.md)，核对两个请求号、失败日志和后续任务的真实 MDC。[Micrometer 上下文传播](https://docs.micrometer.io/context-propagation/reference/purpose.html)
+
 ## Fluent Bit
 
 Fluent Bit 负责从应用文件或容器采集日志，再解析、过滤和转发。Java 堆栈需要保留为完整事件时，可以在采集阶段完成多行合并，再交给日志存储。

@@ -114,6 +114,7 @@
 | 首选库存实例不就绪时怎样自动切到备用 | [Caddy + HTTP 就绪探针](labs/caddy-active-health/README.md)，准备 Python 3.10+ 和 Caddy 2.11.9 后运行 `python3 -B labs/caddy-active-health/verify.py --caddy /path/to/caddy`。 |
 | 本地 HTTP API 怎样通过 HTTPS 入口转发 | [Caddy + Python HTTP API](labs/caddy-tls-proxy/README.md)，运行 `python3 labs/caddy-tls-proxy/verify.py --caddy /absolute/path/to/caddy` 核对证书、转发和路径匹配。 |
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
+| 发货检查交给线程池后怎样把请求号写进日志 | [Micrometer Context Propagation + Logback](labs/micrometer-mdc-executor/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-mdc-executor/pom.xml clean test` 核对日志字段和异常后恢复。 |
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
 | 发货日志怎样筛选字段并区分坏记录 | [Vector + HTTP 日志接收端](labs/vector-log-routing/README.md)，运行 `python3 labs/vector-log-routing/verify.py --vector /absolute/path/to/vector` 核对转发内容与拒绝原因。 |
 | 订单服务和库存服务怎样接出同一条调用链 | [OpenTelemetry Java + JDK HTTP](labs/otel-java-http-propagation/README.md)，运行 `./mvnw -B -f labs/otel-java-http-propagation/pom.xml clean verify` 核对 `traceparent` 与 span 父子关系。 |

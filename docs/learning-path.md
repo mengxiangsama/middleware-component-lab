@@ -212,6 +212,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 用 [Prometheus](components/service-tools.md#prometheus) 找出错误率或延迟变化的时间段，用 [OpenTelemetry](components/service-tools.md#opentelemetry) 和 [Tempo](components/observability-tools.md#grafana-tempo) 定位耗时的调用，再用 [Loki](components/distributed-logging.md#grafana-loki) 按时间和服务筛选日志，并用 Trace ID 核对同一次请求。
 
+同一请求把部分工作放进线程池时，运行 [Micrometer Context Propagation + Logback](../labs/micrometer-mdc-executor/README.md)，核对成功、异常和随后独立任务的异步日志编号。
+
 先用 [Micrometer Timer + Actuator + Prometheus](../labs/micrometer-actuator-timer/README.md) 实测业务请求如何进入累计耗时桶，再用查询确定慢的是通过请求还是拒绝请求。
 
 追踪写入量高且需要保留失败请求时，运行 [OpenTelemetry Collector 尾采样](../labs/otel-tail-sampling-errors/README.md)，核对独立 OTLP 请求中的父子跨度、采样计数与导出结果。
