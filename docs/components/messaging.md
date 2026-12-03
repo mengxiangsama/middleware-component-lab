@@ -189,6 +189,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 配置化接入文件等外部系统时，参见 [Kafka Connect FileStream](data-pipelines.md#搭配-kafka-传输文件并按位点续跑)，用 Source、Kafka Topic 和 Sink 连通两份发货文件并验证重启续跑。
 
+### Kafka Streams
+
+订单确认与承运商运单从不同 Topic 到达时，可以按订单号将两个 `KStream` 在事件时间窗口内联结。用 grace 允许一段晚到时间，在 `TopologyTestDriver` 中推进其他记录的事件时间，核对相同运单的关联输出和已有状态是否还在。运行 [Kafka Streams 运单关联](../../labs/kafka-streams-shipment-join/README.md)。[Kafka Streams 测试](https://kafka.apache.org/44/streams/developer-guide/testing/) · [JoinWindows](https://kafka.apache.org/44/javadoc/org/apache/kafka/streams/kstream/JoinWindows.html)
+
 ### 搭配 Spring Kafka 把失败记录转入死信主题
 
 有限次重试后，Spring Kafka `DefaultErrorHandler` 使用 `DeadLetterPublishingRecoverer` 记录原主题、分区和位点，并将失败记录送进死信主题。运行 [Spring Kafka 发货死信实验](../../labs/spring-kafka-shipment-dlt/README.md)，核对实际的监听次数、死信内容、同分区后续记录和重启后的提交位点。
