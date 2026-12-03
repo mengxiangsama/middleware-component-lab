@@ -86,6 +86,8 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 ## PostgreSQL
 
+多个商家共用订单表时，可以用 PostgreSQL 行级安全策略按数据库角色限制可见行和可写内容。运行 [PostgreSQL 行级安全与商家订单](../../labs/postgresql-rls-store-orders/README.md)，核对两个独立登录角色的无过滤查询、无过滤更新和跨商家拒绝。[PostgreSQL 行级安全](https://www.postgresql.org/docs/19/ddl-rowsecurity.html)
+
 PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库中已用 `LISTEN` 注册的会话。Java 工作者可用独立的 pgJDBC 连接等待通知，收到待办 ID 后查业务表。启动和重新连接时先注册监听并提交，再查询待办表，以找回监听空窗期产生的记录。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 通知示例](https://jdbc.postgresql.org/documentation/server-prepare/#listen--notify)
 
 运行 [PostgreSQL + JDBC 发货待办实验](../../labs/postgres-listen-notify/README.md)，核对提交后可读、回滚无记录和晚接入补扫。需要让独立下游按位点消费业务事件时，另见 [PostgreSQL 事务 Outbox + Debezium](../../labs/debezium-postgres-outbox/README.md)。

@@ -79,6 +79,7 @@
 | 怎样把完整的对账 CSV 交给合作方读取 | [Apache MINA SSHD + SFTP](labs/sftp-staged-upload/README.md)，运行 `./mvnw -B -ntp -f labs/sftp-staged-upload/pom.xml test` 核对主机密钥、临时文件和最终内容。 |
 | 两个请求同时购买最后一件商品怎样防止超卖 | [MyBatis + H2 条件更新](labs/mybatis-stock-update/README.md)，运行 `./mvnw -B -f labs/mybatis-stock-update/pom.xml clean verify` 核对成功次数和最终余量。 |
 | 两个运营编辑同一个商品怎样防止旧表单覆盖新修改 | [MyBatis-Plus + Spring Boot 4 乐观锁](labs/mybatis-plus-optimistic-lock/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-optimistic-lock/pom.xml clean verify`，核对受影响行数、版本和最终商品内容。 |
+| PostgreSQL 多商家共表时怎样让数据库限制读写范围 | [PostgreSQL 行级安全](labs/postgresql-rls-store-orders/README.md)，运行 `python3 -B -u labs/postgresql-rls-store-orders/verify.py` 核对角色、无条件更新和跨商家写入。 |
 | 多个商家共用订单表，怎样隔离读写并给订单生成 ID | [MyBatis-Plus + Spring Boot 4 多租户与雪花 ID](labs/mybatis-plus-tenant-id/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`，核对租户范围和自动生成的主键。 |
 | 多个 Spring 应用副本怎样避免同时跑同一份日报 | [Spring Scheduling + ShedLock + JDBC](labs/shedlock-jdbc/README.md)，运行 `./mvnw -B -f labs/shedlock-jdbc/pom.xml clean test` 核对持锁时跳过和释放后的执行。 |
 | 应用重启后怎样补跑错过的门店对账 | [Spring Boot + Quartz JDBC](labs/quartz-jdbc/README.md)，核对原触发器、misfire 和补跑记录。 |
