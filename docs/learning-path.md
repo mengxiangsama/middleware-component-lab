@@ -262,6 +262,8 @@ Python 发货服务要检测缓存的库存对象是否过期时，运行 [SQLAl
 
 Node.js 发货服务在 SQLite 中预留库存时，运行 [Drizzle ORM 库存和审计](../labs/drizzle-sqlite-inventory-audit/README.md)，核对扣减、避免超卖的条件和审计冲突时的回滚结果。
 
+仓库节点重启后需要重复使用仍有效的报价时，运行 [Badger + Go TTL](../labs/badger-carrier-quote-ttl/README.md)，核对短、长报价与长期基础数据。
+
 Go 服务要按租户扫描本地发货记录时，运行 [bbolt + Go 快照续读](../labs/bbolt-tenant-shipment-scan/README.md)，核对写入提交后原读事务和新读事务各自看见哪些记录。
 
 单分区发货看板要在本机保存累计值及消费进度时，运行 [RocksDB + Java 位点实验](../labs/rocksdb-shipment-checkpoint/README.md)，核对重新打开库后的两个键与事件重放结果。
