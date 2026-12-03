@@ -853,3 +853,9 @@ Apache Commons CSV + Commons IO 导入发货费用文件
 Spring Batch 教程覆盖分批写入与续跑，缺少真实 CSV 的 BOM、引号、换行、表头和金额解析实测。本轮收录 Commons CSV 与 Commons IO。[Apache Commons CSV](https://commons.apache.org/proper/commons-csv/)
 
 JDK 17、Commons CSV 1.14.1、Commons IO 2.22.0 多次实测，各三项通过。带 BOM、乱序表头和跨行备注的文件读取两条，费用 0.10 加 0.20 得 0.30。重复或缺少 fee_cny 的文件在处理坏金额前被拒。保留 BOM 的对照找不到首列。已清理构建输出及专用 Maven 缓存，未打包 JAR。 [运行教程](../labs/commons-csv-shipment-import/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d811efe09a97ba62cfd74a8b9c2e81ddc67ab374)
+
+jOOQ MULTISET + H2 查询发货单与有序明细
+
+jOOQ 已有游标分页示例，仓库缺少一条 SQL 返回父记录及嵌套明细集合的实测。本轮对照 H2 实际 SQL 与一次执行计数。[jOOQ MULTISET](https://www.jooq.org/doc/3.21/manual/sql-building/column-expressions/multiset-value-constructor/)
+
+jOOQ 3.21.10、H2 2.5.252，在 JDK 21 与 25 多次实测。一次查询返回三张发货单。101 有四条有序明细，两条同 SKU 同量均保留；102 有一条，103 为空列表。H2 实际执行有序 JSON_ARRAYAGG 与空集合回退。临时构建已清理，未打包 JAR。 [运行教程](../labs/jooq-shipment-multiset/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2c8aa84c938d445867d0fdb193cbc1546ec398ae)
