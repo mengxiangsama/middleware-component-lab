@@ -691,3 +691,9 @@ HAProxy + HTTP 同一来源 IP 按商户限流
 Bucket4j 已覆盖应用实例内的门店额度，Redisson 已覆盖跨 JVM 共享总额度，代理分册尚缺入口按已认证商户限流。本轮收录 HAProxy，用单实例 stick table 验证报价转发与身份归属。[HAProxy Stick Tables](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/proxying-essentials/custom-rules/stick-tables/)
 
 macOS ARM64 原生 HAProxy 3.5.0 三次联调通过。A 获得 200、200、200、429，客户端附带 B 的内部商户头仍获 429；同 IP 的 B 正常返回 200，未认证请求返回 401。上游未收到内部头和测试凭据，A 静默两个统计周期后恢复 200。临时进程、源码构建目录和专用二进制已清理。 [运行教程](../labs/haproxy-merchant-rate/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1a57c23bb3cebb80525036cbf68418fa66136a6c)
+
+Lucene + Java 查询时展开商品同义短语
+
+Lucene 已覆盖近实时库存刷新与提交，商品搜索现有实验尚缺多词同义写法和位置校验。本轮用同一 Lucene 索引对照普通短语和查询时图展开。[Lucene 10.6.0](https://github.com/apache/lucene/releases/tag/releases%2Flucene%2F10.6.0)
+
+JDK 21、Lucene 10.6.0 三次实测通过。普通 USB C 和 Type C 查询各命中自己的标题，展开后两种查询均命中两条，夹有 Fast 的第三条仍被排除。增大 slop 到 1 后第三条也命中，原断言如预期失败。索引只存内存，临时 Maven 输出已清理，未打包 JAR。 [运行教程](../labs/lucene-query-synonyms/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ddcbcbb4fe7abe9d81d3ac2b2cc530c8606f28a)
