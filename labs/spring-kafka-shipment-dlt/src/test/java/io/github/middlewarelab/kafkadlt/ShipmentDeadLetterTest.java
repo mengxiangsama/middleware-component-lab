@@ -15,6 +15,7 @@ import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.TopicPartition;
@@ -38,8 +39,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ShipmentDeadLetterTest {
     private static final String TOPIC = "shipment-events";
     private static final String DLT = "shipment-events.DLT";
+    private static final String GROUP = "shipping-worker";
     private static final String POISON = "shipment-101";
     private static final String HEALTHY = "shipment-102";
+    private static final String AFTER_RESTART = "shipment-103";
     private static final String POISON_PAYLOAD = "carrier=UNKNOWN";
     private static final String HEALTHY_PAYLOAD = "carrier=STANDARD";
 
@@ -63,16 +66,27 @@ class ShipmentDeadLetterTest {
                     .get(15, TimeUnit.SECONDS).getRecordMetadata();
             RecordMetadata healthy = template.send(TOPIC, 0, HEALTHY, HEALTHY_PAYLOAD)
                     .get(15, TimeUnit.SECONDS).getRecordMetadata();
+            assertEquals(0L, poison.offset());
             assertEquals(poison.partition(), healthy.partition());
             assertEquals(poison.offset() + 1, healthy.offset());
 
-            container.start();
-            ConsumerRecord<String, String> marker = processed.get(25, TimeUnit.SECONDS);
-            assertEquals(HEALTHY, marker.key());
-            assertEquals(HEALTHY_PAYLOAD, marker.value());
-            assertEquals(healthy.partition(), marker.partition());
-            assertEquals(healthy.offset(), marker.offset());
+            ConsumerRecord<String, String> marker;
+            long nextOffset = healthy.offset() + 1;
+            try {
+                container.start();
+                marker = processed.get(25, TimeUnit.SECONDS);
+                assertEquals(HEALTHY, marker.key());
+                assertEquals(HEALTHY_PAYLOAD, marker.value());
+                assertEquals(healthy.partition(), marker.partition());
+                assertEquals(healthy.offset(), marker.offset());
+                awaitCommittedOffset(bootstrap, new TopicPartition(TOPIC, healthy.partition()), nextOffset);
+            }
+            finally {
+                container.stop();
+            }
             assertEquals(List.of(POISON, POISON, POISON, HEALTHY), deliveries);
+
+            verifyRestart(bootstrap, template, healthy.partition(), nextOffset);
 
             ConsumerRecord<String, String> failed = readDeadLetter(bootstrap);
             assertEquals(DLT, failed.topic());
@@ -90,7 +104,6 @@ class ShipmentDeadLetterTest {
                     marker.key(), marker.offset());
         }
         finally {
-            container.stop();
             template.destroy();
             producerFactory.destroy();
         }
@@ -107,7 +120,7 @@ class ShipmentDeadLetterTest {
             String bootstrap, KafkaTemplate<String, String> template, List<String> deliveries,
             CompletableFuture<ConsumerRecord<String, String>> processed) {
         var containerProperties = new ContainerProperties(TOPIC);
-        containerProperties.setGroupId("shipping-worker");
+        containerProperties.setGroupId(GROUP);
         containerProperties.setAckMode(ContainerProperties.AckMode.RECORD);
         containerProperties.setMessageListener((MessageListener<String, String>) record -> {
             deliveries.add(record.key());
@@ -123,6 +136,49 @@ class ShipmentDeadLetterTest {
         recoverer.setFailIfSendResultIsError(true);
         container.setCommonErrorHandler(new DefaultErrorHandler(recoverer, new FixedBackOff(100L, 2L)));
         return container;
+    }
+
+    private static void awaitCommittedOffset(String bootstrap, TopicPartition partition, long expected)
+            throws Exception {
+        try (var admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap))) {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            OffsetAndMetadata committed = null;
+            while (System.nanoTime() < deadline) {
+                committed = admin.listConsumerGroupOffsets(GROUP).partitionsToOffsetAndMetadata()
+                        .get(2, TimeUnit.SECONDS).get(partition);
+                if (committed != null && committed.offset() >= expected) {
+                    break;
+                }
+                Thread.sleep(50);
+            }
+            assertNotNull(committed, "The broker returned no committed offset for " + GROUP);
+            assertEquals(expected, committed.offset(), "The broker must store the next record's offset");
+        }
+    }
+
+    private static void verifyRestart(String bootstrap, KafkaTemplate<String, String> template,
+            int partition, long nextOffset) throws Exception {
+        RecordMetadata sent = template.send(TOPIC, partition, AFTER_RESTART, HEALTHY_PAYLOAD)
+                .get(15, TimeUnit.SECONDS).getRecordMetadata();
+        assertEquals(nextOffset, sent.offset());
+
+        var deliveries = new ArrayList<String>();
+        var processed = new CompletableFuture<ConsumerRecord<String, String>>();
+        var restarted = shipmentListener(bootstrap, template, deliveries, processed);
+        try {
+            restarted.start();
+            ConsumerRecord<String, String> marker = processed.get(25, TimeUnit.SECONDS);
+            assertEquals(AFTER_RESTART, marker.key());
+            assertEquals(HEALTHY_PAYLOAD, marker.value());
+            assertEquals(partition, marker.partition());
+            assertEquals(nextOffset, marker.offset());
+        }
+        finally {
+            restarted.stop();
+        }
+        assertEquals(List.of(AFTER_RESTART), deliveries);
+        System.out.printf("%s committed next offset %d; restarted listener received only %s at offset %d%n",
+                GROUP, nextOffset, AFTER_RESTART, nextOffset);
     }
 
     private static ConsumerRecord<String, String> readDeadLetter(String bootstrap) {

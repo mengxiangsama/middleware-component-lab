@@ -175,7 +175,7 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 ### 搭配 Spring Kafka 把失败记录转入死信主题
 
-有限次重试后，Spring Kafka `DefaultErrorHandler` 使用 `DeadLetterPublishingRecoverer` 记录原主题、分区和位点，并将失败记录送进死信主题。运行 [Spring Kafka 发货死信实验](../../labs/spring-kafka-shipment-dlt/README.md)，核对实际的监听次数、死信内容和同分区下一笔发货结果。
+有限次重试后，Spring Kafka `DefaultErrorHandler` 使用 `DeadLetterPublishingRecoverer` 记录原主题、分区和位点，并将失败记录送进死信主题。运行 [Spring Kafka 发货死信实验](../../labs/spring-kafka-shipment-dlt/README.md)，核对实际的监听次数、死信内容、同分区后续记录和重启后的提交位点。
 
 ### 共享消费组逐条确认
 
