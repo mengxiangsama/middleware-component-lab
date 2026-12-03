@@ -1459,3 +1459,9 @@ JavaMoney 与 Moneta 按单据汇总发货费用
 已有发货费用的消息精度和 Go 订单优惠分摊，缺少 Java 单据的币种、结算规则和汇总舍入顺序。用 Moneta 验证同币种和混币。
 
 JDK 17、JavaMoney 1.1 和 Moneta 1.4.5 实跑三项。USD 2.325 与 1.325 整单得 3.65、逐行得 3.66，JPY 两笔 100.25 整单 HALF_UP 得 201，混加 USD 与 JPY 抛币种不匹配。独立检出复跑通过，构建与缓存已清。 [运行教程](../labs/javamoney-shipment-invoice-rounding/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ff10124b1e86ca9159f96fc45897ac9d9c0f516)
+
+Badger 持久化承运商报价和原有效期限
+
+已有 Go 本地扫描和磁盘写入批次示例，缺少重启后仍保留逐条到期时间的报价缓存。用 Badger 真实磁盘库、短长报价与无 TTL 配置验证。
+
+Go 1.24.2、Badger v4.9.6 实跑。标准报价 1299 分重新打开后仍可读且绝对到期时间一致，过期返回 ErrKeyNotFound；快递报价 2499 分和长期币种 CNY 仍可读。独立检出复跑与 go vet 通过，数据库临时目录和缓存已清。 [运行教程](../labs/badger-carrier-quote-ttl/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd1771fede061e388844c92d37582a46852ae093)
