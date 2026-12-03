@@ -12,6 +12,10 @@ HikariCP 是 JVM 内的 JDBC 连接池。应用向同一个 `DataSource` 借取�
 
 需要观察真实借用状态时，可在启动 HikariCP 前配置 Micrometer 指标工厂并指定池名。运行 [HikariCP + Micrometer Prometheus](../../labs/hikaricp-prometheus-pool-metrics/README.md)，先用 MXBean 确认 JDBC 借用者等待，再抓取指标文本，核对连接归还后空闲额度恢复。[HikariCP 指标](https://github.com/brettwooldridge/HikariCP/wiki/Metrics)
 
+### 归还连接时核对未提交事务
+
+应用在 HikariCP 借出的 JDBC 连接上关闭自动提交并写入记录时，正常流程应在归还前显式提交或回滚。运行 [HikariCP 归还连接实验](../../labs/hikaricp-transaction-cleanup/README.md)，使用单连接池核对归还未提交写入后同会话里的数据状态、自动提交默认值及显式提交的可见性。[HikariCP ProxyConnection](https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java)
+
 ## Druid
 
 Druid 在 Java 应用内管理 JDBC 连接。安装 `StatFilter` 后，可以按 SQL 模板查看执行次数、错误和耗时。运行 [Druid + MySQL 发货查询](../../labs/druid-mysql-stat/README.md)，核对同一模板下的两个查询结果、达到慢查询阈值的回调，以及连接归还后的连接池状态。[StatFilter](https://github.com/alibaba/druid/blob/1.2.28/core/src/main/java/com/alibaba/druid/filter/stat/StatFilter.java)

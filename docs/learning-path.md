@@ -406,6 +406,8 @@ gRPC 流消费端需要按本地处理能力安排接收时，运行 [Java gRPC 
 
 需要知道 Java 应用里的发货查询执行了几次、哪类超过慢查询阈值时，运行 [Druid + MySQL](../labs/druid-mysql-stat/README.md)，核对业务记录、SQL 模板与连接池统计。
 
+排查数据库写入后在另一次借用中不可见时，运行 [HikariCP + H2 事务清理](../labs/hikaricp-transaction-cleanup/README.md)，核对关闭未提交连接、自动提交恢复和显式提交。
+
 HikariCP 需要观察连接池等待时，运行 [HikariCP + Micrometer 指标](../labs/hikaricp-prometheus-pool-metrics/README.md)，对照真实 JDBC 排队和归还后的 Prometheus 数据。
 
 仓库对账是很快退出的批处理时，运行 [Prometheus Pushgateway](../labs/prometheus-pushgateway-warehouse-batch/README.md)，核对同一仓的结果覆盖和停用后分组的清理。
