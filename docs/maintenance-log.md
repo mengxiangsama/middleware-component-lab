@@ -751,3 +751,9 @@ NetworkNT + JSON Schema 校验订单事件后发布
 已有 Apicurio 版本兼容和 Helm 配置 Schema 示例，缺少 Java 订单事件的条件校验与错误位置。本轮收录 NetworkNT，使自提和配送共用同一份 Draft 2020-12 JSON Schema。[NetworkNT 校验器](https://github.com/networknt/json-schema-validator)
 
 JDK 17、NetworkNT 3.0.9 三次实测通过。两条合法事件到达发布回调；配送缺地址、未知顶层字段和未知地址字段均被拦截，错误分别定位根对象或 /shippingAddress。移除条件规则后缺地址配送被接受，负对照如预期失败。Maven 构建输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/json-schema-order-validation/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/98422fef9e9738cbda66e08fb62b6682ad71e057)
+
+LiteFlow + Java 按履约方式选择处理节点
+
+现有任务和工作流分册覆盖定时执行、补跑和外部 Activity 重试，缺少 Java 进程内以声明规则组合校验和互斥业务分支。本轮收录 LiteFlow 的 IF 与 SWITCH。[LiteFlow 官方仓库](https://github.com/dromara/liteflow)
+
+JDK 17、LiteFlow 2.16.3 三次验证，各三项通过。快递执行 validate、chooseMethod、shipOrder，自提执行 validate、chooseMethod、authorizePickup；零箱记录仅执行 validate 与 rejectOrder。响应实际轨迹及上下文状态均匹配。Maven 构建输出已清理，未生成镜像或打包 JAR。 [运行教程](../labs/liteflow-shipment-routing/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3f9b01a4d5b9de2917b99e1c8fe43a61acb5079d)
