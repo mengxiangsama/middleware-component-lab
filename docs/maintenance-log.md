@@ -787,3 +787,9 @@ Spring HTTP Service Client + Jackson 声明式物流查询
 Spring MVC 已覆盖服务端 API 版本，仓库尚少 Spring Framework 的出站声明式接口、状态处理及请求映射。本轮用 RestClientAdapter、代理工厂和 Jackson 调真实回环 HTTP 服务。[Spring 客户端](https://docs.spring.io/spring-framework/reference/integration/rest-clients.html)
 
 JDK 17、Spring Framework 7.1.0、Jackson 3.1.8 三次实测，每次三项通过。真实 GET 带运单路径、warehouse 查询、X-Request-Id 与 Accept，200 映射 IN_TRANSIT。404 返回保留 URI 的业务异常，503 保留状态与上游响应体。监听和构建输出已清理，未打包 JAR。 [运行教程](../labs/spring-http-service-client-shipment/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fca2ffb56dd69b6e0c967e5c49dd120a74d0329b)
+
+TypeSpec + OpenAPI 生成并核对物流接口契约
+
+Buf 已覆盖 Protobuf 的协议演进，Spring MVC 已覆盖运行时 API 版本，缺少从类型定义生成 HTTP OpenAPI 的独立实践。本轮用 TypeSpec 和实际 emitter 验证物流查询契约。[TypeSpec OpenAPI emitter](https://typespec.io/docs/emitters/openapi3/openapi/)
+
+Node.js 24.22.3、npm 10.9.2、TypeSpec 1.18.0 实际编译通过。确认生成 OpenAPI 3.1.0、getShipment、必填路径和可选布尔参数、200 的枚举及可选轨迹、404 固定错误码。对照改成 410 后 404 检查失败。已清理本轮 npm 依赖、下载缓存和生成的 OpenAPI 文件，未打包 JAR。 [运行教程](../labs/typespec-shipment-openapi/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bf956aab921940da4ba90a3ccff66c9975953290)
