@@ -1387,3 +1387,9 @@ JSONata + Node.js 统一承运商状态回调
 已有 JSON Schema 校验和数据传输，缺少多个供应商以不同字段、状态码与时间表达同一发货事件时的映射。用 JSONata 与 Node.js 测试执行。
 
 Node.js 22.16.0 和 JSONata 2.3.0 实跑四项。两个合成来源的揽收与签收各自归一成相同状态、运单与 UTC 时间，未知来源或状态及无效运单号或时间均拒绝。按锁文件在干净目录复跑通过，临时依赖已清。 [运行教程](../labs/jsonata-carrier-webhook/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0357e6369cbadeeedd3bcc880ce4d1c7c6de080c)
+
+goleak 检测 Go 库存 Worker 退出残留
+
+已有 errgroup 请求取消示例，缺少单独的 Worker 收尾检查和 goroutine 栈定位。用 Go Context 和 goleak 验证调用方是否等待退出。
+
+Go 1.24.2 与 goleak v1.3.0 实跑。接收仓库库存 17 件后，未取消时找到阻塞中的 RunStockWorker 栈，取消并等待 done 后无新增 goroutine。独立检出 -race 复跑和 go vet 均通过，隔离缓存已清。 [运行教程](../labs/goleak-stock-worker-shutdown/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e63f6f4e93b4caf447ceea463c9dd07468de7792)
