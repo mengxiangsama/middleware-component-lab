@@ -631,3 +631,9 @@ macOS ARM64、Python 3.13.7、PyIceberg 0.12.0、PyArrow 26.0.1、SQLAlchemy 2.1
 检查 MyBatis-Plus 的租户过滤、OpenBao 临时读权限和数据库分册。本轮补 PostgreSQL 在数据库层按普通应用角色限制行的示例，用实际普通登录验证读、改和新增三条路径。[PostgreSQL 行级安全](https://www.postgresql.org/docs/19/ddl-rowsecurity.html) · [CREATE POLICY](https://www.postgresql.org/docs/19/sql-createpolicy.html)
 
 macOS ARM64、Docker Engine 27.3.1 与锁定摘要的 PostgreSQL 19.0 初测、两次干净检出和独立复跑通过。shop_a 和 shop_b 各自只看见 101 与 202。A 执行无 WHERE 的更新，仅 101 变为 SHIPPED；A 插入自己的 303 成功，替 B 插入 404 得到 SQLSTATE 42501，B 的 202 仍为 PACKED。放宽写入策略的对照触发验证失败。已清理容器、匿名卷和本轮新增镜像，JAR 产物为 0。 [运行教程](../labs/postgresql-rls-store-orders/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4f4ee09b9b5a814353b43a32a3fcab38e9d7b874)
+
+## 2026-12-03 · Apache Artemis 按仓库与承运属性消费
+
+检查 Artemis 死信及 RocketMQ Tag 示例。共享 ANYCAST 队列里的发货 Worker 需要按两个业务属性筛选消费，本轮验证 Jakarta Messaging selector 和未匹配消息的实际去向。[Artemis 消费者过滤](https://artemis.apache.org/components/artemis/documentation/latest/address-model.html) · [Artemis 2.57.0](https://artemis.apache.org/components/artemis/download/release-notes-2.57.0)
+
+macOS ARM64、JDK 17.0.16 与 Apache Artemis 2.57.0 嵌入式真实 Broker 初测和干净检出复跑通过。先投三个不匹配的发货任务，再投 shipment-104。东仓加急 Worker 仅收到 104，其余三条由随后启动的普通消费者全部读到，含正文有 EXPRESS 但未设承运属性的记录。临时移除 selector 的对照错误收到 101，被测试检出。已清理构建和嵌入式临时数据，镜像和 JAR 产物为 0。 [运行教程](../labs/artemis-shipment-selector/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cdc032a1be38be537bf45d81e0b6d62444316a03)
