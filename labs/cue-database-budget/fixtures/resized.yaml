@@ -1,0 +1,3 @@
+replicas: 10
+poolMaxPerReplica: 10
+databaseConnectionBudget: 100

@@ -158,6 +158,8 @@ GraphQL 订单列表需要关联仓库时，运行 [Spring for GraphQL + H2](../
 
 发布流水线需要按候选接口的响应决定是否继续时，运行 [Grafana k6 + HTTP 库存 API](../labs/k6-http-release-gate/README.md)，核对错误率、业务检查通过率和进程退出码。
 
+扩容前需要同时校验数据库连接池和副本数量时，运行 [CUE 数据库连接预算](../labs/cue-database-budget/README.md)，用三份配置对照通过、超额以及刚好等于上限的情况。
+
 发布前要确认环境覆盖参数合法时，运行 [Helm Schema 实验](../labs/helm-values-schema/README.md)。用本地渲染核对副本数和 Service 端口，并确认参数拼错或越界时 Helm 会报错。
 
 Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](../labs/jib-java-layered-tar/README.md)，比较相同输入和仅改 Java 源码时的类层、依赖层及镜像摘要。

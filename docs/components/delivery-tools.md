@@ -22,6 +22,10 @@ helm history demo -n helm-lab
 
 为 Chart 添加 `values.schema.json`，用发布时的环境覆盖文件执行 `helm lint --strict` 和 `helm template`，检查合并后的参数。运行 [Helm Schema 实验](../../labs/helm-values-schema/README.md)，核对合法覆盖后的副本数和 Service 端口，并复现类型错误、端口越界和键名拼错。实验只需要 Helm 4.3.2 和 Shell。
 
+## CUE
+
+发布参数需要同时约束副本数和应用连接池上限时，可用 CUE 计算跨字段预算并在 CI 校验。运行 [CUE 连接预算实验](../../labs/cue-database-budget/README.md)，核对扩容前后 Kubernetes 副本与 HikariCP 池值，以及预算上界的诊断结果。[校验 YAML](https://cuelang.org/docs/howto/validate-yaml-using-cue/)
+
 ## Kustomize
 
 - **适用场景**。预发与生产的大部分 Kubernetes 清单相同，只需分别管理副本数、镜像标签或命名空间。把共享资源放在 base，把环境差异放在 overlay。
