@@ -53,6 +53,7 @@
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
 | 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，安装教程中的 chDB 后运行 `python labs/clickhouse-versioned-shipments/verify.py` 对照明细与最新金额。 |
 | 支付看板怎样增量汇总并跨批去重 | [ClickHouse + chDB](labs/clickhouse-payment-rollup/README.md)，用 Python 核对北京时间分日、回填和买家去重。 |
+| 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |
 | 支付事件乱序到达时怎样按付款时间汇总 | [Flink 事件时间窗口](labs/flink-event-time/README.md)，运行 `./mvnw -B -f labs/flink-event-time/pom.xml clean verify` 核对两个窗口和迟到输出。 |
 | 订单查询拿不到数据库连接时怎样定位 | [HikariCP + H2](labs/hikaricp-pool/README.md)，运行 `./mvnw -B -f labs/hikaricp-pool/pom.xml clean verify` 验证连接池满载和归还后的恢复。 |

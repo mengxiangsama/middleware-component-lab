@@ -128,6 +128,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 在测试表完成首次全量后，各做一次插入、更新和删除。记录连接器位点，暂停任务并产生新变更，再恢复任务。核对源表和目标表的主键集合、关键字段和删除结果，并观察积压是否回落。行数可以先用来筛查差异，再按主键定位不一致。
 
+报表要同时读取改版前后的订单导出时，运行 [DuckDB + Parquet 结构合并](../labs/duckdb-parquet-schema/README.md)，交换文件的读取顺序并核对金额与优惠覆盖。
+
 在本机做多查询报表时，运行 [SQLite + JDBC 快照实验](../labs/sqlite-wal-snapshot/README.md)。保持报表事务打开，再让另一连接提交发货，核对事务内外看到的金额。
 
 通过 SFTP 交付对账文件时，运行 [Apache MINA SSHD + SFTP](../labs/sftp-staged-upload/README.md)，核对主机密钥、最终文件出现的时机和文件内容。

@@ -1283,3 +1283,5 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件。Python 项目安装 `duckdb` 后调用 `duckdb.connect()`，将文件路径作为 `read_parquet` 的参数。使用分区目录时按同一列筛选，并在查询计划中观察读取了多少文件。[DuckDB Parquet 文档](https://duckdb.org/docs/stable/data/parquet/overview.html)
 
 [DuckDB + Parquet 订单实验](../../labs/duckdb-parquet-report/README.md)写出两个日期的文件，验证指定日期的订单汇总和分区筛选。
+
+旧版订单导出缺少新版字段时，可以用 `union_by_name = true` 按列名合并，再用 `COUNT(字段)` 揭示实际覆盖率。运行 [订单结构合并实验](../../labs/duckdb-parquet-schema/README.md)，核对换序、新增列、显式 0 和 `NULL` 对报表的影响。
