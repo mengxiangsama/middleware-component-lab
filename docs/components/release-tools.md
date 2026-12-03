@@ -47,6 +47,8 @@ Spring Boot 用 starter 集中接入数据源等基础设施，通过自动配�
 - **优雅停机**。按版本确认 `server.shutdown=graceful`，用 `spring.lifecycle.timeout-per-shutdown-phase` 设置生命周期阶段的等待上限。容器需把 SIGTERM 送到 Java 进程，终止宽限期包含 `preStop` 和应用退出所需时间。 [Spring Boot 优雅停机](https://docs.spring.io/spring-boot/3.5/reference/web/graceful-shutdown.html) · [Pod 停止流程](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination)
 - **验证**。测试环境发起一个耗时请求后发送 SIGTERM。观察就绪状态、后续请求、在途请求和实际退出时间。消息消费者、后台执行器及长连接分别核对其关闭行为。
 
+运行 [Spring Boot + Actuator 发货排空](../../labs/spring-boot-shipment-drain/README.md)，先核对就绪 503、存活 200，再观察 Tomcat 关闭新连接与原 HTTP 请求正常返回。
+
 ### 搭配 Kubernetes 使用 HTTP 探针
 
 用同一个健康状态同时决定是否摘流和是否重启，可能导致暂时不接流量的实例反复重启。Actuator 提供两个独立的 HTTP 端点，Kubernetes 分别据此判断是否给 Pod 分发流量以及是否重启容器。

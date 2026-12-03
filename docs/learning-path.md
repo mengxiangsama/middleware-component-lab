@@ -184,6 +184,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
 
+Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/spring-boot-shipment-drain/README.md)，在一个在途请求期间核对就绪拒收、存活以及停止接收新连接。
+
 对 gRPC 后端重启期间允许等待的读请求，运行 [gRPC Java Wait-for-Ready](../labs/grpc-wait-for-ready/README.md)，核对默认立即失败、恢复后返回，以及未恢复时达到截止时间。
 
 应用通过 gRPC 提供库存查询时，运行 [gRPC Java + grpc_health_probe](../labs/grpc-health-probe/README.md)，核对依赖未就绪时存活和就绪探针的差别，再按文档设置 Kubernetes 容器探针。
