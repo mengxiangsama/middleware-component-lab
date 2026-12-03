@@ -115,6 +115,10 @@ Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
 
+## Go errgroup
+
+Go 报价服务并行访问多个仓库时，可以用 `errgroup.WithContext` 将同一业务请求的 HTTP 调用绑定到派生上下文。运行 [Go errgroup 并查仓库报价](../../labs/go-errgroup-warehouse-cancel/README.md)，实测第一处失败后另一端观察到连接上的请求取消，以及两端都成功的返回结果。[errgroup 文档](https://pkg.go.dev/golang.org/x/sync/errgroup)
+
 ## Apache HttpClient 5
 
 报价服务共用一个客户端时，可以用 `PoolingHttpClientConnectionManager` 设置全局连接额度和每个承运商路由的上限。运行 [HttpClient 5 承运商路由连接池](../../labs/httpclient5-carrier-route-pool/README.md)，核对东仓占用与等待、西仓先响应、东仓恢复后继续处理。[Apache HttpClient 连接管理](https://hc.apache.org/httpcomponents-client-5.6.x/connection-management.html)

@@ -296,6 +296,8 @@ Java 服务要将部分字段更新到已有运单对象时，运行 [MapStruct 
 
 同一 DTO 同时用于创建和部分修改时，运行 [Hibernate Validator 运单分组](../labs/hibernate-validator-shipment-request/README.md)，核对必填规则、部分修改和嵌套地址错误路径。
 
+Go 配送报价要求多个仓库结果齐全时，运行 [errgroup 并行报价](../labs/go-errgroup-warehouse-cancel/README.md)，核对上游 503 时另一条真实 HTTP 请求的取消。
+
 两家承运商共享 Java HTTP 客户端时，运行 [Apache HttpClient 5 按路由连接池](../labs/httpclient5-carrier-route-pool/README.md)，对照一个路由的连接申请开始排队和另一个路由的真实响应。
 
 Java 商品服务反复读取可缓存的 HTTP 响应时，运行 [OkHttp + ETag](../labs/okhttp-product-cache-revalidation/README.md)，对照条件请求、价格未变时的 304 和改价后的返回值。
