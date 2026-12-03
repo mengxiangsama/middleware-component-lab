@@ -210,6 +210,8 @@ Python 对账任务遇到积压时，运行 [APScheduler](../labs/apscheduler-re
 
 在测试表完成首次全量后，各做一次插入、更新和删除。记录连接器位点，暂停任务并产生新变更，再恢复任务。核对源表和目标表的主键集合、关键字段和删除结果，并观察积压是否回落。行数可以先用来筛查差异，再按主键定位不一致。
 
+数据湖要按运单号接收新数据、重复批次和晚到版本时，运行 [Delta Lake + PyArrow MERGE](../labs/delta-rs-shipment-merge/README.md)，核对更新、插入和事务版本。
+
 发货结账要保留历史口径并继续接收修正时，运行 [Iceberg + PyIceberg 快照复算](../labs/iceberg-shipment-snapshots/README.md)，比较结账与最新快照的金额、订单范围和快照标签。
 
 Java 服务批量导入库存时，运行 [MyBatis-Plus 批量事务](../labs/mybatis-plus-batch-stock-import/README.md)，核对两次 flush、独立 JDBC 读结果和重复 SKU 导致的回滚。

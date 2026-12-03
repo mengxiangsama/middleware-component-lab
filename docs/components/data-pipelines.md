@@ -175,6 +175,10 @@ Java 服务要给自定义发货数据源提供 SQL 查询时，可以使用 Cal
 
 发货记录可能延迟上报时，通过 HTTP ILP 写入实际业务发生时间，用 QuestDB 的指定时间戳和 `SAMPLE BY` 按事件发生时间查询。运行 [QuestDB + HTTP ILP 乱序发货](../../labs/questdb-shipment-event-time/README.md)，按不同顺序逐条写入，核对 SQL 的实际排序和 UTC 分钟总量。[QuestDB 指定时间戳](https://questdb.com/docs/concepts/designated-timestamp/)
 
+## Delta Lake 与 delta-rs
+
+仓库导出的发货行有递增版本时，可先用 PyArrow 组织批次，再用 delta-rs 按 `shipment_id` 合并到 Delta Lake 表，已有行只在收到更高版本时更新。运行 [Delta Lake 发货批次 MERGE](../../labs/delta-rs-shipment-merge/README.md)，核对真实 Parquet、金额及重放前后的事务记录。[delta-rs MERGE](https://delta-io.github.io/delta-rs/latest/usage/merging-tables/)
+
 ## Apache Iceberg
 
 把结账报表对应的 Iceberg 快照编号保留下来，可在新一批金额更正提交后复跑当时的计算。运行 [PyIceberg 发货金额快照](../../labs/iceberg-shipment-snapshots/README.md)，用 SQLite catalog 重新打开表，读取两个真实 Parquet 快照，核对订单、金额和结账标签。[Iceberg 快照与保留](https://iceberg.apache.org/spec/#snapshot-retention-policy)
