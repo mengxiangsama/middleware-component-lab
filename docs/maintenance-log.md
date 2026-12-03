@@ -1099,3 +1099,9 @@ ClickHouse ASOF JOIN 匹配发货时供货成本
 ClickHouse 已有增量汇总和多版本更正去重，缺少以实际发生时间关联供应商历史报价。选发货商品成本对账，验证缺失历史与真实零价。
 
 使用 Python 3.13.7、chDB 4.5.1 和 ClickHouse 26.11.1.1 实跑六笔。刚生效用 11.20 两件计 22.40，随后生效的 13.45 三件计 40.35，未来价 99.00 未用。无早期同供应商和货品价格为 NULL，匹配零价仍是 0.00。独立复跑通过，临时会话目录和专用虚拟环境均已清。 [运行教程](../labs/clickhouse-asof-shipment-cost/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f79067b953291fe3f21afd4fbfecbb139f7d1d74)
+
+Caffeine getAll + JDBC 批量回源商品价
+
+Caffeine 已有热点刷新、权重和跨实例失效，尚无商品列表在一轮请求中把不同缺失 SKU 合并查询的实测。补上 getAll 与 JDBC 批量读取的用法。
+
+JDK 17、Caffeine 3.3.1 和实际 H2 JDBC。第一轮 A, A, B 只查询 A/B，第二轮 B, C, UNKNOWN 只查询 C/UNKNOWN 并保留命中 B，第三轮 A/C 全部命中。数据库实际只有两条 SQL，不存在商品未出现在结果。两次复跑通过并清理构建和隔离依赖。 [运行教程](../labs/caffeine-bulk-product-prices/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3e9bfb2a0b9fe7cc6de5a1bb2fe1b727c68e0fb6)
