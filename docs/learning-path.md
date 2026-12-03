@@ -146,6 +146,8 @@ Python 对账任务遇到积压时，运行 [APScheduler](../labs/apscheduler-re
 
 如果关停期间可能错过门店日结，运行 [Spring Boot + Quartz JDBC 补跑](../labs/quartz-jdbc/README.md)。先检查重启后仍有原触发器，再核对补跑写入的门店和业务日期。
 
+发货账单要按单据汇总费用时，运行 [JavaMoney + Moneta](../labs/javamoney-shipment-invoice-rounding/README.md)，核对逐行和整单舍入的金额差别，以及不同币种的加法校验。
+
 整单优惠涉及按商品行退款时，运行 [Go decimal 分摊](../labs/go-decimal-invoice-discount/README.md)，核对尾差分给哪一条明细，并重排明细检查结果一致。
 
 业务上传的 CSV 有可能换列或使用多行备注时，运行 [Commons CSV + Commons IO](../labs/commons-csv-shipment-import/README.md)，核对真实文件的表头、引号、换行和金额。
