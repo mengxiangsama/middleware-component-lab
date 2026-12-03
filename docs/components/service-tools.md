@@ -1,5 +1,9 @@
 # 服务治理与可观测性组件
 
+## Dapr
+
+应用使用 Dapr sidecar 时，可通过统一的 State API 读写配置好的状态存储。遇到两个请求同时读到相同库存时，选择支持 ETag 的组件并提交原版本。运行 [Dapr + HTTP 库存版本实验](../../labs/dapr-state-etag/README.md)，检查旧 ETag 收到的冲突，以及重读后按新可用量计算的结果。[Dapr State API](https://docs.dapr.io/reference/api/state_api/#concurrency)
+
 ## Nacos
 
 - **常用功能**：服务实例注册、健康实例发现和订阅，以及配置发布、读取与监听。服务按命名空间、分组和服务名组织，配置按命名空间、分组和 `dataId` 定位。

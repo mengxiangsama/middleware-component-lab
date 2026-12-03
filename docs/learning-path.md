@@ -116,6 +116,8 @@ Go 服务的同一热点商品同时触发回源时，运行 [Go singleflight + 
 
 库存落在数据库时，运行 [Redisson + Valkey + JDBC 库存写入保护](../labs/redisson-fenced-inventory/README.md)，让先拿锁的 Worker 停到租约过期，然后核对数据库怎样拒绝它恢复后的写入。
 
+库存状态通过 sidecar 访问时，运行 [Dapr + HTTP ETag](../labs/dapr-state-etag/README.md)，让两次读取拿到同一版本，再核对冲突和重新提交后的数量。
+
 多副本共享日结执行资格时，运行 [etcd 租约选主实验](../labs/etcd-leader-election/README.md)，核对旧任务失去租约后何时接手，以及旧进程写入是否被拦截。
 
 派单服务需在断线后重建 Worker 列表时，运行 [etcd Watch + Go 压缩恢复](../labs/etcd-watch-compaction/README.md)，核对修订号、全量替换和恢复后新增删除。

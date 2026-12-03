@@ -127,6 +127,7 @@
 | 对账导出翻页时怎样避免被新的订单变更打乱 | [OpenSearch + Python PIT 分页](labs/opensearch-pit-pagination/README.md)，运行 `sh labs/opensearch-pit-pagination/run.sh /path/to/opensearch-3.10.0`，对照快照和最新查询。 |
 | 多个报价服务实例怎样共享供应商调用额度 | [Redisson + Valkey 全局限流](labs/redisson-shared-rate/README.md)，运行 `VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -f labs/redisson-shared-rate/pom.xml clean verify`。 |
 | 持锁实例暂停到租约过期后怎样防止迟到扣库存 | [Redisson + Valkey + JDBC 库存写入保护](labs/redisson-fenced-inventory/README.md)，运行 `python3 -B -u labs/redisson-fenced-inventory/verify.py` 核对新旧令牌的数据库更新行数。 |
+| 两次发货请求读到同一库存版本时怎样避免覆盖 | [Dapr + HTTP ETag 库存状态](labs/dapr-state-etag/README.md)，准备 `daprd` 后运行 `python3 -B -u labs/dapr-state-etag/verify.py --binary /path/to/daprd`，核对 409 和重新读取。 |
 | 一个门店频繁查价时怎样保护其他门店的额度 | [Bucket4j + Java HTTP](labs/bucket4j-http-quota/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/bucket4j-http-quota/pom.xml clean verify`，核对令牌补发、429 和等待时间。 |
 | 下游报价变慢时怎样控制同时调用的数量 | [Spring Framework 并发限制](labs/spring-concurrency-limit/README.md)，运行 `./mvnw -B -ntp -f labs/spring-concurrency-limit/pom.xml clean test`，核对拒绝前后的真实 HTTP 请求数。 |
 | 库存接口响应很慢时怎样实测 Java 请求超时 | [Toxiproxy + Java HttpClient](labs/toxiproxy-http-timeout/README.md)，准备 JDK 17 和 Toxiproxy 2.13.0 后运行 `java labs/toxiproxy-http-timeout/HttpTimeoutDemo.java /path/to/toxiproxy-server`。 |
