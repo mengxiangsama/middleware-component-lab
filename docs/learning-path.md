@@ -208,6 +208,8 @@ Python 导出进程要把分批记录交给 SQL 报表时，运行 [Apache Arrow
 
 HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/undertow-report-dispatch/README.md)，检查唯一 I/O 线程在报表等待期间是否仍能响应。
 
+结算接口要并行请求仓库报价并保留权重排序时，运行 [Project Reactor 报价顺序](../labs/reactor-warehouse-quote-order/README.md)，核对更早完成的响应何时对下游可见。
+
 订单页面的 WebSocket 后端准备下线时，运行 [NGINX + Netty WebSocket](../labs/nginx-netty-websocket/README.md)，检查摘除后新连接的去向，以及旧连接是否还能收发。
 
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
