@@ -35,6 +35,8 @@ ZooKeeper 让分布式应用用带路径的 znode 保存小型协调数据。节
 
 Apache Curator 是 [ZooKeeper](#zookeeper) 的 Java 客户端，提供连接管理和缓存等常用用法。使用 `curator-recipes` 创建 `CuratorFramework` 并连接集群，再用 `CuratorCache` 观察节点。在 [门店配置实验](../../labs/curator-zookeeper-cache/README.md) 中，后台修改和删除节点后，应用核对本地值和删除事件。[官方接入示例](https://curator.apache.org/docs/getting-started/) · [CuratorCache](https://curator.apache.org/docs/recipes-curator-cache/)
 
+同一个仓库的发货日结需要按路径竞争时，可为 Worker 使用 Curator `InterProcessMutex`。运行 [仓库级日结锁](../../labs/curator-warehouse-mutex/README.md)，核对同仓申请超时、其他仓成功获取锁，以及持久日结结果的版本。[Curator 共享可重入锁](https://curator.apache.org/docs/recipes-shared-reentrant-lock/)
+
 ## Sentinel
 
 仓库的 Maven 配置、容器镜像和已有实验未固定 Sentinel 版本。本例使用 Java 17，选用 `com.alibaba.csp:sentinel-core:1.8.9` 和同版本的 `sentinel-parameter-flow-control`。规则和计数由应用进程内的库处理，实验无需启动控制台或集群 Token Server。 [Sentinel 1.8.9 发布记录](https://github.com/alibaba/Sentinel/releases/tag/1.8.9)
