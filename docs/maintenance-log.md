@@ -466,3 +466,9 @@ macOS 26.5 ARM64、Python 3.13.7、chDB 4.0.2 内置 ClickHouse 25.8.2.1。运�
 核对首页、服务治理分册和既有 etcd 租约选主实验。选主验证执行资格，派单副本的本地 Worker 列表还需要能处理断线期间的覆盖和删除。本轮补足旧 Watch 修订号不可用后的完整恢复过程。[etcd 历史压缩](https://etcd.io/docs/v3.6/dev-guide/interacting_v3/#compacted-revisions) · [一致性保证](https://etcd.io/docs/v3.6/learning/api_guarantees/)
 
 macOS 26.5 ARM64、Go 1.24.2、校验过的 etcd 3.6.8 官方二进制与同版客户端，运行 `sh labs/etcd-watch-compaction/verify.sh` 初测和独立复跑通过。Watch 从修订号 3 开始时返回 CompactRevision=4。修订号 4 的全量快照移除了已删除 Worker；从 5 恢复收到读取和建连之间的更新，修订号 6 的事务再删除一个 Worker 并新增一个。端口冲突对照中独立已有实例留在修订号 1，未写入实验键。首页、目录、分册和学习路线已更新。 [运行教程](../labs/etcd-watch-compaction/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1989df961af5a2c8ae62c0626ea0b99caec9214)
+
+## 2026-12-03 · OpenTelemetry 尾采样保留出错的发货链路
+
+核对首页、服务治理分册、Java 链路传播和 Tempo 查询。现有实验覆盖生成、传递与查询，缺少按完整链路决定保留哪些 Trace 的 Collector 验证。本轮用承运商出错、发货入口仍返回成功的链路，核对诊断所需的父子跨度同时导出。[官方尾采样配置](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/processor/tailsamplingprocessor) · [Collector Contrib 0.166.0](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.166.0)
+
+在 macOS 26.5 ARM64、Python 3.13.7 和摘要校验过的 Collector Contrib 0.166.0 上，运行 `python3 -B labs/otel-tail-sampling-errors/verify.py --collector /path/to/otelcol-contrib`，初测和独立复跑通过。三个 OTLP HTTP 请求分别提交 3 个跨度，采样计数保留 1 条、舍弃 1 条。真实导出两个跨度，同一 Trace ID 下成功父跨度与 ERROR 子跨度的父子 ID 匹配，健康 Trace 未导出。改成只匹配 OK 时验证器能检出异常计数。首页、目录、分册和学习路线已更新。 [运行教程](../labs/otel-tail-sampling-errors/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e79995d74cff5de41aed2b73ebca1d1b93891cca)
