@@ -127,6 +127,7 @@
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
+| [Apache Calcite](data-pipelines.md#apache-calcite) | SQL 解析、优化、适配器及过滤下推。**本机实测** · [Java 发货数据源部分下推条件](../../labs/calcite-shipment-filter-pushdown/README.md)。 |
 | [QuestDB](data-pipelines.md#questdb) | 时序数据、ILP 写入、指定时间戳和 SQL 窗口。**联调实测** · [乱序发货上报与分钟汇总](../../labs/questdb-shipment-event-time/README.md)。 |
 | [Apache Commons CSV](data-pipelines.md#apache-commons-csv) | CSV 表头、转义与记录解析。**本机实测** · [搭配 Commons IO 读取带 BOM 的发货费用文件](../../labs/commons-csv-shipment-import/README.md)。 |
 | [Apache POI](data-pipelines.md#apache-poi) | Java 读写 Office 文件，SXSSF 支持按窗口流式写出 XLSX。**本机实测** · [逐行导出发货明细并读回](../../labs/apache-poi-shipment-export/README.md)。 |
