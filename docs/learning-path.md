@@ -290,6 +290,8 @@ Servlet 应用准备下线时，运行 [Actuator + Tomcat 请求排空](../labs/
 
 同一请求把部分工作放进线程池时，运行 [Micrometer Context Propagation + Logback](../labs/micrometer-mdc-executor/README.md)，核对成功、异常和随后独立任务的异步日志编号。
 
+当 Java 请求延迟与线程锁等待有关时，运行 [JDK Flight Recorder 锁竞争](../labs/jfr-shipment-lock/README.md)，打印一段真实录制并对照等待者、上一持有者和栈顶方法。
+
 发货指标需要约束仓库标签的数量时，运行 [Micrometer + Prometheus 标签上限](../labs/micrometer-prometheus-tag-budget/README.md)，核对拒绝新增序列、现有值正常计数和抓取结果。
 
 先用 [Micrometer Timer + Actuator + Prometheus](../labs/micrometer-actuator-timer/README.md) 实测业务请求如何进入累计耗时桶，再用查询确定慢的是通过请求还是拒绝请求。
