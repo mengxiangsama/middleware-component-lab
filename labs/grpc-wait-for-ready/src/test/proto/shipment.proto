@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package middlewarelab.grpcready;
+
+option java_multiple_files = true;
+option java_package = "io.github.middlewarelab.grpcready";
+
+service ShipmentQuery {
+  rpc GetShipment(ShipmentRequest) returns (ShipmentReply);
+}
+
+message ShipmentRequest {
+  string order_id = 1;
+}
+
+message ShipmentReply {
+  string order_id = 1;
+  string status = 2;
+}

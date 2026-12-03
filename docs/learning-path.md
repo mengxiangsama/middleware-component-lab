@@ -178,6 +178,8 @@ Java 服务需要在 CI 中构建并导出镜像时，运行 [Jib Maven + OCI](.
 
 库存 HTTP 接口出现 503 时，运行 [Resilience4j 库存实验](../labs/resilience4j-inventory/README.md)，核对有限重试、熔断打开时的下游请求数和半开恢复。
 
+对 gRPC 后端重启期间允许等待的读请求，运行 [gRPC Java Wait-for-Ready](../labs/grpc-wait-for-ready/README.md)，核对默认立即失败、恢复后返回，以及未恢复时达到截止时间。
+
 应用通过 gRPC 提供库存查询时，运行 [gRPC Java + grpc_health_probe](../labs/grpc-health-probe/README.md)，核对依赖未就绪时存活和就绪探针的差别，再按文档设置 Kubernetes 容器探针。
 
 发货服务同时运行稳定版与灰度版时，运行 [Envoy 加权灰度](../labs/envoy-shipment-canary/README.md)，核对内部验收固定路由、普通请求的权重和上游实际收到的请求头。
