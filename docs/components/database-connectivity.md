@@ -134,6 +134,10 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 仓库 SKU 的库存行保存在 Cassandra 的同一分区时，可以用轻量事务 `UPDATE ... IF` 验证数量和版本后写入。运行 [最后一件库存预占](../../labs/cassandra-single-unit-lwt/README.md)，让两个独立客户端同时抢同一件库存，再核对获胜订单及补货后旧版本重试。[Cassandra 条件更新](https://cassandra.apache.org/doc/5.0.9/cassandra/developing/cql/dml.html#update-statement)
 
+## Psycopg 3
+
+Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条命令提交给 PostgreSQL，再在明确的同步点获取结果。运行 [Psycopg Pipeline 发货批次](../../labs/psycopg-pipeline-shipment-batches/README.md)，核对一个错误如何回滚该组，以及同一个 Pipeline 同步后能否提交下一组。[Psycopg Pipeline](https://www.psycopg.org/psycopg3/docs/advanced/pipeline.html)
+
 ## PostgreSQL
 
 多个商家共用订单表时，可以用 PostgreSQL 行级安全策略按数据库角色限制可见行和可写内容。运行 [PostgreSQL 行级安全与商家订单](../../labs/postgresql-rls-store-orders/README.md)，核对两个独立登录角色的无过滤查询、无过滤更新和跨商家拒绝。[PostgreSQL 行级安全](https://www.postgresql.org/docs/19/ddl-rowsecurity.html)

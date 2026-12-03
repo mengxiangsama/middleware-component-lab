@@ -400,6 +400,8 @@ gRPC 流消费端需要按本地处理能力安排接收时，运行 [Java gRPC 
 
 应用层在写入发货前要同时检查仓库和员工权限时，运行 [Spring Security 方法授权](../labs/spring-security-warehouse-method/README.md)，通过 Spring 代理验证可以操作和被拒绝的场景。
 
+Python 发货写入用 Psycopg 批量发送时，运行 [Psycopg 3 Pipeline](../labs/psycopg-pipeline-shipment-batches/README.md)，通过独立连接核对失败批次回滚和同步后的写入。
+
 数据库层按商家限制订单读写时，运行 [PostgreSQL RLS](../labs/postgresql-rls-store-orders/README.md)，以两个普通角色复读订单，核对漏写查询条件时的实际范围。
 
 发货看板只需临时读取 PostgreSQL 时，运行 [OpenBao + PostgreSQL 短期凭据](../labs/openbao-postgres-credentials/README.md)，核对应用令牌、数据库角色和租约的分工，以及连接池切换要处理的旧连接。

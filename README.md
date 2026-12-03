@@ -85,6 +85,7 @@
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
 | 发货报表视图改定义时怎样只重跑这一份 SQL | [Flyway 可重复迁移](labs/flyway-repeatable-report-view/README.md)，运行 `./mvnw -B -ntp -f labs/flyway-repeatable-report-view/pom.xml clean test` 核对校验和和报表结果。 |
 | 新版应用如何在启动时升级旧订单表 | [Spring Boot + Flyway](labs/flyway/README.md)，验证自动迁移、重启和脚本校验失败时的启动行为。 |
+| Python 批量写 PostgreSQL 时怎样验证失败批次回滚及同步后恢复 | [Psycopg 3 Pipeline](labs/psycopg-pipeline-shipment-batches/README.md)，按教程执行 `./run.sh`，核对重复键、跳过语句和实际提交结果。 |
 | SQLite 迁移新增列后回填失败，怎样核对回滚和重跑 | [Goose + SQLite](labs/goose-shipment-migration/README.md)，准备官方 Goose 后按教程运行脚本，核对失败和修正后的表结构与历史。 |
 | 共用数据库迁移时怎样只给演示环境写样例运单 | [Liquibase `@demo` 上下文 + H2](labs/liquibase-demo-context/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/liquibase-demo-context/pom.xml clean test`，核对建表、样例行和迁移记录。 |
 | 发版失败时怎样撤销新列并保留旧订单 | [Liquibase + H2 按标签回退](labs/liquibase-rollback/README.md)，运行 `./mvnw -B -f labs/liquibase-rollback/pom.xml clean verify` 检查列结构、订单数据和迁移记录。 |

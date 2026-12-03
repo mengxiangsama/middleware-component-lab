@@ -132,6 +132,7 @@
 | [MySQL JSON_TABLE](database-connectivity.md#mysql-json_table) | JSON 数组转 SQL 行、字段存在检查及金额转换。**联调实测** · [拆分并汇总物流费用](../../labs/mysql-json-table-shipment-fees/README.md)。 |
 | [MySQL InnoDB](database-connectivity.md#mysql-innodb) | 行级锁、事务、复合索引和唯一键补写。**联调实测** · [搭配 JDBC 领取发货任务](../../labs/mysql-skip-locked/README.md) · [发货流水索引](../../labs/mysql-shipment-index/README.md) · [运费补写、审计与关联签收单](../../labs/mysql-callback-upsert/README.md)。 |
 | [Apache Cassandra](database-connectivity.md#apache-cassandra) | 按分区查询、复制一致性与条件写入。**联调实测** · [两人同时预占最后一件库存](../../labs/cassandra-single-unit-lwt/README.md)。 |
+| [Psycopg 3](database-connectivity.md#psycopg-3) | Python PostgreSQL 客户端、Pipeline 批次及同步边界。**联调实测** · [发货写入失败按组回滚并恢复](../../labs/psycopg-pipeline-shipment-batches/README.md)。 |
 | [PostgreSQL](database-connectivity.md#postgresql) | 事务通知、独立监听连接与待办补扫。**联调实测** · [搭配 JDBC 唤醒发货工作者](../../labs/postgres-listen-notify/README.md) · [在数据库按商家限制订单读写](../../labs/postgresql-rls-store-orders/README.md)。 |
 
 ## 数据同步与处理
