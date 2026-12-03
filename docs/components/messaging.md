@@ -245,6 +245,10 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 运行 [Core NATS + Go 库存查询](../../labs/nats-core-request-reply/README.md)，核对队列组实际投递、退出订阅后的接手、无订阅和有订阅但无应答。需要保存消息、在恢复后继续消费时，可使用 [NATS JetStream](#nats-jetstream)。
 
+### 用 NKeys 验证库存 Worker 的连接身份
+
+将用户 NKey 公钥加入 NATS Broker 配置，Go Worker 连接时通过 SDK 签署质询。运行 [NATS NKeys + Go](../../labs/nats-nkey-stock-auth/README.md)，核对库存消息发布、无凭据和密钥不匹配时的连接结果。 [NATS NKey 认证](https://docs.nats.io/learn/security/authentication-basics#other-ways-a-user-entry-can-authenticate)
+
 ## NATS JetStream
 
 在线库存查询可用 [Core NATS 的请求应答](#core-nats)。需要保存订单事件或跟踪消费进度时，可用 JetStream 的 Stream 和 Consumer。

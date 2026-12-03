@@ -14,6 +14,7 @@
 | 订单落库后怎样可靠地向其他服务发布消息 | [RocketMQ 事务消息实验](#run-locally)，启动 Broker 和示例应用，用 HTTP 请求观察提交、回滚、事务回查和消费去重。 |
 | 订单付款截止后怎样触发一次检查 | [RocketMQ 延时与定时消息](docs/components/messaging.md#订单定时消息)，用 Broker 和 Java 客户端对照计划投递、实际存储与消费时间。 |
 | 订单库和库存库怎样一起提交或回滚 | [Apache Seata AT + PostgreSQL](labs/seata-at-jdbc/README.md)，准备 JDK 25 和 Seata Server 后运行 `./mvnw -B -ntp -f labs/seata-at-jdbc/pom.xml -Dservice.default.grouplist=127.0.0.1:38091 clean verify`，核对订单、库存与回滚日志。 |
+| NATS 怎样验证发布库存事件的 Worker 身份 | [NATS NKeys + Go](labs/nats-nkey-stock-auth/README.md)，运行 `go -C labs/nats-nkey-stock-auth test -count=1 -v`，核对真实签名认证、库存消息和缺少凭据时的拒绝。 |
 | 结算查询库存时怎样区分无订阅者和应答超时 | [Core NATS + Go](labs/nats-core-request-reply/README.md)，核对两实例分发、取消订阅和沉默订阅。 |
 | 发布确认丢失后怎样安全重发同一条发货事件 | [NATS JetStream + Go 发布去重](labs/nats-jetstream-publish-dedup/README.md)，准备 NATS Server 后运行 `sh labs/nats-jetstream-publish-dedup/verify.sh` 核对窗口内外的序号和存储。 |
 | 发货消息延迟重试时怎样让下一笔订单先处理 | [NSQ + Go 延迟重投](labs/nsq-shipment-requeue/README.md)，准备 nsqd 后运行 Go 测试，核对 REQ、FIN 和队列状态。 |

@@ -54,6 +54,8 @@ Pulsar 消费者需要隔离反复失败的事件时，运行 [Pulsar Shared 重
 
 需要给已在线仓库页面发送不同主题通知时，运行 [ZeroMQ + JeroMQ](../labs/zeromq-warehouse-subscription/README.md)，核对收到订阅前缀后才发布、各仓接收到各自消息。
 
+库存 Worker 连接 NATS 前需要验证身份时，运行 [NATS NKeys + Go](../labs/nats-nkey-stock-auth/README.md)，核对握手、库存消息及连接拒绝。
+
 结算需要马上获得库存查询结果时，运行 [Core NATS + Go](../labs/nats-core-request-reply/README.md)，核对单请求分配给哪个在线实例，以及无订阅者和应答超时的差别。
 
 Kafka 发货消费者需要隔离重试耗尽的订单时，运行 [Spring Kafka 死信实验](../labs/spring-kafka-shipment-dlt/README.md)，核对失败订单的记录、原位点及同分区下一条消息。
