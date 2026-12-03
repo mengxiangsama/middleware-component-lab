@@ -1255,3 +1255,9 @@ Micronaut 按承运商绑定配置及创建客户端
 已有 Python 启动配置和 Go 热加载，缺少 Java 框架把同一前缀下多个业务配置生成独立命名客户端的用法。选不同承运商的费用配置。
 
 JDK 25 与 Micronaut 5.2.27 实际编译生成 Bean 定义和启动 ApplicationContext。2 公斤 express 报价 1310 分，economy 使用默认费率报价 600 分。未知 Bean 以及缺少起步价的配置组均被发现，完整组仍可报价。独立两项通过，生成代码与专用依赖已清。 [运行教程](../labs/micronaut-carrier-quote-config/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3bdd9285208303ff36720d2557c28e1f162d7e4c)
+
+Delta Lake 与 PyArrow 重放发货增量批次
+
+已有 Iceberg 结账快照和 DuckDB Parquet，缺少用轻量 Python/Arrow 批次合并 Delta Lake 并验证重复批次、晚到旧版本和实际事务日志的例子。
+
+Python 3.13.7、deltalake 1.7.0 与 PyArrow 26.0.1 对实际 Parquet 和 Delta 日志验证。首次 MERGE 更新 1 插入 1，3 条费用共 4799 分，提交至版本 1。重放和较旧版本均 0 更新/插入并停在版本 1。独立复跑通过，临时表数据、pip 临时目录和 venv 已清。 [运行教程](../labs/delta-rs-shipment-merge/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/813e1319f851ca707a64ce6b943ff3efb3260670)
