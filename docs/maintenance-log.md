@@ -1507,3 +1507,9 @@ Telegraf + StatsD 按仓区采集发货计数
 已有 Prometheus 直接抓取和日志管道，缺少仓库 Worker 已发 StatsD 指标时如何按标签采集的例子。用 Telegraf、UDP 和 Influx 行协议验证。
 
 Telegraf 1.40.4 与 Python 3.13.7 回环联调。第一批输出东仓 3、西仓 1，下一批东仓加 2 后文件输出东仓 5、西仓仍为 1。干净目录连续复跑三次通过，实际 CLI、官方归档与临时指标已清。 [运行教程](../labs/telegraf-statsd-warehouse-counts/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1dfee6cc86eeb2ecefefcb803c1d5c547c9f7fcb)
+
+Polars 多对一关联校验防止运费重复
+
+已有 Polars 时间区间与懒执行，缺少财务对账关联档案时防止重复记录放大金额的对照。用 Polars 复合键、左连接和基数校验验证。
+
+Python 3.13.7 和 Polars 2.2.0 实跑两项。合法档案保留四行合计 4509 分，缺档案的 700 分仍入对账；重复档案在无约束时变六行 7808 分，开启 m:1 后明确拒绝。独立检出复跑通过，隔离环境已清。 [运行教程](../labs/polars-shipment-join-cardinality/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/661109830481dac84a8d18622c5cef8a6b6d9a29)
