@@ -110,6 +110,7 @@
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
 | 取消 Python 导出请求后，后台线程还占名额吗 | [AnyIO 线程配额](labs/anyio-export-thread-limit/README.md)，核对两种取消方式与实际文件。 |
 | Python 库存 Worker 怎样用同一份锁文件部署和测试 | [uv + HTTPX + pytest](labs/uv-warehouse-dependency-groups/README.md)，用 Python 3.13 运行 `python3 -B labs/uv-warehouse-dependency-groups/verify.py`，核对运行依赖与过期锁检查。 |
+| 离线部署怎样只安装已批准的仓库规则包 | [pip 分发包摘要](labs/pip-wheel-hash-warehouse-rules/README.md)，拒绝同名同版本但字节不同的包。 |
 | Java 构建怎样在编译前发现同一个依赖要求两个版本 | [Maven Enforcer 依赖收敛](labs/maven-enforcer-dependency-convergence/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/maven-enforcer-dependency-convergence/pom.xml validate`，按教程对照两条冲突路径。 |
 | Go 库存 Worker 结束后怎样查还有 goroutine 留在等待 | [goleak + Go Context](labs/goleak-stock-worker-shutdown/README.md)，运行 `go -C labs/goleak-stock-worker-shutdown test -count=1 -v`，核对取消前后的 Worker 栈和退出信号。 |
 | 怎样自动查出库存预占、取消和发货组合造成的数量错误 | [Hypothesis + unittest](labs/hypothesis-stock-state-machine/README.md)，用 Python 运行状态机测试，核对重复操作与缩短后的失败序列。 |

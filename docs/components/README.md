@@ -285,6 +285,7 @@
 | [Helm](delivery-tools.md#helm) | Chart 渲染、values、安装、升级与回滚。**可运行** · [用 Schema 校验环境覆盖参数](delivery-tools.md#用-schema-校验环境覆盖参数)。 |
 | [CUE](delivery-tools.md#cue) | 声明式数据约束、跨字段检查和配置计算。**实测** · [发布前校验应用数据库连接预算](../../labs/cue-database-budget/README.md)。 |
 | [uv](delivery-tools.md#uv) | Python 项目依赖组、锁文件检查和环境同步。**本机实测** · [区分库存 Worker 的运行和测试依赖](../../labs/uv-warehouse-dependency-groups/README.md)。 |
+| [pip 摘要校验](delivery-tools.md#pip-摘要校验) | 锁定 wheel 文件、离线安装与摘要拒绝。**本机实测** · [仓库规则包只装批准构建](../../labs/pip-wheel-hash-warehouse-rules/README.md)。 |
 | [Maven Enforcer](delivery-tools.md#maven-enforcer) | Maven 阶段校验和依赖图版本收敛。**实测** · [发现直接依赖与 Commons Text 的版本冲突](../../labs/maven-enforcer-dependency-convergence/README.md)。 |
 | [jq](delivery-tools.md#jq) | 可执行的 JSON 校验和 CI 退出码。**本机实测** · [防止空实例门禁误放行](../../labs/jq-warehouse-rollout-gate/README.md)。 |
 | [Git bisect](delivery-tools.md#git-bisect) | 提交二分与自动测试回归。**本机实测** · [找出优惠券满额回归](../../labs/git-bisect-coupon-boundary/README.md)。 |
