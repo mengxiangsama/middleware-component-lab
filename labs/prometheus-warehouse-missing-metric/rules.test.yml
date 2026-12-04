@@ -1,0 +1,47 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'warehouse_expected_worker{warehouse="hz",worker="a"}'
+        values: '1 1 1 1 1 1 1'
+      - series: 'warehouse_expected_worker{warehouse="hz",worker="b"}'
+        values: '1 1 1 1 1 1 1'
+      - series: 'warehouse_pending_orders{warehouse="hz",worker="a"}'
+        values: '0 0 stale _ _ 0 0'
+      - series: 'warehouse_pending_orders{warehouse="hz",worker="b"}'
+        values: '5 5 5 5 5 5 5'
+    promql_expr_test:
+      - expr: warehouse_worker:pending_metric_missing
+        eval_time: 1m
+        exp_samples: []
+      - expr: warehouse_worker:pending_metric_missing
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse_worker:pending_metric_missing{warehouse="hz",worker="a"}'
+            value: 1
+      - expr: 'ALERTS{alertname="WarehousePendingMetricMissing",alertstate="pending"}'
+        eval_time: 3m
+        exp_samples:
+          - labels: 'ALERTS{alertname="WarehousePendingMetricMissing",alertstate="pending",severity="ticket",warehouse="hz",worker="a"}'
+            value: 1
+      - expr: warehouse_worker:pending_metric_missing
+        eval_time: 5m
+        exp_samples: []
+    alert_rule_test:
+      - alertname: WarehousePendingMetricMissing
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: WarehousePendingMetricMissing
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels:
+              warehouse: hz
+              worker: a
+              severity: ticket
+            exp_annotations:
+              summary: '订单积压指标缺失：hz/a'
+      - alertname: WarehousePendingMetricMissing
+        eval_time: 5m
+        exp_alerts: []

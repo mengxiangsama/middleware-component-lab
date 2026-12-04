@@ -1,0 +1,13 @@
+groups:
+  - name: warehouse-pending-observability
+    interval: 1m
+    rules:
+      - record: warehouse_worker:pending_metric_missing
+        expr: (warehouse_expected_worker == 1) unless on(warehouse, worker) warehouse_pending_orders
+      - alert: WarehousePendingMetricMissing
+        expr: warehouse_worker:pending_metric_missing == 1
+        for: 2m
+        labels:
+          severity: ticket
+        annotations:
+          summary: '订单积压指标缺失：{{ $labels.warehouse }}/{{ $labels.worker }}'
