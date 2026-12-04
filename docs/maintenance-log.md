@@ -1677,3 +1677,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。以 `java labs/jdk-atomic-warehouse-counts/DrainWarehouseCounter.java` 复跑 5 次及干净检出复检。独立 get/set 只能得到 5/7，原子边界前后分别 7+0 和 5+2。四个生产者累计准确 100000，最终余额为 0。没有验证跨 JVM 或传输落库。
 
 **清理**　测试执行器退出，验证检出已清；无 JAR、容器、镜像或新依赖。 [运行教程](../labs/jdk-atomic-warehouse-counts/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d25a35433a1a01631b4ff9d2f5f737afe4193937)
+
+## 2026-12-04 · jq 发布门禁校验完整实例集合
+
+**选题理由**　已有模板 Schema 检查和探针配置，缺少下游门禁在快照缺失／为空时仍错误通过的 jq 对照。
+
+**实测**　Debian 13 x86_64、jq 1.7。以 `sh labs/jq-warehouse-rollout-gate/verify.sh` 五次运行及干净检出复验。有效双仓乱序放行，空集合会骗过朴素 all() 对照而被严格门禁拒绝；缺仓、旧版、重复、布尔类型错误、空输入、多份输入和 malformed JSON 均阻断。未连真实集群。
+
+**清理**　验证目录已删除，无测试镜像、容器、JAR 或新下载依赖。 [运行教程](../labs/jq-warehouse-rollout-gate/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/58510452cdf1d690f0692e56df83c96a42b025e9)
