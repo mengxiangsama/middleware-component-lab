@@ -314,6 +314,7 @@
 | 多个发货 Worker 怎样共同写入和轮转同一份日志 | [Python 日志队列](labs/python-logging-worker-rotation/README.md)，核对归档、正常停机与请求号。 |
 | 仓库导出失败时怎样区分读数据和发布文件失败 | [JDK Flight Recorder 自定义事件](labs/jfr-shipment-export-phases/README.md)，核对阶段、结果和真正写出的文件。 |
 | Java 发货确认变慢时怎样找出正在等待的锁 | [JDK Flight Recorder 锁竞争](labs/jfr-shipment-lock/README.md)，用 JDK 21 运行示例并打印 `jdk.JavaMonitorEnter`，核对线程、调用栈和等待时长。 |
+| Java 21 虚拟线程怎样核对持锁阻塞占用载体线程 | [JFR 虚拟线程固定诊断](labs/jfr-virtual-shipment-pinning/README.md)，用实际事件与调用栈定位。 |
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
 | 发货日志怎样筛选字段并区分坏记录 | [Vector + HTTP 日志接收端](labs/vector-log-routing/README.md)，运行 `python3 labs/vector-log-routing/verify.py --vector /absolute/path/to/vector` 核对转发内容与拒绝原因。 |
 | 发货日志怎样用 Alloy 采集并带上稳定标签 | [Grafana Alloy + Loki 写入](labs/grafana-alloy-shipment-logs/README.md)，准备 Alloy 后运行 Go 集成测试，解码真实写入请求并核对正文。 |
