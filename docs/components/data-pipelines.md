@@ -195,6 +195,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货 CSV 可以经 Go 流式写成 `.csv.zst`，接收方再边解压边解析，核对发送端提供的记录数和原始字节摘要。运行 [Zstandard + Go 仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md)，观察文件大小、带换行字段的记录数，以及截断或清单不符时的错误。 [klauspost/compress Zstandard](https://pkg.go.dev/github.com/klauspost/compress@v1.20.5/zstd)
 
+每条事件独立发送时可试共享字典，记得把字典下发的大小和旧版本保留算进去。[库存事件字典](../../labs/zstd-stock-event-dictionary/README.md)对照普通压缩、正确字典和不匹配的字典。
+
 ## openpyxl
 
 第三方 XLSX 的运单号应核对实际单元格类型，而不是只看格式。运行 [openpyxl 文本运单号导入](../../labs/openpyxl-shipment-text-ids/README.md)，对照前导零、相邻长 ID 以及数字格式无法恢复原值的例子。
