@@ -54,6 +54,10 @@ Python 库存 Worker 可用同一份 `uv.lock` 固定开发和部署环境的依
 
 Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建时检查同一坐标是否沿不同依赖路径使用不同版本。运行 [Maven Enforcer 依赖收敛](../../labs/maven-enforcer-dependency-convergence/README.md)，对照版本一致时通过，以及直接和传递依赖版本冲突时的完整路径。[依赖收敛规则](https://maven.apache.org/enforcer/enforcer-rules/dependencyConvergence.html)
 
+## jq
+
+发布门禁不只检查所有返回项，还要确认所有预期项确实返回。运行 [jq 仓库发布门禁](../../labs/jq-warehouse-rollout-gate/README.md)，对照空集合、版本和实例重复对退出码的影响。
+
 ## Kustomize
 
 - **适用场景**。预发与生产的大部分 Kubernetes 清单相同，只需分别管理副本数、镜像标签或命名空间。把共享资源放在 base，把环境差异放在 overlay。

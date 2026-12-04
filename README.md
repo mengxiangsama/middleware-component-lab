@@ -107,6 +107,7 @@
 | Go 库存 Worker 结束后怎样查还有 goroutine 留在等待 | [goleak + Go Context](labs/goleak-stock-worker-shutdown/README.md)，运行 `go -C labs/goleak-stock-worker-shutdown test -count=1 -v`，核对取消前后的 Worker 栈和退出信号。 |
 | 怎样自动查出库存预占、取消和发货组合造成的数量错误 | [Hypothesis + unittest](labs/hypothesis-stock-state-machine/README.md)，用 Python 运行状态机测试，核对重复操作与缩短后的失败序列。 |
 | 发布前怎样发现 Kubernetes Service 的 selector 找不到工作负载 | [Conftest + Rego](labs/conftest-service-deployment-selector/README.md)，用官方 CLI 跑验证，核对清单标签和命名空间。 |
+| 发布验证怎样防止空实例列表误通过 | [jq 仓库发布门禁](labs/jq-warehouse-rollout-gate/README.md)，核对实例、版本和命令退出码。 |
 | 预发和生产怎样共用发布清单并拦截错误字段 | [Kustomize + kubeconform](labs/kustomize-overlays/README.md)，对照环境差异，并用 Kubernetes Schema 校验渲染结果。 |
 | 发货报表视图改定义时怎样只重跑这一份 SQL | [Flyway 可重复迁移](labs/flyway-repeatable-report-view/README.md)，运行 `./mvnw -B -ntp -f labs/flyway-repeatable-report-view/pom.xml clean test` 核对校验和和报表结果。 |
 | 新版应用如何在启动时升级旧订单表 | [Spring Boot + Flyway](labs/flyway/README.md)，验证自动迁移、重启和脚本校验失败时的启动行为。 |
