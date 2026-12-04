@@ -1909,3 +1909,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `java labs/jfr-virtual-shipment-pinning/Verify.java` 三次及干净检出复跑。实际 JFR 记录显示持 monitor 的虚拟线程产生一次 VirtualThreadPinned 且堆栈指向 monitorHeld；ReentrantLock 和未持锁的两条测试线程无该事件。实际虚拟线程加模拟等待，未测试吞吐、生产 I/O 或 JDK 24。
 
 **清理**　独立录制文件与暂存检出已清，未生成 class、JAR、镜像或容器，未修改共享缓存。 [运行教程](../labs/jfr-virtual-shipment-pinning/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e631375557a797c92d549fdb27eeb726b1faa024)
+
+## 2026-12-04 · Node.js DNS 库存服务地址 TTL
+
+**选题理由**　已有 CoreDNS 服务端条件转发，缺少应用端实际读取 A 记录 TTL、及时放弃旧地址并区分临时解析失败的对照。
+
+**实测**　Debian 13 x86_64、Node.js 24.22.3、CPython 3.12.16、dnslib 0.9.26 官方源码。执行 `python3 -B labs/node-dns-stock-ttl/verify.py` 三次及干净检出复跑。30/10 秒按最短到期，TTL 0 下一次仍查，SERVFAIL 后恢复，NXDOMAIN 单独辨别；权威夹具查询总数 3/2/1。真实回环 UDP，推进的是应用测试时钟，不验证生产解析和系统缓存。
+
+**清理**　DNS 监听和 Node 子进程都结束，独立源码和暂存检出已清；无 JAR、镜像、容器或系统 DNS 配置更改。 [运行教程](../labs/node-dns-stock-ttl/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7137381e7d8991c4d5d7ac7131211044015de420)
