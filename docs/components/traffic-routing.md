@@ -10,6 +10,8 @@ NGINX 可按路径代理 HTTP 服务。通过 `location` 选择请求，再用 `
 
 WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下线一个后端时，先将它标记为 `down`，校验配置后平滑重载。运行 [NGINX + Netty WebSocket](../../labs/nginx-netty-websocket/README.md)，核对握手响应、新连接路由和旧连接的回显。[WebSocket 代理](https://nginx.org/en/docs/http/websocket.html)
 
+同一 SKU 的价格可能同时出现在单商品响应和批次推荐中。运行 [NGINX 推荐价快照缓存键](../../labs/nginx-recommendation-cache-generation/README.md)，核对旧请求晚到不覆盖新版本；版本由应用提供，缓存锁本身不保证数据最新。
+
 商品目录等公开 GET 路由可用 `proxy_cache_lock` 减少同一缓存键同时回源；不能直接用于用户专属响应。[NGINX 缓存锁](../../labs/nginx-product-cache-lock/README.md)以两种配置对照真实上游调用。
 
 ## OpenSSL
