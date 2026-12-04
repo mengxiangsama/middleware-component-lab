@@ -1989,3 +1989,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Jackson Databind/Core 3.3.0、Annotations 2.23。运行 `sh labs/jackson-shipment-alias-conflict/verify.sh`。仅用别名时两个顺序分别保留最后出现的 ID；解析前置校验被两种冲突顺序触发。正常 3、拒绝 8，字符串 `000123-1` 从输入到标准输出保持一致。未接真实消息队列、业务数据库或承运商。
 
 **清理**　独立下载目录和本轮 3 个依赖 JAR 已由脚本退出钩子移除，隔离目录测试确认无残留。无共享 Maven 缓存、容器或镜像变更。 [运行教程](../labs/jackson-shipment-alias-conflict/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/614ed82b42b489dfcb16c1a62b6d29a0d83e5283)
+
+## 2026-12-04 · pandas 发货明细关联校验（傍晚追加）
+
+**选题理由**　已有 XLSX 文本 ID 和 pandas 用户批次统计，缺少跨承运商同号、重复订单头和空键误匹配的发货对账例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、pandas 2.2.3。运行 `python3 -B labs/pandas-shipment-join-guard/verify.py`。正常合并 3 行 4 件；未经校验的重复头扩大成 5 行 7 件；多对一校验拒绝重复，同时独立拒绝缺头、空键和空白键。真实 pandas 解析内存 CSV，未连接业务库或平台。
+
+**清理**　CSV 在内存，无生成数据文件、JAR、容器或镜像；未安装依赖、未改共享缓存。 [运行教程](../labs/pandas-shipment-join-guard/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dc0360dfd8f711abf7fd8bae8c582b8a0e18403a)
