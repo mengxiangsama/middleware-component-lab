@@ -2061,3 +2061,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、MyBatis 3.5.19、H2 2.3.232。运行 `sh labs/mybatis-shipment-generated-keys/verify.sh`。真实 JDBC 回填两个主键，独立连接核对 3 条明细；第三张第二行约束失败，整单回滚且对象仍有分配过的 ID。BATCH 头对象直到 flush 才分别回填，仍未提交；最终关联正确。未验证 MySQL、ProxySQL 或其他驱动批处理行为。
 
 **清理**　内存库和连接关闭；两个 JAR 由脚本精准清理，无容器、镜像或共享 Maven 缓存变化。 [运行教程](../labs/mybatis-shipment-generated-keys/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ed8285cee5d83efe9fcfa351ebeaa93d2a62539f)
+
+## 2026-12-04 · Apache POI SAX 稀疏列发货导入（傍晚追加）
+
+**选题理由**　已有 POI 流式导出及 Python XLSX 日期与 ID 教程，缺少 Java 事件式读取稀疏行时按坐标避免错列的实测。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0。运行 `sh labs/poi-sax-shipment-sparse/verify.sh`。初稿按旧 API 用 XSSFComment 无法编译，改为 6.0.0 的 Comment 后通过。真实测试文件的稀疏行只回调 A3、C3，B3 缺失；零件数和缺件数分别定位 C4、C5。读取正确行 `000123-1 / SKU-A / 2`；不测试公式、大表或生产接入。
+
+**清理**　测试 XLSX 和独立下载的依赖 JAR 已由脚本清理；编译失败尝试也清理，验证临时目录无残留。无容器、镜像或共享 Maven 缓存变化。 [运行教程](../labs/poi-sax-shipment-sparse/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/06ef182b71792953e2a3a18063c3f651b377884e)
