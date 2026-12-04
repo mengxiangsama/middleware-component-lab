@@ -2093,3 +2093,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16。运行 `python3 -B labs/python-gzip-report-completeness/verify.py`。尾部截断但首行可读，完整读失败且旧报表未变；第一段单独合法但只有 1000 行，由预期 1001 行拒绝；完整两段发布 1001 行，末件数为 3。真实本地 gzip 与同目录替换；未测网络、并发和断电持久性。
 
 **清理**　每次尝试的暂存文件及测试输入、输出均从独立临时目录移除。无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/python-gzip-report-completeness/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2c8c396865dc026d4be77cec28578d1899156443)
+
+## 2026-12-04 · RocketMQ SQL92 东仓优先任务（傍晚追加）
+
+**选题理由**　RocketMQ 组件目录已列 SQL92 为待补；已有 Tag 过滤但没有两个业务属性组合和缺值语义的真实对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、CPython 3.12.16、Apache RocketMQ 5.5.1 已验官方 SHA-512。执行 `python3 -B labs/rocketmq-sql92-warehouse-priority/verify.py /path/to/rocketmq-all-5.5.1-bin-release`。真实自建 NameServer 和 Broker，组一收 5 条；另一组仅收优先级 7 和 10 的东仓两条，西仓、低优先级和缺值均不匹配。仅 Remoting 客户端，不验证阿里云、gRPC、真实调度或消费幂等。
+
+**清理**　自建服务均由脚本关停，实际临时数据和日志删除；发行包和依赖只放隔离目录以便复跑，无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/rocketmq-sql92-warehouse-priority/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dfa73ef2ef95eef5a99885cfa54f911ff7b9ae4c)
