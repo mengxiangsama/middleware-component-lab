@@ -199,6 +199,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 日报任务用仓库的 IANA 时区把当地当天和次日零点分别转换成 UTC 查询边界；数据库保留 UTC 事件时间并按左闭右开范围过滤。这样即使自然日因夏令时只有 23 小时或有 25 小时，运单也不会因固定 24 小时窗口漏算或跨日。运行 [Python zoneinfo + SQLite 发货日报](../../labs/zoneinfo-shipment-day/README.md) 对照上海月界、洛杉矶短日与长日。
 
+## pandas
+
+按日计算新用户消费时，先固定注册批次人口，再在完整观察窗口计算分日金额和累计 LTV。运行 [pandas 首日消费与累计 LTV](../../labs/pandas-cohort-day-window/README.md)，对照首日 9 分与累计 207 分的不同含义。
+
 ## Polars
 
 运费明细分在多个 CSV 时，可用 Polars `scan_csv` 先构建懒执行查询，筛选已发货状态，在北京时间取周一日期后按周和仓库汇总分币。运行 [Polars 发货周报](../../labs/polars-shipment-weekly/README.md)，核对日期右边界、四组仓库结果和优化计划里的列裁剪、筛选下推。[Polars LazyFrame 优化](https://docs.pola.rs/user-guide/lazy/optimizations/)
