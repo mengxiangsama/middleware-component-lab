@@ -115,6 +115,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 物流查询接口可以用 TypeSpec 声明路径、参数和响应模型，再由 OpenAPI emitter 生成契约给服务端、客户端和文档使用。运行 [TypeSpec + OpenAPI 运单契约](../../labs/typespec-shipment-openapi/README.md)，核对必填运单号、可选查询与轨迹字段，以及 200 和 404 对应的 JSON Schema。[TypeSpec OpenAPI emitter](https://typespec.io/docs/emitters/openapi3/openapi/)
 
+## Node.js Worker Threads
+
+当下载服务要解析并核对仓库清单时，可将字节交给 Worker 处理。使用独占缓冲区可移交所有权；主线程还要用原字节时可复制。运行 [Worker Threads 发货清单字节移交](../../labs/node-worker-shipment-bytes/README.md) 核对发送端视图、Worker 校验结果与错误回传。
+
 ## RxJava
 
 仓库导出任务可以通过 `Flowable` 向多个页面发送进度快照。页面适配层有能力刷新时再请求下一条，`onBackpressureLatest()` 为各订阅保留最新的待交付值。运行 [RxJava 导出进度](../../labs/rxjava-latest-export-progress/README.md)，核对快慢订阅、最后一条和取消。 [Flowable API](https://github.com/ReactiveX/RxJava/blob/v3.1.12/src/main/java/io/reactivex/rxjava3/core/Flowable.java#L12820-L12856)

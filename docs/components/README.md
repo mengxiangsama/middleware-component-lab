@@ -50,6 +50,7 @@
 | [Aeron](network-programming.md#aeron) | 低延迟 UDP 与 IPC 消息传输，发布端可根据返回码响应背压。**本机实测** · [暂停与恢复发货信号消费](../../labs/aeron-ipc-back-pressure/README.md)。 |
 | [Undertow](network-programming.md#undertow) | HTTP handler、I/O 线程与阻塞任务调度。**联调实测** · [把慢报表交给 XNIO Worker](../../labs/undertow-report-dispatch/README.md)。 |
 | [Helidon SE](network-programming.md#helidon-se) | Java HTTP 服务、路由和虚拟线程处理。**联调实测** · [核对发货状态和承运商请求的虚拟线程](../../labs/helidon-virtual-shipment-requests/README.md)。 |
+| [Node.js Worker Threads](network-programming.md#nodejs-worker-threads) | CPU 任务与跨线程数据移交。**本机实测** · [移交发货清单字节并核对结果](../../labs/node-worker-shipment-bytes/README.md)。 |
 | [RxJava](network-programming.md#rxjava) | Java 响应式流、按需请求和背压策略。**本机实测** · [慢订阅者只接收最新待显示的导出进度](../../labs/rxjava-latest-export-progress/README.md)。 |
 | [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md)。 |
 | [Eclipse Jetty](network-programming.md#eclipse-jetty) | Java HTTP 服务器、Servlet 及 multipart 上传。**联调实测** · [接收发货 CSV 和仓区并限制大小](../../labs/jetty-shipment-multipart/README.md)。 |
