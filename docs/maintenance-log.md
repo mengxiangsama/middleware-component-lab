@@ -1981,3 +1981,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java labs/jdk-phaser-inventory-report/Verify.java`。门闩放行前分片未到齐，汇总未发布；3 个正常分片合计 9，单分片失败时不发布部分汇总，空批按约定为 0。实测同 JVM 调度，不验证跨进程或持久发布。
 
 **清理**　Java 源文件模式运行，进程退出，测试目录没有生成 class/JAR；无容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-phaser-inventory-report/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e71dd60de542886222bb6b83e7f0d20cc1dc70d)
+
+## 2026-12-04 · Jackson 3 发货 ID 别名冲突（傍晚追加）
+
+**选题理由**　已有 Java 事件类型分派和 Python 字段迁移，缺少同一 Java mapper 下双写字段按输入顺序覆盖的实测对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Jackson Databind/Core 3.3.0、Annotations 2.23。运行 `sh labs/jackson-shipment-alias-conflict/verify.sh`。仅用别名时两个顺序分别保留最后出现的 ID；解析前置校验被两种冲突顺序触发。正常 3、拒绝 8，字符串 `000123-1` 从输入到标准输出保持一致。未接真实消息队列、业务数据库或承运商。
+
+**清理**　独立下载目录和本轮 3 个依赖 JAR 已由脚本退出钩子移除，隔离目录测试确认无残留。无共享 Maven 缓存、容器或镜像变更。 [运行教程](../labs/jackson-shipment-alias-conflict/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/614ed82b42b489dfcb16c1a62b6d29a0d83e5283)
