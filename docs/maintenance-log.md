@@ -1925,3 +1925,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Node.js 24.22.3。执行 `node --test labs/node-http2-warehouse-goaway/verify.mjs` 三次及干净检出复跑。旧流 1 未结束即收到 GOAWAY，新会话完成后旧流仍能完整读完。先试用 request 同步抛错判断排空不可靠，最终明确按 goaway 事件停发新流。真本机 HTTP/2 明文，未测生产代理、TLS 或写入重试。
 
 **清理**　两套回环监听及会话已关闭，暂存检出已清，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/node-http2-warehouse-goaway/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/51f6515ada43bb2e22464269d39aa1905944d41e)
+
+## 2026-12-04 · pip 验证离线规则包是已批准的构建
+
+**选题理由**　已有 uv 锁文件与容器签名工具，缺少 Python 同名同版本分发包实际字节不同、部署前用摘要拒绝的对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、pip 26.2.2。运行 `python3 -B labs/pip-wheel-hash-warehouse-rules/verify.py` 三次和干净检出复跑。只锁版本时真实安装后导入 HZ-B；若摘要固定为 HZ-A 则拒绝 HZ-B，对应目录无该模块；批准包安装后导入 HZ-A。完全离线，未验证签名及生产分发。
+
+**清理**　本轮生成的 wheel、目标包目录和暂存检出已删，禁止 pip 缓存且未改站点目录；无 JAR、镜像或容器。 [运行教程](../labs/pip-wheel-hash-warehouse-rules/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7ecd8fd5d306421c51215cdde8c4947b09b00b20)
