@@ -221,6 +221,7 @@
 | 发货 CSV 怎样压缩传输并在接收端核对记录 | [Zstandard + Go](labs/zstd-warehouse-csv-export/README.md)，运行 `go -C labs/zstd-warehouse-csv-export test -count=1 -v`，核对解压、记录数和内容摘要。 |
 | 单条库存事件怎样借用共享字典减少传输 | [Zstandard 字典](labs/zstd-stock-event-dictionary/README.md)，对照大小、恢复原文及错版本拒绝。 |
 | 导入发货 XLSX 时怎样保留前导零和长运单号 | [openpyxl 文本运单 ID](labs/openpyxl-shipment-text-ids/README.md)，核对类型、原值和错误单元格。 |
+| Java 长订单号怎样安全传给 Node.js | [JSON 原文与字符串 ID](labs/node-json-java-order-id/README.md)，核对相邻 ID 不被合并。 |
 | 大批发货明细怎样逐行写进 XLSX | [Apache POI SXSSF + Java](labs/apache-poi-shipment-export/README.md)，运行 `./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml clean test`，核对行窗口、临时文件和最终读回。 |
 | 日结发货汇总怎样按仓库拆成并行步骤 | [Spring Batch Partitioner + H2](labs/spring-batch-warehouse-partitions/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/spring-batch-warehouse-partitions/pom.xml clean test`，核对分仓输出和步骤元数据。 |
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
