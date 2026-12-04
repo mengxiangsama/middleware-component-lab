@@ -139,6 +139,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 HTTPX 的读取超时不会限制多个正常小分片的累计耗时。运行 [HTTPX 发货报表下载](../../labs/httpx-report-network-budget/README.md)，在回环 HTTP 流上对照单次静默与整体到期，并核对旧报表不被截断下载覆盖。
 
+## aiohttp
+
+连接池用尽时，查询可能还没到上游，已有响应也可能只读到头而没有读完正文。[aiohttp 运单查询追踪](../../labs/aiohttp-shipment-queue-telemetry/README.md)对照实际连接占用和源站调用。
+
 ## FastAPI 与 HTTPX
 
 Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的 `httpx.AsyncClient`，重复请求共用连接池，应用退出时统一关闭客户端。运行 [FastAPI + HTTPX 仓库查询](../../labs/fastapi-httpx-lifespan/README.md)，核对回环上游的实际 TCP 复用、错误响应和应用关闭后连接状态。[FastAPI Lifespan](https://fastapi.tiangolo.com/advanced/events/) · [HTTPX Clients](https://www.python-httpx.org/advanced/clients/)
