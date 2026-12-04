@@ -303,7 +303,7 @@
 | [Istio](traffic-routing.md#istio) | HTTP Header、版本 subset、权重和默认路由 |
 | [Apache Dubbo](traffic-routing.md#apache-dubbo) | Triple RPC、Tag Router、请求标签与 Provider 分组。**联调实测** · [搭配 Java 接口直连运费服务](../../labs/dubbo-triple-shipment-quote/README.md)。 |
 | [Envoy](traffic-routing.md#envoy) | HTTP 路由、Cluster 与请求加权。**联调实测** · [稳定版与灰度版的加权流量](../../labs/envoy-shipment-canary/README.md)。 |
-| [HAProxy](traffic-routing.md#haproxy) | HTTP 反向代理、规则与 stick table。**联调实测** · [报价接口按认证商户限流](../../labs/haproxy-merchant-rate/README.md)。 |
+| [HAProxy](traffic-routing.md#haproxy) | HTTP 反向代理、规则与 stick table。**联调实测** · [报价接口按认证商户限流](../../labs/haproxy-merchant-rate/README.md) · [库存只读备节点的健康切换](../../labs/haproxy-stock-read-failover/README.md)。 |
 | [Traefik](traffic-routing.md#traefik) | HTTP 路由、动态配置和转发中间件。**联调实测** · [发货与退货按路径分流](../../labs/traefik-shipment-route/README.md)。 |
 | [Spring Cloud Gateway](traffic-routing.md#spring-cloud-gateway) | 入口 Header 匹配、灰度路由与默认稳定路由。**联调实测** · [转发到灰度和稳定 HTTP 上游](../../labs/spring-cloud-gateway/README.md)。 |
 | [NGINX](traffic-routing.md#nginx) | HTTP 反向代理、按路径路由、WebSocket 升级和响应缓冲。**联调实测** · [代理 SSE 订单进度](../../labs/nginx-sse/README.md) · [重载后摘除 WebSocket 后端](../../labs/nginx-netty-websocket/README.md) · [合并公有商品缓存的并发回源](../../labs/nginx-product-cache-lock/README.md)。 |

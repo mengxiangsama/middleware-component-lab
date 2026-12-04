@@ -1,0 +1,21 @@
+global
+    nbthread 1
+    maxconn 32
+
+defaults
+    mode http
+    timeout connect 1s
+    timeout client 4s
+    timeout server 4s
+    timeout check 1s
+
+frontend stock_read
+    bind 127.0.0.1:__PROXY__
+    default_backend stock_nodes
+
+backend stock_nodes
+    option httpchk
+    http-check send meth GET uri /ready ver HTTP/1.1 hdr Host stock.test
+    http-check expect status 200
+    server normal 127.0.0.1:__PRIMARY__ check inter 100ms fall 2 rise 2
+    server standby 127.0.0.1:__STANDBY__ check inter 100ms fall 2 rise 2 backup
