@@ -2045,3 +2045,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、OpenJDK 21.0.13.1、Apache Kafka 4.4.0 官方发行包（SHA-512 校验通过）。运行 `python3 -B labs/kafka-warehouse-partition-pause/verify.py /path/to/kafka_2.13-4.4.0`。真 KRaft 和两分区，P0 的 0 模拟处理失败后暂停，P1 连续处理并提交到 2，P0 未提交。恢复后重读 0、1 并提交，重新创建同组客户端从 2 继续。固定分区，不模拟多机重平衡或库存库。
 
 **清理**　本轮 Broker 子进程和独立日志、KRaft 数据随临时目录清理；发行包只解至独立目录以支持复验，无容器、镜像或共享组件缓存变更。 [运行教程](../labs/kafka-warehouse-partition-pause/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c570d758ac6fd3d1b623264c3e7602150f920240)
+
+## 2026-12-04 · Lucene SmartCN 中文商品标题（傍晚追加）
+
+**选题理由**　已有商品索引刷新与英文同义词，缺少中文实际词项、查询端分词不一致和精确业务标识对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Lucene 10.6.0。运行 `sh labs/lucene-smartcn-catalog-title/verify.sh`。SmartCN 为「苹果」「手机」，标准分词为四个单字；真实内存索引只在分析一致时命中 `000123-1`，SKU 精确查询保留前导零和后缀。未测试生产词典、搜索集群或向量性能。
+
+**清理**　本轮测试内存索引随进程关闭，3 个依赖 JAR 下载至独立目录并清除；无容器、镜像或共享 Maven 缓存变更。 [运行教程](../labs/lucene-smartcn-catalog-title/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/332368db8c2169936b97b96516d2b93dc594b9a6)
