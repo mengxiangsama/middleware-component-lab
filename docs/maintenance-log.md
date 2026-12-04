@@ -2117,3 +2117,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、openpyxl 3.1.5。运行 `python3 -B labs/openpyxl-shipment-formula-cache/verify.py`。夹具预置旧缓存，真实读取时 D2 是缓存 10 或原公式；以 7×2 分的可信字面量重算 14，B3 输入公式和 D4 合计不符均拒，正常字面量通过。未运行 Excel/LibreOffice 或实际结算流程。
 
 **清理**　本轮两个合成 XLSX 与临时目录均移除，无 JAR、容器、镜像或共享缓存变化。 [运行教程](../labs/openpyxl-shipment-formula-cache/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01ab682879bb61534b98e192262370a322ae364c)
+
+## 2026-12-04 · 傍晚追加维护：最终验证和清理
+
+**核对**　以 `b5b6db340eb36c3f1420b8f46916bc5227104c62` 为基线，本时段新增 19 个各自实测的教程。重新检出，核对 19 个根 README 入口、对应组件页和可达的示例提交；独立抽测 SQLite 保存点、JDK Phaser 与 If-Match、pandas、OpenSSL、gzip、openpyxl 和 Caffeine，八项通过。
+
+**验证边界**　Apache Kafka、RocketMQ 以及 Artemis 是本机隔离运行；Valkey 与 SQLite、NGINX 与 HTTP 源站实际联调。未使用云厂商实例或生产数据。
+
+**清理实况**　已删除本次下载的 Kafka、RocketMQ、Artemis 与 promtool 发布包及解压文件（含依赖 JAR）、Valkey 和 NGINX 本地源码与编译产物，以及每轮生成的 XLSX、测试密钥、临时数据库、Broker 数据和缓存文件。只停止本次启动的子进程。未创建 Docker 容器或拉取镜像，未清共享 Maven 缓存；最终抽测无临时产物残留。
