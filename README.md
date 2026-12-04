@@ -218,6 +218,7 @@
 | 盘点金额用整数分计算时怎样发现乘法溢出 | [NumPy 整数金额](labs/numpy-inventory-cent-overflow/README.md)，对照乘法 dtype 与求和 dtype。 |
 | 发货账单怎样汇总同币种费用再按单据舍入 | [JavaMoney + Moneta](labs/javamoney-shipment-invoice-rounding/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/javamoney-shipment-invoice-rounding/pom.xml clean test`，核对美元、日元和混币拒绝。 |
 | 整单优惠怎样分摊到商品行并补齐一分钱尾差 | [Go shopspring/decimal](labs/go-decimal-invoice-discount/README.md)，运行 `go -C labs/go-decimal-invoice-discount test -count=1 -v`，检查分币合计及输入顺序变化后的结果。 |
+| 同一商品行分多次退怎样确保总额不差一分钱 | [JDK BigInteger](labs/jdk-biginteger-partial-refund/README.md)，实测按累计数量退款和超量拒绝。 |
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
 | 供应商只提供 HTML 商品目录时怎样导入 | [jsoup + Java](labs/jsoup-supplier-catalog/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jsoup-supplier-catalog/pom.xml clean test`，核对 SKU、价格及允许保留的说明格式。 |
 | 怎样分批导入承运商 XML 清单并拦住截断文件 | [Woodstox + StAX](labs/woodstox-shipment-manifest/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/woodstox-shipment-manifest/pom.xml clean test`，核对批次、包裹数和导入标记。 |
