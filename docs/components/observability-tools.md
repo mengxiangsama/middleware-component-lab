@@ -4,6 +4,8 @@
 
 当 Java 接口偶发等待同一个 `synchronized` 锁时，可录制 `jdk.JavaMonitorEnter`，按对象类和线程查看争用位置。运行 [JFR 发货锁竞争](../../labs/jfr-shipment-lock/README.md)，在 JVM 中实际制造一次竞争，并用 Java 和 `jfr print` 核对等锁线程、上一持有线程和调用栈。[JDK Recording API](https://docs.oracle.com/en/java/javase/21/docs/api/jdk.jfr/jdk/jfr/Recording.html)
 
+如果需要定位失败发生在哪个业务阶段，而不是哪个 JVM 锁，可为读取和发布各写一条轻量自定义事件，并以诊断 ID 关联。运行 [JFR 发货导出阶段](../../labs/jfr-shipment-export-phases/README.md)，核对有效输出、失败阶段及关闭录制后的相同业务结果。
+
 ## Grafana
 
 - **常用功能**。查询数据源、临时排查和保存仪表盘。Explore 适合交互式查询，Dashboard 用于重复查看同一组面板。 [数据源](https://grafana.com/docs/grafana/latest/datasources/) · [Explore](https://grafana.com/docs/grafana/latest/visualizations/explore/)
