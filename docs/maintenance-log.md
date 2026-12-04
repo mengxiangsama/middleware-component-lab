@@ -1917,3 +1917,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Node.js 24.22.3、CPython 3.12.16、dnslib 0.9.26 官方源码。执行 `python3 -B labs/node-dns-stock-ttl/verify.py` 三次及干净检出复跑。30/10 秒按最短到期，TTL 0 下一次仍查，SERVFAIL 后恢复，NXDOMAIN 单独辨别；权威夹具查询总数 3/2/1。真实回环 UDP，推进的是应用测试时钟，不验证生产解析和系统缓存。
 
 **清理**　DNS 监听和 Node 子进程都结束，独立源码和暂存检出已清；无 JAR、镜像、容器或系统 DNS 配置更改。 [运行教程](../labs/node-dns-stock-ttl/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7137381e7d8991c4d5d7ac7131211044015de420)
+
+## 2026-12-04 · Node.js HTTP/2 GOAWAY 排空库存响应
+
+**选题理由**　已有 WebSocket 和应用就绪摘流，缺少 HTTP/2 同会话已接流和新流如何分离的协议级对照。
+
+**实测**　Debian 13 x86_64、Node.js 24.22.3。执行 `node --test labs/node-http2-warehouse-goaway/verify.mjs` 三次及干净检出复跑。旧流 1 未结束即收到 GOAWAY，新会话完成后旧流仍能完整读完。先试用 request 同步抛错判断排空不可靠，最终明确按 goaway 事件停发新流。真本机 HTTP/2 明文，未测生产代理、TLS 或写入重试。
+
+**清理**　两套回环监听及会话已关闭，暂存检出已清，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/node-http2-warehouse-goaway/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/51f6515ada43bb2e22464269d39aa1905944d41e)
