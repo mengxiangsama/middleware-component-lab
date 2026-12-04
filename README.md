@@ -310,6 +310,7 @@
 | Go 报价服务怎样减少大量重复的承运商超时日志 | [Zap JSON 采样](labs/zap-carrier-log-sampling/README.md)，运行 `go -C labs/zap-carrier-log-sampling test -count=3 -v`，核对采样数、级别和结构化字段。 |
 | 应用日志下游变慢时，哪些日志会先被 Logback 丢弃 | [Logback AsyncAppender](labs/logback-async-overload/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/logback-async-overload/pom.xml clean test`，核对 INFO、WARN 和恢复后的写入顺序。 |
 | 发货检查交给线程池后怎样把请求号写进日志 | [Micrometer Context Propagation + Logback](labs/micrometer-mdc-executor/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-mdc-executor/pom.xml clean test` 核对日志字段和异常后恢复。 |
+| 多个发货 Worker 怎样共同写入和轮转同一份日志 | [Python 日志队列](labs/python-logging-worker-rotation/README.md)，核对归档、正常停机与请求号。 |
 | 仓库导出失败时怎样区分读数据和发布文件失败 | [JDK Flight Recorder 自定义事件](labs/jfr-shipment-export-phases/README.md)，核对阶段、结果和真正写出的文件。 |
 | Java 发货确认变慢时怎样找出正在等待的锁 | [JDK Flight Recorder 锁竞争](labs/jfr-shipment-lock/README.md)，用 JDK 21 运行示例并打印 `jdk.JavaMonitorEnter`，核对线程、调用栈和等待时长。 |
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
