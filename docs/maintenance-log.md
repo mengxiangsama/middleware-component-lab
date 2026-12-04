@@ -1765,3 +1765,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、LMDB 0.9.36（官方标签，028f61b）。运行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb` 三次和干净检出复检。中止的 v2 第一条不可见；成功提交后旧读依旧为 1299/2099，新读及重开后是 1199/1899。单进程直接使用官方 C 库，不验证断电、并发吞吐或网络同步。
 
 **清理**　实验脚本四次均自动清掉二进制、数据文件及锁文件，已删除上游源码和暂存检出，没有 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/lmdb-warehouse-price-generation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b226567ba1c8d3bf81ddb6e26c898b94ce749866)
+
+## 2026-12-04 · curl 下载失败保留旧发货报表
+
+**选题理由**　已有 ETag 缓存和 Range 续传，但缺少命令行下载时把传输错误、HTTP 状态和内容校验组合成发布门禁的例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、curl 8.14.1。运行 `python3 -B labs/curl-shipment-report-safe-refresh/verify.py` 三次并在干净检出复跑。实收 503/22、截断 200/18、302/0、200 错误 JSON 均保留旧 CSV；只有完整且校验通过的 200 更换文件。采用回环 HTTP 和同目录替换，未验证生产完整性、断电或并发。
+
+**清理**　四轮回环监听正常结束，临时报表与暂存检出已清；无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/curl-shipment-report-safe-refresh/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/124ff990913e41e01ebfd6747b89b497b0f98e7b)
