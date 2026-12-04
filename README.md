@@ -147,6 +147,7 @@
 | 运费更正和旧批重发时怎样增量更新对账报表 | [dbt Core + DuckDB](labs/dbt-duckdb-shipment-revisions/README.md)，安装实验依赖后运行 `python -B labs/dbt-duckdb-shipment-revisions/verify.py`，核对晚到旧版本和同批重跑。 |
 | SQLite 发货日报迁移到 DuckDB 后怎样核对结果 | [SQLGlot + SQLite + DuckDB](labs/sqlglot-shipment-report/README.md)，按教程运行单元测试，对照转换后的 SQL、日报边界、单量和运费。 |
 | 承运商 XML 清单怎样在入库前校验运单和运费 | [Java JAXP + XSD](labs/jaxp-carrier-manifest-schema/README.md)，核对重复编号、整数分和协议命名空间。 |
+| 怎样复用发货事件契约，又拦截未声明字段 | [Python jsonschema](labs/jsonschema-warehouse-event-compose/README.md)，组合共用字段与仓库扩展。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 发货报表怎样通过进程管道接收分批数据并保留金额精度 | [Apache Arrow + DuckDB](labs/arrow-duckdb-shipment-stream/README.md)，安装实验依赖后运行 `python labs/arrow-duckdb-shipment-stream/verify.py`，核对两个批次和十进制金额。 |
 | 跨时区仓库的发货日报怎样按当地零点截单 | [Python zoneinfo + SQLite](labs/zoneinfo-shipment-day/README.md)，对照 23、24 和 25 小时的业务日。 |

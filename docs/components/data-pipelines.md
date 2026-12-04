@@ -122,6 +122,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 订单事件在发往队列前，可用同一份 Draft 2020-12 Schema 检查实际 JSON。用 `if` 与 `then` 按配送方式要求地址，在顶层和地址对象上分别限制额外字段。运行 [NetworkNT + JSON Schema 订单事件实验](../../labs/json-schema-order-validation/README.md)，核对合法订单的发布回调和非法字段的错误位置。[NetworkNT Validator](https://github.com/networknt/json-schema-validator)
 
+## Python jsonschema
+
+多个仓库事件复用发货规则时，在最终契约收紧未知字段，避免把合法扩展一并拒绝。查看[仓库发货契约组合](../../labs/jsonschema-warehouse-event-compose/README.md)中的反例、拒绝条件和发布门禁。
+
 ## xxHash
 
 对完整字节流累计状态后再计算一次非加密指纹，避免将读取分块误当成业务边界。运行 [xxHash 流式运单](../../labs/xxhash-shipment-stream/README.md)，核对不同分块与真正的金额变化。
