@@ -202,6 +202,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
+| [Node.js AsyncLocalStorage](distributed-logging.md#nodejs-asynclocalstorage) | 异步请求作用域和日志字段关联。**联调实测** · [避免承运商回调日志串请求号](../../labs/node-async-context-carrier/README.md)。 |
 | [Zap](distributed-logging.md#zap) | Go 结构化日志、输出 Core 和消息采样。**本机实测** · [对承运商重复超时做窗口采样](../../labs/zap-carrier-log-sampling/README.md)。 |
 | [Logback](distributed-logging.md#logback) | Java 日志输出、异步队列和过载丢弃。**联调实测** · [慢下游时核对 INFO、WARN 与写入顺序](../../labs/logback-async-overload/README.md)。 |
 | [Micrometer Context Propagation](distributed-logging.md#micrometer-context-propagation) | 快照捕获、线程池任务装饰和上下文恢复。**联调实测** · [搭配 Logback 保留异步日志的请求号](../../labs/micrometer-mdc-executor/README.md)。 |

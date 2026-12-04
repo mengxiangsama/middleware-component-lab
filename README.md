@@ -268,6 +268,7 @@
 | 仓库后台怎样在一次请求上传仓区和 CSV 并限制文件大小 | [Eclipse Jetty + Servlet](labs/jetty-shipment-multipart/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jetty-shipment-multipart/pom.xml clean test`，核对容器拒绝超限文件和后续上传。 |
 | 发货凭证怎样按实际内容校验上传格式 | [Apache Tika + Java 文件类型识别](labs/tika-upload-content-type/README.md)，运行 `./mvnw -B -ntp -f labs/tika-upload-content-type/pom.xml clean test`，核对类型、后缀和探测后的流。 |
 | 大型发货对账文件怎样分段上传、完成或取消 | [SeaweedFS + AWS SDK S3 分段上传](labs/seaweedfs-s3-multipart/README.md)，准备 `weed` 后运行 Go 集成测试，核对拼接摘要、对象可见性与取消结果。 |
+| 两个 Node.js 回调重叠时怎样避免日志串请求号 | [AsyncLocalStorage](labs/node-async-context-carrier/README.md)，用真实 HTTP 交错对照作用域与共享变量。 |
 | Go 报价服务怎样减少大量重复的承运商超时日志 | [Zap JSON 采样](labs/zap-carrier-log-sampling/README.md)，运行 `go -C labs/zap-carrier-log-sampling test -count=3 -v`，核对采样数、级别和结构化字段。 |
 | 应用日志下游变慢时，哪些日志会先被 Logback 丢弃 | [Logback AsyncAppender](labs/logback-async-overload/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/logback-async-overload/pom.xml clean test`，核对 INFO、WARN 和恢复后的写入顺序。 |
 | 发货检查交给线程池后怎样把请求号写进日志 | [Micrometer Context Propagation + Logback](labs/micrometer-mdc-executor/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-mdc-executor/pom.xml clean test` 核对日志字段和异常后恢复。 |

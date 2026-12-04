@@ -2,6 +2,10 @@
 
 本页收录日志采集、解析转发与集中查询组件的常用入口。示例用测试日志，部署和插件配置以对应版本的文档为准。
 
+## Node.js AsyncLocalStorage
+
+Node.js HTTP 入口为各请求建立异步作用域，日志读取其中的内部请求号。运行 [承运商回调上下文测试](../../labs/node-async-context-carrier/README.md)，核对两个回调交错完成时的成功、失败和错标对照。
+
 ## Zap
 
 Go 报价服务面对反复超时时，可给 JSON 输出 Core 加上 `NewSamplerWithOptions`，稳定的消息文本和级别决定采样组，仓库和请求号作为结构化字段保留。运行 [Zap 承运商日志采样](../../labs/zap-carrier-log-sampling/README.md)，核对窗口内放行次数、不同级别和新一秒窗口。[Zap 采样 API](https://pkg.go.dev/go.uber.org/zap/zapcore#NewSamplerWithOptions)
