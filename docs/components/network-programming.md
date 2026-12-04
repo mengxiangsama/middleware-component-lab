@@ -12,7 +12,7 @@
 | 写空闲与双向空闲事件、应用层心跳 | 待补 |
 | TCP 自定义协议的帧边界与编解码 | 已有教程 · [发货终端长度字段分帧](../../labs/netty-length-field-framing/README.md) |
 | ByteBuf 池化与引用计数 | 已有教程 · [异步交接发货帧](../../labs/netty-retained-frame-worker/README.md) |
-| 写缓冲水位线与背压 | 待补 |
+| 写缓冲水位线与背压 | 已有教程 · [Node.js 发货导出](../../labs/node-stream-export-backpressure/README.md) |
 | TLS 握手与加密 | 待补 |
 
 ### 读空闲时回收长连接
@@ -126,6 +126,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 ## Node.js JSON.parse
 
 对外传 Java 64 位标识符宜使用十进制字符串，不要经 JavaScript Number。运行 [Java 到 Node.js 的订单号示例](../../labs/node-json-java-order-id/README.md)，对照原始 JSON、映射冲突和迁移适配。
+
+## Node.js Streams
+
+写文件或向下游发送变慢时，按写侧背压信号推进读取，避免在内存排队整份报表。[发货导出背压](../../labs/node-stream-export-backpressure/README.md)对照写入暂停前后的内部队列和失败传播。
 
 ## RxJava
 
