@@ -192,6 +192,7 @@
 | [SQLGlot](data-pipelines.md#sqlglot) | Python SQL 解析、方言转换和生成。**联调实测** · [把 SQLite 发货日报迁移到 DuckDB 并比对结果](../../labs/sqlglot-shipment-report/README.md)。 |
 | [Apache Calcite](data-pipelines.md#apache-calcite) | SQL 解析、优化、适配器及过滤下推。**本机实测** · [Java 发货数据源部分下推条件](../../labs/calcite-shipment-filter-pushdown/README.md)。 |
 | [QuestDB](data-pipelines.md#questdb) | 时序数据、ILP 写入、指定时间戳和 SQL 窗口。**联调实测** · [乱序发货上报与分钟汇总](../../labs/questdb-shipment-event-time/README.md)。 |
+| [NumPy](data-pipelines.md#numpy) | 数组计算、整数类型和边界验证。**本机实测** · [防止盘点金额乘积回绕](../../labs/numpy-inventory-cent-overflow/README.md)。 |
 | [JavaMoney / Moneta](data-pipelines.md#javamoney-与-moneta) | Java 币种金额、精确累加及舍入。**本机实测** · [在发货单据层汇总和舍入费用](../../labs/javamoney-shipment-invoice-rounding/README.md)。 |
 | [shopspring/decimal](data-pipelines.md#shopspringdecimal) | Go 十进制定点数、商与余数和金额舍入。**本机实测** · [整单优惠精确分摊到商品行](../../labs/go-decimal-invoice-discount/README.md)。 |
 | [Apache Commons CSV](data-pipelines.md#apache-commons-csv) | CSV 表头、转义与记录解析。**本机实测** · [搭配 Commons IO 读取带 BOM 的发货费用文件](../../labs/commons-csv-shipment-import/README.md)。 |
