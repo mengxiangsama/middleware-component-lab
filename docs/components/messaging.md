@@ -282,3 +282,7 @@ Mosquitto 提供 MQTT 发布订阅。设备端通过 Paho 用固定 Client ID �
 ### 用保留消息提供当前仓库状态
 
 新订阅者只需要当前库位时，可用 retained 快照并约定失效时间。运行 [Mosquitto MQTT 5 仓库最新状态](../../labs/mosquitto-warehouse-retained-state/README.md)，用真实订阅核对覆盖、清空和过期。
+
+### 用共享订阅给索引 Worker 分工
+
+索引 Worker 共用共享订阅组，监控保留普通订阅。[共享发货事件](../../labs/mosquitto-shared-shipment-indexers/README.md)对照两种接收与成员退出后的真实 MQTT 投递。
