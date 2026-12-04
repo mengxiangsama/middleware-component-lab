@@ -1853,3 +1853,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、aiohttp 3.14.5。执行 `python3 -B labs/aiohttp-shipment-queue-telemetry/verify.py` 三次及干净检出复跑。报表已得到响应头但未结束，占用唯一连接；查询在池中超时且源站 0 次；释放后排队的查询到达源站一次并得到 S-102 READY。使用回环 HTTP，不验证生产网络或 TLS。
 
 **清理**　全部会话及回环监听已结束，暂存检出已清，无 JAR、容器、镜像或共享缓存变更。 [运行教程](../labs/aiohttp-shipment-queue-telemetry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e08d896a246f080b32836d85821b4f864d6c7b1c)
+
+## 2026-12-04 · Node.js Streams 写侧背压保护发货导出
+
+**选题理由**　网络编程目录明确缺写缓冲水位与背压。已有 RxJava 只要最新进度和 Aeron 信号重试，缺少报表要求保留每段内容、按下游速度读取的基本例子。
+
+**实测**　Debian 13 x86_64、Node.js 24.22.3。执行 `node --test labs/node-stream-export-backpressure/verify.mjs` 三次和干净检出复跑。首段写入暂停时，忽略背压排队 16384 字节，pipeline 仅 256 字节，读端产生 8/256 段；放行后原始顺序与摘要一致，写失败使 pipeline 拒绝且销毁源。未测生产磁盘、网络或 RSS。
+
+**清理**　临时检出已清，输出和流状态只在内存，无 JAR、容器、镜像或共享缓存更改。 [运行教程](../labs/node-stream-export-backpressure/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e8ee242959f169121d153b49e9dc0936f214a070)
