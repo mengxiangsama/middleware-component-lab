@@ -154,6 +154,7 @@
 | [Badger](database-connectivity.md#badger) | Go 嵌入式键值库、逐项 TTL 和事务读取。**本机实测** · [报价重启后沿用原有效期](../../labs/badger-carrier-quote-ttl/README.md)。 |
 | [bbolt](database-connectivity.md#bbolt) | Go 嵌入式键值数据库、读事务快照和有序游标。**本机实测** · [按租户续读发货记录](../../labs/bbolt-tenant-shipment-scan/README.md)。 |
 | [RocksDB](database-connectivity.md#rocksdb) | 嵌入式键值存储、WAL 和原子写入批次。**本机实测** · [一批提交发货累计量和位点](../../labs/rocksdb-shipment-checkpoint/README.md)。 |
+| [LMDB](database-connectivity.md#lmdb) | 本地映射型键值库、读快照与单写事务。**本机实测** · [切换仓库售后价格版本](../../labs/lmdb-warehouse-price-generation/README.md)。 |
 | [Apache TinkerPop TinkerGraph](database-connectivity.md#apache-tinkerpop-tinkergraph) | 进程内属性图与 Gremlin 遍历。**本机实测** · [仓配线路按方向、状态和跳数查询](../../labs/tinkergraph-warehouse-lanes/README.md)。 |
 | [MySQL JSON_TABLE](database-connectivity.md#mysql-json_table) | JSON 数组转 SQL 行、字段存在检查及金额转换。**联调实测** · [拆分并汇总物流费用](../../labs/mysql-json-table-shipment-fees/README.md)。 |
 | [MySQL InnoDB](database-connectivity.md#mysql-innodb) | 行级锁、事务、复合索引和唯一键补写。**联调实测** · [搭配 JDBC 领取发货任务](../../labs/mysql-skip-locked/README.md) · [发货流水索引](../../labs/mysql-shipment-index/README.md) · [运费补写、审计与关联签收单](../../labs/mysql-callback-upsert/README.md)。 |

@@ -132,6 +132,10 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 按分区顺序消费发货事件的 Java 服务，可在本机 RocksDB 同一 `WriteBatch` 中写入累计件数和已处理位点。重启后按保存的位点接着读取。运行 [RocksDB + Java 位点实验](../../labs/rocksdb-shipment-checkpoint/README.md)，对照批次提交和分步写入后重新打开数据库，再重放同一事件。[RocksDB 原子写入](https://github.com/facebook/rocksdb/wiki/Basic-Operations#atomic-updates)
 
+## LMDB
+
+在仓库终端维护可离线使用的定价副本时，可把新版本价格和生效标记放到一个写事务中。[价格版本切换](../../labs/lmdb-warehouse-price-generation/README.md)实测中止导入、同事务快照和重开后读取。
+
 ## Apache TinkerPop TinkerGraph
 
 仓配系统可将仓库、转运站和门店建成顶点，将配送线路建成带启用标记的有向边。用 Gremlin 查询允许方向及限制在两跳内的路径。运行 [TinkerGraph 仓配线路](../../labs/tinkergraph-warehouse-lanes/README.md)，对照直达、中转、停用、反向和超出跳数的结果。[TinkerPop Gremlin](https://tinkerpop.apache.org/docs/3.8.3/reference/#repeat-step)
