@@ -148,6 +148,7 @@
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
 | [SQLite 外键](database-connectivity.md#在提交时检查运单与包裹的外键) | 按连接生效、延迟约束与历史检查。**本机实测** · [验证运单包裹导入](../../labs/sqlite-shipment-foreign-keys/README.md)。 |
+| [SQLite 部分唯一索引](database-connectivity.md#按有效状态限制唯一运单) | 状态限定的唯一约束与 UPSERT。**本机实测** · [有效运单唯一与取消后重建](../../labs/sqlite-shipment-active-unique/README.md)。 |
 | [SQLite Online Backup](database-connectivity.md#用-online-backup-复制写入中的数据库) | 在线快照及恢复核对。**本机实测** · [区分主文件复制与 WAL 逻辑快照](../../labs/sqlite-online-shipment-backup/README.md)。 |
 | [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务、WAL 与 FTS5。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md) · [为已有商品表补齐并维护全文索引](../../labs/sqlite-fts5-product-index/README.md)。 |
 | [PGlite](database-connectivity.md#pglite) | 嵌入式 WebAssembly PostgreSQL、事务与查询订阅。**本机实测** · [用 Live Query 更新发货列表](../../labs/pglite-live-shipment-list/README.md)。 |

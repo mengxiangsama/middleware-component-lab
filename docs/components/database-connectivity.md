@@ -100,6 +100,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 在开启外键的 SQLite 连接里可以延迟校验到提交，但未补主记录时整批应回滚。运行 [SQLite 运单外键验证](../../labs/sqlite-shipment-foreign-keys/README.md)，对照历史孤立行和新写入行为。
 
+### 按有效状态限制唯一运单
+
+通过带谓词的唯一索引保留已取消历史，同时只允许一个有效运单。运行 [有效运单唯一实验](../../labs/sqlite-shipment-active-unique/README.md)，核对两个连接竞争、取消重建与冲突目标。
+
 ### 用 Online Backup 复制写入中的数据库
 
 已提交的修改可能还在 WAL，单独复制主文件不能当作在线备份。运行 [SQLite Online Backup 发货库恢复验证](../../labs/sqlite-online-shipment-backup/README.md)，对照三种副本中实际可查到的运单，并核对待提交写入不可见。
