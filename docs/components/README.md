@@ -278,6 +278,7 @@
 | [uv](delivery-tools.md#uv) | Python 项目依赖组、锁文件检查和环境同步。**本机实测** · [区分库存 Worker 的运行和测试依赖](../../labs/uv-warehouse-dependency-groups/README.md)。 |
 | [Maven Enforcer](delivery-tools.md#maven-enforcer) | Maven 阶段校验和依赖图版本收敛。**实测** · [发现直接依赖与 Commons Text 的版本冲突](../../labs/maven-enforcer-dependency-convergence/README.md)。 |
 | [jq](delivery-tools.md#jq) | 可执行的 JSON 校验和 CI 退出码。**本机实测** · [防止空实例门禁误放行](../../labs/jq-warehouse-rollout-gate/README.md)。 |
+| [Git bisect](delivery-tools.md#git-bisect) | 提交二分与自动测试回归。**本机实测** · [找出优惠券满额回归](../../labs/git-bisect-coupon-boundary/README.md)。 |
 | [Kustomize](delivery-tools.md#kustomize) | 复用 Kubernetes 基础清单，按环境设置差异。**联调实测** · [预发与生产 overlay 渲染和校验](../../labs/kustomize-overlays/README.md)。 |
 | [goleak](delivery-tools.md#goleak) | Go 测试中的 goroutine 残留检测与栈定位。**本机实测** · [检查库存 Worker 取消和退出](../../labs/goleak-stock-worker-shutdown/README.md)。 |
 | [Hypothesis](delivery-tools.md#hypothesis) | Python 生成测试数据和操作序列，缩短失败用例。**本机实测** · [搭配 unittest 验证发货库存状态](../../labs/hypothesis-stock-state-machine/README.md)。 |
