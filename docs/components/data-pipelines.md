@@ -187,6 +187,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
+## Python heapq
+
+各仓导出已有相同排序规则时，用 `heapq.merge` 按完整键归并各路流。运行 [多仓发货 CSV 归并](../../labs/python-heapq-shipment-export/README.md)，核对跨仓同秒顺序，以及遇到逆序或重复键时保留已发布报表。
+
 ## Python zoneinfo
 
 日报任务用仓库的 IANA 时区把当地当天和次日零点分别转换成 UTC 查询边界；数据库保留 UTC 事件时间并按左闭右开范围过滤。这样即使自然日因夏令时只有 23 小时或有 25 小时，运单也不会因固定 24 小时窗口漏算或跨日。运行 [Python zoneinfo + SQLite 发货日报](../../labs/zoneinfo-shipment-day/README.md) 对照上海月界、洛杉矶短日与长日。
