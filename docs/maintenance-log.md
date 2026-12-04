@@ -1669,3 +1669,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、scikit-learn 1.8.0。以 `python3 -B -m unittest discover -s labs/sklearn-catalog-category-review -v` 复跑 3 次，干净检出再通过。球星签名标题得到球星卡候选及准确参考题名；陌生输入分数 0；同名在两个类目均为约 1，送复核而非选定。数据合成、未接真实商城或评估生产准确率。
 
 **清理**　未安装新依赖，临时检出已清，无 JAR、镜像或数据产物残留。 [运行教程](../labs/sklearn-catalog-category-review/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0860a6358d82ded0401122a84b7f9dfbf9f09a1a)
+
+## 2026-12-04 · AtomicLong 原子取走发货增量
+
+**选题理由**　已有单实例指标采集与多实例聚合，缺少一个 JVM 内「读数再清零」为何丢量的确定性对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。以 `java labs/jdk-atomic-warehouse-counts/DrainWarehouseCounter.java` 复跑 5 次及干净检出复检。独立 get/set 只能得到 5/7，原子边界前后分别 7+0 和 5+2。四个生产者累计准确 100000，最终余额为 0。没有验证跨 JVM 或传输落库。
+
+**清理**　测试执行器退出，验证检出已清；无 JAR、容器、镜像或新依赖。 [运行教程](../labs/jdk-atomic-warehouse-counts/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d25a35433a1a01631b4ff9d2f5f737afe4193937)
