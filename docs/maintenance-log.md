@@ -2005,3 +2005,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1、官方源码构建 Valkey 8.1.12（38316e6c）。运行 `python3 -B labs/valkey-stream-stock-reclaim/verify.py /path/to/valkey-server /path/to/valkey-cli`。A 实际提交 SQLite 后不确认；B 不从新消息读到旧条目，模拟闲置时间后接管；两次投递只扣一次，独立连接观察 7→5→5。确认后待确认 0，Stream 保留 1 条。未测试生产故障、修剪或集群。
 
 **清理**　各次检查关闭自建 Valkey 进程和 SQLite 文件，由临时目录校验确保已删。源码及编译产物仅在独立工作区供复测；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/valkey-stream-stock-reclaim/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/87a5db9c397200c55bc8f27c7318410e0a2098bd)
+
+## 2026-12-04 · NGINX 推荐价快照缓存键（傍晚追加）
+
+**选题理由**　已有同键冷缓存锁实验，缺少价格更新横跨单品与混合响应、旧请求晚到后能否隔离的对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、官方源码构建 NGINX 1.28.0（481d28cb）。运行 `python3 -B labs/nginx-recommendation-cache-generation/verify.py /path/to/nginx`。真实回环源站用事件确定顺序，单品和混合的旧无版本键仍 199 元；版 17 的慢请求晚于版 18 结束，版 18 仍命中 219 元。版本切换由测试夹具控制，未测真实版本发布、数据库或生产流量。
+
+**清理**　源站和本轮 NGINX 进程退出，断言临时代理缓存目录已删。编译产物仅在独立工作区供复测；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/nginx-recommendation-cache-generation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc0362a0c205fe20a803c7732f41c8a99cc0e92c)
