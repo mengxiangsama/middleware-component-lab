@@ -96,6 +96,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。
 
+### 在提交时检查运单与包裹的外键
+
+在开启外键的 SQLite 连接里可以延迟校验到提交，但未补主记录时整批应回滚。运行 [SQLite 运单外键验证](../../labs/sqlite-shipment-foreign-keys/README.md)，对照历史孤立行和新写入行为。
+
 ### 用 Online Backup 复制写入中的数据库
 
 已提交的修改可能还在 WAL，单独复制主文件不能当作在线备份。运行 [SQLite Online Backup 发货库恢复验证](../../labs/sqlite-online-shipment-backup/README.md)，对照三种副本中实际可查到的运单，并核对待提交写入不可见。

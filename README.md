@@ -172,6 +172,7 @@
 | 发货看板重启后怎样避免把同一事件重复累计 | [RocksDB + Java 发货消费位点](labs/rocksdb-shipment-checkpoint/README.md)，运行 `./mvnw -B -ntp -f labs/rocksdb-shipment-checkpoint/pom.xml clean test`，对照原子批次与两次单独写入。 |
 | 仓库怎样找到两跳内启用的有向配送线路 | [TinkerGraph + Gremlin](labs/tinkergraph-warehouse-lanes/README.md)，运行 `./mvnw -B -ntp -f labs/tinkergraph-warehouse-lanes/pom.xml clean test`，核对直达、中转和禁止路径。 |
 | SQLite 的 WAL 还没落回主文件时怎样备份运单 | [SQLite Online Backup + Python](labs/sqlite-online-shipment-backup/README.md)，重新打开备份对照已提交和未提交运单。 |
+| 分批导入先读到包裹时怎样防止孤立运单明细 | [SQLite 延迟外键](labs/sqlite-shipment-foreign-keys/README.md)，核对连接初始化、提交与历史检查。 |
 | 报表读取期间怎样继续登记新发货 | [SQLite + JDBC 读写快照](labs/sqlite-wal-snapshot/README.md)，运行 `./mvnw -B -f labs/sqlite-wal-snapshot/pom.xml clean verify` 核对报表金额与写入竞争。 |
 | 订单列表翻页时有新订单插入，怎样避免重复读取 | [jOOQ + H2 游标分页](labs/jooq-seek-pagination/README.md)，准备 JDK 21 后运行 `./mvnw -B -ntp -f labs/jooq-seek-pagination/pom.xml clean verify`，对照偏移分页和双字段游标。 |
 | 发货列表怎样一次返回每张单及其货品明细 | [jOOQ MULTISET + H2](labs/jooq-shipment-multiset/README.md)，用 JDK 21 运行 `./mvnw -B -ntp -f labs/jooq-shipment-multiset/pom.xml clean test`，核对查询次数、顺序和空明细。 |
