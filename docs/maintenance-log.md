@@ -2085,3 +2085,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、CPython 3.12.16，Apache Artemis 2.57.0 发布包 SHA-512 验证。执行 `python3 -B labs/artemis-shipment-duplicate-cache/verify.py /path/to/apache-artemis-2.57.0`。同地址重复抑制；另一地址入队；复用持久目录正常重启仍抑制；容量 2 写入两个新 ID 后原 ID 可重新入队。用真实 Broker 和 JVM 内连接，未模拟网络结果丢失或非正常关机。
 
 **清理**　初次断言通过但测试 JVM 未退出；确认是 InVM 连接器公共线程后加入隔离测试专用清理，复测进程正常退出，持久目录随临时路径移除。未用容器、镜像或共享 Maven 缓存；官方发行包解压在独立目录以复验。 [运行教程](../labs/artemis-shipment-duplicate-cache/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e8367ef1b88b9ceb0c8cd04a19b96bd6e3f406d2)
+
+## 2026-12-04 · Python gzip 发货报表完整性（傍晚追加）
+
+**选题理由**　已有可复现 gzip 输出，缺少接收下载中断、整段缺失时保护已发布报表的操作对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16。运行 `python3 -B labs/python-gzip-report-completeness/verify.py`。尾部截断但首行可读，完整读失败且旧报表未变；第一段单独合法但只有 1000 行，由预期 1001 行拒绝；完整两段发布 1001 行，末件数为 3。真实本地 gzip 与同目录替换；未测网络、并发和断电持久性。
+
+**清理**　每次尝试的暂存文件及测试输入、输出均从独立临时目录移除。无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/python-gzip-report-completeness/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2c8c396865dc026d4be77cec28578d1899156443)
