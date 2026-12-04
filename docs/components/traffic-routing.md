@@ -16,6 +16,8 @@ WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下
 
 ## OpenSSL
 
+供应商批量上报可用独立签名和受信公钥在导入前检查原始字节。运行 [OpenSSL Ed25519 发货 CSV](../../labs/openssl-ed25519-shipment-csv/README.md)，核对换行、改件数、错公钥与签名截断。
+
 HTTPS 入口共用地址时，分别核对 SNI 选择、证书主机名、信任链和有效期。运行 [OpenSSL 双证书入口](../../labs/openssl-sni-hostname-expiry/README.md) 对照默认和目标虚拟主机。
 
 ## Caddy

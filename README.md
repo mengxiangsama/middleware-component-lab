@@ -16,6 +16,7 @@
 | 库存已扣但消息没确认，另一实例怎样接手 | [Valkey Streams + SQLite](labs/valkey-stream-stock-reclaim/README.md)，核对接管、去重与确认后的待处理列表。 |
 | 推荐最低价变化后怎样隔离旧请求的晚到回填 | [NGINX 快照缓存键](labs/nginx-recommendation-cache-generation/README.md)，对照无版本旧价与新版本命中。 |
 | 两个作业读到同一库存时怎样通过 HTTP 阻止覆盖 | [JDK If-Match 库存版本](labs/jdk-http-if-match-stock/README.md)，核对 428、412 和重读后重新计算。 |
+| 供应商发货 CSV 怎样先校验原始文件再导入 | [OpenSSL Ed25519 文件验签](labs/openssl-ed25519-shipment-csv/README.md)，核对改件数、换行和换公钥均被拒。 |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
