@@ -1877,3 +1877,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `java labs/jdk-biginteger-partial-refund/Verify.java` 三次并干净检出复跑。1000 分分三次得到 333/333/334 分、分两次 666/334 分，超余量被拒，Long.MAX_VALUE 的乘除不溢出；1000 组固定种子分批均保持累计边界。未验证真实退款、数据库或支付渠道。
 
 **清理**　暂存检出已清，未生成 class、JAR、容器或镜像，未修改共享缓存。 [运行教程](../labs/jdk-biginteger-partial-refund/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f43ed78d8dc56ab0b36313de24a38d78063e7f2)
+
+## 2026-12-04 · HAProxy 库存只读备节点按就绪版本接管
+
+**选题理由**　HAProxy 已收录商户限流，缺少主备路由配合应用层副本就绪检查，避免返回落后库存的真实代理例子。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16。官方 Git 标签 v3.2.0（e134140）源码构建，运行 `python3 -B labs/haproxy-stock-read-failover/verify.py --haproxy /path/to/haproxy` 三次与干净检出复跑。主备健康只走主；主不可用且备版本 16 时代理 503；备追到 17 后回库存 6；主恢复后回切。实际 HTTP 和 HAProxy，版本变化由本机夹具控制，未进行数据库复制、写入或生产部署。
+
+**清理**　测试代理、两个上游均已退出；测试配置、日志、构建二进制及独立源码和暂存检出已清。无 JAR、镜像、容器或共享缓存变更。 [运行教程](../labs/haproxy-stock-read-failover/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/344b7520599201acb11d5598f91ae3ef80592ba7)
