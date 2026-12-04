@@ -1597,3 +1597,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。运行 `java labs/jdk-mac-shipment-callback/ShipmentCallbackMac.java` 3 次并在干净检出复跑。RFC 向量通过；原文通过，去空格、密钥错误和签名格式非法被拒；时钟差 ±300 秒通过而 ±301 秒拒绝。同一份回调可在时间窗内再次验签通过，另需业务幂等。未接生产回调、密钥管理或数据库。
 
 **清理**　对照检出已删除，未生成 JAR 或镜像，未安装额外依赖。 [运行教程](../labs/jdk-mac-shipment-callback/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e5a023bbeecd6318b37ea5cb317257bd365247fd)
+
+## 2026-12-04 · JDK 定时线程池替换订单检查
+
+**选题理由**　已有 Quartz、cron 预览与 RocketMQ 的持久调度，缺少不依赖外部组件的单进程定时队列取消和正在执行时的边界验证。
+
+**实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。以 `java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java` 复跑 5 次，干净检出再通过。替换 100 次后，默认队列有 101 个条目，打开取消移除后仅剩 1 个；已启动回调在取消后完成但不关闭已付款订单，未付款对照关闭一次。实测 JVM 和模拟状态，不包含数据库或重启恢复。
+
+**清理**　线程池通过终止检查，独立检出已清；无 JAR、容器、镜像或依赖安装。 [运行教程](../labs/jdk-scheduler-replace-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f6df168d1ae48654b212825d2183b225dcc19d7)
