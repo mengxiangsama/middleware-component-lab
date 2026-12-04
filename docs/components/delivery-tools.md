@@ -6,6 +6,10 @@
 
 Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让脚本明确传入单仓或全仓。运行 [Picocli 发货对账计划](../../labs/picocli-shipment-reconciliation-scope/README.md)，核对计划输出、参数错误和退出码。 [Picocli 互斥选项](https://picocli.info/#_mutually_exclusive_options)
 
+## Java NIO Files
+
+不可变报表需要原子提交完整文件，还要禁止替换已存在的目标。运行 [Java NIO 报表首次发布](../../labs/jdk-nio-first-publisher/README.md)，对照本机原子移动和同文件系统硬链接的竞争结果。
+
 ## Python subprocess
 
 Linux 导出脚本可能启动多个进程。给独立任务创建进程组，超时时回收本次助手，只有退出状态成功才交付报表。运行 [Python 发货导出超时](../../labs/python-subprocess-export-timeout/README.md) 核对实际进程和输出文件。

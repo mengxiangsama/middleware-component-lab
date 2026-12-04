@@ -80,6 +80,7 @@
 | 两个订单实例同时出故障时怎样只发一条告警 | [Prometheus + Alertmanager](labs/alertmanager-webhook/README.md)，在本地 Webhook 核对合并后的触发和恢复通知。 |
 | 库存 API 错误比例过高时怎样自动卡住发布 | [Grafana k6 + HTTP 库存 API](labs/k6-http-release-gate/README.md)，准备 Python 3.9+ 和 k6 2.4.0 后运行 `python3 -B labs/k6-http-release-gate/verify.py --k6 /path/to/k6`。 |
 | 发货对账命令怎样要求单仓或全仓恰选一个 | [Picocli + Java](labs/picocli-shipment-reconciliation-scope/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/picocli-shipment-reconciliation-scope/pom.xml clean test`，核对退出码与计划。 |
+| 两个导出重试怎样避免覆盖已交付文件 | [Java NIO 首次发布](labs/jdk-nio-first-publisher/README.md)，对照原子移动覆盖与硬链接首次发布。 |
 | 报表导出超时时怎样结束助手且保留旧结果 | [Python subprocess](labs/python-subprocess-export-timeout/README.md)，验证 Linux 进程组收尾和文件交付。 |
 | 入库和出库报表怎样共用一次校验并在生成后组装清单 | [Go Task + Taskfile](labs/taskfile-warehouse-reports/README.md)，准备 Task CLI 后用验证脚本核对共享依赖、两份报表和坏输入。 |
 | 基础设施配置重命名时怎样迁移 OpenTofu 状态地址 | [OpenTofu moved](labs/opentofu-warehouse-resource-move/README.md)，准备 CLI 后运行 `python3 -B labs/opentofu-warehouse-resource-move/verify.py`，核对计划动作和应用后的资源 ID。 |

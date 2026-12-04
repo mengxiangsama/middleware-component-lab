@@ -254,6 +254,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [Picocli](delivery-tools.md#picocli) | Java 命令行、参数分组、互斥校验和退出状态。**本机实测** · [验证发货对账命令的仓区范围](../../labs/picocli-shipment-reconciliation-scope/README.md)。 |
+| [Java NIO Files](delivery-tools.md#java-nio-files) | 本机临时文件和不可覆盖交付。**本机实测** · [核对报表首个发布者](../../labs/jdk-nio-first-publisher/README.md)。 |
 | [Python subprocess](delivery-tools.md#python-subprocess) | 本机命令驱动、进程组和超时。**本机实测** · [限制发货导出子进程时间](../../labs/python-subprocess-export-timeout/README.md)。 |
 | [Go Task](delivery-tools.md#go-task) | Taskfile 依赖编排、共享步骤和退出状态。**本机实测** · [并行生成出入库汇总并组装清单](../../labs/taskfile-warehouse-reports/README.md)。 |
 | [OpenTofu](delivery-tools.md#opentofu) | 声明式基础设施配置、计划和状态地址迁移。**本机实测** · [用 moved 重命名仓库对账资源](../../labs/opentofu-warehouse-resource-move/README.md)。 |
