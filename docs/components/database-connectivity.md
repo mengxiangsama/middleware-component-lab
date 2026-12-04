@@ -98,6 +98,8 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 ### 在提交时检查运单与包裹的外键
 
+同一批出库明细允许跳过某类坏行时，可在外层事务中用保存点撤销该行的全部写入。运行 [SQLite SAVEPOINT 批量导入](../../labs/sqlite-shipment-savepoint/README.md)，核对拒绝记录、正常行提交，以及意外错误时整批回滚。
+
 在开启外键的 SQLite 连接里可以延迟校验到提交，但未补主记录时整批应回滚。运行 [SQLite 运单外键验证](../../labs/sqlite-shipment-foreign-keys/README.md)，对照历史孤立行和新写入行为。
 
 ### 按有效状态限制唯一运单
