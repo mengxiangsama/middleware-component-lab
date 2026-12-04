@@ -172,6 +172,7 @@
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
 | [Redpanda Connect](data-pipelines.md#redpanda-connect) | 数据管道、Bloblang 转换与错误分流。**联调实测** · [隔离无效发货事件](../../labs/redpanda-connect-shipment-quarantine/README.md)。 |
 | [JSONata](data-pipelines.md#jsonata) | JSON 查询、字段映射、格式转换和断言。**本机实测** · [Node.js 统一承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)。 |
+| [Java JAXP](data-pipelines.md#java-jaxp) | XML 结构、约束与协议命名空间校验。**本机实测** · [校验承运商发货清单](../../labs/jaxp-carrier-manifest-schema/README.md)。 |
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
 | [Python zoneinfo](data-pipelines.md#python-zoneinfo) | IANA 时区、当地业务日与 UTC 查询边界。**联调实测** · [搭配 SQLite 核对跨时区发货日报](../../labs/zoneinfo-shipment-day/README.md)。 |

@@ -114,6 +114,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 承运商回调接收层可以用 JSONata 将不同字段、状态码与时间格式统一成发货事件。用本地映射文件处理各来源，再让 Node.js 调用同一转换入口。运行 [JSONata 承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)，核对两个输入格式生成同一 JSON，以及无效输入的报错。 [JSONata Node.js 集成](https://docs.jsonata.org/using-nodejs)
 
+## Java JAXP
+
+承运商用 XML 交接发货数据时，先用本地可信 XSD 验证整份清单，再取业务明细。运行 [JAXP + XSD 清单验证](../../labs/jaxp-carrier-manifest-schema/README.md)，核对协议命名空间、同份清单内唯一的运单号，以及非负整数分。
+
 ## NetworkNT JSON Schema
 
 订单事件在发往队列前，可用同一份 Draft 2020-12 Schema 检查实际 JSON。用 `if` 与 `then` 按配送方式要求地址，在顶层和地址对象上分别限制额外字段。运行 [NetworkNT + JSON Schema 订单事件实验](../../labs/json-schema-order-validation/README.md)，核对合法订单的发布回调和非法字段的错误位置。[NetworkNT Validator](https://github.com/networknt/json-schema-validator)
