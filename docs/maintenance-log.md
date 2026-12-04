@@ -1709,3 +1709,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16，从官方 Valkey 8.1.12 tag 构建 server/cli；`python3 -B labs/valkey-warehouse-leaderboard-ties/verify.py /path/to/valkey-server /path/to/valkey-cli` 五次及干净检出复检。完全相同的分数下，默认前二为 1、9，业务数字前二为 1、11，末位并列全部保留则为 1、11、10、9；空榜和不足 K 也核对。Unix socket 受环境限制，改用已验证归属的独立回环 TCP 实例，未改系统设置。
 
 **清理**　本轮 Valkey 服务已回收，官方源码构建目录、二进制、日志及对照检出均删除并复查；无 JAR、容器、镜像或共享缓存变更。 [运行教程](../labs/valkey-warehouse-leaderboard-ties/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68f3f35a94cb8cfda5eea378369bc2fa4f302c36)
+
+## 2026-12-04 · OpenSSL 区分 SNI、域名、信任与过期
+
+**选题理由**　已有 Caddy HTTPS 反代，但缺少同地址两张证书时，排查 SNI 选证、主机名和有效期的独立对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、OpenSSL CLI 3.5.9。以 `python3 -B labs/openssl-sni-hostname-expiry/verify.py` 三次及干净检出复跑。真实回环握手验证目标 SNI 正确时通过；无 SNI 选默认且目标名不匹配；错误信任库拒绝；两天证书的 1 天窗口通过、3 天提示过期。未访问实际网关、域名或续签系统。
+
+**清理**　测试服务、证书、私钥、临时目录和验证检出已清；无 JAR、容器、镜像或第三方依赖。 [运行教程](../labs/openssl-sni-hostname-expiry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b516fd56df4cb089a2b7ec14ec900680befdda74)
