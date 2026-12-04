@@ -1869,3 +1869,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、sse-starlette 3.4.8、Starlette 1.6.0、Uvicorn 0.52.1、SQLite 3.53.1、HTTPX 0.28.1。执行 `python3 -B labs/sse-starlette-progress-resync/verify.py` 三次并干净检出复跑。读游标 42 补 43/44，过期 41 只拿快照 44，随后 44 增量接到 45，未来 99 拒绝。真回环 HTTP 和本地 SQLite，未运行浏览器自动重连及跨实例持续订阅。
 
 **清理**　ASGI 监听已退出，测试数据库和暂存检出已删除；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/sse-starlette-progress-resync/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c7ba992b0d57ebb50b340b08e16d817e40e519ae)
+
+## 2026-12-04 · JDK BigInteger 核对分次退货总额
+
+**选题理由**　已有整单优惠分摊到商品行，未覆盖商品行净额已经固定后，同一行分多次退怎样守住总额。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `java labs/jdk-biginteger-partial-refund/Verify.java` 三次并干净检出复跑。1000 分分三次得到 333/333/334 分、分两次 666/334 分，超余量被拒，Long.MAX_VALUE 的乘除不溢出；1000 组固定种子分批均保持累计边界。未验证真实退款、数据库或支付渠道。
+
+**清理**　暂存检出已清，未生成 class、JAR、容器或镜像，未修改共享缓存。 [运行教程](../labs/jdk-biginteger-partial-refund/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f43ed78d8dc56ab0b36313de24a38d78063e7f2)
