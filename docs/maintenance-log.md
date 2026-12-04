@@ -1813,3 +1813,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Node.js 24.22.3。运行 `node --test labs/node-json-java-order-id/verify.mjs` 三次及干净检出复跑，两个测试均过。普通数字解析使三个订单只留两个索引键；用 reviver 原始文本或新字符串契约恢复三个。拒绝指数、溢出及非法文本格式；未接生产接口或数据库。
 
 **清理**　两份临时检出已清，未生成 class 或 JAR 文件，无镜像、容器或共享缓存改动。 [运行教程](../labs/node-json-java-order-id/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/268d42389d434bc09cd77586c9180e8c0b66fd2a)
+
+## 2026-12-04 · PyJWT 仓库查询签名公钥轮换
+
+**选题理由**　已有 Spring 方法授权和 HMAC 回调，缺少跨签发端与验签端的正常公钥轮换顺序和验证边界。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、PyJWT 2.13.0、cryptography 50.0.0。运行 `python3 -B labs/pyjwt-warehouse-key-rotation/verify.py` 三次并干净检出复检。分别核对只信旧钥、双钥期、退役旧钥；过期、错误受众和缺查询权限依旧拒绝。真实本地签发与验签，未验证生产部署、JWKS 缓存或真实业务数据。
+
+**清理**　测试密钥仅在进程内存，进程已结束，暂存检出已清；无 JAR、容器、镜像或共享缓存变更。 [运行教程](../labs/pyjwt-warehouse-key-rotation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1d18ba6f5720d03da8f5ff8394406b053d0a9ac3)
