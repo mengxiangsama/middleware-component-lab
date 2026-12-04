@@ -1797,3 +1797,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Git 2.56.1、CPython 3.12.16。运行 `sh labs/git-bisect-coupon-boundary/verify.sh` 三次及干净检出复检。9999/10000/10001 分定位到把大于等于改成大于的提交；缺入口的相邻版本退出 125，Git 只给出两个候选。两套临时仓库均 reset 返回 main。未检查生产仓库及其他分支历史。
 
 **清理**　只删除本轮合成 Git 历史、日志及临时检出，无 JAR、镜像、容器、全局 Git 配置或共享缓存变更。 [运行教程](../labs/git-bisect-coupon-boundary/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/49f8a7b48bdf0adfa3a3a4ac732e9ed0e184aad1)
+
+## 2026-12-04 · Prometheus Python Client 对照 Worker 退出
+
+**选题理由**　已有 Java/Go 抓取、Pushgateway 及多实例查询，缺少 Python 多进程在同一个应用实例中的聚合和退出钩子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、官方客户端 0.23.1 源码（8746c49）。通过 PYTHONPATH 使用独立源码运行 `python3 -B labs/prometheus-python-multiprocess-workers/verify.py` 三次并干净检出复检。HTTP 抓取时两个 Worker 计数 8、在途 6；退出未标记仍为 8/6；标记后 8/4；新空目录两个指标均未出现。未运行 Gunicorn 或 Prometheus 服务端。
+
+**清理**　所有测试子进程与回环监听已结束，临时 mmap 文件、源码、暂存检出均已清，无 JAR、镜像、容器或共享缓存更改。 [运行教程](../labs/prometheus-python-multiprocess-workers/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/52d8bd3ad2918436fcb24c4a134c3c147f0eb0b9)
