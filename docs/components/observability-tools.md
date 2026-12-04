@@ -12,6 +12,10 @@
 - **最小接入**。在 Connections 添加 Prometheus 数据源，填写 Grafana 服务端可访问的 URL 和所需认证，保存并测试连接。在 Explore 选择该数据源，查询 `up` 并缩小时间范围。新建 Dashboard，添加使用同一数据源和查询的 Time series 面板，再保存仪表盘。 [第一个仪表盘](https://grafana.com/docs/grafana/latest/fundamentals/getting-started/first-dashboards/)
 - **验证**。保留 Prometheus 的抓取配置，停止一个测试目标。确认 Explore 和面板在同一时间段都显示该目标的 `up` 从 1 变为 0。连接测试成功但图表为空时，用固定时间范围验证原始查询，再检查面板数据源、变量和查询条件。
 
+## JDK AtomicLong
+
+单进程里按时间上报区间增量，可以用原子取走替代先读后清零。运行 [JDK 发货增量计数实验](../../labs/jdk-atomic-warehouse-counts/README.md)，核对落在清零附近的更新和总量。
+
 ## VictoriaMetrics
 
 VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `remote_write` 后面。看板用 MetricsQL 先对各实例的 Counter 算出窗口增量，再按环境或仓库聚合。运行 [多实例发货量实验](../../labs/victoriametrics-shipment-counter/README.md)，对照一个实例重启前后的原始样本与统计结果。[单节点读写接口](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/)

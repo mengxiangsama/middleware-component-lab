@@ -322,6 +322,7 @@
 | [Dropwizard Metrics](service-tools.md#dropwizard-metrics) | Java 应用计数、分布快照和时间窗样本。**本机实测** · [计算最近装箱批次件数分布](../../labs/dropwizard-rolling-packing-metrics/README.md)。 |
 | [Micrometer](service-tools.md#micrometer) | 在 Java 中记录计数、耗时和分布。**联调实测** · [搭配 Actuator 与 Prometheus 查看发货耗时](../../labs/micrometer-actuator-timer/README.md) · [限制一个指标的标签值数量](../../labs/micrometer-prometheus-tag-budget/README.md)。 |
 | [Prometheus](service-tools.md#prometheus) | 抓取指标、PromQL、记录规则和告警。**联调实测** · [抓取应用业务指标并查询耗时桶](../../labs/micrometer-actuator-timer/README.md) · [用 Go Client 导出原生与经典直方图](../../labs/prometheus-go-native-quote-histogram/README.md)。**可运行** · [测试订单服务抓取失败告警](service-tools.md#测试订单服务抓取失败告警)，含 [pending 状态与等待重置验证](../../labs/prometheus-rules/README.md)。 |
+| [JDK AtomicLong](observability-tools.md#jdk-atomiclong) | 本机原子计数和区间增量边界。**本机实测** · [避免采样清零丢失发货计数](../../labs/jdk-atomic-warehouse-counts/README.md)。 |
 | [VictoriaMetrics](observability-tools.md#victoriametrics) | 时序存储、Prometheus 兼容读写与 MetricsQL。**联调实测** · [按实例处理发货计数器重置再汇总](../../labs/victoriametrics-shipment-counter/README.md)。 |
 | [Telegraf](observability-tools.md#telegraf) | 指标采集、StatsD 聚合和 Influx 行协议。**联调实测** · [按仓区汇总发货计数](../../labs/telegraf-statsd-warehouse-counts/README.md)。 |
 | [Prometheus Pushgateway](observability-tools.md#prometheus-pushgateway) | 短命批任务推送、分组指标覆盖及下线清理。**实测** · [按仓库暴露对账结果](../../labs/prometheus-pushgateway-warehouse-batch/README.md)。 |
