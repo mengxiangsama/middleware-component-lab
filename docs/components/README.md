@@ -306,6 +306,7 @@
 | [Apache Seata](service-tools.md#apache-seata) | AT、TCC、Saga、XA 与全局事务协调。**联调实测** · [搭配 PostgreSQL 验证订单和库存两库提交与回滚](../../labs/seata-at-jdbc/README.md)。 |
 | [Open Policy Agent](service-tools.md#open-policy-agent) | 用 Rego 对请求做策略决策，由应用执行结果。**联调实测** · [搭配 Python 网关按仓库授权查运单](../../labs/opa-shipment-authorization/README.md)。 |
 | [SpiceDB](service-tools.md#spicedb) | 关系授权、权限表达式与一致性检查。**联调实测** · [通过团队授权和撤销仓库权限](../../labs/spicedb-warehouse-permissions/README.md)。 |
+| [JDK Mac](service-tools.md#jdk-mac) | HMAC 与回调原文校验。**本机实测** · [验证发货回调原始字节](../../labs/jdk-mac-shipment-callback/README.md)。 |
 | [Spring Security](service-tools.md#spring-security) | 应用认证、授权与 Spring 方法代理。**本机实测** · [在方法入口核对发货权限和仓库](../../labs/spring-security-warehouse-method/README.md)。 |
 | [OpenBao](service-tools.md#openbao) | 短期数据库凭据、租约和权限策略。**联调实测** · [搭配 PostgreSQL 给发货看板签发只读账号](../../labs/openbao-postgres-credentials/README.md)。 |
 | [OpenTelemetry](service-tools.md#opentelemetry) | Java Agent、追踪、指标、日志与 OTLP 导出。**联调实测** · [Java HTTP 调用传播 Trace Context](../../labs/otel-java-http-propagation/README.md) · [Collector 搭配 Tempo 转发 trace](../../labs/otel-collector-tempo/README.md) · [保留出错发货的整条链路](../../labs/otel-tail-sampling-errors/README.md) · [将发货指标增量转换为累计值](../../labs/otel-delta-to-cumulative/README.md) · [用 Span Links 关联同一批发货的多个生产 trace](../../labs/otel-shipment-batch-span-links/README.md)。 |
