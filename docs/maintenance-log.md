@@ -1701,3 +1701,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1。 `python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 五次复跑及干净检出通过。延迟外键允许先插包裹后补头；缺头提交失败且回滚；连接重置后验证外键启用，旧孤立行仍能查出，事务中临时开启不生效。仅测试隔离 SQLite。
 
 **清理**　临时数据库和对照检出已清，无 JAR、容器、镜像或新装依赖。 [运行教程](../labs/sqlite-shipment-foreign-keys/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c0a9e69c708cc0148d7ddb01ed43ebb8341b320)
+
+## 2026-12-04 · Valkey 排行榜分数边界与并列
+
+**选题理由**　已有 Valkey 缓存失效和 Redis/Valkey 限流，缺少并列时按业务数字 ID 排序及包含末位并列的榜单验证。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16，从官方 Valkey 8.1.12 tag 构建 server/cli；`python3 -B labs/valkey-warehouse-leaderboard-ties/verify.py /path/to/valkey-server /path/to/valkey-cli` 五次及干净检出复检。完全相同的分数下，默认前二为 1、9，业务数字前二为 1、11，末位并列全部保留则为 1、11、10、9；空榜和不足 K 也核对。Unix socket 受环境限制，改用已验证归属的独立回环 TCP 实例，未改系统设置。
+
+**清理**　本轮 Valkey 服务已回收，官方源码构建目录、二进制、日志及对照检出均删除并复查；无 JAR、容器、镜像或共享缓存变更。 [运行教程](../labs/valkey-warehouse-leaderboard-ties/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68f3f35a94cb8cfda5eea378369bc2fa4f302c36)
