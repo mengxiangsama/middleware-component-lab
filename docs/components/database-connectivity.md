@@ -38,6 +38,8 @@ MyBatis 将 Java 接口方法映射到 SQL。通过 XML 或注解配置语句，
 
 运行 [MyBatis + H2 库存条件扣减](../../labs/mybatis-stock-update/README.md)，核对两次并发更新的影响行数和最终库存。
 
+写发货头后用 JDBC 生成键回填，再在同一事务用对应的头 ID 写明细。运行 [MyBatis + H2 发货生成主键](../../labs/mybatis-shipment-generated-keys/README.md)，对照普通、批量 flush 和回滚后对象仍带 ID。
+
 ## MyBatis-Plus
 
 MyBatis-Plus 在 MyBatis 上提供 `BaseMapper<T>`、条件构造器与插件。Spring Boot 4 项目通过 `mybatis-plus-spring-boot4-starter` 接入数据源和 Mapper。实体映射到表后，Mapper 自带常见的新增、按主键查询、更新和删除。[Maven 接入](https://baomidou.com/getting-started/install/) · [持久层接口](https://baomidou.com/guides/data-interface/)

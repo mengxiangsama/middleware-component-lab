@@ -20,6 +20,7 @@
 | 仓库积压指标怎样区分 0 单和未上报 | [Prometheus 缺失指标](labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。 |
 | Kafka 一仓失败怎样暂停该分区、不耽误另一仓 | [Kafka 分区暂停和位点](labs/kafka-warehouse-partition-pause/README.md)，核对继续消费、恢复与组位点。 |
 | 中文商品标题和精确 SKU 怎样分别检索 | [Lucene SmartCN](labs/lucene-smartcn-catalog-title/README.md)，核对分词对齐和 SKU 前导零。 |
+| 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
