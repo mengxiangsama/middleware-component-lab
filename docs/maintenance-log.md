@@ -1565,3 +1565,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。干净检出运行 `java labs/jaxp-carrier-manifest-schema/ManifestValidation.java labs/jaxp-carrier-manifest-schema/manifest-v1.xsd` 5 次。有效输入和失败后的有效重试各得两条运单、200 分；重复、空 ID、缺运费、负金额、小数金额及错误命名空间分别被拒绝。去掉唯一约束的对照错误接受重复 ID，被验证器报出。只实测单份 XML、XSD、DOM 明细，不连接生产或承运商。
 
 **清理**　独立对照目录已删除并复查。源文件模式未在仓库生成 class 或 JAR，未创建容器、下载镜像或安装依赖。 [运行教程](../labs/jaxp-carrier-manifest-schema/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4379557a73e6acfd1fe50293db9de2a4ca8f526)
+
+## 2026-12-04 · Python heapq.merge 合并多仓发货清单
+
+**选题理由**　已有 CSV 导入、运费对账连接和 MySQL 单仓排序实验，缺少把各仓已排序的流安全地合为一份的示例。选择 Python heapq，并用真实 CSV 和临时文件核对结果。
+
+**实测**　Debian 13 x86_64 云电脑、Python 3.12.16；`python3 -B -m unittest discover -s labs/python-heapq-shipment-export -v` 连跑 5 次并在干净检出复跑。三项均通过：同秒按 ID 排序，4 行合计 320 分；逆序输入保留已有报表；相同完整键拒绝并未发布。未做生产吞吐或跨时间业务 ID 去重。
+
+**清理**　测试 CSV 和对照检出已删；无 JAR、容器、镜像或新增依赖。 [运行教程](../labs/python-heapq-shipment-export/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45e45c58048fcc6441a9df1c339b5fa2b1faa048)
