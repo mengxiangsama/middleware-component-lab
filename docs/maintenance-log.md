@@ -2069,3 +2069,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0。运行 `sh labs/poi-sax-shipment-sparse/verify.sh`。初稿按旧 API 用 XSSFComment 无法编译，改为 6.0.0 的 Comment 后通过。真实测试文件的稀疏行只回调 A3、C3，B3 缺失；零件数和缺件数分别定位 C4、C5。读取正确行 `000123-1 / SKU-A / 2`；不测试公式、大表或生产接入。
 
 **清理**　测试 XLSX 和独立下载的依赖 JAR 已由脚本清理；编译失败尝试也清理，验证临时目录无残留。无容器、镜像或共享 Maven 缓存变化。 [运行教程](../labs/poi-sax-shipment-sparse/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/06ef182b71792953e2a3a18063c3f651b377884e)
+
+## 2026-12-04 · HikariCP 软驱逐库存连接（傍晚追加）
+
+**选题理由**　已有连接池容量与监控，缺少软驱逐后在途事务及已空闲连接分别怎样退役的实际对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、HikariCP 6.3.3、H2 2.3.232。运行 `sh labs/hikaricp-soft-evict-stock/verify.sh`。旧借用者在同一会话提交 7→5，独立读连接提交前看到 7；满池仍超时。归还旧连接后拿到不同会话，空闲会话也可软驱逐再换。未测试生产配置传播、网络或凭据变更。
+
+**清理**　池和内存数据库关闭，独立的依赖 JAR 全部删除，无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/hikaricp-soft-evict-stock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/616d66e65891c2e9bf651fddbadc30cb8f289d33)
