@@ -1613,3 +1613,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、CPython 3.12.16。以 `python3 -B -m unittest discover -s labs/python-subprocess-export-timeout -v` 运行 3 次，干净检出复跑通过。成功输出 120 分报表，退出码 3 不发布；超时助手收到 TERM，原报表不变，临时输出删除。未验证 KILL 升级、外部进程脱组或 Windows。
 
 **清理**　测试进程回收，临时输出和对照目录已清；无 JAR、容器、镜像或新增依赖。 [运行教程](../labs/python-subprocess-export-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4662e106f026fea3d4dcb53c469a85b72314aba)
+
+## 2026-12-04 · AnyIO 线程配额与同步导出取消
+
+**选题理由**　已有异步进度和本机命令超时，但缺少 Python 异步服务取消等待后，实际同步工作仍占资源的具体对照。采用已经可用的真实 AnyIO。
+
+**实测**　Debian 13 x86_64 云电脑、CPython 3.12.16、AnyIO 4.14.2 的 asyncio 后端。 `python3 -B labs/anyio-export-thread-limit/verify.py` 重复 5 次及干净检出复跑。容量设为 1，默认取消策略实际线程峰值 1，提前放弃等待的分支峰值 2；两个模式下释放线程后都得到两份内容符合各自任务预期、各 200 分的独立文件。未测试 Trio 或生产部署。
+
+**清理**　工作线程退出、测试文件及独立目录已清；没有新装依赖、生成 JAR 或拉镜像。 [运行教程](../labs/anyio-export-thread-limit/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/79b10b4da1f61293016e2ec6f267cf9fe4496159)
