@@ -1621,3 +1621,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、CPython 3.12.16、AnyIO 4.14.2 的 asyncio 后端。 `python3 -B labs/anyio-export-thread-limit/verify.py` 重复 5 次及干净检出复跑。容量设为 1，默认取消策略实际线程峰值 1，提前放弃等待的分支峰值 2；两个模式下释放线程后都得到两份内容符合各自任务预期、各 200 分的独立文件。未测试 Trio 或生产部署。
 
 **清理**　工作线程退出、测试文件及独立目录已清；没有新装依赖、生成 JAR 或拉镜像。 [运行教程](../labs/anyio-export-thread-limit/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/79b10b4da1f61293016e2ec6f267cf9fe4496159)
+
+## 2026-12-04 · Java NIO 报表首次发布不覆盖
+
+**选题理由**　已有导出阶段观测和单作业临时文件发布，缺少两个重试 Worker 竞争同一不可变下载路径的对照。用真实文件和摘要核对是否覆盖。
+
+**实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1、tmpfs。按教程运行 `java labs/jdk-nio-first-publisher/FirstReportPublisher.java "$work_dir"` 五次并在干净检出复跑。200 和 201 分的等长输出连续原子移动都成功，摘要被替换；两线程竞争硬链接只有一个发布成功，最终摘要始终对应胜出者。未验证断电或远程文件系统。
+
+**清理**　复查两批报告、临时文件和验证检出已清，不含 JAR、容器或镜像。 [运行教程](../labs/jdk-nio-first-publisher/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/63abeccb8688941dc1570830cbaa221b1cc4a82d)
