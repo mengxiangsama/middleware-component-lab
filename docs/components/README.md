@@ -176,6 +176,7 @@
 | [Debezium](data-pipelines.md#debezium) | 数据库连接器、变更事件、快照和 offset 恢复。**联调实测** · [搭配 PostgreSQL 读取订单 CDC](../../labs/debezium-postgres-events/README.md) · [路由发货事务 Outbox 事件](../../labs/debezium-postgres-outbox/README.md)。 |
 | [MongoDB Change Stream](data-pipelines.md#mongodb-change-stream) | 订阅集合变更、持久化恢复令牌、重启续读。**联调实测** · [恢复订单看板消费者](../../labs/mongodb-change-stream-resume/README.md)。 |
 | [Apache Kafka Connect](data-pipelines.md#apache-kafka-connect) | Source/Sink 插件、Worker、REST 与位点管理。**联调实测** · [搭配 Kafka 传输追加文件并续跑](../../labs/kafka-connect-filestream/README.md)。 |
+| [xxHash](data-pipelines.md#xxhash) | 非加密流式指纹与固定字节序。**本机实测** · [不同分块核对同一发货清单](../../labs/xxhash-shipment-stream/README.md)。 |
 | [fxamacker/cbor](data-pipelines.md#fxamackercbor) | Go CBOR 编解码、确定性和严格字段校验。**本机实测** · [为库存快照生成稳定内容指纹](../../labs/cbor-stock-fingerprint/README.md)。 |
 | [Apache Avro](data-pipelines.md#apache-avro) | 事件 Schema、二进制编码与逻辑类型。**本机实测** · [以 decimal 精确传递发货费用](../../labs/avro-shipment-fee-decimal/README.md)。 |
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
