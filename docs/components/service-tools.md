@@ -405,6 +405,8 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 同一 JVM 里用写锁更新多个缓存字段；读者复制后校验，再按需用读锁重读。[库存展示快照](../../labs/jdk-stamped-stock-snapshot/README.md)确定性地复现实例缓存混读和正确结果。
 
+应用写库存可直接用 HTTP `If-Match` 表达预期版本。运行 [JDK HTTP 库存版本条件](../../labs/jdk-http-if-match-stock/README.md)，核对无版本 428、旧版本 412，以及重读后重新计算剩余量。
+
 ## JDK Mac
 
 回调入口先按协议对原始字节验签，再解析业务载荷。运行 [JDK HmacSHA256 发货回调](../../labs/jdk-mac-shipment-callback/README.md)，核对字节差异、时间窗和重复回调仍需业务幂等的边界。
