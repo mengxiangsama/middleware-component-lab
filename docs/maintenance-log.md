@@ -1749,3 +1749,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、官方 xxHash v0.8.3。以 `sh labs/xxhash-shipment-stream/verify.sh /path/to/xxHash-v0.8.3` 三次运行并干净检出复检。1/17/4096 字节分块的指纹相同且与官方 xxhsum -H2 相符；改变一笔运费则不同；块长 0 报错。未测试真实负载、吞吐或安全攻击场景。
 
 **清理**　编译的参考 CLI、本轮上游源码及实验临时输出和检出均清，无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/xxhash-shipment-stream/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9dff406663ec8f43c1a438923919e121fe0ab927)
+
+## 2026-12-04 · Python jsonschema 组合仓库发货事件
+
+**选题理由**　仓库已有 NetworkNT 单对象的条件校验，缺少跨发货事件复用基础字段、又不放行未知扩展的例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、jsonschema 4.26.0。运行 `python3 -B labs/jsonschema-warehouse-event-compose/verify.py` 三次并在干净暂存检出复跑，四组测试全过。基础规则的 false 误拒仓库字段，显式 true 又会放行拼写错误；组合到外层后仅合法事件进入回调，字符串运单号 000423 原样保留。没有真实消息队列或业务数据。
+
+**清理**　两个一次性检出已删；无 JAR、镜像、容器或依赖缓存变更。 [运行教程](../labs/jsonschema-warehouse-event-compose/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ad4d87d7df9dc469a88e6f51daf478c394f378a)
