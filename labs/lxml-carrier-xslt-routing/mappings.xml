@@ -1,0 +1,4 @@
+<mappings>
+  <state carrier="carrier-a" event="10" status="ACCEPTED"/>
+  <state carrier="carrier-b" event="10" status="DELIVERED"/>
+</mappings>

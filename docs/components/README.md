@@ -204,6 +204,7 @@
 | [Apache Commons CSV](data-pipelines.md#apache-commons-csv) | CSV 表头、转义与记录解析。**本机实测** · [搭配 Commons IO 读取带 BOM 的发货费用文件](../../labs/commons-csv-shipment-import/README.md)。 |
 | [jsoup](data-pipelines.md#jsoup) | HTML 解析、CSS 选择器及标签属性许可清单。**本机实测** · [导入供应商商品目录](../../labs/jsoup-supplier-catalog/README.md)。 |
 | [Woodstox](data-pipelines.md#woodstox) | StAX 游标、XML 命名空间与错误位置。**本机实测** · [按批暂存仓库发货清单](../../labs/woodstox-shipment-manifest/README.md)。 |
+| [lxml XSLT](data-pipelines.md#lxml-xslt) | XML 命名空间、样式表和键匹配。**本机实测** · [按仓库统一承运商状态](../../labs/lxml-carrier-xslt-routing/README.md)。 |
 | [Python gzip](data-pipelines.md#python-gzip) | 流式压缩、可控头和 CRC 校验。**本机实测** · [复现发货 CSV 压缩摘要](../../labs/python-reproducible-gzip-export/README.md)。 |
 | [Zstandard](data-pipelines.md#zstandard) | 流式压缩、解压和帧校验。**本机实测** · [用 Go 压缩并核对仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md) · [给小库存事件训练字典](../../labs/zstd-stock-event-dictionary/README.md)。 |
 | [openpyxl](data-pipelines.md#openpyxl) | Python XLSX 读写、单元格类型及只读导入。**本机实测** · [保留发货表的文本 ID](../../labs/openpyxl-shipment-text-ids/README.md)。 |

@@ -218,6 +218,7 @@
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
 | 供应商只提供 HTML 商品目录时怎样导入 | [jsoup + Java](labs/jsoup-supplier-catalog/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jsoup-supplier-catalog/pom.xml clean test`，核对 SKU、价格及允许保留的说明格式。 |
 | 怎样分批导入承运商 XML 清单并拦住截断文件 | [Woodstox + StAX](labs/woodstox-shipment-manifest/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/woodstox-shipment-manifest/pom.xml clean test`，核对批次、包裹数和导入标记。 |
+| 不同承运商的 XML 状态码怎样统一并分仓 | [lxml + XSLT](labs/lxml-carrier-xslt-routing/README.md)，对照映射、未知码和歧义。 |
 | 下载仓库对账报表中断后怎样按版本续传 | [Go net/http + Range](labs/go-http-range-report-download/README.md)，运行 `go -C labs/go-http-range-report-download test -count=1 -v`，核对原版本续传、版本切换和偏移超限。 |
 | 为什么同一发货 CSV 重跑后 gzip 摘要会改变 | [Python gzip 可复核归档](labs/python-reproducible-gzip-export/README.md)，核对压缩头、账单金额和 CRC。 |
 | 分块读取同一份清单时怎样对得上文件指纹 | [xxHash 流式指纹](labs/xxhash-shipment-stream/README.md)，对照不同读取块与费用真正变化。 |

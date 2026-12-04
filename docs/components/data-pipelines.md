@@ -187,6 +187,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 承运商交付大批 XML 运单时，可用 Woodstox 的 StAX 游标逐条读，每凑够一批就写入同一个导入 ID 的暂存区。读完整份文档后再标记该导入可用。运行 [Woodstox 发货 XML 清单](../../labs/woodstox-shipment-manifest/README.md)，核对批次大小、截断文件未发布和无效包裹数的行号。[Woodstox](https://github.com/FasterXML/woodstox)
 
+## lxml XSLT
+
+不同承运商复用同一状态码时，可以用组合键匹配由业务维护的状态表。[承运商 XML 状态转换](../../labs/lxml-carrier-xslt-routing/README.md)对照归一结果、未知码隔离和重复配置失败。
+
 ## Python gzip
 
 重跑相同 CSV 时，gzip 的时间和文件名也可能改变压缩摘要。运行 [可复核 gzip 发货清单](../../labs/python-reproducible-gzip-export/README.md)，区分头部差异、真正业务更改和归档损坏。

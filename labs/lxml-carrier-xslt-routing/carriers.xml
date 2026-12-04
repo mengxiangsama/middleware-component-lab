@@ -1,0 +1,6 @@
+<c:manifest xmlns:c="urn:lab:carrier-manifest">
+  <c:shipment warehouse="HZ-01" carrier="carrier-a" event="10" tracking="000401"/>
+  <c:shipment warehouse="HZ-01" carrier="carrier-b" event="10" tracking="000402"/>
+  <c:shipment warehouse="HZ-01" carrier="carrier-a" event="99" tracking="000403"/>
+  <c:shipment warehouse="NB-01" carrier="carrier-a" event="10" tracking="000404"/>
+</c:manifest>
