@@ -2101,3 +2101,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、CPython 3.12.16、Apache RocketMQ 5.5.1 已验官方 SHA-512。执行 `python3 -B labs/rocketmq-sql92-warehouse-priority/verify.py /path/to/rocketmq-all-5.5.1-bin-release`。真实自建 NameServer 和 Broker，组一收 5 条；另一组仅收优先级 7 和 10 的东仓两条，西仓、低优先级和缺值均不匹配。仅 Remoting 客户端，不验证阿里云、gRPC、真实调度或消费幂等。
 
 **清理**　自建服务均由脚本关停，实际临时数据和日志删除；发行包和依赖只放隔离目录以便复跑，无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/rocketmq-sql92-warehouse-priority/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dfa73ef2ef95eef5a99885cfa54f911ff7b9ae4c)
+
+## 2026-12-04 · Caffeine AsyncCache 报价调用超时隔离（傍晚追加）
+
+**选题理由**　已有批量价格缓存和后台刷新，缺少同 SKU 共享加载时，单个等待者超时如何不污染共享结果的对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Caffeine 3.3.1。运行 `sh labs/caffeine-async-caller-timeout/verify.sh`。共享 Future 上直接超时使两名等待者都失败；复制独立视图后，仅短预算等待者失败，后续两个读取仍得 219，加载次数为 1。真实 Caffeine、受控异步回源，不测生产 HTTP。
+
+**清理**　本轮独立下载的一个 Caffeine JAR 已删，内存缓存随 JVM 退出，无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/caffeine-async-caller-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/359e05e7517b4936d3b9567b3571261804c86c2c)
