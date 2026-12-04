@@ -188,6 +188,7 @@
 | 两个运营编辑同一个商品怎样防止旧表单覆盖新修改 | [MyBatis-Plus + Spring Boot 4 乐观锁](labs/mybatis-plus-optimistic-lock/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-optimistic-lock/pom.xml clean verify`，核对受影响行数、版本和最终商品内容。 |
 | PostgreSQL 多商家共表时怎样让数据库限制读写范围 | [PostgreSQL 行级安全](labs/postgresql-rls-store-orders/README.md)，运行 `python3 -B -u labs/postgresql-rls-store-orders/verify.py` 核对角色、无条件更新和跨商家写入。 |
 | 多个商家共用订单表，怎样隔离读写并给订单生成 ID | [MyBatis-Plus + Spring Boot 4 多租户与雪花 ID](labs/mybatis-plus-tenant-id/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/mybatis-plus-tenant-id/pom.xml clean verify`，核对租户范围和自动生成的主键。 |
+| 同台机器上的定时对账与手工补跑怎样避免重叠 | [Python flock](labs/python-flock-warehouse-reconcile/README.md)，核对忙退出、正常释放和异常退出后接管。 |
 | 多个 Spring 应用副本怎样避免同时跑同一份日报 | [Spring Scheduling + ShedLock + JDBC](labs/shedlock-jdbc/README.md)，运行 `./mvnw -B -f labs/shedlock-jdbc/pom.xml clean test` 核对持锁时跳过和释放后的执行。 |
 | 本机订单截止检查被反复改期时怎样及时移除旧任务 | [JDK 定时线程池](labs/jdk-scheduler-replace-timeout/README.md)，对照取消队列和付款竞争。 |
 | 保存仓库的日报计划前怎样核对 cron 方言和时区 | [cron-utils + Java](labs/cron-utils-warehouse-schedule-preview/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/cron-utils-warehouse-schedule-preview/pom.xml clean test`，核对当地运行时间与 UTC。 |

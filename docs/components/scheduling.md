@@ -14,6 +14,10 @@
 - Broadcast 在目标 Worker 上运行。Map 分发子任务，MapReduce 再汇总子任务结果。任务重试或 Worker 离线会改变分片执行时序，分片处理与汇总均可能重复执行。
 - 验证部分分片完成后 Worker 退出、重跑时已完成分片的处理、汇总失败后恢复，以及工作流依赖失败时的状态。[PowerJob 官方功能与文档入口](https://github.com/PowerJob/PowerJob)
 
+## Linux flock
+
+同台 Linux 机器的定时和手动任务可以竞争同一文件的排他锁。运行 [Python flock 仓库对账](../../labs/python-flock-warehouse-reconcile/README.md)，确认重叠执行被跳过，以及异常退出后无需删除锁文件便能重新执行。
+
 ## ShedLock
 
 多副本应用的 Spring `@Scheduled` 会各自触发。ShedLock 为方法增加一个共享的、有时间上限的锁。用 `JdbcTemplateLockProvider` 让各副本访问同一个数据库的锁表，同一个任务复用同一锁名。锁被占用时，本次调用跳过。设置 `lockAtMostFor` 时要留足最长运行时间，需要防止顺序重跑重复入账时再按业务日期做幂等。[Spring 集成与 JDBC 提供者](https://github.com/lukas-krecan/ShedLock/tree/shedlock-parent-7.12.0#usage)

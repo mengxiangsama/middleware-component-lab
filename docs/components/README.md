@@ -110,6 +110,7 @@
 | --- | --- |
 | [XXL-JOB](scheduling.md#xxl-job) | 执行器注册、Cron、路由、分片广播和失败重试 |
 | [PowerJob](scheduling.md#powerjob) | Worker 接入、单机或广播执行、Map/MapReduce 和工作流 |
+| [Linux flock](scheduling.md#linux-flock) | 同机任务协调、非阻塞竞争和进程退出释放。**本机实测** · [阻止仓库对账重叠](../../labs/python-flock-warehouse-reconcile/README.md)。 |
 | [ShedLock](scheduling.md#shedlock) | 协调多个 Spring 实例上的同名定时任务。**联调实测** · [搭配 JDBC 共享日报任务锁](../../labs/shedlock-jdbc/README.md)。 |
 | [JDK ScheduledThreadPoolExecutor](scheduling.md#jdk-scheduledthreadpoolexecutor) | 单进程延时队列及取消策略。**本机实测** · [替换本机订单超时检查](../../labs/jdk-scheduler-replace-timeout/README.md)。 |
 | [cron-utils](scheduling.md#cron-utils) | Java cron 方言校验和指定时区下的触发预览。**本机实测** · [预览仓库日报跨夏令时的运行时间](../../labs/cron-utils-warehouse-schedule-preview/README.md)。 |
