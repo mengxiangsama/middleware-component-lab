@@ -1741,3 +1741,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、NumPy 2.3.5；`python3 -B -m unittest discover -s labs/numpy-inventory-cent-overflow -v` 五次及干净检出复跑。后置提升仍得到 −694967196，乘法前提升得到 3600000100 分；合计超过有符号 BIGINT 拒绝，边界值原样返回。未接生产数据。
 
 **清理**　临时检出已清，无 JAR、镜像、容器或新的依赖安装。 [运行教程](../labs/numpy-inventory-cent-overflow/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4adaf425365d13197872aa4ff8d99272515b6914)
+
+## 2026-12-04 · xxHash 跨分块核对发货 CSV
+
+**选题理由**　已有 CBOR 规范化和 gzip 归档校验，缺少为完整字节流持续累计一个快速非加密指纹的例子。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、官方 xxHash v0.8.3。以 `sh labs/xxhash-shipment-stream/verify.sh /path/to/xxHash-v0.8.3` 三次运行并干净检出复检。1/17/4096 字节分块的指纹相同且与官方 xxhsum -H2 相符；改变一笔运费则不同；块长 0 报错。未测试真实负载、吞吐或安全攻击场景。
+
+**清理**　编译的参考 CLI、本轮上游源码及实验临时输出和检出均清，无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/xxhash-shipment-stream/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9dff406663ec8f43c1a438923919e121fe0ab927)
