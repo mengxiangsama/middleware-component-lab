@@ -1605,3 +1605,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。以 `java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java` 复跑 5 次，干净检出再通过。替换 100 次后，默认队列有 101 个条目，打开取消移除后仅剩 1 个；已启动回调在取消后完成但不关闭已付款订单，未付款对照关闭一次。实测 JVM 和模拟状态，不包含数据库或重启恢复。
 
 **清理**　线程池通过终止检查，独立检出已清；无 JAR、容器、镜像或依赖安装。 [运行教程](../labs/jdk-scheduler-replace-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f6df168d1ae48654b212825d2183b225dcc19d7)
+
+## 2026-12-04 · Python subprocess 限时发货导出
+
+**选题理由**　已有 Taskfile 编排和 HTTP 超时验证，缺少本机导出命令带助手进程时的安全终止与文件交付。通过真实 Linux 进程组核对，而不只检查退出文字。
+
+**实测**　Debian 13 x86_64 云电脑、CPython 3.12.16。以 `python3 -B -m unittest discover -s labs/python-subprocess-export-timeout -v` 运行 3 次，干净检出复跑通过。成功输出 120 分报表，退出码 3 不发布；超时助手收到 TERM，原报表不变，临时输出删除。未验证 KILL 升级、外部进程脱组或 Windows。
+
+**清理**　测试进程回收，临时输出和对照目录已清；无 JAR、容器、镜像或新增依赖。 [运行教程](../labs/python-subprocess-export-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4662e106f026fea3d4dcb53c469a85b72314aba)
