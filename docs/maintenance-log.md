@@ -1973,3 +1973,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1。执行 `python3 -B labs/sqlite-shipment-savepoint/verify.py` 三次。真实文件库与另一连接核对：提交前不可见；0 件坏行的明细未残留，其余 2 条正常行和 1 条拒绝记录提交；后一批遇到重复主键时，该批已写成功行和拒绝记录均回滚。未测真实 CSV、并发写者或远端数据库。
 
 **清理**　验证关闭连接并断言本轮临时数据库目录已删除。运行前未使用 Docker；本轮无 JAR、容器或下载镜像，不改共享缓存。 [运行教程](../labs/sqlite-shipment-savepoint/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6b047c2898d2c0f11a2292a8de6147475de912ae)
+
+## 2026-12-04 · JDK Phaser 动态盘点汇总（傍晚追加）
+
+**选题理由**　已有定时任务和并发限制，缺少动态发现分片后等齐、区分结束和结果成功的独立示例。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java labs/jdk-phaser-inventory-report/Verify.java`。门闩放行前分片未到齐，汇总未发布；3 个正常分片合计 9，单分片失败时不发布部分汇总，空批按约定为 0。实测同 JVM 调度，不验证跨进程或持久发布。
+
+**清理**　Java 源文件模式运行，进程退出，测试目录没有生成 class/JAR；无容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-phaser-inventory-report/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e71dd60de542886222bb6b83e7f0d20cc1dc70d)
