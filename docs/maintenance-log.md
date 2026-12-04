@@ -1557,3 +1557,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、Node.js 24.22.3。运行 `node --test labs/node-worker-shipment-bytes/report.test.mjs`，复跑 5 次，每次 3 项通过，随后独立执行同一命令再次通过。移交时发送端主视图和别名长度归零，Worker 收到 42 字节、核对两条运单及 200 分；克隆后修改原缓冲区不影响 Worker 的 SHA-256；重复运单返回失败且无金额。不包含压测或真实生产文件。
 
 **清理**　每项测试均终止本轮 Worker；测试只使用内存数据，无构建产物、JAR、容器、镜像或依赖安装；未动共享缓存。 [运行教程](../labs/node-worker-shipment-bytes/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a0bcad59e40c7e77331de151896f89f866952847)
+
+## 2026-12-04 · Java JAXP + XSD 承运商清单校验
+
+**选题理由**　已有 JSON Schema 的订单场景，缺少传统承运商 XML 的命名空间、重复业务键和整数金额校验例子。用 JDK 自带 JAXP，无需新下载依赖。
+
+**实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。干净检出运行 `java labs/jaxp-carrier-manifest-schema/ManifestValidation.java labs/jaxp-carrier-manifest-schema/manifest-v1.xsd` 5 次。有效输入和失败后的有效重试各得两条运单、200 分；重复、空 ID、缺运费、负金额、小数金额及错误命名空间分别被拒绝。去掉唯一约束的对照错误接受重复 ID，被验证器报出。只实测单份 XML、XSD、DOM 明细，不连接生产或承运商。
+
+**清理**　独立对照目录已删除并复查。源文件模式未在仓库生成 class 或 JAR，未创建容器、下载镜像或安装依赖。 [运行教程](../labs/jaxp-carrier-manifest-schema/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4379557a73e6acfd1fe50293db9de2a4ca8f526)
