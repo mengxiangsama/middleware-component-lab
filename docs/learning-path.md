@@ -322,6 +322,8 @@ HTTP 报表要等待阻塞 I/O 时，运行 [Undertow + XNIO Worker](../labs/und
 
 订单页面的 WebSocket 后端准备下线时，运行 [NGINX + Netty WebSocket](../labs/nginx-netty-websocket/README.md)，检查摘除后新连接的去向，以及旧连接是否还能收发。
 
+仓库导出页刷新速度跟不上进度事件时，运行 [RxJava Flowable 最新进度](../labs/rxjava-latest-export-progress/README.md)，核对每个订阅的请求配额、保留的最后进度与取消行为。
+
 仓库导出的页面需要在断线后继续接收进度时，运行 [Spring WebFlux SSE](../labs/webflux-export-progress-sse/README.md)，核对带游标重连时的补发和后续实时事件。
 
 订单 API 准备升级 JSON 字段时，运行 [Spring MVC + Spring Boot 4 版本实验](../labs/spring-mvc-api-version/README.md)，核对缺省版本、显式新版本和异常版本的 HTTP 结果。
