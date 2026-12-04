@@ -8,6 +8,10 @@
 
 JDK 21 虚拟线程持 monitor 阻塞时，可用 JFR 的 `jdk.VirtualThreadPinned` 对照事件线程与应用栈；JDK 24 的 monitor 行为有变化。运行 [发货虚拟线程诊断](../../labs/jfr-virtual-shipment-pinning/README.md)验证版本边界内的差异。
 
+## Linux RLIMIT_NOFILE
+
+文件、网络连接与管道会占用同一个进程的描述符额度。[仓库分片句柄预算](../../labs/linux-fd-warehouse-batch-budget/README.md)对照实际 EMFILE 和有界批量读取。
+
 ## Grafana
 
 - **常用功能**。查询数据源、临时排查和保存仪表盘。Explore 适合交互式查询，Dashboard 用于重复查看同一组面板。 [数据源](https://grafana.com/docs/grafana/latest/datasources/) · [Explore](https://grafana.com/docs/grafana/latest/visualizations/explore/)

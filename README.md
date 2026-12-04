@@ -317,6 +317,7 @@
 | 应用日志下游变慢时，哪些日志会先被 Logback 丢弃 | [Logback AsyncAppender](labs/logback-async-overload/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/logback-async-overload/pom.xml clean test`，核对 INFO、WARN 和恢复后的写入顺序。 |
 | 发货检查交给线程池后怎样把请求号写进日志 | [Micrometer Context Propagation + Logback](labs/micrometer-mdc-executor/README.md)，运行 `./mvnw -B -ntp -f labs/micrometer-mdc-executor/pom.xml clean test` 核对日志字段和异常后恢复。 |
 | 多个发货 Worker 怎样共同写入和轮转同一份日志 | [Python 日志队列](labs/python-logging-worker-rotation/README.md)，核对归档、正常停机与请求号。 |
+| 仓库批量导入怎样不耗尽文件句柄 | [Linux 进程描述符上限](labs/linux-fd-warehouse-batch-budget/README.md)，对照全开失败和按批回收。 |
 | 仓库导出失败时怎样区分读数据和发布文件失败 | [JDK Flight Recorder 自定义事件](labs/jfr-shipment-export-phases/README.md)，核对阶段、结果和真正写出的文件。 |
 | Java 发货确认变慢时怎样找出正在等待的锁 | [JDK Flight Recorder 锁竞争](labs/jfr-shipment-lock/README.md)，用 JDK 21 运行示例并打印 `jdk.JavaMonitorEnter`，核对线程、调用栈和等待时长。 |
 | Java 21 虚拟线程怎样核对持锁阻塞占用载体线程 | [JFR 虚拟线程固定诊断](labs/jfr-virtual-shipment-pinning/README.md)，用实际事件与调用栈定位。 |

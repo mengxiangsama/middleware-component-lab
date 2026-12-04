@@ -318,6 +318,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [JDK Flight Recorder](observability-tools.md#jdk-flight-recorder) | JVM 事件录制、等待线程、调用栈与时长分析。**本机实测** · [定位发货确认锁竞争](../../labs/jfr-shipment-lock/README.md) · [记录发货导出的业务阶段](../../labs/jfr-shipment-export-phases/README.md) · [诊断 Java 21 虚拟线程固定](../../labs/jfr-virtual-shipment-pinning/README.md)。 |
+| [Linux RLIMIT_NOFILE](observability-tools.md#linux-rlimit_nofile) | 进程文件描述符上限、EMFILE 与排查。**本机实测** · [限制报表分片打开数](../../labs/linux-fd-warehouse-batch-budget/README.md)。 |
 | [Dapr](service-tools.md#dapr) | Sidecar API、可插拔状态存储和 ETag 乐观并发。**联调实测** · [带版本保存库存状态](../../labs/dapr-state-etag/README.md)。 |
 | [CoreDNS](service-tools.md#coredns) | DNS zone 匹配、条件转发和本地权威解析。**联调实测** · [按发货与退货域转发](../../labs/coredns-conditional-forwarding/README.md)。 |
 | [Node.js DNS](service-tools.md#nodejs-dns) | 真实 DNS 查询、正缓存与 TTL 边界。**联调实测** · [切换库存服务地址](../../labs/node-dns-stock-ttl/README.md)。 |
