@@ -1725,3 +1725,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、zlib 1.3.2；`python3 -B -m unittest discover -s labs/python-reproducible-gzip-export -v` 五次及干净检出复检。改头导致压缩摘要变而 CSV 不变；固定头压缩字节一致；实际运费变化和损坏 CRC 都被发现。只验证固定运行时与压缩参数。
 
 **清理**　所有临时 CSV、gzip 文件与对照目录均清，未下载依赖、JAR 或镜像。 [运行教程](../labs/python-reproducible-gzip-export/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43c492bcd6cd2019bab86a88dcc52480c9af3573)
+
+## 2026-12-04 · Mosquitto MQTT 5 保留库位状态
+
+**选题理由**　已有 MQTT 持久会话和遗嘱教程，缺少把当前快照交给新订阅者以及快照失效的真实 broker 对照。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16，官方 Mosquitto v2.0.22 源码构建，Paho v2.1.0 从官方源码导入。以 `python3 -B labs/mosquitto-warehouse-retained-state/verify.py /path/to/mosquitto` 三次及干净检出复检。最新 1 覆盖旧 3；发布空 retained 或2 秒寿命到期，新订阅者仅收到实时探针。实验是单 broker 回环和 MQTT 5，不接生产。
+
+**清理**　已回收各轮测试 broker 和客户端，删除临时配置、下载的两个源码树、二进制、日志和验证目录；无 JAR、容器、镜像或共享缓存更改。 [运行教程](../labs/mosquitto-warehouse-retained-state/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b58d1d05a9d7f0abe0c31f4bc4733fe9087a14e)
