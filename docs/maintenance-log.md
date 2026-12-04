@@ -2109,3 +2109,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Caffeine 3.3.1。运行 `sh labs/caffeine-async-caller-timeout/verify.sh`。共享 Future 上直接超时使两名等待者都失败；复制独立视图后，仅短预算等待者失败，后续两个读取仍得 219，加载次数为 1。真实 Caffeine、受控异步回源，不测生产 HTTP。
 
 **清理**　本轮独立下载的一个 Caffeine JAR 已删，内存缓存随 JVM 退出，无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/caffeine-async-caller-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/359e05e7517b4936d3b9567b3571261804c86c2c)
+
+## 2026-12-04 · openpyxl 发货结算公式缓存（傍晚追加）
+
+**选题理由**　已有日期和文本运单导入，缺少 Excel 已保存公式缓存与服务端重算不同的实测。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、openpyxl 3.1.5。运行 `python3 -B labs/openpyxl-shipment-formula-cache/verify.py`。夹具预置旧缓存，真实读取时 D2 是缓存 10 或原公式；以 7×2 分的可信字面量重算 14，B3 输入公式和 D4 合计不符均拒，正常字面量通过。未运行 Excel/LibreOffice 或实际结算流程。
+
+**清理**　本轮两个合成 XLSX 与临时目录均移除，无 JAR、容器、镜像或共享缓存变化。 [运行教程](../labs/openpyxl-shipment-formula-cache/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01ab682879bb61534b98e192262370a322ae364c)
