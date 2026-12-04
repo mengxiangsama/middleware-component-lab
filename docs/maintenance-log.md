@@ -1581,3 +1581,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、Node.js 24.22.3。干净检出运行 `node --test labs/node-async-context-carrier/carrier-context.test.mjs` 五次，每次两项通过。东仓先等待，西仓先回 503，东仓后回 200。共享变量错误地把东仓成功日志标成西仓；AsyncLocalStorage 两边标识正确，请求外无上下文。未验证 Worker 或跨进程传播。
 
 **清理**　临时检出已删除，测试服务器与连接已关闭；无 JAR、容器、镜像或新增依赖。 [运行教程](../labs/node-async-context-carrier/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be7cec0652be711feb7127a89564af38babcbf70)
+
+## 2026-12-04 · SQLite Online Backup 备份 WAL 发货库
+
+**选题理由**　已有 SQLite WAL 读快照及 Litestream 恢复，缺少不引入服务、直接用 Online Backup API 核对单机逻辑副本的例子。
+
+**实测**　Debian 13 x86_64 云电脑、Python 3.12.16、SQLite 3.53.1。运行 `python3 -B -m unittest discover -s labs/sqlite-online-shipment-backup -v`，重复 3 次及干净检出复跑均通过。主文件复制可打开但只有 120 分；带 WAL 的在线备份得到已提交 200 分，排除尚未提交的 160 分；提交后新备份为 360 分，旧副本不变。另核对目标存在拒绝覆盖、失败目标清理。
+
+**清理**　临时 SQLite 主文件、WAL、备份及对照检出由测试清理并核对；无新增 JAR、容器、镜像或第三方依赖。 [运行教程](../labs/sqlite-online-shipment-backup/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cd895d5576d932c09d9838753a356e887b1deb5a)
