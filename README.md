@@ -38,6 +38,7 @@
 | 慢发货 Worker 占用任务时怎样避免堆在它的通道里 | [RabbitMQ 消费预取](labs/rabbitmq-worker-prefetch/README.md)，准备 JDK 17 和 Docker，运行 `sh labs/rabbitmq-worker-prefetch/verify.sh` 核对 ready 与未确认数量。 |
 | 怎样限制订单服务只发布、发货服务只消费 | [RabbitMQ vhost 与 Java 权限实验](labs/rabbitmq-shipment-permissions/README.md)，准备 Docker 和 JDK 17，运行 `sh labs/rabbitmq-shipment-permissions/verify.sh`。 |
 | 设备短时断网后怎样接回离线指令 | [Mosquitto + Paho MQTT](labs/mosquitto-offline-qos1/README.md)，安装实验依赖后运行 `python labs/mosquitto-offline-qos1/verify.py` 核对会话恢复。 |
+| 仓库大屏新订阅时怎样读到最新且未过期的状态 | [Mosquitto MQTT 5 保留状态](labs/mosquitto-warehouse-retained-state/README.md)，核对覆盖、撤销、到期。 |
 | 仓库终端突然掉线时怎样通知监控 | [Mosquitto + Paho MQTT 5 遗嘱](labs/mosquitto-warehouse-last-will/README.md)，运行实验核对异常断开后的 QoS 1 通知和维护下线。 |
 | 多个发货工作者同时申请同一运单箱位时怎样控制余量 | [Apache Pekko Typed Actor + Java](labs/pekko-shipment-reservation/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/pekko-shipment-reservation/pom.xml clean test`，核对并发申请和单个 Actor 的停止。 |
 | 发货通知邮件怎样在 Maven 构建时检查 HTML 模板 | [jte + Java](labs/jte-shipment-email/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jte-shipment-email/pom.xml clean test`，核对预编译和收件人字段的渲染结果。 |
