@@ -175,6 +175,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 承运商交付大批 XML 运单时，可用 Woodstox 的 StAX 游标逐条读，每凑够一批就写入同一个导入 ID 的暂存区。读完整份文档后再标记该导入可用。运行 [Woodstox 发货 XML 清单](../../labs/woodstox-shipment-manifest/README.md)，核对批次大小、截断文件未发布和无效包裹数的行号。[Woodstox](https://github.com/FasterXML/woodstox)
 
+## Python gzip
+
+重跑相同 CSV 时，gzip 的时间和文件名也可能改变压缩摘要。运行 [可复核 gzip 发货清单](../../labs/python-reproducible-gzip-export/README.md)，区分头部差异、真正业务更改和归档损坏。
+
 ## Zstandard
 
 发货 CSV 可以经 Go 流式写成 `.csv.zst`，接收方再边解压边解析，核对发送端提供的记录数和原始字节摘要。运行 [Zstandard + Go 仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md)，观察文件大小、带换行字段的记录数，以及截断或清单不符时的错误。 [klauspost/compress Zstandard](https://pkg.go.dev/github.com/klauspost/compress@v1.20.5/zstd)
