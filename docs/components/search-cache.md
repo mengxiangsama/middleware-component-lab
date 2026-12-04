@@ -1152,6 +1152,8 @@ test ! -e "$lab_dir"
 
 ### 按分数截榜并保留并列
 
+消费者组接管库存待确认消息时，仍需业务库按事件去重。运行 [Valkey Streams + SQLite 接管库存事件](../../labs/valkey-stream-stock-reclaim/README.md)，核对未确认转移、重复投递与扣库存只生效一次。
+
 同分时有序集合的默认成员顺序未必等于业务 ID 顺序。运行 [Valkey 仓库排行榜](../../labs/valkey-warehouse-leaderboard-ties/README.md)，核对固定 K 名与末位同分全部展示的差别。
 
 ### 搭配 Lettuce 跟踪商品价格
