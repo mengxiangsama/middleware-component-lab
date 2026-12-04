@@ -2037,3 +2037,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64，Prometheus 官方 promtool 3.16.0；发布包 SHA-256 校验通过。运行 `promtool check rules labs/prometheus-warehouse-missing-metric/rules.yml` 和 `promtool test rules labs/prometheus-warehouse-missing-metric/rules.test.yml`。两条规则通过；0 单不算缺失，A 失效后独立等待，4m 只报 A，恢复上报 0 时解除。真实规则求值器、合成时间序列，无生产抓取或通知链路。
 
 **清理**　无容器、镜像、JAR 或共享缓存改动，验证只使用独立目录内下载的发布包和提取的 promtool。 [运行教程](../labs/prometheus-warehouse-missing-metric/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/408ccdb536286146084b5e6a9f7815c037fd14f1)
+
+## 2026-12-04 · Kafka 暂停失败仓的分区（傍晚追加）
+
+**选题理由**　已有消费位点恢复、死信和共享消费，缺少一个分区可暂缓但其他分区继续、提交位点不跨过失败消息的对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、OpenJDK 21.0.13.1、Apache Kafka 4.4.0 官方发行包（SHA-512 校验通过）。运行 `python3 -B labs/kafka-warehouse-partition-pause/verify.py /path/to/kafka_2.13-4.4.0`。真 KRaft 和两分区，P0 的 0 模拟处理失败后暂停，P1 连续处理并提交到 2，P0 未提交。恢复后重读 0、1 并提交，重新创建同组客户端从 2 继续。固定分区，不模拟多机重平衡或库存库。
+
+**清理**　本轮 Broker 子进程和独立日志、KRaft 数据随临时目录清理；发行包只解至独立目录以支持复验，无容器、镜像或共享组件缓存变更。 [运行教程](../labs/kafka-warehouse-partition-pause/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c570d758ac6fd3d1b623264c3e7602150f920240)
