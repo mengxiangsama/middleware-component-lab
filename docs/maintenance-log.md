@@ -1893,3 +1893,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16。运行 `python3 -B labs/python-logging-worker-rotation/verify.py` 三次与干净检出复跑。两真实 spawn Worker 经 QueueHandler 写入 40 条，单监听端产生 8 份文件，从最旧到当前回放无缺失或重复、每仓顺序正确。未验证崩溃、磁盘满及外部采集器。
 
 **清理**　工作子进程和监听线程结束，队列关闭，临时轮转文件和验证检出已清，没有 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/python-logging-worker-rotation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8a1bcfebb812c1189850e8dcfbd637c412d0997f)
+
+## 2026-12-04 · Mosquitto 共享订阅分配发货索引任务
+
+**选题理由**　已有 MQTT 遗嘱、保留快照与离线会话，未覆盖多个同组 Worker 分工，同时让独立监控查看全量。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16，Mosquitto v2.0.22（766fa2c）编译，Paho v2.1.0（af64a43）从源码运行。运行 `python3 -B labs/mosquitto-shared-shipment-indexers/verify.py /path/to/mosquitto` 三次及干净检出复跑。组内共收到 8 个 ID，实测各 4，监控独立收到 8；A 确认退组后 S-109 到 B 和监控。只验证回环正常交付，不保证公平、恰好一次或离线与故障恢复。
+
+**清理**　Broker 和四客户端已退出，本轮配置、日志、两份外部源码、构建品、暂存检出均已清；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/mosquitto-shared-shipment-indexers/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4eb0aab91afc367bc5ddd0274477e04dae44122f)
