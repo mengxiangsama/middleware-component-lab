@@ -2029,3 +2029,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、OpenSSL 3.5.9。运行 `python3 -B labs/openssl-ed25519-shipment-csv/verify.py`。签过的原件读取 2 行共 7 件，改件数、改换行、错公钥、截断签名均拒绝；输入大小受限并复用验过的同一份数据。未覆盖真实供应商、私钥管理或防重放。
 
 **清理**　临时密钥对、签名、CSV 和暂存副本均随隔离目录删除。无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/openssl-ed25519-shipment-csv/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d9bddffe6b514b434161be0bfcba0c691398111)
+
+## 2026-12-04 · Prometheus 仓库积压指标缺失（傍晚追加）
+
+**选题理由**　已有抓取不可达和告警等待规则，缺少明确上报 0 与预期 Worker 没有业务样本的并列对照。
+
+**实测**　Debian 13 x86_64，Prometheus 官方 promtool 3.16.0；发布包 SHA-256 校验通过。运行 `promtool check rules labs/prometheus-warehouse-missing-metric/rules.yml` 和 `promtool test rules labs/prometheus-warehouse-missing-metric/rules.test.yml`。两条规则通过；0 单不算缺失，A 失效后独立等待，4m 只报 A，恢复上报 0 时解除。真实规则求值器、合成时间序列，无生产抓取或通知链路。
+
+**清理**　无容器、镜像、JAR 或共享缓存改动，验证只使用独立目录内下载的发布包和提取的 promtool。 [运行教程](../labs/prometheus-warehouse-missing-metric/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/408ccdb536286146084b5e6a9f7815c037fd14f1)
