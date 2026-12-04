@@ -389,6 +389,10 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 同时管理多个仓库和团队时，可用 SpiceDB 表达员工加入团队、团队获授仓库权限的关系，再按员工、操作与仓库调用 `CheckPermission`。运行 [SpiceDB 仓库权限实验](../../labs/spicedb-warehouse-permissions/README.md)，对照同仓和跨仓的读写权限，并在删除团队成员关系后做完全一致的复查。[SpiceDB Schema](https://authzed.com/docs/spicedb/concepts/schema) · [一致性](https://authzed.com/docs/spicedb/concepts/consistency)
 
+## JDK StampedLock
+
+同一 JVM 里用写锁更新多个缓存字段；读者复制后校验，再按需用读锁重读。[库存展示快照](../../labs/jdk-stamped-stock-snapshot/README.md)确定性地复现实例缓存混读和正确结果。
+
 ## JDK Mac
 
 回调入口先按协议对原始字节验签，再解析业务载荷。运行 [JDK HmacSHA256 发货回调](../../labs/jdk-mac-shipment-callback/README.md)，核对字节差异、时间窗和重复回调仍需业务幂等的边界。

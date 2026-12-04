@@ -331,6 +331,7 @@
 | [Open Policy Agent](service-tools.md#open-policy-agent) | 用 Rego 对请求做策略决策，由应用执行结果。**联调实测** · [搭配 Python 网关按仓库授权查运单](../../labs/opa-shipment-authorization/README.md)。 |
 | [SpiceDB](service-tools.md#spicedb) | 关系授权、权限表达式与一致性检查。**联调实测** · [通过团队授权和撤销仓库权限](../../labs/spicedb-warehouse-permissions/README.md)。 |
 | [JDK Mac](service-tools.md#jdk-mac) | HMAC 与回调原文校验。**本机实测** · [验证发货回调原始字节](../../labs/jdk-mac-shipment-callback/README.md)。 |
+| [JDK StampedLock](service-tools.md#jdk-stampedlock) | 乐观读、读锁回退与多字段快照。**本机实测** · [读取库存可售与预留量](../../labs/jdk-stamped-stock-snapshot/README.md)。 |
 | [PyJWT](service-tools.md#pyjwt) | JWT 验签、权限检查和公钥滚动轮换。**本机实测** · [仓库订单查询的新旧公钥](../../labs/pyjwt-warehouse-key-rotation/README.md)。 |
 | [Spring Security](service-tools.md#spring-security) | 应用认证、授权与 Spring 方法代理。**本机实测** · [在方法入口核对发货权限和仓库](../../labs/spring-security-warehouse-method/README.md)。 |
 | [OpenBao](service-tools.md#openbao) | 短期数据库凭据、租约和权限策略。**联调实测** · [搭配 PostgreSQL 给发货看板签发只读账号](../../labs/openbao-postgres-credentials/README.md)。 |
