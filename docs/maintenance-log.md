@@ -1549,3 +1549,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。按教程用 `java labs/jfr-shipment-export-phases/ShipmentExportRecording.java "$work_dir"` 在干净检出复跑 5 次。每次启用录制得到 5 条预期事件，禁用时为 0 条。有效输入发布原样两条运单、合计 200 分；坏输入没有发布文件；发布失败保留目标目录原内容，也不残留临时文件。移除发布阶段的事件提交作为反例，验证器按预期拒绝缺失事件。旧 JFR 锁竞争示例复跑成功。
 
 **验证边界与清理**　独立示例验证真实 JDK 录制文件及 Java NIO 文件行为，不涵盖生产负载。额外的仓库根 Maven verify 因无法解析 Maven Central 域名，未能取得 Spring Boot 父 POM，未开始根项目测试；不将其记为通过。测试录制、CSV、对照与隔离 Maven 依赖目录已删除并复查，无新增 JAR 或镜像；未改共享缓存。 [运行教程](../labs/jfr-shipment-export-phases/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/897313a1c11423a2cef8a8d8de890ceda61a2dfd)
+
+## 2026-12-04 · Node.js Worker Threads 移交发货清单字节
+
+**选题理由**　已有 Go 导出续传、JFR 导出阶段及 RxJava 进度，暂缺跨语言服务将清单交给 Node.js Worker 校验时的字节所有权示例。选 Node.js Worker Threads，分开验证复制和移交。
+
+**实测**　Debian 13 x86_64 云电脑、Node.js 24.22.3。运行 `node --test labs/node-worker-shipment-bytes/report.test.mjs`，复跑 5 次，每次 3 项通过，随后独立执行同一命令再次通过。移交时发送端主视图和别名长度归零，Worker 收到 42 字节、核对两条运单及 200 分；克隆后修改原缓冲区不影响 Worker 的 SHA-256；重复运单返回失败且无金额。不包含压测或真实生产文件。
+
+**清理**　每项测试均终止本轮 Worker；测试只使用内存数据，无构建产物、JAR、容器、镜像或依赖安装；未动共享缓存。 [运行教程](../labs/node-worker-shipment-bytes/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a0bcad59e40c7e77331de151896f89f866952847)
