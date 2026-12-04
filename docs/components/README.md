@@ -73,6 +73,7 @@
 | [Apache HttpClient 5](network-programming.md#apache-httpclient-5) | HTTP 连接复用、总量与路由额度。**联调实测** · [核对不同承运商的申请和等待](../../labs/httpclient5-carrier-route-pool/README.md)。 |
 | [Retrofit](network-programming.md#retrofit) | Java 声明式 HTTP 接口、响应转换和流式下载。**联调实测** · [搭配 OkHttp 下载发货 CSV](../../labs/retrofit-shipment-streaming/README.md)。 |
 | [OkHttp](network-programming.md#okhttp) | Java HTTP 客户端、连接池与响应缓存。**联调实测** · [搭配 ETag 重新验证商品价](../../labs/okhttp-product-cache-revalidation/README.md)。 |
+| [curl](network-programming.md#curl) | HTTP 命令行、传输结果与响应状态。**联调实测** · [失败时保留旧对账 CSV](../../labs/curl-shipment-report-safe-refresh/README.md)。 |
 | [Spring HTTP Service Client](network-programming.md#spring-http-service-client) | 声明式接口定义出站 HTTP 请求，支持 `RestClient` 和响应映射。**联调实测** · [查询运单并区分 404、503](../../labs/spring-http-service-client-shipment/README.md)。 |
 | [Spring for GraphQL](network-programming.md#spring-for-graphql) | Schema、字段映射和批量加载。**联调实测** · [搭配 Spring Boot 4 和 H2 批量查发货仓库](../../labs/spring-graphql-batch-orders/README.md)。 |
 

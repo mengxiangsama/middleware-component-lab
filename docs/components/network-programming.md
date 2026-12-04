@@ -171,6 +171,10 @@ Go 报价服务并行访问多个仓库时，可以用 `errgroup.WithContext` �
 
 商品服务读取价格时，可将 OkHttp 磁盘缓存和定价接口的 `ETag` 配合使用。过期的响应有标签时，客户端可用 `If-None-Match` 检查版本。运行 [OkHttp 商品价重新验证](../../labs/okhttp-product-cache-revalidation/README.md)，用真实本机 HTTP 核对源站 304、客户端读取缓存价格和改价后的缓存更新。[OkHttp 缓存](https://github.com/square/okhttp/blob/parent-5.5.1/docs/features/caching.md)
 
+## curl
+
+批处理下载发货报表时，分别核对 curl 退出码、HTTP 状态和报表内容，再原子替换旧文件。[安全更新发货报表](../../labs/curl-shipment-report-safe-refresh/README.md)用真实 HTTP 复现失败但不覆盖旧文件。
+
 ## Spring HTTP Service Client
 
 Java 发货服务可用 `@GetExchange` 等注解定义承运商接口，由 `HttpServiceProxyFactory` 和 `RestClientAdapter` 创建代理并映射 JSON。运行 [Spring HTTP 声明式物流客户端](../../labs/spring-http-service-client-shipment/README.md)，验证真实请求路径、查询和请求头，对照 404 的业务异常与 503 的 HTTP 响应信息。[Spring HTTP Interface](https://docs.spring.io/spring-framework/reference/integration/rest-clients.html#rest-http-interface)
