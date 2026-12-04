@@ -1837,3 +1837,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `java labs/jdk-stamped-stock-snapshot/Verify.java` 三次及干净检出复跑。无写入时为 (10,0)，写到一半无保护读成 (6,0)；读锁回退得到 (6,4)；复制后再写则 invalidate、重读 (3,7)。通过同步屏障固定交错，未测性能、跨实例或真实扣减库。
 
 **清理**　已清暂存检出，未生成 class、JAR 或镜像，无容器和共享缓存改动。 [运行教程](../labs/jdk-stamped-stock-snapshot/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3c21abef3b44032fafe92029f1c991375c79a3f2)
+
+## 2026-12-04 · lxml XSLT 转换承运商 XML 状态
+
+**选题理由**　已有 JAXP 结构校验、Woodstox 流式导入和 JSONata 回调，缺少对 XML 报文按承运商与源状态联合映射，并隔离未知码的例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、lxml 6.1.1、libxslt 1.1.43。执行 `python3 -B labs/lxml-carrier-xslt-routing/verify.py` 三次与干净检出复跑。A/10 和 B/10 输出不同状态，未知码单列，仓库隔离、前导零不丢；歧义匹配导致转换失败。未联调生产承运商、导入或大文件。
+
+**清理**　清除暂存检出，转换结果只在进程内存，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/lxml-carrier-xslt-routing/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/02979b0dca2632382f68806dc5275360662579f0)
