@@ -1629,3 +1629,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1、tmpfs。按教程运行 `java labs/jdk-nio-first-publisher/FirstReportPublisher.java "$work_dir"` 五次并在干净检出复跑。200 和 201 分的等长输出连续原子移动都成功，摘要被替换；两线程竞争硬链接只有一个发布成功，最终摘要始终对应胜出者。未验证断电或远程文件系统。
 
 **清理**　复查两批报告、临时文件和验证检出已清，不含 JAR、容器或镜像。 [运行教程](../labs/jdk-nio-first-publisher/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/63abeccb8688941dc1570830cbaa221b1cc4a82d)
+
+## 2026-12-04 · HTTPX 分段读取与报表下载总预算
+
+**选题理由**　已有 HTTPX 连接复用和 Java 注入整体超时场景，缺少连接保持有响应、但下载总时间仍超标的读超时对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、HTTPX 0.28.1、HTTP Core 1.0.9，真实回环 HTTP。以 `python3 -B labs/httpx-report-network-budget/verify.py` 复跑 3 次及干净检出复检。每 150 ms 分段的流超过 600 ms 仍可完整成功；设置 350 ms 总预算则超时；单段间隔超出 600 ms 得 ReadTimeout。后两种都保留旧文件并清理临时输出。
+
+**清理**　测试服务与连接停止，临时报告与对照检出已清。无新增 JAR、容器、镜像或依赖下载。 [运行教程](../labs/httpx-report-network-budget/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/64203fd2881a3473b785492e69cde77284f635f5)
