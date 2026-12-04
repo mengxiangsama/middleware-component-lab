@@ -24,6 +24,7 @@
 | 流式读取发货 XLSX 遇到空格怎样不串列 | [Apache POI SAX 稀疏列](labs/poi-sax-shipment-sparse/README.md)，核对缺 SKU、缺数量和零件数。 |
 | HikariCP 软驱逐时在途库存事务会不会中断 | [HikariCP + H2](labs/hikaricp-soft-evict-stock/README.md)，核对事务提交、满池和物理会话更换。 |
 | Artemis 发货事件重发怎样去重，重启后会怎样 | [Artemis 发布去重缓存](labs/artemis-shipment-duplicate-cache/README.md)，对照同地址、另一地址、持久重启和逐出。 |
+| CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |

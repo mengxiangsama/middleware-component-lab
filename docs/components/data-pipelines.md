@@ -201,6 +201,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Python gzip
 
+完整解压后发现缺失片段时，不应覆盖已有报表。运行 [Python gzip 报表完整验收](../../labs/python-gzip-report-completeness/README.md)，核对尾截断、丢失完整段及按行数发布。
+
 重跑相同 CSV 时，gzip 的时间和文件名也可能改变压缩摘要。运行 [可复核 gzip 发货清单](../../labs/python-reproducible-gzip-export/README.md)，区分头部差异、真正业务更改和归档损坏。
 
 ## Zstandard
