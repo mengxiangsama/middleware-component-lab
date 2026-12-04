@@ -1178,6 +1178,8 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 
 ## Caffeine
 
+共享异步加载不意味着共享调用超时。运行 [Caffeine 报价等待隔离](../../labs/caffeine-async-caller-timeout/README.md)，核对一个请求超时后另一个仍能收到报价。
+
 - JVM 应用接入 Caffeine 后，用 `Caffeine.newBuilder()` 指定容量或权重上限与过期策略。使用 `Cache.get(key, loader)` 按需加载，或者用 `build(loader)` 创建 `LoadingCache`。显式失效用 `invalidate`。
 - 缓存属于单个 JVM，实例重启后会冷启动。各实例分别淘汰和失效，可能读到不同版本。测试并发加载、加载异常和容量淘汰，用可控 `Ticker` 检验过期行为。[Caffeine 加载方式](https://github.com/ben-manes/caffeine/wiki/Population) · [淘汰策略](https://github.com/ben-manes/caffeine/wiki/Eviction)
 
