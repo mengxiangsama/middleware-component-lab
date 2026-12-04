@@ -2021,3 +2021,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java --add-modules jdk.httpserver labs/jdk-http-if-match-stock/Verify.java`。两个真实 HTTP 客户端都读 7；无版本被拒（428）；A 写 5 后旧版本 B 收到 412、状态仍 5；B 重读并重新计算后写入 4。固定交错与单 JVM 锁，未测真实库存库、订单幂等或分布式压力。
 
 **清理**　HTTP 客户端和本轮回环服务器均关闭；Java 源文件运行无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-http-if-match-stock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce3615cdd5e0d99db45300d6e63a619aae2214fa)
+
+## 2026-12-04 · OpenSSL Ed25519 发货 CSV（傍晚追加）
+
+**选题理由**　已有 TLS 证书检查及回调 HMAC，缺少批量导入文件用供应商信任公钥验原始字节的路径。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、OpenSSL 3.5.9。运行 `python3 -B labs/openssl-ed25519-shipment-csv/verify.py`。签过的原件读取 2 行共 7 件，改件数、改换行、错公钥、截断签名均拒绝；输入大小受限并复用验过的同一份数据。未覆盖真实供应商、私钥管理或防重放。
+
+**清理**　临时密钥对、签名、CSV 和暂存副本均随隔离目录删除。无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/openssl-ed25519-shipment-csv/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d9bddffe6b514b434161be0bfcba0c691398111)
