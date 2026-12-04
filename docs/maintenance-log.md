@@ -1781,3 +1781,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、官方 zstd CLI 1.5.7。运行 `python3 -B labs/zstd-stock-event-dictionary/verify.py` 三次并在干净检出复跑。48 条独立留出样本普通 zstd 11153 字节；字典帧 1931 字节，含一次下发字典共 6027 字节，逐条还原原文；缺失和错误字典均失败。样本合成，未测生产流量、延迟或消息队列。
 
 **清理**　各轮临时样本、字典和暂存检出已清；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/zstd-stock-event-dictionary/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/729ffe44b9053acf2770eeb7872aa5559b1bdffb)
+
+## 2026-12-04 · NGINX 商品冷缓存只回源一次
+
+**选题理由**　已有 SSE 缓冲、WebSocket 平滑摘除，缺少批量访客读取同一公开商品的缓存击穿对照。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16，官方 NGINX 1.28.0 源码构建（481d28c）。用 `python3 -B labs/nginx-product-cache-lock/verify.py --nginx /path/to/nginx` 独立运行三次并干净检出复跑。开关锁的八个请求结果内容一致，源站计数从 8 减到 1；缓存预热后无新增回源。真实本机代理与 HTTP 源站，不验证超时、分布式或个性化响应。首次极简构建的配置缺 rewrite 模块，换用静态健康检查后通过。
+
+**清理**　代理和源站进程均已退出，已删除测试缓存、构建二进制、上游源代码及一次性检出；无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/nginx-product-cache-lock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9666d092a9a3cf2c262d7498cbe2f7d921d87ea7)
