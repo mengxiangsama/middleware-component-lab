@@ -1821,3 +1821,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、PyJWT 2.13.0、cryptography 50.0.0。运行 `python3 -B labs/pyjwt-warehouse-key-rotation/verify.py` 三次并干净检出复检。分别核对只信旧钥、双钥期、退役旧钥；过期、错误受众和缺查询权限依旧拒绝。真实本地签发与验签，未验证生产部署、JWKS 缓存或真实业务数据。
 
 **清理**　测试密钥仅在进程内存，进程已结束，暂存检出已清；无 JAR、容器、镜像或共享缓存变更。 [运行教程](../labs/pyjwt-warehouse-key-rotation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1d18ba6f5720d03da8f5ff8394406b053d0a9ac3)
+
+## 2026-12-04 · SQLite 唯一有效运单与取消重建
+
+**选题理由**　已有 SQLite 外键、备份和报表快照，缺少保留取消历史时仍按商家和订单限制唯一有效运单的例子。原拟验证 PostgreSQL，官方源码下载超时且云环境没有该服务；只发布已用真实 SQLite 验证的替代场景。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1。运行 `python3 -B labs/sqlite-shipment-active-unique/verify.py` 三次及干净检出复跑。两个连接仅一个创建成功；取消 101 后创建 102，重放旧取消不影响新单；不同商家独立；冲突目标漏谓词时报错。未验证物理打印、承运商及 PostgreSQL。
+
+**清理**　测试 DB/WAL 及暂存检出已清；未成功下载的 PostgreSQL 临时目录为空且已删。无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/sqlite-shipment-active-unique/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f722e5118caec086b7a174f78b425c34448214a5)
