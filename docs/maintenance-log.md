@@ -1901,3 +1901,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16，Mosquitto v2.0.22（766fa2c）编译，Paho v2.1.0（af64a43）从源码运行。运行 `python3 -B labs/mosquitto-shared-shipment-indexers/verify.py /path/to/mosquitto` 三次及干净检出复跑。组内共收到 8 个 ID，实测各 4，监控独立收到 8；A 确认退组后 S-109 到 B 和监控。只验证回环正常交付，不保证公平、恰好一次或离线与故障恢复。
 
 **清理**　Broker 和四客户端已退出，本轮配置、日志、两份外部源码、构建品、暂存检出均已清；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/mosquitto-shared-shipment-indexers/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4eb0aab91afc367bc5ddd0274477e04dae44122f)
+
+## 2026-12-04 · JFR 诊断 Java 21 虚拟线程持监视器阻塞
+
+**选题理由**　已有 JFR 等锁、自定义业务阶段和 Helidon 虚拟线程取证，缺少区分虚拟线程被固定在载体上与等锁的实例。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `java labs/jfr-virtual-shipment-pinning/Verify.java` 三次及干净检出复跑。实际 JFR 记录显示持 monitor 的虚拟线程产生一次 VirtualThreadPinned 且堆栈指向 monitorHeld；ReentrantLock 和未持锁的两条测试线程无该事件。实际虚拟线程加模拟等待，未测试吞吐、生产 I/O 或 JDK 24。
+
+**清理**　独立录制文件与暂存检出已清，未生成 class、JAR、镜像或容器，未修改共享缓存。 [运行教程](../labs/jfr-virtual-shipment-pinning/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e631375557a797c92d549fdb27eeb726b1faa024)
