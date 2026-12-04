@@ -10,6 +10,10 @@ NGINX 可按路径代理 HTTP 服务。通过 `location` 选择请求，再用 `
 
 WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下线一个后端时，先将它标记为 `down`，校验配置后平滑重载。运行 [NGINX + Netty WebSocket](../../labs/nginx-netty-websocket/README.md)，核对握手响应、新连接路由和旧连接的回显。[WebSocket 代理](https://nginx.org/en/docs/http/websocket.html)
 
+## OpenSSL
+
+HTTPS 入口共用地址时，分别核对 SNI 选择、证书主机名、信任链和有效期。运行 [OpenSSL 双证书入口](../../labs/openssl-sni-hostname-expiry/README.md) 对照默认和目标虚拟主机。
+
 ## Caddy
 
 Caddy 可以终止 TLS，并按路径把请求转发给 HTTP 上游。本地实验用 `tls internal` 生成证书，用 `handle` 和 `reverse_proxy` 匹配商品 API。客户端仅为本次连接加载实验 CA。上游使用 `X-Forwarded-Proto` 等字段识别原始请求时，应确认请求来自配置好的反向代理。[Caddy TLS](https://caddyserver.com/docs/caddyfile/directives/tls) · [反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
