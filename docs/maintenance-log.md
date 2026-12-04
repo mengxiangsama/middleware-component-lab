@@ -1885,3 +1885,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16。官方 Git 标签 v3.2.0（e134140）源码构建，运行 `python3 -B labs/haproxy-stock-read-failover/verify.py --haproxy /path/to/haproxy` 三次与干净检出复跑。主备健康只走主；主不可用且备版本 16 时代理 503；备追到 17 后回库存 6；主恢复后回切。实际 HTTP 和 HAProxy，版本变化由本机夹具控制，未进行数据库复制、写入或生产部署。
 
 **清理**　测试代理、两个上游均已退出；测试配置、日志、构建二进制及独立源码和暂存检出已清。无 JAR、镜像、容器或共享缓存变更。 [运行教程](../labs/haproxy-stock-read-failover/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/344b7520599201acb11d5598f91ae3ef80592ba7)
+
+## 2026-12-04 · Python 多进程发货日志单写入轮转
+
+**选题理由**　已有采集、异步丢弃、上下文和日志采样，缺少多进程共享一份轮转日志时的单写入与正常关停。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16。运行 `python3 -B labs/python-logging-worker-rotation/verify.py` 三次与干净检出复跑。两真实 spawn Worker 经 QueueHandler 写入 40 条，单监听端产生 8 份文件，从最旧到当前回放无缺失或重复、每仓顺序正确。未验证崩溃、磁盘满及外部采集器。
+
+**清理**　工作子进程和监听线程结束，队列关闭，临时轮转文件和验证检出已清，没有 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/python-logging-worker-rotation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8a1bcfebb812c1189850e8dcfbd637c412d0997f)
