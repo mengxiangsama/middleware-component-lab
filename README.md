@@ -10,6 +10,7 @@
 | 你想了解什么 | 入口 |
 | --- | --- |
 | 出库批量导入怎样隔离可跳过的坏行 | [SQLite SAVEPOINT](labs/sqlite-shipment-savepoint/README.md)，用独立连接核对坏行撤销与整批回滚。 |
+| 盘点分片动态发现后怎样等齐再发布总数 | [JDK Phaser](labs/jdk-phaser-inventory-report/README.md)，核对正常汇总、失败不发布和空批。 |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
