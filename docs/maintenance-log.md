@@ -1861,3 +1861,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Node.js 24.22.3。执行 `node --test labs/node-stream-export-backpressure/verify.mjs` 三次和干净检出复跑。首段写入暂停时，忽略背压排队 16384 字节，pipeline 仅 256 字节，读端产生 8/256 段；放行后原始顺序与摘要一致，写失败使 pipeline 拒绝且销毁源。未测生产磁盘、网络或 RSS。
 
 **清理**　临时检出已清，输出和流状态只在内存，无 JAR、容器、镜像或共享缓存更改。 [运行教程](../labs/node-stream-export-backpressure/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e8ee242959f169121d153b49e9dc0936f214a070)
+
+## 2026-12-04 · sse-starlette 导出游标过期时恢复快照
+
+**选题理由**　已有 Spring WebFlux 普通历史补发和 NGINX 流式转发，未覆盖历史已被淘汰、不能连续重放时怎么重建页面状态。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、sse-starlette 3.4.8、Starlette 1.6.0、Uvicorn 0.52.1、SQLite 3.53.1、HTTPX 0.28.1。执行 `python3 -B labs/sse-starlette-progress-resync/verify.py` 三次并干净检出复跑。读游标 42 补 43/44，过期 41 只拿快照 44，随后 44 增量接到 45，未来 99 拒绝。真回环 HTTP 和本地 SQLite，未运行浏览器自动重连及跨实例持续订阅。
+
+**清理**　ASGI 监听已退出，测试数据库和暂存检出已删除；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/sse-starlette-progress-resync/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c7ba992b0d57ebb50b340b08e16d817e40e519ae)
