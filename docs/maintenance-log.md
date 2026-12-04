@@ -1693,3 +1693,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、pandas 2.2.3。 `python3 -B -m unittest discover -s labs/pandas-cohort-day-window -v` 三次及干净检出复检。7 人首日 9 分，累计到次日 207 分，LTV0=1.29、LTV1=29.57 分/人；跨上海零点的支付分日，注册前与窗外支付排除，未观测日拒绝出数。合成数据，不代表用户真实队列。
 
 **清理**　验证目录已删除，无新装依赖、镜像、容器或 JAR。 [运行教程](../labs/pandas-cohort-day-window/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a266f98d0da1f7a8657e612685afea598d7fffde)
+
+## 2026-12-04 · SQLite 连接初始化与运单外键
+
+**选题理由**　已有 WAL、在线备份和订单去重，缺少把同一实体的包裹和运单头分别到达时，验证连接初始化和提交边界的例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1。 `python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 五次复跑及干净检出通过。延迟外键允许先插包裹后补头；缺头提交失败且回滚；连接重置后验证外键启用，旧孤立行仍能查出，事务中临时开启不生效。仅测试隔离 SQLite。
+
+**清理**　临时数据库和对照检出已清，无 JAR、容器、镜像或新装依赖。 [运行教程](../labs/sqlite-shipment-foreign-keys/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c0a9e69c708cc0148d7ddb01ed43ebb8341b320)
