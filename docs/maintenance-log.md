@@ -1773,3 +1773,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、curl 8.14.1。运行 `python3 -B labs/curl-shipment-report-safe-refresh/verify.py` 三次并在干净检出复跑。实收 503/22、截断 200/18、302/0、200 错误 JSON 均保留旧 CSV；只有完整且校验通过的 200 更换文件。采用回环 HTTP 和同目录替换，未验证生产完整性、断电或并发。
 
 **清理**　四轮回环监听正常结束，临时报表与暂存检出已清；无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/curl-shipment-report-safe-refresh/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/124ff990913e41e01ebfd6747b89b497b0f98e7b)
+
+## 2026-12-04 · Zstandard 字典压缩独立库存事件
+
+**选题理由**　已收录整份 CSV 流式压缩；库存实时事件要单独传输，补充字典压缩的收益、分发成本和滚动切换约束。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、官方 zstd CLI 1.5.7。运行 `python3 -B labs/zstd-stock-event-dictionary/verify.py` 三次并在干净检出复跑。48 条独立留出样本普通 zstd 11153 字节；字典帧 1931 字节，含一次下发字典共 6027 字节，逐条还原原文；缺失和错误字典均失败。样本合成，未测生产流量、延迟或消息队列。
+
+**清理**　各轮临时样本、字典和暂存检出已清；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/zstd-stock-event-dictionary/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/729ffe44b9053acf2770eeb7872aa5559b1bdffb)
