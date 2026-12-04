@@ -1653,3 +1653,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、PyYAML 6.0.3。以 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v` 复跑 5 次并从干净检出再验证，4 项均通过。普通加载将东仓 2 覆盖为 50；严格加载在第 3 行报错，已生效配置仍是 2；另验证库的布尔转义及别名、合并和布尔额度拒绝。仅针对开发环境配置子集。
 
 **清理**　本轮样例 YAML 和临时检出已清，未安装新依赖或生成 JAR、容器、镜像。 [运行教程](../labs/pyyaml-warehouse-quota/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/253b23c6d2d870557661f56f8ae6e9f8a32ae18a)
+
+## 2026-12-04 · openpyxl 发货 XLSX 的文本运单号
+
+**选题理由**　已有 Apache POI 导出和 CSV 导入，缺少第三方 XLSX 的原始 ID 类型核对，尤其是前导零、相邻长号与带后缀编号。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、openpyxl 3.1.5。 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v` 五次及干净检出复跑，4 项通过。五条文本 ID 及数量准确；格式设为文本的数值长号仍失真，拒绝并定位 A3；补零显示、公式及小数数量也拒绝。实测 openpyxl 生成再读取文件，不是 Excel GUI 或生产库。
+
+**清理**　临时 XLSX、验证目录已清；无新增依赖安装、容器、镜像或 JAR。 [运行教程](../labs/openpyxl-shipment-text-ids/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0ad8982642590cbae4c889b50bdbc1e69ee83b7)
