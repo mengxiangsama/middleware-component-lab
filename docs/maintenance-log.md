@@ -1589,3 +1589,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、Python 3.12.16、SQLite 3.53.1。运行 `python3 -B -m unittest discover -s labs/sqlite-online-shipment-backup -v`，重复 3 次及干净检出复跑均通过。主文件复制可打开但只有 120 分；带 WAL 的在线备份得到已提交 200 分，排除尚未提交的 160 分；提交后新备份为 360 分，旧副本不变。另核对目标存在拒绝覆盖、失败目标清理。
 
 **清理**　临时 SQLite 主文件、WAL、备份及对照检出由测试清理并核对；无新增 JAR、容器、镜像或第三方依赖。 [运行教程](../labs/sqlite-online-shipment-backup/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cd895d5576d932c09d9838753a356e887b1deb5a)
+
+## 2026-12-04 · JDK HmacSHA256 校验发货回调原文
+
+**选题理由**　已有回调入库与 OAuth 方法鉴权，缺少 Java 回调入口对原始字节做共享密钥验签、再交给业务的最小示例。使用公开测试向量和隔离的假回调，不用真实密钥。
+
+**实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。运行 `java labs/jdk-mac-shipment-callback/ShipmentCallbackMac.java` 3 次并在干净检出复跑。RFC 向量通过；原文通过，去空格、密钥错误和签名格式非法被拒；时钟差 ±300 秒通过而 ±301 秒拒绝。同一份回调可在时间窗内再次验签通过，另需业务幂等。未接生产回调、密钥管理或数据库。
+
+**清理**　对照检出已删除，未生成 JAR 或镜像，未安装额外依赖。 [运行教程](../labs/jdk-mac-shipment-callback/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e5a023bbeecd6318b37ea5cb317257bd365247fd)
