@@ -36,6 +36,8 @@
 
 ## Apache ActiveMQ Artemis
 
+发布端可以给重发使用同一业务 ID，Artemis 按地址及缓存容量去重。运行 [Artemis 发布去重缓存](../../labs/artemis-shipment-duplicate-cache/README.md)，核对持久重启和逐出后的不同结果。
+
 Artemis 是消息 Broker。生产者发到地址，Broker 按路由类型把消息交给绑定的队列。接入任务队列时，先创建 `ANYCAST` 地址及其队列，然后用 [Jakarta JMS](#jakarta-jms) 客户端连接 Broker 进行事务消费。按源地址设置投递上限、重投间隔和死信地址，确认死信地址已有绑定队列。[地址模型](https://artemis.apache.org/components/artemis/documentation/latest/address-model.html) · [重投与死信](https://artemis.apache.org/components/artemis/documentation/latest/undelivered-messages.html)
 
 运行 [订单消息死信实验](../../labs/artemis-jms-dead-letter/README.md)，在真实 Broker 上核对重投计数、原始消息属性和正常订单提交。
