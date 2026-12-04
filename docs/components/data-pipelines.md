@@ -213,6 +213,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## openpyxl
 
+发货金额不能直接用 Excel 旧公式缓存。运行 [openpyxl 结算公式缓存对照](../../labs/openpyxl-shipment-formula-cache/README.md)，核对缓存值、字面量输入和服务端计算差异。
+
 第三方 XLSX 的运单号应核对实际单元格类型，而不是只看格式。运行 [openpyxl 文本运单号导入](../../labs/openpyxl-shipment-text-ids/README.md)，对照前导零、相邻长 ID 以及数字格式无法恢复原值的例子。
 
 工作簿选择 1900 或 1904 日期系统时，依据文件自己的 epoch 解码，再按仓库时区换算。[发货时间导入](../../labs/openpyxl-warehouse-date-epoch/README.md)对照同一日期对应的不同序列号。

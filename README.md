@@ -27,6 +27,7 @@
 | CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |
 | RocketMQ 怎么只收指定仓与优先级范围的发货消息 | [RocketMQ 5.x SQL92](labs/rocketmq-sql92-warehouse-priority/README.md)，用真实 Broker 对照全量组与过滤组。 |
 | 同 SKU 共享报价加载时怎样隔离一个调用的超时 | [Caffeine AsyncCache](labs/caffeine-async-caller-timeout/README.md)，比较共享 Future 与独立等待视图。 |
+| 发货 Excel 的合计公式缓存过期怎样重新核对 | [openpyxl 公式缓存](labs/openpyxl-shipment-formula-cache/README.md)，核对缓存 10 分和计算 14 分。 |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
