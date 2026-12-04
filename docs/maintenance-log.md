@@ -1645,3 +1645,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、tmpfs。以 `python3 -B labs/python-flock-warehouse-reconcile/verify.py` 复跑 5 次并从干净检出再验证。锁持有期间另一个进程以 75 退出且不写对账。正常退出、仅测试进程被终止两种路径都释放内核锁，下一进程在原 inode 追加一条 120 分记录。未验证共享卷、多主机或业务幂等。
 
 **清理**　等测试进程退出后删除本轮临时锁、日志和验证检出；无 JAR、容器、镜像和新增依赖。 [运行教程](../labs/python-flock-warehouse-reconcile/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f2d784c90f39ab1c9b0a06585d1c7ac10722e0b0)
+
+## 2026-12-04 · PyYAML 拒绝重复仓库配额
+
+**选题理由**　已有 Helm 结构及 Pydantic 类型校验；若 YAML 解析先覆盖重复键，后续校验看不到原始冲突。用仓库并发额度给出解析阶段的对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、PyYAML 6.0.3。以 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v` 复跑 5 次并从干净检出再验证，4 项均通过。普通加载将东仓 2 覆盖为 50；严格加载在第 3 行报错，已生效配置仍是 2；另验证库的布尔转义及别名、合并和布尔额度拒绝。仅针对开发环境配置子集。
+
+**清理**　本轮样例 YAML 和临时检出已清，未安装新依赖或生成 JAR、容器、镜像。 [运行教程](../labs/pyyaml-warehouse-quota/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/253b23c6d2d870557661f56f8ae6e9f8a32ae18a)
