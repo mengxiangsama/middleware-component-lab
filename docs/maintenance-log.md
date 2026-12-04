@@ -1829,3 +1829,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1。运行 `python3 -B labs/sqlite-shipment-active-unique/verify.py` 三次及干净检出复跑。两个连接仅一个创建成功；取消 101 后创建 102，重放旧取消不影响新单；不同商家独立；冲突目标漏谓词时报错。未验证物理打印、承运商及 PostgreSQL。
 
 **清理**　测试 DB/WAL 及暂存检出已清；未成功下载的 PostgreSQL 临时目录为空且已删。无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/sqlite-shipment-active-unique/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f722e5118caec086b7a174f78b425c34448214a5)
+
+## 2026-12-04 · JDK StampedLock 核对库存展示快照
+
+**选题理由**　已有 AtomicLong 单计数和库存持久化，缺少同一 JVM 内把多个缓存字段成组读取、不返回跨版本组合的例子。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `java labs/jdk-stamped-stock-snapshot/Verify.java` 三次及干净检出复跑。无写入时为 (10,0)，写到一半无保护读成 (6,0)；读锁回退得到 (6,4)；复制后再写则 invalidate、重读 (3,7)。通过同步屏障固定交错，未测性能、跨实例或真实扣减库。
+
+**清理**　已清暂存检出，未生成 class、JAR 或镜像，无容器和共享缓存改动。 [运行教程](../labs/jdk-stamped-stock-snapshot/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3c21abef3b44032fafe92029f1c991375c79a3f2)
