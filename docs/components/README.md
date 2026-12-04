@@ -138,6 +138,7 @@
 | [Spring R2DBC](database-connectivity.md#spring-r2dbc) | 响应式关系库访问、SQL 参数绑定和单库事务。**联调实测** · [搭配 H2 验证库存与订单回滚](../../labs/spring-r2dbc-stock-transaction/README.md)。 |
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
+| [SQLite Online Backup](database-connectivity.md#用-online-backup-复制写入中的数据库) | 在线快照及恢复核对。**本机实测** · [区分主文件复制与 WAL 逻辑快照](../../labs/sqlite-online-shipment-backup/README.md)。 |
 | [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务、WAL 与 FTS5。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md) · [为已有商品表补齐并维护全文索引](../../labs/sqlite-fts5-product-index/README.md)。 |
 | [PGlite](database-connectivity.md#pglite) | 嵌入式 WebAssembly PostgreSQL、事务与查询订阅。**本机实测** · [用 Live Query 更新发货列表](../../labs/pglite-live-shipment-list/README.md)。 |
 | [SQLAlchemy](database-connectivity.md#sqlalchemy) | Python ORM、Session 和对象版本校验。**联调实测** · [搭配 SQLite 拒绝过期库存更新](../../labs/sqlalchemy-stock-version/README.md)。 |
