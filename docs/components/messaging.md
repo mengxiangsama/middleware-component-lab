@@ -185,6 +185,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 使用上述版本，按 [仓库事务消息实验](../../README.md#run-locally) 启动 Java 应用和 Compose，分别发送 `COMMIT`、`ROLLBACK`、`UNKNOWN` 请求。用订单 ID 关联 HTTP 查询和日志，核对已提交订单被消费、回滚订单查询返回 404、未知结果经回查确认提交后再消费。
 
+## Kafka 分区暂停与提交
+
+一个仓处理失败时暂停该分区，继续轮询其他分区；只有连续完成后的位点才可提交。运行 [Kafka 发货分区暂停](../../labs/kafka-warehouse-partition-pause/README.md)，核对真实 Broker 中跨分区进度与恢复。
+
 ## Apache Kafka
 
 - **适用与代价**｜适合多个独立消费者需要长时间读取同一事件流，或需要处理积压和历史回放的场景。Topic 由多个分区组成，各 Consumer Group 独立保存进度，常规消费组以分区分配并发。分区规划、热点键、重平衡和保留存储需要评估。 [Kafka 设计](https://kafka.apache.org/43/design/design/)
