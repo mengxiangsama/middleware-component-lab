@@ -1533,3 +1533,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　macOS 26.5 ARM64、OpenJDK 17.0.16、RxJava 3.1.12。用 `./mvnw -B -ntp -f labs/rxjava-latest-export-progress/pom.xml clean test` 执行 2 项测试。快订阅者收到 0、10、30、70、100，慢订阅者依次收到 0、70、100，并在取得 100 后完成。取消后上游移除订阅。对照副本去掉操作符后，慢订阅者因无请求额度收到 `MissingBackpressureException`。实验验证进程内的 Flowable 与 JUnit 订阅行为。
 
 **回归与清理**　根项目 Maven 测试 11 项通过、3 项因需要 Broker 跳过。运行前 Docker 镜像基线为 `clickhouse/clickhouse-server:22.8`。本轮生成 0 个 JAR、下载 0 个镜像，已清掉本轮构建目录、对照副本和隔离 Maven 目录。 [运行教程](../labs/rxjava-latest-export-progress/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/44e2161aeb1921368dd46dbd525a590261027447)
+
+## 2026-12-04 · Python zoneinfo + SQLite 发货日报的自然日边界
+
+**选题理由**　对照根 README、组件目录、既有教程和近期提交。已有 Polars 北京时间周费汇总、cron-utils 触发时间预览和多种 SQLite 用法；缺少把多仓自然日换成可绑定到 SQL 的 UTC 秒范围，并对照夏令时下固定 24 小时误差的示例。选独立覆盖较少的 Python zoneinfo，搭配真实的 SQLite 查询。
+
+**实测**　Debian 13 x86_64 云电脑，Python 3.12.16、SQLite 3.53.1、系统 IANA 时区数据 2026c。以 `TZ=UTC`、`TZ=Asia/Tokyo` 分别执行 `python3 -B -m unittest discover -s labs/zoneinfo-shipment-day -v`，各 3 项通过。上海月界查询得到 2 单、200 分；洛杉矶 23 小时日正确为 100 分，固定 24 小时误得 250 分；25 小时日正确为 290 分，固定 24 小时只得 210 分。核对运单 ID、金额、两个重复的当地 01:30 和半开边界。仅验证本机 Python 时区转换和内存 SQLite，不涵盖生产数据库或看板。新增文档入口及教程相对链接已检查。
+
+**清理**　从独立临时检出开始，新增 JAR 0 个、拉取镜像 0 个；本环境没有 Docker 或 Podman，未创建容器。内存 SQLite 连接已关闭，没有数据库文件或 Python 字节码产物；未安装依赖，未改共享缓存或既有镜像。 [运行教程](../labs/zoneinfo-shipment-day/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d70dc9b74e22bb1ebda6dda3eb8b289c3dcb4da8)
