@@ -1733,3 +1733,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16，官方 Mosquitto v2.0.22 源码构建，Paho v2.1.0 从官方源码导入。以 `python3 -B labs/mosquitto-warehouse-retained-state/verify.py /path/to/mosquitto` 三次及干净检出复检。最新 1 覆盖旧 3；发布空 retained 或2 秒寿命到期，新订阅者仅收到实时探针。实验是单 broker 回环和 MQTT 5，不接生产。
 
 **清理**　已回收各轮测试 broker 和客户端，删除临时配置、下载的两个源码树、二进制、日志和验证目录；无 JAR、容器、镜像或共享缓存更改。 [运行教程](../labs/mosquitto-warehouse-retained-state/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b58d1d05a9d7f0abe0c31f4bc4733fe9087a14e)
+
+## 2026-12-04 · NumPy 盘点整数分防溢出
+
+**选题理由**　已有小数型金额和舍入用法，缺少数组乘积在汇总前已经回绕的库存价值例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、NumPy 2.3.5；`python3 -B -m unittest discover -s labs/numpy-inventory-cent-overflow -v` 五次及干净检出复跑。后置提升仍得到 −694967196，乘法前提升得到 3600000100 分；合计超过有符号 BIGINT 拒绝，边界值原样返回。未接生产数据。
+
+**清理**　临时检出已清，无 JAR、镜像、容器或新的依赖安装。 [运行教程](../labs/numpy-inventory-cent-overflow/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4adaf425365d13197872aa4ff8d99272515b6914)
