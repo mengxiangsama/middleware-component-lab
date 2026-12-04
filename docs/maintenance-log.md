@@ -1525,3 +1525,11 @@ Guice MapBinder 按发货履约方式选择策略
 已有命名客户端和规则组件，缺少独立 Java 模块将不同履约处理贡献给同一个策略表的示例。用真实 Guice 注入器核对自提、承运、未注册键及重复注册。
 
 JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到 pickup-desk 和 carrier-handoff，未注册的 LOCKER 被拒绝，两模块占用 PICKUP 触发 CreationException 与 DuplicateMapKey。独立检出复跑通过，构建和隔离缓存已清。 [运行教程](../labs/guice-fulfillment-mapbinder/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c390782179bf5888c5e5bf691c70f4808f84fcf1)
+
+## 2026-12-04 · RxJava Flowable 保留导出任务的最新进度
+
+**选题理由**　对照根 README、组件目录和近期提交。现有 Reactor 教程覆盖并发查询后的输出顺序，WebFlux SSE 覆盖断线按 ID 补发，仓库还没有 RxJava 的订阅需求和快照覆盖实验。MyBatis-Plus 已有批量写入、租户与雪花 ID、乐观锁和仓库行权限教程，本轮选择覆盖较少的 RxJava。
+
+**实测**　macOS 26.5 ARM64、OpenJDK 17.0.16、RxJava 3.1.12。用 `./mvnw -B -ntp -f labs/rxjava-latest-export-progress/pom.xml clean test` 执行 2 项测试。快订阅者收到 0、10、30、70、100，慢订阅者依次收到 0、70、100，并在取得 100 后完成。取消后上游移除订阅。对照副本去掉操作符后，慢订阅者因无请求额度收到 `MissingBackpressureException`。实验验证进程内的 Flowable 与 JUnit 订阅行为。
+
+**回归与清理**　根项目 Maven 测试 11 项通过、3 项因需要 Broker 跳过。运行前 Docker 镜像基线为 `clickhouse/clickhouse-server:22.8`。本轮生成 0 个 JAR、下载 0 个镜像，已清掉本轮构建目录、对照副本和隔离 Maven 目录。 [运行教程](../labs/rxjava-latest-export-progress/README.md) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/44e2161aeb1921368dd46dbd525a590261027447)
