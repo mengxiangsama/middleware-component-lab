@@ -96,6 +96,7 @@
 | Java 报价服务怎样为不同承运商绑定各自的费用配置 | [Micronaut `@EachProperty` + `@EachBean`](labs/micronaut-carrier-quote-config/README.md)，用 JDK 25 运行 `./mvnw -B -ntp -f labs/micronaut-carrier-quote-config/pom.xml clean test`，核对 Bean 名称、默认费率和缺失配置。 |
 | Go 发货 Worker 怎样在配置文件被替换后热加载并保留有效值 | [fsnotify + Go](labs/fsnotify-worker-config-reload/README.md)，运行 `go -C labs/fsnotify-worker-config-reload test -count=3 -v`，核对真实文件事件和解析失败后的恢复。 |
 | Java 发货 Worker 怎样共用默认配置并按仓区改参数 | [Commons Configuration + Java](labs/commons-configuration-warehouse-overrides/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/commons-configuration-warehouse-overrides/pom.xml clean test`，核对覆盖、回退和坏配置。 |
+| 仓库 YAML 的重复配置怎样避免静默扩容 | [PyYAML 严格额度配置](labs/pyyaml-warehouse-quota/README.md)，保留上一次有效额度并提示重复行。 |
 | Python 发货任务怎样读取环境变量和挂载文件并校验配置 | [Pydantic Settings](labs/pydantic-settings-shipment-worker/README.md)，用 Python 3.11+ 按教程运行 `unittest`，核对部署覆盖、缺失凭据和非法批次。 |
 | 同一结算服务怎样只对指定门店启用新功能 | [OpenFeature + flagd](labs/openfeature-flagd/README.md)，运行 `sh labs/openfeature-flagd/verify.sh` 核对试点门店、普通门店和缺少旗标三种结果。 |
 | 取消 Python 导出请求后，后台线程还占名额吗 | [AnyIO 线程配额](labs/anyio-export-thread-limit/README.md)，核对两种取消方式与实际文件。 |
