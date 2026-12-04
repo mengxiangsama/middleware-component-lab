@@ -375,6 +375,10 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 库存查询收到 429 或 503 时，应同时尊重 Retry-After 和应用剩余预算。[只读库存重试](../../labs/jdk-http-retry-after-budget/README.md)对照服务端建议、预算不足及实际请求次数。
 
+### 用 If-Match 防止库存旧版本覆盖
+
+应用写库存可直接用 HTTP `If-Match` 表达预期版本。运行 [JDK HTTP 库存版本条件](../../labs/jdk-http-if-match-stock/README.md)，核对无版本 428、旧版本 412，以及重读后重新计算剩余量。
+
 ## Awaitility
 
 异步面单测试需要等待读模型进入就绪状态时，用 `atMost` 限制等待总时长，配合 `failFast` 报告承运商已拒绝这类终态。运行 [Awaitility + JUnit 面单实验](../../labs/awaitility-shipment-eventually/README.md)，对照就绪返回的面单号与失败后剩余的轮询次数。[Awaitility 提前失败](https://github.com/awaitility/awaitility/wiki/Usage#fail-fast-conditions)
@@ -404,8 +408,6 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 ## JDK StampedLock
 
 同一 JVM 里用写锁更新多个缓存字段；读者复制后校验，再按需用读锁重读。[库存展示快照](../../labs/jdk-stamped-stock-snapshot/README.md)确定性地复现实例缓存混读和正确结果。
-
-应用写库存可直接用 HTTP `If-Match` 表达预期版本。运行 [JDK HTTP 库存版本条件](../../labs/jdk-http-if-match-stock/README.md)，核对无版本 428、旧版本 412，以及重读后重新计算剩余量。
 
 ## JDK Mac
 

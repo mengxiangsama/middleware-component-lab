@@ -9,6 +9,8 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
+| 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 出库批量导入怎样隔离可跳过的坏行 | [SQLite SAVEPOINT](labs/sqlite-shipment-savepoint/README.md)，用独立连接核对坏行撤销与整批回滚。 |
 | 盘点分片动态发现后怎样等齐再发布总数 | [JDK Phaser](labs/jdk-phaser-inventory-report/README.md)，核对正常汇总、失败不发布和空批。 |
 | Java 迁移运单字段时怎样拒绝旧名和新名冲突 | [Jackson 3 双写校验](labs/jackson-shipment-alias-conflict/README.md)，对照冲突顺序及字符串 ID 保留。 |
@@ -28,8 +30,6 @@
 | RocketMQ 怎么只收指定仓与优先级范围的发货消息 | [RocketMQ 5.x SQL92](labs/rocketmq-sql92-warehouse-priority/README.md)，用真实 Broker 对照全量组与过滤组。 |
 | 同 SKU 共享报价加载时怎样隔离一个调用的超时 | [Caffeine AsyncCache](labs/caffeine-async-caller-timeout/README.md)，比较共享 Future 与独立等待视图。 |
 | 发货 Excel 的合计公式缓存过期怎样重新核对 | [openpyxl 公式缓存](labs/openpyxl-shipment-formula-cache/README.md)，核对缓存 10 分和计算 14 分。 |
-| 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
-| 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
 | 订单落库后怎样可靠地向其他服务发布消息 | [RocketMQ 事务消息实验](#run-locally)，启动 Broker 和示例应用，用 HTTP 请求观察提交、回滚、事务回查和消费去重。 |
 | 订单付款截止后怎样触发一次检查 | [RocketMQ 延时与定时消息](docs/components/messaging.md#订单定时消息)，用 Broker 和 Java 客户端对照计划投递、实际存储与消费时间。 |

@@ -16,6 +16,10 @@ HikariCP 是 JVM 内的 JDBC 连接池。应用向同一个 `DataSource` 借取�
 
 应用在 HikariCP 借出的 JDBC 连接上关闭自动提交并写入记录时，正常流程应在归还前显式提交或回滚。运行 [HikariCP 归还连接实验](../../labs/hikaricp-transaction-cleanup/README.md)，使用单连接池核对归还未提交写入后同会话里的数据状态、自动提交默认值及显式提交的可见性。[HikariCP ProxyConnection](https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java)
 
+### 软驱逐不打断借出连接
+
+库存连接需要退役时，软驱逐保留已借用者直到归还，不会提前释放活跃事务。运行 [HikariCP 软驱逐库存连接](../../labs/hikaricp-soft-evict-stock/README.md)，核对事务提交和新物理连接。
+
 ## Druid
 
 Druid 在 Java 应用内管理 JDBC 连接。安装 `StatFilter` 后，可以按 SQL 模板查看执行次数、错误和耗时。运行 [Druid + MySQL 发货查询](../../labs/druid-mysql-stat/README.md)，核对同一模板下的两个查询结果、达到慢查询阈值的回调，以及连接归还后的连接池状态。[StatFilter](https://github.com/alibaba/druid/blob/1.2.28/core/src/main/java/com/alibaba/druid/filter/stat/StatFilter.java)
@@ -31,8 +35,6 @@ PgBouncer 位于应用和 PostgreSQL 之间。多个发货服务副本连接它�
 ProxySQL 让多个 MySQL 客户端复用后端连接。把数据库地址加入主机组，设置该后端的连接上限。业务账号通过 ProxySQL 的应用端口访问 MySQL，管理员通过独立端口查询连接池统计。[后端配置](https://proxysql.com/documentation/backend-server-configuration/)
 
 Java 应用保留 HikariCP 和 MyBatis 的事务调用，将 JDBC 地址指向 ProxySQL。活动事务仍占用同一条后端连接，提交后，符合复用条件的连接可以服务别的客户端。运行 [ProxySQL + MySQL 发货事务](../../labs/proxysql-mysql-multiplexing/README.md)，核对连接 ID 和发货状态。[复用条件](https://proxysql.com/documentation/multiplexing/)
-
-库存连接需要退役时，软驱逐保留已借用者直到归还，不会提前释放活跃事务。运行 [HikariCP 软驱逐库存连接](../../labs/hikaricp-soft-evict-stock/README.md)，核对事务提交和新物理连接。
 
 ## MyBatis
 
@@ -100,9 +102,11 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。
 
-### 在提交时检查运单与包裹的外键
+### 用保存点隔离导入坏行
 
 同一批出库明细允许跳过某类坏行时，可在外层事务中用保存点撤销该行的全部写入。运行 [SQLite SAVEPOINT 批量导入](../../labs/sqlite-shipment-savepoint/README.md)，核对拒绝记录、正常行提交，以及意外错误时整批回滚。
+
+### 在提交时检查运单与包裹的外键
 
 在开启外键的 SQLite 连接里可以延迟校验到提交，但未补主记录时整批应回滚。运行 [SQLite 运单外键验证](../../labs/sqlite-shipment-foreign-keys/README.md)，对照历史孤立行和新写入行为。
 
