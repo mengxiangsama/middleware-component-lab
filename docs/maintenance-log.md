@@ -1957,3 +1957,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Linux 6.18.64、CPython 3.12.16。运行 `python3 -B labs/linux-fd-warehouse-batch-budget/verify.py` 三次及干净检出复跑。仅子进程降软上限到 32，全开 29 个文件后收到 EMFILE，关闭后回到基线；每批 4 个时 96 份按序收齐，父进程上限未变。未测生产、网络套接字或系统范围。
 
 **清理**　子进程退出，生成分片与暂存检出均清；系统上限、JAR、容器、镜像和共享缓存均未改动。 [运行教程](../labs/linux-fd-warehouse-batch-budget/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f7a698ac8dd9f41bd2b70976f5c37586a019ffa)
+
+## 2026-12-04 · Pydantic 运单旧新字段迁移
+
+**选题理由**　已有 JSON Schema 组合和 Pydantic Settings 配置校验，缺少在旧名与新名共存期间识别两个冲突运单号的例子。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、Pydantic 2.13.4。执行 `python3 -B labs/pydantic-shipment-alias-migration/verify.py` 三次及干净检出复跑。旧名、新名、相等双写都统一为字符串 000123；冲突不同值、数字 ID 和未知字段拒绝。未接真实承运商、仓储系统或队列。
+
+**清理**　已删暂存检出，未生成 JAR、容器或镜像，未改共享缓存。 [运行教程](../labs/pydantic-shipment-alias-migration/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cc9c0723204831172f6b483d92c6436817daf62e)
