@@ -1541,3 +1541,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑，Python 3.12.16、SQLite 3.53.1、系统 IANA 时区数据 2026c。以 `TZ=UTC`、`TZ=Asia/Tokyo` 分别执行 `python3 -B -m unittest discover -s labs/zoneinfo-shipment-day -v`，各 3 项通过。上海月界查询得到 2 单、200 分；洛杉矶 23 小时日正确为 100 分，固定 24 小时误得 250 分；25 小时日正确为 290 分，固定 24 小时只得 210 分。核对运单 ID、金额、两个重复的当地 01:30 和半开边界。仅验证本机 Python 时区转换和内存 SQLite，不涵盖生产数据库或看板。新增文档入口及教程相对链接已检查。
 
 **清理**　从独立临时检出开始，新增 JAR 0 个、拉取镜像 0 个；本环境没有 Docker 或 Podman，未创建容器。内存 SQLite 连接已关闭，没有数据库文件或 Python 字节码产物；未安装依赖，未改共享缓存或既有镜像。 [运行教程](../labs/zoneinfo-shipment-day/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d70dc9b74e22bb1ebda6dda3eb8b289c3dcb4da8)
+
+## 2026-12-04 · JDK Flight Recorder 记录发货导出的读入与发布阶段
+
+**选题理由**　核对根 README、组件目录和近期提交。已有 JFR 锁竞争诊断，以及 RxJava 和 SSE 进度教程；尚缺少用自定义 JVM 事件区分导出业务阶段、再以实际文件确认结果的示例。选 JFR，不更改已有锁竞争教程和导出逻辑。
+
+**实测**　Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。按教程用 `java labs/jfr-shipment-export-phases/ShipmentExportRecording.java "$work_dir"` 在干净检出复跑 5 次。每次启用录制得到 5 条预期事件，禁用时为 0 条。有效输入发布原样两条运单、合计 200 分；坏输入没有发布文件；发布失败保留目标目录原内容，也不残留临时文件。移除发布阶段的事件提交作为反例，验证器按预期拒绝缺失事件。旧 JFR 锁竞争示例复跑成功。
+
+**验证边界与清理**　独立示例验证真实 JDK 录制文件及 Java NIO 文件行为，不涵盖生产负载。额外的仓库根 Maven verify 因无法解析 Maven Central 域名，未能取得 Spring Boot 父 POM，未开始根项目测试；不将其记为通过。测试录制、CSV、对照与隔离 Maven 依赖目录已删除并复查，无新增 JAR 或镜像；未改共享缓存。 [运行教程](../labs/jfr-shipment-export-phases/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/897313a1c11423a2cef8a8d8de890ceda61a2dfd)
