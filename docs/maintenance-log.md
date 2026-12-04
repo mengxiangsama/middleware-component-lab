@@ -1717,3 +1717,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、OpenSSL CLI 3.5.9。以 `python3 -B labs/openssl-sni-hostname-expiry/verify.py` 三次及干净检出复跑。真实回环握手验证目标 SNI 正确时通过；无 SNI 选默认且目标名不匹配；错误信任库拒绝；两天证书的 1 天窗口通过、3 天提示过期。未访问实际网关、域名或续签系统。
 
 **清理**　测试服务、证书、私钥、临时目录和验证检出已清；无 JAR、容器、镜像或第三方依赖。 [运行教程](../labs/openssl-sni-hostname-expiry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b516fd56df4cb089a2b7ec14ec900680befdda74)
+
+## 2026-12-04 · gzip 固定发货 CSV 归档头
+
+**选题理由**　已有 Zstandard 内容校验和 HTTP 断点续传，缺少同一业务内容只因 gzip 归档头改变而产生不同摘要的对照。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、zlib 1.3.2；`python3 -B -m unittest discover -s labs/python-reproducible-gzip-export -v` 五次及干净检出复检。改头导致压缩摘要变而 CSV 不变；固定头压缩字节一致；实际运费变化和损坏 CRC 都被发现。只验证固定运行时与压缩参数。
+
+**清理**　所有临时 CSV、gzip 文件与对照目录均清，未下载依赖、JAR 或镜像。 [运行教程](../labs/python-reproducible-gzip-export/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43c492bcd6cd2019bab86a88dcc52480c9af3573)
