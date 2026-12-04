@@ -20,6 +20,10 @@
 
 运行 [Spring Scheduling + ShedLock + H2](../../labs/shedlock-jdbc/README.md)，在两个独立 Spring 上下文中核对锁行、跳过和释放后的新调用。持久化触发器和错过计划补跑见 [Quartz JDBC](#搭配-spring-boot-用-jdbc-恢复错过的触发)。
 
+## JDK ScheduledThreadPoolExecutor
+
+一次性本机检查被频繁改期时，可移除已取消的等待任务；已经开始的回调仍需核对权威业务状态。运行 [JDK 定时池替换订单检查](../../labs/jdk-scheduler-replace-timeout/README.md)，对照队列条目数量与已付款订单的状态。
+
 ## cron-utils
 
 仓库排程后台可以在保存前按目标调度器的 cron 方言校验表达式，再按仓库的 IANA 时区预览后续运转时间。运行 [cron-utils 仓库日报预览](../../labs/cron-utils-warehouse-schedule-preview/README.md)，核对两种方言等价表达式、当地 09:00、UTC 和夏令时。 [cron-utils](https://github.com/jmrozanec/cron-utils/tree/9.2.1)

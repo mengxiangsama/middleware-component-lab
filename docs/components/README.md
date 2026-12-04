@@ -109,6 +109,7 @@
 | [XXL-JOB](scheduling.md#xxl-job) | 执行器注册、Cron、路由、分片广播和失败重试 |
 | [PowerJob](scheduling.md#powerjob) | Worker 接入、单机或广播执行、Map/MapReduce 和工作流 |
 | [ShedLock](scheduling.md#shedlock) | 协调多个 Spring 实例上的同名定时任务。**联调实测** · [搭配 JDBC 共享日报任务锁](../../labs/shedlock-jdbc/README.md)。 |
+| [JDK ScheduledThreadPoolExecutor](scheduling.md#jdk-scheduledthreadpoolexecutor) | 单进程延时队列及取消策略。**本机实测** · [替换本机订单超时检查](../../labs/jdk-scheduler-replace-timeout/README.md)。 |
 | [cron-utils](scheduling.md#cron-utils) | Java cron 方言校验和指定时区下的触发预览。**本机实测** · [预览仓库日报跨夏令时的运行时间](../../labs/cron-utils-warehouse-schedule-preview/README.md)。 |
 | [gocron](scheduling.md#gocron) | Go 周期任务、单实例模式与调度状态。**本机实测** · [库存快照忙时跳过重叠触发](../../labs/gocron-inventory-snapshot-singleton/README.md)。 |
 | [APScheduler](scheduling.md#apscheduler) | Python 任务调度、迟到宽限与积压合并。**本机实测** · [一次或逐期补跑仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)。 |
