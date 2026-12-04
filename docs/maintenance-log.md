@@ -1949,3 +1949,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/Verify.java` 三次并干净检出复跑。秒数 2、HTTP 日期 3 秒均安排一次重试且第二次 200；30 秒、非法头和 POST 均只发一次。回环 HTTP 的请求和响应真实，测试注入固定时钟记录等待而非真实睡眠；不验证生产时钟或支付重试。
 
 **清理**　客户端及源站退出，暂存检出已删，没有 class、JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-http-retry-after-budget/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae1584d7932af7892714eb51cdbf9ec41c67102b)
+
+## 2026-12-04 · Linux 文件描述符上限与仓库文件分批导入
+
+**选题理由**　已有日志轮转和连接池容量，缺少应用进程共享文件描述符耗尽时如何定界、按批收回并完整处理的实测。
+
+**实测**　Debian 13 x86_64、Linux 6.18.64、CPython 3.12.16。运行 `python3 -B labs/linux-fd-warehouse-batch-budget/verify.py` 三次及干净检出复跑。仅子进程降软上限到 32，全开 29 个文件后收到 EMFILE，关闭后回到基线；每批 4 个时 96 份按序收齐，父进程上限未变。未测生产、网络套接字或系统范围。
+
+**清理**　子进程退出，生成分片与暂存检出均清；系统上限、JAR、容器、镜像和共享缓存均未改动。 [运行教程](../labs/linux-fd-warehouse-batch-budget/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f7a698ac8dd9f41bd2b70976f5c37586a019ffa)
