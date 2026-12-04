@@ -32,6 +32,8 @@ ProxySQL 让多个 MySQL 客户端复用后端连接。把数据库地址加入�
 
 Java 应用保留 HikariCP 和 MyBatis 的事务调用，将 JDBC 地址指向 ProxySQL。活动事务仍占用同一条后端连接，提交后，符合复用条件的连接可以服务别的客户端。运行 [ProxySQL + MySQL 发货事务](../../labs/proxysql-mysql-multiplexing/README.md)，核对连接 ID 和发货状态。[复用条件](https://proxysql.com/documentation/multiplexing/)
 
+库存连接需要退役时，软驱逐保留已借用者直到归还，不会提前释放活跃事务。运行 [HikariCP 软驱逐库存连接](../../labs/hikaricp-soft-evict-stock/README.md)，核对事务提交和新物理连接。
+
 ## MyBatis
 
 MyBatis 将 Java 接口方法映射到 SQL。通过 XML 或注解配置语句，用 JDBC 参数绑定传入值并映射结果。接入时配置数据源、创建 `SqlSessionFactory` 并注册 Mapper。写入操作可检查受影响行数，用于识别执行结果是否满足业务条件。[Java API](https://mybatis.org/mybatis-3/java-api.html)
