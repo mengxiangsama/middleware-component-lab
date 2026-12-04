@@ -27,6 +27,10 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 不同内部域由不同团队维护时，可在 CoreDNS 通过 zone 匹配选择各自权威上游，并在入口保留直接服务的本地域。运行 [CoreDNS 条件转发](../../labs/coredns-conditional-forwarding/README.md)，核对三个域的 A 记录、不存在名称的 NXDOMAIN 和未配置域的处理。[CoreDNS forward 插件](https://coredns.io/plugins/forward/)
 
+## Node.js DNS
+
+库存查询程序自身管理地址缓存时，应遵守 A 记录的短 TTL 并区分 DNS 错误。[Node.js 地址缓存](../../labs/node-dns-stock-ttl/README.md)对照地址更新与真实 UDP 请求数。
+
 ## etcd
 
 - **常用功能**。etcd 是分布式键值存储。应用可用事务做条件更新、用 Watch 订阅变更，并用租约关联带有有效期的注册键。[etcd API](https://etcd.io/docs/v3.6/learning/api/)

@@ -318,6 +318,7 @@
 | [JDK Flight Recorder](observability-tools.md#jdk-flight-recorder) | JVM 事件录制、等待线程、调用栈与时长分析。**本机实测** · [定位发货确认锁竞争](../../labs/jfr-shipment-lock/README.md) · [记录发货导出的业务阶段](../../labs/jfr-shipment-export-phases/README.md) · [诊断 Java 21 虚拟线程固定](../../labs/jfr-virtual-shipment-pinning/README.md)。 |
 | [Dapr](service-tools.md#dapr) | Sidecar API、可插拔状态存储和 ETag 乐观并发。**联调实测** · [带版本保存库存状态](../../labs/dapr-state-etag/README.md)。 |
 | [CoreDNS](service-tools.md#coredns) | DNS zone 匹配、条件转发和本地权威解析。**联调实测** · [按发货与退货域转发](../../labs/coredns-conditional-forwarding/README.md)。 |
+| [Node.js DNS](service-tools.md#nodejs-dns) | 真实 DNS 查询、正缓存与 TTL 边界。**联调实测** · [切换库存服务地址](../../labs/node-dns-stock-ttl/README.md)。 |
 | [Consul](service-tools.md#consul) | 服务注册、HTTP 健康检查和服务发现。**联调实测** · [发现可用的门店查询实例](../../labs/consul-health-discovery/README.md)。 |
 | [Nacos](service-tools.md#nacos) | 服务发现、实例元数据、配置监听与配置灰度。**联调实测** · [按服务在线更新每分钟接单上限](../../labs/nacos-order-config/README.md)。 |
 | [Sentinel](service-tools.md#sentinel) | 流控、熔断和系统保护。**可运行** · [按商品 ID 限制库存查询](service-tools.md#按商品-id-限制库存查询)。 |

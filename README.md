@@ -246,6 +246,7 @@
 | 后台改门店接单上限后怎样更新本地配置 | [ZooKeeper + Apache Curator](labs/curator-zookeeper-cache/README.md)，运行 `./mvnw -B -f labs/curator-zookeeper-cache/pom.xml clean verify` 核对初始加载、更新和删除。 |
 | 订单与仓库怎样分别在线调整每分钟接单上限 | [Nacos + Java SDK](labs/nacos-order-config/README.md)，运行 `sh labs/nacos-order-config/verify.sh` 核对同名配置的分组隔离与生效。 |
 | 不同内部 DNS 域怎样转交给各自的上游 | [CoreDNS 条件转发](labs/coredns-conditional-forwarding/README.md)，准备 CoreDNS 和 dig 后运行 `python3 -B labs/coredns-conditional-forwarding/verify.py` 核对域匹配和响应。 |
+| 多个 A 记录 TTL 不同时库存查询何时改用新地址 | [Node.js DNS](labs/node-dns-stock-ttl/README.md)，核对最短 TTL、零 TTL 及临时失败。 |
 | 门店查询实例故障后怎样从可用列表摘除 | [Consul + HTTP 服务发现](labs/consul-health-discovery/README.md)，运行 `python3 labs/consul-health-discovery/verify.py --consul /absolute/path/to/consul` 验证健康筛选和恢复。 |
 | 发货服务下线时怎样先摘流再让在途请求完成 | [Spring Boot + Actuator 优雅停机](labs/spring-boot-shipment-drain/README.md)，运行 `./mvnw -B -ntp -f labs/spring-boot-shipment-drain/pom.xml clean test` 核对探针、新连接与旧请求。 |
 | 库存服务异常时怎样暂停发货入口并保留应用存活 | [Spring Boot Actuator 自定义就绪组](labs/actuator-warehouse-readiness/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/actuator-warehouse-readiness/pom.xml clean test`，核对实际探针 200、503 和恢复。 |
