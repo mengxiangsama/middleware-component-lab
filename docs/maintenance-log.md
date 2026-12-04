@@ -1661,3 +1661,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、openpyxl 3.1.5。 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v` 五次及干净检出复跑，4 项通过。五条文本 ID 及数量准确；格式设为文本的数值长号仍失真，拒绝并定位 A3；补零显示、公式及小数数量也拒绝。实测 openpyxl 生成再读取文件，不是 Excel GUI 或生产库。
 
 **清理**　临时 XLSX、验证目录已清；无新增依赖安装、容器、镜像或 JAR。 [运行教程](../labs/openpyxl-shipment-text-ids/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0ad8982642590cbae4c889b50bdbc1e69ee83b7)
+
+## 2026-12-04 · scikit-learn 商品类目预览与人工复核
+
+**选题理由**　已有数据库向量查询，但缺少中文商品标题无模型 API 的可复现检索基线，以及高分仍需复核的跨类别歧义。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、scikit-learn 1.8.0。以 `python3 -B -m unittest discover -s labs/sklearn-catalog-category-review -v` 复跑 3 次，干净检出再通过。球星签名标题得到球星卡候选及准确参考题名；陌生输入分数 0；同名在两个类目均为约 1，送复核而非选定。数据合成、未接真实商城或评估生产准确率。
+
+**清理**　未安装新依赖，临时检出已清，无 JAR、镜像或数据产物残留。 [运行教程](../labs/sklearn-catalog-category-review/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0860a6358d82ded0401122a84b7f9dfbf9f09a1a)
