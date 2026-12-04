@@ -2053,3 +2053,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Lucene 10.6.0。运行 `sh labs/lucene-smartcn-catalog-title/verify.sh`。SmartCN 为「苹果」「手机」，标准分词为四个单字；真实内存索引只在分析一致时命中 `000123-1`，SKU 精确查询保留前导零和后缀。未测试生产词典、搜索集群或向量性能。
 
 **清理**　本轮测试内存索引随进程关闭，3 个依赖 JAR 下载至独立目录并清除；无容器、镜像或共享 Maven 缓存变更。 [运行教程](../labs/lucene-smartcn-catalog-title/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/332368db8c2169936b97b96516d2b93dc594b9a6)
+
+## 2026-12-04 · MyBatis 生成主键与发货明细（傍晚追加）
+
+**选题理由**　已有库存条件更新和批量导入，缺少两张头含相同 SKU 时根据不同新主键关联明细的对照。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、MyBatis 3.5.19、H2 2.3.232。运行 `sh labs/mybatis-shipment-generated-keys/verify.sh`。真实 JDBC 回填两个主键，独立连接核对 3 条明细；第三张第二行约束失败，整单回滚且对象仍有分配过的 ID。BATCH 头对象直到 flush 才分别回填，仍未提交；最终关联正确。未验证 MySQL、ProxySQL 或其他驱动批处理行为。
+
+**清理**　内存库和连接关闭；两个 JAR 由脚本精准清理，无容器、镜像或共享 Maven 缓存变化。 [运行教程](../labs/mybatis-shipment-generated-keys/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ed8285cee5d83efe9fcfa351ebeaa93d2a62539f)
