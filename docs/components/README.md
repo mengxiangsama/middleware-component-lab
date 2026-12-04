@@ -193,6 +193,7 @@
 | [Java JAXP](data-pipelines.md#java-jaxp) | XML 结构、约束与协议命名空间校验。**本机实测** · [校验承运商发货清单](../../labs/jaxp-carrier-manifest-schema/README.md)。 |
 | [NetworkNT JSON Schema](data-pipelines.md#networknt-json-schema) | Java JSON 实例校验、条件字段和错误位置。**本机实测** · [发布订单事件前验证配送地址](../../labs/json-schema-order-validation/README.md)。 |
 | [Python jsonschema](data-pipelines.md#python-jsonschema) | Draft 2020-12 契约组合与未知字段约束。**本机实测** · [组合仓库发货事件契约](../../labs/jsonschema-warehouse-event-compose/README.md)。 |
+| [Pydantic](data-pipelines.md#pydantic) | 数据模型、字段别名和显式冲突校验。**本机实测** · [迁移承运商运单字段](../../labs/pydantic-shipment-alias-migration/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
 | [Python heapq](data-pipelines.md#python-heapq) | 堆及有序多路归并。**本机实测** · [合并发货 CSV 并验证交付](../../labs/python-heapq-shipment-export/README.md)。 |
 | [Python zoneinfo](data-pipelines.md#python-zoneinfo) | IANA 时区、当地业务日与 UTC 查询边界。**联调实测** · [搭配 SQLite 核对跨时区发货日报](../../labs/zoneinfo-shipment-day/README.md)。 |

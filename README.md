@@ -137,6 +137,7 @@
 | 同一消息 Topic 里的打包和交接事件怎样映射到各自的 Java 类型 | [Jackson 3 类型字段](labs/jackson-shipment-event-types/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jackson-shipment-event-types/pom.xml clean test`，核对 JSON 往返和未知事件。 |
 | 发货数据流怎样接收有效事件并单独保留坏数据 | [Redpanda Connect + Bloblang](labs/redpanda-connect-shipment-quarantine/README.md)，用实际 CLI 和本地输出文件核对正常事件和隔离结果。 |
 | 两种承运商状态回调怎样统一成发货事件 | [JSONata + Node.js](labs/jsonata-carrier-webhook/README.md)，用 npm 锁文件安装后运行测试，核对状态码、UTC 时间和无效回调。 |
+| 承运商改运单字段名时怎样拒绝冲突双写 | [Pydantic 字段别名](labs/pydantic-shipment-alias-migration/README.md)，兼容旧新键并保留原运单号。 |
 | 订单事件怎样按配送方式验证地址并拦住未知字段 | [NetworkNT + JSON Schema](labs/json-schema-order-validation/README.md)，运行 `./mvnw -B -ntp -f labs/json-schema-order-validation/pom.xml clean test`，核对错误位置和发布回调。 |
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
 | 怎样从 OpenAPI 契约生成 Java 运单查询客户端 | [OpenAPI Generator + Maven](labs/openapi-generator-shipment-client/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/openapi-generator-shipment-client/pom.xml clean test`，核对生成代码和真实 HTTP 200、404。 |
