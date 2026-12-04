@@ -1941,3 +1941,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、openpyxl 3.1.5。执行 `python3 -B labs/openpyxl-warehouse-date-epoch/verify.py` 三次和干净检出复跑。真实工作簿 1900/1904 的原始序列号相差 1462 天，均读成对应北京时间零点的同一 UTC 值；数字、公式和缺失按单元格拒绝。未接真实业务表或多时区数据。
 
 **清理**　全部生成 XLSX 与独立暂存检出已删，没有 JAR、容器、镜像及共享缓存变更。 [运行教程](../labs/openpyxl-warehouse-date-epoch/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd2968bd048746bd968263f897890c83ec706bf1)
+
+## 2026-12-04 · JDK HttpClient 遵守 Retry-After 和库存查询预算
+
+**选题理由**　已有服务端限流提示、通用重试和熔断，缺少客户端解析两种 Retry-After、预留下一次请求时间并拒绝过早发出的验证。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/Verify.java` 三次并干净检出复跑。秒数 2、HTTP 日期 3 秒均安排一次重试且第二次 200；30 秒、非法头和 POST 均只发一次。回环 HTTP 的请求和响应真实，测试注入固定时钟记录等待而非真实睡眠；不验证生产时钟或支付重试。
+
+**清理**　客户端及源站退出，暂存检出已删，没有 class、JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-http-retry-after-budget/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae1584d7932af7892714eb51cdbf9ec41c67102b)
