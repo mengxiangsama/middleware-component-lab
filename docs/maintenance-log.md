@@ -1789,3 +1789,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、CPython 3.12.16，官方 NGINX 1.28.0 源码构建（481d28c）。用 `python3 -B labs/nginx-product-cache-lock/verify.py --nginx /path/to/nginx` 独立运行三次并干净检出复跑。开关锁的八个请求结果内容一致，源站计数从 8 减到 1；缓存预热后无新增回源。真实本机代理与 HTTP 源站，不验证超时、分布式或个性化响应。首次极简构建的配置缺 rewrite 模块，换用静态健康检查后通过。
 
 **清理**　代理和源站进程均已退出，已删除测试缓存、构建二进制、上游源代码及一次性检出；无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/nginx-product-cache-lock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9666d092a9a3cf2c262d7498cbe2f7d921d87ea7)
+
+## 2026-12-04 · Git bisect 定位满额券边界回归
+
+**选题理由**　仓库有上线门禁和测试校验，缺少用固定业务断言在好坏提交之间自动找首个回归，以及报告不可测区间的例子。
+
+**实测**　Debian 13 x86_64、Git 2.56.1、CPython 3.12.16。运行 `sh labs/git-bisect-coupon-boundary/verify.sh` 三次及干净检出复检。9999/10000/10001 分定位到把大于等于改成大于的提交；缺入口的相邻版本退出 125，Git 只给出两个候选。两套临时仓库均 reset 返回 main。未检查生产仓库及其他分支历史。
+
+**清理**　只删除本轮合成 Git 历史、日志及临时检出，无 JAR、镜像、容器、全局 Git 配置或共享缓存变更。 [运行教程](../labs/git-bisect-coupon-boundary/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/49f8a7b48bdf0adfa3a3a4ac732e9ed0e184aad1)
