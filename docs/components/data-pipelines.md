@@ -183,6 +183,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
+## Python zoneinfo
+
+日报任务用仓库的 IANA 时区把当地当天和次日零点分别转换成 UTC 查询边界；数据库保留 UTC 事件时间并按左闭右开范围过滤。这样即使自然日因夏令时只有 23 小时或有 25 小时，运单也不会因固定 24 小时窗口漏算或跨日。运行 [Python zoneinfo + SQLite 发货日报](../../labs/zoneinfo-shipment-day/README.md) 对照上海月界、洛杉矶短日与长日。
+
 ## Polars
 
 运费明细分在多个 CSV 时，可用 Polars `scan_csv` 先构建懒执行查询，筛选已发货状态，在北京时间取周一日期后按周和仓库汇总分币。运行 [Polars 发货周报](../../labs/polars-shipment-weekly/README.md)，核对日期右边界、四组仓库结果和优化计划里的列裁剪、筛选下推。[Polars LazyFrame 优化](https://docs.pola.rs/user-guide/lazy/optimizations/)

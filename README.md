@@ -137,6 +137,7 @@
 | SQLite 发货日报迁移到 DuckDB 后怎样核对结果 | [SQLGlot + SQLite + DuckDB](labs/sqlglot-shipment-report/README.md)，按教程运行单元测试，对照转换后的 SQL、日报边界、单量和运费。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 发货报表怎样通过进程管道接收分批数据并保留金额精度 | [Apache Arrow + DuckDB](labs/arrow-duckdb-shipment-stream/README.md)，安装实验依赖后运行 `python labs/arrow-duckdb-shipment-stream/verify.py`，核对两个批次和十进制金额。 |
+| 跨时区仓库的发货日报怎样按当地零点截单 | [Python zoneinfo + SQLite](labs/zoneinfo-shipment-day/README.md)，对照 23、24 和 25 小时的业务日。 |
 | 运费对账怎样防止重复仓库档案把金额乘大 | [Polars 连接基数校验](labs/polars-shipment-join-cardinality/README.md)，按教程运行测试，核对复合键、缺档案费用和重复档案拒绝。 |
 | 跨 UTC 零点的发货记录怎样按北京时间汇总到正确的周 | [Polars + Python CSV 扫描](labs/polars-shipment-weekly/README.md)，按教程运行单元测试，核对周界、仓库金额与 CSV 下推。 |
 | 自定义发货数据源怎样让 SQL 提前按仓库筛选 | [Apache Calcite + Java FilterableTable](labs/calcite-shipment-filter-pushdown/README.md)，运行 `./mvnw -B -ntp -f labs/calcite-shipment-filter-pushdown/pom.xml clean test`，核对下推和剩余条件。 |
