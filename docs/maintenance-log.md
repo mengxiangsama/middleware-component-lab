@@ -1685,3 +1685,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、jq 1.7。以 `sh labs/jq-warehouse-rollout-gate/verify.sh` 五次运行及干净检出复验。有效双仓乱序放行，空集合会骗过朴素 all() 对照而被严格门禁拒绝；缺仓、旧版、重复、布尔类型错误、空输入、多份输入和 malformed JSON 均阻断。未连真实集群。
 
 **清理**　验证目录已删除，无测试镜像、容器、JAR 或新下载依赖。 [运行教程](../labs/jq-warehouse-rollout-gate/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/58510452cdf1d690f0692e56df83c96a42b025e9)
+
+## 2026-12-04 · pandas 固定注册分母和 LTV 观察窗
+
+**选题理由**　已有快照日期和关联基数示例，但缺少即使关联基数正确，也会因观察窗口或分母不一致而算错商城首日消费的验证。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、pandas 2.2.3。 `python3 -B -m unittest discover -s labs/pandas-cohort-day-window -v` 三次及干净检出复检。7 人首日 9 分，累计到次日 207 分，LTV0=1.29、LTV1=29.57 分/人；跨上海零点的支付分日，注册前与窗外支付排除，未观测日拒绝出数。合成数据，不代表用户真实队列。
+
+**清理**　验证目录已删除，无新装依赖、镜像、容器或 JAR。 [运行教程](../labs/pandas-cohort-day-window/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a266f98d0da1f7a8657e612685afea598d7fffde)
