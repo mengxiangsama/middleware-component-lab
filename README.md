@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
 | 订单落库后怎样可靠地向其他服务发布消息 | [RocketMQ 事务消息实验](#run-locally)，启动 Broker 和示例应用，用 HTTP 请求观察提交、回滚、事务回查和消费去重。 |
 | 订单付款截止后怎样触发一次检查 | [RocketMQ 延时与定时消息](docs/components/messaging.md#订单定时消息)，用 Broker 和 Java 客户端对照计划投递、实际存储与消费时间。 |
 | 订单库和库存库怎样一起提交或回滚 | [Apache Seata AT + PostgreSQL](labs/seata-at-jdbc/README.md)，准备 JDK 25 和 Seata Server 后运行 `./mvnw -B -ntp -f labs/seata-at-jdbc/pom.xml -Dservice.default.grouplist=127.0.0.1:38091 clean verify`，核对订单、库存与回滚日志。 |
