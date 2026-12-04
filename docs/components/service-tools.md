@@ -393,6 +393,10 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 回调入口先按协议对原始字节验签，再解析业务载荷。运行 [JDK HmacSHA256 发货回调](../../labs/jdk-mac-shipment-callback/README.md)，核对字节差异、时间窗和重复回调仍需业务幂等的边界。
 
+## PyJWT
+
+轮换查询服务的签名公钥时，先让查询端信新旧两把公钥，再让签发端切换。运行 [仓库订单查询轮换](../../labs/pyjwt-warehouse-key-rotation/README.md)，验证阶段性接受、旧钥退役和权限边界。
+
 ## Spring Security
 
 同一个发货方法既需要操作权限也需要校验目标仓库时，可开启 `@EnableMethodSecurity`，通过 Spring 管理的代理对象调用带 `@PreAuthorize` 的方法。运行 [Spring Security 仓库方法授权](../../labs/spring-security-warehouse-method/README.md)，验证授权发货，以及权限不足、跨仓和缺少认证时状态未变化。[Spring Security 方法授权](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html)

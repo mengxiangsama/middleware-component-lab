@@ -96,6 +96,7 @@
 | 仓库操作员怎样只查询本仓库的运单 | [Open Policy Agent + Python HTTP 网关](labs/opa-shipment-authorization/README.md)，安装 OPA 1.23.0 后运行 `OPA_BIN=opa python3 -B -m unittest discover -s labs/opa-shipment-authorization -v` 核对授权与失败响应。 |
 | 怎样按员工团队分配仓库权限并验证撤销 | [SpiceDB + Python 权限查询](labs/spicedb-warehouse-permissions/README.md)，准备 `spicedb` 后运行 `python3 -B -u labs/spicedb-warehouse-permissions/verify.py --binary /path/to/spicedb`。 |
 | 承运商回调怎样在解析 JSON 前核对原始字节 | [JDK HmacSHA256](labs/jdk-mac-shipment-callback/README.md)，核对原文、验签时间窗与幂等边界。 |
+| 仓库 API 换 JWT 公钥时怎样不中断旧令牌 | [PyJWT 新旧公钥重叠](labs/pyjwt-warehouse-key-rotation/README.md)，核对签发切换、退役和授权。 |
 | Java 发货方法怎样同时检查操作权限和仓库归属 | [Spring Security 方法授权](labs/spring-security-warehouse-method/README.md)，运行 `./mvnw -B -ntp -f labs/spring-security-warehouse-method/pom.xml clean test`，核对实际代理与拒绝后的订单状态。 |
 | Java 报价服务怎样为不同承运商绑定各自的费用配置 | [Micronaut `@EachProperty` + `@EachBean`](labs/micronaut-carrier-quote-config/README.md)，用 JDK 25 运行 `./mvnw -B -ntp -f labs/micronaut-carrier-quote-config/pom.xml clean test`，核对 Bean 名称、默认费率和缺失配置。 |
 | Go 发货 Worker 怎样在配置文件被替换后热加载并保留有效值 | [fsnotify + Go](labs/fsnotify-worker-config-reload/README.md)，运行 `go -C labs/fsnotify-worker-config-reload test -count=3 -v`，核对真实文件事件和解析失败后的恢复。 |
