@@ -67,6 +67,7 @@
 | Java 商品服务怎样在价格未变时跳过重复下载 | [OkHttp + HTTP ETag](labs/okhttp-product-cache-revalidation/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/okhttp-product-cache-revalidation/pom.xml clean test`，核对 304、磁盘缓存和改价后的新响应。 |
 | 对账报表下载失败时怎样保留上一份 | [curl 安全更新](labs/curl-shipment-report-safe-refresh/README.md)，区分 HTTP 错误、截断与内容错误。 |
 | 仓库导出进度流断开后怎样从上次收到的事件继续 | [Spring WebFlux SSE](labs/webflux-export-progress-sse/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/webflux-export-progress-sse/pom.xml clean test`，核对实际重连、补发和完成通知。 |
+| SSE 重连的游标已超出保留范围怎么办 | [sse-starlette 快照重同步](labs/sse-starlette-progress-resync/README.md)，区分补发、替换快照和无效游标。 |
 | Java 服务怎样用声明式接口查询承运商轨迹 | [Spring HTTP Service Client + Jackson](labs/spring-http-service-client-shipment/README.md)，运行 `./mvnw -B -ntp -f labs/spring-http-service-client-shipment/pom.xml clean test`，检查实际请求和 HTTP 错误。 |
 | GraphQL 查询订单列表时怎样避免逐单查询仓库 | [Spring for GraphQL + H2](labs/spring-graphql-batch-orders/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/spring-graphql-batch-orders/pom.xml clean verify`，核对返回内容和实际 SQL 次数。 |
 | 仓库服务怎样让 HTTP 状态页和 gRPC 查询共用监听端口 | [Armeria + Protobuf](labs/armeria-http-grpc-shipment/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/armeria-http-grpc-shipment/pom.xml clean test`，核对两种协议及查询错误。 |

@@ -70,6 +70,7 @@
 | [FastAPI 与 HTTPX](network-programming.md#fastapi-与-httpx) | Python HTTP 路由、应用生命周期和异步客户端。**联调实测** · [复用与关闭仓库查询连接](../../labs/fastapi-httpx-lifespan/README.md)。 |
 | [Fastify](network-programming.md#fastify) | Node.js HTTP 路由、参数校验和按状态序列化。**联调实测** · [核对运单查询参数与公开字段](../../labs/fastify-shipment-response-schema/README.md)。 |
 | [Spring WebFlux](network-programming.md#spring-webflux) | 响应式 HTTP、SSE 与事件流。**联调实测** · [从 Last-Event-ID 继续接收导出进度](../../labs/webflux-export-progress-sse/README.md)。 |
+| [sse-starlette](network-programming.md#sse-starlette) | Python SSE 帧、游标与快照重同步。**联调实测** · [导出游标过期后恢复进度](../../labs/sse-starlette-progress-resync/README.md)。 |
 | [Spring MVC](network-programming.md#spring-mvc) | HTTP 请求映射、响应序列化和 API 版本。**联调实测** · [搭配 Spring Boot 4 在同一订单地址提供两个版本](../../labs/spring-mvc-api-version/README.md)。 |
 | [Go net/http](network-programming.md#go-nethttp) | HTTP 服务和客户端，支持按字节范围发送文件。**联调实测** · [带强 ETag 续传对账 CSV](../../labs/go-http-range-report-download/README.md)。 |
 | [Go errgroup](network-programming.md#go-errgroup) | Go 并行任务同步、首个错误传播及上下文取消。**联调实测** · [并查仓库报价时取消失效查询](../../labs/go-errgroup-warehouse-cancel/README.md)。 |
