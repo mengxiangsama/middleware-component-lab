@@ -24,6 +24,10 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 使用 StatsD 的发货应用可以把计数交给 Telegraf，在采集时保留仓区标签并按标签累计。运行 [Telegraf + StatsD](../../labs/telegraf-statsd-warehouse-counts/README.md)，用两批实际 UDP 指标核对 Influx 行协议中的输出。 [StatsD 输入](https://docs.influxdata.com/telegraf/v1/input-plugins/statsd/)
 
+## Prometheus Python Client
+
+多进程应用可通过 mmap 共享指标样本，为退出的 Worker 清除 livesum Gauge，同时保留 Counter。运行 [发货 Worker 多进程抓取](../../labs/prometheus-python-multiprocess-workers/README.md)，对照退出钩子前后以及新目录没有样本时的结果。
+
 ## Prometheus Pushgateway
 
 短命的仓库对账任务可把本次结果推给长期运行的 Pushgateway，再由 Prometheus 抓取它的 `/metrics`。用稳定的 job 和 warehouse 作为分组，下一次完整结果用 HTTP `PUT` 覆盖该组。运行 [Pushgateway 仓库对账任务](../../labs/prometheus-pushgateway-warehouse-batch/README.md)，检查覆盖时省略的指标被移除、删除一个仓分组保持另一个仓的数据。[Pushgateway API](https://github.com/prometheus/pushgateway/tree/v1.11.4#api)
