@@ -1845,3 +1845,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、lxml 6.1.1、libxslt 1.1.43。执行 `python3 -B labs/lxml-carrier-xslt-routing/verify.py` 三次与干净检出复跑。A/10 和 B/10 输出不同状态，未知码单列，仓库隔离、前导零不丢；歧义匹配导致转换失败。未联调生产承运商、导入或大文件。
 
 **清理**　清除暂存检出，转换结果只在进程内存，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/lxml-carrier-xslt-routing/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/02979b0dca2632382f68806dc5275360662579f0)
+
+## 2026-12-04 · aiohttp 核对运单请求的等待阶段
+
+**选题理由**　已有连接池分配与整体下载预算，缺少用追踪事件证明请求根本未到上游，以及响应头和读完整正文不能等同的复现。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、aiohttp 3.14.5。执行 `python3 -B labs/aiohttp-shipment-queue-telemetry/verify.py` 三次及干净检出复跑。报表已得到响应头但未结束，占用唯一连接；查询在池中超时且源站 0 次；释放后排队的查询到达源站一次并得到 S-102 READY。使用回环 HTTP，不验证生产网络或 TLS。
+
+**清理**　全部会话及回环监听已结束，暂存检出已清，无 JAR、容器、镜像或共享缓存变更。 [运行教程](../labs/aiohttp-shipment-queue-telemetry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e08d896a246f080b32836d85821b4f864d6c7b1c)
