@@ -1965,3 +1965,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、Pydantic 2.13.4。执行 `python3 -B labs/pydantic-shipment-alias-migration/verify.py` 三次及干净检出复跑。旧名、新名、相等双写都统一为字符串 000123；冲突不同值、数字 ID 和未知字段拒绝。未接真实承运商、仓储系统或队列。
 
 **清理**　已删暂存检出，未生成 JAR、容器或镜像，未改共享缓存。 [运行教程](../labs/pydantic-shipment-alias-migration/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cc9c0723204831172f6b483d92c6436817daf62e)
+
+## 2026-12-04 · SQLite SAVEPOINT 隔离出库导入坏行（傍晚追加）
+
+**选题理由**　已有 SQLite 外键和唯一约束教程，缺少一条业务记录涉及多次写入时如何部分回滚并保留其余记录。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1。执行 `python3 -B labs/sqlite-shipment-savepoint/verify.py` 三次。真实文件库与另一连接核对：提交前不可见；0 件坏行的明细未残留，其余 2 条正常行和 1 条拒绝记录提交；后一批遇到重复主键时，该批已写成功行和拒绝记录均回滚。未测真实 CSV、并发写者或远端数据库。
+
+**清理**　验证关闭连接并断言本轮临时数据库目录已删除。运行前未使用 Docker；本轮无 JAR、容器或下载镜像，不改共享缓存。 [运行教程](../labs/sqlite-shipment-savepoint/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6b047c2898d2c0f11a2292a8de6147475de912ae)
