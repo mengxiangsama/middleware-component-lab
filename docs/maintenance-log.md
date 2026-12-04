@@ -1933,3 +1933,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、pip 26.2.2。运行 `python3 -B labs/pip-wheel-hash-warehouse-rules/verify.py` 三次和干净检出复跑。只锁版本时真实安装后导入 HZ-B；若摘要固定为 HZ-A 则拒绝 HZ-B，对应目录无该模块；批准包安装后导入 HZ-A。完全离线，未验证签名及生产分发。
 
 **清理**　本轮生成的 wheel、目标包目录和暂存检出已删，禁止 pip 缓存且未改站点目录；无 JAR、镜像或容器。 [运行教程](../labs/pip-wheel-hash-warehouse-rules/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7ecd8fd5d306421c51215cdde8c4947b09b00b20)
+
+## 2026-12-04 · openpyxl 按工作簿日期系统导入发货时间
+
+**选题理由**　已有 XLSX 文本 ID 导入，缺少同一发货时间在不同日期系统的序列号差异，以及时间列与显式仓库时区的组合检验。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、openpyxl 3.1.5。执行 `python3 -B labs/openpyxl-warehouse-date-epoch/verify.py` 三次和干净检出复跑。真实工作簿 1900/1904 的原始序列号相差 1462 天，均读成对应北京时间零点的同一 UTC 值；数字、公式和缺失按单元格拒绝。未接真实业务表或多时区数据。
+
+**清理**　全部生成 XLSX 与独立暂存检出已删，没有 JAR、容器、镜像及共享缓存变更。 [运行教程](../labs/openpyxl-warehouse-date-epoch/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd2968bd048746bd968263f897890c83ec706bf1)
