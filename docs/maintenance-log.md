@@ -2013,3 +2013,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、官方源码构建 NGINX 1.28.0（481d28cb）。运行 `python3 -B labs/nginx-recommendation-cache-generation/verify.py /path/to/nginx`。真实回环源站用事件确定顺序，单品和混合的旧无版本键仍 199 元；版 17 的慢请求晚于版 18 结束，版 18 仍命中 219 元。版本切换由测试夹具控制，未测真实版本发布、数据库或生产流量。
 
 **清理**　源站和本轮 NGINX 进程退出，断言临时代理缓存目录已删。编译产物仅在独立工作区供复测；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/nginx-recommendation-cache-generation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc0362a0c205fe20a803c7732f41c8a99cc0e92c)
+
+## 2026-12-04 · JDK HTTP If-Match 库存更新（傍晚追加）
+
+**选题理由**　已有 Dapr 状态 ETag 和 HTTP 读缓存再验证，本轮补不依赖 sidecar 的应用写入契约与 428/412 区分。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java --add-modules jdk.httpserver labs/jdk-http-if-match-stock/Verify.java`。两个真实 HTTP 客户端都读 7；无版本被拒（428）；A 写 5 后旧版本 B 收到 412、状态仍 5；B 重读并重新计算后写入 4。固定交错与单 JVM 锁，未测真实库存库、订单幂等或分布式压力。
+
+**清理**　HTTP 客户端和本轮回环服务器均关闭；Java 源文件运行无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-http-if-match-stock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce3615cdd5e0d99db45300d6e63a619aae2214fa)
