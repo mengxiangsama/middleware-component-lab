@@ -1573,3 +1573,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64 云电脑、Python 3.12.16；`python3 -B -m unittest discover -s labs/python-heapq-shipment-export -v` 连跑 5 次并在干净检出复跑。三项均通过：同秒按 ID 排序，4 行合计 320 分；逆序输入保留已有报表；相同完整键拒绝并未发布。未做生产吞吐或跨时间业务 ID 去重。
 
 **清理**　测试 CSV 和对照检出已删；无 JAR、容器、镜像或新增依赖。 [运行教程](../labs/python-heapq-shipment-export/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45e45c58048fcc6441a9df1c339b5fa2b1faa048)
+
+## 2026-12-04 · Node.js AsyncLocalStorage 隔离承运商回调日志
+
+**选题理由**　Java 已有 MDC 线程池上下文，Node.js 尚缺少 HTTP 回调跨 await 保持请求号的对照。用两条真实回环请求验证日志归属而不仅看状态码。
+
+**实测**　Debian 13 x86_64 云电脑、Node.js 24.22.3。干净检出运行 `node --test labs/node-async-context-carrier/carrier-context.test.mjs` 五次，每次两项通过。东仓先等待，西仓先回 503，东仓后回 200。共享变量错误地把东仓成功日志标成西仓；AsyncLocalStorage 两边标识正确，请求外无上下文。未验证 Worker 或跨进程传播。
+
+**清理**　临时检出已删除，测试服务器与连接已关闭；无 JAR、容器、镜像或新增依赖。 [运行教程](../labs/node-async-context-carrier/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be7cec0652be711feb7127a89564af38babcbf70)
