@@ -179,6 +179,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货 CSV 可以经 Go 流式写成 `.csv.zst`，接收方再边解压边解析，核对发送端提供的记录数和原始字节摘要。运行 [Zstandard + Go 仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md)，观察文件大小、带换行字段的记录数，以及截断或清单不符时的错误。 [klauspost/compress Zstandard](https://pkg.go.dev/github.com/klauspost/compress@v1.20.5/zstd)
 
+## openpyxl
+
+第三方 XLSX 的运单号应核对实际单元格类型，而不是只看格式。运行 [openpyxl 文本运单号导入](../../labs/openpyxl-shipment-text-ids/README.md)，对照前导零、相邻长 ID 以及数字格式无法恢复原值的例子。
+
 ## Apache POI
 
 运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
