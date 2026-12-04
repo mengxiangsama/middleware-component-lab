@@ -1757,3 +1757,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、jsonschema 4.26.0。运行 `python3 -B labs/jsonschema-warehouse-event-compose/verify.py` 三次并在干净暂存检出复跑，四组测试全过。基础规则的 false 误拒仓库字段，显式 true 又会放行拼写错误；组合到外层后仅合法事件进入回调，字符串运单号 000423 原样保留。没有真实消息队列或业务数据。
 
 **清理**　两个一次性检出已删；无 JAR、镜像、容器或依赖缓存变更。 [运行教程](../labs/jsonschema-warehouse-event-compose/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ad4d87d7df9dc469a88e6f51daf478c394f378a)
+
+## 2026-12-04 · LMDB 原子切换离线仓库计价表
+
+**选题理由**　已有 SQLite 关系型报表快照、RocksDB 消费位点；补充本地键值库同时切换完整业务版本、不中断已开始的查询。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、LMDB 0.9.36（官方标签，028f61b）。运行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb` 三次和干净检出复检。中止的 v2 第一条不可见；成功提交后旧读依旧为 1299/2099，新读及重开后是 1199/1899。单进程直接使用官方 C 库，不验证断电、并发吞吐或网络同步。
+
+**清理**　实验脚本四次均自动清掉二进制、数据文件及锁文件，已删除上游源码和暂存检出，没有 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/lmdb-warehouse-price-generation/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b226567ba1c8d3bf81ddb6e26c898b94ce749866)
