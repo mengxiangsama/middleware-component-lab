@@ -131,6 +131,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 写文件或向下游发送变慢时，按写侧背压信号推进读取，避免在内存排队整份报表。[发货导出背压](../../labs/node-stream-export-backpressure/README.md)对照写入暂停前后的内部队列和失败传播。
 
+## Node.js HTTP/2
+
+服务下线时发送 GOAWAY，让旧流继续读取，并将新流交给新会话。[库存响应排空](../../labs/node-http2-warehouse-goaway/README.md)实际对照新会话先完成和旧响应完整收尾。
+
 ## RxJava
 
 仓库导出任务可以通过 `Flowable` 向多个页面发送进度快照。页面适配层有能力刷新时再请求下一条，`onBackpressureLatest()` 为各订阅保留最新的待交付值。运行 [RxJava 导出进度](../../labs/rxjava-latest-export-progress/README.md)，核对快慢订阅、最后一条和取消。 [Flowable API](https://github.com/ReactiveX/RxJava/blob/v3.1.12/src/main/java/io/reactivex/rxjava3/core/Flowable.java#L12820-L12856)

@@ -55,6 +55,7 @@
 | [Node.js Worker Threads](network-programming.md#nodejs-worker-threads) | CPU 任务与跨线程数据移交。**本机实测** · [移交发货清单字节并核对结果](../../labs/node-worker-shipment-bytes/README.md)。 |
 | [Node.js JSON.parse](network-programming.md#nodejs-jsonparse) | 数字精度、源文本 reviver 与接口迁移。**本机实测** · [从 Java 保留长订单号](../../labs/node-json-java-order-id/README.md)。 |
 | [Node.js Streams](network-programming.md#nodejs-streams) | 流量控制、写侧水位和失败传递。**本机实测** · [发货导出减速不丢数据](../../labs/node-stream-export-backpressure/README.md)。 |
+| [Node.js HTTP/2](network-programming.md#nodejs-http2) | GOAWAY、在途流与会话切换。**联调实测** · [滚动发布保留旧库存响应](../../labs/node-http2-warehouse-goaway/README.md)。 |
 | [RxJava](network-programming.md#rxjava) | Java 响应式流、按需请求和背压策略。**本机实测** · [慢订阅者只接收最新待显示的导出进度](../../labs/rxjava-latest-export-progress/README.md)。 |
 | [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md)。 |
 | [Eclipse Jetty](network-programming.md#eclipse-jetty) | Java HTTP 服务器、Servlet 及 multipart 上传。**联调实测** · [接收发货 CSV 和仓区并限制大小](../../labs/jetty-shipment-multipart/README.md)。 |
