@@ -335,6 +335,7 @@
 | [Spring Framework 并发限制](service-tools.md#spring-framework-并发限制) | 在代理方法上限制正在执行的调用数。**联调实测** · [核对拒绝与真实下游请求](../../labs/spring-concurrency-limit/README.md)。 |
 | [Toxiproxy](service-tools.md#toxiproxy) | 用 TCP 代理注入延迟等网络异常。**联调实测** · [搭配 Java HttpClient 验证超时和恢复](../../labs/toxiproxy-http-timeout/README.md)。 |
 | [WireMock](service-tools.md#wiremock) | 模拟 HTTP 依赖、按状态切换响应、核对实际请求。**联调实测** · [搭配 Java HttpClient 验证运单重试](../../labs/wiremock-shipment-retry/README.md) · [用响应模板返还不同运单的预计时间](../../labs/wiremock-shipment-response-template/README.md)。 |
+| [JDK HttpClient](service-tools.md#jdk-httpclient) | HTTP 状态、Retry-After 与重试预算。**联调实测** · [库存只读查询的有限重试](../../labs/jdk-http-retry-after-budget/README.md)。 |
 | [Awaitility](service-tools.md#awaitility) | 测试中的有界条件轮询与终态提前失败。**本机实测** · [检查异步面单的结果和拒绝原因](../../labs/awaitility-shipment-eventually/README.md)。 |
 | [Apache Seata](service-tools.md#apache-seata) | AT、TCC、Saga、XA 与全局事务协调。**联调实测** · [搭配 PostgreSQL 验证订单和库存两库提交与回滚](../../labs/seata-at-jdbc/README.md)。 |
 | [Open Policy Agent](service-tools.md#open-policy-agent) | 用 Rego 对请求做策略决策，由应用执行结果。**联调实测** · [搭配 Python 网关按仓库授权查运单](../../labs/opa-shipment-authorization/README.md)。 |

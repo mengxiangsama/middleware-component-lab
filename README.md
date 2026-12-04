@@ -286,6 +286,7 @@
 | 下游报价变慢时怎样控制同时调用的数量 | [Spring Framework 并发限制](labs/spring-concurrency-limit/README.md)，运行 `./mvnw -B -ntp -f labs/spring-concurrency-limit/pom.xml clean test`，核对拒绝前后的真实 HTTP 请求数。 |
 | 库存接口响应很慢时怎样实测 Java 请求超时 | [Toxiproxy + Java HttpClient](labs/toxiproxy-http-timeout/README.md)，准备 JDK 17 和 Toxiproxy 2.13.0 后运行 `java labs/toxiproxy-http-timeout/HttpTimeoutDemo.java /path/to/toxiproxy-server`。 |
 | 承运商接口暂时失败时，怎样验证申请运单的重试 | [WireMock + Java HttpClient](labs/wiremock-shipment-retry/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`，核对 HTTP 状态、调用次数和幂等键。 |
+| 库存查询被限流怎样遵守 Retry-After 和总体预算 | [JDK HttpClient 等待决策](labs/jdk-http-retry-after-budget/README.md)，核对秒数、日期、预算不足及源站次数。 |
 | 承运商测试接口怎样用一个模板响应不同运单 | [WireMock + Java 响应模板](labs/wiremock-shipment-response-template/README.md)，运行 `./mvnw -B -ntp -f labs/wiremock-shipment-response-template/pom.xml clean test`，核对不同请求和日志。 |
 | 异步生成面单时怎样在测试里识别就绪和明确拒绝 | [Awaitility + JUnit 面单状态](labs/awaitility-shipment-eventually/README.md)，运行 `./mvnw -B -ntp -f labs/awaitility-shipment-eventually/pom.xml clean test`，核对有界轮询与提前失败。 |
 | Go 承运商询价取消后怎样归还限流预约 | [Go x/time/rate](labs/go-rate-carrier-reservations/README.md)，运行 `go -C labs/go-rate-carrier-reservations test -count=1 -v`，核对超期归还和后续等待。 |

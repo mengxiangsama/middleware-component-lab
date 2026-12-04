@@ -371,6 +371,10 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 预计送达时间需要随真实 HTTP 请求中的运单和服务级别变化时，用 WireMock Response Templating 渲染固定 JSON 模板。运行 [WireMock 运单响应模板](../../labs/wiremock-shipment-response-template/README.md)，验证一个 stub 支持两种合法查询，并拒绝重复参数。[WireMock 响应模板](https://wiremock.org/docs/response-templating/)
 
+## JDK HttpClient
+
+库存查询收到 429 或 503 时，应同时尊重 Retry-After 和应用剩余预算。[只读库存重试](../../labs/jdk-http-retry-after-budget/README.md)对照服务端建议、预算不足及实际请求次数。
+
 ## Awaitility
 
 异步面单测试需要等待读模型进入就绪状态时，用 `atMost` 限制等待总时长，配合 `failFast` 报告承运商已拒绝这类终态。运行 [Awaitility + JUnit 面单实验](../../labs/awaitility-shipment-eventually/README.md)，对照就绪返回的面单号与失败后剩余的轮询次数。[Awaitility 提前失败](https://github.com/awaitility/awaitility/wiki/Usage#fail-fast-conditions)
