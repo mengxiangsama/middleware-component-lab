@@ -185,6 +185,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 已经确定订单行实付时，部分退款宜比较新旧累计应退额，避免每次独立舍入。[商品行分批退货](../../labs/jdk-biginteger-partial-refund/README.md)核对不分批与各种分批的最终金额，以及中间乘法的溢出边界。
 
+## JDK DateTimeFormatter
+
+CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使用日历年。运行 [JDK 严格对账日期](../../labs/jdk-strict-settlement-date/README.md)，对照 SMART、LENIENT 和 STRICT，以及北京时间的年末命名。
+
 ## Apache Commons CSV
 
 发货费用 CSV 可能有 UTF-8 BOM、乱序列或带逗号和换行的备注。用 Commons IO 去掉 BOM，交给 Commons CSV 按表头名称读取，校验重复及缺失列，再将费用解析成 `BigDecimal`。运行 [Commons CSV + Commons IO 导入实验](../../labs/commons-csv-shipment-import/README.md)，核对两条记录和分币精度。[Apache Commons CSV 指南](https://commons.apache.org/proper/commons-csv/apidocs/index.html)

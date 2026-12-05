@@ -208,6 +208,7 @@
 | [JavaMoney / Moneta](data-pipelines.md#javamoney-与-moneta) | Java 币种金额、精确累加及舍入。**本机实测** · [在发货单据层汇总和舍入费用](../../labs/javamoney-shipment-invoice-rounding/README.md)。 |
 | [shopspring/decimal](data-pipelines.md#shopspringdecimal) | Go 十进制定点数、商与余数和金额舍入。**本机实测** · [整单优惠精确分摊到商品行](../../labs/go-decimal-invoice-discount/README.md)。 |
 | [JDK BigInteger](data-pipelines.md#jdk-biginteger) | 无溢出整数运算和分币退款。**本机实测** · [商品行部分退款守住总额](../../labs/jdk-biginteger-partial-refund/README.md)。 |
+| [JDK DateTimeFormatter](data-pipelines.md#jdk-datetimeformatter) | 业务日期严格解析和日历年格式。**本机实测** · [验证闰日和年末文件名](../../labs/jdk-strict-settlement-date/README.md)。 |
 | [Apache Commons CSV](data-pipelines.md#apache-commons-csv) | CSV 表头、转义与记录解析。**本机实测** · [搭配 Commons IO 读取带 BOM 的发货费用文件](../../labs/commons-csv-shipment-import/README.md)。 |
 | [jsoup](data-pipelines.md#jsoup) | HTML 解析、CSS 选择器及标签属性许可清单。**本机实测** · [导入供应商商品目录](../../labs/jsoup-supplier-catalog/README.md)。 |
 | [Woodstox](data-pipelines.md#woodstox) | StAX 游标、XML 命名空间与错误位置。**本机实测** · [按批暂存仓库发货清单](../../labs/woodstox-shipment-manifest/README.md)。 |
