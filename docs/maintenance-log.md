@@ -2337,3 +2337,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16，官方源码 e134140d282c006417945d78e7964cc8fa14586a 构建的 HAProxy 3.2.0。执行 `timeout 135 sh labs/haproxy-http-retry-method/verify.sh`，配置检查、脚本语法和差异检查通过。实际 HTTP 小请求：宽泛 503 重试返回 200 但后端已写 2 次；禁止该 POST 的 L7 重试后返回 503 且后端只写 1 次；两种配置 GET 均保留一次重新尝试。只测合成写入计数和回环 HTTP，不测真实订单、客户端重试或网络失联。
 
 **清理**　各次隔离源检出、二进制和对象文件、构建及运行日志、配置与临时目录均删除；代理和 Python 伺服线程关闭，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/haproxy-http-retry-method/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/92989962e3a9c7d9e94c7922ecb9d368c44ac8c6)
+
+## 2026-12-05 · HdrHistogram 合并实例延迟分布
+
+**选题理由**　同步 main、检查 Prometheus 原生桶、JFR 和业务 Timer，补只上报各副本 P95 无法恢复全量百分位时的 Java 编码与实测。参考 [HdrHistogram 官方仓库](https://github.com/HdrHistogram/HdrHistogram) 和 [2.2.1 API](https://www.javadoc.io/doc/org.hdrhistogram/HdrHistogram/2.2.1/org/HdrHistogram/AbstractHistogram.html)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、HdrHistogram 2.2.1。执行 `timeout 65 sh labs/hdrhistogram-replica-percentile/verify.sh`、脚本语法和差异检查。真实压缩编码和解码合并 1000 条 10 ms 与 10 条 500 ms；副本 P95 直接平均错误是 255 ms，合并的 1010 样本 P95=10 ms，P99.9=500 ms，慢请求仍有 10 条。合成耗时，不测生产压测、上报网络或 Prometheus。
+
+**清理**　临时下载 JAR 和父目录已移除，记录仅在 JVM 内存；无容器、镜像或共享缓存改动。 [运行教程](../labs/hdrhistogram-replica-percentile/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ad301157056af1ef303a718fb9b76c7d98ef4dd1)
