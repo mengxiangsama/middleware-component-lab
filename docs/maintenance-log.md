@@ -2257,3 +2257,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、Netty 4.2.21.Final。执行 `timeout 85 sh labs/netty-export-write-watermark/verify.sh` 两次，第二次切换到推荐的 MultiThreadIoEventLoopGroup；脚本语法与 Git 差异检查通过。真实 TCP：先排队 2048 字节 A，不刷新时高水位事件 false，B 未生成；刷新后客户端准确收到 A、低水位事件 true，随后收到 B，顺序及数据正确。未压满 OS 发送队列，不测试实际导出流量、TLS 或并发指标。
 
 **清理**　服务、TCP 客户端及 event loop 关停，临时依赖 JAR 删除，无容器、镜像或缓存变化。 [运行教程](../labs/netty-export-write-watermark/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16dade9df3c25b901fd795052ff8899140b46efb)
+
+## 2026-12-05 · Temporal Java 历史回放与版本化发货流程
+
+**选题理由**　同步 main，查看调度手册和 Temporal 审批 Signal、Activity 重试示例。缺少改 Workflow 命令次序后，旧历史如何在发布前发现中断。依据 [Temporal Java 版本化](https://docs.temporal.io/develop/java/versioning)、[测试套件](https://docs.temporal.io/develop/java/testing-suite)、[SDK v1.41.1 WorkflowReplayer](https://github.com/temporalio/sdk-java/blob/v1.41.1/temporal-testing/src/main/java/io/temporal/testing/WorkflowReplayer.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Maven Wrapper 3.9.11、Temporal SDK／测试服务 1.41.1。运行 `timeout 185 sh labs/temporal-shipment-history-replay/verify.sh`（通过当前云电脑已配置的代理注入临时 Maven settings）、脚本语法及 Git 差异检查。解决直接 DNS、精简 JDK 缺少旧 release 签名及 SDK 异常包装断言后，JUnit 1/1 通过。真实旧测试历史回放：首事件是 TIMER_STARTED，未保护的新版却先安排 Activity，实际诊断为非确定性；版本保护后旧路通过。新执行登记 Activity 只运行一次，新历史也成功回放。验证本机 SDK 测试服务，不声称生产部署或真实仓库集成。
+
+**清理**　各次临时 Maven Wrapper、隔离依赖仓库、编译类与 surefire 输出、代理配置及 SDK 测试进程或内存状态均已关闭／删除；未动共享 Maven 缓存，无容器或镜像。 [运行教程](../labs/temporal-shipment-history-replay/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a7bd836f38ca289587f57a5f66af3f3f28fd6924)
