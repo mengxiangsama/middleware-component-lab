@@ -271,6 +271,7 @@
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
 | 库存接口已写入却返回 503，流程怎样安全重试 | [Temporal + Go Activity](labs/temporal-activity-retry/README.md)，启动本地 Temporal 后运行 `(cd labs/temporal-activity-retry && go run -mod=readonly .)`。 |
 | 发货工作流怎样等待审批并只接受当前单号 | [Temporal + Java 审批 Signal](labs/temporal-shipment-approval-signal/README.md)，运行 `./mvnw -B -ntp -f labs/temporal-shipment-approval-signal/pom.xml clean test`，用 Query 核对等待状态。 |
+| 修改 Temporal 发货流程时怎样在上线前发现旧历史不兼容 | [Temporal Java 旧历史回放](labs/temporal-shipment-history-replay/README.md)，对照未保护新版、版本分支和新执行。 |
 | 仓库报价插件怎样为每次运行分配执行额度 | [Wasmtime + Python](labs/wasmtime-shipment-rule/README.md)，安装实验依赖后运行 `python3 -B labs/wasmtime-shipment-rule/verify.py`，核对超量和后续请求。 |
 | 调整同城快送条件时怎样先校验表达式再应用到发货单 | [CEL Java 履约判断](labs/cel-java-shipment-routing/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/cel-java-shipment-routing/pom.xml clean test`，核对规则类型和边界。 |
 | 快递和自提共用校验后怎样走各自的履约步骤 | [LiteFlow + Java 履约规则](labs/liteflow-shipment-routing/README.md)，运行 `./mvnw -B -ntp -f labs/liteflow-shipment-routing/pom.xml clean test`，核对 XML 规则和节点轨迹。 |
