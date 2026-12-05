@@ -55,6 +55,8 @@ channel.pipeline().addLast(new IdleStateHandler(10, 0, 0), new CloseOnReadIdle()
 
 `SimpleChannelInboundHandler` 返回后 Netty 释放入站引用。异步处理前可用 `retainedSlice()` 保留一份，任务完成时释放。运行 [Netty 发货帧线程交接](../../labs/netty-retained-frame-worker/README.md)，核对 worker 读取、正常完成及线程池拒绝时的引用计数。[Netty 引用计数](https://netty.io/wiki/reference-counted-objects.html)
 
+**导出写缓冲水位**：运行 [Netty 写水位与恢复](../../labs/netty-export-write-watermark/README.md)，观察子连接排队后暂停生成、刷新后恢复、真实客户端数据顺序。
+
 ## Undertow
 
 当 HTTP 报表需要等待数据库时，可用 `HttpServerExchange.dispatch(...)` 把任务交给 XNIO Worker，留出 I/O 线程处理状态等短请求。运行 [Undertow + XNIO 报表实验](../../labs/undertow-report-dispatch/README.md)，保持报表阻塞，同时在真实 HTTP 请求中核对状态响应和执行线程。[Undertow 请求生命周期](https://undertow.io/undertow-docs/undertow-docs-2.1.0/undertow-request-lifecycle.html)
