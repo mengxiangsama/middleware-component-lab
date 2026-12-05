@@ -118,6 +118,10 @@ Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的�
 
 仓库配额配置可在 YAML 构建映射时拒绝重复键，再做业务类型校验。运行 [PyYAML 仓库额度检查](../../labs/pyyaml-warehouse-quota/README.md)，对照静默覆盖和拒绝后保留旧额度。
 
+## SnakeYAML Engine
+
+配置承运线路时显式选 YAML 1.2 Core Schema，再按业务规则核对文本编号和布尔开关。运行 [SnakeYAML Engine 路由类型实验](../../labs/snakeyaml-warehouse-route-types/README.md)，确认前导零、`on` 字符串、未知字段和重复键。
+
 ## Pydantic Settings
 
 Python 发货 Worker 可用 `BaseSettings` 统一读取本地 dotenv、部署环境变量和挂载的凭据文件。先声明参数类型和边界，再在启动消费循环前完成一次加载。运行 [Pydantic Settings 发货配置](../../labs/pydantic-settings-shipment-worker/README.md)，核对部署变量覆盖部分嵌套键，以及无效配置和缺少凭据时的启动校验。[Pydantic Settings 配置来源](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/)
