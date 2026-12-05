@@ -2329,3 +2329,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、Zonky 分发 17.8.0、实际 PostgreSQL 17.8、Psycopg 3.3.2。执行 `timeout 115 sh labs/postgres-advisory-report-scope/verify.sh`、脚本语法与差异检查。校验发行包官方 Maven 校验文件；实际 TCP 服务拒绝同仓并行锁而允许另仓，提交释放事务锁、结果唯一键拦截二次写；会话锁提交后仍阻挡，断开后可获得。未接真实代理池、实际报表或集群。
 
 **清理**　关闭真实 PG 进程与连接，测试发行 JAR、解压、数据目录、日志和 Python 依赖均删除，临时父目录为空；无 Docker 或共享缓存改动。 [运行教程](../labs/postgres-advisory-report-scope/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45b424f7e345f873446251b609645081d4491d68)
+
+## 2026-12-05 · HAProxy 503 重试的请求边界
+
+**选题理由**　同步 main、检查只读主备和商家限流教程。新增 HTTP 503 并不证明 POST 没写入、读写分开重试的业务联调。依据 [HAProxy 3.2 retry-on](https://docs.haproxy.org/3.2/configuration.html#4-retry-on)、[disable-l7-retry](https://docs.haproxy.org/3.2/configuration.html#http-request%20disable-l7-retry) 和 [官方 v3.2.0](https://github.com/haproxy/haproxy/tree/v3.2.0)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16，官方源码 e134140d282c006417945d78e7964cc8fa14586a 构建的 HAProxy 3.2.0。执行 `timeout 135 sh labs/haproxy-http-retry-method/verify.sh`，配置检查、脚本语法和差异检查通过。实际 HTTP 小请求：宽泛 503 重试返回 200 但后端已写 2 次；禁止该 POST 的 L7 重试后返回 503 且后端只写 1 次；两种配置 GET 均保留一次重新尝试。只测合成写入计数和回环 HTTP，不测真实订单、客户端重试或网络失联。
+
+**清理**　各次隔离源检出、二进制和对象文件、构建及运行日志、配置与临时目录均删除；代理和 Python 伺服线程关闭，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/haproxy-http-retry-method/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/92989962e3a9c7d9e94c7922ecb9d368c44ac8c6)
