@@ -2273,3 +2273,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、Bucket4j 8.23.0。执行 `timeout 60 sh labs/bucket4j-quota-replacement/verify.sh`、脚本语法和差异检查。实际令牌桶容量 100→20：旧余额 5 时 RESET/AS_IS/PROPORTIONALLY 分别可用 20/5/1；旧余额 50 时 AS_IS/PROPORTIONALLY 为 20/10。可控时钟 2.999 秒仍拒，3 秒后补 1 枚。仅独立 JVM，不验证 HTTP、分布式同步或生产限流阈值。
 
 **清理**　临时下载 JAR 和父目录均移除，无容器、镜像或缓存改动。 [运行教程](../labs/bucket4j-quota-replacement/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4a0253115757a5fa04d58f36cc81024ce3788e98)
+
+## 2026-12-05 · Java Protobuf 未知字段与 JSON 中转
+
+**选题理由**　同步 main，检查 Buf WIRE/FILE、gRPC 及 Avro 状态教程。它们不验证旧 Java 网关把新版 Protobuf 变成 JSON 时的业务信息丢失。依据 [Proto3 Unknown Fields](https://protobuf.dev/programming-guides/proto3/#unknown-fields)、[ProtoJSON](https://protobuf.dev/programming-guides/json/) 和 [Protobuf v33.2](https://github.com/protocolbuffers/protobuf/tree/v33.2)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、protobuf-java 与 protobuf-java-util 4.33.2。执行 `timeout 75 sh labs/protobuf-json-forwarding/verify.sh`、脚本语法和差异检查。实际新版编号 2 经过旧二进制解析／重编码后保留 CUSTOMS，编号 1 的文本 000123-1 保留。老 JSON 读者默认拒绝，允许未知字段时新版再读看到空值；旧 Binary 转 JSON 也丢失。验证 Java 动态 schema，不测生产网关、Broker、其他运行库。
+
+**清理**　独立下载 JAR 与父目录删除，消息只留在 JVM 内存；无容器、镜像或共享缓存改动。 [运行教程](../labs/protobuf-json-forwarding/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b6afdf5feff1e7635ea9ef8aaff82b1ed657466c)
