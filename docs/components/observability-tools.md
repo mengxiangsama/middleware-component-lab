@@ -65,3 +65,7 @@ Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 
 - **常用功能**。用 Discover 搜索 Elasticsearch 文档，在结果表查看字段和原始内容，也可以保存常用查询。Data View 指定目标索引、数据流或别名。 [Discover](https://www.elastic.co/docs/explore-analyze/discover) · [Data View](https://www.elastic.co/docs/explore-analyze/find-and-organize/data-views)
 - **最小接入**。确认 Kibana 已连到 Elasticsearch，并使用具有对应数据读取及 Data View 权限的账号。在 Data Views 创建 `logs-demo-*`，选择实际时间字段，例如 `@timestamp`。在 Discover 的 classic mode 选择该 Data View，设置包含样本的时间范围，用 KQL 查询 `service.name: "demo-api" AND log.level: ERROR`。字段以实际映射为准。 [KQL 筛选语法](https://www.elastic.co/docs/reference/query-languages/kql)
 - **验证**。写入一条已知时间和字段的测试日志，确认切换时间范围时结果相应变化。索引已有文档但 Discover 无结果时，逐步清除 KQL 和固定筛选条件，再核对索引匹配、时间字段及文档读取权限。 [Elasticsearch 写入和刷新](search-cache.md#elasticsearch)
+
+## HdrHistogram
+
+实例汇总时先合并同窗口、同单位的延迟分布，再求百分位。运行 [HdrHistogram 多实例耗时](../../labs/hdrhistogram-replica-percentile/README.md)，核对真实编码、合并和请求数量。
