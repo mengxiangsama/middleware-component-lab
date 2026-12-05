@@ -2249,3 +2249,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、RapidFuzz 3.14.7。执行 `timeout 65 sh labs/rapidfuzz-card-catalog-gate/verify.sh`、`sh -n` 和 Git 差异检查。真实匹配组三个 100 分，且同名不同编号不会进组；缺变体或评级不自动绑，图像版 PSA 10 和裸卡分别指向自己的 ID，未知版本进入复核，前导零不改写。全部为合成目录，未接真实识别、交易或报价。
 
 **清理**　一个临时 wheel 安装及父目录清理，无 JAR、容器、镜像或缓存改动。 [运行教程](../labs/rapidfuzz-card-catalog-gate/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1e42eeb192e79ad08f5ea0f36456f2fb308ca5ff)
+
+## 2026-12-05 · Netty 导出写缓冲水位
+
+**选题理由**　同步 main、核对 Netty 帧解码、引用计数和 WebSocket 练习，补待写缓冲与业务生产节奏的关系。对照 [WriteBufferWaterMark](https://netty.io/4.2/api/io/netty/channel/WriteBufferWaterMark.html) 和 [4.2.21.Final NIO Handler](https://github.com/netty/netty/tree/netty-4.2.21.Final)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、Netty 4.2.21.Final。执行 `timeout 85 sh labs/netty-export-write-watermark/verify.sh` 两次，第二次切换到推荐的 MultiThreadIoEventLoopGroup；脚本语法与 Git 差异检查通过。真实 TCP：先排队 2048 字节 A，不刷新时高水位事件 false，B 未生成；刷新后客户端准确收到 A、低水位事件 true，随后收到 B，顺序及数据正确。未压满 OS 发送队列，不测试实际导出流量、TLS 或并发指标。
+
+**清理**　服务、TCP 客户端及 event loop 关停，临时依赖 JAR 删除，无容器、镜像或缓存变化。 [运行教程](../labs/netty-export-write-watermark/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16dade9df3c25b901fd795052ff8899140b46efb)
