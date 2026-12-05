@@ -359,6 +359,8 @@ first=in-stock third=in-stock
 
 **官方文档**。 [Bulkhead 配置与 Java 用法](https://resilience4j.readme.io/docs/bulkhead) · [2.3.0 Bulkhead API](https://raw.githubusercontent.com/resilience4j/resilience4j/v2.3.0/resilience4j-bulkhead/src/main/java/io/github/resilience4j/bulkhead/Bulkhead.java) · [2.3.0 BulkheadConfig](https://raw.githubusercontent.com/resilience4j/resilience4j/v2.3.0/resilience4j-bulkhead/src/main/java/io/github/resilience4j/bulkhead/BulkheadConfig.java)
 
+**慢成功也能触发保护**：运行 [Resilience4j 慢 HTTP 成功](../../labs/resilience4j-slow-success-breaker/README.md)，对照 HTTP 200、慢调用计数、真实下游请求数量及半开探测。
+
 ## Toxiproxy
 
 Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删除延迟等故障。创建代理后，将被测客户端的目标改为代理的监听地址，连接、请求和后端仍使用各自的协议。可以分别控制上行和下行。控制 API 应仅供实验操作访问。[代理和 toxic 配置](https://github.com/Shopify/toxiproxy/tree/v2.13.0#toxics)
