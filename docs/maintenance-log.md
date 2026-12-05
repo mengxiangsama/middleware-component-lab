@@ -2233,3 +2233,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21、SnakeYAML Engine 2.10。执行 `timeout 65 sh labs/snakeyaml-warehouse-route-types/verify.sh`、`sh -n` 与差异检查。真实 YAML 1.2 Core Schema：引号文本 00123 保留，裸 00123 为整数 123，on 作为服务名是文本而不是布尔，只有 true/false 开关通过；重复、拼错字段被拒。未测经典 SnakeYAML、Spring/Nacos 发布或真实承运接口。
 
 **清理**　一个下载 JAR 与父目录移除，无容器、镜像或共享缓存变动。 [运行教程](../labs/snakeyaml-warehouse-route-types/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35397bea46922cc35c38b40e3c964e18d8edcae6)
+
+## 2026-12-05 · Resilience4j 慢成功也会熔断
+
+**选题理由**　同步 main 并核对 503 重试、并发隔离和线程池教程，已有错误率熔断，没有成功但过慢的 HTTP 样例。对照 [CircuitBreaker 慢调用配置](https://resilience4j.readme.io/docs/circuitbreaker) 和 [2.3.0 源码](https://github.com/resilience4j/resilience4j/tree/v2.3.0)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、Resilience4j 2.3.0。执行 `timeout 95 sh labs/resilience4j-slow-success-breaker/verify.sh` 及脚本语法、差异检查。真实 JDK 回环 HTTP：预热一次后两次延迟 480 ms 的 200 均返回库存 42，慢成功 2、失败 0，熔断已开且不再向服务端发下一笔；人为切到半开、两次快探测后关闭，服务端共收到 5 笔（含预热）。不验证冷却计时、线上库存、压测或多副本。
+
+**清理**　HTTP 服务和客户端关闭，独立下载的依赖 JAR 和父目录删除，无容器、镜像或共享缓存。 [运行教程](../labs/resilience4j-slow-success-breaker/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25eda3424a365b899c504e0e48ad1e6fb143467f)
