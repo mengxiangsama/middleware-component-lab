@@ -2189,3 +2189,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、Apache ZooKeeper 3.9.7。执行 `timeout 125 sh labs/zookeeper-order-limit-watch/verify.sh`，校验官方 SHA-512、脚本语法与 Git 差异均通过。真实单节点与两个独立回环客户端；旧 Watch 只触发一次，间隔写入版本 2、3 后重新读取 0/v3，重新安装 Watch 后下一次触发并读取 4/v4。未实际下单，未验证重连、权限、集群或审计。
 
 **清理**　本轮服务器和客户端已停止，下载的约 23 MB 包、解压目录（含 JAR）及 ZooKeeper 快照和事务日志均删除；临时父目录检查为空，无镜像、容器或共享缓存改动。 [运行教程](../labs/zookeeper-order-limit-watch/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5e92b6feb33726cee5654592d05a00b7dca07710)
+
+## 2026-12-05 · Spring Kafka 混合批次单分区失败与同组接续
+
+**选题理由**　检查首页、消息组件页和近期提交；已有原生 Kafka 单条 poll 固定 assign 和 Spring Kafka 单分区 DLT，缺少同一次 poll 内已经拉到后续东仓记录时的安全跳过、按分区提交和组成员交接。参考 [Spring Kafka 分区暂停](https://docs.spring.io/spring-kafka/reference/4.0/kafka/pause-resume-partitions.html)、[确认与 nack](https://docs.spring.io/spring-kafka/reference/kafka/receiving-messages/message-listener-container.html) 和 [4.2.0 批监听源码](https://github.com/spring-projects/spring-kafka/blob/v4.2.0/spring-kafka/src/main/java/org/springframework/kafka/listener/BatchAcknowledgingConsumerAwareMessageListener.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、CPython 3.12.16、Spring Kafka 4.2.0、Kafka 4.4.0。执行 `timeout 260 sh labs/spring-kafka-mixed-poll-failure/verify.sh`、`sh -n` 和 `git diff --check`。首次 SHA-512 清单格式解析未识别 Apache 的分组十六进制，未启动 Broker；改为验证文件名并拼接 128 位十六进制，重新下载并核对后实际通过。真实 KRaft 与 Spring 批监听器一次取得 E0/E1/W0/W1，东仓失败暂停、西仓写入两条，Broker 位点 E=0/W=2。结束旧监听器后，同组新成员只读取 E0/E1，最终 E=2/W=2。不测同时抢占、实际数据库或 nack 对照。
+
+**清理**　两次下载各自的临时目录均移除；正式运行的一个 Broker 已关，发行包、解压及依赖 JAR、Broker 元数据与日志均删除，临时父目录检查无残留。无容器、镜像或共享缓存变动。 [运行教程](../labs/spring-kafka-mixed-poll-failure/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4cb046ac226dbd9640c6e2fe358693b75cc69b0e)
