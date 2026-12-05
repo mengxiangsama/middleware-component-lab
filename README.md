@@ -167,6 +167,7 @@
 | 承运商改运单字段名时怎样拒绝冲突双写 | [Pydantic 字段别名](labs/pydantic-shipment-alias-migration/README.md)，兼容旧新键并保留原运单号。 |
 | 订单事件怎样按配送方式验证地址并拦住未知字段 | [NetworkNT + JSON Schema](labs/json-schema-order-validation/README.md)，运行 `./mvnw -B -ntp -f labs/json-schema-order-validation/pom.xml clean test`，核对错误位置和发布回调。 |
 | 修改订单 Protobuf 时怎样在发布前发现不兼容 | [Buf CLI + Protocol Buffers](labs/buf-protobuf-breaking/README.md)，准备 Buf 1.75.0 和 Python 3 后运行 `python3 labs/buf-protobuf-breaking/verify.py --buf /path/to/buf`。 |
+| Java 中转先转 JSON 会不会丢掉新版 Protobuf 字段 | [Protobuf 二进制与 ProtoJSON 转发](labs/protobuf-json-forwarding/README.md)，对照保留、拒绝和转换丢失。 |
 | 怎样从 OpenAPI 契约生成 Java 运单查询客户端 | [OpenAPI Generator + Maven](labs/openapi-generator-shipment-client/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/openapi-generator-shipment-client/pom.xml clean test`，核对生成代码和真实 HTTP 200、404。 |
 | 物流查询接口怎样生成并核对 OpenAPI 契约 | [TypeSpec + OpenAPI](labs/typespec-shipment-openapi/README.md)，用 Node.js 安装锁定依赖后执行 `npm run verify`，核对路径参数、状态码和响应体。 |
 | 发货报表持续慢速下载时怎样限制总耗时 | [HTTPX 下载超时](labs/httpx-report-network-budget/README.md)，区分等下一段与整份下载预算。 |
