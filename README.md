@@ -322,6 +322,7 @@
 | 一个门店频繁查价时怎样保护其他门店的额度 | [Bucket4j + Java HTTP](labs/bucket4j-http-quota/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/bucket4j-http-quota/pom.xml clean verify`，核对令牌补发、429 和等待时间。 |
 | 调低报价额度时怎样避免新令牌瞬间发满 | [Bucket4j 配额热更新](labs/bucket4j-quota-replacement/README.md)，实测重置为满桶、绝对继承和按比例继承。 |
 | 发货落库遇暂时异常时，怎样先回滚再开新事务重试 | [Spring Framework @Retryable + JDBC 事务](labs/spring-transactional-shipment-retry/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/spring-transactional-shipment-retry/pom.xml clean test`，核对真实回滚和最后的记录。 |
+| Spring 方法抛受检异常，为什么发货单仍然入库 | [Spring JDBC 受检异常回滚](labs/spring-jdbc-checked-rollback/README.md)，对照代理规则和独立连接看到的两张表。 |
 | 下游报价变慢时怎样控制同时调用的数量 | [Spring Framework 并发限制](labs/spring-concurrency-limit/README.md)，运行 `./mvnw -B -ntp -f labs/spring-concurrency-limit/pom.xml clean test`，核对拒绝前后的真实 HTTP 请求数。 |
 | 库存接口响应很慢时怎样实测 Java 请求超时 | [Toxiproxy + Java HttpClient](labs/toxiproxy-http-timeout/README.md)，准备 JDK 17 和 Toxiproxy 2.13.0 后运行 `java labs/toxiproxy-http-timeout/HttpTimeoutDemo.java /path/to/toxiproxy-server`。 |
 | 承运商接口暂时失败时，怎样验证申请运单的重试 | [WireMock + Java HttpClient](labs/wiremock-shipment-retry/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`，核对 HTTP 状态、调用次数和幂等键。 |
