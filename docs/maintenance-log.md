@@ -2313,3 +2313,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、PyArrow 26.0.1、DuckDB 1.4.4。执行 `timeout 115 sh labs/arrow-csv-settlement-parquet/verify.sh`、脚本语法和差异检查。默认推断实际把 000123 读成 123、金额 float64；指定 String／Decimal 后产生真实 Parquet，DuckDB 读回四个 ID、四条金额与合计 15.20。19.999、空金额和空运单均拒绝，旧文件字节不变。只测试合成输入校验，不测磁盘故障、外部付款或对象存储。
 
 **清理**　两个 wheel 的隔离依赖、真实临时 Parquet 和父目录删除，无 JAR、镜像、容器或共享缓存变动。 [运行教程](../labs/arrow-csv-settlement-parquet/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ead81d0471d4793df62aeb3b80af086ae7673ee5)
+
+## 2026-12-05 · RocketMQ SQL92 消息体与用户属性
+
+**选题理由**　同步 main 并核对已有优先级 SQL92 筛选和 Canal 教程。旧样例证实属性筛选，但未让消息体带完全相同或冲突的值。结合 [RocketMQ 过滤官方说明](https://rocketmq.apache.org/docs/featureBehavior/07messagefilter/) 与 [Canal 1.1.8 生产者](https://github.com/alibaba/canal/blob/canal-1.1.8/connector/rocketmq-connector/src/main/java/com/alibaba/otter/canal/connector/rocketmq/producer/CanalRocketMQProducer.java#L210-L288)，验证消费者看到的实情而非假设端口对应 SDK。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、CPython 3.12.16、Apache RocketMQ 5.5.1，发行包 SHA-512 通过。执行 `timeout 230 sh labs/rocketmq-sql92-body-vs-properties/verify.sh`、脚本语法与差异检查。真实 NameServer/Broker、Remoting 单队列和两组：相同 tag 下全量收到 A/B/C/D，SQL92 仅 B/D；A 字段只在 JSON、C 仅 body 匹配、D 属性匹配却与 body 相反，实际交付仍按属性。未跑 MySQL、Canal、托管 Broker、gRPC 或生产数据。
+
+**清理**　隔离进程停止，发行包、解压 JAR、存储和日志删除，临时父目录空；无镜像、容器或共享缓存使用。 [运行教程](../labs/rocketmq-sql92-body-vs-properties/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/855bd9eff5124011a0e6895befd8e362b02deb76)
