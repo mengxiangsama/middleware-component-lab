@@ -221,6 +221,8 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 一个仓处理失败时暂停该分区，继续轮询其他分区；只有连续完成后的位点才可提交。运行 [Kafka 发货分区暂停](../../labs/kafka-warehouse-partition-pause/README.md)，核对真实 Broker 中跨分区进度与恢复。
 
+**Spring Kafka 混合批次**：运行 [同一 poll 内的分区进度和所有权接续](../../labs/spring-kafka-mixed-poll-failure/README.md)，验证东仓已拉取未应用的记录按旧位点重读，健康西仓无需回放。
+
 
 ## Apache Pulsar
 

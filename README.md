@@ -22,6 +22,7 @@
 | 供应商发货 CSV 怎样先校验原始文件再导入 | [OpenSSL Ed25519 文件验签](labs/openssl-ed25519-shipment-csv/README.md)，核对改件数、换行和换公钥均被拒。 |
 | 仓库积压指标怎样区分 0 单和未上报 | [Prometheus 缺失指标](labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。 |
 | Kafka 一仓失败怎样暂停该分区、不耽误另一仓 | [Kafka 分区暂停和位点](labs/kafka-warehouse-partition-pause/README.md)，核对继续消费、恢复与组位点。 |
+| Spring Kafka 已拉到同仓后续消息时怎样不越过失败记录 | [Spring Kafka 混合批次](labs/spring-kafka-mixed-poll-failure/README.md)，实测按分区提交与同组接手。 |
 | 中文商品标题和精确 SKU 怎样分别检索 | [Lucene SmartCN](labs/lucene-smartcn-catalog-title/README.md)，核对分词对齐和 SKU 前导零。 |
 | 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
 | 流式读取发货 XLSX 遇到空格怎样不串列 | [Apache POI SAX 稀疏列](labs/poi-sax-shipment-sparse/README.md)，核对缺 SKU、缺数量和零件数。 |
