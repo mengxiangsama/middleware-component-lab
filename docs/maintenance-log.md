@@ -2289,3 +2289,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。分别运行 `TZ=UTC timeout 25 java labs/jdk-strict-settlement-date/Verify.java` 和 `TZ=Asia/Tokyo timeout 25 java labs/jdk-strict-settlement-date/Verify.java`，两次均通过。SMART 把 2026-02-29 改为 02-28，LENIENT 改为 03-01，STRICT 拒绝；合法闰日通过，业务年份和格式不合规拒绝。固定 UTC 时间换成上海日期 2025-12-28，Locale.US 的 YYYY（反例）输出 2026 年，日历年保持 2025。无真实账务或数据库。
 
 **清理**　源码模式运行，确认没有产生类、JAR、报告、容器或镜像，未动依赖缓存。 [运行教程](../labs/jdk-strict-settlement-date/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cc07aff57f088b5c3d19b7d10ab424b9aa444921)
+
+## 2026-12-05 · DuckDB 首次付费口径与月界
+
+**选题理由**　同步 main 并检查已覆盖的渠道去重、订单分区、汇总日期。缺乏首次付费须查历史，以及新用户、全站首付、品类首付的业务区别；选此范围而非重复渠道人数示例。参考 [DuckDB TIMESTAMPTZ](https://duckdb.org/docs/stable/sql/functions/timestamptz.html)、[窗口函数](https://duckdb.org/docs/stable/sql/functions/window_functions.html) 和 [1.4.4](https://github.com/duckdb/duckdb/tree/v1.4.4)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、DuckDB 1.4.4。执行 `timeout 90 sh labs/duckdb-first-payment-scopes/verify.sh`、脚本语法与差异检查。真实查询：12 月 1 日付费 3、全站首付 2、抽赏首付 1、商城首付 2、注册日付费 1；12 月 2 日有两项品类首付而全站首付 0。先截断至本月会把老买家误算，真实引擎确认 2/1 错变 3/2。合成支付与用户，不验证实际统计口径、渠道覆盖、实时时效或生产看板。
+
+**清理**　20.4 MB wheel 的隔离安装和父目录均移除，内存库随进程关闭；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/duckdb-first-payment-scopes/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3906577b906136ecf3706373f2ae82ad39634685)
