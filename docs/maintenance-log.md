@@ -2305,3 +2305,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、Spring Framework 6.2.19、H2 2.3.232。执行 `timeout 135 sh labs/spring-jdbc-checked-rollback/verify.sh`、脚本语法及差异检查。依赖首次超时后重试；源码模式的代理类加载问题改用临时 classpath 编译后通过。真实 Spring 代理、JdbcTemplate 与独立查询：默认受检异常有主单无分配，显式 rollbackFor 与默认运行时异常均无残行，成功调用两表都写入。未测外部接口、自调用、Spring Boot 默认值或分布式回滚。
 
 **清理**　各次临时 JAR、编译类和父目录移除，H2 内存状态随 JVM 释放；无镜像、容器或共享缓存变动。 [运行教程](../labs/spring-jdbc-checked-rollback/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/457fe1eebb2d0c3cb4861d3dc598f90da1b66fd0)
+
+## 2026-12-05 · PyArrow 对账 CSV 严格类型与 Parquet 读回
+
+**选题理由**　同步 main 并检查 Arrow 流式批次、Parquet 分区和 Java XLSX 运单；补 CSV 推断误丢文本编号与金额精度、阻止坏批次覆盖旧对账文件的实际联调。对照 [Arrow ConvertOptions](https://arrow.apache.org/docs/python/generated/pyarrow.csv.ConvertOptions.html) 和 [DuckDB Parquet](https://duckdb.org/docs/stable/data/parquet/overview)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、PyArrow 26.0.1、DuckDB 1.4.4。执行 `timeout 115 sh labs/arrow-csv-settlement-parquet/verify.sh`、脚本语法和差异检查。默认推断实际把 000123 读成 123、金额 float64；指定 String／Decimal 后产生真实 Parquet，DuckDB 读回四个 ID、四条金额与合计 15.20。19.999、空金额和空运单均拒绝，旧文件字节不变。只测试合成输入校验，不测磁盘故障、外部付款或对象存储。
+
+**清理**　两个 wheel 的隔离依赖、真实临时 Parquet 和父目录删除，无 JAR、镜像、容器或共享缓存变动。 [运行教程](../labs/arrow-csv-settlement-parquet/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ead81d0471d4793df62aeb3b80af086ae7673ee5)
