@@ -2281,3 +2281,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、protobuf-java 与 protobuf-java-util 4.33.2。执行 `timeout 75 sh labs/protobuf-json-forwarding/verify.sh`、脚本语法和差异检查。实际新版编号 2 经过旧二进制解析／重编码后保留 CUSTOMS，编号 1 的文本 000123-1 保留。老 JSON 读者默认拒绝，允许未知字段时新版再读看到空值；旧 Binary 转 JSON 也丢失。验证 Java 动态 schema，不测生产网关、Broker、其他运行库。
 
 **清理**　独立下载 JAR 与父目录删除，消息只留在 JVM 内存；无容器、镜像或共享缓存改动。 [运行教程](../labs/protobuf-json-forwarding/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b6afdf5feff1e7635ea9ef8aaff82b1ed657466c)
+
+## 2026-12-05 · Java DateTimeFormatter 严格对账日
+
+**选题理由**　同步 main 后查看 Python 跨时区业务日、Excel 日期和现有 Java 教程。此前没有验证非法日被 SMART 移到另一天，或混用周所属年导致年末文件名错年。参考 [ResolverStyle](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/ResolverStyle.html)、[日期格式符](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html) 和 [OpenJDK 21 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/time/format/ResolverStyle.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。分别运行 `TZ=UTC timeout 25 java labs/jdk-strict-settlement-date/Verify.java` 和 `TZ=Asia/Tokyo timeout 25 java labs/jdk-strict-settlement-date/Verify.java`，两次均通过。SMART 把 2026-02-29 改为 02-28，LENIENT 改为 03-01，STRICT 拒绝；合法闰日通过，业务年份和格式不合规拒绝。固定 UTC 时间换成上海日期 2025-12-28，Locale.US 的 YYYY（反例）输出 2026 年，日历年保持 2025。无真实账务或数据库。
+
+**清理**　源码模式运行，确认没有产生类、JAR、报告、容器或镜像，未动依赖缓存。 [运行教程](../labs/jdk-strict-settlement-date/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cc07aff57f088b5c3d19b7d10ab424b9aa444921)
