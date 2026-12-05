@@ -1345,6 +1345,8 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 **同一会员跨渠道付款时的总人数**：运行 [DuckDB 渠道去重汇总](../../labs/duckdb-distinct-buyer-rollup/README.md)，用 `GROUPING SETS` 分别按渠道和全站去重，用 `GROUPING_ID` 区分未知渠道及总计。
 
+**首付按历史和产品分别算**：运行 [DuckDB 首付口径](../../labs/duckdb-first-payment-scopes/README.md)，核对先算完整历史、后筛报表日期，以及同日注册的独立统计。
+
 ## RapidFuzz
 
 文本相似度适合整理候选，不能替代目录身份。运行 [RapidFuzz 球星卡候选](../../labs/rapidfuzz-card-catalog-gate/README.md)，核对三个满分命中、精确版本和评级先决条件，以及未确认不挂成交价。
