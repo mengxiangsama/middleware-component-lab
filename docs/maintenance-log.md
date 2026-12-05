@@ -2265,3 +2265,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Maven Wrapper 3.9.11、Temporal SDK／测试服务 1.41.1。运行 `timeout 185 sh labs/temporal-shipment-history-replay/verify.sh`（通过当前云电脑已配置的代理注入临时 Maven settings）、脚本语法及 Git 差异检查。解决直接 DNS、精简 JDK 缺少旧 release 签名及 SDK 异常包装断言后，JUnit 1/1 通过。真实旧测试历史回放：首事件是 TIMER_STARTED，未保护的新版却先安排 Activity，实际诊断为非确定性；版本保护后旧路通过。新执行登记 Activity 只运行一次，新历史也成功回放。验证本机 SDK 测试服务，不声称生产部署或真实仓库集成。
 
 **清理**　各次临时 Maven Wrapper、隔离依赖仓库、编译类与 surefire 输出、代理配置及 SDK 测试进程或内存状态均已关闭／删除；未动共享 Maven 缓存，无容器或镜像。 [运行教程](../labs/temporal-shipment-history-replay/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a7bd836f38ca289587f57a5f66af3f3f28fd6924)
+
+## 2026-12-05 · Bucket4j 配额收紧与令牌余额继承
+
+**选题理由**　同步 main 后对照已有门店 HTTP 429 和全局 Redisson 限流。当前缺额更新时继续使用原桶与重建满桶的实际差别。参阅 [Bucket API](https://github.com/bucket4j/bucket4j/blob/8.23.0/bucket4j-core/src/main/java/io/github/bucket4j/Bucket.java) 与 [继承策略](https://github.com/bucket4j/bucket4j/blob/8.23.0/bucket4j-core/src/main/java/io/github/bucket4j/TokensInheritanceStrategy.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、Bucket4j 8.23.0。执行 `timeout 60 sh labs/bucket4j-quota-replacement/verify.sh`、脚本语法和差异检查。实际令牌桶容量 100→20：旧余额 5 时 RESET/AS_IS/PROPORTIONALLY 分别可用 20/5/1；旧余额 50 时 AS_IS/PROPORTIONALLY 为 20/10。可控时钟 2.999 秒仍拒，3 秒后补 1 枚。仅独立 JVM，不验证 HTTP、分布式同步或生产限流阈值。
+
+**清理**　临时下载 JAR 和父目录均移除，无容器、镜像或缓存改动。 [运行教程](../labs/bucket4j-quota-replacement/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4a0253115757a5fa04d58f36cc81024ce3788e98)
