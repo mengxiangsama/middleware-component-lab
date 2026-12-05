@@ -2149,3 +2149,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Commons Configuration 2.15.1。执行 `timeout 100 sh labs/commons-configuration-dispatch-reload/verify.sh`；`sh -n` 与 `git diff --check` 通过。真实临时 properties 原子替换，以显式 mtime 触发。批量 4、重试 2 超过 8 次预算被拒，保留 2+2+1；合法修复后新批次为 3+2，旧快照不变；未改变无新快照。未验证远程配置、真实发货或多副本。
 
 **清理**　7 个下载 JAR 和变更后的临时配置均随临时目录删除，父目录确认无残留；无容器或镜像新增，未触碰共享 Maven 缓存。 [运行教程](../labs/commons-configuration-dispatch-reload/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae8daf8b3823da7671520189ce580740730cc5aa)
+
+## 2026-12-05 · Apache Avro 发货状态枚举回退
+
+**选题理由**　核对首页、数据组件目录及近期提交。已有 Avro 金额精度和 Apicurio 字段兼容性，缺少新枚举符号的旧消费者业务回退。对照 [Avro Schema Resolution](https://avro.apache.org/docs/1.12.0/specification/#schema-resolution) 和 [1.12.2 Resolver](https://github.com/apache/avro/blob/release-1.12.2/lang/java/avro/src/main/java/org/apache/avro/Resolver.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Apache Avro 1.12.2。执行 `timeout 110 sh labs/avro-shipment-status-enum/verify.sh`，`sh -n` 和 `git diff --check` 通过。对同一段真实 Avro 二进制：旧严格 reader 拒绝 CUSTOMS_HOLD，UNKNOWN 转人工且保留运单号，SHIPPED 默认反例误入通知分支；已知 SHIPPED 正常，新 reader 可恢复原符号。未发实际通知，未连 Broker 或 Registry。
+
+**清理**　6 个临时下载 JAR 及目录删除，父目录无残留；二进制只在内存。无容器、镜像或共享缓存改动。 [运行教程](../labs/avro-shipment-status-enum/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/70731d1688299810efa53779f87c7c58ba2be319)
