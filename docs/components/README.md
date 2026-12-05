@@ -108,6 +108,7 @@
 | [H3](search-cache.md#h3) | 六边形空间索引、邻格遍历和球面距离。**本机实测** · [仓库配送点分桶与邻区候选](../../labs/h3-shipment-neighborhood/README.md)。 |
 | [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md) · [按版本对账发货金额](../../labs/clickhouse-versioned-shipments/README.md) · [按照发货时间匹配历史供货成本](../../labs/clickhouse-asof-shipment-cost/README.md)。 |
 | [DuckDB](search-cache.md#duckdb) | 嵌入式分析 SQL、CSV 与 Parquet 查询。**联调实测** · [按 Parquet 日期分区核对订单](../../labs/duckdb-parquet-report/README.md) · [合并改版前后的订单结构](../../labs/duckdb-parquet-schema/README.md)。 |
+| [RapidFuzz](search-cache.md#rapidfuzz) | 文本候选评分与目录身份校验。**本机实测** · [避免同编号不同变体串价格](../../labs/rapidfuzz-card-catalog-gate/README.md)。 |
 
 运行 [Redis 键过期与缓存更新](search-cache.md#键过期与缓存更新)，检查覆盖写入后的 TTL。运行 [Redis 键空间通知](search-cache.md#键空间通知与缓存过期观察)，对照按键和按事件订阅的消息内容。试跑 [Redis Streams 消费组接管](search-cache.md#streams-消费组确认与接管)，核对未确认消息的归属和投递次数。用两个 `redis-cli` 连接复现 [Redis 事务与乐观锁](search-cache.md#事务与乐观锁)的提交冲突和重试。运行 [Redis Functions 单件库存扣减](search-cache.md#redis-functions-单件库存扣减)，从独立连接调用已注册的函数并核对库存余量。
 
