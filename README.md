@@ -334,6 +334,7 @@
 | 同名对账 CSV 被重算覆盖后怎样取回原来的报表 | [Restic 历史快照恢复](labs/restic-shipment-report-restore/README.md)，准备官方二进制后运行验证脚本，核对旧版、最新版和仓库完整性。 |
 | 对账程序怎样从含文本层的 PDF 运费发票提取金额 | [Apache PDFBox + Java](labs/pdfbox-freight-invoice/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/pdfbox-freight-invoice/pom.xml clean test`，核对字段及重复金额。 |
 | 仓库后台怎样在一次请求上传仓区和 CSV 并限制文件大小 | [Eclipse Jetty + Servlet](labs/jetty-shipment-multipart/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jetty-shipment-multipart/pom.xml clean test`，核对容器拒绝超限文件和后续上传。 |
+| 对账服务滚动发布时怎样排空在途请求 | [Eclipse Jetty 排空](labs/jetty-reconcile-graceful-drain/README.md)，核对新请求 503、旧请求 200 和完成计数。 |
 | 发货凭证怎样按实际内容校验上传格式 | [Apache Tika + Java 文件类型识别](labs/tika-upload-content-type/README.md)，运行 `./mvnw -B -ntp -f labs/tika-upload-content-type/pom.xml clean test`，核对类型、后缀和探测后的流。 |
 | 大型发货对账文件怎样分段上传、完成或取消 | [SeaweedFS + AWS SDK S3 分段上传](labs/seaweedfs-s3-multipart/README.md)，准备 `weed` 后运行 Go 集成测试，核对拼接摘要、对象可见性与取消结果。 |
 | 两个 Node.js 回调重叠时怎样避免日志串请求号 | [AsyncLocalStorage](labs/node-async-context-carrier/README.md)，用真实 HTTP 交错对照作用域与共享变量。 |
