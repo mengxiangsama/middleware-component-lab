@@ -2197,3 +2197,15 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、CPython 3.12.16、Spring Kafka 4.2.0、Kafka 4.4.0。执行 `timeout 260 sh labs/spring-kafka-mixed-poll-failure/verify.sh`、`sh -n` 和 `git diff --check`。首次 SHA-512 清单格式解析未识别 Apache 的分组十六进制，未启动 Broker；改为验证文件名并拼接 128 位十六进制，重新下载并核对后实际通过。真实 KRaft 与 Spring 批监听器一次取得 E0/E1/W0/W1，东仓失败暂停、西仓写入两条，Broker 位点 E=0/W=2。结束旧监听器后，同组新成员只读取 E0/E1，最终 E=2/W=2。不测同时抢占、实际数据库或 nack 对照。
 
 **清理**　两次下载各自的临时目录均移除；正式运行的一个 Broker 已关，发行包、解压及依赖 JAR、Broker 元数据与日志均删除，临时父目录检查无残留。无容器、镜像或共享缓存变动。 [运行教程](../labs/spring-kafka-mixed-poll-failure/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4cb046ac226dbd9640c6e2fe358693b75cc69b0e)
+
+## 2026-12-05 · MySQL 退款闸门选题暂缓（未推送样例）
+
+官方 GPG 签名及 pin 指纹验证通过，隔离的 MySQL 8.4.8 完成 InnoDB 初始化；两次启动均在监听前出错：`Can't start server: UNIX Socket : Operation not permitted`。未连上 JDBC、未测试 MySQL 业务结果，不发布待验证代码。各次下载包、JAR、解压目录、初始化数据和日志已清理，仅用云电脑。
+
+## 2026-12-05 · ShedLock JDBC 租约过期与日报重复保护
+
+**选题理由**　核对首页、调度组件页和近期提交。已有正常持有、跳过和释放，补超过租约时接手以及单独保护业务结果的实测。查阅 [ShedLock 7.12.0](https://github.com/lukas-krecan/ShedLock/tree/shedlock-parent-7.12.0#usage) 的超时警告及数据库时钟。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、ShedLock 7.12.0、Spring JDBC 6.2.19、H2 2.3.232。执行 `timeout 90 sh labs/shedlock-jdbc-lease-expiry/verify.sh`、`sh -n`、`git diff --check`。首次缺 shedlock-sql-support，补齐后通过。真实 DB 时间下 A 持锁时 B 跳过；3 秒租约到期后 B 拿锁并先写日报，原 A 仍在运行。A 后写触发唯一约束，独立连接只见 B 一行。未验证反向提交顺序的版本正确性、不宣称 fencing，未测 K8s 或生产库。
+
+**清理**　临时下载 JAR 及目录均删除，内存库关闭；无容器、镜像或共享缓存变化。 [运行教程](../labs/shedlock-jdbc-lease-expiry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/96437aecca5605a7aab906b7f1b740576aac1fd0)
