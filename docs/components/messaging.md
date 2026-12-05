@@ -64,6 +64,7 @@ Jakarta Messaging（JMS）是 Java 消息客户端规范。应用由 Broker 提�
 | 事务消息 | 已有教程 | 半消息、本地事务和回查协调订单落库与消息发布。 [订单事务消息](#订单事务消息) |
 | Tag 订阅过滤 | 已有教程 | 按消息 Tag 精确匹配，可订阅一个 Tag、多个 Tag 或全部消息。 [订单事件 Tag 订阅过滤](#订单事件-tag-订阅过滤) |
 | SQL92 属性过滤 | 已有教程 | 启用 Broker 属性过滤后按业务属性组合筛选。 [RocketMQ 东仓优先任务实测](../../labs/rocketmq-sql92-warehouse-priority/README.md) · [消息过滤](https://rocketmq.apache.org/docs/featureBehavior/07messagefilter/) |
+| SQL92 与 JSON 消息体 | 已有教程 | [消息体与属性对照](../../labs/rocketmq-sql92-body-vs-properties/README.md)验证只有属性参加 Broker SQL 筛选，Canal 风格 body 只是合成数据。 |
 | 消费重试与死信 | 待补 | 根据消费方式配置重试次数和间隔，检查重试耗尽后的死信。 [消费重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/) |
 | 消费进度与重放 | 待补 | 在仍保留的消息范围内重置消费位点，用独立消费组验证重放。 [消费进度](https://rocketmq.apache.org/docs/featureBehavior/09consumerprogress/) |
 
