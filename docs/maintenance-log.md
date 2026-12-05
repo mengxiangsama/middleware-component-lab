@@ -2209,3 +2209,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、ShedLock 7.12.0、Spring JDBC 6.2.19、H2 2.3.232。执行 `timeout 90 sh labs/shedlock-jdbc-lease-expiry/verify.sh`、`sh -n`、`git diff --check`。首次缺 shedlock-sql-support，补齐后通过。真实 DB 时间下 A 持锁时 B 跳过；3 秒租约到期后 B 拿锁并先写日报，原 A 仍在运行。A 后写触发唯一约束，独立连接只见 B 一行。未验证反向提交顺序的版本正确性、不宣称 fencing，未测 K8s 或生产库。
 
 **清理**　临时下载 JAR 及目录均删除，内存库关闭；无容器、镜像或共享缓存变化。 [运行教程](../labs/shedlock-jdbc-lease-expiry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/96437aecca5605a7aab906b7f1b740576aac1fd0)
+
+## 2026-12-05 · H2 JDBC 退款未决与尾差
+
+**选题理由**　检查已有分币退款算术教程：它没有覆盖两个申请交错、外部响应不明及终态重复确认。MySQL 服务在云环境无法启动，另改用真实 H2 和独立 JDBC 连接测试同一业务不变量，只报告 H2 结果。参考 [H2 锁文档](https://h2database.github.io/html/features.html#locking) 和 [2.3.232 FOR UPDATE 实现](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/command/query/Select.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、H2 2.3.232。执行 `timeout 80 sh labs/h2-refund-pending-line/verify.sh`、`sh -n` 和 `git diff --check`。实际 JDBC 两写连接交错、第三条连接观察：A 冻结 333 分时 B 不能新建。明确失败后 B 为 666、尾笔 334；延迟成功时 B 为 667；两种路径最终 1000，重复确认不变，同 ID 改件数拒绝。渠道返回是合成夹具，无实际退款，未测试 MySQL 或付款级多行额度。
+
+**清理**　独立下载 H2 JAR 和临时目录删除，内存库随进程释放，未启动容器、拉镜像或动共享缓存。 [运行教程](../labs/h2-refund-pending-line/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c134f4764d7e42b67dfa2f1f47fe92d058de9984)
