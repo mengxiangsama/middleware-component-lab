@@ -2157,3 +2157,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Apache Avro 1.12.2。执行 `timeout 110 sh labs/avro-shipment-status-enum/verify.sh`，`sh -n` 和 `git diff --check` 通过。对同一段真实 Avro 二进制：旧严格 reader 拒绝 CUSTOMS_HOLD，UNKNOWN 转人工且保留运单号，SHIPPED 默认反例误入通知分支；已知 SHIPPED 正常，新 reader 可恢复原符号。未发实际通知，未连 Broker 或 Registry。
 
 **清理**　6 个临时下载 JAR 及目录删除，父目录无残留；二进制只在内存。无容器、镜像或共享缓存改动。 [运行教程](../labs/avro-shipment-status-enum/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/70731d1688299810efa53779f87c7c58ba2be319)
+
+## 2026-12-05 · Jetty 排空已接收的对账请求
+
+**选题理由**　翻查首页、网络编程组件页和最近提交。Jetty 示例原只覆盖 multipart 上传，发布手册有集群工具概述，缺少嵌入式 HTTP 服务在途请求与新请求的业务验证。对照 [Jetty graceful 模块](https://jetty.org/docs/jetty/12.1/operations-guide/modules/standard.html#graceful) 与 [GracefulHandler 源码](https://github.com/jetty/jetty.project/blob/jetty-12.1.15/jetty-core/jetty-server/src/main/java/org/eclipse/jetty/server/handler/GracefulHandler.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Jetty 12.1.15。执行 `timeout 105 sh labs/jetty-reconcile-graceful-drain/verify.sh`、`sh -n` 和 `git diff --check`。真实回环 HTTP；显式排空时旧响应还未结束，future 未完成；新请求 503，处理器未再进入；释放后旧请求 200、受控完成计数只有 1，future 完成。只测试连接器仍可访问时的行为，不测负载均衡、数据库、实际发布或超时终止。
+
+**清理**　真实服务器与 HTTP 客户端已关，6 个临时 JAR 删除，父目录检查无残留。无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/jetty-reconcile-graceful-drain/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df0d65c51407acd3e4544ccf54b71d8b4c90690d)
