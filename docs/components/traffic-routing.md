@@ -96,6 +96,8 @@ Tag Router 按每次 RPC 的 `dubbo.tag` 从候选 Provider 地址中筛选实�
 
 只读库存可让 HAProxy 依据应用的就绪状态切到备节点，拒绝把滞后状态当成一致库存。[备节点只读切换](../../labs/haproxy-stock-read-failover/README.md)对照主备可用、落后、接管和回切。
 
+**按请求限制 HTTP 层重试**：运行 [HAProxy POST 与 GET 重试对照](../../labs/haproxy-http-retry-method/README.md)，真实转发比较写操作是否重复；业务端仍要幂等。
+
 ## Traefik
 
 发货和退货应用共用 HTTP 入口时，用 Traefik file provider 加载动态路由，并结合 `Path`、带斜杠的 `PathPrefix` 与 `StripPrefix`。运行 [Traefik + HTTP 发货退货分流](../../labs/traefik-shipment-route/README.md)，检查两个真实后端的收到路径、查询、原前缀头以及相似但未匹配的 URL。[Traefik 路由规则](https://doc.traefik.io/traefik/reference/routing-configuration/http/routing/rules-and-priority/) · [StripPrefix](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/stripprefix/)

@@ -341,6 +341,7 @@
 | 发货接口怎样让普通流量加权分流、指定验收请求走灰度版 | [Envoy 加权灰度](labs/envoy-shipment-canary/README.md)，运行 `python3 -B -u labs/envoy-shipment-canary/verify.py` 核对分流、头部和实际上游。 |
 | 共用出口 IP 的商户怎样各自使用报价额度 | [HAProxy + HTTP 商户限流](labs/haproxy-merchant-rate/README.md)，准备 HAProxy 后运行 `python3 -B -u labs/haproxy-merchant-rate/verify.py --binary /path/to/haproxy`，核对 401、429 和额度恢复。 |
 | 主服务异常时怎样只让已同步的库存副本接管 | [HAProxy 健康检查与备节点](labs/haproxy-stock-read-failover/README.md)，核对拒绝旧版本、接管和恢复。 |
+| 代理遇到 503 时怎样不自动重放已经可能执行的 POST | [HAProxy HTTP 重试按路径约束](labs/haproxy-http-retry-method/README.md)，实测写次数、响应不确定性和 GET 保留重试。 |
 | 发货与退货怎样共用一个入口并转发到不同后端 | [Traefik + HTTP 路径分流](labs/traefik-shipment-route/README.md)，准备 Traefik 后运行 `python3 labs/traefik-shipment-route/verify.py /path/to/traefik`，核对真实后端与近似路径 404。 |
 | 怎样让带标记的商品查询走灰度版本 | [Spring Cloud Gateway Header 路由实验](labs/spring-cloud-gateway/README.md)，运行 `./mvnw -B -f labs/spring-cloud-gateway/pom.xml verify` 核对实际转发。 |
 | 订单状态怎样通过代理逐条到达客户端 | [NGINX + SSE 流式响应实验](labs/nginx-sse/README.md)，运行 `python3 labs/nginx-sse/verify.py` 核对首条事件在流结束前到达。 |
