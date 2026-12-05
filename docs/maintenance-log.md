@@ -2165,3 +2165,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Jetty 12.1.15。执行 `timeout 105 sh labs/jetty-reconcile-graceful-drain/verify.sh`、`sh -n` 和 `git diff --check`。真实回环 HTTP；显式排空时旧响应还未结束，future 未完成；新请求 503，处理器未再进入；释放后旧请求 200、受控完成计数只有 1，future 完成。只测试连接器仍可访问时的行为，不测负载均衡、数据库、实际发布或超时终止。
 
 **清理**　真实服务器与 HTTP 客户端已关，6 个临时 JAR 删除，父目录检查无残留。无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/jetty-reconcile-graceful-drain/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df0d65c51407acd3e4544ccf54b71d8b4c90690d)
+
+## 2026-12-05 · Apache POI 发货行号原始文本校验
+
+**选题理由**　检查首页、组件手册、POI 稀疏行和 openpyxl 缓存实验，已有缺列归位、陈旧金额缓存；缺少外观相同但文本、数据格式和公式三种原始类型不同的运单导入验收。对照 [POI 事件读取](https://poi.apache.org/components/spreadsheet/how-to.html#xssf_sax_api) 和 [6.0.0 回调源码](https://github.com/apache/poi/blob/REL_6_0_0/poi-ooxml/src/main/java/org/apache/poi/xssf/eventusermodel/XSSFSheetXMLHandler.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0。执行 `timeout 90 sh labs/poi-shipment-literal-id/verify.sh`，`sh -n` 和 `git diff --check` 通过。真实生成和读取 XLSX：文本、六位格式数值和缓存公式的 SAX 回调同为 000123。类型契约只接收 A2 和 A5（保留 000123-1），报 A3 数字、A4 公式、A6 缺失。仅构建合成夹具时求值，不执行待导入公式；未跑 Office、生产表或大文件。Log4j 缺少实现提示未影响断言。
+
+**清理**　本轮下载 12 个依赖 JAR 和生成的 XLSX 随隔离目录删除，父目录检查无残留。无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/poi-shipment-literal-id/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1ee11e610c99dc76b5d35c66493ba3dc7bb605e2)
