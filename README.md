@@ -188,6 +188,7 @@
 | 自定义发货数据源怎样让 SQL 提前按仓库筛选 | [Apache Calcite + Java FilterableTable](labs/calcite-shipment-filter-pushdown/README.md)，运行 `./mvnw -B -ntp -f labs/calcite-shipment-filter-pushdown/pom.xml clean test`，核对下推和剩余条件。 |
 | 乱序上报的发货记录怎样按事件时间做分钟汇总 | [QuestDB + HTTP ILP](labs/questdb-shipment-event-time/README.md)，用 JDK 25 启动实验并核对实际写入顺序、SQL 排序和分钟汇总。 |
 | 怎样在本机核对指定日期的 Parquet 订单 | [DuckDB + Parquet](labs/duckdb-parquet-report/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-report/verify.py` 检查分区筛选与金额。 |
+| 一人跨渠道付款怎样在全站只算一次 | [DuckDB 渠道去重汇总](labs/duckdb-distinct-buyer-rollup/README.md)，对照渠道人数和全站人数，并区分未知渠道与总计。 |
 | 支付事件乱序到达时怎样按付款时间汇总 | [Flink 事件时间窗口](labs/flink-event-time/README.md)，运行 `./mvnw -B -f labs/flink-event-time/pom.xml clean verify` 核对两个窗口和迟到输出。 |
 | 响应式订单服务库存不足时怎样一并回滚订单 | [Spring R2DBC + H2](labs/spring-r2dbc-stock-transaction/README.md)，运行 `./mvnw -B -ntp -f labs/spring-r2dbc-stock-transaction/pom.xml clean test` 验证提交、回滚和错误恢复位置。 |
 | 订单查询拿不到数据库连接时怎样定位 | [HikariCP + H2](labs/hikaricp-pool/README.md)，运行 `./mvnw -B -f labs/hikaricp-pool/pom.xml clean verify` 验证连接池满载和归还后的恢复。 |

@@ -1341,3 +1341,5 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 [DuckDB + Parquet 订单实验](../../labs/duckdb-parquet-report/README.md)写出两个日期的文件，验证指定日期的订单汇总和分区筛选。
 
 旧版订单导出缺少新版字段时，可以用 `union_by_name = true` 按列名合并，再用 `COUNT(字段)` 揭示实际覆盖率。运行 [订单结构合并实验](../../labs/duckdb-parquet-schema/README.md)，核对换序、新增列、显式 0 和 `NULL` 对报表的影响。
+
+**同一会员跨渠道付款时的总人数**：运行 [DuckDB 渠道去重汇总](../../labs/duckdb-distinct-buyer-rollup/README.md)，用 `GROUPING SETS` 分别按渠道和全站去重，用 `GROUPING_ID` 区分未知渠道及总计。
