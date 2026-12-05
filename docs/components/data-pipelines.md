@@ -142,6 +142,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货金额事件在 Java 生产者与消费者之间传递时，可共享包含 `decimal` 逻辑类型的 Schema，并在两边注册 `DecimalConversion`。运行 [Avro 发货金额](../../labs/avro-shipment-fee-decimal/README.md)，核对正费用、冲减、零值往返，以及超出约定精度时的异常。[Avro 精确小数](https://avro.apache.org/docs/1.12.0/specification/#decimal)
 
+**状态枚举演进**：运行 [Avro 发货状态回退](../../labs/avro-shipment-status-enum/README.md)，核对未知符号、reader 枚举默认值和发货通知分支。
+
 ## Apicurio Registry
 
 - **常用用法**。集中登记 Avro、JSON Schema 或 Protobuf 等消息 Schema。用 `groupId` 归类、用 `artifactId` 标识 Schema，按 version 管理演进。每个版本有独立的 `globalId`，内容相同的多个版本可共享 `contentId`。在控制台创建一项 Avro artifact 并上传首版，例如 `lab/orders-value` 的版本 `1`，Schema 可使用含 `id: long` 和 `status: string` 的 `OrderStatus` record。 [核心概念](https://www.apicur.io/registry/docs/apicurio-registry/3.3.x/getting-started/assembly-registry-concepts-glossary.html) · [控制台注册](https://www.apicur.io/registry/docs/apicurio-registry/3.3.x/getting-started/assembly-managing-registry-artifacts-ui.html)
