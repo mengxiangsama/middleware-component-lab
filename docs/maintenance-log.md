@@ -2225,3 +2225,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、chDB 4.5.1、chdb-core 26.11.1、ClickHouse 26.11.1.1。运行 `sh labs/clickhouse-catalog-delisting-order/verify.sh` 两遍（第二遍显式固定核心版本），及脚本语法／Git 差异检查。真实引擎：高版本 3 下架在低版本 2 迟到后仍不可见；显式 PREWHERE 却复活 v2=18900 分；FINAL 后过滤和 tuple argMax 均保留门店 2 同名 SKU，并且在门店 1 明确追加 v4 时返回 21900 分。未验证旧版本、生产执行计划或分布式表。
 
 **清理**　各轮 wheel 带出的临时安装目录、ClickHouse 数据库及临时父目录删除；无 JAR、容器、镜像或共享缓存变动。 [运行教程](../labs/clickhouse-catalog-delisting-order/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d77093a3d01adb5c0d538b9c98fedad7454cec9d)
+
+## 2026-12-05 · SnakeYAML Engine 承运线路类型校验
+
+**选题理由**　同步 main，查看配置组件、现有 PyYAML 重复键和近期热重载。补 Java 配置的标量类型和前导零，不重复 Python 字典覆盖试验。对照 [SnakeYAML Engine](https://bitbucket.org/snakeyaml/snakeyaml-engine/src/master/) 与 [2.10 类型配置](https://javadoc.io/static/org.snakeyaml/snakeyaml-engine/2.10/org/snakeyaml/engine/v2/api/LoadSettingsBuilder.html)。
+
+**实测**　OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21、SnakeYAML Engine 2.10。执行 `timeout 65 sh labs/snakeyaml-warehouse-route-types/verify.sh`、`sh -n` 与差异检查。真实 YAML 1.2 Core Schema：引号文本 00123 保留，裸 00123 为整数 123，on 作为服务名是文本而不是布尔，只有 true/false 开关通过；重复、拼错字段被拒。未测经典 SnakeYAML、Spring/Nacos 发布或真实承运接口。
+
+**清理**　一个下载 JAR 与父目录移除，无容器、镜像或共享缓存变动。 [运行教程](../labs/snakeyaml-warehouse-route-types/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35397bea46922cc35c38b40e3c964e18d8edcae6)
