@@ -70,6 +70,8 @@ jOOQ 用 Java DSL 构建 SQL，由 JDBC 执行。订单按创建时间和主键�
 
 发货列表需要每张单一行，并在行内返回货品列表时，可用 jOOQ `multiset(select(...))` 加入按发货单关联的有序子查询。运行 [jOOQ MULTISET + H2](../../labs/jooq-shipment-multiset/README.md)，核对数据库实际执行一次、重复明细保留和无明细时的空列表。[jOOQ MULTISET](https://www.jooq.org/doc/3.21/manual/sql-building/column-expressions/multiset-value-constructor/)
 
+**分组导入与事务边界**：运行 [jOOQ + H2 嵌套事务](../../labs/jooq-h2-shipment-nested-transaction/README.md)，用局部事务 DSL 和保存点跳过指定冲突组，并核对抛出错误时外层整批回滚。
+
 ## Hibernate Envers
 
 库存实体使用 Hibernate ORM 管理时，可以通过 Envers 的 `@Audited` 记录随事务提交的实体修订，并用 `AuditReader` 查询历史快照。运行 [Envers 库存历史](../../labs/envers-stock-history/README.md)，在 H2 中核对两笔提交、已刷到库但随后回滚的值，以及最终的库存和修订列表。 [AuditReader](https://docs.hibernate.org/orm/7.4/javadocs/org/hibernate/envers/AuditReader.html)
