@@ -189,6 +189,7 @@
 | 怎样复用发货事件契约，又拦截未声明字段 | [Python jsonschema](labs/jsonschema-warehouse-event-compose/README.md)，组合共用字段与仓库扩展。 |
 | 订单导出新增一列后怎样对账旧文件和新文件 | [DuckDB + Parquet 结构合并](labs/duckdb-parquet-schema/README.md)，安装实验依赖后运行 `python labs/duckdb-parquet-schema/verify.py` 核对金额、优惠覆盖和字段顺序。 |
 | 发货报表怎样通过进程管道接收分批数据并保留金额精度 | [Apache Arrow + DuckDB](labs/arrow-duckdb-shipment-stream/README.md)，安装实验依赖后运行 `python labs/arrow-duckdb-shipment-stream/verify.py`，核对两个批次和十进制金额。 |
+| 发货对账 CSV 转 Parquet 怎样保住文本编号和精确金额 | [PyArrow CSV + DuckDB](labs/arrow-csv-settlement-parquet/README.md)，用真实落盘文件核对类型、金额和拒绝坏输入。 |
 | 跨时区仓库的发货日报怎样按当地零点截单 | [Python zoneinfo + SQLite](labs/zoneinfo-shipment-day/README.md)，对照 23、24 和 25 小时的业务日。 |
 | 发货对账日填错或跨周年度时怎样避免改天记账 | [JDK 日期严格解析](labs/jdk-strict-settlement-date/README.md)，对照无效闰日、日历年和周所属年。 |
 | 怎样合并有序多仓 CSV 并防止坏批覆盖报表 | [Python heapq.merge](labs/python-heapq-shipment-export/README.md)，实测发货排序、重复与临时文件清理。 |

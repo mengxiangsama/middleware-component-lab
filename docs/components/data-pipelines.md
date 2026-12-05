@@ -237,6 +237,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
+**对账 CSV 转 Parquet**：运行 [PyArrow 严格类型与 DuckDB 校验](../../labs/arrow-csv-settlement-parquet/README.md)，验证运单文本、Decimal 金额、非法值与既有文件保护。
+
 ## Python heapq
 
 各仓导出已有相同排序规则时，用 `heapq.merge` 按完整键归并各路流。运行 [多仓发货 CSV 归并](../../labs/python-heapq-shipment-export/README.md)，核对跨仓同秒顺序，以及遇到逆序或重复键时保留已发布报表。
