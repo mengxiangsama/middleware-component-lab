@@ -25,6 +25,7 @@
 | 中文商品标题和精确 SKU 怎样分别检索 | [Lucene SmartCN](labs/lucene-smartcn-catalog-title/README.md)，核对分词对齐和 SKU 前导零。 |
 | 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
 | 流式读取发货 XLSX 遇到空格怎样不串列 | [Apache POI SAX 稀疏列](labs/poi-sax-shipment-sparse/README.md)，核对缺 SKU、缺数量和零件数。 |
+| Excel 显示同一个号码，怎样确认原来就是文本 | [Apache POI 运单字面量](labs/poi-shipment-literal-id/README.md)，对照同样显示 000123 的文本、数值和缓存公式。 |
 | HikariCP 软驱逐时在途库存事务会不会中断 | [HikariCP + H2](labs/hikaricp-soft-evict-stock/README.md)，核对事务提交、满池和物理会话更换。 |
 | Artemis 发货事件重发怎样去重，重启后会怎样 | [Artemis 发布去重缓存](labs/artemis-shipment-duplicate-cache/README.md)，对照同地址、另一地址、持久重启和逐出。 |
 | CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |

@@ -227,6 +227,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
 
+**只允许原始文本的发货标识**：运行 [POI 运单字面量验证](../../labs/poi-shipment-literal-id/README.md)，区分相同格式化文字的文本、数值、公式和缺格。
+
 ## Apache Arrow
 
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
