@@ -2141,3 +2141,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、DuckDB 1.4.4。执行 `timeout 95 sh labs/duckdb-distinct-buyer-rollup/verify.sh`、`sh -n labs/duckdb-distinct-buyer-rollup/verify.sh` 和 `git diff --check`。真实 DuckDB 查询：5 笔、全站 3 名会员、3900 分，各渠道去重人数直接相加错误得到 4；未知渠道 1 笔，其 NULL 与总计 NULL 用层级码区分，空日期金额 NULL。未接真实 BI 或支付，未实测报表性能。
 
 **清理**　20.4 MB wheel 非持久下载，临时依赖目录已删除，父目录检查无残留。无 JAR 或 Docker 镜像新增；未动共享缓存。 [运行教程](../labs/duckdb-distinct-buyer-rollup/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9a526e5920b024b1f56221fed32fb6cd14e9e34e)
+
+## 2026-12-05 · Commons Configuration 发货参数的校验式热重载
+
+**选题理由**　检查首页、组件目录和最近提交。配置组件现有教程测试启动加载与仓区覆盖，缺少运行中跨字段预算的拒绝、恢复，以及在途任务保留旧参数的对照。采用官方 [重载示例](https://commons.apache.org/proper/commons-configuration/userguide/howto_reloading.html) 和 [文件探测器源码](https://commons.apache.org/proper/commons-configuration/xref/org/apache/commons/configuration2/reloading/FileHandlerReloadingDetector.html)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Commons Configuration 2.15.1。执行 `timeout 100 sh labs/commons-configuration-dispatch-reload/verify.sh`；`sh -n` 与 `git diff --check` 通过。真实临时 properties 原子替换，以显式 mtime 触发。批量 4、重试 2 超过 8 次预算被拒，保留 2+2+1；合法修复后新批次为 3+2，旧快照不变；未改变无新快照。未验证远程配置、真实发货或多副本。
+
+**清理**　7 个下载 JAR 和变更后的临时配置均随临时目录删除，父目录确认无残留；无容器或镜像新增，未触碰共享 Maven 缓存。 [运行教程](../labs/commons-configuration-dispatch-reload/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae8daf8b3823da7671520189ce580740730cc5aa)
