@@ -2297,3 +2297,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、DuckDB 1.4.4。执行 `timeout 90 sh labs/duckdb-first-payment-scopes/verify.sh`、脚本语法与差异检查。真实查询：12 月 1 日付费 3、全站首付 2、抽赏首付 1、商城首付 2、注册日付费 1；12 月 2 日有两项品类首付而全站首付 0。先截断至本月会把老买家误算，真实引擎确认 2/1 错变 3/2。合成支付与用户，不验证实际统计口径、渠道覆盖、实时时效或生产看板。
 
 **清理**　20.4 MB wheel 的隔离安装和父目录均移除，内存库随进程关闭；无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/duckdb-first-payment-scopes/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3906577b906136ecf3706373f2ae82ad39634685)
+
+## 2026-12-05 · Spring JDBC 受检异常与回滚边界
+
+**选题理由**　同步 main、核对组件手册、已有 JDBC 重试和 Spring 数据库实验。缺少受检异常默认提交已写发货单、显式规则恢复两表一致性的验证。依据 [Spring 回滚](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html) 与 [6.2.19 源码](https://github.com/spring-projects/spring-framework/tree/v6.2.19)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、Spring Framework 6.2.19、H2 2.3.232。执行 `timeout 135 sh labs/spring-jdbc-checked-rollback/verify.sh`、脚本语法及差异检查。依赖首次超时后重试；源码模式的代理类加载问题改用临时 classpath 编译后通过。真实 Spring 代理、JdbcTemplate 与独立查询：默认受检异常有主单无分配，显式 rollbackFor 与默认运行时异常均无残行，成功调用两表都写入。未测外部接口、自调用、Spring Boot 默认值或分布式回滚。
+
+**清理**　各次临时 JAR、编译类和父目录移除，H2 内存状态随 JVM 释放；无镜像、容器或共享缓存变动。 [运行教程](../labs/spring-jdbc-checked-rollback/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/457fe1eebb2d0c3cb4861d3dc598f90da1b66fd0)
