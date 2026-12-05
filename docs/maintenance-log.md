@@ -2241,3 +2241,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、Resilience4j 2.3.0。执行 `timeout 95 sh labs/resilience4j-slow-success-breaker/verify.sh` 及脚本语法、差异检查。真实 JDK 回环 HTTP：预热一次后两次延迟 480 ms 的 200 均返回库存 42，慢成功 2、失败 0，熔断已开且不再向服务端发下一笔；人为切到半开、两次快探测后关闭，服务端共收到 5 笔（含预热）。不验证冷却计时、线上库存、压测或多副本。
 
 **清理**　HTTP 服务和客户端关闭，独立下载的依赖 JAR 和父目录删除，无容器、镜像或共享缓存。 [运行教程](../labs/resilience4j-slow-success-breaker/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25eda3424a365b899c504e0e48ad1e6fb143467f)
+
+## 2026-12-05 · RapidFuzz 球星卡候选匹配和价格归属
+
+**选题理由**　同步 main、核对 Lucene 标题分词、搜索组件与近期提交。新增文本满分碰撞的下游业务防护：同基卡的图像变体和不同评级不能混入一个成交价序列。[RapidFuzz process](https://rapidfuzz.github.io/RapidFuzz/Usage/process.html) · [token_set_ratio](https://rapidfuzz.github.io/RapidFuzz/Usage/fuzz.html#rapidfuzz.fuzz.token_set_ratio)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、RapidFuzz 3.14.7。执行 `timeout 65 sh labs/rapidfuzz-card-catalog-gate/verify.sh`、`sh -n` 和 Git 差异检查。真实匹配组三个 100 分，且同名不同编号不会进组；缺变体或评级不自动绑，图像版 PSA 10 和裸卡分别指向自己的 ID，未知版本进入复核，前导零不改写。全部为合成目录，未接真实识别、交易或报价。
+
+**清理**　一个临时 wheel 安装及父目录清理，无 JAR、容器、镜像或缓存改动。 [运行教程](../labs/rapidfuzz-card-catalog-gate/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1e42eeb192e79ad08f5ea0f36456f2fb308ca5ff)
