@@ -2173,3 +2173,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0。执行 `timeout 90 sh labs/poi-shipment-literal-id/verify.sh`，`sh -n` 和 `git diff --check` 通过。真实生成和读取 XLSX：文本、六位格式数值和缓存公式的 SAX 回调同为 000123。类型契约只接收 A2 和 A5（保留 000123-1），报 A3 数字、A4 公式、A6 缺失。仅构建合成夹具时求值，不执行待导入公式；未跑 Office、生产表或大文件。Log4j 缺少实现提示未影响断言。
 
 **清理**　本轮下载 12 个依赖 JAR 和生成的 XLSX 随隔离目录删除，父目录检查无残留。无容器、镜像或共享 Maven 缓存改动。 [运行教程](../labs/poi-shipment-literal-id/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1ee11e610c99dc76b5d35c66493ba3dc7bb605e2)
+
+## 2026-12-05 · jOOQ JDBC 嵌套发货事务
+
+**选题理由**　检查首页、数据库组件页、jOOQ 两个查询实验及已有 SQLite 保存点实验。已有 SQLite SQL 手动保存点，Java 应用还需验证 jOOQ 的局部事务 DSL、异常捕获位置以及两连接可见性。依据 [jOOQ 事务管理](https://www.jooq.org/doc/latest/manual/sql-execution/transaction-management/) 和 [3.21.10 DefaultTransactionProvider](https://github.com/jOOQ/jOOQ/blob/version-3.21.10/jOOQ/src/main/java/org/jooq/impl/DefaultTransactionProvider.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、jOOQ 3.21.10、H2 2.5.252。执行 `timeout 75 sh labs/jooq-h2-shipment-nested-transaction/verify.sh`，`sh -n` 和 `git diff --check` 通过。两条真实 JDBC 连接：嵌套块部分写入后重复主键 23505 触发保存点回滚，外层捕获后提交两个合法组；外层提交前旁路连接见 0 行。另一轮不捕获内层失败，外层新写全部撤回。仅 JDBC 默认 provider 和 H2；源文件编译的 JAXB 可选注解提示不影响测试。
+
+**清理**　6 个临时依赖 JAR 删除、父目录空，内存数据库随连接关闭；无容器、镜像或共享缓存变动。 [运行教程](../labs/jooq-h2-shipment-nested-transaction/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93d5a284b424745e7ede430eccd871e941dc2d61)
