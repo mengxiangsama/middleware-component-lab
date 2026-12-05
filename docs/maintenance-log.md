@@ -2125,3 +2125,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **验证边界**　Apache Kafka、RocketMQ 以及 Artemis 是本机隔离运行；Valkey 与 SQLite、NGINX 与 HTTP 源站实际联调。未使用云厂商实例或生产数据。
 
 **清理实况**　已删除本次下载的 Kafka、RocketMQ、Artemis 与 promtool 发布包及解压文件（含依赖 JAR）、Valkey 和 NGINX 本地源码与编译产物，以及每轮生成的 XLSX、测试密钥、临时数据库、Broker 数据和缓存文件。只停止本次启动的子进程。未创建 Docker 容器或拉取镜像，未清共享 Maven 缓存；最终抽测无临时产物残留。
+
+## 2026-12-05 · JDK HTTP + H2 库存预留回执
+
+**选题理由**　检查首页、组件手册、336 个实验目录和最近提交。已有 JDK 条件写保护陈旧版本、Valkey + SQLite 保护消息重投，仍缺少 HTTP 响应丢失而相同库存版本对应两种请求历史的对照；较纯算术退款例更适合本轮实测可达的数据边界。
+
+**实测**　OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、H2 2.3.232。运行 `timeout 65 sh labs/jdk-http-h2-reservation-replay/verify.sh`、`sh -n labs/jdk-http-h2-reservation-replay/verify.sh`、`git diff --check`，均成功。真实回环 HTTP 读同为 5/v18。A 提交后关闭连接，新服务进程对象重开文件库后，陈旧版本和更新版本的重复请求仍只返回 A 原回执；另一条历史 A 回滚无回执、B 提交后，A 旧版本获 412、缺版本获 428、刷新后仅一次降至 3/v19。同 ID 改 SKU 或数量返回 409。独立 JDBC 连接核对回执。未验证线上、跨 JVM 崩溃或并发压测。
+
+**清理**　验证脚本删除独立下载的 H2 JAR、两个数据库及临时目录；父目录扫描确认无残留。开跑前独立检出无 JAR，云电脑无 Docker，未创建容器、拉镜像或动共享 Maven 缓存。 [运行教程](../labs/jdk-http-h2-reservation-replay/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/56368e0b1ad9ac7618b6a9d233cd54443c551877)
