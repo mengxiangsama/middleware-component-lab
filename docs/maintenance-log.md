@@ -2345,3 +2345,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、HdrHistogram 2.2.1。执行 `timeout 65 sh labs/hdrhistogram-replica-percentile/verify.sh`、脚本语法和差异检查。真实压缩编码和解码合并 1000 条 10 ms 与 10 条 500 ms；副本 P95 直接平均错误是 255 ms，合并的 1010 样本 P95=10 ms，P99.9=500 ms，慢请求仍有 10 条。合成耗时，不测生产压测、上报网络或 Prometheus。
 
 **清理**　临时下载 JAR 和父目录已移除，记录仅在 JVM 内存；无容器、镜像或共享缓存改动。 [运行教程](../labs/hdrhistogram-replica-percentile/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ad301157056af1ef303a718fb9b76c7d98ef4dd1)
+
+## 2026-12-05 · JDK ThreadMXBean 订单与库存锁等待环
+
+**选题理由**　同步 main，查看 JFR monitor 竞争、虚拟线程固定及并发实验；补平台线程持有可独占同步器时，monitor-only 漏报和一致锁顺序的对照。依据 [Java 21 ThreadMXBean](https://docs.oracle.com/en/java/javase/21/docs/api/java.management/java/lang/management/ThreadMXBean.html) 和 [ReentrantLock](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/locks/ReentrantLock.html)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `timeout 20 java labs/jdk-order-stock-lock-cycle/Verify.java` 两次及差异检查。真实两个平台线程各持一把 ReentrantLock 形成等待环，monitor-only 没发现，完整检测返回两 ID，所等锁持有者互相对应。只中断示例线程，修复统一顺序后两个合成更新完成。未测生产 JVM、数据库锁、分布式或虚拟线程。
+
+**清理**　四个工作线程均退出，源码模式无 .class 或 JAR，未使用容器、镜像或共享缓存。 [运行教程](../labs/jdk-order-stock-lock-cycle/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8122b3842f3004bf8e3d5d6c3034e43bdb4facfe)
