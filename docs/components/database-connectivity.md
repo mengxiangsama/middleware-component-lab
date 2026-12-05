@@ -191,3 +191,5 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库中已用 `LISTEN` 注册的会话。Java 工作者可用独立的 pgJDBC 连接等待通知，收到待办 ID 后查业务表。启动和重新连接时先注册监听并提交，再查询待办表，以找回监听空窗期产生的记录。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 通知示例](https://jdbc.postgresql.org/documentation/server-prepare/#listen--notify)
 
 运行 [PostgreSQL + JDBC 发货待办实验](../../labs/postgres-listen-notify/README.md)，核对提交后可读、回滚无记录和晚接入补扫。需要让独立下游按位点消费业务事件时，另见 [PostgreSQL 事务 Outbox + Debezium](../../labs/debezium-postgres-outbox/README.md)。
+
+**事务锁与会话锁**：运行 [PostgreSQL 日报 advisory lock](../../labs/postgres-advisory-report-scope/README.md)，核对同仓竞争、提交释放、连接关闭与结果去重。
