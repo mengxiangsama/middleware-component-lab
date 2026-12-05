@@ -2217,3 +2217,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、H2 2.3.232。执行 `timeout 80 sh labs/h2-refund-pending-line/verify.sh`、`sh -n` 和 `git diff --check`。实际 JDBC 两写连接交错、第三条连接观察：A 冻结 333 分时 B 不能新建。明确失败后 B 为 666、尾笔 334；延迟成功时 B 为 667；两种路径最终 1000，重复确认不变，同 ID 改件数拒绝。渠道返回是合成夹具，无实际退款，未测试 MySQL 或付款级多行额度。
 
 **清理**　独立下载 H2 JAR 和临时目录删除，内存库随进程释放，未启动容器、拉镜像或动共享缓存。 [运行教程](../labs/h2-refund-pending-line/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c134f4764d7e42b67dfa2f1f47fe92d058de9984)
+
+## 2026-12-05 · ClickHouse 当前商品版本与下架
+
+**选题理由**　同步 main、核对首页、ClickHouse 组件和既有分区更正教程；缺少高版本下架和迟到低版本在售并存时的过滤对照。依据 [PREWHERE 与 FINAL](https://clickhouse.com/docs/reference/statements/select/prewhere)、[ReplacingMergeTree](https://clickhouse.com/docs/en/engines/table-engines/mergetree-family/replacingmergetree)、[chDB](https://github.com/chdb-io/chdb)。
+
+**实测**　OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、chDB 4.5.1、chdb-core 26.11.1、ClickHouse 26.11.1.1。运行 `sh labs/clickhouse-catalog-delisting-order/verify.sh` 两遍（第二遍显式固定核心版本），及脚本语法／Git 差异检查。真实引擎：高版本 3 下架在低版本 2 迟到后仍不可见；显式 PREWHERE 却复活 v2=18900 分；FINAL 后过滤和 tuple argMax 均保留门店 2 同名 SKU，并且在门店 1 明确追加 v4 时返回 21900 分。未验证旧版本、生产执行计划或分布式表。
+
+**清理**　各轮 wheel 带出的临时安装目录、ClickHouse 数据库及临时父目录删除；无 JAR、容器、镜像或共享缓存变动。 [运行教程](../labs/clickhouse-catalog-delisting-order/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d77093a3d01adb5c0d538b9c98fedad7454cec9d)
