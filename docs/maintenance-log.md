@@ -2181,3 +2181,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、jOOQ 3.21.10、H2 2.5.252。执行 `timeout 75 sh labs/jooq-h2-shipment-nested-transaction/verify.sh`，`sh -n` 和 `git diff --check` 通过。两条真实 JDBC 连接：嵌套块部分写入后重复主键 23505 触发保存点回滚，外层捕获后提交两个合法组；外层提交前旁路连接见 0 行。另一轮不捕获内层失败，外层新写全部撤回。仅 JDBC 默认 provider 和 H2；源文件编译的 JAXB 可选注解提示不影响测试。
 
 **清理**　6 个临时依赖 JAR 删除、父目录空，内存数据库随连接关闭；无容器、镜像或共享缓存变动。 [运行教程](../labs/jooq-h2-shipment-nested-transaction/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93d5a284b424745e7ede430eccd871e941dc2d61)
+
+## 2026-12-05 · ZooKeeper 原生一次性 Watch 与门店接单上限
+
+**选题理由**　核对首页、组件页和近期提交；已有 Curator 缓存和锁的联调，但缺少标准 ZooKeeper Watch 在重新安装前连续修改时的对照。查阅 [官方 Watch 指南](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#ch_zkWatches) 和 [3.9.7 服务器工厂源码](https://github.com/apache/zookeeper/blob/release-3.9.7/zookeeper-server/src/main/java/org/apache/zookeeper/server/ServerCnxnFactory.java)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21、Apache ZooKeeper 3.9.7。执行 `timeout 125 sh labs/zookeeper-order-limit-watch/verify.sh`，校验官方 SHA-512、脚本语法与 Git 差异均通过。真实单节点与两个独立回环客户端；旧 Watch 只触发一次，间隔写入版本 2、3 后重新读取 0/v3，重新安装 Watch 后下一次触发并读取 4/v4。未实际下单，未验证重连、权限、集群或审计。
+
+**清理**　本轮服务器和客户端已停止，下载的约 23 MB 包、解压目录（含 JAR）及 ZooKeeper 快照和事务日志均删除；临时父目录检查为空，无镜像、容器或共享缓存改动。 [运行教程](../labs/zookeeper-order-limit-watch/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5e92b6feb33726cee5654592d05a00b7dca07710)
