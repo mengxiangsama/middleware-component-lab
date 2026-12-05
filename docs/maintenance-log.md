@@ -2133,3 +2133,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、H2 2.3.232。运行 `timeout 65 sh labs/jdk-http-h2-reservation-replay/verify.sh`、`sh -n labs/jdk-http-h2-reservation-replay/verify.sh`、`git diff --check`，均成功。真实回环 HTTP 读同为 5/v18。A 提交后关闭连接，新服务进程对象重开文件库后，陈旧版本和更新版本的重复请求仍只返回 A 原回执；另一条历史 A 回滚无回执、B 提交后，A 旧版本获 412、缺版本获 428、刷新后仅一次降至 3/v19。同 ID 改 SKU 或数量返回 409。独立 JDBC 连接核对回执。未验证线上、跨 JVM 崩溃或并发压测。
 
 **清理**　验证脚本删除独立下载的 H2 JAR、两个数据库及临时目录；父目录扫描确认无残留。开跑前独立检出无 JAR，云电脑无 Docker，未创建容器、拉镜像或动共享 Maven 缓存。 [运行教程](../labs/jdk-http-h2-reservation-replay/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/56368e0b1ad9ac7618b6a9d233cd54443c551877)
+
+## 2026-12-05 · DuckDB GROUPING SETS 渠道去重与全站总计
+
+**选题理由**　近期程序级库存测试较多；检查 DuckDB 组件页与实验，已有 Parquet 裁剪和结构合并，缺少运营报表中支付用户跨渠道去重和区分未知渠道的导出。ClickHouse ASOF 已覆盖历史报价，不做重复选题。参考 [DuckDB LTS 官方 GROUPING SETS 示例](https://duckdb.org/docs/lts/sql/query_syntax/grouping_sets) 和 [1.4.4 源码](https://github.com/duckdb/duckdb/tree/v1.4.4)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、DuckDB 1.4.4。执行 `timeout 95 sh labs/duckdb-distinct-buyer-rollup/verify.sh`、`sh -n labs/duckdb-distinct-buyer-rollup/verify.sh` 和 `git diff --check`。真实 DuckDB 查询：5 笔、全站 3 名会员、3900 分，各渠道去重人数直接相加错误得到 4；未知渠道 1 笔，其 NULL 与总计 NULL 用层级码区分，空日期金额 NULL。未接真实 BI 或支付，未实测报表性能。
+
+**清理**　20.4 MB wheel 非持久下载，临时依赖目录已删除，父目录检查无残留。无 JAR 或 Docker 镜像新增；未动共享缓存。 [运行教程](../labs/duckdb-distinct-buyer-rollup/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9a526e5920b024b1f56221fed32fb6cd14e9e34e)
