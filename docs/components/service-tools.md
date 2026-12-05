@@ -43,6 +43,8 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 ZooKeeper 让分布式应用用带路径的 znode 保存小型协调数据。节点版本可用于条件修改，客户端可注册 Watch 感知变化。接入时选择业务专用路径，在两个客户端中分别写入和读取节点，核对版本的变化。Java 应用可搭配 [Apache Curator](#apache-curator) 管理会话和本地配置缓存。[ZooKeeper 开发文档](https://zookeeper.apache.org/doc/r3.9.3/zookeeperProgrammers.html)
 
+**原生一次性 Watch**：运行 [ZooKeeper 门店接单上限](../../labs/zookeeper-order-limit-watch/README.md)，观察重新注册前的多次修改，以及用当前节点快照恢复。
+
 ## Apache Curator
 
 Apache Curator 是 [ZooKeeper](#zookeeper) 的 Java 客户端，提供连接管理和缓存等常用用法。使用 `curator-recipes` 创建 `CuratorFramework` 并连接集群，再用 `CuratorCache` 观察节点。在 [门店配置实验](../../labs/curator-zookeeper-cache/README.md) 中，后台修改和删除节点后，应用核对本地值和删除事件。[官方接入示例](https://curator.apache.org/docs/getting-started/) · [CuratorCache](https://curator.apache.org/docs/recipes-curator-cache/)

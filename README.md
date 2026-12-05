@@ -272,6 +272,7 @@
 | 派单 Worker 列表监听断线太久怎样恢复 | [etcd Watch + Go](labs/etcd-watch-compaction/README.md)，运行 `sh labs/etcd-watch-compaction/verify.sh`，核对历史压缩后重读与续接。 |
 | 多个 Worker 怎样避免重复执行同一仓库的日结 | [ZooKeeper + Curator 仓库级互斥](labs/curator-warehouse-mutex/README.md)，运行 `./mvnw -B -ntp -f labs/curator-warehouse-mutex/pom.xml clean test` 核对同仓超时、跨仓并行和日结结果。 |
 | 后台改门店接单上限后怎样更新本地配置 | [ZooKeeper + Apache Curator](labs/curator-zookeeper-cache/README.md)，运行 `./mvnw -B -f labs/curator-zookeeper-cache/pom.xml clean verify` 核对初始加载、更新和删除。 |
+| 接单上限连改几次时 ZooKeeper Watch 怎样取最新值 | [ZooKeeper 一次性 Watch](labs/zookeeper-order-limit-watch/README.md)，核对两次写入跳过逐条通知、重新注册以及最新版本。 |
 | 订单与仓库怎样分别在线调整每分钟接单上限 | [Nacos + Java SDK](labs/nacos-order-config/README.md)，运行 `sh labs/nacos-order-config/verify.sh` 核对同名配置的分组隔离与生效。 |
 | 不同内部 DNS 域怎样转交给各自的上游 | [CoreDNS 条件转发](labs/coredns-conditional-forwarding/README.md)，准备 CoreDNS 和 dig 后运行 `python3 -B labs/coredns-conditional-forwarding/verify.py` 核对域匹配和响应。 |
 | 多个 A 记录 TTL 不同时库存查询何时改用新地址 | [Node.js DNS](labs/node-dns-stock-ttl/README.md)，核对最短 TTL、零 TTL 及临时失败。 |
