@@ -379,6 +379,10 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 应用写库存可直接用 HTTP `If-Match` 表达预期版本。运行 [JDK HTTP 库存版本条件](../../labs/jdk-http-if-match-stock/README.md)，核对无版本 428、旧版本 412，以及重读后重新计算剩余量。
 
+### 库存写入丢响应后按业务 ID 找回回执
+
+运行 [JDK HTTP + H2 库存回执](../../labs/jdk-http-h2-reservation-replay/README.md)，对照提交后丢响应、写后回滚以及按持久化业务 ID 安全重试。
+
 ## Awaitility
 
 异步面单测试需要等待读模型进入就绪状态时，用 `atMost` 限制等待总时长，配合 `failFast` 报告承运商已拒绝这类终态。运行 [Awaitility + JUnit 面单实验](../../labs/awaitility-shipment-eventually/README.md)，对照就绪返回的面单号与失败后剩余的轮询次数。[Awaitility 提前失败](https://github.com/awaitility/awaitility/wiki/Usage#fail-fast-conditions)
