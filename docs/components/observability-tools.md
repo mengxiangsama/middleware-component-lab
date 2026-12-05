@@ -8,6 +8,10 @@
 
 JDK 21 虚拟线程持 monitor 阻塞时，可用 JFR 的 `jdk.VirtualThreadPinned` 对照事件线程与应用栈；JDK 24 的 monitor 行为有变化。运行 [发货虚拟线程诊断](../../labs/jfr-virtual-shipment-pinning/README.md)验证版本边界内的差异。
 
+## JDK ThreadMXBean
+
+运行 [订单与库存锁等待环](../../labs/jdk-order-stock-lock-cycle/README.md)，查看平台线程 ReentrantLock 等待的相互归属，以及一致拿锁顺序怎样让两边都完成。
+
 ## Linux RLIMIT_NOFILE
 
 文件、网络连接与管道会占用同一个进程的描述符额度。[仓库分片句柄预算](../../labs/linux-fd-warehouse-batch-budget/README.md)对照实际 EMFILE 和有界批量读取。

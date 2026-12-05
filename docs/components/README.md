@@ -322,6 +322,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [JDK Flight Recorder](observability-tools.md#jdk-flight-recorder) | JVM 事件录制、等待线程、调用栈与时长分析。**本机实测** · [定位发货确认锁竞争](../../labs/jfr-shipment-lock/README.md) · [记录发货导出的业务阶段](../../labs/jfr-shipment-export-phases/README.md) · [诊断 Java 21 虚拟线程固定](../../labs/jfr-virtual-shipment-pinning/README.md)。 |
+| [JDK ThreadMXBean](observability-tools.md#jdk-threadmxbean) | 平台线程及同步器的等待环诊断。**本机实测** · [定位 ReentrantLock 相互等待](../../labs/jdk-order-stock-lock-cycle/README.md)。 |
 | [HdrHistogram](observability-tools.md#hdrhistogram) | 合并各实例的延迟分布并计算百分位。**本机实测** · [避免平均两个 P95](../../labs/hdrhistogram-replica-percentile/README.md)。 |
 | [Linux RLIMIT_NOFILE](observability-tools.md#linux-rlimit_nofile) | 进程文件描述符上限、EMFILE 与排查。**本机实测** · [限制报表分片打开数](../../labs/linux-fd-warehouse-batch-budget/README.md)。 |
 | [Dapr](service-tools.md#dapr) | Sidecar API、可插拔状态存储和 ETag 乐观并发。**联调实测** · [带版本保存库存状态](../../labs/dapr-state-etag/README.md)。 |
