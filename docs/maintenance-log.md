@@ -2321,3 +2321,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21、CPython 3.12.16、Apache RocketMQ 5.5.1，发行包 SHA-512 通过。执行 `timeout 230 sh labs/rocketmq-sql92-body-vs-properties/verify.sh`、脚本语法与差异检查。真实 NameServer/Broker、Remoting 单队列和两组：相同 tag 下全量收到 A/B/C/D，SQL92 仅 B/D；A 字段只在 JSON、C 仅 body 匹配、D 属性匹配却与 body 相反，实际交付仍按属性。未跑 MySQL、Canal、托管 Broker、gRPC 或生产数据。
 
 **清理**　隔离进程停止，发行包、解压 JAR、存储和日志删除，临时父目录空；无镜像、容器或共享缓存使用。 [运行教程](../labs/rocketmq-sql92-body-vs-properties/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/855bd9eff5124011a0e6895befd8e362b02deb76)
+
+## 2026-12-05 · PostgreSQL 日报 advisory lock 的事务范围
+
+**选题理由**　同步 main，检查 PostgreSQL RLS、LISTEN/NOTIFY、Psycopg 及 JDBC 锁教程。日报同仓互斥常误用会话锁，补提交、断开和业务唯一键的实际对照。参考 [PostgreSQL 17 advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS)、[锁函数](https://www.postgresql.org/docs/17/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS) 与 [Zonky 发行包](https://github.com/zonkyio/embedded-postgres-binaries)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、Zonky 分发 17.8.0、实际 PostgreSQL 17.8、Psycopg 3.3.2。执行 `timeout 115 sh labs/postgres-advisory-report-scope/verify.sh`、脚本语法与差异检查。校验发行包官方 Maven 校验文件；实际 TCP 服务拒绝同仓并行锁而允许另仓，提交释放事务锁、结果唯一键拦截二次写；会话锁提交后仍阻挡，断开后可获得。未接真实代理池、实际报表或集群。
+
+**清理**　关闭真实 PG 进程与连接，测试发行 JAR、解压、数据目录、日志和 Python 依赖均删除，临时父目录为空；无 Docker 或共享缓存改动。 [运行教程](../labs/postgres-advisory-report-scope/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45b424f7e345f873446251b609645081d4491d68)
