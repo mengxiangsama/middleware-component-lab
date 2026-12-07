@@ -3244,3 +3244,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有 SQLite RETURNING 例程关注触发器运行后返回的值，本轮覆盖 DDL 可成功但触发器因 UPDATE OF 错列未运行。
 - OpenAI 云 Debian 13 x86_64，Python 3.12.16 / SQLite 3.53.1，运行 `python3 -B labs/sqlite-warehouse-trigger-columns/verify.py`。独立读连接实见错列时已提交 6 件但审计 0；改用 AFTER UPDATE + WHEN 后备注及同值无审计，6→0 恰 1 条；未提交的 0→2 与对应记录均回滚。未验证并发、历史回填或投递。
 - 临时数据库目录退出后不存在；未生成 JAR 或下载镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c6f06c96c258b0cc40246309cbe04e4d7ebb3a1)
+
+## 2026-12-08：GNU Make 输出目录为顺序依赖
+
+- 选题：与已有的失败产物、分组目标不同，本例覆盖批任务同用输出目录时的无关 mtime 变化。
+- Debian 13 x86_64 / GNU Make 4.4.1 / CPython 3.12.16，运行 `python3 -B labs/gnu-make-warehouse-stage-order/verify.py`。两个目标首次建目录和生成，内容 8 件；随后新旁文件使普通依赖多执行 1 次，顺序依赖 0 次；只在真实 CSV 更新后两个各重跑 1 次，读回 0 件。用 make -q 和调用记录交叉校验。未验证并发发布或远端文件系统。
+- 临时 CSV、目录和记录自动清理，无 JAR、容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b10bd571af47101d5aa8fe75b221a80067a6a6a9)
