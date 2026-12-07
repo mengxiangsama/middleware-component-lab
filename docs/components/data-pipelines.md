@@ -128,6 +128,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Pydantic
 
+### 区分未提供与显式更新
+
+部分修改不能把字段默认值落库，也不能吞掉显式关闭和清空。[实测：运单 PATCH 的三种输入](../../labs/pydantic-shipment-field-patch/README.md)。
+
 迁移外部字段名时应定义双写冲突规则，避免优先级掩盖两个业务 ID。[承运商运单字段迁移](../../labs/pydantic-shipment-alias-migration/README.md)对照旧名、新名和冲突拒绝。
 
 ## xxHash

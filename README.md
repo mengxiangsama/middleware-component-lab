@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 修改运单备注时怎样区分字段没传、false 和 null | [Pydantic 部分更新](labs/pydantic-shipment-field-patch/README.md)，只写请求明确提供的字段。 |
 | 异步发货调用同步 SDK，怎么保留两笔运单各自的追踪号 | [Python 线程上下文](labs/python-carrier-thread-trace/README.md)，对照普通 executor 和 to_thread。 |
 | 订单回执已能从 Redis 副本读到，副本 AOF 落盘了吗 | [Redis WAITAOF](labs/redis-receipt-aof-quorum/README.md)，对比分别开启与关闭副本 AOF 的确认。 |
 | 发货期限是当地次日还是满 24 小时，夏令时怎么核对 | [PostgreSQL 发货 SLA](labs/postgres-shipment-sla-clock/README.md)，比较 23/25 小时和固定时长。 |
