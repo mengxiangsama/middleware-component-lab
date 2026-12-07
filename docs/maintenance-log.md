@@ -2615,3 +2615,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有服务端证书呈现/信任链和签名，没有退役设备仍处于证书有效期时的撤销验收。[openssl-ca](https://docs.openssl.org/3.5/man1/openssl-ca/) · [OpenSSL 校验选项](https://docs.openssl.org/3.5/man1/openssl-verification-options/)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16、OpenSSL CLI 与 Python 链接均 3.5.9。运行 `python3 -B labs/openssl-scanner-client-revocation/verify.py` 连过三次，真实环回 mTLS 1.2。启用检查后有效客户端获确认，合成退役证书被 23 拒绝；只载入未启用检查时退役证书会过；启用却缺 CRL 时有效证书报 3。未验 OCSP、链路升级、会话恢复或生产。
 - 清理：每次只用本轮的一次性 CA，线程/套接字均退出，临时数据、证书、私钥和 CRL 已清，独立目录已空；无 JAR、镜像、出站服务或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a8a109969ec5167e88ab9ff4a0ca13307b780d5) · [运行教程](../labs/openssl-scanner-client-revocation/README.md)。
+
+## 2026-12-07 · flock --close 与对账作业子进程继承
+
+- 选题：已有 Python 文件锁重叠/退出回归，未覆盖前台已退出但无关子进程继承锁的实际状态。[util-linux 2.41.5 flock](https://github.com/util-linux/util-linux/blob/v2.41.5/sys-utils/flock.1.adoc) · [实现](https://github.com/util-linux/util-linux/blob/v2.41.5/sys-utils/flock.c)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、flock 2.41.5。运行 `python3 -B labs/flock-reconcile-child-inheritance/verify.py`，最终版三过。真实子进程继承时，前台已正确写出 8 件但锁冲突仍返回 75；打开 --close 后，前台期间仍 75，前台完而无关助手未退出时返回 0。只验同机临时文件和合成作业，不验 NFS 或真实通知。
+- 清理：后台助手发出退出标记，只有本次拥有的进程组和锁；报告、锁及临时目录已清，未操作实际生产锁、JAR、镜像或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93549b88bee21ee3435ab3306cedbc41e6b6eae2) · [运行教程](../labs/flock-reconcile-child-inheritance/README.md)。
