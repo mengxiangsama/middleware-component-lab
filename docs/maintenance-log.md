@@ -2531,3 +2531,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：之前覆盖 HTTP 与批量 Span 链接，未覆盖 Java 本地线程池复用。[OpenTelemetry Java Context](https://opentelemetry.io/docs/languages/java/api/#context) · [正式实现](https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/context/src/main/java/io/opentelemetry/context/Context.java) · [例程](../labs/otel-executor-shipment-context/README.md) · [提交 1ef356fe549e0225cfa4acacf8a25dcdf533336b](https://github.com/mengxiangsama/middleware-component-lab/commit/1ef356fe549e0225cfa4acacf8a25dcdf533336b)。
 - 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、OpenTelemetry Java 1.68.0，`sh labs/otel-executor-shipment-context/verify.sh`。最初漏引 SDK 类位置和 common JAR，并遇下载超时，补全依赖重跑通过。真实 SDK 导出 5 个 Span：原始执行器的任务新根 trace；包装后同一线程上从两个已退出 Scope 分别传播正确 Trace ID 和直接父 Span ID；第二笔异常后普通探针无有效残留上下文。未测试自动插桩、Collector 或网络传播。
 - 清理：执行器与 SDK 已关闭；各次临时 JAR 与依赖目录已删除；未更改系统/共享 Maven 缓存或镜像。
+
+## 2026-12-07｜HAProxy：库存查询队列过期和后端响应超时
+
+- 选题：已有 HAProxy 读写重试用法，缺容量占满与后端已经开始处理的区别。[HAProxy 3.2 配置](https://docs.haproxy.org/3.2/configuration.html) · [v3.2.0 源码](https://github.com/haproxy/haproxy/tree/v3.2.0) · [实际例程](../labs/haproxy-inventory-queue-budget/README.md) · [提交 8e8d53da98cc04f3a6492cb90ee0776c6b4ceabe](https://github.com/mengxiangsama/middleware-component-lab/commit/8e8d53da98cc04f3a6492cb90ee0776c6b4ceabe)。
+- 实测：托管 Debian 13 x86_64、GCC 14、HAProxy 3.2.0 按 tag 与源码提交构建、Python 3.12.16。`JOBS=8 sh labs/haproxy-inventory-queue-budget/verify.sh`。首次包装脚本没传临时路径，修正后真实代理与回环源站通过。唯一名额被占后，第二条约 0.502 秒 503、源站未收到；独占名额的另一条约 2.543 秒 504、源站已收到；释放后 200、实际返回库存在 2。禁用重试后验证阶段边界，不推断写业务或生产配置。
+- 清理：失败与成功均清理本轮检出、编译物和测试目录，关闭测试代理与源站；无镜像、JAR、共享缓存。
