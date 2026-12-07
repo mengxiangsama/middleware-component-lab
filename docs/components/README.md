@@ -225,6 +225,7 @@
 | [Woodstox](data-pipelines.md#woodstox) | StAX 游标、XML 命名空间与错误位置。**本机实测** · [按批暂存仓库发货清单](../../labs/woodstox-shipment-manifest/README.md)。 |
 | [lxml XSLT](data-pipelines.md#lxml-xslt) | XML 命名空间、样式表和键匹配。**本机实测** · [按仓库统一承运商状态](../../labs/lxml-carrier-xslt-routing/README.md)。 |
 | [Python gzip](data-pipelines.md#python-gzip) | 流式压缩、可控头和 CRC 校验。**本机实测** · [复现发货 CSV 压缩摘要](../../labs/python-reproducible-gzip-export/README.md)。 |
+| [Go CSV](data-pipelines.md#go-encodingcsv) | 延迟消费的记录所有权。**本机实测** · [批量保留发货明细](../../labs/go-csv-shipment-row-reuse/README.md)。 |
 | [Zstandard](data-pipelines.md#zstandard) | 流式压缩、解压和帧校验。**本机实测** · [用 Go 压缩并核对仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md) · [给小库存事件训练字典](../../labs/zstd-stock-event-dictionary/README.md)。 |
 | [openpyxl](data-pipelines.md#openpyxl) | Python XLSX 读写、单元格类型及只读导入。**本机实测** · [保留发货表的文本 ID](../../labs/openpyxl-shipment-text-ids/README.md) · [跨工作簿日期系统导入](../../labs/openpyxl-warehouse-date-epoch/README.md)。 |
 | [Apache POI](data-pipelines.md#apache-poi) | Java 读写 Office 文件，SXSSF 支持按窗口流式写出 XLSX。**本机实测** · [逐行导出发货明细并读回](../../labs/apache-poi-shipment-export/README.md)。 |

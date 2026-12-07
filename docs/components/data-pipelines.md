@@ -219,6 +219,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 重跑相同 CSV 时，gzip 的时间和文件名也可能改变压缩摘要。运行 [可复核 gzip 发货清单](../../labs/python-reproducible-gzip-export/README.md)，区分头部差异、真正业务更改和归档损坏。
 
+## Go encoding/csv
+
+开启 `ReuseRecord` 后，应在下一次读取前复制仍要保留的数据。运行 [Go CSV 批量发货](../../labs/go-csv-shipment-row-reuse/README.md)，对照误覆盖、行快照和坏行拒绝。
+
 ## Zstandard
 
 发货 CSV 可以经 Go 流式写成 `.csv.zst`，接收方再边解压边解析，核对发送端提供的记录数和原始字节摘要。运行 [Zstandard + Go 仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md)，观察文件大小、带换行字段的记录数，以及截断或清单不符时的错误。 [klauspost/compress Zstandard](https://pkg.go.dev/github.com/klauspost/compress@v1.20.5/zstd)
