@@ -271,6 +271,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## openpyxl
 
+只读模式会用工作表的声明范围。用 [发货清单重扫](../../labs/openpyxl-shipment-dimension/README.md) 核对范围写错还是真少记录。
+
 发货金额不能直接用 Excel 旧公式缓存。运行 [openpyxl 结算公式缓存对照](../../labs/openpyxl-shipment-formula-cache/README.md)，核对缓存值、字面量输入和服务端计算差异。
 
 第三方 XLSX 的运单号应核对实际单元格类型，而不是只看格式。运行 [openpyxl 文本运单号导入](../../labs/openpyxl-shipment-text-ids/README.md)，对照前导零、相邻长 ID 以及数字格式无法恢复原值的例子。
