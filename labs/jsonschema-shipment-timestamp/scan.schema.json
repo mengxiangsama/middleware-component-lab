@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["tracking", "scannedAt"],
+  "properties": {
+    "tracking": {"type": "string", "pattern": "^[0-9]{6}$"},
+    "scannedAt": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": false
+}

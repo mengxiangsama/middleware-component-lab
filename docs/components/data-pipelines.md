@@ -124,6 +124,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Python jsonschema
 
+扫码回执需要带合法时区时，参考[启用时间格式验证与启动自检](../../labs/jsonschema-shipment-timestamp/README.md)，核对有无可选依赖时的实际行为。
+
 多个仓库事件复用发货规则时，在最终契约收紧未知字段，避免把合法扩展一并拒绝。查看[仓库发货契约组合](../../labs/jsonschema-warehouse-event-compose/README.md)中的反例、拒绝条件和发布门禁。
 
 ## Pydantic
