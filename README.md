@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 旧实例停机时，为什么还会执行延时补发 | [JDK 延时队列关闭策略](labs/jdk-delayed-shipment-shutdown/README.md)，对照正在运行任务与未到时的 Future。 |
 | 发货批任务很快退出，怎样让已结束的 Span 导出 | [OpenTelemetry Java 关闭与刷新](labs/otel-shipment-export-flush/README.md)，区别 Span 结束、刷出和关闭。 |
 | 两个班组同时停运，为什么会把最后一座接单月台也关掉 | [PostgreSQL Serializable 约束](labs/postgres-last-dock-serializable/README.md)，验证读写偏斜和整事务重试。 |
 | 商品搜索显示 1001 条，为什么这可能只是下限 | [Lucene 命中数关系](labs/lucene-match-count-threshold/README.md)，区分近似下限和同快照精确计数。 |
