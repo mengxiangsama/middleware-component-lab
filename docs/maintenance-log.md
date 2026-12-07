@@ -3232,3 +3232,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Fluent Bit 多行与 Loki 查询概要，缺 LogQL 指标拒绝错误管道且坏日志仍可查的真实对照。核对官方管道错误与 Loki 查询/推送 API。
 - 实测：Debian 13 / CPython 3.12.16 / 官方 Loki 3.7.10（c792f585，Linux amd64 压缩包 SHA-256 核对）。`python3 -B labs/loki-shipment-json-errors/verify.py` 接绝对二进制路径两次。合成混合日志经真实回环写入，未过滤指标 HTTP 400 JSONParserErr；先筛无错再聚合，东1西1；另跑日志查询仍见一条原始坏行。未连 Grafana、生产采集或其他 Loki。
 - 清理：本轮 Loki 进程退出，二进制、压缩包及校验清单、测试存储和日志目录均删除，无镜像、容器、JAR 或共享依赖操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ea87b8f6154f194b7b03dcbf448201257702ad4)
+
+## 2026-12-08：Maven 资源过滤与运行时地址
+
+- 选题：接续前面的 Maven 资源过滤候选，已有 Enforcer 依赖检查但无构建与运行时占位符隔离。对照 Maven Resources 过滤说明、3.3.1 参数实现。先前 Java 直接解析仓库失败；本次用正常 Maven proxy 设置复用云电脑已提供的批准网络，并用独立本地仓库，未改系统或共享设置。
+- 实测：Debian 13 / JDK 21.0.13.1 / Maven 3.9.11 官方包 SHA-512 校验通过 / Resources Plugin 3.3.1，`sh labs/maven-resource-delimiters/verify.sh` 使用本轮临时 settings。两构建成功，版本均 1.2.3；默认分隔符会固化假地址 https://build.invalid，禁默认分隔符后输出仍为 `${WAREHOUSE_ENDPOINT}`。只核对真实插件产出的文本，不使用真实端点或测试 Spring 绑定。
+- 清理：临时 settings、Maven 分发包及解包、隔离依赖仓库、输出资源全部清理；未写共享 Maven 缓存，无容器或镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4150b8f62e638afae20ea15a0035eae4a8b71648)
