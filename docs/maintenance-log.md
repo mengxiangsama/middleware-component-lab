@@ -2477,3 +2477,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：主目录已有延迟外键的提交示例，未验证 AFTER 触发器对返回数据与已落盘值的区别。[SQLite 官方限制](https://sqlite.org/lang_returning.html#limitations_and_caveats)及[官方测试](https://github.com/sqlite/sqlite/blob/master/test/returning1.test)。示例 [发货件数与 outbox](../labs/sqlite-returning-trigger-outbox/README.md)，[提交 ef72354201ad775bcc6fc70bb12fefd231984f82](https://github.com/mengxiangsama/middleware-component-lab/commit/ef72354201ad775bcc6fc70bb12fefd231984f82)。
 - 实测：托管 Debian 13 x86_64、Python 3.12.16、SQLite 3.53.1，运行 `python3 -B labs/sqlite-returning-trigger-outbox/verify.py`。实际触发器把 3 包×4 件写成 12，但 RETURNING 的件数为 0；直接用它写待发记录后得到明细 12/事件 0，事务内重查、再写 outbox 得到 12/12。独立读连接在每次提交前均看不到事件，提交后核对运单与 SKU 前导零、件数和外键。没有测试实际投递和生产数据库。
 - 清理：两种候选测试的本轮临时数据库及目录均删除，未生成 JAR、镜像和共享缓存。
+
+## 2026-12-07｜Kafka：未结束的事务挡住同分区后续普通订单
+
+- 选题：已有实验测最终提交和中止的过滤，未在事务未结束时对照真实高水位和最后稳定偏移量。参见 [Kafka 消费者配置](https://kafka.apache.org/44/configuration/consumer-configs/#isolation.level)、[KRaft 快速启动](https://kafka.apache.org/44/getting-started/quickstart/)和[官方源码](https://github.com/apache/kafka/tree/4.4.0)。[例程](../labs/kafka-open-transaction-visibility/README.md)，[提交 aeb15d5185292a6077e929c5d98c6a0f42b751bb](https://github.com/mengxiangsama/middleware-component-lab/commit/aeb15d5185292a6077e929c5d98c6a0f42b751bb)。
+- 实测：托管 Debian 13 x86_64，OpenJDK 21、Apache Kafka 4.4.0 二进制与同版 Java Client；`sh labs/kafka-open-transaction-visibility/verify.sh` 下载后核对官方 SHA-512，启动回环独立 KRaft，写入前核对集群 ID。打开事务时西仓高水位 3、稳定偏移 1，位点 2 的 west-102 已写但未交付，东仓仍能读；主动中止后西仓位置推进到 4，后续 west-102 交付，事务内 west-101 不交付。仅单节点两分区、无故障注入、无外部数据库、无生产环境。
+- 清理：只停止本轮 broker，校验脚本删除本轮分发包、解包 JAR、日志与 KRaft 数据根目录；无镜像、共享 Maven 缓存或系统环境变更。
