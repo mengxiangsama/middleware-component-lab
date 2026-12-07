@@ -2377,3 +2377,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Python 3.12.16、真实 SQLite 3.53.1。执行 `timeout 15s python3 -B labs/sqlite-category-path-audit/verify.py`。11 个合成类目中 1 个缺父级，4 个在环上或走向环，低深度返回 depth_limit。审计不过时不写正式目录，保留原数据；修复并重新检查后发布 11 个，核对「商城 / 潮玩 / 盲盒 / 系列」。不测并发导入、规模和搜索索引联动。
 
 **清理**　内存连接显式关闭；无数据库文件、Python 字节码、JAR、镜像或共享依赖缓存改动。 [运行教程](../labs/sqlite-category-path-audit/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/17e43c10005ec8aea5c83a0bd426f3f689b89bef)
+
+## 2026-12-07 · Node.js TextDecoderStream 运单 UTF-8 清单
+
+**选题理由**　同步 main，现有 Node Streams 讨论导出背压，Netty 讨论协议分帧，未覆盖 UTF-8 字符跨字节块与整批保留旧值。参考 [Node.js TextDecoderStream](https://nodejs.org/docs/latest-v24.x/api/webstreams.html#class-textdecoderstream) 和 [WHATWG 编码标准](https://encoding.spec.whatwg.org/#interface-textdecoderstream)。
+
+**实测**　Debian 13 x86_64、Node.js 24.22.3。执行 `node --check labs/node-shipment-utf8-stream/verify.mjs` 与 `timeout 15s node labs/node-shipment-utf8-stream/verify.mjs`，独立两次和仓库内一次通过。使用真实 Web Streams 和严格解码，92 个两块分界及逐字节输入均保留中文、表情、带零的两个运单号；普通逐块解码会产生替代字符。合法首行后的截断、内部损坏和数字 ID 各被拒绝，旧批次不变。未测线上 HTTP、数据库事务或性能。
+
+**清理**　本机测试只分配内存流和结果，无生成文件、Node 依赖安装、JAR、容器或镜像。候选目录已移入隔离检出、不留其他副本。 [运行教程](../labs/node-shipment-utf8-stream/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d7128044a415519d6ded0e3027e2a40175043820)
