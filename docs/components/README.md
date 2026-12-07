@@ -245,6 +245,7 @@
 | [jsoup](data-pipelines.md#jsoup) | HTML 解析、CSS 选择器及标签属性许可清单。**本机实测** · [导入供应商商品目录](../../labs/jsoup-supplier-catalog/README.md)。 |
 | [Woodstox](data-pipelines.md#woodstox) | StAX 游标、XML 命名空间与错误位置。**本机实测** · [按批暂存仓库发货清单](../../labs/woodstox-shipment-manifest/README.md)。 |
 | [lxml XSLT](data-pipelines.md#lxml-xslt) | XML 命名空间、样式表和键匹配。**本机实测** · [按仓库统一承运商状态](../../labs/lxml-carrier-xslt-routing/README.md)。 |
+| [GNU comm](data-pipelines.md#gnu-comm) | 检查排序，将两份文本清单分为差集和交集。**本机实测** · [运单漏扫与重复扫描对账](../../labs/gnu-comm-shipment-reconcile/README.md)。 |
 | [GNU sort](data-pipelines.md#gnu-sort) | 验证分片顺序并按同一比较条件合并。**本机实测** · [仓库发货分片](../../labs/gnu-sort-shipment-merge-check/README.md)。 |
 | [Python Counter](data-pipelines.md#python-counter) | 保留分组统计的正负差。**本机实测** · [仓库盘盈盘亏](../../labs/python-counter-inventory-balance/README.md)。 |
 | [Python csv](data-pipelines.md#python-csv) | CSV 表头、行宽和父子明细合同。**本机实测** · [发货批次校验](../../labs/python-csv-shipment-schema-gate/README.md)。 |
