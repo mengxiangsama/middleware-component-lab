@@ -168,3 +168,7 @@ argocd app wait delivery-demo --sync --health --timeout 120
 - **同步选项**。先用手动同步验证。需要自动同步时，启用 `spec.syncPolicy.automated`。`prune: true` 允许自动删除已从期望清单移除的受管资源，`selfHeal: true` 用于纠正集群内的配置漂移。启用自动同步时，通常通过 Git 回退变更再同步，使用 Argo CD 的历史回滚前需关闭自动同步。[自动同步选项](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) · [差异命令](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_diff/) · [等待同步与健康](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_wait/)
 - **故障演练**。在测试 Application 中把 `source.path` 改为不存在的目录，检查应用条件中的清单生成错误。恢复正确路径并再次同步后，核对 `Synced` 和 `Healthy`。还可以在测试环境手动改副本数，比较启用 `selfHeal` 前后的差异和同步行为。[资源健康](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/) · [自动同步选项](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)
 - **关联组件**。Argo CD 负责清单同步，Argo Rollouts 负责金丝雀、流量权重和分析步骤。[Argo Rollouts 用法](release-tools.md#argo-rollouts)
+
+## JDK ServiceLoader
+
+打包后验证服务描述还能发现所有必需适配器。[承运商插件：分包、覆盖和合并对照](../../labs/jdk-serviceloader-carrier-packaging/README.md)。
