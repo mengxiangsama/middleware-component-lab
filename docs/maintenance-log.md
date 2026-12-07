@@ -3168,3 +3168,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Protobuf JSON 转发与 Buf 兼容，缺二进制默认零和 repeated 追加行为影响 PATCH。对照官方字段掩码规范。
 - 实测：Debian 13 / Python 3.12.16 / protobuf 6.33.5，隔离 wheel 跑 `python3 -B labs/protobuf-stock-field-mask/verify.py` 两次。正文无零值字节，units 掩码仍 7→0、SKU与仓库不动；默认追加东+西，指定替换只留西且显式空可清空；空、未知、只读和负数均保留先前快照。仅真实消息运行时，无 RPC/数据库。
 - 清理：隔离 wheel 解包目录删除，没有容器、JAR、镜像或共享缓存使用。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec4c47bb121427a2eafa7f97245b47b1577e0626)
+
+## 2026-12-08：JDK URI 基础地址的版本目录
+
+- 选题：已有服务端 Caddy 路径重写与 JDK 重试/正文预算，缺客户端 URI 合成丢版本路径的实测。对照 JDK URI 和 OpenJDK 实现。
+- 实测：Debian 13 / JDK 21.0.13.1，`java --add-modules jdk.httpserver labs/jdk-uri-shipment-endpoint/Verify.java` 两次通过。真正回环 HTTP 客户端与服务端收到三条请求，都是 200，缺尾斜杠丢 v1、相对路由有前导斜杠丢目录，两次均兜底；正确目录加相对路由保留完整版本路径/warehouse=east，返回 000021,7。未接真实承运或 HTTPS。
+- 清理：本轮两个 JDK 组件已关闭，无编译包、JAR、日志、容器、镜像或共享依赖改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48b4630c8d5790a9821a4e664152d2447ac73744)
