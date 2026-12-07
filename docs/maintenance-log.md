@@ -2597,3 +2597,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 DuckDB 结构演进和注册/首付报表，没有同一订单最新修订明确清空运单号后拒绝复用旧值。[官方聚合文档](https://duckdb.org/docs/stable/sql/functions/aggregates)。
 - 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、DuckDB 1.4.4 官方 PyPI wheel。直接执行验证和 `sh labs/duckdb-shipment-cleared-label/verify.sh` 均通过，各跑正反两个导入顺序。普通 arg_max 错留 A 的 000021；arg_max_null 保留修订 2 的 NULL，只有 B 的 000052 可用。区分无历史和已知无号，拒绝重复修订。同为本机内存合成状态，未验生产源或发货。
 - 清理：关闭所有内存库，临时安装、下载与临时工作目录已删，pip 不缓存，无 JAR、容器、镜像或共享依赖变更。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9945b4ca23a4b8729bbdcc95180ecd9dddf8f9af) · [运行教程](../labs/duckdb-shipment-cleared-label/README.md)。
+
+## 2026-12-07 · jq 仓区显式关闭与继承配置
+
+- 选题：已有就绪出口门禁，无仓区覆盖 false 不被默认吞掉的例子。[jq 1.7 手册](https://jqlang.org/manual/v1.7/) · [官方测试](https://github.com/jqlang/jq/blob/jq-1.7/tests/jq.test)。
+- 实测：OpenAI 托管 Debian 13 x86_64、jq 1.7、Python 3.12.16；`python3 -B labs/jq-warehouse-scan-overrides/verify.py` 连过三次。双默认方向分别对照，naive // 会将明确关闭的东仓错开；has 只在缺字段时继承。null、不合法类型、坏 JSON、重复仓区、多输入均非零且无部分输出。只验证本机渲染，不调用部署或扫码设备。
+- 清理：输入输出全经管道和内存，没有配置文件、JAR、镜像、第三方包或共享缓存生成。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/da8c5261530bc274c1bbf05f340fc1857fa7e1ad) · [运行教程](../labs/jq-warehouse-scan-overrides/README.md)。
