@@ -3102,3 +3102,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 SQLite 外键、保存点、UPSERT 用法，缺 Python 驱动执行脚本与业务事务的交界。对照 CPython 驱动和 SQLite 官方事务说明。
 - 实测：隔离 Debian 13、CPython 3.12.16、SQLite 3.53.1，运行 `python3 -B labs/sqlite-python-shipment-script-transaction/verify.py`；独立读连接确认 legacy `executescript()` 失败仍留下 READY 与 2 件；参数化写法失败无新批次且旧 1 件保留，修正后新批次 7 件。仅合成数据，不含并发压测或真实运单。
 - 清理：临时数据库与测试目录自动清除，无 JAR、镜像、容器或共享依赖改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83cda90ed0d361a79c7881aea8d9d12a1a445909)
+
+## 2026-12-08：jsonschema 扫码时间格式校验
+
+- 选题：已有 Schema 组合和未知字段门禁，未覆盖写了时间格式仍被 Python 检查器放过。对照 Draft 2020-12 与 jsonschema 官方实现。
+- 实测：Debian 13、CPython 3.12.16、jsonschema 4.26.0 与 RFC 3339 validator 0.1.4；用两组隔离 wheel 和 `python3 -S -B labs/jsonschema-shipment-timestamp/verify.py` 对照。仅安装基础包时启动自检退出 2，补足可选检查器后拦截缺时区、2 月 30 日、错误偏移和数值类型，只有 `000021` 及其 +08:00 时间进入内存接收端。无真消息队列或真正业务数据。
+- 清理：两组隔离 Wheel 解包目录和验证临时目录已删除，没有镜像、容器、JAR 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fcd3b5ae99f8caa6dfc37d4c7a35ade8b3b4dc7e)
