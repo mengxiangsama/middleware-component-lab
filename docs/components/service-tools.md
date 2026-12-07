@@ -545,6 +545,10 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 **扩展验证**　[完整实验文档](../../labs/prometheus-rules/README.md)补充了短暂故障不触发、中途恢复后重新等待，以及健康实例和其他 job 的筛选对照。测试还查询 `ALERTS`，明确断言 `2m` pending、`3m` firing、`4m` 解除。运行 `sh labs/prometheus-rules/verify.sh` 可一次完成版本输出、规则检查和三组测试，CI 使用同一入口。
 
+### 给已触发的积压规则设置短暂保持
+
+`for` 和 `keep_firing_for` 分别负责首次触发与随后短暂掉出，采集缺失仍须另监控。[实测：已触发的积压告警保留](../../labs/prometheus-backlog-firing-hold/README.md)。
+
 ## Python asyncio.TaskGroup
 
 同一业务批次统一等待和取消，失败后等待同组协程收尾。[实测：两个仓库导出影响旧报表吗](../../labs/python-taskgroup-warehouse-export/README.md)。

@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 发货积压只一轮没采到，怎样避免告警马上解除 | [Prometheus 告警保持](labs/prometheus-backlog-firing-hold/README.md)，对比真实回零与 stale。 |
 | 月台清单都通过字段类型校验了，为什么还有重复单和找不到的月台 | [lxml XML 键约束](labs/lxml-dock-manifest-keys/README.md)，对照同月台和不同月台的同号。 |
 | 发货文件和清单都生成了，为什么校验值却不是一对 | [GNU Make 分组目标](labs/gnu-make-shipment-grouped-outputs/README.md)，核对任一缺失后的整组重建。 |
 | 承运商已经返回 200，怎样防止正文超时耗住发货回执 | [Node.js fetch 总超时](labs/node-fetch-shipment-body-deadline/README.md)，验证响应体未完成时不覆盖旧值。 |

@@ -1,0 +1,11 @@
+groups:
+  - name: shipment-work
+    interval: 1m
+    rules:
+      - alert: WarehouseBacklogBaseline
+        expr: warehouse_retry_backlog > 0
+        for: 2m
+      - alert: WarehouseBacklogHold
+        expr: warehouse_retry_backlog > 0
+        for: 2m
+        keep_firing_for: 2m

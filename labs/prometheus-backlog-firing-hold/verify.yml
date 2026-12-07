@@ -1,0 +1,106 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'warehouse_retry_backlog{warehouse="east"}'
+        values: '0 1 0 1 1 1 0 1 0 0 0 1 1 1 stale _ _'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: WarehouseBacklogHold
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: WarehouseBacklogHold
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 5m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 6m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 7m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 8m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 9m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 10m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: WarehouseBacklogHold
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: WarehouseBacklogHold
+        exp_alerts: []
+      - eval_time: 13m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 13m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 14m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 15m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: WarehouseBacklogHold
+        exp_alerts:
+          - exp_labels: {warehouse: east}
+      - eval_time: 16m
+        alertname: WarehouseBacklogBaseline
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: WarehouseBacklogHold
+        exp_alerts: []
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="WarehouseBacklogHold",alertstate="pending"}'
+        eval_time: 1m
+        exp_samples:
+          - labels: 'ALERTS{alertname="WarehouseBacklogHold",alertstate="pending",warehouse="east"}'
+            value: 1
+      - expr: 'ALERTS{alertname="WarehouseBacklogHold",alertstate="pending"}'
+        eval_time: 2m
+        exp_samples: []
