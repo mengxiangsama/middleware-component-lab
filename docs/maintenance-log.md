@@ -2740,3 +2740,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16，`python3 -B labs/python-decimal-referral-credit/verify.py -v` 两次，各三项通过。
 - 实测：两笔 1.99 的逐笔奖励 0.01/0.01，汇总 0.02，直接按 3.98 重算 0.03。外部精度 2 的对照单笔变 0.02，本例局部精度正常为 0.01；示例全额冲回 -0.01 后余 0.01。合成业务合同，不推断真实退款，未连接账本或支付。
 - 清理：数据只在内存，退出测试进程，未生成 JAR 或使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f4625bb7b9b3848ffb77d38b12a9edb9833f7fd6)。
+
+## 2026-12-07 · etcd 打包路由条件写
+
+- 选题：已有选主和 Watch，补齐单键寿命重建后局部 Version 重用、同一寿命内编辑也需检测的业务场景。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、etcd 3.6.8 官方 Linux amd64（SHA-256 `cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693`）。`ETCD_BIN=/path/to/etcd python3 -B labs/etcd-packing-route-mod-revision/verify.py` 三次真实网关事务通过。
+- 实测：旧 Version=1 在重建后接受并覆盖西仓 7 为东仓 2。旧 ModRevision 拒绝保留西仓 7，新修订更新西仓 9；原 CreateRevision 下也拒绝迟到修改。仅隔离单节点与合成路由，无真实集群、灾备或跨库。
+- 清理：停止本轮 etcd、释放回环端口，临时状态日志、数据、二进制和压缩包删除，未生成 JAR 或使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f858ec0d8d2389c4eae16e65857c59716594bff5)。
