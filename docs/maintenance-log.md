@@ -2369,3 +2369,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `timeout 15s java labs/jdk-bounded-order-export/Verify.java`，初版独立目录 3 次及移入仓库后 1 次通过。一 worker 加一等待位，第三单在 CallerRunsPolicy 下转到提交线程并在 submit 返回前完成，关闭时提交只返回未完成 Future；AbortPolicy 两次都直接拒绝且任务未执行。放行前两单后均由专用 worker 完成。未启动实际 HTTP 服务、未测持久队列或真实导出。
 
 **清理**　等待并关闭两个本次线程池，取消停机时留下的未完成 Future，Java 源码模式无 .class 或 JAR；无容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-bounded-order-export/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a29ae568540dca6e8cbc92cc0a5d07cb7a808b75)
+
+## 2026-12-07 · SQLite 类目路径发布检查
+
+**选题理由**　同步 main，已有 SQLite 延迟外键处理包裹引用以及商品类目近似匹配，但父记录都存在也可能互相指向。本轮补商品类目审计，区分缺父级、环和遍历限制。参考 [SQLite WITH](https://sqlite.org/lang_with.html)、[窗口函数](https://sqlite.org/windowfunctions.html) 和 [字符串函数](https://sqlite.org/lang_corefunc.html)。
+
+**实测**　Debian 13 x86_64、Python 3.12.16、真实 SQLite 3.53.1。执行 `timeout 15s python3 -B labs/sqlite-category-path-audit/verify.py`。11 个合成类目中 1 个缺父级，4 个在环上或走向环，低深度返回 depth_limit。审计不过时不写正式目录，保留原数据；修复并重新检查后发布 11 个，核对「商城 / 潮玩 / 盲盒 / 系列」。不测并发导入、规模和搜索索引联动。
+
+**清理**　内存连接显式关闭；无数据库文件、Python 字节码、JAR、镜像或共享依赖缓存改动。 [运行教程](../labs/sqlite-category-path-audit/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/17e43c10005ec8aea5c83a0bd426f3f689b89bef)
