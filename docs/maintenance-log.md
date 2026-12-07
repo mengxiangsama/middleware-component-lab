@@ -2768,3 +2768,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、源文件模式，两次 `java labs/jdk-filelock-shipment-report/Verify.java` 通过。
 - 实测：不同线程裸调用抛重叠异常，JVM 本地锁正常跳过；持有文件锁时独立 JVM 获得 null、不造报表。释放后新的 JVM 写 000021/2 和 000042/5，总 7 件。单机隔离文件，不涵盖跨主机、NFS、崩溃或与 flock 混用。
 - 清理：本轮子 JVM、线程和锁关闭，报表及锁文件删除，无 class/JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/61c5a2b4fe035e95cee686605d4768dccc55146b)。
+
+## 2026-12-07 · PostgreSQL 发货件数分阶段约束
+
+- 选题：已有并发唯一索引，下一个问题是允许调查过去的坏行但不放行新的错误写入。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、真实 PostgreSQL 17.8（Zonky Linux amd64 包，SHA-256 核对）、psycopg 3.3.2、Python 3.12.16；运行 `sh labs/postgres-shipment-check-not-valid/verify.sh`，两个真实连接。
+- 实测：加 CHECK NOT VALID 后旧 0 可见、新 0 返回 23514、合法 2 件写入；初次全量验证失败且目录保持 false。把合成 000021 核实为 3 件后验证 true，读 3/5/2 共 10 件，新坏写入仍拒绝。无真实数据、负载或迁移锁性能结论。
+- 清理：停掉本轮 PostgreSQL，回环端口、临时数据库、JAR 包、解包、临时 Python 依赖和日志均随本次目录删除，无共享缓存或镜像操作。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a65ec121dc4d1af79a1577b8288489ced755cb4)。
