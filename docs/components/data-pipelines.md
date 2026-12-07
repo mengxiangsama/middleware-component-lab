@@ -227,6 +227,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 承运商交付大批 XML 运单时，可用 Woodstox 的 StAX 游标逐条读，每凑够一批就写入同一个导入 ID 的暂存区。读完整份文档后再标记该导入可用。运行 [Woodstox 发货 XML 清单](../../labs/woodstox-shipment-manifest/README.md)，核对批次大小、截断文件未发布和无效包裹数的行号。[Woodstox](https://github.com/FasterXML/woodstox)
 
+## lxml XMLSchema
+
+用 XML Schema 的键和引用，拦住未登记月台、同站点重复包裹，再汇总。[实测：月台清单的身份约束](../../labs/lxml-dock-manifest-keys/README.md)。
+
 ## lxml XSLT
 
 不同承运商复用同一状态码时，可以用组合键匹配由业务维护的状态表。[承运商 XML 状态转换](../../labs/lxml-carrier-xslt-routing/README.md)对照归一结果、未知码隔离和重复配置失败。

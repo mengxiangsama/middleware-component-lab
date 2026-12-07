@@ -1,0 +1,31 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:w="urn:lab:dispatch"
+  targetNamespace="urn:lab:dispatch" elementFormDefault="qualified">
+  <xs:element name="manifest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="dock" minOccurs="1" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="id" type="xs:string" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="parcel" minOccurs="1" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="dock" type="xs:string" use="required"/>
+            <xs:attribute name="tracking" type="xs:string" use="required"/>
+            <xs:attribute name="units" type="xs:positiveInteger" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+    <xs:key name="dockKey">
+      <xs:selector xpath="w:dock"/><xs:field xpath="@id"/>
+    </xs:key>
+    <xs:key name="parcelKey">
+      <xs:selector xpath="w:parcel"/>
+      <xs:field xpath="@dock"/><xs:field xpath="@tracking"/>
+    </xs:key>
+    <xs:keyref name="parcelDock" refer="w:dockKey">
+      <xs:selector xpath="w:parcel"/><xs:field xpath="@dock"/>
+    </xs:keyref>
+  </xs:element>
+</xs:schema>
