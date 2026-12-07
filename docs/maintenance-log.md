@@ -2982,3 +2982,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，使用官方发布页文件并核对 GitHub SHA-256（API 资产下载 403，公开发布链接取得同一文件）；真实回环 NATS 2.12.6、Python 3.12.16 / nats-py 2.13.0，`NATS_BIN=本轮路径 sh labs/nats-jetstream-ack-progress-export/verify.sh`。两独立连接共用 durable；不续期时重投同一号且交付次数 2；每 0.2 秒进度续期时，备用等待 1.6 秒不重投，待确认仍 1；模拟应用 7 件后 ack_sync，待确认才到 0。未连生产、事务库、网络故障或集群。
 - 清理：只关闭本轮 Broker 和客户端，删除 JetStream 根目录、下载包、二进制、日志与隔离 pip 目录；无 JAR、镜像、容器或共享缓存变化。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43dae3e801126d45bca772243d0d8ddfe33d2f67)。
+
+## 2026-12-08：SQLite 长报表与 WAL 检查点
+
+- 选题：已有 WAL 快照例程讲读写可见性和竞争，补齐运维判断：PASSIVE 返回 0 并不代表 WAL 已回收。参考 SQLite 官方 WAL、PRAGMA 与上游测试。
+- 云端 Debian 13 x86_64，Python 3.12.16 / SQLite 3.53.1；`python3 -B labs/sqlite-wal-checkpoint-report/verify.py`。三条独立本机连接：旧读事务 1 行 2 件，新连接 2 行 7 件；PASSIVE=(0,2,0)，TRUNCATE=(1,2,0)，仍 8272 字节；释放读事务后 TRUNCATE=(0,0,0)、0 字节，业务仍为 2 行 7 件。只测本地合成文件和可控事务，不覆盖生产吞吐、备份或真实读者生命周期。
+- 清理：全部连接关闭，TemporaryDirectory 收回 SQLite DB/WAL/SHM；无 JAR、镜像、容器或共享依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/66de3ac586dd3515f007293655006112ebce741d)
