@@ -175,6 +175,7 @@
 | 怎样从 OpenAPI 契约生成 Java 运单查询客户端 | [OpenAPI Generator + Maven](labs/openapi-generator-shipment-client/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/openapi-generator-shipment-client/pom.xml clean test`，核对生成代码和真实 HTTP 200、404。 |
 | 物流查询接口怎样生成并核对 OpenAPI 契约 | [TypeSpec + OpenAPI](labs/typespec-shipment-openapi/README.md)，用 Node.js 安装锁定依赖后执行 `npm run verify`，核对路径参数、状态码和响应体。 |
 | 发货报表持续慢速下载时怎样限制总耗时 | [HTTPX 下载超时](labs/httpx-report-network-budget/README.md)，区分等下一段与整份下载预算。 |
+| 提交运单遇到 HTTP 重定向怎样核对方法和正文 | [HTTPX 302/307 运单对照](labs/httpx-shipment-redirect-contract/README.md)，核对默认不跟随、跨源正文和授权头。 |
 | 运单查询超时是等连接，还是承运商没响应 | [aiohttp 追踪](labs/aiohttp-shipment-queue-telemetry/README.md)，对照排队、读响应头和读完正文。 |
 | Python 运单接口怎样共用 HTTP 连接并在停机时关闭 | [FastAPI + HTTPX Lifespan](labs/fastapi-httpx-lifespan/README.md)，按教程运行单元测试，核对 TCP 复用、上游失败和关闭。 |
 | 运单查询接口怎样拒绝错误参数并只输出约定字段 | [Fastify 请求与响应 Schema](labs/fastify-shipment-response-schema/README.md)，用 Node.js 执行 `npm run verify`，对照真实 HTTP 200、400、404。 |

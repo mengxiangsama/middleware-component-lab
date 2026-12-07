@@ -68,6 +68,7 @@
 | [OpenAPI Generator](network-programming.md#openapi-generator) | 使用 OpenAPI 契约构建类型化客户端。**联调实测** · [Maven 生成 Java 运单查询 Client](../../labs/openapi-generator-shipment-client/README.md)。 |
 | [TypeSpec](network-programming.md#typespec) | 声明式 HTTP 接口类型与 OpenAPI 生成。**实测** · [检查物流查询接口契约](../../labs/typespec-shipment-openapi/README.md)。 |
 | [HTTPX 流式下载](network-programming.md#区分单次读取与整份报表预算) | 单次读取超时和异步总预算。**联调实测** · [真实 HTTP 报表下载超时](../../labs/httpx-report-network-budget/README.md)。 |
+| [HTTPX 写请求重定向](network-programming.md#核对运单写请求的重定向) | 302/307 方法、请求正文与授权头。**联调实测** · [运单提交的两跳行为](../../labs/httpx-shipment-redirect-contract/README.md)。 |
 | [aiohttp](network-programming.md#aiohttp) | 异步 HTTP 与连接池追踪。**联调实测** · [区分本地排队和运单上游处理](../../labs/aiohttp-shipment-queue-telemetry/README.md)。 |
 | [FastAPI 与 HTTPX](network-programming.md#fastapi-与-httpx) | Python HTTP 路由、应用生命周期和异步客户端。**联调实测** · [复用与关闭仓库查询连接](../../labs/fastapi-httpx-lifespan/README.md)。 |
 | [Fastify](network-programming.md#fastify) | Node.js HTTP 路由、参数校验和按状态序列化。**联调实测** · [核对运单查询参数与公开字段](../../labs/fastify-shipment-response-schema/README.md)。 |

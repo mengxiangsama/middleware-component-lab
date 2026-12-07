@@ -157,6 +157,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 HTTPX 的读取超时不会限制多个正常小分片的累计耗时。运行 [HTTPX 发货报表下载](../../labs/httpx-report-network-budget/README.md)，在回环 HTTP 流上对照单次静默与整体到期，并核对旧报表不被截断下载覆盖。
 
+### 核对运单写请求的重定向
+
+客户端收到 302 或 307 时，最终状态成功不能证明面单服务收到原 POST。用 [HTTPX 运单重定向实验](../../labs/httpx-shipment-redirect-contract/README.md) 核对默认不跟随、同源方法和正文变化，以及跨源不带授权头但仍发正文。写请求先保留不跟随，再独立核对迁移目标。
+
 ## aiohttp
 
 连接池用尽时，查询可能还没到上游，已有响应也可能只读到头而没有读完正文。[aiohttp 运单查询追踪](../../labs/aiohttp-shipment-queue-telemetry/README.md)对照实际连接占用和源站调用。
