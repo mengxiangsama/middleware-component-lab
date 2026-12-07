@@ -13,6 +13,7 @@
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
 | 更新运单状态怎样保住已入库的包裹 | [SQLite UPSERT](labs/sqlite-shipment-upsert-preserve-parcels/README.md)，核对同主键下 REPLACE 级联清空与原地更新。 |
 | Make 失败后为何重试不重新生成发货报表 | [GNU Make 失败产物](labs/gnu-make-shipment-failed-target/README.md)，对照半成品、删除重建与保留旧版。 |
+| 发货历史有零件数，怎样先阻止新的坏记录 | [PostgreSQL NOT VALID](labs/postgres-shipment-check-not-valid/README.md)，对照新写入约束与历史验证。 |
 | 出库批量导入怎样隔离可跳过的坏行 | [SQLite SAVEPOINT](labs/sqlite-shipment-savepoint/README.md)，用独立连接核对坏行撤销与整批回滚。 |
 | 盘点分片动态发现后怎样等齐再发布总数 | [JDK Phaser](labs/jdk-phaser-inventory-report/README.md)，核对正常汇总、失败不发布和空批。 |
 | Java 迁移运单字段时怎样拒绝旧名和新名冲突 | [Jackson 3 双写校验](labs/jackson-shipment-alias-conflict/README.md)，对照冲突顺序及字符串 ID 保留。 |

@@ -212,6 +212,10 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 使用 `SET LOCAL lock_timeout` 限制锁等待；捕获 SQLSTATE 后先回滚，再在新事务重做有条件的更新和流水。运行 [PostgreSQL 库存行锁超时](../../labs/postgres-stock-lock-timeout/README.md)，核对 55P03、25P02、57014 和库存出账。
 
+### 先约束新件数再验证历史
+
+安装 CHECK NOT VALID 后先验新写入，然后按业务依据修复存量再 VALIDATE。[发货件数约束](../../labs/postgres-shipment-check-not-valid/README.md)核对两个连接的写入、目录状态和件数。
+
 ### 复核并发建立的运单唯一索引
 
 历史重复数据会让 PostgreSQL 并发构建唯一索引失败并留下无效对象，同名重试不等于成功。运行 [PostgreSQL 运单索引发布门禁](../../labs/postgres-concurrent-shipment-index/README.md)，核对系统目录及同商家拒绝重复。

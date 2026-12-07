@@ -169,6 +169,7 @@
 | [Apache ShardingSphere-JDBC](database-connectivity.md#apache-shardingsphere-jdbc) | JDBC 逻辑表、SQL 路由和结果合并。**联调实测** · [搭配 MySQL 验证按订单号和按状态查询的分表范围](../../labs/shardingsphere-mysql-orders/README.md)。 |
 | [Spring R2DBC](database-connectivity.md#spring-r2dbc) | 响应式关系库访问、SQL 参数绑定和单库事务。**联调实测** · [搭配 H2 验证库存与订单回滚](../../labs/spring-r2dbc-stock-transaction/README.md)。 |
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
+| [PostgreSQL NOT VALID](database-connectivity.md#先约束新件数再验证历史) | 先应用新写入约束，再验证已修复的历史。**本机实测** · [发货件数约束](../../labs/postgres-shipment-check-not-valid/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
 | [SQLite RETURNING](database-connectivity.md#核对触发器计算后的发货事件字段) | 用返回的主键重查最终字段。**本机实测** · [发货件数与待发事件](../../labs/sqlite-returning-trigger-outbox/README.md)。 |
 | [SQLite UPSERT 保留明细](database-connectivity.md#更新运单时不要级联清空包裹) | 对照替换删除与原地更新。**本机实测** · [保留包裹与件数](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md)。 |
