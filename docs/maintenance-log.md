@@ -2409,3 +2409,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Python 3.12.16、真实 PyArrow 26.0.1。执行 `timeout -k 10s 90s sh labs/arrow-hive-warehouse-key/verify.sh`，三份实际 Parquet。自动推断 int32 后数字 42 汇总 3790 分，显式字符串后 000042 为 1190 分、42 为 2600 分。缺仓库的旧文件保留 NULL、金额 500 分。首次断言发现缺键目录仍可出现在分区候选列表，修正区分候选与扫描结果后两次通过。未使用对象存储、生产报表或压测。
 
 **清理**　失败和通过轮均删除临时 wheel 安装目录、三个生成文件和父目录；使用 --no-cache-dir，不改共享依赖，无 JAR、容器或镜像。 [运行教程](../labs/arrow-hive-warehouse-key/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e89bdbe3a8e5f2edda7a233f32a8d377cef34044)
+
+## 2026-12-07 · JDK BigDecimal 付款回调重投
+
+**选题理由**　已有 Avro 金额、报表定点读取及 Go 优惠分摊，补 Java 入账边界如何区分同一金额的不同写法、真实金额改变和分币以下错误。参考 [JDK BigDecimal](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/math/BigDecimal.html) 与 [RoundingMode](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/math/RoundingMode.html)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。三次 `timeout 15s java labs/jdk-decimal-callback-replay/Verify.java` 通过。19.9 与 19.9000 原始 equals 不等但数值相同，规范为分后同事件重投不落第二笔；19.91 或同事件错订单判冲突，19.901、错币种与科学计数格式不入账。两渠道/三合法事件总金额 59.70，旧记录未改。实测为单 JVM 合成数据，不测真实付款、数据库、验签或并发。
+
+**清理**　Java 源码模式没有生成 .class、JAR、依赖或容器镜像，隔离检出外没有产物。 [运行教程](../labs/jdk-decimal-callback-replay/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f64a0bc7ffc92c4e0c5606f12c2c3cf9f822dae8)
