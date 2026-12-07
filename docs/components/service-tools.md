@@ -549,6 +549,10 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 同一业务批次统一等待和取消，失败后等待同组协程收尾。[实测：两个仓库导出影响旧报表吗](../../labs/python-taskgroup-warehouse-export/README.md)。
 
+## JDK Semaphore
+
+用许可守住单进程并发资源，零等待探测的不同 API 不同等遵守公平队列。[实测：导出资源许可](../../labs/jdk-fair-export-semaphore/README.md)。
+
 ## JDK ThreadPoolExecutor
 
 订单导出使用独立、有界工作队列；在接口受理处用 `AbortPolicy` 明确处理满载和停机拒绝。运行 [JDK 有界订单导出](../../labs/jdk-bounded-order-export/README.md)，对照 `CallerRunsPolicy` 满载转移到提交线程，以及停机后不完成的 Future。[JDK 21 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html)

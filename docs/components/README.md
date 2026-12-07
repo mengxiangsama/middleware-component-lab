@@ -401,6 +401,7 @@
 | [Failsafe](service-tools.md#failsafe) | JVM 重试、超时与策略组合。**本机实测** · [区分整笔询价与单次查询的时间预算](../../labs/failsafe-carrier-time-budget/README.md)。 |
 | [Resilience4j](service-tools.md#resilience4j) | Java 调用侧熔断、限流、并发隔离与异步超时。**可运行** · [按异常类型有限重试](service-tools.md#按异常类型有限重试)。**联调实测** · [搭配 Java HttpClient 保护库存查询](../../labs/resilience4j-inventory/README.md) · [按承运商隔离报价请求](../../labs/resilience4j-shipping-bulkheads/README.md) · [用有界线程池处理阻塞报价](../../labs/resilience4j-thread-pool-shipments/README.md)。 |
 | [Python asyncio.TaskGroup](service-tools.md#python-asynciotaskgroup) | 同一业务批次的协程异常与清理。**本机实测** · [仓库导出整组失败](../../labs/python-taskgroup-warehouse-export/README.md)。 |
+| [JDK Semaphore](service-tools.md#jdk-semaphore) | 本机资源许可与公平性。**本机实测** · [导出快路径与队列](../../labs/jdk-fair-export-semaphore/README.md)。 |
 | [JDK ThreadPoolExecutor](service-tools.md#jdk-threadpoolexecutor) | 有界线程池及拒绝策略。**本机实测** · [订单导出满载与停机拒绝](../../labs/jdk-bounded-order-export/README.md)。 |
 | [JDK CompletableFuture](service-tools.md#jdk-completablefuture) | 在途结果共享及调用方等待边界。**本机实测** · [热点报价超时隔离](../../labs/jdk-shared-quote-deadline/README.md)。 |
 | [Spring Framework 事务重试](service-tools.md#spring-framework-事务重试) | 指定可重试异常、尝试上限和事务代理次序。**联调实测** · [搭配 JDBC 与 H2 验证每次尝试的事务结果](../../labs/spring-transactional-shipment-retry/README.md)。 |
