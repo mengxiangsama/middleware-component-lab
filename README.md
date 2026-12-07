@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 运费通配查询少了一项，怎样避免错贴到另一张运单 | [Jayway JsonPath 对账行身份](labs/jsonpath-shipment-fee-alignment/README.md)，核对缺失、未知与零。 |
 | 东仓关了而西仓没开，怎样避免漏掉同一修订的另一条通知 | [etcd Watch 完整修订](labs/etcd-route-watch-revision-group/README.md)，核对本地应用与重连断点。 |
 | 同一目录多出别的文件，为什么发货清单又重做了 | [GNU Make 输出目录顺序依赖](labs/gnu-make-warehouse-stage-order/README.md)，区分准备目录与实际输入。 |
 | 库存迁移成功，为什么扣减没有审计 | [SQLite 触发器列名](labs/sqlite-warehouse-trigger-columns/README.md)，核对真实变更和回滚。 |

@@ -110,6 +110,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货事件流可以用 Bloblang 映射出下游字段，通过 `catch` 保留坏消息的原文和错误原因，再用 `switch` 将两类结果写到不同输出。运行 [Redpanda Connect 发货事件](../../labs/redpanda-connect-shipment-quarantine/README.md)，检查消息经过实跑管道后写入的两个文件。 [Redpanda Connect catch](https://docs.redpanda.com/connect/components/processors/catch/)
 
+## Jayway JsonPath
+
+[发货运费按行核对](../../labs/jsonpath-shipment-fee-alignment/README.md)实测通配结果跳过缺字段，可按完整行保留运单号和缺失状态。
+
 ## JSONata
 
 承运商回调接收层可以用 JSONata 将不同字段、状态码与时间格式统一成发货事件。用本地映射文件处理各来源，再让 Node.js 调用同一转换入口。运行 [JSONata 承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)，核对两个输入格式生成同一 JSON，以及无效输入的报错。 [JSONata Node.js 集成](https://docs.jsonata.org/using-nodejs)
