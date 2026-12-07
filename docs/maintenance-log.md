@@ -2519,3 +2519,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Python 导出任务组超时用法，补充 Java 不消费子进程诊断管道导致等待、及日志与 CSV 分流。[JDK Process 官方管道约束](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Process.html) · [重定向](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/ProcessBuilder.html) · [例程](../labs/jdk-shipment-process-pipes/README.md) · [提交 401ed463e4b8c1e4226f413a57e85f84a5e96ddd](https://github.com/mengxiangsama/middleware-component-lab/commit/401ed463e4b8c1e4226f413a57e85f84a5e96ddd)。
 - 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，`f=labs/jdk-shipment-process-pipes/Verify.java; java "$f" "$f"` 使用四个受控 JDK 子进程。未消费管道的一次在子进程准备写诊断后 700ms 仍未退出；分别重定向时输出确为运单 000031/货号 000042/2 件并另存 1 MiB 日志；合并输出退出 0 仍拒绝；输出正确但退出 7 仍拒绝。只验证已知直接子进程及临时业务文件，未发布正式文件或测进程树。
 - 清理：回收当前 4 个子进程，删除对应临时 CSV、日志及状态文件；无 JAR、镜像及共享缓存更改。
+
+## 2026-12-07｜Redis Hash：改数量时保存活动条目的原到期时间
+
+- 选题：已有购物车 Hash 数量用法，未核对对字段 TTL 的副作用。[Redis HSETEX](https://redis.io/docs/latest/commands/hsetex/) · [HEXPIRE](https://redis.io/docs/latest/commands/hexpire/) · [HPEXPIRETIME](https://redis.io/docs/latest/commands/hpexpiretime/)。[例程](../labs/redis-cart-field-expiry/README.md)，[提交 c5d7bc278718c04f32253dd953ee52e4cb18e441](https://github.com/mengxiangsama/middleware-component-lab/commit/c5d7bc278718c04f32253dd953ee52e4cb18e441)。
+- 实测：托管 Debian 13 x86_64，GCC 14、Python 3.12.16，Redis 8.4.9 官方源码/CLI，核对源码包 SHA-256。`JOBS=8 bash labs/redis-cart-field-expiry/verify.sh`；初测 Unix Socket 被云端拒绝，后续修正独立构建与 INFO 读取，最终真实本机 Redis 通过且写前核对 PID。HSET 后字段到期 -1，HSETEX FXX KEEPTTL 与 HINCRBY 保持原绝对毫秒值，两字段随时间移除而普通条目保留，过期后 FXX 返回 0。未测库存和集群逻辑。
+- 清理：失败与成功测试均停止本轮 Redis、删除本轮源码包、解包与编译物及临时工作区。无 JAR/镜像/共享缓存改动。
