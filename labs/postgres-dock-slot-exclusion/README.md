@@ -12,13 +12,14 @@ CREATE TABLE dock_slot (
   slot tstzrange NOT NULL,
   CONSTRAINT half_open_finite CHECK (
     NOT isempty(slot) AND NOT lower_inf(slot) AND NOT upper_inf(slot)
+    AND isfinite(lower(slot)) AND isfinite(upper(slot))
     AND lower_inc(slot) AND NOT upper_inc(slot)
   ),
   CONSTRAINT no_overlap EXCLUDE USING gist (dock WITH =, slot WITH &&)
 );
 ```
 
-写入时用绑定参数生成 `tstzrange(start_at, end_at, '[)')`，时间带时区偏移。若业务还要留 5 分钟清场，需将清场时间纳入占用区间。上线前核对库版本允许安装扩展，并先清理历史冲突。不要只比较捕获的任一 SQL 错误，实际按 SQLSTATE 和约束名区分占用与坏输入。
+写入时用绑定参数生成 `tstzrange(start_at, end_at, '[)')`，时间带时区偏移。若业务还要留 5 分钟清场，需将清场时间纳入占用区间。数据库分别检查遗漏边界与显式写入的特殊时间值 `infinity`；后者在范围中不算“缺省上界”，所以还需 `isfinite()`。上线前核对库版本允许安装扩展，并先清理历史冲突。不要只比较捕获的任一 SQL 错误，实际按 SQLSTATE 和约束名区分占用与坏输入。
 
 ## 最小实测
 
@@ -30,6 +31,6 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 - 东仓 10:00–11:00 已占；同月台 10:45–11:15 报 `23P01`，未新增一行。
 - 同月台 11:00–12:00 相邻不冲突；西仓月台 10:45–11:15 也可预约，最终恰好 3 行。
-- 空区间与双端都含的区间拒绝，能和真正的预约冲突区分。
+- 空区间、双端都含、缺上界和显式 `infinity` 都拒绝，能和真正的预约冲突区分。
 
 验证范围是独立真实 PostgreSQL、扩展和约束，没有并发压测，也没有生产迁移。[PostgreSQL 区间约束](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT) · [btree_gist](https://www.postgresql.org/docs/17/btree-gist.html) · [上游区间测试](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/test/regress/sql/rangetypes.sql)
