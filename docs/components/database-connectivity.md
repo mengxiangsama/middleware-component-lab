@@ -134,6 +134,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 在开启外键的 SQLite 连接里可以延迟校验到提交，但未补主记录时整批应回滚。运行 [SQLite 运单外键验证](../../labs/sqlite-shipment-foreign-keys/README.md)，对照历史孤立行和新写入行为。
 
+### 防止库存触发器迁移静默漏审计
+
+[SQLite 库存触发器列名](../../labs/sqlite-warehouse-trigger-columns/README.md)用独立连接核对错列名仍可提交库存，以及按实际值变化审计、回滚不留痕。
+
 ### 核对触发器计算后的发货事件字段
 
 `RETURNING` 返回的字段可能不含 AFTER 触发器随后写入的值。运行 [SQLite RETURNING 复核](../../labs/sqlite-returning-trigger-outbox/README.md)，按返回主键在同一事务重读件数，将正确值写入待发事件。
