@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 商品替换成短时新报价，旧缓存时限会不会继续生效 | [Caffeine 单条报价时限](labs/caffeine-quote-validity/README.md)，核对创建、更新和普通读取。 |
 | 状态数组展开以后，重试率为什么少了未上报的发货单 | [ClickHouse 保持运单粒度](labs/clickhouse-shipment-array-grain/README.md)，核对普通/左展开与原行统计。 |
 | 对账表显示 0，怎样分清实收零、金额未知和未上报 | [pandas 到账覆盖检查](labs/pandas-warehouse-coverage/README.md)，核对空仓与空金额。 |
 | 承运链路故障时，怎样只压住同仓积压而不漏报无仓库标签 | [Alertmanager 同仓抑制](labs/alertmanager-warehouse-inhibition/README.md)，核对实际通知和被抑制来源。 |

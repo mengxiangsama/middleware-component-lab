@@ -1211,6 +1211,8 @@ Meta get 返回 W/Z 与空占位；只有有效值才能用于展示。运行 [�
 
 ## Caffeine
 
+报价有效时间逐条不同时，运行 [Caffeine 单条报价有效期](../../labs/caffeine-quote-validity/README.md)，对照覆盖旧期限，以及读取不会延长上游报价。
+
 共享异步加载不意味着共享调用超时。运行 [Caffeine 报价等待隔离](../../labs/caffeine-async-caller-timeout/README.md)，核对一个请求超时后另一个仍能收到报价。
 
 - JVM 应用接入 Caffeine 后，用 `Caffeine.newBuilder()` 指定容量或权重上限与过期策略。使用 `Cache.get(key, loader)` 按需加载，或者用 `build(loader)` 创建 `LoadingCache`。显式失效用 `invalidate`。
