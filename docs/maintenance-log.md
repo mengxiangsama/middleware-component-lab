@@ -3144,3 +3144,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 pandas 的时间和连接例程，缺值班常见的未上报、真实零、金额未知以及缺仓金额在汇总时如何区分。核对 pandas 2.2 API 和分类测试。
 - 实测：Debian 13 / CPython 3.12.16 / pandas 2.2.3，`python3 -B labs/pandas-warehouse-coverage/verify.py`。对照传统参数东/西/南均为零且漏金额，修正后东实收 0、西金额未知、南无行，缺仓 1190 分；4 条均纳入覆盖核对。仅内存样本，不接生产数据或看板。
 - 清理：进程退出后无持久生成物，未安装共享依赖，无镜像、容器或 JAR。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9823ac2a0881350915d0d5a683e160fd353477ae)
+
+## 2026-12-08：ClickHouse 事件数组与运单重试率
+
+- 选题：已有发货版本、价格和历史成本查询；缺 ARRAY JOIN 后事件粒度与运单粒度的差别。核对 ClickHouse ARRAY JOIN 文档、上游数组示例和 chDB。
+- 实测：Debian 13 / Python 3.12.16 / chDB 4.5.1 / ClickHouse 26.11.1.1，隔离 wheel 后以 `python3 -B labs/clickhouse-shipment-array-grain/verify.py` 两次跑同一入口；普通展开 4 事件/2 重试/2 张可见单；左展开 5 行含占位/3 单/1 张有重试；原运单粒度 3/1/1（总/重试/无事件）。不推断旧生产引擎、性能或集群。
+- 清理：隔离 wheel、临时引擎工作区已删除；无共享缓存、容器、镜像或 JAR。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/30a33c41998634e88bcf0e55ef2f641f45b3e7da)
