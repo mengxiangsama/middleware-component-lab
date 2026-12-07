@@ -2385,3 +2385,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Node.js 24.22.3。执行 `node --check labs/node-shipment-utf8-stream/verify.mjs` 与 `timeout 15s node labs/node-shipment-utf8-stream/verify.mjs`，独立两次和仓库内一次通过。使用真实 Web Streams 和严格解码，92 个两块分界及逐字节输入均保留中文、表情、带零的两个运单号；普通逐块解码会产生替代字符。合法首行后的截断、内部损坏和数字 ID 各被拒绝，旧批次不变。未测线上 HTTP、数据库事务或性能。
 
 **清理**　本机测试只分配内存流和结果，无生成文件、Node 依赖安装、JAR、容器或镜像。候选目录已移入隔离检出、不留其他副本。 [运行教程](../labs/node-shipment-utf8-stream/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d7128044a415519d6ded0e3027e2a40175043820)
+
+## 2026-12-07 · HTTPX 运单 POST 的 302 与 307
+
+**选题理由**　同步 main，检查 HTTPX 下载预算、连接生命周期、curl 安全下载和 HAProxy 重试。补应用写请求被重定向时，第二跳实际收到的方法、运单正文和授权头。参考 [HTTPX 重定向](https://www.python-httpx.org/compatibility/#redirects)、[HTTPX 0.28.1 源码](https://github.com/encode/httpx/blob/0.28.1/httpx/_client.py) 与 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4)。
+
+**实测**　Debian 13 x86_64、CPython 3.12.16、HTTPX 0.28.1、httpcore 1.0.9；预装及独立环境均执行 `timeout 15s python3 -B labs/httpx-shipment-redirect-contract/verify.py` 对应示例入口。两个真实回环 HTTP 地址查证：默认 307 不发第二跳，同源 302 改 GET 且无正文，同源 307 保留 POST、正文和测试授权头，异源 307 保留 POST 和正文但不带授权头。无真实凭据、订单、TLS、代理或线上接口。
+
+**清理**　两端 HTTP 服务、线程和客户端关闭，独立 venv 及本次安装依赖已删，安装使用 --no-cache-dir；未生成 Python 缓存、JAR、容器或镜像。 [运行教程](../labs/httpx-shipment-redirect-contract/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bea454a97dd3b8d617055ac2240b3d48a2a75ff8)
