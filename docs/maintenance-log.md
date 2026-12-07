@@ -3120,3 +3120,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Make 目标失败和成对生成，缺落地分片路径的无歧义传递，以及两个命令退出结果的共同门槛。检查 GNU findutils 4.10.0 发布源码的 xargs 手册、Bash 管道文档。
 - 实测：Debian 13 / Bash 5.2.37 / GNU findutils 4.10.0；`bash labs/findutils-shipment-batch-gate/verify.sh`。空格和换行文件名均正确；坏分片触发 xargs 123，两个已暂存但旧 1 件未改；目录错误关闭/开启 pipefail 返回 0/1，空批次拒绝；修正后 2 条、7 件。只用单行简化样本，无真实报表、并行或掉电场景。
 - 清理：GNU 手册源码压缩包、所有暂存分片和临时报表已清除，无 JAR、镜像、容器或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/430dc053f6cf7addebb11597f1f2df2cf045b644)
+
+## 2026-12-08：Git bundle 离线发货契约增量
+
+- 选题：已有 archive 和浅克隆祖先核对，缺有前置对象的 bundle 在隔离仓库如何接收。对照 Git 官方手册与 v2.56.1 实际前置对象测试。
+- 实测：Debian 13 / Git 2.56.1；`sh labs/git-bundle-shipment-contract/verify.sh`。空仓列得到增量头却验证失败、确切缺基线提交且无 release ref；完整基线导入后读修订 1，增量只取到候选，核对祖先、独立文件摘要和已审 SHA 后才快进到要求仓库字段的修订 2。仅临时本地仓库，不验证签名或部署。
+- 清理：两份测试仓库、bundle、摘要和拒绝日志自动删除，无 JAR、容器、镜像或共享依赖修改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca7c5368952c7dd54592ece04755d43460295c3a)
