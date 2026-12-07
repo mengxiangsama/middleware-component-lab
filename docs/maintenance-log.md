@@ -2975,3 +2975,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux、OpenSSL 3.5.9，`sh labs/openssl-intermediate-expiry-window/verify.sh`。用专用根/中间/叶子，目前核对信任、用途和主机名通过；叶子在 48 小时窗口通过，中间告警；`verify -attime` 未来验证整链出错，depth 1 过期。只测试合成离线链和时间，不连接真实域名、网关或系统信任库，不涉及真实用户证书或替代链。
 - 清理：删除本轮专属私钥、证书、CSR 和诊断文件；无共享配置、系统时间、JAR、容器或镜像改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8ae5a57dad73cf9dccf35e613c0fe51a3acc36e8)。
+
+## 2026-12-08：JetStream 长任务进度续期与最终 ACK 分开
+
+- 选题：已有 AckAll/显式确认范围和持久去重，未测每条长任务的 AckWait 到期及 in_progress。参考 NATS 官方交付、nats.py 和服务端源码。
+- 实测：OpenAI 云电脑 Linux，使用官方发布页文件并核对 GitHub SHA-256（API 资产下载 403，公开发布链接取得同一文件）；真实回环 NATS 2.12.6、Python 3.12.16 / nats-py 2.13.0，`NATS_BIN=本轮路径 sh labs/nats-jetstream-ack-progress-export/verify.sh`。两独立连接共用 durable；不续期时重投同一号且交付次数 2；每 0.2 秒进度续期时，备用等待 1.6 秒不重投，待确认仍 1；模拟应用 7 件后 ack_sync，待确认才到 0。未连生产、事务库、网络故障或集群。
+- 清理：只关闭本轮 Broker 和客户端，删除 JetStream 根目录、下载包、二进制、日志与隔离 pip 目录；无 JAR、镜像、容器或共享缓存变化。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43dae3e801126d45bca772243d0d8ddfe33d2f67)。
