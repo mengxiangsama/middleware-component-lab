@@ -8,6 +8,8 @@
 
 ## Jackson 3
 
+库存数量必须是整数时，运行 [Jackson 严格数量](../../labs/jackson-stock-quantity-coercion/README.md)，区分默认数字强制转换、业务拒绝及有效的零件。
+
 旧新两个 JSON 名称若写入同一运单字段，应先核对精确字符串，再绑定业务对象。运行 [Jackson 3 发货 ID 双写校验](../../labs/jackson-shipment-alias-conflict/README.md)，反转冲突顺序并区分完全相同的重复键。
 
 打包和承运交接消息共用 Topic 时，可以约定同一个 `eventType` 字段，在 Java 中为每个名称登记一个 record。运行 [Jackson 3 发货事件类型](../../labs/jackson-shipment-event-types/README.md)，核对同批消息按类型读取、生产端将事件名写入 JSON，以及未登记或缺失类型被拒绝。[Jackson 类型注解](https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations#type-handling)
