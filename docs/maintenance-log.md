@@ -2639,3 +2639,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：PyYAML 已有重复映射键验收，未处理锚点共享使东仓临时额度污染西仓。[YAML 锚点别名标准](https://yaml.org/spec/1.2.2/#3222-anchors-and-aliases) · [PyYAML 6.0.3 官方实现](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/composer.py)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16、预装 PyYAML 6.0.3，`python3 -B labs/pyyaml-warehouse-runtime-isolation/verify.py` 跑三次。真实 safe_load 中两仓与默认共对象；浅拷贝仍共享嵌套，整图深拷保住原图但内部仍共对象；逐仓深拷后东仓 9 有补充路线，西仓与默认仍 15。只验本机合成规则，你的生产配置未读取或部署。
 - 清理：只读合成 YAML，运行态在进程内；无新依赖缓存、JAR、镜像或临时产物。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bfd5fc1caebd7661893064d89455dbd42cb465ce) · [运行教程](../labs/pyyaml-warehouse-runtime-isolation/README.md)。
+
+## 2026-12-07 · Java StAX 运单字段跨文本事件的完整读取
+
+- 选题：既有 Excel、CSV、JSON 解析不覆盖承运商 XML 文本跨多个事件时的运单号截断。[Java 21 XMLStreamReader](https://docs.oracle.com/en/java/javase/21/docs/api/java.xml/javax/xml/stream/XMLStreamReader.html#getElementText()) · [XMLInputFactory](https://docs.oracle.com/en/java/javase/21/docs/api/java.xml/javax/xml/stream/XMLInputFactory.html)。
+- 实测：OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java labs/jdk-stax-shipment-tracking/Tracking.java` 三次通过。真实 StAX 首事件只有 000，完整字段得到 000021；正确 URI 的默认和命名空间前缀均支持；错误 URI、内嵌标签、重复、空值及末尾多根都拒绝。仅验证合成 XML，不测试生产承运商、落库或吞吐。
+- 清理：XML 为内存合成，reader 关闭，独立临时父目录为空并清理，未生成 JAR/class、镜像或共享依赖。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8297f7bbb82793316c64a4b77bb07eac1f6323dc) · [运行教程](../labs/jdk-stax-shipment-tracking/README.md)。
