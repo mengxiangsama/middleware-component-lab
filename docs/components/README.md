@@ -235,6 +235,7 @@
 | [lxml XSLT](data-pipelines.md#lxml-xslt) | XML 命名空间、样式表和键匹配。**本机实测** · [按仓库统一承运商状态](../../labs/lxml-carrier-xslt-routing/README.md)。 |
 | [GNU sort](data-pipelines.md#gnu-sort) | 验证分片顺序并按同一比较条件合并。**本机实测** · [仓库发货分片](../../labs/gnu-sort-shipment-merge-check/README.md)。 |
 | [Python gzip](data-pipelines.md#python-gzip) | 流式压缩、可控头和 CRC 校验。**本机实测** · [复现发货 CSV 压缩摘要](../../labs/python-reproducible-gzip-export/README.md)。 |
+| [JDK Properties](data-pipelines.md#jdk-properties) | 按明确字符集读取配置并处理文件头。**本机实测** · [中文面单配置](../../labs/jdk-properties-shipment-charset/README.md)。 |
 | [Java StAX](data-pipelines.md#java-stax) | XML 流式读取、文本节点和命名空间。**本机实测** · [运单文本完整性](../../labs/jdk-stax-shipment-tracking/README.md)。 |
 | [Python zipfile](data-pipelines.md#python-zipfile) | 归档成员清单和同名冲突。**本机实测** · [发货 ZIP 入口验收](../../labs/python-zip-shipment-members/README.md)。 |
 | [Go bufio.Scanner](data-pipelines.md#go-bufioscanner) | 逐行读取、行大小上限与整份验收。**本机实测** · [发货文件拒绝部分结果](../../labs/go-scanner-shipment-report/README.md)。 |

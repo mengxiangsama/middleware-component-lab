@@ -41,6 +41,7 @@
 | 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
 | 逐行发货文件太长时怎样拒绝不完整报表 | [Go Scanner](labs/go-scanner-shipment-report/README.md)，对照 2 件假成功和完整 14 件。 |
 | 最新修订清空运单号，怎样不从旧版本捞回来 | [DuckDB 保空聚合](labs/duckdb-shipment-cleared-label/README.md)，区分已撤单、无历史和有效运单。 |
+| 供应商 Properties 面单标题乱码怎样验收 | [JDK Properties 编码](labs/jdk-properties-shipment-charset/README.md)，对照 UTF-8、BOM 和旧转义格式。 |
 | 承运商 XML 运单号分成多段文本时怎样读完整 | [Java StAX](labs/jdk-stax-shipment-tracking/README.md)，核对 000021、CDATA 与命名空间。 |
 | 流式读取发货 XLSX 遇到空格怎样不串列 | [Apache POI SAX 稀疏列](labs/poi-sax-shipment-sparse/README.md)，核对缺 SKU、缺数量和零件数。 |
 | Excel 显示同一个号码，怎样确认原来就是文本 | [Apache POI 运单字面量](labs/poi-shipment-literal-id/README.md)，对照同样显示 000123 的文本、数值和缓存公式。 |
