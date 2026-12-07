@@ -2733,3 +2733,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、DuckDB 1.4.4；执行 `sh labs/duckdb-shipment-patch-presence/verify.sh` 两轮，临时 wheel。
 - 实测：A 备注更新保留 000021（单 2、运单 1）；B 明确清除、C 清除后省略仍空；D 无事件，E 有事件但从未上报，F 替换为 000072。倒序一致，冲突修订和数字运单拒绝。只验合成增量语义，不表明第三方数据协议。
 - 清理：内存库关闭，临时 wheel 及安装目录删除，无共享缓存、JAR、容器或镜像改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7eee68ebf2e9d55c39f6e1e2485c1731b6f9360c)。
+
+## 2026-12-07 · Python decimal 按单入账佣金
+
+- 选题：已有发货单据汇总舍入，本例按付款逐笔截分且隔离运行时精度；不能月底重算当作同一结果。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16，`python3 -B labs/python-decimal-referral-credit/verify.py -v` 两次，各三项通过。
+- 实测：两笔 1.99 的逐笔奖励 0.01/0.01，汇总 0.02，直接按 3.98 重算 0.03。外部精度 2 的对照单笔变 0.02，本例局部精度正常为 0.01；示例全额冲回 -0.01 后余 0.01。合成业务合同，不推断真实退款，未连接账本或支付。
+- 清理：数据只在内存，退出测试进程，未生成 JAR 或使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f4625bb7b9b3848ffb77d38b12a9edb9833f7fd6)。
