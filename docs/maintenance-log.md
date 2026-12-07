@@ -2856,3 +2856,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，CPython 3.12.16 与 Node.js 24.22.3，`python3 -B labs/python-json-warehouse-nonfinite/verify.py`。默认 JSON 含 NaN，Node 实际解析失败；严格序列化拒绝 NaN、正无穷、负无穷并保持旧报表；修正后 Node 读到东仓 0、西仓 null、南仓 0.75。仅合成数字、本地单写者与实际两运行时，不涉及线上看板、并行/断电或采集链路。
 - 清理：自建临时报表、暂存路径和一次性测试根目录均删除，无 JAR、容器、镜像或依赖缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab85955f6194bf5e06e58513b3b4629616628f06)。
+
+## 2026-12-07：按下单时点回查已生效的报价
+
+- 选题：现有 pandas 表连接案例覆盖主键和多对一限制，未覆盖时间最近误命中尚未生效的报价。参考 pandas merge_asof 官方文档与上游测试。
+- 实测：OpenAI 云电脑 Linux，CPython 3.12.16 / pandas 2.2.3，`python3 -B labs/pandas-effective-price-at-order/verify.py`。nearest 把 1490 分未来价匹配给旧订单；backward 取 1190 分（同一生效时刻修订 2）；西仓独立取 990 分，30 秒有效、31 秒未知，无历史也是未知。按仓后时间排序被拒绝。仅合成报价表及合并结果，未接线上报价、支付或订单。
+- 清理：只在进程内生成 DataFrame，依赖运行前已存在，无临时构建、JAR、镜像或共享依赖变化。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e11a129cc3eaeb34b54a3f493a0cbb08f551950e)。
