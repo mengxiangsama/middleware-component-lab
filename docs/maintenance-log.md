@@ -2905,3 +2905,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux、CPython 3.12.16，`python3 -B labs/python-taskgroup-warehouse-export/verify.py`。通过事件同步，两仓 gather 案例报错时西仓仍写，显式等完；TaskGroup 异常返回前西仓已取消且清理，旧报告 1 不变；两仓完整才发布 7。仅标准库同进程协程及临时文件，不覆盖线程、子进程、外部提交或实际账目。
 - 清理：每个例程只清理自己的暂存文件，独立临时目录退出即删除；无 JAR、容器、镜像或共享依赖调整。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b71479e0fc218f3e41916726998571c08cab865c)。
+
+## 2026-12-07：库存只读查询在主 503 时有界切换备用
+
+- 选题：已有 NGINX 旧缓存和路由重载，未覆盖没有缓存的只读查询如何显式允许 HTTP 503 后切换备用并停止重试。参考 nginx.org proxy_next_upstream 指令与上游回归。
+- 实测：OpenAI 云电脑 Linux，用 nginx.org 发布密钥验证 1.30.8 源包签名（签名指纹 D6786CE303D9A9022998DC6CC8464D549AF75C0A；临时 keyring 不建立 Web of Trust），实际编译并执行 `sh labs/nginx-stock-read-fallback/verify.sh`。真实 NGINX 和两个回环 GET 服务；健康 200 不碰备用，关闭回退时 503 不碰备用，放开 503 后实际序列 503,200 返回备用库存 7；两边 503 时只命中两次并返回 503。未测写操作、连接超时、数据同步或线上网关。
+- 清理：本轮 NGINX 和 HTTP 子服务停止，源归档、签名、临时 keyring、构建产物、独立配置及日志均删除；无容器、镜像、JAR 或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/519d7536b13c6b8b855124b3bd60ec5b584ebef1)。
