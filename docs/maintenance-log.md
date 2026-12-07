@@ -3078,3 +3078,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有告警采集缺失和 for 触发基础，补 keep_firing_for 对已 firing 的作用与 pending 不受影响，对照 stale 并不证明恢复。参考官方告警规则、测试格式及 v3.16.0 实现。
 - 云端 Debian 13 x86_64，Prometheus 官方 promtool 3.16.0/e2e28ad，发行包经 SHA-256。`promtool test rules labs/prometheus-backlog-firing-hold/verify.yml` 为 SUCCESS（26 个 alert 状态断言和 2 个 pending 查询）。分钟 1 至 2 pending 重置；分钟 6 短回零普通规则解除、保持规则不解除；分钟 8 持续回零后 10 解除；分钟 14 stale 保持到 16 解除。只验证合成时间序列与真实规则求值，无线上抓取或通知。
 - 清理：发行包、独立 promtool 临时目录删除，未改运行服务、JAR、共享缓存、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8548cc2f40072311b1ad241dc1e37edb101cf610)
+
+## 2026-12-08：OpenSSL 同签发链下区分网关与设备证书用途
+
+- 选题：已有 TLS 链、有效期、撤销的独立例程，补部署前不把通用链验证当成对应角色的验证。参考 OpenSSL verify、验证选项与上游测试。
+- 云端 Debian 13 x86_64 / OpenSSL 3.5.9；`sh labs/openssl-shipment-cert-purpose/verify.sh`。签发两份不同 EKU 的合成叶子，链验证均通过；网关的 sslserver+主机名和设备的 sslclient 通过；交换角色均因 unsuitable certificate purpose 拒绝。在本机离线验证，未做 mTLS 握手、真实域名、设备授权、系统信任库或生产 CA 验证。
+- 清理：仅本轮合成 CA/叶子私钥、证书、CSR、配置和日志全部删除，不修改系统信任、JAR、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/244bf00cbf12b976ee8a436507789eda811002f7)
