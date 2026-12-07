@@ -177,6 +177,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货结算服务可以用 JavaMoney 金额对象保留币种，并按单据规则在 Moneta 中先汇总再舍入。运行 [JavaMoney 发货费用](../../labs/javamoney-shipment-invoice-rounding/README.md)，核对不同舍入顺序、美元和日元的小数位，以及混币直接相加的异常。 [JSR 354](https://jcp.org/en/jsr/detail?id=354)
 
+## JDK BigDecimal
+
+付款回调先按合同规范为精确分币，再按事件 ID 核对订单和金额。运行 [JDK BigDecimal 回调重投](../../labs/jdk-decimal-callback-replay/README.md)，区别金额写法不同、真实变化和输入精度错误。
+
 ## shopspring/decimal
 
 结算系统需要把整单优惠分摊到商品行时，可用 Go `shopspring/decimal` 读取十进制金额，用 `QuoRem` 保留分币与余数。按余数和固定行 ID 补齐尾差，让对账和按行退款读同一份分摊结果。运行 [Go 整单优惠分摊](../../labs/go-decimal-invoice-discount/README.md)，核对各行合计、相同余数和异常金额。[Decimal.QuoRem API](https://pkg.go.dev/github.com/shopspring/decimal#Decimal.QuoRem)

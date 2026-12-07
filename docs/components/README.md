@@ -211,6 +211,7 @@
 | [NumPy](data-pipelines.md#numpy) | 数组计算、整数类型和边界验证。**本机实测** · [防止盘点金额乘积回绕](../../labs/numpy-inventory-cent-overflow/README.md)。 |
 | [JavaMoney / Moneta](data-pipelines.md#javamoney-与-moneta) | Java 币种金额、精确累加及舍入。**本机实测** · [在发货单据层汇总和舍入费用](../../labs/javamoney-shipment-invoice-rounding/README.md)。 |
 | [shopspring/decimal](data-pipelines.md#shopspringdecimal) | Go 十进制定点数、商与余数和金额舍入。**本机实测** · [整单优惠精确分摊到商品行](../../labs/go-decimal-invoice-discount/README.md)。 |
+| [JDK BigDecimal](data-pipelines.md#jdk-bigdecimal) | 定点精度、金额同值比较。**本机实测** · [核对付款回调重投与冲突](../../labs/jdk-decimal-callback-replay/README.md)。 |
 | [JDK BigInteger](data-pipelines.md#jdk-biginteger) | 无溢出整数运算和分币退款。**本机实测** · [商品行部分退款守住总额](../../labs/jdk-biginteger-partial-refund/README.md)。 |
 | [JDK DateTimeFormatter](data-pipelines.md#jdk-datetimeformatter) | 业务日期严格解析和日历年格式。**本机实测** · [验证闰日和年末文件名](../../labs/jdk-strict-settlement-date/README.md)。 |
 | [Apache Commons CSV](data-pipelines.md#apache-commons-csv) | CSV 表头、转义与记录解析。**本机实测** · [搭配 Commons IO 读取带 BOM 的发货费用文件](../../labs/commons-csv-shipment-import/README.md)。 |
