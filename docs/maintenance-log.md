@@ -2401,3 +2401,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Python 3.12.16、Psycopg 3.3.2，核对 Maven 发行包校验值后实跑 PostgreSQL 17.8。执行 `timeout -k 12s 120s sh labs/postgres-stock-lock-timeout/verify.sh`、脚本语法及差异检查。起始 10；持锁连接扣 3 未提交。第二连接得到 55P03，下一语句得到 25P02，回滚后预写流水为 0；独立语句超时 57014。第一连接提交后库存 7，第二连接新事务提交后为 5 且一条流水，第三连接分别核对。中途曾修正启动脚本 Path.open 不支持 opener，修正后两次联调通过。未测 JDBC 连接池、死锁或线上库存。
 
 **清理**　第一失败及后续通过轮的发行 JAR、解包、驱动临时目录和日志均清理；成功轮的 PostgreSQL 服务、数据目录、一次性口令文件和临时父目录已清理。无容器、镜像或共享依赖缓存改动。 [运行教程](../labs/postgres-stock-lock-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0172c3c78e6c2e97a0671a3449d76aa367d59657)
+
+## 2026-12-07 · PyArrow Hive 目录中的仓库编码
+
+**选题理由**　同步 main，检查既有 PyArrow 对账文件类型、DuckDB 按名合并和 Delta Lake。补仓库编码来自目录时的类型推断与缺分区键，而非重复 CSV 内容字段的精度实验。参考 [HivePartitioning](https://arrow.apache.org/docs/python/generated/pyarrow.dataset.HivePartitioning.html)、[partitioning](https://arrow.apache.org/docs/python/generated/pyarrow.dataset.partitioning.html) 与 [dataset](https://arrow.apache.org/docs/python/generated/pyarrow.dataset.dataset.html)。
+
+**实测**　Debian 13 x86_64、Python 3.12.16、真实 PyArrow 26.0.1。执行 `timeout -k 10s 90s sh labs/arrow-hive-warehouse-key/verify.sh`，三份实际 Parquet。自动推断 int32 后数字 42 汇总 3790 分，显式字符串后 000042 为 1190 分、42 为 2600 分。缺仓库的旧文件保留 NULL、金额 500 分。首次断言发现缺键目录仍可出现在分区候选列表，修正区分候选与扫描结果后两次通过。未使用对象存储、生产报表或压测。
+
+**清理**　失败和通过轮均删除临时 wheel 安装目录、三个生成文件和父目录；使用 --no-cache-dir，不改共享依赖，无 JAR、容器或镜像。 [运行教程](../labs/arrow-hive-warehouse-key/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e89bdbe3a8e5f2edda7a233f32a8d377cef34044)
