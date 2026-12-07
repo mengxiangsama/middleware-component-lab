@@ -2585,3 +2585,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Redis 8 的字段 TTL 用法，但字段存在不代表同一次预留；补 Redis 7.4 的业务身份回归。[官方 7.4.2](https://github.com/redis/redis/releases/tag/7.4.2) · [HPEXPIRETIME](https://redis.io/docs/latest/commands/hpexpiretime/) · [HPEXPIREAT](https://redis.io/docs/latest/commands/hpexpireat/)。
 - 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、Redis 7.4.2 官方源码归档 SHA-256 核对，GCC 14。运行 `python3 -B -u labs/redis-cart-hold-identity/verify.py --server /absolute/path/to/redis-server --cli /absolute/path/to/redis-cli`，最终版 3 次通过。R1 过期不重建；只校验存在误覆盖 R2 且 TTL 看起来不变；身份校验拒绝两次旧写、新写 1→2 且绝对毫秒期限相同，读回常驻条目不变。异常值和缺 HPEXPIREAT 的本地实验账户均拒绝且不写。不验库存库、支付、故障切换。
 - 清理：PID 核对的环回实例已停，临时配置/日志、源包、编译树、二进制及专用目录清完；无 Docker、镜像/JAR、共享缓存修改。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6a2f5f173dbf4b578c2c05631662b7d2bceb9698) · [运行教程](../labs/redis-cart-hold-identity/README.md)。
+
+## 2026-12-07 · Go Scanner 长行与发货报表完整性
+
+- 选题：已有 Go CSV 行复用，不涉及逐行发货数据中长行让读取循环提前停止。[Scanner.Buffer](https://pkg.go.dev/bufio#Scanner.Buffer) · [Scanner.Err](https://pkg.go.dev/bufio#Scanner.Err) · [Go 1.26.2 源码](https://github.com/golang/go/blob/go1.26.2/src/bufio/scan.go)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Go 1.26.2 官方发行包 SHA-256 校验。用隔离缓存执行 `GO111MODULE=off go test -count=3 -v`。默认读取到 1 行/2 件后报 token too long；查 Err 及 64 KiB 上限拒绝整批；128 KiB 边界下 3 行/14 件，前导零不变。超过上限、坏 JSON、零件数仍整体拒绝。只验真实 Go 标准库和本地 NDJSON，不测试线上接口或并发上传。
+- 清理：逐行文件及测试目录自动清除，官方工具包、解包、编译缓存和临时工作路径已精准删除；无 JAR、镜像或共享依赖修改。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a64dad5fd389b3828ed29a178c571076e9ec5f1b) · [运行教程](../labs/go-scanner-shipment-report/README.md)。
