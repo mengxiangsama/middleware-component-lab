@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/redis-stream-lag.XXXXXXXX")"
+trap 'rm -rf -- "$tmp"' EXIT
+version=7.4.2
+hash=4ddebbf09061cbb589011786febdb34f29767dd7f89dbe712d2b68e808af6a1f
+archive="$tmp/redis-$version.tar.gz"
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+  --connect-timeout 15 --max-time 120 "https://download.redis.io/releases/redis-$version.tar.gz" -o "$archive"
+printf '%s  %s\n' "$hash" "$archive" | sha256sum --check --status
+tar -xzf "$archive" -C "$tmp"
+source_dir="$tmp/redis-$version"
+if ! make -C "$source_dir" -j "${JOBS:-4}" MALLOC=libc REDIS_CFLAGS= REDIS_LDFLAGS= \
+    OPTIMIZATION=-O2 redis-server redis-cli >"$tmp/build.log" 2>&1; then
+  tail -n 50 "$tmp/build.log" >&2
+  exit 1
+fi
+python3 "$here/verify.py" "$source_dir/src/redis-server" "$source_dir/src/redis-cli" "$tmp" "$version"

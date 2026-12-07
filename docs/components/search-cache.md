@@ -764,6 +764,10 @@ docker stop "$redis_history_lab"
 
 Redis 8.2 及以上可显式选择 `ACKED`，等待已有消费组全部确认；`KEEPREF` 仍可能只留没有正文的待确认引用，`DELREF` 会一起清掉正文与引用。运行 [Redis Streams 多组确认裁剪](../../labs/redis-stream-trim-acks/README.md)，用真实 Redis 8.4.9 核对两个组进度不同时的删除条数、待确认列表和重读正文。
 
+### 区分未投递与待确认
+
+订单通知按组观察 lag 与 pending，NULL 保留为未知，并核对建组起点。运行 [Redis Streams 组积压](../../labs/redis-stream-group-lag/README.md)，用 Redis 7.4.2 核对投递、确认和尾部建组的不同结果。
+
 ### 发布订阅与缓存失效通知
 
 需要验证多台应用收到改价通知后的本地缓存行为时，运行 [Redis Pub/Sub + Caffeine 联调](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)。两个订阅者各清除同一个商品键，并合并各自的并发回源。
