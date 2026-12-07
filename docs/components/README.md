@@ -70,6 +70,7 @@
 | [MCP Java SDK](network-programming.md#mcp-java-sdk) | 工具发现、参数及结果结构、HTTP 传输。**联调实测** · [搭配 Tomcat 提供只读仓库查询](../../labs/mcp-java-warehouse-stock/README.md)。 |
 | [gRPC](network-programming.md#grpc) | 服务间调用、状态码、截止时间、取消与健康检查。**联调实测** · [订单查询的两跳超时](../../labs/grpc-deadline/README.md) · [标准 Health 服务的就绪与存活](../../labs/grpc-health-probe/README.md) · [短暂不可用时等待后端恢复](../../labs/grpc-wait-for-ready/README.md) · [按客户端配额接收发货消息流](../../labs/grpc-shipment-stream-flow/README.md) · [搭配 grpcurl 检查本地反射和方法调用](../../labs/grpc-shipment-reflection/README.md)。 |
 | [Protocol Buffers](network-programming.md#protocol-buffers) | 消息结构定义、序列化及代码生成。**联调实测** · [生成订单与库存的 RPC 接口](../../labs/grpc-deadline/README.md)。 |
+| [Protocol Buffers FieldMask](network-programming.md#protocol-buffers-fieldmask) | 指定局部更新字段和重复字段策略。**本机实测** · [显式置零和替换仓库列表](../../labs/protobuf-stock-field-mask/README.md)。 |
 | [Buf CLI](network-programming.md#buf-cli) | 检查 Protobuf 规范、编译和协议变更。**实测** · [核对订单事件的字段类型与重命名](../../labs/buf-protobuf-breaking/README.md)。 |
 | [OpenAPI Generator](network-programming.md#openapi-generator) | 使用 OpenAPI 契约构建类型化客户端。**联调实测** · [Maven 生成 Java 运单查询 Client](../../labs/openapi-generator-shipment-client/README.md)。 |
 | [TypeSpec](network-programming.md#typespec) | 声明式 HTTP 接口类型与 OpenAPI 生成。**实测** · [检查物流查询接口契约](../../labs/typespec-shipment-openapi/README.md)。 |

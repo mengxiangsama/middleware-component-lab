@@ -109,6 +109,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 **未知字段与中转**：运行 [Java Protobuf 二进制与 JSON](../../labs/protobuf-json-forwarding/README.md)，区分线级保留、ProtoJSON 拒绝和选择忽略后的信息损失。
 
+## Protocol Buffers FieldMask
+
+局部更新时，用字段掩码表示允许修改的字段，[库存 FieldMask 例程](../../labs/protobuf-stock-field-mask/README.md)验证正文未编码的零、空列表的替换和白名单拒绝。
+
 ## Buf CLI
 
 发布前可用 Buf 比较当前 `.proto` 和已发布版本。`buf breaking` 的 `FILE` 类别覆盖更严格的生成代码兼容性，`WIRE` 检查二进制编码兼容性。运行 [Buf CLI + Protocol Buffers](../../labs/buf-protobuf-breaking/README.md)，验证新增可选字段、复用已发布标签并更改类型，以及同标签重命名的不同结果。[规则类别](https://buf.build/docs/breaking/rules/)

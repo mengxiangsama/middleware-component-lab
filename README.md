@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 库存 PATCH 怎么显式置零并整体替换仓库列表 | [Protobuf FieldMask 部分更新](labs/protobuf-stock-field-mask/README.md)，核对默认零、字段范围、列表行为。 |
 | 库存 JSON 写了小数或字符串，为什么 Java 没报错 | [Jackson 3 整数件数校验](labs/jackson-stock-quantity-coercion/README.md)，核对坏快照和真实售罄。 |
 | 商品替换成短时新报价，旧缓存时限会不会继续生效 | [Caffeine 单条报价时限](labs/caffeine-quote-validity/README.md)，核对创建、更新和普通读取。 |
 | 状态数组展开以后，重试率为什么少了未上报的发货单 | [ClickHouse 保持运单粒度](labs/clickhouse-shipment-array-grain/README.md)，核对普通/左展开与原行统计。 |
