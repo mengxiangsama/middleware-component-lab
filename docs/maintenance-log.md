@@ -3006,3 +3006,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：组件手册已有 Node MDC 类用途与 Python 日志输出，本轮补 Python 同步 SDK 切换线程时的关联信息，不改运单及件数的显式传参。参考 asyncio、contextvars 与 CPython 测试。
 - 云端 Debian 13 x86_64／CPython 3.12.16；`python3 -B labs/python-carrier-thread-trace/verify.py`。两真实线程由 barrier 确认重叠；普通 executor 追踪为 None/None，to_thread 分别是 east-42、west-57，2 行 7 件，线程内临时设置未改变父任务，外层仍 None。推迟执行的协程看到 execution 而非 creation。无真实承运商 SDK、日志服务、取消或进程池。
 - 清理：`asyncio.run` 收尾线程池；仅内存运行，`-B` 不产生 Python 字节码；不下载依赖、不生成 JAR、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81927329ba4aad4113ef8363391e50f598c37622)
+
+## 2026-12-08：Pydantic 运单部分更新与显式清除
+
+- 选题：已有入站别名迁移，部分更新另需区分字段没传、显式关闭、显式清空；参考 Pydantic 字段输出规则和上游测试。
+- 云端 Debian 13 x86_64／CPython 3.12.16／Pydantic 2.13.4；`python3 -B labs/pydantic-shipment-field-patch/verify.py`。空请求保留自提和备注；显式 false 改布尔而不动备注；显式 null 清备注而不碰自提；同传两个只改这两项。普通 dump 会套默认值，对照 exclude_defaults/none 分别吞掉关闭/清空。拒绝四份坏值/不可改字段，运单 000042 仍 7 件。仅内存数据，无真实接口及事务。
+- 清理：使用既有 Python 依赖，不生成字节码，不下载新包、JAR、镜像或访问容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/682923a30f65fc51f906ed51436866152f0d5ce0)
