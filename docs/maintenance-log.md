@@ -2782,3 +2782,14 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16，两次 `python3 -B labs/python-counter-inventory-balance/verify.py`。
 - 实测：期望和实扫均 12，却有 -3/+3/-2/+2 四组差异；减号只列正数，subtract 保留两侧各 5，零差不列，反序不变。只验合成聚合，不涉及业务事件去重或库存调整。
 - 清理：内存计数随测试退出，无临时文件、JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b483fd2ec8e444a615165b111b6fbd9d17dd51e0)。
+
+## 2026-12-07 · 本段候选 MySQL CHECK 暂不发布
+
+- 官方 MySQL 8.0.46 Debian amd64 包及本轮 libaio 解包后真实初始化成功，但启动需要 Unix socket；云测试权限返回 `Operation not permitted`，TCP 回环配置的实例也在 Unix socket 阶段退出。未执行约束 SQL，不以 PostgreSQL 结果替代。未写教程代码；已确认关闭并删除临时数据库、依赖和软件包，无镜像。
+
+## 2026-12-07 · Python ElementTree 发货批次释放节点
+
+- 选题：已有 StAX 读取内容与多片文本，本例核对流式内存引用和批次完整性。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16，两次 `python3 -B labs/python-elementtree-shipment-detach/verify.py`。
+- 实测：5000 单、10001 件，首尾 000001/005000。不移除时根仍有 5000 空引用，移除后根有 0。截断文件报错且不替换原汇总。仅可信合成直接子节点，未测进程内存峰值或生产。
+- 清理：完整和截断测试文件随独立目录删除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a8856610d9ce37c682c8725ee5094864c7b2defe)。
