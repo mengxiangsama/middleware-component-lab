@@ -2549,3 +2549,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有连接池等待，缺 Go HTTP/1.1 正文关闭和复用对照。[Go Client.Do](https://pkg.go.dev/net/http#Client.Do) · [httptrace](https://pkg.go.dev/net/http/httptrace#GotConnInfo) · [例程](../labs/go-http-inventory-connection-reuse/README.md) · [提交 409eec6c9e1244c89f9fdc8816a7877138085705](https://github.com/mengxiangsama/middleware-component-lab/commit/409eec6c9e1244c89f9fdc8816a7877138085705)。
 - 实测：托管 Debian 13 x86_64、Go 1.26.2 官方工具链 SHA-256 核对，`go test -count=5 -v ./verify_test.go`，实际回环 HTTP/1.1/64 KiB。只读头并关闭组两条 TCP 连接，有界 GET 读完后关闭和 HEAD 组各一条；总计 6 请求/4 连接，逐组核对复用和状态头。未测试 HTTP/2、代理、生产负载或实际库存数。
 - 清理：关闭本轮连接和源站，移除本轮 Go 工具包、私有编译缓存和临时目录；无 JAR、镜像、共享缓存。
+
+## 2026-12-07｜Node.js：异步 CPU 工作与文件读取使用同一线程池
+
+- 选题：已有 Worker 字节移交，却未区分异步文件任务和事件循环的资源占用。[Node UV_THREADPOOL_SIZE](https://nodejs.org/api/cli.html#uv_threadpool_sizesize) · [Worker Threads](https://nodejs.org/api/worker_threads.html) · [例程](../labs/node-inventory-libuv-contention/README.md) · [提交 a579abef0ff86333a93a88aea434fa9c6160178b](https://github.com/mengxiangsama/middleware-component-lab/commit/a579abef0ff86333a93a88aea434fa9c6160178b)。
+- 实测：托管 Debian 13 x86_64、Node.js v24.22.3，`UV_THREADPOOL_SIZE=1 node labs/node-inventory-libuv-contention/verify.mjs` 三次重复。受控合成 CPU 工作先占唯一线程，事件循环先响应、然后 CPU、之后读文件；相同计算在专用 Worker 同步执行时，文件先读到并匹配原内容，计算结果不变。未测试生产默认并发、性能、真实密码或业务库。
+- 清理：各次 Worker、临时目录与库存测试文件退出并删除；无 npm 依赖、JAR、镜像或共享缓存。
