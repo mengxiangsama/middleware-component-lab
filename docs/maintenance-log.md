@@ -3250,3 +3250,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：与已有的失败产物、分组目标不同，本例覆盖批任务同用输出目录时的无关 mtime 变化。
 - Debian 13 x86_64 / GNU Make 4.4.1 / CPython 3.12.16，运行 `python3 -B labs/gnu-make-warehouse-stage-order/verify.py`。两个目标首次建目录和生成，内容 8 件；随后新旁文件使普通依赖多执行 1 次，顺序依赖 0 次；只在真实 CSV 更新后两个各重跑 1 次，读回 0 件。用 make -q 和调用记录交叉校验。未验证并发发布或远端文件系统。
 - 临时 CSV、目录和记录自动清理，无 JAR、容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b10bd571af47101d5aa8fe75b221a80067a6a6a9)
+
+## 2026-12-08：etcd 切换路由按完整修订提交
+
+- 选题：前有 Watch 压缩重建与 ModRevision 防旧写，补同一修订含多个事件时的客户端断点风险。
+- Debian 13 x86_64 / etcd 3.6.8 官方 Linux 包 SHA-256 cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693 / CPython 3.12.16 / SQLite 3.53.1；`ETCD_BIN=... python3 -B labs/etcd-route-watch-revision-group/verify.py`。真实 Watch 一次返回 4/4/5。过早使用 4+1 只能取后续标记；在断点 3 恢复得完整两条。故意中断半组后读回东开西关、断点 3，完整应用后东关西开、断点 4。无集群故障、分片或真实接单测试。
+- 真实单节点、数据目录、SQLite 和日志随验证清理；本段隔离发行包仅留至独立重跑，无 JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1067377c06d01eb3030e0ef325f84723825e04b6)
