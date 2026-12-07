@@ -137,6 +137,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 写文件或向下游发送变慢时，按写侧背压信号推进读取，避免在内存排队整份报表。[发货导出背压](../../labs/node-stream-export-backpressure/README.md)对照写入暂停前后的内部队列和失败传播。
 
+## Node.js TextDecoderStream
+
+按原始字节接收发货清单，在 JSON 分行前用 TextDecoderStream 缓冲跨块字符，启用 fatal 并等待流结束。运行 [Node.js 运单 UTF-8 解码流](../../labs/node-shipment-utf8-stream/README.md)，核对分块中文、截断拒绝及原批次保留。
+
 ## Node.js HTTP/2
 
 服务下线时发送 GOAWAY，让旧流继续读取，并将新流交给新会话。[库存响应排空](../../labs/node-http2-warehouse-goaway/README.md)实际对照新会话先完成和旧响应完整收尾。
