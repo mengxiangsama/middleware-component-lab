@@ -1345,6 +1345,11 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 - **按版本对账**。运行 [ClickHouse + chDB 发货金额](../../labs/clickhouse-versioned-shipments/README.md)，重放同一更正并迟到旧版本，在后台合并前后对照 `FINAL`、明细行数和金额。
 - **商品下架和重新上架**。运行 [ClickHouse 商品版本与下架](../../labs/clickhouse-catalog-delisting-order/README.md)，核对先选最大版本再过滤，以及 PREWHERE 错误复活迟到旧版。
+
+### 保留价格窗口边界之外的前值
+
+报表若计算和上一笔的差值，应补入开始前的最新价后再用窗口函数，外层只展示区间内的记录。运行 [ClickHouse 四位小数价差](../../labs/clickhouse-price-window-predecessor/README.md)，核对第一笔、同毫秒排序和真实零变化。
+
 - **按历史报价计算发货成本**。先用供应商和货品匹配，再用 `ASOF LEFT JOIN` 取不晚于发货时间的最近一条生效成本。运行 [ClickHouse ASOF JOIN 发货成本](../../labs/clickhouse-asof-shipment-cost/README.md)，核对历史价、未来价排除、缺少成本和真实零价。[ClickHouse ASOF JOIN](https://clickhouse.com/docs/reference/statements/select/join#asof-join-usage)
 - **增量汇总**。物化视图对新写入批次计算聚合状态，目标表用 `AggregatingMergeTree` 保存。查询用 `...Merge` 函数合并同组的状态。[ClickHouse + chDB 支付实验](../../labs/clickhouse-payment-rollup/README.md)验证旧数据回填、跨批次去重和按北京时间分日。
 

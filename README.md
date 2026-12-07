@@ -189,6 +189,7 @@
 | 怎样把周边送货点按网格归组并选出合单候选 | [H3 网格 + Python](labs/h3-shipment-neighborhood/README.md)，按教程运行验证脚本，核对分桶、邻格和球面距离。 |
 | 发货报表怎样按发货时已生效的报价计算货品成本 | [ClickHouse ASOF JOIN + chDB](labs/clickhouse-asof-shipment-cost/README.md)，按教程执行验证脚本，核对历史价格、未匹配记录及零成本。 |
 | 运费更正和重复回调以后怎样只算最新金额 | [ClickHouse ReplacingMergeTree + chDB](labs/clickhouse-versioned-shipments/README.md)，安装教程中的 chDB 后运行 `python labs/clickhouse-versioned-shipments/verify.py` 对照明细与最新金额。 |
+| 球星卡四位小数价格的第一笔变化怎样算 | [ClickHouse 价格窗口前值](labs/clickhouse-price-window-predecessor/README.md)，保留区间起点前最新价并处理同毫秒顺序。 |
 | 商品下架后为什么不能提前按在售过滤 | [ClickHouse 商品版本与下架](labs/clickhouse-catalog-delisting-order/README.md)，对照先选最新与提前过滤复活旧价。 |
 | 商品详情怎样找同门店同仓的在售相似商品 | [PostgreSQL + pgvector](labs/pgvector-product-search/README.md)，运行 `sh labs/pgvector-product-search/verify.sh` 核对筛选范围、余弦距离和排序。 |
 | 支付看板怎样增量汇总并跨批去重 | [ClickHouse + chDB](labs/clickhouse-payment-rollup/README.md)，用 Python 核对北京时间分日、回填和买家去重。 |
