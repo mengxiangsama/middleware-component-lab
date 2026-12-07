@@ -1393,6 +1393,10 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 增量字段只在键出现时更新。[发货 PATCH](../../labs/duckdb-shipment-patch-presence/README.md)对照缺键、显式清空与替换，不把不同来源的增量协议归为同一种。
 
+### 按业务列名导入对账记录
+
+`INSERT BY NAME` 对照列名而不是位置，仍要校验必填列与金额/件数单位。[实测：调整列顺序的运单暂存表](../../labs/duckdb-shipment-insert-names/README.md)。
+
 ## RapidFuzz
 
 文本相似度适合整理候选，不能替代目录身份。运行 [RapidFuzz 球星卡候选](../../labs/rapidfuzz-card-catalog-gate/README.md)，核对三个满分命中、精确版本和评级先决条件，以及未确认不挂成交价。
