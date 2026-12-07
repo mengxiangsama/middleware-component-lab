@@ -2821,3 +2821,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、Memcached 1.6.38（Debian 包 SHA-256 `bbf47b5f9cf76f14b3ced095fb37f5efff7df9d68caf1c68cbe1e0524cbd1606`，仅临时解包）。`MEMCACHED_BIN=/path/to/memcached python3 -B labs/memcached-stock-meta-recache/verify.py` 三次通过。
 - 实测：真实两连接 W/Z 共享零字节占位和 CAS，胜者存 7。迟到旧 CAS 写 2 返回 EX，仍为 7；实际售罄为一字节 0、不含 W/Z。未验查库、占位过期/驱逐、多节点或真实扣库存。
 - 清理：客户端、子服务和回环端口关闭，包和临时解包删除，不装系统包、无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/959eebbbd040b802efac32177c3ed2b15e9d8a9e)。
+
+## 2026-12-07：商家月结日遇到短月后恢复原约定
+
+- 选题：已有 Java 严格日期解析与延时队列场景，尚未覆盖每月业务规则被上次截断日期改写。参考 Oracle JDK 21 API 与 OpenJDK 源码。
+- 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，运行 `java labs/jdk-monthly-settlement-anchor/SettlementSchedule.java`。上期串加把 2026 年 3 月改成 28 日；保留配置的 31 日时四期为 31/28/31/30。另核对闰年 29 日、四月固定 29 日、跨年、拒绝 32。仅日期夹取与规则边界，未接调度器、真实结算或数据库。
+- 清理：基线无 JAR/Docker；独立 JVM 临时目录退出即删除，无类文件/JAR、镜像或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2ff6fda2c071db087391b480bce6b8f0e64aa1ca)。
