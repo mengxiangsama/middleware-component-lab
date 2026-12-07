@@ -64,7 +64,7 @@
 | [Node.js TextDecoderStream](network-programming.md#nodejs-textdecoderstream) | 把分块字节流严格解码为文本。**本机实测** · [导入 UTF-8 运单清单](../../labs/node-shipment-utf8-stream/README.md)。 |
 | [Node.js HTTP/2](network-programming.md#nodejs-http2) | GOAWAY、在途流与会话切换。**联调实测** · [滚动发布保留旧库存响应](../../labs/node-http2-warehouse-goaway/README.md)。 |
 | [RxJava](network-programming.md#rxjava) | Java 响应式流、按需请求和背压策略。**本机实测** · [慢订阅者只接收最新待显示的导出进度](../../labs/rxjava-latest-export-progress/README.md)。 |
-| [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md)。 |
+| [Project Reactor](network-programming.md#project-reactor) | 响应式流组合、并发订阅与输出顺序。**本机实测** · [并行查询后按仓库顺序返回报价](../../labs/reactor-warehouse-quote-order/README.md) · [同一工作线程隔离两个报价上下文](../../labs/reactor-carrier-request-context/README.md)。 |
 | [Eclipse Jetty](network-programming.md#eclipse-jetty) | Java HTTP 服务器、Servlet 及 multipart 上传。**联调实测** · [接收发货 CSV 和仓区并限制大小](../../labs/jetty-shipment-multipart/README.md)。 |
 | [Armeria](network-programming.md#armeria) | Java 异步 HTTP 和 gRPC 服务，支持同端口监听。**联调实测** · [HTTP 运维状态与 gRPC 运单查询](../../labs/armeria-http-grpc-shipment/README.md)。 |
 | [MCP Java SDK](network-programming.md#mcp-java-sdk) | 工具发现、参数及结果结构、HTTP 传输。**联调实测** · [搭配 Tomcat 提供只读仓库查询](../../labs/mcp-java-warehouse-stock/README.md)。 |

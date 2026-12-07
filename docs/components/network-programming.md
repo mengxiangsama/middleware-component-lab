@@ -172,6 +172,8 @@ Linux 追加模式忽略定位；补写固定字段用非追加句柄和字节�
 
 ## Project Reactor
 
+跨调度器记录报价编号，用 [Reactor 请求上下文](../../labs/reactor-carrier-request-context/README.md)核对订阅隔离和 contextWrite 的方向。
+
 仓库报价需要并发查询又要按输入顺序输出时，可用 `flatMapSequential` 限制提前订阅的数量、暂存后返回顺序不同的结果。运行 [Project Reactor 报价顺序](../../labs/reactor-warehouse-quote-order/README.md)，对照 `flatMap` 与 `flatMapSequential` 实际订阅及输出的顺序。[Project Reactor Flux](https://projectreactor.io/docs/core/release/api/reactor/core/publisher/Flux.html)
 
 ## 区分单次读取与整份报表预算
