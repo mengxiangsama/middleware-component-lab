@@ -2877,3 +2877,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux amd64，校验 Maven Central 上游嵌入包 17.8.0，回环 PostgreSQL 17.8、Python 3.12.16、psycopg 3.3.2，`sh labs/postgres-stock-batch-revision-merge/verify.sh`。直接插入报 21000，独立读连接确认东仓仍 11/1 件而西仓没写入；先选高版本后东仓 13/7 件、西仓 8/5 件。重复重投和迟到旧版均影响 0；批内或已落库同版本数量冲突拒绝整批，已提交行保持。实际数据库单写者合成数据，不外推到并发生产或 MySQL。
 - 清理：仅本轮 PostgreSQL 子进程、回环实例、数据和日志，下载 JAR、解包及隔离 pip 目录全部清理；无容器镜像、仓库产物或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ad06ceba11b87acc9dd946a873bb3bffa5454dca)。
+
+## 2026-12-07：清理报表工作区先量实际分配，别重复算硬链接
+
+- 选题：任务有清理构建及报表产物的需求，已有排序/退出码案例，尚未区分看见的文件长度、分配块及多个路径。参考 GNU du/cp 官方手册与 coreutils 9.7 文档源。
+- 实测：OpenAI 云电脑 Linux、GNU coreutils 9.7，`sh labs/gnu-du-report-staging-bytes/verify.sh`。两个内容完全相同的 8,388,608 字节报表，稀疏和写实分别分配 4,096 / 8,388,608；同一文件的两个硬链接默认合计 8,388,608，显式计重变 16,777,216，解除一个后另一条仍占 8,388,608；限定当前测试文件系统，不作配额、账单、打开句柄或其他 FS 保证。
+- 清理：稀疏和写实报表与自有硬链接均随测试临时目录删除；没有全局清理、JAR、容器、镜像或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/39edde9575996b9bdc07b5e038e58848006504c3)。
