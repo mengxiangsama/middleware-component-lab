@@ -201,6 +201,7 @@
 | [Apache Cassandra](database-connectivity.md#apache-cassandra) | 按分区查询、复制一致性与条件写入。**联调实测** · [两人同时预占最后一件库存](../../labs/cassandra-single-unit-lwt/README.md)。 |
 | [Psycopg 3](database-connectivity.md#psycopg-3) | Python PostgreSQL 客户端、Pipeline 批次及同步边界。**联调实测** · [发货写入失败按组回滚并恢复](../../labs/psycopg-pipeline-shipment-batches/README.md)。 |
 | [PostgreSQL](database-connectivity.md#postgresql) | 事务通知、独立监听连接与待办补扫。**联调实测** · [搭配 JDBC 唤醒发货工作者](../../labs/postgres-listen-notify/README.md) · [在数据库按商家限制订单读写](../../labs/postgresql-rls-store-orders/README.md)。 |
+| [PostgreSQL Serializable](database-connectivity.md#保护至少一座接单月台) | 跨行约束、序列化失败和完整重试。**联调实测** · [不能关最后一个月台](../../labs/postgres-last-dock-serializable/README.md)。 |
 | [PostgreSQL 发货任务租约](database-connectivity.md#领取任务后拒绝旧代完成回执) | 跳过占用、原子领取、回执代数。**联调实测** · [发货任务补领与拒绝旧回执](../../labs/postgres-shipment-lease-claim/README.md)。 |
 | [PostgreSQL 行锁超时](database-connectivity.md#扣库存等锁超时后回滚整笔) | 语句预算、SQLSTATE、事务和业务重试。**联调实测** · [库存及流水核对](../../labs/postgres-stock-lock-timeout/README.md)。 |
 | [PostgreSQL 并发唯一索引](database-connectivity.md#复核并发建立的运单唯一索引) | 识别失败后的无效索引及验证重建。**联调实测** · [商家内运单唯一](../../labs/postgres-concurrent-shipment-index/README.md)。 |

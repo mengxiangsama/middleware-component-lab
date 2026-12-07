@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 两个班组同时停运，为什么会把最后一座接单月台也关掉 | [PostgreSQL Serializable 约束](labs/postgres-last-dock-serializable/README.md)，验证读写偏斜和整事务重试。 |
 | 商品搜索显示 1001 条，为什么这可能只是下限 | [Lucene 命中数关系](labs/lucene-match-count-threshold/README.md)，区分近似下限和同快照精确计数。 |
 | 异步对账队列空了，为什么还不能发布批次 | [asyncio Queue 完成与成功](labs/asyncio-shipment-queue-ack/README.md)，区分待处理计数与拒绝名单。 |
 | 第一条没运费，为什么整个批次的 Parquet 都没这一列 | [PyArrow 固定对账列](labs/arrow-parquet-late-fee/README.md)，核对首行推断、未知值和坏批次。 |

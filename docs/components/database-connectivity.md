@@ -212,6 +212,10 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+### 保护至少一座接单月台
+
+[Serializable 月台实验](../../labs/postgres-last-dock-serializable/README.md)对照两个事务更新不同行的偏斜；收到 40001 重新执行整个业务决策。
+
 ### 领取任务后拒绝旧代完成回执
 
 [PostgreSQL 发货租约](../../labs/postgres-shipment-lease-claim/README.md)使用多连接对照 SKIP LOCKED、事务回滚、到期重领与旧回执拒绝。
