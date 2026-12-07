@@ -102,6 +102,10 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+### 按检查点结果回收 WAL 空间
+
+长报表仍在读旧快照时，普通检查点可能没有完成全部帧。运行 [SQLite WAL 空间回收](../../labs/sqlite-wal-checkpoint-report/README.md)，核对 PASSIVE 三列、忙状态和退出读事务后的 TRUNCATE。
+
 ### 区分普通 ANY、严格 ANY 与文本身份
 
 业务 ID 在应用入口先验证文本，再绑定入库；不要把列亲和性当作接收类型校验。[实测：SQLite 文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。
