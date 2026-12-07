@@ -2994,3 +2994,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有时区教程偏归属日期和重复小时，发货承诺还需要区分隔日同钟点和实足 24 小时，避免把数据库会话时区当业务时区。参考 PostgreSQL 17 日期时间函数和上游测试。
 - 云端 Debian 13 x86_64，真实 PostgreSQL 17.8 / Python 3.12.16 / psycopg 3.3.2；`sh labs/postgres-shipment-sla-clock/verify.sh`，Zonky 包校验固定 SHA-256。样例 3 行：春季 82800 对 86400 秒，截止判断是/否；秋季 90000 对 86400 秒，判断否/是；普通日均 86400 秒，均到期。会话从 America/New_York 切到 UTC 后，显式时区两项判断都不变；隐式自然日两笔切换单不再等于约定时点。只测独立真实数据库和合成午间时间，未测业务规则落在歧义时点、真实服务或作业投递。
 - 清理：回环 PostgreSQL 已关闭，临时数据目录、认证文件、下载的发行包 JAR、解包二进制、私有 pip 和本次根目录删除；没有容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0b9f8e5d668619fa47542a502b48709f4b0759f)
+
+## 2026-12-08：Redis 订单回执的复制与 AOF 确认门槛
+
+- 选题：已有复制读副本、AOF 重启例程，补齐实际应用如何区分“副本能看见”和“主副确认 AOF 持久化”，以及计数不足不能当作未执行。核对 Redis 官方 WAIT/WAITAOF 与上游测试。
+- 云端 Debian 13 x86_64 / Python 3.12.16，Redis/redis-cli 7.4.12 官方固定源码经 SHA-256 验证编译。`sh labs/redis-receipt-aof-quorum/verify.sh`；同一应用连接 SET、WAIT、WAITAOF；副本无 AOF 时均读 rev-1，WAIT=1、WAITAOF=[1,0]，不达门槛；副本启 AOF 后从 rev-1 到 rev-2，双方可读，WAIT=1、WAITAOF=[1,1]。只测有界独立回环主副与 ACK，不测宕机重启、云服务、故障切换或绝对不丢数据。
+- 清理：两次副本和主进程均关闭并等待退出，临时源码、二进制、私有 RDB/AOF、日志和工作区删除；无 JAR、镜像、容器和共享依赖更改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8cbe05b1fab508291b39463576c677ad37e07c0e)
