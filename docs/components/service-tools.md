@@ -543,6 +543,10 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 **扩展验证**　[完整实验文档](../../labs/prometheus-rules/README.md)补充了短暂故障不触发、中途恢复后重新等待，以及健康实例和其他 job 的筛选对照。测试还查询 `ALERTS`，明确断言 `2m` pending、`3m` firing、`4m` 解除。运行 `sh labs/prometheus-rules/verify.sh` 可一次完成版本输出、规则检查和三组测试，CI 使用同一入口。
 
+## Python asyncio.TaskGroup
+
+同一业务批次统一等待和取消，失败后等待同组协程收尾。[实测：两个仓库导出影响旧报表吗](../../labs/python-taskgroup-warehouse-export/README.md)。
+
 ## JDK ThreadPoolExecutor
 
 订单导出使用独立、有界工作队列；在接口受理处用 `AbortPolicy` 明确处理满载和停机拒绝。运行 [JDK 有界订单导出](../../labs/jdk-bounded-order-export/README.md)，对照 `CallerRunsPolicy` 满载转移到提交线程，以及停机后不完成的 Future。[JDK 21 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html)
