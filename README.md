@@ -373,6 +373,7 @@
 | 上游 503 时怎样继续展示商品介绍，但不返回旧库存 | [NGINX 按路由使用旧缓存](labs/nginx-catalog-stale-stock/README.md)，核对错误、旧内容和恢复。 |
 | 商品介绍遇持续 503 时怎样限制返回旧版的时间 | [NGINX 缓存宽限](labs/nginx-catalog-stale-deadline/README.md)，对照持续 503 与连接中断的缓存表现。 |
 | 首选库存实例不就绪时怎样自动切到备用 | [Caddy + HTTP 就绪探针](labs/caddy-active-health/README.md)，准备 Python 3.10+ 和 Caddy 2.11.9 后运行 `python3 -B labs/caddy-active-health/verify.py --caddy /path/to/caddy`。 |
+| 离线证书验证通过但网关握手失败，怎样判定缺了中间证书 | [OpenSSL 中间证书](labs/openssl-label-gateway-chain/README.md)，离线验证和真实握手分开。 |
 | HTTPS 发货入口怎样区分证书选错、信任失败和将过期 | [OpenSSL SNI 与证书核对](labs/openssl-sni-hostname-expiry/README.md)，实跑本机双证书握手。 |
 | 本地 HTTP API 怎样通过 HTTPS 入口转发 | [Caddy + Python HTTP API](labs/caddy-tls-proxy/README.md)，运行 `python3 labs/caddy-tls-proxy/verify.py --caddy /absolute/path/to/caddy` 核对证书、转发和路径匹配。 |
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
