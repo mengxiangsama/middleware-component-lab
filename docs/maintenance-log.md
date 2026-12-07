@@ -2677,3 +2677,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、GNU coreutils 9.7、CPython 3.12.16；运行 `python3 -B labs/gnu-sort-shipment-merge-check/verify.py` 两次。
 - 实测：带旧无序西仓分片的真实 `sort -m` 退出 0，运单 000021 被拆为 2 与 7 件，映射只剩 7。相同比较规则逐个 `sort -c` 拦下失序，原文件字节保持；修复后合并并核对为 9/4/3 件、总数 16，保留运单前导零。用合成 TSV，未验证通用 CSV、事件完整性、海量文件或并发。
 - 清理：分仓输入、临时及发布用合成文件均随独立目录删除；未生成 JAR、未使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ac8cc2ae8f30bfaa99f4a3e63b46019ef9a14db9)。
+
+## 2026-12-07 · logrotate 发货日志轮转后重开
+
+- 选题：已有 Python 内部单写入轮转，未覆盖外部改名后程序仍写旧描述符、采集当前文件漏看后续记录的情形。两种机制不应同时轮转同一文件。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、logrotate 3.22.0（官方 Debian amd64 包及 libpopt0，均核对 Debian 页面 SHA-256，仅提取隔离运行）、CPython 3.12.16。执行 `LOGROTATE_BIN=/path/to/logrotate python3 -B labs/logrotate-shipment-file-reopen/verify.py` 三次通过。
+- 实测：真实 `logrotate -f -s` 对隔离配置轮转。create 加普通 FileHandler 时新 inode 无新行，归档含 000021/000042；换 WatchedFileHandler 后两文件各一条；copytruncate 保持原 inode，本例串行两次写均可见，未测复制与截断中的竞争、系统采集器或真实业务。
+- 清理：三个分支的日志、状态文件、配置和本轮 Debian 解包/下载删除；未执行系统配置、不装系统包、无 JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8f7a04f1e1ed3f7d6d100b63aae9903084e7cee2)。
