@@ -2525,3 +2525,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有购物车 Hash 数量用法，未核对对字段 TTL 的副作用。[Redis HSETEX](https://redis.io/docs/latest/commands/hsetex/) · [HEXPIRE](https://redis.io/docs/latest/commands/hexpire/) · [HPEXPIRETIME](https://redis.io/docs/latest/commands/hpexpiretime/)。[例程](../labs/redis-cart-field-expiry/README.md)，[提交 c5d7bc278718c04f32253dd953ee52e4cb18e441](https://github.com/mengxiangsama/middleware-component-lab/commit/c5d7bc278718c04f32253dd953ee52e4cb18e441)。
 - 实测：托管 Debian 13 x86_64，GCC 14、Python 3.12.16，Redis 8.4.9 官方源码/CLI，核对源码包 SHA-256。`JOBS=8 bash labs/redis-cart-field-expiry/verify.sh`；初测 Unix Socket 被云端拒绝，后续修正独立构建与 INFO 读取，最终真实本机 Redis 通过且写前核对 PID。HSET 后字段到期 -1，HSETEX FXX KEEPTTL 与 HINCRBY 保持原绝对毫秒值，两字段随时间移除而普通条目保留，过期后 FXX 返回 0。未测库存和集群逻辑。
 - 清理：失败与成功测试均停止本轮 Redis、删除本轮源码包、解包与编译物及临时工作区。无 JAR/镜像/共享缓存改动。
+
+## 2026-12-07｜OpenTelemetry：在同一工作线程保留各自的父链路
+
+- 选题：之前覆盖 HTTP 与批量 Span 链接，未覆盖 Java 本地线程池复用。[OpenTelemetry Java Context](https://opentelemetry.io/docs/languages/java/api/#context) · [正式实现](https://github.com/open-telemetry/opentelemetry-java/blob/v1.68.0/context/src/main/java/io/opentelemetry/context/Context.java) · [例程](../labs/otel-executor-shipment-context/README.md) · [提交 1ef356fe549e0225cfa4acacf8a25dcdf533336b](https://github.com/mengxiangsama/middleware-component-lab/commit/1ef356fe549e0225cfa4acacf8a25dcdf533336b)。
+- 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、OpenTelemetry Java 1.68.0，`sh labs/otel-executor-shipment-context/verify.sh`。最初漏引 SDK 类位置和 common JAR，并遇下载超时，补全依赖重跑通过。真实 SDK 导出 5 个 Span：原始执行器的任务新根 trace；包装后同一线程上从两个已退出 Scope 分别传播正确 Trace ID 和直接父 Span ID；第二笔异常后普通探针无有效残留上下文。未测试自动插桩、Collector 或网络传播。
+- 清理：执行器与 SDK 已关闭；各次临时 JAR 与依赖目录已删除；未更改系统/共享 Maven 缓存或镜像。
