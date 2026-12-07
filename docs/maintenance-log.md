@@ -3226,3 +3226,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 H2 对账数据与 Spring Batch 示例，缺关闭最后 JDBC 连接后同名内存库为何变空。核对官方 in-memory / SET DB_CLOSE_DELAY。
 - 实测：Debian 13 / JDK 21.0.13.1 / H2 2.5.252，`sh labs/h2-shipment-fixture-lifetime/verify.sh`。两个专用随机名内存库；重叠连接读到 2 件，默认最后关闭后 IFEXISTS 90146。设置 delay=-1 重连仍为 7，显式 SHUTDOWN 后再次 90146。不测试文件库、重启或真实连接池。
 - 清理：专用 H2 内存库释放，临时 JAR 与目录删除，无容器、镜像或共享依赖更改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ea86e1c0a54cdd4edc4d7982dbccdea714ab7b10)
+
+## 2026-12-08：Loki 新旧发货日志混写
+
+- 选题：已有 Fluent Bit 多行与 Loki 查询概要，缺 LogQL 指标拒绝错误管道且坏日志仍可查的真实对照。核对官方管道错误与 Loki 查询/推送 API。
+- 实测：Debian 13 / CPython 3.12.16 / 官方 Loki 3.7.10（c792f585，Linux amd64 压缩包 SHA-256 核对）。`python3 -B labs/loki-shipment-json-errors/verify.py` 接绝对二进制路径两次。合成混合日志经真实回环写入，未过滤指标 HTTP 400 JSONParserErr；先筛无错再聚合，东1西1；另跑日志查询仍见一条原始坏行。未连 Grafana、生产采集或其他 Loki。
+- 清理：本轮 Loki 进程退出，二进制、压缩包及校验清单、测试存储和日志目录均删除，无镜像、容器、JAR 或共享依赖操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ea87b8f6154f194b7b03dcbf448201257702ad4)
