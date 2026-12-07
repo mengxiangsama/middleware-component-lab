@@ -2898,3 +2898,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，CPython 3.12.16 / NumPy 2.3.5，`python3 -B labs/numpy-repeated-stock-index/verify.py`。合成库存接收 7 条、身份去重后 6 条，普通高级索引输出 [-1,3,-4]，逐事件 add.at 得到 [6,3,0] 合计 9；保留文本 SKU 000042/42 与仓库区别，同一身份不同载荷拒绝。仅内存归集，不测并发、持久化幂等或溢出。
 - 清理：测试数组随进程退出，无下载或临时文件；保留运行前 NumPy 依赖，无 JAR、容器、镜像或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9fa14ee3140a4639670aa894e0f5629b65d49003)。
+
+## 2026-12-07：一仓失败后等待其他协程收尾，不发布半批报表
+
+- 选题：调度和发布门禁已有进程/线程案例，未覆盖 asyncio 默认 gather 抛首错时兄弟协程仍在用暂存文件。参考 CPython TaskGroup、gather 文档与真实上游测试。
+- 实测：OpenAI 云电脑 Linux、CPython 3.12.16，`python3 -B labs/python-taskgroup-warehouse-export/verify.py`。通过事件同步，两仓 gather 案例报错时西仓仍写，显式等完；TaskGroup 异常返回前西仓已取消且清理，旧报告 1 不变；两仓完整才发布 7。仅标准库同进程协程及临时文件，不覆盖线程、子进程、外部提交或实际账目。
+- 清理：每个例程只清理自己的暂存文件，独立临时目录退出即删除；无 JAR、容器、镜像或共享依赖调整。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b71479e0fc218f3e41916726998571c08cab865c)。
