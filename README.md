@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 仓库没请求为什么让前端报表打不开 | [Python JSON 非有限值](labs/python-json-warehouse-nonfinite/README.md)，对照零成功率、空流量与 NaN。 |
 | 发货表工作区像是空的，文件实际只写了一个格吗 | [openpyxl 工作表范围](labs/openpyxl-shipment-dimension/README.md)，按清单校验重扫结果。 |
 | 活动第五名同分，取前五个和发前五名一样吗 | [Redis 奖励分界](labs/redis-award-cutoff-ties/README.md)，验证并列全发和固定席位。 |
 | 仓库漏扫和多扫能否分开对账 | [GNU comm 运单对账](labs/gnu-comm-shipment-reconcile/README.md)，核对重复扫描、漏扫及计划外 ID。 |

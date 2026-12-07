@@ -185,6 +185,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 按笔取整的费用要汇总已确定的各笔金额，并隔离精度上下文。[佣金按单入账](../../labs/python-decimal-referral-credit/README.md)对照与期间重算的结果差异。
 
+## Python JSON
+
+当消费端需要严格 JSON 时，拒绝浮点 NaN 或无穷值，不以 0 代替业务定义中的无请求。[实测：Python 输出与 Node.js 消费看板数据](../../labs/python-json-warehouse-nonfinite/README.md)。
+
 ## JDK BigDecimal
 
 付款回调先按合同规范为精确分币，再按事件 ID 核对订单和金额。运行 [JDK BigDecimal 回调重投](../../labs/jdk-decimal-callback-replay/README.md)，区别金额写法不同、真实变化和输入精度错误。
