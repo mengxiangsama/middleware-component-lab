@@ -32,6 +32,7 @@
 | 修改东仓运行时规则为何会影响西仓 | [PyYAML 锚点与对象](labs/pyyaml-warehouse-runtime-isolation/README.md)，对照浅拷贝、全量和逐仓隔离。 |
 | 仓区关闭扫码时，怎样避免被默认值重新开启 | [jq 仓区开关](labs/jq-warehouse-scan-overrides/README.md)，区分缺字段、false 和无效配置。 |
 | 另一个连接已更新库存，看板缓存怎样知道 | [SQLite data_version](labs/sqlite-inventory-cache-data-version/README.md)，对照同连接写、外部提交和错标旧值。 |
+| Java 定时和手动对账怎样在同机不撞写 | [JDK FileLock](labs/jdk-filelock-shipment-report/README.md)，核对同 JVM、跨 JVM 和释放后重试。 |
 | 对账已退出为何下一轮仍提示占锁 | [util-linux flock 子进程](labs/flock-reconcile-child-inheritance/README.md)，对照默认继承和 --close。 |
 | 发货报表为什么等不到同一批里的第二个完成信号 | [Node.js events.once](labs/node-shipment-event-once/README.md)，对照顺序等待与先注册两条监听。 |
 | 打包路由删掉重建后，怎样拒绝旧表单覆盖西仓 | [etcd ModRevision](labs/etcd-packing-route-mod-revision/README.md)，对照版本号重用与真实事务。 |
