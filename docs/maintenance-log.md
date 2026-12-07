@@ -3202,3 +3202,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有刷新、价格字段和同义词，缺 TopDocs 命中数为何不是精确总数。读取 10.6.0 IndexSearcher 和 TopScoreDocCollector。
 - 实测：Debian 13 / JDK 21.0.13.1 / Lucene 10.6.0，`sh labs/lucene-match-count-threshold/verify.sh`。真实 2400 项内存索引：scanner 返回 5 项、总数下限 1001，同读者 count 为 2205；shelf 明确 EQUAL_TO 195。不测试集群/真实目录、性能或生产索引。
 - 清理：索引与读写器关闭，临时两份 JAR 与目录清理，无容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c86cef5df977c9598d4631f2014758d713c50b73)
+
+## 2026-12-08：PostgreSQL 跨行月台约束
+
+- 选题：已有行锁等待、队列租约和排他区间，缺两事务更新不同行时仍存在的全局约束偏斜。对照 PostgreSQL 17 事务隔离说明。
+- 实测：Debian 13 / PG 17.8 / psycopg 3.3.2，`sh labs/postgres-last-dock-serializable/verify.sh`。真实回环 PostgreSQL 两工作连接先各见 2；Repeatable Read 独立行双提交，活跃 0；Serializable 一次 40001，全量重试发现只剩 1 并拒绝，观察连接确认仍为 1。无真实货仓、性能或外部副作用。
+- 清理：本轮 PostgreSQL 进程停止、下载的已校验 JAR、隔离依赖、数据目录与日志删除，无容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/aa4b578fa0295163b3479cc39b0d4be6346a01ff)
