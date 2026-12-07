@@ -1,0 +1,38 @@
+daemon off;
+master_process off;
+error_log stderr notice;
+pid nginx.pid;
+events { worker_connections 64; }
+http {
+    access_log off;
+    proxy_temp_path proxy-temp;
+    proxy_cache_path cache levels=1:2 keys_zone=catalog:1m inactive=1m;
+    server {
+        listen 127.0.0.1:__EDGE__;
+        root html;
+        # Same upstream representation, but separate keys for the two policies.
+        proxy_cache_key $uri;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 2s;
+        add_header X-Lab-Cache $upstream_cache_status always;
+        location = /header-503 {
+            proxy_cache catalog;
+            proxy_cache_use_stale off;
+            proxy_pass http://127.0.0.1:__ORIGIN__/description;
+        }
+        location = /header-disconnect {
+            proxy_cache catalog;
+            proxy_cache_use_stale off;
+            proxy_pass http://127.0.0.1:__ORIGIN__/transport-description;
+        }
+        location = /directive {
+            proxy_cache catalog;
+            proxy_cache_use_stale http_503;
+            proxy_pass http://127.0.0.1:__ORIGIN__/description;
+        }
+        location = /stock {
+            proxy_cache off;
+            proxy_pass http://127.0.0.1:__ORIGIN__/stock;
+        }
+    }
+}

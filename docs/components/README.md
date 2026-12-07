@@ -325,6 +325,7 @@
 | [Spring Cloud Gateway](traffic-routing.md#spring-cloud-gateway) | 入口 Header 匹配、灰度路由与默认稳定路由。**联调实测** · [转发到灰度和稳定 HTTP 上游](../../labs/spring-cloud-gateway/README.md)。 |
 | [NGINX](traffic-routing.md#nginx) | HTTP 反向代理、按路径路由、WebSocket 升级和响应缓冲。**联调实测** · [代理 SSE 订单进度](../../labs/nginx-sse/README.md) · [重载后摘除 WebSocket 后端](../../labs/nginx-netty-websocket/README.md) · [合并公有商品缓存的并发回源](../../labs/nginx-product-cache-lock/README.md)。 |
 | [NGINX 旧缓存回退](traffic-routing.md#公开介绍可以陈旧库存必须实时) | 按路由隔离公开内容和库存错误。**联调实测** · [上游 503 与恢复](../../labs/nginx-catalog-stale-stock/README.md)。 |
+| [NGINX 旧缓存宽限](traffic-routing.md#给公开介绍设置有限的回退宽限) | 对照 503 与上游断开时宽限期内外的响应。**联调实测** · [有限旧缓存](../../labs/nginx-catalog-stale-deadline/README.md)。 |
 | [OpenSSL](traffic-routing.md#openssl) | TLS 探测、主机名核对及证书有效期预警。**联调实测** · [核对网关选中的实际证书](../../labs/openssl-sni-hostname-expiry/README.md)。 |
 | [Caddy](traffic-routing.md#caddy) | HTTPS 入口、反向代理与主动健康检查。**联调实测** · [搭配 Python 提供本地 HTTPS 商品 API](../../labs/caddy-tls-proxy/README.md) · [通过就绪探针切到备用实例并回切](../../labs/caddy-active-health/README.md)。 |
 

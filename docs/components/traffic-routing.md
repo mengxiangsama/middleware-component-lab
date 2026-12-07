@@ -18,6 +18,11 @@ WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下
 
 仅公开介绍路由允许上游 503 时返回过期响应，库存路由保持错误而不是提供旧数量。运行 [NGINX 商品介绍与库存](../../labs/nginx-catalog-stale-stock/README.md)，核对 STALE、503 和上游恢复后的新数据。
 
+#### 给公开介绍设置有限的回退宽限
+
+响应头 `stale-if-error` 与代理指令不是可叠加的 503 回退限时器。运行 [NGINX 旧缓存宽限](../../labs/nginx-catalog-stale-deadline/README.md)，对比 1.28.0 在持续 503、启用指令和源站无响应头断开时的实际差异。
+
+
 ## OpenSSL
 
 供应商批量上报可用独立签名和受信公钥在导入前检查原始字节。运行 [OpenSSL Ed25519 发货 CSV](../../labs/openssl-ed25519-shipment-csv/README.md)，核对换行、改件数、错公钥与签名截断。
