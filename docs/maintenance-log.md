@@ -2483,3 +2483,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有实验测最终提交和中止的过滤，未在事务未结束时对照真实高水位和最后稳定偏移量。参见 [Kafka 消费者配置](https://kafka.apache.org/44/configuration/consumer-configs/#isolation.level)、[KRaft 快速启动](https://kafka.apache.org/44/getting-started/quickstart/)和[官方源码](https://github.com/apache/kafka/tree/4.4.0)。[例程](../labs/kafka-open-transaction-visibility/README.md)，[提交 aeb15d5185292a6077e929c5d98c6a0f42b751bb](https://github.com/mengxiangsama/middleware-component-lab/commit/aeb15d5185292a6077e929c5d98c6a0f42b751bb)。
 - 实测：托管 Debian 13 x86_64，OpenJDK 21、Apache Kafka 4.4.0 二进制与同版 Java Client；`sh labs/kafka-open-transaction-visibility/verify.sh` 下载后核对官方 SHA-512，启动回环独立 KRaft，写入前核对集群 ID。打开事务时西仓高水位 3、稳定偏移 1，位点 2 的 west-102 已写但未交付，东仓仍能读；主动中止后西仓位置推进到 4，后续 west-102 交付，事务内 west-101 不交付。仅单节点两分区、无故障注入、无外部数据库、无生产环境。
 - 清理：只停止本轮 broker，校验脚本删除本轮分发包、解包 JAR、日志与 KRaft 数据根目录；无镜像、共享 Maven 缓存或系统环境变更。
+
+## 2026-12-07｜Go CSV：延迟写入时保留各条运单快照
+
+- 选题：现有 Go CSV 用法只计数不留行，补齐缓冲到批量写入或入队的所有权场景。[标准库 Reader](https://pkg.go.dev/encoding/csv#Reader) · [Go 1.26.2 Reader 实现](https://go.googlesource.com/go/+/refs/tags/go1.26.2/src/encoding/csv/reader.go)。[示例](../labs/go-csv-shipment-row-reuse/README.md)，[提交 2f2a26a04d447c453e15987d922dc018feb4aa67](https://github.com/mengxiangsama/middleware-component-lab/commit/2f2a26a04d447c453e15987d922dc018feb4aa67)。
+- 实测：托管 Debian 13 x86_64，从 Go 官方下载 `go1.26.2.linux-amd64.tar.gz` 并核对官方 SHA-256，隔离且禁用依赖网络，运行 `go test -count=3 -v ./verify_test.go` 并另跑一次。真实 `encoding/csv` 开启复用后直接保留每行，三个运单都变成 `000017`；关闭或复制后各种字段保留，修改第一行不串改第二行；后续坏行缺列返回 `ErrFieldCount` 且无半批。不覆盖实际 DB、并发和内存基准。
+- 清理：删除本轮下载的 Go 工具包、解包目录、独立编译缓存和 Go 临时目录；无 JAR、镜像和共享缓存改动。
