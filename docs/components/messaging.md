@@ -271,6 +271,8 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 ## NATS JetStream
 
+长任务发 in_progress 延长等待，提交结果后才做最终 ACK。[实测：等待重投和续期](../../labs/nats-jetstream-ack-progress-export/README.md)。
+
 在线库存查询可用 [Core NATS 的请求应答](#core-nats)。需要保存订单事件或跟踪消费进度时，可用 JetStream 的 Stream 和 Consumer。
 
 - **适用与代价**｜适合已有 NATS Subject 路由、还需要持久化消息和按需重放的服务。Stream 接收匹配 Subject 的消息，具有状态的 Consumer 保存消费进度。不同业务使用各自的 Consumer，处理相同任务的一组 worker 可共享 durable pull consumer。需要给 Stream 设置保留、存储与复制边界。 [JetStream 概念](https://docs.nats.io/concepts/jetstream) · [Pull Consumer](https://docs.nats.io/learn/jetstream/pull-consumers)
