@@ -551,6 +551,10 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 `for` 和 `keep_firing_for` 分别负责首次触发与随后短暂掉出，采集缺失仍须另监控。[实测：已触发的积压告警保留](../../labs/prometheus-backlog-firing-hold/README.md)。
 
+## Python asyncio.Queue
+
+用 [对账有界队列](../../labs/asyncio-shipment-queue-ack/README.md)核对 task_done 的计数、等待结束和业务成功是不同状态。
+
 ## Python asyncio.TaskGroup
 
 同一业务批次统一等待和取消，失败后等待同组协程收尾。[实测：两个仓库导出影响旧报表吗](../../labs/python-taskgroup-warehouse-export/README.md)。
