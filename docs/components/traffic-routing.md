@@ -107,6 +107,11 @@ Tag Router 按每次 RPC 的 `dubbo.tag` 从候选 Provider 地址中筛选实�
 
 **按请求限制 HTTP 层重试**：运行 [HAProxy POST 与 GET 重试对照](../../labs/haproxy-http-retry-method/README.md)，真实转发比较写操作是否重复；业务端仍要幂等。
 
+### 区分队列到期与后端等待
+
+用前端返回码加源站收请求记录区分等待名额与后端响应超时。运行 [HAProxy 两阶段库存超时](../../labs/haproxy-inventory-queue-budget/README.md)，实测 503、504 与恢复。
+
+
 ## Traefik
 
 发货和退货应用共用 HTTP 入口时，用 Traefik file provider 加载动态路由，并结合 `Path`、带斜杠的 `PathPrefix` 与 `StripPrefix`。运行 [Traefik + HTTP 发货退货分流](../../labs/traefik-shipment-route/README.md)，检查两个真实后端的收到路径、查询、原前缀头以及相似但未匹配的 URL。[Traefik 路由规则](https://doc.traefik.io/traefik/reference/routing-configuration/http/routing/rules-and-priority/) · [StripPrefix](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/stripprefix/)
