@@ -760,6 +760,10 @@ redis_history_cli XRANGE order-history - +
 docker stop "$redis_history_lab"
 ```
 
+### 等库存和通知组都确认再裁剪
+
+Redis 8.2 及以上可显式选择 `ACKED`，等待已有消费组全部确认；`KEEPREF` 仍可能只留没有正文的待确认引用，`DELREF` 会一起清掉正文与引用。运行 [Redis Streams 多组确认裁剪](../../labs/redis-stream-trim-acks/README.md)，用真实 Redis 8.4.9 核对两个组进度不同时的删除条数、待确认列表和重读正文。
+
 ### 发布订阅与缓存失效通知
 
 需要验证多台应用收到改价通知后的本地缓存行为时，运行 [Redis Pub/Sub + Caffeine 联调](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)。两个订阅者各清除同一个商品键，并合并各自的并发回源。

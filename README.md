@@ -16,6 +16,7 @@
 | Java 迁移运单字段时怎样拒绝旧名和新名冲突 | [Jackson 3 双写校验](labs/jackson-shipment-alias-conflict/README.md)，对照冲突顺序及字符串 ID 保留。 |
 | 发货对账怎样防止重复订单头把件数翻倍 | [pandas 关联校验](labs/pandas-shipment-join-guard/README.md)，核对跨承运商同号、缺头及空键。 |
 | 库存已扣但消息没确认，另一实例怎样接手 | [Valkey Streams + SQLite](labs/valkey-stream-stock-reclaim/README.md)，核对接管、去重与确认后的待处理列表。 |
+| 两个消费组处理同一条订单事件，裁剪时怎样给慢的一组留正文 | [Redis Streams 多组确认裁剪](labs/redis-stream-trim-acks/README.md)，对照三种策略及待确认列表。 |
 | 推荐最低价变化后怎样隔离旧请求的晚到回填 | [NGINX 快照缓存键](labs/nginx-recommendation-cache-generation/README.md)，对照无版本旧价与新版本命中。 |
 | 两个作业读到同一库存时怎样通过 HTTP 阻止覆盖 | [JDK If-Match 库存版本](labs/jdk-http-if-match-stock/README.md)，核对 428、412 和重读后重新计算。 |
 | 库存预留没收到响应时怎样避免重复扣减 | [JDK HTTP + H2 库存回执](labs/jdk-http-h2-reservation-replay/README.md)，核对同样读到 5 件时，两种请求历史如何分别重试。 |
