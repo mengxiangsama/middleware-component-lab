@@ -14,6 +14,10 @@ WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下
 
 商品目录等公开 GET 路由可用 `proxy_cache_lock` 减少同一缓存键同时回源；不能直接用于用户专属响应。[NGINX 缓存锁](../../labs/nginx-product-cache-lock/README.md)以两种配置对照真实上游调用。
 
+### 重载后确认发货规则真正切换
+
+配置检查与信号发出成功不等于 master 已经应用新监听。运行 [NGINX 发货入口重载验收](../../labs/nginx-shipment-reload-confirmation/README.md)，用真实监听冲突、错误日志和新 HTTP 连接对照新旧件数。
+
 ### 公开介绍可以陈旧，库存必须实时
 
 仅公开介绍路由允许上游 503 时返回过期响应，库存路由保持错误而不是提供旧数量。运行 [NGINX 商品介绍与库存](../../labs/nginx-catalog-stale-stock/README.md)，核对 STALE、503 和上游恢复后的新数据。

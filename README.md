@@ -20,6 +20,7 @@
 | 库存已扣但消息没确认，另一实例怎样接手 | [Valkey Streams + SQLite](labs/valkey-stream-stock-reclaim/README.md)，核对接管、去重与确认后的待处理列表。 |
 | 两个消费组处理同一条订单事件，裁剪时怎样给慢的一组留正文 | [Redis Streams 多组确认裁剪](labs/redis-stream-trim-acks/README.md)，对照三种策略及待确认列表。 |
 | 订单通知待确认数为零，怎样判断还有没有没拉取的事件 | [Redis Streams 组积压](labs/redis-stream-group-lag/README.md)，区分 lag、pending、未知和组起点。 |
+| 发货入口重载返回成功，配置真的生效了吗 | [NGINX 重载验收](labs/nginx-shipment-reload-confirmation/README.md)，对照端口占用时新连接仍读旧结果与修复后切换。 |
 | 推荐最低价变化后怎样隔离旧请求的晚到回填 | [NGINX 快照缓存键](labs/nginx-recommendation-cache-generation/README.md)，对照无版本旧价与新版本命中。 |
 | 两个作业读到同一库存时怎样通过 HTTP 阻止覆盖 | [JDK If-Match 库存版本](labs/jdk-http-if-match-stock/README.md)，核对 428、412 和重读后重新计算。 |
 | 库存预留没收到响应时怎样避免重复扣减 | [JDK HTTP + H2 库存回执](labs/jdk-http-h2-reservation-replay/README.md)，核对同样读到 5 件时，两种请求历史如何分别重试。 |
