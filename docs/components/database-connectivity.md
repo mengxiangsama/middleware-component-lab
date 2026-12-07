@@ -94,6 +94,8 @@ ShardingSphere-JDBC 把逻辑表 SQL 路由到数据节点，并合并返回结�
 
 ## H2
 
+测试连接先初始化再重连时，运行 [H2 夹具生命周期](../../labs/h2-shipment-fixture-lifetime/README.md)核对命名内存库、最后连接关闭及显式清理。
+
 H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重新打开连接后保留数据时，用 `jdbc:h2:file:...` 指向本地文件。业务表与框架元数据表可以放在同一个数据库，由同一个事务提交。[H2 数据库 URL](https://h2database.com/html/features.html#database_url)
 
 在 [Spring Batch 发货导入](scheduling.md#搭配-h2-续跑发货对账导入)中，H2 保存 CSV 的导入结果和步骤检查点。实验重新打开文件库后读取已提交行，再按持久化进度续跑。[运行方法](../../labs/spring-batch-chunk-restart/README.md)

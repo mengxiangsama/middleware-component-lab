@@ -174,7 +174,7 @@
 | [Jdbi](database-connectivity.md#jdbi) | JDBC 封装、命名参数、SQL Object 和作用域事务。**联调实测** · [用同一 Handle 写订单和审计](../../labs/jdbi-order-transaction/README.md)。 |
 | [Apache ShardingSphere-JDBC](database-connectivity.md#apache-shardingsphere-jdbc) | JDBC 逻辑表、SQL 路由和结果合并。**联调实测** · [搭配 MySQL 验证按订单号和按状态查询的分表范围](../../labs/shardingsphere-mysql-orders/README.md)。 |
 | [Spring R2DBC](database-connectivity.md#spring-r2dbc) | 响应式关系库访问、SQL 参数绑定和单库事务。**联调实测** · [搭配 H2 验证库存与订单回滚](../../labs/spring-r2dbc-stock-transaction/README.md)。 |
-| [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
+| [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md) · [让内存测试夹具跨 JDBC 重连](../../labs/h2-shipment-fixture-lifetime/README.md)。 |
 | [PostgreSQL 批量 UPSERT](database-connectivity.md#按业务键合并批量库存版本) | 先合并同键版本再更新，防止重放倒灌。**联调实测** · [库存版本回填](../../labs/postgres-stock-batch-revision-merge/README.md)。 |
 | [PostgreSQL NOT VALID](database-connectivity.md#先约束新件数再验证历史) | 先应用新写入约束，再验证已修复的历史。**本机实测** · [发货件数约束](../../labs/postgres-shipment-check-not-valid/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
