@@ -175,6 +175,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## NumPy
 
+[重复索引实测](../../labs/numpy-repeated-stock-index/README.md)：SKU 重复命中时先区分事件重投和真正多次变动，再累加。
+
 盘点单行金额应在乘法前选择合适的整数宽度，再独立校验总额上限。运行 [NumPy 盘点金额](../../labs/numpy-inventory-cent-overflow/README.md) 对照乘积溢出和最终汇总。
 
 ## JavaMoney 与 Moneta
