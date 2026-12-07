@@ -239,6 +239,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 **对账 CSV 转 Parquet**：运行 [PyArrow 严格类型与 DuckDB 校验](../../labs/arrow-csv-settlement-parquet/README.md)，验证运单文本、Decimal 金额、非法值与既有文件保护。
 
+### 按字符串保留仓库分区键
+
+Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数字。运行 [PyArrow 仓库分区类型](../../labs/arrow-hive-warehouse-key/README.md)，核对 000042 与 42 的费用分开，以及无法从旧目录提前判断的记录仍为 NULL。
+
 ## Python heapq
 
 各仓导出已有相同排序规则时，用 `heapq.merge` 按完整键归并各路流。运行 [多仓发货 CSV 归并](../../labs/python-heapq-shipment-export/README.md)，核对跨仓同秒顺序，以及遇到逆序或重复键时保留已发布报表。
