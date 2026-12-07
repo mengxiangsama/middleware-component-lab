@@ -219,6 +219,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 重跑相同 CSV 时，gzip 的时间和文件名也可能改变压缩摘要。运行 [可复核 gzip 发货清单](../../labs/python-reproducible-gzip-export/README.md)，区分头部差异、真正业务更改和归档损坏。
 
+## Go bufio.Scanner
+
+用 Scanner 读逐行发货导出时，长行错误不是正常文件结束。运行 [Go Scanner 发货报表](../../labs/go-scanner-shipment-report/README.md)，核对有界缓冲、长行和不发布部分件数。
+
 ## Go encoding/csv
 
 开启 `ReuseRecord` 后，应在下一次读取前复制仍要保留的数据。运行 [Go CSV 批量发货](../../labs/go-csv-shipment-row-reuse/README.md)，对照误覆盖、行快照和坏行拒绝。
