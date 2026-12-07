@@ -2988,3 +2988,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 WAL 快照例程讲读写可见性和竞争，补齐运维判断：PASSIVE 返回 0 并不代表 WAL 已回收。参考 SQLite 官方 WAL、PRAGMA 与上游测试。
 - 云端 Debian 13 x86_64，Python 3.12.16 / SQLite 3.53.1；`python3 -B labs/sqlite-wal-checkpoint-report/verify.py`。三条独立本机连接：旧读事务 1 行 2 件，新连接 2 行 7 件；PASSIVE=(0,2,0)，TRUNCATE=(1,2,0)，仍 8272 字节；释放读事务后 TRUNCATE=(0,0,0)、0 字节，业务仍为 2 行 7 件。只测本地合成文件和可控事务，不覆盖生产吞吐、备份或真实读者生命周期。
 - 清理：全部连接关闭，TemporaryDirectory 收回 SQLite DB/WAL/SHM；无 JAR、镜像、容器或共享依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/66de3ac586dd3515f007293655006112ebce741d)
+
+## 2026-12-08：PostgreSQL 自然日与实足 24 小时的发货截止
+
+- 选题：已有时区教程偏归属日期和重复小时，发货承诺还需要区分隔日同钟点和实足 24 小时，避免把数据库会话时区当业务时区。参考 PostgreSQL 17 日期时间函数和上游测试。
+- 云端 Debian 13 x86_64，真实 PostgreSQL 17.8 / Python 3.12.16 / psycopg 3.3.2；`sh labs/postgres-shipment-sla-clock/verify.sh`，Zonky 包校验固定 SHA-256。样例 3 行：春季 82800 对 86400 秒，截止判断是/否；秋季 90000 对 86400 秒，判断否/是；普通日均 86400 秒，均到期。会话从 America/New_York 切到 UTC 后，显式时区两项判断都不变；隐式自然日两笔切换单不再等于约定时点。只测独立真实数据库和合成午间时间，未测业务规则落在歧义时点、真实服务或作业投递。
+- 清理：回环 PostgreSQL 已关闭，临时数据目录、认证文件、下载的发行包 JAR、解包二进制、私有 pip 和本次根目录删除；没有容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0b9f8e5d668619fa47542a502b48709f4b0759f)
