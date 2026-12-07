@@ -340,6 +340,7 @@
 | [Git gitattributes](delivery-tools.md#git-gitattributes) | 控制脚本在工作区的行尾。**本机实测** · [LF 入口的跨平台检出](../../labs/git-shell-checkout-line-endings/README.md)。 |
 | [GNU du](delivery-tools.md#gnu-du) | 查看报表工作区实际分配与逻辑长度。**本机实测** · [稀疏文件及硬链接清理](../../labs/gnu-du-report-staging-bytes/README.md)。 |
 | [GNU timeout](delivery-tools.md#gnu-timeout) | 命令时间预算、退出码和产物验收。**本机实测** · [发货报表发布门禁](../../labs/gnu-timeout-shipment-publish-gate/README.md)。 |
+| [GNU findutils](delivery-tools.md#gnu-findutils) | 无歧义文件名、子进程退出状态与批次发布。**本机实测** · [发货分片门禁](../../labs/findutils-shipment-batch-gate/README.md)。 |
 | [GNU Make](delivery-tools.md#gnu-make) | 失败目标清理与安全发布报表。**本机实测** · [发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)。 |
 | [Go Task](delivery-tools.md#go-task) | Taskfile 依赖编排、共享步骤和退出状态。**本机实测** · [并行生成出入库汇总并组装清单](../../labs/taskfile-warehouse-reports/README.md)。 |
 | [OpenTofu](delivery-tools.md#opentofu) | 声明式基础设施配置、计划和状态地址迁移。**本机实测** · [用 moved 重命名仓库对账资源](../../labs/opentofu-warehouse-resource-move/README.md)。 |

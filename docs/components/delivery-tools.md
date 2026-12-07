@@ -30,6 +30,10 @@ Linux 导出脚本可能启动多个进程。给独立任务创建进程组，�
 
 超时信号后的子进程可能以 0 收尾，状态取决于 preserve-status。[发货报表验收](../../labs/gnu-timeout-shipment-publish-gate/README.md)对照默认状态和业务发布门禁。
 
+## GNU findutils
+
+[发货分片批次门禁](../../labs/findutils-shipment-batch-gate/README.md)使用 NUL 分隔文件名，并核对 find 或子命令失败时仍保留旧报表。
+
 ## GNU Make
 
 依赖时间戳无法证明目标内容完整。[发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)对照直接写、失败删除与原子发布。
