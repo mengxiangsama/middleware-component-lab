@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 发货任务超时被另一个工作者领走，旧回执能不能覆盖新结果 | [PostgreSQL 带代数的任务租约](labs/postgres-shipment-lease-claim/README.md)，核对跳锁、重领和回执门禁。 |
 | 扫码回执格式明明写了 date-time，为什么无时区还通过 | [jsonschema 时间格式验证](labs/jsonschema-shipment-timestamp/README.md)，核对可选依赖、启动自检和坏时间拒收。 |
 | 发货批次导入报错了，为什么还看得到 READY 和半批包裹 | [Python sqlite3 导入事务](labs/sqlite-python-shipment-script-transaction/README.md)，核对意外提交、完整回滚和修正重试。 |
 | 优惠券配置写了 0.29 元，为什么系统用成 28 分 | [Python TOML 精确阈值](labs/tomllib-coupon-cent-config/README.md)，核对分值、坏配置与生效门槛。 |
