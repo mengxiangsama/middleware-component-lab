@@ -26,6 +26,7 @@
 | 面单标题怎样限 UTF-8 字节又不切断 emoji | [ICU4J 字素边界](labs/icu4j-shipment-label-byte-limit/README.md)，对照码点截断、组合重音和无效输入。 |
 | 供应商发货 CSV 怎样先校验原始文件再导入 | [OpenSSL Ed25519 文件验签](labs/openssl-ed25519-shipment-csv/README.md)，核对改件数、换行和换公钥均被拒。 |
 | 仓区关闭扫码时，怎样避免被默认值重新开启 | [jq 仓区开关](labs/jq-warehouse-scan-overrides/README.md)，区分缺字段、false 和无效配置。 |
+| 另一个连接已更新库存，看板缓存怎样知道 | [SQLite data_version](labs/sqlite-inventory-cache-data-version/README.md)，对照同连接写、外部提交和错标旧值。 |
 | 仓库积压指标怎样区分 0 单和未上报 | [Prometheus 缺失指标](labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。 |
 | Kafka 一仓失败怎样暂停该分区、不耽误另一仓 | [Kafka 分区暂停和位点](labs/kafka-warehouse-partition-pause/README.md)，核对继续消费、恢复与组位点。 |
 | Spring Kafka 已拉到同仓后续消息时怎样不越过失败记录 | [Spring Kafka 混合批次](labs/spring-kafka-mixed-poll-failure/README.md)，实测按分区提交与同组接手。 |
