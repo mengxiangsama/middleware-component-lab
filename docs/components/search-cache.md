@@ -25,6 +25,11 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 运行 [Lucene + Java 库存索引实验](../../labs/lucene-nrt-stock/README.md)，同时对照旧搜索器、刷新后的新搜索器和按目录打开的读者。需要检查搜索服务的导出快照时，可继续看 [OpenSearch PIT](#opensearch)。
 
+### 同步商品价格的三种索引表示
+
+同一价格若同时写入 DocValues、Point、StoredField，只更新排序列会造成筛选和展示不同步。运行 [Lucene 价格字段更新](../../labs/lucene-price-representation-update/README.md)，对照完整文档替换。
+
+
 ### 在搜索时展开商品同义短语
 
 中文商品标题可用 SmartCN 按词索引，并确保查询端用兼容分词；SKU 则按完整字符串匹配。运行 [Lucene 中文标题和 SKU](../../labs/lucene-smartcn-catalog-title/README.md)，核对分析规则一致与误用时的命中差异。

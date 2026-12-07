@@ -25,6 +25,7 @@
 | 仓库积压指标怎样区分 0 单和未上报 | [Prometheus 缺失指标](labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。 |
 | Kafka 一仓失败怎样暂停该分区、不耽误另一仓 | [Kafka 分区暂停和位点](labs/kafka-warehouse-partition-pause/README.md)，核对继续消费、恢复与组位点。 |
 | Spring Kafka 已拉到同仓后续消息时怎样不越过失败记录 | [Spring Kafka 混合批次](labs/spring-kafka-mixed-poll-failure/README.md)，实测按分区提交与同组接手。 |
+| 商品已经按低价排前面，怎样让搜索筛选和展示同价 | [Lucene 价格字段更新](labs/lucene-price-representation-update/README.md)，对照只改排序与完整文档替换。 |
 | 中文商品标题和精确 SKU 怎样分别检索 | [Lucene SmartCN](labs/lucene-smartcn-catalog-title/README.md)，核对分词对齐和 SKU 前导零。 |
 | 球星卡标题相似时怎样避免串到错误价格记录 | [RapidFuzz 候选和目录校验](labs/rapidfuzz-card-catalog-gate/README.md)，对照同分候选、版本和评级。 |
 | 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
