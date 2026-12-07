@@ -57,6 +57,7 @@
 | CI 浅克隆为何误判候选不包含线上提交 | [Git 发布祖先检查](labs/git-shallow-release-ancestry/README.md)，区分缺历史与确实非祖先。 |
 | 发货接口交付包怎样只包含已审核的文件 | [Git archive](labs/git-archive-shipment-contract/README.md)，核对工作树属性、旧标签和实际 tar 内容。 |
 | 合并仓库发货分片怎样挡住未排序导致的少算 | [GNU sort 分片合并](labs/gnu-sort-shipment-merge-check/README.md)，对照命令成功但分组错误和验证后保留完整件数。 |
+| 发货 CSV 同名列覆盖了父单号，怎样整批拒绝 | [Python csv 模板验收](labs/python-csv-shipment-schema-gate/README.md)，对照重名、行宽与两条完整明细。 |
 | 一个发货 ZIP 有两份同名报表，怎样拒绝歧义 | [Python zipfile](labs/python-zip-shipment-members/README.md)，对照按名读取与完整清单。 |
 | 发货对账怎样区分没传筛选和传错筛选 | [Go net/url](labs/go-shipment-query-parse/README.md)，核对 10 件合计、3 件匹配和拒绝坏参数。 |
 | gzip 发货下载的导入上限怎样按解码内容判定 | [HTTPX 解码体预算](labs/httpx-shipment-decoded-budget/README.md)，对照 246 字节传输与 1,945 字节正文。 |
