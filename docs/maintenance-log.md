@@ -3214,3 +3214,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有上下文传播与批次链接，缺批处理器未到时间时短任务如何区分结束 Span 和导出。核对 OTel Trace SDK 与 Java 1.68.0 BatchSpanProcessor。
 - 实测：Debian 13 / JDK 21.0.13.1 / OTel Java SDK 1.68.0，`sh labs/otel-shipment-export-flush/verify.sh`。真实批处理器定时未到，输出 0；forceFlush 接收已结束 load+pack 两条，仍活动 dispatch 没有；end 后 shutdown 接收第 3 条并关闭导出器。接收器在内存，不是 OTLP 后端确认。
 - 清理：SDK 关闭，JAR 和隔离下载目录清除，不动共享依赖、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/37e02a7ef5780bef403d995b66e949ddf36d2a97)
+
+## 2026-12-08：JDK 停机时取消尚未到期的补发
+
+- 选题：已有取消/替换订单定时器和失败轮询，缺旧实例正常关闭时未到期补发的执行差异。比对 JDK 21 实现与关闭文档。
+- 实测：Debian 13 / JDK 21.0.13.1，`java labs/jdk-delayed-shipment-shutdown/Verify.java` 两次。默认已有延时任务仍执行一次；关闭执行策略后 Future 取消，补发 0，两次正在运行的工作皆完成，关闭后新提交均拒绝。仅本 JVM 的尚未到期待办，不验证已到期取消、服务集群或外部投递。
+- 清理：线程池关停并确认终止，源码模式未生成 JAR、日志或构建目录，无镜像或共享依赖改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8e6bd17abf076818d564ee6d644196f71c010c2)
