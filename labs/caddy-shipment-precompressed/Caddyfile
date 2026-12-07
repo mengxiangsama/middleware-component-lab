@@ -1,0 +1,10 @@
+{
+    admin off
+    auto_https off
+}
+http://127.0.0.1:{$LAB_PORT} {
+    root * "{$LAB_ROOT}"
+    file_server {
+        precompressed gzip
+    }
+}

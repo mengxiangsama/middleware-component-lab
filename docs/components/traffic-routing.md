@@ -44,6 +44,10 @@ Caddy 可以终止 TLS，并按路径把请求转发给 HTTP 上游。本地实�
 
 用 `health_uri` 定时探测上游就绪状态，并在 `lb_policy first` 下优先选择配置中第一个可用上游。接入 Spring Boot 时，健康路径可以填启用后的 [Actuator readiness](release-tools.md#搭配-kubernetes-使用-http-探针)。运行 [Caddy + 双 HTTP 实例](../../labs/caddy-active-health/README.md)，观察首选实例的 readiness 返回 503 后被摘除，以及恢复 200 后请求回到首选实例。[主动健康检查](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#active-health-checks)
 
+### 共享静态报表的预压缩版本
+
+Caddy 会按请求选择已有旁挂压缩文件，不替你刷新它。运行 [Caddy 发货 CSV 预压缩](../../labs/caddy-shipment-precompressed/README.md)，对照两份响应的运单和件数、删除旧文件以及重建。
+
 ## Istio
 
 在测试网格中准备同一个 Service 下的两个版本，给 Pod 分别标记 `version: stable` 和 `version: canary`。用 `DestinationRule` 将标签声明为同名的 subset，用 `VirtualService` 按请求选择 subset。下面是一跳的规则，将测试命名空间和 Service 名替换为实际值。Header 键使用小写，HTTP 路由从上到下选第一条命中的规则。可先用官方 Bookinfo 跑同类操作。[请求路由](https://istio.io/latest/docs/tasks/traffic-management/request-routing/) · [VirtualService](https://istio.io/latest/docs/reference/config/networking/virtual-service/) · [DestinationRule](https://istio.io/latest/docs/reference/config/networking/destination-rule/)
