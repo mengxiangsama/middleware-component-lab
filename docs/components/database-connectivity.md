@@ -114,6 +114,10 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 在开启外键的 SQLite 连接里可以延迟校验到提交，但未补主记录时整批应回滚。运行 [SQLite 运单外键验证](../../labs/sqlite-shipment-foreign-keys/README.md)，对照历史孤立行和新写入行为。
 
+### 审计商品类目父级与循环
+
+SQLite 递归 CTE 可以在同步商品目录后沿父节点检查面包屑。暂存孤儿与循环，限定父边数，审计不过不替换对外路径。运行 [SQLite 类目路径审计](../../labs/sqlite-category-path-audit/README.md)，核对旧目录保留和修复后的完整路径。[SQLite WITH](https://sqlite.org/lang_with.html)
+
 ### 按有效状态限制唯一运单
 
 通过带谓词的唯一索引保留已取消历史，同时只允许一个有效运单。运行 [有效运单唯一实验](../../labs/sqlite-shipment-active-unique/README.md)，核对两个连接竞争、取消重建与冲突目标。
