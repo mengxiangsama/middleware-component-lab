@@ -2775,3 +2775,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、真实 PostgreSQL 17.8（Zonky Linux amd64 包，SHA-256 核对）、psycopg 3.3.2、Python 3.12.16；运行 `sh labs/postgres-shipment-check-not-valid/verify.sh`，两个真实连接。
 - 实测：加 CHECK NOT VALID 后旧 0 可见、新 0 返回 23514、合法 2 件写入；初次全量验证失败且目录保持 false。把合成 000021 核实为 3 件后验证 true，读 3/5/2 共 10 件，新坏写入仍拒绝。无真实数据、负载或迁移锁性能结论。
 - 清理：停掉本轮 PostgreSQL，回环端口、临时数据库、JAR 包、解包、临时 Python 依赖和日志均随本次目录删除，无共享缓存或镜像操作。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a65ec121dc4d1af79a1577b8288489ced755cb4)。
+
+## 2026-12-07 · Python Counter 仓库盘盈盘亏
+
+- 选题：既有并发计数，不覆盖同总数时按仓 SKU 的差异及 Counter 减法丢弃非正值。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16，两次 `python3 -B labs/python-counter-inventory-balance/verify.py`。
+- 实测：期望和实扫均 12，却有 -3/+3/-2/+2 四组差异；减号只列正数，subtract 保留两侧各 5，零差不列，反序不变。只验合成聚合，不涉及业务事件去重或库存调整。
+- 清理：内存计数随测试退出，无临时文件、JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b483fd2ec8e444a615165b111b6fbd9d17dd51e0)。
