@@ -2919,3 +2919,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，官方 Linux amd64 v5.8.1 发布包按 GitHub SHA-256 校验，CPython 3.12.16、PyYAML 6.0.3，`python3 -B labs/kustomize-carrier-config-rollout/verify.py kustomize路径` 触发四次真实 build。启用默认哈希，规则从 v1 到 v2 时名字 `carrier-rules-4h8hb69h29` 至 `carrier-rules-742chcgftg`，Pod 引用对应更改且镜像不变。关哈希时虽然配置值更新，名字和模板完全没变。只验证渲染和业务标记，不部署、不接 Kubernetes 或容器。
 - 清理：解包、可执行文件、下载包和四份生成清单目录均清理，未修改预装 PyYAML、JAR、镜像和共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a22328b1d395e8f87dcc2965d27b4732c6ba529)。
+
+## 2026-12-07：采集掉队时 100% 发货成功率不可信
+
+- 选题：已有固定输入的加权比率和单个队列指标缺失案例，补上真实 PromQL 在目标缺失后重新计算比率的误报边界。参考官方记录规则、测试文档和 up 行为。
+- 实测：OpenAI 云电脑 Linux，官方 promtool 3.16.0 发布包按 GitHub SHA-256 校验，`promtool check rules labs/prometheus-shipment-ratio-coverage/rules.yml` 查过 5 条，`promtool test rules labs/prometheus-shipment-ratio-coverage/rules.test.yml` 全部通过。东仓完整时比率 99%；Worker 掉采集时原始 100%，覆盖 1/2 后正式比例不显示；Worker 离开发现仍只有 1/2。西仓覆盖完整、请求为零，无比率；名单外样本被排除。只在本机真实求值器注入合成数据，不接实际采集或监控。
+- 清理：精确删除本轮 promtool、发布包和解包目录；无服务、JAR、容器、镜像或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d603811af0ebc5df18554e3904028e9bb50d2f90)。
