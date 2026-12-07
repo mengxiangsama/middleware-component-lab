@@ -452,6 +452,8 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 ## OpenTelemetry
 
+短时任务使用 [SDK 刷出与关闭](../../labs/otel-shipment-export-flush/README.md)，核对主动刷出只涵盖已结束 Span，SDK 完成不等于后端持久化。
+
 - **常用功能**：采集和导出追踪、指标、日志。可先用 Java Agent 自动接入常用框架，再按需用 API 增加业务 span 或指标。
 - **最小接入**：启动应用时传入 `-javaagent`，设置 `OTEL_SERVICE_NAME`，选择 OTLP 导出协议和接收端。使用 Collector 时，配置 receiver、processor 和 exporter，并把它们接入对应信号的 pipeline。 [Java Agent 快速开始](https://opentelemetry.io/docs/zero-code/java/agent/getting-started/) · [Collector 配置](https://opentelemetry.io/docs/collector/configuration/)
 - **验证**：发一次跨服务调用，检查上下游 trace 是否关联，检查对应指标和日志是否到达预定接收端。短暂关闭接收端，观察导出队列、重试和丢弃。采样和进程内缓冲会影响信号的完整性。
