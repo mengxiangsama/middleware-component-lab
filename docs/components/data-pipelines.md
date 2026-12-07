@@ -213,6 +213,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 不同承运商复用同一状态码时，可以用组合键匹配由业务维护的状态表。[承运商 XML 状态转换](../../labs/lxml-carrier-xslt-routing/README.md)对照归一结果、未知码隔离和重复配置失败。
 
+## GNU sort
+
+分仓导出声明已排序时，先用相同的 locale、分隔符与键逐个核对，再用 `sort -m` 合并。[仓库发货分片](../../labs/gnu-sort-shipment-merge-check/README.md)对照返回 0 却少计与拒绝更新、修复后的汇总。
+
 ## Python gzip
 
 完整解压后发现缺失片段时，不应覆盖已有报表。运行 [Python gzip 报表完整验收](../../labs/python-gzip-report-completeness/README.md)，核对尾截断、丢失完整段及按行数发布。
