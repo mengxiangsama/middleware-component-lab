@@ -3108,3 +3108,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Schema 组合和未知字段门禁，未覆盖写了时间格式仍被 Python 检查器放过。对照 Draft 2020-12 与 jsonschema 官方实现。
 - 实测：Debian 13、CPython 3.12.16、jsonschema 4.26.0 与 RFC 3339 validator 0.1.4；用两组隔离 wheel 和 `python3 -S -B labs/jsonschema-shipment-timestamp/verify.py` 对照。仅安装基础包时启动自检退出 2，补足可选检查器后拦截缺时区、2 月 30 日、错误偏移和数值类型，只有 `000021` 及其 +08:00 时间进入内存接收端。无真消息队列或真正业务数据。
 - 清理：两组隔离 Wheel 解包目录和验证临时目录已删除，没有镜像、容器、JAR 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fcd3b5ae99f8caa6dfc37d4c7a35ade8b3b4dc7e)
+
+## 2026-12-08：PostgreSQL 跳锁领取与回执代数
+
+- 选题：既有 MySQL 跳锁、PostgreSQL 行锁超时与通知例程；缺 PostgreSQL 发货任务的一次领取、不同工作者连线与到期后的回写门槛。依据 PostgreSQL 17 SELECT/UPDATE 和上游隔离测试。
+- 实测：Debian 13 x86_64、实际 PostgreSQL 17.8 和 psycopg 3.3.2；`sh labs/postgres-shipment-lease-claim/verify.sh`。三个工作者和独立读连接确认锁住 000021 时 000022 先提交，首事务回滚后可领取 000021；到期边界代数 1→2，旧代与重复回执均更新 0，最终两单 DONE。未验证外部发货副作用、吞吐或队列公平性。
+- 清理：停止本轮回环数据库，校验后使用的 PostgreSQL 包、解包、数据、日志、隔离依赖与临时凭据已删除；无容器、镜像、共享依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df1ca5e295fed3cd4d55ccd595ff24ccb3cf9a00)
