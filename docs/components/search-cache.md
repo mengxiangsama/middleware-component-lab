@@ -476,6 +476,10 @@ docker stop "$redis_cart_lab"
 活动条目有独立 TTL 时，Redis 8 的 `HSETEX FXX KEEPTTL` 可保留期限并拒绝重建到期字段。运行 [Redis Hash 字段过期](../../labs/redis-cart-field-expiry/README.md)，对照普通 HSET、数值增减与原绝对期限。
 
 
+### 同 SKU 新预留拒绝旧请求
+
+字段存在和期限没变，不能证明还是同一次预留。运行 [Redis 预留身份校验](../../labs/redis-cart-hold-identity/README.md)，用真实 7.4.2 对照迟到请求、当前数量和截止时间。
+
 ### HyperLogLog 独立访客估算
 
 **适用场景**　活动看板需要统计每日和跨日独立访客，允许结果有统计误差。每天使用一个键，用同一种稳定的访客 ID 上报，跨日汇总时取并集。Redis HyperLogLog 每个键的结构最多约 12 KB，标准误差为 0.81%，实际误差会波动。需要保留成员名单或得到精确人数时，使用 Set 或从原始事件去重。

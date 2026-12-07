@@ -100,6 +100,7 @@
 | [OpenSearch](search-cache.md#opensearch) | 索引管理、检索、聚合与批量操作。**联调实测** · [搭配 Python 用 PIT 导出订单](../../labs/opensearch-pit-pagination/README.md)。 |
 | [Meilisearch](search-cache.md#meilisearch) | 全文检索、异步索引、过滤和排序。**联调实测** · [商品搜索、库存过滤与价格排序](../../labs/meilisearch-storefront/README.md)。 |
 | [Redis](search-cache.md#redis) | 键值缓存、计数、集合、排行、Streams、事务和 Functions。**联调实测** · [广播 Caffeine 失效](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)。 |
+| [Redis 预留身份](search-cache.md#同-sku-新预留拒绝旧请求) | 核对同 SKU 的预留 ID、数量与期限。**联调实测** · [新旧预留对照](../../labs/redis-cart-hold-identity/README.md)。 |
 | [Redis Hash 字段过期](search-cache.md#修改限时购物车条目时保留字段期限) | 和普通货品混放时保留活动截止。**联调实测** · [购物车字段期限](../../labs/redis-cart-field-expiry/README.md)。 |
 | [Redis Streams 组积压](search-cache.md#区分未投递与待确认) | 消费组 lag、pending 和起始位点。**联调实测** · [核对订单通知积压](../../labs/redis-stream-group-lag/README.md)。 |
 | [Redisson](search-cache.md#redisson) | Java 分布式集合、锁、信号量和限流。**联调实测** · [搭配 Valkey 共享报价服务额度](../../labs/redisson-shared-rate/README.md) · [拒绝过期持锁者扣库存](../../labs/redisson-fenced-inventory/README.md)。 |

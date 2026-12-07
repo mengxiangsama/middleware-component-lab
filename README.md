@@ -15,6 +15,7 @@
 | 盘点分片动态发现后怎样等齐再发布总数 | [JDK Phaser](labs/jdk-phaser-inventory-report/README.md)，核对正常汇总、失败不发布和空批。 |
 | Java 迁移运单字段时怎样拒绝旧名和新名冲突 | [Jackson 3 双写校验](labs/jackson-shipment-alias-conflict/README.md)，对照冲突顺序及字符串 ID 保留。 |
 | 发货对账怎样防止重复订单头把件数翻倍 | [pandas 关联校验](labs/pandas-shipment-join-guard/README.md)，核对跨承运商同号、缺头及空键。 |
+| 同 SKU 再预留后怎样拒绝上一轮迟到修改 | [Redis 预留身份](labs/redis-cart-hold-identity/README.md)，同时核对数量与绝对字段期限。 |
 | 修改限时购物车条目怎样不取消原期限 | [Redis Hash 字段过期](labs/redis-cart-field-expiry/README.md)，对照绝对写、保留 TTL 与到期后拒绝重建。 |
 | 库存已扣但消息没确认，另一实例怎样接手 | [Valkey Streams + SQLite](labs/valkey-stream-stock-reclaim/README.md)，核对接管、去重与确认后的待处理列表。 |
 | 两个消费组处理同一条订单事件，裁剪时怎样给慢的一组留正文 | [Redis Streams 多组确认裁剪](labs/redis-stream-trim-acks/README.md)，对照三种策略及待确认列表。 |
