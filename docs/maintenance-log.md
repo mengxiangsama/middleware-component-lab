@@ -3036,3 +3036,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有发货期限和行锁，尚缺开始时间不同但相交的月台预约。核对 PostgreSQL 区间约束、btree_gist 和上游测试。
 - 云端 Debian 13 x86_64／真实 PostgreSQL 17.8／btree_gist 1.7／Python 3.12.16／psycopg 3.3.2；`sh labs/postgres-dock-slot-exclusion/verify.sh`。初始 1 条，同月台交叉拒绝约束 no_overlap/23P01；相邻同月台和重叠时间的不同月台均通过，最终 3 条；空区间和双闭区间拒绝 half_open_finite/23514。没做真实迁移、生产业务或并发压测。
 - 清理：回环服务、Zonky JAR、私有认证与数据库目录、解包二进制和隔离 pip 均清，无 Docker、镜像或共享缓存写入。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2d0c67c584699db3dd78970a85a47d6e8d88ffbd)
+
+## 2026-12-08：Python Zstandard 多帧发货归档校验
+
+- 选题：现有 Go CSV 流与 Zstandard 字典教程，缺 Python 一次性解码可能只读取第一帧、保留部分结果的示例；参考 python-zstandard 接口和 Zstandard 帧格式。
+- 云端 Debian 13 x86_64，Python 3.12.16、python-zstandard 0.25.0、libzstd 1.5.7；`python3 -B labs/zstd-warehouse-frame-boundaries/verify.py`。默认单帧返回 1 行 2 件，单帧严格接口拒绝多余数据；跨帧读到 2 行 7 件。双帧门槛检查帧 EOF、剩余字节和清单摘要，截去最后两字节或追加第三帧都保留旧 1 行 1 件。无真实归档、文件写入、生产和解压资源上限。
+- 清理：只用已安装库和内存数据；无临时包、JAR、容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c5e5a95f9df11c78dd3ef562d171e1d6584ec07b)
