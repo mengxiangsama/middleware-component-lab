@@ -1202,6 +1202,10 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 
 Memcached 过期参数超过 30 天按 Unix 秒解释。运行 [活动缓存过期实验](../../labs/memcached-coupon-expiry/README.md)，实测一天数写错仍返回 STORED 却立即未命中，以及显式未来截止可读回剩余 TTL。
 
+### 区分回填占位与真实售罄
+
+Meta get 返回 W/Z 与空占位；只有有效值才能用于展示。运行 [库存回填](../../labs/memcached-stock-meta-recache/README.md)，核对条件写与真实 0。
+
 ## Caffeine
 
 共享异步加载不意味着共享调用超时。运行 [Caffeine 报价等待隔离](../../labs/caffeine-async-caller-timeout/README.md)，核对一个请求超时后另一个仍能收到报价。

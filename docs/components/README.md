@@ -114,6 +114,7 @@
 | [Valkey](search-cache.md#valkey) | 键值与数据结构命令、过期和故障转移。**联调实测** · [搭配 Lettuce 按键推送失效](../../labs/valkey-client-cache/README.md)。 |
 | [Hazelcast](search-cache.md#hazelcast) | Java 分布式内存数据和分区备份。**联调实测** · [搭配 Java 验证订单状态同步备份与接管](../../labs/hazelcast-imap-backup/README.md) · [成员写入后使客户端近缓存失效](../../labs/hazelcast-near-cache-invalidation/README.md)。 |
 | [Memcached](search-cache.md#memcached) | 共享键值缓存、TTL 与 CAS 条件更新。**联调实测** · [库存展示值并发更新与冲突重试](../../labs/memcached-cas-stock/README.md)。 |
+| [Memcached Meta 回填](search-cache.md#区分回填占位与真实售罄) | 冷缓存回填归属与 CAS。**联调实测** · [库存回填](../../labs/memcached-stock-meta-recache/README.md)。 |
 | [Memcached 过期参数](search-cache.md#核对活动缓存的-30-天边界) | 30 天边界、Unix 截止时间和即时回读。**联调实测** · [45 天活动缓存](../../labs/memcached-coupon-expiry/README.md)。 |
 | [Caffeine](search-cache.md#caffeine) | JVM 进程内缓存、加载和淘汰。**可运行** · [异步刷新](search-cache.md#热点商品详情异步刷新) · [按商品快照权重淘汰](../../labs/caffeine-weighted-product-cache/README.md)。**联调实测** · [搭配 Spring Cache 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价) · [Redis 广播失效](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) · [真实 HTTP 慢刷新、失败和硬过期](../../labs/caffeine-refresh-http/README.md) · [聚合列表未命中 SKU 后批量查价](../../labs/caffeine-bulk-product-prices/README.md)。 |
 | [Spring Cache](search-cache.md#spring-cache) | 用注解声明读取、写入和失效策略。**联调实测** · [搭配 Caffeine 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价)。 |

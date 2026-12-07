@@ -35,6 +35,7 @@
 | 供应商发货 CSV 怎样先校验原始文件再导入 | [OpenSSL Ed25519 文件验签](labs/openssl-ed25519-shipment-csv/README.md)，核对改件数、换行和换公钥均被拒。 |
 | 修改东仓运行时规则为何会影响西仓 | [PyYAML 锚点与对象](labs/pyyaml-warehouse-runtime-isolation/README.md)，对照浅拷贝、全量和逐仓隔离。 |
 | 仓区关闭扫码时，怎样避免被默认值重新开启 | [jq 仓区开关](labs/jq-warehouse-scan-overrides/README.md)，区分缺字段、false 和无效配置。 |
+| 库存缓存冷启动时怎样只让一个请求回填 | [Memcached Meta 回填](labs/memcached-stock-meta-recache/README.md)，区分正在回填的空占位和真实库存 0。 |
 | 另一个连接已更新库存，看板缓存怎样知道 | [SQLite data_version](labs/sqlite-inventory-cache-data-version/README.md)，对照同连接写、外部提交和错标旧值。 |
 | Java 定时和手动对账怎样在同机不撞写 | [JDK FileLock](labs/jdk-filelock-shipment-report/README.md)，核对同 JVM、跨 JVM 和释放后重试。 |
 | 对账已退出为何下一轮仍提示占锁 | [util-linux flock 子进程](labs/flock-reconcile-child-inheritance/README.md)，对照默认继承和 --close。 |
