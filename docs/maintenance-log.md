@@ -2940,3 +2940,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，`java labs/jdk-submissionpublisher-partial-delivery/Verify.java`。真实 SubmissionPublisher 容量 1 与同线程执行器，第二版 offer 返回 -1 且仅慢审计丢弃，快视图已处理；整次重试让快视图见 rev-2 两次，慢方补请求后仍只有 rev-1。仅内存订阅者对照，无生产库存、持久化和多线程性能结论。
 - 清理：源文件方式及私有 JVM 临时目录，退出后无 JAR/class、镜像、容器或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f41b5e2b5a22097b39149e0389d3dbce30672795)。
+
+## 2026-12-08：覆盖扫码开关为 false 时检查 Helm 最终清单
+
+- 选题：已覆盖 Helm values 的 schema 校验，未覆盖类型正确而模板 default 把 false 又恢复 true。参考官方模板函数、values 合并及上游发布。
+- 实测：OpenAI 云电脑 Linux，校验 Helm 官方 SHA-256，实际运行 Helm 4.3.2+g8346aaa、Python3.12.16、PyYAML 6.0.3，`python3 -B labs/helm-explicit-false-switch/verify.py helm路径`。关闭配置 lint 通过，文件 false 或 --set false 时错误模板输出 true、直接引用输出 false；默认均 true；--set-string false 被布尔 schema 拒绝。仅本地渲染与产物检查，未应用集群或连接真实仓库。
+- 清理：本轮 Helm 下载、解包、专有配置/缓存等目录清理，不修改预装依赖、共享缓存、容器镜像或 JAR。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/001bb669ac0c3bcac77e25a864f77ed10fa7eceb)。
