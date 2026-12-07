@@ -2457,3 +2457,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16、校验官方源码并构建 Redis 7.4.2 与同版 CLI。执行 `JOBS=4 timeout -k 10s 190s bash labs/redis-stream-group-lag/verify.sh` 对应独立候选脚本。从头建组初始 lag/pending=3/0，拉两条变 1/2，确认变 1/0，最后回到 0/0；从尾建组会略过三条历史，首次追加后实际 lag=NULL，修正原以为会读到 1 的断言，再拉取只得到第四条。任意中间起点初始 lag=NULL，拉到最后后恢复为 0、仍有两条待确认。未测真实消息消费、监控部署或生产数据。
 
 **清理**　两次运行均停止回环 Redis，归档、源码、编译制品、日志和专用临时目录均已删除；无 JAR、容器、镜像或共享依赖缓存改动。 [运行教程](../labs/redis-stream-group-lag/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e242b6bf628869985924fb00b738f4d1a954aa2e)
+
+## 2026-12-07 · JDK 共享报价的单请求超时
+
+**选题理由**　仓库已有进程内回源合并、队列拒绝与 Go 调用方取消，补 Java CompletableFuture 的超时方法会修改同一实例这一差异。参考 [JDK CompletableFuture](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html) 及其 orTimeout、copy 契约。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `timeout 12s java labs/jdk-shared-quote-deadline/Verify.java`，独立三次及放入仓库后一次通过。直接 orTimeout 返回同一对象、两方均超时，后到报价不再能完成共享结果；副本超时及另一副本取消独立，仍能交付 SKU-42、1190 分、版本 28。真实 JDK 语义，合成报价，不测真实网络、锁、缓存或负载。
+
+**清理**　仅源码模式，运行进程退出，无 .class、JAR、依赖、容器、镜像或其他生成物。候选目录已移入独立检出。 [运行教程](../labs/jdk-shared-quote-deadline/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3bc2d8bf7a200334ec7e25d0c22b3fe6f413dd8c)
