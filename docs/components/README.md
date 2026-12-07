@@ -243,6 +243,7 @@
 | [Woodstox](data-pipelines.md#woodstox) | StAX 游标、XML 命名空间与错误位置。**本机实测** · [按批暂存仓库发货清单](../../labs/woodstox-shipment-manifest/README.md)。 |
 | [lxml XSLT](data-pipelines.md#lxml-xslt) | XML 命名空间、样式表和键匹配。**本机实测** · [按仓库统一承运商状态](../../labs/lxml-carrier-xslt-routing/README.md)。 |
 | [GNU sort](data-pipelines.md#gnu-sort) | 验证分片顺序并按同一比较条件合并。**本机实测** · [仓库发货分片](../../labs/gnu-sort-shipment-merge-check/README.md)。 |
+| [Python Counter](data-pipelines.md#python-counter) | 保留分组统计的正负差。**本机实测** · [仓库盘盈盘亏](../../labs/python-counter-inventory-balance/README.md)。 |
 | [Python csv](data-pipelines.md#python-csv) | CSV 表头、行宽和父子明细合同。**本机实测** · [发货批次校验](../../labs/python-csv-shipment-schema-gate/README.md)。 |
 | [Python gzip](data-pipelines.md#python-gzip) | 流式压缩、可控头和 CRC 校验。**本机实测** · [复现发货 CSV 压缩摘要](../../labs/python-reproducible-gzip-export/README.md)。 |
 | [JDK Properties](data-pipelines.md#jdk-properties) | 按明确字符集读取配置并处理文件头。**本机实测** · [中文面单配置](../../labs/jdk-properties-shipment-charset/README.md)。 |
