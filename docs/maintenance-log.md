@@ -3196,3 +3196,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 ### 同段未发布选题：Maven 资源过滤占位符
 
 - 用 JDK 21.0.13.1 启动 SHA-512 核验后的 Maven 3.9.11；隔离空本地仓库无法从 Maven Central 解析 maven-resources-plugin:3.3.1，Java 报 DNS 暂不可用，资源目标未执行。未绕过云端限制、未发布未验证教程、未计教程数。独立解包、临时仓库和试验夹具已清理，未使用共享 Maven 缓存。
+
+## 2026-12-08：Lucene 商品命中数下限
+
+- 选题：已有刷新、价格字段和同义词，缺 TopDocs 命中数为何不是精确总数。读取 10.6.0 IndexSearcher 和 TopScoreDocCollector。
+- 实测：Debian 13 / JDK 21.0.13.1 / Lucene 10.6.0，`sh labs/lucene-match-count-threshold/verify.sh`。真实 2400 项内存索引：scanner 返回 5 项、总数下限 1001，同读者 count 为 2205；shelf 明确 EQUAL_TO 195。不测试集群/真实目录、性能或生产索引。
+- 清理：索引与读写器关闭，临时两份 JAR 与目录清理，无容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c86cef5df977c9598d4631f2014758d713c50b73)
