@@ -2670,3 +2670,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、官方 NGINX 1.28.0 源码（SHA-256 `c6b5c6b086c0df9d3ca3ff5e084c1d0ef909e6038279c71c1c3e985f576ff76a`），`./configure --without-http_rewrite_module --without-http_gzip_module && make -j4`；执行 `NGINX_BIN=/path/to/nginx python3 -B labs/nginx-shipment-reload-confirmation/verify.py`，三次通过。
 - 结果：真实 master 遇自建回环 socket 占用新监听，`-t` 和 `-s reload` 均为 0；日志报告无法绑定，原端口新连接仍读 v1、000021、4 件。关闭本轮 socket 后重载完全相同文件，两个地址均读 v2 和 7 件。仅测试隔离静态响应，未验证编排、TLS 或外部服务。
 - 清理：本轮 NGINX master 与 worker 停止、回环 socket 释放，配置、日志、源码包和单独构建目录删除；未生成 JAR 或使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c496fc8f2dab17c75cd45f221e95aa5dd0f4e9ca)。
+
+## 2026-12-07 · GNU sort 发货分片排序验收
+
+- 选题：同一运单可横跨分仓分片，流式合并的 0 退出码不证明满足预排序前提。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、GNU coreutils 9.7、CPython 3.12.16；运行 `python3 -B labs/gnu-sort-shipment-merge-check/verify.py` 两次。
+- 实测：带旧无序西仓分片的真实 `sort -m` 退出 0，运单 000021 被拆为 2 与 7 件，映射只剩 7。相同比较规则逐个 `sort -c` 拦下失序，原文件字节保持；修复后合并并核对为 9/4/3 件、总数 16，保留运单前导零。用合成 TSV，未验证通用 CSV、事件完整性、海量文件或并发。
+- 清理：分仓输入、临时及发布用合成文件均随独立目录删除；未生成 JAR、未使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ac8cc2ae8f30bfaa99f4a3e63b46019ef9a14db9)。
