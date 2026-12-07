@@ -2912,3 +2912,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，用 nginx.org 发布密钥验证 1.30.8 源包签名（签名指纹 D6786CE303D9A9022998DC6CC8464D549AF75C0A；临时 keyring 不建立 Web of Trust），实际编译并执行 `sh labs/nginx-stock-read-fallback/verify.sh`。真实 NGINX 和两个回环 GET 服务；健康 200 不碰备用，关闭回退时 503 不碰备用，放开 503 后实际序列 503,200 返回备用库存 7；两边 503 时只命中两次并返回 503。未测写操作、连接超时、数据同步或线上网关。
 - 清理：本轮 NGINX 和 HTTP 子服务停止，源归档、签名、临时 keyring、构建产物、独立配置及日志均删除；无容器、镜像、JAR 或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/519d7536b13c6b8b855124b3bd60ec5b584ebef1)。
+
+## 2026-12-07：改发货环境变量配置时，部署清单要指向新版本
+
+- 选题：已有 Kustomize 环境覆盖和 schema 校验，未覆盖 ConfigMap 内容更新时是否改变 Pod 模板。参考 Kubernetes Kustomize generators、环境变量更新和上游 v5.8.1。
+- 实测：OpenAI 云电脑 Linux，官方 Linux amd64 v5.8.1 发布包按 GitHub SHA-256 校验，CPython 3.12.16、PyYAML 6.0.3，`python3 -B labs/kustomize-carrier-config-rollout/verify.py kustomize路径` 触发四次真实 build。启用默认哈希，规则从 v1 到 v2 时名字 `carrier-rules-4h8hb69h29` 至 `carrier-rules-742chcgftg`，Pod 引用对应更改且镜像不变。关哈希时虽然配置值更新，名字和模板完全没变。只验证渲染和业务标记，不部署、不接 Kubernetes 或容器。
+- 清理：解包、可执行文件、下载包和四份生成清单目录均清理，未修改预装 PyYAML、JAR、镜像和共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a22328b1d395e8f87dcc2965d27b4732c6ba529)。
