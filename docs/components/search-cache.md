@@ -1380,6 +1380,10 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 **最新修订明确清空字段**：用 `arg_max_null` 保留当前状态的 NULL，并用修订号区分未上报。运行 [DuckDB 运单修订](../../labs/duckdb-shipment-cleared-label/README.md) 对照普通聚合回填旧号的结果。
 
+### 增量事件中缺键不等于清空
+
+增量字段只在键出现时更新。[发货 PATCH](../../labs/duckdb-shipment-patch-presence/README.md)对照缺键、显式清空与替换，不把不同来源的增量协议归为同一种。
+
 ## RapidFuzz
 
 文本相似度适合整理候选，不能替代目录身份。运行 [RapidFuzz 球星卡候选](../../labs/rapidfuzz-card-catalog-gate/README.md)，核对三个满分命中、精确版本和评级先决条件，以及未确认不挂成交价。

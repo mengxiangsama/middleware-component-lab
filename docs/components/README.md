@@ -122,6 +122,7 @@
 | [H3](search-cache.md#h3) | 六边形空间索引、邻格遍历和球面距离。**本机实测** · [仓库配送点分桶与邻区候选](../../labs/h3-shipment-neighborhood/README.md)。 |
 | [ClickHouse 价格前值](search-cache.md#保留价格窗口边界之外的前值) | 四位小数的前值、真实零与无记录。**联调实测** · [价格变化窗口](../../labs/clickhouse-price-window-predecessor/README.md)。 |
 | [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md) · [按版本对账发货金额](../../labs/clickhouse-versioned-shipments/README.md) · [按照发货时间匹配历史供货成本](../../labs/clickhouse-asof-shipment-cost/README.md)。 |
+| [DuckDB PATCH](search-cache.md#增量事件中缺键不等于清空) | 保留 JSON 字段存在性与独立修订。**本机实测** · [增量发货运单](../../labs/duckdb-shipment-patch-presence/README.md)。 |
 | [DuckDB](search-cache.md#duckdb) | 嵌入式分析 SQL、CSV 与 Parquet 查询。**联调实测** · [按 Parquet 日期分区核对订单](../../labs/duckdb-parquet-report/README.md) · [合并改版前后的订单结构](../../labs/duckdb-parquet-schema/README.md) · [保留当前修订的明确空值](../../labs/duckdb-shipment-cleared-label/README.md)。 |
 | [RapidFuzz](search-cache.md#rapidfuzz) | 文本候选评分与目录身份校验。**本机实测** · [避免同编号不同变体串价格](../../labs/rapidfuzz-card-catalog-gate/README.md)。 |
 
