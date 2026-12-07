@@ -2591,3 +2591,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Go CSV 行复用，不涉及逐行发货数据中长行让读取循环提前停止。[Scanner.Buffer](https://pkg.go.dev/bufio#Scanner.Buffer) · [Scanner.Err](https://pkg.go.dev/bufio#Scanner.Err) · [Go 1.26.2 源码](https://github.com/golang/go/blob/go1.26.2/src/bufio/scan.go)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Go 1.26.2 官方发行包 SHA-256 校验。用隔离缓存执行 `GO111MODULE=off go test -count=3 -v`。默认读取到 1 行/2 件后报 token too long；查 Err 及 64 KiB 上限拒绝整批；128 KiB 边界下 3 行/14 件，前导零不变。超过上限、坏 JSON、零件数仍整体拒绝。只验真实 Go 标准库和本地 NDJSON，不测试线上接口或并发上传。
 - 清理：逐行文件及测试目录自动清除，官方工具包、解包、编译缓存和临时工作路径已精准删除；无 JAR、镜像或共享依赖修改。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a64dad5fd389b3828ed29a178c571076e9ec5f1b) · [运行教程](../labs/go-scanner-shipment-report/README.md)。
+
+## 2026-12-07 · DuckDB 最新运单修订的显式空值
+
+- 选题：已有 DuckDB 结构演进和注册/首付报表，没有同一订单最新修订明确清空运单号后拒绝复用旧值。[官方聚合文档](https://duckdb.org/docs/stable/sql/functions/aggregates)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、DuckDB 1.4.4 官方 PyPI wheel。直接执行验证和 `sh labs/duckdb-shipment-cleared-label/verify.sh` 均通过，各跑正反两个导入顺序。普通 arg_max 错留 A 的 000021；arg_max_null 保留修订 2 的 NULL，只有 B 的 000052 可用。区分无历史和已知无号，拒绝重复修订。同为本机内存合成状态，未验生产源或发货。
+- 清理：关闭所有内存库，临时安装、下载与临时工作目录已删，pip 不缓存，无 JAR、容器、镜像或共享依赖变更。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9945b4ca23a4b8729bbdcc95180ecd9dddf8f9af) · [运行教程](../labs/duckdb-shipment-cleared-label/README.md)。
