@@ -2747,3 +2747,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、etcd 3.6.8 官方 Linux amd64（SHA-256 `cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693`）。`ETCD_BIN=/path/to/etcd python3 -B labs/etcd-packing-route-mod-revision/verify.py` 三次真实网关事务通过。
 - 实测：旧 Version=1 在重建后接受并覆盖西仓 7 为东仓 2。旧 ModRevision 拒绝保留西仓 7，新修订更新西仓 9；原 CreateRevision 下也拒绝迟到修改。仅隔离单节点与合成路由，无真实集群、灾备或跨库。
 - 清理：停止本轮 etcd、释放回环端口，临时状态日志、数据、二进制和压缩包删除，未生成 JAR 或使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f858ec0d8d2389c4eae16e65857c59716594bff5)。
+
+## 2026-12-07 · Python csv 发货批次模板验收
+
+- 选题：与 Java Commons CSV 读费用的教程互补，验证 Python strict 仅管格式，仍须守表头、行宽与父子明细关联。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16；`python3 -B labs/python-csv-shipment-schema-gate/verify.py` 两次通过。
+- 实测：重复订单编号即使 strict 也被后一列覆盖。校验通过的换序 BOM CSV 保留 19 位父单及后缀 -1/-2，SKU 分别为 SKU-002/009、2/5 件，引用换行备注完整。重名/缺列、长/短行和重复明细均拒绝并保持上次结果。不涉实际合作方、Excel 或 Java 导入。
+- 清理：合成 CSV 和批次全部在内存，流关闭，未生成文件、JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/57c5af078691825e16d14954436c319cda95143d)。
