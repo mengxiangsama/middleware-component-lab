@@ -194,6 +194,7 @@
 | [xxHash](data-pipelines.md#xxhash) | 非加密流式指纹与固定字节序。**本机实测** · [不同分块核对同一发货清单](../../labs/xxhash-shipment-stream/README.md)。 |
 | [fxamacker/cbor](data-pipelines.md#fxamackercbor) | Go CBOR 编解码、确定性和严格字段校验。**本机实测** · [为库存快照生成稳定内容指纹](../../labs/cbor-stock-fingerprint/README.md)。 |
 | [Apache Avro](data-pipelines.md#apache-avro) | 事件 Schema、二进制编码与逻辑类型。**本机实测** · [以 decimal 精确传递发货费用](../../labs/avro-shipment-fee-decimal/README.md)。 |
+| [Avro 字段别名](data-pipelines.md#分步迁移运单字段名) | reader 别名、双向兼容及空默认值风险。**本机实测** · [运单字段滚动迁移](../../labs/avro-shipment-field-rename/README.md)。 |
 | [Apicurio Registry](data-pipelines.md#apicurio-registry) | 消息 Schema 登记、版本与兼容性。**联调实测** · [搭配 Avro 检查订单事件的演进](../../labs/apicurio-avro-compatibility/README.md)。 |
 | [Redpanda Connect](data-pipelines.md#redpanda-connect) | 数据管道、Bloblang 转换与错误分流。**联调实测** · [隔离无效发货事件](../../labs/redpanda-connect-shipment-quarantine/README.md)。 |
 | [JSONata](data-pipelines.md#jsonata) | JSON 查询、字段映射、格式转换和断言。**本机实测** · [Node.js 统一承运商状态回调](../../labs/jsonata-carrier-webhook/README.md)。 |

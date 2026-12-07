@@ -144,6 +144,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 **状态枚举演进**：运行 [Avro 发货状态回退](../../labs/avro-shipment-status-enum/README.md)，核对未知符号、reader 枚举默认值和发货通知分支。
 
+### 分步迁移运单字段名
+
+先更新 reader 兼容旧新 writer，再切生产者；旧 reader 不会因新 writer 设置别名自动兼容。运行 [Avro 运单字段别名](../../labs/avro-shipment-field-rename/README.md)，核对旧读新、新读旧、桥接 reader 和空默认值是否保留真实 ID。
+
 ## Apicurio Registry
 
 - **常用用法**。集中登记 Avro、JSON Schema 或 Protobuf 等消息 Schema。用 `groupId` 归类、用 `artifactId` 标识 Schema，按 version 管理演进。每个版本有独立的 `globalId`，内容相同的多个版本可共享 `contentId`。在控制台创建一项 Avro artifact 并上传首版，例如 `lab/orders-value` 的版本 `1`，Schema 可使用含 `id: long` 和 `status: string` 的 `OrderStatus` record。 [核心概念](https://www.apicur.io/registry/docs/apicurio-registry/3.3.x/getting-started/assembly-registry-concepts-glossary.html) · [控制台注册](https://www.apicur.io/registry/docs/apicurio-registry/3.3.x/getting-started/assembly-managing-registry-artifacts-ui.html)

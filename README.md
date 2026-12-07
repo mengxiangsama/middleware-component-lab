@@ -165,6 +165,7 @@
 | 库存快照字段顺序不同怎样生成相同的内容指纹 | [Go CBOR + SHA-256](labs/cbor-stock-fingerprint/README.md)，运行 `go -C labs/cbor-stock-fingerprint test -count=1 -v`，核对确定性编码和无效输入。 |
 | 发货费用、冲减和零值在事件中怎样保留两位小数 | [Apache Avro decimal + Java](labs/avro-shipment-fee-decimal/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/avro-shipment-fee-decimal/pom.xml clean test`，核对实际二进制往返及精度错误。 |
 | 旧消费者收到新发货状态怎样避免误发通知 | [Apache Avro 枚举回退](labs/avro-shipment-status-enum/README.md)，实测无默认值、转人工回退和危险默认值。 |
+| Avro 运单字段改名，旧消费者和新生产者怎样先后上线 | [Avro reader 字段别名](labs/avro-shipment-field-rename/README.md)，核对两方向解析及 ID 是否保留。 |
 | 订单消息增加字段时怎样检查旧消息仍可读 | [Apicurio Registry + Avro](labs/apicurio-avro-compatibility/README.md)，运行 `python3 labs/apicurio-avro-compatibility/verify.py /path/to/quarkus-run.jar` 核对版本兼容与拒绝。 |
 | 发货事件走 HTTP 时，CloudEvents 元数据放在请求头还是正文 | [CloudEvents Go SDK](labs/cloudevents-http-parcel/README.md)，运行 `go -C labs/cloudevents-http-parcel test -count=1 -v`，核对两种模式和缺失事件 ID。 |
 | 同一消息 Topic 里的打包和交接事件怎样映射到各自的 Java 类型 | [Jackson 3 类型字段](labs/jackson-shipment-event-types/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jackson-shipment-event-types/pom.xml clean test`，核对 JSON 往返和未知事件。 |
