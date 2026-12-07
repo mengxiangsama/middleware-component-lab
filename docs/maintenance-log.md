@@ -2471,3 +2471,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：旧例程只核对恢复，不核对故障持续到超出宽限时的状态。[官方指令说明](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_use_stale)说明指令优先；[1.28.0 源码](https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_upstream.c)分开处理错误响应与连接错误。例程 [NGINX 旧缓存宽限](../labs/nginx-catalog-stale-deadline/README.md)，[提交 3867e535b7b4f62767887281668f0866395a6732](https://github.com/mengxiangsama/middleware-component-lab/commit/3867e535b7b4f62767887281668f0866395a6732)。
 - 实测：OpenAI 托管 Debian 13 x86_64，官方源码 NGINX 1.28.0、GCC 14、Python 3.12.16；运行 `JOBS=8 sh labs/nginx-catalog-stale-deadline/verify.sh`。源站 `max-age=3, stale-if-error=7`，真实代理到回环 HTTP。首次假设只用头部也能回退源站 503，实测断言失败；看源码后改为三路对照重测。4.51 秒：仅头部遇 503 返回 503 EXPIRED，指令与断开路线都 200 STALE。12.00 秒：指令仍送 v1，断开路线返回 502 EXPIRED，仅头部遇 503 仍 503。库存故障时保持 503，恢复后介绍全为 v2、库存 2，三类源站计数 8/4/4。未测第二上游、CDN 或生产环境。
 - 清理：两次均停止临时代理和源站，删除本轮源码包、编译产物、配置、缓存和日志；空临时目录已移除。JAR 基线 0，未生成 JAR、没有 Docker 镜像或共享缓存改动。
+
+## 2026-12-07｜SQLite：按 RETURNING 行号重查触发器计算后的件数
+
+- 选题：主目录已有延迟外键的提交示例，未验证 AFTER 触发器对返回数据与已落盘值的区别。[SQLite 官方限制](https://sqlite.org/lang_returning.html#limitations_and_caveats)及[官方测试](https://github.com/sqlite/sqlite/blob/master/test/returning1.test)。示例 [发货件数与 outbox](../labs/sqlite-returning-trigger-outbox/README.md)，[提交 ef72354201ad775bcc6fc70bb12fefd231984f82](https://github.com/mengxiangsama/middleware-component-lab/commit/ef72354201ad775bcc6fc70bb12fefd231984f82)。
+- 实测：托管 Debian 13 x86_64、Python 3.12.16、SQLite 3.53.1，运行 `python3 -B labs/sqlite-returning-trigger-outbox/verify.py`。实际触发器把 3 包×4 件写成 12，但 RETURNING 的件数为 0；直接用它写待发记录后得到明细 12/事件 0，事务内重查、再写 outbox 得到 12/12。独立读连接在每次提交前均看不到事件，提交后核对运单与 SKU 前导零、件数和外键。没有测试实际投递和生产数据库。
+- 清理：两种候选测试的本轮临时数据库及目录均删除，未生成 JAR、镜像和共享缓存。
