@@ -2684,3 +2684,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、logrotate 3.22.0（官方 Debian amd64 包及 libpopt0，均核对 Debian 页面 SHA-256，仅提取隔离运行）、CPython 3.12.16。执行 `LOGROTATE_BIN=/path/to/logrotate python3 -B labs/logrotate-shipment-file-reopen/verify.py` 三次通过。
 - 实测：真实 `logrotate -f -s` 对隔离配置轮转。create 加普通 FileHandler 时新 inode 无新行，归档含 000021/000042；换 WatchedFileHandler 后两文件各一条；copytruncate 保持原 inode，本例串行两次写均可见，未测复制与截断中的竞争、系统采集器或真实业务。
 - 清理：三个分支的日志、状态文件、配置和本轮 Debian 解包/下载删除；未执行系统配置、不装系统包、无 JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8f7a04f1e1ed3f7d6d100b63aae9903084e7cee2)。
+
+## 2026-12-07 · JDK Properties 面单配置编码
+
+- 选题：面单配置读取不报错但中文或首键错误，既有运单文本教程未覆盖 Properties 字节流/字符流差异。
+- 环境与命令：OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1，执行 `java labs/jdk-properties-shipment-charset/Verify.java` 两次，通过源文件启动。
+- 实测：UTF-8 原字节用 `load(InputStream)` 无异常但标题错误；严格 Reader 保留北仓-当日达/000021，带 BOM 若不剥离导致首键不匹配。适量剥离一次后结果相同；旧 ASCII Unicode 转义走旧路径仍正确；畸形 UTF-8 拒绝。合成内存数据，不涉及 Spring、实际供应商与打印机。
+- 清理：内存流关闭，工作树没有生成 class/JAR/缓存，无镜像或容器。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1dcb1b7cc8cf5a3a0a6b944e4dd884dfca106f9)。
