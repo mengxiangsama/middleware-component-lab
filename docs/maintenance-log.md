@@ -2573,3 +2573,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有单一系列的历史恢复，同路径日报和月结却可能在默认分组下相互挤掉。[Restic 保留规则](https://restic.readthedocs.io/en/stable/060_forget.html) · [v0.20.0 源文件](https://github.com/restic/restic/blob/v0.20.0/cmd/restic/cmd_forget.go)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Restic 0.20.0 官方 Linux amd64 包通过 SHA-256，Python 3.12.16。运行 `python3 -B -u labs/restic-shipment-retention-groups/verify.py /absolute/path/to/restic` 两次通过。真实临时仓库两日报、两月结，默认只保留最新日报；加 tags 分组各留最新；只选月结不触及日报。按完整 ID 恢复并验证月结 11 件、源日报 13 件，四快照仍在。只用 dry-run，不执行实际删除、prune 或远程备份。
 - 清理：临时密码、快照仓库、输入、恢复目录、发行包及二进制均删除；禁用共享 Restic 缓存，无容器、镜像或 JAR。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f5653dd539a1da488f5b084bb3f9d80e7416d8b) · [运行教程](../labs/restic-shipment-retention-groups/README.md)。
+
+## 2026-12-07 · ICU4J 面单标题的 UTF-8 字节和字素边界
+
+- 选题：ICU4J 有排序，缺少面单对接时既限制编码字节又保住可见字符的例子。[字符边界文档](https://unicode-org.github.io/icu/userguide/boundaryanalysis/) · [ICU 79.1](https://github.com/unicode-org/icu/releases/tag/release-79.1)。
+- 实测：OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1、ICU4J 79.1（切换至官方发布 API 下载后按资产 SHA-256 核对）。`java --class-path /absolute/path/to/icu4j-79.1.jar labs/icu4j-shipment-label-byte-limit/LabelPrefix.java` 连跑 3 次。10 字节码点写法拆掉 emoji 簇，字素方法保留 6 字节的仓库；完整组合分别在 20 字节放不下、21 字节刚好、22 字节容纳尾字母。组合重音、零和负预算、未配对代理项均核对。未调用承运商、数据库或打印机。
+- 清理：官方下载 JAR/发布元信息与专用目录已删除；源码模式无库内 JAR/class，无容器、镜像或共享缓存修改。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/921156a5862d34d8d0aafa2dfc04bc2be2a6db93) · [运行教程](../labs/icu4j-shipment-label-byte-limit/README.md)。
