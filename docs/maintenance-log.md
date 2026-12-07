@@ -2657,3 +2657,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：既有 HTTPX 时间预算，缺少传输压缩长度与业务导入体积上限的分离。[HTTPX 流式响应](https://www.python-httpx.org/quickstart/#streaming-responses) · [0.28.1 解码器](https://github.com/encode/httpx/blob/0.28.1/httpx/_decoders.py)。
 - 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、预装 HTTPX 0.28.1。`python3 -B labs/httpx-shipment-decoded-budget/verify.py` 三次通过。真实环回 HTTP，gzip 246 字节、原文 1,945；两编码都在 1,944 拒绝、保留原对象，在 1,945 验收 80 行/240 件和 000021。503 不导入。仅测应用累计解码预算，不保证解码器内部空间、生产或 CDN。
 - 清理：测试服务及客户端显式关闭，数据、压缩结果和输出均在内存；无 JAR、镜像、临时下载或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6bff17ab66eef0bc449f66c442f744c8aae2ca38) · [运行教程](../labs/httpx-shipment-decoded-budget/README.md)。
+
+## 2026-12-07 · 补充既有 ICU4J 面单教程的 JDK 内置对照
+
+- 选题：现有教程适用于 ICU4J。对近期常用的 JDK 21，实测能否不加依赖满足原语料，并明确特定 Unicode 版本差异。此项为已有教程补充，不计新篇。[Java 21 BreakIterator](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/BreakIterator.html) · [Unicode 15.1 GB9c](https://www.unicode.org/reports/tr29/tr29-43.html#GB9c)。
+- 实测：OpenAI 托管 Debian 13 x86_64。此段 `java labs/icu4j-shipment-label-byte-limit/CompareJdk21.java` 不带额外 JAR，OpenJDK 21.0.13.1 三过，原中文、组合 emoji 与重音边界一致。此前同台实际对照（UTC 07:10）：ICU4J 79.1 SHA-256 校验后，对 U+0915 U+094D U+0924 在 6 字节时返回空，JDK 留两个码点；9 字节都完整。先前对照不计本段时长，也不宣称其他 JDK 或所有语言等同。
+- 清理：本轮源码模式无 JAR/class，独立工作目录清理；先前 ICU 封包也已删。本次没有镜像或共享依赖改动。 [对照提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4a76b97ab8b46b774fe2ed87ad5e2c0162a459f) · [原教程和补充](../labs/icu4j-shipment-label-byte-limit/README.md)。
