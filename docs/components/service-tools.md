@@ -460,6 +460,11 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 批处理消费者可以从每条消息的 `traceparent` 提取各自上下文，为批次独立创建消费 Span，并对有效来源分别添加 Link。运行 [OpenTelemetry Java 发货 Span Links](../../labs/otel-shipment-batch-span-links/README.md)，核对一条新消费 trace、两个真实 Span ID 与缺少来源时的行为。[OpenTelemetry Span Links](https://opentelemetry.io/docs/specs/otel/trace/data-model/#links)
 
+### 将链路上下文传入复用的 Java 线程
+
+在线程池提交时包装当前 Context；任务结束后须恢复原线程状态。运行 [OpenTelemetry Java 执行器传播](../../labs/otel-executor-shipment-context/README.md)，核对两个独立父链路和失败后的复用。
+
+
 ### 将发货指标增量转换为累计值
 
 如果上报端每次发送最近周期的单调增量，而接收端使用累计计数，可用 Collector Contrib `delta_to_cumulative` 在同一处理实例内累计同一指标流。运行 [Collector 增量转累计](../../labs/otel-delta-to-cumulative/README.md)，核对连续上报的实际累计值与指标点时间。[OpenTelemetry 数据模型](https://opentelemetry.io/docs/specs/otel/metrics/data-model/)

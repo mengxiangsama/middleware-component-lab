@@ -396,6 +396,7 @@
 | 订单报错后怎样集中检索完整 Java 堆栈 | [Fluent Bit + Loki](labs/fluent-bit-java-multiline/README.md#搭配-loki-集中检索完整堆栈)，从文件采集到按服务查异常，也可以[单独验证多行合并](labs/fluent-bit-java-multiline/README.md#验证方法)。 |
 | 发货日志怎样筛选字段并区分坏记录 | [Vector + HTTP 日志接收端](labs/vector-log-routing/README.md)，运行 `python3 labs/vector-log-routing/verify.py --vector /absolute/path/to/vector` 核对转发内容与拒绝原因。 |
 | 发货日志怎样用 Alloy 采集并带上稳定标签 | [Grafana Alloy + Loki 写入](labs/grafana-alloy-shipment-logs/README.md)，准备 Alloy 后运行 Go 集成测试，解码真实写入请求并核对正文。 |
+| Java 发货线程池怎样保留每笔请求的 Trace | [OpenTelemetry 执行器 Context](labs/otel-executor-shipment-context/README.md)，对照普通提交、父级继承和异常后复用。 |
 | 一批发货来自多条调用链时怎样关联各个来源 | [OpenTelemetry Java Span Links](labs/otel-shipment-batch-span-links/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/otel-shipment-batch-span-links/pom.xml clean test`，核对新 trace、父级和 Link。 |
 | 订单服务和库存服务怎样接出同一条调用链 | [OpenTelemetry Java + JDK HTTP](labs/otel-java-http-propagation/README.md)，运行 `./mvnw -B -f labs/otel-java-http-propagation/pom.xml clean verify` 核对 `traceparent` 与 span 父子关系。 |
 | 怎样保留失败发货的整条链路并减少健康轨迹量 | [OpenTelemetry Collector 尾采样](labs/otel-tail-sampling-errors/README.md)，把 Collector Contrib 加入 `PATH`，运行 `python3 labs/otel-tail-sampling-errors/verify.py` 核对错误链路。 |
