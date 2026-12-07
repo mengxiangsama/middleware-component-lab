@@ -2489,3 +2489,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有 Go CSV 用法只计数不留行，补齐缓冲到批量写入或入队的所有权场景。[标准库 Reader](https://pkg.go.dev/encoding/csv#Reader) · [Go 1.26.2 Reader 实现](https://go.googlesource.com/go/+/refs/tags/go1.26.2/src/encoding/csv/reader.go)。[示例](../labs/go-csv-shipment-row-reuse/README.md)，[提交 2f2a26a04d447c453e15987d922dc018feb4aa67](https://github.com/mengxiangsama/middleware-component-lab/commit/2f2a26a04d447c453e15987d922dc018feb4aa67)。
 - 实测：托管 Debian 13 x86_64，从 Go 官方下载 `go1.26.2.linux-amd64.tar.gz` 并核对官方 SHA-256，隔离且禁用依赖网络，运行 `go test -count=3 -v ./verify_test.go` 并另跑一次。真实 `encoding/csv` 开启复用后直接保留每行，三个运单都变成 `000017`；关闭或复制后各种字段保留，修改第一行不串改第二行；后续坏行缺列返回 `ErrFieldCount` 且无半批。不覆盖实际 DB、并发和内存基准。
 - 清理：删除本轮下载的 Go 工具包、解包目录、独立编译缓存和 Go 临时目录；无 JAR、镜像和共享缓存改动。
+
+## 2026-12-07｜JDK HttpClient：面单响应头与完整响应体的不同期限
+
+- 选题：仓库有重试预算/其他 HTTP 客户端的下载实验，缺 JDK 21 收到头部后仍等响应体及业务回执核对。[官方 BodyHandlers](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpResponse.BodyHandlers.html#ofInputStream())、[客户端源码](https://github.com/openjdk/jdk21u/tree/master/src/java.net.http)。[面单下载例程](../labs/jdk-http-label-body-budget/README.md)，[提交 6546311526229570aae51aa498a9b2ee42b35dd3](https://github.com/mengxiangsama/middleware-component-lab/commit/6546311526229570aae51aa498a9b2ee42b35dd3)。
+- 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，运行 `java --add-modules jdk.httpserver labs/jdk-http-label-body-budget/Verify.java`。实际回环 HTTP/1.1；`ofInputStream` 先取得 200 和首字节，1200 ms 请求预算之后依然在读，解除闸门才到齐；等待完整缓冲的业务预算到期则取消，不使用部分内容。完整但运单错的 200 拒绝；有效数据接受 `label:000031:000042`。最终版本重跑两次。未验证 HTTPS、HTTP/2、真实远端取消和大响应缓冲。
+- 清理：所有本轮 HTTP 源站、客户端及 Java 虚拟线程关闭；源码模式不生成磁盘 class/JAR，未新增镜像和共享依赖。
