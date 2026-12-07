@@ -40,7 +40,7 @@
 | [ArchUnit](application-modularity.md#archunit) | 分析 Java 编译类并校验包依赖与分层。**本机实测** · [检查发货应用层绕过领域端口的调用](../../labs/archunit-shipment-layering/README.md)。 |
 | [jte](application-modularity.md#jte) | Java 类型化 HTML 模板、构建时生成与上下文转义。**本机实测** · [预编译发货邮件模板](../../labs/jte-shipment-email/README.md)。 |
 | [Eclipse Parsson](application-modularity.md#eclipse-parsson) | Jakarta JSON Processing 实现、JSON 对象和 Merge Patch。**本机实测** · [保留或删除运单备注并替换数组](../../labs/parsson-shipment-merge-patch/README.md)。 |
-| [ICU4J](application-modularity.md#icu4j) | Java 国际化、语言排序规则。**本机实测** · [按拼音和 ID 为中文仓库稳定分页](../../labs/icu4j-warehouse-pinyin/README.md)。 |
+| [ICU4J](application-modularity.md#icu4j) | Java 国际化、语言排序规则。**本机实测** · [按拼音和 ID 为中文仓库稳定分页](../../labs/icu4j-warehouse-pinyin/README.md) · [面单标题按字素限制 UTF-8 字节](../../labs/icu4j-shipment-label-byte-limit/README.md)。 |
 | [Guice](application-modularity.md#guice) | Java 依赖注入、模块与 MapBinder 策略表。**本机实测** · [按履约方式选择发货处理策略](../../labs/guice-fulfillment-mapbinder/README.md)。 |
 | [MapStruct](application-modularity.md#mapstruct) | 编译时生成映射代码，支持现有对象和字段白名单更新。**本机实测** · [运单 PATCH 保留未修改字段](../../labs/mapstruct-shipment-patch/README.md)。 |
 | [Hibernate Validator](application-modularity.md#hibernate-validator) | Jakarta Validation 实现、分组与嵌套级联。**本机实测** · [按创建和部分修改校验运单参数](../../labs/hibernate-validator-shipment-request/README.md)。 |

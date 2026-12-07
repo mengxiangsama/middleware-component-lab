@@ -22,6 +22,7 @@
 | 推荐最低价变化后怎样隔离旧请求的晚到回填 | [NGINX 快照缓存键](labs/nginx-recommendation-cache-generation/README.md)，对照无版本旧价与新版本命中。 |
 | 两个作业读到同一库存时怎样通过 HTTP 阻止覆盖 | [JDK If-Match 库存版本](labs/jdk-http-if-match-stock/README.md)，核对 428、412 和重读后重新计算。 |
 | 库存预留没收到响应时怎样避免重复扣减 | [JDK HTTP + H2 库存回执](labs/jdk-http-h2-reservation-replay/README.md)，核对同样读到 5 件时，两种请求历史如何分别重试。 |
+| 面单标题怎样限 UTF-8 字节又不切断 emoji | [ICU4J 字素边界](labs/icu4j-shipment-label-byte-limit/README.md)，对照码点截断、组合重音和无效输入。 |
 | 供应商发货 CSV 怎样先校验原始文件再导入 | [OpenSSL Ed25519 文件验签](labs/openssl-ed25519-shipment-csv/README.md)，核对改件数、换行和换公钥均被拒。 |
 | 仓库积压指标怎样区分 0 单和未上报 | [Prometheus 缺失指标](labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。 |
 | Kafka 一仓失败怎样暂停该分区、不耽误另一仓 | [Kafka 分区暂停和位点](labs/kafka-warehouse-partition-pause/README.md)，核对继续消费、恢复与组位点。 |

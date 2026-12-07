@@ -28,6 +28,10 @@ Python 仓库服务可用 Wasmtime 加载一份 WebAssembly 报价规则，再�
 
 Java 仓库后台可以用 ICU4J 的中文拼音 Collator 排列仓库名称，再以稳定仓库 ID 决定同名项顺序。运行 [ICU4J 中文仓库分页](../../labs/icu4j-warehouse-pinyin/README.md)，核对反转输入后的三页结果和两个同名仓库的页边界。 [ICU 排序规则](https://unicode-org.github.io/icu/userguide/collation/)
 
+### 显示标题的 UTF-8 字节上限
+
+这里限制编码后的字节并保留完整字素簇，不等于标签的打印宽度。运行 [ICU4J 面单标题](../../labs/icu4j-shipment-label-byte-limit/README.md)，核对组合 emoji 和重音字。
+
 ## Guice
 
 Java 发货应用可让独立模块通过 MapBinder 注册各自的履约策略，再由业务服务注入策略表。运行 [Guice 发货履约策略](../../labs/guice-fulfillment-mapbinder/README.md)，核对自提、承运、未注册方式和重复注册报错。 [Guice MapBinder](https://github.com/google/guice/wiki/Multibindings#mapbinder)
