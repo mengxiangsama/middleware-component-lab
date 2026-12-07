@@ -3066,3 +3066,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有失败时删除半成品的例程，还需处理命令成功但两份制品不配对。参考 GNU Make 多目标规则和上游 grouped_targets 测试。
 - 云端 Debian 13 x86_64／GNU Make 4.4.1／Python 3.12.16；`python3 -B labs/gnu-make-shipment-grouped-outputs/verify.py`。独立目标分别生成 2 次且批次/摘要错配；&: 分组并行请求只生成 1 次，输入未变无新执行；依次删清单、删报表都整组重建，保持批次和 SHA-256 对应及 2 行 7 件。未测生产发布指针、外部读者或构建进程异常退出。
 - 清理：make 子进程已结束，临时 CSV、清单、计数文件和检验目录已清；无 JAR、镜像、容器或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8dede9c73deabf80a071c8d65317af516b280402)
+
+## 2026-12-08：lxml 月台清单的 XML Schema 键与引用
+
+- 选题：JAXP 类型校验和 lxml XSLT 已有；补单份清单内部的存在性和复合唯一性，区分不同月台同号。参考 lxml 文档、W3C 身份约束和上游测试。
+- 云端 Debian 13 x86_64／Python 3.12.16／lxml 6.1.1／libxml2 2.14.6。`python3 -B labs/lxml-dock-manifest-keys/verify.py`。不存在的月台、同月台重复运单、重复月台声明均按对应约束拒绝，旧东 1 不变；不同月台的文本运单号 000021 合法，汇总东 2/西 5。只测合成单文件 XML 和真实校验器，无生产数据、签名或并发写入。
+- 清理：使用既有库，内存运行，无临时包、字节码、JAR、容器、镜像或共享缓存更改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/11cb555ffba583f8cbdf86177613cc359938d796)
