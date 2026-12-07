@@ -279,6 +279,10 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 - **顺序与重放**｜Stream 序列可用于顺序读取，多个 worker 并行完成和超时重投会改变业务处理顺序。按保留策略确定可回放范围。Limits 受时间、消息数和大小等上限约束，WorkQueue 在确认后删除已处理消息。 [顺序读取](https://docs.nats.io/learn/jetstream/ordered-consumer) · [保留策略](https://docs.nats.io/learn/jetstream/retention-policies)
 - **验证**｜模拟 worker 卡顿超过 ACK 时限及迟到 ACK，检查重复执行与停机后的进度恢复。让固定错误的消息达到投递上限，确认能追踪并修复。用实际保留配置验证可重放窗口。
 
+### 共享拉取消费者按条业务确认
+
+多个 Worker 可以乱序完成业务，同一个 pull consumer 不应让后到确认顺带确认没完成的更早消息。运行 [逐条发货确认](../../labs/nats-jetstream-pull-ack-scope/README.md) 对照消费者 pending、重投和业务件数。
+
 ### 搭配 Go 验证发货发布去重窗口
 
 发货事件在写入 Stream 后丢失确认时，发布者可沿用原 `Nats-Msg-Id` 重试。运行 [NATS JetStream 发布去重实验](../../labs/nats-jetstream-publish-dedup/README.md)，核对去重期间返回原序号和内容，以及窗口过后服务端接受新的记录。需要防止消费副作用重复时，再在业务存储中保存稳定事件 ID。[JetStream 去重](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive#message-deduplication)

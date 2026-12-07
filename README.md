@@ -72,6 +72,7 @@
 | 订单落库后怎样可靠地向其他服务发布消息 | [RocketMQ 事务消息实验](#run-locally)，启动 Broker 和示例应用，用 HTTP 请求观察提交、回滚、事务回查和消费去重。 |
 | 订单付款截止后怎样触发一次检查 | [RocketMQ 延时与定时消息](docs/components/messaging.md#订单定时消息)，用 Broker 和 Java 客户端对照计划投递、实际存储与消费时间。 |
 | 订单库和库存库怎样一起提交或回滚 | [Apache Seata AT + PostgreSQL](labs/seata-at-jdbc/README.md)，准备 JDK 25 和 Seata Server 后运行 `./mvnw -B -ntp -f labs/seata-at-jdbc/pom.xml -Dservice.default.grouplist=127.0.0.1:38091 clean verify`，核对订单、库存与回滚日志。 |
+| 发货 Worker 先完成后到消息，会不会替另一 Worker 确认旧消息 | [NATS JetStream 拉取消费确认](labs/nats-jetstream-pull-ack-scope/README.md)，对照 pending 和发货件数。 |
 | NATS 怎样验证发布库存事件的 Worker 身份 | [NATS NKeys + Go](labs/nats-nkey-stock-auth/README.md)，运行 `go -C labs/nats-nkey-stock-auth test -count=1 -v`，核对真实签名认证、库存消息和缺少凭据时的拒绝。 |
 | Core NATS 实例下线怎样处理已经在客户端队列的订单 | [JNATS Dispatcher 排空](labs/nats-dispatcher-drain/README.md)，对照直接关闭、排空和应用线程池。 |
 | 结算查询库存时怎样区分无订阅者和应答超时 | [Core NATS + Go](labs/nats-core-request-reply/README.md)，核对两实例分发、取消订阅和沉默订阅。 |
