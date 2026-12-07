@@ -26,6 +26,7 @@
 | 面单标题怎样限 UTF-8 字节又不切断 emoji | [ICU4J 字素边界](labs/icu4j-shipment-label-byte-limit/README.md)，对照码点截断、组合重音和无效输入。 |
 | 退役扫码设备的证书仍未过期，怎样阻断访问 | [OpenSSL 客户端吊销](labs/openssl-scanner-client-revocation/README.md)，对照有效、已吊销和没载入列表。 |
 | 供应商发货 CSV 怎样先校验原始文件再导入 | [OpenSSL Ed25519 文件验签](labs/openssl-ed25519-shipment-csv/README.md)，核对改件数、换行和换公钥均被拒。 |
+| 修改东仓运行时规则为何会影响西仓 | [PyYAML 锚点与对象](labs/pyyaml-warehouse-runtime-isolation/README.md)，对照浅拷贝、全量和逐仓隔离。 |
 | 仓区关闭扫码时，怎样避免被默认值重新开启 | [jq 仓区开关](labs/jq-warehouse-scan-overrides/README.md)，区分缺字段、false 和无效配置。 |
 | 另一个连接已更新库存，看板缓存怎样知道 | [SQLite data_version](labs/sqlite-inventory-cache-data-version/README.md)，对照同连接写、外部提交和错标旧值。 |
 | 对账已退出为何下一轮仍提示占锁 | [util-linux flock 子进程](labs/flock-reconcile-child-inheritance/README.md)，对照默认继承和 --close。 |

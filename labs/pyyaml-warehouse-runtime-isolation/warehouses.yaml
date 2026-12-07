@@ -1,0 +1,8 @@
+default: &shared_rule
+  limits:
+    units: 15
+  carriers:
+    - regular
+warehouses:
+  east: *shared_rule
+  west: *shared_rule
