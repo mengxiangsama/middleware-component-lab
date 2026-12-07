@@ -2507,3 +2507,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Lucene 库存刷新示例，未对照同一业务价格有三种字段表达时的结果。[官方 IndexWriter](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/index/IndexWriter.html) · [NumericDocValuesField](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/document/NumericDocValuesField.html) · [例程](../labs/lucene-price-representation-update/README.md) · [提交 9995bb5c0fadd6479f4033f8bb4cacb50d8ddaed](https://github.com/mengxiangsama/middleware-component-lab/commit/9995bb5c0fadd6479f4033f8bb4cacb50d8ddaed)。
 - 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Lucene 9.12.3 Maven Central jar（核对仓库 SHA-1），`java -cp /path/to/lucene-core-9.12.3.jar labs/lucene-price-representation-update/Verify.java` 用真实 Lucene 内存索引。只更新排序列后 SKU 000042 以 200 分排首，但展示 700、300 分以内未命中；按 SKU 完整替换后排序、展示均为 200，仅该 SKU 命中 300 分以内。每次都刷新 NRT 搜索视图，检查完整两行及唯一 SKU。本例不涉及服务、持久化恢复或生产系统。
 - 清理：关闭本轮搜索器、索引器与内存目录，删除本轮下载的 jar、校验文件和依赖临时目录；无镜像或共享缓存改动。
+
+## 2026-12-07｜ClickHouse：四位价格报表先补起点前最近一笔
+
+- 选题：只在查询时段内跑 `lagInFrame` 会丢失第一笔前价。已有商品版本与价格匹配教程没有核对该窗口和相同毫秒。[ClickHouse lagInFrame](https://clickhouse.com/docs/reference/functions/window-functions/lagInFrame) · [Decimal](https://clickhouse.com/docs/sql-reference/data-types/decimal) · [chDB](https://github.com/chdb-io/chdb)。[例程](../labs/clickhouse-price-window-predecessor/README.md)，[提交 c9c6d7e564f512e118c272c46e9b9ca2da93ac6c](https://github.com/mengxiangsama/middleware-component-lab/commit/c9c6d7e564f512e118c272c46e9b9ca2da93ac6c)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、chDB 4.5.1 与 chdb-core 26.11.1，实际 `version()` 为 26.11.1.1。运行 `sh labs/clickhouse-price-window-predecessor/verify.sh`。直接过滤使 SKU 000042 的第一笔缺前价；补入前值 12.3401 后对 12.3499 得 0.0098，同毫秒按序号再得 0.0050，随后降 -0.0049，不变行 0.0000；另一 SKU 无前值保持 NULL；排除 10:00 的样本。仅嵌入式 MergeTree 合成事件，不推断生产引擎版本、分布式成本或仪表盘状态。
+- 清理：两次真实运行各自关闭 chDB 会话并删除本轮依赖解包、临时本地数据库、目录及下载；pip 禁用持久缓存，无 JAR 或镜像。
