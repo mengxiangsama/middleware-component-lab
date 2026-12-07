@@ -76,6 +76,10 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 
 给合作方交付接口定义和公开样例时，用提交里的 `export-ignore` 过滤内部夹具，再检查归档文件本身。运行 [发货接口交付包](../../labs/git-archive-shipment-contract/README.md)，对比旧标签、未提交属性与已审核的新标签。
 
+## Git 发布祖先检查
+
+发布门禁先验证历史齐备，再检查已上线修订是候选祖先。运行 [Git 浅克隆祖先检查](../../labs/git-shallow-release-ancestry/README.md)，看对象齐备但中间历史缺失的不同退出码。
+
 ## Kustomize
 
 - **适用场景**。预发与生产的大部分 Kubernetes 清单相同，只需分别管理副本数、镜像标签或命名空间。把共享资源放在 base，把环境差异放在 overlay。

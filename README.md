@@ -46,6 +46,7 @@
 | HikariCP 软驱逐时在途库存事务会不会中断 | [HikariCP + H2](labs/hikaricp-soft-evict-stock/README.md)，核对事务提交、满池和物理会话更换。 |
 | Artemis 发货事件重发怎样去重，重启后会怎样 | [Artemis 发布去重缓存](labs/artemis-shipment-duplicate-cache/README.md)，对照同地址、另一地址、持久重启和逐出。 |
 | 为什么同一发货 CSV 的压缩版还在返回旧数量 | [Caddy 预压缩文件](labs/caddy-shipment-precompressed/README.md)，对照两种客户端结果与重新生成。 |
+| CI 浅克隆为何误判候选不包含线上提交 | [Git 发布祖先检查](labs/git-shallow-release-ancestry/README.md)，区分缺历史与确实非祖先。 |
 | 发货接口交付包怎样只包含已审核的文件 | [Git archive](labs/git-archive-shipment-contract/README.md)，核对工作树属性、旧标签和实际 tar 内容。 |
 | 一个发货 ZIP 有两份同名报表，怎样拒绝歧义 | [Python zipfile](labs/python-zip-shipment-members/README.md)，对照按名读取与完整清单。 |
 | CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |
