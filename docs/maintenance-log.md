@@ -3174,3 +3174,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有服务端 Caddy 路径重写与 JDK 重试/正文预算，缺客户端 URI 合成丢版本路径的实测。对照 JDK URI 和 OpenJDK 实现。
 - 实测：Debian 13 / JDK 21.0.13.1，`java --add-modules jdk.httpserver labs/jdk-uri-shipment-endpoint/Verify.java` 两次通过。真正回环 HTTP 客户端与服务端收到三条请求，都是 200，缺尾斜杠丢 v1、相对路由有前导斜杠丢目录，两次均兜底；正确目录加相对路由保留完整版本路径/warehouse=east，返回 000021,7。未接真实承运或 HTTPS。
 - 清理：本轮两个 JDK 组件已关闭，无编译包、JAR、日志、容器、镜像或共享依赖改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48b4630c8d5790a9821a4e664152d2447ac73744)
+
+## 2026-12-08：Reactor 报价订阅上下文
+
+- 选题：已有 Reactor 报价顺序与 OTel 线程跨接入，缺 Reactor Context 可见方向、同线程不同订阅的隔离。参照官方 Context 参考及 deferContextual 实现。
+- 实测：Debian 13 / JDK 21.0.13.1 / Reactor 3.9.0 / Reactive Streams 1.0.4，`sh labs/reactor-carrier-request-context/verify.sh`；实际切工作线程入口 ThreadLocal 不在，错误方向读不到。共享同一 worker 上两个订阅各取 quote-east/quote-west，新订阅不继承。仅 JVM，不含 WebFlux、MDC 或实际下游。
+- 清理：两个 JAR 和本轮临时目录删，Scheduler 已释放，无镜像、容器或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b9e1382b3410d2cd79f459c6199310def5112dab)
