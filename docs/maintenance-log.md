@@ -2891,3 +2891,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux / Git 2.56.1，`sh labs/git-shell-checkout-line-endings/verify.sh`。同一合成脚本索引始终 LF，在无属性且 `core.autocrlf=true` 的检出成 CRLF、直接启动失败；加 `*.sh text eol=lf` 后相同配置检出工作区 LF、实际返回 `shipment_batch=7`、两个 Git blob 内容精确相同。只覆盖 Linux 对照检出，不使用或声称验证用户 Windows/Mac。
 - 清理：三个仅用于测试的独立临时 Git 仓库/检出及输出均删除；未改项目的 `.gitattributes`、全局配置、容器、JAR、镜像或共享资源。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/47d96f19120aa3cc63ee69cf37b818059f7ef14f)。
+
+## 2026-12-07：NumPy 批量库存归集不能覆盖重复索引
+
+- 选题：现有 NumPy 例程校验金额乘积溢出，没有覆盖不同事件命中同一仓/SKU 数组位置时，普通高级索引赋值丢掉增量。参考 NumPy ufunc.at、官方索引说明与上游测试。
+- 实测：OpenAI 云电脑 Linux，CPython 3.12.16 / NumPy 2.3.5，`python3 -B labs/numpy-repeated-stock-index/verify.py`。合成库存接收 7 条、身份去重后 6 条，普通高级索引输出 [-1,3,-4]，逐事件 add.at 得到 [6,3,0] 合计 9；保留文本 SKU 000042/42 与仓库区别，同一身份不同载荷拒绝。仅内存归集，不测并发、持久化幂等或溢出。
+- 清理：测试数组随进程退出，无下载或临时文件；保留运行前 NumPy 依赖，无 JAR、容器、镜像或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9fa14ee3140a4639670aa894e0f5629b65d49003)。
