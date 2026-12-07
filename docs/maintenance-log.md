@@ -2609,3 +2609,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 WAL 快照、备份和约束，无本地服务缓存感知外部提交及标记顺序对照。[官方 data_version](https://www.sqlite.org/pragma.html#pragma_data_version) · [隔离](https://www.sqlite.org/isolation.html) · [官方测试](https://github.com/sqlite/sqlite/blob/master/test/dataversion1.test)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16、SQLite 3.53.1，`python3 -B labs/sqlite-inventory-cache-data-version/verify.py` 连过三次。真实 WAL 文件双连接：本连接提交 5 不变标记；另一连接回滚 6 不影响；提交 8 改标记。控制顺序重现先读 8、再写 9、旧数据错标新信号；正确刷新拿到 9。禁止在长事务内复用此缓存，重开连接无条件重建。不验集群或生产。
 - 清理：关闭连接，临时主文件/WAL/SHM 和父工作目录已空并删除；无新增依赖、JAR、镜像或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca083b161c87eaeeac79f56fd2d66637be39fe8e) · [运行教程](../labs/sqlite-inventory-cache-data-version/README.md)。
+
+## 2026-12-07 · OpenSSL 客户端设备证书吊销和网关验收
+
+- 选题：已有服务端证书呈现/信任链和签名，没有退役设备仍处于证书有效期时的撤销验收。[openssl-ca](https://docs.openssl.org/3.5/man1/openssl-ca/) · [OpenSSL 校验选项](https://docs.openssl.org/3.5/man1/openssl-verification-options/)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16、OpenSSL CLI 与 Python 链接均 3.5.9。运行 `python3 -B labs/openssl-scanner-client-revocation/verify.py` 连过三次，真实环回 mTLS 1.2。启用检查后有效客户端获确认，合成退役证书被 23 拒绝；只载入未启用检查时退役证书会过；启用却缺 CRL 时有效证书报 3。未验 OCSP、链路升级、会话恢复或生产。
+- 清理：每次只用本轮的一次性 CA，线程/套接字均退出，临时数据、证书、私钥和 CRL 已清，独立目录已空；无 JAR、镜像、出站服务或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0a8a109969ec5167e88ab9ff4a0ca13307b780d5) · [运行教程](../labs/openssl-scanner-client-revocation/README.md)。
