@@ -2353,3 +2353,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `timeout 20 java labs/jdk-order-stock-lock-cycle/Verify.java` 两次及差异检查。真实两个平台线程各持一把 ReentrantLock 形成等待环，monitor-only 没发现，完整检测返回两 ID，所等锁持有者互相对应。只中断示例线程，修复统一顺序后两个合成更新完成。未测生产 JVM、数据库锁、分布式或虚拟线程。
 
 **清理**　四个工作线程均退出，源码模式无 .class 或 JAR，未使用容器、镜像或共享缓存。 [运行教程](../labs/jdk-order-stock-lock-cycle/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8122b3842f3004bf8e3d5d6c3034e43bdb4facfe)
+
+## 2026-12-07 · Redis Streams 多消费组确认裁剪
+
+**选题理由**　同步 main，查看 Redis 7.4 历史裁剪、消息接管和 Valkey 库存去重。补库存先确认、通知待重读时两组确认如何影响正文的实验，不重复接管教程。参考 [XTRIM](https://redis.io/docs/latest/commands/xtrim/) 和 [XREADGROUP](https://redis.io/docs/latest/commands/xreadgroup/)，官方 [Redis 8.4.9 源码](https://github.com/redis/redis/tree/8.4.9) 和 [发行校验值](https://github.com/redis/redis-hashes/blob/master/README)。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16、实际 Redis 8.4.9 和同版 CLI。执行 `JOBS=4 timeout -k 12s 360s bash labs/redis-stream-trim-acks/verify.sh`。两组都确认了第一条，只有库存组确认了第二条。首次精确裁剪 `ACKED` 删除 1 条、通知仍能读到订单 102 正文，补确认后再删 1 条；`KEEPREF` 删除 2 条且订单 102 待确认记录没有正文；`DELREF` 删除 2 条且订单 102 不在通知待确认列表。核对两组 ID、实际重读和删除计数。未测试生产实例、真实通知、集群、近似裁剪或吞吐。
+
+**清理**　回环 Redis 进程已退出，官方源码包、编译对象与二进制、日志及专用临时父目录已删除，JAR 基线为 0 且未新增；无容器、镜像或共享缓存改动。 [运行教程](../labs/redis-stream-trim-acks/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e3815cc19a06457b0c12e3196d71af1947ad6cd6)
