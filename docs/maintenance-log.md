@@ -2425,3 +2425,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、Python 3.12.16、Psycopg 3.3.2、真实 PostgreSQL 17.8。执行 `timeout -k 10s 120s sh labs/postgres-concurrent-shipment-index/verify.sh` 对应的独立候选脚本，同版制品及校验值。已有重复返回 23505，系统目录两标志 false，同名 IF NOT EXISTS 仍 false；修复测试数据、移除失败对象重建后两标志 true，同商家重复被拒，其他商家仍能用原运单号。未测试线上热写、迁移框架或大表耗时。
 
 **清理**　回环服务已退出，发行 JAR、驱动、解包、配置、日志、数据和临时父目录已精确清理，无容器、镜像或共享缓存改动。 [运行教程](../labs/postgres-concurrent-shipment-index/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cc48e3b76b73972b728b76a85b5d06ba508d6610)
+
+## 2026-12-07 · NGINX 公开介绍旧缓存与实时库存
+
+**选题理由**　已有版本化缓存键与冷填充锁，补上游 503 时公开介绍允许降级但库存必须暴露失败。参考 [NGINX 代理旧缓存](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_use_stale) 和 [缓存状态](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#var_upstream_cache_status)。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16，从官方源码构建真实 NGINX 1.28.0。执行 `JOBS=4 timeout -k 10s 145s sh labs/nginx-catalog-stale-stock/verify.sh` 对应独立候选脚本，配置 `-t` 通过。回环 HTTP 中先 MISS/HIT；上游已 503 且缓存过期，介绍响应 200/STALE v1 而库存返回 503、不提供旧 7 件。上游恢复返回 EXPIRED v2 后 HIT，库存返回实时 2 件。未测 Ingress、CDN、生产流量或硬性陈旧上限。
+
+**清理**　只退出本轮 NGINX、上游和本地 HTTP 连接；源码包、对象、二进制、构建日志、缓存文件及临时目录删除，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/nginx-catalog-stale-stock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d1e08b8defebb44a396de7cf2dba804dc0c6007)
