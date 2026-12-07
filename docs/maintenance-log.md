@@ -3238,3 +3238,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：接续前面的 Maven 资源过滤候选，已有 Enforcer 依赖检查但无构建与运行时占位符隔离。对照 Maven Resources 过滤说明、3.3.1 参数实现。先前 Java 直接解析仓库失败；本次用正常 Maven proxy 设置复用云电脑已提供的批准网络，并用独立本地仓库，未改系统或共享设置。
 - 实测：Debian 13 / JDK 21.0.13.1 / Maven 3.9.11 官方包 SHA-512 校验通过 / Resources Plugin 3.3.1，`sh labs/maven-resource-delimiters/verify.sh` 使用本轮临时 settings。两构建成功，版本均 1.2.3；默认分隔符会固化假地址 https://build.invalid，禁默认分隔符后输出仍为 `${WAREHOUSE_ENDPOINT}`。只核对真实插件产出的文本，不使用真实端点或测试 Spring 绑定。
 - 清理：临时 settings、Maven 分发包及解包、隔离依赖仓库、输出资源全部清理；未写共享 Maven 缓存，无容器或镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4150b8f62e638afae20ea15a0035eae4a8b71648)
+
+## 2026-12-08：SQLite 库存审计迁移按业务结果验收
+
+- 选题：现有 SQLite RETURNING 例程关注触发器运行后返回的值，本轮覆盖 DDL 可成功但触发器因 UPDATE OF 错列未运行。
+- OpenAI 云 Debian 13 x86_64，Python 3.12.16 / SQLite 3.53.1，运行 `python3 -B labs/sqlite-warehouse-trigger-columns/verify.py`。独立读连接实见错列时已提交 6 件但审计 0；改用 AFTER UPDATE + WHEN 后备注及同值无审计，6→0 恰 1 条；未提交的 0→2 与对应记录均回滚。未验证并发、历史回填或投递。
+- 临时数据库目录退出后不存在；未生成 JAR 或下载镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c6f06c96c258b0cc40246309cbe04e4d7ebb3a1)
