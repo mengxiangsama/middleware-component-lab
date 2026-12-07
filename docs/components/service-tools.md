@@ -39,6 +39,10 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 派单副本错过的 Watch 修订号已被压缩时，读取当前前缀快照并整体替换本地列表，再从快照修订号加一重建 Watch。运行 [etcd Watch 压缩恢复](../../labs/etcd-watch-compaction/README.md)，核对已经删除的 Worker 消失，以及读快照与开始 Watch 之间的写入仍能收到。
 
+### 用 ModRevision 挡住迟到的打包路由更新
+
+键删除重建后 Version 可能回到 1；只用这个版本比较会接受旧写入。[打包路由条件更新](../../labs/etcd-packing-route-mod-revision/README.md)用真实 Txn 对照拒绝、保留和读新值后更新。
+
 ## ZooKeeper
 
 ZooKeeper 让分布式应用用带路径的 znode 保存小型协调数据。节点版本可用于条件修改，客户端可注册 Watch 感知变化。接入时选择业务专用路径，在两个客户端中分别写入和读取节点，核对版本的变化。Java 应用可搭配 [Apache Curator](#apache-curator) 管理会话和本地配置缓存。[ZooKeeper 开发文档](https://zookeeper.apache.org/doc/r3.9.3/zookeeperProgrammers.html)
