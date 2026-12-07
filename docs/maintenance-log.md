@@ -3138,3 +3138,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Webhook 分组合并，缺 equal 把缺失标签和空值视为相等时的漏报对照。比对官方 inhibit_rule、Alerts API 和抑制源码。
 - 实测：Debian 13 / Python 3.12.16 / Alertmanager 0.35.0（8cf67a8，Linux amd64 发布包 SHA-256 已核对）。`python3 -B labs/alertmanager-warehouse-inhibition/verify.py` 接本轮 alertmanager 与 amtool 的路径，两种配置均通过检查；先提交源再提交目标，独立 API 核对 inhibitedBy，真实回环 Webhook 仅收西仓；加两个非空匹配后收西仓、空标签、缺标签，东仓仍被抑制。最终脚本连续两次通过。早期同时投递的实验出现过已开始通知的竞争，所以未宣称同时到达必然抑制。不测试 Prometheus 采集、HA 或值班平台。
 - 清理：本轮 Alertmanager 与 Webhook 进程退出，临时配置/日志、校验清单、压缩包和两个二进制删除，无镜像、容器、JAR 或共享依赖修改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d99353b3b031c9f11cfbc59a3a58dddc9ff64118)
+
+## 2026-12-08：pandas 仓库到账覆盖核对
+
+- 选题：已有 pandas 的时间和连接例程，缺值班常见的未上报、真实零、金额未知以及缺仓金额在汇总时如何区分。核对 pandas 2.2 API 和分类测试。
+- 实测：Debian 13 / CPython 3.12.16 / pandas 2.2.3，`python3 -B labs/pandas-warehouse-coverage/verify.py`。对照传统参数东/西/南均为零且漏金额，修正后东实收 0、西金额未知、南无行，缺仓 1190 分；4 条均纳入覆盖核对。仅内存样本，不接生产数据或看板。
+- 清理：进程退出后无持久生成物，未安装共享依赖，无镜像、容器或 JAR。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9823ac2a0881350915d0d5a683e160fd353477ae)
