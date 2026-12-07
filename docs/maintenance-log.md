@@ -3060,3 +3060,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 HTTP 响应长度和连接复用例程，补 Node fetch 先收到头、正文仍需中止的调用边界。参考 Node fetch、WHATWG Fetch 和 Undici 测试。
 - 云端 Debian 13 x86_64 / Node v24.22.3，`node labs/node-fetch-shipment-body-deadline/verify.mjs`。真实回环 HTTP：头 200 已观察到，半截 JSON 等到 2 秒总预算中止，旧 1 件不动；503 即使正文像成功也拒绝；完整 200 使回执变 7 件且运单仍为 000021。无真实承运商、代理、吞吐或大响应测试。
 - 清理：结束定时器、关闭回环 server 和连接；无 JAR、npm 依赖、镜像、容器或临时下载。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ac139b0a81a347a6ec092fd31494f6d382c373b)
+
+## 2026-12-08：GNU Make 发货报表与校验清单分组目标
+
+- 选题：已有失败时删除半成品的例程，还需处理命令成功但两份制品不配对。参考 GNU Make 多目标规则和上游 grouped_targets 测试。
+- 云端 Debian 13 x86_64／GNU Make 4.4.1／Python 3.12.16；`python3 -B labs/gnu-make-shipment-grouped-outputs/verify.py`。独立目标分别生成 2 次且批次/摘要错配；&: 分组并行请求只生成 1 次，输入未变无新执行；依次删清单、删报表都整组重建，保持批次和 SHA-256 对应及 2 行 7 件。未测生产发布指针、外部读者或构建进程异常退出。
+- 清理：make 子进程已结束，临时 CSV、清单、计数文件和检验目录已清；无 JAR、镜像、容器或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8dede9c73deabf80a071c8d65317af516b280402)
