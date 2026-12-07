@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ship-dispatch
+spec:
+  selector:
+    matchLabels: {app: ship-dispatch}
+  template:
+    metadata:
+      labels: {app: ship-dispatch}
+    spec:
+      containers:
+        - name: dispatch
+          image: example.invalid/demo/dispatch:1.0
+          envFrom:
+            - configMapRef:
+                name: carrier-rules

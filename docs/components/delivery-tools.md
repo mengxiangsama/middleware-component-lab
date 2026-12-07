@@ -98,6 +98,8 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 
 ## Kustomize
 
+配置用环境变量读取时，核对生成 ConfigMap 的版本名确实反映在 Pod 模板里。[实测：配置名哈希变化](../../labs/kustomize-carrier-config-rollout/README.md)。
+
 - **适用场景**。预发与生产的大部分 Kubernetes 清单相同，只需分别管理副本数、镜像标签或命名空间。把共享资源放在 base，把环境差异放在 overlay。
 - **最小接入**。先在 base 的 `kustomization.yaml` 中用 `resources` 列出 Deployment 等资源，再给各环境创建 overlay 并引用 base。用 `kustomize build overlays/production` 预览生产的完整 YAML。 [Kubernetes base 与 overlay](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#bases-and-overlays)
 - **搭配 kubeconform**。把渲染结果交给 [kubeconform](#kubeconform) 检查字段类型。运行 [预发与生产清单实验](../../labs/kustomize-overlays/README.md)，核对两个 overlay 的命名空间、副本数与镜像标签，并复现副本字段类型错误。

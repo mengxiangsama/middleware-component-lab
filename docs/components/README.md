@@ -348,7 +348,7 @@
 | [Git archive](delivery-tools.md#git-archive) | 从审核提交生成交付包并校验文件。**本机实测** · [发货接口交付包](../../labs/git-archive-shipment-contract/README.md)。 |
 | [Git 发布祖先检查](delivery-tools.md#git-发布祖先检查) | 祖先退出码与浅克隆缺历史。**本机实测** · [发布门禁](../../labs/git-shallow-release-ancestry/README.md)。 |
 | [Git bisect](delivery-tools.md#git-bisect) | 提交二分与自动测试回归。**本机实测** · [找出优惠券满额回归](../../labs/git-bisect-coupon-boundary/README.md)。 |
-| [Kustomize](delivery-tools.md#kustomize) | 复用 Kubernetes 基础清单，按环境设置差异。**联调实测** · [预发与生产 overlay 渲染和校验](../../labs/kustomize-overlays/README.md)。 |
+| [Kustomize](delivery-tools.md#kustomize) | 复用 Kubernetes 基础清单，按环境设置差异。**联调实测** · [预发与生产 overlay 渲染和校验](../../labs/kustomize-overlays/README.md) · [配置更改跟随名字与 Pod 模板](../../labs/kustomize-carrier-config-rollout/README.md)。 |
 | [goleak](delivery-tools.md#goleak) | Go 测试中的 goroutine 残留检测与栈定位。**本机实测** · [检查库存 Worker 取消和退出](../../labs/goleak-stock-worker-shutdown/README.md)。 |
 | [Hypothesis](delivery-tools.md#hypothesis) | Python 生成测试数据和操作序列，缩短失败用例。**本机实测** · [搭配 unittest 验证发货库存状态](../../labs/hypothesis-stock-state-machine/README.md)。 |
 | [Conftest](delivery-tools.md#conftest) | 用 Rego 校验配置清单和跨资源关系。**实测** · [核对 Service 与同命名空间 Pod 标签](../../labs/conftest-service-deployment-selector/README.md)。 |
