@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 第一条没运费，为什么整个批次的 Parquet 都没这一列 | [PyArrow 固定对账列](labs/arrow-parquet-late-fee/README.md)，核对首行推断、未知值和坏批次。 |
 | 响应式查两个仓的报价，共用线程时怎样不串请求编号 | [Reactor 订阅上下文](labs/reactor-carrier-request-context/README.md)，核对切线程、上下文方向和隔离。 |
 | 承运商配置里有 /v1，为什么 JDK 客户端发出的请求没有版本前缀 | [URI.resolve 目录地址](labs/jdk-uri-shipment-endpoint/README.md)，对照实际收到的三条请求。 |
 | 库存 PATCH 怎么显式置零并整体替换仓库列表 | [Protobuf FieldMask 部分更新](labs/protobuf-stock-field-mask/README.md)，核对默认零、字段范围、列表行为。 |

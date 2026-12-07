@@ -313,6 +313,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Apache Arrow
 
+字典批次导出时使用 [PyArrow 固定对账 schema](../../labs/arrow-parquet-late-fee/README.md)，避免首行缺字段造成 Parquet 整列丢失。
+
 导出进程分批产生发货记录时，可将 schema 与列式批次通过 Arrow IPC stream 传给报表进程。DuckDB 注册 PyArrow 的 `RecordBatchReader`，用 SQL 对不同批次的已发货金额做十进制汇总。运行 [Apache Arrow + DuckDB 发货流实验](../../labs/arrow-duckdb-shipment-stream/README.md)，核对通过独立进程管道送来的发货号、金额与类型。[Arrow IPC](https://arrow.apache.org/docs/python/api/ipc.html) · [DuckDB 查询 Arrow](https://duckdb.org/docs/stable/guides/python/sql_on_arrow)
 
 **对账 CSV 转 Parquet**：运行 [PyArrow 严格类型与 DuckDB 校验](../../labs/arrow-csv-settlement-parquet/README.md)，验证运单文本、Decimal 金额、非法值与既有文件保护。
