@@ -3150,3 +3150,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有发货版本、价格和历史成本查询；缺 ARRAY JOIN 后事件粒度与运单粒度的差别。核对 ClickHouse ARRAY JOIN 文档、上游数组示例和 chDB。
 - 实测：Debian 13 / Python 3.12.16 / chDB 4.5.1 / ClickHouse 26.11.1.1，隔离 wheel 后以 `python3 -B labs/clickhouse-shipment-array-grain/verify.py` 两次跑同一入口；普通展开 4 事件/2 重试/2 张可见单；左展开 5 行含占位/3 单/1 张有重试；原运单粒度 3/1/1（总/重试/无事件）。不推断旧生产引擎、性能或集群。
 - 清理：隔离 wheel、临时引擎工作区已删除；无共享缓存、容器、镜像或 JAR。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/30a33c41998634e88bcf0e55ef2f641f45b3e7da)
+
+## 2026-12-08：Caffeine 单条报价有效期
+
+- 选题：已有异步刷新、批量回源、权重和 HTTP 失败用法；缺新报价换入时不能沿用旧有效期。对照 Caffeine 3.2.3 Expiry 和时间淘汰说明。
+- 实测：隔离 Debian 13 / JDK 21.0.13.1 / Caffeine 3.2.3；`sh labs/caffeine-quote-validity/verify.sh`。真实库+可控 ticker，t=3 更新至 t=5、t=4 读取不续期；t=5 旧规则仍读 1290 分，新规则不命中；其他商品 t=12 独立过期，已失效报价无返回。仅 JVM 内合成场景。
+- 清理：示例和复跑的 JAR 与独立下载目录已删，未改共享 Maven 缓存，无容器或镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ef4202fa0f0cc650b4c0ee84037f0939f1bbbb0b)
