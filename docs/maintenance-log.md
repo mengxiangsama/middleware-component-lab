@@ -2603,3 +2603,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有就绪出口门禁，无仓区覆盖 false 不被默认吞掉的例子。[jq 1.7 手册](https://jqlang.org/manual/v1.7/) · [官方测试](https://github.com/jqlang/jq/blob/jq-1.7/tests/jq.test)。
 - 实测：OpenAI 托管 Debian 13 x86_64、jq 1.7、Python 3.12.16；`python3 -B labs/jq-warehouse-scan-overrides/verify.py` 连过三次。双默认方向分别对照，naive // 会将明确关闭的东仓错开；has 只在缺字段时继承。null、不合法类型、坏 JSON、重复仓区、多输入均非零且无部分输出。只验证本机渲染，不调用部署或扫码设备。
 - 清理：输入输出全经管道和内存，没有配置文件、JAR、镜像、第三方包或共享缓存生成。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/da8c5261530bc274c1bbf05f340fc1857fa7e1ad) · [运行教程](../labs/jq-warehouse-scan-overrides/README.md)。
+
+## 2026-12-07 · SQLite data_version 库存缓存刷新
+
+- 选题：已有 WAL 快照、备份和约束，无本地服务缓存感知外部提交及标记顺序对照。[官方 data_version](https://www.sqlite.org/pragma.html#pragma_data_version) · [隔离](https://www.sqlite.org/isolation.html) · [官方测试](https://github.com/sqlite/sqlite/blob/master/test/dataversion1.test)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16、SQLite 3.53.1，`python3 -B labs/sqlite-inventory-cache-data-version/verify.py` 连过三次。真实 WAL 文件双连接：本连接提交 5 不变标记；另一连接回滚 6 不影响；提交 8 改标记。控制顺序重现先读 8、再写 9、旧数据错标新信号；正确刷新拿到 9。禁止在长事务内复用此缓存，重开连接无条件重建。不验集群或生产。
+- 清理：关闭连接，临时主文件/WAL/SHM 和父工作目录已空并删除；无新增依赖、JAR、镜像或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca083b161c87eaeeac79f56fd2d66637be39fe8e) · [运行教程](../labs/sqlite-inventory-cache-data-version/README.md)。
