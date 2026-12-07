@@ -3186,3 +3186,13 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Arrow 字典分块与 IPC，缺字典转 Table 时按首行推断导致整列丢失。核对 from_pylist 和 Parquet 读写官方说明。
 - 实测：Debian 13 / Python 3.12.16 / PyArrow 26.0.1 隔离 wheel，`python3 -B labs/arrow-parquet-late-fee/verify.py` 两次通过；首行缺字段时自动推断只保留运单号。显式类型后读回未知、1190、0 分和原样文本号；拼错键、非整数、缺运单号均保留上一份文件。只验证本地真实 Parquet，不做生产兼容或掉电耐久判断。
 - 清理：临时 Parquet、隔离 wheel 与目录均已删除，没有镜像、JAR 或共享依赖变动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/281e139f4c21af6071eb620db41fcc4af8975228)
+
+## 2026-12-08：asyncio Queue 确认与对账发布
+
+- 选题：已有 TaskGroup 和线程取消示例，缺有界队列 get/task_done 与报表提交的不同语义。依据 CPython 3.12 Queue API 和实现。
+- 实测：Debian 13 / CPython 3.12.16，`python3 -B labs/asyncio-shipment-queue-ack/verify.py` 两次。漏 task_done 即使队列空依然超时；确认拒绝的 000022 后队列真正排空，旧报表 1 件不动；修正后 3 单 10 件。仅单进程内存，不验证崩溃恢复或 Broker。
+- 清理：工作者均退出，无持久改动、镜像、容器、JAR 或共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d575f6ae8e50c71f3e7d0d102d948e219bad2a2e)
+
+### 同段未发布选题：Maven 资源过滤占位符
+
+- 用 JDK 21.0.13.1 启动 SHA-512 核验后的 Maven 3.9.11；隔离空本地仓库无法从 Maven Central 解析 maven-resources-plugin:3.3.1，Java 报 DNS 暂不可用，资源目标未执行。未绕过云端限制、未发布未验证教程、未计教程数。独立解包、临时仓库和试验夹具已清理，未使用共享 Maven 缓存。
