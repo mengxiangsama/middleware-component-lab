@@ -2691,3 +2691,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境与命令：OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1，执行 `java labs/jdk-properties-shipment-charset/Verify.java` 两次，通过源文件启动。
 - 实测：UTF-8 原字节用 `load(InputStream)` 无异常但标题错误；严格 Reader 保留北仓-当日达/000021，带 BOM 若不剥离导致首键不匹配。适量剥离一次后结果相同；旧 ASCII Unicode 转义走旧路径仍正确；畸形 UTF-8 拒绝。合成内存数据，不涉及 Spring、实际供应商与打印机。
 - 清理：内存流关闭，工作树没有生成 class/JAR/缓存，无镜像或容器。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e1dcb1b7cc8cf5a3a0a6b944e4dd884dfca106f9)。
+
+## 2026-12-07 · Go net/url 发货查询筛选
+
+- 选题：报表允许省略筛选查合计，错误 URL 编码不能按省略处理；已有 Go HTTP 续传与连接测试未覆盖查询解析。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、Go 1.26.2（官方 Linux amd64 SHA-256 核对），仅标准库，执行 `go -C labs/go-shipment-query-parse test -count=1 -v ./...` 和 3 次复验。
+- 实测：两个真实回环 HTTP 实例。旧 Query 对错误转义返回 200/10 件；ParseQuery 拒绝错误、部分参数、空筛选和重复等合成用例。明确不筛选返回 10，北仓或正确编码 LAB+000021 返回 3，裸加号变空格后返回 400。未验反向代理、真实权限、仓库或数据库。
+- 清理：两个 HTTP 实例和连接关闭，隔离 Go 压缩包、工具链、GOCACHE 与临时目录删除；未清理共享缓存、无 JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1ec628d8efd5a655d9c1e1caba03e9b4d627d57a)。
