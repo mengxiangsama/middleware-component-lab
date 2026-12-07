@@ -3268,3 +3268,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 SQLAlchemy 版本列处理并发覆盖，本轮处理单编辑者下嵌套 JSON 修改没有被 ORM 跟踪的问题。
 - Debian 13 x86_64 / CPython 3.12.16 / SQLAlchemy 2.1.9 / SQLite 3.53.1；按 requirements 安装至本轮目录，再运行 `python3 -B labs/sqlalchemy-carrier-nested-config/verify.py`。对象就地改 5，commit 后新会话仍为 3；顶层开关可持久化；复制、改副本并整值赋回后真实读到 5；flush 8 后回滚仍读 5。不是跨会话刷新或并发合并测试。
 - 临时 SQLite 库与连接随脚本关闭；安装依赖仅留独立目录等本段重跑后精准清理，不动共享缓存。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab29fb8b06c1d81cedfc6e4a3fb5ed78a3cebb01)
+
+## 2026-12-08：Python configparser 仓区必填配额不静默继承
+
+- 选题：已有配置例程关注 YAML 解析类型和 Java 优先级；这里覆盖 INI 多层加载能在缺必选文件/字段时成功，以及坏语法的半修改影响。
+- Debian 13 x86_64 / CPython 3.12.16；运行 `python3 -B labs/configparser-picker-required-layer/verify.py`。普通读缺文件/字段时退到 80，语法损坏虽报错但解析器已显示 40；严格每层独立加载拒绝缺文件、坏语法、越界、缺字段与 DEFAULT，生效值始终 12；修复后实读 18。未验证并发加载或真实仓调度。
+- 所有本轮临时 INI 实际清理；无共享缓存、JAR、镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d9d393c3d35e1f4ae824649790b9a590b78d25e9)
