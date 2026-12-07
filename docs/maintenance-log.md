@@ -2814,3 +2814,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、GNU coreutils 9.7、CPython 3.12.16，三次 `python3 -B labs/gnu-timeout-shipment-publish-gate/verify.py`。
 - 实测：TERM 处理完退出 0。默认超时返回 124、不替换旧 1 件；保留子状态则返回 0，错误门禁发布半份 2 件。核对回执和明细仍保留 1；完整正常作业才替换为 7。仅合成独立任务，不涵盖脱离进程组或远程作业。
 - 清理：子进程退出，本轮报表、回执、脚本和独立目录均删除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1a4e4850766d999b80fa97dfe549faaaa103c6e3)。
+
+## 2026-12-07 · Memcached Meta 冷库存回填
+
+- 选题：已有普通 CAS 及 TTL，本例覆盖冷键占位、回填竞争和合法售罄值。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、Memcached 1.6.38（Debian 包 SHA-256 `bbf47b5f9cf76f14b3ced095fb37f5efff7df9d68caf1c68cbe1e0524cbd1606`，仅临时解包）。`MEMCACHED_BIN=/path/to/memcached python3 -B labs/memcached-stock-meta-recache/verify.py` 三次通过。
+- 实测：真实两连接 W/Z 共享零字节占位和 CAS，胜者存 7。迟到旧 CAS 写 2 返回 EX，仍为 7；实际售罄为一字节 0、不含 W/Z。未验查库、占位过期/驱逐、多节点或真实扣库存。
+- 清理：客户端、子服务和回环端口关闭，包和临时解包删除，不装系统包、无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/959eebbbd040b802efac32177c3ed2b15e9d8a9e)。
