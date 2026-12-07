@@ -3012,3 +3012,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有入站别名迁移，部分更新另需区分字段没传、显式关闭、显式清空；参考 Pydantic 字段输出规则和上游测试。
 - 云端 Debian 13 x86_64／CPython 3.12.16／Pydantic 2.13.4；`python3 -B labs/pydantic-shipment-field-patch/verify.py`。空请求保留自提和备注；显式 false 改布尔而不动备注；显式 null 清备注而不碰自提；同传两个只改这两项。普通 dump 会套默认值，对照 exclude_defaults/none 分别吞掉关闭/清空。拒绝四份坏值/不可改字段，运单 000042 仍 7 件。仅内存数据，无真实接口及事务。
 - 清理：使用既有 Python 依赖，不生成字节码，不下载新包、JAR、镜像或访问容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/682923a30f65fc51f906ed51436866152f0d5ce0)
+
+## 2026-12-08：Kustomize 容器重排后复核资源补丁目标
+
+- 选题：已有渲染类型校验与 ConfigMap 版本教程；类型相同的两个容器字段仍可能被位置补丁改错。本轮核对 JSON Patch test 和内置 Deployment 按容器名合并。参考 Kubernetes 官方文档、RFC 6902 和 Kustomize 源仓示例。
+- 云端 Debian 13 x86_64，官方 Kustomize v5.8.1 release 资产 SHA-256 核对，Python 3.12.16／PyYAML 6.0.3。`python3 -B labs/kustomize-container-target-guard/verify.py /path/to/kustomize`：两种顺序、五次真实渲染；裸位置补丁错误得到主 200m／指标 500m，守卫遇错非零且无输出；按名在两种顺序都得到主 500m／指标 100m，镜像和内存不变。没有访问 Kubernetes、拉镜像或核对上线资源。
+- 清理：临时输入文件、发行包和独立二进制目录都清理；无 JAR、容器、镜像或共享依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fb96e63a54c366663ac19c352584caf0d40b2308)
