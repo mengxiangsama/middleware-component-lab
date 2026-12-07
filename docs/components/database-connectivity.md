@@ -208,6 +208,10 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+### 按仓库时区计算发货 SLA
+
+自然日与精确小时用不同算法，显式写出仓库时区而不是继承连接设置。[实测：跨夏令时的发货截止](../../labs/postgres-shipment-sla-clock/README.md)。
+
 ### 按业务键合并批量库存版本
 
 暂存原始批次，拒绝同版本不同量并检查目标版本，再写每仓每 SKU 的最新快照。[实测：批量冲突、去重和库存快照重放](../../labs/postgres-stock-batch-revision-merge/README.md)。
