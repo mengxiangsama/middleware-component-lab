@@ -33,6 +33,8 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 ## etcd
 
+同一次路由切换的 Watch 事件需要与本地断点一起完整提交。[etcd Watch 完整修订](../../labs/etcd-route-watch-revision-group/README.md)实测提前推进会跳过同修订事件。
+
 - **常用功能**。etcd 是分布式键值存储。应用可用事务做条件更新、用 Watch 订阅变更，并用租约关联带有有效期的注册键。[etcd API](https://etcd.io/docs/v3.6/learning/api/)
 - **最小接入**。连接 etcd 端点，用 Go 客户端的 `concurrency.NewSession` 创建会续约的会话。给同一个任务的候选进程使用相同 Election 前缀，用 `Campaign` 领取执行资格。[Election API](https://etcd.io/docs/v3.6/dev-guide/api_concurrency_reference_v3/)
 - **验证**。运行 [租约选主和旧任务写入拦截](../../labs/etcd-leader-election/README.md)，核对候选排队、租约过期接手，以及 etcd 条件事务拦截过期执行者的写入。
