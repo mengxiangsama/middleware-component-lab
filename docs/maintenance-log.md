@@ -2449,3 +2449,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Avro Java 1.12.2。运行 `timeout -k 8s 90s sh labs/avro-shipment-field-rename/verify.sh` 对应独立候选脚本。实际编码/解码两代二进制样本：带旧名别名的新 reader 保留 000021；未修改旧 reader 读新失败；保留旧应用字段的桥接 reader 加新名别名，两代消息均保留 000021；只有默认空串的新 reader 在解码旧事件时丢 ID。仓库字段稳定。未联调 Broker、Registry、真实发布或其他语言解析器。
 
 **清理**　临时 JAR 下载目录已删；源码模式未在检出留下类文件或生成 JAR，未用容器、镜像或共享缓存。 [运行教程](../labs/avro-shipment-field-rename/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48dfb269ac2e8f93f89b8450c02479e442e6a57c)
+
+## 2026-12-07 · Redis Streams 未投递与待确认积压
+
+**选题理由**　已有 8.4.9 多组裁剪与 Valkey 接管，补 Redis 7.4 系列的运行监控，区分新组还未读取与已投递待确认。参考 [XINFO GROUPS](https://redis.io/docs/latest/commands/xinfo-groups/)、[XGROUP CREATE](https://redis.io/docs/latest/commands/xgroup-create/) 与 [XPENDING](https://redis.io/docs/latest/commands/xpending/)。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16、校验官方源码并构建 Redis 7.4.2 与同版 CLI。执行 `JOBS=4 timeout -k 10s 190s bash labs/redis-stream-group-lag/verify.sh` 对应独立候选脚本。从头建组初始 lag/pending=3/0，拉两条变 1/2，确认变 1/0，最后回到 0/0；从尾建组会略过三条历史，首次追加后实际 lag=NULL，修正原以为会读到 1 的断言，再拉取只得到第四条。任意中间起点初始 lag=NULL，拉到最后后恢复为 0、仍有两条待确认。未测真实消息消费、监控部署或生产数据。
+
+**清理**　两次运行均停止回环 Redis，归档、源码、编译制品、日志和专用临时目录均已删除；无 JAR、容器、镜像或共享依赖缓存改动。 [运行教程](../labs/redis-stream-group-lag/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e242b6bf628869985924fb00b738f4d1a954aa2e)
