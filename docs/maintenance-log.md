@@ -2567,3 +2567,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：Caddy 已有 TLS 与探针，缺少静态文件更新后仍有旧旁挂 gzip 的对照。[官方 file_server](https://caddyserver.com/docs/caddyfile/directives/file_server) · [v2.11.9 源码](https://github.com/caddyserver/caddy/blob/v2.11.9/modules/caddyhttp/fileserver/staticfiles.go)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16；Caddy 2.11.9 官方 Linux amd64 归档用 SHA-512 校验（先尝试 SHA-256 命令不适用，校验完成前未运行）。`python3 -B labs/caddy-shipment-precompressed/verify.py --caddy /absolute/path/to/caddy` 连跑 3 次均通过。每阶段均 200、含 Vary；改原文后 identity 7 件、gzip 2 件；删旧文件后 gzip 客户端收无压缩 7 件；重建后双方均 7 件且逐字节一致。只验环回 HTTP 单节点与合成导出，不验证 CDN、并发切换或自动压缩。
 - 清理：本次 Caddy 进程已等退出，测试 CSV、gzip、日志和 XDG 目录由脚本删除；官方包、二进制、摘要文件与专用目录核对后删除。无 Docker/JAR/共享缓存改动。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/735c71515a8da5f0ae06116698fb13e12b78b25c) · [运行教程](../labs/caddy-shipment-precompressed/README.md)。
+
+## 2026-12-07 · Restic 月结与日报快照的保留预览
+
+- 选题：已有单一系列的历史恢复，同路径日报和月结却可能在默认分组下相互挤掉。[Restic 保留规则](https://restic.readthedocs.io/en/stable/060_forget.html) · [v0.20.0 源文件](https://github.com/restic/restic/blob/v0.20.0/cmd/restic/cmd_forget.go)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Restic 0.20.0 官方 Linux amd64 包通过 SHA-256，Python 3.12.16。运行 `python3 -B -u labs/restic-shipment-retention-groups/verify.py /absolute/path/to/restic` 两次通过。真实临时仓库两日报、两月结，默认只保留最新日报；加 tags 分组各留最新；只选月结不触及日报。按完整 ID 恢复并验证月结 11 件、源日报 13 件，四快照仍在。只用 dry-run，不执行实际删除、prune 或远程备份。
+- 清理：临时密码、快照仓库、输入、恢复目录、发行包及二进制均删除；禁用共享 Restic 缓存，无容器、镜像或 JAR。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f5653dd539a1da488f5b084bb3f9d80e7416d8b) · [运行教程](../labs/restic-shipment-retention-groups/README.md)。
