@@ -2393,3 +2393,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、CPython 3.12.16、HTTPX 0.28.1、httpcore 1.0.9；预装及独立环境均执行 `timeout 15s python3 -B labs/httpx-shipment-redirect-contract/verify.py` 对应示例入口。两个真实回环 HTTP 地址查证：默认 307 不发第二跳，同源 302 改 GET 且无正文，同源 307 保留 POST、正文和测试授权头，异源 307 保留 POST 和正文但不带授权头。无真实凭据、订单、TLS、代理或线上接口。
 
 **清理**　两端 HTTP 服务、线程和客户端关闭，独立 venv 及本次安装依赖已删，安装使用 --no-cache-dir；未生成 Python 缓存、JAR、容器或镜像。 [运行教程](../labs/httpx-shipment-redirect-contract/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bea454a97dd3b8d617055ac2240b3d48a2a75ff8)
+
+## 2026-12-07 · PostgreSQL 扣库存行锁超时与回滚
+
+**选题理由**　同步 main，已有 PostgreSQL 报表 advisory lock、Psycopg 批次错误和 MySQL 任务跳锁，但未核对库存行等待预算、失败事务以及新事务重做后的库存和流水。参考 [PostgreSQL 17 连接选项](https://www.postgresql.org/docs/17/runtime-config-client.html)、[错误码](https://www.postgresql.org/docs/17/errcodes-appendix.html)、[ROLLBACK](https://www.postgresql.org/docs/17/sql-rollback.html) 与 [Zonky 发行包](https://github.com/zonkyio/embedded-postgres-binaries)。
+
+**实测**　Debian 13 x86_64、Python 3.12.16、Psycopg 3.3.2，核对 Maven 发行包校验值后实跑 PostgreSQL 17.8。执行 `timeout -k 12s 120s sh labs/postgres-stock-lock-timeout/verify.sh`、脚本语法及差异检查。起始 10；持锁连接扣 3 未提交。第二连接得到 55P03，下一语句得到 25P02，回滚后预写流水为 0；独立语句超时 57014。第一连接提交后库存 7，第二连接新事务提交后为 5 且一条流水，第三连接分别核对。中途曾修正启动脚本 Path.open 不支持 opener，修正后两次联调通过。未测 JDBC 连接池、死锁或线上库存。
+
+**清理**　第一失败及后续通过轮的发行 JAR、解包、驱动临时目录和日志均清理；成功轮的 PostgreSQL 服务、数据目录、一次性口令文件和临时父目录已清理。无容器、镜像或共享依赖缓存改动。 [运行教程](../labs/postgres-stock-lock-timeout/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0172c3c78e6c2e97a0671a3449d76aa367d59657)
