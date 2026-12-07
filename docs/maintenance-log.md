@@ -2663,3 +2663,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有教程适用于 ICU4J。对近期常用的 JDK 21，实测能否不加依赖满足原语料，并明确特定 Unicode 版本差异。此项为已有教程补充，不计新篇。[Java 21 BreakIterator](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/BreakIterator.html) · [Unicode 15.1 GB9c](https://www.unicode.org/reports/tr29/tr29-43.html#GB9c)。
 - 实测：OpenAI 托管 Debian 13 x86_64。此段 `java labs/icu4j-shipment-label-byte-limit/CompareJdk21.java` 不带额外 JAR，OpenJDK 21.0.13.1 三过，原中文、组合 emoji 与重音边界一致。此前同台实际对照（UTC 07:10）：ICU4J 79.1 SHA-256 校验后，对 U+0915 U+094D U+0924 在 6 字节时返回空，JDK 留两个码点；9 字节都完整。先前对照不计本段时长，也不宣称其他 JDK 或所有语言等同。
 - 清理：本轮源码模式无 JAR/class，独立工作目录清理；先前 ICU 封包也已删。本次没有镜像或共享依赖改动。 [对照提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4a76b97ab8b46b774fe2ed87ad5e2c0162a459f) · [原教程和补充](../labs/icu4j-shipment-label-byte-limit/README.md)。
+
+## 2026-12-07 · NGINX 发货入口重载验收
+
+- 选题：已有成功重载和旧 WebSocket 对照，缺少校验、发信号均成功但新监听未生效的业务验收。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、官方 NGINX 1.28.0 源码（SHA-256 `c6b5c6b086c0df9d3ca3ff5e084c1d0ef909e6038279c71c1c3e985f576ff76a`），`./configure --without-http_rewrite_module --without-http_gzip_module && make -j4`；执行 `NGINX_BIN=/path/to/nginx python3 -B labs/nginx-shipment-reload-confirmation/verify.py`，三次通过。
+- 结果：真实 master 遇自建回环 socket 占用新监听，`-t` 和 `-s reload` 均为 0；日志报告无法绑定，原端口新连接仍读 v1、000021、4 件。关闭本轮 socket 后重载完全相同文件，两个地址均读 v2 和 7 件。仅测试隔离静态响应，未验证编排、TLS 或外部服务。
+- 清理：本轮 NGINX master 与 worker 停止、回环 socket 释放，配置、日志、源码包和单独构建目录删除；未生成 JAR 或使用镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c496fc8f2dab17c75cd45f221e95aa5dd0f4e9ca)。
