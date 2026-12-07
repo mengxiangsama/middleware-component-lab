@@ -3048,3 +3048,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 同一已收录教程的后续核对，不计新增篇。PostgreSQL 区间的缺省边界与时间点类型的 infinity 是两回事；仅检查 upper_inf 不能拒绝显式 infinity，实测上界该标志为 false，同时 isfinite 也为 false。
 - 同一云端 Debian 13 x86_64，真实 PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2，重跑 `sh labs/postgres-dock-slot-exclusion/verify.sh`。半开有限约束现拒绝空区间、双闭、缺上界与显式 infinity（全为 23514）；同月台重叠仍 23P01，相邻与异月台保留，最终 3 条。无生产库、真实数据或并发压测。
 - 清理：回环 PostgreSQL、下载的临时 JAR、数据库、凭据、解包目录、独立 Python 依赖全部清理，没有镜像/容器或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3717168db8611b8a9ca09a7e0c2b4ac1254f694f)
+
+## 2026-12-08：Vector Remap 错误与中止输出各自做字段白名单
+
+- 选题：现有 Vector 手动分类转发；当内建 reroute_dropped 接管错误时原始字段可能回到诊断分支。参考 Vector Remap 文档、v0.62.0 实现与官方发布。
+- 云端 Debian 13 x86_64，官方 Vector 0.62.0 musl b78d987、资产 SHA-256 已核对，Python 3.12.16。`python3 -B labs/vector-shipment-dropped-sanitize/verify.py /path/to/vector`。两次本机真实 Vector；原样连接的负对照接到两条拒绝原文，经过独立 remap 后是 1 条合格事件 7 件、2 条只有固定原因的拒绝，无原始备注/message。解析异常和件数为 0 的中止都测；不涉及网络 sink、生产和进程日志全链路脱敏。
+- 清理：Vector 子进程退出，临时配置、发行包、二进制与私有目录均已清；无镜像/JAR/容器和共享缓存变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3f2f400f9b4beeab2f0a64533869cd0e959eeb25)
