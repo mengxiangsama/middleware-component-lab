@@ -439,6 +439,6 @@
 | [Telegraf](observability-tools.md#telegraf) | 指标采集、StatsD 聚合和 Influx 行协议。**联调实测** · [按仓区汇总发货计数](../../labs/telegraf-statsd-warehouse-counts/README.md)。 |
 | [Prometheus Pushgateway](observability-tools.md#prometheus-pushgateway) | 短命批任务推送、分组指标覆盖及下线清理。**实测** · [按仓库暴露对账结果](../../labs/prometheus-pushgateway-warehouse-batch/README.md)。 |
 | [Blackbox Exporter](observability-tools.md#blackbox-exporter) | HTTP 等协议的外部探测与状态诊断。**联调实测** · [搭配 Prometheus 验证就绪、失败与恢复](../../labs/prometheus-blackbox-http/README.md)。 |
-| [Alertmanager](observability-tools.md#alertmanager) | 告警路由、分组、抑制、静默与通知。**联调实测** · [搭配 Prometheus 合并订单告警](../../labs/alertmanager-webhook/README.md)。 |
+| [Alertmanager](observability-tools.md#alertmanager) | 告警路由、分组、抑制、静默与通知。**联调实测** · [搭配 Prometheus 合并订单告警](../../labs/alertmanager-webhook/README.md) · [抑制只应用在有明确同仓标签时](../../labs/alertmanager-warehouse-inhibition/README.md)。 |
 | [Grafana](observability-tools.md#grafana) | 数据源、Explore 和仪表盘 |
 | [Grafana Tempo](observability-tools.md#grafana-tempo) | OTLP 链路存储、Trace ID 与 TraceQL 查询。**联调实测** · [按 Trace ID 查下单链路](../../labs/otel-collector-tempo/README.md)。 |

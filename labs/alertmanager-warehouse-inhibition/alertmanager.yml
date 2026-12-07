@@ -1,0 +1,25 @@
+route:
+  receiver: no-op
+  group_by: [alertname, instance]
+  group_wait: 2s
+  group_interval: 2s
+  repeat_interval: 1h
+  routes:
+  - receiver: warehouse-test
+    matchers: ['alertname="PackingBacklog"']
+
+receivers:
+- name: no-op
+- name: warehouse-test
+  webhook_configs:
+  - url: http://127.0.0.1:__WEBHOOK_PORT__/alerts
+    send_resolved: false
+
+inhibit_rules:
+- source_matchers:
+  - 'alertname="CarrierNetworkDown"'
+  - 'warehouse=~".+"'
+  target_matchers:
+  - 'alertname="PackingBacklog"'
+  - 'warehouse=~".+"'
+  equal: [warehouse]
