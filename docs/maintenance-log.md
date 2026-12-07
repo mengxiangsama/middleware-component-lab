@@ -3072,3 +3072,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：JAXP 类型校验和 lxml XSLT 已有；补单份清单内部的存在性和复合唯一性，区分不同月台同号。参考 lxml 文档、W3C 身份约束和上游测试。
 - 云端 Debian 13 x86_64／Python 3.12.16／lxml 6.1.1／libxml2 2.14.6。`python3 -B labs/lxml-dock-manifest-keys/verify.py`。不存在的月台、同月台重复运单、重复月台声明均按对应约束拒绝，旧东 1 不变；不同月台的文本运单号 000021 合法，汇总东 2/西 5。只测合成单文件 XML 和真实校验器，无生产数据、签名或并发写入。
 - 清理：使用既有库，内存运行，无临时包、字节码、JAR、容器、镜像或共享缓存更改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/11cb555ffba583f8cbdf86177613cc359938d796)
+
+## 2026-12-08：Prometheus 发货积压告警何时保持及解除
+
+- 选题：已有告警采集缺失和 for 触发基础，补 keep_firing_for 对已 firing 的作用与 pending 不受影响，对照 stale 并不证明恢复。参考官方告警规则、测试格式及 v3.16.0 实现。
+- 云端 Debian 13 x86_64，Prometheus 官方 promtool 3.16.0/e2e28ad，发行包经 SHA-256。`promtool test rules labs/prometheus-backlog-firing-hold/verify.yml` 为 SUCCESS（26 个 alert 状态断言和 2 个 pending 查询）。分钟 1 至 2 pending 重置；分钟 6 短回零普通规则解除、保持规则不解除；分钟 8 持续回零后 10 解除；分钟 14 stale 保持到 16 解除。只验证合成时间序列与真实规则求值，无线上抓取或通知。
+- 清理：发行包、独立 promtool 临时目录删除，未改运行服务、JAR、共享缓存、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8548cc2f40072311b1ad241dc1e37edb101cf610)
