@@ -2705,3 +2705,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、Node.js v24.22.3，标准库。执行 `node --test labs/node-shipment-event-once/shipment.test.cjs` 两轮五个用例均通过。
 - 实测：真实 EventEmitter 的一次 nextTick 内 counted 有监听、stored 无监听，逐个 await 未发布。先注册再启动时同一 000021 发布 7 件；第二事件 4 件、暂存或启动错误及显式取消均失败并移除监听。测试暂存为进程内事件，不表示实际持久化或分布式消息交付。
 - 清理：等待和监听释放，测试进程退出；无 npm 安装、文件产物、JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffb8e58ce03ad82ff016617f0424e4b86aeeb962)。
+
+## 2026-12-07 · Python zoneinfo 发货重复小时
+
+- 选题：仓库日报已覆盖回拨日零点边界，小时图层仍可能按当地时间键把两个真实小时误合；总金额相同掩盖错误。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、IANA 系统数据 2026c；`TZ=UTC python3 -B labs/zoneinfo-shipment-repeated-hour/verify.py` 和 `TZ=Asia/Tokyo python3 -B labs/zoneinfo-shipment-repeated-hour/verify.py` 各跑两次。
+- 实测：洛杉矶当日 01:30 的 fold 0/1 相隔 3,600 秒，但同一 ZoneInfo 的当地 datetime 键相等。旧 3,790/500 两桶；UTC 起点保留 1,190/2,600/500 三桶，显示含 -07/-08，双方总额均 4,290 分；逆序一致，无偏移来源拒绝。仅固定 UTC 整点桶和本例时区，不泛化半小时偏移或生产报表。
+- 清理：合成数据均在内存，未生成文件产物、JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fa037b6dbb74a2fef94ece087505eee1b4759ecb)。
