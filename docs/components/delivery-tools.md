@@ -70,6 +70,8 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 
 把重现业务回归的固定脚本放在被二分的工作树外，自动对比好坏版本。[优惠券边界二分](../../labs/git-bisect-coupon-boundary/README.md)核对精确定位与中间版本不可测时的候选结果。
 
+合并全局与仓区开关时，用字段是否存在决定继承，不把显式关闭当作未配置。运行 [jq 仓区开关](../../labs/jq-warehouse-scan-overrides/README.md) 对照替代运算符与发布门禁。
+
 ## Git archive
 
 给合作方交付接口定义和公开样例时，用提交里的 `export-ignore` 过滤内部夹具，再检查归档文件本身。运行 [发货接口交付包](../../labs/git-archive-shipment-contract/README.md)，对比旧标签、未提交属性与已审核的新标签。

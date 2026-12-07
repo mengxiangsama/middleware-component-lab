@@ -313,7 +313,7 @@
 | [uv](delivery-tools.md#uv) | Python 项目依赖组、锁文件检查和环境同步。**本机实测** · [区分库存 Worker 的运行和测试依赖](../../labs/uv-warehouse-dependency-groups/README.md)。 |
 | [pip 摘要校验](delivery-tools.md#pip-摘要校验) | 锁定 wheel 文件、离线安装与摘要拒绝。**本机实测** · [仓库规则包只装批准构建](../../labs/pip-wheel-hash-warehouse-rules/README.md)。 |
 | [Maven Enforcer](delivery-tools.md#maven-enforcer) | Maven 阶段校验和依赖图版本收敛。**实测** · [发现直接依赖与 Commons Text 的版本冲突](../../labs/maven-enforcer-dependency-convergence/README.md)。 |
-| [jq](delivery-tools.md#jq) | 可执行的 JSON 校验和 CI 退出码。**本机实测** · [防止空实例门禁误放行](../../labs/jq-warehouse-rollout-gate/README.md)。 |
+| [jq](delivery-tools.md#jq) | 可执行的 JSON 校验和 CI 退出码。**本机实测** · [防止空实例门禁误放行](../../labs/jq-warehouse-rollout-gate/README.md) · [保持仓区显式关闭](../../labs/jq-warehouse-scan-overrides/README.md)。 |
 | [Git archive](delivery-tools.md#git-archive) | 从审核提交生成交付包并校验文件。**本机实测** · [发货接口交付包](../../labs/git-archive-shipment-contract/README.md)。 |
 | [Git bisect](delivery-tools.md#git-bisect) | 提交二分与自动测试回归。**本机实测** · [找出优惠券满额回归](../../labs/git-bisect-coupon-boundary/README.md)。 |
 | [Kustomize](delivery-tools.md#kustomize) | 复用 Kubernetes 基础清单，按环境设置差异。**联调实测** · [预发与生产 overlay 渲染和校验](../../labs/kustomize-overlays/README.md)。 |
