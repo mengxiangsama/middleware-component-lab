@@ -339,6 +339,8 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 ## pandas
 
+对账需要区分真实零、金额未知和未上报时，运行 [pandas 到账覆盖](../../labs/pandas-warehouse-coverage/README.md)，核对分组保留的源行和金额。
+
 [按下单时间核对已生效报价](../../labs/pandas-effective-price-at-order/README.md)：向后匹配、报价时限和同一时刻的修订顺序。
 
 核对多承运商发货明细时，按承运商和订单号关联订单头，校验多对一并拒绝空键，避免重复头扩大件数。运行 [pandas 发货关联校验](../../labs/pandas-shipment-join-guard/README.md)，对照正常 4 件和未校验的 7 件。

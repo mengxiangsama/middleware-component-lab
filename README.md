@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 对账表显示 0，怎样分清实收零、金额未知和未上报 | [pandas 到账覆盖检查](labs/pandas-warehouse-coverage/README.md)，核对空仓与空金额。 |
 | 承运链路故障时，怎样只压住同仓积压而不漏报无仓库标签 | [Alertmanager 同仓抑制](labs/alertmanager-warehouse-inhibition/README.md)，核对实际通知和被抑制来源。 |
 | 网关加了发货前缀后还是 200，为什么收不到正确运单 | [Caddy 路径合约](labs/caddy-shipment-path-contract/README.md)，核对前缀改写、查询和业务响应。 |
 | 隔离环境收到新版发货契约增量包，怎样先确认基线够用 | [Git bundle 离线交付](labs/git-bundle-shipment-contract/README.md)，核对前置对象、候选和快进。 |
