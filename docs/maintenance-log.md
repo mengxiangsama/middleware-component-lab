@@ -3126,3 +3126,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 archive 和浅克隆祖先核对，缺有前置对象的 bundle 在隔离仓库如何接收。对照 Git 官方手册与 v2.56.1 实际前置对象测试。
 - 实测：Debian 13 / Git 2.56.1；`sh labs/git-bundle-shipment-contract/verify.sh`。空仓列得到增量头却验证失败、确切缺基线提交且无 release ref；完整基线导入后读修订 1，增量只取到候选，核对祖先、独立文件摘要和已审 SHA 后才快进到要求仓库字段的修订 2。仅临时本地仓库，不验证签名或部署。
 - 清理：两份测试仓库、bundle、摘要和拒绝日志自动删除，无 JAR、容器、镜像或共享依赖修改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca7c5368952c7dd54592ece04755d43460295c3a)
+
+## 2026-12-08：Caddy 发货入口路径合约
+
+- 选题：已有 Caddy TLS、主动健康与预压缩，缺统一入口前缀和旧上游资源路径如何衔接。对照 handle_path、handle 及 v2.11.9 重写代码。
+- 实测：Debian 13 / Python 3.12.16 / 官方 Caddy 2.11.9 Linux amd64，发布包 SHA-512 核对通过。`python3 -B labs/caddy-shipment-path-contract/verify.py` 接本轮绝对二进制路径，两次运行均通过。真实回环 Caddy + Python 上游：原前缀 HTTP 200 实为兜底；剥离后同为 200、000021/east/7 件，核对上游记录的查询，裸前缀与相邻路径 404 且未到后端。无生产、TLS 或压测。
+- 清理：两次启动的试验代理/HTTP 上游已退出，日志和配置临时目录、官方压缩包、SHA-512 清单与二进制均已删除，无容器、JAR 或共享依赖操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/255845326ee2af2a3d41129c04ad907d1888477f)
