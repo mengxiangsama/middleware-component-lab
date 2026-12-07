@@ -2361,3 +2361,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16、实际 Redis 8.4.9 和同版 CLI。执行 `JOBS=4 timeout -k 12s 360s bash labs/redis-stream-trim-acks/verify.sh`。两组都确认了第一条，只有库存组确认了第二条。首次精确裁剪 `ACKED` 删除 1 条、通知仍能读到订单 102 正文，补确认后再删 1 条；`KEEPREF` 删除 2 条且订单 102 待确认记录没有正文；`DELREF` 删除 2 条且订单 102 不在通知待确认列表。核对两组 ID、实际重读和删除计数。未测试生产实例、真实通知、集群、近似裁剪或吞吐。
 
 **清理**　回环 Redis 进程已退出，官方源码包、编译对象与二进制、日志及专用临时父目录已删除，JAR 基线为 0 且未新增；无容器、镜像或共享缓存改动。 [运行教程](../labs/redis-stream-trim-acks/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e3815cc19a06457b0c12e3196d71af1947ad6cd6)
+
+## 2026-12-07 · JDK 有界订单导出线程池
+
+**选题理由**　同步 main，查看 Resilience4j 有界报价隔离、JDK 定时任务替换和 JVM 锁实验。补未引入治理库时接口线程被转去执行导出，以及池停止后提交不抛异常也未完成的对照。参考 [JDK 21 ThreadPoolExecutor](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html)、[CallerRunsPolicy](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.CallerRunsPolicy.html) 和 [AbortPolicy](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.AbortPolicy.html)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `timeout 15s java labs/jdk-bounded-order-export/Verify.java`，初版独立目录 3 次及移入仓库后 1 次通过。一 worker 加一等待位，第三单在 CallerRunsPolicy 下转到提交线程并在 submit 返回前完成，关闭时提交只返回未完成 Future；AbortPolicy 两次都直接拒绝且任务未执行。放行前两单后均由专用 worker 完成。未启动实际 HTTP 服务、未测持久队列或真实导出。
+
+**清理**　等待并关闭两个本次线程池，取消停机时留下的未完成 Future，Java 源码模式无 .class 或 JAR；无容器、镜像或共享缓存改动。 [运行教程](../labs/jdk-bounded-order-export/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a29ae568540dca6e8cbc92cc0a5d07cb7a808b75)
