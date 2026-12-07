@@ -97,6 +97,8 @@ Vector 将日志接进 source，使用 Remap 和 Vector Remap Language 校验、
 
 ## Grafana Loki
 
+发货日志的新旧格式混写时，运行 [Loki JSON 错误管道](../../labs/loki-shipment-json-errors/README.md)，对照指标拒绝、有效分仓计数和坏行留存。
+
 Loki 负责集中存储和查询日志。已使用 Fluent Bit 采集应用文件时，沿用同一条采集链路即可送入 Loki。示例见 [搭配 Fluent Bit 采集和查询 Java 堆栈](#搭配-loki-集中检索完整堆栈)。
 
 - **写入与存储**｜聚合日志并索引各 Stream 的标签组合，日志内容存入 chunk。由客户端或采集器通过 `POST /loki/api/v1/push` 写入，在 Grafana Explore 选择 Loki 数据源查看，或用 `GET /loki/api/v1/query_range` 查询时间范围。检查租户配置及实际鉴权入口。用 Compactor 配置和验证保留期。 [HTTP API](https://grafana.com/docs/loki/latest/reference/loki-http-api/) · [存储](https://grafana.com/docs/loki/latest/operations/storage/) · [日志保留](https://grafana.com/docs/loki/latest/operations/storage/retention/)

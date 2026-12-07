@@ -1,0 +1,31 @@
+auth_enabled: false
+analytics:
+  reporting_enabled: false
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: __HTTP_PORT__
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: __GRPC_PORT__
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: __TEMP_ROOT__
+  ring:
+    kvstore:
+      store: inmemory
+  replication_factor: 1
+  storage:
+    filesystem:
+      chunks_directory: __TEMP_ROOT__/chunks
+      rules_directory: __TEMP_ROOT__/rules
+ingester:
+  lifecycler:
+    min_ready_duration: 0s
+schema_config:
+  configs:
+  - from: "2020-10-24"
+    store: tsdb
+    object_store: filesystem
+    schema: v13
+    index:
+      prefix: idx_
+      period: 24h

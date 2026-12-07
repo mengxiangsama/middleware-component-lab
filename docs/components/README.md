@@ -293,7 +293,7 @@
 | [Logstash](distributed-logging.md#logstash) | Input、Filter、Output，日志解析、字段处理与持久队列 |
 | [Vector](distributed-logging.md#vector) | 日志输入、VRL 变换与路由。**联调实测** · [将允许字段转发到 HTTP 接收端](../../labs/vector-log-routing/README.md)。 |
 | [Grafana Alloy](distributed-logging.md#grafana-alloy) | 组件式采集、本地文件跟踪和 Loki 日志转发。**联调实测** · [用 Loki 写入协议验证发货日志](../../labs/grafana-alloy-shipment-logs/README.md)。 |
-| [Grafana Loki](distributed-logging.md#grafana-loki) | 集中存储、按标签和正文查日志。**联调实测** · [搭配 Fluent Bit 采集 Java 堆栈](distributed-logging.md#搭配-loki-集中检索完整堆栈)。 |
+| [Grafana Loki](distributed-logging.md#grafana-loki) | 集中存储、按标签和正文查日志。**联调实测** · [搭配 Fluent Bit 采集 Java 堆栈](distributed-logging.md#搭配-loki-集中检索完整堆栈) · [将坏 JSON 留在日志诊断而非指标](../../labs/loki-shipment-json-errors/README.md)。 |
 | [Kibana](observability-tools.md#kibana) | Elasticsearch Data View、Discover 与 KQL |
 
 ## 优雅上线、灰度发布与探针
