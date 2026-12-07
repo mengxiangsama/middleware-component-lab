@@ -156,6 +156,7 @@
 | 订单表怎样从主库同步到报表库 | [PostgreSQL 逻辑复制](labs/postgres-logical-replication/README.md)，运行 `./mvnw -B -f labs/postgres-logical-replication/pom.xml clean verify` 验证全量、增量和暂停恢复。 |
 | 发货待办提交后怎样唤醒 Java 工作者 | [PostgreSQL LISTEN/NOTIFY + JDBC](labs/postgres-listen-notify/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/postgres-listen-notify/pom.xml clean verify`，核对提交、回滚和启动时补扫。 |
 | 用 PostgreSQL 排他跑日报时，什么时候会释放锁 | [PostgreSQL advisory lock](labs/postgres-advisory-report-scope/README.md)，实测事务、会话范围与日结唯一键。 |
+| 扣库存等锁超时后怎样回滚并重做整笔 | [PostgreSQL 行锁与语句超时](labs/postgres-stock-lock-timeout/README.md)，核对 SQLSTATE、库存和流水。 |
 | 下游怎样从订单表读到新增、修改和删除事件 | [Debezium + PostgreSQL](labs/debezium-postgres-events/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-events/pom.xml clean verify`，核对快照和 CDC 事件。 |
 | MongoDB 订单消费者重启后怎样补齐离线期间的状态 | [MongoDB Change Stream + PyMongo](labs/mongodb-change-stream-resume/README.md)，准备 PyMongo 和 `mongod` 后运行 `python labs/mongodb-change-stream-resume/verify.py --mongod /path/to/mongod`。 |
 | 保存发货状态时怎样让下游只收到已提交的事件 | [PostgreSQL 事务 Outbox + Debezium](labs/debezium-postgres-outbox/README.md)，运行 `./mvnw -B -f labs/debezium-postgres-outbox/pom.xml clean verify` 核对事务和事件映射。 |

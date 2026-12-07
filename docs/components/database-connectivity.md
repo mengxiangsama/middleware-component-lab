@@ -197,3 +197,7 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 运行 [PostgreSQL + JDBC 发货待办实验](../../labs/postgres-listen-notify/README.md)，核对提交后可读、回滚无记录和晚接入补扫。需要让独立下游按位点消费业务事件时，另见 [PostgreSQL 事务 Outbox + Debezium](../../labs/debezium-postgres-outbox/README.md)。
 
 **事务锁与会话锁**：运行 [PostgreSQL 日报 advisory lock](../../labs/postgres-advisory-report-scope/README.md)，核对同仓竞争、提交释放、连接关闭与结果去重。
+
+### 扣库存等锁超时后回滚整笔
+
+使用 `SET LOCAL lock_timeout` 限制锁等待；捕获 SQLSTATE 后先回滚，再在新事务重做有条件的更新和流水。运行 [PostgreSQL 库存行锁超时](../../labs/postgres-stock-lock-timeout/README.md)，核对 55P03、25P02、57014 和库存出账。

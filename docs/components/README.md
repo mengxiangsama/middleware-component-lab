@@ -172,6 +172,7 @@
 | [Apache Cassandra](database-connectivity.md#apache-cassandra) | 按分区查询、复制一致性与条件写入。**联调实测** · [两人同时预占最后一件库存](../../labs/cassandra-single-unit-lwt/README.md)。 |
 | [Psycopg 3](database-connectivity.md#psycopg-3) | Python PostgreSQL 客户端、Pipeline 批次及同步边界。**联调实测** · [发货写入失败按组回滚并恢复](../../labs/psycopg-pipeline-shipment-batches/README.md)。 |
 | [PostgreSQL](database-connectivity.md#postgresql) | 事务通知、独立监听连接与待办补扫。**联调实测** · [搭配 JDBC 唤醒发货工作者](../../labs/postgres-listen-notify/README.md) · [在数据库按商家限制订单读写](../../labs/postgresql-rls-store-orders/README.md)。 |
+| [PostgreSQL 行锁超时](database-connectivity.md#扣库存等锁超时后回滚整笔) | 语句预算、SQLSTATE、事务和业务重试。**联调实测** · [库存及流水核对](../../labs/postgres-stock-lock-timeout/README.md)。 |
 
 ## 数据同步与处理
 
