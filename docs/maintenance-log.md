@@ -2954,3 +2954,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，Node 24.22.3 / ICU 78.3、zh-CN，`node labs/node-sku-collation-cursor/verify.mjs`。自然位次相同的 SKU-000042/42 身份不同；第一页 2、10、000042，旧游标下一页只给 103，按主排序+原始 ASCII 唯一键比较后得到 42 与 103，全集五条无重无漏。仅固定本地快照，未测试数据库规则、跨 ICU 或在线并发更新。
 - 清理：只在 Node 进程内分配本轮样本，未生成文件、JAR、镜像或修改共享依赖。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d00f9b2328ec4d7bf5db08676521fdd23af6f97)。
+
+## 2026-12-08：SQLite 普通 ANY 仍会折叠数字样式运单号
+
+- 选题：已有 SQLite 唯一约束和 UPSERT，未覆盖普通 ANY 与 STRICT ANY 在文本身份上的差异；参考 SQLite 官方严格表、类型亲和性及回归测试。
+- 实测：OpenAI 云电脑 Linux / Python 3.12.16 / SQLite 3.53.1，`python3 -B labs/sqlite-strict-any-shipment-identity/verify.py`。普通 ANY 把 000042 转整数 42，后插入文本 42 被当重复；STRICT ANY 保留两个不同文本以及整数 42 三行；STRICT TEXT 仍把整数 7 转为文本。应用边界拒绝数值并用绑定参数保留 000042、42 和原样 19 位整数样式 ID。仅内存 SQLite，不接业务导入器或 MySQL。
+- 清理：本轮内存连接关闭，未生成 SQLite 数据文件、JAR、镜像或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f49918f8cdb14c63e5da5926c06af24b9f3d9257)。
