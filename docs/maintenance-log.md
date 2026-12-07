@@ -3180,3 +3180,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Reactor 报价顺序与 OTel 线程跨接入，缺 Reactor Context 可见方向、同线程不同订阅的隔离。参照官方 Context 参考及 deferContextual 实现。
 - 实测：Debian 13 / JDK 21.0.13.1 / Reactor 3.9.0 / Reactive Streams 1.0.4，`sh labs/reactor-carrier-request-context/verify.sh`；实际切工作线程入口 ThreadLocal 不在，错误方向读不到。共享同一 worker 上两个订阅各取 quote-east/quote-west，新订阅不继承。仅 JVM，不含 WebFlux、MDC 或实际下游。
 - 清理：两个 JAR 和本轮临时目录删，Scheduler 已释放，无镜像、容器或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b9e1382b3410d2cd79f459c6199310def5112dab)
+
+## 2026-12-08：Arrow 首行缺运费时固定 Parquet 列
+
+- 选题：已有 Arrow 字典分块与 IPC，缺字典转 Table 时按首行推断导致整列丢失。核对 from_pylist 和 Parquet 读写官方说明。
+- 实测：Debian 13 / Python 3.12.16 / PyArrow 26.0.1 隔离 wheel，`python3 -B labs/arrow-parquet-late-fee/verify.py` 两次通过；首行缺字段时自动推断只保留运单号。显式类型后读回未知、1190、0 分和原样文本号；拼错键、非整数、缺运单号均保留上一份文件。只验证本地真实 Parquet，不做生产兼容或掉电耐久判断。
+- 清理：临时 Parquet、隔离 wheel 与目录均已删除，没有镜像、JAR 或共享依赖变动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/281e139f4c21af6071eb620db41fcc4af8975228)
