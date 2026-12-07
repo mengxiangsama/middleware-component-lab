@@ -2,6 +2,10 @@
 
 本页收录日志采集、解析转发与集中查询组件的常用入口。示例用测试日志，部署和插件配置以对应版本的文档为准。
 
+## Python ContextVar 和阻塞线程
+
+同步承运商 SDK 放进线程时，使用 `asyncio.to_thread` 将调用任务的追踪上下文带进线程。[实测：两笔运单的 SDK 追踪隔离](../../labs/python-carrier-thread-trace/README.md)。
+
 ## Node.js AsyncLocalStorage
 
 Node.js HTTP 入口为各请求建立异步作用域，日志读取其中的内部请求号。运行 [承运商回调上下文测试](../../labs/node-async-context-carrier/README.md)，核对两个回调交错完成时的成功、失败和错标对照。
