@@ -3024,3 +3024,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有线程池容量与 Phaser 汇总，本篇对照提交顺序等待导致慢仓挡住可用结果，用完成顺序及时处理已完成分片，同时不发布部分总数。参考 JDK 21 API 和 OpenJDK 回归。
 - 云端 Debian 13 x86_64／OpenJDK 21.0.13.1；`java labs/jdk-completion-warehouse-result/CompletionExport.java`。真实线程池和闩锁：按提交顺序第一项不可用而西仓已得 5；完成顺序可先报 5，公开仍 1；东仓 2 齐后才发布 7。错误场景西仓先抛异常，取消尚可中断的东仓，公开仍 1。无真实仓库、文件、HTTP 或不可中断任务。
 - 清理：各 executor 已关闭，一次性 JVM 目录删除，源码启动无落地 class/JAR，无镜像、容器和依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae845868d995f194f650a33ebb2792732c17d6d6)
+
+## 2026-12-08：Apache Arrow 两批账单的分块字典编码
+
+- 选题：已有 Arrow 读写和目录类型保真，合并分批字典列时总额正确仍会校错仓，本轮核对原始编码与业务名称。参考 PyArrow ChunkedArray API 和上游测试。
+- 云端 Debian 13 x86_64／Python 3.12.16／PyArrow 26.0.1；`sh labs/arrow-warehouse-dictionary-codes/verify.sh`。真实 Arrow 拼接两张表共四行，两个字典顺序相反。直接按码得 0=1890、1=3100；解码和统一字典后都得 east=1690、west=3300，总额均 4990 分。只测内存列与分组核对、未访问 Parquet 文件、仓库或实际结算。
+- 清理：本次临时 wheel 解包目录和临时工作根均已清，pip 无缓存写入，无 JAR、容器或镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fccc1a1dce2779760ceae54ccd5acd864a8c2d31)
