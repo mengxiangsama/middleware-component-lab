@@ -2579,3 +2579,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：ICU4J 有排序，缺少面单对接时既限制编码字节又保住可见字符的例子。[字符边界文档](https://unicode-org.github.io/icu/userguide/boundaryanalysis/) · [ICU 79.1](https://github.com/unicode-org/icu/releases/tag/release-79.1)。
 - 实测：OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1、ICU4J 79.1（切换至官方发布 API 下载后按资产 SHA-256 核对）。`java --class-path /absolute/path/to/icu4j-79.1.jar labs/icu4j-shipment-label-byte-limit/LabelPrefix.java` 连跑 3 次。10 字节码点写法拆掉 emoji 簇，字素方法保留 6 字节的仓库；完整组合分别在 20 字节放不下、21 字节刚好、22 字节容纳尾字母。组合重音、零和负预算、未配对代理项均核对。未调用承运商、数据库或打印机。
 - 清理：官方下载 JAR/发布元信息与专用目录已删除；源码模式无库内 JAR/class，无容器、镜像或共享缓存修改。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/921156a5862d34d8d0aafa2dfc04bc2be2a6db93) · [运行教程](../labs/icu4j-shipment-label-byte-limit/README.md)。
+
+## 2026-12-07 · Redis 购物车预留身份校验及期限保留
+
+- 选题：已有 Redis 8 的字段 TTL 用法，但字段存在不代表同一次预留；补 Redis 7.4 的业务身份回归。[官方 7.4.2](https://github.com/redis/redis/releases/tag/7.4.2) · [HPEXPIRETIME](https://redis.io/docs/latest/commands/hpexpiretime/) · [HPEXPIREAT](https://redis.io/docs/latest/commands/hpexpireat/)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、Redis 7.4.2 官方源码归档 SHA-256 核对，GCC 14。运行 `python3 -B -u labs/redis-cart-hold-identity/verify.py --server /absolute/path/to/redis-server --cli /absolute/path/to/redis-cli`，最终版 3 次通过。R1 过期不重建；只校验存在误覆盖 R2 且 TTL 看起来不变；身份校验拒绝两次旧写、新写 1→2 且绝对毫秒期限相同，读回常驻条目不变。异常值和缺 HPEXPIREAT 的本地实验账户均拒绝且不写。不验库存库、支付、故障切换。
+- 清理：PID 核对的环回实例已停，临时配置/日志、源包、编译树、二进制及专用目录清完；无 Docker、镜像/JAR、共享缓存修改。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6a2f5f173dbf4b578c2c05631662b7d2bceb9698) · [运行教程](../labs/redis-cart-hold-identity/README.md)。
