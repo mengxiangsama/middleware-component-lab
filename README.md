@@ -348,6 +348,7 @@
 | Spring 方法抛受检异常，为什么发货单仍然入库 | [Spring JDBC 受检异常回滚](labs/spring-jdbc-checked-rollback/README.md)，对照代理规则和独立连接看到的两张表。 |
 | 下游报价变慢时怎样控制同时调用的数量 | [Spring Framework 并发限制](labs/spring-concurrency-limit/README.md)，运行 `./mvnw -B -ntp -f labs/spring-concurrency-limit/pom.xml clean test`，核对拒绝前后的真实 HTTP 请求数。 |
 | HTTP 200 到了但面单没收全，怎样给响应体设业务截止 | [JDK HttpClient 面单下载](labs/jdk-http-label-body-budget/README.md)，分别验收头部、体和运单绑定。 |
+| Go 库存探针怎样避免每次新建 TCP 连接 | [Go HTTP 连接复用](labs/go-http-inventory-connection-reuse/README.md)，先核对响应体是否完整消费。 |
 | 库存接口响应很慢时怎样实测 Java 请求超时 | [Toxiproxy + Java HttpClient](labs/toxiproxy-http-timeout/README.md)，准备 JDK 17 和 Toxiproxy 2.13.0 后运行 `java labs/toxiproxy-http-timeout/HttpTimeoutDemo.java /path/to/toxiproxy-server`。 |
 | 承运商接口暂时失败时，怎样验证申请运单的重试 | [WireMock + Java HttpClient](labs/wiremock-shipment-retry/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/wiremock-shipment-retry/pom.xml clean verify`，核对 HTTP 状态、调用次数和幂等键。 |
 | 库存查询被限流怎样遵守 Retry-After 和总体预算 | [JDK HttpClient 等待决策](labs/jdk-http-retry-after-budget/README.md)，核对秒数、日期、预算不足及源站次数。 |

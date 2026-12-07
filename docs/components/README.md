@@ -79,6 +79,7 @@
 | [Spring MVC](network-programming.md#spring-mvc) | HTTP 请求映射、响应序列化和 API 版本。**联调实测** · [搭配 Spring Boot 4 在同一订单地址提供两个版本](../../labs/spring-mvc-api-version/README.md)。 |
 | [Go net/http](network-programming.md#go-nethttp) | HTTP 服务和客户端，支持按字节范围发送文件。**联调实测** · [带强 ETag 续传对账 CSV](../../labs/go-http-range-report-download/README.md)。 |
 | [Go errgroup](network-programming.md#go-errgroup) | Go 并行任务同步、首个错误传播及上下文取消。**联调实测** · [并查仓库报价时取消失效查询](../../labs/go-errgroup-warehouse-cancel/README.md)。 |
+| [Go HTTP 连接复用](network-programming.md#让只读库存探针复用-http-连接) | 先核对响应体是否完整消费。**实测** · [例程](../../labs/go-http-inventory-connection-reuse/README.md)。 |
 | [Apache HttpClient 5](network-programming.md#apache-httpclient-5) | HTTP 连接复用、总量与路由额度。**联调实测** · [核对不同承运商的申请和等待](../../labs/httpclient5-carrier-route-pool/README.md)。 |
 | [Retrofit](network-programming.md#retrofit) | Java 声明式 HTTP 接口、响应转换和流式下载。**联调实测** · [搭配 OkHttp 下载发货 CSV](../../labs/retrofit-shipment-streaming/README.md)。 |
 | [OkHttp](network-programming.md#okhttp) | Java HTTP 客户端、连接池与响应缓存。**联调实测** · [搭配 ETag 重新验证商品价](../../labs/okhttp-product-cache-revalidation/README.md)。 |
