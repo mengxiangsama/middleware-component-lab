@@ -142,6 +142,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 同一生产回调可能紧接着发出两类确认；先安装两个监听，再启动作业。[等齐发货确认](../../labs/node-shipment-event-once/README.md)对照错过事件、结果校验和取消清理。
 
+## Node.js FileHandle
+
+Linux 追加模式忽略定位；补写固定字段用非追加句柄和字节偏移。[发货报表补总数](../../labs/node-fs-shipment-header-offset/README.md)对照尾追加、错误字符偏移和明细保持。
+
 ## Node.js Streams
 
 写文件或向下游发送变慢时，按写侧背压信号推进读取，避免在内存排队整份报表。[发货导出背压](../../labs/node-stream-export-backpressure/README.md)对照写入暂停前后的内部队列和失败传播。

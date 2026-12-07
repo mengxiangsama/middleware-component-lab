@@ -59,6 +59,7 @@
 | [Node.js Worker Threads](network-programming.md#nodejs-worker-threads) | CPU 任务与跨线程数据移交。**本机实测** · [移交发货清单字节并核对结果](../../labs/node-worker-shipment-bytes/README.md)。 |
 | [Node.js JSON.parse](network-programming.md#nodejs-jsonparse) | 数字精度、源文本 reviver 与接口迁移。**本机实测** · [从 Java 保留长订单号](../../labs/node-json-java-order-id/README.md)。 |
 | [Node.js events.once](network-programming.md#nodejs-eventsonce) | 进程内一次性事件、同步发送时序及取消。**本机实测** · [等齐两种发货确认](../../labs/node-shipment-event-once/README.md)。 |
+| [Node.js FileHandle](network-programming.md#nodejs-filehandle) | 固定宽度头、按字节写入、追加模式。**本机实测** · [发货报表补总数](../../labs/node-fs-shipment-header-offset/README.md)。 |
 | [Node.js Streams](network-programming.md#nodejs-streams) | 流量控制、写侧水位和失败传递。**本机实测** · [发货导出减速不丢数据](../../labs/node-stream-export-backpressure/README.md)。 |
 | [Node.js TextDecoderStream](network-programming.md#nodejs-textdecoderstream) | 把分块字节流严格解码为文本。**本机实测** · [导入 UTF-8 运单清单](../../labs/node-shipment-utf8-stream/README.md)。 |
 | [Node.js HTTP/2](network-programming.md#nodejs-http2) | GOAWAY、在途流与会话切换。**联调实测** · [滚动发布保留旧库存响应](../../labs/node-http2-warehouse-goaway/README.md)。 |
