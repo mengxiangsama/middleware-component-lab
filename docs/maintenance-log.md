@@ -3054,3 +3054,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有 Vector 手动分类转发；当内建 reroute_dropped 接管错误时原始字段可能回到诊断分支。参考 Vector Remap 文档、v0.62.0 实现与官方发布。
 - 云端 Debian 13 x86_64，官方 Vector 0.62.0 musl b78d987、资产 SHA-256 已核对，Python 3.12.16。`python3 -B labs/vector-shipment-dropped-sanitize/verify.py /path/to/vector`。两次本机真实 Vector；原样连接的负对照接到两条拒绝原文，经过独立 remap 后是 1 条合格事件 7 件、2 条只有固定原因的拒绝，无原始备注/message。解析异常和件数为 0 的中止都测；不涉及网络 sink、生产和进程日志全链路脱敏。
 - 清理：Vector 子进程退出，临时配置、发行包、二进制与私有目录均已清；无镜像/JAR/容器和共享缓存变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3f2f400f9b4beeab2f0a64533869cd0e959eeb25)
+
+## 2026-12-08：Node.js fetch 发货回执的正文仍在总预算内
+
+- 选题：已有 HTTP 响应长度和连接复用例程，补 Node fetch 先收到头、正文仍需中止的调用边界。参考 Node fetch、WHATWG Fetch 和 Undici 测试。
+- 云端 Debian 13 x86_64 / Node v24.22.3，`node labs/node-fetch-shipment-body-deadline/verify.mjs`。真实回环 HTTP：头 200 已观察到，半截 JSON 等到 2 秒总预算中止，旧 1 件不动；503 即使正文像成功也拒绝；完整 200 使回执变 7 件且运单仍为 000021。无真实承运商、代理、吞吐或大响应测试。
+- 清理：结束定时器、关闭回环 server 和连接；无 JAR、npm 依赖、镜像、容器或临时下载。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ac139b0a81a347a6ec092fd31494f6d382c373b)
