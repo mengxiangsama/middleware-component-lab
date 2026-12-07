@@ -2501,3 +2501,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Core NATS 请求应答和存储篇，缺已到本地 Dispatcher 的消息在下线时的边界。[NATS 官方文档](https://docs.nats.io/learn/) · [JNATS 2.27.0 drain](https://github.com/nats-io/nats.java/blob/2.27.0/src/main/java/io/nats/client/Consumer.java)。[例程](../labs/nats-dispatcher-drain/README.md)，[提交 a4f32731cc7676244203e86846e09dd9a9415baa](https://github.com/mengxiangsama/middleware-component-lab/commit/a4f32731cc7676244203e86846e09dd9a9415baa)。
 - 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、NATS Server 2.11.8 官方二进制（按官方 SHA-256 校验）、JNATS 2.27.0。设置 `NATS_SERVER`、`JNATS_JAR` 后运行 `sh labs/nats-dispatcher-drain/verify.sh`，最终版本三个独立实例重复通过。保持第一条回调阻塞，确认 2 条本地排队；直接关闭只有 000031 开始，排空完成 000031/000032/000033；若回调转交执行器，排空成功时 000034 仍未完成，须另等应用。仅 Core NATS 单节点，无持久化、真实订单或外部数据库。
 - 清理：仅停止各轮回环 broker 和 Java 客户端，删除本轮官方压缩档、解包、临时 JAR、查阅的源码副本、日志与进程端口文件。未触及镜像及共享缓存。
+
+## 2026-12-07｜Lucene：只改排序价格不会更新搜索过滤和展示
+
+- 选题：已有 Lucene 库存刷新示例，未对照同一业务价格有三种字段表达时的结果。[官方 IndexWriter](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/index/IndexWriter.html) · [NumericDocValuesField](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/document/NumericDocValuesField.html) · [例程](../labs/lucene-price-representation-update/README.md) · [提交 9995bb5c0fadd6479f4033f8bb4cacb50d8ddaed](https://github.com/mengxiangsama/middleware-component-lab/commit/9995bb5c0fadd6479f4033f8bb4cacb50d8ddaed)。
+- 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Lucene 9.12.3 Maven Central jar（核对仓库 SHA-1），`java -cp /path/to/lucene-core-9.12.3.jar labs/lucene-price-representation-update/Verify.java` 用真实 Lucene 内存索引。只更新排序列后 SKU 000042 以 200 分排首，但展示 700、300 分以内未命中；按 SKU 完整替换后排序、展示均为 200，仅该 SKU 命中 300 分以内。每次都刷新 NRT 搜索视图，检查完整两行及唯一 SKU。本例不涉及服务、持久化恢复或生产系统。
+- 清理：关闭本轮搜索器、索引器与内存目录，删除本轮下载的 jar、校验文件和依赖临时目录；无镜像或共享缓存改动。
