@@ -3208,3 +3208,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有行锁等待、队列租约和排他区间，缺两事务更新不同行时仍存在的全局约束偏斜。对照 PostgreSQL 17 事务隔离说明。
 - 实测：Debian 13 / PG 17.8 / psycopg 3.3.2，`sh labs/postgres-last-dock-serializable/verify.sh`。真实回环 PostgreSQL 两工作连接先各见 2；Repeatable Read 独立行双提交，活跃 0；Serializable 一次 40001，全量重试发现只剩 1 并拒绝，观察连接确认仍为 1。无真实货仓、性能或外部副作用。
 - 清理：本轮 PostgreSQL 进程停止、下载的已校验 JAR、隔离依赖、数据目录与日志删除，无容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/aa4b578fa0295163b3479cc39b0d4be6346a01ff)
+
+## 2026-12-08：OpenTelemetry 短时发货批次刷新与关闭
+
+- 选题：已有上下文传播与批次链接，缺批处理器未到时间时短任务如何区分结束 Span 和导出。核对 OTel Trace SDK 与 Java 1.68.0 BatchSpanProcessor。
+- 实测：Debian 13 / JDK 21.0.13.1 / OTel Java SDK 1.68.0，`sh labs/otel-shipment-export-flush/verify.sh`。真实批处理器定时未到，输出 0；forceFlush 接收已结束 load+pack 两条，仍活动 dispatch 没有；end 后 shutdown 接收第 3 条并关闭导出器。接收器在内存，不是 OTLP 后端确认。
+- 清理：SDK 关闭，JAR 和隔离下载目录清除，不动共享依赖、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/37e02a7ef5780bef403d995b66e949ddf36d2a97)
