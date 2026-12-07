@@ -2433,3 +2433,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16，从官方源码构建真实 NGINX 1.28.0。执行 `JOBS=4 timeout -k 10s 145s sh labs/nginx-catalog-stale-stock/verify.sh` 对应独立候选脚本，配置 `-t` 通过。回环 HTTP 中先 MISS/HIT；上游已 503 且缓存过期，介绍响应 200/STALE v1 而库存返回 503、不提供旧 7 件。上游恢复返回 EXPIRED v2 后 HIT，库存返回实时 2 件。未测 Ingress、CDN、生产流量或硬性陈旧上限。
 
 **清理**　只退出本轮 NGINX、上游和本地 HTTP 连接；源码包、对象、二进制、构建日志、缓存文件及临时目录删除，无 JAR、容器、镜像或共享缓存改动。 [运行教程](../labs/nginx-catalog-stale-stock/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d1e08b8defebb44a396de7cf2dba804dc0c6007)
+
+## 2026-12-07 · Memcached 优惠活动缓存 30 天边界
+
+**选题理由**　已有 Memcached CAS 库存并发，补缓存协议相对与绝对过期参数混用导致“写成功却立即未命中”。参考 [基本协议](https://docs.memcached.org/protocols/basic/) 和 [Meta 协议](https://docs.memcached.org/protocols/meta/)。
+
+**实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16、校验后本机构建 Memcached 1.6.46、libevent 2.1.13、pkgconf 3.0.11。执行 `timeout -k 12s 200s bash labs/memcached-coupon-expiry/verify.sh` 对应的独立候选脚本。用真实回环文本连接确认 2592000 返回约 30 天 TTL；2592001 与错误填写的 3888000 都 STORED 后未命中；服务器当前 Unix 秒加 3888000 后可读取 rule 且剩余 TTL 3888000。未测试 Java 客户端、缓存逐出或真实活动。
+
+**清理**　关停专用 Memcached，源码归档、源码树、构建对象、可执行文件、日志及专用父目录已删。无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/memcached-coupon-expiry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0e2d3839cef0467e68b7d30e9be1545552b0ddf3)
