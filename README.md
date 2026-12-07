@@ -44,6 +44,7 @@
 | Artemis 发货事件重发怎样去重，重启后会怎样 | [Artemis 发布去重缓存](labs/artemis-shipment-duplicate-cache/README.md)，对照同地址、另一地址、持久重启和逐出。 |
 | 为什么同一发货 CSV 的压缩版还在返回旧数量 | [Caddy 预压缩文件](labs/caddy-shipment-precompressed/README.md)，对照两种客户端结果与重新生成。 |
 | 发货接口交付包怎样只包含已审核的文件 | [Git archive](labs/git-archive-shipment-contract/README.md)，核对工作树属性、旧标签和实际 tar 内容。 |
+| 一个发货 ZIP 有两份同名报表，怎样拒绝歧义 | [Python zipfile](labs/python-zip-shipment-members/README.md)，对照按名读取与完整清单。 |
 | CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |
 | RocketMQ 怎么只收指定仓与优先级范围的发货消息 | [RocketMQ 5.x SQL92](labs/rocketmq-sql92-warehouse-priority/README.md)，用真实 Broker 对照全量组与过滤组。 |
 | Canal 风格 JSON 明明有字段，SQL92 为什么筛不到 | [RocketMQ 消息体与用户属性](labs/rocketmq-sql92-body-vs-properties/README.md)，同 tag 的四条消息实际只匹配属性。 |
