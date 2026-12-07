@@ -106,6 +106,10 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 - **最小接入**。先在 base 的 `kustomization.yaml` 中用 `resources` 列出 Deployment 等资源，再给各环境创建 overlay 并引用 base。用 `kustomize build overlays/production` 预览生产的完整 YAML。 [Kubernetes base 与 overlay](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/#bases-and-overlays)
 - **搭配 kubeconform**。把渲染结果交给 [kubeconform](#kubeconform) 检查字段类型。运行 [预发与生产清单实验](../../labs/kustomize-overlays/README.md)，核对两个 overlay 的命名空间、副本数与镜像标签，并复现副本字段类型错误。
 
+### 给正确的容器应用补丁
+
+声明按容器名合并，若必须按下标先测试目标名，改完还要核对未修改的 sidecar。[实测：重排容器后的 CPU 补丁](../../labs/kustomize-container-target-guard/README.md)。
+
 ## kubeconform
 
 - **适用场景**。在发布流水线校验已经渲染的 Kubernetes 清单，使字段类型、未知字段等结构问题在提交到集群前暴露。
