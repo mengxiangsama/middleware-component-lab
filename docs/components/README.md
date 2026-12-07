@@ -351,6 +351,7 @@
 | [CUE](delivery-tools.md#cue) | 声明式数据约束、跨字段检查和配置计算。**实测** · [发布前校验应用数据库连接预算](../../labs/cue-database-budget/README.md)。 |
 | [uv](delivery-tools.md#uv) | Python 项目依赖组、锁文件检查和环境同步。**本机实测** · [区分库存 Worker 的运行和测试依赖](../../labs/uv-warehouse-dependency-groups/README.md)。 |
 | [pip 摘要校验](delivery-tools.md#pip-摘要校验) | 锁定 wheel 文件、离线安装与摘要拒绝。**本机实测** · [仓库规则包只装批准构建](../../labs/pip-wheel-hash-warehouse-rules/README.md)。 |
+| [Maven Resources Plugin](delivery-tools.md#maven-resources-plugin) | 构建占位符与运行时配置边界。**实测** · [保留发货仓库运行时占位符](../../labs/maven-resource-delimiters/README.md)。 |
 | [Maven Enforcer](delivery-tools.md#maven-enforcer) | Maven 阶段校验和依赖图版本收敛。**实测** · [发现直接依赖与 Commons Text 的版本冲突](../../labs/maven-enforcer-dependency-convergence/README.md)。 |
 | [jq](delivery-tools.md#jq) | 可执行的 JSON 校验和 CI 退出码。**本机实测** · [防止空实例门禁误放行](../../labs/jq-warehouse-rollout-gate/README.md) · [保持仓区显式关闭](../../labs/jq-warehouse-scan-overrides/README.md)。 |
 | [Git bundle](delivery-tools.md#git-bundle) | 离线传输对象、校验增量前置与发布快进。**本机实测** · [发货契约离线增量](../../labs/git-bundle-shipment-contract/README.md)。 |

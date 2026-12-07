@@ -84,6 +84,10 @@ Python 库存 Worker 可用同一份 `uv.lock` 固定开发和部署环境的依
 
 离线分发 Python 规则包时，pip 可强制安装通过摘要锁定的 wheel。[仓库规则包校验](../../labs/pip-wheel-hash-warehouse-rules/README.md)核对相同版本的不同构建与实际导入结果。
 
+## Maven Resources Plugin
+
+[分隔构建变量和运行时占位符](../../labs/maven-resource-delimiters/README.md)用正式插件核对产出的 properties，不把构建环境地址写死到部署资源。
+
 ## Maven Enforcer
 
 Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建时检查同一坐标是否沿不同依赖路径使用不同版本。运行 [Maven Enforcer 依赖收敛](../../labs/maven-enforcer-dependency-convergence/README.md)，对照版本一致时通过，以及直接和传递依赖版本冲突时的完整路径。[依赖收敛规则](https://maven.apache.org/enforcer/enforcer-rules/dependencyConvergence.html)
