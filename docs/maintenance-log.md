@@ -2621,3 +2621,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Python 文件锁重叠/退出回归，未覆盖前台已退出但无关子进程继承锁的实际状态。[util-linux 2.41.5 flock](https://github.com/util-linux/util-linux/blob/v2.41.5/sys-utils/flock.1.adoc) · [实现](https://github.com/util-linux/util-linux/blob/v2.41.5/sys-utils/flock.c)。
 - 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、flock 2.41.5。运行 `python3 -B labs/flock-reconcile-child-inheritance/verify.py`，最终版三过。真实子进程继承时，前台已正确写出 8 件但锁冲突仍返回 75；打开 --close 后，前台期间仍 75，前台完而无关助手未退出时返回 0。只验同机临时文件和合成作业，不验 NFS 或真实通知。
 - 清理：后台助手发出退出标记，只有本次拥有的进程组和锁；报告、锁及临时目录已清，未操作实际生产锁、JAR、镜像或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/93549b88bee21ee3435ab3306cedbc41e6b6eae2) · [运行教程](../labs/flock-reconcile-child-inheritance/README.md)。
+
+## 2026-12-07 · Python zipfile 发货归档成员唯一性
+
+- 选题：已有 gzip 完整性及工作簿应用，缺少 ZIP 重打包留下两版同名 CSV 的验收。[Python zipfile](https://docs.python.org/3.12/library/zipfile.html) · [CPython 3.12](https://github.com/python/cpython/blob/3.12/Lib/zipfile/__init__.py)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16，`python3 -B labs/python-zip-shipment-members/verify.py` 三次通过。真实 ZIP 按名返回后版 7 件；分别读成员则确有 2/7 件两版本，严格按全量目录拒绝。合规包两运单 7 件，缺清单/额外成员拒绝。只验合成归档和导入门禁，不连生产。
+- 清理：ZIP、测试目录由脚本删除，专用父目录为空；无额外依赖、JAR、容器、镜像或缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6fe3bf3b39d0550012bd40592b30ca766a9cf293) · [运行教程](../labs/python-zip-shipment-members/README.md)。
