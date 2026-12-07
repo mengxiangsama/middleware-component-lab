@@ -101,7 +101,7 @@
 | [Elasticsearch（ES）](search-cache.md#elasticsearch) | Mapping、全文检索、聚合、批量写入和分页。**联调实测** · [商品批量索引与失败补写](../../labs/elasticsearch-bulk-retry/README.md) · [重建后原子切换商品读写别名](../../labs/elasticsearch-index-alias/README.md)。 |
 | [Tantivy](search-cache.md#tantivy) | 嵌入式全文索引、字段权重及高亮片段。**本机实测** · [Python 商品搜索调节排名](../../labs/tantivy-product-relevance/README.md)。 |
 | [Lucene 价格更新](search-cache.md#同步商品价格的三种索引表示) | 同步排序、范围过滤和展示。**本机实测** · [价格一致性](../../labs/lucene-price-representation-update/README.md)。 |
-| [Apache Lucene](search-cache.md#apache-lucene) | Java 嵌入式索引、近实时刷新、同义词分析。**本机实测** · [库存更新时管理新旧搜索视图](../../labs/lucene-nrt-stock/README.md) · [按同义短语搜索商品](../../labs/lucene-query-synonyms/README.md)。 |
+| [Apache Lucene](search-cache.md#apache-lucene) | Java 嵌入式索引、近实时刷新、同义词分析。**本机实测** · [库存更新时管理新旧搜索视图](../../labs/lucene-nrt-stock/README.md) · [按同义短语搜索商品](../../labs/lucene-query-synonyms/README.md) · [区分命中数下限与精确结果](../../labs/lucene-match-count-threshold/README.md)。 |
 | [scikit-learn](search-cache.md#scikit-learn) | 文本向量与相似度基线。**本机实测** · [中文商品类目预览及复核分流](../../labs/sklearn-catalog-category-review/README.md)。 |
 | [OpenSearch](search-cache.md#opensearch) | 索引管理、检索、聚合与批量操作。**联调实测** · [搭配 Python 用 PIT 导出订单](../../labs/opensearch-pit-pagination/README.md)。 |
 | [Meilisearch](search-cache.md#meilisearch) | 全文检索、异步索引、过滤和排序。**联调实测** · [商品搜索、库存过滤与价格排序](../../labs/meilisearch-storefront/README.md)。 |
