@@ -233,6 +233,7 @@
 | [Woodstox](data-pipelines.md#woodstox) | StAX 游标、XML 命名空间与错误位置。**本机实测** · [按批暂存仓库发货清单](../../labs/woodstox-shipment-manifest/README.md)。 |
 | [lxml XSLT](data-pipelines.md#lxml-xslt) | XML 命名空间、样式表和键匹配。**本机实测** · [按仓库统一承运商状态](../../labs/lxml-carrier-xslt-routing/README.md)。 |
 | [Python gzip](data-pipelines.md#python-gzip) | 流式压缩、可控头和 CRC 校验。**本机实测** · [复现发货 CSV 压缩摘要](../../labs/python-reproducible-gzip-export/README.md)。 |
+| [Java StAX](data-pipelines.md#java-stax) | XML 流式读取、文本节点和命名空间。**本机实测** · [运单文本完整性](../../labs/jdk-stax-shipment-tracking/README.md)。 |
 | [Python zipfile](data-pipelines.md#python-zipfile) | 归档成员清单和同名冲突。**本机实测** · [发货 ZIP 入口验收](../../labs/python-zip-shipment-members/README.md)。 |
 | [Go bufio.Scanner](data-pipelines.md#go-bufioscanner) | 逐行读取、行大小上限与整份验收。**本机实测** · [发货文件拒绝部分结果](../../labs/go-scanner-shipment-report/README.md)。 |
 | [Go CSV](data-pipelines.md#go-encodingcsv) | 延迟消费的记录所有权。**本机实测** · [批量保留发货明细](../../labs/go-csv-shipment-row-reuse/README.md)。 |
