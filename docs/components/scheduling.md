@@ -152,3 +152,7 @@ Spring Batch 在 Java 里运行分批处理作业。Job 由一个或多个 Step 
 - 历史补数在工作流运行时指定时间范围。核对串行或并行运行模式、参数传入和并发。失败重跑可能再次执行写入步骤，补数与当期任务同时处理同一分区时也要检查结果。
 - 验证上游完成后下游失败、分区部分写入、同一时间窗口同时补跑，以及工作流新版本发布后重跑的任务版本。
 - [Apache DolphinScheduler 官方仓库](https://github.com/apache/dolphinscheduler) · [补数与工作流版本能力](https://dolphinscheduler.apache.org/)
+
+## JDK YearMonth
+
+用结算年月和原始固定日计算当期日期，短月截断但不重写规则。[实测：每月 31 日商家结算](../../labs/jdk-monthly-settlement-anchor/README.md)。
