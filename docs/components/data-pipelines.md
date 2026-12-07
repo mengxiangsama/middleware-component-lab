@@ -283,6 +283,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 每条事件独立发送时可试共享字典，记得把字典下发的大小和旧版本保留算进去。[库存事件字典](../../labs/zstd-stock-event-dictionary/README.md)对照普通压缩、正确字典和不匹配的字典。
 
+### 核对拼接压缩帧的边界
+
+单帧解压可能只返回第一仓的结果；多帧报表另核对帧完成、约定帧数和摘要。[实测：Python Zstandard 拼接帧](../../labs/zstd-warehouse-frame-boundaries/README.md)。
+
 ## openpyxl
 
 只读模式会用工作表的声明范围。用 [发货清单重扫](../../labs/openpyxl-shipment-dimension/README.md) 核对范围写错还是真少记录。
