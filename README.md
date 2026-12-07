@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 叶子证书还有效，为什么要查中间证书到期 | [OpenSSL 链有效期](labs/openssl-intermediate-expiry-window/README.md)，预演 48 小时后验证整条链。 |
 | CSV 已返回数据，如何发现其实漏读了发货行 | [DuckDB CSV 拒绝表](labs/duckdb-shipment-csv-rejects/README.md)，核对解析坏行、业务坏值和清单。 |
 | 运单号 000042 和 42 为何变成了同一行 | [SQLite STRICT ANY](labs/sqlite-strict-any-shipment-identity/README.md)，区分存储亲和性和输入类型检查。 |
 | SKU 自然排序下一页为什么丢了一个编号 | [Node.js 排序游标](labs/node-sku-collation-cursor/README.md)，核对 000042 与 42 并列时的分页。 |

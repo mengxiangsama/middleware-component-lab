@@ -176,7 +176,7 @@
 | [PostgreSQL 批量 UPSERT](database-connectivity.md#按业务键合并批量库存版本) | 先合并同键版本再更新，防止重放倒灌。**联调实测** · [库存版本回填](../../labs/postgres-stock-batch-revision-merge/README.md)。 |
 | [PostgreSQL NOT VALID](database-connectivity.md#先约束新件数再验证历史) | 先应用新写入约束，再验证已修复的历史。**本机实测** · [发货件数约束](../../labs/postgres-shipment-check-not-valid/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
-| [SQLite STRICT ANY](database-connectivity.md#区分普通-any-严格-any-与文本身份) | 按业务身份约束存储类型。**本机实测** · [保留文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。 |
+| [SQLite STRICT ANY](database-connectivity.md#区分普通-any严格-any-与文本身份) | 按业务身份约束存储类型。**本机实测** · [保留文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。 |
 | [SQLite RETURNING](database-connectivity.md#核对触发器计算后的发货事件字段) | 用返回的主键重查最终字段。**本机实测** · [发货件数与待发事件](../../labs/sqlite-returning-trigger-outbox/README.md)。 |
 | [SQLite UPSERT 保留明细](database-connectivity.md#更新运单时不要级联清空包裹) | 对照替换删除与原地更新。**本机实测** · [保留包裹与件数](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md)。 |
 | [SQLite 外键](database-connectivity.md#在提交时检查运单与包裹的外键) | 按连接生效、延迟约束与历史检查。**本机实测** · [验证运单包裹导入](../../labs/sqlite-shipment-foreign-keys/README.md)。 |
@@ -376,7 +376,7 @@
 | [NGINX 旧缓存回退](traffic-routing.md#公开介绍可以陈旧库存必须实时) | 按路由隔离公开内容和库存错误。**联调实测** · [上游 503 与恢复](../../labs/nginx-catalog-stale-stock/README.md)。 |
 | [NGINX 旧缓存宽限](traffic-routing.md#给公开介绍设置有限的回退宽限) | 对照 503 与上游断开时宽限期内外的响应。**联调实测** · [有限旧缓存](../../labs/nginx-catalog-stale-deadline/README.md)。 |
 | [HAProxy 队列与后端超时](traffic-routing.md#区分队列到期与后端等待) | 用源站调用确认代理阶段。**联调实测** · [库存查询超时](../../labs/haproxy-inventory-queue-budget/README.md)。 |
-| [OpenSSL 中间证书](traffic-routing.md#实际握手验证中间证书是否发送) | 离线验证和真实握手分开。**实测** · [例程](../../labs/openssl-label-gateway-chain/README.md) · [退役客户端证书吊销](../../labs/openssl-scanner-client-revocation/README.md)。 |
+| [OpenSSL 中间证书](traffic-routing.md#实际握手验证中间证书是否发送) | 离线验证和真实握手分开。**实测** · [例程](../../labs/openssl-label-gateway-chain/README.md) · [退役客户端证书吊销](../../labs/openssl-scanner-client-revocation/README.md) · [预警中间证书早于叶子过期](../../labs/openssl-intermediate-expiry-window/README.md)。 |
 | [OpenSSL](traffic-routing.md#openssl) | TLS 探测、主机名核对及证书有效期预警。**联调实测** · [核对网关选中的实际证书](../../labs/openssl-sni-hostname-expiry/README.md)。 |
 | [Caddy](traffic-routing.md#caddy) | HTTPS 入口、反向代理与主动健康检查。**联调实测** · [搭配 Python 提供本地 HTTPS 商品 API](../../labs/caddy-tls-proxy/README.md) · [通过就绪探针切到备用实例并回切](../../labs/caddy-active-health/README.md) · [静态报表预压缩版本](../../labs/caddy-shipment-precompressed/README.md)。 |
 
