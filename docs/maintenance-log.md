@@ -3090,3 +3090,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 CSV/Parquet 输入校验，补暂存表字段同类型且顺序重排仍能成功但语义错位的写入。参考 DuckDB INSERT 文档与上游用例。
 - 云端 Debian 13 x86_64，Python 3.12.16，隔离 DuckDB 1.5.0；`sh labs/duckdb-shipment-insert-names/verify.sh` 实跑。两运单按位置为 1690 件/7 分，回滚后按名 7 件/1690 分且文本 ID 保留。错误列名和漏掉必填列均拒绝，正常表不变；未传来源取默认 carrier，显式 NULL 仍为 NULL。只验内存库，无生产、并发或磁盘文件导入。
 - 清理：关闭 DuckDB，临时 wheel 解包及私有目录删除，pip 无共享缓存改动；无 JAR、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1173c7c6be272247021b15adc15a3a805d45d9fe)
+
+## 2026-12-08：tomllib 读取优惠券配置时保留整数分
+
+- 选题：已有 Decimal 业务计算及 YAML 类型教程；补 TOML 到优惠券阈值的输入边界，保留字符串表示的十进制精度并拒绝坏配置。参考 Python tomllib、TOML 数值规范与上游测试。
+- 云端 Debian 13 x86_64 / Python 3.12.16 标准库，`python3 -B labs/tomllib-coupon-cent-config/verify.py`。默认读 0.29 后乘 100 截断是 28；Decimal 路径得 29，拒 28/许 29，尾零与整数元均正确。拒 7 份非法配置且仍用旧阈值；仅内存配置和合成金额，未改线上优惠券、支付或配置文件。
+- 清理：不下载依赖，无私有制品、JAR、镜像、容器或共享缓存变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d9c6b182435512b46da0540863436a4c8375e74f)
