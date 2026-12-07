@@ -173,6 +173,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 订单状态保存在 MongoDB 时，投影消费者可通过 PyMongo 的 `collection.watch()` 读取变更。应用到看板之后持久化事件恢复令牌，重启时以相同管道传入 `resume_after`，从该事件之后继续。运行 [MongoDB 状态投影恢复](../../labs/mongodb-change-stream-resume/README.md)，观察消费者离线期间的状态更新和备注筛选，并核对恢复之后的投影。[MongoDB 恢复令牌](https://www.mongodb.com/docs/v8.0/changeStreams/#resume-a-change-stream)
 
+## Node.js Intl.Collator
+
+显示相同排序位次不代表行身份相同。[实测：自然顺序 SKU 分页](../../labs/node-sku-collation-cursor/README.md)，验证独立唯一二级键。
+
 ## NumPy
 
 [重复索引实测](../../labs/numpy-repeated-stock-index/README.md)：SKU 重复命中时先区分事件重投和真正多次变动，再累加。
