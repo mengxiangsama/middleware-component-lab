@@ -2495,3 +2495,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：仓库有重试预算/其他 HTTP 客户端的下载实验，缺 JDK 21 收到头部后仍等响应体及业务回执核对。[官方 BodyHandlers](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpResponse.BodyHandlers.html#ofInputStream())、[客户端源码](https://github.com/openjdk/jdk21u/tree/master/src/java.net.http)。[面单下载例程](../labs/jdk-http-label-body-budget/README.md)，[提交 6546311526229570aae51aa498a9b2ee42b35dd3](https://github.com/mengxiangsama/middleware-component-lab/commit/6546311526229570aae51aa498a9b2ee42b35dd3)。
 - 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，运行 `java --add-modules jdk.httpserver labs/jdk-http-label-body-budget/Verify.java`。实际回环 HTTP/1.1；`ofInputStream` 先取得 200 和首字节，1200 ms 请求预算之后依然在读，解除闸门才到齐；等待完整缓冲的业务预算到期则取消，不使用部分内容。完整但运单错的 200 拒绝；有效数据接受 `label:000031:000042`。最终版本重跑两次。未验证 HTTPS、HTTP/2、真实远端取消和大响应缓冲。
 - 清理：所有本轮 HTTP 源站、客户端及 Java 虚拟线程关闭；源码模式不生成磁盘 class/JAR，未新增镜像和共享依赖。
+
+## 2026-12-07｜Core NATS：排空订阅不等于应用线程池完成
+
+- 选题：已有 Core NATS 请求应答和存储篇，缺已到本地 Dispatcher 的消息在下线时的边界。[NATS 官方文档](https://docs.nats.io/learn/) · [JNATS 2.27.0 drain](https://github.com/nats-io/nats.java/blob/2.27.0/src/main/java/io/nats/client/Consumer.java)。[例程](../labs/nats-dispatcher-drain/README.md)，[提交 a4f32731cc7676244203e86846e09dd9a9415baa](https://github.com/mengxiangsama/middleware-component-lab/commit/a4f32731cc7676244203e86846e09dd9a9415baa)。
+- 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、NATS Server 2.11.8 官方二进制（按官方 SHA-256 校验）、JNATS 2.27.0。设置 `NATS_SERVER`、`JNATS_JAR` 后运行 `sh labs/nats-dispatcher-drain/verify.sh`，最终版本三个独立实例重复通过。保持第一条回调阻塞，确认 2 条本地排队；直接关闭只有 000031 开始，排空完成 000031/000032/000033；若回调转交执行器，排空成功时 000034 仍未完成，须另等应用。仅 Core NATS 单节点，无持久化、真实订单或外部数据库。
+- 清理：仅停止各轮回环 broker 和 Java 客户端，删除本轮官方压缩档、解包、临时 JAR、查阅的源码副本、日志与进程端口文件。未触及镜像及共享缓存。
