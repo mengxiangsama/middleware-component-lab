@@ -1,0 +1,12 @@
+groups:
+  - name: shipment-success
+    interval: 1m
+    rules:
+      - record: warehouse:shipment_requests:rate5m
+        expr: sum by (warehouse) (rate(shipment_requests_total{job="shipment"}[5m]))
+      - record: warehouse:shipment_requests_success:rate5m
+        expr: sum by (warehouse) (rate(shipment_requests_total{job="shipment",result="success"}[5m]))
+      - record: warehouse:shipment_requests_success:ratio5m
+        expr: |
+          (warehouse:shipment_requests_success:rate5m / warehouse:shipment_requests:rate5m)
+          and on (warehouse) (warehouse:shipment_requests:rate5m > 0)

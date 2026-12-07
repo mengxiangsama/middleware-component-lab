@@ -1,0 +1,47 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  - name: weighted shipment successes, all failures, and no traffic
+    interval: 1m
+    input_series:
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",pod="busy",result="success"}'
+        values: '0+98x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",pod="busy",result="failure"}'
+        values: '0+0x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",pod="quiet",result="success"}'
+        values: '0+1x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",pod="quiet",result="failure"}'
+        values: '0+1x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="north",pod="one",result="success"}'
+        values: '0+0x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="north",pod="one",result="failure"}'
+        values: '0+4x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="west",pod="idle",result="success"}'
+        values: '0+0x5'
+      - series: 'shipment_requests_total{job="shipment",warehouse="west",pod="idle",result="failure"}'
+        values: '0+0x5'
+    promql_expr_test:
+      - expr: warehouse:shipment_requests_success:ratio5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipment_requests_success:ratio5m{warehouse="east"}'
+            value: 0.99
+          - labels: 'warehouse:shipment_requests_success:ratio5m{warehouse="north"}'
+            value: 0
+      - expr: warehouse:shipment_requests:rate5m{warehouse="west"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipment_requests:rate5m{warehouse="west"}'
+            value: 0
+      - expr: |
+          avg by (warehouse) (
+            sum by (warehouse, pod) (rate(shipment_requests_total{job="shipment",warehouse="east",result="success"}[5m]))
+            /
+            sum by (warehouse, pod) (rate(shipment_requests_total{job="shipment",warehouse="east"}[5m]))
+          )
+        eval_time: 5m
+        exp_samples:
+          - labels: '{warehouse="east"}'
+            value: 0.75

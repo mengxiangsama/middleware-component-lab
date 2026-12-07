@@ -493,7 +493,7 @@ Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、�
 | --- | --- |
 | 指标抓取、目标发现与重标记 | **联调实测** · [抓取 Actuator 静态目标](../../labs/micrometer-actuator-timer/README.md)。服务发现与重标记见 [配置参考](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)。 |
 | PromQL 与 HTTP 查询 API | **联调实测** · [查询 Timer 累计次数和耗时桶](../../labs/micrometer-actuator-timer/README.md#从指标回答业务问题)。 |
-| 记录规则 | 待补。定期计算表达式并将结果写成新的时间序列。 |
+| 记录规则 | **本机实测** · [按请求量计算各仓成功率](#记录按请求量加权的发货成功率)。 |
 | 告警规则与 Alertmanager 对接 | **联调实测**。[合并订单服务触发与恢复通知](../../labs/alertmanager-webhook/README.md)。 |
 | 规则语法检查与告警单元测试 | 已有教程。[测试订单服务抓取失败告警](#测试订单服务抓取失败告警) |
 | 本地时序存储、远程读写与联邦 | 待补。按部署需求设置本地保留策略、对接远程存储或从其他 Prometheus 抓取选定序列。 |
@@ -501,6 +501,10 @@ Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、�
 ### 用 Go 客户端兼容原生和经典直方图
 
 Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原生稀疏桶。运行 [Prometheus Go Client 报价延迟](../../labs/prometheus-go-native-quote-histogram/README.md)，实测通过 HTTP 协商读取文本和 Protobuf，两边使用同一组观测值。 [原生直方图抓取配置](https://prometheus.io/docs/specs/native_histograms/#scrape-configuration)
+
+### 记录按请求量加权的发货成功率
+
+先按每条 Counter 取速率，再按仓汇总分子与分母，避免用 Pod 比率平均值。[发货成功率记录规则](../../labs/prometheus-shipment-success-recording/README.md)用真实 promtool 核对 99%、全失败和无流量。
 
 ### 区分仓库积压为零和未上报
 
