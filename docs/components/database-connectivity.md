@@ -235,3 +235,7 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 ### 复核并发建立的运单唯一索引
 
 历史重复数据会让 PostgreSQL 并发构建唯一索引失败并留下无效对象，同名重试不等于成功。运行 [PostgreSQL 运单索引发布门禁](../../labs/postgres-concurrent-shipment-index/README.md)，核对系统目录及同商家拒绝重复。
+
+### 拒绝同月台的重叠预约
+
+用半开时间区间和 GiST 排他约束，让同月台重叠预约由数据库拒绝；相邻时段仍可用。[实测：卸货预约窗口](../../labs/postgres-dock-slot-exclusion/README.md)。
