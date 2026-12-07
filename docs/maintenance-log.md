@@ -2719,3 +2719,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16 / SQLite 3.53.1，两次执行 `python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify.py`。
 - 结果：两个真实临时数据库均逐连接开启外键并用独立连接读提交。替换和 UPSERT 都显示 ID 501/运单 000021/扫描状态/版本 2，`foreign_key_check` 均空；前者包裹 0 条/0 件，后者保留 101/102 共 7 件，旧版本 1 到达后状态及明细不变。不涉及真实数据、其他数据库或生产连接池。
 - 清理：数据库、事务副文件和独立目录删除，连接关闭。未生成 JAR，未用容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8983dace45bd7f4d5d14f7db660878f79fca9ea8)。
+
+## 2026-12-07 · GNU Make 发货报表失败产物
+
+- 选题：与 Task 依赖编排不同，Make 依据目标时间戳，非零退出不一定自动去掉半成品。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、GNU Make 4.4.1、CPython 3.12.16，执行 `python3 -B labs/gnu-make-shipment-failed-target/verify.py` 两次成功。
+- 实测：三组实际 Makefile 初始旧版 1 件。默认失败后留 2 件、重试 0 但跳过；DELETE_ON_ERROR 删除目标，重试写齐 7；原子临时发布失败仍为原有 1 件，重试 7 件。仅合成数据和单写入者，无断电/并发保证。
+- 清理：Makefile、旧报表、临时和成功合成报表均随独立目录删除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/892dd3c8ac5c3bff848f2fca3a777a18bfedb717)。
