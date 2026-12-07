@@ -18,6 +18,10 @@ Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让
 
 Linux 导出脚本可能启动多个进程。给独立任务创建进程组，超时时回收本次助手，只有退出状态成功才交付报表。运行 [Python 发货导出超时](../../labs/python-subprocess-export-timeout/README.md) 核对实际进程和输出文件。
 
+## GNU Make
+
+依赖时间戳无法证明目标内容完整。[发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)对照直接写、失败删除与原子发布。
+
 ## Go Task
 
 仓库报表可用 Taskfile 为入库和出库任务安排同一个输入校验，再让清单等待两份汇总。运行 [Go Task 出入库报表](../../labs/taskfile-warehouse-reports/README.md)，核对共享校验只运行一次和无效输入阻止后续任务。 [Task 依赖与执行](https://taskfile.dev/docs/guide/)

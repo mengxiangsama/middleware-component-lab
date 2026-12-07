@@ -317,6 +317,7 @@
 | [Java NIO Files](delivery-tools.md#java-nio-files) | 本机临时文件和不可覆盖交付。**本机实测** · [核对报表首个发布者](../../labs/jdk-nio-first-publisher/README.md)。 |
 | [JDK ProcessBuilder](delivery-tools.md#jdk-processbuilder) | 子进程日志和业务结果分别接收。**本机实测** · [发货导出管道](../../labs/jdk-shipment-process-pipes/README.md)。 |
 | [Python subprocess](delivery-tools.md#python-subprocess) | 本机命令驱动、进程组和超时。**本机实测** · [限制发货导出子进程时间](../../labs/python-subprocess-export-timeout/README.md)。 |
+| [GNU Make](delivery-tools.md#gnu-make) | 失败目标清理与安全发布报表。**本机实测** · [发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)。 |
 | [Go Task](delivery-tools.md#go-task) | Taskfile 依赖编排、共享步骤和退出状态。**本机实测** · [并行生成出入库汇总并组装清单](../../labs/taskfile-warehouse-reports/README.md)。 |
 | [OpenTofu](delivery-tools.md#opentofu) | 声明式基础设施配置、计划和状态地址迁移。**本机实测** · [用 moved 重命名仓库对账资源](../../labs/opentofu-warehouse-resource-move/README.md)。 |
 | [Helm](delivery-tools.md#helm) | Chart 渲染、values、安装、升级与回滚。**可运行** · [用 Schema 校验环境覆盖参数](delivery-tools.md#用-schema-校验环境覆盖参数)。 |
