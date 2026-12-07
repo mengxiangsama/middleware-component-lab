@@ -2968,3 +2968,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，Python 3.12.16，隔离安装 DuckDB wheel 1.5.0，`python3 -B labs/duckdb-shipment-csv-rejects/verify.py`。严格模式拒绝 x；容错解析有 1 个错误行，读 3 行且另有 1 条负件数，旧批 1/1 保留；修正后接受 4/11，缺一行但语法全对时 3/9 且零解析错，清单退回。实际 DuckDB 内存数据库和本轮 CSV，未落真实订单、没有并发承诺。
 - 清理：临时 CSV、独享 wheel 安装目录与进程内 DuckDB 已清理；pip 不写缓存，无 JAR、镜像、容器或共享依赖变化。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fa339cc5120dcbfec1a587f4f5f2004b98b0e9e6)。
+
+## 2026-12-08：整链预警不能只看叶子证书的到期日
+
+- 选题：已有 SNI/单证书窗口和漏传中间证书示例，未覆盖链全但中间寿命短。参考 OpenSSL verify/attime/x509 官方文档；一并更正本段 SQLite 组件入口的章节锚点。
+- 实测：OpenAI 云电脑 Linux、OpenSSL 3.5.9，`sh labs/openssl-intermediate-expiry-window/verify.sh`。用专用根/中间/叶子，目前核对信任、用途和主机名通过；叶子在 48 小时窗口通过，中间告警；`verify -attime` 未来验证整链出错，depth 1 过期。只测试合成离线链和时间，不连接真实域名、网关或系统信任库，不涉及真实用户证书或替代链。
+- 清理：删除本轮专属私钥、证书、CSR 和诊断文件；无共享配置、系统时间、JAR、容器或镜像改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8ae5a57dad73cf9dccf35e613c0fe51a3acc36e8)。
