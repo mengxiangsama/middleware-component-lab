@@ -2555,3 +2555,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Worker 字节移交，却未区分异步文件任务和事件循环的资源占用。[Node UV_THREADPOOL_SIZE](https://nodejs.org/api/cli.html#uv_threadpool_sizesize) · [Worker Threads](https://nodejs.org/api/worker_threads.html) · [例程](../labs/node-inventory-libuv-contention/README.md) · [提交 a579abef0ff86333a93a88aea434fa9c6160178b](https://github.com/mengxiangsama/middleware-component-lab/commit/a579abef0ff86333a93a88aea434fa9c6160178b)。
 - 实测：托管 Debian 13 x86_64、Node.js v24.22.3，`UV_THREADPOOL_SIZE=1 node labs/node-inventory-libuv-contention/verify.mjs` 三次重复。受控合成 CPU 工作先占唯一线程，事件循环先响应、然后 CPU、之后读文件；相同计算在专用 Worker 同步执行时，文件先读到并匹配原内容，计算结果不变。未测试生产默认并发、性能、真实密码或业务库。
 - 清理：各次 Worker、临时目录与库存测试文件退出并删除；无 npm 依赖、JAR、镜像或共享缓存。
+
+## 2026-12-07 · Git archive 按审核提交交付发货接口
+
+- 选题：已有 Git 二分，无固定提交的发货文件交付门禁。[git archive](https://git-scm.com/docs/git-archive) · [export-ignore](https://git-scm.com/docs/gitattributes#_export_ignore)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Git 2.56.1、Python 3.12.16；`python3 -B labs/git-archive-shipment-contract/verify.py` 最终版连过 3 次。原标签和只在工作树写属性的 HEAD 都含合成评审文件，发布门禁拒绝；新标签恰好三个常规文件，三份内容字节吻合、运单 000021 保留。旧标签依旧拒绝。只验本机 Git tar，不验托管自动归档或签名。
+- 清理：临时仓库及临时工作目录为空后清除；归档流在内存，不产生 tar、JAR、容器或镜像，不动共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d460eef03b37d22b750b963933909a8b0f84c6de) · [运行教程](../labs/git-archive-shipment-contract/README.md)。
