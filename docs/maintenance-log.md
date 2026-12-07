@@ -2712,3 +2712,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、IANA 系统数据 2026c；`TZ=UTC python3 -B labs/zoneinfo-shipment-repeated-hour/verify.py` 和 `TZ=Asia/Tokyo python3 -B labs/zoneinfo-shipment-repeated-hour/verify.py` 各跑两次。
 - 实测：洛杉矶当日 01:30 的 fold 0/1 相隔 3,600 秒，但同一 ZoneInfo 的当地 datetime 键相等。旧 3,790/500 两桶；UTC 起点保留 1,190/2,600/500 三桶，显示含 -07/-08，双方总额均 4,290 分；逆序一致，无偏移来源拒绝。仅固定 UTC 整点桶和本例时区，不泛化半小时偏移或生产报表。
 - 清理：合成数据均在内存，未生成文件产物、JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fa037b6dbb74a2fef94ece087505eee1b4759ecb)。
+
+## 2026-12-07 · SQLite UPSERT 保留既有发货明细
+
+- 选题：已有外键延迟检查、部分索引与保存点，缺少同主键的替换也会触发级联删除的发货回调实测。
+- 环境：OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16 / SQLite 3.53.1，两次执行 `python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify.py`。
+- 结果：两个真实临时数据库均逐连接开启外键并用独立连接读提交。替换和 UPSERT 都显示 ID 501/运单 000021/扫描状态/版本 2，`foreign_key_check` 均空；前者包裹 0 条/0 件，后者保留 101/102 共 7 件，旧版本 1 到达后状态及明细不变。不涉及真实数据、其他数据库或生产连接池。
+- 清理：数据库、事务副文件和独立目录删除，连接关闭。未生成 JAR，未用容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8983dace45bd7f4d5d14f7db660878f79fca9ea8)。
