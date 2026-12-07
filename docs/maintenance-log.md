@@ -2842,3 +2842,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，按上游 SHA-256 校验和从官方源码编译 Redis/CLI 7.4.12（libc）；`python3 -B labs/redis-award-cutoff-ties/verify.py redis-server路径 redis-cli路径` 在新建回环实例核对 PID、分值与排名。原始 `REV` 前五末位 `9`；按 `100` 分含下界查询得六人，`9/10` 均第 5 名，排除 90 分的 `1`；固定名额按数值 ID 大者优先末位为 `10`。只测试单节点冻结样例和应用层策略，不接发奖、实时并发、生产数据或集群。
 - 清理：本轮 Redis 子进程关闭，临时数据目录、日志、源码归档、解包及自建二进制均已删除。无容器、镜像、JAR 或共享依赖缓存变动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dce5f4278c9b8a3f2eb8ab8faf127c0641d5eb69)。
+
+## 2026-12-07：发货 XLSX 使用范围异常时按批次清单重扫
+
+- 选题：已有 Excel 单元格类型、公式缓存和日期系统例程，未核对 openpyxl 只读依赖声明范围时悄悄漏行。参考 openpyxl 官方优化模式文档和上游发布。
+- 实测：OpenAI 云电脑 Linux，CPython 3.12.16 / openpyxl 3.1.5 / et-xmlfile 2.0.0，`python3 -B labs/openpyxl-shipment-dimension/verify.py`。正常 `A1:B4` 有三条八件；构造的 `A1:A1` 错范围默认只读到一个表头格，重扫恢复 `000042,42,000070` 和八件；真正缺记录的表重扫只有两条七件，按清单拒绝。真实库读写本轮合成 XLSX，未接业务工作簿或数据库，不保证覆盖全部尺寸错误。
+- 清理：测试工作簿、ZIP 副本和本轮的临时目录均删除；依赖来自环境运行前基线，未更改可共享依赖，无 JAR、容器或镜像。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c2a32433849462813e3a003801486c76ec8da348)。
