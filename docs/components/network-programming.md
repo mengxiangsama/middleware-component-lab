@@ -134,6 +134,10 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 异步 CPU 操作和文件读取可能共用 libuv 池；独立 Worker 的同步实现能在此实验中分开两者。运行 [Node.js libuv 线程池](../../labs/node-inventory-libuv-contention/README.md) 核对业务结果。
 
 
+## Node.js fetch
+
+收到响应头不代表正文已经读完；端到端超时应覆盖读取正文。[实测：发货回执正文迟到](../../labs/node-fetch-shipment-body-deadline/README.md)。
+
 ## Node.js JSON.parse
 
 对外传 Java 64 位标识符宜使用十进制字符串，不要经 JavaScript Number。运行 [Java 到 Node.js 的订单号示例](../../labs/node-json-java-order-id/README.md)，对照原始 JSON、映射冲突和迁移适配。
