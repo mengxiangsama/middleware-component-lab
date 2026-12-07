@@ -3256,3 +3256,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：前有 Watch 压缩重建与 ModRevision 防旧写，补同一修订含多个事件时的客户端断点风险。
 - Debian 13 x86_64 / etcd 3.6.8 官方 Linux 包 SHA-256 cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693 / CPython 3.12.16 / SQLite 3.53.1；`ETCD_BIN=... python3 -B labs/etcd-route-watch-revision-group/verify.py`。真实 Watch 一次返回 4/4/5。过早使用 4+1 只能取后续标记；在断点 3 恢复得完整两条。故意中断半组后读回东开西关、断点 3，完整应用后东关西开、断点 4。无集群故障、分片或真实接单测试。
 - 真实单节点、数据目录、SQLite 和日志随验证清理；本段隔离发行包仅留至独立重跑，无 JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1067377c06d01eb3030e0ef325f84723825e04b6)
+
+## 2026-12-08：Jayway JsonPath 对账不要分别抽列再按位置配对
+
+- 选题：现有 JSONata 做字段映射、JSON Schema 做输入约束，本次补 Java 通配投影因缺字段缩短导致的行身份风险。
+- Debian 13 x86_64 / JDK 21.0.13.1 / JsonPath 2.10.0 / json-smart 2.6.0；`sh labs/jsonpath-shipment-fee-alignment/verify.sh`。输入 4 张，默认金额仅 `[1190,null,0]`；填充 `[1190,null,null,0]` 不区分缺失，REQUIRE_PROPERTIES 拒绝缺字段；按原行得 000042=1190、000043 缺字段、000044 未知、000045=0。只测本机合成 JSON，不接真实结算。
+- 一次性 JAR 由脚本删除，已核对本段目录无 JAR；无容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/72fc5c906b63396dd90ad24f45f9e206958a1ce7)
