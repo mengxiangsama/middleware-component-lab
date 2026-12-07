@@ -200,6 +200,10 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+### 按业务键合并批量库存版本
+
+暂存原始批次，拒绝同版本不同量并检查目标版本，再写每仓每 SKU 的最新快照。[实测：批量冲突、去重和库存快照重放](../../labs/postgres-stock-batch-revision-merge/README.md)。
+
 多个商家共用订单表时，可以用 PostgreSQL 行级安全策略按数据库角色限制可见行和可写内容。运行 [PostgreSQL 行级安全与商家订单](../../labs/postgresql-rls-store-orders/README.md)，核对两个独立登录角色的无过滤查询、无过滤更新和跨商家拒绝。[PostgreSQL 行级安全](https://www.postgresql.org/docs/19/ddl-rowsecurity.html)
 
 PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库中已用 `LISTEN` 注册的会话。Java 工作者可用独立的 pgJDBC 连接等待通知，收到待办 ID 后查业务表。启动和重新连接时先注册监听并提交，再查询待办表，以找回监听空窗期产生的记录。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 通知示例](https://jdbc.postgresql.org/documentation/server-prepare/#listen--notify)
