@@ -2633,3 +2633,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：原有 JDK 定时任务讲取消后清理队列，不覆盖周期任务异常后静默不再排期。[Java 21 定时执行器](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ScheduledThreadPoolExecutor.html) · [OpenJDK 21 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/util/concurrent/ScheduledThreadPoolExecutor.java)。
 - 实测：OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1。运行 `java labs/jdk-periodic-inventory-poll-failure/Poller.java` 连过三次。真实执行器原始命令遇暂时不可用只跑一次、保留 4、同池独立任务成功；显式处理已知错误后保留 4 并恢复到 8；随后真实 future 异常结束且仍是 8。来源与异常为合成值，不验真实库存或框架。
 - 清理：线程池确认停止，临时工作路径清理；源文件模式不生成库内 JAR/class，无镜像或共享缓存变更。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8e219ab6b31ce6adf12b4084719e62a8ef51a757) · [运行教程](../labs/jdk-periodic-inventory-poll-failure/README.md)。
+
+## 2026-12-07 · PyYAML 锚点与仓级运行时规则隔离
+
+- 选题：PyYAML 已有重复映射键验收，未处理锚点共享使东仓临时额度污染西仓。[YAML 锚点别名标准](https://yaml.org/spec/1.2.2/#3222-anchors-and-aliases) · [PyYAML 6.0.3 官方实现](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/composer.py)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16、预装 PyYAML 6.0.3，`python3 -B labs/pyyaml-warehouse-runtime-isolation/verify.py` 跑三次。真实 safe_load 中两仓与默认共对象；浅拷贝仍共享嵌套，整图深拷保住原图但内部仍共对象；逐仓深拷后东仓 9 有补充路线，西仓与默认仍 15。只验本机合成规则，你的生产配置未读取或部署。
+- 清理：只读合成 YAML，运行态在进程内；无新依赖缓存、JAR、镜像或临时产物。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bfd5fc1caebd7661893064d89455dbd42cb465ce) · [运行教程](../labs/pyyaml-warehouse-runtime-isolation/README.md)。
