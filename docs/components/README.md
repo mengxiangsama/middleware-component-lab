@@ -168,6 +168,7 @@
 | [H2](database-connectivity.md#h2) | 嵌入式 SQL、内存和文件数据库。**联调实测** · [搭配 Spring Batch 保存导入检查点](../../labs/spring-batch-chunk-restart/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
 | [SQLite RETURNING](database-connectivity.md#核对触发器计算后的发货事件字段) | 用返回的主键重查最终字段。**本机实测** · [发货件数与待发事件](../../labs/sqlite-returning-trigger-outbox/README.md)。 |
+| [SQLite UPSERT 保留明细](database-connectivity.md#更新运单时不要级联清空包裹) | 对照替换删除与原地更新。**本机实测** · [保留包裹与件数](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md)。 |
 | [SQLite 外键](database-connectivity.md#在提交时检查运单与包裹的外键) | 按连接生效、延迟约束与历史检查。**本机实测** · [验证运单包裹导入](../../labs/sqlite-shipment-foreign-keys/README.md)。 |
 | [SQLite 递归 CTE](database-connectivity.md#审计商品类目父级与循环) | 类目父链遍历与发布检查。**本机实测** · [区分丢父级、循环和深度受限](../../labs/sqlite-category-path-audit/README.md)。 |
 | [SQLite 部分唯一索引](database-connectivity.md#按有效状态限制唯一运单) | 状态限定的唯一约束与 UPSERT。**本机实测** · [有效运单唯一与取消后重建](../../labs/sqlite-shipment-active-unique/README.md)。 |
