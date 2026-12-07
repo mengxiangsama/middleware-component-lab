@@ -2849,3 +2849,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，CPython 3.12.16 / openpyxl 3.1.5 / et-xmlfile 2.0.0，`python3 -B labs/openpyxl-shipment-dimension/verify.py`。正常 `A1:B4` 有三条八件；构造的 `A1:A1` 错范围默认只读到一个表头格，重扫恢复 `000042,42,000070` 和八件；真正缺记录的表重扫只有两条七件，按清单拒绝。真实库读写本轮合成 XLSX，未接业务工作簿或数据库，不保证覆盖全部尺寸错误。
 - 清理：测试工作簿、ZIP 副本和本轮的临时目录均删除；依赖来自环境运行前基线，未更改可共享依赖，无 JAR、容器或镜像。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c2a32433849462813e3a003801486c76ec8da348)。
+
+## 2026-12-07：仓库无请求不能输出非标准 NaN 给看板
+
+- 选题：指标计算与**发布格式**故障分开；已有 Prometheus 加权率示例，但未验证 Python 报表默认 NaN 会导致标准 JSON 消费者拒绝整份数据。参考 Python 3.12 JSON 文档、CPython 测试和 ECMAScript 的 JSON.parse。
+- 实测：OpenAI 云电脑 Linux，CPython 3.12.16 与 Node.js 24.22.3，`python3 -B labs/python-json-warehouse-nonfinite/verify.py`。默认 JSON 含 NaN，Node 实际解析失败；严格序列化拒绝 NaN、正无穷、负无穷并保持旧报表；修正后 Node 读到东仓 0、西仓 null、南仓 0.75。仅合成数字、本地单写者与实际两运行时，不涉及线上看板、并行/断电或采集链路。
+- 清理：自建临时报表、暂存路径和一次性测试根目录均删除，无 JAR、容器、镜像或依赖缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab85955f6194bf5e06e58513b3b4629616628f06)。
