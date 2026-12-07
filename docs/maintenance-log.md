@@ -2761,3 +2761,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、nats-server 2.12.6（官方 Linux amd64 SHA-256 `77fe7dd69ff5144126026b78355900be0ab0bb4339dc61a7621dcc9b9e9d07a6`）、nats-py 2.13.0、CPython 3.12.16。一次直接执行 verify.py、两次 `NATS_BIN=/path/to/nats-server sh labs/nats-jetstream-pull-ack-scope/verify.sh` 通过。
 - 实测：两个真实客户端共享同一测试 durable，后一条 5 件确认后 AckAll pending=0 且旧 2 件不重投，只应用 5；AckExplicit 保留 pending=1，第二次投递旧单而后确认，应用 7。只验隔离单节点与合成内存结果，并非数据库幂等、集群或迁移结论。
 - 清理：客户端、Broker、回环端口、存储、临时 Python 依赖和服务端下载均清理，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b89fe374ca2fe0623f33520e4613fd17a020a26d)。
+
+## 2026-12-07 · JDK FileLock 发货报表协调
+
+- 选题：已有工具级 flock 与分布式调度，本例对比 Java 同 JVM 线程和同机不同 JVM 的 tryLock 契约。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、源文件模式，两次 `java labs/jdk-filelock-shipment-report/Verify.java` 通过。
+- 实测：不同线程裸调用抛重叠异常，JVM 本地锁正常跳过；持有文件锁时独立 JVM 获得 null、不造报表。释放后新的 JVM 写 000021/2 和 000042/5，总 7 件。单机隔离文件，不涵盖跨主机、NFS、崩溃或与 flock 混用。
+- 清理：本轮子 JVM、线程和锁关闭，报表及锁文件删除，无 class/JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/61c5a2b4fe035e95cee686605d4768dccc55146b)。
