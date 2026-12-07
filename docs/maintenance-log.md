@@ -3018,3 +3018,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有渲染类型校验与 ConfigMap 版本教程；类型相同的两个容器字段仍可能被位置补丁改错。本轮核对 JSON Patch test 和内置 Deployment 按容器名合并。参考 Kubernetes 官方文档、RFC 6902 和 Kustomize 源仓示例。
 - 云端 Debian 13 x86_64，官方 Kustomize v5.8.1 release 资产 SHA-256 核对，Python 3.12.16／PyYAML 6.0.3。`python3 -B labs/kustomize-container-target-guard/verify.py /path/to/kustomize`：两种顺序、五次真实渲染；裸位置补丁错误得到主 200m／指标 500m，守卫遇错非零且无输出；按名在两种顺序都得到主 500m／指标 100m，镜像和内存不变。没有访问 Kubernetes、拉镜像或核对上线资源。
 - 清理：临时输入文件、发行包和独立二进制目录都清理；无 JAR、容器、镜像或共享依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fb96e63a54c366663ac19c352584caf0d40b2308)
+
+## 2026-12-08：JDK 完成顺序与发货报表发布门槛
+
+- 选题：已有线程池容量与 Phaser 汇总，本篇对照提交顺序等待导致慢仓挡住可用结果，用完成顺序及时处理已完成分片，同时不发布部分总数。参考 JDK 21 API 和 OpenJDK 回归。
+- 云端 Debian 13 x86_64／OpenJDK 21.0.13.1；`java labs/jdk-completion-warehouse-result/CompletionExport.java`。真实线程池和闩锁：按提交顺序第一项不可用而西仓已得 5；完成顺序可先报 5，公开仍 1；东仓 2 齐后才发布 7。错误场景西仓先抛异常，取消尚可中断的东仓，公开仍 1。无真实仓库、文件、HTTP 或不可中断任务。
+- 清理：各 executor 已关闭，一次性 JVM 目录删除，源码启动无落地 class/JAR，无镜像、容器和依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae845868d995f194f650a33ebb2792732c17d6d6)
