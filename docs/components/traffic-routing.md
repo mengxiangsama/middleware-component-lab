@@ -34,6 +34,10 @@ HTTPS 入口共用地址时，分别核对 SNI 选择、证书主机名、信任
 服务器只发送叶子证书时，即便离线可用中间证书构建信任链，也可能无法握手。运行 [OpenSSL 中间证书](../../labs/openssl-label-gateway-chain/README.md) 核对业务结果。
 
 
+### 用 CRL 拦截退役设备的客户端证书
+
+加载 CA 和 CRL 之外，还要在验证客户端的一端开启撤销检查。运行 [OpenSSL 扫码设备 mTLS](../../labs/openssl-scanner-client-revocation/README.md) 验证实际握手和业务字节。
+
 ## Caddy
 
 Caddy 可以终止 TLS，并按路径把请求转发给 HTTP 上游。本地实验用 `tls internal` 生成证书，用 `handle` 和 `reverse_proxy` 匹配商品 API。客户端仅为本次连接加载实验 CA。上游使用 `X-Forwarded-Proto` 等字段识别原始请求时，应确认请求来自配置好的反向代理。[Caddy TLS](https://caddyserver.com/docs/caddyfile/directives/tls) · [反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
