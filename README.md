@@ -33,6 +33,7 @@
 | 球星卡标题相似时怎样避免串到错误价格记录 | [RapidFuzz 候选和目录校验](labs/rapidfuzz-card-catalog-gate/README.md)，对照同分候选、版本和评级。 |
 | 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
 | 逐行发货文件太长时怎样拒绝不完整报表 | [Go Scanner](labs/go-scanner-shipment-report/README.md)，对照 2 件假成功和完整 14 件。 |
+| 最新修订清空运单号，怎样不从旧版本捞回来 | [DuckDB 保空聚合](labs/duckdb-shipment-cleared-label/README.md)，区分已撤单、无历史和有效运单。 |
 | 流式读取发货 XLSX 遇到空格怎样不串列 | [Apache POI SAX 稀疏列](labs/poi-sax-shipment-sparse/README.md)，核对缺 SKU、缺数量和零件数。 |
 | Excel 显示同一个号码，怎样确认原来就是文本 | [Apache POI 运单字面量](labs/poi-shipment-literal-id/README.md)，对照同样显示 000123 的文本、数值和缓存公式。 |
 | HikariCP 软驱逐时在途库存事务会不会中断 | [HikariCP + H2](labs/hikaricp-soft-evict-stock/README.md)，核对事务提交、满池和物理会话更换。 |
