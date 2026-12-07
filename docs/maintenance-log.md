@@ -2933,3 +2933,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，`java labs/jdk-fair-export-semaphore/Verify.java`。排队任务需要两个许可，只还一个时公平的带 0 时限探测为 false，普通 tryAcquire 为 true。随后归还两个许可，排队导出完成，剩余许可复原为 2。只核对真实两线程的本机信号量，不宣称业务并发吞吐、分布式限流或生产行为。
 - 清理：Java 源文件运行和私有临时目录均结束，无生成 JAR/class、镜像、容器或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c715926dcfbfe2d6b471b1278e1d119eba4f721)。
+
+## 2026-12-08：Java 内存广播部分丢失，不可把整次发布当没发生
+
+- 选题：线程池与许可例程已覆盖队列和关闭，未覆盖同一广播给多个订阅者时部分丢弃的意义。参照 JDK SubmissionPublisher API 和 OpenJDK 21 源。
+- 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，`java labs/jdk-submissionpublisher-partial-delivery/Verify.java`。真实 SubmissionPublisher 容量 1 与同线程执行器，第二版 offer 返回 -1 且仅慢审计丢弃，快视图已处理；整次重试让快视图见 rev-2 两次，慢方补请求后仍只有 rev-1。仅内存订阅者对照，无生产库存、持久化和多线程性能结论。
+- 清理：源文件方式及私有 JVM 临时目录，退出后无 JAR/class、镜像、容器或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f41b5e2b5a22097b39149e0389d3dbce30672795)。
