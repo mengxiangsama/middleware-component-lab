@@ -3096,3 +3096,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Decimal 业务计算及 YAML 类型教程；补 TOML 到优惠券阈值的输入边界，保留字符串表示的十进制精度并拒绝坏配置。参考 Python tomllib、TOML 数值规范与上游测试。
 - 云端 Debian 13 x86_64 / Python 3.12.16 标准库，`python3 -B labs/tomllib-coupon-cent-config/verify.py`。默认读 0.29 后乘 100 截断是 28；Decimal 路径得 29，拒 28/许 29，尾零与整数元均正确。拒 7 份非法配置且仍用旧阈值；仅内存配置和合成金额，未改线上优惠券、支付或配置文件。
 - 清理：不下载依赖，无私有制品、JAR、镜像、容器或共享缓存变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d9c6b182435512b46da0540863436a4c8375e74f)
+
+## 2026-12-08：Python sqlite3 发货批次完整回滚
+
+- 选题：已有 SQLite 外键、保存点、UPSERT 用法，缺 Python 驱动执行脚本与业务事务的交界。对照 CPython 驱动和 SQLite 官方事务说明。
+- 实测：隔离 Debian 13、CPython 3.12.16、SQLite 3.53.1，运行 `python3 -B labs/sqlite-python-shipment-script-transaction/verify.py`；独立读连接确认 legacy `executescript()` 失败仍留下 READY 与 2 件；参数化写法失败无新批次且旧 1 件保留，修正后新批次 7 件。仅合成数据，不含并发压测或真实运单。
+- 清理：临时数据库与测试目录自动清除，无 JAR、镜像、容器或共享依赖改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83cda90ed0d361a79c7881aea8d9d12a1a445909)
