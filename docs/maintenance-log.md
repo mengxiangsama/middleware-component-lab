@@ -2441,3 +2441,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、GCC 14.2.0、Python 3.12.16、校验后本机构建 Memcached 1.6.46、libevent 2.1.13、pkgconf 3.0.11。执行 `timeout -k 12s 200s bash labs/memcached-coupon-expiry/verify.sh` 对应的独立候选脚本。用真实回环文本连接确认 2592000 返回约 30 天 TTL；2592001 与错误填写的 3888000 都 STORED 后未命中；服务器当前 Unix 秒加 3888000 后可读取 rule 且剩余 TTL 3888000。未测试 Java 客户端、缓存逐出或真实活动。
 
 **清理**　关停专用 Memcached，源码归档、源码树、构建对象、可执行文件、日志及专用父目录已删。无 JAR、镜像、容器或共享缓存改动。 [运行教程](../labs/memcached-coupon-expiry/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0e2d3839cef0467e68b7d30e9be1545552b0ddf3)
+
+## 2026-12-07 · Apache Avro 运单字段分步改名
+
+**选题理由**　已有 Avro 枚举默认值和 Registry 新增列兼容，补重命名时的方向性与空默认值隐性丢主键。参考 [Aliases](https://avro.apache.org/docs/1.12.0/specification/#aliases)、[Schema resolution](https://avro.apache.org/docs/1.12.0/specification/#schema-resolution) 和 [Apache Avro Java](https://github.com/apache/avro)。
+
+**实测**　Debian 13 x86_64、OpenJDK 21.0.13.1、Avro Java 1.12.2。运行 `timeout -k 8s 90s sh labs/avro-shipment-field-rename/verify.sh` 对应独立候选脚本。实际编码/解码两代二进制样本：带旧名别名的新 reader 保留 000021；未修改旧 reader 读新失败；保留旧应用字段的桥接 reader 加新名别名，两代消息均保留 000021；只有默认空串的新 reader 在解码旧事件时丢 ID。仓库字段稳定。未联调 Broker、Registry、真实发布或其他语言解析器。
+
+**清理**　临时 JAR 下载目录已删；源码模式未在检出留下类文件或生成 JAR，未用容器、镜像或共享缓存。 [运行教程](../labs/avro-shipment-field-rename/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48dfb269ac2e8f93f89b8450c02479e442e6a57c)
