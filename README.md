@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 报表看着一样大，为什么清理出来的空间不同 | [GNU du 工作区占用](labs/gnu-du-report-staging-bytes/README.md)，区分稀疏文件和硬链接。 |
 | 一份库存批次重复更新同 SKU，怎么保留最高版本 | [PostgreSQL 批量 UPSERT](labs/postgres-stock-batch-revision-merge/README.md)，核对更新冲突、旧版和重放。 |
 | Java 打成单 JAR 后为什么少了一个运费适配器 | [JDK ServiceLoader](labs/jdk-serviceloader-carrier-packaging/README.md)，对照类仍存在与服务描述丢失。 |
 | 用时间最近的报价对账，会误取订单之后的价格吗 | [pandas 生效报价](labs/pandas-effective-price-at-order/README.md)，核对将来价、修订与报价过期。 |

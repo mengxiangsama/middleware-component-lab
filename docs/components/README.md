@@ -333,6 +333,7 @@
 | [JDK ServiceLoader](delivery-tools.md#jdk-serviceloader) | 在最终构件发现服务实现。**本机实测** · [承运商适配器单包重复资源合并](../../labs/jdk-serviceloader-carrier-packaging/README.md)。 |
 | [JDK ProcessBuilder](delivery-tools.md#jdk-processbuilder) | 子进程日志和业务结果分别接收。**本机实测** · [发货导出管道](../../labs/jdk-shipment-process-pipes/README.md)。 |
 | [Python subprocess](delivery-tools.md#python-subprocess) | 本机命令驱动、进程组和超时。**本机实测** · [限制发货导出子进程时间](../../labs/python-subprocess-export-timeout/README.md)。 |
+| [GNU du](delivery-tools.md#gnu-du) | 查看报表工作区实际分配与逻辑长度。**本机实测** · [稀疏文件及硬链接清理](../../labs/gnu-du-report-staging-bytes/README.md)。 |
 | [GNU timeout](delivery-tools.md#gnu-timeout) | 命令时间预算、退出码和产物验收。**本机实测** · [发货报表发布门禁](../../labs/gnu-timeout-shipment-publish-gate/README.md)。 |
 | [GNU Make](delivery-tools.md#gnu-make) | 失败目标清理与安全发布报表。**本机实测** · [发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)。 |
 | [Go Task](delivery-tools.md#go-task) | Taskfile 依赖编排、共享步骤和退出状态。**本机实测** · [并行生成出入库汇总并组装清单](../../labs/taskfile-warehouse-reports/README.md)。 |

@@ -18,6 +18,10 @@ Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让
 
 Linux 导出脚本可能启动多个进程。给独立任务创建进程组，超时时回收本次助手，只有退出状态成功才交付报表。运行 [Python 发货导出超时](../../labs/python-subprocess-export-timeout/README.md) 核对实际进程和输出文件。
 
+## GNU du
+
+核对文件系统的实际分配量；有多个硬链接时分开看路径与数据。[实测：报表工作区占用](../../labs/gnu-du-report-staging-bytes/README.md)。
+
 ## GNU timeout
 
 超时信号后的子进程可能以 0 收尾，状态取决于 preserve-status。[发货报表验收](../../labs/gnu-timeout-shipment-publish-gate/README.md)对照默认状态和业务发布门禁。
