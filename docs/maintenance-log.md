@@ -2754,3 +2754,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16；`python3 -B labs/python-csv-shipment-schema-gate/verify.py` 两次通过。
 - 实测：重复订单编号即使 strict 也被后一列覆盖。校验通过的换序 BOM CSV 保留 19 位父单及后缀 -1/-2，SKU 分别为 SKU-002/009、2/5 件，引用换行备注完整。重名/缺列、长/短行和重复明细均拒绝并保持上次结果。不涉实际合作方、Excel 或 Java 导入。
 - 清理：合成 CSV 和批次全部在内存，流关闭，未生成文件、JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/57c5af078691825e16d14954436c319cda95143d)。
+
+## 2026-12-07 · NATS JetStream 共享拉取逐条确认
+
+- 选题：已有发布去重与持久处理，本例核对共享 pull consumer 的确认范围并对照实际件数。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、nats-server 2.12.6（官方 Linux amd64 SHA-256 `77fe7dd69ff5144126026b78355900be0ab0bb4339dc61a7621dcc9b9e9d07a6`）、nats-py 2.13.0、CPython 3.12.16。一次直接执行 verify.py、两次 `NATS_BIN=/path/to/nats-server sh labs/nats-jetstream-pull-ack-scope/verify.sh` 通过。
+- 实测：两个真实客户端共享同一测试 durable，后一条 5 件确认后 AckAll pending=0 且旧 2 件不重投，只应用 5；AckExplicit 保留 pending=1，第二次投递旧单而后确认，应用 7。只验隔离单节点与合成内存结果，并非数据库幂等、集群或迁移结论。
+- 清理：客户端、Broker、回环端口、存储、临时 Python 依赖和服务端下载均清理，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b89fe374ca2fe0623f33520e4613fd17a020a26d)。
