@@ -124,6 +124,7 @@
 | [pgvector](search-cache.md#pgvector) | PostgreSQL 向量字段、距离函数及索引。**联调实测** · [按门店与仓库过滤后推荐相似商品](../../labs/pgvector-product-search/README.md)。 |
 | [RoaringBitmap](search-cache.md#roaringbitmap) | Java 压缩整数集合、交并差和序列化。**本机实测** · [合并优惠券发放名单](../../labs/roaring-bitmap-coupon-audience/README.md)。 |
 | [H3](search-cache.md#h3) | 六边形空间索引、邻格遍历和球面距离。**本机实测** · [仓库配送点分桶与邻区候选](../../labs/h3-shipment-neighborhood/README.md)。 |
+| [ClickHouse 运单粒度](search-cache.md#保留运单粒度再算重试率) | 空状态数组与重复事件。**联调实测** · [按运单统计重试和无事件](../../labs/clickhouse-shipment-array-grain/README.md)。 |
 | [ClickHouse 价格前值](search-cache.md#保留价格窗口边界之外的前值) | 四位小数的前值、真实零与无记录。**联调实测** · [价格变化窗口](../../labs/clickhouse-price-window-predecessor/README.md)。 |
 | [ClickHouse](search-cache.md#clickhouse) | 列式存储、批量写入和分析聚合。**联调实测** · [用 chDB 验证支付增量汇总](../../labs/clickhouse-payment-rollup/README.md) · [按版本对账发货金额](../../labs/clickhouse-versioned-shipments/README.md) · [按照发货时间匹配历史供货成本](../../labs/clickhouse-asof-shipment-cost/README.md)。 |
 | [DuckDB PATCH](search-cache.md#增量事件中缺键不等于清空) | 保留 JSON 字段存在性与独立修订。**本机实测** · [增量发货运单](../../labs/duckdb-shipment-patch-presence/README.md)。 |
