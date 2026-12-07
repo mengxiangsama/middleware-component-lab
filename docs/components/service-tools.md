@@ -393,6 +393,11 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 运行 [JDK HTTP + H2 库存回执](../../labs/jdk-http-h2-reservation-replay/README.md)，对照提交后丢响应、写后回滚以及按持久化业务 ID 安全重试。
 
+
+### 把业务时限覆盖到读完整份面单
+
+收到响应头后，流式响应可能长期未结束。运行 [JDK HttpClient 面单下载](../../labs/jdk-http-label-body-budget/README.md)，核对读取预算、取消和正确运单。
+
 ## Awaitility
 
 异步面单测试需要等待读模型进入就绪状态时，用 `atMost` 限制等待总时长，配合 `failFast` 报告承运商已拒绝这类终态。运行 [Awaitility + JUnit 面单实验](../../labs/awaitility-shipment-eventually/README.md)，对照就绪返回的面单号与失败后剩余的轮询次数。[Awaitility 提前失败](https://github.com/awaitility/awaitility/wiki/Usage#fail-fast-conditions)
