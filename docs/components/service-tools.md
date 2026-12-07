@@ -528,3 +528,7 @@ docker run --rm --network none --entrypoint /bin/promtool \
 ## JDK ThreadPoolExecutor
 
 订单导出使用独立、有界工作队列；在接口受理处用 `AbortPolicy` 明确处理满载和停机拒绝。运行 [JDK 有界订单导出](../../labs/jdk-bounded-order-export/README.md)，对照 `CallerRunsPolicy` 满载转移到提交线程，以及停机后不完成的 Future。[JDK 21 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html)
+
+## JDK CompletableFuture
+
+合并查价时不要在共享 future 上直接设置单次请求超时；给各调用方副本，再独立设置预算。运行 [JDK 共享报价超时隔离](../../labs/jdk-shared-quote-deadline/README.md)，对照一方超时、取消和其他等待者拿到报价。
