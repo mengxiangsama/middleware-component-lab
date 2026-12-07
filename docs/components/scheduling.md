@@ -18,6 +18,8 @@
 
 同台 Linux 机器的定时和手动任务可以竞争同一文件的排他锁。运行 [Python flock 仓库对账](../../labs/python-flock-warehouse-reconcile/README.md)，确认重叠执行被跳过，以及异常退出后无需删除锁文件便能重新执行。
 
+后台助手继承锁描述符时，前台退出并不一定释放。运行 [flock --close 对账对照](../../labs/flock-reconcile-child-inheritance/README.md)，确认只保护真正需要持锁的前台操作。
+
 ## ShedLock
 
 多副本应用的 Spring `@Scheduled` 会各自触发。ShedLock 为方法增加一个共享的、有时间上限的锁。用 `JdbcTemplateLockProvider` 让各副本访问同一个数据库的锁表，同一个任务复用同一锁名。锁被占用时，本次调用跳过。设置 `lockAtMostFor` 时要留足最长运行时间，需要防止顺序重跑重复入账时再按业务日期做幂等。[Spring 集成与 JDBC 提供者](https://github.com/lukas-krecan/ShedLock/tree/shedlock-parent-7.12.0#usage)
