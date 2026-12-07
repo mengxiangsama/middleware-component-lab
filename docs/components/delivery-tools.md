@@ -34,6 +34,10 @@ Linux 导出脚本可能启动多个进程。给独立任务创建进程组，�
 
 依赖时间戳无法证明目标内容完整。[发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)对照直接写、失败删除与原子发布。
 
+### 把报表与清单作为一个输出组
+
+用 `&:` 将两个同版本制品声明成分组目标，任一缺失时一起生成，最后核对摘要。[实测：发货文件与清单配对](../../labs/gnu-make-shipment-grouped-outputs/README.md)。
+
 ## Go Task
 
 仓库报表可用 Taskfile 为入库和出库任务安排同一个输入校验，再让清单等待两份汇总。运行 [Go Task 出入库报表](../../labs/taskfile-warehouse-reports/README.md)，核对共享校验只运行一次和无效输入阻止后续任务。 [Task 依赖与执行](https://taskfile.dev/docs/guide/)
