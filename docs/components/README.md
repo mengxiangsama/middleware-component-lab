@@ -218,6 +218,7 @@
 | [Pydantic](data-pipelines.md#pydantic) | 数据模型、字段别名和显式冲突校验。**本机实测** · [迁移承运商运单字段](../../labs/pydantic-shipment-alias-migration/README.md)。 |
 | [Apache Arrow](data-pipelines.md#apache-arrow) | 列式内存结构、记录批次和进程间数据交换。**联调实测** · [搭配 DuckDB 查询发货流](../../labs/arrow-duckdb-shipment-stream/README.md)。 |
 | [Python heapq](data-pipelines.md#python-heapq) | 堆及有序多路归并。**本机实测** · [合并发货 CSV 并验证交付](../../labs/python-heapq-shipment-export/README.md)。 |
+| [Python zoneinfo 重复小时](data-pipelines.md#分开回拨时重复的发货小时) | UTC 聚合键、本地偏移显示。**本机实测** · [发货小时桶](../../labs/zoneinfo-shipment-repeated-hour/README.md)。 |
 | [Python zoneinfo](data-pipelines.md#python-zoneinfo) | IANA 时区、当地业务日与 UTC 查询边界。**联调实测** · [搭配 SQLite 核对跨时区发货日报](../../labs/zoneinfo-shipment-day/README.md)。 |
 | [pandas](data-pipelines.md#pandas) | 表连接、分组与时间窗口。**本机实测** · [区分首日消费和累计 LTV](../../labs/pandas-cohort-day-window/README.md)。 |
 | [Polars](data-pipelines.md#polars) | Python LazyFrame、列式扫描、筛选下推和时区处理。**本机实测** · [按北京时间统计各仓周运费](../../labs/polars-shipment-weekly/README.md) · [校验仓库档案关联基数](../../labs/polars-shipment-join-cardinality/README.md)。 |
