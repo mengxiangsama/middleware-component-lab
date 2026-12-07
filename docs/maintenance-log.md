@@ -3162,3 +3162,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：Jackson 已有运单别名与事件类型例程，缺字段类型变更时 Java 可能不报错地截断库存。对照 3.x 反序列化特性。
 - 实测：Debian 13 / JDK 21.0.13.1 / Jackson Databind 与 Core 3.3.0、Annotations 2.23，`sh labs/jackson-stock-quantity-coercion/verify.sh`。默认 3.75→3、字符串 5→整数 5；严格绑定及业务校验拒 6 条、均保留 7 件；有效 SKU 000021 整数 0 更新为售罄。仅 JVM 合成快照，不含 Broker、生产、并发或旧 Jackson 版本。
 - 清理：三个 JAR 与临时安装路径删除，未动共享依赖或任何镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/64e77765418220e1273dbd31c33902d9e0e2f7b6)
+
+## 2026-12-08：Protobuf FieldMask 部分更新库存
+
+- 选题：已有 Protobuf JSON 转发与 Buf 兼容，缺二进制默认零和 repeated 追加行为影响 PATCH。对照官方字段掩码规范。
+- 实测：Debian 13 / Python 3.12.16 / protobuf 6.33.5，隔离 wheel 跑 `python3 -B labs/protobuf-stock-field-mask/verify.py` 两次。正文无零值字节，units 掩码仍 7→0、SKU与仓库不动；默认追加东+西，指定替换只留西且显式空可清空；空、未知、只读和负数均保留先前快照。仅真实消息运行时，无 RPC/数据库。
+- 清理：隔离 wheel 解包目录删除，没有容器、JAR、镜像或共享缓存使用。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec4c47bb121427a2eafa7f97245b47b1577e0626)
