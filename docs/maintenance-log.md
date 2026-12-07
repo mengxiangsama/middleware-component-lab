@@ -3042,3 +3042,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有 Go CSV 流与 Zstandard 字典教程，缺 Python 一次性解码可能只读取第一帧、保留部分结果的示例；参考 python-zstandard 接口和 Zstandard 帧格式。
 - 云端 Debian 13 x86_64，Python 3.12.16、python-zstandard 0.25.0、libzstd 1.5.7；`python3 -B labs/zstd-warehouse-frame-boundaries/verify.py`。默认单帧返回 1 行 2 件，单帧严格接口拒绝多余数据；跨帧读到 2 行 7 件。双帧门槛检查帧 EOF、剩余字节和清单摘要，截去最后两字节或追加第三帧都保留旧 1 行 1 件。无真实归档、文件写入、生产和解压资源上限。
 - 清理：只用已安装库和内存数据；无临时包、JAR、容器、镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c5e5a95f9df11c78dd3ef562d171e1d6584ec07b)
+
+## 2026-12-08：月台预约的缺省边界与显式 infinity
+
+- 同一已收录教程的后续核对，不计新增篇。PostgreSQL 区间的缺省边界与时间点类型的 infinity 是两回事；仅检查 upper_inf 不能拒绝显式 infinity，实测上界该标志为 false，同时 isfinite 也为 false。
+- 同一云端 Debian 13 x86_64，真实 PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2，重跑 `sh labs/postgres-dock-slot-exclusion/verify.sh`。半开有限约束现拒绝空区间、双闭、缺上界与显式 infinity（全为 23514）；同月台重叠仍 23P01，相邻与异月台保留，最终 3 条。无生产库、真实数据或并发压测。
+- 清理：回环 PostgreSQL、下载的临时 JAR、数据库、凭据、解包目录、独立 Python 依赖全部清理，没有镜像/容器或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3717168db8611b8a9ca09a7e0c2b4ac1254f694f)
