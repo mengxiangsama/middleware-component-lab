@@ -3114,3 +3114,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：既有 MySQL 跳锁、PostgreSQL 行锁超时与通知例程；缺 PostgreSQL 发货任务的一次领取、不同工作者连线与到期后的回写门槛。依据 PostgreSQL 17 SELECT/UPDATE 和上游隔离测试。
 - 实测：Debian 13 x86_64、实际 PostgreSQL 17.8 和 psycopg 3.3.2；`sh labs/postgres-shipment-lease-claim/verify.sh`。三个工作者和独立读连接确认锁住 000021 时 000022 先提交，首事务回滚后可领取 000021；到期边界代数 1→2，旧代与重复回执均更新 0，最终两单 DONE。未验证外部发货副作用、吞吐或队列公平性。
 - 清理：停止本轮回环数据库，校验后使用的 PostgreSQL 包、解包、数据、日志、隔离依赖与临时凭据已删除；无容器、镜像、共享依赖变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df1ca5e295fed3cd4d55ccd595ff24ccb3cf9a00)
+
+## 2026-12-08：GNU findutils 发货分片门禁
+
+- 选题：已有 Make 目标失败和成对生成，缺落地分片路径的无歧义传递，以及两个命令退出结果的共同门槛。检查 GNU findutils 4.10.0 发布源码的 xargs 手册、Bash 管道文档。
+- 实测：Debian 13 / Bash 5.2.37 / GNU findutils 4.10.0；`bash labs/findutils-shipment-batch-gate/verify.sh`。空格和换行文件名均正确；坏分片触发 xargs 123，两个已暂存但旧 1 件未改；目录错误关闭/开启 pipefail 返回 0/1，空批次拒绝；修正后 2 条、7 件。只用单行简化样本，无真实报表、并行或掉电场景。
+- 清理：GNU 手册源码压缩包、所有暂存分片和临时报表已清除，无 JAR、镜像、容器或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/430dc053f6cf7addebb11597f1f2df2cf045b644)
