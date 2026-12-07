@@ -2807,3 +2807,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、官方 promtool 3.16.0 Linux amd64（SHA-256 `68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34`），两次 `promtool check rules labs/prometheus-shipment-success-recording/rules.yml` 及 `promtool test rules labs/prometheus-shipment-success-recording/rules.test.yml` 成功。
 - 实测：3 个记录规则，真实 PromQL 计算同仓加权 0.99、错误平均 0.75；北仓有量无成功显示0，西仓零速率无比例。只验注入样本求值，未验长期开机、抓取、告警或真实业务。
 - 清理：下载包及单独解压的 promtool 已移除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c1584c9c6b189a539e4fbcfb720619017711a228)。
+
+## 2026-12-07 · GNU timeout 报表完成门禁
+
+- 选题：已有 Python 子进程超时和 Make 半成品，本例强调 GNU preserve-status 可能令超时报表的退出码仍为 0。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、GNU coreutils 9.7、CPython 3.12.16，三次 `python3 -B labs/gnu-timeout-shipment-publish-gate/verify.py`。
+- 实测：TERM 处理完退出 0。默认超时返回 124、不替换旧 1 件；保留子状态则返回 0，错误门禁发布半份 2 件。核对回执和明细仍保留 1；完整正常作业才替换为 7。仅合成独立任务，不涵盖脱离进程组或远程作业。
+- 清理：子进程退出，本轮报表、回执、脚本和独立目录均删除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1a4e4850766d999b80fa97dfe549faaaa103c6e3)。
