@@ -194,6 +194,10 @@ Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的
 
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
 
+## Go net/url
+
+报表筛选缺失时允许查合计，收到无效值则不应回退。[发货筛选验收](../../labs/go-shipment-query-parse/README.md)用真实 HTTP 对照 `ParseQuery` 的错误处理、加号和重复值。
+
 ## Go net/http
 
 服务端可用 `http.ServeContent` 交付按版本固定的报表。客户端将已保存字节数和原响应的强 ETag 分别放进 `Range` 和 `If-Range`，再根据响应续传或重新下载。运行 [Go 对账报表续传](../../labs/go-http-range-report-download/README.md)，核对 206、200、416，以及 206 返回错误起点时的处理。 [Go ServeContent](https://pkg.go.dev/net/http#ServeContent)

@@ -52,6 +52,7 @@
 | 发货接口交付包怎样只包含已审核的文件 | [Git archive](labs/git-archive-shipment-contract/README.md)，核对工作树属性、旧标签和实际 tar 内容。 |
 | 合并仓库发货分片怎样挡住未排序导致的少算 | [GNU sort 分片合并](labs/gnu-sort-shipment-merge-check/README.md)，对照命令成功但分组错误和验证后保留完整件数。 |
 | 一个发货 ZIP 有两份同名报表，怎样拒绝歧义 | [Python zipfile](labs/python-zip-shipment-members/README.md)，对照按名读取与完整清单。 |
+| 发货对账怎样区分没传筛选和传错筛选 | [Go net/url](labs/go-shipment-query-parse/README.md)，核对 10 件合计、3 件匹配和拒绝坏参数。 |
 | gzip 发货下载的导入上限怎样按解码内容判定 | [HTTPX 解码体预算](labs/httpx-shipment-decoded-budget/README.md)，对照 246 字节传输与 1,945 字节正文。 |
 | CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |
 | RocketMQ 怎么只收指定仓与优先级范围的发货消息 | [RocketMQ 5.x SQL92](labs/rocketmq-sql92-warehouse-priority/README.md)，用真实 Broker 对照全量组与过滤组。 |
