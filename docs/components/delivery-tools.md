@@ -10,6 +10,10 @@ Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让
 
 不可变报表需要原子提交完整文件，还要禁止替换已存在的目标。运行 [Java NIO 报表首次发布](../../labs/jdk-nio-first-publisher/README.md)，对照本机原子移动和同文件系统硬链接的竞争结果。
 
+## JDK ProcessBuilder
+
+阻塞等待之前须安排子进程两路输出的读取或独立重定向。运行 [JDK 发货导出管道](../../labs/jdk-shipment-process-pipes/README.md)，对照不消费、分开重定向和错误合并。
+
 ## Python subprocess
 
 Linux 导出脚本可能启动多个进程。给独立任务创建进程组，超时时回收本次助手，只有退出状态成功才交付报表。运行 [Python 发货导出超时](../../labs/python-subprocess-export-timeout/README.md) 核对实际进程和输出文件。
