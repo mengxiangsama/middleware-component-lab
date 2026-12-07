@@ -315,6 +315,8 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 ## pandas
 
+[按下单时间核对已生效报价](../../labs/pandas-effective-price-at-order/README.md)：向后匹配、报价时限和同一时刻的修订顺序。
+
 核对多承运商发货明细时，按承运商和订单号关联订单头，校验多对一并拒绝空键，避免重复头扩大件数。运行 [pandas 发货关联校验](../../labs/pandas-shipment-join-guard/README.md)，对照正常 4 件和未校验的 7 件。
 
 按日计算新用户消费时，先固定注册批次人口，再在完整观察窗口计算分日金额和累计 LTV。运行 [pandas 首日消费与累计 LTV](../../labs/pandas-cohort-day-window/README.md)，对照首日 9 分与累计 207 分的不同含义。
