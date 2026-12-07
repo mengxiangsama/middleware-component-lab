@@ -114,6 +114,10 @@ Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的�
 
 **发货参数热更新**：运行 [Commons Configuration 快照重载](../../labs/commons-configuration-dispatch-reload/README.md)，核对无变化、拒绝预算异常、恢复和在途批次保留旧值。
 
+## Python tomllib
+
+金额阈值从配置直接读成 Decimal，校验整分后再生效，坏配置保留旧值。[实测：TOML 优惠券阈值](../../labs/tomllib-coupon-cent-config/README.md)。
+
 ## PyYAML
 
 仓库配额配置可在 YAML 构建映射时拒绝重复键，再做业务类型校验。运行 [PyYAML 仓库额度检查](../../labs/pyyaml-warehouse-quota/README.md)，对照静默覆盖和拒绝后保留旧额度。
