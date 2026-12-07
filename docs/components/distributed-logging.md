@@ -18,6 +18,10 @@ Go 报价服务面对反复超时时，可给 JSON 输出 Core 加上 `NewSample
 
 多个 Worker 只往队列送日志，由一个监听端写入并轮转，避免每个进程各自移动文件。[发货日志轮转](../../labs/python-logging-worker-rotation/README.md)回查两个进程的请求号和各自顺序。
 
+## logrotate
+
+系统负责外部归档时，应用需要在改名后重新打开当前文件。运行 [logrotate + Python 发货日志](../../labs/logrotate-shipment-file-reopen/README.md)，对照普通描述符、感知重开以及复制后截断。和上节应用自己轮转不同，不要让两套机制轮转同一文件。
+
 ## Micrometer Context Propagation
 
 异步任务的日志可以用 MDC 带发货请求号。通过 `Slf4jThreadLocalAccessor` 选定字段，再用 `ContextExecutorService` 在提交时捕获字段并在执行时临时恢复。运行 [Micrometer + Logback 线程池日志](../../labs/micrometer-mdc-executor/README.md)，核对两个请求号、失败日志和后续任务的真实 MDC。[Micrometer 上下文传播](https://docs.micrometer.io/context-propagation/reference/purpose.html)
