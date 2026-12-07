@@ -2417,3 +2417,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。三次 `timeout 15s java labs/jdk-decimal-callback-replay/Verify.java` 通过。19.9 与 19.9000 原始 equals 不等但数值相同，规范为分后同事件重投不落第二笔；19.91 或同事件错订单判冲突，19.901、错币种与科学计数格式不入账。两渠道/三合法事件总金额 59.70，旧记录未改。实测为单 JVM 合成数据，不测真实付款、数据库、验签或并发。
 
 **清理**　Java 源码模式没有生成 .class、JAR、依赖或容器镜像，隔离检出外没有产物。 [运行教程](../labs/jdk-decimal-callback-replay/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f64a0bc7ffc92c4e0c5606f12c2c3cf9f822dae8)
+
+## 2026-12-07 · PostgreSQL 并发构建运单唯一索引
+
+**选题理由**　已有 PostgreSQL 行锁和报表锁、SQLite 按状态唯一约束，补发布门禁不能把已有同名的无效索引当成功。查阅 [CREATE INDEX](https://www.postgresql.org/docs/17/sql-createindex.html)、[pg_index](https://www.postgresql.org/docs/17/catalog-pg-index.html) 和 [DROP INDEX](https://www.postgresql.org/docs/17/sql-dropindex.html)。
+
+**实测**　Debian 13 x86_64、Python 3.12.16、Psycopg 3.3.2、真实 PostgreSQL 17.8。执行 `timeout -k 10s 120s sh labs/postgres-concurrent-shipment-index/verify.sh` 对应的独立候选脚本，同版制品及校验值。已有重复返回 23505，系统目录两标志 false，同名 IF NOT EXISTS 仍 false；修复测试数据、移除失败对象重建后两标志 true，同商家重复被拒，其他商家仍能用原运单号。未测试线上热写、迁移框架或大表耗时。
+
+**清理**　回环服务已退出，发行 JAR、驱动、解包、配置、日志、数据和临时父目录已精确清理，无容器、镜像或共享缓存改动。 [运行教程](../labs/postgres-concurrent-shipment-index/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cc48e3b76b73972b728b76a85b5d06ba508d6610)
