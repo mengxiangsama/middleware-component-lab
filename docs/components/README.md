@@ -10,6 +10,7 @@
 | [Apache ActiveMQ Artemis](messaging.md#apache-activemq-artemis) | 地址、队列、投递与死信。**联调实测** · [搭配 Jakarta JMS 隔离坏消息](../../labs/artemis-jms-dead-letter/README.md) · [按仓库和承运类型消费](../../labs/artemis-shipment-selector/README.md) · [同队列调度延时提货提醒](../../labs/artemis-scheduled-shipment-delivery/README.md)。 |
 | [Jakarta JMS](messaging.md#jakarta-jms) | Java 消息发送、消费、确认与事务 API。**联调实测** · [用事务回滚触发重投](../../labs/artemis-jms-dead-letter/README.md)。 |
 | [Apache RocketMQ](messaging.md#apache-rocketmq) | 普通、顺序、定时、事务消息，以及重试和死信 |
+| [Kafka 最后稳定偏移量](messaging.md#事务未结束时的分区可见性) | 诊断同分区消费者暂时看不到已写事件。**联调实测** · [打开事务与后续订单](../../labs/kafka-open-transaction-visibility/README.md)。 |
 | [Apache Kafka](messaging.md#apache-kafka) | 分区事件流、消费组、位点提交和历史回放。**联调实测** · [Java Client 位点恢复与独立重放](../../labs/kafka-offset-replay/README.md) · [共享消费组的逐条确认与重投](../../labs/kafka-share-group/README.md) · [对照已提交和已中止事务的消费可见性](../../labs/kafka-shipment-transaction-visibility/README.md)。 |
 | [CloudEvents](messaging.md#cloudevents) | 事件统一元数据和 HTTP structured、binary 内容模式。**联调实测** · [用 Go SDK 发送和接收包裹事件](../../labs/cloudevents-http-parcel/README.md)。 |
 | [Jackson 3](messaging.md#jackson-3) | JSON 映射、Java record 与命名事件类型。**本机实测** · [区分打包和承运交接事件](../../labs/jackson-shipment-event-types/README.md)。 |
