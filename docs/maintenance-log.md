@@ -2543,3 +2543,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 SNI/有效期篇但没排查中间证书缺发。[openssl verify](https://docs.openssl.org/3.5/man1/openssl-verify/) · [Python SSL](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.load_cert_chain) · [例程](../labs/openssl-label-gateway-chain/README.md) · [提交 594bce82178401327eec0987984521f329b1e09c](https://github.com/mengxiangsama/middleware-component-lab/commit/594bce82178401327eec0987984521f329b1e09c)。
 - 实测：托管 Debian 13 x86_64、OpenSSL 3.5.9、Python 3.12.16，`python3 -B labs/openssl-label-gateway-chain/verify.py`。真实本机 TLS，用当轮自签根、中间证书和短期叶子；离线带中间证书 OK，在线仅叶子报错误 20；服务端附正确中间证书后实际收到标签，故意请求错主机名仍拒绝（62）。不触碰真实域名、证书和生产网关。
 - 清理：连接与线程退出，移除测试 CA、私钥、证书和专用目录；无 JAR、镜像、共享缓存。
+
+## 2026-12-07｜Go net/http：读完响应体再复用库存探针连接
+
+- 选题：已有连接池等待，缺 Go HTTP/1.1 正文关闭和复用对照。[Go Client.Do](https://pkg.go.dev/net/http#Client.Do) · [httptrace](https://pkg.go.dev/net/http/httptrace#GotConnInfo) · [例程](../labs/go-http-inventory-connection-reuse/README.md) · [提交 409eec6c9e1244c89f9fdc8816a7877138085705](https://github.com/mengxiangsama/middleware-component-lab/commit/409eec6c9e1244c89f9fdc8816a7877138085705)。
+- 实测：托管 Debian 13 x86_64、Go 1.26.2 官方工具链 SHA-256 核对，`go test -count=5 -v ./verify_test.go`，实际回环 HTTP/1.1/64 KiB。只读头并关闭组两条 TCP 连接，有界 GET 读完后关闭和 HEAD 组各一条；总计 6 请求/4 连接，逐组核对复用和状态头。未测试 HTTP/2、代理、生产负载或实际库存数。
+- 清理：关闭本轮连接和源站，移除本轮 Go 工具包、私有编译缓存和临时目录；无 JAR、镜像、共享缓存。
