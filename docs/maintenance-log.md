@@ -2947,3 +2947,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，校验 Helm 官方 SHA-256，实际运行 Helm 4.3.2+g8346aaa、Python3.12.16、PyYAML 6.0.3，`python3 -B labs/helm-explicit-false-switch/verify.py helm路径`。关闭配置 lint 通过，文件 false 或 --set false 时错误模板输出 true、直接引用输出 false；默认均 true；--set-string false 被布尔 schema 拒绝。仅本地渲染与产物检查，未应用集群或连接真实仓库。
 - 清理：本轮 Helm 下载、解包、专有配置/缓存等目录清理，不修改预装依赖、共享缓存、容器镜像或 JAR。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/001bb669ac0c3bcac77e25a864f77ed10fa7eceb)。
+
+## 2026-12-08：自然顺序分页要用唯一 SKU 破同序
+
+- 选题：已有排序、字符串运单和奖励名次用法，尚未覆盖 ICU 数字排序相等却为不同记录时的下一页漏行。参考 Intl.Collator 规范、Node 国际化和上游测试。
+- 实测：OpenAI 云电脑 Linux，Node 24.22.3 / ICU 78.3、zh-CN，`node labs/node-sku-collation-cursor/verify.mjs`。自然位次相同的 SKU-000042/42 身份不同；第一页 2、10、000042，旧游标下一页只给 103，按主排序+原始 ASCII 唯一键比较后得到 42 与 103，全集五条无重无漏。仅固定本地快照，未测试数据库规则、跨 ICU 或在线并发更新。
+- 清理：只在 Node 进程内分配本轮样本，未生成文件、JAR、镜像或修改共享依赖。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d00f9b2328ec4d7bf5db08676521fdd23af6f97)。
