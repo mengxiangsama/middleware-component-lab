@@ -3156,3 +3156,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有异步刷新、批量回源、权重和 HTTP 失败用法；缺新报价换入时不能沿用旧有效期。对照 Caffeine 3.2.3 Expiry 和时间淘汰说明。
 - 实测：隔离 Debian 13 / JDK 21.0.13.1 / Caffeine 3.2.3；`sh labs/caffeine-quote-validity/verify.sh`。真实库+可控 ticker，t=3 更新至 t=5、t=4 读取不续期；t=5 旧规则仍读 1290 分，新规则不命中；其他商品 t=12 独立过期，已失效报价无返回。仅 JVM 内合成场景。
 - 清理：示例和复跑的 JAR 与独立下载目录已删，未改共享 Maven 缓存，无容器或镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ef4202fa0f0cc650b4c0ee84037f0939f1bbbb0b)
+
+## 2026-12-08：Jackson 3 整数库存快照门禁
+
+- 选题：Jackson 已有运单别名与事件类型例程，缺字段类型变更时 Java 可能不报错地截断库存。对照 3.x 反序列化特性。
+- 实测：Debian 13 / JDK 21.0.13.1 / Jackson Databind 与 Core 3.3.0、Annotations 2.23，`sh labs/jackson-stock-quantity-coercion/verify.sh`。默认 3.75→3、字符串 5→整数 5；严格绑定及业务校验拒 6 条、均保留 7 件；有效 SKU 000021 整数 0 更新为售罄。仅 JVM 合成快照，不含 Broker、生产、并发或旧 Jackson 版本。
+- 清理：三个 JAR 与临时安装路径删除，未动共享依赖或任何镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/64e77765418220e1273dbd31c33902d9e0e2f7b6)
