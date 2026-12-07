@@ -64,7 +64,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 | 哈希 | 已有教程 | [按 SKU 保存和更新购物车商品数量](#哈希购物车数量更新)。 |
 | 列表 | 已有教程 | [按入队顺序领取任务、确认成功并手动重入队](#列表任务领取与确认)。 |
 | 集合 | 已有教程 | [按用户 ID 去重、判断成员关系并查询名单交集](#集合成员与交集)。 |
-| 有序集合 | 已有教程 | [更新积分并查询排行榜和个人名次](#有序集合积分排行)。 |
+| 有序集合 | 已有教程 | [更新积分并查询排行榜和个人名次](#有序集合积分排行) · [实测奖励分界同分](../../labs/redis-award-cutoff-ties/README.md)。 |
 | Bitmap | 已有教程 | [记录每日签到并统计连续签到人数](#bitmap-每日签到与交集)。 |
 | 地理空间索引 | 已有教程 | [按距离查找附近门店并更新门店坐标](#地理空间索引查询附近门店)。 |
 | HyperLogLog | 已有教程 | [估算单日及跨日独立访客](#hyperloglog-独立访客估算)。 |
@@ -526,6 +526,8 @@ docker stop "$redis_uv_lab"
 **官方文档**　以下三个命令从 Redis 2.8.9 起可用。7.4.2 标签下的官方测试覆盖重复写入、基数估算和合并。 [HyperLogLog](https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/) · [PFADD](https://redis.io/docs/latest/commands/pfadd/) · [PFCOUNT](https://redis.io/docs/latest/commands/pfcount/) · [PFMERGE](https://redis.io/docs/latest/commands/pfmerge/) · [7.4.2 版 HyperLogLog 测试](https://raw.githubusercontent.com/redis/redis/7.4.2/tests/unit/hyperloglog.tcl)
 
 ### 有序集合积分排行
+
+结算奖励时如果同分并列或按数值 ID 决定席位，不能直接把 Redis 的元素序号当业务名次。见 [实测分界](../../labs/redis-award-cutoff-ties/README.md)。
 
 **适用场景**　活动积分榜需要按分数取前几名，也需要按用户查询名次。用用户 ID 作为有序集合的成员，积分作为分值。重复提交同一加分事件会重复累加，应用应按事件 ID 去重。如果业务规定同分时按达成时间排序，需要另外设计排序规则。
 

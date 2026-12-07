@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 活动第五名同分，取前五个和发前五名一样吗 | [Redis 奖励分界](labs/redis-award-cutoff-ties/README.md)，验证并列全发和固定席位。 |
 | 仓库漏扫和多扫能否分开对账 | [GNU comm 运单对账](labs/gnu-comm-shipment-reconcile/README.md)，核对重复扫描、漏扫及计划外 ID。 |
 | 商家每月 31 日结算，二月后如何恢复 31 日 | [JDK YearMonth](labs/jdk-monthly-settlement-anchor/README.md)，核对短月、跨年和月结规则。 |
 | 更新运单状态怎样保住已入库的包裹 | [SQLite UPSERT](labs/sqlite-shipment-upsert-preserve-parcels/README.md)，核对同主键下 REPLACE 级联清空与原地更新。 |
