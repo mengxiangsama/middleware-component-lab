@@ -2793,3 +2793,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16，两次 `python3 -B labs/python-elementtree-shipment-detach/verify.py`。
 - 实测：5000 单、10001 件，首尾 000001/005000。不移除时根仍有 5000 空引用，移除后根有 0。截断文件报错且不替换原汇总。仅可信合成直接子节点，未测进程内存峰值或生产。
 - 清理：完整和截断测试文件随独立目录删除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a8856610d9ce37c682c8725ee5094864c7b2defe)。
+
+## 2026-12-07 · Node.js FileHandle 发货件数头定位
+
+- 选题：已有流量控制、UTF-8 分块和报表发布，缺少固定头补写在追加模式和中文偏移下的区别。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、Node.js v24.22.3，两次 `node labs/node-fs-shipment-header-offset/verify.mjs`。
+- 实测：Linux a 忽略指定位置，4 字节写成功但落尾、头 0000；r+ 用字符长度定位破坏 UTF-8。正确字节偏移改头为 0007、长度和 000021/2、000042/5 不变，超过四位提前拒绝。只验本机、合成文件和单写入者。
+- 清理：关闭全部句柄，移除独立报表目录，无依赖包、JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc2303f8fde5fe187230eb917fe84bac5923ef27)。
