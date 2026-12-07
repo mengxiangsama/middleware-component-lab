@@ -25,3 +25,14 @@ java --class-path /absolute/path/to/icu4j-79.1.jar labs/icu4j-shipment-label-byt
 | `e` + combining acute + `X`，1 / 3 | 空 / 未改写的组合重音字符 |
 
 另核对零预算、负预算和损坏的 UTF-16。仅验证本地字素边界和 UTF-8 字段字节数，不模拟面单接口、打印宽度或数据库。参考 [ICU 边界分析](https://unicode-org.github.io/icu/userguide/boundaryanalysis/) · [ICU4J BreakIterator](https://unicode-org.github.io/icu-docs/apidoc/released/icu4j/com/ibm/icu/text/BreakIterator.html)。
+
+
+## Java 21 已自带字符边界，什么时候足够？
+
+先用应用支持的语言和实际 JDK 补测试，不必为这组中文标签直接增加依赖。以下命令只用 JDK 的 `java.text.BreakIterator` 而不用 ICU4J JAR：
+
+```sh
+java labs/icu4j-shipment-label-byte-limit/CompareJdk21.java
+```
+
+OpenJDK 21.0.13.1 上，原中文、组合 emoji、重音的边界与 ICU4J 79.1 一致。但 `U+0915 U+094D U+0924` 的天城文组合在 6 字节预算下，该 JDK 返回前两个码点，ICU4J 79.1 返回空；在 9 字节时两者都保留完整组合。不同版本的规则可能变化；若业务支持这类文本且要求保留完整组合字，以使用的运行时版本和明确语料验收，而不是把原中文用例推广到所有语言。参考 [Java 21 字符边界](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/BreakIterator.html) · [Unicode 15.1 GB9c](https://www.unicode.org/reports/tr29/tr29-43.html#GB9c)。
