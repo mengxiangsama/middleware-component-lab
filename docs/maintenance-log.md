@@ -2537,3 +2537,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 HAProxy 读写重试用法，缺容量占满与后端已经开始处理的区别。[HAProxy 3.2 配置](https://docs.haproxy.org/3.2/configuration.html) · [v3.2.0 源码](https://github.com/haproxy/haproxy/tree/v3.2.0) · [实际例程](../labs/haproxy-inventory-queue-budget/README.md) · [提交 8e8d53da98cc04f3a6492cb90ee0776c6b4ceabe](https://github.com/mengxiangsama/middleware-component-lab/commit/8e8d53da98cc04f3a6492cb90ee0776c6b4ceabe)。
 - 实测：托管 Debian 13 x86_64、GCC 14、HAProxy 3.2.0 按 tag 与源码提交构建、Python 3.12.16。`JOBS=8 sh labs/haproxy-inventory-queue-budget/verify.sh`。首次包装脚本没传临时路径，修正后真实代理与回环源站通过。唯一名额被占后，第二条约 0.502 秒 503、源站未收到；独占名额的另一条约 2.543 秒 504、源站已收到；释放后 200、实际返回库存在 2。禁用重试后验证阶段边界，不推断写业务或生产配置。
 - 清理：失败与成功均清理本轮检出、编译物和测试目录，关闭测试代理与源站；无镜像、JAR、共享缓存。
+
+## 2026-12-07｜OpenSSL：区分离线证书验证与服务端实际发送的证书链
+
+- 选题：已有 SNI/有效期篇但没排查中间证书缺发。[openssl verify](https://docs.openssl.org/3.5/man1/openssl-verify/) · [Python SSL](https://docs.python.org/3/library/ssl.html#ssl.SSLContext.load_cert_chain) · [例程](../labs/openssl-label-gateway-chain/README.md) · [提交 594bce82178401327eec0987984521f329b1e09c](https://github.com/mengxiangsama/middleware-component-lab/commit/594bce82178401327eec0987984521f329b1e09c)。
+- 实测：托管 Debian 13 x86_64、OpenSSL 3.5.9、Python 3.12.16，`python3 -B labs/openssl-label-gateway-chain/verify.py`。真实本机 TLS，用当轮自签根、中间证书和短期叶子；离线带中间证书 OK，在线仅叶子报错误 20；服务端附正确中间证书后实际收到标签，故意请求错主机名仍拒绝（62）。不触碰真实域名、证书和生产网关。
+- 清理：连接与线程退出，移除测试 CA、私钥、证书和专用目录；无 JAR、镜像、共享缓存。
