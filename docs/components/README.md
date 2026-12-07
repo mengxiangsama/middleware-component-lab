@@ -350,6 +350,7 @@
 | [pip 摘要校验](delivery-tools.md#pip-摘要校验) | 锁定 wheel 文件、离线安装与摘要拒绝。**本机实测** · [仓库规则包只装批准构建](../../labs/pip-wheel-hash-warehouse-rules/README.md)。 |
 | [Maven Enforcer](delivery-tools.md#maven-enforcer) | Maven 阶段校验和依赖图版本收敛。**实测** · [发现直接依赖与 Commons Text 的版本冲突](../../labs/maven-enforcer-dependency-convergence/README.md)。 |
 | [jq](delivery-tools.md#jq) | 可执行的 JSON 校验和 CI 退出码。**本机实测** · [防止空实例门禁误放行](../../labs/jq-warehouse-rollout-gate/README.md) · [保持仓区显式关闭](../../labs/jq-warehouse-scan-overrides/README.md)。 |
+| [Git bundle](delivery-tools.md#git-bundle) | 离线传输对象、校验增量前置与发布快进。**本机实测** · [发货契约离线增量](../../labs/git-bundle-shipment-contract/README.md)。 |
 | [Git archive](delivery-tools.md#git-archive) | 从审核提交生成交付包并校验文件。**本机实测** · [发货接口交付包](../../labs/git-archive-shipment-contract/README.md)。 |
 | [Git 发布祖先检查](delivery-tools.md#git-发布祖先检查) | 祖先退出码与浅克隆缺历史。**本机实测** · [发布门禁](../../labs/git-shallow-release-ancestry/README.md)。 |
 | [Git bisect](delivery-tools.md#git-bisect) | 提交二分与自动测试回归。**本机实测** · [找出优惠券满额回归](../../labs/git-bisect-coupon-boundary/README.md)。 |
