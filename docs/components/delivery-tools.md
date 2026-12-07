@@ -116,6 +116,10 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 
 发布门禁先验证历史齐备，再检查已上线修订是候选祖先。运行 [Git 浅克隆祖先检查](../../labs/git-shallow-release-ancestry/README.md)，看对象齐备但中间历史缺失的不同退出码。
 
+## Python configparser
+
+[仓区必填配额](../../labs/configparser-picker-required-layer/README.md)实测默认叠读会在文件或字段缺失时继承，分层读取和完整校验后才切换生效值。
+
 ## Kustomize
 
 配置用环境变量读取时，核对生成 ConfigMap 的版本名确实反映在 Pod 模板里。[实测：配置名哈希变化](../../labs/kustomize-carrier-config-rollout/README.md)。
