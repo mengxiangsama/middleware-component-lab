@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 同一目录多出别的文件，为什么发货清单又重做了 | [GNU Make 输出目录顺序依赖](labs/gnu-make-warehouse-stage-order/README.md)，区分准备目录与实际输入。 |
 | 库存迁移成功，为什么扣减没有审计 | [SQLite 触发器列名](labs/sqlite-warehouse-trigger-columns/README.md)，核对真实变更和回滚。 |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |

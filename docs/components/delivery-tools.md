@@ -36,6 +36,8 @@ Linux 导出脚本可能启动多个进程。给独立任务创建进程组，�
 
 ## GNU Make
 
+[Make 输出目录顺序依赖](../../labs/gnu-make-warehouse-stage-order/README.md)实测同目录文件变化不必重建，实际输入更新仍会重做。
+
 依赖时间戳无法证明目标内容完整。[发货报表失败和重试](../../labs/gnu-make-shipment-failed-target/README.md)对照直接写、失败删除与原子发布。
 
 ### 把报表与清单作为一个输出组
