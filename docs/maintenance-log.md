@@ -2651,3 +2651,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有二分及归档，不覆盖流水线浅检出、单独拉旧标签后祖先检查假阴性。[git merge-base](https://git-scm.com/docs/git-merge-base) · [fetch](https://git-scm.com/docs/git-fetch) · [shallow](https://git-scm.com/docs/shallow)。
 - 实测：OpenAI 托管 Debian 13 x86_64、Git 2.56.1、Python 3.12.16；`python3 -B labs/git-shallow-release-ancestry/verify.py` 三次通过。真实 file:// 克隆缺已上线对象为 128，单独补对象仍因浅历史对真祖先返回 1，补全同一候选历史后结果 0，完整预览分支的真正非祖先为 1；核对修订从 1 到 3。只验合成仓库，无生产动作。
 - 清理：临时 Git 仓库及父目录清理，无其他仓库引用、产物、镜像或共享缓存修改。发布首次创建对象遇 GitHub 422，独立读取原 main 不变、候选树与本地一致后仅再试一次。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a6ef8660864c846c6ef445ec3506a5d607d87697) · [运行教程](../labs/git-shallow-release-ancestry/README.md)。
+
+## 2026-12-07 · HTTPX 发货下载解码体与导入预算
+
+- 选题：既有 HTTPX 时间预算，缺少传输压缩长度与业务导入体积上限的分离。[HTTPX 流式响应](https://www.python-httpx.org/quickstart/#streaming-responses) · [0.28.1 解码器](https://github.com/encode/httpx/blob/0.28.1/httpx/_decoders.py)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Python 3.12.16、预装 HTTPX 0.28.1。`python3 -B labs/httpx-shipment-decoded-budget/verify.py` 三次通过。真实环回 HTTP，gzip 246 字节、原文 1,945；两编码都在 1,944 拒绝、保留原对象，在 1,945 验收 80 行/240 件和 000021。503 不导入。仅测应用累计解码预算，不保证解码器内部空间、生产或 CDN。
+- 清理：测试服务及客户端显式关闭，数据、压缩结果和输出均在内存；无 JAR、镜像、临时下载或共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6bff17ab66eef0bc449f66c442f744c8aae2ca38) · [运行教程](../labs/httpx-shipment-decoded-budget/README.md)。
