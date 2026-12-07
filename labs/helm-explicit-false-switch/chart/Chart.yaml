@@ -1,0 +1,4 @@
+apiVersion: v2
+name: warehouse-scan-switch
+description: Local rendering check for a Boolean warehouse switch
+version: 0.1.0

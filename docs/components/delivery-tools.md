@@ -44,6 +44,8 @@ Linux 导出脚本可能启动多个进程。给独立任务创建进程组，�
 
 ## Helm
 
+[实测显式 false 覆盖](../../labs/helm-explicit-false-switch/README.md)：默认值放 values，最终渲染必须保持仓库的真实开关意图。
+
 Helm 用 Chart 定义模板和默认值，以 release 为单位安装、升级和回滚。下面在空目录生成一个示例 Chart，先跑 `lint` 和本地渲染，再安装到测试命名空间。[Helm 快速开始](https://helm.sh/docs/intro/quickstart/) · [Helm 升级选项](https://helm.sh/docs/helm/helm_upgrade/)
 
 ```bash

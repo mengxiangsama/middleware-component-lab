@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: warehouse-scan-demo
+data:
+  BAD_SCAN_ENABLED: {{ .Values.scanner.enabled | default true | quote }}
+  SCAN_ENABLED: {{ .Values.scanner.enabled | quote }}
