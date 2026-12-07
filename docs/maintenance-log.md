@@ -2561,3 +2561,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Git 二分，无固定提交的发货文件交付门禁。[git archive](https://git-scm.com/docs/git-archive) · [export-ignore](https://git-scm.com/docs/gitattributes#_export_ignore)。
 - 实测：OpenAI 托管 Debian 13 x86_64，Git 2.56.1、Python 3.12.16；`python3 -B labs/git-archive-shipment-contract/verify.py` 最终版连过 3 次。原标签和只在工作树写属性的 HEAD 都含合成评审文件，发布门禁拒绝；新标签恰好三个常规文件，三份内容字节吻合、运单 000021 保留。旧标签依旧拒绝。只验本机 Git tar，不验托管自动归档或签名。
 - 清理：临时仓库及临时工作目录为空后清除；归档流在内存，不产生 tar、JAR、容器或镜像，不动共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d460eef03b37d22b750b963933909a8b0f84c6de) · [运行教程](../labs/git-archive-shipment-contract/README.md)。
+
+## 2026-12-07 · Caddy 发货 CSV 原文和预压缩输出一致性
+
+- 选题：Caddy 已有 TLS 与探针，缺少静态文件更新后仍有旧旁挂 gzip 的对照。[官方 file_server](https://caddyserver.com/docs/caddyfile/directives/file_server) · [v2.11.9 源码](https://github.com/caddyserver/caddy/blob/v2.11.9/modules/caddyhttp/fileserver/staticfiles.go)。
+- 实测：OpenAI 托管 Debian 13 x86_64，Python 3.12.16；Caddy 2.11.9 官方 Linux amd64 归档用 SHA-512 校验（先尝试 SHA-256 命令不适用，校验完成前未运行）。`python3 -B labs/caddy-shipment-precompressed/verify.py --caddy /absolute/path/to/caddy` 连跑 3 次均通过。每阶段均 200、含 Vary；改原文后 identity 7 件、gzip 2 件；删旧文件后 gzip 客户端收无压缩 7 件；重建后双方均 7 件且逐字节一致。只验环回 HTTP 单节点与合成导出，不验证 CDN、并发切换或自动压缩。
+- 清理：本次 Caddy 进程已等退出，测试 CSV、gzip、日志和 XDG 目录由脚本删除；官方包、二进制、摘要文件与专用目录核对后删除。无 Docker/JAR/共享缓存改动。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/735c71515a8da5f0ae06116698fb13e12b78b25c) · [运行教程](../labs/caddy-shipment-precompressed/README.md)。
