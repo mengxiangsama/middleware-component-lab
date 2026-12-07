@@ -2863,3 +2863,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，CPython 3.12.16 / pandas 2.2.3，`python3 -B labs/pandas-effective-price-at-order/verify.py`。nearest 把 1490 分未来价匹配给旧订单；backward 取 1190 分（同一生效时刻修订 2）；西仓独立取 990 分，30 秒有效、31 秒未知，无历史也是未知。按仓后时间排序被拒绝。仅合成报价表及合并结果，未接线上报价、支付或订单。
 - 清理：只在进程内生成 DataFrame，依赖运行前已存在，无临时构建、JAR、镜像或共享依赖变化。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e11a129cc3eaeb34b54a3f493a0cbb08f551950e)。
+
+## 2026-12-07：单 JAR 里保留所有承运商服务声明
+
+- 选题：已存在 Java 运行时调度、配置和部署验证，缺少对最终归档里的 SPI 注册资源检查。参考 JDK 21 ServiceLoader 源码/API 与 Maven Shade 官方资源合并说明。
+- 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，`sh labs/jdk-serviceloader-carrier-packaging/verify.sh` 实际用 JDK 编译、组包和启动。分包东仓 900 分西仓 1500 分；覆盖描述的归档经 jar 列表证明两个类都在，但只发现西仓，启动拒绝；合并后恢复两仓报价。未运行 Maven Shade、JPMS 或第三方承运商。
+- 清理：脚本退出删除专有临时目录和本轮五个 JAR、class、清单与输出；仓库无生成物，没有改共享缓存、容器或镜像。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b9da8920677124dfabb2b8b21b8234cdaa411cc2)。
