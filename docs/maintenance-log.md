@@ -2698,3 +2698,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、Go 1.26.2（官方 Linux amd64 SHA-256 核对），仅标准库，执行 `go -C labs/go-shipment-query-parse test -count=1 -v ./...` 和 3 次复验。
 - 实测：两个真实回环 HTTP 实例。旧 Query 对错误转义返回 200/10 件；ParseQuery 拒绝错误、部分参数、空筛选和重复等合成用例。明确不筛选返回 10，北仓或正确编码 LAB+000021 返回 3，裸加号变空格后返回 400。未验反向代理、真实权限、仓库或数据库。
 - 清理：两个 HTTP 实例和连接关闭，隔离 Go 压缩包、工具链、GOCACHE 与临时目录删除；未清理共享缓存、无 JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1ec628d8efd5a655d9c1e1caba03e9b4d627d57a)。
+
+## 2026-12-07 · Node.js events.once 发货确认
+
+- 选题：参考进程内事件的实际监听顺序，已有 Node.js 流和 HTTP 示例未覆盖两个同步结果发出时顺序等待漏掉第二条。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、Node.js v24.22.3，标准库。执行 `node --test labs/node-shipment-event-once/shipment.test.cjs` 两轮五个用例均通过。
+- 实测：真实 EventEmitter 的一次 nextTick 内 counted 有监听、stored 无监听，逐个 await 未发布。先注册再启动时同一 000021 发布 7 件；第二事件 4 件、暂存或启动错误及显式取消均失败并移除监听。测试暂存为进程内事件，不表示实际持久化或分布式消息交付。
+- 清理：等待和监听释放，测试进程退出；无 npm 安装、文件产物、JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffb8e58ce03ad82ff016617f0424e4b86aeeb962)。
