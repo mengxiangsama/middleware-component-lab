@@ -2800,3 +2800,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、Node.js v24.22.3，两次 `node labs/node-fs-shipment-header-offset/verify.mjs`。
 - 实测：Linux a 忽略指定位置，4 字节写成功但落尾、头 0000；r+ 用字符长度定位破坏 UTF-8。正确字节偏移改头为 0007、长度和 000021/2、000042/5 不变，超过四位提前拒绝。只验本机、合成文件和单写入者。
 - 清理：关闭全部句柄，移除独立报表目录，无依赖包、JAR 或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc2303f8fde5fe187230eb917fe84bac5923ef27)。
+
+## 2026-12-07 · Prometheus 发货成功率记录规则
+
+- 选题：组件页记录规则尚无实例。多 Pod 看板可能错误平均比率；无流量也不等于全部失败。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、官方 promtool 3.16.0 Linux amd64（SHA-256 `68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34`），两次 `promtool check rules labs/prometheus-shipment-success-recording/rules.yml` 及 `promtool test rules labs/prometheus-shipment-success-recording/rules.test.yml` 成功。
+- 实测：3 个记录规则，真实 PromQL 计算同仓加权 0.99、错误平均 0.75；北仓有量无成功显示0，西仓零速率无比例。只验注入样本求值，未验长期开机、抓取、告警或真实业务。
+- 清理：下载包及单独解压的 promtool 已移除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c1584c9c6b189a539e4fbcfb720619017711a228)。
