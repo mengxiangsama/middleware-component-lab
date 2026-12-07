@@ -1180,6 +1180,10 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 
 服务副本可从同一个 Memcached 读取库存展示缓存，库存扣减由数据库处理。后台更新一个已有缓存键时，用 `gets` 读取值和 CAS 标识，`cas` 检查该版本后再写。应用收到 `EXISTS` 时重新读取并有限重试，键已过期或失效则依据数据库回填。运行 [Memcached CAS 库存展示实验](../../labs/memcached-cas-stock/README.md)，比较两个连接的写入结果和最后库存值。[Memcached 文本协议](https://docs.memcached.org/protocols/basic/)
 
+### 核对活动缓存的 30 天边界
+
+Memcached 过期参数超过 30 天按 Unix 秒解释。运行 [活动缓存过期实验](../../labs/memcached-coupon-expiry/README.md)，实测一天数写错仍返回 STORED 却立即未命中，以及显式未来截止可读回剩余 TTL。
+
 ## Caffeine
 
 共享异步加载不意味着共享调用超时。运行 [Caffeine 报价等待隔离](../../labs/caffeine-async-caller-timeout/README.md)，核对一个请求超时后另一个仍能收到报价。

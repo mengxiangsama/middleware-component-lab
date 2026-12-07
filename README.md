@@ -311,6 +311,7 @@
 | Java 集群的共享内存数据怎样在一个节点退出后接管 | [Hazelcast IMap + Java](labs/hazelcast-imap-backup/README.md)，运行 `./mvnw -B -f labs/hazelcast-imap-backup/pom.xml clean verify` 核对同步备份和接管。 |
 | Hazelcast 成员改了库存后怎样让客户端近缓存重新读 | [Hazelcast IMap + Java Near Cache](labs/hazelcast-near-cache-invalidation/README.md)，运行 `./mvnw -B -ntp -f labs/hazelcast-near-cache-invalidation/pom.xml clean test` 核对命中、失效和新值。 |
 | 两个任务更新库存展示缓存时怎样避免丢失一次更新 | [Memcached CAS](labs/memcached-cas-stock/README.md)，运行 `bash labs/memcached-cas-stock/build-and-verify.sh` 对照普通写入和 CAS 的结果。 |
+| Memcached 写入 45 天活动缓存后为什么立即未命中 | [Memcached 30 天 TTL 边界](labs/memcached-coupon-expiry/README.md)，核对相对秒和绝对截止。 |
 | 商品列表中多个 SKU 没有缓存时怎样合成一次价格查询 | [Caffeine getAll + JDBC](labs/caffeine-bulk-product-prices/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/caffeine-bulk-product-prices/pom.xml clean test`，核对真实 SQL 次数和每批参数。 |
 | 热点商品的履约服务变慢时怎样避免同时等待回源 | [Caffeine + Java HTTP 热点刷新](labs/caffeine-refresh-http/README.md)，运行 `./mvnw -B -ntp -f labs/caffeine-refresh-http/pom.xml test` 核对异步刷新、失败和硬过期。 |
 | 商品快照大小不一时怎样按总字节预算淘汰 | [Caffeine 商品缓存权重](labs/caffeine-weighted-product-cache/README.md)，运行 `./mvnw -B -ntp -f labs/caffeine-weighted-product-cache/pom.xml clean test`，核对替换重计权和 SIZE 移除。 |
