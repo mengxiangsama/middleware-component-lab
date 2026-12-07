@@ -51,6 +51,7 @@
 | 增量发货事件没带运单，怎样区分保留和清空 | [DuckDB PATCH 字段存在性](labs/duckdb-shipment-patch-presence/README.md)，分别比较未上报、撤号与替换。 |
 | 最新修订清空运单号，怎样不从旧版本捞回来 | [DuckDB 保空聚合](labs/duckdb-shipment-cleared-label/README.md)，区分已撤单、无历史和有效运单。 |
 | 供应商 Properties 面单标题乱码怎样验收 | [JDK Properties 编码](labs/jdk-properties-shipment-charset/README.md)，对照 UTF-8、BOM 和旧转义格式。 |
+| 流式读发货 XML，怎样释放已经处理的运单节点 | [Python ElementTree](labs/python-elementtree-shipment-detach/README.md)，对照根引用及截断不发布。 |
 | 承运商 XML 运单号分成多段文本时怎样读完整 | [Java StAX](labs/jdk-stax-shipment-tracking/README.md)，核对 000021、CDATA 与命名空间。 |
 | 流式读取发货 XLSX 遇到空格怎样不串列 | [Apache POI SAX 稀疏列](labs/poi-sax-shipment-sparse/README.md)，核对缺 SKU、缺数量和零件数。 |
 | Excel 显示同一个号码，怎样确认原来就是文本 | [Apache POI 运单字面量](labs/poi-shipment-literal-id/README.md)，对照同样显示 000123 的文本、数值和缓存公式。 |

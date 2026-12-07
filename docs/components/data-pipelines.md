@@ -239,6 +239,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 按文件合同用明确的 Reader 解码，校验面单标题和运单再启用。[中文面单配置](../../labs/jdk-properties-shipment-charset/README.md)对照普通 UTF-8、BOM、旧转义与错误文件。
 
+## Python ElementTree
+
+完整消费运单结束事件后，把已处理的节点从父节点移除。[发货 XML 整批验收](../../labs/python-elementtree-shipment-detach/README.md)对照根引用和文件截断。
+
 ## Java StAX
 
 承运商 XML 的纯文本运单元素可能含多个文本事件，用 `getElementText()` 完整读取并核对命名空间。运行 [StAX 运单字段](../../labs/jdk-stax-shipment-tracking/README.md)。
