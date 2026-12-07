@@ -1,0 +1,29 @@
+daemon off;
+master_process off;
+pid logs/nginx.pid;
+error_log stderr notice;
+events { worker_connections 32; }
+http {
+    access_log off;
+    upstream stock_origins {
+        server 127.0.0.1:__PRIMARY__ max_fails=0;
+        server 127.0.0.1:__BACKUP__ backup max_fails=0;
+    }
+    server {
+        listen 127.0.0.1:__EDGE__;
+        location = /ready { root html; }
+        location = /stock {
+            proxy_pass http://stock_origins;
+            proxy_connect_timeout 500ms;
+            proxy_read_timeout 500ms;
+            proxy_next_upstream error timeout http_503;
+            proxy_next_upstream_tries 2;
+            add_header X-Lab-Attempts $upstream_status always;
+        }
+        location = /no-fallback {
+            proxy_pass http://stock_origins;
+            proxy_next_upstream off;
+            add_header X-Lab-Attempts $upstream_status always;
+        }
+    }
+}
