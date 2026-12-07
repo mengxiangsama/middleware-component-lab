@@ -2828,3 +2828,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，运行 `java labs/jdk-monthly-settlement-anchor/SettlementSchedule.java`。上期串加把 2026 年 3 月改成 28 日；保留配置的 31 日时四期为 31/28/31/30。另核对闰年 29 日、四月固定 29 日、跨年、拒绝 32。仅日期夹取与规则边界，未接调度器、真实结算或数据库。
 - 清理：基线无 JAR/Docker；独立 JVM 临时目录退出即删除，无类文件/JAR、镜像或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2ff6fda2c071db087391b480bce6b8f0e64aa1ca)。
+
+## 2026-12-07：对运单清单核对漏扫、计划外及重复扫描
+
+- 选题：GNU sort 的现有示例按货运分片验证顺序，未覆盖扫描事件重复与运单成员差异的区别。参考 GNU comm 手册及 coreutils 9.7 源码。
+- 实测：OpenAI 云电脑 Linux，GNU coreutils 9.7，`sh labs/gnu-comm-shipment-reconcile/verify.sh`。相同但未排序的两份输入默认返回空差集，显式检查拒绝；直接比多重集合把 `000042,9000` 归入实扫独有。固定 C 规则排序，重复扫描独立统计后，漏扫 `000070`、计划外 `9000`、重复 `000042`、相符 `000042,42`。只验证本机生成的单批文本 ID。
+- 清理：脚本退出自动删除精准命名的临时清单；无 JAR、镜像、签收数据或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3b682131852fae1972c9568da52e77564ee405a5)。
