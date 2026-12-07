@@ -1,0 +1,32 @@
+data_dir = "${LAB_VECTOR_DATA_DIR}"
+
+[sources.samples]
+type = "stdin"
+
+[transforms.shape]
+type = "remap"
+inputs = ["samples"]
+drop_on_error = true
+drop_on_abort = true
+reroute_dropped = true
+source = '''
+record = parse_json!(.message)
+id = string!(record.order)
+units = int!(record.units)
+if units <= 0 {
+  abort
+}
+. = {"kind": "shipment", "order": id, "units": units}
+'''
+
+[transforms.safe_reject]
+type = "remap"
+inputs = ["shape.dropped"]
+source = '''
+. = {"kind": "rejected", "reason": "shipment_record_rejected"}
+'''
+
+[sinks.local_output]
+type = "console"
+inputs = ["shape", "safe_reject"]
+encoding.codec = "json"
