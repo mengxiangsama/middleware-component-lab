@@ -48,6 +48,10 @@ HTTPS 入口共用地址时，分别核对 SNI 选择、证书主机名、信任
 
 加载 CA 和 CRL 之外，还要在验证客户端的一端开启撤销检查。运行 [OpenSSL 扫码设备 mTLS](../../labs/openssl-scanner-client-revocation/README.md) 验证实际握手和业务字节。
 
+### 离线核对服务端与设备端证书用途
+
+同一受信链签出的叶子，仍要分开检查 `sslserver` 与 `sslclient`。[实测：发货网关和扫码设备的用途对照](../../labs/openssl-shipment-cert-purpose/README.md)。
+
 ## Caddy
 
 Caddy 可以终止 TLS，并按路径把请求转发给 HTTP 上游。本地实验用 `tls internal` 生成证书，用 `handle` 和 `reverse_proxy` 匹配商品 API。客户端仅为本次连接加载实验 CA。上游使用 `X-Forwarded-Proto` 等字段识别原始请求时，应确认请求来自配置好的反向代理。[Caddy TLS](https://caddyserver.com/docs/caddyfile/directives/tls) · [反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
