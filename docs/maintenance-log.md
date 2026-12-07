@@ -3132,3 +3132,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Caddy TLS、主动健康与预压缩，缺统一入口前缀和旧上游资源路径如何衔接。对照 handle_path、handle 及 v2.11.9 重写代码。
 - 实测：Debian 13 / Python 3.12.16 / 官方 Caddy 2.11.9 Linux amd64，发布包 SHA-512 核对通过。`python3 -B labs/caddy-shipment-path-contract/verify.py` 接本轮绝对二进制路径，两次运行均通过。真实回环 Caddy + Python 上游：原前缀 HTTP 200 实为兜底；剥离后同为 200、000021/east/7 件，核对上游记录的查询，裸前缀与相邻路径 404 且未到后端。无生产、TLS 或压测。
 - 清理：两次启动的试验代理/HTTP 上游已退出，日志和配置临时目录、官方压缩包、SHA-512 清单与二进制均已删除，无容器、JAR 或共享依赖操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/255845326ee2af2a3d41129c04ad907d1888477f)
+
+## 2026-12-08：Alertmanager 发货告警的同仓抑制
+
+- 选题：已有 Webhook 分组合并，缺 equal 把缺失标签和空值视为相等时的漏报对照。比对官方 inhibit_rule、Alerts API 和抑制源码。
+- 实测：Debian 13 / Python 3.12.16 / Alertmanager 0.35.0（8cf67a8，Linux amd64 发布包 SHA-256 已核对）。`python3 -B labs/alertmanager-warehouse-inhibition/verify.py` 接本轮 alertmanager 与 amtool 的路径，两种配置均通过检查；先提交源再提交目标，独立 API 核对 inhibitedBy，真实回环 Webhook 仅收西仓；加两个非空匹配后收西仓、空标签、缺标签，东仓仍被抑制。最终脚本连续两次通过。早期同时投递的实验出现过已开始通知的竞争，所以未宣称同时到达必然抑制。不测试 Prometheus 采集、HA 或值班平台。
+- 清理：本轮 Alertmanager 与 Webhook 进程退出，临时配置/日志、校验清单、压缩包和两个二进制删除，无镜像、容器、JAR 或共享依赖修改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d99353b3b031c9f11cfbc59a3a58dddc9ff64118)
