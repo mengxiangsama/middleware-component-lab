@@ -549,6 +549,10 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 同一业务批次统一等待和取消，失败后等待同组协程收尾。[实测：两个仓库导出影响旧报表吗](../../labs/python-taskgroup-warehouse-export/README.md)。
 
+## JDK SubmissionPublisher
+
+为同进程订阅者提供各自的缓冲。发布返回负数只说明部分订阅者没收到，不能盲重试整次广播。[实测：库存视图局部丢失](../../labs/jdk-submissionpublisher-partial-delivery/README.md)。
+
 ## JDK Semaphore
 
 用许可守住单进程并发资源，零等待探测的不同 API 不同等遵守公平队列。[实测：导出资源许可](../../labs/jdk-fair-export-semaphore/README.md)。
