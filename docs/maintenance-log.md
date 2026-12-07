@@ -3084,3 +3084,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 TLS 链、有效期、撤销的独立例程，补部署前不把通用链验证当成对应角色的验证。参考 OpenSSL verify、验证选项与上游测试。
 - 云端 Debian 13 x86_64 / OpenSSL 3.5.9；`sh labs/openssl-shipment-cert-purpose/verify.sh`。签发两份不同 EKU 的合成叶子，链验证均通过；网关的 sslserver+主机名和设备的 sslclient 通过；交换角色均因 unsuitable certificate purpose 拒绝。在本机离线验证，未做 mTLS 握手、真实域名、设备授权、系统信任库或生产 CA 验证。
 - 清理：仅本轮合成 CA/叶子私钥、证书、CSR、配置和日志全部删除，不修改系统信任、JAR、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/244bf00cbf12b976ee8a436507789eda811002f7)
+
+## 2026-12-08：DuckDB 写入运单时按业务列名匹配
+
+- 选题：已有 CSV/Parquet 输入校验，补暂存表字段同类型且顺序重排仍能成功但语义错位的写入。参考 DuckDB INSERT 文档与上游用例。
+- 云端 Debian 13 x86_64，Python 3.12.16，隔离 DuckDB 1.5.0；`sh labs/duckdb-shipment-insert-names/verify.sh` 实跑。两运单按位置为 1690 件/7 分，回滚后按名 7 件/1690 分且文本 ID 保留。错误列名和漏掉必填列均拒绝，正常表不变；未传来源取默认 carrier，显式 NULL 仍为 NULL。只验内存库，无生产、并发或磁盘文件导入。
+- 清理：关闭 DuckDB，临时 wheel 解包及私有目录删除，pip 无共享缓存改动；无 JAR、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1173c7c6be272247021b15adc15a3a805d45d9fe)
