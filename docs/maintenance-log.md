@@ -2884,3 +2884,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux、GNU coreutils 9.7，`sh labs/gnu-du-report-staging-bytes/verify.sh`。两个内容完全相同的 8,388,608 字节报表，稀疏和写实分别分配 4,096 / 8,388,608；同一文件的两个硬链接默认合计 8,388,608，显式计重变 16,777,216，解除一个后另一条仍占 8,388,608；限定当前测试文件系统，不作配额、账单、打开句柄或其他 FS 保证。
 - 清理：稀疏和写实报表与自有硬链接均随测试临时目录删除；没有全局清理、JAR、容器、镜像或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/39edde9575996b9bdc07b5e038e58848006504c3)。
+
+## 2026-12-07：跨平台检出后的脚本行尾要看工作区
+
+- 选题：已写 Git 浅克隆等发布检查，未覆盖提交内容相同但检出行尾改变导致 Linux 入口失败。参考 Git 官方属性、归一化与上游行尾测试。
+- 实测：OpenAI 云电脑 Linux / Git 2.56.1，`sh labs/git-shell-checkout-line-endings/verify.sh`。同一合成脚本索引始终 LF，在无属性且 `core.autocrlf=true` 的检出成 CRLF、直接启动失败；加 `*.sh text eol=lf` 后相同配置检出工作区 LF、实际返回 `shipment_batch=7`、两个 Git blob 内容精确相同。只覆盖 Linux 对照检出，不使用或声称验证用户 Windows/Mac。
+- 清理：三个仅用于测试的独立临时 Git 仓库/检出及输出均删除；未改项目的 `.gitattributes`、全局配置、容器、JAR、镜像或共享资源。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/47d96f19120aa3cc63ee69cf37b818059f7ef14f)。
