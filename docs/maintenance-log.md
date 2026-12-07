@@ -2465,3 +2465,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 **实测**　Debian 13 x86_64、OpenJDK 21.0.13.1。执行 `timeout 12s java labs/jdk-shared-quote-deadline/Verify.java`，独立三次及放入仓库后一次通过。直接 orTimeout 返回同一对象、两方均超时，后到报价不再能完成共享结果；副本超时及另一副本取消独立，仍能交付 SKU-42、1190 分、版本 28。真实 JDK 语义，合成报价，不测真实网络、锁、缓存或负载。
 
 **清理**　仅源码模式，运行进程退出，无 .class、JAR、依赖、容器、镜像或其他生成物。候选目录已移入独立检出。 [运行教程](../labs/jdk-shared-quote-deadline/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3bc2d8bf7a200334ec7e25d0c22b3fe6f413dd8c)
+
+## 2026-12-07｜NGINX：响应头宽限不等于 HTTP 503 回退窗口
+
+- 选题：旧例程只核对恢复，不核对故障持续到超出宽限时的状态。[官方指令说明](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_use_stale)说明指令优先；[1.28.0 源码](https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_upstream.c)分开处理错误响应与连接错误。例程 [NGINX 旧缓存宽限](../labs/nginx-catalog-stale-deadline/README.md)，[提交 3867e535b7b4f62767887281668f0866395a6732](https://github.com/mengxiangsama/middleware-component-lab/commit/3867e535b7b4f62767887281668f0866395a6732)。
+- 实测：OpenAI 托管 Debian 13 x86_64，官方源码 NGINX 1.28.0、GCC 14、Python 3.12.16；运行 `JOBS=8 sh labs/nginx-catalog-stale-deadline/verify.sh`。源站 `max-age=3, stale-if-error=7`，真实代理到回环 HTTP。首次假设只用头部也能回退源站 503，实测断言失败；看源码后改为三路对照重测。4.51 秒：仅头部遇 503 返回 503 EXPIRED，指令与断开路线都 200 STALE。12.00 秒：指令仍送 v1，断开路线返回 502 EXPIRED，仅头部遇 503 仍 503。库存故障时保持 503，恢复后介绍全为 v2、库存 2，三类源站计数 8/4/4。未测第二上游、CDN 或生产环境。
+- 清理：两次均停止临时代理和源站，删除本轮源码包、编译产物、配置、缓存和日志；空临时目录已移除。JAR 基线 0，未生成 JAR、没有 Docker 镜像或共享缓存改动。
