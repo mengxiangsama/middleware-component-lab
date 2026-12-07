@@ -2870,3 +2870,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，`sh labs/jdk-serviceloader-carrier-packaging/verify.sh` 实际用 JDK 编译、组包和启动。分包东仓 900 分西仓 1500 分；覆盖描述的归档经 jar 列表证明两个类都在，但只发现西仓，启动拒绝；合并后恢复两仓报价。未运行 Maven Shade、JPMS 或第三方承运商。
 - 清理：脚本退出删除专有临时目录和本轮五个 JAR、class、清单与输出；仓库无生成物，没有改共享缓存、容器或镜像。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b9da8920677124dfabb2b8b21b8234cdaa411cc2)。
+
+## 2026-12-07：批量库存快照遇到同键多版本时先合并
+
+- 选题：库里已有 PostgreSQL 部署约束、并发索引与行锁案例，未覆盖批量 ON CONFLICT 同语句触及同一目标两次。参考 PostgreSQL 17 官方 INSERT/SELECT 文档及冲突回归例程。
+- 实测：OpenAI 云电脑 Linux amd64，校验 Maven Central 上游嵌入包 17.8.0，回环 PostgreSQL 17.8、Python 3.12.16、psycopg 3.3.2，`sh labs/postgres-stock-batch-revision-merge/verify.sh`。直接插入报 21000，独立读连接确认东仓仍 11/1 件而西仓没写入；先选高版本后东仓 13/7 件、西仓 8/5 件。重复重投和迟到旧版均影响 0；批内或已落库同版本数量冲突拒绝整批，已提交行保持。实际数据库单写者合成数据，不外推到并发生产或 MySQL。
+- 清理：仅本轮 PostgreSQL 子进程、回环实例、数据和日志，下载 JAR、解包及隔离 pip 目录全部清理；无容器镜像、仓库产物或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ad06ceba11b87acc9dd946a873bb3bffa5454dca)。
