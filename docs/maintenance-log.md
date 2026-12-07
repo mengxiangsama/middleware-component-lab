@@ -2726,3 +2726,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 环境：OpenAI 云电脑 Debian 13 x86_64、GNU Make 4.4.1、CPython 3.12.16，执行 `python3 -B labs/gnu-make-shipment-failed-target/verify.py` 两次成功。
 - 实测：三组实际 Makefile 初始旧版 1 件。默认失败后留 2 件、重试 0 但跳过；DELETE_ON_ERROR 删除目标，重试写齐 7；原子临时发布失败仍为原有 1 件，重试 7 件。仅合成数据和单写入者，无断电/并发保证。
 - 清理：Makefile、旧报表、临时和成功合成报表均随独立目录删除，无 JAR、容器或镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/892dd3c8ac5c3bff848f2fca3a777a18bfedb717)。
+
+## 2026-12-07 · DuckDB 发货 PATCH 字段存在性
+
+- 选题：已有全量状态保空示例，增量合同不能把缺键当清空。
+- 环境：OpenAI 云电脑 Debian 13 x86_64、CPython 3.12.16、DuckDB 1.4.4；执行 `sh labs/duckdb-shipment-patch-presence/verify.sh` 两轮，临时 wheel。
+- 实测：A 备注更新保留 000021（单 2、运单 1）；B 明确清除、C 清除后省略仍空；D 无事件，E 有事件但从未上报，F 替换为 000072。倒序一致，冲突修订和数字运单拒绝。只验合成增量语义，不表明第三方数据协议。
+- 清理：内存库关闭，临时 wheel 及安装目录删除，无共享缓存、JAR、容器或镜像改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7eee68ebf2e9d55c39f6e1e2485c1731b6f9360c)。
