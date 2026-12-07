@@ -2835,3 +2835,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，GNU coreutils 9.7，`sh labs/gnu-comm-shipment-reconcile/verify.sh`。相同但未排序的两份输入默认返回空差集，显式检查拒绝；直接比多重集合把 `000042,9000` 归入实扫独有。固定 C 规则排序，重复扫描独立统计后，漏扫 `000070`、计划外 `9000`、重复 `000042`、相符 `000042,42`。只验证本机生成的单批文本 ID。
 - 清理：脚本退出自动删除精准命名的临时清单；无 JAR、镜像、签收数据或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3b682131852fae1972c9568da52e77564ee405a5)。
+
+## 2026-12-07：Redis 活动奖励分界同分怎么处理
+
+- 选题：已有有序集合基础加分和索引排名，未核对奖励线恰好同分时，固定五席、数值 ID 次序和并列全发的业务差异。参考 Redis 官方命令和 7.4.12 上游 sorted-set 测试。
+- 实测：OpenAI 云电脑 Linux，按上游 SHA-256 校验和从官方源码编译 Redis/CLI 7.4.12（libc）；`python3 -B labs/redis-award-cutoff-ties/verify.py redis-server路径 redis-cli路径` 在新建回环实例核对 PID、分值与排名。原始 `REV` 前五末位 `9`；按 `100` 分含下界查询得六人，`9/10` 均第 5 名，排除 90 分的 `1`；固定名额按数值 ID 大者优先末位为 `10`。只测试单节点冻结样例和应用层策略，不接发奖、实时并发、生产数据或集群。
+- 清理：本轮 Redis 子进程关闭，临时数据目录、日志、源码归档、解包及自建二进制均已删除。无容器、镜像、JAR 或共享依赖缓存变动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dce5f4278c9b8a3f2eb8ab8faf127c0641d5eb69)。
