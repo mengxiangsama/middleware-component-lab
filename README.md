@@ -62,6 +62,7 @@
 | CSV.gz 首行能读，怎样确认是整份报表再替换 | [Python gzip 完整验收](labs/python-gzip-report-completeness/README.md)，对照尾截断和缺整段。 |
 | RocketMQ 怎么只收指定仓与优先级范围的发货消息 | [RocketMQ 5.x SQL92](labs/rocketmq-sql92-warehouse-priority/README.md)，用真实 Broker 对照全量组与过滤组。 |
 | Canal 风格 JSON 明明有字段，SQL92 为什么筛不到 | [RocketMQ 消息体与用户属性](labs/rocketmq-sql92-body-vs-properties/README.md)，同 tag 的四条消息实际只匹配属性。 |
+| 每笔佣金已取整，月底对账为何多出一分 | [Python decimal 按单入账](labs/python-decimal-referral-credit/README.md)，对照 0.02、0.03 与外部精度。 |
 | 同 SKU 共享报价加载时怎样隔离一个调用的超时 | [Caffeine AsyncCache](labs/caffeine-async-caller-timeout/README.md)，比较共享 Future 与独立等待视图。 |
 | 归档以后当前发货日志怎么没新记录了 | [logrotate 轮转后重开](labs/logrotate-shipment-file-reopen/README.md)，核对旧描述符与新文件的请求号。 |
 | 发货 Excel 的合计公式缓存过期怎样重新核对 | [openpyxl 公式缓存](labs/openpyxl-shipment-formula-cache/README.md)，核对缓存 10 分和计算 14 分。 |

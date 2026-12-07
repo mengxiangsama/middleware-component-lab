@@ -181,6 +181,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货结算服务可以用 JavaMoney 金额对象保留币种，并按单据规则在 Moneta 中先汇总再舍入。运行 [JavaMoney 发货费用](../../labs/javamoney-shipment-invoice-rounding/README.md)，核对不同舍入顺序、美元和日元的小数位，以及混币直接相加的异常。 [JSR 354](https://jcp.org/en/jsr/detail?id=354)
 
+## Python decimal
+
+按笔取整的费用要汇总已确定的各笔金额，并隔离精度上下文。[佣金按单入账](../../labs/python-decimal-referral-credit/README.md)对照与期间重算的结果差异。
+
 ## JDK BigDecimal
 
 付款回调先按合同规范为精确分币，再按事件 ID 核对订单和金额。运行 [JDK BigDecimal 回调重投](../../labs/jdk-decimal-callback-replay/README.md)，区别金额写法不同、真实变化和输入精度错误。

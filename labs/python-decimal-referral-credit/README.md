@@ -1,0 +1,28 @@
+# Python decimal：按单入账的佣金不要在月底重新取整
+
+## 这个组件在项目中解决什么问题
+
+示例合同按每笔成功付款的 1% 记奖励，每笔向下截到分。两笔各 1.99 元应各入 0.01 元，合计 0.02 元；月底先加原付款再取整就成了 0.03 元。另一个脚本改了 Decimal 的全局精度时，甚至会在取整之前把单笔结果舍错。
+
+## 怎么使用
+
+1. 从支付记录取得币种与实际成功金额，按约定接收两位小数的十进制文本，不从二进制浮点数恢复。示例只处理人民币、固定费率和非负金额；真实精度及舍入方式按业务合同。
+2. 在本次计算的局部上下文内，精确乘费率，再按单调用 `quantize(Decimal("0.01"), rounding=ROUND_DOWN)`。固定精度应按输入上限推导；本例金额整数部分最多十位。
+3. 期间报表汇总**已入账的分币**，不重算历史支付。例程的可选合同约定全额撤销冲回原已记金额，仅作算术对照，不决定你的退款规则。实际上线也要按付款事件去重、明确部分退款和账本审计。
+
+```python
+with localcontext(Context(prec=26)):
+    credit = (Decimal(paid_text) * Decimal("0.01")).quantize(
+        Decimal("0.01"), rounding=ROUND_DOWN
+    )
+```
+
+从仓库根目录运行，需 Python 3，无第三方依赖：
+
+```sh
+python3 -B labs/python-decimal-referral-credit/verify.py -v
+```
+
+实测 CPython 3.12.16 / Debian 13 x86_64：两笔各 0.01、账本 0.02；错误月汇总得到 0.03。外部精度设 2 时，直接乘积再量化会变 0.02/笔，局部上下文仍为 0.01。合成全额冲回一笔后余 0.01，超小数位、二进制浮点、负数及非有限金额不接受。没有实际支付、数据库或退款接入。
+
+参考：[Python decimal API](https://docs.python.org/3.12/library/decimal.html#decimal.ROUND_DOWN) · [CPython 3.12 标准库](https://github.com/python/cpython/blob/3.12/Lib/decimal.py)
