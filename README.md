@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 两批 Arrow 账单总额没错，分仓为什么不对 | [Arrow 字典合并](labs/arrow-warehouse-dictionary-codes/README.md)，核对相同数字编码在各分块的含义。 |
 | 先提交的仓库分片还在等，怎样先看到已完成结果 | [JDK 完成队列](labs/jdk-completion-warehouse-result/README.md)，区分进度、整批成功和失败。 |
 | 增加指标 sidecar 后，发货 CPU 补丁怎样避免改错容器 | [Kustomize 补丁目标](labs/kustomize-container-target-guard/README.md)，对照下标断言与按名字合并。 |
 | 修改运单备注时怎样区分字段没传、false 和 null | [Pydantic 部分更新](labs/pydantic-shipment-field-patch/README.md)，只写请求明确提供的字段。 |
