@@ -382,7 +382,7 @@
 | [HAProxy 队列与后端超时](traffic-routing.md#区分队列到期与后端等待) | 用源站调用确认代理阶段。**联调实测** · [库存查询超时](../../labs/haproxy-inventory-queue-budget/README.md)。 |
 | [OpenSSL 中间证书](traffic-routing.md#实际握手验证中间证书是否发送) | 离线验证和真实握手分开。**实测** · [例程](../../labs/openssl-label-gateway-chain/README.md) · [退役客户端证书吊销](../../labs/openssl-scanner-client-revocation/README.md) · [预警中间证书早于叶子过期](../../labs/openssl-intermediate-expiry-window/README.md)。 |
 | [OpenSSL](traffic-routing.md#openssl) | TLS 探测、主机名核对及证书有效期预警。**联调实测** · [核对网关选中的实际证书](../../labs/openssl-sni-hostname-expiry/README.md)。 |
-| [Caddy](traffic-routing.md#caddy) | HTTPS 入口、反向代理与主动健康检查。**联调实测** · [搭配 Python 提供本地 HTTPS 商品 API](../../labs/caddy-tls-proxy/README.md) · [通过就绪探针切到备用实例并回切](../../labs/caddy-active-health/README.md) · [静态报表预压缩版本](../../labs/caddy-shipment-precompressed/README.md)。 |
+| [Caddy](traffic-routing.md#caddy) | HTTPS 入口、反向代理与主动健康检查。**联调实测** · [搭配 Python 提供本地 HTTPS 商品 API](../../labs/caddy-tls-proxy/README.md) · [通过就绪探针切到备用实例并回切](../../labs/caddy-active-health/README.md) · [静态报表预压缩版本](../../labs/caddy-shipment-precompressed/README.md) · [发货子路径保留或去掉前缀](../../labs/caddy-shipment-path-contract/README.md)。 |
 
 ## 服务治理与可观测性
 

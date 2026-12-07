@@ -1,0 +1,12 @@
+{
+    admin off
+    auto_https off
+}
+http://{$LAB_FRONT} {
+    handle_path /shipping/* {
+        reverse_proxy {$LAB_UPSTREAM}
+    }
+    handle {
+        respond "route not found" 404
+    }
+}

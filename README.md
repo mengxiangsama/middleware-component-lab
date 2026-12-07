@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 网关加了发货前缀后还是 200，为什么收不到正确运单 | [Caddy 路径合约](labs/caddy-shipment-path-contract/README.md)，核对前缀改写、查询和业务响应。 |
 | 隔离环境收到新版发货契约增量包，怎样先确认基线够用 | [Git bundle 离线交付](labs/git-bundle-shipment-contract/README.md)，核对前置对象、候选和快进。 |
 | 分片文件名有空格或换行，如何防止失败的发货报表覆盖旧批次 | [GNU findutils 批次门禁](labs/findutils-shipment-batch-gate/README.md)，核对文件边界和退出状态。 |
 | 发货任务超时被另一个工作者领走，旧回执能不能覆盖新结果 | [PostgreSQL 带代数的任务租约](labs/postgres-shipment-lease-claim/README.md)，核对跳锁、重领和回执门禁。 |

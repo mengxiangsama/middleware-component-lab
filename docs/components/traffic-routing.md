@@ -54,6 +54,8 @@ HTTPS 入口共用地址时，分别核对 SNI 选择、证书主机名、信任
 
 ## Caddy
 
+给旧服务挂统一入口时运行 [发货路径合约](../../labs/caddy-shipment-path-contract/README.md)，对照 handle 保留前缀和 handle_path 剥离前缀，检查业务响应而非只看 HTTP 200。
+
 Caddy 可以终止 TLS，并按路径把请求转发给 HTTP 上游。本地实验用 `tls internal` 生成证书，用 `handle` 和 `reverse_proxy` 匹配商品 API。客户端仅为本次连接加载实验 CA。上游使用 `X-Forwarded-Proto` 等字段识别原始请求时，应确认请求来自配置好的反向代理。[Caddy TLS](https://caddyserver.com/docs/caddyfile/directives/tls) · [反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 
 运行 [Caddy + Python HTTPS 商品 API](../../labs/caddy-tls-proxy/README.md)，核对默认客户端的证书拒绝、指定 CA 后的成功响应、转发字段与非匹配路径。
