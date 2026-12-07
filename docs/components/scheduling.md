@@ -30,6 +30,8 @@
 
 ## JDK ScheduledThreadPoolExecutor
 
+周期命令异常退出后，执行器仍可运行别的任务，但该命令被停止排队。运行 [JDK 周期库存轮询](../../labs/jdk-periodic-inventory-poll-failure/README.md) 核对已知暂时失败的恢复和意外错误的暴露。
+
 一次性本机检查被频繁改期时，可移除已取消的等待任务；已经开始的回调仍需核对权威业务状态。运行 [JDK 定时池替换订单检查](../../labs/jdk-scheduler-replace-timeout/README.md)，对照队列条目数量与已付款订单的状态。
 
 ## cron-utils
