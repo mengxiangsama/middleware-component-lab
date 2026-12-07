@@ -292,7 +292,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [SeaweedFS](object-storage.md#seaweedfs) | S3 对象、bucket 和元数据。**联调实测** · [搭配 AWS SDK 直传报表](../../labs/seaweedfs-s3-presign/README.md) · [大型对账文件分段上传和取消](../../labs/seaweedfs-s3-multipart/README.md)。 |
-| [Restic](object-storage.md#restic) | 文件备份快照、按版本恢复和仓库校验。**实测** · [恢复历史与当前发货对账文件](../../labs/restic-shipment-report-restore/README.md)。 |
+| [Restic](object-storage.md#restic) | 文件备份快照、按版本恢复和仓库校验。**实测** · [恢复历史与当前发货对账文件](../../labs/restic-shipment-report-restore/README.md) · [按报表标签预览保留结果](../../labs/restic-shipment-retention-groups/README.md)。 |
 | [Apache PDFBox](object-storage.md#apache-pdfbox) | PDF 读取、文字位置排序和字段提取。**本机实测** · [核对运费发票号、币种和金额](../../labs/pdfbox-freight-invoice/README.md)。 |
 | [Apache Tika](object-storage.md#apache-tika) | 识别内容类型和提取文档信息。**本机实测** · [保存发货凭证前核对 MIME 与后缀](../../labs/tika-upload-content-type/README.md)。 |
 

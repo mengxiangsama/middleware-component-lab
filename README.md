@@ -381,6 +381,7 @@
 | HTTPS 发货入口怎样区分证书选错、信任失败和将过期 | [OpenSSL SNI 与证书核对](labs/openssl-sni-hostname-expiry/README.md)，实跑本机双证书握手。 |
 | 本地 HTTP API 怎样通过 HTTPS 入口转发 | [Caddy + Python HTTP API](labs/caddy-tls-proxy/README.md)，运行 `python3 labs/caddy-tls-proxy/verify.py --caddy /absolute/path/to/caddy` 核对证书、转发和路径匹配。 |
 | 怎样让门店把对账 CSV 直接上传到对象存储 | [SeaweedFS + AWS SDK 预签名 URL](labs/seaweedfs-s3-presign/README.md)，运行 `(cd labs/seaweedfs-s3-presign && WEED_BINARY=/absolute/path/to/weed go test -count=1 -v ./...)`。 |
+| 相同导出路径的月结快照为何险些丢失 | [Restic 快照分组](labs/restic-shipment-retention-groups/README.md)，预览规则并恢复最新月结。 |
 | 同名对账 CSV 被重算覆盖后怎样取回原来的报表 | [Restic 历史快照恢复](labs/restic-shipment-report-restore/README.md)，准备官方二进制后运行验证脚本，核对旧版、最新版和仓库完整性。 |
 | 对账程序怎样从含文本层的 PDF 运费发票提取金额 | [Apache PDFBox + Java](labs/pdfbox-freight-invoice/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/pdfbox-freight-invoice/pom.xml clean test`，核对字段及重复金额。 |
 | 仓库后台怎样在一次请求上传仓区和 CSV 并限制文件大小 | [Eclipse Jetty + Servlet](labs/jetty-shipment-multipart/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jetty-shipment-multipart/pom.xml clean test`，核对容器拒绝超限文件和后续上传。 |

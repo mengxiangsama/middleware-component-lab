@@ -8,6 +8,10 @@
 
 仓库对账任务会反复覆盖同名 CSV 时，可用 Restic 保存每次已生成的快照，复核时把历史快照 ID 和最新快照分别恢复到新目录。运行 [Restic 对账文件恢复](../../labs/restic-shipment-report-restore/README.md)，核对两份文件内容、源文件及 `check --read-data` 的结果。[Restic 恢复](https://restic.readthedocs.io/en/stable/050_restore.html)
 
+### 同一路径区分日报和月结保留策略
+
+默认分组不区分标签。运行 [Restic 月结快照分组](../../labs/restic-shipment-retention-groups/README.md)，只预览保留候选并恢复月结核对。
+
 ## Apache PDFBox
 
 物流对账可以从供应商的文本 PDF 中读取发票号、币种和运费合计。用 PDFBox 按页面位置整理文本，再按供应商固定字段校验内容，以 `BigDecimal` 读取金额。运行 [PDFBox 运费发票](../../labs/pdfbox-freight-invoice/README.md)，核对实际 PDF 的提取结果和重复金额被拒绝的情况。[PDFBox 文字提取](https://pdfbox.apache.org/3.0/faq.html#text-extraction)
