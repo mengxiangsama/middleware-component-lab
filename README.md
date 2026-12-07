@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 发货批次导入报错了，为什么还看得到 READY 和半批包裹 | [Python sqlite3 导入事务](labs/sqlite-python-shipment-script-transaction/README.md)，核对意外提交、完整回滚和修正重试。 |
 | 优惠券配置写了 0.29 元，为什么系统用成 28 分 | [Python TOML 精确阈值](labs/tomllib-coupon-cent-config/README.md)，核对分值、坏配置与生效门槛。 |
 | 上游调换表格列顺序，怎么避免把金额写进件数字段 | [DuckDB 按名插入](labs/duckdb-shipment-insert-names/README.md)，核对同类型列错位与必填字段。 |
 | 同一 CA 签的网关和扫码证书都通过链校验，为什么不能对调 | [OpenSSL 证书用途](labs/openssl-shipment-cert-purpose/README.md)，对照常规链校验与角色限定。 |

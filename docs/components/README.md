@@ -176,6 +176,7 @@
 | [PostgreSQL 批量 UPSERT](database-connectivity.md#按业务键合并批量库存版本) | 先合并同键版本再更新，防止重放倒灌。**联调实测** · [库存版本回填](../../labs/postgres-stock-batch-revision-merge/README.md)。 |
 | [PostgreSQL NOT VALID](database-connectivity.md#先约束新件数再验证历史) | 先应用新写入约束，再验证已修复的历史。**本机实测** · [发货件数约束](../../labs/postgres-shipment-check-not-valid/README.md)。 |
 | [Litestream](database-connectivity.md#litestream) | SQLite 快照与 WAL 变更复制。**联调实测** · [移开原库后用文件副本恢复发货订单](../../labs/litestream-sqlite-restore/README.md)。 |
+| [Python sqlite3 导入事务](database-connectivity.md#避免驱动提交半个发货批次) | 分离初始化脚本和业务事务。**本机实测** · [对照意外提交与完整回滚](../../labs/sqlite-python-shipment-script-transaction/README.md)。 |
 | [SQLite STRICT ANY](database-connectivity.md#区分普通-any严格-any-与文本身份) | 按业务身份约束存储类型。**本机实测** · [保留文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。 |
 | [SQLite RETURNING](database-connectivity.md#核对触发器计算后的发货事件字段) | 用返回的主键重查最终字段。**本机实测** · [发货件数与待发事件](../../labs/sqlite-returning-trigger-outbox/README.md)。 |
 | [SQLite UPSERT 保留明细](database-connectivity.md#更新运单时不要级联清空包裹) | 对照替换删除与原地更新。**本机实测** · [保留包裹与件数](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md)。 |

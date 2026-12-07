@@ -102,6 +102,10 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+### 避免驱动提交半个发货批次
+
+[Python sqlite3 导入事务](../../labs/sqlite-python-shipment-script-transaction/README.md)用真实临时数据库对照旧式连接中 executescript 的预提交、参数化写入的回滚和修正重试。
+
 ### 按检查点结果回收 WAL 空间
 
 长报表仍在读旧快照时，普通检查点可能没有完成全部帧。运行 [SQLite WAL 空间回收](../../labs/sqlite-wal-checkpoint-report/README.md)，核对 PASSIVE 三列、忙状态和退出读事务后的 TRUNCATE。
