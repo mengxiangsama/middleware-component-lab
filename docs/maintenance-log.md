@@ -2961,3 +2961,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux / Python 3.12.16 / SQLite 3.53.1，`python3 -B labs/sqlite-strict-any-shipment-identity/verify.py`。普通 ANY 把 000042 转整数 42，后插入文本 42 被当重复；STRICT ANY 保留两个不同文本以及整数 42 三行；STRICT TEXT 仍把整数 7 转为文本。应用边界拒绝数值并用绑定参数保留 000042、42 和原样 19 位整数样式 ID。仅内存 SQLite，不接业务导入器或 MySQL。
 - 清理：本轮内存连接关闭，未生成 SQLite 数据文件、JAR、镜像或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f49918f8cdb14c63e5da5926c06af24b9f3d9257)。
+
+## 2026-12-08：CSV 返回部分数据也不能放行发货批次
+
+- 选题：已有 DuckDB Parquet 和库存 PATCH，未覆盖 CSV 的 store_rejects 扫描成功与业务完整性不同。参考 DuckDB 官方异常 CSV 和导入参数与上游测试目录。
+- 实测：OpenAI 云电脑 Linux，Python 3.12.16，隔离安装 DuckDB wheel 1.5.0，`python3 -B labs/duckdb-shipment-csv-rejects/verify.py`。严格模式拒绝 x；容错解析有 1 个错误行，读 3 行且另有 1 条负件数，旧批 1/1 保留；修正后接受 4/11，缺一行但语法全对时 3/9 且零解析错，清单退回。实际 DuckDB 内存数据库和本轮 CSV，未落真实订单、没有并发承诺。
+- 清理：临时 CSV、独享 wheel 安装目录与进程内 DuckDB 已清理；pip 不写缓存，无 JAR、镜像、容器或共享依赖变化。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fa339cc5120dcbfec1a587f4f5f2004b98b0e9e6)。
