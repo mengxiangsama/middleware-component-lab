@@ -2926,3 +2926,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 实测：OpenAI 云电脑 Linux，官方 promtool 3.16.0 发布包按 GitHub SHA-256 校验，`promtool check rules labs/prometheus-shipment-ratio-coverage/rules.yml` 查过 5 条，`promtool test rules labs/prometheus-shipment-ratio-coverage/rules.test.yml` 全部通过。东仓完整时比率 99%；Worker 掉采集时原始 100%，覆盖 1/2 后正式比例不显示；Worker 离开发现仍只有 1/2。西仓覆盖完整、请求为零，无比率；名单外样本被排除。只在本机真实求值器注入合成数据，不接实际采集或监控。
 - 清理：精确删除本轮 promtool、发布包和解包目录；无服务、JAR、容器、镜像或共享缓存改动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d603811af0ebc5df18554e3904028e9bb50d2f90)。
+
+## 2026-12-07：导出信号量的零等待获取并不都遵守公平队列
+
+- 选题：Java 已有线程池、计划任务与超时例程，未覆盖公平 Semaphore 两种无等待调用对大批导出的不同影响。参考 JDK 21 API 与 OpenJDK 源。
+- 实测：OpenAI 云电脑 Linux，OpenJDK 21.0.13.1，`java labs/jdk-fair-export-semaphore/Verify.java`。排队任务需要两个许可，只还一个时公平的带 0 时限探测为 false，普通 tryAcquire 为 true。随后归还两个许可，排队导出完成，剩余许可复原为 2。只核对真实两线程的本机信号量，不宣称业务并发吞吐、分布式限流或生产行为。
+- 清理：Java 源文件运行和私有临时目录均结束，无生成 JAR/class、镜像、容器或共享缓存改动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c715926dcfbfe2d6b471b1278e1d119eba4f721)。
