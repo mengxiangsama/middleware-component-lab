@@ -3000,3 +3000,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有复制读副本、AOF 重启例程，补齐实际应用如何区分“副本能看见”和“主副确认 AOF 持久化”，以及计数不足不能当作未执行。核对 Redis 官方 WAIT/WAITAOF 与上游测试。
 - 云端 Debian 13 x86_64 / Python 3.12.16，Redis/redis-cli 7.4.12 官方固定源码经 SHA-256 验证编译。`sh labs/redis-receipt-aof-quorum/verify.sh`；同一应用连接 SET、WAIT、WAITAOF；副本无 AOF 时均读 rev-1，WAIT=1、WAITAOF=[1,0]，不达门槛；副本启 AOF 后从 rev-1 到 rev-2，双方可读，WAIT=1、WAITAOF=[1,1]。只测有界独立回环主副与 ACK，不测宕机重启、云服务、故障切换或绝对不丢数据。
 - 清理：两次副本和主进程均关闭并等待退出，临时源码、二进制、私有 RDB/AOF、日志和工作区删除；无 JAR、镜像、容器和共享依赖更改。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8cbe05b1fab508291b39463576c677ad37e07c0e)
+
+## 2026-12-08：Python 承运商线程中的追踪号与任务上下文
+
+- 选题：组件手册已有 Node MDC 类用途与 Python 日志输出，本轮补 Python 同步 SDK 切换线程时的关联信息，不改运单及件数的显式传参。参考 asyncio、contextvars 与 CPython 测试。
+- 云端 Debian 13 x86_64／CPython 3.12.16；`python3 -B labs/python-carrier-thread-trace/verify.py`。两真实线程由 barrier 确认重叠；普通 executor 追踪为 None/None，to_thread 分别是 east-42、west-57，2 行 7 件，线程内临时设置未改变父任务，外层仍 None。推迟执行的协程看到 execution 而非 creation。无真实承运商 SDK、日志服务、取消或进程池。
+- 清理：`asyncio.run` 收尾线程池；仅内存运行，`-B` 不产生 Python 字节码；不下载依赖、不生成 JAR、镜像或容器。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81927329ba4aad4113ef8363391e50f598c37622)
