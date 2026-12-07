@@ -11,6 +11,7 @@
 | --- | --- |
 | 某个组件能做什么、怎么接、能和谁搭配 | [组件目录](docs/components/README.md) |
 | 手头的问题要用哪些组件一起解决 | [按业务场景查学习路线](docs/learning-path.md) |
+| 发货成功率突然 100%，是不是有实例没采到 | [Prometheus 采集覆盖](labs/prometheus-shipment-ratio-coverage/README.md)，区分健康零请求和采集不全。 |
 | 改了 ConfigMap，发货进程真的会用新配置吗 | [Kustomize 配置版本](labs/kustomize-carrier-config-rollout/README.md)，对照有哈希和固定名字的 Pod 模板。 |
 | 主读库存 503，怎样有界切换到备用 | [NGINX 读库存回退](labs/nginx-stock-read-fallback/README.md)，核对实际命中和两次上限。 |
 | 东仓导出失败后，西仓还在写临时文件吗 | [Python TaskGroup](labs/python-taskgroup-warehouse-export/README.md)，核对异常后兄弟任务清理与报表取舍。 |

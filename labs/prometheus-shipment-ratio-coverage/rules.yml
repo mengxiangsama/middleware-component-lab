@@ -1,0 +1,34 @@
+groups:
+  - name: covered-shipment-ratio
+    interval: 1m
+    rules:
+      - record: warehouse:shipping:expected
+        expr: count by (warehouse) (shipment_expected_worker == 1)
+      - record: warehouse:shipping:usable
+        expr: |
+          count by (warehouse) (
+            (shipment_expected_worker == 1)
+            and on (warehouse, instance) (up{job="shipment"} == 1)
+            and on (warehouse, instance) (min_over_time(up{job="shipment"}[2m]) == 1)
+            and on (warehouse, instance) (count_over_time(up{job="shipment"}[2m]) >= 2)
+            and on (warehouse, instance)
+              (count by (warehouse, instance) (rate(shipment_requests_total{job="shipment"}[2m])) > 0)
+          )
+          or on (warehouse) (0 * warehouse:shipping:expected)
+      - record: warehouse:shipping:coverage
+        expr: warehouse:shipping:usable / warehouse:shipping:expected
+      - record: warehouse:shipping:raw_success_ratio2m
+        expr: |
+          (
+            sum by (warehouse) (
+              rate(shipment_requests_total{job="shipment",result="success"}[2m])
+              and on (warehouse, instance) (shipment_expected_worker == 1)
+            )
+            / sum by (warehouse) (rate(shipment_requests_total{job="shipment"}[2m])
+              and on (warehouse, instance) (shipment_expected_worker == 1))
+          )
+          and on (warehouse)
+            (sum by (warehouse) (rate(shipment_requests_total{job="shipment"}[2m])
+              and on (warehouse, instance) (shipment_expected_worker == 1)) > 0)
+      - record: warehouse:shipping:covered_success_ratio2m
+        expr: warehouse:shipping:raw_success_ratio2m and on (warehouse) (warehouse:shipping:coverage == 1)

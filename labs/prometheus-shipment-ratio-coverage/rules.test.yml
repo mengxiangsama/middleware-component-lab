@@ -1,0 +1,64 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'shipment_expected_worker{warehouse="east",instance="fast"}'
+        values: '1 1 1 1 1 1'
+      - series: 'shipment_expected_worker{warehouse="east",instance="slow"}'
+        values: '1 1 1 1 1 1'
+      - series: 'shipment_expected_worker{warehouse="west",instance="idle"}'
+        values: '1 1 1 1 1 1'
+      - series: 'up{job="shipment",warehouse="east",instance="fast"}'
+        values: '1 1 1 1 1 1'
+      - series: 'up{job="shipment",warehouse="east",instance="slow"}'
+        values: '1 1 1 0 0 stale'
+      - series: 'up{job="shipment",warehouse="west",instance="idle"}'
+        values: '1 1 1 1 1 1'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="fast",result="success"}'
+        values: '0 98 196 294 392 490'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="success"}'
+        values: '0 1 2 stale _ _'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="error"}'
+        values: '0 1 2 stale _ _'
+      - series: 'shipment_requests_total{job="shipment",warehouse="west",instance="idle",result="success"}'
+        values: '0 0 0 0 0 0'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="retired",result="error"}'
+        values: '0 500 1000 1500 2000 2500'
+    promql_expr_test:
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse:shipping:coverage
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="east"}'
+            value: 1
+          - labels: 'warehouse:shipping:coverage{warehouse="west"}'
+            value: 1
+      - expr: warehouse:shipping:raw_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:raw_success_ratio2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 4m
+        exp_samples: []
+      - expr: warehouse:shipping:coverage
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="east"}'
+            value: 0.5
+          - labels: 'warehouse:shipping:coverage{warehouse="west"}'
+            value: 1
+      - expr: 'warehouse:shipping:coverage{warehouse="east"}'
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="east"}'
+            value: 0.5
+      - expr: 'warehouse:shipping:covered_success_ratio2m{warehouse="west"}'
+        eval_time: 5m
+        exp_samples: []
