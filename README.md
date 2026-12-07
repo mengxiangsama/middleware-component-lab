@@ -31,6 +31,7 @@
 | 仓区关闭扫码时，怎样避免被默认值重新开启 | [jq 仓区开关](labs/jq-warehouse-scan-overrides/README.md)，区分缺字段、false 和无效配置。 |
 | 另一个连接已更新库存，看板缓存怎样知道 | [SQLite data_version](labs/sqlite-inventory-cache-data-version/README.md)，对照同连接写、外部提交和错标旧值。 |
 | 对账已退出为何下一轮仍提示占锁 | [util-linux flock 子进程](labs/flock-reconcile-child-inheritance/README.md)，对照默认继承和 --close。 |
+| 发货报表为什么等不到同一批里的第二个完成信号 | [Node.js events.once](labs/node-shipment-event-once/README.md)，对照顺序等待与先注册两条监听。 |
 | 库存轮询为何一次异常后不再执行 | [JDK 周期任务](labs/jdk-periodic-inventory-poll-failure/README.md)，对照异常结束与下一次成功。 |
 | 仓库积压指标怎样区分 0 单和未上报 | [Prometheus 缺失指标](labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。 |
 | Kafka 一仓失败怎样暂停该分区、不耽误另一仓 | [Kafka 分区暂停和位点](labs/kafka-warehouse-partition-pause/README.md)，核对继续消费、恢复与组位点。 |
