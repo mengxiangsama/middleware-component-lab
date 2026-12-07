@@ -2645,3 +2645,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：既有 Excel、CSV、JSON 解析不覆盖承运商 XML 文本跨多个事件时的运单号截断。[Java 21 XMLStreamReader](https://docs.oracle.com/en/java/javase/21/docs/api/java.xml/javax/xml/stream/XMLStreamReader.html#getElementText()) · [XMLInputFactory](https://docs.oracle.com/en/java/javase/21/docs/api/java.xml/javax/xml/stream/XMLInputFactory.html)。
 - 实测：OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1。运行 `java labs/jdk-stax-shipment-tracking/Tracking.java` 三次通过。真实 StAX 首事件只有 000，完整字段得到 000021；正确 URI 的默认和命名空间前缀均支持；错误 URI、内嵌标签、重复、空值及末尾多根都拒绝。仅验证合成 XML，不测试生产承运商、落库或吞吐。
 - 清理：XML 为内存合成，reader 关闭，独立临时父目录为空并清理，未生成 JAR/class、镜像或共享依赖。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8297f7bbb82793316c64a4b77bb07eac1f6323dc) · [运行教程](../labs/jdk-stax-shipment-tracking/README.md)。
+
+## 2026-12-07 · Git 浅克隆的发布祖先门禁
+
+- 选题：已有二分及归档，不覆盖流水线浅检出、单独拉旧标签后祖先检查假阴性。[git merge-base](https://git-scm.com/docs/git-merge-base) · [fetch](https://git-scm.com/docs/git-fetch) · [shallow](https://git-scm.com/docs/shallow)。
+- 实测：OpenAI 托管 Debian 13 x86_64、Git 2.56.1、Python 3.12.16；`python3 -B labs/git-shallow-release-ancestry/verify.py` 三次通过。真实 file:// 克隆缺已上线对象为 128，单独补对象仍因浅历史对真祖先返回 1，补全同一候选历史后结果 0，完整预览分支的真正非祖先为 1；核对修订从 1 到 3。只验合成仓库，无生产动作。
+- 清理：临时 Git 仓库及父目录清理，无其他仓库引用、产物、镜像或共享缓存修改。发布首次创建对象遇 GitHub 422，独立读取原 main 不变、候选树与本地一致后仅再试一次。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a6ef8660864c846c6ef445ec3506a5d607d87697) · [运行教程](../labs/git-shallow-release-ancestry/README.md)。
