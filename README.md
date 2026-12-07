@@ -81,6 +81,7 @@
 | 发货终端分段或连在一起发送时怎样还原每条消息 | [Netty + TCP 长度字段分帧](labs/netty-length-field-framing/README.md)，运行 `./mvnw -B -ntp -f labs/netty-length-field-framing/pom.xml test` 核对拆帧、回显与超长拒绝。 |
 | 阻塞的发货报表查询怎样避免占住 HTTP I/O 线程 | [Undertow + XNIO Worker](labs/undertow-report-dispatch/README.md)，用 JDK 21 运行 `./mvnw -B -ntp -f labs/undertow-report-dispatch/pom.xml clean test`，核对状态请求与报表的执行线程。 |
 | Helidon 的 HTTP 处理器怎样验证实际使用 JDK 虚拟线程 | [Helidon SE + Java 21](labs/helidon-virtual-shipment-requests/README.md)，运行 `./mvnw -B -ntp -f labs/helidon-virtual-shipment-requests/pom.xml clean test`，核对两个请求的线程与完成顺序。 |
+| Node.js 异步报表校验时，库存文件读取为什么也在等 | [Node.js libuv 线程池](labs/node-inventory-libuv-contention/README.md)，区分事件循环可用与文件任务排队。 |
 | 大文件校验怎样移交给 Node.js Worker | [Worker Threads 清单字节移交](labs/node-worker-shipment-bytes/README.md)，对照所有权转移、复制和运单验证。 |
 | 仓库导出页面来不及刷新时怎样只交付最新待显示进度 | [RxJava Flowable](labs/rxjava-latest-export-progress/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/rxjava-latest-export-progress/pom.xml clean test`，核对快慢订阅、最后一条进度和取消。 |
 | 并发查仓库报价时怎样保留业务展示顺序 | [Project Reactor 报价顺序](labs/reactor-warehouse-quote-order/README.md)，运行 `./mvnw -B -ntp -f labs/reactor-warehouse-quote-order/pom.xml clean test`，对照订阅、完成和输出顺序。 |

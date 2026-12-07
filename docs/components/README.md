@@ -54,6 +54,7 @@
 | [Undertow](network-programming.md#undertow) | HTTP handler、I/O 线程与阻塞任务调度。**联调实测** · [把慢报表交给 XNIO Worker](../../labs/undertow-report-dispatch/README.md)。 |
 | [Helidon SE](network-programming.md#helidon-se) | Java HTTP 服务、路由和虚拟线程处理。**联调实测** · [核对发货状态和承运商请求的虚拟线程](../../labs/helidon-virtual-shipment-requests/README.md)。 |
 | [AnyIO](network-programming.md#anyio) | 异步应用、同步工作线程和容量预算。**本机实测** · [核对导出线程的取消与配额](../../labs/anyio-export-thread-limit/README.md)。 |
+| [Node.js libuv 线程池](network-programming.md#区分事件循环和-libuv-线程池) | 区分事件循环可用与文件任务排队。**实测** · [例程](../../labs/node-inventory-libuv-contention/README.md)。 |
 | [Node.js Worker Threads](network-programming.md#nodejs-worker-threads) | CPU 任务与跨线程数据移交。**本机实测** · [移交发货清单字节并核对结果](../../labs/node-worker-shipment-bytes/README.md)。 |
 | [Node.js JSON.parse](network-programming.md#nodejs-jsonparse) | 数字精度、源文本 reviver 与接口迁移。**本机实测** · [从 Java 保留长订单号](../../labs/node-json-java-order-id/README.md)。 |
 | [Node.js Streams](network-programming.md#nodejs-streams) | 流量控制、写侧水位和失败传递。**本机实测** · [发货导出减速不丢数据](../../labs/node-stream-export-backpressure/README.md)。 |

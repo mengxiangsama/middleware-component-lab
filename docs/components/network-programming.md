@@ -129,6 +129,11 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 当下载服务要解析并核对仓库清单时，可将字节交给 Worker 处理。使用独占缓冲区可移交所有权；主线程还要用原字节时可复制。运行 [Worker Threads 发货清单字节移交](../../labs/node-worker-shipment-bytes/README.md) 核对发送端视图、Worker 校验结果与错误回传。
 
+### 区分事件循环和 libuv 线程池
+
+异步 CPU 操作和文件读取可能共用 libuv 池；独立 Worker 的同步实现能在此实验中分开两者。运行 [Node.js libuv 线程池](../../labs/node-inventory-libuv-contention/README.md) 核对业务结果。
+
+
 ## Node.js JSON.parse
 
 对外传 Java 64 位标识符宜使用十进制字符串，不要经 JavaScript Number。运行 [Java 到 Node.js 的订单号示例](../../labs/node-json-java-order-id/README.md)，对照原始 JSON、映射冲突和迁移适配。
