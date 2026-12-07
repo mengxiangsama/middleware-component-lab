@@ -3262,3 +3262,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有 JSONata 做字段映射、JSON Schema 做输入约束，本次补 Java 通配投影因缺字段缩短导致的行身份风险。
 - Debian 13 x86_64 / JDK 21.0.13.1 / JsonPath 2.10.0 / json-smart 2.6.0；`sh labs/jsonpath-shipment-fee-alignment/verify.sh`。输入 4 张，默认金额仅 `[1190,null,0]`；填充 `[1190,null,null,0]` 不区分缺失，REQUIRE_PROPERTIES 拒绝缺字段；按原行得 000042=1190、000043 缺字段、000044 未知、000045=0。只测本机合成 JSON，不接真实结算。
 - 一次性 JAR 由脚本删除，已核对本段目录无 JAR；无容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/72fc5c906b63396dd90ad24f45f9e206958a1ce7)
+
+## 2026-12-08：SQLAlchemy 嵌套路由配置以独立会话重读
+
+- 选题：已有 SQLAlchemy 版本列处理并发覆盖，本轮处理单编辑者下嵌套 JSON 修改没有被 ORM 跟踪的问题。
+- Debian 13 x86_64 / CPython 3.12.16 / SQLAlchemy 2.1.9 / SQLite 3.53.1；按 requirements 安装至本轮目录，再运行 `python3 -B labs/sqlalchemy-carrier-nested-config/verify.py`。对象就地改 5，commit 后新会话仍为 3；顶层开关可持久化；复制、改副本并整值赋回后真实读到 5；flush 8 后回滚仍读 5。不是跨会话刷新或并发合并测试。
+- 临时 SQLite 库与连接随脚本关闭；安装依赖仅留独立目录等本段重跑后精准清理，不动共享缓存。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab29fb8b06c1d81cedfc6e4a3fb5ed78a3cebb01)
