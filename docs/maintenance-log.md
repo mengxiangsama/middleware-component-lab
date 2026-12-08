@@ -3368,3 +3368,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：既有 Micrometer + Logback 例程验证不同线程之间的传播；本轮只补同一线程内 putCloseable 关闭后会删除键而非恢复旧值，避免承运商调用返回后订单日志失去关联。
 - OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、SLF4J 2.0.17 / Logback 1.5.38。运行 `sh labs/logback-shipment-mdc-nested-scope/verify.sh`，校验三个 JAR SHA-256。真实 Logback PatternLayout 实见关闭默认作用域后 `default-after|missing|east`；手动 finally 恢复时预期异常后 `restoring-after|order-42|east`；无原值时仅移走临时字段，下一请求复用同一线程仍 `missing|missing`。只验证本机同线程嵌套和格式化日志，不验证采集器或生产运行。
 - 默认入口专用临时 JAR 已自动删除，第一轮隔离副本仅保留至干净检出复测再精准删除；无容器、镜像或共享缓存变更。本例为独立 10:00 例行，不计入周末补跑。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/413deddbc42c8151b63990e2c8dc155acc111760)
+
+## 2026-12-08 手动试跑：业务方案库首场景「未付款订单到期关单」
+
+- 选题：建立可从业务问题进入的首个场景；复用已有 JDK 本机到期检查例程，新增实际 PostgreSQL 条件关单和库存归还。场景索引、Skill、根入口、组件反向关联及候选待办已接通。
+- **组件实测（独立、不等于组合联调）**：OpenAI 自有云 Debian 13 x86_64 / CPython 3.12.16 / PostgreSQL17.8（Zonky 17.8.0 Linux 包 SHA256 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）/ psycopg3.3.2，`sh labs/postgres-order-timeout-close/verify.sh` 使用本轮隔离二进制与驱动。实际扫描 30 分钟边界；第三连接通过 pg_blocking_pids 观测两个竞争方向。支付先提交→PAID/7，关单先提交→CLOSED/10，仅归还一次；回滚回到 PENDING/7、后续可重试；未到期仍 PENDING/7。本机现有 `java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java` 在 JDK21.0.13.1 复跑，队列101对1、已付不关，状态为本机夹具。没有验证真实支付渠道、调度平台、RocketMQ 或跨库库存；候选组合留待办。
+- **Skill 检索与语法（单独）**：quick_validate 通过；检查条目、链接、组件反向入口与证据，按仓库路径演练「订单超过30分钟未付款」「付款和关单同时发生」均命中 order-unpaid-timeout，未知清关问题返回库内缺口。未安装或调用用户客户端，此结果不是客户端集成测试。
+- 每次回环 PostgreSQL 实例、数据库和输出随脚本清理；发行包 JAR、解包目录与独立依赖留待干净检出重跑，完成后定向清理并记录在 Activity。无 Docker 镜像或共享缓存变动。此为手动一轮，11:00 整点计划不变。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9c2d659a430a41beb5f1e7a66b08006717c3616c)
