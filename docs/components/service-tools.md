@@ -454,6 +454,8 @@ OPA 用 Rego 根据输入求值。HTTP 网关在认证并查询业务数据后�
 
 ## OpenTelemetry
 
+[下游父采样与有效 Trace ID](../../labs/otel-java-parent-sampling-warehouse/README.md)实测 W3C 采样标记控制 ParentBased SDK 子跨度是否记录并导出。
+
 短时任务使用 [SDK 刷出与关闭](../../labs/otel-shipment-export-flush/README.md)，核对主动刷出只涵盖已结束 Span，SDK 完成不等于后端持久化。
 
 - **常用功能**：采集和导出追踪、指标、日志。可先用 Java Agent 自动接入常用框架，再按需用 API 增加业务 span 或指标。
