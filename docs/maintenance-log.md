@@ -3362,3 +3362,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有尾采样与跨服务传播，补上游标记有效但 SDK 本身未采样时的实测证据，不把 Collector 当恢复方案。
 - Debian 13 x86_64 / OpenJDK21.0.13.1 / SDK 1.68.0；`sh labs/otel-java-parent-sampling-warehouse/verify.sh`。真实 W3C 提取与 Java ParentBased(alwaysOn 根) + 内存 exporter：标记00保留有效同一 Trace ID 但不记录亦不导出；标记01保留 Trace/parent 并导出；无父对照另有 Trace ID 且记录。旧版 getter deprecation 非功能错误。未验生产 SDK、Collector 或网络。
 - 五个独立校验的 JAR 仅留待最终检出重跑；无后台进程、容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b5644436ccef76540ea7417d6e1770c7d73f3a23)
+
+## 2026-12-08 10:00 例行：SLF4J MDC 嵌套恢复
+
+- 选题：既有 Micrometer + Logback 例程验证不同线程之间的传播；本轮只补同一线程内 putCloseable 关闭后会删除键而非恢复旧值，避免承运商调用返回后订单日志失去关联。
+- OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、SLF4J 2.0.17 / Logback 1.5.38。运行 `sh labs/logback-shipment-mdc-nested-scope/verify.sh`，校验三个 JAR SHA-256。真实 Logback PatternLayout 实见关闭默认作用域后 `default-after|missing|east`；手动 finally 恢复时预期异常后 `restoring-after|order-42|east`；无原值时仅移走临时字段，下一请求复用同一线程仍 `missing|missing`。只验证本机同线程嵌套和格式化日志，不验证采集器或生产运行。
+- 默认入口专用临时 JAR 已自动删除，第一轮隔离副本仅保留至干净检出复测再精准删除；无容器、镜像或共享缓存变更。本例为独立 10:00 例行，不计入周末补跑。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/413deddbc42c8151b63990e2c8dc155acc111760)
