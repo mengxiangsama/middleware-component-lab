@@ -3463,3 +3463,11 @@ Skill 格式、6 个索引到证据的检索演练（含一条缺口）、相对
 默认 `sh labs/nats-mysql-order-timeout/verify.sh` 下载并校验两份固定二进制，在托管 Linux x86_64 / CPython 3.12.16 / nats-py 2.13.0 / PyMySQL 1.1.2、真实 JetStream 2.15.3（本地文件流）和真实 MySQL 8.0.46（TCP/TLS）通过：提前、已付款均不关；同单两排程只归还一次；DB 回滚 NAK 后第二次投递才关；DB 提交后不 ACK 的第二次投递不多归还；漏发由扫描找到；Broker 到期前停止，停机时扫描补齐，按原存储重启后消费迟到唤醒无副作用。符合业务断言的关闭订单都只从 7/11 增到 10/15。未验证实际支付、退款、消息提交与下单双写、Broker 断电与复制或真实调度集群。
 
 Skill 格式、六个问法和相对链接通过（含一条缺口）；未安装/调用用户客户端。默认入口实例、驱动和解包存储退出时均清，专用复测下载和独立检出在窗口结束后清；无镜像、无缓存变更。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/52b9d8f72fb3f0f14b4cdb5bb077aaeeaafc3f46)。
+
+## 2026-12-08 临时验证 · 发货 Outbox 发送断点与入账幂等
+
+旧 [发货落库后发布事件](scenarios/shipment-outbox-event.md) 有 SQLite 读回与 PostgreSQL CDC 独立证据，但没有验证主用 MySQL 从业务提交到 Broker 再到独立消费事务。补 [MySQL / JetStream 联调](../labs/nats-mysql-shipment-outbox/README.md)，复用上游 NATS 官方 [发布去重](https://docs.nats.io/learn/jetstream/publishing)、[消费确认](https://docs.nats.io/learn/jetstream/delivery-and-acknowledgment)与 MySQL [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)的边界。原 NATS 关单联调复跑通过。
+
+`sh labs/nats-mysql-shipment-outbox/verify.sh` 在真实 JetStream 2.15.3 / MySQL 8.0.46 InnoDB TCP/TLS、nats-py 2.13.0、PyMySQL 1.1.2、CPython 3.12.16 和托管 Linux x86_64 实测。发货与 Outbox 一起提交，注入失败两者一起回滚；同一记录持锁时第二连接跳过，独立投递短事务以 READ COMMITTED 领取；确认之前退出，窗内 Broker 序号 1/1，窗外序号 2，旧代数无权确认。Inbox 写后故障回滚；真实重投及新序号都只入账 12 件一次；同 ID 99 件进冲突表，12 不变、待 ACK 为 0。没有外部发货操作、严格一次投递、CDC、生产集群或两数据库物理独立验证。
+
+Skill 六问、格式、链接、Shell 与 Git 差异检查通过；未操作用户客户端。独立临时实例与运行目录已清，专用包及检出在时间窗结束后清；没有镜像、全局清理或缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5c8acf6b03f5c36f5e1c772313fffd06f7f2bba8)。
