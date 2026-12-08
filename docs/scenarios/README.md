@@ -4,6 +4,7 @@
 
 | 场景标识 | 业务场景 | 关键词与常见说法 |
 | --- | --- | --- |
+| checkout-stock-reservation | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 最后一件库存；下单超卖；购物车并发结算；缺货回滚；同一结算请求；MySQL扣库存 |
 | coupon-scoped-threshold | [限品优惠券门槛](coupon-scoped-threshold.md) | 限品优惠券；指定商品券；整车满百；凑满减；按商品范围算门槛；SPU 优惠券；两行同价；改价复算 |
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额 |
 | commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时 |

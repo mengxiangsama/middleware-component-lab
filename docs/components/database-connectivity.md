@@ -212,6 +212,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[下单结算抢最后一件库存](../scenarios/checkout-stock-reservation.md)：库存不足就整单回滚，重复结算复用原单。见 [Java + MySQL 连接实测](../../labs/mysql-checkout-reservation/README.md)。
+
 [发货落库后发事件](../scenarios/shipment-outbox-event.md)：业务与 Outbox 同一事务，独立 Inbox 核对消费后果。见 [MySQL + JetStream 联调](../../labs/nats-mysql-shipment-outbox/README.md)。
 
 [未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)。
