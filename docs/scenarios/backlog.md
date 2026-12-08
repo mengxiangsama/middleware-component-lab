@@ -3,4 +3,5 @@
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 到期唤醒；扫描补遗漏；两条路径复用 PostgreSQL 条件关单 | 未联调。需测试丢触发、重复投递和真实调度窗口；现有 SQL 与本机执行器只分开验证。 |
+| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 消息进度与 PostgreSQL 业务写入联调 | 未联调；需验证库已提交但 ACK 丢失时重放、外部幂等和跨服务异常。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、多个 SKU 归还 | 未验证；不能直接搬用同库单 SKU 例程。 |
