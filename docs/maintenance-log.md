@@ -3425,3 +3425,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - Debian 13 x86_64 / CPython 3.12.16 / PostgreSQL 17.8（Zonky 17.8.0 Linux JAR 摘要 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）/ psycopg 3.3.2，`sh labs/postgres-commission-settlement/verify.sh` 默认入口真实实例通过。两笔 199 分各截取 1 分，支付不同投递 ID 的重放不多入账；第一条腿之后异常，独立连接仍读待结算/可提现 2/0、操作与明细零。重试与同键并发获得 0/2、一次结算两腿；异额重投拒绝。不同结算号抢同余额时晚到不足整笔回滚；两组竞争都由第三连接确认真实阻塞。月报只合计 EARN 得 2，不是先汇总重算的 3。
 - `python3 -B labs/python-decimal-referral-credit/verify.py -v` 三项独立算术检查通过；只复用算术证据。未连 MySQL、真实支付、提现、Broker、费率阶梯或退款流程，不代表退款政策。
 - Skill 格式、双向链接和六问演练通过（三条新命中、两个回归、一个缺口），未安装用户客户端。默认入口的临时实例、驱动、解包和 JAR 由脚本清理，隔离复测件和检出留到精确读回后定向清理；不动共享缓存或容器。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5e698dd1b140d92923a3a9fdf6399de958316da8)
+
+## 2026-12-08 15:00 整点：MySQL 8.0 / InnoDB 佣金结算
+
+- 选题：给现有佣金结算场景补真实 MySQL 方案；PostgreSQL 路径保留独立证据，不当作 MySQL。两种锁法和重复键处理分开说明。
+- Debian 13 x86_64 / CPython 3.12.16 / 官方 MySQL Community 8.0.46 / PyMySQL 1.1.2。默认 `sh labs/mysql-commission-settlement/verify.sh` 下载校验固定发行包，TLS 回环及隔离临时实例；按原版服务端配置 `--socket=` 不开 Unix listener、关闭 X Plugin，无 Docker、无生产连接。独立读取确认表引擎 InnoDB、会话 REPEATABLE READ；真实等待用 performance_schema.data_lock_waits 验证。
+- 两笔 ¥1.99 按示例费率计提 2 分；余额 2/0，第一腿之后失败时两张表零结算记录。重试同键并发只完成一次、0/2、两条腿；不同键同时争同一余额时第二笔不足且回滚；同键异额不修改、月报 2 分不是 3 分。未验证退款、真实支付、真实提现、复制、事务超时或死锁注入。
+- 仓库 Skill 格式、六问（3 新／细化、2 回归、1 缺口）及场景/组件链接通过，未在用户客户端安装或调用。默认入口临时 DB、发行解包与驱动随运行精准清理；独立复验 checkout 与本轮隔离下载包留到远端读回后清理，无 JAR、镜像或共享缓存改动。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4b4bd1e6c4e589959fd2ff2390538ac8bc6fd51)
