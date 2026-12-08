@@ -192,6 +192,10 @@ HTTPX 的读取超时不会限制多个正常小分片的累计耗时。运行 [
 
 连接池用尽时，查询可能还没到上游，已有响应也可能只读到头而没有读完正文。[aiohttp 运单查询追踪](../../labs/aiohttp-shipment-queue-telemetry/README.md)对照实际连接占用和源站调用。
 
+## HTTPX 环境代理
+
+[仓库服务合成回环路由](../../labs/httpx-warehouse-proxy-environment/README.md)实测相同状态码下，继承代理与直达源站的业务数据不同。
+
 ## FastAPI 与 HTTPX
 
 [FastAPI 公开响应边界](../../labs/fastapi-carrier-response-boundary/README.md)实测普通返回经模型过滤、直接响应不经过以及手动验证路径。

@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 运单查询都是 200，怎样确认请求到的是实际仓库服务 | [HTTPX 环境代理路由](labs/httpx-warehouse-proxy-environment/README.md)，核对源端计数、请求路径和件数。 |
 | 发货已经完成，为什么缓慢的异步日志端少了一条 | [Python 日志队列过载](labs/python-logging-bounded-shipment-queue/README.md)，区分业务状态、日志与丢弃计数。 |
 | 只想升级已验证的补丁线，怎样避免误选旧版或候选版规则包 | [Python packaging 版本范围](labs/packaging-warehouse-patch-selection/README.md)，核对版本比较与无可选时保留。 |
 | 缓存线程安全，为什么同仓两个冷查询仍访问两次报价源 | [Python lru_cache 冷加载](labs/functools-warehouse-quote-cold-load/README.md)，对照锁、调用次数和仓区。 |
