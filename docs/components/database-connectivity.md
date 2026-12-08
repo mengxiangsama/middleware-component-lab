@@ -92,6 +92,10 @@ ShardingSphere-JDBC 把逻辑表 SQL 路由到数据节点，并合并返回结�
 
 需要从 Reactor 链访问关系库时，可用 `DatabaseClient` 绑定并执行 SQL，使用同一 `ConnectionFactory` 创建 `R2dbcTransactionManager`。运行 [Spring R2DBC + H2 库存事务](../../labs/spring-r2dbc-stock-transaction/README.md)，核对库存条件扣减、订单保存，以及在事务内外处理业务异常有什么区别。[Spring R2DBC 数据访问](https://docs.spring.io/spring-framework/reference/data-access/r2dbc.html)
 
+## PostgreSQL 默认作用域唯一
+
+[承运商全局配额](../../labs/postgres-carrier-default-quota/README.md)对照可空作用域的普通 UNIQUE、NULLS NOT DISTINCT 和 UPSERT 真正读回的结果。
+
 ## H2
 
 测试连接先初始化再重连时，运行 [H2 夹具生命周期](../../labs/h2-shipment-fixture-lifetime/README.md)核对命名内存库、最后连接关闭及显式清理。
