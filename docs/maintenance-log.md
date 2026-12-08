@@ -3314,3 +3314,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有 pip 摘要和 uv 锁分别解决制品完整性和依赖复现，本例帮助业务更新器限制候选版本范围。
 - Debian 13 x86_64 / CPython3.12.16 / packaging26.4，`python3 -B labs/packaging-warehouse-patch-selection/verify.py`；预装与独立 pip 目录均实跑。词法错选1.4.9；PEP 440 限1.4.2补丁线的稳定上游版本选1.4.10，另隔离坏版本；同批只有 RC、本地补丁或1.5.0时保留正在用的1.4.9；宽 `~=1.4` 会放行1.5.0。未安装任何例程规则包、未验证 pip 完整解析或真实制品库。
 - 单轮隔离的 packaging 下载和依赖目录，最终检出复跑后删。无 JAR、容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4038f03ec0739e31cba099744b3b0fd32fde709)
+
+## 2026-12-08：Python 日志队列满时独立计数丢弃
+
+- 选题：现有单写端轮转演示能完整回放足够容量的日志；本轮测有界缓冲满时默认处理器的真实行为及可观测性。
+- Debian 13 x86_64 / CPython3.12.16，`python3 -B labs/python-logging-bounded-shipment-queue/verify.py` 连跑三次。两条合成业务运单均完成，真实 QueueListener 在非阻塞默认和计数处理器中都只收到 000042；加独立计数后报告精确 1。只验证单进程真实队列与监听，不是磁盘审计、跨进程或崩溃测试。
+- 监听线程正常退出；无临时文件、JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f5b0ce34830dfbd1b444f8fbf498b55e25c6f98e)
