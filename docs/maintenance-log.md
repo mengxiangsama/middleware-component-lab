@@ -3471,3 +3471,11 @@ Skill 格式、六个问法和相对链接通过（含一条缺口）；未安�
 `sh labs/nats-mysql-shipment-outbox/verify.sh` 在真实 JetStream 2.15.3 / MySQL 8.0.46 InnoDB TCP/TLS、nats-py 2.13.0、PyMySQL 1.1.2、CPython 3.12.16 和托管 Linux x86_64 实测。发货与 Outbox 一起提交，注入失败两者一起回滚；同一记录持锁时第二连接跳过，独立投递短事务以 READ COMMITTED 领取；确认之前退出，窗内 Broker 序号 1/1，窗外序号 2，旧代数无权确认。Inbox 写后故障回滚；真实重投及新序号都只入账 12 件一次；同 ID 99 件进冲突表，12 不变、待 ACK 为 0。没有外部发货操作、严格一次投递、CDC、生产集群或两数据库物理独立验证。
 
 Skill 六问、格式、链接、Shell 与 Git 差异检查通过；未操作用户客户端。独立临时实例与运行目录已清，专用包及检出在时间窗结束后清；没有镜像、全局清理或缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5c8acf6b03f5c36f5e1c772313fffd06f7f2bba8)。
+
+## 2026-12-08 临时验证 · Java + MySQL 结算不超卖
+
+商城两人可能预览同一最后一件，现有库讲了缓存或 Cassandra，未给出用户主用 MySQL 的下单事务示例。同步现有业务方案索引，参考 [UPDATE 官方语义](https://dev.mysql.com/doc/refman/8.0/en/update.html)、[InnoDB 死锁处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)和 [Connector/J](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-jdbc-url-format.html)。新增 [结算场景](scenarios/checkout-stock-reservation.md)，关联 [可运行示例](../labs/mysql-checkout-reservation/README.md)，另链到单独验证的到期归还，不声称两个实验已联调。
+
+`sh labs/mysql-checkout-reservation/verify.sh` 使用本轮已下载并对照 SHA 校验的 MySQL 8.0.46 与 Connector/J 8.4.0 资产实测（自动下载路径一度连接超时）；OpenJDK 21.0.13.1、InnoDB REPEATABLE READ、真实 TCP/TLS。两个买家预览都读 1、库存真实争锁仅成一单；同买家同键另一连接真实等待唯一索引，重放拿原号只扣 1，同键异额拒绝；第二 SKU 缺货使整个订单和第一 SKU 回滚，补货后同键可重试；下架商品不扣，重复 SKU 行合并为 2 件预留。最终 4 笔订单、5 条预留。没有生产、支付、Spring 容器、跨库、1213/1205 重试和负载实测。
+
+6 个 Skill 问法（含库内缺口）、格式、相对链接、Shell 语法和差异检查通过，未安装/调用用户客户端。临时实例、信任库与程序中间产物已清，轮内 JAR 和检出随时间窗结束清理；无共享缓存或镜像变化。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d689266cc0bd36da610fd852bd36d0c0ea755a44)。
