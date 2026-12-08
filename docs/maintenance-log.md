@@ -3603,3 +3603,13 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / MySQL 8.0.46 ROW/FULL / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2），`sh labs/canal-rocketmq-shipment-replay/verify.sh --source-unflushed` 预取跑两次、完整冷下载跑一次。冷跑源到 2651，下游已提交 4 行 19 件，文件仍在 binlog.000001:2313；这时才 SIGKILL 独立 Canal JVM，确认停后文件不变。停机时提交 6，目标仍 19；原配置重启且出现新复制连接，后续提交 8 作核对点。夹具中的 7 件事件前后源位置同为 binlog.000001:2562，RocketMQ 队列 0 位置 1、3，两次重试计数均为 0；是两条新的队列记录中的同一业务事件，不是消费失败重投。同 ID 第二份不新增；最终实收 6 行 33 件、全部对上、回滚 99 缺席。测试把文件刷新周期放到 30 秒扩大窗口，不是部署建议，也未验证 Canal 内部 ACK 丢失、文件损坏、掉电、轮转、Broker 重启或云 ONS。
 
 `--source-restart`、`--source`、默认模式回归仍为 26、12、7 件。Skill 10 场景、22 标注问法、格式及 Git 差异检查通过，没有调用认证客户端。脚本结束并核对本轮进程退出，临时目录、数据库、解包均已清理，另移除预取的 166 个 JAR 和相关归档；无 Docker，不触碰共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48c0d476cd5ea29bae62a86d7fdbd1682cef7826)。
+
+## 2026-12-09 07:00 · 订单关单入口统一证据口径，CI 检查场景目录
+
+首页展开索引曾把已经联调的延时消息方案写成未验证。统一成：没有 MQ 时先用 MySQL 扫描 + 条件关单；已经有 RocketMQ 或 JetStream 时参考各自与 MySQL 的唤醒 + 补扫案例。保留原两个 Broker 实测日期，未把它们写成云 ONS 或真实支付实测。接续 [未付款订单到期关单](scenarios/order-unpaid-timeout.md)和 [MySQL 实验](../labs/mysql-order-timeout/README.md)。
+
+托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB REPEATABLE READ 与 TLS，复跑 `sh labs/mysql-order-timeout/verify.sh`：付款先赢时库存 7/11 不变、关单先赢只恢复到 10/15 一次；并发实际等待，首个 SKU 后触发失败仍 PENDING、7/11，补扫再到 CLOSED、10/15；不启动 Broker、真实支付或调度器。
+
+根据 [GitHub Actions Python 测试指南](https://docs.github.com/en/actions/tutorials/build-and-test-code/python)，CI 新增独立 Python 3.12 只读作业。用原样命令 `python3 -B skills/middleware-solutions/scripts/check-catalog.py` 跑 10 场景 / 22 个标注问法；新增首页本地链接检查。独立副本将首页链接写错、移走 RocketMQ 实验的场景链接、给无匹配问法加错误关键词，三个都以状态 1 失败且命中预期报错；恢复后通过。actionlint 1.7.12 和 Skill 格式均通过。以上不是 GitHub 托管运行结果，也不校验外链、锚点、文案语义或模型生成回答。
+
+本轮 MySQL 退出，独立下载、数据库、检查副本与 actionlint 均清除；无新增 JAR 或镜像，共享缓存未动。[改动提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16ecfa834af754a9073dbb9e5994e80a968fbf65)。
