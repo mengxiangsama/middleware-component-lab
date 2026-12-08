@@ -1,0 +1,29 @@
+# 发货落库后发布事件，避免事件与数据库件数不一致
+
+## 解决什么业务问题？
+
+发货服务保存了 3 包，每包 4 件。旧数据库在插入后由触发器算出 12 件，但写接口拿到的返回值还是初始的 0。若直接发送读到的值，看板会收到 0 件；若业务与事件分开提交，失败还可能只留下一边。期望是已提交明细和待发事件数量一致，未提交的待发记录不能被投递端读到。
+
+## 建议怎么使用？
+
+先保证**业务行和待发事件（Outbox）在同一数据库事务内写入**。如果旧表依赖 AFTER 触发器，只用 RETURNING 的稳定主键定位该行；在同一个连接重读最终件数，按读回值写待发事件，再提交。投递端只读已提交记录。每条事件设计稳定 ID，消费端按该 ID 幂等。数据库里有一条待发记录不等于消息已经送达。
+
+| 方案 | 适用条件与取舍 | 已验证与未验证 |
+| --- | --- | --- |
+| SQLite + Outbox，写后按主键重读 | 本地或边缘应用使用 SQLite，旧逻辑由 AFTER 触发器改业务字段 | [SQLite 实测](../../labs/sqlite-returning-trigger-outbox/README.md)，核对旧读值 0、正确事件件数 12、提交前不可见；不发送消息 |
+| PostgreSQL Outbox + Debezium | 已具备 PostgreSQL 逻辑复制，需要将已提交 Outbox 转成带事件 ID 的变更记录 | [仓库历史实测](../../labs/debezium-postgres-outbox/README.md)：PostgreSQL 17.12、Debezium 3.2.7.Final，2026-11-27验证提交/回滚与进程内 SourceRecord；本轮未复跑，未验证 Kafka 或下游 |
+| RocketMQ 事务消息 | 已采用 RocketMQ 且希望 Broker 对本地事务状态回查；依赖可靠事务回查记录，仍需消费幂等 | [官方事务消息说明](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage/)；本场景未联调，不等同于 SQLite 或 Debezium 方案 |
+
+## 接入位置与失败处理
+
+1. **写入端**：数据库事务里写发货行，消费并关闭 RETURNING 结果，再用主键查最终业务字段，最后写 Outbox。若写任一项失败，不提交整个事务；不要在提交前直接发事件来补偿。
+2. **投递端**：读取已提交 Outbox 或使用经过独立验证的 CDC。发送成功但更新“已发送”状态失败时，要允许重试并接受重复传输，消费端需去重；消息送达和业务消费完成应分别跟踪。
+3. **核对**：检查数据库明细里的实际件数与事件字段，而不是只比较行数。真实生产还需要验证回滚、重复投递、顺序、源数据追踪和幂等恢复。
+
+```sh
+python3 -B labs/sqlite-returning-trigger-outbox/verify.py
+```
+
+**2026-12-08 云端独立复跑**（Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.53.1）：运单 000031 的 RETURNING 是 0，实际件数12，直接写事件错误为0；运单 000032 用稳定主键重读后，事件与业务行都为12；提交前另一连接不可见。没有连接真实 Broker，也没有验证外部消费、丢消息重试和恰好一次。见 [待办](backlog.md) 与 [维护记录](../maintenance-log.md)。
+
+[SQLite RETURNING 限制](https://sqlite.org/lang_returning.html#limitations_and_caveats) · [Debezium Outbox Router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)

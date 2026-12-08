@@ -172,6 +172,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Debezium
 
+[发货落库后发布事件](../scenarios/shipment-outbox-event.md)比较本地 Outbox、CDC 及事务消息，分别说明被验证的提交和交付边界。
+
 - 适合将数据库行级变更分发给多个下游。以 MySQL 连接器经 Kafka Connect 写 Kafka 为例，初始快照建立基线，随后从对应 binlog 位点读取增量。保留 Connect 位点、MySQL 连接器的 schema history 和源日志，分开规划 Kafka 主题的保留期。部署与维护范围还包括连接器权限和消费者的 schema 兼容。 [Debezium MySQL 连接器](https://debezium.io/documentation/reference/stable/connectors/mysql.html)
 - **常用用法**。通过 Kafka Connect 注册 MySQL 连接器，选择监听表、主题前缀和快照模式。向测试表写入数据，读取主题中的键及 `before`、`after`、`op`、`source` 字段。核对快照记录、创建、更新、删除和后续适用的 tombstone。 [Debezium MySQL 连接器](https://debezium.io/documentation/reference/stable/connectors/mysql.html)
 - 恢复时已发出但未记入位点的记录可能重复。以消息键和可追踪位点核对重发记录。表主题的消息分区会影响观察到的顺序，跨分区的汇总顺序应以产品实际写入和消费行为为准。 [Debezium 故障恢复](https://debezium.io/documentation/reference/stable/connectors/mysql.html#mysql-when-things-go-wrong)

@@ -6,6 +6,7 @@
 | --- | --- |
 | [未付款订单到期关单](scenarios/order-unpaid-timeout.md) | 核对到期边界、付款竞争及库存只归还一次 |
 | [发货任务超时重领](scenarios/shipment-task-lease-recovery.md) | 核对跳锁、到期接管和旧代回执被拒 |
+| [发货落库后发布事件](scenarios/shipment-outbox-event.md) | 核对已提交明细与待发事件件数 |
 | [订单落库后发消息](#消息投递与事务) | 按订单 ID 核对本地事务、回查结果和消费日志 |
 | [订单库和库存库一起提交或回滚](../labs/seata-at-jdbc/README.md) | 核对全局事务 ID、两个库的回滚日志和最终业务状态 |
 | [同一服务内订单支付后发积分](../labs/spring-modulith/README.md) | 核对已支付订单、失败投递重投和积分流水 |
