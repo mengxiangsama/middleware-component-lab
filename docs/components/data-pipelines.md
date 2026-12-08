@@ -110,6 +110,10 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 发货事件流可以用 Bloblang 映射出下游字段，通过 `catch` 保留坏消息的原文和错误原因，再用 `switch` 将两类结果写到不同输出。运行 [Redpanda Connect 发货事件](../../labs/redpanda-connect-shipment-quarantine/README.md)，检查消息经过实跑管道后写入的两个文件。 [Redpanda Connect catch](https://docs.redpanda.com/connect/components/processors/catch/)
 
+## Python JSON Patch
+
+[仓区配置候选副本](../../labs/jsonpatch-warehouse-atomic-candidate/README.md)对照就地补丁报错后半修改与候选整体通过才生效。
+
 ## Jayway JsonPath
 
 [发货运费按行核对](../../labs/jsonpath-shipment-fee-alignment/README.md)实测通配结果跳过缺字段，可按完整行保留运单号和缺失状态。

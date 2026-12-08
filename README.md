@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 配置补丁报错，为什么正在服务的额度还是改了 | [Python JSON Patch 候选副本](labs/jsonpatch-warehouse-atomic-candidate/README.md)，核对失败、版本与真实路由值。 |
 | Redis 消息已接管，怎样避免被旧消费者迟到确认 | [Redis Streams 归属确认](labs/redis-stream-owner-ack-guard/README.md)，核对待确认归属和实际投递次数。 |
 | 优惠券金额判断那一行已覆盖，为什么还没测过拒绝 | [JaCoCo 关键分支覆盖](labs/jacoco-coupon-branch-coverage/README.md)，对照临界金额与真实 XML。 |
 | 每条发货 SQL 都没超时，为什么整个批次还是超过预算 | [PostgreSQL 整笔事务超时](labs/postgres-shipment-transaction-budget/README.md)，核对连接和提交状态。 |
