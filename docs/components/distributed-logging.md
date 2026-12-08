@@ -28,6 +28,10 @@ Go 报价服务面对反复超时时，可给 JSON 输出 Core 加上 `NewSample
 
 系统负责外部归档时，应用需要在改名后重新打开当前文件。运行 [logrotate + Python 发货日志](../../labs/logrotate-shipment-file-reopen/README.md)，对照普通描述符、感知重开以及复制后截断。和上节应用自己轮转不同，不要让两套机制轮转同一文件。
 
+## SLF4J MDC 嵌套恢复
+
+[同线程发货日志](../../labs/logback-shipment-mdc-nested-scope/README.md)实测 putCloseable 关闭只删键，以及显式恢复后不会误删外层编号。
+
 ## Micrometer Context Propagation
 
 异步任务的日志可以用 MDC 带发货请求号。通过 `Slf4jThreadLocalAccessor` 选定字段，再用 `ContextExecutorService` 在提交时捕获字段并在执行时临时恢复。运行 [Micrometer + Logback 线程池日志](../../labs/micrometer-mdc-executor/README.md)，核对两个请求号、失败日志和后续任务的真实 MDC。[Micrometer 上下文传播](https://docs.micrometer.io/context-propagation/reference/purpose.html)
