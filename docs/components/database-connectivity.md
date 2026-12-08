@@ -104,6 +104,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[SQLite 增量 BLOB 缓存提交](../../labs/sqlite-shipment-blob-staging/README.md)用 zeroblob 和 blobopen 分块接收，仅在长度和摘要校验后换版。
+
 ### 避免驱动提交半个发货批次
 
 [Python sqlite3 导入事务](../../labs/sqlite-python-shipment-script-transaction/README.md)用真实临时数据库对照旧式连接中 executescript 的预提交、参数化写入的回滚和修正重试。

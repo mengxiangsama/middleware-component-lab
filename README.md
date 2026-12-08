@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 分段接收的发货清单缺尾时，怎样保留上一版正确内容 | [SQLite 增量 BLOB 事务](labs/sqlite-shipment-blob-staging/README.md)，核对字节数、摘要和独立读取。 |
 | 接口文档只列公开字段，为什么响应正文还有内部标签 | [FastAPI 响应模型边界](labs/fastapi-carrier-response-boundary/README.md)，对照默认序列化和手写 JSONResponse。 |
 | 仓区漏填必选配额，怎样防止拣货偷偷用全局高限额 | [Python configparser 必填层](labs/configparser-picker-required-layer/README.md)，验证缺文件、缺字段与回退。 |
 | 改了嵌套路由时限却没保存，怎样核对 ORM 真写入 | [SQLAlchemy JSON 变更跟踪](labs/sqlalchemy-carrier-nested-config/README.md)，用新会话重读。 |
