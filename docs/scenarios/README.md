@@ -21,4 +21,4 @@
 
 没有匹配时说明库内缺口，不用名字相似的方案代替。候选见 [待办](backlog.md)。
 
-要复核场景、索引和示例的链接，可在仓库根运行 `python3 skills/middleware-solutions/scripts/check-catalog.py`。它校验[问法夹具](../../skills/middleware-solutions/references/catalog-cases.json)里标注的路径，不评测客户端生成回答。
+在仓库根运行 `python3 -B skills/middleware-solutions/scripts/check-catalog.py`，检查首页、索引和场景页里的本地文件链接，以及[问法夹具](../../skills/middleware-solutions/references/catalog-cases.json)是否指向对应例程。它不校验锚点、外部网站或页面里的实测表述，也不评测客户端生成回答。

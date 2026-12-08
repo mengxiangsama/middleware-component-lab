@@ -130,7 +130,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 支付宝返回 TRADE_CLOSED，能按未付款关单吗 | [先区分超时和全退](docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，仅有状态则待核查。 |
 | 佣金结算通知重放，如何不漏流水也不多转余额 | [佣金结算的双流水](docs/scenarios/commission-settlement-replay.md)，MySQL 8.0 / InnoDB 与 PostgreSQL 分别实测，按流水方向记账。 |
 | 支付回调发了两次，怎样不重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md)，核对金额、两层幂等和回滚。 |
-| 下单超过 30 分钟没付款，怎样关单而不重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)，比较扫描、本机定时及未验证的延时消息候选。 |
+| 下单超过 30 分钟没付款，怎样关单而不重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)，没有 MQ 时先用定时扫描与 MySQL 条件关单；已有 RocketMQ 或 JetStream 时，可参考已联调的消息唤醒加 MySQL 补扫方案。云 ONS 和真实支付未验证。 |
 | 快递下单超时，能不能换单号重试 | [承运商结果未知先查原单](docs/scenarios/carrier-create-unknown.md)，区分运单已创建和已交运。 |
 | 发货任务被接管后，怎样挡住旧 Worker 的迟到回执 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md)，对照数据库代数与消息确认。 |
 | 事件已经发布但没标记已发，怎样重试而不重复计件 | [MySQL 发货 Outbox + JetStream](docs/scenarios/shipment-outbox-event.md)，实测重复消息但业务只计一次。 |

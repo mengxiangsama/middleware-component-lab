@@ -48,7 +48,8 @@ def read_catalog():
 
 
 def check_files(rows):
-    for file in [INDEX, SCENARIOS/"backlog.md", SKILL/"references/routing.md", *(row[0] for row in rows.values())]:
+    files = [ROOT/"README.md", INDEX, SCENARIOS/"backlog.md", SKILL/"references/routing.md"]
+    for file in [*files, *(row[0] for row in rows.values())]:
         content = file.read_text(encoding="utf-8")
         for link in LINK.findall(content):
             if not link.startswith("#"):
