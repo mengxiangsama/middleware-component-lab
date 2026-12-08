@@ -56,6 +56,8 @@ Jakarta Messaging（JMS）是 Java 消息客户端规范。应用由 Broker 提�
 
 ## Apache RocketMQ
 
+[订单到期延时检查、MySQL 扫描补漏](../scenarios/order-unpaid-timeout.md)：RocketMQ 5.3.4 DELAY Topic 只做唤醒，MySQL 决定是否关单。[真实联调](../../labs/rocketmq-mysql-order-timeout/README.md)核对重复投递、503 回滚后重试与完全缺失消息。
+
 本仓库的 NameServer 和 Broker 使用 [Compose 镜像 `apache/rocketmq:5.5.0`](../../compose.yaml)，Java 客户端使用 [`org.apache.rocketmq:rocketmq-client:5.5.1`](../../pom.xml)，通过 Remoting 连接 NameServer 和 Broker。以下清单以这组版本为准。 [5.5.0 与 5.5.1 发布记录](https://github.com/apache/rocketmq/releases)
 
 | 功能 | 教程状态 | 用法与官方资料 |

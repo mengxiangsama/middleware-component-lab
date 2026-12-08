@@ -7,7 +7,7 @@
 | [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL 8.0 / InnoDB 与 PostgreSQL 各自验证单库合成计提及结算，Python 算术单独运行。 |
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道验签、查单与查退款、重复扣款对账和跨系统投递 | 已用合成证据验证 SQLite 对账分类与重放；未验证真实渠道资金结论、退款/履约执行、Redis 或跨库联合。 |
-| [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 到期唤醒；扫描补遗漏；两条路径共用条件关单 | RocketMQ 未联调；已有 JetStream + MySQL 同场景实测，不能套用 Broker 结论。 |
+| [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 消息进度与 PostgreSQL 业务写入联调 | 未联调；需验证库已提交但 ACK 丢失时重放、外部幂等和跨服务异常；承运商部分见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；真实顺丰、平台写回和重复回写未验证。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压与退避、集群故障、多次分批发运、外部副作用和 CDC 到消费端 | MySQL + JetStream 已验证注入退出、重发与消费去重；其它未验证。 |
