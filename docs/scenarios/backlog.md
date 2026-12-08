@@ -9,7 +9,7 @@
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道验签、查单与查退款、重复扣款对账和跨系统投递 | 已用合成证据验证 SQLite 对账分类与重放；未验证真实渠道资金结论、退款/履约执行、Redis 或跨库联合。 |
 | [一笔付款多次部分退款](partial-refund-budget.md) | 权威退款结果映射、可恢复的发送任务、与商品行分摊联调 | 已在 MySQL 实测原付款预算和合成终态；未连接渠道。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
-| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 消息进度与 PostgreSQL 业务写入联调 | 未联调；需验证库已提交但 ACK 丢失时重放、外部幂等和跨服务异常；承运商部分见下行。 |
+| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg、迟到回执与已提交未 ACK 的重投；承运商外部操作见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；真实顺丰、平台写回和重复回写未验证。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压与退避、集群故障、多次分批发运、外部副作用和 CDC 到消费端 | MySQL + JetStream 已验证注入退出、重发与消费去重；其它未验证。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、不同订单同时关闭的负载及锁重试 | 已验同库多 SKU 及只归还本订单的预留；外部渠道和跨库不能套用同库结论。 |

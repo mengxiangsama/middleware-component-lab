@@ -12,7 +12,7 @@
 | partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失 |
-| shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管 |
+| shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期 |
 | shipment-outbox-event | [发货落库后发布事件](shipment-outbox-event.md) | 发货落库；待发事件件数；触发器与事件内容；发货Outbox；出库后发消息；MySQL发货事件；发了没标记；Outbox重投；同事件件数冲突 |
 
 [组件目录](../components/README.md) · [仓库 Skill](../../skills/middleware-solutions/SKILL.md) · [维护记录](../maintenance-log.md)

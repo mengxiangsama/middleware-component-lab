@@ -262,7 +262,7 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ### 领取任务后拒绝旧代完成回执
 
-[PostgreSQL 发货租约](../../labs/postgres-shipment-lease-claim/README.md)使用多连接对照 SKIP LOCKED、事务回滚、到期重领与旧回执拒绝。
+[PostgreSQL 发货租约](../../labs/postgres-shipment-lease-claim/README.md)使用多连接对照 SKIP LOCKED、事务回滚、到期重领与旧回执拒绝；[与 Redis 联调](../../labs/redis-postgres-shipment-lease/README.md)区分已提交的业务回执和待确认的流消息。
 
 ### 按仓库时区计算发货 SLA
 

@@ -54,6 +54,12 @@
     "evidence": ["labs/nats-mysql-shipment-outbox/README.md"]
   },
   {
+    "question": "Redis 接管发货消息时库的租期还没到，或者数据库已经提交但旧 Worker 没有 ACK，要重做吗？",
+    "index_cues": ["发货落库未ACK", "接管早于数据库租期"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],
