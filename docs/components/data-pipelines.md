@@ -65,6 +65,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 [运行 PostgreSQL 订单表逻辑复制实验](../../labs/postgres-logical-replication/README.md)。两实例通过真实复制协议传输数据，测试读取订阅端的具体行，并核对暂停、恢复及撤掉订阅前后的复制槽。
 
+[MySQL 发货 Outbox 的 binlog 续读](../../labs/mysql-binlog-shipment-outbox/README.md)使用独立复制客户端和 SQLite；实测仅推进源提交后的位点，并与下游写入一起提交。它不是 Canal、Debezium 或实际消息渠道联调。
+
 ## Canal
 
 - **常用用法**。启用 MySQL binlog 并核查所选版本要求的日志格式、权限和保留期。创建订阅实例并限定库表。直连客户端执行 `subscribe`、`getWithoutAck`，读取变更类型和行数据，目标落地后 `ack`，处理失败时 `rollback`。对测试表做一次新增、修改和删除，核对三类事件。 [Canal Client API](https://github.com/alibaba/canal/wiki/ClientAPI)

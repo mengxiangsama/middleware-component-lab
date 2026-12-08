@@ -60,6 +60,12 @@
     "evidence": ["labs/redis-postgres-shipment-lease/README.md"]
   },
   {
+    "question": "MySQL 的发货 Outbox 从 binlog 读，读到一半断开，怎样避免少一个明细？",
+    "index_cues": ["binlog事务边界", "发货CDC断点"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/mysql-binlog-shipment-outbox/README.md"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],

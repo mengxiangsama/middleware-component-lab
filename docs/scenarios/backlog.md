@@ -11,5 +11,5 @@
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg、迟到回执与已提交未 ACK 的重投；承运商外部操作见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；真实顺丰、平台写回和重复回写未验证。 |
-| [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压与退避、集群故障、多次分批发运、外部副作用和 CDC 到消费端 | MySQL + JetStream 已验证注入退出、重发与消费去重；其它未验证。 |
+| [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压、外部副作用、CDC 初始全量与轮转及源切换 | MySQL + JetStream 已验重发；真实 MySQL 行日志及 SQLite 下游已验断点和回滚，未验 Broker CDC。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、不同订单同时关闭的负载及锁重试 | 已验同库多 SKU 及只归还本订单的预留；外部渠道和跨库不能套用同库结论。 |
