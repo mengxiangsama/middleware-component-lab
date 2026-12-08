@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+test "$#" -le 1
+mode=${1:-}
+case "$mode" in
+    ""|--source) ;;
+    *) echo 'usage: verify.sh [--source]' >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
 test "$(uname -s)" = Linux
@@ -43,4 +48,21 @@ while read -r hash artifact; do
     fi
     printf '%s  %s\n' "$hash" "$deps/$name" | sha256sum -c -
 done <"$lab/maven-artifacts.txt"
-python3 -B "$lab/run.py" "$mq" "$deps" "$tmp/work"
+if [ "$mode" = --source ]; then
+    here=$(CDPATH= cd -- "$lab/../mysql-commission-settlement" && pwd)
+    . "$here/mysql-env.sh"
+    if [ -n "${LAB_CANAL_DEPLOYER_ARCHIVE:-}" ]; then
+        archive=$LAB_CANAL_DEPLOYER_ARCHIVE
+    else
+        archive=$tmp/canal.deployer-1.1.8.tar.gz
+        curl -fLsS --connect-timeout 10 --max-time 105 \
+          https://github.com/alibaba/canal/releases/download/canal-1.1.8/canal.deployer-1.1.8.tar.gz -o "$archive"
+    fi
+    printf '%s  %s\n' 9322af29323eaca78e0085e245d8ef9697908feda01d9352532f9ca0c8b44cc7 "$archive" | sha256sum -c -
+    mkdir "$tmp/canal"
+    tar -xzf "$archive" -C "$tmp/canal"
+    PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/source_run.py" \
+        "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$mq" "$deps" "$tmp/canal" "$tmp/work"
+else
+    python3 -B "$lab/run.py" "$mq" "$deps" "$tmp/work"
+fi

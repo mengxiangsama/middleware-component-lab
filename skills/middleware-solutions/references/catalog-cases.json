@@ -84,6 +84,12 @@
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md", "labs/mysql-binlog-shipment-outbox/README.md"]
   },
   {
+    "question": "同一个 MySQL 事务插入两行发货 Outbox，另一个事务回滚，怎么核对真实 Canal 到 RocketMQ 没漏发或错发？",
+    "index_cues": ["Canal多行变更", "Canal回滚行不发送"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],

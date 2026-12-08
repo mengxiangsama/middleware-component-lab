@@ -54,7 +54,7 @@ def ready(proc, port):
 def interrupted(_signal, _frame):
     raise InterruptedError("Test stopped.")
 
-def run(mq, deps, root):
+def run(mq, deps, root, *, exercise=None):
     check_network()
     ns, bp, ha = ports()
     names = f"127.0.0.1:{ns}"
@@ -93,6 +93,9 @@ enableControllerMode=false
                 stack.callback(stop, proc)
                 ready(proc, port)
             time.sleep(11)  # single broker's initial route advertisement
+            if exercise is not None:
+                exercise(root, common, cp, env, names, bp)
+                return
             out = stack.enter_context((root/"client.log").open("w+"))
             logs["client"] = out
             subprocess.run(common+["-cp",f"{cp}:{deps}/*",str(HERE/"Replay.java"),names,str(bp),str(root/"sink.sqlite")],

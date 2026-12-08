@@ -28,3 +28,27 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh
 - **没有** 启动 Canal Server、真实 MySQL binlog、验证 Canal 源位点提交、RocketMQ 组位点持久化/重启、死信耗尽、云版 ONS 或外部发货。只能把结论用于该消费段的验证，不视为完整 CDC 联调；SQLite 正式事务并不证明 MySQL 下游兼容。
 
 参考 [Canal MQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart)、[1.1.8 序列化源码](https://github.com/alibaba/canal/blob/canal-1.1.8/connector/core/src/main/java/com/alibaba/otter/canal/connector/core/util/CanalMessageSerializerUtil.java)、[消息 Entry 与 RowData](https://github.com/alibaba/canal/wiki/Developer-Guide-en)、[RocketMQ 进度](https://rocketmq.apache.org/docs/featureBehavior/09consumerprogress/)及[消费重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
+
+<a id="real-source"></a>
+
+## 发货 Outbox 从真实 MySQL 到达 RocketMQ 后，怎么核对没有漏行？
+
+**2026-12-09 04:00 维护轮新增源端验证。** 上面的重投例程用夹具模拟发布端；下面从真正的 MySQL 事务读 binlog，用 Canal Server 发布，最后才通过 RocketMQ 消费，把结果记进同一个 SQLite 下游。
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source
+```
+
+除上面的隔离环境外，需要 tar、dpkg-deb、Python 3.12 和 pip。复用已有的隔离 MySQL 启动器与官方 Canal deployer 1.1.8 发行包；可用环境变量 `LAB_CANAL_DEPLOYER_ARCHIVE` 提供该未解包的发行包，脚本校验 SHA-256 后解压到本轮专用目录。不会改动已有 Canal 或生产数据。
+
+| 接入位置 | 本例配置及核对 |
+| --- | --- |
+| MySQL Outbox | InnoDB，`log_bin=ON`、`binlog_format=ROW`、`binlog_row_image=FULL`。从测试表建好后的实际文件/位置读增量；独立用户只读测试表并有复制所需权限。 |
+| Canal Server | `canal.serverMode=rocketMQ`，`canal.mq.flatMessage=false`；限制为 `lab.shipment_outbox`，指定本机 RocketMQ NameServer、单 Topic、队列 0。先确认 MySQL 有 Binlog Dump 连接，再写测试数据。 |
+| RocketMQ / 下游 | 新建消费组；按上面的逐行方式拆 `RowData`，稳定事件 ID 的 Inbox 与件数在同一事务。用后续一条 5 件的提交作为核对点，别仅用“暂时没收到 99”判断通过。 |
+
+**本轮证据：** Debian Linux x86_64 / OpenJDK 21.0.13.1 / MySQL 8.0.46 / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0、库 3.51.2。源库回滚的 99 件直到核对点均未进入下游；同一 INSERT 的 3 件与 4 件出现在一个真实 Entry 的两条 RowData，后一笔 5 件也入库。独立查询源库并从下游重新连库核对三个事件 ID，结果都是 3、4、5，共 12 件。同一文件单节点，只测增量起点后的 INSERT（不是历史全量导入）。
+
+复制用户、旧认证兼容参数只用于回环夹具；生产按实际版本另验认证、TLS、权限和保留期。没有测试轮转、重启后源位点恢复、发布成功但 Canal 未确认、消费组位点重启、GTID、云 ONS 或外部副作用。上面重投实验与本轮源链路是两个不同的验收，不合并声称完整链路故障恢复已验证。
+
+官方资料：[Canal RocketMQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart) · [MySQL 复制账号](https://dev.mysql.com/doc/refman/8.0/en/replication-howto-repuser.html) · [MySQL 提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
