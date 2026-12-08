@@ -3432,3 +3432,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - Debian 13 x86_64 / CPython 3.12.16 / 官方 MySQL Community 8.0.46 / PyMySQL 1.1.2。默认 `sh labs/mysql-commission-settlement/verify.sh` 下载校验固定发行包，TLS 回环及隔离临时实例；按原版服务端配置 `--socket=` 不开 Unix listener、关闭 X Plugin，无 Docker、无生产连接。独立读取确认表引擎 InnoDB、会话 REPEATABLE READ；真实等待用 performance_schema.data_lock_waits 验证。
 - 两笔 ¥1.99 按示例费率计提 2 分；余额 2/0，第一腿之后失败时两张表零结算记录。重试同键并发只完成一次、0/2、两条腿；不同键同时争同一余额时第二笔不足且回滚；同键异额不修改、月报 2 分不是 3 分。未验证退款、真实支付、真实提现、复制、事务超时或死锁注入。
 - 仓库 Skill 格式、六问（3 新／细化、2 回归、1 缺口）及场景/组件链接通过，未在用户客户端安装或调用。默认入口临时 DB、发行解包与驱动随运行精准清理；独立复验 checkout 与本轮隔离下载包留到远端读回后清理，无 JAR、镜像或共享缓存改动。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4b4bd1e6c4e589959fd2ff2390538ac8bc6fd51)
+
+## 2026-12-08 16:00 整点：Connector/J 判重不能只看受影响行数
+
+- 选题：在已实测的 MySQL 佣金结算方案里补 Java 应用的驱动边界，不重复新增场景。推荐普通 INSERT + 1062 锁定读比较原始业务金额，避免把 no-op upsert 的返回 1 误当作首次结算。
+- OpenJDK 21.0.13.1 / Connector/J 8.4.0（JAR SHA256 d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5）/ MySQL 8.0.46 InnoDB / Debian 13 x86_64；`sh labs/mysql-commission-settlement/verify.sh --jdbc` 实跑 TLS 回环。禁用预处理计数补偿：useAffectedRows=false 在客户端及服务端预处理均是首插/重放 1/1，true 均是 1/0。安全分支两种计数设置分别只入一次操作，两条流水、余额 0/2，同键改额拒绝。
+- 真 1205 负例里，先前未提交的操作标记仍可被本连接读到，旁观者不可见；显式回滚后无孤立标记或流水，同键重试后恰好两条流水。未验证 1213 死锁、连接池或外部支付提现。既有 PyMySQL 默认链路独立复跑通过。
+- Skill 格式、两条细化提问、三条原场景回归和一条库内缺口验证；未在用户客户端安装或运行。默认入口精确清理临时库、TrustStore、发行文件及 JAR，隔离复验下载及检出待远端读回后再删，不动共享缓存或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb4e6fbcb4dca6c834de8d48685cc427e2a0d1b7)
