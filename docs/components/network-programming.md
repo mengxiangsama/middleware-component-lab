@@ -194,6 +194,8 @@ HTTPX 的读取超时不会限制多个正常小分片的累计耗时。运行 [
 
 ## FastAPI 与 HTTPX
 
+[FastAPI 公开响应边界](../../labs/fastapi-carrier-response-boundary/README.md)实测普通返回经模型过滤、直接响应不经过以及手动验证路径。
+
 Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的 `httpx.AsyncClient`，重复请求共用连接池，应用退出时统一关闭客户端。运行 [FastAPI + HTTPX 仓库查询](../../labs/fastapi-httpx-lifespan/README.md)，核对回环上游的实际 TCP 复用、错误响应和应用关闭后连接状态。[FastAPI Lifespan](https://fastapi.tiangolo.com/advanced/events/) · [HTTPX Clients](https://www.python-httpx.org/advanced/clients/)
 
 ## Fastify

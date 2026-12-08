@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 接口文档只列公开字段，为什么响应正文还有内部标签 | [FastAPI 响应模型边界](labs/fastapi-carrier-response-boundary/README.md)，对照默认序列化和手写 JSONResponse。 |
 | 仓区漏填必选配额，怎样防止拣货偷偷用全局高限额 | [Python configparser 必填层](labs/configparser-picker-required-layer/README.md)，验证缺文件、缺字段与回退。 |
 | 改了嵌套路由时限却没保存，怎样核对 ORM 真写入 | [SQLAlchemy JSON 变更跟踪](labs/sqlalchemy-carrier-nested-config/README.md)，用新会话重读。 |
 | 运费通配查询少了一项，怎样避免错贴到另一张运单 | [Jayway JsonPath 对账行身份](labs/jsonpath-shipment-fee-alignment/README.md)，核对缺失、未知与零。 |
