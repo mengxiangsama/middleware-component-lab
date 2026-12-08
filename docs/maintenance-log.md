@@ -3344,3 +3344,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有测试门禁组件还没有本地对照关键方法行覆盖与结果分支，补货币边界中“已运行此行”的误读。
 - Debian 13 x86_64 / JDK21.0.13.1 / JaCoCo 0.8.14，`sh labs/jacoco-coupon-branch-coverage/verify.sh` 用官方 agent + CLI 独立 exec/XML；100.00 合格的单测试 LINE 1/1、BRANCH 1/2，再跑 99.99 不合格后 LINE 仍1/1、BRANCH 2/2。校验方法级 XML，不声称联合业务、其他分支或 Maven Surefire 已验证。
 - 本次 exec、class、XML 随脚本临时目录删除；agent/CLI 独立 JAR 留至最终检出复测后清除。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/82b10913c0e56637f06cdc218b0502bca620e139)
+
+## 2026-12-08：Redis Streams 接管后的迟到确认
+
+- 选题：已有 Redis Streams接管/进度/裁剪，本轮补接管后普通 XACK 不按客户端所有权校验的 PEL 风险。
+- Debian 13 x86_64 / CPython3.12.16 / Redis7.4.12（官方源码 SHA-256 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924，本轮 make -j4 MALLOC=libc OPTIMIZATION=-O1），`python3 -B labs/redis-stream-owner-ack-guard/verify.py ...redis-server ...redis-cli`。真实回环单实例：接管后旧普通 XACK 意外返回1，PEL/后继接管为空，XRANGE 有原记录；脚本检查 owner 与实际投递次数后旧 owner 和旧次数均0且保留 B/2，持久化合成结果后正确 ACK 1、重复0。仅 ACK 栅栏，不证明旧 Worker 数据库写入被拦或业务恰好一次。
+- 真实临时 Redis 进程、数据与日志已清；源码/编译仅留独立目录待最终重跑后删，无 Docker、镜像或共享缓存处理。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c61721a6b34369b443e6a305cac44f9ed688b080)
