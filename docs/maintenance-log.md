@@ -3553,3 +3553,11 @@ Skill 区分已有接管任务和首次发送 outbox，10 场景、14 个标注�
 `sh labs/mysql-binlog-shipment-outbox/verify.sh` 三次重复＋一次完整下载冷运行。托管 Linux x86_64 / CPython 3.12.16 / MySQL 8.0.46 InnoDB ROW/完整元数据 / mysql-replication 1.0.17 / PyMySQL 1.1.2 / SQLite 3.53.1。源端两条 3/9 件同一次提交，回滚的 99 不出现；只读到第一条时关闭真实复制连接，目标 0 行、原位点不变。SQLite 首条后注入异常也一起回滚。重连从同一提交边界恢复 12，再读下一笔到 17 件；冷运行源提交位点 3362、3916（只是示例输出），和目标一致；错误 UUID 及过期批次不能推进。没有验证轮转、源切换、历史快照、生产 Canal 或其他 Broker、网络故障转移和外部副作用。
 
 10 场景、16 个标注问法、Skill 格式通过；未进行模型客户端调用。清理本轮独立源数据库、目标 SQLite、下载和使用的发行包；无 Docker、无 JAR 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b92f74ea9e7f9d6e60a38ed371191aab28373754)。
+
+## 2026-12-09 01:00 · 支付宝 App 支付的签名串、支付有效期与库存关单分开
+
+此前库内有 MySQL 条件关单和支付宝关闭对账，但没验证 App 支付串如何带有效期，容易把查不到交易误判成可以安全归还最后一件库存。新增 [EasySDK 实验](../labs/alipay-easysdk-app-timeout/README.md)，补 [支付对账](scenarios/payment-notify-idempotency.md#alipay-app-orderstring) 与 [库存关单](scenarios/order-unpaid-timeout.md) 的衔接；不新建重复场景。对照 [EasySDK 官方接口示例](https://github.com/alipay/alipay-easysdk/blob/master/APIDoc.md#手机app支付) 和 [支付宝支付串说明](https://aipay.alipay.com/article/4334)。
+
+托管 Debian Linux x86_64，OpenJDK 21.0.13.1，Maven Central 正式发布的 EasySDK 2.2.3 / Kernel 1.0.12。独立 JAR 先试运行，再冷运行 `sh labs/alipay-easysdk-app-timeout/verify.sh`，9 项校验和通过。3 份签名独立验过；首单 `biz_content` 中商户单号 LAB-APP-001、`timeout_express=15m`、金额字符串 19.90 元，改为 16m 后原签名失效；新客户端不继承、复用实例仍带 15m；配置的回环网关收到 0 个连接。没有证实支付串签发时就建单、支付有效期起算、实际支付、回调、关闭、退款或 MySQL 联调。
+
+Skill 目录/格式和 Git 差异通过，10 场景、17 个标注问法；混合问法能定位两页及各自证据，不是客户端生成回答。起始仓库 JAR 为 0，脚本临时目录和独立下载的两批各 9 个 JAR 均清理，未生成留存的 class 或 JAR；云端无 Docker，未触碰共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4729f7ea70e83aeceb788c7eebad9dfb080c3a28)。
