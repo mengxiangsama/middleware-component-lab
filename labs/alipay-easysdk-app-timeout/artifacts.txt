@@ -1,0 +1,9 @@
+fe335329895f38df169ba64d1a104e06e4daad1fc1249c3590e2d0fcc3fa3423 com/alipay/sdk/alipay-easysdk/2.2.3/alipay-easysdk-2.2.3
+483bc1b9872bc46b374c4957bf31fdffd3ce2c1bbc7e853518fd95dc61cc9c20 com/alipay/sdk/easysdk-kernel/1.0.12/easysdk-kernel-1.0.12
+d0bde80a8bf03fac8b1cfe9265b385d6a6746ab522d41c57e7eddf78f6eec1cf com/aliyun/tea/1.1.13/tea-1.1.13
+30beb8b8527bd07c6e747e77f1a92122c2f29d57ce347461a4a55eb26e382da4 com/google/guava/guava/28.1-jre/guava-28.1-jre
+c8fb4839054d280b3033f800d1f5a97de2f028eb8ba2eb458ad287e536f3f25f com/google/code/gson/gson/2.8.6/gson-2.8.6
+18c4a0095d5c1da6b817592e767bb23d29dd2f560ad74df75ff3961dbde25b79 org/slf4j/slf4j-api/1.7.25/slf4j-api-1.7.25
+a4f463ce552b908a722fa198ef4892a226b3225e453f8df10d5c0a5bfe5db6b6 org/bouncycastle/bcprov-jdk15on/1.64/bcprov-jdk15on-1.64
+508234e024ef7e270ab1a6d5b356f5b98e786511239ca986d684fd1e2cf7bc82 com/squareup/okhttp3/okhttp/3.12.13/okhttp-3.12.13
+693fa319a7e8843300602b204023b7674f106ebcb577f2dd5807212b66118bd2 com/squareup/okio/okio/1.15.0/okio-1.15.0

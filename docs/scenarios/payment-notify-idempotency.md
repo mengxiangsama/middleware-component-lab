@@ -27,6 +27,14 @@ sh labs/postgres-payment-notify-idempotency/verify.sh
 
 **2026-12-08 自有云分别运行，不是联调**：JDK21.0.13.1 的金额例程规范19.90并拒异额和非法小数位；PostgreSQL17.8 / psycopg3.3.2 同 ID 重投只记一条履约、不同 ID 命中已付转待核查；强制回滚后重试才落一次待发记录，CLOSED 不被回调打开。未测试真实支付平台、退款、消息生产者或消费者。缺口见 [待办](backlog.md)。佣金计提与结算的去重是独立的账本边界，见 [佣金结算重放](commission-settlement-replay.md)。
 
+<a id="alipay-app-orderstring"></a>
+
+## 支付宝 App 支付：生成支付串后查单不存在怎么办？
+
+用 [EasySDK App Pay 离线例程](../../labs/alipay-easysdk-app-timeout/README.md) 把支付有效期写进签名串：EasySDK 2.2.3 支持 `Factory.Payment.App().optional("timeout_express", "15m").pay(...)`，每单取新客户端，支付金额参数单位为元。只生成 `orderString` 不代表交易已建，查单不存在也不能证明已签串被撤销。到期时先停止为该尝试发新串；对不存在、关闭应答未知或关单与支付竞争，按原商户订单号有界重查并对账。旧订单已释放预留时，合格的迟到回调走异常核查，不自动重开或履约。
+
+本地验证了签名参数，没有实测支付宝创建、关闭、扣款、退款或与 MySQL 联调。库存什么时候还、如何只还一次，见[订单到期关单](order-unpaid-timeout.md)。
+
 <a id="closed-reconciliation"></a>
 
 ## 支付宝返回 TRADE_CLOSED，怎样区分未付款与已付全退？

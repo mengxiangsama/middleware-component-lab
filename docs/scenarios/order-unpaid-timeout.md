@@ -22,6 +22,8 @@
 - 超时重跑：条件更新返回零行就不释放库存。若事务失败，关闭和释放一起回滚；重扫重新判断。
 - 真实支付：对权威支付渠道已扣款但回调迟到、支付状态查询失败、关单后收到成功回调，明确进入渠道对账、退款或人工补偿。只有本地 UPDATE 条件不能替代渠道状态；这几条生产路径本实验未验证。订单和库存跨库时也不能使用单库事务结论。
 
+支付宝 App 支付的签名串、渠道支付有效期和库存预留截止必须分开。[App Pay 查单不存在与迟到回调](payment-notify-idempotency.md#alipay-app-orderstring) 说明 EasySDK 怎么填有效期、为什么查询未找到不是关单依据，以及本地先释库时如何把晚到的收款交给补偿。单库脚本仅验证内部状态迁移，不代替权威渠道结果。
+
 支付宝 `TRADE_CLOSED` 同时可能表示未付超时或已付后全退；如果业务问题带这个状态，先看[支付状态对账](payment-notify-idempotency.md#closed-reconciliation)，不能用关闭状态本身触发本节关单或库存归还。
 
 已有 Java 下单服务时，先用[同库生命周期实验](../../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)串起结算和关单：两者共用订单 ID、库存及预留，不用另一套夹具替代真正的订单。实际同库代码见 [StockCheckout.java](../../labs/mysql-checkout-reservation/StockCheckout.java)。此路径验证重复关单、共享 SKU 的其它订单不受影响、以及关单后旧结算不重开，不是实际调度器或支付联调。

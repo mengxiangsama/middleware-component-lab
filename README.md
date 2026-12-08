@@ -52,7 +52,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | --- | --- |
 | 两人同时抢最后一件，怎样不超卖又不留半单 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |
 | 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) |
-| 支付回调重复、同一事件金额冲突，怎样避免重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |
+| 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |
 | 同一付款有多笔退款申请，怎样不退超实付 | [部分退款额度](docs/scenarios/partial-refund-budget.md) |
 | 佣金结算通知重放，怎样不漏流水也不多转余额 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |

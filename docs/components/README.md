@@ -2,6 +2,12 @@
 
 先按组件找用途、适用场景、最小接入步骤和官方资料。需要多组件配合时，打开对应的「搭配」条目，查看要解决的问题、组件分工、数据流、对接配置和结果验证。表中标为「可运行」的条目附本仓库实验，标为「联调实测」的组合已运行真实组件并核对输出。
 
+## 支付接入
+
+| 组件 | 常见用法 |
+| --- | --- |
+| [支付宝 EasySDK](https://github.com/alipay/alipay-easysdk) | App Pay 请求签名与每单有效期。**离线实测** · [支付串参数与签名](../../labs/alipay-easysdk-app-timeout/README.md) · [查单、关单及迟到回调边界](../scenarios/payment-notify-idempotency.md#alipay-app-orderstring)。 |
+
 ## 消息
 
 | 组件 | 常见用法 |

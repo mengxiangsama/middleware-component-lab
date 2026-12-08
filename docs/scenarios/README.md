@@ -8,7 +8,7 @@
 | coupon-scoped-threshold | [限品优惠券门槛](coupon-scoped-threshold.md) | 限品优惠券；指定商品券；整车满百；凑满减；按商品范围算门槛；SPU 优惠券；两行同价；改价复算；同券并发下单；核销后失败回滚 |
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额 |
 | commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时 |
-| payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账 |
+| payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在 |
 | partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失 |
@@ -17,7 +17,7 @@
 
 [组件目录](../components/README.md) · [仓库 Skill](../../skills/middleware-solutions/SKILL.md) · [维护记录](../maintenance-log.md)
 
-若问题同时命中已付后全退和未付款关单，从 [支付状态对账](payment-notify-idempotency.md#closed-reconciliation) 开始，再看 [条件关单](order-unpaid-timeout.md)；不能只按状态名匹配到关单。
+若问题同时命中已付后全退和未付款关单，从 [支付状态对账](payment-notify-idempotency.md#closed-reconciliation) 开始，再看 [条件关单](order-unpaid-timeout.md)；不能只按状态名匹配到关单。支付宝 App 生成支付串但查不到交易时，同时看[签名和对账边界](payment-notify-idempotency.md#alipay-app-orderstring)与本地库存关单。
 
 没有匹配时说明库内缺口，不用名字相似的方案代替。候选见 [待办](backlog.md)。
 

@@ -24,6 +24,12 @@
     "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md"]
   },
   {
+    "question": "Java + MySQL，支付宝 EasySDK 预留最后一件库存 15 分钟，刚生成 orderString 查单不存在，能直接关单还库存吗？回调晚到了怎么办？",
+    "index_cues": ["支付宝App支付串", "查单交易不存在", "MySQL订单关单"],
+    "scenarios": ["payment-notify-idempotency", "order-unpaid-timeout"],
+    "evidence": ["labs/alipay-easysdk-app-timeout/README.md", "labs/mysql-order-timeout/README.md"]
+  },
+  {
     "question": "同一笔支付的两条商品想同时退款，第一笔超时后剩余还能再退四十元吗？",
     "index_cues": ["部分退款并发", "退款总额超实付", "退款结果未知不释放"],
     "scenarios": ["partial-refund-budget"],
