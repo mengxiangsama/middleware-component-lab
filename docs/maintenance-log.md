@@ -3535,3 +3535,13 @@ Skill 问法走付款总额而非回调重投/未付款关单，10 场景、13 �
 `sh labs/redis-postgres-shipment-lease/verify.sh` 三次重复及完整下载构建冷运行。托管 Linux x86_64 / CPython 3.12.16 / Redis 7.4.12 / PostgreSQL 17.8 / psycopg 3.3.2，两个真实回环进程。Redis 提前接管时拿不到业务代数，也不 ACK；精确业务时间边界后代数 1→2，旧代写 0、旧 ACK 0。第一笔 12 件写入回滚后另一连接仍看不到回执，Redis 仍待确认；重试真实提交 12 后故意不 ACK，第 3 次投递只读回执并确认，重复或另一个消息 ID 都不重复写。无外部承运商、真实断电、持久化恢复、流裁剪或主从切换；测试时指定消息空闲为 0 与受控的业务时间，不是线上阈值。
 
 Skill 区分已有接管任务和首次发送 outbox，10 场景、14 个标注问法及 Skill 格式通过，未验证用户客户端调用。Redis/Pg 已退出，临时数据、Redis 编译产物和本轮 PostgreSQL JAR 均已清；无 Docker 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f5889acd57200957972ed85e6d52cb048319a4de)。
+
+## 2026-12-08 23:00 · Skill 能发现、能回答、答案有证据，分开验收
+
+场景知识已经可检索，但原 14 个问法夹具不调用客户端。本轮按用户的实际目标增加 [Skill 验收清单](../skills/middleware-solutions/references/smoke-checks.md) 和原生项目发现检查；明确“第三方商家平台 × 指定操作 × 授权范围”没有直接证据时，只给邻近方案，不编造接口，不把合成承运商或 Outbox 说成平台已验。对照 [OpenAI Skill 评估指南](https://developers.openai.com/blog/eval-skills)。
+
+托管 Linux x86_64 / Python 3.12.16 / Codex CLI 0.172.0-alpha.2。实际运行 `python3 -B skills/middleware-solutions/scripts/check-discovery.py`：原生 app-server `skills/list` 认出项目内链接；移掉链接后不出现；项目目录复制最新版也能识别；复制件过期时检查失败。测试不读取用户客户端、不开模型会话，发现检查用无账号临时状态。
+
+`python3 -B skills/middleware-solutions/scripts/check-catalog.py` 通过 10 个场景、15 个标注问法；新测试区分近邻场景与实际证据。把真实存在的通用承运商链接强加给平台缺口、把缺口关键词注册为当前场景或删掉已标注相邻场景，三个负例均被拒。Skill 文件格式及 Git 差异通过。按文档人工核对三个问法的来源链，不等价模型回答。
+
+**实际生成回答未验证。** 在此云电脑尝试只读、无会话落盘的 Codex CLI；其认证运行在 app-server 初始化阶段返回 `Read-only file system (os error 30)`，隔离日志和状态目录后仍失败；本机 stdio app-server 在认证配置下也没有完成初始化。未产生模型输出。不用真实商家账号、未改用户设置或使用用户机器。临时链接、测试副本和独立状态目录已清；未下载 JAR 或 Docker 镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2d81e7db3253ec079eb91222ae49c44900b9cd9e)。
