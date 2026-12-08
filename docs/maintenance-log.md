@@ -3396,3 +3396,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - **真实组件**：Debian 13 x86_64 / CPython3.12.16 / PostgreSQL17.8（Zonky 17.8.0 Linux SHA256 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）/ psycopg3.3.2；`sh labs/postgres-payment-notify-idempotency/verify.sh` 用本轮已校验临时二进制和驱动。第三观察连接确认两种并发回调等待行锁；同 ID 重投一条 outbox，另一 ID 命中已付转待核查；异额/换单及币种不符被拒；CLOSED 保持，提交前异常令订单、inbox/outbox 一起回滚，重试才落一次。JDK21.0.13.1 独立复跑 `java labs/jdk-decimal-callback-replay/Verify.java`，19.9/19.9000 同值，非法精度与冲突拒绝。**未联调**支付网关、退款、Broker、Redis 或外部履约。
 - **Skill 检查单列**：格式、双向入口、证据和六个查询演练通过；重复通知/改金额命中本场景，三条既有场景不回归，未知清关返回缺口。未验证用户客户端安装或调用。
 - 每次回环实例及数据随脚本清理；本轮隔离 JAR、解包与驱动留至干净检出复测再定向清理，不改变共享缓存、容器或本轮外资源。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc306c3c182d6f547f464441a56b649e21edc64e)
+
+## 2026-12-08 11:20 临时续段：仓区配额热更新
+
+- 选题：已有 INI 必填层和 YAML 重复键两套实验，按「坏配置上线后怎保留上一份额度」统一入口，说明适用条件、读取路径和冷启动限制，不复制旧例程。
+- Debian 13 x86_64 / CPython 3.12.16，`python3 -B labs/configparser-picker-required-layer/verify.py`：普通读取可从 12 误到 80，坏语法后解析器可留 40；严格方案五项无效修订均保留 12，修好后 18。PyYAML 6.0.3，`python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v` 四项通过：普通重复仓键得 50，严格拒绝并保留 2；另拒绝布尔配额、非字符串键以及别名/合并键。分别运行，不是格式之间联调；没有验证配置中心、挂载或真实发货。
+- Skill 格式通过；两条新命中、两条历史回归、一条缺口通过，检查仓库入口和页面相对链接。未在用户客户端安装或调用。
+- 两个试验使用独立临时文件，均已删除；无新 JAR、容器、镜像或 Maven 修改。临时检出留到远端读回后清理。 [场景提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4cfede5d2387496878399f3c9f18a0bbafef42b4)
