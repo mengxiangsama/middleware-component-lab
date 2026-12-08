@@ -25,7 +25,7 @@ java labs/jdk-decimal-callback-replay/Verify.java
 sh labs/postgres-payment-notify-idempotency/verify.sh
 ```
 
-**2026-12-08 自有云分别运行，不是联调**：JDK21.0.13.1 的金额例程规范19.90并拒异额和非法小数位；PostgreSQL17.8 / psycopg3.3.2 同 ID 重投只记一条履约、不同 ID 命中已付转待核查；强制回滚后重试才落一次待发记录，CLOSED 不被回调打开。未测试真实支付平台、退款、消息生产者或消费者。缺口见 [待办](backlog.md)。
+**2026-12-08 自有云分别运行，不是联调**：JDK21.0.13.1 的金额例程规范19.90并拒异额和非法小数位；PostgreSQL17.8 / psycopg3.3.2 同 ID 重投只记一条履约、不同 ID 命中已付转待核查；强制回滚后重试才落一次待发记录，CLOSED 不被回调打开。未测试真实支付平台、退款、消息生产者或消费者。缺口见 [待办](backlog.md)。佣金计提与结算的去重是独立的账本边界，见 [佣金结算重放](commission-settlement-replay.md)。
 
 <a id="closed-reconciliation"></a>
 

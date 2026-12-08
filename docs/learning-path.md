@@ -6,6 +6,7 @@
 | --- | --- |
 | [仓区配额热更新](scenarios/warehouse-quota-reload.md) | 核对仓级必填层、重复键和坏配置不覆盖旧值 |
 | [关闭通知对账](scenarios/payment-notify-idempotency.md#closed-reconciliation) | 核对状态不足、全退与未付超时的分类，订单与预留不变 |
+| [佣金结算重放](scenarios/commission-settlement-replay.md) | 核对一次结算两条流水、并发重放和已计提月汇总 |
 | [支付回调重复与冲突](scenarios/payment-notify-idempotency.md) | 核对同事件重投、异额拒绝及订单只产生一条待履约记录 |
 | [未付款订单到期关单](scenarios/order-unpaid-timeout.md) | 核对到期边界、付款竞争及库存只归还一次 |
 | [快递下单结果未知](scenarios/carrier-create-unknown.md) | 原号查询、重复码、空结果与父子运单身份 |

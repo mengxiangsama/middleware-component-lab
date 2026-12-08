@@ -205,7 +205,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Python decimal
 
-按笔取整的费用要汇总已确定的各笔金额，并隔离精度上下文。[佣金按单入账](../../labs/python-decimal-referral-credit/README.md)对照与期间重算的结果差异。
+按笔取整的费用要汇总已确定的各笔金额，并隔离精度上下文。[佣金按单入账](../../labs/python-decimal-referral-credit/README.md)对照与期间重算的结果差异；[佣金结算场景](../scenarios/commission-settlement-replay.md)另验证 PostgreSQL 的操作与流水边界。
 
 ## Python JSON
 
