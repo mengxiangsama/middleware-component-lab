@@ -3479,3 +3479,11 @@ Skill 六问、格式、链接、Shell 与 Git 差异检查通过；未操作用
 `sh labs/mysql-checkout-reservation/verify.sh` 使用本轮已下载并对照 SHA 校验的 MySQL 8.0.46 与 Connector/J 8.4.0 资产实测（自动下载路径一度连接超时）；OpenJDK 21.0.13.1、InnoDB REPEATABLE READ、真实 TCP/TLS。两个买家预览都读 1、库存真实争锁仅成一单；同买家同键另一连接真实等待唯一索引，重放拿原号只扣 1，同键异额拒绝；第二 SKU 缺货使整个订单和第一 SKU 回滚，补货后同键可重试；下架商品不扣，重复 SKU 行合并为 2 件预留。最终 4 笔订单、5 条预留。没有生产、支付、Spring 容器、跨库、1213/1205 重试和负载实测。
 
 6 个 Skill 问法（含库内缺口）、格式、相对链接、Shell 语法和差异检查通过，未安装/调用用户客户端。临时实例、信任库与程序中间产物已清，轮内 JAR 和检出随时间窗结束清理；无共享缓存或镜像变化。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d689266cc0bd36da610fd852bd36d0c0ea755a44)。
+
+## 2026-12-08 临时验证 · RocketMQ DELAY + MySQL 补漏
+
+按现有首页的选型问题，给 RocketMQ 用户补同场景真实证据，而不是外推此前 JetStream 验证。阅读 [RocketMQ 官方延时消息文档](https://rocketmq.apache.org/docs/featureBehavior/02delaymessage/)、[5.3.4 发行](https://rocketmq.apache.org/release-notes/2025/11/26/5.3.4/)及[本版本 Message 源码](https://github.com/apache/rocketmq/blob/rocketmq-all-5.3.4/common/src/main/java/org/apache/rocketmq/common/message/Message.java)。用 Apache 发布的 SHA‑512 校验官方二进制发行；隔离命名空间只含回环。补 [RocketMQ Java → 本机 HTTP → MySQL 联调](../labs/rocketmq-mysql-order-timeout/README.md)，保留两个 Broker 的独立证据。
+
+`sh labs/rocketmq-mysql-order-timeout/verify.sh` 以轮内已校验解包资产复跑；Debian 13 x86_64 / OpenJDK 21.0.13.1 / CPython 3.12.16 / PyMySQL 1.1.2 / 官方 RocketMQ 5.3.4 NameServer 与 Broker（DELAY、Remoting）/ MySQL 8.0.46 InnoDB TCP/TLS。真实 DELAY 消费未早于 Broker 预约，同一订单主动发两条只关一次；已付和 DB 未到期分别不动。第一 SKU 后回滚、HTTP 503，真实重投计数从 0 到 1 后关到 10/15；未发消息的订单由独立扫描补齐。未测云 ONS、gRPC Proxy、RocketMQ 断电/复制、真实调度集群、订单与排程可靠双写或支付退款。
+
+Skill 格式、6 问与相对链接、Shell 语法差异均通过；未装用户客户端。退出已停止本轮 Broker、NameServer、HTTP 与 MySQL，临时存储已清；固定包及检出等手动窗口结束时删。未使用 Docker 或共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/56fcc90fe1fbd1e65a843bbc4ba225da911fd322)。
