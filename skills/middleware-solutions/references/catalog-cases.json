@@ -30,6 +30,12 @@
     "evidence": ["labs/alipay-easysdk-app-timeout/README.md", "labs/mysql-order-timeout/README.md"]
   },
   {
+    "question": "MySQL 关单后最后一件已被别人抢走，旧单迟到付款且通知重投，怎么处理？",
+    "index_cues": ["释库后迟到付款", "MySQL订单关单"],
+    "scenarios": ["payment-notify-idempotency", "order-unpaid-timeout"],
+    "evidence": ["labs/mysql-checkout-reservation/README.md", "labs/mysql-order-timeout/README.md"]
+  },
+  {
     "question": "同一笔支付的两条商品想同时退款，第一笔超时后剩余还能再退四十元吗？",
     "index_cues": ["部分退款并发", "退款总额超实付", "退款结果未知不释放"],
     "scenarios": ["partial-refund-budget"],

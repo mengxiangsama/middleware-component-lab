@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | JDK BigDecimal 精确分币 | 用于已验签的文本金额输入，不接受自动四舍五入；不替代持久化幂等 | [JDK 金额与回调](../../labs/jdk-decimal-callback-replay/README.md)：本机内存，19.9 和 19.9000 归一相同，19.901 不接受 |
 | PostgreSQL 通知唯一键 + 条件迁移 + 履约 Outbox | 订单和待发事件同库；处理并发回调、回滚和重投，热点订单需限制锁等待 | [PostgreSQL 实测](../../labs/postgres-payment-notify-idempotency/README.md)：真实行锁与持久化结果，不连支付宝等真实渠道或 Broker |
+| MySQL 8.0 + Java：释库后登记迟到付款 | 订单、预留、待对账记录同库；只受理匹配的渠道证据，待对账不是发货或退款命令 | [MySQL 同库实测](../../labs/mysql-checkout-reservation/README.md#late-payment)：真实库存从旧单转给新单，旧付款重投只留一条待核查 |
 | Redis 快速过滤重复请求 | 可缓解流量，但只靠临时缓存不能证明订单已入账，也不能覆盖同订单不同事件 ID | 候选，当前场景未验 Redis 与订单库联合 |
 
 ## 接入与核对
@@ -33,7 +34,7 @@ sh labs/postgres-payment-notify-idempotency/verify.sh
 
 用 [EasySDK App Pay 离线例程](../../labs/alipay-easysdk-app-timeout/README.md) 把支付有效期写进签名串：EasySDK 2.2.3 支持 `Factory.Payment.App().optional("timeout_express", "15m").pay(...)`，每单取新客户端，支付金额参数单位为元。只生成 `orderString` 不代表交易已建，查单不存在也不能证明已签串被撤销。到期时先停止为该尝试发新串；对不存在、关闭应答未知或关单与支付竞争，按原商户订单号有界重查并对账。旧订单已释放预留时，合格的迟到回调走异常核查，不自动重开或履约。
 
-本地验证了签名参数，没有实测支付宝创建、关闭、扣款、退款或与 MySQL 联调。库存什么时候还、如何只还一次，见[订单到期关单](order-unpaid-timeout.md)。
+SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/mysql-checkout-reservation/README.md#late-payment)另用合成渠道结果验证：本地已释放且下一单已占库存，核对商户、商户单号、金额、币种与交易号后，只记一条待对账，不改原订单或新预留。未联调 SDK、支付宝实际交易、回调验签或退款。库存什么时候还、如何只还一次，见[订单到期关单](order-unpaid-timeout.md)。
 
 <a id="closed-reconciliation"></a>
 

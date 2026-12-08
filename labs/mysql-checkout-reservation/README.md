@@ -49,3 +49,22 @@ sh labs/mysql-checkout-reservation/verify.sh --lifecycle
 | 原结算请求再次到达；下一笔到期 | 重放仍为原订单，未重新扣减或延长到期；后一个时间点只还下一笔的 1 件，最终 8/15，已付单留着 2 件。 |
 
 2026-12-08，托管 Linux x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL Community 8.0.46/InnoDB，真实 JDBC TCP/TLS、REPEATABLE READ，源码在 [StockCheckout.java](StockCheckout.java)。仅验证同一数据实例中的结算与关单；支付只是本地状态夹具，不验证真实支付、线上定时调度、跨库或不同订单的关单吞吐。锁顺序参考 [MySQL 官方锁说明](https://dev.mysql.com/doc/refman/8.0/en/internal-locking.html)。
+
+<a id="late-payment"></a>
+
+## 库存已经让给下一单，旧单收款晚到怎么办？
+
+**原单不重开，新买家预留不动，匹配的迟到收款只登记待对账。** 这一段适用于订单与库存同在 MySQL、已决定按本地期限释放库存且有对账通道的项目。延时消息或定时扫描只触发本地到期判断，不提供扣款证据；如果业务不能接受先释放后的迟到收款，先保留预留并安排有界核查。支付宝签名串的单独证据见 [EasySDK 例程](../alipay-easysdk-app-timeout/README.md)。
+
+1. **支付发起处**冻结商户订单号、订单 ID、渠道、商户、币种、金额整数分，并在给 App 返回支付串前让快照可查。本例用独立 SQL 写夹具，接入时按项目的订单/支付尝试事务组织。
+2. **关单处**只因本地策略、到期和 PENDING 触发已有条件关单，按持有明细返还；仅 NOT_FOUND 不能使预留或订单变化，也不能得出不会再扣款。查单失败后用原商户单号补查，不盲目换号。
+3. **支付回调处**先做渠道真伪认证与状态解码，再把权威交易证据交给 [Java 事务](StockCheckout.java)。不要在持锁时请求渠道。事务锁住订单与快照，再核实旧预留确实已释放；交易证据吻合才写 [待核查表](late-payment.sql)。示例唯一键是渠道＋商户＋渠道交易号，实际使用要核对该渠道的编号作用域。同交易改绑另一支付尝试返回冲突，不覆盖原记录；异额、异商户不写该表。仍未关闭的订单由原支付处理流程负责，不能把它们当作本分支成功。
+4. **重试与核查**：确认该待核查记录提交后，才按回调合同回复成功或承认同一笔已处理；落库失败应重试同一证据。冲突/未匹配要进入独立告警或核对，不能算正常重复。本例没有实现告警、退款、渠道 ACK 及履约投递。
+
+```sh
+sh labs/mysql-checkout-reservation/verify.sh --late-payment
+```
+
+**2026-12-09、托管 Debian Linux x86_64、JDK 21.0.13.1、MySQL 8.0.46、Connector/J 8.4.0、TLS、InnoDB REPEATABLE READ。** 用两条真实库存预留连起同一 SKU：可卖量 1 → 旧单预留 0 → 旧单关单归还 1 → 下一单预留 0。查不到交易或金额/商户不符时待核查 0；首个插入回滚也仍为 0；重试提交时另一会话实际等待 InnoDB 锁，提交/重放共存 1 条 `PENDING_REVIEW`。同交易号改绑拒绝，原单仍 CLOSED，新单仍 PENDING 且预留未释放，库存为 0。合成渠道证据不代表实际支付；无真实渠道/SDK 联调，无退款、履约或外部副作用。
+
+参考 [MySQL InnoDB 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[主键/唯一约束](https://dev.mysql.com/doc/refman/8.0/en/constraint-primary-key.html)、[支付宝 App 支付串说明](https://aipay.alipay.com/article/4334)。

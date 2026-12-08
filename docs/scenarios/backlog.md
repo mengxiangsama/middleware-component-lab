@@ -6,7 +6,7 @@
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 可变规则版本、锁超时重试、叠券与退款分摊、旧配置迁移 | 已实测 MySQL 单语句报价及同库核销与订单事务；未验证 Java Mapper、跨库或现网迁移。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL 8.0 / InnoDB 与 PostgreSQL 各自验证单库合成计提及结算，Python 算术单独运行。 |
-| [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道查单/关单竞争、回调验签与退款结果、重复扣款对账 | 已离线实测 EasySDK 2.2.3 签名和可选参数，用合成证据验证 SQLite 对账分类；未验证渠道受理/资金结论、退款/履约执行、Redis 或跨库联合。 |
+| [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道查单/关单竞争、回调验签与退款结果、重复扣款对账 | 已离线实测 EasySDK 2.2.3 签名；合成渠道结果已分别验证 SQLite 对账分类、Java/MySQL 释库后的迟到付款入待核查。未验证真实渠道、退款/履约执行、Redis 或跨库联合。 |
 | [一笔付款多次部分退款](partial-refund-budget.md) | 权威退款结果映射、可恢复的发送任务、与商品行分摊联调 | 已在 MySQL 实测原付款预算和合成终态；未连接渠道。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg、迟到回执与已提交未 ACK 的重投；承运商外部操作见下行。 |

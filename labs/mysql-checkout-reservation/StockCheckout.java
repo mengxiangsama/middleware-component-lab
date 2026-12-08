@@ -318,6 +318,158 @@ public final class StockCheckout {
         System.out.println("PASS: next cutoff -> 8/15; paid allocation stayed debited");
     }
 
+    // This input belongs AFTER channel-specific authenticity checks and exact amount decoding.
+    // The test defines the evidence types itself; they are not an Alipay webhook or API response.
+    enum EvidenceKind { NOT_FOUND, PAID }
+    enum LateResult { UNKNOWN, UNMATCHED, OTHER_FLOW, QUEUED, DUPLICATE, CONFLICT }
+    record PaymentEvidence(EvidenceKind kind, String channel, String merchant, String orderRef,
+                           String trade, String currency, long cents) {}
+
+    static LateResult latePayment(Connection tx, PaymentEvidence e) throws SQLException {
+        if (tx.getAutoCommit()) throw new IllegalStateException("review needs its own transaction");
+        if (e.kind() == EvidenceKind.NOT_FOUND) return LateResult.UNKNOWN;
+        if (e.kind() != EvidenceKind.PAID || e.trade() == null || e.trade().isBlank() ||
+            e.cents() <= 0) return LateResult.UNMATCHED;
+
+        long orderId;
+        try (var find=tx.prepareStatement("""
+                SELECT o.order_id, o.status, p.channel, p.merchant, p.currency, p.amount_cents
+                FROM payment_attempt_snapshot p JOIN purchase_order o ON p.order_id=o.order_id
+                WHERE p.merchant_order_no=? FOR UPDATE
+                """)) {
+            find.setString(1,e.orderRef());
+            try (var row=find.executeQuery()) {
+                if (!row.next() || !row.getString(3).equals(e.channel()) ||
+                    !row.getString(4).equals(e.merchant()) || !row.getString(5).equals(e.currency()) ||
+                    row.getLong(6)!=e.cents()) return LateResult.UNMATCHED;
+                if (!row.getString(2).equals("CLOSED")) return LateResult.OTHER_FLOW;
+                orderId=row.getLong(1);
+            }
+        }
+        try (var reservations=tx.prepareStatement(
+                "SELECT released FROM reservation WHERE order_id=? ORDER BY sku_id FOR UPDATE")) {
+            reservations.setLong(1,orderId);
+            try (var rows=reservations.executeQuery()) {
+                if (!rows.next()) throw new SQLException("closed order has no reservation rows");
+                do {
+                    if (!rows.getBoolean(1)) throw new SQLException("closed order still has a hold");
+                } while (rows.next());
+            }
+        }
+
+        try (var insert=tx.prepareStatement("""
+                INSERT INTO late_payment_review(channel,merchant,trade_no,merchant_order_no,amount_cents,currency)
+                VALUES (?,?,?,?,?,?)
+                """)) {
+            insert.setString(1,e.channel()); insert.setString(2,e.merchant());
+            insert.setString(3,e.trade()); insert.setString(4,e.orderRef());
+            insert.setLong(5,e.cents()); insert.setString(6,e.currency());
+            insert.executeUpdate();
+            return LateResult.QUEUED;
+        } catch (SQLException duplicate) {
+            if (duplicate.getErrorCode()!=1062) throw duplicate;
+            try (var read=tx.prepareStatement("""
+                    SELECT merchant_order_no,amount_cents,currency FROM late_payment_review
+                    WHERE channel=? AND merchant=? AND trade_no=? FOR UPDATE
+                    """)) {
+                read.setString(1,e.channel()); read.setString(2,e.merchant()); read.setString(3,e.trade());
+                try (var row=read.executeQuery()) {
+                    if (!row.next()) throw duplicate;
+                    return row.getString(1).equals(e.orderRef()) && row.getLong(2)==e.cents()
+                         && row.getString(3).equals(e.currency()) ? LateResult.DUPLICATE : LateResult.CONFLICT;
+                }
+            }
+        }
+    }
+
+    static LateResult committedLate(PaymentEvidence e) throws SQLException {
+        try (var tx=connect("checkout_lab")) {
+            tx.setAutoCommit(false);
+            try {
+                var result=latePayment(tx,e);
+                tx.commit();
+                return result;
+            } catch (SQLException error) {
+                try { tx.rollback(); } catch (SQLException rollback) { error.addSuppressed(rollback); }
+                throw error;
+            }
+        }
+    }
+
+    static void latePaymentScenario(Connection obs) throws Exception {
+        final long cutoff=900, sku=801;
+        final String count="SELECT COUNT(*) FROM late_payment_review";
+        List<Line> item=List.of(new Line(sku,1));
+        update(obs,"INSERT INTO sku_stock VALUES (801,1,1)");
+        var before=checkout(obs,7,"late-first",item,cutoff);
+        // Fixture freezes expected amount and identities; production should do this transactionally at initiation.
+        update(obs,"INSERT INTO payment_attempt_snapshot VALUES ('APP-A',?,'app','fixture','CNY',1990),"+
+                   "('APP-A-ALT',?,'app','fixture','CNY',1990)",before.id(),before.id());
+        var absent=new PaymentEvidence(EvidenceKind.NOT_FOUND,"app","fixture","APP-A",null,"CNY",0);
+        var paid=new PaymentEvidence(EvidenceKind.PAID,"app","fixture","APP-A","TRADE-1","CNY",1990);
+        check(available(obs,sku)==0 && committedLate(absent)==LateResult.UNKNOWN &&
+              scalar(obs,"SELECT COUNT(*) FROM purchase_order WHERE order_id=? AND status='PENDING'",before.id())==1 &&
+              scalar(obs,count)==0 && available(obs,sku)==0,"not-found caused a change");
+        check(committedClose(before.id(),cutoff,false) && available(obs,sku)==1,
+              "explicit local expiry did not release");
+        var next=checkout(obs,8,"late-next",item,cutoff+60);
+        check(available(obs,sku)==0,"next buyer didn't take released stock");
+        check(committedLate(absent)==LateResult.UNKNOWN && scalar(obs,count)==0,
+              "not-found after release produced a review");
+        var wrong=new PaymentEvidence(EvidenceKind.PAID,"app","fixture","APP-A","TRADE-1","CNY",1991);
+        var wrongMerchant=new PaymentEvidence(EvidenceKind.PAID,"app","other","APP-A","TRADE-1","CNY",1990);
+        check(committedLate(wrong)==LateResult.UNMATCHED && committedLate(wrongMerchant)==LateResult.UNMATCHED &&
+              scalar(obs,count)==0,"mismatched evidence produced a review");
+
+        try (var tx=connect("checkout_lab")) {
+            tx.setAutoCommit(false);
+            try {
+                check(latePayment(tx,paid)==LateResult.QUEUED,"did not write first review");
+                check(scalar(obs,count)==0,"uncommitted review escaped");
+            } finally {
+                tx.rollback(); // represents a failure after the review write but before commit
+            }
+        }
+        check(scalar(obs,count)==0,"review survived rollback");
+
+        try (var tx=connect("checkout_lab"); var pool=Executors.newSingleThreadExecutor()) {
+            tx.setAutoCommit(false);
+            try {
+                check(latePayment(tx,paid)==LateResult.QUEUED,"retry after rollback did not write");
+                var ready=new CompletableFuture<Long>();
+                var later=pool.submit(() -> {
+                    try (var win=connect("checkout_lab")) {
+                        ready.complete(scalar(win,"SELECT CONNECTION_ID()"));
+                        win.setAutoCommit(false);
+                        var result=latePayment(win,paid);
+                        win.commit();
+                        return result;
+                    } catch (Exception error) { ready.completeExceptionally(error); throw error; }
+                });
+                waiting(obs,scalar(tx,"SELECT CONNECTION_ID()"),ready.get(4,TimeUnit.SECONDS),later,false);
+                tx.commit();
+                check(later.get(8,TimeUnit.SECONDS)==LateResult.DUPLICATE,"concurrent replay not deduped");
+            } finally {
+                tx.rollback();
+            }
+        }
+
+        var conflictingRef=new PaymentEvidence(EvidenceKind.PAID,"app","fixture","APP-A-ALT","TRADE-1","CNY",1990);
+        check(committedLate(conflictingRef)==LateResult.CONFLICT,"same trade under a different payment attempt");
+        check(committedLate(paid)==LateResult.DUPLICATE &&
+              scalar(obs,count+" WHERE merchant_order_no='APP-A' AND trade_no='TRADE-1' "+
+                         "AND amount_cents=1990 AND currency='CNY' AND review_state='PENDING_REVIEW'")==1 &&
+              scalar(obs,count)==1,"expected exactly one durable review");
+        check(scalar(obs,"SELECT COUNT(*) FROM purchase_order WHERE order_id=? AND status='CLOSED'",before.id())==1 &&
+              scalar(obs,"SELECT COUNT(*) FROM reservation WHERE order_id=? AND released",before.id())==1 &&
+              scalar(obs,"SELECT COUNT(*) FROM purchase_order WHERE order_id=? AND status='PENDING'",next.id())==1 &&
+              scalar(obs,"SELECT COUNT(*) FROM reservation WHERE order_id=? AND NOT released",next.id())==1 &&
+              available(obs,sku)==0,"old payment altered orders or stock");
+        System.out.println("PASS: NOT_FOUND and mismatched paid evidence produced 0 reviews; local expiry and next hold: stock 1 -> 0 -> 1 -> 0");
+        System.out.println("PASS: review rollback remained invisible; real InnoDB wait, replay -> 1 PENDING_REVIEW; same trade with changed reference rejected");
+        System.out.println("PASS: old order CLOSED, new hold intact, stock 0; no fulfillment or refund action");
+    }
+
     public static void main(String[] args) throws Exception {
         Path root=Path.of(args[0]);
         sqlReserve=Files.readString(root.resolve("reserve.sql"));
@@ -334,6 +486,12 @@ public final class StockCheckout {
             for(String ddl:Files.readString(root.resolve("schema.sql")).split(";"))
                 if(!ddl.isBlank()) cur.execute(ddl);
             if (args.length == 2 && args[1].equals("--lifecycle")) { lifecycle(db); return; }
+            if (args.length == 2 && args[1].equals("--late-payment")) {
+                for (String ddl:Files.readString(root.resolve("late-payment.sql")).split(";"))
+                    if (!ddl.isBlank()) cur.execute(ddl);
+                latePaymentScenario(db);
+                return;
+            }
             cur.execute("INSERT INTO sku_stock VALUES (101,1,1),(201,2,1),(301,4,1),(302,0,1),(303,2,1),(401,9,0)");
 
             // Both previews can legitimately observe the last piece.
