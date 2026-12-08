@@ -3447,3 +3447,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 OpenAI 托管 Linux x86_64、CPython 3.12.16，`sh labs/mysql-coupon-scope/verify.sh` 在真实 MySQL 8.0.46/InnoDB 与 PyMySQL 1.1.2 的回环 TCP/TLS 上通过：10 元合资格 + 90 元其他商品仅允许全场满百券（零门槛券最多仍减 10 元）；两条同价合资格行合计 100 元，同折扣先取较小 ID；改价后 99.99 元，满百券消失。未勾选行、其他用户的行及券、空限品范围和零价匹配均未误用；整车求和和 `SUM(DISTINCT ...)` 两个错误对照均暴露。原佣金脚本默认和 `--jdbc` 也复测通过。未跑 Java Mapper、真实核销、并发下单、叠券或线上库。
 
 Skill 校验通过；按索引、场景、证据演练 6 个问法（两种优惠券问题、关单、佣金、承运商和无匹配），未在用户客户端安装/调用。相对链接、Shell 语法和 Git 差异检查通过。Docker 不可用、无镜像或容器，初始检出无 JAR；临时 MySQL 实例、运行目录和 JDBC JAR 在验证退出时已清，专用复测依赖和检出等远端核对后清理。未清共享缓存或历史产物。[本轮例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9277906febf70c8cd8e9b1fd1fc7f8426dc10866)。
+
+## 2026-12-08 临时验证 · MySQL 到期关单与多 SKU 归还
+
+同步 `main` 的场景优先首页，视作起点并保留；旧关单方案为 PostgreSQL 和本机 JDK，未覆盖用户既有 MySQL 及一单多 SKU。对照 [InnoDB 锁定读说明及会话示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和[官方仓库](https://github.com/mysql/mysql-server)；在原场景增加 [MySQL 8.0 例程](../labs/mysql-order-timeout/README.md)、组件导航和首页选型行，不复制场景。
+
+`sh labs/mysql-order-timeout/verify.sh` 在 OpenAI 托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB REPEATABLE READ / TCP TLS 通过；第三连接用 `data_lock_waits` 确认真实等待。支付先赢两 SKU 保留 7/11；关单先赢 10/15 只一次。两个关单竞争在首个提交和回滚两种路径分别验证；第一 SKU 后故障全回滚、重扫才恢复；同秒分页、到期边界与未到期不关通过。没验证真实调度器、Broker、支付、退款或跨库库存。
+
+Skill 格式、6 个索引到证据的检索演练（含一条缺口）、相对链接、Shell 语法和差异检查通过；未作用户客户端安装调用。临时数据库已关闭且运行目录已清，无 Docker 或镜像变更；本轮专用下载和检出保留到临时窗口结束再删，不接触共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5150e2ae091ecccbc08cce01d902e0c5f6bd6719)。
