@@ -3439,3 +3439,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - OpenJDK 21.0.13.1 / Connector/J 8.4.0（JAR SHA256 d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5）/ MySQL 8.0.46 InnoDB / Debian 13 x86_64；`sh labs/mysql-commission-settlement/verify.sh --jdbc` 实跑 TLS 回环。禁用预处理计数补偿：useAffectedRows=false 在客户端及服务端预处理均是首插/重放 1/1，true 均是 1/0。安全分支两种计数设置分别只入一次操作，两条流水、余额 0/2，同键改额拒绝。
 - 真 1205 负例里，先前未提交的操作标记仍可被本连接读到，旁观者不可见；显式回滚后无孤立标记或流水，同键重试后恰好两条流水。未验证 1213 死锁、连接池或外部支付提现。既有 PyMySQL 默认链路独立复跑通过。
 - Skill 格式、两条细化提问、三条原场景回归和一条库内缺口验证；未在用户客户端安装或运行。默认入口精确清理临时库、TrustStore、发行文件及 JAR，隔离复验下载及检出待远端读回后再删，不动共享缓存或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb4e6fbcb4dca6c834de8d48685cc427e2a0d1b7)
+
+## 2026-12-08 17:00（北京时间）· MySQL 限品券按行计算门槛
+
+同步 `main` 后检查根 README、组件目录、场景 Skill、近期提交和优惠券实验；既有分值边界、资格名单和分支覆盖无法回答“整车 100 元、限品仅 10 元能否用券”。这一轮选择 MySQL 8.0，对照[官方手册的 EXISTS](https://dev.mysql.com/doc/refman/8.0/en/exists-and-not-exists-subqueries.html)和[同版本上游测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/subquery_exists.test)，将[场景](scenarios/coupon-scoped-threshold.md)与[MySQL 示例](../labs/mysql-coupon-scope/README.md)双向接入。复用既有 MySQL 临时实例启动器，不改变佣金实验的入口。
+
+OpenAI 托管 Linux x86_64、CPython 3.12.16，`sh labs/mysql-coupon-scope/verify.sh` 在真实 MySQL 8.0.46/InnoDB 与 PyMySQL 1.1.2 的回环 TCP/TLS 上通过：10 元合资格 + 90 元其他商品仅允许全场满百券（零门槛券最多仍减 10 元）；两条同价合资格行合计 100 元，同折扣先取较小 ID；改价后 99.99 元，满百券消失。未勾选行、其他用户的行及券、空限品范围和零价匹配均未误用；整车求和和 `SUM(DISTINCT ...)` 两个错误对照均暴露。原佣金脚本默认和 `--jdbc` 也复测通过。未跑 Java Mapper、真实核销、并发下单、叠券或线上库。
+
+Skill 校验通过；按索引、场景、证据演练 6 个问法（两种优惠券问题、关单、佣金、承运商和无匹配），未在用户客户端安装/调用。相对链接、Shell 语法和 Git 差异检查通过。Docker 不可用、无镜像或容器，初始检出无 JAR；临时 MySQL 实例、运行目录和 JDBC JAR 在验证退出时已清，专用复测依赖和检出等远端核对后清理。未清共享缓存或历史产物。[本轮例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9277906febf70c8cd8e9b1fd1fc7f8426dc10866)。
