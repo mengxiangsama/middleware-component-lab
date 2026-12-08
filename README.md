@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 优惠券金额判断那一行已覆盖，为什么还没测过拒绝 | [JaCoCo 关键分支覆盖](labs/jacoco-coupon-branch-coverage/README.md)，对照临界金额与真实 XML。 |
 | 每条发货 SQL 都没超时，为什么整个批次还是超过预算 | [PostgreSQL 整笔事务超时](labs/postgres-shipment-transaction-budget/README.md)，核对连接和提交状态。 |
 | 东京与上海都写当地 09:00，怎样按实际扫码时间重放 | [H2 带偏移时间](labs/h2-warehouse-scan-offset/README.md)，核对 UTC 排序和截止。 |
 | 运单查询都是 200，怎样确认请求到的是实际仓库服务 | [HTTPX 环境代理路由](labs/httpx-warehouse-proxy-environment/README.md)，核对源端计数、请求路径和件数。 |

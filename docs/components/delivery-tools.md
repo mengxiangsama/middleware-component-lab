@@ -90,6 +90,10 @@ Python 库存 Worker 可用同一份 `uv.lock` 固定开发和部署环境的依
 
 离线分发 Python 规则包时，pip 可强制安装通过摘要锁定的 wheel。[仓库规则包校验](../../labs/pip-wheel-hash-warehouse-rules/README.md)核对相同版本的不同构建与实际导入结果。
 
+## JaCoCo
+
+[优惠券行与分支覆盖](../../labs/jacoco-coupon-branch-coverage/README.md)实测一行已执行仍缺拒绝分支，用 agent 和 CLI 独立核对。
+
 ## Maven Resources Plugin
 
 [分隔构建变量和运行时占位符](../../labs/maven-resource-delimiters/README.md)用正式插件核对产出的 properties，不把构建环境地址写死到部署资源。
