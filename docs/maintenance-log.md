@@ -3511,3 +3511,11 @@ Skill 格式、6 问与相对链接、Shell 语法差异均通过；未装用户
 托管 Linux x86_64、CPython 3.12.16、MySQL Community 8.0.46 / InnoDB、PyMySQL 1.1.2、独立 TCP/TLS。原 `sh labs/mysql-coupon-scope/verify.sh` 复跑；`sh labs/mysql-coupon-scope/verify.sh --redeem` 三次重复和一次干净下载均通过。实际观察购物车与用户券主键记录锁等待；旧版本先被拒，刷新后 9999 分仍不满足；两个不同购物车抢同券仅 30 建单，31 失败，重放仍是 10000−1500=8500 分；故障注入后独立连接看到券未占用、订单 0 笔，重试成功。未覆盖可变规则竞争、锁超时、真实发券或支付、库存、跨库、叠券和退款。
 
 Skill 检索沿“同券并发下单 / 核销后失败回滚”命中原场景和实际示例；9 场景、11 个标注用例及 Skill 格式通过，不等同用户客户端调用。临时数据库、测试进程、隔离下载包和解包已清；无 Docker、无新增 JAR，未清共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/49247946820406b07a282c47de6462f9eb304f3a)。
+
+## 2026-12-08 20:00 · Java 下单和 MySQL 关单共用库存预留
+
+原两个例程分别实测，下单的订单和预留并未真正送给关单代码。对 [下单库存](scenarios/checkout-stock-reservation.md)和 [到期关单](scenarios/order-unpaid-timeout.md)增加 [同表模式](../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)。结算时在同一事务写到期时间；关单以生成的 ID 更新状态和归还本单实扣的数量，沿用固定 SKU 顺序。见 [InnoDB 行锁与顺序](https://dev.mysql.com/doc/refman/8.0/en/internal-locking.html)。
+
+托管 Linux x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 / InnoDB REPEATABLE READ / TCP TLS。原 `sh labs/mysql-checkout-reservation/verify.sh` 回归通过；`sh labs/mysql-checkout-reservation/verify.sh --lifecycle` 三次复测及一次完整下载冷运行通过。从真实结算后库存 5/10 起，第一项归还后注入异常仍 5/10、订单仍可重试；另一个 JDBC 连接确实观察到锁等待，随后重复关单不命中。实际归还 3/4 到 8/14，不动其它单的共享 SKU；旧结算重放保留原 ID 和到期时间，不重开。下一截止时间释放另一订单一件，最终 8/15；本地标记已付的 2 件仍扣着。支付是本地状态夹具；未运行真实渠道、生产定时、跨库、同时关闭不同订单的负载或死锁重试。
+
+Skill 分路径检查“下单关单同表／实际预留”可到同一实验；目录 9 场景、12 个标注用例、相对证据和 Skill 格式通过，不是客户端调用。临时 MySQL、信任库、下载包和本轮 Connector/J JAR 已清，无 Docker 镜像或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/39ac176f5a2582a645e52261296458e372a42407)。
