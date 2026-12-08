@@ -3356,3 +3356,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Kustomize 下标保护，补原生运行时库的 in_place 与业务快照提交。
 - Debian 13 x86_64 / CPython3.12.16 / jsonpatch1.33/jsonpointer3.0.0，隔离依赖目录，`python3 -B labs/jsonpatch-warehouse-atomic-candidate/verify.py`。真实库执行旧修订测试前已就地改额度 9 而版本仍7；先副本后整体提交拒绝旧版本或 JsonPointerException 时均保留 4/7，正确转义路径到 9/8，保留南仓5，旧补丁重投拒绝。不推断 HTTP PATCH 服务、数据库 CAS 或真仓规则。
 - 纯内存，Python 依赖只装本段独立路径，最终复测后删；没有 JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d1199318df7151bce5f78db4b714e23126a8b726)
+
+## 2026-12-08：OpenTelemetry Java ParentBased 与下游未记录
+
+- 选题：已有尾采样与跨服务传播，补上游标记有效但 SDK 本身未采样时的实测证据，不把 Collector 当恢复方案。
+- Debian 13 x86_64 / OpenJDK21.0.13.1 / SDK 1.68.0；`sh labs/otel-java-parent-sampling-warehouse/verify.sh`。真实 W3C 提取与 Java ParentBased(alwaysOn 根) + 内存 exporter：标记00保留有效同一 Trace ID 但不记录亦不导出；标记01保留 Trace/parent 并导出；无父对照另有 Trace ID 且记录。旧版 getter deprecation 非功能错误。未验生产 SDK、Collector 或网络。
+- 五个独立校验的 JAR 仅留待最终检出重跑；无后台进程、容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b5644436ccef76540ea7417d6e1770c7d73f3a23)
