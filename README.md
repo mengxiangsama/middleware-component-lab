@@ -9,6 +9,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 缓存线程安全，为什么同仓两个冷查询仍访问两次报价源 | [Python lru_cache 冷加载](labs/functools-warehouse-quote-cold-load/README.md)，对照锁、调用次数和仓区。 |
 | 同一承运商的全局默认配额，为什么 UPSERT 生出两条 | [PostgreSQL NULLS NOT DISTINCT](labs/postgres-carrier-default-quota/README.md)，对照默认作用域和仓区规则。 |
 | 两个仓的 P95 怎样算全队延时，又不掩盖慢仓 | [Prometheus 经典直方图聚合](labs/prometheus-shipment-p95-bucket-merge/README.md)，核对分桶与错误平均。 |
 | 分段接收的发货清单缺尾时，怎样保留上一版正确内容 | [SQLite 增量 BLOB 事务](labs/sqlite-shipment-blob-staging/README.md)，核对字节数、摘要和独立读取。 |

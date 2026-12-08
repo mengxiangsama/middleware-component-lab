@@ -1211,6 +1211,10 @@ Memcached 过期参数超过 30 天按 Unix 秒解释。运行 [活动缓存过�
 
 Meta get 返回 W/Z 与空占位；只有有效值才能用于展示。运行 [库存回填](../../labs/memcached-stock-meta-recache/README.md)，核对条件写与真实 0。
 
+## Python functools.lru_cache
+
+[同仓报价冷加载](../../labs/functools-warehouse-quote-cold-load/README.md)核对缓存线程安全与加载是否只一次，以及不同仓区能否并行。
+
 ## Caffeine
 
 报价有效时间逐条不同时，运行 [Caffeine 单条报价有效期](../../labs/caffeine-quote-validity/README.md)，对照覆盖旧期限，以及读取不会延长上游报价。
