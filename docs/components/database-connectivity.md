@@ -110,6 +110,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[承运商下单结果未知](../scenarios/carrier-create-unknown.md)：先提交稳定意图，再按原引用查单；示例仅联动本机 HTTP 夹具。
+
 [关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。
 
 [发货落库后发布事件](../scenarios/shipment-outbox-event.md)比较本地 Outbox、CDC 及事务消息，分别说明被验证的提交和交付边界。

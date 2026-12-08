@@ -8,6 +8,7 @@
 | [关闭通知对账](scenarios/payment-notify-idempotency.md#closed-reconciliation) | 核对状态不足、全退与未付超时的分类，订单与预留不变 |
 | [支付回调重复与冲突](scenarios/payment-notify-idempotency.md) | 核对同事件重投、异额拒绝及订单只产生一条待履约记录 |
 | [未付款订单到期关单](scenarios/order-unpaid-timeout.md) | 核对到期边界、付款竞争及库存只归还一次 |
+| [快递下单结果未知](scenarios/carrier-create-unknown.md) | 原号查询、重复码、空结果与父子运单身份 |
 | [发货任务超时重领](scenarios/shipment-task-lease-recovery.md) | 核对跳锁、到期接管和旧代回执被拒 |
 | [发货落库后发布事件](scenarios/shipment-outbox-event.md) | 核对已提交明细与待发事件件数 |
 | [订单落库后发消息](#消息投递与事务) | 按订单 ID 核对本地事务、回查结果和消费日志 |

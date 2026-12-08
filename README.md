@@ -14,6 +14,7 @@
 | 支付宝返回 TRADE_CLOSED，能按未付款关单吗 | [先区分超时和全退](docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，仅有状态则待核查。 |
 | 支付回调发了两次，怎样不重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md)，核对金额、两层幂等和回滚。 |
 | 下单超过 30 分钟没付款，怎样关单而不重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)，比较扫描、本机定时及未验证的延时消息候选。 |
+| 快递下单超时，能不能换单号重试 | [承运商结果未知先查原单](docs/scenarios/carrier-create-unknown.md)，区分运单已创建和已交运。 |
 | 发货任务被接管后，怎样挡住旧 Worker 的迟到回执 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md)，对照数据库代数与消息确认。 |
 | 明细是 12 件，为什么待发事件写成 0 | [发货落库后发布事件](docs/scenarios/shipment-outbox-event.md)，核对触发器最终值和事件提交边界。 |
 | 内层写完包裹日志后，怎样恢复外层的订单编号 | [SLF4J MDC 嵌套恢复](labs/logback-shipment-mdc-nested-scope/README.md)，核对异常、缺失和线程复用。 |

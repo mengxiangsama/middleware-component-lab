@@ -1,5 +1,7 @@
 # 网络编程
 
+[承运商下单应答丢失](../scenarios/carrier-create-unknown.md)：真实回环 HTTP 客户端和本地 SQLite 联动，按原单查找，不凭 HTTP 状态判断运单结果。
+
 ## Netty
 
 [WebSocket 实验 POM](../../labs/netty-websocket/pom.xml) 固定使用 `io.netty:netty-codec-http:4.2.21.Final`，其传递依赖提供同版本的 NIO 传输和 `netty-handler`。服务端在 JVM 内运行，仓库没有 Netty 服务镜像。WebSocket 回显实验使用 JDK 自带的 `java.net.http.WebSocket` 做集成测试，客户端随 JDK 提供。读空闲实验直接向嵌入式 Channel 注入入站消息，无需运行客户端或服务端进程。[Netty 4.2.21.Final 发布记录](https://netty.io/news/2026/11/16/4-2-21-Final.html)
