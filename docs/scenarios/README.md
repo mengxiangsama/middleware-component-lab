@@ -4,6 +4,7 @@
 
 | 场景标识 | 业务场景 | 关键词与常见说法 |
 | --- | --- | --- |
+| warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额 |
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存 |
 | shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管 |

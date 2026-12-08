@@ -309,7 +309,8 @@
 | [Micronaut](release-tools.md#micronaut) | 类型化配置、编译期依赖注入及按名称创建 Bean。**本机实测** · [按承运商生成报价客户端](../../labs/micronaut-carrier-quote-config/README.md)。 |
 | [fsnotify](release-tools.md#fsnotify) | Go 本地文件系统通知与目录监听。**联调实测** · [原子替换发货 Worker 配置并保留最后有效值](../../labs/fsnotify-worker-config-reload/README.md)。 |
 | [Apache Commons Configuration](release-tools.md#apache-commons-configuration) | Java 配置组合、覆盖顺序、变量展开及类型读取。**本机实测** · [按仓区覆盖发货 Worker 配置](../../labs/commons-configuration-warehouse-overrides/README.md)。 |
-| [PyYAML](release-tools.md#pyyaml) | YAML 映射解析与严格配置子集。**本机实测** · [在覆盖前拒绝重复仓库额度](../../labs/pyyaml-warehouse-quota/README.md) · [隔离来自同一锚点的仓级规则](../../labs/pyyaml-warehouse-runtime-isolation/README.md)。 |
+| [Python ConfigParser](../../labs/configparser-picker-required-layer/README.md) | **本机实测** · [隔离仓区必填层与旧配额](../scenarios/warehouse-quota-reload.md)。 |
+| [PyYAML](release-tools.md#pyyaml) | YAML 映射解析与严格配置子集。**本机实测** · [在覆盖前拒绝重复仓库额度](../../labs/pyyaml-warehouse-quota/README.md) · [隔离来自同一锚点的仓级规则](../../labs/pyyaml-warehouse-runtime-isolation/README.md)。 · [仓区配额场景](../scenarios/warehouse-quota-reload.md)。 |
 | [SnakeYAML Engine](release-tools.md#snakeyaml-engine) | Java YAML Core Schema 与路由字段类型。**本机实测** · [保留文本线路号及开关类型](../../labs/snakeyaml-warehouse-route-types/README.md)。 |
 | [Pydantic Settings](release-tools.md#pydantic-settings) | Python 配置来源、优先级、嵌套字段与启动校验。**本机实测** · [合并发货 Worker 的 `.env`、环境变量和挂载凭据](../../labs/pydantic-settings-shipment-worker/README.md)。 |
 | [OpenFeature 与 flagd](release-tools.md#openfeature-与-flagd) | 类型化功能开关、请求上下文、规则求值和默认值。**联调实测** · [搭配 Go 按门店灰度运费预估](../../labs/openfeature-flagd/README.md)。 |
