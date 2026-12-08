@@ -78,7 +78,7 @@ ln -s ../../skills/middleware-solutions .agents/skills/middleware-solutions
 $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免重复释放库存？
 ```
 
-也可不安装，直接打开 [场景索引](docs/scenarios/README.md)。仓库维护验证了 Skill 文件格式、链接与仓库内检索演练，未在用户客户端安装或实际调用。参阅 [OpenAI Skill 使用与项目目录](https://developers.openai.com/codex/skills)。
+也可不安装，直接打开 [场景索引](docs/scenarios/README.md)。目录校验、原生客户端发现和生成回答是三种不同的验收。可以按 [Skill 验收清单](skills/middleware-solutions/references/smoke-checks.md)自行复核；仓库验证不会安装或调用你的客户端。参阅 [OpenAI Skill 使用与项目目录](https://developers.openai.com/codex/skills)。
 
 ## 组件手册
 

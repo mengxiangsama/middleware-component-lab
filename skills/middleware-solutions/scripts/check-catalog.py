@@ -55,6 +55,10 @@ def check_files(rows):
                 internal_link(file, link)
 
 
+def annotated_hits(rows, cues):
+    return {key for key, (_, _, phrases) in rows.items() if any(x in phrases for x in cues)}
+
+
 def verify_cases(rows, cases):
     for case in cases:
         question = case["question"]
@@ -62,14 +66,19 @@ def verify_cases(rows, cases):
         sources = case["scenarios"]
         evidence = case["evidence"]
         require(question and cues, "each fixture needs a prompt and annotated cues")
-        hits = {key for key, (_, _, phrases) in rows.items()
-                if any(x in phrases for x in cues)}
+        hits = annotated_hits(rows, cues)
         require(hits == set(sources),
                 f"{question}: expected {sources}, actual annotated candidates {sorted(hits)}")
         if not sources:
             require(not evidence, f"{question}: a catalog miss may not cite evidence")
         else:
             require(evidence, f"{question}: fixture must name at least one evidence file")
+        nearby = case.get("nearby")
+        if nearby is not None:
+            require(not sources and not evidence, f"{question}: only a miss may name nearby scenarios")
+            adjacent = annotated_hits(rows, nearby["index_cues"])
+            require(adjacent and adjacent == set(nearby["scenarios"]),
+                    f"{question}: nearby alternatives changed: {sorted(adjacent)}")
         for file in evidence:
             expected = (ROOT/file).resolve()
             require(expected.is_relative_to(ROOT/"labs") and expected.is_file(), f"{question}: missing lab evidence {file}")

@@ -78,6 +78,16 @@
     "evidence": ["labs/configparser-picker-required-layer/README.md", "labs/pyyaml-warehouse-quota/README.md"]
   },
   {
+    "question": "请给我某商家仓已实测的接口：拉待发货单、回写运单，并订阅平台回调。库里有吗？",
+    "index_cues": ["商家仓已实测接口", "平台运单回写回调"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": ["快递下单超时", "发了没标记"],
+      "scenarios": ["carrier-create-unknown", "shipment-outbox-event"]
+    }
+  },
+  {
     "question": "如何校对儿童自行车的车架尺寸？",
     "index_cues": ["儿童自行车车架尺寸"],
     "scenarios": [],
