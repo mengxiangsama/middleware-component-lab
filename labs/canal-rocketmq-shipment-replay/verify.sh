@@ -3,8 +3,8 @@ set -eu
 test "$#" -le 1
 mode=${1:-}
 case "$mode" in
-    ""|--source) ;;
-    *) echo 'usage: verify.sh [--source]' >&2; exit 2 ;;
+    ""|--source|--source-restart) ;;
+    *) echo 'usage: verify.sh [--source|--source-restart]' >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
@@ -48,7 +48,7 @@ while read -r hash artifact; do
     fi
     printf '%s  %s\n' "$hash" "$deps/$name" | sha256sum -c -
 done <"$lab/maven-artifacts.txt"
-if [ "$mode" = --source ]; then
+if [ -n "$mode" ]; then
     here=$(CDPATH= cd -- "$lab/../mysql-commission-settlement" && pwd)
     . "$here/mysql-env.sh"
     if [ -n "${LAB_CANAL_DEPLOYER_ARCHIVE:-}" ]; then
@@ -62,7 +62,7 @@ if [ "$mode" = --source ]; then
     mkdir "$tmp/canal"
     tar -xzf "$archive" -C "$tmp/canal"
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/source_run.py" \
-        "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$mq" "$deps" "$tmp/canal" "$tmp/work"
+        "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$mq" "$deps" "$tmp/canal" "$tmp/work" "$mode"
 else
     python3 -B "$lab/run.py" "$mq" "$deps" "$tmp/work"
 fi

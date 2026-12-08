@@ -52,3 +52,23 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source
 复制用户、旧认证兼容参数只用于回环夹具；生产按实际版本另验认证、TLS、权限和保留期。没有测试轮转、重启后源位点恢复、发布成功但 Canal 未确认、消费组位点重启、GTID、云 ONS 或外部副作用。上面重投实验与本轮源链路是两个不同的验收，不合并声称完整链路故障恢复已验证。
 
 官方资料：[Canal RocketMQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart) · [MySQL 复制账号](https://dev.mysql.com/doc/refman/8.0/en/replication-howto-repuser.html) · [MySQL 提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+<a id="source-restart"></a>
+
+## Canal 进程重启后，停机期间的发货事件怎么补齐？
+
+**同一 MySQL 源、同一个 Canal destination、binlog 还在时，保留 Canal 的文件位点，让进程自己恢复。** 不要为了让进程先启动而清空位点、改成读日志末尾或重置 RocketMQ 消费组。先看 MySQL 的源文件和日志保留，再看 Canal 已保存的位点、RocketMQ 对应队列和消费组，最后用唯一事件 ID 核对业务是否入账。位点表明读到哪，不代表某笔业务已经成功；消费者仍然需要幂等和补对账。
+
+本地最小复现沿用上面的 MySQL、Canal、RocketMQ、Java 和 SQLite 依赖。Canal 1.1.8 的 `file-instance` 把这一 destination 的游标写进 `${canal.file.data.dir}/example/meta.dat`，文件刷新周期可查 `canal.file.flush.period`。容器部署时，把实际数据目录挂到重建后仍可读写的持久卷，保持同一源与 destination；同一个状态目录不能给多个活跃 Canal 实例并发写。检查时只读，不手改位点文件。在 Kubernetes 上如果启动报目录不可读写，先核对 Java 进程的实际 UID/GID、卷挂载路径和读写模式，再按存储驱动支持情况检查 [卷权限与 fsGroup](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#configure-volume-permission-and-ownership-change-policy-for-pods)；有文件名或启动成功并不等于位点恢复通过。若源已切换或所需日志已清理，不按本例盲目续读，先对账，再确定恢复起点或补数据方案。
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restart
+```
+
+实际断点只针对 Canal 进程：源库与下游先对齐三笔共 12 件，等文件落下比初始化位置更靠后的游标后，结束该测试 JVM。MySQL 和 RocketMQ 不重启，Java 消费组与 SQLite 不变。此时提交一笔 6 件，源库进度前进而目标仍 12；用原始配置与原目录重新启动 Canal，再提交一笔 8 件作核对标记。测试分别检查实际 binlog 复制连接、游标文件、Broker 消费者收到的行和最终独立查询的业务数据，避免仅靠幂等后的总数把旧事件重发误判成没重发。
+
+**实测：2026-12-09，托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / MySQL 8.0.46 ROW/FULL / Canal 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2）。** 一次示例的初始化位点为 `binlog.000001:1725`；等 `meta.dat` 记录到最后一笔事务的提交位置 2312（事务后水位 2343），才向该测试 JVM 发 `SIGKILL`。停机期间提交 6 件，源水位到 2648，下游仍是 12。第二次启动产生了新的 MySQL Binlog Dump 连接，最终源和目标都是五个事件，共 26 件。到 8 件的核对标记为止，消费者原始行记录中五个 ID 各出现一次，回滚的 99 件未出现。位点数字会随测试实例改变，不是业务配置。
+
+本例不能保证恰好一次。没有测写位点文件中途断电、位点过期或丢失、跨文件轮转、GTID/换源、MQ 已收但 Canal 尚未确认、Broker/消费端重启或云 ONS。独立的消费重投实验见本页开头；容器卷重建不在本轮验证范围。
+
+参考官方 [Canal 1.1.8 file-instance 配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)和 [位点文件读写实现](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)。

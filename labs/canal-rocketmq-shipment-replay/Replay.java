@@ -146,9 +146,15 @@ class Replay {
         }
     }
 
-    static void sourceCapture(String names, int port, String db, Path readyFile) throws Exception {
+    static void sourceCapture(String names, int port, String db, Path readyFile, boolean restart) throws Exception {
         var sawCombined = new java.util.concurrent.atomic.AtomicBoolean();
         var finish = new CompletableFuture<Void>();
+        var expected = new TreeMap<>(Map.of("COMMITTED-A",3,"COMMITTED-B",4,"AFTER-MARK",5));
+        if (restart) {
+            expected.put("RESTART-OFFLINE",6);
+            expected.put("RESTART-ONLINE",8);
+        }
+        var sightings = new TreeMap<String,Integer>();
         var reader = new DefaultMQPushConsumer("lab-actual-canal-source-sink");
         reader.setNamesrvAddr(names);
         reader.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
@@ -180,12 +186,20 @@ class Replay {
                 if (entries.stream().noneMatch(en -> en.getEntryType()==EntryType.ROWDATA))
                     return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
                 var rows=decode(msg.getBody());
-                for (var row:rows)
-                    verify(Set.of(new Row("COMMITTED-A",3),new Row("COMMITTED-B",4),new Row("AFTER-MARK",5)).contains(row),
-                           "unexpected source row "+row);
+                for (var row:rows) {
+                    verify(Objects.equals(expected.get(row.id()), row.units()),"unexpected source row "+row);
+                    sightings.merge(row.id(),1,Integer::sum);
+                }
                 apply(db,rows,false);
-                if (rows.contains(new Row("AFTER-MARK",5))) {
-                    verify(sawCombined.get() && actual(db).equals(new State(3,12)),"end marker failed to prove expected rows");
+                if (rows.contains(restart ? new Row("RESTART-ONLINE",8) : new Row("AFTER-MARK",5))) {
+                    verify(sawCombined.get() && actual(db).equals(restart ? new State(5,26) : new State(3,12)),
+                           "end marker failed to prove expected rows");
+                    if (restart) {
+                        verify(sightings.keySet().equals(expected.keySet())
+                               && sightings.values().stream().allMatch(count -> count==1),
+                               "missing or replayed business row through online marker: "+sightings);
+                        System.out.println("Source raw row sightings through online marker: "+sightings);
+                    }
                     finish.complete(null);
                 }
                 return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
@@ -198,15 +212,15 @@ class Replay {
         reader.start();
         try {
             java.nio.file.Files.writeString(readyFile,"ready");
-            finish.get(70,TimeUnit.SECONDS);
+            finish.get(restart ? 110 : 70,TimeUnit.SECONDS);
         } finally { reader.shutdown(); }
         try (var c=DriverManager.getConnection(db); var s=c.createStatement();
              var r=s.executeQuery("SELECT event_id,units FROM inbox ORDER BY event_id")) {
             var durable=new TreeMap<String,Integer>();
             while (r.next()) durable.put(r.getString(1),r.getInt(2));
-            verify(durable.equals(Map.of("COMMITTED-A",3,"COMMITTED-B",4,"AFTER-MARK",5)),
-                   "unexpected durable rows "+durable);
-            System.out.println("Source stage PASS: "+durable+", durable total 12; rolled-back 99 absent through end marker");
+            verify(durable.equals(expected),"unexpected durable rows "+durable);
+            System.out.println("Source stage PASS: "+durable+", durable total "+(restart ? 26 : 12)+
+                               "; rolled-back 99 absent through end marker");
         }
     }
 
@@ -214,8 +228,8 @@ class Replay {
     public static void main(String[] args) throws Exception {
         String names=args[0], db="jdbc:sqlite:"+Path.of(args[2]);
         initDb(db);
-        if (args.length==4) {
-            sourceCapture(names,Integer.parseInt(args[1]),db,Path.of(args[3]));
+        if (args.length>=4) {
+            sourceCapture(names,Integer.parseInt(args[1]),db,Path.of(args[3]),args.length==5 && "restart".equals(args[4]));
             return;
         }
         byte[] first=make(41,new Row("SHIP-A",3),new Row("SHIP-B",4));

@@ -220,7 +220,7 @@
 | --- | --- |
 | [MySQL Replication](data-pipelines.md#mysql-replication) | 原生主从复制、binlog、GTID、延迟和状态检查 |
 | [PostgreSQL Logical Replication](data-pipelines.md#postgresql-logical-replication) | Publication、Subscription、行标识、复制槽和 WAL。**联调实测** · [订单表初始复制、增量与暂停恢复](../../labs/postgres-logical-replication/README.md)。 |
-| [Canal](data-pipelines.md#canal) | MySQL binlog 订阅、获取批次与确认；[MQ Protobuf 发货重投](../../labs/canal-rocketmq-shipment-replay/README.md)验证编解码和消费重投；[真实 MySQL 源联调](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)另测多行与回滚 |
+| [Canal](data-pipelines.md#canal) | MySQL binlog 订阅、获取批次与确认；[MQ Protobuf 发货重投](../../labs/canal-rocketmq-shipment-replay/README.md)验证编解码和消费重投；[真实 MySQL 源联调](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)另测多行与回滚；[文件位点续读](../../labs/canal-rocketmq-shipment-replay/README.md#source-restart)另测只重启 Canal |
 | [阿里云 DTS](data-pipelines.md#阿里云-dts) | 托管迁移、全量和增量同步、订阅与任务监控 |
 | [Apache Flink](data-pipelines.md#apache-flink) | DataStream 或 SQL、事件时间、窗口和状态恢复。**可运行** · [付款窗口与迟到输出](../../labs/flink-event-time/README.md)。 |
 | [Flink CDC](data-pipelines.md#flink-cdc) | 数据库快照、增量捕获、Schema 演进和 Pipeline |

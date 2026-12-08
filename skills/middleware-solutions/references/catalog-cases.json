@@ -102,6 +102,12 @@
     "evidence": ["labs/mysql-coupon-scope/redeem_lab.py"]
   },
   {
+    "question": "Canal 重启后怎样保留 meta.dat，从上一次位点补发停机期间的 MySQL 发货事件？",
+    "index_cues": ["Canal重启续读", "meta.dat 位点"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
+  },
+  {
     "question": "仓库少了必填配置，怎样保留旧配额？",
     "index_cues": ["必填层", "错误配置保留旧配额"],
     "scenarios": ["warehouse-quota-reload"],
