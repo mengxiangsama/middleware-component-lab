@@ -3545,3 +3545,11 @@ Skill 区分已有接管任务和首次发送 outbox，10 场景、14 个标注�
 `python3 -B skills/middleware-solutions/scripts/check-catalog.py` 通过 10 个场景、15 个标注问法；新测试区分近邻场景与实际证据。把真实存在的通用承运商链接强加给平台缺口、把缺口关键词注册为当前场景或删掉已标注相邻场景，三个负例均被拒。Skill 文件格式及 Git 差异通过。按文档人工核对三个问法的来源链，不等价模型回答。
 
 **实际生成回答未验证。** 在此云电脑尝试只读、无会话落盘的 Codex CLI；其认证运行在 app-server 初始化阶段返回 `Read-only file system (os error 30)`，隔离日志和状态目录后仍失败；本机 stdio app-server 在认证配置下也没有完成初始化。未产生模型输出。不用真实商家账号、未改用户设置或使用用户机器。临时链接、测试副本和独立状态目录已清；未下载 JAR 或 Docker 镜像。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2d81e7db3253ec079eb91222ae49c44900b9cd9e)。
+
+## 2026-12-09 00:00 · 发货 CDC 只在提交边界保存位点
+
+已有 MySQL + JetStream 轮询版和 PostgreSQL + Debezium 的独立证据；新增 [真实 MySQL 行级 binlog + SQLite 下游](../labs/mysql-binlog-shipment-outbox/README.md)，补同事务多行在读中断、目标失败时的恢复边界。[发货 Outbox 场景](scenarios/shipment-outbox-event.md)区分原始 CDC、轮询和不同连接器。参考 [MySQL 提交回滚与二进制日志](https://dev.mysql.com/doc/refman/8.0/en/commit.html) 和 [mysql-replication 1.0.17](https://pypi.org/project/mysql-replication/1.0.17/)。
+
+`sh labs/mysql-binlog-shipment-outbox/verify.sh` 三次重复＋一次完整下载冷运行。托管 Linux x86_64 / CPython 3.12.16 / MySQL 8.0.46 InnoDB ROW/完整元数据 / mysql-replication 1.0.17 / PyMySQL 1.1.2 / SQLite 3.53.1。源端两条 3/9 件同一次提交，回滚的 99 不出现；只读到第一条时关闭真实复制连接，目标 0 行、原位点不变。SQLite 首条后注入异常也一起回滚。重连从同一提交边界恢复 12，再读下一笔到 17 件；冷运行源提交位点 3362、3916（只是示例输出），和目标一致；错误 UUID 及过期批次不能推进。没有验证轮转、源切换、历史快照、生产 Canal 或其他 Broker、网络故障转移和外部副作用。
+
+10 场景、16 个标注问法、Skill 格式通过；未进行模型客户端调用。清理本轮独立源数据库、目标 SQLite、下载和使用的发行包；无 Docker、无 JAR 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b92f74ea9e7f9d6e60a38ed371191aab28373754)。
