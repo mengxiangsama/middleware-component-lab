@@ -3403,3 +3403,11 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - Debian 13 x86_64 / CPython 3.12.16，`python3 -B labs/configparser-picker-required-layer/verify.py`：普通读取可从 12 误到 80，坏语法后解析器可留 40；严格方案五项无效修订均保留 12，修好后 18。PyYAML 6.0.3，`python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v` 四项通过：普通重复仓键得 50，严格拒绝并保留 2；另拒绝布尔配额、非字符串键以及别名/合并键。分别运行，不是格式之间联调；没有验证配置中心、挂载或真实发货。
 - Skill 格式通过；两条新命中、两条历史回归、一条缺口通过，检查仓库入口和页面相对链接。未在用户客户端安装或调用。
 - 两个试验使用独立临时文件，均已删除；无新 JAR、容器、镜像或 Maven 修改。临时检出留到远端读回后清理。 [场景提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4cfede5d2387496878399f3c9f18a0bbafef42b4)
+
+## 2026-12-08 12:00 整点：关闭通知不能直接当成未付关单
+
+- 选题：对照支付宝 App 支付官方状态说明，填补已有支付幂等与订单关单之间的缺口；同样的 TRADE_CLOSED 可能是未付超时或全退，证据不足或冲突不执行资金/库存动作。
+- Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.53.1，`python3 -B labs/sqlite-closed-payment-reconciliation/verify.py`：合成且已归一化的未付、全退和仅状态进入不同分类；错交易拒绝、异额/错币转待核查；低证据不覆盖已确认结果，冲突需人工消解。两个并发调用各用独立连接，单笔只留一条分类；回滚后另一连接看到零条，重试一条，7 笔内部订单及预留均与原值相同。
+- 没有跑真实支付宝验签、查单/查退款、执行退款或关单、履约、跨库或与既有 PostgreSQL 实验联调；SQLite 只实测本地分类持久化。只用合成数据。
+- Skill 格式及仓库检索演练：全退与仅状态先命中对账、能链接原关单方案；支付重放、超时关单、仓区配额和未覆盖查询均符合预期。未在用户客户端实际安装或调用。
+- 临时数据库随示例自动删除，无 JAR、容器、镜像或缓存改动；两份临时检出待远端读回复测后精准移除。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8556b390882fb2058c21fffc4123f44d770c9a2b)
