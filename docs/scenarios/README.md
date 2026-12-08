@@ -19,3 +19,5 @@
 若问题同时命中已付后全退和未付款关单，从 [支付状态对账](payment-notify-idempotency.md#closed-reconciliation) 开始，再看 [条件关单](order-unpaid-timeout.md)；不能只按状态名匹配到关单。
 
 没有匹配时说明库内缺口，不用名字相似的方案代替。候选见 [待办](backlog.md)。
+
+要复核场景、索引和示例的链接，可在仓库根运行 `python3 skills/middleware-solutions/scripts/check-catalog.py`。它校验[问法夹具](../../skills/middleware-solutions/references/catalog-cases.json)里标注的路径，不评测客户端生成回答。
