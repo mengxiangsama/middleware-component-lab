@@ -211,7 +211,7 @@ def run(config, data):
           "modified payload rejected; monthly earnings 2, not 3")
 
 
-def main(server, base, lib):
+def main(server, base, lib, *, exercise=run):
     with TemporaryDirectory(prefix="mysql-commission-") as directory:
         root = Path(directory)
         data = root / "data"
@@ -249,7 +249,7 @@ def main(server, base, lib):
                 else:
                     raise RuntimeError("isolated MySQL did not start")
                 (root / "init.sql").unlink()
-                run(cfg, data)
+                exercise(cfg, data)
             except Exception:
                 log.seek(0)
                 # No user data is in this lab. Do not log the bootstrap password.

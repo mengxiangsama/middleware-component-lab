@@ -28,3 +28,21 @@ sh labs/mysql-commission-settlement/verify.sh
 2026-12-08，Debian 13 x86_64、CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community Server 8.0.46；真实 InnoDB、默认 REPEATABLE READ。仅测试合成单库事务；没有跑真实支付、提现、退款、复制或现行费率。启动进程与临时数据由测试关闭和清理。
 
 [业务场景](../../docs/scenarios/commission-settlement-replay.md) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html) · [MySQL 8.0.46 监听实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/conn_handler/socket_connection.cc#L1290)
+
+<a id="jdbc-replay"></a>
+
+## Java / Connector/J：不能把 executeUpdate()==1 当成首次入账
+
+连接参数会改变「受影响行数」的语义。这个实测里，空更新的 `INSERT ... ON DUPLICATE KEY UPDATE` 在 `useAffectedRows=false` 时首次与重放都返回 1；设为 true 后首次为 1，重放为 0。客户端与服务端预处理都复测，显式设置 `compensateOnDuplicateKeyUpdateCounts=false`。**不要靠更改线上连接池参数来兜幂等**。用账户行锁、操作表普通 INSERT 和已存业务数据的锁定读：只识别已知唯一键的 1062，内容相同才是重放、不同则冲突，两种连接设置下都只转一次。
+
+**锁超时仍要显式回滚整笔事务。** 负例先写标记，再等被占用的余额行；1205 后，本连接仍能看到前一条未提交标记，其他连接看不到。执行 `rollback()` 后，新连接仍看不到标记或明细，按原业务键重试才写两条流水。安全实现先锁余额再写操作，异常仍整笔回滚。没有把 1213 模拟为已验证，也不把断线后的提交结果直接当作失败。
+
+在上面的 Linux 依赖之外，装 Java 21（含单文件编译模块和 keytool）。默认入口下载并校验 Connector/J 8.4.0 JAR，Java 只连本次回环实例并验证临时 CA。
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --jdbc
+```
+
+2026-12-08，OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 / InnoDB。两种连接设置、有无服务端预处理的计数对比共四组；安全路径在两种计数设置下通过，1205 真超时、回滚后重试通过。不代表所有驱动版本、连接池设置、死锁重试、真实提现或退款。
+
+[Connector/J 连接属性](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_useAffectedRows) · [MySQL 重复键更新](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)

@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 验证证据 |
 | --- | --- | --- |
 | MySQL / InnoDB 账户锁 + 操作主键与双流水 | 业务库是 MySQL；所有写入口先锁账户、后登记操作，只将 1062 按同键同内容判重 | [MySQL 8.0.46 实测](../../labs/mysql-commission-settlement/README.md)，真实并发、回滚及月报 |
+| Java / MySQL：普通 INSERT 判重，不依赖 no-op upsert 行数 | Connector/J 的计数受连接参数影响；1205 要整笔回滚再重试，不留孤立业务标记 | [Connector/J 8.4.0 实测](../../labs/mysql-commission-settlement/README.md#jdbc-replay)，真实 InnoDB 锁超时 |
 | PostgreSQL 操作主键、明细复合键及余额行锁 | 同库余额和流水；并发要保护同一账本，热点需控制锁等待，失败重试整个事务 | [PostgreSQL 实例](../../labs/postgres-commission-settlement/README.md)，含并发、回滚和真实记录核对 |
 | Python Decimal 每笔取整 | 已有付款文本和批准的费率，只解决取整口径；不保证余额、并发或重放正确 | [独立算术例程](../../labs/python-decimal-referral-credit/README.md)，不作为退款规则或联调证据 |
 | 跨库账本、已有数据迁移或外部提现 | 不直接复用 PostgreSQL 事务结论，先设计独立核对与恢复 | 未验证 |
@@ -17,6 +18,8 @@
 
 ```sh
 sh labs/mysql-commission-settlement/verify.sh
+# 在 Java 21 用 Connector/J 独立核对驱动行为
+sh labs/mysql-commission-settlement/verify.sh --jdbc
 # PostgreSQL 替代方案独立验证
 sh labs/postgres-commission-settlement/verify.sh
 python3 -B labs/python-decimal-referral-credit/verify.py -v
