@@ -3495,3 +3495,11 @@ Skill 格式、6 问与相对链接、Shell 语法差异均通过；未装用户
 托管 Linux x86_64 / CPython 3.12.16：`python3 skills/middleware-solutions/scripts/check-catalog.py` 校验 9 个场景、9 个标注问法、索引对应文件与相对证据路径。真实负例在独立检出运行：删掉库存场景索引行报 unregistered；把到期关单证据改为虽然存在但无关的优惠券实验，被拒绝。通过 Skill 格式和 Git 差异检查。这是确定性的结构回归，不是模型或用户客户端调用验证，也不假称每种自然语言写法都能命中。
 
 负例与运行仅在临时检出，待窗口结束和读回后清；无新增镜像、JAR 或全局缓存。[本轮改动提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b7151cd7a262f8188e86de8d50996f8e505f4206)。
+
+## 2026-12-08 临时验证 · 订单有界补扫与坏单隔离
+
+真实 Broker + MySQL 的消息联调已覆盖「漏发」，但扫描始终从第一条失败订单开始会饿死后面的项目。在现有 [关单场景](scenarios/order-unpaid-timeout.md) 添加单页预算、稳定到期截止和独立订单事务，不新建近义场景。对照 [官方 MySQL SELECT](https://dev.mysql.com/doc/refman/8.0/en/select.html)和[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+`sh labs/mysql-order-timeout/verify.sh --bounded-scan` 使用本轮固定发行包，在 OpenAI Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 实测；真实本机 `sched` 执行 6 tick，以可控的业务时间输入验证每页最多 2 条。坏单 1 无预留导致整单回滚，正常 2、3 按进度关闭；排在游标之前才写入的 9 下一整轮处理，未来到期的 4 同样等截止时间；修复 1 后再次命中且只关一次，最终 5 笔均正确且无到期未关。原无参数竞争实验复跑通过。未验证生产调度/选主、断连、不同订单共用 SKU 的高并发或补扫 SLA。
+
+实测与 Skill 校验分开：目录的 9 场景、10 个标注问法、相对链接与 Skill 格式通过，未调用用户客户端。临时实例已退出清理，无全局资源操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a160a30dfb417a01eb9bb97aa7f628daf3db6e2c)。
