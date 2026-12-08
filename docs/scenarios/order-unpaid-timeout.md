@@ -13,8 +13,9 @@
 | 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁竞争、首 SKU 后回滚及游标补扫；不含真实调度器 |
 | 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：实际运行扫描 SQL 和事务，不是调度器联调 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
+| JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
 | RocketMQ 延迟消息 | 要更接近到期触发，需要消息基础设施及失败、重复投递处理 | [官方延迟消息](https://rocketmq.apache.org/docs/featureBehavior/02delaymessage/)，本仓库此场景待联调 |
-| 延迟消息 + 周期扫描 | 消息负责及时叫醒，扫描负责漏触发兜底；两条路调用同一幂等关单逻辑，运维复杂度更高 | 待联调，不是已验证组合 |
+| RocketMQ 延迟消息 + 周期扫描 | 消息负责及时叫醒，扫描负责漏触发兜底；两条路调用同一幂等关单逻辑，运维复杂度更高 | 待联调，不是已验证组合 |
 
 ### 接入位置
 
@@ -29,10 +30,12 @@
 ```sh
 # MySQL：Linux x86_64 非 root，Python 3.12、pip、curl、dpkg-deb
 sh labs/mysql-order-timeout/verify.sh
+# 已有 NATS 时可复跑一次排程 + 扫描组合方案
+sh labs/nats-mysql-order-timeout/verify.sh
 # PostgreSQL：另需 unzip 和 tar
 sh labs/postgres-order-timeout-close/verify.sh
 # 只看本机任务改期时，用 JDK 21
 java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 ```
 
-**2026-12-08 分别实测，不是联调。** MySQL 8.0.46 / InnoDB：真实等待下支付先赢 7/11 不变、关单先赢只归还到 10/15；第一 SKU 后失败两种库存和订单一起回滚，下一扫成功。 PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。都没有真实支付或 Broker；延迟消息与组合方案仍在 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。
+**2026-12-08 分别实测，不是联调。** MySQL 8.0.46 / InnoDB：真实等待下支付先赢 7/11 不变、关单先赢只归还到 10/15；第一 SKU 后失败两种库存和订单一起回滚，下一扫成功。 PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。上述单组件实验没有真实支付或 Broker；另行做过 [JetStream 2.15.3 + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)。RocketMQ 与扫描的组合仍在 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。
