@@ -10,7 +10,7 @@
 
 | 方案 | 适用条件与主要取舍 | 证据 |
 | --- | --- | --- |
-| 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁竞争、首 SKU 后回滚及游标补扫；不含真实调度器 |
+| 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁、多 SKU 回滚；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
 | 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：实际运行扫描 SQL 和事务，不是调度器联调 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
@@ -29,6 +29,8 @@
 ```sh
 # MySQL：Linux x86_64 非 root，Python 3.12、pip、curl、dpkg-deb
 sh labs/mysql-order-timeout/verify.sh
+# 坏单隔离与限制每次扫描量
+sh labs/mysql-order-timeout/verify.sh --bounded-scan
 # 已有 NATS 时可复跑一次排程 + 扫描组合方案
 sh labs/nats-mysql-order-timeout/verify.sh
 # 已有 RocketMQ 时可复跑 DELAY + 扫描组合（需要隔离网络）

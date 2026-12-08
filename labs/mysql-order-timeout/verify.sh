@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#:${1:-}" in
+  0:) target=run_lab.py ;;
+  1:--bounded-scan) target=bounded_scan.py ;;
+  *) echo "usage: sh verify.sh [--bounded-scan]" >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
 test "$(uname -s)" = Linux
@@ -11,4 +15,4 @@ trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 . "$here/mysql-env.sh"
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/run_lab.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/$target" "$server/usr/sbin/mysqld" "$server/usr" "$aio"

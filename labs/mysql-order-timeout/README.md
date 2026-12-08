@@ -30,3 +30,13 @@ sh labs/mysql-order-timeout/verify.sh
 | 同到期时间的分页、过期边界 | 同一秒按 ID 分页；正好到期可关，不能按本地准时支付分支处理；还未到期不关。 |
 
 2026-12-08，OpenAI Linux x86_64 云电脑、CPython 3.12.16、PyMySQL 1.1.2，真实 MySQL Community 8.0.46 / InnoDB、REPEATABLE READ、回环 TCP/TLS；用第三连接读取 `performance_schema.data_lock_waits` 确认阻塞。不含真实定时器、Broker、外部支付、退款、数据库复制、跨库库存、不同订单共用 SKU 的高并发压测与死锁策略。相关：[场景与其他方案](../../docs/scenarios/order-unpaid-timeout.md) · [MySQL 锁定读与会话示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [官方 MySQL 仓库](https://github.com/mysql/mysql-server)。
+
+## 补扫遇到坏订单，不要让同批后面的单一起卡住
+
+若每次都从第一条失败记录重新来，后面的逾期订单可能一直得不到处理。[有界扫描](bounded_scan.py)在一次扫描里固定截止点，按到期时间和 ID 前进，每个 tick 最多处理一页、每个订单独立事务。发现确认的数据不一致时整单回滚，单独报告订单并继续。重扫从头开始，能捡到在当前游标之前才入库的旧对象；还没到当前扫描截止时间的订单留下一轮。生产要把失败订单纳入告警和人工/自动修复，不因“已跳过”而标成已处理。
+
+```sh
+sh labs/mysql-order-timeout/verify.sh --bounded-scan
+```
+
+云端真实 Python `sched` 固定延迟运行 6 个 tick，截止时间输入为受控夹具；MySQL 8.0.46 验证：缺预留的订单 1 回滚，同页订单 2 与下一页订单 3 正常关闭；晚进入且排在游标之前的 9 下一轮才关闭；订单 4 到期后下一轮关闭；人工补齐订单 1 预留后，下轮只归还一次。最终 5 个订单关闭，独立连接读不到到期未关单。未验证多机器选主、调度平台、进程崩溃、超大积压、超过页预算时的线上时效或数据库断连重试。程序只识别夹具的数据不一致，不吞数据库异常。
