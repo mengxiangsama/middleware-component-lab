@@ -3332,3 +3332,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 H2 内存夹具、事务与 PostgreSQL 日报时段，本轮补 H2 JDBC 的同表对照与读会话变时区。
 - Debian 13 x86_64 / OpenJDK21.0.13.1 / H2 2.5.252（JAR SHA-256 `90b11dc413da82070ef15fc943282c1408e6ffd34fa68998335fea8603b5ff20`），`sh labs/h2-warehouse-scan-offset/verify.sh`。实际两笔 wall 均09:00，换 -04:00 的读连接仍读回东京 +09:00、上海 +08:00，按绝对时刻返回东京00:00Z后上海01:00Z，严格小于00:30Z只有东京。不是其他数据库、地区规则或真实业务迁移验证。
 - Java 源码运行使用临时内存库，进程结束释放；隔离 JAR 留待最终独立重跑之后删除。无容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6bba3e1c2640b84cee5e19184d3f1de7e8ed8751)
+
+## 2026-12-08：PostgreSQL 17 发货过账的整笔事务时限
+
+- 选题：已有发货截止时钟、锁与租约教程，本轮验证只限单句仍可能超业务时限并真实提交。
+- Debian 13 x86_64 / PostgreSQL17.8（Zonky 17.8.0 Linux SHA-256 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）/ CPython3.12.16 / psycopg3.3.2，使用本轮已核二进制执行 `sh labs/postgres-shipment-transaction-budget/verify.sh`。单句 1 秒、两次 650ms 实际过账；整事务 1100ms 在第二步触发 25P04 且连接关闭，新读连接看到对照已过账1、限时批次未过账0。未验证连接池、真实业务和跨服务作用。
+- 每次回环服务器/隔离数据库已清理，阶段 JAR、解包二进制和独立驱动待最后重跑再删；无镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/61bee1e49449f28c5adbd9cf6cfecfb476fa11ba)
