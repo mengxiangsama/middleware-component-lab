@@ -3350,3 +3350,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Redis Streams接管/进度/裁剪，本轮补接管后普通 XACK 不按客户端所有权校验的 PEL 风险。
 - Debian 13 x86_64 / CPython3.12.16 / Redis7.4.12（官方源码 SHA-256 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924，本轮 make -j4 MALLOC=libc OPTIMIZATION=-O1），`python3 -B labs/redis-stream-owner-ack-guard/verify.py ...redis-server ...redis-cli`。真实回环单实例：接管后旧普通 XACK 意外返回1，PEL/后继接管为空，XRANGE 有原记录；脚本检查 owner 与实际投递次数后旧 owner 和旧次数均0且保留 B/2，持久化合成结果后正确 ACK 1、重复0。仅 ACK 栅栏，不证明旧 Worker 数据库写入被拦或业务恰好一次。
 - 真实临时 Redis 进程、数据与日志已清；源码/编译仅留独立目录待最终重跑后删，无 Docker、镜像或共享缓存处理。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c61721a6b34369b443e6a305cac44f9ed688b080)
+
+## 2026-12-08：Python JSON Patch 副本提交与精确指针
+
+- 选题：已有 Kustomize 下标保护，补原生运行时库的 in_place 与业务快照提交。
+- Debian 13 x86_64 / CPython3.12.16 / jsonpatch1.33/jsonpointer3.0.0，隔离依赖目录，`python3 -B labs/jsonpatch-warehouse-atomic-candidate/verify.py`。真实库执行旧修订测试前已就地改额度 9 而版本仍7；先副本后整体提交拒绝旧版本或 JsonPointerException 时均保留 4/7，正确转义路径到 9/8，保留南仓5，旧补丁重投拒绝。不推断 HTTP PATCH 服务、数据库 CAS 或真仓规则。
+- 纯内存，Python 依赖只装本段独立路径，最终复测后删；没有 JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d1199318df7151bce5f78db4b714e23126a8b726)
