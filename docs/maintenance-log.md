@@ -3382,3 +3382,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - Debian 13 x86_64 自有云、CPython3.12.16：`sh labs/postgres-shipment-lease-claim/verify.sh` 用 PostgreSQL17.8/psycopg3.3.2 实测锁住000021时仍领000022、同秒到期重领 epoch1→2、旧代和重复回执均0行。`python3 -B labs/redis-stream-owner-ack-guard/verify.py <server> <cli>` 用官方源码 7.4.12 SHA256 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924 构建的隔离实例，旧普通 ACK 清除 PEL 而原记录仍在，有归属的旧确认返回0、B 正确确认1、重复0。两个组件分别复跑，未联调真实发货、故障转移或者跨库副作用。
 - Skill 格式通过，测试两条发货接管问题命中、新旧场景互不冲突、无对应问题返回缺口；链接与证据边界核对通过，不代表客户端 Skill 调用。
 - PostgreSQL 和 Redis 实例分别关闭且临时数据被清理。Redis 编译、源包和本轮检出只保留于本轮工作区，最终复测后精准清理并留 Activity 证据，无共享缓存或 Docker 镜像变更。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f8135effab142996c4448842e1ac15dfce2a9d07)
+
+## 2026-12-08 临时续跑：发货落库后发布事件的状态核对
+
+- 选题：业务从「先落库再发消息」查到能复用的 Outbox 方案，集中说明事务提交、实际触发器值和外部投递是三个不同核对点。
+- Debian 13 x86_64 / CPython3.12.16 / SQLite3.53.1，`python3 -B labs/sqlite-returning-trigger-outbox/verify.py` 实跑：000031 直接引用 RETURNING，已提交业务12件/事件0；000032 按主键重读后明细12/事件12，独立连接在提交前没有看到 outbox。此轮仅验证真实 SQLite 写入；Debezium 历史证据保持原日期，未复跑；RocketMQ/外部 Broker 与消费幂等均未联调。
+- Skill 格式和仓库索引演练通过，发货落库与待发件数两条查询命中，新旧场景不串路，无匹配返回缺口；本地路径和组件入口核对，不是客户端已安装或实际调用。
+- SQLite 一次性数据库和运行数据随入口清理，前轮 Redis 解包和编译已删除；临时检出复核后删，不动 Docker、共享缓存。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fac63f100b192205aac4047d7a33fd75e214e7e2)
