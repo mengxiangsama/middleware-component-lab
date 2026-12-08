@@ -3302,3 +3302,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有库约束、索引与租约示例；本轮补业务把 NULL 明确定义成全局作用域时普通唯一键对 UPSERT 的陷阱。
 - Debian 13 x86_64，PostgreSQL17.8（Zonky 17.8.0 Linux SHA-256 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）、CPython3.12.16、psycopg3.3.2；`sh labs/postgres-carrier-default-quota/verify.sh`（云端复用本段已验临时二进制和驱动）。真实库两次 NULL 默认写在普通 UNIQUE 得 12、18 两条；NULLS NOT DISTINCT + UPSERT 后新连接实见 A 全局18、A 东仓6、B 全局5。随后冲突 INSERT 返回 23505。单节点回环，无线上迁移、鉴权体系或并发顺序测试。
 - 每个实际实例/数据已删除；独立下载 JAR、解包二进制及依赖仅留到最终检出重跑后删，无镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eed6441db16911ca6f552a4063440871b1c71753)
+
+## 2026-12-08：Python lru_cache 冷报价同键重复加载
+
+- 选题：已有 Caffeine 与 Go singleflight 等方案；补 Python 标准库缓存线程安全仍可能重复查询，测试不同仓不被同一把锁串行。
+- Debian 13 x86_64 / CPython3.12.16，`python3 -B labs/functools-warehouse-quote-cold-load/verify.py`。真实 Python 两线程屏障验证默认同键加载2次，报价各1190；仓锁放到缓存函数外以后调用1次且返回不变；独立仓的两个实际加载能同时过屏障，各得1190/1290。合成内存下游，不测试多进程、异常恢复或真实报价接口。
+- 无文件、JAR、镜像或运行残留。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e155103f89a2ba2e4c2c284d5507c1db6a01cc9)
