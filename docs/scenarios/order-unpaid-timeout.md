@@ -6,18 +6,19 @@
 
 ## 建议怎么使用？
 
-如果订单和库存由同一个 PostgreSQL 管理、可接受随扫描间隔和积压变化的触发延迟，先用**定时扫描 + 数据库条件关单**。扫描器只找候选 ID，条件更新决定是否真正关单；库存归还和状态落库在同一个事务中。不以调度器成功、取消 Future、消息送达或某次候选读到 PENDING 作为已关单的证据。
+如果订单和库存由同一个 MySQL 或 PostgreSQL 管理、可接受随扫描间隔和积压变化的触发延迟，先用**定时扫描 + 数据库条件关单**。扫描器只找候选 ID，条件更新决定是否真正关单；库存归还和状态落库在同一个事务中。不以调度器成功、取消 Future、消息送达或某次候选读到 PENDING 作为已关单的证据。
 
 | 方案 | 适用条件与主要取舍 | 证据 |
 | --- | --- | --- |
-| 定时扫描 + PostgreSQL 条件关单（推荐起点） | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：实际运行扫描 SQL 和事务，不是调度器联调 |
+| 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁竞争、首 SKU 后回滚及游标补扫；不含真实调度器 |
+| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：实际运行扫描 SQL 和事务，不是调度器联调 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | RocketMQ 延迟消息 | 要更接近到期触发，需要消息基础设施及失败、重复投递处理 | [官方延迟消息](https://rocketmq.apache.org/docs/featureBehavior/02delaymessage/)，本仓库此场景待联调 |
 | 延迟消息 + 周期扫描 | 消息负责及时叫醒，扫描负责漏触发兜底；两条路调用同一幂等关单逻辑，运维复杂度更高 | 待联调，不是已验证组合 |
 
 ### 接入位置
 
-- 下单事务：记录库存预留、PENDING、到期时间。扫描服务：[scan.sql](../../labs/postgres-order-timeout-close/scan.sql) 找候选，固定一轮的可信时间点并分页。关单服务：[close.sql](../../labs/postgres-order-timeout-close/close.sql) 重新验证到期及状态，仅按实际关闭的订单归还库存。支付服务：用自己的原子状态迁移竞争，不直接覆写关闭状态。
+- 下单事务：记录库存预留、PENDING、到期时间。扫描服务：[MySQL scan.sql](../../labs/mysql-order-timeout/scan.sql) 或 [PostgreSQL scan.sql](../../labs/postgres-order-timeout-close/scan.sql) 找候选，固定一轮的可信时间点并分页。关单服务使用各自的条件更新重新验证到期及状态，仅按实际关闭的订单归还库存。支付服务：用自己的原子状态迁移竞争，不直接覆写关闭状态。
 - 超时重跑：条件更新返回零行就不释放库存。若事务失败，关闭和释放一起回滚；重扫重新判断。
 - 真实支付：对权威支付渠道已扣款但回调迟到、支付状态查询失败、关单后收到成功回调，明确进入渠道对账、退款或人工补偿。只有本地 UPDATE 条件不能替代渠道状态；这几条生产路径本实验未验证。订单和库存跨库时也不能使用单库事务结论。
 
@@ -26,10 +27,12 @@
 ### 最小验证
 
 ```sh
-# Linux x86_64 非 root，Python 3.12、pip、curl、unzip、tar
+# MySQL：Linux x86_64 非 root，Python 3.12、pip、curl、dpkg-deb
+sh labs/mysql-order-timeout/verify.sh
+# PostgreSQL：另需 unzip 和 tar
 sh labs/postgres-order-timeout-close/verify.sh
 # 只看本机任务改期时，用 JDK 21
 java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 ```
 
-**2026-12-08 两个独立实测，不是联调。** PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。都没有真实支付或 Broker；延迟消息与组合方案仍在 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。
+**2026-12-08 分别实测，不是联调。** MySQL 8.0.46 / InnoDB：真实等待下支付先赢 7/11 不变、关单先赢只归还到 10/15；第一 SKU 后失败两种库存和订单一起回滚，下一扫成功。 PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。都没有真实支付或 Broker；延迟消息与组合方案仍在 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。

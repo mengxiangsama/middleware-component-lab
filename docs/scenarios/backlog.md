@@ -10,4 +10,4 @@
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 消息进度与 PostgreSQL 业务写入联调 | 未联调；需验证库已提交但 ACK 丢失时重放、外部幂等和跨服务异常；承运商部分见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；真实顺丰、平台写回和重复回写未验证。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 消息投递重试、发送后宕机和消费幂等 | 本轮仅验证 SQLite 本地事务；需独立做 Broker 至消费端联调。 |
-| [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、多个 SKU 归还 | 未验证；不能直接搬用同库单 SKU 例程。 |
+| [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、不同订单共用 SKU 及锁重试 | 已验 MySQL 同库单订单多个 SKU；其它未验证，不能套用同库结论。 |
