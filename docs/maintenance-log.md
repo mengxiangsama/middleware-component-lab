@@ -3569,3 +3569,11 @@ Skill 目录/格式和 Git 差异通过，10 场景、17 个标注问法；混�
 托管 Debian Linux x86_64，OpenJDK 21.0.13.1，MySQL 8.0.46/InnoDB REPEATABLE READ，Connector/J 8.4.0，TLS。运行 `sh labs/mysql-checkout-reservation/verify.sh --late-payment` 两次隔离重跑和一次冷下载；另跑原始命令及 `--lifecycle` 回归。可卖库存 1→0→1→0，前后卖给不同订单的预留是真实事务。查不到、异额、异商户时待核查为 0，插入后回滚也为 0；另一连接实际等待 InnoDB 锁，重试提交和重投后只留 1 条 1990 分/CNY 待核查，同渠道交易改绑另一支付尝试被拒。原订单保持 CLOSED，新订单 PENDING 且只保留自己的预留，库存仍 0。渠道证据为夹具，未连支付宝、未验真实回调、退款、外部履约或启动对账 Worker。
 
 Skill 区分 App 签名、渠道结论和库存状态，10 场景、18 标注问法、格式与差异通过，未调用认证客户端。五个独立测试实例都退出；本轮两份 Connector/J JAR、解包、测试信任库和临时目录均已清，未触碰 Docker、共享 Maven 缓存或用户电脑。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/db82e5fb4836470b06aa881d4a4ed7cafd745f9e)。
+
+## 2026-12-09 03:00 · Canal Protobuf 的一条变更有两行，RocketMQ 重投仍记 7 件
+
+接续原始 MySQL CDC 位点恢复。本轮只验证 [Canal 格式和 RocketMQ 消费段](../labs/canal-rocketmq-shipment-replay/README.md)，不重复实现上游。缺口是同一 Entry 有多个 RowData，不能用文件/位置或批次当业务唯一键。官方 [Canal MQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart)、[1.1.8 非 raw-entry 序列化](https://github.com/alibaba/canal/blob/canal-1.1.8/connector/core/src/main/java/com/alibaba/otter/canal/connector/core/util/CanalMessageSerializerUtil.java)、[RocketMQ 进度](https://rocketmq.apache.org/docs/featureBehavior/09consumerprogress/)区分源、消费组与业务事务。
+
+托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / Canal 1.1.8 官方编解码 / 真实 RocketMQ 5.3.4 Remoting 单 Broker / SQLite JDBC 3.51.2.0、库 3.51.2。预取后运行 `python3 -B labs/canal-rocketmq-shipment-replay/run.py`，再全新下载运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh`。构造时批次 41/99，用官方同一非 raw-entry 分支两份字节一致，解码均为 0；同一 Entry 位点的 3、4 两行均被读取。第一次首行写入后回滚，独立连接读 0/0；真实重投第一次提交后返回重试，读 2 行 7 件；再次重投和以新 Broker 消息重发后均仍 2/7。暖跑关停后独立打开 SQLite 再核对 SHIP-A=3、SHIP-B=4。有同 ID 改件数时，直接运行相同消费事务验证上一条新写也一起回滚。没有测试 Canal Server、实际源 MySQL 及其位点、消费组重启/位点恢复、云 ONS、死信耗尽、真实出库或高并发。
+
+Skill 10 场景 / 19 标注问法、格式及 Git 差异通过；未调用认证客户端。两套 NameServer、Broker、测试 JVM 均退出，清理两套解包、JAR（167+166）、本机 SQLite、日志和临时文件；无 Docker、共享缓存或本地电脑操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3969266c2be14241beb3c0d7b01f63023f062ea)。
