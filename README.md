@@ -11,6 +11,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 整车已满 100，限品优惠券怎么还不可用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md)，MySQL 实测按适用行金额判定。 |
 | 支付宝返回 TRADE_CLOSED，能按未付款关单吗 | [先区分超时和全退](docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，仅有状态则待核查。 |
 | 佣金结算通知重放，如何不漏流水也不多转余额 | [佣金结算的双流水](docs/scenarios/commission-settlement-replay.md)，MySQL 8.0 / InnoDB 与 PostgreSQL 分别实测，按流水方向记账。 |
 | 支付回调发了两次，怎样不重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md)，核对金额、两层幂等和回滚。 |

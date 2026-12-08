@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [限品优惠券门槛](coupon-scoped-threshold.md) | 下单重算与核销的事务门禁、叠券与退款分摊、旧配置迁移 | 已实测 MySQL 单语句报价；未验证核销、Java Mapper 或现网迁移。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL 8.0 / InnoDB 与 PostgreSQL 各自验证单库合成计提及结算，Python 算术单独运行。 |
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道验签、查单与查退款、重复扣款对账和跨系统投递 | 已用合成证据验证 SQLite 对账分类与重放；未验证真实渠道资金结论、退款/履约执行、Redis 或跨库联合。 |
