@@ -3308,3 +3308,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 Caffeine 与 Go singleflight 等方案；补 Python 标准库缓存线程安全仍可能重复查询，测试不同仓不被同一把锁串行。
 - Debian 13 x86_64 / CPython3.12.16，`python3 -B labs/functools-warehouse-quote-cold-load/verify.py`。真实 Python 两线程屏障验证默认同键加载2次，报价各1190；仓锁放到缓存函数外以后调用1次且返回不变；独立仓的两个实际加载能同时过屏障，各得1190/1290。合成内存下游，不测试多进程、异常恢复或真实报价接口。
 - 无文件、JAR、镜像或运行残留。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e155103f89a2ba2e4c2c284d5507c1db6a01cc9)
+
+## 2026-12-08：Python packaging 按已验证补丁线选规则包
+
+- 选题：现有 pip 摘要和 uv 锁分别解决制品完整性和依赖复现，本例帮助业务更新器限制候选版本范围。
+- Debian 13 x86_64 / CPython3.12.16 / packaging26.4，`python3 -B labs/packaging-warehouse-patch-selection/verify.py`；预装与独立 pip 目录均实跑。词法错选1.4.9；PEP 440 限1.4.2补丁线的稳定上游版本选1.4.10，另隔离坏版本；同批只有 RC、本地补丁或1.5.0时保留正在用的1.4.9；宽 `~=1.4` 会放行1.5.0。未安装任何例程规则包、未验证 pip 完整解析或真实制品库。
+- 单轮隔离的 packaging 下载和依赖目录，最终检出复跑后删。无 JAR、容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4038f03ec0739e31cba099744b3b0fd32fde709)
