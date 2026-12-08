@@ -3595,3 +3595,11 @@ Skill 10 场景 / 20 标注问法，格式和 Git 差异通过，未调用认证
 原 `--source` 与默认重投模式回归通过，分别仍 12 件、7 件。只重启 Canal，且已观察到位点文件落下，未测刷盘前中断、MQ 成功但 Canal 未确认、文件损坏、日志轮转、GTID、Pod 替换、云 ONS 或其他组件重启。
 
 Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运行认证客户端。所有本轮测试进程退出；各次脚本的独立解包与临时数据库均清理，另删本轮重复运行依赖快照的 166 个 JAR 及发行包，仓库无生成 JAR、Docker 未安装、未触碰共享依赖缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eeb50c5ddbafc346e31bbe4bf772a19cb69c7770)。
+
+## 2026-12-09 06:00 · Canal 已发送但文件位点仍旧：重发不重复记发货件数
+
+接续已保存位点的重启案例。新增 [位点未刷新后重发](../labs/canal-rocketmq-shipment-replay/README.md#source-unflushed)，回答重启后为什么会收到内容相同但偏移不同的两条消息；补发货场景、Canal 组件与 Skill 关键词。不从下游总数推断没有重发。对照 Canal 1.1.8 [发送回调](https://github.com/alibaba/canal/blob/canal-1.1.8/server/src/main/java/com/alibaba/otter/canal/server/CanalMQStarter.java)、[定时刷文件](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)及 [RocketMQ 消费重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
+
+托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / MySQL 8.0.46 ROW/FULL / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2），`sh labs/canal-rocketmq-shipment-replay/verify.sh --source-unflushed` 预取跑两次、完整冷下载跑一次。冷跑源到 2651，下游已提交 4 行 19 件，文件仍在 binlog.000001:2313；这时才 SIGKILL 独立 Canal JVM，确认停后文件不变。停机时提交 6，目标仍 19；原配置重启且出现新复制连接，后续提交 8 作核对点。夹具中的 7 件事件前后源位置同为 binlog.000001:2562，RocketMQ 队列 0 位置 1、3，两次重试计数均为 0；是两条新的队列记录中的同一业务事件，不是消费失败重投。同 ID 第二份不新增；最终实收 6 行 33 件、全部对上、回滚 99 缺席。测试把文件刷新周期放到 30 秒扩大窗口，不是部署建议，也未验证 Canal 内部 ACK 丢失、文件损坏、掉电、轮转、Broker 重启或云 ONS。
+
+`--source-restart`、`--source`、默认模式回归仍为 26、12、7 件。Skill 10 场景、22 标注问法、格式及 Git 差异检查通过，没有调用认证客户端。脚本结束并核对本轮进程退出，临时目录、数据库、解包均已清理，另移除预取的 166 个 JAR 和相关归档；无 Docker，不触碰共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48c0d476cd5ea29bae62a86d7fdbd1682cef7826)。
