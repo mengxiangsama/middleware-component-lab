@@ -3519,3 +3519,11 @@ Skill 检索沿“同券并发下单 / 核销后失败回滚”命中原场景�
 托管 Linux x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 / InnoDB REPEATABLE READ / TCP TLS。原 `sh labs/mysql-checkout-reservation/verify.sh` 回归通过；`sh labs/mysql-checkout-reservation/verify.sh --lifecycle` 三次复测及一次完整下载冷运行通过。从真实结算后库存 5/10 起，第一项归还后注入异常仍 5/10、订单仍可重试；另一个 JDBC 连接确实观察到锁等待，随后重复关单不命中。实际归还 3/4 到 8/14，不动其它单的共享 SKU；旧结算重放保留原 ID 和到期时间，不重开。下一截止时间释放另一订单一件，最终 8/15；本地标记已付的 2 件仍扣着。支付是本地状态夹具；未运行真实渠道、生产定时、跨库、同时关闭不同订单的负载或死锁重试。
 
 Skill 分路径检查“下单关单同表／实际预留”可到同一实验；目录 9 场景、12 个标注用例、相对证据和 Skill 格式通过，不是客户端调用。临时 MySQL、信任库、下载包和本轮 Connector/J JAR 已清，无 Docker 镜像或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/39ac176f5a2582a645e52261296458e372a42407)。
+
+## 2026-12-08 21:00 · 一笔付款的部分退款额度
+
+现有 JDK/H2 实验回答单行按件分摊和待决门禁；不能给不同商品行共享的原付款设总上限。新增 [部分退款额度](scenarios/partial-refund-budget.md)及 [MySQL 实验](../labs/mysql-partial-refund-budget/README.md)，从首页和 MySQL 组件反查。全程按原付款记录锁住额度操作，已退与未决一起占用；渠道操作不放在数据库锁内。读 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) 和 [隔离级别](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html)。
+
+`sh labs/mysql-partial-refund-budget/verify.sh` 三次复测加一次完整下载冷运行。托管 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB READ COMMITTED，独立 TLS 连接。真实锁等待后，已实付 9999 分不能同时接受 6000 和 4000；UNKNOWN 仍占 6000，用原请求键回放同一退款号，改金额或对不上证据不变。回滚不吞额度；明确拒绝释放 3999，冲突的后续成功转待查，合成终态最终合计 9999。真实渠道、签名、网络断连、商品行分摊、消息投递与跨库未验，只有本地数据库状态与金额。
+
+Skill 问法走付款总额而非回调重投/未付款关单，10 场景、13 标注用例和格式通过，未调用用户客户端。独立数据库、下载包和解包已清，无 Docker、无新增 JAR 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/116d36c27a0c86715b546e3234bee83fc19e391c)。
