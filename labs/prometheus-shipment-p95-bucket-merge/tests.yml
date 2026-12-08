@@ -1,0 +1,43 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",le="0.1"}'
+        values: '0+995x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",le="0.5"}'
+        values: '0+999x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",le="1"}'
+        values: '0+1000x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",le="2"}'
+        values: '0+1000x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",le="+Inf"}'
+        values: '0+1000x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="east",le="0.1"}'
+        values: '0+0x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="east",le="0.5"}'
+        values: '0+0x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="east",le="1"}'
+        values: '0+5x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="east",le="2"}'
+        values: '0+10x6'
+      - series: 'shipment_duration_seconds_bucket{warehouse="east",le="+Inf"}'
+        values: '0+10x6'
+    promql_expr_test:
+      - expr: round(1000 * fleet:shipment_duration_seconds:p95)
+        eval_time: 6m
+        exp_samples: [{labels: '{}', value: 96}]
+      - expr: round(1000 * warehouse:shipment_duration_seconds:p95)
+        eval_time: 6m
+        exp_samples:
+          - {labels: '{warehouse="east"}', value: 1900}
+          - {labels: '{warehouse="west"}', value: 95}
+      - expr: round(1000 * avg(warehouse:shipment_duration_seconds:p95))
+        eval_time: 6m
+        exp_samples: [{labels: '{}', value: 998}]
+      - expr: fleet:shipment_duration_seconds:p95 > bool 0.25
+        eval_time: 6m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: avg(warehouse:shipment_duration_seconds:p95) > bool 0.25
+        eval_time: 6m
+        exp_samples: [{labels: '{}', value: 1}]

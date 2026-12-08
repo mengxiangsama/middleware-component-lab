@@ -493,6 +493,8 @@ Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、�
 
 ## Prometheus
 
+[经典直方图 P95 按桶聚合](../../labs/prometheus-shipment-p95-bucket-merge/README.md)实测先聚合相同边界的 bucket，再算总体和分仓百分位。
+
 采集 Spring Boot 应用的 JVM 指标，见 [Actuator 搭配 Prometheus](release-tools.md#搭配-prometheus-采集应用指标)。下方告警规则实验使用官方镜像 `prom/prometheus:v3.16.0` 中的 `promtool` 直接注入样本，无需启动应用或 Prometheus 服务端。[3.16.0 发布记录](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
 
 | 3.16.0 主要功能 | 教程状态 |
