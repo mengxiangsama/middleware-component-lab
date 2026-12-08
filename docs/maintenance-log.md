@@ -3375,3 +3375,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - **组件实测（独立、不等于组合联调）**：OpenAI 自有云 Debian 13 x86_64 / CPython 3.12.16 / PostgreSQL17.8（Zonky 17.8.0 Linux 包 SHA256 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）/ psycopg3.3.2，`sh labs/postgres-order-timeout-close/verify.sh` 使用本轮隔离二进制与驱动。实际扫描 30 分钟边界；第三连接通过 pg_blocking_pids 观测两个竞争方向。支付先提交→PAID/7，关单先提交→CLOSED/10，仅归还一次；回滚回到 PENDING/7、后续可重试；未到期仍 PENDING/7。本机现有 `java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java` 在 JDK21.0.13.1 复跑，队列101对1、已付不关，状态为本机夹具。没有验证真实支付渠道、调度平台、RocketMQ 或跨库库存；候选组合留待办。
 - **Skill 检索与语法（单独）**：quick_validate 通过；检查条目、链接、组件反向入口与证据，按仓库路径演练「订单超过30分钟未付款」「付款和关单同时发生」均命中 order-unpaid-timeout，未知清关问题返回库内缺口。未安装或调用用户客户端，此结果不是客户端集成测试。
 - 每次回环 PostgreSQL 实例、数据库和输出随脚本清理；发行包 JAR、解包目录与独立依赖留待干净检出重跑，完成后定向清理并记录在 Activity。无 Docker 镜像或共享缓存变动。此为手动一轮，11:00 整点计划不变。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9c2d659a430a41beb5f1e7a66b08006717c3616c)
+
+## 2026-12-08 临时续跑：发货任务超时重领与迟到回执
+
+- 选题：用一个真实运营问题串起现成 PostgreSQL 任务租约和 Redis Streams 接管入口，不重复制作用例。场景新增可推荐方案、适用条件、边界、组件反向索引与待验证组合。
+- Debian 13 x86_64 自有云、CPython3.12.16：`sh labs/postgres-shipment-lease-claim/verify.sh` 用 PostgreSQL17.8/psycopg3.3.2 实测锁住000021时仍领000022、同秒到期重领 epoch1→2、旧代和重复回执均0行。`python3 -B labs/redis-stream-owner-ack-guard/verify.py <server> <cli>` 用官方源码 7.4.12 SHA256 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924 构建的隔离实例，旧普通 ACK 清除 PEL 而原记录仍在，有归属的旧确认返回0、B 正确确认1、重复0。两个组件分别复跑，未联调真实发货、故障转移或者跨库副作用。
+- Skill 格式通过，测试两条发货接管问题命中、新旧场景互不冲突、无对应问题返回缺口；链接与证据边界核对通过，不代表客户端 Skill 调用。
+- PostgreSQL 和 Redis 实例分别关闭且临时数据被清理。Redis 编译、源包和本轮检出只保留于本轮工作区，最终复测后精准清理并留 Activity 证据，无共享缓存或 Docker 镜像变更。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f8135effab142996c4448842e1ac15dfce2a9d07)
