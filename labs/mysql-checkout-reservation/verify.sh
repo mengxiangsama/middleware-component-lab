@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+test "$#" -le 1
+case "${1:-}" in
+    ""|--lifecycle) ;;
+    *) printf 'usage: %s [--lifecycle]\n' "$0" >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
 test "$(uname -s)" = Linux
@@ -24,4 +28,4 @@ else
 fi
 printf '%s  %s\n' d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 "$jar" | sha256sum -c -
 PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B \
-    "$lab/run_jdbc.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$jar"
+    "$lab/run_jdbc.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$jar" "$@"

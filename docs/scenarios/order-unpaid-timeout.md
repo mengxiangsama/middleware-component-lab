@@ -24,11 +24,15 @@
 
 支付宝 `TRADE_CLOSED` 同时可能表示未付超时或已付后全退；如果业务问题带这个状态，先看[支付状态对账](payment-notify-idempotency.md#closed-reconciliation)，不能用关闭状态本身触发本节关单或库存归还。
 
+已有 Java 下单服务时，先用[同库生命周期实验](../../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)串起结算和关单：两者共用订单 ID、库存及预留，不用另一套夹具替代真正的订单。实际同库代码见 [StockCheckout.java](../../labs/mysql-checkout-reservation/StockCheckout.java)。此路径验证重复关单、共享 SKU 的其它订单不受影响、以及关单后旧结算不重开，不是实际调度器或支付联调。
+
 ### 最小验证
 
 ```sh
 # MySQL：Linux x86_64 非 root，Python 3.12、pip、curl、dpkg-deb
 sh labs/mysql-order-timeout/verify.sh
+# Java 下单和到期关单共用 MySQL 表，需 JDK 21
+sh labs/mysql-checkout-reservation/verify.sh --lifecycle
 # 坏单隔离与限制每次扫描量
 sh labs/mysql-order-timeout/verify.sh --bounded-scan
 # 已有 NATS 时可复跑一次排程 + 扫描组合方案

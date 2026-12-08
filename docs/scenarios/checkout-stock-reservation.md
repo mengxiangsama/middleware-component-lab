@@ -12,4 +12,4 @@
 
 服务端报价和勾选行 → 短事务插单、逐 SKU 条件扣减与写预留 → 提交后输出订单号。失败完整回滚。已读库存量可能过期，已知回滚不会视为订单已受理；网络中断导致提交结果不明时用原请求键确认。
 
-2026-12-08 在真实 MySQL 8.0.46 + Connector/J 8.4.0 实测，未联调支付、跨库或真实商城。到期释放见[另一个场景](order-unpaid-timeout.md)；购物车优惠券报价见[限品券门槛](coupon-scoped-threshold.md)。
+2026-12-08 在真实 MySQL 8.0.46 + Connector/J 8.4.0 实测，未联调支付、跨库或真实商城。[同库生命周期实验](../../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)继续用实际结算订单关单：只还本单预留，关单后同键提交也不重开。调度选型见[关单场景](order-unpaid-timeout.md)；购物车优惠券报价见[限品券门槛](coupon-scoped-threshold.md)。

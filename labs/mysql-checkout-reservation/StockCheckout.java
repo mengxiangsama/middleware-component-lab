@@ -56,14 +56,18 @@ public final class StockCheckout {
     }
 
     static Order attempt(Connection tx, long buyer, String key, List<Line> items) throws Exception {
+        return attempt(tx,buyer,key,items,1800);
+    }
+
+    static Order attempt(Connection tx, long buyer, String key, List<Line> items, long expiresAt) throws Exception {
         if (tx.getAutoCommit()) throw new IllegalStateException("begin checkout transaction first");
         var needed = quantities(items);
         byte[] digest = fingerprint(needed);
         long orderId;
         try (var insert = tx.prepareStatement(
-                "INSERT INTO purchase_order(buyer_id,request_key,payload_hash) VALUES (?,?,?)",
+                "INSERT INTO purchase_order(buyer_id,request_key,payload_hash,expires_at) VALUES (?,?,?,?)",
                 Statement.RETURN_GENERATED_KEYS)) {
-            insert.setLong(1,buyer); insert.setString(2,key); insert.setBytes(3,digest);
+            insert.setLong(1,buyer); insert.setString(2,key); insert.setBytes(3,digest); insert.setLong(4,expiresAt);
             insert.executeUpdate();
             try (var ids = insert.getGeneratedKeys()) {
                 check(ids.next(),"new order ID absent"); orderId = ids.getLong(1);
@@ -83,7 +87,7 @@ public final class StockCheckout {
         }
 
         try (var debit = tx.prepareStatement(sqlReserve);
-             var hold = tx.prepareStatement("INSERT INTO reservation VALUES (?,?,?)")) {
+             var hold = tx.prepareStatement("INSERT INTO reservation(order_id,sku_id,units) VALUES (?,?,?)")) {
             for (var entry : needed.entrySet()) {
                 long sku = entry.getKey(); int units = entry.getValue();
                 debit.setInt(1,units); debit.setLong(2,sku); debit.setInt(3,units);
@@ -96,11 +100,16 @@ public final class StockCheckout {
     }
 
     static Order checkout(Connection db, long buyer, String requestKey, List<Line> lines) throws Exception {
+        return checkout(db,buyer,requestKey,lines,1800);
+    }
+
+    static Order checkout(Connection db, long buyer, String requestKey, List<Line> lines,
+                          long expiresAt) throws Exception {
         check(db.getAutoCommit(),"connection already in transaction");
         db.setAutoCommit(false);
         boolean resolved=false;
         try {
-            Order order = attempt(db,buyer,requestKey,lines);
+            Order order = attempt(db,buyer,requestKey,lines,expiresAt);
             db.commit(); resolved=true;
             return order;
         } catch (Exception error) {
@@ -193,6 +202,122 @@ public final class StockCheckout {
         }
     }
 
+    static int update(Connection tx, String sql, long... args) throws SQLException {
+        try (var st=tx.prepareStatement(sql)) {
+            for (int i=0;i<args.length;i++) st.setLong(i+1,args[i]);
+            return st.executeUpdate();
+        }
+    }
+
+    static boolean closeDue(Connection tx, long id, long cutoff, boolean failAfterFirst) throws SQLException {
+        if (tx.getAutoCommit()) throw new IllegalStateException("close needs its own transaction");
+        if (update(tx,"UPDATE purchase_order SET status='CLOSED' " +
+                "WHERE order_id=? AND status='PENDING' AND expires_at<=?",id,cutoff)!=1) return false;
+        List<Line> held=new ArrayList<>();
+        try (var st=tx.prepareStatement("SELECT sku_id,units,released FROM reservation "+
+                "WHERE order_id=? ORDER BY sku_id FOR UPDATE")) {
+            st.setLong(1,id);
+            try (var r=st.executeQuery()) {
+                while(r.next()) {
+                    if (r.getBoolean(3)) throw new SQLException("pending order had released reservation");
+                    held.add(new Line(r.getLong(1),r.getInt(2)));
+                }
+            }
+        }
+        if (held.isEmpty()) throw new SQLException("pending order lacks reservation");
+        for (Line row : held) {
+            if (update(tx,"UPDATE sku_stock SET available=available+? WHERE sku_id=?",row.quantity(),row.sku())!=1
+                || update(tx,"UPDATE reservation SET released=TRUE WHERE order_id=? AND sku_id=? AND NOT released",
+                          id,row.sku())!=1) throw new SQLException("inconsistent stock or reservation");
+            if (failAfterFirst) throw new SQLException("test failure after first SKU");
+        }
+        return true;
+    }
+
+    static boolean committedClose(long id,long at,boolean failAfterFirst) throws SQLException {
+        try (var tx=connect("checkout_lab")) {
+            tx.setAutoCommit(false);
+            try {
+                boolean result=closeDue(tx,id,at,failAfterFirst);
+                tx.commit();
+                return result;
+            } catch (SQLException error) {
+                try { tx.rollback(); }
+                catch (SQLException rollbackError) { error.addSuppressed(rollbackError); }
+                throw error;
+            }
+        }
+    }
+
+    static void lifecycle(Connection obs) throws Exception {
+        long cutoff=1800;
+        update(obs,"INSERT INTO sku_stock VALUES (501,10,1),(502,15,1)");
+        List<Line> basket=List.of(new Line(502,4), new Line(501,3));
+        Order stale=checkout(obs,7,"timeout-a",basket,cutoff);
+        Order paid=checkout(obs,8,"timeout-b",List.of(new Line(501,2)),cutoff);
+        Order future=checkout(obs,9,"timeout-c",List.of(new Line(502,1)),cutoff+1);
+        check(update(obs,"UPDATE purchase_order SET status='PAID' WHERE order_id=? "+
+                "AND status='PENDING' AND expires_at>?",paid.id(),cutoff-1)==1,"synthetic pay did not win");
+        check(available(obs,501)==5 && available(obs,502)==10,"reserve baseline");
+        check(!committedClose(stale.id(),cutoff-1,false) && !committedClose(paid.id(),cutoff,false)
+              && !committedClose(future.id(),cutoff,false),"closed non-due or paid order");
+        String countDue="SELECT COUNT(*) FROM purchase_order WHERE status='PENDING' AND expires_at<=?";
+        check(scalar(obs,countDue,cutoff)==1,"expected one due order");
+        try {
+            committedClose(stale.id(),cutoff,true);
+            throw new AssertionError("missing injected rollback");
+        } catch (SQLException injected) {
+            check(injected.getMessage().equals("test failure after first SKU"), "unexpected SQL failure");
+        }
+        check(scalar(obs,countDue,cutoff)==1 && scalar(obs,
+                "SELECT COUNT(*) FROM reservation WHERE order_id=? AND released",stale.id())==0
+                && available(obs,501)==5 && available(obs,502)==10,"partial release escaped rollback");
+        try (var closer=connect("checkout_lab"); var pool=Executors.newSingleThreadExecutor()) {
+            closer.setAutoCommit(false);
+            try {
+                check(closeDue(closer,stale.id(),cutoff,false),"first close missed");
+                check(available(obs,501)==5 && available(obs,502)==10,"saw uncommitted release");
+                var ready=new CompletableFuture<Long>();
+                var duplicate=pool.submit(() -> {
+                    try (var other=connect("checkout_lab")) {
+                        ready.complete(scalar(other,"SELECT CONNECTION_ID()"));
+                        other.setAutoCommit(false);
+                        try {
+                            boolean hit=closeDue(other,stale.id(),cutoff,false);
+                            other.commit();
+                            return hit;
+                        } catch (SQLException error) {
+                            other.rollback();
+                            throw error;
+                        }
+                    } catch (Exception error) {
+                        ready.completeExceptionally(error); throw error;
+                    }
+                });
+                waiting(obs,scalar(closer,"SELECT CONNECTION_ID()"),ready.get(4,TimeUnit.SECONDS),duplicate,false);
+                closer.commit();
+                check(!duplicate.get(8,TimeUnit.SECONDS),"duplicate close consumed release twice");
+            } finally {
+                closer.rollback();
+            }
+        }
+        Order replay=checkout(obs,7,"timeout-a",basket,cutoff+900);
+        check(replay.replay() && replay.id()==stale.id(),"replay after closure created new hold");
+        check(scalar(obs,"SELECT COUNT(*) FROM purchase_order WHERE order_id=? AND status='CLOSED' AND expires_at=?",
+                     stale.id(),cutoff)==1,"checkout replay reset order or deadline");
+        check(scalar(obs,"SELECT COUNT(*) FROM reservation WHERE order_id=? AND released",stale.id())==2
+              && scalar(obs,"SELECT COUNT(*) FROM reservation WHERE order_id IN (?,?) AND NOT released",
+                        paid.id(),future.id())==2,"other orders sharing SKUs lost their holds");
+        check(scalar(obs,countDue,cutoff)==0 && available(obs,501)==8 && available(obs,502)==14,
+                "expected only three and four units released");
+        check(!committedClose(stale.id(),cutoff+1,false) && committedClose(future.id(),cutoff+1,false)
+              && available(obs,501)==8 && available(obs,502)==15,"next cutoff balance");
+        System.out.println("MySQL 8.0.46 / Connector/J 8.4.0 / TLS / REPEATABLE READ");
+        System.out.println("PASS: real checkout -> 5/10; first-SKU rollback -> 5/10; duplicate close waited in InnoDB");
+        System.out.println("PASS: due close -> 8/14; shared paid and future holds intact; checkout replay did not reopen");
+        System.out.println("PASS: next cutoff -> 8/15; paid allocation stayed debited");
+    }
+
     public static void main(String[] args) throws Exception {
         Path root=Path.of(args[0]);
         sqlReserve=Files.readString(root.resolve("reserve.sql"));
@@ -208,6 +333,7 @@ public final class StockCheckout {
             }
             for(String ddl:Files.readString(root.resolve("schema.sql")).split(";"))
                 if(!ddl.isBlank()) cur.execute(ddl);
+            if (args.length == 2 && args[1].equals("--lifecycle")) { lifecycle(db); return; }
             cur.execute("INSERT INTO sku_stock VALUES (101,1,1),(201,2,1),(301,4,1),(302,0,1),(303,2,1),(401,9,0)");
 
             // Both previews can legitimately observe the last piece.

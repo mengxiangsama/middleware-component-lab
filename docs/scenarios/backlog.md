@@ -2,7 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
-| [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、1213/1205 重试、和关单在同一套数据上联调、跨库预留 | 已验真实 Java/MySQL 同库创建与扣减，未验证后续释放或支付。 |
+| [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、1213/1205 重试、真实支付与跨库预留 | 已验 Java/MySQL 建单扣减与到期释放共用同表，未验证支付渠道。 |
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 可变规则版本、锁超时重试、叠券与退款分摊、旧配置迁移 | 已实测 MySQL 单语句报价及同库核销与订单事务；未验证 Java Mapper、跨库或现网迁移。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL 8.0 / InnoDB 与 PostgreSQL 各自验证单库合成计提及结算，Python 算术单独运行。 |
@@ -11,4 +11,4 @@
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 消息进度与 PostgreSQL 业务写入联调 | 未联调；需验证库已提交但 ACK 丢失时重放、外部幂等和跨服务异常；承运商部分见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；真实顺丰、平台写回和重复回写未验证。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压与退避、集群故障、多次分批发运、外部副作用和 CDC 到消费端 | MySQL + JetStream 已验证注入退出、重发与消费去重；其它未验证。 |
-| [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、不同订单共用 SKU 及锁重试 | 已验 MySQL 同库单订单多个 SKU；其它未验证，不能套用同库结论。 |
+| [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、不同订单同时关闭的负载及锁重试 | 已验同库多 SKU 及只归还本订单的预留；外部渠道和跨库不能套用同库结论。 |

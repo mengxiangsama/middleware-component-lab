@@ -36,6 +36,12 @@
     "evidence": ["labs/mysql-checkout-reservation/README.md"]
   },
   {
+    "question": "Java 下单和关单能共用库存表吗？几个订单占同一 SKU，取消旧单怎样只还它的库存？",
+    "index_cues": ["下单关单同表", "按实际预留归还", "共享SKU不误还"],
+    "scenarios": ["checkout-stock-reservation", "order-unpaid-timeout"],
+    "evidence": ["labs/mysql-checkout-reservation/README.md"]
+  },
+  {
     "question": "发货事件发了没标记，重新投递如何不多计件？",
     "index_cues": ["发了没标记", "Outbox重投"],
     "scenarios": ["shipment-outbox-event"],
