@@ -82,6 +82,10 @@ helm history demo -n helm-lab
 
 Python 库存 Worker 可用同一份 `uv.lock` 固定开发和部署环境的依赖版本。CI 校验锁文件后同步开发依赖，部署可用 `--no-dev` 同步运行依赖。运行 [uv 库存 Worker](../../labs/uv-warehouse-dependency-groups/README.md)，核对测试环境、运行环境与过期锁文件。 [uv 锁定和同步](https://docs.astral.sh/uv/concepts/projects/sync/)
 
+## Python packaging 版本范围
+
+[仓库规则包补丁选择](../../labs/packaging-warehouse-patch-selection/README.md)实测数字版本顺序、兼容发布范围、候选版和无合规版本时不升级。
+
 ## pip 摘要校验
 
 离线分发 Python 规则包时，pip 可强制安装通过摘要锁定的 wheel。[仓库规则包校验](../../labs/pip-wheel-hash-warehouse-rules/README.md)核对相同版本的不同构建与实际导入结果。
