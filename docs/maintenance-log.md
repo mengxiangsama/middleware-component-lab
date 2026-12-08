@@ -3503,3 +3503,11 @@ Skill 格式、6 问与相对链接、Shell 语法差异均通过；未装用户
 `sh labs/mysql-order-timeout/verify.sh --bounded-scan` 使用本轮固定发行包，在 OpenAI Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 实测；真实本机 `sched` 执行 6 tick，以可控的业务时间输入验证每页最多 2 条。坏单 1 无预留导致整单回滚，正常 2、3 按进度关闭；排在游标之前才写入的 9 下一整轮处理，未来到期的 4 同样等截止时间；修复 1 后再次命中且只关一次，最终 5 笔均正确且无到期未关。原无参数竞争实验复跑通过。未验证生产调度/选主、断连、不同订单共用 SKU 的高并发或补扫 SLA。
 
 实测与 Skill 校验分开：目录的 9 场景、10 个标注问法、相对链接与 Skill 格式通过，未调用用户客户端。临时实例已退出清理，无全局资源操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a160a30dfb417a01eb9bb97aa7f628daf3db6e2c)。
+
+## 2026-12-08 19:00 · 限品券在下单事务中核销
+
+已有活动商品范围和满百报价，但两个购物车可能同时看到同一张券可用；仅重新报价不能阻止两次下单。补齐 [原场景](scenarios/coupon-scoped-threshold.md)的同库方案，并从 [MySQL 组件](components/database-connectivity.md#mysql-innodb)反查。在共享购物车根锁下防旧报价，当前事务锁用户券，条件标为已用再写订单；重复提交读取已保存结果。对照 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+托管 Linux x86_64、CPython 3.12.16、MySQL Community 8.0.46 / InnoDB、PyMySQL 1.1.2、独立 TCP/TLS。原 `sh labs/mysql-coupon-scope/verify.sh` 复跑；`sh labs/mysql-coupon-scope/verify.sh --redeem` 三次重复和一次干净下载均通过。实际观察购物车与用户券主键记录锁等待；旧版本先被拒，刷新后 9999 分仍不满足；两个不同购物车抢同券仅 30 建单，31 失败，重放仍是 10000−1500=8500 分；故障注入后独立连接看到券未占用、订单 0 笔，重试成功。未覆盖可变规则竞争、锁超时、真实发券或支付、库存、跨库、叠券和退款。
+
+Skill 检索沿“同券并发下单 / 核销后失败回滚”命中原场景和实际示例；9 场景、11 个标注用例及 Skill 格式通过，不等同用户客户端调用。临时数据库、测试进程、隔离下载包和解包已清；无 Docker、无新增 JAR，未清共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/49247946820406b07a282c47de6462f9eb304f3a)。
