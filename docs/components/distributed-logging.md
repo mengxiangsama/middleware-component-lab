@@ -20,6 +20,8 @@ Go 报价服务面对反复超时时，可给 JSON 输出 Core 加上 `NewSample
 
 ## Python 日志队列
 
+[有界日志队列过载](../../labs/python-logging-bounded-shipment-queue/README.md)实测满队列下的默认丢弃、独立计数与业务结果。
+
 多个 Worker 只往队列送日志，由一个监听端写入并轮转，避免每个进程各自移动文件。[发货日志轮转](../../labs/python-logging-worker-rotation/README.md)回查两个进程的请求号和各自顺序。
 
 ## logrotate
