@@ -3487,3 +3487,11 @@ Skill 六问、格式、链接、Shell 与 Git 差异检查通过；未操作用
 `sh labs/rocketmq-mysql-order-timeout/verify.sh` 以轮内已校验解包资产复跑；Debian 13 x86_64 / OpenJDK 21.0.13.1 / CPython 3.12.16 / PyMySQL 1.1.2 / 官方 RocketMQ 5.3.4 NameServer 与 Broker（DELAY、Remoting）/ MySQL 8.0.46 InnoDB TCP/TLS。真实 DELAY 消费未早于 Broker 预约，同一订单主动发两条只关一次；已付和 DB 未到期分别不动。第一 SKU 后回滚、HTTP 503，真实重投计数从 0 到 1 后关到 10/15；未发消息的订单由独立扫描补齐。未测云 ONS、gRPC Proxy、RocketMQ 断电/复制、真实调度集群、订单与排程可靠双写或支付退款。
 
 Skill 格式、6 问与相对链接、Shell 语法差异均通过；未装用户客户端。退出已停止本轮 Broker、NameServer、HTTP 与 MySQL，临时存储已清；固定包及检出等手动窗口结束时删。未使用 Docker 或共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/56fcc90fe1fbd1e65a843bbc4ba225da911fd322)。
+
+## 2026-12-08 临时验证 · Skill 场景匹配与证据链回归
+
+用户要求描述业务场景时直接拿到方案。仓库已有购物车、付款、快递、关单和多 Broker 数据库实测，容易被「下单超时」「发了没确认」之类相似措辞混淆。在 [Skill](../skills/middleware-solutions/SKILL.md) 增加按实际栈选型和只在歧义时查的[路由说明](../skills/middleware-solutions/references/routing.md)。对原结构不迁移，不增加未实测场景。
+
+托管 Linux x86_64 / CPython 3.12.16：`python3 skills/middleware-solutions/scripts/check-catalog.py` 校验 9 个场景、9 个标注问法、索引对应文件与相对证据路径。真实负例在独立检出运行：删掉库存场景索引行报 unregistered；把到期关单证据改为虽然存在但无关的优惠券实验，被拒绝。通过 Skill 格式和 Git 差异检查。这是确定性的结构回归，不是模型或用户客户端调用验证，也不假称每种自然语言写法都能命中。
+
+负例与运行仅在临时检出，待窗口结束和读回后清；无新增镜像、JAR 或全局缓存。[本轮改动提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b7151cd7a262f8188e86de8d50996f8e505f4206)。
