@@ -3274,3 +3274,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有配置例程关注 YAML 解析类型和 Java 优先级；这里覆盖 INI 多层加载能在缺必选文件/字段时成功，以及坏语法的半修改影响。
 - Debian 13 x86_64 / CPython 3.12.16；运行 `python3 -B labs/configparser-picker-required-layer/verify.py`。普通读缺文件/字段时退到 80，语法损坏虽报错但解析器已显示 40；严格每层独立加载拒绝缺文件、坏语法、越界、缺字段与 DEFAULT，生效值始终 12；修复后实读 18。未验证并发加载或真实仓调度。
 - 所有本轮临时 INI 实际清理；无共享缓存、JAR、镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d9d393c3d35e1f4ae824649790b9a590b78d25e9)
+
+## 2026-12-08：FastAPI 实际响应与公开模型边界
+
+- 选题：已有 FastAPI 生命周期/连接复用与 Fastify Schema 示例，本轮聚焦 FastAPI 手写 Response 和默认数据返回两条通路。
+- Debian 13 x86_64、CPython 3.12.16、FastAPI 0.141.1 / Starlette 1.6.0 / Pydantic 2.13.4 / HTTPX 0.28.1，`python3 -B labs/fastapi-carrier-response-boundary/verify.py`。四个应用的 OpenAPI 同样只列三个公开字段；真实 ASGI 默认返回仅公开字段并保留 0，直接 JSONResponse 反例多出合成标签，先 validate/dump 后手写返回恢复公开结果；错误字符串件数为 HTTP500。无外网服务、真实数据或鉴权测试。
+- 内存测试未生成 JAR、镜像或运行产物，不动共享依赖。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/229094368e3908d9d0a36dc8236e90bcb8d64c5b)
