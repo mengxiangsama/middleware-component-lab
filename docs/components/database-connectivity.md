@@ -230,6 +230,8 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+[支付回调重复与冲突](../scenarios/payment-notify-idempotency.md)：以 PostgreSQL 通知唯一键、条件状态和同库 Outbox 保护履约记录。
+
 [发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)比较数据库租约代数与 Redis 消息确认，防止迟到回执覆写新结果。
 
 [未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：使用 [PostgreSQL 条件更新与库存归还](../../labs/postgres-order-timeout-close/README.md) 区分扫描候选、竞争获胜者与幂等释放。

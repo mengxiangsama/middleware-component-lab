@@ -213,6 +213,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## JDK BigDecimal
 
+[支付回调重复与冲突](../scenarios/payment-notify-idempotency.md)区分 Java 金额归一化与数据库持久化幂等。
+
 付款回调先按合同规范为精确分币，再按事件 ID 核对订单和金额。运行 [JDK BigDecimal 回调重投](../../labs/jdk-decimal-callback-replay/README.md)，区别金额写法不同、真实变化和输入精度错误。
 
 ## shopspring/decimal

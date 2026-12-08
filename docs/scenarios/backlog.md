@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [支付回调重复与冲突](payment-notify-idempotency.md) | 真实支付渠道验签、重复扣款对账与跨系统投递 | 只分别验证金额标准化、订单与同库 Outbox；渠道、退款以及 Redis 联合未验证。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 到期唤醒；扫描补遗漏；两条路径复用 PostgreSQL 条件关单 | 未联调。需测试丢触发、重复投递和真实调度窗口；现有 SQL 与本机执行器只分开验证。 |
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 消息进度与 PostgreSQL 业务写入联调 | 未联调；需验证库已提交但 ACK 丢失时重放、外部幂等和跨服务异常。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 消息投递重试、发送后宕机和消费幂等 | 本轮仅验证 SQLite 本地事务；需独立做 Broker 至消费端联调。 |

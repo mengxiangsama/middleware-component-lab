@@ -4,6 +4,7 @@
 
 | 场景 | 留下的验证结果 |
 | --- | --- |
+| [支付回调重复与冲突](scenarios/payment-notify-idempotency.md) | 核对同事件重投、异额拒绝及订单只产生一条待履约记录 |
 | [未付款订单到期关单](scenarios/order-unpaid-timeout.md) | 核对到期边界、付款竞争及库存只归还一次 |
 | [发货任务超时重领](scenarios/shipment-task-lease-recovery.md) | 核对跳锁、到期接管和旧代回执被拒 |
 | [发货落库后发布事件](scenarios/shipment-outbox-event.md) | 核对已提交明细与待发事件件数 |
