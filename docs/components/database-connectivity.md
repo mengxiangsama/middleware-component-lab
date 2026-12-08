@@ -228,6 +228,8 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：使用 [PostgreSQL 条件更新与库存归还](../../labs/postgres-order-timeout-close/README.md) 区分扫描候选、竞争获胜者与幂等释放。
+
 [发货事务整体时限](../../labs/postgres-shipment-transaction-budget/README.md)实测 statement_timeout 与 PostgreSQL 17 transaction_timeout 的不同边界，以及超时后已提交状态。
 
 ### 保护至少一座接单月台

@@ -7,8 +7,11 @@
 
 ## 从哪里开始
 
+按业务问题查 [场景方案库](docs/scenarios/README.md)，或直接找 [组件目录](docs/components/README.md)。
+
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 下单超过 30 分钟没付款，怎样关单而不重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)，比较扫描、本机定时及未验证的延时消息候选。 |
 | 内层写完包裹日志后，怎样恢复外层的订单编号 | [SLF4J MDC 嵌套恢复](labs/logback-shipment-mdc-nested-scope/README.md)，核对异常、缺失和线程复用。 |
 | 日志有 Trace ID，为什么下游跨度没有导出 | [OpenTelemetry 父采样](labs/otel-java-parent-sampling-warehouse/README.md)，核对远端采样位、记录与导出。 |
 | 配置补丁报错，为什么正在服务的额度还是改了 | [Python JSON Patch 候选副本](labs/jsonpatch-warehouse-atomic-candidate/README.md)，核对失败、版本与真实路由值。 |
@@ -714,3 +717,20 @@ curl -i http://localhost:8088/actuator/prometheus
 [Apache License 2.0](LICENSE)
 
 每轮选题理由和实测结果见[维护记录](docs/maintenance-log.md)。
+
+## 在 Codex 项目中使用方案库 Skill
+
+源文件为 [skills/middleware-solutions/SKILL.md](skills/middleware-solutions/SKILL.md)。如要让 Codex 在这份克隆中发现它，从仓库根把它放到项目级 Skill 目录（不会安装到所有项目）：
+
+```sh
+mkdir -p .agents/skills
+ln -s ../../skills/middleware-solutions .agents/skills/middleware-solutions
+```
+
+只在目标不存在时建立链接，不覆盖已有目录或文件。链接存在时，从仓库更新代码便同步读取新的 Skill；如果你的文件系统不支持链接，可复制该 Skill 目录到同一项目位置，更新时手动同步源文件。把安装用的本地链接或副本留在本地，不需要提交。然后在该仓库的 Codex 会话中输入：
+
+```text
+$middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免重复释放库存？
+```
+
+也可不安装，直接打开 [场景索引](docs/scenarios/README.md)。仓库维护验证了 Skill 文件格式、链接与仓库内检索演练，未在用户客户端安装或实际调用。参阅 [OpenAI Skill 使用与项目目录](https://developers.openai.com/codex/skills)。

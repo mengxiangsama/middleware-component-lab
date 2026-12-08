@@ -1,0 +1,11 @@
+# 业务场景方案库
+
+先按业务问题找场景，再比较方案。只有链接到真实运行证据的范围才能说已验证。
+
+| 场景标识 | 业务场景 | 关键词与常见说法 |
+| --- | --- | --- |
+| order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存 |
+
+[组件目录](../components/README.md) · [仓库 Skill](../../skills/middleware-solutions/SKILL.md) · [维护记录](../maintenance-log.md)
+
+没有匹配时说明库内缺口，不用名字相似的方案代替。候选见 [待办](backlog.md)。
