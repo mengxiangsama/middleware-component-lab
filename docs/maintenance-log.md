@@ -3280,3 +3280,13 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 FastAPI 生命周期/连接复用与 Fastify Schema 示例，本轮聚焦 FastAPI 手写 Response 和默认数据返回两条通路。
 - Debian 13 x86_64、CPython 3.12.16、FastAPI 0.141.1 / Starlette 1.6.0 / Pydantic 2.13.4 / HTTPX 0.28.1，`python3 -B labs/fastapi-carrier-response-boundary/verify.py`。四个应用的 OpenAPI 同样只列三个公开字段；真实 ASGI 默认返回仅公开字段并保留 0，直接 JSONResponse 反例多出合成标签，先 validate/dump 后手写返回恢复公开结果；错误字符串件数为 HTTP500。无外网服务、真实数据或鉴权测试。
 - 内存测试未生成 JAR、镜像或运行产物，不动共享依赖。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/229094368e3908d9d0a36dc8236e90bcb8d64c5b)
+
+## 2026-12-08：SQLite 分块发货缓存验完整后换版
+
+- 选题：SQLite 既有审计、回滚和备份教程没有覆盖通过 incremental BLOB 按块写入、精确长度校验和预分配零的问题。
+- Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.53.1，`python3 -B labs/sqlite-shipment-blob-staging/verify.py`。真实文件库中，截短/越界/摘要不符均被拒；第二连接始终读回旧版本 7 和旧字节。正确 5 字节分块后读到版本 8、24 字节，含 NUL，SHA-256 为 43d31d0d05c5e92f5e5872439818d29273be468b0c0d012b456dbfb7a6b3a981。未验证网络、并发写入和断电。
+- 临时 SQLite 文件已删除，不生成 JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/630e83e86fd152c96c5c96d005b36d5e3d0bae79)
+
+## 2026-12-08：Surefire 空测试门禁暂未收录
+
+- Apache Maven 3.9.11/JDK 21 已启动，但在解析 maven-resources-plugin 3.3.1 时，云端为 Java 配置的本机代理拒绝连接，尚未执行 Surefire，本段不收录未验证示例。单段独立 Maven 下载、仓库和配置不进入共享缓存，在收尾时删除。
