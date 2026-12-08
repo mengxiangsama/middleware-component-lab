@@ -26,3 +26,12 @@ sh labs/postgres-payment-notify-idempotency/verify.sh
 ```
 
 **2026-12-08 自有云分别运行，不是联调**：JDK21.0.13.1 的金额例程规范19.90并拒异额和非法小数位；PostgreSQL17.8 / psycopg3.3.2 同 ID 重投只记一条履约、不同 ID 命中已付转待核查；强制回滚后重试才落一次待发记录，CLOSED 不被回调打开。未测试真实支付平台、退款、消息生产者或消费者。缺口见 [待办](backlog.md)。
+
+<a id="closed-reconciliation"></a>
+
+## 支付宝返回 TRADE_CLOSED，怎样区分未付款与已付全退？
+
+**不要仅凭关闭状态关单。** [支付宝 App 支付文档](https://developer.alibaba.com/docs/doc.htm?articleId=106448&docType=1&treeId=204)列出了两种含义：未付超时、付款后全退。推荐先走渠道核查：核对订单、交易号、商户、币种、支付以及已完成退款证据。有匹配的证据且确认为未付关单，才交给[原来的条件关单流程](order-unpaid-timeout.md)重新判断；确认为全退则进入退款对账，不再次付款、发货或退款，不自动释放库存。缺证据、冲突或查询暂时失败时先保留原业务状态。不能根据本地 PENDING 或缺失付款时间认定未付。
+
+- **单机测试或对账小工具**：用 [SQLite 对账分类](../../labs/sqlite-closed-payment-reconciliation/README.md)在同一事务保存每单的一条核查记录。如果现有系统使用 PostgreSQL，沿用上方事务与订单门禁思路，而不是额外引入 SQLite；这段规则未与上方 PostgreSQL 示例联调。
+- **最小验证**：装 Python 3.12 后运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify.py`。2026-12-08 自有云 SQLite 3.53.1：仅状态留待查，确认未付与全退走不同分支；两个连接重放只留一条分类，回滚后重试保留一条，原订单和预留未被更新。异额、异币或其他交易不会放行。未连支付宝、未实测付款归还或外部工作流。

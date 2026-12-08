@@ -11,6 +11,7 @@
 
 | 你想了解什么 | 入口 |
 | --- | --- |
+| 支付宝返回 TRADE_CLOSED，能按未付款关单吗 | [先区分超时和全退](docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，仅有状态则待核查。 |
 | 支付回调发了两次，怎样不重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md)，核对金额、两层幂等和回滚。 |
 | 下单超过 30 分钟没付款，怎样关单而不重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)，比较扫描、本机定时及未验证的延时消息候选。 |
 | 发货任务被接管后，怎样挡住旧 Worker 的迟到回执 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md)，对照数据库代数与消息确认。 |

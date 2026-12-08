@@ -5,6 +5,7 @@
 | 场景 | 留下的验证结果 |
 | --- | --- |
 | [仓区配额热更新](scenarios/warehouse-quota-reload.md) | 核对仓级必填层、重复键和坏配置不覆盖旧值 |
+| [关闭通知对账](scenarios/payment-notify-idempotency.md#closed-reconciliation) | 核对状态不足、全退与未付超时的分类，订单与预留不变 |
 | [支付回调重复与冲突](scenarios/payment-notify-idempotency.md) | 核对同事件重投、异额拒绝及订单只产生一条待履约记录 |
 | [未付款订单到期关单](scenarios/order-unpaid-timeout.md) | 核对到期边界、付款竞争及库存只归还一次 |
 | [发货任务超时重领](scenarios/shipment-task-lease-recovery.md) | 核对跳锁、到期接管和旧代回执被拒 |

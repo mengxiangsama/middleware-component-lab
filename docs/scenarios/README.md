@@ -5,11 +5,13 @@
 | 场景标识 | 业务场景 | 关键词与常见说法 |
 | --- | --- | --- |
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额 |
-| payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等 |
+| payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存 |
 | shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管 |
 | shipment-outbox-event | [发货落库后发布事件](shipment-outbox-event.md) | 发货落库；待发事件件数；触发器与事件内容；发货Outbox；出库后发消息 |
 
 [组件目录](../components/README.md) · [仓库 Skill](../../skills/middleware-solutions/SKILL.md) · [维护记录](../maintenance-log.md)
+
+若问题同时命中已付后全退和未付款关单，从 [支付状态对账](payment-notify-idempotency.md#closed-reconciliation) 开始，再看 [条件关单](order-unpaid-timeout.md)；不能只按状态名匹配到关单。
 
 没有匹配时说明库内缺口，不用名字相似的方案代替。候选见 [待办](backlog.md)。

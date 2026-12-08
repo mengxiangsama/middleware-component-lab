@@ -110,6 +110,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。
+
 [发货落库后发布事件](../scenarios/shipment-outbox-event.md)比较本地 Outbox、CDC 及事务消息，分别说明被验证的提交和交付边界。
 
 [SQLite 增量 BLOB 缓存提交](../../labs/sqlite-shipment-blob-staging/README.md)用 zeroblob 和 blobopen 分块接收，仅在长度和摘要校验后换版。

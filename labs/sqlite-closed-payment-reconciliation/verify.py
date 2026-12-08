@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Run a local reconciliation-queue experiment with synthetic normalized facts."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from dataclasses import dataclass, replace
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+from threading import Barrier
+
+SCHEMA = """
+PRAGMA foreign_keys = ON;
+CREATE TABLE orders (
+    id TEXT PRIMARY KEY,
+    trade TEXT UNIQUE NOT NULL,
+    currency TEXT NOT NULL,
+    amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+    state TEXT NOT NULL,
+    reserved INTEGER NOT NULL
+) STRICT;
+CREATE TABLE reconciliation (
+    order_id TEXT PRIMARY KEY REFERENCES orders(id),
+    route TEXT NOT NULL CHECK (route IN (
+        'NEED_EVIDENCE','CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND','CONFLICT'
+    ))
+) STRICT;
+"""
+
+
+@dataclass(frozen=True)
+class Fact:
+    """Fixture produced by a trusted adapter, NOT raw provider input."""
+
+    order_id: str
+    trade: str
+    kind: str = "UNKNOWN"  # TRADE_CLOSED alone yields UNKNOWN.
+    currency: str | None = None
+    amount_minor: int | None = None
+
+
+def classify(fact, trade, currency, amount_minor, state):
+    if fact.trade != trade:
+        # Never attach a different transaction to this order.
+        raise ValueError("transaction identity mismatch")
+    if fact.kind == "UNKNOWN":
+        return "NEED_EVIDENCE"
+    if (fact.currency != currency or type(fact.amount_minor) is not int
+            or fact.amount_minor != amount_minor):
+        return "CONFLICT"
+    if fact.kind == "EXPIRED_UNPAID" and state == "PENDING":
+        return "CHECK_UNPAID_CLOSE"
+    if fact.kind == "FULLY_REFUNDED" and state == "PAID":
+        return "CHECK_FULL_REFUND"
+    return "CONFLICT"
+
+
+def queue(db, fact, *, force_rollback=False):
+    """Only enqueue a review classification; the worker is not in this example."""
+    with closing(sqlite3.connect(db, isolation_level=None, timeout=5)) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = conn.execute(
+                "SELECT trade, currency, amount_minor, state FROM orders WHERE id=?",
+                (fact.order_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError("unknown order")
+            route = classify(fact, *row)
+            # Sticky manual review for strong contradictions. Weak evidence can
+            # neither downgrade nor contradict already established routing.
+            result = conn.execute("""
+                INSERT INTO reconciliation VALUES (?, ?)
+                ON CONFLICT(order_id) DO UPDATE SET route = CASE
+                    WHEN reconciliation.route = 'CONFLICT' THEN 'CONFLICT'
+                    WHEN excluded.route = 'NEED_EVIDENCE' THEN reconciliation.route
+                    WHEN reconciliation.route IN ('NEED_EVIDENCE', excluded.route)
+                        THEN excluded.route
+                    ELSE 'CONFLICT'
+                END
+                RETURNING route
+            """, (fact.order_id, route)).fetchone()[0]
+            if force_rollback:
+                conn.rollback()
+            else:
+                conn.commit()
+            return None if force_rollback else result
+        except BaseException:
+            conn.rollback()
+            raise
+
+
+def verify(db):
+    orders = [
+        ("unpaid", "tx-u", "CNY", 1990, "PENDING", 3),
+        ("refunded", "tx-r", "CNY", 1990, "PAID", 0),
+        ("unknown", "tx-n", "CNY", 1990, "PENDING", 3),
+        ("diff-amount", "tx-m", "CNY", 1990, "PAID", 0),
+        ("diff-currency", "tx-c", "CNY", 1990, "PAID", 0),
+        ("race", "tx-p", "CNY", 1990, "PAID", 0),
+        ("rollback", "tx-v", "CNY", 1990, "PAID", 0),
+    ]
+    with closing(sqlite3.connect(db)) as conn:
+        conn.executescript(SCHEMA)
+        with conn:
+            conn.executemany("INSERT INTO orders VALUES (?,?,?,?,?,?)", orders)
+
+    def full(order, trade):
+        return Fact(order, trade, "FULLY_REFUNDED", "CNY", 1990)
+
+    assert queue(db, Fact("unknown", "tx-n")) == "NEED_EVIDENCE"
+    assert queue(db, Fact("refunded", "tx-r")) == "NEED_EVIDENCE"
+    assert queue(db, full("refunded", "tx-r")) == "CHECK_FULL_REFUND"
+    assert queue(db, full("refunded", "tx-r")) == "CHECK_FULL_REFUND"
+    assert queue(db, Fact("refunded", "tx-r")) == "CHECK_FULL_REFUND"
+    assert queue(db, Fact("unpaid", "tx-u", "EXPIRED_UNPAID", "CNY", 1990)) == "CHECK_UNPAID_CLOSE"
+    assert queue(db, replace(full("diff-amount", "tx-m"), amount_minor=1989)) == "CONFLICT"
+    assert queue(db, full("diff-amount", "tx-m")) == "CONFLICT"
+    assert queue(db, replace(full("diff-currency", "tx-c"), currency="USD")) == "CONFLICT"
+
+    try:
+        queue(db, full("unknown", "tx-r"))
+    except ValueError as error:
+        assert str(error) == "transaction identity mismatch"
+    else:
+        raise AssertionError("accepted another trade's evidence")
+
+    barrier = Barrier(2, timeout=5)
+
+    def compete():
+        barrier.wait()
+        return queue(db, full("race", "tx-p"))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a, b = pool.submit(compete), pool.submit(compete)
+        assert a.result(timeout=10) == b.result(timeout=10) == "CHECK_FULL_REFUND"
+
+    # Contrary strong evidence goes to manual review, not to unpaid close.
+    assert queue(db, Fact("race", "tx-p", "EXPIRED_UNPAID", "CNY", 1990)) == "CONFLICT"
+    assert queue(db, full("race", "tx-p")) == "CONFLICT"
+
+    assert queue(db, full("rollback", "tx-v"), force_rollback=True) is None
+    with closing(sqlite3.connect(db)) as observer:
+        assert observer.execute(
+            "SELECT route FROM reconciliation WHERE order_id=?", ("rollback",)
+        ).fetchone() is None
+    assert queue(db, full("rollback", "tx-v")) == "CHECK_FULL_REFUND"
+
+    with closing(sqlite3.connect(db)) as observer:
+        assert observer.execute("SELECT * FROM orders ORDER BY id").fetchall() == sorted(orders)
+        assert dict(observer.execute("SELECT order_id, route FROM reconciliation")) == {
+            "unpaid": "CHECK_UNPAID_CLOSE", "refunded": "CHECK_FULL_REFUND",
+            "unknown": "NEED_EVIDENCE", "diff-amount": "CONFLICT",
+            "diff-currency": "CONFLICT", "race": "CONFLICT",
+            "rollback": "CHECK_FULL_REFUND",
+        }
+    print(f"SQLite {sqlite3.sqlite_version}: unpaid=review-close, full=review-refund, "
+          "status-only=need-evidence, conflicts=review, concurrent replay=one row, "
+          "rollback=no row/retry=one, orders and reservations unchanged")
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="closed-reconcile-") as folder:
+        verify(Path(folder) / "lab.sqlite")
