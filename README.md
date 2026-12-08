@@ -3,19 +3,123 @@
 [![CI](https://github.com/mengxiangsama/middleware-component-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/mengxiangsama/middleware-component-lab/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**描述业务场景，让 Skill 直接给出对应的解决方案。** 比如问「购物车已满 100 元，为什么限品券用不了？」[middleware-solutions](#在-codex-项目中使用方案库-skill) 会从[场景方案库](docs/scenarios/README.md)找到[限品优惠券方案](docs/scenarios/coupon-scoped-threshold.md)，告诉你在 MySQL 里只累计券适用的商品行，给出能跑的 SQL 和核对结果的方法。
+**描述业务场景，让 Skill 直接给出对应的解决方案。** [middleware-solutions](#在-codex-项目中使用方案库-skill) 从[场景方案库](docs/scenarios/README.md)检索已收录的方案，说明推荐理由、替代方案、组件分工、接入步骤和实际验证范围。
+
+内容围绕 **业务问题 → 解决方案 → 中间件 → 可运行示例 → 验证证据** 组织。先判断怎样解决问题，再选择所需组件；同一场景可以有多个方案，一个方案可以组合多个组件。
 
 ## 项目想做到什么程度
 
-- **选得明白。** 对已收录的场景先给推荐和理由。有多种做法时，说明各自适用条件、组件分工和取舍。
-- **接得进去。** 写清接入点、数据怎么走、需要哪些依赖和配置，给出最小示例、运行命令和预期结果。
-- **验得出来。** 对照实际业务结果，说清哪些版本和路径跑过，哪些只验证了单个组件，哪些尚未联调。重复回调、并发竞争、失败重试等边界按场景说明。库里没有对应方案时，直接说明缺口。
+- **选得明白。** 先给有适用条件的推荐，再比较已有替代方案的前提、成本和取舍。信息不足时给有条件的建议，并指出影响选型的关键缺失条件。
+- **接得进去。** 说明组件各自负责什么、数据怎样流转、在项目哪里接入，给出最小依赖、配置、代码位置和运行命令。
+- **验得出来。** 对照业务前后状态给出成功标准和核对方法，说明重复执行、并发竞争、失败重试、补偿与恢复边界；每个方案分别链接版本、日期、环境和实际验证证据。
 
-目标是让开发者拿到方案后，能判断是否适合自己的项目，并在隔离环境里复现关键结果。
+覆盖范围以场景页为准。没有匹配方案时明确说明库内缺口，已有方案不适用时说明原因；未验证候选记录在[待办](docs/scenarios/backlog.md)，不作为已验证方案提供。
+
+## 比如：订单超时怎么设计？
+
+可以在该仓库的 Codex 会话中调用 Skill：
+
+```text
+$middleware-solutions 订单超过 30 分钟未付款，怎样自动关闭并防止漏处理？
+```
+
+[未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)围绕这个问题比较以下路径：
+
+| 方案 | 适用条件与组件分工 | 当前仓库证据 |
+| --- | --- | --- |
+| 定时扫描 + PostgreSQL 条件关单 | 订单和库存同在 PostgreSQL、允许一定触发延迟时的起点；扫描器找候选，业务事务重新判断状态和到期时间，并处理库存归还 | PostgreSQL 扫描 SQL 与条件关单事务已独立实测；不等于真实调度器联调 |
+| 延时消息触发检查 | 已有消息基础设施、希望更接近到期触发时考虑；消息到达后仍需检查订单状态 | RocketMQ 在此场景下待联调 |
+| 延时消息 + 定时扫描兜底 | 消息负责及时触发，扫描负责补漏，两条路径复用同一套幂等关单逻辑 | 组合方案待联调，尚不能作为已验证组合接入 |
+
+Skill 的回答应继续说明付款与关单竞争、重复触发和库存释放，链接可运行示例与核对方法，并指出迟到扣款、跨库库存等未覆盖边界。场景页还保留 JDK 进程内定时检查的独立实验及其重启丢任务等限制，不能将它单独当作可靠关单方案。
+
+这里展示选型与回答方式。延时消息及组合方案是待补齐的缺口，不能将数据库与执行器的分别实测写成组合联调通过。最新状态见[场景页](docs/scenarios/order-unpaid-timeout.md)与[维护记录](docs/maintenance-log.md)。
 
 ## 从哪里开始
 
-在 Codex 中使用 [方案库 Skill](#在-codex-项目中使用方案库-skill) 直接提问。不装 Skill 也可以查 [场景方案库](docs/scenarios/README.md) 或 [组件目录](docs/components/README.md)。
+| 你要做什么 | 入口 |
+| --- | --- |
+| 描述业务问题，寻找并比较方案 | 在本仓库使用 [middleware-solutions Skill](#在-codex-项目中使用方案库-skill)，或直接查[场景索引](docs/scenarios/README.md) |
+| 已经选定组件，查看能力、接法和相关场景 | [组件目录](docs/components/README.md) |
+| 查看示例运行记录及验证边界 | 场景页所链接的 labs 与[维护记录](docs/maintenance-log.md) |
+| 查看尚未补齐的方案和联调缺口 | [场景待办](docs/scenarios/backlog.md) |
+| 按业务方向逐步学习 | [学习路线](docs/learning-path.md) |
+
+### 已收录的业务场景
+
+| 业务问题 | 场景入口 |
+| --- | --- |
+| 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) |
+| 支付回调重复、同一事件金额冲突，怎样避免重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |
+| 佣金结算通知重放，怎样不漏流水也不多转余额 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |
+| 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |
+| 仓区配额配置更新失败，怎样保留上一份可用配置 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) |
+| 快递下单超时，怎样确认原单结果并避免重复下单 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |
+| 发货任务超时被接管，怎样挡住旧 Worker 的迟到回执 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md) |
+| 发货落库后怎样形成待发布事件，并核对事件件数 | [发货落库后发布事件](docs/scenarios/shipment-outbox-event.md) |
+
+每个场景的已验证部分和未覆盖部分分别列在场景页。组件实验并不自动等于完整业务方案，也不自动成为 Skill 的场景检索入口。
+
+## 在 Codex 项目中使用方案库 Skill
+
+源文件为 [skills/middleware-solutions/SKILL.md](skills/middleware-solutions/SKILL.md)。如要让 Codex 在这份克隆中发现它，从仓库根把它放到项目级 Skill 目录（不会安装到所有项目）：
+
+```sh
+mkdir -p .agents/skills
+ln -s ../../skills/middleware-solutions .agents/skills/middleware-solutions
+```
+
+只在目标不存在时建立链接，不覆盖已有目录或文件。链接存在时，从仓库更新代码便同步读取新的 Skill；如果你的文件系统不支持链接，可复制该 Skill 目录到同一项目位置，更新时手动同步源文件。把安装用的本地链接或副本留在本地，不需要提交。然后在该仓库的 Codex 会话中输入：
+
+```text
+$middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免重复释放库存？
+```
+
+也可不安装，直接打开 [场景索引](docs/scenarios/README.md)。仓库维护验证了 Skill 文件格式、链接与仓库内检索演练，未在用户客户端安装或实际调用。参阅 [OpenAI Skill 使用与项目目录](https://developers.openai.com/codex/skills)。
+
+## 组件手册
+
+[完整组件目录](docs/components/README.md)按类别列出分册和对应组件。
+
+| 想查什么 | 分册与常见组件 |
+| --- | --- |
+| 应用模块、事件投递与对象映射 | [应用模块化](docs/components/application-modularity.md) · Spring Modulith、ArchUnit、MapStruct |
+| 长连接、服务调用和进程间传输 | [网络编程](docs/components/network-programming.md) · Netty、gRPC、Aeron、Protocol Buffers |
+| 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
+| 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、Memcached、ClickHouse |
+| 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、JobRunr、ElasticJob、DolphinScheduler |
+| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、Hibernate ORM、ShardingSphere-JDBC、R2DBC、H2、SQLite、MySQL InnoDB、PostgreSQL |
+| 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、MongoDB Change Stream、Kafka Connect、Apicurio Registry、Apache Iceberg |
+| 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
+| 优雅上线、探针、灰度与网关 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Envoy、HAProxy、Traefik、Spring Cloud Gateway |
+| 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、CoreDNS、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
+| 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、VictoriaMetrics、Alertmanager、Tempo |
+| 报表和附件直传、分段与取消 | [对象存储](docs/components/object-storage.md) · SeaweedFS、S3 |
+| 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |
+| 镜像仓库、部署模板和 Git 同步 | [制品与持续交付](docs/components/delivery-tools.md) · Harbor、Helm、CUE、Kustomize、kubeconform、Argo CD |
+
+## 学习路线
+
+[按业务场景学习](docs/learning-path.md)，从事务消息、缓存与检索、任务补跑、数据同步、服务保护或故障定位入手。每条路线都给出阅读顺序、练习步骤和要核对的结果。
+
+## 怎样持续完善方案库
+
+按业务问题选题，优先修复失效或证据不足的方案，再补齐常见场景缺少的核心方案、替代方案、组合联调与重要失败恢复路径。先查看现有场景和待办，复用已有教程、代码与证据；为场景维护稳定标识、关键词和常见说法，并维护场景与组件之间的双向入口。
+
+复杂方案可以跨轮积累，保存已完成验证、剩余步骤和阻塞，后续接续。每轮应让方案选型、接入、异常处理或验证证据得到实质改善，不以文章数、组件数和提交数验收。基础库和工具实验应说明它补齐了哪个业务方案缺口，避免更换业务名称重复包装同一实验。
+
+发布可运行方案前，在隔离测试环境实际核对业务结果；组合方案使用真实组件联调。分别标注单组件实测、各组件分别实测、组合联调和未验证候选，保留原验证日期。编译、启动、模拟测试或阅读源码不能代替业务实测。
+
+每轮还应使用对应业务问题，按 Skill 流程检查能否找到正确场景、方案、示例和证据；修改通用检索规则时抽查其他已有场景。组件运行验证与 Skill 检索演练分别记录。日常 Skill 调用默认提供方案，实施和外部操作按当次请求授权执行。
+
+最终判断标准是：**用户提出一个真实业务问题后，Skill 是否更有能力给出适用、有依据、可接入、能验证的解决方案。** 参与方式见[贡献说明](CONTRIBUTING.md)。
+
+## 示例与组件实验
+
+场景页按需复用以下实验。展开可查现有专题及代码入口；具体结果以各实验文档为准，未进入场景索引的实验不自动视为 Skill 已收录的业务方案。
+
+<details>
+<summary>展开现有专题与实验索引</summary>
 
 | 你想了解什么 | 入口 |
 | --- | --- |
@@ -581,6 +685,8 @@ Helm 参数校验实验需要 Helm 4.3.2 和 Shell。在仓库根目录运行 `s
 
 将 `otelcol` 和 `tempo` 加入 `PATH` 后，在仓库根目录运行 `python3 labs/otel-collector-tempo/verify.py` 验证 OTLP 转发和 Trace ID 查询。
 
+</details>
+
 ## RocketMQ 事务消息实验
 
 根项目用原生 RocketMQ 客户端模拟跨服务的订单事件投递，生产者和消费者都在同一个示例应用里，方便查看日志。生产者先发送半消息，再执行本地事务，将订单和事务结果写入 H2。Broker 收到提交结果后才投递消息，遇到未知状态时向生产者回查。消费者用消息 ID 在 `consumed_event` 表中去重。
@@ -702,50 +808,9 @@ curl -i http://localhost:8088/actuator/prometheus
 ./mvnw -f labs/spring-modulith/pom.xml clean verify
 ```
 
-## 组件手册
-
-[完整组件目录](docs/components/README.md)按类别列出分册和对应组件。
-
-| 想查什么 | 分册与常见组件 |
-| --- | --- |
-| 应用模块、事件投递与对象映射 | [应用模块化](docs/components/application-modularity.md) · Spring Modulith、ArchUnit、MapStruct |
-| 长连接、服务调用和进程间传输 | [网络编程](docs/components/network-programming.md) · Netty、gRPC、Aeron、Protocol Buffers |
-| 消息发布、重试和重放 | [消息与事件流](docs/components/messaging.md) · RabbitMQ、RocketMQ、Kafka、Pulsar、Core NATS、NATS JetStream |
-| 全文检索、缓存和分析 | [搜索与缓存](docs/components/search-cache.md) · Apache Lucene、Elasticsearch、Redis、Redisson、Lettuce、Memcached、ClickHouse |
-| 定时、分片和补跑 | [任务调度](docs/components/scheduling.md) · XXL-JOB、PowerJob、Quartz、JobRunr、ElasticJob、DolphinScheduler |
-| 数据库连接、读写和事务通知 | [数据库连接与 JDBC](docs/components/database-connectivity.md) · HikariCP、Druid、PgBouncer、ProxySQL、MyBatis、MyBatis-Plus、jOOQ、Hibernate ORM、ShardingSphere-JDBC、R2DBC、H2、SQLite、MySQL InnoDB、PostgreSQL |
-| 全量、增量和对账 | [SQL 数据同步与处理](docs/components/data-pipelines.md) · MySQL、PostgreSQL 逻辑复制、Canal、DTS、Flink CDC、Debezium、MongoDB Change Stream、Kafka Connect、Apicurio Registry、Apache Iceberg |
-| 日志采集、解析和查询 | [分布式日志](docs/components/distributed-logging.md) · Fluent Bit、Logstash、Grafana Loki、[Kibana](docs/components/observability-tools.md#kibana) |
-| 优雅上线、探针、灰度与网关 | [发布与探针](docs/components/release-tools.md) · Kubernetes、Spring Boot Actuator、Grafana k6、Argo Rollouts。 [全链路灰度](docs/components/traffic-routing.md) · Istio、Dubbo、Envoy、HAProxy、Traefik、Spring Cloud Gateway |
-| 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、CoreDNS、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
-| 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、VictoriaMetrics、Alertmanager、Tempo |
-| 报表和附件直传、分段与取消 | [对象存储](docs/components/object-storage.md) · SeaweedFS、S3 |
-| 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |
-| 镜像仓库、部署模板和 Git 同步 | [制品与持续交付](docs/components/delivery-tools.md) · Harbor、Helm、CUE、Kustomize、kubeconform、Argo CD |
-
-## 学习路线
-
-[按业务场景学习](docs/learning-path.md)，从事务消息、缓存与检索、任务补跑、数据同步、服务保护或故障定位入手。每条路线都给出阅读顺序、练习步骤和要核对的结果。
-
 ## 许可证
 
 [Apache License 2.0](LICENSE)
 
 各示例的验证环境、结果和覆盖范围见[实测记录](docs/maintenance-log.md)。
 
-## 在 Codex 项目中使用方案库 Skill
-
-源文件为 [skills/middleware-solutions/SKILL.md](skills/middleware-solutions/SKILL.md)。如要让 Codex 在这份克隆中发现它，从仓库根把它放到项目级 Skill 目录（不会安装到所有项目）：
-
-```sh
-mkdir -p .agents/skills
-ln -s ../../skills/middleware-solutions .agents/skills/middleware-solutions
-```
-
-只在目标不存在时建立链接，不覆盖已有目录或文件。链接存在时，从仓库更新代码便同步读取新的 Skill；如果你的文件系统不支持链接，可复制该 Skill 目录到同一项目位置，更新时手动同步源文件。把安装用的本地链接或副本留在本地，不需要提交。然后在该仓库的 Codex 会话中输入：
-
-```text
-$middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免重复释放库存？
-```
-
-也可不安装，直接打开 [场景索引](docs/scenarios/README.md)。仓库维护验证了 Skill 文件格式、链接与仓库内检索演练，未在用户客户端安装或实际调用。参阅 [OpenAI Skill 使用与项目目录](https://developers.openai.com/codex/skills)。
