@@ -13,6 +13,7 @@
 | SQLite + Outbox，写后按主键重读 | 本地或边缘应用使用 SQLite，旧逻辑由 AFTER 触发器改业务字段 | [SQLite 实测](../../labs/sqlite-returning-trigger-outbox/README.md)，核对旧读值 0、正确事件件数 12、提交前不可见；不发送消息 |
 | MySQL Outbox + JetStream 轮询投递 | 已有 MySQL 和 NATS，不另起 CDC；短事务领取、收到 PubAck 后按代数标记，消费者用 Inbox 判重 | [真实组件联调](../../labs/nats-mysql-shipment-outbox/README.md)：落库回滚、发布确认与标记之间的重试、消费重投及同 ID 改额 |
 | MySQL 行级 binlog + 下游 SQLite 事务 | 需要针对 MySQL Outbox 验证原始 CDC 和断点边界，而不引入消息代理；示例只支持同一源单个日志文件 | [真实 MySQL CDC + SQLite 联调](../../labs/mysql-binlog-shipment-outbox/README.md)：行事件中断、目标回滚和提交位点重读，未验证 Canal 或生产环境 |
+| Canal Protobuf 编解码 + RocketMQ → SQLite 消费段 | 已采用 Canal MQ 二进制格式，要求多行变更及重投不多算；验证从真实 Broker 到 SQLite，发布端输入为夹具 | [消费段实测](../../labs/canal-rocketmq-shipment-replay/README.md)：同一 Entry 的 3+4 件，回滚、真实重投、新消息重发始终最终 7；未运行 Canal Server 或源端 MySQL |
 | PostgreSQL Outbox + Debezium | 已具备 PostgreSQL 逻辑复制，需要将已提交 Outbox 转成带事件 ID 的变更记录 | [仓库历史实测](../../labs/debezium-postgres-outbox/README.md)：PostgreSQL 17.12、Debezium 3.2.7.Final，2026-11-27验证提交/回滚与进程内 SourceRecord；本轮未复跑，未验证 Kafka 或下游 |
 | RocketMQ 事务消息 | 已采用 RocketMQ 且希望 Broker 对本地事务状态回查；依赖可靠事务回查记录，仍需消费幂等 | [官方事务消息说明](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage/)；本场景未联调，不等同于 SQLite 或 Debezium 方案 |
 
@@ -26,6 +27,7 @@
 python3 -B labs/sqlite-returning-trigger-outbox/verify.py
 sh labs/nats-mysql-shipment-outbox/verify.sh
 sh labs/mysql-binlog-shipment-outbox/verify.sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh
 ```
 
 **2026-12-08 云端独立复跑**（Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.53.1）：运单 000031 的 RETURNING 是 0，实际件数12，直接写事件错误为0；运单 000032 用稳定主键重读后，事件与业务行都为12；提交前另一连接不可见。这一 SQLite 示例没有连接 Broker。另有 [MySQL + JetStream 联调](../../labs/nats-mysql-shipment-outbox/README.md)实测消息重放只入 12 件；不承诺恰好一次投递或外部副作用。见 [待办](backlog.md) 与 [维护记录](../maintenance-log.md)。

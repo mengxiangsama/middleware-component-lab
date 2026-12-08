@@ -78,6 +78,12 @@
     "evidence": ["labs/mysql-binlog-shipment-outbox/README.md"]
   },
   {
+    "question": "Canal 的 Protobuf 发货消息一条 binlog 有两行，RocketMQ 消费提交后重投，怎样不少算也不多算？",
+    "index_cues": ["Canal多行变更", "RocketMQ发货重投"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md", "labs/mysql-binlog-shipment-outbox/README.md"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],

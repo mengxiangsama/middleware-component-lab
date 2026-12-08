@@ -1,0 +1,5 @@
+254cb95712dd2bb2fdc5fa92687f58e1cad6c643057249037ab67e1ca89394e8 com/alibaba/otter/canal.protocol/1.1.8/canal.protocol-1.1.8
+1a10eb13fd4862524c0bbcebecba0bba56622bbd9ee2a42a55c9bef4ab06c8c0 com/alibaba/otter/canal.client/1.1.8/canal.client-1.1.8
+6c10b258b5506145589d1bb5cd46092aab81375bbd32fb2b50d93f9f74210ff9 com/alibaba/otter/connector.core/1.1.8/connector.core-1.1.8
+7da41000cb31ed2b60ec3b5001ca57a07eaae289ce5983ddbb1df4fe8fe31208 org/springframework/spring-core/5.3.26/spring-core-5.3.26
+5454be00f3a04b4d67ef6179121aa900a904da53b9cbffea742d548d737f0ebc org/xerial/sqlite-jdbc/3.51.2.0/sqlite-jdbc-3.51.2.0
