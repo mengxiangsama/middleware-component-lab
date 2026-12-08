@@ -108,6 +108,12 @@
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   },
   {
+    "question": "RocketMQ 已收到发货消息，Canal 位点未刷新就重启导致重发，为什么消息偏移变了，怎样不多加件数？",
+    "index_cues": ["Canal位点未刷新重发", "RocketMQ发货重投"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
+  },
+  {
     "question": "仓库少了必填配置，怎样保留旧配额？",
     "index_cues": ["必填层", "错误配置保留旧配额"],
     "scenarios": ["warehouse-quota-reload"],

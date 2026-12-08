@@ -85,7 +85,9 @@ def sink_state(path):
         return tuple(db.execute("SELECT event_id,units FROM inbox ORDER BY event_id")), db.execute(
             "SELECT total FROM shipped WHERE id=1").fetchone()[0]
 
-def source(cfg, canal, work, common, cp, env, names, bp, restart):
+def source(cfg, canal, work, common, cp, env, names, bp, mode):
+    unflushed=mode=="--source-unflushed"
+    restart=mode!="--source"
     # Canal sends the replication login in COM_REGISTER_SLAVE;
     # the MySQL 8.0.46 fixture rejects reporting longer strings.
     secret=secrets.token_hex(12)
@@ -105,6 +107,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, restart):
         "canal.withoutNetty":"true",
         "canal.conf.dir":conf,
         "canal.file.data.dir":work/"canal-pos",
+        "canal.file.flush.period":30000 if unflushed else 1000,
         "canal.auto.scan":"false",
         "canal.destinations":"example",
         "canal.instance.parser.parallel":"false",
@@ -134,7 +137,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, restart):
             out=procs.enter_context((work/"source-reader.log").open("w+"))
             sink=work/"source-sink.sqlite"
             reader=subprocess.Popen(common+["-cp",cp,str(HERE/"Replay.java"),names,str(bp),str(sink),
-                                            str(ready_file)]+(["restart"] if restart else []),
+                                            str(ready_file),mode],
                                     cwd=work, env=env, stdout=out, stderr=out)
             procs.callback(stop,reader)
             await_running(ready_file.exists,[reader],25,"RocketMQ capture reader not ready")
@@ -178,10 +181,27 @@ def source(cfg, canal, work, common, cp, env, names, bp, restart):
                         cursor=file_cursor(meta)
                         return (cursor is not None and cursor[0]==file
                                 and last_commit_start<=cursor[1]<=before_stop[1])
-                    await_running(flushed,[daemon,reader],12,"no advanced cursor in meta.dat")
+                    await_running(flushed,[daemon,reader],42 if unflushed else 12,"no advanced cursor in meta.dat")
                     saved=file_cursor(meta)
                     if saved is None:
                         raise RuntimeError("file cursor unavailable")
+                    pre_kill_rows,pre_kill_total=INITIAL,12
+                    extra=()
+                    if unflushed:
+                        cur.execute("INSERT INTO lab.shipment_outbox VALUES ('RESTART-UNFLUSHED',7)")
+                        cur.execute("SHOW MASTER STATUS")
+                        sent_watermark=cur.fetchone()[:2]
+                        extra=(("RESTART-UNFLUSHED",7),)
+                        pre_kill_rows,pre_kill_total=tuple(sorted(INITIAL+extra)),19
+                        if sent_watermark[0]!=file or sent_watermark[1]<=before_stop[1]:
+                            raise RuntimeError("the 7-unit commit must advance the same MySQL file")
+                        await_running(lambda: sink_state(sink)==(pre_kill_rows,pre_kill_total),
+                                      [daemon,reader],12,"the new event must be durable downstream before killing Canal")
+                        if file_cursor(meta)!=saved:
+                            raise RuntimeError("did not observe a stale file cursor after downstream commit")
+                        print(f"Source unflushed: MySQL tip {sent_watermark}, persisted cursor still {saved}, "
+                              f"committed sink {len(pre_kill_rows)}/{pre_kill_total}")
+                        before_stop=sent_watermark
                     previous_dump=dump_ids(cur)
                     if len(previous_dump)!=1:
                         raise RuntimeError("no unique pre-stop Binlog Dump")
@@ -193,10 +213,10 @@ def source(cfg, canal, work, common, cp, env, names, bp, restart):
                     cur.execute("INSERT INTO lab.shipment_outbox VALUES ('RESTART-OFFLINE',6)")
                     cur.execute("SHOW MASTER STATUS")
                     offline=cur.fetchone()[:2]
-                    if offline[0]!=file or offline[1]<=before_stop[1] or sink_state(sink)!=(INITIAL,12):
+                    if offline[0]!=file or offline[1]<=before_stop[1] or sink_state(sink)!=(pre_kill_rows,pre_kill_total):
                         raise RuntimeError("offline-commit fixture failed")
                     print(f"Source restart: bootstrap {file}:{position}, persisted {saved}, before stop {before_stop}; "
-                          f"offline commit {offline}, sink stays 3/12 while Canal is absent")
+                          f"offline commit {offline}, sink stays {len(pre_kill_rows)}/{pre_kill_total} while Canal is absent")
                     # Deliberately retain exactly the same configuration (including original
                     # bootstrap) and metadata. The Java reader and the Broker stay alive.
                     daemon=launch()
@@ -206,7 +226,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, restart):
                                   "no new Canal Binlog Dump connection")
                     cur.execute("INSERT INTO lab.shipment_outbox VALUES ('RESTART-ONLINE',8)")
                     cur.execute("SELECT event_id,units FROM lab.shipment_outbox ORDER BY event_id")
-                    if cur.fetchall()!=FINAL:
+                    if cur.fetchall()!=tuple(sorted(FINAL+extra)):
                         raise RuntimeError("final MySQL fixture differs")
             if reader.wait(45)!=0: raise RuntimeError("source capture failed")
             out.seek(0)
@@ -225,7 +245,7 @@ if __name__=="__main__":
     signal.signal(signal.SIGTERM,interrupt)
     check_network()
     server,base,lib,mq,deps,canal,work=[Path(p).resolve() for p in sys.argv[1:8]]
-    restart=sys.argv[8]=="--source-restart"
+    mode=sys.argv[8] if len(sys.argv)>8 else "--source"
     main(server,base,lib,exercise=lambda cfg,_data: run(mq,deps,work,
          exercise=lambda root,java,cp,env,names,bp:
-            source(cfg,canal,root,java,f"{cp}:{deps}/*",env,names,bp,restart)))
+            source(cfg,canal,root,java,f"{cp}:{deps}/*",env,names,bp,mode)))

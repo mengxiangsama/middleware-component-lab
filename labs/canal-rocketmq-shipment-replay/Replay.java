@@ -146,7 +146,10 @@ class Replay {
         }
     }
 
-    static void sourceCapture(String names, int port, String db, Path readyFile, boolean restart) throws Exception {
+    static void sourceCapture(String names, int port, String db, Path readyFile, String mode) throws Exception {
+        boolean unflushed = "--source-unflushed".equals(mode);
+        boolean restart = !"--source".equals(mode);
+        String replayId = "RESTART-UNFLUSHED";
         var sawCombined = new java.util.concurrent.atomic.AtomicBoolean();
         var finish = new CompletableFuture<Void>();
         var expected = new TreeMap<>(Map.of("COMMITTED-A",3,"COMMITTED-B",4,"AFTER-MARK",5));
@@ -154,7 +157,13 @@ class Replay {
             expected.put("RESTART-OFFLINE",6);
             expected.put("RESTART-ONLINE",8);
         }
+        if (unflushed) expected.put(replayId,7);
+        var expectedCounts = new TreeMap<String,Integer>();
+        expected.keySet().forEach(id -> expectedCounts.put(id,id.equals(replayId) ? 2 : 1));
+        int expectedTotal = expected.values().stream().mapToInt(Integer::intValue).sum();
         var sightings = new TreeMap<String,Integer>();
+        record Delivery(String binlog, long queueOffset) {}
+        var resends = new ArrayList<Delivery>();
         var reader = new DefaultMQPushConsumer("lab-actual-canal-source-sink");
         reader.setNamesrvAddr(names);
         reader.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
@@ -176,6 +185,12 @@ class Replay {
                     var data=RowChange.parseFrom(en.getStoreValue());
                     var mapped=data.getRowDatasList().stream().map(v -> v.getAfterColumnsList().stream()
                                      .filter(c -> c.getName().equals("event_id")).findFirst().orElseThrow().getValue()).toList();
+                    if (unflushed && mapped.contains(replayId)) {
+                        verify(mapped.equals(List.of(replayId)) && msg.getReconsumeTimes()==0,
+                               "expected original Broker delivery, not a consume retry");
+                        resends.add(new Delivery(en.getHeader().getLogfileName()+":"+
+                                                 en.getHeader().getLogfileOffset(),msg.getQueueOffset()));
+                    }
                     if (mapped.contains("COMMITTED-A")) {
                         verify(mapped.equals(List.of("COMMITTED-A","COMMITTED-B")),"expected one Entry for both rows");
                         System.out.println("Source entry "+en.getHeader().getLogfileName()+":"+
@@ -190,14 +205,24 @@ class Replay {
                     verify(Objects.equals(expected.get(row.id()), row.units()),"unexpected source row "+row);
                     sightings.merge(row.id(),1,Integer::sum);
                 }
-                apply(db,rows,false);
+                int added=apply(db,rows,false);
+                if (unflushed && rows.contains(new Row(replayId,7))) {
+                    int attempts=sightings.get(replayId);
+                    verify(attempts<=2 && added==rows.size()-(attempts==2 ? 1 : 0),
+                           "replayed 7-unit event modified the durable business result");
+                }
                 if (rows.contains(restart ? new Row("RESTART-ONLINE",8) : new Row("AFTER-MARK",5))) {
-                    verify(sawCombined.get() && actual(db).equals(restart ? new State(5,26) : new State(3,12)),
+                    verify(sawCombined.get() && actual(db).equals(new State(expected.size(),expectedTotal)),
                            "end marker failed to prove expected rows");
                     if (restart) {
-                        verify(sightings.keySet().equals(expected.keySet())
-                               && sightings.values().stream().allMatch(count -> count==1),
-                               "missing or replayed business row through online marker: "+sightings);
+                        verify(sightings.equals(expectedCounts),
+                               "unexpected delivery counts through online marker: "+sightings);
+                        if (unflushed) {
+                            verify(resends.size()==2 && resends.getFirst().binlog().equals(resends.getLast().binlog())
+                                   && resends.getFirst().queueOffset()<resends.getLast().queueOffset(),
+                                   "expected source replay into two distinct Broker messages: "+resends);
+                            System.out.println("Source replay proved: "+resends+"; reconsumeTimes 0/0, second adds 0 for "+replayId);
+                        }
                         System.out.println("Source raw row sightings through online marker: "+sightings);
                     }
                     finish.complete(null);
@@ -212,14 +237,14 @@ class Replay {
         reader.start();
         try {
             java.nio.file.Files.writeString(readyFile,"ready");
-            finish.get(restart ? 110 : 70,TimeUnit.SECONDS);
+            finish.get(unflushed ? 145 : restart ? 110 : 70,TimeUnit.SECONDS);
         } finally { reader.shutdown(); }
         try (var c=DriverManager.getConnection(db); var s=c.createStatement();
              var r=s.executeQuery("SELECT event_id,units FROM inbox ORDER BY event_id")) {
             var durable=new TreeMap<String,Integer>();
             while (r.next()) durable.put(r.getString(1),r.getInt(2));
             verify(durable.equals(expected),"unexpected durable rows "+durable);
-            System.out.println("Source stage PASS: "+durable+", durable total "+(restart ? 26 : 12)+
+            System.out.println("Source stage PASS: "+durable+", durable total "+expectedTotal+
                                "; rolled-back 99 absent through end marker");
         }
     }
@@ -229,7 +254,7 @@ class Replay {
         String names=args[0], db="jdbc:sqlite:"+Path.of(args[2]);
         initDb(db);
         if (args.length>=4) {
-            sourceCapture(names,Integer.parseInt(args[1]),db,Path.of(args[3]),args.length==5 && "restart".equals(args[4]));
+            sourceCapture(names,Integer.parseInt(args[1]),db,Path.of(args[3]),args.length==4 ? "--source" : args[4]);
             return;
         }
         byte[] first=make(41,new Row("SHIP-A",3),new Row("SHIP-B",4));

@@ -69,6 +69,26 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restart
 
 **实测：2026-12-09，托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / MySQL 8.0.46 ROW/FULL / Canal 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2）。** 一次示例的初始化位点为 `binlog.000001:1725`；等 `meta.dat` 记录到最后一笔事务的提交位置 2312（事务后水位 2343），才向该测试 JVM 发 `SIGKILL`。停机期间提交 6 件，源水位到 2648，下游仍是 12。第二次启动产生了新的 MySQL Binlog Dump 连接，最终源和目标都是五个事件，共 26 件。到 8 件的核对标记为止，消费者原始行记录中五个 ID 各出现一次，回滚的 99 件未出现。位点数字会随测试实例改变，不是业务配置。
 
-本例不能保证恰好一次。没有测写位点文件中途断电、位点过期或丢失、跨文件轮转、GTID/换源、MQ 已收但 Canal 尚未确认、Broker/消费端重启或云 ONS。独立的消费重投实验见本页开头；容器卷重建不在本轮验证范围。
+本例不能保证恰好一次。刷盘前的可观测重读见下一节；没有测写位点文件中途断电、位点过期或丢失、跨文件轮转、GTID/换源、MQ 已收但 Canal 尚未确认、Broker/消费端重启或云 ONS。独立的消费重投实验见本页开头；容器卷重建不在本轮验证范围。
 
 参考官方 [Canal 1.1.8 file-instance 配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)和 [位点文件读写实现](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)。
+
+<a id="source-unflushed"></a>
+
+## 已收到的发货消息，Canal 重启后为什么又来一次？
+
+**把重复投递当成正常恢复路径。** 重复也可以发生在消费端之外：本例是 Canal 恢复时重新读取了已经发布、但文件位点仍未覆盖的 MySQL 变更。不要用 RocketMQ 消息 ID 或队列偏移当业务去重键，重新发布会有新偏移。业务写入和消费记录继续在同一事务里按 Outbox 的稳定 `event_id` 判重；必要时把稳定来源也纳入唯一键。核对时把 MySQL binlog、Canal 文件位点、RocketMQ 队列与最终业务记录分开看。
+
+在与上节相同的隔离依赖和配置上，从根目录运行：
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-unflushed
+```
+
+1. 等源库三条明细共 12 件在下游入账，并观察文件位点已经覆盖该批。
+2. 追加 7 件并确认下游已提交到 19 件，再核对 `meta.dat` 仍是旧游标；仅对夹具 Canal JVM 发 `SIGKILL`，MySQL、RocketMQ、消费组和 SQLite 原样保留。仅为扩大可观测窗口，此模式把 `canal.file.flush.period` 设成 30000 ms，不是生产建议。
+3. 停机时源库再提交 6 件，恢复后写入 8 件作核对水位。检查同一条 7 件事件两次投递的源 binlog 位置一致、Broker 队列偏移不同且消费重试次数都是 0；第二次不新增这条明细。比对两端事件 ID 和件数，停机提交的 6 件也不能漏。
+
+**2026-12-09 实测，版本及环境同上节。** 一次运行中，追加事件后 MySQL 水位到 2652，下游 4 行 19 件，Canal 文件却还在 `binlog.000001:2314`。重启前后同一 7 件行事件的源位置都是 `binlog.000001:2563`，它分别落在 RocketMQ 队列 0 的偏移 1 和 3，两次均是初次消费（重试计数 0）。原始记录中该 ID 出现 2 次，其余 5 个 ID 各 1 次；下游实际只有 6 个事件、总计 33 件，与源表一致，回滚的 99 件没出现。偏移和值只用于核对该次运行，不是配置项。
+
+这个实验只确认**下游入账后文件游标仍旧**时可能发生源端重读；没有测到 Canal 内部 ACK 丢失时点，也不包含位点文件损坏、磁盘断电、跨文件轮转、Broker 重启或云 ONS。参见 [Canal 1.1.8 文件位点源码](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)、[Canal MQ 发布回调](https://github.com/alibaba/canal/blob/canal-1.1.8/server/src/main/java/com/alibaba/otter/canal/server/CanalMQStarter.java)和 [RocketMQ 消费重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
