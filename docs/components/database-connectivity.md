@@ -228,6 +228,8 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+[发货事务整体时限](../../labs/postgres-shipment-transaction-budget/README.md)实测 statement_timeout 与 PostgreSQL 17 transaction_timeout 的不同边界，以及超时后已提交状态。
+
 ### 保护至少一座接单月台
 
 [Serializable 月台实验](../../labs/postgres-last-dock-serializable/README.md)对照两个事务更新不同行的偏斜；收到 40001 重新执行整个业务决策。
