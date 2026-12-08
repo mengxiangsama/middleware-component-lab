@@ -3577,3 +3577,11 @@ Skill 区分 App 签名、渠道结论和库存状态，10 场景、18 标注问
 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / Canal 1.1.8 官方编解码 / 真实 RocketMQ 5.3.4 Remoting 单 Broker / SQLite JDBC 3.51.2.0、库 3.51.2。预取后运行 `python3 -B labs/canal-rocketmq-shipment-replay/run.py`，再全新下载运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh`。构造时批次 41/99，用官方同一非 raw-entry 分支两份字节一致，解码均为 0；同一 Entry 位点的 3、4 两行均被读取。第一次首行写入后回滚，独立连接读 0/0；真实重投第一次提交后返回重试，读 2 行 7 件；再次重投和以新 Broker 消息重发后均仍 2/7。暖跑关停后独立打开 SQLite 再核对 SHIP-A=3、SHIP-B=4。有同 ID 改件数时，直接运行相同消费事务验证上一条新写也一起回滚。没有测试 Canal Server、实际源 MySQL 及其位点、消费组重启/位点恢复、云 ONS、死信耗尽、真实出库或高并发。
 
 Skill 10 场景 / 19 标注问法、格式及 Git 差异通过；未调用认证客户端。两套 NameServer、Broker、测试 JVM 均退出，清理两套解包、JAR（167+166）、本机 SQLite、日志和临时文件；无 Docker、共享缓存或本地电脑操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3969266c2be14241beb3c0d7b01f63023f062ea)。
+
+## 2026-12-09 04:00 · 从实际 MySQL 提交，经 Canal Server 和 RocketMQ 核对发货明细
+
+接续 03:00 的 Protobuf 消费重投，补 [实际源表到下游的验证](../labs/canal-rocketmq-shipment-replay/README.md#real-source)：不由测试程序代发二进制包，只让 Canal Server 从真实 ROW binlog 发布，消费端按原案例入账。参考 [Canal RocketMQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart)、[MySQL 复制账号](https://dev.mysql.com/doc/refman/8.0/en/replication-howto-repuser.html)及 [COMMIT/ROLLBACK](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+`sh labs/canal-rocketmq-shipment-replay/verify.sh --source` 在托管 Debian Linux x86_64 / JDK 21.0.13.1 / MySQL 8.0.46 InnoDB ROW/FULL / Canal Server 正式发行包 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2）跑通过预取和冷下载。最初夹具的 44 字符复制口令在 Register Slave 报 report-password 过长，缩为随机 24 字符的回环测试口令后复跑通过，不能视作生产认证建议。等到真实 Binlog Dump 后，源回滚 99 不在下游；两条 3 和 4 同一 INSERT、同一真实 Entry（冷运行 binlog.000001:1945），后续提交 5 为核对点。源、目标都读回三个事件 ID 对应 3/4/5，SQLite 共 12。默认消费重投模式独立回归通过，最终仍 2/7。没有验证生产、轮转、GTID、重启/源确认丢失、云 ONS、死信或外部履约，也不把两个模式合成端到端故障恢复结论。
+
+Skill 10 场景 / 20 标注问法，格式和 Git 差异通过，未调用认证客户端。所有测试进程退出；清掉独立下载、解包、SQLite、日志、JAR（预取目录 242 份，冷运行解包一并清理）；无 Docker 和共享缓存变动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/aeb169fdf8cc7e4615163d0d97b4d6f32a6585d9)。
