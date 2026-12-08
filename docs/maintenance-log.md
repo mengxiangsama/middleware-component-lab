@@ -3527,3 +3527,11 @@ Skill 分路径检查“下单关单同表／实际预留”可到同一实验�
 `sh labs/mysql-partial-refund-budget/verify.sh` 三次复测加一次完整下载冷运行。托管 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB READ COMMITTED，独立 TLS 连接。真实锁等待后，已实付 9999 分不能同时接受 6000 和 4000；UNKNOWN 仍占 6000，用原请求键回放同一退款号，改金额或对不上证据不变。回滚不吞额度；明确拒绝释放 3999，冲突的后续成功转待查，合成终态最终合计 9999。真实渠道、签名、网络断连、商品行分摊、消息投递与跨库未验，只有本地数据库状态与金额。
 
 Skill 问法走付款总额而非回调重投/未付款关单，10 场景、13 标注用例和格式通过，未调用用户客户端。独立数据库、下载包和解包已清，无 Docker、无新增 JAR 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/116d36c27a0c86715b546e3234bee83fc19e391c)。
+
+## 2026-12-08 22:00 · Redis 接管发货消息，PostgreSQL 回执已提交未 ACK
+
+原两个组件各自实测，但未把业务租约、唯一回执和 Redis 待确认状态接起来。补 [发货任务接管](scenarios/shipment-task-lease-recovery.md) 的 [组合实验](../labs/redis-postgres-shipment-lease/README.md)，组件入口能反查。消息只携带稳定任务 ID；数据库租约与代数防旧写入；确认只给实际现任投递，并要求在独立连接看见已经提交的回执。参考 [XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/) 与 [XACK](https://redis.io/docs/latest/commands/xack/)。
+
+`sh labs/redis-postgres-shipment-lease/verify.sh` 三次重复及完整下载构建冷运行。托管 Linux x86_64 / CPython 3.12.16 / Redis 7.4.12 / PostgreSQL 17.8 / psycopg 3.3.2，两个真实回环进程。Redis 提前接管时拿不到业务代数，也不 ACK；精确业务时间边界后代数 1→2，旧代写 0、旧 ACK 0。第一笔 12 件写入回滚后另一连接仍看不到回执，Redis 仍待确认；重试真实提交 12 后故意不 ACK，第 3 次投递只读回执并确认，重复或另一个消息 ID 都不重复写。无外部承运商、真实断电、持久化恢复、流裁剪或主从切换；测试时指定消息空闲为 0 与受控的业务时间，不是线上阈值。
+
+Skill 区分已有接管任务和首次发送 outbox，10 场景、14 个标注问法及 Skill 格式通过，未验证用户客户端调用。Redis/Pg 已退出，临时数据、Redis 编译产物和本轮 PostgreSQL JAR 均已清；无 Docker 或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f5889acd57200957972ed85e6d52cb048319a4de)。
