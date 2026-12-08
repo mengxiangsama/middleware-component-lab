@@ -3290,3 +3290,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 ## 2026-12-08：Surefire 空测试门禁暂未收录
 
 - Apache Maven 3.9.11/JDK 21 已启动，但在解析 maven-resources-plugin 3.3.1 时，云端为 Java 配置的本机代理拒绝连接，尚未执行 Surefire，本段不收录未验证示例。单段独立 Maven 下载、仓库和配置不进入共享缓存，在收尾时删除。
+
+## 2026-12-08：Prometheus 经典直方图先按桶汇总再计算 P95
+
+- 选题：现有记录规则覆盖成功率与缺测，也有 native histogram；补经典累计桶聚合与平均分位数的差异。
+- Debian 13 x86_64 / 官方 promtool 3.16.0，Linux x86_64 包 SHA-256 `68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34`。`promtool check rules .../rules.yml` 加 `promtool test rules .../tests.yml` 均通过。实际 PromQL 四舍五入毫秒断言：总体 96、东 1900、西 95、错误平均 998；250ms 示例阈值正确总体不报警，错误平均超线，东仓单独仍可见。合成 counters，未接真实指标、native 或混合桶版本。
+- 发行包和 promtool 留独立目录至精确检出重跑后删；未启动服务，无 JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/21bec5db744d769c3de5f37e389ddf65373d85d9)
