@@ -3561,3 +3561,11 @@ Skill 区分已有接管任务和首次发送 outbox，10 场景、14 个标注�
 托管 Debian Linux x86_64，OpenJDK 21.0.13.1，Maven Central 正式发布的 EasySDK 2.2.3 / Kernel 1.0.12。独立 JAR 先试运行，再冷运行 `sh labs/alipay-easysdk-app-timeout/verify.sh`，9 项校验和通过。3 份签名独立验过；首单 `biz_content` 中商户单号 LAB-APP-001、`timeout_express=15m`、金额字符串 19.90 元，改为 16m 后原签名失效；新客户端不继承、复用实例仍带 15m；配置的回环网关收到 0 个连接。没有证实支付串签发时就建单、支付有效期起算、实际支付、回调、关闭、退款或 MySQL 联调。
 
 Skill 目录/格式和 Git 差异通过，10 场景、17 个标注问法；混合问法能定位两页及各自证据，不是客户端生成回答。起始仓库 JAR 为 0，脚本临时目录和独立下载的两批各 9 个 JAR 均清理，未生成留存的 class 或 JAR；云端无 Docker，未触碰共享缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4729f7ea70e83aeceb788c7eebad9dfb080c3a28)。
+
+## 2026-12-09 02:00 · 旧订单迟到付款，最后一件已被下一单预留
+
+接续 App Pay 离线签名的本地业务阶段。已有 PostgreSQL 回调防重和 SQLite 关闭分类，但没有验证同一套 MySQL 订单、库存、预留在下一买家占货后的迟到收款。为 [真实 Java + MySQL 结算实验](../labs/mysql-checkout-reservation/README.md#late-payment) 加可运行模式，与支付/关单场景及 MySQL 组件入口互链。查单不存在不触发状态写入；选择本地到期先释库的业务才适用这一分支，不能把该选择解释为资金终态。参考 [MySQL 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[唯一约束](https://dev.mysql.com/doc/refman/8.0/en/constraint-primary-key.html)及[支付宝 App 支付串](https://aipay.alipay.com/article/4334)。
+
+托管 Debian Linux x86_64，OpenJDK 21.0.13.1，MySQL 8.0.46/InnoDB REPEATABLE READ，Connector/J 8.4.0，TLS。运行 `sh labs/mysql-checkout-reservation/verify.sh --late-payment` 两次隔离重跑和一次冷下载；另跑原始命令及 `--lifecycle` 回归。可卖库存 1→0→1→0，前后卖给不同订单的预留是真实事务。查不到、异额、异商户时待核查为 0，插入后回滚也为 0；另一连接实际等待 InnoDB 锁，重试提交和重投后只留 1 条 1990 分/CNY 待核查，同渠道交易改绑另一支付尝试被拒。原订单保持 CLOSED，新订单 PENDING 且只保留自己的预留，库存仍 0。渠道证据为夹具，未连支付宝、未验真实回调、退款、外部履约或启动对账 Worker。
+
+Skill 区分 App 签名、渠道结论和库存状态，10 场景、18 标注问法、格式与差异通过，未调用认证客户端。五个独立测试实例都退出；本轮两份 Connector/J JAR、解包、测试信任库和临时目录均已清，未触碰 Docker、共享 Maven 缓存或用户电脑。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/db82e5fb4836470b06aa881d4a4ed7cafd745f9e)。
