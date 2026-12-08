@@ -3389,3 +3389,10 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - Debian 13 x86_64 / CPython3.12.16 / SQLite3.53.1，`python3 -B labs/sqlite-returning-trigger-outbox/verify.py` 实跑：000031 直接引用 RETURNING，已提交业务12件/事件0；000032 按主键重读后明细12/事件12，独立连接在提交前没有看到 outbox。此轮仅验证真实 SQLite 写入；Debezium 历史证据保持原日期，未复跑；RocketMQ/外部 Broker 与消费幂等均未联调。
 - Skill 格式和仓库索引演练通过，发货落库与待发件数两条查询命中，新旧场景不串路，无匹配返回缺口；本地路径和组件入口核对，不是客户端已安装或实际调用。
 - SQLite 一次性数据库和运行数据随入口清理，前轮 Redis 解包和编译已删除；临时检出复核后删，不动 Docker、共享缓存。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fac63f100b192205aac4047d7a33fd75e214e7e2)
+
+## 2026-12-08 11:00 整点：支付回调重复与冲突
+
+- 选题：既有关单与待发事件场景以及 JDK 金额内存例程，补已归一化通知的真实数据库并发、回滚和一笔订单最多一条待履约记录。
+- **真实组件**：Debian 13 x86_64 / CPython3.12.16 / PostgreSQL17.8（Zonky 17.8.0 Linux SHA256 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810）/ psycopg3.3.2；`sh labs/postgres-payment-notify-idempotency/verify.sh` 用本轮已校验临时二进制和驱动。第三观察连接确认两种并发回调等待行锁；同 ID 重投一条 outbox，另一 ID 命中已付转待核查；异额/换单及币种不符被拒；CLOSED 保持，提交前异常令订单、inbox/outbox 一起回滚，重试才落一次。JDK21.0.13.1 独立复跑 `java labs/jdk-decimal-callback-replay/Verify.java`，19.9/19.9000 同值，非法精度与冲突拒绝。**未联调**支付网关、退款、Broker、Redis 或外部履约。
+- **Skill 检查单列**：格式、双向入口、证据和六个查询演练通过；重复通知/改金额命中本场景，三条既有场景不回归，未知清关返回缺口。未验证用户客户端安装或调用。
+- 每次回环实例及数据随脚本清理；本轮隔离 JAR、解包与驱动留至干净检出复测再定向清理，不改变共享缓存、容器或本轮外资源。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc306c3c182d6f547f464441a56b649e21edc64e)
