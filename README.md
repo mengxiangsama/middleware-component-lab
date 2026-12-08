@@ -3,11 +3,19 @@
 [![CI](https://github.com/mengxiangsama/middleware-component-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/mengxiangsama/middleware-component-lab/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-本仓库按组件介绍用途、适用场景、接入方法和常见搭配。组合用法从实际问题出发，写清组件分工、数据怎么走，以及如何验证结果。
+**描述业务场景，让 Skill 直接给出对应的解决方案。** 比如问「购物车已满 100 元，为什么限品券用不了？」[middleware-solutions](#在-codex-项目中使用方案库-skill) 会从[场景方案库](docs/scenarios/README.md)找到[限品优惠券方案](docs/scenarios/coupon-scoped-threshold.md)，告诉你在 MySQL 里只累计券适用的商品行，给出能跑的 SQL 和核对结果的方法。
+
+## 项目想做到什么程度
+
+- **选得明白。** 对已收录的场景先给推荐和理由。有多种做法时，说明各自适用条件、组件分工和取舍。
+- **接得进去。** 写清接入点、数据怎么走、需要哪些依赖和配置，给出最小示例、运行命令和预期结果。
+- **验得出来。** 对照实际业务结果，说清哪些版本和路径跑过，哪些只验证了单个组件，哪些尚未联调。重复回调、并发竞争、失败重试等边界按场景说明。库里没有对应方案时，直接说明缺口。
+
+目标是让开发者拿到方案后，能判断是否适合自己的项目，并在隔离环境里复现关键结果。
 
 ## 从哪里开始
 
-按业务问题查 [场景方案库](docs/scenarios/README.md)，或直接找 [组件目录](docs/components/README.md)。
+在 Codex 中使用 [方案库 Skill](#在-codex-项目中使用方案库-skill) 直接提问。不装 Skill 也可以查 [场景方案库](docs/scenarios/README.md) 或 [组件目录](docs/components/README.md)。
 
 | 你想了解什么 | 入口 |
 | --- | --- |
@@ -723,7 +731,7 @@ curl -i http://localhost:8088/actuator/prometheus
 
 [Apache License 2.0](LICENSE)
 
-每轮选题理由和实测结果见[维护记录](docs/maintenance-log.md)。
+各示例的验证环境、结果和覆盖范围见[实测记录](docs/maintenance-log.md)。
 
 ## 在 Codex 项目中使用方案库 Skill
 
