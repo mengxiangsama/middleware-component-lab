@@ -24,6 +24,12 @@
     "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md"]
   },
   {
+    "question": "同一笔支付的两条商品想同时退款，第一笔超时后剩余还能再退四十元吗？",
+    "index_cues": ["部分退款并发", "退款总额超实付", "退款结果未知不释放"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md"]
+  },
+  {
     "question": "快递下单后 HTTP 超时，能不能换个订单号重试？",
     "index_cues": ["快递下单超时", "换单号重试"],
     "scenarios": ["carrier-create-unknown"],

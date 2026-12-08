@@ -6,6 +6,7 @@
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |
+| 已付款后分多笔退款、超时后能否再退 | [部分退款额度](../../../docs/scenarios/partial-refund-budget.md) | 付款级预算和单行尾差不同；未知保留额度，单纯支付回调幂等不能挡住不同退款申请。 |
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测，不含跨库。 |
 
 已知技术栈时先匹配同版本或明确兼容范围。用 MySQL 的项目先呈现已实测的 MySQL 方案；只有 PostgreSQL 证据时说明不能直接视为 MySQL 已实测。用户未提供消息设施时，先给已收录且依赖更少的起点，再按已有 Broker 列选项。每种方案各自引用验证；NATS 实测不能替代 RocketMQ，单库事务不能代表跨库或真实渠道。

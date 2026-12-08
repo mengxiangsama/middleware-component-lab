@@ -35,3 +35,5 @@ sh labs/postgres-payment-notify-idempotency/verify.sh
 
 - **单机测试或对账小工具**：用 [SQLite 对账分类](../../labs/sqlite-closed-payment-reconciliation/README.md)在同一事务保存每单的一条核查记录。如果现有系统使用 PostgreSQL，沿用上方事务与订单门禁思路，而不是额外引入 SQLite；这段规则未与上方 PostgreSQL 示例联调。
 - **最小验证**：装 Python 3.12 后运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify.py`。2026-12-08 自有云 SQLite 3.53.1：仅状态留待查，确认未付与全退走不同分支；两个连接重放只留一条分类，回滚后重试保留一条，原订单和预留未被更新。异额、异币或其他交易不会放行。未连支付宝、未实测付款归还或外部工作流。
+
+如果问题是已付款后多条售后申请会不会超过实付，而不是支付回调是否触发履约，见[同笔付款的部分退款额度](partial-refund-budget.md)。
