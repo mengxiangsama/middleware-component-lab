@@ -48,6 +48,12 @@
     "evidence": ["labs/mysql-coupon-scope/README.md"]
   },
   {
+    "question": "两个购物车用同一张满百券同时下单，提交中途失败会不会把券用掉？",
+    "index_cues": ["同券并发下单", "核销后失败回滚"],
+    "scenarios": ["coupon-scoped-threshold"],
+    "evidence": ["labs/mysql-coupon-scope/redeem_lab.py"]
+  },
+  {
     "question": "仓库少了必填配置，怎样保留旧配额？",
     "index_cues": ["必填层", "错误配置保留旧配额"],
     "scenarios": ["warehouse-quota-reload"],
