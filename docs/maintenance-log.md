@@ -3585,3 +3585,13 @@ Skill 10 场景 / 19 标注问法、格式及 Git 差异通过；未调用认证
 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source` 在托管 Debian Linux x86_64 / JDK 21.0.13.1 / MySQL 8.0.46 InnoDB ROW/FULL / Canal Server 正式发行包 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2）跑通过预取和冷下载。最初夹具的 44 字符复制口令在 Register Slave 报 report-password 过长，缩为随机 24 字符的回环测试口令后复跑通过，不能视作生产认证建议。等到真实 Binlog Dump 后，源回滚 99 不在下游；两条 3 和 4 同一 INSERT、同一真实 Entry（冷运行 binlog.000001:1945），后续提交 5 为核对点。源、目标都读回三个事件 ID 对应 3/4/5，SQLite 共 12。默认消费重投模式独立回归通过，最终仍 2/7。没有验证生产、轮转、GTID、重启/源确认丢失、云 ONS、死信或外部履约，也不把两个模式合成端到端故障恢复结论。
 
 Skill 10 场景 / 20 标注问法，格式和 Git 差异通过，未调用认证客户端。所有测试进程退出；清掉独立下载、解包、SQLite、日志、JAR（预取目录 242 份，冷运行解包一并清理）；无 Docker 和共享缓存变动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/aeb169fdf8cc7e4615163d0d97b4d6f32a6585d9)。
+
+## 2026-12-09 05:00 · Canal 进程重启，补齐停机时提交的发货事件
+
+接续 04:00 真实源链路。消费者幂等及源库提交正确，均不能证明 Canal 重启用了正确的保存位点；为[发货场景](scenarios/shipment-outbox-event.md)添加 [Canal 文件位点恢复](../labs/canal-rocketmq-shipment-replay/README.md#source-restart)，补组件和 Skill 入口。参考 Canal 1.1.8 [file-instance](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)和[文件位点实现](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)。
+
+托管 Debian Linux x86_64、OpenJDK 21.0.13.1、MySQL 8.0.46 InnoDB/ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0（库 3.51.2）。首次发现旧 MySQL Binlog Dump 记录不一定随测试 JVM 被杀而立即消失，改用新连接 ID 确认重连，不手动干预源。随后 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restart` 用预置依赖和完整冷下载各跑通过最终断言。先到 3 行 12 件；源初始化为 binlog.000001:1725，等文件位点 2312 到达末笔提交事件才 SIGKILL，原配置与文件保留。停机期间提交 6 件时目标仍 12；新连接补读，后续 8 件到达后源与目标均五行、26 件，消费用原始行计数核对五个 ID 各出现一次，回滚的 99 不出现。
+
+原 `--source` 与默认重投模式回归通过，分别仍 12 件、7 件。只重启 Canal，且已观察到位点文件落下，未测刷盘前中断、MQ 成功但 Canal 未确认、文件损坏、日志轮转、GTID、Pod 替换、云 ONS 或其他组件重启。
+
+Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运行认证客户端。所有本轮测试进程退出；各次脚本的独立解包与临时数据库均清理，另删本轮重复运行依赖快照的 166 个 JAR 及发行包，仓库无生成 JAR、Docker 未安装、未触碰共享依赖缓存。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eeb50c5ddbafc346e31bbe4bf772a19cb69c7770)。
