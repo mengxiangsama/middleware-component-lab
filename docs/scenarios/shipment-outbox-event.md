@@ -11,19 +11,21 @@
 | 方案 | 适用条件与取舍 | 已验证与未验证 |
 | --- | --- | --- |
 | SQLite + Outbox，写后按主键重读 | 本地或边缘应用使用 SQLite，旧逻辑由 AFTER 触发器改业务字段 | [SQLite 实测](../../labs/sqlite-returning-trigger-outbox/README.md)，核对旧读值 0、正确事件件数 12、提交前不可见；不发送消息 |
+| MySQL Outbox + JetStream 轮询投递 | 已有 MySQL 和 NATS，不另起 CDC；短事务领取、收到 PubAck 后按代数标记，消费者用 Inbox 判重 | [真实组件联调](../../labs/nats-mysql-shipment-outbox/README.md)：落库回滚、发布确认与标记之间的重试、消费重投及同 ID 改额 |
 | PostgreSQL Outbox + Debezium | 已具备 PostgreSQL 逻辑复制，需要将已提交 Outbox 转成带事件 ID 的变更记录 | [仓库历史实测](../../labs/debezium-postgres-outbox/README.md)：PostgreSQL 17.12、Debezium 3.2.7.Final，2026-11-27验证提交/回滚与进程内 SourceRecord；本轮未复跑，未验证 Kafka 或下游 |
 | RocketMQ 事务消息 | 已采用 RocketMQ 且希望 Broker 对本地事务状态回查；依赖可靠事务回查记录，仍需消费幂等 | [官方事务消息说明](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage/)；本场景未联调，不等同于 SQLite 或 Debezium 方案 |
 
 ## 接入位置与失败处理
 
-1. **写入端**：数据库事务里写发货行，消费并关闭 RETURNING 结果，再用主键查最终业务字段，最后写 Outbox。若写任一项失败，不提交整个事务；不要在提交前直接发事件来补偿。
+1. **写入端**：数据库事务里写发货行，消费并关闭 RETURNING 结果，再用主键查最终业务字段，最后写 Outbox。若写任一项失败，不提交整个事务；不要在提交前直接发事件来补偿。没有 RETURNING 的 MySQL 方案在同一事务直接查询最终业务字段。
 2. **投递端**：读取已提交 Outbox 或使用经过独立验证的 CDC。发送成功但更新“已发送”状态失败时，要允许重试并接受重复传输，消费端需去重；消息送达和业务消费完成应分别跟踪。
 3. **核对**：检查数据库明细里的实际件数与事件字段，而不是只比较行数。真实生产还需要验证回滚、重复投递、顺序、源数据追踪和幂等恢复。
 
 ```sh
 python3 -B labs/sqlite-returning-trigger-outbox/verify.py
+sh labs/nats-mysql-shipment-outbox/verify.sh
 ```
 
-**2026-12-08 云端独立复跑**（Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.53.1）：运单 000031 的 RETURNING 是 0，实际件数12，直接写事件错误为0；运单 000032 用稳定主键重读后，事件与业务行都为12；提交前另一连接不可见。没有连接真实 Broker，也没有验证外部消费、丢消息重试和恰好一次。见 [待办](backlog.md) 与 [维护记录](../maintenance-log.md)。
+**2026-12-08 云端独立复跑**（Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.53.1）：运单 000031 的 RETURNING 是 0，实际件数12，直接写事件错误为0；运单 000032 用稳定主键重读后，事件与业务行都为12；提交前另一连接不可见。这一 SQLite 示例没有连接 Broker。另有 [MySQL + JetStream 联调](../../labs/nats-mysql-shipment-outbox/README.md)实测消息重放只入 12 件；不承诺恰好一次投递或外部副作用。见 [待办](backlog.md) 与 [维护记录](../maintenance-log.md)。
 
 [SQLite RETURNING 限制](https://sqlite.org/lang_returning.html#limitations_and_caveats) · [Debezium Outbox Router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)

@@ -273,6 +273,8 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 ## NATS JetStream
 
+[发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。
+
 [到期唤醒 + 独立补扫](../scenarios/order-unpaid-timeout.md)：JetStream 单次排程负责发唤醒，MySQL 事务决定是否关单。见 [真实 Broker + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)。
 
 长任务发 in_progress 延长等待，提交结果后才做最终 ACK。[实测：等待重投和续期](../../labs/nats-jetstream-ack-progress-export/README.md)。

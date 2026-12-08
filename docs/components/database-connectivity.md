@@ -212,6 +212,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[发货落库后发事件](../scenarios/shipment-outbox-event.md)：业务与 Outbox 同一事务，独立 Inbox 核对消费后果。见 [MySQL + JetStream 联调](../../labs/nats-mysql-shipment-outbox/README.md)。
+
 [未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)。
 
 [限品优惠券门槛](../scenarios/coupon-scoped-threshold.md)：先按券范围匹配购物车行，再累计合资格金额。[运行 MySQL 8.0 示例](../../labs/mysql-coupon-scope/README.md)，核对满百混合商品、同价多行和改价。

@@ -2,11 +2,9 @@
 import asyncio
 import json
 import signal
-import socket
-import subprocess
 import sys
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +13,7 @@ import nats
 import pymysql
 from nats.errors import TimeoutError as NatsTimeout
 from nats.js.api import AckPolicy, ConsumerConfig
+from nats_runtime import start_nats
 from run_lab import HERE as MYSQL_LAB, SCAN, attempt_close, attempt_payment, commit_attempt, read, state
 from verify import interrupt, main
 
@@ -30,40 +29,6 @@ CLOSED = ("CLOSED", ((1, 10), (1, 15)))
 def epoch_ms():
     return time.time_ns() // 1_000_000
 
-
-@contextmanager
-def start_nats(binary, root, label):
-    root.mkdir(exist_ok=True)
-    with closing(socket.socket()) as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    with (root / f"{label}.log").open("w+") as log:
-        proc = subprocess.Popen([str(binary), "-a", "127.0.0.1", "-p", str(port),
-                                 "-js", "-sd", str(root / "store")],
-                                stdout=log, stderr=log)
-        try:
-            until = time.monotonic() + 12
-            while proc.poll() is None and time.monotonic() < until:
-                try:
-                    with socket.create_connection(("127.0.0.1", port), timeout=.2):
-                        break
-                except OSError:
-                    time.sleep(.05)
-            else:
-                raise RuntimeError("local JetStream did not start")
-            yield f"nats://127.0.0.1:{port}"
-        except BaseException:
-            log.seek(0)
-            print(log.read()[-3000:], file=sys.stderr)
-            raise
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait(timeout=3)
 
 def seed(config, due, database="nats_timeout_lab"):
     with closing(pymysql.connect(**config)) as db, db.cursor() as cur:
