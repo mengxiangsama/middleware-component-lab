@@ -3320,3 +3320,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：现有单写端轮转演示能完整回放足够容量的日志；本轮测有界缓冲满时默认处理器的真实行为及可观测性。
 - Debian 13 x86_64 / CPython3.12.16，`python3 -B labs/python-logging-bounded-shipment-queue/verify.py` 连跑三次。两条合成业务运单均完成，真实 QueueListener 在非阻塞默认和计数处理器中都只收到 000042；加独立计数后报告精确 1。只验证单进程真实队列与监听，不是磁盘审计、跨进程或崩溃测试。
 - 监听线程正常退出；无临时文件、JAR 或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f5b0ce34830dfbd1b444f8fbf498b55e25c6f98e)
+
+## 2026-12-08：HTTPX 合成回环代理路由区分相同 HTTP200
+
+- 选题：已有 HTTPX 下载预算/重定向，补应用启动环境所选代理与状态码不代表实际源站。仅本轮两回环合成接收端，第二端不转发，不改部署实际代理。
+- Debian 13 x86_64 / CPython 3.12.16 / HTTPX 0.28.1，`python3 -B labs/httpx-warehouse-proxy-environment/verify.py`。最初继承无关 SOCKS 配置使缺 socksio 初始化错误，改为在测试作用域明确指定全部合成代理变量并恢复原环境，不装 SOCKS。实测合成代理收到绝对 URL 一次，专用 NO_PROXY、隔离客户端让真实合成源两次收到路径且返回 6 件，三个 HTTP200。未测 HTTPS、外部代理、真实生产规则或证书。
+- 两个临时 HTTP 服务线程退出，无 JAR、容器、图片或共享文件。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8af51908ccfb40e4b4efdf3936b9f1839e146358)
