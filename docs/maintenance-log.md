@@ -3326,3 +3326,9 @@ JDK 17 和 Guice 7.0.0 实跑三项。同一发货单按自提或承运分别到
 - 选题：已有 HTTPX 下载预算/重定向，补应用启动环境所选代理与状态码不代表实际源站。仅本轮两回环合成接收端，第二端不转发，不改部署实际代理。
 - Debian 13 x86_64 / CPython 3.12.16 / HTTPX 0.28.1，`python3 -B labs/httpx-warehouse-proxy-environment/verify.py`。最初继承无关 SOCKS 配置使缺 socksio 初始化错误，改为在测试作用域明确指定全部合成代理变量并恢复原环境，不装 SOCKS。实测合成代理收到绝对 URL 一次，专用 NO_PROXY、隔离客户端让真实合成源两次收到路径且返回 6 件，三个 HTTP200。未测 HTTPS、外部代理、真实生产规则或证书。
 - 两个临时 HTTP 服务线程退出，无 JAR、容器、图片或共享文件。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8af51908ccfb40e4b4efdf3936b9f1839e146358)
+
+## 2026-12-08：H2 JDBC 带偏移扫码时间与 UTC 截止
+
+- 选题：已有 H2 内存夹具、事务与 PostgreSQL 日报时段，本轮补 H2 JDBC 的同表对照与读会话变时区。
+- Debian 13 x86_64 / OpenJDK21.0.13.1 / H2 2.5.252（JAR SHA-256 `90b11dc413da82070ef15fc943282c1408e6ffd34fa68998335fea8603b5ff20`），`sh labs/h2-warehouse-scan-offset/verify.sh`。实际两笔 wall 均09:00，换 -04:00 的读连接仍读回东京 +09:00、上海 +08:00，按绝对时刻返回东京00:00Z后上海01:00Z，严格小于00:30Z只有东京。不是其他数据库、地区规则或真实业务迁移验证。
+- Java 源码运行使用临时内存库，进程结束释放；隔离 JAR 留待最终独立重跑之后删除。无容器或镜像。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6bba3e1c2640b84cee5e19184d3f1de7e8ed8751)
