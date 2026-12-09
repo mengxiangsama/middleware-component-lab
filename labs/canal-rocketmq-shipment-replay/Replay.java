@@ -149,12 +149,13 @@ class Replay {
     static void sourceCapture(String names, int port, String db, Path readyFile, String mode) throws Exception {
         boolean unflushed = "--source-unflushed".equals(mode);
         boolean restart = !"--source".equals(mode);
+        boolean emptyMeta = "--source-empty-meta".equals(mode);
         String replayId = "RESTART-UNFLUSHED";
         var sawCombined = new java.util.concurrent.atomic.AtomicBoolean();
         var finish = new CompletableFuture<Void>();
         var expected = new TreeMap<>(Map.of("COMMITTED-A",3,"COMMITTED-B",4,"AFTER-MARK",5));
         if (restart) {
-            expected.put("RESTART-OFFLINE",6);
+            if (!emptyMeta) expected.put("RESTART-OFFLINE",6);
             expected.put("RESTART-ONLINE",8);
         }
         if (unflushed) expected.put(replayId,7);

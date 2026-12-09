@@ -473,5 +473,18 @@
       "labs/mysql-binlog-shipment-outbox/README.md",
       "labs/mysql-binlog-shipment-outbox/run_lab.py"
     ]
+  },
+  {
+    "question": "Canal 换到空数据目录后，新发货能同步，停机期间那条没到，怎么确认不是消费组问题？",
+    "index_cues": [
+      "Canal 空目录",
+      "重启后只收到新消息"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/canal-rocketmq-shipment-replay/README.md"
+    ]
   }
 ]

@@ -69,7 +69,7 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restart
 
 **实测：2026-12-09，托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / MySQL 8.0.46 ROW/FULL / Canal 1.1.8 / RocketMQ 5.3.4 Remoting / SQLite JDBC 3.51.2.0（库 3.51.2）。** 一次示例的初始化位点为 `binlog.000001:1725`；等 `meta.dat` 记录到最后一笔事务的提交位置 2312（事务后水位 2343），才向该测试 JVM 发 `SIGKILL`。停机期间提交 6 件，源水位到 2648，下游仍是 12。第二次启动产生了新的 MySQL Binlog Dump 连接，最终源和目标都是五个事件，共 26 件。到 8 件的核对标记为止，消费者原始行记录中五个 ID 各出现一次，回滚的 99 件未出现。位点数字会随测试实例改变，不是业务配置。
 
-本例不能保证恰好一次。刷盘前的可观测重读见下一节；没有测写位点文件中途断电、位点过期或丢失、跨文件轮转、GTID/换源、MQ 已收但 Canal 尚未确认、Broker/消费端重启或云 ONS。独立的消费重投实验见本页开头；容器卷重建不在本轮验证范围。
+本例不能保证恰好一次。刷盘前的可观测重读见下一节；没有测写位点文件中途断电、位点过期或丢失（空目录另见[对照实验](#source-empty-meta)）、跨文件轮转、GTID/换源、MQ 已收但 Canal 尚未确认、Broker/消费端重启或云 ONS。独立的消费重投实验见本页开头；容器卷重建不在本轮验证范围。
 
 参考官方 [Canal 1.1.8 file-instance 配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)和 [位点文件读写实现](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)。
 
@@ -124,3 +124,27 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing-broad
 **2026-12-09：** 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting。隔离单源、单 Broker，每个 Topic 一条队列，只验证增量 INSERT、flat JSON 和配置命中。没测跨 Topic 顺序或事务原子性、线上切换消费者、更新和删除、生产 ACL 或云 ONS。改路由不会自动搬走历史消息；上线时为旧 Topic 保留可核对的消费与补数计划。
 
 参考 [Canal MQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart)、[Canal 1.1.8 实例配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/example/instance.properties)及[路由实现](https://github.com/alibaba/canal/blob/canal-1.1.8/connector/core/src/main/java/com/alibaba/otter/canal/connector/core/producer/MQMessageUtils.java)。
+
+<a id="source-empty-meta"></a>
+
+## Canal 重建后能同步新发货，为什么停机期间的一笔漏了？
+
+**新消息到达不等于停机积压已补齐。** 使用 Canal 1.1.8 的文件位点、非 GTID，且没有配置起始文件、位置或时间时，如果新数据目录没有旧游标，Canal 可能从 MySQL 当前 binlog 末尾开始。生产优先保留同一源、同一 destination 的可读写位点目录；先检查保存的文件/偏移和源日志是否仍保留，再处理恢复。日志出现 `prepare to find start position just show master status` 是排查线索，不能单靠日志断定到底少了哪些事件。RocketMQ 消费组回退不会造出 Canal 没发布的消息。
+
+1. **部署/排查入口**：核对 `canal.file.data.dir` 的实际挂载、`<destination>/meta.dat`、进程 UID/GID 和配置的起始点。文件位点与 TSDB 中的表结构历史不是同一项状态。不要删除或手改原位点，也不要仅凭文件存在就判定可以安全续读。
+2. **业务核对**：选取停机窗口内已提交的 Outbox 事件 ID，加一笔恢复后的核对事件。分别对比 MySQL 源表、RocketMQ 对应队列收到的 ID、目标 Inbox 和发货件数。本例的两个模式只在测试夹具去掉初始化起点；不要照搬到现网。
+3. **已发现缺口**：保留现有位点和日志证据。旧位点可用时，评估同源重放并按稳定事件 ID 去重；旧位点无法确认或源日志已清理时，先圈定缺口，再从保留的业务 Outbox 或可信快照制定补数和回切水位，不盲目跳至最新位置。补数方案不是本例验证内容。
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-retained-meta
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-empty-meta
+```
+
+沿用同一组隔离依赖与配置。两次分别使用独立的 MySQL、RocketMQ 与下游夹具：先正常同步 3、4、5 共 12 件，等旧位点真正写入后结束 Canal，再提交停机期间的 6 件。两次重启都不配置起始点；一组保留原目录，另一组启动到新建空目录，且不删除原 `meta.dat`。确认新的 Binlog Dump 连接和启动分支后才提交 8 件核对标记。
+
+| 仅重启 Canal | MySQL 源表 | RocketMQ 原始消费记录与 SQLite 实际入账 |
+| --- | --- | --- |
+| 保留原 `meta.dat` | 5 个 ID，26 件 | 未走“读取当前末尾”分支，两个新 ID 都收到，各一次；5 个 ID、26 件入账 |
+| 新建空目录，无预设起点 | 5 个 ID，26 件 | 实际走“读取当前末尾”分支；收到重启后 8 件，停机时 6 件的 ID 缺失；下游 4 个 ID、20 件 |
+
+**验证范围：** 2026-12-10，托管 Debian Linux x86_64、OpenJDK 21、MySQL 8.0.46 ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0（库 3.51.2）。只验证同一源同一个 binlog 文件下的两种启动状态，未验证损坏文件、日志过期、GTID、TSDB 迁移、容器卷重建与云 ONS。参考 [Canal 1.1.8 的起点选择](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/MysqlEventParser.java#L377-L474)及 [file-instance 配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)。

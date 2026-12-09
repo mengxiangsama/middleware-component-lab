@@ -3,8 +3,8 @@ set -eu
 test "$#" -le 1
 mode=${1:-}
 case "$mode" in
-    ""|--source|--source-restart|--source-unflushed|--source-routing|--source-routing-broad) ;;
-    *) echo 'usage: verify.sh [--source|--source-restart|--source-unflushed|--source-routing|--source-routing-broad]' >&2; exit 2 ;;
+    ""|--source|--source-restart|--source-empty-meta|--source-retained-meta|--source-unflushed|--source-routing|--source-routing-broad) ;;
+    *) echo 'usage: verify.sh [--source|--source-restart|--source-empty-meta|--source-retained-meta|--source-unflushed|--source-routing|--source-routing-broad]' >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

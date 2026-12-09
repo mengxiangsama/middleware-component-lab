@@ -1,5 +1,6 @@
 """True MySQL binlog -> Canal daemon -> RocketMQ -> Java/SQLite; local only."""
 import json
+import re
 import sqlite3
 import secrets
 import signal
@@ -121,7 +122,9 @@ def sink_state(path):
 def source(cfg, canal, work, common, cp, env, names, bp, mode):
     unflushed=mode=="--source-unflushed"
     routing=mode in {"--source-routing", "--source-routing-broad"}
-    restart=mode in {"--source-restart", "--source-unflushed"}
+    empty_meta=mode=="--source-empty-meta"
+    no_bootstrap=empty_meta or mode=="--source-retained-meta"
+    restart=no_bootstrap or mode in {"--source-restart", "--source-unflushed"}
     route_rules = ["lab_cdc_shipping:lab.shipment_outbox", "lab_cdc_stock:lab.stock_change",
                    "lab_cdc_shipping:lab.shipment_probe"]
     if mode == "--source-routing-broad":
@@ -162,6 +165,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.instance.master.address":f"127.0.0.1:{cfg['port']}",
         "canal.instance.master.journal.name":file,
         "canal.instance.master.position":position,
+        "canal.instance.gtidon":"false",
         "canal.instance.dbUsername":"canal_lab",
         "canal.instance.dbPassword":secret,
         "canal.instance.tsdb.enable":"false",
@@ -259,17 +263,56 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                         raise RuntimeError("offline-commit fixture failed")
                     print(f"Source restart: bootstrap {file}:{position}, persisted {saved}, before stop {before_stop}; "
                           f"offline commit {offline}, sink stays {len(pre_kill_rows)}/{pre_kill_total} while Canal is absent")
-                    # Deliberately retain exactly the same configuration (including original
-                    # bootstrap) and metadata. The Java reader and the Broker stay alive.
+                    # Compare two otherwise identical restarts without a configured bootstrap.
+                    # Never delete or edit the saved files; the empty branch uses a new path.
+                    if no_bootstrap:
+                        rewrite(conf/"example/instance.properties", {
+                            "canal.instance.master.journal.name":"",
+                            "canal.instance.master.position":"",
+                            "canal.instance.master.timestamp":"",
+                            "canal.instance.master.gtid":"",
+                        })
+                    if empty_meta:
+                        empty=work/"canal-pos-empty"
+                        empty.mkdir()
+                        rewrite(conf/"canal.properties", {"canal.file.data.dir":empty})
+                    # The release logback.xml writes destination logs relative to the JVM CWD.
+                    if no_bootstrap:
+                        parser_log=work.parent/"logs/example/example.log"
+                        log_offset=parser_log.stat().st_size
+                    # The Java reader and Broker stay alive; only Canal is relaunched.
                     daemon=launch()
                     # An idle MySQL dump thread can outlive the killed socket until
                     # the server tries to send again. Identify a new connection.
                     await_running(lambda: bool(dump_ids(cur)-previous_dump),[daemon,reader],25,
                                   "no new Canal Binlog Dump connection")
+                    if no_bootstrap:
+                        marker="prepare to find start position just show master status"
+                        with parser_log.open("rb") as parser:
+                            parser.seek(log_offset)
+                            restart_log=parser.read().decode(errors="replace")
+                        saw_latest=marker in restart_log
+                        match=re.search(r"find start position successfully, EntryPosition\[[^\n]*?"
+                                        r"journalName=([^,]+),position=(\d+),",restart_log)
+                        if match is None:
+                            raise RuntimeError("Canal restart log did not report a selected coordinate")
+                        selected=match[1],int(match[2])
+                        expected_position=offline if empty_meta else saved
+                        saw_saved="prepare to find start position just last position" in restart_log
+                        if saw_latest!=empty_meta or saw_saved==empty_meta or selected!=expected_position:
+                            raise RuntimeError(f"unexpected restart branch or position: {saw_latest}, "
+                                               f"{selected}; expected {expected_position}")
+                        if empty_meta and file_cursor(meta)!=saved:
+                            raise RuntimeError("empty-path trial changed the original persisted cursor")
+                        print(f"Source restart branch: empty_meta={empty_meta}, "
+                              f"SHOW MASTER STATUS fallback={saw_latest}, selected {selected}")
                     cur.execute("INSERT INTO lab.shipment_outbox VALUES ('RESTART-ONLINE',8)")
                     cur.execute("SELECT event_id,units FROM lab.shipment_outbox ORDER BY event_id")
-                    if cur.fetchall()!=tuple(sorted(FINAL+extra)):
+                    source_rows=cur.fetchall()
+                    if source_rows!=tuple(sorted(FINAL+extra)):
                         raise RuntimeError("final MySQL fixture differs")
+                    if no_bootstrap:
+                        print(f"Source MySQL final: {source_rows}; {sum(units for _,units in source_rows)} units")
             if reader.wait(45)!=0: raise RuntimeError("source capture failed")
             out.seek(0)
             for line in out:

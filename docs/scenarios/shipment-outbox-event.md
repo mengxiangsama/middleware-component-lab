@@ -14,7 +14,7 @@
 | MySQL Outbox + JetStream 轮询投递 | 已有 MySQL 和 NATS，不另起 CDC；短事务领取、收到 PubAck 后按代数标记，消费者用 Inbox 判重 | [真实组件联调](../../labs/nats-mysql-shipment-outbox/README.md)：落库回滚、发布确认与标记之间的重试、消费重投及同 ID 改额 |
 | MySQL 行级 binlog + 下游 SQLite 事务 | 需要针对 MySQL Outbox 验证原始 CDC 和断点边界，而不引入消息代理；示例支持同一源的正常轮转，不支持源切换 | [真实 MySQL CDC + SQLite 联调](../../labs/mysql-binlog-shipment-outbox/README.md)：行事件中断、目标回滚和提交位点重读，未验证 Canal 或生产环境 |
 | Canal Protobuf 编解码 + RocketMQ → SQLite 消费段 | 已采用 Canal MQ 二进制格式，要求多行变更及重投不多算；验证从真实 Broker 到 SQLite，发布端输入为夹具 | [消费段实测](../../labs/canal-rocketmq-shipment-replay/README.md)：同一 Entry 的 3+4 件，回滚、真实重投、新消息重发始终最终 7；未运行 Canal Server 或源端 MySQL |
-| MySQL → Canal Server → RocketMQ → SQLite | 已有 Canal 与 RocketMQ，需验证真实源表的同事务多行进入目标库 | [真实源链路](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)：3+4 同 Entry、回滚 99 不到达、后续 5 到达，最终 12；[只重启 Canal 的文件位点恢复](../../labs/canal-rocketmq-shipment-replay/README.md#source-restart)另测停机积压补读；[旧位点重发](../../labs/canal-rocketmq-shipment-replay/README.md#source-unflushed)给出两份 Broker 消息入账一次的证据；不含 Broker 和数据库重启 |
+| MySQL → Canal Server → RocketMQ → SQLite | 已有 Canal 与 RocketMQ，需验证真实源表的同事务多行进入目标库 | [真实源链路](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)：3+4 同 Entry、回滚 99 不到达、后续 5 到达，最终 12；[只重启 Canal 的文件位点恢复](../../labs/canal-rocketmq-shipment-replay/README.md#source-restart)另测停机积压补读；[旧位点重发](../../labs/canal-rocketmq-shipment-replay/README.md#source-unflushed)给出两份 Broker 消息入账一次的证据；[新建空位点目录对照](../../labs/canal-rocketmq-shipment-replay/README.md#source-empty-meta)实测新消息到达但停机积压缺失；不含 Broker 和数据库重启 |
 | MySQL → Canal → RocketMQ 按库表分 Topic | 发货和库存消息有不同的消费方；采集过滤与默认兜底路由分开，规则由具体到宽泛 | [Flat JSON 路由联调](../../labs/canal-rocketmq-shipment-replay/README.md#source-routing)：三 Topic 核对 ID 和件数，宽规则在前会误投；没测云 ONS、跨 Topic 原子性或业务入账 |
 | PostgreSQL Outbox + Debezium | 已具备 PostgreSQL 逻辑复制，需要将已提交 Outbox 转成带事件 ID 的变更记录 | [仓库历史实测](../../labs/debezium-postgres-outbox/README.md)：PostgreSQL 17.12、Debezium 3.2.7.Final，2026-11-27验证提交/回滚与进程内 SourceRecord；本轮未复跑，未验证 Kafka 或下游 |
 | RocketMQ 事务消息 | 已采用 RocketMQ 且希望 Broker 对本地事务状态回查；依赖可靠事务回查记录，仍需消费幂等 | [官方事务消息说明](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage/)；本场景未联调，不等同于 SQLite 或 Debezium 方案 |
@@ -23,7 +23,7 @@
 
 1. **写入端**：数据库事务里写发货行，消费并关闭 RETURNING 结果，再用主键查最终业务字段，最后写 Outbox。若写任一项失败，不提交整个事务；不要在提交前直接发事件来补偿。没有 RETURNING 的 MySQL 方案在同一事务直接查询最终业务字段。
 2. **投递端**：读取已提交 Outbox 或使用经过独立验证的 CDC。发送成功但更新“已发送”状态失败时，要允许重试并接受重复传输，消费端需去重；消息送达和业务消费完成应分别跟踪。
-3. **Canal 恢复**：保持同一源、destination 和可读写的持久位点目录，先确认源 binlog 仍可读，再让 Canal 从保存的位点续读。不要用改到最新位点或重置消费组来处理发货缺口。按事件 ID 对照源、队列和业务入账；日志已清或换源须另定恢复和补数路径。
+3. **Canal 恢复**：保持同一源、destination 和可读写的持久位点目录，先确认源 binlog 仍可读，再让 Canal 从保存的位点续读。不要用改到最新位点或重置消费组来处理发货缺口。按事件 ID 对照源、队列和业务入账；日志已清或换源须另定恢复和补数路径。若新消息正常但漏停机窗口，检查 `canal.file.data.dir` 和实际启动分支，不以 Broker 消费组重置替代源端补数。
 4. **核对**：检查数据库明细里的实际件数与事件字段，而不是只比较行数。真实生产还需要验证回滚、重复投递、顺序、源数据追踪和幂等恢复。
 
 ```sh
