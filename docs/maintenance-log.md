@@ -3673,3 +3673,17 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 **Skill 检查与验收**　格式通过（隔离 PyYAML 6.0.2）；目录脚本通过 11 场景、30 个标注问法和文件链接。独立按 Skill 读取两条应答丢失问法，均命中登录场景与对应例程；抽查 Redis 发货租约仍走发货场景。上述分别为格式/链接检查、检索演练，未安装或调用客户端。Python AST、Shell 语法、Git staged/unstaged 差异通过。按贡献规范运行仓库根 Maven verify（JDK 25、独立 Wrapper 与依赖目录）通过：14 项报告、0 失败、0 错误、3 跳过；未将跳过的 Broker 用例视为实测。
 
 **清理、互斥与发布**　复核前轮检查点已结束、本机锁实际可取得后，持有工作区外共享状态目录的同一排他 flock，记录运行者、PID、基线和接续步骤。Docker daemon 不可用，未枚举镜像 ID/标签，也未启动或操作任何容器/镜像。所有本轮 Redis、HTTP 线程和中继线程/连接均停止，临时数据、下载、归档、venv、源码和编译输出已清；仓库回归生成的 JAR/target 与隔离 Maven 包在保存证据后移除，不碰共享缓存。独立检出和校验环境只保留到远端确认，推送后清理并写最终检查点。推送前再次 fetch，以普通快进发布；实际远端 SHA、结束时段与后续清理结果写本任务检查点，结果仅发当前对话。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/22be680743ae88990e6f97cc44c05b217457bf94)。
+
+## 2026-12-09 手动续轮 · 同引用两份运单回执，冲突不能冒充幂等成功
+
+**选题与价值**　同步 `6c1d063` 后复核前轮检查点、互斥状态及场景待办，并横向检查下单、退款和发货方案。发现 [承运商结果未知](scenarios/carrier-create-unknown.md)的 `accept()` 在条件更新后只确认状态为 `WAYBILL_CREATED`：先接受 A 运单，再接收同引用的 B 运单，也返回 True，虽然数据库保留 A。用独立 SQLite 夹具复现旧行为后，优先修复已有方案误报，复用[原例程](../labs/python-carrier-create-unknown/README.md)，不新增近义场景。首页、场景、HTTP/SQLite 组件回链和 Skill 问法同步更新。
+
+**修复与实测**　macOS 26.5 ARM64、CPython 3.13.7、SQLite 3.50.4；`python3 -B labs/python-carrier-create-unknown/verify.py` 通过实现者运行及根维护者独立最终复跑。条件更新后同时读取状态与分类运单快照，只有完整主单/子单/签回单号码集合一致才接受。每类列表排序、号码字符串精确比较；兼容原有整数/字符串类型表示，不自行改号码。
+
+两个查询线程各自先用独立连接读 UNKNOWN，并取得真实回环 HTTP 的不同合法回执，Barrier 确认两份都已返回后才写入；Event 在 A 事务提交后放行 B。实际 A=True、B=False，独立重读完整快照仍是 A。同集合乱序及类型表示变化 True；分别改主单、子单、签回单均 False 且旧快照不变；旧版未排序快照用 HTTP 同集合重放仍 True，原始 JSON 不被重写。原提交后断连、空结果/503 保持 UNKNOWN、8016 查原引用、两票及类型分类全部回归通过。
+
+**边界**　HTTP 和 SQLite 是真实本机组件，承运端继续是合成夹具，未连接真实顺丰。受控在途查询交错不等于数据库锁等待或并发负载验证；未模拟 Worker 进程宕机。`reconcile()` 对已完成意图仍短路，不持续发现渠道后来改号；False 表示拒绝接收，未实现持久化冲突队列、告警或人工工单。只比较本例保存的分类运单集合，不是整个渠道响应逐字段相等。原 2026-12-08 验证日期和环境保留。依据：[SQLite 条件 UPDATE](https://sqlite.org/lang_update.html)、[独立连接隔离](https://sqlite.org/isolation.html)、[Python 事务上下文](https://docs.python.org/3.13/library/sqlite3.html#how-to-use-the-connection-context-manager)。
+
+**Skill 与检查**　格式有效（隔离 PyYAML 6.0.2）；目录脚本通过 11 场景、32 个标注问法与文件链接。独立按 Skill 读取同引用冲突、同集合乱序两问，都命中承运商场景及代码；支付通知金额变更仍命中支付场景。以上分别为格式/链接检查和检索演练，未安装或调用客户端。Python AST、Git 差异检查通过。根 Maven verify 使用 JDK 25、隔离 Wrapper 和依赖目录通过：14 项报告、0 失败、0 错误、3 跳过；跳过的 Broker 用例不作为联调实测。
+
+**清理与发布**　使用工作区外的共享本机 flock，记录运行者/PID/开始时段和检查点；本轮按手动请求执行，无定时任务变更。保存验证输出后移除本轮 target/JAR、隔离 Maven 下载与 Wrapper；HTTP 服务、查询线程、SQLite 连接及临时数据库均关闭清除。Docker daemon 不可用，无法枚举镜像基线，未创建或操作容器/镜像，不碰共享缓存。另有未发布的 Spring Session 源码补丁、恢复清单和验证日志归档在本任务状态目录，所需运行进程与构建资源已清，未混入本轮提交。独立检出、校验环境和剩余本轮日志在远端确认后删除；最终远端 SHA、结束时间和后清理结果写入检查点，结果仅发当前对话。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/98bc3e3a14ba6c70cfdda02a87ec0f4a3dd957d2)。
