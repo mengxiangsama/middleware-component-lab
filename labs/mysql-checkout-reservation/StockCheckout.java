@@ -1,3 +1,9 @@
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +27,10 @@ public final class StockCheckout {
     static String sqlReserve;
 
     static Connection connect(String database) throws SQLException {
+        return connect(database,Integer.parseInt(System.getenv("LAB_JDBC_PORT")));
+    }
+
+    static Connection connect(String database,int port) throws SQLException {
         var props = new Properties();
         props.setProperty("user", "root");
         props.setProperty("password", System.getenv("LAB_JDBC_PASSWORD"));
@@ -33,7 +43,6 @@ public final class StockCheckout {
         props.setProperty("socketTimeout", "8000");
         props.setProperty("useServerPrepStmts", "true");
         props.setProperty("allowPublicKeyRetrieval", "false");
-        int port = Integer.parseInt(System.getenv("LAB_JDBC_PORT"));
         return DriverManager.getConnection("jdbc:mysql://127.0.0.1:" + port + "/" + database, props);
     }
 
@@ -648,6 +657,166 @@ public final class StockCheckout {
         verifyRetryExhaustion(obs);
     }
 
+    // A one-connection loopback relay. It does not terminate or decode TLS.
+    // The test arms exactly one direction after a completed statement and just before JDBC commit.
+    static final class CommitCut implements AutoCloseable {
+        private final ServerSocket listener = new ServerSocket();
+        private final Socket upstream = new Socket();
+        private final ExecutorService workers = Executors.newFixedThreadPool(2);
+        private final boolean cutReply;
+        private final CountDownLatch cut = new CountDownLatch(1);
+        private volatile Socket client;
+        private volatile boolean armed;
+        private volatile boolean closed;
+        private volatile IOException failure;
+
+        CommitCut(boolean cutReply) throws IOException {
+            this.cutReply = cutReply;
+            try {
+                listener.bind(new InetSocketAddress("127.0.0.1",0));
+                workers.submit(() -> {
+                    try {
+                        client = listener.accept();
+                        upstream.connect(new InetSocketAddress("127.0.0.1",
+                                Integer.parseInt(System.getenv("LAB_JDBC_PORT"))),2500);
+                        workers.submit(() -> relay(upstream,client,true));
+                        relay(client,upstream,false);
+                    } catch (IOException e) {
+                        if (!closed) failure=e;
+                        disconnect();
+                    }
+                });
+            } catch (IOException e) {
+                close();
+                throw e;
+            }
+        }
+
+        private void relay(Socket from,Socket to,boolean reply) {
+            try {
+                var input=from.getInputStream();
+                var output=to.getOutputStream();
+                byte[] buffer=new byte[8192];
+                for (int n; (n=input.read(buffer))>=0;) {
+                    if (armed && cutReply==reply && n>0) {
+                        // Withhold bytes in the selected direction, then break transport on both sides.
+                        cut.countDown();
+                        disconnect();
+                        return;
+                    }
+                    output.write(buffer,0,n);
+                }
+            } catch (IOException e) {
+                if (!closed) failure=e;
+            } finally {
+                disconnect();
+            }
+        }
+
+        private void disconnect() {
+            closed=true;
+            for (var socket : new Socket[]{client,upstream})
+                if (socket!=null) try { socket.close(); } catch (IOException ignored) {}
+            try { listener.close(); } catch (IOException ignored) {}
+        }
+
+        @Override public void close() throws IOException {
+            disconnect();
+            workers.shutdownNow();
+            try {
+                if (!workers.awaitTermination(3,TimeUnit.SECONDS))
+                    throw new IOException("loopback relay did not stop");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted while closing loopback relay",e);
+            }
+        }
+    }
+
+    // Only the fixture wraps the JDBC commit call; application retry logic is unchanged.
+    static Connection withCommitCut(Connection db,CommitCut relay) {
+        return (Connection)Proxy.newProxyInstance(Connection.class.getClassLoader(),
+                new Class<?>[]{Connection.class},(proxy,method,args) -> {
+            if (method.getName().equals("commit")) {
+                // Text protocol round trip flushes any preceding prepared-statement close frames.
+                try (var s=db.createStatement(); var rs=s.executeQuery("SELECT 1")) {
+                    check(rs.next() && rs.getInt(1)==1,"pre-commit barrier");
+                }
+                relay.armed=true;
+            }
+            try { return method.invoke(db,args); }
+            catch (InvocationTargetException e) { throw e.getCause(); }
+        });
+    }
+
+    static void verifyCommitGap(Connection obs,boolean cutReply) throws Exception {
+        long buyer=cutReply?41:42;
+        long a=cutReply?411:421, b=a+1;
+        String key="stable-checkout-request";
+        List<Line> items=List.of(new Line(a,2),new Line(b,1));
+        update(obs,"INSERT INTO sku_stock VALUES (?,5,1),(?,7,1)",a,b);
+        var connectionId=new java.util.concurrent.atomic.AtomicLong();
+        String state;
+        try (var relay=new CommitCut(cutReply)) {
+            try {
+                checkoutWithLockRetry(() -> {
+                    check(connectionId.get()==0,"commit error was retried on the same entry point");
+                    var db=connect("checkout_lab",relay.listener.getLocalPort());
+                    try {
+                        connectionId.set(scalar(db,"SELECT CONNECTION_ID()"));
+                        return withCommitCut(db,relay);
+                    } catch (SQLException | RuntimeException | Error e) {
+                        try { db.close(); } catch (SQLException closeError) { e.addSuppressed(closeError); }
+                        throw e;
+                    }
+                },buyer,key,items,2,(run,error) -> {
+                    throw new AssertionError("commit gap classified as a lock error",error);
+                });
+                throw new AssertionError("client saw success despite network interruption");
+            } catch (SQLException e) {
+                state=e.getSQLState();
+                check(("08007".equals(state) || "08S01".equals(state)) && relay.armed
+                        && relay.cut.await(2,TimeUnit.SECONDS) && relay.failure==null,
+                        "expected JDBC connection/transaction-result error after the selected cut: "+e);
+            }
+        }
+        check(connectionId.get()>0,"fault path never reached database");
+        long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(4);
+        String stillOpen="SELECT COUNT(*) FROM performance_schema.threads WHERE PROCESSLIST_ID=?";
+        while (scalar(obs,stillOpen,connectionId.get())!=0 && System.nanoTime()<until) Thread.sleep(20);
+        check(scalar(obs,stillOpen,connectionId.get())==0,"interrupted server session still open");
+
+        String orderSql="SELECT COALESCE(MAX(order_id),0) FROM purchase_order WHERE buyer_id=? AND request_key='stable-checkout-request'";
+        long original=scalar(obs,orderSql,buyer);
+        check((original!=0)==cutReply && available(obs,a)==(cutReply?3:5)
+                && available(obs,b)==(cutReply?6:7)
+                && scalar(obs,"SELECT COUNT(*) FROM reservation WHERE sku_id IN (?,?)",a,b)==(cutReply?2:0),
+                "unexpected independently observed original transaction");
+        try (var lookup=connect("checkout_lab")) {
+            check(scalar(lookup,orderSql,buyer)==original,"fresh connection lookup disagreed");
+        }
+        var result=checkoutWithLockRetry(() -> connect("checkout_lab"),buyer,key,items,2,
+                (run,error) -> { throw new AssertionError("unexpected follow-up lock error",error); });
+        check(result.replay()==cutReply && (!cutReply || result.id()==original),
+                "did not resolve original request correctly");
+        try (var replay=connect("checkout_lab")) {
+            var again=checkout(replay,buyer,key,items);
+            check(again.replay() && again.id()==result.id(),"repeat did not return same order");
+            try {
+                checkout(replay,buyer,key,List.of(new Line(a,3),new Line(b,1)));
+                throw new AssertionError("changed payload accepted");
+            } catch (Conflict expected) { /* same key does not authorize different goods */ }
+        }
+        check(scalar(obs,"SELECT COUNT(*) FROM purchase_order WHERE buyer_id=?",buyer)==1
+                && scalar(obs,"SELECT COUNT(*) FROM reservation WHERE order_id=? AND NOT released",result.id())==2
+                && scalar(obs,"SELECT units FROM reservation WHERE order_id=? AND sku_id=?",result.id(),a)==2
+                && scalar(obs,"SELECT units FROM reservation WHERE order_id=? AND sku_id=?",result.id(),b)==1
+                && available(obs,a)==3 && available(obs,b)==6,"recovery applied checkout more than once");
+        System.out.printf("PASS: cut %s; JDBC=%s; initial order %s; original-key %s -> one order, two holds, stock 3/6%n",
+                cutReply?"server reply":"client COMMIT",state,cutReply?"committed":"absent",
+                cutReply?"replayed":"created");
+    }
+
     public static void main(String[] args) throws Exception {
         Path root=Path.of(args[0]);
         sqlReserve=Files.readString(root.resolve("reserve.sql"));
@@ -663,6 +832,11 @@ public final class StockCheckout {
             }
             for(String ddl:Files.readString(root.resolve("schema.sql")).split(";"))
                 if(!ddl.isBlank()) cur.execute(ddl);
+            if (args.length == 2 && args[1].equals("--commit-gap")) {
+                verifyCommitGap(db,false);
+                verifyCommitGap(db,true);
+                return;
+            }
             if (args.length == 2 && args[1].equals("--lock-retry")) { retryScenario(db); return; }
             if (args.length == 2 && args[1].equals("--lifecycle")) { lifecycle(db); return; }
             if (args.length == 2 && args[1].equals("--late-payment")) {

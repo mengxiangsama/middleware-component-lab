@@ -92,3 +92,28 @@ sh labs/mysql-checkout-reservation/verify.sh --lock-retry
 | 第二次仍超时 | 恰好执行两次，不无限重试；没有订单、预留或库存扣减。两种成功路径随后同键回放，均不重复扣。 |
 
 **2026-12-09** 在托管 Debian Linux x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL Community 8.0.46 InnoDB REPEATABLE READ 和独立 TCP/TLS 连接实测；`innodb_rollback_on_timeout=OFF`、`innodb_deadlock_detect=ON`。验证执行阶段两类锁错误及事务边界；未模拟提交响应丢失、连接池、大流量、跨库、支付或 Spring。参考 [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)和[怎样处理死锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)。
+
+<a id="commit-gap"></a>
+
+## 下单提交时断线，不知道订单是否成功，怎么处理？
+
+**保留原请求键：先从主库确认，再用同键同内容恢复，别换键下第二单。** 例如下单前 SKU A/B 有 5/7 件，购买 2/1 件。网断时，订单可能已入库、库存已变 3/6，也可能两项都没扣。JDBC 日志里的连接错误分不出这两种状态。
+
+1. **结算接口**接收稳定请求键，服务端按 `(buyer_id, request_key)` 存唯一键和原始购买内容的摘要。订单、条件扣减和两条预留同一 InnoDB 事务。断线时把连接退出或从池中废弃，给调用方“确认中”语义，保留原键，不返回“已取消”。不要把提交错误混入 1205/1213 的明确回滚重试。
+2. **订单确认接口或恢复步骤**在新的主库连接按已认证的买家 + 原请求键查询，并核对购买内容。已有订单则返回原单；原键变更内容则拒绝。若没有查到，可能原事务还在进行，读空不是“肯定失败”。需要补提交时，仍走原键同内容的正常结算事务。本例唯一索引和事务使后来者等待先前写入结束：先前已提交则查回原单，否则由本次按库存规则建单。仍不确定时继续有界核查，不绕开唯一键。
+3. 客户端收到原单或新建结果后才走付款后续。实际项目要把报价版本等不可变购买条件纳入摘要。本例仅比较固定的 SKU 与数量，不重放付款或履约。
+
+从仓库根运行：
+
+```sh
+sh labs/mysql-checkout-reservation/verify.sh --commit-gap
+```
+
+| 故障注入 | 独立连接首次核对 | 同原键恢复后 |
+| --- | --- | --- |
+| JDBC 发出 COMMIT，测试转发器在 MySQL 收到前截断提交数据 | 无订单、无预留、可用量 5/7 | 新事务建 1 单、2 条预留，可用量 3/6 |
+| MySQL 完成 COMMIT 后，测试转发器截断服务端到客户端的响应 | 已有原单、2 条预留、可用量 3/6 | 返回同一原单，可用量仍 3/6 |
+
+两种情况下实收到的异常 SQLState 都是 `08S01`，并非已确认回滚；普通锁重试不接手。每条路径随后再次使用原键仍返回同一单号；改变数量被拒绝。验证在实际链路上丢弃选定方向的数据并断开，而不是让 Java 在成功提交后手工抛异常。回环转发器不解密 TLS；它只用于脚本自动建的测试实例。
+
+**2026-12-09**：托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB REPEATABLE READ，回环 TCP/TLS。故障只在事务提交边缘注入，未验证生产代理、Spring/连接池、主从故障切换、真实订单、付款或履约。参考 [Connector/J 官方提交结果说明](https://dev.mysql.com/doc/connector-j/en/connector-j-usagenotes-troubleshooting.html)与 [8.4.0 连接实现](https://github.com/mysql/mysql-connector-j/blob/8.4.0/src/main/user-impl/java/com/mysql/cj/jdbc/ConnectionImpl.java)。

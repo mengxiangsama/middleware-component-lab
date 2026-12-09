@@ -299,5 +299,19 @@
       "labs/mysql-warehouse-quota-revision/README.md",
       "labs/mysql-warehouse-quota-revision/verify.py"
     ]
+  },
+  {
+    "question": "用户下单时 MySQL COMMIT 断线报 08S01，不知道原订单成功没，怎么补单才不会再扣库存？",
+    "index_cues": [
+      "提交断线",
+      "08S01",
+      "按原键查订单"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-checkout-reservation/README.md"
+    ]
   }
 ]

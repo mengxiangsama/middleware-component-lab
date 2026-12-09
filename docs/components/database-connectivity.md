@@ -236,7 +236,7 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 - **优惠后按件部分退款**：锁原付款保护全单额度，用结算行实付快照和成功件数计算本次应退，不重算当前优惠。见 [MySQL 实测](../../labs/mysql-partial-refund-budget/README.md#line-allocation)。
 
-- **交易锁错误**：1205 和 1213 都走完整退出和回滚，再以业务幂等键开启新事务；和提交结果不明分开处理。[Java/MySQL 两 SKU 联调](../../labs/mysql-checkout-reservation/README.md#lock-retry)。
+- **交易锁错误**：1205 和 1213 都走完整退出和回滚，再以业务幂等键开启新事务；和提交结果不明分开处理。[Java/MySQL 两 SKU 联调](../../labs/mysql-checkout-reservation/README.md#lock-retry)。若提交断线、结果未知，见[回环 TCP/TLS 断线与同键确认](../../labs/mysql-checkout-reservation/README.md#commit-gap)。
 
 ## MySQL JSON_TABLE
 
