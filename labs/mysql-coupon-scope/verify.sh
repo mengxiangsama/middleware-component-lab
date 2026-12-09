@@ -7,7 +7,8 @@ case "${1:-}" in
     --promotion) program=promotion_lab.py ;;
     --promotion-checkout) program=promotion_checkout_lab.py ;;
     --promotion-bundle) program=promotion_bundle_lab.py ;;
-    *) printf 'usage: %s [--redeem|--promotion|--promotion-checkout|--promotion-bundle]\n' "$0" >&2; exit 2 ;;
+    --coupon-lists) program=coupon_lists_lab.py ;;
+    *) printf 'usage: %s [--redeem|--promotion|--promotion-checkout|--promotion-bundle|--coupon-lists]\n' "$0" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

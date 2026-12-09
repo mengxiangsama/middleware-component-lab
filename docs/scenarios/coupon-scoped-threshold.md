@@ -7,6 +7,7 @@
 | 方案 | 适合什么情况、有哪些取舍 | 证据 |
 | --- | --- | --- |
 | MySQL 8.0 / InnoDB：独立范围表 + `EXISTS` | 购物车报价和候选券同库；按券连接到必要行。空限品范围不变成全场，等价明细仍逐行加。大量候选券需实测查询计划，不承诺规模性能。 | [建表、SQL、命令和结果](../../labs/mysql-coupon-scope/README.md) |
+| MySQL 8.0 / InnoDB：一次分类生成两份列表 | 同一结算页要展示可用与不可用且解释原因；以用户券为粒度分类，预览不核销。 | [两列表重复的实测](../../labs/mysql-coupon-scope/README.md#coupon-lists) · [分类 SQL](../../labs/mysql-coupon-scope/coupon-lists.sql)：同一张券只进一个列表，区分金额不足和无适用商品。 |
 | MySQL 8.0 / InnoDB：改价与核销事务 | 购物车、发券记录和订单同库。先锁购物车、选中券规则，再锁用户券，同一结算重试回放原结果；改价需同锁和版本规则，不能信客户端金额。 | [核销、并发与回滚](../../labs/mysql-coupon-scope/README.md#确认下单与核销) · [下单源码](../../labs/mysql-coupon-scope/redeem_lab.py) |
 | MySQL 8.0：券规则版本 + 适用范围同事务发布 | 运营可改变当前券规则且业务允许影响已发券；购物车和规则分别校验，过期只重新报价 | [MySQL 双向争锁、范围切换和回放](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)，不含活动同步变更。 |
 | MySQL 8.0：一张券 + 一档全单满减 | 允许叠加时按各选项重新算活动门槛，比较最终应付；不选券也可保留全单优惠。门槛口径和叠加规则由业务确定。 | [报价 SQL 实测，含相差一分钱的反例](../../labs/mysql-coupon-scope/README.md#order-promotion)，不占券、不建单。 |

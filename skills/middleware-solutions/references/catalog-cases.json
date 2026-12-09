@@ -500,5 +500,19 @@
       "labs/mysql-coupon-scope/README.md",
       "labs/mysql-coupon-scope/promotion_bundle_lab.py"
     ]
+  },
+  {
+    "question": "同一张限品券同时出现在可用和不可用列表，指定商品还差多少怎么显示？",
+    "index_cues": [
+      "可用不可用重复",
+      "指定商品还差多少"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/README.md",
+      "labs/mysql-coupon-scope/coupon-lists.sql"
+    ]
   }
 ]
