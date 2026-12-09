@@ -459,5 +459,19 @@
       "labs/mysql-invite-ranking/README.md",
       "labs/mysql-invite-ranking/ranking.py"
     ]
+  },
+  {
+    "question": "发货 CDC 的 MySQL binlog 轮转偏移变小，如何从旧文件续读，旧日志已清理怎么办？",
+    "index_cues": [
+      "binlog 轮转偏移变小",
+      "旧日志清理拒绝跳读"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/mysql-binlog-shipment-outbox/README.md",
+      "labs/mysql-binlog-shipment-outbox/run_lab.py"
+    ]
   }
 ]

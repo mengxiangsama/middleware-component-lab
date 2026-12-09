@@ -10,7 +10,7 @@ import sys
 
 import pymysql
 from pymysqlreplication import BinLogStreamReader
-from pymysqlreplication.event import XidEvent
+from pymysqlreplication.event import RotateEvent, XidEvent
 from pymysqlreplication.row_event import WriteRowsEvent
 from verify import interrupt, main
 
@@ -29,16 +29,26 @@ class InterruptedBatch(Exception):
     pass
 
 
-def stream(settings, cursor, replica_id):
+def retained_logs(settings, source):
     with closing(pymysql.connect(**settings)) as verifier, verifier.cursor() as cur:
         cur.execute("SELECT @@server_uuid")
-        if cur.fetchone()[0] != cursor.source:
+        if cur.fetchone()[0] != source:
             raise ValueError("checkpoint belongs to a different source")
+        cur.execute("SHOW BINARY LOGS")
+        return {row[0]: int(row[1]) for row in cur.fetchall()}
+
+
+def stream(settings, cursor, replica_id):
+    logs = retained_logs(settings, cursor.source)
+    if cursor.file not in logs:
+        raise ValueError("checkpoint log is not retained; recover from an independently verified baseline")
+    if not 4 <= cursor.offset <= logs[cursor.file]:
+        raise ValueError("checkpoint offset is outside the retained log")
     return BinLogStreamReader(connection_settings=dict(settings), server_id=replica_id,
                               resume_stream=True, blocking=False, log_file=cursor.file,
                               log_pos=cursor.offset, only_schemas=[DB],
                               only_tables=["shipment_outbox"],
-                              only_events=[WriteRowsEvent, XidEvent])
+                              only_events=[WriteRowsEvent, XidEvent, RotateEvent])
 
 
 def rows_from(event):
@@ -51,7 +61,10 @@ def collect(settings, start, replica_id, *, drop_mid_transaction=False):
     buffer, commits = [], []
     try:
         for event in reader:
-            if isinstance(event, WriteRowsEvent):
+            if isinstance(event, RotateEvent):
+                if buffer:
+                    raise ValueError("binlog rotated with an incomplete business transaction")
+            elif isinstance(event, WriteRowsEvent):
                 fragment = rows_from(event)
                 assert fragment
                 buffer.extend(fragment)
@@ -76,15 +89,24 @@ def checkpoint(conn):
     return Cursor(*conn.execute("SELECT source,file,pos FROM progress WHERE singleton=1").fetchone())
 
 
-def persist(conn, expected, after, facts, *, inject=False):
+def persist(conn, expected, after, facts, *, inject=False, logs=None):
     # Checkpoint and projection always share this transaction, not just a callback.
     with conn:
         conn.execute("BEGIN IMMEDIATE")
         current = checkpoint(conn)
         if current != expected:
             return False
-        if expected.source != after.source or expected.file != after.file or expected.offset >= after.offset:
-            raise ValueError("fixture supports monotonic checkpoints on one source and log file")
+        if expected.source != after.source or after.offset < 4:
+            raise ValueError("invalid checkpoint transition")
+        if expected.file == after.file:
+            if expected.offset >= after.offset:
+                raise ValueError("checkpoint offset may not regress in the same file")
+        else:
+            order = list(logs or ())
+            if (expected.file not in order or after.file not in order
+                    or order.index(expected.file) >= order.index(after.file)
+                    or not expected.offset <= logs[expected.file] or not after.offset <= logs[after.file]):
+                raise ValueError("checkpoint cannot move across unverified or reversed log files")
         for event_id, shipment, line, units in facts:
             old = conn.execute("SELECT shipment_id,line_id,units FROM inbox WHERE event_id=?",
                                (event_id,)).fetchone()
@@ -94,7 +116,7 @@ def persist(conn, expected, after, facts, *, inject=False):
                 raise ValueError("same event ID with different business payload")
             if inject:
                 raise InterruptedBatch("after first target row, before checkpoint")
-        conn.execute("UPDATE progress SET pos=? WHERE singleton=1", (after.offset,))
+        conn.execute("UPDATE progress SET file=?,pos=? WHERE singleton=1", (after.file, after.offset))
     return True
 
 
@@ -169,7 +191,7 @@ def run(config, data):
     else:
         raise AssertionError("a checkpoint from a different source was accepted")
 
-    # Persist real file positions, but deliberately run only one source and log file in this test.
+    # First confirm the original failure boundaries within one source file.
     target = data.parent / "cdc-sink.db"
     with closing(sqlite3.connect(target)) as writer, closing(sqlite3.connect(target)) as observer:
         writer.executescript("""
@@ -210,6 +232,78 @@ def run(config, data):
         print(f"PASS: source TX 2+1 rows; rolled-back 99 absent; after partial read, restart at {initial.offset}")
         print(f"PASS: target rollback leaves no rows and previous checkpoint; retry -> 12 then 17, offsets {first.offset}/{last.offset}")
         print("PASS: wrong source rejected; stale batch cannot regress checkpoint; final resume empty")
+        rotation(config, settings, observer, writer, last)
+
+
+def rotation(config, settings, observer, writer, start):
+    def position(cur):
+        cur.execute("SHOW MASTER STATUS")
+        file, offset, *_ = cur.fetchone()
+        return Cursor(start.source, file, offset)
+
+    with closing(pymysql.connect(**config)) as source, source.cursor() as cur:
+        cur.execute(f"USE {DB}")
+        with source_transaction(source):
+            add(cur, "event-4", "000042", "04", 4)
+        old_end = position(cur)
+        assert old_end.file == start.file and old_end.offset > start.offset
+        cur.execute("FLUSH BINARY LOGS")
+        new_begin = position(cur)
+        assert new_begin.file != old_end.file
+        with source_transaction(source):
+            add(cur, "event-5", "000042", "05", 6)
+        new_end = position(cur)
+        assert new_end.file == new_begin.file and new_end.offset < old_end.offset
+        cur.execute("SELECT COUNT(*),SUM(units) FROM shipment_line WHERE shipment_id='000042'")
+        assert cur.fetchone() == (5, 27)
+
+    copied = collect(settings, start, 16)
+    assert copied == (
+        (old_end, (("event-4", "000042", "04", 4),)),
+        (new_end, (("event-5", "000042", "05", 6),)),
+    ), copied
+    assert persist(writer, start, *copied[0])
+    assert checkpoint(observer) == old_end
+    logs = retained_logs(settings, start.source)
+    assert list(logs).index(old_end.file) < list(logs).index(new_end.file)
+
+    remaining = collect(settings, old_end, 17)
+    assert remaining == copied[1:]
+    try:
+        persist(writer, old_end, *remaining[0], inject=True, logs=logs)
+        raise AssertionError("target did not roll back across rotation")
+    except InterruptedBatch:
+        pass
+    assert checkpoint(observer) == old_end
+    assert observer.execute("SELECT COUNT(*),SUM(units) FROM inbox").fetchone() == (4, 21)
+
+    retried = collect(settings, checkpoint(observer), 18)
+    assert retried == remaining and persist(writer, old_end, *retried[0], logs=logs)
+    assert checkpoint(observer) == new_end
+    assert not persist(writer, old_end, *remaining[0], logs=logs)
+    assert collect(settings, new_end, 19) == ()
+    try:
+        persist(writer, new_end, old_end, (), logs=logs)
+        raise AssertionError("reverse cross-file update accepted")
+    except ValueError as error:
+        assert str(error) == "checkpoint cannot move across unverified or reversed log files"
+
+    # Purge only the isolated source's pre-rotation file after the good target checkpoint.
+    with closing(pymysql.connect(**config)) as source, source.cursor() as cur:
+        cur.execute("PURGE BINARY LOGS TO %s", (new_end.file,))
+    assert old_end.file not in retained_logs(settings, start.source)
+    try:
+        collect(settings, old_end, 20)
+        raise AssertionError("purged cursor silently skipped to newer log")
+    except ValueError as error:
+        assert "checkpoint log is not retained" in str(error)
+    assert checkpoint(observer) == new_end
+    assert collect(settings, new_end, 21) == ()
+    assert observer.execute("SELECT COUNT(*),SUM(units) FROM inbox").fetchone() == (5, 27)
+    print(f"PASS: real rotation {old_end.file}:{old_end.offset} -> {new_end.file}:{new_end.offset}; "
+          "sink rollback leaves 21 units, successful re-read gives 5 rows / 27")
+    print("PASS: older/purged file rejected, no jump to newest or checkpoint rewrite")
+
 
 
 if __name__ == "__main__":

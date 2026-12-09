@@ -65,7 +65,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 [运行 PostgreSQL 订单表逻辑复制实验](../../labs/postgres-logical-replication/README.md)。两实例通过真实复制协议传输数据，测试读取订阅端的具体行，并核对暂停、恢复及撤掉订阅前后的复制槽。
 
-[MySQL 发货 Outbox 的 binlog 续读](../../labs/mysql-binlog-shipment-outbox/README.md)使用独立复制客户端和 SQLite；实测仅推进源提交后的位点，并与下游写入一起提交。它不是 Canal、Debezium 或实际消息渠道联调。
+[MySQL 发货 Outbox 的 binlog 续读](../../labs/mysql-binlog-shipment-outbox/README.md)使用独立复制客户端和 SQLite；实测仅推进源提交后的位点，并与下游写入一起提交；[同源轮转](../../labs/mysql-binlog-shipment-outbox/README.md#rotation)时也写完整文件名和偏移。它不是 Canal、Debezium 或实际消息渠道联调。
 
 ## Canal
 
