@@ -429,5 +429,20 @@
       "labs/poi-shipment-literal-id/README.md",
       "labs/poi-shipment-literal-id/ImportMysql.java"
     ]
+  },
+  {
+    "question": "MySQL 到 ClickHouse 后卡价四位小数丢了，扩列能不能恢复，旧价新价和独立变动额怎么核对？",
+    "index_cues": [
+      "卡价四位小数",
+      "扩列不恢复旧精度",
+      "前后价与独立变动额"
+    ],
+    "scenarios": [
+      "card-price-precision"
+    ],
+    "evidence": [
+      "labs/mysql-clickhouse-card-price/README.md",
+      "labs/mysql-clickhouse-card-price/check_price.py"
+    ]
   }
 ]

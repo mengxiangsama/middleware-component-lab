@@ -50,6 +50,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 
 | 业务问题 | 场景入口 |
 | --- | --- |
+| 卡价变动四位小数丢失，扩列能不能找回 | [卡价小数精度与回填](docs/scenarios/card-price-precision.md) |
 | 未登录访问算几次，选多天时登录访问人数怎么算 | [首页访问量与登录人数](docs/scenarios/visit-pv-uv.md) |
 | Redis 暂时不可用要重登吗，登录或退出报错能确认没执行吗 | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) |
 | 商品已下架，如何防止旧库存消息把页面改回可售 | [库存展示防乱序](docs/scenarios/stock-display-out-of-order.md) |

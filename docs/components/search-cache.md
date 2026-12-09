@@ -1375,6 +1375,10 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## ClickHouse
 
+### 卡价四位小数与旧数据回填
+
+[卡价精度场景](../scenarios/card-price-precision.md)先对照 MySQL 源和 ClickHouse 本地表，再区分独立变动额、端点精度和展示。[双库例程](../../labs/mysql-clickhouse-card-price/README.md)在 22.8 验证扩列不会恢复旧数据的小数位。
+
 ### 首页访问次数与登录人数
 
 埋点已经在 ClickHouse 时，用明细区分登录/未登录次数，按看板选择的日期区间重新算精确登录人数。[运行示例](../../labs/clickhouse-visit-pv-uv/README.md)验证跨日、匿名、重投和旧版 22.8 日期汇总标签；[场景页](../scenarios/visit-pv-uv.md)对比 MySQL 与 Redis HLL。

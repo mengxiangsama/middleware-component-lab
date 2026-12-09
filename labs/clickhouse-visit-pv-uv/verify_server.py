@@ -10,7 +10,6 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 from xml.sax.saxutils import escape
 
-from verify import exercise, report, rows
 
 
 class Http:
@@ -29,7 +28,25 @@ class Http:
             return response.read().decode()
 
 
-def main(binary, work):
+def verify_visit(db):
+    from verify import exercise, report, rows
+
+    exercise(db)
+    # Negative control: restore the previous report and show that
+    # old Server accepts it but mislabels the rows.
+    original = (report.replace("isNull(day)", "grouping(day) = 1")
+                .replace("day AS report_day",
+                         "if(grouping(day) = 1, NULL, day) AS report_day")
+                .replace("SETTINGS group_by_use_nulls = 1", ""))
+    wrong = rows(db, original, page="home", start_day="2026-12-08",
+                 end_day="2026-12-10")
+    summary = [(r["grain"], r["report_day"], r["pv"]) for r in wrong]
+    assert sorted(summary) == [("DAY", "1970-01-01", 8), ("PERIOD", None, 3),
+                               ("PERIOD", None, 5)], wrong
+    print(f"Previous query accepted by 22.8 but mislabeled: {summary}")
+
+
+def main(binary, work, *, exercise=verify_visit):
     work.mkdir()
     (work / "users.xml").write_text("""<clickhouse>
       <profiles><default><max_threads>2</max_threads></default></profiles>
@@ -68,18 +85,6 @@ def main(binary, work):
             else:
                 raise RuntimeError("Server did not start")
             exercise(db)
-            # Negative control: restore the previous report and show that
-            # old Server accepts it but mislabels the rows.
-            original = (report.replace("isNull(day)", "grouping(day) = 1")
-                        .replace("day AS report_day",
-                                 "if(grouping(day) = 1, NULL, day) AS report_day")
-                        .replace("SETTINGS group_by_use_nulls = 1", ""))
-            wrong = rows(db, original, page="home", start_day="2026-12-08",
-                         end_day="2026-12-10")
-            summary = [(r["grain"], r["report_day"], r["pv"]) for r in wrong]
-            assert sorted(summary) == [("DAY", "1970-01-01", 8), ("PERIOD", None, 3),
-                                       ("PERIOD", None, 5)], wrong
-            print(f"Previous query accepted by 22.8 but mislabeled: {summary}")
         except Exception:
             print(log_path.read_text(errors="replace")[-8000:], file=sys.stderr)
             raise

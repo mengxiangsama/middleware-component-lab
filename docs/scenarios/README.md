@@ -4,6 +4,7 @@
 
 | 场景标识 | 业务场景 | 关键词与常见说法 |
 | --- | --- | --- |
+| card-price-precision | [卡价小数精度与回填](card-price-precision.md) | 卡价四位小数；扩列不恢复旧精度；前后价与独立变动额；Decimal 整数范围 |
 | visit-pv-uv | [首页访问量与登录人数](visit-pv-uv.md) | 首页访问；未登录访问次数；跨天登录人数；日 UV 不相加；北京时间筛选；ClickHouse 埋点精确人数；22.8 日期汇总行错位 |
 | login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效 |
 | stock-display-out-of-order | [商品下架与旧库存消息](stock-display-out-of-order.md) | 商品下架；旧库存消息；库存展示防乱序；冷缓存回填；迟到回填；缓存版本 |
