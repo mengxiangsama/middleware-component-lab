@@ -444,5 +444,20 @@
       "labs/mysql-clickhouse-card-price/README.md",
       "labs/mysql-clickhouse-card-price/check_price.py"
     ]
+  },
+  {
+    "question": "邀请记录按月贡献从高到低排序，刚付款的人超过第一页页尾，如何保证翻页不漏并支持已付未付筛选？",
+    "index_cues": [
+      "月贡献榜翻页",
+      "付款后排名上升",
+      "固定榜单版本"
+    ],
+    "scenarios": [
+      "invite-contribution-ranking"
+    ],
+    "evidence": [
+      "labs/mysql-invite-ranking/README.md",
+      "labs/mysql-invite-ranking/ranking.py"
+    ]
   }
 ]

@@ -12,7 +12,7 @@
 | Python Decimal 每笔取整 | 已有付款文本和批准的费率，只解决取整口径；不保证余额、并发或重放正确 | [独立算术例程](../../labs/python-decimal-referral-credit/README.md)，不作为退款规则或联调证据 |
 | 跨库账本、已有数据迁移或外部提现 | 不直接复用 PostgreSQL 事务结论，先设计独立核对与恢复 | 未验证 |
 
-[佣金列表翻页](../../labs/mysql-commission-settlement/README.md#grant-page)是读侧规则：真实发放一笔算一条，首页「未发放」摘要不占 50 条名额，也不计总数。按稳定结算日期和引用构造游标，独立验证结算发生在翻页间时不被新首行推偏。
+[佣金列表翻页](../../labs/mysql-commission-settlement/README.md#grant-page)是读侧规则：真实发放一笔算一条，首页「未发放」摘要不占 50 条名额，也不计总数。按稳定结算日期和引用构造游标，独立验证结算发生在翻页间时不被新首行推偏。按月消费排的[邀请贡献榜](invite-contribution-ranking.md)是另一种排序，不直接用发放游标。
 
 ## 接入与核对
 
