@@ -3805,3 +3805,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB 回环 TLS。`sh labs/poi-shipment-literal-id/verify.sh --mysql` 两次冷下载均通过；基础 `verify.sh` 类型回归也通过。A2、B2 同名，报工作表与两个坐标、无写入；修正表头后，B4 数值长号仍拒绝且第一条有效记录也不落库。两条完整字符串保留 `-1/000042` 与 `-2/000043`，新增 2，重传新增 0、重放 2。原英文小表、冲突整批回滚、公式和缺格验证继续通过。只用合成中文模板，未验证聚米原件、EasyPOI 注解、多文件、并发或真实发货。
 
 从“重复订单编号表头、同单两条发货行”命中现有场景并打开代码和证据。14 场景 / 47 标注问法、Skill 格式、Shell 和 Git 差异通过，未实际调用客户端。所有隔离 MySQL 退出；依赖 JAR、XLSX、数据库、TLS、下载与临时目录都已清，无 Docker 或共享缓存操作。远端确认后删除一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9619e3b8023f15b7d5638c51bc274d6210a528e7)。
+
+## 2026-12-10 01:00 · 卡价四位小数：找来源、保整数位、对账回填
+
+从 `a8a984d` 同步首页、Skill、场景与待办、ClickHouse 分册和近期记录。已有四位价格窗口看的是“上一笔在时段外”，未验证“已存精度丢失”。新增[定点精度场景](scenarios/card-price-precision.md)，区分精确源、窄列历史、独立变动额、仅展示；复用旧版 Server 启动器。依据 [MySQL DECIMAL](https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html) 与[取整](https://dev.mysql.com/doc/refman/8.0/en/precision-math-rounding.html)、[ClickHouse Decimal](https://clickhouse.com/docs/sql-reference/data-types/decimal)、[22.8.5.29 上游发行](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 TLS → ClickHouse 22.8.5.29 回环 HTTP / MergeTree。`sh labs/mysql-clickhouse-card-price/verify.sh` 用同轮发行包及冷下载验证，改变共享启动器之后的 22.8 访问报表回归也通过。精确 12.3401→12.3499 的旧 ClickHouse 二位文本截断路径就是 12.34→12.34，真实 ALTER 加宽仍差 0。另一条真实 MySQL 窄端点做了取整，端点算 0.0100，但原样复制的独立变动额保留 0.0098。由独立可信四位源写影子表还原 0.0098，并保住 99,999,999.9900 的八位整数范围。传输由 Python 文本绑定，不是 CDC；未连真业务、Quick BI 或分片，未验生产 DDL、切换或 Java。
+
+按“卡价四位小数、扩列不恢复旧精度、前后价与独立变动额”查到新场景、SQL 及双库实验，区分历史窗口例程。15 场景 / 48 标注问法，Skill 格式、Shell、Git 差异通过，未实际调用客户端。两库回环实例、下载、解包、临时数据与 TLS 已清，无 Docker/JAR 或共享缓存操作。远端确认后清独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/189aa161208c5b93e20a4c849be1339ee34801b2)。
