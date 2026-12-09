@@ -3645,3 +3645,15 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 `sh labs/mysql-partial-refund-budget/verify.sh --line-allocation` 使用已验预取包与冷下载各跑一次。托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED / 回环 TCP TLS。实付 8001 分，快照 3601/3601/799 分；付款差一分拒绝，反转结算输入仍给同一行尾差。真实观察到第二连接等待原付款主键，并核对未提交金额及行申请不可见。A 的 1800 分未知仍占用，同一行不放行另一请求；B 两件实际在本地台账确认 2400 分。A 明确拒绝后，重新申请得 1800，最后一件 1801；B 最后一件 1201，C 全退 799，最终各行总金额、数量都对齐，已退 8001。验证重复终态、同 ID 改行/数量、金额预算不足、失败回滚没有孤立金额或行申请；超件数、额外 1 分及夹具未支持的零现金申请不落新账。所有渠道终态为合成证据，不涉及真实退款、修改当前活动规则、跨库、真实退券、运费或税费。
 
 原退款预算不带参数回归仍通过 9999 分上限、未知不释放和明确拒绝后重新申请。Skill 首页/索引/格式通过（10 场景、26 个标注问法），Shell 与 Git 差异检查通过，没有调用认证客户端。本轮 MySQL 都退出，独立下载、解包、数据库已清；无新增 JAR 或镜像、无共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ac91b1e1718d2c5c00d0a08b08f4df1c08b7bbea)。
+
+## 2026-12-09 手动轮 · Redis 停机时保留登录凭据，恢复后重验
+
+**选题与价值**　用户问「Redis 登录要是 Redis 挂了，是重新登录还是咋搞」。同步 main `91c8fec` 后查看首页、场景索引、Skill、缓存分册、待办和最近维护记录；已有 Spring Session 正常跨实例共享，却没有登录态存储故障的场景入口。新增 [登录会话故障与恢复](scenarios/login-session-availability.md)及 [HTTP + Redis 例程](../labs/redis-session-outage/README.md)，链接 Redis、Spring Session、首页及 Skill 路由。比较原生会话适配器与已有 Spring Session 接法，JWT 撤销/刷新仍列待办，不将独立签名实验写成完整方案。参考 [Redis 会话](https://redis.io/docs/latest/develop/use-cases/session-store/)、[SET](https://redis.io/docs/latest/commands/set/)、[持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)和 [redis-py 5.2.1 重试源码](https://github.com/redis/redis-py/blob/v5.2.1/redis/retry.py)。
+
+**实际验证**　按用户本轮变更授权使用 Mac，独立干净检出；macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2。没有启动 Docker。官方 Redis 归档固定 SHA256，编译和 Python 依赖都在独立临时目录。`sh labs/redis-session-outage/verify.sh` 初测后补退出恢复和进程归属控制，最终版完整下载复跑，并由主维护者独立完整下载复验通过。实际 HTTP 核对：停机时 `/me`、合法新登录、退出均 503，无新令牌或 Set-Cookie，每次不足 2 秒；显式 SAVE 的原目录重启，同一有效令牌恢复 200；重试未确认退出为 204，再次为 204，读取为 401。重新登录并确认另一个令牌有效后，再从空目录启动，才核对旧令牌 401、新登录 200。真实一秒 TTL 删除后为 401。Redis 就绪必须先确认 INFO 中的进程 ID 等于本轮子进程，再允许写入。
+
+只覆盖真实单 Redis 和 Python HTTP 的连接拒绝、受控 RDB 重载、空库、退出重试及过期；没有验证网络黑洞、命令成功应答丢失、掉电持久性、并发压测、Sentinel/Cluster、Spring Session 故障映射、JWT 或真实用户源。Spring 正常路径继续保留 2026-12-03 原日期与版本。默认 503 是本例应用协议，不是组件默认行为。
+
+**Skill 与仓库检查**　Skill 格式校验通过（隔离 PyYAML 6.0.2）；`python3 -B skills/middleware-solutions/scripts/check-catalog.py` 通过 11 场景、28 个标注问法及本地文件链接。另按 Skill 实际阅读四问：登录故障、Redis 发货租约、RocketMQ 漏发补扫、JWT 踢人/刷新缺口，命中与证据范围正确；修正场景页和待办的中间态。标注夹具检查、只读检索演练与客户端安装/调用分别记录，未安装或调用用户客户端。Shell 语法、Python AST、Git staged/unstaged 差异通过。仓库根 `./mvnw -B -ntp verify` 使用 JDK 25 和隔离 Maven 依赖目录通过：14 项报告、0 失败、0 错误、3 跳过；跳过的外部 Broker 测试不计作联调证据。
+
+**互斥、清理与发布**　实际启动北京时间 11:25，使用工作区外的本任务共享状态目录保存本机排他 flock、运行者/PID、基线及检查点；应用活动列表未见其他正在运行的同仓库聊天，上一轮远端记录已收尾。本机锁不宣称跨主机协调。GitHub 写入权限和 Git 推送预检通过；推送前再次 fetch，采用普通快进推送，不覆盖远端更新。测试 HTTP 线程及所有自建 Redis 进程均退出，临时数据、venv、下载、源码与编译输出已清；另已保存 Maven 验证结果并移除本轮 target/JAR、隔离 Maven 包和 Wrapper，未碰共享缓存。Docker daemon 不可用，未能枚举镜像基线，也未创建或操作任何镜像/容器。独立检出及校验环境保留到远端提交确认后清除；最终远端 SHA、实际结束时间和该部分清理结果写入本任务检查点。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e807e5fabba61680dc9ce4cd4c52e72870263df2)。
