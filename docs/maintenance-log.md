@@ -3629,3 +3629,11 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 `sh labs/mysql-coupon-scope/verify.sh --promotion-checkout`，托管 Debian Linux x86_64，CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB，READ COMMITTED、回环 TCP/TLS。两次冷下载：初验活动先写与核销回滚，最终版补测订单先锁后运营改规则。第三连接实际观察两种 InnoDB 主键锁等待。活动由券前改券后后，旧 ¥75 报价不建单、不核销。新版建议 ¥80，用户重新确认后仍按手选 101 建单 ¥95；核销后故障注入并回滚，券和订单都没留下。购物车降一分拒绝旧版本，确认不选券实际建单 ¥89.99；并发改活动只能等建单提交并推进版本，最新规则下同一篮子不选券变为 ¥104.99，重试旧两单仍为 ¥95 和 ¥89.99。最终两单，一次 101 核销、102 保持未用。拒绝不适用券和已用券，未改变依赖或预览行为。
 
 原 `--promotion`、`--redeem` 和默认模式回归通过，Skill 10 场景 / 24 个标注问法、格式及 staged/unstaged diff 验证；没有认证客户端调用。不覆盖可变的优惠券政策、多活动、退款分摊、支付和库存、跨服务或生产，也无并发吞吐结论。所有测试 MySQL 退出并清理独立临时目录、下载、数据库；无生成 JAR 或镜像操作，不动共享缓存。[改动提交](https://github.com/mengxiangsama/middleware-component-lab/commit/511b5000c14bd1ba8d5fdd61d7801c808a0cb05a)。
+
+## 2026-12-09 10:00 · 发货和库存怎么用 Canal 分 Topic
+
+现有发货链路固定单表、单 Topic 和 Protobuf；遇到两个不同消费方，原示例不能验证动态路由或默认规则。给 [发货落库场景](scenarios/shipment-outbox-event.md)补 [Flat JSON 分 Topic](../labs/canal-rocketmq-shipment-replay/README.md#source-routing)，提供 Canal 组件回链和 Skill 问法；不需要隔离时可以单 Topic 按业务字段分流。核对 [Canal 1.1.8 实例模板](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/example/instance.properties)及[路由源码](https://github.com/alibaba/canal/blob/canal-1.1.8/connector/core/src/main/java/com/alibaba/otter/canal/connector/core/producer/MQMessageUtils.java)。
+
+托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 ROW/FULL / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting。用单独预取并校验的官方包分别执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing` 和 `--source-routing-broad`。正常发货 S-100=3、库存 I-100=4、默认 A-100=5 各进目标队列。宽规则在前，发货队列只有标记，库存同时有 I-100 和 S-100，默认不变；实际通过 Java Properties 的转义和 JSON 解析。MySQL 独立查询确认过滤表的 X-100=99 已提交、ROLLBACK-100=90 已回滚；两次都核查三个队列从偏移 0 到各自后置标记的精确行集合，前述两行未出现。只测隔离单源单 Broker 增量 INSERT，不测真实业务入账、更新删除、跨 Topic 顺序/原子性、生产 ACL 或云 ONS。
+
+原二进制 `--source`、`--source-restart`、`--source-unflushed` 和默认模式回归均通过，分别核对 SQLite 件数 12、26、33、7。 Skill 10 场景、25 个标注问法、格式、Shell 语法与 staged/unstaged Git 差异检查通过；没有认证客户端调用。本轮所有服务退出，独立运行目录与临时库、发行包和预取的 166 个 JAR 已清；没有 Docker、没有镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7378cc784a8059004f618283e6f026c7bd4e3a82)。
