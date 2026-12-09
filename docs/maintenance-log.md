@@ -3717,3 +3717,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 **Skill 和仓库检查**　格式有效（独立 PyYAML 6.0.2）；目录脚本通过 11 场景、36 个标注问法及本地文件链接。独立按 Skill 查 H2 正常重启、强杀/掉电证据缺口，并抽查 MySQL 同付款多行退款仍先命中付款级预算；格式/链接检查、检索演练与实际客户端调用分开记录，本轮未安装或调用客户端。Shell 语法、Git staged/unstaged 差异通过。根 Maven verify（JDK 25、隔离 Wrapper/依赖目录）通过：14 项报告、0 失败、0 错误、3 跳过；跳过的 Broker 测试不算联调。
 
 **互斥、清理及发布**　手动轮实际 13:35 开始，取得工作区外共享本机 flock，记录运行者、PID、基线及检查点；无定时任务变更。各次 H2 父子 JVM 均退出，运行脚本清掉本轮 H2 JAR、classes 和文件数据库；保存证据后清除根 Maven target/JAR、隔离下载及 Wrapper，不动共享缓存。Docker daemon 不可用，无法枚举镜像基线，未创建或操作任何容器/镜像。独立检出、格式校验环境与本轮日志在远端确认后清理；原有未发布源码草稿仍归档保留。推送前再次 fetch，使用普通快进发布，最终远端 SHA、结束时段和后清理结果写本任务检查点，结果仅发当前对话。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a06398e64b3ac612096d819f9337222af518f48c)。
+
+## 2026-12-09 14:00 · 发货 Excel 的长订单号和前导零，原样落库
+
+已有 POI 类型验证、CSV 和分批独立示例，但没有同一工作簿到 MySQL 的整批接入。新增 [发货文件导入场景](scenarios/shipment-file-import.md)和 [POI＋MySQL 联调](../labs/poi-shipment-literal-id/README.md#mysql-import)，从首页、场景、组件和 Skill 可到。参考 [POI 读取单元格](https://poi.apache.org/components/spreadsheet/quick-guide.html#Getting+the+cell+contents)和 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+`sh labs/poi-shipment-literal-id/verify.sh --mysql` 两次完整冷跑；托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / Apache POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB 回环 TCP/TLS。独立连接确认真实 XLSX 的 19 位订单、行号 -1/-2 保留，运单 000123 与 123 不混。同一行引用可在不同订单或不同供应商下共存；同文件重放新增零条，原批三条都识别为重放。后行与已存运单冲突时，前一条新行一起回滚；显示为 000123 的数值格、公式格、缺格在 C3 拒绝，原库不动；修正后新增 1、重放 1，最终 5 条。仅验隔离小 XLSX、数据库事务和文本绑定，未接供应商、商城或真实发货，未测跨库、权限实现、并发和大表分批。
+
+原 POI 类型模式回归通过。Skill 12 场景 / 37 个标注问法、格式及 Git/Shell 差异检查通过，未运行认证客户端。所有 MySQL 正常退出，三次的独立工作区、JAR、XLSX、数据库和 TLS 文件已清，无 Docker 或共享缓存动作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/03631b315983613ab686f06f361623d8ed891e42)。
