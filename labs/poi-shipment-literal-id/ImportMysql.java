@@ -3,11 +3,26 @@ import java.sql.*;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /** Small XLSX -> InnoDB import fixture. No external provider or production orders. */
 class ImportMysql {
     static final String[] HEADER = {"order_reference", "shipment_line_reference", "tracking_reference"};
+    static final String[] LOCALIZED = {"订单编号", "发货行号", "运单号"};
+    enum Template {
+        STANDARD("Shipments", 0, HEADER),
+        LOCALIZED_V1("发货明细", 1, LOCALIZED);
+
+        final String sheet;
+        final int header;
+        final String[] fields;
+        Template(String sheet, int header, String[] fields) {
+            this.sheet = sheet;
+            this.header = header;
+            this.fields = fields;
+        }
+    }
     static final String ORDER = "2900000000000000001";
     static final Pattern REFERENCE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,63}");
     record Shipment(String order, String line, String tracking) {}
@@ -36,19 +51,44 @@ class ImportMysql {
         return value;
     }
 
-    static List<Shipment> read(Path file) throws Exception {
+    static String coordinate(int row, int column) {
+        return CellReference.convertNumToColString(column) + (row + 1);
+    }
+
+    static void validateHeaders(Sheet sheet, Template template) throws InvalidCell {
+        Row header = sheet.getRow(template.header);
+        if (header == null)
+            throw new InvalidCell(sheet.getSheetName() + "!" + coordinate(template.header, 0), "missing header");
+        var names = new LinkedHashMap<String, String>();
+        for (int col = 0; col < header.getLastCellNum(); col++) {
+            var cell = header.getCell(col, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+            if (cell == null) continue;
+            var address = sheet.getSheetName() + "!" + coordinate(template.header, col);
+            if (cell.getCellType() != CellType.STRING) throw new InvalidCell(address, "expected text header");
+            String name = cell.getStringCellValue();
+            String first = names.putIfAbsent(name, address);
+            if (first != null) throw new InvalidCell(address, "duplicate header '" + name + "' (first at " + first + ")");
+        }
+        for (int col = 0; col < template.fields.length; col++) {
+            var address = sheet.getSheetName() + "!" + coordinate(template.header, col);
+            if (!address.equals(names.get(template.fields[col])))
+                throw new InvalidCell(address, "expected header '" + template.fields[col] + "'");
+        }
+        if (names.size() != template.fields.length)
+            throw new InvalidCell(sheet.getSheetName() + "!" + coordinate(template.header, 0), "extra header");
+    }
+
+    static List<Shipment> read(Path file, Template template) throws Exception {
         if (Files.size(file) > 1024*1024) throw new IllegalArgumentException("workbook too large for this fixture");
         try (var in = Files.newInputStream(file); var book = new XSSFWorkbook(in)) {
-            if (book.getNumberOfSheets() != 1 || !"Shipments".equals(book.getSheetName(0)))
-                throw new IllegalArgumentException("expected a single Shipments sheet");
+            if (book.getNumberOfSheets() != 1 || !template.sheet.equals(book.getSheetName(0)))
+                throw new IllegalArgumentException("expected a single " + template.sheet + " sheet");
             Sheet sheet = book.getSheetAt(0);
-            if (sheet.getLastRowNum() < 1 || sheet.getLastRowNum() > 1000)
+            if (sheet.getLastRowNum() <= template.header || sheet.getLastRowNum() > template.header + 1000)
                 throw new IllegalArgumentException("unexpected number of rows");
-            for (int col=0; col<HEADER.length; col++)
-                if (!HEADER[col].equals(literal(sheet.getRow(0),0,col)))
-                    throw new InvalidCell(Character.toString('A'+col)+"1","unexpected header");
+            validateHeaders(sheet, template);
             var rows = new ArrayList<Shipment>();
-            for (int i=1; i<=sheet.getLastRowNum(); i++) {
+            for (int i = template.header + 1; i <= sheet.getLastRowNum(); i++) {
                 Row row = sheet.getRow(i);
                 rows.add(new Shipment(literal(row,i,0),literal(row,i,1),literal(row,i,2)));
             }
@@ -56,9 +96,9 @@ class ImportMysql {
         }
     }
 
-    static Result load(Connection conn, String supplier, Path file) throws Exception {
+    static Result load(Connection conn, String supplier, Path file, Template template) throws Exception {
         if (!REFERENCE.matcher(supplier).matches()) throw new IllegalArgumentException("invalid supplier scope");
-        var rows = read(file); // reject the whole file before any business write
+        var rows = read(file, template); // reject the whole file before any business write
         check(conn.getAutoCommit(),"expected a fresh connection");
         int inserted=0, replayed=0;
         conn.setAutoCommit(false);
@@ -149,7 +189,67 @@ class ImportMysql {
     }
 
     static Result run(String supplier, Path file) throws Exception {
-        try (var db=connect("import_lab")) { return load(db,supplier,file); }
+        return run(supplier, file, Template.STANDARD);
+    }
+
+    static Result run(String supplier, Path file, Template template) throws Exception {
+        try (var db=connect("import_lab")) { return load(db, supplier, file, template); }
+    }
+
+    static Path localizedFixture(Path dir, String name, boolean duplicateHeader, boolean numericLine,
+                                 Shipment first, Shipment second) throws Exception {
+        Path file = dir.resolve(name);
+        try (var book = new XSSFWorkbook()) {
+            var sheet = book.createSheet(Template.LOCALIZED_V1.sheet);
+            sheet.createRow(0).createCell(0).setCellValue("供应商发货（合成模板）");
+            var header = sheet.createRow(1);
+            for (int col = 0; col < LOCALIZED.length; col++)
+                header.createCell(col).setCellValue(duplicateHeader && col == 1 ? LOCALIZED[0] : LOCALIZED[col]);
+            var data = List.of(first, second);
+            for (int i = 0; i < data.size(); i++) {
+                var row = sheet.createRow(2 + i);
+                var shipment = data.get(i);
+                row.createCell(0).setCellValue(shipment.order());
+                if (numericLine && i == 1) row.createCell(1).setCellValue(2.9e18);
+                else row.createCell(1).setCellValue(shipment.line());
+                row.createCell(2).setCellValue(shipment.tracking());
+            }
+            try (var out = Files.newOutputStream(file)) { book.write(out); }
+        }
+        return file;
+    }
+
+    static void localizedExample(Path dir, List<Stored> before) throws Exception {
+        String supplier = "demo-legacy";
+        var one = new Shipment(ORDER, ORDER + "-1", "000042");
+        var two = new Shipment(ORDER, ORDER + "-2", "000043");
+        var template = Template.LOCALIZED_V1;
+        var duplicate = localizedFixture(dir, "legacy-duplicate.xlsx", true, false, one, two);
+        try {
+            run(supplier, duplicate, template);
+            throw new AssertionError("ambiguous header was accepted");
+        } catch (InvalidCell ex) {
+            check(ex.getMessage().equals("发货明细!B2: duplicate header '订单编号' (first at 发货明细!A2)"),
+                  ex.getMessage());
+            System.out.println(ex.getMessage());
+        }
+        check(readBack().equals(before), "ambiguous header changed the database");
+        var numeric = localizedFixture(dir, "legacy-numeric.xlsx", false, true, one, two);
+        try {
+            run(supplier, numeric, template);
+            throw new AssertionError("numeric long reference was accepted");
+        } catch (InvalidCell ex) {
+            check(ex.getMessage().equals("B4: NUMERIC"), ex.getMessage());
+        }
+        check(readBack().equals(before), "valid first row of a rejected workbook leaked");
+        var corrected = localizedFixture(dir, "legacy-corrected.xlsx", false, false, one, two);
+        check(run(supplier, corrected, template).equals(new Result(2,0)), "two sibling line inserts");
+        check(run(supplier, corrected, template).equals(new Result(0,2)), "two sibling line replays");
+        var expected = new ArrayList<>(before);
+        expected.add(new Stored(supplier, ORDER, one.line(), one.tracking()));
+        expected.add(new Stored(supplier, ORDER, two.line(), two.tracking()));
+        check(readBack().equals(expected), readBack());
+        System.out.println("PASS: duplicate A2/B2 and numeric B4 = zero writes; corrected -1/000042, -2/000043, replay 0 new/2");
     }
 
     public static void main(String[] args) throws Exception {
@@ -211,6 +311,7 @@ class ImportMysql {
         check(readBack().equals(after),readBack());
         System.out.println("PASS: literal 19-digit order + -1/-2 persisted with distinct 000123/123; order and supplier scoped");
         System.out.println("PASS: identical file 0 new/3 replay; changed tracking rolled back the preceding insert");
-        System.out.println("PASS: numeric mask, formula and missing C3 rejected; corrected batch 1 new/1 replay; final five rows");
+        System.out.println("PASS: numeric mask, formula and missing C3 rejected; corrected batch 1 new/1 replay; standard fixtures five rows");
+        localizedExample(dir, after);
     }
 }

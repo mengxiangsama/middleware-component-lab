@@ -415,5 +415,19 @@
       "labs/mysql-coupon-scope/README.md",
       "labs/mysql-coupon-scope/redeem_lab.py"
     ]
+  },
+  {
+    "question": "发货 Excel 两列都是订单编号，同一订单还有 -1 和 -2 两条发货行，怎样拒绝误导入又保留前导零运单号？",
+    "index_cues": [
+      "重复订单编号表头",
+      "同单两条发货行"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/poi-shipment-literal-id/README.md",
+      "labs/poi-shipment-literal-id/ImportMysql.java"
+    ]
   }
 ]
