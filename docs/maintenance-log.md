@@ -3765,3 +3765,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED，TCP/TLS 回环。运行 `sh labs/mysql-payment-notify-idempotency/verify.sh`，准备阶段做隔离预跑，19:00 到点另冷下载完整复测通过。¥19.90 的 101 订单在首笔事务强制回滚后仍 PENDING，通知/交易/待履约皆为零。实际观测第二条成功通知等待订单行锁；T-1 标为首笔，T-2 入待对账，仅 T-1 产一条待履约。相同通知重投，或换通知 ID 对应相同的首笔/额外交易，不重复产生业务结果。同通知改金额/订单、错币种或交易换绑拒绝，102 仍 PENDING；第二合成商户同文本 ID 可在本例作用域独立入账。以已归一化的合成通知测试，不代表实际验签、渠道编号范围、付款、退款、关单、消息发送或履约。
 
 按 Skill 用“同笔支付换通知 ID、同单第二笔收款、渠道交易号”找到 MySQL，以及原 PostgreSQL、签名或迟到付款路径的边界。目录 13 场景 / 42 标注问法、格式、Shell 语法和 Git 差异通过，无认证客户端实际调用。所有隔离 MySQL 退出，临时下载、TLS、数据库及日志已清；无 Docker/JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/42e807c7b368b94f93a368358cc6170451496eb0)。
+
+## 2026-12-09 20:00 · 首页未登录访问次数与跨天登录人数
+
+从 `8ec2c47` 同步首页、场景/待办、Skill、MySQL 与 Redis 分册和近期提交。Redis 已有跨日 HLL 估计，但没有「匿名只算次数、选区间精确登录人数」的场景。新增[访问次数与登录人数](scenarios/visit-pv-uv.md)，同一 SQL 提供日报和区间卡片。参阅 [MySQL 聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)、[日期序列 CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html)和 [8.0.46 聚合上游测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/func_group.test)。Redis HLL 为独立实验；ClickHouse 仅链接官方函数，本场景未联调。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB，TCP/TLS 回环。运行 `sh labs/mysql-visit-pv-uv/verify.sh` 最终版冷下载和同轮临时发行包各通过一次。合成首页事件按北京日期 7/8/9 日访问 5/3/0 次，未登录 2/1/0 次，登录人数 2/2/0；全区间 8 次＝登录 5＋未登录 3，登录人数 3 而非日人数之和 4。核对首日零点纳入、排除止日零点、微秒边界、连接时区 -05:00 不漂移、页面过滤/改日期、空日、事件重放和成员 0 拒绝。同事件事后改会员不覆盖原匿名记录。未连真实 Quick BI、ClickHouse 或埋点；未验证采集完整性、吞吐或带夏令时时区。
+
+按 Skill 由“未登录访问次数、跨天登录人数、日 UV 不相加”找到场景和 SQL，目录 14 场景 / 43 标注问法、Skill 格式及 Shell/Git 差异检查通过，无认证客户端生成答案。MySQL 均正常退出；下载、数据库、TLS 和临时文件已清，无 Docker 或 JAR，不动共享缓存。远端确认后删除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3cfea9c62f923d5f8bb0cf9f160c86c1a96c01fc)。
