@@ -3687,3 +3687,11 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 **Skill 与检查**　格式有效（隔离 PyYAML 6.0.2）；目录脚本通过 11 场景、32 个标注问法与文件链接。独立按 Skill 读取同引用冲突、同集合乱序两问，都命中承运商场景及代码；支付通知金额变更仍命中支付场景。以上分别为格式/链接检查和检索演练，未安装或调用客户端。Python AST、Git 差异检查通过。根 Maven verify 使用 JDK 25、隔离 Wrapper 和依赖目录通过：14 项报告、0 失败、0 错误、3 跳过；跳过的 Broker 用例不作为联调实测。
 
 **清理与发布**　使用工作区外的共享本机 flock，记录运行者/PID/开始时段和检查点；本轮按手动请求执行，无定时任务变更。保存验证输出后移除本轮 target/JAR、隔离 Maven 下载与 Wrapper；HTTP 服务、查询线程、SQLite 连接及临时数据库均关闭清除。Docker daemon 不可用，无法枚举镜像基线，未创建或操作容器/镜像，不碰共享缓存。另有未发布的 Spring Session 源码补丁、恢复清单和验证日志归档在本任务状态目录，所需运行进程与构建资源已清，未混入本轮提交。独立检出、校验环境和剩余本轮日志在远端确认后删除；最终远端 SHA、结束时间和后清理结果写入检查点，结果仅发当前对话。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/98bc3e3a14ba6c70cfdda02a87ec0f4a3dd957d2)。
+
+## 2026-12-09 12:00 · 多 SKU 结算遇到锁超时或死锁，原键整笔重试
+
+现有结算验证缺货回滚和同键幂等，但没有真实跑 1205/1213。扩展 [同库结算场景](scenarios/checkout-stock-reservation.md)中的 [Java/MySQL 锁错误重试](../labs/mysql-checkout-reservation/README.md#lock-retry)，按执行阶段错误做有界重试；从外层开启独立事务，同请求清单和请求键，提交结果未知不走这个分支。参考 [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)及[死锁处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)。
+
+`sh labs/mysql-checkout-reservation/verify.sh --lock-retry`，托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL Community 8.0.46 InnoDB，REPEATABLE READ、回环 TCP/TLS，`innodb_rollback_on_timeout=OFF`、`innodb_deadlock_detect=ON`。第一次跑后完善独立物理连接和缺货不重试断言，完整冷下载跑一次；同步并保留 main 的其他更新后另复跑。第三连接实际观察第一个库存行的主键 X 锁和第二个库存行等待。1205 与 1213 回滚后都无新订单或预留、库存仍 5/7；释放竞争方，用原键在另一物理连接成功提交一次，扣成 3/6，两个预留共 3 件；同键回放不再扣。死锁是测试中故意倒序加锁，事务重量只用于控制本夹具的受害者。持续 1205 恰好尝试两次，失败不留单；缺货只执行一次，第一行库存还原。未测提交响应丢失、Spring、热点吞吐、跨库、连接池及真实支付。
+
+原默认模式、`--lifecycle` 和 `--late-payment` 回归均通过。Skill 11 场景 / 33 标注问法与格式、Shell 和 Git 差异通过；没有认证客户端。扣库存验证结束后测试 MySQL 全部退出、独立运行目录和预取依赖已移除，JDBC 驱动 JAR 预取一份、冷跑下载一份均清理，无 Docker 镜像或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/52e0321aa67a27ac1bb376d333e1bf0fd42ba34d)。
