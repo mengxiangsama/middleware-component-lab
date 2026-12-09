@@ -92,3 +92,35 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-unflushed
 **2026-12-09 实测，版本及环境同上节。** 一次运行中，追加事件后 MySQL 水位到 2652，下游 4 行 19 件，Canal 文件却还在 `binlog.000001:2314`。重启前后同一 7 件行事件的源位置都是 `binlog.000001:2563`，它分别落在 RocketMQ 队列 0 的偏移 1 和 3，两次均是初次消费（重试计数 0）。原始记录中该 ID 出现 2 次，其余 5 个 ID 各 1 次；下游实际只有 6 个事件、总计 33 件，与源表一致，回滚的 99 件没出现。偏移和值只用于核对该次运行，不是配置项。
 
 这个实验只确认**下游入账后文件游标仍旧**时可能发生源端重读；没有测到 Canal 内部 ACK 丢失时点，也不包含位点文件损坏、磁盘断电、跨文件轮转、Broker 重启或云 ONS。参见 [Canal 1.1.8 文件位点源码](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)、[Canal MQ 发布回调](https://github.com/alibaba/canal/blob/canal-1.1.8/server/src/main/java/com/alibaba/otter/canal/server/CanalMQStarter.java)和 [RocketMQ 消费重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
+
+<a id="source-routing"></a>
+
+## 发货和库存更新怎么分发到不同的 RocketMQ Topic？
+
+**在 Canal 实例中限定采集表，再按库表配置 `Topic:库.表`。** 例如发货事件给履约服务、库存变化给库存读模型，没配专用路由但确实要采集的记录发到默认 Topic。若这几个消费方并不需要不同的权限、处理资源或积压隔离，先保留一个 Topic，在消费者按消息体的 `database`、`table`、`type` 分流，配置更少。RocketMQ SQL92 不直接筛消息体里的 JSON 字段，见[消息体与用户属性实测](../rocketmq-sql92-body-vs-properties/README.md)。
+
+1. **MySQL**：启用 ROW/FULL binlog，将待分发的业务记录随对应事务提交。本例有 `shipment_outbox`（发货）、`stock_change`（库存）、`route_audit`（审计）。`shipment_probe` 仅是验收表。
+2. **Canal**：在全局 `canal.properties` 使用 `canal.serverMode=rocketMQ`、`canal.mq.flatMessage=true`，并配置真实可达的 RocketMQ NameServer（本例是回环环境的 `rocketmq.namesrv.addr`）。下面的配置写入对应 destination 的 `instance.properties`，不是写到消费端。
+3. **RocketMQ 和 Java 消费端**：预建专用 Topic 和默认 Topic；各业务组订阅对应 Topic，校验消息里的库表、操作类型，再逐行读取 `data`。默认 Topic 也要可观测，收到非预期表先定位规则；它不会接收在采集层已经排除的表。接入实际业务时再把稳定事件 ID 判重与业务写入放到同一个目标事务，本节的 [Java 验收](FlatRoutes.java) 只读队列，不做业务入账。
+
+```properties
+canal.instance.filter.regex=lab[.](shipment_outbox|stock_change|route_audit|shipment_probe)
+canal.mq.topic=lab_cdc_default
+canal.mq.dynamicTopic=lab_cdc_shipping:lab.shipment_outbox,lab_cdc_stock:lab.stock_change,lab_cdc_shipping:lab.shipment_probe
+canal.mq.partition=0
+```
+
+Canal 1.1.8 的实现先用完整库表名找第一条命中规则，没有才用库名找，再没有才发默认 Topic。同一层里，写在前面的宽规则会挡住后面的精确规则，精确写法本身不加优先级。比如把 `lab_cdc_stock:lab\\.shipment_out.*` 放在本例列表首位，会把发货送进库存 Topic；在 Java `.properties` 文件里双反斜杠才会留下一个给正则转义。不要颠倒冒号两侧；没有路由命中时，采集到的行仍可能出现在默认 Topic。
+
+复用本页的真 MySQL、Canal、RocketMQ 和 JDK 环境：
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing-broad
+```
+
+正常模式核对 `S-100=3` 只进发货、`I-100=4` 只进库存、`A-100=5` 只进默认 Topic。确认源表确实提交了排除行 `X-100=99`，另有发货行 `ROLLBACK-100=90` 已回滚；三个队列都读取到后置的独立提交标记，逐个核对标记前收到的全部业务 ID、表名和件数。对照模式把宽规则放到最前，预期发货 Topic 仅有标记，库存 Topic 同时有 3 件和 4 件，默认 Topic 仍是 5 件。实测三队列的标记偏移正常为 1/1/1，对照为 0/2/1（发货/库存/默认，偏移从 0 开始）。遇到缺消息，先按事件 ID 对照已提交源行、Canal 采集表和路由，再核查对应 Topic 里的原始队列与消费进度；不要先改位点。
+
+**2026-12-09：** 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting。隔离单源、单 Broker，每个 Topic 一条队列，只验证增量 INSERT、flat JSON 和配置命中。没测跨 Topic 顺序或事务原子性、线上切换消费者、更新和删除、生产 ACL 或云 ONS。改路由不会自动搬走历史消息；上线时为旧 Topic 保留可核对的消费与补数计划。
+
+参考 [Canal MQ 配置](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart)、[Canal 1.1.8 实例配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/example/instance.properties)及[路由实现](https://github.com/alibaba/canal/blob/canal-1.1.8/connector/core/src/main/java/com/alibaba/otter/canal/connector/core/producer/MQMessageUtils.java)。

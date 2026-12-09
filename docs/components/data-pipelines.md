@@ -72,6 +72,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 - **常用用法**。启用 MySQL binlog 并核查所选版本要求的日志格式、权限和保留期。创建订阅实例并限定库表。直连客户端执行 `subscribe`、`getWithoutAck`，读取变更类型和行数据，目标落地后 `ack`，处理失败时 `rollback`。对测试表做一次新增、修改和删除，核对三类事件。 [Canal Client API](https://github.com/alibaba/canal/wiki/ClientAPI)
 - 适合自管 MySQL binlog 订阅以及已有 Canal 消费方的系统。需要历史数据时，准备与起始位点对齐的全量基线，可使用独立回填或所选适配器的导入能力。核查主从切换之后仍能解释当前文件位置或 GTID。 [Canal 工作原理](https://github.com/alibaba/canal/wiki/Introduction)
 - MQ 二进制模式遍历同一 Entry 的多个 RowData。按业务事件 ID 判重，不按批次 ID 或 binlog 文件/位置直接去重。见 [Canal Protobuf → RocketMQ → SQLite 消费段](../../labs/canal-rocketmq-shipment-replay/README.md)；默认模式只验消费段；[真实源链路](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)用单个 MySQL binlog 验证 Canal Server 实际发布，不等于位点恢复。只有 Canal 停机且源日志仍在时，见 [文件位点续读](../../labs/canal-rocketmq-shipment-replay/README.md#source-restart)；与 RocketMQ 消费组位点分开核查。已入账但文件位点仍旧时，见 [真实源端重发](../../labs/canal-rocketmq-shipment-replay/README.md#source-unflushed)，不要按新消息偏移重复入账。
+- **发货和库存分 Topic**：在 Canal 采集过滤之外，用 `Topic:库.表` 配动态路由。未命中路由但已采集的变更去默认 Topic；宽规则写太靠前可能抢先命中。见 [MySQL → Canal → RocketMQ Flat JSON 路由联调](../../labs/canal-rocketmq-shipment-replay/README.md#source-routing)。
 - 直连客户端在目标变更持久化后按顺序确认批次。目标已提交但确认未成功时可能重读，按来源事件标识或业务版本消除重放影响。并行处理时，按实体维持顺序，批次确认也不能越过未完成的批次。 [Canal Client API](https://github.com/alibaba/canal/wiki/ClientAPI)
 - 在目标提交之后、批次确认之前中断客户端。恢复后核对目标内容，再演练源日志过期后的重建路径。
 

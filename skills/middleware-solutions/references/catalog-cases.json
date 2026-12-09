@@ -107,7 +107,13 @@
     "scenarios": ["shipment-outbox-event"],
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   },
+
   {
+    "question": "MySQL 的发货表和库存表怎样用 Canal 按库表分 Topic？没匹配的表进默认 RocketMQ Topic 吗？",
+    "index_cues": ["Canal按库表分Topic", "Canal默认Topic"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
+  },  {
     "question": "RocketMQ 已收到发货消息，Canal 位点未刷新就重启导致重发，为什么消息偏移变了，怎样不多加件数？",
     "index_cues": ["Canal位点未刷新重发", "RocketMQ发货重投"],
     "scenarios": ["shipment-outbox-event"],

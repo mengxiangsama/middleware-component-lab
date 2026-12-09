@@ -20,17 +20,22 @@ def rewrite(path, settings):
     kept += [f"{key}={value}" for key,value in settings.items()]
     path.write_text("\n".join(kept)+"\n")
 
-def sql_setup(cfg, secret):
+def sql_setup(cfg, secret, routing=False):
     with closing(pymysql.connect(**cfg)) as root, root.cursor() as cur:
         cur.execute("SELECT VERSION(),@@log_bin,@@binlog_format,@@binlog_row_image")
         actual=cur.fetchone()
         if actual != ("8.0.46",1,"ROW","FULL"):
             raise RuntimeError(f"wrong source settings: {actual!r}")
         cur.execute("CREATE DATABASE lab")
-        cur.execute("CREATE TABLE lab.shipment_outbox(event_id VARCHAR(32) NOT NULL PRIMARY KEY,units INT NOT NULL) ENGINE=InnoDB")
+        tables = ("shipment_outbox", "shipment_probe", "stock_change", "route_audit", "internal_only") \
+            if routing else ("shipment_outbox",)
+        for table in tables:
+            cur.execute(f"CREATE TABLE lab.{table}(event_id VARCHAR(40) NOT NULL PRIMARY KEY,"
+                        "units INT NOT NULL) ENGINE=InnoDB")
         cur.execute("CREATE USER 'canal_lab'@'localhost' IDENTIFIED WITH mysql_native_password BY %s",(secret,))
         cur.execute("GRANT REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'canal_lab'@'localhost'")
-        cur.execute("GRANT SELECT ON lab.shipment_outbox TO 'canal_lab'@'localhost'")
+        for table in tables:
+            cur.execute(f"GRANT SELECT ON lab.{table} TO 'canal_lab'@'localhost'")
         cur.execute("SHOW MASTER STATUS")
         return cur.fetchone()[:2]
 
@@ -48,6 +53,34 @@ def fixture(cfg):
         if result!=(("AFTER-MARK",5),("COMMITTED-A",3),("COMMITTED-B",4)):
             raise RuntimeError(f"unexpected source state: {result!r}")
         print(f"MySQL committed source rows: {result!r}; 99 rolled back")
+
+def routing_fixture(cfg):
+    rows = {
+        "shipment_outbox": (("S-100", 3),),
+        "shipment_probe": (("END-lab_cdc_shipping", 0),),
+        "stock_change": (("I-100", 4), ("END-lab_cdc_stock", 0)),
+        "route_audit": (("A-100", 5), ("END-lab_cdc_default", 0)),
+        "internal_only": (("X-100", 99),),
+    }
+    with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as cur:
+        conn.begin()
+        cur.execute("INSERT INTO lab.shipment_outbox VALUES ('ROLLBACK-100',90)")
+        conn.rollback()
+        for table, data in rows.items():
+            business = [row for row in data if not row[0].startswith("END-")]
+            if business:
+                cur.executemany(f"INSERT INTO lab.{table} VALUES (%s,%s)", business)
+        # Commit the three marker rows separately, and after all business rows.
+        for table, data in rows.items():
+            for row in data:
+                if row[0].startswith("END-"):
+                    cur.execute(f"INSERT INTO lab.{table} VALUES (%s,%s)", row)
+        for table, data in rows.items():
+            cur.execute(f"SELECT event_id, units FROM lab.{table} ORDER BY event_id")
+            if cur.fetchall() != tuple(sorted(data)):
+                raise RuntimeError(f"wrong source rows in {table}")
+        print("Routing MySQL: committed S-100=3 I-100=4 A-100=5 X-100=99; ROLLBACK-100 absent")
+
 
 def await_running(test, processes, seconds, why):
     deadline = time.monotonic()+seconds
@@ -87,11 +120,17 @@ def sink_state(path):
 
 def source(cfg, canal, work, common, cp, env, names, bp, mode):
     unflushed=mode=="--source-unflushed"
-    restart=mode!="--source"
+    routing=mode in {"--source-routing", "--source-routing-broad"}
+    restart=mode in {"--source-restart", "--source-unflushed"}
+    route_rules = ["lab_cdc_shipping:lab.shipment_outbox", "lab_cdc_stock:lab.stock_change",
+                   "lab_cdc_shipping:lab.shipment_probe"]
+    if mode == "--source-routing-broad":
+        # Two backslashes in the file become one in Java Properties.
+        route_rules.insert(0, r"lab_cdc_stock:lab\\.shipment_out.*")
     # Canal sends the replication login in COM_REGISTER_SLAVE;
     # the MySQL 8.0.46 fixture rejects reporting longer strings.
     secret=secrets.token_hex(12)
-    file, position=sql_setup(cfg,secret)
+    file, position=sql_setup(cfg,secret,routing)
     conf=canal/"conf"
     # Isolate optional management/metrics listeners as well as the broker.
     with ExitStack() as sockets:
@@ -112,7 +151,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.destinations":"example",
         "canal.instance.parser.parallel":"false",
         "canal.instance.memory.buffer.size":"512",
-        "canal.mq.flatMessage":"false",
+        "canal.mq.flatMessage":"true" if routing else "false",
         "canal.mq.send.thread.size":2,
         "canal.mq.build.thread.size":2,
         "rocketmq.namesrv.addr":names,
@@ -126,8 +165,10 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.instance.dbUsername":"canal_lab",
         "canal.instance.dbPassword":secret,
         "canal.instance.tsdb.enable":"false",
-        "canal.instance.filter.regex":"lab[.]shipment_outbox",
-        "canal.mq.topic":"lab_canal_shipment_replay",
+        "canal.instance.filter.regex":"lab[.](shipment_outbox|shipment_probe|stock_change|route_audit)"
+            if routing else "lab[.]shipment_outbox",
+        "canal.mq.topic":"lab_cdc_default" if routing else "lab_canal_shipment_replay",
+        "canal.mq.dynamicTopic":",".join(route_rules) if routing else "",
         "canal.mq.partition":0,
     })
     (work/"canal-pos").mkdir()
@@ -136,8 +177,9 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         try:
             out=procs.enter_context((work/"source-reader.log").open("w+"))
             sink=work/"source-sink.sqlite"
-            reader=subprocess.Popen(common+["-cp",cp,str(HERE/"Replay.java"),names,str(bp),str(sink),
-                                            str(ready_file),mode],
+            capture_args = [str(HERE/"FlatRoutes.java"),names,str(bp),str(ready_file),mode] if routing else [
+                str(HERE/"Replay.java"),names,str(bp),str(sink),str(ready_file),mode]
+            reader=subprocess.Popen(common+["-cp",cp]+capture_args,
                                     cwd=work, env=env, stdout=out, stderr=out)
             procs.callback(stop,reader)
             await_running(ready_file.exists,[reader],25,"RocketMQ capture reader not ready")
@@ -162,7 +204,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
             daemon=launch()
             with closing(pymysql.connect(**cfg)) as mysql, mysql.cursor() as cur:
                 await_running(lambda: len(dump_ids(cur))==1,[daemon,reader],32,"Canal did not open a binlog dump")
-                fixture(cfg)
+                (routing_fixture if routing else fixture)(cfg)
                 if restart:
                     meta=work/"canal-pos/example/meta.dat"
                     await_running(lambda: sink_state(sink)==(INITIAL,12),[daemon,reader],15,
@@ -231,7 +273,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
             if reader.wait(45)!=0: raise RuntimeError("source capture failed")
             out.seek(0)
             for line in out:
-                if line.startswith(("Source ", "SQLite ")):
+                if line.startswith(("Source ", "SQLite ", "Routing ")):
                     print(line.rstrip())
         except BaseException:
             candidates=[work/"canal.log",work/"source-reader.log"]
