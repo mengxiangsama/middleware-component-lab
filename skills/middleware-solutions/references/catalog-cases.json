@@ -343,5 +343,19 @@
       "labs/mysql-shipment-lease-claim/README.md",
       "labs/mysql-shipment-lease-claim/verify.py"
     ]
+  },
+  {
+    "question": "同一订单收到两个成功支付通知，不同通知 ID 怎么区分同一交易重投和同单第二笔收款？用 MySQL 怎么保证只履约一次？",
+    "index_cues": [
+      "同笔支付换通知 ID",
+      "同单第二笔收款",
+      "按渠道交易号去重"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/mysql-payment-notify-idempotency/README.md"
+    ]
   }
 ]
