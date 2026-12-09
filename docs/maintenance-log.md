@@ -3797,3 +3797,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB 回环 TLS。`sh labs/mysql-coupon-scope/verify.sh --redeem` 同轮包和冷下载各通过；基础报价、`--promotion`、`--promotion-checkout` 回归通过。合成购物车 60+50 元，券从 SPU 11 改到 SPU 22、面额 15 变 10，旧 ¥95 被拒且不建单不核销，重新报价 ¥100；已开只读预览仍见一致旧版。用 `performance_schema` 观测两个方向的真实行锁等待；过期后台编辑与注入回滚保留版本 2，下单先锁时运营等待 ¥100 落单，版本 3 改到 SPU 11 满 ¥61，另一买家不合资格，原请求重试仍回 ¥100。仅单券同库，未验证券和活动共同改版、真实发券、库存支付、锁超时、生产迁移和跨库。
 
 按 Skill 查“运营改券门槛或适用 SPU”命中核销，区别于活动规则。14 场景 / 46 标注问法，格式、Shell、Git 差异通过；无实际客户端调用。所有测试 mysqld 退出，下载、解包、驱动、库文件和 TLS 已清，无 Docker/JAR，不动共享缓存。远端确认后删除一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/391d9bc85f687d2b72c45bdf90907d3b9ab4762b)。
+
+## 2026-12-10 00:00 · 中文发货 Excel 同名表头先拒绝，整批不写
+
+从 `99fedb5` 同步首页、Skill、场景、POI 分册、待办和维护记录。现有英文模板已验长编号和重放，却不覆盖一行标题后的同名中文列。复用[发货导入](scenarios/shipment-file-import.md)及已有 POI/MySQL 例程，给明确的合成模板加表头歧义门禁，不猜未验证的供应商映射。参阅 [POI 6.0 Cell](https://poi.apache.org/apidocs/6.0/org/apache/poi/ss/usermodel/Cell.html)、[Quick Guide](https://poi.apache.org/components/spreadsheet/quick-guide.html)和 [Apache POI 上游](https://github.com/apache/poi/tree/REL_6_0_0)。
+
+托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB 回环 TLS。`sh labs/poi-shipment-literal-id/verify.sh --mysql` 两次冷下载均通过；基础 `verify.sh` 类型回归也通过。A2、B2 同名，报工作表与两个坐标、无写入；修正表头后，B4 数值长号仍拒绝且第一条有效记录也不落库。两条完整字符串保留 `-1/000042` 与 `-2/000043`，新增 2，重传新增 0、重放 2。原英文小表、冲突整批回滚、公式和缺格验证继续通过。只用合成中文模板，未验证聚米原件、EasyPOI 注解、多文件、并发或真实发货。
+
+从“重复订单编号表头、同单两条发货行”命中现有场景并打开代码和证据。14 场景 / 47 标注问法、Skill 格式、Shell 和 Git 差异通过，未实际调用客户端。所有隔离 MySQL 退出；依赖 JAR、XLSX、数据库、TLS、下载与临时目录都已清，无 Docker 或共享缓存操作。远端确认后删除一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9619e3b8023f15b7d5638c51bc274d6210a528e7)。
