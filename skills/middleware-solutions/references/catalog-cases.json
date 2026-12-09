@@ -372,5 +372,20 @@
       "labs/mysql-visit-pv-uv/README.md",
       "labs/mysql-visit-pv-uv/report.sql"
     ]
+  },
+  {
+    "question": "ClickHouse 里的首页埋点把未登录存成 0 或 NULL，怎样让它们只贡献次数，选多天还要精确去重？",
+    "index_cues": [
+      "ClickHouse 埋点精确人数",
+      "未登录访问次数",
+      "日 UV 不相加"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/clickhouse-visit-pv-uv/README.md",
+      "labs/clickhouse-visit-pv-uv/report.sql"
+    ]
   }
 ]

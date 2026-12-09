@@ -2,13 +2,13 @@
 
 **解决什么业务问题？** 今天和昨天各有 2 个登录用户访问首页，其中一个人两天都来。选两天时是 3 人，不是 4 人。未登录记录能计访问次数，但不能当作已知访客身份证明。
 
-**建议怎么使用？** 已有 MySQL 访问明细且规模允许时，用同一个页面和日期范围过滤。同一口径的访问次数可以跨日相加；登录人数在所选范围内按会员 ID 重新去重，未登录只算次数。
+**建议怎么使用？** 已有 MySQL 访问明细且规模允许时，用同一个页面和日期范围过滤。同一口径的访问次数可以跨日相加；登录人数在所选范围内按会员 ID 重新去重，未登录只算次数。如果埋点已在 ClickHouse，优先用原库做同口径精确统计，不必搬到 MySQL。
 
 | 方案 | 何时选择 | 实测范围 |
 | --- | --- | --- |
 | MySQL 明细精确统计 | 数据量适合关系库查询，又需要点开核对明细和精确人数 | [MySQL 8.0.46 例程](../../labs/mysql-visit-pv-uv/README.md)：筛选、北京时间、空日、重投、日与区间人数 |
 | Redis HyperLogLog | 只需要轻量的登录人数估计、已有稳定 ID 且能接受误差 | [Redis 合并独立实验](../components/search-cache.md#hyperloglog-独立访客估算)：跨日应合并集合，非 MySQL 联调；未登录次数单独保留 |
-| ClickHouse 明细精确聚合 | 埋点数据已落 ClickHouse，可另按实际版本与事件字段验证 `uniqExact` | [官方函数](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)，本场景未实测该替代方案 |
+| ClickHouse 明细精确聚合 | 埋点数据已落 ClickHouse，直接查明细并按区间计算 `uniqExact` | [ClickHouse 26.11.1.1 嵌入引擎例程](../../labs/clickhouse-visit-pv-uv/README.md)：NULL/0、重投、跨天、页面过滤；未接 Quick BI 或旧版 Server |
 
 ## 接到看板
 
@@ -19,3 +19,5 @@ sh labs/mysql-visit-pv-uv/verify.sh
 ```
 
 2026-12-09 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46。合成首页数据 8 次，其中登录 5 次、未登录 3 次；每日登录人数 2、2、0，而整段只有 3 人。已测空日、重复事件、北京时间边界、页面筛选与口径；未修改现网埋点或 BI 看板，也未验证采集缺口或规模化性能。
+
+如果接的是 ClickHouse，用[相应查询](../../labs/clickhouse-visit-pv-uv/report.sql)绑定页面和北京时间区间。查询按同内容重投去重，不处理同事件 ID 的冲突。趋势没有日行时先确认采集完整再补零；顶部区间人数不要累加日行。运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 复现 8 次、登录人数 3。
