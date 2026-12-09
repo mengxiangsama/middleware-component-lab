@@ -26,6 +26,18 @@ sh labs/clickhouse-visit-pv-uv/verify.sh
 
 同一会员两天都来，日人数相加变 4；把匿名当成 ID 0 做精确去重也会错误返回 4 人。直接数原始行会把两次重投算入，变成 10 次。还核对了北京时间零点前后微秒、另一页面、空页面和缩窄日期。两个不同事件 ID 即使同一会员在同一微秒访问，也保留两次。
 
-这是嵌入式引擎 SQL 验证，不是 ClickHouse Server 部署、旧版 22.8、Quick BI 参数联调、真实埋点、分片或性能结果。`uniqExact` 需要为不同会员保存状态，先在目标版本与数据量上核实成本；有近似误差容忍时再比较 Redis HLL 等方案。
+以上为嵌入式引擎证据；独立 Server 验证见下。未联调 Quick BI、真实埋点、分片或性能。`uniqExact` 需要为不同会员保存状态，先在目标版本与数据量上核实成本；有近似误差容忍时再比较 Redis HLL 等方案。
 
-官方资料：[uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)、[DateTime64](https://clickhouse.com/docs/sql-reference/data-types/datetime64)、[GROUPING](https://clickhouse.com/docs/sql-reference/aggregate-functions/grouping_function)、[chDB 上游](https://github.com/chdb-io/chdb)。
+### 旧版 22.8 Server 实测：SQL 能运行，不等于行标签对
+
+在官方 Linux x86_64 Server **22.8.5.29** 上，用 HTTP 参数 `param_page`、`param_start_day`、`param_end_day` 执行同一查询。旧版接受原来的 `GROUPING(day)` 标签写法，但把 8 次的汇总标成 1970-01-01 的日行，还把两个真实日行标成区间行。看板可能没有报错，却把数字放错位置。
+
+当前 SQL 用 `GROUPING SETS` 生成两个粒度，显式打开 `group_by_use_nulls=1`，用日期是否为 NULL 判断区间行。源日期来自非空时间戳，真实日行不会为 NULL。不要删掉这项设置，也不要改成在 BI 外层汇总每日去重人数。22.8 Server 的 HTTP 测试和 26.11.1.1 嵌入式回归均得到上表结果。
+
+```sh
+sh labs/clickhouse-visit-pv-uv/verify-server.sh
+```
+
+脚本使用 Python 标准库，临时下载并校验官方 22.8.5.29 发行包，只在回环地址起一个短时实例，退出后清理。2026-12-09 在托管 Debian 13 x86_64 / Python 3.12.16 验证。旧版只用于兼容性复现，不是部署建议；未连 Quick BI、真实采集和集群，未验证目标表字段映射、性能或升级。
+
+官方资料：[uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)、[DateTime64](https://clickhouse.com/docs/sql-reference/data-types/datetime64)、[GROUPING](https://clickhouse.com/docs/sql-reference/aggregate-functions/grouping_function)、[chDB 上游](https://github.com/chdb-io/chdb)。 另见 [22.8.5.29 官方发行](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)、[GROUP BY 与汇总空值](https://clickhouse.com/docs/sql-reference/statements/select/group-by)、[HTTP 接口参数](https://clickhouse.com/docs/interfaces/http)。

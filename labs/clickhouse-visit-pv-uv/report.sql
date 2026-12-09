@@ -1,4 +1,6 @@
 -- Beijing half-open date range. Page and event IDs are case-sensitive.
+-- GROUPING() labels are not portable to 22.8.5.29. The actual day cannot
+-- be NULL, so use the NULL subtotal key generated with group_by_use_nulls.
 WITH
     toDateTime64({start_day:String}, 6, 'Asia/Shanghai') AS start_at,
     toDateTime64({end_day:String}, 6, 'Asia/Shanghai') AS end_at,
@@ -11,8 +13,8 @@ WITH
             WHERE page = {page:String} AND visited_at >= start_at AND visited_at < end_at
         )
     )
-SELECT if(grouping(day) = 1, 'PERIOD', 'DAY') AS grain,
-       if(grouping(day) = 1, NULL, day) AS report_day,
+SELECT if(isNull(day), 'PERIOD', 'DAY') AS grain,
+       day AS report_day,
        count() AS pv,
        countIf(isNotNull(member_id)) AS login_pv,
        countIf(isNull(member_id)) AS guest_pv,
@@ -20,3 +22,4 @@ SELECT if(grouping(day) = 1, 'PERIOD', 'DAY') AS grain,
 FROM scoped
 GROUP BY GROUPING SETS ((day), ())
 ORDER BY grain, report_day
+SETTINGS group_by_use_nulls = 1

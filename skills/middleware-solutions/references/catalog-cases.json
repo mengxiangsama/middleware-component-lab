@@ -387,5 +387,19 @@
       "labs/clickhouse-visit-pv-uv/README.md",
       "labs/clickhouse-visit-pv-uv/report.sql"
     ]
+  },
+  {
+    "question": "ClickHouse 22.8 的首页查询出现 1970-01-01，日行和区间行错了，怎么保证两天登录人数正确？",
+    "index_cues": [
+      "22.8 日期汇总行错位",
+      "ClickHouse 埋点精确人数"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/clickhouse-visit-pv-uv/README.md",
+      "labs/clickhouse-visit-pv-uv/report.sql"
+    ]
   }
 ]

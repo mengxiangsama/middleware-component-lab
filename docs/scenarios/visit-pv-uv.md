@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | MySQL 明细精确统计 | 数据量适合关系库查询，又需要点开核对明细和精确人数 | [MySQL 8.0.46 例程](../../labs/mysql-visit-pv-uv/README.md)：筛选、北京时间、空日、重投、日与区间人数 |
 | Redis HyperLogLog | 只需要轻量的登录人数估计、已有稳定 ID 且能接受误差 | [Redis 合并独立实验](../components/search-cache.md#hyperloglog-独立访客估算)：跨日应合并集合，非 MySQL 联调；未登录次数单独保留 |
-| ClickHouse 明细精确聚合 | 埋点数据已落 ClickHouse，直接查明细并按区间计算 `uniqExact` | [ClickHouse 26.11.1.1 嵌入引擎例程](../../labs/clickhouse-visit-pv-uv/README.md)：NULL/0、重投、跨天、页面过滤；未接 Quick BI 或旧版 Server |
+| ClickHouse 明细精确聚合 | 埋点数据已落 ClickHouse，直接查明细并按区间计算 `uniqExact` | [ClickHouse 22.8.5.29 Server + 26.11.1.1 嵌入式例程](../../labs/clickhouse-visit-pv-uv/README.md)：NULL/0、重投、跨天、页面过滤及旧版粒度标记，分别实测；未接 Quick BI |
 
 ## 接到看板
 
@@ -21,3 +21,5 @@ sh labs/mysql-visit-pv-uv/verify.sh
 2026-12-09 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46。合成首页数据 8 次，其中登录 5 次、未登录 3 次；每日登录人数 2、2、0，而整段只有 3 人。已测空日、重复事件、北京时间边界、页面筛选与口径；未修改现网埋点或 BI 看板，也未验证采集缺口或规模化性能。
 
 如果接的是 ClickHouse，用[相应查询](../../labs/clickhouse-visit-pv-uv/report.sql)绑定页面和北京时间区间。查询按同内容重投去重，不处理同事件 ID 的冲突。趋势没有日行时先确认采集完整再补零；顶部区间人数不要累加日行。运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 复现 8 次、登录人数 3。
+
+如果是旧版 22.8.5.29，保留 SQL 的 `group_by_use_nulls=1`，用空日期区分区间行。此版实测原 `GROUPING(day)` 写法会把汇总标成 1970-01-01，虽然 SQL 本身不报错。复现：`sh labs/clickhouse-visit-pv-uv/verify-server.sh`。
