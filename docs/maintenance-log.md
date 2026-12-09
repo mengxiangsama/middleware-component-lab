@@ -3773,3 +3773,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB，TCP/TLS 回环。运行 `sh labs/mysql-visit-pv-uv/verify.sh` 最终版冷下载和同轮临时发行包各通过一次。合成首页事件按北京日期 7/8/9 日访问 5/3/0 次，未登录 2/1/0 次，登录人数 2/2/0；全区间 8 次＝登录 5＋未登录 3，登录人数 3 而非日人数之和 4。核对首日零点纳入、排除止日零点、微秒边界、连接时区 -05:00 不漂移、页面过滤/改日期、空日、事件重放和成员 0 拒绝。同事件事后改会员不覆盖原匿名记录。未连真实 Quick BI、ClickHouse 或埋点；未验证采集完整性、吞吐或带夏令时时区。
 
 按 Skill 由“未登录访问次数、跨天登录人数、日 UV 不相加”找到场景和 SQL，目录 14 场景 / 43 标注问法、Skill 格式及 Shell/Git 差异检查通过，无认证客户端生成答案。MySQL 均正常退出；下载、数据库、TLS 和临时文件已清，无 Docker 或 JAR，不动共享缓存。远端确认后删除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3cfea9c62f923d5f8bb0cf9f160c86c1a96c01fc)。
+
+## 2026-12-09 21:00 · ClickHouse 匿名访问次数与区间精确人数
+
+从 `5fd689a` 同步首页、场景、待办、Skill、ClickHouse 分册与近期提交。上一轮 MySQL 与已有 Redis 近似结果不能直接代替已落 ClickHouse 的埋点，因此在同一[访问场景](scenarios/visit-pv-uv.md)补数据库内精确方案，不重复建档。对照上游 [chDB](https://github.com/chdb-io/chdb) 及 ClickHouse [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)、[DateTime64](https://clickhouse.com/docs/sql-reference/data-types/datetime64)和 [GROUPING](https://clickhouse.com/docs/sql-reference/aggregate-functions/grouping_function)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16、chDB 4.5.1 / ClickHouse 26.11.1.1 嵌入式 MergeTree。`sh labs/clickhouse-visit-pv-uv/verify.sh` 先用同轮下载验证，再冷下载复测。真实 SQL 按北京半开区间处理微秒边界、页面筛选、缩窄日期和无访问。合成首页日志直接数 10 行；规范化并折叠重投后 8 次（登录 5、匿名 3）。同一会员同一微秒的两个真实事件保留。日人数 2+2，区间重新去重是 3，不是 4；把匿名变成普通 ID 则错误得到 4。只折叠规范化后同内容；同事件 ID 冲突需入口门禁。未验独立 Server、旧版 22.8 或 Quick BI、真实采集、分布式和性能。
+
+按“ClickHouse 埋点精确人数、未登录访问次数、日 UV 不相加”路由到对应 SQL，并与 MySQL 和 Redis HLL 区分。14 场景 / 44 标注问法、Skill 格式、Shell 语法、Git 差异检查通过；无客户端生成验证。两次独立会话正常关闭，数据库、wheel 解包及临时运行目录已清，无 Docker 或 JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7ee5a7058676303b6849adfc5f84094de4583e42)。
