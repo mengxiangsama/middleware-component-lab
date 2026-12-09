@@ -328,5 +328,20 @@
       "labs/mysql-redis-stock-view/README.md",
       "labs/mysql-redis-stock-view/stock_view.lua"
     ]
+  },
+  {
+    "question": "只用 MySQL 做发货任务队列，旧 Worker 回执等锁跨过租期、下一位重领，怎样避免写错结果？",
+    "index_cues": [
+      "MySQL 单库租约",
+      "等锁跨过到期",
+      "旧 Worker 拒绝回写"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-lease-claim/README.md",
+      "labs/mysql-shipment-lease-claim/verify.py"
+    ]
   }
 ]

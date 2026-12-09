@@ -11,7 +11,7 @@
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道查单/关单竞争、回调验签与退款结果、重复扣款对账 | 已离线实测 EasySDK 2.2.3 签名；合成渠道结果已分别验证 SQLite 对账分类、Java/MySQL 释库后的迟到付款入待核查。未验证真实渠道、退款/履约执行、Redis 或跨库联合。 |
 | [一笔付款多次部分退款](partial-refund-budget.md) | 权威退款结果映射、可恢复的发送任务、历史订单迁移和退券/运费规则 | MySQL 已验原付款预算与商品行快照、按件退和尾差；H2 另验单行未决台账正常 JVM 退出后重开仍保留原金额与门禁。自动发送/查单任务、强杀/掉电和真实渠道未验证。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
-| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg、迟到回执与已提交未 ACK 的重投；承运商外部操作见下行。 |
+| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg 的接管与 ACK；MySQL 单库已验租期、等锁跨到期、重领和本地回执，未验证对应 Redis 组合；承运商外部操作见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；另验两份在途回执冲突拒绝和同集合重放。真实顺丰、持久化冲突核查、平台写回和跨进程恢复未验证。 |
 | [发货文件导入](shipment-file-import.md) | 大表分批、授权和导入恢复 | 已验 POI 读文本和小批 MySQL 同库回滚，未连接供应商或商城。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压、外部副作用、CDC 初始全量与轮转及源切换 | MySQL + JetStream 已验重发；真实 MySQL 行日志及 SQLite 下游已验断点和回滚；另验真实 MySQL → Canal Server → RocketMQ → SQLite 的提交多行和回滚过滤，消费重投另测；同一源同文件另验已保存位点补读，以及文件落后时源端重发、消费去重；未验位点文件损坏或丢失、Canal 内部发布确认丢失、GTID 或 ONS。 |

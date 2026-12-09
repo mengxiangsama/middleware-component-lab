@@ -33,7 +33,7 @@ sh labs/mysql-skip-locked/verify.sh
 
 ## 实测记录
 
-2026-11-24 在 macOS 26.5 ARM64、Docker Engine 27.3.1、MySQL 8.4.13、Connector/J 9.7.0 和 OpenJDK 17.0.16 下运行，1 项集成测试通过。不同连接的领取事务按确定顺序交错，覆盖活动行锁与回滚释放。提交后 Worker 崩溃、吞吐和数据库复制不在这组断言内。
+2026-11-24 在 macOS 26.5 ARM64、Docker Engine 27.3.1、MySQL 8.4.13、Connector/J 9.7.0 和 OpenJDK 17.0.16 下运行，1 项集成测试通过。不同连接的领取事务按确定顺序交错，覆盖活动行锁与回滚释放。提交后 Worker 崩溃、吞吐和数据库复制不在这组断言内。若需补领并拒绝过期回执，见独立的 [MySQL 8.0 租约实验](../mysql-shipment-lease-claim/README.md)，不是本领取实验的额外断言。
 
 ## 官方资料
 

@@ -230,7 +230,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKED` 让多个事务领取各自可见的可用行，在同一事务更新状态。调用方需要用合适的索引限制扫描范围，并处理事务失败后的重试与领取后的业务恢复。[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)
 
-运行 [MySQL + JDBC 发货任务领取实验](../../labs/mysql-skip-locked/README.md)，核对 A 持锁、B 领取另一行，以及 A 回滚后 C 接手。需要复制数据时另见 [MySQL Replication](data-pipelines.md#mysql-replication)。
+运行 [MySQL + JDBC 发货任务领取实验](../../labs/mysql-skip-locked/README.md)，核对 A 持锁、B 领取另一行，以及 A 回滚后 C 接手。提交后 Worker 超时，另见 [MySQL 租约与锁后重验](../../labs/mysql-shipment-lease-claim/README.md)及[方案比较](../scenarios/shipment-task-lease-recovery.md)。需要复制数据时另见 [MySQL Replication](data-pipelines.md#mysql-replication)。
 
 门店按日期查发货流水时，对照访问节点的实际行数，判断复合索引是否缩小了扫描范围。运行 [MySQL 发货流水索引实验](../../labs/mysql-shipment-index/README.md)，用同一条查询核对两份执行计划和返回记录。[MySQL EXPLAIN ANALYZE](https://dev.mysql.com/doc/refman/8.4/en/explain.html#explain-analyze)
 

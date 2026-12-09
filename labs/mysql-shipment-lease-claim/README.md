@@ -1,0 +1,33 @@
+# MySQL 发货任务租约：过期可重领，旧 Worker 的回执不能覆盖
+
+**解决什么业务问题？** A 领取发货任务后卡住，B 需要接手。A 可能在到期前就发出回执，但 SQL 一直在等锁，到真正写入时已过期。只看任务 ID，甚至直接在一条会等锁的 SQL 里比较租期，都可能让过期 Worker 写入。
+
+**建议怎么使用？** 用 MySQL 8.0 InnoDB 保存任务和本地业务回执。短事务领取时跳过已锁行、写租期与递增领取代数；先提交再做耗时工作。回写先拿到任务行锁，再发一条新的 SQL 以数据库时间重验租期、Worker 和代数，状态与回执同事务提交。该机制不阻止过期 Worker 在外部调用承运商。
+
+## 最小接入
+
+1. 用[表结构](schema.sql)建立任务和本地回执：`next_claim_at` 对 READY 是可领取时间、对 RUNNING 是租约截止、对 DONE 为 NULL。任务以 `(next_claim_at,id)` 定位候选，回执以任务 ID 约束只留一条。用数据库 UTC 时间和 `DATETIME(6)`；本例 Worker 使用 `READ COMMITTED`。
+2. **领取入口**开启短事务。按到期时间和 ID 查第一条 `FOR UPDATE SKIP LOCKED`，在同一连接更新当前 Worker、下次可领时间与 `epoch = epoch+1`；提交后才把 `id+worker+epoch` 交给执行者。空结果可能只是当时被锁；短暂退避后再扫，不把它当成任务永久丢失。
+3. **结果入口**在短事务中先按 ID `SELECT ... FOR UPDATE`。锁到后由应用在同一连接发送**第二条独立语句**，按 ID、Worker、代数、RUNNING 和 `next_claim_at > UTC_TIMESTAMP(6)` 条件更新；更新 1 行才插入本地回执。MySQL 的 `UTC_TIMESTAMP()` 是语句开始时间，直接在等待行锁的 UPDATE 中用它，对比的可能是等待之前的时间。不要把逻辑包进单个 CALL 后假定每段 `NOW()` 都重新计时；本例用同一事务里的客户端两个语句。
+4. 已提交后的同票据、同内容重试查回存储结果，不再写；同票据异内容冲突；过期/旧票据不写回执。租期是允许进入本地完成写入的时间窗，并非外部任务完成的证明。生产接入还要确认 Worker 身份、不复用已完成 ID、为高频失败设重试次数和告警，并保持领取与回执都不在持锁时调用外部接口。
+
+领取和回执 SQL 及调用在 [verify.py](verify.py) 的 `claim()` 和 `finish()`，Java 项目可在两个独立事务入口用现有 JDBC/MyBatis 执行相应语句。没有对接真实承运方；外部结果不明应走[原引用查单](../../docs/scenarios/carrier-create-unknown.md)，不能只凭租期换单号。
+
+## 运行与业务验收
+
+Linux x86_64、非 root、Python 3/pip、curl、dpkg-deb。脚本下载固定 MySQL 和 PyMySQL，创建独立 TCP/TLS 回环实例，无需 Docker、Redis 或线上账号。
+
+```sh
+sh labs/mysql-shipment-lease-claim/verify.sh
+```
+
+| 实验 | 核对结果 |
+| --- | --- |
+| 101 的领取未提交，另一个 Worker 继续找任务 | 跳过 101 并完成 102，101 回滚后可领 |
+| 旧回执等待行锁，开始等待时仍有效，放锁时已过期 | 通过 MySQL 观察到真实行锁等待；安全路径拒绝 101 的旧回执 |
+| 101 到期，由 B 接手 | 代数由 1 到 2；旧 A 无法写入；B 的首次注入失败整笔回滚，随后只落一条 B 的回执；同内容重试返回旧结果，异内容冲突 |
+| 对照 201：去掉前置锁定读，直接在 UPDATE 中比较时间 | SQL 在租约有效时发出、到期后才执行更新，仍命中 1 行；对照事务回滚 |
+
+2026-12-09，托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。用真实数据库时钟和多个连接；假回执不代表真实发货。未验 Java/Spring 事务、故障切换、限流与续租、实际调度吞吐、承运商或 Redis ACK。
+
+官方资料：[MySQL 锁定读与 SKIP LOCKED 示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [UTC_TIMESTAMP 求值时机](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [MySQL Server 8.0.46](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
