@@ -313,5 +313,20 @@
     "evidence": [
       "labs/mysql-checkout-reservation/README.md"
     ]
+  },
+  {
+    "question": "商品下架后旧库存消息才到，Redis 展示又变可售，缓存删除后怎样防止迟到回填？",
+    "index_cues": [
+      "旧库存消息",
+      "库存展示防乱序",
+      "迟到回填"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/README.md",
+      "labs/mysql-redis-stock-view/stock_view.lua"
+    ]
   }
 ]

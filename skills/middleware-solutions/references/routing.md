@@ -5,6 +5,7 @@
 | Redis 挂了要不要重新登录、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) | 区分存储不可用和会话不存在；不要按 Redis 名称误入 Streams 发货租约，也不把正常共享会话或 JWT 签名实验当故障联调。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |
+| 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |

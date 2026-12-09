@@ -222,6 +222,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [限品优惠券门槛](../scenarios/coupon-scoped-threshold.md)：先按券范围匹配购物车行，再累计合资格金额。叠加全单活动时，另用[最终应付比较示例](../../labs/mysql-coupon-scope/README.md#order-promotion)核对券前、券后门槛与不选券。提交阶段见[活动版本与核销事务](../../labs/mysql-coupon-scope/README.md#promotion-checkout)。[运行 MySQL 8.0 示例](../../labs/mysql-coupon-scope/README.md)，核对满百混合商品、同价多行和改价；[同库核销](../../labs/mysql-coupon-scope/README.md#确认下单与核销)另测同券竞争和订单回滚。
 
+[商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：在 MySQL 同事务产生带版本的完整快照与待发记录，Redis 检查版本，冷键从主库回填。
+
 [仓区配额整版发布](../scenarios/warehouse-quota-reload.md)：用单事务写入完整版本，再原子切换活动指针；请求固定读相同版本。[MySQL 实测](../../labs/mysql-warehouse-quota-revision/README.md)对照跨发版混读和失败回滚。
 
 [MySQL / InnoDB 佣金结算](../scenarios/commission-settlement-replay.md)：锁住账户行再判重，保留两条合法流水，并核对异常回滚。另见 [Connector/J 行数与 1205](../../labs/mysql-commission-settlement/README.md#jdbc-replay)和[实发列表游标与首页摘要](../../labs/mysql-commission-settlement/README.md#grant-page)。
