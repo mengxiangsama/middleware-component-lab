@@ -3741,3 +3741,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB REPEATABLE READ。运行 `sh labs/mysql-checkout-reservation/verify.sh --commit-gap` 两次（同轮临时下载和独立冷跑各一次）。不解密 TLS 的回环转发器仅在 JDBC 提交阶段切断选定方向：截断请求时独立连接查无订单与预留、库存 5/7；截断回包时独立连接确认已有原单、两条预留、库存 3/6。两种实际 JDBC 异常均为 08S01，均未走 1205/1213 原地重试。用新连接沿用同一买家、原键及原内容，分别建单或返回原单，最终各一单、两条预留、可用量 3/6。重放仍是同一单号，改数量拒绝。未验证真实商城、支付、连接池、主从切换或线上代理。仓库示例的读空只代表当次查询不可见，不授权换键补单。
 
 无参数、`--lock-retry`、`--lifecycle`、`--late-payment` 回归通过。按 Skill 用“提交断线、08S01、按原键查订单”找到现有结算场景和本实验，区分锁错误与提交未知。目录 12 场景 / 39 标注问法、Skill 格式、Shell 语法和 Git 差异通过，未运行认证客户端。六个 MySQL 夹具退出；下载、生成 JAR、独立数据库、TLS 与临时文件已精准清理，未用 Docker 或共享缓存。远端确认后清独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/306a4d572ddd4e4ed44cf49460f95f7840473f82)。
+
+## 2026-12-09 17:00 · 商品下架后，迟到库存不能让展示恢复可售
+
+从 `ffd11f2` 同步并检查首页、场景索引、待办、Skill、Redis/MySQL 分册和近期提交。原下单方案负责防超卖；已有 Memcached CAS 只检查覆盖当前缓存项，不代表真实 MySQL 乱序事件。新增[库存展示防乱序](scenarios/stock-display-out-of-order.md)，同库写版本和待发快照，真实 Redis 用 Lua 拦截旧消息和旧回填。参考 [Redis 原子脚本](https://redis.io/docs/latest/develop/programmability/eval-intro/)、[7.4.12 上游测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/scripting.tcl)与 [MySQL InnoDB 锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking.html)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / redis-py 5.2.1，真实 MySQL 8.0.46 InnoDB 回环 TLS + Redis 7.4.12 回环 TCP。最终 `sh labs/mysql-redis-stock-view/verify.sh` 以冷下载构建及同轮临时发行包各跑一次。完整快照的相邻 BIGINT 版本 9007199254740992/3 可精确区分；晚到库存 5 不复活下架商品，重投忽略、同版异状态拒绝。DEL 后旧事件不建键；主库回填仍下架。读到旧快照但落缓存前已见上架 2 的事件，脚本提高版本下限，拒绝旧快照，查询重读后才显示 2。旧加载标识不能覆盖重建后的下架结果。测试从真实 MySQL 待发记录取值并手工安排重放顺序；未提交/回滚的记录对独立连接不可见。未连 Broker 或商城，DEL 非真实淘汰；未验复制、漏发补偿和消息延迟上界。
+
+从商品下架/旧库存/迟到回填命中新场景、SQL 与 Lua，再核对最后一件库存仍路由到结算、退出异常仍路由到会话。目录校验 13 场景 / 40 标注问法，格式、Shell 和 Git 差异检查通过；无真实客户端生成回答。各次 Redis 和 MySQL 均退出；独立下载、二进制编译产物、TLS、数据库和临时目录已清，无 Docker 或共享缓存动作。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67a16e7c24c85508815195fc46054905299baf25)。
