@@ -527,7 +527,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 整单优惠怎样分摊到商品行并补齐一分钱尾差 | [Go shopspring/decimal](labs/go-decimal-invoice-discount/README.md)，运行 `go -C labs/go-decimal-invoice-discount test -count=1 -v`，检查分币合计及输入顺序变化后的结果。 |
 | 付款回调只改了小数位写法，怎样判断是重投不是改金额 | [JDK BigDecimal 定点校验](labs/jdk-decimal-callback-replay/README.md)，对照重投、冲突及超过分币精度。 |
 | 同一商品行分多次退怎样确保总额不差一分钱 | [JDK BigInteger](labs/jdk-biginteger-partial-refund/README.md)，实测按累计数量退款和超量拒绝。 |
-| 一笔退款还未确定时怎样给下一笔算金额 | [JDBC + H2 退款未决闸门](labs/h2-refund-pending-line/README.md)，对照两连接申请、延迟成功、失败与重复确认。 |
+| 一笔退款还未确定时怎样给下一笔算金额 | [JDBC + H2 退款未决闸门](labs/h2-refund-pending-line/README.md)，对照两连接申请、延迟成功、失败与重复确认；`--restart` 验证正常 JVM 重开后的未决台账。 |
 | 发货 CSV 有 BOM、换列顺序或多行备注时怎样正确导入 | [Apache Commons CSV + Commons IO](labs/commons-csv-shipment-import/README.md)，运行 `./mvnw -B -ntp -f labs/commons-csv-shipment-import/pom.xml clean test`，核对表头、记录边界和金额。 |
 | 供应商只提供 HTML 商品目录时怎样导入 | [jsoup + Java](labs/jsoup-supplier-catalog/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/jsoup-supplier-catalog/pom.xml clean test`，核对 SKU、价格及允许保留的说明格式。 |
 | 怎样分批导入承运商 XML 清单并拦住截断文件 | [Woodstox + StAX](labs/woodstox-shipment-manifest/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/woodstox-shipment-manifest/pom.xml clean test`，核对批次、包裹数和导入标记。 |

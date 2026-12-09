@@ -7,6 +7,7 @@ class Verify {
     record Line(int totalUnits,int paidCents,int refundedUnits,int refundedCents,String pending) {}
     record Attempt(int units,int cents,String status) {}
     static String url;
+    static volatile Process activeChild;
     static Connection connect() throws SQLException { return DriverManager.getConnection(url,"sa",""); }
     static void equal(Object got,Object expected) {
         if(!java.util.Objects.equals(got,expected)) throw new AssertionError("expected "+expected+", got "+got);
@@ -89,10 +90,10 @@ class Verify {
         try { equal(latch.await(8,TimeUnit.SECONDS),true); }
         catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
     }
-    public static void main(String[] args) throws Exception {
+    static void baseline(Path schema) throws Exception {
         url="jdbc:h2:mem:refund_lab;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=8000";
         try(var init=connect();var stmt=init.createStatement()) {
-            for(String sql:Files.readString(Path.of(args[0])).split(";"))
+            for(String sql:Files.readString(schema).split(";"))
                 if(!sql.isBlank()) stmt.execute(sql);
         }
         try(var a=connect();var b=connect();var observer=connect();var pool=Executors.newFixedThreadPool(2)) {
@@ -146,5 +147,129 @@ class Verify {
             System.out.println("pending A=333 blocked B; A failed -> B=666 and C=334; duplicate success unchanged");
             System.out.println("late A success -> B=667; both paths finish at 1000 cents");
         }
+    }
+
+    static void assertFinal(Connection c) throws SQLException {
+        equal(line(c,"failure",false),new Line(3,1000,3,1000,null));
+        equal(attempt(c,"failure","A"),new Attempt(1,333,"FAILED"));
+        equal(attempt(c,"failure","B"),new Attempt(2,666,"SUCCESS"));
+        equal(attempt(c,"failure","C"),new Attempt(1,334,"SUCCESS"));
+        try(var q=c.prepareStatement("SELECT COUNT(*), SUM(CASE WHEN status='PENDING' THEN cents ELSE 0 END), SUM(CASE WHEN status='SUCCESS' THEN units ELSE 0 END), SUM(CASE WHEN status='SUCCESS' THEN cents ELSE 0 END) FROM refund_attempt WHERE line_id='failure'");var r=q.executeQuery()) {
+            equal(r.next(),true);
+            equal(r.getInt(1),3);
+            equal(r.getInt(2),0);
+            equal(r.getInt(3),3);
+            equal(r.getInt(4),1000);
+        }
+    }
+
+    static void stage(String phase,Path schema,Path file) throws Exception {
+        url="jdbc:h2:file:"+file.toAbsolutePath()+";DB_CLOSE_ON_EXIT=FALSE;LOCK_TIMEOUT=8000";
+        if(!phase.equals("reserve")) url+=";IFEXISTS=TRUE";
+        // Only the first child initializes schema. Recovery children only reopen existing tables.
+        if(phase.equals("reserve")) {
+            try(var c=connect();var statement=c.createStatement()) {
+                for(String sql:Files.readString(schema).split(";"))
+                    if(!sql.isBlank()) statement.execute(sql);
+            }
+        }
+        try(var c=connect()) {
+            System.out.println("child PID="+ProcessHandle.current().pid()+" phase="+phase+
+                " H2="+c.getMetaData().getDatabaseProductVersion());
+            switch(phase) {
+                case "reserve" -> {
+                    equal(reserve(c,"failure","A",1),new Attempt(1,333,"PENDING"));
+                    equal(line(c,"failure",false),new Line(3,1000,0,0,"A"));
+                    System.out.println("committed A: units=1 cents=333 PENDING; line pending=A confirmed=0/0");
+                }
+                case "pending" -> {
+                    equal(line(c,"failure",false),new Line(3,1000,0,0,"A"));
+                    equal(attempt(c,"failure","A"),new Attempt(1,333,"PENDING"));
+                    equal(reserve(c,"failure","A",1),new Attempt(1,333,"PENDING"));
+                    try { reserve(c,"failure","A",2); throw new AssertionError("changed units accepted"); }
+                    catch(IllegalArgumentException expected) { equal(expected.getMessage(),"same request ID, different units"); }
+                    try { reserve(c,"failure","B",2); throw new AssertionError("pending slot was lost"); }
+                    catch(IllegalStateException expected) { equal(expected.getMessage(),"another refund is unresolved"); }
+                    equal(attempt(c,"failure","B"),null);
+                    equal(settle(c,"failure","A",Result.UNKNOWN),false);
+                    equal(line(c,"failure",false),new Line(3,1000,0,0,"A"));
+                    System.out.println("reopened pending=A/333; same ID replay=333; changed units rejected; B absent; UNKNOWN retains slot");
+                }
+                case "settle" -> {
+                    equal(line(c,"failure",false),new Line(3,1000,0,0,"A"));
+                    equal(attempt(c,"failure","A"),new Attempt(1,333,"PENDING"));
+                    equal(settle(c,"failure","A",Result.FAILED),true);
+                    equal(reserve(c,"failure","B",2),new Attempt(2,666,"PENDING"));
+                    equal(settle(c,"failure","B",Result.SUCCESS),true);
+                    equal(settle(c,"failure","B",Result.SUCCESS),false);
+                    equal(reserve(c,"failure","C",1),new Attempt(1,334,"PENDING"));
+                    equal(settle(c,"failure","C",Result.SUCCESS),true);
+                    equal(settle(c,"failure","C",Result.SUCCESS),false);
+                    assertFinal(c);
+                    System.out.println("synthetic A FAILED releases slot; B SUCCESS=666; C SUCCESS=334; repeated success unchanged");
+                }
+                case "audit" -> {
+                    assertFinal(c);
+                    System.out.println("independent reopened audit: A FAILED/333, B SUCCESS/666, C SUCCESS/334; pending=0 cents; confirmed=3 units/1000 cents");
+                }
+                default -> throw new IllegalArgumentException("unknown child phase");
+            }
+        }
+        System.out.println("phase="+phase+" JDBC connections closed normally");
+    }
+
+    static void stopChild(Process child) {
+        if(child==null || !child.isAlive()) return;
+        boolean interrupted=false;
+        child.destroy();
+        for(int pass=0;pass<2 && child.isAlive();pass++) {
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            while(child.isAlive() && System.nanoTime()<deadline) {
+                try { child.waitFor(100,TimeUnit.MILLISECONDS); }
+                catch(InterruptedException ignored) { interrupted=true; }
+            }
+            if(child.isAlive()) child.destroyForcibly();
+        }
+        if(interrupted) Thread.currentThread().interrupt();
+        equal(child.isAlive(),false);
+    }
+
+    static void restart(Path schema,Path file) throws Exception {
+        var pids=new java.util.HashSet<Long>();
+        Runtime.getRuntime().addShutdownHook(new Thread(()->stopChild(activeChild),"refund-child-cleanup"));
+        System.out.println("parent PID="+ProcessHandle.current().pid()+" Java="+System.getProperty("java.version")+
+            "; sequential child JVMs share one isolated H2 file");
+        for(String phase:new String[]{"reserve","pending","settle","audit"}) {
+            var java=Path.of(System.getProperty("java.home"),"bin","java").toString();
+            var child=new ProcessBuilder(java,"--class-path",System.getProperty("java.class.path"),"Verify",
+                "--stage",phase,schema.toString(),file.toString()).inheritIO().start();
+            activeChild=child;
+            try {
+                equal(pids.add(child.pid()),true);
+                equal(child.pid()==ProcessHandle.current().pid(),false);
+                if(!child.waitFor(30,TimeUnit.SECONDS)) throw new IllegalStateException("child stage timed out: "+phase);
+                equal(child.exitValue(),0);
+                System.out.println("child phase="+phase+" PID="+child.pid()+" exited=0; no child retained");
+            } finally {
+                stopChild(child);
+                activeChild=null;
+            }
+        }
+        equal(pids.size(),4);
+        System.out.println("restart PASS: four distinct child JVMs exited normally; final ledger=3 units/1000 cents");
+    }
+
+    public static void main(String[] args) throws Exception {
+        if(args.length==4 && args[0].equals("--stage")) {
+            stage(args[1],Path.of(args[2]),Path.of(args[3]));
+            return;
+        }
+        if(args.length==3 && args[0].equals("--restart")) {
+            baseline(Path.of(args[1]));
+            restart(Path.of(args[1]),Path.of(args[2]));
+            return;
+        }
+        if(args.length!=1) throw new IllegalArgumentException("expected schema path or --restart schema file");
+        baseline(Path.of(args[0]));
     }
 }

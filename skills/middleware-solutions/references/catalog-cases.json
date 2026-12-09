@@ -248,5 +248,35 @@
     "index_cues": ["未发放摘要不计总数", "佣金发放分页", "结算同日游标"],
     "scenarios": ["commission-settlement-replay"],
     "evidence": ["labs/mysql-commission-settlement/README.md"]
+  },
+  {
+    "question": "我们用单机Java/H2，退款A结果未知时进程重启，新进程还能按原333分挡住B吗？",
+    "index_cues": [
+      "退款未决重启恢复",
+      "H2文件库退款"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java"
+    ]
+  },
+  {
+    "question": "库里有没有H2退款在SIGKILL或掉电后的恢复已实测方案？",
+    "index_cues": [
+      "H2强杀退款已实测"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "H2文件库退款"
+      ],
+      "scenarios": [
+        "partial-refund-budget"
+      ]
+    }
   }
 ]

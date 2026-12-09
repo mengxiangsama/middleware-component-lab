@@ -8,8 +8,22 @@
 | --- | --- | --- |
 | MySQL InnoDB 锁原付款 + 退款申请台账 | 多条商品行共享一笔付款，需要统一上限；同一付款的额度操作串行，不同付款不必共锁。依赖所有写路径遵守同一把原付款锁。 | [可运行示例与证据](../../labs/mysql-partial-refund-budget/README.md) |
 | MySQL 商品行实付快照 + 原付款预算 | 限品券叠整单活动后，按结算行实付分次按件退；先防同一行未决和超件数，再防原付款超额。 | [商品部分退款联调](../../labs/mysql-partial-refund-budget/README.md#line-allocation)：三行实付守恒、退款分次尾差、真实行锁与非渠道状态验证。 |
-| 订单行未决槽 + 累计分摊 | 同一行按数量退款，下一笔金额依赖上一笔实际成功数量，不能用付款总额度代替这条规则。 | [H2 未决门禁](../../labs/h2-refund-pending-line/README.md) · [JDK 整数尾差](../../labs/jdk-biginteger-partial-refund/README.md)。这两个独立版本各自实测；如已有 MySQL，优先看同库联调行。 |
+| 订单行未决槽 + 累计分摊 | 同一行按数量退款，下一笔金额依赖上一笔实际成功数量，不能用付款总额度代替这条规则。 | [H2 未决门禁及正常进程重开](../../labs/h2-refund-pending-line/README.md) · [JDK 整数尾差](../../labs/jdk-biginteger-partial-refund/README.md)。这两个独立版本各自实测；如已有 MySQL，优先看同库联调行。 |
 
 接入路径：售后服务用已授权的购买记录确定行金额和内部稳定申请 ID → MySQL 校验原付款并预占 → 渠道适配器在事务外使用原渠道退款 ID 请求或查询 → 适配器验真、核对交易号、退款号、币种、金额及真实终态 → 事务更新台账。超时或查询成功但业务结果仍未知，不释放、不换号重发；不同证据或两个互斥终态冲突，保留状态交由对账。
 
 2026-12-08 使用真实 MySQL 8.0.46/InnoDB 对并发、超限一分、原号重放、结果未知、回滚和终态冲突实测。退款结果为合成证据，未联系支付服务，也没验证到账、签名、网关错误码或跨库流程。与[支付回调重复](payment-notify-idempotency.md)和[未付关单](order-unpaid-timeout.md)是不同业务门槛。
+
+## 单机 H2 退款台账，正常重启后怎样接着处理？
+
+已有 Java/H2 单机工具可用 [文件库恢复例程](../../labs/h2-refund-pending-line/README.md)保留订单行未决槽、原申请 ID 与冻结金额。持久化位置和事务逻辑见 [`Verify.java`](../../labs/h2-refund-pending-line/Verify.java)，运行：
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --restart
+```
+
+需要 JDK 21+（包含 javac）、curl 和 Maven Central 网络。脚本在独立临时目录下载 H2 2.3.232，编译到临时 classes，并由不同子 JVM 依次打开同一绝对路径文件库。只有首阶段初始化表，恢复阶段使用 `IFEXISTS=TRUE` 且不重建表；上一子 JVM 关闭连接、退出后才开始下一阶段，不是单 JVM 里换一个 Connection。
+
+2026-12-09 在 macOS 26.5 ARM64、OpenJDK 25、H2 JDBC 元数据 2.3.232 上实测：A 提交 1 件/333 分后退出；新 JVM 读到 A 仍为 PENDING、pending_id=A，同 ID 回放保留 333 分，改件数拒绝，B 没有新申请，UNKNOWN 结果不释放槽。再重开，仅合成的明确 FAILED 才释放 A；随后 B 两件 666 分、C 一件 334 分确认成功。最后独立 JVM 重开核对 A FAILED/333、B SUCCESS/666、C SUCCESS/334，成功 3 件/1000 分，未决金额为 0；重复成功不再累计。[关键输出与验证限制](../../labs/h2-refund-pending-line/README.md)
+
+H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；文件库本轮验证正常连接关闭/进程退出后的重开，未验证 SIGKILL、掉电、损坏恢复、多 JVM 同时打开文件、集群或自动发送/查单任务。渠道结果仍为合成证据，不代表真实退款已到账。现有系统用 MySQL 时继续优先采用上表的同库预算方案，不因这个实验迁移到 H2；多个商品行共用付款仍需付款级总额度门禁。[H2 数据库模式与关闭](https://h2database.github.io/html/features.html#closing_a_database)
