@@ -357,5 +357,20 @@
     "evidence": [
       "labs/mysql-payment-notify-idempotency/README.md"
     ]
+  },
+  {
+    "question": "首页看板只统计未登录访问次数，选多天时为什么跨天登录人数不能把每日去重人数直接相加？",
+    "index_cues": [
+      "未登录访问次数",
+      "跨天登录人数",
+      "日 UV 不相加"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/mysql-visit-pv-uv/README.md",
+      "labs/mysql-visit-pv-uv/report.sql"
+    ]
   }
 ]

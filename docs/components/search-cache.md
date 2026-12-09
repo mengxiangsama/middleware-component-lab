@@ -489,6 +489,8 @@ docker stop "$redis_cart_lab"
 
 ### HyperLogLog 独立访客估算
 
+若看板要显示未登录次数和精确的区间登录人数，见 [MySQL 首页访问统计](../scenarios/visit-pv-uv.md)；本节 HLL 只给稳定 ID 的人数近似值。
+
 **适用场景**　活动看板需要统计每日和跨日独立访客，允许结果有统计误差。每天使用一个键，用同一种稳定的访客 ID 上报，跨日汇总时取并集。Redis HyperLogLog 每个键的结构最多约 12 KB，标准误差为 0.81%，实际误差会波动。需要保留成员名单或得到精确人数时，使用 Set 或从原始事件去重。
 
 **接入步骤**　需要 Docker 和 Bash 或 Zsh。启动独立的 `redis:7.4.2` 容器，无需映射端口。确认服务端和 `redis-cli` 均为 7.4.2，等 `PING` 返回 `PONG` 后继续。
