@@ -3781,3 +3781,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16、chDB 4.5.1 / ClickHouse 26.11.1.1 嵌入式 MergeTree。`sh labs/clickhouse-visit-pv-uv/verify.sh` 先用同轮下载验证，再冷下载复测。真实 SQL 按北京半开区间处理微秒边界、页面筛选、缩窄日期和无访问。合成首页日志直接数 10 行；规范化并折叠重投后 8 次（登录 5、匿名 3）。同一会员同一微秒的两个真实事件保留。日人数 2+2，区间重新去重是 3，不是 4；把匿名变成普通 ID 则错误得到 4。只折叠规范化后同内容；同事件 ID 冲突需入口门禁。未验独立 Server、旧版 22.8 或 Quick BI、真实采集、分布式和性能。
 
 按“ClickHouse 埋点精确人数、未登录访问次数、日 UV 不相加”路由到对应 SQL，并与 MySQL 和 Redis HLL 区分。14 场景 / 44 标注问法、Skill 格式、Shell 语法、Git 差异检查通过；无客户端生成验证。两次独立会话正常关闭，数据库、wheel 解包及临时运行目录已清，无 Docker 或 JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7ee5a7058676303b6849adfc5f84094de4583e42)。
+
+## 2026-12-09 22:00 · ClickHouse 22.8 访问日报与区间行兼容
+
+从 `7652de2` 同步首页、场景、Skill、组件分册、待办与近期提交。21:00 仅验证嵌入式 26.11；历史技术栈的 22.8.5.29 是有明确验收条件的兼容性缺口。使用 [22.8.5.29 官方发行](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)，对照 [ClickHouse GROUP BY](https://clickhouse.com/docs/sql-reference/statements/select/group-by) 与 [HTTP 参数](https://clickhouse.com/docs/interfaces/http)，仍复用[同一访问场景](scenarios/visit-pv-uv.md)进出数据和运行验证。
+
+托管 Debian 13 x86_64 / CPython 3.12.16。用 SHA-512 校验官方 tgz，`sh labs/clickhouse-visit-pv-uv/verify-server.sh` 冷下载及本轮包复用均通过。真实 22.8.5.29 Server 仅回环 HTTP，验证页面和日期参数。负对照中旧 SQL 能运行，却把整段 8 次标成 1970-01-01 的日行，把两个日行错标为区间。修复后以 `group_by_use_nulls=1` 产生的空日期判断汇总行，日期源非空。日行 5/3 次、登录人数各 2；区间 8 次、未登录 3、登录人数 3；另验重投、空页、页面过滤、日期与微秒边界。chDB 4.5.1 / 引擎 26.11.1.1 冷下载运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 同结果。旧版仅隔离复现，不是部署建议；无真实 Quick BI、生产表映射、真实采集、集群或性能证据。
+
+按 Skill 从“22.8 日期汇总行错位”回到原场景、SQL、Server 验证，再核对原 MySQL 与 Redis HLL 仍独立。14 场景 / 45 标注问法、Skill 格式、Shell 与 Git 检查通过，未实际调用客户端。Server 退出，临时发行包、解压二进制、数据库、日志和 Python wheel 已清；无 Docker/JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6b70240f244ae3c91fca8952609dd8e1bc10ad65)。
