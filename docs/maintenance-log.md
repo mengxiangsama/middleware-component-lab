@@ -3821,3 +3821,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`，同轮包和冷下载均通过。初看 A/B，C 从 ¥9 涨到 ¥11、E 首付 ¥1；实时旧游标下一页 D/E 漏 C，固定版返回 C/D；旧版 E 仍属未付，刷新得到 A/C/B/D/E。同额 ID、版本头与行的事务可见性、回滚、跨用户/月/筛选/版本拒绝及北京时间跨月均通过。商城 699 分＋抽盒 501 分，合计 1200，而已存佣金 6+5=11 分，不按月合计重算 12 分。合成已支付事件；无真实账本、用户接口/鉴权、退款、并行发布或快照过期清理。并未修改既有页码 API。
 
 Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”命中邀请记录，与发放流水分开；16 场景 / 49 标注问法、Skill 格式、Shell 和 Git 检查通过，无实际客户端调用。MySQL 实例、解包、驱动、库文件和 TLS 均已清，无 Docker/JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f64f12370059e74f060350a17c2344840a826a45)。
+
+## 2026-12-10 03:00 · 同源 binlog 轮转与旧文件缺失
+
+从 `74fba2e` 同步首页、Skill、场景/待办、CDC 分册和近期提交。现有发货 CDC 同一文件已验提交中断与目标回滚，Canal 恢复又有独立同文件证据；跨日志仍缺真实验证。复用 [MySQL → SQLite](../labs/mysql-binlog-shipment-outbox/README.md#rotation)，按源的保留文件序列核对文件，再看文件内偏移。参考 [MySQL Binary Log](https://dev.mysql.com/doc/refman/8.0/en/binary-log.html)、[FLUSH](https://dev.mysql.com/doc/refman/8.0/en/flush.html)、[PURGE](https://dev.mysql.com/doc/refman/8.0/en/purge-binary-logs.html)和 [8.0.46 mysqlbinlog 上游](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/client/mysqlbinlog.cc)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 ROW/FULL / mysql-replication 1.0.17 TLS / SQLite 3.53.1。`sh labs/mysql-binlog-shipment-outbox/verify.sh` 两次冷验证。已有 17 件，再在旧日志提交 4 件，真实 FLUSH 后新日志提交 6 件。最终一次旧 4470 → 新 711，单纯比偏移会误拒；真实续读到新文件。目标注入失败只保留旧文件和 21 件，重试后 5 行/27 件；反向写入和旧读者不能回退。实验源 PURGE 后旧断点被拒、良好断点还能读，件数不变。未测源或日志重置、运行中清理竞态、Canal/RocketMQ、GTID、HA、线上接入或实际补数。
+
+按 Skill 从“binlog 轮转偏移变小、旧日志清理拒绝跳读”找到本实验，区别 Canal 证据。16 场景 / 50 标注问法、格式、Shell 和 Git 检查通过，无客户端调用。MySQL 和 SQLite、发行包/驱动、TLS 与运行目录已清；无 Docker、JAR 或共享缓存。远端确认后删除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ff1186f6351d70012ab7d33b13367d0780634ead)。
