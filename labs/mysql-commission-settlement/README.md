@@ -46,3 +46,32 @@ sh labs/mysql-commission-settlement/verify.sh --jdbc
 2026-12-08，OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 / InnoDB。两种连接设置、有无服务端预处理的计数对比共四组；安全路径在两种计数设置下通过，1205 真超时、回滚后重试通过。不代表所有驱动版本、连接池设置、死锁重试、真实提现或退款。
 
 [Connector/J 连接属性](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_useAffectedRows) · [MySQL 重复键更新](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)
+
+<a id="grant-page"></a>
+
+## 佣金列表首页加一条「未发放」，怎么翻页才不重、不漏？
+
+**把待结算摘要和实发记录分开查询、分开计数。** 首页查 50 条真实发放，再附一张「未发放」摘要卡；真实总数仍只数实发。能改接口时返回 `grants`、`pendingSummary`、`totalGranted` 和 `nextCursor`；旧接口要在同一个数组里展示时，首页可有 51 项，但摘要要有单独的类型，不能参与排序、计数、游标或计算偏移。仅有正待结算额且结果无实发时，可显示一张摘要卡，真实总数仍是 0。
+
+### 接入和验证方法
+
+1. **MySQL**：读已提交的结算操作 `posting.kind='RELEASE'`，一笔结算算一行，不数账本的两条方向流水，也不数 `EARN`。在 `(promoter, kind, day_on DESC, ref DESC)` 建组合索引。本例的 `day_on` 和仅在查询范围内唯一的 `ref` 在入账后不变；使用自己的表时，替换为稳定的排序时间和唯一键。
+2. **列表接口**：用已授权账户和相同过滤条件查询 `ORDER BY day_on DESC, ref DESC LIMIT 51`，多读的一条仅用于判断是否还有下一页。下一页补 `day_on < :day OR (day_on = :day AND ref < :ref)`；游标来自上页**最后显示的真实记录**，不能用第一张摘要、哨兵行或仅用日期。实际 API 用签名游标或服务端保存状态，绑定账户及原筛选条件；本例仅在进程内验证账户绑定。
+3. **余额和总数**：首页待结算余额读 `account.pending`。如接口要求列表、总数、摘要在同一次请求中一致，用同一个短的 InnoDB REPEATABLE READ 只读快照查三者，返回前结束事务。不同页不持有数据库事务，因此翻页时真实总数可能变化。列表是否还有下一页以游标为准，别按总数推算页码后提前停。总数成本随数据量变化，不需要精确总数的界面可只提供 `nextCursor`。
+4. **方案取舍**：滚动列表且新记录按正常顺序出现在顶部时，游标不会被这些前插行推偏，刷新首页可看到新记录。如果允许补录旧日期、新增落在游标之后，或需要冻结总数/任意跳页，不要宣称游标是跨页快照。需要固定清单时另做服务端快照或以明确的结算水位限定整个读取范围，未在本例验证。
+
+从仓库根目录用原 MySQL 依赖运行 [例程](verify_pagination.py)：
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --page
+```
+
+| 检查点 | 实测结果 |
+| --- | --- |
+| 第一页查完实发列表、还没查总数时，另一连接提交实发 101 并用完待发余额 | 请求内同一快照仍返回 ID 100…51、待发 1 分、真实总数 100。兼容列表是 50 条实发加 1 条摘要。 |
+| 下一页用日期和真实引用继续 | ID 50…1，和第一页组成连续 100 个不重复的旧 ID；该次请求看到真实总数 101。刷新首页才看到新的首条 101，此时不显示摘要。 |
+| 新发放 102 回填到游标之后的旧日期 | 下一页纳入 102，ID 1 由后续游标继续读取；这是实时清单，不是跨页冻结。 |
+| 两种错误对照 | `OFFSET 50` 重复 ID 51，第二页到 2 就停；只用日期的游标跳过与 51 同日的 50。 |
+| 仅待发、无实发；已有恰好 50 条；完全无数据 | 分别为 1 条摘要/真实总数 0、不生成多余游标、空列表/真实总数 0。借用另一账户的游标被拒绝。 |
+
+**2026-12-09**，托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 InnoDB，回环 TCP/TLS。造数和中途入账调用上面的真实单库结算函数；`EXPLAIN` 使用 `grant_page`，没有 `Using filesort`。这是小型夹具的查询计划，不代表生产性能。未测现网 API、长事务、读副本、密码学签名或实际提现。参考 [MySQL LIMIT 稳定排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)、[降序索引](https://dev.mysql.com/doc/refman/8.0/en/descending-indexes.html)和 [InnoDB 一致性读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。

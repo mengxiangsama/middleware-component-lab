@@ -242,5 +242,11 @@
     "index_cues": ["扣库存锁超时", "下单死锁重试", "1205/1213"],
     "scenarios": ["checkout-stock-reservation"],
     "evidence": ["labs/mysql-checkout-reservation/README.md"]
+  },
+  {
+    "question": "佣金首页 50 条发放再加一条未发放，未发放不计总数；刚结算一笔再翻页怎么不重复？",
+    "index_cues": ["未发放摘要不计总数", "佣金发放分页", "结算同日游标"],
+    "scenarios": ["commission-settlement-replay"],
+    "evidence": ["labs/mysql-commission-settlement/README.md"]
   }
 ]

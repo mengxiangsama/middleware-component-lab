@@ -12,6 +12,8 @@
 | Python Decimal 每笔取整 | 已有付款文本和批准的费率，只解决取整口径；不保证余额、并发或重放正确 | [独立算术例程](../../labs/python-decimal-referral-credit/README.md)，不作为退款规则或联调证据 |
 | 跨库账本、已有数据迁移或外部提现 | 不直接复用 PostgreSQL 事务结论，先设计独立核对与恢复 | 未验证 |
 
+[佣金列表翻页](../../labs/mysql-commission-settlement/README.md#grant-page)是读侧规则：真实发放一笔算一条，首页「未发放」摘要不占 50 条名额，也不计总数。按稳定结算日期和引用构造游标，独立验证结算发生在翻页间时不被新首行推偏。
+
 ## 接入与核对
 
 支付事件验签和验金额 → 用稳定付款业务键计提一次 → 结算批次或明细用另一类稳定键 → 锁定余额，原子写「待结算扣减 + 可提现增加」 → 月报按已计提流水汇总。不用通知投递 ID 或后台操作次数当入账主键。相同操作键但金额、费率或业务日期变了，应拒绝覆盖并核查原始凭证。支付层的[回调幂等](payment-notify-idempotency.md)和佣金账本是两个边界，本轮没有把回调、Broker、账本和提现串联。
@@ -20,6 +22,8 @@
 sh labs/mysql-commission-settlement/verify.sh
 # 在 Java 21 用 Connector/J 独立核对驱动行为
 sh labs/mysql-commission-settlement/verify.sh --jdbc
+# 用真实结算数据核对首屏摘要、总数及翻页
+sh labs/mysql-commission-settlement/verify.sh --page
 # PostgreSQL 替代方案独立验证
 sh labs/postgres-commission-settlement/verify.sh
 python3 -B labs/python-decimal-referral-credit/verify.py -v

@@ -2,8 +2,8 @@
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case ${1:-} in
-    ""|--jdbc) test "$#" -le 1 ;;
-    *) echo "usage: sh verify.sh [--jdbc]" >&2; exit 2 ;;
+    ""|--jdbc|--page) test "$#" -le 1 ;;
+    *) echo "usage: sh verify.sh [--jdbc|--page]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
@@ -25,6 +25,8 @@ if test "${1:-}" = --jdbc; then
     fi
     printf '%s  %s\n' d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 "$jar" | sha256sum -c -
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify_jdbc.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$jar"
+elif test "${1:-}" = --page; then
+    PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify_pagination.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 else
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 fi
