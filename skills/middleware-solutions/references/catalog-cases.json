@@ -185,5 +185,30 @@
     "evidence": [
       "labs/redis-session-outage/README.md"
     ]
+  },
+  {
+    "question": "Redis登录写入响应丢失，接口503但Redis里已有会话，能认定登录没有执行吗？",
+    "index_cues": [
+      "登录写入响应丢失"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/README.md"
+    ]
+  },
+  {
+    "question": "退出返回503，令牌却已失效，能用同一个令牌再次退出吗？",
+    "index_cues": [
+      "退出删除响应丢失",
+      "退出503却已失效"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/README.md"
+    ]
   }
 ]

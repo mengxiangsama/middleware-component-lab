@@ -14,6 +14,7 @@ import time
 
 import redis
 import app
+from fault_relay import ReplyDroppingRelay
 
 
 def require(condition, message):
@@ -139,6 +140,7 @@ def run(binary):
                 time.sleep(0.05)
             require(request(http_port, "GET", "/me", expiring)[0] == 401, "expired session accepted")
             print("PASS actual Redis expiry: shortened 1s TTL -> /me=401")
+            verify_lost_replies(redis_port, store, user, password, credentials)
         finally:
             if server:
                 server.shutdown()
@@ -149,6 +151,89 @@ def run(binary):
             store.close()
         require(process is None or process.poll() is not None, "test Redis still running")
     print("CLEANUP: test HTTP thread and Redis processes stopped; both temporary data directories removed")
+
+
+def verify_lost_replies(redis_port, direct, user, password, credentials):
+    with ReplyDroppingRelay(redis_port) as relay:
+        server = app.create_server(relay.port, user, password, ttl=120)
+        thread = threading.Thread(target=server.serve_forever, name="session-fault-http")
+        thread.start()
+        try:
+            port = server.server_port
+            baseline = set(direct.scan_iter("lab:session:*"))
+            before = relay.count("SET")
+            relay.arm("SET")
+            status, body = request(port, "POST", "/login", payload=credentials)
+            require(status == 503 and "token" not in body, "lost SET reply issued a token")
+            require(relay.dropped_reply == b"+OK\r\n", "SET did not really succeed before reply loss")
+            require(relay.count("SET") == before + 1, "SET was automatically retried")
+            orphan = set(direct.scan_iter("lab:session:*")) - baseline
+            require(len(orphan) == 1, "expected exactly one orphan session")
+            key = orphan.pop()
+            require(direct.get(key) == user and 0 < direct.ttl(key) <= 120, "orphan value or TTL differs")
+            require(direct.expire(key, 1), "shorten orphan TTL")
+            deadline = time.monotonic() + 4
+            while direct.exists(key) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            require(not direct.exists(key), "orphan did not actually expire")
+            print("PASS lost SET reply: real +OK dropped; /login=503 without token; SET count=1; one orphan with TTL>0 -> shortened 1s expiry")
+
+            status, body = request(port, "POST", "/login", payload=credentials)
+            require(status == 200, "normal relay login failed")
+            token = body["token"]
+            key = app.session_key(token)
+            require(direct.get(key) == user, "normal login missing from real Redis")
+            require(request(port, "GET", "/me", token)[0] == 200, "relay session not valid")
+            before = relay.count("GET")
+            relay.arm("GET")
+            require(request(port, "GET", "/me", token)[0] == 503, "lost GET reply was accepted")
+            require(relay.dropped_reply.startswith(b"$") and direct.get(key) == user,
+                    "GET reply loss changed Redis state")
+            require(relay.count("GET") == before + 1, "GET was automatically retried")
+            require(request(port, "GET", "/me", token)[0] == 200, "same token did not recover after lost GET reply")
+            print("PASS lost GET reply: /me=503; GET count delta=1; direct session retained; same token retry=200")
+
+            before = relay.count("DEL")
+            relay.arm("DEL")
+            status, body = request(port, "POST", "/logout", token)
+            require(status == 503 and body["error"] == "logout_unconfirmed", "lost DEL reply claimed logout success")
+            require(relay.dropped_reply == b":1\r\n", "DEL did not really remove one session")
+            require(not direct.exists(key), "lost DEL reply left session present")
+            require(relay.count("DEL") == before + 1, "DEL was automatically retried")
+            require(request(port, "GET", "/me", token)[0] == 401, "deleted session was still authorized")
+            require(request(port, "POST", "/logout", token)[0] == 204, "DEL=0 retry failed")
+            require(relay.last_reply("DEL") == b":0\r\n", "explicit retry did not return real DEL=0")
+            require(relay.count("DEL") == before + 2, "explicit DEL retry count differs")
+            require(request(port, "POST", "/logout", token)[0] == 204, "second DEL=0 retry failed")
+            require(relay.last_reply("DEL") == b":0\r\n", "second retry did not return real DEL=0")
+            require(relay.count("DEL") == before + 3, "repeated explicit DEL retry count differs")
+            require(not relay.errors, "relay protocol or socket errors occurred")
+            print("PASS lost DEL reply: real :1 dropped; /logout=503; direct key absent; DEL count=1; /me=401; explicit retries=204/204, DEL count=3")
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+            server.server_close()
+            server.store.close()
+            require(not thread.is_alive(), "fault HTTP thread still running")
+    require(not relay.connections, "relay connections still tracked after cleanup")
+    print("CLEANUP: response-loss HTTP thread, relay acceptor/workers and all relay connections stopped")
+    probe = None
+    try:
+        with ReplyDroppingRelay(redis_port) as interrupted_relay:
+            probe = app.client(interrupted_relay.port)
+            require(probe.ping(), "failure-cleanup relay did not connect to real Redis")
+            with interrupted_relay.lock:
+                require(len(interrupted_relay.connections) == 2, "failure probe has no active connection pair")
+            raise RuntimeError("injected relay context failure")
+    except RuntimeError as error:
+        require(str(error) == "injected relay context failure", "unexpected relay failure")
+        require(not interrupted_relay.connections and not interrupted_relay.acceptor.is_alive()
+                and not any(worker.is_alive() for worker in interrupted_relay.workers),
+                "failure path left relay resources running before probe close")
+    finally:
+        if probe is not None:
+            probe.close()
+    print("PASS relay failure cleanup: injected context exception; acceptor/workers and connections closed")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 | 场景标识 | 业务场景 | 关键词与常见说法 |
 | --- | --- | --- |
-| login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录 |
+| login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效 |
 | checkout-stock-reservation | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 最后一件库存；下单超卖；购物车并发结算；缺货回滚；同一结算请求；MySQL扣库存；下单关单同表；旧结算请求不重开 |
 | coupon-scoped-threshold | [限品优惠券门槛](coupon-scoped-threshold.md) | 限品优惠券；指定商品券；整车满百；凑满减；按商品范围算门槛；SPU 优惠券；两行同价；改价复算；同券并发下单；核销后失败回滚；一张券叠全单满减；小券比大券便宜；不选优惠券更省；满减规则变更；旧报价不核销；手选券不替换 |
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额 |

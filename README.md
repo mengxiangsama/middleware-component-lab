@@ -50,7 +50,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 
 | 业务问题 | 场景入口 |
 | --- | --- |
-| Redis 暂时不可用要重登吗，恢复后原会话还能用吗 | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) |
+| Redis 暂时不可用要重登吗，登录或退出报错能确认没执行吗 | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) |
 | 两人同时抢最后一件，怎样不超卖又不留半单 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |
 | 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) |
 | 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |

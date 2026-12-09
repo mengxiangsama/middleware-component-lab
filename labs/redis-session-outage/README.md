@@ -50,14 +50,31 @@ PASS actual Redis expiry: shortened 1s TTL -> /me=401
 
 401 只表示会话无效；不能仅凭空值区分过期、主动退出、驱逐、数据丢失等具体原因。临时故障恢复也只有在会话数据仍在且未过期时才可继续使用。RDB 重载验证不等于掉电不丢数据。
 
+### 2026-12-09 增量：Redis 已执行，但成功应答丢失
+
+继续使用上面的环境、版本和同一条 `verify.sh` 命令，新增真实 TCP 应答丢失验证，原有停机与恢复路径同时回归。[fault_relay.py](fault_relay.py) 是仅供验证的回环 TCP 中继：将 redis-py 的 RESP2 命令原样转给本轮 Redis，先读到完整真实响应，再对指定的一次命令关闭客户端连接、丢弃响应。它转发 `CLIENT SETINFO` 等握手，并为协议行、bulk、数组、嵌套深度和整帧设置读取上限；不作为生产代理。
+
+```text
+PASS lost SET reply: real +OK dropped; /login=503 without token; SET count=1; one orphan with TTL>0 -> shortened 1s expiry
+PASS lost GET reply: /me=503; GET count delta=1; direct session retained; same token retry=200
+PASS lost DEL reply: real :1 dropped; /logout=503; direct key absent; DEL count=1; /me=401; explicit retries=204/204, DEL count=3
+PASS relay failure cleanup: injected context exception; acceptor/workers and connections closed
+```
+
+- **登录结果未知。** 中继从真实 Redis 收到 `+OK` 后断开；HTTP 返回 503 且没有令牌。独立直连相对基线发现恰好一个新会话，用户值正确、TTL 为正，中继仅转发一次 `SET`。随后将这一隔离会话 TTL 缩短到一秒，真实等待键消失；没有等待默认 120 秒，也没有将未返回的令牌输出给测试调用者。
+- **读取结果未知。** 已有效的会话在 Redis 中仍存在，但一次 `GET` 的成功 bulk 响应被丢弃，HTTP 返回 503。该次 `GET` 计数只增加一；直连仍读到原用户，同一令牌的下一次显式 HTTP 请求重新成功返回 200。
+- **退出结果未知。** 中继收到真实 `DEL :1` 后断开；HTTP 返回 503、`logout_unconfirmed`，独立直连确认会话已经不存在，中继仅转发一次 `DEL`。原令牌查询返回 401，再显式退出两次都返回 204；中继实际收到两次 `DEL :0`，总计三次 `DEL`。这样核对命令实际结果、客户端看到的结果和显式重试次数。
+
+上述计数只覆盖通过此隔离中继发出的应用命令，直连核对不经过它。它证明了本例在这些连接中断窗口没有自动重发失败命令；下一次 HTTP 请求仍可以重新建立 Redis 连接。注入方式为读取完整响应后关闭连接，未注入读取超时或网络黑洞，也没有测试故障转移、掉电及持久化安全。
+
 ## 竞争、失败与未覆盖范围
 
 - 同一令牌固定 TTL；认证读取不续命，重复读取没有写副作用。退出前已完成鉴权的在途请求不会被撤销操作追溯取消。转账等关键业务仍需在业务提交处检查自身授权与约束。
-- `SET` 已执行但响应丢失时，客户端不能确认登录结果，本例返回 503；服务端可能留下无人持有、到期删除的会话。本轮只实测连接拒绝，没有注入该响应丢失窗口。登录重试会创建新会话，不提供单设备或唯一会话约束。
-- `DEL` 可能已执行但响应未知；因此故障时不声称退出成功。恢复后重试同一个 `DEL` 能完成幂等撤销。本轮实测的是停机时未确认、恢复后重试，不是丢失响应注入。
+- `SET` 已执行但响应丢失时，客户端不能确认登录结果，本例返回 503；服务端可能留下无人持有、到期删除的会话。上面的增量验证实际覆盖该窗口。用户再次登录会创建新会话，不提供单设备或唯一会话约束。
+- `DEL` 可能已执行但响应未知；因此故障时不声称退出成功。恢复后重试同一个 `DEL` 能完成幂等撤销。分别实测停机时未执行和已执行但应答丢失两种路径。
 - 客户端若要求立即隐藏个人信息，可以清除本机令牌，但应提示服务端撤销未确认；仅清本机不能证明令牌在其他设备失效。不要在 Redis 故障时启用未经设计的本地鉴权缓存。
 - 没有实测 Sentinel/Cluster、主从切换、复制丢写、磁盘故障、网络黑洞、并发压测、Spring Session 故障映射或 JWT。已有 Spring Session 的正常跨实例共享与退出证据见 [原实验](../spring-session-redis/README.md)，不与本实验合并为 Spring 联调结论。
 
-成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除两份临时数据目录；包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
+成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除两份临时数据目录；中继退出时关闭所有活跃的客户端和上游 socket，并等待接收与转发线程结束。另用真实 Redis PING 建立中继连接，确认两个 socket 仍活跃后注入上下文异常；在客户端主动关闭前核对中继线程和连接均已关闭。包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
 
 官方依据：[Redis 会话存储](https://redis.io/docs/latest/develop/use-cases/session-store/) · [持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · [SET](https://redis.io/docs/latest/commands/set/) · [DEL](https://redis.io/docs/latest/commands/del/) · [redis-py 5.2.1 重试实现](https://github.com/redis/redis-py/blob/v5.2.1/redis/retry.py)

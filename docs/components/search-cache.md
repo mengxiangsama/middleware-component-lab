@@ -58,7 +58,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ## Redis
 
-业务问题入口：[Redis 挂了要重新登录吗](../scenarios/login-session-availability.md)，区分暂时不可用、会话丢失、恢复与退出重试。
+业务问题入口：[Redis 挂了要重新登录吗](../scenarios/login-session-availability.md)，区分暂时不可用、会话丢失、恢复与退出重试，以及命令成功但应答丢失。
 
 仓库的 Maven 依赖和 Compose 未固定 Redis 服务端或客户端版本。本节以 Redis Open Source 7.4.2 和同版本的 `redis-cli` 为例。大部分示例使用 Docker 镜像 `redis:7.4.2`，RDB、AOF、主从复制和键空间通知实验使用源码构建。 [Redis 7.4.2 官方发布记录](https://github.com/redis/redis/releases/tag/7.4.2)
 
