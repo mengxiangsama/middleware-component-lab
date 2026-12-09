@@ -3637,3 +3637,11 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 ROW/FULL / Canal Server 1.1.8 / RocketMQ 5.3.4 Remoting。用单独预取并校验的官方包分别执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing` 和 `--source-routing-broad`。正常发货 S-100=3、库存 I-100=4、默认 A-100=5 各进目标队列。宽规则在前，发货队列只有标记，库存同时有 I-100 和 S-100，默认不变；实际通过 Java Properties 的转义和 JSON 解析。MySQL 独立查询确认过滤表的 X-100=99 已提交、ROLLBACK-100=90 已回滚；两次都核查三个队列从偏移 0 到各自后置标记的精确行集合，前述两行未出现。只测隔离单源单 Broker 增量 INSERT，不测真实业务入账、更新删除、跨 Topic 顺序/原子性、生产 ACL 或云 ONS。
 
 原二进制 `--source`、`--source-restart`、`--source-unflushed` 和默认模式回归均通过，分别核对 SQLite 件数 12、26、33、7。 Skill 10 场景、25 个标注问法、格式、Shell 语法与 staged/unstaged Git 差异检查通过；没有认证客户端调用。本轮所有服务退出，独立运行目录与临时库、发行包和预取的 166 个 JAR 已清；没有 Docker、没有镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7378cc784a8059004f618283e6f026c7bd4e3a82)。
+
+## 2026-12-09 11:00 · 用券后分次退货，按原行实付补齐尾差
+
+接续单券加整单满减的报价/落单，以及单原付款退款预算。新增[按行分摊和部分退款](../labs/mysql-partial-refund-budget/README.md#line-allocation)，链接退款、优惠券场景和 MySQL 组件。只做独立售后夹具，不把该示例当作下单服务联调或线上规则。先将限品券按原适用行、整单满减按券后净额分摊；余数相同按稳定 ID，保存整笔付款与行快照。售后锁原付款、复用金额台账，按行守住件数和未决槽。参考 [MySQL 精确数学](https://dev.mysql.com/doc/refman/8.0/en/precision-math.html) 与 [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+`sh labs/mysql-partial-refund-budget/verify.sh --line-allocation` 使用已验预取包与冷下载各跑一次。托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED / 回环 TCP TLS。实付 8001 分，快照 3601/3601/799 分；付款差一分拒绝，反转结算输入仍给同一行尾差。真实观察到第二连接等待原付款主键，并核对未提交金额及行申请不可见。A 的 1800 分未知仍占用，同一行不放行另一请求；B 两件实际在本地台账确认 2400 分。A 明确拒绝后，重新申请得 1800，最后一件 1801；B 最后一件 1201，C 全退 799，最终各行总金额、数量都对齐，已退 8001。验证重复终态、同 ID 改行/数量、金额预算不足、失败回滚没有孤立金额或行申请；超件数、额外 1 分及夹具未支持的零现金申请不落新账。所有渠道终态为合成证据，不涉及真实退款、修改当前活动规则、跨库、真实退券、运费或税费。
+
+原退款预算不带参数回归仍通过 9999 分上限、未知不释放和明确拒绝后重新申请。Skill 首页/索引/格式通过（10 场景、26 个标注问法），Shell 与 Git 差异检查通过，没有调用认证客户端。本轮 MySQL 都退出，独立下载、解包、数据库已清；无新增 JAR 或镜像、无共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ac91b1e1718d2c5c00d0a08b08f4df1c08b7bbea)。
