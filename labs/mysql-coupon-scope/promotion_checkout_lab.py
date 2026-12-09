@@ -45,8 +45,9 @@ def place(cfg, buyer, cart, selected_coupon, cart_revision, promo_revision, *, b
             entitlement = cur.fetchone()
             if entitlement is None or entitlement[0] is not None:
                 return ("coupon_unavailable",)
-        # The cart and promotion rule are locked; coupon policy/range rows
-        # are immutable in this fixture. Only price the user's chosen option.
+        # The independent-promotion fixture keeps coupon policy/range immutable.
+        # In the bundle fixture every policy/range writer first locks this same
+        # promotion root exclusively. Only price the user's chosen option.
         chosen = next((row for row in price(cur, QUOTE, buyer, cart, basis, threshold, amount)
                        if row[0] == selected_coupon), None)
         if chosen is None:

@@ -486,5 +486,19 @@
     "evidence": [
       "labs/canal-rocketmq-shipment-replay/README.md"
     ]
+  },
+  {
+    "question": "运营券和满减一起改版，为什么同一购物车报出一个没有配置过的价格？怎样安全建单？",
+    "index_cues": [
+      "券和满减一起改版",
+      "旧活动与新券拼价"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/README.md",
+      "labs/mysql-coupon-scope/promotion_bundle_lab.py"
+    ]
   }
 ]
