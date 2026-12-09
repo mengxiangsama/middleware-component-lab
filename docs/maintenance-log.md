@@ -3829,3 +3829,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 托管 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 ROW/FULL / mysql-replication 1.0.17 TLS / SQLite 3.53.1。`sh labs/mysql-binlog-shipment-outbox/verify.sh` 两次冷验证。已有 17 件，再在旧日志提交 4 件，真实 FLUSH 后新日志提交 6 件。最终一次旧 4470 → 新 711，单纯比偏移会误拒；真实续读到新文件。目标注入失败只保留旧文件和 21 件，重试后 5 行/27 件；反向写入和旧读者不能回退。实验源 PURGE 后旧断点被拒、良好断点还能读，件数不变。未测源或日志重置、运行中清理竞态、Canal/RocketMQ、GTID、HA、线上接入或实际补数。
 
 按 Skill 从“binlog 轮转偏移变小、旧日志清理拒绝跳读”找到本实验，区别 Canal 证据。16 场景 / 50 标注问法、格式、Shell 和 Git 检查通过，无客户端调用。MySQL 和 SQLite、发行包/驱动、TLS 与运行目录已清；无 Docker、JAR 或共享缓存。远端确认后删除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ff1186f6351d70012ab7d33b13367d0780634ead)。
+
+## 2026-12-10 04:00 · Canal 重启：新消息正常不代表停机积压补齐
+
+检查 main 的首页、Skill、场景索引、待办、已有 Canal 文件位点及重发例程，并对照 [Canal 1.1.8 起点选择源码](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/MysqlEventParser.java#L377-L474)和 [file-instance 配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)。此前只验证了游标保留与落后，这次补齐“换了空目录，后续同步正常却漏停机窗口”这一反例。[场景入口](scenarios/shipment-outbox-event.md)和[数据同步分册](components/data-pipelines.md)都可找到[接入建议与双模式复现](../labs/canal-rocketmq-shipment-replay/README.md#source-empty-meta)。
+
+**真实联调**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Python 3.12.16；MySQL 8.0.46 ROW/FULL → Canal Server 1.1.8 → RocketMQ 5.3.4 Remoting → Java/SQLite JDBC 3.51.2.0（库 3.51.2）。运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-empty-meta` 和 `--source-retained-meta`，两边分别使用独立夹具：停机提交 6 件、恢复后写 8 件，MySQL 都是 5 个 ID、26 件。无预设起点且新目录为空时，日志走当前末尾且选中真实水位 `binlog.000001:2650`，旧游标未修改；RocketMQ 消费及下游只有 4 个 ID、20 件，唯独停机的 6 件缺失。保留原目录时走历史位点 `binlog.000001:2313`，五个事件消费各一次，26 件全部入账。回归原 `--source-restart` 与 `--source-unflushed`。只验同一源、同文件、非 GTID；未验位点损坏、实际卷重建与云 ONS 等，未连接生产系统。
+
+**Skill 与清理**　静态检查及目录完整性通过（16 个场景、51 个带标注案例）；人工从“重启后只同步新消息”走到发货场景、对照例程与证据，不等同于客户端调用。验证后清理本轮独有的发行包、依赖 JAR、解包目录、测试实例与临时数据；镜像/JAR 基线已记录，云端无 Docker，未下载镜像或修改 Maven 缓存。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ab82c5d31499c15ca2ae957608cfd8ed54d6f88)。
