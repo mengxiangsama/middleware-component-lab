@@ -210,5 +210,31 @@
     "evidence": [
       "labs/redis-session-outage/README.md"
     ]
+  },
+  {
+    "question": "两个Worker查同一个快递引用，却回了不同主单，怎么避免都当幂等成功？",
+    "index_cues": [
+      "同引用不同运单",
+      "运单回执冲突"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md",
+      "labs/python-carrier-create-unknown/verify.py"
+    ]
+  },
+  {
+    "question": "查单回执子单顺序变了，运单类型从整数变字符串，还能按同一结果重放吗？",
+    "index_cues": [
+      "分类运单集合重放"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md"
+    ]
   }
 ]

@@ -58,7 +58,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 佣金结算通知重放，怎样不漏流水也不多转余额 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |
 | 仓区配额配置更新失败，怎样保留上一份可用配置 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) |
-| 快递下单超时，怎样确认原单结果并避免重复下单 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |
+| 快递下单超时或同引用运单冲突，怎样查原单并避免误接受 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |
 | 发货任务超时被接管，怎样挡住旧 Worker 的迟到回执 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md) |
 | 发货落库后怎样形成待发布事件，并核对事件件数 | [发货落库后发布事件](docs/scenarios/shipment-outbox-event.md) |
 

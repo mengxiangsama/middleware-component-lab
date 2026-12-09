@@ -1,6 +1,6 @@
 # 网络编程
 
-[承运商下单应答丢失](../scenarios/carrier-create-unknown.md)：真实回环 HTTP 客户端和本地 SQLite 联动，按原单查找，不凭 HTTP 状态判断运单结果。
+[承运商下单应答丢失](../scenarios/carrier-create-unknown.md)：真实回环 HTTP 客户端和本地 SQLite 联动，按原单查找，不凭 HTTP 状态判断运单结果；同引用的不同运单回执不能误报为幂等接受。
 
 ## Netty
 

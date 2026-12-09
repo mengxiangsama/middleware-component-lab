@@ -9,7 +9,7 @@ from pathlib import Path
 import socket
 import sqlite3
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Barrier, Event, Thread
 from urllib.request import ProxyHandler, Request, build_opener
 
 
@@ -58,12 +58,23 @@ def accept(db, ref, body):
         grouped[kinds[str(kind)]].append(no)
     if len(grouped["parent"]) != 1:
         return False
+    for numbers in grouped.values():
+        numbers.sort()  # Receipt order is irrelevant; original number strings remain exact.
     with closing(sqlite3.connect(db)) as store, store:
         store.execute("""
             UPDATE intent SET state='WAYBILL_CREATED', waybills=?
             WHERE ref=? AND state='UNKNOWN'
         """, (json.dumps(grouped, sort_keys=True), ref))
-        return store.execute("SELECT state FROM intent WHERE ref=?", (ref,)).fetchone() == ("WAYBILL_CREATED",)
+        stored = store.execute("SELECT state, waybills FROM intent WHERE ref=?", (ref,)).fetchone()
+        if stored is None or stored[0] != "WAYBILL_CREATED":
+            return False
+        try:
+            snapshot = json.loads(stored[1])
+            return (isinstance(snapshot, dict) and set(snapshot) == set(grouped)
+                    and all(isinstance(snapshot[kind], list)
+                            and sorted(snapshot[kind]) == grouped[kind] for kind in grouped))
+        except (ValueError, TypeError):
+            return False
 
 
 def start(db, base, ref):
@@ -111,6 +122,27 @@ def verify(db):
             {"waybillType": 1, "waybillNo": ref + "-parent"},
         ]}}
 
+    race_ref = "race-leg"
+    race_a = {"success": True, "msgData": {"orderId": race_ref, "waybillNoInfoList": [
+        {"waybillType": 2, "waybillNo": "child-B"},
+        {"waybillType": "1", "waybillNo": "parent-A"},
+        {"waybillType": "3", "waybillNo": "return-B"},
+        {"waybillType": "2", "waybillNo": "child-A"},
+        {"waybillType": 3, "waybillNo": "return-A"},
+    ]}}
+
+    def copy_receipt():
+        return json.loads(json.dumps(race_a))
+
+    receipt_cases = {"a": race_a, "b": copy_receipt(), "same": copy_receipt()}
+    receipt_cases["b"]["msgData"]["waybillNoInfoList"][1]["waybillNo"] = "parent-B"
+    receipt_cases["same"]["msgData"]["waybillNoInfoList"].reverse()
+    for item in receipt_cases["same"]["msgData"]["waybillNoInfoList"]:
+        item["waybillType"] = str(item["waybillType"]) if type(item["waybillType"]) is int else int(item["waybillType"])
+    for kind, index in (("parent", 1), ("child", 0), ("return", 2)):
+        receipt_cases[kind] = copy_receipt()
+        receipt_cases[kind]["msgData"]["waybillNoInfoList"][index]["waybillNo"] += "-changed"
+
     class Carrier(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
@@ -124,7 +156,12 @@ def verify(db):
                 self.connection.shutdown(socket.SHUT_WR)
                 self.close_connection = True
                 return
-            if self.path == "/create":
+            if self.path == "/legacy-receipt":
+                body = json.loads(json.dumps(receipt_cases["same"]))
+                body["msgData"]["orderId"] = ref
+            elif self.path.startswith("/receipt/"):
+                body = receipt_cases[self.path.rsplit("/", 1)[1]]
+            elif self.path == "/create":
                 body = {"success": False, "errorCode": "8016", "msgData": None}
             elif ref == "leg-1" and calls[key] <= 2:
                 if calls[key] == 2:
@@ -171,6 +208,68 @@ def verify(db):
             assert remote == {"leg-1", "leg-2"}
             assert calls == {("/create", "leg-1"): 1, ("/query", "leg-1"): 3,
                              ("/create", "leg-2"): 1, ("/query", "leg-2"): 1}
+            with closing(sqlite3.connect(db)) as store, store:
+                store.execute("INSERT INTO intent VALUES (?, 'sale-race', 1, 'UNKNOWN', NULL)", (race_ref,))
+            barrier, first_committed = Barrier(3), Event()
+            observed, results, errors = {}, {}, []
+
+            def query_worker(name):
+                try:
+                    observed[name] = read_intent(db, race_ref)
+                    assert observed[name] == ("UNKNOWN", None)
+                    receipt = post(base, "/receipt/" + name.lower(), race_ref)
+                    assert receipt.get("success") is True
+                    barrier.wait(timeout=3)  # Both real HTTP replies arrived before either local write.
+                    if name == "B":
+                        assert first_committed.wait(timeout=3)
+                    results[name] = accept(db, race_ref, receipt)
+                except BaseException as error:
+                    errors.append(error)
+                finally:
+                    if name == "A":
+                        first_committed.set()
+
+            workers = [Thread(target=query_worker, args=(name,)) for name in ("A", "B")]
+            for worker in workers:
+                worker.start()
+            try:
+                barrier.wait(timeout=3)
+            finally:
+                first_committed.wait(timeout=3)
+                for worker in workers:
+                    worker.join(timeout=3)
+                if any(worker.is_alive() for worker in workers):
+                    barrier.abort()
+                    first_committed.set()
+                    for worker in workers:
+                        worker.join(timeout=3)
+            assert all(not worker.is_alive() for worker in workers)
+            assert not errors, errors
+            assert observed == {"A": ("UNKNOWN", None), "B": ("UNKNOWN", None)}
+            assert results == {"A": True, "B": False}
+            original = read_intent(db, race_ref)
+            assert original[0] == "WAYBILL_CREATED"
+            assert json.loads(original[1]) == {"parent": ["parent-A"],
+                "child": ["child-A", "child-B"], "return": ["return-A", "return-B"]}
+            assert accept(db, race_ref, post(base, "/receipt/same", race_ref))
+            assert read_intent(db, race_ref) == original
+            for kind in ("parent", "child", "return"):
+                assert not accept(db, race_ref, post(base, "/receipt/" + kind, race_ref))
+                assert read_intent(db, race_ref) == original
+            assert all(calls[("/receipt/" + case, race_ref)] == 1 for case in receipt_cases)
+            legacy = {"parent": ["parent-A"], "child": ["child-B", "child-A"],
+                      "return": ["return-B", "return-A"]}
+            with closing(sqlite3.connect(db)) as store, store:
+                store.execute("INSERT INTO intent VALUES ('legacy-leg', 'sale-legacy', 1, 'WAYBILL_CREATED', ?)",
+                              (json.dumps(legacy),))
+            legacy_snapshot = read_intent(db, "legacy-leg")
+            assert accept(db, "legacy-leg", post(base, "/legacy-receipt", "legacy-leg"))
+            assert read_intent(db, "legacy-leg") == legacy_snapshot
+            print("Two query threads each observed UNKNOWN and obtained real HTTP replies before writes: "
+                  "A accepted=True, conflicting B accepted=False; independent SQLite snapshot keeps parent-A")
+            print("HTTP receipt replay: reordered lists and int/string types=True; "
+                  "changed parent/child/return=False; original snapshot unchanged")
+            print("Legacy unsorted stored snapshot: same normalized waybill set=True; raw snapshot unchanged")
         finally:
             server.shutdown()
             t.join(timeout=2)
@@ -178,7 +277,7 @@ def verify(db):
     assert server.socket.fileno() == -1
     print(f"SQLite {sqlite3.sqlite_version}: committed-but-lost=1 create/3 queries; "
           "empty+503=UNKNOWN; 8016=1 create/1 query; "
-          "wrong ref/no parent rejected; 2 legs, typed waybills, socket closed")
+          "wrong ref/no parent rejected; original 2 legs, typed waybills, socket closed")
 
 
 if __name__ == "__main__":
