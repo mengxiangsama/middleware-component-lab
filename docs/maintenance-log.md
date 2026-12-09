@@ -3813,3 +3813,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 TLS → ClickHouse 22.8.5.29 回环 HTTP / MergeTree。`sh labs/mysql-clickhouse-card-price/verify.sh` 用同轮发行包及冷下载验证，改变共享启动器之后的 22.8 访问报表回归也通过。精确 12.3401→12.3499 的旧 ClickHouse 二位文本截断路径就是 12.34→12.34，真实 ALTER 加宽仍差 0。另一条真实 MySQL 窄端点做了取整，端点算 0.0100，但原样复制的独立变动额保留 0.0098。由独立可信四位源写影子表还原 0.0098，并保住 99,999,999.9900 的八位整数范围。传输由 Python 文本绑定，不是 CDC；未连真业务、Quick BI 或分片，未验生产 DDL、切换或 Java。
 
 按“卡价四位小数、扩列不恢复旧精度、前后价与独立变动额”查到新场景、SQL 及双库实验，区分历史窗口例程。15 场景 / 48 标注问法，Skill 格式、Shell、Git 差异通过，未实际调用客户端。两库回环实例、下载、解包、临时数据与 TLS 已清，无 Docker/JAR 或共享缓存操作。远端确认后清独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/189aa161208c5b93e20a4c849be1339ee34801b2)。
+
+## 2026-12-10 02:00 · 邀请贡献榜付款后上升，固定版本才不漏
+
+从 `6682a62` 同步首页、分册、Skill、近期记录、场景与待办。已有发放记录用结算日期和引用翻页；邀请排的是变化的月支付贡献，不能照搬。新增[邀请贡献榜](scenarios/invite-contribution-ranking.md)：已确认支付构成实际榜单，固定月版本才保证一次浏览不漏。依据 [MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[降序索引](https://dev.mysql.com/doc/refman/8.0/en/descending-indexes.html)及 [8.0.46 查询范围源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/range_optimizer/range_optimizer.cc)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`，同轮包和冷下载均通过。初看 A/B，C 从 ¥9 涨到 ¥11、E 首付 ¥1；实时旧游标下一页 D/E 漏 C，固定版返回 C/D；旧版 E 仍属未付，刷新得到 A/C/B/D/E。同额 ID、版本头与行的事务可见性、回滚、跨用户/月/筛选/版本拒绝及北京时间跨月均通过。商城 699 分＋抽盒 501 分，合计 1200，而已存佣金 6+5=11 分，不按月合计重算 12 分。合成已支付事件；无真实账本、用户接口/鉴权、退款、并行发布或快照过期清理。并未修改既有页码 API。
+
+Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”命中邀请记录，与发放流水分开；16 场景 / 49 标注问法、Skill 格式、Shell 和 Git 检查通过，无实际客户端调用。MySQL 实例、解包、驱动、库文件和 TLS 均已清，无 Docker/JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f64f12370059e74f060350a17c2344840a826a45)。
