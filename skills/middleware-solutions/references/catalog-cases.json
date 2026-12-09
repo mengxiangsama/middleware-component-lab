@@ -284,5 +284,20 @@
     "index_cues": ["批量发货Excel", "19位订单号带后缀", "导入误把行号转Long"],
     "scenarios": ["shipment-file-import"],
     "evidence": ["labs/poi-shipment-literal-id/README.md"]
+  },
+  {
+    "question": "东仓和西仓配额同时修改，后台怎么整版发布，让一次调度请求不混读新旧值，失败仍用旧值？",
+    "index_cues": [
+      "整版发布",
+      "活动指针",
+      "请求不混读"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/mysql-warehouse-quota-revision/README.md",
+      "labs/mysql-warehouse-quota-revision/verify.py"
+    ]
   }
 ]

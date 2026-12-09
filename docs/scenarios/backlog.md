@@ -5,7 +5,7 @@
 | [登录会话故障与恢复](login-session-availability.md) | Spring Session 过滤器故障映射、Sentinel 切换、保持连接的读取超时/网络黑洞、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 成功响应丢弃并断连；已有 Spring Session 历史正常路径独立，不作为故障联调。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、连接池与提交结果不明、真实支付与跨库预留 | 已验 Java/MySQL 同表建单和释放，以及 1205/1213 整笔回滚和有界重试；未验证支付渠道。 |
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 可变券规则版本、锁超时重试、多张券或多档活动、实际业务退券规则 | MySQL 已验单券与一档活动的报价和同库版本化提交；未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
-| [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
+| [仓区配额热更新](warehouse-quota-reload.md) | 文件多线程切换、多文件同版本、MySQL 旧版清理和只读副本延迟 | 解析严格性已独立验证；MySQL 已验完整发布、回滚、冷启拒绝、过期发布和在途版本，未验证实际派单。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL / PostgreSQL 各自验证单库计提与结算；MySQL 另验实发列表与首页摘要。固定清单、水位和真实提现未验证。 |
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道查单/关单竞争、回调验签与退款结果、重复扣款对账 | 已离线实测 EasySDK 2.2.3 签名；合成渠道结果已分别验证 SQLite 对账分类、Java/MySQL 释库后的迟到付款入待核查。未验证真实渠道、退款/履约执行、Redis 或跨库联合。 |
 | [一笔付款多次部分退款](partial-refund-budget.md) | 权威退款结果映射、可恢复的发送任务、历史订单迁移和退券/运费规则 | MySQL 已验原付款预算与商品行快照、按件退和尾差；H2 另验单行未决台账正常 JVM 退出后重开仍保留原金额与门禁。自动发送/查单任务、强杀/掉电和真实渠道未验证。 |
