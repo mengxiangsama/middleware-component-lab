@@ -68,3 +68,27 @@ sh labs/mysql-checkout-reservation/verify.sh --late-payment
 **2026-12-09、托管 Debian Linux x86_64、JDK 21.0.13.1、MySQL 8.0.46、Connector/J 8.4.0、TLS、InnoDB REPEATABLE READ。** 用两条真实库存预留连起同一 SKU：可卖量 1 → 旧单预留 0 → 旧单关单归还 1 → 下一单预留 0。查不到交易或金额/商户不符时待核查 0；首个插入回滚也仍为 0；重试提交时另一会话实际等待 InnoDB 锁，提交/重放共存 1 条 `PENDING_REVIEW`。同交易号改绑拒绝，原单仍 CLOSED，新单仍 PENDING 且预留未释放，库存为 0。合成渠道证据不代表实际支付；无真实渠道/SDK 联调，无退款、履约或外部副作用。
 
 参考 [MySQL InnoDB 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[主键/唯一约束](https://dev.mysql.com/doc/refman/8.0/en/constraint-primary-key.html)、[支付宝 App 支付串说明](https://aipay.alipay.com/article/4334)。
+
+<a id="lock-retry"></a>
+
+## 下单扣了第一件商品，第二件遇到锁超时或死锁怎么办？
+
+**先整笔回滚，再按原请求键和原商品清单开新事务重试。** 例如买家订两件 SKU A 和一件 SKU B；扣完 A 以后等 B 的锁超时。MySQL 8.0 默认设置下，1205 只回滚超时的那条语句，不会替你抹掉已写的订单、A 的扣减和预留。1213 则由 InnoDB 回滚被选中的整笔事务。应用对这两个错误都走完整的失败退出和回滚路径，不在旧事务内补一个 SKU 或直接提交剩余部分。
+
+1. **结算入口**：服务端合并同 SKU 行，按 SKU 编号固定顺序扣减，与建单和预留放在同一事务。所有会同时改多个 SKU 的写入方也遵守相同顺序，事务外再做网络调用。顺序统一能减少某类死锁，不代表永远没有死锁。
+2. **事务边界**：在事务外识别执行阶段的 1205/1213，仅当整个事务已明确回滚、旧连接已退出时才有界重试。真实项目在上限内加短退避与抖动，并限制累计时间；试验最多两次，夹具用同步信号控制时序。若用 Spring，把重试包在整笔事务外，每次开启独立事务；本次实测的是 [Java JDBC](StockCheckout.java)，不是 Spring AOP。
+3. **幂等与核对**：原请求键、买家和原清单保持不变，成功提交后同键返回已有单号。库存不足、参数冲突等不是锁错误，不按此规则重试。若提交时断线导致结果未知，先按原键查订单并核对原始请求内容；不把连接错误当作已经回滚，更不要换键重发。
+
+从仓库根目录运行，依赖与本页默认模式相同：
+
+```sh
+sh labs/mysql-checkout-reservation/verify.sh --lock-retry
+```
+
+| 情形 | 怎么验收 |
+| --- | --- |
+| 1205 行锁等待超时 | 另一连接拿住第二个 SKU 锁，观测到结算已拿第一行锁又真实等待；超时回滚后独立连接查不到订单或预留，库存还为 5/7。释放阻塞后原键新事务成功，变为 3/6，两条预留。 |
+| 1213 死锁 | 测试中的旧写入方故意先锁第二个 SKU 再锁第一个，形成环；本夹具把旧事务做得更重，使结算当次成为受害者，不代表生产固定谁被中止。回滚、原键重试和最终结果同上。 |
+| 第二次仍超时 | 恰好执行两次，不无限重试；没有订单、预留或库存扣减。两种成功路径随后同键回放，均不重复扣。 |
+
+**2026-12-09** 在托管 Debian Linux x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL Community 8.0.46 InnoDB REPEATABLE READ 和独立 TCP/TLS 连接实测；`innodb_rollback_on_timeout=OFF`、`innodb_deadlock_detect=ON`。验证执行阶段两类锁错误及事务边界；未模拟提交响应丢失、连接池、大流量、跨库、支付或 Spring。参考 [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)和[怎样处理死锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)。

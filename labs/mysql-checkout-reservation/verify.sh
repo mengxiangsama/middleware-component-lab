@@ -2,8 +2,8 @@
 set -eu
 test "$#" -le 1
 case "${1:-}" in
-    ""|--lifecycle|--late-payment) ;;
-    *) printf 'usage: %s [--lifecycle|--late-payment]\n' "$0" >&2; exit 2 ;;
+    ""|--lifecycle|--late-payment|--lock-retry) ;;
+    *) printf 'usage: %s [--lifecycle|--late-payment|--lock-retry]\n' "$0" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

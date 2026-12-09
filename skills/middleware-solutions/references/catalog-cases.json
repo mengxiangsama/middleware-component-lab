@@ -236,5 +236,11 @@
     "evidence": [
       "labs/python-carrier-create-unknown/README.md"
     ]
+  },
+  {
+    "question": "下单扣完第一个 SKU，第二个 SKU 报锁超时或死锁，怎么重试才不多扣？",
+    "index_cues": ["扣库存锁超时", "下单死锁重试", "1205/1213"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/mysql-checkout-reservation/README.md"]
   }
 ]

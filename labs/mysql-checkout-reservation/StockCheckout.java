@@ -470,6 +470,184 @@ public final class StockCheckout {
         System.out.println("PASS: old order CLOSED, new hold intact, stock 0; no fulfillment or refund action");
     }
 
+    @FunctionalInterface interface TransactionConnection { Connection open() throws SQLException; }
+    @FunctionalInterface interface RetryWait { void afterRollback(int attempt, SQLException error) throws Exception; }
+
+    // Never retry from inside the failed transaction. No generic retry for an
+    // exception from commit(): the server may already have accepted the order.
+    static Order checkoutWithLockRetry(TransactionConnection connections, long buyer, String key,
+                                       List<Line> lines, int maxAttempts, RetryWait wait) throws Exception {
+        if (maxAttempts < 1) throw new IllegalArgumentException("positive attempt bound required");
+        var fixedLines = List.copyOf(lines);
+        for (int run=1; run<=maxAttempts; run++) {
+            SQLException retryable = null;
+            try (var tx = connections.open()) {
+                check(tx.getAutoCommit(), "expected a clean connection");
+                tx.setAutoCommit(false);
+                Order order = null;
+                try {
+                    order = attempt(tx,buyer,key,fixedLines);
+                } catch (Exception error) {
+                    try { tx.rollback(); }
+                    catch (SQLException failed) { error.addSuppressed(failed); throw error; }
+                    if (!(error instanceof SQLException sql) || run==maxAttempts ||
+                            (sql.getErrorCode()!=1205 && sql.getErrorCode()!=1213)) throw error;
+                    retryable = sql;
+                }
+                if (retryable == null) {
+                    tx.commit();   // outside retry classification
+                    return order;
+                }
+            }
+            wait.afterRollback(run,retryable); // outside the closed transaction
+        }
+        throw new AssertionError("unreachable retry loop");
+    }
+
+    static void verifyLockRetry(Connection obs, boolean deadlock) throws Exception {
+        long first = deadlock ? 211 : 111, second = first+1;
+        long buyer = deadlock ? 2 : 1;
+        String request = deadlock ? "retry-1213" : "retry-1205";
+        int expectedError = deadlock ? 1213 : 1205;
+        var items = List.of(new Line(second,1),new Line(first,2)); // reversed input is normalized
+        update(obs,"INSERT INTO sku_stock VALUES (?,5,1),(?,7,1)",first,second);
+        long ordersBefore = scalar(obs,"SELECT COUNT(*) FROM purchase_order");
+        long holdsBefore = scalar(obs,"SELECT COUNT(*) FROM reservation");
+        var connId = new CompletableFuture<Long>();
+        var rolledBack = new CompletableFuture<Integer>();
+        var secondConnection = new CompletableFuture<Long>();
+        var continueRetry = new CountDownLatch(1);
+        try (var blocker=connect("checkout_lab"); var pool=Executors.newSingleThreadExecutor()) {
+            blocker.setAutoCommit(false);
+            try {
+                if (deadlock) {
+                    // Keep the legacy worker heavier so this MySQL fixture
+                    // selects checkout as the deadlock victim. Not a guarantee
+                    // of which transaction wins in production.
+                    check(update(blocker,"UPDATE legacy_work SET touched=touched+1")==64,
+                            "did not enlarge legacy transaction for the controlled victim choice");
+                }
+                check(update(blocker,"UPDATE sku_stock SET available=available+1 WHERE sku_id=?",second)==1,
+                        "second SKU wasn't locked");
+                var f = pool.submit(() -> checkoutWithLockRetry(() -> {
+                    var c = connect("checkout_lab");
+                    try {
+                        update(c,deadlock ? "SET SESSION innodb_lock_wait_timeout=6"
+                                          : "SET SESSION innodb_lock_wait_timeout=1");
+                        long id = scalar(c,"SELECT CONNECTION_ID()");
+                        if (!connId.complete(id)) secondConnection.complete(id);
+                        return c;
+                    } catch (SQLException ex) {
+                        c.close();
+                        connId.completeExceptionally(ex);
+                        throw ex;
+                    }
+                },buyer,request,items,2,(run,error) -> {
+                    check(run==1,"unexpected additional retry");
+                    rolledBack.complete(error.getErrorCode());
+                    check(continueRetry.await(8,TimeUnit.SECONDS),"timed out waiting for test to release blocker");
+                }));
+                long worker=connId.get(4,TimeUnit.SECONDS);
+                waiting(obs,scalar(blocker,"SELECT CONNECTION_ID()"),worker,f,false);
+                // First SKU is already locked by checkout; the blocked lock is on the second.
+                check(scalar(obs,"""
+                    SELECT COUNT(*) FROM performance_schema.data_locks AS l
+                    JOIN performance_schema.threads AS t ON t.THREAD_ID=l.THREAD_ID
+                    WHERE t.PROCESSLIST_ID=? AND l.OBJECT_NAME='sku_stock' AND l.INDEX_NAME='PRIMARY'
+                    AND l.LOCK_STATUS='GRANTED' AND l.LOCK_MODE LIKE 'X%' AND l.LOCK_DATA=CAST(? AS CHAR)
+                    """, worker,first)>0,"first SKU was not locked before second wait");
+                if (deadlock) {
+                    // Deliberately invert the normal SKU order in this test fixture only.
+                    check(update(blocker,"UPDATE sku_stock SET available=available+1 WHERE sku_id=?",first)==1,
+                            "reverse legacy lock not acquired");
+                }
+                check(rolledBack.get(6,TimeUnit.SECONDS)==expectedError,"unexpected error on controlled contention");
+                check(available(obs,first)==5 && available(obs,second)==7,
+                        "failed attempt leaked inventory update");
+                check(scalar(obs,"SELECT COUNT(*) FROM purchase_order")==ordersBefore &&
+                            scalar(obs,"SELECT COUNT(*) FROM reservation")==holdsBefore,
+                        "failed attempt left an order or reservation");
+                blocker.rollback();
+                continueRetry.countDown();
+
+                Order accepted=f.get(8,TimeUnit.SECONDS);
+                check(secondConnection.get(1,TimeUnit.SECONDS)!=worker,"retry reused failed physical connection");
+                check(!accepted.replay() && available(obs,first)==3 && available(obs,second)==6,
+                        "fresh retry committed the wrong inventory");
+                check(scalar(obs,"SELECT COUNT(*) FROM purchase_order")==ordersBefore+1 &&
+                            scalar(obs,"SELECT COUNT(*) FROM reservation WHERE order_id=?",accepted.id())==2 &&
+                            scalar(obs,"SELECT SUM(units) FROM reservation WHERE order_id=?",accepted.id())==3,
+                        "retry did not create exactly one order with both holds");
+                Order replay=checkoutWithLockRetry(() -> connect("checkout_lab"),buyer,request,items,2,
+                        (run,error) -> { throw new AssertionError("same-key replay should not need retry",error); });
+                check(replay.replay() && replay.id()==accepted.id() && available(obs,first)==3 &&
+                        available(obs,second)==6,"committed replay repeated debit");
+                System.out.printf("PASS: %d: first-SKU lock seen, failed order/holds absent, same key new transaction -> 3/6 once%n",
+                                  expectedError);
+            } finally {
+                continueRetry.countDown();
+                blocker.rollback();
+            }
+        }
+    }
+
+    static void verifyRetryExhaustion(Connection obs) throws Exception {
+        update(obs,"INSERT INTO sku_stock VALUES (311,5,1),(312,7,1)");
+        var items=List.of(new Line(311,2),new Line(312,1));
+        var starts=new java.util.concurrent.atomic.AtomicInteger();
+        var waits=new java.util.concurrent.atomic.AtomicInteger();
+        long before=scalar(obs,"SELECT COUNT(*) FROM purchase_order");
+        try (var blocker=connect("checkout_lab")) {
+            blocker.setAutoCommit(false);
+            update(blocker,"UPDATE sku_stock SET available=available+1 WHERE sku_id=312");
+            try {
+                checkoutWithLockRetry(() -> {
+                    starts.incrementAndGet();
+                    var c=connect("checkout_lab");
+                    try { update(c,"SET SESSION innodb_lock_wait_timeout=1"); return c; }
+                    catch (SQLException ex) { c.close(); throw ex; }
+                },3,"retry-limit",items,2,(run,error) -> waits.incrementAndGet());
+                throw new AssertionError("checkout ignored persistent lock");
+            } catch (SQLException ex) {
+                check(ex.getErrorCode()==1205 && starts.get()==2 && waits.get()==1,
+                        "retry bound or classified error changed");
+            } finally { blocker.rollback(); }
+        }
+        check(available(obs,311)==5 && available(obs,312)==7 &&
+                scalar(obs,"SELECT COUNT(*) FROM purchase_order")==before &&
+                scalar(obs,"SELECT COUNT(*) FROM reservation WHERE sku_id IN (311,312)")==0,
+                "retry exhaustion left checkout changes");
+        System.out.println("PASS: persistent 1205: exactly two attempts; no stock or order changes");
+
+        update(obs,"UPDATE sku_stock SET available=0 WHERE sku_id=312");
+        starts.set(0);
+        try {
+            checkoutWithLockRetry(() -> {
+                starts.incrementAndGet();
+                return connect("checkout_lab");
+            },3,"no-stock",items,2,(run,error) -> {
+                throw new AssertionError("business rejection was retried",error);
+            });
+            throw new AssertionError("out-of-stock retry unexpectedly succeeded");
+        } catch (Unavailable e) {
+            check(e.sku==312 && starts.get()==1 && available(obs,311)==5 && available(obs,312)==0 &&
+                    scalar(obs,"SELECT COUNT(*) FROM purchase_order")==before &&
+                    scalar(obs,"SELECT COUNT(*) FROM reservation WHERE sku_id IN (311,312)")==0,
+                    "business rejection did not roll back or unexpectedly retried");
+        }
+        System.out.println("PASS: business rejection: one attempt, no order, first SKU restored");
+    }
+
+    static void retryScenario(Connection obs) throws Exception {
+        check(scalar(obs,"SELECT @@innodb_rollback_on_timeout")==0 &&
+                scalar(obs,"SELECT @@innodb_deadlock_detect")==1,"unexpected InnoDB error behavior");
+        update(obs,"CREATE TABLE legacy_work (id INT PRIMARY KEY,touched INT NOT NULL) ENGINE=InnoDB");
+        for (int i=1; i<=64; i++) update(obs,"INSERT INTO legacy_work VALUES (?,0)",i);
+        verifyLockRetry(obs,false);
+        verifyLockRetry(obs,true);
+        verifyRetryExhaustion(obs);
+    }
+
     public static void main(String[] args) throws Exception {
         Path root=Path.of(args[0]);
         sqlReserve=Files.readString(root.resolve("reserve.sql"));
@@ -485,6 +663,7 @@ public final class StockCheckout {
             }
             for(String ddl:Files.readString(root.resolve("schema.sql")).split(";"))
                 if(!ddl.isBlank()) cur.execute(ddl);
+            if (args.length == 2 && args[1].equals("--lock-retry")) { retryScenario(db); return; }
             if (args.length == 2 && args[1].equals("--lifecycle")) { lifecycle(db); return; }
             if (args.length == 2 && args[1].equals("--late-payment")) {
                 for (String ddl:Files.readString(root.resolve("late-payment.sql")).split(";"))
