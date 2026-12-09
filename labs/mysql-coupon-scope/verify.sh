@@ -4,7 +4,8 @@ test "$#" -le 1
 case "${1:-}" in
     "") program=run_lab.py ;;
     --redeem) program=redeem_lab.py ;;
-    *) printf 'usage: %s [--redeem]\n' "$0" >&2; exit 2 ;;
+    --promotion) program=promotion_lab.py ;;
+    *) printf 'usage: %s [--redeem|--promotion]\n' "$0" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

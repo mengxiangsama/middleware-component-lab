@@ -114,6 +114,12 @@
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   },
   {
+    "question": "只能用一张券又有全单满减，为什么 10 元券比 15 元券便宜，甚至不选券更省？",
+    "index_cues": ["一张券叠全单满减", "小券比大券便宜", "不选优惠券更省"],
+    "scenarios": ["coupon-scoped-threshold"],
+    "evidence": ["labs/mysql-coupon-scope/README.md"]
+  },
+  {
     "question": "仓库少了必填配置，怎样保留旧配额？",
     "index_cues": ["必填层", "错误配置保留旧配额"],
     "scenarios": ["warehouse-quota-reload"],

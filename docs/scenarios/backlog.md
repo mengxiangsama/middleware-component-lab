@@ -3,7 +3,7 @@
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、1213/1205 重试、真实支付与跨库预留 | 已验 Java/MySQL 建单扣减与到期释放共用同表，未验证支付渠道。 |
-| [限品优惠券门槛](coupon-scoped-threshold.md) | 可变规则版本、锁超时重试、叠券与退款分摊、旧配置迁移 | 已实测 MySQL 单语句报价及同库核销与订单事务；未验证 Java Mapper、跨库或现网迁移。 |
+| [限品优惠券门槛](coupon-scoped-threshold.md) | 可变规则版本、锁超时重试、满减与核销同事务、多张券或多档活动、退款分摊 | 已用 MySQL 分别验证限品券核销和一张券叠一档满减的报价；未验证叠加报价在提交事务中的复算，以及 Java Mapper、跨库、现网规则或迁移。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL 8.0 / InnoDB 与 PostgreSQL 各自验证单库合成计提及结算，Python 算术单独运行。 |
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道查单/关单竞争、回调验签与退款结果、重复扣款对账 | 已离线实测 EasySDK 2.2.3 签名；合成渠道结果已分别验证 SQLite 对账分类、Java/MySQL 释库后的迟到付款入待核查。未验证真实渠道、退款/履约执行、Redis 或跨库联合。 |
