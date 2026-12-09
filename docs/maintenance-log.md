@@ -3725,3 +3725,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 `sh labs/poi-shipment-literal-id/verify.sh --mysql` 两次完整冷跑；托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / Apache POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB 回环 TCP/TLS。独立连接确认真实 XLSX 的 19 位订单、行号 -1/-2 保留，运单 000123 与 123 不混。同一行引用可在不同订单或不同供应商下共存；同文件重放新增零条，原批三条都识别为重放。后行与已存运单冲突时，前一条新行一起回滚；显示为 000123 的数值格、公式格、缺格在 C3 拒绝，原库不动；修正后新增 1、重放 1，最终 5 条。仅验隔离小 XLSX、数据库事务和文本绑定，未接供应商、商城或真实发货，未测跨库、权限实现、并发和大表分批。
 
 原 POI 类型模式回归通过。Skill 12 场景 / 37 个标注问法、格式及 Git/Shell 差异检查通过，未运行认证客户端。所有 MySQL 正常退出，三次的独立工作区、JAR、XLSX、数据库和 TLS 文件已清，无 Docker 或共享缓存动作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/03631b315983613ab686f06f361623d8ed891e42)。
+
+## 2026-12-09 15:00 · 仓区配额整版发布，不混读新旧值
+
+从 `e747d9c` 同步首页、场景待办、组件、Skill、近期 XLSX 导入和退款等验证。本场景已有 INI/YAML 严格解析，没有后台一次发布多个仓、请求跨版本的独立证据。为已有 MySQL 的项目补 [整版发布与固定版本](../labs/mysql-warehouse-quota-revision/README.md)，不替代文件方案。参考 [MySQL 8.0 锁定读及示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)，官方仓库核对 `mysql-8.0.46` 标签。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB，回环 TCP/TLS。运行 `sh labs/mysql-warehouse-quota-revision/verify.sh`（独立冷下载、以及仅本轮临时发行包各一次）。验证冷启关闭读取，缺项、重复仓、越界和布尔配额不替换活动版；候选明细与活动指针写入后回滚，独立连接始终看旧 v1=12/30，v2 无残留。真实两发布连接争锁由 performance_schema 观测；旧编辑等待后被拒绝，无 v3。READ COMMITTED 请求重查活动指针读出混搭 12/24；固定 v1 读 12/30，下一请求 v2 为 18/24。不把合成配额测试视为实际派单；未验证 Java Mapper、缓存、只读副本、旧版删除及提交响应未知。
+
+按 Skill 从“整版发布、活动指针、请求不混读”定位原仓区场景、MySQL 命令与证据，复核严格文件路径；目录 12 场景/38 标注问法、Skill 格式、Shell 语法和 Git 差异检查通过，未运行客户端。INI 和四项 YAML 原测试回归通过。本轮两个 mysqld 正常退出，独立数据库、安装包、TLS 和试验目录已清；JAR 基线与结果均无，环境无 Docker，未使用镜像或共享缓存。仅在推送确认后清理一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8fb45fe01a2d10f6c2907296564bc6b37a9531ec)。
