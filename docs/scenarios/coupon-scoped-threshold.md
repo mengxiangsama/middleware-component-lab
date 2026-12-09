@@ -7,11 +7,12 @@
 | 方案 | 适合什么情况、有哪些取舍 | 证据 |
 | --- | --- | --- |
 | MySQL 8.0 / InnoDB：独立范围表 + `EXISTS` | 购物车报价和候选券同库；按券连接到必要行。空限品范围不变成全场，等价明细仍逐行加。大量候选券需实测查询计划，不承诺规模性能。 | [建表、SQL、命令和结果](../../labs/mysql-coupon-scope/README.md) |
-| MySQL 8.0 / InnoDB：改价与核销事务 | 购物车、发券记录和订单同库。先锁购物车再锁用户券，同一结算重试回放原结果；改价需同锁和版本规则，不能信客户端金额。 | [核销、并发与回滚](../../labs/mysql-coupon-scope/README.md#确认下单与核销) · [下单源码](../../labs/mysql-coupon-scope/redeem_lab.py) |
+| MySQL 8.0 / InnoDB：改价与核销事务 | 购物车、发券记录和订单同库。先锁购物车、选中券规则，再锁用户券，同一结算重试回放原结果；改价需同锁和版本规则，不能信客户端金额。 | [核销、并发与回滚](../../labs/mysql-coupon-scope/README.md#确认下单与核销) · [下单源码](../../labs/mysql-coupon-scope/redeem_lab.py) |
+| MySQL 8.0：券规则版本 + 适用范围同事务发布 | 运营可改变当前券规则且业务允许影响已发券；购物车和规则分别校验，过期只重新报价 | [MySQL 双向争锁、范围切换和回放](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)，不含活动同步变更。 |
 | MySQL 8.0：一张券 + 一档全单满减 | 允许叠加时按各选项重新算活动门槛，比较最终应付；不选券也可保留全单优惠。门槛口径和叠加规则由业务确定。 | [报价 SQL 实测，含相差一分钱的反例](../../labs/mysql-coupon-scope/README.md#order-promotion)，不占券、不建单。 |
 | MySQL 8.0：活动版本校验 + 叠加核销同事务 | 活动改价与建单同库，允许共享锁校验规则；旧价重新确认，用户选券不被静默替换。 | [活动变更、建单、回滚和重试实测](../../labs/mysql-coupon-scope/README.md#promotion-checkout) · [事务示例](../../labs/mysql-coupon-scope/promotion_checkout_lab.py) |
 | Java 服务按订单行计算 | 适合定价和优惠规则横跨多个服务的情况。必须传服务端可信的行 ID、SPU、金额和一致的规则版本，避免前后报价口径分叉。 | 仅设计候选；本轮未验证 Java 或跨服务。 |
 
 接入位置：登录态、购物车勾选行和候选券 → MySQL 按 SPU 取明细小计 → 服务端按规则计算并返回最终应付 → 下单端用最新行和券状态重新校验。两条 50 元商品行不是重复数据；不要按金额去重。无范围的旧字段若业务明确定义为全场，可迁为显式 `ALL`；未知或坏配置不能自动变成全场。
 
-2026-12-08 在真实 MySQL 8.0.46 上核对混合商品、恰到门槛、重新定价以及两种错误 SQL 的结果。同日另测共享购物车锁的改价、同券并发、核销回滚和重复提交。该次没有验证促销。2026-12-09 另用真实 MySQL 验证一张券叠一档整单满减的报价：110 元按券前门槛选 15 元券、按券后选 10 元券，按券后降一分则不选券更省。同日另验一档活动的版本修改与下单争锁、旧版本拒绝、确认选项事务落单和重试回放。[按行分摊和部分退款](../../labs/mysql-partial-refund-budget/README.md#line-allocation)使用另一套隔离 MySQL 夹具验证整数尾差与退款预算，不等同于上述结算下单例程已联通支付或售后。未验证可变的券规则、多活动、Java Mapper、锁超时重试或跨库。参见 [MySQL InnoDB](../components/database-connectivity.md#mysql-innodb)、[后续待办](backlog.md)。
+2026-12-08 在真实 MySQL 8.0.46 上核对混合商品、恰到门槛、重新定价以及两种错误 SQL 的结果。同日另测共享购物车锁的改价、同券并发、核销回滚和重复提交。该次没有验证促销。2026-12-09 另用真实 MySQL 验证一张券叠一档整单满减的报价：110 元按券前门槛选 15 元券、按券后选 10 元券，按券后降一分则不选券更省。同日另验一档活动的版本修改与下单争锁、旧版本拒绝、确认选项事务落单和重试回放。[按行分摊和部分退款](../../labs/mysql-partial-refund-budget/README.md#line-allocation)使用另一套隔离 MySQL 夹具验证整数尾差与退款预算，不等同于上述结算下单例程已联通支付或售后。同日还验证可变限品券规则的独立 [MySQL 事务](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)，不等同于券规则和活动一起改。未验证多活动、Java Mapper、锁超时重试或跨库。参见 [MySQL InnoDB](../components/database-connectivity.md#mysql-innodb)、[后续待办](backlog.md)。

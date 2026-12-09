@@ -401,5 +401,19 @@
       "labs/clickhouse-visit-pv-uv/README.md",
       "labs/clickhouse-visit-pv-uv/report.sql"
     ]
+  },
+  {
+    "question": "运营改限品券门槛或适用 SPU 时，怎样拒绝旧报价、不误核销，又让已落单重试仍回原价？",
+    "index_cues": [
+      "运营改券门槛或适用 SPU",
+      "限品优惠券"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/README.md",
+      "labs/mysql-coupon-scope/redeem_lab.py"
+    ]
   }
 ]
