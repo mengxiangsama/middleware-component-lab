@@ -3789,3 +3789,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16。用 SHA-512 校验官方 tgz，`sh labs/clickhouse-visit-pv-uv/verify-server.sh` 冷下载及本轮包复用均通过。真实 22.8.5.29 Server 仅回环 HTTP，验证页面和日期参数。负对照中旧 SQL 能运行，却把整段 8 次标成 1970-01-01 的日行，把两个日行错标为区间。修复后以 `group_by_use_nulls=1` 产生的空日期判断汇总行，日期源非空。日行 5/3 次、登录人数各 2；区间 8 次、未登录 3、登录人数 3；另验重投、空页、页面过滤、日期与微秒边界。chDB 4.5.1 / 引擎 26.11.1.1 冷下载运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 同结果。旧版仅隔离复现，不是部署建议；无真实 Quick BI、生产表映射、真实采集、集群或性能证据。
 
 按 Skill 从“22.8 日期汇总行错位”回到原场景、SQL、Server 验证，再核对原 MySQL 与 Redis HLL 仍独立。14 场景 / 45 标注问法、Skill 格式、Shell 与 Git 检查通过，未实际调用客户端。Server 退出，临时发行包、解压二进制、数据库、日志和 Python wheel 已清；无 Docker/JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6b70240f244ae3c91fca8952609dd8e1bc10ad65)。
+
+## 2026-12-09 23:00 · 运营改限品券规则，旧报价不建单
+
+从 `87b84a5` 同步首页、Skill、MySQL 分册、场景、待办和近期记录。现有活动版本只验全单活动，券范围和面额原先假定不可变。复用[限品券核销](../labs/mysql-coupon-scope/README.md#coupon-policy-version)，补原子发布、一致预览、下单锁规则和版本回放。对照 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)与 [8.0.46 UPDATE 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/sql_update.cc)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB 回环 TLS。`sh labs/mysql-coupon-scope/verify.sh --redeem` 同轮包和冷下载各通过；基础报价、`--promotion`、`--promotion-checkout` 回归通过。合成购物车 60+50 元，券从 SPU 11 改到 SPU 22、面额 15 变 10，旧 ¥95 被拒且不建单不核销，重新报价 ¥100；已开只读预览仍见一致旧版。用 `performance_schema` 观测两个方向的真实行锁等待；过期后台编辑与注入回滚保留版本 2，下单先锁时运营等待 ¥100 落单，版本 3 改到 SPU 11 满 ¥61，另一买家不合资格，原请求重试仍回 ¥100。仅单券同库，未验证券和活动共同改版、真实发券、库存支付、锁超时、生产迁移和跨库。
+
+按 Skill 查“运营改券门槛或适用 SPU”命中核销，区别于活动规则。14 场景 / 46 标注问法，格式、Shell、Git 差异通过；无实际客户端调用。所有测试 mysqld 退出，下载、解包、驱动、库文件和 TLS 已清，无 Docker/JAR，不动共享缓存。远端确认后删除一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/391d9bc85f687d2b72c45bdf90907d3b9ab4762b)。
