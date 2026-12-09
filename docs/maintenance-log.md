@@ -3613,3 +3613,11 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 根据 [GitHub Actions Python 测试指南](https://docs.github.com/en/actions/tutorials/build-and-test-code/python)，CI 新增独立 Python 3.12 只读作业。用原样命令 `python3 -B skills/middleware-solutions/scripts/check-catalog.py` 跑 10 场景 / 22 个标注问法；新增首页本地链接检查。独立副本将首页链接写错、移走 RocketMQ 实验的场景链接、给无匹配问法加错误关键词，三个都以状态 1 失败且命中预期报错；恢复后通过。actionlint 1.7.12 和 Skill 格式均通过。以上不是 GitHub 托管运行结果，也不校验外链、锚点、文案语义或模型生成回答。
 
 本轮 MySQL 退出，独立下载、数据库、检查副本与 actionlint 均清除；无新增 JAR 或镜像，共享缓存未动。[改动提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16ecfa834af754a9073dbb9e5994e80a968fbf65)。
+
+## 2026-12-09 08:00 · 一张券叠全单满减，按最终应付选
+
+接续 [限品优惠券](scenarios/coupon-scoped-threshold.md)的报价阶段，新增[一张券 + 全单满减](../labs/mysql-coupon-scope/README.md#order-promotion)，保留原用户券资格算法并比较「不选券」。区分券适用商品门槛和活动整单门槛，按可信业务口径决定采用券前还是券后，不能把示例当线上规则。参考 [MySQL CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html) 与 [定点数](https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html)。
+
+托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 / InnoDB / TCP TLS，`sh labs/mysql-coupon-scope/verify.sh --promotion` 两次干净下载执行。110 元订单、全单满百减 20：券前选 15 元券得 75.00；券后选 10 元券得 80.00，券后基数正好 100.00，15 元券应付 95.00；非适用商品减一分后不选券 89.99 最省；合资金额只有 49.99 时两张限品券均不出现。不选券与券同价时保留券，两个券同价按稳定 ID；排除已用券、避免负应付、拒绝非法活动参数。核对没有订单和核销写入。
+
+原始限品报价及 `--redeem` 回归通过，后者实观察到购物车和用户券的行锁。它不验证整单活动并入核销事务，不声称生产、Java Mapper、改规则并发、互斥活动、多档满减或退款分摊已验。格式、Git 差异与 Skill 10 场景、23 个标注问法检查通过，未运行认证客户端。所有 MySQL 退出，独立临时库、解包、下载均清除；无 JAR、镜像或共享缓存操作。[改动提交](https://github.com/mengxiangsama/middleware-component-lab/commit/26a35179c1d4299d66eb0d66dff746d4e2a0bcb5)。
