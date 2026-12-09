@@ -3,8 +3,8 @@ set -eu
 mode=${1:-}
 test "$#" -le 1
 case "$mode" in
-    ""|--mysql) ;;
-    *) echo "usage: sh verify.sh [--mysql]" >&2; exit 2 ;;
+    ""|--mysql|--upload) ;;
+    *) echo "usage: sh verify.sh [--mysql|--upload]" >&2; exit 2 ;;
 esac
 lab=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 dir=$(mktemp -d "${TMPDIR:-/tmp}/poi-shipment-literal-id.XXXXXX")
@@ -28,7 +28,15 @@ do
     set -- "$@" -o "$dir/${artifact##*/}.jar" "https://repo.maven.apache.org/maven2/$artifact.jar"
 done
 curl --parallel --parallel-max 4 --fail-early -fLsS --retry 1 --connect-timeout 8 --max-time 20 "$@"
-if [ "$mode" = --mysql ]; then
+if [ "$mode" = --upload ]; then
+    while read -r digest artifact; do
+        jar=$dir/${artifact##*/}.jar
+        curl -fLsS --retry 1 --connect-timeout 8 --max-time 30 \
+            "https://repo.maven.apache.org/maven2/$artifact.jar" -o "$jar"
+        printf '%s  %s\n' "$digest" "$jar" | sha256sum -c -
+    done < "$lab/upload-artifacts.txt"
+fi
+if [ -n "$mode" ]; then
     test "$(id -u)" -ne 0
     test "$(uname -m)" = x86_64
     test "$(uname -s)" = Linux
@@ -40,7 +48,7 @@ if [ "$mode" = --mysql ]; then
        "https://repo.maven.apache.org/maven2/com/mysql/mysql-connector-j/8.4.0/$connector" -o "$dir/$connector"
     printf '%s  %s\n' d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 "$dir/$connector" | sha256sum -c -
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/run_mysql.py" \
-       "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$dir"
+       "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$dir" "$mode"
 else
     java -cp "$dir/*" "$lab/Verify.java" "$dir/warehouse.xlsx"
 fi

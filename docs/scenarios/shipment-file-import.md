@@ -8,10 +8,11 @@
 | --- | --- | --- |
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
+| Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放，多文件批处理未测。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
 | CSV 与分批任务 | 来源支持约定的 CSV，或文件大到不能用一个事务；要定义进度、部分失败及重复上传的行为 | [Commons CSV 导入字段校验](../../labs/commons-csv-shipment-import/README.md)与 [Spring Batch＋H2 恢复检查点](../../labs/spring-batch-chunk-restart/README.md)为独立例程，不等同于 XLSX＋MySQL 已验大文件 |
 
-导入入口先从已认证账户确定供应商，完成模板校验，再进入数据库事务提交。只读核对最终的订单号、行号、运单号和条数；不要先转 `Long`，也不要将错误的数字格简单改格式再重传，请供应商从原始 IDs 重新导出。存入登记表不代表已经向承运商提交或已交运。API 下单超时见[快递下单结果未知](carrier-create-unknown.md)，落库后发事件见[发货 Outbox](shipment-outbox-event.md)。
+导入入口先从已认证账户确定供应商，校验文件数量和字段，再完成模板校验，再进入数据库事务提交。只读核对最终的订单号、行号、运单号和条数；不要先转 `Long`，也不要将错误的数字格简单改格式再重传，请供应商从原始 IDs 重新导出。存入登记表不代表已经向承运商提交或已交运。API 下单超时见[快递下单结果未知](carrier-create-unknown.md)，落库后发事件见[发货 Outbox](shipment-outbox-event.md)。
 
 ```sh
 sh labs/poi-shipment-literal-id/verify.sh --mysql

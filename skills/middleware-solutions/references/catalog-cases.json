@@ -514,5 +514,18 @@
       "labs/mysql-coupon-scope/README.md",
       "labs/mysql-coupon-scope/coupon-lists.sql"
     ]
+  },
+  {
+    "question": "发货 Excel 一次传两份，HTTP 返回成功却只导第一份；同名和不同名 multipart 字段怎么防漏？",
+    "index_cues": [
+      "上传两份只导第一份",
+      "同名 multipart 文件"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/poi-shipment-literal-id/README.md"
+    ]
   }
 ]

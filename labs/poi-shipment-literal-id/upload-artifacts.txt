@@ -1,0 +1,6 @@
+956ec4a0710c10c3a815bb311990d0223fc2350699cb86fea136b9b3486019b1 org/springframework/spring-beans/6.1.21/spring-beans-6.1.21
+0729b69e52ac8d9a8d03991315690f632bb0984620a0595e52580d7f3557298d org/springframework/spring-core/6.1.21/spring-core-6.1.21
+f77ae10f41eaf02bc94a6424a3bad1d80a58b168e6af032ecb40a474d9e4f82d org/springframework/spring-jcl/6.1.21/spring-jcl-6.1.21
+0c949274d53aa408165705aafbe62579c5ad77140d448afb6e81d2581e24f2c9 org/springframework/spring-web/6.1.21/spring-web-6.1.21
+acd3f20cb12c8c0b2d982a9d614023daab3de724b3ca84457c27a5c9e57c59fe org/apache/tomcat/tomcat-annotations-api/10.1.62/tomcat-annotations-api-10.1.62
+cda7ac26ff25345653f2aabcd38a53076fd2f2a305ae30c7fcaf55d38090903e org/apache/tomcat/embed/tomcat-embed-core/10.1.62/tomcat-embed-core-10.1.62

@@ -252,8 +252,7 @@ class ImportMysql {
         System.out.println("PASS: duplicate A2/B2 and numeric B4 = zero writes; corrected -1/000042, -2/000043, replay 0 new/2");
     }
 
-    public static void main(String[] args) throws Exception {
-        Path dir=Path.of(args[0]);
+    static void createFixtureSchema() throws SQLException {
         try (var db=connect(""); var cur=db.createStatement()) {
             try (var r=cur.executeQuery("SELECT VERSION()")) {
                 check(r.next() && "8.0.46".equals(r.getString(1)),"wrong server");
@@ -273,6 +272,11 @@ class ImportMysql {
                 ) ENGINE=InnoDB
                 """);
         }
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path dir=Path.of(args[0]);
+        createFixtureSchema();
         var a=new Shipment(ORDER,ORDER+"-1","000123");
         var b=new Shipment(ORDER,ORDER+"-2","123");
         // The supplier may reuse a line reference under a different order.

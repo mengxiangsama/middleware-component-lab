@@ -70,3 +70,28 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 | 两个长行号都是文本，以 `-1`、`-2` 结尾 | 分别保存运单 `000042`、`000043`，新增 2；重传新增 0、重放 2 |
 
 2026-12-10 在托管 Debian x86_64、JDK 21、POI 6.0.0、Connector/J 8.4.0、MySQL 8.0.46 的真实 XLSX 到回环 TLS 验证。此处未复现真实聚米原件或 EasyPOI Bean 映射，也不证明其他供应商同名列可以安全导入。未验证多文件上传、外部承运商写入或大批量并发。参考 [POI Cell 类型接口](https://poi.apache.org/apidocs/6.0/org/apache/poi/ss/usermodel/Cell.html)。
+
+<a id="multipart-single-workbook"></a>
+
+## 一次上传两张发货 Excel，为什么接口可能只处理了第一张？
+
+**若产品约定一次只导入一份，先看请求里实际收到了几份文件，再调用导入器。** Spring 的 `getFileMap()` 是每个字段名一个文件，同名的第二份会被折叠；不同字段名能保留两个键，但在循环内直接返回成功仍只访问第一份。只把 `return` 挪出循环，不能解决同名文件折叠，也没有定义失败后的业务结果。
+
+1. **上传入口**：将合同定为一个非空、名为 `file` 的文件。用 `getMultiFileMap().values()` 中各列表长度相加取得整个请求的文件数，再以 `getFiles("file")` 校验字段。普通表单文本不算文件。零份、两份（无论同名或异名）、错字段、空内容一律在读 Excel 或写库前拒绝。Servlet 注册处设置文件和请求大小上限；文件名不当作磁盘路径。
+2. **POI 与 MySQL**：一份通过请求校验才交给既有 [文本模板导入器](ImportMysql.java)。POI 校验整个工作簿，MySQL 事务按来源、订单号和发货行号入库。返回处理的文件数、新增行数和重放行数。生产必须从已认证上下文确定来源；本例固定合成来源，仅监听回环地址。
+3. **如果业务确实要一次多文件**：收集全部文件，明确到底要整批全成全退，还是逐文件提交并报告每份结果。前者要先校验所有文件，再把行合并进同一个业务事务，不能循环调用现有“每份自己提交”的入口；后者要为每份返回成功、失败及可安全重试的标识。两种批处理合同均非本例实测。
+
+```sh
+sh labs/poi-shipment-literal-id/verify.sh --upload
+```
+
+真实 HTTP 请求通过 Tomcat 的 Servlet multipart 解析器和 Spring `StandardServletMultipartResolver`。同名两份的实际文件数是 2，旧扁平 Map 只有 1 项；不同字段两份的 Map 有 2 项，但模拟旧的提前返回只访问 1 项。这是只读对照，不导入文件。
+
+| 请求 | HTTP / 底层业务结果 |
+| --- | --- |
+| 只传文本、两个同名文件、两个异名文件、一个错字段、一个空文件 | 400；未调用导入器，MySQL 0 行 |
+| 一份有类型错误的 XLSX | 422；调用导入器，但校验拒绝，MySQL 0 行 |
+| 一份合法 XLSX，含同一订单的两条发货行 | 200；新增 2，回读号码 `000042`、`000043` |
+| 重传同一份合法 XLSX | 200；新增 0、重放 2，MySQL 仍只保留两行 |
+
+**版本与限制：** 2026-12-10 托管 Debian 13 x86_64 / JDK 21 / Spring Framework 6.1.21 / Tomcat 10.1.62 / POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB TLS。使用嵌入式 Servlet，不是实际 Spring Boot 控制器、前端、平台或供应商集成；未验证多文件写入、限额耗尽、并发压测或鉴权。参考 [Spring multipart 解析器](https://docs.spring.io/spring-framework/docs/6.1.21/javadoc-api/org/springframework/web/multipart/support/StandardServletMultipartResolver.html)、[Spring 6.1.21 文件接口实现](https://github.com/spring-projects/spring-framework/blob/v6.1.21/spring-web/src/main/java/org/springframework/web/multipart/support/AbstractMultipartHttpServletRequest.java#L80-L99)、[HTTP 联调源码](UploadHttp.java)。

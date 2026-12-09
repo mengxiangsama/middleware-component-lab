@@ -218,6 +218,8 @@ Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的
 
 ## Spring MVC
 
+上传发货 Excel 时，先按请求合同检查实际文件数，再调用导入服务。参考 [Spring multipart 解析、POI 与 MySQL 实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：本例以嵌入式 Servlet 验证单文件合同，不是 Spring MVC 控制器路径。
+
 一个 HTTP 地址需要同时服务使用旧字段和新字段的客户端时，用 Spring MVC 版本条件映射控制器方法。Spring Boot 可以用 `spring.mvc.apiversion` 读取请求头并设置默认版本。运行 [Spring MVC + Spring Boot 4 订单 API](../../labs/spring-mvc-api-version/README.md)，核对两个 JSON 版本和无效版本的 HTTP 400。[Spring MVC 版本配置](https://docs.spring.io/spring-framework/reference/7.1/web/webmvc/mvc-config/api-version.html)
 
 ## Go net/url
