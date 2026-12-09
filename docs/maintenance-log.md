@@ -3853,3 +3853,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB/TLS。运行 `sh labs/mysql-coupon-scope/verify.sh --coupon-lists`。真实 SQL 执行两个旧条件的合成负对照，A100+B1、A10+B90 两组都进入两个标签；新模式下只进一个列表，第一组可用，第二组还差 90 元，纯 B 不匹配而不是差 0 元。覆盖两数组互斥与集合并集、未勾选/零价/同价多行、空限品范围、全场、已核销和其他买家排除；一次规则改为限 B 后，同一旧快照保持原可用标签，新快照读到版本 2 并显示差 99 元。未写订单或核销；五个原模式回归通过。未连接真实 Mapper、前端、商品名、缓存、有效期或生产系统。
 
 **Skill 和清理**　16 场景/53 带标注案例、格式及人工按“两列表重复”到 SQL 和运行证据的路径通过。未执行实际客户端回答。语法及 Git 差异检查通过。无 Docker、无镜像下载，JAR 和无存留实例已按基线核对，专用依赖和本轮临时目录已清理，不修改共享缓存。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9be8cd5f9d77c2ac1fa85649fab5c67df5a5fa8c)。
+
+## 2026-12-10 07:00 · 发货 Excel 单文件合同，拒绝多文件只导第一份
+
+检查首页、场景索引、待办、现有 POI/MySQL 实验和近期提交。旧实验验证单个工作簿的行和表头，没检验一次请求里到底有几份工作簿。对照 [Spring 6.1.21 文件映射源码](https://github.com/spring-projects/spring-framework/blob/v6.1.21/spring-web/src/main/java/org/springframework/web/multipart/support/AbstractMultipartHttpServletRequest.java#L80-L99)与 [Servlet multipart 解析器](https://docs.spring.io/spring-framework/docs/6.1.21/javadoc-api/org/springframework/web/multipart/support/StandardServletMultipartResolver.html)，在[发货文件导入场景](scenarios/shipment-file-import.md)加[单工作簿联调](../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)。只在产品约定一请求一份工作簿时采用；多文件应另选批处理合同。
+
+**实测**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Spring 6.1.21、嵌入式 Tomcat 10.1.62、POI 6.0.0、Connector/J 8.4.0、MySQL 8.0.46 InnoDB TLS。运行 `sh labs/poi-shipment-literal-id/verify.sh --upload`，通过回环 TCP 发送真实 multipart：同名两份实际收 2、旧扁平 Map 为 1；异名两份 Map 为 2、旧提前返回对照只访问 1。新入口两种均 HTTP 400，零份/错字段/空文件也拒绝，均不调用导入器、库仍空；一份异常类型工作簿 422 且不落库。一份合法文件返回 200，插入两条独立发货行，运单分别为 000042、000043；重传新增 0、重放 2。无参 SAX 类型和原 `--mysql` 均回归。没有使用实际 Spring Boot 控制器、外部供应商文件或账号，不涉及外部发货、真实 MVC/Boot 项目、并发、认证和多文件事务。
+
+**Skill 与清理**　格式检查、16 个场景/54 例静态校验及人工按“传两份只导第一份”回查代码与证据通过；没有实际客户端回答，未宣称远端 CI。退出后核对本轮 Servlet/MySQL 实例、专用 XLSX、编译结果和依赖目录/JAR 已清理，未修改共享 Maven 缓存，无 Docker 镜像。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1f5554317a677f5b6d022691f3833d3089c49513)。
