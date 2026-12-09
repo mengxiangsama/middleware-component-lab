@@ -3695,3 +3695,11 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 `sh labs/mysql-checkout-reservation/verify.sh --lock-retry`，托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL Community 8.0.46 InnoDB，REPEATABLE READ、回环 TCP/TLS，`innodb_rollback_on_timeout=OFF`、`innodb_deadlock_detect=ON`。第一次跑后完善独立物理连接和缺货不重试断言，完整冷下载跑一次；同步并保留 main 的其他更新后另复跑。第三连接实际观察第一个库存行的主键 X 锁和第二个库存行等待。1205 与 1213 回滚后都无新订单或预留、库存仍 5/7；释放竞争方，用原键在另一物理连接成功提交一次，扣成 3/6，两个预留共 3 件；同键回放不再扣。死锁是测试中故意倒序加锁，事务重量只用于控制本夹具的受害者。持续 1205 恰好尝试两次，失败不留单；缺货只执行一次，第一行库存还原。未测提交响应丢失、Spring、热点吞吐、跨库、连接池及真实支付。
 
 原默认模式、`--lifecycle` 和 `--late-payment` 回归均通过。Skill 11 场景 / 33 标注问法与格式、Shell 和 Git 差异通过；没有认证客户端。扣库存验证结束后测试 MySQL 全部退出、独立运行目录和预取依赖已移除，JDBC 驱动 JAR 预取一份、冷跑下载一份均清理，无 Docker 镜像或共享缓存操作。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/52e0321aa67a27ac1bb376d333e1bf0fd42ba34d)。
+
+## 2026-12-09 13:00 · 佣金首页显示待发摘要但不计总数
+
+现有佣金场景已验写侧转账和双流水，本轮补 [发放列表的读侧合同](../labs/mysql-commission-settlement/README.md#grant-page)：查询 `RELEASE` 操作而非双流水，50 条真实发放与待发摘要单独计数，游标使用末条实发的日期与稳定引用。补 [佣金场景](scenarios/commission-settlement-replay.md)、MySQL 组件入口和 Skill 问法。参考 [MySQL LIMIT 与稳定排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)和 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+`sh labs/mysql-commission-settlement/verify.sh --page` 预取夹具和独立冷下载各一次；托管 Debian Linux x86_64 / MySQL 8.0.46 InnoDB / CPython 3.12.16 / PyMySQL 1.1.2 / 回环 TCP TLS。一百条实发均从现有写侧入账函数取得。取首页列表之后、查总数之前，第二连接真实提交 ID101，待发从 1 分变 0：同一只读快照仍为 50 个实发 ID 100…51、1 条摘要、总数100。再翻页以日期+引用取 50…1，新请求总数101；旧 `OFFSET 50` 重复 51，到 2 就停；只用日期漏 50。刷新首页才见 101；无实发只有待发时总数0，空账户和恰好50条时无下一页，跨账户游标被拒。冷跑另加入旧日期的 ID102，落到游标之后，第二页纳入它并由下一页取得 ID1，表明这不是跨页冻结。EXPLAIN 实际是 `grant_page` / range / Using index condition，没有 filesort；不外推性能、生产接口、分页签名、跨页快照或实际提现。
+
+原默认结算模式回归仍通过回滚、同键重放、并发与月报 2 分。Skill 11 场景 / 34 标注问法、格式、Shell 语法及 Git 差异通过；未运行认证客户端。MySQL 测试实例及其本轮解包、临时数据和下载已清，无 JAR、Docker 镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/595df259762382159535079bdff92de54515ab71)。
