@@ -3757,3 +3757,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED，TCP/TLS 回环。运行 `sh labs/mysql-shipment-lease-claim/verify.sh` 两次（一次临时下载复用、一次从头下载）。A 未提交锁住 101 时 B 取到并完成 102；A 的暂存领取回滚后，101 领取代数 1。真实行锁等待在到期前由 performance_schema 观测，释放时已过期，锁后独立 SQL 重验拒绝回执。B 重领为 2；旧 A 拒绝，B 初次写入回滚无回执，再写只落一条，原票据同内容重放与改内容冲突分开。201 的负对照在锁前就发起 UPDATE，UTC_TIMESTAMP 仍取语句开始值，到期后错误命中一行，该写入回滚。业务回执为合成值，未验承运商、Redis、吞吐、续租、主从切换及应用框架。
 
 按 Skill 查“单库租约、等锁跨过到期、旧 Worker 拒绝回写”，区分 MySQL 路径、PostgreSQL/Redis 组合及真实承运商结果。目录 13 场景 / 41 标注问法、Skill 格式、Shell 与 Git 差异检查通过，没有运行客户端；早期 MySQL JDBC/其他数据库例程仅补关联，不重新标注运行日期。两个隔离 mysqld 正常退出；临时 MySQL/Python 下载、数据目录、TLS 和日志已清，无 Docker 或 JAR 操作，不动共享缓存。远端确认后删除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/06334f1080d398251d17296f9fa33085708d4356)。
+
+## 2026-12-09 19:00 · 同笔支付换通知与同单第二笔收款分开
+
+核对 `3436003` 的首页、Skill、既有支付方案、组件和待办。已有 PostgreSQL 的通知门禁，但缺用户常用 MySQL 的同库实现，以及按交易号区分同笔重投和第二笔成功。新增 [MySQL 双键和待对账](../labs/mysql-payment-notify-idempotency/README.md)，补入现存场景，不另建支付渠道或退款发送器。参考 [MySQL 唯一约束](https://dev.mysql.com/doc/refman/8.0/en/constraint-primary-key.html)、[锁定读示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与 [8.0.46 InnoDB 插入源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED，TCP/TLS 回环。运行 `sh labs/mysql-payment-notify-idempotency/verify.sh`，准备阶段做隔离预跑，19:00 到点另冷下载完整复测通过。¥19.90 的 101 订单在首笔事务强制回滚后仍 PENDING，通知/交易/待履约皆为零。实际观测第二条成功通知等待订单行锁；T-1 标为首笔，T-2 入待对账，仅 T-1 产一条待履约。相同通知重投，或换通知 ID 对应相同的首笔/额外交易，不重复产生业务结果。同通知改金额/订单、错币种或交易换绑拒绝，102 仍 PENDING；第二合成商户同文本 ID 可在本例作用域独立入账。以已归一化的合成通知测试，不代表实际验签、渠道编号范围、付款、退款、关单、消息发送或履约。
+
+按 Skill 用“同笔支付换通知 ID、同单第二笔收款、渠道交易号”找到 MySQL，以及原 PostgreSQL、签名或迟到付款路径的边界。目录 13 场景 / 42 标注问法、格式、Shell 语法和 Git 差异通过，无认证客户端实际调用。所有隔离 MySQL 退出，临时下载、TLS、数据库及日志已清；无 Docker/JAR，不动共享缓存。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/42e807c7b368b94f93a368358cc6170451496eb0)。
