@@ -3837,3 +3837,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **真实联调**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Python 3.12.16；MySQL 8.0.46 ROW/FULL → Canal Server 1.1.8 → RocketMQ 5.3.4 Remoting → Java/SQLite JDBC 3.51.2.0（库 3.51.2）。运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-empty-meta` 和 `--source-retained-meta`，两边分别使用独立夹具：停机提交 6 件、恢复后写 8 件，MySQL 都是 5 个 ID、26 件。无预设起点且新目录为空时，日志走当前末尾且选中真实水位 `binlog.000001:2650`，旧游标未修改；RocketMQ 消费及下游只有 4 个 ID、20 件，唯独停机的 6 件缺失。保留原目录时走历史位点 `binlog.000001:2313`，五个事件消费各一次，26 件全部入账。回归原 `--source-restart` 与 `--source-unflushed`。只验同一源、同文件、非 GTID；未验位点损坏、实际卷重建与云 ONS 等，未连接生产系统。
 
 **Skill 与清理**　静态检查及目录完整性通过（16 个场景、51 个带标注案例）；人工从“重启后只同步新消息”走到发货场景、对照例程与证据，不等同于客户端调用。验证后清理本轮独有的发行包、依赖 JAR、解包目录、测试实例与临时数据；镜像/JAR 基线已记录，云端无 Docker，未下载镜像或修改 Maven 缓存。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ab82c5d31499c15ca2ae957608cfd8ed54d6f88)。
+
+## 2026-12-10 05:00 · 优惠券与满减一起改版，防止拼出未发布价
+
+同步检查首页、场景索引、待办、近期提交与 Skill。已有场景分别实测券政策和活动变更，不证明联动。对照 [InnoDB 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)，在[限品优惠券场景](scenarios/coupon-scoped-threshold.md)加入[同库组合版本模式](../labs/mysql-coupon-scope/README.md#promotion-bundle)，仅在规则必须一起生效时采用。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB TCP/TLS。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-bundle`：购物车 110 元，分次读跨过真实提交，旧活动搭新券得到未发布的 80 元；老快照是 75 元，新快照是 70 元。第三连接确认两个方向的主键锁等待：管理员先发布时旧提交不建单、不核销；订单先拿锁则以版本 2 的 70 元提交，版本 3 发布后同一请求只回放，不再用券。发布回滚、过期编辑 CAS、不同提交不复用也通过。无参数、`--redeem`、`--promotion`、`--promotion-checkout` 四个旧模式均回归通过。未测多活动、跨库缓存、锁超时吞吐、Java Mapper、实际售后/支付。
+
+**Skill 分层与清理**　静态校验、16 个场景/52 条带标注案例及手工检索路径通过。Codex CLI 0.172.0-alpha.2 原生项目发现通过；一次 `--ephemeral` 只读显式调用在模型前因 app-server 初始化遇只读文件系统退出，未得到回答，不能算客户端回答验收。只清理本轮部署的临时 Skill 链接、库实例、解包依赖及临时文件；基线及试验目录已核验，无 Docker 镜像或共享 Maven 缓存改动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b25fd99998cc29dea5684ee28f4ab5924196faa)。
