@@ -58,6 +58,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ## Redis
 
+业务问题入口：[Redis 挂了要重新登录吗](../scenarios/login-session-availability.md)，区分暂时不可用、会话丢失、恢复与退出重试。
+
 仓库的 Maven 依赖和 Compose 未固定 Redis 服务端或客户端版本。本节以 Redis Open Source 7.4.2 和同版本的 `redis-cli` 为例。大部分示例使用 Docker 镜像 `redis:7.4.2`，RDB、AOF、主从复制和键空间通知实验使用源码构建。 [Redis 7.4.2 官方发布记录](https://github.com/redis/redis/releases/tag/7.4.2)
 
 | 功能 | 教程状态 | 用法 |
@@ -1350,6 +1352,8 @@ after refresh: price-v2
 Spring Cache 是 Spring Framework 的方法级缓存抽象。应用用 `@EnableCaching` 启用，再接一个具体的 `CacheManager`。读方法可用 `@Cacheable`，写成功后用 `@CacheEvict` 清除相同的键。需要本机热点缓存时可选 Caffeine，接入步骤见 [商品改价组合](#搭配-spring-cache-处理商品改价)。[Spring Cache 注解说明](https://docs.spring.io/spring-framework/reference/6.2/integration/cache/annotations.html)
 
 ## Spring Session
+
+相关场景：[登录会话故障与恢复](../scenarios/login-session-availability.md)。本节历史共享会话实验未验证 Redis 故障时的 HTTP 映射。
 
 Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实例配置相同 Redis 数据库及命名空间，并使用兼容的会话序列化。浏览器通过同一服务入口转发 `SESSION` Cookie，登录身份和短时草稿可随会话在实例间读取。运行 [Spring Session + Redis](../../labs/spring-session-redis/README.md)，检查跨实例读写和退出后旧 Cookie 的响应。[Redis 会话指南](https://docs.spring.io/spring-session/reference/guides/boot-redis.html)
 

@@ -158,5 +158,32 @@
     "index_cues": ["商品行分次退", "优惠分摊后部分退款", "退款一分钱尾差"],
     "scenarios": ["partial-refund-budget"],
     "evidence": ["labs/mysql-partial-refund-budget/README.md"]
+  },
+  {
+    "question": "Redis 登录要是 Redis 挂了咋办，是重新登录还是咋搞？",
+    "index_cues": [
+      "Redis登录挂了",
+      "Redis故障重新登录",
+      "503不清登录态"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/README.md"
+    ]
+  },
+  {
+    "question": "Redis 会话数据丢了，和退出失败重试是一回事吗？",
+    "index_cues": [
+      "会话丢失",
+      "退出失败重试"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/README.md"
+    ]
   }
 ]

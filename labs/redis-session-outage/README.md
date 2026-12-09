@@ -1,0 +1,63 @@
+# Redis 登录态不可用与恢复
+
+**解决什么业务问题？** 用户已经登录，Redis 暂时停机时应提示服务不可用，还是清除登录态、让用户重新登录？退出请求失败后能否声称已经退出？
+
+**建议怎么使用？** 已经采用 Redis 保存不透明会话令牌时，在认证适配器区分「Redis 成功读到空值」与「Redis 命令失败」。前者返回 401；后者返回 503，客户端保留令牌并提示稍后再试。重新登录本身也依赖 Redis 写入，停机时不能用反复登录解决故障。单 Redis 的可用性要求更高时再评估高可用拓扑，本实验不提供故障转移结论。
+
+## 组件分工与接入位置
+
+- [app.py](app.py) 是 Python 标准库 HTTP 服务和认证适配器。测试身份由启动参数传入；正式应用应换成自己的身份源。它使用随机 256 位不透明 Bearer 令牌，不发送或清除 Cookie。
+- redis-py 5.2.1 连接 Redis；显式配置连接与读取超时各 0.3 秒、`Retry(NoBackoff(), 0)`，不自动重试认证读写。Redis 命令失败映射为后端不可用，不能把 Redis 认证配置错误、只读或存储错误当作用户未登录。
+- Redis 7.4.2 保存 `lab:session:<令牌SHA256>` → 用户标识，`SET ... NX EX 120` 创建固定寿命会话，`GET` 校验，`DEL` 撤销。不使用滑动续期或本地会话缓存。
+
+接到项目中的登录控制器、鉴权中间件和退出控制器。前端对 401 清除无效令牌并进入登录流程，对 503 保留令牌并提示故障。401 附带 `WWW-Authenticate: Bearer`。访问令牌使用 TLS 传输，禁止写入日志；本例仅绑定回环 HTTP，不是公网部署配置。若改用 Cookie，还需要自行处理 Secure、HttpOnly、SameSite 与 CSRF，不能直接照搬 Bearer 交互。
+
+| 路径 | 输入及业务结果 | 故障与重试 |
+| --- | --- | --- |
+| `POST /login` | JSON `username`、`password`；Redis 确认写入后才返回 200 与 `token`、`expires_in` | 合法身份但 Redis 失败返回 503，不返回令牌；密码错误返回 401 |
+| `GET /me` | `Authorization: Bearer <token>`；会话存在时返回 200 与 `user` | 成功读到空值返回 401；Redis 失败返回 503，不降级放行 |
+| `POST /logout` | 相同 Bearer；确认 `DEL` 返回后才返回 204 | Redis 失败返回 503、`logout_unconfirmed`；恢复后用同一令牌重试。`DEL` 为 0 或 1 都可返回 204，重复撤销幂等 |
+
+## 最小依赖和运行
+
+需要 Python 3.10+（`venv` 与 pip）、C 编译器、GNU Make、curl、tar，以及下载依赖的网络；不需要 Docker、JDK 或共享依赖缓存。从仓库根执行：
+
+```sh
+sh labs/redis-session-outage/verify.sh
+```
+
+[verify.sh](verify.sh) 在独立临时目录创建 venv，固定安装 `redis==5.2.1`，下载并编译官方 Redis 7.4.2。归档 SHA256 固定为 `4ddebbf09061cbb589011786febdb34f29767dd7f89dbe712d2b68e808af6a1f`，来源见 [Redis 官方摘要表](https://github.com/redis/redis-hashes/blob/master/README)。下载不符立即失败。若已有专用于测试的可执行文件，可跳过下载和编译：
+
+```sh
+sh labs/redis-session-outage/verify.sh --redis-server /absolute/path/to/redis-server
+```
+
+脚本不连接已运行的 Redis；它选择回环临时端口并创建自己的 Redis 进程。就绪后核对 Redis `INFO server` 的进程 ID，端口若被其他进程抢占则在写入前中止。测试用账号、密码、令牌和数据目录均随机生成，不输出认证材料。
+
+## 核对结果与证据
+
+2026-12-09 在 macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2 上运行真实 HTTP + Redis。首次完整下载运行后，补充退出重试控制和进程归属检查，再完整下载复跑最终版本，并由主维护者独立完整下载复验通过。对应执行逻辑见 [verify.py](verify.py)，最终版关键实测输出：
+
+```text
+PASS outage: /me=503, /login=503, /logout=503; no issued token or Set-Cookie; each <2s
+PASS retained snapshot: same bearer token returns 200 after restart
+PASS outage logout recovery: same token retry=204, repeated retry=204, /me=401
+PASS empty store: old token=401; new login=200; logout and repeated logout=204; old token=401
+PASS actual Redis expiry: shortened 1s TTL -> /me=401
+```
+
+测试先成功登录并验证 TTL，显式 `SAVE` 后停止 Redis，实际向三个 HTTP 端点发请求。保留 RDB 的原目录重启后，同一令牌恢复；把故障时未确认的退出重试完成后，它才失效。随后重新登录，先独立确认新令牌仍然有效，再停止进程、从全新空目录启动 Redis，验证此前有效的令牌变成 401。这避免拿已经退出的令牌充当数据丢失证据。最后另建会话，把真实 Redis TTL 缩到一秒，等 Redis 实际删除后核对 401。
+
+401 只表示会话无效；不能仅凭空值区分过期、主动退出、驱逐、数据丢失等具体原因。临时故障恢复也只有在会话数据仍在且未过期时才可继续使用。RDB 重载验证不等于掉电不丢数据。
+
+## 竞争、失败与未覆盖范围
+
+- 同一令牌固定 TTL；认证读取不续命，重复读取没有写副作用。退出前已完成鉴权的在途请求不会被撤销操作追溯取消。转账等关键业务仍需在业务提交处检查自身授权与约束。
+- `SET` 已执行但响应丢失时，客户端不能确认登录结果，本例返回 503；服务端可能留下无人持有、到期删除的会话。本轮只实测连接拒绝，没有注入该响应丢失窗口。登录重试会创建新会话，不提供单设备或唯一会话约束。
+- `DEL` 可能已执行但响应未知；因此故障时不声称退出成功。恢复后重试同一个 `DEL` 能完成幂等撤销。本轮实测的是停机时未确认、恢复后重试，不是丢失响应注入。
+- 客户端若要求立即隐藏个人信息，可以清除本机令牌，但应提示服务端撤销未确认；仅清本机不能证明令牌在其他设备失效。不要在 Redis 故障时启用未经设计的本地鉴权缓存。
+- 没有实测 Sentinel/Cluster、主从切换、复制丢写、磁盘故障、网络黑洞、并发压测、Spring Session 故障映射或 JWT。已有 Spring Session 的正常跨实例共享与退出证据见 [原实验](../spring-session-redis/README.md)，不与本实验合并为 Spring 联调结论。
+
+成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除两份临时数据目录；包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
+
+官方依据：[Redis 会话存储](https://redis.io/docs/latest/develop/use-cases/session-store/) · [持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · [SET](https://redis.io/docs/latest/commands/set/) · [DEL](https://redis.io/docs/latest/commands/del/) · [redis-py 5.2.1 重试实现](https://github.com/redis/redis-py/blob/v5.2.1/redis/retry.py)

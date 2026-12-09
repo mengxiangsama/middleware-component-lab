@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [登录会话故障与恢复](login-session-availability.md) | Spring Session 过滤器故障映射、Sentinel 切换、写入成功但应答丢失、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期；已有 Spring Session 历史正常路径独立，不作为故障联调。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、1213/1205 重试、真实支付与跨库预留 | 已验 Java/MySQL 建单扣减与到期释放共用同表，未验证支付渠道。 |
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 可变券规则版本、锁超时重试、多张券或多档活动、实际业务退券规则 | MySQL 已验单券与一档活动的报价和同库版本化提交；未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 多线程快照切换、多文件配置同版本、冷启动拒绝接单 | 本机仅验证两个格式的配置解析与拒绝坏配置，未验证部署和真实调度。 |
