@@ -120,6 +120,12 @@
     "evidence": ["labs/mysql-coupon-scope/README.md"]
   },
   {
+    "question": "购物车报价后满减规则变更，下单怎么提示重新确认，才能不提前核销或换掉手选券？",
+    "index_cues": ["满减规则变更", "旧报价不核销", "手选券不替换"],
+    "scenarios": ["coupon-scoped-threshold"],
+    "evidence": ["labs/mysql-coupon-scope/README.md", "labs/mysql-coupon-scope/promotion_checkout_lab.py"]
+  },
+  {
     "question": "仓库少了必填配置，怎样保留旧配额？",
     "index_cues": ["必填层", "错误配置保留旧配额"],
     "scenarios": ["warehouse-quota-reload"],
