@@ -3703,3 +3703,17 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 `sh labs/mysql-commission-settlement/verify.sh --page` 预取夹具和独立冷下载各一次；托管 Debian Linux x86_64 / MySQL 8.0.46 InnoDB / CPython 3.12.16 / PyMySQL 1.1.2 / 回环 TCP TLS。一百条实发均从现有写侧入账函数取得。取首页列表之后、查总数之前，第二连接真实提交 ID101，待发从 1 分变 0：同一只读快照仍为 50 个实发 ID 100…51、1 条摘要、总数100。再翻页以日期+引用取 50…1，新请求总数101；旧 `OFFSET 50` 重复 51，到 2 就停；只用日期漏 50。刷新首页才见 101；无实发只有待发时总数0，空账户和恰好50条时无下一页，跨账户游标被拒。冷跑另加入旧日期的 ID102，落到游标之后，第二页纳入它并由下一页取得 ID1，表明这不是跨页冻结。EXPLAIN 实际是 `grant_page` / range / Using index condition，没有 filesort；不外推性能、生产接口、分页签名、跨页快照或实际提现。
 
 原默认结算模式回归仍通过回滚、同键重放、并发与月报 2 分。Skill 11 场景 / 34 标注问法、格式、Shell 语法及 Git 差异通过；未运行认证客户端。MySQL 测试实例及其本轮解包、临时数据和下载已清，无 JAR、Docker 镜像或共享缓存改动。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/595df259762382159535079bdff92de54515ab71)。
+
+## 2026-12-09 手动续轮 · 未决退款在正常 JVM 重开后仍保留原金额
+
+**选题理由与新增价值**　从 `22e66e9` 同步，检查首页、Skill、场景与待办，以及近期下单锁重试、佣金分页和退款方案。原 [H2 退款未决槽](../labs/h2-refund-pending-line/README.md)只验证同 JVM 内存库，不能作为重启恢复证据。本轮补 [部分退款场景](scenarios/partial-refund-budget.md)的正常进程退出后文件库重开步骤，复用原 `reserve()`、`settle()` 金额及事务规则；首页、H2 组件回链、场景和 Skill 问法同步更新。已有 MySQL 的项目仍优先同库付款级预算，不把 H2 单行门禁当多行总额度或迁移建议。
+
+**真实验证**　用户授权的 Mac、macOS 26.5 ARM64、OpenJDK 25，H2 JDBC 实际报告 `2.3.232 (2024-08-11)`。`sh labs/h2-refund-pending-line/verify.sh --restart` 在独立临时目录下载固定 H2 JAR、编译 classes；实现者与根维护者分别运行最终版本通过。父 JVM 依次启动四个不同子 JVM，确认前一进程正常关闭 JDBC 并退出 0，才启动下一进程，共用同一绝对路径文件库。只有首阶段执行 schema，后续 `IFEXISTS=TRUE` 且不建表或重置记录。
+
+A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、pending_id=A，同 ID 回放仍 333，改件数拒绝，B 被挡且无申请残留，UNKNOWN 结果不释放。第三个子 JVM 只在合成明确 FAILED 后释放 A；B 两件 666 分、C 一件 334 分分别 SUCCESS，重复成功无增量。第四个 JVM 独立重开核 A FAILED/333、B SUCCESS/666、C SUCCESS/334，成功 3 件/1000 分、未决 ID NULL、PENDING 冻结合计 0。原内存并发、A 迟到成功后 B=667 的分支一并回归；无参数原命令另独立复跑通过。
+
+**覆盖边界**　这些是正常提交、关闭连接及进程退出后重开，不是 SIGKILL、掉电、文件损坏或同时多 JVM 共享文件库。数据库仍把结果未知的申请记为 PENDING，UNKNOWN 是本例结算输入，不虚构新增持久化状态。终态由合成输入提供，没有真实退款渠道、付款级多行预算、MySQL 联调、集群或自动发送/查单 Worker 恢复。参考 [H2 2.3.232 内存库与文件关闭说明](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/features.html)、[官方发行](https://github.com/h2database/h2database/releases/tag/version-2.3.232)与 [JDBC Connection](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html)。
+
+**Skill 和仓库检查**　格式有效（独立 PyYAML 6.0.2）；目录脚本通过 11 场景、36 个标注问法及本地文件链接。独立按 Skill 查 H2 正常重启、强杀/掉电证据缺口，并抽查 MySQL 同付款多行退款仍先命中付款级预算；格式/链接检查、检索演练与实际客户端调用分开记录，本轮未安装或调用客户端。Shell 语法、Git staged/unstaged 差异通过。根 Maven verify（JDK 25、隔离 Wrapper/依赖目录）通过：14 项报告、0 失败、0 错误、3 跳过；跳过的 Broker 测试不算联调。
+
+**互斥、清理及发布**　手动轮实际 13:35 开始，取得工作区外共享本机 flock，记录运行者、PID、基线及检查点；无定时任务变更。各次 H2 父子 JVM 均退出，运行脚本清掉本轮 H2 JAR、classes 和文件数据库；保存证据后清除根 Maven target/JAR、隔离下载及 Wrapper，不动共享缓存。Docker daemon 不可用，无法枚举镜像基线，未创建或操作任何容器/镜像。独立检出、格式校验环境与本轮日志在远端确认后清理；原有未发布源码草稿仍归档保留。推送前再次 fetch，使用普通快进发布，最终远端 SHA、结束时段和后清理结果写本任务检查点，结果仅发当前对话。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a06398e64b3ac612096d819f9337222af518f48c)。
