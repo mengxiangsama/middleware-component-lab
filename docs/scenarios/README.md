@@ -9,7 +9,7 @@
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额 |
 | commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时 |
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在；释库后迟到付款 |
-| partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试 |
+| partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试；商品行分次退；优惠分摊后部分退款；退款一分钱尾差 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失 |
 | shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期 |

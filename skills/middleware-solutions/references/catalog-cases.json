@@ -152,5 +152,11 @@
     "index_cues": ["儿童自行车车架尺寸"],
     "scenarios": [],
     "evidence": []
+  },
+  {
+    "question": "用了限品券和全单满减，两件商品每次退一件，怎么用原实付金额算，不差一分钱？",
+    "index_cues": ["商品行分次退", "优惠分摊后部分退款", "退款一分钱尾差"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md"]
   }
 ]

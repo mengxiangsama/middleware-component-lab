@@ -232,6 +232,8 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 承运商补写已有运单的运费时，用唯一键定位原记录，并明确写出要更新的列。运行 [MySQL 运单回调补写](../../labs/mysql-callback-upsert/README.md)，比较两种冲突处理下的主键、人工备注和触发器记录，并检查 `ON DELETE CASCADE` 下的原签收单。[唯一键冲突更新](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
 
+- **优惠后按件部分退款**：锁原付款保护全单额度，用结算行实付快照和成功件数计算本次应退，不重算当前优惠。见 [MySQL 实测](../../labs/mysql-partial-refund-budget/README.md#line-allocation)。
+
 ## MySQL JSON_TABLE
 
 物流服务将回调保存到 MySQL JSON 列，SQL 可用 `JSON_TABLE` 拆出费用行，以 `FOR ORDINALITY` 保留原数组中的位置，并把金额转为 `DECIMAL`。运行 [MySQL 发货费用对账](../../labs/mysql-json-table-shipment-fees/README.md)，核对完整单据的合计，以及金额字段缺失、显式 JSON `null` 和类型不符的处理。[MySQL 8.4 JSON_TABLE](https://dev.mysql.com/doc/refman/8.4/en/json-table-functions.html)
