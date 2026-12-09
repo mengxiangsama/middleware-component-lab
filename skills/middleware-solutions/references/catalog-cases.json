@@ -278,5 +278,11 @@
         "partial-refund-budget"
       ]
     }
+  },
+  {
+    "question": "批量发货的 Excel 里订单号 19 位，行号有 -1 后缀还报 Long 转换，怎么导入 MySQL 不丢零也不重写原运单？",
+    "index_cues": ["批量发货Excel", "19位订单号带后缀", "导入误把行号转Long"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/poi-shipment-literal-id/README.md"]
   }
 ]

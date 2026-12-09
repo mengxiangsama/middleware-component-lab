@@ -1,0 +1,19 @@
+# 批量导入发货 Excel，保住长订单号和运单行号
+
+**解决什么业务问题？** 供应商发来一张 XLSX；同订单内有两条发货行，行号末尾是 `-1`、`-2`，运单号可能有前导零。Excel 把号码存成数值时可能已改掉长号，把 `000123` 和 `123` 当一个号码也会串单。重复上传时只接受相同内容，不能把已登记的运单静默盖掉。
+
+**建议怎么使用？** 模板的订单号、发货行号、运单号都存**原始文本**。Java 用 POI 按表头校验单元格原始类型，拒绝数字、公式和缺格，明确报告坐标；校验完整小表后，MySQL 用「供应商＋订单号＋发货行号」唯一定位，写字符串。原运单一致是重放，不再插入；不一致则整批回滚并核查，改运单另走授权流程。
+
+| 方案 | 适用条件与取舍 | 本库证据 |
+| --- | --- | --- |
+| Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
+| 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
+| CSV 与分批任务 | 来源支持约定的 CSV，或文件大到不能用一个事务；要定义进度、部分失败及重复上传的行为 | [Commons CSV 导入字段校验](../../labs/commons-csv-shipment-import/README.md)与 [Spring Batch＋H2 恢复检查点](../../labs/spring-batch-chunk-restart/README.md)为独立例程，不等同于 XLSX＋MySQL 已验大文件 |
+
+导入入口先从已认证账户确定供应商，完成模板校验，再进入数据库事务提交。只读核对最终的订单号、行号、运单号和条数；不要先转 `Long`，也不要将错误的数字格简单改格式再重传，请供应商从原始 IDs 重新导出。存入登记表不代表已经向承运商提交或已交运。API 下单超时见[快递下单结果未知](carrier-create-unknown.md)，落库后发事件见[发货 Outbox](shipment-outbox-event.md)。
+
+```sh
+sh labs/poi-shipment-literal-id/verify.sh --mysql
+```
+
+2026-12-09 在云端用 POI 6.0.0 / JDK 21 / Connector/J 8.4.0 / MySQL 8.0.46 实测。未连供应商、承运商或商城，未测大文件分批、鉴权实现、并发上传或外部发货。
