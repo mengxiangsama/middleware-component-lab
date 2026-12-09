@@ -3733,3 +3733,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB，回环 TCP/TLS。运行 `sh labs/mysql-warehouse-quota-revision/verify.sh`（独立冷下载、以及仅本轮临时发行包各一次）。验证冷启关闭读取，缺项、重复仓、越界和布尔配额不替换活动版；候选明细与活动指针写入后回滚，独立连接始终看旧 v1=12/30，v2 无残留。真实两发布连接争锁由 performance_schema 观测；旧编辑等待后被拒绝，无 v3。READ COMMITTED 请求重查活动指针读出混搭 12/24；固定 v1 读 12/30，下一请求 v2 为 18/24。不把合成配额测试视为实际派单；未验证 Java Mapper、缓存、只读副本、旧版删除及提交响应未知。
 
 按 Skill 从“整版发布、活动指针、请求不混读”定位原仓区场景、MySQL 命令与证据，复核严格文件路径；目录 12 场景/38 标注问法、Skill 格式、Shell 语法和 Git 差异检查通过，未运行客户端。INI 和四项 YAML 原测试回归通过。本轮两个 mysqld 正常退出，独立数据库、安装包、TLS 和试验目录已清；JAR 基线与结果均无，环境无 Docker，未使用镜像或共享缓存。仅在推送确认后清理一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8fb45fe01a2d10f6c2907296564bc6b37a9531ec)。
+
+## 2026-12-09 16:00 · 下单提交断线，用原结算键确认而不重复扣库
+
+从 `8ed7d91` 同步首页、场景目录、Skill、待办、组件和近期提交。已有 1205/1213 明确回滚重试，没有提交请求或响应丢失的直接证据。选择 [下单结算提交断线](../labs/mysql-checkout-reservation/README.md#commit-gap)，沿用原订单、预留和唯一键，不另建订单方案。参考 [Connector/J 官方提交排查](https://dev.mysql.com/doc/connector-j/en/connector-j-usagenotes-troubleshooting.html)及核对 [8.4.0 ConnectionImpl 源码](https://github.com/mysql/mysql-connector-j/blob/8.4.0/src/main/user-impl/java/com/mysql/cj/jdbc/ConnectionImpl.java)。
+
+托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB REPEATABLE READ。运行 `sh labs/mysql-checkout-reservation/verify.sh --commit-gap` 两次（同轮临时下载和独立冷跑各一次）。不解密 TLS 的回环转发器仅在 JDBC 提交阶段切断选定方向：截断请求时独立连接查无订单与预留、库存 5/7；截断回包时独立连接确认已有原单、两条预留、库存 3/6。两种实际 JDBC 异常均为 08S01，均未走 1205/1213 原地重试。用新连接沿用同一买家、原键及原内容，分别建单或返回原单，最终各一单、两条预留、可用量 3/6。重放仍是同一单号，改数量拒绝。未验证真实商城、支付、连接池、主从切换或线上代理。仓库示例的读空只代表当次查询不可见，不授权换键补单。
+
+无参数、`--lock-retry`、`--lifecycle`、`--late-payment` 回归通过。按 Skill 用“提交断线、08S01、按原键查订单”找到现有结算场景和本实验，区分锁错误与提交未知。目录 12 场景 / 39 标注问法、Skill 格式、Shell 语法和 Git 差异通过，未运行认证客户端。六个 MySQL 夹具退出；下载、生成 JAR、独立数据库、TLS 与临时文件已精准清理，未用 Docker 或共享缓存。远端确认后清独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/306a4d572ddd4e4ed44cf49460f95f7840473f82)。
