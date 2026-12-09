@@ -3657,3 +3657,19 @@ Skill 10 场景、21 个标注问法、格式和 Git 差异检查通过，未运
 **Skill 与仓库检查**　Skill 格式校验通过（隔离 PyYAML 6.0.2）；`python3 -B skills/middleware-solutions/scripts/check-catalog.py` 通过 11 场景、28 个标注问法及本地文件链接。另按 Skill 实际阅读四问：登录故障、Redis 发货租约、RocketMQ 漏发补扫、JWT 踢人/刷新缺口，命中与证据范围正确；修正场景页和待办的中间态。标注夹具检查、只读检索演练与客户端安装/调用分别记录，未安装或调用用户客户端。Shell 语法、Python AST、Git staged/unstaged 差异通过。仓库根 `./mvnw -B -ntp verify` 使用 JDK 25 和隔离 Maven 依赖目录通过：14 项报告、0 失败、0 错误、3 跳过；跳过的外部 Broker 测试不计作联调证据。
 
 **互斥、清理与发布**　实际启动北京时间 11:25，使用工作区外的本任务共享状态目录保存本机排他 flock、运行者/PID、基线及检查点；应用活动列表未见其他正在运行的同仓库聊天，上一轮远端记录已收尾。本机锁不宣称跨主机协调。GitHub 写入权限和 Git 推送预检通过；推送前再次 fetch，采用普通快进推送，不覆盖远端更新。测试 HTTP 线程及所有自建 Redis 进程均退出，临时数据、venv、下载、源码与编译输出已清；另已保存 Maven 验证结果并移除本轮 target/JAR、隔离 Maven 包和 Wrapper，未碰共享缓存。Docker daemon 不可用，未能枚举镜像基线，也未创建或操作任何镜像/容器。独立检出及校验环境保留到远端提交确认后清除；最终远端 SHA、实际结束时间和该部分清理结果写入本任务检查点。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e807e5fabba61680dc9ce4cd4c52e72870263df2)。
+
+## 2026-12-09 手动续轮 · Redis 已执行，但登录或退出收不到成功应答
+
+**选题理由与新增价值**　从 `f74d228` 同步，检查首页、场景、Skill、待办、Redis 组件和前轮记录。接续 [登录会话故障与恢复](scenarios/login-session-availability.md)，补前轮明确未覆盖的成功响应丢失窗口；复用同一 [HTTP + Redis 例程](../labs/redis-session-outage/README.md)，不另建近义场景。首页、Redis 回链、索引关键词和两条业务问法随之更新。官方依据为 [redis-py 5.2.1 命令执行](https://github.com/redis/redis-py/blob/v5.2.1/redis/client.py#L500-L535)、[读取异常后断连](https://github.com/redis/redis-py/blob/v5.2.1/redis/connection.py#L540-L573)、[Redis SET](https://redis.io/docs/latest/commands/set/)与 [DEL](https://redis.io/docs/latest/commands/del/)。
+
+**真实联调**　北京时间 11:39 开始，在用户授权的 Mac 独立检出运行；macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2，固定官方源码归档摘要、隔离编译与 Python 依赖。`sh labs/redis-session-outage/verify.sh` 完整下载实跑，最终版本由主维护者独立完整下载复验。新增 [RESP2 中继](../labs/redis-session-outage/fault_relay.py)逐帧转发到真实 Redis，收到完整成功响应后只丢弃指定的一次响应并关闭客户端连接，不用假 Redis 或模拟返回值。应用命令计数、真实 RESP 回复与独立直连键状态分别核对。
+
+- 登录：中继收到 SET `+OK`，HTTP 仍为 503、没有令牌；只转发一次 SET。独立连接比基线多一个会话，值和正 TTL 正确；把该隔离键 TTL 缩为一秒后等到删除，未声称等待默认 120 秒。
+- 鉴权：GET 成功回复丢失后 HTTP 503，计数仅增一，直连数据仍在；同令牌的下一次显式请求重连后返回 200。
+- 退出：DEL 的真实 `:1` 被丢弃，HTTP 503、`logout_unconfirmed`，直连键已不存在，原令牌查询 401。再用同令牌退出两次，各自真实收到 `:0` 并返回 204，DEL 总计三次，区分一次失败命令与两次显式重试。
+
+原停机、受控 RDB 重载、空库重登、退出重试与真实过期均回归通过。另用真实 Redis PING 建连接，确认两端 socket 仍活跃后注入上下文异常，在客户端主动关闭前断言中继的接收/转发线程和连接已清理。独立审查指出旧探针先关客户端导致证据偏弱，修正后完整复跑通过。只验证顺序 RESP2、单实例、主动断连式成功应答丢失；不代表保持连接的读取超时、网络黑洞、Pipeline/RESP3、掉电持久性、Sentinel/Cluster、Spring Session 或 JWT 联调。零自动重试不妨碍后续显式请求重新连接。
+
+**Skill 检查与验收**　格式通过（隔离 PyYAML 6.0.2）；目录脚本通过 11 场景、30 个标注问法和文件链接。独立按 Skill 读取两条应答丢失问法，均命中登录场景与对应例程；抽查 Redis 发货租约仍走发货场景。上述分别为格式/链接检查、检索演练，未安装或调用客户端。Python AST、Shell 语法、Git staged/unstaged 差异通过。按贡献规范运行仓库根 Maven verify（JDK 25、独立 Wrapper 与依赖目录）通过：14 项报告、0 失败、0 错误、3 跳过；未将跳过的 Broker 用例视为实测。
+
+**清理、互斥与发布**　复核前轮检查点已结束、本机锁实际可取得后，持有工作区外共享状态目录的同一排他 flock，记录运行者、PID、基线和接续步骤。Docker daemon 不可用，未枚举镜像 ID/标签，也未启动或操作任何容器/镜像。所有本轮 Redis、HTTP 线程和中继线程/连接均停止，临时数据、下载、归档、venv、源码和编译输出已清；仓库回归生成的 JAR/target 与隔离 Maven 包在保存证据后移除，不碰共享缓存。独立检出和校验环境只保留到远端确认，推送后清理并写最终检查点。推送前再次 fetch，以普通快进发布；实际远端 SHA、结束时段与后续清理结果写本任务检查点，结果仅发当前对话。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/22be680743ae88990e6f97cc44c05b217457bf94)。
