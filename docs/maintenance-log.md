@@ -3749,3 +3749,11 @@ A 冻结 1 件/333 分提交后退出；第二个子 JVM 读到 A=PENDING/333、
 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / redis-py 5.2.1，真实 MySQL 8.0.46 InnoDB 回环 TLS + Redis 7.4.12 回环 TCP。最终 `sh labs/mysql-redis-stock-view/verify.sh` 以冷下载构建及同轮临时发行包各跑一次。完整快照的相邻 BIGINT 版本 9007199254740992/3 可精确区分；晚到库存 5 不复活下架商品，重投忽略、同版异状态拒绝。DEL 后旧事件不建键；主库回填仍下架。读到旧快照但落缓存前已见上架 2 的事件，脚本提高版本下限，拒绝旧快照，查询重读后才显示 2。旧加载标识不能覆盖重建后的下架结果。测试从真实 MySQL 待发记录取值并手工安排重放顺序；未提交/回滚的记录对独立连接不可见。未连 Broker 或商城，DEL 非真实淘汰；未验复制、漏发补偿和消息延迟上界。
 
 从商品下架/旧库存/迟到回填命中新场景、SQL 与 Lua，再核对最后一件库存仍路由到结算、退出异常仍路由到会话。目录校验 13 场景 / 40 标注问法，格式、Shell 和 Git 差异检查通过；无真实客户端生成回答。各次 Redis 和 MySQL 均退出；独立下载、二进制编译产物、TLS、数据库和临时目录已清，无 Docker 或共享缓存动作。远端确认后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67a16e7c24c85508815195fc46054905299baf25)。
+
+## 2026-12-09 18:00 · MySQL 发货任务超时重领与锁后拒绝过期回执
+
+从 `3a84060` 同步首页、现有发货场景、待办、Skill、MySQL 分册和近期提交。MySQL 基础 SKIP LOCKED 例程只验领取，PostgreSQL 已有租约而 MySQL 尚无。新增 [MySQL 单库租约](../labs/mysql-shipment-lease-claim/README.md)作为已有 MySQL 的简化路径，不要求 Redis。参考官方 [SKIP LOCKED 多连接示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[日期时间语义](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)与 [8.0.46 时间函数源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_timefunc.cc)。
+
+托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED，TCP/TLS 回环。运行 `sh labs/mysql-shipment-lease-claim/verify.sh` 两次（一次临时下载复用、一次从头下载）。A 未提交锁住 101 时 B 取到并完成 102；A 的暂存领取回滚后，101 领取代数 1。真实行锁等待在到期前由 performance_schema 观测，释放时已过期，锁后独立 SQL 重验拒绝回执。B 重领为 2；旧 A 拒绝，B 初次写入回滚无回执，再写只落一条，原票据同内容重放与改内容冲突分开。201 的负对照在锁前就发起 UPDATE，UTC_TIMESTAMP 仍取语句开始值，到期后错误命中一行，该写入回滚。业务回执为合成值，未验承运商、Redis、吞吐、续租、主从切换及应用框架。
+
+按 Skill 查“单库租约、等锁跨过到期、旧 Worker 拒绝回写”，区分 MySQL 路径、PostgreSQL/Redis 组合及真实承运商结果。目录 13 场景 / 41 标注问法、Skill 格式、Shell 与 Git 差异检查通过，没有运行客户端；早期 MySQL JDBC/其他数据库例程仅补关联，不重新标注运行日期。两个隔离 mysqld 正常退出；临时 MySQL/Python 下载、数据目录、TLS 和日志已清，无 Docker 或 JAR 操作，不动共享缓存。远端确认后删除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/06334f1080d398251d17296f9fa33085708d4356)。
