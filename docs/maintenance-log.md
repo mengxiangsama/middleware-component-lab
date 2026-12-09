@@ -3845,3 +3845,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB TCP/TLS。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-bundle`：购物车 110 元，分次读跨过真实提交，旧活动搭新券得到未发布的 80 元；老快照是 75 元，新快照是 70 元。第三连接确认两个方向的主键锁等待：管理员先发布时旧提交不建单、不核销；订单先拿锁则以版本 2 的 70 元提交，版本 3 发布后同一请求只回放，不再用券。发布回滚、过期编辑 CAS、不同提交不复用也通过。无参数、`--redeem`、`--promotion`、`--promotion-checkout` 四个旧模式均回归通过。未测多活动、跨库缓存、锁超时吞吐、Java Mapper、实际售后/支付。
 
 **Skill 分层与清理**　静态校验、16 个场景/52 条带标注案例及手工检索路径通过。Codex CLI 0.172.0-alpha.2 原生项目发现通过；一次 `--ephemeral` 只读显式调用在模型前因 app-server 初始化遇只读文件系统退出，未得到回答，不能算客户端回答验收。只清理本轮部署的临时 Skill 链接、库实例、解包依赖及临时文件；基线及试验目录已核验，无 Docker 镜像或共享 Maven 缓存改动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b25fd99998cc29dea5684ee28f4ab5924196faa)。
+
+## 2026-12-10 06:00 · 结算页可用、不可用券只分类一次
+
+同步并复核首页、场景、待办、Skill 和近期改动。此前例程验证报价与下单提交，不保留无法用券的候选行，不能直接生成两个 UI 列表。依据 [MySQL EXISTS](https://dev.mysql.com/doc/refman/8.0/en/exists-and-not-exists-subqueries.html)及[一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)，在[限品券场景](scenarios/coupon-scoped-threshold.md)添加[独立的统一预览](../labs/mysql-coupon-scope/README.md#coupon-lists)，不改变报价、确认下单或核销契约。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB/TLS。运行 `sh labs/mysql-coupon-scope/verify.sh --coupon-lists`。真实 SQL 执行两个旧条件的合成负对照，A100+B1、A10+B90 两组都进入两个标签；新模式下只进一个列表，第一组可用，第二组还差 90 元，纯 B 不匹配而不是差 0 元。覆盖两数组互斥与集合并集、未勾选/零价/同价多行、空限品范围、全场、已核销和其他买家排除；一次规则改为限 B 后，同一旧快照保持原可用标签，新快照读到版本 2 并显示差 99 元。未写订单或核销；五个原模式回归通过。未连接真实 Mapper、前端、商品名、缓存、有效期或生产系统。
+
+**Skill 和清理**　16 场景/53 带标注案例、格式及人工按“两列表重复”到 SQL 和运行证据的路径通过。未执行实际客户端回答。语法及 Git 差异检查通过。无 Docker、无镜像下载，JAR 和无存留实例已按基线核对，专用依赖和本轮临时目录已清理，不修改共享缓存。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9be8cd5f9d77c2ac1fa85649fab5c67df5a5fa8c)。
