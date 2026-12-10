@@ -224,6 +224,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [限品优惠券门槛](../scenarios/coupon-scoped-threshold.md)：先按券范围匹配购物车行，再累计合资格金额。叠加全单活动时，另用[最终应付比较示例](../../labs/mysql-coupon-scope/README.md#order-promotion)核对券前、券后门槛与不选券。提交阶段见[活动版本与核销事务](../../labs/mysql-coupon-scope/README.md#promotion-checkout)。[运行 MySQL 8.0 示例](../../labs/mysql-coupon-scope/README.md)，核对满百混合商品、同价多行和改价；[同库核销](../../labs/mysql-coupon-scope/README.md#确认下单与核销)另测同券竞争和订单回滚；[券版本与范围更新](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)验证运营先改、先下单两种顺序。两套规则必须一起改版时，见[券与满减共用一个发布版本](../../labs/mysql-coupon-scope/README.md#promotion-bundle)，用一致快照避免分次读跨过发布。前端两列表用[一次分类的结算预览](../../labs/mysql-coupon-scope/README.md#coupon-lists)，不要用两条条件各算一份。
 
+[销售日报的日界与范围](../scenarios/daily-sales-day-boundary.md)：北京日界不能用 UTC 秒数取模；用原始时间范围筛选并核对实际扫描的索引两列。见 [MySQL 实测](../../labs/mysql-daily-sales-range/README.md)。
+
 [首次付费统计与补录](../scenarios/first-payment-cohort.md)：完整支付历史分全站和品类算首付，补录后按受影响日期重建。见 [MySQL 查询与重建示例](../../labs/mysql-first-payment-backfill/README.md)。
 
 [首页访问量与登录人数](../scenarios/visit-pv-uv.md)：MySQL 按访问事件记次数、按范围去重非空会员 ID；日期维度保留空日。[MySQL 实测](../../labs/mysql-visit-pv-uv/README.md)。

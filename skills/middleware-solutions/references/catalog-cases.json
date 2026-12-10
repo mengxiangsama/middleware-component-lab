@@ -559,5 +559,11 @@
     "index_cues": ["漏掉下架消息", "旧热键不续期"],
     "scenarios": ["stock-display-out-of-order"],
     "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/stock_view.lua"]
+  },
+  {
+    "question": "MySQL 销售日报补零后凌晨付款还算成昨天，用时间戳取模会少扫记录吗？",
+    "index_cues": ["北京时间销售日报", "凌晨金额串日", "时间戳取模", "原始时间范围"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/mysql-daily-sales-range/README.md", "labs/mysql-daily-sales-range/daily.sql", "labs/clickhouse-payment-rollup/README.md"]
   }
 ]
