@@ -3909,3 +3909,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL Community 8.0.46 InnoDB/TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-cohort-retention/verify.sh`。11 月注册的 D30 可查到 12 月访问，重复访问只算一次，前一天来过不算当天。真库负对照把前四队列当全完成，得到 50%、0%、0%、33.33%，汇总 2/7；加门禁后仅前两个为 50%、0%，过去缺批次、今日部分数据、未来日均为 NULL，汇总 1/3（33.33%）。独立连接在回补事务未提交、回滚后均见 (0 条事件, 0 完成标记)，提交后为 (2,1)，缺批次队列为 100%，总计 2/4。覆盖 D1 命中且 D2 不纳入、D3 全未观察、没有注册不造行。首跑 SQL 脚本分隔遇到注释分号，改正后真库入口重跑通过。未接真实 BI、采集链路、生产数据或加载版本更正，不宣称生产性能。
 
 **Skill 与清理**　21 场景/60 问法、格式、脚本和 Git 检查通过；人工从“D30 一片 0% 但批次没到”走到正解与证据，未调用实际客户端。两次临时实例均退出，移除本轮发行包、驱动与运行目录；无 Docker、无新增 JAR，未改共享缓存。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25e6e975dbe0e9ac936b08034c4b1c7e95d409fa)。
+
+## 2026-12-10 14:00 · 实付和退款按发生日，回调时间不代替
+
+同步检查首页、场景索引、待办、Skill、近期提交、日界和支付回执教程。已有秒级范围例程证明怎样切日，未验证交易在下单、扣款、回调、退款分属不同日期时怎样取源时间。在[销售日报场景](scenarios/daily-sales-day-boundary.md)完善[毫秒资金活动例程](../labs/mysql-daily-sales-range/README.md#movement-clock)，保留订单量、毛收款、退款、回调日志的不同口径。依据 [MySQL 日期时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)与[整数类型](https://dev.mysql.com/doc/refman/8.0/en/integer-types.html)。不替代财务结算入账、退款冲回或实际支付处理。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL Community 8.0.46 InnoDB/TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-daily-sales-range/verify.sh --movement`：合成订单 11 月 30 日 23:59:57 创建，12 月 1 日 00:00:00.001 收款 7 元，12 月 2 日看到确认通知。实付只归 12 月 1 日且一次；重复观察不追加，改变同流水生效时点被判冲突。12 月 3 日/4 日各退 3/2 元，不改原毛额、首笔退款重试不多计。已成功但缺生效时点的 5 元到独立待对账，未付款和待确认退款不纳入；两时区相同。另用真库验证毫秒半开区间含起点与末毫秒、排除下一日零点，误用秒边界漏行。无参日界及执行计划回归通过。未使用真实支付退款、真实 BI、跨库、并发摄取、现网字段或结算账。
+
+**Skill 与清理**　21 场景/61 问法、格式、脚本及 Git 检查通过，人工用“晚下单、早扣款、晚回调、退款归哪天”定位方案及实测，没有调用实际客户端。两轮实例及临时发行包、解包驱动、运行目录已清；无 Docker、无新 JAR 或共享缓存修改。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83acf7cacf107ead8f4a476173199b1de3bd9d42)。
