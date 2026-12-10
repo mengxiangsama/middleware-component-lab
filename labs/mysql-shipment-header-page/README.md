@@ -49,3 +49,25 @@ sh labs/mysql-shipment-header-page/verify.sh --value
 2026-12-10，环境同上。真实 MySQL 断言：¥30 和 ¥50 均命中，¥50.01 不命中；历史页 103/102、再 101，总数 3。当前页 102/101，总数 2。104 共 6 件、2 件缺价，不进入金额范围；筛选 ¥0–0 时只命中已知零值的 105。先取未筛选的第一页再筛时 105/104 均不合格，会错误得到空首页。只修改当前目录并补上缺价 SKU 后，103/104 当前估值变为 ¥49.98，当前范围总数变 4；历史价 103 仍 ¥37.50、104 仍待核对。未验证真实商品目录、生产 Mapper、性能、并发快照或历史价回填。
 
 [MySQL 聚合函数与 NULL](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html) · [精确数值表达式](https://dev.mysql.com/doc/refman/8.0/en/precision-math-expressions.html)。
+
+## 发货导出为空时核对排除条件
+
+```sh
+sh labs/mysql-shipment-header-page/verify.sh --export-scope
+```
+
+这条命令复用上述 MySQL 8.0.46 启动方式，不连实际仓库。先看[方案与诊断边界](../../docs/scenarios/shipment-export-filter.md)。`export-scope.sql` 中 `tenant` 应来自服务端身份，`type` 是已校验的业务筛选，`policy` 显式传已知渠道、经批准纳入未知渠道，或者仅供授权人员核对原因；业务接口不该允许用户自己选择租户或扩大权限。例子每张发货单至多匹配同租户的一条商品记录，商品渠道拒绝名单为固定非空值 8、9。
+
+### 2026-12-10 实测
+
+同上：OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2。合成基础 6 张单；另有不同配送类型、不同租户作为对照。
+
+| 查询 / 阶段 | 可见结果 |
+| --- | --- |
+| 使用原形态 NOT IN 排除，名单含一条 NULL | 0 张；匹配主播为假，其他与 NULL 比较不能变真。 |
+| 按同租户 NOT EXISTS，并明确外层会员须已知 | 4 张（101、103、105、106）；名单中重复的主播、同 ID 的其他租户不影响判断。 |
+| 限已知且允许的渠道 | 1 张（101）。103 商品没有匹配，105 渠道 9 禁止，106 有商品但渠道未知，原因分别保留。 |
+| 业务允许未知渠道 | 3 张（101、103、106），仍不包括主播、身份未知或已知禁止渠道；普通导出默认仍只要已知允许的渠道。 |
+| 删除名单 NULL / 两侧显式过滤 NULL | 前者使严格旧查询恢复到 1 张；后者在同一租户、同样空值策略下，与 NOT EXISTS 得到相同 4 张候选。 |
+
+不要因为查到空结果就修改数据。先用合成样本逐层断开条件，并用授权审计核对原因和范围。这里只执行了真实 MySQL 查询，没有运行 MyBatis/JDBC 导出、Excel 写入、生产权限或实际数据。依据：[MySQL 比较与 IN](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html) · [外连接与 NULL](https://dev.mysql.com/doc/refman/8.0/en/outer-join-simplification.html) · [8.0.46 比较源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_cmpfunc.cc) · [MyBatis BoundSql](https://mybatis.org/mybatis-3/apidocs/org/apache/ibatis/mapping/BoundSql.html)。

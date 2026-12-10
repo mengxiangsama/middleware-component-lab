@@ -3,7 +3,8 @@ set -eu
 case "${1:-}" in
     '') test "$#" -eq 0; script=verify_page.py ;;
     --value) test "$#" -eq 1; script=verify_value.py ;;
-    *) echo "usage: $0 [--value]" >&2; exit 2 ;;
+    --export-scope) test "$#" -eq 1; script=verify_export.py ;;
+    *) echo "usage: $0 [--value | --export-scope]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64

@@ -641,5 +641,22 @@
       "labs/mysql-dormant-return/README.md",
       "labs/mysql-dormant-return/returns.sql"
     ]
+  },
+  {
+    "question": "MySQL 发货导出查不到普通用户，排除主播后变成空表；是名单有 NULL、商品渠道空，还是 Mapper 参数绑错？",
+    "index_cues": [
+      "发货导出为空",
+      "非主播筛选",
+      "排除名单NULL",
+      "未知渠道",
+      "绑定异常与零行区分"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/README.md",
+      "labs/mysql-shipment-header-page/export-scope.sql"
+    ]
   }
 ]
