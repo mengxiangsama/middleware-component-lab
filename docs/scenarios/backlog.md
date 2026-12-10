@@ -6,7 +6,7 @@
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实埋点采集完整度、BI 参数联调和性能 | 分别实测 MySQL、ClickHouse 26.11 嵌入引擎和 22.8.5.29 Server 回环 HTTP；未接 BI 或实际采集。 |
 | [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品维度变更、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验真实查询分开未知和 0；未连接任一生产来源或验证转化。 |
 | [登录会话故障与恢复](login-session-availability.md) | Spring Session 过滤器故障映射、Sentinel 切换、保持连接的读取超时/网络黑洞、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 成功响应丢弃并断连；已有 Spring Session 历史正常路径独立，不作为故障联调。 |
-| [库存展示防乱序](stock-display-out-of-order.md) | Broker 联调、漏发补查、集群故障恢复与性能 | 已用真实 MySQL 待发记录和 Redis 验证乱序、缓存消失、回填和发布回滚；消息由测试代码控制顺序。 |
+| [库存展示防乱序](stock-display-out-of-order.md) | Broker 联调和漏发补投、集群故障恢复与性能 | MySQL 待发记录和 Redis 已验乱序、冷键、回滚，以及人工不投递下架时真实过期回主库；没有实际 Broker。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、连接池和主从切换、真实支付与跨库预留 | 已验 Java/MySQL 同表建单和释放、1205/1213 整笔回滚与有界重试，以及提交请求/回包丢失后的同键恢复；未验证支付渠道。 |
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 组合版本跨库与缓存、热点根行吞吐和锁超时、多张券或多档活动、实际退券规则 | MySQL 已验单券规则改版；已验一券一档活动独立改版、以及同库根行联合发布；已验证预览一次分类生成可用/不可用列表。未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 文件多线程切换、多文件同版本、MySQL 旧版清理和只读副本延迟 | 解析严格性已独立验证；MySQL 已验完整发布、回滚、冷启拒绝、过期发布和在途版本，未验证实际派单。 |

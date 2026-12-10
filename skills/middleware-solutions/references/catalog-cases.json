@@ -553,5 +553,11 @@
     "index_cues": ["全站首付", "品类首付", "历史补录", "首付日期重算"],
     "scenarios": ["first-payment-cohort"],
     "evidence": ["labs/mysql-first-payment-backfill/README.md", "labs/mysql-first-payment-backfill/report.sql", "labs/duckdb-first-payment-scopes/README.md"]
+  },
+  {
+    "question": "商品下架消息漏了，旧库存一直显示可售；收到其他库存更新能不能延长热键 TTL？",
+    "index_cues": ["漏掉下架消息", "旧热键不续期"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/stock_view.lua"]
   }
 ]

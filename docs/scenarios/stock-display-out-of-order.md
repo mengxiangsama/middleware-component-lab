@@ -2,12 +2,12 @@
 
 **解决什么业务问题？** 商品下架后，Redis 收到更旧的「在售、库存 5」。它不能覆盖已收到的下架状态，也不能在缓存键消失后让商品重新显示成可售。
 
-**建议怎么使用？** 已有 Redis 和库存事件时，在 MySQL 同事务记录带版本的状态/库存快照，Redis 用 Lua 确保状态和数量整份更新。缓存缺失只读主库回填，加载标识和版本下限拦截迟到回填。如果不能接受异步延迟，敏感读取直接查主库；能不能下单始终由权威库存决定。
+**建议怎么使用？** 已有 Redis 和库存事件时，在 MySQL 同事务记录带版本的状态/库存快照，Redis 用 Lua 确保状态和数量整份更新。缓存缺失只读主库回填，加载标识和版本下限拦截迟到回填；热键只在主库回填时重设有效期，以便漏掉下架消息后仍能重新核对。如果不能接受异步延迟，敏感读取直接查主库；能不能下单始终由权威库存决定。
 
 | 方案 | 何时选 | 当前证据 |
 | --- | --- | --- |
 | MySQL 主库直查 | 流量可由主库承受，不能接受异步等待 | 联调验证权威库回读最新提交状态；未独立压测纯直读 |
-| MySQL Outbox + Redis Lua | 商品页依赖缓存且已有状态事件，允许事件送达前的延迟 | [真实 MySQL + Redis 示例](../../labs/mysql-redis-stock-view/README.md)，未连接消息中间件 |
+| MySQL Outbox + Redis Lua | 商品页依赖缓存且已有状态事件，允许事件送达前的延迟 | [真实 MySQL + Redis 示例](../../labs/mysql-redis-stock-view/README.md)，另验[未收到下架消息时的过期恢复](../../labs/mysql-redis-stock-view/README.md#missed-delist)，未连接消息中间件 |
 | Memcached CAS | 已有 Memcached，主要防两个写者覆盖同一个已有缓存键 | [Memcached 1.6.46 独立实测](../../labs/memcached-cas-stock/README.md)；CAS 不懂事件业务版本，不作为乱序联调证据 |
 
 ## 最小接入与证据
@@ -19,3 +19,5 @@ sh labs/mysql-redis-stock-view/verify.sh
 ```
 
 2026-12-09 在托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46、Redis 7.4.12 通过：下架挡住旧库存；删键后旧消息不建键；在途回填读到旧值被挡，重读后才显示重新上架 2 件；旧加载标识不能覆盖新键；来源回滚不产生可读事件。未验证实际 Broker、生产商城、延迟上界或跨库；防超卖见[下单抢库存](checkout-stock-reservation.md)。
+
+**如果下架消息一直没到**：不能只防乱序，旧热键会继续显示可售。用[固定过期后回主库](../../labs/mysql-redis-stock-view/README.md#missed-delist)，Redis 命中与异步库存更新都不延期。真实 TTL 到期后，旧消息不建键，下一次回填才见到下架。此项不证明真实 Broker 无漏发或任何生产延迟上界，不能替代交易校验。

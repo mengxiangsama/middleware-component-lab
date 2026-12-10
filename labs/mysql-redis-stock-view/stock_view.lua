@@ -1,6 +1,8 @@
--- KEYS[1]: one SKU hash. ARGV: mode, read-attempt token or '', version, listed, units.
+-- KEYS[1]: one SKU hash in a new namespace for the finite-TTL policy.
+-- ARGV: mode, token or '', version, listed, units, optional fill TTL in milliseconds.
 local key = KEYS[1]
-local action, token, version, listed, units = unpack(ARGV)
+local action, token, version, listed, units, ttl = unpack(ARGV)
+ttl = ttl or '30000'
 local row = redis.call('HMGET', key, 'token', 'revision', 'listed', 'units', 'floor')
 local held_token, current, prior_listed, prior_units, floor = unpack(row)
 
@@ -35,6 +37,7 @@ if action == 'event' and not current then
 end
 
 if action == 'fill' then
+    if not unsigned(ttl, '300000') or ttl == '0' then return {'INVALID'} end
     if not held_token or held_token ~= token then return {'TOKEN_LOST'} end
     if floor and less(version, floor) then return {'STALE'} end
 end
@@ -46,6 +49,9 @@ if current then
     end
 end
 redis.call('HSET', key, 'revision', version, 'listed', listed, 'units', units)
-redis.call('HDEL', key, 'floor')
-redis.call('PERSIST', key)
+if action == 'fill' then
+    redis.call('HDEL', key, 'token', 'floor')
+    redis.call('PEXPIRE', key, ttl) -- Only a successful primary read starts a new deadline.
+end
+-- HSET preserves the existing deadline. Do not renew it on event or cache hit.
 return {'APPLIED'}

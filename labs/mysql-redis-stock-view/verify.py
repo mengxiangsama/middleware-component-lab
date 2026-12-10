@@ -18,7 +18,7 @@ fixture = runpy.run_path(str(HERE.parent / "mysql-commission-settlement" / "veri
 sql, tx = fixture["execute"], fixture["tx"]
 SKU = 101
 INITIAL = 9007199254740991
-KEY = f"stock:view:{SKU}"
+KEY = f"stock:view:v2:{SKU}"
 
 
 @contextmanager
@@ -81,8 +81,11 @@ def event(db, revision):
 
 def cases(writer, reader, cache):
     lua = (HERE / "stock_view.lua").read_text()
-    def act(mode, token="", values=()):
-        return cache.eval(lua, 1, KEY, mode, token, *(str(n) for n in values))
+    def act(mode, token="", values=(), *, ttl=None):
+        args = tuple(str(n) for n in values)
+        if ttl is not None:
+            args += (str(ttl),)
+        return cache.eval(lua, 1, KEY, mode, token, *args)
 
     def begin():
         return act("begin", uuid4().hex)
@@ -167,6 +170,52 @@ def cases(writer, reader, cache):
     assert event(reader, vanished) is None and snapshot(reader) == (off_again, 0, 2)
     assert page() == (off_again, ("下架", None))
     print("recreated cache token rejects in-flight older refill; rolled-back source/outbox never visible")
+
+
+    # Finite deadline: even a new-looking delayed event cannot renew the warm key.
+    assert cache.delete(KEY) == 1
+    with tx(writer):
+        first_liveness = publish(writer, 1, 7)
+    status, token = begin()
+    assert status == "LOAD"
+    for invalid_ttl in ("0", "-1", "1.5", "03000", "300001"):
+        assert act("fill", token, snapshot(reader), ttl=invalid_ttl) == ["INVALID"]
+        assert not cache.hexists(KEY, "revision")
+    assert act("fill", token, snapshot(reader), ttl=3000) == ["APPLIED"]
+    deadline = cache.execute_command("PEXPIRETIME", KEY)
+    assert 0 < cache.pttl(KEY) <= 3000 and deadline > 0
+    assert act("fill", token, snapshot(reader), ttl=3000) == ["TOKEN_LOST"]
+    assert cache.execute_command("PEXPIRETIME", KEY) == deadline
+
+    # Negative control restores the prior policy on a separate key: its HSET + PERSIST
+    # leaves a warm pre-delist revision without any revalidation deadline.
+    legacy_key = f"stock:view:legacy:{SKU}"
+    with tx(writer):
+        delayed_but_higher = publish(writer, 1, 3)
+    with tx(writer):
+        missed_off = publish(writer, 0, 3)
+    assert event(reader, missed_off) == (missed_off, 0, 3)  # Deliberately do not deliver it.
+    assert page() == (first_liveness, ("可售", 7))
+    earlier = event(reader, delayed_but_higher)
+    cache.hset(legacy_key, mapping=dict(zip(("revision", "listed", "units"), earlier)))
+    cache.persist(legacy_key)
+    assert apply(delayed_but_higher) == ["APPLIED"]
+    assert apply(delayed_but_higher) == ["DUPLICATE"]
+    assert page() == (delayed_but_higher, ("可售", 3))
+    assert cache.execute_command("PEXPIRETIME", KEY) == deadline
+
+    until = time.monotonic() + 5
+    while cache.exists(KEY) and time.monotonic() < until:
+        time.sleep(0.04)
+    assert not cache.exists(KEY)  # Real active/lazy Redis expiry, no DEL for this key.
+    assert cache.pttl(legacy_key) == -1 and cache.hget(legacy_key, "listed") == "1"
+    assert apply(delayed_but_higher) == ["COLD"] and not cache.exists(KEY)
+    assert page() == (missed_off, ("下架", None))
+    assert cache.execute_command("PEXPIRETIME", KEY) > deadline
+    assert apply(delayed_but_higher) == ["STALE"]
+    assert page() == (missed_off, ("下架", None))
+    print("missed delist: persistent control stays sellable; hits, newer events and duplicates "
+          "do not extend warm deadline; real expiry/refill reads primary and hides SKU")
 
 
 def exercise(cfg, data, redis_binary):

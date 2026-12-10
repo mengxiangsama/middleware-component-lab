@@ -60,7 +60,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 业务问题入口：[Redis 挂了要重新登录吗](../scenarios/login-session-availability.md)，区分暂时不可用、会话丢失、恢复与退出重试，以及命令成功但应答丢失。
 
-[商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：MySQL 完整状态事件、Redis Lua 单键版本检查，未命中走主库；区分展示和下单扣减。
+[商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：MySQL 完整状态事件、Redis Lua 单键版本检查，未命中走主库；[热键到期后回源](../../labs/mysql-redis-stock-view/README.md#missed-delist)可处理漏掉下架消息的读侧恢复，区分展示和下单扣减。
 
 仓库的 Maven 依赖和 Compose 未固定 Redis 服务端或客户端版本。本节以 Redis Open Source 7.4.2 和同版本的 `redis-cli` 为例。大部分示例使用 Docker 镜像 `redis:7.4.2`，RDB、AOF、主从复制和键空间通知实验使用源码构建。 [Redis 7.4.2 官方发布记录](https://github.com/redis/redis/releases/tag/7.4.2)
 
