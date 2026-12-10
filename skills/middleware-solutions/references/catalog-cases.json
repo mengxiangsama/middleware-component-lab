@@ -594,5 +594,20 @@
       "labs/mysql-shipment-header-page/README.md",
       "labs/mysql-shipment-header-page/page.sql"
     ]
+  },
+  {
+    "question": "发货单有多件同款奖品，改价后按奖品价值范围筛选用哪个价格，缺价能算零吗？",
+    "index_cues": [
+      "奖品价值范围",
+      "发货历史单价",
+      "缺价不是零"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/README.md",
+      "labs/mysql-shipment-header-page/value-page.sql"
+    ]
   }
 ]

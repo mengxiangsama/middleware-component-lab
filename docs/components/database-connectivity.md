@@ -226,7 +226,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [销售日报的日界与范围](../scenarios/daily-sales-day-boundary.md)：北京日界不能用 UTC 秒数取模；用原始时间范围筛选并核对实际扫描的索引两列。见 [MySQL 实测](../../labs/mysql-daily-sales-range/README.md)。
 
-[发货单分页与运单明细](../scenarios/shipment-header-pagination.md)：一单多运单时先分页单据，再连明细，总数与费用按单据。见 [MySQL 实测](../../labs/mysql-shipment-header-page/README.md)。
+[发货单分页与运单明细](../scenarios/shipment-header-pagination.md)：一单多运单时先分页单据，再连明细，总数与费用按单据；奖品价值另按实际件数与历史/当前单价筛选。见 [MySQL 实测](../../labs/mysql-shipment-header-page/README.md)。
 
 [注册队列留存真零与待统计](../scenarios/signup-cohort-retention.md)：按完整观察日统计精确第 N 天回访，汇总分母随留存窗口变化。见 [MySQL 实测](../../labs/mysql-cohort-retention/README.md)。
 

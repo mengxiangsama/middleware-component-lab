@@ -31,3 +31,21 @@ OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46 / InnoDB、PyMySQL 1
 | 越界 / 无匹配 | 两者列表均为空；越界仍是 3 张、¥20，无匹配则 0 张、¥0。 |
 
 未连接线上应用、承运商、真实履约数据；未验跨请求插入/删除、插件改写、权限配置及性能。[MySQL LIMIT](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html) · [CTE 派生优化](https://dev.mysql.com/doc/refman/8.0/en/derived-table-optimization.html) · [EXISTS](https://dev.mysql.com/doc/refman/8.0/en/exists-and-not-exists-subqueries.html) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [MySQL 8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46).
+
+## 按奖品价值查发货单
+
+同一个 SKU 发货时每件 ¥12.50，现在每件 ¥20。一单发 3 件再送 1 件零价奖品：历史价值 ¥37.50，当前估值 ¥60；直接加目录单价只得 ¥20。筛选闭区间 ¥30–50 时，按历史价纳入，按当前价不纳入。预约金额、运费、成交款都不是这个指标。
+
+```sh
+sh labs/mysql-shipment-header-page/verify.sh --value
+```
+
+[查询](value-page.sql)使用同一个发货行聚合结果做页面和计数（金额以整数分储存）：
+
+1. Mapper 校验 `mode` 仅为 `booked` 或 `current`，`view` 仅为 `range` 或 `pending`，金额上下限有序，页大小有上限。发货行上的实际数量、有效行和写入快照的时机须先确认。当前目录价每个 SKU 至多一条；如果按商家、区域或时点区分，要用完整键选定唯一价，避免重复连接。
+2. `priced` 选约定单价，`rollup` 按发货单加总件数、缺价件数及件数 × 单价。有任一行缺价，整单值为 NULL，不能当作 0 或把部分已知小计冒充总值。真实的零价格可以参与聚合；示例无有效项的单不进入这两个视图。
+3. `eligible` 先筛区间或缺价，再取页；同一发货单集合计数，不用当前页数量推总数。越界页返回总数但无单。若下一页前目录改价，当前估值列表允许变化；需要可跨请求复现的列表时，另做定价版本/快照，本例未测该能力。
+
+2026-12-10，环境同上。真实 MySQL 断言：¥30 和 ¥50 均命中，¥50.01 不命中；历史页 103/102、再 101，总数 3。当前页 102/101，总数 2。104 共 6 件、2 件缺价，不进入金额范围；筛选 ¥0–0 时只命中已知零值的 105。先取未筛选的第一页再筛时 105/104 均不合格，会错误得到空首页。只修改当前目录并补上缺价 SKU 后，103/104 当前估值变为 ¥49.98，当前范围总数变 4；历史价 103 仍 ¥37.50、104 仍待核对。未验证真实商品目录、生产 Mapper、性能、并发快照或历史价回填。
+
+[MySQL 聚合函数与 NULL](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html) · [精确数值表达式](https://dev.mysql.com/doc/refman/8.0/en/precision-math-expressions.html)。
