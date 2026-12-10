@@ -50,6 +50,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 
 | 业务问题 | 场景入口 |
 | --- | --- |
+| 当天没有新报价，日末卡价怎么显示 | [卡价日末估值与历史报价](docs/scenarios/card-price-as-of-day.md) |
 | 卡价变动四位小数丢失，扩列能不能找回 | [卡价小数精度与回填](docs/scenarios/card-price-precision.md) |
 | 未登录访问算几次，选多天时登录访问人数怎么算 | [首页访问量与登录人数](docs/scenarios/visit-pv-uv.md) |
 | 北京时间凌晨付款归错日，日报为什么扫太多 | [销售日报的日界与范围](docs/scenarios/daily-sales-day-boundary.md) |

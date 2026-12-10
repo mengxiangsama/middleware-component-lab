@@ -674,5 +674,21 @@
       "labs/mysql-dormant-return/first-visit.sql",
       "labs/mysql-dormant-return/returns.sql"
     ]
+  },
+  {
+    "question": "当天没有新报价，球星卡日末估值能沿用旧价格吗？没历史的卡要显示零元吗？晚到报价会改已出的数吗？",
+    "index_cues": [
+      "日末卡价",
+      "当天无新报价",
+      "无报价不是零元",
+      "晚到历史报价修订"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/README.md",
+      "labs/clickhouse-card-closing-price/closing-price.sql"
+    ]
   }
 ]

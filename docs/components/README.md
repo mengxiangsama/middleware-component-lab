@@ -131,6 +131,7 @@
 | [pgvector](search-cache.md#pgvector) | PostgreSQL 向量字段、距离函数及索引。**联调实测** · [按门店与仓库过滤后推荐相似商品](../../labs/pgvector-product-search/README.md)。 |
 | [RoaringBitmap](search-cache.md#roaringbitmap) | Java 压缩整数集合、交并差和序列化。**本机实测** · [合并优惠券发放名单](../../labs/roaring-bitmap-coupon-audience/README.md)。 |
 | [H3](search-cache.md#h3) | 六边形空间索引、邻格遍历和球面距离。**本机实测** · [仓库配送点分桶与邻区候选](../../labs/h3-shipment-neighborhood/README.md)。 |
+| [ClickHouse 日末卡价](search-cache.md#日末卡价与报价缺口) | 当天无新报价时区分沿用、实为零元和无报价。**22.8 实测** · [最小例程](../../labs/clickhouse-card-closing-price/README.md) |
 | [ClickHouse 卡价定点精度](search-cache.md#卡价四位小数与旧数据回填) | 对照 MySQL 来源，区分扩列和回填。**双库实测** · [小表回填](../../labs/mysql-clickhouse-card-price/README.md)。 |
 | [ClickHouse 访问看板](search-cache.md#首页访问次数与登录人数) | 匿名只算次数，区间人数精确去重。**旧版 Server 与新嵌入引擎各自实测** · [可运行 SQL](../../labs/clickhouse-visit-pv-uv/README.md) · [备选方案](../scenarios/visit-pv-uv.md)。 |
 | [ClickHouse 运单粒度](search-cache.md#保留运单粒度再算重试率) | 空状态数组与重复事件。**联调实测** · [按运单统计重试和无事件](../../labs/clickhouse-shipment-array-grain/README.md)。 |

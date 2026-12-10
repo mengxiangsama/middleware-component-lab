@@ -1436,3 +1436,7 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 ## RapidFuzz
 
 文本相似度适合整理候选，不能替代目录身份。运行 [RapidFuzz 球星卡候选](../../labs/rapidfuzz-card-catalog-gate/README.md)，核对三个满分命中、精确版本和评级先决条件，以及未确认不挂成交价。
+
+### 日末卡价与报价缺口
+
+[日末卡价场景](../scenarios/card-price-as-of-day.md)区分当日报价、沿用旧价、实为零元和从未有报价。[22.8 单节点例程](../../labs/clickhouse-card-closing-price/README.md)通过事件日界和接收截止取同一笔报价，暴露实际报价时间。
