@@ -705,5 +705,20 @@
       "labs/mysql-cart-quote-revision/README.md",
       "labs/mysql-cart-quote-revision/verify_quote.py"
     ]
+  },
+  {
+    "question": "退款 Worker 发出请求前后突然停了，超时交给下一台要换退款号吗？旧 Worker 晚写怎么办？",
+    "index_cues": [
+      "退款任务中断",
+      "过期接管查原号",
+      "旧退款回执拒写"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/mysql-partial-refund-budget/README.md",
+      "labs/mysql-partial-refund-budget/dispatch_recovery.py"
+    ]
   }
 ]

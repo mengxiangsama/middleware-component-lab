@@ -13,7 +13,7 @@
 | [邀请贡献榜翻页](invite-contribution-ranking.md) | 大榜、发布者互斥、版本保留、真实 API 鉴权与退款口径 | 已验 MySQL 合成支付排名、回滚、跨月、实时漏项及版本翻页。 |
 | [佣金结算重放](commission-settlement-replay.md) | 阶梯费率、生效时点、退款冲回、跨库或实际提现 | MySQL / PostgreSQL 各自验证单库计提与结算；MySQL 另验实发列表与首页摘要。固定清单、水位和真实提现未验证。 |
 | [支付回调重复与冲突](payment-notify-idempotency.md) | 真实渠道查单/关单竞争、回调验签与退款结果、重复扣款对账 | EasySDK 签名已离线实测；MySQL 已验同笔换通知、第二笔入待对账与本地待履约；SQLite 对账分类和 Java/MySQL 释库后迟到付款为独立实验。未验证真实渠道、退款/履约执行、Redis 或跨库联合。 |
-| [一笔付款多次部分退款](partial-refund-budget.md) | 权威退款结果映射、可恢复的发送任务、历史订单迁移和退券/运费规则 | MySQL 已验原付款预算与商品行快照、按件退和尾差；H2 另验单行未决台账正常 JVM 退出后重开仍保留原金额与门禁。自动发送/查单任务、强杀/掉电和真实渠道未验证。 |
+| [一笔付款多次部分退款](partial-refund-budget.md) | 真实渠道查询与权威结果映射、扫描/退避和强停恢复、历史迁移及退券/运费规则 | MySQL 已验原付款预算与商品行快照、按件退和尾差；H2 另验单行未决台账正常 JVM 退出后重开仍保留原金额与门禁。MySQL 另验接管只查原号、仍占额；真实外部发送/查单、自动调度、强杀/掉电未验证。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
 | [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg 的接管与 ACK；MySQL 单库已验租期、等锁跨到期、重领和本地回执，未验证对应 Redis 组合；承运商外部操作见下行。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；另验两份在途回执冲突拒绝和同集合重放。真实顺丰、持久化冲突核查、平台写回和跨进程恢复未验证。 |

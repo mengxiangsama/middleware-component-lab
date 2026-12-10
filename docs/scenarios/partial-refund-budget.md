@@ -27,3 +27,11 @@ sh labs/h2-refund-pending-line/verify.sh --restart
 2026-12-09 在 macOS 26.5 ARM64、OpenJDK 25、H2 JDBC 元数据 2.3.232 上实测：A 提交 1 件/333 分后退出；新 JVM 读到 A 仍为 PENDING、pending_id=A，同 ID 回放保留 333 分，改件数拒绝，B 没有新申请，UNKNOWN 结果不释放槽。再重开，仅合成的明确 FAILED 才释放 A；随后 B 两件 666 分、C 一件 334 分确认成功。最后独立 JVM 重开核对 A FAILED/333、B SUCCESS/666、C SUCCESS/334，成功 3 件/1000 分，未决金额为 0；重复成功不再累计。[关键输出与验证限制](../../labs/h2-refund-pending-line/README.md)
 
 H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；文件库本轮验证正常连接关闭/进程退出后的重开，未验证 SIGKILL、掉电、损坏恢复、多 JVM 同时打开文件、集群或自动发送/查单任务。渠道结果仍为合成证据，不代表真实退款已到账。现有系统用 MySQL 时继续优先采用上表的同库预算方案，不因这个实验迁移到 H2；多个商品行共用付款仍需付款级总额度门禁。[H2 数据库模式与关闭](https://h2database.github.io/html/features.html#closing_a_database)
+
+## 退款任务跑一半，接管先查原退款单
+
+**解决什么？** 已预占退款额度，发送方在记录结果前退出，后来的人无法判断渠道有没有收到。按新号重发或立即释放额度都有风险。
+
+**怎么用？** MySQL 将占额与任务一起提交。首次领取先在库里标记“可能已发送”，再调用渠道；后续 Worker 沿原退款号查询，用短租约和领取代数防止旧回执修改台账。保留未知占额，只有匹配且经过适配器验真的终态才完结。若渠道没有这类查询或不能判定最终失败，先对账，不把“查不到”视为可重发。
+
+[同库任务恢复例程](../../labs/mysql-partial-refund-budget/README.md#dispatch-recovery) · [领取和终态事务](../../labs/mysql-partial-refund-budget/dispatch_recovery.py)。`sh labs/mysql-partial-refund-budget/verify.sh --dispatch-recovery` 实测 8.0.46 的提交前回滚、到期查原号、旧领取代数回写拒绝及 ¥60 未决占额。没有真实渠道发送、自动调度、重发许可或到账证明。简单服务也可先做台账＋人工对账；高吞吐再考虑独立队列、退避或分流，不把队列 ACK 当退款终态。

@@ -59,3 +59,30 @@ sh labs/mysql-partial-refund-budget/verify.sh --line-allocation
 2026-12-09，在托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED 回环 TLS 实测。第 20 行第一笔 ¥18.00 未提交时，另一申请实际等待原付款主键；提交后同一行因未决不能新增。等待权威结果期间第 30 行可以退两件；第 20 行明确失败后，另一笔重新核算仍是 ¥18.00，最后一件为 ¥18.01。独立连接核对每条行快照没有被改，全部成功金额、数量逐行对齐；同 ID 重放、重复终态、失败回滚、预算不足、越量和多一分都没有多退。两条原价相同的券适用行在反转输入后仍分到同样尾差，付款差一分拒绝保存。
 
 本例未调用支付服务，最终状态由合成证据提供；不验实际到账、Java 实现、运费税费、自动追回优惠或退券。单行舍入算法另见 [JDK 累计尾差](../jdk-biginteger-partial-refund/README.md)，原报价计算见 [MySQL 限品券与整单满减](../mysql-coupon-scope/README.md#order-promotion)，不能把三个独立验收当成生产流程全链路。参考 [MySQL 精确数学](https://dev.mysql.com/doc/refman/8.0/en/precision-math.html)与 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="dispatch-recovery"></a>
+## 退款 Worker 停了：额度留下，用原单号继续查
+
+**解决什么业务问题？** 售后申请已占用 ¥60，发送任务可能在调用渠道前或之后退出，另一个 Worker 无法区分“未发送”和“已发送但没拿到结果”。不能换一个退款号重发，也不能把 ¥60 提前放回预算。
+
+**建议怎么使用？** 让待办与退款占额同事务写入。首领用短事务先保存“可能已发送”，提交后才允许出库调用一次原号；此后接管只拿原号查单。任务租约和递增代数用于拒绝旧 Worker 回写；终态证据入账与任务完成同事务。
+
+1. 已有付款锁及退款台账时增加 [任务表](dispatch-schema.sql)，每个付款和申请键只有一个任务。申请入口依然按付款预算扣除成功退款和未知占额；重复申请回原号。
+2. 在 [Worker 周期](dispatch_recovery.py) 里先锁付款，再锁任务，锁后另取数据库 UTC 时间。首次领取在事务提交前把任务改接管查单、退款改未知，然后在事务外处理渠道。任意后续领取只按同一渠道退款号查单。出现不明结果应做退避或人工核查；示例为了验证只释放租约，不实现调度或退避。
+3. 接入适配器前必须确定渠道支持的查单接口、可见性和终态语义。**查不到、超时、金额不一致都不是最终退款失败。** 这里只接受上游已验真且交易、退款号、币种、金额均匹配的终态。成功「占额变已退」，确认为拒绝才释放。回写还要校验本次领取代数和租约；数据库租约不撤销旧 Worker 已发出的请求，不能替代渠道自己的幂等或定向人工处理。
+4. 如果首领在真正请求前退出，也可能一直查不到。保守做法仍保留占额并转查单/人工处理；只有渠道合同明确安全重复使用原号、可证明最终不可能发生扣款，或有取得的权威终态时，才制定额外恢复策略。本例不自动补发，不执行实际退款。
+
+```sh
+sh labs/mysql-partial-refund-budget/verify.sh --dispatch-recovery
+```
+
+非 root Linux x86_64 / Python 3、curl、dpkg-deb、sha256sum；沿用本例固定包，退出清理测试实例。2026-12-11 实测 MySQL 8.0.46 / InnoDB 回环 TCP/TLS，CPython 3.12.16 / PyMySQL 1.1.2：
+
+| 注入条件 | 核对结果 |
+| --- | --- |
+| 占额与任务在提交前回滚 | 占额 ¥0，无可领取任务 |
+| 首次领取事务提交，无结果写回 | 原号 `p1-A`；租约内忙，过期后新代数只查原号；旧代数证据写入拒绝 |
+| 新代数遇金额不匹配、或查单未知 | ¥60 仍占用，¥40 申请仍差一分，不能创建 |
+| 同号匹配成功，重复送达 | 记成功 ¥60 一次，余 ¥39.99 可以申请；独立的终态拒绝释放 ¥60 一次 |
+
+只实测 MySQL 台账、数据库租约及合成证据，从多个独立连接模拟写回中断，不启动外部 Worker，也未模拟信号杀进程、HTTP、退款渠道、到账、跨库、扫描调度、退避或者吞吐。方案来源：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL 当前时刻函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [MySQL 8.0.46 源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
