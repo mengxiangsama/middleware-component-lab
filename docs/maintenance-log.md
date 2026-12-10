@@ -3997,3 +3997,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / 真实 MySQL 8.0.46 InnoDB 回环 TLS；Python 回环 HTTP 合成渠道。两次成功运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-http`（预取及独立下载），上一轮 `--dispatch-recovery` 回归通过。服务已接收 6000 分，客户端收到 RemoteDisconnected；只一次 POST 和三次同号 p1-A GET，依次返回 404、HTTP 200 金额 5999、匹配 6000。前两种不解除 6000 分占用，4000 分仍被拒；旧代回写拒绝，匹配后记录一次成功并允许新申请使用 3999 分。没有请求真实网关或证实到账、验签、真实渠道 404 语义、幂等合同、进程强停或扫描退避。
 
 按“退款 HTTP 回包丢失、查单 404 不释放”手工定位场景、真实传输实验和断言；25 场景 / 71 问法、Skill 格式、Shell 和 Git 均通过，无实际客户端调用。两次回环实例及下载、临时仓库参考文件已清，JAR 基线一致，无 Docker、容器、镜像或共享缓存改变。
+
+## 2026-12-11 03:00（北京时间）· 发货列表拆查，总数和明细同一个快照
+
+同步首页、Skill、MySQL 分册、场景及最近 main。原发货分页例程验证了单 SQL 先分页再展开，拆查只有建议未给证据。本轮依照 MySQL 非锁定读、START TRANSACTION 文档与 8.0.46 的 read-view 源码，在[原发货分页场景](scenarios/shipment-header-pagination.md#一次响应的总数单据和明细为什么对不上)比较两种隔离级别和单 SQL 替代。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b019358afc482545b8cc666499096c84908483cb)。
+
+真实 MySQL 8.0.46/InnoDB 回环 TLS，托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2。预取和独立下载两次 `sh labs/mysql-shipment-header-page/verify.sh --snapshot` 通过，原分页回归通过。写连接在 count 后新增 103，分页后改 102 运费和运单。自动提交和同连接 READ COMMITTED 都读出总数 2、实际 3 张、旧费用与新运单 B-new；同连接 REPEATABLE READ 只读快照在同一请求保持两张、¥12、运单 B。事务结束后的单 SQL 看见三张、¥19、B-new。未测实际 Mapper、分页插件、权限、跨页、高并发或生产数据。
+
+按“总数和列表不一致 / 发货批查快照 / READ COMMITTED 拆查”人工确认场景、运行命令和证据，25 场景 / 72 问法、Skill 格式、Shell 与 Git 通过，未调用真实客户端。临时实例、下载与源码参考已清，JAR 基线不变，无 Docker、容器、镜像或共享缓存调整。
