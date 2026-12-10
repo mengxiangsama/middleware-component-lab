@@ -3957,3 +3957,11 @@ OpenAI 托管 Linux x86_64 / CPython 3.12.16、MySQL Community 8.0.46/InnoDB、P
 OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB、PyMySQL 1.1.2；真实回环 TCP/TLS。运行 `sh labs/mysql-shipment-header-page/verify.sh --export-scope`，复用包和脚本独立下载均通过；首次独立下载遇连接超时，随后复试。基础 6 张，同租户名单带 NULL 时旧写法 0 张，NOT EXISTS 且排除未知会员后 4 张，严格渠道只出 101；经准许纳入未知渠道时出 101/103/106，仍排除主播、未知会员和禁止渠道。另验重复排除项、不同租户与类型、两侧剔除 NULL 的替代与移除内层 NULL 后的对照；原分页与估值模式回归通过。未复现生产报错、MyBatis 绑定及 Excel 导出，不做线上诊断。
 
 按“发货导出为空 / 非主播筛选 / 排除名单NULL”手工查到方案、SQL 和运行证据；24 场景 / 66 问法、Skill 格式、Shell 和 Git 检查通过，无真实客户端生成。装包、参考源码、隔离库及运行目录已清；JAR 基线一致，无 Docker、镜像或共享缓存修改。
+
+## 2026-12-10 21:00（北京时间）· 注册后迟到首访与老访客回流分开
+
+同步 main，检查首页、MySQL 分册、留存/回流/首付、待办和近期提交。已有回流要求以前实际访问过，不适用于注册后一段时间从没来过的人。复用[回流场景](scenarios/dormant-user-return-payment.md#注册后很久才首次访问并付费)，新增延迟首访 SQL，明确注册日本身是否上报访问、滚动 30 个完整日与自然月的区别以及历史覆盖。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f80b987585e3f0d35f6f44a374f62588c7fd3b6f)。
+
+真实 MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、CPython 3.12.16、OpenAI 托管 Linux x86_64 回环 TCP/TLS。新命令 `sh labs/mysql-dormant-return/verify.sh --first-visit` 单独运行，原命令回归通过。11 月 1 日注册的 1/2 号 12 月 2 日都访问后付款，迟到首访只计 1 号，回流只计 2 号；11 月 2 日注册仅有 29 个完整日期；提前 1ms 付款、无注册史、未关账各自不计或待统计。4 号注册后的旧缺口不在最近 30 天也必须待核；关闭缺口后暂归首访，后来真实补入访问时重新查询将其转入回流，不重复入两组。未验证生产埋点、实际支付、Quick BI、日历月、历史发布或规模。
+
+按“注册后首次访问并付费 / 延迟首访 / 注册日覆盖缺口”人工确认方案及两条 SQL；24 场景 / 67 问法、Skill、Git 和 Shell 检查通过；未调用真实客户端。隔离实例、依赖临时目录与源码参考已清，JAR 基线不变；无 Docker 或镜像，不动共享缓存。
