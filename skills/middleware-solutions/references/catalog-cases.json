@@ -690,5 +690,20 @@
       "labs/clickhouse-card-closing-price/README.md",
       "labs/clickhouse-card-closing-price/closing-price.sql"
     ]
+  },
+  {
+    "question": "我打开结算页显示一件十元，另一个窗口把购物车改成三件，这时还能按旧报价下单或重试吗？",
+    "index_cues": [
+      "购物车改数量",
+      "旧结算报价拒绝",
+      "已受理同键回原单"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-cart-quote-revision/README.md",
+      "labs/mysql-cart-quote-revision/verify_quote.py"
+    ]
   }
 ]

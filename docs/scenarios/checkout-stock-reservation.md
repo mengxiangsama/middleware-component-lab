@@ -29,3 +29,11 @@
 - 超时重试时沿用原请求键，原单存在就查原单；适用失败的状态转换必须回滚。多个 SKU、多个限购口径或变更规则时要定义一致加锁顺序和版本，本例没有覆盖。
 
 [最小依赖、运行方式与真库结果](../../labs/mysql-daily-purchase-limit/README.md) · [表结构](../../labs/mysql-daily-purchase-limit/schema.sql) · [事务代码与断言](../../labs/mysql-daily-purchase-limit/verify_limit.py)。
+
+## 购物车改数量，旧结算报价不要悄悄变更
+
+**解决什么？** 客人打开结算时确认 1 件 ¥10，其他端后来把购物车改成 3 件。若结算协议要求对应当前购物车，旧报价不能无声变成 3 件 ¥30。
+
+**怎么用？** 报价绑定购物车版本。修改和下单事务锁同一根行；未受理旧报价返回重新确认，已经创建订单的同键重试优先回原单。保留服务端报价的数量和金额，不能按重试时的新购物车重新算。若产品支持的是“独立快照下单”，不能一概按购物车版本拒绝；独立有效期及重新校验尚未在这里验证。
+
+[真实 MySQL 8.0.46 双向等待实验](../../labs/mysql-cart-quote-revision/README.md) · [事务代码](../../labs/mysql-cart-quote-revision/verify_quote.py)。执行 `sh labs/mysql-cart-quote-revision/verify.sh`：改量先完成时旧报价不落单、不扣库存；提交先完成则以后续同键仍拿到原金额。只验合成单 SKU，不含生产购物车、调价、支付或界面。
