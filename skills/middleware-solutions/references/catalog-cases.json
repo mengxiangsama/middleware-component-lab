@@ -577,5 +577,22 @@
     "index_cues": ["收款生效日", "退款发生日", "回调到达日", "毫秒时间戳"],
     "scenarios": ["daily-sales-day-boundary"],
     "evidence": ["labs/mysql-daily-sales-range/README.md", "labs/mysql-daily-sales-range/movement.sql", "labs/mysql-daily-sales-range/movement-reconcile.sql"]
+  },
+  {
+    "question": "MySQL 发货列表一单有三条运单，翻页少单、运费又算重；按运单号筛选还要看到整单运单，怎么办？",
+    "index_cues": [
+      "发货单分页",
+      "一单多运单",
+      "连表翻页少单",
+      "发货单运费重复",
+      "按运单筛单保留明细"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/README.md",
+      "labs/mysql-shipment-header-page/page.sql"
+    ]
   }
 ]
