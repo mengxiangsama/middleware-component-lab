@@ -86,3 +86,22 @@ sh labs/mysql-partial-refund-budget/verify.sh --dispatch-recovery
 | 同号匹配成功，重复送达 | 记成功 ¥60 一次，余 ¥39.99 可以申请；独立的终态拒绝释放 ¥60 一次 |
 
 只实测 MySQL 台账、数据库租约及合成证据，从多个独立连接模拟写回中断，不启动外部 Worker，也未模拟信号杀进程、HTTP、退款渠道、到账、跨库、扫描调度、退避或者吞吐。方案来源：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL 当前时刻函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [MySQL 8.0.46 源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="dispatch-http"></a>
+### HTTP 回包丢了：渠道收到了，查单一开始却没找到
+
+接续上面的台账状态机，替换直接构造本地证据的步骤，使用 [Python 本地 HTTP 例程](dispatch_http.py)。MySQL 保存退款预算、原号及领取代数；HTTP 客户端用原号请求/查单；合成渠道在收到原号后记录请求，故意断开连接，不发响应。三个模块都运行在回环地址；HTTP 端点和响应完全是实验定义，不是第三方 API。
+
+```sh
+sh labs/mysql-partial-refund-budget/verify.sh --dispatch-http
+```
+
+依赖同上一节；HTTP 使用 CPython 3.12.16 标准库，无额外服务包。实际核对 MySQL 8.0.46 和 HTTP 观察结果：
+
+| 回环观察 | 数据库行为 |
+| --- | --- |
+| 合成渠道已登记 ¥60，客户端收到 `RemoteDisconnected` | 按原号保持未知，不再做第二次 POST |
+| 接管首次 GET 得 404，第二次 HTTP 200 金额却为 ¥59.99 | ¥60 仍占预算，¥40 申请差一分钱；HTTP 码不是业务终态 |
+| 第三次 GET 同号同金额证据匹配 | 仅新领取代数可入账 ¥60 一次，余 ¥39.99 可申请 |
+
+最终核对 **一次 POST、三次原号 GET**，没有新退款号或再次创建。2026-12-11 在托管 Linux x86_64、MySQL 8.0.46 回环 TLS 与 CPython 3.12.16 回环 HTTP 联调。接入现有支付适配器时应保留可审计的原号，将网络断连和暂不可见先归入不明；只有在验真及规则确认后才把 HTTP 响应转成台账终态。真实渠道的验签、HTTP 错误分类、重复原号政策、查单时效、入账、强停和调度退避均未验证。参见 [CPython HTTP 客户端](https://docs.python.org/3.12/library/http.client.html#http.client.RemoteDisconnected)。

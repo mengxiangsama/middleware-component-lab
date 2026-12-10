@@ -720,5 +720,20 @@
       "labs/mysql-partial-refund-budget/README.md",
       "labs/mysql-partial-refund-budget/dispatch_recovery.py"
     ]
+  },
+  {
+    "question": "退款 HTTP 断开了，可能已经接收，查原号 404 要不要重发或释放额度？",
+    "index_cues": [
+      "退款HTTP回包丢失",
+      "查单404不释放",
+      "过期接管查原号"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/mysql-partial-refund-budget/README.md",
+      "labs/mysql-partial-refund-budget/dispatch_http.py"
+    ]
   }
 ]
