@@ -4029,3 +4029,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 真实 MySQL 8.0.46/InnoDB TLS 与 Redis 7.4.12 回环，托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / redis-py 5.2.1。预取及独立下载编译运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector` 通过；原单 SKU 基线回归通过。东仓新版先到总数 5，西仓版本 3 再到总数 8（MySQL 2+6）；拒仓内旧版、重放、同版异值和残缺 hash 更新，原 TTL 不续。西仓真零后总 2，删键后旧消息不建，主库仍为 2。不含 Broker、并发全量回填、调拨原子可见、实际路由或真实结算。
 
 按“多仓库存合计 / 按仓比较版本 / 仓级库存乱序”手工确认场景、Lua、运行记录；26 场景 / 75 问法、Skill 格式、Shell 和 Git 通过，未调用客户端。下载、编译临时目录、两服务实例及参考资料已清，JAR 基线一致，无 Docker、镜像或共享缓存操作。
+
+## 2026-12-11 07:00（北京时间）· 多仓回填拒绝一个仓仍过时的总量
+
+同步首页、Skill、库存分册、场景及上轮提交。沿用已实测的热键按仓合并，补 Redis 冷键回填与在途仓事件交错。参考 Redis Lua/过期官方资料、7.4.12 过期实现与 InnoDB 一致性读；[库存场景](scenarios/stock-display-out-of-order.md#多仓库存为什么不能用一个最大版本挡旧消息)区分生命周期标识与每仓版本下限。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ed3a05781f647faee03f47f3586c594c8862de6)。
+
+托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / redis-py 5.2.1，真实 MySQL 8.0.46 InnoDB TLS 与 Redis 7.4.12 回环，预取和独立构建运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill` 均通过，热键模式回归通过。东仓已新但西仓仍旧的主库快照（合计 5）被拒，重读东 2、西 6 才发布 8；重置加载键后旧标识不能写入，旧快照仍需重读，西归零后发布 2。缺仓无总数，同版冲突拒绝，两仓各自的下限不会被旧消息降低，回填期间事件不延期。未验证真实 Broker、事件漏发、跨仓调拨原子可见、负载/故障切换或生产交易。
+
+人工按“多仓冷键回填 / 西仓版本仍落后 / 旧加载标识拒绝”查到 MySQL＋Redis 代码和脚本；26 场景 / 76 问法、Skill 格式、Shell 和 Git 通过，未调用真实客户端。临时发行包、构建产物、已退出实例、源码参考已清，JAR 基线一致，无 Docker、镜像或共享缓存改变。
