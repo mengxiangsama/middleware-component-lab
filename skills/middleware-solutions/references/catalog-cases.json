@@ -547,5 +547,11 @@
     "index_cues": ["同一次点击重试", "固定领取轮次", "领取回执"],
     "scenarios": ["repeatable-reward-claim"],
     "evidence": ["labs/mysql-repeatable-reward-claim/README.md"]
+  },
+  {
+    "question": "12月按全站首付和商城首付统计，补进11月底一笔实际付款，只刷新今天够吗？",
+    "index_cues": ["全站首付", "品类首付", "历史补录", "首付日期重算"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/mysql-first-payment-backfill/README.md", "labs/mysql-first-payment-backfill/report.sql", "labs/duckdb-first-payment-scopes/README.md"]
   }
 ]
