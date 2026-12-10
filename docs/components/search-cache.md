@@ -1375,6 +1375,8 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## ClickHouse
 
+**箱子访问和实付**：两侧聚合后再按箱子和日期合并；没有可验证的访问范围时保留未知。见 [旧查询误报 0 与覆盖校验](../../labs/clickhouse-box-visit-sales/README.md)，ClickHouse 22.8.5.29 实测。
+
 ### 卡价四位小数与旧数据回填
 
 [卡价精度场景](../scenarios/card-price-precision.md)先对照 MySQL 源和 ClickHouse 本地表，再区分独立变动额、端点精度和展示。[双库例程](../../labs/mysql-clickhouse-card-price/README.md)在 22.8 验证扩列不会恢复旧数据的小数位。

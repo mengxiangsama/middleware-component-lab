@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | card-price-precision | [卡价小数精度与回填](card-price-precision.md) | 卡价四位小数；扩列不恢复旧精度；前后价与独立变动额；Decimal 整数范围 |
 | visit-pv-uv | [首页访问量与登录人数](visit-pv-uv.md) | 首页访问；未登录访问次数；跨天登录人数；日 UV 不相加；北京时间筛选；ClickHouse 埋点精确人数；22.8 日期汇总行错位 |
+| box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因 |
 | login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效 |
 | stock-display-out-of-order | [商品下架与旧库存消息](stock-display-out-of-order.md) | 商品下架；旧库存消息；库存展示防乱序；冷缓存回填；迟到回填；缓存版本 |
 | checkout-stock-reservation | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 最后一件库存；下单超卖；购物车并发结算；缺货回滚；同一结算请求；MySQL扣库存；下单关单同表；旧结算请求不重开；扣库存锁超时；下单死锁重试；1205/1213；提交断线；08S01；按原键查订单 |

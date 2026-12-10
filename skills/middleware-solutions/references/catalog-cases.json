@@ -527,5 +527,19 @@
     "evidence": [
       "labs/poi-shipment-literal-id/README.md"
     ]
+  },
+  {
+    "question": "箱子详情的访问是按页面存的，筛一个箱子有实付却显示零访问，可以算转化吗？",
+    "index_cues": [
+      "箱子筛选有实付却零访问",
+      "详情事件没有箱子键"
+    ],
+    "scenarios": [
+      "box-visit-sales-scope"
+    ],
+    "evidence": [
+      "labs/clickhouse-box-visit-sales/README.md",
+      "labs/clickhouse-box-visit-sales/daily.sql"
+    ]
   }
 ]

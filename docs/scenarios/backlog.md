@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实埋点采集完整度、BI 参数联调和性能 | 分别实测 MySQL、ClickHouse 26.11 嵌入引擎和 22.8.5.29 Server 回环 HTTP；未接 BI 或实际采集。 |
+| [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品维度变更、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验真实查询分开未知和 0；未连接任一生产来源或验证转化。 |
 | [登录会话故障与恢复](login-session-availability.md) | Spring Session 过滤器故障映射、Sentinel 切换、保持连接的读取超时/网络黑洞、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 成功响应丢弃并断连；已有 Spring Session 历史正常路径独立，不作为故障联调。 |
 | [库存展示防乱序](stock-display-out-of-order.md) | Broker 联调、漏发补查、集群故障恢复与性能 | 已用真实 MySQL 待发记录和 Redis 验证乱序、缓存消失、回填和发布回滚；消息由测试代码控制顺序。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、连接池和主从切换、真实支付与跨库预留 | 已验 Java/MySQL 同表建单和释放、1205/1213 整笔回滚与有界重试，以及提交请求/回包丢失后的同键恢复；未验证支付渠道。 |
