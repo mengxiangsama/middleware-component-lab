@@ -3949,3 +3949,11 @@ OpenAI 托管 Linux x86_64 / CPython 3.12.16，经回环 TCP/TLS，在 MySQL Com
 OpenAI 托管 Linux x86_64 / CPython 3.12.16、MySQL Community 8.0.46/InnoDB、PyMySQL 1.1.2，隔离回环 TCP/TLS。运行 `sh labs/mysql-dormant-return/verify.sh`，复用本轮校验过的发行包及独立下载各通过一次；一次独立下载遇连接超时，随后复试通过。数据使用已归北京时间的合成访问/正额收款。11 月 1 日至 12 月 2 日间隔内有 30 个完整无访日，11 月 2 日至 12 月 2 日只有 29 个。回访后 1ms 实付计入，提前 1ms、同一毫秒、无可证上次访问者均不计；多条访问及收款仍只计一人。缺一天访问标记或未关账时不公布最终人数，补齐后得到 1；无候选用完成标记区分真零与待统计。报表起始日先于窗口过滤的对照抹掉全部历史。未验实际埋点、Quick BI、时区转换、退款、多源或数据规模。
 
 人工按“沉默30天回流付费 / 回访后成功收款 / 断档不是沉默”找到正确场景和 SQL；23 个场景 / 65 个问法、Skill 格式、Shell、Git 检查通过；未实际调用客户端生成答案。下载、解包、临时实例和运行目录已清，JAR 基线不变；无 Docker、容器或镜像，不动共享缓存。
+
+## 2026-12-10 20:00（北京时间）· 发货导出为空：排除名单与未知渠道
+
+同步 main，查首页、场景、MySQL 分册、待办与近期提交。发货分页、估值和 Excel 导入不能解释数据库查询成功却返回零行。本轮新增[发货导出筛选](scenarios/shipment-export-filter.md)，借用既有发货实验的 MySQL 入口，提供[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7e04792bc6bde614dc3895ee5524704119efdb0d)。对照 MySQL 比较文档、外连接规则及 8.0.46 官方源码；MyBatis BoundSql 只用于说明另一类症状如何区分。
+
+OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB、PyMySQL 1.1.2；真实回环 TCP/TLS。运行 `sh labs/mysql-shipment-header-page/verify.sh --export-scope`，复用包和脚本独立下载均通过；首次独立下载遇连接超时，随后复试。基础 6 张，同租户名单带 NULL 时旧写法 0 张，NOT EXISTS 且排除未知会员后 4 张，严格渠道只出 101；经准许纳入未知渠道时出 101/103/106，仍排除主播、未知会员和禁止渠道。另验重复排除项、不同租户与类型、两侧剔除 NULL 的替代与移除内层 NULL 后的对照；原分页与估值模式回归通过。未复现生产报错、MyBatis 绑定及 Excel 导出，不做线上诊断。
+
+按“发货导出为空 / 非主播筛选 / 排除名单NULL”手工查到方案、SQL 和运行证据；24 场景 / 66 问法、Skill 格式、Shell 和 Git 检查通过，无真实客户端生成。装包、参考源码、隔离库及运行目录已清；JAR 基线一致，无 Docker、镜像或共享缓存修改。
