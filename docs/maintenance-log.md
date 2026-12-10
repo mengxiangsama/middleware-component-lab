@@ -4021,3 +4021,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 真实 MySQL 8.0.46 InnoDB 回环 TLS / 托管 x86_64 Linux / CPython 3.12.16 / PyMySQL 1.1.2。`sh labs/mysql-order-timeout/verify.sh --backoff` 预取和独立下载两次通过，原默认关单以及 `--bounded-scan` 回归通过。页大小 1，坏单 1 缺预留先做 30 秒退避，后续 2、3 正常关闭；受控时点 1000/1030/1090 第三次转人工，5000 仍不重跑且未归还，补齐有依据的预留后只还一次。另验旧候选复查退避、首条库存写入后未知异常完全回滚且不登记为预留不一致。仅为受控时钟、隔离 MySQL 与合成数据；未接真实支付、告警、多节点、生产修复、消息入口。
 
 人工按“坏单退避 / 关单待人工 / 修复后重入”命中关单场景、证据和运行入口；26 场景 / 74 问法，Skill 格式、Shell、Git 检查均通过，没有实际客户端调用。数据库实例、发行包和参考源码已清，JAR 基线一致，无 Docker、镜像或共享缓存改变。
+
+## 2026-12-11 06:00（北京时间）· 多仓库存的版本不能跨仓比较
+
+同步首页、索引、Skill、Redis 分册、旧库存乱序与近期 main。已有单 SKU 下架与乱序证据，但多个独立仓各有版本时不能套用全 SKU 最大版本。对照 Redis Lua 官方说明和 7.4.12 Hash 源码，补[按仓版本合计库存](scenarios/stock-display-out-of-order.md#多仓库存为什么不能用一个最大版本挡旧消息)：数据库完整仓快照，Redis 热键在同一脚本中按仓比较并更新总数，缺失直接回主库，不让迟到事件恢复不全的键。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c9e90beed19a9057eac31dc8b44fda5a019c44fd)。
+
+真实 MySQL 8.0.46/InnoDB TLS 与 Redis 7.4.12 回环，托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / redis-py 5.2.1。预取及独立下载编译运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector` 通过；原单 SKU 基线回归通过。东仓新版先到总数 5，西仓版本 3 再到总数 8（MySQL 2+6）；拒仓内旧版、重放、同版异值和残缺 hash 更新，原 TTL 不续。西仓真零后总 2，删键后旧消息不建，主库仍为 2。不含 Broker、并发全量回填、调拨原子可见、实际路由或真实结算。
+
+按“多仓库存合计 / 按仓比较版本 / 仓级库存乱序”手工确认场景、Lua、运行记录；26 场景 / 75 问法、Skill 格式、Shell 和 Git 通过，未调用客户端。下载、编译临时目录、两服务实例及参考资料已清，JAR 基线一致，无 Docker、镜像或共享缓存操作。
