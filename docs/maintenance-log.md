@@ -3861,3 +3861,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Spring 6.1.21、嵌入式 Tomcat 10.1.62、POI 6.0.0、Connector/J 8.4.0、MySQL 8.0.46 InnoDB TLS。运行 `sh labs/poi-shipment-literal-id/verify.sh --upload`，通过回环 TCP 发送真实 multipart：同名两份实际收 2、旧扁平 Map 为 1；异名两份 Map 为 2、旧提前返回对照只访问 1。新入口两种均 HTTP 400，零份/错字段/空文件也拒绝，均不调用导入器、库仍空；一份异常类型工作簿 422 且不落库。一份合法文件返回 200，插入两条独立发货行，运单分别为 000042、000043；重传新增 0、重放 2。无参 SAX 类型和原 `--mysql` 均回归。没有使用实际 Spring Boot 控制器、外部供应商文件或账号，不涉及外部发货、真实 MVC/Boot 项目、并发、认证和多文件事务。
 
 **Skill 与清理**　格式检查、16 个场景/54 例静态校验及人工按“传两份只导第一份”回查代码与证据通过；没有实际客户端回答，未宣称远端 CI。退出后核对本轮 Servlet/MySQL 实例、专用 XLSX、编译结果和依赖目录/JAR 已清理，未修改共享 Maven 缓存，无 Docker 镜像。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1f5554317a677f5b6d022691f3833d3089c49513)。
+
+## 2026-12-10 08:00 · 按箱子筛选时区分访问未知与零次
+
+同步检查首页、场景索引、待办、ClickHouse 分册和已有页面 PV/UV 例程。页面计数并不证明访问能归属到箱子；用空产品键加零值拼表后，箱子筛选会误把缺失当作零。依据 [ClickHouse JOIN](https://clickhouse.com/docs/sql-reference/statements/select/join)、[UNION](https://clickhouse.com/docs/sql-reference/statements/select/union)及 [22.8.5.29 发行版](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)，增加[箱子访问和实付场景](scenarios/box-visit-sales-scope.md)：键或渠道不明时拆开两张图，有可靠映射及覆盖才并列。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、ClickHouse Server 22.8.5.29 回环 HTTP。运行 `sh labs/clickhouse-box-visit-sales/verify.sh`，混合粒度的 SQL 筛 B 得访问 0/实付 20 元；新查询为访问未知/20 元。第 1 天 A=2 次/0 元、C=0 次/7 元，页面通用计数 5、缺键或无法映射 2，不硬归属。A 第 1 天创单第 2 天支付的 9 元归第 2 天；选两天时 A 未完全覆盖，PV 保留 NULL，C 两天完整、PV 为 0。另一渠道两次访问与两笔 99 元直接拼明细误报 4 行与 198 元，分别聚合后回到 2/99。覆盖其他渠道、未付、北京时间端点、精确重投和未知箱子；原页面 PV/UV Server 检查仍为 8 PV/3 登录 UV。本例仅合成资料且独立假设实付账本完整；未联实际采集、产品映射、BI、生产指标或用户级转化。
+
+**Skill 与清理**　17 场景/55 条标注案例、格式检查和人工检索通过；首页登录统计仍走独立场景，不把静态检查当客户端调用。脚本和 Git 检查通过，两轮服务器均停止，清除本轮校验发行包、解包二进制及运行目录；无 Docker 镜像、无 JAR 或共享缓存改动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d618217f597e8dca3fbd623dc27b07402bca29d8)。
