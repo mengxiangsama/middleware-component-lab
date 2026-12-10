@@ -565,5 +565,11 @@
     "index_cues": ["北京时间销售日报", "凌晨金额串日", "时间戳取模", "原始时间范围"],
     "scenarios": ["daily-sales-day-boundary"],
     "evidence": ["labs/mysql-daily-sales-range/README.md", "labs/mysql-daily-sales-range/daily.sql", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "D30留存一片0%，缺的活动批次还没加载，怎样区分真零并计算汇总分母？",
+    "index_cues": ["D30留存", "待统计不是0%", "活动批次完成", "汇总分母"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/mysql-cohort-retention/README.md", "labs/mysql-cohort-retention/retention.sql"]
   }
 ]
