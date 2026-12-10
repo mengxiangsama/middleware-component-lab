@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 当前证据 |
 | --- | --- | --- |
 | MySQL：原始时间范围 + 北京日期聚合 | 直接查订单或支付事实，日期少，已有或能评估合适的索引；先保证口径正确 | [MySQL 样例](../../labs/mysql-daily-sales-range/README.md)，校验临界时刻、补零和读取行数 |
+| MySQL 毫秒资金事实：按收款与退款各自的生效日 | 已能取得可信生效时间，且要区分毛收款、退款和下单金额；缺时间需对账 | [收款与退款发生日实测](../../labs/mysql-daily-sales-range/README.md#movement-clock) · [资金日报 SQL](../../labs/mysql-daily-sales-range/movement.sql) |
 | ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；有可靠输入和回填边界，退款或更正需另设计 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
 
 ## 接入顺序
@@ -16,4 +17,10 @@
 3. 日期表只负责显示范围中的空日。若来源断流或某天覆盖不明，显示未知而不是零。零金额日、未付、退款或撤销需要按本业务确认口径。
 4. 用 [实测查询与对照](../../labs/mysql-daily-sales-range/README.md#实际执行计划)检查查询：两种日期过滤先核对结果相等，之后才对比访问范围和过滤前的行数；不要把默认开启索引条件下推后输出的行数，当作扫描的索引条目数。全站首付不是这个查询，见[首付历史与补录](first-payment-cohort.md)；不能先裁掉全站首付所需的历史。
 
-运行 `sh labs/mysql-daily-sales-range/verify.sh` 复核。这里只验证 MySQL 8.0.46 单库合成支付及选择性日期范围，不认定现网报表用了该错误公式，也不替代生产性能评估。
+运行 `sh labs/mysql-daily-sales-range/verify.sh` 复核秒级日界和执行计划。运行 `sh labs/mysql-daily-sales-range/verify.sh --movement` 复核毫秒资金事实的两个发生日。两项分别测试真实 MySQL 8.0.46 的合成资料，不认定现网字段或性能。
+
+### 下单日、实付日、回调日和退款日不要混用
+
+- **按下单日统计订单金额**用订单创建时间，并明确计不计未付；**按收款日统计毛实收**用可信的支付生效时间。回调或导入时间只记录消息何时到达。已成功但没有生效时间的事件进[待对账清单](../../labs/mysql-daily-sales-range/movement-reconcile.sql)，不能改用提前的下单日或晚到的回调日。
+- **按退款日统计资金流出**用确认退款的生效时间；同一订单可能有不同的部分退款。退款不改写原收款日的毛实收。若财务要求把退款归回原销售日、算净收入或以结算入账日为准，另定义指标，不能把这个现金活动例子当作政策。
+- 按源的渠道与商户范围、事件种类和稳定业务流水号防重；不要按消息投递号或全都按订单号去重。实际回调验签、账本状态和重复资金核对是[另一套验证](payment-notify-idempotency.md)。

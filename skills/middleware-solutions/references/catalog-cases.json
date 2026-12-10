@@ -571,5 +571,11 @@
     "index_cues": ["D30留存", "待统计不是0%", "活动批次完成", "汇总分母"],
     "scenarios": ["signup-cohort-retention"],
     "evidence": ["labs/mysql-cohort-retention/README.md", "labs/mysql-cohort-retention/retention.sql"]
+  },
+  {
+    "question": "昨晚下单、今天付款、明天才收到回调，后天退款，毫秒时间戳的实收应该进哪天？",
+    "index_cues": ["收款生效日", "退款发生日", "回调到达日", "毫秒时间戳"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/mysql-daily-sales-range/README.md", "labs/mysql-daily-sales-range/movement.sql", "labs/mysql-daily-sales-range/movement-reconcile.sql"]
   }
 ]
