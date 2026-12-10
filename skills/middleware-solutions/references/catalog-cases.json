@@ -735,5 +735,20 @@
       "labs/mysql-partial-refund-budget/README.md",
       "labs/mysql-partial-refund-budget/dispatch_http.py"
     ]
+  },
+  {
+    "question": "发货列表先查总数再批查，显示总数两张但列表三张，明细也变了，加事务怎么还不一致？",
+    "index_cues": [
+      "总数和列表不一致",
+      "发货批查快照",
+      "READ COMMITTED 拆查"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/README.md",
+      "labs/mysql-shipment-header-page/verify_snapshot.py"
+    ]
   }
 ]

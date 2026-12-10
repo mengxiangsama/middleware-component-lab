@@ -71,3 +71,35 @@ sh labs/mysql-shipment-header-page/verify.sh --export-scope
 | 删除名单 NULL / 两侧显式过滤 NULL | 前者使严格旧查询恢复到 1 张；后者在同一租户、同样空值策略下，与 NOT EXISTS 得到相同 4 张候选。 |
 
 不要因为查到空结果就修改数据。先用合成样本逐层断开条件，并用授权审计核对原因和范围。这里只执行了真实 MySQL 查询，没有运行 MyBatis/JDBC 导出、Excel 写入、生产权限或实际数据。依据：[MySQL 比较与 IN](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html) · [外连接与 NULL](https://dev.mysql.com/doc/refman/8.0/en/outer-join-simplification.html) · [8.0.46 比较源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_cmpfunc.cc) · [MyBatis BoundSql](https://mybatis.org/mybatis-3/apidocs/org/apache/ibatis/mapping/BoundSql.html)。
+
+<a id="split-snapshot"></a>
+## 分三次查询时，让总数、发货单和运单看到同一个版本
+
+**解决什么业务问题？** 列表接口分别查总数和运费、查当页发货单、批查当页运单。仓库若在查询之间新增单据或修改运单，只保证这三条 SQL 的筛选相同还不够：一次响应可能说有 2 张单，却列出 3 张。
+
+**建议怎么使用？** 能用一条 SQL 时优先用本例的 [先分页再展开](page.sql)。如果必须拆查，三个普通 SELECT 用同一物理连接、同一个短的 InnoDB `REPEATABLE READ` 只读事务。没有事务和使用 `READ COMMITTED` 的事务，都会在下一条 SELECT 看到后来提交的数据。
+
+```sql
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;
+-- 1. SELECT COUNT(*), SUM(...) FROM ... WHERE 统一的权限与筛选
+-- 2. SELECT 当页发货单 ... ORDER BY created_at DESC, id DESC LIMIT ...
+-- 3. SELECT 运单批量明细 WHERE shipment_id IN (...当页绑定 ID...)
+COMMIT;
+```
+
+在列表服务方法入口建立事务，分页插件的 count、Mapper 的主列表、运单批查都用同一事务连接。不要把 count 放到异步任务、路由到另一连接或把普通 SELECT 改成锁定读来冒充快照；空页跳过明细批查。快照仅覆盖一次请求，不能冻结用户翻下一页时的数据。组件证据仅限 MySQL；框架接入时核对实际隔离级别和连接绑定，不默认认为加上“只读”就够。
+
+```sh
+sh labs/mysql-shipment-header-page/verify.sh --snapshot
+```
+
+[双连接断言](verify_snapshot.py) 精准在 count 后提交第 103 张单，在当页列表查询后提交 102 新运单以及改运费。2026-12-11，托管 Linux x86_64、MySQL 8.0.46 InnoDB 回环 TCP/TLS、CPython 3.12.16、PyMySQL 1.1.2：
+
+| 读取方式 | 这一次列表响应 |
+| --- | --- |
+| 自动提交或同连接 READ COMMITTED | 总数 2 / 运费 ¥12；列表已 3 张，旧运费的 102 配到新运单 B-new |
+| 同连接 REPEATABLE READ 一致性快照 | 同一次响应是 2 张、¥12、旧运单 B；期间写数据的连接已提交 |
+| 结束事务后重新查询 | 一条查询返回新版本：3 张、¥19、B-new |
+
+未测试 Spring/MyBatis 插件与连接池分流、生产数据、权限、跨页快照或性能。依赖和清理沿用本分册页首的固定发行包运行器。参考 [InnoDB 一致性非锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [事务启动与快照](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
