@@ -232,6 +232,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [支付通知与渠道交易去重](../scenarios/payment-notify-idempotency.md)：既校验通知重投，也按同渠道商户的交易号拦截重复履约；另一笔匹配成功交易进入对账。[MySQL 实测](../../labs/mysql-payment-notify-idempotency/README.md)。
 
+[循环任务领奖重试](../scenarios/repeatable-reward-claim.md)：同一次点击保留请求标识和目标轮次，按同一个 InnoDB 事务写奖励、进度和回执。[MySQL 8.0 实测](../../labs/mysql-repeatable-reward-claim/README.md)。
+
 [MySQL / InnoDB 佣金结算](../scenarios/commission-settlement-replay.md)：锁住账户行再判重，保留两条合法流水，并核对异常回滚。另见 [Connector/J 行数与 1205](../../labs/mysql-commission-settlement/README.md#jdbc-replay)和[实发列表游标与首页摘要](../../labs/mysql-commission-settlement/README.md#grant-page)。
 
 InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKED` 让多个事务领取各自可见的可用行，在同一事务更新状态。调用方需要用合适的索引限制扫描范围，并处理事务失败后的重试与领取后的业务恢复。[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)

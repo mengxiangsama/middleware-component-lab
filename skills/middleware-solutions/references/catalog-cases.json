@@ -541,5 +541,11 @@
       "labs/clickhouse-box-visit-sales/README.md",
       "labs/clickhouse-box-visit-sales/daily.sql"
     ]
+  },
+  {
+    "question": "循环任务已累计 110，刚领 10 的奖励页面没收到回包，重试为什么把 20 那轮也领了？",
+    "index_cues": ["同一次点击重试", "固定领取轮次", "领取回执"],
+    "scenarios": ["repeatable-reward-claim"],
+    "evidence": ["labs/mysql-repeatable-reward-claim/README.md"]
   }
 ]
