@@ -238,6 +238,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [注册队列留存真零与待统计](../scenarios/signup-cohort-retention.md)：按完整观察日统计精确第 N 天回访，汇总分母随留存窗口变化。见 [MySQL 实测](../../labs/mysql-cohort-retention/README.md)。
 
+[新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。
+
 [首次付费统计与补录](../scenarios/first-payment-cohort.md)：完整支付历史分全站和品类算首付，补录后按受影响日期重建。见 [MySQL 查询与重建示例](../../labs/mysql-first-payment-backfill/README.md)。
 
 [首页访问量与登录人数](../scenarios/visit-pv-uv.md)：MySQL 按访问事件记次数、按范围去重非空会员 ID；日期维度保留空日。[MySQL 实测](../../labs/mysql-visit-pv-uv/README.md)。

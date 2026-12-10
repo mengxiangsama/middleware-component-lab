@@ -15,4 +15,4 @@
 2. 数据批次核对完整后，在事务中发布访问数据和对应观察日的完成标记。同一 MySQL 查询读取两者一致快照。跨库或跨多个来源时应设计统一的可读发布版本，不把一个来源完成当全量完成。
 3. 数据集绑定注册起止（末日排除）和当前业务日。注册月份只筛注册数据，不要同时裁掉次月访问。将 `COHORT` 展示成留存矩阵，空值显示「待统计」，而不是 BI 默认填零；`TOTAL` 使用 SQL 的已观察分子与分母，并展示覆盖队列数。无注册队列与有队列尚不可统计也要区分。
 
-运行 `sh labs/mysql-cohort-retention/verify.sh`，比对跨月 D30、真零、缺批次和回补前后。全站首次付款见[首付场景](first-payment-cohort.md)，累计消费金额见 [LTV 验证](../../labs/pandas-cohort-day-window/README.md)，两者不替代精确第 N 日的活跃留存。未接现网采集或 Quick BI。
+运行 `sh labs/mysql-cohort-retention/verify.sh`，比对跨月 D30、真零、缺批次和回补前后。全站首次付款见[首付场景](first-payment-cohort.md)，累计消费金额见 [新客首日消费与累计 LTV](signup-payment-ltv.md)，两者不替代精确第 N 日的活跃留存。未接现网采集或 Quick BI。

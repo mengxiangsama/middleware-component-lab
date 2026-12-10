@@ -8,6 +8,7 @@
 | card-price-precision | [卡价小数精度与回填](card-price-precision.md) | 卡价四位小数；扩列不恢复旧精度；前后价与独立变动额；Decimal 整数范围 |
 | visit-pv-uv | [首页访问量与登录人数](visit-pv-uv.md) | 首页访问；未登录访问次数；跨天登录人数；日 UV 不相加；北京时间筛选；ClickHouse 埋点精确人数；22.8 日期汇总行错位 |
 | daily-sales-day-boundary | [销售日报的日界与范围](daily-sales-day-boundary.md) | 北京时间销售日报；凌晨金额串日；08:00切日；时间戳取模；日期补零；原始时间范围；实读行数；收款生效日；退款发生日；回调到达日；毫秒时间戳 |
+| signup-payment-ltv | [新客首日消费与累计 LTV](signup-payment-ltv.md) | 首日消费总额；人均 LTV；D0总额与LTV0；累计到次日；注册人数分母；双来源支付覆盖 |
 | signup-cohort-retention | [注册队列留存真零与待统计](signup-cohort-retention.md) | D30留存；待统计不是0%；精确第N天；跨月访问；活动批次完成；汇总分母 |
 | dormant-user-return-payment | [沉默回流付费](dormant-user-return-payment.md) | 沉默30天回流付费；30个完整无访日；回访后成功收款；LAG保留跨月访问；断档不是沉默；注册后首次访问并付费；延迟首访；注册日覆盖缺口 |
 | first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费 |

@@ -750,5 +750,21 @@
       "labs/mysql-shipment-header-page/README.md",
       "labs/mysql-shipment-header-page/verify_snapshot.py"
     ]
+  },
+  {
+    "question": "注册七个人当天一共花九分，报表为什么显示 29.57？首日总额、按人 LTV0 和累计到次日应该怎么分？",
+    "index_cues": [
+      "首日消费总额",
+      "人均 LTV",
+      "累计到次日",
+      "注册人数分母"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/README.md",
+      "labs/mysql-cohort-payment-ltv/ltv.sql"
+    ]
   }
 ]
