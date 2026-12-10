@@ -625,5 +625,21 @@
       "labs/mysql-daily-purchase-limit/schema.sql",
       "labs/mysql-daily-purchase-limit/verify_limit.py"
     ]
+  },
+  {
+    "question": "怎么统计连续一个月没访问、今天回来并付费的人？今天上午先付的算吗，少一天访问数据怎么算？",
+    "index_cues": [
+      "沉默30天回流付费",
+      "30个完整无访日",
+      "回访后成功收款",
+      "断档不是沉默"
+    ],
+    "scenarios": [
+      "dormant-user-return-payment"
+    ],
+    "evidence": [
+      "labs/mysql-dormant-return/README.md",
+      "labs/mysql-dormant-return/returns.sql"
+    ]
   }
 ]
