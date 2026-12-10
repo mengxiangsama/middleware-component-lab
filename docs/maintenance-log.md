@@ -3989,3 +3989,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / 真 MySQL 8.0.46 回环 TCP/TLS。用预取包与独立下载分别运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-recovery`，原默认预算例程也通过。回滚占额与任务均无；已领无记录结果，实测到期换代，只查相同退款号 p1-A，旧代数回写拒绝，金额不匹配和查单不明不能释放 6000 分，4000 分仍超一分。证据匹配后只入账 6000 一次，新申请可占 3999；独立的明确拒绝只释放一次。这个轮次验证 MySQL 台账和租约，未启动外部 Worker、HTTP、真实渠道和调度器，未验证到账、杀进程或获准安全重发。
 
 以“退款任务中断 / 过期接管查原号 / 旧退款回执拒写”手工核对 Skill 入口和证据；25 场景 / 70 问法、Skill 格式、Shell 和 Git 检查通过，没有实际客户端调用。临时实例、发行包、源码参考和运行目录已清；JAR 不变，无 Docker、镜像或共享缓存操作。
+
+## 2026-12-11 01:00（北京时间）· 退款已被接收但回包断开，查单先不可见
+
+同步 main，核对首页、Skill、MySQL 分册、退款待办以及上一轮证据。上一轮只验证领取和台账，本轮在同一状态机上实跑 [MySQL＋回环 HTTP](scenarios/partial-refund-budget.md#退款任务跑一半接管先查原退款单)，验证请求已被合成端记录但首个结果丢失。参考 CPython 3.12 HTTP 文档、3.12.16 HTTP 客户端源码及 MySQL 锁定读。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/861e44bc24c6ac8b1f95e8d2f0ded4a2771703ee)。
+
+托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / 真实 MySQL 8.0.46 InnoDB 回环 TLS；Python 回环 HTTP 合成渠道。两次成功运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-http`（预取及独立下载），上一轮 `--dispatch-recovery` 回归通过。服务已接收 6000 分，客户端收到 RemoteDisconnected；只一次 POST 和三次同号 p1-A GET，依次返回 404、HTTP 200 金额 5999、匹配 6000。前两种不解除 6000 分占用，4000 分仍被拒；旧代回写拒绝，匹配后记录一次成功并允许新申请使用 3999 分。没有请求真实网关或证实到账、验签、真实渠道 404 语义、幂等合同、进程强停或扫描退避。
+
+按“退款 HTTP 回包丢失、查单 404 不释放”手工定位场景、真实传输实验和断言；25 场景 / 71 问法、Skill 格式、Shell 和 Git 均通过，无实际客户端调用。两次回环实例及下载、临时仓库参考文件已清，JAR 基线一致，无 Docker、容器、镜像或共享缓存改变。
