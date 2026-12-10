@@ -3869,3 +3869,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、ClickHouse Server 22.8.5.29 回环 HTTP。运行 `sh labs/clickhouse-box-visit-sales/verify.sh`，混合粒度的 SQL 筛 B 得访问 0/实付 20 元；新查询为访问未知/20 元。第 1 天 A=2 次/0 元、C=0 次/7 元，页面通用计数 5、缺键或无法映射 2，不硬归属。A 第 1 天创单第 2 天支付的 9 元归第 2 天；选两天时 A 未完全覆盖，PV 保留 NULL，C 两天完整、PV 为 0。另一渠道两次访问与两笔 99 元直接拼明细误报 4 行与 198 元，分别聚合后回到 2/99。覆盖其他渠道、未付、北京时间端点、精确重投和未知箱子；原页面 PV/UV Server 检查仍为 8 PV/3 登录 UV。本例仅合成资料且独立假设实付账本完整；未联实际采集、产品映射、BI、生产指标或用户级转化。
 
 **Skill 与清理**　17 场景/55 条标注案例、格式检查和人工检索通过；首页登录统计仍走独立场景，不把静态检查当客户端调用。脚本和 Git 检查通过，两轮服务器均停止，清除本轮校验发行包、解包二进制及运行目录；无 Docker 镜像、无 JAR 或共享缓存改动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d618217f597e8dca3fbd623dc27b07402bca29d8)。
+
+## 2026-12-10 09:00 · 循环任务领奖重试固定在原轮次
+
+同步复核首页、场景、已有相关教程、待办、近期提交与 Skill。既有结算避免同一操作多写，不覆盖累计够领多轮却只想点一次的窗口。依据 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与 [MySQL 提交/回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)，新增[循环任务领奖](scenarios/repeatable-reward-claim.md)及 [MySQL 例程](../labs/mysql-repeatable-reward-claim/README.md)，首页、场景索引和组件分册均可找到。示例约定一点击领同轮全部奖励，不假定一键领取所有轮。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB 回环 TLS。运行 `sh labs/mysql-repeatable-reward-claim/verify.sh`（默认依赖准备和解包依赖路径均通过）。旧做法持行锁且每轮每项奖励唯一，第 1 轮提交后丢弃答复，原点击重发仍推进到 110/30、真库留下两轮四条明细。新做法固定请求键和目标轮次，一个事务写明细、进度、回执；同键同轮返回原 110/20，同键改轮或新键点旧轮均不写。第 2 轮插第一项后注入异常，进度、明细和回执都未变；主动用新键领第 2 轮到 110/30，旧键仍回原 110/20，不回拨最新进度。第三连接用 `performance_schema.data_lock_waits` 看到实际等待，两键抢同一轮一成一拒；9/10 不发。答复丢弃是应用夹具，不是 HTTP 断连；不验证 Java 框架、外部发奖、规则热改、迁移或负载。
+
+**Skill 与清理**　18 场景/56 标注案例及 Skill 格式通过，人工用“领奖回包没到、重试误领下一轮”找到场景、事务顺序和测试证据，不等同真实客户端调用。脚本与 Git 检查通过。两次测试实例及运行目录已退出并清理，删除本轮专用发行包、解包依赖及驱动目录；无 Docker、无新增 JAR 或共享缓存变更。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4e6d032e4e5595831eaec59ea82b3de2988b440a)。
