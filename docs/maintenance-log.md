@@ -3965,3 +3965,11 @@ OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB、PyMySQL 1.1
 真实 MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、CPython 3.12.16、OpenAI 托管 Linux x86_64 回环 TCP/TLS。新命令 `sh labs/mysql-dormant-return/verify.sh --first-visit` 单独运行，原命令回归通过。11 月 1 日注册的 1/2 号 12 月 2 日都访问后付款，迟到首访只计 1 号，回流只计 2 号；11 月 2 日注册仅有 29 个完整日期；提前 1ms 付款、无注册史、未关账各自不计或待统计。4 号注册后的旧缺口不在最近 30 天也必须待核；关闭缺口后暂归首访，后来真实补入访问时重新查询将其转入回流，不重复入两组。未验证生产埋点、实际支付、Quick BI、日历月、历史发布或规模。
 
 按“注册后首次访问并付费 / 延迟首访 / 注册日覆盖缺口”人工确认方案及两条 SQL；24 场景 / 67 问法、Skill、Git 和 Shell 检查通过；未调用真实客户端。隔离实例、依赖临时目录与源码参考已清，JAR 基线不变；无 Docker 或镜像，不动共享缓存。
+
+## 2026-12-10 22:00（北京时间）· 当天没新报价时的日末卡价
+
+同步 main、查看首页、ClickHouse 分册、Skill、场景待办和近期提交。已有四位精度、区间前值和发货时点关联，未解释卡价估值在无新报价时如何沿用，以及历史补录从哪版可见。依据 ClickHouse argMax 文档、22.8 发行及实现，新增[卡价日末估值](scenarios/card-price-as-of-day.md)，区分事件日界、接收截止和真实零价。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/22f93bb6a996244a5e256bd15a7b8e92c5743c58)。
+
+OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单节点回环 HTTP / MergeTree。`sh labs/clickhouse-card-closing-price/verify.sh` 使用预取归档和独立下载各通过一次。12 月 9 日卡 1 沿用 12.3499，非昨日最高 19；同毫秒取较大源序号而非最后收到的旧序号。卡 2 的 23:59:59.999 报价是真零，卡 3 和直到次日才有报价的卡 4 当日为空；零点 99 只归次日。后来补入的 11.5000 在接收端点恰好等于截止时排除，截止推进 1ms 才纳入修订版，不回写次日 99。未验证生产数据、Quick BI、源冲突治理、多日快照及规模。
+
+按“当天没有新报价 / 日末卡价 / 晚到历史报价”人工查到新场景、查询与断言，并与入库精度、区间前值区分；25 场景 / 68 问法、Skill 格式、Shell、Git 检查通过，未调用真实客户端。隔离进程、发行包、临时配置和运行目录已清，JAR 基线不变。无 Docker、容器或镜像，不动共享缓存。
