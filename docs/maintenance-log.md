@@ -3981,3 +3981,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / 真 MySQL 8.0.46 InnoDB 回环 TCP/TLS。`sh labs/mysql-cart-quote-revision/verify.sh` 用预取 MySQL 包与独立下载各通过一次；从 performance_schema 看到两种顺序真实争同一购物车行。编辑先提交，1 件 ¥10 的旧报价不落单不扣货（仍 10 件），重新确认才扣 3 件 ¥30；下单先提交则保留原 1 件 ¥10，改成 3 件后同键仍得原单。换报价复用键被拒，换键复用当期已用报价被拒，不能接受跨买家的报价；最终 2 单 ¥40、剩 6 件。仅合成单 SKU，不含改商品价、多行、促销支付、真实页面或断线事故。
 
 按“另一个窗口改购物车数量 / 旧结算报价 / 已受理同键回原单”人工命中场景、源码和证据；25 场景 / 69 问法、Skill 格式、Shell 和 Git 检查通过，未调用实际客户端。真实隔离实例、下载、测试源临时文件和配置已清；JAR 基线不变，无 Docker、镜像或缓存更动。
+
+## 2026-12-11 00:00（北京时间）· 退款中断，接管只查原号
+
+同步首页、Skill、MySQL 分册、部分退款与待办、近期 main。既有台账知道未知要占额，但没有验证已领取的发送任务如何恢复；参考 MySQL 锁定读、时间函数和 8.0.46 源码，补[同库任务恢复](scenarios/partial-refund-budget.md#退款任务跑一半接管先查原退款单)。领取时先提交“可能已发送”，后续只用原号查，终态入账和完成任务同事务。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dcf520dfe594acca7d291b7b976c53728fcc7f1c)。
+
+托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / 真 MySQL 8.0.46 回环 TCP/TLS。用预取包与独立下载分别运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-recovery`，原默认预算例程也通过。回滚占额与任务均无；已领无记录结果，实测到期换代，只查相同退款号 p1-A，旧代数回写拒绝，金额不匹配和查单不明不能释放 6000 分，4000 分仍超一分。证据匹配后只入账 6000 一次，新申请可占 3999；独立的明确拒绝只释放一次。这个轮次验证 MySQL 台账和租约，未启动外部 Worker、HTTP、真实渠道和调度器，未验证到账、杀进程或获准安全重发。
+
+以“退款任务中断 / 过期接管查原号 / 旧退款回执拒写”手工核对 Skill 入口和证据；25 场景 / 70 问法、Skill 格式、Shell 和 Git 检查通过，没有实际客户端调用。临时实例、发行包、源码参考和运行目录已清；JAR 不变，无 Docker、镜像或共享缓存操作。
