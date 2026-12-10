@@ -10,6 +10,25 @@ from verify import interrupt, main
 SQL = Path(__file__).with_name("returns.sql").read_text()
 
 
+def setup(run):
+    run("CREATE DATABASE dormant_return")
+    run("USE dormant_return")
+    run("""CREATE TABLE visits (
+             event_id INT PRIMARY KEY, member_id INT NOT NULL,
+             biz_day DATE NOT NULL, visited_at DATETIME(3) NOT NULL,
+             INDEX member_day (member_id,biz_day)
+           ) ENGINE=InnoDB""")
+    run("""CREATE TABLE captures (
+             capture_id INT PRIMARY KEY, member_id INT NOT NULL, amount_cent INT NOT NULL,
+             biz_day DATE NOT NULL, captured_at DATETIME(3) NOT NULL,
+             INDEX member_day_clock (member_id,biz_day,captured_at)
+           ) ENGINE=InnoDB""")
+    run("""CREATE TABLE close_day (
+             biz_day DATE PRIMARY KEY, visits_closed BOOLEAN NOT NULL,
+             payments_closed BOOLEAN NOT NULL
+           ) ENGINE=InnoDB""")
+
+
 def exercise(cfg, _data):
     with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as cur:
         def run(sql, params=None):
@@ -17,22 +36,7 @@ def exercise(cfg, _data):
             return cur.fetchall() if cur.description else ()
 
         print("MySQL", run("SELECT VERSION()")[0][0])
-        run("CREATE DATABASE dormant_return")
-        run("USE dormant_return")
-        run("""CREATE TABLE visits (
-                 event_id INT PRIMARY KEY, member_id INT NOT NULL,
-                 biz_day DATE NOT NULL, visited_at DATETIME(3) NOT NULL,
-                 INDEX member_day (member_id,biz_day)
-               ) ENGINE=InnoDB""")
-        run("""CREATE TABLE captures (
-                 capture_id INT PRIMARY KEY, member_id INT NOT NULL, amount_cent INT NOT NULL,
-                 biz_day DATE NOT NULL, captured_at DATETIME(3) NOT NULL,
-                 INDEX member_day_clock (member_id,biz_day,captured_at)
-               ) ENGINE=InnoDB""")
-        run("""CREATE TABLE close_day (
-                 biz_day DATE PRIMARY KEY, visits_closed BOOLEAN NOT NULL,
-                 payments_closed BOOLEAN NOT NULL
-               ) ENGINE=InnoDB""")
+        setup(run)
         day = date(2026, 12, 2)
         missing = date(2026, 11, 19)
         cur.executemany("INSERT INTO close_day VALUES (%s,%s,%s)", [

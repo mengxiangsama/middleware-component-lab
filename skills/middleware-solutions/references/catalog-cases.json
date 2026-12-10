@@ -658,5 +658,21 @@
       "labs/mysql-shipment-header-page/README.md",
       "labs/mysql-shipment-header-page/export-scope.sql"
     ]
+  },
+  {
+    "question": "注册后整整30天没有来，后来第一次访问就付费，跟老会员回来并付费怎么分别统计？",
+    "index_cues": [
+      "注册后首次访问并付费",
+      "延迟首访",
+      "注册日覆盖缺口"
+    ],
+    "scenarios": [
+      "dormant-user-return-payment"
+    ],
+    "evidence": [
+      "labs/mysql-dormant-return/README.md",
+      "labs/mysql-dormant-return/first-visit.sql",
+      "labs/mysql-dormant-return/returns.sql"
+    ]
   }
 ]

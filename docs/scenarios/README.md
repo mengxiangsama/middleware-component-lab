@@ -8,7 +8,7 @@
 | visit-pv-uv | [首页访问量与登录人数](visit-pv-uv.md) | 首页访问；未登录访问次数；跨天登录人数；日 UV 不相加；北京时间筛选；ClickHouse 埋点精确人数；22.8 日期汇总行错位 |
 | daily-sales-day-boundary | [销售日报的日界与范围](daily-sales-day-boundary.md) | 北京时间销售日报；凌晨金额串日；08:00切日；时间戳取模；日期补零；原始时间范围；实读行数；收款生效日；退款发生日；回调到达日；毫秒时间戳 |
 | signup-cohort-retention | [注册队列留存真零与待统计](signup-cohort-retention.md) | D30留存；待统计不是0%；精确第N天；跨月访问；活动批次完成；汇总分母 |
-| dormant-user-return-payment | [沉默回流付费](dormant-user-return-payment.md) | 沉默30天回流付费；30个完整无访日；回访后成功收款；LAG保留跨月访问；断档不是沉默 |
+| dormant-user-return-payment | [沉默回流付费](dormant-user-return-payment.md) | 沉默30天回流付费；30个完整无访日；回访后成功收款；LAG保留跨月访问；断档不是沉默；注册后首次访问并付费；延迟首访；注册日覆盖缺口 |
 | first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费 |
 | box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因 |
 | login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效 |

@@ -232,7 +232,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [发货单分页与运单明细](../scenarios/shipment-header-pagination.md)：一单多运单时先分页单据，再连明细，总数与费用按单据；奖品价值另按实际件数与历史/当前单价筛选。见 [MySQL 实测](../../labs/mysql-shipment-header-page/README.md)。
 
-[沉默回流付费](../scenarios/dormant-user-return-payment.md)：同时核对上次访问、观察覆盖与回访后付款。见 [MySQL 实测](../../labs/mysql-dormant-return/README.md)。
+[沉默回流付费](../scenarios/dormant-user-return-payment.md)：核对上次访问、观察覆盖与回访后付款，并与注册后迟到首访分开。见 [MySQL 实测](../../labs/mysql-dormant-return/README.md)。
 
 [注册队列留存真零与待统计](../scenarios/signup-cohort-retention.md)：按完整观察日统计精确第 N 天回访，汇总分母随留存窗口变化。见 [MySQL 实测](../../labs/mysql-cohort-retention/README.md)。
 
