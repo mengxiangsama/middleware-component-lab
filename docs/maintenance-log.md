@@ -3877,3 +3877,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB 回环 TLS。运行 `sh labs/mysql-repeatable-reward-claim/verify.sh`（默认依赖准备和解包依赖路径均通过）。旧做法持行锁且每轮每项奖励唯一，第 1 轮提交后丢弃答复，原点击重发仍推进到 110/30、真库留下两轮四条明细。新做法固定请求键和目标轮次，一个事务写明细、进度、回执；同键同轮返回原 110/20，同键改轮或新键点旧轮均不写。第 2 轮插第一项后注入异常，进度、明细和回执都未变；主动用新键领第 2 轮到 110/30，旧键仍回原 110/20，不回拨最新进度。第三连接用 `performance_schema.data_lock_waits` 看到实际等待，两键抢同一轮一成一拒；9/10 不发。答复丢弃是应用夹具，不是 HTTP 断连；不验证 Java 框架、外部发奖、规则热改、迁移或负载。
 
 **Skill 与清理**　18 场景/56 标注案例及 Skill 格式通过，人工用“领奖回包没到、重试误领下一轮”找到场景、事务顺序和测试证据，不等同真实客户端调用。脚本与 Git 检查通过。两次测试实例及运行目录已退出并清理，删除本轮专用发行包、解包依赖及驱动目录；无 Docker、无新增 JAR 或共享缓存变更。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4e6d032e4e5595831eaec59ea82b3de2988b440a)。
+
+## 2026-12-10 10:00 · 历史付款补录后重算首付日期
+
+同步检查首页、场景索引、待办、Skill、近期提交和已有 DuckDB 口径。旧例解决截断历史，不覆盖 MySQL 项目的补录后多日期订正。按 [MySQL 窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[UNION](https://dev.mysql.com/doc/refman/8.0/en/union.html)新增[首次付费统计与补录](scenarios/first-payment-cohort.md)，保留 DuckDB 作为独立离线选择。全站、品类、注册日付费分别统计。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL Community 8.0.46 InnoDB/TLS。运行 `sh labs/mysql-first-payment-backfill/verify.sh`：合成旧数据在 12 月 1 日全站首付 3，错误地先截取历史得到 4。补进一笔北京时间 11 月 30 日最后一微秒支付的商城交易，11 月 30 日全站首付 1→2、12 月 1 日 3→2、12 月 2 日商城首付 1→0；抽赏首付和注册日指标保持各自口径。保留旧的排他接收截止能重现旧报表；只重建 12 月 2 日起仍有两个历史日错误；完整重建两遍都与真库查询匹配，含零覆盖。额外覆盖同会员多笔、不同来源交易 ID 相同、时间边界及未付、零金额、无会员键排除。旧 `sh labs/duckdb-first-payment-scopes/verify.sh` 在 DuckDB 1.4.4 回归通过，仅为原口径。未联看板、实际支付、真实退款、跨库或并发发布/恢复，未实测自动确定补算范围与负载。
+
+**Skill 与清理**　19 场景/57 问法及格式通过；人工从“补进十一月底支付、只刷新今天”定位 MySQL 查询和重算证据，DuckDB 另列，不等同客户端调用。移除当轮实例、发行包、DuckDB 临时安装及对应运行目录；无 Docker、无新 JAR、共享缓存未动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/85cd0aa3fc318ec89d6e8c286f12cec2e020d013)。
