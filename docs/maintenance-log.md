@@ -3901,3 +3901,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL Community 8.0.46 InnoDB/TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-daily-sales-range/verify.sh`：合成 7 元、11 元、13 元跨 11 月 30 日晚及 12 月 1 日 00:00/08:00。即便会话为 +08:00，按 UTC 秒取模也把两天算成 18/13 元；按业务日得到 7/24 元，且 +08、UTC、-05 三会话一致，完整空日补零、末端零点排除。36,000 条合成填充记录加边界行，两种正确的 WHERE 均合计 31 元，默认原始列范围使用索引状态+时间，包日期函数只用状态作为索引界限；默认 ICP 会先筛，初次测试发现两个迭代器都只输出 3 行，不能作为扫描量。仅测试会话里的两种查询关 ICP 后，真实迭代器给过滤层的输入分别 3 与 18005。没有从诊断推导生产耗时或建议关 ICP；未验证现网、Quick BI、索引迁移、退款、宽时间窗及历史多时区。
 
 **Skill 与清理**　20 场景/59 问法、格式、脚本和 Git 检查通过；人工按“凌晨付款串日、时间戳取模”定位日界与执行计划，不等同实际客户端调用。诊断前后两次实例及独立发行包、驱动和运行目录均清；无 Docker、无新增 JAR、共享缓存不动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/41e7361f5f1f307e761fcbce1914b1db0a5e5703)。
+
+## 2026-12-10 13:00 · 注册留存区分真实 0% 和待统计
+
+同步复核首页、场景索引、待办、Skill、近期提交、访问 PV/UV、首付和 pandas LTV。它们不能替代“注册后第 N 天是否恰好回来”的观察完成判断。依据 [MySQL COUNT DISTINCT](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)和[一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)，新增[注册留存场景](scenarios/signup-cohort-retention.md)与[单库查询](../labs/mysql-cohort-retention/retention.sql)：逐日完成标记、精确日期去重、只用已观察分母；有缺日时不用最大成功日当水位。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL Community 8.0.46 InnoDB/TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-cohort-retention/verify.sh`。11 月注册的 D30 可查到 12 月访问，重复访问只算一次，前一天来过不算当天。真库负对照把前四队列当全完成，得到 50%、0%、0%、33.33%，汇总 2/7；加门禁后仅前两个为 50%、0%，过去缺批次、今日部分数据、未来日均为 NULL，汇总 1/3（33.33%）。独立连接在回补事务未提交、回滚后均见 (0 条事件, 0 完成标记)，提交后为 (2,1)，缺批次队列为 100%，总计 2/4。覆盖 D1 命中且 D2 不纳入、D3 全未观察、没有注册不造行。首跑 SQL 脚本分隔遇到注释分号，改正后真库入口重跑通过。未接真实 BI、采集链路、生产数据或加载版本更正，不宣称生产性能。
+
+**Skill 与清理**　21 场景/60 问法、格式、脚本和 Git 检查通过；人工从“D30 一片 0% 但批次没到”走到正解与证据，未调用实际客户端。两次临时实例均退出，移除本轮发行包、驱动与运行目录；无 Docker、无新增 JAR，未改共享缓存。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/25e6e975dbe0e9ac936b08034c4b1c7e95d409fa)。
