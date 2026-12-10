@@ -796,5 +796,20 @@
       "labs/mysql-redis-stock-view/README.md",
       "labs/mysql-redis-stock-view/warehouse_event.lua"
     ]
+  },
+  {
+    "question": "Redis 多仓冷缓存读完数据库，期间收到一条西仓新库存，东仓已经最新但西仓落后，怎么不把旧总量写进去？",
+    "index_cues": [
+      "多仓冷键回填",
+      "西仓版本仍落后",
+      "旧加载标识拒绝"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/README.md",
+      "labs/mysql-redis-stock-view/verify_warehouse_refill.py"
+    ]
   }
 ]

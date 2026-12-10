@@ -3,7 +3,8 @@ set -eu
 case "$#:${1:-}" in
   0:) runner=verify.py ;;
   1:--warehouse-vector) runner=verify_warehouse.py ;;
-  *) echo "usage: $0 [--warehouse-vector]" >&2; exit 2 ;;
+  1:--warehouse-refill) runner=verify_warehouse_refill.py ;;
+  *) echo "usage: $0 [--warehouse-vector|--warehouse-refill]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s)/$(uname -m)" = Linux/x86_64

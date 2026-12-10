@@ -26,4 +26,6 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 同一 SKU 的多个仓分别产生版本时，晚送达的西仓版本 3 可能仍是西仓最新，不应与东仓版本 9007199254740994 比大小。库存服务按 SKU 和仓提供绝对快照，消费者在一个 Redis 键内比较**该仓**旧版本，并原子更新仓库存与总数；页面用主库作为缺失时的降级，不能把单仓事件视为全量目录。上架状态继续使用自己的权威版本。
 
-[MySQL＋Redis 多仓联调](../../labs/mysql-redis-stock-view/README.md#warehouse-vector) · [Lua](../../labs/mysql-redis-stock-view/warehouse_event.lua)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector`。2026-12-11 实测两个固定仓的热键、版本大整数、重放、零量及删键后拒绝只建一仓；未实测异步回填、消息代理或跨仓调拨。若能由一个权威聚合器发布同一 SKU 的一致全量快照，也可沿用单一版本，不能混用两种版本口径。
+[MySQL＋Redis 多仓联调](../../labs/mysql-redis-stock-view/README.md#warehouse-vector) · [Lua](../../labs/mysql-redis-stock-view/warehouse_event.lua)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector`。2026-12-11 实测两个固定仓的热键、版本大整数、重放、零量及删键后拒绝只建一仓；该热键例程不覆盖异步回填；消息代理或跨仓调拨仍未实测。若能由一个权威聚合器发布同一 SKU 的一致全量快照，也可沿用单一版本，不能混用两种版本口径。
+
+**多仓冷键回填期间收到新事件**：除了按仓比较，还要让加载记录保存每仓已见版本。东仓已经是新版，但西仓仍比已收到的版本旧时，别发布两仓的混合旧快照。重查主库，所有仓达到下限且加载标识仍匹配，才一次发布总库存。[两阶段回填证据](../../labs/mysql-redis-stock-view/README.md#warehouse-refill) · [双库运行代码](../../labs/mysql-redis-stock-view/verify_warehouse_refill.py)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill`；实测真实 MySQL＋Redis、旧标识拒绝和西仓落后时重查，仍不是 Broker、调拨或实际请求拥塞联调。

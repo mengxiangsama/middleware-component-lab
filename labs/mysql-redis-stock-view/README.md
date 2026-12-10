@@ -66,3 +66,18 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector
 2026-12-11，托管 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1；真实 MySQL 8.0.46/InnoDB 回环 TLS 与 Redis 7.4.12 回环。MySQL 事务提交产生 Outbox 数据，脚本读取并故意改变交付顺序。东仓更新先到，总数由 10 变 5；随后西仓版本 3 比东仓版本小，但仍应应用，总数回到正确的 8。迟到的东仓、重放、同版冲突及非法值都不改总量和过期点；西仓归零后总数 2，清掉缓存后旧事件不新建键，直接查库仍为 2。
 
 未验证真实 Broker、并发多仓回填、跨仓调拨的瞬时中间态、区域规则、Redis Cluster 或真实结算。Lua 版本用字符串比较，示例数量是两个无符号 32 位数的和，不代表任意大小或无限仓数。参考：[Redis Lua 脚本执行](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Redis 7.4.12 源码](https://github.com/redis/redis/tree/7.4.12)。
+
+<a id="warehouse-refill"></a>
+### 多仓回填期间又来了新库存，旧快照不能进缓存
+
+承接热键合并。读侧 miss 先用 [Lua](warehouse_event.lua) 登记一次回填标识，再使用一次主库查询取固定仓集合及每仓版本和数量。回填进行中到达的事件只更新对应仓的最低可接受版本，不发布总数，也不延长窗口。每次写回同时校验回填标识和所有仓的版本下限；同版本但数量不同转对账。主库快照如果某一仓没跟上，整个快照都不发布；重查主库并限次重试。重试仍不行应返回无法确认，不能展示被拒的旧快照。
+
+调用顺序见 [回填联调脚本](verify_warehouse_refill.py)：`begin` 返回 `LOAD` 与标识或 `HIT` 与总数；`fill` 只接受两个仓的一致快照；事件仍使用「仓、版本、数量」。重新创建加载键时要用独一标识；旧请求即使回来也无权覆盖新一轮。正常 TTL 只在回填通过后开始；生产可能需要单飞限流，标识在本例只作隔离，不是排他加载锁。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill
+```
+
+2026-12-11 托管 Linux x86_64，MySQL 8.0.46/InnoDB 回环 TLS、Redis 7.4.12 回环，CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1。真实库读到东仓更新后的 2 件，但西仓旧 3 件，西仓新 6 件事件已到：合计 5 被拒，重读得到 8 才发布。加载键删除并重建后，旧标识的写回遭拒；新标识下仍须等到西仓归零的版本，最终读到 2。另验缺仓、同版本冲突、回填期间晚旧消息不降低下限、事件不延长等待时间。
+
+只测试固定两仓、主库读、受控交错和手工交付 Outbox 事件。未证明从未送达事件的实时性、跨仓调拨原子可见、缓存节点故障切换、跨服务读一致性或实网负载。如果只接受始终最新的库存或有安全校验要求，应读主库并让交易服务以数据库状态为准。参考：[Redis Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Redis EXPIRE](https://redis.io/docs/latest/commands/expire/) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
