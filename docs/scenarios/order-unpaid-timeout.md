@@ -48,3 +48,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 ```
 
 **2026-12-08 分别实测，不是联调。** MySQL 8.0.46 / InnoDB：真实等待下支付先赢 7/11 不变、关单先赢只归还到 10/15；第一 SKU 后失败两种库存和订单一起回滚，下一扫成功。 PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。上述单组件实验没有真实支付或 Broker；另行做过 [JetStream 2.15.3 + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)和 [RocketMQ 5.3.4 + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)。两种 Broker 证据分开，真实支付、实际持续调度、云版客户端等见 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。
+
+## 一张坏单反复失败，按批扫描总卡在开头
+
+**解决什么？** 有界扫描已经可以跳过一个坏单，但下一轮若仍从头重复尝试坏单，小批预算又会消耗在同一张单。不能靠把它标成已关闭来掩盖漏还库存。
+
+**怎么用？** 给已确定的业务不一致做持久化退避，达到上限转待人工；关单前在事务内复核它仍到期且允许重试，修复后重新排入，走原来的幂等关单逻辑。同一事务锁订单和持久化失败记录；执行中的关单业务写入失败先回退，未知错误则整体回滚。若接受更简单的方式，可以先用[有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)让后续候选前进，但它不会跨轮记住坏单退避。
+
+[MySQL 退避实测](../../labs/mysql-order-timeout/README.md#close-backoff) · [代码](../../labs/mysql-order-timeout/retry_scan.py)。`sh labs/mysql-order-timeout/verify.sh --backoff` 验证页大小 1 正常单仍能处理、第三次失败进入人工、修复只还一次库存。使用受控时间和合成预留，未接消息、平台调度或实际告警。

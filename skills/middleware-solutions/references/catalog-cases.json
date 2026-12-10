@@ -766,5 +766,20 @@
       "labs/mysql-cohort-payment-ltv/README.md",
       "labs/mysql-cohort-payment-ltv/ltv.sql"
     ]
+  },
+  {
+    "question": "订单关单补扫页很小，总是先碰到一张缺预留的旧单，怎么持久化退避，修好后还能继续关？",
+    "index_cues": [
+      "坏单退避",
+      "关单待人工",
+      "修复后重入"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/mysql-order-timeout/README.md",
+      "labs/mysql-order-timeout/retry_scan.py"
+    ]
   }
 ]

@@ -14,6 +14,10 @@ SCAN, CLOSE, PAY = ((HERE / name).read_text() for name in ("scan.sql", "close.sq
 CUTOFF = 1800
 
 
+class ReservationInconsistent(ValueError):
+    pass
+
+
 def attempt_close(conn, order_id, cutoff, *, fail_after_first=False):
     """Run inside a transaction owned by the caller; exceptions must roll it all back."""
     with conn.cursor() as cur:
@@ -23,7 +27,7 @@ def attempt_close(conn, order_id, cutoff, *, fail_after_first=False):
                     "WHERE order_id=%s ORDER BY sku_id FOR UPDATE", (order_id,))
         held = cur.fetchall()
         if not held or any(row[2] for row in held):
-            raise ValueError("reservation does not match a pending stocked order")
+            raise ReservationInconsistent("reservation does not match a pending stocked order")
         for index, (sku, units, _) in enumerate(held):
             assert cur.execute("UPDATE sku_stock SET available=available+%s WHERE sku_id=%s",
                                (units, sku)) == 1
