@@ -3885,3 +3885,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL Community 8.0.46 InnoDB/TLS。运行 `sh labs/mysql-first-payment-backfill/verify.sh`：合成旧数据在 12 月 1 日全站首付 3，错误地先截取历史得到 4。补进一笔北京时间 11 月 30 日最后一微秒支付的商城交易，11 月 30 日全站首付 1→2、12 月 1 日 3→2、12 月 2 日商城首付 1→0；抽赏首付和注册日指标保持各自口径。保留旧的排他接收截止能重现旧报表；只重建 12 月 2 日起仍有两个历史日错误；完整重建两遍都与真库查询匹配，含零覆盖。额外覆盖同会员多笔、不同来源交易 ID 相同、时间边界及未付、零金额、无会员键排除。旧 `sh labs/duckdb-first-payment-scopes/verify.sh` 在 DuckDB 1.4.4 回归通过，仅为原口径。未联看板、实际支付、真实退款、跨库或并发发布/恢复，未实测自动确定补算范围与负载。
 
 **Skill 与清理**　19 场景/57 问法及格式通过；人工从“补进十一月底支付、只刷新今天”定位 MySQL 查询和重算证据，DuckDB 另列，不等同客户端调用。移除当轮实例、发行包、DuckDB 临时安装及对应运行目录；无 Docker、无新 JAR、共享缓存未动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/85cd0aa3fc318ec89d6e8c286f12cec2e020d013)。
+
+## 2026-12-10 11:00 · 下架事件漏发时，旧库存热键到期回主库
+
+同步检查首页、场景、待办、Skill、组件分册、相关维护记录及近期提交。已有实测保护已见到的新版；旧策略让热键完成后 `PERSIST`，没有收到下架时可能一直显示可售。在[库存展示场景](scenarios/stock-display-out-of-order.md)完善[过期回源方案](../labs/mysql-redis-stock-view/README.md#missed-delist)：MySQL 依然权威；新的缓存键空间里仅成功回源可设有效期，读命中和事件写入不延长，回填标识一次使用。依据 [Redis EXPIRE](https://redis.io/docs/latest/commands/expire/) 的哈希写入行为、[PEXPIRE](https://redis.io/docs/latest/commands/pexpire/)和[PEXPIRETIME](https://redis.io/docs/latest/commands/pexpiretime/)。需要立即生效时仍主库直读，不以缓存判断交易。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46 TLS、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1。先对源码发布包校验并编译 Redis，再以 `LAB_REDIS_SERVER` 指向该二进制运行 `sh labs/mysql-redis-stock-view/verify.sh`。MySQL 写下架和待发记录，但测试不发送该条；仿旧持久键仍可售 3 件，新键在命中、真正更新为较新库存和消息重投后绝对截止不变。Redis 真正过期后，迟到库存返回 COLD、未写冷键，回主库确认下架，之后迟到事件仍被拒。测试配置 3000ms；验证无效 TTL 不写、回填标识不复用，原乱序、超 2^53 版本、回填竞争及回滚回归通过。没有真实 Broker、严格延迟上界、主库故障、部署迁移、真实内存淘汰或负载验证。
+
+**Skill 与清理**　19 场景/58 问法、格式、脚本和 Git 检查通过；人工用“漏掉下架、旧热键不续期”找到场景及实测段，不等同客户端调用。Redis/MySQL 均停止，清除源码包、编译产物、解包驱动和临时运行目录；无 Docker 镜像、新 JAR 或共享缓存修改。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/507adfa1507e08a6609eb3ee1e20fa0f7dbb2431)。
