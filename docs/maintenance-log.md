@@ -3893,3 +3893,11 @@ Skill 从“月贡献榜翻页、付款后排名上升、固定榜单版本”�
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46 TLS、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1。先对源码发布包校验并编译 Redis，再以 `LAB_REDIS_SERVER` 指向该二进制运行 `sh labs/mysql-redis-stock-view/verify.sh`。MySQL 写下架和待发记录，但测试不发送该条；仿旧持久键仍可售 3 件，新键在命中、真正更新为较新库存和消息重投后绝对截止不变。Redis 真正过期后，迟到库存返回 COLD、未写冷键，回主库确认下架，之后迟到事件仍被拒。测试配置 3000ms；验证无效 TTL 不写、回填标识不复用，原乱序、超 2^53 版本、回填竞争及回滚回归通过。没有真实 Broker、严格延迟上界、主库故障、部署迁移、真实内存淘汰或负载验证。
 
 **Skill 与清理**　19 场景/58 问法、格式、脚本和 Git 检查通过；人工用“漏掉下架、旧热键不续期”找到场景及实测段，不等同客户端调用。Redis/MySQL 均停止，清除源码包、编译产物、解包驱动和临时运行目录；无 Docker 镜像、新 JAR 或共享缓存修改。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/507adfa1507e08a6609eb3ee1e20fa0f7dbb2431)。
+
+## 2026-12-10 12:00 · 销售日报按北京零点归日，验证索引范围
+
+同步检查首页、场景索引、待办、Skill、近期提交、MySQL 首页统计与 ClickHouse 支付汇总、MySQL 首付历史教程。销售日报日期归属和可索引时间范围是两项独立问题，不能靠改变一个 GROUP BY 表达式同时宣称修好。按 [MySQL 日期函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)、[范围优化](https://dev.mysql.com/doc/refman/8.0/en/range-optimization.html)、[索引条件下推](https://dev.mysql.com/doc/refman/8.0/en/index-condition-pushdown-optimization.html)新增[销售日报场景](scenarios/daily-sales-day-boundary.md)及[原始 epoch SQL](../labs/mysql-daily-sales-range/daily.sql)，首付历史仍走独立方案。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、MySQL Community 8.0.46 InnoDB/TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-daily-sales-range/verify.sh`：合成 7 元、11 元、13 元跨 11 月 30 日晚及 12 月 1 日 00:00/08:00。即便会话为 +08:00，按 UTC 秒取模也把两天算成 18/13 元；按业务日得到 7/24 元，且 +08、UTC、-05 三会话一致，完整空日补零、末端零点排除。36,000 条合成填充记录加边界行，两种正确的 WHERE 均合计 31 元，默认原始列范围使用索引状态+时间，包日期函数只用状态作为索引界限；默认 ICP 会先筛，初次测试发现两个迭代器都只输出 3 行，不能作为扫描量。仅测试会话里的两种查询关 ICP 后，真实迭代器给过滤层的输入分别 3 与 18005。没有从诊断推导生产耗时或建议关 ICP；未验证现网、Quick BI、索引迁移、退款、宽时间窗及历史多时区。
+
+**Skill 与清理**　20 场景/59 问法、格式、脚本和 Git 检查通过；人工按“凌晨付款串日、时间戳取模”定位日界与执行计划，不等同实际客户端调用。诊断前后两次实例及独立发行包、驱动和运行目录均清；无 Docker、无新增 JAR、共享缓存不动。核对后非强推 main：[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/41e7361f5f1f307e761fcbce1914b1db0a5e5703)。
