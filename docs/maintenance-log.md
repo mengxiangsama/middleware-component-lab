@@ -4005,3 +4005,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 真实 MySQL 8.0.46/InnoDB 回环 TLS，托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2。预取和独立下载两次 `sh labs/mysql-shipment-header-page/verify.sh --snapshot` 通过，原分页回归通过。写连接在 count 后新增 103，分页后改 102 运费和运单。自动提交和同连接 READ COMMITTED 都读出总数 2、实际 3 张、旧费用与新运单 B-new；同连接 REPEATABLE READ 只读快照在同一请求保持两张、¥12、运单 B。事务结束后的单 SQL 看见三张、¥19、B-new。未测实际 Mapper、分页插件、权限、跨页、高并发或生产数据。
 
 按“总数和列表不一致 / 发货批查快照 / READ COMMITTED 拆查”人工确认场景、运行命令和证据，25 场景 / 72 问法、Skill 格式、Shell 与 Git 通过，未调用真实客户端。临时实例、下载与源码参考已清，JAR 基线不变，无 Docker、容器、镜像或共享缓存调整。
+
+## 2026-12-11 04:00（北京时间）· 首日消费总额与按注册人数的累计 LTV
+
+同步首页、Skill、MySQL 分册和访问留存/首付方案；旧 pandas 小样有指标对账，未提供使用双支付来源完成标记的 MySQL 查询。查 MySQL 8.0 日期、聚合文档及 8.0.46 聚合实现后新增[新客首日消费与累计 LTV](scenarios/signup-payment-ltv.md)，区分绝对金额、人均、累计和覆盖分母。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/037205bb226346c91496c8aa2c2265396c1447f1)。
+
+真实 MySQL 8.0.46(InnoDB) 回环 TCP/TLS、托管 Linux x86_64、CPython 3.12.16/PyMySQL 1.1.2；预取和独立下载都通过 `sh labs/mysql-cohort-payment-ltv/verify.sh`。7 个注册用户、1 人支付，首日 9 分与 LTV0 1.29 分/人分开，次日累计 207 分、LTV1 29.57 分/人。同额两笔保留，注册前 1ms 不计，北京午夜切换。第三日一来源待补（第四日已完成不覆盖历史断档）时汇总仅 207/7；补齐后无消费真为 0，汇总随覆盖变成 227/9=25.22 分/人。未测实际交易、退款、同笔跨来源归并、归因、真实数据管道、Quick BI 和规模。
+
+人工核对“首日消费总额 / 人均 LTV / 注册人数分母”及与留存、首付的区分；26 场景 / 73 问法、Skill 格式、Shell、Git 均通过，未验证实际客户端。清理数据库进程、下载、临时配置和源码参考，JAR 基线一致；无 Docker、镜像及共享缓存修改。
