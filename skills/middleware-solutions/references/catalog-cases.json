@@ -609,5 +609,21 @@
       "labs/mysql-shipment-header-page/README.md",
       "labs/mysql-shipment-header-page/value-page.sql"
     ]
+  },
+  {
+    "question": "MySQL 每人每日限购，两笔请求不同键一起下单会多买吗？次日取消昨天那单应该还哪天的额度？",
+    "index_cues": [
+      "每日限购并发",
+      "跨天取消还原日",
+      "重试键不代替额度"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-daily-purchase-limit/README.md",
+      "labs/mysql-daily-purchase-limit/schema.sql",
+      "labs/mysql-daily-purchase-limit/verify_limit.py"
+    ]
   }
 ]
