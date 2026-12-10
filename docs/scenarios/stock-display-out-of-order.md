@@ -21,3 +21,9 @@ sh labs/mysql-redis-stock-view/verify.sh
 2026-12-09 在托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46、Redis 7.4.12 通过：下架挡住旧库存；删键后旧消息不建键；在途回填读到旧值被挡，重读后才显示重新上架 2 件；旧加载标识不能覆盖新键；来源回滚不产生可读事件。未验证实际 Broker、生产商城、延迟上界或跨库；防超卖见[下单抢库存](checkout-stock-reservation.md)。
 
 **如果下架消息一直没到**：不能只防乱序，旧热键会继续显示可售。用[固定过期后回主库](../../labs/mysql-redis-stock-view/README.md#missed-delist)，Redis 命中与异步库存更新都不延期。真实 TTL 到期后，旧消息不建键，下一次回填才见到下架。此项不证明真实 Broker 无漏发或任何生产延迟上界，不能替代交易校验。
+
+## 多仓库存为什么不能用一个最大版本挡旧消息？
+
+同一 SKU 的多个仓分别产生版本时，晚送达的西仓版本 3 可能仍是西仓最新，不应与东仓版本 9007199254740994 比大小。库存服务按 SKU 和仓提供绝对快照，消费者在一个 Redis 键内比较**该仓**旧版本，并原子更新仓库存与总数；页面用主库作为缺失时的降级，不能把单仓事件视为全量目录。上架状态继续使用自己的权威版本。
+
+[MySQL＋Redis 多仓联调](../../labs/mysql-redis-stock-view/README.md#warehouse-vector) · [Lua](../../labs/mysql-redis-stock-view/warehouse_event.lua)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector`。2026-12-11 实测两个固定仓的热键、版本大整数、重放、零量及删键后拒绝只建一仓；未实测异步回填、消息代理或跨仓调拨。若能由一个权威聚合器发布同一 SKU 的一致全量快照，也可沿用单一版本，不能混用两种版本口径。

@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#:${1:-}" in
+  0:) runner=verify.py ;;
+  1:--warehouse-vector) runner=verify_warehouse.py ;;
+  *) echo "usage: $0 [--warehouse-vector]" >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -s)/$(uname -m)" = Linux/x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -25,5 +29,5 @@ fi
 redis_driver=$tmp/redis-driver
 python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: \
     --retries 1 --timeout 12 --target "$redis_driver" 'redis==5.2.1'
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$redis_driver" python3 -B "$lab/verify.py" \
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$redis_driver" python3 -B "$lab/$runner" \
     "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$redis"

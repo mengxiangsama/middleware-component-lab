@@ -781,5 +781,20 @@
       "labs/mysql-order-timeout/README.md",
       "labs/mysql-order-timeout/retry_scan.py"
     ]
+  },
+  {
+    "question": "同一 SKU 多仓合计，东仓版本已经很大，晚来的西仓版本小就丢掉吗？这样总库存不准怎么改？",
+    "index_cues": [
+      "多仓库存合计",
+      "按仓比较版本",
+      "仓级库存乱序"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/README.md",
+      "labs/mysql-redis-stock-view/warehouse_event.lua"
+    ]
   }
 ]

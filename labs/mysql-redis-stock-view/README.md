@@ -48,3 +48,21 @@ sh labs/mysql-redis-stock-view/verify.sh
 这是一次回环缓存过期恢复，依赖真实主库可读，不是 Broker 漏发补偿或严格的下架延迟承诺。时间从成功回填算，不等于数据库提交时刻；在途读取、主库失败、降级、Redis 主从、真实内存淘汰、并发热点、TTL 容量和生产均未验证。立即不可售时，展示直接查主库；结算始终查权威库存。
 
 官方资料：[Redis EXPIRE 对哈希字段写入的行为](https://redis.io/docs/latest/commands/expire/) · [PEXPIRE](https://redis.io/docs/latest/commands/pexpire/) · [PEXPIRETIME](https://redis.io/docs/latest/commands/pexpiretime/)
+
+<a id="warehouse-vector"></a>
+## 多仓总库存：只比较同一仓的版本
+
+**解决什么业务问题？** 同一个 SKU 在两个仓都能发货，两仓各用自己的版本。一个仓刚修改到版本 9007199254740994，另一个仓的更新版本只有 3，不能因为 3 较小就丢，否则总量会少算。
+
+**建议怎么使用？** 版本的命名空间与权威记录对齐：本例是 `(sku, warehouse)`。MySQL 保存每仓的绝对可售数及单调版本，同事务附上完整仓快照。Redis 对已经初始化完整的 SKU，用一个 hash 保存两个仓的版本、数量和总数；[事件脚本](warehouse_event.lua)只核对对应仓，再以「总数 − 该仓旧量 ＋ 该仓新量」一次 HSET 写回。旧版本跳过，相同版本同内容不重复加数，同版不同内容交给对账。
+
+- 输入准备：[建表](warehouse-schema.sql)与[测试入口](verify_warehouse.py)。例程的“总库存”仅对两个固定、都参与该 SKU 展示的仓求和；单一仓的真零仍要保留为明确的仓状态。项目须按可服务仓区定义展示口径，不能将互斥路由或不同市场的库存相加。商品上下架仍是 SKU 级开关，不能被仓级事件改为上架；独立生命周期见前一节。
+- 本例预热发生在发事件之前，仅验证**热键增量合并**。键缺失或不完整时，读主库完整仓集合，不用迟到事件只建一个仓的键；真实并发预热需要单独校验每仓版本下界或使用安全的可见版本发布，不能把本例预热序列照搬至线上。异步事件不延长 TTL；下单仍须查权威库存。如果已有整个 SKU 的单一权威事务版本与完整快照，也可使用该全量版本，而非按独立仓版本比较大小。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector
+```
+
+2026-12-11，托管 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1；真实 MySQL 8.0.46/InnoDB 回环 TLS 与 Redis 7.4.12 回环。MySQL 事务提交产生 Outbox 数据，脚本读取并故意改变交付顺序。东仓更新先到，总数由 10 变 5；随后西仓版本 3 比东仓版本小，但仍应应用，总数回到正确的 8。迟到的东仓、重放、同版冲突及非法值都不改总量和过期点；西仓归零后总数 2，清掉缓存后旧事件不新建键，直接查库仍为 2。
+
+未验证真实 Broker、并发多仓回填、跨仓调拨的瞬时中间态、区域规则、Redis Cluster 或真实结算。Lua 版本用字符串比较，示例数量是两个无符号 32 位数的和，不代表任意大小或无限仓数。参考：[Redis Lua 脚本执行](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Redis 7.4.12 源码](https://github.com/redis/redis/tree/7.4.12)。
