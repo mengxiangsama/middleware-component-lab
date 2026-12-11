@@ -4149,3 +4149,13 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64 / OpenJDK 21.0.13.1 / Tomcat 11.0.27 / Spring Session 和 Spring Data Redis 4.2.0 / Lettuce 7.8.0.RELEASE / Redis 7.4.12。预取和独立下载/编译运行 `sh labs/spring-session-redis-filter-outage/verify.sh` 均通过。两个真实 Servlet 进程共享合成会话，最初草稿 2 件；停掉测试 Redis，无保护返回 500；仅捕获已知 Redis 连接/命令超时的外层边界返回 503，草稿读写、退出都没有 Set-Cookie 或重定向，应用健康页仍活着。恢复本轮 RDB 后原 Cookie 和 2 件草稿恢复；正式执行本地会话退出后，旧 Cookie 为 401。早期跑到真实命令超时，补上 Lettuce 具体类型后复测。Boot/Security 的 Maven 直连 DNS 失败，官方依赖中继在时限内未完成打包，不计为测试通过；最终例为手动装配的真实 Spring Session/Tomcat，不声称 Boot/Security 实测。没有真实账户、长连接黑洞、已发送响应改码、Sentinel 或线上故障。
 
 人工核对“Spring Session 过滤器 503 / Cookie 保留 / 恢复草稿”到该例，原 Python 应答丢失和 Boot 正常共享是独立证据。30 场景 / 90 问法、Skill 格式、Shell、Python 和 Git 检查通过，未调用实际客户端。两次最终验证及先前试验的临时进程、RDB、编译目录删除；独立验证的 33 个 JAR 与预取、工具包、未完成 Maven 下载合计另核对 90 个本轮 JAR 已清。仓库 JAR 基线不变，没有 Docker、镜像或共享缓存操作。
+
+## 2026-12-11 22:00（北京时间）· 未付关单退原券，旧重试不影响下一单
+
+**选题及入口**　从 main `91d30ed` 检查首页、场景索引、Skill、组件、待办和近期提交。原关单例程验证库存，限品券例程验证报价与下单核销，但没有覆盖「退回后被新订单占用」；保留[未付款关单](scenarios/order-unpaid-timeout.md#timeout-coupon-return)为主场景，从[限品券](scenarios/coupon-scoped-threshold.md)、MySQL 与首页交叉链接。以 MySQL 同库方案优先，尚未验证跨库或退已付券。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b5722fb6dba583d51fdbdd4852f5a1a88ad7cf53)。
+
+**组件实测**　`sh labs/mysql-timeout-coupon-return/verify.sh` 用隔离 Debian 13 x86_64、Python 3.12.16、MySQL Community 8.0.46/InnoDB、PyMySQL 1.1.2，TLS 本机回环，完整独立下载校验与预置本轮包复测均退出 0。A 关单之前可售 9；B 的真实主键等待由 `performance_schema` 观察到，A 提交归还 1 后 B 才占原券代次 2、扣 3，最终可售 7；只按券状态会退掉 B 的占用（回滚对照），安全路径重试 A 保持 B。关单写完后的异常使 3 处回滚（仍待支付/占券/可售 5），重试到已关闭/已释放/可售 7；核对错代次、跨会员、同模板另一实例、已付款、结果未知、售罄、券到期瞬间和过期后。合成订单、时钟与支付状态，不是外部支付/消息联调；没有验证 Java Mapper、真实退款或跨库。参考 [官方锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)及 [8.0.46 锁测试源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/innodb-lock.test)。
+
+**检索检查**　目录检查 30 个场景、91 个演练案例，Skill 格式校验、Shell/Python 语法和 Git diff 检查通过。按「未付款关单退券、旧关单误退新单券」能找到关单场景、例程和结果；抽查商品券门槛和已付后全退仍指向各自场景。没有安装或调用实际客户端。
+
+**清理与发布**　发布前已终止并去除本轮测试实例、解包、下载和驱动临时目录；核对 JAR 基线无变化，Docker 不可用，无新镜像，无共享缓存改动。独立工作区在核对远端后清理，结果记录本任务 Activity。以非强推方式更新 main。
