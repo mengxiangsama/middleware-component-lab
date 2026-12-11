@@ -294,6 +294,8 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 [佣金结算重放](../scenarios/commission-settlement-replay.md)：操作主键挡重放，流水方向保留两条合法变动。
 
+[佣金实发固定清单](../../labs/mysql-commission-export-fence/README.md)：同账户原子发布序号；最大自增 ID 反例、锁等待和回滚实测。
+
 [支付回调重复与冲突](../scenarios/payment-notify-idempotency.md)：以 PostgreSQL 通知唯一键、条件状态和同库 Outbox 保护履约记录。
 
 [发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)比较数据库租约代数与 Redis 消息确认，防止迟到回执覆写新结果。

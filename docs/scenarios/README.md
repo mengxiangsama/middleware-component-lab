@@ -22,7 +22,7 @@
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额；整版发布；活动指针；请求不混读 |
 | invite-contribution-ranking | [邀请贡献榜翻页](invite-contribution-ranking.md) | 邀请记录；月贡献榜翻页；付款后排名上升；已付未付筛选；固定榜单版本 |
 | repeatable-reward-claim | [循环任务领奖重试](repeatable-reward-claim.md) | 循环领奖；同一次点击重试；固定领取轮次；累计够领多轮；领取回执；110/20；发奖写一半回滚；进度事件重投；不同来源事件同号；错误解锁轮次 |
-| commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时；未发放摘要不计总数；佣金发放分页；结算同日游标；推广关系切换后回调晚到；按实付时点计提；原付款号不重复给另一人 |
+| commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时；未发放摘要不计总数；佣金发放分页；结算同日游标；推广关系切换后回调晚到；按实付时点计提；原付款号不重复给另一人；佣金对账导出；补录后固定清单；最大ID不是提交顺序 |
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在；释库后迟到付款；同笔支付换通知 ID；同单第二笔收款；按渠道交易号去重 |
 | partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试；商品行分次退；优惠分摊后部分退款；退款一分钱尾差；退款未决重启恢复；H2文件库退款；重启不重算退款；退款任务中断；过期接管查原号；旧退款回执拒写；退款HTTP回包丢失；查单404不释放；支付宝累计退款金额；EasySDK按原退款号查单；退款查单差一分 |
 | wallet-redemption-reversal | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 积分兑换取消；按原扣账对账；魔鱼石撤销；按现价多返；积分返了两次；扣账流水缺失；积分撤销只返一次；积分返还与余额回滚 |

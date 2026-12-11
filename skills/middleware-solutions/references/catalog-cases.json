@@ -932,5 +932,20 @@
       "labs/clickhouse-distributed-product-final/README.md",
       "labs/clickhouse-distributed-product-final/reconcile.sql"
     ]
+  },
+  {
+    "question": "打开一份佣金实发对账清单后，有人补录旧日期，为什么用最大的 MySQL 自增 ID 还会突然多一笔？怎么固定翻页和总数？",
+    "index_cues": [
+      "佣金对账导出",
+      "补录后固定清单",
+      "最大ID不是提交顺序"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/mysql-commission-export-fence/README.md",
+      "labs/mysql-commission-export-fence/export.py"
+    ]
   }
 ]
