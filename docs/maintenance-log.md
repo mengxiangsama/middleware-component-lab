@@ -4053,3 +4053,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / AutoPOI 2.0.7 / POI 5.5.1 / Connector/J 8.4.0 ＋真实 MySQL 8.0.46/InnoDB 回环 TLS。预取联调及独立下载的 `sh labs/autopoi-shipment-sheet/verify.sh` 通过：隐藏「历史」排首位，默认读取 000099-1 和 000042-1；指定「待发货」只读 000042-1，真实主键冲突回滚后另连库读到 0 行，但读取落盘归档仍见两页及隐藏历史；原调用目标页缺失也归档。先校验目标可见且关自动保存，缺页、隐藏、深度隐藏均拒；失败 0 行/0 归档，成功只登记 000042-1/0 归档。未连接聚米、真实模板、外部发货、HTTP 中间件或备份；没验证 Servlet 临时件、图片、并发和大文件。Maven 插件解析时 Java DNS 失败，正式验证使用锁定版本和散列的发行 JAR，没有将 Maven 下载等同业务失败或通过。
 
 人工按“隐藏页误导入 / 回滚后文件仍保存”命中场景及独立 AutoPOI 证据，保留既有 multipart 数量入口；27 场景 / 78 问法、Skill 格式、Shell、Git 通过，未调用客户端。临时 MySQL、JAR、Class、源码、Maven 临时目录、合成归档已清；仓库 JAR 基线一致，无 Docker 或共享缓存操作。
+
+## 2026-12-11 10:00（北京时间）· 卡片同评级涨跌与最新价分档
+
+同步 main、首页、场景、Skill 和 MySQL 分册；既有卡价精度、日末沿用及目录匹配各有测试，但不回答不同评级的成交怎样配对、按最新价筛时如何保留跨档前价。对照 [MySQL 窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[GROUP BY](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html)和 [8.0.46 的行号实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.h)，新增[卡片涨跌排行场景](scenarios/card-grade-return.md)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4d743b2c1d76c1e60445431e306f130eac30abe6)。
+
+托管 Debian Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / 真实 MySQL 8.0.46 InnoDB 回环 TCP/TLS，独立下载两次运行 `sh labs/mysql-card-grade-return/verify.sh` 通过。合成数据中按卡片混算 ¥900→¥500 显示 −44.44%，分评级后 ¥450→¥500、¥900→¥1000 同为 +11.11%；¥500 只在中档、¥1000 只在高档。提前筛成交行会丢掉 ¥499.99 前价，外层按最新价筛则保留。核对同毫秒按稳定成交 ID 决胜、开头计入/结束排除、其他市场币种和非有效成交不混入、评级未知不入榜、缺可比前价涨跌为 NULL。未验现网字段、跨市场估值、MyBatis、ClickHouse、BI、历史发布或性能。
+
+针对“不同评级混算 / 最新价分档 / 跨档前价”手动核对场景和 SQL，另复核与日末估值、定点精度的区分；28 场景 / 79 问法、Skill 格式、Shell 与 Git 检查通过，未调用实际客户端。临时数据库、下载、参考源码及运行工作目录已清，JAR 基线不变，无 Docker、镜像或共享缓存操作。
