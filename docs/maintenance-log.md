@@ -4109,3 +4109,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真 MySQL 8.0.46 InnoDB 回环 TLS。预取及独立下载运行 `sh labs/mysql-repeatable-reward-progress/verify.sh` 均通过；原 `sh labs/mysql-repeatable-reward-claim/verify.sh` 回归通过。合成商城 #42 加 6、抽赏 #42 加 5、各重投一次：裸编号反例得 6，可空 UNIQUE 反例得 22；任务作用域＋非空生产者＋原事件号得 11，只解锁首轮。真实第二连接旧 RR 快照下等待任务行锁，提交后命中旧回执而不再次累加。改量、缺来源或空号未变更；同事件给另一个任务仅独立加 6 一次；另测 21 一步跨两轮，回执、进度和解锁写完后故障全部回滚，以同号重试后各只解锁一次。不实际发奖，没接真实 MQ、商城、Java、退款、异常持久化或强停。
 
 人工核对“进度事件重投 / 不同来源事件同号 / 错误解锁轮次”到进度验证，“领取后页面没回包”仍走原领奖例程。29 场景 / 85 问法、Skill 格式、Shell、Git 检查通过，不调用客户端。三次临时 MySQL 实例及两套本轮下载/解压依赖已清，无 JAR、镜像、Docker 或共享缓存操作。
+
+## 2026-12-11 17:00（北京时间）· Redis 裁掉发货唤醒正文后按 MySQL 补扫
+
+同步 main、README、组件目录、Skill、场景待办和近期提交。已有 Redis 8.4 多组 ACKED 例程验证如何避免删正文，Redis/PostgreSQL 例程保留正文来接管，MySQL 单库已验租约；本轮补 Redis 7.4 正文已经消失的恢复，避免把 pending 清零当业务完成。对照 [XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/)、[XREADGROUP 官方空正文例子](https://redis.io/docs/latest/commands/xreadgroup/#what-happens-when-a-pending-message-is-deleted)和 [Redis 7.4.12 实现](https://github.com/redis/redis/blob/7.4.12/src/t_stream.c)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5fda6a42ca4acec2a7e684622d6da7ec1323418d)。
+
+托管 Debian 13 Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2，真实 Redis 7.4.12 与 MySQL 8.0.46 InnoDB 回环 TLS（Redis 回环临时密码，不使用 TLS）。最终版用预取和独立下载/编译两次 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh` 均过。两条待确认提醒人工裁掉正文后 pending 仍 2，重读空，XAUTOCLAIM 返回 2 个被删 ID、0 条正文，pending 变 0，但 101 仍 READY。按数据库补扫发现 101、从未发 Redis 的 103，不重发已落库但未 ACK 的 102，也不提前动 RUNNING 104 或未来的 105。两次扫描 4 个新提醒，2 次新写和 2 次重放；最终 101/102/103 各一条本地结果，旧已提交数据未重复。未验证真实承运商、Redis 整流丢失/重启、自动恢复过期租约或生产配额。
+
+人工核对“发货提醒被裁剪 / pending 归零 / 无正文”到补扫，“迟到回执”仍到租约证据；29 场景 / 86 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。云端不支持本地 Unix socket，首次改回环 TCP，随后 CLI INFO 文本改为服务器版本探测；两次早期启动/读版本失败不计实测。成功与失败的临时 Redis/MySQL、两套下载/编译/JAR 基线核对均已清；无 Docker、镜像、生成 JAR 或共享缓存操作。
