@@ -4085,3 +4085,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2，真实 MySQL 8.0.46 InnoDB 回环 TLS。预取与独立下载两次 `sh labs/mysql-wallet-bag-segment/verify.sh` 通过。封闭数据集按 UNION ALL 保留两侧及同值多件；用户 A 4000＋1000 与 5000＋0 都不入选，用户 B 4001＋1000 与 5001＋0 都入选。两条独立读取混成 6000、4001；原子写时单 SELECT 或同 RR 保持同一版。另做真实分开提交，使同样 6000、4001 成为暂时已提交的状态，单 SELECT 或在此时建立的 RR 都会看见；两腿完成后新读恢复。另验只持一侧、两件同值及排除不可兑换。未验证跨库共同检查点、正式报表、来源状态语义、真实兑换 API、并发负载或业务异步发布。
 
 手查“余额加背包 / 严格大于 5000 / 兑换分开提交”能到报告 SQL 与验证；与积分撤销区分。29 场景 / 82 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时 MySQL、下载、参考源码已清，JAR 基线一致，无 Docker、镜像或共享依赖缓存调整。
+
+## 2026-12-11 14:00（北京时间）· 支付宝部分退款同步累计与单笔查询
+
+同步 main、首页、组件目录、Skill、场景待办与最近提交。对比已覆盖的 MySQL 额度/任务接管回环 HTTP、EasySDK App Pay 支付串；前者未验证支付宝字段，后者没有执行退款查单。近期已多轮验证 MySQL，本轮给已有支付宝组件补具体用法。参照 [EasySDK Common 客户端源码](https://github.com/alipay/alipay-easysdk/blob/v2.2.3/java/src/main/java/com/alipay/easysdk/payment/common/Client.java)、[官方退款文档及示例](https://aipay.alipay.com/docs/subscribe/api-list/other-basic-interfaces/alipay-trade-refund.html)、[查单文档及示例](https://aipay.alipay.com/docs/vibe-pay/ai-web-app-payment-qianyi/api-list/alipay-trade-fastpay-refund-query.html)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e7c3a1fa15e36526aafa26726cb92de516fa710)。
+
+在托管 Debian 13 Linux x86_64 / OpenJDK 21.0.13.1 / EasySDK 2.2.3 / Kernel 1.0.12，两次独立下载并校验散列后执行 `sh labs/alipay-easysdk-partial-refund/verify.sh`，均退出 0。真实 SDK 打到回环桩，合成场景为首笔 ¥60.00、次笔申请 ¥39.99，但同步累计字段为 ¥99.99。同号同额重试 `code=10000, fund_change=N` 不作为成功入账证据；查单缺状态、错退款号、错订单、差一分都不确认，坏签名由 SDK 拒绝；最后精确匹配返回单笔 ¥39.99/3999 分。每次实测 3 退款＋6 查单，共 9 个请求签名通过。未接真实支付宝、商家、TLS、证书模式、MySQL 联调、真实到账或生产退避。
+
+人工核对“支付宝累计金额 / 指定原退款号”到 SDK 例程，“重启或回包丢失保留额度”仍走 MySQL 预算；29 场景 / 83 问法、Skill 格式、Shell、Git 检查通过，未调用实际客户端。两个临时下载目录、共 18 个校验通过的 JAR 及 3 份临时参考源码已清，仓库与运行目录 JAR 基线均无新增，无 Docker/镜像或共享缓存操作。
