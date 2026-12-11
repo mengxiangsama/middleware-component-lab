@@ -4141,3 +4141,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64 / Java 21.0.13.1 / Connector/J 8.4.0 / Jackson 3.3.0 / Node.js 24.24.0，真实 MySQL 8.0.46 InnoDB 回环 TLS，JDBC 用本次 CA 验证。预取和独立下载两次运行 `sh labs/mysql-jackson-box-drilldown/verify.sh` 均通过，`node --test labs/node-json-java-order-id/verify.mjs` 原例两项通过。JDBC 取出确切相邻 BIGINT，Jackson 裸数字原文准确但 Node 后变同键；两次点击真查询都返回 110 分。只改变 ID 字段为文本后两次分别返回 110/220 分，同功能仍一组，原始汇总 330 分，未将数值指标全部变字符串。拒绝缺字段、null、裸数字、指数、非规范前导零与超界值，`setLong` 查询限定同一专用店铺。未接实际 Quick BI/浏览器/Spring HTTP、ClickHouse、XLSX、鉴权或生产。
 
 核对“长箱子编号 / 点击错行”走 JSON 边界；“零访问 / 历史分类”仍走原证据。30 场景 / 89 问法、Skill 格式、Shell、Node 语法和 Git 检查通过，未调用客户端。本轮两次数据库与临时证书库已移除，8 个临时 JAR 和两份数据库依赖下载已清，仓库 JAR 基线无新增；无 Docker、镜像或共享缓存操作。
+
+## 2026-12-11 21:00（北京时间）· Servlet 会话存储停库不误清 Cookie
+
+同步 main、README、组件、Skill、待办及两个既有例程。Python 停库例没有 Spring 过滤器，而既有 Boot/Security 例是正常共享和退出。补较少覆盖的 Servlet 会话链，参照 [官方 Servlet/Redis 接入](https://docs.spring.io/spring-session/reference/http-session.html)、[Spring Session 4.2.0 过滤器顺序与保存源码](https://github.com/spring-projects/spring-session/blob/4.2.0/spring-session-core/src/main/java/org/springframework/session/web/http/SessionRepositoryFilter.java)和 [Spring Redis 配置](https://docs.spring.io/spring-session/reference/configuration/redis.html)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e5502bb4835e19ff530ae38724bcc1526fd75d8d)。
+
+托管 Debian 13 Linux x86_64 / OpenJDK 21.0.13.1 / Tomcat 11.0.27 / Spring Session 和 Spring Data Redis 4.2.0 / Lettuce 7.8.0.RELEASE / Redis 7.4.12。预取和独立下载/编译运行 `sh labs/spring-session-redis-filter-outage/verify.sh` 均通过。两个真实 Servlet 进程共享合成会话，最初草稿 2 件；停掉测试 Redis，无保护返回 500；仅捕获已知 Redis 连接/命令超时的外层边界返回 503，草稿读写、退出都没有 Set-Cookie 或重定向，应用健康页仍活着。恢复本轮 RDB 后原 Cookie 和 2 件草稿恢复；正式执行本地会话退出后，旧 Cookie 为 401。早期跑到真实命令超时，补上 Lettuce 具体类型后复测。Boot/Security 的 Maven 直连 DNS 失败，官方依赖中继在时限内未完成打包，不计为测试通过；最终例为手动装配的真实 Spring Session/Tomcat，不声称 Boot/Security 实测。没有真实账户、长连接黑洞、已发送响应改码、Sentinel 或线上故障。
+
+人工核对“Spring Session 过滤器 503 / Cookie 保留 / 恢复草稿”到该例，原 Python 应答丢失和 Boot 正常共享是独立证据。30 场景 / 90 问法、Skill 格式、Shell、Python 和 Git 检查通过，未调用实际客户端。两次最终验证及先前试验的临时进程、RDB、编译目录删除；独立验证的 33 个 JAR 与预取、工具包、未完成 Maven 下载合计另核对 90 个本轮 JAR 已清。仓库 JAR 基线不变，没有 Docker、镜像或共享缓存操作。
