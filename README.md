@@ -58,7 +58,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 注册后第 30 天的留存是 0%，还是访问数据没齐 | [注册队列留存真零与待统计](docs/scenarios/signup-cohort-retention.md) |
 | 会员沉默 30 天后回访付费，还是注册后迟到首访付费 | [沉默回流付费](docs/scenarios/dormant-user-return-payment.md) |
 | 补录历史支付后，首付人数应该重算哪些日期 | [首次付费统计与补录](docs/scenarios/first-payment-cohort.md) |
-| 筛选箱子后有实付却显示 0 次访问 | [箱子访问与实付口径](docs/scenarios/box-visit-sales-scope.md) |
+| 筛选箱子后有实付却显示 0 次访问，改分类后历史金额算哪类 | [箱子访问与实付口径](docs/scenarios/box-visit-sales-scope.md) |
 | Redis 暂时不可用要重登吗，登录或退出报错能确认没执行吗 | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) |
 | 商品已下架，如何防止旧库存消息把页面改回可售 | [库存展示防乱序](docs/scenarios/stock-display-out-of-order.md) |
 | 两人抢最后一件怎样不超卖，或同一人并发下单怎样守住每日限购 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |

@@ -870,5 +870,20 @@
     "evidence": [
       "labs/alipay-easysdk-partial-refund/README.md"
     ]
+  },
+  {
+    "question": "箱子改分类后，ClickHouse 用商品 FINAL 统计历史订单为什么变了？怎样按下单时类别计算而不复活旧分类？",
+    "index_cues": [
+      "箱子改分类历史金额",
+      "当前目录与下单时分类",
+      "分类历史缺失或重叠"
+    ],
+    "scenarios": [
+      "box-visit-sales-scope"
+    ],
+    "evidence": [
+      "labs/clickhouse-box-category-as-of/README.md",
+      "labs/clickhouse-box-category-as-of/classify.sql"
+    ]
   }
 ]

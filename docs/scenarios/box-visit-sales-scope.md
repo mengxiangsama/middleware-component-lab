@@ -17,3 +17,9 @@ sh labs/clickhouse-box-visit-sales/verify.sh
 ```
 
 [参数化 SQL](../../labs/clickhouse-box-visit-sales/daily.sql) · [合成夹具与验证边界](../../labs/clickhouse-box-visit-sales/README.md)。2026-12-10 托管云实测，未涉及真实 Quick BI、渠道埋点、产品词典或支付转化。
+
+## 箱子换分类后，历史金额该算到哪里？
+
+这与上文的“箱子是否采到访问”是两个问题。若报表要看**下单时分类**，用订单快照，或先按商品作用域和下单时刻匹配完整历史，再按选出的分类汇总。当前目录 `FINAL` 是另一个有效口径，不能从它反推历史；先筛分类再找旧版本会复活已经失效的类别。
+
+[ClickHouse 22.8.5.29 分类例程](../../labs/clickhouse-box-category-as-of/README.md) · [区间匹配 SQL](../../labs/clickhouse-box-category-as-of/classify.sql)。五单合计 ¥21，当前目录分类 2 合计 ¥6，下单时已知分类 2 为 ¥9，提前过滤历史的错误对照为 ¥14；缺历史 ¥3 待归类。增加缺口、重叠仍一单一行。命令 `sh labs/clickhouse-box-category-as-of/verify.sh`。保留下单时刻口径，未验证真实 BI 或访问归因。
