@@ -4197,3 +4197,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 **Skill 检查**　30 场景、95 案例。格式、Shell/Python 语法与 Git diff 均通过。用「同笔两边齐才发布」可到方案、命令与证据，普通同步快照和取消撤销仍区分。未安装或调用实际客户端。
 
 **清理与推送**　两次启动失败与最终验证均已清理测试实例，下载解包、驱动与临时运行目录删除；无 JAR、新镜像或共享依赖更改。非强推、远端读回后删除独立检出，结果见 Activity。
+
+## 2026-12-12 03:00（北京时间）· Maven Wrapper 冷启动与 Java CI 失败分层
+
+**选题及入口**　同步 main `d1e1288`，查近期提交、首页、组件目录、已有 Maven 例程及 CI。历史 Java 任务曾在 Maven 包下载阶段停止，容易误判为业务测试失败。仓库固定了 3.9.11 URL 但没有固定包摘要：本轮补 SHA-256 和[冷启动诊断](scenarios/java-ci-maven-bootstrap.md)场景；没有改 CI YAML 或断言当前 Actions 失败。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8f9c0c889649f3b97821363a4a4905c3c4e8bde2)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、Python 3.12.16、OpenJDK 21.0.13.1、真实 Maven Wrapper 3.3.4 / Maven 3.9.11。先从 Maven Central 下载，发行包 SHA-512 与 Central 及 Apache archive 发布值一致，再计算并固定 SHA-256。根目录 `MAVEN_USER_HOME=<独立空目录> sh mvnw -v` 直连官方 URL 冷启动通过。`python3 -B labs/maven-wrapper-bootstrap/verify.py` 新下载版和预置官方包版通过：夹具 HTTP 503 停在 Wrapper、冷启动错误预期摘要在解包前被拒、正确摘要启动 Maven、合法小 POM 离线 validate 成功而截断 POM 实际报 Non-readable POM；同一 URL 热目录没有重新校验。按官方 [Wrapper](https://maven.apache.org/tools/wrapper/) 与 [setup-java v4 缓存源代码](https://github.com/actions/setup-java/blob/v4/src/cache.ts#L21-L27) 区分依赖缓存和发行包。未跑根项目 Java 测试或验证 Actions 网络、Windows、企业代理；固定摘要不解决下载链路不可达。
+
+**Skill 和清理**　31 个场景和 96 项演练，格式、Python/Shell 语法、Git diff 及人工检索通过；未调用实际客户端。仅清空本轮独立临时目录（最后检查有 52 个解包 JAR、官方 ZIP、校验和文件；失败/成功例程的临时目录已退出），无 Docker 镜像或共享 Maven 缓存改动。非强推核对远端后清理检出并记录 Activity。
