@@ -212,6 +212,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[按成功付款时点选推广人](../../labs/mysql-referral-payment-time/README.md)：使用付款原号锁定，并用历史关系/费率做一次可审计计提决定。见[佣金场景](../scenarios/commission-settlement-replay.md)。
+
 [卡片同评级涨跌](../scenarios/card-grade-return.md)：先配对同评级成交，再按最新价分档。见 [MySQL 查询与实测](../../labs/mysql-card-grade-return/README.md)。
 
 [下单结算抢最后一件库存](../scenarios/checkout-stock-reservation.md)：库存不足就整单回滚，重复结算复用原单。见 [Java + MySQL 连接实测](../../labs/mysql-checkout-reservation/README.md)及[同表到期释放](../../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)。 库存已被下一买家预留时，见[迟到付款入待对账](../../labs/mysql-checkout-reservation/README.md#late-payment)；本例的渠道结果为合成数据。
