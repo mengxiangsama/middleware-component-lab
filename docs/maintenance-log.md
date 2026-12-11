@@ -4125,3 +4125,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64 / Python 3.12.16，两个真实 ClickHouse 22.8.5.29 回环实例组成两片单副本，原生 Distributed。最终版预取和独立下载两次 `sh labs/clickhouse-distributed-product-final/verify.sh` 均过。普通 MergeTree 拒绝 FINAL；同片 A 为 7→2，排序键含库存仍现两行合计 9，稳定键只留 2。真实分片散布 A/B 更新和删除：各片先选并过滤合计 17，跨片先滤删除再选错误得 10，全局先比分版再滤为 5。经过稳定入口写新 SKU 的两版同片，原散片未搬；完全相同的最高版重投只计一次，最高版载荷不同单列冲突。停掉第二片，完整对账报错；允许跳过缺片的错误对照得 21 且漏冲突。没有测试真实 DTS、线上业务、复制/故障恢复、已丢历史、在线迁移或性能。
 
 人工核对“FINAL 旧库存 / 排序键含库存 / 跨片 / 下架”对照组件，区分先前的箱子历史分类、单节点下架和 Redis 回源。30 场景 / 87 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时实例、两套官方包及解压二进制、数据和日志均清，无 JAR、镜像、Docker 或共享缓存操作。
+
+## 2026-12-11 19:00（北京时间）· 补录旧日期不改变已打开的佣金对账清单
+
+同步 main、首页、组件、Skill、现有佣金结算和实时翻页。原例保留首页 50 条实发、可选待发卡不计总数，也明确旧日期补录可进入后页；本轮验证独立固定清单，不改滚动列表。对照 [MySQL 自增分配](https://dev.mysql.com/doc/refman/8.0/en/innodb-auto-increment-handling.html)、[快照](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和[锁定读的计数器示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5e2c2b4216d64103b5cbbd75c4bb69ff20d7ad9e)。
+
+托管 Debian 13 Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / 真实 MySQL 8.0.46 InnoDB 回环 TLS。预取与独立下载验证 `sh labs/mysql-commission-export-fence/verify.sh` 通过，最终版另核半开日期筛选；原分页 `sh labs/mysql-commission-settlement/verify.sh --page` 回归通过。坏对照：默认锁模式 2，101 先领号但 102 先提交，用最大 ID 102 仍使第二页 [100,102]→[101,100]、总数 4→5。按同账户计数行锁和只追加发布：首次序号 4。同账户另一个写入真实等锁、回滚不留下已发放记录或推进序号、原号重试后发序号 6；另一账户可独立提交。跨连接的旧清单维持 4 笔/1000 分、金额与两页一致，新清单 6 笔/2100 分；重放不多记，改内容与跨账户作用域拒绝。未接真实发放/提现、线上 API、长导出、读副本、令牌签名、行值编辑删除、迁移或性能。
+
+人工核对“对账导出 / 旧日期补录 / 最大 ID”到固定清单，“50＋待发卡”仍见实时列表。30 场景 / 88 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。三次临时 MySQL、两份下载/解压依赖和临时目录已清；无生成 JAR、Docker、镜像或共享缓存操作。
