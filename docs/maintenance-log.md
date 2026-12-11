@@ -4037,3 +4037,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / redis-py 5.2.1，真实 MySQL 8.0.46 InnoDB TLS 与 Redis 7.4.12 回环，预取和独立构建运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill` 均通过，热键模式回归通过。东仓已新但西仓仍旧的主库快照（合计 5）被拒，重读东 2、西 6 才发布 8；重置加载键后旧标识不能写入，旧快照仍需重读，西归零后发布 2。缺仓无总数，同版冲突拒绝，两仓各自的下限不会被旧消息降低，回填期间事件不延期。未验证真实 Broker、事件漏发、跨仓调拨原子可见、负载/故障切换或生产交易。
 
 人工按“多仓冷键回填 / 西仓版本仍落后 / 旧加载标识拒绝”查到 MySQL＋Redis 代码和脚本；26 场景 / 76 问法、Skill 格式、Shell 和 Git 通过，未调用真实客户端。临时发行包、构建产物、已退出实例、源码参考已清，JAR 基线一致，无 Docker、镜像或共享缓存改变。
+
+## 2026-12-11 08:00（北京时间）· 积分撤销返还应核对原扣账
+
+同步首页、Skill、MySQL 分册、现金退款与佣金相关场景、待办和近期 main；这些已有场景不回答积分兑换现价多返或原流水缺失。参照 [MySQL 聚合](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)、[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)及 [8.0.46 的 COUNT/SUM 实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.cc)，补[积分兑换撤销返还对账](scenarios/wallet-redemption-reversal.md)，按钱包和原扣账识别金额差及多笔。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c28240f2408c3287338aa7808f6955df94c31b67)。
+
+在托管 Debian 13 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 上，独立下载两次执行 `sh labs/mysql-wallet-reversal-audit/verify.sh` 均过，最终版本使用只读事务查询真实 MySQL 8.0.46/InnoDB 回环 TLS。11 笔合成目标逐行校验：实扣 8000 后返 10000 多 2000，返两次各 8000 多 8000；分两笔各 4000 虽总额相等仍标多笔。失败/未入账/无关流水不算；区分少返、无已入账返还、原扣账待核对和观察范围未齐。补原始流水及迟到返还后两条转为匹配。同编号不同钱包不串账。未接真实余额、覆盖数据源或支付；未验证自动写入、并发、合法分批、修复或性能。
+
+按“魔鱼石撤销 / 按现价多返 / 返了两次”人工确认场景、对账 SQL 和运行证据，另核“退款 HTTP 回包丢失”仍归现金原号；27 场景 / 77 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。两次临时数据库与下载由脚本清理，运行目录与参考源码已移除；JAR 仍为零，无 Docker、镜像或共享依赖缓存操作。
