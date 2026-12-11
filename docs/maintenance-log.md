@@ -4179,3 +4179,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 **Skill 检查**　30 场景、93 案例；格式、Shell/Python 语法、Git diff 通过。人工用重复来源问题循索引到查询与实测输出；抽查退款发生日与首付历史仍指向原证据。没有安装或调用真实客户端。
 
 **清理及发布**　测试实例已退、临时数据、下载和解包目录均删除；没有 JAR、新镜像或共享缓存改动；核对非强推的远端更新后清理独立检出，结果见任务 Activity。
+
+## 2026-12-12 01:00（北京时间）· 快递下单 Worker 强停后，新进程按原引用恢复
+
+**选题及入口**　同步 main `80d9353`，对照首页、Skill、承运商查单和任务重领场景。已有回包丢失和双线程回执冲突，没有实际杀进程重开；本轮复用原查单逻辑，补[Worker 强停](scenarios/carrier-create-unknown.md#worker-killed)分支，从首页和 SQLite 组件进入。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/340924b88bbc4ab6cee9168370a12836c287c73d)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1/WAL、本机 HTTP，`python3 -B labs/python-carrier-create-unknown/verify_restart.py` 连跑 3 次通过。承运夹具应用后阻塞回复，真实 SIGKILL 旧 Worker，新进程第一次得到空继续 UNKNOWN，第二次查到原主子单；1 次创建、2 次查询、已完成后零请求。另在 SQLite 提交 UNKNOWN 到第一次网络调用之间杀 Worker：0 次创建、1 次查询、仍未知。同一个空结果不能证明发没发。传统 `verify.py` 原断连/503、8016、按分类回执冲突及乱序重放回归通过；新增子程序拒非指定回环主机。未接真实渠道；没有验证进程间查询限流、跨主机、数据库故障、真实外部回写或 MySQL/租约联动。参考 [SQLite 事务与隔离](https://sqlite.org/isolation.html)和 [WAL 官方源码](https://github.com/sqlite/sqlite/blob/master/test/wal.test)。
+
+**Skill 与清理**　30 场景、94 案例；按「快递下单进程被强停」可直达例程，Excel 上传、调度重领和回执冲突仍区分，实际客户端未安装调用；格式、Python 语法与 Git diff 均通过。测试 Worker 与回环套接字停止，复核临时 SQLite/WAL 和临时目录均清；无 JAR、无镜像、无共享依赖改动。非强推更新 main 后清理并记录 Activity。
