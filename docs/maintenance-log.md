@@ -4133,3 +4133,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / 真实 MySQL 8.0.46 InnoDB 回环 TLS。预取与独立下载验证 `sh labs/mysql-commission-export-fence/verify.sh` 通过，最终版另核半开日期筛选；原分页 `sh labs/mysql-commission-settlement/verify.sh --page` 回归通过。坏对照：默认锁模式 2，101 先领号但 102 先提交，用最大 ID 102 仍使第二页 [100,102]→[101,100]、总数 4→5。按同账户计数行锁和只追加发布：首次序号 4。同账户另一个写入真实等锁、回滚不留下已发放记录或推进序号、原号重试后发序号 6；另一账户可独立提交。跨连接的旧清单维持 4 笔/1000 分、金额与两页一致，新清单 6 笔/2100 分；重放不多记，改内容与跨账户作用域拒绝。未接真实发放/提现、线上 API、长导出、读副本、令牌签名、行值编辑删除、迁移或性能。
 
 人工核对“对账导出 / 旧日期补录 / 最大 ID”到固定清单，“50＋待发卡”仍见实时列表。30 场景 / 88 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。三次临时 MySQL、两份下载/解压依赖和临时目录已清；无生成 JAR、Docker、镜像或共享缓存操作。
+
+## 2026-12-11 20:00（北京时间）· 箱子详情点第二行却查询第一行
+
+同步 main、首页、组件、Skill、箱子访问/分类场景和已有 Java 到 Node 订单号例程。旧例仅验证传输与索引，新例使用真实 JDBC/JSON 回传并再次查询 MySQL；区别于 Excel 导入和箱子访问归因。对照 [RFC 8259 数字范围](https://www.rfc-editor.org/rfc/rfc8259.html#section-6)、[ECMAScript JSON.parse](https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse)、[Jackson Databind 官方仓库](https://github.com/FasterXML/jackson-databind)与 [Quick BI 字段配置](https://www.alibabacloud.com/help/en/quick-bi/user-guide/detail-processing)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/134dbbdc5857b726204e584f1759debbafff785e)。
+
+托管 Debian 13 Linux x86_64 / Java 21.0.13.1 / Connector/J 8.4.0 / Jackson 3.3.0 / Node.js 24.24.0，真实 MySQL 8.0.46 InnoDB 回环 TLS，JDBC 用本次 CA 验证。预取和独立下载两次运行 `sh labs/mysql-jackson-box-drilldown/verify.sh` 均通过，`node --test labs/node-json-java-order-id/verify.mjs` 原例两项通过。JDBC 取出确切相邻 BIGINT，Jackson 裸数字原文准确但 Node 后变同键；两次点击真查询都返回 110 分。只改变 ID 字段为文本后两次分别返回 110/220 分，同功能仍一组，原始汇总 330 分，未将数值指标全部变字符串。拒绝缺字段、null、裸数字、指数、非规范前导零与超界值，`setLong` 查询限定同一专用店铺。未接实际 Quick BI/浏览器/Spring HTTP、ClickHouse、XLSX、鉴权或生产。
+
+核对“长箱子编号 / 点击错行”走 JSON 边界；“零访问 / 历史分类”仍走原证据。30 场景 / 89 问法、Skill 格式、Shell、Node 语法和 Git 检查通过，未调用客户端。本轮两次数据库与临时证书库已移除，8 个临时 JAR 和两份数据库依赖下载已清，仓库 JAR 基线无新增；无 Docker、镜像或共享缓存操作。
