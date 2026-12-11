@@ -4205,3 +4205,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 **实测**　OpenAI 托管 Debian 13 x86_64、Python 3.12.16、OpenJDK 21.0.13.1、真实 Maven Wrapper 3.3.4 / Maven 3.9.11。先从 Maven Central 下载，发行包 SHA-512 与 Central 及 Apache archive 发布值一致，再计算并固定 SHA-256。根目录 `MAVEN_USER_HOME=<独立空目录> sh mvnw -v` 直连官方 URL 冷启动通过。`python3 -B labs/maven-wrapper-bootstrap/verify.py` 新下载版和预置官方包版通过：夹具 HTTP 503 停在 Wrapper、冷启动错误预期摘要在解包前被拒、正确摘要启动 Maven、合法小 POM 离线 validate 成功而截断 POM 实际报 Non-readable POM；同一 URL 热目录没有重新校验。按官方 [Wrapper](https://maven.apache.org/tools/wrapper/) 与 [setup-java v4 缓存源代码](https://github.com/actions/setup-java/blob/v4/src/cache.ts#L21-L27) 区分依赖缓存和发行包。未跑根项目 Java 测试或验证 Actions 网络、Windows、企业代理；固定摘要不解决下载链路不可达。
 
 **Skill 和清理**　31 个场景和 96 项演练，格式、Python/Shell 语法、Git diff 及人工检索通过；未调用实际客户端。仅清空本轮独立临时目录（最后检查有 52 个解包 JAR、官方 ZIP、校验和文件；失败/成功例程的临时目录已退出），无 Docker 镜像或共享 Maven 缓存改动。非强推核对远端后清理检出并记录 Activity。
+
+## 2026-12-12 04:00（北京时间）· 退款查到上限转人工，原额度仍保留
+
+**选题及入口**　同步 main `ce5629b`，核对首页、组件、Skill 与部分退款已有台账、接管及回环 HTTP 证据。已有例程按原号查，但没有在同一个库里记录查单退避与上限；补[有界查询和人工核对](scenarios/partial-refund-budget.md#dispatch-retry)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/711d3ceda4c4bb0335dd824d9d71b8592cec788f)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、Python 3.12.16、真实 MySQL 8.0.46 InnoDB/TLS、PyMySQL 1.1.2，`sh labs/mysql-partial-refund-budget/verify.sh --dispatch-retry` 独立下载和本轮预置包都通过。只在 t31/t92/t213 发放原号查单资格，提前 1s 或有效租约不重复领取，第三次仍未知转人工而保持 ¥60 占额，¥40.00 拒绝；另一笔付款完成。全无回写的分支在 t30/t90/t210 发放，最后到 t220 租约过期时归人工，未第四次领取。人工校验拒旧代数和少 1 分，吻合证据才记 ¥60 一次、余 ¥39.99。单独的终态拒绝核对匹配后才释放。初测的测试包装函数没有传参转发，改为 partial 后重跑。独立 `--dispatch-http`、`--dispatch-recovery` 回归仍通过。新增路径只验证真实数据库、测试时钟和合成证据，非真实支付、到账、调度器、多进程强停、平台审批或限流联调。[锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [UTC 时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html#function_utc-timestamp)。
+
+**Skill 与清理**　31 场景、97 案例；格式、Shell/Python 语法、Git diff 及人工流程检查通过。转人工仍占额能查到代码和实测；支付宝字段、HTTP 断连与未付款关单保持独立。实际客户端未调用。清理成功与失败轮的临时实例、下载解包和驱动；无 JAR、新镜像或共享缓存操作。非强推核对远端再清理检出，结果见 Activity。
