@@ -856,5 +856,19 @@
     "index_cues": ["魔鱼石余额加背包", "总值严格大于5000", "兑换中人群误判", "兑换分开提交"],
     "scenarios": ["wallet-bag-segment"],
     "evidence": ["labs/mysql-wallet-bag-segment/README.md"]
+  },
+  {
+    "question": "支付宝 EasySDK 第二笔部分退款是 39.99 元，但 refund_fee 返回 99.99 元，按原退款号查什么才能确认这一笔？",
+    "index_cues": [
+      "支付宝累计退款金额",
+      "EasySDK按原退款号查单",
+      "退款查单差一分"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/alipay-easysdk-partial-refund/README.md"
+    ]
   }
 ]
