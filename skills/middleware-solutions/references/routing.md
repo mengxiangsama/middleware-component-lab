@@ -14,6 +14,7 @@
 | 多次查不到退款，能释放原占额继续处理别的退款吗 | [查单退避与转人工](../../../docs/scenarios/partial-refund-budget.md#dispatch-retry) | 退出自动查询不算拒绝；继续占额，只有同号匹配终态能变账。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
+| 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 Excel 已提交但客户端未收到上传结果 | [原导入回执](../../../docs/scenarios/shipment-file-import.md#lost-upload-receipt) | 用原上传请求号和同内容复查本地登记，非承运商创建订单超时。 |
 | 未付款关单退券，旧关单重试时下一单已占券 | [关单与退回原占用](../../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return) | 不是限品门槛或已付款后的换券退款；同库 MySQL 实测仅退原订单的占用，不续期，支付结果未知先对账。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |

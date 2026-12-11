@@ -721,6 +721,12 @@
     ]
   },
   {
+    "question": "非主播发货导出报 MyBatis 参数下标越界，SQL 注释占位符和空授权列表怎么区分？",
+    "index_cues": ["MyBatis 注释占位符", "空授权列表不放开"],
+    "scenarios": ["shipment-export-filter"],
+    "evidence": ["labs/mysql-shipment-header-page/README.md"]
+  },
+  {
     "question": "注册后整整30天没有来，后来第一次访问就付费，跟老会员回来并付费怎么分别统计？",
     "index_cues": [
       "注册后首次访问并付费",

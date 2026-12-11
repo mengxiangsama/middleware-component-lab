@@ -8,8 +8,14 @@
 | --- | --- |
 | 相关 NOT EXISTS + 明确未知规则 | 推荐。排除表里混有 NULL 或重复成员也不会吞掉普通会员；仍须显式判断外层身份空值。 |
 | 过滤两侧空值的 NOT IN | 可以保留既有查询形式，但每处分支须维护相同的 NULL 策略；漏一次或中间映射允许空值就会变结果。 |
-| SQL 执行前绑定异常 | 先核对最终 MyBatis BoundSql 的参数映射顺序、JDBC 占位符及插件改写。用合成或已脱敏参数核对，不把客服请求值、运单号或手机号写进公共日志。本轮未复现 Java 绑定异常。 |
+| SQL 执行前绑定异常 | 先核对最终 MyBatis BoundSql 的参数映射顺序、JDBC 占位符及插件改写。用合成或已脱敏参数核对，不把客服请求值、运单号或手机号写进公共日志。[实际 MyBatis＋Connector/J＋MySQL](../../labs/mysql-shipment-header-page/README.md#mybatis-export-binding)已复现 SQL 注释占位符的绑定失败，以及权限不足时成功返回零行；仍不代表线上错误原因已定位。 |
 
 在导出服务先验证筛选枚举，再用已认证的租户与授权范围进 Mapper；把普通导出和内部待核对分开。不要为了让行重新出现就把渠道过滤盲移进 LEFT JOIN 的 ON：这样可能把被禁止的渠道伪装成未连接，尤其不能用于权限限制。多明细或分页还需确认导出一行代表发货单还是包裹；参见[发货单分页](shipment-header-pagination.md)。
+
+<a id="mybatis-export-binding"></a>
+
+### MyBatis 提示参数下标越界
+
+先在隔离夹具核对 SQL 模板和 BoundSql：SQL 注释里不能放绑定模板；授权 ID 列表为空不要直接跳过权限谓词。持续保留正常返回零行、鉴权拒绝与系统故障的区别。[真实 XML 运行命令、两种预处理对照和结果](../../labs/mysql-shipment-header-page/README.md#mybatis-export-binding)。
 
 [真实 MySQL 运行与结果](../../labs/mysql-shipment-header-page/README.md#发货导出为空时核对排除条件) · [按原因分类的参数化 SQL](../../labs/mysql-shipment-header-page/export-scope.sql)。隔离样本，不是生产 Mapper 的故障结论。

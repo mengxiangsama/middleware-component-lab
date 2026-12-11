@@ -42,6 +42,8 @@ MyBatis 将 Java 接口方法映射到 SQL。通过 XML 或注解配置语句，
 
 运行 [MyBatis + H2 库存条件扣减](../../labs/mybatis-stock-update/README.md)，核对两次并发更新的影响行数和最终库存。
 
+[发货导出绑定与权限范围](../../labs/mysql-shipment-header-page/README.md#mybatis-export-binding)用真实 MySQL 和 Connector/J 验证 SQL 注释内的占位符错误，以及成功但无授权行不能放宽范围。
+
 写发货头后用 JDBC 生成键回填，再在同一事务用对应的头 ID 写明细。运行 [MyBatis + H2 发货生成主键](../../labs/mybatis-shipment-generated-keys/README.md)，对照普通、批量 flush 和回滚后对象仍带 ID。
 
 ## MyBatis-Plus

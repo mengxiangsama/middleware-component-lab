@@ -10,7 +10,7 @@ from verify import interrupt, main
 QUERY = Path(__file__).with_name("export-scope.sql").read_text()
 
 
-def exercise(cfg, _data):
+def exercise(cfg, data, followup=None):
     with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as cur:
         def run(sql, params=None):
             cur.execute(sql, params)
@@ -71,6 +71,8 @@ def exercise(cfg, _data):
                      "(SELECT a.member_id FROM anchor_member a WHERE a.tenant_id=s.tenant_id "
                      "AND a.member_id IS NOT NULL)")
         assert run(base + sanitized + sorted_by) == ((101,), (103,), (105,), (106,))
+        if followup is not None:
+            followup(cfg, data)
         run("DELETE FROM anchor_member WHERE tenant_id=1 AND member_id IS NULL")
         assert run(base + old_member + exclude_channel) == ((101,),)
         check("known", ((101,"READY"),))

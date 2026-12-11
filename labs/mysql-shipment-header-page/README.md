@@ -103,3 +103,24 @@ sh labs/mysql-shipment-header-page/verify.sh --snapshot
 | 结束事务后重新查询 | 一条查询返回新版本：3 张、¥19、B-new |
 
 未测试 Spring/MyBatis 插件与连接池分流、生产数据、权限、跨页快照或性能。依赖和清理沿用本分册页首的固定发行包运行器。参考 [InnoDB 一致性非锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [事务启动与快照](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+<a id="mybatis-export-binding"></a>
+
+## MyBatis 发货导出没数据：是真正零行，还是参数根本没绑定上？
+
+**先把导出失败与成功零行分开。** SQL 注释 `/* 核对 #{tenantId} */` 里的占位符也可能被 MyBatis 生成一条参数映射，但驱动不把注释里的问号当作 JDBC 参数；这时绑定就失败，不是数据库查出空表。若执行成功但仍是 0 行，再查业务筛选，例如排除名单含 NULL、已选渠道被禁用，或者该员工确实没有可导出的发货单。
+
+1. **接口边界**：认证后的租户、允许导出的发货 ID、是否允许未知渠道由服务端确定，不直接相信网页参数；无权限或授权列表缺失时不得扩成全部。示例的[实际 XML](ShipmentExportMapper.xml)使用 `<choose>` 做空集合短路，非空 `<foreach>` 用 `#{id}` 逐项绑定；这不是线上鉴权实现。
+2. **业务 SQL**：在已授权范围内按租户查询，同租户 `NOT EXISTS` 排除主播、拒绝无法确认的空会员。普通导出明确排除未知渠道及禁用渠道；获准的模式可以显示未知渠道，但仍不能导出已禁渠道。详情审计仍走上面的分类 SQL。
+3. **诊断**：只在隔离样本查看 `MappedStatement.getBoundSql(...).getParameterMappings()`；不要用 SQL 字符串里数问号的办法判断可绑参数，也不要在生产日志展开私密字段。移除注释里的绑定语法，或把解释写为 XML 注释。保留 JDBC 失败，不生成成功的空文件；只有 Mapper 成功返回空集合，才走“无匹配记录”分支。
+4. **核对**：示例在同一真实 MySQL 内对照遗留 `NOT IN`、修正的 SQL 与真实 Mapper，且分别切换 Connector/J 客户端与服务端预处理。预处理开关是诊断对照，不是修复。Java 入口为 [VerifyMapper.java](VerifyMapper.java)。
+
+```sh
+sh labs/mysql-shipment-header-page/verify.sh --export-mapper
+```
+
+要求非 root Linux x86_64、JDK 21（含 keytool）、Python 3、curl、dpkg-deb。脚本启动隔离 MySQL，验证本轮 JAR 摘要，使用测试实例 CA 和 Connector/J `VERIFY_CA`；生产连接另按系统要求配置身份校验、服务账号与连接池。已有固定版本的两个 JAR 可通过 `LAB_MYBATIS_JAR`、`LAB_CONNECTOR_J_JAR` 提供，不修改预置文件。
+
+**2026-12-12**：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、MyBatis 3.5.19、Connector/J 8.4.0、MySQL 8.0.46，Python 夹具用 PyMySQL 1.1.2。故意留在 SQL 注释的参数让 MyBatis 产出 2 条映射，但驱动识别 1 条；客户端预处理报 `Parameter index out of range`，服务端预处理报 `Parameter index out of bounds`。正确 Mapper 在两种模式得到同样结果：已知合规 [101]；放行未知时 [101,103,106]；权限仅有 [101,103,108] 时只返回 [101,103]，其中 108 属于其他租户。仅授权禁用渠道那条、空权限列表或缺失列表时均成功返回 []。基础 SQL 的六条、已知非主播四条、允许已知渠道一条仍成立；带 NULL 的旧 `NOT IN` 成功执行但返回 0，和绑定异常不同。
+
+没有接生产 Mapper、MyBatis-Plus 插件链、Controller、Excel 生成、连接池或大量授权 ID；本例只演练普通导出授权范围，不扩张未知渠道权限。官方：[MyBatis 动态 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html)、[Mapper 参数绑定](https://mybatis.org/mybatis-3/sqlmap-xml.html#parameters)、[Connector/J 预处理参数](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-prepared-statements.html)。

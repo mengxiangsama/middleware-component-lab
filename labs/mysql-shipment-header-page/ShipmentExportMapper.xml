@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="lab.ShipmentExport">
+  <!-- Java passes tenantId and allowedIds from verified server-side scope. -->
+  <select id="list" resultType="java.lang.Integer">
+    SELECT s.id
+    FROM shipment s
+    LEFT JOIN gift g ON g.tenant_id = s.tenant_id AND g.id = s.gift_id
+    WHERE s.tenant_id = #{tenantId,jdbcType=INTEGER}
+      AND s.delivery_type = #{deliveryType,jdbcType=INTEGER}
+      AND s.member_id IS NOT NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM anchor_member a
+        WHERE a.tenant_id = s.tenant_id AND a.member_id = s.member_id
+      )
+      <!-- Deliberately choose: dropping IN on empty authorization would broaden access. -->
+      <choose>
+        <when test="allowedIds != null and !allowedIds.isEmpty()">
+          AND s.id IN
+          <foreach collection="allowedIds" item="id" open="(" close=")" separator=",">
+            #{id,jdbcType=INTEGER}
+          </foreach>
+        </when>
+        <otherwise>AND 1 = 0</otherwise>
+      </choose>
+      AND (
+        g.channel NOT IN (8,9)
+        <if test="includeUnknown">OR g.channel IS NULL</if>
+      )
+    ORDER BY s.id
+  </select>
+
+  <!-- Test-only counterexample: template binding inside a SQL comment. -->
+  <select id="brokenComment" resultType="java.lang.Integer">
+    SELECT s.id FROM shipment s
+    WHERE s.tenant_id = #{tenantId,jdbcType=INTEGER}
+    /* audit tenant #{tenantId,jdbcType=INTEGER} */
+  </select>
+</mapper>
