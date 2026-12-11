@@ -530,6 +530,19 @@
     ]
   },
   {
+    "question": "Canal 已用空目录跳到末尾，停机那笔发货没到，从备份 meta.dat 恢复会不会重复入账？",
+    "index_cues": [
+      "从备份 meta.dat 恢复",
+      "补回漏发事件"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/canal-rocketmq-shipment-replay/README.md"
+    ]
+  },
+  {
     "question": "运营券和满减一起改版，为什么同一购物车报出一个没有配置过的价格？怎样安全建单？",
     "index_cues": [
       "券和满减一起改版",

@@ -14,10 +14,16 @@
 | MySQL Outbox + JetStream 轮询投递 | 已有 MySQL 和 NATS，不另起 CDC；短事务领取、收到 PubAck 后按代数标记，消费者用 Inbox 判重 | [真实组件联调](../../labs/nats-mysql-shipment-outbox/README.md)：落库回滚、发布确认与标记之间的重试、消费重投及同 ID 改额 |
 | MySQL 行级 binlog + 下游 SQLite 事务 | 需要针对 MySQL Outbox 验证原始 CDC 和断点边界，而不引入消息代理；示例支持同一源的正常轮转，不支持源切换 | [真实 MySQL CDC + SQLite 联调](../../labs/mysql-binlog-shipment-outbox/README.md)：行事件中断、目标回滚和提交位点重读，未验证 Canal 或生产环境 |
 | Canal Protobuf 编解码 + RocketMQ → SQLite 消费段 | 已采用 Canal MQ 二进制格式，要求多行变更及重投不多算；验证从真实 Broker 到 SQLite，发布端输入为夹具 | [消费段实测](../../labs/canal-rocketmq-shipment-replay/README.md)：同一 Entry 的 3+4 件，回滚、真实重投、新消息重发始终最终 7；未运行 Canal Server 或源端 MySQL |
-| MySQL → Canal Server → RocketMQ → SQLite | 已有 Canal 与 RocketMQ，需验证真实源表的同事务多行进入目标库 | [真实源链路](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)：3+4 同 Entry、回滚 99 不到达、后续 5 到达，最终 12；[只重启 Canal 的文件位点恢复](../../labs/canal-rocketmq-shipment-replay/README.md#source-restart)另测停机积压补读；[旧位点重发](../../labs/canal-rocketmq-shipment-replay/README.md#source-unflushed)给出两份 Broker 消息入账一次的证据；[新建空位点目录对照](../../labs/canal-rocketmq-shipment-replay/README.md#source-empty-meta)实测新消息到达但停机积压缺失；不含 Broker 和数据库重启 |
+| MySQL → Canal Server → RocketMQ → SQLite | 已有 Canal 与 RocketMQ，需验证真实源表的同事务多行进入目标库 | [真实源链路](../../labs/canal-rocketmq-shipment-replay/README.md#real-source)：3+4 同 Entry、回滚 99 不到达、后续 5 到达，最终 12；[只重启 Canal 的文件位点恢复](../../labs/canal-rocketmq-shipment-replay/README.md#source-restart)另测停机积压补读；[旧位点重发](../../labs/canal-rocketmq-shipment-replay/README.md#source-unflushed)给出两份 Broker 消息入账一次的证据；[新建空位点目录对照](../../labs/canal-rocketmq-shipment-replay/README.md#source-empty-meta)实测新消息到达但停机积压缺失；[从已核对旧位点补回漏发](../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta)另验原消费组不变、漏件补齐且已入账事件重放不多记；不含 Broker 和数据库重启 |
 | MySQL → Canal → RocketMQ 按库表分 Topic | 发货和库存消息有不同的消费方；采集过滤与默认兜底路由分开，规则由具体到宽泛 | [Flat JSON 路由联调](../../labs/canal-rocketmq-shipment-replay/README.md#source-routing)：三 Topic 核对 ID 和件数，宽规则在前会误投；没测云 ONS、跨 Topic 原子性或业务入账 |
 | PostgreSQL Outbox + Debezium | 已具备 PostgreSQL 逻辑复制，需要将已提交 Outbox 转成带事件 ID 的变更记录 | [仓库历史实测](../../labs/debezium-postgres-outbox/README.md)：PostgreSQL 17.12、Debezium 3.2.7.Final，2026-11-27验证提交/回滚与进程内 SourceRecord；本轮未复跑，未验证 Kafka 或下游 |
 | RocketMQ 事务消息 | 已采用 RocketMQ 且希望 Broker 对本地事务状态回查；依赖可靠事务回查记录，仍需消费幂等 | [官方事务消息说明](https://rocketmq.apache.org/docs/featureBehavior/04transactionmessage/)；本场景未联调，不等同于 SQLite 或 Debezium 方案 |
+
+<a id="restore-canal-cursor"></a>
+
+### 误用空目录后，已有备份能否恢复？
+
+先查漏掉的事件是否到过 RocketMQ。未发布时，回退消费组无效；若有缺口之前的可信位点，同源同 destination 且所需 binlog 可读，保留两份现场目录，停掉误配置实例，再在独立目录恢复旧位点。下游用稳定事件 ID 判重，按缺口事件、已入账重放和最后核对标记分别验收。[可运行的同源恢复实验](../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta)不适用于换源、位点损坏或日志已清理的情形。
 
 ## 接入位置与失败处理
 
@@ -34,6 +40,7 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh
 sh labs/canal-rocketmq-shipment-replay/verify.sh --source
 sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restart
 sh labs/canal-rocketmq-shipment-replay/verify.sh --source-unflushed
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restore-meta
 sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
 ```
 

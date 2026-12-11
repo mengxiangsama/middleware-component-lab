@@ -80,7 +80,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 明明有发货单，为什么筛掉主播后导出是空表 | [发货导出筛选](docs/scenarios/shipment-export-filter.md) |
 | 发货 Excel 的长订单号、行号和运单号怎样原样导入 | [发货文件导入](docs/scenarios/shipment-file-import.md) · [上传断线取回原结果](docs/scenarios/shipment-file-import.md#lost-upload-receipt) |
 | 发货任务超时接管怎样挡住旧回执，唤醒消息被裁剪怎么补回 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md) |
-| 发货落库后怎样形成待发布事件，并核对事件件数 | [发货落库后发布事件](docs/scenarios/shipment-outbox-event.md) |
+| 发货落库后怎样形成待发布事件，并核对事件件数 | [发货落库后发布事件](docs/scenarios/shipment-outbox-event.md) · [Canal 恢复旧位点补漏](docs/scenarios/shipment-outbox-event.md#restore-canal-cursor) |
 
 每个场景的已验证部分和未覆盖部分分别列在场景页。组件实验并不自动等于完整业务方案，也不自动成为 Skill 的场景检索入口。
 

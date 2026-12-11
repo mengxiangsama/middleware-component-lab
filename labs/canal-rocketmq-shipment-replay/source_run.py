@@ -3,6 +3,7 @@ import json
 import re
 import sqlite3
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -122,7 +123,8 @@ def sink_state(path):
 def source(cfg, canal, work, common, cp, env, names, bp, mode):
     unflushed=mode=="--source-unflushed"
     routing=mode in {"--source-routing", "--source-routing-broad"}
-    empty_meta=mode=="--source-empty-meta"
+    restore_meta=mode=="--source-restore-meta"
+    empty_meta=restore_meta or mode=="--source-empty-meta"
     no_bootstrap=empty_meta or mode=="--source-retained-meta"
     restart=no_bootstrap or mode in {"--source-restart", "--source-unflushed"}
     route_rules = ["lab_cdc_shipping:lab.shipment_outbox", "lab_cdc_stock:lab.stock_change",
@@ -311,9 +313,46 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                     source_rows=cur.fetchall()
                     if source_rows!=tuple(sorted(FINAL+extra)):
                         raise RuntimeError("final MySQL fixture differs")
+                    if restore_meta:
+                        # Prove a business gap, not just an absence on the broker at an arbitrary instant.
+                        partial=tuple(sorted(INITIAL+(("RESTART-ONLINE",8),)))
+                        await_running(lambda: sink_state(sink)==(partial,20),[daemon,reader],15,
+                                      "empty-directory restart did not reach the online marker")
+                        print("Source gap confirmed: MySQL 5/26, target 4/20 after online marker")
+                        empty_dump=dump_ids(cur)
+                        daemon.kill()
+                        if daemon.wait(6)!=-signal.SIGKILL:
+                            raise RuntimeError("empty-directory test daemon did not exit")
+                        cur.execute("SHOW BINARY LOGS")
+                        if saved[0] not in {row[0] for row in cur.fetchall()} or file_cursor(meta)!=saved:
+                            raise RuntimeError("cannot restore: missing binlog or preserved cursor changed")
+                        restored=work/"canal-pos-restored"
+                        (restored/"example").mkdir(parents=True)
+                        shutil.copyfile(meta,restored/"example/meta.dat")
+                        rewrite(conf/"canal.properties", {"canal.file.data.dir":restored})
+                        log_offset=parser_log.stat().st_size
+                        daemon=launch()
+                        await_running(lambda: bool(dump_ids(cur)-empty_dump),[daemon,reader],25,
+                                      "restored directory did not open a new Binlog Dump")
+                        with parser_log.open("rb") as parser:
+                            parser.seek(log_offset)
+                            restore_log=parser.read().decode(errors="replace")
+                        match=re.search(r"find start position successfully, EntryPosition\[[^\n]*?"
+                                        r"journalName=([^,]+),position=(\d+),",restore_log)
+                        if (match is None or (match[1],int(match[2]))!=saved
+                                or "prepare to find start position just last position" not in restore_log):
+                            raise RuntimeError("did not resume from the unchanged saved cursor")
+                        cur.execute("INSERT INTO lab.shipment_outbox VALUES ('RESTORE-MARK',9)")
+                        cur.execute("SELECT event_id,units FROM lab.shipment_outbox ORDER BY event_id")
+                        source_rows=cur.fetchall()
+                        if source_rows!=tuple(sorted(FINAL+(("RESTORE-MARK",9),))):
+                            raise RuntimeError("unexpected restored source rows")
+                        print(f"Source restored: old cursor {saved}, final source 6/35")
                     if no_bootstrap:
                         print(f"Source MySQL final: {source_rows}; {sum(units for _,units in source_rows)} units")
             if reader.wait(45)!=0: raise RuntimeError("source capture failed")
+            if restore_meta and (sink_state(sink)!=(source_rows,35) or file_cursor(meta)!=saved):
+                raise RuntimeError("restored target differs from source or original cursor was overwritten")
             out.seek(0)
             for line in out:
                 if line.startswith(("Source ", "SQLite ", "Routing ")):

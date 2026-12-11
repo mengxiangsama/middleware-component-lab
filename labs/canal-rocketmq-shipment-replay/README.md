@@ -148,3 +148,26 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-empty-meta
 | 新建空目录，无预设起点 | 5 个 ID，26 件 | 实际走“读取当前末尾”分支；收到重启后 8 件，停机时 6 件的 ID 缺失；下游 4 个 ID、20 件 |
 
 **验证范围：** 2026-12-10，托管 Debian Linux x86_64、OpenJDK 21、MySQL 8.0.46 ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0（库 3.51.2）。只验证同一源同一个 binlog 文件下的两种启动状态，未验证损坏文件、日志过期、GTID、TSDB 迁移、容器卷重建与云 ONS。参考 [Canal 1.1.8 的起点选择](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/MysqlEventParser.java#L377-L474)及 [file-instance 配置](https://github.com/alibaba/canal/blob/canal-1.1.8/deployer/src/main/resources/spring/file-instance.xml)。
+
+<a id="source-restore-meta"></a>
+
+## Canal 误用空目录跳过积压，手里有旧位点，怎样补回漏掉的发货？
+
+**同一 MySQL 源、同一 Canal destination、旧位点来自缺口之前且对应 binlog 仍完整可读时，停掉误配置的实例，将已核对的旧位点原样复制到新的恢复目录，再由一个 Canal 实例续读。** 保留原目录与误启动后生成的位点作为证据。不换 RocketMQ 消费组，不手工编造偏移。已入账事件也可能再次发布：先保证下游按不可变 Outbox 的稳定事件 ID 判重，再做重放。
+
+1. **定位缺口**：对照停机窗口的 MySQL 已提交事件 ID、RocketMQ 队列消息与目标 Inbox。若队列里根本没有该 ID，回退消费组不会补出消息；若已有该 ID，先查消费侧，不先倒回 Canal。
+2. **恢复前门槛**：确认源服务器身份、destination、配置和备份来历一致；用 `SHOW BINARY LOGS` 核查文件保留，并核实偏移及所需日志范围可读。该命令只列文件，单独不能证明备份偏移或源身份正确。先让错误实例退出，保留原备份和当前位点目录。使用有正确权限的隔离恢复目录；不要在运行中的目录覆盖文件。
+3. **接入**：复用上述 MySQL、Canal、RocketMQ 和 Java 依赖与 Topic。在核对过的备份模式，保留 `<destination>/meta.dat` 并把 `canal.file.data.dir` 指到恢复目录。例程只覆盖非 GTID 的文件位点、同源同文件、固定表定义的 INSERT 型 Outbox，测试关闭 TSDB；生产若依赖历史表结构，不要把这次复制文件等同于恢复完整的 Canal/TSDB 状态。
+4. **验收**：核对 Canal 选中的确是旧位点，跟踪一个新提交的结束标记。比较源与目标的**全部事件 ID 和件数**；已入账事件重放要增加 0 件，不能只看 Broker 接收量或总件数。缺少可信旧位点、源已变或文件已清理时，保留证据，改做停机窗口对账与业务 Outbox/可信快照补数；本例不验证那条补数路径。
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restore-meta
+```
+
+[源端切换脚本](source_run.py)和[消费校验](Replay.java)只对专用临时实例做切换。它保留同一个 RocketMQ Broker、消费组和 SQLite 文件：先入账 3 笔 12 件，停机提交 6 件；空位点目录启动后收到新提交的 8 件，目标只到 4 笔 20 件，源库已有 5 笔 26 件。停掉误配置的实例并复制保留的旧位点后，补入漏掉的 6 件；已经入账的 8 件从同一 binlog 坐标重新发布到另一个 Broker 偏移，第二次加 0 件；9 件标记入账后，两端都是 6 笔 35 件。
+
+一次运行的旧位点为 `binlog.000001:2314`，空目录选择末尾 `2650`，恢复时重新选择 `2314`。两次 8 件投递均指向 `binlog.000001:2868`，RocketMQ 队列 0 偏移分别是 1 和 3，消费重试计数均为 0。坐标只是本次证据，不是通用配置。
+
+**2026-12-12 验证边界**：托管 Debian 13 x86_64、JDK 21.0.13.1、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0。只切换回环 Canal 测试进程及数据目录；不包含损坏位点、文件缺失、GTID、换源、Kubernetes/PVC、生产 RDS、云版 ONS、真实发货，也不证明有状态更新的重放顺序安全。
+
+参考 [Canal 1.1.8 位点文件读写](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)、[起点选择](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/MysqlEventParser.java)、[MySQL SHOW BINARY LOGS](https://dev.mysql.com/doc/refman/8.0/en/show-binary-logs.html)与 [RocketMQ 消费进度](https://rocketmq.apache.org/docs/featureBehavior/09consumerprogress/)。
