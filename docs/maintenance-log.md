@@ -4093,3 +4093,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 在托管 Debian 13 Linux x86_64 / OpenJDK 21.0.13.1 / EasySDK 2.2.3 / Kernel 1.0.12，两次独立下载并校验散列后执行 `sh labs/alipay-easysdk-partial-refund/verify.sh`，均退出 0。真实 SDK 打到回环桩，合成场景为首笔 ¥60.00、次笔申请 ¥39.99，但同步累计字段为 ¥99.99。同号同额重试 `code=10000, fund_change=N` 不作为成功入账证据；查单缺状态、错退款号、错订单、差一分都不确认，坏签名由 SDK 拒绝；最后精确匹配返回单笔 ¥39.99/3999 分。每次实测 3 退款＋6 查单，共 9 个请求签名通过。未接真实支付宝、商家、TLS、证书模式、MySQL 联调、真实到账或生产退避。
 
 人工核对“支付宝累计金额 / 指定原退款号”到 SDK 例程，“重启或回包丢失保留额度”仍走 MySQL 预算；29 场景 / 83 问法、Skill 格式、Shell、Git 检查通过，未调用实际客户端。两个临时下载目录、共 18 个校验通过的 JAR 及 3 份临时参考源码已清，仓库与运行目录 JAR 基线均无新增，无 Docker/镜像或共享缓存操作。
+
+## 2026-12-11 15:00（北京时间）· 箱子换分类后历史订单口径
+
+同步 main、首页、组件、Skill、待办、箱子访问和 ASOF 发货成本例程。已有访问例程对齐事实粒度，不涵盖目录变更；发货成本例程没有验证历史商品分类缺失与重叠。选较少覆盖的 ClickHouse 补同一箱子场景，保持原示例讨论的下单时点。对照 [ReplacingMergeTree 及 FINAL](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree)、[ASOF 官方说明和例子](https://clickhouse.com/docs/reference/statements/select/join#asof-join-usage)及 [ClickHouse 22.8.5.29 官方发布](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/080678246e6cf7582d08638416d4f16c538b4f0c)。
+
+托管 Debian 13 Linux x86_64、Python 3.12.16，真实 ClickHouse 22.8.5.29 官方二进制、回环服务器。预取与独立下载运行 `sh labs/clickhouse-box-category-as-of/verify.sh` 通过；最终的带区间输入版本独立下载和复用发行包均测过，原 `sh labs/clickhouse-box-visit-sales/verify.sh` 回归通过。5 单 ¥21：当前类别 2 ¥6，按下单时区间已知类别 2 ¥9、其他 ¥9、待归类 ¥3；先筛 2 再仅按生效下界 ASOF 错报 ¥14（复活 A 刚失效的版本）。增加 B 区间空档与 A 历史重叠仍一单一行，¥22 = 已知 2 ¥9＋其他 ¥4＋待归类 ¥4＋冲突 ¥5。起止边界与其他店铺排除，缺历史不从当前类别回填。未连接真实 MySQL/BI/支付/维表，也未验证历史采集、跨节点、性能或生产故障。
+
+人工核对“箱子改分类 / 当前目录与下单时分类 / 分类历史缺失或重叠”命中分类例程；原“有实付却零访问”继续看粒度与覆盖，不混为历史分类。29 场景 / 84 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时服务器、两份发行包、解压二进制、测试目录已清，未生成 JAR；无 Docker、镜像或共享缓存操作。
