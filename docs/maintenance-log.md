@@ -4077,3 +4077,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 真实 MySQL 8.0.46/InnoDB 回环 TLS，托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2。预取重跑和独立下载 `sh labs/mysql-referral-payment-time/verify.sh` 均过，原佣金结转例程回归通过。合成 ¥199.99 在切换前 1ms 实付即使回调迟到仍归 A，计 ¥1.99；恰在切换点归 B，计 ¥3.99。锁等待表证实两连接争同一付款行，已提交决定只回放；同号变实付时刻拒绝、不同商户同号不碰撞。缺时间/覆盖不齐/重叠均待核对，完整范围无关系不计提。仅验证归属决策，未接真实支付、绑定版本发布、余额、月报、退款、提现或生产。
 
 人工核对“推广关系切换后回调晚到 / 实付时点 / 原付款号”到该例程，区分已计提后的结转与月榜；28 场景 / 81 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时实例、下载和参考源码已清，JAR 基线一致，无 Docker 或共享缓存操作。
+
+## 2026-12-11 13:00（北京时间）· 余额加背包价值严格大于 5000
+
+同步 main、首页、Skill、钱包撤销及发货快照相关内容。撤销例程核对是否返错，发货快照例程处理多次读不一致，这轮另验证兑换业务两腿本身分开提交时，单条报表也能见到中间态。参考 [MySQL 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[隔离级别](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html)和 [8.0.46 读视图实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/read/read0read.cc)，新增[钱包和背包价值筛选](scenarios/wallet-bag-segment.md)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce3bae34bf11d72b76da775e0a56e355960c8e64)。
+
+托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2，真实 MySQL 8.0.46 InnoDB 回环 TLS。预取与独立下载两次 `sh labs/mysql-wallet-bag-segment/verify.sh` 通过。封闭数据集按 UNION ALL 保留两侧及同值多件；用户 A 4000＋1000 与 5000＋0 都不入选，用户 B 4001＋1000 与 5001＋0 都入选。两条独立读取混成 6000、4001；原子写时单 SELECT 或同 RR 保持同一版。另做真实分开提交，使同样 6000、4001 成为暂时已提交的状态，单 SELECT 或在此时建立的 RR 都会看见；两腿完成后新读恢复。另验只持一侧、两件同值及排除不可兑换。未验证跨库共同检查点、正式报表、来源状态语义、真实兑换 API、并发负载或业务异步发布。
+
+手查“余额加背包 / 严格大于 5000 / 兑换分开提交”能到报告 SQL 与验证；与积分撤销区分。29 场景 / 82 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时 MySQL、下载、参考源码已清，JAR 基线一致，无 Docker、镜像或共享依赖缓存调整。
