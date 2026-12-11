@@ -18,3 +18,5 @@
 接入位置：登录态、购物车勾选行和候选券 → MySQL 按 SPU 取明细小计 → 服务端按规则计算并返回最终应付 → 下单端用最新行和券状态重新校验。两条 50 元商品行不是重复数据；不要按金额去重。无范围的旧字段若业务明确定义为全场，可迁为显式 `ALL`；未知或坏配置不能自动变成全场。
 
 2026-12-08 在真实 MySQL 8.0.46 上核对混合商品、恰到门槛、重新定价以及两种错误 SQL 的结果。同日另测共享购物车锁的改价、同券并发、核销回滚和重复提交。该次没有验证促销。2026-12-09 另用真实 MySQL 验证一张券叠一档整单满减的报价：110 元按券前门槛选 15 元券、按券后选 10 元券，按券后降一分则不选券更省。同日另验一档活动的版本修改与下单争锁、旧版本拒绝、确认选项事务落单和重试回放。[按行分摊和部分退款](../../labs/mysql-partial-refund-budget/README.md#line-allocation)使用另一套隔离 MySQL 夹具验证整数尾差与退款预算，不等同于上述结算下单例程已联通支付或售后。同日还验证可变限品券规则的独立 [MySQL 事务](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)，不等同于券规则和活动一起改；2026-12-10 另验同库联动发布、回滚、双向争锁及重复提交。未验证多活动、Java Mapper、锁超时重试或跨库。参见 [MySQL InnoDB](../components/database-connectivity.md#mysql-innodb)、[后续待办](backlog.md)。
+
+如果问题发生在**订单已经占券后**，例如未付款超时如何退券、旧关单重投会不会退掉下一单的券，先看[原占用退券方案](order-unpaid-timeout.md#timeout-coupon-return)与[独立 MySQL 8.0 实测](../../labs/mysql-timeout-coupon-return/README.md)。它不决定优惠门槛或已付款退款后的退券规则。

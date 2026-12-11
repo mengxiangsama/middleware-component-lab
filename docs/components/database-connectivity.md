@@ -224,7 +224,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [发货落库后发事件](../scenarios/shipment-outbox-event.md)：业务与 Outbox 同一事务，独立 Inbox 核对消费后果。见 [MySQL + JetStream 联调](../../labs/nats-mysql-shipment-outbox/README.md)。
 
-[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)。
+[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)。同库同时占会员券时，另见[关单退原券与旧消息重投](../../labs/mysql-timeout-coupon-return/README.md)，按券实例、原订单和占用代次归还。
 
 [一笔付款多次部分退款](../scenarios/partial-refund-budget.md)：按付款锁定已退和预占额度，[MySQL 实测](../../labs/mysql-partial-refund-budget/README.md)覆盖两个申请超一分、结果未知与拒绝后释放。
 

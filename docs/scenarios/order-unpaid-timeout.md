@@ -26,6 +26,8 @@
 
 支付宝 `TRADE_CLOSED` 同时可能表示未付超时或已付后全退；如果业务问题带这个状态，先看[支付状态对账](payment-notify-idempotency.md#closed-reconciliation)，不能用关闭状态本身触发本节关单或库存归还。
 
+如果下单同时占用了优惠券，参见[同库关单退回原券](#timeout-coupon-return)。
+
 已有 Java 下单服务时，先用[同库生命周期实验](../../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)串起结算和关单：两者共用订单 ID、库存及预留，不用另一套夹具替代真正的订单。实际同库代码见 [StockCheckout.java](../../labs/mysql-checkout-reservation/StockCheckout.java)。此路径验证重复关单、共享 SKU 的其它订单不受影响、以及关单后旧结算不重开，不是实际调度器或支付联调。
 
 ### 最小验证
@@ -56,3 +58,13 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 **怎么用？** 给已确定的业务不一致做持久化退避，达到上限转待人工；关单前在事务内复核它仍到期且允许重试，修复后重新排入，走原来的幂等关单逻辑。同一事务锁订单和持久化失败记录；执行中的关单业务写入失败先回退，未知错误则整体回滚。若接受更简单的方式，可以先用[有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)让后续候选前进，但它不会跨轮记住坏单退避。
 
 [MySQL 退避实测](../../labs/mysql-order-timeout/README.md#close-backoff) · [代码](../../labs/mysql-order-timeout/retry_scan.py)。`sh labs/mysql-order-timeout/verify.sh --backoff` 验证页大小 1 正常单仍能处理、第三次失败进入人工、修复只还一次库存。使用受控时间和合成预留，未接消息、平台调度或实际告警。
+
+<a id="timeout-coupon-return"></a>
+
+## 关单退券：旧关单重试不能退下一单的券
+
+**解决什么问题？** A 未付超时退券，B 随即又用同一张券。A 的延时消息再来一次，不能把 B 的券退掉；也不能让过期券重新有效。
+
+**建议怎么用？** 订单、会员券和预留库存同在 MySQL 时，在一笔短事务里按订单锁复核可关，退「会员券实例 + 原订单 + 占用代次」，归还实际预留并关单。关单已经完成时返回原结果；首轮不匹配就回滚并对账。没有 MQ 可用扫描，已有 MQ 可作到期唤醒，均复用同一入口；已有券服务跨库时需另做可重试补偿，不能直接照搬同库事务。
+
+[运行命令与实测结果](../../labs/mysql-timeout-coupon-return/README.md) · [事务源码](../../labs/mysql-timeout-coupon-return/lifecycle.py)。2026-12-11 MySQL 8.0.46 实测 B 等 A 的券行锁，A 重投仍由 B 占券；回滚、已付/未知状态、原到期时间和同模板别的券均检查过。未联调外部支付、Broker、跨库或已付退款。只问券能否用、如何计算价格，走[限品优惠券门槛](coupon-scoped-threshold.md)。

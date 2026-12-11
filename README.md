@@ -34,6 +34,8 @@ $middleware-solutions 订单超过 30 分钟未付款，怎样自动关闭并防
 
 Skill 的回答应继续说明付款与关单竞争、重复触发和库存释放，链接可运行示例与核对方法，并指出迟到扣款、跨库库存等未覆盖边界。场景页还保留 JDK 进程内定时检查的独立实验及其重启丢任务等限制，不能将它单独当作可靠关单方案。
 
+使用优惠券的订单还要处理「关单退券后，下一单已用了同一张券」：[同库退券示例](docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return)验证退原占用、旧关单不抢新单的券、退券不续期。
+
 这里展示选型与回答方式。两种 Broker 的证据分别适用；本地组合验证不等于生产部署或真实支付验证。最新状态见[场景页](docs/scenarios/order-unpaid-timeout.md)与[维护记录](docs/maintenance-log.md)。
 
 ## 从哪里开始

@@ -6,6 +6,12 @@
     "evidence": ["labs/mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/README.md"]
   },
   {
+    "question": "未付款关单退券后，新单用了同一张券，如何防止旧关单误退新单券？原期限还算吗？",
+    "index_cues": ["未付款关单退券", "旧关单误退新单券", "退券不续期"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/mysql-timeout-coupon-return/README.md", "labs/mysql-timeout-coupon-return/lifecycle.py"]
+  },
+  {
     "question": "扫描没处理完，下轮遇到一个坏单，怎样不把排在后面的也卡住？",
     "index_cues": ["坏订单卡队列","固定截止时间分页"],
     "scenarios": ["order-unpaid-timeout"],
