@@ -4045,3 +4045,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 在托管 Debian 13 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 上，独立下载两次执行 `sh labs/mysql-wallet-reversal-audit/verify.sh` 均过，最终版本使用只读事务查询真实 MySQL 8.0.46/InnoDB 回环 TLS。11 笔合成目标逐行校验：实扣 8000 后返 10000 多 2000，返两次各 8000 多 8000；分两笔各 4000 虽总额相等仍标多笔。失败/未入账/无关流水不算；区分少返、无已入账返还、原扣账待核对和观察范围未齐。补原始流水及迟到返还后两条转为匹配。同编号不同钱包不串账。未接真实余额、覆盖数据源或支付；未验证自动写入、并发、合法分批、修复或性能。
 
 按“魔鱼石撤销 / 按现价多返 / 返了两次”人工确认场景、对账 SQL 和运行证据，另核“退款 HTTP 回包丢失”仍归现金原号；27 场景 / 77 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。两次临时数据库与下载由脚本清理，运行目录与参考源码已移除；JAR 仍为零，无 Docker、镜像或共享依赖缓存操作。
+
+## 2026-12-11 09:00（北京时间）· 一份发货 Excel 也可能导入隐藏页
+
+同步 main、首页、Skill、场景索引、待办及 XLSX 表头/单文件导入例程；旧例没有覆盖页范围和文件留存。核对 [JEECG 导入文档](https://help.jeecg.com/autopoi/annotation/import/)、[AutoPOI 构件](https://central.sonatype.com/artifact/org.jeecgframework/autopoi)及 2.0.7 发布源码，沿用[发货 Excel 场景](scenarios/shipment-file-import.md)而不新增近义条目。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9498263b1d6eecca23cac32796b61958234a1e12)。
+
+托管 Debian Linux x86_64 / OpenJDK 21.0.13.1 / AutoPOI 2.0.7 / POI 5.5.1 / Connector/J 8.4.0 ＋真实 MySQL 8.0.46/InnoDB 回环 TLS。预取联调及独立下载的 `sh labs/autopoi-shipment-sheet/verify.sh` 通过：隐藏「历史」排首位，默认读取 000099-1 和 000042-1；指定「待发货」只读 000042-1，真实主键冲突回滚后另连库读到 0 行，但读取落盘归档仍见两页及隐藏历史；原调用目标页缺失也归档。先校验目标可见且关自动保存，缺页、隐藏、深度隐藏均拒；失败 0 行/0 归档，成功只登记 000042-1/0 归档。未连接聚米、真实模板、外部发货、HTTP 中间件或备份；没验证 Servlet 临时件、图片、并发和大文件。Maven 插件解析时 Java DNS 失败，正式验证使用锁定版本和散列的发行 JAR，没有将 Maven 下载等同业务失败或通过。
+
+人工按“隐藏页误导入 / 回滚后文件仍保存”命中场景及独立 AutoPOI 证据，保留既有 multipart 数量入口；27 场景 / 78 问法、Skill 格式、Shell、Git 通过，未调用客户端。临时 MySQL、JAR、Class、源码、Maven 临时目录、合成归档已清；仓库 JAR 基线一致，无 Docker 或共享缓存操作。
