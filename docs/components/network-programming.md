@@ -148,6 +148,8 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 对外传 Java 64 位标识符宜使用十进制字符串，不要经 JavaScript Number。运行 [Java 到 Node.js 的订单号示例](../../labs/node-json-java-order-id/README.md)，对照原始 JSON、映射冲突和迁移适配。
 
+[MySQL＋Jackson＋Node 箱子点击联调](../../labs/mysql-jackson-box-drilldown/README.md)验证两个相邻 ID 的请求分别命中真实数据库两行。
+
 ## Node.js events.once
 
 同一生产回调可能紧接着发出两类确认；先安装两个监听，再启动作业。[等齐发货确认](../../labs/node-shipment-event-once/README.md)对照错过事件、结果校验和取消清理。

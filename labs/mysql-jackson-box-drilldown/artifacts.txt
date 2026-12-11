@@ -1,0 +1,4 @@
+e5b60c3088e0887b290ff9226394354589a1dad583743944b7f5538661056b4c com/fasterxml/jackson/core/jackson-annotations/2.23/jackson-annotations-2.23
+1496eda4c353276416bd4f672fb3f98be95fb4c86707e8ffcebe04425d63aa63 tools/jackson/core/jackson-core/3.3.0/jackson-core-3.3.0
+856b7348bd08efe5791cf617cc3bed21f5f4a02569507c61e946666d13c33ba4 tools/jackson/core/jackson-databind/3.3.0/jackson-databind-3.3.0
+d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0

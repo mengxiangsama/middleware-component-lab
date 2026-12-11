@@ -947,5 +947,20 @@
       "labs/mysql-commission-export-fence/README.md",
       "labs/mysql-commission-export-fence/export.py"
     ]
+  },
+  {
+    "question": "Quick BI 或 Java 报表同名的两行箱子详情，点第二行却查到第一行，怎么确认不是长箱子编号在 JSON 被舍入？",
+    "index_cues": [
+      "箱子详情点错行",
+      "长箱子编号JSON舍入",
+      "文本维度与原值筛选"
+    ],
+    "scenarios": [
+      "box-visit-sales-scope"
+    ],
+    "evidence": [
+      "labs/mysql-jackson-box-drilldown/README.md",
+      "labs/mysql-jackson-box-drilldown/Verify.java"
+    ]
   }
 ]
