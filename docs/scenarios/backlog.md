@@ -18,7 +18,7 @@
 | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 真实 API 授权、断线结果未知、覆盖凭证来源、历史关联缺失与部分撤销 | 已验 MySQL 只读分类及一次全额返还、并发和余额回滚；未验跨库与生产迁移。 |
 | [钱包和背包价值筛选](wallet-bag-segment.md) | 跨库转换对账、共同进度发布和实际报表 | 已验同库单查询和拆读，另验分开提交中间态；未验异步发布与生产。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点与显式补扫；真实云版与生产链路未覆盖。 |
-| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 流丢失或重启后的补扫、外部幂等、跨服务异常 | 已联调 Redis/Pg 的接管与 ACK；MySQL 单库已验租期、等锁跨到期、重领和本地回执，未验证对应 Redis 组合；承运商外部操作见下行。 |
+| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 重启/整流丢失、长期补扫退避、外部幂等、跨服务异常 | 已联调 Redis/Pg 接管与 ACK；MySQL 独立验租期与回写；Redis＋MySQL 另验裁剪后到期任务补扫、遗漏提醒和本地去重，未做真实承运商联调。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 商户权限与查询可见性、真实交运及平台回写、跨进程接管 | 本机 HTTP＋SQLite 与合成承运方已跑；另验两份在途回执冲突拒绝和同集合重放。真实顺丰、持久化冲突核查、平台写回和跨进程恢复未验证。 |
 | [发货文件导入](shipment-file-import.md) | 多文件提交语义、大表分批、授权、导入恢复、实际供应商模板及外部文件留存策略 | 已验 POI 文本、重复表头、HTTP 单工作簿和 MySQL 回滚；AutoPOI 另验隐藏页、读取与归档分离。未验证真实供应商、Servlet 临时件、图片或业务留档。 |
 | [发货落库后发布事件](shipment-outbox-event.md) | 高并发积压、外部副作用、CDC 初始全量、源切换、日志重置和清理竞态 | MySQL + JetStream 已验重发；真实 MySQL 行日志及 SQLite 下游已验断点、回滚、同源轮转和旧文件丢失拒绝；另验真实 MySQL → Canal Server → RocketMQ → SQLite 的提交多行和回滚过滤，消费重投另测；同一源同文件另验已保存位点补读，以及文件落后时源端重发、消费去重；已对照保留位点与空目录（无预设起点）重启；未验位点文件损坏、Canal 内部发布确认丢失、GTID 或 ONS。 |

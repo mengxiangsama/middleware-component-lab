@@ -900,5 +900,20 @@
       "labs/mysql-repeatable-reward-progress/README.md",
       "labs/mysql-repeatable-reward-progress/progress.py"
     ]
+  },
+  {
+    "question": "Redis 发货提醒被裁剪了，XAUTOCLAIM 清完 pending 后仍没发货，怎样从 MySQL 补扫且不重复做已完成任务？",
+    "index_cues": [
+      "发货提醒被裁剪",
+      "pending归零但未做",
+      "Redis无正文MySQL补扫"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/redis-mysql-shipment-trim-recovery/README.md",
+      "labs/redis-mysql-shipment-trim-recovery/verify_trim.py"
+    ]
   }
 ]

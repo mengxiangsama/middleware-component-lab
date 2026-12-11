@@ -268,6 +268,8 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 运行 [MySQL + JDBC 发货任务领取实验](../../labs/mysql-skip-locked/README.md)，核对 A 持锁、B 领取另一行，以及 A 回滚后 C 接手。提交后 Worker 超时，另见 [MySQL 租约与锁后重验](../../labs/mysql-shipment-lease-claim/README.md)及[方案比较](../scenarios/shipment-task-lease-recovery.md)。需要复制数据时另见 [MySQL Replication](data-pipelines.md#mysql-replication)。
 
+有 Redis 唤醒时，按 MySQL 到期任务补扫，不按待确认数补写业务结果；见 [裁剪丢正文的联调](../../labs/redis-mysql-shipment-trim-recovery/README.md)。
+
 门店按日期查发货流水时，对照访问节点的实际行数，判断复合索引是否缩小了扫描范围。运行 [MySQL 发货流水索引实验](../../labs/mysql-shipment-index/README.md)，用同一条查询核对两份执行计划和返回记录。[MySQL EXPLAIN ANALYZE](https://dev.mysql.com/doc/refman/8.4/en/explain.html#explain-analyze)
 
 承运商补写已有运单的运费时，用唯一键定位原记录，并明确写出要更新的列。运行 [MySQL 运单回调补写](../../labs/mysql-callback-upsert/README.md)，比较两种冲突处理下的主键、人工备注和触发器记录，并检查 `ON DELETE CASCADE` 下的原签收单。[唯一键冲突更新](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)

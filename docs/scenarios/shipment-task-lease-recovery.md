@@ -44,3 +44,11 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 **2026-12-08 自有云分别复跑：**PostgreSQL 17.8 / psycopg 3.3.2：锁住 000021 时先领 000022；到期前不能重领，到期后代数 1→2；旧代和重复回执 0 行。Redis 7.4.12：旧普通 ACK 清掉待确认项而原消息仍在；带 owner 和次数校验后旧回执为 0，新接手 Worker 的正确 ACK 为 1、重复为 0。同日 [组合实验](../../labs/redis-postgres-shipment-lease/README.md)另验先接管再获租约、回滚后无法确认、提交后不 ACK 的重投恢复。未验证真实发货、故障转移、跨库事务或外部恰好一次。剩余缺口见 [待办](backlog.md)，发布证据见 [维护记录](../maintenance-log.md)。
 
 [PostgreSQL SELECT 行锁](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) · [Redis XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/) · [Redis XACK](https://redis.io/docs/latest/commands/xack/)
+
+## Stream 消息被裁掉后，为什么 pending 为 0 仍有未发货任务？
+
+[Redis 7.4.12＋MySQL 8.0.46 联调](../../labs/redis-mysql-shipment-trim-recovery/README.md)：两条待确认正文被裁剪，`XAUTOCLAIM` 清走两个悬空 ID，却没有接管到任何正文。以 MySQL 任务状态为准，补发到期 READY 的原任务号，包括从未成功写入 Redis 的任务；跳过已完成、执行中和未到期。重复补发只重复提醒，不重复库内结果。
+
+`sh labs/redis-mysql-shipment-trim-recovery/verify.sh` 实测 101 和 103 补做、已完成的 102 不重做、104/105 不提前做。这里的“做”是同库合成业务结果，不是承运商真实发货；已进入 RUNNING 的过期任务仍按上面的租约方案处理。
+
+[补扫、幂等和确认代码](../../labs/redis-mysql-shipment-trim-recovery/verify_trim.py)。

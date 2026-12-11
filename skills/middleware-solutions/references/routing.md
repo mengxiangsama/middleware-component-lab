@@ -11,6 +11,7 @@
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |
+| 已投递的发货提醒被 Redis 裁剪，pending 归零却未发货 | [任务表补扫](../../../docs/scenarios/shipment-task-lease-recovery.md) | 清理悬空 ID 不是业务确认；补扫到期 READY 用原任务号，执行中的任务走租约，外部结果不明走原引用查单。 |
 | 能否拉取某个商家平台的待发货订单、回写运单或订阅回调 | 先找该平台、对应 API 动作和授权范围的直接证据 | 若只有承运商合成例程、Outbox 等通用模式，明确平台集成无证据；不要列猜测的接口、权限或已测回调。 |
 | 已付款后分多笔退款、超时后能否再退 | [部分退款额度](../../../docs/scenarios/partial-refund-budget.md) | 付款级预算和单行尾差不同；未知保留额度，单纯支付回调幂等不能挡住不同退款申请。 |
 | EasySDK 退款接口显示累计总额，如何确认第二笔部分退款 | [支付宝退款查单](../../../docs/scenarios/partial-refund-budget.md) | 同步累计额不是单笔金额，按原退款号验签查单。真实 SDK 只连本地桩，不当作真实渠道已接通；与 MySQL 额度分别实测。 |
