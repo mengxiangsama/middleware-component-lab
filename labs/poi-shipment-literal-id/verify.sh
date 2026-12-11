@@ -3,8 +3,8 @@ set -eu
 mode=${1:-}
 test "$#" -le 1
 case "$mode" in
-    ""|--mysql|--upload) ;;
-    *) echo "usage: sh verify.sh [--mysql|--upload]" >&2; exit 2 ;;
+    ""|--mysql|--upload|--receipt) ;;
+    *) echo "usage: sh verify.sh [--mysql|--upload|--receipt]" >&2; exit 2 ;;
 esac
 lab=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 dir=$(mktemp -d "${TMPDIR:-/tmp}/poi-shipment-literal-id.XXXXXX")

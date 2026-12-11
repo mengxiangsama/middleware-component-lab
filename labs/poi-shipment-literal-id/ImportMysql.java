@@ -100,8 +100,27 @@ class ImportMysql {
         if (!REFERENCE.matcher(supplier).matches()) throw new IllegalArgumentException("invalid supplier scope");
         var rows = read(file, template); // reject the whole file before any business write
         check(conn.getAutoCommit(),"expected a fresh connection");
-        int inserted=0, replayed=0;
         conn.setAutoCommit(false);
+        try {
+            var result = writeRows(conn, supplier, rows);
+            conn.commit();
+            return result;
+        } catch (Exception failure) {
+            rollback(conn, failure);
+            throw failure;
+        }
+        // Caller closes this dedicated connection after either result.
+    }
+
+    static void rollback(Connection conn, Exception failure) {
+        try { conn.rollback(); }
+        catch (SQLException rollbackError) { failure.addSuppressed(rollbackError); }
+    }
+
+    // Called only within the caller's transaction. It never commits or resets autocommit.
+    static Result writeRows(Connection conn, String supplier, List<Shipment> rows) throws SQLException {
+        check(!conn.getAutoCommit(), "expected a transaction");
+        int inserted=0, replayed=0;
         try (var put=conn.prepareStatement("""
                     INSERT INTO shipment_import (supplier,order_ref,line_ref,tracking_ref) VALUES (?,?,?,?)
                     """);
@@ -126,14 +145,8 @@ class ImportMysql {
                     replayed++;
                 }
             }
-            conn.commit();
             return new Result(inserted,replayed);
-        } catch (Exception failure) {
-            try { conn.rollback(); }
-            catch (SQLException rollbackError) { failure.addSuppressed(rollbackError); }
-            throw failure;
         }
-        // Caller closes this dedicated connection after either result; never reset it to implicit commit.
     }
 
     static Connection connect(String db) throws SQLException {

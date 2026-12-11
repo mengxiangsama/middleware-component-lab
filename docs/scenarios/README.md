@@ -33,7 +33,7 @@
 | shipment-outbox-event | [发货落库后发布事件](shipment-outbox-event.md) | 发货落库；待发事件件数；触发器与事件内容；发货Outbox；出库后发消息；MySQL发货事件；发了没标记；Outbox重投；同事件件数冲突；binlog事务边界；发货CDC断点；Canal多行变更；RocketMQ发货重投；Canal回滚行不发送；Canal重启续读；meta.dat 位点；Canal位点未刷新重发；Canal按库表分Topic；Canal动态Topic；发货库存消息分流；Canal默认Topic；binlog 轮转偏移变小；旧日志清理拒绝跳读；Canal 空目录；重启后只收到新消息 |
 | shipment-header-pagination | [发货单分页与运单明细](shipment-header-pagination.md) | 发货单分页；一单多运单；连表翻页少单；发货单运费重复；按运单筛单保留明细；奖品价值范围；发货历史单价；缺价不是零；总数和列表不一致；发货批查快照；READ COMMITTED 拆查 |
 | shipment-export-filter | [发货导出筛选](shipment-export-filter.md) | 发货导出为空；非主播筛选；排除名单NULL；未知渠道；绑定异常与零行区分 |
-| shipment-file-import | [发货 Excel 保留文本编号并导入](shipment-file-import.md) | 批量发货Excel；19位订单号带后缀；运单前导零；导入误把行号转Long；重复订单编号表头；同单两条发货行；发货导入冲突回滚；上传两份只导第一份；同名 multipart 文件；隐藏页误导入；AutoPOI 指定页签；回滚后文件仍保存 |
+| shipment-file-import | [发货 Excel 保留文本编号并导入](shipment-file-import.md) | 批量发货Excel；19位订单号带后缀；运单前导零；导入误把行号转Long；重复订单编号表头；同单两条发货行；发货导入冲突回滚；上传两份只导第一份；同名 multipart 文件；隐藏页误导入；AutoPOI 指定页签；回滚后文件仍保存；上传断线原回执；同一请求号换表；导入成功没回包 |
 
 [组件目录](../components/README.md) · [仓库 Skill](../../skills/middleware-solutions/SKILL.md) · [维护记录](../maintenance-log.md)
 

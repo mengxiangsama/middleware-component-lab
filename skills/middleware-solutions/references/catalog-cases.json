@@ -48,6 +48,12 @@
     "evidence": ["labs/mysql-partial-refund-budget/README.md"]
   },
   {
+    "question": "发货 Excel 上传后断线，导入成功没回包，重传怎样查回原条数，同一请求号换表怎么处理？",
+    "index_cues": ["上传断线原回执", "同一请求号换表", "导入成功没回包"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/poi-shipment-literal-id/README.md", "labs/poi-shipment-literal-id/ImportReceipt.java"]
+  },
+  {
     "question": "快递下单后 HTTP 超时，能不能换个订单号重试？",
     "index_cues": ["快递下单超时", "换单号重试"],
     "scenarios": ["carrier-create-unknown"],

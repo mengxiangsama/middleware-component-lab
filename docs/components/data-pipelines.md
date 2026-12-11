@@ -322,6 +322,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Apache POI
 
+[POI 发货文件原回执](../../labs/poi-shipment-literal-id/README.md#lost-upload-receipt)：小表导入用 MySQL 同事务记下首次条数，HTTP 回包丢失时按原请求号重试。
+
 [AutoPOI 发货页签与归档](../../labs/autopoi-shipment-sheet/README.md)：按可见业务页导入，分别核对解析行、MySQL 事务与归档文件；[发货 Excel 场景](../scenarios/shipment-file-import.md)。
 
 导入稀疏工作表时按真实单元格地址而不是回调顺序归位。运行 [Apache POI SAX 读稀疏列](../../labs/poi-sax-shipment-sparse/README.md)，核对 B3 缺失与 C4 数量为 0 的不同错误。

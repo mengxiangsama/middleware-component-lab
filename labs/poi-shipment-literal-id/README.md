@@ -95,3 +95,32 @@ sh labs/poi-shipment-literal-id/verify.sh --upload
 | 重传同一份合法 XLSX | 200；新增 0、重放 2，MySQL 仍只保留两行 |
 
 **版本与限制：** 2026-12-10 托管 Debian 13 x86_64 / JDK 21 / Spring Framework 6.1.21 / Tomcat 10.1.62 / POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB TLS。使用嵌入式 Servlet，不是实际 Spring Boot 控制器、前端、平台或供应商集成；未验证多文件写入、限额耗尽、并发压测或鉴权。参考 [Spring multipart 解析器](https://docs.spring.io/spring-framework/docs/6.1.21/javadoc-api/org/springframework/web/multipart/support/StandardServletMultipartResolver.html)、[Spring 6.1.21 文件接口实现](https://github.com/spring-projects/spring-framework/blob/v6.1.21/spring-web/src/main/java/org/springframework/web/multipart/support/AbstractMultipartHttpServletRequest.java#L80-L99)、[HTTP 联调源码](UploadHttp.java)。
+
+<a id="lost-upload-receipt"></a>
+
+## 上传断线后，查回这一次导入的原结果
+
+**解决什么问题？** 发货表已落库，页面却没收到回复。仅靠行唯一键，重传会把「本次新登记 2 条」变成「新登记 0 条、已有 2 条」，人不知道第一次是否成功；如果重传的文件已经被改过，不能把它误当成原操作。
+
+**怎么使用？** 为用户的一次上传分配稳定的请求号，页面超时后保留原请求号和原文件；服务端用「已认证供应商 + 请求号」锁定导入回执。把原始结果与对应业务行一次提交。新的上传操作有新的请求号，但发货行唯一键仍然限制重复落库。
+
+1. **解析**：文件通过既有 [POI 文本校验](ImportMysql.java)后，拒绝文件内重复的「订单号 + 发货行号」。按这两个字段排序，对所有有业务含义的字段（订单号、发货行号、运单号）及格式版本生成摘要。示例字段限 ASCII，不允许作为分隔符的 NUL；真实模板若增加仓库、数量或其他写入字段，也必须纳入摘要。同一组行换顺序仍认作重试；`000042` 和 `42` 仍是不同运单。若业务要求原始文件字节完全相同，则改用原始文件摘要，重新保存 XLSX 也会被拒绝。
+2. **登记**：在同一个短 InnoDB 事务内占用 `(supplier,request_key)`，写发货行、记录首次返回的新登记与已有条数，再提交。已有回执就比较摘要，同内容返首次结果；同号却是不同内容返回 409，不写业务行。行冲突（同一发货行的运单变了）整批连回执一起回滚，更改现有运单需另走流程。
+3. **断线或重试**：提交后才回 HTTP 成功；没有回包时，不推断数据库没提交。用原请求号与原内容重试可拿回原回执，也不会盖掉其他运单。保留回执至少覆盖客户允许重试的时间窗口；若回执已删，只能保住行去重，不能重建当时的首次结果。遇到暂时性库错误按原请求号重试整个事务，不自动换号或覆盖冲突。大型文件可另做分批任务和持久进度；没有验证该组合。
+
+```sh
+sh labs/poi-shipment-literal-id/verify.sh --receipt
+```
+
+[事务、HTTP 断线注入与状态断言](ImportReceipt.java) · [原导入器](ImportMysql.java) · [Spring multipart 入口对照（独立例程）](#multipart-single-workbook)。
+
+| 场景 | 实测结果 |
+| --- | --- |
+| 回环 HTTP 已提交后还没回响应便断开 | 客户端收到 I/O 错误；数据库有 1 个回执、2 条发货。保持原号，交换 XLSX 的两行重新上传，同样返回「新登记 2、已有 0」。 |
+| 原号换内容、文件里的重复行 | 原号换内容 409；一份表重复同一发货行 422，库无新行。 |
+| 新号中先合法插入一行，随后旧运单冲突 | 409；前面的新行和这次回执一并回滚。修正后可登记新行 1、已有 1。 |
+| 同表以新号上传、另一供应商用相同号 | 新号回执为 0/2，不复制发货行；独立供应商用相同请求号另得 2/0。 |
+
+2026-12-11 23:00 北京时间，在 OpenAI 托管 Debian 13 x86_64、JDK 21、POI 6.0.0、Connector/J 8.4.0、真实 MySQL 8.0.46 上实测。以 JDK 回环 HTTP 故意在提交后断开，传真实 XLSX 请求体，不是 Spring multipart 或代理超时联调。样例固定合成供应商，未验证实际身份鉴权、并发请求、断库 COMMIT 回包、归档、外部发货或大文件。运行器在独立临时目录安装依赖，不写共享 Maven 缓存。
+
+参考 [Apache POI XSSF 说明](https://poi.apache.org/components/spreadsheet/quick-guide.html)、[MySQL InnoDB 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[JDK 21 HttpExchange](https://docs.oracle.com/en/java/javase/21/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpExchange.html)。
