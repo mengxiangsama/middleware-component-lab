@@ -1,0 +1,30 @@
+CREATE TABLE card_sale (
+  sale_id BIGINT PRIMARY KEY,
+  card_id BIGINT NOT NULL,
+  grade_key VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  headline VARCHAR(32) NOT NULL,
+  market_key VARCHAR(16) NOT NULL,
+  currency CHAR(3) NOT NULL,
+  sale_utc DATETIME(3) NOT NULL,
+  price DECIMAL(14,4) NULL,
+  status ENUM('COMPLETE','CANCELLED') NOT NULL DEFAULT 'COMPLETE',
+  KEY ix_report (market_key, currency, sale_utc)
+) ENGINE=InnoDB;
+INSERT INTO card_sale VALUES
+(10,1,'PSA:9','prior-9','CN','CNY','2026-12-01 00:00:00',450,'COMPLETE'),
+(11,1,'PSA:10','prior-10','CN','CNY','2026-12-01 01:00:00',900,'COMPLETE'),
+(12,1,'PSA:10','current-10','CN','CNY','2026-12-02 00:00:00',1000,'COMPLETE'),
+(13,1,'PSA:9','same-time-older','CN','CNY','2026-12-02 01:00:00',501,'COMPLETE'),
+(14,1,'PSA:9','current-9','CN','CNY','2026-12-02 01:00:00',500,'COMPLETE'),
+(15,1,'PSA:9','end-not-included','CN','CNY','2026-12-03 00:00:00',1,'COMPLETE'),
+(16,1,NULL,'unknown-grade','CN','CNY','2026-12-02 02:00:00',20,'COMPLETE'),
+(17,1,'PSA:9','other-currency','CN','HKD','2026-12-02 02:00:00',250,'COMPLETE'),
+(18,1,'PSA:9','other-market','HK','CNY','2026-12-02 02:00:00',300,'COMPLETE'),
+(19,1,'PSA:9','cancelled','CN','CNY','2026-12-02 02:00:00',2,'CANCELLED'),
+(20,2,'PSA:9','crossing-predecessor','CN','CNY','2026-12-01 23:59:59.999',499.99,'COMPLETE'),
+(21,2,'PSA:9','crossing-current','CN','CNY','2026-12-02 00:00:00',500,'COMPLETE'),
+(22,3,'BGS:9','new-grade','CN','CNY','2026-12-02 00:00:00',499.99,'COMPLETE'),
+(23,3,'PSA:9','noncomparable-grader','CN','CNY','2026-12-01 00:00:00',400,'COMPLETE'),
+(24,3,'BGS:9','missing-price','CN','CNY','2026-12-02 02:00:00',NULL,'COMPLETE'),
+(25,3,'BGS:9','zero-not-valid','CN','CNY','2026-12-02 03:00:00',0,'COMPLETE'),
+(26,4,'PSA:9','old-only','CN','CNY','2026-12-01 00:00:00',800,'COMPLETE');

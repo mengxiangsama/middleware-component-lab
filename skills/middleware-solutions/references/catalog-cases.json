@@ -832,5 +832,11 @@
     "index_cues": ["隐藏页误导入", "AutoPOI 指定页签", "回滚后文件仍保存"],
     "scenarios": ["shipment-file-import"],
     "evidence": ["labs/autopoi-shipment-sheet/README.md"]
+  },
+  {
+    "question": "同一张球星卡 PSA 9 和 PSA 10 都涨，排行榜却跌了；按最新价格的 500 元档筛选时能保住跨档前价吗？",
+    "index_cues": ["卡片不同评级混算", "同评级涨跌", "最新价分档", "跨价格档前价"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/mysql-card-grade-return/README.md"]
   }
 ]
