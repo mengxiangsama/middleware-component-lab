@@ -4069,3 +4069,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB 回环 TLS。预取与独立下载运行 `sh labs/mysql-wallet-reversal-write/verify.sh` 通过，并回归只读例程。最终第二连接的旧 RR 快照看不到返还，锁等待表证实它等同一原扣账行；首笔提交后它返回首个请求的 8000 返还，余额 1000→9000，不按修改后的 12000 标价。插入后人工故障与实际余额越界 1690 都整笔回滚；授权重试只返一次，错误钱包和未审批不入账。未测真实 API、异步链路、提交回包丢失、部分撤销、跨库或规模。
 
 人工核对“积分撤销只返一次 / 返还流水和余额回滚”命中写入证据，历史缺账仍走只读、现金未知仍走原退款号；28 场景 / 80 问法、Skill 格式、Shell、Git 检查通过，未调用实际客户端。临时实例、下载、参考源码已清，JAR 基线不变，无 Docker 或共享缓存操作。
+
+## 2026-12-11 12:00（北京时间）· 回调迟到时佣金归属按实付时间
+
+同步 main、首页、Skill、现有邀请排行和[佣金结算场景](scenarios/commission-settlement-replay.md)。旧例已验证已计提金额的结转与取整，但不确定实付时的绑定和费率。对照 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[时间精度](https://dev.mysql.com/doc/refman/8.0/en/fractional-seconds.html)和 [8.0.46 比较实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_cmpfunc.cc)，补按付款稳定身份冻结归属决定。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec38a8a3903148f73bd3224a0b9ba97f511f8cf0)。
+
+真实 MySQL 8.0.46/InnoDB 回环 TLS，托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2。预取重跑和独立下载 `sh labs/mysql-referral-payment-time/verify.sh` 均过，原佣金结转例程回归通过。合成 ¥199.99 在切换前 1ms 实付即使回调迟到仍归 A，计 ¥1.99；恰在切换点归 B，计 ¥3.99。锁等待表证实两连接争同一付款行，已提交决定只回放；同号变实付时刻拒绝、不同商户同号不碰撞。缺时间/覆盖不齐/重叠均待核对，完整范围无关系不计提。仅验证归属决策，未接真实支付、绑定版本发布、余额、月报、退款、提现或生产。
+
+人工核对“推广关系切换后回调晚到 / 实付时点 / 原付款号”到该例程，区分已计提后的结转与月榜；28 场景 / 81 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时实例、下载和参考源码已清，JAR 基线一致，无 Docker 或共享缓存操作。
