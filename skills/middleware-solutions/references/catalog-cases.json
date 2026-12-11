@@ -838,5 +838,11 @@
     "index_cues": ["卡片不同评级混算", "同评级涨跌", "最新价分档", "跨价格档前价"],
     "scenarios": ["card-grade-return"],
     "evidence": ["labs/mysql-card-grade-return/README.md"]
+  },
+  {
+    "question": "兑换取消返积分，两个不同请求同时来，怎样只按原来实扣退一次？流水写好但余额更新失败怎么办？",
+    "index_cues": ["积分撤销只返一次", "积分返还与余额回滚"],
+    "scenarios": ["wallet-redemption-reversal"],
+    "evidence": ["labs/mysql-wallet-reversal-write/README.md"]
   }
 ]

@@ -226,7 +226,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [一笔付款多次部分退款](../scenarios/partial-refund-budget.md)：按付款锁定已退和预占额度，[MySQL 实测](../../labs/mysql-partial-refund-budget/README.md)覆盖两个申请超一分、结果未知与拒绝后释放。
 
-[积分兑换撤销返还对账](../scenarios/wallet-redemption-reversal.md)：按原扣账识别错额和多笔，[MySQL 只读例程](../../labs/mysql-wallet-reversal-audit/README.md)。
+[积分兑换撤销返还对账](../scenarios/wallet-redemption-reversal.md)：按原扣账识别错额和多笔，[MySQL 只读例程](../../labs/mysql-wallet-reversal-audit/README.md)及[同库全额返还一次](../../labs/mysql-wallet-reversal-write/README.md)。
 
 [邀请贡献榜翻页](../scenarios/invite-contribution-ranking.md)：按版本固定排名和已付筛选，避免翻页中有人上涨而漏掉。[MySQL 样例](../../labs/mysql-invite-ranking/README.md)。
 

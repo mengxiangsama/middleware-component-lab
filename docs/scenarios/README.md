@@ -24,7 +24,7 @@
 | commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时；未发放摘要不计总数；佣金发放分页；结算同日游标 |
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在；释库后迟到付款；同笔支付换通知 ID；同单第二笔收款；按渠道交易号去重 |
 | partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试；商品行分次退；优惠分摊后部分退款；退款一分钱尾差；退款未决重启恢复；H2文件库退款；重启不重算退款；退款任务中断；过期接管查原号；旧退款回执拒写；退款HTTP回包丢失；查单404不释放 |
-| wallet-redemption-reversal | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 积分兑换取消；按原扣账对账；魔鱼石撤销；按现价多返；积分返了两次；扣账流水缺失 |
+| wallet-redemption-reversal | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 积分兑换取消；按原扣账对账；魔鱼石撤销；按现价多返；积分返了两次；扣账流水缺失；积分撤销只返一次；积分返还与余额回滚 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还；坏单退避；关单待人工；修复后重入 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失；同引用不同运单；运单回执冲突；分类运单集合重放 |
 | shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；等锁跨过到期；旧 Worker 拒绝回写 |
