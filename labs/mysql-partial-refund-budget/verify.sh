@@ -6,7 +6,8 @@ case "${1:-}" in
     --line-allocation) runner=line_allocation.py ;;
     --dispatch-recovery) runner=dispatch_recovery.py ;;
     --dispatch-http) runner=dispatch_http.py ;;
-    *) echo "usage: verify.sh [--line-allocation|--dispatch-recovery|--dispatch-http]" >&2; exit 2 ;;
+    --dispatch-retry) runner=dispatch_retry.py ;;
+    *) echo "usage: verify.sh [--line-allocation|--dispatch-recovery|--dispatch-http|--dispatch-retry]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

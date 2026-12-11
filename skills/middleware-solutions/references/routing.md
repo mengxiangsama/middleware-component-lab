@@ -11,6 +11,7 @@
 | Spring Session 读 Redis 失败，怎么不误退出或清登录 Cookie | [会话存储故障边界](../../../docs/scenarios/login-session-availability.md) | 看 Servlet 过滤器的顺序和是否已提交响应；实测 Tomcat，不宣称是 Boot/Security 的默认行为。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
+| 多次查不到退款，能释放原占额继续处理别的退款吗 | [查单退避与转人工](../../../docs/scenarios/partial-refund-budget.md#dispatch-retry) | 退出自动查询不算拒绝；继续占额，只有同号匹配终态能变账。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 发货 Excel 已提交但客户端未收到上传结果 | [原导入回执](../../../docs/scenarios/shipment-file-import.md#lost-upload-receipt) | 用原上传请求号和同内容复查本地登记，非承运商创建订单超时。 |

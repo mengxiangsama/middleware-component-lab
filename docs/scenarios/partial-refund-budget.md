@@ -41,3 +41,11 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；文件库本轮验证�
 ## 支付宝第二笔退款：累计 99.99 元，并不是这次退 99.99 元
 
 用 [EasySDK 2.2.3 回环实测](../../labs/alipay-easysdk-partial-refund/README.md)：同一原交易先退 ¥60.00，再申请 ¥39.99。同步接口的 `refund_fee` 是原交易累计额；按原退款号查询，才用 `refund_amount` 核对这一笔。方案要求 SDK 验签，再核对订单、渠道交易号、退款号、单笔分值和 `REFUND_SUCCESS`；仅 `code=10000`、差一分或签名无效都不能记成功。保留未知占额，沿用原号，别把查不到当最终失败。完整命令：`sh labs/alipay-easysdk-partial-refund/verify.sh`。SDK＋回环桩与上文 MySQL 例程分别实测，没有支付宝外部网关、到账或与 MySQL 联调。
+
+<a id="dispatch-retry"></a>
+
+## 多次查单都没有结果，怎么退避且不退超实付？
+
+短事务按原付款校验是否到下一查单时间，记录领取次数和退避。最后一次仍未知就转人工，同时保持原号和预占；崩溃没写回也在租约到期后进人工，不无限轮询。不具备长期自动退避时，可先用持久化台账加人工核对，不能把「已放弃自动查」当终态。
+
+[MySQL 退避与人工核对实测](../../labs/mysql-partial-refund-budget/README.md#dispatch-retry) · [命令与代码](../../labs/mysql-partial-refund-budget/dispatch_retry.py)：三次仍未知继续占 ¥60，¥40.00 被拒；人工同号取得完全匹配的证据才记账。仅校验合成证据与数据库流程，不代表真实支付/调度联调。支付宝累计与单笔字段如何取值仍看上节。

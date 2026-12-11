@@ -54,6 +54,12 @@
     "evidence": ["labs/mysql-payment-source-reconciliation/README.md", "labs/mysql-payment-source-reconciliation/reconcile.sql", "labs/mysql-payment-source-reconciliation/daily.sql"]
   },
   {
+    "question": "退款查单退避到查满三次转人工，能先把冻结的钱退给下一单吗？转人工仍占退款额度吗？",
+    "index_cues": ["退款查单退避", "查满三次转人工", "转人工仍占退款额度"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/dispatch_retry.py"]
+  },
+  {
     "question": "发货 Excel 上传后断线，导入成功没回包，重传怎样查回原条数，同一请求号换表怎么处理？",
     "index_cues": ["上传断线原回执", "同一请求号换表", "导入成功没回包"],
     "scenarios": ["shipment-file-import"],

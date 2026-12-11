@@ -226,7 +226,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)。同库同时占会员券时，另见[关单退原券与旧消息重投](../../labs/mysql-timeout-coupon-return/README.md)，按券实例、原订单和占用代次归还。
 
-[一笔付款多次部分退款](../scenarios/partial-refund-budget.md)：按付款锁定已退和预占额度，[MySQL 实测](../../labs/mysql-partial-refund-budget/README.md)覆盖两个申请超一分、结果未知与拒绝后释放。
+[一笔付款多次部分退款](../scenarios/partial-refund-budget.md) · [查单退避与转人工](../../labs/mysql-partial-refund-budget/README.md#dispatch-retry)：按付款锁定已退和预占额度，[MySQL 实测](../../labs/mysql-partial-refund-budget/README.md)覆盖两个申请超一分、结果未知与拒绝后释放。
 
 [积分兑换撤销返还对账](../scenarios/wallet-redemption-reversal.md)：按原扣账识别错额和多笔，[MySQL 只读例程](../../labs/mysql-wallet-reversal-audit/README.md)及[同库全额返还一次](../../labs/mysql-wallet-reversal-write/README.md)。
 

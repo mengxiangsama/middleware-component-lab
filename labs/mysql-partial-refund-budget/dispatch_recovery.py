@@ -37,12 +37,12 @@ def db_time(cur):
     return cur.fetchone()[0]
 
 
-def claim(cur, payment, key, lease_ms):
+def claim(cur, payment, key, lease_ms, *, clock=db_time):
     task = lock_task(cur, payment, key)
     if not task or task[0] == "DONE":
         return ("nothing",)
     phase, generation, expiry = task
-    now = db_time(cur)
+    now = clock(cur)
     if expiry is not None and expiry > now:
         return ("busy",)
 
@@ -56,10 +56,10 @@ def claim(cur, payment, key, lease_ms):
     return ("send_original" if phase == "FIRST_SEND" else "query_original", generation+1, ref)
 
 
-def finish(cur, payment, key, generation, evidence=None):
+def finish(cur, payment, key, generation, evidence=None, *, clock=db_time):
     task = lock_task(cur, payment, key)
     if (not task or task[0] != "CHECK" or task[1] != generation
-            or task[2] is None or task[2] <= db_time(cur)):
+            or task[2] is None or task[2] <= clock(cur)):
         return "stale"
     if evidence is None:
         # No terminal evidence: release this worker lease, NOT refund budget.
