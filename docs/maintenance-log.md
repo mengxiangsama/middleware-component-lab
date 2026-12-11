@@ -4187,3 +4187,13 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1/WAL、本机 HTTP，`python3 -B labs/python-carrier-create-unknown/verify_restart.py` 连跑 3 次通过。承运夹具应用后阻塞回复，真实 SIGKILL 旧 Worker，新进程第一次得到空继续 UNKNOWN，第二次查到原主子单；1 次创建、2 次查询、已完成后零请求。另在 SQLite 提交 UNKNOWN 到第一次网络调用之间杀 Worker：0 次创建、1 次查询、仍未知。同一个空结果不能证明发没发。传统 `verify.py` 原断连/503、8016、按分类回执冲突及乱序重放回归通过；新增子程序拒非指定回环主机。未接真实渠道；没有验证进程间查询限流、跨主机、数据库故障、真实外部回写或 MySQL/租约联动。参考 [SQLite 事务与隔离](https://sqlite.org/isolation.html)和 [WAL 官方源码](https://github.com/sqlite/sqlite/blob/master/test/wal.test)。
 
 **Skill 与清理**　30 场景、94 案例；按「快递下单进程被强停」可直达例程，Excel 上传、调度重领和回执冲突仍区分，实际客户端未安装调用；格式、Python 语法与 Git diff 均通过。测试 Worker 与回环套接字停止，复核临时 SQLite/WAL 和临时目录均清；无 JAR、无镜像、无共享依赖改动。非强推更新 main 后清理并记录 Activity。
+
+## 2026-12-12 02:00（北京时间）· 等兑换两边齐，再更新余额与背包筛选
+
+**选题及入口**　同步 main `5db36d4`，核对首页、MySQL、现有快照例程和待办。原例已经证明同一快照解决混读，却不能修复两笔独立提交的中间态。增加[同库成对发布](scenarios/wallet-bag-segment.md#paired-publication)；保留先考虑两边原子写的优先级，不把报表做扣款依据。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2b7dff9a103881070af21eaa6273d577d292a647)。
+
+**实测**　OpenAI 隔离 Debian 13 x86_64、Python 3.12.16、MySQL Community 8.0.46、InnoDB RR/TLS、PyMySQL 1.1.2。`sh labs/mysql-wallet-bag-segment/verify.sh --publish` 用本轮预下载及独立下载两次通过；原无选项快照例程回归通过。先到齐的第 2 笔不跳过第 1 笔，钱包先加时源合计 5600、报表仍 5000 且不入选。用 `performance_schema` 实际观察第二个发布者等待会员主键行；按序提交 4600+400、5000+0，重送不会双加。核对已发布后冲突留下记录但不覆盖、首次金额不符及未发布冲突阻断、起点缺失、发布失败回滚，重试后 5100 仍入选。开始的两次执行发现简单 SQL 分割被行注释里的分号误导，去掉整行注释再分割，重新验证通过。真实数据库、同实例多连接，源事件与业务币值是合成输入，不等于两库、CDC/消息、真实报表、人工修订、实时钱包或生产联调。参考 [锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+**Skill 检查**　30 场景、95 案例。格式、Shell/Python 语法与 Git diff 均通过。用「同笔两边齐才发布」可到方案、命令与证据，普通同步快照和取消撤销仍区分。未安装或调用实际客户端。
+
+**清理与推送**　两次启动失败与最终验证均已清理测试实例，下载解包、驱动与临时运行目录删除；无 JAR、新镜像或共享依赖更改。非强推、远端读回后删除独立检出，结果见 Activity。
