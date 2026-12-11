@@ -10,6 +10,7 @@
 | Redis 挂了要不要重新登录、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) | 区分存储不可用和会话不存在；不要按 Redis 名称误入 Streams 发货租约，也不把正常共享会话或 JWT 签名实验当故障联调。 |
 | Spring Session 读 Redis 失败，怎么不误退出或清登录 Cookie | [会话存储故障边界](../../../docs/scenarios/login-session-availability.md) | 看 Servlet 过滤器的顺序和是否已提交响应；实测 Tomcat，不宣称是 Boot/Security 的默认行为。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
+| 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 发货 Excel 已提交但客户端未收到上传结果 | [原导入回执](../../../docs/scenarios/shipment-file-import.md#lost-upload-receipt) | 用原上传请求号和同内容复查本地登记，非承运商创建订单超时。 |
 | 未付款关单退券，旧关单重试时下一单已占券 | [关单与退回原占用](../../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return) | 不是限品门槛或已付款后的换券退款；同库 MySQL 实测仅退原订单的占用，不续期，支付结果未知先对账。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |

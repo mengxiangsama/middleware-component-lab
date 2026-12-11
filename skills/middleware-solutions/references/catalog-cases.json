@@ -48,6 +48,12 @@
     "evidence": ["labs/mysql-partial-refund-budget/README.md"]
   },
   {
+    "question": "日报商城收银台重复计入，怎样识别跨来源同一笔收款？金额相同但不同交易也会被去掉吗？",
+    "index_cues": ["跨来源同一笔收款", "金额相同但不同交易", "商城收银台重复计入"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/mysql-payment-source-reconciliation/README.md", "labs/mysql-payment-source-reconciliation/reconcile.sql", "labs/mysql-payment-source-reconciliation/daily.sql"]
+  },
+  {
     "question": "发货 Excel 上传后断线，导入成功没回包，重传怎样查回原条数，同一请求号换表怎么处理？",
     "index_cues": ["上传断线原回执", "同一请求号换表", "导入成功没回包"],
     "scenarios": ["shipment-file-import"],
