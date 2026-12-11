@@ -60,3 +60,7 @@ sh labs/redis-session-outage/verify.sh
 - [Redis 会话存储](https://redis.io/docs/latest/develop/use-cases/session-store/) · [SET 与 TTL](https://redis.io/docs/latest/commands/set/) · [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · [Spring Session Redis](https://docs.spring.io/spring-session/reference/configuration/redis.html)
 
 [场景索引](README.md) · [Redis 与 Spring Session 组件](../components/search-cache.md#redis)
+
+## Servlet 会话过滤器遇到 Redis 中断，如何保留登录凭据？
+
+[Spring Session 4.2.0＋真实 Redis 联调](../../labs/spring-session-redis-filter-outage/README.md) · [过滤器边界](../../labs/spring-session-redis-filter-outage/SessionServer.java)。同一合成会话原有草稿 2 件，停库时未加过滤器返回 500；把边界放在真实 Spring Session 过滤器前，读草稿、改草稿、退出均返回 503，不改 Cookie、不跳登录。原数据恢复后旧 Cookie 仍读到 2 件；真正退出后旧 Cookie 才返回 401。命令 `sh labs/spring-session-redis-filter-outage/verify.sh`。这里用真实 Tomcat 和 Servlet 但没有 Spring Boot/Security，不能替代其部署验证；HTTP 已经提交也不能再改成 503。

@@ -126,7 +126,7 @@
 | [Memcached 过期参数](search-cache.md#核对活动缓存的-30-天边界) | 30 天边界、Unix 截止时间和即时回读。**联调实测** · [45 天活动缓存](../../labs/memcached-coupon-expiry/README.md)。 |
 | [Caffeine](search-cache.md#caffeine) | JVM 进程内缓存、加载和淘汰。**可运行** · [异步刷新](search-cache.md#热点商品详情异步刷新) · [按商品快照权重淘汰](../../labs/caffeine-weighted-product-cache/README.md)。**联调实测** · [搭配 Spring Cache 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价) · [Redis 广播失效](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并) · [真实 HTTP 慢刷新、失败和硬过期](../../labs/caffeine-refresh-http/README.md) · [聚合列表未命中 SKU 后批量查价](../../labs/caffeine-bulk-product-prices/README.md) · [按单条报价有效期缓存](../../labs/caffeine-quote-validity/README.md)。 |
 | [Spring Cache](search-cache.md#spring-cache) | 用注解声明读取、写入和失效策略。**联调实测** · [搭配 Caffeine 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价)。 |
-| [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md)。 |
+| [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md) · [停库时不清 Cookie](../../labs/spring-session-redis-filter-outage/README.md)。 |
 | [Go singleflight](search-cache.md#go-singleflight) | 合并同键的在途调用。**联调实测** · [搭配 Go HTTP 客户端合并热点商品回源](../../labs/go-singleflight-price/README.md)。 |
 | [pgvector](search-cache.md#pgvector) | PostgreSQL 向量字段、距离函数及索引。**联调实测** · [按门店与仓库过滤后推荐相似商品](../../labs/pgvector-product-search/README.md)。 |
 | [RoaringBitmap](search-cache.md#roaringbitmap) | Java 压缩整数集合、交并差和序列化。**本机实测** · [合并优惠券发放名单](../../labs/roaring-bitmap-coupon-audience/README.md)。 |

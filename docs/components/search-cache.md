@@ -1359,7 +1359,7 @@ Spring Cache 是 Spring Framework 的方法级缓存抽象。应用用 `@EnableC
 
 ## Spring Session
 
-相关场景：[登录会话故障与恢复](../scenarios/login-session-availability.md)。本节历史共享会话实验未验证 Redis 故障时的 HTTP 映射。
+相关场景：[登录会话故障与恢复](../scenarios/login-session-availability.md)。[Servlet 过滤器故障联调](../../labs/spring-session-redis-filter-outage/README.md)用真实 Spring Session 和 Redis 核对停库的 503 与恢复；下方历史 Boot/Security 例程仅验证正常共享。
 
 Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实例配置相同 Redis 数据库及命名空间，并使用兼容的会话序列化。浏览器通过同一服务入口转发 `SESSION` Cookie，登录身份和短时草稿可随会话在实例间读取。运行 [Spring Session + Redis](../../labs/spring-session-redis/README.md)，检查跨实例读写和退出后旧 Cookie 的响应。[Redis 会话指南](https://docs.spring.io/spring-session/reference/guides/boot-redis.html)
 

@@ -962,5 +962,20 @@
       "labs/mysql-jackson-box-drilldown/README.md",
       "labs/mysql-jackson-box-drilldown/Verify.java"
     ]
+  },
+  {
+    "question": "订单草稿已登录，Spring Session 的 Redis 停了能在过滤器返回 503、保留 Cookie 并在恢复后看到原草稿吗？",
+    "index_cues": [
+      "Spring Session 过滤器503",
+      "停库保留登录Cookie",
+      "恢复旧草稿"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/spring-session-redis-filter-outage/README.md",
+      "labs/spring-session-redis-filter-outage/SessionServer.java"
+    ]
   }
 ]
