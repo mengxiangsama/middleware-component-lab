@@ -4159,3 +4159,13 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 **检索检查**　目录检查 30 个场景、91 个演练案例，Skill 格式校验、Shell/Python 语法和 Git diff 检查通过。按「未付款关单退券、旧关单误退新单券」能找到关单场景、例程和结果；抽查商品券门槛和已付后全退仍指向各自场景。没有安装或调用实际客户端。
 
 **清理与发布**　发布前已终止并去除本轮测试实例、解包、下载和驱动临时目录；核对 JAR 基线无变化，Docker 不可用，无新镜像，无共享缓存改动。独立工作区在核对远端后清理，结果记录本任务 Activity。以非强推方式更新 main。
+
+## 2026-12-11 23:00（北京时间）· 发货 Excel 已落库但上传断线，按原号找回回执
+
+**选题及入口**　检查 main `935cba9` 的首页、组件目录、Skill 与近期提交。既有小表导入可以按发货行去重，却不会返回第一次操作的新增条数；既有承运商查单处理另一条链，不能套到上传 Excel。复用 POI 原导入例程，增加[同库原回执](scenarios/shipment-file-import.md#lost-upload-receipt)、数据管道和首页入口。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d48feea2e3ab009c44ad0c15e2579197c22c2fd)。
+
+**组件实测**　`sh labs/poi-shipment-literal-id/verify.sh --receipt` 在 OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、POI 6.0.0、Connector/J 8.4.0、MySQL Community 8.0.46 与 JDK 回环 HTTP 联调。提交后主动关闭连接，客户端收到 I/O 错误，库有 2 行、1 回执；同号换行序仍返回原始 2/0；同号改运单及附加行返回 409；新号内先插新行后遇冲突，整批和回执都回滚；重复行 422；修正冲突文件为 1/1；新号同内容 0/2；不同供应商可用同号并得到独立结果。全新下载执行通过；另跑 `--mysql` 与 `--upload` 回归通过（后者 Spring 6.1.21 + Tomcat 10.1.62，保持独立，没声称已接入新回执路径）。有原例的 Log4j 无日志提供者及弃用提示，不影响断言。未测真实上传鉴权、供应商文件、并发负载、COMMIT 丢包、归档或大文件外部发货。参考 [POI 官方指南](https://poi.apache.org/components/spreadsheet/quick-guide.html)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和[JDK HttpExchange](https://docs.oracle.com/en/java/javase/21/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpExchange.html)。
+
+**Skill 检索**　目录检查 30 场景、92 演练案例；格式、Shell/Python 语法和 Git diff 检查通过。按「上传断线原回执」能定位真实 XLSX、命令与证据；现有多文件上传、承运商下单超时及关单退券路径仍分开。未做实际客户端安装调用。
+
+**清理与发布**　校验临时实例完全退出，删除本轮 XLSX、下载 JAR/DEB、编译目录、临时 CA 和测试环境；无 Docker 镜像、无共享 Maven 缓存操作。核对远端后删独立检出并在 Activity 记录。非强推更新 main。
