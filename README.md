@@ -64,6 +64,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) |
 | 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |
 | 优惠后分次退商品，怎样不退超实付、也不差一分钱 | [部分退款金额与额度](docs/scenarios/partial-refund-budget.md) |
+| 积分兑换取消后，如何查多返、少返或返了两次 | [积分兑换撤销返还对账](docs/scenarios/wallet-redemption-reversal.md) |
 | 邀请贡献榜翻页，刚付款的人怎么不漏掉 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) |
 | 累计够领多轮，点击一次超时重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) |
 | 佣金结算通知重放，怎样不漏流水也不多转余额 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |

@@ -811,5 +811,20 @@
       "labs/mysql-redis-stock-view/README.md",
       "labs/mysql-redis-stock-view/verify_warehouse_refill.py"
     ]
+  },
+  {
+    "question": "魔鱼石兑换原扣8000，取消后按现价返10000；另一单返了两次，还有老单原扣账缺失，MySQL怎么核对？",
+    "index_cues": [
+      "魔鱼石撤销",
+      "按现价多返",
+      "积分返了两次",
+      "扣账流水缺失"
+    ],
+    "scenarios": [
+      "wallet-redemption-reversal"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-reversal-audit/README.md"
+    ]
   }
 ]
