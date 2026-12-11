@@ -4117,3 +4117,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2，真实 Redis 7.4.12 与 MySQL 8.0.46 InnoDB 回环 TLS（Redis 回环临时密码，不使用 TLS）。最终版用预取和独立下载/编译两次 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh` 均过。两条待确认提醒人工裁掉正文后 pending 仍 2，重读空，XAUTOCLAIM 返回 2 个被删 ID、0 条正文，pending 变 0，但 101 仍 READY。按数据库补扫发现 101、从未发 Redis 的 103，不重发已落库但未 ACK 的 102，也不提前动 RUNNING 104 或未来的 105。两次扫描 4 个新提醒，2 次新写和 2 次重放；最终 101/102/103 各一条本地结果，旧已提交数据未重复。未验证真实承运商、Redis 整流丢失/重启、自动恢复过期租约或生产配额。
 
 人工核对“发货提醒被裁剪 / pending 归零 / 无正文”到补扫，“迟到回执”仍到租约证据；29 场景 / 86 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。云端不支持本地 Unix socket，首次改回环 TCP，随后 CLI INFO 文本改为服务器版本探测；两次早期启动/读版本失败不计实测。成功与失败的临时 Redis/MySQL、两套下载/编译/JAR 基线核对均已清；无 Docker、镜像、生成 JAR 或共享缓存操作。
+
+## 2026-12-11 18:00（北京时间）· ClickHouse FINAL 的排序键与跨片旧库存
+
+同步 main、README、组件目录、Skill、产品下架和箱子分类例程、近期提交。已有单节点先选最新再筛下架；箱子分类验证成交时点维度。两者都不验证当前库存的版本散片。对照 [ReplacingMergeTree 排序键及示例](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree)、[Distributed 写入](https://clickhouse.com/docs/reference/engines/table-engines/special/distributed#writing-data)、[argMax 并列限制](https://clickhouse.com/docs/reference/functions/aggregate-functions/argmax)和 [22.8.5.29 官方发行](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)。不把合成写入路径当真实 DTS。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68d84cd3ba38c85b018bbe9d050a3e639162d8ee)。
+
+托管 Debian 13 Linux x86_64 / Python 3.12.16，两个真实 ClickHouse 22.8.5.29 回环实例组成两片单副本，原生 Distributed。最终版预取和独立下载两次 `sh labs/clickhouse-distributed-product-final/verify.sh` 均过。普通 MergeTree 拒绝 FINAL；同片 A 为 7→2，排序键含库存仍现两行合计 9，稳定键只留 2。真实分片散布 A/B 更新和删除：各片先选并过滤合计 17，跨片先滤删除再选错误得 10，全局先比分版再滤为 5。经过稳定入口写新 SKU 的两版同片，原散片未搬；完全相同的最高版重投只计一次，最高版载荷不同单列冲突。停掉第二片，完整对账报错；允许跳过缺片的错误对照得 21 且漏冲突。没有测试真实 DTS、线上业务、复制/故障恢复、已丢历史、在线迁移或性能。
+
+人工核对“FINAL 旧库存 / 排序键含库存 / 跨片 / 下架”对照组件，区分先前的箱子历史分类、单节点下架和 Redis 回源。30 场景 / 87 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时实例、两套官方包及解压二进制、数据和日志均清，无 JAR、镜像、Docker 或共享缓存操作。
