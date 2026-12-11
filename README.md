@@ -68,7 +68,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 积分兑换取消后，如何查多返、少返或返了两次 | [积分兑换撤销返还对账](docs/scenarios/wallet-redemption-reversal.md) |
 | 余额加背包可兑换价值超过 5000，兑换中怎样不误选 | [钱包和背包价值筛选](docs/scenarios/wallet-bag-segment.md) |
 | 邀请贡献榜翻页，刚付款的人怎么不漏掉 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) |
-| 累计够领多轮，点击一次超时重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) |
+| 重复进度事件如何不多解锁，或领奖重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) |
 | 佣金结算通知重放，怎样不漏流水也不多转余额 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |
 | 仓区配额更新失败怎样保留旧版，发布时怎样避免新旧混读 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) |

@@ -885,5 +885,20 @@
       "labs/clickhouse-box-category-as-of/README.md",
       "labs/clickhouse-box-category-as-of/classify.sql"
     ]
+  },
+  {
+    "question": "商城和抽赏各来了一个 #42 事件，每个都重投一次，循环任务还没领奖怎么就解锁第二轮了？",
+    "index_cues": [
+      "进度事件重投",
+      "不同来源事件同号",
+      "错误解锁轮次"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-progress/README.md",
+      "labs/mysql-repeatable-reward-progress/progress.py"
+    ]
   }
 ]
