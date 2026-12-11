@@ -4169,3 +4169,13 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 **Skill 检索**　目录检查 30 场景、92 演练案例；格式、Shell/Python 语法和 Git diff 检查通过。按「上传断线原回执」能定位真实 XLSX、命令与证据；现有多文件上传、承运商下单超时及关单退券路径仍分开。未做实际客户端安装调用。
 
 **清理与发布**　校验临时实例完全退出，删除本轮 XLSX、下载 JAR/DEB、编译目录、临时 CA 和测试环境；无 Docker 镜像、无共享 Maven 缓存操作。核对远端后删独立检出并在 Activity 记录。非强推更新 main。
+
+## 2026-12-12 00:00（北京时间）· 商城和收银台的同一笔款只算一次
+
+**选题及入口**　同步 main `3a67b1a` 并检查场景、组件与近期提交。现有日报、首付已说明实际支付时间和历史覆盖，但仅要求去重、未有跨来源证据。补[来源身份核对后分日](scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)，从首页、MySQL、首付场景交叉链接；不把日报局部核实误当首付完整。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f88b39f8720de2040a132238be51e5e73e7f235)。
+
+**实测**　`sh labs/mysql-payment-source-reconciliation/verify.sh`（固定下载和本轮预置包复测）在 OpenAI 托管 Debian 13 x86_64、Python 3.12.16、MySQL Community 8.0.46 InnoDB TLS 回环、PyMySQL 1.1.2 成功。三笔各 ¥7（4 条源观测），全部相加 ¥28、按金额去重 ¥7、正确核实 ¥21 / 3 笔 / 2 人。本地引用与渠道引用均验证各自命名空间；冲突金额、会员、实付时间及缺失时间挂起，错误的先裁日会多出 ¥2 和 ¥6。前一日 ¥1.10 保持正确归日。¥3 身份确认恰在旧截止，旧查询仍 ¥21，截止增加 1ms 为 ¥24 / 4 笔 / 3 人，仍有 3 个冲突身份与 1 个缺时。真实 MySQL 执行两份 SQL；测试输入合成，固定人民币分，不验实际接入、BI、退款、回写或规模。参见 [MySQL 聚合](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html) 与 [官方分组测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/group_by.test)。
+
+**Skill 检查**　30 场景、93 案例；格式、Shell/Python 语法、Git diff 通过。人工用重复来源问题循索引到查询与实测输出；抽查退款发生日与首付历史仍指向原证据。没有安装或调用真实客户端。
+
+**清理及发布**　测试实例已退、临时数据、下载和解包目录均删除；没有 JAR、新镜像或共享缓存改动；核对非强推的远端更新后清理独立检出，结果见任务 Activity。
