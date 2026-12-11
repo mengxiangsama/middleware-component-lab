@@ -4101,3 +4101,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian 13 Linux x86_64、Python 3.12.16，真实 ClickHouse 22.8.5.29 官方二进制、回环服务器。预取与独立下载运行 `sh labs/clickhouse-box-category-as-of/verify.sh` 通过；最终的带区间输入版本独立下载和复用发行包均测过，原 `sh labs/clickhouse-box-visit-sales/verify.sh` 回归通过。5 单 ¥21：当前类别 2 ¥6，按下单时区间已知类别 2 ¥9、其他 ¥9、待归类 ¥3；先筛 2 再仅按生效下界 ASOF 错报 ¥14（复活 A 刚失效的版本）。增加 B 区间空档与 A 历史重叠仍一单一行，¥22 = 已知 2 ¥9＋其他 ¥4＋待归类 ¥4＋冲突 ¥5。起止边界与其他店铺排除，缺历史不从当前类别回填。未连接真实 MySQL/BI/支付/维表，也未验证历史采集、跨节点、性能或生产故障。
 
 人工核对“箱子改分类 / 当前目录与下单时分类 / 分类历史缺失或重叠”命中分类例程；原“有实付却零访问”继续看粒度与覆盖，不混为历史分类。29 场景 / 84 问法、Skill 格式、Shell、Git 检查通过，未调用客户端。临时服务器、两份发行包、解压二进制、测试目录已清，未生成 JAR；无 Docker、镜像或共享缓存操作。
+
+## 2026-12-11 16:00（北京时间）· 进度事件重投不能多解锁一轮
+
+同步 main、README、组件、Skill、现有循环领奖教程及近期提交。领奖例程已经防止一次点击重试跨轮，但是不能阻止进度事件重投多解锁，故用 MySQL 补同一场景的进度入口，不改领奖。参照 [MySQL UNIQUE 与 NULL](https://dev.mysql.com/doc/refman/8.0/en/create-index.html)、[InnoDB 锁定读及示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与 [8.0.46 InnoDB 插入源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/99e51ee749d13854daa954966da48bbf5d58a5fb)。
+
+托管 Debian 13 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真 MySQL 8.0.46 InnoDB 回环 TLS。预取及独立下载运行 `sh labs/mysql-repeatable-reward-progress/verify.sh` 均通过；原 `sh labs/mysql-repeatable-reward-claim/verify.sh` 回归通过。合成商城 #42 加 6、抽赏 #42 加 5、各重投一次：裸编号反例得 6，可空 UNIQUE 反例得 22；任务作用域＋非空生产者＋原事件号得 11，只解锁首轮。真实第二连接旧 RR 快照下等待任务行锁，提交后命中旧回执而不再次累加。改量、缺来源或空号未变更；同事件给另一个任务仅独立加 6 一次；另测 21 一步跨两轮，回执、进度和解锁写完后故障全部回滚，以同号重试后各只解锁一次。不实际发奖，没接真实 MQ、商城、Java、退款、异常持久化或强停。
+
+人工核对“进度事件重投 / 不同来源事件同号 / 错误解锁轮次”到进度验证，“领取后页面没回包”仍走原领奖例程。29 场景 / 85 问法、Skill 格式、Shell、Git 检查通过，不调用客户端。三次临时 MySQL 实例及两套本轮下载/解压依赖已清，无 JAR、镜像、Docker 或共享缓存操作。
