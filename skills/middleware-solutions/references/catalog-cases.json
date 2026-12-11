@@ -915,5 +915,22 @@
       "labs/redis-mysql-shipment-trim-recovery/README.md",
       "labs/redis-mysql-shipment-trim-recovery/verify_trim.py"
     ]
+  },
+  {
+    "question": "DTS 同步商品到 ClickHouse 后 FINAL 为什么还看得到旧库存？ORDER BY 放了库存且历史版本落到不同分片，怎么核对？",
+    "index_cues": [
+      "FINAL旧库存",
+      "ClickHouse排序键含库存",
+      "跨分片旧版本",
+      "先选版本再滤删除",
+      "DTS落表排查"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/README.md",
+      "labs/clickhouse-distributed-product-final/reconcile.sql"
+    ]
   }
 ]
