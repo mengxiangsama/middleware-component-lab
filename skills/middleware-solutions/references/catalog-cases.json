@@ -66,6 +66,12 @@
     "evidence": ["labs/python-carrier-create-unknown/README.md"]
   },
   {
+    "question": "魔鱼石和背包兑换分开提交，报表能等同笔两边齐才发布吗？后来的兑换先到齐怎么办？",
+    "index_cues": ["兑换分开提交", "同笔两边齐才发布", "后来的兑换先到齐"],
+    "scenarios": ["wallet-bag-segment"],
+    "evidence": ["labs/mysql-wallet-bag-segment/README.md", "labs/mysql-wallet-bag-segment/publish_pair.py"]
+  },
+  {
     "question": "快递下单进程被强停，Worker重启查原单只看到空，发送前中断查空也一样吗？",
     "index_cues": ["快递下单进程被强停", "Worker重启查原单", "发送前中断查空"],
     "scenarios": ["carrier-create-unknown"],

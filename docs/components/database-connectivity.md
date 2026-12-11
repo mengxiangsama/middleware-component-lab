@@ -230,7 +230,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [积分兑换撤销返还对账](../scenarios/wallet-redemption-reversal.md)：按原扣账识别错额和多笔，[MySQL 只读例程](../../labs/mysql-wallet-reversal-audit/README.md)及[同库全额返还一次](../../labs/mysql-wallet-reversal-write/README.md)。
 
-[钱包和背包价值筛选](../scenarios/wallet-bag-segment.md)：[MySQL 实测](../../labs/mysql-wallet-bag-segment/README.md)区分读到不同时间与真正分开提交。
+[钱包和背包价值筛选](../scenarios/wallet-bag-segment.md)：[MySQL 实测](../../labs/mysql-wallet-bag-segment/README.md)区分读到不同时间与真正分开提交；后者另见[两边齐了才发布](../../labs/mysql-wallet-bag-segment/README.md#paired-publication)的 MySQL 并发和回滚实测。
 
 [邀请贡献榜翻页](../scenarios/invite-contribution-ranking.md)：按版本固定排名和已付筛选，避免翻页中有人上涨而漏掉。[MySQL 样例](../../labs/mysql-invite-ranking/README.md)。
 

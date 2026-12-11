@@ -69,7 +69,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |
 | 优惠后分次退款怎样不超实付，支付宝如何确认第二笔 | [部分退款金额与额度](docs/scenarios/partial-refund-budget.md) |
 | 积分兑换取消后，如何查多返、少返或返了两次 | [积分兑换撤销返还对账](docs/scenarios/wallet-redemption-reversal.md) |
-| 余额加背包可兑换价值超过 5000，兑换中怎样不误选 | [钱包和背包价值筛选](docs/scenarios/wallet-bag-segment.md) |
+| 余额加背包可兑换价值超过 5000，兑换中怎样不误选 | [钱包和背包价值筛选](docs/scenarios/wallet-bag-segment.md) · [两边分开提交时先对齐](docs/scenarios/wallet-bag-segment.md#paired-publication) |
 | 邀请贡献榜翻页，刚付款的人怎么不漏掉 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) |
 | 重复进度事件如何不多解锁，或领奖重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) |
 | 佣金重放怎样不多转余额，补录怎样不改变固定对账清单 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |
