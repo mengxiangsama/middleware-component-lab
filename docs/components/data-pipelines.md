@@ -322,6 +322,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Apache POI
 
+[AutoPOI 发货页签与归档](../../labs/autopoi-shipment-sheet/README.md)：按可见业务页导入，分别核对解析行、MySQL 事务与归档文件；[发货 Excel 场景](../scenarios/shipment-file-import.md)。
+
 导入稀疏工作表时按真实单元格地址而不是回调顺序归位。运行 [Apache POI SAX 读稀疏列](../../labs/poi-sax-shipment-sparse/README.md)，核对 B3 缺失与 C4 数量为 0 的不同错误。
 
 运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)

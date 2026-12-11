@@ -1,0 +1,17 @@
+8dd1fbb89aa0e8908869342d31777ebf852593f0cebeba951f2697f10a0dc735 org/jeecgframework/autopoi/2.0.7/autopoi-2.0.7
+6c52e876ca75775a11b56e4b36a7541f682827f56406725fcd87560b792ee3d8 org/apache/poi/poi/5.5.1/poi-5.5.1
+bd7be2fdfe3fd2c1684fa813351c2798fd636b44f6236e0674500d4f8ff1c2f9 org/apache/poi/poi-ooxml/5.5.1/poi-ooxml-5.5.1
+e6e37adeb6d6ee8b40ec491ad955d934d8f99827ab050f105b18286e59b1d9e7 org/apache/poi/poi-ooxml-lite/5.5.1/poi-ooxml-lite-5.5.1
+6cc69da3b4d35b83c5e477cd4daba204e44109833e34af2b9a8a2c8788289917 org/apache/xmlbeans/xmlbeans/5.3.0/xmlbeans-5.3.0
+e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0
+00f93263c267be201b8ae521b44a7137271b16688435340bf629db1bac0a5845 org/apache/commons/commons-collections4/4.5.0/commons-collections4-4.5.0
+1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308 org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1
+4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720 org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0
+5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f commons-codec/commons-codec/1.19.0/commons-codec-1.19.0
+7d643a2afea8b058b762aa6fb90e5b256f6c729739f8b3784c3370ddc609e88d commons-io/commons-io/2.21.0/commons-io-2.21.0
+ad95b08b8bbf9d7d17e5e00814898fa23324f32bc5b62f1a37801e6a56ce0079 com/github/virtuald/curvesapi/1.08/curvesapi-1.08
+f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3
+5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f org/apache/logging/log4j/log4j-api/2.24.3/log4j-api-2.24.3
+d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0 org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36
+f3d7f57f67fd622f4d468dfdd692b3a5e3909246c28017ac3263405f0fe617ed com/google/guava/guava/33.4.8-jre/guava-33.4.8-jre
+d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0

@@ -21,3 +21,9 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 2026-12-09 在云端用 POI 6.0.0 / JDK 21 / Connector/J 8.4.0 / MySQL 8.0.46 实测。未连供应商、承运商或商城，未测大文件分批、鉴权实现、并发上传或外部发货。
 
 2026-12-10 追加[重复表头实测](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)：A2、B2 同名时报两个坐标，数字行号报 B4，拒绝均无写入；更正后两条带后缀的长号和前导零运单保持独立，重传仅回放。[导入器源码](../../labs/poi-shipment-literal-id/ImportMysql.java)只使用合成中文模板和 POI，不代表已验证聚米或 EasyPOI 的注解。
+
+## 只传了一份 XLSX，为什么还读到隐藏页，或者回滚后仍有归档？
+
+上传文件数只回答传了几份文件，不限制一份里读几张表。如果使用 AutoPOI，从 [可见页与归档例程](../../labs/autopoi-shipment-sheet/README.md) 接入：用 POI 校验约定名称确实存在且可见，再设置 AutoPOI 精确页名、关闭解析器自动保存，最后由 MySQL 事务登记。建议先决定是否需要保留原始上传，再另外设计归档；不要把数据库失败视为文件删除。
+
+真实的 AutoPOI 2.0.7 例程中，默认读取包含隐藏历史行；指定名字只读一行，但打开自动保存后，MySQL 回滚仍留下带隐藏页的整本文件，目标名字找不到时也可能留档。新增校验拒绝缺页及隐藏目标；关闭自动保存后，失败零业务行、成功仅登记选中页，二者都没有 AutoPOI 归档。未连接聚米或其他供应商，不代表任何生产版本的实际留存。

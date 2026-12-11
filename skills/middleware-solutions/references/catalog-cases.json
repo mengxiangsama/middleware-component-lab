@@ -826,5 +826,11 @@
     "evidence": [
       "labs/mysql-wallet-reversal-audit/README.md"
     ]
+  },
+  {
+    "question": "只上传一份发货 Excel，AutoPOI 怎么还导入隐藏历史？指定页签后 MySQL 回滚，为什么文件还在？",
+    "index_cues": ["隐藏页误导入", "AutoPOI 指定页签", "回滚后文件仍保存"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/autopoi-shipment-sheet/README.md"]
   }
 ]
