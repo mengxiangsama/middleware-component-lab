@@ -77,12 +77,16 @@ def accept(db, ref, body):
             return False
 
 
-def start(db, base, ref):
+def mark_unknown(db, ref):
     with closing(sqlite3.connect(db)) as store, store:
         # Commit a stable intent and mark uncertainty BEFORE the first network call.
         sent = store.execute("UPDATE intent SET state='UNKNOWN' WHERE ref=? AND state='READY'",
                              (ref,)).rowcount
-    if sent != 1:
+    return sent == 1
+
+
+def start(db, base, ref):
+    if not mark_unknown(db, ref):
         return "NO_CREATE"
     body = post(base, "/create", ref)
     if body.get("success") is False and body.get("errorCode") == "8016":

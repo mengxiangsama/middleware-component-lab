@@ -40,3 +40,25 @@ Legacy unsorted stored snapshot: same normalized waybill set=True; raw snapshot 
 官方依据：[SQLite 条件 UPDATE](https://sqlite.org/lang_update.html) · [SQLite 事务](https://sqlite.org/lang_transaction.html)。
 
 [场景和接入建议](../../docs/scenarios/carrier-create-unknown.md) · [Python HTTP 服务端](https://docs.python.org/3.12/library/http.server.html) · [Python HTTP 客户端](https://docs.python.org/3.12/library/urllib.request.html) · [SQLite 事务](https://sqlite.org/lang_transaction.html)
+
+<a id="worker-killed"></a>
+
+## 下单 Worker 被强停，新进程怎样只查原单？
+
+**解决什么问题？** 发货进程有可能在承运商已创建、回复还没到时被重启。也可能在自己提交意图之后、还没发请求时就死掉。两种情况，新进程第一次查到的结果都可能是空，不能据此决定补单。
+
+**建议怎么用？** 给每一票固定的承运引用。第一次网络调用前，在数据库中把该票从 READY 条件更新为 UNKNOWN 并提交，只有改到一行的进程能首次发送。重启后，读取同一份持久状态，对 UNKNOWN 只按原引用查询；验证回执的原引用与分类运单后，才更新到 WAYBILL_CREATED。已经确认的结果直接回放；长期未知设置查询间隔、总期限和人工核对，不自动生成新引用。
+
+| 运行路径 | 状态与真实调用 |
+| --- | --- |
+| 承运端应用了请求，挡住响应时杀下单子进程 | SQLite 已有 UNKNOWN；新进程第一次查空仍 UNKNOWN，下一进程查到后登记原主单和子单。调用总数：**1 次创建、2 次查单**；已登记后再次恢复不访问承运端。 |
+| 本地提交 UNKNOWN 之后、任何网络调用之前杀子进程 | 新进程读到 UNKNOWN，按原号查询一次仍为空；**0 次创建、1 次查单**，仍待核对。只有测试驱动知道它确实没发送；业务进程不从空结果推断。 |
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify_restart.py
+python3 -B labs/python-carrier-create-unknown/verify.py
+```
+
+[跨进程验证代码](verify_restart.py)复用 [原意图写入、查单与分类回执](verify.py)。有持久化状态的小规模单机服务可用这里的 SQLite；现有 Java/MySQL 多实例建议把同样的 READY→UNKNOWN 条件写、固定引用和回执保存放在业务库，领取、租期或代次另按[发货任务超时重领](../../docs/scenarios/shipment-task-lease-recovery.md)设计。跨机器续跑需要共享状态，这次的 SQLite 演练不是 MySQL、Broker、任务租约或集群联调。只有渠道协议和可见性实证允许时才考虑同号重发；本例不这么做。
+
+2026-12-12 01:00 北京时间，Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1/WAL，本机 HTTP 合成承运端保持运行。Linux 实际 SIGKILL 两个实验 Worker，新启动的进程通过同一临时 SQLite 文件找到状态；无数据库断电、承运端重启、真实顺丰、远端平台回写或跨主机测试。标准库即可运行；实验启动的进程、端口和临时数据库由脚本关闭/删除。参考 [SQLite 事务](https://sqlite.org/lang_transaction.html)、[SQLite 隔离](https://sqlite.org/isolation.html)与 [WAL 官方测试源码](https://github.com/sqlite/sqlite/blob/master/test/wal.test)。

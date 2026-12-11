@@ -32,4 +32,12 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 2026-12-09，macOS 26.5 ARM64、CPython 3.13.7、SQLite 3.50.4，运行上面的同一命令。两个查询线程各自先用独立 SQLite 连接读到 UNKNOWN，并取得真实回环 HTTP 的同引用回执；Barrier 确认两份均到达后才允许写入，Event 确认 A 提交后才让 B 尝试。A 返回 True，冲突 B 返回 False，独立重读仍是 A 的完整分类快照。同集合乱序及类型整数/字符串变化可重放；主单、子单、签回单任一变号均拒绝且原值不变；旧版未排序快照也能重放且原始 JSON 不改。详见[例程输出与范围](../../labs/python-carrier-create-unknown/README.md)。
 
-这是在途查询回执的受控交错，不是观察到数据库锁等待或并发压测。`reconcile()` 对已完成状态仍会短路，不会持续复查渠道后来变号。本例的 False 表示拒绝接受，没有建立持久化冲突队列、告警或人工工单；接入项目时应保存冲突证据并核查，不覆盖已确认运单，也不换引用重新创建。承运端继续是合成夹具，不代表真实顺丰、平台回写、渠道改号同步或 Worker 进程恢复已验证。[SQLite 隔离](https://sqlite.org/isolation.html) · [条件 UPDATE](https://sqlite.org/lang_update.html)
+这是在途查询回执的受控交错，不是观察到数据库锁等待或并发压测。`reconcile()` 对已完成状态仍会短路，不会持续复查渠道后来变号。本例的 False 表示拒绝接受，没有建立持久化冲突队列、告警或人工工单；接入项目时应保存冲突证据并核查，不覆盖已确认运单，也不换引用重新创建。该并发验证的承运端是合成夹具，不代表真实顺丰、平台回写或渠道改号同步；进程中断另见下节。[SQLite 隔离](https://sqlite.org/isolation.html) · [条件 UPDATE](https://sqlite.org/lang_update.html)
+
+<a id="worker-killed"></a>
+
+## Worker 在发送前或承运方已创建后被强停
+
+[跨进程 SQLite＋回环 HTTP 实测](../../labs/python-carrier-create-unknown/README.md#worker-killed) · [运行代码](../../labs/python-carrier-create-unknown/verify_restart.py)。真实杀掉本地 Worker 后，新进程从库里拿原引用，不换号、不重发。已创建但第一次不可见，继续查才恢复原运单（1 次创建、2 次查询）；发送前强停，第一次查询同样空（0 次创建、1 次查询），仍标未知。对真实渠道的空结果不作「已确认未发」的推断。
+
+这验证单机进程中断与重开，不等同于集群接管或 MySQL/租约联调。已有 MySQL 的服务可复用状态迁移与核对步骤，任务领取按[发货任务超时重领](shipment-task-lease-recovery.md)独立设计；不能用重领取代判断真实的承运状态。

@@ -66,6 +66,12 @@
     "evidence": ["labs/python-carrier-create-unknown/README.md"]
   },
   {
+    "question": "快递下单进程被强停，Worker重启查原单只看到空，发送前中断查空也一样吗？",
+    "index_cues": ["快递下单进程被强停", "Worker重启查原单", "发送前中断查空"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify_restart.py"]
+  },
+  {
     "question": "两个用户都看见最后一件、同时结算，MySQL 如何防止超卖？",
     "index_cues": ["最后一件库存", "下单超卖", "MySQL扣库存"],
     "scenarios": ["checkout-stock-reservation"],
