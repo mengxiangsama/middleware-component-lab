@@ -119,7 +119,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 配置灰度、服务发现、进程协调、容错、全局事务和授权 | [服务治理](docs/components/service-tools.md) · Nacos、CoreDNS、etcd、Sentinel、Resilience4j、Seata、OPA、OpenBao |
 | 指标、告警和链路 | [采集与指标](docs/components/service-tools.md#opentelemetry) · OpenTelemetry、Prometheus。 [查询与告警](docs/components/observability-tools.md) · Grafana、VictoriaMetrics、Alertmanager、Tempo |
 | 报表和附件直传、分段与取消 | [对象存储](docs/components/object-storage.md) · SeaweedFS、S3 |
-| 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · Maven Wrapper、Jib、BuildKit、Docker Compose |
+| 打包和构建镜像 | [容器构建](docs/components/docker-build.md) · [Maven Wrapper 冷启动定位](docs/scenarios/java-ci-maven-bootstrap.md) · Jib、BuildKit、Docker Compose |
 | 镜像仓库、部署模板和 Git 同步 | [制品与持续交付](docs/components/delivery-tools.md) · Harbor、Helm、CUE、Kustomize、kubeconform、Argo CD |
 
 ## 学习路线

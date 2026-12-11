@@ -1,5 +1,7 @@
 # Dockerfile 构建与本地验证
 
+[Java CI 还没启动 Maven](../scenarios/java-ci-maven-bootstrap.md)：[Wrapper 冷启动实测](../../labs/maven-wrapper-bootstrap/README.md)区分发行包下载、校验、现成解包缓存与 POM 失败；固定官方包摘要，不清共享依赖缓存。
+
 ## Docker BuildKit
 
 从仓库根目录构建 RocketMQ 事务实验。现有 Dockerfile 使用 Java 17 运行时，从 Maven 的 `target/` 复制可执行 JAR，最后以 exec 形式启动 Java。传给构建命令的 `.` 是构建上下文，`.dockerignore` 只把所需的 JAR 从 `target/` 纳入上下文。

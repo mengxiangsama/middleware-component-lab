@@ -1,0 +1,13 @@
+# Java 构建失败，但 Maven 或测试可能没有开始
+
+**解决什么问题？** CI 的 Java 检查红了，日志在 Maven Wrapper 下载或验包阶段就停了。它不能证明某个 Java 测试失败；反过来，只看到 Maven 版本也不能证明本次重新核对了发行包。
+
+**建议怎么使用？** 首先定位日志最后成功的步骤。下载层先恢复可信发行源可达性并校验固定 ZIP；冷启动过了，再处理 POM、依赖或测试。不把更新 Java 代码、清整个 Maven 缓存或换成未固定版本当作首选。
+
+| 发生在哪一步 | 接入与验证 |
+| --- | --- |
+| Wrapper 下载或固定摘要不符 | 看日志中的下载 URL、网络/HTTP 错误、SHA-256 提示。先在同一 runner 用一次性 `MAVEN_USER_HOME` 测 `./mvnw -v`。若受公司网络限制，用可信且保留同一发行包摘要的镜像；镜像未在本例实测。 |
+| Maven 已启动，但读 POM / 解析依赖失败 | 区分项目模型和依赖解析。先核对 checkout、有效 POM 和依赖仓库，再查测试；下载 Wrapper 和 Java 依赖是两件事。 |
+| 测试报告真实失败 | 找到运行的测试及断言失败，再修改；本轮实验不包含实际项目测试。 |
+
+对照命令与证据：[真实 Wrapper 3.3.4 冷/热启动、HTTP 503 和 POM 故障](../../labs/maven-wrapper-bootstrap/README.md) · [验证代码](../../labs/maven-wrapper-bootstrap/verify.py)。已有的解包缓存命中按 URL 位置判断，不会重新校验新期望摘要；单独缓存时要把摘要纳入身份，不能删共享依赖目录碰运气。参见[Maven Wrapper 组件说明](../components/docker-build.md)。

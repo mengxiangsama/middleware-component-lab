@@ -72,6 +72,12 @@
     "evidence": ["labs/mysql-wallet-bag-segment/README.md", "labs/mysql-wallet-bag-segment/publish_pair.py"]
   },
   {
+    "question": "Maven Wrapper下载失败，Java测试没有开始，怎样用Wrapper冷启动区分它和POM解析错误？",
+    "index_cues": ["Maven Wrapper下载失败", "Java测试没有开始", "Wrapper冷启动", "POM解析错误"],
+    "scenarios": ["java-ci-maven-bootstrap"],
+    "evidence": ["labs/maven-wrapper-bootstrap/README.md", "labs/maven-wrapper-bootstrap/verify.py"]
+  },
+  {
     "question": "快递下单进程被强停，Worker重启查原单只看到空，发送前中断查空也一样吗？",
     "index_cues": ["快递下单进程被强停", "Worker重启查原单", "发送前中断查空"],
     "scenarios": ["carrier-create-unknown"],
