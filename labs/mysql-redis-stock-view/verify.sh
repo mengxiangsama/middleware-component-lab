@@ -4,7 +4,8 @@ case "$#:${1:-}" in
   0:) runner=verify.py ;;
   1:--warehouse-vector) runner=verify_warehouse.py ;;
   1:--warehouse-refill) runner=verify_warehouse_refill.py ;;
-  *) echo "usage: $0 [--warehouse-vector|--warehouse-refill]" >&2; exit 2 ;;
+  1:--jetstream) runner=verify_jetstream.py ;;
+  *) echo "usage: $0 [--warehouse-vector|--warehouse-refill|--jetstream]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s)/$(uname -m)" = Linux/x86_64
@@ -27,8 +28,20 @@ else
      fi)
     redis=$tmp/redis-7.4.12/src/redis-server
 fi
-redis_driver=$tmp/redis-driver
-python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: \
-    --retries 1 --timeout 12 --target "$redis_driver" 'redis==5.2.1'
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$redis_driver" python3 -B "$lab/$runner" \
-    "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$redis"
+if test -n "${LAB_REDISPY_DIR:-}"; then
+    redis_driver=$LAB_REDISPY_DIR
+else
+    redis_driver=$tmp/redis-driver
+    python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: \
+        --retries 1 --timeout 12 --target "$redis_driver" 'redis==5.2.1'
+fi
+nats_driver= nats_lab=
+if test "$runner" = verify_jetstream.py; then
+    nats_lab=$(CDPATH= cd -- "$lab/../nats-mysql-order-timeout" && pwd)
+    . "$nats_lab/nats-env.sh"
+    set -- "$nats_server"
+else
+    set --
+fi
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$redis_driver${nats_driver:+:$nats_driver:$nats_lab}" python3 -B "$lab/$runner" \
+    "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$redis" "$@"

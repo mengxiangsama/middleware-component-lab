@@ -81,3 +81,30 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill
 2026-12-11 托管 Linux x86_64，MySQL 8.0.46/InnoDB 回环 TLS、Redis 7.4.12 回环，CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1。真实库读到东仓更新后的 2 件，但西仓旧 3 件，西仓新 6 件事件已到：合计 5 被拒，重读得到 8 才发布。加载键删除并重建后，旧标识的写回遭拒；新标识下仍须等到西仓归零的版本，最终读到 2。另验缺仓、同版本冲突、回填期间晚旧消息不降低下限、事件不延长等待时间。
 
 只测试固定两仓、主库读、受控交错和手工交付 Outbox 事件。未证明从未送达事件的实时性、跨仓调拨原子可见、缓存节点故障切换、跨服务读一致性或实网负载。如果只接受始终最新的库存或有安全校验要求，应读主库并让交易服务以数据库状态为准。参考：[Redis Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Redis EXPIRE](https://redis.io/docs/latest/commands/expire/) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+<a id="jetstream-delist-recovery"></a>
+
+## 消息代理停机时刚下架，恢复后怎样补发且不被旧库存覆盖？
+
+**已有 NATS JetStream 和 Redis 时，下架与 Outbox 同事务提交，发布端等真实 PubAck 后才标记已发，消费端按 SKU 版本写 Redis 后再 ACK。** 例如商品库存原为 3，停机时已下架，旧热键还显示 3；Broker 恢复后，保存在 MySQL 的下架事件应让商品停止显示可售，后来重投的旧库存不能把它改回去。若不能接受停机窗口里的旧展示，敏感读取查 MySQL 主库；固定 TTL 回源作为独立兜底，不能代替补投。下单仍按 MySQL 权威状态校验。
+
+1. **商品写入口**：在 InnoDB 同事务更新在售状态、数量、版本和完整 Outbox 快照。按 `(sku_id, revision)` 标识这次状态。版本用十进制字符串传输，避免 JavaScript 或 Lua 把相邻大整数当成同一个版本。
+2. **发布 Worker**：从 MySQL 查已提交、尚无成功标记的待发事件，发到已预建的 JetStream Stream/Subject，检查 PubAck 后才写[发布标记](jetstream-relay.sql)。失败记录应持续可见，按有界退避重试。单 Worker 的[最小代码](verify_jetstream.py)没有多 Worker 租约；多 Worker 的领取、代数确认和确认丢失请看[独立的 JetStream 发货 Outbox 实验](../nats-mysql-shipment-outbox/README.md)，不要只靠 Broker 的短期发布去重窗口。
+3. **Redis 消费入口**：持久拉取消费者用逐条 ACK，调用[原 Lua](stock_view.lua)比较完整快照。已更新、已见同样状态、已过时的消息可确认；无热键时不从消息回建，下一请求从主库填；加载中则设置版本下限。遇到同版本不同内容先隔离核对，不能把坏事件当成功。只有权威回填可以重设 TTL。
+4. **验收**：分别看 MySQL 待发表、JetStream 序号/重投计数和 Redis 业务字段。Broker 中有消息或发布表有标记都不是页面已经变更。给待发积压、发布时间、重复/冲突和缓存回源各自做监控。
+
+沿用本页 MySQL＋Redis 隔离依赖，另需 JetStream 2.15.3 和 nats-py 2.13.0；脚本按固定校验值准备临时发行包并在回环地址启动。脚本只连接本轮独立测试实例，不连接已有 Broker。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --jetstream
+```
+
+**2026-12-12 实测**（托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 / Redis 7.4.12、redis-py 5.2.1 / NATS Server 2.15.3、nats-py 2.13.0）：
+
+- Broker 停止且原端口拒绝连接时，MySQL 可以提交下架。回滚的尝试不产生可见事件；真正提交后主库下架/0，Redis 仍在售/3，恰有 1 条未标记待发。
+- Broker 用原文件目录重启，发布下架获序号 2 后写入已发标记，待发归零；Redis 变为下架/0。首次应用后故意跳过 ACK，真实第 2 次投递判为同版本重复，状态和原绝对过期时间不变。
+- 把已发送的旧库存快照再次发到新序号 3、4：热键拒绝旧更新；删除测试缓存后，旧事件也不能重建键，下一次从 MySQL 回填仍是下架/0。最终无未发记录、无待确认消息。
+
+只联调同一个 MySQL、一个持久 Broker 有序停启、一个不停机 Redis 和单 SKU。没有模拟生产停机时长、发布回执丢失、强杀或掉电、Redis 持久化重启、同库多发布者、集群切换、实际商品页或交易请求；保留独立固定期限测试，并不据此承诺线上陈旧窗口。
+
+参考 [NATS 发布与 PubAck](https://docs.nats.io/learn/jetstream/publishing)、[NATS 确认和重投](https://docs.nats.io/learn/jetstream/acknowledgment)、[Redis EXPIRE 的更新行为](https://redis.io/docs/latest/commands/expire/)及 [PEXPIRETIME](https://redis.io/docs/latest/commands/pexpiretime/)。

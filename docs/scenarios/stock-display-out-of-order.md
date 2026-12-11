@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL 主库直查 | 流量可由主库承受，不能接受异步等待 | 联调验证权威库回读最新提交状态；未独立压测纯直读 |
 | MySQL Outbox + Redis Lua | 商品页依赖缓存且已有状态事件，允许事件送达前的延迟 | [真实 MySQL + Redis 示例](../../labs/mysql-redis-stock-view/README.md)，另验[未收到下架消息时的过期恢复](../../labs/mysql-redis-stock-view/README.md#missed-delist)，未连接消息中间件 |
+| MySQL Outbox + JetStream + Redis | 已用 JetStream 且希望代理中断后补投下架，仍允许中断时短暂看旧值 | [三组件实测](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)：待发保留、真实重投、迟到旧库存不复活；非集群故障切换 |
 | Memcached CAS | 已有 Memcached，主要防两个写者覆盖同一个已有缓存键 | [Memcached 1.6.46 独立实测](../../labs/memcached-cas-stock/README.md)；CAS 不懂事件业务版本，不作为乱序联调证据 |
 
 ## 最小接入与证据
@@ -21,6 +22,10 @@ sh labs/mysql-redis-stock-view/verify.sh
 2026-12-09 在托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46、Redis 7.4.12 通过：下架挡住旧库存；删键后旧消息不建键；在途回填读到旧值被挡，重读后才显示重新上架 2 件；旧加载标识不能覆盖新键；来源回滚不产生可读事件。未验证实际 Broker、生产商城、延迟上界或跨库；防超卖见[下单抢库存](checkout-stock-reservation.md)。
 
 **如果下架消息一直没到**：不能只防乱序，旧热键会继续显示可售。用[固定过期后回主库](../../labs/mysql-redis-stock-view/README.md#missed-delist)，Redis 命中与异步库存更新都不延期。真实 TTL 到期后，旧消息不建键，下一次回填才见到下架。此项不证明真实 Broker 无漏发或任何生产延迟上界，不能替代交易校验。
+
+<a id="jetstream-delist-recovery"></a>
+
+**如果 Broker 停机时已经下架**：优先从提交的 MySQL Outbox 找未发布事件。JetStream 返回 PubAck 才标记已发；Redis 确认写入或明确判旧后再确认消费。Broker 恢复后按业务版本补投旧记录，不因为消息有新序号就覆盖下架。维持固定 TTL 和主库回源作为并行兜底，仍不能用缓存判断交易资格。[MySQL + JetStream + Redis 实测与命令](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)。
 
 ## 多仓库存为什么不能用一个最大版本挡旧消息？
 
