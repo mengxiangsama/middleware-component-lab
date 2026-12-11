@@ -850,5 +850,11 @@
     "index_cues": ["推广关系切换后回调晚到", "按实付时点计提", "原付款号不重复给另一人"],
     "scenarios": ["commission-settlement-replay"],
     "evidence": ["labs/mysql-referral-payment-time/README.md"]
+  },
+  {
+    "question": "魔鱼石余额加背包可兑换价值严格超过 5000 才入选，兑换前后合计不变，为何报表一会儿多出一会儿漏掉？",
+    "index_cues": ["魔鱼石余额加背包", "总值严格大于5000", "兑换中人群误判", "兑换分开提交"],
+    "scenarios": ["wallet-bag-segment"],
+    "evidence": ["labs/mysql-wallet-bag-segment/README.md"]
   }
 ]
