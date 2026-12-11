@@ -4061,3 +4061,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 托管 Debian Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / 真实 MySQL 8.0.46 InnoDB 回环 TCP/TLS，独立下载两次运行 `sh labs/mysql-card-grade-return/verify.sh` 通过。合成数据中按卡片混算 ¥900→¥500 显示 −44.44%，分评级后 ¥450→¥500、¥900→¥1000 同为 +11.11%；¥500 只在中档、¥1000 只在高档。提前筛成交行会丢掉 ¥499.99 前价，外层按最新价筛则保留。核对同毫秒按稳定成交 ID 决胜、开头计入/结束排除、其他市场币种和非有效成交不混入、评级未知不入榜、缺可比前价涨跌为 NULL。未验现网字段、跨市场估值、MyBatis、ClickHouse、BI、历史发布或性能。
 
 针对“不同评级混算 / 最新价分档 / 跨档前价”手动核对场景和 SQL，另复核与日末估值、定点精度的区分；28 场景 / 79 问法、Skill 格式、Shell 与 Git 检查通过，未调用实际客户端。临时数据库、下载、参考源码及运行工作目录已清，JAR 基线不变，无 Docker、镜像或共享缓存操作。
+
+## 2026-12-11 11:00（北京时间）· 积分撤销只按原扣账返一次
+
+同步 main、首页、Skill、MySQL 分册与原[积分撤销场景](scenarios/wallet-redemption-reversal.md)。08 点只读对账有错额和多笔检测，本轮补不同请求不多返、流水不与余额分开提交的写入边界。基于 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[事务](https://dev.mysql.com/doc/refman/8.0/en/commit.html)与 [8.0.46 记录锁实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/lock/lock0lock.cc)，演示合成单资产、同库、全额一次模式。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4b8adbc69256bfdf04874b661a012dbcbcc8790)。
+
+托管 Debian Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB 回环 TLS。预取与独立下载运行 `sh labs/mysql-wallet-reversal-write/verify.sh` 通过，并回归只读例程。最终第二连接的旧 RR 快照看不到返还，锁等待表证实它等同一原扣账行；首笔提交后它返回首个请求的 8000 返还，余额 1000→9000，不按修改后的 12000 标价。插入后人工故障与实际余额越界 1690 都整笔回滚；授权重试只返一次，错误钱包和未审批不入账。未测真实 API、异步链路、提交回包丢失、部分撤销、跨库或规模。
+
+人工核对“积分撤销只返一次 / 返还流水和余额回滚”命中写入证据，历史缺账仍走只读、现金未知仍走原退款号；28 场景 / 80 问法、Skill 格式、Shell、Git 检查通过，未调用实际客户端。临时实例、下载、参考源码已清，JAR 基线不变，无 Docker 或共享缓存操作。
