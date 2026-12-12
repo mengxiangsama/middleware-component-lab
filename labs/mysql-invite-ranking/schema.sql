@@ -35,3 +35,11 @@ CREATE TABLE ranking_row (
     KEY by_paid_rank (version_id,paid,spent_cent DESC,invitee DESC),
     FOREIGN KEY (version_id) REFERENCES ranking_version(version_id)
 ) ENGINE=InnoDB;
+
+-- A row certifies a complete reporting month for the inviter and source.
+CREATE TABLE monthly_source_ready (
+    inviter BIGINT UNSIGNED NOT NULL,
+    month_start DATE NOT NULL,
+    channel ENUM('MALL','BOX') NOT NULL,
+    PRIMARY KEY (inviter,month_start,channel)
+) ENGINE=InnoDB;

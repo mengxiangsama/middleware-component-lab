@@ -7,6 +7,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 import pymysql
+from consumption import check_consumption
 from verify import interrupt, main
 
 MONTH = date(2026, 12, 1)
@@ -201,6 +202,7 @@ def run(config, _data):
     print("MySQL 8.0.46 / InnoDB / TLS, first page (1,2); live after update (4,5), pinned (3,4)")
     print("fresh ranks (1,3,2,4,5); old unpaid row still 5; ties, atomic rollback, scope, Beijing rollover passed")
     print("two payments 699+501 cents, stored credit 6+5=11 cents (not aggregate 12)")
+    check_consumption(cfg, MONTH, bounds)
 
 
 if __name__ == "__main__":

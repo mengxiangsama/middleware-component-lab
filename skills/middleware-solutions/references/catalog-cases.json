@@ -509,6 +509,21 @@
     ]
   },
   {
+    "question": "邀请记录按本月已消费和未消费筛选，买了 0.99 元但佣金是零，该放在哪一类，分页总数怎么算？",
+    "index_cues": [
+      "本月已消费未消费",
+      "消费有金额但佣金为零",
+      "邀请列表按佣金排序"
+    ],
+    "scenarios": [
+      "invite-contribution-ranking"
+    ],
+    "evidence": [
+      "labs/mysql-invite-ranking/consumption.sql",
+      "labs/mysql-invite-ranking/consumption.py"
+    ]
+  },
+  {
     "question": "发货 CDC 的 MySQL binlog 轮转偏移变小，如何从旧文件续读，旧日志已清理怎么办？",
     "index_cues": [
       "binlog 轮转偏移变小",

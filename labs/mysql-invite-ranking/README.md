@@ -22,3 +22,19 @@ sh labs/mysql-invite-ranking/verify.sh
 - A 由商城 699 分与抽盒 501 分组成，已存佣金 6+5=11 分；不是把合计重新乘 1% 得 12 分。仅核对示例口径，非真实费率或退款业务。
 
 未接生产 API、账本、支付渠道或 BI；未验证并行发布者、旧版本保留、授权实现和大榜性能。[MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [降序索引](https://dev.mysql.com/doc/refman/8.0/en/descending-indexes.html)。
+
+
+<a id="monthly-spend-filter"></a>
+## 另一种列表：按实付筛选、按已存佣金排序
+
+**解决什么问题？** 用户付了 ¥0.99，却因为每笔佣金舍入后是 ¥0 被误放进「未消费」。总数也要跟所选标签走，而不是整张邀请表的行数。
+
+**建议怎么使用？** 直接在邀请列表 Mapper 接入 [消费查询](consumption.sql)，从登录态取邀请人、固定一次请求的北京月份，绑定 [调用参数](consumption.py)。返回状态、金额、已存佣金及过滤总数；默认不过滤，保留所有绑定对象。正实付用 `SPENT`；没有正实付且两个来源均已对齐才是 `UNSPENT`；其他是 `PENDING`。有确认实付但来源未齐时仍是已消费，金额和排名只是当前已知值。
+
+- [建表](schema.sql)：邀请关系驱动一次聚合。两个互不重复的渠道先统一为确认支付事件；渠道内用稳定交易号去重，不按金额去重。如果两个渠道会重复上报同一实付，须先做[来源对账](../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)。同库读取本月付款和覆盖标记；上线时仅当同一邀请人、自然月、渠道已对账，且数据对读者可见后，才写完成标记。示例不实现何时宣布完成；未关月或回填中的范围不能伪造标记。如果改为月内截至某时刻，必须让输入与覆盖标记共享确定的截止时点。
+- [查询](consumption.sql)：按北京时间月初与下月月初转换成 UTC 的半开区间取支付。先按被邀请人汇总和分类；筛选后计算总数，再按已存佣金降序和被邀请人 ID 降序取页。本表同一邀请人内 ID 唯一；有重绑历史的模型应先定义纳入哪段关系，排序用稳定唯一键。结果页为空时仍返回总数，Python 不把空占位当成员。同一读取语句让一页内的列表和总数采用相同口径，不保证多次 HTTP 翻页不变。
+- 示例中的零元确认单没有正实付，所以不算消费；真实赠送单、全退与部分退款、关系变更的归属规则须由产品明确。不要重算费率，也不要把结果当作待发、已发或可提现。若跨页必须一致，另将消费状态、金额和排序一起封版；上文固定月榜样例的排序和 `paid` 定义不同，未验证新口径的封版。
+
+运行同一个 `sh labs/mysql-invite-ranking/verify.sh`。2026-12-12 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。新增断言：商城与抽盒同交易号不丢独立支付；99 分及 90 分都为已消费、佣金零；两笔汇总 300 分且佣金 3 分；零元与月外记录不制造消费；另一邀请人的完成标记不代用。两个来源从一个已齐到都齐，3 人从待统计转未消费，已消费两页和越尾空页均报总数 3，默认 6 人。原固定版本案例也回归通过。未验证真实订单源、覆盖标记发布作业、退款、接口鉴权、跨请求一致性或大榜性能。
+
+[MySQL CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html) · [聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html) · [InnoDB 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)

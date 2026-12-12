@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 被邀请人实际消费但佣金是零，月度已消费怎么筛 | [邀请列表按实付筛选](../../../docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) | 消费状态取有效实付，佣金只用于排序；零元确认、数据未齐、发放记录和固定贡献榜是不同口径。 |
 | 顾客多次部分退款，待结算佣金怎样冲回 | [按原付款累积退款后重算](../../../docs/scenarios/commission-settlement-replay.md#refund-adjustment) | 和退款额度、已发佣金追缴是不同边界；未知渠道结果不冲回，已结算待核对。 |
 | 佣金对账翻页，补录旧日期后既要清单不变又要总数固定 | [固定佣金清单](../../../docs/scenarios/commission-settlement-replay.md) | 区分实时滚动与对账，最大自增 ID 不是提交顺序；不把待发卡算进实发。 |
 | 领奖作废仍占唯一键、只查已领取后插入重复 | [已作废的领奖轮](../../../docs/scenarios/repeatable-reward-claim.md#voided-round) | 旧轮保留身份，查询所有状态，不自动补发或换到下一轮；独立发放须另对账。 |
