@@ -4258,3 +4258,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、实际 ClickHouse 22.8.5.29，SHA-512 校验的官方发行包，回环 HTTP。`sh labs/clickhouse-visit-pv-uv/verify-server.sh --function-scope` 冷下载通过，使用同轮校验包及独立临时目录复跑通过，同时复跑原首页日行和区间行断言。仅按功能号关联把 3 次点击变 6 行；正确排序时背包两行 3/2/1 与 1/0/1（点击/匿名/登录人），确认等价再合并是 4/2/1，不是两个登录人。相同编号和名称的 701 不混，907/1 仍为订单；未知键独立，同键冲突 3 次单列，排序/合并/冲突总数都 9。覆盖重投、重复映射、不同入口同事件号和北京时间边界。未连 Quick BI 或真实采集、未确认真实动作等价；未验映射改版、生产负载及真实身份体系。
 
 Skill 格式与 31 场景、103 条标注检索检查通过；同名排序/重算走访问统计，不与同名箱子明细标识混淆；未在客户端安装或调用。Shell 与差异检查通过。基线无 JAR，云端无 Docker，未创建 JAR/镜像；只结束本轮 Server，删本轮两个独立验证目录及约 677 MiB 同轮预取发行包和解包，核对无残留进程；不动共享缓存，远端核对后清独立检出。
+
+## 2026-12-12 11:00（北京时间）· Redis 重建发货提醒不误确认
+
+同步 main，核对首页、场景、Skill、组件、待办及最近提交。已有裁剪后 Redis＋MySQL 补扫与独立 owner/次数防误 ACK；缺少重启重建时身份复用与消费组起点的验证。对照 [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[建组起点](https://redis.io/docs/latest/commands/xgroup-create/)、[Redis 7.4.12 上游例程](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl) 与 MySQL 锁定读。复用[发货任务方案](scenarios/shipment-task-lease-recovery.md#restart-generation)及[组合例程](../labs/redis-mysql-shipment-trim-recovery/README.md#restart-generation)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d914e55481a45277729df2a9bde7e392f878d6f5)。
+
+OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2；真实 Redis 7.4.12、MySQL 8.0.46（回环 TLS）。`sh labs/redis-mysql-shipment-trim-recovery/verify.sh --restart` 同轮预取和冷下载各通过，原无参数裁剪例程回归通过。禁用 AOF/RDB 的隔离 Redis 正常停止后由新进程重开，同目录不见原 Stream，MySQL 已提交 102 保留。显式制造同消息 ID、消费者及次数，复用 key 时旧 ACK 返回 1，103 离开 pending 而 MySQL 仍 READY；数据库推进代数后新 key 不受旧 ACK 影响（0、新 PEL 仍 2）。当前新代先写的两条提醒，`$` 起点漏读，`0-0` 两条都取到。按 MySQL 补扫 101、103 各处理一次，101、102 重放未重复结果，104 正在执行、105 未到期不动。显式编号用于可重复对照；未验生产协调、多实例故障转移、持久化还原、过期 RUNNING 重领或真实发货。
+
+Skill 格式和 31 场景、104 条检索样例检查通过，分别定位同名重建、裁剪丢正文与外部原单结果未知；未安装调用客户端。Shell、差异检查通过。Docker 不可用，未创建容器、镜像或 JAR；精确清理本轮 Redis/MySQL 进程、冷测临时目录、约 284 MiB 预取解包和临时文件，未动缓存；远端核对后清独立检出。
