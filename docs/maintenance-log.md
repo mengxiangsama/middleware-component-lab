@@ -4266,3 +4266,11 @@ Skill 格式与 31 场景、103 条标注检索检查通过；同名排序/重�
 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2；真实 Redis 7.4.12、MySQL 8.0.46（回环 TLS）。`sh labs/redis-mysql-shipment-trim-recovery/verify.sh --restart` 同轮预取和冷下载各通过，原无参数裁剪例程回归通过。禁用 AOF/RDB 的隔离 Redis 正常停止后由新进程重开，同目录不见原 Stream，MySQL 已提交 102 保留。显式制造同消息 ID、消费者及次数，复用 key 时旧 ACK 返回 1，103 离开 pending 而 MySQL 仍 READY；数据库推进代数后新 key 不受旧 ACK 影响（0、新 PEL 仍 2）。当前新代先写的两条提醒，`$` 起点漏读，`0-0` 两条都取到。按 MySQL 补扫 101、103 各处理一次，101、102 重放未重复结果，104 正在执行、105 未到期不动。显式编号用于可重复对照；未验生产协调、多实例故障转移、持久化还原、过期 RUNNING 重领或真实发货。
 
 Skill 格式和 31 场景、104 条检索样例检查通过，分别定位同名重建、裁剪丢正文与外部原单结果未知；未安装调用客户端。Shell、差异检查通过。Docker 不可用，未创建容器、镜像或 JAR；精确清理本轮 Redis/MySQL 进程、冷测临时目录、约 284 MiB 预取解包和临时文件，未动缓存；远端核对后清独立检出。
+
+## 2026-12-12 12:00（北京时间）· 并发补录登记受影响的首付日期
+
+同步 main，检查首页、Skill、场景目录、待办、MySQL 分册和近期提交。已有全历史重建证明旧日期也得刷新，缺同一会员多个补录如何原子保留正确最早日和刷新清单。对照 [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[事务](https://dev.mysql.com/doc/refman/8.0/en/commit.html)与 [MySQL 8.0.46 InnoDB 上游](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/suite/innodb)，复用[首付场景](scenarios/first-payment-cohort.md#incremental-impact)和[已有 MySQL lab](../labs/mysql-first-payment-backfill/README.md#incremental-impact)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/936ad0198232d7999e40188192f1034f945c44d9)。
+
+托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB／回环 TLS。`sh labs/mysql-first-payment-backfill/verify.sh --impact` 冷下载和预取复跑通过；同脚本无参数的全历史规则回归通过。两连接实际争会员根行，观察者在提交前只见 12 月 3 日和无影响记录；12 月 1 日与 2 日同会员同品类补录后，最终首付是 1 日，只标记全站和商城的 1 日与 3 日，2 日付款入账但不改首付。月底不是依据，样本对照北京时间零点前 1 微秒与整点。按标记重读，3 日商城为 0、全站还有另一人仍为 1。抽赏补录注入故障无事实和影响记录，同键重试只改抽赏；同键冲突拒绝，独立全历史最小日一致。合成数据；未验报表作业、版本发布、真实渠道与生产、跨库或退款更正。
+
+Skill 格式和 31 场景/105 个检索标注通过，区分补录影响、跨源同付款和日级付费统计，未安装调用客户端。Shell／差异检查通过。Docker 不可用，无本轮镜像或 JAR；结束三次本轮测试实例，删除独立测试目录、约 237 MiB 预取解包和依赖，未清共享缓存；远端核验后清检出。
