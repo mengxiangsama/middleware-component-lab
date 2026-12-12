@@ -524,6 +524,19 @@
     ]
   },
   {
+    "question": "本月已消费邀请人按佣金排，第一屏读完有人补付插到前面，怎么在下一页不重复且保留总数？",
+    "index_cues": [
+      "本月已消费未消费",
+      "消费列表固定页码"
+    ],
+    "scenarios": [
+      "invite-contribution-ranking"
+    ],
+    "evidence": [
+      "labs/mysql-invite-ranking/consumption_snapshot.py"
+    ]
+  },
+  {
     "question": "发货 CDC 的 MySQL binlog 轮转偏移变小，如何从旧文件续读，旧日志已清理怎么办？",
     "index_cues": [
       "binlog 轮转偏移变小",

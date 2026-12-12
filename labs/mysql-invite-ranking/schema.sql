@@ -43,3 +43,21 @@ CREATE TABLE monthly_source_ready (
     channel ENUM('MALL','BOX') NOT NULL,
     PRIMARY KEY (inviter,month_start,channel)
 ) ENGINE=InnoDB;
+
+CREATE TABLE spend_snapshot (
+    version_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    inviter BIGINT UNSIGNED NOT NULL,
+    month_start DATE NOT NULL,
+    sources_ready BOOLEAN NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE spend_snapshot_row (
+    version_id BIGINT UNSIGNED NOT NULL,
+    invitee BIGINT UNSIGNED NOT NULL,
+    spent_cent DECIMAL(40,0) UNSIGNED NOT NULL,
+    credit_cent DECIMAL(40,0) UNSIGNED NOT NULL,
+    spend_status ENUM('SPENT','UNSPENT','PENDING') NOT NULL,
+    PRIMARY KEY (version_id,invitee),
+    KEY status_rank (version_id,spend_status,credit_cent DESC,invitee DESC),
+    FOREIGN KEY (version_id) REFERENCES spend_snapshot(version_id)
+) ENGINE=InnoDB;

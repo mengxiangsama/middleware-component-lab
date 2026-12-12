@@ -234,7 +234,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [钱包和背包价值筛选](../scenarios/wallet-bag-segment.md)：[MySQL 实测](../../labs/mysql-wallet-bag-segment/README.md)区分读到不同时间与真正分开提交；后者另见[两边齐了才发布](../../labs/mysql-wallet-bag-segment/README.md#paired-publication)的 MySQL 并发和回滚实测。
 
-[邀请贡献榜翻页](../scenarios/invite-contribution-ranking.md)：按版本固定排名和已付筛选，避免翻页中有人上涨而漏掉；[按本月实付筛选](../scenarios/invite-contribution-ranking.md#monthly-spend-filter)不误把零佣金当未消费。[MySQL 样例](../../labs/mysql-invite-ranking/README.md)。
+[邀请贡献榜翻页](../scenarios/invite-contribution-ranking.md)：按版本固定排名和已付筛选，避免翻页中有人上涨而漏掉；[按本月实付筛选](../scenarios/invite-contribution-ranking.md#monthly-spend-filter)不误把零佣金当未消费；[固定消费页码](../scenarios/invite-contribution-ranking.md#pinned-monthly-spend)用于跨页保持口径。[MySQL 样例](../../labs/mysql-invite-ranking/README.md)。
 
 [限品优惠券门槛](../scenarios/coupon-scoped-threshold.md)：先按券范围匹配购物车行，再累计合资格金额。叠加全单活动时，另用[最终应付比较示例](../../labs/mysql-coupon-scope/README.md#order-promotion)核对券前、券后门槛与不选券。提交阶段见[活动版本与核销事务](../../labs/mysql-coupon-scope/README.md#promotion-checkout)。[运行 MySQL 8.0 示例](../../labs/mysql-coupon-scope/README.md)，核对满百混合商品、同价多行和改价；[同库核销](../../labs/mysql-coupon-scope/README.md#确认下单与核销)另测同券竞争和订单回滚；[券版本与范围更新](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)验证运营先改、先下单两种顺序。两套规则必须一起改版时，见[券与满减共用一个发布版本](../../labs/mysql-coupon-scope/README.md#promotion-bundle)，用一致快照避免分次读跨过发布。前端两列表用[一次分类的结算预览](../../labs/mysql-coupon-scope/README.md#coupon-lists)，不要用两条条件各算一份。
 

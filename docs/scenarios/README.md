@@ -20,7 +20,7 @@
 | checkout-stock-reservation | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 最后一件库存；下单超卖；购物车并发结算；缺货回滚；同一结算请求；MySQL扣库存；下单关单同表；旧结算请求不重开；扣库存锁超时；下单死锁重试；1205/1213；提交断线；08S01；按原键查订单；每日限购并发；跨天取消还原日；重试键不代替额度；购物车改数量；旧结算报价拒绝；已受理同键回原单 |
 | coupon-scoped-threshold | [限品优惠券门槛](coupon-scoped-threshold.md) | 限品优惠券；指定商品券；整车满百；凑满减；按商品范围算门槛；SPU 优惠券；两行同价；改价复算；同券并发下单；核销后失败回滚；一张券叠全单满减；小券比大券便宜；不选优惠券更省；满减规则变更；旧报价不核销；手选券不替换；运营改券门槛或适用 SPU；券和满减一起改版；旧活动与新券拼价；可用不可用重复；指定商品还差多少 |
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额；整版发布；活动指针；请求不混读 |
-| invite-contribution-ranking | [邀请贡献榜翻页](invite-contribution-ranking.md) | 邀请记录；月贡献榜翻页；付款后排名上升；已付未付筛选；固定榜单版本；本月已消费未消费；消费有金额但佣金为零；邀请列表按佣金排序 |
+| invite-contribution-ranking | [邀请贡献榜翻页](invite-contribution-ranking.md) | 邀请记录；月贡献榜翻页；付款后排名上升；已付未付筛选；固定榜单版本；本月已消费未消费；消费有金额但佣金为零；邀请列表按佣金排序；消费列表固定页码 |
 | repeatable-reward-claim | [循环任务领奖重试](repeatable-reward-claim.md) | 循环领奖；同一次点击重试；固定领取轮次；累计够领多轮；领取回执；110/20；发奖写一半回滚；进度事件重投；不同来源事件同号；错误解锁轮次；作废仍占唯一键；作废轮不自动补发 |
 | commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时；未发放摘要不计总数；佣金发放分页；结算同日游标；推广关系切换后回调晚到；按实付时点计提；原付款号不重复给另一人；佣金对账导出；补录后固定清单；最大ID不是提交顺序；部分退款冲回待结算佣金；累计退款重算净佣金 |
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在；释库后迟到付款；同笔支付换通知 ID；同单第二笔收款；按渠道交易号去重 |
