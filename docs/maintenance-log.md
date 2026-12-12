@@ -4314,3 +4314,11 @@ OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、实际 MySQL 
 托管 Debian 13 x86_64、CPython 3.12.16、Distribution 官方 3.0.0 Linux amd64 二进制（固定 SHA-256）。`sh labs/oci-registry-platform-gate/verify.sh` 冷下载和预取校验复跑通过。真实 HTTP 上传 OCI manifest、索引、config 和一个不可执行合成层；双平台时实取目标子摘要及 config，不把索引当子摘要。tag 重指 ARM-only 后 amd64 拒绝，原摘要在仓库仍保留时可读；单 ARM、宣称 AMD64 但 config ARM、同平台歧义均拒绝；HTTP 404 与停服是不同错误。CLI 0/非 0 的真实输出核对。未运行容器、CPU 变体、Docker mediaType 实例、签名、真实账号或 ACR/OSS/ACK，也未连接 OpenSearch 索引。
 
 34 场景、110 条标注、Skill 格式、Shell、差异检查通过；区分目标 registry、OSS TAR 和索引快照，未调用客户端。Docker 不可用，无镜像/JAR；本轮三个隔离进程、临时库和约 61 MiB 预取包及二进制已清，未改缓存；远端核对后移除检出。
+
+## 2026-12-12 18:00（北京时间）· Go 卡价数据入榜前校验
+
+同步 main，核对首页、组件、待办、Skill、场景及近期提交。已有同评级涨跌、历史回填和小数存储，但未覆盖来源字符串、空金额、时间契约是否能先进入标准成交数据。依据 [Go JSON](https://pkg.go.dev/encoding/json#Unmarshal)、[时间解析](https://pkg.go.dev/time#ParseInLocation)、[HTTP](https://pkg.go.dev/net/http#Client.Do)，补[场景入口](scenarios/card-grade-return.md#intake-contract)与[回环例程](../labs/go-card-feed-intake/README.md)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48d531d21947146ebf1c0a52b7f54e6c0651f69a)。
+
+OpenAI 托管 Debian 13 x86_64、官方 Go 1.27.5（固定归档摘要验证），实际标准库 net/http、encoding/json 和 httptest 回环。实验目录下 `GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...` 与 `go test -race -v -count=1 ./...` 均通过。4 条仅 1 条标准成交，1.2345 精确是 12345 万分单位，USD 缺字段、null 与真零三态保留；挂牌、未经确认的 -2 和坏日期不入，未知时区或成交时间含义不入。样本契约北京零点正确转前一日 16:00 UTC，不拿 LastOnTime 兜底。HTTP 503、短读取、截断及额外 JSON、超限全页无输出；第二行金额非法/溢出/四位约束或重复身份导致整页拒绝。状态/时区仅合成契约，未探测真实接口；不声称 Go 与 MySQL/BI 联调、也未验跨页和历史修订。
+
+34 场景、111 条标注、gofmt、差异与 Skill 格式检查通过，未调用客户端。Docker 不可用，无 JAR/镜像；回环服务、344 MiB 同轮下载/解包、227 MiB 隔离 Go 构建缓存及临时目录已清，未动共享缓存，远端确认后移除独立检出。
