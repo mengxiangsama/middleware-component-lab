@@ -66,7 +66,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | ClickHouse 已用 FINAL，旧库存或已删除商品为何还在 | [ClickHouse 跨分片商品当前版本](docs/scenarios/clickhouse-product-current-version.md) |
 | 两人抢最后一件怎样不超卖，或同一人并发下单怎样守住每日限购 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |
 | 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) |
-| 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) |
+| 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) · [验签通过仍需核对订单](docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) |
 | 优惠后分次退款怎样不超实付，支付宝如何确认第二笔 | [部分退款金额与额度](docs/scenarios/partial-refund-budget.md) · [查满不释放额度](docs/scenarios/partial-refund-budget.md#dispatch-retry) |
 | 积分兑换取消后，如何查多返、少返或返了两次 | [积分兑换撤销返还对账](docs/scenarios/wallet-redemption-reversal.md) |
 | 余额加背包可兑换价值超过 5000，兑换中怎样不误选 | [钱包和背包价值筛选](docs/scenarios/wallet-bag-segment.md) · [两边分开提交时先对齐](docs/scenarios/wallet-bag-segment.md#paired-publication) |

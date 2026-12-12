@@ -6,7 +6,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
-| [支付宝 EasySDK](https://github.com/alipay/alipay-easysdk) | App Pay 请求签名与每单有效期；[部分退款按原号验签查单](../../labs/alipay-easysdk-partial-refund/README.md)（真实 SDK＋本地回环桩）。**支付串离线实测** · [支付串参数与签名](../../labs/alipay-easysdk-app-timeout/README.md) · [查单、关单及迟到回调边界](../scenarios/payment-notify-idempotency.md#alipay-app-orderstring)。 |
+| [支付宝 EasySDK](https://github.com/alipay/alipay-easysdk) | App Pay 请求签名与每单有效期；[部分退款按原号验签查单](../../labs/alipay-easysdk-partial-refund/README.md)（真实 SDK＋本地回环桩）。[回调验签与 MySQL 订单核对](../../labs/mysql-payment-notify-idempotency/README.md#signed-notify-order-match)（合成签名） · **支付串离线实测** · [支付串参数与签名](../../labs/alipay-easysdk-app-timeout/README.md) · [查单、关单及迟到回调边界](../scenarios/payment-notify-idempotency.md#alipay-app-orderstring)。 |
 
 ## 消息
 

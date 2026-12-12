@@ -50,3 +50,13 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 - **最小验证**：装 Python 3.12 后运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify.py`。2026-12-08 自有云 SQLite 3.53.1：仅状态留待查，确认未付与全退走不同分支；两个连接重放只留一条分类，回滚后重试保留一条，原订单和预留未被更新。异额、异币或其他交易不会放行。未连支付宝、未实测付款归还或外部工作流。
 
 如果问题是已付款后多条售后申请会不会超过实付，而不是支付回调是否触发履约，见[同笔付款的部分退款额度](partial-refund-budget.md)。
+
+
+<a id="signed-notify-order-match"></a>
+## 支付宝回调验签通过，仍不能直接标记已付款
+
+**解决什么问题？** 一个正确签名的通知可能不是当前应用、收款方、订单、付款状态或金额。验签只能说明这组字段确由持有对应私钥的一方签过。
+
+**建议怎么使用？** 回调入口用服务端选定的渠道公钥调用 EasySDK `verifyNotify`，再对照该入口受理的应用与签约收款方，校验状态和金额格式。将验证过的证据传给 MySQL 事务，按可信商户及订单核对预期实付和币种，然后处理通知与交易两层幂等。先提交再确认成功；字段不匹配不改变订单、账本或履约。异常处理和响应文本要依当前渠道协议配套，不从客户端表单选择受信任配置。
+
+[联调步骤与结果](../../labs/mysql-payment-notify-idempotency/README.md#signed-notify-order-match) · [实际 EasySDK 验签](../../labs/mysql-payment-notify-idempotency/VerifySigned.java) · [入账桥接实测](../../labs/mysql-payment-notify-idempotency/signed_bridge.py)。合成签名联调中，改签名后金额、错误签名者、另一个有效签名应用或收款方均不入账；有效签名但异额或商户归属不符的订单同样不入账。正确付款与两类重放只产生一笔交易、一条待履约。未接生产平台及真实回调 HTTP。

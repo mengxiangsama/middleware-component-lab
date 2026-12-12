@@ -26,6 +26,7 @@
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |
 | 未付款关单退券，旧关单重试时下一单已占券 | [关单与退回原占用](../../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return) | 不是限品门槛或已付款后的换券退款；同库 MySQL 实测仅退原订单的占用，不续期，支付结果未知先对账。 |
+| 支付宝回调验签成功，金额、应用、商户或订单不匹配 | [验签后的入账核对](../../../docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) | 签名只认证内容，只有可信渠道身份和本地订单匹配才能进入事务；不是退款查单。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |
 | Broker 停机时下架，恢复后补投并收到旧库存 | [下架补投与 Redis 版本守卫](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) | 区分 MySQL 未发、Broker 未确认与 Redis 陈旧；不是下单扣减，也不把单 Broker 当成集群故障验证。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |

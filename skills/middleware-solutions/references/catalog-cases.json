@@ -1269,5 +1269,19 @@
       "labs/go-card-feed-intake/feed.go",
       "labs/go-card-feed-intake/feed_test.go"
     ]
+  },
+  {
+    "question": "支付宝通知 RSA2 验签通过，收款方或订单金额不符，能不能标记已付和触发履约？",
+    "index_cues": [
+      "支付宝回调签名有效但商户不符",
+      "验签通过仍要核对订单金额"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/mysql-payment-notify-idempotency/VerifySigned.java",
+      "labs/mysql-payment-notify-idempotency/signed_bridge.py"
+    ]
   }
 ]

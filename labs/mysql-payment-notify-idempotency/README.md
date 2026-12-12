@@ -31,3 +31,23 @@ sh labs/mysql-payment-notify-idempotency/verify.sh
 2026-12-09，托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 / InnoDB READ COMMITTED。只验证数据库处理已归一化的合成成功回执，未验证真实扣款、渠道验签、查单、退款、关单、实际履约投递或跨库。
 
 官方资料：[MySQL 主键/唯一约束](https://dev.mysql.com/doc/refman/8.0/en/constraint-primary-key.html) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL 提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+
+<a id="signed-notify-order-match"></a>
+## 回调验签与真实 MySQL 入账的合成联调
+
+**解决什么问题？** 回调已验签但签约应用、收款方、订单归属或实付金额不一致，不能因为签名有效就改订单。比如订单应付 ¥19.90，另一个合法签名声称 ¥19.91，应拒绝入账，而不是覆盖应付或发货。
+
+**建议怎么使用？** 在 Java Web 接收入口，通过预先配置的渠道公钥做 RSA2 验签并核对当前入口的 `app_id`、`seller_id` 和可受理成功状态。用精确十进制转换后，把通过该入口检查的字段交给现有 MySQL 订单事务；该事务仍需要检查订单所属渠道/商户和金额币种，并按通知和交易分别去重。
+
+1. [Java 验签](VerifySigned.java)使用 EasySDK 2.2.3 的 `Factory.Payment.Common().verifyNotify`。合成平台使用独立临时 RSA 密钥签名，服务端只信配置中的平台公钥；样例固定一个应用、一个收款方以及 CNY 契约，不从表单选择租户／签名算法。本例只受理 `TRADE_SUCCESS`；渠道的其他终态、账单核查和失败应答由实际接入约定补齐。
+2. [测试桥](signed_bridge.py)在同一例程将已通过 Java 入口的结构化字段送给[原 MySQL 事务](verify.py)，不是把标准输出当网关或新增不验签端点。Java 入口使用预解析的 Map，未接 Web Controller；实际解析表单时必须按协议正确解码并处理重复字段、异常和证书轮换。事务中对照商户、金额和币种；登记到本地 outbox 不代表发货已成功。重复通知/同笔交易仍需使用原键。
+3. 运行命令用原例的 [SDK 摘要依赖清单](../alipay-easysdk-app-timeout/artifacts.txt)，在 Linux x86_64 非 root 环境运行，需 Java 21 源码运行、Python 3/pip、curl、dpkg-deb、sha256sum。JVM 与 MySQL 用隔离合成数据，无外部账号。
+
+```sh
+sh labs/mysql-payment-notify-idempotency/verify.sh --signed
+```
+
+2026-12-13，托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.12、CPython 3.12.16／PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。改签后金额与非预期密钥签名被拒；合法签名的错应用、错收款方、待付款状态、19.901 不进入 MySQL 入账。19.91 和同一收款方通知指向另一商户订单均在实际事务拒绝，inbox、交易、待发均为零，之前不匹配的通知不占掉后来正确通知的原键。正确的 19.90、原通知重投、另一个通知写作 19.9000，最终 2 条通知／1 笔实付／1 条待履约；另一商户仍 PENDING。未测试支付宝真实回调、解析、安全证书部署、通知应答协议、真实扣款或跨库履约。
+
+[EasySDK 官方 API：verifyNotify](https://github.com/alipay/alipay-easysdk/blob/master/APIDoc.md)。
