@@ -4394,3 +4394,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0、Connector/J 8.4.0、真实 MySQL 8.0.46 InnoDB 回环 TLS、临时 JDK HTTP 服务。`sh labs/poi-shipment-literal-id/verify.sh --receipt` 冷依赖/预取 MySQL 均通过；`--mysql` 回归通过。三次竞争均观察回执主键记录真实锁等待，独立 GET 在提交前均为未查到且库没有可见行。首份提交后同业务内容（两份 XLSX 字节不同）都返 2/0；不同运单和明细的同号请求 409。首份提交前回滚时不绑定原内容，等待的有效文件提交 2/0，仅该文件的两行可见。每次只留下 1 个回执。没有并发压测、真实鉴权、Spring multipart 并发、大表、承运商写入或聚米联调。
 
 **入口和清理**　[场景](scenarios/shipment-file-import.md#concurrent-upload-receipt)与[示例](../labs/poi-shipment-literal-id/README.md#concurrent-upload-receipt)从首页/POI 组件互链。Skill 格式、35 场景/120 标注检索、与按原号只读查询和承运商创建无回包的人工对照、Shell 语法、Git 差异检查通过；没有在实际客户端安装或调用。三轮各 13 个临时 JAR、生成的类文件和 XLSX 随独立临时目录清掉，独立预取约 237 MiB 已移除，测试实例已退出；未使用 Docker 或共享 Maven 缓存。非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/203861fc06cd7a8ca2bac2645799d7f6d7289451)。
+
+## 2026-12-13 07:00（北京时间）· 下架事件发布确认没到
+
+**选题**　同步 main `83c16c0`，核对首页、缓存和消息组件、库存场景、待办和原停机补投用例。Broker 停机收不到发布与 Broker 已收到但发布 Worker 没有确认不同；补已有主线的确认失败路径。对照 [JetStream 官方发布说明](https://docs.nats.io/learn/jetstream/publishing)、[nats.py 官方去重用例](https://github.com/nats-io/nats.py/blob/main/examples/docs/learn_jetstream_publishing_dedup.py)与 [Redis EVAL](https://redis.io/docs/latest/commands/eval/)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16，真实 MySQL 8.0.46 + PyMySQL 1.1.2、NATS 2.15.3 + nats-py 2.13.0、Redis 7.4.12 + redis-py 5.2.1。`sh labs/mysql-redis-stock-view/verify.sh --jetstream-puback` 冷依赖、复用本轮私有依赖两次通过；原 `--jetstream` 停机和默认读侧也通过。独立测试连接收到真实 PubAck 而发布 Worker 未见，Stream 读回证明已写而 SQL 仍待发；3 秒内原 ID 复投返回原序号 1，窗口过后第二次下架的同一 ID 获得 3/4，Redis 报重放；后来旧在售消息序号 5 仍判旧。SKU 下架且库存 0，固定 TTL 无变化；数据库只记三条源事件已发，消费无未确认。未测 TCP 断链、集群切换、多发布 Worker 并发、生产或交易扣减。
+
+**入口与清理**　[库存场景](scenarios/stock-display-out-of-order.md#jetstream-lost-puback) · [联调例程与核对](../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback)。Skill 格式、35 场景/121 标注案例、人工区别发布/消费确认与下单扣减、Shell 语法及 Git 差异检查通过；未安装或调用实际用户客户端。三个真实服务均退出，冷下载、Redis 构建物、临时库与约 265 MiB 私有复用依赖均移除，JAR 基线不变，无 Docker 镜像或共享缓存变更。非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/222332b8fbb0db3a935a37847abec36abfe994ab)。
