@@ -55,7 +55,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 当天没有新报价，日末卡价怎么显示 | [卡价日末估值与历史报价](docs/scenarios/card-price-as-of-day.md) |
 | 卡价变动四位小数丢失，扩列能不能找回 | [卡价小数精度与回填](docs/scenarios/card-price-precision.md) |
 | 同一卡不同评级都涨却显示跌，按最新价格如何分档 | [卡片同评级涨跌](docs/scenarios/card-grade-return.md) |
-| 未登录访问算几次，选多天时登录访问人数怎么算 | [首页访问量与登录人数](docs/scenarios/visit-pv-uv.md) |
+| 未登录访问算几次，选多天时登录访问人数怎么算 | [首页访问量与登录人数](docs/scenarios/visit-pv-uv.md) · [同名功能排序或合并](docs/scenarios/visit-pv-uv.md#function-scope) |
 | 北京时间凌晨付款归错日，日报为什么扫太多 | [销售日报的日界与范围](docs/scenarios/daily-sales-day-boundary.md) · [两边记录同一笔款](docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) |
 | 注册后第 30 天的留存是 0%，还是访问数据没齐 | [注册队列留存真零与待统计](docs/scenarios/signup-cohort-retention.md) |
 | 会员沉默 30 天后回访付费，还是注册后迟到首访付费 | [沉默回流付费](docs/scenarios/dormant-user-return-payment.md) |

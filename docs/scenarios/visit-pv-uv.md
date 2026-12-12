@@ -23,3 +23,13 @@ sh labs/mysql-visit-pv-uv/verify.sh
 如果接的是 ClickHouse，用[相应查询](../../labs/clickhouse-visit-pv-uv/report.sql)绑定页面和北京时间区间。查询按同内容重投去重，不处理同事件 ID 的冲突。趋势没有日行时先确认采集完整再补零；顶部区间人数不要累加日行。运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 复现 8 次、登录人数 3。
 
 如果是旧版 22.8.5.29，保留 SQL 的 `group_by_use_nulls=1`，用空日期区分区间行。此版实测原 `GROUPING(day)` 写法会把汇总标成 1970-01-01，虽然 SQL 本身不报错。复现：`sh labs/clickhouse-visit-pv-uv/verify-server.sh`。
+
+<a id="function-scope"></a>
+
+## 点击排行：同名放一起，不一定合成一行
+
+**解决什么业务问题？** 看板想让同名功能挨着显示。有些入口同名却是不同动作，也可能复用同一编号。如果按名称或编号汇总，首页、进入小程序、背包、订单都可能被算错。
+
+**建议怎么使用？** 只是调整显示时，按功能名排序，保留「入口／页面 + 功能号 + 动作号」作行标识，不改口径。确实要合成一行时，先确认原始动作的业务含义和会员 ID 是否通用；只把确认等价的动作映射到同一个指标键，从明细重新算登录人数，不能加各入口的人数。
+
+[ClickHouse 运行教程](../../labs/clickhouse-visit-pv-uv/README.md#function-scope) · [查询 SQL](../../labs/clickhouse-visit-pv-uv/function-report.sql)覆盖相同名称、编号复用、同会员跨入口和映射冲突。例程用合成编号说明风险，不确认任何现网埋点的等价关系。若数据已在 MySQL，可用相同复合键关联并按范围 `COUNT(DISTINCT member_id)`；本小节只实测 ClickHouse，另外可参考[既有 MySQL 去重实验](../../labs/mysql-visit-pv-uv/README.md)。

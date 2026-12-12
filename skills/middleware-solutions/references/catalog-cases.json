@@ -1056,5 +1056,20 @@
       "labs/spring-session-redis-filter-outage/README.md",
       "labs/spring-session-redis-filter-outage/SessionServer.java"
     ]
+  },
+  {
+    "question": "点击看板能否把同名功能排序放在一起？不同入口都叫背包，功能编号跨入口冲突时怎样不误合并，也能正确重算登录人数？",
+    "index_cues": [
+      "同名功能排序",
+      "功能编号跨入口冲突",
+      "合并点击口径"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/clickhouse-visit-pv-uv/README.md",
+      "labs/clickhouse-visit-pv-uv/function-report.sql"
+    ]
   }
 ]

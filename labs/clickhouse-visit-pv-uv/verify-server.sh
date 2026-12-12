@@ -5,5 +5,10 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/ch-visit-22.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+case "${1:-}" in
+    "") checker=verify_server.py ;;
+    --function-scope) checker=verify_function_scope.py ;;
+    *) echo "Usage: $0 [--function-scope]" >&2; exit 2 ;;
+esac
 . "$here/server-env.sh"
-python3 -B "$here/verify_server.py" "$ch22" "$tmp/instance"
+python3 -B "$here/$checker" "$ch22" "$tmp/instance"
