@@ -4250,3 +4250,11 @@ OpenAI 托管 Debian Linux x86_64 / CPython 3.12.16 / ClickHouse 22.8.5.29 单�
 - **真实实测**：OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB TLS，`sh labs/mysql-commission-settlement/verify.sh --refund-adjustment`。合成原付款 ¥199.99、1%：两笔各退 ¥0.50，分别独立截分会少冲 1 分，净待结算 ¥1.99→¥1.99→¥1.98；真正观测两个事务等待同一原付款主键锁。插入流水后故障整个回滚，重试生效；未确认不写、同号重放返首次、不接受改额/换付款或超过实付。再退 ¥198.99 净额为 0，流水累计恰冲 ¥1.99。另造同一退款号指向两笔付款，确认被唯一键等待拦住，失败方用新事务识别冲突且余额不动。首笔零差额也有处理记录。
 - **回归 / Skill**：原 MySQL 结转与 `--page` 回归；新模式在预取与独立下载验证后通过。Python、Shell、Git diff、Skill 格式和目录检查（31 场景、102 问法）。人工按“部分退款冲回待结算佣金 / 累计退款重算净佣金”找到方案，区别支付渠道退款额度与已结算追缴；未装客户端或调用。
 - **边界与清理**：同库但独立投影，不联调既有账户结转、实际费率政策、账期、汇总报表、已结算账本、真实退款或提现。参考 [InnoDB 锁读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。云电脑无 Docker，JAR 基线为零；清理本轮 MySQL、依赖副本、临时数据库和失败轮留存的产物，不动共享缓存。远端核验后移除独立检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/993bc55ef587975f9c9a158334e633df697990fb)。
+
+## 2026-12-12 10:00（北京时间）· 点击排行同名排序与口径合并
+
+同步 main、查看首页、Skill、场景目录和待办、ClickHouse 分册及近期验证。已有日与区间访客去重，但缺少同名功能排在一起和合成一行的区别。对照 [JOIN](https://clickhouse.com/docs/sql-reference/statements/select/join)、[uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) 与 [22.8 官方发行](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)，在[场景](scenarios/visit-pv-uv.md#function-scope)内扩展[现有例程](../labs/clickhouse-visit-pv-uv/README.md#function-scope)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/122af5545657903ccd8f759e815317a255fe3723)。
+
+OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、实际 ClickHouse 22.8.5.29，SHA-512 校验的官方发行包，回环 HTTP。`sh labs/clickhouse-visit-pv-uv/verify-server.sh --function-scope` 冷下载通过，使用同轮校验包及独立临时目录复跑通过，同时复跑原首页日行和区间行断言。仅按功能号关联把 3 次点击变 6 行；正确排序时背包两行 3/2/1 与 1/0/1（点击/匿名/登录人），确认等价再合并是 4/2/1，不是两个登录人。相同编号和名称的 701 不混，907/1 仍为订单；未知键独立，同键冲突 3 次单列，排序/合并/冲突总数都 9。覆盖重投、重复映射、不同入口同事件号和北京时间边界。未连 Quick BI 或真实采集、未确认真实动作等价；未验映射改版、生产负载及真实身份体系。
+
+Skill 格式与 31 场景、103 条标注检索检查通过；同名排序/重算走访问统计，不与同名箱子明细标识混淆；未在客户端安装或调用。Shell 与差异检查通过。基线无 JAR，云端无 Docker，未创建 JAR/镜像；只结束本轮 Server，删本轮两个独立验证目录及约 677 MiB 同轮预取发行包和解包，核对无残留进程；不动共享缓存，远端核对后清独立检出。
