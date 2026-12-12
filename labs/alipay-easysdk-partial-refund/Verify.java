@@ -4,6 +4,8 @@ import com.alipay.easysdk.payment.common.models.AlipayTradeFastpayRefundQueryRes
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpServer;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -103,12 +105,59 @@ class Verify {
         return new Step(QUERY, SECOND, amount, order, request, status, signed);
     }
 
+    static final String BUDGET_REF = "p1-B";
+
+    static void exerciseBudgetAdapter() throws Exception {
+        // Only the integration verifier uses this stdin/stdout transport. It is not an API.
+        var in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        for (String line; (line = in.readLine()) != null;) {
+            var parts = line.split("\t", -1);
+            require(parts.length == 4 && ORDER.equals(parts[1]) && BUDGET_REF.equals(parts[2])
+                && "3999".equals(parts[3]), "unexpected fixture operation");
+            var operation = parts[0];
+            var ref = parts[2];
+            var cents = Long.parseLong(parts[3]);
+            if ("SEND".equals(operation)) {
+                var result = Factory.Payment.Common().optional("out_request_no", ref)
+                    .refund(parts[1], BigDecimal.valueOf(cents, 2).toPlainString());
+                require("10000".equals(result.getCode()) && "Y".equals(result.getFundChange())
+                    && "99.99".equals(result.getRefundFee()), "wrong aggregate refund result");
+                System.out.println("AGGREGATE_ONLY\t" + result.getRefundFee());
+            } else {
+                require("QUERY".equals(operation), "expected QUERY");
+                AlipayTradeFastpayRefundQueryResponse result;
+                try {
+                    result = Factory.Payment.Common().queryRefund(parts[1], ref);
+                } catch (RuntimeException rejected) {
+                    require(rejected.toString().contains("验签失败"), "unexpected SDK failure");
+                    System.out.println("BAD_SIGNATURE");
+                    continue;
+                }
+                if (!confirms(result, ref, cents)) {
+                    System.out.println("NO_MATCH");
+                    continue;
+                }
+                var found = new BigDecimal(result.getRefundAmount()).movePointRight(2).longValueExact();
+                System.out.println("CONFIRMED\t" + result.getTradeNo() + "\t"
+                    + result.getOutRequestNo() + "\t" + found);
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        boolean budget = args.length == 1 && "--budget-bridge".equals(args[0]);
+        require(budget || args.length == 0, "unsupported mode");
         var generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         var merchant = generator.generateKeyPair();
         var gateway = generator.generateKeyPair();
-        var steps = List.of(
+        var steps = budget ? List.of(
+            new Step(REFUND, BUDGET_REF, "39.99", ORDER, null, "Y", true),
+            new Step(QUERY, BUDGET_REF, "39.99", ORDER, BUDGET_REF, "REFUND_SUCCESS", false),
+            new Step(QUERY, BUDGET_REF, "39.99", ORDER, "p1-A", "REFUND_SUCCESS", true),
+            new Step(QUERY, BUDGET_REF, "39.98", ORDER, BUDGET_REF, "REFUND_SUCCESS", true),
+            new Step(QUERY, BUDGET_REF, "39.99", ORDER, BUDGET_REF, "REFUND_SUCCESS", true)
+        ) : List.of(
             new Step(REFUND, FIRST, "60.00", ORDER, null, "Y", true),
             new Step(REFUND, SECOND, "39.99", ORDER, null, "Y", true),
             new Step(REFUND, SECOND, "39.99", ORDER, null, "N", true),
@@ -155,6 +204,12 @@ class Verify {
             config.merchantPrivateKey = Base64.getEncoder().encodeToString(merchant.getPrivate().getEncoded());
             config.alipayPublicKey = Base64.getEncoder().encodeToString(gateway.getPublic().getEncoded());
             Factory.setOptions(config);
+
+            if (budget) {
+                exerciseBudgetAdapter();
+                require(cursor.get() == steps.size(), "wrong number of signed HTTP exchanges");
+                return;
+            }
 
             var first = Factory.Payment.Common().optional("out_request_no", FIRST).refund(ORDER, "60.00");
             var second = Factory.Payment.Common().optional("out_request_no", SECOND).refund(ORDER, "39.99");

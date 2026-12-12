@@ -1297,5 +1297,19 @@
       "labs/mysql-first-payment-backfill/publish-schema.sql",
       "labs/mysql-first-payment-backfill/verify_publish.py"
     ]
+  },
+  {
+    "question": "支付宝验签接 MySQL 退款台账，第二笔同步回包累计 99.99 元，还要查原号才能记 39.99 元吗？",
+    "index_cues": [
+      "支付宝验签接 MySQL 退款台账",
+      "支付宝累计退款金额"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/alipay-easysdk-partial-refund/Verify.java",
+      "labs/mysql-partial-refund-budget/dispatch_alipay.py"
+    ]
   }
 ]

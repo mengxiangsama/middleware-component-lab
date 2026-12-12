@@ -38,9 +38,13 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；文件库本轮验证�
 
 若具体表现是“HTTP 断连，但渠道可能已收；首次查单还没找到”，继续看 [MySQL＋回环 HTTP 联调](../../labs/mysql-partial-refund-budget/README.md#dispatch-http) 与[可执行代码](../../labs/mysql-partial-refund-budget/dispatch_http.py)。隔离实验用 1 次 POST、3 次同号 GET 复现先 404、再 200 但差一分、最后证据匹配；前两步持续保留 ¥60，最终只记一次。命令 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-http`；这只证明合成端点，不代表任何真实支付渠道的 404 含义或接入完成。
 
+<a id="dispatch-alipay"></a>
+
 ## 支付宝第二笔退款：累计 99.99 元，并不是这次退 99.99 元
 
-用 [EasySDK 2.2.3 回环实测](../../labs/alipay-easysdk-partial-refund/README.md)：同一原交易先退 ¥60.00，再申请 ¥39.99。同步接口的 `refund_fee` 是原交易累计额；按原退款号查询，才用 `refund_amount` 核对这一笔。方案要求 SDK 验签，再核对订单、渠道交易号、退款号、单笔分值和 `REFUND_SUCCESS`；仅 `code=10000`、差一分或签名无效都不能记成功。保留未知占额，沿用原号，别把查不到当最终失败。完整命令：`sh labs/alipay-easysdk-partial-refund/verify.sh`。SDK＋回环桩与上文 MySQL 例程分别实测，没有支付宝外部网关、到账或与 MySQL 联调。
+用 [EasySDK 2.2.3 回环实测](../../labs/alipay-easysdk-partial-refund/README.md)：同一原交易先退 ¥60.00，再申请 ¥39.99。同步接口的 `refund_fee` 是原交易累计额；按原退款号查询，才用 `refund_amount` 核对这一笔。方案要求 SDK 验签，再核对订单、渠道交易号、退款号、单笔分值和 `REFUND_SUCCESS`；仅 `code=10000`、差一分或签名无效都不能记成功。保留未知占额，沿用原号，别把查不到当最终失败。完整命令：`sh labs/alipay-easysdk-partial-refund/verify.sh`。单组件命令没有启动 MySQL。
+
+要落到额度和台账，运行 [EasySDK＋MySQL 组合实测](../../labs/mysql-partial-refund-budget/README.md#dispatch-alipay)：`sh labs/mysql-partial-refund-budget/verify.sh --dispatch-alipay`。从已占额记录按原号查单，经真实 SDK 验签，合成回包串到第一笔或差一分时继续占 ¥39.99；证据吻合后恰好记一笔 ¥39.99，旧 Worker 与重复结果不多记。[回环 Java 适配器](../../labs/alipay-easysdk-partial-refund/Verify.java) · [MySQL 测试桥和断言](../../labs/mysql-partial-refund-budget/dispatch_alipay.py)。从未连接外部支付宝网关，不验证到账。
 
 <a id="dispatch-retry"></a>
 

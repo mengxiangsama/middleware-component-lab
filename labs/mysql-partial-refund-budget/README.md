@@ -134,3 +134,26 @@ sh labs/mysql-partial-refund-budget/verify.sh --dispatch-retry
 2026-12-12 北京时间 04:00 轮，OpenAI 托管 Debian 13 x86_64、Python 3.12.16、MySQL Community 8.0.46、InnoDB/TLS、PyMySQL 1.1.2。测试使用可控时间、合成渠道证据和手动驱动的真实 SQL 扫描/领取事务；实际路径用取锁后的 `UTC_TIMESTAMP(6)`。不等同于真实调度器、HTTP 重试或外部退款验证；[此前回环 HTTP](#dispatch-http)是独立验证。未验多实例吞吐、公平性、强停进程、人工工单、渠道调用限流或到账。
 
 官方资料：[InnoDB 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL UTC_TIMESTAMP](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html#function_utc-timestamp)。
+
+<a id="dispatch-alipay"></a>
+
+## 支付宝第二笔部分退款：验签查单结果怎样接到 MySQL
+
+**解决什么问题？** 一笔 ¥99.99 已退 ¥60.00，再退 ¥39.99。同步响应显示累计退款 ¥99.99；它既不能当成这次的 ¥39.99，也不能因为金额不同就释放这笔占额。
+
+**怎么用？** [MySQL 台账](schema.sql)按实付占额；先提交并绑定原订单号、原交易号和退款号，再由 [EasySDK Java 适配器](../alipay-easysdk-partial-refund/Verify.java)在事务外按原号退款、查单。第一次能发送，后续只查原号。同步累计额不进入单笔账。只有验签通过且原商户订单、渠道交易、原退款号、单笔金额与成功状态全部匹配，才把单笔证据交给 [短事务](dispatch_recovery.py)，并核对领取代数。网络和 SDK 失败不等于明确拒绝；本例只确认成功，不定义业务上的最终失败映射。
+
+```sh
+sh labs/mysql-partial-refund-budget/verify.sh --dispatch-alipay
+```
+
+需要 Linux x86_64 非 root、Python 3.12、JDK 21、`curl`、`sha256sum`、`dpkg-deb`。脚本临时安装固定版本 MySQL、PyMySQL 和 [SHA-256 校验的 SDK 依赖](../alipay-easysdk-app-timeout/artifacts.txt)。Java 在回环上签名发请求、用真实 EasySDK 验证回包；[测试桥](dispatch_alipay.py)从已占额记录取原引用和应退分值，按真实调用结果推进 MySQL。桥仅用于演示，不暴露对外业务 API。真实服务还须按原捕获记录绑定商户、配置和币别；这里固定 CNY，查单回包没有独立币别校验。
+
+| 核对点 | 2026-12-13 北京时间实测 |
+| --- | --- |
+| 第一次已确认 ¥60.00；第二笔发送 ¥39.99、回包累计 ¥99.99 | MySQL 确认 6000 分、继续占用 3999 分；累计额不直接落单笔账 |
+| 同原号查单：坏签名、回成第一笔、单笔 3998 分 | 一律不放行或扣减占额；再申请 1 分仍被拒绝 |
+| 正确验签及同号 3999 分 | 旧领用代数拒写，当前代确认，重放不变；最终 2 条成功记录（6000＋3999 分），占额 0 |
+| 出网次数 | 本地桩检查 1 次退款、4 次原号查询，所有请求均核验 RSA2；第一笔是测试前提，不含实际 SDK 流量 |
+
+实测 OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3 / Kernel 1.0.12、MySQL 8.0.46（回环 TLS）、CPython 3.12.16 / PyMySQL 1.1.2。只访问本机合成网关，没有真实支付宝网关、商户权限、到账、真实状态延迟、网络故障恢复或调度集群联调。断连和查询尚未可见另见 [通用 HTTP 实验](#dispatch-http)，不把它当成支付宝线上响应约定。官方参考见 [EasySDK 单组件教程](../alipay-easysdk-partial-refund/README.md)。

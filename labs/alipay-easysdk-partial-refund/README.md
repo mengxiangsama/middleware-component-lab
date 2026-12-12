@@ -32,7 +32,7 @@ var query = Factory.Payment.Common().queryRefund(outTradeNo, refundId);
 
 - 退款同步回包：支付宝文档区分请求成功 `code=10000` 和资金变化 `fund_change=Y`。为让多笔退款用同一套金额证据，本方案即使收到 Y 也查单后才记账。N、字段缺失、断连或验签异常都不能依据此条回包释放占额。
 - 查单回包：先经过 SDK 验签，再核对 `code=10000`、`refund_status=REFUND_SUCCESS`、原商户订单号、已保存的支付宝交易号、退款请求号和 `refund_amount`。金额按十进制字符串转整数分，精确匹配应退金额。暂缺状态、错号、差一分或结果不可验真，不当成功；保留原占额，延迟查单或对账，不换号重发。支付宝查单文档建议退款请求发出 10 秒以上再查；这不是超时或最终失败的判据。
-- 接 MySQL 时，退款发起和查单都在数据库事务外；匹配的查单结果交给短事务按已保存的退款号幂等确认，网络重试不得新增成功流水。额度、落库和恢复可参考[独立的 MySQL 预算和回环 HTTP 例程](../mysql-partial-refund-budget/README.md#dispatch-http)。两套例程是分别实测，本例没有接 MySQL。
+- 接 MySQL 时，退款发起和查单都在数据库事务外；匹配的查单结果交给短事务按已保存的退款号幂等确认，网络重试不得新增成功流水。额度、落库和恢复可参考[独立的 MySQL 预算和回环 HTTP 例程](../mysql-partial-refund-budget/README.md#dispatch-http)。默认命令不启动 MySQL；另有 [EasySDK＋MySQL 同链路例程](../mysql-partial-refund-budget/README.md#dispatch-alipay)，验证拒绝错证据时占额仍在、匹配后只入账一次。
 
 ## 3. 运行并核对
 
