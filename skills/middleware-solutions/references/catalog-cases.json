@@ -1102,5 +1102,19 @@
       "labs/mysql-first-payment-backfill/verify_impact.py",
       "labs/mysql-first-payment-backfill/impact-recount.sql"
     ]
+  },
+  {
+    "question": "Java CI 依赖缓存命中仍下载失败，如何配置发行包下载有限重试又不把 Verify 失败隐藏？",
+    "index_cues": [
+      "依赖缓存命中仍下载失败",
+      "发行包下载有限重试"
+    ],
+    "scenarios": [
+      "java-ci-maven-bootstrap"
+    ],
+    "evidence": [
+      "labs/maven-wrapper-bootstrap/README.md",
+      "labs/maven-wrapper-bootstrap/verify_ci.py"
+    ]
   }
 ]

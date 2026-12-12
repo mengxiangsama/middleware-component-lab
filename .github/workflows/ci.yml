@@ -18,8 +18,14 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+      - name: Bootstrap pinned Maven
+        timeout-minutes: 3
+        run: |
+          maven_bin="$(sh scripts/ci-maven-bootstrap.sh .mvn/wrapper/maven-wrapper.properties "$RUNNER_TEMP")"
+          "$maven_bin/mvn" --version
+          printf '%s\n' "$maven_bin" >> "$GITHUB_PATH"
       - name: Verify
-        run: ./mvnw --batch-mode verify
+        run: mvn --batch-mode verify
 
   prometheus-rules:
     runs-on: ubuntu-latest

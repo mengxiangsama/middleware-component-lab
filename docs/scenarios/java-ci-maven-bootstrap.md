@@ -11,3 +11,9 @@
 | 测试报告真实失败 | 找到运行的测试及断言失败，再修改；本轮实验不包含实际项目测试。 |
 
 对照命令与证据：[真实 Wrapper 3.3.4 冷/热启动、HTTP 503 和 POM 故障](../../labs/maven-wrapper-bootstrap/README.md) · [验证代码](../../labs/maven-wrapper-bootstrap/verify.py)。已有的解包缓存命中按 URL 位置判断，不会重新校验新期望摘要；单独缓存时要把摘要纳入身份，不能删共享依赖目录碰运气。参见[Maven Wrapper 组件说明](../components/docker-build.md)。
+
+<a id="ci-download-retry"></a>
+
+## 间歇下载失败：只给发行包下载重试
+
+如果依赖缓存命中却仍下载失败，不必重跑整套 Verify。用同一固定 URL 和 SHA-256 将下载、核验、解包放在独立 setup 步骤；临时 HTTP 超时可有限重试，404、SHA 错配、解包失败直接报错。将已核验的 Maven 加入同一个 runner 的下一步 PATH，再只执行一次项目 Verify。[可运行教程](../../labs/maven-wrapper-bootstrap/README.md#ci-download-retry) · [安装脚本](../../scripts/ci-maven-bootstrap.sh) · [对照验证](../../labs/maven-wrapper-bootstrap/verify_ci.py)。
