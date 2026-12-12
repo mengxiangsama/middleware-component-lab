@@ -4370,3 +4370,11 @@ OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 
 OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.12、CPython 3.12.16／PyMySQL 1.1.2 和真实 MySQL 8.0.46 InnoDB 回环 TLS。预取实测及标准冷下载 `sh labs/mysql-payment-notify-idempotency/verify.sh --signed` 通过，原无参事务、回滚和并发回归亦通过。使用独立测试密钥签 Map；签后异额、错签名者拒绝，签名合法但应用、收款方、状态或精确分币不合格均停在入口。正确签名的 19.91 和另一商户订单实际拒于 MySQL，三个表仍全空，原通知键随后正确证据可用。19.90、原通知重投、19.9000 新通知最终 2 条通知、1 笔交易、1 条待履约，另一商户仍待付款。未接实际平台、HTTP Controller／表单解析、证书部署、回调应答或外部真实扣款／发货。
 
 35 场景、117 条标注、Skill 格式、Shell、差异通过，区分已验签仍需对账、App Pay 出站和退款查询；未调用客户端。Docker 不可用，无基线改动；本轮 9 个预取与 9 个冷下载 JAR、约 245 MiB 预取包、上游 API 副本及隔离进程和临时库均清，无共享缓存清理，远端确认后移除检出。
+
+## 2026-12-13 04:00（北京时间）· 首付补录后报表发布不倒退
+
+**选题**　同步 main `142fcc8`，核对首页、MySQL InnoDB 组件、首付场景、影响日期实验和待办。同会员补录已可登记新旧日期，但还没验证旧报表后台任务晚返回能否盖掉新值；优先补现有首付链条，非再建同义场景。对照 [MySQL 8.0 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与[官方仓库事务实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/transaction.cc)。
+
+**实测**　04:02 起；OpenAI 托管 Debian 13 x86_64、真实 MySQL 8.0.46、Python 3.12.16、PyMySQL 1.1.2、回环 TLS 和合成支付。`sh labs/mysql-first-payment-backfill/verify.sh --publish` 冷依赖/预取依赖均通过，原 `--impact` 与默认重算回归也通过。12 月 3 日商城首付 1→0、全站 2→1，12 月 1 日商城和全站各为 1；旧快照在新版本尚未发布时也被拒绝。模拟写行和指针后回滚均不可见；用 Performance Schema 验证两个真实发布者争根行，后到者返回已发布；原版本仍可读。未验证生产、真实 BI/调度、移除旧版、跨库或负载。
+
+**入口与清理**　[场景](scenarios/first-payment-cohort.md#publish-generation)与[可运行示例](../labs/mysql-first-payment-backfill/README.md#publish-generation)已互链；Skill 格式、35 场景/118 个标注检索、相邻首付登记与跨来源口径人工区分、Shell 语法、Git 差异检查通过；未安装或调用实际用户客户端。测试实例、冷启动临时依赖和本轮独立预取的 237 MiB 均实测移除；JAR 基线无变化，Docker 不可用，未涉及镜像或共享缓存。已验证后非强制发布，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/78413e4574b4404b0999ace80b51c684ea2d8d58)。
