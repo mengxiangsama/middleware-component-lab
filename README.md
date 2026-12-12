@@ -72,7 +72,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 余额加背包可兑换价值超过 5000，兑换中怎样不误选 | [钱包和背包价值筛选](docs/scenarios/wallet-bag-segment.md) · [两边分开提交时先对齐](docs/scenarios/wallet-bag-segment.md#paired-publication) |
 | 邀请贡献榜翻页，刚付款的人怎么不漏掉 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) |
 | 重复进度事件如何不多解锁，或领奖重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) |
-| 佣金重放怎样不多转余额，补录怎样不改变固定对账清单 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) |
+| 佣金重放怎样不多转余额，补录怎样不改变固定对账清单 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) · [多次退款冲回待结算](docs/scenarios/commission-settlement-replay.md#refund-adjustment) |
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |
 | 仓区配额更新失败怎样保留旧版，发布时怎样避免新旧混读 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) |
 | 快递下单超时或同引用运单冲突，怎样查原单并避免误接受 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |

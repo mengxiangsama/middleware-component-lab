@@ -925,6 +925,12 @@
     "evidence": ["labs/mysql-referral-payment-time/README.md"]
   },
   {
+    "question": "两次小额部分退款冲回待结算佣金，为什么按次截分少扣一分，重复回调怎么办？",
+    "index_cues": ["部分退款冲回待结算佣金", "累计退款重算净佣金"],
+    "scenarios": ["commission-settlement-replay"],
+    "evidence": ["labs/mysql-commission-settlement/README.md"]
+  },
+  {
     "question": "魔鱼石余额加背包可兑换价值严格超过 5000 才入选，兑换前后合计不变，为何报表一会儿多出一会儿漏掉？",
     "index_cues": ["魔鱼石余额加背包", "总值严格大于5000", "兑换中人群误判", "兑换分开提交"],
     "scenarios": ["wallet-bag-segment"],

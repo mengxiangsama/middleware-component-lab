@@ -2,8 +2,8 @@
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case ${1:-} in
-    ""|--jdbc|--page) test "$#" -le 1 ;;
-    *) echo "usage: sh verify.sh [--jdbc|--page]" >&2; exit 2 ;;
+    ""|--jdbc|--page|--refund-adjustment) test "$#" -le 1 ;;
+    *) echo "usage: sh verify.sh [--jdbc|--page|--refund-adjustment]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
@@ -27,6 +27,8 @@ if test "${1:-}" = --jdbc; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify_jdbc.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$jar"
 elif test "${1:-}" = --page; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify_pagination.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
+elif test "${1:-}" = --refund-adjustment; then
+    PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/refund_adjustment.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 else
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 fi

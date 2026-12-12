@@ -75,3 +75,22 @@ sh labs/mysql-commission-settlement/verify.sh --page
 | 仅待发、无实发；已有恰好 50 条；完全无数据 | 分别为 1 条摘要/真实总数 0、不生成多余游标、空列表/真实总数 0。借用另一账户的游标被拒绝。 |
 
 **2026-12-09**，托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 InnoDB，回环 TCP/TLS。造数和中途入账调用上面的真实单库结算函数；`EXPLAIN` 使用 `grant_page`，没有 `Using filesort`。这是小型夹具的查询计划，不代表生产性能。未测现网 API、长事务、读副本、密码学签名或实际提现。参考 [MySQL LIMIT 稳定排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)、[降序索引](https://dev.mysql.com/doc/refman/8.0/en/descending-indexes.html)和 [InnoDB 一致性读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+<a id="refund-adjustment"></a>
+
+## 两次小额部分退款，待结算佣金怎样冲回才不少一分？
+
+**如果业务规则是“按原费率对同一笔付款的剩余实付向下取整”，就用累计已确认退款重算新目标，再冲回旧目标与新目标之差。** 例如实付 ¥199.99，原费率 1%，待结算 ¥1.99。退款两次，每次 ¥0.50：逐笔把退款额乘 1% 截分会两次都算 0；剩余实付从 ¥199.99 到 ¥199.49、¥198.99，目标依次是 ¥1.99、¥1.99、¥1.98，第二次应减少 1 分。已结算/已提现、是否按商品或其他分摊口径扣回，先确认业务合同，不把示例当强制规则。
+
+- **确认入口**：只接支付层已验身份、原付款、币种、原退款号、金额与成功终态的事件。退款申请、结果未知或失败不动待结算佣金。例程用合成确认结果、单币种、一个已限定的退款号命名空间，不做真实退款或验签。真实多渠道应以约定范围内的渠道、商户及原退款号组成全局去重键。
+- **原付款与流水**：用已经固化的原推广人、实付分和原费率（基点），不要读当前推广关系、当前费率或通知投递 ID。锁原付款计提行，再核原退款业务键；同退款号、同付款、同金额返回首次处理结果，同号改额/换付款拒绝。用整数分计算 `(paid_minor - cumulative_confirmed_refund_minor) * rate_bps // 10000`。额度不足不冲回；即使差额为 0，也登记该退款已经处理，计入累计。
+- **原子写与核对**：在 InnoDB 同事务写追加流水、累计已退和该付款对应的净待结算金额，不能先改总余额后记流水。以原付款的初始佣金减所有正冲回差额核对当前待结算。这里的每笔差额按本地确认并入账的先后归属，最终净额不依赖退款分批；若跨月归账、历史回填需要其他生效规则，必须另行确认。
+- **适用边界**：只调整尚未结算的每付款佣金。已结算返回待核对，不自动扣可提现余额；生产还要把结算状态和调整用同一锁协议保护，并把待核对项持久交给对账。若不能在分佣前确定退款，另一选择是等待一段售后窗口再释放待结算，代价是结算更晚，也不免除之后退款的规则设计。例程没有接上本目录已有的账户结转或月报。
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --refund-adjustment
+```
+
+[隔离 MySQL 建表](refund-adjustment.sql) · [调整与并发断言](refund_adjustment.py)。用同目录 MySQL 准备脚本、非 root Linux x86_64、Python 3/PyMySQL 以及 curl/dpkg-deb。**2026-12-12 实测**：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB TLS。两笔 50 分确认事件确实竞争同一付款主键锁，目标从 199→199→198 分；未确认、同号改额或改付款、已结算和超原实付未改账。插入流水后故障，另一连接读不到未提交记录，回滚后两边仍原样；重试按原号。另以两笔原付款争同一个退款业务键：真实等待唯一键，输家回滚并在新事务核查原归属，未冲回另一付款。再退 ¥198.99 后净待结算 0、流水总冲回 199 分，重投不多冲。换推广人或当前费率不是重算来源，另付款状态未动。
+
+无生产数据、真实渠道、外部资金、已结算扣回、并发结转、跨库和月报验证。参考 [MySQL InnoDB 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[精确数值](https://dev.mysql.com/doc/refman/8.0/en/precision-math-decimal-characteristics.html)。

@@ -10,6 +10,7 @@
 | Java / MySQL：普通 INSERT 判重，不依赖 no-op upsert 行数 | Connector/J 的计数受连接参数影响；1205 要整笔回滚再重试，不留孤立业务标记 | [Connector/J 8.4.0 实测](../../labs/mysql-commission-settlement/README.md#jdbc-replay)，真实 InnoDB 锁超时 |
 | PostgreSQL 操作主键、明细复合键及余额行锁 | 同库余额和流水；并发要保护同一账本，热点需控制锁等待，失败重试整个事务 | [PostgreSQL 实例](../../labs/postgres-commission-settlement/README.md)，含并发、回滚和真实记录核对 |
 | Python Decimal 每笔取整 | 已有付款文本和批准的费率，只解决取整口径；不保证余额、并发或重放正确 | [独立算术例程](../../labs/python-decimal-referral-credit/README.md)，不作为退款规则或联调证据 |
+| MySQL 付款级待结算佣金冲回 | 规则按原费率和剩余实付取整，且尚未结算 | [部分退款独立实测](#refund-adjustment)，不改已结算或提现余额 |
 | 跨库账本、已有数据迁移或外部提现 | 不直接复用 PostgreSQL 事务结论，先设计独立核对与恢复 | 未验证 |
 
 [佣金列表翻页](../../labs/mysql-commission-settlement/README.md#grant-page)是读侧规则：真实发放一笔算一条，首页「未发放」摘要不占 50 条名额，也不计总数。按稳定结算日期和引用构造游标，独立验证结算发生在翻页间时不被新首行推偏。按月消费排的[邀请贡献榜](invite-contribution-ranking.md)是另一种排序，不直接用发放游标。
@@ -42,3 +43,11 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 这和上文允许刷新看新数据的实时列表不同。最大自增 ID 不等于提交顺序：编号 101 还未提交时，102 可以先入账；即使后一页仍限制 ID≤102，晚提交的 101 也会混进清单。只追加的同库实发投影可把“已发布序号”与行在同一账户锁内提交。打开清单时固定该序号和筛选条件，每页及真实总数都使用它；刷新才看见补录。原首页的 50 条实发及可选待发卡不变。
 
 [MySQL 实测](../../labs/mysql-commission-export-fence/README.md) · [固定范围和发布代码](../../labs/mysql-commission-export-fence/export.py)。`sh labs/mysql-commission-export-fence/verify.sh`：错误截点总数 4→5；固定清单仍是 4 笔/¥10，新清单 6 笔/¥21。真实锁等待和回滚，示例不发钱、不碰线上。
+
+<a id="refund-adjustment"></a>
+
+## 部分退款怎样冲回尚未结算的佣金？
+
+若产品规定按剩余实付和原费率截到分，锁定原付款，用累计已确认退款重算整笔剩余目标，而非把每次退款独立取整。从旧目标扣到新目标的差额才是本次冲回；按原退款号记录零差额与重试结果。示例两次各退 ¥0.50，待结算从 ¥1.99 到 ¥1.99 再到 ¥1.98；重复成功通知不再扣，已结算留待核查。
+
+[MySQL 运行命令与可验证流水](../../labs/mysql-commission-settlement/README.md#refund-adjustment)。这里只计算并登记应冲回多少待结算佣金，不回答[退款能否发出、剩余额度、支付渠道状态](partial-refund-budget.md)，未联调结转、提现和真实支付。
