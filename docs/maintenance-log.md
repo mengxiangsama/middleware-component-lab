@@ -4354,3 +4354,11 @@ OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 
 OpenAI 托管 Debian 13 x86_64／CPython 3.12.16／PyMySQL 1.1.2 和 MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-shipment-line-allocation/verify.sh`，预取预验和最终冷下载通过，包括原最后一件竞争、重放、FK、¥28 对 ¥54。首行释放后注入异常，两行和原状态都留住。两方向都以 performance_schema 确认真实包裹行等待：取消赢，包裹 102 释放两原行各 1 件，交运见取消；交运开始赢，101 保持占用，取消见 HANDOFF_PENDING。旧取消及分配重放不多退，审计明细不删；有效包裹对照 3 件 ¥28 → 1 件 ¥10 → 新号重分配后 3 件 ¥28。不是实发、库存回补或退款；未验证生产授权、实际承运商和 WMS、进程强停、跨库及大负载。
 
 35 场景、115 条标注、Skill 格式、Shell 与差异通过；区分取消本地分配、实际交运或原引用对账，未调用客户端。Docker 不可用，无镜像及 JAR；237 MiB 同轮预取包、上游测试副本、冷下载临时文件和 MySQL 实例已清，未动共享缓存；远端确认后移除独立检出。
+
+## 2026-12-13 02:00（北京时间）· 包裹回包丢失后仍占用原订单行
+
+同步 `39ae9c0`，核对首页、分册、场景、待办、Skill 和近次提交。01:00 例验证同库交运门禁，已有 SQLite＋回环例验证进程强停与查原号；两者此前没有与同库原行分配共同核对。本轮补[包裹回包丢失](scenarios/shipment-order-line-allocation.md#handoff-original-reference)，用真实数据库和回环 HTTP，合成承运协议。依据 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[MySQL 8.0.46 事务测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/commit.test)及 [CPython HTTPConnection](https://docs.python.org/3/library/http.client.html)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d912a29d25e4b1e3cc5ceeb02313e1afd7d5e97f)。
+
+OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB TLS＋本机 HTTP。预取与冷下载 `sh labs/mysql-shipment-line-allocation/verify.sh` 均通过。数据库先保存原号及 2 件，合成 POST 创建后断开，另开连接读原号且不得换号，另一租户不发查询。三次真实 GET：404、HTTP 200 件数错、完全匹配；前两次取消都不释放，最终只记运单已创建且继续占用两件。总计实际 1 创建／3 查询；相同回执重放不改，不同运单不覆盖，原分配／取消争锁案例回归。未验真正承运商、外部交运、权限协议、跨主机／强停或渠道保证未建与撤销；不能把暂时 404 当未建。
+
+35 场景、116 条标注、Skill 格式、Shell、差异均通过；区分原行余量、渠道查单和旧 SQLite 强停，未调用客户端。Docker 不可用，无镜像/JAR；237 MiB 同轮预取依赖、冷验证临时文件、测试库、回环服务及上游副本已清，未动共享缓存；远端确认后移除检出。
