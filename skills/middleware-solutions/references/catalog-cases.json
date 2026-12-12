@@ -1175,6 +1175,20 @@
     ]
   },
   {
+    "question": "商城包裹分配完两件，发了承运请求断线，也暂时查不到运单，怎么防止释放原订单行或重复创建？",
+    "index_cues": [
+      "交运未知不要释放",
+      "商城拆包断线按原交运号查询"
+    ],
+    "scenarios": [
+      "shipment-order-line-allocation"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-line-allocation/handoff_http.py",
+      "labs/mysql-shipment-line-allocation/lifecycle.py"
+    ]
+  },
+  {
     "question": "商城拆包要复用老发货表，两个订单行同 SKU 不同价格，分批发货余量怎样校验且不把订单行连重复？",
     "index_cues": [
       "订单表能否用发货表",

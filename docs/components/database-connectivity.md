@@ -254,7 +254,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [默认地址与发货快照](../scenarios/shipment-address-snapshot.md)：同一 MySQL 行锁决定改址或建立承运意图；旧消息不覆盖新版本。
 
-[商城拆包与原订单行分配](../scenarios/shipment-order-line-allocation.md)：MySQL 订单行余量门禁、复合外键和事务回滚，复用仓库发货但不把 SKU 当行键；[取消未交运包裹](../scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)按原行退分配且保留明细。
+[商城拆包与原订单行分配](../scenarios/shipment-order-line-allocation.md)：MySQL 订单行余量门禁、复合外键和事务回滚，复用仓库发货但不把 SKU 当行键；[取消未交运包裹](../scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)按原行退分配且保留明细；[外部回包丢失](../scenarios/shipment-order-line-allocation.md#handoff-original-reference)只查原承运引用并维持占用。
 
 [首次付费统计与补录](../scenarios/first-payment-cohort.md)：完整支付历史分全站和品类算首付，补录后按受影响日期重建。见 [MySQL 查询与重建示例](../../labs/mysql-first-payment-backfill/README.md)，以及[只追加付款的并发影响日期](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)。
 

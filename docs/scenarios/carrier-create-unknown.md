@@ -43,3 +43,6 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 这验证单机进程中断与重开，不等同于集群接管或 MySQL/租约联调。已有 MySQL 的服务可复用状态迁移与核对步骤，任务领取按[发货任务超时重领](shipment-task-lease-recovery.md)独立设计；不能用重领取代判断真实的承运状态。
 
 若问题是发货以前用户改地址、或旧任务携带旧版本，见[默认地址与发货快照](shipment-address-snapshot.md)。已有承运意图和结果未知时不转发同一单到新的地址。
+
+
+有商城包裹与原行余量时，另见[MySQL＋回环 HTTP 按原承运号恢复](shipment-order-line-allocation.md#handoff-original-reference)：实际核对查询不匹配时不能释放包裹的两件原行分配。这个例程与上面的 SQLite 进程强停、分类运单集合各自独立，不声称合并验证。

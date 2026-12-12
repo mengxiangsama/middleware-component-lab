@@ -35,7 +35,7 @@
 | shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；等锁跨过到期；旧 Worker 拒绝回写；发货提醒被裁剪；pending归零但未做；Redis无正文MySQL补扫；Redis 重启丢 Stream；消费组重建；旧 ACK 确认新消息 |
 | shipment-outbox-event | [发货落库后发布事件](shipment-outbox-event.md) | 发货落库；待发事件件数；触发器与事件内容；发货Outbox；出库后发消息；MySQL发货事件；发了没标记；Outbox重投；同事件件数冲突；binlog事务边界；发货CDC断点；Canal多行变更；RocketMQ发货重投；Canal回滚行不发送；Canal重启续读；meta.dat 位点；Canal位点未刷新重发；Canal按库表分Topic；Canal动态Topic；发货库存消息分流；Canal默认Topic；binlog 轮转偏移变小；旧日志清理拒绝跳读；Canal 空目录；重启后只收到新消息；从备份 meta.dat 恢复；补回漏发事件 |
 | shipment-address-snapshot | [默认地址与发货快照](shipment-address-snapshot.md) | 默认地址变更；发货地址快照；同单改址；旧版本消息；交接结果未知 |
-| shipment-order-line-allocation | [商城拆包与原订单行分配](shipment-order-line-allocation.md) | 订单表能否用发货表；商城拆包；同 SKU 不同价格；原订单行；分批发货余量；取消包裹释放原行；交运未知不要释放 |
+| shipment-order-line-allocation | [商城拆包与原订单行分配](shipment-order-line-allocation.md) | 订单表能否用发货表；商城拆包；同 SKU 不同价格；原订单行；分批发货余量；取消包裹释放原行；交运未知不要释放；商城拆包断线按原交运号查询 |
 | shipment-header-pagination | [发货单分页与运单明细](shipment-header-pagination.md) | 发货单分页；一单多运单；连表翻页少单；发货单运费重复；按运单筛单保留明细；奖品价值范围；发货历史单价；缺价不是零；总数和列表不一致；发货批查快照；READ COMMITTED 拆查 |
 | shipment-export-filter | [发货导出筛选](shipment-export-filter.md) | 发货导出为空；非主播筛选；排除名单NULL；未知渠道；绑定异常与零行区分；MyBatis 注释占位符；空授权列表不放开 |
 | shipment-file-import | [发货 Excel 保留文本编号并导入](shipment-file-import.md) | 批量发货Excel；19位订单号带后缀；运单前导零；导入误把行号转Long；重复订单编号表头；同单两条发货行；发货导入冲突回滚；上传两份只导第一份；同名 multipart 文件；隐藏页误导入；AutoPOI 指定页签；回滚后文件仍保存；上传断线原回执；同一请求号换表；导入成功没回包；重新打开页面查导入结果；不重传 Excel 查回执 |

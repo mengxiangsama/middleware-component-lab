@@ -11,6 +11,7 @@ import pymysql
 
 from verify import execute as sql, interrupt, main, tx
 from lifecycle import check_lifecycle
+from handoff_http import check_handoff_http
 
 
 HERE = Path(__file__).resolve().parent
@@ -166,6 +167,7 @@ def exercise(cfg, _data):
         assert wrong == ((5400,6),), wrong
         print("line-key allocation: 3 pieces, 2800 gross cents; SKU-only matched 6 rows, 5400 cents")
         check_lifecycle(cfg, a, observer, apply)
+        check_handoff_http(cfg, a, observer)
 
 
 if __name__ == "__main__":

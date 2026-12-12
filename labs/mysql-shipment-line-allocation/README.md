@@ -42,7 +42,7 @@ Linux x86_64 非 root，Python 3、pip、curl、dpkg-deb、sha256sum。复用 [M
 
 **解决什么问题？** 包裹 102 占了两条同 SKU 原行各 1 件，包裹 101 还占另外 1 件。取消 102 时只释放它自己；不能按 SKU 撤销 101，也不能取消已进入交运流程的包裹后再组包。
 
-**建议怎么使用？** 两个服务入口都按授权的租户／订单／包裹 `FOR UPDATE`。取消只在已分配且 `PRE_HANDOFF` 时释放。交运开始需要先在同一行持久化 `HANDOFF_PENDING`，只有首次提交得到 `HANDOFF_STARTED`；它不是已出库或承运商已接受。后续看到等待状态不能再发新号，也不能释放；应保留原操作 ID，按[承运商未知结果](../../docs/scenarios/carrier-create-unknown.md)对账。此例没有发送外部请求。
+**建议怎么使用？** 两个服务入口都按授权的租户／订单／包裹 `FOR UPDATE`。取消只在已分配且 `PRE_HANDOFF` 时释放。交运开始需要先在同一行持久化 `HANDOFF_PENDING`，只有首次提交得到 `HANDOFF_STARTED`；它不是已出库或承运商已接受。后续看到等待状态不能再发新号，也不能释放；应保留原操作 ID，按[承运商未知结果](../../docs/scenarios/carrier-create-unknown.md)对账。取消争锁例不发送请求；下节另有合成回环创建与查单联调。
 
 1. [建表](schema.sql)原分配身份和行在取消后保留。[取消事务](lifecycle.py)按原行 ID 固定顺序锁／更新，确保 `allocated >= qty`，减每条原分配，再将包裹设为终态 `CANCELLED`。任一失败整笔回滚；旧取消、旧分配均不改数量，原分配重放返回取消而非新成功。
 2. [包裹金额核对 SQL](parcel-values.sql)排除已经取消的包裹；交运中的数量仍是已分配，不是实际发货、支付或退款金额。重新组包用新包裹和新分配请求，其余量和旧包裹审计各自可查。
@@ -51,3 +51,19 @@ Linux x86_64 非 root，Python 3、pip、curl、dpkg-deb、sha256sum。复用 [M
 运行 `sh labs/mysql-shipment-line-allocation/verify.sh`。2026-12-13 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。注入释放首行后异常，另连接仍见原状态和 3 件分配。两个实际后台连接分别在取消先行、交运先行时等待同一包裹行，使用 `performance_schema.data_lock_waits` 确认。取消 102 后只剩包裹 101 的 1 件、¥10；原 102 明细保留，旧取消或原分配重放都不再释放。包裹 101 先进入 `HANDOFF_PENDING`，后来的取消不改变余量；给新包裹分配后活跃汇总回到 3 件、¥28。未核对实际承运商、真实 API、进程强停和库存或退款联动。
 
 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [死锁处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)。
+
+
+<a id="handoff-original-reference"></a>
+## 回包丢失联调：维持原行占用，按同一引用核对运单
+
+**解决什么问题？** 承运方可能已建运单，但本方连接断开。此时撤销本地分配或换号创建，都可能造成同一件货重复执行。
+
+**建议怎么使用？** 让 MySQL 负责意图事务、原行占用和核对结果，HTTP 只负责查询承运回执。应用流程：保存原引用与件数 → 提交门禁 → 首次调用 → 结果不确定则按库内引用查 → 结果严格匹配时短事务记运单。不要把数据库事务跨到 HTTP，也不把「运单已创建」当交运完成。
+
+1. [建表](schema.sql)为包裹增加 `handoff_intent`；[本地门禁](lifecycle.py)锁包裹并和意图一起提交。接入时从服务端生成稳定引用；本例单一合成渠道，引用全局唯一。真实多商户需确定商户、渠道、引用作用域和独立的权限，不能从用户输入直接取引用。
+2. [回执代码](handoff_http.py)恢复只 GET 库里那个引用，校验业务状态、原引用、包裹和件数；404 和其他错误／错误件数都不当作渠道确认未建。原状态成为 `WAYBILL_CREATED` 后重复保存相同号码无副作用，不同号码拒绝。需要持久化冲突工单、查询退避或承运商终止证明时另接，不能因为查单暂时空就自动释放或再次创建。
+3. 创建前先持久化仍有提交后、实际发送前中断的窗口；如果后台没有独立的「肯定未发送」证明，仍按未知查原号。真实强停验证参见[另一 SQLite 例程](../../docs/scenarios/carrier-create-unknown.md#worker-killed)，这次只另开数据库连接恢复，未杀 Worker。
+
+运行 `sh labs/mysql-shipment-line-allocation/verify.sh`。2026-12-13 托管 Debian 13 x86_64、CPython 3.12.16／PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS、Python 本机 HTTP 服务（合成承运契约）。POST 已在夹具建号后真实断开。新连接尝试换引用未改库；另一租户不发外部查询。三次 GET 都是原号：404 → HTTP 200 但件数不符 → 正确 2 件与 SAMPLE-001。前两次取消不释放，第三次后仍保留两件，已有运单不会被冲突回执覆盖；总创建 1、查询 3。没有真实网络／承运商、外部发件、签名鉴权、并行 Worker 冲突压测、渠道幂等期或可证明撤销的承运语义。
+
+[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Python HTTPConnection](https://docs.python.org/3/library/http.client.html)。

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from queue import Queue
+import re
 import time
 
 import pymysql
@@ -10,9 +11,12 @@ import pymysql
 from verify import execute as sql, tx
 
 
-def transition(conn, scope, action, *, before_lock=None, after_release=None, staged=None):
+def transition(conn, scope, action, *, carrier_ref=None, before_lock=None, after_release=None, staged=None):
     if action not in ("cancel", "begin_handoff"):
         raise ValueError("unsupported parcel action")
+    if action == "begin_handoff" and (not isinstance(carrier_ref, str)
+                                      or not re.fullmatch(r"[a-z0-9-]{1,64}", carrier_ref)):
+        raise ValueError("a stable server-generated carrier reference is required")
     with tx(conn):
         if before_lock:
             before_lock(sql(conn, "SELECT CONNECTION_ID()")[0][0])
@@ -41,6 +45,12 @@ def transition(conn, scope, action, *, before_lock=None, after_release=None, sta
             phase = "CANCELLED"
         else:
             # Committed dispatch fence, not proof the carrier has seen a request.
+            details = sql(conn, """SELECT qty FROM parcel_line
+                                   WHERE tenant_id=%s AND order_id=%s AND parcel_id=%s FOR UPDATE""", scope)
+            qty = sum(row[0] for row in details)
+            if qty < 1:
+                raise RuntimeError("allocated parcel has no lines")
+            sql(conn, "INSERT INTO handoff_intent VALUES (%s,%s,%s,%s,%s,NULL)", (*scope, carrier_ref, qty))
             phase = "HANDOFF_PENDING"
         sql(conn, """UPDATE mall_parcel SET phase=%s
                     WHERE tenant_id=%s AND order_id=%s AND parcel_id=%s""", (phase, *scope))
@@ -77,7 +87,7 @@ def check_lifecycle(cfg, a, observer, apply):
 
         def contender():
             with closing(pymysql.connect(**cfg)) as b:
-                return transition(b, scope, second, before_lock=ready.put)
+                return transition(b, scope, second, carrier_ref=f'old-{scope[2]}', before_lock=ready.put)
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             def hold():
@@ -95,7 +105,7 @@ def check_lifecycle(cfg, a, observer, apply):
                         raise AssertionError("no real wait on parcel status row")
                     time.sleep(.025)
 
-            assert transition(a, scope, first, staged=hold) == first_expected
+            assert transition(a, scope, first, carrier_ref=f'old-{scope[2]}', staged=hold) == first_expected
             assert future.result(timeout=5) == second_expected
 
     race(bound, "cancel", "begin_handoff", "CANCELLED", "CANCELLED")
@@ -109,10 +119,10 @@ def check_lifecycle(cfg, a, observer, apply):
     assert sql(observer, values, (1, 100)) == ((101,1,1000),)
 
     race((1,100,101), "begin_handoff", "cancel", "HANDOFF_STARTED", "HANDOFF_PENDING")
-    assert transition(a, (1,100,101), "begin_handoff") == "HANDOFF_PENDING"
+    assert transition(a, (1,100,101), "begin_handoff", carrier_ref="old-101-replay") == "HANDOFF_PENDING"
     assert transition(a, (1,100,101), "cancel") == "HANDOFF_PENDING"
     assert transition(a, (2,100,101), "cancel") == "NOT_ALLOCATED"
-    assert transition(a, (1,100,104), "begin_handoff") == "NOT_ALLOCATED"
+    assert transition(a, (1,100,104), "begin_handoff", carrier_ref="no-lines") == "NOT_ALLOCATED"
     assert sql(observer, balances) == ((11,1,1), (12,0,1))
 
     assert apply(a, 1, 100, 103, b"new-pack", [(11,1),(12,1)]) == "ALLOCATED"
