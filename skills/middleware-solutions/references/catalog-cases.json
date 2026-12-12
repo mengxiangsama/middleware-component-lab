@@ -494,6 +494,21 @@
     ]
   },
   {
+    "question": "合成商城传入上游算好的空候选 IDs，MyBatis-Plus 为什么查出全部有效活动，怎么保留时间条件？",
+    "index_cues": [
+      "合成商城候选为空",
+      "Wrapper 跳过 IN",
+      "浏览与候选过滤"
+    ],
+    "scenarios": [
+      "activity-candidate-filter"
+    ],
+    "evidence": [
+      "labs/mybatis-plus-activity-candidates/README.md",
+      "labs/mybatis-plus-activity-candidates/Verify.java"
+    ]
+  },
+  {
     "question": "邀请记录按月贡献从高到低排序，刚付款的人超过第一页页尾，如何保证翻页不漏并支持已付未付筛选？",
     "index_cues": [
       "月贡献榜翻页",
