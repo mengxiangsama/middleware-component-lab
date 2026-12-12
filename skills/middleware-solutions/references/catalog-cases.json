@@ -1164,5 +1164,22 @@
       "labs/mysql-shipment-address-snapshot/check.py",
       "labs/mysql-shipment-address-snapshot/schema.sql"
     ]
+  },
+  {
+    "question": "Mac 构建并把镜像推到目标仓库，ACK 要 amd64 与 arm64，如何核对目标仓库架构、镜像索引和 tag 覆盖？",
+    "index_cues": [
+      "目标仓库架构",
+      "amd64 与 arm64",
+      "镜像索引",
+      "tag 覆盖"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/README.md",
+      "labs/oci-registry-platform-gate/verify.py",
+      "labs/oci-registry-platform-gate/platform_gate.py"
+    ]
   }
 ]

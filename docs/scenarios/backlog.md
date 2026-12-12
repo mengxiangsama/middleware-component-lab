@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [目标仓库镜像架构](registry-image-platform.md) | ACR/ACK 实际鉴权、签名、启动、镜像层、OSS 交接 | 已验真实回环 Registry 的索引和 config，不代表云平台联调。 |
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |
 | [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、实际价格筛选口径、补录修订和性能 | 已验 MySQL 同评级、时间边界与最新价分档；未验采集、行情覆盖、BI 或快照。 |
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实埋点采集完整度、BI 参数联调和性能 | 分别实测 MySQL、ClickHouse 26.11 嵌入引擎和 22.8.5.29 Server 回环 HTTP；另验同名排序、经确认才合并及冲突分流；未接 BI 或实际采集。 |

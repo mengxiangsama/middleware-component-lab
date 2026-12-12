@@ -1,5 +1,7 @@
 # Dockerfile 构建与本地验证
 
+[目标仓库架构核对](../scenarios/registry-image-platform.md)：部署前确认远端平台、子摘要与 config；本地镜像和 OSS TAR 不替代目标仓库。
+
 [Java CI 还没启动 Maven](../scenarios/java-ci-maven-bootstrap.md)：[Wrapper 冷启动实测](../../labs/maven-wrapper-bootstrap/README.md)区分发行包下载、校验、现成解包缓存与 POM 失败；固定官方包摘要，不清共享依赖缓存；[CI 只重试发行包下载](../scenarios/java-ci-maven-bootstrap.md#ci-download-retry)，项目 Verify 单独运行。
 
 ## Docker BuildKit

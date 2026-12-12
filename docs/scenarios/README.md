@@ -28,6 +28,7 @@
 | wallet-redemption-reversal | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 积分兑换取消；按原扣账对账；魔鱼石撤销；按现价多返；积分返了两次；扣账流水缺失；积分撤销只返一次；积分返还与余额回滚 |
 | wallet-bag-segment | [钱包余额和背包可兑换价值筛选](wallet-bag-segment.md) | 魔鱼石余额加背包；总值严格大于5000；兑换中人群误判；余额与背包快照；兑换分开提交；同笔两边齐才发布；后来的兑换先到齐 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还；坏单退避；关单待人工；修复后重入；未付款关单退券；旧关单误退新单券；退券不续期 |
+| registry-image-platform | [目标仓库镜像架构](registry-image-platform.md) | 目标仓库架构；amd64 与 arm64；镜像索引；单 manifest；tag 覆盖；OSS 镜像归档 |
 | java-ci-maven-bootstrap | [Java CI Maven 启动检查](java-ci-maven-bootstrap.md) | Maven Wrapper下载失败；Java测试没有开始；Maven发行包校验；Wrapper冷启动；解包缓存没有重新校验；POM解析错误；发行包下载有限重试；依赖缓存命中仍下载失败 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失；同引用不同运单；运单回执冲突；分类运单集合重放；快递下单进程被强停；Worker重启查原单；发送前中断查空 |
 | shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；等锁跨过到期；旧 Worker 拒绝回写；发货提醒被裁剪；pending归零但未做；Redis无正文MySQL补扫；Redis 重启丢 Stream；消费组重建；旧 ACK 确认新消息 |
