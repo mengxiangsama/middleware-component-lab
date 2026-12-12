@@ -4330,3 +4330,11 @@ OpenAI 托管 Debian 13 x86_64、官方 Go 1.27.5（固定归档摘要验证）�
 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`，隔离预取包与冷下载路径均通过；原固定榜案例同时回归。实付 99 分、佣金 0 的被邀请人仍进已消费。同号不同渠道的独立支付不互斥；有两笔的人总实付 300 分、已存佣金 3 分，不产生乘积。双源未齐有 3 人待统计、0 人未消费；两源确认后 3 人转未消费。已消费总数 3，分两页和越尾空页一致；默认 6 人、同佣金稳定排序、边界时间和另一邀请人标记隔离。输入为合成确认事件，不含退款策略、真实支付、数据对账作业、上线鉴权、消费状态封版或性能测试。
 
 34 场景、112 条标注、Skill 格式、Shell 与差异检查通过；检索演练区分月消费、固定贡献榜和佣金发放，未安装／调用客户端。Docker 不可用，无镜像、JAR；本轮隔离 MySQL 实例、冷验证临时目录、237 MiB 同轮下载/解包和 Python 依赖均已清，未动共享缓存，远端核对后移除独立检出。
+
+## 2026-12-12 21:00（北京时间）· 固定版本的本月消费筛选与页码
+
+同步 `3a367b1`，核对根入口、组件、Skill、场景、待办与最近提交。20:00 的实时列表保证单页状态和总数使用同一读视图；此前的固定榜按实付金额排序，不覆盖按佣金排序且状态分三类的列表。复用原消费 SQL，补[消费列表版头＋明细](scenarios/invite-contribution-ranking.md#pinned-monthly-spend)，比较实时与固定页码。[MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html)和 [8.0.46 事务回归](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/commit.test)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/211c33b5ce325e74fe8052f41fa5897a6a7ec72f)。
+
+托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`，首次固定版断言及最终冷下载回归通过，原榜和实时筛选也通过。旧版首屏 22、26；24 补付 999 分且佣金 9 分后，实时下一页重复 26，旧版下一页只剩 21（实付 99 分、佣金 0），过滤总数仍 3。刷新新版见 24、22，总数 4，原待统计三人分别转为一人已消费／两人未消费。第二连接不能看见未提交版，回滚同样无可见版本；超过上限不产生半版，拒绝另一邀请人／月份，区别有效空版和未知版。未联调真实订单、对账作业、发布者争用、当期版本指针、过期、权限接口和大榜。
+
+34 场景、113 条标注、Skill 格式、Shell、差异检查通过；路由分别检查实时状态、固定消费页码、实付榜和佣金发放，未装客户端。无 Docker、镜像或 JAR；实际 MySQL 与冷下载临时目录、237 MiB 本轮预取包和上游测试副本清理，未动共享缓存；远端核对后移除独立检出。
