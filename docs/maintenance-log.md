@@ -4378,3 +4378,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　04:02 起；OpenAI 托管 Debian 13 x86_64、真实 MySQL 8.0.46、Python 3.12.16、PyMySQL 1.1.2、回环 TLS 和合成支付。`sh labs/mysql-first-payment-backfill/verify.sh --publish` 冷依赖/预取依赖均通过，原 `--impact` 与默认重算回归也通过。12 月 3 日商城首付 1→0、全站 2→1，12 月 1 日商城和全站各为 1；旧快照在新版本尚未发布时也被拒绝。模拟写行和指针后回滚均不可见；用 Performance Schema 验证两个真实发布者争根行，后到者返回已发布；原版本仍可读。未验证生产、真实 BI/调度、移除旧版、跨库或负载。
 
 **入口与清理**　[场景](scenarios/first-payment-cohort.md#publish-generation)与[可运行示例](../labs/mysql-first-payment-backfill/README.md#publish-generation)已互链；Skill 格式、35 场景/118 个标注检索、相邻首付登记与跨来源口径人工区分、Shell 语法、Git 差异检查通过；未安装或调用实际用户客户端。测试实例、冷启动临时依赖和本轮独立预取的 237 MiB 均实测移除；JAR 基线无变化，Docker 不可用，未涉及镜像或共享缓存。已验证后非强制发布，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/78413e4574b4404b0999ace80b51c684ea2d8d58)。
+
+## 2026-12-13 05:00（北京时间）· 支付宝第二笔部分退款接 MySQL 台账
+
+**选题**　同步 main `6ce36c8`，查看首页、支付宝组件入口、部分退款场景、待办、既有 EasySDK 回环和 MySQL 台账：原来已分别实测，两者还没有覆盖同一笔证据怎样进入额度短事务。复用现有桩和任务状态机补这一步，不开新场景。对照 [EasySDK 2.2.3 官方 Common 客户端](https://github.com/alipay/alipay-easysdk/blob/v2.2.3/java/src/main/java/com/alipay/easysdk/payment/common/Client.java)、[退款累计金额](https://aipay.alipay.com/docs/subscribe/api-list/other-basic-interfaces/alipay-trade-refund.html)与[按原号查询单笔金额](https://aipay.alipay.com/docs/vibe-pay/ai-web-app-payment-qianyi/api-list/alipay-trade-fastpay-refund-query.html)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / EasySDK 2.2.3、Kernel 1.0.12 / MySQL 8.0.46 回环 TLS / CPython 3.12.16、PyMySQL 1.1.2。`sh labs/mysql-partial-refund-budget/verify.sh --dispatch-alipay` 冷依赖与预取 MySQL 依赖均通过；原独立 EasySDK 九次交换和 MySQL `--dispatch-http` 回归通过。先设已有 ¥60 的合成记录，SDK 一次发送第二笔 ¥39.99，累计 ¥99.99 不记单笔；四次沿原号查，坏签名、回成首笔或差一分时始终占 3999 分且再退一分被拒；精确证据通过才记 3999 分，旧代数和回执重放不增记，最终成功仅 6000＋3999，两笔、占额 0。五次 SDK 出网请求只到本机桩并分别核验签名；无真实商户、外网网关、到账、线上网络/调度、跨币种或最终失败映射。
+
+**入口、验证与清理**　[部分退款场景](scenarios/partial-refund-budget.md#dispatch-alipay) · [联调命令与证据](../labs/mysql-partial-refund-budget/README.md#dispatch-alipay)。Skill 格式、35 场景/119 个标注检索、相邻 App Pay 与转人工语义划分、Shell 语法、Git 差异检查通过，不等于实际客户端安装调用。测试实例、三次各 9 个验证用 JAR 和 237 MiB 本轮预取资源已删除；JAR 基线无变化，未使用 Docker 或碰共享缓存。非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35ec56bb2073099013822283f429e6bc1836c390)。
