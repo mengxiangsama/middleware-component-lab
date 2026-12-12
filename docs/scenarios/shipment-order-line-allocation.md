@@ -12,4 +12,14 @@
 
 接入 Java 发货服务：鉴权和核对可履约订单 → 按原行组装同一个包裹的分配 → 一个短事务核对包裹和租户/订单、更新余量并写分配 → 提交后另行确认真实出库。原请求重复或结果未知用原键和内容恢复。包裹列表的数量和费用另走[发货头分页](shipment-header-pagination.md)，不要把上面每件的分配额当成实付。
 
-从仓库根运行 `sh labs/mysql-shipment-line-allocation/verify.sh`。[事务](../../labs/mysql-shipment-line-allocation/check.py) · [建表](../../labs/mysql-shipment-line-allocation/schema.sql) · [核对 SQL](../../labs/mysql-shipment-line-allocation/parcel-values.sql)。实测原行 3 件 ¥28、错按 SKU 得 ¥54，最后一件只有一个分配成功，另验重放、行范围及整包回滚。未执行承运商、老表迁移、真实支付或取消。
+从仓库根运行 `sh labs/mysql-shipment-line-allocation/verify.sh`。[事务](../../labs/mysql-shipment-line-allocation/check.py) · [建表](../../labs/mysql-shipment-line-allocation/schema.sql) · [核对 SQL](../../labs/mysql-shipment-line-allocation/parcel-values.sql)。实测原行 3 件 ¥28、错按 SKU 得 ¥54，最后一件只有一个分配成功，另验重放、行范围及整包回滚。未执行承运商、老表迁移或真实支付。取消未交运包裹参见下节。
+
+
+<a id="cancel-unhanded-parcel"></a>
+## 取消未交运包裹：只退该包裹占的原订单行
+
+**解决什么问题？** 同一 SKU 可能在两条原订单行上。一个还没交运的包裹取消时，必须准确释放它占用的两条明细，不影响其他包裹；取消重试也不能多退，交运状态不明不能当没发。
+
+**建议怎么使用？** 取消和交运入口先锁同一包裹。取消先赢，按不可变原行明细释放余量、将包裹标成取消，原明细保留审计；交运开始先赢，已承诺发出的包裹继续占用，取消不释放，另走原引用对账。状态和数量都在同一 InnoDB 事务提交。
+
+[例程与实际争锁](../../labs/mysql-shipment-line-allocation/README.md#cancel-unhanded-parcel) · [事务代码](../../labs/mysql-shipment-line-allocation/lifecycle.py)。MySQL 8.0.46 实测两个方向都发生真实锁等待；取消放回 2 件，重放不多放，重新组包用新身份。只验同库取消/交运门禁，不证明真实的下单、撤单、库存退款或承运商状态。

@@ -10,6 +10,7 @@ import time
 import pymysql
 
 from verify import execute as sql, interrupt, main, tx
+from lifecycle import check_lifecycle
 
 
 HERE = Path(__file__).resolve().parent
@@ -29,7 +30,7 @@ def apply(conn, tenant, order, parcel, request, lines, *, before_lock=None, stag
         raise Rejected("positive quantity and one row per line required")
     scope = (tenant, order, parcel)
     with tx(conn):
-        available = sql(conn, """SELECT request_id FROM mall_parcel
+        available = sql(conn, """SELECT request_id,phase FROM mall_parcel
                               WHERE tenant_id=%s AND order_id=%s AND parcel_id=%s FOR UPDATE""", scope)
         if not available:
             raise Rejected("parcel outside scope or unknown")
@@ -38,8 +39,10 @@ def apply(conn, tenant, order, parcel, request, lines, *, before_lock=None, stag
                                  WHERE tenant_id=%s AND order_id=%s AND parcel_id=%s
                                  ORDER BY line_id FOR UPDATE""", scope)
             if available[0][0] == request and stored == lines:
-                return "REPLAY"
+                return "CANCELLED" if available[0][1] == "CANCELLED" else "REPLAY"
             raise Rejected("parcel already assigned with different request or lines")
+        if available[0][1] != "PRE_HANDOFF":
+            raise Rejected("parcel cannot be assigned in this phase")
         try:
             sql(conn, """UPDATE mall_parcel SET request_id=%s
                          WHERE tenant_id=%s AND order_id=%s AND parcel_id=%s""", (request,) + scope)
@@ -85,7 +88,7 @@ def exercise(cfg, _data):
         sql(a, """INSERT INTO mall_line VALUES
                   (1,100,11,500,1000,2,0),(1,100,12,500,800,1,0),
                   (1,200,21,500,500,5,0),(2,100,31,500,400,5,0)""")
-        sql(a, """INSERT INTO mall_parcel VALUES
+        sql(a, """INSERT INTO mall_parcel (tenant_id,order_id,parcel_id,request_id) VALUES
                   (1,100,101,NULL),(1,100,102,NULL),(1,100,103,NULL),(1,100,104,NULL),
                   (1,200,201,NULL),(2,100,201,NULL)""")
         assert apply(a, 1, 100, 101, b"pack-a", [(11, 1)]) == "ALLOCATED"
@@ -162,6 +165,7 @@ def exercise(cfg, _data):
               WHERE a.tenant_id=1 AND a.order_id=100""")
         assert wrong == ((5400,6),), wrong
         print("line-key allocation: 3 pieces, 2800 gross cents; SKU-only matched 6 rows, 5400 cents")
+        check_lifecycle(cfg, a, observer, apply)
 
 
 if __name__ == "__main__":

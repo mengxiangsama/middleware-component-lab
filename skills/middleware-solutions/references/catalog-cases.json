@@ -1161,6 +1161,20 @@
     ]
   },
   {
+    "question": "同 SKU 两条原行，取消一个没交运的包裹怎样只归还它的件数，跟开始交运同时到怎么办？",
+    "index_cues": [
+      "取消包裹释放原行",
+      "交运未知不要释放"
+    ],
+    "scenarios": [
+      "shipment-order-line-allocation"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-line-allocation/lifecycle.py",
+      "labs/mysql-shipment-line-allocation/parcel-values.sql"
+    ]
+  },
+  {
     "question": "商城拆包要复用老发货表，两个订单行同 SKU 不同价格，分批发货余量怎样校验且不把订单行连重复？",
     "index_cues": [
       "订单表能否用发货表",

@@ -22,6 +22,7 @@ CREATE TABLE mall_parcel (
     order_id BIGINT UNSIGNED NOT NULL,
     parcel_id BIGINT UNSIGNED NOT NULL,
     request_id VARBINARY(64),
+    phase ENUM('PRE_HANDOFF','HANDOFF_PENDING','CANCELLED') NOT NULL DEFAULT 'PRE_HANDOFF',
     PRIMARY KEY (tenant_id, order_id, parcel_id),
     UNIQUE KEY request_scope (tenant_id, request_id),
     FOREIGN KEY (tenant_id, order_id) REFERENCES mall_order(tenant_id, order_id)
