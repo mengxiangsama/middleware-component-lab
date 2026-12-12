@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 顾客多次部分退款，待结算佣金怎样冲回 | [按原付款累积退款后重算](../../../docs/scenarios/commission-settlement-replay.md#refund-adjustment) | 和退款额度、已发佣金追缴是不同边界；未知渠道结果不冲回，已结算待核对。 |
 | 佣金对账翻页，补录旧日期后既要清单不变又要总数固定 | [固定佣金清单](../../../docs/scenarios/commission-settlement-replay.md) | 区分实时滚动与对账，最大自增 ID 不是提交顺序；不把待发卡算进实发。 |
+| 领奖作废仍占唯一键、只查已领取后插入重复 | [已作废的领奖轮](../../../docs/scenarios/repeatable-reward-claim.md#voided-round) | 旧轮保留身份，查询所有状态，不自动补发或换到下一轮；独立发放须另对账。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 箱子改分类会不会把历史订单移到别的类别 | [箱子分类口径](../../../docs/scenarios/box-visit-sales-scope.md) | 分开当前目录和下单时类别；先匹配完整区间再筛，缺失/重叠单列。不是访问归因，也不改报表日期。 |
 | 同名功能要排在一起、多个入口都叫背包或使用相同功能号 | [同名功能排序或合并](../../../docs/scenarios/visit-pv-uv.md#function-scope) | 默认只按名称排序。不按名称、功能号合并；确认等价、动作范围与会员 ID 后才从明细重算 UV。箱子详情点错行则查箱子标识。 |

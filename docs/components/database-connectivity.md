@@ -262,7 +262,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [支付通知与渠道交易去重](../scenarios/payment-notify-idempotency.md)：既校验通知重投，也按同渠道商户的交易号拦截重复履约；另一笔匹配成功交易进入对账。[MySQL 实测](../../labs/mysql-payment-notify-idempotency/README.md)。
 
-[循环任务领奖重试](../scenarios/repeatable-reward-claim.md)：同一次点击保留请求标识和目标轮次，按同一个 InnoDB 事务写奖励、进度和回执。[MySQL 8.0 实测](../../labs/mysql-repeatable-reward-claim/README.md)。
+[循环任务领奖重试](../scenarios/repeatable-reward-claim.md)：同一次点击保留请求标识和目标轮次，按同一个 InnoDB 事务写奖励、进度和回执。[MySQL 8.0 实测](../../labs/mysql-repeatable-reward-claim/README.md)，另验[已作废原轮的状态门禁](../../labs/mysql-repeatable-reward-claim/README.md#voided-round)。
 
 循环任务进度入口：来源＋原事件号＋任务作用域去重；进度与轮次同库提交。见 [进度去重与解锁实测](../../labs/mysql-repeatable-reward-progress/README.md)。
 

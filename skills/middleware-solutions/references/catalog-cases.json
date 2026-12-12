@@ -1133,5 +1133,19 @@
       "labs/mysql-shipment-line-allocation/check.py",
       "labs/mysql-shipment-line-allocation/parcel-values.sql"
     ]
+  },
+  {
+    "question": "循环领奖记录作废仍占唯一键，旧轮用新请求重试会发两次吗，作废轮不自动补发如何做？",
+    "index_cues": [
+      "作废仍占唯一键",
+      "作废轮不自动补发"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-claim/README.md",
+      "labs/mysql-repeatable-reward-claim/verify_void.py"
+    ]
   }
 ]

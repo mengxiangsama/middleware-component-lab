@@ -24,3 +24,11 @@
 先看进度事件是否重复计数。商城 #42 加 6、抽赏 #42 加 5、各重投一遍：只按编号去重会剩 6，来源可空的唯一键可能让 4 条都入库、累计 22；按非空生产者＋原事件号＋任务作用域处理，正确是 11，只解锁第一轮。待核对的改量重投或缺来源不能当新事件。同一原事件发给两项任务，可以各生效一次。
 
 [MySQL 8.0.46 进度入账验证](../../labs/mysql-repeatable-reward-progress/README.md) · [事务代码](../../labs/mysql-repeatable-reward-progress/progress.py)。`sh labs/mysql-repeatable-reward-progress/verify.sh` 实测同库并发重投、回滚重试及解锁效果。这不是上文的领奖重放验证，也没有连接真实消息或实际发奖。
+
+<a id="voided-round"></a>
+
+## 原轮记录作废了，为什么换新请求还不能领？
+
+作废行仍占「会员＋任务实例＋奖励＋轮次」的身份。只查已领取会把作废当没领过，但同键插入仍报错；独立提交成功的奖励也不会被本事务撤销。按完整身份查作废状态，在发奖前拦下；同一旧轮不自动跳到下一轮。是否补发或扣回由业务先明确，不删除或重用历史身份。
+
+[MySQL 作废实测](../../labs/mysql-repeatable-reward-claim/README.md#voided-round) · [可运行事务和验证](../../labs/mysql-repeatable-reward-claim/verify_void.py)。只验证已经作废状态、重放和下一轮，不等于已验证撤回、补发或外部钱包。
