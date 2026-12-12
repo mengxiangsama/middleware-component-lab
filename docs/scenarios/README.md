@@ -30,7 +30,7 @@
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还；坏单退避；关单待人工；修复后重入；未付款关单退券；旧关单误退新单券；退券不续期 |
 | java-ci-maven-bootstrap | [Java CI Maven 启动检查](java-ci-maven-bootstrap.md) | Maven Wrapper下载失败；Java测试没有开始；Maven发行包校验；Wrapper冷启动；解包缓存没有重新校验；POM解析错误 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失；同引用不同运单；运单回执冲突；分类运单集合重放；快递下单进程被强停；Worker重启查原单；发送前中断查空 |
-| shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；等锁跨过到期；旧 Worker 拒绝回写；发货提醒被裁剪；pending归零但未做；Redis无正文MySQL补扫 |
+| shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；等锁跨过到期；旧 Worker 拒绝回写；发货提醒被裁剪；pending归零但未做；Redis无正文MySQL补扫；Redis 重启丢 Stream；消费组重建；旧 ACK 确认新消息 |
 | shipment-outbox-event | [发货落库后发布事件](shipment-outbox-event.md) | 发货落库；待发事件件数；触发器与事件内容；发货Outbox；出库后发消息；MySQL发货事件；发了没标记；Outbox重投；同事件件数冲突；binlog事务边界；发货CDC断点；Canal多行变更；RocketMQ发货重投；Canal回滚行不发送；Canal重启续读；meta.dat 位点；Canal位点未刷新重发；Canal按库表分Topic；Canal动态Topic；发货库存消息分流；Canal默认Topic；binlog 轮转偏移变小；旧日志清理拒绝跳读；Canal 空目录；重启后只收到新消息；从备份 meta.dat 恢复；补回漏发事件 |
 | shipment-header-pagination | [发货单分页与运单明细](shipment-header-pagination.md) | 发货单分页；一单多运单；连表翻页少单；发货单运费重复；按运单筛单保留明细；奖品价值范围；发货历史单价；缺价不是零；总数和列表不一致；发货批查快照；READ COMMITTED 拆查 |
 | shipment-export-filter | [发货导出筛选](shipment-export-filter.md) | 发货导出为空；非主播筛选；排除名单NULL；未知渠道；绑定异常与零行区分；MyBatis 注释占位符；空授权列表不放开 |

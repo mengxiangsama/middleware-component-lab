@@ -35,6 +35,7 @@
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测；区分运营改券 SPU 和改全单活动，两项验证独立，不含跨库。 |
 | 当天没新报价，想查看日末卡价；或补录后历史价变了 | [卡价日末估值](../../../docs/scenarios/card-price-as-of-day.md) | 区分估值沿用、当日成交与原来报出的版本；若已存四位小数丢失，先查[定点精度](../../../docs/scenarios/card-price-precision.md)，不是换日界。 |
 | 同一卡不同评级都涨、排行榜却显示跌，或最新价跨档后没了前价 | [卡片同评级涨跌和分档](../../../docs/scenarios/card-grade-return.md) | 区分成交身份、最新价分档与按成交行统计；不是日末沿用或小数精度。 |
+| Redis 重启丢 Stream、旧 ACK 打到新代或消费组重建看不到待办 | [发货唤醒重建](../../../docs/scenarios/shipment-task-lease-recovery.md#restart-generation) | 按代隔离 Stream、用原票据 ACK、查组起点、MySQL 补扫；真实承运商结果未知则另查原单。 |
 
 已知技术栈时先匹配同版本或明确兼容范围。用 MySQL 的项目先呈现已实测的 MySQL 方案；只有 PostgreSQL 证据时说明不能直接视为 MySQL 已实测。用户未提供消息设施时，先给已收录且依赖更少的起点，再按已有 Broker 列选项。每种方案各自引用验证；NATS 实测不能替代 RocketMQ，单库事务不能代表跨库或真实渠道。
 

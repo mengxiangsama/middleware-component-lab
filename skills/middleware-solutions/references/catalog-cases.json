@@ -1071,5 +1071,20 @@
       "labs/clickhouse-visit-pv-uv/README.md",
       "labs/clickhouse-visit-pv-uv/function-report.sql"
     ]
+  },
+  {
+    "question": "Redis 重启丢 Stream，消费组重建后旧 ACK 确认新消息怎么办，积压发货提醒如何从 MySQL 补发？",
+    "index_cues": [
+      "Redis 重启丢 Stream",
+      "消费组重建",
+      "旧 ACK 确认新消息"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/redis-mysql-shipment-trim-recovery/README.md",
+      "labs/redis-mysql-shipment-trim-recovery/verify_restart.py"
+    ]
   }
 ]

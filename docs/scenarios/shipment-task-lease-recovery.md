@@ -52,3 +52,11 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh` 实测 101 和 103 补做、已完成的 102 不重做、104/105 不提前做。这里的“做”是同库合成业务结果，不是承运商真实发货；已进入 RUNNING 的过期任务仍按上面的租约方案处理。
 
 [补扫、幂等和确认代码](../../labs/redis-mysql-shipment-trim-recovery/verify_trim.py)。
+
+<a id="restart-generation"></a>
+
+## Redis 重启丢 Stream，旧 ACK 会不会确认新任务？
+
+MySQL 继续当唯一业务台账。若确认旧 Stream 要重建，先协调发布和消费，再给新 Stream 分配库内递增代数。消费者 ACK 时使用收到消息时的旧 Stream key，不按当前代数重写。已经发到新 Stream 的提醒需要补读时，消费组从 `0-0` 建组；`$` 会从尾部开始。补扫按原任务号，已提交只重放，RUNNING 仍走租约接管。
+
+[重启恢复教程](../../labs/redis-mysql-shipment-trim-recovery/README.md#restart-generation) · [可运行代码](../../labs/redis-mysql-shipment-trim-recovery/verify_restart.py)。真实 Redis 7.4.12 + MySQL 8.0.46 联调，显式复号对照证明同名重建会误确认，按代隔离不误确认。验证的是关闭持久化的隔离进程重启和同库本地结果，不是线上主从切换或承运商联调。

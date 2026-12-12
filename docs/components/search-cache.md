@@ -723,7 +723,7 @@ redis_lab_cli XRANGE orders "$order_event_id" "$order_event_id"
 
 批量接管时用返回的游标继续扫描，遇到 `0-0` 时本轮扫描结束。下一轮可再次从 `0-0` 开始，检查后来达到空闲阈值的消息。Redis 7.4 的 `XAUTOCLAIM` 还会返回扫描到的已删除消息 ID，并移除它们在待确认列表中的引用。设置裁剪策略时要留出足够时间完成重投。
 
-若正文已经被裁掉，不从 pending 推断任务结果；见 [Redis＋MySQL 发货唤醒补扫](../../labs/redis-mysql-shipment-trim-recovery/README.md)。
+若正文已经被裁掉，不从 pending 推断任务结果；见 [Redis＋MySQL 发货唤醒补扫](../../labs/redis-mysql-shipment-trim-recovery/README.md)。重启重建时另见[按代分流与消费组起点](../../labs/redis-mysql-shipment-trim-recovery/README.md#restart-generation)。
 
 2026-11-20 实测环境为 macOS 26.5 arm64 和 Docker Engine 27.3.1。运行上方命令，服务端和客户端均报告 7.4.2，建组返回 `OK`。订单 1001 的消息在待确认列表中从 worker-a 转到 worker-b，投递次数从 1 增至 2。worker-b 尝试读新消息时返回 `null`，接管返回 `0-0` 和空的已删除 ID 列表。确认返回 `1`，待确认数降至 0，原消息仍可读。
 

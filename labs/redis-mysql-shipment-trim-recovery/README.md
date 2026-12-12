@@ -28,3 +28,32 @@ Linux x86_64 非 root，Python 3＋pip，curl、tar、sha256sum、dpkg-deb、mak
 2026-12-11 托管 Debian 13 Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2，用真实 Redis 7.4.12 和 MySQL 8.0.46 联调。[测试与扫库代码](verify_trim.py) · [XAUTOCLAIM 官方文档及示例](https://redis.io/docs/latest/commands/xautoclaim/) · [XREADGROUP 空正文例子](https://redis.io/docs/latest/commands/xreadgroup/#what-happens-when-a-pending-message-is-deleted) · [Redis 7.4.12 Streams 源码](https://github.com/redis/redis/blob/7.4.12/src/t_stream.c)。
 
 **没有验证**承运商调用、真实扣库存、Redis 重启/主从/集群、多个扫描器长期公平、端到端只发一次、线上裁剪阈值或自动恢复过期租约。本例没有加第二套发货系统，只展示从同一个可信任务表补回唤醒。
+
+<a id="restart-generation"></a>
+
+## Redis 重建后，迟到确认不能确认新一轮提醒
+
+**解决什么业务问题？** Redis 不保存 Stream 或消费组，重启后 MySQL 仍有未做任务。重建时，若沿用同一 Stream key，匹配同一消息 ID、消费者名和投递次数的旧 ACK 可能确认另一条新提醒。给已有消息的 Stream 用 `$` 建组，还会直接跳过组创建前的提醒。
+
+**建议怎么使用？** 将 Redis 当提醒而非业务台账。MySQL 保留原任务号、状态及唯一业务回执。确认需要重建而不是原存储暂时不可达时，协调恢复者在持久库分配增量代数，把代数放进 **新 Stream key**。每个消费者把收到消息时的完整 Stream key 保存到 ACK 票据里，确认时不用当前配置替换它。已有完好的 Stream 不要只因断线就换代。
+
+1. [示例](verify_restart.py)用 MySQL 一行、条件递增演示切代；部署时把重建入口与发布者、消费者协调起来，避免独立恢复者反复递增或旧发布者冒充新代。先创建新 Stream 的消费组，再发布；如果已写入要从头读的新代消息，用 `0-0` 创建组而不是 `$`。恢复时先检查组是否已存在，不盲目重置在用组的位置。
+2. 从 MySQL 分批补扫已到期的 READY 行并发出原任务号，直到补齐。提醒允许重投，不把是否有 PEL、是否 ACK 当作业务完成。RUNNING 任务交给[租约接管](../mysql-shipment-lease-claim/README.md)，未来到期任务继续等待；数据库停机时不猜结果。
+3. 消费时事务内锁任务，只有可执行状态才写本地业务结果和唯一回执。提交后再用原票据 ACK；已完成消息用原回执去重。旧 Stream/组不存在不代表任务成功，也不要把 ACK 重试转发到新 Stream。真实承运商调用仍需要业务幂等与查原单。
+
+```sh
+sh labs/redis-mysql-shipment-trim-recovery/verify.sh --restart
+```
+
+2026-12-12，托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46（回环 TLS）与 Redis 7.4.12。在同一个临时 Redis 数据目录，禁用 AOF/RDB 后先正常停旧实例，再启动一个新进程；MySQL 服务不中断，另用新连接继续。实际结果：
+
+| 对照 | 可核对结果 |
+| --- | --- |
+| 复用 Stream key | 测试显式复用 `1-0`、消费者和投递次数，旧 ACK 返回 1，103 从该组 pending 消失，但 MySQL 仍 READY |
+| 新 Stream key + 保留原票据 | 新旧票据除 Stream key 外相同；旧 ACK 返回 0，新组的 2 个 pending 都还在 |
+| 已有消息再建组 | `$` 组取不到先写入的 2 条，`0-0` 组都取到 |
+| 从 MySQL 恢复 | 101、103 各落一次本地结果，101 与已提交 102 的重投只重放；结束时 3 笔结果，104/105 不提前执行 |
+
+显式 ID 用于可重复演示碰撞，不表示普通 `XADD *` 重启后必然复号。示例验证的是丢失临时 Stream 后恢复，不等同于 Redis 持久化恢复、主从故障转移、在线双写切代、跨租期重新领取或真实发货；没有实现生产恢复协调器。旧 PEL 与新任务的身份隔离和 MySQL 的业务代数是两层机制。
+
+官方依据：[XGROUP CREATE 起点](https://redis.io/docs/latest/commands/xgroup-create/)、[XACK](https://redis.io/docs/latest/commands/xack/)、[Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[Redis 7.4.12 消费组上游例程](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "${1:-}" in
+    "") checker=verify_trim.py ;;
+    --restart) checker=verify_restart.py ;;
+    *) echo "Usage: $0 [--restart]" >&2; exit 2 ;;
+esac
+test "$#" -le 1
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -30,5 +35,5 @@ fi
 test -x "$redis"
 test -x "$cli"
 . "$here/mysql-env.sh"
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/verify_trim.py" \
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/$checker" \
     "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$redis" "$cli" "$tmp"
