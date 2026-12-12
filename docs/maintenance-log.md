@@ -4346,3 +4346,11 @@ OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 
 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、PyMySQL 1.1.2 / CPython 3.12.16；实际 MyBatis-Plus 3.5.16、MyBatis 3.5.19、Connector/J 8.4.0 与 MySQL 8.0.46/InnoDB 回环 TLS（VERIFY_CA、服务端预处理）。预取依赖和标准冷下载 `sh labs/mybatis-plus-activity-candidates/verify.sh` 通过。旧条件式 IN 空集合误给 [101,102,106]，明确浏览也是这三条；显式空候选在 Mapper 前返回空，缺失结果拒绝，非空重复和无效合并输入仅给 [102]。真实 SQL 验证无结束、起止相等均可入，过期 1ms、未来 1ms、停用与不存在不入。没有验证实际活动 API、候选上游、测试类型 0 规则、鉴权或分页插件。相邻 `sh labs/mysql-shipment-header-page/verify.sh --export-mapper` 回归通过：两个预处理模式均保留空授权和预期 S1009 对照；与活动例各自独立。
 
 35 场景、114 条标注、Skill 格式、Shell、差异均通过；按问题匹配候选空集而非发货导出／权限，未调用客户端。Docker 不可用，无镜像或基线 JAR 改动；仅移除本轮 4 个预取 JAR、4 个冷下载 JAR、隔离实例和约 242 MiB 预取包及上游副本，未动共享缓存，远端核对后移除独立检出。
+
+## 2026-12-13 01:00（北京时间）· 取消未交运包裹释放原订单行
+
+同步 `257fccb` 并核对首页、组件、Skill、场景、待办和近期记录；既有 MySQL 拆包验证了原行余量和价格，未验包裹撤销。复用[原订单行与包裹](scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)补同库取消门禁；承运商的未知结果独立对账，不把此例当外部撤销。对照 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[死锁处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)与 [8.0.46 事务测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/commit.test)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1eaa0dcbfe0ab9b7e753a742e4cfdf6133f42b80)。
+
+OpenAI 托管 Debian 13 x86_64／CPython 3.12.16／PyMySQL 1.1.2 和 MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-shipment-line-allocation/verify.sh`，预取预验和最终冷下载通过，包括原最后一件竞争、重放、FK、¥28 对 ¥54。首行释放后注入异常，两行和原状态都留住。两方向都以 performance_schema 确认真实包裹行等待：取消赢，包裹 102 释放两原行各 1 件，交运见取消；交运开始赢，101 保持占用，取消见 HANDOFF_PENDING。旧取消及分配重放不多退，审计明细不删；有效包裹对照 3 件 ¥28 → 1 件 ¥10 → 新号重分配后 3 件 ¥28。不是实发、库存回补或退款；未验证生产授权、实际承运商和 WMS、进程强停、跨库及大负载。
+
+35 场景、115 条标注、Skill 格式、Shell 与差异通过；区分取消本地分配、实际交运或原引用对账，未调用客户端。Docker 不可用，无镜像及 JAR；237 MiB 同轮预取包、上游测试副本、冷下载临时文件和 MySQL 实例已清，未动共享缓存；远端确认后移除独立检出。
