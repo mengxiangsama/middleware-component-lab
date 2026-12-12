@@ -4282,3 +4282,11 @@ Skill 格式和 31 场景/105 个检索标注通过，区分补录影响、跨�
 发行包沿用 Wrapper 配置的 URL/摘要，curl 只对暂时性下载错误有限重试，单独校验解包后，独立 Verify 步骤只运行一次；保留依赖缓存，无改 Java/断言或共享解包缓存。托管 Debian 13 x86_64、curl 8.14.1、Maven 3.9.11、Temurin 17.0.21.1。回环测试：503、503、200 后出可执行路径；持续 503 三次失败、404 一次、SHA 不符一次、缺摘要不访问。坏 POM 切入 Maven 后仍非零，不重试下载。原 Wrapper 回归通过。使用真实官方包执行 workflow 两段命令；云端仅补自身已设的出网代理／系统信任库，以及在 surefire JVM 预加载既有 Byte Buddy 代理（本环境禁止 Mockito 自附加，未改仓库测试配置）。根 `verify` 完成打包：14 个发现、11 通过、3 个真实 Broker 用例按原条件跳过。未经云端自附加适配的对照确实失败，未被新的下载重试掩盖。GitHub hosted runner 的结果需看本提交 Actions，未在记录落笔时假定通过。
 
 31 场景、106 项检索路径、Skill 格式、workflow YAML/步骤、Shell 与差异检查通过，未安装调用客户端。Docker 不可用，未创建镜像或容器；删除本轮两个根项目归档（JAR 和重包前原件）、518 个隔离下载/解包 JAR、临时 JDK、Maven、测试目录和构建产物；不动共享 Maven 缓存。远端核验后清独立检出。
+
+## 2026-12-12 14:00（北京时间）· 商城拆包按原订单行，不靠 SKU 或发货头推断
+
+同步 main、核对首页、MySQL 分册、场景、Skill、待办和近期提交。现有发货分页、入库和仓储恢复没有覆盖同 SKU 不同价的订单行如何分给多个包裹。对照 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[UPDATE](https://dev.mysql.com/doc/refman/8.0/en/update.html)、[复合外键](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html)与公开 Fulfillment 设计，新增[场景](scenarios/shipment-order-line-allocation.md)和[隔离例程](../labs/mysql-shipment-line-allocation/README.md)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/84dae25004340b9e9e9ee70a4708061b8e148d9b)。
+
+托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB/TLS。`sh labs/mysql-shipment-line-allocation/verify.sh` 冷下载和独立预取复跑均通过；`sh labs/mysql-shipment-header-page/verify.sh` 回归通过。合成订单同 SKU 两件各 ¥10、一件 ¥8。A 分配 1 件还剩 2 件；B/C 争原行最后一件，实际观察到等待，只有 B 成功；按原行总分配 3 件 ¥28，同一订单按 SKU 误连为 6 行 ¥54（都不是实付）。同请求原内容重放零新增，变载荷或改包裹拒绝；异订单/异租户使先前增量、分配及请求同回滚，直接绕过服务插入异订单行被外键 1452 拒绝。未验证任何现网表、旧行映射、多订单合包、取消释放、真实支付和承运商。
+
+32 场景、107 条标注、Skill 格式与 Shell/Git 检查通过；检索和分页、结算库存不混，未安装或调用客户端。Docker 不可用，无本轮镜像或 JAR。三次最终隔离回归目录与本轮早期测试目录均清，约 237 MiB 预取解包和回环实例已清、未改共享缓存；核验远端后移除独立检出。
