@@ -4322,3 +4322,11 @@ OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、实际 MySQL 
 OpenAI 托管 Debian 13 x86_64、官方 Go 1.27.5（固定归档摘要验证），实际标准库 net/http、encoding/json 和 httptest 回环。实验目录下 `GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...` 与 `go test -race -v -count=1 ./...` 均通过。4 条仅 1 条标准成交，1.2345 精确是 12345 万分单位，USD 缺字段、null 与真零三态保留；挂牌、未经确认的 -2 和坏日期不入，未知时区或成交时间含义不入。样本契约北京零点正确转前一日 16:00 UTC，不拿 LastOnTime 兜底。HTTP 503、短读取、截断及额外 JSON、超限全页无输出；第二行金额非法/溢出/四位约束或重复身份导致整页拒绝。状态/时区仅合成契约，未探测真实接口；不声称 Go 与 MySQL/BI 联调、也未验跨页和历史修订。
 
 34 场景、111 条标注、gofmt、差异与 Skill 格式检查通过，未调用客户端。Docker 不可用，无 JAR/镜像；回环服务、344 MiB 同轮下载/解包、227 MiB 隔离 Go 构建缓存及临时目录已清，未动共享缓存，远端确认后移除独立检出。
+
+## 2026-12-12 20:00（北京时间）· 邀请列表的实际消费与零佣金
+
+从 `cf977ac` 同步并核对首页、MySQL 分册、场景、待办、Skill 和近期记录。原固定榜验证的是按实付金额翻页与确认付款标志，不回答把月消费筛选与佣金排名拆开；佣金结算例程关注发放，不适用。复用原表和验证器补[月消费筛选](scenarios/invite-contribution-ranking.md#monthly-spend-filter)。参照 [MySQL CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html)、[聚合](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)、[一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和 [8.0.46 上游子查询测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/subselect.test)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/67fac1bfd4e211ad962445121a9161ec431bb556)。
+
+OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`，隔离预取包与冷下载路径均通过；原固定榜案例同时回归。实付 99 分、佣金 0 的被邀请人仍进已消费。同号不同渠道的独立支付不互斥；有两笔的人总实付 300 分、已存佣金 3 分，不产生乘积。双源未齐有 3 人待统计、0 人未消费；两源确认后 3 人转未消费。已消费总数 3，分两页和越尾空页一致；默认 6 人、同佣金稳定排序、边界时间和另一邀请人标记隔离。输入为合成确认事件，不含退款策略、真实支付、数据对账作业、上线鉴权、消费状态封版或性能测试。
+
+34 场景、112 条标注、Skill 格式、Shell 与差异检查通过；检索演练区分月消费、固定贡献榜和佣金发放，未安装／调用客户端。Docker 不可用，无镜像、JAR；本轮隔离 MySQL 实例、冷验证临时目录、237 MiB 同轮下载/解包和 Python 依赖均已清，未动共享缓存，远端核对后移除独立检出。
