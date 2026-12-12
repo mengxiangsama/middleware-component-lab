@@ -12,7 +12,7 @@
 | signup-payment-ltv | [新客首日消费与累计 LTV](signup-payment-ltv.md) | 首日消费总额；人均 LTV；D0总额与LTV0；累计到次日；注册人数分母；双来源支付覆盖 |
 | signup-cohort-retention | [注册队列留存真零与待统计](signup-cohort-retention.md) | D30留存；待统计不是0%；精确第N天；跨月访问；活动批次完成；汇总分母 |
 | dormant-user-return-payment | [沉默回流付费](dormant-user-return-payment.md) | 沉默30天回流付费；30个完整无访日；回访后成功收款；LAG保留跨月访问；断档不是沉默；注册后首次访问并付费；延迟首访；注册日覆盖缺口 |
-| first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费 |
+| first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费；并发补录；影响日期；首付日不能被晚单推后 |
 | box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因；箱子改分类历史金额；当前目录与下单时分类；分类历史缺失或重叠；箱子详情点错行；长箱子编号JSON舍入；文本维度与原值筛选 |
 | login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效；Spring Session 过滤器503；停库保留登录Cookie；恢复旧草稿 |
 | stock-display-out-of-order | [商品下架与旧库存消息](stock-display-out-of-order.md) | 商品下架；旧库存消息；库存展示防乱序；冷缓存回填；迟到回填；缓存版本；漏掉下架消息；旧热键不续期；Broker 停机下架；JetStream 补投；多仓库存合计；按仓比较版本；仓级库存乱序；多仓冷键回填；西仓版本仍落后；旧加载标识拒绝 |

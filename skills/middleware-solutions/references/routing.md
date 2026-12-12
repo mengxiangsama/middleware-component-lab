@@ -15,6 +15,7 @@
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
 | 多次查不到退款，能释放原占额继续处理别的退款吗 | [查单退避与转人工](../../../docs/scenarios/partial-refund-budget.md#dispatch-retry) | 退出自动查询不算拒绝；继续占额，只有同号匹配终态能变账。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
+| 两个补录作业改同会员首付日，怎样记影响日期和覆盖零人数 | [并发首付补录](../../../docs/scenarios/first-payment-cohort.md#incremental-impact) | 锁会员、同事务记录旧日和新日；只追加合格付款，不把冲回退款或原地更正当补录，也不声称已验证报表作业。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |

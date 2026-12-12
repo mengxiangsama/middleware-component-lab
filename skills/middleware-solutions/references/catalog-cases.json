@@ -1086,5 +1086,21 @@
       "labs/redis-mysql-shipment-trim-recovery/README.md",
       "labs/redis-mysql-shipment-trim-recovery/verify_restart.py"
     ]
+  },
+  {
+    "question": "多个任务并发补录同一会员的历史首付，怎样避免覆盖更早付款、记录影响日期，原来有人的日期变成零怎么办？",
+    "index_cues": [
+      "并发补录",
+      "影响日期",
+      "首付日不能被晚单推后"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/mysql-first-payment-backfill/README.md",
+      "labs/mysql-first-payment-backfill/verify_impact.py",
+      "labs/mysql-first-payment-backfill/impact-recount.sql"
+    ]
   }
 ]
