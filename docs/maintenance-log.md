@@ -4386,3 +4386,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / EasySDK 2.2.3、Kernel 1.0.12 / MySQL 8.0.46 回环 TLS / CPython 3.12.16、PyMySQL 1.1.2。`sh labs/mysql-partial-refund-budget/verify.sh --dispatch-alipay` 冷依赖与预取 MySQL 依赖均通过；原独立 EasySDK 九次交换和 MySQL `--dispatch-http` 回归通过。先设已有 ¥60 的合成记录，SDK 一次发送第二笔 ¥39.99，累计 ¥99.99 不记单笔；四次沿原号查，坏签名、回成首笔或差一分时始终占 3999 分且再退一分被拒；精确证据通过才记 3999 分，旧代数和回执重放不增记，最终成功仅 6000＋3999，两笔、占额 0。五次 SDK 出网请求只到本机桩并分别核验签名；无真实商户、外网网关、到账、线上网络/调度、跨币种或最终失败映射。
 
 **入口、验证与清理**　[部分退款场景](scenarios/partial-refund-budget.md#dispatch-alipay) · [联调命令与证据](../labs/mysql-partial-refund-budget/README.md#dispatch-alipay)。Skill 格式、35 场景/119 个标注检索、相邻 App Pay 与转人工语义划分、Shell 语法、Git 差异检查通过，不等于实际客户端安装调用。测试实例、三次各 9 个验证用 JAR 和 237 MiB 本轮预取资源已删除；JAR 基线无变化，未使用 Docker 或碰共享缓存。非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35ec56bb2073099013822283f429e6bc1836c390)。
+
+## 2026-12-13 06:00（北京时间）· 同号发货 XLSX 并发上传
+
+**选题**　同步 main `b7514b2`，核对首页、POI 组件、发货导入场景、回执测试及待办。先前覆盖提交后掉回包和只读查询，但生产常见的重复点击、换表和首份在提交前回滚尚未在两个真实 HTTP 请求下验证。近期主要维护 MySQL 业务和支付，本轮复用 POI 场景补真实入口竞争。对照 [POI 6.0.0 XSSF 官方测试](https://github.com/apache/poi/blob/REL_6_0_0/poi-ooxml/src/test/java/org/apache/poi/xssf/usermodel/TestXSSFWorkbook.java)、[工作簿官方示例](https://poi.apache.org/components/spreadsheet/quick-guide.html)及 [MySQL 8.0 插入与唯一键锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0、Connector/J 8.4.0、真实 MySQL 8.0.46 InnoDB 回环 TLS、临时 JDK HTTP 服务。`sh labs/poi-shipment-literal-id/verify.sh --receipt` 冷依赖/预取 MySQL 均通过；`--mysql` 回归通过。三次竞争均观察回执主键记录真实锁等待，独立 GET 在提交前均为未查到且库没有可见行。首份提交后同业务内容（两份 XLSX 字节不同）都返 2/0；不同运单和明细的同号请求 409。首份提交前回滚时不绑定原内容，等待的有效文件提交 2/0，仅该文件的两行可见。每次只留下 1 个回执。没有并发压测、真实鉴权、Spring multipart 并发、大表、承运商写入或聚米联调。
+
+**入口和清理**　[场景](scenarios/shipment-file-import.md#concurrent-upload-receipt)与[示例](../labs/poi-shipment-literal-id/README.md#concurrent-upload-receipt)从首页/POI 组件互链。Skill 格式、35 场景/120 标注检索、与按原号只读查询和承运商创建无回包的人工对照、Shell 语法、Git 差异检查通过；没有在实际客户端安装或调用。三轮各 13 个临时 JAR、生成的类文件和 XLSX 随独立临时目录清掉，独立预取约 237 MiB 已移除，测试实例已退出；未使用 Docker 或共享 Maven 缓存。非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/203861fc06cd7a8ca2bac2645799d7f6d7289451)。
