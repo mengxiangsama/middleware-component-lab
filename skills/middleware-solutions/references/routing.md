@@ -39,6 +39,7 @@
 | 余额加可兑换背包总值超过 5000，兑换时人群跳变 | [钱包和背包价值筛选](../../../docs/scenarios/wallet-bag-segment.md) | 先问两边是否原子提交；快照不能修复已提交的中间态；不原子时看[成对发布](../../../docs/scenarios/wallet-bag-segment.md#paired-publication)，不是撤销退款问题。 |
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测；区分运营改券 SPU 和改全单活动，两项验证独立，不含跨库。 |
 | 当天没新报价，想查看日末卡价；或补录后历史价变了 | [卡价日末估值](../../../docs/scenarios/card-price-as-of-day.md) | 区分估值沿用、当日成交与原来报出的版本；若已存四位小数丢失，先查[定点精度](../../../docs/scenarios/card-price-precision.md)，不是换日界。 |
+| 卡价 JSON 有字符串金额、美元空或无时区日期，挂牌能不能进涨跌榜 | [卡价来源合同](../../../docs/scenarios/card-grade-return.md#intake-contract) | 先匹配真实成交状态与时间，未知不入榜；Go 入口与 MySQL 同评级排行分别实测。 |
 | 同一卡不同评级都涨、排行榜却显示跌，或最新价跨档后没了前价 | [卡片同评级涨跌和分档](../../../docs/scenarios/card-grade-return.md) | 区分成交身份、最新价分档与按成交行统计；不是日末沿用或小数精度。 |
 | Redis 重启丢 Stream、旧 ACK 打到新代或消费组重建看不到待办 | [发货唤醒重建](../../../docs/scenarios/shipment-task-lease-recovery.md#restart-generation) | 按代隔离 Stream、用原票据 ACK、查组起点、MySQL 补扫；真实承运商结果未知则另查原单。 |
 

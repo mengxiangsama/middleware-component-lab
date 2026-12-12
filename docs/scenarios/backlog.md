@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | [目标仓库镜像架构](registry-image-platform.md) | ACR/ACK 实际鉴权、签名、启动、镜像层、OSS 交接 | 已验真实回环 Registry 的索引和 config，不代表云平台联调。 |
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |
-| [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、实际价格筛选口径、补录修订和性能 | 已验 MySQL 同评级、时间边界与最新价分档；未验采集、行情覆盖、BI 或快照。 |
+| [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、实际价格筛选口径、补录修订和性能 | 已验 MySQL 同评级分档；另实测 Go 回环 JSON 入榜门禁，未接真实采集、行情、数据库联调、BI 或快照。 |
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实埋点采集完整度、BI 参数联调和性能 | 分别实测 MySQL、ClickHouse 26.11 嵌入引擎和 22.8.5.29 Server 回环 HTTP；另验同名排序、经确认才合并及冲突分流；未接 BI 或实际采集。 |
 | [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、并发报表发布与旧版本、事实撤销 | MySQL 已验全历史重建及同库只追加付款的并发影响日期，未联调 BI 或报表作业。 |
 | [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品历史采集和补录、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验未知和 0，并独立验证目录现值与下单时有效分类、缺失及重叠；未验证任一生产来源或转化。 |

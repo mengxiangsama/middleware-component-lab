@@ -1427,6 +1427,8 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 **同一会员跨渠道付款时的总人数**：运行 [DuckDB 渠道去重汇总](../../labs/duckdb-distinct-buyer-rollup/README.md)，用 `GROUPING SETS` 分别按渠道和全站去重，用 `GROUPING_ID` 区分未知渠道及总计。
 
+[卡价 JSON 入榜门禁](../scenarios/card-grade-return.md#intake-contract)：Go 隔离解析实测，挂牌和未知状态不当成交，缺美元价不变零。
+
 **历史补录后首付日期变化**：见[首次付费统计与补录场景](../scenarios/first-payment-cohort.md)；其中 MySQL 补录重算与 DuckDB 口径示例分别实测。
 
 **首付按历史和产品分别算**：运行 [DuckDB 首付口径](../../labs/duckdb-first-payment-scopes/README.md)，核对先算完整历史、后筛报表日期，以及同日注册的独立统计。

@@ -1,0 +1,6 @@
+{"Items":[
+ {"ID":"verified-sale","Price":"1.2345","USD_Price":null,"EffectiveDate":"2026-12-12 00:00:00","LastOnTime":"/Date(0)/","Status":100},
+ {"ID":"listing-zero","Price":"0.00","USD_Price":"0.00","EffectiveDate":"2026-12-12 00:00:00","Status":200},
+ {"ID":"unknown-status","Price":"1.00","EffectiveDate":"2026-12-12 00:00:00","Status":-2},
+ {"ID":"wrong-sale-clock","Price":"2","USD_Price":"0.0001","EffectiveDate":"2026-02-30 01:00:00","LastOnTime":"/Date(0)/","Status":100}
+]}

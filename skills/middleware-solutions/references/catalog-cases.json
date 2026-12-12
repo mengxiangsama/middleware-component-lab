@@ -1181,5 +1181,22 @@
       "labs/oci-registry-platform-gate/verify.py",
       "labs/oci-registry-platform-gate/platform_gate.py"
     ]
+  },
+  {
+    "question": "Go 拉卡价 JSON，价格是字符串、美元缺值，无时区日期和未知状态怎么办，如何保证挂牌不算成交？",
+    "index_cues": [
+      "卡价 JSON",
+      "挂牌不算成交",
+      "美元缺值",
+      "无时区日期"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/go-card-feed-intake/README.md",
+      "labs/go-card-feed-intake/feed.go",
+      "labs/go-card-feed-intake/feed_test.go"
+    ]
   }
 ]

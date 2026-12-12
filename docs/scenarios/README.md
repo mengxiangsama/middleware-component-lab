@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | card-price-as-of-day | [卡价日末估值与历史报价](card-price-as-of-day.md) | 日末卡价；当天无新报价；沿用上次价格；无报价不是零元；晚到历史报价修订；北京时间日末 |
 | card-price-precision | [卡价小数精度与回填](card-price-precision.md) | 卡价四位小数；扩列不恢复旧精度；前后价与独立变动额；Decimal 整数范围 |
-| card-grade-return | [卡片同评级涨跌与最新价分档](card-grade-return.md) | 卡片不同评级混算；同评级涨跌；最新价分档；500和1000重复入档；跨价格档前价 |
+| card-grade-return | [卡片同评级涨跌与最新价分档](card-grade-return.md) | 卡片不同评级混算；同评级涨跌；最新价分档；500和1000重复入档；跨价格档前价；卡价 JSON；挂牌不算成交；美元缺值；无时区日期 |
 | visit-pv-uv | [首页访问量与登录人数](visit-pv-uv.md) | 首页访问；未登录访问次数；跨天登录人数；日 UV 不相加；北京时间筛选；ClickHouse 埋点精确人数；22.8 日期汇总行错位；同名功能排序；功能编号跨入口冲突；合并点击口径 |
 | daily-sales-day-boundary | [销售日报的日界与范围](daily-sales-day-boundary.md) | 北京时间销售日报；凌晨金额串日；08:00切日；时间戳取模；日期补零；原始时间范围；实读行数；收款生效日；退款发生日；回调到达日；毫秒时间戳；跨来源同一笔收款；金额相同但不同交易；商城收银台重复计入 |
 | signup-payment-ltv | [新客首日消费与累计 LTV](signup-payment-ltv.md) | 首日消费总额；人均 LTV；D0总额与LTV0；累计到次日；注册人数分母；双来源支付覆盖 |
