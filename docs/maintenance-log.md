@@ -4306,3 +4306,11 @@ Skill 格式和 31 场景/105 个检索标注通过，区分补录影响、跨�
 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、实际 MySQL 8.0.46 InnoDB／回环 TLS。`sh labs/mysql-shipment-address-snapshot/verify.sh` 冷下载和预取都通过。确认 A 的单改默认 B/C 后仍读 A；后确认的单读 B。改址先拿锁则旧版本排队者实际等锁后拒绝，只给版本 2 的 B 建意图；Worker 先拿锁则改址等锁后转待核对，A 和原操作 ID 保留，UNKNOWN 不允许换址或换号。相同操作读回、不新增；跨单、改版本、非原会员分别拒绝；最终 4 条本地意图。只用 A/B/C 合成代号，未执行真实手递、平台、消息补派和地址迁移。确认意图不是已发货证明。
 
 33 场景、109 条标注、Skill 格式、Shell 与差异通过；与拆包、租约、承运结果未知分开；未真实调用客户端。Docker 不可用，无镜像/JAR；三个隔离实例、各自数据和约 237 MiB 预取解包已清，未改共享缓存，远端校验后清独立检出。
+
+## 2026-12-12 17:00（北京时间）· 目标仓库镜像平台门禁
+
+同步 main、审阅首页、Skill、Docker 分册、场景与近期提交。已有本地 OCI 层摘要复验，缺少部署仓库同 tag 是否仍有 amd64；按 [OCI 索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[镜像 config](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)和 [Distribution](https://github.com/distribution/distribution/releases/tag/v3.0.0)补[场景](scenarios/registry-image-platform.md)及[回环实验](../labs/oci-registry-platform-gate/README.md)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8f2b0ece5c4ba7269fc144e22ec15731bed00703)。
+
+托管 Debian 13 x86_64、CPython 3.12.16、Distribution 官方 3.0.0 Linux amd64 二进制（固定 SHA-256）。`sh labs/oci-registry-platform-gate/verify.sh` 冷下载和预取校验复跑通过。真实 HTTP 上传 OCI manifest、索引、config 和一个不可执行合成层；双平台时实取目标子摘要及 config，不把索引当子摘要。tag 重指 ARM-only 后 amd64 拒绝，原摘要在仓库仍保留时可读；单 ARM、宣称 AMD64 但 config ARM、同平台歧义均拒绝；HTTP 404 与停服是不同错误。CLI 0/非 0 的真实输出核对。未运行容器、CPU 变体、Docker mediaType 实例、签名、真实账号或 ACR/OSS/ACK，也未连接 OpenSearch 索引。
+
+34 场景、110 条标注、Skill 格式、Shell、差异检查通过；区分目标 registry、OSS TAR 和索引快照，未调用客户端。Docker 不可用，无镜像/JAR；本轮三个隔离进程、临时库和约 61 MiB 预取包及二进制已清，未改缓存；远端核对后移除检出。
