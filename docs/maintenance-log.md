@@ -4274,3 +4274,11 @@ Skill 格式和 31 场景、104 条检索样例检查通过，分别定位同名
 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB／回环 TLS。`sh labs/mysql-first-payment-backfill/verify.sh --impact` 冷下载和预取复跑通过；同脚本无参数的全历史规则回归通过。两连接实际争会员根行，观察者在提交前只见 12 月 3 日和无影响记录；12 月 1 日与 2 日同会员同品类补录后，最终首付是 1 日，只标记全站和商城的 1 日与 3 日，2 日付款入账但不改首付。月底不是依据，样本对照北京时间零点前 1 微秒与整点。按标记重读，3 日商城为 0、全站还有另一人仍为 1。抽赏补录注入故障无事实和影响记录，同键重试只改抽赏；同键冲突拒绝，独立全历史最小日一致。合成数据；未验报表作业、版本发布、真实渠道与生产、跨库或退款更正。
 
 Skill 格式和 31 场景/105 个检索标注通过，区分补录影响、跨源同付款和日级付费统计，未安装调用客户端。Shell／差异检查通过。Docker 不可用，无本轮镜像或 JAR；结束三次本轮测试实例，删除独立测试目录、约 237 MiB 预取解包和依赖，未清共享缓存；远端核验后清检出。
+
+## 2026-12-12 13:00（北京时间）· CI 将 Maven 下载和项目验证分开
+
+同步 main、检查首页、Skill、相关组件、待办、近期提交及 [实际失败](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/48928736297/job/150485498404)。依赖缓存已恢复，但固定 Maven 3.9.11 ZIP 没下载成功，Java 测试未开始；旧 Docker Hub token 504 在后续运行已恢复，不改 Prometheus。既有 Wrapper 固定摘要能拒绝坏包，却不解决短时下载失败。参考 [Apache Maven Wrapper](https://maven.apache.org/wrapper/)、[curl 重试](https://curl.se/docs/manpage.html#--retry)和 [GITHUB_PATH](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-system-path)，补[场景](scenarios/java-ci-maven-bootstrap.md#ci-download-retry)和[实验](../labs/maven-wrapper-bootstrap/README.md#ci-download-retry)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/21101f0b3d9cc2f819caeb8eed8ea3f018ec53d7)。
+
+发行包沿用 Wrapper 配置的 URL/摘要，curl 只对暂时性下载错误有限重试，单独校验解包后，独立 Verify 步骤只运行一次；保留依赖缓存，无改 Java/断言或共享解包缓存。托管 Debian 13 x86_64、curl 8.14.1、Maven 3.9.11、Temurin 17.0.21.1。回环测试：503、503、200 后出可执行路径；持续 503 三次失败、404 一次、SHA 不符一次、缺摘要不访问。坏 POM 切入 Maven 后仍非零，不重试下载。原 Wrapper 回归通过。使用真实官方包执行 workflow 两段命令；云端仅补自身已设的出网代理／系统信任库，以及在 surefire JVM 预加载既有 Byte Buddy 代理（本环境禁止 Mockito 自附加，未改仓库测试配置）。根 `verify` 完成打包：14 个发现、11 通过、3 个真实 Broker 用例按原条件跳过。未经云端自附加适配的对照确实失败，未被新的下载重试掩盖。GitHub hosted runner 的结果需看本提交 Actions，未在记录落笔时假定通过。
+
+31 场景、106 项检索路径、Skill 格式、workflow YAML/步骤、Shell 与差异检查通过，未安装调用客户端。Docker 不可用，未创建镜像或容器；删除本轮两个根项目归档（JAR 和重包前原件）、518 个隔离下载/解包 JAR、临时 JDK、Maven、测试目录和构建产物；不动共享 Maven 缓存。远端核验后清独立检出。
