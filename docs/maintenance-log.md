@@ -4338,3 +4338,11 @@ OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 
 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`，首次固定版断言及最终冷下载回归通过，原榜和实时筛选也通过。旧版首屏 22、26；24 补付 999 分且佣金 9 分后，实时下一页重复 26，旧版下一页只剩 21（实付 99 分、佣金 0），过滤总数仍 3。刷新新版见 24、22，总数 4，原待统计三人分别转为一人已消费／两人未消费。第二连接不能看见未提交版，回滚同样无可见版本；超过上限不产生半版，拒绝另一邀请人／月份，区别有效空版和未知版。未联调真实订单、对账作业、发布者争用、当期版本指针、过期、权限接口和大榜。
 
 34 场景、113 条标注、Skill 格式、Shell、差异检查通过；路由分别检查实时状态、固定消费页码、实付榜和佣金发放，未装客户端。无 Docker、镜像或 JAR；实际 MySQL 与冷下载临时目录、237 MiB 本轮预取包和上游测试副本清理，未动共享缓存；远端核对后移除独立检出。
+
+## 2026-12-13 00:00（北京时间）· 合成活动的候选空集不退化为浏览
+
+同步 `eb1e14a`，核对首页、MyBatis-Plus 分册、场景待办、Skill 与近期记录。已有发货 Mapper 验证空授权名单和 JDBC 绑定失败，本轮补候选查询自身的业务语义，不重复权限示例。按 [Wrapper 官方指南](https://baomidou.com/guides/wrapper/)和 [3.5.16 上游 AbstractWrapper](https://github.com/baomidou/mybatis-plus/blob/v3.5.16/mybatis-plus-core/src/main/java/com/baomidou/mybatisplus/core/conditions/AbstractWrapper.java)整理[活动场景](scenarios/activity-candidate-filter.md)和最小 BaseMapper。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a7b42d75c67fc9ecd94decba911cc7a1e9c54ebb)。
+
+托管 Debian 13 x86_64、OpenJDK 21.0.13.1、PyMySQL 1.1.2 / CPython 3.12.16；实际 MyBatis-Plus 3.5.16、MyBatis 3.5.19、Connector/J 8.4.0 与 MySQL 8.0.46/InnoDB 回环 TLS（VERIFY_CA、服务端预处理）。预取依赖和标准冷下载 `sh labs/mybatis-plus-activity-candidates/verify.sh` 通过。旧条件式 IN 空集合误给 [101,102,106]，明确浏览也是这三条；显式空候选在 Mapper 前返回空，缺失结果拒绝，非空重复和无效合并输入仅给 [102]。真实 SQL 验证无结束、起止相等均可入，过期 1ms、未来 1ms、停用与不存在不入。没有验证实际活动 API、候选上游、测试类型 0 规则、鉴权或分页插件。相邻 `sh labs/mysql-shipment-header-page/verify.sh --export-mapper` 回归通过：两个预处理模式均保留空授权和预期 S1009 对照；与活动例各自独立。
+
+35 场景、114 条标注、Skill 格式、Shell、差异均通过；按问题匹配候选空集而非发货导出／权限，未调用客户端。Docker 不可用，无镜像或基线 JAR 改动；仅移除本轮 4 个预取 JAR、4 个冷下载 JAR、隔离实例和约 242 MiB 预取包及上游副本，未动共享缓存，远端核对后移除独立检出。
