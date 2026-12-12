@@ -27,3 +27,5 @@
 已拆为 count、分页和按当页 ID 批查的服务，遇到写入时，单独的 `READ COMMITTED` 事务也可能读出 写入前的总数 2 张和写入后的列表 3 张。若不能合成一条 SQL，三次普通读用同一物理连接和同一 `REPEATABLE READ` 一致性快照；请求结束立即退出事务，不跨用户翻页。
 
 执行 `sh labs/mysql-shipment-header-page/verify.sh --snapshot`。真实 MySQL 8.0.46 两连接对照，计数后新增一张、列表后改运单：快照固定为 2 张/¥12/运单 B，事务后刷新得 3 张/¥19/B-new。查 [运行与边界](../../labs/mysql-shipment-header-page/README.md#split-snapshot) 或 [双连接脚本](../../labs/mysql-shipment-header-page/verify_snapshot.py)；未实测 Spring/MyBatis 插件或线上连接池。
+
+**另一类问题：** 一个包裹装了商城原订单的哪些商品、如何防止同 SKU 串行价或发超，见[商城拆包与原订单行分配](shipment-order-line-allocation.md)。

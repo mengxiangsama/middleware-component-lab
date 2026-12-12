@@ -1116,5 +1116,22 @@
       "labs/maven-wrapper-bootstrap/README.md",
       "labs/maven-wrapper-bootstrap/verify_ci.py"
     ]
+  },
+  {
+    "question": "商城拆包要复用老发货表，两个订单行同 SKU 不同价格，分批发货余量怎样校验且不把订单行连重复？",
+    "index_cues": [
+      "订单表能否用发货表",
+      "商城拆包",
+      "同 SKU 不同价格",
+      "分批发货余量"
+    ],
+    "scenarios": [
+      "shipment-order-line-allocation"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-line-allocation/README.md",
+      "labs/mysql-shipment-line-allocation/check.py",
+      "labs/mysql-shipment-line-allocation/parcel-values.sql"
+    ]
   }
 ]

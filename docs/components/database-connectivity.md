@@ -250,6 +250,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。
 
+[商城拆包与原订单行分配](../scenarios/shipment-order-line-allocation.md)：MySQL 订单行余量门禁、复合外键和事务回滚，复用仓库发货但不把 SKU 当行键。
+
 [首次付费统计与补录](../scenarios/first-payment-cohort.md)：完整支付历史分全站和品类算首付，补录后按受影响日期重建。见 [MySQL 查询与重建示例](../../labs/mysql-first-payment-backfill/README.md)，以及[只追加付款的并发影响日期](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)。
 
 [首页访问量与登录人数](../scenarios/visit-pv-uv.md)：MySQL 按访问事件记次数、按范围去重非空会员 ID；日期维度保留空日。[MySQL 实测](../../labs/mysql-visit-pv-uv/README.md)。

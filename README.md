@@ -76,6 +76,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |
 | 仓区配额更新失败怎样保留旧版，发布时怎样避免新旧混读 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) |
 | 快递下单超时或同引用运单冲突，怎样查原单并避免误接受 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |
+| 同 SKU 不同价，商城拆包后怎样对应原订单行 | [商城拆包分配](docs/scenarios/shipment-order-line-allocation.md) |
 | 发货单连运单后翻页少单、运费算重，或按奖品价值筛不准 | [发货单分页与运单明细](docs/scenarios/shipment-header-pagination.md) |
 | 明明有发货单，为什么筛掉主播后导出是空表 | [发货导出筛选](docs/scenarios/shipment-export-filter.md) · [MyBatis 绑定失败和成功零行](docs/scenarios/shipment-export-filter.md#mybatis-export-binding) |
 | 发货 Excel 的长订单号、行号和运单号怎样原样导入 | [发货文件导入](docs/scenarios/shipment-file-import.md) · [不重传文件也能查原结果](docs/scenarios/shipment-file-import.md#query-original-receipt) |
