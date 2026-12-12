@@ -8,10 +8,11 @@ import java.security.MessageDigest;
 import java.sql.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.*;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Real XLSX, HTTP loopback and MySQL. Fixed supplier in the HTTP fixture, no real dispatch. */
+/** Real XLSX, HTTP loopback and MySQL. Synthetic authenticated scopes in the HTTP fixture, no real dispatch. */
 class ImportReceipt {
     private static final int MAX_UPLOAD = 1024 * 1024;
 
@@ -47,9 +48,20 @@ class ImportReceipt {
         return hash.digest();
     }
 
+    @FunctionalInterface
+    interface BeforeCommit { void run() throws Exception; }
+
+    private static boolean validReference(String value) {
+        return value!=null && ImportMysql.REFERENCE.matcher(value).matches();
+    }
+
     static ImportMysql.Result submit(String supplier, String key, Path workbook) throws Exception {
-        if (!ImportMysql.REFERENCE.matcher(supplier).matches() || key == null
-                || !ImportMysql.REFERENCE.matcher(key).matches())
+        return submit(supplier,key,workbook,()->{});
+    }
+
+    static ImportMysql.Result submit(String supplier, String key, Path workbook,
+                                    BeforeCommit beforeCommit) throws Exception {
+        if (!validReference(supplier) || !validReference(key))
             throw new IllegalArgumentException("invalid supplier or request key");
 
         var rows = manifest(workbook);
@@ -96,6 +108,7 @@ class ImportReceipt {
                     finish.setString(3,supplier); finish.setString(4,key);
                     ImportMysql.check(finish.executeUpdate()==1, "finish receipt");
                 }
+                beforeCommit.run();
                 db.commit();
                 return result;
             } catch (Exception failure) {
@@ -105,10 +118,53 @@ class ImportReceipt {
         }
     }
 
-    private static HttpResponse<String> post(HttpClient client, URI uri, String key, Path book) throws Exception {
-        return client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(9))
-              .header("Idempotency-Key",key).POST(HttpRequest.BodyPublishers.ofFile(book)).build(),
-              HttpResponse.BodyHandlers.ofString());
+    private static Optional<ImportMysql.Result> lookup(String supplier,String key) throws SQLException {
+        if (!validReference(supplier) || !validReference(key)) return Optional.empty();
+        // Fresh autocommit read from the writer, scoped to the authenticated supplier.
+        // No FOR UPDATE / FOR SHARE, no fallback to a lookup by key only.
+        try (var db=ImportMysql.connect("import_lab")) {
+            db.setReadOnly(true);
+            try (var get=db.prepareStatement("""
+                SELECT new_rows,existing_rows FROM import_receipt
+                WHERE supplier=? AND request_key=? AND new_rows IS NOT NULL AND existing_rows IS NOT NULL
+                """)) {
+                get.setString(1,supplier); get.setString(2,key);
+                try (var row=get.executeQuery()) {
+                    return row.next() ? Optional.of(new ImportMysql.Result(row.getInt(1),row.getInt(2)))
+                                      : Optional.empty();
+                }
+            }
+        }
+    }
+
+    private static String counts(ImportMysql.Result r) {
+        return "inserted="+r.inserted()+" existing="+r.replayed();
+    }
+
+    private static void respond(com.sun.net.httpserver.HttpExchange e,int status,String body) throws IOException {
+        e.getResponseHeaders().set("Cache-Control","no-store");
+        e.getResponseHeaders().set("Content-Type","text/plain; charset=UTF-8");
+        byte[] response=body.getBytes(UTF_8);
+        e.sendResponseHeaders(status,response.length);
+        e.getResponseBody().write(response);
+    }
+
+    private static HttpRequest upload(URI uri,String auth,String key,Path book) throws IOException {
+        return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(16))
+              .header("Authorization",auth).header("Idempotency-Key",key)
+              .POST(HttpRequest.BodyPublishers.ofFile(book)).build();
+    }
+
+    private static HttpResponse<String> post(HttpClient client,URI uri,String auth,String key,Path book)
+            throws Exception {
+        return client.send(upload(uri,auth,key,book),HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> get(HttpClient client,String address,String auth,String key)
+            throws Exception {
+        var builder=HttpRequest.newBuilder(URI.create(address+"/receipt/"+key)).timeout(Duration.ofSeconds(4));
+        if (auth!=null) builder.header("Authorization",auth);
+        return client.send(builder.GET().build(),HttpResponse.BodyHandlers.ofString());
     }
 
     private static void assertResponse(HttpResponse<String> response, int status, String body) {
@@ -158,33 +214,67 @@ class ImportReceipt {
         var changed = ImportMysql.fixture(dir,"receipt-changed.xlsx","",extra,changedOne);
         var cleanThird = ImportMysql.fixture(dir,"receipt-fixed.xlsx","",extra,one);
         var duplicate = ImportMysql.fixture(dir,"receipt-duplicate.xlsx","",one,one);
+        var separate = ImportMysql.fixture(dir,"receipt-supplier-b.xlsx","",one);
         ImportMysql.check(Files.mismatch(original,reordered)>=0,"test must use different file bytes");
 
         var dropped = new java.util.concurrent.atomic.AtomicInteger();
+        var postCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var staged = new CountDownLatch(1);
+        var releaseCommit = new CountDownLatch(1);
+        String authA="Bearer "+UUID.randomUUID(), authB="Bearer "+UUID.randomUUID();
+        // Synthetic tokens represent two pre-authenticated scopes, never a query parameter.
+        Map<String,String> scopes=Map.of(authA,"supplier-a",authB,"supplier-b");
+        var workers=Executors.newVirtualThreadPerTaskExecutor();
         var http = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        http.setExecutor(workers);
         http.createContext("/", e -> {
             try (e) {
-                if (!"POST".equals(e.getRequestMethod())) {
-                    e.sendResponseHeaders(405,-1); return;
-                }
-                byte[] bytes=e.getRequestBody().readNBytes(MAX_UPLOAD+1);
-                if (bytes.length>MAX_UPLOAD) { e.sendResponseHeaders(413,-1); return; }
                 var route=e.getRequestURI().getPath();
-                if (!Set.of("/import","/lose-response").contains(route)) {
-                    e.sendResponseHeaders(404,-1); return;
+                boolean receipt=route.startsWith("/receipt/");
+                boolean ingest=Set.of("/import","/lose-response").contains(route);
+                if (!receipt && !ingest) { respond(e,404,"not-found"); return; }
+                if (!(receipt ? "GET" : "POST").equals(e.getRequestMethod())) {
+                    e.getResponseHeaders().set("Allow",receipt ? "GET" : "POST");
+                    respond(e,405,"method-not-allowed"); return;
                 }
+                var token=e.getRequestHeaders().getFirst("Authorization");
+                var supplier=token==null ? null : scopes.get(token);
+                if (supplier==null) { respond(e,401,"authentication-required"); return; }
+                if (receipt) {
+                    if (e.getRequestURI().getRawQuery()!=null) {
+                        respond(e,400,"receipt-accepts-request-id-only"); return;
+                    }
+                    try {
+                        var result=lookup(supplier,route.substring("/receipt/".length()));
+                        if (result.isPresent()) respond(e,200,"registered "+counts(result.get()));
+                        else respond(e,404,"no-committed-receipt");
+                    } catch (SQLException failed) {
+                        // Database unavailable is not the same as no committed receipt.
+                        respond(e,503,"lookup-unavailable");
+                    }
+                    return;
+                }
+                postCalls.incrementAndGet();
+                byte[] bytes=e.getRequestBody().readNBytes(MAX_UPLOAD+1);
+                if (bytes.length>MAX_UPLOAD) { respond(e,413,"workbook-too-large"); return; }
                 Path temp=Files.createTempFile(dir,"import-body-",".xlsx");
                 int status=200;
                 String body;
                 try {
                     Files.write(temp,bytes);
-                    var r=submit("supplier-a",e.getRequestHeaders().getFirst("Idempotency-Key"),temp);
+                    var r=submit(supplier,e.getRequestHeaders().getFirst("Idempotency-Key"),temp,()->{
+                        if ("/lose-response".equals(route)) {
+                            staged.countDown();
+                            if (!releaseCommit.await(12,TimeUnit.SECONDS))
+                                throw new SQLException("commit gate exceeded");
+                        }
+                    });
                     if ("/lose-response".equals(route)) {
                         dropped.incrementAndGet();
                         // Close without HTTP status or response bytes after committing.
                         return;
                     }
-                    body="inserted="+r.inserted()+" existing="+r.replayed();
+                    body=counts(r);
                 } catch (ChangedManifest c) { status=409; body="changed-manifest"; }
                   catch (ImportMysql.TrackingConflict c) { status=409; body="tracking-conflict"; }
                   catch (IllegalArgumentException | ImportMysql.InvalidCell c) { status=422; body="invalid-manifest"; }
@@ -193,10 +283,8 @@ class ImportReceipt {
                       status=500; body="fixture-failure";
                   } finally {
                     Files.deleteIfExists(temp);
-                  }
-                byte[] response=body.getBytes(UTF_8);
-                e.sendResponseHeaders(status,response.length);
-                e.getResponseBody().write(response);
+                }
+                respond(e,status,body);
             }
         });
         http.start();
@@ -204,33 +292,71 @@ class ImportReceipt {
         try (var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
                                     .proxy(ProxySelector.of(null)).build()) {
             var good=URI.create(address+"/import");
+            Path heldUpload=Files.copy(original,dir.resolve("only-first-upload.xlsx"));
+            var inFlight=client.sendAsync(upload(URI.create(address+"/lose-response"),authA,"batch-17",heldUpload),
+                                          HttpResponse.BodyHandlers.ofString());
+            ImportMysql.check(staged.await(9,TimeUnit.SECONDS),"POST did not stage its rows and receipt");
             try {
-                post(client,URI.create(address+"/lose-response"),"batch-17",original);
+                var invisible=get(client,address,authA,"batch-17");
+                assertResponse(invisible,404,"no-committed-receipt");
+                ImportMysql.check(invisible.headers().firstValue("Cache-Control").orElse("").equals("no-store"),
+                                  "pending miss must not stick in a cache");
+                ImportMysql.check(receiptCount()==0 && ImportMysql.readBack().isEmpty(),"no dirty read before commit");
+            } finally {
+                releaseCommit.countDown();
+            }
+            try {
+                inFlight.get(12,TimeUnit.SECONDS);
                 throw new AssertionError("client should not have received an HTTP response");
-            } catch (IOException expected) {
-                ImportMysql.check(!(expected instanceof HttpTimeoutException), "must close, not wait for timeout");
+            } catch (ExecutionException expected) {
+                ImportMysql.check(expected.getCause() instanceof IOException &&
+                                  !(expected.getCause() instanceof HttpTimeoutException),
+                                  "must close, not wait for timeout: "+expected.getCause());
                 ImportMysql.check(dropped.get()==1,"exactly one suppressed result");
             }
+            Files.delete(heldUpload);
             ImportMysql.check(receiptCount()==1 && ImportMysql.readBack().size()==2, "committed before drop");
-            assertResponse(post(client,good,"batch-17",reordered),200,"inserted=2 existing=0");
-            assertResponse(post(client,good,"batch-17",original),200,"inserted=2 existing=0");
-            assertResponse(post(client,good,"batch-17",changed),409,"changed-manifest");
-            assertResponse(post(client,good,"batch-conflict",changed),409,"tracking-conflict");
-            assertResponse(post(client,good,"batch-duplicate",duplicate),422,"invalid-manifest");
+            try (var reopened=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+                                        .proxy(ProxySelector.of(null)).build()) {
+                var found=get(reopened,address,authA,"batch-17");
+                assertResponse(found,200,"registered inserted=2 existing=0");
+                ImportMysql.check(found.headers().firstValue("Cache-Control").orElse("").equals("no-store"),
+                                  "scoped result must not be cached");
+                assertResponse(get(reopened,address,authB,"batch-17"),404,"no-committed-receipt");
+                assertResponse(get(reopened,address,authB,"no-such-batch"),404,"no-committed-receipt");
+                assertResponse(get(reopened,address,authB,"batch-17?supplier=supplier-a"),400,
+                               "receipt-accepts-request-id-only");
+                assertResponse(get(reopened,address,null,"batch-17"),401,"authentication-required");
+            }
+            ImportMysql.check(postCalls.get()==1 && receiptCount()==1 && ImportMysql.readBack().size()==2,
+                              "GET must never submit or change import rows");
+            assertResponse(post(client,good,authA,"batch-17",reordered),200,"inserted=2 existing=0");
+            assertResponse(post(client,good,authA,"batch-17",original),200,"inserted=2 existing=0");
+            assertResponse(post(client,good,authA,"batch-17",changed),409,"changed-manifest");
+            assertResponse(post(client,good,authA,"batch-conflict",changed),409,"tracking-conflict");
+            assertResponse(get(client,address,authA,"batch-conflict"),404,"no-committed-receipt");
+            assertResponse(post(client,good,authA,"batch-duplicate",duplicate),422,"invalid-manifest");
             ImportMysql.check(receiptCount()==1 && ImportMysql.readBack().equals(List.of(
                 new ImportMysql.Stored("supplier-a",one.order(),one.line(),one.tracking()),
                 new ImportMysql.Stored("supplier-a",two.order(),two.line(),two.tracking()))), "no stale or partial writes");
-            assertResponse(post(client,good,"batch-conflict",cleanThird),200,"inserted=1 existing=1");
-            assertResponse(post(client,good,"batch-fresh",reordered),200,"inserted=0 existing=2");
+            assertResponse(post(client,good,authA,"batch-conflict",cleanThird),200,"inserted=1 existing=1");
+            assertResponse(post(client,good,authA,"batch-fresh",reordered),200,"inserted=0 existing=2");
             ImportMysql.check(ImportMysql.readBack().size()==3 && receiptCount()==3,"batch receipts independent of rows");
-            ImportMysql.check(submit("supplier-b","batch-17",original).equals(new ImportMysql.Result(2,0)),
+            ImportMysql.check(submit("supplier-b","batch-17",separate).equals(new ImportMysql.Result(1,0)),
                       "another supplier has its own scope");
-            ImportMysql.check(receiptCount()==4 && ImportMysql.readBack().size()==5,"supplier isolation");
+            ImportMysql.check(receiptCount()==4 && ImportMysql.readBack().size()==4,"supplier isolation");
+            assertResponse(get(client,address,authB,"batch-17"),200,"registered inserted=1 existing=0");
+            assertResponse(get(client,address,authA,"batch-17"),200,"registered inserted=2 existing=0");
+            assertResponse(get(client,address,authB,"batch-conflict"),404,"no-committed-receipt");
+            System.out.println("receipt lookup: before commit=404; reopened GET without workbook=2/0; "
+                              +"other scope and rolled-back key=404; missing login=401; GET made no writes");
             System.out.println("real HTTP disconnect after commit: stored receipt and 2 rows; same key with reordered XLSX replays inserted=2 existing=0");
             System.out.println("changed manifest=409; fresh key with row conflict rolls back both new row and receipt; duplicate line=422");
             System.out.println("corrected declined key inserts 1 / finds 1; new key same rows inserts 0 / finds 2; supplier scope has its own receipt");
         } finally {
+            releaseCommit.countDown();
             http.stop(0);
+            workers.close();
         }
     }
 }
