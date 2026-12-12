@@ -4290,3 +4290,11 @@ Skill 格式和 31 场景/105 个检索标注通过，区分补录影响、跨�
 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB/TLS。`sh labs/mysql-shipment-line-allocation/verify.sh` 冷下载和独立预取复跑均通过；`sh labs/mysql-shipment-header-page/verify.sh` 回归通过。合成订单同 SKU 两件各 ¥10、一件 ¥8。A 分配 1 件还剩 2 件；B/C 争原行最后一件，实际观察到等待，只有 B 成功；按原行总分配 3 件 ¥28，同一订单按 SKU 误连为 6 行 ¥54（都不是实付）。同请求原内容重放零新增，变载荷或改包裹拒绝；异订单/异租户使先前增量、分配及请求同回滚，直接绕过服务插入异订单行被外键 1452 拒绝。未验证任何现网表、旧行映射、多订单合包、取消释放、真实支付和承运商。
 
 32 场景、107 条标注、Skill 格式与 Shell/Git 检查通过；检索和分页、结算库存不混，未安装或调用客户端。Docker 不可用，无本轮镜像或 JAR。三次最终隔离回归目录与本轮早期测试目录均清，约 237 MiB 预取解包和回环实例已清、未改共享缓存；核验远端后移除独立检出。
+
+## 2026-12-12 15:00（北京时间）· 领奖记录作废后仍占原轮身份
+
+同步 main、检查首页、MySQL 分册、场景、Skill、相关待办和近期提交。原例覆盖轮次绑定和并发，未覆盖终态仍占同一唯一键。依据 [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)及 MySQL 8.0.46 实际执行，补[场景](scenarios/repeatable-reward-claim.md#voided-round)和[同库实验](../labs/mysql-repeatable-reward-claim/README.md#voided-round)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/19841175ad274932874c1534e4d81d31f125e980)。
+
+托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB/TLS。`sh labs/mysql-repeatable-reward-claim/verify.sh --void` 冷下载和同轮预取均通过，原默认轮次实验复跑通过。旧法仅查 status=1 返空，作废的原键插入报 1062，另一连接独立已提交的合成 5 点在领奖回滚后仍在。查全状态时原键和新键都只返回 VOID，不多发、不跳轮；已正常推进且达标时明确请求第 2 轮，在注入故障后同键重试只新增 5 点一次，原作废状态和历史发放均保留。此处是两连接事务边界模拟，不是外部奖励联调；没验证真实撤销、补发、扣回政策、作废迁移与并发或生产库。
+
+32 场景、108 条标注，区分轮次重放、进度去重和历史作废；Skill 格式、Shell 与差异检查通过，未真实调用客户端。Docker 不可用，无容器、镜像或 JAR；本轮四个隔离回环实例及目录、约 237 MiB 预取解包已清，未动共享缓存；远端验证后清检出。
