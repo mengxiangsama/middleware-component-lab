@@ -4362,3 +4362,11 @@ OpenAI 托管 Debian 13 x86_64／CPython 3.12.16／PyMySQL 1.1.2 和 MySQL 8.0.4
 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB TLS＋本机 HTTP。预取与冷下载 `sh labs/mysql-shipment-line-allocation/verify.sh` 均通过。数据库先保存原号及 2 件，合成 POST 创建后断开，另开连接读原号且不得换号，另一租户不发查询。三次真实 GET：404、HTTP 200 件数错、完全匹配；前两次取消都不释放，最终只记运单已创建且继续占用两件。总计实际 1 创建／3 查询；相同回执重放不改，不同运单不覆盖，原分配／取消争锁案例回归。未验真正承运商、外部交运、权限协议、跨主机／强停或渠道保证未建与撤销；不能把暂时 404 当未建。
 
 35 场景、116 条标注、Skill 格式、Shell、差异均通过；区分原行余量、渠道查单和旧 SQLite 强停，未调用客户端。Docker 不可用，无镜像/JAR；237 MiB 同轮预取依赖、冷验证临时文件、测试库、回环服务及上游副本已清，未动共享缓存；远端确认后移除检出。
+
+## 2026-12-13 03:00（北京时间）· 回调验签通过仍要核对订单
+
+同步 `f486b58`，核对首页、支付组件与现有例程、场景、待办、Skill 和近期记录。原 EasySDK App 例验证出站签名，MySQL 例假设证据已验签；两者不覆盖正确签名的外部通知能否直接入账。复用 [EasySDK 官方 verifyNotify](https://github.com/alipay/alipay-easysdk/blob/master/APIDoc.md) 与原 MySQL 事务补[联合路径](scenarios/payment-notify-idempotency.md#signed-notify-order-match)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fafd6a3d7ca2ed15b27d3d47e8f0f733c83f860e)。
+
+OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.12、CPython 3.12.16／PyMySQL 1.1.2 和真实 MySQL 8.0.46 InnoDB 回环 TLS。预取实测及标准冷下载 `sh labs/mysql-payment-notify-idempotency/verify.sh --signed` 通过，原无参事务、回滚和并发回归亦通过。使用独立测试密钥签 Map；签后异额、错签名者拒绝，签名合法但应用、收款方、状态或精确分币不合格均停在入口。正确签名的 19.91 和另一商户订单实际拒于 MySQL，三个表仍全空，原通知键随后正确证据可用。19.90、原通知重投、19.9000 新通知最终 2 条通知、1 笔交易、1 条待履约，另一商户仍待付款。未接实际平台、HTTP Controller／表单解析、证书部署、回调应答或外部真实扣款／发货。
+
+35 场景、117 条标注、Skill 格式、Shell、差异通过，区分已验签仍需对账、App Pay 出站和退款查询；未调用客户端。Docker 不可用，无基线改动；本轮 9 个预取与 9 个冷下载 JAR、约 245 MiB 预取包、上游 API 副本及隔离进程和临时库均清，无共享缓存清理，远端确认后移除检出。
