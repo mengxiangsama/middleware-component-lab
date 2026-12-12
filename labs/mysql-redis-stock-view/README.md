@@ -108,3 +108,25 @@ sh labs/mysql-redis-stock-view/verify.sh --jetstream
 只联调同一个 MySQL、一个持久 Broker 有序停启、一个不停机 Redis 和单 SKU。没有模拟生产停机时长、发布回执丢失、强杀或掉电、Redis 持久化重启、同库多发布者、集群切换、实际商品页或交易请求；保留独立固定期限测试，并不据此承诺线上陈旧窗口。
 
 参考 [NATS 发布与 PubAck](https://docs.nats.io/learn/jetstream/publishing)、[NATS 确认和重投](https://docs.nats.io/learn/jetstream/acknowledgment)、[Redis EXPIRE 的更新行为](https://redis.io/docs/latest/commands/expire/)及 [PEXPIRETIME](https://redis.io/docs/latest/commands/pexpiretime/)。
+
+<a id="jetstream-lost-puback"></a>
+
+## Broker 已保存下架，发布确认却没收到，重试会怎样？
+
+**解决什么业务问题？** 商品下架已经写 MySQL，JetStream 保存了事件，但发布 Worker 没收到 `PubAck`。另一 Worker 看见待发记录重新发时，不应丢下架，也不能让 Redis 把迟到的在售库存接回去。
+
+**怎么用？** MySQL 的 Outbox 保留原事件和稳定 ID（示例用 SKU 加权威版本）；发布时设置 `Nats-Msg-Id`，只凭自己的有效 `PubAck` 标记已发。别把 Stream 已保存和 Redis 已处理混成一种 ACK，也不要依赖 Broker 的有限去重窗口解决所有重复。消费者继续按**业务版本及内容**判断：同版同内容是重放，旧版拒绝，同版异内容应核查。Redis 过期和回源仍按原规则执行；不能用消息的 Stream 序号替代业务版本。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --jetstream-puback
+```
+
+依赖及版本下载同[三组件联调](#jetstream-delist-recovery)。[运行代码](verify_jetstream.py)让独立观察连接收到并故意丢弃本次真实 `PubAck`，发布 Worker 不收到响应。从 Stream 按序号读回完整消息，并确认 MySQL 还待发、Redis 可以先收到且处理下架；新发布连接从 MySQL 读原行再发相同 ID 和内容。
+
+| 复投时间 | 实测结果 |
+| --- | --- |
+| 3 秒去重窗口内 | JetStream 返回 `duplicate=true` 与原序号，Stream 仍只有一条；收到有效确认才标记发出。 |
+| 真正超过窗口 | 相同 ID 获得新序号，Redis 判同版本同内容为 `DUPLICATE`。旧在售库存后来得到更大的 Stream 序号也判 `STALE`；页面仍下架/0，固定有效期未延长。 |
+| 完成后核对 | 合成的下架、上架、再下架三条 SQL 事件均只留一条已发记录，真实消费者没有待确认；不拿 Broker 内消息条数当业务状态计数。 |
+
+2026-12-13 北京时间在托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46 / PyMySQL 1.1.2、NATS Server 2.15.3 / nats-py 2.13.0、Redis 7.4.12 / redis-py 5.2.1 上真实联调。此处丢的是响应交付，不是 TCP 网络故障、集群切换、Broker 副本确认或多 Worker 并发。窗口只用于可控验证，不是生产推荐值。官方参考：[JetStream 发布确认和去重](https://docs.nats.io/learn/jetstream/publishing) · [消息头](https://docs.nats.io/reference/jetstream/api/headers/)。

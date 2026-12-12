@@ -1324,5 +1324,19 @@
     "evidence": [
       "labs/poi-shipment-literal-id/ImportReceipt.java"
     ]
+  },
+  {
+    "question": "库存下架 PubAck 丢失，JetStream 已经保存，超过窗口重发会不会把商品变回可售？",
+    "index_cues": [
+      "库存下架 PubAck 丢失",
+      "过窗口重发旧库存版本"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/verify_jetstream.py",
+      "labs/mysql-redis-stock-view/stock_view.lua"
+    ]
   }
 ]

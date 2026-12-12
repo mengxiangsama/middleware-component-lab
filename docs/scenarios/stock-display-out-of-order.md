@@ -34,3 +34,11 @@ sh labs/mysql-redis-stock-view/verify.sh
 [MySQL＋Redis 多仓联调](../../labs/mysql-redis-stock-view/README.md#warehouse-vector) · [Lua](../../labs/mysql-redis-stock-view/warehouse_event.lua)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-vector`。2026-12-11 实测两个固定仓的热键、版本大整数、重放、零量及删键后拒绝只建一仓；该热键例程不覆盖异步回填；消息代理或跨仓调拨仍未实测。若能由一个权威聚合器发布同一 SKU 的一致全量快照，也可沿用单一版本，不能混用两种版本口径。
 
 **多仓冷键回填期间收到新事件**：除了按仓比较，还要让加载记录保存每仓已见版本。东仓已经是新版，但西仓仍比已收到的版本旧时，别发布两仓的混合旧快照。重查主库，所有仓达到下限且加载标识仍匹配，才一次发布总库存。[两阶段回填证据](../../labs/mysql-redis-stock-view/README.md#warehouse-refill) · [双库运行代码](../../labs/mysql-redis-stock-view/verify_warehouse_refill.py)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill`；实测真实 MySQL＋Redis、旧标识拒绝和西仓落后时重查，仍不是 Broker、调拨或实际请求拥塞联调。
+
+<a id="jetstream-lost-puback"></a>
+
+## JetStream 已保存下架事件，但 Worker 没收到发布确认
+
+Outbox 保留原记录与事件 ID；下一 Worker 同 ID、同内容复投，收到有效发布确认才标记已发。在 Broker 去重窗口里可能直接返回原序号，窗口过后同一事件仍会以新序号投递。Redis 必须继续按业务版本和内容区分重放、过期和冲突；固定 TTL 不续期。不是靠 Broker 序号防旧库存，也不是消费 ACK 超时。
+
+[MySQL＋JetStream＋Redis 实测与命令](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback) · [运行代码](../../labs/mysql-redis-stock-view/verify_jetstream.py)。回环实测独立连接收到了真实 PubAck 但不交给发布 Worker，窗口前后复投均不改变已下架结果；未模拟 TCP 断链或集群失败。

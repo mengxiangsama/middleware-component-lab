@@ -31,6 +31,7 @@
 | 支付宝回调验签成功，金额、应用、商户或订单不匹配 | [验签后的入账核对](../../../docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) | 签名只认证内容，只有可信渠道身份和本地订单匹配才能进入事务；不是退款查单。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |
 | Broker 停机时下架，恢复后补投并收到旧库存 | [下架补投与 Redis 版本守卫](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) | 区分 MySQL 未发、Broker 未确认与 Redis 陈旧；不是下单扣减，也不把单 Broker 当成集群故障验证。 |
+| 下架事件已写 JetStream 但 PubAck 没到、超过去重窗口再发 | [库存下架发布确认与业务判重](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) | 区分发布确认和消费确认；用原业务 ID 复投，Redis 按业务版本拒绝迟到库存，不用 Stream 序号。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
