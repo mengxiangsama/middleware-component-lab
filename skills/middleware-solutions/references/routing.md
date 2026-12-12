@@ -20,6 +20,7 @@
 | Mac 拉到 arm64，但 ACK 要 amd64；问目标仓库架构或镜像 TAR | [目标仓库镜像架构](../../../docs/scenarios/registry-image-platform.md) | 节点与目标 registry 分别验；EOF 不是缺架构；OSS 归档不是 registry，更不是 OpenSearch 索引快照。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 两个补录作业改同会员首付日，怎样记影响日期和覆盖零人数 | [并发首付补录](../../../docs/scenarios/first-payment-cohort.md#incremental-impact) | 锁会员、同事务记录旧日和新日；只追加合格付款，不把冲回退款或原地更正当补录，也不声称已验证报表作业。 |
+| 首付日报旧任务覆盖补录后的新版，或旧日归零后重新冒出来 | [首付日报发布](../../../docs/scenarios/first-payment-cohort.md#publish-generation) | 同库一致快照与发布代次校验，输出可固定旧版；不是佣金分页或实际 BI 认证。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 用户改默认地址，旧发货会不会寄错、这单单独改址是否能挡旧任务 | [发货快照](../../../docs/scenarios/shipment-address-snapshot.md) | 默认不覆盖旧单；单独编辑用版本；结果未知查原引用，不推断平台能力。 |
 | 想用现有发货表当商城订单、同 SKU 不同价拆包或最后一件分配 | [订单行与包裹分配](../../../docs/scenarios/shipment-order-line-allocation.md) | 区分原订单行、包裹分配、付款和发货分页；不要用 SKU、包裹头或假背包 ID 当订单行。取消前看[包裹分配释放](../../../docs/scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)，不要把承运商未知当未交运；[MySQL＋合成承运查原号](../../../docs/scenarios/shipment-order-line-allocation.md#handoff-original-reference)核对原行占用。 |

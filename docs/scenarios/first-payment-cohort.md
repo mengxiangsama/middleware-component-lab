@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | MySQL 8.0 读历史 + 带接收时点的日汇总 | 业务库同源、使用统一会员键，历史规模可承受；读到补录后需要重建受影响日期 | [MySQL 重算示例](../../labs/mysql-first-payment-backfill/README.md)，实测历史日移位、旧截止重放、零值覆盖 |
 | DuckDB 全历史查询 | 离线导出已包含所需历史，适合核对指标定义，不必修改业务库 | [DuckDB 首付指标](../../labs/duckdb-first-payment-scopes/README.md)，独立验证月界与注册日差异；不验证增量补录 |
-| 维护首付事实和增量校正队列 | 线上历史查询太重，需记录每个会员在各口径的新旧首付及对应受影响日期，按版本发布 | [MySQL 影响日期登记](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)实测同会员锁竞争与回滚；未验证并发发布、跨库恢复或报表作业 |
+| 维护首付事实和增量校正队列 | 线上历史查询太重，需记录每个会员在各口径的新旧首付及对应受影响日期，按版本发布 | [MySQL 影响日期登记](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)实测同会员锁竞争与回滚；另有[同库发布实测](#publish-generation)，不等同实际报表作业或跨库恢复 |
 
 ## 在项目哪里接入
 
@@ -25,4 +25,12 @@
 
 同库、只追加合格付款时，按会员串行决策，把统一付款事实、全站与品类首付日和受影响的范围/日期同事务写入。较晚支付可入账但不推后首付；同键重放不增加日期，报表按真实人数覆盖（含 0），不要按影响行数做增量。只有需要减少全历史重扫才推荐维护这套事实；源历史缺失时先补验证过的基线，退款或原地更正另走回建。
 
-[增量实测教程](../../labs/mysql-first-payment-backfill/README.md#incremental-impact) · [事务与断言](../../labs/mysql-first-payment-backfill/verify_impact.py) · [日期重算查询](../../labs/mysql-first-payment-backfill/impact-recount.sql)。真实 MySQL 8.0.46 实测两补录争锁、独立读、回滚和重放；未实现并发报表发布或历史版本恢复。
+[增量实测教程](../../labs/mysql-first-payment-backfill/README.md#incremental-impact) · [事务与断言](../../labs/mysql-first-payment-backfill/verify_impact.py) · [日期重算查询](../../labs/mysql-first-payment-backfill/impact-recount.sql)。真实 MySQL 8.0.46 实测两补录争锁、独立读、回滚和重放；并发发布和固定已发布版本见下节；跨库恢复不在本实验范围。
+
+<a id="publish-generation"></a>
+
+## 首付日报慢任务晚回来，怎样不给补录后的报表倒退？
+
+小型同库报表用 MySQL 源代次拦截过期汇总，并在同一事务写全量版本与更新指针。下游只读已发布版；需要历史比较就固定代次。实测补录令 12 月 3 日商城首付 1 → 0 之后，旧作业无法覆盖；争锁、回滚、重试与旧版查询各自有断言。若流量或报表很大，先评估全量聚合与全局写锁的代价。
+
+[接入与核对](../../labs/mysql-first-payment-backfill/README.md#publish-generation) · [MySQL 发布表](../../labs/mysql-first-payment-backfill/publish-schema.sql) · [可运行发布流程与断言](../../labs/mysql-first-payment-backfill/verify_publish.py)。未验证实际 BI、任务调度、历史迁移、跨库和版本清理。

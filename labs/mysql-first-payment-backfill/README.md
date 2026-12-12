@@ -59,3 +59,33 @@ sh labs/mysql-first-payment-backfill/verify.sh --impact
 | 重放和冲突 | 同键同内容不增加影响记录；同键换会员／品类拒绝；全历史独立最小日与当前事实一致 |
 
 未联调 Quick BI、真实渠道、报表发布、分库、退款更正、冷启动历史交接或大数据量。官方依据：[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[事务提交](https://dev.mysql.com/doc/refman/8.0/en/commit.html)、[重复键更新](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html)、[MySQL 8.0.46 InnoDB 上游测试](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/suite/innodb)。
+
+<a id="publish-generation"></a>
+
+## 补录期间发布首付日报，旧任务不能盖掉新版
+
+**解决什么业务问题？** 两个统计任务交错时，旧任务可能最后返回。若直接覆写当天人数，它会把补录后已降为 0 的商城首付人数改回 1，或先改人数字段、后改发布版本使报表混读。
+
+**建议怎么使用？** 小规模同库报表可采用「源代次 + 完整汇总版本 + 发布指针」。事实仍由[增量登记](#incremental-impact)维护；新增或改动首付事实时，在同一个 MySQL 事务更新源代次。它是数据变更标识，不是付款数，也不是时间。
+
+1. 将 [发布表与触发器](publish-schema.sql) 装到既有 [影响日期表结构](impact-schema.sql) 上，再开始导入。已有数据应从核对过的历史建立基线，在切换时协调写入；这不是在线迁移脚本。
+2. 在报表作业使用 REPEATABLE READ 只读一致快照一起读代次和完整汇总，按曾受影响的「口径 + 日期」左连事实，所以旧日变成 0 也有一行。不要拿不同快照的标记给结果贴标签。
+3. 结束读事务；另启短写事务，对指针根行执行 `SELECT … FOR UPDATE`，比较当前源代次。已过期丢弃并重新计算，同代已经发布则返回原版；否则一次提交该代所有结果与指针。异步发布期间，最新已发布版可以落后于事实；需要新鲜度时同时展示源代次与已发布代次，不用新事实给老版本补行。
+4. 报表用一条 SQL 查询最新指针和该代的行；导出或多次查询固定已发布代次，保留所需版本。参见 [发布、读取与断言](verify_publish.py)。
+
+```sh
+sh labs/mysql-first-payment-backfill/verify.sh --publish
+```
+
+2026-12-13（北京时间）在托管 Debian 13 x86_64 上使用真实 MySQL 8.0.46、本地 TLS、Python 3.12 / PyMySQL 1.1.2，四条独立连接、合成支付：
+
+| 核对项 | 实测结果 |
+| --- | --- |
+| 补录提交跨过旧作业两次读 | 旧作业读到完整第 4 代；源到第 8 代后，旧作业在新版本未发布时也被拒绝。源回滚和同键重放不前进代次。 |
+| 新版已写行和指针但未提交、随后异常 | 独立读仍见第 4 代，且查不到第 8 代；失败全部回滚。 |
+| 两个作业同时发布第 8 代 | 通过 `performance_schema.data_lock_waits` 确认根行真实锁等待；先提交一次，后到返回已发布。 |
+| 业务结果与回看 | 12 月 3 日商城首付 1 → 0、全站 2 → 1；12 月 1 日商城/全站各增为 1；旧版不被覆盖。 |
+
+适合可以重算、版本行数有限的同库报表。全量重算和全局根行存在成本；所有能改报表输入的写入都必须进入同一标记事务。本例只含追加合格付款；未测高频写、版本清理、跨库、真实 Quick BI 或调度故障。若读历史即可满足需求，先用本实验的直接重算方案；大表优先评估分区重算和统一发布，不直接照搬全局根行。
+
+官方资料：[MySQL 8.0 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。

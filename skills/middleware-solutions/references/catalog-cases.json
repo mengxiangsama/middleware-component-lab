@@ -1283,5 +1283,19 @@
       "labs/mysql-payment-notify-idempotency/VerifySigned.java",
       "labs/mysql-payment-notify-idempotency/signed_bridge.py"
     ]
+  },
+  {
+    "question": "首付日报旧任务覆盖补录后的报表，怎样补录后发布新版本，并保留前一次报表？",
+    "index_cues": [
+      "首付日报旧任务覆盖",
+      "补录后发布新版本"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/mysql-first-payment-backfill/publish-schema.sql",
+      "labs/mysql-first-payment-backfill/verify_publish.py"
+    ]
   }
 ]
