@@ -41,3 +41,5 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 [跨进程 SQLite＋回环 HTTP 实测](../../labs/python-carrier-create-unknown/README.md#worker-killed) · [运行代码](../../labs/python-carrier-create-unknown/verify_restart.py)。真实杀掉本地 Worker 后，新进程从库里拿原引用，不换号、不重发。已创建但第一次不可见，继续查才恢复原运单（1 次创建、2 次查询）；发送前强停，第一次查询同样空（0 次创建、1 次查询），仍标未知。对真实渠道的空结果不作「已确认未发」的推断。
 
 这验证单机进程中断与重开，不等同于集群接管或 MySQL/租约联调。已有 MySQL 的服务可复用状态迁移与核对步骤，任务领取按[发货任务超时重领](shipment-task-lease-recovery.md)独立设计；不能用重领取代判断真实的承运状态。
+
+若问题是发货以前用户改地址、或旧任务携带旧版本，见[默认地址与发货快照](shipment-address-snapshot.md)。已有承运意图和结果未知时不转发同一单到新的地址。

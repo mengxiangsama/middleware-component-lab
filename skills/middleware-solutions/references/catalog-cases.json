@@ -1147,5 +1147,22 @@
       "labs/mysql-repeatable-reward-claim/README.md",
       "labs/mysql-repeatable-reward-claim/verify_void.py"
     ]
+  },
+  {
+    "question": "默认地址变更怎么不重定向旧单？发货地址快照允许同单改址时如何拒绝旧版本消息，交接结果未知怎么办？",
+    "index_cues": [
+      "默认地址变更",
+      "发货地址快照",
+      "同单改址",
+      "旧版本消息"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/check.py",
+      "labs/mysql-shipment-address-snapshot/schema.sql"
+    ]
   }
 ]
