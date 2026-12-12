@@ -41,3 +41,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 ### 不重选 Excel，怎么查本次导入？
 
 用已登录供应商和原请求号查主库回执；不上传文件，不提交任务。查到就显示原始登记结果；查不到只能说“未查到已提交回执”，不能自动换号再导入。[可运行的只读查询](../../labs/poi-shipment-literal-id/README.md#query-original-receipt)实测写事务没提交时不可见，提交后回包丢失仍能用只读 GET 取回 2/0，回滚与其他供应商看不到。只代表本地登记，不表示真实发货；鉴权实现与实际聚米接口仍未验证。
+
+<a id="concurrent-upload-receipt"></a>
+
+## 用户重复点击或换了文件，同号的两个上传一起到怎么办？
+
+同一供应商下让 MySQL 用回执主键串行决策。首个事务成功后，同号同业务内容返回首份 2/0，换表返回 409；若首份在提交前回滚，没有形成绑定，等待中的有效文件可成为首份已提交结果。不想重传文件，优先按原号查已提交回执。真正出物流单或外部通知不在这套事务里。
+
+[POI＋回环 HTTP＋MySQL 实测与命令](../../labs/poi-shipment-literal-id/README.md#concurrent-upload-receipt) · [可运行源码](../../labs/poi-shipment-literal-id/ImportReceipt.java)。观察了回执主键的真实锁等待与三种结果；不是高并发压测、生产鉴权或供应商联调。

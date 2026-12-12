@@ -1311,5 +1311,18 @@
       "labs/alipay-easysdk-partial-refund/Verify.java",
       "labs/mysql-partial-refund-budget/dispatch_alipay.py"
     ]
+  },
+  {
+    "question": "发货 Excel 同号并发上传，重复点击导入同时到达，或者第二次换了表，先请求失败回滚怎么办？",
+    "index_cues": [
+      "同号并发上传",
+      "重复点击导入同时到达"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/poi-shipment-literal-id/ImportReceipt.java"
+    ]
   }
 ]

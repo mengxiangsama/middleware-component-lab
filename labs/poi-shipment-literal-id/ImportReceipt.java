@@ -22,6 +22,17 @@ class ImportReceipt {
 
     record OrderLine(String order, String line) {}
 
+    // Test gates only: pause the original upload after both writes, before commit.
+    record CommitGate(boolean rollsBack, CountDownLatch staged, CountDownLatch release) {
+        CommitGate(boolean rollsBack) { this(rollsBack,new CountDownLatch(1),new CountDownLatch(1)); }
+        void arrive() throws Exception {
+            staged.countDown();
+            if (!release.await(12,TimeUnit.SECONDS)) throw new SQLException("commit gate exceeded");
+            if (rollsBack) throw new FixtureRollback();
+        }
+    }
+    static final class FixtureRollback extends SQLException {}
+
     static List<ImportMysql.Shipment> manifest(Path workbook) throws Exception {
         var rows = new ArrayList<>(ImportMysql.read(workbook, ImportMysql.Template.STANDARD));
         var ids = new HashSet<OrderLine>();
@@ -178,6 +189,51 @@ class ImportReceipt {
         }
     }
 
+    private static void requireReceiptLockWait(CompletableFuture<?> contender) throws Exception {
+        try (var db=ImportMysql.connect("import_lab"); var stmt=db.createStatement()) {
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            while (!contender.isDone() && System.nanoTime()<deadline) {
+                try (var r=stmt.executeQuery("""
+                    SELECT 1 FROM performance_schema.data_lock_waits w
+                    JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID
+                    WHERE l.OBJECT_SCHEMA='import_lab' AND l.OBJECT_NAME='import_receipt'
+                      AND l.INDEX_NAME='PRIMARY' AND l.LOCK_TYPE='RECORD' LIMIT 1
+                    """)) {
+                    if (r.next()) return;
+                }
+                Thread.sleep(25);
+            }
+        }
+        throw new AssertionError("expected an actual InnoDB receipt primary-key wait");
+    }
+
+    private static void race(HttpClient client,String address,String auth,String supplier,String key,
+                             CommitGate gate,Path firstBook,Path secondBook,int secondStatus,String secondBody,
+                             List<ImportMysql.Stored> expectedRows) throws Exception {
+        int prior=receiptCount();
+        var answer=HttpResponse.BodyHandlers.ofString();
+        var owner=client.sendAsync(upload(URI.create(address+"/gate"),auth,key,firstBook),answer);
+        CompletableFuture<HttpResponse<String>> contender;
+        try {
+            ImportMysql.check(gate.staged().await(9,TimeUnit.SECONDS),"original upload did not stage");
+            contender=client.sendAsync(upload(URI.create(address+"/import"),auth,key,secondBook),answer);
+            requireReceiptLockWait(contender);
+            assertResponse(get(client,address,auth,key),404,"no-committed-receipt");
+            ImportMysql.check(receiptCount()==prior && ImportMysql.readBack().stream()
+                        .noneMatch(row->supplier.equals(row.supplier())),"staged upload must be invisible");
+        } finally {
+            gate.release().countDown();
+        }
+
+        if (gate.rollsBack()) assertResponse(owner.get(8,TimeUnit.SECONDS),503,"fixture-rolled-back");
+        else assertResponse(owner.get(8,TimeUnit.SECONDS),200,"inserted=2 existing=0");
+        assertResponse(contender.get(8,TimeUnit.SECONDS),secondStatus,secondBody);
+        String expectedReceipt=gate.rollsBack() ? secondBody : "inserted=2 existing=0";
+        assertResponse(get(client,address,auth,key),200,"registered "+expectedReceipt);
+        ImportMysql.check(receiptCount()==prior+1 && ImportMysql.readBack().stream()
+                    .filter(row->supplier.equals(row.supplier())).toList().equals(expectedRows),"one batch only");
+    }
+
     public static void main(String[] args) throws Exception {
         Path dir=Path.of(args[0]);
         try (var db=ImportMysql.connect(""); var s=db.createStatement()) {
@@ -223,7 +279,14 @@ class ImportReceipt {
         var releaseCommit = new CountDownLatch(1);
         String authA="Bearer "+UUID.randomUUID(), authB="Bearer "+UUID.randomUUID();
         // Synthetic tokens represent two pre-authenticated scopes, never a query parameter.
-        Map<String,String> scopes=Map.of(authA,"supplier-a",authB,"supplier-b");
+        String sameAuth="Bearer "+UUID.randomUUID(), diffAuth="Bearer "+UUID.randomUUID(),
+               abortAuth="Bearer "+UUID.randomUUID();
+        Map<String,String> scopes=Map.of(authA,"supplier-a",authB,"supplier-b",
+            sameAuth,"supplier-race-same",diffAuth,"supplier-race-different",abortAuth,"supplier-race-abort");
+        var same=new CommitGate(false);
+        var different=new CommitGate(false);
+        var abort=new CommitGate(true);
+        Map<String,CommitGate> gates=Map.of("race-same",same,"race-different",different,"race-abort",abort);
         var workers=Executors.newVirtualThreadPerTaskExecutor();
         var http = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         http.setExecutor(workers);
@@ -231,7 +294,7 @@ class ImportReceipt {
             try (e) {
                 var route=e.getRequestURI().getPath();
                 boolean receipt=route.startsWith("/receipt/");
-                boolean ingest=Set.of("/import","/lose-response").contains(route);
+                boolean ingest=Set.of("/import","/lose-response","/gate").contains(route);
                 if (!receipt && !ingest) { respond(e,404,"not-found"); return; }
                 if (!(receipt ? "GET" : "POST").equals(e.getRequestMethod())) {
                     e.getResponseHeaders().set("Allow",receipt ? "GET" : "POST");
@@ -262,7 +325,13 @@ class ImportReceipt {
                 String body;
                 try {
                     Files.write(temp,bytes);
-                    var r=submit(supplier,e.getRequestHeaders().getFirst("Idempotency-Key"),temp,()->{
+                    var key=e.getRequestHeaders().getFirst("Idempotency-Key");
+                    var r=submit(supplier,key,temp,()->{
+                        if ("/gate".equals(route)) {
+                            var gate=gates.get(key);
+                            if (gate==null) throw new SQLException("unknown fixture gate");
+                            gate.arrive();
+                        }
                         if ("/lose-response".equals(route)) {
                             staged.countDown();
                             if (!releaseCommit.await(12,TimeUnit.SECONDS))
@@ -275,7 +344,8 @@ class ImportReceipt {
                         return;
                     }
                     body=counts(r);
-                } catch (ChangedManifest c) { status=409; body="changed-manifest"; }
+                } catch (FixtureRollback c) { status=503; body="fixture-rolled-back"; }
+                  catch (ChangedManifest c) { status=409; body="changed-manifest"; }
                   catch (ImportMysql.TrackingConflict c) { status=409; body="tracking-conflict"; }
                   catch (IllegalArgumentException | ImportMysql.InvalidCell c) { status=422; body="invalid-manifest"; }
                   catch (Exception c) {
@@ -353,7 +423,24 @@ class ImportReceipt {
             System.out.println("real HTTP disconnect after commit: stored receipt and 2 rows; same key with reordered XLSX replays inserted=2 existing=0");
             System.out.println("changed manifest=409; fresh key with row conflict rolls back both new row and receipt; duplicate line=422");
             System.out.println("corrected declined key inserts 1 / finds 1; new key same rows inserts 0 / finds 2; supplier scope has its own receipt");
+
+            race(client,address,sameAuth,"supplier-race-same","race-same",same,original,reordered,200,
+                "inserted=2 existing=0",List.of(
+                    new ImportMysql.Stored("supplier-race-same",one.order(),one.line(),one.tracking()),
+                    new ImportMysql.Stored("supplier-race-same",two.order(),two.line(),two.tracking())));
+            race(client,address,diffAuth,"supplier-race-different","race-different",different,original,changed,409,
+                "changed-manifest",List.of(
+                    new ImportMysql.Stored("supplier-race-different",one.order(),one.line(),one.tracking()),
+                    new ImportMysql.Stored("supplier-race-different",two.order(),two.line(),two.tracking())));
+            // The first transaction did not commit a manifest binding. The queued valid
+            // contender becomes the first committed receipt; neither aborted row survives.
+            race(client,address,abortAuth,"supplier-race-abort","race-abort",abort,original,changed,200,
+                "inserted=2 existing=0",List.of(
+                    new ImportMysql.Stored("supplier-race-abort",extra.order(),extra.line(),extra.tracking()),
+                    new ImportMysql.Stored("supplier-race-abort",changedOne.order(),changedOne.line(),changedOne.tracking())));
+            System.out.println("3 concurrent POST races: real receipt PK lock waits; same rows=2/0, changed rows after commit=409, after rollback=2/0 from contender");
         } finally {
+            for (var gate:gates.values()) gate.release().countDown();
             releaseCommit.countDown();
             http.stop(0);
             workers.close();

@@ -146,3 +146,25 @@ sh labs/poi-shipment-literal-id/verify.sh --receipt
 **2026-12-12 08:00 北京时间**：托管 Debian 13 x86_64 / JDK 21.0.13.1 / POI 6.0.0 / Connector/J 8.4.0 / MySQL 8.0.46 InnoDB TLS。回环 GET/POST、真实 XLSX 与单主库；双身份由测试服务器的合成认证上下文提供，不相当于线上鉴权。未测前端页面或本地存储、防枚举时延、只读副本、查询停库、跨库事务、并发上传压测、真实聚米或任何外部发货。查不到只表示本次没有看到已提交回执；不承诺过了保留期限仍可找回。
 
 参考 [MySQL 一致性非锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)与 [HTTP GET](https://www.rfc-editor.org/rfc/rfc9110.html#name-get)。
+
+<a id="concurrent-upload-receipt"></a>
+
+## 发货 Excel 同号并发上传：谁的回执生效？
+
+**解决什么问题？** 页面重复点击或者用户在原上传还没返回时重试，两份真实 XLSX 同时到达。只对业务行做唯一约束，第二个请求可能返回「新登记 0」，误让页面以为第一份没登记；用同号误换内容也不应覆盖先提交的运单。
+
+**怎么用？** 小批量且发货行、回执同库时，先用 POI 校验并整理业务行，再开启事务。用 `(supplier, request_key)` 的主键争回执，以整理后的**业务行摘要**区分同内容和换表；原始 XLSX 即使排序不同，业务字段相同仍可以重放。抢到主键才写业务行，回执和业务行同一事务提交。冲突后从已提交回执比较摘要：相同拿首次条数，内容不同返回 409。客户端已有原号时先查询；真要重试则使用原号原内容。真实锁超时或死锁属于可重试的暂时错误，须回滚整个事务，不能当成换表冲突或改号重试。本例不测试这些错误码。
+
+```sh
+sh labs/poi-shipment-literal-id/verify.sh --receipt
+```
+
+[运行源码](ImportReceipt.java)在 HTTP 层同时发两个 POST，用另一个真实 MySQL 连接的 `performance_schema.data_lock_waits` 观察回执主键行锁，再放过首个事务。此处是**谁先完整提交谁绑定**，不是谁先点上传就占了号；如果产品必须把号永远绑定第一次看到的文件（即使事务失败），应另设计先登记的持久会话和恢复流程，不能沿用此语义。
+
+| 并发场景 | 实际结果 |
+| --- | --- |
+| 首次未提交，另一个相同业务行、不同 XLSX 字节的请求在等 | 回执 GET 暂为 404，库无可见行；首次提交后两次响应都是「新登记 2、已有 0」，只有 1 个回执和 2 条业务行。 |
+| 首次提交，第二个同号传不同运单和明细 | 第二个返回 409，仍是第一次的 2 条，没写入新的发货行。 |
+| 首次暂存了原文件两行和回执，但提交前回滚 | 等待中的另一个有效文件取得该号并返回 2/0；库只保留后者的行，第一份未提交的内容未绑定该号。 |
+
+2026-12-13 北京时间实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Apache POI 6.0.0、Connector/J 8.4.0、MySQL 8.0.46（回环 TLS），同一真实 JDK HTTP 服务器和单主库、合成供应商。验证两请求竞态和已提交回执，不是并发压测；不含正式账号、实际聚米或承运商、Spring multipart 竞态、跨库、分批大文件或运单提交。参考 [POI XSSF 示例](https://poi.apache.org/components/spreadsheet/quick-guide.html) · [MySQL InnoDB 语句与锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html)。
