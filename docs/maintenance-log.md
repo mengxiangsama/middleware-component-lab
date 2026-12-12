@@ -4298,3 +4298,11 @@ Skill 格式和 31 场景/105 个检索标注通过，区分补录影响、跨�
 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB/TLS。`sh labs/mysql-repeatable-reward-claim/verify.sh --void` 冷下载和同轮预取均通过，原默认轮次实验复跑通过。旧法仅查 status=1 返空，作废的原键插入报 1062，另一连接独立已提交的合成 5 点在领奖回滚后仍在。查全状态时原键和新键都只返回 VOID，不多发、不跳轮；已正常推进且达标时明确请求第 2 轮，在注入故障后同键重试只新增 5 点一次，原作废状态和历史发放均保留。此处是两连接事务边界模拟，不是外部奖励联调；没验证真实撤销、补发、扣回政策、作废迁移与并发或生产库。
 
 32 场景、108 条标注，区分轮次重放、进度去重和历史作废；Skill 格式、Shell 与差异检查通过，未真实调用客户端。Docker 不可用，无容器、镜像或 JAR；本轮四个隔离回环实例及目录、约 237 MiB 预取解包已清，未动共享缓存；远端验证后清检出。
+
+## 2026-12-12 16:00（北京时间）· 默认地址与发货快照分离
+
+同步 main、看首页、组件、场景、Skill、待办和近期提交。已有拆包、租约和原引用查单，没覆盖修改会员默认地址与修改已排队包裹的区别。参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[UPDATE](https://dev.mysql.com/doc/refman/8.0/en/update.html) 与公开订单自有收件信息示例，补[场景](scenarios/shipment-address-snapshot.md)和[最小例程](../labs/mysql-shipment-address-snapshot/README.md)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb7e5620f5e0a4704027e8cc634c67a66aec8c5b)。
+
+OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、实际 MySQL 8.0.46 InnoDB／回环 TLS。`sh labs/mysql-shipment-address-snapshot/verify.sh` 冷下载和预取都通过。确认 A 的单改默认 B/C 后仍读 A；后确认的单读 B。改址先拿锁则旧版本排队者实际等锁后拒绝，只给版本 2 的 B 建意图；Worker 先拿锁则改址等锁后转待核对，A 和原操作 ID 保留，UNKNOWN 不允许换址或换号。相同操作读回、不新增；跨单、改版本、非原会员分别拒绝；最终 4 条本地意图。只用 A/B/C 合成代号，未执行真实手递、平台、消息补派和地址迁移。确认意图不是已发货证明。
+
+33 场景、109 条标注、Skill 格式、Shell 与差异通过；与拆包、租约、承运结果未知分开；未真实调用客户端。Docker 不可用，无镜像/JAR；三个隔离实例、各自数据和约 237 MiB 预取解包已清，未改共享缓存，远端校验后清独立检出。
