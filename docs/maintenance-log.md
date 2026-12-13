@@ -4484,3 +4484,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1。运行 `java labs/jdk-box-list-pricing/BoxListPricing.java`：对照游客字段 0 与排序 10.50 分裂；新路径输出游客 ¥10.50 排在两个 ¥10 后，会员 ¥9／真免费 ¥0.00 排在两个 ¥10 前；即将开放 ¥1 仍排在可售后，同价 ID 稳定。切换会员、无券和退出复用同一份目录，不复用私有结果；贵券或平价不覆盖，查券错误和非法金额不变成无券。故意改为按公开价排序的临时副本出现预期断言失败。目录和券输入均为合成数据；未验真实券规则、浏览器、HTTP、数据库分页、缓存、库存或支付。
 
 **Skill 与清理**　37 场景、132 个检索样本及格式、Git 检查通过，演练分别命中列表展示与结算门槛；临时克隆原生 Codex 发现正负对照通过，无模型调用或用户客户端访问。启动前零 JAR、Docker 不可用；无新增 JAR、镜像或磁盘上的编译类，已删除负例副本、临时发现链接和运行目录；不改共享缓存。远端核对后移除一次性检出并释放锁。
+
+## 2026-12-13 18:00（北京时间）· 同一地址的会员价与退出后重新请求
+
+**选题**　17:00 的 Java 价格视图已验 DTO，尚未验证登录态切换后的响应头与实际响应体。沿同一场景推进一层，避免只有排序断言就宣称页面不会沿用会员价。推荐当前 URL 有个人价格时，游客和会员均明确 `private, no-store`，边缘服务不共享整份列表，退出端清除旧状态；若历史已缓存需单独处理，公开与个性报价拆端点是候选。[场景](scenarios/box-list-price-view.md#http-personalized-response) · [例程](../labs/jdk-box-list-pricing/README.md#http-personalized-response) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a511122f55c7999aca14f2978f264faf3ed302fb) · [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2)。
+
+**实测**　托管 Debian 13.7 x86_64，OpenJDK 21.0.13.1。运行 `sh labs/jdk-box-list-pricing/verify-http.sh`，实际 JDK HttpServer/HttpClient 回环，两个客户端同 URL 共七次请求：游客 ¥10.50、会员 A ¥9、会员 B ¥0；A 带旧验证标记仍拿完整会员响应；撤销 A 后旧 Cookie 和旧标记得到新的游客响应，清 Cookie 同样，B 仍是免费。全部 200、JSON、`private, no-store`、无 ETag，价格、来源和顺序逐次断言。把服务端头换成 `public, max-age=60` 的临时副本实际失败。旧 Java DTO 回归通过；身份、券和目录为夹具，不含真实登录接口、缓存实现或旧缓存清除、数据库、支付及生产环境。
+
+**Skill 与清理**　37 场景、133 个检索样本；核对响应泄漏、列表错价和结算门槛的不同入口。格式、Shell、Git、原生 Codex 项目发现正反对照通过，未调用模型或用户客户端。基线零 JAR、Docker 不可用；回环实例已结束，独立 class 目录、负例副本和发现链接已清，无镜像或共享缓存改动。远端核对后清理一次性检出并释放锁。
