@@ -1519,5 +1519,11 @@
     "index_cues": ["Canal data[0] 漏券", "第一张已发重投补第二张"],
     "scenarios": ["signup-coupon-cdc"],
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
+  },
+  {
+    "question": "注册消息第二行会员 ID 大于 Long 第一行正常，如何防止注册坏 ID 半批发券并核对死信？",
+    "index_cues": ["注册坏 ID 半批发券", "发券坏消息死信"],
+    "scenarios": ["signup-coupon-cdc"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   }
 ]

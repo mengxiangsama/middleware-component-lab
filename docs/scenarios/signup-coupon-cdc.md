@@ -12,3 +12,11 @@
 接入：注册表提交 → Canal 只订阅目标表并输出 Flat JSON → RocketMQ Java 并发监听器 → 发券库。示例一条券记录同时承载发放与唯一性；若还写券资产、流水等，在同一数据库事务完成这些变化。不要按消息 ID 判业务重投；不要按当前时间给迟到事件选新活动。真实规则还要固定活动适用范围与版本，记录不可重试的坏数据和人工处理结果；不能遇到坏行就静默 ACK，也不要无限重试。
 
 执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-signup-coupons`。核对两条不同的大整数仍精确；首尝试只提交第一张，实际 Broker 重投补第二张，另发同内容不增加券，源回滚用户不发券。未验证线上历史、Spring/Hutool、活动名单、生产吞吐或渠道。
+
+<a id="signup-coupon-invalid-row"></a>
+
+## 一行会员 ID 非法：先校验整条，坏消息可核对
+
+两行里前一行合法、后一行溢出时，不要边解析边发；否则消息会带着已生效的一部分长期重试。先全部校验，通过才开始落库。可修复的服务故障交 Broker 重试；永久坏数据应进入限次重试后的死信，或应用先持久化隔离记录再确认。二者都要告警、复核原引用与源数据，再决定是否重新发放，不把死信当业务成功。
+
+[死信对照](../../labs/canal-rocketmq-shipment-replay/README.md#signup-coupon-invalid-row)直接向同一真实 OSS Broker 注入合成消息：第一行是此前未发券的合法 ID，第二行超出 Java Long；两次回调均拒绝，死信的原始字节一致，券库不新增。坏值不是声称由 MySQL BIGINT 或 Canal 产生；生产死信权限、容量和重放流程需另验。

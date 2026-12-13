@@ -203,3 +203,11 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-guarded-meta
 2026-12-13 托管 Debian 13.7 x86_64、JDK 21.0.13.1、MySQL 8.0.46 InnoDB、Canal 1.1.8、RocketMQ 5.3.4、Connector/J 8.4.0，本机临时网络和实例。一次 SQL INSERT 两行，同一条 Broker 消息的 `data` 中两个文本 ID 分别为 `9007199254740992`、`9007199254740993`；严格十进制解析后仍不同。第一张券已提交时注入失败并返回 `RECONSUME_LATER`；实际重投 `reconsumeTimes=1`，原第一人不重复、第二人补 1 张。故意用新消息再送同一内容新增 0。独立 MySQL 核对活动 7 只有两张，注册回滚的合成用户未发。
 
 这是 RocketMQ OSS Java 客户端实际重投，不是关闭进程、丢成功 ACK 或生产补发；没有验证 Spring/Hutool、云 ONS、多活动、坏消息处置、来源迁移或规模。[业务场景](../../docs/scenarios/signup-coupon-cdc.md) · [Canal Developer Guide](https://github.com/alibaba/canal/wiki/Developer-Guide-en) · [RocketMQ 重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
+
+<a id="signup-coupon-invalid-row"></a>
+
+### 合成坏包：第二行越界，第一行也不发
+
+同一命令的附加验证（2026-12-13，与上表相同版本）。完成真实 Canal 和重投的成功链路之后，直接用 RocketMQ Producer 注入两行 Flat JSON：`9007199254740994` 合法且尚未发券，第二行 `9223372036854775808` 大于有符号 Long 上限。解析发生在发券之前；首次和 Broker 唯一一次重试都被拒绝，`reconsumeTimes` 分别是 0/1。通过独立观察者从实际 `%DLQ%` 队列读取，断言原始字节相同；独立 MySQL 仍是原来两张，合法第一行没有被部分发放。
+
+仅为实验在一次性 Broker 创建可读的死信主题，不建议照搬到生产或向业务消费者开放死信。坏包不是 MySQL/Canal 输出；未验证云 ONS、Spring、告警、死信保留天数或人工修复后重放。[RocketMQ 重试与死信](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/) · [Java Long](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String))。

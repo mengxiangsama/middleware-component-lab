@@ -7,7 +7,9 @@ import java.util.concurrent.*;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
+import org.apache.rocketmq.client.consumer.DefaultMQPullConsumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
+import org.apache.rocketmq.client.consumer.PullStatus;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
@@ -19,8 +21,15 @@ import org.apache.rocketmq.tools.admin.DefaultMQAdminExt;
 
 class SignupCoupons {
     static final String TOPIC = "lab_signup_coupon";
+    static final String GROUP = "lab-signup-coupon-consumer";
+    static final String DLQ = "%DLQ%" + GROUP;
+    static final byte[] BAD_ID = """
+            {"database":"lab","table":"signup_member","type":"INSERT","isDdl":false,
+            "data":[{"member_id":"9007199254740994"},{"member_id":"9223372036854775808"}]}
+            """.getBytes(StandardCharsets.UTF_8);
     static final List<Long> EXPECTED = List.of(9007199254740992L, 9007199254740993L);
     record Delivery(int reconsumed, List<Long> ids, int added, byte[] original) {}
+    record Rejected(int reconsumed, String reason) {}
     static void check(boolean assertion, String why) {
         if (!assertion) throw new AssertionError(why);
     }
@@ -78,11 +87,33 @@ class SignupCoupons {
         return ids;
     }
 
-    static Delivery get(BlockingQueue<Object> attempts) throws Exception {
+    static <T> T get(BlockingQueue<Object> attempts, Class<T> expected) throws Exception {
         var item = attempts.poll(24,TimeUnit.SECONDS);
+        if (item == null) throw new TimeoutException("no RocketMQ callback");
         if (item instanceof Throwable error) throw new Exception("unexpected callback failure",error);
-        if (item instanceof Delivery delivery) return delivery;
-        throw new TimeoutException("no RocketMQ callback");
+        return expected.cast(item);
+    }
+
+    static void verifyDeadLetter(String names) throws Exception {
+        var observer = new DefaultMQPullConsumer("lab-signup-dlq-observer");
+        observer.setNamesrvAddr(names);
+        observer.start();
+        try {
+            var queues = observer.fetchSubscribeMessageQueues(DLQ);
+            check(queues.size()==1,"expected one fixture dead-letter queue");
+            long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(12);
+            while (System.nanoTime()<deadline) {
+                var data = observer.pull(queues.iterator().next(), "*", 0, 8, 1000);
+                if (data.getPullStatus()==PullStatus.FOUND) {
+                    var messages=data.getMsgFoundList();
+                    check(messages.size()==1 && Arrays.equals(BAD_ID,messages.getFirst().getBody()),
+                            "dead-letter payload must match the injected invalid message");
+                    return;
+                }
+                Thread.sleep(100);
+            }
+            throw new AssertionError("invalid message never reached DLQ");
+        } finally { observer.shutdown(); }
     }
 
     public static void main(String[] args) throws Exception {
@@ -91,23 +122,33 @@ class SignupCoupons {
         admin.start();
         try {
             admin.createAndUpdateTopicConfig("127.0.0.1:"+args[1],new TopicConfig(TOPIC,1,1,6));
+            // Enable explicit observation on the disposable broker only.
+            admin.createAndUpdateTopicConfig("127.0.0.1:"+args[1],new TopicConfig(DLQ,1,1,6));
         } finally { admin.shutdown(); }
 
         var attempts = new LinkedBlockingQueue<Object>();
         var inject = new java.util.concurrent.atomic.AtomicBoolean(true);
-        var consumer = new DefaultMQPushConsumer("lab-signup-coupon-consumer");
+        var consumer = new DefaultMQPushConsumer(GROUP);
         consumer.setNamesrvAddr(args[0]);
         consumer.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
         consumer.setConsumeThreadMin(1); consumer.setConsumeThreadMax(1);
         consumer.setConsumeMessageBatchMaxSize(1);
-        consumer.setMaxReconsumeTimes(3);
+        consumer.setMaxReconsumeTimes(1);
         consumer.subscribe(TOPIC,"*");
         consumer.registerMessageListener((MessageListenerConcurrently)(messages, ctx) -> {
             try {
                 check(messages.size()==1,"expected one Broker message in callback");
                 var message=messages.getFirst();
                 byte[] body=message.getBody().clone();
-                var ids=decode(body);
+                List<Long> ids;
+                try {
+                    ids=decode(body);
+                } catch (IllegalArgumentException invalid) {
+                    var reason = invalid instanceof NumberFormatException ? "ID_OUT_OF_RANGE" : "INVALID_ENVELOPE";
+                    attempts.add(new Rejected(message.getReconsumeTimes(),reason));
+                    ctx.setDelayLevelWhenNextConsume(1);
+                    return ConsumeConcurrentlyStatus.RECONSUME_LATER;
+                }
                 check(ids.equals(EXPECTED),"actual DATA shape differs from two expected exact rows: "+ids);
                 int added=0;
                 for (long id: ids) {
@@ -133,19 +174,28 @@ class SignupCoupons {
         try {
             producer.start();
             Files.createFile(Path.of(args[2]));
-            var first=get(attempts);
+            var first=get(attempts,Delivery.class);
             check(first.reconsumed()==0 && first.added()==1,"first callback outcomes");
-            var retry=get(attempts);
+            var retry=get(attempts,Delivery.class);
             check(retry.reconsumed()==1 && retry.added()==1
                     && Arrays.equals(first.original(),retry.original()) && granted().equals(EXPECTED),
                     "expected broker retry of the same body and two durable grants");
             check(producer.send(new Message(TOPIC,first.original())).getSendStatus()==SendStatus.SEND_OK,
                     "intentional replay failed");
-            var replay=get(attempts);
+            var replay=get(attempts,Delivery.class);
             check(replay.reconsumed()==0 && replay.added()==0 && granted().equals(EXPECTED),
                     "explicit replay must add zero");
             System.out.println("Coupon one real Canal INSERT data rows: "+first.ids());
             System.out.println("Coupon first commits 1 and requests retry; Broker reconsumeTimes=1 adds 1; new delivery adds 0");
+            check(producer.send(new Message(TOPIC,BAD_ID)).getSendStatus()==SendStatus.SEND_OK,
+                    "synthetic invalid message send failed");
+            check(get(attempts,Rejected.class).equals(new Rejected(0,"ID_OUT_OF_RANGE")),
+                    "initial invalid packet not rejected");
+            check(get(attempts,Rejected.class).equals(new Rejected(1,"ID_OUT_OF_RANGE")),
+                    "invalid packet retry not rejected");
+            verifyDeadLetter(args[0]);
+            check(granted().equals(EXPECTED),"invalid message must not grant even its well-formed first row");
+            System.out.println("Coupon invalid ID in second row: attempts 0/1; identical DLQ body; adds 0");
         } finally {
             producer.shutdown();
             consumer.shutdown();
