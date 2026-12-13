@@ -50,6 +50,7 @@
 | 下架事件已写 JetStream 但 PubAck 没到、超过去重窗口再发 | [库存下架发布确认与业务判重](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) | 区分发布确认和消费确认；用原业务 ID 复投，Redis 按业务版本拒绝迟到库存，不用 Stream 序号。 |
 | Redis 恢复旧 RDB，先前已处理下架的商品又显示可售 | [受控恢复隔离旧缓存代](../../../docs/scenarios/stock-display-out-of-order.md#rdb-old-stock-recovery) | Redis 实际回退，不是单纯漏掉新消息或排序问题；先停止旧代读取，主库确认再上线。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
+| 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |

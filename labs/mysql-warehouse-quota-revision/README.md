@@ -55,3 +55,27 @@ sh labs/mysql-warehouse-quota-revision/verify.sh --retention
 [事务和断言](verify_retention.py)在 2026-12-13 北京时间用托管 Debian 13 x86_64 / CPython 3.12.16、MySQL 8.0.46 回环 TLS / PyMySQL 1.1.2 实测：老请求换到另一连接仍取 12/30，新请求取 18/24；关闭一个引用后另一个仍保护 v1。关闭回滚后仍能读；最后关闭尚未提交时清理真实等待根行锁，提交后 v1 明细才删除。之后旧标识拒读和拒重开，v2 仍是 18/24。
 
 不按固定 TTL 自动释放。在途请求进程退出可能留下引用，应先证明业务尝试已终止，才做对账释放；这套证明、已结束标识的保留与清理、只读副本、跨库、高吞吐和实际派单均未验证。不要对未知状态只凭年龄强删。单根行在高并发下可能是瓶颈；本例不建议把每次普通读取都改成争用全局写锁。参考 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [外键约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html)。
+
+<a id="dispatch-recovery"></a>
+
+## 拣货进程异常退出：按原尝试的已提交结果释放旧配额
+
+**解决什么问题？** 拣货请求按旧版 12/30 开始。进程可能在派单结果提交之前被终止，也可能已提交结果但还没释放旧配额引用。进程死亡、引用时间久，都不能单独判断是哪种情况。前者还要用旧配额恢复，后者才可释放。
+
+**怎么使用？** 如果派单决策和引用存在同一 MySQL，把尝试号、固定版和终态放在权威主库。登记引用和 ACTIVE 尝试同事务；同库派单结果与 COMPLETE 同事务。恢复器先按原尝试号核对已提交的状态、结果和版本：三个一致才将引用标记为已结束；仍 ACTIVE 时保留旧版，交回业务恢复，不自动改单号读取新版。缺记录、字段矛盾或结果不明，先保留并转核对。保留已结束标记和历史结果，避免旧尝试重新绑定新版。
+
+| 接入点 | 写入/核对 |
+| --- | --- |
+| 派单入口 | 固定原尝试标识，在注册短事务内先锁活动根行，记录配额版本与 ACTIVE。不要让同一次尝试改绑活动指针。 |
+| 本地业务事务 | 锁原尝试行，只有 ACTIVE 才读固定版本并产生本地结果，将原版和结果与 COMPLETE 一起提交。终态重试只回原结果，不再读取旧版明细，也不再次派单。本地完成事务不再争用活动根行。 |
+| 恢复与回收 | 恢复事务先锁活动根行，再锁原尝试和引用，按同一顺序复核。终态必须含原尝试的可信已提交结果；释放后清理者仍按既有规则查是否非活动且没有其他引用。未提交、未知、超时都不能拿来代替证据。 |
+
+[最小新增表](dispatch-recovery.sql)保留原尝试和结果的审计版本号，回收旧配额时不删除历史凭证。[入口、恢复与断言](verify_dispatch_recovery.py)。如果每次能一次取齐配额、且不需要跨进程恢复，优先用请求内存快照；若派单包含真实外部 API 效果，必须按原引用另查权威结果，不能凭本地标记或工作进程退出确认对方完成。本例不会自动回收长年未知引用；保留周期、人工完结和终结标记清理要另设计。
+
+```sh
+sh labs/mysql-warehouse-quota-revision/verify.sh --dispatch-recovery
+```
+
+**2026-12-14 实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TCP/TLS）：两个独立子进程都先持久化 v1，发布新版 18/24。一个在同库结果和终态写入但仍未提交时被 SIGKILL，独立连接无结果、仍 ACTIVE，旧配额 12/30 保留；另一个在终态提交后、释放引用前被 SIGKILL，补查结果可释放该引用。两个进程都是示例明确终止并检查退出信号，MySQL 进程没有被杀。重试未完的原尝试用 v1 完成一次，补释放后才清理旧版；旧号可重放库存无关的本地决策结果，但不能重新绑定 v2，新尝试仍读 18/24。没有调用真实 WMS、承运商、调度服务；未验证失联多主、断电、跨库或大规模回收。
+
+[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL 8.0.46 源码及测试](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/suite/innodb) · [Python 3.12 子进程终止](https://docs.python.org/3.12/library/multiprocessing.html#multiprocessing.Process.kill)。

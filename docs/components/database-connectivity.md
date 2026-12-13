@@ -264,7 +264,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：在 MySQL 同事务产生带版本的完整快照与待发记录，Redis 检查版本，冷键从主库回填。
 
-[仓区配额整版发布](../scenarios/warehouse-quota-reload.md)：用单事务写入完整版本，再原子切换活动指针；请求固定读相同版本。[MySQL 实测](../../labs/mysql-warehouse-quota-revision/README.md)对照跨发版混读和失败回滚；[旧配额回收](../../labs/mysql-warehouse-quota-revision/README.md#retention)另验已登记的跨连接请求和清理争锁。
+[仓区配额整版发布](../scenarios/warehouse-quota-reload.md)：用单事务写入完整版本，再原子切换活动指针；请求固定读相同版本。[MySQL 实测](../../labs/mysql-warehouse-quota-revision/README.md)对照跨发版混读和失败回滚；[旧配额回收](../../labs/mysql-warehouse-quota-revision/README.md#retention)另验已登记的跨连接请求和清理争锁；[提交前后拣货进程强停](../../labs/mysql-warehouse-quota-revision/README.md#dispatch-recovery)按同库原尝试终态决定是否释放。
 
 [支付通知与渠道交易去重](../scenarios/payment-notify-idempotency.md)：既校验通知重投，也按同渠道商户的交易号拦截重复履约；另一笔匹配成功交易进入对账。[MySQL 实测](../../labs/mysql-payment-notify-idempotency/README.md)。
 

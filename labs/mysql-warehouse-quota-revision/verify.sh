@@ -4,7 +4,8 @@ lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case "$#:${1:-}" in
     0:) runner=verify.py ;;
     1:--retention) runner=verify_retention.py ;;
-    *) echo "usage: $0 [--retention]" >&2; exit 2 ;;
+    1:--dispatch-recovery) runner=verify_dispatch_recovery.py ;;
+    *) echo "usage: $0 [--retention | --dispatch-recovery]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s)/$(uname -m)" = Linux/x86_64

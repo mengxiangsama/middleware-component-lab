@@ -41,3 +41,11 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 若一次 SQL 能取齐配额，把这份快照留在请求中即可。确实需要跨连接逐步读时，先登记原尝试的版本引用。等最后一条引用经过确认并关闭，再删符合保留要求的非活动旧版；关闭未提交或回滚都继续保留。引用缺失时不回退到默认大配额，也不替换本次版本。
 
 [MySQL 回收并发实测](../../labs/mysql-warehouse-quota-revision/README.md#retention) · [引用表](../../labs/mysql-warehouse-quota-revision/retention.sql) · [验证代码](../../labs/mysql-warehouse-quota-revision/verify_retention.py)。验证两连接读 12/30 和 18/24、真实争锁与终结后拒绝旧标识；不是掉电恢复、只读副本或实际派单验证。
+
+<a id="dispatch-recovery"></a>
+
+## 进程退出后留下引用，先按原尝试查终态
+
+同库派单已提交结果和终态时，恢复器核对原尝试及原版本后关闭引用；若终态未提交或缺证据，保留原版，业务恢复仍沿用当时的配额，不因为进程不在或过了 TTL 就删除。只有最后一个引用关闭且版本不是活动版，才按回收规则删除。
+
+[MySQL＋独立子进程实测](../../labs/mysql-warehouse-quota-revision/README.md#dispatch-recovery) · [表结构](../../labs/mysql-warehouse-quota-revision/dispatch-recovery.sql) · [完整断言](../../labs/mysql-warehouse-quota-revision/verify_dispatch_recovery.py)：在同库终态提交前后分别强停，旧版分别保留和释放。不是实际 WMS/承运商终态判断或 MySQL 服务器故障恢复。

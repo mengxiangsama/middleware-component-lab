@@ -1403,6 +1403,12 @@
     ]
   },
   {
+    "question": "拣货进程异常退出后旧配额引用还在，能不能清？如何查原尝试终态再释放？",
+    "index_cues": ["拣货进程异常退出", "原尝试终态"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/mysql-warehouse-quota-revision/README.md", "labs/mysql-warehouse-quota-revision/dispatch-recovery.sql", "labs/mysql-warehouse-quota-revision/verify_dispatch_recovery.py"]
+  },
+  {
     "question": "仓区配额旧版回收时，有在途拣货要跨连接持有旧配额，发新版后什么时候才能删除？",
     "index_cues": [
       "仓区配额旧版回收",
