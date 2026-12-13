@@ -4508,3 +4508,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0 与真实 MySQL 8.0.46 InnoDB 回环 TLS；执行 `sh labs/mysql-box-price-page/verify.sh --versioned-jdbc`，预取与冷跑通过。独立写连接在读到 v1 后提交 v2：同请求仍读 v1 的 31/41（41 ¥15），下个请求返回 RESTART、零行，刷新 41/21。READ COMMITTED 对照在读 v2 后提交 v3，版本仍 v2、行已 v3，41 重复；新 RR 请求拒绝旧游标，刷新 11/21。写回滚不改代号及报价，非原会员/游客不能执行该内部游标。无 HTTP 游标签发、真实身份、缓存/报价服务或实际负载，活目录及券资格的所有写路径仍需按项目接入。
 
 **Skill 与清理**　37 场景、135 问法；目录、格式、Shell、Git、原生发现正反和原分页回归均通过。未调用模型或用户客户端。临时 MySQL、下载/解包（预取约 237 MiB 另有冷跑）、两个独立 Connector/J JAR 与信任库、临时发现安装均清理；零 JAR 基线、Docker 不可用，未动共享缓存或镜像；远端核对后释放一轮检出与锁。
+
+## 2026-12-13 21:00（北京时间）· 首页埋点重投不被旧快照误判冲突
+
+**选题**　现有 MySQL 埋点例程在唯一键冲突后用普通 SELECT 对照。在独立 RR 重投事务已经建立旧快照时，唯一键检测到新提交的原事件，普通读取不到，原样重投被误报冲突；数据虽没有重复，但接口应答不成立。只在事件重复分支改成按原主键当前读，不改报表算法。[场景](scenarios/visit-pv-uv.md#retry-current-read) · [例程](../labs/mysql-visit-pv-uv/README.md#retry-current-read) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7e9c32efcecab7b3429611ad40397a4e5f216812) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+**实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-visit-pv-uv/verify.sh`：先在原代码复现同事件返回 CONFLICT；修正后获 REPLAY，切会员 777 返回 CONFLICT，普通读仍维持旧快照。库内保留一条匿名新增，HOME 总次数 8→9、游客 3→4、登录次数 5 和登录人数 3 不变。现有日界、空日、跨天人数和页面回归通过。未实测 BI、采集服务、ClickHouse、Broker 或生产保留窗口，不是把普通报表读改成锁读。
+
+**Skill 与清理**　37 场景、136 检索样本，区分事件重投、点击名称合并和登录人数去重；格式、Git、原生发现正反对照通过，无模型调用。冷跑与预取均清理本轮专用实例、数据目录和下载（预取约 237 MiB），基线零 JAR、无 Docker，无共享依赖或镜像改动。远端核对后清一次性检出和锁。
