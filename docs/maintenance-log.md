@@ -4402,3 +4402,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16，真实 MySQL 8.0.46 + PyMySQL 1.1.2、NATS 2.15.3 + nats-py 2.13.0、Redis 7.4.12 + redis-py 5.2.1。`sh labs/mysql-redis-stock-view/verify.sh --jetstream-puback` 冷依赖、复用本轮私有依赖两次通过；原 `--jetstream` 停机和默认读侧也通过。独立测试连接收到真实 PubAck 而发布 Worker 未见，Stream 读回证明已写而 SQL 仍待发；3 秒内原 ID 复投返回原序号 1，窗口过后第二次下架的同一 ID 获得 3/4，Redis 报重放；后来旧在售消息序号 5 仍判旧。SKU 下架且库存 0，固定 TTL 无变化；数据库只记三条源事件已发，消费无未确认。未测 TCP 断链、集群切换、多发布 Worker 并发、生产或交易扣减。
 
 **入口与清理**　[库存场景](scenarios/stock-display-out-of-order.md#jetstream-lost-puback) · [联调例程与核对](../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback)。Skill 格式、35 场景/121 标注案例、人工区别发布/消费确认与下单扣减、Shell 语法及 Git 差异检查通过；未安装或调用实际用户客户端。三个真实服务均退出，冷下载、Redis 构建物、临时库与约 265 MiB 私有复用依赖均移除，JAR 基线不变，无 Docker 镜像或共享缓存变更。非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/222332b8fbb0db3a935a37847abec36abfe994ab)。
+
+## 2026-12-13 08:00（北京时间）· 退款与佣金结转抢同一原付款
+
+**选题**　同步 main `905fea0`，核对首页、MySQL、佣金场景、近期记录与待办。先前付款级净佣金调整和账户结转各自验证；同库中两者真正并发时，还需验证结转不会搬走旧净额或另一笔的待结算。复用两套事务示例，用原付款行串行而不另建场景。对照 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[事务提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)和 [MySQL 8.0.46 事务实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/transaction.cc)。
+
+**验证**　托管 Debian 13 x86_64 / CPython 3.12.16 / 真实 InnoDB MySQL 8.0.46 回环 TLS / PyMySQL 1.1.2。`sh labs/mysql-commission-settlement/verify.sh --refund-release` 最终代码冷依赖和复用依赖均通过，原 `--refund-adjustment` 和默认账户结转回归通过。两个顺序分别观察到原付款主键锁等待：退款先走只转 198 分且同账户另一笔 1 分待结算；结转先走转 199 分，晚退款返回待核对且不改可提现余额。事务模拟失败回滚净额/流水/账户；同内容重放不变，净额 0 留回执但不造转账。未联调渠道支付、真实合同、提现、结转后追缴/持久化人工任务、跨库或大批量结算。
+
+**入口和收尾**　[场景](scenarios/commission-settlement-replay.md#refund-release-race) · [例程](../labs/mysql-commission-settlement/README.md#refund-release-race)。Skill 格式、35 场景/122 个标注检索案例、人工区分支付退款预算与佣金、Shell 语法和 Git 差异检查通过；未安装或调用真实客户端。数据库实例、冷临时依赖与本轮 237 MiB 私有预取已删除；JAR 基线不变，未改镜像与共享缓存。已验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/18dfcc148de97a6978bcb791731a8e96ef25f1bf)。
