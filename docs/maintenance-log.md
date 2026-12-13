@@ -4426,3 +4426,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、真实 ClickHouse 22.8.5.29 单节点回环 HTTP。`sh labs/clickhouse-card-closing-price/verify.sh --snapshot` 冷下载、独立 SHA-512 缓存均通过；默认单日回归通过。五卡六天两版分别落 30 行，原版完整保留，同版号在单写者例程中拒绝再写。卡 1 补录使 8–10 日从 12.3499 到 11.5000；11 日北京零点的 99 不动。卡 4 同价、报价身份变了也列入差异；更旧的卡 5 不影响，真实 0 和未知明确分开。接收截止前后 1 毫秒的区分有断言。不是大批量增量定位、并发发布、分布式表、真实报表/行情或 BI 联调。
 
 **入口与清理**　[场景](scenarios/card-price-as-of-day.md#late-quote-snapshot) · [版本表、差异与运行](../labs/clickhouse-card-closing-price/README.md#late-quote-snapshot)。Skill 格式、35 场景/124 标注、人工区分卡价日末、涨跌与扩列、Shell 语法与 Git 差异检查通过；未在用户客户端安装。ClickHouse 实例、冷依赖、单独约 238 MiB 缓存、临时解包与表数据已移除；未产生 JAR，无 Docker 镜像或共享缓存变更。已验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be1bede497a036f42b6226f9c28b9dc7cfe1d5e6)。
+
+## 2026-12-13 11:00（北京时间）· 箱子发布、奖品查询和写入的事务边界
+
+**选题**　同步 main `ba81d5d`，核对首页、Spring 事务工具、检索入口、受检异常和重试例程。已有示例没覆盖接口方法上的传播标注、自调用或另一个数据库事务为什么看不见本次编辑，且受检异常不等同这类失败。新增独立业务场景；用合成表验证，没读取生产。对照 [Spring 5.3.31 事务标注](https://docs.spring.io/spring-framework/docs/5.3.31/reference/html/data-access.html#transaction-declarative-annotations)、[同版本官方测试](https://github.com/spring-projects/spring-framework/blob/v5.3.31/spring-tx/src/test/java/org/springframework/transaction/annotation/AnnotationTransactionInterceptorTests.java)及 [MySQL 一致非锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+**实测**　OpenAI 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / Spring Framework 5.3.31 / Connector/J 8.4.0 / MySQL 8.0.46 回环 TLS（READ COMMITTED 外层，普通读）。`sh labs/spring-mysql-box-gift-transaction/verify.sh` 最终代码冷依赖及 SHA-256 校验的私有预取依赖均通过；第一次运行发现 JDK 代理无法返回非公开测试类型，修正后重跑。真实 JDK 和类代理都解析接口上的事务注解；用 `CONNECTION_ID()` 验证 `REQUIRES_NEW` 走另一连接、见 v1，和外层同连接的 `REQUIRED`、`this` 自调用见 v2。发布失败后箱子回到 v1，独立写的记录分别留 1 条，参与或自调用的都回滚。没有 MyBatis-Plus、线上接口、Boot 默认、AspectJ、外层锁竞争、连接池或生产数据验证。
+
+**入口、检索与清理**　[场景](scenarios/box-gift-transaction-boundary.md) · [例程与依赖](../labs/spring-mysql-box-gift-transaction/README.md)。Skill 格式、36 场景/125 标注检索、人工对照埋点箱子和受检异常、脚本语法与 Git 差异检查通过；未装实际用户客户端。测试 MySQL 和冷/暖/失败运行的临时 JAR、类文件及私有约 244 MiB 预取资源已清，未改镜像或共享 Maven 缓存。验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83d1656c2da920f16ffa67dc00680e3ce9e404e5)。
