@@ -13,7 +13,7 @@ from verify import execute as sql, interrupt, main
 HERE = Path(__file__).resolve().parent
 
 
-def exercise(cfg, data, scratch, deps):
+def exercise(cfg, data, scratch, deps, pool):
     with closing(pymysql.connect(**cfg)) as db:
         assert sql(db,"SELECT VERSION()") == (("8.0.46",),)
         sql(db,"CREATE DATABASE box_tx_lab")
@@ -21,7 +21,10 @@ def exercise(cfg, data, scratch, deps):
                     id INT PRIMARY KEY, revision INT NOT NULL) ENGINE=InnoDB""")
         sql(db,"""CREATE TABLE box_tx_lab.gift_link (
                     gift VARCHAR(40) PRIMARY KEY, box_id INT NOT NULL) ENGINE=InnoDB""")
-        sql(db,"INSERT INTO box_tx_lab.box_config VALUES (1,1)")
+        if pool:
+            sql(db, "INSERT INTO box_tx_lab.box_config VALUES (11,1),(12,1),(21,1),(22,1),(31,1),(32,1)")
+        else:
+            sql(db,"INSERT INTO box_tx_lab.box_config VALUES (1,1)")
     trust = scratch/"fixture-ca.p12"
     password = "fixture-public-ca"
     subprocess.run(["keytool","-importcert","-noprompt","-alias","local-ca","-file",str(data/"ca.pem"),
@@ -34,10 +37,17 @@ def exercise(cfg, data, scratch, deps):
     javac=shutil.which("javac")
     compiler=[javac] if javac else ["java","-m","jdk.compiler/com.sun.tools.javac.Main"]
     jars=os.pathsep.join(str(jar) for jar in sorted(deps.glob("*.jar")))
-    subprocess.run([*compiler,"-encoding","UTF-8","-cp",jars,"-d",str(class_dir),str(HERE/"Verify.java")],
+    entry = "PoolVerify" if pool else "Verify"
+    subprocess.run([*compiler,"-encoding","UTF-8","-cp",jars,"-d",str(class_dir),str(HERE/f"{entry}.java")],
                    check=True,timeout=25)
-    subprocess.run(["java","-cp",f"{class_dir}:{deps}/*","Verify"],check=True,timeout=35,env=env)
+    subprocess.run(["java","-cp",f"{class_dir}:{deps}/*",entry],check=True,timeout=35,env=env)
     with closing(pymysql.connect(**cfg)) as db:
+        if pool:
+            assert sql(db,"SELECT id,revision FROM box_tx_lab.box_config ORDER BY id") == tuple(
+                (i,1) for i in (11,12,21,22,31,32))
+            assert sql(db,"SELECT box_id FROM box_tx_lab.gift_link ORDER BY box_id") == ((31,), (32,))
+            print("Independent MySQL read: 6 boxes still v1; only the two separate audit links remain")
+            return
         assert sql(db,"SELECT revision FROM box_tx_lab.box_config") == ((1,),)
         assert sql(db,"SELECT gift FROM box_tx_lab.gift_link ORDER BY BINARY gift") == (
             ("JDK-new",),("class-new",))
@@ -46,5 +56,5 @@ def exercise(cfg, data, scratch, deps):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM,interrupt)
-    server,base,lib,scratch,deps=(Path(p).resolve() for p in sys.argv[1:])
-    main(server,base,lib,exercise=lambda cfg,data: exercise(cfg,data,scratch,deps))
+    server,base,lib,scratch,deps=(Path(p).resolve() for p in sys.argv[1:6])
+    main(server,base,lib,exercise=lambda cfg,data: exercise(cfg,data,scratch,deps,sys.argv[6]=="--pool"))

@@ -9,7 +9,7 @@
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实埋点采集完整度、BI 参数联调和性能 | 分别实测 MySQL、ClickHouse 26.11 嵌入引擎和 22.8.5.29 Server 回环 HTTP；另验同名排序、经确认才合并及冲突分流；未接 BI 或实际采集。 |
 | [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、实际报表作业、版本保留、高并发写、事实撤销 | MySQL 已验全历史重建及同库只追加付款的并发影响日期；另验同库版本发布、争锁、回滚与旧版重看，未联调 BI 或报表作业。 |
 | [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品历史采集和补录、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验未知和 0，并独立验证目录现值与下单时有效分类、缺失及重叠；未验证任一生产来源或转化。 |
-| [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 实际 Mapper、连接池和锁依赖、多数据源 | Spring 5.3.31 两类代理＋MySQL 回环已验读可见性、外层回滚和自调用；未验证真实发布入口。 |
+| [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 实际 Mapper、数据库锁依赖、多层嵌套与容量、多数据源 | Spring 两类代理＋MySQL 已验读可见性、回滚和自调用；另实测 HikariCP 固定并发取连接超时与有余量的对照；未验证真实发布入口。 |
 | [登录会话故障与恢复](login-session-availability.md) | Spring Boot/Security 过滤器顺序、Sentinel 切换、保持连接的读取超时/网络黑洞、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 成功响应丢弃并断连；另验 Spring Session/Tomcat 真实停库的 503、RDB 恢复与旧 Cookie 401；未接 Boot/Security。 |
 | [库存展示防乱序](stock-display-out-of-order.md) | 真实 TCP 发布失败、多 Worker、Redis/Broker 集群切换和实际页面性能 | 已验 MySQL＋Redis 乱序、冷键、回滚和固定 TTL 回源；单 JetStream 文件存储另验停机保留待发、恢复补投、消费重投和旧消息不回建；另验故意不交付真实 PubAck 时窗口内外同号复投、业务版本判重和 TTL 不延长。 |
 | [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | DTS 实际目标核查、源版本语义、历史迁移、不可达与复制 | ClickHouse 22.8 两实例已验可变键、跨片旧版本与删除及并列冲突；未接 DTS 或线上集群。 |

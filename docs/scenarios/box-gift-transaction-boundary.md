@@ -13,3 +13,9 @@
 在后台发布的服务入口创建外层边界。读已发布状态与读本次待发布内容应有不同的接口语义，不能靠一处 `REQUIRES_NEW` 同时满足两者。若还要可靠发送发布事件，先让业务和待发记录同库提交，再由独立投递器处理；参考[落库后发布事件](shipment-outbox-event.md)，但本例没有联调 Broker。若只是受检异常导致两表没有一起回滚，另查[回滚规则](../../labs/spring-jdbc-checked-rollback/README.md)。
 
 运行 `sh labs/spring-mysql-box-gift-transaction/verify.sh`。Spring 5.3.31 + MySQL 8.0.46 验证的是普通读、代理调用和事务回滚，不是线上项目的 Boot 配置、实际奖品写入、接口鉴权或连接池。接口标注不是一概无效；具体实现上的公开方法仍是推荐标注位置。
+
+<a id="pool-acquisition"></a>
+
+## 并发发布时，REQUIRES_NEW 卡在取连接
+
+外层暂停不释放已借的连接。先看 Hikari 池等待与内层方法是否真的进入，再查数据库行锁，不把两种超时混为一谈。必须一起回滚的数据仍用 `REQUIRED`；确有独立提交需求时，给内层留出连接并限制外层并发。[HikariCP＋Spring＋MySQL 实测](../../labs/spring-mysql-box-gift-transaction/README.md#pool-acquisition)对照两线程池大小 2 与 3：观察取连接超时和业务前后状态，不提供生产调参定值。

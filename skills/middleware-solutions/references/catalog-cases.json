@@ -1433,5 +1433,18 @@
     "evidence": [
       "labs/maven-wrapper-bootstrap/README.md"
     ]
+  },
+  {
+    "question": "并发箱子发布占满 Hikari，REQUIRES_NEW 取连接超时，为什么内层连 SQL 都没执行？",
+    "index_cues": [
+      "并发箱子发布占满 Hikari",
+      "REQUIRES_NEW 取连接超时"
+    ],
+    "scenarios": [
+      "box-gift-transaction-boundary"
+    ],
+    "evidence": [
+      "labs/spring-mysql-box-gift-transaction/README.md"
+    ]
   }
 ]
