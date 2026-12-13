@@ -46,3 +46,34 @@ maven_bin=$(sh scripts/ci-maven-bootstrap.sh .mvn/wrapper/maven-wrapper.properti
 [验证脚本](verify_ci.py)接受用 Wrapper 配置所指定的官方 ZIP，在临时回环 HTTP 上对照 503 连续两次后恢复、持续 503、404、摘要错误和缺失摘要。成功路径实际启动 Maven，单独调用坏 POM 的 Verify 得到非零；失败的安装不给可执行目录。也保留上面的 Wrapper 原始回归。不要使用线上凭据或供其他任务使用的目录复现。
 
 [Apache Maven Wrapper](https://maven.apache.org/wrapper/) · [curl --retry](https://curl.se/docs/manpage.html#--retry) · [GitHub Actions GITHUB_PATH](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-system-path)。
+
+<a id="central-429-archive"></a>
+
+## Maven Central 一直返回 429：同版本、同摘要，改从 Apache Archive 取发行包
+
+**解决什么问题？** GitHub Actions 的依赖缓存命中，`Bootstrap pinned Maven` 仍因 Maven Central 连续限流失败。Java 测试一步都没开始。
+
+**建议怎么使用？** 只在标准 Maven Central URL 的 Maven 3 正式发行包经过有限重试，**最终仍返回 HTTP 429** 时，转到 Apache 官方归档的同版本 ZIP。只换下载地址，不换 Maven 版本、文件名或配置里固定的 SHA-256。检查失败直接退出，不解包、不发布 PATH。这样是为发行包多一个可信来源，不是给 Maven 依赖仓库换镜像。
+
+| 下载阶段看到什么 | 安装脚本的动作 |
+| --- | --- |
+| 标准 Central 首试及两次重试都 429 | 停止尝试 Central，按固定规则转到 Apache Archive，首试加最多一次重试 |
+| Apache Archive 发来的内容摘要不符，或也一直 429 | 失败，无可执行路径；不再切换地址，不使用旧解包结果 |
+| Central 的 404／摘要错误，或自定义镜像返回 429 | 不触发归档回退，保留错误供排查 |
+| 安装已完成，随后 Verify 报错 | 发行包不重下；看 POM、依赖解析或真正的测试报告 |
+
+仍执行[上面的 CI 命令](#ci-download-retry)，无需改 Wrapper properties。手动复现（准备官方 Maven ZIP 文件）：
+
+```sh
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+curl -fLsS https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.zip \
+  -o "$scratch/apache-maven-3.9.11-bin.zip"
+python3 -B labs/maven-wrapper-bootstrap/verify_ci.py "$scratch/apache-maven-3.9.11-bin.zip"
+```
+
+示例只清理自己的临时目录。默认本地 `./mvnw` 行为不变。企业网络若不允许归档站或只允许自建制品库，应保留原报错、修复批准的供应源，不把任意镜像加成回退。
+
+**实测（2026-12-13）**：Debian 13 x86_64、JDK 21、CPython 3.12、真实 curl 与 Maven 3.9.11。直接下载的 Central 和官方归档 ZIP 均匹配项目的同一固定 SHA-256。回环测试把两个确定的 URL 映射到测试端点，真实发出请求：三次 429 后归档 200，真实 Maven 启动；归档坏包、归档连续 429、Central 404 和坏摘要、自定义镜像 429 均不输出可执行目录。坏 POM 仍单独失败。线上 429 来自 GitHub Actions 历史日志，归档回退分支用回环复现，不宣称归档服务器可用率或真实限流必能恢复。
+
+参考 [Apache Maven 3.9.11 官方归档](https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/)、[Maven 3.9.11 发布说明](https://maven.apache.org/docs/3.9.11/release-notes.html)、[curl 的 HTTP 重试](https://curl.se/docs/manpage.html#--retry)及 [HTTP 响应状态输出](https://curl.se/docs/manpage.html#--write-out)。

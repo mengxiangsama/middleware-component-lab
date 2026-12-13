@@ -27,10 +27,31 @@ cleanup() { if [ "$keep" = false ]; then rm -rf -- "$work"; fi; }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
-# curl's built-in bounded transient retries; checksum/unzip/Maven aren't retried.
-curl --fail --silent --show-error --location --max-redirs 3 --proto '=https,http' --proto-redir '=https' \
-    --connect-timeout 8 --max-time 35 --retry 2 --retry-max-time 85 --retry-connrefused \
-    --output "$work/distribution.zip" -- "$url" || fail "distribution fetch failed"
+# Capture only the final HTTP status. Both sources must still pass the same pin.
+# With a per-attempt timeout, keep the two bounded retry windows below the CI step limit.
+fetch_zip() {
+    curl --fail --silent --show-error --location --max-redirs 3 --proto '=https,http' --proto-redir '=https' \
+        --connect-timeout 8 --max-time 30 --retry "$2" --retry-max-time "$3" --retry-connrefused \
+        --output "$work/distribution.zip" --write-out '%{http_code}' -- "$1"
+}
+version=${name#apache-maven-}
+version=${version%-bin.zip}
+central="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$version/$name"
+if status=$(fetch_zip "$url" 2 50); then
+    :
+else
+    # Never substitute an operator-configured mirror, a non-release URL or a corrupt ZIP.
+    case "$version:$status" in
+        3.*:429)
+            [ "$url" = "$central" ] || fail "distribution fetch failed (HTTP 429)"
+            rm -f -- "$work/distribution.zip"
+            printf '%s\n' 'Maven bootstrap: Central still returned HTTP 429; trying the same release in the Apache archive' >&2
+            alternate="https://archive.apache.org/dist/maven/maven-3/$version/binaries/$name"
+            status=$(fetch_zip "$alternate" 1 40) || fail "Apache archive fetch failed (HTTP ${status:-unknown})"
+            ;;
+        *) fail "distribution fetch failed (HTTP ${status:-unknown})" ;;
+    esac
+fi
 printf '%s  %s\n' "$sha" "$work/distribution.zip" | sha256sum -c - >&2 ||
     fail "distribution SHA-256 mismatch"
 unzip -q "$work/distribution.zip" -d "$work" || fail "cannot unpack the verified distribution"

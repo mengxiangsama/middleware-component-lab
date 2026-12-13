@@ -10,6 +10,7 @@ from threading import Thread
 
 from verify import ARCHIVE, OFFICIAL, PROP, ROOT, TAG, capture, env_for
 
+APACHE_ARCHIVE = f"https://archive.apache.org/dist/maven/maven-3/{TAG}/binaries/{ARCHIVE}"
 INSTALL = ROOT / "scripts/ci-maven-bootstrap.sh"
 
 
@@ -24,11 +25,23 @@ def exercise(root, zip_path):
         def log_message(self, *_):
             pass
 
+        def bytes_response(self, body):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_GET(self):
             requests.append(self.path)
             mode, name = self.path.strip("/").split("/")
-            if name != ARCHIVE or mode == "missing":
+            if name != ARCHIVE or mode in {"missing", "primary-missing"}:
                 self.send_error(404)
+                return
+            if mode in {"primary-limited", "archive-limited", "custom-limited"}:
+                self.send_error(429)
+                return
+            if mode == "archive-corrupt":
+                self.bytes_response(b"not the pinned Maven release")
                 return
             if mode == "always" or mode == "flaky" and requests.count(self.path) <= 2:
                 self.send_error(503)
@@ -49,12 +62,12 @@ def exercise(root, zip_path):
         try:
             base = f"http://127.0.0.1:{server.server_port}"
 
-            def bootstrap(mode, expected_pin=pin):
-                props.write_text(f"distributionUrl={base}/{mode}/{ARCHIVE}\n"
+            def bootstrap(mode, expected_pin=pin, *, url=None, run_env=None):
+                props.write_text(f"distributionUrl={url or f'{base}/{mode}/{ARCHIVE}'}\n"
                                  f"distributionSha256Sum={expected_pin}\n")
                 # stdout is reserved for the validated bin path exported to GITHUB_PATH.
                 return subprocess.run(["sh", str(INSTALL), str(props), str(store)],
-                                      cwd=root, env=env, timeout=18, text=True, capture_output=True)
+                                      cwd=root, env=run_env or env, timeout=18, text=True, capture_output=True)
 
             for mode, expected_pin, calls, why in (
                 ("always", pin, 3, "distribution fetch failed"),
@@ -81,6 +94,60 @@ def exercise(root, zip_path):
             assert broken.returncode != 0 and "Non-readable POM" in broken.stdout, broken.stdout
             assert requests.count(f"/flaky/{ARCHIVE}") == 3
             print("separate Maven Verify: invalid POM stays failed, no distribution retry")
+
+            # Map exact official request URLs to the loopback fixture using only a
+            # disposable PATH entry; actual curl performs all HTTP and status handling.
+            # The production installer gets no test override for the fallback origin.
+            real_curl = shutil.which("curl")
+            assert real_curl is not None
+            shim = root / "test-path" / "curl"
+            shim.parent.mkdir()
+            custom = f"https://packages.example.invalid/maven/{ARCHIVE}"
+
+            def check_route(primary_mode, archive_mode, calls, requested=OFFICIAL, fail_reason=None,
+                            expected_pin=pin):
+                mapped = {
+                    OFFICIAL: f"{base}/{primary_mode}/{ARCHIVE}",
+                    APACHE_ARCHIVE: f"{base}/{archive_mode}/{ARCHIVE}",
+                    custom: f"{base}/custom-limited/{ARCHIVE}",
+                }
+                shim.write_text(
+                    "#!/usr/bin/env python3\nimport os, sys\n"
+                    f"mapping = {mapped!r}\n"
+                    "assert sys.argv[-2] == '--' and sys.argv[-1] in mapping, sys.argv\n"
+                    "sys.argv[-1] = mapping[sys.argv[-1]]\n"
+                    f"os.execv({real_curl!r}, [{real_curl!r}, *sys.argv[1:]])\n")
+                shim.chmod(0o700)
+                initial = len(requests)
+                before = set(store.iterdir())
+                test_env = dict(env, PATH=str(shim.parent) + ":" + env["PATH"])
+                result = bootstrap("", expected_pin, url=requested, run_env=test_env)
+                assert requests[initial:] == [f"/{mode}/{ARCHIVE}" for mode in calls], requests[initial:]
+                if fail_reason is not None:
+                    assert result.returncode != 0 and not result.stdout and fail_reason in result.stderr, result
+                    assert set(store.iterdir()) == before, result
+                else:
+                    assert result.returncode == 0 and "Apache archive" in result.stderr, result
+                    binary = Path(result.stdout.strip()) / "mvn"
+                    assert binary.is_file() and store in binary.parents and not list(store.rglob("distribution.zip"))
+                    ver = capture([str(binary), "--version"], cwd=root, env=env)
+                    assert ver.returncode == 0 and f"Apache Maven {TAG}" in ver.stdout, ver.stdout
+
+            limited = ["primary-limited"] * 3
+            check_route("primary-limited", "archive-ok", [*limited, "archive-ok"])
+            print("Central 429 x3 -> Apache archive 200 -> pinned Maven 3.9.11 starts")
+            check_route("primary-limited", "archive-corrupt", [*limited, "archive-corrupt"],
+                        fail_reason="SHA-256 mismatch")
+            check_route("primary-limited", "archive-limited", [*limited, "archive-limited", "archive-limited"],
+                        fail_reason="Apache archive fetch failed (HTTP 429)")
+            print("corrupt fallback rejected; fallback 429 x2 stops; no installed binaries left by failures")
+            check_route("primary-missing", "archive-ok", ["primary-missing"],
+                        fail_reason="distribution fetch failed (HTTP 404)")
+            check_route("primary-ok", "archive-ok", ["primary-ok"], expected_pin="0" * 64,
+                        fail_reason="SHA-256 mismatch")
+            check_route("primary-limited", "archive-ok", ["custom-limited"] * 3, requested=custom,
+                        fail_reason="distribution fetch failed (HTTP 429)")
+            print("no fallback for Central 404, Central bad SHA-256, or custom mirror 429")
         finally:
             server.shutdown()
             thread.join(3)
