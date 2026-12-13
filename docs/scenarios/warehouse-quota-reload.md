@@ -33,3 +33,11 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 2026-12-08，Debian 13 x86_64，CPython 3.12.16；两个示例独立复跑。INI 的普通读法在缺文件、缺字段时取到 80，坏文件报错后解析器中已是 40；严格方案五次失败都保留 12，修正后才变 18。PyYAML 6.0.3 四项测试通过：普通解析重复东仓得 50，严格方案拒绝，保留原配额 2。没有验证真实仓库、配置中心、挂载切换或多线程热更新；两种格式是替代方案，不是组合联调。
 
 官方资料：[Python 3.12 ConfigParser](https://docs.python.org/3.12/library/configparser.html) · [CPython 测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_configparser.py) · [PyYAML 6.0.3 构造器](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/constructor.py)。[返回场景索引](README.md) · [组件目录](../components/README.md) · [维护记录](../maintenance-log.md)
+
+<a id="retention"></a>
+
+## 拣货请求还在用旧配额，什么时候能回收？
+
+若一次 SQL 能取齐配额，把这份快照留在请求中即可。确实需要跨连接逐步读时，先登记原尝试的版本引用。等最后一条引用经过确认并关闭，再删符合保留要求的非活动旧版；关闭未提交或回滚都继续保留。引用缺失时不回退到默认大配额，也不替换本次版本。
+
+[MySQL 回收并发实测](../../labs/mysql-warehouse-quota-revision/README.md#retention) · [引用表](../../labs/mysql-warehouse-quota-revision/retention.sql) · [验证代码](../../labs/mysql-warehouse-quota-revision/verify_retention.py)。验证两连接读 12/30 和 18/24、真实争锁与终结后拒绝旧标识；不是掉电恢复、只读副本或实际派单验证。

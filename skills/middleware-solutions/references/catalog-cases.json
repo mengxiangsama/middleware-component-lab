@@ -1351,5 +1351,19 @@
       "labs/mysql-commission-settlement/refund_release.py",
       "labs/mysql-commission-settlement/README.md"
     ]
+  },
+  {
+    "question": "仓区配额旧版回收时，有在途拣货要跨连接持有旧配额，发新版后什么时候才能删除？",
+    "index_cues": [
+      "仓区配额旧版回收",
+      "跨连接持有旧配额"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/mysql-warehouse-quota-revision/retention.sql",
+      "labs/mysql-warehouse-quota-revision/verify_retention.py"
+    ]
   }
 ]

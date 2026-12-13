@@ -35,3 +35,23 @@ sh labs/mysql-warehouse-quota-revision/verify.sh
 2026-12-09，Dot 托管 Debian 13 x86_64，CPython 3.12.16。验证了真实 MySQL 单实例的写入事务与跨连接读取，使用合成配额；未验证副本延迟、缓存刷新、旧版本回收、Java 服务、故障切换、提交响应丢失、生产仓或实际调度。若部署只使用配置文件，继续采用[文件解析和候选快照](../../docs/scenarios/warehouse-quota-reload.md)方案，不必为此加数据库。
 
 官方资料：[MySQL 8.0 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [MySQL Server 8.0.46](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="retention"></a>
+
+## 仓区配额发布后，旧版本何时能清理？
+
+**解决什么问题？** 原请求已按 v1 读东仓 12，换了连接还要读西仓。发布 v2 不代表 v1 已无人引用。定时清表可能让旧请求查不到西仓，甚至有人错误地回退到全局 80 或改读 v2。
+
+**怎么用？** 小配置优先一次取齐所需仓区、保留在请求内存，再释放数据库连接。如果需要跨连接继续读取同一个大配置，所有读路径在开始时登记一个持久的原请求尝试号。发布、登记、结束和清理对同一活动根行串行；读配额时以尝试号在一条 SQL 内取对应代次，不重新扫描活动指针，不跨版本拼接。
+
+1. 新尝试把唯一标识和活动版本提交到[引用表](retention.sql)；同一个已开始的尝试不改代次。完整读取、停止该尝试的所有后续工作之后，再关闭引用。关闭保留空代次终结标记，旧尝试不能重新绑定新版本。
+2. 清理只处理满足保留期和审计政策的**单个旧版候选**。事务加锁后确认非活动版、没有进行中的引用，再删除明细和版本。外键防止还被引用的版本被删；不会因清理改动活动版本。
+3. 已结束、不存在、或配额不完整时暂停本次派单，不悄悄换到新版本或默认值。这个索引用于数据读取，不提供用户鉴权，也不替代业务派单去重。
+
+```sh
+sh labs/mysql-warehouse-quota-revision/verify.sh --retention
+```
+
+[事务和断言](verify_retention.py)在 2026-12-13 北京时间用托管 Debian 13 x86_64 / CPython 3.12.16、MySQL 8.0.46 回环 TLS / PyMySQL 1.1.2 实测：老请求换到另一连接仍取 12/30，新请求取 18/24；关闭一个引用后另一个仍保护 v1。关闭回滚后仍能读；最后关闭尚未提交时清理真实等待根行锁，提交后 v1 明细才删除。之后旧标识拒读和拒重开，v2 仍是 18/24。
+
+不按固定 TTL 自动释放。在途请求进程退出可能留下引用，应先证明业务尝试已终止，才做对账释放；这套证明、已结束标识的保留与清理、只读副本、跨库、高吞吐和实际派单均未验证。不要对未知状态只凭年龄强删。单根行在高并发下可能是瓶颈；本例不建议把每次普通读取都改成争用全局写锁。参考 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [外键约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html)。
