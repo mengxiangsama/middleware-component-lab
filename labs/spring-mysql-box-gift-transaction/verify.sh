@@ -2,7 +2,7 @@
 set -eu
 test "$#" -le 1
 mode=${1:-}
-case "$mode" in ""|--pool) ;; *) echo 'Usage: verify.sh [--pool]' >&2; exit 2 ;; esac
+case "$mode" in ""|--pool|--after-commit) ;; *) echo 'Usage: verify.sh [--pool | --after-commit]' >&2; exit 2 ;; esac
 test "$(id -u)" -ne 0
 test "$(uname -s)/$(uname -m)" = Linux/x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

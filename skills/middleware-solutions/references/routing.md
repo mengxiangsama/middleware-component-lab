@@ -15,6 +15,7 @@
 | 退出后同一列表地址仍显示上一位会员的价，旧标记会不会返回 304 | [个性列表响应](../../../docs/scenarios/box-list-price-view.md#http-personalized-response) | 先验证身份切换、实际响应体与缓存指令；JDK 回环没有联调真实缓存或会话系统。 |
 | 盲盒列表游客显示零元，登录后价格和排序不一致 | [访客价格视图](../../../docs/scenarios/box-list-price-view.md) | 缺券与真零不同；列表排序用同一结果，别拿它当限品优惠券门槛、核销或实付统计。 |
 | 箱子改分类会不会把历史订单移到别的类别 | [箱子分类口径](../../../docs/scenarios/box-visit-sales-scope.md) | 分开当前目录和下单时类别；先匹配完整区间再筛，缺失/重叠单列。不是访问归因，也不改报表日期。 |
+| 箱子发布成功，AFTER_COMMIT 插入返回 1 但审计查不到 | [提交后审计如何落库](../../../docs/scenarios/box-gift-transaction-boundary.md#after-commit-audit) | 判别要求一起提交、独立提交或可靠待发；与 REQUIRES_NEW 取连接卡住、多数据源不是同一问题。 |
 | 并发箱子发布占满 Hikari，REQUIRES_NEW 取连接超时 | [核对池等待、事务边界和落库结果](../../../docs/scenarios/box-gift-transaction-boundary.md#pool-acquisition) | 先分辨建事务等待和 SQL 行锁；固定两线程的小池实测不是生产容量建议。 |
 | 箱子发布失败奖品还在、接口 REQUIRES_NEW 查询读旧配置 | [奖品事务边界](../../../docs/scenarios/box-gift-transaction-boundary.md) | 代理调用可开启新连接，自调用不拦截；需要原子发布用同库 REQUIRED，不是埋点归因或受检异常规则。 |
 | ClickHouse 埋点修正改日期、改页面或撤销后，旧物化视图的 UV 还在 | [完整当前事实重算](../../../docs/scenarios/visit-pv-uv.md#revision-rollup) | 日期、页面和有效性不能先筛；区别确认纠错和原样重投、后来登录，不宣称已验版本化聚合发布。 |

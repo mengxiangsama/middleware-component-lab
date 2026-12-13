@@ -19,3 +19,11 @@
 ## 并发发布时，REQUIRES_NEW 卡在取连接
 
 外层暂停不释放已借的连接。先看 Hikari 池等待与内层方法是否真的进入，再查数据库行锁，不把两种超时混为一谈。必须一起回滚的数据仍用 `REQUIRED`；确有独立提交需求时，给内层留出连接并限制外层并发。[HikariCP＋Spring＋MySQL 实测](../../labs/spring-mysql-box-gift-transaction/README.md#pool-acquisition)对照两线程池大小 2 与 3：观察取连接超时和业务前后状态，不提供生产调参定值。
+
+<a id="after-commit-audit"></a>
+
+## AFTER_COMMIT 执行了 UPDATE/INSERT，审计却查不到
+
+同库且必须留下审计，优先与箱子发布同事务写入；若审计须等发布成功，监听器调用另一个 Bean 的独立事务，不能依赖原连接救场。真实 Spring＋MySQL 对照中，监听器直接插入返回 1，独立连接却读不到；独立事务提交后有且只有一条。需要可恢复的异步交付时，考虑与业务同事务写入待发记录；监听器不是可靠队列。
+
+[环境、运行命令与业务断言](../../labs/spring-mysql-box-gift-transaction/README.md#after-commit-audit) · [真实 Java 示例](../../labs/spring-mysql-box-gift-transaction/AfterCommitVerify.java)。实验使用显式关闭自动提交的隔离数据源，并未证明所有池配置行为相同。

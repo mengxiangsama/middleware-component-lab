@@ -51,3 +51,23 @@ sh labs/spring-mysql-box-gift-transaction/verify.sh --pool
 | 池 3，`REQUIRES_NEW` | 两个外层持续占连接；内层轮流借同一条额外会话、都读已提交 v1 | 箱子仍是 v1，两条有意独立提交的审计均保留 |
 
 [并发门槛与断言](PoolVerify.java)确保两外层都拿到连接才让内层继续，退出后验证归还，再用独立 MySQL 连接核对六个箱子的版本和留下的两笔审计。**2026-12-13** 在托管 Debian 13 x86_64、JDK 21.0.13.1、Spring 5.3.31、HikariCP 6.3.3、Connector/J 8.4.0、MySQL 8.0.46 回环 TLS 实测。一层嵌套、固定两个外层、没有后台借用者。不代表池设为「请求数＋1」在所有吞吐或深层嵌套都够用，也未验数据库行锁竞争、生产容量、真实发布、Boot 或多数据源。参考 [Spring 传播与连接池提醒](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html) · [HikariCP 连接池容量](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)。
+
+<a id="after-commit-audit"></a>
+
+## 箱子发布成功，AFTER_COMMIT 明明插入 1 行，审计为什么没落库？
+
+**解决什么问题？** 发布事务成功后，监听器读得到新箱子，JDBC 也返回插入一行，但独立查询没有审计。监听时点在提交后，不代表 Spring 已解绑原连接，也不代表后续 JDBC 操作会自动再提交。
+
+**怎么使用？** 先区分审计能否和发布同提交。若审计记录是发布必须留下的证据且同库，优先在发布事务内写入，不依赖监听器。如果副作用只允许在看到已提交的箱子后执行，并能容忍独立失败，用 `@TransactionalEventListener(phase = AFTER_COMMIT)` 接收事件，再调用另一个受 Spring 代理的公开 `@Transactional(propagation = REQUIRES_NEW)` 方法，或通过配置成新事务的 `TransactionTemplate` 显式提交（本例验证前者）。使用 `(box_id, revision)` 唯一键防同一版重复写；权限和不可变的版本来源应在业务入口核对。
+
+1. 发布服务在事务中写箱子/奖品，发布含箱子号和版本的同进程事件。普通回滚不会触发 `AFTER_COMMIT`，无事务发布默认也不执行（未启用 `fallbackExecution`）。
+2. 监听器只交接已提交的标识。不要把直接调用 JDBC、`this` 自调用或普通 `REQUIRED` 当作获得第二次可靠提交的手段；活动事务资源可能仍绑定当前线程。新事务写入前按业务规则校验版本，别把监听到的旧事件关联成当前版本。
+3. 保证可靠续做时，优先在业务事务内写[待发记录](../../docs/scenarios/shipment-outbox-event.md)，独立投递和幂等消费。单个本地 Spring 监听并无持久化重试；主进程可能在提交后到监听器之间停止。独立写失败也不会回滚已经提交的发布。连接池需要为新连接留余量，另见[连接池对照](#pool-acquisition)。
+
+```sh
+sh labs/spring-mysql-box-gift-transaction/verify.sh --after-commit
+```
+
+最小依赖同本目录：JDK、Spring 5.3.31 的 Context/JDBC/Tx/AOP 依赖、MySQL Connector/J 8.4.0，脚本从锁定列表下载到临时目录校验并运行。**2026-12-14 实测**（OpenAI 托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、MySQL 8.0.46 InnoDB TCP/TLS）：[Java 监听器和代理](AfterCommitVerify.java)以明确设置 `autoCommit=false` 的隔离 `DriverManagerDataSource` 对照。直接在监听器写入，实际和发布用同一个连接，返回更新 1，但 JVM 退出后独立连接查不到审计。通过另一 Bean 新事务用不同连接，已提交箱子对应一条审计，同版本再触发仍只有一条。发布回滚保留旧版本、无审计；非事务发布也没有触发监听器。测试不是连接池/各驱动默认值对照，不声称所有连接配置都必然丢数据；应用不能把连接清理行为当提交协议。未验证生产 Boot、真实审计、消息投递、崩溃恢复或多实例投递。
+
+[Spring 5.3.31 TransactionalEventListener](https://docs.spring.io/spring-framework/docs/5.3.31/javadoc-api/org/springframework/transaction/event/TransactionalEventListener.html) · [TransactionPhase](https://docs.spring.io/spring-framework/docs/5.3.31/javadoc-api/org/springframework/transaction/event/TransactionPhase.html#AFTER_COMMIT) · [Spring 5.3.31 事务事件实现](https://github.com/spring-projects/spring-framework/tree/v5.3.31/spring-tx/src/main/java/org/springframework/transaction/event)。

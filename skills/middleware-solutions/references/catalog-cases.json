@@ -1437,6 +1437,12 @@
     ]
   },
   {
+    "question": "箱子发布后 AFTER_COMMIT 插入成功未落库，应该让发布审计另开事务吗？",
+    "index_cues": ["AFTER_COMMIT 插入成功未落库", "发布审计另开事务"],
+    "scenarios": ["box-gift-transaction-boundary"],
+    "evidence": ["labs/spring-mysql-box-gift-transaction/README.md", "labs/spring-mysql-box-gift-transaction/AfterCommitVerify.java"]
+  },
+  {
     "question": "箱子发布失败奖品还在，接口 REQUIRES_NEW 查询只读到旧版、Spring 自调用事务怎样核对？",
     "index_cues": [
       "箱子发布失败奖品还在",

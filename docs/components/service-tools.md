@@ -132,7 +132,7 @@ Spring Framework 的 `@ConcurrencyLimit` 可以限制某个受代理方法正在
 
 ## Spring JDBC 事务规则
 
-[箱子发布与奖品事务](../scenarios/box-gift-transaction-boundary.md)：Spring 5.3.31 和真实 MySQL 对照两类代理、接口标注、外部调用、自调用及回滚后数据。
+[箱子发布与奖品事务](../scenarios/box-gift-transaction-boundary.md)：Spring 5.3.31 和真实 MySQL 对照两类代理、接口标注、外部调用、自调用及回滚后数据；[提交后审计新事务](../../labs/spring-mysql-box-gift-transaction/README.md#after-commit-audit)分清 SQL 执行和独立提交。
 
 运行 [Spring 受检异常回滚](../../labs/spring-jdbc-checked-rollback/README.md)，用代理和两张真实 H2 表对照默认受检异常、显式回滚条件、非受检异常和成功提交。
 
