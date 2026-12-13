@@ -171,3 +171,25 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-restore-meta
 **2026-12-12 验证边界**：托管 Debian 13 x86_64、JDK 21.0.13.1、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0。只切换回环 Canal 测试进程及数据目录；不包含损坏位点、文件缺失、GTID、换源、Kubernetes/PVC、生产 RDS、云版 ONS、真实发货，也不证明有状态更新的重放顺序安全。
 
 参考 [Canal 1.1.8 位点文件读写](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)、[起点选择](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/MysqlEventParser.java)、[MySQL SHOW BINARY LOGS](https://dev.mysql.com/doc/refman/8.0/en/show-binary-logs.html)与 [RocketMQ 消费进度](https://rocketmq.apache.org/docs/featureBehavior/09consumerprogress/)。
+
+<a id="source-guarded-meta"></a>
+
+## 旧位点备份疑似截断，怎样避免带错位点重启？
+
+**在启动 Canal 前校验备份来源和内容。** 不要把打不开或校验不一致的 `meta.dat` 当成空目录继续启动，也不要用当前最新位点代替旧位点。旧位点是发货缺口的恢复起点；能收到新发货不代表积压补齐。
+
+1. **备份时留清单。** 先让该实例停止写位点。把原始文件和已核对的恢复位置（文件名＋偏移）、destination、源 `SELECT @@GLOBAL.server_uuid`、`sha256sum meta.dat` 记入一份独立保留的清单。清单不能在恢复时从待验文件重新生成；若只剩来源不明的文件，不把校验成功当成已经证明跳过前的业务位置。
+2. **恢复前拒绝异常。** 先比对 SHA-256，再解析这一版本的位点数据，检查目标 destination 和预期坐标。连接已核对的源，以只读的 `SELECT @@GLOBAL.server_uuid`、`SHOW BINARY LOGS` 核查身份和文件及长度；核实断点到当前的所需日志仍可读。日志列表不是事件边界证明，也不能排除检查后发生清理。拒绝时保留原目录与清单，不创建可供启动的位点，不改 RocketMQ 消费组。
+3. **通过后才恢复。** 原样把已校验的字节写到隔离目录，采用[上一节的配置](#source-restore-meta)启动单实例。启动日志要确认选择了审核过的旧坐标；以源和目标事件 ID、件数及新结束标记验收。无可信备份、源变化或者日志已缺失时，改查业务 Outbox 或使用可对账的快照补数，不能靠这个脚本替代。
+
+与[上一节](#source-restore-meta)相同的单源、非 GTID、真实组件和隔离环境。从仓库根，在已启用回环的仅回环 Linux 网络命名空间执行：
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-guarded-meta
+```
+
+[脚本](source_run.py)在 Canal 已停、测试目标已有 4 笔 20 件时对照：文件缺失、截断导致摘要不符、刻意使用截断文件的摘要但 JSON 不合法、清单记录的源 UUID 与真实 MySQL 不同。这四种候选均不落恢复文件、不建立新复制连接、不增加入账。原文件通过校验后启动 Canal，从旧位置补入 6 件；重新收到已经入账的 8 件但不重记，末尾 9 件标记到达后，源与 SQLite 目标都是 **6 笔 35 件**。
+
+一次实测在 `binlog.000001:2312` 保存备份；对照从 `2648` 接新消息，恢复仍从 `2312` 开始。重复的 8 件对应同一源坐标 `2866`、不同的 RocketMQ 队列偏移 1 和 3。坐标仅用于复核本次实验。
+
+**验证范围（2026-12-13）**：OpenAI 托管 Debian 13 x86_64，JDK 21.0.13.1、CPython 3.12.16、MySQL 8.0.46 ROW/FULL、Canal 1.1.8、RocketMQ 5.3.4 Remoting、SQLite 3.51.2。拒绝来自示例的恢复门槛，不是 Canal 原生损坏处理。测试中源 UUID 不符来自错误的预期值，并没有真的换源。未测日志真实过期、检查到启动间的竞态、GTID、TSDB 恢复、PVC 迁移、云 ONS 或实际发货。

@@ -23,7 +23,7 @@
 
 ### 误用空目录后，已有备份能否恢复？
 
-先查漏掉的事件是否到过 RocketMQ。未发布时，回退消费组无效；若有缺口之前的可信位点，同源同 destination 且所需 binlog 可读，保留两份现场目录，停掉误配置实例，再在独立目录恢复旧位点。下游用稳定事件 ID 判重，按缺口事件、已入账重放和最后核对标记分别验收。[可运行的同源恢复实验](../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta)不适用于换源、位点损坏或日志已清理的情形。
+先查漏掉的事件是否到过 RocketMQ。未发布时，回退消费组无效；若有缺口之前的可信位点，同源同 destination 且所需 binlog 可读，保留两份现场目录，停掉误配置实例，再在独立目录恢复旧位点。下游用稳定事件 ID 判重，按缺口事件、已入账重放和最后核对标记分别验收。[可运行的同源恢复实验](../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta)不适用于直接启动损坏的备份、换源或日志已清理。备份疑似截断时，先用[位点恢复前的校验门槛](../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta)比较独立清单的摘要、坐标与源身份；失败就停止，只有可信旧位点才进入同源恢复流程。
 
 ## 接入位置与失败处理
 

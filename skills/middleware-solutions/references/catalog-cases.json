@@ -592,6 +592,19 @@
     ]
   },
   {
+    "question": "Canal 位点备份截断，重启前怎样核对 meta.dat，不让它跳过没同步的发货？",
+    "index_cues": [
+      "Canal 位点备份截断",
+      "恢复前校验 meta.dat"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/canal-rocketmq-shipment-replay/README.md"
+    ]
+  },
+  {
     "question": "运营券和满减一起改版，为什么同一购物车报出一个没有配置过的价格？怎样安全建单？",
     "index_cues": [
       "券和满减一起改版",

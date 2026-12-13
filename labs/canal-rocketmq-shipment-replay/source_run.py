@@ -1,4 +1,5 @@
 """True MySQL binlog -> Canal daemon -> RocketMQ -> Java/SQLite; local only."""
+import hashlib
 import json
 import re
 import sqlite3
@@ -112,6 +113,38 @@ def file_cursor(path):
         pass
     return None
 
+def inspect_backup(candidate, expected_sha256, expected_uuid, expected_cursor, cur):
+    # Read once and return the checked bytes; never reopen an unverified candidate to stage it.
+    # The expected values must come from the preserved record, not from this candidate.
+    try:
+        backup = candidate.read_bytes()
+    except OSError as exc:
+        raise ValueError("backup unreadable") from exc
+    if hashlib.sha256(backup).hexdigest() != expected_sha256:
+        raise ValueError("backup digest mismatch")
+    try:
+        document = json.loads(backup)
+        if document["destination"] != "example":
+            raise ValueError("wrong destination")
+        positions = [data["cursor"]["postion"] for data in document["clientDatas"] if data.get("cursor")]
+        pos, = positions
+        journal, offset = pos["journalName"], pos["position"]
+        if not isinstance(journal, str) or type(offset) is not int or offset < 4:
+            raise ValueError("invalid coordinate")
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        raise ValueError("invalid backup cursor") from exc
+    if (journal, offset) != expected_cursor:
+        raise ValueError("coordinate differs from reviewed recovery point")
+    cur.execute("SELECT @@GLOBAL.server_uuid")
+    if cur.fetchone()[0] != expected_uuid:
+        raise ValueError("source UUID mismatch")
+    cur.execute("SHOW BINARY LOGS")
+    sizes = {row[0]: row[1] for row in cur.fetchall()}
+    if journal not in sizes or offset > sizes[journal]:
+        raise ValueError("source log absent or shorter than backup offset")
+    return backup
+
+
 INITIAL=(("AFTER-MARK",5),("COMMITTED-A",3),("COMMITTED-B",4))
 FINAL=tuple(sorted(INITIAL+(("RESTART-OFFLINE",6),("RESTART-ONLINE",8))))
 
@@ -123,7 +156,8 @@ def sink_state(path):
 def source(cfg, canal, work, common, cp, env, names, bp, mode):
     unflushed=mode=="--source-unflushed"
     routing=mode in {"--source-routing", "--source-routing-broad"}
-    restore_meta=mode=="--source-restore-meta"
+    guarded_meta=mode=="--source-guarded-meta"
+    restore_meta=guarded_meta or mode=="--source-restore-meta"
     empty_meta=restore_meta or mode=="--source-empty-meta"
     no_bootstrap=empty_meta or mode=="--source-retained-meta"
     restart=no_bootstrap or mode in {"--source-restart", "--source-unflushed"}
@@ -184,7 +218,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
             out=procs.enter_context((work/"source-reader.log").open("w+"))
             sink=work/"source-sink.sqlite"
             capture_args = [str(HERE/"FlatRoutes.java"),names,str(bp),str(ready_file),mode] if routing else [
-                str(HERE/"Replay.java"),names,str(bp),str(sink),str(ready_file),mode]
+                str(HERE/"Replay.java"),names,str(bp),str(sink),str(ready_file),"--source-restore-meta" if guarded_meta else mode]
             reader=subprocess.Popen(common+["-cp",cp]+capture_args,
                                     cwd=work, env=env, stdout=out, stderr=out)
             procs.callback(stop,reader)
@@ -210,6 +244,9 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
             daemon=launch()
             with closing(pymysql.connect(**cfg)) as mysql, mysql.cursor() as cur:
                 await_running(lambda: len(dump_ids(cur))==1,[daemon,reader],32,"Canal did not open a binlog dump")
+                if guarded_meta:
+                    cur.execute("SELECT @@GLOBAL.server_uuid")
+                    source_uuid = cur.fetchone()[0]
                 (routing_fixture if routing else fixture)(cfg)
                 if restart:
                     meta=work/"canal-pos/example/meta.dat"
@@ -258,6 +295,9 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                         raise RuntimeError("fixture Canal daemon did not stop by SIGKILL")
                     if file_cursor(meta) != saved:
                         raise RuntimeError("expected persisted cursor to survive process exit")
+                    if guarded_meta:
+                        # Record the reviewed point before writes resume during the outage.
+                        manifest_sha256 = hashlib.sha256(meta.read_bytes()).hexdigest()
                     cur.execute("INSERT INTO lab.shipment_outbox VALUES ('RESTART-OFFLINE',6)")
                     cur.execute("SHOW MASTER STATUS")
                     offline=cur.fetchone()[:2]
@@ -328,7 +368,37 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                             raise RuntimeError("cannot restore: missing binlog or preserved cursor changed")
                         restored=work/"canal-pos-restored"
                         (restored/"example").mkdir(parents=True)
-                        shutil.copyfile(meta,restored/"example/meta.dat")
+                        if guarded_meta:
+                            original = meta.read_bytes()
+                            absent = work/"absent.meta.dat"
+                            uuid = source_uuid
+                            prior_dumps = dump_ids(cur)
+                            broken = work/"truncated.meta.dat"
+                            broken.write_bytes(original[:len(original)//2])
+                            bad_json_digest = hashlib.sha256(broken.read_bytes()).hexdigest()
+                            for candidate, digest, identity, reason in (
+                                (absent, manifest_sha256, uuid, "backup unreadable"),
+                                (broken, manifest_sha256, uuid, "backup digest mismatch"),
+                                (broken, bad_json_digest, uuid, "invalid backup cursor"),
+                                (meta, manifest_sha256, uuid+"-different", "source UUID mismatch"),
+                            ):
+                                try:
+                                    inspect_backup(candidate, digest, identity, saved, cur)
+                                except ValueError as exc:
+                                    if str(exc) != reason:
+                                        raise
+                                else:
+                                    raise RuntimeError(f"gate accepted bad backup: {reason}")
+                                if (dump_ids(cur)-prior_dumps or (restored/"example/meta.dat").exists()
+                                        or sink_state(sink)!=(partial,20)):
+                                    raise RuntimeError("a rejected backup advanced the fixture")
+                                print(f"Source preflight rejected: {reason}; no new binlog reader, target 4/20")
+                            checked = inspect_backup(meta, manifest_sha256, uuid, saved, cur)
+                            (restored/"example/meta.dat").write_bytes(checked)
+                            if meta.read_bytes() != original:
+                                raise RuntimeError("preflight changed the preserved backup")
+                        else:
+                            shutil.copyfile(meta,restored/"example/meta.dat")
                         rewrite(conf/"canal.properties", {"canal.file.data.dir":restored})
                         log_offset=parser_log.stat().st_size
                         daemon=launch()
