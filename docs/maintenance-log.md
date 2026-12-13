@@ -4410,3 +4410,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **验证**　托管 Debian 13 x86_64 / CPython 3.12.16 / 真实 InnoDB MySQL 8.0.46 回环 TLS / PyMySQL 1.1.2。`sh labs/mysql-commission-settlement/verify.sh --refund-release` 最终代码冷依赖和复用依赖均通过，原 `--refund-adjustment` 和默认账户结转回归通过。两个顺序分别观察到原付款主键锁等待：退款先走只转 198 分且同账户另一笔 1 分待结算；结转先走转 199 分，晚退款返回待核对且不改可提现余额。事务模拟失败回滚净额/流水/账户；同内容重放不变，净额 0 留回执但不造转账。未联调渠道支付、真实合同、提现、结转后追缴/持久化人工任务、跨库或大批量结算。
 
 **入口和收尾**　[场景](scenarios/commission-settlement-replay.md#refund-release-race) · [例程](../labs/mysql-commission-settlement/README.md#refund-release-race)。Skill 格式、35 场景/122 个标注检索案例、人工区分支付退款预算与佣金、Shell 语法和 Git 差异检查通过；未安装或调用真实客户端。数据库实例、冷临时依赖与本轮 237 MiB 私有预取已删除；JAR 基线不变，未改镜像与共享缓存。已验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/18dfcc148de97a6978bcb791731a8e96ef25f1bf)。
+
+## 2026-12-13 09:00（北京时间）· 仓区配额旧版回收
+
+**选题**　同步 main `e804291`，核对首页、InnoDB 组件、仓区配额、待办和发布例程。旧请求已能固定版本，但此前没说明实际删旧版前如何保护跨连接读取。小配置优先取齐在内存持有；需跨连接再使用版本引用，复用原仓区文档。对照 [MySQL 8.0 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[外键约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html)及 [8.0.46 InnoDB 实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)。
+
+**实测**　托管 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 回环 TLS / PyMySQL 1.1.2。`sh labs/mysql-warehouse-quota-revision/verify.sh --retention` 冷依赖及私有复用依赖通过，原默认发布回归通过。新请求拿 18/24，跨连接的旧请求仍拿 12/30；关闭任一引用或取消关闭都不能删仍在用的旧版。最后一次关闭未提交时实际观察 MySQL 清理等待活动根行锁，提交后才删 v1。活动版本维持 18/24，已结束的尝试不能重新打开，缺引用不回退 80。未验证真实派单、异常退出核查、结束标记清理、过期释放策略、多库、只读副本或吞吐。
+
+**入口、检索和清理**　[场景](scenarios/warehouse-quota-reload.md#retention) · [例程](../labs/mysql-warehouse-quota-revision/README.md#retention)。Skill 格式、35 场景/123 标注检索、人工区分仓配额与仓库存、脚本语法与 Git 差异检查通过；未安装或运行实际用户客户端。MySQL 测试实例、冷依赖和独立约 237 MiB 复用资源已删除；JAR 基线无变化、Docker 不可用、无镜像或共享缓存清理。验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb4b88b0cb06e21c5ef6d4a4a17d2c3fc33f996f)。
