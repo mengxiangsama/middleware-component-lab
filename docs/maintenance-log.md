@@ -4468,3 +4468,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **真实联调**　托管 Debian 13 x86_64，JDK 21.0.13.1、CPython 3.12.16、Spring 5.3.31、HikariCP 6.3.3、SLF4J API 2.0.17、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环 TLS。执行 `sh labs/spring-mysql-box-gift-transaction/verify.sh --pool` 验证两个外层都拿到连接后才尝试内层：池 2＋`REQUIRES_NEW` 实见活跃 2／空闲 0／等待 2，两次取连接超时，内层代码进入 0；同池 2＋`REQUIRED` 复用各自连接，读 v2、审计随外层回滚；池 3＋`REQUIRES_NEW` 轮用同一条余量连接，都读 v1，只保留独立审计两条。独立 MySQL 查六个箱子都还是 v1，池借用归零；原无池两类代理命令也回归。仅固定单层并发，独立写不使用会依赖外层锁的外键；未验证生产容量、数据库锁冲突、Boot 默认行为、真实接口或多数据源。
 
 **Skill 与清理**　36 场景、129 检索样本、Skill 格式、Shell 与 Git 检查通过；检索演练区分取连接超时、旧版读取／自调用与数据库锁。独立克隆 Codex 项目发现正负对照通过，未调用模型或用户客户端。开始前无 JAR、Docker 不可用；真实隔离实例、JVM、临时 JAR、编译产物、信任库和下载目录（额外预取约 245 MiB、11 个 JAR；三次实验分别暂存 11、11、9 个 JAR）均按作用域移除，未动共享缓存或镜像；检出和锁提交核对后释放。
+
+## 2026-12-13 16:00（北京时间）· 旧 Redis RDB 恢复后库存不回到可售
+
+**选题与接入**　已有库存版本守卫、TTL 与 Broker 恢复实测，但 Redis 自己从旧快照加载时，库存值与比较版本可能一起回退。新增 [库存场景分支](scenarios/stock-display-out-of-order.md#rdb-old-stock-recovery)和 [双组件复现](../labs/mysql-redis-stock-view/README.md#rdb-old-stock-recovery)：受控恢复不直接放旧读路径，用 Redis 外的权威代号切换前缀，冷键由 MySQL 回填。旧代保留自然到期。参照 [Redis RDB 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[SHUTDOWN](https://redis.io/docs/latest/commands/shutdown/)和 [PEXPIRETIME](https://redis.io/docs/latest/commands/pexpiretime/)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a6c5275eaa0f1122b8fbf1fa37e6dd8c9ff2e34d)
+
+**真实联调**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1、MySQL 8.0.46 InnoDB TLS、Redis 7.4.12。跑 `sh labs/mysql-redis-stock-view/verify.sh --rdb-recovery`（预取及直接下载编译）并回归原默认流程。实际保存旧 RDB，随后两端都推进下架，Redis 不存盘退出；新进程从校验过的同一旧 RDB 加载，仍未过期的键回到可售 3、绝对到期时刻不变，MySQL 一直下架。MySQL 代号提交为 2 后拒绝旧读者；旧任务可以把旧命名空间写成 5 件，新命名空间冷键不由事件建立；从权威主库回填后显示下架、旧事件判旧。真正重新上架 2 件后新前缀正确变化；无全局删除。未验在线多进程放量屏障、自动故障转移、AOF、Broker 或生产交易，成立前提是 MySQL 事实及代号未回退。
+
+**Skill 与清理**　36 场景、130 个检索样本，Skill 格式、Shell、Git 与相似场景（旧 RDB、漏下架、迟到库存）均核对；隔离克隆的原生发现检查正反通过，无模型调用或用户端访问。基线零 JAR、Docker 不可用；清理实际 Redis、MySQL 进程、RDB 快照、下载、编译与一次性运行目录（另有预取约 284 MiB），未触及共享 Maven 缓存或镜像。远端提交核对后移除一次性检出并释放锁。
