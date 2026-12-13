@@ -4532,3 +4532,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Canal 1.1.8、RocketMQ 5.3.4、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环。两次使用校验过的预取发行包执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-signup-coupons`。真实 Canal 注册成功链路仍首发 1、重投补 1、新消息重送增 0。另直接向 Broker 发送合成坏包，第一行是未发过的合法会员，第二行超过有符号 Long；实际初投与重试计数 0/1 均拒绝，独立观察者读真实死信并比对字节一致，发券库仍两张。仅在独立 Broker 为观察开启可读死信；坏包不是 Canal/MySQL BIGINT 输出，不包括 Spring/ONS、坏包修复后人工重放、线上权限、持久期或告警。
 
 **Skill 与清理**　38 场景、138 问法，区分合法消息暂错补发与坏包零写入；格式、Git、原生项目发现正反通过，无模型或用户端调用。所有本轮 DB、Canal、Broker 和客户端已停，清理信任库、运行目录、JAR 和解包（预取约 551 MiB、166 个 JAR，另有每次独立运行的解包），Docker 不可用、基线零 JAR；未动共享缓存或镜像。远端核对后移除一次性检出并释放锁。
+
+## 2026-12-14 00:00（北京时间）· 首笔支付确认为无效后重算首付
+
+**选题**　已有更早补录和报表发布，未处理无效原记录导致的首付后移或消失。补[撤销分支](scenarios/first-payment-cohort.md#void-first-fact)及[实测例程](../labs/mysql-first-payment-backfill/README.md#void-first-fact)，原始支付不改写，持同一会员锁登记撤销并重算全站和原品类首付、新旧受影响日。输入仅限已确认无效，不把正常退款默认当作从未支付。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be429ffd4a4d4756b628399ecc8b15c42816599a) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+**实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-first-payment-backfill/verify.sh --void`（预取及冷跑）：同日两笔撤一笔不移位；撤第二笔，全站 1 日→2 日、商城 1 日→3 日，旧商城日归零，旧全站日因另一会员仍为 1。撤最后合格事实后对应首付消失并输出旧日零；另一连接检查事务未提交及回滚不可见。错会员/错付款/另号重复撤拒绝，原更正重试和原支付重放不复活，原支付五行保留。原补录/发布隔离例程回归通过；不等同真实退款、BI、跨库或历史时点重放。
+
+**Skill 与清理**　38 场景、139 问法，区分补录、事实作废和退款；格式、Shell、Git 与原生发现正反对照通过，无模型或用户端调用。预取约 237 MiB 和独立冷跑下载、隔离数据和所有临时 MySQL 均已清理，零 JAR 基线、Docker 不可用，未触及镜像和共享缓存。远端核对后移除临时检出并释放锁。
