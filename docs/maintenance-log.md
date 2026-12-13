@@ -4588,3 +4588,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB 回环 TCP/TLS。两个隔离工作子进程确实遭 SIGKILL：提交前的判为 ACTIVE，独立连接无结果、保留 v1=12/30；提交后的有匹配结果和终态，关闭该引用。未完成原尝试仍按 v1 补做一次，重复重试只回结果；关闭最后引用才删除 v1 明细，旧号不重开，v2=18/24 不变。未发现尝试不默认为完成。暖与冷 `sh labs/mysql-warehouse-quota-revision/verify.sh --dispatch-recovery` 均通过，旧版 --retention 也通过。未杀 MySQL，非数据库断电、真实派单、外部 WMS、跨库、保留期或生产并发。
 
 **Skill 与清理**　38 场景 / 145 问法，人工区分正常回收、库存预留、真实外部结果未知；目录/格式/Shell/Git 与原生发现有无均通过，无模型或用户端调用。所有本轮子进程、独立 MySQL、冷包、约 237 MiB 的预取与临时实例已清，零新增 JAR，Docker 不可用无镜像，不动共享缓存；远端核对后删除一次性检出。
+
+## 2026-12-14 07:00（北京时间）· 箱子发布后的监听审计需要独立提交
+
+**选题**　07:02 开始，从 DB 配额恢复切换到 Java/Spring 集成。已有奖品事务代理和 Hikari 池，仍缺少「业务已提交、监听 INSERT 返回 1、却没有审计」边界。须随发布一起保留的同库审计放同事务；确认发布后才写时，监听器调用另一代理 Bean 建新事务。不能把进程内事件当持久化交付。[场景](scenarios/box-gift-transaction-boundary.md#after-commit-audit) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b020525c6083fb07c32a832e230e47b143b7ff4b) · [Spring 5.3.31 TransactionPhase](https://docs.spring.io/spring-framework/docs/5.3.31/javadoc-api/org/springframework/transaction/event/TransactionPhase.html#AFTER_COMMIT) · [官方事务事件源码](https://github.com/spring-projects/spring-framework/tree/v5.3.31/spring-tx/src/main/java/org/springframework/transaction/event)。
+
+**组合实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Spring 5.3.31、Connector/J 8.4.0、MySQL 8.0.46 InnoDB TCP/TLS。驱动连接明确设 autoCommit=false；监听器仍用原绑定连接，直接 INSERT 返回 1，独立读与退出 JVM 后审计均无；另 Bean 的 REQUIRES_NEW 在另一连接提交一条审计，同版重复仍一条，回滚及无事务发布不触发。真实箱子表前后：1、2 已 v2，回滚的 3 仍 v1，仅 2 有审计。预取和冷下载 `sh labs/spring-mysql-box-gift-transaction/verify.sh --after-commit` 通过；默认代理和 --pool 回归通过。不推断所有驱动/池默认设置，不含生产 Boot、持久化队列和停机补写。
+
+**Skill 与清理**　38 场景 / 146 问法，人工区分必须原子写、池耗尽、监听后审计三种情况；格式、目录、Shell、Git、原生发现正反均通过，无模型或用户端调用。临时 Java/MySQL 已退，按路径删除全部冷暖实例、JAR 副本、类和信任库，删约 244 MiB 预取含 11 个 JAR。基线零 JAR，Docker 不可用，无已有镜像或共享 Maven 清理；待远端核对再删除一次性检出。
