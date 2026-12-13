@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 只锁进度并给每轮每项奖励加唯一键 | 能串行发放，但执行时总取最新轮次，网络重试会被当成下一轮的新操作；不适用于本场景 | [旧做法对照](../../labs/mysql-repeatable-reward-claim/README.md#实测结果)，实际写了两轮 |
 | 固定目标轮次 + 请求回执 + 同库三表事务 | 一点击一轮，客户端可保留请求标识；需要保存回执，热点会员/任务会串行 | [MySQL 8.0.46 实测](../../labs/mysql-repeatable-reward-claim/README.md)，含等待、重放和回滚 |
-| 外部积分或券服务：本地记意图与 Outbox，消费端按操作幂等 | 无法用同一数据库事务提交奖励；需要待发、已发、结果未知及对账状态。只有外部服务确认后才按业务约定显示成功 | [Outbox 原理参考](shipment-outbox-event.md)，不是领奖跨库的验证证据 |
+| 外部积分或券服务：本地记意图与 Outbox，消费端按操作幂等 | 无法用同一数据库事务提交奖励；需要待发、已发、结果未知及对账状态。只有外部服务确认后才按业务约定显示成功 | [回环 HTTP＋MySQL 实测](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)：已到账但回包丢失时查原号，不重发不跨轮；合成积分服务，不是生产联调 |
 
 ## 接入项目
 
@@ -32,3 +32,9 @@
 作废行仍占「会员＋任务实例＋奖励＋轮次」的身份。只查已领取会把作废当没领过，但同键插入仍报错；独立提交成功的奖励也不会被本事务撤销。按完整身份查作废状态，在发奖前拦下；同一旧轮不自动跳到下一轮。是否补发或扣回由业务先明确，不删除或重用历史身份。
 
 [MySQL 作废实测](../../labs/mysql-repeatable-reward-claim/README.md#voided-round) · [可运行事务和验证](../../labs/mysql-repeatable-reward-claim/verify_void.py)。只验证已经作废状态、重放和下一轮，不等于已验证撤回、补发或外部钱包。
+
+<a id="external-result-unknown"></a>
+
+## 外部积分已经到账，但领奖端没拿到结果
+
+先保留原操作号、原轮与应发积分，查确认前不推进轮次。原点击仍显示待核对，新键也不能领掉这一轮。若查原号说未见或回执内容不符，保持原状态；只在确认匹配后，用一笔本地事务收尾。[回环 HTTP＋MySQL 示例](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)区分服务已入账、本地未确认和真正的新一轮。

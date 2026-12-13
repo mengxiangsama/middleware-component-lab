@@ -1219,6 +1219,19 @@
     ]
   },
   {
+    "question": "外部积分已到账但回包丢失，循环领奖怎么查原发放号不跨轮？",
+    "index_cues": [
+      "外部积分已到账但回包丢失",
+      "查原发放号不跨轮"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-claim/README.md"
+    ]
+  },
+  {
     "question": "循环领奖记录作废仍占唯一键，旧轮用新请求重试会发两次吗，作废轮不自动补发如何做？",
     "index_cues": [
       "作废仍占唯一键",

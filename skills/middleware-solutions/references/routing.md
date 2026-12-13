@@ -8,6 +8,7 @@
 | 退款和佣金结转竞争，哪边先完成决定转多少 | [原付款行锁与结转顺序](../../../docs/scenarios/commission-settlement-replay.md#refund-release-race) | 同库按原付款锁住后重新计算；已结转只返回核对，不等于已经追缴。 |
 | 佣金对账翻页，补录旧日期后既要清单不变又要总数固定 | [固定佣金清单](../../../docs/scenarios/commission-settlement-replay.md) | 区分实时滚动与对账，最大自增 ID 不是提交顺序；不把待发卡算进实发。 |
 | 领奖作废仍占唯一键、只查已领取后插入重复 | [已作废的领奖轮](../../../docs/scenarios/repeatable-reward-claim.md#voided-round) | 旧轮保留身份，查询所有状态，不自动补发或换到下一轮；独立发放须另对账。 |
+| 外部积分已到账但回包丢失，领奖轮次能不能推进 | [先查原发放号再推进](../../../docs/scenarios/repeatable-reward-claim.md#external-result-unknown) | 区分权威确认与暂不可见；不是原轮已作废的补发，也不是进度重复计数。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 箱子改分类会不会把历史订单移到别的类别 | [箱子分类口径](../../../docs/scenarios/box-visit-sales-scope.md) | 分开当前目录和下单时类别；先匹配完整区间再筛，缺失/重叠单列。不是访问归因，也不改报表日期。 |
 | 箱子发布失败奖品还在、接口 REQUIRES_NEW 查询读旧配置 | [奖品事务边界](../../../docs/scenarios/box-gift-transaction-boundary.md) | 代理调用可开启新连接，自调用不拦截；需要原子发布用同库 REQUIRED，不是埋点归因或受检异常规则。 |

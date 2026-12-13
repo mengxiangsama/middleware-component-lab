@@ -2,8 +2,9 @@
 set -eu
 case "${1:-}" in
     "") checker=verify_claim.py ;;
+    --external) checker=verify_external.py ;;
     --void) checker=verify_void.py ;;
-    *) echo "Usage: $0 [--void]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--void|--external]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0
