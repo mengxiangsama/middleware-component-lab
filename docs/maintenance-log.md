@@ -4516,3 +4516,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-visit-pv-uv/verify.sh`：先在原代码复现同事件返回 CONFLICT；修正后获 REPLAY，切会员 777 返回 CONFLICT，普通读仍维持旧快照。库内保留一条匿名新增，HOME 总次数 8→9、游客 3→4、登录次数 5 和登录人数 3 不变。现有日界、空日、跨天人数和页面回归通过。未实测 BI、采集服务、ClickHouse、Broker 或生产保留窗口，不是把普通报表读改成锁读。
 
 **Skill 与清理**　37 场景、136 检索样本，区分事件重投、点击名称合并和登录人数去重；格式、Git、原生发现正反对照通过，无模型调用。冷跑与预取均清理本轮专用实例、数据目录和下载（预取约 237 MiB），基线零 JAR、无 Docker，无共享依赖或镜像改动。远端核对后清一次性检出和锁。
+
+## 2026-12-13 22:00（北京时间）· 注册消息带两行，首张已提交后重投补第二张
+
+**选题**　已有 Canal→RocketMQ 路由和发货消费实测，未覆盖 Flat JSON 多行注册与券资产的防重。补 [业务场景](scenarios/signup-coupon-cdc.md) 和 [联调例程](../labs/canal-rocketmq-shipment-replay/README.md#signup-coupon-retry)：先校验整条记录、精确读字符串 ID，再逐行按活动＋会员提交；第一张已保存时整条重投能补齐，不能用 Broker 消息 ID 替代业务键。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f0ac4c944cb76169d85219db3de33bdcc95de60b) · [Canal Developer Guide](https://github.com/alibaba/canal/wiki/Developer-Guide-en) · [RocketMQ retry](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
+
+**实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、MySQL 8.0.46 InnoDB、Canal 1.1.8、RocketMQ 5.3.4、Connector/J 8.4.0。冷跑和预取均执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-signup-coupons`；一条真实 Flat JSON 的 `data` 确认两个不同的大整数文本行，首张持久化后返回 RECONSUME_LATER，实际 Broker reconsumeTimes=1 重投原内容，补 1 张；新消息重送相同内容再增 0。独立 SQL 核对券表正好两张、原注册回滚不发券；原路由模式回归 PASS。非 Spring/Hutool 适配器、云 ONS、生产券/历史数据、坏消息治理、消费确认丢失或容灾联调。
+
+**Skill 与清理**　38 场景、137 问法，区分注册发券、优惠门槛和关单退券；格式、Shell、Git 与原生发现正反对照通过，未调用模型或用户端。所有本轮 MySQL/Canal/Broker/客户端已停，移除测试信任库、下载和解包（预取约 553 MiB、167 个 JAR，另有各次独立运行解包），不清共享缓存，不动镜像；Docker 不可用、基线零 JAR。远端核对后移除一次性检出和锁。
