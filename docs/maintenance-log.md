@@ -4460,3 +4460,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实际验证**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、CPython 3.12.16、curl 8.14.1、Maven 3.9.11、Wrapper 3.3.4。实际从 Central、Apache Archive 下载 ZIP，各自匹配 Wrapper 的同一 SHA-256；正式 CI bootstrap 命令在云端成功启动 Maven。用官方归档 ZIP 运行 `python3 -B labs/maven-wrapper-bootstrap/verify_ci.py PATH_TO_ZIP`：回环映射中真实 curl 按次得到 Central 429×3、归档 200，随后真正启动 Maven；归档错误摘要或再 429×2 无可执行路径，Central 404／坏摘要和自定义镜像 429 都不回退。503／缺摘要及坏 POM 回归通过；`verify.py PATH_TO_ZIP` 冷热 Wrapper 对照也通过。云端独立仓库的完整项目 `mvn -B verify` 已越过 bootstrap，但在拉 Spring Boot 父 POM 时 Java 解析 Central 域名失败，未运行 Java 测试。云端回环复现与下载验证不等于托管 runner 当次真的命中归档，推送后的状态另查 Actions。
 
 **Skill 与清理**　36 场景、128 检索样本、格式、Shell 和 Git 校验通过；演练区分发行包 429、POM 及测试。临时克隆的原生发现正负对照通过，未开模型对话、未触及用户客户端。Docker 不可用，开始前无 JAR；已清理回环端点、临时解包和本轮依赖、下载及测试文件，另清理约 41 MiB 的预取 ZIP／临时目录（含 52 个 Maven 解包 JAR），不改共享缓存或镜像。远端核对后清临时检出并释放锁。
+
+## 2026-12-13 15:00（北京时间）· 同时发布时 REQUIRES_NEW 等不到连接
+
+**选题与接入**　早前箱子发布场景已验 Spring 代理、不同连接和读可见性，未验并发池耗尽。补 [场景分支](scenarios/box-gift-transaction-boundary.md#pool-acquisition)与[连接池对照](../labs/spring-mysql-box-gift-transaction/README.md#pool-acquisition)：先按业务区分原子关联与独立审计；同池有限量的并发外层可能把内层资源全占满，先分辨 Hikari 等待与数据库 SQL/行锁等待，不调大锁超时来处理取连接。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3e6f0de25e5c912331d90708ecdd14def92014a7) · [Spring 事务传播](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html) · [HikariCP 池容量](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)。
+
+**真实联调**　托管 Debian 13 x86_64，JDK 21.0.13.1、CPython 3.12.16、Spring 5.3.31、HikariCP 6.3.3、SLF4J API 2.0.17、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环 TLS。执行 `sh labs/spring-mysql-box-gift-transaction/verify.sh --pool` 验证两个外层都拿到连接后才尝试内层：池 2＋`REQUIRES_NEW` 实见活跃 2／空闲 0／等待 2，两次取连接超时，内层代码进入 0；同池 2＋`REQUIRED` 复用各自连接，读 v2、审计随外层回滚；池 3＋`REQUIRES_NEW` 轮用同一条余量连接，都读 v1，只保留独立审计两条。独立 MySQL 查六个箱子都还是 v1，池借用归零；原无池两类代理命令也回归。仅固定单层并发，独立写不使用会依赖外层锁的外键；未验证生产容量、数据库锁冲突、Boot 默认行为、真实接口或多数据源。
+
+**Skill 与清理**　36 场景、129 检索样本、Skill 格式、Shell 与 Git 检查通过；检索演练区分取连接超时、旧版读取／自调用与数据库锁。独立克隆 Codex 项目发现正负对照通过，未调用模型或用户客户端。开始前无 JAR、Docker 不可用；真实隔离实例、JVM、临时 JAR、编译产物、信任库和下载目录（额外预取约 245 MiB、11 个 JAR；三次实验分别暂存 11、11、9 个 JAR）均按作用域移除，未动共享缓存或镜像；检出和锁提交核对后释放。
