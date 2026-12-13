@@ -1489,5 +1489,11 @@
       "labs/jdk-box-list-pricing/README.md",
       "labs/mysql-coupon-scope/README.md"
     ]
+  },
+  {
+    "question": "同一盲盒列表地址按登录态返回券后价，退出后旧验证标记会让游客沿用会员价吗？",
+    "index_cues": ["相同列表地址会员价缓存", "退出后旧验证标记"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/jdk-box-list-pricing/README.md"]
   }
 ]

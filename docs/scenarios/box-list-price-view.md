@@ -18,3 +18,13 @@
 4. 到下单入口按当前规则、库存和用户资格重新报价和校验，不直接信任列表字段或以零价跳过校验。
 
 从仓库根运行 `java labs/jdk-box-list-pricing/BoxListPricing.java`，核对游客 ¥10.50、会员 ¥9.00、真实免费 ¥0.00，以及退出登录后恢复公开价。无需 Maven、MySQL 或 Redis。见[代码](../../labs/jdk-box-list-pricing/BoxListPricing.java)与[实测输出和未覆盖范围](../../labs/jdk-box-list-pricing/README.md)。埋点和箱子历史实付则查[访问与实付口径](box-visit-sales-scope.md)。
+
+<a id="http-personalized-response"></a>
+
+## 同一列表地址会返回会员价：不要缓存整份响应
+
+如果同一个 URL 会因登录态返回不同价格，先让网关每次转到服务端按当前身份重新算，并让**游客和会员响应都**带 `Cache-Control: private, no-store`；本方案不复用优惠列表的 ETag。退出后的客户端要先清掉旧列表，再重新请求，不要继续用上个会话的本地状态。若以前已经缓存过该 URL，按实际代理和应用做失效或换缓存键；新响应的 `no-store` 不保证旧缓存立刻清空。
+
+若公开价流量大，可分成不读身份的公开列表（独立 URL、可单独评估公共缓存）和受保护的会员报价；只有在能够保证仍按整体有效价排序时才适合拆分展示。该拆分方案没有在本实验验证，不能照抄缓存策略。
+
+[回环 HTTP 核验](../../labs/jdk-box-list-pricing/README.md#http-personalized-response)实际通过 JDK Server/Client 请求同一 URL：切用户维持价格隔离；服务端撤销会话后，带旧 Cookie 和旧 `If-None-Match` 仍返回 200 和游客价，不返回 304；无浏览器、CDN、真实身份认证或缓存联调。

@@ -14,7 +14,7 @@ Python 仓库服务可用 Wasmtime 加载一份 WebAssembly 报价规则，再�
 
 ## JDK BigDecimal
 
-盲盒列表同时有公开活动价和会员券时，用一次请求生成的有效金额同时显示和排序，不拿零表示没查到券。[场景](../scenarios/box-list-price-view.md) · [Java 21 例程](../../labs/jdk-box-list-pricing/README.md)
+盲盒列表同时有公开活动价和会员券时，用一次请求生成的有效金额同时显示和排序，不拿零表示没查到券。[场景](../scenarios/box-list-price-view.md) · [Java 21 例程](../../labs/jdk-box-list-pricing/README.md) · [同路径 HTTP 响应](../../labs/jdk-box-list-pricing/README.md#http-personalized-response)
 
 ## ArchUnit
 
