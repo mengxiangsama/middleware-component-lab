@@ -1531,5 +1531,11 @@
     "index_cues": ["错误支付撤销首付后移", "最后有效付款撤销归零"],
     "scenarios": ["first-payment-cohort"],
     "evidence": ["labs/mysql-first-payment-backfill/README.md"]
+  },
+  {
+    "question": "同一会员补录和撤销同时改首付，争锁顺序不同影响日期不同，最终怎么核对？",
+    "index_cues": ["补录和撤销同时改首付", "争锁顺序不同影响日期不同"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/mysql-first-payment-backfill/README.md"]
   }
 ]

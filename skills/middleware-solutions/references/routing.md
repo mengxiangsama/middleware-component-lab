@@ -30,6 +30,7 @@
 | Java CI 缓存命中但 Maven Central 一直 429 | [发行包限流的同版本归档回退](../../../docs/scenarios/java-ci-maven-bootstrap.md#central-429-archive) | 只适用标准 Maven 3 发行包下载；不替代项目依赖镜像，也不绕过摘要。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 两个补录作业改同会员首付日，怎样记影响日期和覆盖零人数 | [并发首付补录](../../../docs/scenarios/first-payment-cohort.md#incremental-impact) | 锁会员、同事务记录旧日和新日；只追加合格付款，不把冲回退款或原地更正当补录，也不声称已验证报表作业。 |
+| 补录和撤销同时改首付，怎样避免最后一条写覆盖 | [同会员争锁的两种顺序](../../../docs/scenarios/first-payment-cohort.md#append-void-interleave) | 两边先共享会员锁再重算，可能登记不同日期；按最终事实覆盖汇总，不按日志条数加减。 |
 | 原首付其实无效，撤销后首付应该后移还是消失 | [撤销错误首付事实](../../../docs/scenarios/first-payment-cohort.md#void-first-fact) | 暂不把退款当无效支付；对剩余历史重新求最早，登记新旧日期及零值。 |
 | 首付日报旧任务覆盖补录后的新版，或旧日归零后重新冒出来 | [首付日报发布](../../../docs/scenarios/first-payment-cohort.md#publish-generation) | 同库一致快照与发布代次校验，输出可固定旧版；不是佣金分页或实际 BI 认证。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |

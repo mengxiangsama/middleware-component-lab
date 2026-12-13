@@ -1,12 +1,15 @@
 """Reverse a confirmed invalid first-payment fact without rewriting payment history."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
+from queue import Queue
 import signal
 import sys
+import time
 
 import pymysql
 
-from verify_impact import accept_payment, day, pay
+from verify_impact import accept_payment, day, impacts, pay
 from verify import execute as sql, interrupt, main, tx
 
 
@@ -41,7 +44,7 @@ class TestRollback(Exception):
     pass
 
 
-def apply_void(conn, correction, payment_id, member, *, staged=None):
+def apply_void(conn, correction, payment_id, member, *, staged=None, before_lock=None):
     # Caller must authorize a correction of an invalid fact. A refund is not
     # automatically invalid under the business definition of first payment.
     if type(member) is not int or member < 1 or not all(
@@ -49,6 +52,8 @@ def apply_void(conn, correction, payment_id, member, *, staged=None):
     ):
         raise ValueError("expected stable correction/payment references and member")
     with tx(conn):
+        if before_lock is not None:
+            before_lock(sql(conn, "SELECT CONNECTION_ID()")[0][0])
         if sql(conn, "SELECT member_id FROM member_gate WHERE member_id=%s FOR UPDATE", (member,)) != ((member,),):
             raise CorrectionConflict("unknown member")
         target = sql(conn, """SELECT member_id,product FROM accepted_payment
@@ -98,6 +103,64 @@ def effects(conn, correction):
 
 def days(conn, member):
     return dict(sql(conn, "SELECT scope_key,day_local FROM member_first_day WHERE member_id=%s", (member,)))
+
+
+def race(cfg, writer, observer, member, *, correction_wins):
+    tag = f"race-{member}-"
+    first = pay(tag+"original", member, "mall", "2026-12-01 01:00:00")
+    later = pay(tag+"draw", member, "draw", "2026-12-03 16:00:00")
+    backfill = pay(tag+"backfill", member, "mall", "2026-12-01 16:00:00")
+    correction = (tag+"void").encode()
+    d1,d2,d4 = map(day, ("2026-12-01","2026-12-02","2026-12-04"))
+    assert accept_payment(writer,first) == accept_payment(writer,later) == "INSERTED"
+    arrived = Queue()
+    holder = sql(writer,"SELECT CONNECTION_ID()")[0][0]
+
+    def contender():
+        with closing(pymysql.connect(**cfg)) as c:
+            if correction_wins:
+                return accept_payment(c,backfill,before_lock=arrived.put)
+            return apply_void(c,correction,first.key,member,before_lock=arrived.put)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = []
+        def interleave():
+            pending.append(pool.submit(contender))
+            waiter = arrived.get(timeout=3)
+            deadline = time.monotonic()+4
+            while not sql(observer, """
+                SELECT 1 FROM performance_schema.data_lock_waits w
+                JOIN performance_schema.data_locks l
+                  ON l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID AND l.ENGINE=w.ENGINE
+                JOIN performance_schema.threads r ON r.THREAD_ID=w.REQUESTING_THREAD_ID
+                JOIN performance_schema.threads b ON b.THREAD_ID=w.BLOCKING_THREAD_ID
+                WHERE l.OBJECT_SCHEMA=DATABASE() AND l.OBJECT_NAME='member_gate'
+                  AND r.PROCESSLIST_ID=%s AND b.PROCESSLIST_ID=%s
+            """, (waiter,holder)):
+                if pending[0].done() or time.monotonic() >= deadline:
+                    raise AssertionError("expected actual append/void wait on this member gate")
+                time.sleep(.025)
+            assert days(observer,member)=={"site":d1,"mall":d1,"draw":d4}
+            assert effects(observer,correction)=={}
+            assert impacts(observer,backfill.key)==set()
+
+        if correction_wins:
+            assert apply_void(writer,correction,first.key,member,staged=interleave)=="VOIDED"
+            assert pending[0].result(timeout=6)=="INSERTED"
+            assert set(effects(observer,correction))=={("site",d1),("site",d4),("mall",d1)}
+            assert impacts(observer,backfill.key)=={("site",d4),("site",d2),("mall",d2)}
+        else:
+            assert accept_payment(writer,backfill,staged=interleave)=="INSERTED"
+            assert pending[0].result(timeout=6)=="VOIDED"
+            assert set(effects(observer,correction))=={("site",d1),("site",d2),("mall",d1),("mall",d2)}
+            assert impacts(observer,backfill.key)==set()
+    assert days(observer,member)=={"site":d2,"mall":d2,"draw":d4}
+    assert all(sql(observer,RECOMPUTE,(member,scope,scope))==((date_,),)
+               for scope,date_ in days(observer,member).items())
+    assert apply_void(writer,correction,first.key,member)=="REPLAY"
+    assert accept_payment(writer,backfill)=="REPLAY"
+    order = "void first, then late history" if correction_wins else "late history first, then void"
+    print(f"actual member_gate wait ({order}): site/mall finish Dec 02, draw remains Dec 04")
 
 
 def exercise(cfg, _data):
@@ -162,6 +225,8 @@ def exercise(cfg, _data):
         assert sql(observer,"SELECT COUNT(*) FROM payment_void")==((4,),)
         assert accept_payment(writer,pay("bad-b",1,"mall","2026-12-01 01:00:00"))=="REPLAY"
         assert days(observer,1)=={}
+        race(cfg, writer, observer, 31, correction_wins=True)
+        race(cfg, writer, observer, 32, correction_wins=False)
     print("MySQL 8.0.46 InnoDB TLS: same-day tie no move; site day 1 -> 2, mall day 1 -> 3")
     print("old mall day becomes 0; last valid fact removal yields no first-pay date; original facts retained")
     print("PASS rollback, affected dates with zeros, duplicate correction, wrong member, original payment replay")

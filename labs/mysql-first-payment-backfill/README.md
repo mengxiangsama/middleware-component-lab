@@ -105,3 +105,16 @@ sh labs/mysql-first-payment-backfill/verify.sh --publish
 | 重投和错误引用 | 同号同付款回 REPLAY，错会员、错付款和另号撤同付款拒绝；重放原支付不复活，五条原始支付仍保留 |
 
 这里只验证小表上的 MySQL 事务、读隔离、原付款复用和重算输出。输入默认为已获准的数据更正；不验证退款渠道、实际 BI/调度、时间性撤销重放、跨库写入或业务权限。正常退款是否改变首付必须先按业务口径决定。[接入场景](../../docs/scenarios/first-payment-cohort.md#void-first-fact) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="append-void-interleave"></a>
+
+### 两种提交顺序都实测了同一会员争锁
+
+在同一命令 `sh labs/mysql-first-payment-backfill/verify.sh --void` 下新增断言。2026-12-14，北京时间；MySQL 8.0.46 InnoDB、PyMySQL 1.1.2、CPython 3.12.16，托管 Debian 13.7 x86_64 回环 TLS。两套合成会员各有商城 1 日（待撤销）、抽赏 4 日，再并发补录商城 2 日。第三条连接从 `performance_schema.data_lock_waits` 确认等待的是同一个会员门闩，且未提交的影响日期和改动对其不可见：
+
+| 提交顺序 | 实际登记 | 最终状态 |
+| --- | --- | --- |
+| 先撤销，再补录 | 撤销登记全站 1/4 日和商城 1 日；补录登记全站 4/2 日和商城 2 日 | 全站、商城都为 2 日；抽赏仍 4 日 |
+| 先补录，再撤销 | 补录不推进原本更早的首付，不登记日期；撤销登记全站与商城的 1/2 日 | 同上；未经过全站 4 日的中间结果 |
+
+最后用独立连接查询未撤销的有效全历史复核三种口径，重放两个请求不产生新的日任务。本次检查的是事务和待重算日期，不包括 BI、刷新任务去重或多数据源一致性。[等待关系说明](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)。
