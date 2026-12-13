@@ -4540,3 +4540,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-first-payment-backfill/verify.sh --void`（预取及冷跑）：同日两笔撤一笔不移位；撤第二笔，全站 1 日→2 日、商城 1 日→3 日，旧商城日归零，旧全站日因另一会员仍为 1。撤最后合格事实后对应首付消失并输出旧日零；另一连接检查事务未提交及回滚不可见。错会员/错付款/另号重复撤拒绝，原更正重试和原支付重放不复活，原支付五行保留。原补录/发布隔离例程回归通过；不等同真实退款、BI、跨库或历史时点重放。
 
 **Skill 与清理**　38 场景、139 问法，区分补录、事实作废和退款；格式、Shell、Git 与原生发现正反对照通过，无模型或用户端调用。预取约 237 MiB 和独立冷跑下载、隔离数据和所有临时 MySQL 均已清理，零 JAR 基线、Docker 不可用，未触及镜像和共享缓存。远端核对后移除临时检出并释放锁。
+
+## 2026-12-14 01:00（北京时间）· 补录和撤销同一个会员，不按最后提交覆盖
+
+**选题**　0 点已验确认无效的支付作废后首付后移或归零，上一版只分开验补录和撤销。本轮补[两种竞争顺序](scenarios/first-payment-cohort.md#append-void-interleave)：同一会员先持一把锁，再算有效历史；影响日按实际范围求并集并重算，不能把日志行数当增量。[例程](../labs/mysql-first-payment-backfill/README.md#append-void-interleave) · [提交](https://github.com/mengxiangsama/middleware-component-lab/commit/24aee850754490489164baf10401fc4e205ad9ad) · [MySQL 锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)。
+
+**实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。预取和冷跑 `sh labs/mysql-first-payment-backfill/verify.sh --void`：旧商城 1 日、抽赏 4 日，并发撤销 1 日并补录商城 2 日。第三连接实际看到两种顺序都在同一会员锁等待、未提交的状态和重算记录不可见。先撤销会经过全站 4 日并登记旧/新日；先补录时旧首付仍是 1 日，随后作废才登记 1/2 日；两种最后全站/商城 2 日、抽赏 4 日，独立全历史查询一致，重复请求不多登记。旧补录竞争回归也通过。不含 BI/跨库、事件历史完整性、正式退款规则或调度消费。
+
+**Skill 与清理**　38 场景、140 问法；格式、Git 与原生项目发现正反通过，无模型或用户端。精确清理临时 MySQL、预取 237 MiB 及冷跑包和运行路径；基线零 JAR、Docker 不可用，没动共享缓存或已有镜像。远端核对后删除一次性检出并释放锁。
