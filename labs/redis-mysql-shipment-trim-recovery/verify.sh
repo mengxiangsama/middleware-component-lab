@@ -3,7 +3,8 @@ set -eu
 case "${1:-}" in
     "") checker=verify_trim.py ;;
     --restart) checker=verify_restart.py ;;
-    *) echo "Usage: $0 [--restart]" >&2; exit 2 ;;
+    --claim-cursor) checker=verify_cursor.py ;;
+    *) echo "Usage: $0 [--restart | --claim-cursor]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0

@@ -57,3 +57,27 @@ sh labs/redis-mysql-shipment-trim-recovery/verify.sh --restart
 显式 ID 用于可重复演示碰撞，不表示普通 `XADD *` 重启后必然复号。示例验证的是丢失临时 Stream 后恢复，不等同于 Redis 持久化恢复、主从故障转移、在线双写切代、跨租期重新领取或真实发货；没有实现生产恢复协调器。旧 PEL 与新任务的身份隔离和 MySQL 的业务代数是两层机制。
 
 官方依据：[XGROUP CREATE 起点](https://redis.io/docs/latest/commands/xgroup-create/)、[XACK](https://redis.io/docs/latest/commands/xack/)、[Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[Redis 7.4.12 消费组上游例程](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="claim-cursor"></a>
+
+## 接管返回空批，却还有到期的发货提醒
+
+**解决什么问题？** 发货 Worker 停止后，接管扫描先碰到 10 条还不够空闲的待确认项，一条较旧的提醒排在后面。若看到空批就从头重扫，可能一直跳不到后面的到期提醒，MySQL 对应任务继续等。
+
+**怎么使用？** 在已有 Redis Streams 消费组的接管 Worker 中，按每个 stream＋组保存本轮返回的游标。每次触发只扫描可接受的页数；即使当前批正文为空，游标不为 `0-0` 就继续，预算用尽则交给下一次触发。只有游标回到 `0-0` 才结束本趟；稍后必须从头再扫，因为此前没到空闲阈值的消息以后可能到期。新消息消费、到期接管和 MySQL 补扫分别调度，不能用其中一项的空结果代替另两项。
+
+```
+XAUTOCLAIM <stream> <group> <unique-consumer> <min-idle-ms> <cursor> COUNT <page-size>
+# Redis 7.4.12 返回：[next_cursor, claimed_entries, deleted_ids]
+# 先处理这一批正文，再沿 next_cursor 继续；达到页预算可留到下个节拍。
+```
+
+[Redis 官方 XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/)说明，一次最多扫描 `COUNT × 10` 个待确认项，最多返回 `COUNT` 份正文，因而可能有下一页却没有本页正文；[7.4.12 消费组测试源码](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl)亦可对照。若返回 `deleted_ids`，是正文缺失，走[库内补扫](../../docs/scenarios/shipment-task-lease-recovery.md#trimmed-notification)而不是当业务完成；`XPENDING` 总数也不能区分是否满足空闲阈值。
+
+**业务接入顺序：** Redis 提醒带原任务号 → MySQL 短事务判断到期和当前业务状态，首次写结果，已有结果只重放 → 仅提交或核对已提交后，以领取时的消费者和投递次数调用归属 ACK。接管只移动消息归属，不能证明原 Worker 停止，也不保证外部发货不重复；已有承运商调用必须分开用业务租约、独立幂等和原引用核对。取阈值时要考虑正常处理耗时，不能照搬测试的 60 秒。游标丢失可从头开始，但不是成功凭据；频繁重启若老扫不到后段，应监控游标是否前进，保留数据库补扫。没有 Redis 时，允许轮询延迟则优先评估[同库任务租约](../../docs/scenarios/shipment-task-lease-recovery.md)，不必为解决这个问题额外引入消息设施。
+
+```sh
+sh labs/redis-mysql-shipment-trim-recovery/verify.sh --claim-cursor
+```
+
+**2026-12-14 组合实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16/PyMySQL 1.1.2、Redis 7.4.12 与 MySQL 8.0.46 InnoDB TCP/TLS，独立回环）：[业务与游标断言](verify_cursor.py)。12 条未确认，前 10 条没到空闲阈值；第 11 条对应 111 尚未落库，第 12 条对应 112 已提交未 ACK。每趟只从 `0-0` 查第一批，连续两次都是空正文但返回 `11-0`，112 是唯一结果。每次仅查一页且延续游标后，111 新做一次，112 只重放，两个提醒归属 ACK 成功。下一趟前第 9 条变为可接管，109 新做一次；其余 9 条归属和投递次数不变，总计 3 个本地结果。测试用 `XCLAIM … IDLE … JUSTID` 设置空闲时间，不是线上等待、压测、Redis 故障转移、队列部署或真实承运商联调。

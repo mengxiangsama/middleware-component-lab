@@ -1141,6 +1141,12 @@
     ]
   },
   {
+    "question": "XAUTOCLAIM 空批但返回非零游标，后面到期的发货任务怎样接管、已落库没 ACK 的会重做吗？",
+    "index_cues": ["XAUTOCLAIM 空批", "接管游标", "下一趟复扫"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-mysql-shipment-trim-recovery/README.md", "labs/redis-mysql-shipment-trim-recovery/verify_cursor.py"]
+  },
+  {
     "question": "Redis 重启丢 Stream，消费组重建后旧 ACK 确认新消息怎么办，积压发货提醒如何从 MySQL 补发？",
     "index_cues": [
       "Redis 重启丢 Stream",

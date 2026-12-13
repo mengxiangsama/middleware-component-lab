@@ -45,6 +45,8 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 
 [PostgreSQL SELECT 行锁](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) · [Redis XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/) · [Redis XACK](https://redis.io/docs/latest/commands/xack/)
 
+<a id="trimmed-notification"></a>
+
 ## Stream 消息被裁掉后，为什么 pending 为 0 仍有未发货任务？
 
 [Redis 7.4.12＋MySQL 8.0.46 联调](../../labs/redis-mysql-shipment-trim-recovery/README.md)：两条待确认正文被裁剪，`XAUTOCLAIM` 清走两个悬空 ID，却没有接管到任何正文。以 MySQL 任务状态为准，补发到期 READY 的原任务号，包括从未成功写入 Redis 的任务；跳过已完成、执行中和未到期。重复补发只重复提醒，不重复库内结果。
@@ -60,3 +62,11 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 MySQL 继续当唯一业务台账。若确认旧 Stream 要重建，先协调发布和消费，再给新 Stream 分配库内递增代数。消费者 ACK 时使用收到消息时的旧 Stream key，不按当前代数重写。已经发到新 Stream 的提醒需要补读时，消费组从 `0-0` 建组；`$` 会从尾部开始。补扫按原任务号，已提交只重放，RUNNING 仍走租约接管。
 
 [重启恢复教程](../../labs/redis-mysql-shipment-trim-recovery/README.md#restart-generation) · [可运行代码](../../labs/redis-mysql-shipment-trim-recovery/verify_restart.py)。真实 Redis 7.4.12 + MySQL 8.0.46 联调，显式复号对照证明同名重建会误确认，按代隔离不误确认。验证的是关闭持久化的隔离进程重启和同库本地结果，不是线上主从切换或承运商联调。
+
+<a id="claim-cursor"></a>
+
+## XAUTOCLAIM 暂时空批，不等于接管完毕
+
+Redis 扫描前段可以只碰到还没到期的待确认项。即使正文为空，只要返回非 `0-0` 的下一游标，就沿它继续；每次预算耗尽时记住游标，下次接着查。回到 `0-0` 只结束当前趟，稍后从头复查。已确认正文被裁剪才走缺失补扫；消息归属还是不等于数据库租约。
+
+[Redis＋MySQL 游标实测、命令和核对](../../labs/redis-mysql-shipment-trim-recovery/README.md#claim-cursor) · [例程](../../labs/redis-mysql-shipment-trim-recovery/verify_cursor.py)：第一批空却要继续，后两项是一条新做和一条已提交重放；较早一项后来到时可在下一趟接管，未到阈值的一律不动。

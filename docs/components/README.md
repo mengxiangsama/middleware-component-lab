@@ -142,7 +142,7 @@
 | [DuckDB](search-cache.md#duckdb) | 嵌入式分析 SQL、CSV 与 Parquet 查询。**联调实测** · [按 Parquet 日期分区核对订单](../../labs/duckdb-parquet-report/README.md) · [合并改版前后的订单结构](../../labs/duckdb-parquet-schema/README.md) · [保留当前修订的明确空值](../../labs/duckdb-shipment-cleared-label/README.md) · [拒绝不完整的发货 CSV](../../labs/duckdb-shipment-csv-rejects/README.md)。 |
 | [RapidFuzz](search-cache.md#rapidfuzz) | 文本候选评分与目录身份校验。**本机实测** · [避免同编号不同变体串价格](../../labs/rapidfuzz-card-catalog-gate/README.md)。 |
 
-运行 [Redis 键过期与缓存更新](search-cache.md#键过期与缓存更新)，检查覆盖写入后的 TTL。运行 [Redis 键空间通知](search-cache.md#键空间通知与缓存过期观察)，对照按键和按事件订阅的消息内容。试跑 [Redis Streams 消费组接管](search-cache.md#streams-消费组确认与接管)，核对未确认消息的归属和投递次数。用两个 `redis-cli` 连接复现 [Redis 事务与乐观锁](search-cache.md#事务与乐观锁)的提交冲突和重试。运行 [Redis Functions 单件库存扣减](search-cache.md#redis-functions-单件库存扣减)，从独立连接调用已注册的函数并核对库存余量。
+运行 [Redis 键过期与缓存更新](search-cache.md#键过期与缓存更新)，检查覆盖写入后的 TTL。运行 [Redis 键空间通知](search-cache.md#键空间通知与缓存过期观察)，对照按键和按事件订阅的消息内容。试跑 [Redis Streams 消费组接管](search-cache.md#streams-消费组确认与接管)，核对归属和投递次数；[接管返回空批](../scenarios/shipment-task-lease-recovery.md#claim-cursor)时按返回游标继续。用两个 `redis-cli` 连接复现 [Redis 事务与乐观锁](search-cache.md#事务与乐观锁)的提交冲突和重试。运行 [Redis Functions 单件库存扣减](search-cache.md#redis-functions-单件库存扣减)，从独立连接调用已注册的函数并核对库存余量。
 
 运行 [Redis RDB 快照与重启恢复](search-cache.md#rdb-快照与重启恢复)，核对重启后恢复到哪一次写入。运行 [Redis AOF 写入日志与重启恢复](search-cache.md#aof-写入日志与重启恢复)，通过清单和启动日志核对增量写入的恢复。
 
