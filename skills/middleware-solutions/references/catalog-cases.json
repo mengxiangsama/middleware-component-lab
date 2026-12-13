@@ -1495,5 +1495,11 @@
     "index_cues": ["相同列表地址会员价缓存", "退出后旧验证标记"],
     "scenarios": ["box-list-price-view"],
     "evidence": ["labs/jdk-box-list-pricing/README.md"]
+  },
+  {
+    "question": "SQL 先按原价拿一页再按券后价排，低价箱子没上首页；会员价变动后续页怎么处理？",
+    "index_cues": ["先分页漏掉低价箱子", "报价变动游标重复"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/mysql-box-price-page/README.md", "labs/mysql-box-price-page/page.sql"]
   }
 ]
