@@ -1379,5 +1379,20 @@
       "labs/clickhouse-card-closing-price/verify_snapshot.py",
       "labs/clickhouse-card-closing-price/snapshot-diff.sql"
     ]
+  },
+  {
+    "question": "箱子发布失败奖品还在，接口 REQUIRES_NEW 查询只读到旧版、Spring 自调用事务怎样核对？",
+    "index_cues": [
+      "箱子发布失败奖品还在",
+      "接口 REQUIRES_NEW",
+      "Spring 自调用事务"
+    ],
+    "scenarios": [
+      "box-gift-transaction-boundary"
+    ],
+    "evidence": [
+      "labs/spring-mysql-box-gift-transaction/Verify.java",
+      "labs/spring-mysql-box-gift-transaction/README.md"
+    ]
   }
 ]

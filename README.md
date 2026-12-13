@@ -61,6 +61,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 会员沉默 30 天后回访付费，还是注册后迟到首访付费 | [沉默回流付费](docs/scenarios/dormant-user-return-payment.md) |
 | 补录历史支付后，首付人数应该重算哪些日期 | [首次付费统计与补录](docs/scenarios/first-payment-cohort.md) · [并发补录登记影响日期](docs/scenarios/first-payment-cohort.md#incremental-impact) · [日报发布防倒退](docs/scenarios/first-payment-cohort.md#publish-generation) |
 | 箱子详情点错行、零访问或历史分类怎么算 | [箱子访问与实付口径](docs/scenarios/box-visit-sales-scope.md) |
+| 箱子发布失败，奖品关联为什么还是落库 | [箱子发布与奖品事务边界](docs/scenarios/box-gift-transaction-boundary.md) |
 | Redis 暂时不可用要重登吗，Spring Session 怎样保留 Cookie | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) |
 | 商品已下架，如何防止旧库存消息把页面改回可售 | [库存展示防乱序](docs/scenarios/stock-display-out-of-order.md) · [Broker 恢复后补投下架](docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) · [已保存却没收到发布确认](docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) |
 | ClickHouse 已用 FINAL，旧库存或已删除商品为何还在 | [ClickHouse 跨分片商品当前版本](docs/scenarios/clickhouse-product-current-version.md) |
