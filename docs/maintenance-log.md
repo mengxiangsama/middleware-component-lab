@@ -4556,3 +4556,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 InnoDB TCP/TLS。真实主键等待由第三连接观察，两组均确认开始等待时未到期，释放前已到期。直接带时间的 UPDATE 仍写出 ¥85 订单；先锁再启动 UPDATE 为零订单、零占用。提前通过、故障回滚、原单到期后 ¥85 回放、异参冲突均验证；另用隔离连接固定 SQL 时钟核对等值及早一微秒。独立发行包复用、冷下载的 `sh labs/mysql-coupon-scope/verify.sh --coupon-expiry` 均通过；`--redeem` 回归通过。不等于已验提交时/支付时有效、多个服务、真实业务或性能。
 
 **Skill 与清理**　目录 38 场景 / 141 问法、Skill 格式、原生 Codex 临时项目有/无入口、差异与 shell 检查通过。人工沿结算问法到有效期例程，区分同库退券、运营改版本；未发起模型调用或安装到用户客户端。测试 MySQL 均退出，冷下载由脚本清除，本轮预取的约 237 MiB 解包、驱动及独立运行目录已删除。无新增 JAR、Docker 不可用无镜像，不动共享 Maven 缓存；待远端核对后删除一次性检出。
+
+## 2026-12-14 03:00（北京时间）· 发货异步导出撤权后不交付旧文件
+
+**选题与接入**　03:03 开始。原场景覆盖 SQL 空表、绑定及空授权参数，但未验证异步任务排队到生成期间权限可能变化。新增[同库授权代号与私有产物](scenarios/shipment-export-filter.md#export-grant-epoch)：登记存原代号，生成按同租户与店铺，发布持授权根行重验，下载在主库一条新语句核对申请人与同代。短同步和对象存储只列为条件选项。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/55f23be70a8225319afd04a545bd9857f085c93f) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [InnoDB 实现](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/storage/innobase) · [CPython HTTP](https://docs.python.org/3.12/library/http.server.html)。
+
+**实测**　OpenAI 托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 InnoDB / TCP/TLS，与回环 HTTP 组合。有效店铺 101、105；另租户同编号店铺 204、同租户他人无字节、有权空店为 200 表头。第三连接观察到发布实际等授权行锁；撤权提交后待发 BLOB 为空，之前文件仍存但新 HTTP 404 且无附件，重新授权不复活旧任务、同版重复发布不改产物，新任务可下载。复用独立包和冷下载的 `sh labs/mysql-shipment-header-page/verify.sh --export-grant` 均通过；旧 `--export-scope` 回归通过。用测试身份及合成数据，未接实际鉴权、Excel、外部存储、队列或已开始的下载传输。
+
+**Skill 与清理**　38 场景 / 142 问法，人工区分权限撤销、筛选零行与上传回执，格式、索引、脚本及临时项目原生发现正反通过，无模型或用户客户端调用。临时 HTTP 及 MySQL 已停，预取约 237 MiB、冷跑解包、驱动和运行目录已删除，基线零 JAR、无 Docker 镜像，不动共享缓存；待远端核对后移除临时检出。
