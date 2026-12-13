@@ -89,3 +89,19 @@ sh labs/mysql-first-payment-backfill/verify.sh --publish
 适合可以重算、版本行数有限的同库报表。全量重算和全局根行存在成本；所有能改报表输入的写入都必须进入同一标记事务。本例只含追加合格付款；未测高频写、版本清理、跨库、真实 Quick BI 或调度故障。若读历史即可满足需求，先用本实验的直接重算方案；大表优先评估分区重算和统一发布，不直接照搬全局根行。
 
 官方资料：[MySQL 8.0 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="void-first-fact"></a>
+
+## 撤销错误收款，重新找到下一笔有效首付
+
+运行 `sh labs/mysql-first-payment-backfill/verify.sh --void`。2026-12-14 北京时间，托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。[代码](verify_void.py)复用原增量实验的会员锁、新增事实和首付表，另建撤销登记、受影响日期表，重算时排除已登记的无效支付。
+
+| 用例 | 观察到的业务结果 |
+| --- | --- |
+| 12 月 1 日有两笔并列商城付款，只撤第一笔 | 首付仍是 1 日，未登记重算日 |
+| 最后一笔无效商城付款先写后回滚，再重试 | 回滚期间和之后外部仍见旧事实；重试后全站首付从 1 日移到 2 日、商城从 1 日移到 3 日、抽赏仍在 2 日 |
+| 重算日期 | 商城 1 日写成 0、3 日写成 1；全站 1 日仍有另一会员，不能当作全站清零 |
+| 撤销最后有效商城、抽赏支付 | 先仅商城首付消失，再全站和抽赏消失；相应旧日返回 0，另一会员不受影响 |
+| 重投和错误引用 | 同号同付款回 REPLAY，错会员、错付款和另号撤同付款拒绝；重放原支付不复活，五条原始支付仍保留 |
+
+这里只验证小表上的 MySQL 事务、读隔离、原付款复用和重算输出。输入默认为已获准的数据更正；不验证退款渠道、实际 BI/调度、时间性撤销重放、跨库写入或业务权限。正常退款是否改变首付必须先按业务口径决定。[接入场景](../../docs/scenarios/first-payment-cohort.md#void-first-fact) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

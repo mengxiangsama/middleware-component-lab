@@ -4,7 +4,8 @@ case "${1:-}" in
     "") checker=verify_report.py ;;
     --impact) checker=verify_impact.py ;;
     --publish) checker=verify_publish.py ;;
-    *) echo "Usage: $0 [--impact|--publish]" >&2; exit 2 ;;
+    --void) checker=verify_void.py ;;
+    *) echo "Usage: $0 [--impact|--publish|--void]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0

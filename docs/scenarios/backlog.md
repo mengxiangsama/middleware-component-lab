@@ -7,7 +7,7 @@
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |
 | [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、实际价格筛选口径、补录修订和性能 | 已验 MySQL 同评级分档；另实测 Go 回环 JSON 入榜门禁，未接真实采集、行情、数据库联调、BI 或快照。 |
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实埋点采集完整度、BI 参数联调和性能 | 分别实测 MySQL、ClickHouse 26.11 嵌入引擎和 22.8.5.29 Server 回环 HTTP；另验同名排序、经确认才合并及冲突分流；未接 BI 或实际采集。 |
-| [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、实际报表作业、版本保留、高并发写、事实撤销 | MySQL 已验全历史重建及同库只追加付款的并发影响日期；另验同库版本发布、争锁、回滚与旧版重看，未联调 BI 或报表作业。 |
+| [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、实际报表作业、版本保留、高并发写、撤销的历史时点重放 | MySQL 已验全历史重建及同库只追加付款的并发影响日期；另验同库版本发布、争锁、回滚与旧版重看，另外实测撤销错误支付的首付后移与归零，未联调 BI 或报表作业。 |
 | [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品历史采集和补录、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验未知和 0，并独立验证目录现值与下单时有效分类、缺失及重叠；未验证任一生产来源或转化。 |
 | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 实际 Mapper、数据库锁依赖、多层嵌套与容量、多数据源 | Spring 两类代理＋MySQL 已验读可见性、回滚和自调用；另实测 HikariCP 固定并发取连接超时与有余量的对照；未验证真实发布入口。 |
 | [登录会话故障与恢复](login-session-availability.md) | Spring Boot/Security 过滤器顺序、Sentinel 切换、保持连接的读取超时/网络黑洞、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 成功响应丢弃并断连；另验 Spring Session/Tomcat 真实停库的 503、RDB 恢复与旧 Cookie 401；未接 Boot/Security。 |

@@ -12,7 +12,7 @@
 | signup-payment-ltv | [新客首日消费与累计 LTV](signup-payment-ltv.md) | 首日消费总额；人均 LTV；D0总额与LTV0；累计到次日；注册人数分母；双来源支付覆盖 |
 | signup-cohort-retention | [注册队列留存真零与待统计](signup-cohort-retention.md) | D30留存；待统计不是0%；精确第N天；跨月访问；活动批次完成；汇总分母 |
 | dormant-user-return-payment | [沉默回流付费](dormant-user-return-payment.md) | 沉默30天回流付费；30个完整无访日；回访后成功收款；LAG保留跨月访问；断档不是沉默；注册后首次访问并付费；延迟首访；注册日覆盖缺口 |
-| first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费；并发补录；影响日期；首付日不能被晚单推后；首付日报旧任务覆盖；补录后发布新版本 |
+| first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费；并发补录；影响日期；首付日不能被晚单推后；首付日报旧任务覆盖；补录后发布新版本；错误支付撤销首付后移；最后有效付款撤销归零 |
 | box-list-price-view | [盲盒列表按当前访客显示和排序](box-list-price-view.md) | 盲盒列表游客显示零元；公开促销价和券后价；列表价格排序不一致；真零券后价；退出后恢复公开价；相同列表地址会员价缓存；退出后旧验证标记；先分页漏掉低价箱子；会员价排序续页；报价变动游标重复；变价旧续页要求重刷；续页代号与行同快照 |
 | box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因；箱子改分类历史金额；当前目录与下单时分类；分类历史缺失或重叠；箱子详情点错行；长箱子编号JSON舍入；文本维度与原值筛选 |
 | box-gift-transaction-boundary | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 箱子发布失败奖品还在；奖品查询读旧版；接口 REQUIRES_NEW；Spring 自调用事务；奖品关联一起回滚；REQUIRES_NEW 取连接超时；并发箱子发布占满 Hikari |

@@ -1525,5 +1525,11 @@
     "index_cues": ["注册坏 ID 半批发券", "发券坏消息死信"],
     "scenarios": ["signup-coupon-cdc"],
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
+  },
+  {
+    "question": "错误支付撤销首付后移，最后一笔有效付款也撤销后，哪些日报要归零？",
+    "index_cues": ["错误支付撤销首付后移", "最后有效付款撤销归零"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/mysql-first-payment-backfill/README.md"]
   }
 ]

@@ -59,7 +59,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 北京时间凌晨付款归错日，日报为什么扫太多 | [销售日报的日界与范围](docs/scenarios/daily-sales-day-boundary.md) · [两边记录同一笔款](docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) |
 | 注册后第 30 天的留存是 0%，还是访问数据没齐 | [注册队列留存真零与待统计](docs/scenarios/signup-cohort-retention.md) |
 | 会员沉默 30 天后回访付费，还是注册后迟到首访付费 | [沉默回流付费](docs/scenarios/dormant-user-return-payment.md) |
-| 补录历史支付后，首付人数应该重算哪些日期 | [首次付费统计与补录](docs/scenarios/first-payment-cohort.md) · [并发补录登记影响日期](docs/scenarios/first-payment-cohort.md#incremental-impact) · [日报发布防倒退](docs/scenarios/first-payment-cohort.md#publish-generation) |
+| 补录历史支付后，首付人数应该重算哪些日期 | [首次付费统计与补录](docs/scenarios/first-payment-cohort.md) · [并发补录登记影响日期](docs/scenarios/first-payment-cohort.md#incremental-impact) · [日报发布防倒退](docs/scenarios/first-payment-cohort.md#publish-generation) · [撤销错误支付](docs/scenarios/first-payment-cohort.md#void-first-fact) |
 | 盲盒列表游客看到零元、登录后价格和排序不一致 | [盲盒列表按当前访客显示和排序](docs/scenarios/box-list-price-view.md) · [会员价响应与退出](docs/scenarios/box-list-price-view.md#http-personalized-response) · [MySQL 先按券后价排序再分页](docs/scenarios/box-list-price-view.md#mysql-price-page) |
 | 箱子详情点错行、零访问或历史分类怎么算 | [箱子访问与实付口径](docs/scenarios/box-visit-sales-scope.md) |
 | 箱子发布失败，奖品关联为什么还是落库 | [箱子发布与奖品事务边界](docs/scenarios/box-gift-transaction-boundary.md) · [独立事务取连接卡住](docs/scenarios/box-gift-transaction-boundary.md#pool-acquisition) |
