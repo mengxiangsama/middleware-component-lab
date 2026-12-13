@@ -193,3 +193,13 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-guarded-meta
 一次实测在 `binlog.000001:2312` 保存备份；对照从 `2648` 接新消息，恢复仍从 `2312` 开始。重复的 8 件对应同一源坐标 `2866`、不同的 RocketMQ 队列偏移 1 和 3。坐标仅用于复核本次实验。
 
 **验证范围（2026-12-13）**：OpenAI 托管 Debian 13 x86_64，JDK 21.0.13.1、CPython 3.12.16、MySQL 8.0.46 ROW/FULL、Canal 1.1.8、RocketMQ 5.3.4 Remoting、SQLite 3.51.2。拒绝来自示例的恢复门槛，不是 Canal 原生损坏处理。测试中源 UUID 不符来自错误的预期值，并没有真的换源。未测日志真实过期、检查到启动间的竞态、GTID、TSDB 恢复、PVC 迁移、云 ONS 或实际发货。
+
+<a id="signup-coupon-retry"></a>
+
+## 注册发券：一条真实 Flat JSON 的多行与重投
+
+运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-signup-coupons`。同样要求隔离 Linux x86_64 仅有 loopback、非 root、JDK 21 和发行包下载；新模式另校验 Connector/J 8.4.0 并为独立 MySQL 导入测试 CA。Canal 配置使用 `canal.mq.flatMessage=true`、`canal.instance.filter.regex=lab[.]signup_member`、`canal.mq.topic=lab_signup_coupon`。发券库用户只授予券表 SELECT/INSERT，且不在 Canal 订阅范围。用 [Java 示例](SignupCoupons.java) 核对 ID、最终券表和 Broker 重投计数。
+
+2026-12-13 托管 Debian 13.7 x86_64、JDK 21.0.13.1、MySQL 8.0.46 InnoDB、Canal 1.1.8、RocketMQ 5.3.4、Connector/J 8.4.0，本机临时网络和实例。一次 SQL INSERT 两行，同一条 Broker 消息的 `data` 中两个文本 ID 分别为 `9007199254740992`、`9007199254740993`；严格十进制解析后仍不同。第一张券已提交时注入失败并返回 `RECONSUME_LATER`；实际重投 `reconsumeTimes=1`，原第一人不重复、第二人补 1 张。故意用新消息再送同一内容新增 0。独立 MySQL 核对活动 7 只有两张，注册回滚的合成用户未发。
+
+这是 RocketMQ OSS Java 客户端实际重投，不是关闭进程、丢成功 ACK 或生产补发；没有验证 Spring/Hutool、云 ONS、多活动、坏消息处置、来源迁移或规模。[业务场景](../../docs/scenarios/signup-coupon-cdc.md) · [Canal Developer Guide](https://github.com/alibaba/canal/wiki/Developer-Guide-en) · [RocketMQ 重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。

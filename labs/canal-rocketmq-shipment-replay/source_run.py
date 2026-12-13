@@ -23,7 +23,7 @@ def rewrite(path, settings):
     kept += [f"{key}={value}" for key,value in settings.items()]
     path.write_text("\n".join(kept)+"\n")
 
-def sql_setup(cfg, secret, routing=False):
+def sql_setup(cfg, secret, routing=False, coupon_password=None):
     with closing(pymysql.connect(**cfg)) as root, root.cursor() as cur:
         cur.execute("SELECT VERSION(),@@log_bin,@@binlog_format,@@binlog_row_image")
         actual=cur.fetchone()
@@ -32,7 +32,16 @@ def sql_setup(cfg, secret, routing=False):
         cur.execute("CREATE DATABASE lab")
         tables = ("shipment_outbox", "shipment_probe", "stock_change", "route_audit", "internal_only") \
             if routing else ("shipment_outbox",)
-        for table in tables:
+        if coupon_password is not None:
+            tables = ("signup_member",)
+            cur.execute("CREATE TABLE lab.signup_member(member_id BIGINT PRIMARY KEY) ENGINE=InnoDB")
+            cur.execute("""CREATE TABLE lab.signup_coupon (
+                campaign_id BIGINT NOT NULL, member_id BIGINT NOT NULL,
+                PRIMARY KEY(campaign_id,member_id)
+            ) ENGINE=InnoDB""")
+            cur.execute("CREATE USER 'coupon_lab'@'localhost' IDENTIFIED BY %s",(coupon_password,))
+            cur.execute("GRANT SELECT, INSERT ON lab.signup_coupon TO 'coupon_lab'@'localhost'")
+        for table in (() if coupon_password is not None else tables):
             cur.execute(f"CREATE TABLE lab.{table}(event_id VARCHAR(40) NOT NULL PRIMARY KEY,"
                         "units INT NOT NULL) ENGINE=InnoDB")
         cur.execute("CREATE USER 'canal_lab'@'localhost' IDENTIFIED WITH mysql_native_password BY %s",(secret,))
@@ -154,6 +163,7 @@ def sink_state(path):
             "SELECT total FROM shipped WHERE id=1").fetchone()[0]
 
 def source(cfg, canal, work, common, cp, env, names, bp, mode):
+    coupons=mode=="--source-signup-coupons"
     unflushed=mode=="--source-unflushed"
     routing=mode in {"--source-routing", "--source-routing-broad"}
     guarded_meta=mode=="--source-guarded-meta"
@@ -169,7 +179,17 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
     # Canal sends the replication login in COM_REGISTER_SLAVE;
     # the MySQL 8.0.46 fixture rejects reporting longer strings.
     secret=secrets.token_hex(12)
-    file, position=sql_setup(cfg,secret,routing)
+    client_env=dict(env)
+    coupon_password=secrets.token_hex(21) if coupons else None
+    if coupons:
+        trust=work/"coupon-ca.p12"
+        trust_password="local-fixture-ca"
+        subprocess.run(["keytool","-importcert","-noprompt","-alias","coupon-ca",
+                        "-file",cfg["ssl_ca"],"-keystore",str(trust),"-storetype","PKCS12",
+                        "-storepass",trust_password], check=True, timeout=12, capture_output=True)
+        client_env.update(LAB_COUPON_PASSWORD=coupon_password, LAB_MYSQL_PORT=str(cfg["port"]),
+                          LAB_COUPON_TRUST=trust.as_uri(), LAB_COUPON_TRUST_PASSWORD=trust_password)
+    file, position=sql_setup(cfg,secret,routing,coupon_password)
     conf=canal/"conf"
     # Isolate optional management/metrics listeners as well as the broker.
     with ExitStack() as sockets:
@@ -190,7 +210,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.destinations":"example",
         "canal.instance.parser.parallel":"false",
         "canal.instance.memory.buffer.size":"512",
-        "canal.mq.flatMessage":"true" if routing else "false",
+        "canal.mq.flatMessage":"true" if (routing or coupons) else "false",
         "canal.mq.send.thread.size":2,
         "canal.mq.build.thread.size":2,
         "rocketmq.namesrv.addr":names,
@@ -206,8 +226,8 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.instance.dbPassword":secret,
         "canal.instance.tsdb.enable":"false",
         "canal.instance.filter.regex":"lab[.](shipment_outbox|shipment_probe|stock_change|route_audit)"
-            if routing else "lab[.]shipment_outbox",
-        "canal.mq.topic":"lab_cdc_default" if routing else "lab_canal_shipment_replay",
+            if routing else ("lab[.]signup_member" if coupons else "lab[.]shipment_outbox"),
+        "canal.mq.topic":"lab_cdc_default" if routing else ("lab_signup_coupon" if coupons else "lab_canal_shipment_replay"),
         "canal.mq.dynamicTopic":",".join(route_rules) if routing else "",
         "canal.mq.partition":0,
     })
@@ -219,8 +239,10 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
             sink=work/"source-sink.sqlite"
             capture_args = [str(HERE/"FlatRoutes.java"),names,str(bp),str(ready_file),mode] if routing else [
                 str(HERE/"Replay.java"),names,str(bp),str(sink),str(ready_file),"--source-restore-meta" if guarded_meta else mode]
-            reader=subprocess.Popen(common+["-cp",cp]+capture_args,
-                                    cwd=work, env=env, stdout=out, stderr=out)
+            if coupons:
+                capture_args=[str(HERE/"SignupCoupons.java"),names,str(bp),str(ready_file)]
+            reader=subprocess.Popen(common+["-cp",cp+(":"+env["LAB_COUPON_JAR"] if coupons else "")]+capture_args,
+                                    cwd=work, env=client_env, stdout=out, stderr=out)
             procs.callback(stop,reader)
             await_running(ready_file.exists,[reader],25,"RocketMQ capture reader not ready")
             console=procs.enter_context((work/"canal.log").open("w+"))
@@ -247,7 +269,13 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                 if guarded_meta:
                     cur.execute("SELECT @@GLOBAL.server_uuid")
                     source_uuid = cur.fetchone()[0]
-                (routing_fixture if routing else fixture)(cfg)
+                if coupons:
+                    mysql.begin()
+                    cur.execute("INSERT INTO lab.signup_member VALUES (999)")
+                    mysql.rollback()
+                    cur.execute("INSERT INTO lab.signup_member VALUES (9007199254740992),(9007199254740993)")
+                else:
+                    (routing_fixture if routing else fixture)(cfg)
                 if restart:
                     meta=work/"canal-pos/example/meta.dat"
                     await_running(lambda: sink_state(sink)==(INITIAL,12),[daemon,reader],15,
@@ -420,19 +448,26 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                         print(f"Source restored: old cursor {saved}, final source 6/35")
                     if no_bootstrap:
                         print(f"Source MySQL final: {source_rows}; {sum(units for _,units in source_rows)} units")
-            if reader.wait(45)!=0: raise RuntimeError("source capture failed")
+            if reader.wait(55 if coupons else 45)!=0: raise RuntimeError("source capture failed")
+            if coupons:
+                with closing(pymysql.connect(**cfg)) as mysql, mysql.cursor() as cur:
+                    cur.execute("SELECT member_id FROM lab.signup_member ORDER BY member_id")
+                    assert cur.fetchall()==((9007199254740992,),(9007199254740993,))
+                    cur.execute("SELECT campaign_id,member_id FROM lab.signup_coupon ORDER BY member_id")
+                    assert cur.fetchall()==((7,9007199254740992),(7,9007199254740993))
+                    print("Coupon MySQL final: exactly two matching durable grants, rolled-back member absent")
             if restore_meta and (sink_state(sink)!=(source_rows,35) or file_cursor(meta)!=saved):
                 raise RuntimeError("restored target differs from source or original cursor was overwritten")
             out.seek(0)
             for line in out:
-                if line.startswith(("Source ", "SQLite ", "Routing ")):
+                if line.startswith(("Source ", "SQLite ", "Routing ", "Coupon ")):
                     print(line.rstrip())
         except BaseException:
             candidates=[work/"canal.log",work/"source-reader.log"]
             candidates.extend(sorted((work.parent/"logs").glob("**/example.log"))[:2])
             for f in candidates:
                 if f.exists():
-                    print(f.name,read_tail(f,secret),file=sys.stderr)
+                    print(f.name,read_tail(f,secret).replace(coupon_password or secret,"<redacted>"),file=sys.stderr)
             raise
 
 if __name__=="__main__":

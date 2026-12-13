@@ -1513,5 +1513,11 @@
     "index_cues": ["埋点重投误判冲突", "唯一键重复但旧快照查不到"],
     "scenarios": ["visit-pv-uv"],
     "evidence": ["labs/mysql-visit-pv-uv/README.md"]
+  },
+  {
+    "question": "Canal 一条 INSERT 多会员，只读 data[0] 漏券，第一张已发重投怎么补第二张？",
+    "index_cues": ["Canal data[0] 漏券", "第一张已发重投补第二张"],
+    "scenarios": ["signup-coupon-cdc"],
+    "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   }
 ]

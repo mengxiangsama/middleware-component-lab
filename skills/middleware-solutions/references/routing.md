@@ -37,6 +37,7 @@
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |
 | 发货 Excel 同号并发上传，重复点击或另一份已经换内容 | [并发上传按首次提交](../../../docs/scenarios/shipment-file-import.md#concurrent-upload-receipt) | 同内容返首份结果，换表 409；首份未提交回滚则不绑定，不是承运商下单。 |
+| Canal 一条 INSERT 带两名会员，发一张后重试怎样不多发 | [注册发券 CDC](../../../docs/scenarios/signup-coupon-cdc.md) | 遍历全部行，按活动及会员防重；不是已领券核销、到期退券、库存 CDC 或生产补发。 |
 | 未付款关单退券，旧关单重试时下一单已占券 | [关单与退回原占用](../../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return) | 不是限品门槛或已付款后的换券退款；同库 MySQL 实测仅退原订单的占用，不续期，支付结果未知先对账。 |
 | 支付宝回调验签成功，金额、应用、商户或订单不匹配 | [验签后的入账核对](../../../docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) | 签名只认证内容，只有可信渠道身份和本地订单匹配才能进入事务；不是退款查单。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |

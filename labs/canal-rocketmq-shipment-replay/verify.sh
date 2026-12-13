@@ -3,8 +3,8 @@ set -eu
 test "$#" -le 1
 mode=${1:-}
 case "$mode" in
-    ""|--source|--source-restart|--source-empty-meta|--source-retained-meta|--source-restore-meta|--source-guarded-meta|--source-unflushed|--source-routing|--source-routing-broad) ;;
-    *) echo 'usage: verify.sh [--source|--source-restart|--source-empty-meta|--source-retained-meta|--source-restore-meta|--source-guarded-meta|--source-unflushed|--source-routing|--source-routing-broad]' >&2; exit 2 ;;
+    ""|--source|--source-restart|--source-empty-meta|--source-retained-meta|--source-restore-meta|--source-guarded-meta|--source-unflushed|--source-routing|--source-routing-broad|--source-signup-coupons) ;;
+    *) echo 'usage: verify.sh [--source|--source-restart|--source-empty-meta|--source-retained-meta|--source-restore-meta|--source-guarded-meta|--source-unflushed|--source-routing|--source-routing-broad|--source-signup-coupons]' >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
@@ -61,6 +61,15 @@ if [ -n "$mode" ]; then
     printf '%s  %s\n' 9322af29323eaca78e0085e245d8ef9697908feda01d9352532f9ca0c8b44cc7 "$archive" | sha256sum -c -
     mkdir "$tmp/canal"
     tar -xzf "$archive" -C "$tmp/canal"
+    if [ "$mode" = --source-signup-coupons ]; then
+        name=mysql-connector-j-8.4.0.jar
+        jar=$tmp/jdbc/$name
+        mkdir "$tmp/jdbc"
+        curl -fLsS --connect-timeout 8 --max-time 30 \
+            "https://repo.maven.apache.org/maven2/com/mysql/mysql-connector-j/8.4.0/$name" -o "$jar"
+        printf '%s  %s\n' d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 "$jar" | sha256sum -c -
+        export LAB_COUPON_JAR="$jar"
+    fi
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/source_run.py" \
         "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$mq" "$deps" "$tmp/canal" "$tmp/work" "$mode"
 else

@@ -68,6 +68,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 [MySQL 发货 Outbox 的 binlog 续读](../../labs/mysql-binlog-shipment-outbox/README.md)使用独立复制客户端和 SQLite；实测仅推进源提交后的位点，并与下游写入一起提交；[同源轮转](../../labs/mysql-binlog-shipment-outbox/README.md#rotation)时也写完整文件名和偏移。它不是 Canal、Debezium 或实际消息渠道联调。
 
 ## Canal
+注册发券：如果 Flat JSON 一条消息带多行，Java 必须遍历全部行；按活动＋会员防重，整条重投补缺不多发。见[业务方案](../scenarios/signup-coupon-cdc.md)和[真实回环联调](../../labs/canal-rocketmq-shipment-replay/README.md#signup-coupon-retry)。
 
 - **常用用法**。启用 MySQL binlog 并核查所选版本要求的日志格式、权限和保留期。创建订阅实例并限定库表。直连客户端执行 `subscribe`、`getWithoutAck`，读取变更类型和行数据，目标落地后 `ack`，处理失败时 `rollback`。对测试表做一次新增、修改和删除，核对三类事件。 [Canal Client API](https://github.com/alibaba/canal/wiki/ClientAPI)
 - 适合自管 MySQL binlog 订阅以及已有 Canal 消费方的系统。需要历史数据时，准备与起始位点对齐的全量基线，可使用独立回填或所选适配器的导入能力。核查主从切换之后仍能解释当前文件位置或 GTID。 [Canal 工作原理](https://github.com/alibaba/canal/wiki/Introduction)
