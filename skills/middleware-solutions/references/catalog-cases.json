@@ -1507,5 +1507,11 @@
     "index_cues": ["变价旧续页要求重刷", "续页代号与行同快照"],
     "scenarios": ["box-list-price-view"],
     "evidence": ["labs/mysql-box-price-page/README.md"]
+  },
+  {
+    "question": "同一首页访问原样重投，为什么插入重复，旧快照查不到还误报冲突？",
+    "index_cues": ["埋点重投误判冲突", "唯一键重复但旧快照查不到"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/mysql-visit-pv-uv/README.md"]
   }
 ]

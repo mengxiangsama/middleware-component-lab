@@ -22,7 +22,14 @@ def record(conn, values):
     except pymysql.err.IntegrityError as error:
         if error.args[0] != 1062:
             raise
-        prior = sql(conn, "SELECT page,occurred_utc,member_id FROM page_visit WHERE event_id=%s", (event,))
+        # Duplicate-key checks use current rows. An older RR snapshot may
+        # not see the winning insert, so compare using a locking read.
+        prior = sql(conn, """
+            SELECT page,occurred_utc,member_id FROM page_visit
+            WHERE event_id=%s FOR SHARE
+        """, (event,))
+        if not prior:
+            raise RuntimeError("duplicate event row missing; retry or reconcile") from error
         return "REPLAY" if prior == ((page, stamp, member),) else "CONFLICT"
     return "STORED"
 
@@ -99,6 +106,25 @@ def exercise(cfg, _data):
         print("Beijing dates 7/8/9: PV 5/3/0, guest PV 2/1/0, logged UV 2/2/0")
         print("HOME full-period PV 8 = logged PV 5 + guest PV 3; logged UV 3, not daily sum 4")
         print("cutoffs, page filters, replay/conflict, zero-member rejection and zero-day output passed")
+        # The retry worker did a normal read before the first delivery committed.
+        # Its old consistent snapshot cannot see that row, but the unique check can.
+        with closing(pymysql.connect(**config)) as old:
+            committed = event("guest-late-commit", "2026-12-07 01:20:00", None)
+            identity = (committed[0],)
+            sql(old, "START TRANSACTION WITH CONSISTENT SNAPSHOT")
+            try:
+                assert sql(old, "SELECT member_id FROM page_visit WHERE event_id=%s", identity) == ()
+                assert record(ingest, committed) == "STORED"
+                assert sql(old, "SELECT member_id FROM page_visit WHERE event_id=%s", identity) == ()
+                retry = record(old, committed)
+                assert retry == "REPLAY", f"same event with stale snapshot yielded {retry}"
+                assert record(old, (*committed[:-1], 777)) == "CONFLICT"
+                assert sql(old, "SELECT member_id FROM page_visit WHERE event_id=%s", identity) == ()
+            finally:
+                old.rollback()
+            assert sql(read, "SELECT member_id FROM page_visit WHERE event_id=%s", identity) == ((None,),)
+            assert report(read, first, until, home)[-1] == ("PERIOD", None, 9, 5, 4, 3)
+            print("old RR snapshot: identical retry REPLAY, changed member CONFLICT; HOME 9/5/4/3")
         print("MySQL 8.0.46 synthetic page events, READ from isolated TCP/TLS; no BI service")
 
 

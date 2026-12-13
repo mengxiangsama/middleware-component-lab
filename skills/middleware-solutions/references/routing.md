@@ -17,6 +17,7 @@
 | 箱子改分类会不会把历史订单移到别的类别 | [箱子分类口径](../../../docs/scenarios/box-visit-sales-scope.md) | 分开当前目录和下单时类别；先匹配完整区间再筛，缺失/重叠单列。不是访问归因，也不改报表日期。 |
 | 并发箱子发布占满 Hikari，REQUIRES_NEW 取连接超时 | [核对池等待、事务边界和落库结果](../../../docs/scenarios/box-gift-transaction-boundary.md#pool-acquisition) | 先分辨建事务等待和 SQL 行锁；固定两线程的小池实测不是生产容量建议。 |
 | 箱子发布失败奖品还在、接口 REQUIRES_NEW 查询读旧配置 | [奖品事务边界](../../../docs/scenarios/box-gift-transaction-boundary.md) | 代理调用可开启新连接，自调用不拦截；需要原子发布用同库 REQUIRED，不是埋点归因或受检异常规则。 |
+| 首页埋点已经写入，原样重投时唯一键重复但旧快照查不到 | [按原事件当前读](../../../docs/scenarios/visit-pv-uv.md#retry-current-read) | 不是按人或按显示名称去重；旧快照不可用于判重比对，不换 ID 或改写原访问。 |
 | 同名功能要排在一起、多个入口都叫背包或使用相同功能号 | [同名功能排序或合并](../../../docs/scenarios/visit-pv-uv.md#function-scope) | 默认只按名称排序。不按名称、功能号合并；确认等价、动作范围与会员 ID 后才从明细重算 UV。箱子详情点错行则查箱子标识。 |
 | 同名箱子详情点第二行却查到第一行、长编号点击找错记录 | [箱子编号精度](../../../docs/scenarios/box-visit-sales-scope.md) | 先看原始 JSON 与回传筛选；字符串标识从发送端保护，不把功能名当唯一键，不先改访问归因。 |
 | ClickHouse FINAL 报错，或仍看到旧库存和删除前商品 | [跨分片商品当前版本](../../../docs/scenarios/clickhouse-product-current-version.md) | 先核本地引擎、ORDER BY、实际分片路由；与箱子历史分类和 Redis 读侧缓存分开。 |

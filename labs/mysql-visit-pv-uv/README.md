@@ -31,3 +31,15 @@ sh labs/mysql-visit-pv-uv/verify.sh
 A 两天都有访问，整段只算一个人。实际跑并核对开始日 00:00 包含、结束后次日 00:00 排除、首页与背包隔离、匿名重投不加次、同 ID 又补会员时拒绝、非法会员 0 拒绝。改筛选为仅 7 日后，顶部也一起变为 5 次 / 登录 2 人。
 
 2026-12-09：托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。仅测试合成事件、SQL 日期和精确人数；未接 Quick BI、ClickHouse、生产埋点、采集完整度检查或性能压测。官方：[MySQL COUNT DISTINCT](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html) · [日期序列 CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html) · [8.0.46 聚合语句测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/func_group.test)。
+
+<a id="retry-current-read"></a>
+
+## 旧快照下按原事件做当前读
+
+2026-12-13，托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2，真实 MySQL 8.0.46 InnoDB 回环 TLS。同一运行命令 `sh labs/mysql-visit-pv-uv/verify.sh`，附加双连接验证：
+
+1. 重试连接以 RR 打开快照，普通查找没行；原写入连接提交一条游客首页访问。重试连接普通查找仍没行，再插入原事件收到重复键。
+2. 旧实现用同一普通读比对，本次实测误报 `CONFLICT`；改为 `FOR SHARE` 按主键读取当前行后，同内容回 `REPLAY`，换成会员 777 则回 `CONFLICT`。再做普通读仍是原快照，证明没有偷偷重开这次读取。
+3. 独立报表连接核对：真实新增 1 条游客访问；区间 PV 从 8 到 9、登录 PV 维持 5、游客 PV 从 3 到 4、登录 UV 维持 3。原事件仍无会员，重投没有新增访问。
+
+必须保留原事件至少覆盖可重试窗口，且事件键不可在窗口内复用。当前读可能等待；项目仍要单独处理死锁、锁等待、事务生命周期、消息重投策略与日志告警。这里锁读只用于已重复的主键，不能代替报表快照，也未测 ClickHouse/Broker/BI。[MySQL 当前锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)
