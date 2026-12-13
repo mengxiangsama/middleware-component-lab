@@ -2,10 +2,11 @@
 set -eu
 case "$#:${1:-}" in
   0:) runner=verify.py ;;
+  1:--rdb-recovery) runner=verify_rdb_recovery.py ;;
   1:--warehouse-vector) runner=verify_warehouse.py ;;
   1:--warehouse-refill) runner=verify_warehouse_refill.py ;;
   1:--jetstream|1:--jetstream-puback) runner=verify_jetstream.py ;;
-  *) echo "usage: $0 [--warehouse-vector|--warehouse-refill|--jetstream|--jetstream-puback]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--rdb-recovery|--warehouse-vector|--warehouse-refill|--jetstream|--jetstream-puback]" >&2; exit 2 ;;
 esac
 mode=${1:-}
 test "$(id -u)" -ne 0

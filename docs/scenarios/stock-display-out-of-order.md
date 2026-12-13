@@ -42,3 +42,9 @@ sh labs/mysql-redis-stock-view/verify.sh
 Outbox 保留原记录与事件 ID；下一 Worker 同 ID、同内容复投，收到有效发布确认才标记已发。在 Broker 去重窗口里可能直接返回原序号，窗口过后同一事件仍会以新序号投递。Redis 必须继续按业务版本和内容区分重放、过期和冲突；固定 TTL 不续期。不是靠 Broker 序号防旧库存，也不是消费 ACK 超时。
 
 [MySQL＋JetStream＋Redis 实测与命令](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback) · [运行代码](../../labs/mysql-redis-stock-view/verify_jetstream.py)。回环实测独立连接收到了真实 PubAck 但不交给发布 Worker，窗口前后复投均不改变已下架结果；未模拟 TCP 断链或集群失败。
+
+<a id="rdb-old-stock-recovery"></a>
+
+## Redis 恢复了旧 RDB，没到期的商品又显示能买
+
+Redis 的业务版本也会随 RDB 回退；此前成功处理过下架，不代表恢复后能靠同一键继续挡旧消息。受控恢复先阻断旧缓存读取，把新缓存代号保存在 Redis 之外，切到新前缀后只读主库回填。[MySQL＋Redis RDB 恢复实测](../../labs/mysql-redis-stock-view/README.md#rdb-old-stock-recovery)验证旧快照会再显示 3 件，更新代号后新读恢复下架；不是多实例在线切换、Sentinel/Cluster 切换或下单超卖验证。

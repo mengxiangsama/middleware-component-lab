@@ -1446,5 +1446,18 @@
     "evidence": [
       "labs/spring-mysql-box-gift-transaction/README.md"
     ]
+  },
+  {
+    "question": "Redis 恢复旧 RDB，恢复后下架又显示可售，怎样安全地切缓存代号并回源？",
+    "index_cues": [
+      "Redis 恢复旧 RDB",
+      "恢复后下架又显示可售"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/README.md"
+    ]
   }
 ]

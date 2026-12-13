@@ -130,3 +130,25 @@ sh labs/mysql-redis-stock-view/verify.sh --jetstream-puback
 | 完成后核对 | 合成的下架、上架、再下架三条 SQL 事件均只留一条已发记录，真实消费者没有待确认；不拿 Broker 内消息条数当业务状态计数。 |
 
 2026-12-13 北京时间在托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46 / PyMySQL 1.1.2、NATS Server 2.15.3 / nats-py 2.13.0、Redis 7.4.12 / redis-py 5.2.1 上真实联调。此处丢的是响应交付，不是 TCP 网络故障、集群切换、Broker 副本确认或多 Worker 并发。窗口只用于可控验证，不是生产推荐值。官方参考：[JetStream 发布确认和去重](https://docs.nats.io/learn/jetstream/publishing) · [消息头](https://docs.nats.io/reference/jetstream/api/headers/)。
+
+<a id="rdb-old-stock-recovery"></a>
+
+## Redis 恢复旧 RDB 后，已经下架的商品又显示可售
+
+**解决什么问题？** MySQL 已提交下架，Redis 原来也显示下架。Redis 重启却加载了下架前的 RDB：键还没到期，值和版本一起退回，原来挡旧消息的版本检查不能识别自己回到了旧状态。
+
+**怎么用？** 展示缓存能重建时，优先用空缓存启动并读主库；单纯关闭自动保存不保证既有 RDB 不会被加载。如果旧快照仍会加载，在**受控恢复**里暂停/排空旧读请求（或暂时绕过缓存走主库），在 Redis 外永久保存新的命名空间代号，再让读端和消费者切过去。新代冷键只能从权威主库回填；事件仍按业务版本比较，也不从缺失的键开始创建展示。不能为了让缓存快恢复而绕回旧代。从 Redis 读到的“代号”也可能随 RDB 回退，不拿它当你应该读哪一代的权威记录。
+
+1. **停用旧代读路径**：在恢复前阻断或切走商品页缓存读取，处理在途请求；不能在 Redis 一能 `PING` 就放流量，也不能只靠一次“查代号”解决切换与返回之间的竞争。主库降级需限流；不可确认时显示暂不可用，不报旧可售。下单是否允许一直由主库事务决定。
+2. **接入恢复控制**：用 MySQL 的单行 `stock_cache_epoch` 保存代号，恢复动作以事务推进它，且永不往回指。切换时让有效进程获得同一个新代号，并确认旧读者不再服务。示例的 `page` 每次读主库验证本进程代号，这是断言恢复流程，不是吞吐优化方案。旧异步任务一旦绑定物理键，不能在提交时换成新前缀；旧键自然到期，恢复不做全局删除。
+3. **核对**：新代首读以前，旧事件在新代返回 `COLD`；首读从 MySQL 看到下架后，旧事件返回 `STALE`。可以看到旧代仍有值，但已退役，不同于任务必须等旧数据完全消失才能恢复。实际 Redis 的绝对过期时刻保留，命中/旧事件没有续期。
+
+运行方式同前（隔离 Linux x86_64，Python 3、curl、make/C 编译工具等，不需 Docker）：
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --rdb-recovery
+```
+
+[可运行验证](verify_rdb_recovery.py)实际保存一份尚显示 **可售 3 件** 的 RDB，随后 MySQL 和 Redis 都推进到下架。仅例程自己的 Redis 执行不保存的新旧切换（`SHUTDOWN NOSAVE`，勿在共享实例执行），再从同一目录启动；新进程的旧键仍为 **可售 3 件**，原绝对过期时刻不变。推进 MySQL 代号后，旧读者被拒，新代首次回源显示下架。旧代在途库存消息虽可将退役键改为 5 件，新代不受影响；之后真实提交重新上架 2 件，新代显示 2。
+
+**验证范围（2026-12-13）**：Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1、真实 MySQL 8.0.46 和 Redis 7.4.12。只测单 Redis、受控重启、旧 RDB、代号拒绝与回源；没有自动识别快照回退、在线多节点放量屏障、跨库切主、AOF、Sentinel/Cluster、真实 Broker 或生产读写。业务快照和版本以 MySQL 未回退为前提。参阅 [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[`SHUTDOWN NOSAVE`](https://redis.io/docs/latest/commands/shutdown/) 和 [绝对过期时间](https://redis.io/docs/latest/commands/pexpiretime/)。

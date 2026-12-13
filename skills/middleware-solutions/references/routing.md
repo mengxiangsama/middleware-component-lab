@@ -37,6 +37,7 @@
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |
 | Broker 停机时下架，恢复后补投并收到旧库存 | [下架补投与 Redis 版本守卫](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) | 区分 MySQL 未发、Broker 未确认与 Redis 陈旧；不是下单扣减，也不把单 Broker 当成集群故障验证。 |
 | 下架事件已写 JetStream 但 PubAck 没到、超过去重窗口再发 | [库存下架发布确认与业务判重](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) | 区分发布确认和消费确认；用原业务 ID 复投，Redis 按业务版本拒绝迟到库存，不用 Stream 序号。 |
+| Redis 恢复旧 RDB，先前已处理下架的商品又显示可售 | [受控恢复隔离旧缓存代](../../../docs/scenarios/stock-display-out-of-order.md#rdb-old-stock-recovery) | Redis 实际回退，不是单纯漏掉新消息或排序问题；先停止旧代读取，主库确认再上线。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
