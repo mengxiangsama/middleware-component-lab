@@ -69,3 +69,32 @@ sh labs/clickhouse-visit-pv-uv/verify-server.sh --function-scope
 总点击在排序、合并和冲突分流中均为 9。另核对了重复映射不增行、相同原始事件重投不多算、不同入口同事件号及北京时间边界。脚本同时重跑同版原首页例程。未联调 Quick BI、真实动作字典或账号、映射版本切换、采集完整度及生产负载。
 
 官方依据：[ClickHouse JOIN](https://clickhouse.com/docs/sql-reference/statements/select/join)、[uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)、[22.8.5.29 官方发行](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)。
+
+<a id="revision-rollup"></a>
+
+## 已确认埋点有误：修正后旧日或旧页面的 PV/UV 不应残留
+
+**解决什么问题？** 采集端确认一次访问原时间跨错了北京时间零点、一次其实在订单页、一次是无效记录。只是往增量物化视图的来源表追加新版，旧日期或旧页面的 PV、登录用户集合不会自动移除旧贡献。
+
+**怎么使用？** 用不可变事件键和受控的单事件递增版本，保留 append-only 的修正历史。查询先按事件选当前事实，再按更正后的有效性、页面与北京时间范围筛选。登录人数从这次范围的当前事实精确去重，游客只计次数；同一会员在同一天的两次真实访问仍是两次。这里只接受经过确认的采集修正，不因用户后来登录而回写原游客记录。
+
+1. **采集入口：** 真实系统的键可用「来源/租户＋事件 ID」，必须稳定且不能包含可更正的日期、页面或身份。用 UTC 保存发生时间。为同一事件的新版分配严格递增且权威的版本号，相同版本只允许完全相同的规范化载荷。冲突要在入口拒绝或隔离并核对，不能交给 `argMax` 对并列版本随意决定；ClickHouse 表排序键不等于唯一约束。撤销写无效版本，不直接删除旧事实。
+2. **报表查询：** [示例 SQL](revision-report.sql) 使用 `argMax(tuple(发生时间, 页面, 登录身份, 有效性), revision)` 取同一版本的完整事实；保留内层空身份，不分列混拼。可在内部先限定不可变的来源/租户，不提前按可能改变的日期、页面或有效性缩小候选。外层才按 `Asia/Shanghai` 半开日期范围和页面筛选，然后算 `count()`、游客 PV、`uniqExact(member_id)`，区间 UV 不加每日值。
+3. **纠错与产出：** 有效时间或页面移动时，旧桶和新桶都要重新核对；撤销也要检查旧桶补零（缺数据与真正为零仍要区分）。只追加且不会修正的流可继续使用增量物化视图，需单独处理事件重发。大数据若不能查事件历史，考虑根据旧、新桶从权威事实重建版本化聚合并原子发布；区间 UV 合并正确的状态而非人数。本例没有实现分区重建、版本发布、生产回填或并发采集，避免直接在现网执行切表命令。
+4. **排查：** 普通 incremental MV 只处理这次新插入的数据块，不能从历史 UV 集合撤掉一个会员，也不因对目标表执行合并而反算旧贡献。负数只能针对设计成可加减的指标，不是把人数状态做减法的通用办法。
+
+```sh
+sh labs/clickhouse-visit-pv-uv/verify-server.sh --revision
+```
+
+**2026-12-14 实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、ClickHouse Server 22.8.5.29 本机 HTTP）：[夹具及查询断言](verify_revision.py)。真实 MergeTree 明细和 AggregatingMergeTree 增量物化视图并行验证，使用同一批合成访问。
+
+| 首页结果 | 12 月 8 日 PV / 登录 UV | 12 月 9 日 PV / 登录 UV | 选两日真实 PV / 登录 UV |
+| --- | ---: | ---: | ---: |
+| 修正前 | 3 / 2 | 2 / 2 | 5 / 3 |
+| 更正跨零点、换页面、撤销后，按当前事件重算 | 1 / 0 | 2 / 1 | 3 / 1 |
+| 增量状态接到新版与另两条重投，目标表合并后仍错 | 4 / 2 | 4 / 2 | 不是权威结果 |
+
+单独查旧日时，若先按原日期过滤，会复活一条跨日的旧版，得到 2 次而不是 1 次。若先过滤无效和页面，也能复活被撤销或移动的旧版。新版本重发和更晚收到的旧版本都不改变重算结果。未验证同版本冲突入库流程、采集完整性、性能、Quick BI、真实事件迁移或多分片。
+
+[ClickHouse 增量物化视图](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view) · [argMax 及并列边界](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [22.8.5.29 源码](https://github.com/ClickHouse/ClickHouse/tree/v22.8.5.29-lts)。

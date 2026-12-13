@@ -8,7 +8,8 @@ trap 'exit 143' TERM
 case "${1:-}" in
     "") checker=verify_server.py ;;
     --function-scope) checker=verify_function_scope.py ;;
-    *) echo "Usage: $0 [--function-scope]" >&2; exit 2 ;;
+    --revision) checker=verify_revision.py ;;
+    *) echo "Usage: $0 [--function-scope | --revision]" >&2; exit 2 ;;
 esac
 . "$here/server-env.sh"
 python3 -B "$here/$checker" "$ch22" "$tmp/instance"

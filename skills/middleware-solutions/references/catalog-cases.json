@@ -138,6 +138,12 @@
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   },
   {
+    "question": "ClickHouse 埋点修正改日期或撤销，为什么物化视图旧 UV 和 PV 没变，该先按日期筛吗？",
+    "index_cues": ["埋点修正改日期", "物化视图旧 UV"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/README.md", "labs/clickhouse-visit-pv-uv/revision-report.sql", "labs/clickhouse-visit-pv-uv/verify_revision.py"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],

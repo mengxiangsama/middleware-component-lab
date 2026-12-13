@@ -43,3 +43,11 @@ sh labs/mysql-visit-pv-uv/verify.sh
 在写入的短事务内，仅在期望的事件唯一键重复后，按原键做当前读（本例 `SELECT … FOR SHARE`），比对原页面、发生时间、访问时身份：一致回成功重投，内容不同才回冲突。若当前读也没有找到原行，按保留策略与并发删除核对，不能假定是内容冲突。不转写原记录，不把游客后来登录的会员 ID 回填到原访问。另一种接法是缩短重投写入事务，或明确开一个新事务重新查询；使用哪个取决于服务接入和并发纠错要求。
 
 [MySQL 8.0 例程](../../labs/mysql-visit-pv-uv/README.md#retry-current-read)复现普通快照误判；修正后同 ID 同内容返回重投、换身份返回冲突，而看板只新增 1 次真实游客访问，登录人数不变。这个当前读只用在写入判重，不用于看板查询；未验证 ClickHouse、消息投递、服务框架和生产保留策略。
+
+<a id="revision-rollup"></a>
+
+## 埋点已确认要改日期、页面或撤销，旧报表怎么纠正？
+
+普通增量物化视图只收到新版插入，不会自动从旧桶扣 PV 或移除旧 UV 成员。ClickHouse 明细保留稳定事件 ID 与版本，取整条最新事实后才筛北京时间、页面和有效标记。低到中量先从权威明细重算；需降成本再考虑按受影响日期与页面重建版本化聚合，后者还未实测。更正不是游客后来登录，也不是原样消息重投。
+
+[ClickHouse 22.8.5.29 真实 Server 对照](../../labs/clickhouse-visit-pv-uv/README.md#revision-rollup) · [查询](../../labs/clickhouse-visit-pv-uv/revision-report.sql) · [例程](../../labs/clickhouse-visit-pv-uv/verify_revision.py)：两日首页 5 PV/3 登录访客更正为 3/1；先过滤旧日期或只合并目标表都不正确。
