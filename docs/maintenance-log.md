@@ -4524,3 +4524,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、MySQL 8.0.46 InnoDB、Canal 1.1.8、RocketMQ 5.3.4、Connector/J 8.4.0。冷跑和预取均执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-signup-coupons`；一条真实 Flat JSON 的 `data` 确认两个不同的大整数文本行，首张持久化后返回 RECONSUME_LATER，实际 Broker reconsumeTimes=1 重投原内容，补 1 张；新消息重送相同内容再增 0。独立 SQL 核对券表正好两张、原注册回滚不发券；原路由模式回归 PASS。非 Spring/Hutool 适配器、云 ONS、生产券/历史数据、坏消息治理、消费确认丢失或容灾联调。
 
 **Skill 与清理**　38 场景、137 问法，区分注册发券、优惠门槛和关单退券；格式、Shell、Git 与原生发现正反对照通过，未调用模型或用户端。所有本轮 MySQL/Canal/Broker/客户端已停，移除测试信任库、下载和解包（预取约 553 MiB、167 个 JAR，另有各次独立运行解包），不清共享缓存，不动镜像；Docker 不可用、基线零 JAR。远端核对后移除一次性检出和锁。
+
+## 2026-12-13 23:00（北京时间）· 注册消息第二行越界，不发半批券
+
+**选题**　22 点已验合法多行、首张已提交时的暂时故障和重投；不同的是永久坏行必须在任何发券前拒绝，且可跟踪。补[坏消息分支](scenarios/signup-coupon-cdc.md#signup-coupon-invalid-row)和[真实死信核验](../labs/canal-rocketmq-shipment-replay/README.md#signup-coupon-invalid-row)，整条预校验、限次后的死信；业务隔离记录、告警和审阅后补发是待验证接法。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb1f7edf9f6c686291d7d1d7762917003a6c2e05) · [RocketMQ 消费重试](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/)。
+
+**实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Canal 1.1.8、RocketMQ 5.3.4、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环。两次使用校验过的预取发行包执行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-signup-coupons`。真实 Canal 注册成功链路仍首发 1、重投补 1、新消息重送增 0。另直接向 Broker 发送合成坏包，第一行是未发过的合法会员，第二行超过有符号 Long；实际初投与重试计数 0/1 均拒绝，独立观察者读真实死信并比对字节一致，发券库仍两张。仅在独立 Broker 为观察开启可读死信；坏包不是 Canal/MySQL BIGINT 输出，不包括 Spring/ONS、坏包修复后人工重放、线上权限、持久期或告警。
+
+**Skill 与清理**　38 场景、138 问法，区分合法消息暂错补发与坏包零写入；格式、Git、原生项目发现正反通过，无模型或用户端调用。所有本轮 DB、Canal、Broker 和客户端已停，清理信任库、运行目录、JAR 和解包（预取约 551 MiB、166 个 JAR，另有每次独立运行的解包），Docker 不可用、基线零 JAR；未动共享缓存或镜像。远端核对后移除一次性检出并释放锁。
