@@ -124,3 +124,34 @@ sh labs/mysql-shipment-header-page/verify.sh --export-mapper
 **2026-12-12**：托管 Debian 13 x86_64、OpenJDK 21.0.13.1、MyBatis 3.5.19、Connector/J 8.4.0、MySQL 8.0.46，Python 夹具用 PyMySQL 1.1.2。故意留在 SQL 注释的参数让 MyBatis 产出 2 条映射，但驱动识别 1 条；客户端预处理报 `Parameter index out of range`，服务端预处理报 `Parameter index out of bounds`。正确 Mapper 在两种模式得到同样结果：已知合规 [101]；放行未知时 [101,103,106]；权限仅有 [101,103,108] 时只返回 [101,103]，其中 108 属于其他租户。仅授权禁用渠道那条、空权限列表或缺失列表时均成功返回 []。基础 SQL 的六条、已知非主播四条、允许已知渠道一条仍成立；带 NULL 的旧 `NOT IN` 成功执行但返回 0，和绑定异常不同。
 
 没有接生产 Mapper、MyBatis-Plus 插件链、Controller、Excel 生成、连接池或大量授权 ID；本例只演练普通导出授权范围，不扩张未知渠道权限。官方：[MyBatis 动态 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html)、[Mapper 参数绑定](https://mybatis.org/mybatis-3/sqlmap-xml.html#parameters)、[Connector/J 预处理参数](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-prepared-statements.html)。
+
+<a id="export-grant-epoch"></a>
+
+## 异步导出已排队或已生成，撤销店铺权限后不再交付
+
+**解决什么问题？** 仓库同事有某店铺权限时申请导出发货单。主管撤权时文件可能还在生成，也可能已经生成。业务要求撤权提交后，发起的新下载不得取得该店文件；重新授权也不复活旧报表。
+
+**怎么使用？** 数据和授权规则都在一个 MySQL 主库、初始下载是小文件时，用店铺授权代号和私有产物。代号按「租户、账号、店铺」保存，**任何影响该范围的授权变更都要在同一事务中更新代号**，包括撤销后重授；保留授权行，不能删除再用旧代号重建。请求发起者由认证系统识别，不从链接或浏览器传参认定。
+
+1. **登记**：锁住授权主键行，确认有效后写任务，保存租户、申请人、店铺和当前代号。队列只需要内部任务身份；没有使用此示例测试真实队列。
+2. **生成与发布**：生成用同一次主库查询检查任务、授权和源数据范围，不把同店铺编号当成跨租户标识。CSV 只在内存暂存；发布才再次锁授权行并核对代号和有效状态。撤权先提交则丢弃暂存，不写产物；重复完成不覆盖已发布产物。不要持着授权锁做长查询、压缩或网络上传。
+3. **下载**：交付服务使用独立的新主库语句，同时联接当前授权和任务所属人、租户、店铺及代号，只在全部匹配时读出私有产物。示例不存在、还未发布、无权限都回 404 且无附件；空但有权限的文件仍是 200，有表头。使用 `Cache-Control: private, no-store` 并避免公开或脱离授权检查的文件 URL。数据库异常在实际服务应当按故障处理、拒绝交付，不回退到缓存授权。
+
+```sql
+SELECT j.payload
+FROM export_job j JOIN shop_grant g
+  ON g.tenant_id = j.tenant_id AND g.actor_id = j.actor_id
+ AND g.shop_id = j.shop_id AND g.edition = j.edition AND g.active = 1
+WHERE j.tenant_id = ? AND j.actor_id = ? AND j.job_id = ?
+  AND j.payload IS NOT NULL;
+```
+
+**替代与取舍：** 短同步导出可按当前权限直接生成，适合可在单请求内完成、无持久化下载链接的报表；长异步与大文件一般用私有对象存储，需另设计经授权的下载代理、临时对象与发布状态、清理和重试。仅缩短签名 URL 的有效期不等于撤权立即生效。此方案控制撤权提交**后开始鉴权**的请求，不回收已下载的内容，也不强停已经通过检查的传输；旧副本或旧长事务不能代替当前授权。样例授权维度仅为店铺，不验证角色继承、多个店铺打包、消费重试、业务渠道过滤、对象存储/CDN、实际 Excel 或线上身份系统。`http.server` 只用于回环测试，不作生产服务器。
+
+```sh
+sh labs/mysql-shipment-header-page/verify.sh --export-grant
+```
+
+**2026-12-14 实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TCP/TLS，CPython HTTP 回环）：[隔离建表](export-grant.sql) · [运行断言](verify_export_grant.py)。T1 店铺 4 文件 101、105；同编号的 T2 店铺只有 204，T1 同租户另一个账号无内容；T1 有权空店只下载表头。第三连接观察到发布等待授权主键，撤权提交前已存在的文件仍可获取，提交后新请求是 404、无附件字节；正在生成的另一个任务没有 BLOB，已经生成的旧 BLOB 保留且不可由该入口下载。重授后旧两项仍不可用，新代任务可正常生成下载。仅使用合成编号，不含真实运单或个人信息。
+
+[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [8.0.46 实现](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/storage/innobase) · [Python 3.12 HTTP 测试服务器](https://docs.python.org/3.12/library/http.server.html)。

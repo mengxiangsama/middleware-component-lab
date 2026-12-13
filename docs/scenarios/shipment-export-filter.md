@@ -19,3 +19,11 @@
 先在隔离夹具核对 SQL 模板和 BoundSql：SQL 注释里不能放绑定模板；授权 ID 列表为空不要直接跳过权限谓词。持续保留正常返回零行、鉴权拒绝与系统故障的区别。[真实 XML 运行命令、两种预处理对照和结果](../../labs/mysql-shipment-header-page/README.md#mybatis-export-binding)。
 
 [真实 MySQL 运行与结果](../../labs/mysql-shipment-header-page/README.md#发货导出为空时核对排除条件) · [按原因分类的参数化 SQL](../../labs/mysql-shipment-header-page/export-scope.sql)。隔离样本，不是生产 Mapper 的故障结论。
+
+<a id="export-grant-epoch"></a>
+
+### 异步发货导出排队时被撤权，先查当前授权再发布和交付
+
+如果业务要求撤权提交后不能用旧链接下载，推荐把授权代号记到导出任务：生成只取经过认证的租户和店铺，发布持授权行锁核对当前代号，下载再核对发起人、租户、店铺和代号，不公开产物。重新授权只让新任务可交付；空但有权限的文件和无权查看要区分。小文件可先用同库私有产物；大文件候选是私有对象存储＋受控下载，未实测。不是改排除名单、MyBatis 绑定或导入回执；也不能收回已经发出去的字节。
+
+[MySQL＋回环 HTTP 实测、最小命令和边界](../../labs/mysql-shipment-header-page/README.md#export-grant-epoch) · [建表](../../labs/mysql-shipment-header-page/export-grant.sql) · [完整断言](../../labs/mysql-shipment-header-page/verify_export_grant.py)。

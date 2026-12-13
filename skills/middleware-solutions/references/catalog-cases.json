@@ -795,6 +795,12 @@
     "evidence": ["labs/mysql-shipment-header-page/README.md"]
   },
   {
+    "question": "发货异步导出排队时店铺权限被撤，旧下载链接和重新授权后怎么处理？",
+    "index_cues": ["异步导出撤权", "旧下载链接", "重新授权不复活"],
+    "scenarios": ["shipment-export-filter"],
+    "evidence": ["labs/mysql-shipment-header-page/README.md", "labs/mysql-shipment-header-page/export-grant.sql", "labs/mysql-shipment-header-page/verify_export_grant.py"]
+  },
+  {
     "question": "注册后整整30天没有来，后来第一次访问就付费，跟老会员回来并付费怎么分别统计？",
     "index_cues": [
       "注册后首次访问并付费",
