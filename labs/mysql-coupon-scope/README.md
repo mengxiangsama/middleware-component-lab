@@ -172,3 +172,37 @@ sh labs/mysql-coupon-scope/verify.sh --coupon-lists
 **2026-12-10 实测：** 托管 Debian 13 x86_64、CPython 3.12、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB/TLS。用真实 SQL 执行两个旧条件的等价反例，前两组购物车都返回「两个标签」；统一分类后，两组分别只归入一侧。另测仅 B、零金额、未勾选、两条同价行、显式全场、空限品范围、别人的券及已用券。发布规则 2，把范围从 A 切到 B；同一个旧快照仍读规则 1 的可用标签，新快照读取规则 2，A 100+B 1 那张券变成不可用、差 99 元。独立读库确认无新订单、无新增核销。
 
 [运行代码与断言](coupon_lists_lab.py) · [MySQL EXISTS](https://dev.mysql.com/doc/refman/8.0/en/exists-and-not-exists-subqueries.html) · [一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。这是合成夹具和接口返回逻辑，未运行实际前端、Java Mapper 或商品名服务，也未验证生产权益、过期和跨服务缓存。
+
+<a id="coupon-expiry-lock"></a>
+
+## 结算排队跨过券截止点：拿到锁后再判有效期
+
+**场景：** 买家预览时满 ¥100 可减 ¥15，提交时另一事务正持有同一张用户券的行锁。若业务承诺「实际做出占券决定时仍有效」而非「用户点击时有效」，排队期间到期的新单应失败，不能以旧的 ¥85 建单；已成功建单的同请求重试仍返回原 ¥85。
+
+**接入：** 将券截止时间归一成 UTC，示例字段是 `expires_utc DATETIME(6) NOT NULL`。继续沿用购物车 → 券规则 → 用户券的锁顺序：在锁住购物车后先按买家和结算标识查已提交订单，并校验原请求指纹；只有新单才走有效期检查。用不带时间条件的主键锁定读先拿住用户券，复核适用范围和金额，再单独执行带时间条件的占券更新，同一事务插订单；失败一起回滚。关键 SQL：
+
+```sql
+-- 所有可能挡住本次占券决定的业务锁先按固定顺序取得。
+SELECT used_cart_id FROM buyer_coupon
+WHERE buyer_id = ? AND coupon_id = ? FOR UPDATE;
+
+-- 重算报价后，在同一事务、同一主库连接上执行：
+UPDATE buyer_coupon
+SET used_cart_id = ?, used_utc = UTC_TIMESTAMP(6)
+WHERE buyer_id = ? AND coupon_id = ? AND used_cart_id IS NULL
+  AND UTC_TIMESTAMP(6) < expires_utc;
+```
+
+仅当 `UPDATE` 影响一行才建券后价订单。等于截止时间不算有效；零行时，不建单也不静默按原价下单，返回不可用并请买家刷新确认。示例的请求识别用买家＋购物车主键，再比券与购物车版本；实际服务要覆盖所有会改变请求含义的字段。已提交的原单返回持久化金额，不重新核销；同键异参不是重放。
+
+**为什么不只写一条带时间条件的 UPDATE？** [MySQL 时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html#function_now)中，包括 `UTC_TIMESTAMP()` 在内的当前时间函数对一条语句按语句开始时刻取值。该语句如果先算时间、再等待用户券锁，解除等待不代表重新取时。把时间放在可能等待的 `SELECT … FOR UPDATE` 中也不是这里采用的做法。见 [MySQL 8.0 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和 [8.0.46 时间函数回归源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/func_time.test)。
+
+**适用边界：** 只保证锁后做出占券决定时有效，不承诺事务提交、用户付款或消息投递时仍有效。将可能阻塞的新步骤放在决策后的做法需要重新定义边界；远程服务不要夹在持锁事务中。若产品明确以受信服务的受理时间为准，则应固化首次受理时间并限制等待/滥用，不直接采用此例；这一路径未实测。预览可提示截止但不能承诺核销成功。本例不替换叠加满减实验，不含库存、支付、超时退券、跨库、时钟漂移或生产性能测试。
+
+依赖沿用当前目录的 Linux x86_64 非 root、Python 3、curl 和 dpkg-deb；脚本下载校验后启动独立 MySQL，不需要 Docker 或已有数据库：
+
+```sh
+sh labs/mysql-coupon-scope/verify.sh --coupon-expiry
+```
+
+**2026-12-14 实测**（托管 Debian 13.7 x86_64，CPython 3.12.16 / PyMySQL 1.1.2，MySQL Community 8.0.46 / InnoDB / TCP/TLS）：[代码与业务断言](expiry_lab.py)。第三条连接两次都观察到 InnoDB 主键行锁等待，确认等待开始时数据库尚未到期，释放锁前确认已到期。单条占券 UPDATE 仍写出了 ¥85 订单；先锁券、再单独取时的路径是 **0 订单、券未占用**。未到期 ¥85 正常，核销后插单前故障回滚；截止点等于拒绝、早一微秒可占用（仅这组等值断言冻结隔离连接的 SQL 时钟）。真实经过截止后，已提交的原请求仍回 ¥85，换请求不能使用原券。可用普通下载入口或给定独立发行包重复验证；原 `--redeem` 依然覆盖改价与争锁。
