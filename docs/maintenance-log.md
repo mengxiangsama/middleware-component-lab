@@ -4580,3 +4580,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64 / CPython 3.12.16 / ClickHouse Server 22.8.5.29 回环 HTTP。真实 MergeTree 明细、增量物化视图与 AggregatingMergeTree：旧日/新日的 PV/登录 UV 从 3/2、2/2 到 1/0、2/1，选两日从 5/3 到 3/1；提前筛日期复活旧版本，提前筛页面或有效性也错。重发相同新版、晚到原版后固定正确结果；追加聚合即使合并仍两日各 4/2。预取与冷下载运行 `sh labs/clickhouse-visit-pv-uv/verify-server.sh --revision` 通过，原 22.8 报表回归通过。未实测线上采集、版本冲突接入、Quick BI、多分片、聚合发布与性能。
 
 **Skill 与清理**　38 场景、144 问法，人工区分同名排行、原样重投与权威纠错；格式、目录、Shell、Git、原生项目发现正反通过，无模型或用户端调用。精确清理约 238 MiB 预取归档、各次冷跑解包、服务实例和临时目录，基线零 JAR、Docker 不可用，无镜像或共享缓存清理；远端核对后删除一次性检出。
+
+## 2026-12-14 06:00（北京时间）· 拣货进程异常退出后只按终态释放旧配额
+
+**选题**　06:00 开始。既有配额保留例程覆盖正常关闭、关闭回滚和并发回收，未判断实际工作进程退出时是否已完成。本轮复用固定版本和引用，登记时写原尝试；同库结果和终态原子提交，恢复按证据释放，未提交保持、原号继续使用原配额。[场景页](scenarios/warehouse-quota-reload.md#dispatch-recovery) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3c2c2b76ce88e24875ca6d7b571ad534002e587) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 源码测试](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/suite/innodb) · [Python Process.kill](https://docs.python.org/3.12/library/multiprocessing.html#multiprocessing.Process.kill)。
+
+**实测**　OpenAI 托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB 回环 TCP/TLS。两个隔离工作子进程确实遭 SIGKILL：提交前的判为 ACTIVE，独立连接无结果、保留 v1=12/30；提交后的有匹配结果和终态，关闭该引用。未完成原尝试仍按 v1 补做一次，重复重试只回结果；关闭最后引用才删除 v1 明细，旧号不重开，v2=18/24 不变。未发现尝试不默认为完成。暖与冷 `sh labs/mysql-warehouse-quota-revision/verify.sh --dispatch-recovery` 均通过，旧版 --retention 也通过。未杀 MySQL，非数据库断电、真实派单、外部 WMS、跨库、保留期或生产并发。
+
+**Skill 与清理**　38 场景 / 145 问法，人工区分正常回收、库存预留、真实外部结果未知；目录/格式/Shell/Git 与原生发现有无均通过，无模型或用户端调用。所有本轮子进程、独立 MySQL、冷包、约 237 MiB 的预取与临时实例已清，零新增 JAR，Docker 不可用无镜像，不动共享缓存；远端核对后删除一次性检出。
