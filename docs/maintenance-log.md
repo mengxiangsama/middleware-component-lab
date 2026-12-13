@@ -4418,3 +4418,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 回环 TLS / PyMySQL 1.1.2。`sh labs/mysql-warehouse-quota-revision/verify.sh --retention` 冷依赖及私有复用依赖通过，原默认发布回归通过。新请求拿 18/24，跨连接的旧请求仍拿 12/30；关闭任一引用或取消关闭都不能删仍在用的旧版。最后一次关闭未提交时实际观察 MySQL 清理等待活动根行锁，提交后才删 v1。活动版本维持 18/24，已结束的尝试不能重新打开，缺引用不回退 80。未验证真实派单、异常退出核查、结束标记清理、过期释放策略、多库、只读副本或吞吐。
 
 **入口、检索和清理**　[场景](scenarios/warehouse-quota-reload.md#retention) · [例程](../labs/mysql-warehouse-quota-revision/README.md#retention)。Skill 格式、35 场景/123 标注检索、人工区分仓配额与仓库存、脚本语法与 Git 差异检查通过；未安装或运行实际用户客户端。MySQL 测试实例、冷依赖和独立约 237 MiB 复用资源已删除；JAR 基线无变化、Docker 不可用、无镜像或共享缓存清理。验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb4b88b0cb06e21c5ef6d4a4a17d2c3fc33f996f)。
+
+## 2026-12-13 10:00（北京时间）· 晚到报价影响哪些日末估值
+
+**选题**　同步 main `8386943`，核对根入口、ClickHouse 卡价组件、日末/涨跌/精度场景和近期提交。单日估值已经验过，未留有界周期的两个正式对照版本；补报表不能只看 8 日变动，也不能覆盖下一笔独立报价。复用单日 SQL 而不另建场景。参考 [ClickHouse argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)、[MergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree)及 [22.8.5.29 官方版本](https://github.com/ClickHouse/ClickHouse/tree/v22.8.5.29-lts)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、真实 ClickHouse 22.8.5.29 单节点回环 HTTP。`sh labs/clickhouse-card-closing-price/verify.sh --snapshot` 冷下载、独立 SHA-512 缓存均通过；默认单日回归通过。五卡六天两版分别落 30 行，原版完整保留，同版号在单写者例程中拒绝再写。卡 1 补录使 8–10 日从 12.3499 到 11.5000；11 日北京零点的 99 不动。卡 4 同价、报价身份变了也列入差异；更旧的卡 5 不影响，真实 0 和未知明确分开。接收截止前后 1 毫秒的区分有断言。不是大批量增量定位、并发发布、分布式表、真实报表/行情或 BI 联调。
+
+**入口与清理**　[场景](scenarios/card-price-as-of-day.md#late-quote-snapshot) · [版本表、差异与运行](../labs/clickhouse-card-closing-price/README.md#late-quote-snapshot)。Skill 格式、35 场景/124 标注、人工区分卡价日末、涨跌与扩列、Shell 语法与 Git 差异检查通过；未在用户客户端安装。ClickHouse 实例、冷依赖、单独约 238 MiB 缓存、临时解包与表数据已移除；未产生 JAR，无 Docker 镜像或共享缓存变更。已验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be1bede497a036f42b6226f9c28b9dc7cfe1d5e6)。
