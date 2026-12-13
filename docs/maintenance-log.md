@@ -4492,3 +4492,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64，OpenJDK 21.0.13.1。运行 `sh labs/jdk-box-list-pricing/verify-http.sh`，实际 JDK HttpServer/HttpClient 回环，两个客户端同 URL 共七次请求：游客 ¥10.50、会员 A ¥9、会员 B ¥0；A 带旧验证标记仍拿完整会员响应；撤销 A 后旧 Cookie 和旧标记得到新的游客响应，清 Cookie 同样，B 仍是免费。全部 200、JSON、`private, no-store`、无 ETag，价格、来源和顺序逐次断言。把服务端头换成 `public, max-age=60` 的临时副本实际失败。旧 Java DTO 回归通过；身份、券和目录为夹具，不含真实登录接口、缓存实现或旧缓存清除、数据库、支付及生产环境。
 
 **Skill 与清理**　37 场景、133 个检索样本；核对响应泄漏、列表错价和结算门槛的不同入口。格式、Shell、Git、原生 Codex 项目发现正反对照通过，未调用模型或用户客户端。基线零 JAR、Docker 不可用；回环实例已结束，独立 class 目录、负例副本和发现链接已清，无镜像或共享缓存改动。远端核对后清理一次性检出并释放锁。
+
+## 2026-12-13 19:00（北京时间）· 先按会员看到的价格排序，再分页
+
+**选题**　17/18 点已分别验证 Java DTO 和 HTTP 响应，仍缺强相关的数据库分页。补 [MySQL 方案](scenarios/box-list-price-view.md#mysql-price-page) 和 [回环例程](../labs/mysql-box-price-page/README.md)：若可信有效报价同库，先排完整候选再截断，以状态、有效价和 ID 续页；公开价排序仍是用户间共享列表的简化取法。真实账号及游标签发规则不进夹具。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45d2cc1d8ca0e0d34614beecbe60fc4f168175d4) · [MySQL LIMIT](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+**实测**　托管 Debian 13.7 x86_64，CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。预取和直接下载两次 `sh labs/mysql-box-price-page/verify.sh` 均通过。先按公开价截出 21/31，之后改价仍错；正确会员首屏 11（¥9）/21。另一个会员见真实免费、贵券不覆盖，隐藏免费箱不入列；同价用 ID 拆页、运营状态优先。固定短读事务得到 11/21、31/41、51。另一连接把已露出的 11 降级排序、把未露出的 41 提前：实时旧游标重复 11 且漏 41；重刷为 41/21。未验 HTTP 签名游标、账号鉴权、护栏、持久报价快照、大表、实际活动或把 SQL 接入先前 Java/HTTP 例程。
+
+**Skill 与清理**　37 场景、134 问法；格式、Shell、Git、Java DTO／回环回归、原生发现正反均通过，分别检索显示、HTTP 退出价格、分页和结算。未调用模型/用户客户端。基线零 JAR、Docker 不可用；失败预跑、修正后及冷跑实例均退出，删除两套独立下载/解包（预取约 237 MiB）、运行目录和临时类，不动缓存/镜像。核对远端后删除一次性检出并释锁。
