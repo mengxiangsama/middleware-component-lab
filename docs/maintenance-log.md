@@ -4572,3 +4572,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **组合实测**　04:00 起，托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、Redis 7.4.12 和 MySQL 8.0.46 InnoDB/TLS。新消息读取不接回旧提醒；12 条待确认中的前 10 条未达空闲阈值，重复从头一页均无正文但游标 `11-0`，库内 111 仍 READY、112 已提交。每次一页沿游标，111 首做、112 重放，各确认一次；再次从头扫，后来到期的 109 才补做，9 条正常处理的提醒不动、库内结果总计 3。空闲时间由真实命令设置，不代表进程强停、生产延迟、集群/真实发货或外部幂等。预取与冷下载 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh --claim-cursor` 均通过，原版裁剪补扫回归通过。
 
 **Skill 与清理**　38 场景、143 问法，按接管空批区分正文被裁剪、Redis 重建和承运商结果未知；格式、Git、Shell 与原生项目发现正反通过，无模型或用户客户端调用。所有本轮 Redis 和 MySQL 测试进程已停；精确清理预取约 284 MiB、冷运行下载/解包和临时实例文件。基线零 JAR、Docker 不可用无镜像，不动共享缓存；远端核对后删除一次性检出。
+
+## 2026-12-14 05:00（北京时间）· 已确认埋点修正后重算 PV 和登录 UV
+
+**选题**　05:00 开始，从 Redis 发货恢复切回看板。旧 ClickHouse 明细只去原样重投、不处理修正，从同一埋点跨日、移页或撤销容易错留旧聚合。按稳定事件键取同一最新事实，再筛北京时间、页面和有效状态；勿把后来登录当作修正。规模化按受影响桶重建与发布仅列候选。[方案](scenarios/visit-pv-uv.md#revision-rollup) · [实测与接入](../labs/clickhouse-visit-pv-uv/README.md#revision-rollup) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/104b5d65c1e53215e0bde38f6999ed7d54a96e6a)。依据：[ClickHouse 增量视图](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view) · [argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [22.8.5.29 的 tag](https://github.com/ClickHouse/ClickHouse/tree/v22.8.5.29-lts)。
+
+**实测**　托管 Debian 13.7 x86_64 / CPython 3.12.16 / ClickHouse Server 22.8.5.29 回环 HTTP。真实 MergeTree 明细、增量物化视图与 AggregatingMergeTree：旧日/新日的 PV/登录 UV 从 3/2、2/2 到 1/0、2/1，选两日从 5/3 到 3/1；提前筛日期复活旧版本，提前筛页面或有效性也错。重发相同新版、晚到原版后固定正确结果；追加聚合即使合并仍两日各 4/2。预取与冷下载运行 `sh labs/clickhouse-visit-pv-uv/verify-server.sh --revision` 通过，原 22.8 报表回归通过。未实测线上采集、版本冲突接入、Quick BI、多分片、聚合发布与性能。
+
+**Skill 与清理**　38 场景、144 问法，人工区分同名排行、原样重投与权威纠错；格式、目录、Shell、Git、原生项目发现正反通过，无模型或用户端调用。精确清理约 238 MiB 预取归档、各次冷跑解包、服务实例和临时目录，基线零 JAR、Docker 不可用，无镜像或共享缓存清理；远端核对后删除一次性检出。
