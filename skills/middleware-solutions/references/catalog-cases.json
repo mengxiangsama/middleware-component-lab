@@ -1459,5 +1459,35 @@
     "evidence": [
       "labs/mysql-redis-stock-view/README.md"
     ]
+  },
+  {
+    "question": "盲盒列表游客显示零元，公开促销是10.50，会员真的免费怎么办，列表价格排序不一致怎么改？",
+    "index_cues": [
+      "盲盒列表游客显示零元",
+      "列表价格排序不一致",
+      "真零券后价"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/jdk-box-list-pricing/README.md",
+      "labs/jdk-box-list-pricing/BoxListPricing.java"
+    ]
+  },
+  {
+    "question": "列表先展示登录会员价，但凑满减时只算指定商品，先后各看哪里？",
+    "index_cues": [
+      "公开促销价和券后价",
+      "指定商品券"
+    ],
+    "scenarios": [
+      "box-list-price-view",
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/jdk-box-list-pricing/README.md",
+      "labs/mysql-coupon-scope/README.md"
+    ]
   }
 ]

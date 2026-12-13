@@ -44,6 +44,7 @@
 | [Apache Pekko Typed](application-modularity.md#apache-pekko-typed) | Actor 信箱、类型化消息与进程内状态。**联调实测** · [按运单预约箱位并观察 Actor 停止](../../labs/pekko-shipment-reservation/README.md)。 |
 | [Wasmtime](application-modularity.md#wasmtime) | WebAssembly 宿主、模块复用与 fuel 执行限制。**本机实测** · [搭配 Python 运行发货报价规则](../../labs/wasmtime-shipment-rule/README.md)。 |
 | [CEL Java](application-modularity.md#cel-java) | 类型化业务表达式、检查、编译与执行。**本机实测** · [根据仓库和包裹条件判断是否可走当日达](../../labs/cel-java-shipment-routing/README.md)。 |
+| [JDK BigDecimal](application-modularity.md#jdk-bigdecimal) | 十进制列表价格、有效价与来源。**本机实测** · [区分游客无券与会员零价](../../labs/jdk-box-list-pricing/README.md)。 |
 | [ArchUnit](application-modularity.md#archunit) | 分析 Java 编译类并校验包依赖与分层。**本机实测** · [检查发货应用层绕过领域端口的调用](../../labs/archunit-shipment-layering/README.md)。 |
 | [jte](application-modularity.md#jte) | Java 类型化 HTML 模板、构建时生成与上下文转义。**本机实测** · [预编译发货邮件模板](../../labs/jte-shipment-email/README.md)。 |
 | [Eclipse Parsson](application-modularity.md#eclipse-parsson) | Jakarta JSON Processing 实现、JSON 对象和 Merge Patch。**本机实测** · [保留或删除运单备注并替换数组](../../labs/parsson-shipment-merge-patch/README.md)。 |
