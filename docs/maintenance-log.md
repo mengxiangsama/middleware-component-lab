@@ -4500,3 +4500,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64，CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。预取和直接下载两次 `sh labs/mysql-box-price-page/verify.sh` 均通过。先按公开价截出 21/31，之后改价仍错；正确会员首屏 11（¥9）/21。另一个会员见真实免费、贵券不覆盖，隐藏免费箱不入列；同价用 ID 拆页、运营状态优先。固定短读事务得到 11/21、31/41、51。另一连接把已露出的 11 降级排序、把未露出的 41 提前：实时旧游标重复 11 且漏 41；重刷为 41/21。未验 HTTP 签名游标、账号鉴权、护栏、持久报价快照、大表、实际活动或把 SQL 接入先前 Java/HTTP 例程。
 
 **Skill 与清理**　37 场景、134 问法；格式、Shell、Git、Java DTO／回环回归、原生发现正反均通过，分别检索显示、HTTP 退出价格、分页和结算。未调用模型/用户客户端。基线零 JAR、Docker 不可用；失败预跑、修正后及冷跑实例均退出，删除两套独立下载/解包（预取约 237 MiB）、运行目录和临时类，不动缓存/镜像。核对远端后删除一次性检出并释锁。
+
+## 2026-12-13 20:00（北京时间）· 会员价更新后拒绝旧游标，不跨请求持事务
+
+**选题**　上一轮已经实证改价后旧游标重复和漏行，本轮补可采用的处理：报价与列表代号同事务提交，Java JDBC 在短只读 RR 快照中读代号和有效价行，不匹配返回重刷且无数据；不是为旧报价保留固定视图。[场景](scenarios/box-list-price-view.md#versioned-price-cursor) · [例程](../labs/mysql-box-price-page/README.md#versioned-price-cursor) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6f6e24d1977a9b6ff499964a211cd18f90bd716a) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+**实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0 与真实 MySQL 8.0.46 InnoDB 回环 TLS；执行 `sh labs/mysql-box-price-page/verify.sh --versioned-jdbc`，预取与冷跑通过。独立写连接在读到 v1 后提交 v2：同请求仍读 v1 的 31/41（41 ¥15），下个请求返回 RESTART、零行，刷新 41/21。READ COMMITTED 对照在读 v2 后提交 v3，版本仍 v2、行已 v3，41 重复；新 RR 请求拒绝旧游标，刷新 11/21。写回滚不改代号及报价，非原会员/游客不能执行该内部游标。无 HTTP 游标签发、真实身份、缓存/报价服务或实际负载，活目录及券资格的所有写路径仍需按项目接入。
+
+**Skill 与清理**　37 场景、135 问法；目录、格式、Shell、Git、原生发现正反和原分页回归均通过。未调用模型或用户客户端。临时 MySQL、下载/解包（预取约 237 MiB 另有冷跑）、两个独立 Connector/J JAR 与信任库、临时发现安装均清理；零 JAR 基线、Docker 不可用，未动共享缓存或镜像；远端核对后释放一轮检出与锁。
