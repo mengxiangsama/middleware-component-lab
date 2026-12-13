@@ -1365,5 +1365,19 @@
       "labs/mysql-warehouse-quota-revision/retention.sql",
       "labs/mysql-warehouse-quota-revision/verify_retention.py"
     ]
+  },
+  {
+    "question": "补录卡价影响后面几天，日末估值保留上次发布的数据怎样对照？",
+    "index_cues": [
+      "补录卡价影响后面几天",
+      "日末估值保留上次发布"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/verify_snapshot.py",
+      "labs/clickhouse-card-closing-price/snapshot-diff.sql"
+    ]
   }
 ]

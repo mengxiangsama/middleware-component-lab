@@ -26,3 +26,26 @@ sh labs/clickhouse-card-closing-price/verify.sh
 2026-12-10 实测：OpenAI 托管 Debian Linux x86_64、CPython 3.12.16、真实 ClickHouse 22.8.5.29 单节点 MergeTree。仅验证单日报表、静态卡片清单和追加报价；未测 Quick BI 下推行为、真实行情、多个市场、源纠错/重放去重、高吞吐、多日密集查询及分布式部署。高频多日查询可考虑物化日快照、按分区重算受影响区间，但本例未验证该替代，不宜直接将单日扫描复制为全量方案。
 
 参考：[argMax 官方语义与并列示例](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [22.8 发行版聚合实现](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/AggregateFunctions/AggregateFunctionArgMinMax.h)。
+
+<a id="late-quote-snapshot"></a>
+
+## 晚到卡价会影响哪几天，怎样保留上次发布的结果？
+
+**解决什么问题？** 补到 12 月 8 日的一条报价时，只重算 8 日会漏掉后面仍在沿用旧报价的日期；重算整段也不应把次日零点已经生效的独立报价盖掉。金额相同但报价时间变了，也会改变看板解释。
+
+**怎么用？** 以北京时间为估值日，以接收截止为本版可见数据水位，使用[单日口径](closing-price.sql)重算需要核对的一小段日期。固定卡片范围、保存每版独立快照；页面和导出按发布版本读取，不直接拼入迟到的新事实。修订版保存后，用[差异 SQL](snapshot-diff.sql)比较价、状态、报价时间和原记录序号，给出真正改动的卡片与日期。不要在小范围重算中遗漏晚到报价之后仍沿用该价格的日期。
+
+```sh
+sh labs/clickhouse-card-closing-price/verify.sh --snapshot
+```
+
+[快照表](snapshot.sql)与[发布、校验和测试](verify_snapshot.py)，2026-12-13 北京时间在托管 Debian 13 x86_64 / CPython 3.12.16 / 真实 ClickHouse 22.8.5.29 单节点回环 HTTP 上实测，5 张合成卡 × 6 天，两版各 30 行：
+
+| 核对点 | 结果 |
+| --- | --- |
+| 晚到 12 月 8 日、¥11.5000 的卡 1 | 8、9、10 日从 ¥12.3499 变为 ¥11.5000；11 日北京零点已有 ¥99，11、12 日不受影响。 |
+| 晚到的卡 4 价格仍是 ¥3，但报价更新 | 8、9 日金额不变，来源报价时间和序号变化，差异不能省略。 |
+| 晚到报价比同日已选报价旧；真实零价；从未报价 | 卡 5 无变化，真实零仍为 0，无历史报价仍为空。 |
+| 发布后回看 | 接收截止推进 1 毫秒才让刚好等于旧截止的记录可见；旧版依然 30 行且内容完全相同；同一单写者重用版号被拒绝。 |
+
+示例通过一个有界批次落地一个版本，不是数据库对重用版号的并发约束。重算多次查询要求来源只追加、截止前事实已齐且范围冻结；不能靠同一截止修复回填接收时间、原地更正或读到变化的范围。线上需单写者或另行协调构建、完整性和发布指针。未验证大表受影响范围的高效定位、并发发布、自动切换或 BI。参考 [ClickHouse argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [MergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree)。
