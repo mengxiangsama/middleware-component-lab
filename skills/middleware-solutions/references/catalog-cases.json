@@ -1338,5 +1338,18 @@
       "labs/mysql-redis-stock-view/verify_jetstream.py",
       "labs/mysql-redis-stock-view/stock_view.lua"
     ]
+  },
+  {
+    "question": "退款和佣金结转竞争，结转任务会不会把原来的多一分转到可提现吗？",
+    "index_cues": [
+      "退款和佣金结转竞争"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/mysql-commission-settlement/refund_release.py",
+      "labs/mysql-commission-settlement/README.md"
+    ]
   }
 ]

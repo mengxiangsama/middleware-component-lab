@@ -50,4 +50,12 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 
 若产品规定按剩余实付和原费率截到分，锁定原付款，用累计已确认退款重算整笔剩余目标，而非把每次退款独立取整。从旧目标扣到新目标的差额才是本次冲回；按原退款号记录零差额与重试结果。示例两次各退 ¥0.50，待结算从 ¥1.99 到 ¥1.99 再到 ¥1.98；重复成功通知不再扣，已结算留待核查。
 
-[MySQL 运行命令与可验证流水](../../labs/mysql-commission-settlement/README.md#refund-adjustment)。这里只计算并登记应冲回多少待结算佣金，不回答[退款能否发出、剩余额度、支付渠道状态](partial-refund-budget.md)，未联调结转、提现和真实支付。
+[MySQL 运行命令与可验证流水](../../labs/mysql-commission-settlement/README.md#refund-adjustment)。这里只计算并登记应冲回多少待结算佣金，不回答[退款能否发出、剩余额度、支付渠道状态](partial-refund-budget.md)，此单独用例不联调结转、提现和真实支付；同库结转竞争参见下节。
+
+<a id="refund-release-race"></a>
+
+## 退款确认和佣金结转在抢同一笔付款
+
+同库、按付款整笔结转时，两条路径按「原付款 → 佣金账户」顺序加锁。退款先提交，按扣回后的 198 分结转，另一笔的 1 分继续待结算；结转先提交，晚退款进入待核对分支，示例不直接追回 199 分。重复退款和结转均按原身份返回历史结果，净额 0 不写假转账。
+
+[MySQL 同库联调和命令](../../labs/mysql-commission-settlement/README.md#refund-release-race) · [事务与断言](../../labs/mysql-commission-settlement/refund_release.py)。真实主键锁分别验证了两种顺序，账户流水与付款级净额在一个事务更新；已结转追缴、持久化财务任务和真实提现未验证。

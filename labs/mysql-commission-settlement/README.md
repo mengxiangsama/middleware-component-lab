@@ -94,3 +94,30 @@ sh labs/mysql-commission-settlement/verify.sh --refund-adjustment
 [隔离 MySQL 建表](refund-adjustment.sql) · [调整与并发断言](refund_adjustment.py)。用同目录 MySQL 准备脚本、非 root Linux x86_64、Python 3/PyMySQL 以及 curl/dpkg-deb。**2026-12-12 实测**：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB TLS。两笔 50 分确认事件确实竞争同一付款主键锁，目标从 199→199→198 分；未确认、同号改额或改付款、已结算和超原实付未改账。插入流水后故障，另一连接读不到未提交记录，回滚后两边仍原样；重试按原号。另以两笔原付款争同一个退款业务键：真实等待唯一键，输家回滚并在新事务核查原归属，未冲回另一付款。再退 ¥198.99 后净待结算 0、流水总冲回 199 分，重投不多冲。换推广人或当前费率不是重算来源，另付款状态未动。
 
 无生产数据、真实渠道、外部资金、已结算扣回、并发结转、跨库和月报验证。参考 [MySQL InnoDB 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[精确数值](https://dev.mysql.com/doc/refman/8.0/en/precision-math-decimal-characteristics.html)。
+
+<a id="refund-release-race"></a>
+
+## 退款冲回与佣金结转同时发生，结转多少？
+
+**解决什么问题？** 一笔 ¥199.99 的佣金原为 ¥1.99；退款 ¥1.00 确认后应冲回 1 分。若确认退款的任务与将待结算转为可提现的任务同时走，后者不能搬走修改前的 ¥1.99，也不能误转同账户另一笔的佣金。
+
+**怎么用？** 同库且一笔付款只做一次整笔结转时，让冲回和结转都从**同一原付款**开始加行锁，再锁对应佣金账户。冲回沿用累计退款与原费率计算的净额，只把差额从待结算扣掉，与原付款、退款流水和账户变更同时提交。结转在拿锁后读取最新净额，两个方向的账户流水、同一付款的结转回执和生命周期一起提交。不要把此前两个独立示例当成可分别写同一业务表的入口。
+
+- 退款先提交：结转用扣减后的净额，不动其他付款的佣金。
+- 结转先提交：晚到的退款返回 `SETTLED_RECONCILE`，不写可提现账户。本例不决定追扣、扣回或欠款策略；接入方接下来应记录由财务核对的任务，不能当作已经冲回。实际政策允许跨期冲回时须另外设计反向流水。
+- 原退款号同内容重放、已结转原付款再次提交都返回已有结果。净额为 0 时也保存结转回执，但不造两笔金额为 0 的转账流水。
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --refund-release
+```
+
+[脚本和断言](refund_release.py)复用原 [账户双流水](verify.py) 和[退款净额](refund_adjustment.py)，额外用[回执表](refund-release.sql)绑定原付款。在 2026-12-13 北京时间，托管 Debian 13 x86_64、MySQL 8.0.46（回环 TLS）、PyMySQL 1.1.2 / CPython 3.12.16 实测：
+
+| 实际顺序 | 结果 |
+| --- | --- |
+| 退款先改净额，结转在原付款主键上等 | 199 分变 198 分，只转 198；同账户另 1 分仍待结算 |
+| 结转先改生命周期，退款在原付款主键上等 | 转 199；退款返回待核对，已结转余额不受影响 |
+| 冲回写完但提交前报错；随后重做 | 退款流水、账户差额流水与余额全部回滚；重试只冲回一次 |
+| 全额退款后的净佣金为 0 | 结转回执记 0，重放还是 0，账户没有结转流水 |
+
+用 MySQL `performance_schema` 分别观察到两笔真实锁等待。此例不做真实资金、退款渠道、实际佣金合同、大批量同时结转、跨库或提现追缴。参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [事务提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。

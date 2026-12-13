@@ -73,7 +73,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 合成活动候选为空，为什么却返回所有有效项 | [活动候选与浏览口径](docs/scenarios/activity-candidate-filter.md) |
 | 邀请贡献榜怎么翻页，消费不到一元没佣金怎么筛选 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) · [本月消费筛选](docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) |
 | 重复进度事件如何不多解锁，或领奖重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) · [已作废不自动补发](docs/scenarios/repeatable-reward-claim.md#voided-round) |
-| 佣金重放怎样不多转余额，补录怎样不改变固定对账清单 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) · [多次退款冲回待结算](docs/scenarios/commission-settlement-replay.md#refund-adjustment) |
+| 佣金重放怎样不多转余额，补录怎样不改变固定对账清单 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) · [多次退款冲回待结算](docs/scenarios/commission-settlement-replay.md#refund-adjustment) · [退款与结转竞争](docs/scenarios/commission-settlement-replay.md#refund-release-race) |
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) |
 | 仓区配额更新失败怎样保留旧版，发布时怎样避免新旧混读 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) |
 | 快递下单超时或同引用运单冲突，怎样查原单并避免误接受 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |

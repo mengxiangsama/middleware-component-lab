@@ -5,6 +5,7 @@
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |
 | 被邀请人实际消费但佣金是零，月度已消费怎么筛 | [邀请列表按实付筛选](../../../docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) | 消费状态取有效实付，佣金只用于排序；跨页不重另有[固定消费页码](../../../docs/scenarios/invite-contribution-ranking.md#pinned-monthly-spend)，不要套固定实付贡献榜或佣金发放。 |
 | 顾客多次部分退款，待结算佣金怎样冲回 | [按原付款累积退款后重算](../../../docs/scenarios/commission-settlement-replay.md#refund-adjustment) | 和退款额度、已发佣金追缴是不同边界；未知渠道结果不冲回，已结算待核对。 |
+| 退款和佣金结转竞争，哪边先完成决定转多少 | [原付款行锁与结转顺序](../../../docs/scenarios/commission-settlement-replay.md#refund-release-race) | 同库按原付款锁住后重新计算；已结转只返回核对，不等于已经追缴。 |
 | 佣金对账翻页，补录旧日期后既要清单不变又要总数固定 | [固定佣金清单](../../../docs/scenarios/commission-settlement-replay.md) | 区分实时滚动与对账，最大自增 ID 不是提交顺序；不把待发卡算进实发。 |
 | 领奖作废仍占唯一键、只查已领取后插入重复 | [已作废的领奖轮](../../../docs/scenarios/repeatable-reward-claim.md#voided-round) | 旧轮保留身份，查询所有状态，不自动补发或换到下一轮；独立发放须另对账。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
