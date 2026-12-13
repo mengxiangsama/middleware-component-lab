@@ -29,7 +29,7 @@ def cursor(row):
     return row[1], row[2], row[0]
 
 
-def run(config, data):
+def seed(config, data):
     with closing(pymysql.connect(**config)) as connection:
         version, directory, address, isolation = query(connection,
             "SELECT VERSION(),@@datadir,@@bind_address,@@transaction_isolation")[0]
@@ -57,7 +57,15 @@ def run(config, data):
           (41,0,1,15.00,NULL),(51,1,1,1.00,NULL),(61,0,0,25.00,NULL)""")
         query(connection, """INSERT INTO visitor_quote VALUES
           (101,11,9.00),(101,61,0.00),(102,41,0.00),(102,21,11.00)""")
-        cfg = dict(config, database="lab")
+        query(connection, """CREATE TABLE listing_generation (
+          scope_id TINYINT PRIMARY KEY, generation BIGINT NOT NULL
+        ) ENGINE=InnoDB""")
+        query(connection, "INSERT INTO listing_generation VALUES (1,1)")
+    return dict(config, database="lab")
+
+
+def run(config, data):
+    cfg = seed(config, data)
     with (closing(pymysql.connect(**cfg)) as reader,
           closing(pymysql.connect(**cfg)) as writer,
           closing(pymysql.connect(**cfg)) as fresh):
@@ -96,6 +104,7 @@ def run(config, data):
         assert ids(mixed) == [31, 11]  # 11 repeats, 41 would be lost using the old cursor.
         assert ids(reset) == [41, 21]
         assert ids(page(fresh, None)) == [21, 31]
+        version = query(fresh, "SELECT VERSION()")[0][0]
         print(f"MySQL {version} / InnoDB / loopback TLS")
         print("premature LIMIT [21,31]; viewer 101 correct [11,21]; viewer 102 [41:0.00,21:10.00]")
         print("one snapshot [11,21] -> [31,41] -> [51]; live old cursor [31,11]; refresh [41,21]")

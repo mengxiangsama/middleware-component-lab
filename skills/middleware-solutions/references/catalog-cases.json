@@ -1501,5 +1501,11 @@
     "index_cues": ["先分页漏掉低价箱子", "报价变动游标重复"],
     "scenarios": ["box-list-price-view"],
     "evidence": ["labs/mysql-box-price-page/README.md", "labs/mysql-box-price-page/page.sql"]
+  },
+  {
+    "question": "会员价更新时旧游标还在用，查过版本后又读到新价怎么防？",
+    "index_cues": ["变价旧续页要求重刷", "续页代号与行同快照"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/mysql-box-price-page/README.md"]
   }
 ]
