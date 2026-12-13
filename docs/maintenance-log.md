@@ -4434,3 +4434,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1 / Spring Framework 5.3.31 / Connector/J 8.4.0 / MySQL 8.0.46 回环 TLS（READ COMMITTED 外层，普通读）。`sh labs/spring-mysql-box-gift-transaction/verify.sh` 最终代码冷依赖及 SHA-256 校验的私有预取依赖均通过；第一次运行发现 JDK 代理无法返回非公开测试类型，修正后重跑。真实 JDK 和类代理都解析接口上的事务注解；用 `CONNECTION_ID()` 验证 `REQUIRES_NEW` 走另一连接、见 v1，和外层同连接的 `REQUIRED`、`this` 自调用见 v2。发布失败后箱子回到 v1，独立写的记录分别留 1 条，参与或自调用的都回滚。没有 MyBatis-Plus、线上接口、Boot 默认、AspectJ、外层锁竞争、连接池或生产数据验证。
 
 **入口、检索与清理**　[场景](scenarios/box-gift-transaction-boundary.md) · [例程与依赖](../labs/spring-mysql-box-gift-transaction/README.md)。Skill 格式、36 场景/125 标注检索、人工对照埋点箱子和受检异常、脚本语法与 Git 差异检查通过；未装实际用户客户端。测试 MySQL 和冷/暖/失败运行的临时 JAR、类文件及私有约 244 MiB 预取资源已清，未改镜像或共享 Maven 缓存。验证后非强制更新 main，[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83d1656c2da920f16ffa67dc00680e3ce9e404e5)。
+
+## 2026-12-13 12:00（北京时间）· Canal 位点备份校验通过才恢复
+
+**选题与接入**　同源用旧位点补漏已有实测，缺少备份缺失、截断或来源不符时的启动门槛。沿用[发货事件场景](scenarios/shipment-outbox-event.md#restore-canal-cursor)和[恢复前校验例程](../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta)：离线留独立清单，恢复前核对摘要、JSON 坐标、源 UUID 与文件范围；只把已验证的原字节放入新目录。关联了组件目录、待办和 Skill 检索。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c2c950954ecadddda7ff4da61e879976712de65)
+
+**官方依据**　[Canal 1.1.8 文件位点读写](https://github.com/alibaba/canal/blob/canal-1.1.8/meta/src/main/java/com/alibaba/otter/canal/meta/FileMixedMetaManager.java)、[起点选择](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/MysqlEventParser.java)和 [MySQL 日志列表](https://dev.mysql.com/doc/refman/8.0/en/show-binary-logs.html)。文件存在和偏移未超长都不替代事件范围核对。
+
+**真实联调**　托管 Debian 13 x86_64 的仅回环环境，OpenJDK 21.0.13.1、CPython 3.12.16、MySQL 8.0.46 ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0。运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-guarded-meta` 和原 `--source-restore-meta`，两条通过。故意从空目录启动后，源 5 笔 26 件而目标 4 笔 20 件；缺失、摘要不符、摘要匹配但 JSON 无效的对照、UUID 不符均未写恢复文件、未建立新复制连接、目标不变。可信备份从 `binlog.000001:2312` 补入 6 件；已经入账的 8 件从同源坐标 2866 再次到达（队列偏移 1、3），只记一次；独立核对全部 ID 和 9 件结束标记，两端均 6 笔 35 件。拒绝是示例的检查逻辑，不是 Canal 原生损坏处理；未真换源、未删源日志、未触及 GTID、TSDB/PVC、云 ONS 或生产发货。
+
+**Skill 与清理**　索引 36 场景、126 个检索样本以及 Skill 格式、Shell 语法和 Git 差异均通过。演练区分备份损坏、只收到新消息和 Broker 已有事件；隔离检出的 Codex 原生发现对照为未链接不发现、项目级链接后发现，未调用模型或用户客户端。开始前仓库无 JAR、云环境没有 Docker；额外创建的命名空间回环未启用，首个尝试在 MySQL 初始化阶段停止，改用云环境既有的仅回环隔离再实测。成功及失败的测试进程、解包文件和运行目录均清理；另清理本轮约 551 MiB 的预取发行包、依赖与 166 个 JAR，不清共享缓存或镜像。推送以实际远端核对为准，临时检出和锁在核对后释放。
