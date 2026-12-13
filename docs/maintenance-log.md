@@ -4564,3 +4564,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 InnoDB / TCP/TLS，与回环 HTTP 组合。有效店铺 101、105；另租户同编号店铺 204、同租户他人无字节、有权空店为 200 表头。第三连接观察到发布实际等授权行锁；撤权提交后待发 BLOB 为空，之前文件仍存但新 HTTP 404 且无附件，重新授权不复活旧任务、同版重复发布不改产物，新任务可下载。复用独立包和冷下载的 `sh labs/mysql-shipment-header-page/verify.sh --export-grant` 均通过；旧 `--export-scope` 回归通过。用测试身份及合成数据，未接实际鉴权、Excel、外部存储、队列或已开始的下载传输。
 
 **Skill 与清理**　38 场景 / 142 问法，人工区分权限撤销、筛选零行与上传回执，格式、索引、脚本及临时项目原生发现正反通过，无模型或用户客户端调用。临时 HTTP 及 MySQL 已停，预取约 237 MiB、冷跑解包、驱动和运行目录已删除，基线零 JAR、无 Docker 镜像，不动共享缓存；待远端核对后移除临时检出。
+
+## 2026-12-14 04:00（北京时间）· Redis 接管空批仍有下一页
+
+**选题**　从结算与导出回到已收录的发货恢复，复用 Redis/MySQL 补扫夹具。旧例有裁剪、重建和待确认归属，但没验证仍有正文且只能在后续页接管。保留每个组的返回游标及每次页预算，`0-0` 才结束本趟，稍后再从头扫；业务库不重复写结果。[场景](scenarios/shipment-task-lease-recovery.md#claim-cursor) · [运行与接入](../labs/redis-mysql-shipment-trim-recovery/README.md#claim-cursor) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2df2cce82d4285e70d6857f78f43daeeaba1f194) · [官方命令](https://redis.io/docs/latest/commands/xautoclaim/) · [7.4.12 源码](https://github.com/redis/redis/blob/7.4.12/src/t_stream.c)。
+
+**组合实测**　04:00 起，托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、Redis 7.4.12 和 MySQL 8.0.46 InnoDB/TLS。新消息读取不接回旧提醒；12 条待确认中的前 10 条未达空闲阈值，重复从头一页均无正文但游标 `11-0`，库内 111 仍 READY、112 已提交。每次一页沿游标，111 首做、112 重放，各确认一次；再次从头扫，后来到期的 109 才补做，9 条正常处理的提醒不动、库内结果总计 3。空闲时间由真实命令设置，不代表进程强停、生产延迟、集群/真实发货或外部幂等。预取与冷下载 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh --claim-cursor` 均通过，原版裁剪补扫回归通过。
+
+**Skill 与清理**　38 场景、143 问法，按接管空批区分正文被裁剪、Redis 重建和承运商结果未知；格式、Git、Shell 与原生项目发现正反通过，无模型或用户客户端调用。所有本轮 Redis 和 MySQL 测试进程已停；精确清理预取约 284 MiB、冷运行下载/解包和临时实例文件。基线零 JAR、Docker 不可用无镜像，不动共享缓存；远端核对后删除一次性检出。
