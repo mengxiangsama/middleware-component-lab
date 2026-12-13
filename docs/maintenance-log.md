@@ -4548,3 +4548,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。预取和冷跑 `sh labs/mysql-first-payment-backfill/verify.sh --void`：旧商城 1 日、抽赏 4 日，并发撤销 1 日并补录商城 2 日。第三连接实际看到两种顺序都在同一会员锁等待、未提交的状态和重算记录不可见。先撤销会经过全站 4 日并登记旧/新日；先补录时旧首付仍是 1 日，随后作废才登记 1/2 日；两种最后全站/商城 2 日、抽赏 4 日，独立全历史查询一致，重复请求不多登记。旧补录竞争回归也通过。不含 BI/跨库、事件历史完整性、正式退款规则或调度消费。
 
 **Skill 与清理**　38 场景、140 问法；格式、Git 与原生项目发现正反通过，无模型或用户端。精确清理临时 MySQL、预取 237 MiB 及冷跑包和运行路径；基线零 JAR、Docker 不可用，没动共享缓存或已有镜像。远端核对后删除一次性检出并释放锁。
+
+## 2026-12-14 02:00（北京时间）· 优惠券排队期间到期
+
+**选题与接入**　02:03 开始。本轮从首付统计切回商城结算。已有限品券版本、改价、并发核销和关单退券，但没有验证同一张券锁等待跨过有效期。业务若以占券决定为准，在同库事务里先按买家及结算标识尝试回放原单，锁住购物车、规则及用户券后复算，再用下一条条件 UPDATE 按数据库时间占券并建单。[限品优惠券](scenarios/coupon-scoped-threshold.md) · [命令与接入](../labs/mysql-coupon-scope/README.md#coupon-expiry-lock) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/18b67941b633d91cf0d3bd8ad9fd0a8e34836c3c)。官方依据：[时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html#function_now)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[8.0.46 时间函数测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/func_time.test)。
+
+**实测**　OpenAI 托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL Community 8.0.46 InnoDB TCP/TLS。真实主键等待由第三连接观察，两组均确认开始等待时未到期，释放前已到期。直接带时间的 UPDATE 仍写出 ¥85 订单；先锁再启动 UPDATE 为零订单、零占用。提前通过、故障回滚、原单到期后 ¥85 回放、异参冲突均验证；另用隔离连接固定 SQL 时钟核对等值及早一微秒。独立发行包复用、冷下载的 `sh labs/mysql-coupon-scope/verify.sh --coupon-expiry` 均通过；`--redeem` 回归通过。不等于已验提交时/支付时有效、多个服务、真实业务或性能。
+
+**Skill 与清理**　目录 38 场景 / 141 问法、Skill 格式、原生 Codex 临时项目有/无入口、差异与 shell 检查通过。人工沿结算问法到有效期例程，区分同库退券、运营改版本；未发起模型调用或安装到用户客户端。测试 MySQL 均退出，冷下载由脚本清除，本轮预取的约 237 MiB 解包、驱动及独立运行目录已删除。无新增 JAR、Docker 不可用无镜像，不动共享 Maven 缓存；待远端核对后删除一次性检出。
