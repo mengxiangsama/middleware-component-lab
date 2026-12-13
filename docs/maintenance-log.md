@@ -4452,3 +4452,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **真实联调**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB 与回环 HTTP。领奖与积分使用一个隔离实例的两个 schema 和独立登录，双方跨 schema 读真实报 1142。执行 `sh labs/mysql-repeatable-reward-claim/verify.sh --external`，冷下载和预取运行均通过；原默认路径和 `--void` 回归通过。原 POST 提交 5 分后在响应前断开；查原号 404、回 6 分、或在本地落两处后回滚，仍停在 110/10 且独立积分保持 5。确认正确后只推进到 110/20，旧回执不再推进；确实发起下一轮独立操作后才增加 10 分至总计 15，显示 110/30。原操作只出现一次 POST。404 和错回执为合成服务对照；未验证实际积分服务、分实例数据库、强停、并行 Worker、补发或扣回。
 
 **Skill 与清理**　目录 36 场景、127 个检索样本，格式／Shell／Git 检查通过；辨别外部发放回包、同库作废与进度重投。临时克隆原生 Codex 项目发现正反对照通过，无模型调用与用户客户端改动。启动前无 JAR、Docker 不可用；全部回环 HTTP/数据库和本轮初始化目录、预取与冷跑两套独立依赖和发行包（各约 237 MiB）已清理，不改共享缓存或镜像。以实际远端核对为准，核对后释放临时检出和锁。
+
+## 2026-12-13 14:00（北京时间）· Maven Central 限流时从 Apache 归档取相同发行包
+
+**选题与接入**　上轮 main 的 [Java CI](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/49069840351/job/150940590744) 在 Bootstrap pinned Maven 收到三次 HTTP 429，依赖缓存已恢复、Verify 尚未开始。优先修重复出现的手册验收阻塞，不重试项目代码或测试。限定标准 Central 的 Maven 3 发布包最终仍 429 才回退；Apache Archive 不换版本和 SHA-256。[场景](scenarios/java-ci-maven-bootstrap.md#central-429-archive) · [可运行教程](../labs/maven-wrapper-bootstrap/README.md#central-429-archive) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d68bb223e9e9568627ac76aefb07144c007a35ff)。依据 [Apache 归档目录](https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/)与 [curl 重试语义](https://curl.se/docs/manpage.html#--retry)。
+
+**实际验证**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、CPython 3.12.16、curl 8.14.1、Maven 3.9.11、Wrapper 3.3.4。实际从 Central、Apache Archive 下载 ZIP，各自匹配 Wrapper 的同一 SHA-256；正式 CI bootstrap 命令在云端成功启动 Maven。用官方归档 ZIP 运行 `python3 -B labs/maven-wrapper-bootstrap/verify_ci.py PATH_TO_ZIP`：回环映射中真实 curl 按次得到 Central 429×3、归档 200，随后真正启动 Maven；归档错误摘要或再 429×2 无可执行路径，Central 404／坏摘要和自定义镜像 429 都不回退。503／缺摘要及坏 POM 回归通过；`verify.py PATH_TO_ZIP` 冷热 Wrapper 对照也通过。云端独立仓库的完整项目 `mvn -B verify` 已越过 bootstrap，但在拉 Spring Boot 父 POM 时 Java 解析 Central 域名失败，未运行 Java 测试。云端回环复现与下载验证不等于托管 runner 当次真的命中归档，推送后的状态另查 Actions。
+
+**Skill 与清理**　36 场景、128 检索样本、格式、Shell 和 Git 校验通过；演练区分发行包 429、POM 及测试。临时克隆的原生发现正负对照通过，未开模型对话、未触及用户客户端。Docker 不可用，开始前无 JAR；已清理回环端点、临时解包和本轮依赖、下载及测试文件，另清理约 41 MiB 的预取 ZIP／临时目录（含 52 个 Maven 解包 JAR），不改共享缓存或镜像。远端核对后清临时检出并释放锁。
