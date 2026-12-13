@@ -4444,3 +4444,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **真实联调**　托管 Debian 13 x86_64 的仅回环环境，OpenJDK 21.0.13.1、CPython 3.12.16、MySQL 8.0.46 ROW/FULL、Canal Server 1.1.8、RocketMQ 5.3.4 Remoting、SQLite JDBC 3.51.2.0。运行 `sh labs/canal-rocketmq-shipment-replay/verify.sh --source-guarded-meta` 和原 `--source-restore-meta`，两条通过。故意从空目录启动后，源 5 笔 26 件而目标 4 笔 20 件；缺失、摘要不符、摘要匹配但 JSON 无效的对照、UUID 不符均未写恢复文件、未建立新复制连接、目标不变。可信备份从 `binlog.000001:2312` 补入 6 件；已经入账的 8 件从同源坐标 2866 再次到达（队列偏移 1、3），只记一次；独立核对全部 ID 和 9 件结束标记，两端均 6 笔 35 件。拒绝是示例的检查逻辑，不是 Canal 原生损坏处理；未真换源、未删源日志、未触及 GTID、TSDB/PVC、云 ONS 或生产发货。
 
 **Skill 与清理**　索引 36 场景、126 个检索样本以及 Skill 格式、Shell 语法和 Git 差异均通过。演练区分备份损坏、只收到新消息和 Broker 已有事件；隔离检出的 Codex 原生发现对照为未链接不发现、项目级链接后发现，未调用模型或用户客户端。开始前仓库无 JAR、云环境没有 Docker；额外创建的命名空间回环未启用，首个尝试在 MySQL 初始化阶段停止，改用云环境既有的仅回环隔离再实测。成功及失败的测试进程、解包文件和运行目录均清理；另清理本轮约 551 MiB 的预取发行包、依赖与 166 个 JAR，不清共享缓存或镜像。推送以实际远端核对为准，临时检出和锁在核对后释放。
+
+## 2026-12-13 13:00（北京时间）· 积分到账但领奖没收到回包
+
+**选题与接入**　[循环任务领奖](scenarios/repeatable-reward-claim.md#external-result-unknown)原有同库领奖及作废验证，没有覆盖独立积分服务已提交、领奖端却不确定的场景。新增[回环例程](../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)：服务端冻结轮次、应发积分和操作号；发放前提交待核对意图，不在数据库事务里等 HTTP；核对原号、会员、任务、轮次和积分正确才推进。参照 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[授权语句](https://dev.mysql.com/doc/refman/8.0/en/grant.html)和 [CPython HTTP 响应前断开](https://docs.python.org/3.12/library/http.client.html#http.client.RemoteDisconnected)。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6a655fb0b8f533840f11ae4758bbd0de78574bdd)
+
+**真实联调**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46 InnoDB 与回环 HTTP。领奖与积分使用一个隔离实例的两个 schema 和独立登录，双方跨 schema 读真实报 1142。执行 `sh labs/mysql-repeatable-reward-claim/verify.sh --external`，冷下载和预取运行均通过；原默认路径和 `--void` 回归通过。原 POST 提交 5 分后在响应前断开；查原号 404、回 6 分、或在本地落两处后回滚，仍停在 110/10 且独立积分保持 5。确认正确后只推进到 110/20，旧回执不再推进；确实发起下一轮独立操作后才增加 10 分至总计 15，显示 110/30。原操作只出现一次 POST。404 和错回执为合成服务对照；未验证实际积分服务、分实例数据库、强停、并行 Worker、补发或扣回。
+
+**Skill 与清理**　目录 36 场景、127 个检索样本，格式／Shell／Git 检查通过；辨别外部发放回包、同库作废与进度重投。临时克隆原生 Codex 项目发现正反对照通过，无模型调用与用户客户端改动。启动前无 JAR、Docker 不可用；全部回环 HTTP/数据库和本轮初始化目录、预取与冷跑两套独立依赖和发行包（各约 237 MiB）已清理，不改共享缓存或镜像。以实际远端核对为准，核对后释放临时检出和锁。
