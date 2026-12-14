@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 发货 Worker 已提交创建运单请求，连接断开或超时。接手者不知道承运商是否已创建；换号重试可能重复开单，看到外层成功也不等于真的拿到运单；两个查询 Worker 得到同引用的不同运单时，不能都当作幂等接受。
 
-**建议怎么用？** 每票固定一个承运引用，结果未知先查原单，不换号新建。同一销售单分仓、分票需要不同意图和不同引用。查单返回空或错误时仍按未知处理。若同一引用查到不同运单，保留原值和冲突证据，重启后[优先进入待核查](#conflict-review)。
+**建议怎么用？** 每票固定一个承运引用，结果未知先查原单，不换号新建。同一销售单分仓、分票需要不同意图和不同引用。查单返回空或错误时仍按未知处理。若同一引用查到不同运单，先[保存回执并恢复未处理项](#receipt-inbox)，再按[冲突证据暂停核查](#conflict-review)。
 
 | 做法 | 何时适用 | 验证范围 |
 | --- | --- | --- |
@@ -44,12 +44,23 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 | --- | --- | --- |
 | 本票仍为 `READY`，尚未发起创建 | `NOT_STARTED` | 只有成功把 `READY` 改为 `UNKNOWN` 并提交的 Worker 才能首次发送 |
 | 已提交 `UNKNOWN`，还没有有效运单 | `UNKNOWN` | 按原引用限次查询，长期查不到则人工核对 |
-| 已保存 A，未记录冲突 | `FOUND` | 复用 A，交运和平台回写仍各自核验 |
+| 已收件但未处理完 | [`PENDING_RECEIPT`](#receipt-inbox) | 先重放本票收件箱，处理失败时暂停 |
+| 已保存 A，没有待处理回执或冲突 | `FOUND` | 复用 A，交运和平台回写仍各自核验 |
 | 已保存 A，也记录了不同的 B | `REVIEW_REQUIRED` | 停止自动查单与创建，核查两份凭据。同一 B 乱序重放只保留一条，重放 A 也不解除核查 |
 
 2026-12-14，macOS 26.5 ARM64、CPython 3.13.7、SQLite 3.50.4。先运行上方命令，再运行 `python3 -B labs/python-carrier-create-unknown/verify_restart.py`。在[真实子进程测试](../../labs/python-carrier-create-unknown/verify_restart.py)中，冲突提交后强停进程，接手者重开原库仍返回待核查，保留 A 和 B，没有额外查单或创建。另一票正常返回 `FOUND`。
 
-若证据写入失败，调用方要保留并重试原回执。没有上游重投或持久化收件箱时，提交前丢失的回执无法凭空恢复。已发生的交运也不能靠这项检查撤销。[建表、失败重试及实测输出](../../labs/python-carrier-create-unknown/README.md#conflict-review)只覆盖本机 SQLite 与回环 HTTP 合成承运端，未接真实渠道或人工审批系统。
+若冲突写入失败，现在从[已提交的收件箱](#receipt-inbox)重试原回执。已发生的交运也不能靠这项检查撤销。[建表、失败重试及实测输出](../../labs/python-carrier-create-unknown/README.md#conflict-review)只覆盖本机 SQLite 与回环 HTTP 合成承运端，未接真实渠道或人工审批系统。
+
+<a id="receipt-inbox"></a>
+
+## 冲突还没写成，重启会误把原运单当成功吗？
+
+**A 已入账，B 只在内存里时会有这个风险。** 若上游无法保证重投，建议在查单响应入口先提交一份本地收件记录，再处理这票的全部待处理回执。无需再查一遍来猜 B 是什么。这个办法多一次写入，适合能在同机保留 SQLite 文件的小型服务。多实例需要共享持久状态，当前例程未验证跨主机协调。
+
+- 在 [`verify.py`](../../labs/python-carrier-create-unknown/verify.py) 的 `accept()` 中先用 `stage_receipt()` 保存有效分类快照，按引用和快照去重。若 B 首次收件失败，单看数据库仍可能返回 A 的 `FOUND`。此时须暂停，依靠上游重投或人工核实。
+- 恢复时调用 `reconcile()`。有 `PENDING_RECEIPT` 时先从本票收件箱按序处理，冲突记录和处理结果一起提交。失败保留原件，禁止交运。处理后若 A 和 B 不同，保留 A 并返回 `REVIEW_REQUIRED`。单条回执匹配成功不能解除整票核查。
+- [运行命令、表结构与结果](../../labs/python-carrier-create-unknown/README.md#receipt-inbox) · [强停与独立重读](../../labs/python-carrier-create-unknown/verify_restart.py)。2026-12-14，macOS arm64、CPython 3.13.7、SQLite 3.50.4/WAL。分别在 B 收件提交后、处理提交前、恢复提交后强停，另验处理标记写失败。新进程恢复后仅一条冲突。该票总共两次回环查单，零次创建。未测真实承运商、掉电或检查后新回执与外部交运的竞争。
 
 <a id="worker-killed"></a>
 

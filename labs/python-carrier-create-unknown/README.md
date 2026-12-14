@@ -9,7 +9,7 @@ HTTP 写请求断开时，对方可能已经创建运单。发货任务换 Worke
 1. 使用 Python 3.12+ 标准库和 SQLite 3.37+（`STRICT` 表），无需账号、Docker 或 pip。跨进程例程支持 macOS 和 Linux。保持 Python 断言开启。每票使用一个稳定的外部订单号，一笔销售单分两次发货时分别建立意图。
 2. 在数据库先将本次意图从 `READY` 条件更新为 `UNKNOWN` 并提交，才发第一次创建。后续请求及接管只按已存的同一引用查询。生产也需核对商户、承运渠道和正向/退货等引用作用域。本示例只向本机回环服务发请求。
 3. 针对网关成功、业务失败的两层结果单独判断；重复号只提示查原单。查不到、短时不可见、临时错误或应答缺主单时，不记成功，也不自动新建。按类型读取主、子、签回运单，不靠返回顺序。历史规范表格写字符串、示例给整数；夹具两种都验证，实际按渠道版本规范化。
-4. 查单确认后，在本地按原意图条件写入 `WAYBILL_CREATED`。恢复时调用 `reconcile()`，有[未解决的回执冲突](#conflict-review)就返回 `REVIEW_REQUIRED`，停止自动推进。交运和平台回写各自需要独立证据。
+4. 查到有效回执，先[持久化收件并按序处理](#receipt-inbox)，再按原意图条件写入 `WAYBILL_CREATED`。恢复时调用 `reconcile()`，有[未解决的回执冲突](#conflict-review)就返回 `REVIEW_REQUIRED`，停止自动推进。交运和平台回写各自需要独立证据。
 
 ```sh
 python3 -B labs/python-carrier-create-unknown/verify.py
@@ -49,10 +49,10 @@ Legacy unsorted stored snapshot: same normalized waybill set=True; raw snapshot 
 
 | 接入位置 | 行为与边界 |
 | --- | --- |
-| [建表与接收回执](verify.py) | `create_schema()` 创建临时新库。接入旧库时先按其中的 DDL 增加 `receipt_conflict`，无需覆盖原意图。示例的 `ref` 在单个承运商账号内唯一，多账号项目应将渠道、账号一起纳入查询和唯一键。 |
+| [建表与接收回执](verify.py) | `create_schema()` 创建临时新库。接入旧库时须补齐 `receipt_conflict` 和[收件箱及索引](#receipt-inbox)，无需覆盖原意图。示例的 `ref` 在单个承运商账号内唯一，多账号项目应将渠道、账号一起纳入查询和唯一键。 |
 | `accept()` | 先校验引用、业务结果和分类。在同一个写事务里条件登记首份快照、读回并比较。有效但矛盾的回执保留原快照、规范化新集合和首次记录时间。`(ref, incoming)` 唯一，相同冲突重放不产生新行。同号但列表顺序或类型整数/字符串表示变化时，仍按原规则判等。 |
-| `recovery_status()` 与 `reconcile()` | 一条查询同时读取意图和冲突记录。开始恢复和每次查单返回后都检查。A 再次匹配时 `accept()` 可以返回 `True`，整票仍返回 `REVIEW_REQUIRED`。未解决前不继续查询、不换号创建。待核查记录只追加，本例不自动解除。 |
-| 写入出错 | 事务失败向调用方抛错。保留同一份回执，修复写入故障后重放，禁止以换号下单代替。若冲突提交前进程退出且上游无法重投，数据库无法还原丢失的回执。 |
+| `recovery_status()` 与 `reconcile()` | 一条查询同时读取意图、冲突记录和待处理回执。开始恢复和每次查单返回后都检查。A 再次匹配时 `accept()` 可以返回 `True`，整票仍返回 `REVIEW_REQUIRED`。未解决前不继续查询、不换号创建。待核查记录只追加，本例不自动解除。 |
+| 写入出错 | 事务失败向调用方抛错。保留同一份回执，修复写入故障后重放，禁止以换号下单代替。尚未完成首次收件提交就退出，数据库无法还原丢失的回执。若已收件，重启时从原库重试。 |
 
 从仓库根运行以下命令。第一条检查分类、去重和回滚，第二条检查强停后的恢复。两者都会在退出前清理临时数据库，直接核对输出即可。
 
@@ -69,7 +69,43 @@ PASS conflict review: reordered B + matching A -> 1 pending, REVIEW_REQUIRED; 3 
 PASS conflict commit -> SIGKILL -> fresh worker REVIEW_REQUIRED; A kept, B recorded once; 2 queries total, no create or extra query; unrelated leg FOUND
 ```
 
-该检查只覆盖**已经提交**的冲突，不重新校验全部历史快照，也无法追溯撤回此前的 `FOUND` 或已经发生的交运。SQLite 和回环 HTTP 均实际运行，承运端为合成夹具。未验证持久化回执收件箱、人工裁决与解锁、跨主机接管、掉电或真实渠道。参考 [SQLite UPSERT](https://sqlite.org/lang_upsert.html)、[隔离语义](https://sqlite.org/isolation.html)、[触发器 RAISE](https://sqlite.org/lang_createtrigger.html)、[Python SQLite 事务控制](https://docs.python.org/3.13/library/sqlite3.html#transaction-control)。
+该检查只覆盖**已经提交**的冲突，不重新校验全部历史快照，也无法追溯撤回此前的 `FOUND` 或已经发生的交运。SQLite 和回环 HTTP 均实际运行，承运端为合成夹具。当时未测的[持久化回执收件箱](#receipt-inbox)已单独实测。人工裁决与解锁、跨主机接管、掉电和真实渠道仍未测。参考 [SQLite UPSERT](https://sqlite.org/lang_upsert.html)、[隔离语义](https://sqlite.org/isolation.html)、[触发器 RAISE](https://sqlite.org/lang_createtrigger.html)、[Python SQLite 事务控制](https://docs.python.org/3.13/library/sqlite3.html#transaction-control)。
+
+<a id="receipt-inbox"></a>
+
+## 查到不同运单，写冲突记录前进程就退出了怎么办？
+
+**业务目标**　已记下 A，又收到 B。即使查单进程消失，也要让接手的 Worker 知道还有一份回执没处理，不能只看原单已创建就继续发货。旧版在写冲突失败后只能靠内存里的 B 重试。本次以 `806a6e7` 为对照，触发证据插入失败再强停，重开时 A 在、冲突数为 0，旧版返回 `FOUND`。
+
+**接入建议**　在单机小规模服务的查单响应处理处调用 [`accept()`](verify.py)，恢复入口调用 `reconcile()`。同一引用下每份不同的有效分类快照单独排队。多一次本地提交和额外存储，换取跨进程重放能力。若已有可靠上游能在处理提交前一直重投原始回执，可选择由它保管，但仍要在业务侧阻止有待处理回执的票继续交运。这里没有联调消息队列。
+
+| 时机 | 本地处理与核对 |
+| --- | --- |
+| 初始化 | 新库运行 `create_schema()`。已有意图和冲突表的库需先按其中 DDL 新增 `receipt_inbox` 和 `pending_receipts` 索引，再切换所有读写入口。跨进程用例启用 WAL。未测试线上迁移。 |
+| 收件 | `stage_receipt()` 核对成功状态、原引用、运单分类和唯一主单。对已发起的票，按 `(ref, incoming)` 唯一保存排序后的分类快照。B 不能覆盖 A，重复 B 返回原序号。提交前不能向上游确认已收。 |
+| 处理 | `drain()` 在 `BEGIN IMMEDIATE` 后按本票的 `seq` 取出全部未处理项。`apply_pending()` 首次登记或比较分类快照，冲突证据和 `outcome` 同事务提交。每份回执记为 `MATCH` 或 `CONFLICT`，不在事务中发 HTTP。 |
+| 重启 | `recovery_status()` 同时读取意图、未处理项和冲突。有待处理记录先报 `PENDING_RECEIPT`。`reconcile()` 先处理再复读。仍有积压、写失败或 `REVIEW_REQUIRED` 都不能自动放行。锁忙或暂时写失败时退出本次处理，恢复写入后限次重试原引用。若仍失败，保留待处理项并人工排查。 |
+
+从仓库根执行下列两条命令。需要 Python 3.12+、SQLite 3.37+、Linux 或 macOS，保留断言。无需外部配置。退出码均应为 0。脚本自动查表并清理临时库，在输出中核对以下五行。
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify.py
+python3 -B labs/python-carrier-create-unknown/verify_restart.py
+```
+
+```text
+PASS B inbox insert ABORT with A on file -> FOUND; redeliver B -> REVIEW_REQUIRED
+PASS inbox insert ABORT -> UNKNOWN; redelivered A + B + B -> 2 receipts in order, 1 conflict, no HTTP
+PASS inbox commit -> SIGKILL: A kept, B pending, 0 conflicts; PENDING_RECEIPT
+PASS before commit SIGKILL and outcome ABORT: conflict + outcome rolled back; B pending
+PASS inbox recovery -> SIGKILL -> restart: REVIEW_REQUIRED, A kept, B recorded once; 2 queries total, 0 creates
+```
+
+**2026-12-14 实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4，两条命令各连跑三次。前两行是首次入箱失败的对照。已有 A 时，B 未能保存，单看数据库仍会得到 FOUND，重新提供 B 后才进入核查。原本没有回执时状态仍为 UNKNOWN。因此调用方必须上抛收件错误、停止推进，不可把之前的成功当作放行依据。后三行来自[跨进程用例](verify_restart.py)中同一票的真实回环 HTTP 和 SQLite/WAL。第一次查到 A，第二次查询仍在途时登记 A。收到 B 后，在收件提交后、写完冲突和处理结果但尚未提交、恢复提交后依次强停各自的子进程。独立读连接在第二次强停前后均看到 `MATCH / NULL`、0 条冲突。另用触发器中止写结果，同样回滚。新进程仅凭原库恢复为 `MATCH / CONFLICT`、1 条冲突，保持 A，另一票仍为 `FOUND`。
+
+只测单机同库、单承运账号、合成承运端。收件箱保存的是分类快照，不含原始签名报文。首次提交前丢失的回执仍依赖上游重投或人工核查。状态只反映当前已提交的证据，不能阻止检查后新到的回执与实际交运竞争。未测掉电、跨主机接管、真实顺丰、保留期清理、人工解锁或平台回写。
+
+[SQLite 3.50.4](https://sqlite.org/releaselog/3_50_4.html) · [事务和写锁](https://sqlite.org/lang_transaction.html) · [WAL](https://sqlite.org/wal.html) · [同版本 WAL 测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/wal.test) · [Python 子进程](https://docs.python.org/3.13/library/subprocess.html#subprocess.Popen.kill) · [返回场景](../../docs/scenarios/carrier-create-unknown.md#receipt-inbox)
 
 <a id="worker-killed"></a>
 

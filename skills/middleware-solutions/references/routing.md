@@ -30,6 +30,7 @@
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
+| 查单回执已收到，记录冲突之前就崩溃，是否还得再查一次 | [承运回执收件箱](../../../docs/scenarios/carrier-create-unknown.md#receipt-inbox) | 已收件先重放本票积压。首次收件失败仍需重投或核查。别把[发货出站事件](../../../docs/scenarios/shipment-outbox-event.md)当作查单回执。 |
 | 同一承运引用查出不同运单，进程重启后能否继续发货 | [冲突回执与待核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review) | 已收到两份矛盾回执时暂停核查。若冲突来自供应商表格，查[发货文件导入](../../../docs/scenarios/shipment-file-import.md)。若争议是旧 Worker 的回写资格，查[发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
 | 按件退款冻结报错仍占额，或结算时申请改成功、订单行没入账，能重试吗 | [单行退款本地事务](../../../docs/scenarios/partial-refund-budget.md#h2-transaction) | 区分冻结未提交和已冻结后结算失败。H2 仅验证本地回滚与重放，渠道未知仍查原号，多行共用付款另需总额控制。 |
 | 退款 Worker 被杀了，不确定发没发，能否补发或释放额度 | [退款首发强停](../../../docs/scenarios/partial-refund-budget.md#dispatch-crash) | 首发准入已经提交就查原号；本地未决不能区分未发与已收，不把 404 当终态。 |

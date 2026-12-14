@@ -19,6 +19,12 @@ def create_schema(store):
             ref TEXT PRIMARY KEY, sale TEXT NOT NULL, leg INTEGER NOT NULL,
             state TEXT NOT NULL, waybills TEXT, UNIQUE(sale, leg)
         ) STRICT;
+        CREATE TABLE receipt_inbox (
+            seq INTEGER PRIMARY KEY, ref TEXT NOT NULL, incoming TEXT NOT NULL,
+            outcome TEXT CHECK(outcome IN ('MATCH', 'CONFLICT')),
+            UNIQUE(ref, incoming)
+        ) STRICT;
+        CREATE INDEX pending_receipts ON receipt_inbox(ref, seq) WHERE outcome IS NULL;
         CREATE TABLE receipt_conflict (
             ref TEXT NOT NULL, accepted TEXT, incoming TEXT NOT NULL,
             first_seen_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -33,14 +39,17 @@ def read_intent(db, ref):
 
 
 def recovery_status(db, ref):
-    # Read the intent and its review flag in a single committed snapshot.
+    # A prior success alone cannot clear a newly arrived receipt.
     with closing(sqlite3.connect(db)) as store:
         row = store.execute("""
-            SELECT i.state, EXISTS(SELECT 1 FROM receipt_conflict c WHERE c.ref=i.ref)
+            SELECT i.state, EXISTS(SELECT 1 FROM receipt_conflict c WHERE c.ref=i.ref),
+                   EXISTS(SELECT 1 FROM receipt_inbox b WHERE b.ref=i.ref AND b.outcome IS NULL)
             FROM intent i WHERE i.ref=?
         """, (ref,)).fetchone()
     if row is None or row[0] == "READY":
         return "NOT_STARTED"
+    if row[2]:
+        return "PENDING_RECEIPT"
     if row[1]:
         return "REVIEW_REQUIRED"
     return "FOUND" if row[0] == "WAYBILL_CREATED" else "UNKNOWN"
@@ -61,57 +70,109 @@ def post(base, path, ref):
     return {}
 
 
-def accept(db, ref, body):
-    """Compare this receipt only. Use recovery_status() for the whole intent."""
+def stage_receipt(db, ref, body):
+    """Commit one validated, canonical receipt before trying to apply it."""
     if body.get("success") is not True:
-        return False
+        return None
     data = body.get("msgData")
     if not isinstance(data, dict) or data.get("orderId") != ref:
-        return False
+        return None
     bills = data.get("waybillNoInfoList")
     if not isinstance(bills, list):
-        return False
+        return None
     grouped = {"parent": [], "child": [], "return": []}
     kinds = {"1": "parent", "2": "child", "3": "return"}
     seen = set()
     for item in bills:
         if not isinstance(item, dict):
-            return False
+            return None
         kind, no = item.get("waybillType"), item.get("waybillNo")
         # The referenced spec uses strings in its table and integers in examples.
         if type(kind) not in (int, str) or str(kind) not in kinds:
-            return False
+            return None
         if not isinstance(no, str) or not no.strip() or no in seen:
-            return False
+            return None
         seen.add(no)
         grouped[kinds[str(kind)]].append(no)
     if len(grouped["parent"]) != 1:
-        return False
+        return None
     for numbers in grouped.values():
         numbers.sort()  # Receipt order is irrelevant; original number strings remain exact.
     incoming = json.dumps(grouped, sort_keys=True)
     with closing(sqlite3.connect(db, autocommit=False)) as store, store:
+        store.execute("""
+            INSERT INTO receipt_inbox(ref, incoming)
+            SELECT ref, ? FROM intent WHERE ref=? AND state IN ('UNKNOWN', 'WAYBILL_CREATED')
+            ON CONFLICT(ref, incoming) DO NOTHING
+        """, (incoming, ref))
+        row = store.execute("SELECT seq FROM receipt_inbox WHERE ref=? AND incoming=?",
+                            (ref, incoming)).fetchone()
+        return row[0] if row else None
+
+
+def matches(stored, incoming):
+    try:
+        snapshot = json.loads(stored)
+        grouped = json.loads(incoming)
+        return (isinstance(snapshot, dict) and set(snapshot) == set(grouped)
+                and all(isinstance(snapshot[kind], list)
+                        and sorted(snapshot[kind]) == grouped[kind] for kind in grouped))
+    except (ValueError, TypeError):
+        return False  # Preserve unreadable legacy data for review, too.
+
+
+def apply_pending(store, ref):
+    """Inside a single caller-owned write transaction, in receipt commit order."""
+    if not store.in_transaction:
+        raise RuntimeError("receipt processing requires a transaction")
+    rows = store.execute("""
+        SELECT seq, incoming FROM receipt_inbox
+        WHERE ref=? AND outcome IS NULL ORDER BY seq
+    """, (ref,)).fetchall()
+    for seq, incoming in rows:
         store.execute("""
             UPDATE intent SET state='WAYBILL_CREATED', waybills=?
             WHERE ref=? AND state='UNKNOWN'
         """, (incoming, ref))
         stored = store.execute("SELECT state, waybills FROM intent WHERE ref=?", (ref,)).fetchone()
         if stored is None or stored[0] != "WAYBILL_CREATED":
-            return False
-        try:
-            snapshot = json.loads(stored[1])
-            if (isinstance(snapshot, dict) and set(snapshot) == set(grouped)
-                    and all(isinstance(snapshot[kind], list)
-                            and sorted(snapshot[kind]) == grouped[kind] for kind in grouped)):
-                return True
-        except (ValueError, TypeError):
-            pass  # Preserve unreadable legacy data for review, too.
-        # Only duplicate evidence is ignored. A failed write must reach the caller.
-        store.execute("""
-            INSERT INTO receipt_conflict(ref, accepted, incoming) VALUES (?, ?, ?)
-            ON CONFLICT(ref, incoming) DO NOTHING
-        """, (ref, stored[1], incoming))
-        return False
+            raise RuntimeError("receipt has no eligible intent")
+        outcome = "MATCH" if matches(stored[1], incoming) else "CONFLICT"
+        if outcome == "CONFLICT":
+            store.execute("""
+                INSERT INTO receipt_conflict(ref, accepted, incoming) VALUES (?, ?, ?)
+                ON CONFLICT(ref, incoming) DO NOTHING
+            """, (ref, stored[1], incoming))
+        changed = store.execute("""
+            UPDATE receipt_inbox SET outcome=? WHERE seq=? AND ref=? AND outcome IS NULL
+        """, (outcome, seq, ref)).rowcount
+        if changed != 1:
+            raise RuntimeError("lost pending receipt")
+
+
+def drain(db, ref, seq=None):
+    # Acquire the writer before reading the queue. No HTTP inside this transaction.
+    with closing(sqlite3.connect(db, autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)) as store, store:
+        store.execute("BEGIN IMMEDIATE")
+        apply_pending(store, ref)
+        if seq is not None:
+            row = store.execute("SELECT outcome FROM receipt_inbox WHERE ref=? AND seq=?",
+                                (ref, seq)).fetchone()
+            return row == ("MATCH",)
+
+
+def accept(db, ref, body):
+    """Compare this receipt only. Use reconcile() for the whole intent."""
+    seq = stage_receipt(db, ref, body)
+    return seq is not None and drain(db, ref, seq)
+
+
+def resume(db, ref):
+    status = recovery_status(db, ref)
+    if status == "PENDING_RECEIPT":
+        drain(db, ref)
+        status = recovery_status(db, ref)  # A newer pending row also blocks progress.
+    return status
 
 
 def mark_unknown(db, ref):
@@ -127,19 +188,19 @@ def start(db, base, ref):
         return "NO_CREATE"
     body = post(base, "/create", ref)
     accept(db, ref, body)
-    status = recovery_status(db, ref)
+    status = resume(db, ref)
     if status == "UNKNOWN" and body.get("success") is False and body.get("errorCode") == "8016":
         return "QUERY_REQUIRED"
     return status
 
 
 def reconcile(db, base, ref, attempts=2):
-    status = recovery_status(db, ref)
+    status = resume(db, ref)
     for _ in range(attempts):
         if status != "UNKNOWN":
             break
         accept(db, ref, post(base, "/query", ref))
-        status = recovery_status(db, ref)
+        status = resume(db, ref)
     return status
 
 
@@ -308,6 +369,11 @@ def verify(db):
             assert not accept(db, race_ref, post(base, "/receipt/repeat-b", race_ref))
             assert accept(db, race_ref, post(base, "/receipt/same", race_ref))
             assert conflicts() == pending  # Same B deduplicates, matching A never clears a conflict.
+            with closing(sqlite3.connect(db)) as store:
+                outcomes = store.execute("""
+                    SELECT outcome FROM receipt_inbox WHERE ref=? ORDER BY seq
+                """, (race_ref,)).fetchall()
+                assert outcomes == [("MATCH",), ("CONFLICT",)]
             assert reconcile(db, base, race_ref) == "REVIEW_REQUIRED"
             assert start(db, base, race_ref) == "NO_CREATE"
             assert calls[("/query", race_ref)] == calls[("/create", race_ref)] == 0
@@ -328,8 +394,8 @@ def verify(db):
             assert accept(db, "legacy-leg", post(base, "/legacy-receipt", "legacy-leg"))
             assert read_intent(db, "legacy-leg") == legacy_snapshot
             assert reconcile(db, base, "legacy-leg") == "FOUND"
-            # A rejected INSERT must surface as an error. A reliable caller must
-            # retain the evidence until commit, then redeliver that same receipt.
+            # The inbox survives a rejected evidence INSERT. Repeating the same
+            # receipt is optional and cannot create another inbox entry.
             retry_body = post(base, "/legacy-conflict", "legacy-leg")
             prior = conflicts()
             with closing(sqlite3.connect(db)) as store, store:
@@ -346,6 +412,7 @@ def verify(db):
                 with closing(sqlite3.connect(db)) as store, store:
                     store.execute("DROP TRIGGER fail_evidence")
             assert conflicts() == prior and read_intent(db, "legacy-leg") == legacy_snapshot
+            assert recovery_status(db, "legacy-leg") == "PENDING_RECEIPT"
             assert not accept(db, "legacy-leg", retry_body)
             assert not accept(db, "legacy-leg", retry_body)
             retried = [c for c in conflicts() if c[0] == "legacy-leg"]
@@ -354,6 +421,54 @@ def verify(db):
             assert reconcile(db, base, "legacy-leg") == "REVIEW_REQUIRED"
             assert calls[("/legacy-conflict", "legacy-leg")] == 1
             assert calls[("/query", "legacy-leg")] == calls[("/create", "legacy-leg")] == 0
+            # If the first commit fails there is nothing to replay locally.
+            queued = "queued-leg"
+            with closing(sqlite3.connect(db)) as store, store:
+                store.execute("INSERT INTO intent VALUES (?, 'sale-queue', 1, 'UNKNOWN', NULL)", (queued,))
+                store.execute("""
+                    CREATE TRIGGER fail_inbox BEFORE INSERT ON receipt_inbox
+                    BEGIN SELECT RAISE(ABORT, 'injected inbox failure'); END
+                """)
+            missing = response("leg-1")
+            missing["msgData"]["waybillNoInfoList"][2]["waybillNo"] += "-changed"
+            try:
+                for ref, body in [(queued, response(queued)), ("leg-1", missing)]:
+                    try:
+                        accept(db, ref, body)
+                        raise AssertionError("failed inbox insert was hidden")
+                    except sqlite3.IntegrityError as exc:
+                        assert str(exc) == "injected inbox failure"
+            finally:
+                with closing(sqlite3.connect(db)) as store, store:
+                    store.execute("DROP TRIGGER fail_inbox")
+            assert recovery_status(db, queued) == "UNKNOWN"
+            with closing(sqlite3.connect(db)) as store:
+                assert not store.execute("SELECT 1 FROM receipt_inbox WHERE ref=?", (queued,)).fetchall()
+            # With A already stored, local reads still see A. The caller must
+            # withhold acknowledgement and supply B again after the failed insert.
+            assert recovery_status(db, "leg-1") == "FOUND"
+            assert not accept(db, "leg-1", missing)
+            assert recovery_status(db, "leg-1") == "REVIEW_REQUIRED"
+            print("PASS B inbox insert ABORT with A on file -> FOUND; redeliver B -> REVIEW_REQUIRED")
+            # Resend the missing receipt and queue another version before any processing.
+            first, second = response(queued), response(queued)
+            second["msgData"]["waybillNoInfoList"][2]["waybillNo"] += "-changed"
+            seq = stage_receipt(db, queued, first)
+            other = stage_receipt(db, queued, second)
+            assert seq is not None and other is not None and seq < other
+            assert stage_receipt(db, queued, second) == other
+            assert read_intent(db, queued) == ("UNKNOWN", None)
+            assert recovery_status(db, queued) == "PENDING_RECEIPT"
+            assert reconcile(db, base, queued) == "REVIEW_REQUIRED"
+            assert json.loads(read_intent(db, queued)[1])["parent"] == [queued + "-parent"]
+            assert len([c for c in conflicts() if c[0] == queued]) == 1
+            with closing(sqlite3.connect(db)) as store:
+                assert store.execute("""
+                    SELECT seq, outcome FROM receipt_inbox WHERE ref=? ORDER BY seq
+                """, (queued,)).fetchall() == [(seq, "MATCH"), (other, "CONFLICT")]
+            assert not any(ref == queued for _, ref in calls)
+            print("PASS inbox insert ABORT -> UNKNOWN; redelivered A + B + B -> "
+                  "2 receipts in order, 1 conflict, no HTTP")
             print("PASS evidence write: injected ABORT surfaced, original unchanged; "
                   "same receipt retried twice -> 1 conflict for second reference")
             print("PASS conflict review: reordered B + matching A -> 1 pending, REVIEW_REQUIRED; "

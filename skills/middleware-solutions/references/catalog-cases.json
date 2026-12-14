@@ -359,6 +359,25 @@
     "evidence": ["labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
   },
   {
+    "question": "同一票查到另一张主单，运单冲突提交前强停，重启会把原单当成功吗？",
+    "index_cues": ["运单冲突提交前强停", "运单回执收件箱"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify_restart.py", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "运单回执首次入库失败，和查单回执待处理但写冲突失败，都能从原库重放吗？",
+    "index_cues": ["运单回执首次入库失败", "查单回执待处理"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "仓库实测过顺丰生产回调的重投期限、商户签名验签和人工解除运单冲突吗？",
+    "index_cues": ["顺丰生产回调重投期限", "顺丰回调验签和人工解锁"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["运单回执收件箱"], "scenarios": ["carrier-create-unknown"]}
+  },
+  {
     "question": "查单回执子单顺序变了，运单类型从整数变字符串，还能按同一结果重放吗？",
     "index_cues": [
       "分类运单集合重放"
