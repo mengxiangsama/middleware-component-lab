@@ -4790,3 +4790,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　原访问统计、功能口径和版本纠错均在同版服务端通过。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，跳过 3 项 Broker 用例。Skill 格式与链接、42 个场景和 185 条标注问法通过。按同版页面或身份冲突、拒发后重试找到对应命令和证据，并核对多发布者问题仍缺实测。另抽查 MySQL 重投、SKU 价格、Redis 回执和 OCI 镜像。未安装或调用客户端 Skill。
 
 **清理**　9 个隔离容器均已移除。未下载或删除镜像，未创建卷和网络。测试进程已退出，本轮独立 Maven、JAR 和临时构建目录已清理。确认远端后清理校验依赖和一次性检出。
+
+## 2026-12-14 21:00（北京时间）· MySQL 发货续租等锁跨期不能复活
+
+**选题与入口**　同步新 main 核对索引和记录；已有 MySQL/PG 完成回写、Redis/Pg 保留待确认，但长任务的续租没有证据。本轮复用 MySQL 租约任务、代次和回执表，仅增续租与真实锁等待，区别提交回执和延长截止。对照 [MySQL 时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与 [8.0.46 时间函数源](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_timefunc.cc)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16f00e1aa08ac4d90171d4985872a4d211ffa1de)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB READ COMMITTED 回环 TLS。两次 `sh labs/mysql-shipment-lease-claim/verify.sh --renew` 与无参回归均通过。有效续租保持代数、不被较短请求缩短，越过旧截止仍不可被 B 重领；实际等待跨期则拒绝续租，尚未有 B 也不复活；B 以代次 2 领并完成只落一条，其旧代次不能改期限或写回执。单语句反例到期后仍改一行，测试整体回滚。无周期心跳、真实承运商、Redis、跨库或故障转移。
+
+**Skill 与清理**　42 场景、186 案例，问题定位原场景、续租代码与证据；格式、原生项目发现开启前后通过，未发模型调用。三个独立 MySQL、下载和解包已清。记录基线，无 Docker 镜像或 JAR，不动共享缓存；核对远端后清一次性检出。
