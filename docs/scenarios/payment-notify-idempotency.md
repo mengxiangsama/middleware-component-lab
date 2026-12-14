@@ -60,3 +60,11 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 **建议怎么使用？** 回调入口用服务端选定的渠道公钥调用 EasySDK `verifyNotify`，再对照该入口受理的应用与签约收款方，校验状态和金额格式。将验证过的证据传给 MySQL 事务，按可信商户及订单核对预期实付和币种，然后处理通知与交易两层幂等。先提交再确认成功；字段不匹配不改变订单、账本或履约。异常处理和响应文本要依当前渠道协议配套，不从客户端表单选择受信任配置。
 
 [联调步骤与结果](../../labs/mysql-payment-notify-idempotency/README.md#signed-notify-order-match) · [实际 EasySDK 验签](../../labs/mysql-payment-notify-idempotency/VerifySigned.java) · [入账桥接实测](../../labs/mysql-payment-notify-idempotency/signed_bridge.py)。合成签名联调中，改签名后金额、错误签名者、另一个有效签名应用或收款方均不入账；有效签名但异额或商户归属不符的订单同样不入账。正确付款与两类重放只产生一笔交易、一条待履约。未接生产平台及真实回调 HTTP。
+
+<a id="opaque-payment-keys"></a>
+
+## 交易号只差大小写，为什么被 MySQL 当重投？
+
+若渠道合同按原字节区分，用 `VARBINARY` 保存通知号与交易号，并按渠道和商户维持两套独立唯一键。不要把同额或显示相近当同一笔；已付订单识别出另一笔后入待对账，不再履约。先核实渠道的等价规则，不能假定每个平台都允许这类号码。
+
+[MySQL 唯一键和两层入账对照](../../labs/mysql-payment-notify-idempotency/README.md#opaque-payment-keys) · [运行例程](../../labs/mysql-payment-notify-idempotency/verify_opaque_keys.py)：忽略大小写的旧索引发生碰撞，按字节后第二笔待对账、仍只有一条原单履约；未测真实渠道或线上迁移。

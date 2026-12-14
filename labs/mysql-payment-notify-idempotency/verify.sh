@@ -3,7 +3,8 @@ set -eu
 case "${1:-}" in
     '') test "$#" -eq 0; mode=verify.py ;;
     --signed) test "$#" -eq 1; mode=signed_bridge.py ;;
-    *) echo "usage: $0 [--signed]" >&2; exit 2 ;;
+    --opaque-keys) test "$#" -eq 1; mode=verify_opaque_keys.py ;;
+    *) echo "usage: $0 [--signed | --opaque-keys]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s)/$(uname -m)" = Linux/x86_64

@@ -48,6 +48,12 @@
     "evidence": ["labs/mysql-partial-refund-budget/README.md"]
   },
   {
+    "question": "交易号大小写不同却撞唯一索引，MySQL 排序规则误判重投后如何防漏记付款？",
+    "index_cues": ["交易号大小写", "MySQL 排序规则误判重投"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/mysql-payment-notify-idempotency/README.md", "labs/mysql-payment-notify-idempotency/verify_opaque_keys.py"]
+  },
+  {
     "question": "日报商城收银台重复计入，怎样识别跨来源同一笔收款？金额相同但不同交易也会被去掉吗？",
     "index_cues": ["跨来源同一笔收款", "金额相同但不同交易", "商城收银台重复计入"],
     "scenarios": ["daily-sales-day-boundary"],

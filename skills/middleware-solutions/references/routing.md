@@ -45,6 +45,7 @@
 | 注册消息第二行 ID 越界，第一行要不要发 | [校验整条与死信](../../../docs/scenarios/signup-coupon-cdc.md#signup-coupon-invalid-row) | 合成坏包先全校验，限次后进死信；不同于合法消息首张已提交后的暂时错误。 |
 | Canal 一条 INSERT 带两名会员，发一张后重试怎样不多发 | [注册发券 CDC](../../../docs/scenarios/signup-coupon-cdc.md) | 遍历全部行，按活动及会员防重；不是已领券核销、到期退券、库存 CDC 或生产补发。 |
 | 未付款关单退券，旧关单重试时下一单已占券 | [关单与退回原占用](../../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return) | 不是限品门槛或已付款后的换券退款；同库 MySQL 实测仅退原订单的占用，不续期，支付结果未知先对账。 |
+| 支付交易号只差大小写，MySQL 唯一键把两笔合成一笔 | [按原号字节核对](../../../docs/scenarios/payment-notify-idempotency.md#opaque-payment-keys) | 先确认渠道的等价规则，不把同订单同金额当重投；第二笔只进待对账，不是退款或跨来源报表匹配。 |
 | 支付宝回调验签成功，金额、应用、商户或订单不匹配 | [验签后的入账核对](../../../docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) | 签名只认证内容，只有可信渠道身份和本地订单匹配才能进入事务；不是退款查单。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |
 | Broker 停机时下架，恢复后补投并收到旧库存 | [下架补投与 Redis 版本守卫](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) | 区分 MySQL 未发、Broker 未确认与 Redis 陈旧；不是下单扣减，也不把单 Broker 当成集群故障验证。 |
