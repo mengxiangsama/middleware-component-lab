@@ -4854,3 +4854,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS、nats-py 2.13.0、JetStream 2.15.3。两次 `sh labs/nats-mysql-shipment-outbox/verify.sh --late-commit` 和无参回归通过。1 先分配、2 先提交；下游先见 202/12，1 提交后用进度 2 查仍为空。现有按待发与租约扫描、发布并标记，补得 201/7；JetStream 序号 1、2，两个业务投影各一条，无待 ACK。无严格按业务顺序、真实发货、集群或吞吐保证。
 
 **Skill 与清理**　42 场景、201 案例，能按晚提交定位原场景与可运行联调；格式和原生发现开关通过，无客户端模型调用。记录生成物/镜像基线，三组 SQL 与 JetStream、独立下载和解包已清，无 Docker 或 JAR，不动共享缓存。非强推，核对远端后移除一次性检出。
+
+## 2026-12-14 23:00（北京时间，Mac）· 退出后恢复旧 RDB，怎样保留其他设备的登录
+
+**选题与入口**　从 `2ce3d7c` 同步，快进合入发货 Outbox 晚提交和记录 `97a2a2d`。原有保留数据与空库对照没有覆盖恢复早于退出的快照。接续[登录恢复](scenarios/login-session-availability.md#stale-rdb)，新增可选的[同机活跃会话表](../labs/redis-session-outage/active_sessions.py)。见[接入位置](../labs/redis-session-outage/app.py)、[恢复断言](../labs/redis-session-outage/verify.py)、[运行命令与证据](../labs/redis-session-outage/README.md#stale-rdb)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5e0783db00accb284ba3c8721a6811b456cde22f)。
+
+**实测**　macOS 26.5 arm64、Python 3.13.7、redis-py 5.2.1、Redis 7.4.2、SQLite 3.50.4。最终版两次运行 `sh labs/redis-session-outage/verify.sh`。退出已返回 204，恢复旧快照后单库从 401 回到 200。保留当前 SQLite 时，已退出的 A 为 401，仍有效的 B 为 200，快照后新登录缺 Redis 键为 401。同时恢复两份旧备份则 A 为 200。另验退出部分完成后重试、表被锁、缺文件、用户不匹配及过期。只用回环合成账号，未验多主机撤销、Sentinel 或真实身份源。
+
+**回归与检索**　原有停库、空库、过期、断连、读取超时及清理通过。根 Maven 3.9.11 验证通过 11 项，跳过 3 项 Broker 用例。Skill 格式、1220 处本地引用、42 个场景和 207 条标注问法通过。区分旧会话、旧库存与页面缓存，回查发货晚提交、退款和文案恢复。未安装或调用客户端 Skill。
+
+**清理**　已核对测试进程退出，临时 RDB、SQLite、Redis 源码与编译目录、虚拟环境、隔离 Maven 和 JAR 已清理。Docker 只读清点。远端确认后移除一次性检出与校验依赖。
