@@ -10,6 +10,8 @@
 2. 完成入口把专用空闲连接和原票据传给 `complete(conn, ticket)`。它在一个事务内先按 ID、代数和 RUNNING 状态执行 `SELECT ... FOR UPDATE`，再执行 `FINISH_CURRENT`。后者重验票据和 `lease_until > clock_timestamp()`，相等也拒绝。不要把两句拆到不同事务。函数拒绝已在事务中的连接，返回票据时本地提交已成功。
 3. 返回 `None` 时先查任务状态和代数。已完成按事实处理，过期或已换代停止旧工作，不抢写。设置 [lock_timeout](https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-LOCK-TIMEOUT) 后，行锁等待超限会抛出 [55P03](https://www.postgresql.org/docs/17/errcodes-appendix.html)，由事务上下文回滚。确认回滚后可在剩余预算内用原票据有限重试，每次重新验租期。提交结果不明时应先用独立连接核查，不能据此重发货。
 
+若还需插入唯一回执，使用 [Redis Streams 联调路径](../redis-postgres-shipment-lease/README.md#stream-db-lock)。由调用方开启事务，调用 `finish_in_transaction` 后在同一事务写回执，避免提前提交 DONE。
+
 <a id="pg-lease-wait"></a>
 
 ## 只换成数据库时钟为什么还会出错？

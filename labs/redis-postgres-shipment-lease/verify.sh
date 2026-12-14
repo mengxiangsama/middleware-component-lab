@@ -2,11 +2,35 @@
 set -eu
 test "$#" -eq 0
 test "$(id -u)" != 0
-test "$(uname -m)" = x86_64
-test "$(uname -s)" = Linux
+umask 077
+case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64)
+        target=linux-amd64
+        checksum=5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810 ;;
+    Darwin-arm64)
+        target=darwin-arm64v8
+        checksum=19022eadefcbb09274519e88daa3cf3f5888d5fdd96beaf63922285970e6adc3 ;;
+    *) echo "requires Linux x86_64 or macOS arm64" >&2; exit 1 ;;
+esac
+check_archive() {
+    python3 -B - "$1" "$2" <<'PY_HASH'
+import hashlib
+from pathlib import Path
+import sys
+if hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest() != sys.argv[2]:
+    raise SystemExit("archive checksum mismatch")
+PY_HASH
+}
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/redis-pg-shipment.XXXXXXXX")
-trap 'rm -rf -- "$tmp"' EXIT
+cleanup() {
+    if test -e "$tmp/data/postmaster.pid"; then
+        echo "PostgreSQL shutdown unconfirmed, keeping private test directory" >&2
+        return
+    fi
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
@@ -15,10 +39,10 @@ if [ -n "${LAB_REDIS_SERVER:-}" ] && [ -n "${LAB_REDIS_CLI:-}" ]; then
     cli=$LAB_REDIS_CLI
 else
     archive=redis-7.4.12.tar.gz
-    curl -fLsS --connect-timeout 10 --max-time 45 "https://download.redis.io/releases/$archive" -o "$tmp/$archive"
+    curl -q -fLsS --proto '=https' --connect-timeout 15 --max-time 90 "https://download.redis.io/releases/$archive" -o "$tmp/$archive"
     (
         cd "$tmp"
-        printf '%s  %s\n' 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924 "$archive" | sha256sum -c -
+        check_archive "$archive" 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924
         tar -xzf "$archive"
         if ! make -C redis-7.4.12 -j4 MALLOC=libc BUILD_TLS=no OPTIMIZATION=-O1 redis-server redis-cli > redis-build.log 2>&1; then
             tail -60 redis-build.log >&2
@@ -32,10 +56,12 @@ if [ -n "${LAB_PG_ROOT:-}" ] && [ -n "${LAB_PSYCOPG_DIR:-}" ]; then
     pg=$LAB_PG_ROOT
     driver=$LAB_PSYCOPG_DIR
 else
-    base=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-linux-amd64/17.8.0
-    name=embedded-postgres-binaries-linux-amd64-17.8.0.jar
-    curl -fLsS --connect-timeout 12 --max-time 40 "$base/$name" -o "$tmp/$name"
-    (cd "$tmp"; printf '%s  %s\n' 5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810 "$name" | sha256sum -c -; unzip -q "$name" -d package)
+    artifact=embedded-postgres-binaries-$target
+    base=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/$artifact/17.8.0
+    name=$artifact-17.8.0.jar
+    curl -q -fLsS --proto '=https' --connect-timeout 15 --max-time 90 "$base/$name" -o "$tmp/$name"
+    check_archive "$tmp/$name" "$checksum"
+    unzip -q "$tmp/$name" -d "$tmp/package"
     set -- "$tmp"/package/*.txz
     test "$#" -eq 1
     test -f "$1"
@@ -48,4 +74,6 @@ fi
 test -x "$redis"
 test -x "$cli"
 test -x "$pg/bin/postgres"
-PYTHONPATH="$driver" PYTHONNOUSERSITE=1 python3 -B "$here/run_lab.py" "$pg" "$tmp" "$redis" "$cli"
+# No ambient libpq service, address overrides or redis-cli authentication.
+env -i PATH="$PATH" HOME="$tmp" LC_ALL=C PYTHONPATH="$driver" PYTHONNOUSERSITE=1 \
+    python3 -B "$here/run_lab.py" "$pg" "$tmp" "$redis" "$cli"

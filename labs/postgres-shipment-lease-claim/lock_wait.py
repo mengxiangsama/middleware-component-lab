@@ -26,19 +26,26 @@ RETURNING id,epoch
 """
 
 
+def finish_in_transaction(conn, ticket):
+    """Stage DONE under the caller's lock. The caller must commit any receipt with it."""
+    if conn.info.transaction_status != TransactionStatus.INTRANS:
+        raise ValueError("an active transaction is required across both statements")
+    row = conn.execute("""
+        SELECT id FROM job WHERE id=%s AND epoch=%s AND status='RUNNING'
+        FOR UPDATE
+    """, ticket).fetchone()
+    if row is None:
+        return None
+    # A separate statement, still holding this row. now() would be transaction time.
+    return conn.execute(FINISH_CURRENT, ticket).fetchone()
+
+
 def complete(conn, ticket):
     """Own the short transaction so no successful result escapes before commit."""
     if conn.info.transaction_status != TransactionStatus.IDLE:
         raise ValueError("completion needs an idle connection")
     with conn.transaction():
-        row = conn.execute("""
-            SELECT id FROM job WHERE id=%s AND epoch=%s AND status='RUNNING'
-            FOR UPDATE
-        """, ticket).fetchone()
-        if row is None:
-            return None
-        # A separate statement, still holding this row. now() would be transaction time.
-        return conn.execute(FINISH_CURRENT, ticket).fetchone()
+        return finish_in_transaction(conn, ticket)
 
 
 def wait_across_expiry(panel, blocker, worker, ticket, operation):

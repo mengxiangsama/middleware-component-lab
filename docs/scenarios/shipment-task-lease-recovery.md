@@ -13,7 +13,7 @@
 | MySQL 租约、代数与锁后重验时间 | 已有 MySQL 任务表、允许轮询；数据库保存唯一回执，不需要 Redis | [真实 MySQL 8.0.46 示例](../../labs/mysql-shipment-lease-claim/README.md)，验证等锁跨过期限、接手、回滚和同票据重放 |
 | PostgreSQL 租约和代数 | 业务结果由任务表保存；需要处理超时重领和迟到回执；轮询有负载，也不保证严格公平 | [真实 PostgreSQL 例程](../../labs/postgres-shipment-lease-claim/README.md)核对跳锁、到期重领、[锁后拒绝与超时重试](#pg-lease-wait) |
 | Redis Streams 接管 + 有归属的 ACK | 已有 Redis Streams 消费组；需要保护当前待确认项，不能凭旧 Worker 的普通 ACK 完成 | [真实 Redis 例程](../../labs/redis-stream-owner-ack-guard/README.md)，检查 owner 和投递次数；不保护业务数据库写入 |
-| PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)：接管早于业务租期不提前 ACK；数据库提交后未 ACK 可恢复，不声称外部恰好一次 |
+| PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)覆盖先接管后获租约、[回写锁超时和回执插入失败](#stream-db-lock)、提交后漏 ACK 的恢复 |
 
 ## 接入步骤与失败边界
 
@@ -32,7 +32,7 @@ sh labs/mysql-shipment-lease-claim/verify.sh
 # PostgreSQL 单库，macOS arm64 或 Linux x86_64，非 root，Python 3、pip、curl、unzip、tar（支持 xz）
 sh labs/postgres-shipment-lease-claim/verify.sh
 
-# Redis 与 PostgreSQL 同任务联调，Linux x86_64，另需 C 编译器、make、sha256sum
+# Redis 与 PostgreSQL 同任务联调，macOS arm64 或 Linux x86_64，另需 C 编译器和 make
 sh labs/redis-postgres-shipment-lease/verify.sh
 
 # 使用 Redis 7.4.12 的可执行文件，脚本仅启动隔离回环实例
@@ -54,7 +54,17 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 - 返回空时先查状态。过期的旧 Worker 停止回写，由下一轮领取新代。若承运商可能已接单，先[查原单](carrier-create-unknown.md)。
 - 锁超时 `55P03` 要先回滚，确认回滚后可用原票据有限重试。重试仍要锁后重验。提交结果未知先查库，不据此重新交运。
 
-[运行脚本](../../labs/postgres-shipment-lease-claim/verify.sh) · [2026-12-14 单库实测与关键输出](../../labs/postgres-shipment-lease-claim/README.md#pg-lease-wait)覆盖 PostgreSQL 17.8 真实锁等待、过期拒绝、重领与超时恢复。前面 Redis 组合用指定时间验证接管和 ACK，未联调这条锁等待路径。
+[运行脚本](../../labs/postgres-shipment-lease-claim/verify.sh) · [2026-12-14 单库实测与关键输出](../../labs/postgres-shipment-lease-claim/README.md#pg-lease-wait)覆盖 PostgreSQL 17.8 真实锁等待、过期拒绝、重领与超时恢复。Redis 组合下的处理见[等锁时保留待确认项](#stream-db-lock)。
+
+<a id="stream-db-lock"></a>
+
+## Redis 接管后，PostgreSQL 回写等锁或失败，能 ACK 吗？
+
+先用独立连接查已提交的 DONE 和同代回执。查不到就保留待确认项。Redis 的接管只改变消息归属，不能提前换掉数据库租约。已用 PostgreSQL 轮询且无需消息唤醒时，沿用[单库方案](#pg-lease-wait)即可。
+
+- 在 [run_lab.py](../../labs/redis-postgres-shipment-lease/run_lab.py) 用 `claim_current` 只领消息指定的任务。忙行跳过后还要复查。用 `write_current` 先锁后重验，任务和唯一回执一起提交。旧代或过期停止回写。
+- 锁超时 55P03 回滚后，原租期仍有效可有限重试。约束失败 23514 先改正输入。提交结果不明先查库。若已提交但漏 ACK，接手方核实结果后用[当前投递的归属校验](../../labs/redis-stream-owner-ack-guard/ack.lua)确认，不重做发货。
+- [运行脚本](../../labs/redis-postgres-shipment-lease/verify.sh) · [2026-12-14 联调输出](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)。Redis 7.4.12 与 PostgreSQL 17.8 实测等锁跨期、超时和插入失败均保留待确认项，恢复后只一条 12 件回执。省略 ACK 后再接管，旧消费者确认 0、现任 1、重复 0。未验证实际掉电、主从切换或真实承运商。
 
 <a id="trimmed-notification"></a>
 

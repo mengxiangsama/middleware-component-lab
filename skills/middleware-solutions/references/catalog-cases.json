@@ -511,14 +511,44 @@
   {
     "question": "Redis 接管与 ACK 的示例也实测了 PostgreSQL 等锁跨过租期并重试 55P03 吗？",
     "index_cues": [
-      "Redis加PG发货回写锁超时联调"
+      "Redis加PG发货回写锁超时联调",
+      "Redis接管后回写55P03"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/redis-postgres-shipment-lease/run_lab.py",
+      "labs/redis-postgres-shipment-lease/verify.sh",
+      "labs/redis-postgres-shipment-lease/README.md"
+    ]
+  },
+  {
+    "question": "Redis 已经接管发货，PG 把任务改成 DONE 后插入回执报 23514，还能 ACK 吗？",
+    "index_cues": [
+      "发货回执插入失败能否ACK",
+      "23514回滚保留待确认"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/redis-postgres-shipment-lease/run_lab.py",
+      "labs/redis-stream-owner-ack-guard/ack.lua",
+      "labs/redis-postgres-shipment-lease/README.md"
+    ]
+  },
+  {
+    "question": "Redis 和 PostgreSQL 同时主从切换并掉电，是否实测了发货回执和待确认消息一起恢复？",
+    "index_cues": [
+      "Redis加PG发货双主从切换掉电恢复"
     ],
     "scenarios": [],
     "evidence": [],
     "nearby": {
       "index_cues": [
         "发货落库未ACK",
-        "发货回写55P03"
+        "发货回执插入失败能否ACK"
       ],
       "scenarios": [
         "shipment-task-lease-recovery"
