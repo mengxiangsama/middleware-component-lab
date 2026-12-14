@@ -48,3 +48,11 @@ Outbox 保留原记录与事件 ID；下一 Worker 同 ID、同内容复投，�
 ## Redis 恢复了旧 RDB，没到期的商品又显示能买
 
 Redis 的业务版本也会随 RDB 回退；此前成功处理过下架，不代表恢复后能靠同一键继续挡旧消息。受控恢复先阻断旧缓存读取，把新缓存代号保存在 Redis 之外，切到新前缀后只读主库回填。[MySQL＋Redis RDB 恢复实测](../../labs/mysql-redis-stock-view/README.md#rdb-old-stock-recovery)验证旧快照会再显示 3 件，更新代号后新读恢复下架；不是多实例在线切换、Sentinel/Cluster 切换或下单超卖验证。
+
+<a id="warehouse-transfer"></a>
+
+## 同一笔跨仓调拨为啥让页面库存短时跳高或跳低？
+
+若两仓必须在同一提交点完成，逐仓事件即使用独立版本也不能保证合计的一致性。同一 MySQL 事务扣/加两仓并保存 SKU 完整展示快照，由 Redis 单键原子替换一版。不是让两个独立仓自行使用全局版号；真正的跨库、在途库存和实际物流也不能直接套用。
+
+[MySQL＋Redis 实测](../../labs/mysql-redis-stock-view/README.md#warehouse-transfer) · [建表](../../labs/mysql-redis-stock-view/transfer-schema.sql) · [断言](../../labs/mysql-redis-stock-view/verify_transfer.py)：7＋3 调拨到 3＋7，拆两条先后会看到 6 或 14；整版保住 10，乱序和竞争时不改回旧仓分配。

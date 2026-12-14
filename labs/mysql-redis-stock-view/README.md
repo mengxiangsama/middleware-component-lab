@@ -152,3 +152,24 @@ sh labs/mysql-redis-stock-view/verify.sh --rdb-recovery
 [可运行验证](verify_rdb_recovery.py)实际保存一份尚显示 **可售 3 件** 的 RDB，随后 MySQL 和 Redis 都推进到下架。仅例程自己的 Redis 执行不保存的新旧切换（`SHUTDOWN NOSAVE`，勿在共享实例执行），再从同一目录启动；新进程的旧键仍为 **可售 3 件**，原绝对过期时刻不变。推进 MySQL 代号后，旧读者被拒，新代首次回源显示下架。旧代在途库存消息虽可将退役键改为 5 件，新代不受影响；之后真实提交重新上架 2 件，新代显示 2。
 
 **验证范围（2026-12-13）**：Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1、真实 MySQL 8.0.46 和 Redis 7.4.12。只测单 Redis、受控重启、旧 RDB、代号拒绝与回源；没有自动识别快照回退、在线多节点放量屏障、跨库切主、AOF、Sentinel/Cluster、真实 Broker 或生产读写。业务快照和版本以 MySQL 未回退为前提。参阅 [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[`SHUTDOWN NOSAVE`](https://redis.io/docs/latest/commands/shutdown/) 和 [绝对过期时间](https://redis.io/docs/latest/commands/pexpiretime/)。
+
+<a id="warehouse-transfer"></a>
+
+## 同一次调拨分两条消息，总库存为什么短时变成 6 或 14？
+
+**解决什么问题？** 同一 SKU 在东仓 7、西仓 3，调拨 4 件后是东仓 3、西仓 7。若业务在同一提交点完成两边账务，调拨前后总量都应为 10；即使逐仓消息都通过版本门禁，首条减库存让合计短时为 6，首条加库存让合计短时为 14。
+
+**怎么使用？** 如果两边都由同一个 MySQL 主库管理，明确「一笔调拨一个事务、一版完整展示状态」。原调拨号 + 原参数负责业务去重，同 SKU 根行负责串行；事务内扣入出数量、写收据、递增展示版并在 outbox 保存两仓完整快照。投递器读已提交快照；消费者用同一 Redis key 原子发布两仓和总量，确保读者只看到整版。[表结构](transfer-schema.sql) · [事务与缓存代码](verify_transfer.py)。
+
+1. **调拨入口。** 所有改变该 SKU/仓集合的写路径都须遵守根行锁和版本约定；先核剩余量，再同时写两仓和完整快照。来源与数量相同的原号返回原版，异参拒绝。写失败时库存、收据和 outbox 一起回滚。收据是同库证据，不是 WMS 对方已完成的证明。
+2. **Redis 热键。** 示例以一个 Hash 保存版号、东/西数量及总数，`WATCH` 比较旧版，`MULTI/EXEC` 中单次 `HSET` 写完整状态。检测到竞争后重新读版；较旧不覆盖、同版同内容无操作、同版异内容报冲突。版本按精确整数比较（或用保真十进制字符串），不能放进双精度数。多字段必须同一命令读取如 `HMGET`，不能分次拼出新旧两版。
+3. **固定 TTL。** 正常事件不续期；空键不由迟到消息创立，要从主库读取完整权威快照。冷键初始化的加载标识和同时收到新事件的协调，另见[已有回填方案](#warehouse-refill)；本例只证明迟到事件遇到空键不建键，不把热键方案当作全量缓存灾备。库存展示不是结算扣减，下单仍以主库为准。
+4. **取舍。** 若多仓只独立更新且业务允许短时混合，可以沿用按仓比较版号。若为跨库或真实出库、在途、签收，不能假设发生在同一提交点；应明确在途量、可售口径及补偿/对账，另验聚合发布。单 SKU 根锁的吞吐和大仓集合序列化成本需实测。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-transfer
+```
+
+**2026-12-14 实测**，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、MySQL 8.0.46 InnoDB 回环 TLS / PyMySQL 1.1.2、Redis 7.4.12 / redis-py 5.2.1。真实 MySQL 在只扣东仓时注入故障，另一连接无变化、无收据/outbox；正常提交前独立连接也只见 7/3，提交后快照 3/7。用既有逐仓 Redis 脚本实际观察两个顺序的 6 和 14；整版写只看到合计 10。另一轮西仓调回 1 件，利用两条连接触发真实 WATCH/EXEC 竞争，迟到旧版不能替换相邻的大整数新版 4/6，TTL 不延长。重复、异参、库存不足、空键不重建分别核对。这是隔离真实双组件与直接传递 outbox 行，不是消息代理、实际物流、页面或线上并发压测。
+
+[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Redis WATCH](https://redis.io/docs/latest/commands/watch/) · [Redis HSET](https://redis.io/docs/latest/commands/hset/) · [Redis 7.4.12 官方 Hash 测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/hash.tcl)。

@@ -5,8 +5,9 @@ case "$#:${1:-}" in
   1:--rdb-recovery) runner=verify_rdb_recovery.py ;;
   1:--warehouse-vector) runner=verify_warehouse.py ;;
   1:--warehouse-refill) runner=verify_warehouse_refill.py ;;
+  1:--warehouse-transfer) runner=verify_transfer.py ;;
   1:--jetstream|1:--jetstream-puback) runner=verify_jetstream.py ;;
-  *) echo "usage: $0 [--rdb-recovery|--warehouse-vector|--warehouse-refill|--jetstream|--jetstream-puback]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--rdb-recovery|--warehouse-vector|--warehouse-refill|--warehouse-transfer|--jetstream|--jetstream-puback]" >&2; exit 2 ;;
 esac
 mode=${1:-}
 test "$(id -u)" -ne 0

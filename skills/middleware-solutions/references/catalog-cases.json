@@ -156,6 +156,12 @@
     "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/verify_max_deliver.py"]
   },
   {
+    "question": "同一次跨仓调拨总库存跳变，明明只是东仓搬到西仓，调拨完整快照怎样发布？",
+    "index_cues": ["跨仓调拨总库存跳变", "调拨完整快照"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/transfer-schema.sql", "labs/mysql-redis-stock-view/verify_transfer.py"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],
