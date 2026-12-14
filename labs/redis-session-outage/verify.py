@@ -1,10 +1,13 @@
 """Real HTTP + isolated Redis processes. No mocks, Docker or external accounts."""
 import argparse
+from contextlib import closing, contextmanager
 from http.client import HTTPConnection
 import json
 from pathlib import Path
 import platform
 import secrets
+import shutil
+import sqlite3
 import signal
 import socket
 import subprocess
@@ -14,6 +17,7 @@ import time
 
 import redis
 import app
+from active_sessions import ActiveSessions
 from fault_relay import ReplyDroppingRelay
 
 
@@ -74,6 +78,7 @@ def run(binary):
                         if store.ping():
                             require(store.info("server")["process_id"] == child.pid,
                                     "Redis port belongs to another process; aborting without writes")
+                            print(f"Owned redis pid={child.pid} loopback={redis_port}")
                             return child
                     except redis.RedisError:
                         time.sleep(0.05)
@@ -143,6 +148,8 @@ def run(binary):
             for hold_open in (False, True):
                 verify_replies(redis_port, store, credentials, hold_open=hold_open)
             verify_relay_cleanup(redis_port)
+            stop(process)
+            verify_restore(root, start, redis_port, store, credentials)
         finally:
             if server:
                 server.shutdown()
@@ -152,7 +159,157 @@ def run(binary):
             stop(process)
             store.close()
         require(process is None or process.poll() is not None, "test Redis still running")
-    print("CLEANUP: test HTTP thread and Redis processes stopped; both temporary data directories removed")
+    print("CLEANUP: test HTTP thread and Redis processes stopped; temporary data directories and ledgers removed")
+
+
+@contextmanager
+def endpoint(redis_port, credentials, ledger=None):
+    server = app.create_server(redis_port, credentials["username"], credentials["password"],
+                               ttl=120, ledger=ledger)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+    thread.start()
+    try:
+        yield server.server_port
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+        server.store.close()
+        require(not thread.is_alive(), "snapshot HTTP thread still running")
+
+
+def verify_restore(root, start, redis_port, store, credentials):
+    """All sessions below belong to the same synthetic account. Only restore owned files."""
+    original, restored = root / "source", root / "restore"
+    original.mkdir()
+    restored.mkdir()
+    database = root / "active.db"
+    prior = root / "older.db"
+    ledger = ActiveSessions.create(database)
+    user = credentials["username"]
+
+    def login(port):
+        status, body = request(port, "POST", "/login", payload=credentials)
+        require(status == 200 and body["expires_in"] == 120, "snapshot setup login")
+        require(request(port, "GET", "/me", body["token"]) == (200, {"user": user}), "initial read")
+        return body["token"]
+
+    def checked(token):
+        return app.session_key(token, guarded=True)
+
+    def read(port, token, status):
+        code, body = request(port, "GET", "/me", token)
+        require(code == status and (body == {"user": user} if status == 200 else "user" not in body),
+                "wrong restored identity or status")
+
+    def logout(port, token, status):
+        code, body = request(port, "POST", "/logout", token)
+        require(code == status and (body is None if status == 204 else
+                body == {"error": "logout_unconfirmed", "retry": True}), "wrong logout result")
+
+    process = start(original)
+    try:
+        with endpoint(redis_port, credentials) as plain, endpoint(redis_port, credentials, ledger) as guarded:
+            control = login(plain)
+            a, b, pending = (login(guarded) for _ in range(3))
+            keys = [app.session_key(control), checked(a), checked(b), checked(pending)]
+            require(len(set(keys)) == 4 and store.mget(keys) == [user] * 4, "initial sessions")
+            require(store.save(), "snapshot before logout")
+            shutil.copyfile(original / "dump.rdb", restored / "dump.rdb")
+            with ledger.connection() as source, closing(sqlite3.connect(prior)) as snapshot:
+                source.backup(snapshot)
+
+            # The approved session created after SAVE will not be in the restored RDB.
+            newer = login(guarded)
+            for port, token, key in [(plain, control, keys[0]), (guarded, a, keys[1])]:
+                logout(port, token, 204)
+                require(store.get(key) is None, "logout did not remove Redis key")
+                read(port, token, 401)
+            require(not ledger.allows(checked(a), user) and ledger.allows(checked(b), user),
+                    "logout must affect only A")
+            read(guarded, b, 200)
+            stop(process)
+            read(guarded, b, 503)
+            logout(guarded, pending, 503)
+            require(not ledger.allows(checked(pending), user), "revocation did not commit first")
+    finally:
+        stop(process)
+
+    process = start(restored)
+    try:
+        require(store.mget(keys) == [user] * 4 and all(0 < store.pttl(k) <= 120000 for k in keys),
+                "test requires four live entries in the pre-logout RDB")
+        print("SQLite", sqlite3.sqlite_version, "restored live Redis sessions=4")
+        current = ActiveSessions(database)
+        with endpoint(redis_port, credentials) as plain, endpoint(redis_port, credentials, current) as guarded:
+            read(plain, control, 200)
+            read(plain, b, 401)
+            read(guarded, control, 401)
+            read(guarded, a, 401)
+            read(guarded, b, 200)
+            print("PASS restore: Redis-only logout=204, before restore=401, old RDB=200")
+            print("PASS selective logout: old RDB + current SQLite, A=401, B=200, namespaces isolated")
+
+            require(current.allows(checked(newer), user) and store.get(checked(newer)) is None,
+                    "expected an approval without a Redis key after snapshot restore")
+            read(guarded, newer, 401)
+            require(store.get(checked(newer)) is None, "a read must not recreate a session")
+            logout(guarded, newer, 204)
+            print("PASS ledger alone: Redis offline=503, newer login missing from RDB=401, no recreation")
+
+            # Negative control: reverting both stores removes the independent evidence.
+            with endpoint(redis_port, credentials, ActiveSessions(prior)) as stale:
+                read(stale, a, 200)
+            print("PASS rollback limit: old RDB + old SQLite, A=200")
+
+            read(guarded, pending, 401)
+            logout(guarded, pending, 204)
+            logout(guarded, pending, 204)
+            require(store.get(checked(pending)) is None, "retry must clean up the restored key")
+            read(guarded, b, 200)
+            print("PASS partial logout: Redis down=503, restored session denied, retries=204/204, B=200")
+
+            with current.connection() as lock:
+                lock.execute("BEGIN EXCLUSIVE")
+                try:
+                    read(guarded, b, 503)
+                    logout(guarded, b, 503)
+                    before = set(store.scan_iter("lab:checked-session:*"))
+                    status, body = request(guarded, "POST", "/login", payload=credentials)
+                    require(status == 503 and body.get("retry") and "token" not in body,
+                            "partial grant must not issue a credential")
+                    extra = set(store.scan_iter("lab:checked-session:*")) - before
+                    require(len(extra) == 1, "expected one unconfirmed Redis write")
+                    orphan = extra.pop()
+                finally:
+                    lock.rollback()
+            require(not current.allows(orphan, user) and 0 < store.ttl(orphan) <= 120,
+                    "unconfirmed grant must have a TTL and no approval")
+            read(guarded, b, 200)
+            print("PASS ledger locked: read/logout/login=503, unissued key has TTL, B recovers=200")
+
+            offline = root / "offline.db"
+            database.rename(offline)
+            try:
+                read(guarded, b, 503)
+                require(not database.exists(), "missing ledger was recreated")
+            finally:
+                offline.rename(database)
+            read(guarded, b, 200)
+            require(store.set(checked(b), "different-test-principal", xx=True, keepttl=True), "change owner")
+            read(guarded, b, 401)
+            require(store.set(checked(b), user, xx=True, keepttl=True), "restore owner")
+            read(guarded, b, 200)
+            # Contract the approval's deadline only, leaving the Redis TTL positive.
+            with current.connection() as db:
+                db.execute("UPDATE active SET expires_at=0 WHERE session_key=?", (checked(b),))
+            require(store.pttl(checked(b)) > 0, "expected a live key at approval expiry")
+            read(guarded, b, 401)
+            require(current.purge_expired() == 1 and current.purge_expired() == 0, "expiry sweep")
+            read(guarded, b, 401)
+            print("PASS ledger checks: missing=503, restored=200, wrong user=401, expired=401, sweep=1/0")
+    finally:
+        stop(process)
 
 
 class ObservedStore:

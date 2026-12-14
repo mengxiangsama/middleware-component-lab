@@ -64,7 +64,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 商城推荐页最低价被未定价 SKU 拉到零 | [商城 SKU 价格发布](docs/scenarios/catalog-sku-price-publication.md) |
 | 箱子详情点错行、零访问或历史分类怎么算 | [箱子访问与实付口径](docs/scenarios/box-visit-sales-scope.md) |
 | 箱子发布失败，奖品关联为什么还是落库 | [箱子发布与奖品事务边界](docs/scenarios/box-gift-transaction-boundary.md) · [独立事务取连接卡住](docs/scenarios/box-gift-transaction-boundary.md#pool-acquisition) · [提交后审计没落库](docs/scenarios/box-gift-transaction-boundary.md#after-commit-audit) |
-| Redis 暂时不可用要重登吗，Spring Session 怎样保留 Cookie | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) |
+| Redis 暂时不可用要重登吗，Spring Session 怎样保留 Cookie | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) · [恢复旧快照后如何保持退出](docs/scenarios/login-session-availability.md#stale-rdb) |
 | 商品已下架，如何防止旧库存消息把页面改回可售 | [库存展示防乱序](docs/scenarios/stock-display-out-of-order.md) · [Broker 恢复后补投下架](docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) · [已保存却没收到发布确认](docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) · [跨仓调拨合计一致](docs/scenarios/stock-display-out-of-order.md#warehouse-transfer) |
 | ClickHouse 已用 FINAL，旧库存或已删除商品为何还在 | [ClickHouse 跨分片商品当前版本](docs/scenarios/clickhouse-product-current-version.md) |
 | 两人抢最后一件怎样不超卖，或同一人并发下单怎样守住每日限购 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |

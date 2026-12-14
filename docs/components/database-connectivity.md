@@ -114,6 +114,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[Redis 从旧快照恢复后的登录撤销](../scenarios/login-session-availability.md#stale-rdb)用同机 SQLite 逐会话核对。[组合实测](../../labs/redis-session-outage/README.md#stale-rdb)包含锁超时、缺文件，以及两份旧备份一起恢复的反例。
+
 [承运商下单结果未知](../scenarios/carrier-create-unknown.md)时先保存稳定意图，再按原引用查单。SQLite 例程分别验证[强停后查原单](../../labs/python-carrier-create-unknown/README.md#worker-killed)、[冲突提交前从收件箱恢复](../scenarios/carrier-create-unknown.md#receipt-inbox)和[冲突落库后重启仍待核查](../scenarios/carrier-create-unknown.md#conflict-review)。承运端使用本机 HTTP 夹具。
 
 [关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。

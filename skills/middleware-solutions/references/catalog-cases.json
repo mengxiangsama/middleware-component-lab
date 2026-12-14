@@ -327,6 +327,43 @@
     "evidence": ["labs/redis-session-outage/fault_relay.py", "labs/redis-session-outage/verify.py"]
   },
   {
+    "question": "退出已经返回 204，Redis 恢复旧 RDB 后又能访问，怎么只让退出的那台设备失效？",
+    "index_cues": ["退出后恢复旧RDB", "退出成功又恢复登录", "只退出一台设备"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/active_sessions.py", "labs/redis-session-outage/app.py", "labs/redis-session-outage/verify.py", "labs/redis-session-outage/README.md"]
+  },
+  {
+    "question": "登录会话在独立表里还有效，恢复出来的 Redis 却没这个键，要不要自动补回？",
+    "index_cues": ["恢复快照后只有会话表记录"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/verify.py", "labs/redis-session-outage/README.md"]
+  },
+  {
+    "question": "用户退出时 SQLite 已经删了记录，Redis 停机，能否用原会话再退出？",
+    "index_cues": ["退出只删了会话表", "退出失败重试"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/app.py", "labs/redis-session-outage/verify.py", "labs/redis-session-outage/README.md"]
+  },
+  {
+    "question": "SQLite 会话表被锁或文件找不到，Redis 还能查到用户，可以只查 Redis 放行吗？",
+    "index_cues": ["会话表锁超时", "会话表文件丢失"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/active_sessions.py", "labs/redis-session-outage/README.md"]
+  },
+  {
+    "question": "退出之后 Redis 和 SQLite 会话表都恢复了旧备份，这种情况还挡得住吗？",
+    "index_cues": ["Redis和会话表一起回退"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/verify.py", "labs/redis-session-outage/README.md"]
+  },
+  {
+    "question": "Redis Sentinel 切换时，多台主机各自保存 SQLite 会话表，已验证撤销在所有节点同时生效吗？",
+    "index_cues": ["多主机会话撤销同步已验证"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["退出后恢复旧RDB"], "scenarios": ["login-session-availability"]}
+  },
+  {
     "question": "两个Worker查同一个快递引用，却回了不同主单，怎么避免都当幂等成功？",
     "index_cues": [
       "同引用不同运单",

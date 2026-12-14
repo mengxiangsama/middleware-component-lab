@@ -7,10 +7,14 @@ import json
 import os
 import re
 import secrets
+import sqlite3
+import time
 
 import redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
+
+from active_sessions import ActiveSessions
 
 
 def client(port):
@@ -19,11 +23,15 @@ def client(port):
                        retry=Retry(NoBackoff(), 0), retry_on_timeout=False)
 
 
-def session_key(token):
-    return "lab:session:" + hashlib.sha256(token.encode()).hexdigest()
+def session_key(token, *, guarded=False):
+    prefix = "lab:checked-session:" if guarded else "lab:session:"
+    return prefix + hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_server(redis_port, username, password, ttl=120, http_port=0):
+def create_server(redis_port, username, password, ttl=120, http_port=0, *, ledger=None):
+    def key_for(token):
+        return session_key(token, guarded=ledger is not None)
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass  # Never log passwords or bearer tokens.
@@ -50,8 +58,11 @@ def create_server(redis_port, username, password, ttl=120, http_port=0):
             if token is None:
                 return self.reply(401, {"error": "login_required"})
             try:
-                value = self.server.store.get(session_key(token))
-            except redis.RedisError:
+                key = key_for(token)
+                value = self.server.store.get(key)
+                if value is not None and ledger is not None and not ledger.allows(key, value):
+                    value = None
+            except (redis.RedisError, sqlite3.Error):
                 return self.reply(503, {"error": "session_store_unavailable", "retry": True})
             if value is None:
                 return self.reply(401, {"error": "login_required"})
@@ -63,8 +74,11 @@ def create_server(redis_port, username, password, ttl=120, http_port=0):
                 if token is None:
                     return self.reply(401, {"error": "login_required"})
                 try:
-                    self.server.store.delete(session_key(token))
-                except redis.RedisError:
+                    key = key_for(token)
+                    if ledger is not None:
+                        ledger.revoke(key)
+                    self.server.store.delete(key)
+                except (redis.RedisError, sqlite3.Error):
                     return self.reply(503, {"error": "logout_unconfirmed", "retry": True})
                 return self.reply(204)
             if self.path != "/login":
@@ -84,8 +98,12 @@ def create_server(redis_port, username, password, ttl=120, http_port=0):
                 return self.reply(401, {"error": "invalid_credentials"})
             token = secrets.token_urlsafe(32)
             try:
-                saved = self.server.store.set(session_key(token), username, ex=ttl, nx=True)
-            except redis.RedisError:
+                key = key_for(token)
+                expires_at = time.time_ns() // 1_000_000 + ttl * 1000
+                saved = self.server.store.set(key, username, ex=ttl, nx=True)
+                if saved and ledger is not None:
+                    ledger.grant(key, username, expires_at)
+            except (redis.RedisError, sqlite3.Error):
                 return self.reply(503, {"error": "session_store_unavailable", "retry": True})
             if not saved:
                 return self.reply(503, {"error": "session_not_created", "retry": True})
@@ -103,9 +121,11 @@ if __name__ == "__main__":
     parser.add_argument("--redis-port", type=int, required=True)
     parser.add_argument("--http-port", type=int, default=18080)
     parser.add_argument("--ttl", type=int, default=120)
+    parser.add_argument("--ledger", help="pre-provisioned local SQLite active session database")
     args = parser.parse_args()
     server = create_server(args.redis_port, os.environ["LAB_USERNAME"],
-                           os.environ["LAB_PASSWORD"], args.ttl, args.http_port)
+                           os.environ["LAB_PASSWORD"], args.ttl, args.http_port,
+                           ledger=ActiveSessions(args.ledger) if args.ledger is not None else None)
     try:
         server.serve_forever()
     finally:

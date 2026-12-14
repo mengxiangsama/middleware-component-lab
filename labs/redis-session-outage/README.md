@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 用户已经登录，Redis 暂时停机时应提示服务不可用，还是清除登录态、让用户重新登录？退出请求失败后能否声称已经退出？
 
-**建议怎么使用？** 已经采用 Redis 保存不透明会话令牌时，在认证适配器区分「Redis 成功读到空值」与「Redis 命令失败」。前者返回 401；后者返回 503，客户端保留令牌并提示稍后再试。重新登录本身也依赖 Redis 写入，停机时不能用反复登录解决故障。单 Redis 的可用性要求更高时再评估高可用拓扑，本实验不提供故障转移结论。
+**建议怎么使用？** 已经采用 Redis 保存不透明会话令牌时，在认证适配器区分「Redis 成功读到空值」与「Redis 命令失败」。前者返回 401；后者返回 503，客户端保留令牌并提示稍后再试。重新登录本身也依赖 Redis 写入，停机时不能用反复登录解决故障。单 Redis 的可用性要求更高时再评估高可用拓扑，本实验不提供故障转移结论。若恢复的快照早于退出，见[保持已退出会话失效](#stale-rdb)的两库对照。
 
 ## 组件分工与接入位置
 
@@ -20,7 +20,7 @@
 
 ## 最小依赖和运行
 
-需要 Python 3.10+（`venv` 与 pip）、C 编译器、GNU Make、curl、tar，以及下载依赖的网络；不需要 Docker、JDK 或共享依赖缓存。从仓库根执行：
+需要 Python 3.10+（`sqlite3`、`venv` 与 pip）、C 编译器、GNU Make、curl、tar，以及下载依赖的网络；不需要 Docker、JDK 或共享依赖缓存。从仓库根执行：
 
 ```sh
 sh labs/redis-session-outage/verify.sh
@@ -97,6 +97,55 @@ PASS relay failure cleanup: interrupted while holding PONG; acceptor/workers and
 
 [GET 空值语义](https://redis.io/docs/latest/commands/get/) · [redis-py 5.2.1 读取超时处理](https://github.com/redis/redis-py/blob/v5.2.1/redis/_parsers/socket.py#L76-L78) · [连接示例](https://github.com/redis/redis-py/blob/v5.2.1/docs/examples/connection_examples.ipynb) · [回到登录场景](../../docs/scenarios/login-session-availability.md#read-timeout)
 
+<a id="stale-rdb"></a>
+## 退出已返回 204，Redis 恢复旧快照后还会认这次登录吗？
+
+**解决什么业务问题？** A 和 B 是同一账号的两次独立登录。退出 A 后要保持 A 失效，又希望 B 在恢复后继续使用。RDB 只记录生成时的状态。快照若早于退出，恢复时即使 Redis 可访问、键仍有 TTL，也缺少后来的删除记录。
+
+**建议怎么使用？** 若可以让所有人重登，恢复时不要重新启用来源过旧的会话集合。若必须保留其他有效会话，且所有请求都在同一台机器上，下面的例程把 SQLite 活跃会话表单独保留，每次访问要求两边都认可。代价是多一次本地查询、登录和退出要写两个存储，SQLite 不可用也会影响服务。**两边都回到退出之前，仍会错误放行。** 无法确认表的时点就暂停恢复旧会话。
+
+### 接入位置与配置
+
+使用上面的 Python 依赖，另需标准库 `sqlite3`。从仓库根运行同一个脚本，它会自动跑原先的 Redis 单库回归和新对照。
+
+```sh
+sh labs/redis-session-outage/verify.sh
+```
+
+[active_sessions.py](active_sessions.py) 仅在首次准备独立文件时调用 `ActiveSessions.create(path)`。后续用 `ActiveSessions(path)` 打开已有库，传给 [app.py](app.py) 的 `create_server(..., ledger=...)`，或在已有启动参数上加 `--ledger <已准备好的数据库文件>`。登录、鉴权和退出必须路由到同一种模式，使用同一张当前表。两种模式的 Redis 键前缀不同，混用时在错误入口收到 204 也无法确认另一个入口已撤销。示例未验证跨模式迁移。
+
+| 位置 | 两个存储怎样配合 | 结果与恢复 |
+| --- | --- | --- |
+| 登录 | 生成随机令牌，以带前缀的摘要为键。先用 Redis `SET NX EX`，再向 SQLite 插入键、用户和固定截止时间 | 都成功才签发。第二步失败返回 503，不发令牌。Redis 残留键有 TTL，单独存在无法放行 |
+| 鉴权 | Redis 先查会话，再查 SQLite 同键、同用户且截止时间未到的记录 | 任一正常查空、用户不符或已过期返回 401。需要查询的存储报错返回 503。读路径不补建、不续期 |
+| 退出 | 先提交 SQLite 删除，再执行 Redis `DEL`，只删当前会话 | 都确认才返回 204。若后一步失败则返回 503，仍按原令牌重试。前一步已提交就不会因旧 Redis 键恢复而放行 |
+| 过期清理 | `purge_expired()` 按毫秒截止时间清理 SQLite | 鉴权自己检查截止时间，无需等待清理。本例手动调用，未接调度器 |
+
+每次 SQLite 操作用独立连接和单条自动提交语句，锁等待配置为 0.15 秒，`mode=rw` 避免缺文件时自动建空库。两端没有分布式事务。过期依赖可信时间。若请求已经通过鉴权，退出不会撤回已开始的操作。
+
+### 复跑与判定
+
+[verify.py](verify.py) 的 `verify_restore` 使用合成账号和独立回环服务。先为同一合成用户建立四个会话，保存 Redis RDB 和一份 SQLite 对照备份。退出单库对照会话和双查会话 A，分别确认 HTTP 204、Redis 键消失、访问 401。停服后从保存的 RDB 启动另一个 Redis 进程，重新创建 HTTP 服务。独立连接先核对快照中的四个键仍对应原用户且 TTL 为正，再比较 HTTP 结果。
+
+- 单库对照恢复后从 401 变回 200。保留当前 SQLite 时 A 仍为 401，未退出的 B 为 200。仅在独立对照服务中改用旧 SQLite，A 又变为 200。
+- 第四个会话在 Redis 停机时请求退出。SQLite 删除已提交，接口返回 503。恢复后它仍被拒绝，重复两次退出均为 204。快照之后才登录的另一会话只剩 SQLite 记录，返回 401。
+- SQLite 独占锁期间，B 的读取和退出、另一次登录都返回 503。核对登录残留键和未签发结果。释放锁后 B 正常。另验临时移走文件不自动创建、用户不匹配，以及把 SQLite 截止时间调至过去而 Redis 键仍有正 TTL。最后两次清理分别删除 1 行和 0 行。
+
+2026-12-14，macOS 26.5 arm64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2、SQLite 3.50.4。关键输出如下。
+
+```text
+SQLite 3.50.4 restored live Redis sessions=4
+PASS restore: Redis-only logout=204, before restore=401, old RDB=200
+PASS selective logout: old RDB + current SQLite, A=401, B=200, namespaces isolated
+PASS ledger alone: Redis offline=503, newer login missing from RDB=401, no recreation
+PASS rollback limit: old RDB + old SQLite, A=200
+PASS partial logout: Redis down=503, restored session denied, retries=204/204, B=200
+PASS ledger locked: read/logout/login=503, unissued key has TTL, B recovers=200
+PASS ledger checks: missing=503, restored=200, wrong user=401, expired=401, sweep=1/0
+```
+
+这里只测单机受控恢复，未测主从切换、多主机一致性、掉电或真实身份系统。不能将不同主机各自的本地文件当作统一撤销记录。参考 [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[SAVE](https://redis.io/docs/latest/commands/save/)、[SQLite 打开模式](https://sqlite.org/uri.html)、[事务与锁](https://www.sqlite.org/lang_transaction.html)和 [Python SQLite 备份](https://docs.python.org/3.13/library/sqlite3.html#sqlite3.Connection.backup)。[返回场景](../../docs/scenarios/login-session-availability.md#stale-rdb)
+
 ## 竞争、失败与未覆盖范围
 
 - 同一令牌固定 TTL；认证读取不续命，重复读取没有写副作用。退出前已完成鉴权的在途请求不会被撤销操作追溯取消。转账等关键业务仍需在业务提交处检查自身授权与约束。
@@ -105,6 +154,6 @@ PASS relay failure cleanup: interrupted while holding PONG; acceptor/workers and
 - 客户端若要求立即隐藏个人信息，可以清除本机令牌，但应提示服务端撤销未确认；仅清本机不能证明令牌在其他设备失效。不要在 Redis 故障时启用未经设计的本地鉴权缓存。
 - 本例未测 Sentinel/Cluster、主从切换、复制丢写、磁盘故障、网络黑洞、并发压测、Spring Session 或 JWT。Spring 项目请另查[正常跨实例共享与退出](../spring-session-redis/README.md)及[Servlet 过滤器遇到 Redis 停机](../spring-session-redis-filter-outage/README.md)。这两项都没有验证这里的读取超时路径。
 
-成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除两份临时数据目录；中继退出时关闭所有活跃的客户端和上游 socket，并等待接收与转发线程结束。另用真实 Redis PING 建立中继连接，确认两个 socket 仍活跃后注入上下文异常；在客户端主动关闭前核对中继线程和连接均已关闭。包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
+成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除本轮临时数据目录及测试台账；中继退出时关闭所有活跃的客户端和上游 socket，并等待接收与转发线程结束。另用真实 Redis PING 建立中继连接，确认两个 socket 仍活跃后注入上下文异常；在客户端主动关闭前核对中继线程和连接均已关闭。包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
 
 官方依据：[Redis 会话存储](https://redis.io/docs/latest/develop/use-cases/session-store/) · [持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · [SET](https://redis.io/docs/latest/commands/set/) · [DEL](https://redis.io/docs/latest/commands/del/) · [redis-py 5.2.1 重试实现](https://github.com/redis/redis-py/blob/v5.2.1/redis/retry.py)
