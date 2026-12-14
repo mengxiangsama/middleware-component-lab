@@ -5030,3 +5030,11 @@ Skill 格式、链接、42 场景/255 案例通过，临时发现开关均核对
 **回归与检索**　最终版本四次输出一致。基线回滚、正常重启和进程强停用例均回归通过。Maven 3.9.11 通过 11 项，跳过 3 项 RocketMQ 主题用例。Skill 格式、1164 处本地引用、42 个场景和 259 条标注问法通过。区分数据库断连、进程强停、外部退款回包丢失，保留掉电缺口。另抽查运单回执、访问补零和发货租约。未安装或调用客户端 Skill。
 
 **清理**　服务与测试进程已退出，临时文件库、编译类、JAR、根构建与隔离 Maven 均已清理。Docker 仅清点。远端确认后再移除本轮检出与临时校验依赖。
+
+## 2026-12-15 07:00（北京时间）· 兑换返还与新扣分争钱包行
+
+[积分兑换撤销](scenarios/wallet-redemption-reversal.md#spend-vs-reversal)原已验证同向相加，本轮补齐余额有条件的反向写操作。新兑换先锁钱包查原成功记录，再条件减余额并同事务落扣分；现有按原扣账返还不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/048189649138159219a057a6ad9a588664c12184) · [接入和运行](../labs/mysql-wallet-reversal-write/README.md#spend-vs-reversal)
+
+OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB/TLS。跑 `sh labs/mysql-wallet-reversal-write/verify.sh --spend`，在 MySQL 实际观测钱包锁等待。提交后 1000+8000−7000=2000；回滚后 1000 且无返还或扣分记录，重新返还后原扣分号重试成功；重放不增减、换额拒绝、其他钱包不变。默认和 `--shared-balance` 回归通过。未验真实商城授权、跨库、生产故障或负载。
+
+Skill 格式、链接、42 场景/260 案例通过，临时项目发现开关核对，未调用模型。三个 MySQL 测试实例、私用下载及解包依赖已清理；JAR 基线不变，云电脑无 Docker。远端确认和临时检出清理见 Activity。
