@@ -13,6 +13,7 @@
 | MySQL 租约、代数与锁后重验时间 | 已有 MySQL 任务表、允许轮询；数据库保存唯一回执，不需要 Redis | [真实 MySQL 8.0.46 示例](../../labs/mysql-shipment-lease-claim/README.md)，验证等锁跨过期限、接手、回滚和同票据重放 |
 | PostgreSQL 租约和代数 | 业务结果由任务表保存；需要处理超时重领和迟到回执；轮询有负载，也不保证严格公平 | [真实 PostgreSQL 例程](../../labs/postgres-shipment-lease-claim/README.md)核对跳锁、到期重领、[锁后拒绝与超时重试](#pg-lease-wait) |
 | Redis Streams 接管 + 有归属的 ACK | 已有 Redis Streams 消费组；需要保护当前待确认项，不能凭旧 Worker 的普通 ACK 完成 | [真实 Redis 例程](../../labs/redis-stream-owner-ack-guard/README.md)，检查 owner 和投递次数；不保护业务数据库写入 |
+| MySQL 保存任务与结果、Redis Streams 唤醒 | 已有 MySQL 台账且需要消息提醒。Redis 单独回退时既要核对旧回执，也要补扫库内积压 | [裁剪补扫](#trimmed-notification)、[空库重建](#restart-generation)及[旧 RDB 恢复](#rdb-rollback)均已联调，只写同库合成结果 |
 | PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)覆盖先接管后获租约、[回写锁超时和回执插入失败](#stream-db-lock)、提交后漏 ACK 的恢复 |
 
 ## 接入步骤与失败边界
@@ -34,6 +35,9 @@ sh labs/postgres-shipment-lease-claim/verify.sh
 
 # Redis 与 PostgreSQL 同任务联调，macOS arm64 或 Linux x86_64，另需 C 编译器和 make
 sh labs/redis-postgres-shipment-lease/verify.sh
+
+# Redis 旧快照与 MySQL 最新任务，macOS arm64 或 Linux x86_64
+sh labs/redis-mysql-shipment-trim-recovery/verify.sh --rdb
 
 # 使用 Redis 7.4.12 的可执行文件，脚本仅启动隔离回环实例
 python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /path/to/redis-cli
@@ -83,6 +87,22 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 MySQL 继续当唯一业务台账。若确认旧 Stream 要重建，先协调发布和消费，再给新 Stream 分配库内递增代数。消费者 ACK 时使用收到消息时的旧 Stream key，不按当前代数重写。已经发到新 Stream 的提醒需要补读时，消费组从 `0-0` 建组；`$` 会从尾部开始。补扫按原任务号，已提交只重放，RUNNING 仍走租约接管。
 
 [重启恢复教程](../../labs/redis-mysql-shipment-trim-recovery/README.md#restart-generation) · [可运行代码](../../labs/redis-mysql-shipment-trim-recovery/verify_restart.py)。真实 Redis 7.4.12 + MySQL 8.0.46 联调，显式复号对照证明同名重建会误确认，按代隔离不误确认。验证的是关闭持久化的隔离进程重启和同库本地结果，不是线上主从切换或承运商联调。
+
+<a id="rdb-rollback"></a>
+
+## 从旧 RDB 恢复后，发货提醒又出现了一条、又少了一条，怎么处理？
+
+**先确认 MySQL 任务和回执仍是最新的。** Redis 快照可能同时撤销一次 ACK 和一次新投递。原消费组还在时，接管恢复出来的待确认项，同时从 MySQL 查到期未完成任务。即使 `XPENDING` 为 0 也要查库。
+
+| 恢复后的观测 | 接入点和处理 |
+| --- | --- |
+| 旧提醒复现，库内已是 DONE | 消费端按原任务号锁行，核对唯一回执和件数。相符只重放结果，提交后校验本次归属再 ACK。回执缺失或件数不符则停止确认、保留待核查 |
+| 快照后的提醒丢失，库内仍是到期 READY | 在独立补扫任务中按原任务号重新提醒。允许重复投递，写入和完成在同一事务内提交。RUNNING 走租约接管，未到期的继续等待 |
+| 消费组或整个 Stream 已经没了 | 走[换代重建与从头读组](#restart-generation)。只有正文被裁掉则查[裁剪补扫](#trimmed-notification) |
+
+以上假定旧进程已隔离，回执是同库本地效果。若 MySQL 也回退，先对账，暂停自动执行。真实交运结果不明时走[按原引用查承运商](carrier-create-unknown.md)。只需轮询、无需低延迟唤醒时，优先使用上面的 MySQL 单库租约，省去消费组与快照恢复。
+
+从仓库根执行 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh --rdb`。2026-12-15 在 macOS arm64、CPython 3.13.7、Redis 7.4.12、MySQL 8.0.46 和 PyMySQL 1.1.2 上联调。两次加载相同 RDB，独立连接核实 101 和 102 仍各一件。见[恢复步骤与输出](../../labs/redis-mysql-shipment-trim-recovery/README.md#rdb-rollback)、[真实快照和接管](../../labs/redis-mysql-shipment-trim-recovery/verify_rdb.py)及[锁行核对与补扫](../../labs/redis-mysql-shipment-trim-recovery/verify_trim.py)。
 
 <a id="claim-cursor"></a>
 

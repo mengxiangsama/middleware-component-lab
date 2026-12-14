@@ -1597,6 +1597,31 @@
     "evidence": ["labs/redis-mysql-shipment-trim-recovery/README.md", "labs/redis-mysql-shipment-trim-recovery/verify_cursor.py"]
   },
   {
+    "question": "Redis 恢复旧 RDB 后，已 ACK 的发货提醒又回来了，已落库的包裹会再记一次吗？",
+    "index_cues": ["发货旧RDB回退", "已确认发货提醒又出现"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-mysql-shipment-trim-recovery/verify_rdb.py", "labs/redis-mysql-shipment-trim-recovery/verify_trim.py", "labs/redis-mysql-shipment-trim-recovery/README.md"]
+  },
+  {
+    "question": "发货消费组还在，pending 已经清零，快照后投递过的任务却没了，怎么找回？",
+    "index_cues": ["快照后发货提醒丢失", "消费组还在但漏发货"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-mysql-shipment-trim-recovery/verify_rdb.py", "labs/redis-mysql-shipment-trim-recovery/verify_trim.py", "labs/redis-mysql-shipment-trim-recovery/README.md"]
+  },
+  {
+    "question": "发货任务是 DONE，但回执件数不对，接管后还能 ACK 吗？",
+    "index_cues": ["发货DONE与回执不符", "恢复时保留发货待确认"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-mysql-shipment-trim-recovery/verify_rdb.py", "labs/redis-mysql-shipment-trim-recovery/verify_trim.py", "labs/redis-mysql-shipment-trim-recovery/README.md"]
+  },
+  {
+    "question": "Redis 和 MySQL 一起回滚到发货前的备份，能证明承运商不会收到第二次下单吗？",
+    "index_cues": ["发货双库一同回退承运商恰好一次实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货旧RDB回退"], "scenarios": ["shipment-task-lease-recovery"]}
+  },
+  {
     "question": "Redis 重启丢 Stream，消费组重建后旧 ACK 确认新消息怎么办，积压发货提醒如何从 MySQL 补发？",
     "index_cues": [
       "Redis 重启丢 Stream",

@@ -17,7 +17,7 @@
 sh labs/redis-mysql-shipment-trim-recovery/verify.sh
 ```
 
-Linux x86_64 非 root，Python 3＋pip，curl、tar、sha256sum、dpkg-deb、make 和 C 编译器。脚本校验官方 Redis 7.4.12 源码并编译，借 [MySQL 8.0.46/PyMySQL 依赖清单](../mysql-commission-settlement/mysql-env.sh)启动数据库。两者仅监听回环，MySQL 使用 TLS，Redis 仅使用本次临时密码。**脚本里的清空式裁剪只用于合成故障，不能照抄到生产。**
+非 root，Python 3（保留断言）和 pip、curl、tar、make、C 编译器。Linux x86_64 还需 sha256sum、dpkg-deb，macOS arm64 需 shasum。脚本校验官方 Redis 7.4.12 源码并编译，按[Linux](../mysql-commission-settlement/mysql-env.sh)或 [Mac](../mysql-commission-settlement/mysql-macos-env.sh) 准备 MySQL 8.0.46 和 PyMySQL 1.1.2。两者仅监听回环，MySQL 使用 TLS，Redis 仅使用本次临时密码。**脚本里的清空式裁剪只用于合成故障，不能照抄到生产。**
 
 | 阶段 | 实际结果 |
 | --- | --- |
@@ -27,7 +27,7 @@ Linux x86_64 非 root，Python 3＋pip，curl、tar、sha256sum、dpkg-deb、mak
 
 2026-12-11 托管 Debian 13 Linux x86_64 / Python 3.12.16 / PyMySQL 1.1.2，用真实 Redis 7.4.12 和 MySQL 8.0.46 联调。[测试与扫库代码](verify_trim.py) · [XAUTOCLAIM 官方文档及示例](https://redis.io/docs/latest/commands/xautoclaim/) · [XREADGROUP 空正文例子](https://redis.io/docs/latest/commands/xreadgroup/#what-happens-when-a-pending-message-is-deleted) · [Redis 7.4.12 Streams 源码](https://github.com/redis/redis/blob/7.4.12/src/t_stream.c)。
 
-**没有验证**承运商调用、真实扣库存、Redis 重启/主从/集群、多个扫描器长期公平、端到端只发一次、线上裁剪阈值或自动恢复过期租约。本例没有加第二套发货系统，只展示从同一个可信任务表补回唤醒。
+**本次裁剪实验没有验证**承运商调用、真实扣库存、Redis 重启/主从/集群、多个扫描器长期公平、端到端只发一次、线上裁剪阈值或自动恢复过期租约。本例没有加第二套发货系统，只展示从同一个可信任务表补回唤醒。
 
 <a id="restart-generation"></a>
 
@@ -81,3 +81,52 @@ sh labs/redis-mysql-shipment-trim-recovery/verify.sh --claim-cursor
 ```
 
 **2026-12-14 组合实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16/PyMySQL 1.1.2、Redis 7.4.12 与 MySQL 8.0.46 InnoDB TCP/TLS，独立回环）：[业务与游标断言](verify_cursor.py)。12 条未确认，前 10 条没到空闲阈值；第 11 条对应 111 尚未落库，第 12 条对应 112 已提交未 ACK。每趟只从 `0-0` 查第一批，连续两次都是空正文但返回 `11-0`，112 是唯一结果。每次仅查一页且延续游标后，111 新做一次，112 只重放，两个提醒归属 ACK 成功。下一趟前第 9 条变为可接管，109 新做一次；其余 9 条归属和投递次数不变，总计 3 个本地结果。测试用 `XCLAIM … IDLE … JUSTID` 设置空闲时间，不是线上等待、压测、Redis 故障转移、队列部署或真实承运商联调。
+
+<a id="rdb-rollback"></a>
+
+## 旧 RDB 同时带回已确认的发货提醒、丢掉新提醒
+
+**解决什么业务问题？** 发货任务 101 在快照后提交并确认。任务 102 在快照后创建、投递并被领取。Redis 单独回退后，101 回到待确认列表，102 连正文都不在。只接管待确认项会漏掉 102，只按消息重新执行业务又会重复记录 101。
+
+**建议怎么使用？** 已有 Redis Streams 消费组且 MySQL 台账完整时，先隔离旧发布者和消费者，核对任务库没有随快照倒退，再分别核对待确认项和库内积压。原组仍在，保留其位置。组和 Stream 都丢失时另用[换代重建](#restart-generation)。仅靠轮询即可满足时，直接用[同库租约](../../docs/scenarios/shipment-task-lease-recovery.md)。
+
+### 运行与核对
+
+在仓库根执行，无需常驻数据库。依赖见页首。脚本只使用临时回环实例，结束时清理。
+
+```sh
+sh labs/redis-mysql-shipment-trim-recovery/verify.sh --rdb
+```
+
+[恢复例程](verify_rdb.py)在 101 已领取时执行一次手动 `SAVE`，固定这份 `dump.rdb`。之后确认 101，发布并领取 102，再停止原实例。两次恢复都用同一份快照、新的 Redis 进程和数据目录，MySQL 始终在线。自动保存和 AOF 关闭。同步 `SAVE` 会阻塞服务，这里仅用于构造小型隔离样本。
+
+| 核对时点 | Redis | MySQL |
+| --- | --- | --- |
+| 恢复前 | 101 已 ACK，待确认的是 102 | 101 有一条结果，102 为 READY |
+| 读旧 RDB 后 | `XRANGE` 只有 101，`XPENDING` 恢复原消费者和次数，读取新消息为空 | 两个任务都保留 |
+| 接管并确认 101 后 | 待确认数归零 | 102 仍到期未做 |
+| 补扫两次再消费 | 102 获得两个不同消息 ID，分别确认 | 第一次 DONE，第二次 REPLAY，只有一件 |
+| 再次读同一快照 | 101 再次接管，补扫不再投递 | 101 和 102 仍各一件，104 执行中、105 未到期均未改变 |
+
+### 在项目哪里接入
+
+1. **消费端**用唯一的实例名领取或接管。调用 `finish` 前从同一条消息取消息 ID 和任务号。它先核对本次消费者，再调用 [`apply_local`](verify_trim.py)。库内事务锁住任务行，写入唯一结果与 DONE，或核对已有结果。只有提交成功或已核实的重放才执行[原子归属 ACK](../redis-stream-owner-ack-guard/ack.lua)。中途换人时 ACK 返回 0，保留已提交结果，由当前消费者复核。提交结果未知先查库。
+2. **核查异常**时，已完成任务的结果缺失或件数不符就回滚并停止确认，查明原因后按原任务号重试。例程把已知为 1 的测试回执改为 2，确认待处理项仍在，再恢复已知值。线上不能照此猜值修账。回执正常情况下须保持不可变。不能用可被 [Python 优化模式](https://docs.python.org/3.13/using/cmdline.html#cmdoption-O)移除的断言作业务校验。
+3. **补扫端**始终按 [任务表](schema.sql) 的到期 READY 调用 `publish_ready`，独立于消费组进度。接管一页没有结果仍要看[下一游标](#claim-cursor)。本例只有一个待接管项，旧进程已停，空闲阈值设为 0。生产需设合理阈值、有限重试、补扫分页和退避。恢复的旧票据在接管前甚至能与快照完全相符，不能只靠投递次数隔离旧进程。
+
+### 2026-12-15 本机联调证据
+
+macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS、Redis 7.4.12。直接下载与预取依赖运行均通过，核对以下输出。独立数据库连接检查最终状态及逐任务件数。
+
+```text
+PASS before restore: 101 committed and ACKed, 102 delivered and pending
+PASS old RDB: pending 101 returned, 102 missing; mismatched receipt kept 101 pending
+PASS pending=0 but MySQL 102 READY; two scans yielded DONE then REPLAY
+PASS second restore: 101 replayed, no republish, effects=101:1,102:1; 104/105 untouched
+```
+
+另用 `python3 -O` 在独立 MySQL 夹具中直接调用 `apply_local`，同一个 DONE 分别配缺失、两件、一件三种结果。原实现三次都返回 REPLAY，修复后前两次拒绝，最后一次返回 REPLAY。完整实验依赖测试断言，请正常运行。
+
+只覆盖单机 RDB 恢复和合成本地结果。未测试 AOF、故障转移、双库共同回退、线上并发切换或承运商。真实下单结果未知需[按原引用查单](../../docs/scenarios/carrier-create-unknown.md)。
+
+参考 [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[SAVE](https://redis.io/docs/latest/commands/save/)、[7.4.12 消费组持久化实现](https://github.com/redis/redis/blob/7.4.12/src/rdb.c)、[消费组示例](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl)和 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

@@ -96,6 +96,7 @@
 | 卡价 JSON 有字符串金额、美元空或无时区日期，挂牌能不能进涨跌榜 | [卡价来源合同](../../../docs/scenarios/card-grade-return.md#intake-contract) | 先匹配真实成交状态与时间，未知不入榜；Go 入口与 MySQL 同评级排行分别实测。 |
 | 同一卡不同评级都涨、排行榜却显示跌，或最新价跨档后没了前价 | [卡片同评级涨跌和分档](../../../docs/scenarios/card-grade-return.md) | 区分成交身份、最新价分档与按成交行统计；不是日末沿用或小数精度。 |
 | XAUTOCLAIM 返回空批但下一游标不为 0-0，后面的发货提醒却没接管 | [接管游标和下一趟复扫](../../../docs/scenarios/shipment-task-lease-recovery.md#claim-cursor) | 空正文不是本趟完成，也不是被裁剪；单独处理 deleted_ids，Redis 接管不代替数据库租约或承运商对账。 |
+| 恢复旧 RDB 后，已确认的发货提醒又出现、快照后的新任务消失，或 DONE 回执件数不符 | [旧快照下的补扫与回执复核](../../../docs/scenarios/shipment-task-lease-recovery.md#rdb-rollback) | 先确认 MySQL 没有一起回退。旧待确认按结果核对，丢失提醒按到期任务补扫，回执异常不确认。双库同时回退和承运商是否接单需另行核查。 |
 | Redis 重启丢 Stream、旧 ACK 打到新代或消费组重建看不到待办 | [发货唤醒重建](../../../docs/scenarios/shipment-task-lease-recovery.md#restart-generation) | 按代隔离 Stream、用原票据 ACK、查组起点、MySQL 补扫；真实承运商结果未知则另查原单。 |
 
 已知技术栈时先匹配同版本或明确兼容范围。用 MySQL 的项目先呈现已实测的 MySQL 方案；只有 PostgreSQL 证据时说明不能直接视为 MySQL 已实测。用户未提供消息设施时，先给已收录且依赖更少的起点，再按已有 Broker 列选项。每种方案各自引用验证；NATS 实测不能替代 RocketMQ，单库事务不能代表跨库或真实渠道。

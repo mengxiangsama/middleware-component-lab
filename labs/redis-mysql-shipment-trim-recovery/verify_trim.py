@@ -80,7 +80,8 @@ def apply_local(conn, task_id):
             conn.rollback()
             return "UNKNOWN"
         if rows[0][0] == "DONE":
-            assert sql(conn, "SELECT parcel_count FROM shipment_effect WHERE task_id=%s", (task_id,)) == ((1,),)
+            if sql(conn, "SELECT parcel_count FROM shipment_effect WHERE task_id=%s", (task_id,)) != ((1,),):
+                raise ValueError("DONE without matching local effect")
             conn.commit()
             return "REPLAY"
         if rows[0][0] != "READY" or not sql(
