@@ -4946,3 +4946,13 @@ macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3 和 etcd 3.6.8 [单节点回环
 OpenAI 托管云 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`。同范围撞发布锁返回 3572，不同范围可查；切版回滚不退役。旧第 2 页总数 5、2 条，在十分钟逻辑到期前 1 微秒不删、删除回滚后可读；提交后提示刷新，现行版保留，空版直接删头返回 1451。未等真实十分钟，未联调清理调度、API 或线上大榜。既有榜单分页、消费筛选和旧版回归通过。
 
 Skill 格式、链接和 42 场景/233 用例通过；临时项目发现开启/关闭均核对，未执行客户端模型调用。测试实例和数据目录退出并删除，清理本轮 MySQL 包、驱动和解包目录；JAR 基线无变化，云电脑没有 Docker。远端核对及临时检出清理由 Activity 记录。
+
+## 2026-12-15 03:00（北京时间，Mac）· 同一个镜像有几条 amd64 路径，清理后还能复查吗
+
+**选题与入口**　从 `e56c975` 同步，快进保留邀请榜快照回收改动至 `7ac27a8`。目标仓库的直接检查遇到未决分支会暂停，单查一个叶子仍可能漏掉另一份构建。新增[按根摘要逐层核对](scenarios/registry-image-platform.md#tree-audit)，区分重复路径、多份制品与缺失分支。见[组件入口](components/docker-build.md)、[检查器](../labs/oci-registry-platform-gate/platform_gate.py)、[夹具及断言](../labs/oci-registry-platform-gate/verify.py)、[命令与证据](../labs/oci-registry-platform-gate/README.md#tree-audit)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/28e770edda048f36073a35f53c38900ead1f586c)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、Go 1.24.2、Distribution 3.0.0。执行 `sh labs/oci-registry-platform-gate/verify.sh`，另传固定源码归档，整合后再次通过。真实回环仓库中 5 个节点、2 个叶子，命中一条含 4 个摘要的路径。重复路径与两个同配置不同摘要的候选均暂停。已有直接命中时删除另一个子索引，命令行退出 1，标准输出为空，报 404 并给出根与子摘要。恢复原始内容后按原根重查，结果相同。仅核对元数据，未测 Linux 入口、签名、节点拉取和启动或云仓库。
+
+**回归与检索**　7 种异常交换顺序、深度 8/9 和节点数 64/65 边界通过，原有 12 组未决、改 tag、单镜像和停服检查通过。JDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项 Broker 用例。Skill 文件头、925 处本地引用、42 个场景和 237 条标注问法通过。演练唯一命中、重复路径和分支丢失，均找到示例与证据。containerd 选取启动未命中实测。抽查邀请榜、仓区配额、库存与登录。未安装或调用客户端 Skill。
+
+**清理**　6 个临时 Registry 和构建进程均已退出，测试存储、源码包、Go 构建、JAR 和隔离 Maven 已清理。Docker 仅清点。远端核实后移除一次性检出和校验依赖。
