@@ -21,6 +21,7 @@
 | clickhouse-product-current-version | [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | FINAL旧库存；ClickHouse排序键含库存；跨分片旧版本；先选版本再滤删除；DTS落表排查 |
 | checkout-stock-reservation | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 最后一件库存；下单超卖；购物车并发结算；缺货回滚；同一结算请求；MySQL扣库存；下单关单同表；旧结算请求不重开；扣库存锁超时；下单死锁重试；1205/1213；提交断线；08S01；按原键查订单；每日限购并发；跨天取消还原日；重试键不代替额度；购物车改数量；旧结算报价拒绝；已受理同键回原单 |
 | coupon-scoped-threshold | [限品优惠券门槛](coupon-scoped-threshold.md) | 限品优惠券；指定商品券；整车满百；凑满减；按商品范围算门槛；SPU 优惠券；两行同价；改价复算；同券并发下单；核销后失败回滚；一张券叠全单满减；小券比大券便宜；不选优惠券更省；满减规则变更；旧报价不核销；手选券不替换；运营改券门槛或适用 SPU；券和满减一起改版；旧活动与新券拼价；可用不可用重复；指定商品还差多少；排队时优惠券到期；锁后再判有效期 |
+| draw-window-candidates | [前后 N 次活动候选](draw-window-candidates.md) | 前N次后N次参与候选；同一人多次参与只一份资格；先取事件窗口再按人去重；缺序不封版 |
 | localized-promotion-template | [活动提示模板热更新](localized-promotion-template.md) | 印尼语金额分隔符；活动文案占位符热更新；坏模板保留上一版；丢失剩余消费金额 |
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额；整版发布；活动指针；请求不混读；仓区配额旧版回收；跨连接持有旧配额；拣货进程异常退出；原尝试终态 |
 | activity-candidate-filter | [合成活动候选查空](activity-candidate-filter.md) | 合成商城候选为空；Wrapper 跳过 IN；上游没有命中却查到全部；浏览与候选过滤 |

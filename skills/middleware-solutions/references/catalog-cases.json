@@ -1647,5 +1647,19 @@
       "labs/jdk-localized-template-reload/README.md",
       "labs/jdk-localized-template-reload/Verify.java"
     ]
+  },
+  {
+    "question": "前N次后N次参与候选中，同一人多次参与只一份资格，应该先按人去重还是先取记录？",
+    "index_cues": [
+      "前N次后N次参与候选",
+      "同一人多次参与只一份资格"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py"
+    ]
   }
 ]

@@ -15,6 +15,7 @@
 | [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | DTS 实际目标核查、源版本语义、历史迁移、不可达与复制 | ClickHouse 22.8 两实例已验可变键、跨片旧版本与删除及并列冲突；未接 DTS 或线上集群。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、连接池和主从切换、真实支付与跨库预留 | 已验 Java/MySQL 同表建单和释放、1205/1213 整笔回滚与有界重试，以及提交请求/回包丢失后的同键恢复；未验证支付渠道。 |
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 组合版本跨库与缓存、热点根行吞吐和锁超时、多张券或多档活动、已付款后退券规则 | MySQL 已验单券规则改版；已验一券一档活动独立改版、以及同库根行联合发布；已验证预览一次分类生成可用/不可用列表。同库未付关单退原占用已另验；未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
+| [前后 N 次活动候选](draw-window-candidates.md) | 来源闭轮凭证、取消和纠错、多写者、真实活动接入 | MySQL 隔离验证事件窗、参与者去重、闭轮与重投；没有选择获奖人或发放。 |
 | [活动提示模板热更新](localized-promotion-template.md) | Nacos 回调、版本排序和多实例切换 | JDK 独立实测语言包校验与渲染；未运行 Nacos。 |
 | [仓区配额热更新](warehouse-quota-reload.md) | 文件多线程切换、多文件同版本、外部调度终态、结束标识保留和只读副本延迟 | 解析严格性已独立验证；MySQL 验证整版发布、在途引用和回收锁；另验本地同库结果在提交前后强停后的核查与释放，未验证实际派单。 |
 | [合成活动候选查空](activity-candidate-filter.md) | 实际活动 API、测试类型规则、分页插件、大 ID 列表 | 已验 MyBatis-Plus＋MySQL 窗口与候选空集；无真实权限或上游查询。 |
