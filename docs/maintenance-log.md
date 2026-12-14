@@ -4636,3 +4636,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13 x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB、回环 TLS。命令 `sh labs/mysql-wallet-reversal-write/verify.sh --shared-balance` 冷、暖均通过。READ COMMITTED 对照从性能表查见第二事务等待同一钱包行：初值 1000、两笔流水 8000 与 6000 都提交；应用旧值覆盖得到 7000，数据库按当前行累加得到 15000，重试两笔仍 15000；第三钱包保持 77。默认命令回归通过，同一扣账争锁仍只返一次、异常仍回滚。无真实钱包 API、其他写路径并发、跨库或生产迁移证明。
 
 **检索与清理**　区分同扣账重复、历史只读对账、不同扣账共写余额；场景链到代码及命令。目录 38 场景、151 用例，格式、语法、差异及云端 Codex 安装前后识别通过，无模型调用。Docker 不可用，无 JAR 差异，测试数据库退出、下载件和临时数据已清；不动共享 Maven 缓存。核对远端后再清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/72ea818a27a5807d2cd57f696b837e265301ffe4)。
+
+## 2026-12-14 13:00（北京时间）· 邀请榜旧版回收拒绝跨版续页
+
+**选题**　从 `d3ffa992` 核对首页、组件与场景入口、近次提交和待办。已有固定月榜和消费筛选，缺少旧版删除时的续页反馈。[场景](scenarios/invite-contribution-ranking.md#snapshot-retirement) · [例程](../labs/mysql-invite-ranking/README.md#snapshot-retirement) · [MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。前一轮 CI 已绿，不改构建。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS。冷、暖执行 `sh labs/mysql-invite-ranking/verify.sh` 通过。按指定版本同事务删除明细和版头，独立连接在未提交与回滚都仍读到旧第 2 页（21、总数 3）；删除提交后拒绝旧版，不回退新版或伪造空成功；明确刷新才返 24、22 和总数 4。合法空筛选仍返 0；错邀请人和月份也统一不可用。原榜单、实时筛选、金额与覆盖回归通过。不包含 HTTP、现行版指针保护、自动 GC、保留期策略或生产数据。
+
+**检索与清理**　区分实时排名漂移、合法空页和固定版本失效；索引 38 场景、152 例，格式与差异检查通过，云端 Codex 原生发现启用前后通过，未调用模型。无 Docker、无 JAR 差异，MySQL 和临时依赖、实例数据已退出或清理；共享 Maven 缓存未动，远端核对后再清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e7ed4b9c6f22f47e7200c5113d96a6b8820c68c3)。
