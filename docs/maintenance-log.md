@@ -4974,3 +4974,13 @@ Skill 格式、链接及 42 场景/238 用例通过，问法能找到领取 SQL�
 **回归与检索**　复跑裁剪、重建与游标。复用 Mac 临时 MySQL 启动逻辑，循环领奖、作废与外部积分例程均通过。JDK 21.0.5 与 Maven 3.9.11 通过 11 项，跳过 3 项 Broker 测试。Skill 文件头、1274 处本地引用、42 个场景及 242 条标注问法通过。演练旧提醒复现、新任务漏投和已完成回执不符，均找到示例与证据。双库回退后承运商恰好一次无证据。抽查并行关单、查单、登录及领奖。未安装或调用客户端 Skill。
 
 **清理**　临时实例和构建进程已退出，RDB、数据库、归档、解包目录、隔离 Maven 和 JAR 已移除，Docker 仅清点。远端核实后移除一次性检出和校验依赖。
+
+## 2026-12-15 04:30（北京时间，Mac）· 两页行情重复成交，页尾冲突不留下半页价格
+
+**选题与入口**　从 `193978c` 同步。原有 Go 校验与 MySQL 排行分别通过，仍缺跨页重放及整页回滚证据。新增[同评级入榜流程](scenarios/card-grade-return.md#page-replay)，用 [Go 回环读取命令](../labs/go-card-feed-intake/cmd/grade-page/main.go)接入[事件、成交与进度事务](../labs/mysql-card-grade-return/feed_import.py)，复用原窗口查询。见[断言](../labs/mysql-card-grade-return/verify_feed.py)、[步骤和输出](../labs/mysql-card-grade-return/README.md#page-replay)与[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1ea7e378c577756e9faab37d06c15ed0ff573e42)。
+
+**联调**　macOS 26.5 arm64、Go 1.24.2、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。运行 `sh labs/mysql-card-grade-return/verify.sh --feed`，预取、直接下载与文档复跑均通过。页尾改价、改时刻或改变分类，前两笔一起回滚。无关主键冲突 1062 也未推进进度。两个连接提交同一更正页，一次应用、一次重放。独立连接查到 5 份回执、4 笔成交，PSA 9 保留 499.9999 前价，最新 500 在中档，PSA 10 为 900 到 1000。回执存在但成交被改动时拒绝重放。仅合成不可变事件、稳定分页和固定映射，未接真实行情、BI 或历史修订发布。
+
+**回归与检索**　原 MySQL 排行两次通过，Go 输入测试与竞态检查、vet、gofmt 通过。JDK 21.0.5、Maven 3.9.11 通过 11 项，跳过 3 项 Broker 测试。Skill 文件头、1258 处本地引用、42 个场景和 246 条标注问法通过。跨页重号、页尾冲突与落库异常均找到实现和证据。真实市场挂牌转成交自动改榜无实测。另查单页字段冲突、四位精度、日末估值、商城分页与发货恢复。未安装或调用客户端 Skill。
+
+**清理**　临时 MySQL 与回环 HTTP 均已停止，测试目录、数据库包和解包、Go 读取程序、独立 Go 和 Maven 缓存及 JAR 已清理。Docker 仅清点。远端核实后移除一次性检出和校验依赖。
