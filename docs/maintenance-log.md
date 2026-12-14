@@ -4826,3 +4826,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。两次 `sh labs/mysql-sku-price-publication/verify.sh --page`、原无参扩列及回填回归通过。默认升序把无价排前，COALESCE 把真零与无价合并，普通二元游标到不了 NULL；明确分支后每页两项 2/1 → 4/3 → 5/6。同价并排、真正零价保留、NULL 不变。发布两项后独立读取的实时游标重复 2、漏新增低价 5，同一 REPEATABLE READ 只读事务保持原三页。只验证库内数据与固定快照语义，无真实 Web/Java、快照版本服务、性能或线上价格变更。
 
 **Skill 与清理**　42 场景、193 案例，按「真实零价和空价翻页」找到新段落、代码与实测；格式、原生发现的缺失与启用均通过，无客户端模型调用。记录镜像和生成物基线；三个临时实例、下载和解包目录已清，无 JAR 或 Docker 镜像，不动共享缓存。非强推，核对远端再移除检出。
+
+## 2026-12-14 22:00（北京时间，Mac）· Nacos 重发旧文案时恢复已提交版本
+
+**选题与入口**　从 `5840b52` 同步，快进合入 SKU 空价分页及记录 `6ee6ae1`。上轮新订阅会接受旧版，本轮接续[活动文案重启恢复](scenarios/localized-promotion-template.md#nacos-restart)。见[本地快照](../labs/nacos-order-config/src/test/java/PromotionCheckpoint.java)、[跨进程验证](../labs/nacos-order-config/src/test/java/PromotionRestartTest.java)、[运行命令与证据](../labs/nacos-order-config/README.md#promotion-restart)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce73fafa5627c895b586a5726d232394cf36174f)。
+
+**实测**　macOS 26.5 arm64、Docker Desktop 27.3.1、JDK 17.0.16、Maven 3.9.11、Nacos Server 和 Java SDK 3.3.1。用校验过的官方发行包在三个独立单节点实例复跑，每次 4 项通过。强停订阅进程时，若 v4 尚未替换正式文件则重启恢复 v3，已替换但内存尚未切换则恢复 v4。两处金额均核对。重发 v1、同版改稿和无效 v5 均未覆盖 v4，有效 v6 生效。同一快照拒绝第二个写者，原进程退出后可接管。完整旧备份覆盖仍可回退，需要独立版本记录。未测掉电、跨机恢复或本轮默认 Slim 镜像路径。
+
+**回归与检索**　订单与仓库上限隔离、原文案监听均通过。根项目 `./mvnw -B verify` 通过 11 项，跳过 3 项 Broker 用例。Skill 格式、318 处本地引用、42 个场景和 196 条标注问法通过。按重启、双写、旧备份找回证据，跨机房恢复仍标缺口。另查 SKU 分页、仓区配额、发货租约、承运回执和访问看板。未安装或调用客户端 Skill。
+
+**清理**　4 个本轮容器均按 ID 确认移除，测试进程退出，回环端口已释放。未拉取或删除镜像。已清理发行包、隔离 Maven、JAR、SDK 测试数据和构建目录。远端确认后清理一次性检出与校验依赖。
