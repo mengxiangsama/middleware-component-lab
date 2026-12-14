@@ -565,6 +565,31 @@
     "nearby": {"index_cues": ["运单回执收件箱"], "scenarios": ["carrier-create-unknown"]}
   },
   {
+    "question": "原运单已登记，第二份运单回执首次收件前进程就死了，JetStream 能重投并防止按旧单放行吗？",
+    "index_cues": ["运单回执首次收件前中断", "第二份运单回执重投"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "快递复查消息比发布确认先到，或写完收件箱却没有 ACK，接手后如何避免重复登记？",
+    "index_cues": ["快递复查消息先于绑定", "运单收件后未确认"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "运单回执待确认数已经归零，为什么同一票还是要暂停交运？",
+    "index_cues": ["运单回执待确认归零", "运单冲突仍待核查"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "顺丰查单 HTTP 回包在发布到消息流前就丢了，没保存副本，能用 JetStream 原样找回吗？",
+    "index_cues": ["顺丰未发布且无副本的回包原样恢复"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["第二份运单回执重投"], "scenarios": ["carrier-create-unknown"]}
+  },
+  {
     "question": "查单回执子单顺序变了，运单类型从整数变字符串，还能按同一结果重放吗？",
     "index_cues": [
       "分类运单集合重放"

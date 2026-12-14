@@ -83,7 +83,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 前后 N 次参与中同一人出现多次，如何核对候选 | [前后 N 次活动候选](docs/scenarios/draw-window-candidates.md) |
 | 活动文案热改后漏掉剩余消费金额 | [活动提示模板热更新](docs/scenarios/localized-promotion-template.md) |
 | 仓区配额更新失败怎样保留旧版，发布时怎样避免新旧混读 | [仓区配额热更新](docs/scenarios/warehouse-quota-reload.md) · [两仓 YAML 切换](docs/scenarios/warehouse-quota-reload.md#yaml-file-release) · [重启后核对批准版](docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission) · [旧版本安全回收](docs/scenarios/warehouse-quota-reload.md#retention) · [异常退出后核对引用](docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) |
-| 快递下单超时或同引用运单冲突，怎样查原单并避免误接受 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) |
+| 快递下单超时或同引用运单冲突，怎样查原单并避免误接受 | [快递下单结果未知](docs/scenarios/carrier-create-unknown.md) · [首次收件前中断与回执重投](docs/scenarios/carrier-create-unknown.md#receipt-redelivery) |
 | 默认地址改了，旧发货单会不会被重定向 | [默认地址与发货快照](docs/scenarios/shipment-address-snapshot.md) |
 | 发布到目标仓库后，如何确认不是只有 arm64 | [目标仓库镜像架构](docs/scenarios/registry-image-platform.md) · [多层索引与缺失分支](docs/scenarios/registry-image-platform.md#tree-audit) · [架构对了仍启动失败](docs/scenarios/registry-image-platform.md#entrypoint-linux-exec) |
 | 同 SKU 不同价，商城拆包后怎样对应原订单行 | [商城拆包分配](docs/scenarios/shipment-order-line-allocation.md) · [取消未交运包裹](docs/scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel) |

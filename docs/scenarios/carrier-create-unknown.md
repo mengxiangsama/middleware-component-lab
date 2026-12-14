@@ -58,7 +58,7 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 **A 已入账，B 只在内存里时会有这个风险。** 若上游无法保证重投，建议在查单响应入口先提交一份本地收件记录，再处理这票的全部待处理回执。无需再查一遍来猜 B 是什么。这个办法多一次写入，适合能在同机保留 SQLite 文件的小型服务。多实例需要共享持久状态，当前例程未验证跨主机协调。
 
-- 在 [`verify.py`](../../labs/python-carrier-create-unknown/verify.py) 的 `accept()` 中先用 `stage_receipt()` 保存有效分类快照，按引用和快照去重。若 B 首次收件失败，单看数据库仍可能返回 A 的 `FOUND`。此时须暂停，依靠上游重投或人工核实。
+- 在 [`verify.py`](../../labs/python-carrier-create-unknown/verify.py) 的 `accept()` 中先用 `stage_receipt()` 保存有效分类快照，按引用和快照去重。若 B 首次收件失败，单看数据库仍可能返回 A 的 `FOUND`。此时须暂停。已保存原消息时可用[首次入库前的重投路径](#receipt-redelivery)，没有副本时需人工核实。
 - 恢复时调用 `reconcile()`。有 `PENDING_RECEIPT` 时先从本票收件箱按序处理，冲突记录和处理结果一起提交。失败保留原件，禁止交运。处理后若 A 和 B 不同，保留 A 并返回 `REVIEW_REQUIRED`。单条回执匹配成功不能解除整票核查。
 - [运行命令、表结构与结果](../../labs/python-carrier-create-unknown/README.md#receipt-inbox) · [强停与独立重读](../../labs/python-carrier-create-unknown/verify_restart.py)。2026-12-14，macOS arm64、CPython 3.13.7、SQLite 3.50.4/WAL。分别在 B 收件提交后、处理提交前、恢复提交后强停，另验处理标记写失败。新进程恢复后仅一条冲突。该票总共两次回环查单，零次创建。未测真实承运商、掉电或检查后新回执与外部交运的竞争。
 
@@ -74,3 +74,21 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 
 有商城包裹与原行余量时，另见[MySQL＋回环 HTTP 按原承运号恢复](shipment-order-line-allocation.md#handoff-original-reference)：实际核对查询不匹配时不能释放包裹的两件原行分配。这个例程与上面的 SQLite 进程强停、分类运单集合各自独立，不声称合并验证。
+
+<a id="receipt-redelivery"></a>
+
+## 第二份运单还没写入收件箱就停机，第一份能直接采信吗？
+
+**不能仅凭第一份的 `FOUND` 放行。** 假设第一份回执是主单 A，另外还发起了一次复查。B 若在入库前丢失，单查本地收件箱看不到它。应在发起复查前持久登记该票仍欠一份回执。待收期间返回 `AWAITING_RECEIPT`，不要交运、换号下单或猜测缺失的内容。
+
+| 已有条件 | 建议路径 | 取舍 |
+| --- | --- | --- |
+| 原回执已在本地提交 | 用[本地收件箱](#receipt-inbox)恢复 | 省去消息服务，不能还原从未写入的响应 |
+| 已有 JetStream，复查结果能先写入消息流 | 用[逐条重投与收件关联](../../labs/python-carrier-create-unknown/verify_delivery.py) | 服务端保留原消息，SQLite 判重并核对整票。要维护预登记、发布确认、关联记录和保留期限 |
+| 只有一次性 HTTP 响应，上游没有可靠副本 | 暂停并核查，必要时按原引用复查 | 新查询可能已看不到旧回执，不能承诺恢复同一份结果 |
+
+在查单适配器取得发布确认后，绑定预登记的票号和消息流序号。消费者按此绑定核对回执，复用 [`stage_receipt()`](../../labs/python-carrier-create-unknown/verify.py) 持久收件，再提交收件关联，最后逐条确认消息。需要判断整票时调用 `ticket_status()`。关联齐全后才走本地恢复，有冲突仍返回 `REVIEW_REQUIRED`。确认消息只表示已保存处理所需的证据。
+
+已准备好 NATS Server 2.15.3 和 nats-py 2.13.0 时，在仓库根目录运行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。也可用[隔离安装命令与结果对照](../../labs/python-carrier-create-unknown/README.md#receipt-redelivery)。
+
+2026-12-15，CPython 3.13.7、SQLite 3.50.4/WAL 与本机 JetStream 单节点联调。强停三次、正常重启一次消息服务后，原消息第 4 次投递才确认。A 不变，B 只产生 1 条冲突。另一票内容一致，补齐关联才恢复 `FOUND`。范围限每票一次预登记复查，回执为合成输入。未验真实渠道、HTTP 到消息流的可靠投递、多机接管或外部交运。

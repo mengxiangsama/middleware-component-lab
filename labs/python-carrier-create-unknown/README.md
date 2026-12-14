@@ -6,7 +6,7 @@ HTTP 写请求断开时，对方可能已经创建运单。发货任务换 Worke
 
 ## 怎么使用？
 
-1. 使用 Python 3.12+ 标准库和 SQLite 3.37+（`STRICT` 表），无需账号、Docker 或 pip。跨进程例程支持 macOS 和 Linux。保持 Python 断言开启。每票使用一个稳定的外部订单号，一笔销售单分两次发货时分别建立意图。
+1. 基础 HTTP 例程使用 Python 3.12+ 标准库和 SQLite 3.37+（`STRICT` 表），无需账号、Docker 或 pip。[重投例程](#receipt-redelivery)另需 NATS Server 和 nats-py。跨进程例程支持 macOS 和 Linux。保持 Python 断言开启。每票使用一个稳定的外部订单号，一笔销售单分两次发货时分别建立意图。
 2. 在数据库先将本次意图从 `READY` 条件更新为 `UNKNOWN` 并提交，才发第一次创建。后续请求及接管只按已存的同一引用查询。生产也需核对商户、承运渠道和正向/退货等引用作用域。本示例只向本机回环服务发请求。
 3. 针对网关成功、业务失败的两层结果单独判断；重复号只提示查原单。查不到、短时不可见、临时错误或应答缺主单时，不记成功，也不自动新建。按类型读取主、子、签回运单，不靠返回顺序。历史规范表格写字符串、示例给整数；夹具两种都验证，实际按渠道版本规范化。
 4. 查到有效回执，先[持久化收件并按序处理](#receipt-inbox)，再按原意图条件写入 `WAYBILL_CREATED`。恢复时调用 `reconcile()`，有[未解决的回执冲突](#conflict-review)就返回 `REVIEW_REQUIRED`，停止自动推进。交运和平台回写各自需要独立证据。
@@ -103,7 +103,7 @@ PASS inbox recovery -> SIGKILL -> restart: REVIEW_REQUIRED, A kept, B recorded o
 
 **2026-12-14 实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4，两条命令各连跑三次。前两行是首次入箱失败的对照。已有 A 时，B 未能保存，单看数据库仍会得到 FOUND，重新提供 B 后才进入核查。原本没有回执时状态仍为 UNKNOWN。因此调用方必须上抛收件错误、停止推进，不可把之前的成功当作放行依据。后三行来自[跨进程用例](verify_restart.py)中同一票的真实回环 HTTP 和 SQLite/WAL。第一次查到 A，第二次查询仍在途时登记 A。收到 B 后，在收件提交后、写完冲突和处理结果但尚未提交、恢复提交后依次强停各自的子进程。独立读连接在第二次强停前后均看到 `MATCH / NULL`、0 条冲突。另用触发器中止写结果，同样回滚。新进程仅凭原库恢复为 `MATCH / CONFLICT`、1 条冲突，保持 A，另一票仍为 `FOUND`。
 
-只测单机同库、单承运账号、合成承运端。收件箱保存的是分类快照，不含原始签名报文。首次提交前丢失的回执仍依赖上游重投或人工核查。状态只反映当前已提交的证据，不能阻止检查后新到的回执与实际交运竞争。未测掉电、跨主机接管、真实顺丰、保留期清理、人工解锁或平台回写。
+只测单机同库、单承运账号、合成承运端。收件箱保存的是分类快照，不含原始签名报文。首次提交前丢失的回执仍依赖上游重投或人工核查。已持久发布的回执另见 [JetStream 重投与关联](#receipt-redelivery)。状态只反映当前已提交的证据，不能阻止检查后新到的回执与实际交运竞争。未测掉电、跨主机接管、真实顺丰、保留期清理、人工解锁或平台回写。
 
 [SQLite 3.50.4](https://sqlite.org/releaselog/3_50_4.html) · [事务和写锁](https://sqlite.org/lang_transaction.html) · [WAL](https://sqlite.org/wal.html) · [同版本 WAL 测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/wal.test) · [Python 子进程](https://docs.python.org/3.13/library/subprocess.html#subprocess.Popen.kill) · [返回场景](../../docs/scenarios/carrier-create-unknown.md#receipt-inbox)
 
@@ -128,3 +128,64 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 [跨进程验证代码](verify_restart.py)复用 [原意图写入、查单与分类回执](verify.py)。有持久化状态的小规模单机服务可用这里的 SQLite；现有 Java/MySQL 多实例建议把同样的 READY→UNKNOWN 条件写、固定引用和回执保存放在业务库，领取、租期或代次另按[发货任务超时重领](../../docs/scenarios/shipment-task-lease-recovery.md)设计。跨机器续跑需要共享状态，这次的 SQLite 演练不是 MySQL、Broker、任务租约或集群联调。只有渠道协议和可见性实证允许时才考虑同号重发；本例不这么做。
 
 2026-12-12 01:00 北京时间，Debian 13 x86_64、CPython 3.12.16、SQLite 3.53.1/WAL，本机 HTTP 合成承运端保持运行。Linux 实际 SIGKILL 两个实验 Worker，新启动的进程通过同一临时 SQLite 文件找到状态；无数据库断电、承运端重启、真实顺丰、远端平台回写或跨主机测试。标准库即可运行；实验启动的进程、端口和临时数据库由脚本关闭/删除。参考 [SQLite 事务](https://sqlite.org/lang_transaction.html)、[SQLite 隔离](https://sqlite.org/isolation.html)与 [WAL 官方测试源码](https://github.com/sqlite/sqlite/blob/master/test/wal.test)。
+
+<a id="receipt-redelivery"></a>
+
+## 冲突回执还没进 SQLite，怎样原样重投？
+
+**解决什么业务问题？** 已经登记主单 A，另一份复查结果 B 到了消费者，却在第一次 SQLite 提交前停机。原有恢复逻辑只能读到 A。此时重查渠道未必还能拿到 B，改用新引用开单还可能造成重复交运。
+
+**建议怎么使用？** 当复查结果已能可靠写入 JetStream 时，先为本票登记一次待收复查，让消息服务保留响应，直到收件和关联都持久化。若上游只返回一次 HTTP 应答且未保存副本，消费者无法补回发布前就丢失的内容。若回执已在 [SQLite 收件箱](#receipt-inbox)，直接从本地恢复即可。
+
+### 业务接入位置
+
+本例限定单承运账号、每票一次预先声明的额外复查。第一份 A 已入账。三个测试票各有独立的稳定引用。[例程](verify_delivery.py)复用 [`verify.py`](verify.py) 中的回执校验、分类判重与核查逻辑。
+
+1. **发起复查之前**，在同一 SQLite 文件的 `expected_reply` 为该票登记一行。绑定尚未完成、登记缺失或收件关联不完整时，统一暂停。旧的 `recovery_status()` 只知道本地已有回执，走此路径的业务方应改读 `ticket_status()`。
+2. **查单适配器**把返回内容发到 `carrier.recheck`。合成输入从这里开始。发布取得 PubAck 后，`bind_publication()` 把原复查对应的票号绑定到流名和流序号，绑定不可覆盖。消费端不能用报文自报的订单号来选择该写哪张票。若消费早于绑定，先不确认，等绑定完成后处理重投。
+3. **消费端**从文件流 `RECEIPTS` 的持久拉取消费者 `intake` 取消息。用流名和流序号找预登记的票号，再用 `stage_receipt()` 校验引用、主单与分类号码并提交收件。下一笔事务将收件行号写回登记表，只允许首次关联或重放同一行。两个提交之间退出，原消息重投可找到同一行。写失败时向上抛错，保留未确认状态。
+4. **消息确认和整票核查**分开。关联提交后才调用 `ack_sync()`。即使 ACK 丢失，重投也复用原行。业务读取时，`ticket_status()` 核对本票与收件行，再调 `resume()` 处理积压。回执有分歧则保留原快照和冲突，转人工核查。消息已确认、主单已创建都不能证明实际交运。
+
+使用 `AckExplicit` 逐条确认。为复现中断，例程设 `AckWait=1.5s`、`MaxAckPending=1`。实际需按最长处理时间和重试预算配置。错引用在例程结束时故意留作未确认，单条上限会阻塞后续投递。实际系统还需隔离坏消息、告警、限制重试并保留该票的暂停状态。
+
+### 最小运行与结果核对
+
+Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖并验证。
+
+```sh
+(
+  set -eu
+  test "$(uname -s)/$(uname -m)" = Darwin/arm64
+  d=$(mktemp -d "${TMPDIR:-/tmp}/carrier-install-XXXXXXXX")
+  trap 'rm -rf -- "$d"' EXIT
+  pkg=nats-server-v2.15.3-darwin-arm64
+  curl -fsSL --max-time 60 "https://github.com/nats-io/nats-server/releases/download/v2.15.3/$pkg.tar.gz" -o "$d/archive"
+  (cd "$d" && printf '%s  archive\n' a7e25e32247024449e32dcb7129ff416dca3a2cd569fe3c205603ecf8fe5f810 | shasum -a 256 -c -)
+  tar -xzf "$d/archive" -C "$d" "$pkg/nats-server"
+  printf '%s\n' 'nats-py==2.13.0 --hash=sha256:0513dbf63ea0abf2131e273cd02004a7a9b0c93670cdea46722b43f7495b7705' > "$d/requirements.txt"
+  python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: --no-deps --no-compile --require-hashes --target "$d/lib" -r "$d/requirements.txt"
+  "$d/$pkg/nats-server" -v
+  PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$d/$pkg/nats-server"
+)
+```
+
+**2026-12-15 实测**，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3、nats-py 2.13.0。独立进程分别在收件前、收件提交后但关联前、关联提交后但 ACK 前报告到达指定位置，父进程随后对该子进程发送 SIGKILL 并核对退出状态。第一次中断后还正常停止 NATS，复用原存储重新启动，没有重新发布 B 或重建消费者。
+
+```text
+PASS seq=1 delivery=1 killed before inbox: old FOUND, held AWAITING_RECEIPT
+PASS server restart: file stream has 1 message, durable consumer still owes 1 ACK
+PASS delivery=2 killed after inbox: one pending B, missing link holds ticket
+PASS delivery=3 killed after link: SQLite recovery before ACK -> REVIEW_REQUIRED
+PASS seq=1 delivery=4 ACK pending=0: A unchanged, B stored once, 1 conflict, review held
+PASS matching leg: unbound + inbox ABORT held, delivery=3 -> 1 canonical row, FOUND
+PASS wrong reference: no ACK, pending=1, no new row on either leg
+PASS server stopped and temporary store removed
+```
+
+- **票 1** 只发布一份 B。流序号一直是 1，投递计数为 1、2、3、4。第一次旧查询仍返回 `FOUND`，新入口等待。第二次已有 B，关联未提交，仍等待。第三次能在未 ACK 时恢复冲突。第四次确认后，待确认数降为 0，重读仍为 `REVIEW_REQUIRED`，A 原文不变，B 只有一条冲突记录。
+- **票 2** 复查也返回原运单。首次先于绑定，第二次用 SQLite 触发器中止收件写入，两次都不确认。去掉故障后第三次复用原收件行，整票为 `FOUND`，票 1 仍暂停。
+- **票 3** 消息绑定到票 3，正文却写票 2。既不污染票 2，也不把票 3 的旧结果当作复查成功。此时仅这条消息待确认，退出后删除隔离存储。
+
+此验证覆盖单机、固定流及一票一次额外复查。未覆盖消息发布前的丢失、PubAck 遗失后的自动补绑、流删除重建、保留期耗尽、主机掉电、跨机并发、真实渠道或交运动作。多次复查须另有稳定的复查编号和完整范围。发现缺失或无法确认归属时先暂停，不能凭最大序号或消息积压量清零解除。原 HTTP 用例单独回归，两段未做真实承运商端到端联调。
+
+[NATS 消费者与重投](https://docs.nats.io/nats-concepts/jetstream/consumers) · [Server 2.15.3](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [nats-py 2.13.0 示例](https://github.com/nats-io/nats.py/blob/v2.13.0/README.md) · [SQLite 冲突处理](https://sqlite.org/lang_upsert.html) · [返回场景](../../docs/scenarios/carrier-create-unknown.md#receipt-redelivery)
