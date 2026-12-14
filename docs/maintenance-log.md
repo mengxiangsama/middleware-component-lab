@@ -4892,3 +4892,11 @@ macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5 与 SQLite 3
 全新虚拟环境按教程通过 18 项回归及 5 项 HTTP 测试。根项目 Maven 11 项通过，3 项 Broker 测试跳过。Skill 格式与链接检查通过，42 个场景、217 条标注案例通过。同名上传、重复字段和断线重交均可找到[回环实测](../labs/openpyxl-shipment-text-ids/verify_http.py)，跨请求续传保留缺口。另抽查单表、已暂存文件、发货通知、库存、登录和退款。未安装或调用客户端 Skill。
 
 已核实测试进程退出，清理本轮工作簿、SQLite 文件、暂存目录、临时虚拟环境、对照副本、JAR 和独立 Maven 目录。Docker 只做基线清点。发布核实、CI 与检出清理结果另记在本轮本机活动记录。
+
+## 2026-12-15 01:00（北京时间）· 装箱增量先收件，补齐缺口再加件数
+
+**选题与入口**　同步 main 检查首页、组件、场景、Skill、待办、近期提交。上一轮完整状态快照允许忽略早版，但装箱增量若同样忽略就丢件数；本轮复用 MySQL＋JetStream 例程，验证先持久收件、再推进连续位置。[JetStream Pull 消费](https://docs.nats.io/learn/jetstream/pull-consumers) · [NATS 2.15.3](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0bbe69e932119ab0d93bd6d87e64dd154fcf398a)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TLS、JetStream 2.15.3。两次 `sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta` 和一次快照回归通过。201 第 3 条入库且换连接仍在，累计 0；第 1 条到累计 4，第 2 条注入异常则回滚、NAK 触发真重投，顺序应用 2 和 3 后累计 12；重放或异量冲突不多加，另一发货单累计 2，无待 ACK。未验证实际补查、生产装箱、集群、多消费者负载或进程故障。
+
+**Skill 与清理**　42 场景、218 案例，缺第 2 条的新问法能命中场景、例程及证据；格式和原生发现开关通过，无客户端模型调用。镜像与生成物已记录基线，三组 MySQL/NATS、下载与解包已清；无 JAR、无 Docker、不动缓存。非强推，核对远端后移除检出。
