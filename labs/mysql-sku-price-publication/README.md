@@ -41,3 +41,19 @@ sh labs/mysql-sku-price-publication/verify.sh --page
 ```
 
 2026-12-14，OpenAI 托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB／回环 TLS。每页两条：第一段 [2,1] 含真正的零价，第二段 [4,3] 由同价 ¥19.99 进入无价区，第三段 [5,6] 只续无价。变价后，同一游标在实时读重复 2、漏掉新发布 ¥1 的 5；同一 REPEATABLE READ 只读快照保留原来三页。无实际快照发布任务、Redis、MyBatis 或分页性能验证。参见 [MySQL NULL 处理](https://dev.mysql.com/doc/refman/8.0/en/working-with-null.html) 与 [LIMIT 优化和同值排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)。
+
+<a id="nullable-price-dto"></a>
+
+## SQL 无价正确，Java 接口却给「0 元」
+
+**解决什么问题？** 查询中未定价的商品是 SQL NULL，但推荐接口若用 `double` 或把空值兜底成 0，会把「没有可发布价格」显示为免费；全局省略空字段也可能让客户端没法确认状态。
+
+**建议怎么使用？** MySQL 只取已发布且仍上架的最小价；Java DAO 通过 `getBigDecimal` 保留 NULL 和精确金额，不做 `orElse(0)`。在 API 的展示 DTO 明确区分 `PRICED` 与 `UNPRICED`，只在这个必须显式空值的字段覆盖 Jackson 的全局 `NON_NULL`。可在新接口使用下述十进制字符串契约；已有客户端依赖 JSON number 时保留原类型，用可空 `BigDecimal` 和明确状态做兼容升级，不把已有字段直接改成字符串。
+
+1. 用 [SQL](display-price.sql) 从 SPU 左连合格 SKU；过滤条件放在连接上，无价 SPU 仍能留在列表。
+2. Java repository 用可空 BigDecimal 栏位，映射到 [展示 DTO](PriceResponse.java)。新接口例：`{"spuId":"2","priceState":"PRICED","displayPrice":"0.00"}` 对比 `{"spuId":"3","priceState":"UNPRICED","displayPrice":null}`。客户端先判状态，再决定是否展示金额；结算应重新核价，不信展示 DTO。
+3. 运行：`sh labs/mysql-sku-price-publication/verify.sh --dto`。需要 x86_64 Linux、JDK 21（含 keytool）、Python 3、MySQL 8.0.46、Connector/J 8.4.0、Jackson Databind/Core 3.3.0 与 annotations 2.23。脚本用隔离 MySQL、回环 TLS；复用[依赖清单](../mysql-jackson-box-drilldown/artifacts.txt)并验 SHA-256，无需 Maven 缓存。
+
+2026-12-15：真实 MySQL → Connector/J → DTO → Jackson，再读取实际 JSON 核对字段类型及是否存在。负对照 `getDouble` 将真零、SQL NULL 都读成 0，只有 `wasNull()` 区分。好路径读到 “19.99”、合法 “0.00” 与显式 JSON null；另一个连接尚未提交价格时仍为空，提交后是 “17.49”，下架后又为 null，独立免费商品始终保留 “0.00”。未验证 HTTP、MyBatis 映射、旧前端兼容、缓存和真实结算。
+
+[JDBC ResultSet](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/ResultSet.html) · [Connector/J 类型转换](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-type-conversions.html) · [Jackson 3.3](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.3)

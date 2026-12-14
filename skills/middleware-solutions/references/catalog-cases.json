@@ -2490,5 +2490,21 @@
       "labs/mysql-order-timeout/parallel-claim.sql",
       "labs/mysql-order-timeout/parallel_close.py"
     ]
+  },
+  {
+    "question": "商城 Java 接口把无价变零元，怎么保留 Jackson 显式空价，让商品下架后接口不显示免费？",
+    "index_cues": [
+      "Java 接口把无价变零元",
+      "Jackson 显式空价",
+      "下架后接口不显示免费"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/mysql-sku-price-publication/README.md",
+      "labs/mysql-sku-price-publication/display-price.sql",
+      "labs/mysql-sku-price-publication/PriceResponse.java"
+    ]
   }
 ]

@@ -14,7 +14,7 @@
 | dormant-user-return-payment | [沉默回流付费](dormant-user-return-payment.md) | 沉默30天回流付费；30个完整无访日；回访后成功收款；LAG保留跨月访问；断档不是沉默；注册后首次访问并付费；延迟首访；注册日覆盖缺口 |
 | first-payment-cohort | [首次付费统计与补录](first-payment-cohort.md) | 新增付费人数；全站首付；品类首付；历史补录；首付日期重算；接收截止；当天注册付费；并发补录；影响日期；首付日不能被晚单推后；首付日报旧任务覆盖；补录后发布新版本；错误支付撤销首付后移；最后有效付款撤销归零；补录和撤销同时改首付；争锁顺序不同影响日期不同 |
 | box-list-price-view | [盲盒列表按当前访客显示和排序](box-list-price-view.md) | 盲盒列表游客显示零元；公开促销价和券后价；列表价格排序不一致；真零券后价；退出后恢复公开价；相同列表地址会员价缓存；退出后旧验证标记；先分页漏掉低价箱子；会员价排序续页；报价变动游标重复；变价旧续页要求重刷；续页代号与行同快照 |
-| catalog-sku-price-publication | [商城 SKU 价格发布](catalog-sku-price-publication.md) | 未定价 SKU；扩列后默认零价；商城推荐最低价显示零；占位零与真实零价；旧价格回填覆盖新价；无可展示价格；未定价放最后；真实零价和空价翻页；跨进无价区 |
+| catalog-sku-price-publication | [商城 SKU 价格发布](catalog-sku-price-publication.md) | 未定价 SKU；扩列后默认零价；商城推荐最低价显示零；占位零与真实零价；旧价格回填覆盖新价；无可展示价格；未定价放最后；真实零价和空价翻页；跨进无价区；Java 接口把无价变零元；Jackson 显式空价；下架后接口不显示免费 |
 | box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因；箱子改分类历史金额；当前目录与下单时分类；分类历史缺失或重叠；箱子详情点错行；长箱子编号JSON舍入；文本维度与原值筛选 |
 | box-gift-transaction-boundary | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 箱子发布失败奖品还在；奖品查询读旧版；接口 REQUIRES_NEW；Spring 自调用事务；奖品关联一起回滚；REQUIRES_NEW 取连接超时；并发箱子发布占满 Hikari；AFTER_COMMIT 插入成功未落库；发布审计另开事务 |
 | login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；退出后恢复旧RDB；退出成功又恢复登录；只退出一台设备；恢复快照后只有会话表记录；退出只删了会话表；会话表锁超时；会话表文件丢失；Redis和会话表一起回退；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效；登录写入超时；鉴权读取超时；会话查空和超时；退出超时重试；Spring Session 过滤器503；停库保留登录Cookie；恢复旧草稿 |
