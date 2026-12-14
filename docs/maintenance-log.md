@@ -4770,3 +4770,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、Linux 6.18.64、CPython 3.12.16、GNU readelf 2.44、Distribution 3.0.0。两次运行 `sh labs/oci-registry-platform-gate/verify-runtime.sh`，并独立跑原 `verify.sh`，使用校验过的预取归档。本轮五组 amd64 元数据均通过。按摘要取回合成层，正常入口和 amd64 helper 退出 0；arm64 helper 路径先见入口标记、后见 ENOEXEC，shell 退出 126；CRLF/缺 shebang/缺执行权限的直接入口分别为 ENOENT/ENOEXEC/EACCES。显式 shell 可以绕过仅首行为 CRLF 的夹具问题，不能据此放行直接入口。没有容器、镜像内依赖、Canal、ACR 或 ACK 联调。
 
 **Skill 与清理**　42 场景、180 案例，新增问题连接场景/代码/实测；格式和原生安装发现检查通过，无模型调用。记录生成物和镜像基线。包括初次输出断言修正前的运行在内，测试进程和临时层、归档、解包与存储目录均已清；无新增 JAR 或 Docker 镜像。不动共享缓存，核对远端后移除一次性检出。
+
+## 2026-12-14 20:00（北京时间，Mac）· 发货回写失败后谁能确认消息
+
+**选题与入口**　从 `f5387fd` 同步，后续快进合入镜像入口验证 `b79d0e9`。上轮只在 PostgreSQL 单库验证锁后验期，原有 Redis 组合使用固定时间。[发货任务接管](scenarios/shipment-task-lease-recovery.md#stream-db-lock)现在能回答等锁、回滚和漏确认时如何处理。复用[锁后判定](../labs/postgres-shipment-lease-claim/lock_wait.py)与[当前投递校验](../labs/redis-stream-owner-ack-guard/ack.lua)。见[运行命令与证据](../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)、[联调代码](../labs/redis-postgres-shipment-lease/run_lab.py)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7114b06e57d7f68203372e570f756c7a13b5ea8c)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、psycopg 3.3.2、Redis 7.4.12、PostgreSQL 17.8。运行 `sh labs/redis-postgres-shipment-lease/verify.sh`，从头构建、复用隔离二进制及合入后复跑结果相同。A 等锁过期未写入，B 只领目标任务。锁超时 55P03 和插入失败 23514 都回滚，待确认项留给 B。第 2 代重试成功，省略 ACK 后 C 接管，旧 B、当前 C、重复 C 确认依次为 0、1、0，仅一条 12 件回执。未测实际掉电、主从切换、线上交运或 Linux 运行。
+
+**回归和检索**　原 SHIP-42、`sh labs/postgres-shipment-lease-claim/verify.sh` 单库回归均通过。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 用例跳过。Skill 格式与链接、42 个场景及 182 条标注问法通过。按 Redis 接管后回写超时、插入失败能否 ACK 找到组合证据。双主从切换掉电仍缺，另查单库、快递下单及镜像入口。未安装或调用客户端 Skill。
+
+**清理**　6 个 Redis、7 个 PostgreSQL 隔离实例均已退出，登记端口无监听。已清理本轮源码、二进制、服务数据、驱动、隔离 Maven 和 JAR。未创建 Docker 资源，未动共享缓存。确认远端后清理一次性检出及本轮临时补丁。
