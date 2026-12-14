@@ -39,7 +39,7 @@
 | registry-image-platform | [目标仓库镜像架构](registry-image-platform.md) | 目标仓库架构；amd64 与 arm64；镜像索引；单 manifest；tag 覆盖；OSS 镜像归档；嵌套镜像索引；外层没有amd64；镜像缺少platform；直接匹配和嵌套并存 |
 | java-ci-maven-bootstrap | [Java CI Maven 启动检查](java-ci-maven-bootstrap.md) | Maven Wrapper下载失败；Java测试没有开始；Maven发行包校验；Wrapper冷启动；解包缓存没有重新校验；POM解析错误；发行包下载有限重试；依赖缓存命中仍下载失败；Maven Central 一直 429；Apache 归档同摘要 |
 | carrier-create-unknown | [快递下单结果未知](carrier-create-unknown.md) | 快递下单超时；换单号重试；承运商查单；顺丰8016；主子运单；应答丢失；同引用不同运单；运单回执冲突；分类运单集合重放；快递下单进程被强停；Worker重启查原单；发送前中断查空；运单冲突待核查；重启后运单冲突丢失；冲突回执重复入库；运单冲突写入失败 |
-| shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；等锁跨过到期；旧 Worker 拒绝回写；发货提醒被裁剪；pending归零但未做；Redis无正文MySQL补扫；Redis 重启丢 Stream；消费组重建；旧 ACK 确认新消息；XAUTOCLAIM 空批；接管游标；下一趟复扫 |
+| shipment-task-lease-recovery | [发货任务超时重领](shipment-task-lease-recovery.md) | 发货任务超时；Worker失联；超时重领；旧回执；迟到ACK；消费组接管；发货落库未ACK；接管早于数据库租期；MySQL 单库租约；PostgreSQL发货租约；回执等锁时过期；发货回写55P03；等锁跨过到期；旧 Worker 拒绝回写；发货提醒被裁剪；pending归零但未做；Redis无正文MySQL补扫；Redis 重启丢 Stream；消费组重建；旧 ACK 确认新消息；XAUTOCLAIM 空批；接管游标；下一趟复扫 |
 | shipment-outbox-event | [发货落库后发布事件](shipment-outbox-event.md) | 发货落库；待发事件件数；触发器与事件内容；发货Outbox；出库后发消息；MySQL发货事件；发了没标记；Outbox重投；同事件件数冲突；binlog事务边界；发货CDC断点；Canal多行变更；RocketMQ发货重投；Canal回滚行不发送；Canal重启续读；meta.dat 位点；Canal位点未刷新重发；Canal按库表分Topic；Canal动态Topic；发货库存消息分流；Canal默认Topic；binlog 轮转偏移变小；旧日志清理拒绝跳读；Canal 空目录；重启后只收到新消息；从备份 meta.dat 恢复；补回漏发事件；Canal 位点备份截断；恢复前校验 meta.dat |
 | shipment-address-snapshot | [默认地址与发货快照](shipment-address-snapshot.md) | 默认地址变更；发货地址快照；同单改址；旧版本消息；交接结果未知 |
 | shipment-order-line-allocation | [商城拆包与原订单行分配](shipment-order-line-allocation.md) | 订单表能否用发货表；商城拆包；同 SKU 不同价格；原订单行；分批发货余量；取消包裹释放原行；交运未知不要释放；商城拆包断线按原交运号查询 |

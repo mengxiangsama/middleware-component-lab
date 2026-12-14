@@ -29,7 +29,7 @@
 | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 真实 API 授权、断线结果未知、覆盖凭证来源、历史关联缺失与部分撤销 | 已验 MySQL 只读分类及一次全额返还、并发和余额回滚；另验不同扣账同钱包并发，行内累加避免余额覆盖；未验其他扣减路径、跨库与生产迁移。 |
 | [钱包和背包价值筛选](wallet-bag-segment.md) | 真实跨库事件接收、纠错发布、实际报表和充值/核销等其他变动 | 已验同库单查询、拆读、分开提交中间态，以及以共同序号成对发布；未联调真实 CDC、跨库或生产。 |
 | [未付款订单到期关单](order-unpaid-timeout.md) | RocketMQ 云版客户端、真实调度集群、可靠发消息与 DLQ | 已分别实测 OSS RocketMQ + MySQL、JetStream + MySQL 单节点和补扫；另验 JetStream 上限告警与补扫，未实现持久化告警或自动 DLQ；真实云版和生产链路未覆盖。另验 Quartz RAMJobStore 错过点和手动触发独立补扫，另验单节点 JDBCJobStore 在关单事务提交前后强停的实际重放；未验 PowerJob、数据库停机和多节点接管。 |
-| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 持久化恢复、主从切换、长期补扫退避、外部幂等、跨服务异常 | 已联调 Redis/Pg 接管与 ACK；MySQL 独立验租期与回写；Redis＋MySQL 另验裁剪后补扫、无持久化重启后的代隔离与消费组起点，未做真实承运商联调。 |
+| [发货任务超时重领](shipment-task-lease-recovery.md) | Redis 持久化恢复、主从切换、长期补扫退避、外部幂等、跨服务异常 | 已验 MySQL 单库及 [PostgreSQL 锁后验期与超时重试](shipment-task-lease-recovery.md#pg-lease-wait)。Redis/Pg 已验接管和 ACK，真实锁等待待联调。Redis＋MySQL 已验裁剪补扫、无持久化重启代隔离和组起点。 |
 | [快递下单结果未知](carrier-create-unknown.md) | 冲突提交前的持久化收件箱、核查裁决与解锁、商户权限及可见性、交运回写、跨主机接管 | 本机 HTTP＋SQLite 已验未知查原单、分类回执重放、[冲突去重与重启后待核查](carrier-create-unknown.md#conflict-review)、写入中止后重放。承运端为合成夹具。 |
 | [默认地址与发货快照](shipment-address-snapshot.md) | 真实授权、商户地址作用域、队列补派、渠道改址/撤单 | MySQL 已验默认与版本隔离、两种争锁及未知不换号；未联调真实渠道。 |
 | [商城拆包与原订单行分配](shipment-order-line-allocation.md) | 实际历史行身份、多订单合包、真实交运撤销、WMS/承运商联调 | MySQL 已验原行分配和取消争锁；加回环 HTTP 另验丢回包后只查原号并保留原占用。未迁移旧表。 |

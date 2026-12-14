@@ -6,18 +6,18 @@
 
 ## 建议怎么使用？
 
-任务和回执同在 MySQL 时，优先用 **MySQL 短事务领取 + 租期和递增代数**，不必先加消息队列；已有 PostgreSQL 时复用同类方案。领取时用 `FOR UPDATE SKIP LOCKED` 找当前可领行，提交租期与代数后才做外部工作。回写不认旧票据；在 MySQL 中先锁行，再用应用发出的独立 SQL 重验数据库时间和票据。若需要用 Redis 提醒 Worker，Redis 负责投递，不能代替业务数据库的代数与结果核验。
+任务和回执同在 MySQL 时，优先用 **MySQL 短事务领取 + 租期和递增代数**，不必先加消息队列；已有 PostgreSQL 时复用同类方案。领取时用 `FOR UPDATE SKIP LOCKED` 找当前可领行，提交租期与代数后才做外部工作。回写不认旧票据；MySQL 和 PostgreSQL 的单库示例都在同一事务内先锁行，再用另一条 SQL 重验数据库时间和票据。若需要用 Redis 提醒 Worker，Redis 负责投递，不能代替业务数据库的代数与结果核验。
 
 | 方案 | 适用条件与取舍 | 验证范围 |
 | --- | --- | --- |
 | MySQL 租约、代数与锁后重验时间 | 已有 MySQL 任务表、允许轮询；数据库保存唯一回执，不需要 Redis | [真实 MySQL 8.0.46 示例](../../labs/mysql-shipment-lease-claim/README.md)，验证等锁跨过期限、接手、回滚和同票据重放 |
-| PostgreSQL 租约和代数 | 业务结果由任务表保存；需要处理超时重领和迟到回执；轮询有负载，也不保证严格公平 | [真实 PostgreSQL 例程](../../labs/postgres-shipment-lease-claim/README.md)，核对跳过行锁、到期重领和条件回写 |
+| PostgreSQL 租约和代数 | 业务结果由任务表保存；需要处理超时重领和迟到回执；轮询有负载，也不保证严格公平 | [真实 PostgreSQL 例程](../../labs/postgres-shipment-lease-claim/README.md)核对跳锁、到期重领、[锁后拒绝与超时重试](#pg-lease-wait) |
 | Redis Streams 接管 + 有归属的 ACK | 已有 Redis Streams 消费组；需要保护当前待确认项，不能凭旧 Worker 的普通 ACK 完成 | [真实 Redis 例程](../../labs/redis-stream-owner-ack-guard/README.md)，检查 owner 和投递次数；不保护业务数据库写入 |
 | PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)：接管早于业务租期不提前 ACK；数据库提交后未 ACK 可恢复，不声称外部恰好一次 |
 
 ## 接入步骤与失败边界
 
-1. 工作池把 [MySQL 领取和回写 SQL](../../labs/mysql-shipment-lease-claim/verify.py) 或 [PostgreSQL 领取 SQL](../../labs/postgres-shipment-lease-claim/verify.py) 放入对应入口，并记录任务 ID、租期和代数。使用数据库时钟，暂时跳过被锁行不等于永久丢失；后续轮询再查。
+1. 工作池把 [MySQL 领取和回写 SQL](../../labs/mysql-shipment-lease-claim/verify.py) 或 [PostgreSQL 领取与回写](../../labs/postgres-shipment-lease-claim/lock_wait.py) 放入对应入口。任务表保存租期，Worker 保留领取时的任务 ID 和代数。使用数据库时钟，暂时跳过被锁行不等于永久丢失；后续轮询再查。
 2. 写回执时带上自己领取获得的代数。返回零行时重新判断任务是否被接管或过期，不覆盖当前状态；外部承运商请求仍要独立业务幂等，不能依靠数据库回执回滚已经执行的调用。
 3. 如由 Redis Streams 接管消息，在当前业务结果已入库后才用 [确认脚本](../../labs/redis-stream-owner-ack-guard/ack.lua) 核对当前 owner 和投递次数再 ACK。普通 XACK 不校验调用方归属。数据库已提交但 ACK 丢失时，由现任消费者核对数据库回执再 ACK，不重新发货。不要将 Redis 投递次数当业务库的全局栅栏；删除或同名复用等情形另做验证。
 
@@ -29,10 +29,10 @@
 # MySQL 8.0：Linux x86_64 非 root / Python 3，需 pip、curl、dpkg-deb
 sh labs/mysql-shipment-lease-claim/verify.sh
 
-# PostgreSQL：Linux x86_64 非 root / Python 3.12，需 pip、curl、unzip、tar
+# PostgreSQL 单库，macOS arm64 或 Linux x86_64，非 root，Python 3、pip、curl、unzip、tar（支持 xz）
 sh labs/postgres-shipment-lease-claim/verify.sh
 
-# Redis 与 PostgreSQL 同任务联调，另需 C 编译器和 make
+# Redis 与 PostgreSQL 同任务联调，Linux x86_64，另需 C 编译器、make、sha256sum
 sh labs/redis-postgres-shipment-lease/verify.sh
 
 # 使用 Redis 7.4.12 的可执行文件，脚本仅启动隔离回环实例
@@ -44,6 +44,17 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 **2026-12-08 自有云分别复跑：**PostgreSQL 17.8 / psycopg 3.3.2：锁住 000021 时先领 000022；到期前不能重领，到期后代数 1→2；旧代和重复回执 0 行。Redis 7.4.12：旧普通 ACK 清掉待确认项而原消息仍在；带 owner 和次数校验后旧回执为 0，新接手 Worker 的正确 ACK 为 1、重复为 0。同日 [组合实验](../../labs/redis-postgres-shipment-lease/README.md)另验先接管再获租约、回滚后无法确认、提交后不 ACK 的重投恢复。未验证真实发货、故障转移、跨库事务或外部恰好一次。剩余缺口见 [待办](backlog.md)，发布证据见 [维护记录](../maintenance-log.md)。
 
 [PostgreSQL SELECT 行锁](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) · [Redis XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/) · [Redis XACK](https://redis.io/docs/latest/commands/xack/)
+
+<a id="pg-lease-wait"></a>
+
+## PostgreSQL 发货回执等锁时过期，还没有人重领能算成功吗？
+
+不能只看代数没变。拿到行锁后租期也要有效。在 [lock_wait.py](../../labs/postgres-shipment-lease-claim/lock_wait.py) 里用 `CLAIM_CURRENT` 领取并提交，将原任务号和代数交给 `complete`。它用专用空闲连接在一个事务内锁住任务，再单独执行带 `clock_timestamp()` 的条件更新。单条 UPDATE 可能在等锁前就读了时钟，`now()` 又固定在事务起点。
+
+- 返回空时先查状态。过期的旧 Worker 停止回写，由下一轮领取新代。若承运商可能已接单，先[查原单](carrier-create-unknown.md)。
+- 锁超时 `55P03` 要先回滚，确认回滚后可用原票据有限重试。重试仍要锁后重验。提交结果未知先查库，不据此重新交运。
+
+[运行脚本](../../labs/postgres-shipment-lease-claim/verify.sh) · [2026-12-14 单库实测与关键输出](../../labs/postgres-shipment-lease-claim/README.md#pg-lease-wait)覆盖 PostgreSQL 17.8 真实锁等待、过期拒绝、重领与超时恢复。前面 Redis 组合用指定时间验证接管和 ACK，未联调这条锁等待路径。
 
 <a id="trimmed-notification"></a>
 

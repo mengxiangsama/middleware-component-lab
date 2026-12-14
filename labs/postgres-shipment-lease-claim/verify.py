@@ -5,6 +5,7 @@ import sys
 
 import psycopg
 
+# Fixed timestamps below exercise exact boundaries, including in the Redis lab.
 SCHEMA = """
 CREATE TABLE job (
   id text PRIMARY KEY,
@@ -42,6 +43,8 @@ def verify(port, data, password):
     with ExitStack() as stack:
         observer = stack.enter_context(psycopg.connect(**opts, autocommit=True))
         assert Path(observer.execute("SHOW data_directory").fetchone()[0]).resolve() == data.resolve()
+        postmaster = int((data / "postmaster.pid").read_text().splitlines()[0])
+        print(f"local server pid={postmaster} port={port}")
         version = observer.execute("SHOW server_version").fetchone()[0]
         assert version.startswith("17.8"), version
         a, b, c = [stack.enter_context(psycopg.connect(**opts)) for _ in range(3)]
@@ -88,8 +91,13 @@ def verify(port, data, password):
         print("same-second expiry allowed new epoch=2; stale and duplicate completion matched 0")
         print("final: 000021=DONE/2; 000022=DONE/1")
 
+        from lock_wait import verify_waits
+        verify_waits(observer, a, b, c, COMPLETE)
+
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("run without -O to keep database checks enabled")
     helper = Path(__file__).resolve().parents[1] / "postgres-shipment-check-not-valid" / "verify.py"
     spec = spec_from_file_location("local_pg_bootstrap", helper)
     bootstrap = module_from_spec(spec)

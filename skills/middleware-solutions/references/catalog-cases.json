@@ -481,6 +481,51 @@
     ]
   },
   {
+    "question": "PostgreSQL 发货回执在到期前开始 UPDATE，等锁结束已经过期，没人重领也能改成完成吗？",
+    "index_cues": [
+      "PostgreSQL发货租约",
+      "回执等锁时过期"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-lease-claim/lock_wait.py",
+      "labs/postgres-shipment-lease-claim/README.md"
+    ]
+  },
+  {
+    "question": "PG 发货 Worker 回写报 55P03，是票据失效了吗，解锁后能用原代数重试吗？",
+    "index_cues": [
+      "发货回写55P03"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-lease-claim/lock_wait.py",
+      "labs/postgres-shipment-lease-claim/verify.sh",
+      "labs/postgres-shipment-lease-claim/README.md"
+    ]
+  },
+  {
+    "question": "Redis 接管与 ACK 的示例也实测了 PostgreSQL 等锁跨过租期并重试 55P03 吗？",
+    "index_cues": [
+      "Redis加PG发货回写锁超时联调"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货落库未ACK",
+        "发货回写55P03"
+      ],
+      "scenarios": [
+        "shipment-task-lease-recovery"
+      ]
+    }
+  },
+  {
     "question": "只用 MySQL 做发货任务队列，旧 Worker 回执等锁跨过租期、下一位重领，怎样避免写错结果？",
     "index_cues": [
       "MySQL 单库租约",
