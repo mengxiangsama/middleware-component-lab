@@ -4668,3 +4668,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、JDK 21.0.13.1、Quartz 2.5.0 RAMJobStore、SLF4J 2.0.16、Connector/J 8.4.0，MySQL 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。因下载端短时超时，经正式来源隔离预取并校验固定 SHA；`sh labs/quartz-mysql-order-timeout/verify.sh` 两次退出 0。FireAndProceed 关 1 单，DoNothing 时间推进但旧单 PENDING；实际触发独立扫描再关 1 单，扫描重跑和关单重放均为 0，库存最终 8/9，已付、未来到期未动。未验 PowerJob、周期补扫调度、持久化触发器、重启、集群或真实付款。
 
 **检索与清理**　按“错过触发仍占库”定位 Quartz 联调，不当作纯 SQL 或 Broker 保证。目录 40 场景、155 例，格式、Shell、差异及临时项目发现前后通过；未调用模型。临时 MySQL 和 Java 进程已退出，预取与校验目录共 10 份 JAR 文件及脚本运行复制品、编译结果和数据均已清除；仓库 JAR 无差异，无 Docker、不动共享缓存，远端核验后再清检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e5cb2003d592a817bbb7f999dae7616c75240602)。
+
+## 2026-12-14 16:00（北京时间，Mac）· Redis 鉴权超时后要清登录态吗？
+
+**选题和入口**　近期变更多集中于 MySQL 业务处理。原[登录会话场景](scenarios/login-session-availability.md#read-timeout)已验证停机与主动断连，缺少连接保持时的读取超时证据。补充[可运行示例与输出](../labs/redis-session-outage/README.md#read-timeout)、[中继](../labs/redis-session-outage/fault_relay.py)和[业务断言](../labs/redis-session-outage/verify.py)，更新[组件入口](components/search-cache.md#redis)、索引与三条检索问法。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2a9d86e1c6827b51313ff104d098979ced6482f7)。
+
+**验证**　macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2。在仓库根两次运行最终版 `sh labs/redis-session-outage/verify.sh` 通过。中继先收到真实回复，随后应用捕获 [TimeoutError](https://github.com/redis/redis-py/blob/v5.2.1/redis/_parsers/socket.py#L76-L78)。读取现存和已删会话超时均为 503，重查分别为 200 和 401。SET 超时不签发令牌，孤立会话缩短 TTL 后实际过期。DEL 超时后直连确认键已删除，同一令牌重试两次均为 204。每次超时只转发一次目标命令。临时副本改为断连后，异常类型断言按预期失败。未覆盖网络黑洞、故障转移或 Spring 读取超时。
+
+**回归和检索**　JDK 17.0.16、Maven 3.9.11 的 `./mvnw -B verify` 采用隔离仓库，14 项中 11 项通过，3 项 Broker 测试跳过。基线 `eaf5179`，合入远端 `7c752b8` 后重验 Skill 文件头、链接与目录，40 个场景、158 条标注用例通过。按 Skill 流程演练鉴权读超时、登录写入和退出重试，能追到例程与证据。另查 Redis Streams 发货重领和 Quartz 漏触发关单，均命中各自场景。未安装或调用客户端 Skill。
+
+**清理**　Redis 进程、HTTP 和转发线程已退出，暂扣 PONG 时中断也能回收连接。已移除隔离数据、源码构建目录、虚拟环境、对照副本、Maven 下载和项目构建产物。未创建 Docker 资源，未清理共享缓存。临时检出待远端核实后移除。
