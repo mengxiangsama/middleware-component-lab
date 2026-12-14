@@ -4620,3 +4620,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **组合实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、MySQL 8.0.46 InnoDB TCP/TLS / PyMySQL 1.1.2、Redis 7.4.12 / redis-py 5.2.1。独立连接读到旧 7/3 直到提交；只扣后故障回滚，无 outbox 或收据。调拨 4 后 3/7，逐仓发布两个顺序分别见错误中间总量 6、14；整版为 10。第二次 4/6，真实 WATCH/EXEC 竞争后旧的相邻大整数版本不覆盖新版，TTL 不延长、冷键不由消息重建。原号重试、异参、不足和同版内容冲突验证。暖与冷 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-transfer` 及逐仓版本回归通过；非实际调拨物流、跨库或 Broker，冷键完整初始化另有既有证据。
 
 **Skill 与清理**　38 场景 / 149 问法；人工比对独立仓、调拨与下单；格式、Shell、Git、原生发现正反通过，无模型或用户端调用。测试 Redis/MySQL 全退出，预取约 284 MiB、冷跑构建与独立数据删除，零 JAR、Docker 不可用无镜像，不动共享缓存；远端核对后删除一次性检出。
+
+## 2026-12-14 11:00（北京时间）· 退款发送进程强停后按原号恢复
+
+**选题与入口**　同步 `452eb434` 后检查场景、组件、Skill、近期提交和待办。旧例分别覆盖手动到期接管、HTTP 断连和退避，尚未观察同一流程下真强停前后两个不可区分的本地状态。本轮复用 MySQL 原付款锁和台账，将 [部分退款](scenarios/partial-refund-budget.md#dispatch-crash) 接到 [发前/收后强停实测](../labs/mysql-partial-refund-budget/README.md#dispatch-crash)，不扩大为真实支付结论。另核对现有 main 托管 CI 仍是同一轮 Maven 下载 404，无新增复发证据，不改变构建路径。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 与回环 TLS，以及独立发送进程、标准库真实回环 HTTP。运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-crash`，冷、暖均退出 0。网关已收后强停：1 POST + 1 GET 原号，停时预占 6000 分，匹配证据仅入账一次，随后 3999 分可占；发前强停：0 POST + 1 GET 原号，404 后仍预占 6000 分、4000 分请求拒绝。两次子进程退出码均为 `-SIGKILL`。临时对照故意把接管改成再次发送，断言在发请求前检出错误。旁路复跑 `--dispatch-recovery`、`--dispatch-http`、`--dispatch-retry`，均通过。未联调支付渠道、自动调度、网关/数据库崩溃、真实到账。
+
+**Skill 与清理**　按“进程被杀、退款不明”区分同类的 HTTP 断连、查单退避与支付通知；按场景反查命令、源码和边界。目录 38 场景 / 150 用例，Skill 格式、Shell 语法、差异检查通过。Codex 临时项目安装前后识别通过，未调用模型，未安装到用户本地。基线与收尾均无 JAR 差异，云机无 Docker。运行数据库和 HTTP 已退出，独立包、实例数据和对照副本已删；不碰 Maven 共享缓存，确认远端后再清一次性检出。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb00f4868f4b6ee05b328b2e7bdf92f05492a273)。
