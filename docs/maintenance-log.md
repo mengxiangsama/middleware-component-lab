@@ -4628,3 +4628,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　OpenAI 托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 与回环 TLS，以及独立发送进程、标准库真实回环 HTTP。运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-crash`，冷、暖均退出 0。网关已收后强停：1 POST + 1 GET 原号，停时预占 6000 分，匹配证据仅入账一次，随后 3999 分可占；发前强停：0 POST + 1 GET 原号，404 后仍预占 6000 分、4000 分请求拒绝。两次子进程退出码均为 `-SIGKILL`。临时对照故意把接管改成再次发送，断言在发请求前检出错误。旁路复跑 `--dispatch-recovery`、`--dispatch-http`、`--dispatch-retry`，均通过。未联调支付渠道、自动调度、网关/数据库崩溃、真实到账。
 
 **Skill 与清理**　按“进程被杀、退款不明”区分同类的 HTTP 断连、查单退避与支付通知；按场景反查命令、源码和边界。目录 38 场景 / 150 用例，Skill 格式、Shell 语法、差异检查通过。Codex 临时项目安装前后识别通过，未调用模型，未安装到用户本地。基线与收尾均无 JAR 差异，云机无 Docker。运行数据库和 HTTP 已退出，独立包、实例数据和对照副本已删；不碰 Maven 共享缓存，确认远端后再清一次性检出。 [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb00f4868f4b6ee05b328b2e7bdf92f05492a273)。
+
+## 2026-12-14 12:00（北京时间）· 同钱包两笔返还不能覆盖余额
+
+**选题**　同步 `e17ea9f0` 并查看首页、场景、组件目录、待办及近期提交。原例已验证同一扣账的重复返还，本轮验证不同扣账共写一个余额。[场景](scenarios/wallet-redemption-reversal.md#shared-balance) · [例程](../labs/mysql-wallet-reversal-write/README.md#shared-balance) · [MySQL 当前值更新](https://dev.mysql.com/doc/refman/8.0/en/ansi-diff-update.html)。最新托管 CI 49202704917 已全绿，前一轮 Maven 下载异常没有延续，不修改构建。
+
+**实测**　OpenAI 托管 Debian 13 x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB、回环 TLS。命令 `sh labs/mysql-wallet-reversal-write/verify.sh --shared-balance` 冷、暖均通过。READ COMMITTED 对照从性能表查见第二事务等待同一钱包行：初值 1000、两笔流水 8000 与 6000 都提交；应用旧值覆盖得到 7000，数据库按当前行累加得到 15000，重试两笔仍 15000；第三钱包保持 77。默认命令回归通过，同一扣账争锁仍只返一次、异常仍回滚。无真实钱包 API、其他写路径并发、跨库或生产迁移证明。
+
+**检索与清理**　区分同扣账重复、历史只读对账、不同扣账共写余额；场景链到代码及命令。目录 38 场景、151 用例，格式、语法、差异及云端 Codex 安装前后识别通过，无模型调用。Docker 不可用，无 JAR 差异，测试数据库退出、下载件和临时数据已清；不动共享 Maven 缓存。核对远端后再清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/72ea818a27a5807d2cd57f696b837e265301ffe4)。
