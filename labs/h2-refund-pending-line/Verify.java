@@ -36,9 +36,34 @@ class Verify {
             }
         }
     }
-    static Attempt reserve(Connection c,String key,String id,int units,Runnable beforeCommit,Runnable begin) throws Exception {
+    @FunctionalInterface
+    interface Work<T> { T run() throws SQLException; }
+
+    static <T> T inTransaction(Connection c,Work<T> work) throws SQLException {
+        if(!c.getAutoCommit()) throw new IllegalStateException("requires an auto-commit connection");
         c.setAutoCommit(false);
+        T value;
         try {
+            value=work.run();
+            c.commit();
+        } catch(SQLException | RuntimeException | Error failure) {
+            try {
+                c.rollback();
+            } catch(SQLException | RuntimeException | Error rollbackFailure) {
+                // Switching modes could commit unresolved writes. Discard this connection.
+                failure.addSuppressed(rollbackFailure);
+                throw failure;
+            }
+            try { c.setAutoCommit(true); }
+            catch(SQLException | RuntimeException | Error resetFailure) { failure.addSuppressed(resetFailure); }
+            throw failure;
+        }
+        c.setAutoCommit(true);
+        return value;
+    }
+
+    static Attempt reserve(Connection c,String key,String id,int units,Runnable beforeCommit,Runnable begin) throws SQLException {
+        return inTransaction(c,()->{
             begin.run();
             var line=line(c,key,true);
             var old=attempt(c,key,id);
@@ -55,36 +80,34 @@ class Verify {
                 receipt=new Attempt(units,cents,"PENDING");
                 beforeCommit.run();
             }
-            c.commit();
             return receipt;
-        } catch(Exception e) { c.rollback(); throw e; }
-        finally { c.setAutoCommit(true); }
+        });
     }
-    static Attempt reserve(Connection c,String key,String id,int units) throws Exception {
+    static Attempt reserve(Connection c,String key,String id,int units) throws SQLException {
         return reserve(c,key,id,units,()->{},()->{});
     }
     static boolean settle(Connection c,String key,String id,Result outcome) throws SQLException {
-        c.setAutoCommit(false);
-        try {
+        return settle(c,key,id,outcome,()->{});
+    }
+    static boolean settle(Connection c,String key,String id,Result outcome,Runnable afterStatusWrite) throws SQLException {
+        return inTransaction(c,()->{
             var line=line(c,key,true);
             var req=attempt(c,key,id);
             if(req==null) throw new IllegalArgumentException("unknown reservation");
-            if(outcome==Result.UNKNOWN) { c.commit(); return false; }
+            if(outcome==Result.UNKNOWN) return false;
             if(!req.status.equals("PENDING")) {
                 if(!req.status.equals(outcome.name())) throw new IllegalStateException("conflicting terminal outcome");
-                c.commit();
                 return false;
             }
             equal(line.pending,id);
             update(c,"UPDATE refund_attempt SET status=? WHERE line_id=? AND id=?",outcome.name(),key,id);
+            afterStatusWrite.run();
             int units=outcome==Result.SUCCESS?req.units:0;
             int cents=outcome==Result.SUCCESS?req.cents:0;
             update(c,"UPDATE order_line SET refunded_units=refunded_units+?,refunded_cents=refunded_cents+?,pending_id=NULL WHERE id=?",
                 units,cents,key);
-            c.commit();
             return true;
-        } catch(Exception e) { c.rollback(); throw e; }
-        finally { c.setAutoCommit(true); }
+        });
     }
     static void waitFor(CountDownLatch latch) {
         try { equal(latch.await(8,TimeUnit.SECONDS),true); }
@@ -146,6 +169,80 @@ class Verify {
             equal(line(observer,"late",false),new Line(3,1000,3,1000,null));
             System.out.println("pending A=333 blocked B; A failed -> B=666 and C=334; duplicate success unchanged");
             System.out.println("late A success -> B=667; both paths finish at 1000 cents");
+        }
+        verifyRollback();
+    }
+
+    static void verifyRollback() throws SQLException {
+        try(var c=connect();var observer=connect()) {
+            String key="rollback";
+            update(c,"INSERT INTO order_line (id,total_units,paid_cents) VALUES (?,3,1000)",key);
+            var injected=new AssertionError("write interrupted");
+            Runnable abort=()->{throw injected;};
+            try {
+                reserve(c,key,"A",1,abort,()->{});
+                throw new AssertionError("reservation unexpectedly returned");
+            } catch(AssertionError e) { if(e!=injected) throw e; }
+            equal(c.getAutoCommit(),true);
+            equal(line(observer,key,false),new Line(3,1000,0,0,null));
+            equal(attempt(observer,key,"A"),null);
+            System.out.println("PASS reserve rollback: no A, no pending, confirmed=0/0");
+
+            var pending=new Attempt(1,333,"PENDING");
+            equal(reserve(c,key,"A",1),pending);
+            try {
+                settle(c,key,"A",Result.SUCCESS,abort);
+                throw new AssertionError("settlement unexpectedly returned");
+            } catch(AssertionError e) { if(e!=injected) throw e; }
+            equal(c.getAutoCommit(),true);
+            equal(attempt(observer,key,"A"),pending);
+            equal(line(observer,key,false),new Line(3,1000,0,0,"A"));
+            try { reserve(c,key,"B",2); throw new AssertionError("B bypassed A"); }
+            catch(IllegalStateException e) { equal(e.getMessage(),"another refund is unresolved"); }
+            equal(attempt(observer,key,"B"),null);
+
+            // Only the fixture connection changes the schema, outside the settlement transaction.
+            try(var ddl=observer.createStatement()) {
+                ddl.execute("ALTER TABLE order_line ADD CONSTRAINT stop_credit CHECK (id <> 'rollback' OR refunded_units = 0)");
+                try {
+                    settle(c,key,"A",Result.SUCCESS);
+                    throw new AssertionError("line update passed the test constraint");
+                } catch(SQLException e) { equal(e.getSQLState(),"23513"); }
+                equal(c.getAutoCommit(),true);
+                equal(attempt(observer,key,"A"),pending);
+                equal(line(observer,key,false),new Line(3,1000,0,0,"A"));
+                ddl.execute("ALTER TABLE order_line DROP CONSTRAINT stop_credit");
+            }
+            System.out.println("PASS SQLSTATE 23513: line rejected, A still PENDING, confirmed=0/0");
+            equal(settle(c,key,"A",Result.SUCCESS),true);
+            equal(settle(c,key,"A",Result.SUCCESS),false);
+            equal(attempt(observer,key,"A"),new Attempt(1,333,"SUCCESS"));
+            equal(line(observer,key,false),new Line(3,1000,1,333,null));
+            equal(reserve(c,key,"B",2),new Attempt(2,667,"PENDING"));
+            equal(settle(c,key,"B",Result.SUCCESS),true);
+            equal(attempt(observer,key,"B"),new Attempt(2,667,"SUCCESS"));
+            equal(line(observer,key,false),new Line(3,1000,3,1000,null));
+            System.out.println("PASS settle rollback: A=333 PENDING blocked B, replay once, B=667, confirmed=3/1000");
+
+            c.setAutoCommit(false);
+            update(c,"INSERT INTO order_line (id,total_units,paid_cents) VALUES ('caller',1,200)");
+            try { reserve(c,"caller","X",1); throw new AssertionError("reserve took over caller transaction"); }
+            catch(IllegalStateException e) { equal(e.getMessage(),"requires an auto-commit connection"); }
+            try { settle(c,key,"A",Result.SUCCESS); throw new AssertionError("settle took over caller transaction"); }
+            catch(IllegalStateException e) { equal(e.getMessage(),"requires an auto-commit connection"); }
+            equal(c.getAutoCommit(),false);
+            equal(line(c,"caller",false),new Line(1,200,0,0,null));
+            equal(callerRows(observer),0);
+            c.rollback();
+            equal(callerRows(c),0);
+            System.out.println("PASS caller transaction: both refused, private write preserved until caller rollback");
+        }
+    }
+
+    static int callerRows(Connection c) throws SQLException {
+        try(var s=c.createStatement();var rows=s.executeQuery("SELECT COUNT(*) FROM order_line WHERE id='caller'")) {
+            rows.next();
+            return rows.getInt(1);
         }
     }
 

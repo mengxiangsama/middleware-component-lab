@@ -364,6 +364,24 @@
     "evidence": ["labs/mysql-commission-settlement/README.md"]
   },
   {
+    "question": "按件退款冻结报错仍占额，写完申请和未决标识后断言失败，能按原号重试吗？",
+    "index_cues": ["退款冻结报错仍占额"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "退款结算只改了申请状态，H2 更新订单行报 23513，怎么保留冻结且不重复打款？",
+    "index_cues": ["退款结算只改了申请状态", "退款结算H2报23513"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "单行退款误提交调用方事务，如何保护同一 JDBC 连接里还没提交的业务数据？",
+    "index_cues": ["退款误提交调用方事务"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
     "question": "我们用单机Java/H2，退款A结果未知时进程重启，新进程还能按原333分挡住B吗？",
     "index_cues": [
       "退款未决重启恢复",

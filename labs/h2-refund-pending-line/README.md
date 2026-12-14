@@ -2,7 +2,9 @@
 
 ## 解决什么问题，怎么使用
 
-商品行 3 件、优惠后实付 10 元。A 先退 1 件，冻结 3.33 元，但结果不明。如果这时按 A 已成功算 B 的 2 件退款，B 是 6.67 元；若 A 后来失败，单独退两件应为 6.66 元。把每笔退款的 ID 和已算金额和同一行的未决槽写进一个短事务，未决不放行下一笔，查询到明确结果后再算。
+**解决什么业务问题？** 商品行 3 件、优惠后实付 10 元。A 先退 1 件，冻结 3.33 元，但结果不明。如果这时按 A 已成功算 B 的 2 件退款，B 是 6.67 元。若 A 后来失败，单独退两件应为 6.66 元。还要防止本地写入失败后只改了退款状态，订单行却仍卡在未决。
+
+**建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住下一笔。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。
 
 准备 JDK 21、curl 和 Maven Central 网络。从仓库根目录运行：
 
@@ -28,6 +30,32 @@ H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由�
 
 只测本机 H2、两条写连接的受控交错、第三条读连接与单行状态。未在 MySQL、支付渠道、共享付款总账或真实超时中验证。
 
+<a id="transaction-recovery"></a>
+## 冻结或结算写到一半报错，怎么恢复？
+
+[Verify.java](Verify.java) 的 `reserve` 和 `settle` 都通过 `inTransaction` 管理事务。旧写法只捕获 `Exception`，漏掉了 [AssertionError](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/AssertionError.html)。在冻结的两条 SQL 执行后触发断言，方法抛错，另一条连接却读到 `pending_id=A` 和 `PENDING/333`。原因是 `finally` 中切回自动提交会提交当前事务。见 [JDBC 模式切换约定](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html#setAutoCommit%28boolean%29)和 [H2 2.3.232 实现](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/jdbc/JdbcConnection.java)。
+
+入口先检查 `autoCommit`。传入已有手动事务就拒绝，调用方仍可自行回滚。使用框架托管事务时，让事务管理器统一控制边界，勿直接套用这个自行提交的封装。在示例事务内，遇到 SQL 异常、运行时异常或 `Error` 时尝试回滚并重新抛出原异常。只有提交或回滚正常返回后才切回自动提交。
+
+| 已知情况 | 先用独立连接核对 | 下一步 |
+| --- | --- | --- |
+| A 冻结提交前失败，已回滚且未向渠道发送 | 无 A 记录，未决标识为空，已退 0 件 0 分 | 原 ID、原件数重新申请。只有冻结提交后才能发送 |
+| A 已冻结，更新成功状态后在订单行入账前失败，已回滚 | A 仍为 `PENDING/333`，未决标识为 A，已退 0 件 0 分。B 被挡 | 依据同号已核实的成功结果重试本地结算，不再发起退款。重复确认不增加累计值 |
+| 渠道结果未知 | A 继续占用未决槽 | 向渠道查原号，不能用本地回滚推断渠道失败 |
+
+若提交报错，或提交后恢复连接模式报错，交易可能已经生效。回滚失败时不再切换模式。丢弃状态不明的连接，换连接按原号核对两表和渠道证据，无法判定时保留额度转人工。此次没有注入提交、回滚或连接重置本身的故障。
+
+**2026-12-14 实测** 在 macOS 26.5 arm64、JDK 21.0.5、H2 2.3.232 上从仓库根目录运行 `sh labs/h2-refund-pending-line/verify.sh`。内存库的 `verifyRollback` 在冻结两次写入后、结算第一次写入后分别抛出断言错误。另由测试连接在事务外加临时 CHECK 约束，让第二次写入真实失败（[H2 错误码 23513](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java)）。核对回滚状态后移除约束，再重放同一合成成功结果两次，只有首次入账。调用方另插入一条未提交行，两个入口均拒绝，原连接仍可读，独立连接不可见，调用方回滚后消失。
+
+```text
+PASS reserve rollback: no A, no pending, confirmed=0/0
+PASS SQLSTATE 23513: line rejected, A still PENDING, confirmed=0/0
+PASS settle rollback: A=333 PENDING blocked B, replay once, B=667, confirmed=3/1000
+PASS caller transaction: both refused, private write preserved until caller rollback
+```
+
+同日也回归了下方 `--restart` 正常关闭重开路径。异常注入仅覆盖内存库，未测框架托管事务、进程强杀或真实渠道。
+
 ## 进程正常退出后，怎样继续未决退款
 
 **解决什么业务问题？** Worker 提交了 A 的退款冻结金额和未决槽后退出，新进程不能把结果未知当作未申请，更不能换 ID 重算下一笔金额。
@@ -40,7 +68,7 @@ H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由�
 sh labs/h2-refund-pending-line/verify.sh --restart
 ```
 
-[运行脚本](verify.sh) 用官方 Maven Central 的 H2 2.3.232 JAR 和 JDK 编译 [Verify.java](Verify.java)。`--restart` 先回归原内存并发及迟到成功用例，然后由父 JVM 顺序启动四个不同 PID 的子 JVM，复用同一个全新临时文件库。前一子进程关闭全部 JDBC 连接并退出 0 后，才启动下一进程；每个阶段打印 JDBC 读到的 H2 版本。无参数命令继续只运行原内存示例。
+[运行脚本](verify.sh) 用官方 Maven Central 的 H2 2.3.232 JAR 和 JDK 编译 [Verify.java](Verify.java)。`--restart` 先运行内存并发、迟到成功和事务回滚用例，然后由父 JVM 顺序启动四个不同 PID 的子 JVM，复用同一个全新临时文件库。前一子进程关闭全部 JDBC 连接并退出 0 后，才启动下一进程。每个阶段打印 JDBC 读到的 H2 版本。无参数命令只运行内存用例。
 
 | 子进程 | 从文件读回及业务核对 |
 | --- | --- |

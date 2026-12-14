@@ -110,7 +110,7 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 在 [Spring Batch 发货导入](scheduling.md#搭配-h2-续跑发货对账导入)中，H2 保存 CSV 的导入结果和步骤检查点。实验重新打开文件库后读取已提交行，再按持久化进度续跑。[运行方法](../../labs/spring-batch-chunk-restart/README.md)
 
-**订单行退款未决闸门**：[部分退款场景](../scenarios/partial-refund-budget.md)。运行 [H2 退款状态与尾差](../../labs/h2-refund-pending-line/README.md)，用 JDBC 短事务保留原退款金额，核对两条独立连接和两种终态；`--restart` 另验文件库跨正常退出的 JVM 重开后仍保留未决槽与原金额。不是 MySQL 或渠道联调。
+**订单行退款未决闸门** 见[部分退款场景](../scenarios/partial-refund-budget.md#h2-transaction)。用 JDBC 短事务保留原退款金额。[H2 退款状态与尾差](../../labs/h2-refund-pending-line/README.md#transaction-recovery)用独立连接核对冻结与结算失败回滚、原号重试及调用方事务隔离。`--restart` 另验 JVM 正常退出后重开文件库仍保留未决槽与原金额。仅覆盖单行 H2 台账，渠道结果为合成输入。
 
 ## SQLite
 
