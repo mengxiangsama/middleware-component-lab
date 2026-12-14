@@ -52,6 +52,8 @@ MyBatis-Plus 在 MyBatis 上提供 `BaseMapper<T>`、条件构造器与插件。
 
 活动列表要区分无筛选与候选已查空；条件式 IN 的 false 会省略条件。运行 [MyBatis-Plus＋MySQL 活动候选](../../labs/mybatis-plus-activity-candidates/README.md)，对照真实列表、空结果和时间端点。
 
+若合成活动分页总数和列表不符，先检查[分页插件和读取事务](../scenarios/activity-candidate-filter.md#consistent-page)。[计数后下架的双连接对照](../../labs/mybatis-plus-activity-candidates/README.md#consistent-page)验证同一响应的读取时点，分页结果不能直接作为参与资格。
+
 两个运营同时编辑一个商品时，用 `@Version` 和乐观锁插件让 `updateById` 带上读取时的版本。先保存的人更新数据和版本，旧版本提交的影响行数为 0，调用方可以据此提示刷新并确认修改。[MyBatis-Plus + Spring Boot 4 实测](../../labs/mybatis-plus-optimistic-lock/README.md) · [乐观锁插件](https://baomidou.com/plugins/optimistic-locker/)
 
 多个商家共用一张订单表时，使用 `TenantLineInnerInterceptor` 从服务端确认的租户上下文取 ID。查询、更新和删除带上 `tenant_id` 条件，新增订单由插件填入租户列。Spring Boot 4 搭配 `mybatis-plus-jsqlparser` 运行拦截器。[多租户插件](https://baomidou.com/plugins/tenant/) · [租户隔离实测](../../labs/mybatis-plus-tenant-id/README.md#租户隔离)

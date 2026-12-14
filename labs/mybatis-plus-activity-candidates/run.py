@@ -13,7 +13,7 @@ from verify import interrupt, main
 LAB = Path(__file__).resolve().parent
 
 
-def exercise(cfg, data, classpath):
+def exercise(cfg, data, classpath, mode):
     with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
         cur.execute("SELECT VERSION(), @@default_storage_engine")
         assert cur.fetchone() == ("8.0.46", "InnoDB")
@@ -38,11 +38,21 @@ def exercise(cfg, data, classpath):
                     "-storetype", "PKCS12", "-storepass", password], check=True, timeout=12)
     env = dict(os.environ, LAB_JDBC_PORT=str(cfg["port"]), LAB_JDBC_PASSWORD=cfg["password"],
                LAB_JDBC_TRUST=trust.as_uri(), LAB_JDBC_TRUST_PASSWORD=password)
-    subprocess.run(["java", "--class-path", classpath, str(LAB / "Verify.java")],
-                   env=env, check=True, timeout=35)
+    entry = str(LAB / "Verify.java")
+    if mode == "pages":
+        classes = data.parent / "classes"
+        classes.mkdir()
+        subprocess.run(["javac", "-proc:none", "--class-path", classpath, "-d", str(classes),
+                        entry, str(LAB / "Paging.java")], check=True, timeout=30)
+        classpath = str(classes) + os.pathsep + classpath
+        entry = "Paging"
+    subprocess.run(["java", "--class-path", classpath, entry], env=env, check=True, timeout=35)
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupt)
-    server, base, lib, *jars = (Path(x).resolve() for x in sys.argv[1:])
-    main(server, base, lib, exercise=partial(exercise, classpath=os.pathsep.join(map(str, jars))))
+    mode = sys.argv[1]
+    if mode not in ("base", "pages"):
+        raise SystemExit("expected base or pages")
+    server, base, lib, *jars = (Path(x).resolve() for x in sys.argv[2:])
+    main(server, base, lib, exercise=partial(exercise, mode=mode, classpath=os.pathsep.join(map(str, jars))))

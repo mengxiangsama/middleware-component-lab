@@ -1019,6 +1019,31 @@
     ]
   },
   {
+    "question": "合成活动只要第二页一条，MyBatis-Plus selectPage 却返回全部候选，总数还是 0，怎么查？",
+    "index_cues": ["合成活动分页返回全部", "活动selectPage总数为0"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/Paging.java", "labs/mybatis-plus-activity-candidates/Verify.java", "labs/mybatis-plus-activity-candidates/verify.sh", "labs/mybatis-plus-activity-candidates/README.md"]
+  },
+  {
+    "question": "活动总数是 2，第二页却空了，统计后有人下架，MySQL 可重复读为什么还会遇到？",
+    "index_cues": ["活动总数与列表不一致", "活动计数后下架", "活动第二页为空"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/Paging.java", "labs/mybatis-plus-activity-candidates/Verify.java", "labs/mybatis-plus-activity-candidates/verify.sh", "labs/mybatis-plus-activity-candidates/README.md"]
+  },
+  {
+    "question": "候选为空、候选全过期和活动页码越界都没有记录，如何返回正确的总数又不跳回首页？",
+    "index_cues": ["活动空候选分页", "活动页码越界", "候选全过期"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/Paging.java", "labs/mybatis-plus-activity-candidates/Verify.java", "labs/mybatis-plus-activity-candidates/verify.sh", "labs/mybatis-plus-activity-candidates/README.md"]
+  },
+  {
+    "question": "用户分三次请求翻合成活动列表，上游一直换候选，仓库实测过跨请求固定同一版快照吗？",
+    "index_cues": ["合成活动跨请求固定候选快照实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["活动计数后下架"], "scenarios": ["activity-candidate-filter"]}
+  },
+  {
     "question": "合成商城传入上游算好的空候选 IDs，MyBatis-Plus 为什么查出全部有效活动，怎么保留时间条件？",
     "index_cues": [
       "合成商城候选为空",

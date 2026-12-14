@@ -53,7 +53,7 @@ class Verify {
             throw new AssertionError("expected " + List.of(expected) + ", actual " + actual);
     }
 
-    public static void main(String[] args) {
+    static UnpooledDataSource dataSource() {
         var jdbc = new Properties();
         jdbc.setProperty("user", "root"); // isolated, randomized lab only
         jdbc.setProperty("password", System.getenv("LAB_JDBC_PASSWORD"));
@@ -63,8 +63,12 @@ class Verify {
         jdbc.setProperty("trustCertificateKeyStorePassword", System.getenv("LAB_JDBC_TRUST_PASSWORD"));
         jdbc.setProperty("useServerPrepStmts", "true");
         jdbc.setProperty("emulateUnsupportedPstmts", "false");
-        var ds = new UnpooledDataSource("com.mysql.cj.jdbc.Driver",
+        return new UnpooledDataSource("com.mysql.cj.jdbc.Driver",
             "jdbc:mysql://127.0.0.1:" + System.getenv("LAB_JDBC_PORT") + "/compose_lab", jdbc);
+    }
+
+    public static void main(String[] args) {
+        var ds = dataSource();
         var config = new MybatisConfiguration(new Environment("fixture", new JdbcTransactionFactory(), ds));
         config.addMapper(GiftMapper.class);
         long now = 1_800_000_000_000L; // fixed synthetic millisecond clock
