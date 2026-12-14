@@ -4984,3 +4984,11 @@ Skill 格式、链接及 42 场景/238 用例通过，问法能找到领取 SQL�
 **回归与检索**　原 MySQL 排行两次通过，Go 输入测试与竞态检查、vet、gofmt 通过。JDK 21.0.5、Maven 3.9.11 通过 11 项，跳过 3 项 Broker 测试。Skill 文件头、1258 处本地引用、42 个场景和 246 条标注问法通过。跨页重号、页尾冲突与落库异常均找到实现和证据。真实市场挂牌转成交自动改榜无实测。另查单页字段冲突、四位精度、日末估值、商城分页与发货恢复。未安装或调用客户端 Skill。
 
 **清理**　临时 MySQL 与回环 HTTP 均已停止，测试目录、数据库包和解包、Go 读取程序、独立 Go 和 Maven 缓存及 JAR 已清理。Docker 仅清点。远端核实后移除一次性检出和校验依赖。
+
+## 2026-12-15 05:00（北京时间）· Java 推荐接口区分免费和未定价
+
+[商城 SKU 价格发布](scenarios/catalog-sku-price-publication.md#nullable-price-dto)此前只测了库内价和分页，本轮补齐数据库到 Java JSON 的边界。已发布且上架才聚合，以 BigDecimal 保留 SQL NULL，在展示 DTO 显式带出未定价状态和空值；新契约可用十进制串，既有数字字段不直接换型。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b0f02704c9d8a3b88ddc6106dece3cc3f452111) · [运行与范围](../labs/mysql-sku-price-publication/README.md#nullable-price-dto)
+
+OpenAI 托管云 Linux x86_64，JDK 21.0.13.1、Python 3.12.16、MySQL 8.0.46/InnoDB/TLS、Connector/J 8.4.0、Jackson 3.3.0。执行 `sh labs/mysql-sku-price-publication/verify.sh --dto`，真零与无价在基础类型读法都得到 0；实测 JSON 区分 19.99、0.00 和显式 null（即使全局省略 null）。定价未提交仍 null，提交为 17.49，下架又 null，另一免费品不变。默认扩列与 `--page` 回归通过。未验 HTTP、MyBatis、旧客户端兼容或缓存。
+
+Skill 格式、链接及 42 场景/247 用例通过，临时项目发现开关核对，未调用客户端模型。三次隔离 MySQL 实例退出并清理，一次性 MySQL 与驱动目录、临时信任库、5 份此次下载的 JAR 已删除，仓库 JAR 基线无变化，云电脑无 Docker。远端核对及检出清理见 Activity。
