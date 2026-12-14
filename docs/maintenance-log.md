@@ -4918,3 +4918,13 @@ macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 与回环 HTTP 
 **实测**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环 TLS、CPython 3.12.16、PyMySQL 1.1.2。两次 `sh labs/mysql-promotion-release-authority/verify.sh` 及原 JDK 独立回归。两个实际分离 JVM：发布端批准 v4 并拒绝晚 v3、同版异文和坏 v5；新 JVM 读取完整旧文件 v3 或同版不同摘要，只用权威 v4 渲染两条印尼语提示。缺批准记录不展示；非 Nacos 回调、外部审批、真实节点切换或数据库恢复。
 
 **Skill 与清理**　42 场景、223 案例，按旧备份回退命中场景、命令和证据；格式及原生发现开关均通过，无模型调用。记录基线，移除两个临时实例、JAR 下载及复制、编译产物、测试目录；无 Docker 镜像，不动共享缓存。验证远端后删除一次性检出。
+
+## 2026-12-15 02:00（北京时间，Mac）· 两仓 YAML 分开更新，一次拣货始终用同一版
+
+[仓区配额热更新](scenarios/warehouse-quota-reload.md#yaml-file-release)已有单文件解析和 MySQL 事务方案，分仓文件交付与线程切换缺实测。东、西仓从 12/30 调到 18/24，各有 40 件待拣。逐文件读取实得 18/30，多拣 6 件。请求重读活动值又可能读成 12/24，少拣 6 件。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/616ba5c972c2adbf03ccf22853dbbe1777dc7a29) · [接入、命令与证据](../labs/pyyaml-warehouse-quota/README.md#yaml-file-release)
+
+macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3 [实测](../labs/pyyaml-warehouse-quota/test_release.py)摘要清单和请求快照。西仓替换失败保留旧版，重发原版恢复。并发重载时迟到的第 2 版无法覆盖第 3 版。在途请求仍按 12/30，新请求按 18/24。单文件和多文件均拒绝会被误读成 80 的 `1:20`。只覆盖可信串行发布者和本机线程。完整旧目录绕过发布器还原后，新进程会接受旧版。未验证真实设备、外部版本授权或挂载切换。
+
+独立虚拟环境按教程运行 11 项测试和最小调用，均通过。INI 必填层回归通过，根项目 Maven 11 项通过、3 项 Broker 测试跳过。保留并核对同期活动文案变更。Skill 格式和链接检查通过，42 个场景、228 条标注案例通过。部分交付、迟到重载和整数误读均能找到证据，跨重启防回退保留缺口。未安装或调用客户端 Skill。
+
+已核对测试进程退出，清理临时 YAML、清单、虚拟环境、对照副本、JAR、独立 Maven 目录和临时配置。Docker 只核查基线。远端、CI 和检出清理结果另记在本轮本机活动记录。
