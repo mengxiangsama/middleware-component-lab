@@ -4724,3 +4724,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。两次运行 `sh labs/mysql-loyalty-grant-batch/verify.sh`。旧事务插入 0 行仍加 500；手工偏移编号重复得到 1062。统一资格后，未达成不发、缺钱包不留孤儿；同键真实行锁等待后只记一次、换金额冲突，两项合法规则各入一行，余额 1,000→1,700。注入异常后另一会员仍为 1,000、无流水，原键重试后为 1,300。核对了预览状态与独立连接可见性；没有生产审批、公开活动、批次冻结写路径、跨库或异常旧账修复。
 
 **Skill 与清理**　41 场景、169 证据案例，新增问题准确匹配登记页、运行方式和实测代码；校验格式与原生发现开启前后，无模型调用。记录生成物与镜像基线；两个临时实例、解包、下载和测试目录已移除，无 JAR 或 Docker 镜像，不动共享缓存。非强推并核对远端后移除一次性检出。
+
+## 2026-12-14 18:00（北京时间，Mac）· 重复行情字段把挂牌改成成交
+
+**选题与入口**　从 `d8ce561` 同步。根据上轮检查点复核[同评级涨跌](scenarios/card-grade-return.md#duplicate-fields)。旧版原有测试通过，但 12 个含重复字段的回环响应也全被接受，挂牌被识别为成交，500.00 被改成 1.00，第二个空数组覆盖了真实记录。现在读取原始键，顶层 Items 和每行六个已知字段各自判重。保留单次大小写兼容，跳过无关扩展。见 [Go 组件入口](components/search-cache.md#go-card-feed)、[运行命令与对照](../labs/go-card-feed-intake/README.md#duplicate-fields)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/54734070731f3c4958e6d7dfea3581b8bd58848a)。
+
+**实测**　macOS 26.5 arm64、Go 1.24.2、标准库 net/http 和 encoding/json。在 `labs/go-card-feed-intake` 运行 `GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...` 以及加 `-race` 的命令，最终版各三次通过。12 组含冲突的 HTTP 200 回包全部拒绝，第二行出错也不返回第一行。合法空页仍成功。相同冲突页连续两次无输出，更正后两次均为成交 1.2345、挂牌 500.00。保留金额精度、空值、时区、响应截断和重复 ID 回归。仅验合成行情的回环读取，未接真实市场、持久化游标、跨页去重、MySQL 或 BI。
+
+**回归与检索**　整合远端 `beffedc` 的积分补发场景并保留双方记录。合入后复跑 Go 示例，`go vet ./...`、gofmt 和 `go test -count=10 -shuffle=on ./...` 通过。根项目 JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、41 个场景和 172 条标注问法通过。按 Skill 检索状态覆盖、同一成交两个价格和重复 Items，均找到代码、用例和证据。另查四位精度、日末沿用、登录超时和补发对账。未安装或调用客户端 Skill。
+
+**清理**　测试进程均已退出，回环服务关闭，已清理隔离的 Go 缓存、Maven 下载、JAR 和构建目录。未创建 Docker 资源，未动共享缓存。一次性检出待远端确认后移除。
