@@ -4604,3 +4604,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB TCP/TLS。真实 0900_ai_ci 唯一键把合成 T-X9/T-x9 和 N-X9/N-x9 折叠，小写点查取到大写原行；尾空格的 PAD SPACE 与 NO PAD 对照不同。现有字节键方案实际入库，一笔进首次付款，另一同额进待对账，原订单只有一条履约待发；原样重放、同交易换通知、同通知改交易、跨订单绑定冲突、另一商户同原号分别核对。冷热 `sh labs/mysql-payment-notify-idempotency/verify.sh --opaque-keys` 以及默认并发/回滚回归均通过。未执行真实支付、迁移、真实出站或退款。
 
 **Skill 与清理**　38 场景 / 147 问法，人工区分排序规则、真实回调验签、跨来源报表匹配；格式/目录/Git/Shell 与原生发现正反通过，无模型或用户客户端调用。临时 MySQL、约 237 MiB 预取和冷包实例均清，零新增 JAR，Docker 不可用，没改共享缓存；核对远端后删除一次性检出。
+
+## 2026-12-14 09:00（北京时间）· JetStream 到达重投上限不等于订单已关闭
+
+**选题**　09:00 开始。原关单组合已有漏发、临时重投、停机跨到期，未验证连续失败后 Broker 不再投递但库仍待处理。保留独立的权威库补扫，耗尽告警只定位，重复提醒复用幂等关单。[场景](scenarios/order-unpaid-timeout.md#max-deliver-scan) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b2ec8c861efd8aa5a8d3efebb858d4f1a5dbc46c) · [NATS 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers) · [官方告警和事件](https://docs.nats.io/learn/monitoring/advisories-and-events) · [2.15.3 Consumer 源码](https://github.com/nats-io/nats-server/blob/v2.15.3/server/consumer.go)。
+
+**组合实测**　托管 Debian 13.7 x86_64 / CPython 3.12.16 / NATS 2.15.3 + nats-py 2.13.0 / MySQL 8.0.46 InnoDB TCP/TLS + PyMySQL 1.1.2。实际一次排程到期送达 2 次，各在首 SKU 后故障回滚，订单仍 PENDING、库存 7/11；告警原 Stream 序号、投递次数 2，待确认归零但 Limits Stream 中仍有正文，无第 3 次交付。在合成失败恢复后，MySQL 独立补扫仅关 11、释库到 10/15；第二扫空，旧提醒再送不改结果；已付和未到期对照不动。暖、冷 `sh labs/nats-mysql-order-timeout/verify.sh --max-deliver` 和原一次排程与停机回归通过。非真实支付、真实告警留存、自动死信重驱、集群或生产延迟。
+
+**Skill 与清理**　38 场景 / 148 问法，人工区分耗尽、没发、Redis 裁剪及渠道真实扣款；格式、索引、Git、Shell 与原生发现正反通过，无模型或用户客户端调用。本轮 Broker、MySQL 和独立测试路径关闭清除，预取约 263 MiB 及冷跑数据已删除，基线零 JAR、无 Docker 镜像，不改共享缓存；核对远端再删除一次性检出。
