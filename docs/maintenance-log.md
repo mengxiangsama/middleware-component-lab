@@ -4882,3 +4882,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`，18 项三次通过，整合后复跑仍通过。另跑工作表范围示例和最小调用。根 Maven 3.9.11 通过 11 项，跳过 3 项 Broker 用例。Skill 格式、1212 处本地引用、42 个场景和 213 条标注问法通过。区分单文件上传、分仓整批登记和发货通知，抽查库存、登录及退款。未安装或调用客户端 Skill。
 
 **清理**　测试进程退出，合成 XLSX、SQLite、构建目录、隔离 Maven 和 JAR 已清理。Docker 只读清点。远端确认后移除一次性检出与隔离 Python 依赖。
+
+## 2026-12-15 00:30（北京时间，Mac）· 同名发货表一次上传，拒绝重复字段并按原批次恢复
+
+前一轮从已暂存文件开始。若 HTTP 接收时就折叠了重复字段，后续验单看不到多传的那一份。本轮补齐[同一请求接收多份工作簿](scenarios/shipment-file-import.md#multipart-batch)，保留原有 Spring 单表限制。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc22a33dc124c487716a1949d84e9872f9392698) · [运行命令及核对结果](../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)
+
+macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5 与 SQLite 3.50.4 通过本机回环 HTTP 联调。对照副本使用普通 `items()` 时重复东仓误获 201，保留全部值后返回 400 且零写入。分片超限返回 413，逐流关闭使资源警告从 8 条降至 0 条。第四行失败后两表为空，原号重交成功。客户端未读响应即断开，查询后逆序重交仍为一份回执、四行八件。仅验证同次请求与合成小表，未验证跨请求续传、生产鉴权、HTTP 并发或 MySQL 多文件整批导入。
+
+全新虚拟环境按教程通过 18 项回归及 5 项 HTTP 测试。根项目 Maven 11 项通过，3 项 Broker 测试跳过。Skill 格式与链接检查通过，42 个场景、217 条标注案例通过。同名上传、重复字段和断线重交均可找到[回环实测](../labs/openpyxl-shipment-text-ids/verify_http.py)，跨请求续传保留缺口。另抽查单表、已暂存文件、发货通知、库存、登录和退款。未安装或调用客户端 Skill。
+
+已核实测试进程退出，清理本轮工作簿、SQLite 文件、暂存目录、临时虚拟环境、对照副本、JAR 和独立 Maven 目录。Docker 只做基线清点。发布核实、CI 与检出清理结果另记在本轮本机活动记录。
