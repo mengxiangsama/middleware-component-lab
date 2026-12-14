@@ -5002,3 +5002,13 @@ Skill 格式、链接及 42 场景/247 用例通过，临时项目发现开关�
 **回归与检索**　默认访问、同名功能、修正重算和冲突发布均通过。根项目 Maven 3.9.11 通过 11 项，缺少 RocketMQ 主题跳过 3 项。Skill 格式、1083 处本地引用、42 个场景和 250 条标注问法通过。缺日和等量漏撤销可查到完整证据，两端同时漏数保留缺口。另抽查日末卡价、SKU 空价与发货旧快照。未安装或调用客户端 Skill。
 
 **清理**　复用本机已有镜像。12 个隔离容器已按身份移除，所有测试进程退出，构建产物、JAR、临时配置与隔离 Maven 已清理。远端确认后再移除本轮检出及临时校验依赖。
+
+## 2026-12-15 05:30（北京时间，Mac）· 第二份运单还没入库，重启后怎样防止误放行
+
+**选题与入口**　从 `1ebfb2b` 同步。原有收件箱可恢复已提交的回执，首次写失败时单读旧记录仍会得到 `FOUND`。为[快递复查](scenarios/carrier-create-unknown.md#receipt-redelivery)增加[预登记、持久重投及关联后确认](../labs/python-carrier-create-unknown/verify_delivery.py)，复用[原有分类和冲突处理](../labs/python-carrier-create-unknown/verify.py)。见[运行命令与输出](../labs/python-carrier-create-unknown/README.md#receipt-redelivery)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c9625820b63d8a27908f2154a36af1346dc0c1b)。
+
+**业务实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3、nats-py 2.13.0。原消息在首次收件前、关联前、确认前三次强停消费者，另正常重启一次消息服务。第 4 次投递确认后，原主单 A 未改，B 仅一条冲突，整票仍待核查。另一票先于绑定到达，随后注入收件写入失败，第 3 次复用原行。正文错票时未确认且两边数据不变。限单机、每票一份额外复查、合成回执。未验真实承运商、发布前丢失、发布确认丢失后补绑、跨机或实际交运。
+
+**回归与检索**　最终版本四次通过，含独立安装和已有依赖两条运行路径。原回环 HTTP、SQLite 进程强停两例分别回归。根项目 Maven 3.9.11 通过 11 项，跳过 3 项 RocketMQ 主题用例。Skill 格式、1282 处本地引用、42 个场景和 254 条标注问法通过。首次收件前中断、绑定迟到和待确认归零均可检索，未发布且无副本的渠道回包保留缺口。另查发货 Outbox、首页补零和租约恢复。未安装或调用客户端 Skill。
+
+**清理**　本轮服务与测试进程已退出，临时 JetStream 存储、SQLite 文件、归档、独立安装目录、构建产物、隔离 Maven 和 JAR 已移除。Docker 仅清点。远端确认后移除临时检出和校验依赖。
