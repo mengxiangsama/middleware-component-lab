@@ -8,13 +8,14 @@
 | --- | --- | --- |
 | [MySQL InnoDB 固定版本](../../labs/mysql-warehouse-quota-revision/README.md) | 已用同一 MySQL 管理多仓配置，发布和读取需要避免混搭 | 真实写入、提交前回滚、过期编辑拒绝和跨发布固定版本；不要求引入配置中心 |
 | [ConfigParser 单独校验每个必填层](../../labs/configparser-picker-required-layer/README.md) | 已用 INI 区分全局基线和各仓必填覆盖 | 按路径打开默认层和本仓层；各自校验显式整数，无 `[DEFAULT]` 继承 |
-| [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键和布尔配额；不是多层覆盖工具 |
+| [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。业务端仍需核对必填仓。 |
+| [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
 
 ## 在项目中接入
 
 运营发布 → 校验完整仓清单 → 同一 MySQL 事务插入版本和配额明细、切换活动指针 → 调度入口只取一次版本，再按该版本查询。后台对过期编辑提示重新加载；保留旧版本供在途请求。落地见 [最小表结构](../../labs/mysql-warehouse-quota-revision/schema.sql)、[发布和读取说明](../../labs/mysql-warehouse-quota-revision/README.md)与[运行代码](../../labs/mysql-warehouse-quota-revision/verify.py)。
 
-配置文件 → 新解析器／新对象 → 校验仓 ID、必填字段与业务范围 → 发布完整快照 → 拣货或发货入口取本仓配额。不要在请求里读一半旧配置、一半新配置。重载失败时日志注明仓区和文件位置，不打印原始配置；多线程发布及多文件版本一致性需要另验。
+配置文件 → 新解析器／新对象 → 校验仓 ID、必填字段与业务范围 → 发布完整快照 → 拣货或发货入口取本仓配额。不要在请求里读一半旧配置、一半新配置。重载失败时日志注明仓区和文件位置，不打印原始配置。多份 YAML 见[文件发布清单](#yaml-file-release)。
 
 INI 最小样例：用 Python 3.12 标准库。将默认文件的 `[picker]` / `max_units=80` 与东仓文件的 `[picker]` / `max_units=12` 分开交给 [解析函数](../../labs/configparser-picker-required-layer/verify.py)；每层用 `open` 和 `read_file`，本例限制 1–100。用仓区值替换活动配额，不更新原解析器。
 
@@ -30,9 +31,19 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 
 2026-12-09，Debian 13 x86_64，MySQL 8.0.46 InnoDB 与 PyMySQL 1.1.2。旧版 12/30、新版 18/24；不固定版本跨发布读成 12/24，固定后旧请求仍是 12/30。候选切换未提交时外部不可见，故意回滚无残留；第二位管理员持过期版本等待发版锁后被拒绝。未验 Java Mapper、线上派单、读副本、跨库、旧版回收或文件热更新。
 
-2026-12-08，Debian 13 x86_64，CPython 3.12.16；两个示例独立复跑。INI 的普通读法在缺文件、缺字段时取到 80，坏文件报错后解析器中已是 40；严格方案五次失败都保留 12，修正后才变 18。PyYAML 6.0.3 四项测试通过：普通解析重复东仓得 50，严格方案拒绝，保留原配额 2。没有验证真实仓库、配置中心、挂载切换或多线程热更新；两种格式是替代方案，不是组合联调。
+2026-12-08，Debian 13 x86_64，CPython 3.12.16；两个示例独立复跑。INI 的普通读法在缺文件、缺字段时取到 80，坏文件报错后解析器中已是 40；严格方案五次失败都保留 12，修正后才变 18。PyYAML 6.0.3 四项测试通过：普通解析重复东仓得 50，严格方案拒绝，保留原配额 2。当时未验证真实仓库、配置中心、挂载切换或多线程热更新。两种格式分别实测。
 
 官方资料：[Python 3.12 ConfigParser](https://docs.python.org/3.12/library/configparser.html) · [CPython 测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_configparser.py) · [PyYAML 6.0.3 构造器](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/constructor.py)。[返回场景索引](README.md) · [组件目录](../components/README.md) · [维护记录](../maintenance-log.md)
+
+<a id="yaml-file-release"></a>
+
+## 两仓 YAML 只更新了一份，拣货会多出 6 件吗？
+
+**有可能。** 各有 40 件待拣时，东、西仓从 12/30 调到 18/24，两版都合计 42 件。逐文件读到 18/30 会安排 48 件。一次请求中途重新取活动值又可能得到 12/24，只安排 36 件。
+
+若由一个可信发布者按序交付小文件，用[整版发布与读取](../../labs/pyyaml-warehouse-quota/release.py)。从同一批审批内容生成分仓摘要，最后替换清单。服务按独立必填仓列表验摘要和配额，通过后在锁内比较版本再切换。拣货入口只取一次只读快照。缺仓、同号改内容或旧线程晚到都不替换活动值，冷启动读不到完整配置就暂停。发布中断后重交整版，已提交版本要改回旧值时用新版本号。
+
+按[依赖、接入代码和核对方法](../../labs/pyyaml-warehouse-quota/README.md#yaml-file-release)运行 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v`。2026-12-15 用 macOS arm64、CPython 3.13.7、PyYAML 6.0.3 [实测](../../labs/pyyaml-warehouse-quota/test_release.py)文件替换失败、同号重放、并发重载和在途拣货。旧请求仍为 12/30，新请求为 18/24。绕过发布器整套恢复旧目录后，运行中的进程拒绝回退，新进程仍会接受旧版。未验证外部版本凭证、真实挂载或设备派单。
 
 <a id="retention"></a>
 

@@ -229,6 +229,80 @@
     "evidence": ["labs/mysql-coupon-scope/README.md", "labs/mysql-coupon-scope/promotion_checkout_lab.py"]
   },
   {
+    "question": "东西仓各发一份 YAML，东仓先换了，为什么一批突然多拣了 6 件？",
+    "index_cues": [
+      "两仓YAML只更新一份",
+      "拣货配额混版多拣"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/release.py",
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/test_release.py"
+    ]
+  },
+  {
+    "question": "发布配额时西仓文件替换失败，能不能重发原版，开机没有完整清单怎么办？",
+    "index_cues": [
+      "仓区配额发布中断重发",
+      "冷启动缺配额清单"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/release.py",
+      "labs/pyyaml-warehouse-quota/test_release.py"
+    ]
+  },
+  {
+    "question": "旧的配额重载线程更晚结束，会把新版覆盖掉吗？拣货中途读两次为什么会少拣？",
+    "index_cues": [
+      "旧配额线程晚到",
+      "拣货跨版少拣"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/release.py",
+      "labs/pyyaml-warehouse-quota/test_release.py",
+      "labs/pyyaml-warehouse-quota/README.md"
+    ]
+  },
+  {
+    "question": "东仓配额写成 1:20 被读成 80，怎么在发布时阻止意外放大？",
+    "index_cues": [
+      "YAML配额被解析成80",
+      "仓区配额只收十进制"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_release.py"
+    ]
+  },
+  {
+    "question": "把全部仓区配置恢复成旧备份，新启动的拣货进程能保证检测到回退吗？",
+    "index_cues": [
+      "仓区配额跨重启防整目录回退已联调"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "旧配额线程晚到"
+      ],
+      "scenarios": [
+        "warehouse-quota-reload"
+      ]
+    }
+  },
+  {
     "question": "仓库少了必填配置，怎样保留旧配额？",
     "index_cues": ["必填层", "错误配置保留旧配额"],
     "scenarios": ["warehouse-quota-reload"],

@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import yaml
 from yaml.constructor import ConstructorError
@@ -32,8 +33,23 @@ class StrictConfigLoader(yaml.SafeLoader):
         return result
 
 
+def _decimal(loader, node):
+    value = loader.construct_scalar(node)
+    if not re.fullmatch(r"0|[1-9][0-9]*", value):
+        raise ValueError("expected decimal digits without leading zeros")
+    return int(value, 10)
+
+
+# Restrict this loader only. PyYAML otherwise interprets 1:20 as 80 and 012 as 10.
+StrictConfigLoader.add_constructor("tag:yaml.org,2002:int", _decimal)
+
+
 def load_limits(path: Path) -> dict[str, int]:
-    raw = yaml.load(path.read_text(encoding="utf-8"), Loader=StrictConfigLoader)
+    return parse_limits(path.read_text(encoding="utf-8"))
+
+
+def parse_limits(text: str) -> dict[str, int]:
+    raw = yaml.load(text, Loader=StrictConfigLoader)
     if not isinstance(raw, dict) or set(raw) != {"warehouses"}:
         raise ValueError("expected warehouses config")
     warehouses = raw["warehouses"]

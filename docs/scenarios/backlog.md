@@ -18,7 +18,7 @@
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 组合版本跨库与缓存、热点根行吞吐和锁超时、多张券或多档活动、已付款后退券规则 | MySQL 已验单券规则改版；已验一券一档活动独立改版、以及同库根行联合发布；已验证预览一次分类生成可用/不可用列表。同库未付关单退原占用已另验；未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
 | [前后 N 次活动候选](draw-window-candidates.md) | 来源闭轮凭证、取消和纠错、多写者、真实活动接入 | MySQL 隔离验证事件窗、参与者去重、闭轮与重投；没有选择获奖人或发放。 |
 | [活动提示模板热更新](localized-promotion-template.md) | 实际联动权威版本、实例磁盘丢失与跨机切换、权限与数据库灾备 | [Nacos 订阅及同机重启](localized-promotion-template.md#nacos-restart)已验，另验[独立 MySQL 权威记录](localized-promotion-template.md#release-authority)拒绝有效旧备份；二者未组合实测。 |
-| [仓区配额热更新](warehouse-quota-reload.md) | 文件多线程切换、多文件同版本、外部调度终态、结束标识保留和只读副本延迟 | 解析严格性已独立验证；MySQL 验证整版发布、在途引用和回收锁；另验本地同库结果在提交前后强停后的核查与释放，未验证实际派单。 |
+| [仓区配额热更新](warehouse-quota-reload.md) | 跨重启识别整目录回退、真实挂载、多发布者、外部调度终态、结束标识保留和只读副本延迟 | 已验[两仓 YAML 交付中断和多线程切换](warehouse-quota-reload.md#yaml-file-release)，新进程仍接受整套旧备份。MySQL 已验整版发布、引用回收锁和同库提交前后强停，未验实际派单。 |
 | [合成活动候选查空](activity-candidate-filter.md) | 实际活动 API、测试类型规则、分页插件、大 ID 列表 | 已验 MyBatis-Plus＋MySQL 窗口与候选空集；无真实权限或上游查询。 |
 | [邀请贡献榜翻页](invite-contribution-ranking.md) | 大榜、发布者互斥、版本保留、双源对账完成协议、真实 API 鉴权与退款口径 | 已验 MySQL 实付榜固定版本；另验实时和固定月消费筛选、零佣金、待统计与页码一致。固定版仅小表，不含并行发布；另验受控删除提交前后读与刷新，不含保留期、自动回收和现行版保护。 |
 | [循环任务领奖重试](repeatable-reward-claim.md) | 授权作废、扣回策略、发请求前强停、多 Worker、真实补发审批及历史修账 | 同库已验固定轮次、进度去重、作废拦截；回环 HTTP＋MySQL 已验合成发放断开、查原号、本地失败后恢复和[余额异常拦截与原号重提](repeatable-reward-claim.md#missing-points-account)。未接实际积分服务。 |
