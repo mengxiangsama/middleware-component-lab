@@ -4696,3 +4696,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Quartz 2.5.0、Connector/J 8.4.0、SLF4J 2.0.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB / 回环 TLS。运行 `sh labs/quartz-mysql-order-timeout/verify.sh --jdbc-crash`。业务写入未提交时 SIGKILL 后原单 PENDING、库存 5/5；已提交未返回 Job 时 SIGKILL 后原单 CLOSED、库存 8/9。两个新 JVM 都恢复了原执行，分别更新一次和零次，库存最终都为 8/9，已付和未来单无变化，Quartz 在途执行已清。无参脚本的原错过点和补扫回归通过。未验集群、数据库进程故障或真实支付。
 
 **Skill 与清理**　40 场景、162 案例，新增「Quartz 关单进程被杀/重启重复还库存」命中场景、例程、证据；格式和原生有无安装发现检查通过，未做客户端模型调用。记录开跑前 JAR 基线；移除各轮夹具、四份下载 JAR 及脚本复制件、类文件、临时 MySQL 与测试环境。未发现 Docker，因此无本轮镜像；不动共享缓存。不强推，核对远端后移除一次性检出。
+
+## 2026-12-14 17:00（北京时间，Mac）· 分次退款写入一半，如何避免误提交
+
+**选题与入口**　从 `f46ffe4` 开始，优先修复[单行退款](scenarios/partial-refund-budget.md#h2-transaction)的事务缺陷。修复前，冻结后触发断言，独立连接仍读到 A 的 333 分和未决标识。把含未提交写入的连接交给示例，还会连带提交调用方的数据。按 [JDBC 自动提交约定](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html#setAutoCommit%28boolean%29)调整两个入口，拒绝接管外部事务，提交或回滚正常返回后才恢复模式。见[组件入口](components/database-connectivity.md)、[运行命令与证据](../labs/h2-refund-pending-line/README.md#transaction-recovery)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fd0041498dd611e21e6e371317781da1497958f6)。
+
+**实测**　macOS 26.5 arm64、JDK 21.0.5、H2 2.3.232。运行 `sh labs/h2-refund-pending-line/verify.sh` 和追加 `--restart` 的命令，最终代码各三次通过。冻结写完后抛错，独立连接查不到申请或未决标识。结算写入状态后抛错，或订单行违反 CHECK 约束报 23513，均保留 A 的 PENDING/333，累计 0 分。重放同一已核实的合成成功结果只入账一次，B 再退 667 分，累计 3 件 1000 分。调用方私有写入保持未提交，可自行回滚。原并发和四个 JVM 正常重开回归通过。故障注入仅在内存库，未测提交失联、回滚失败、强杀、框架事务或真实渠道。
+
+**回归与检索**　JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。整合远端 `005ff16` 的 Quartz 更新，保留双方索引、待办和问法，复跑 H2 两条命令及目录检查。Skill 文件头、链接、40 个场景和 165 条标注问法通过。按 Skill 检索冻结报错仍占额、H2 23513 和误提交调用方事务，均找到示例及证据。多行共用额度仍指向 MySQL 付款级方案，H2 掉电恢复无已验命中。另查登录会话和未付关单。未安装或调用客户端 Skill。
+
+**清理**　测试进程组已退出，临时 H2 文件库、JAR、编译产物、对照程序和独立 Maven 下载已清理。未创建 Docker 资源，未清理共享缓存。一次性检出待核实远端后移除。
