@@ -4644,3 +4644,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS。冷、暖执行 `sh labs/mysql-invite-ranking/verify.sh` 通过。按指定版本同事务删除明细和版头，独立连接在未提交与回滚都仍读到旧第 2 页（21、总数 3）；删除提交后拒绝旧版，不回退新版或伪造空成功；明确刷新才返 24、22 和总数 4。合法空筛选仍返 0；错邀请人和月份也统一不可用。原榜单、实时筛选、金额与覆盖回归通过。不包含 HTTP、现行版指针保护、自动 GC、保留期策略或生产数据。
 
 **检索与清理**　区分实时排名漂移、合法空页和固定版本失效；索引 38 场景、152 例，格式与差异检查通过，云端 Codex 原生发现启用前后通过，未调用模型。无 Docker、无 JAR 差异，MySQL 和临时依赖、实例数据已退出或清理；共享 Maven 缓存未动，远端核对后再清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e7ed4b9c6f22f47e7200c5113d96a6b8820c68c3)。
+
+## 2026-12-14 14:00（北京时间）· 活动提示模板先验后换
+
+**选题**　同步 `28eaba905`，检查首页、场景、组件、待办与近期记录。已有 Nacos 配置按组监听和仓区规则整版发布；缺 Java 活动提示的参数完整性与金额 locale 验证。本轮只完成应用侧校验 [场景](scenarios/localized-promotion-template.md) · [例程](../labs/jdk-localized-template-reload/README.md) · [JDK API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/MessageFormat.html) · [OpenJDK 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/text/MessageFormat.java)。
+
+**实测**　托管 Debian 13 x86_64，OpenJDK 21.0.13.1，运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`，常规及显式默认 US 设置均通过。实际 JDK 格式化对照 US `1,234.50`、id-ID `1.234,50`；六类坏配置均保持两条旧文案；合法重排生效，同一个新版可按新请求显示 `2.000,00` 和 `0,00`。不接 Nacos，未验实际回调、乱序、多实例、金额资格规则或前端。
+
+**检索与清理**　活动缺参和格式按语言切换，不误入 Maven 占位符或仓配配置。索引 39 场景、153 例，格式、差异和临时项目识别通过，未调用 Skill 模型。无 Docker、无新增 JAR 或 class，未下载依赖或动 Maven 缓存；临时发现链接已删，远端核对后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c82ecbecec1238dc36bbb1d61d5cb29c5d81f60)。
