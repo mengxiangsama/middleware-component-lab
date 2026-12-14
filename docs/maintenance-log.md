@@ -4734,3 +4734,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　整合远端 `beffedc` 的积分补发场景并保留双方记录。合入后复跑 Go 示例，`go vet ./...`、gofmt 和 `go test -count=10 -shuffle=on ./...` 通过。根项目 JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、41 个场景和 172 条标注问法通过。按 Skill 检索状态覆盖、同一成交两个价格和重复 Items，均找到代码、用例和证据。另查四位精度、日末沿用、登录超时和补发对账。未安装或调用客户端 Skill。
 
 **清理**　测试进程均已退出，回环服务关闭，已清理隔离的 Go 缓存、Maven 下载、JAR 和构建目录。未创建 Docker 资源，未动共享缓存。一次性检出待远端确认后移除。
+
+## 2026-12-14 18:30（北京时间，Mac）· 外层索引没写 amd64 时怎样判断
+
+**选题与入口**　从 `42e70ba` 同步。根据上轮线索复核[目标镜像仓库](scenarios/registry-image-platform.md#unresolved-platform)。旧例程在内层能查到 amd64 时仍报缺失，有直接匹配且夹杂嵌套分支时还会放行。按 [OCI 索引规范](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)区分明确的扁平声明与无法判定的分支。新增 Apple 芯片 Mac 的本机运行方式，见[组件入口](components/docker-build.md)、[命令及证据](../labs/oci-registry-platform-gate/README.md#unresolved-platform)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/85b606b5f0d19f649a8280f82425cb724d5080fe)。
+
+**实测**　macOS 26.5 arm64、Python 3.13.7、Go 1.24.2。从官方提交 `9ed95e7` 的固定归档编译 Distribution 3.0.0。运行 `sh labs/oci-registry-platform-gate/verify.sh`，另传入预取归档复跑。真实回环仓库中，12 组嵌套、平台信息不完整、未分类子类型及混合索引均暂停。3 组 CLI 退出 1 且无部署输出。独立指定内层和叶子摘要可核实相同的 amd64 manifest 与 config。回归双平台、改指 ARM、声明与配置冲突、歧义、404 和停服。错误归档和关闭断言均被拒绝。未自动遍历全树，未执行镜像或连接云平台，未复跑 Linux 分支。
+
+**回归与检索**　JDK 17.0.16 与 Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、41 个场景与 175 条标注问法通过。按 Skill 检索外层缺 amd64 和直接匹配旁仍有无标签分支，均找到例程和证据。ACK 实际启动仍缺证据。另查卡价、Maven 启动和快递下单。未安装或调用客户端 Skill。
+
+**清理**　核对运行进程已退出，已登记端口无监听。清理本轮临时仓库数据、源码归档、编译二进制、隔离 Go 缓存、独立 Maven 下载和构建产物。未创建 Docker 资源，未动共享缓存。一次性检出待远端确认后移除。
