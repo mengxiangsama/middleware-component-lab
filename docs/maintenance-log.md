@@ -4798,3 +4798,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB READ COMMITTED 回环 TLS。两次 `sh labs/mysql-shipment-lease-claim/verify.sh --renew` 与无参回归均通过。有效续租保持代数、不被较短请求缩短，越过旧截止仍不可被 B 重领；实际等待跨期则拒绝续租，尚未有 B 也不复活；B 以代次 2 领并完成只落一条，其旧代次不能改期限或写回执。单语句反例到期后仍改一行，测试整体回滚。无周期心跳、真实承运商、Redis、跨库或故障转移。
 
 **Skill 与清理**　42 场景、186 案例，问题定位原场景、续租代码与证据；格式、原生项目发现开启前后通过，未发模型调用。三个独立 MySQL、下载和解包已清。记录基线，无 Docker 镜像或 JAR，不动共享缓存；核对远端后清一次性检出。
+
+## 2026-12-14 21:00（北京时间，Mac）· 运单冲突写入前强停，重启先读收件箱
+
+**选题与入口**　从 `806a6e7` 同步，快进合入 MySQL 续租记录 `5d52ec7`。旧版已登记 A，另一张运单 B 写冲突失败后强停，实测重开只看到 `FOUND`。为[快递查单](scenarios/carrier-create-unknown.md#receipt-inbox)补齐[持久化收件和按票重放](../labs/python-carrier-create-unknown/verify.py)。见[中断测试](../labs/python-carrier-create-unknown/verify_restart.py)、[命令与结果](../labs/python-carrier-create-unknown/README.md#receipt-inbox)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ee3e187d4fc6847de16c415ebea0cdac54eaeb6b)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、回环 HTTP 合成承运端。两条例程各连跑三次，合入后各复跑一次。WAL 下 B 收件后、冲突和处理结果提交前、恢复提交后分别强停。另验写入中止。新进程保留 A、只记一份 B 并返回待核查，整票仅两次查询、零次创建。B 首次收件失败时仍可能读到 A 的成功状态，须暂停并要求重投或人工核实。未接真实渠道，未测掉电、跨机接管、人工裁决或交运竞争。
+
+**回归与检索**　原查空、503、8016、回执去重、旧版快照及发送前后中断均通过。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 用例跳过。Skill 格式、481 处本地引用、42 个场景和 189 条标注问法通过。按冲突提交前强停、首次收件失败找到对应代码与证据。顺丰生产回调与解锁仍缺实测。另查导入回执、任务接管、续租、Outbox 和 SKU 价格。未安装或调用客户端 Skill。
+
+**清理**　子进程已回收，监听套接字关闭。临时 SQLite、WAL、隔离 Maven、JAR 和构建目录已清。Docker 仅核对清单。远端确认后清理本轮检出、校验依赖和整合时的临时补丁。
