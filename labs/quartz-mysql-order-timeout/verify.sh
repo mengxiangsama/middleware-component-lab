@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#" in
+    0) mode=--ram-misfire ;;
+    1) test "$1" = --jdbc-crash; mode="$1" ;;
+    *) exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -22,4 +26,4 @@ while read -r hash gav; do
     fi
     printf '%s  %s\n' "$hash" "$name" | (cd "$jars" && sha256sum -c -)
 done < "$lab/artifacts.txt"
-TMPDIR="$tmp" PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/run.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$jars"
+TMPDIR="$tmp" PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/run.py" "$mode" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$jars"

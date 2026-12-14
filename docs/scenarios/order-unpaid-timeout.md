@@ -86,3 +86,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 已用 Quartz 时，让 Cron 负责触发，MySQL 事务负责关单和库存。真要补一次可以用 FireAndProceed，跳过旧点用 DoNothing；两者都不能替代独立补扫，也不能拿下一次触发时间当作本次已关单。要跨重启收回调度计划需另行选持久化存储；保留依赖数据库事实的补扫。
 
 [联调说明](../../labs/quartz-mysql-order-timeout/README.md) · [Quartz Job 与业务断言](../../labs/quartz-mysql-order-timeout/Check.java)。运行 `sh labs/quartz-mysql-order-timeout/verify.sh`。真实 RAMJobStore 下错过触发，补跑的过期单关掉、跳过的仍占库；另触发补扫只关掉剩余一单，重放不增加库存，已付和未到期不动。不是 PowerJob、持久化调度或实际支付验证。
+
+<a id="quartz-jdbc-close-recovery"></a>
+
+## Quartz 关单进程被杀，重启会重复还库存吗？
+
+**建议怎么用？** 已有单节点 Quartz，可用 MySQL JDBCJobStore 和请求恢复的 Job 找回中断执行。只回放原订单号，仍调用条件关单事务，不按 Quartz 是否报告成功决定是否还库存。持久化恢复处理的是执行中的任务；独立补扫仍覆盖未触发、未登记或长期失败后的到期单。
+
+[联调、配置与命令](../../labs/quartz-mysql-order-timeout/README.md#jdbc-crash-recovery) · [恢复验证代码](../../labs/quartz-mysql-order-timeout/RestartCheck.java)。2026-12-14 实测实际强停并换 JVM：业务写入未提交则重启后关单并还两个 SKU；业务已提交、Quartz 尚未确认则恢复调用不再释库。两条路径最终库存均为 8 / 9。只证明单节点、同一仍运行的 MySQL 恢复；非集群故障转移或真实支付。

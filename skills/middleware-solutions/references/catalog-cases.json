@@ -1711,5 +1711,19 @@
       "labs/quartz-mysql-order-timeout/README.md",
       "labs/quartz-mysql-order-timeout/Check.java"
     ]
+  },
+  {
+    "question": "Quartz 关单进程被杀，使用 MySQL JDBCJobStore 后 Quartz 重启重复还库存吗？",
+    "index_cues": [
+      "Quartz 关单进程被杀",
+      "Quartz 重启重复还库存"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/quartz-mysql-order-timeout/README.md",
+      "labs/quartz-mysql-order-timeout/RestartCheck.java"
+    ]
   }
 ]
