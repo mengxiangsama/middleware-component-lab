@@ -32,3 +32,23 @@ sh labs/nats-mysql-order-timeout/verify.sh
 2026-12-08 在 OpenAI 托管 Linux x86_64、CPython 3.12.16、真实单节点 JetStream 2.15.3（文件存储）和真实 MySQL 8.0.46 / InnoDB（TCP/TLS）联调。扫描循环在实验中以短间隔分批跑两轮，停机案例在 Broker 不可用时显式触发扫描；未验证外部调度平台集群、Broker 非正常断电或多副本、生产 ACL/TLS 与重试限额、真实支付回调/退款、订单写入+可靠发事件、RocketMQ 或生产延迟指标。
 
 参考：[JetStream 排程消息头](https://docs.nats.io/reference/jetstream/api/headers/) · [NATS 2.15.3 官方发布](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [消费确认](https://docs.nats.io/learn/jetstream/delivery-and-acknowledgment) · [业务场景](../../docs/scenarios/order-unpaid-timeout.md)。
+
+<a id="max-deliver-scan"></a>
+
+## 关单提醒重投已到上限，订单还没关怎么办？
+
+**解决什么问题？** 到期消息确实送到，消费者两次执行却都回滚，JetStream 达到这条消息对该消费者的投递上限。此时待确认数可以为零，但并不能据此判断订单已关、库存已归还。
+
+**怎么使用？** JetStream 负责到期唤醒和有限重投，MySQL 是业务事实。Broker 发来的耗尽 advisory 用来报警和定位，不当关单命令。保留独立按订单表扫描的路径；消费者和扫描器调用同一个同库条件关单事务，只有订单仍未付、已到期且确实完成状态迁移时才归还该订单的库存。扫描的是到期订单而不是 Broker 待确认列表。
+
+1. **配置消费者。** 为该 durable 设置显式 ACK、合理的 `AckWait` 与 `MaxDeliver`；失败回滚后按策略重试，完成或已确认本地结果后才 ACK。例程使用上限 2 和较短间隔，只为方便观察，不作生产推荐值。
+2. **定位。** 用 `$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.<stream>.<consumer>` 收到真实告警，`stream_seq` 用于定位原消息（若尚保留）。示例的 Limits 保留策略下耗尽后正文还在，消息没有继续自动投递；告警不等于自动 DLQ，也不保证有持久化订阅。需要可靠保留告警时另接流/告警存储，本例未实现。
+3. **恢复。** 短暂失败恢复后由补扫重验原订单。若状态或预留持续不一致，转[有界退避及人工核查](../../docs/scenarios/order-unpaid-timeout.md#close-backoff)，不要让全批卡住；发现真实扣款或支付结果未知也不能直接按本实验关单。对旧消息重放或迟到唤醒继续走条件关单，已经关闭不重复释库。只有 MySQL 且能接受检测间隔时，直接用扫描方案，不必为这件事新加 JetStream。
+
+```sh
+sh labs/nats-mysql-order-timeout/verify.sh --max-deliver
+```
+
+**2026-12-14 实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、JetStream 2.15.3 / nats-py 2.13.0、MySQL 8.0.46 InnoDB / PyMySQL 1.1.2，两个隔离回环组件）：[上限和恢复断言](verify_max_deliver.py)。入队一次排程，实际到期后同原 Stream 序号投递 2 次；两次都在第一个 SKU 写入后注入故障，独立读核对未付与库存 7/11 没改。真实耗尽通知含原序号和 2 次；消费者无第 3 次、待确认归零但仍能查到正文。之后独立扫描修复 11 号订单，库存到 10/15，第二扫为空，人工构造的旧提醒再送一次也不重复归还。支付和未到期对照不动。故障为进程内注入、下一阶段恢复，不是支付平台或持续重试验证；未验证真实 DLQ、告警保留、云版或集群。
+
+[NATS 消费者配置](https://docs.nats.io/nats-concepts/jetstream/consumers) · [JetStream 监控及 advisories](https://docs.nats.io/learn/monitoring/advisories-and-events) · [NATS Server 2.15.3 源码](https://github.com/nats-io/nats-server/blob/v2.15.3/server/consumer.go)。

@@ -51,6 +51,8 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 **2026-12-08 分别实测，不是联调。** MySQL 8.0.46 / InnoDB：真实等待下支付先赢 7/11 不变、关单先赢只归还到 10/15；第一 SKU 后失败两种库存和订单一起回滚，下一扫成功。 PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。上述单组件实验没有真实支付或 Broker；另行做过 [JetStream 2.15.3 + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)和 [RocketMQ 5.3.4 + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)。两种 Broker 证据分开，真实支付、实际持续调度、云版客户端等见 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。
 
+<a id="close-backoff"></a>
+
 ## 一张坏单反复失败，按批扫描总卡在开头
 
 **解决什么？** 有界扫描已经可以跳过一个坏单，但下一轮若仍从头重复尝试坏单，小批预算又会消耗在同一张单。不能靠把它标成已关闭来掩盖漏还库存。
@@ -68,3 +70,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 **建议怎么用？** 订单、会员券和预留库存同在 MySQL 时，在一笔短事务里按订单锁复核可关，退「会员券实例 + 原订单 + 占用代次」，归还实际预留并关单。关单已经完成时返回原结果；首轮不匹配就回滚并对账。没有 MQ 可用扫描，已有 MQ 可作到期唤醒，均复用同一入口；已有券服务跨库时需另做可重试补偿，不能直接照搬同库事务。
 
 [运行命令与实测结果](../../labs/mysql-timeout-coupon-return/README.md) · [事务源码](../../labs/mysql-timeout-coupon-return/lifecycle.py)。2026-12-11 MySQL 8.0.46 实测 B 等 A 的券行锁，A 重投仍由 B 占券；回滚、已付/未知状态、原到期时间和同模板别的券均检查过。未联调外部支付、Broker、跨库或已付退款。只问券能否用、如何计算价格，走[限品优惠券门槛](coupon-scoped-threshold.md)。
+
+<a id="max-deliver-scan"></a>
+
+## JetStream 重投耗尽，已无待确认，但订单没关
+
+`MaxDeliver` 是消费者消息上限，不是业务终态。用耗尽告警定位原序号，MySQL 按订单和原到期时间独立补扫，复用同一幂等事务；不能把告警当作可靠死信队列或强制关单。临时错误恢复后补做，持续错误走退避与人工。
+
+[真实 JetStream＋MySQL 告警、库存结果与命令](../../labs/nats-mysql-order-timeout/README.md#max-deliver-scan) · [验证代码](../../labs/nats-mysql-order-timeout/verify_max_deliver.py)：两次回滚后无第三次投递；补扫关闭一次，后续重放不再释放库存。

@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#:${1:-}" in
+    0:) checker=integration.py ;;
+    1:--max-deliver) checker=verify_max_deliver.py ;;
+    *) echo "Usage: $0 [--max-deliver]" >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
 test "$(uname -s)" = Linux
@@ -14,4 +18,4 @@ trap 'exit 143' TERM HUP
 mysql_lab=$(CDPATH= cd -- "$lab/../mysql-order-timeout" && pwd)
 . "$lab/nats-env.sh"
 PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$nats_driver:$here:$mysql_lab" python3 -B \
-    "$lab/integration.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$nats_server"
+    "$lab/$checker" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$nats_server"

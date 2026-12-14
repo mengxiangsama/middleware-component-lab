@@ -76,7 +76,7 @@ async def publish_schedule(js, order, suffix, due):
     return ack.seq
 
 
-async def setup(nc):
+async def setup(nc, *, ack_wait=1.5, max_deliver=None):
     version = nc.connected_server_version
     assert (version.major, version.minor, version.patch) == (2, 15, 3), version
     # The raw create call is intentional: the pinned Python SDK doesn't expose
@@ -91,7 +91,8 @@ async def setup(nc):
     sub = await js.pull_subscribe(TARGET+".*", stream=STREAM, durable=DURABLE,
                                  config=ConsumerConfig(durable_name=DURABLE,
                                                        filter_subject=TARGET+".*",
-                                                       ack_policy=AckPolicy.EXPLICIT, ack_wait=1.5))
+                                                       ack_policy=AckPolicy.EXPLICIT, ack_wait=ack_wait,
+                                                       max_deliver=max_deliver))
     return js, sub
 
 

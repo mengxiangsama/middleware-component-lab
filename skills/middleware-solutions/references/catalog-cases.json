@@ -150,6 +150,12 @@
     "evidence": ["labs/clickhouse-visit-pv-uv/README.md", "labs/clickhouse-visit-pv-uv/revision-report.sql", "labs/clickhouse-visit-pv-uv/verify_revision.py"]
   },
   {
+    "question": "JetStream 重投耗尽后没有待确认消息，但订单还没关，最大投递次数后补扫怎么接？",
+    "index_cues": ["JetStream 重投耗尽", "最大投递次数后补扫"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/verify_max_deliver.py"]
+  },
+  {
     "question": "购物车十元指定商品、九十元别的，满百券都能用吗？",
     "index_cues": ["限品优惠券", "整车满百"],
     "scenarios": ["coupon-scoped-threshold"],
