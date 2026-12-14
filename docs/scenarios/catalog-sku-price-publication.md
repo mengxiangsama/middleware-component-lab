@@ -13,3 +13,11 @@
 接入位置：发布服务把 SPU 关联、商城价、上架状态和版本一笔写入；回填仅填「仍待确认且版本未变」的 SKU；推荐列表从已发布集合取价。排队回填影响 0 行就重新读版本，不能盲换版本强写。商品报价与库存结算是不同检查；会员券排序见[列表按当前访客报价](box-list-price-view.md)。
 
 `sh labs/mysql-sku-price-publication/verify.sh` 在 MySQL 8.0.46 真实扩列和行锁等待中复现：¥19.99 不被占位 0 压低，明确发布的 ¥0 保留，未定价为 NULL，旧回填无法覆盖更新价 ¥17.49。无生产价格迁移、MyBatis/DTO 映射、缓存或结算联调。
+
+<a id="nullable-price-page"></a>
+
+## 价格升序翻页，真正的 0 元在前、未定价在最后
+
+先聚合，再按「是否无价 → 实际价格 → SPU ID」排序。用带类型的游标分别处理有价和无价，别把空价转成零或用一个普通的价格区间跨过去。要求跨页一致时固定报价版本；同一实时 SQL 无法约束两次请求之间的发布顺序。
+
+[SQL、运行命令及前后对照](../../labs/mysql-sku-price-publication/README.md#nullable-price-page) · [可运行代码](../../labs/mysql-sku-price-publication/verify_page.py)。MySQL 8.0.46 实测真正零价和无价分别保留、同价不丢、续页跨进无价区；发布变价后的实时游标可能重漏，同一只读快照保持原结果。未验分布式快照、真实 API 或性能。

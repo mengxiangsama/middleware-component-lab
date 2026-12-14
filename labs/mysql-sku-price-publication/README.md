@@ -23,3 +23,21 @@ sh labs/mysql-sku-price-publication/verify.sh
 | 第三个 SPU 获得真实价格 | NULL → 29.90 一次；回填重试不改，原礼品价 80.00 不变 |
 
 只验小表扩列、数据库查询和同库并发；不含生产 DDL 负载、完整发布流程、缓存、真实 Mapper 或 Java 空值映射。参见 [InnoDB 在线 DDL](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html) 与 [MySQL MIN](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_min)。
+
+<a id="nullable-price-page"></a>
+
+## 有意发布的 0 元排前面，未定价放最后，怎样续页？
+
+**解决什么问题？** 价格升序直接排序时，MySQL 先放 NULL。改用 `COALESCE` 会把未定价伪装成零价；按通常的「价格＋ID」续页又跨不过 NULL 区域。
+
+**怎么用？** 先按 SPU 聚合已发布的价格，再按「是否无价、价格、SPU ID」排序。游标区分「当前页最后一项无价」和「没有游标」：游标存在且价格为零，要按有价分支。若产品明确要求隐藏未定价，直接滤掉该类商品即可，无需在游标里跨分组。
+
+1. [聚合与分页 SQL](verify_page.py)保留真正的 `DECIMAL` 与 SQL NULL。使用 `ORDER BY price IS NULL, price, id`。同价时，以唯一 SPU ID 排出稳定顺序；无价项之间只比较 ID。
+2. 后端生成游标时带「是否无价＋价格＋SPU ID」，以及筛选条件的版本或标识，不把客户端的缺省 0 当成有效游标。最后一项有价时，下一页取「更贵、同价且更大 ID、或无价」；最后一项无价时只取「无价且更大 ID」。API 响应保留 `null`，展示为暂无价格。对外 API 的编码、校验和签名并不在例程内。
+3. **会变价的列表**：实时游标只能给当前数据一个排序，不保证跨页不重不漏。必须固定浏览结果时，让各请求使用同一已发布快照版本；版本已回收就提示刷新，别悄悄换到新版本。这里的同一只读事务仅用于证明一致快照语义，不建议让一个连接跨用户多次翻页长时间开着。另见[已发布报价版本分页](../../docs/scenarios/box-list-price-view.md#versioned-price-cursor)。
+
+```sh
+sh labs/mysql-sku-price-publication/verify.sh --page
+```
+
+2026-12-14，OpenAI 托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB／回环 TLS。每页两条：第一段 [2,1] 含真正的零价，第二段 [4,3] 由同价 ¥19.99 进入无价区，第三段 [5,6] 只续无价。变价后，同一游标在实时读重复 2、漏掉新发布 ¥1 的 5；同一 REPEATABLE READ 只读快照保留原来三页。无实际快照发布任务、Redis、MyBatis 或分页性能验证。参见 [MySQL NULL 处理](https://dev.mysql.com/doc/refman/8.0/en/working-with-null.html) 与 [LIMIT 优化和同值排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)。
