@@ -4872,3 +4872,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TLS、JetStream 2.15.3。两次 `sh labs/nats-mysql-shipment-outbox/verify.sh --status-snapshot` 与一次 `--late-commit` 回归通过。201 的 v2 签收先到，提交后漏 ACK 产生真实同流序号重投，保持原值；晚到 v1 序号更高却被忽略。重复 v2 异内容留一条冲突、202 的 v1 独立生效。无待 ACK。未验真实权威生产者、跨库、严格连续增量或真实发货。
 
 **Skill 与清理**　42 场景、208 案例，能从签收倒退命中原场景及可运行证据；格式和原生发现开关通过，无客户端模型调用。记录生成物与镜像基线，三组 MySQL/NATS、下载与解包已清；无 JAR、无 Docker、不动缓存。非强推，核对远端后移除检出。
+
+## 2026-12-15 00:00（北京时间，Mac）· 同批发货表同名、错仓与末行回滚
+
+**选题与入口**　从 `3af5917` 同步，快进合入发货状态快照及记录 `6fd279c`。已有 Java 接口只允许单工作簿。针对必须收齐多份文件的批次，复用两列运单模板，新增[按仓验单和整批登记](scenarios/shipment-file-import.md#multi-file-batch)。见[事务入口](../labs/openpyxl-shipment-text-ids/register_batch.py)、[测试](../labs/openpyxl-shipment-text-ids/test_register_batch.py)、[最小调用与证据](../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4858b65e87f969818d4d8b099bf38ce3ae2a0e8b)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5、et-xmlfile 2.0.0、SQLite 3.50.4。两张同名表互换后全批总数与明细不变，逐片核对拒绝。末行触发数据库错误时，前三行明细和回执全部回滚。原批重试得到一张回执、四行八件。并发同内容仅登记一次，分仓不同则一方冲突。旧入口接受的隐藏目标页已拒绝。仅实测单机暂存小表，未联调多文件 HTTP、真实清单来源或交运。
+
+**回归与检索**　运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`，18 项三次通过，整合后复跑仍通过。另跑工作表范围示例和最小调用。根 Maven 3.9.11 通过 11 项，跳过 3 项 Broker 用例。Skill 格式、1212 处本地引用、42 个场景和 213 条标注问法通过。区分单文件上传、分仓整批登记和发货通知，抽查库存、登录及退款。未安装或调用客户端 Skill。
+
+**清理**　测试进程退出，合成 XLSX、SQLite、构建目录、隔离 Maven 和 JAR 已清理。Docker 只读清点。远端确认后移除一次性检出与隔离 Python 依赖。
