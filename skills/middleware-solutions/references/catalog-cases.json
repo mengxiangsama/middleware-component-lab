@@ -2163,5 +2163,20 @@
       "labs/nats-mysql-shipment-outbox/README.md",
       "labs/nats-mysql-shipment-outbox/verify_status.py"
     ]
+  },
+  {
+    "question": "装箱增量乱序，缺第 2 条时先存第 3 条，怎么维护连续已应用位置而不漏加？",
+    "index_cues": [
+      "装箱增量乱序",
+      "缺第 2 条时先存第 3 条",
+      "连续已应用位置"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/README.md",
+      "labs/nats-mysql-shipment-outbox/verify_delta.py"
+    ]
   }
 ]

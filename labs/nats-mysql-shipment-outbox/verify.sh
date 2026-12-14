@@ -2,7 +2,7 @@
 set -eu
 case "$#" in
     0) check=outbox.py ;;
-    1) case "$1" in --late-commit) check=verify_late_commit.py ;; --status-snapshot) check=verify_status.py ;; *) exit 2 ;; esac ;;
+    1) case "$1" in --late-commit) check=verify_late_commit.py ;; --status-snapshot) check=verify_status.py ;; --ordered-delta) check=verify_delta.py ;; *) exit 2 ;; esac ;;
     *) exit 2 ;;
 esac
 test "$(id -u)" -ne 0

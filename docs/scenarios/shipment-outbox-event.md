@@ -65,3 +65,11 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
 业务源每单生成修订号；当消息是完整状态快照，消费者用 MySQL 锁行按单比较版本，不按 JetStream 的投递顺序覆盖。旧修订不改，当前同版冲突落库待核对。需要逐条处理的增量或副作用不能用这个办法跳版本。
 
 [接入、对照与运行命令](../../labs/nats-mysql-shipment-outbox/README.md#status-snapshot-revision) · [联调源码](../../labs/nats-mysql-shipment-outbox/verify_status.py)。真实 JetStream 重投、晚到的 v1、重复同版冲突实测；201 保持 v2 已签收，202 的 v1 正常显示。非实际承运商或生产快照源。
+
+<a id="ordered-delta-gap"></a>
+
+## 装箱增量乱序，缺第 2 条时先存第 3 条但不加件数
+
+增量不能按最大版本覆盖。让消息携带每单连续序号，在 MySQL 同事务落收件箱、推进连续已应用位置和累计量，提交后再 ACK。收到未来号只入库、等待补齐；长期缺失按原序号核对。Broker 是否已确认不代表件数已经更新。
+
+[接入和业务核对](../../labs/nats-mysql-shipment-outbox/README.md#ordered-delta-gap) · [联调代码](../../labs/nats-mysql-shipment-outbox/verify_delta.py)。`sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta` 实测 3→1→2 到达，累计 0→4→12，真实重投不多加。未实现实际补查、生产调度、集群或外部动作。

@@ -72,3 +72,30 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --status-snapshot
 ```
 
 [真实联合验证](verify_status.py)：发货 201 的 v2 签收先到，MySQL 确认 v2 后故意不 ACK，JetStream 真重投后结果为重放。随后 Broker 序号更大的 v1 不能把签收改回发货；v2 异内容来两次只入一条冲突。另一发货 202 的 v1 独立生效，最终无待 ACK。2026-12-15（北京时间），托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 和 JetStream 2.15.3。快照来自合成发布端，未联调真实承运商、真实源端事务、严格有序增量或集群。参见 [JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers)。
+
+<a id="ordered-delta-gap"></a>
+
+## 装箱增量缺了第 2 条，不能跳到第 3 条
+
+**解决什么？** 同一发货单的装箱消息各代表新增件数，并不是累计快照。收到第 3 条不能直接设置总数、跳过旧号，也不能因第 2 条未收到就丢掉第 3 条。
+
+**怎么用？** JetStream 投递，MySQL 按发货单维护连续确认位置。在短事务锁住该单的计数行；收件箱以 `(发货单, 连续序号)` 保存原件数。先存，再从上次已应用位置的下一条逐条加到遇见缺口为止。提交后才 ACK。这里 ACK 表示已可靠接收，不能把它当作增量已经应用。
+
+- [代码](verify_delta.py)中发货单预先初始化；序号从 1 开始，且是该业务流的每单连续序号，不是 Broker 序号或全表自增号。未来序号按原内容持久保存。数据库接受并 ACK 一条未来增量时，队列可能显示无待确认，业务仍有缺口。
+- 同号同量不重加，异量保留冲突并待核查，不覆盖原件数。投影和收件箱写失败时全部回滚，不 ACK 成功。下游必须监控缺口与滞留，长期缺失按原序号向权威源补查；不能凭超时自动跳过。本例未实现补查任务、高吞吐批预算或冲突冻结流程。
+- 若业务只读最新完整状态而不维护逐条累计，使用[完整快照](#status-snapshot-revision)更简单。这里不模拟实际装箱操作、不进行真实发货。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta
+```
+
+2026-12-15（北京时间），托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / nats-py 2.13.0，真实 MySQL 8.0.46 InnoDB 回环 TLS、JetStream 2.15.3：
+
+| 收到的消息或动作 | 业务累计与核对 |
+| --- | --- |
+| 201 的第 3 条先到（+3） | 已落收件箱，换一个数据库连接仍读得到；累计为 0 |
+| 201 的第 1 条（+4） | 累计 4；第 3 条继续等，另一发货单的第 1 条正常结算 |
+| 201 的第 2 条（+5）到达但这次事务注入异常 | 累计仍 4；本次收件行不留；JetStream 真重投 |
+| 重新处理第 2 条 | 依次应用第 2、3 条，累计 12；第 3 条重投及异量重投不多加 |
+
+最终无待 ACK，两单分别累计 12/2。仅测试此回环合成消费与数据库事务；非生产、集群、真实装箱、进程重启或外部副作用。参见 [JetStream Pull 消费者](https://docs.nats.io/learn/jetstream/pull-consumers) 和 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
