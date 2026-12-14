@@ -4956,3 +4956,11 @@ Skill 格式、链接和 42 场景/233 用例通过；临时项目发现开启/�
 **回归与检索**　7 种异常交换顺序、深度 8/9 和节点数 64/65 边界通过，原有 12 组未决、改 tag、单镜像和停服检查通过。JDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项 Broker 用例。Skill 文件头、925 处本地引用、42 个场景和 237 条标注问法通过。演练唯一命中、重复路径和分支丢失，均找到示例与证据。containerd 选取启动未命中实测。抽查邀请榜、仓区配额、库存与登录。未安装或调用客户端 Skill。
 
 **清理**　6 个临时 Registry 和构建进程均已退出，测试存储、源码包、Go 构建、JAR 和隔离 Maven 已清理。Docker 仅清点。远端核实后移除一次性检出和校验依赖。
+
+## 2026-12-15 04:00（北京时间）· 并行关单遇到支付锁，先处理后面的单
+
+[订单到期关单](scenarios/order-unpaid-timeout.md#mysql-parallel-close)已有单轮分页和坏单退避，缺多个补扫 Worker 被支付锁挡住时的业务证据。同库小事务按到期索引跳锁、领单及释库；后续重扫不跨轮保存水位。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a9629beb9d54c5ed89dc4e47a1c94c25624ff7d4) · [运行与范围](../labs/mysql-order-timeout/README.md#parallel-close)
+
+OpenAI 托管云 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB/TLS。执行 `sh labs/mysql-order-timeout/verify.sh --parallel`：支付持有 1、2 时不同连接关闭 3、4；订单 6 的第二个 SKU 返回锁超时 1205，整笔回滚至待支付/7、11，解除后只还一次至 10、15。空结果之后再扫补关 1，已付 2 与未到期 5 不变。另跑原脚本默认、`--bounded-scan` 和 `--backoff`，均通过。未验真实支付、生产调度、热点负载或坏单退避联调。
+
+Skill 格式、链接及 42 场景/238 用例通过，问法能找到领取 SQL、事务和证据；本机临时发现开关均核对，未调用客户端模型。隔离 MySQL 和私有目录已退出删除，清理包、驱动和解包目录；JAR 基线无变化，云电脑无 Docker。远端核对及检出清理见 Activity。
