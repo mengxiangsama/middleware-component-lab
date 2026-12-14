@@ -4752,3 +4752,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。两次 `sh labs/mysql-sku-price-publication/verify.sh`：真实扩列后旧 MIN 是 0 / 0 / 0，过滤所有零会把明确发布零价变成 25.99；发布门禁读到 19.99 / 0 / NULL，并排除下架 3.50。旧回填真实等待，提交后更新 0 行，留新价 17.49；另一待定价填 29.90 一次，原礼品价 80 不动。无生产 DDL、真实缓存、Mapper、Java 或结算验证。
 
 **Skill 与清理**　42 场景、176 案例，新增问题可找到场景、可运行示例及证据；检查格式、原生发现开启前后，未发起模型调用。记录生成物基线，两个临时实例和下载、解包目录已清；没有 JAR 或镜像，不动共享缓存。非强推，核对远端后移除一次性检出。
+
+## 2026-12-14 19:00（北京时间，Mac）· 发货回执等锁跨过租期
+
+**选题与入口**　从 `2302076` 同步，后续快进合入 `1e8e3d5` 的商城 SKU 价格场景。原 PostgreSQL 示例用预设时间核对代数，无法回答[发货回执在等锁时过期](scenarios/shipment-task-lease-recovery.md#pg-lease-wait)还能否完成。按官方[行锁](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS)和[时钟语义](https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)补充同事务先锁行再重验的接入路径。见[组件](components/database-connectivity.md)、[命令及输出](../labs/postgres-shipment-lease-claim/README.md#pg-lease-wait)、[回写函数](../labs/postgres-shipment-lease-claim/lock_wait.py)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d23b10ab70646403bf13bc42ea02a9e07a3c5a2)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、psycopg 3.3.2、PostgreSQL 17.8 READ COMMITTED。两次从头运行 `sh labs/postgres-shipment-lease-claim/verify.sh`，合入远端后在新集群复跑 Python 用例。用 `pg_blocking_pids` 确认到期前后都在等锁。预取时间和单条 UPDATE 内取实时时钟均误中 1 行，主动回滚。锁后重验更新 0 行，新代完成一次。另验 55P03 回滚、原票据重试、拒绝接管调用方事务。仅核对单库任务状态，未联调 Redis、主从切换或真实交运，未复跑 Linux。
+
+**回归与检索**　重新核对固定时间边界、跳锁、回滚和重领。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 通过、3 项 Broker 用例跳过。Skill 格式与链接、42 个场景和 179 条标注问法通过。按等锁过期、锁超时重试找到单库证据，Redis 接管叠加锁超时仍缺联调。抽查商城零价、快递查单、镜像架构。未安装或调用客户端 Skill。
+
+**清理**　7 个隔离 PostgreSQL 实例已退出，端口无监听。清理本轮数据、二进制包、JAR、驱动、隔离 Maven 和构建目录。未创建 Docker 资源，未动共享缓存。远端确认后再移除一次性检出及本轮临时保留的补丁。
