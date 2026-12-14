@@ -57,3 +57,11 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
 自增号是分配顺序，不是提交顺序。A 先拿小号、B 后拿大号却先提交时，保存大号进度会漏 A。继续从未发＋租约到期的集合短事务领取，发给 JetStream 后按代数标记；下游按原事件幂等。不要用这个补漏方案承诺发货事件严格有序。
 
 [运行和业务核对](../../labs/nats-mysql-shipment-outbox/README.md#late-commit-outbox) · [联调代码](../../labs/nats-mysql-shipment-outbox/verify_late_commit.py)。运行 `sh labs/nats-mysql-shipment-outbox/verify.sh --late-commit`。真实 MySQL + JetStream 验证：202 先投影为 12 件；以大号续扫看不到随后提交的 201，按待发状态补出 7 件，两笔各一条。非生产调度或多节点。
+
+<a id="status-snapshot-revision"></a>
+
+## 已签收又收到旧发货通知，当前状态不能退回
+
+业务源每单生成修订号；当消息是完整状态快照，消费者用 MySQL 锁行按单比较版本，不按 JetStream 的投递顺序覆盖。旧修订不改，当前同版冲突落库待核对。需要逐条处理的增量或副作用不能用这个办法跳版本。
+
+[接入、对照与运行命令](../../labs/nats-mysql-shipment-outbox/README.md#status-snapshot-revision) · [联调源码](../../labs/nats-mysql-shipment-outbox/verify_status.py)。真实 JetStream 重投、晚到的 v1、重复同版冲突实测；201 保持 v2 已签收，202 的 v1 正常显示。非实际承运商或生产快照源。

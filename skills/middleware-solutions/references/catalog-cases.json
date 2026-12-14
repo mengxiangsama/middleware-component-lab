@@ -2092,5 +2092,20 @@
       "labs/nats-mysql-shipment-outbox/README.md",
       "labs/nats-mysql-shipment-outbox/verify_late_commit.py"
     ]
+  },
+  {
+    "question": "已签收又收到旧发货通知，怎么让物流状态不能退回，发货状态快照修订怎么比较？",
+    "index_cues": [
+      "已签收又收到旧发货通知",
+      "物流状态不能退回",
+      "发货状态快照修订"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/README.md",
+      "labs/nats-mysql-shipment-outbox/verify_status.py"
+    ]
   }
 ]

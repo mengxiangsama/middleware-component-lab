@@ -54,3 +54,21 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --late-commit
 3. 待发状态扫描找到 201，JetStream 先后序号为 1、2；下游只各留一条 201/7 与 202/12，可领取项和待 ACK 均清零。
 
 只覆盖这些独立连接、真实单节点 Broker 与合成发货；未验证集群、长队列吞吐、线上迁移或同单多事件严格顺序。参见 [InnoDB 自增处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-auto-increment-handling.html) 与 [JetStream](https://docs.nats.io/nats-concepts/jetstream)。
+
+<a id="status-snapshot-revision"></a>
+
+## 已签收后才收到旧发货通知，物流状态不能倒退
+
+**解决什么？** 同一发货单的第 2 版签收快照先送到，随后才到第 1 版发货快照。按实际收到顺序写表会把已签收改回已发货。Broker 序号不能当业务版本。
+
+**怎么用？** 如果消费者维护的是**当前状态**，让权威发货源按每单维护单调修订号，发送能独立覆盖当前视图的完整快照。JetStream 负责投递，不决定哪个版本较新。MySQL 按发货单锁定一行，在同一事务里比较修订号、更新投影或保存同版冲突。完成数据库事务后才确认消息。
+
+- 新版本写状态，旧版本不改；当前同版同内容返回重放，同版异内容写一条待核对记录，不覆盖现状。业务字段允许补正时必须走权威来源、显式新版本。生产端需确定谁可发快照以及合法状态变化；本例不判断现实世界里是否真实签收。
+- 已提交但 ACK 未成功，重投同版本走原规则；冲突仅在待核对记录提交后才能 ACK。消费 SQL 示例假定目标发货行已初始化；未初始化和非法消息的重试/隔离策略需另设计。
+- **不是所有事件都能跳旧版。** 库存或件数增减、每步副作用与历史重放不能只取最大号；需要按每单连续版本按序应用，缺版暂存、补查或对账。此例只验证完整状态快照，也不核对比当前版更早的历史版冲突。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --status-snapshot
+```
+
+[真实联合验证](verify_status.py)：发货 201 的 v2 签收先到，MySQL 确认 v2 后故意不 ACK，JetStream 真重投后结果为重放。随后 Broker 序号更大的 v1 不能把签收改回发货；v2 异内容来两次只入一条冲突。另一发货 202 的 v1 独立生效，最终无待 ACK。2026-12-15（北京时间），托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 和 JetStream 2.15.3。快照来自合成发布端，未联调真实承运商、真实源端事务、严格有序增量或集群。参见 [JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers)。
