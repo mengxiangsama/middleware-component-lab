@@ -4,7 +4,8 @@ test "$#" -le 1
 case "${1:-}" in
     "") runner=verify_write.py ;;
     --shared-balance) runner=verify_shared_balance.py ;;
-    *) echo "usage: verify.sh [--shared-balance]" >&2; exit 2 ;;
+    --spend) runner=verify_spend.py ;;
+    *) echo "usage: verify.sh [--shared-balance|--spend]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64

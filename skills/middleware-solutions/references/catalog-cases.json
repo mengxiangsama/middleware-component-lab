@@ -2591,5 +2591,21 @@
       "labs/mysql-cohort-payment-ltv/ltv.sql",
       "labs/mysql-cohort-payment-ltv/verify_ltv.py"
     ]
+  },
+  {
+    "question": "返还在途又兑换，扣积分等待钱包锁后如何判余额？重试时余额不足也回原扣分成功吗？",
+    "index_cues": [
+      "返还在途又兑换",
+      "扣积分等待钱包锁",
+      "余额不足也回原扣分成功"
+    ],
+    "scenarios": [
+      "wallet-redemption-reversal"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-reversal-write/README.md",
+      "labs/mysql-wallet-reversal-write/spend.sql",
+      "labs/mysql-wallet-reversal-write/verify_spend.py"
+    ]
   }
 ]

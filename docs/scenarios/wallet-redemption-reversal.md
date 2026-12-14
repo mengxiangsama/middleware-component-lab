@@ -25,3 +25,11 @@
 **建议**：保留原扣账幂等；插入返还流水后，在同一事务用 `balance_units = balance_units + ?` 更新钱包，重试不再入账。不同扣账虽然能独立通过幂等检查，最终写的是同一个钱包；只等钱包锁再写应用预先算好的旧余额仍然会覆盖。
 
 [真实 MySQL 等锁对照](../../labs/mysql-wallet-reversal-write/README.md#shared-balance) · [代码](../../labs/mysql-wallet-reversal-write/verify_shared_balance.py)。运行 `sh labs/mysql-wallet-reversal-write/verify.sh --shared-balance`：初值 1000，两条流水 8000、6000；旧写法得 7000，行内累加得 15000，重试两笔仍 15000。依赖同库 InnoDB；对余额有条件的正反向写操作仍要单独设计和验证。
+
+<a id="spend-vs-reversal"></a>
+
+## 原兑换返还在途，另一笔新兑换怎么判余额？
+
+**建议**：同库钱包在锁后读成功回执和判余额。成功返还才进可用余额；失败回滚不写返还或扣分记录。原请求成功过就按原结果回，不因当前余额不足而报失败。已拆成钱包服务时应查权威回执，不能直接读取其他库的待返金额。
+
+[运行与证据](../../labs/mysql-wallet-reversal-write/README.md#spend-vs-reversal) · [扣分表](../../labs/mysql-wallet-reversal-write/spend.sql) · [真实 MySQL 争锁例程](../../labs/mysql-wallet-reversal-write/verify_spend.py)。1000＋8000－7000＝2000；返还回滚时余额仍 1000，新扣分不入账。未联调实际兑换、跨库或生产服务。
