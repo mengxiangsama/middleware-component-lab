@@ -1619,5 +1619,19 @@
       "labs/mysql-wallet-reversal-write/README.md",
       "labs/mysql-wallet-reversal-write/verify_shared_balance.py"
     ]
+  },
+  {
+    "question": "邀请榜旧版回收不能续页，能不能继续用新版第 2 页，还是刷新回新版第一页？",
+    "index_cues": [
+      "邀请榜旧版回收不能续页",
+      "刷新回新版第一页"
+    ],
+    "scenarios": [
+      "invite-contribution-ranking"
+    ],
+    "evidence": [
+      "labs/mysql-invite-ranking/README.md",
+      "labs/mysql-invite-ranking/consumption_snapshot.py"
+    ]
   }
 ]

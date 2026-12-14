@@ -54,3 +54,15 @@ sh labs/mysql-invite-ranking/verify.sh
 运行 `sh labs/mysql-invite-ranking/verify.sh`。2026-12-12 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB TLS。旧版已消费第 1 页为 22、26；另一人补付 999 分、佣金 9 分后，实时第 2 页重复 26，固定旧版第 2 页只有 21（99 分、佣金 0），总数仍 3。刷新新版首屏为 24、22，总数 4，待统计清零、未消费剩 2。真实第二连接读不到未提交和回滚版本；超上限拒绝且不留版头；区分越权、空有效版与越尾页。无真实接口授权、源认证作业、并发发布、清理策略、生产订单或大榜测试。
 
 [MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+<a id="snapshot-retirement"></a>
+
+## 固定版已清理，续页提示刷新，不悄悄改用新版
+
+**解决什么问题？** 用户读完月消费名单第一页后放了一会儿，旧版被回收。这时把旧版第 2 页换成新版第 2 页，或返回成功但总数为 0，都会误导用户。
+
+**怎么用？** 列表服务从登录态取邀请人，续页用原月、原版、原筛选；先按授权范围核对版头，版头与总数、行在同一条查询。遇到 `SnapshotUnavailable` 返回统一的「该列表版本不可用，请刷新」，对过期、找不到和其他邀请人的版本不作区分，不泄露其存在。合法版本的空筛选与越尾页仍按实际总数返回。只有用户刷新才重选当前版、从第 1 页开始；不要拼接新旧两版。
+
+清理方只处理已确定不再服务的版；按租户、月份和确切版本在同一事务删除明细及版头（当前表有外键）。先确定现行版如何保护和保留期长短，不能通过收到陌生版号而触发清理。这里仅测受控旧版删除及读取，不实现保留策略、自动回收或并发发布。
+
+运行 `sh labs/mysql-invite-ranking/verify.sh`；依赖沿用本例的 Linux x86_64、非 root、Python/PyMySQL、curl 与 dpkg-deb。[验证与查询](consumption_snapshot.py)使用 MySQL 8.0.46/InnoDB 回环 TLS。2026-12-14 在托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2 上实测：删除明细或头尚未提交（及整体回滚）时，独立页请求仍读到旧版总数 3、唯一成员 21；提交后旧版续页报告不可用，明确刷新才看到新版首页 24、22、总数 4。错误邀请人或月份同样不可用，合法版本空筛选仍可成功。未测真实 HTTP、自动清理、跨库或生产规模。[MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)

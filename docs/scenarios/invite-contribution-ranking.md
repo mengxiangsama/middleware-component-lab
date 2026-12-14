@@ -39,3 +39,11 @@ sh labs/mysql-invite-ranking/verify.sh
 **建议怎么使用？** 小列表且浏览期间必须一致时，在 MySQL 将同一读视图的成员、已存佣金、实付状态及来源就绪一并发布；第 1 页返回已选版本，下一页绑定邀请人、月份、版本和筛选。显式刷新才换版本；切筛选回第一页，可沿用该版本。只要最新而不要求跨页固定时，使用[实时列表](#monthly-spend-filter)。
 
 [MySQL 发布与翻页](../../labs/mysql-invite-ranking/consumption_snapshot.py) · [运行与边界](../../labs/mysql-invite-ranking/README.md#pinned-monthly-spend)。真实 MySQL 8.0.46 验证实时第 2 页会重复一人；旧版本仍只给剩下的 99 分／零佣金成员、总数 3，新版本显示新入榜、总数 4。已验未提交不可见、回滚、行数上限拒绝，未验证多个发布者、生产数据或大列表。
+
+<a id="snapshot-retirement"></a>
+
+## 浏览中的版本已回收，续页只能提示刷新
+
+**建议**：旧版续页不存在时返回「列表版本不可用，请刷新」，不把页码原样移到新版，也不伪造空结果。用户刷新后从新版第一页开始。按授权范围读取，过期、无此版及越权版本都用同样反馈；合法空页仍是正常结果。回收须保护现行版，在同一事务处理确定可删的旧版头和明细。
+
+[MySQL 提交前后实测](../../labs/mysql-invite-ranking/README.md#snapshot-retirement) · [查询与断言](../../labs/mysql-invite-ranking/consumption_snapshot.py)。运行 `sh labs/mysql-invite-ranking/verify.sh`。旧版第 2 页原为总数 3、成员 21；清理未提交和回滚仍可读，提交后提示刷新，新版首页显示 24、22、总数 4。没有接入实际 API、现行版保护或自动回收。

@@ -65,6 +65,11 @@ def publish(cfg, inviter, month, bounds, row_limit=MAX_ROWS):
             raise
 
 
+class SnapshotUnavailable(ValueError):
+    # Same result for absent and out-of-scope snapshots.
+    pass
+
+
 def page(cfg, inviter, month, version, status=None, *, size=50, offset=0):
     if status not in STATES or not 1 <= size <= 50 or offset < 0:
         raise ValueError("invalid invitee list request")
@@ -73,7 +78,7 @@ def page(cfg, inviter, month, version, status=None, *, size=50, offset=0):
                                status=status, size=size, offset=offset))
         rows = cur.fetchall()
     if not rows:
-        raise ValueError("unknown spend snapshot in this scope")
+        raise SnapshotUnavailable("unknown spend snapshot in this scope")
     total, ready = rows[0][:2]
     return total, bool(ready), [(i, int(s), int(c), k)
                                 for _, _, i, s, c, k in rows if i is not None]
@@ -134,6 +139,50 @@ def check_snapshots(cfg, month, bounds):
     with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
         cur.execute("SELECT COUNT(*) FROM spend_snapshot WHERE inviter=3 AND month_start=%s", (month,))
         assert cur.fetchone() == (2,)
+    check_retirement(cfg, month, old, new)
     print("pinned spend list: old page 2 keeps 99-cent/0-credit member and total 3; live offset repeats member 26")
     print("pinned spend list: refreshed first page adds 999 cents/9 credit; total 4, coverage complete")
     print("pinned spend list: abort invisible, oversize refused, empty and unknown distinct, inviter/month fenced")
+
+
+def check_retirement(cfg, month, expired, current):
+    # Simulate already selected versions, not retention policy or automatic GC.
+    scope = (3, month)
+    old_page = (3, False, [(21, 99, 0, "SPENT")])
+    fresh_page = (4, True, [(24, 999, 9, "SPENT"), (22, 300, 3, "SPENT")])
+    delete_rows = """DELETE r FROM spend_snapshot_row r JOIN spend_snapshot h USING (version_id)
+                     WHERE h.inviter=%s AND h.month_start=%s AND h.version_id=%s"""
+    delete_header = "DELETE FROM spend_snapshot WHERE inviter=%s AND month_start=%s AND version_id=%s"
+
+    with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
+        db.begin()
+        assert cur.execute(delete_rows, (99, month, expired)) == 0
+        assert cur.execute(delete_header, (99, month, expired)) == 0
+        assert cur.execute(delete_rows, (*scope, expired)) == 6
+        # A reader on a different connection never sees the partial cleanup.
+        assert page(cfg, *scope, expired, "SPENT", size=2, offset=2) == old_page
+        assert cur.execute(delete_header, (*scope, expired)) == 1
+        assert page(cfg, *scope, expired, "SPENT", size=2, offset=2) == old_page
+        db.rollback()
+        assert page(cfg, *scope, expired, "SPENT", size=2, offset=2) == old_page
+
+        db.begin()
+        assert cur.execute(delete_rows, (*scope, expired)) == 6
+        assert cur.execute(delete_header, (*scope, expired)) == 1
+        db.commit()
+        cur.execute("SELECT COUNT(*) FROM spend_snapshot_row WHERE version_id=%s", (expired,))
+        assert cur.fetchone() == (0,)
+
+    for inviter, selected_month, version in ((*scope, expired), (99, month, current),
+                                               (3, date(2027, 1, 1), current)):
+        try:
+            page(cfg, inviter, selected_month, version, "SPENT", size=2, offset=2)
+        except SnapshotUnavailable as err:
+            assert str(err) == "unknown spend snapshot in this scope"
+        else:
+            raise AssertionError("missing version must not return latest or an empty successful page")
+
+    assert page(cfg, *scope, current, "PENDING") == (0, True, [])
+    assert page(cfg, *scope, current, "SPENT", size=2) == fresh_page
+    print("snapshot retention: previous page 2 intact until commit; rollback keeps it; after commit unavailable")
+    print("explicit refresh starts new page 1: total 4, members 24 and 22; empty valid filter still total 0")
