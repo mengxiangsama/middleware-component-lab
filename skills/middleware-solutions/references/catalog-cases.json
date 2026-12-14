@@ -614,6 +614,31 @@
     "evidence": ["labs/mysql-commission-settlement/README.md"]
   },
   {
+    "question": "按件退款冻结时 JDBC commit 断线，H2 报 90067，怎么判断原申请有没有占住这 333 分？",
+    "index_cues": ["退款冻结提交断线", "H2退款90067"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/CommitDisconnect.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/verify.sh", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "退款已经确认成功，本地结算却在提交时丢了回复，如何核账并只补一次本地账？",
+    "index_cues": ["退款结算提交回复丢失", "退款本地补账防重复"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/CommitDisconnect.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/verify.sh", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "部分退款断线后查不到申请，又无法证明从未发给渠道，能不能按相同申请号再冻结？",
+    "index_cues": ["退款断线后申请缺失", "退款没有未发送凭据"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/CommitDisconnect.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/verify.sh", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "H2 退款数据库在提交写盘时主机掉电，恢复后一定不会丢任何一笔冻结吗？",
+    "index_cues": ["H2退款掉电写盘持久性保证"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["退款冻结提交断线"], "scenarios": ["partial-refund-budget"]}
+  },
+  {
     "question": "按件退款冻结报错仍占额，写完申请和未决标识后断言失败，能按原号重试吗？",
     "index_cues": ["退款冻结报错仍占额"],
     "scenarios": ["partial-refund-budget"],

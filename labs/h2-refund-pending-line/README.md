@@ -43,7 +43,7 @@ H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由�
 | A 已冻结，更新成功状态后在订单行入账前失败，已回滚 | A 仍为 `PENDING/333`，未决标识为 A，已退 0 件 0 分。B 被挡 | 依据同号已核实的成功结果重试本地结算，不再发起退款。重复确认不增加累计值 |
 | 渠道结果未知 | A 继续占用未决槽 | 向渠道查原号，不能用本地回滚推断渠道失败 |
 
-若提交报错，或提交后恢复连接模式报错，交易可能已经生效。回滚失败时不再切换模式。丢弃状态不明的连接，换连接按原号核对两表和渠道证据，无法判定时保留额度转人工。此次没有注入提交、回滚或连接重置本身的故障。
+若提交报错，或提交后恢复连接模式报错，交易可能已经生效。回滚失败时不再切换模式。丢弃状态不明的连接，换连接按原号核对两表和渠道证据，无法判定时保留额度转人工。此次没有注入提交、回滚或连接重置本身的故障。提交调用中的 TCP 断连另见[请求与回复分开截断](#commit-cut)。
 
 **2026-12-14 实测** 在 macOS 26.5 arm64、JDK 21.0.5、H2 2.3.232 上从仓库根目录运行 `sh labs/h2-refund-pending-line/verify.sh`。内存库的 `verifyRollback` 在冻结两次写入后、结算第一次写入后分别抛出断言错误。另由测试连接在事务外加临时 CHECK 约束，让第二次写入真实失败（[H2 错误码 23513](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java)）。核对回滚状态后移除约束，再重放同一合成成功结果两次，只有首次入账。调用方另插入一条未提交行，两个入口均拒绝，原连接仍可读，独立连接不可见，调用方回滚后消失。
 
@@ -145,3 +145,55 @@ PASS reopened audit: A=333, B=667, attempts=2, confirmed=3/1000, slot empty
 [H2 锁与事务](https://h2database.github.io/html/features.html#locking) · [JDK 21 JDBC Connection](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html) · [累计金额实验](../jdk-biginteger-partial-refund/README.md)
 
 [部分退款业务场景](../../docs/scenarios/partial-refund-budget.md) · [场景索引](../../docs/scenarios/README.md)
+
+<a id="commit-cut"></a>
+
+## JDBC 提交时断线，冻结或结算是否已经生效？
+
+**解决什么业务问题？** 一行 3 件，实付 1000 分。第一笔 A 退 1 件。冻结时连接断开，客服看不到返回值。如果误判没冻结就换号，可能重复申请。结算时断线又可能重复记账。需要先确定 333 分是否已经计入，再处理 B 的 2 件。
+
+**建议怎么使用？** 在售后服务的冻结和结算入口保留原申请身份和参数，提交异常时放弃故障连接。调用方应能从独立凭据找回同一申请号。用新连接在主库短事务里先锁订单行，核对申请状态、未决标识、累计件数和金额。核账后释放锁，再执行渠道查询。需要补账时让原事务重新加锁、校验并按原号幂等处理。
+
+### 在哪一步恢复
+
+1. 沿用 [两张表](schema.sql) 和 [`reserve`、`settle`](Verify.java)。每次使用独立的自动提交连接，由例程管理一次本地事务。网络调用留在事务外。连接池接入时应使失效连接退出复用。
+2. [`inspect`](CommitDisconnect.java) 使用新连接，在同一事务中按订单行 `SELECT ... FOR UPDATE` 再读申请明细。这样会等前一事务结束。若锁等待超时或读数互相矛盾，继续暂停并对账。核账快照不能用作另一个事务无条件写入的许可。
+3. 冻结分支 `recoverA` 只接受两种前态。已冻结就复用原金额。无记录且原行没有未决、累计没变时，还需独立证据证明没有对外发送，才可按原号重试。`neverSent` 在测试中是受控前提，真实系统不能信任请求端自报。示例未实现持久化人工审核流程。
+4. 结算分支使用同一份已核实的合成成功结果，重放本地 `settle`。返回 `true` 表示本次写入了终态，`false` 在同号同成功结果下表示已处理。未知结果也可能返回 `false`，必须结合证据和台账状态判断。未决时不能为 B 计算下一笔。换件数或用相反终态覆盖 A 均拒绝。
+
+### 如何复现并核对
+
+需要 JDK 21（含 javac）、curl 和到 Maven Central 的访问。从仓库根运行下列命令。[脚本](verify.sh)在独立临时目录中下载 H2 2.3.232、编译和建库。无需启动外部数据库或提供渠道凭据。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --commit-cut
+```
+
+**2026-12-15 实测**，macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232。文件库设置 `WRITE_DELAY=0`，H2 TCP 服务和测试转发器只绑定 `127.0.0.1` 动态端口。每个断点使用独立连接，先用空事务预热驱动的提交命令。测试包装器在实际调用 JDBC 提交前核对事务内两表的写入，启用单向截断，再调用真实驱动。捕获并校验驱动原异常和被拦截的非空数据，未模拟 JDBC 返回值。
+
+- **REQUEST** 在提交期间截住第一段上行数据并断开两端。故障连接关闭后，用独立直连事务锁行并确认前态仍在。
+- **REPLY** 放行上行，扣住第一段下行数据。先经另一条直连拿到行锁并读到已提交的新状态，才切断返回路径。客户端仍看到相同异常。
+- 测试用方向标签验证预期，恢复依据是新连接读到的状态和业务证据。例程不解码协议帧，不切断数据库内部写盘。两个订单行分别对应两个对照组，各自独立核账。
+
+| 位置 | REQUEST 后独立重读 | REPLY 后独立重读 |
+| --- | --- | --- |
+| 冻结 A | 没有 A，槽空，累计 0 件 0 分 | A 未决 333 分，槽为 A，累计 0 件 0 分 |
+| 确认 A 成功 | A 未决 333 分，槽为 A，B 被拒 | A 成功 333 分，槽空，累计 1 件 333 分 |
+| 同号成功连续重放 | 首次生效，第二次无变化 | 两次都无变化 |
+
+核对进程退出码为 0，并检查以下输出。关闭服务后以 `IFEXISTS=TRUE` 重开文件库，逐行核对两笔明细及其合计、订单行累计和空槽。退出后清理数据库、类文件及 JAR。
+
+```text
+PASS REQUEST reserve commit error=90067: A absent, slot empty
+PASS missing A without proof of no dispatch: retry refused
+PASS REQUEST settle commit error=90067: PENDING/333, replay=true/false
+PASS REQUEST changed units + conflicting result refused, UNKNOWN blocked B, total=3/1000
+PASS REPLY reserve commit error=90067: A PENDING/333, slot A
+PASS REPLY settle commit error=90067: SUCCESS/333, replay=false/false
+PASS REPLY changed units + conflicting result refused, UNKNOWN blocked B, total=3/1000
+PASS reopened file: both lines A=333 B=667, slots empty
+```
+
+这是单机 H2 服务与真实 JDBC TCP 客户端的断连验证。渠道结果为合成输入。未覆盖数据库内部中断、主从延迟、掉电、连接池淘汰、真实退款 API 或跨商品行总额度。进程强停另看[文件库重启对照](#crash-recovery)。多行付款和外部请求中断见[部分退款场景](../../docs/scenarios/partial-refund-budget.md#h2-commit-cut)。
+
+[JDBC commit](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html#commit%28%29) · [H2 2.3.232 提交实现](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/jdbc/JdbcConnection.java#L480-L493) · [H2 TCP 用法](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/tutorial.html) · [连接中断错误码](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java#L1266)
