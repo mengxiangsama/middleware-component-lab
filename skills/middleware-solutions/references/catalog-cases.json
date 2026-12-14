@@ -1633,5 +1633,19 @@
       "labs/mysql-invite-ranking/README.md",
       "labs/mysql-invite-ranking/consumption_snapshot.py"
     ]
+  },
+  {
+    "question": "活动文案占位符热更新后丢失剩余消费金额，为什么配置成功还要保留上版？",
+    "index_cues": [
+      "活动文案占位符热更新",
+      "丢失剩余消费金额"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
   }
 ]

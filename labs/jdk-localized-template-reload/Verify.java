@@ -1,0 +1,153 @@
+import java.io.IOException;
+import java.io.StringReader;
+import java.math.BigDecimal;
+import java.text.AttributedCharacterIterator;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class Verify {
+    private static final Locale ID = Locale.forLanguageTag("id-ID");
+    private static final String MONEY_PATTERN = "#,##0.00";
+    private static final String N = ",number," + MONEY_PATTERN;
+    private static final String GOOD = "Dari {0} hingga {1}; minimum {2" + N + "}; sisa {3" + N + "}";
+    private static final String REORDERED = "Sisa {3" + N + "}; minimum {2" + N + "}; {1} akhir, {0} awal";
+    private static final Notice PROBE = new Notice("14/12 09:00", "14/12 18:00",
+            new BigDecimal("1234.50"), new BigDecimal("12.34"));
+    private static final List<String> EXPECTED = List.of("14/12 09:00", "14/12 18:00", "1.234,50", "12,34");
+
+    record Notice(String start, String end, BigDecimal minimum, BigDecimal remaining) {
+        Object[] arguments() {
+            return new Object[]{start, end, minimum, remaining};
+        }
+    }
+
+    static final class Templates {
+        private final AtomicReference<Map<String, String>> active = new AtomicReference<>();
+
+        // Fixed locale/keys in this lab. One ordered update stream per locale in service.
+        void apply(String body) throws IOException {
+            if (body.length() > 16_384) throw new IllegalArgumentException("bundle too large");
+            var parsed = new Properties();
+            parsed.load(new StringReader(body));
+            var candidate = Map.of("banner", required(parsed, "banner"), "detail", required(parsed, "detail"));
+            candidate.values().forEach(Verify::validate);
+            active.set(candidate);
+        }
+
+        Map<String, String> render(Notice notice) {
+            var version = active.get();
+            if (version == null) throw new IllegalStateException("no validated templates");
+            return Map.of("banner", renderOne(version.get("banner"), notice), "detail", renderOne(version.get("detail"), notice));
+        }
+
+        private static String required(Properties p, String key) {
+            var value = p.getProperty(key);
+            if (value == null || value.isBlank()) throw new IllegalArgumentException("missing " + key);
+            return value;
+        }
+    }
+
+    private static String renderOne(String pattern, Notice notice) {
+        return new MessageFormat(pattern, ID).format(notice.arguments());
+    }
+
+    private static void validate(String pattern) {
+        var formatter = new MessageFormat(pattern, ID);
+        var orderedMoney = new DecimalFormat(MONEY_PATTERN, DecimalFormatSymbols.getInstance(ID));
+        for (var format : formatter.getFormats()) {
+            if (format != null && !orderedMoney.equals(format)) {
+                throw new IllegalArgumentException("unsupported number format");
+            }
+        }
+        var formats = formatter.getFormatsByArgumentIndex();
+        if (formats.length != 4 || formats[0] != null || formats[1] != null
+                || !(formats[2] instanceof DecimalFormat) || !(formats[3] instanceof DecimalFormat)) {
+            throw new IllegalArgumentException("wrong start/end or amount formats");
+        }
+        List<Integer> seen = new ArrayList<>();
+        var field = MessageFormat.Field.ARGUMENT;
+        AttributedCharacterIterator it = formatter.formatToCharacterIterator(PROBE.arguments());
+        for (int i = it.getBeginIndex(); i < it.getEndIndex();) {
+            it.setIndex(i);
+            int end = it.getRunLimit(field);
+            var arg = it.getAttribute(field);
+            var value = new StringBuilder();
+            for (int j = i; j < end; j++) value.append(it.setIndex(j));
+            if (arg instanceof Integer index) {
+                if (index < 0 || index >= EXPECTED.size() || seen.contains(index)
+                        || !EXPECTED.get(index).contentEquals(value)) {
+                    throw new IllegalArgumentException("wrong or repeated arguments");
+                }
+                seen.add(index);
+            } else if (value.indexOf("{") >= 0 || value.indexOf("}") >= 0) {
+                throw new IllegalArgumentException("visible braces not allowed in these notices");
+            }
+            i = end;
+        }
+        if (seen.size() != 4) throw new IllegalArgumentException("missing arguments");
+    }
+
+    private static String bundle(String banner, String detail) {
+        return "banner=" + banner + "\ndetail=" + detail + "\n";
+    }
+
+    private static void check(boolean ok, String description) {
+        if (!ok) throw new AssertionError(description);
+    }
+
+    private static void reject(Templates templates, String content, Map<String, String> before) throws IOException {
+        var parsed = new Properties();
+        parsed.load(new StringReader(content)); // All examples below are valid properties.
+        try {
+            templates.apply(content);
+            throw new AssertionError("bad bundle replaced active copy: " + content);
+        } catch (IllegalArgumentException expected) {
+            check(templates.render(PROBE).equals(before), "last good bundle not preserved");
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        var previous = Locale.getDefault(Locale.Category.FORMAT);
+        Locale.setDefault(Locale.Category.FORMAT, Locale.US);
+        try {
+            var templates = new Templates();
+            templates.apply(bundle(GOOD, GOOD));
+            var active = templates.render(PROBE);
+            var goodMessage = "Dari 14/12 09:00 hingga 14/12 18:00; minimum 1.234,50; sisa 12,34";
+            check(active.equals(Map.of("banner", goodMessage, "detail", goodMessage)), "id-ID output");
+            var usingDefault = MessageFormat.format(GOOD, PROBE.arguments());
+            check(usingDefault.contains("1,234.50") && usingDefault.contains("12.34"), "default locale control");
+
+            reject(templates, bundle(REORDERED, "Minimum {}"), active);
+            String missing = "Dari {0} hingga {1}; minimum {2" + N + "}";
+            check(new MessageFormat(missing, ID).format(PROBE.arguments()).endsWith("1.234,50"), "valid missing control");
+            reject(templates, bundle(REORDERED, missing), active);
+            reject(templates, bundle(REORDERED, GOOD.replace("{3" + N + "}", "'{3}'")), active);
+            reject(templates, bundle(REORDERED, GOOD.replace("{3" + N + "}", "{2" + N + "}")), active);
+            reject(templates, bundle(REORDERED, GOOD + " {4}"), active);
+            reject(templates, "banner=" + GOOD + "\n", active);
+
+            templates.apply(bundle(REORDERED, GOOD));
+            var reordered = templates.render(PROBE);
+            check(reordered.equals(Map.of("banner",
+                    "Sisa 12,34; minimum 1.234,50; 14/12 18:00 akhir, 14/12 09:00 awal",
+                    "detail", goodMessage)), "legitimate reorder");
+            var other = new Notice("15/12 09:00", "15/12 18:00", new BigDecimal("2000"), BigDecimal.ZERO);
+            check(templates.render(other).get("banner").startsWith("Sisa 0,00; minimum 2.000,00;"),
+                    "different request values");
+            System.out.println("default US: " + usingDefault);
+            System.out.println("validated id-ID: " + goodMessage);
+            System.out.println("six invalid properties bundles rejected; both previous templates unchanged");
+            System.out.println("reordered release: " + reordered.get("banner"));
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, previous);
+        }
+    }
+}

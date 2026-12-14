@@ -16,6 +16,8 @@
 
 多个服务共用同一个 `dataId` 时，按服务划分 `Group`，各 Java 客户端只监听自己的分组。运行 [Nacos + Java 接单上限](../../labs/nacos-order-config/README.md)，核对仓库组更新时订单规则保持原值，以及订单组后续发布如何改变第 136 单的接单判断。
 
+收到配置不等于模板可用：[活动提示模板热更新](../scenarios/localized-promotion-template.md)独立用 JDK 验证坏文案保留旧版，不属于上面的 Nacos 联调。
+
 ## Consul
 
 Consul 让应用登记各个服务实例，并按健康状态发现可调用的地址。每个实例把服务名、ID 和检查配置注册到 Agent。调用方查询健康接口中的实例地址和端口，再向该地址发起业务请求。
