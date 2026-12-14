@@ -4910,3 +4910,11 @@ macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 与回环 HTTP 
 [外部积分测试](../labs/mysql-repeatable-reward-claim/verify_external.py)预解包两次和冷下载一次均通过。同库领奖、作废拦截、共享启动器的佣金结算回归通过。根项目 Maven 11 项通过，3 项 Broker 测试跳过。Skill 格式与链接检查通过，42 个场景、222 条标注案例通过。另抽查到账丢回包、进度重复、发货、库存、登录和退款。未安装或调用客户端 Skill。
 
 已核对本轮进程退出，清理临时数据库、MySQL 发行包、对照副本、JAR、独立 Maven 目录和临时配置。未使用 Docker 启动实例。远端提交、CI 和检出清理结果另记在本轮本机活动记录。
+
+## 2026-12-15 02:00（北京时间）· 独立权威版本挡住旧活动文案回退
+
+**选题与入口**　同步最新 main 后查看场景、组件、Skill、待办和已有 Nacos 订阅证据。现有本机原子文件不能识别完整、格式正确却已经过时的备份。本轮验证独立 MySQL 发布记录与 Java 模板验收，不写 Nacos。[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Connector/J TLS](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-security.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/399a4520701052d8a547e9f91936a4ece83be0e5)。
+
+**实测**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环 TLS、CPython 3.12.16、PyMySQL 1.1.2。两次 `sh labs/mysql-promotion-release-authority/verify.sh` 及原 JDK 独立回归。两个实际分离 JVM：发布端批准 v4 并拒绝晚 v3、同版异文和坏 v5；新 JVM 读取完整旧文件 v3 或同版不同摘要，只用权威 v4 渲染两条印尼语提示。缺批准记录不展示；非 Nacos 回调、外部审批、真实节点切换或数据库恢复。
+
+**Skill 与清理**　42 场景、223 案例，按旧备份回退命中场景、命令和证据；格式及原生发现开关均通过，无模型调用。记录基线，移除两个临时实例、JAR 下载及复制、编译产物、测试目录；无 Docker 镜像，不动共享缓存。验证远端后删除一次性检出。
