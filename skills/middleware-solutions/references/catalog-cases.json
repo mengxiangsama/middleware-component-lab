@@ -1884,6 +1884,24 @@
     "evidence": ["labs/nacos-order-config/verify.sh", "labs/nacos-order-config/src/test/java/PromotionTemplateTest.java", "labs/nacos-order-config/README.md"]
   },
   {
+    "question": "Nacos 的配置写到一半进程被杀，怎样避免重启后活动文案回退到旧门槛提示？",
+    "index_cues": ["重启后活动文案回退", "配置写到一半"],
+    "scenarios": ["localized-promotion-template"],
+    "evidence": ["labs/nacos-order-config/README.md", "labs/nacos-order-config/src/test/java/PromotionCheckpoint.java", "labs/nacos-order-config/src/test/java/PromotionRestartTest.java"]
+  },
+  {
+    "question": "同机两个文案进程争写同一个快照，接手时能继续显示最后通过校验的活动详情吗？",
+    "index_cues": ["两个文案进程争写"],
+    "scenarios": ["localized-promotion-template"],
+    "evidence": ["labs/nacos-order-config/src/test/java/PromotionCheckpoint.java", "labs/nacos-order-config/src/test/java/PromotionRestartTest.java"]
+  },
+  {
+    "question": "旧文案备份覆盖本机正式文件，摘要仍然正确，订阅服务能识别版本回退吗？",
+    "index_cues": ["旧文案备份覆盖"],
+    "scenarios": ["localized-promotion-template"],
+    "evidence": ["labs/nacos-order-config/README.md", "labs/nacos-order-config/src/test/java/PromotionRestartTest.java"]
+  },
+  {
     "question": "已验证活动文案在多个机房进程重启后仍一致且不会倒退吗？",
     "index_cues": ["活动文案跨机房重启防回退"],
     "scenarios": [],

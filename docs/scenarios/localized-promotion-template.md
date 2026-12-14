@@ -8,6 +8,7 @@
 | --- | --- |
 | Java 先验后换语言包 | 需要在线改文案。已有配置订阅就接在回调之后，不把配置平台的发布成功当作页面正确。[JDK 实测](../../labs/jdk-localized-template-reload/README.md) · [代码](../../labs/jdk-localized-template-reload/Verify.java) |
 | [Nacos 订阅与整包校验](#nacos-listener) | 已有配置中心，需在线处置错文案。多一次发布版本协调，换取更新和修复都无需重启服务。 |
+| [Nacos 订阅加本地快照](#nacos-restart) | 进程重启需保留最后生效的文案，且有可靠持久目录。增加本地写入、独占锁和首次部署管理。 |
 | 随版本发布语言包 | 文案变更少。可把同一校验放进构建，坏包拒发；更容易审核，但不能即时改字。本仓库未验证实际部署流程。 |
 
 请求读取已验快照 → 用业务传入的起止时间和 BigDecimal 门槛、剩余金额 → 显式语言渲染。坏配置保留旧版，不回退到带裸占位符的原文。合法重排在字段仍完整且格式正确时接受。[接单上限的分组监听](../../labs/nacos-order-config/README.md)和下方活动文案监听分别断言业务结果。
@@ -22,5 +23,16 @@
 
 - 以 public 命名空间、`PROMOTION_ID` 组和 `promotion-id-ID.properties` 为例。在 [Java 监听代码](../../labs/nacos-order-config/src/test/java/PromotionTemplateTest.java) 里，初值和回调都走 `Subscription.install`，请求通过 `render` 传入金额与时间。发布序号由业务方管理。
 - 如果一条提示漏掉剩余金额，两条都保留上版。没有可用版本就暂停展示。修正后用更高序号发布。较小版本、同版不同内容、重复配置键均不能覆盖已生效版本。原版原文重投不再次切换。
-- **防回退只在当前对象保存了版本时有效。** 重新发布 v1 后，两个已有监听器都保留 v3，没有版本历史的新对象却接受了 v1。跨重启要求防倒退时，还要约束发布端或持久化可信版本和正文。
-- [最小配置、命令和证据](../../labs/nacos-order-config/README.md#promotion-listener) · [运行脚本](../../labs/nacos-order-config/verify.sh)。2026-12-14，macOS arm64、JDK 17.0.16、Nacos Server 和 Java SDK 3.3.1 三次实测。单节点、同一 JVM 内两个订阅回调和实际金额渲染均已核对。未实测进程重启、网络乱序、多实例同时切换或线上活动页面。
+- **只用内存比较时，防回退依赖当前对象保存的版本。** 重新发布 v1 后，两个已有监听器都保留 v3，没有版本历史的新对象却接受了 v1。跨重启要求防倒退时，还要约束发布端或持久化可信版本和正文。
+- [最小配置、命令和证据](../../labs/nacos-order-config/README.md#promotion-listener) · [运行脚本](../../labs/nacos-order-config/verify.sh)。2026-12-14，macOS arm64、JDK 17.0.16、Nacos Server 和 Java SDK 3.3.1 三次实测。单节点、同一 JVM 内两个订阅回调和实际金额渲染均已核对。该对照组未重启进程。网络乱序、多实例同时切换及线上页面未验证。
+
+<a id="nacos-restart"></a>
+
+## Nacos 重发了旧活动文案，服务重启还能沿用修正版吗？
+
+**能保留同一份可信本地文件时，先恢复上次正式提交的整份语言包，再订阅。** 如果只保留进程内版本，新进程可能接受服务端旧内容。若实例磁盘会被替换，本地快照不能独立提供跨实例保证。
+
+1. 首次部署单独审核初始版本。此后启动在固定锁文件上取得写权限，用 [`Subscription.recover`](../../labs/nacos-order-config/src/test/java/PromotionTemplateTest.java) 复核已提交的来源、版本和两条模板。锁忙退出。缺失或损坏先暂停，不能拿当前远端内容自动重建。
+2. [写入逻辑](../../labs/nacos-order-config/src/test/java/PromotionCheckpoint.java)先校验整包，再把带版本的正文写进同目录临时文件并原子替换，最后才切换内存。中断恢复只认正式文件。存储错误可能发生在替换之后，应停写、隐藏提示并重新打开正式文件核实。
+3. [运行和证据](../../labs/nacos-order-config/README.md#promotion-restart) · [跨 JVM 中断测试](../../labs/nacos-order-config/src/test/java/PromotionRestartTest.java)。2026-12-14，macOS arm64、JDK 17.0.16、Nacos Server 与 Java SDK 3.3.1。配置中心重发 v1，替换前强停恢复 v3，替换后强停恢复 v4，随后接受合法 v6。另一个进程同时争锁被拒绝。
+4. **完整旧备份仍会回退。** 实测把有效的 v3 备份放回 v4 的位置，进程会读到 v3。要防这种情况，需在备份之外另存可信的版本下限。未实测掉电恢复、共享文件系统或跨主机一致切换。

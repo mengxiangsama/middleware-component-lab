@@ -18,23 +18,42 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 class PromotionTemplateTest {
     private static final String GROUP = "PROMOTION_ID";
-    private static final String DATA = "promotion-id-ID.properties";
-    private static final String TEXT = "{0} sampai {1}, minimum {2,number,#,##0.00}, sisa {3,number,#,##0.00}";
-    private static final String NEW = "Sisa {3,number,#,##0.00}, minimum {2,number,#,##0.00}, {0} sampai {1}";
-    private static final Verify.Notice ORDER = new Verify.Notice("09:00", "18:00",
+    static final String DATA = "promotion-id-ID.properties";
+    static final String TEXT = "{0} sampai {1}, minimum {2,number,#,##0.00}, sisa {3,number,#,##0.00}";
+    static final String NEW = "Sisa {3,number,#,##0.00}, minimum {2,number,#,##0.00}, {0} sampai {1}";
+    static final Verify.Notice ORDER = new Verify.Notice("09:00", "18:00",
             new BigDecimal("1234.50"), new BigDecimal("12.34"));
 
-    enum Result { APPLIED, INVALID, OLD, CONFLICT, REPLAY }
+    enum Result { APPLIED, INVALID, OLD, CONFLICT, REPLAY, STORAGE_BLOCKED }
     record Event(String body, Result result) {}
     record Snapshot(long revision, String body, Verify.Templates templates) {}
 
     static final class Subscription implements Listener {
         private volatile Snapshot active;
+        private final PromotionCheckpoint checkpoint;
+        private boolean blocked;
         private final BlockingQueue<Event> observed = new LinkedBlockingQueue<>();
+
+        Subscription() { this(null, null); }
+
+        private Subscription(PromotionCheckpoint checkpoint, Snapshot active) {
+            this.checkpoint = checkpoint;
+            this.active = active;
+        }
+
+        // Recovery never treats a missing or corrupt checkpoint as a first deployment.
+        static Subscription recover(PromotionCheckpoint checkpoint) throws IOException {
+            var validator = new Subscription();
+            if (validator.install(checkpoint.read()) != Result.APPLIED) {
+                throw new IOException("saved templates failed validation");
+            }
+            return new Subscription(checkpoint, validator.active);
+        }
 
         // The publisher owns the first line. Compare and replace under the same lock
         // for both the initial read and callbacks. Each candidate is built in isolation.
         synchronized Result install(String body) {
+            if (blocked) return Result.STORAGE_BLOCKED;
             if (body == null || body.length() > 16_384) return Result.INVALID;
             int newline = body.indexOf('\n');
             if (newline < 0 || !body.substring(0, newline).matches("revision=[1-9][0-9]{0,18}")) {
@@ -50,6 +69,16 @@ class PromotionTemplateTest {
                 }
                 var candidate = new Verify.Templates();
                 candidate.apply(body.substring(newline + 1));
+                if (checkpoint != null) {
+                    try {
+                        checkpoint.save(body);
+                    } catch (IOException failure) {
+                        // The rename may have happened. Do not write from an obsolete in-memory floor.
+                        blocked = true;
+                        active = null;
+                        return Result.STORAGE_BLOCKED;
+                    }
+                }
                 active = new Snapshot(revision, body, candidate);
                 return Result.APPLIED;
             } catch (IllegalArgumentException | IOException rejected) {
@@ -84,15 +113,19 @@ class PromotionTemplateTest {
         }
     }
 
-    private static String bundle(long revision, String banner, String detail) {
+    static String bundle(long revision, String banner, String detail) {
         return "revision=" + revision + "\nbanner=" + banner + "\ndetail=" + detail;
     }
 
     private static void publish(ConfigService publisher, String body) throws Exception {
-        assertTrue(publisher.publishConfig(DATA, GROUP, body));
+        publish(publisher, GROUP, body);
+    }
+
+    static void publish(ConfigService publisher, String group, String body) throws Exception {
+        assertTrue(publisher.publishConfig(DATA, group, body));
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(12);
         do {
-            if (body.equals(publisher.getConfig(DATA, GROUP, 3000))) return;
+            if (body.equals(publisher.getConfig(DATA, group, 3000))) return;
             TimeUnit.MILLISECONDS.sleep(100);
         } while (System.nanoTime() < deadline);
         fail("Nacos read-back did not match the published content");

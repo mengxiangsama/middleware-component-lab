@@ -1,6 +1,6 @@
 # Nacos 实时更新订单接单上限
 
-本模块也验证[活动金额提示的监听、拒绝与恢复](#promotion-listener)。两项测试共用隔离实例，各自使用独立配置。
+本模块也验证[活动金额提示的监听、拒绝与恢复](#promotion-listener)。[跨进程防回退](#promotion-restart)使用独立分组，与接单上限和普通文案监听共用隔离实例。
 
 ## 在项目中解决什么问题
 
@@ -57,6 +57,8 @@ detail=F Sisa {3,number,#,##0.00}, minimum {2,number,#,##0.00}, {0} sampai {1}
 2. [`PromotionTemplateTest`](src/test/java/PromotionTemplateTest.java) 用 `getConfigAndSignListener` 取得初值并订阅。`Subscription.install` 串行比较当前已通过版本和候选值，在独立对象中验证两条文案，通过后一次替换引用。`render` 按本次请求填入起止时间和两个 BigDecimal。没有有效快照返回空映射，页面应隐藏提示。例程中记录回调的队列只用于断言。
 3. 同一已生效版本要求全文一致，哪怕只改空格也视为冲突。小于当前版的通知忽略。坏版本不推进生效版本。修复或业务回滚时，把核准正文用更大的版本号重发。发布端应协调分配版本，并分别观察发布结果、应用接受结果和渲染内容。
 
+<a id="promotion-run"></a>
+
 ### 复跑与判定
 
 本次用官方发行包和本地已有的 `eclipse-temurin:17-jre` 镜像。另需 JDK 17、Docker、curl、OpenSSL、gzip 和 Maven 依赖下载网络。从仓库根执行，端口冲突时改选一对相差 1000 的空闲端口。脚本核对 [Nacos 3.3.1 发布页](https://github.com/alibaba/nacos/releases/tag/3.3.1) 的 SHA-256，在一次性容器内展开，仅向本机回环映射主端口和 gRPC。认证仅在隔离实例关闭。
@@ -71,7 +73,7 @@ detail=F Sisa {3,number,#,##0.00}, minimum {2,number,#,##0.00}, {0} sampai {1}
 )
 ```
 
-2026-12-14，macOS 26.5 arm64、Docker Desktop 27.3.1、Linux arm64 容器、JDK 17.0.16、Maven 3.9.11、Nacos Server 和 Java SDK 3.3.1。本轮仅使用发行包路径，未复跑默认 Slim 镜像路径。三次全新实例中，每次发布先检查返回值并通过 SDK 读回全文，再等目标回调，最后核对横幅和详情。输出应包括以下各行，原有接单上限测试也须通过。
+2026-12-14，macOS 26.5 arm64、Docker Desktop 27.3.1、Linux arm64 容器、JDK 17.0.16、Maven 3.9.11、Nacos Server 和 Java SDK 3.3.1。本轮仅使用发行包路径，未复跑默认 Slim 镜像路径。三次全新实例中，每次发布先检查返回值并通过 SDK 读回全文，再等目标回调，最后核对横幅和详情。下面保留初次联调的两项测试结果。加入[重启检查](#promotion-restart)后，当前命令在 macOS 和 Linux 上应通过四项测试。
 
 ```text
 PASS Nacos v2 readable, detail missing remaining amount: both v1 texts kept; fresh view empty
@@ -83,6 +85,47 @@ PASS both live views kept v3; reader without history accepted republished v1
 
 **如何解释结果**　v2 少一个金额，原订阅仍用 v1，新订阅没有可展示的内容。v3 修复后两边都能展示完整文案，换一笔订单仍能显示 `2.000,00` 和 `0,00`。重新发布 v1、同号不同正文的 v3、重复详情键的 v4、原文 v3，两处均保留已接受的 v3 快照。
 
-**重要边界**　服务端重新出现 v1 时，没有历史的读取对象会接受 v1。进程内版本比较无法让所有实例在重启后防倒退。需要这一保证时，发布方应拦截回退，或另行持久化和核实最后通过的版本与正文。本次在同一 JVM 和同一个订阅客户端上使用两个监听器，另用新对象读回旧配置。逐次重发旧版本只验证内容比较，未验证真实网络乱序、进程重启、多实例同步切换、真实活动资格或前端页面。
+**重要边界**　服务端重新出现 v1 时，没有历史的读取对象会接受 v1。进程内版本比较无法让所有实例在重启后防倒退。需要这一保证时，发布方应拦截回退，或另行持久化和核实最后通过的版本与正文。本次在同一 JVM 和同一个订阅客户端上使用两个监听器，另用新对象读回旧配置。这组进程内测试只验证内容比较。进程重启见[独立 JVM 验证](#promotion-restart)。未验证真实网络乱序、多实例同步切换、真实活动资格或前端页面。
 
 [业务选型](../../docs/scenarios/localized-promotion-template.md#nacos-listener) · [Java SDK](https://nacos.io/en/docs/latest/manual/user/java-sdk/usage/) · [3.3.1 接口](https://github.com/alibaba/nacos/blob/3.3.1/api/src/main/java/com/alibaba/nacos/api/config/ConfigService.java) · [官方示例](https://github.com/alibaba/nacos/blob/3.3.1/example/src/main/java/com/alibaba/nacos/example/ConfigExample.java)
+
+<a id="promotion-restart"></a>
+
+## 订阅进程重启时，配置中心只有旧文案怎么办？
+
+**解决什么问题？** 活动已用 v3，Nacos 却被重新发布 v1。仅在内存中比较版本时，新进程会把合法的 v1 当成首版。重启后应继续展示已验证的一整套横幅和详情，并且还能接收后续修复。
+
+**建议怎么用？** 同机重启能保留可信目录时，启动先恢复已提交的版本与正文，再注册订阅。每个环境、命名空间、组、Data ID 和语言单独保管。配置变更时多一次本地文件写入，业务请求仍只读内存。若发布目录随实例销毁，需由发布端或独立可信存储约束版本，不能假定本地文件还在。
+
+### 接到哪里
+
+1. 首次部署由发布方提供审核过的完整初版。本例显式初始化 v3。使用 public 命名空间、`PROMOTION_RESTART_ID` 组、`promotion-id-ID.properties`，载荷沿用[上面的约定](#promotion-listener)。先在独立目录对固定的 `accepted.bin.lock` 取排他文件锁。持有到停止监听，其他遵守同一协议的进程拿不到锁就退出。不要锁住将被替换的数据文件。
+2. 正常启动由 [`Subscription.recover`](src/test/java/PromotionTemplateTest.java) 读 `accepted.bin`，核对长度、SHA-256 和来源，再用同一校验器检查原版本行及两条模板。缺失、损坏、来源不符或正文不合格都停止启动，不能自动改走首次部署。确认来源后由维护者恢复可信副本。
+3. 初值和回调都走 `install`。仅对更高且通过校验的版本，先用 [`PromotionCheckpoint.save`](src/test/java/PromotionCheckpoint.java) 写同目录临时文件，执行 `force(true)`，再以 `ATOMIC_MOVE` 替换正式文件。成功返回后才切换内存快照。请求从 `render` 读取同一版的两条文案。
+4. 旧版、同版改稿和坏模板不替换有效内容。存储失败则返回 `STORAGE_BLOCKED`，停止展示和后续写入。重新取得所有权并读取正式文件后再订阅，不能假定异常一定发生在替换之前。恢复忽略所有 `.pending` 文件。确认无写入者后再清理残件。
+
+### 复跑与验收
+
+复用[发行包下载及运行命令](#promotion-run)，无新增 Java 依赖。使用 macOS 或 Linux、JDK 17、允许启动子 JVM 的环境，并确认本机文件系统支持对既有文件作同目录原子替换。已下载发行包时，从仓库根运行以下命令，`NACOS_LAB_ARCHIVE` 指向已下载的文件。
+
+```sh
+NACOS_LAB_ARCHIVE="$PWD/nacos-server-3.3.1.tar.gz" sh labs/nacos-order-config/verify.sh
+```
+
+[中断与恢复测试](src/test/java/PromotionRestartTest.java)每次启动三个独立订阅 JVM，分别使用空的 SDK 用户目录。每个进程都先断言本地渲染，再向同一台 Nacos 取得并核对 v1。父进程等待回调精确到达指定位置后强停对应子进程。核对以下输出，顺序可不同。
+
+```text
+PASS killed before move: v4 staged, committed v3 intact
+PASS ignored staged v4 and Nacos v1; killed after move: disk v4, memory still v3
+PASS new JVM restored both v4 notices; old v1, conflicting v4, invalid v5 rejected; v6 saved
+PASS overlapping writer refused in all three runs; ownership released on stop
+PASS missing, corrupt, wrong scope and invalid snapshots blocked; I/O errors require reopen
+PASS restoring an intact v3 backup still permits v3; no external version floor
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+```
+
+**2026-12-14 实测**　macOS 26.5 arm64、OpenJDK 17.0.16、Maven 3.9.11、Docker Desktop 27.3.1，官方 Nacos Server 3.3.1 发行包运行在单个 Linux arm64 容器，Java SDK 3.3.1 在主机。三个独立实例分别复跑。首次强停后临时文件确为完整 v4，正式文件仍是 v3。第二次强停前磁盘已换成 v4，内存仍是 v3。第三个 JVM 从正式文件恢复 v4，横幅与详情都按请求显示 `1.234,50` 和 `12,34`，保留 v4 直到合法 v6 生效。每个订阅 JVM 存活时另一进程争锁均失败，前任退出后可接管。
+
+**仍可能回退的情况**　把同一来源的完整 v3 备份覆盖到已提交 v4 的位置，实测仍能恢复 v3。文件摘要能发现内容损坏，不能证明新旧或发布者身份。若连备份回滚也要防止，需要独立可信的版本记录。写入错误为测试注入。未测断电、目录元数据持久性、网络文件系统、多机协调、实际网络乱序或生产环境。默认 Slim 镜像路径本次未运行。
+
+[JDK 原子移动](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/file/Files.html) · [文件写入与锁](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/nio/channels/FileChannel.html) · [OpenJDK 锁示例](https://github.com/openjdk/jdk17u/blob/master/test/jdk/java/nio/channels/FileChannel/Lock.java) · [子进程管理](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Process.html) · [返回场景](../../docs/scenarios/localized-promotion-template.md#nacos-restart)

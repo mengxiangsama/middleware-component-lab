@@ -63,6 +63,7 @@
 | Redis 恢复旧 RDB，先前已处理下架的商品又显示可售 | [受控恢复隔离旧缓存代](../../../docs/scenarios/stock-display-out-of-order.md#rdb-old-stock-recovery) | Redis 实际回退，不是单纯漏掉新消息或排序问题；先停止旧代读取，主库确认再上线。 |
 | 同一 SKU 跨仓调拨总库存跳变，调拨要求同时扣入两边 | [同库调拨的完整快照](../../../docs/scenarios/stock-display-out-of-order.md#warehouse-transfer) | 逐仓版本不防半笔变化；实测同库整版缓存，不是独立仓事件、跨库在途或下单扣减。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
+| 活动文案在服务重启后退回旧版，或配置文件替换时进程中断 | [正式快照和跨 JVM 恢复](../../../docs/scenarios/localized-promotion-template.md#nacos-restart) | 先问本机正式文件能否保留。远端重发旧版和本地恢复旧备份的结果不同。单机文件锁不能协调跨机写入。 |
 | Nacos 活动提示已发布，横幅和详情仍是旧版，重订阅会回退吗 | [语言包整体验证与本地版本](../../../docs/scenarios/localized-promotion-template.md#nacos-listener) | 核对剩余金额和两个键。新订阅没有历史时不能靠本地序号防倒退。若问的是拣货中的仓区额度，查[配额版本](../../../docs/scenarios/warehouse-quota-reload.md)。 |
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |

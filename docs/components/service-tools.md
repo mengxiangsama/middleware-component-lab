@@ -16,7 +16,7 @@
 
 多个服务共用同一个 `dataId` 时，按服务划分 `Group`，各 Java 客户端只监听自己的分组。运行 [Nacos + Java 接单上限](../../labs/nacos-order-config/README.md)，核对仓库组更新时订单规则保持原值，以及订单组后续发布如何改变第 136 单的接单判断。
 
-[活动提示模板热更新](../scenarios/localized-promotion-template.md#nacos-listener)通过真实 Nacos 回调验证整包拒绝、修复和旧版重发。已有订阅保留有效版本，无历史的新对象仍可能接受旧版。
+[活动提示模板热更新](../scenarios/localized-promotion-template.md#nacos-listener)通过真实 Nacos 回调验证整包拒绝、修复和旧版重发。无历史的新对象仍可能接受旧版。[重启先恢复正式快照](../scenarios/localized-promotion-template.md#nacos-restart)可在同机阻止旧配置覆盖，无法排除整个快照被旧备份替换。
 
 ## Consul
 
