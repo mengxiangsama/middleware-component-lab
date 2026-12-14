@@ -4900,3 +4900,13 @@ macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5 与 SQLite 3
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TLS、JetStream 2.15.3。两次 `sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta` 和一次快照回归通过。201 第 3 条入库且换连接仍在，累计 0；第 1 条到累计 4，第 2 条注入异常则回滚、NAK 触发真重投，顺序应用 2 和 3 后累计 12；重放或异量冲突不多加，另一发货单累计 2，无待 ACK。未验证实际补查、生产装箱、集群、多消费者负载或进程故障。
 
 **Skill 与清理**　42 场景、218 案例，缺第 2 条的新问法能命中场景、例程及证据；格式和原生发现开关通过，无客户端模型调用。镜像与生成物已记录基线，三组 MySQL/NATS、下载与解包已清；无 JAR、无 Docker、不动缓存。非强推，核对远端后移除检出。
+
+## 2026-12-15 01:30（北京时间，Mac）· 领奖有流水却没加分，先查余额变动再推进
+
+[循环领奖](scenarios/repeatable-reward-claim.md#missing-points-account)的外部积分例程没有检查余额行是否存在。旧版对照中，第三轮应加 15 分，删除测试账户后发放和查询都返回 200，余额表仍为空，页面却从 110/30 跳到 110/40。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6cb0bf58b9a131a792a03662012e08038fc05215) · [运行命令与证据](../labs/mysql-repeatable-reward-claim/README.md#missing-points-account)
+
+macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 与回环 HTTP 实测。修复后缺账户返回 409。触发器使实际增量变成 0 分或 1 分，均回滚流水和余额。核清后恢复测试账户，重新读取原意图并按原号重交，重放后仍只有 30 分和三条流水。旧流水无入账证据时查询和重交均不推进。只验证合成服务和隔离测试账户，未连接真实积分供应商，未做历史自动修账或审批。
+
+[外部积分测试](../labs/mysql-repeatable-reward-claim/verify_external.py)预解包两次和冷下载一次均通过。同库领奖、作废拦截、共享启动器的佣金结算回归通过。根项目 Maven 11 项通过，3 项 Broker 测试跳过。Skill 格式与链接检查通过，42 个场景、222 条标注案例通过。另抽查到账丢回包、进度重复、发货、库存、登录和退款。未安装或调用客户端 Skill。
+
+已核对本轮进程退出，清理临时数据库、MySQL 发行包、对照副本、JAR、独立 Maven 目录和临时配置。未使用 Docker 启动实例。远端提交、CI 和检出清理结果另记在本轮本机活动记录。
