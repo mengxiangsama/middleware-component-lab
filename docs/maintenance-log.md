@@ -4716,3 +4716,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、40 个场景及 168 条标注问法通过。按 Skill 检索首行正常漏末行和总数相同换单，均找到代码、用例和证据。没有独立清单时无法证明源端齐全。另查整份文件漏传、关单和退款结算，未安装或调用客户端 Skill。
 
 **清理**　测试进程均已退出，已移除临时 XLSX、隔离 Python 环境、独立 Maven 下载、JAR 和构建目录。未创建 Docker 资源，未清理共享缓存。一次性检出待远端确认后移除。
+
+## 2026-12-14 18:00（北京时间）· 补发资格与余额更新不一致
+
+**选题与入口**　对照最新 main 的首页、场景、组件、待办、维护记录及近期提交：循环领奖处理重复领取和轮次，积分撤销处理原扣账，二者都不覆盖补发时两个过滤条件不同。新增普通积分补发场景与实测，比较同库预览后逐条入账、旧写法及独立钱包边界。查阅 [MySQL INSERT SELECT](https://dev.mysql.com/doc/refman/8.0/en/insert-select.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[事务错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)及 [8.0.46 上游 INSERT 实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/sql_insert.cc)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/779fa3c2f4d489630a300233ef6045cfb38f9ed6)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。两次运行 `sh labs/mysql-loyalty-grant-batch/verify.sh`。旧事务插入 0 行仍加 500；手工偏移编号重复得到 1062。统一资格后，未达成不发、缺钱包不留孤儿；同键真实行锁等待后只记一次、换金额冲突，两项合法规则各入一行，余额 1,000→1,700。注入异常后另一会员仍为 1,000、无流水，原键重试后为 1,300。核对了预览状态与独立连接可见性；没有生产审批、公开活动、批次冻结写路径、跨库或异常旧账修复。
+
+**Skill 与清理**　41 场景、169 证据案例，新增问题准确匹配登记页、运行方式和实测代码；校验格式与原生发现开启前后，无模型调用。记录生成物与镜像基线；两个临时实例、解包、下载和测试目录已移除，无 JAR 或 Docker 镜像，不动共享缓存。非强推并核对远端后移除一次性检出。
