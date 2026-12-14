@@ -5020,3 +5020,13 @@ Skill 格式、链接及 42 场景/247 用例通过，临时项目发现开关�
 OpenAI 托管云 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh`：按列 9 人 D0 114.33 → 8 人 D1 28.38；固定 8 人则 3.63 → 28.38 分/人。未成熟队列 D0 1000 仍有明细，D1 未知；无共同队列时汇总为空。旧 9 分首日合计、时点与双源标记不变。未接 Quick BI、退款、生产数据或规模压测。
 
 Skill 格式、链接、42 场景/255 案例通过，临时发现开关均核对，无模型调用。测试进程退出、隔离数据库、下载和依赖目录已清理；JAR 基线不变，云电脑无 Docker。远端核对及检出回收见 Activity。
+
+## 2026-12-15 06:30（北京时间，Mac）· 部分退款提交报断线，到底有没有入账
+
+**选题与入口**　从 `b4e03f0` 同步。已有强停例程只覆盖提交前和返回后，补上[退款 JDBC 提交中断](scenarios/partial-refund-budget.md#h2-commit-cut)的两种结果。复用[冻结与结算逻辑](../labs/h2-refund-pending-line/Verify.java)，见[回环断连与新连接核账](../labs/h2-refund-pending-line/CommitDisconnect.java)、[命令与实测输出](../labs/h2-refund-pending-line/README.md#commit-cut)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d144a71924f34793f883e557c34ef6ee4bc27bbb)。
+
+**业务实测**　macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 文件库，`WRITE_DELAY=0`。执行 `sh labs/h2-refund-pending-line/verify.sh --commit-cut`。冻结和结算分别截断上行、下行，四次真实 JDBC 提交均报 90067。截断上行时冻结未生效，结算保留未决。扣住下行时独立连接先读到提交后状态，原连接随后报错。缺申请且没有未发送凭据时拒绝重试。按原号连续两次补记已核实的合成结果，前一组只记一次，后一组无新增。两行分别重开核对 A 333 分、B 667 分，共 3 件 1000 分，未决槽空。未验证掉电、数据库写盘中断、真实渠道或跨行总额。
+
+**回归与检索**　最终版本四次输出一致。基线回滚、正常重启和进程强停用例均回归通过。Maven 3.9.11 通过 11 项，跳过 3 项 RocketMQ 主题用例。Skill 格式、1164 处本地引用、42 个场景和 259 条标注问法通过。区分数据库断连、进程强停、外部退款回包丢失，保留掉电缺口。另抽查运单回执、访问补零和发货租约。未安装或调用客户端 Skill。
+
+**清理**　服务与测试进程已退出，临时文件库、编译类、JAR、根构建与隔离 Maven 均已清理。Docker 仅清点。远端确认后再移除本轮检出与临时校验依赖。
