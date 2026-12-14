@@ -65,7 +65,37 @@ PASS relay failure cleanup: injected context exception; acceptor/workers and con
 - **读取结果未知。** 已有效的会话在 Redis 中仍存在，但一次 `GET` 的成功 bulk 响应被丢弃，HTTP 返回 503。该次 `GET` 计数只增加一；直连仍读到原用户，同一令牌的下一次显式 HTTP 请求重新成功返回 200。
 - **退出结果未知。** 中继收到真实 `DEL :1` 后断开；HTTP 返回 503、`logout_unconfirmed`，独立直连确认会话已经不存在，中继仅转发一次 `DEL`。原令牌查询返回 401，再显式退出两次都返回 204；中继实际收到两次 `DEL :0`，总计三次 `DEL`。这样核对命令实际结果、客户端看到的结果和显式重试次数。
 
-上述计数只覆盖通过此隔离中继发出的应用命令，直连核对不经过它。它证明了本例在这些连接中断窗口没有自动重发失败命令；下一次 HTTP 请求仍可以重新建立 Redis 连接。注入方式为读取完整响应后关闭连接，未注入读取超时或网络黑洞，也没有测试故障转移、掉电及持久化安全。
+上述计数只覆盖通过此隔离中继发出的应用命令，直连核对不经过它。2026-12-09 这一组读取完整响应后关闭连接，只覆盖断连。当前脚本对该组输出 `PASS disconnect`，另用下组验证读取超时。
+
+<a id="read-timeout"></a>
+### 2026-12-14 · TCP 连接保持时，鉴权读取超时与会话查空
+
+**客户端没有收到结果时，不能推断用户已退出。** 这次用同一令牌做两次读取超时。第一次 Redis 仍有会话，第二次已由退出操作删除。两次 HTTP 都必须返回 503 且不带用户信息。保持凭据并允许重试，等收到确定结果再决定是继续访问还是重新登录。
+
+在 macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2 上，从仓库根运行 `sh labs/redis-session-outage/verify.sh`。最终版两次独立编译运行都通过。无需额外启动服务。
+
+1. [中继](fault_relay.py)读到完整真实回复后保持两端连接，等待客户端主动关闭。每次故障各有独立的关闭信号。中继的 3 秒保护超时不会产生通过信号。
+2. [验证代码](verify.py)调用[应用](app.py)原有的 Redis 客户端，只记录异常类型与先后顺序，再原样抛出异常。断言中继收到回复在先，随后发生一次 `redis.exceptions.TimeoutError`。断连对照则要求 `redis.exceptions.ConnectionError`。每次故障只转发一条目标命令，HTTP 在 2 秒测试预算内返回。0.3 秒为 socket 读取配置，实际耗时会波动。
+3. 用独立连接检查键和 TTL。登录 SET 已成功但没有签发令牌，只留下一个有 TTL 的会话，测试将其寿命缩到一秒并等到过期。退出 DEL 已删除一个键，即使接口返回 `logout_unconfirmed`，也继续使用原令牌重试，后两次删除数均为零。
+
+第二次实测的关键输出如下。
+
+```text
+PASS disconnect GET: ConnectionError, /me=503, forwarded=1, elapsed=0.001s
+PASS timeout SET: TimeoutError, /login=503, forwarded=1, elapsed=0.303s
+PASS timeout SET recovery: no token; one orphan with TTL>0 -> shortened 1s expiry
+PASS timeout GET: TimeoutError, /me=503, forwarded=1, elapsed=0.302s
+PASS timeout GET recovery: session retained; same token retry=200
+PASS timeout DEL: TimeoutError, /logout=503, forwarded=1, elapsed=0.302s
+PASS timeout GET: TimeoutError, /me=503, forwarded=1, elapsed=0.303s
+PASS timeout GET after revocation: withheld nil=503; confirmed miss=401
+PASS timeout DEL recovery: key absent; /me=401; explicit retries=204/204, DEL count=3
+PASS relay failure cleanup: interrupted while holding PONG; acceptor/workers and connections closed
+```
+
+在临时副本把超时组改成收到回复立即断连，HTTP 仍为 503，但 SET 的 `TimeoutError` 断言失败，程序退出码为 1。正常版本还在暂扣真实 PONG 时主动中断测试，检查受阻线程、连接和监听器全部退出。这里验证的是单个回环连接上的指定回复被暂扣，未模拟整条网络链路中断。
+
+[GET 空值语义](https://redis.io/docs/latest/commands/get/) · [redis-py 5.2.1 读取超时处理](https://github.com/redis/redis-py/blob/v5.2.1/redis/_parsers/socket.py#L76-L78) · [连接示例](https://github.com/redis/redis-py/blob/v5.2.1/docs/examples/connection_examples.ipynb) · [回到登录场景](../../docs/scenarios/login-session-availability.md#read-timeout)
 
 ## 竞争、失败与未覆盖范围
 
@@ -73,7 +103,7 @@ PASS relay failure cleanup: injected context exception; acceptor/workers and con
 - `SET` 已执行但响应丢失时，客户端不能确认登录结果，本例返回 503；服务端可能留下无人持有、到期删除的会话。上面的增量验证实际覆盖该窗口。用户再次登录会创建新会话，不提供单设备或唯一会话约束。
 - `DEL` 可能已执行但响应未知；因此故障时不声称退出成功。恢复后重试同一个 `DEL` 能完成幂等撤销。分别实测停机时未执行和已执行但应答丢失两种路径。
 - 客户端若要求立即隐藏个人信息，可以清除本机令牌，但应提示服务端撤销未确认；仅清本机不能证明令牌在其他设备失效。不要在 Redis 故障时启用未经设计的本地鉴权缓存。
-- 没有实测 Sentinel/Cluster、主从切换、复制丢写、磁盘故障、网络黑洞、并发压测、Spring Session 故障映射或 JWT。已有 Spring Session 的正常跨实例共享与退出证据见 [原实验](../spring-session-redis/README.md)，不与本实验合并为 Spring 联调结论。
+- 本例未测 Sentinel/Cluster、主从切换、复制丢写、磁盘故障、网络黑洞、并发压测、Spring Session 或 JWT。Spring 项目请另查[正常跨实例共享与退出](../spring-session-redis/README.md)及[Servlet 过滤器遇到 Redis 停机](../spring-session-redis-filter-outage/README.md)。这两项都没有验证这里的读取超时路径。
 
 成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除两份临时数据目录；中继退出时关闭所有活跃的客户端和上游 socket，并等待接收与转发线程结束。另用真实 Redis PING 建立中继连接，确认两个 socket 仍活跃后注入上下文异常；在客户端主动关闭前核对中继线程和连接均已关闭。包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
 

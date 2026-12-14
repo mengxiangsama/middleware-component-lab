@@ -16,7 +16,7 @@
 | box-list-price-view | [盲盒列表按当前访客显示和排序](box-list-price-view.md) | 盲盒列表游客显示零元；公开促销价和券后价；列表价格排序不一致；真零券后价；退出后恢复公开价；相同列表地址会员价缓存；退出后旧验证标记；先分页漏掉低价箱子；会员价排序续页；报价变动游标重复；变价旧续页要求重刷；续页代号与行同快照 |
 | box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因；箱子改分类历史金额；当前目录与下单时分类；分类历史缺失或重叠；箱子详情点错行；长箱子编号JSON舍入；文本维度与原值筛选 |
 | box-gift-transaction-boundary | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 箱子发布失败奖品还在；奖品查询读旧版；接口 REQUIRES_NEW；Spring 自调用事务；奖品关联一起回滚；REQUIRES_NEW 取连接超时；并发箱子发布占满 Hikari；AFTER_COMMIT 插入成功未落库；发布审计另开事务 |
-| login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效；Spring Session 过滤器503；停库保留登录Cookie；恢复旧草稿 |
+| login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效；登录写入超时；鉴权读取超时；会话查空和超时；退出超时重试；Spring Session 过滤器503；停库保留登录Cookie；恢复旧草稿 |
 | stock-display-out-of-order | [商品下架与旧库存消息](stock-display-out-of-order.md) | 商品下架；旧库存消息；库存展示防乱序；冷缓存回填；迟到回填；缓存版本；漏掉下架消息；旧热键不续期；Broker 停机下架；JetStream 补投；多仓库存合计；按仓比较版本；仓级库存乱序；多仓冷键回填；西仓版本仍落后；旧加载标识拒绝；库存下架 PubAck 丢失；过窗口重发旧库存版本；Redis 恢复旧 RDB；恢复后下架又显示可售；跨仓调拨总库存跳变；调拨完整快照 |
 | clickhouse-product-current-version | [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | FINAL旧库存；ClickHouse排序键含库存；跨分片旧版本；先选版本再滤删除；DTS落表排查 |
 | checkout-stock-reservation | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 最后一件库存；下单超卖；购物车并发结算；缺货回滚；同一结算请求；MySQL扣库存；下单关单同表；旧结算请求不重开；扣库存锁超时；下单死锁重试；1205/1213；提交断线；08S01；按原键查订单；每日限购并发；跨天取消还原日；重试键不代替额度；购物车改数量；旧结算报价拒绝；已受理同键回原单 |

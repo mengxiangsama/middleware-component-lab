@@ -290,6 +290,24 @@
     ]
   },
   {
+    "question": "Redis 连接还在，鉴权读取超时就该让用户重新登录吗？会话查空和超时怎么区分？",
+    "index_cues": ["鉴权读取超时", "会话查空和超时"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/README.md", "labs/redis-session-outage/verify.py"]
+  },
+  {
+    "question": "登录写入超时但 Redis 已经存了会话，接口还能把令牌发给用户吗？",
+    "index_cues": ["登录写入超时"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/app.py", "labs/redis-session-outage/README.md"]
+  },
+  {
+    "question": "Redis 删除会话迟迟没回包，退出超时重试能继续用原令牌吗？",
+    "index_cues": ["退出超时重试"],
+    "scenarios": ["login-session-availability"],
+    "evidence": ["labs/redis-session-outage/fault_relay.py", "labs/redis-session-outage/verify.py"]
+  },
+  {
     "question": "两个Worker查同一个快递引用，却回了不同主单，怎么避免都当幂等成功？",
     "index_cues": [
       "同引用不同运单",

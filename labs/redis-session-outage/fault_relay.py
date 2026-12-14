@@ -1,4 +1,4 @@
-"""Test-only bounded RESP2 relay: forward a real command, then drop one reply."""
+"""Test-only RESP2 relay: close after a real reply or withhold it until client EOF."""
 from collections import Counter
 import socket
 import threading
@@ -65,6 +65,7 @@ class ReplyDroppingRelay:
         self.workers = []
         self.armed = None
         self.dropped_reply = None
+        self.reply_received = threading.Event()
         self.errors = []
         self.acceptor = threading.Thread(target=self.accept, name="session-test-relay")
 
@@ -72,12 +73,16 @@ class ReplyDroppingRelay:
         self.acceptor.start()
         return self
 
-    def arm(self, command):
+    def arm(self, command, *, hold_open=False):
+        # Each fault has its own signal. An earlier connection cannot satisfy a later check.
+        client_closed = threading.Event() if hold_open else None
         with self.lock:
             if self.armed is not None:
                 raise RuntimeError("a reply is already armed")
-            self.armed = command.upper()
+            self.armed = (command.upper(), client_closed)
             self.dropped_reply = None
+            self.reply_received.clear()
+        return client_closed
 
     def count(self, command):
         with self.lock:
@@ -120,13 +125,22 @@ class ReplyDroppingRelay:
                     reply, _ = frame(outgoing)
                     with self.lock:
                         self.replies[command] = reply
-                        drop = self.armed == command
+                        drop = self.armed is not None and self.armed[0] == command
                         if drop:
+                            _, client_closed = self.armed
                             self.armed = None
                             self.dropped_reply = reply
+                            self.reply_received.set()
                     if drop:
-                        # Redis's complete real response has arrived here, but never reaches its client.
-                        client.shutdown(socket.SHUT_RDWR)
+                        if client_closed is None:
+                            client.shutdown(socket.SHUT_RDWR)
+                        else:
+                            # No pipelining in this lab. Keep both sockets open while the
+                            # caller's read times out. The 3s socket guard cannot signal EOF.
+                            if incoming.read(1) != b"":
+                                raise ValueError("unexpected data while withholding reply")
+                            if not self.stopping.is_set():
+                                client_closed.set()
                         break
                     client.sendall(reply)
         except (EOFError, ConnectionError, socket.timeout):

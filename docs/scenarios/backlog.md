@@ -10,7 +10,7 @@
 | [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、实际报表作业、版本保留、高并发写、撤销的历史时点重放 | MySQL 已验全历史重建及同库只追加付款的并发影响日期；另验同库版本发布、争锁、回滚与旧版重看，另外实测撤销错误支付的首付后移与归零，未联调 BI 或报表作业。 |
 | [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品历史采集和补录、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验未知和 0，并独立验证目录现值与下单时有效分类、缺失及重叠；未验证任一生产来源或转化。 |
 | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 实际 Mapper、数据库锁依赖、多层嵌套容量、多数据源和审计补投 | Spring 两类代理＋MySQL 已验读可见性、回滚、自调用；另实测 Hikari 池耗尽与提交后监听器新事务和原绑定连接对照。未验证真实发布入口或可靠事件交付。 |
-| [登录会话故障与恢复](login-session-availability.md) | Spring Boot/Security 过滤器顺序、Sentinel 切换、保持连接的读取超时/网络黑洞、JWT 与撤销/刷新完整路径 | 已验 Python HTTP + 单 Redis 的停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 成功响应丢弃并断连；另验 Spring Session/Tomcat 真实停库的 503、RDB 恢复与旧 Cookie 401；未接 Boot/Security。 |
+| [登录会话故障与恢复](login-session-availability.md) | Spring Boot/Security 过滤器顺序、Sentinel 切换、网络黑洞、JWT 与撤销/刷新完整路径 | Python HTTP + 单 Redis 已验停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 断连与[暂扣回复导致的读取超时](login-session-availability.md#read-timeout)，含 GET 空值。Spring Session/Tomcat 独立验证停库 503、RDB 恢复与旧 Cookie 401，未接 Boot/Security。 |
 | [库存展示防乱序](stock-display-out-of-order.md) | 真实 TCP 发布失败、多 Worker、AOF、Redis/Broker 集群切换和实际页面性能 | 已验 MySQL＋Redis 乱序、冷键、回滚和固定 TTL 回源；单 JetStream 文件存储另验停机保留待发、恢复补投、消费重投和旧消息不回建；另验故意不交付真实 PubAck 时窗口内外同号复投、业务版本判重和 TTL 不延长；另验 Redis 单节点旧 RDB 恢复后的受控代号切换，不含自动故障转移。 |
 | [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | DTS 实际目标核查、源版本语义、历史迁移、不可达与复制 | ClickHouse 22.8 两实例已验可变键、跨片旧版本与删除及并列冲突；未接 DTS 或线上集群。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、连接池和主从切换、真实支付与跨库预留 | 已验 Java/MySQL 同表建单和释放、1205/1213 整笔回滚与有界重试，以及提交请求/回包丢失后的同键恢复；未验证支付渠道。 |

@@ -23,7 +23,7 @@
 | 同名功能要排在一起、多个入口都叫背包或使用相同功能号 | [同名功能排序或合并](../../../docs/scenarios/visit-pv-uv.md#function-scope) | 默认只按名称排序。不按名称、功能号合并；确认等价、动作范围与会员 ID 后才从明细重算 UV。箱子详情点错行则查箱子标识。 |
 | 同名箱子详情点第二行却查到第一行、长编号点击找错记录 | [箱子编号精度](../../../docs/scenarios/box-visit-sales-scope.md) | 先看原始 JSON 与回传筛选；字符串标识从发送端保护，不把功能名当唯一键，不先改访问归因。 |
 | ClickHouse FINAL 报错，或仍看到旧库存和删除前商品 | [跨分片商品当前版本](../../../docs/scenarios/clickhouse-product-current-version.md) | 先核本地引擎、ORDER BY、实际分片路由；与箱子历史分类和 Redis 读侧缓存分开。 |
-| Redis 挂了要不要重新登录、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) | 区分存储不可用和会话不存在；不要按 Redis 名称误入 Streams 发货租约，也不把正常共享会话或 JWT 签名实验当故障联调。 |
+| Redis 挂了要不要重新登录、连接正常但鉴权超时、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) · [超时与查空](../../../docs/scenarios/login-session-availability.md#read-timeout) | 按登录、鉴权、退出区分处理。发货 Worker 的 Redis Streams 超时另查[任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。Spring 停库与 Python 读取超时各有独立的验证范围。 |
 | Spring Session 读 Redis 失败，怎么不误退出或清登录 Cookie | [会话存储故障边界](../../../docs/scenarios/login-session-availability.md) | 看 Servlet 过滤器的顺序和是否已提交响应；实测 Tomcat，不宣称是 Boot/Security 的默认行为。 |
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
