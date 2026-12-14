@@ -1556,6 +1556,65 @@
     ]
   },
   {
+    "question": "循环任务提示第三轮领取成功，积分账户还没建，明明有流水却没加分，怎么拦住下一轮？",
+    "index_cues": [
+      "领奖有流水但没加分",
+      "积分账户缺失仍推进轮次"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-claim/verify_external.py",
+      "labs/mysql-repeatable-reward-claim/README.md",
+      "labs/mysql-repeatable-reward-claim/verify.sh"
+    ]
+  },
+  {
+    "question": "循环领奖应加15分，余额只加了1分，更新影响一行怎么还能发错？",
+    "index_cues": [
+      "领奖余额少加",
+      "发奖更新一行但增量不对"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-claim/verify_external.py",
+      "labs/mysql-repeatable-reward-claim/README.md"
+    ]
+  },
+  {
+    "question": "旧积分流水缺少入账证据，修复账户后按哪个操作号重试，怎样避免重复补发？",
+    "index_cues": [
+      "领奖旧流水缺入账凭证",
+      "恢复积分账户后原号重提"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-claim/README.md",
+      "labs/mysql-repeatable-reward-claim/verify_external.py"
+    ]
+  },
+  {
+    "question": "已联调真实积分供应商的补发审批和历史错账自动修正吗？",
+    "index_cues": [
+      "真实积分供应商补发审批和历史修账联调"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "领奖旧流水缺入账凭证"
+      ],
+      "scenarios": [
+        "repeatable-reward-claim"
+      ]
+    }
+  },
+  {
     "question": "外部积分已到账但回包丢失，循环领奖怎么查原发放号不跨轮？",
     "index_cues": [
       "外部积分已到账但回包丢失",

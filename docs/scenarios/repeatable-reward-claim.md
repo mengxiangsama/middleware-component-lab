@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 只锁进度并给每轮每项奖励加唯一键 | 能串行发放，但执行时总取最新轮次，网络重试会被当成下一轮的新操作；不适用于本场景 | [旧做法对照](../../labs/mysql-repeatable-reward-claim/README.md#实测结果)，实际写了两轮 |
 | 固定目标轮次 + 请求回执 + 同库三表事务 | 一点击一轮，客户端可保留请求标识；需要保存回执，热点会员/任务会串行 | [MySQL 8.0.46 实测](../../labs/mysql-repeatable-reward-claim/README.md)，含等待、重放和回滚 |
-| 外部积分或券服务：本地记意图与 Outbox，消费端按操作幂等 | 无法用同一数据库事务提交奖励；需要待发、已发、结果未知及对账状态。只有外部服务确认后才按业务约定显示成功 | [回环 HTTP＋MySQL 实测](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)：已到账但回包丢失时查原号，不重发不跨轮；合成积分服务，不是生产联调 |
+| 外部积分或券服务：本地记意图与 Outbox，消费端按操作幂等 | 无法用同一数据库事务提交奖励；需要待发、已发、结果未知及对账状态。只有外部服务确认后才按业务约定显示成功 | [回环 HTTP＋MySQL 实测](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)：已到账但回包丢失时查原号，不重发不跨轮。若[有流水但没加分](#missing-points-account)，核对入账证据。仅验合成积分服务 |
 
 ## 接入项目
 
@@ -38,3 +38,13 @@
 ## 外部积分已经到账，但领奖端没拿到结果
 
 先保留原操作号、原轮与应发积分，查确认前不推进轮次。原点击仍显示待核对，新键也不能领掉这一轮。若查原号说未见或回执内容不符，保持原状态；只在确认匹配后，用一笔本地事务收尾。[回环 HTTP＋MySQL 示例](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)区分服务已入账、本地未确认和真正的新一轮。
+
+<a id="missing-points-account"></a>
+
+## 有发奖流水但积分余额没增加，能直接补发吗？
+
+先查原号及权威入账凭证，暂停推进和补发。确认积分服务支持原号幂等、未到账且已获授权后，才用原号和冻结的奖励重提。对方已入账只是丢回包时，走[查原号确认](#external-result-unknown)。同库奖励仍优先用一笔本地事务。
+
+能控制积分服务时，在[积分入账事务](../../labs/mysql-repeatable-reward-claim/verify_external.py)中锁定会员余额，检查原号和载荷。新操作缺账户就拒绝，更新必须影响一行，并回读确认实际增量。异常时流水和余额一起回滚。领奖侧保留原轮待核对，旧流水无入账凭证时转人工，不能靠新建零余额账户或更换请求号解锁。
+
+按[依赖和实测结果](../../labs/mysql-repeatable-reward-claim/README.md#missing-points-account)执行 [`sh labs/mysql-repeatable-reward-claim/verify.sh --external`](../../labs/mysql-repeatable-reward-claim/verify.sh)。2026-12-15 在 macOS arm64 用 MySQL 8.0.46、PyMySQL 1.1.2 与回环 HTTP 联调。第三轮应加 15 分，账户缺失、加 0 分或加 1 分都停在 `110/30`。恢复测试账户并按原号重提后余额从 15 到 30，进度只到 `110/40`。仅验证合成服务，未联调实际账户审批和历史补账。

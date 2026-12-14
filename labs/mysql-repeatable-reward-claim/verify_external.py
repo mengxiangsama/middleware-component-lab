@@ -31,7 +31,7 @@ DDL = (
     """CREATE TABLE points_side.credit (
        operation VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
        member BIGINT NOT NULL, task BIGINT NOT NULL, round_no INT NOT NULL,
-       points INT NOT NULL CHECK(points>0)) ENGINE=InnoDB""",
+       points INT NOT NULL CHECK(points>0), balance_after INT NULL) ENGINE=InnoDB""",
 )
 
 
@@ -71,15 +71,33 @@ def take_for_send(db, operation):
     return dict(zip(RECEIPT_FIELDS, row[0][:4]))
 
 
+class BalanceMismatch(Exception):
+    """Abort both writes when a credit does not change the intended balance."""
+
+
 def wallet_credit(db, operation, payload):
     with tx(db):
-        sql(db, "SELECT points FROM points_side.balance WHERE member=%s FOR UPDATE", (payload[0],))
-        previous = sql(db, """SELECT member,task,round_no,points FROM points_side.credit
-                              WHERE operation=%s FOR UPDATE""", (operation,))
+        account = sql(db, "SELECT points FROM points_side.balance WHERE member=%s FOR UPDATE",
+                      (payload[0],))
+        previous = sql(db, """SELECT member,task,round_no,points,balance_after
+                              FROM points_side.credit WHERE operation=%s FOR UPDATE""", (operation,))
         if previous:
-            return "CONFIRMED" if previous == (payload,) else "CONFLICT"
-        sql(db, "INSERT INTO points_side.credit VALUES (%s,%s,%s,%s,%s)", (operation, *payload))
-        sql(db, "UPDATE points_side.balance SET points=points+%s WHERE member=%s", (payload[3], payload[0]))
+            if previous[0][:4] != payload:
+                return "CONFLICT"
+            return "CONFIRMED" if previous[0][4] is not None else "UNVERIFIED"
+        if not account:
+            return "ACCOUNT_MISSING"
+        expected = account[0][0] + payload[3]
+        sql(db, """INSERT INTO points_side.credit
+                   (operation,member,task,round_no,points,balance_after) VALUES (%s,%s,%s,%s,%s,%s)""",
+            (operation, *payload, expected))
+        with db.cursor() as cursor:
+            changed = cursor.execute("UPDATE points_side.balance SET points=points+%s WHERE member=%s",
+                                     (payload[3], payload[0]))
+        actual = sql(db, "SELECT points FROM points_side.balance WHERE member=%s FOR UPDATE",
+                     (payload[0],))
+        if changed != 1 or actual != ((expected,),):
+            raise BalanceMismatch
     return "CONFIRMED"
 
 
@@ -104,7 +122,10 @@ def make_handler(cfg, trace):
             data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             payload = tuple(data[k] for k in RECEIPT_FIELDS)
             with closing(pymysql.connect(**cfg)) as wallet:
-                outcome = wallet_credit(wallet, operation, payload)
+                try:
+                    outcome = wallet_credit(wallet, operation, payload)
+                except BalanceMismatch:
+                    outcome = "BALANCE_MISMATCH"
             trace.append(("POST", operation, outcome))
             if operation == "CLICK-A" and trace.count(("POST", operation, outcome)) == 1:
                 # Commit happened on the service side, but no response bytes will be sent.
@@ -117,7 +138,7 @@ def make_handler(cfg, trace):
         def do_GET(self):
             operation = self.operation()
             with closing(pymysql.connect(**cfg)) as wallet:
-                rows = sql(wallet, """SELECT member,task,round_no,points FROM points_side.credit
+                rows = sql(wallet, """SELECT member,task,round_no,points,balance_after FROM points_side.credit
                                        WHERE operation=%s""", (operation,))
             # Simulate the first read not yet visible and the second a bad receipt, not DB mutations.
             seen = sum(method == "GET" and op == operation for method, op, _ in trace)
@@ -125,7 +146,10 @@ def make_handler(cfg, trace):
             if not rows or (operation == "CLICK-A" and seen == 0):
                 self.reply(404, {"state": "NOT_VISIBLE"})
                 return
-            data = dict(zip(RECEIPT_FIELDS, rows[0]), operation=operation, state="CONFIRMED")
+            if rows[0][4] is None:
+                self.reply(409, {"state": "UNVERIFIED"})
+                return
+            data = dict(zip(RECEIPT_FIELDS, rows[0][:4]), operation=operation, state="CONFIRMED")
             if operation == "CLICK-A" and seen == 1:
                 data["points"] += 1
             self.reply(200, data)
@@ -174,6 +198,78 @@ def reject_cross_read(db, table):
         assert error.args[0] == 1142, error
     else:
         raise AssertionError("each service must use a schema-scoped login")
+
+
+def exercise_missing_account(cfg, claim_cfg, worker, auditor, snapshot, port):
+    """Simulate a damaged account after two valid rounds. Repair is fixture-only."""
+    op = "CLICK-C"
+    assert start(worker, 3, op) == "READY"
+    request = take_for_send(worker, op)
+    assert request == {"member": 7, "task": 42, "round": 3, "points": 15}
+    with closing(pymysql.connect(**cfg)) as operator:
+        original = snapshot()
+        assert original[2] == ((15,),)
+        sql(operator, "DELETE FROM points_side.balance WHERE member=7")
+        missing = call(port, "POST", op, request)
+        assert missing[0] == 409 and missing[1]["state"] == "ACCOUNT_MISSING"
+        assert complete(worker, op, missing) == "UNCONFIRMED"
+        assert call(port, "GET", op)[0] == 404
+        assert start(worker, 3, "OTHER") == "ROUND_HAS_INTENT"
+        assert start(worker, 4, "OTHER") == "ROUND_NOT_AVAILABLE"
+        assert take_for_send(worker, op) is None
+        assert snapshot() == (original[0], original[1], (), original[3])
+        assert original[0] == ((110, 3),) and original[1][-1] == (op, "IN_DOUBT")
+        print("PASS missing: POST=409 GET=404, no new credit, IN_DOUBT, 110/30")
+
+        # Restore the audited pre-failure balance, never assume zero for a missing account.
+        sql(operator, "INSERT INTO points_side.balance VALUES (7,%s)", (original[2][0][0],))
+        for expression in ("OLD.points", "OLD.points+1"):
+            # Constant test expressions only. Exercise zero affected rows and a wrong delta.
+            sql(operator, f"""CREATE TRIGGER points_side.distort BEFORE UPDATE ON points_side.balance
+                              FOR EACH ROW SET NEW.points={expression}""")
+            try:
+                bad = call(port, "POST", op, request)
+                assert bad[0] == 409 and bad[1]["state"] == "BALANCE_MISMATCH"
+                assert complete(worker, op, bad) == "UNCONFIRMED"
+                assert call(port, "GET", op)[0] == 404 and snapshot() == original
+            finally:
+                sql(operator, "DROP TRIGGER points_side.distort")
+        print("PASS rollback: +0 and +1 instead of +15 rejected, balance=15, credits=2, 110/30")
+
+        # An operator has reconciled the account. Re-read the frozen intent on a fresh
+        # connection. This fixture explicitly guarantees durable same-ID deduplication.
+        with closing(pymysql.connect(**claim_cfg)) as recovery:
+            row, = sql(recovery, """SELECT member,task,round_no,points FROM claim_side.intent
+                                   WHERE operation=%s AND member=%s AND task=%s
+                                   AND state='IN_DOUBT'""", (op, *SCOPE))
+        restored = dict(zip(RECEIPT_FIELDS, row))
+        assert restored == request
+        response = call(port, "POST", op, restored)
+        assert response[0] == 200 and response[1]["state"] == "CONFIRMED"
+        assert call(port, "POST", op, request) == response
+        assert call(port, "POST", op, dict(request, points=16))[0] == 409
+        receipt = call(port, "GET", op)
+        assert receipt == response and complete(worker, op, receipt) == "DONE"
+        assert complete(worker, op, receipt) == "REPLAY_DONE"
+        assert snapshot() == (((110, 4),), (("CLICK-A", "DONE"), ("CLICK-B", "DONE"), (op, "DONE")),
+                              ((30,),), (("CLICK-A", 1, 5), ("CLICK-B", 2, 10), (op, 3, 15)))
+        assert sql(auditor, "SELECT balance_after FROM points_side.credit ORDER BY operation") == (
+            (5,), (15,), (30,))
+        print("PASS repair: reloaded intent, same-ID retry and replay, changed amount=409, balance=30, credits=3, 110/40")
+
+        # A pre-fix ledger entry without proof must not confirm a round or trigger another grant.
+        old = "CLICK-D"
+        assert start(worker, 4, old) == "READY"
+        fourth = take_for_send(worker, old)
+        sql(operator, """INSERT INTO points_side.credit (operation,member,task,round_no,points)
+                         VALUES ('CLICK-D',7,42,4,20)""")
+        pending = snapshot()
+        for result in (call(port, "GET", old), call(port, "POST", old, fourth)):
+            assert result[0] == 409 and result[1]["state"] == "UNVERIFIED"
+            assert complete(worker, old, result) == "UNCONFIRMED"
+        assert snapshot() == pending and pending[2] == ((30,),)
+        assert start(worker, 4, old) == "IN_DOUBT" and pending[0] == ((110, 4),)
+        print("PASS legacy: no balance evidence, GET=409 POST=409, balance=30, IN_DOUBT, 110/40")
 
 
 def exercise(cfg, _data):
@@ -261,6 +357,7 @@ def exercise(cfg, _data):
                 print("POST CLICK-A committed 5 before EOF; 404, wrong 6, and local rollback keep 110/10")
                 print("GET original confirmed +5 once -> 110/20; explicit CLICK-B +10 -> 110/30; 2 credits, 15 total")
                 print(f"HTTP trace: {trace}")
+                exercise_missing_account(cfg, claim_cfg, worker, auditor, snapshot, port)
         finally:
             server.shutdown()
             thread.join(timeout=3)

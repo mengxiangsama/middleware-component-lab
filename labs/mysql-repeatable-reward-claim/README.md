@@ -17,7 +17,7 @@
 
 ## 运行
 
-在非 root 的 Linux x86_64 上准备 Python 3、pip、curl、sha256sum、dpkg-deb。默认复用 [MySQL 准备脚本](../mysql-commission-settlement/mysql-env.sh)下载并校验 8.0.46 和 libaio，PyMySQL 固定 1.1.2；也能通过 `LAB_MYSQL_ROOT`、`LAB_LIBAIO_DIR`、`LAB_PYMYSQL_DIR` 使用对应已解包的依赖。仅启动临时回环实例，不读取业务配置。
+macOS arm64 可用相同命令，环境和下载说明见[本机验证](#missing-points-account)。在非 root 的 Linux x86_64 上准备 Python 3、pip、curl、sha256sum、dpkg-deb。默认复用 [MySQL 准备脚本](../mysql-commission-settlement/mysql-env.sh)下载并校验 8.0.46 和 libaio，PyMySQL 固定 1.1.2；也能通过 `LAB_MYSQL_ROOT`、`LAB_LIBAIO_DIR`、`LAB_PYMYSQL_DIR` 使用对应已解包的依赖。仅启动临时回环实例，不读取业务配置。
 
 ```sh
 sh labs/mysql-repeatable-reward-claim/verify.sh
@@ -79,7 +79,7 @@ sh labs/mysql-repeatable-reward-claim/verify.sh --void
 | 发放 Worker | 以意图为单条待发表，行锁抢 `READY`，提交 `IN_DOUBT` 后才向积分服务发原操作；积分端在独立事务内写积分流水和余额，按原操作号判重。 |
 | 核对 Worker | 不猜是否已发，以原操作号查权威记录，拒绝范围或金额不一致，成功时短事务锁进度后更新意图和轮次；迟到的旧回执只能确认旧轮。 |
 
-依赖同上（Linux x86_64、MySQL 8.0.46、Python 3.12、PyMySQL 及系统工具）；HTTP 侧用 Python 标准库，不需要 Docker 或外部账户。仓库根运行：
+Linux x86_64 的依赖同上，macOS arm64 另见[本机验证](#missing-points-account)。HTTP 侧用 Python 标准库，不需要 Docker 或外部账户。在仓库根目录运行以下命令。
 
 ```sh
 sh labs/mysql-repeatable-reward-claim/verify.sh --external
@@ -94,6 +94,42 @@ sh labs/mysql-repeatable-reward-claim/verify.sh --external
 | 查到正确 5 分并提交，之后重复确认旧回执 | 只推进至 `110/20`，余额 5、流水 1 |
 | 用户明确用新操作领第 2 轮 | 另记 10 分，余额 15、流水 2，显示 `110/30`；原号整条链路只有一次 POST |
 
-**边界（2026-12-13）**：Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。合成服务明确模拟「首次查询尚不可见」和错误的回执，不代表其他供应商的 404 语义。未验证真实服务、批量 Outbox、多个 Worker 并发、分实例数据库、发请求前进程强停或授权扣回。若在发请求前就停了，这种状态也会是 `IN_DOUBT`：仍保留原号，不能盲目推进。只有供应商明确支持足够久的同号幂等，且业务允许，才考虑按明确策略同号补发；本例不这样做。没有权威查询结果时保留待核对，不改号重发。示例不含生产鉴权和网络加固。
+**边界（2026-12-13）**：Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。合成服务明确模拟「首次查询尚不可见」和错误的回执，不代表其他供应商的 404 语义。未验证真实服务、批量 Outbox、多个 Worker 并发、分实例数据库、发请求前进程强停或授权扣回。若在发请求前就停了，这种状态也会是 `IN_DOUBT`：仍保留原号，不能盲目推进。只有供应商明确支持足够久的同号幂等，且业务允许，才考虑按明确策略同号补发；本节的丢回包用例不补发。后续[余额异常用例](#missing-points-account)单独验证核清后按原号重提。没有权威查询结果时保留待核对，不改号重发。示例不含生产鉴权和网络加固。
 
 参考 [MySQL InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[CPython HTTP 响应前断开测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_httplib.py)和 [Python RemoteDisconnected](https://docs.python.org/3.12/library/http.client.html#http.client.RemoteDisconnected)。
+
+<a id="missing-points-account"></a>
+
+## 领奖接口说成功，积分却没加，能不能重发？
+
+**解决什么业务问题？** 会员已领两轮，余额 15 分，页面为 `110/30`。第三轮应加 15 分。若余额行缺失，按操作号写入一条流水仍可能成功，而更新余额影响零行。旧例在此情况下发放、查询均返回 200，页面跳到 `110/40`，实际没有账户收到这 15 分。
+
+**建议怎么使用？** 先核对积分系统是否保证流水和余额一起提交。能控制积分端时，在其本地事务内锁账户、按原号查重、核对增量，成功后才让领奖端推进。只接第三方时，应依赖其明确的权威入账凭证和幂等期限。缺少这些条件就保留待核对状态，不能根据一次 404 或单条旧流水补发。奖励与进度在一个库时优先用[同库事务](#事务顺序)。
+
+### 接入与恢复
+
+1. 在[积分端的 wallet_credit](verify_external.py) 里按会员锁余额行，再按原操作号锁流水。已有记录必须匹配会员、任务实例、轮次与分值。新操作找不到账户返回 `ACCOUNT_MISSING`，不创建余额为零的账户，也不生成成功流水。
+2. 在同一 InnoDB 事务里写流水和预期入账后余额 `balance_after`，增加余额。要求 `cursor.execute` 的更新结果为一行，且锁内回读等于原余额加应发分值。任一不符抛出异常，由事务边界回滚两项写入后再返回 `BALANCE_MISMATCH`。仅检查影响行数会漏掉实际加了 1 分却应加 15 分的情况。
+3. 领奖端保留 `IN_DOUBT`，继续占住第三轮。先核实账户身份、历史余额、原操作及到账记录。示例用已保存的测试快照恢复余额 15，再从新连接读取原意图。只有已核清未到账、获得补发授权且服务保证原号幂等时，才允许按原号原内容重提。重复请求不再加分，改量冲突。原号查询确认后，同一笔领奖事务写完成状态和下一轮。这里没有自动补发或真实审批。
+4. 旧流水没有可信入账凭证时，示例用 `balance_after IS NULL` 标识，发放和查询都返回 `UNVERIFIED`，不推进也不再发。该字段只对遵守上述事务约定的写入者有效。历史记录要逐笔对账，不能用当前余额回填，后续消费或再次发奖也会改变余额。示例直接造出缺凭证的旧记录，未执行存量表迁移或修复已误推进的历史轮次。
+
+### 复现与核对
+
+在非 root 的 macOS arm64 上准备 Python 3、pip、curl、tar 和 shasum。从仓库根运行下列命令。脚本下载[官方 MySQL 8.0.46 arm64 包](https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-macos15-arm64.tar.gz)并核对固定 SHA-256，PyMySQL 1.1.2 安装到临时目录。也可将 `LAB_MYSQL_MAC_ROOT` 指向已解包且含 `bin/mysqld` 的该版本目录，`LAB_PYMYSQL_DIR` 指向隔离的驱动目录。无需安装系统服务。
+
+```sh
+sh labs/mysql-repeatable-reward-claim/verify.sh --external
+```
+
+[验证入口](verify.sh)调用[测试与断言](verify_external.py)，在回环地址启动临时 MySQL 和合成积分 HTTP 服务。故障注入只操作测试库。观察上节两轮的输出后，再核对以下四项。测试用独立审计连接读取进度、意图、账户和流水，结束后移除实例。
+
+```text
+PASS missing: POST=409 GET=404, no new credit, IN_DOUBT, 110/30
+PASS rollback: +0 and +1 instead of +15 rejected, balance=15, credits=2, 110/30
+PASS repair: reloaded intent, same-ID retry and replay, changed amount=409, balance=30, credits=3, 110/40
+PASS legacy: no balance evidence, GET=409 POST=409, balance=30, IN_DOUBT, 110/40
+```
+
+2026-12-15 在 macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 实测。旧逻辑对照在两轮成功后移除测试余额行，用第三轮的原号发放并查回，实得 200、200、流水 15 分、余额表零行、下一轮为 4。修复后用两次临时触发器分别令余额不变、少加 14 分，均回滚。预解包与从头下载两种路径通过，原有断线、错额回执、同库并发领奖及作废拦截也通过。仅验一个实例中的独立账号、库和事务。未验证真实积分服务、多 Worker 并发恢复、进程强停或扣回。此处 HTTP 状态为例程约定。
+
+[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [UPDATE 的影响行数](https://dev.mysql.com/doc/refman/8.0/en/update.html) · [PyMySQL 游标](https://pymysql.readthedocs.io/en/latest/modules/cursors.html) · [返回场景](../../docs/scenarios/repeatable-reward-claim.md#missing-points-account)

@@ -27,7 +27,7 @@
 | warehouse-quota-reload | [仓区配额热更新](warehouse-quota-reload.md) | 仓区配额；必填层；默认限额；重复仓库键；错误配置保留旧配额；整版发布；活动指针；请求不混读；仓区配额旧版回收；跨连接持有旧配额；拣货进程异常退出；原尝试终态 |
 | activity-candidate-filter | [合成活动候选查空](activity-candidate-filter.md) | 合成商城候选为空；Wrapper 跳过 IN；上游没有命中却查到全部；浏览与候选过滤 |
 | invite-contribution-ranking | [邀请贡献榜翻页](invite-contribution-ranking.md) | 邀请记录；月贡献榜翻页；付款后排名上升；已付未付筛选；固定榜单版本；本月已消费未消费；消费有金额但佣金为零；邀请列表按佣金排序；消费列表固定页码；邀请榜旧版回收不能续页；刷新回新版第一页 |
-| repeatable-reward-claim | [循环任务领奖重试](repeatable-reward-claim.md) | 循环领奖；同一次点击重试；固定领取轮次；累计够领多轮；领取回执；110/20；发奖写一半回滚；进度事件重投；不同来源事件同号；错误解锁轮次；作废仍占唯一键；作废轮不自动补发；外部积分已到账但回包丢失；查原发放号不跨轮 |
+| repeatable-reward-claim | [循环任务领奖重试](repeatable-reward-claim.md) | 循环领奖；同一次点击重试；固定领取轮次；累计够领多轮；领取回执；110/20；发奖写一半回滚；进度事件重投；不同来源事件同号；错误解锁轮次；作废仍占唯一键；作废轮不自动补发；外部积分已到账但回包丢失；查原发放号不跨轮；领奖有流水但没加分；积分账户缺失仍推进轮次；领奖余额少加；发奖更新一行但增量不对；领奖旧流水缺入账凭证；恢复积分账户后原号重提 |
 | loyalty-grant-reconciliation | [手工补发积分对账](loyalty-grant-reconciliation.md) | 手工补发积分；余额增加却没有流水；补发资格不存在；写流水零行；补发编号冲突；补发原键重跑 |
 | commission-settlement-replay | [佣金结算重放](commission-settlement-replay.md) | 佣金结算重放；待结算转可提现；结算两条流水；月底佣金多一分；MySQL佣金结算；InnoDB双流水；JDBC受影响行数；MySQL结算锁超时；未发放摘要不计总数；佣金发放分页；结算同日游标；推广关系切换后回调晚到；按实付时点计提；原付款号不重复给另一人；佣金对账导出；补录后固定清单；最大ID不是提交顺序；部分退款冲回待结算佣金；累计退款重算净佣金；退款和佣金结转竞争 |
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在；释库后迟到付款；同笔支付换通知 ID；同单第二笔收款；按渠道交易号去重；支付宝回调签名有效但商户不符；验签通过仍要核对订单金额；交易号大小写；MySQL 排序规则误判重投 |

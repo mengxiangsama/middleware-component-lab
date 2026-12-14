@@ -223,9 +223,10 @@ def main(server, base, lib, *, exercise=run):
         password = secrets.token_hex(24)
         with open(root / "init.sql", "x", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
             f.write(f"ALTER USER 'root'@'localhost' IDENTIFIED BY '{password}';\n")
+        messages = base / ("share" if sys.platform == "darwin" else "share/mysql-8.0")
         common = [str(server), "--no-defaults", f"--basedir={base}", f"--datadir={data}",
                   "--innodb-use-native-aio=OFF", "--mysqlx=OFF", "--secure-file-priv=NULL",
-                  f"--lc-messages-dir={base / 'share/mysql-8.0'}"]
+                  f"--lc-messages-dir={messages}"]
         with (root / "server.log").open("w+") as log:
             proc = None
             try:

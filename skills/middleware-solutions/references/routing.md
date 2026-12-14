@@ -10,6 +10,7 @@
 | 领奖作废仍占唯一键、只查已领取后插入重复 | [已作废的领奖轮](../../../docs/scenarios/repeatable-reward-claim.md#voided-round) | 旧轮保留身份，查询所有状态，不自动补发或换到下一轮；独立发放须另对账。 |
 | 手工补发积分却只有余额、没有流水 | [补发资格和钱包入账](../../../docs/scenarios/loyalty-grant-reconciliation.md) | 查同一资格来源是否同时驱动流水和钱包；不是换领下一轮，也不是按原扣账返还。 |
 | 外部积分已到账但回包丢失，领奖轮次能不能推进 | [先查原发放号再推进](../../../docs/scenarios/repeatable-reward-claim.md#external-result-unknown) | 区分权威确认与暂不可见；不是原轮已作废的补发，也不是进度重复计数。 |
+| 循环领奖有流水却没加分、少加积分、历史流水缺入账凭证 | [余额异常与原号恢复](../../../docs/scenarios/repeatable-reward-claim.md#missing-points-account) | 先核实原号和实际增量。未核清不推进、不补发。区分到账丢回包、手工补发批次对账和已作废轮次。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 改价后旧游标还在用，刚查过版本又为什么读到新版价格 | [JDBC 续页代号与行同快照](../../../docs/scenarios/box-list-price-view.md#versioned-price-cursor) | 同库原子更新，短事务读同一快照，旧游标请重刷；不是固定旧清单或真实 HTTP 的游标签名。 |
 | 数据库先捞一页，再改成会员价，低价箱子为什么不在首页 | [MySQL 有效价全局排序](../../../docs/scenarios/box-list-price-view.md#mysql-price-page) | 同价靠稳定 ID；变价可跨游标移动，短事务快照不等于跨 HTTP 固定清单。 |
