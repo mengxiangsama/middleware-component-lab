@@ -53,3 +53,11 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；文件库本轮验证�
 短事务按原付款校验是否到下一查单时间，记录领取次数和退避。最后一次仍未知就转人工，同时保持原号和预占；崩溃没写回也在租约到期后进人工，不无限轮询。不具备长期自动退避时，可先用持久化台账加人工核对，不能把「已放弃自动查」当终态。
 
 [MySQL 退避与人工核对实测](../../labs/mysql-partial-refund-budget/README.md#dispatch-retry) · [命令与代码](../../labs/mysql-partial-refund-budget/dispatch_retry.py)：三次仍未知继续占 ¥60，¥40.00 被拒；人工同号取得完全匹配的证据才记账。仅校验合成证据与数据库流程，不代表真实支付/调度联调。支付宝累计与单笔字段如何取值仍看上节。
+
+<a id="dispatch-crash"></a>
+
+## Worker 被直接杀掉，能看出退款请求发出去没有吗？
+
+**不能从本地未决状态判断。** 首发权提交后、发请求前强停，与网关收到请求但回包前强停，MySQL 都留下相同的占额和待查状态。接管先按原退款号查，拿到匹配终态才变更台账；缺少权威结果时保留原占用，走[退避与人工对账](#dispatch-retry)。不按新号补发，也不因一次查不到就释放额度。
+
+[强停与恢复实测](../../labs/mysql-partial-refund-budget/README.md#dispatch-crash) · [运行代码](../../labs/mysql-partial-refund-budget/dispatch_crash.py)。运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-crash`。真实 SIGKILL、MySQL 和回环 HTTP；请求已收分支只记一次 ¥60，发前退出分支 0 次 POST、404 后仍占 ¥60。适用于已有稳定退款号和可靠查单接口的路径；只有通用 HTTP 超时而无业务查单时，不把网络错误当终态，先做人工核对。未连接真实支付渠道。

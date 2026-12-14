@@ -1591,5 +1591,19 @@
     "index_cues": ["补录和撤销同时改首付", "争锁顺序不同影响日期不同"],
     "scenarios": ["first-payment-cohort"],
     "evidence": ["labs/mysql-first-payment-backfill/README.md"]
+  },
+  {
+    "question": "退款 Worker 在发请求前或发送后被强停，不确定渠道是否收到。还能补发或释放额度吗？",
+    "index_cues": [
+      "退款进程强停查原号",
+      "首发前强停不释放额度"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/mysql-partial-refund-budget/README.md",
+      "labs/mysql-partial-refund-budget/dispatch_crash.py"
+    ]
   }
 ]

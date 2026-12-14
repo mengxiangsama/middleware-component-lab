@@ -8,7 +8,8 @@ case "${1:-}" in
     --dispatch-alipay) runner=dispatch_alipay.py ;;
     --dispatch-http) runner=dispatch_http.py ;;
     --dispatch-retry) runner=dispatch_retry.py ;;
-    *) echo "usage: verify.sh [--line-allocation|--dispatch-recovery|--dispatch-http|--dispatch-retry|--dispatch-alipay]" >&2; exit 2 ;;
+    --dispatch-crash) runner=dispatch_crash.py ;;
+    *) echo "usage: verify.sh [--line-allocation|--dispatch-recovery|--dispatch-http|--dispatch-retry|--dispatch-alipay|--dispatch-crash]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

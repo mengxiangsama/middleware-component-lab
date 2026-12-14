@@ -157,3 +157,24 @@ sh labs/mysql-partial-refund-budget/verify.sh --dispatch-alipay
 | 出网次数 | 本地桩检查 1 次退款、4 次原号查询，所有请求均核验 RSA2；第一笔是测试前提，不含实际 SDK 流量 |
 
 实测 OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3 / Kernel 1.0.12、MySQL 8.0.46（回环 TLS）、CPython 3.12.16 / PyMySQL 1.1.2。只访问本机合成网关，没有真实支付宝网关、商户权限、到账、真实状态延迟、网络故障恢复或调度集群联调。断连和查询尚未可见另见 [通用 HTTP 实验](#dispatch-http)，不把它当成支付宝线上响应约定。官方参考见 [EasySDK 单组件教程](../alipay-easysdk-partial-refund/README.md)。
+
+<a id="dispatch-crash"></a>
+
+## 退款发送进程被强停：不知道首笔有没有发出去
+
+**解决什么问题？** Worker 第一次提交领取后就被杀掉，可能还没发请求，也可能渠道已经收到了。看同一个 MySQL 未决状态无法区分，不能补发新号或退回预占。
+
+**怎么用？** 售后接口先按原付款把申请、额度与任务一起落库；Worker 领取首发权时先在短事务提交 `UNKNOWN`、租约和领取代号，再在事务外调退款接口。接管 Worker 租约到期只用原退款号查询；适配器负责验真和字段核对，台账事务只接收当前代、本付款、本退款号、同币种和同金额的权威终态。查不到要保留原占用，设退避或转人工，不要依赖进程内「请求发了吗」的标志。具备渠道书面确认的原号幂等与重试合同时，才可另行设计重发路径；这轮未验证。
+
+复用 [现有表结构和领取/完成逻辑](dispatch_recovery.py)，[测试程序](dispatch_crash.py) 使用独立 Python 发送进程、真实 MySQL 和合成回环 HTTP 网关。无需 Docker、真实渠道或密钥；Linux x86_64、非 root、Python 3.12（含 pip）、curl、dpkg-deb，初始化依赖见 [MySQL 安装和校验脚本](../mysql-commission-settlement/mysql-env.sh)。
+
+```sh
+sh labs/mysql-partial-refund-budget/verify.sh --dispatch-crash
+```
+
+| 真正发送 SIGKILL 的时点 | HTTP 请求计数与核对 | 独立 MySQL 连接看到的结果 |
+| --- | --- | --- |
+| 模拟网关已记录请求，但未给 Worker 回包 | 仅 1 次 POST；沿原号 `p1-A` 查得 6000 分终态 | 停止后先占 6000 分；旧代回写被拒，当前代成功只记一次 6000 分，另一个申请可占 3999 分 |
+| 首次领取已提交，但还未发 HTTP | 0 次 POST；沿原号 `p2-A` 查得 HTTP 404 | 停止前后无首发回执，未决继续占 6000 分，4000 分申请拒绝；下一代仍只能查原号 |
+
+2026-12-14 在 OpenAI 托管 Debian Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB（回环 TLS）实测。两个子进程均以 `-SIGKILL` 结束，网关进程未停，接管由测试驱动；网关记录只在内存中。未验证真实渠道幂等合同、验签、退款到账、自动调度、网关或数据库崩溃。MySQL 锁保证本地一致性，不保证远端收到或仅执行一次。[MySQL 锁读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Python 进程终止](https://docs.python.org/3.12/library/multiprocessing.html#multiprocessing.Process.kill)
