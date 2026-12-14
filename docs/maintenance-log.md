@@ -4864,3 +4864,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　原有停库、空库、过期、断连、读取超时及清理通过。根 Maven 3.9.11 验证通过 11 项，跳过 3 项 Broker 用例。Skill 格式、1220 处本地引用、42 个场景和 207 条标注问法通过。区分旧会话、旧库存与页面缓存，回查发货晚提交、退款和文案恢复。未安装或调用客户端 Skill。
 
 **清理**　已核对测试进程退出，临时 RDB、SQLite、Redis 源码与编译目录、虚拟环境、隔离 Maven 和 JAR 已清理。Docker 只读清点。远端确认后移除一次性检出与校验依赖。
+
+## 2026-12-15 00:00（北京时间）· 已签收后晚到的发货快照不能覆盖
+
+**选题与入口**　同步 main 核对场景、组件、Skill、待办及原验证。上一轮验证异单晚提交补发，并不保证同单不同版本的送达顺序；本轮明确快照可跳旧版，但增量和逐步副作用不可以。复用场景、隔离 Broker 与 MySQL 事务脚手架。[JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bfea05b9b5bb3cbf41272227df1ab6167b2088a5)。
+
+**实测**　托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TLS、JetStream 2.15.3。两次 `sh labs/nats-mysql-shipment-outbox/verify.sh --status-snapshot` 与一次 `--late-commit` 回归通过。201 的 v2 签收先到，提交后漏 ACK 产生真实同流序号重投，保持原值；晚到 v1 序号更高却被忽略。重复 v2 异内容留一条冲突、202 的 v1 独立生效。无待 ACK。未验真实权威生产者、跨库、严格连续增量或真实发货。
+
+**Skill 与清理**　42 场景、208 案例，能从签收倒退命中原场景及可运行证据；格式和原生发现开关通过，无客户端模型调用。记录生成物与镜像基线，三组 MySQL/NATS、下载与解包已清；无 JAR、无 Docker、不动缓存。非强推，核对远端后移除检出。
