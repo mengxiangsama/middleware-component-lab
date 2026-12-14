@@ -2,13 +2,13 @@
 
 **解决什么业务问题？** 发货表中的 `000123`、长号和带后缀的编号需要逐字保留。即使首条运单看起来正确，工作表声明的末行也可能太小，导致最后一条运单没读到，连错误格式都没报。
 
-**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数，全部匹配才交给写入端。只有文件时只能校验读到的内容。
+**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。只有文件时只能校验读到的内容。
 
 ## 怎么使用
 
-模板的 `shipments` 工作表前两列是 `shipment_id` 和 `quantity`。源端写入原始编号字符串，数量写正整数。改成文本显示格式或调用 `str(cell.value)` 无法还原已数值化的长号。
+模板的可见 `shipments` 工作表前两列是 `shipment_id` 和 `quantity`。源端写入原始编号字符串，数量写正整数。改成文本显示格式或调用 `str(cell.value)` 无法还原已数值化的长号。
 
-准备 Python 3.9+，在独立虚拟环境中从仓库根运行以下命令。测试会在临时目录生成并重读真实 XLSX，无需 Excel 客户端。
+准备包含 sqlite3 的 Python 3.9+，在独立虚拟环境中从仓库根运行以下命令。测试会在临时目录生成并重读真实 XLSX，无需 Excel 客户端。
 
 ```sh
 python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements.txt
@@ -20,7 +20,7 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 
 1. 在文件接收后、业务写入前调用 [`read_shipments(path)`](import_shipments.py)。只读打开工作簿，保留公式类型。先用 `reset_dimensions()` 清除内存中的行列上限，再用 `iter_rows(min_row=1, min_col=1, max_col=2)` 从表头读到最后一条实际记录。即使声明是看似合理的 `A1:B2` 也重扫，原文件不变。A、B 均空的行跳过，其他行遇错按物理坐标抛出 `ValueError`，不返回前面已读的记录。
 2. 要验收整批时，直接调用同文件的 `read_verified_shipments(path, manifest)`。它先检查外部清单，再复用上述读取逻辑。清单由独立的出库记录提供，例如 `[("000123", 2), ("2127309374354919425-1", 5)]`。用 [Counter](https://docs.python.org/3/library/collections.html#collections.Counter) 比较每个「原文编号、件数」组合出现的次数，允许换序，返回顺序仍跟工作表一致。不要用待验文件自己生成清单。空清单只与零条有效数据行匹配。
-3. 不符时暂停该批，向源端核对并重新导出。文件中真正没有的行无法重扫恢复。重复上传的幂等、并发写入和冲突回滚由下游负责，参见[发货导入方案](../../docs/scenarios/shipment-file-import.md)。这里没有写库，重复行也不会自动合并。
+3. 不符时暂停该批，向源端核对并重新导出。文件中真正没有的行无法重扫恢复。重复上传的幂等、并发写入和冲突回滚由下游负责，参见[发货导入方案](../../docs/scenarios/shipment-file-import.md)。单表读取函数不写库，重复行也不会自动合并。
 
 **2026-12-14 实测**　macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5、et-xmlfile 2.0.0。运行上方命令，核对 [10 项测试](test_import_shipments.py) 的 `Ran 10 tests` 和 `OK`。夹具只修改生成副本的 XML 范围声明，保留原行。
 
@@ -31,7 +31,7 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 | 源表确实只有第一条，清单有两条 | 只读返回 1 行，清单验收报 `missing=1, unexpected=0` |
 | 总数都是 3 行 6 件 | `000123` 和 `123` 仍区分。替换一条或改变一次重复归属时报 `missing=1, unexpected=1`。两条分配件数不符时报 `missing=2, unexpected=2`。这两项统计的是记录条数 |
 
-另见 [A1:A1 范围和真缺行对照](../openpyxl-shipment-dimension/README.md) 与 [3.1.5 只读迭代实现](https://foss.heptapod.net/openpyxl/openpyxl/-/raw/3.1.5/openpyxl/worksheet/_read_only.py)。本例只查指定页的前两列，完整结果和清单驻留内存。大文件需另设体积、行数和处理时间上限并隔离暂存。未验证真实供应商模板、清单可信来源、网络上传或数据库联调。
+另见 [A1:A1 范围和真缺行对照](../openpyxl-shipment-dimension/README.md) 与 [3.1.5 只读迭代实现](https://foss.heptapod.net/openpyxl/openpyxl/-/raw/3.1.5/openpyxl/worksheet/_read_only.py)。本例只查指定页的前两列，完整结果和清单驻留内存。大文件需另设体积、行数和处理时间上限并隔离暂存。原单表实验未验证真实供应商模板、清单可信来源、网络上传或数据库联调。
 
 ## 怎么核对结果
 
@@ -46,3 +46,65 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 若源文件已经丢失精度，需回原始系统重新导出，不能从显示格式还原。本实验不验证所有电子表格程序的显示行为。
 
 - [openpyxl 官方教程](https://openpyxl.readthedocs.io/en/3.1/tutorial.html#loading-from-a-file) · [只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [官方字符串转写源码](https://openpyxl.readthedocs.io/en/3.1/_modules/openpyxl/compat/strings.html)
+
+<a id="multi-file-batch"></a>
+## 同一批发货分成两份同名 Excel，怎样一起验收和登记？
+
+**解决什么业务问题？** 东仓和西仓各交一份 `dispatch.xlsx`。两份各有两行四件。把东仓和西仓的表互换后，全批的运单明细和重复次数都没变，但分仓已经错了。重传一份也不能算收齐两份。
+
+**建议怎么使用？** 上游能提供稳定的分片号和每片独立的出库清单，且整批小到能一次读完时，用分片号匹配文件，全部核对后再开一次 SQLite 写事务。适合单机登记。只有单文件约定的 Java 接口应继续拒绝多传，见[发货导入方案](../../docs/scenarios/shipment-file-import.md)。没有独立清单时不能从文件名或文件数推断是否齐全。
+
+### 接入与恢复
+
+1. 由认证上下文确定供应商，并从出库系统取已冻结的批次和清单。向 [register_batch.py](register_batch.py) 传入两组有序对列表。收件端先为同名文件分配独立暂存路径，保留每次出现的分片号，避免先按文件名或分片号建字典覆盖重复项。
+2. 检查文件和清单的分片号集合完全一致且各自不重复。每片必须非空，调用 [read_verified_shipments](import_shipments.py) 验证可见的 `shipments` 页和每个「运单原文、件数」的出现次数。整批校验失败时，修正后重新提供全套文件，不能只传错误的一片。
+3. [batch.sql](batch.sql) 用「供应商、批次号」唯一定位回执。先按分片号排序，再在片内按运单和件数排序，保留重复项，带版本标记计算 SHA-256。相同业务内容即使文件顺序、行序或样式不同也算重放。首次写入时用分片号和片内有效行序号保存明细，重复行不会被合并。摘要不证明文件字节相同或文件来源可信。
+4. `BEGIN IMMEDIATE` 取得写权限后查询回执。首次在一个事务里写回执和所有明细，失败整批回滚。已有相同内容就返回原回执，若新的有效清单及文件与已登记内容不同则抛出 `BatchConflict`，保留原账并转人工。不要自动换批次号。不同批次之间没有运单去重。
+5. 遇到写锁忙时退出当前尝试，按任务预算退避后用原批次重试。结果未知时用 `lookup` 按供应商和批次号只读查已提交回执。查无记录时可能有写入尚未提交。库文件缺失或查询失败应暂停并核实库路径，正常读写不会创建空库。
+
+### 最小调用
+
+上面的测试命令会自动生成并清理真实 XLSX 和文件数据库。下面的接入示例在独立临时目录用两份合成文件验证过。复用时将本例的 Python 模块和建表脚本放在导入程序目录，提供两个独立的暂存路径，首次运行使用全新测试库。
+
+```python
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+from register_batch import lookup, register
+
+# 首次为全新测试库建表。正常重试与查回执时不执行这一步。
+db = Path("warehouse.db")
+with closing(sqlite3.connect(db)) as conn:
+    conn.executescript(Path("batch.sql").read_text(encoding="utf-8"))
+
+# 两个路径是本次已暂存的文件。供应商与出库清单应来自独立、已授权的来源。
+uploads = [("west", Path("right/dispatch.xlsx")), ("east", Path("left/dispatch.xlsx"))]
+plan = [("east", [("000123", 2), ("000123", 2)]),
+        ("west", [("123", 1), ("2127309374354919425-2", 3)])]
+receipt, replayed = register(db, "S1", "B1", uploads, plan)
+assert lookup(db, "S1", "B1") == receipt
+assert (receipt.part_count, receipt.row_count, receipt.pieces) == (2, 4, 8)
+assert register(db, "S1", "B1", uploads[::-1], plan) == (receipt, True)
+```
+
+### 实测与判定
+
+2026-12-15，macOS 26.5 arm64，CPython 3.13.7、openpyxl 3.1.5、et-xmlfile 2.0.0、SQLite 3.50.4。从仓库根在上述虚拟环境运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。原 10 项与新增 [8 项批次测试](test_register_batch.py) 连续三次均为 `Ran 18 tests` 和 `OK`。关键输出如下。
+
+```text
+PASS conflict: same batch and totals but changed allocation, original receipt preserved
+PASS replay: two same-name files, 4 rows/8 pieces, 1 receipt, second supplier independent
+PASS competing plans: inserted=1 conflict=1, receipt and rows agree with winner
+PASS rollback: receipt and 3 earlier rows rolled back, retry=1 receipt/4 rows/8 pieces
+PASS correction: west numeric A3 or hidden target rejected, same batch corrected=4/8
+PASS parts: missing/extra/duplicate/empty/swapped rejected, receipts=0 rows=0
+PASS writers: pending receipt invisible, busy left 0/0, concurrent retry inserted=1 replayed=1, final=4/8
+```
+
+- 旧入口会读入名称正确但已隐藏的目标页。对同一合成文件，当前入口在写库前拒绝。西仓 A3 数字长号也拒绝，更正后同批可提交。
+- 测试触发器只在一条回执和三条明细已写入时拒绝第四行。新连接查到两表都是空的，移除触发器后原批次登记一次。第二个供应商使用相同批次号独立登记。
+- 独立连接持写锁并插入未提交回执时，查询不可见，另一个写入在 50 毫秒等待预算后报锁忙。另两组测试用线程屏障并发调用，核对相同或不同清单下的实际提交结果，未统计锁等待分布。
+
+只覆盖可信来源的有界小表和单机 SQLite，每次只能有一个写事务。未联调供应商身份、清单冻结、网络上传、对象存储、跨批次业务冲突或承运商。相同业务行分布不能证明两份物理文件各自的出处。大表分段提交另需定义检查点与可见性。
+
+[SQLite 事务与写锁](https://www.sqlite.org/lang_transaction.html) · [只读与禁止自动建库](https://sqlite.org/uri.html) · [Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html) · [返回多文件场景](../../docs/scenarios/shipment-file-import.md#multi-file-batch)

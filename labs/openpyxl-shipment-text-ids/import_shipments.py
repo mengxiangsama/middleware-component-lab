@@ -10,6 +10,8 @@ def read_shipments(path: Path) -> list[tuple[str, int]]:
     workbook = load_workbook(path, read_only=True, data_only=False, keep_links=False)
     with closing(workbook):
         sheet = workbook["shipments"]
+        if sheet.sheet_state != "visible":
+            raise ValueError("shipments: expected a visible worksheet")
         # Even a plausible range such as A1:B2 can hide real rows in the sheet XML.
         sheet.reset_dimensions()
         with closing(sheet.iter_rows(min_row=1, min_col=1, max_col=2)) as rows:

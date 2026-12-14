@@ -2,13 +2,14 @@
 
 **解决什么业务问题？** 供应商发来一张 XLSX；同订单内有两条发货行，行号末尾是 `-1`、`-2`，运单号可能有前导零。Excel 把号码存成数值时可能已改掉长号，把 `000123` 和 `123` 当一个号码也会串单。重复上传时只接受相同内容，不能把已登记的运单静默盖掉。
 
-**建议怎么使用？** 模板的订单号、发货行号、运单号都存**原始文本**。Java 用 POI 按表头校验单元格原始类型，拒绝数字、公式和缺格，明确报告坐标；校验完整小表后，MySQL 用「供应商＋订单号＋发货行号」唯一定位，写字符串。原运单一致是重放，不再插入；不一致则整批回滚并核查，改运单另走授权流程。
+**建议怎么使用？** 模板的订单号、发货行号、运单号都存**原始文本**。Java 用 POI 按表头校验单元格原始类型，拒绝数字、公式和缺格，明确报告坐标；校验完整小表后，MySQL 用「供应商＋订单号＋发货行号」唯一定位，写字符串。原运单一致是重放，不再插入；不一致则整批回滚并核查，改运单另走授权流程。若一批本就需要多份文件，先确定每份应包含哪些记录，另见[按分片验单与整批提交](#multi-file-batch)。
 
 | 方案 | 适用条件与取舍 | 本库证据 |
 | --- | --- | --- |
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
-| Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放，多文件批处理未测。 |
+| Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
+| openpyxl ＋ SQLite 多文件整批登记 | 已暂存多份两列运单表，有独立分片清单，需要同批一次提交或全部撤销 | [本机真实文件与事务](#multi-file-batch)。未联调 HTTP 或 MySQL 多文件导入。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
 | CSV 与分批任务 | 来源支持约定的 CSV，或文件大到不能用一个事务；要定义进度、部分失败及重复上传的行为 | [Commons CSV 导入字段校验](../../labs/commons-csv-shipment-import/README.md)与 [Spring Batch＋H2 恢复检查点](../../labs/spring-batch-chunk-restart/README.md)为独立例程，不等同于 XLSX＋MySQL 已验大文件 |
 
@@ -22,14 +23,23 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 2026-12-10 追加[重复表头实测](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)：A2、B2 同名时报两个坐标，数字行号报 B4，拒绝均无写入；更正后两条带后缀的长号和前导零运单保持独立，重传仅回放。[导入器源码](../../labs/poi-shipment-literal-id/ImportMysql.java)只使用合成中文模板和 POI，不代表已验证聚米或 EasyPOI 的注解。
 
+<a id="multi-file-batch"></a>
+## 同批两份发货表都叫 dispatch.xlsx，怎样防止漏收或只导入一半？
+
+**先看这一批约定收几份。** 若接口只接收一份工作簿，沿用上表的 Spring multipart 校验，多传就拒绝。若东仓、西仓各交一份，且出库系统已有每仓的独立清单，按分片号逐份验收。文件名相同不能覆盖，整批总件数相同也不能证明两仓没有互换。
+
+小表已暂存到本机时，可用 [openpyxl 逐片校验](../../labs/openpyxl-shipment-text-ids/import_shipments.py) 和 [SQLite 批次登记](../../labs/openpyxl-shipment-text-ids/register_batch.py)。两列模板为文本运单号和正整数件数，与 Java 的订单行模板不同。先核对分片集合和每片明细，再用[同库事务](../../labs/openpyxl-shipment-text-ids/batch.sql)一次写全部明细和回执。失败后按原批次重交全套。按供应商和批次号查回执，同内容重放不再插入，更换有效分仓方案会报冲突。写入会串行，适合能一次验完的小批次。
+
+按[依赖、示例和结果](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)安装 openpyxl 3.1.5，在仓库根执行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。2026-12-15 在 CPython 3.13.7、SQLite 3.50.4 上[实测](../../labs/openpyxl-shipment-text-ids/test_register_batch.py)两份同名表合计四行八件，缺片、重复片、等量错仓均拒绝。最后一行写入失败后回执和明细均为零。同批并发重传只登记一次。仅验证本机已收齐文件后的处理，未实现多文件 HTTP 上传或真实交运。
+
 <a id="short-sheet-range"></a>
 ## 发货 Excel 首行正常，为什么末行运单没读到？
 
-先区分少传了一份文件、少读工作表尾行、源文件本身缺单。单个 XLSX 已收齐、模板是 `shipments` 页的文本运单号和正整数件数两列时，在写入前用 [openpyxl 检查实际行](../../labs/openpyxl-shipment-text-ids/import_shipments.py)。只读模式下，声明范围即使是 `A1:B2` 也可能挡住第 3 行。`read_shipments` 重置读取范围，固定检查 A、B 列，保留前导零，遇到错误整批拒绝。
+先区分少传了一份文件、少读工作表尾行、源文件本身缺单。如果单个 XLSX 已收齐，且模板约定在可见的 `shipments` 页填写文本运单号和正整数件数，在写入前用 [openpyxl 检查实际行](../../labs/openpyxl-shipment-text-ids/import_shipments.py)。只读模式下，声明范围即使是 `A1:B2` 也可能挡住第 3 行。`read_shipments` 重置读取范围，固定检查 A、B 列，保留前导零，遇到错误整批拒绝。
 
-有独立出库清单时用 `read_verified_shipments`，按「运单号原文、件数」及出现次数核对，不要求顺序一致。缺单或等量换单时先暂停写入并核对源端。只有文件时无法证明整批齐全。需要登记、重传幂等和并发控制的 Java 项目另看上面的 POI ＋ MySQL 方案，两种模板和验证范围不同。
+有独立出库清单时用 `read_verified_shipments`，按「运单号原文、件数」及出现次数核对，不要求顺序一致。缺单或等量换单时先暂停写入并核对源端。只有文件时无法证明整批齐全。单机登记见[openpyxl ＋ SQLite](#multi-file-batch)。Java 项目另看上面的 POI ＋ MySQL，两种模板和验证范围不同。
 
-按[运行步骤与对照证据](../../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)在虚拟环境安装 openpyxl 3.1.5，运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。2026-12-14 在 macOS arm64、CPython 3.13.7 上[实测](../../labs/openpyxl-shipment-text-ids/test_import_shipments.py)，同一文件从只读到 1 行 2 件恢复为 2 行 7 件，错误尾行定位到 A3 或 B3，真缺行和同总数换单均被清单校验拦下。仅验证本地合成 XLSX，未联调供应商或数据库。
+按[运行步骤与对照证据](../../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)在虚拟环境安装 openpyxl 3.1.5，运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。2026-12-14 在 macOS arm64、CPython 3.13.7 上[实测](../../labs/openpyxl-shipment-text-ids/test_import_shipments.py)，同一文件从只读到 1 行 2 件恢复为 2 行 7 件，错误尾行定位到 A3 或 B3，真缺行和同总数换单均被清单校验拦下。这一组只验证本地合成 XLSX，未联调供应商或数据库。
 
 ## 只传了一份 XLSX，为什么还读到隐藏页，或者回滚后仍有归档？
 

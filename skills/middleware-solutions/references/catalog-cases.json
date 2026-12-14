@@ -503,6 +503,37 @@
     "nearby": {"index_cues": ["H2退款WRITE_DELAY"], "scenarios": ["partial-refund-budget"]}
   },
   {
+    "question": "仓库分两份发货 Excel，文件名都叫 dispatch.xlsx，怎么收齐后一次入库并查同批回执？",
+    "index_cues": ["发货多文件整批登记", "同批两份同名发货表"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/batch.sql", "labs/openpyxl-shipment-text-ids/README.md"]
+  },
+  {
+    "question": "东仓和西仓的表发反了，全批数量、运单和件数都对，怎么在写库前发现错仓和重复分片？",
+    "index_cues": ["等量发货表错仓", "发货分片缺失或重复"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_register_batch.py", "labs/openpyxl-shipment-text-ids/README.md"]
+  },
+  {
+    "question": "第二份 XLSX 最后一行写入失败，前一份和批次回执会不会留下来？更正后还能用原批次号吗？",
+    "index_cues": ["末份发货表失败整批回滚"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/test_register_batch.py"]
+  },
+  {
+    "question": "两人同时登记同一批分仓发货表，调换行序和改变分仓方案应当怎样区分？",
+    "index_cues": ["分仓发货同批并发重传", "发货批次同号换分仓"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/README.md"]
+  },
+  {
+    "question": "现有 Spring multipart 接口已实测接收多份工作簿并写到同一 MySQL 事务吗？",
+    "index_cues": ["Spring多文件上传与MySQL整批提交已联调"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["上传两份只导第一份", "发货多文件整批登记"], "scenarios": ["shipment-file-import"]}
+  },
+  {
     "question": "供应商只给了一份发货 Excel，首条正确却漏了最后一行运单，openpyxl 只读到 A1:B2 怎么排查？",
     "index_cues": ["发货表漏掉末行", "openpyxl只读范围过小"],
     "scenarios": ["shipment-file-import"],

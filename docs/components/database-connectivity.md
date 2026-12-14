@@ -114,6 +114,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[同批多份发货表](../scenarios/shipment-file-import.md#multi-file-batch)先用 openpyxl 核对每片清单，再用 `BEGIN IMMEDIATE` 串行检查供应商批次回执。见[本地事务登记与冲突验证](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)。
+
 [Redis 从旧快照恢复后的登录撤销](../scenarios/login-session-availability.md#stale-rdb)用同机 SQLite 逐会话核对。[组合实测](../../labs/redis-session-outage/README.md#stale-rdb)包含锁超时、缺文件，以及两份旧备份一起恢复的反例。
 
 [承运商下单结果未知](../scenarios/carrier-create-unknown.md)时先保存稳定意图，再按原引用查单。SQLite 例程分别验证[强停后查原单](../../labs/python-carrier-create-unknown/README.md#worker-killed)、[冲突提交前从收件箱恢复](../scenarios/carrier-create-unknown.md#receipt-inbox)和[冲突落库后重启仍待核查](../scenarios/carrier-create-unknown.md#conflict-review)。承运端使用本机 HTTP 夹具。

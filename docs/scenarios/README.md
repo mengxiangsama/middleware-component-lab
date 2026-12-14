@@ -45,7 +45,7 @@
 | shipment-order-line-allocation | [商城拆包与原订单行分配](shipment-order-line-allocation.md) | 订单表能否用发货表；商城拆包；同 SKU 不同价格；原订单行；分批发货余量；取消包裹释放原行；交运未知不要释放；商城拆包断线按原交运号查询 |
 | shipment-header-pagination | [发货单分页与运单明细](shipment-header-pagination.md) | 发货单分页；一单多运单；连表翻页少单；发货单运费重复；按运单筛单保留明细；奖品价值范围；发货历史单价；缺价不是零；总数和列表不一致；发货批查快照；READ COMMITTED 拆查 |
 | shipment-export-filter | [发货导出筛选](shipment-export-filter.md) | 发货导出为空；非主播筛选；排除名单NULL；未知渠道；绑定异常与零行区分；MyBatis 注释占位符；空授权列表不放开；异步导出撤权；旧下载链接；重新授权不复活 |
-| shipment-file-import | [发货 Excel 保留文本编号并导入](shipment-file-import.md) | 批量发货Excel；发货表漏掉末行；openpyxl只读范围过小；发货清单等量换单；核对运单重复次数；19位订单号带后缀；运单前导零；导入误把行号转Long；重复订单编号表头；同单两条发货行；发货导入冲突回滚；上传两份只导第一份；同名 multipart 文件；隐藏页误导入；AutoPOI 指定页签；回滚后文件仍保存；上传断线原回执；同一请求号换表；导入成功没回包；重新打开页面查导入结果；不重传 Excel 查回执；同号并发上传；重复点击导入同时到达 |
+| shipment-file-import | [发货 Excel 保留文本编号并导入](shipment-file-import.md) | 批量发货Excel；发货表漏掉末行；发货多文件整批登记；同批两份同名发货表；等量发货表错仓；发货分片缺失或重复；末份发货表失败整批回滚；分仓发货同批并发重传；发货批次同号换分仓；openpyxl只读范围过小；发货清单等量换单；核对运单重复次数；19位订单号带后缀；运单前导零；导入误把行号转Long；重复订单编号表头；同单两条发货行；发货导入冲突回滚；上传两份只导第一份；同名 multipart 文件；隐藏页误导入；AutoPOI 指定页签；回滚后文件仍保存；上传断线原回执；同一请求号换表；导入成功没回包；重新打开页面查导入结果；不重传 Excel 查回执；同号并发上传；重复点击导入同时到达 |
 
 [组件目录](../components/README.md) · [仓库 Skill](../../skills/middleware-solutions/SKILL.md) · [维护记录](../maintenance-log.md)
 
