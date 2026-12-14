@@ -29,7 +29,7 @@
 | payment-notify-idempotency | [支付回调重复与冲突](payment-notify-idempotency.md) | 支付回调重复；支付重复通知；重复通知但改了金额；同一事件异额；重复履约；回调幂等；TRADE_CLOSED；已付后全退；退款对账；支付宝App支付串；查单交易不存在；释库后迟到付款；同笔支付换通知 ID；同单第二笔收款；按渠道交易号去重；支付宝回调签名有效但商户不符；验签通过仍要核对订单金额；交易号大小写；MySQL 排序规则误判重投 |
 | partial-refund-budget | [一笔付款多次部分退款](partial-refund-budget.md) | 部分退款并发；退款总额超实付；退款额度预占；退款结果未知不释放；换退款号重试；商品行分次退；优惠分摊后部分退款；退款一分钱尾差；退款未决重启恢复；H2文件库退款；重启不重算退款；退款任务中断；过期接管查原号；旧退款回执拒写；退款HTTP回包丢失；查单404不释放；支付宝累计退款金额；EasySDK按原退款号查单；退款查单差一分；退款查单退避；查满三次转人工；转人工仍占退款额度；支付宝验签接 MySQL 退款台账；退款进程强停查原号；首发前强停不释放额度 |
 | signup-coupon-cdc | [注册发券 CDC](signup-coupon-cdc.md) | 注册发券 CDC；Canal data[0] 漏券；一条 INSERT 多会员；字符串会员 ID；第一张已发重投补第二张；注册坏 ID 半批发券；发券坏消息死信 |
-| wallet-redemption-reversal | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 积分兑换取消；按原扣账对账；魔鱼石撤销；按现价多返；积分返了两次；扣账流水缺失；积分撤销只返一次；积分返还与余额回滚 |
+| wallet-redemption-reversal | [积分兑换撤销返还对账](wallet-redemption-reversal.md) | 积分兑换取消；按原扣账对账；魔鱼石撤销；按现价多返；积分返了两次；扣账流水缺失；积分撤销只返一次；积分返还与余额回滚；两笔不同兑换同钱包返还；两条返还流水余额少了 |
 | wallet-bag-segment | [钱包余额和背包可兑换价值筛选](wallet-bag-segment.md) | 魔鱼石余额加背包；总值严格大于5000；兑换中人群误判；余额与背包快照；兑换分开提交；同笔两边齐才发布；后来的兑换先到齐 |
 | order-unpaid-timeout | [未付款订单到期关单](order-unpaid-timeout.md) | 未付款；未支付；订单超时；超时关单；自动关闭订单；付款和关单；释放预留库存；MySQL订单关单；多个SKU归还；JetStream到期唤醒；RocketMQ延时关单；漏发补扫；坏订单卡队列；固定截止时间分页；按实际预留归还；共享SKU不误还；坏单退避；关单待人工；修复后重入；未付款关单退券；旧关单误退新单券；退券不续期；JetStream 重投耗尽；最大投递次数后补扫 |
 | registry-image-platform | [目标仓库镜像架构](registry-image-platform.md) | 目标仓库架构；amd64 与 arm64；镜像索引；单 manifest；tag 覆盖；OSS 镜像归档 |

@@ -1605,5 +1605,19 @@
       "labs/mysql-partial-refund-budget/README.md",
       "labs/mysql-partial-refund-budget/dispatch_crash.py"
     ]
+  },
+  {
+    "question": "两笔不同兑换同钱包返还，两条返还流水余额少了，为什么只按原单去重还不够？",
+    "index_cues": [
+      "两笔不同兑换同钱包返还",
+      "两条返还流水余额少了"
+    ],
+    "scenarios": [
+      "wallet-redemption-reversal"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-reversal-write/README.md",
+      "labs/mysql-wallet-reversal-write/verify_shared_balance.py"
+    ]
   }
 ]

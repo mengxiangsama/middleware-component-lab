@@ -17,3 +17,11 @@
 需要排查外部支付退款的请求超时或结果未知，请走[订单退款场景](partial-refund-budget.md)，不要把支付渠道流水和积分钱包合并判断。
 
 新流程的数据路径：取消已审批 → 用钱包 ID＋原已记账扣款 ID 锁住原流水 → 不存在返还时，以原金额落返还流水与余额 → 提交后应答。旧请求重来或另一个请求先提交，返回已入账那条。没有已入账的原扣账或金额冲突时不能猜；权限、部分撤销、分库和断线回放须另行验证。
+
+<a id="shared-balance"></a>
+
+## 两笔不同兑换同时撤销，为什么流水都在、余额却少了？
+
+**建议**：保留原扣账幂等；插入返还流水后，在同一事务用 `balance_units = balance_units + ?` 更新钱包，重试不再入账。不同扣账虽然能独立通过幂等检查，最终写的是同一个钱包；只等钱包锁再写应用预先算好的旧余额仍然会覆盖。
+
+[真实 MySQL 等锁对照](../../labs/mysql-wallet-reversal-write/README.md#shared-balance) · [代码](../../labs/mysql-wallet-reversal-write/verify_shared_balance.py)。运行 `sh labs/mysql-wallet-reversal-write/verify.sh --shared-balance`：初值 1000，两条流水 8000、6000；旧写法得 7000，行内累加得 15000，重试两笔仍 15000。依赖同库 InnoDB；对余额有条件的正反向写操作仍要单独设计和验证。
