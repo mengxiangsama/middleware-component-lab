@@ -4,7 +4,7 @@
 
 **解决什么业务问题？** 商品行 3 件、优惠后实付 10 元。A 先退 1 件，冻结 3.33 元，但结果不明。如果这时按 A 已成功算 B 的 2 件退款，B 是 6.67 元。若 A 后来失败，单独退两件应为 6.66 元。还要防止本地写入失败后只改了退款状态，订单行却仍卡在未决。
 
-**建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住下一笔。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。
+**建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住下一笔。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
 
 准备 JDK 21、curl 和 Maven Central 网络。从仓库根目录运行：
 
@@ -54,7 +54,7 @@ PASS settle rollback: A=333 PENDING blocked B, replay once, B=667, confirmed=3/1
 PASS caller transaction: both refused, private write preserved until caller rollback
 ```
 
-同日也回归了下方 `--restart` 正常关闭重开路径。异常注入仅覆盖内存库，未测框架托管事务、进程强杀或真实渠道。
+同日也回归了下方 `--restart` 正常关闭重开路径。这组异常注入仅覆盖内存库，未测框架托管事务或真实渠道。
 
 ## 进程正常退出后，怎样继续未决退款
 
@@ -93,6 +93,54 @@ restart PASS: four distinct child JVMs exited normally; final ledger=3 units/100
 ```
 
 这些是正常提交、关闭 JDBC、退出 JVM 后重开的证据，没有注入 SIGKILL、掉电、磁盘写入丢失或文件损坏。渠道终态是合成输入，没有真实退款 API、付款级多行预算、MySQL 迁移或集群验证；不能据此声称任意崩溃都能恢复或退款渠道已确认。原内存记录与本次文件重开证据分别成立。
+
+<a id="crash-recovery"></a>
+## 退款提交后进程被强停，怎样核对是否生效？
+
+**先查原号，不凭空槽补发。** 单机 H2 文件库即使返回了 `commit()`，默认延迟写入时仍可能丢失最后一次冻结或结算。若本地台账要承受写进程被杀，在独立测试库对比 `WRITE_DELAY=0`，上线前评估提交延迟。保留可从台账之外找回的原申请号、订单行、件数和渠道单号。遇到渠道结果不明时暂停该行后续退款，先核查原单。
+
+用带 `javac` 的 JDK 21、curl、可访问 Maven Central 的网络和支持 SIGKILL 的 Unix 环境，从仓库根运行以下命令。它只强停自己启动的测试子 JVM，无需另开终端。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --crash
+```
+
+[CrashRecovery.java](CrashRecovery.java) 复用 [Verify.java](Verify.java) 的 `reserve` 和 `settle`。父进程只为每个独立文件库初始化一次 [schema.sql](schema.sql)，随后关闭连接。写进程和恢复连接均以 `IFEXISTS=TRUE` 重开。测试代理在两条写入后用当前事务查验两表，分别停在调用真实 JDBC 提交前，或底层提交已返回、业务方法尚未返回时。父进程等到对应信号才调用 `destroyForcibly()`，检查退出码 137 后再开库。不会在两个进程间并发共享文件。
+
+### 默认延迟的两个反例
+
+2026-12-14 在 macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 上，最终版连续四次运行得到相同观察。每次有两个默认文件库，均从 `INFORMATION_SCHEMA.SETTINGS` 核对 `WRITE_DELAY=500`。
+
+- A 冻结 1 件 333 分并提交，立即强停。重开时申请和未决标识同时消失。本地查不到 A 无法证明未发送。此例没有调用渠道，故意停在核对结果，不自动补发。
+- 另一个库先冻结 A 并正常关库。新进程将 A 结算成功，提交返回后强停。重开仍是 `PENDING`，累计 0 分。只重放已核实的合成成功结果两次，重开后共计 333 分。
+
+能否赶上写入取决于时序。复跑时 `OBSERVED` 也可能显示已保存的完整状态。程序接受完整的提交前或提交后状态，申请与订单行不一致则失败。
+
+### 关闭写入延迟后的四个中断点
+
+第三个库在 JDBC 文件 URL 追加 `WRITE_DELAY=0`，写进程再次核对配置。这个设置会持久化并影响全库，执行设置命令还会提交当前事务，应在业务事务外配置。见 [H2 命令文档](https://h2database.github.io/html/commands.html#set_write_delay)、[2.3.232 事务存储实现](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/mvstore/tx/TransactionStore.java)和 [H2 进程中断测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/poweroff/TestRecoverKillLoop.java)。
+
+| 强停点 | 重开时申请和订单行 | 恢复动作 |
+| --- | --- | --- |
+| 冻结提交前 | A 不存在，未决为空，已退 0 件 0 分 | 示例确认尚未发送，下一进程按原号、原件数再冻结 |
+| 冻结提交返回后 | A 未决 333 分，槽为 A，已退 0 件 0 分 | 同号返回原金额，改件数拒绝。结果未知仍挡住 B |
+| 成功结算提交前 | A 仍未决，已退 0 件 0 分 | 阻止 B。拿到同一笔已核实的成功凭证后，仅重试本地结算 |
+| 成功结算提交返回后 | A 成功 333 分，槽为空，已退 1 件 333 分 | 重复成功无变化，冲突终态拒绝。B 退剩余 2 件 667 分 |
+
+每次应看到六行 `KILLED`，每行包含子进程 PID 和 `exit=137`。关键输出如下。
+
+```text
+OBSERVED default after reserve commit: A absent, slot empty
+OBSERVED default after settle commit: A PENDING/333, confirmed=0/0
+PASS default settle recovery: replay verified outcome only, confirmed=1/333
+PASS before reserve commit: A absent, slot empty, confirmed=0/0
+PASS after reserve commit: A PENDING/333, changed units refused, UNKNOWN blocks B
+PASS before settle commit: A PENDING/333, confirmed=0/0, B absent
+PASS after settle commit: A SUCCESS/333, replay unchanged, conflict rejected
+PASS reopened audit: A=333, B=667, attempts=2, confirmed=3/1000, slot empty
+```
+
+最后一次关库再开，核对两笔明细之和、订单行累计和空槽。脚本退出时清理临时数据库、JAR 与编译目录。这里只验证了指定配置和提交前后两个边界，未在 JDBC 提交内部注入故障，未测掉电、存储故障、真实渠道或跨库总额控制。多商品行共用一笔付款时，见[付款级预算与发送进程恢复](../../docs/scenarios/partial-refund-budget.md#dispatch-crash)。
 
 [H2 锁与事务](https://h2database.github.io/html/features.html#locking) · [JDK 21 JDBC Connection](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html) · [累计金额实验](../jdk-biginteger-partial-refund/README.md)
 

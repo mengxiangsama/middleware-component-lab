@@ -434,20 +434,36 @@
     ]
   },
   {
-    "question": "库里有没有H2退款在SIGKILL或掉电后的恢复已实测方案？",
-    "index_cues": [
-      "H2强杀退款已实测"
-    ],
+    "question": "H2 文件库退款冻结已经 commit，JVM 被杀后却找不到申请，能重新发送吗？",
+    "index_cues": ["退款冻结提交后消失", "H2退款进程强停"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/verify.sh", "labs/h2-refund-pending-line/CrashRecovery.java", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "退款成功结算提交后被 SIGKILL，重开还显示未决，怎么只补本地账而不再退一遍？",
+    "index_cues": ["退款成功结算退回未决", "退款SIGKILL后核账"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/CrashRecovery.java", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "单机退款把 H2 的 WRITE_DELAY 设成 0，冻结和结算提交前后强杀分别能读到什么？",
+    "index_cues": ["H2退款WRITE_DELAY", "H2退款进程强停"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/CrashRecovery.java", "labs/h2-refund-pending-line/README.md"]
+  },
+  {
+    "question": "H2 的 JDBC commit 正执行到一半时中断，退款账本恢复有直接实测吗？",
+    "index_cues": ["H2退款提交调用内部故障已验证"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {
-      "index_cues": [
-        "H2文件库退款"
-      ],
-      "scenarios": [
-        "partial-refund-budget"
-      ]
-    }
+    "nearby": {"index_cues": ["退款SIGKILL后核账"], "scenarios": ["partial-refund-budget"]}
+  },
+  {
+    "question": "设置 WRITE_DELAY=0 后，H2 退款台账在整机掉电后也有恢复实测吗？",
+    "index_cues": ["H2退款掉电恢复已实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["H2退款WRITE_DELAY"], "scenarios": ["partial-refund-budget"]}
   },
   {
     "question": "供应商只给了一份发货 Excel，首条正确却漏了最后一行运单，openpyxl 只读到 A1:B2 怎么排查？",
