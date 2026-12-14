@@ -4964,3 +4964,13 @@ Skill 格式、链接和 42 场景/233 用例通过；临时项目发现开启/�
 OpenAI 托管云 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB/TLS。执行 `sh labs/mysql-order-timeout/verify.sh --parallel`：支付持有 1、2 时不同连接关闭 3、4；订单 6 的第二个 SKU 返回锁超时 1205，整笔回滚至待支付/7、11，解除后只还一次至 10、15。空结果之后再扫补关 1，已付 2 与未到期 5 不变。另跑原脚本默认、`--bounded-scan` 和 `--backoff`，均通过。未验真实支付、生产调度、热点负载或坏单退避联调。
 
 Skill 格式、链接及 42 场景/238 用例通过，问法能找到领取 SQL、事务和证据；本机临时发现开关均核对，未调用客户端模型。隔离 MySQL 和私有目录已退出删除，清理包、驱动和解包目录；JAR 基线无变化，云电脑无 Docker。远端核对及检出清理见 Activity。
+
+## 2026-12-15 04:00（北京时间，Mac）· 发货提醒从旧 RDB 恢复，已确认的重现、新投递的丢失
+
+**选题与入口**　从 `4f3ee47` 同步，快进至 `09a3cfe`，保留并行关单更新。已有裁剪、空库重建及接管游标实验，缺少恢复出旧消费组时的业务核对。新增[发货恢复选型](scenarios/shipment-task-lease-recovery.md#rdb-rollback)、[运行与证据](../labs/redis-mysql-shipment-trim-recovery/README.md#rdb-rollback)、[快照例程](../labs/redis-mysql-shipment-trim-recovery/verify_rdb.py)与[回执保护](../labs/redis-mysql-shipment-trim-recovery/verify_trim.py)。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c7614b9d3f21cd89f6f7929e28f6e2226fa7540a)。
+
+**联调**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、Redis 7.4.12、MySQL 8.0.46 InnoDB/TLS。运行 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh --rdb`，预取、直接下载与整合后复跑均通过。恢复旧 RDB 后，已确认的 101 重现，回执不符时保留待确认，修复后重放。待确认归零时 102 仍是 READY，补扫两次后只新增一件。再次恢复后独立连接确认两任务各一件。另用 `python3 -O` 对照，旧代码在结果缺失和件数不符时都返回 REPLAY，显式校验均拒绝。仅实测 Redis 单独回退和同库效果，未测 AOF、双库回退、故障转移或承运商。
+
+**回归与检索**　复跑裁剪、重建与游标。复用 Mac 临时 MySQL 启动逻辑，循环领奖、作废与外部积分例程均通过。JDK 21.0.5 与 Maven 3.9.11 通过 11 项，跳过 3 项 Broker 测试。Skill 文件头、1274 处本地引用、42 个场景及 242 条标注问法通过。演练旧提醒复现、新任务漏投和已完成回执不符，均找到示例与证据。双库回退后承运商恰好一次无证据。抽查并行关单、查单、登录及领奖。未安装或调用客户端 Skill。
+
+**清理**　临时实例和构建进程已退出，RDB、数据库、归档、解包目录、隔离 Maven 和 JAR 已移除，Docker 仅清点。远端核实后移除一次性检出和校验依赖。
