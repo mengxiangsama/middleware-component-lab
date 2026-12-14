@@ -5012,3 +5012,11 @@ Skill 格式、链接及 42 场景/247 用例通过，临时项目发现开关�
 **回归与检索**　最终版本四次通过，含独立安装和已有依赖两条运行路径。原回环 HTTP、SQLite 进程强停两例分别回归。根项目 Maven 3.9.11 通过 11 项，跳过 3 项 RocketMQ 主题用例。Skill 格式、1282 处本地引用、42 个场景和 254 条标注问法通过。首次收件前中断、绑定迟到和待确认归零均可检索，未发布且无副本的渠道回包保留缺口。另查发货 Outbox、首页补零和租约恢复。未安装或调用客户端 Skill。
 
 **清理**　本轮服务与测试进程已退出，临时 JetStream 存储、SQLite 文件、归档、独立安装目录、构建产物、隔离 Maven 和 JAR 已移除。Docker 仅清点。远端确认后移除临时检出和校验依赖。
+
+## 2026-12-15 06:00（北京时间）· 累计 LTV 曲线固定同一批注册用户
+
+[新客首日消费与累计 LTV](scenarios/signup-payment-ltv.md#same-cohort-curve)已有按列过滤未覆盖队列；各点人群不同会制造假下跌。本轮在同条 MySQL 查询按最远天数双源完成情况选共同队列，汇总同时限制分子和分母，保留逐列覆盖和队列明细。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/595a2899cdea97bd0f592b3f6f3ac4ebe5992290) · [运行与范围](../labs/mysql-cohort-payment-ltv/README.md#same-cohort-curve)
+
+OpenAI 托管云 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh`：按列 9 人 D0 114.33 → 8 人 D1 28.38；固定 8 人则 3.63 → 28.38 分/人。未成熟队列 D0 1000 仍有明细，D1 未知；无共同队列时汇总为空。旧 9 分首日合计、时点与双源标记不变。未接 Quick BI、退款、生产数据或规模压测。
+
+Skill 格式、链接、42 场景/255 案例通过，临时发现开关均核对，无模型调用。测试进程退出、隔离数据库、下载和依赖目录已清理；JAR 基线不变，云电脑无 Docker。远端核对及检出回收见 Activity。
