@@ -10,6 +10,7 @@
 | [ConfigParser 单独校验每个必填层](../../labs/configparser-picker-required-layer/README.md) | 已用 INI 区分全局基线和各仓必填覆盖 | 按路径打开默认层和本仓层；各自校验显式整数，无 `[DEFAULT]` 继承 |
 | [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。业务端仍需核对必填仓。 |
 | [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
+| [PyYAML ＋ etcd 拣货计划登记](#etcd-picking-admission) | 文件可能随备份回退，有独立的批准依据，能接受核查失败就暂停新增 | 核对版本和摘要，登记时再比较批准键修订及尝试号。同一 etcd 内有效。 |
 
 ## 在项目中接入
 
@@ -43,7 +44,17 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 
 若由一个可信发布者按序交付小文件，用[整版发布与读取](../../labs/pyyaml-warehouse-quota/release.py)。从同一批审批内容生成分仓摘要，最后替换清单。服务按独立必填仓列表验摘要和配额，通过后在锁内比较版本再切换。拣货入口只取一次只读快照。缺仓、同号改内容或旧线程晚到都不替换活动值，冷启动读不到完整配置就暂停。发布中断后重交整版，已提交版本要改回旧值时用新版本号。
 
-按[依赖、接入代码和核对方法](../../labs/pyyaml-warehouse-quota/README.md#yaml-file-release)运行 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v`。2026-12-15 用 macOS arm64、CPython 3.13.7、PyYAML 6.0.3 [实测](../../labs/pyyaml-warehouse-quota/test_release.py)文件替换失败、同号重放、并发重载和在途拣货。旧请求仍为 12/30，新请求为 18/24。绕过发布器整套恢复旧目录后，运行中的进程拒绝回退，新进程仍会接受旧版。未验证外部版本凭证、真实挂载或设备派单。
+按[依赖、接入代码和核对方法](../../labs/pyyaml-warehouse-quota/README.md#yaml-file-release)运行 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v`。2026-12-15 用 macOS arm64、CPython 3.13.7、PyYAML 6.0.3 [实测](../../labs/pyyaml-warehouse-quota/test_release.py)文件替换失败、同号重放、并发重载和在途拣货。旧请求仍为 12/30，新请求为 18/24。绕过发布器整套恢复旧目录后，运行中的进程拒绝回退，新进程仍会接受旧版。这组文件测试没有外部版本凭证，未验证真实挂载或设备派单。独立批准依据见下节。
+
+<a id="etcd-picking-admission"></a>
+
+## 恢复旧目录后配额又变大，怎样挡住错误的拣货计划？
+
+**先确认有无独立于配置备份的可信生效记录。** 仅凭整套恢复的 YAML 和摘要，无法识别有效旧版。若已有独立于文件备份的 etcd、允许失联时暂停新增、且可在其中登记少量计划，使用[批准记录与条件登记](../../labs/pyyaml-warehouse-quota/admission.py)。业务版本和两仓文件摘要须与批准记录一致。再用同一笔事务核对批准键的 `mod_revision` 未变、尝试号尚不存在，两个条件都成立才创建计划。这样能拦住校验后配额收紧时的迟到写入。
+
+只担心一次请求混读，可用[文件快照](#yaml-file-release)。若业务已由同一 MySQL 管理，优先考虑其事务方案。etcd 中登记的计划不能替代外部派单回执。未收到响应先查原号，已有记录只确认原计划，改量拒绝。未提交且审批发生变化时重新交付匹配文件，再用原尝试号重算。失联时不按旧配额继续登记。
+
+按[依赖、运行命令和证据](../../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)执行 [`python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py`](../../labs/pyyaml-warehouse-quota/verify_etcd.py)。2026-12-15 在 macOS arm64 上用 PyYAML 6.0.3 与 etcd 3.6.8 单节点实测。两仓各待拣 40 件，新进程读到旧目录的 12/30，但批准版已收紧到 9/21，旧计划未写入。两个 Worker 同号并发仅登记一次。未验 etcd 一并回退、集群切换或实际设备执行。
 
 <a id="retention"></a>
 

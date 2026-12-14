@@ -80,7 +80,7 @@ def run(endpoint, member):
         print("fresh revision accepted west:9; same-generation stale write rejected")
 
 
-def main():
+def main(exercise=run):
     prog = shutil.which(os.environ.get("ETCD_BIN", "etcd"))
     if not prog:
         raise SystemExit("Set ETCD_BIN to a local etcd executable.")
@@ -98,7 +98,7 @@ def main():
             env = {k: v for k, v in os.environ.items() if not k.startswith("ETCD_")}
             process = subprocess.Popen(args, stdout=log, stderr=log, env=env)
             try:
-                run(client, name)
+                exercise(client, name)
             except (AssertionError, OSError):
                 print(log_path.read_text()[-5000:])
                 raise

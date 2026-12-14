@@ -289,13 +289,70 @@
   {
     "question": "把全部仓区配置恢复成旧备份，新启动的拣货进程能保证检测到回退吗？",
     "index_cues": [
-      "仓区配额跨重启防整目录回退已联调"
+      "整套仓区配置恢复旧备份",
+      "拣货重启核对批准版"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/admission.py",
+      "labs/pyyaml-warehouse-quota/verify_etcd.py",
+      "labs/pyyaml-warehouse-quota/README.md"
+    ]
+  },
+  {
+    "question": "拣货额度已经校验过，登记前运营又调低上限，迟到的计划怎么拦住？",
+    "index_cues": [
+      "拣货登记前配额收紧",
+      "配额批准键重建"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/admission.py",
+      "labs/pyyaml-warehouse-quota/verify_etcd.py"
+    ]
+  },
+  {
+    "question": "两个拣货 Worker 用同一个尝试号，计划写入后没收到回复，切版后重试会不会再排一次？",
+    "index_cues": [
+      "拣货尝试号并发登记",
+      "拣货登记丢回复查原计划"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/admission.py",
+      "labs/pyyaml-warehouse-quota/verify_etcd.py",
+      "labs/pyyaml-warehouse-quota/README.md"
+    ]
+  },
+  {
+    "question": "审批存储连不上时，拣货任务能直接用本机保存的旧限额接单吗？",
+    "index_cues": [
+      "配额审批失联暂停新计划"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/admission.py",
+      "labs/pyyaml-warehouse-quota/README.md"
+    ]
+  },
+  {
+    "question": "etcd 和仓库文件一起回滚到同一份旧备份，已经证明仍能挡住旧拣货配额吗？",
+    "index_cues": [
+      "配额与etcd同步回退后已验证防倒退"
     ],
     "scenarios": [],
     "evidence": [],
     "nearby": {
       "index_cues": [
-        "旧配额线程晚到"
+        "整套仓区配置恢复旧备份"
       ],
       "scenarios": [
         "warehouse-quota-reload"

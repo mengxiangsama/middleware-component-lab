@@ -54,7 +54,7 @@ def _check_order(candidate, previous_revision, previous_digests):
         raise ValueError("conflicting release")
 
 
-def _validate(revision, files: Mapping[str, bytes]) -> Snapshot:
+def validate_bundle(revision, files: Mapping[str, bytes]) -> Snapshot:
     _check_revision(revision)
     if set(files) != set(REQUIRED):
         raise ValueError("expected exactly the required warehouses")
@@ -86,7 +86,7 @@ def _replace(path: Path, data: bytes) -> None:
 def publish(root: Path, revision: int, files: Mapping[str, bytes]) -> None:
     """One trusted, serialized publisher supplies the whole release, not a live directory."""
     frozen = dict(files)
-    plan = _validate(revision, frozen)
+    plan = validate_bundle(revision, frozen)
     try:
         previous = _header(root)
     except FileNotFoundError:
@@ -114,7 +114,7 @@ class Quotas:
             if sha256(data).hexdigest() != expected[name]:
                 raise ValueError(f"{name}: digest mismatch")
             files[name] = data  # Parse these exact bytes. Never reopen the path after checking.
-        return _validate(revision, files)
+        return validate_bundle(revision, files)
 
     def reload(self) -> Snapshot:
         candidate = self._read_candidate()

@@ -35,6 +35,8 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 ## etcd
 
+[拣货配置恢复旧备份或校验后配额收紧](../scenarios/warehouse-quota-reload.md#etcd-picking-admission)时，在同一事务中核对批准键的 `mod_revision` 和尝试号是否可用，再登记计划。见[PyYAML 与 etcd 重启、竞争和回执实测](../../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)。
+
 同一次路由切换的 Watch 事件需要与本地断点一起完整提交。[etcd Watch 完整修订](../../labs/etcd-route-watch-revision-group/README.md)实测提前推进会跳过同修订事件。
 
 - **常用功能**。etcd 是分布式键值存储。应用可用事务做条件更新、用 Watch 订阅变更，并用租约关联带有有效期的注册键。[etcd API](https://etcd.io/docs/v3.6/learning/api/)

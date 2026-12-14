@@ -96,8 +96,71 @@ PASS replay: identical snapshot reused, same-version change rejected, unknown wa
 
 - 旧读取函数实测把 `1:20`、`012`、`0x50` 分别读成 80、10、80。现有单文件入口与多文件入口都收紧为无前导零的正十进制整数，版本号同样校验。升级前需检查旧写法。PyYAML 默认加载器不受影响。
 - 用同名目录阻挡西仓文件替换，东仓已更新但清单未变，进程仍采用 12/30。移除测试障碍并重发原版后，新旧读取者都得到 12/30。
-- 在第 2 版读完、尚未切换时暂停该线程，让第 3 版先切换，恢复后仍是第 3 版。绕过发布器恢复完整第 1 版时，运行中的进程拒绝回退，**新进程接受了第 1 版**。若要求跨重启防回退，需要目录之外的可信发布记录。
+- 在第 2 版读完、尚未切换时暂停该线程，让第 3 版先切换，恢复后仍是第 3 版。绕过发布器恢复完整第 1 版时，运行中的进程拒绝回退，**新进程接受了第 1 版**。若要求跨重启防回退，见[独立 etcd 批准记录与条件登记](#etcd-picking-admission)。
 
 摘要只绑定文件内容，不能证明来源或新鲜度。假设文件大小受控、目录权限可信、发布者串行。未验证多个发布者、跨主机同步、文件监听、容器挂载、断电持久性或实际设备调度。
 
 [PyYAML 整数解析](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/constructor.py) · [文件替换](https://docs.python.org/3.13/library/os.html#os.replace) · [SHA-256](https://docs.python.org/3/library/hashlib.html) · [线程锁](https://docs.python.org/3.13/library/threading.html#lock-objects) · [只读映射](https://docs.python.org/3.13/library/types.html#types.MappingProxyType) · [返回仓区配额场景](../../docs/scenarios/warehouse-quota-reload.md#yaml-file-release)
+
+<a id="etcd-picking-admission"></a>
+
+## 旧备份恢复后，怎样阻止新进程按过大的配额登记拣货？
+
+**解决什么业务问题？** 东、西仓各待拣 40 件，配额已从 12/30 收紧到 9/21。旧目录连同清单一起恢复后，摘要仍自洽。仅检查本地文件会按 42 件做计划，比当前批准的 30 件多 12 件。即便启动时检查过版本，登记之前审批也可能发生变化。
+
+**建议怎么使用？** 已有独立于配置目录的 etcd，计划数量较小，且允许在无法核实授权时停止新增计划，可把生效依据和尝试回执放在同一集群。文件负责交付，etcd 决定是否允许创建计划。若只需进程内一致性，用[文件快照](#yaml-file-release)即可。若计划和配额原本都在一个 MySQL 中，优先在同库设计事务，参考[配额版本](../mysql-warehouse-quota-revision/README.md)。
+
+### 接入位置与顺序
+
+1. **发布端**从已批准的两份原始字节生成版本与摘要，用 [approve](admission.py) 写 `/lab/picking/line-a/approval`。首次登记显式传 `expected=0`，之后传编辑时看到的业务版本。禁止从恢复出来的目录自动重建批准记录。相同版本相同内容直接重放，改内容须升版。文件交付复用 [publish](release.py)，两个系统的切换不是一次提交，切换期间不匹配就暂停新增。
+2. **调度入口**从持久化任务取得稳定的尝试号和原始待拣量。调用 `register(db, root, "batch-17", {"east": 40, "west": 40})`。本例中 `db` 是连接临时节点的 `Gateway(port)`，`root` 是两仓 YAML 目录。先按尝试号查原计划。已提交时核对原始需求，返回原结果和 `replayed=True`，不再次派单。同号改量即使计算后的件数相同也报冲突。
+3. **新计划**从同一份完整快照计算两仓各自的 `min(待拣量, 上限)`。业务版本与两份摘要必须分别匹配独立批准记录。保存批准键的 `mod_revision`，不要用响应头的全局修订号。登记时通过一个 `/v3/kv/txn` 同时比较批准键的修改修订未变、`plans/<尝试号>` 的 `version=0`，都成立才写计划。这样即使批准键被删后以同样内容重建，旧写入也会失败。
+4. **恢复**时区分三种结果。事务比较失败先查同号计划，有记录就核对后重放。查不到则暂停，核实批准版并重新交付匹配文件后再用原号重算。超时或未收到响应时结果未知，恢复连接后先查原号。已有回执只证明当时登记过，审批收紧后若需取消已登记计划，应走独立业务流程。
+
+例程固定一个合成作业范围，`line-a` 下的计划键不加租约、不主动删除。接入时要隔离环境、租户、作业线及尝试号，并将原单身份与需求一起绑定。键的保留期须覆盖重试和对账期。只让可信发布者修改批准记录。演示节点仅限回环，无生产权限隔离。
+
+### 运行与核对
+
+在仓库根目录的独立 Python 环境运行。已安装 [etcd 3.6.8](https://github.com/etcd-io/etcd/releases/tag/v3.6.8) 时，将可执行文件放在 PATH 中或设置 `ETCD_BIN`，无需预先启动服务。
+
+```sh
+python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
+python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
+```
+
+macOS arm64 也可安装上述 Python 依赖后，用下面这段命令替代第二行。它只在临时目录下载和解包，退出时清理。
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d "${TMPDIR:-/tmp}/etcd-quota.XXXXXXXX")
+  trap 'rm -rf -- "$work"' EXIT
+  curl -q -fsSL --proto '=https' --max-time 90 \
+    https://github.com/etcd-io/etcd/releases/download/v3.6.8/etcd-v3.6.8-darwin-arm64.zip \
+    -o "$work/etcd.zip"
+  (cd "$work" && printf '%s  %s\n' \
+    fa4e24e95c813d63123b19e939fa007251d16a9147bb20dee7cfafe770fc04a8 etcd.zip | shasum -a 256 -c -)
+  unzip -p "$work/etcd.zip" etcd-v3.6.8-darwin-arm64/etcd > "$work/etcd"
+  chmod 700 "$work/etcd"
+  ETCD_BIN="$work/etcd" python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
+)
+```
+
+2026-12-15，macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8（`4e814e2`）。[验证脚本](verify_etcd.py)复用[隔离启动器](../etcd-packing-route-mod-revision/verify.py)，仅在随机回环端口启动独立单节点。通过真实 JSON 网关读取和写入，逐笔核对计划键、原始需求、配额版本、件数和重放标记。正常完成时应看到以下输出。
+
+```text
+PASS cutover: approved v2 between validation and write, delayed v1 plan absent
+PASS retry: uncommitted attempt recalculated under v2, registered=9/21
+PASS restart: files alone=12/30, approved=9/21, stale plan absent
+PASS unread reply: original v1 receipt unchanged after cutover, changed demand rejected
+PASS approval: missing, same revision different bytes, unapproved higher revision blocked
+PASS race: two workers, created=1 replayed=1, registered=9/21
+PASS recreate: same approved content, new mod_revision, old write rejected
+PASS recovery: unreachable endpoint stopped work, original attempt registered 9/21 after recovery
+```
+
+- 用线程事件在写事务前暂停，分别切换批准版和重建批准键。用屏障让两个 Worker 对同号同时提交。另起 Python 进程读取实际还原的旧文件。
+- 未读回复用例在旁路连接观察到提交后，发送方主动关闭连接。失联用例连接一个已绑定但不监听的回环端口，核对计划不存在，再换回真实节点用原号登记。未测试集群分区或选主。
+- 保障截至同一 etcd 中的计划登记。未执行真实拣货、扣库存或跨系统派单。若 etcd 与文件一起回退、批准来源不可信或计划键过早删除，不能沿用上述保证。大批量任务应另评估存储容量和回收策略。
+
+[etcd 事务与键修订](https://etcd.io/docs/v3.6/learning/api/) · [JSON 网关事务示例](https://etcd.io/docs/v3.6/dev-guide/api_grpc_gateway/) · [一致性保证](https://etcd.io/docs/v3.6/learning/api_guarantees/) · [事务定义](https://github.com/etcd-io/etcd/blob/v3.6.8/api/etcdserverpb/rpc.proto) · [返回仓区配额场景](../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission)
