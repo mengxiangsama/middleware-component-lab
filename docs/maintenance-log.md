@@ -4744,3 +4744,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　JDK 17.0.16 与 Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、41 个场景与 175 条标注问法通过。按 Skill 检索外层缺 amd64 和直接匹配旁仍有无标签分支，均找到例程和证据。ACK 实际启动仍缺证据。另查卡价、Maven 启动和快递下单。未安装或调用客户端 Skill。
 
 **清理**　核对运行进程已退出，已登记端口无监听。清理本轮临时仓库数据、源码归档、编译二进制、隔离 Go 缓存、独立 Maven 下载和构建产物。未创建 Docker 资源，未动共享缓存。一次性检出待远端确认后移除。
+
+## 2026-12-14 19:00（北京时间）· 商城扩列的占位零价不应参与最低价
+
+**选题与入口**　从当前 main 查看首页、Skill、组件和场景；访客报价和库存缓存并不解决历史 SKU 扩列默认值被当真价的问题。新增商城价格发布与回填场景。对照 [InnoDB 在线 DDL](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)、[MIN](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_min)、[8.0.46 上游即时 DDL 测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/instant_ddl.test)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1bb144fcdceb0625b5aa8979979aeb55f9fd796e)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。两次 `sh labs/mysql-sku-price-publication/verify.sh`：真实扩列后旧 MIN 是 0 / 0 / 0，过滤所有零会把明确发布零价变成 25.99；发布门禁读到 19.99 / 0 / NULL，并排除下架 3.50。旧回填真实等待，提交后更新 0 行，留新价 17.49；另一待定价填 29.90 一次，原礼品价 80 不动。无生产 DDL、真实缓存、Mapper、Java 或结算验证。
+
+**Skill 与清理**　42 场景、176 案例，新增问题可找到场景、可运行示例及证据；检查格式、原生发现开启前后，未发起模型调用。记录生成物基线，两个临时实例和下载、解包目录已清；没有 JAR 或镜像，不动共享缓存。非强推，核对远端后移除一次性检出。
