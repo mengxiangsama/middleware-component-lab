@@ -4706,3 +4706,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。整合远端 `005ff16` 的 Quartz 更新，保留双方索引、待办和问法，复跑 H2 两条命令及目录检查。Skill 文件头、链接、40 个场景和 165 条标注问法通过。按 Skill 检索冻结报错仍占额、H2 23513 和误提交调用方事务，均找到示例及证据。多行共用额度仍指向 MySQL 付款级方案，H2 掉电恢复无已验命中。另查登录会话和未付关单。未安装或调用客户端 Skill。
 
 **清理**　测试进程组已退出，临时 H2 文件库、JAR、编译产物、对照程序和独立 Maven 下载已清理。未创建 Docker 资源，未清理共享缓存。一次性检出待核实远端后移除。
+
+## 2026-12-14 17:30（北京时间，Mac）· 发货表首条正常，末行却没导入
+
+**选题与入口**　从 `59fdfe6` 同步。已有范围示例覆盖 `A1:A1`，但[文本运单导入](scenarios/shipment-file-import.md#short-sheet-range)仍会按看似正常的 `A1:B2` 截断。旧入口原有 4 项通过，增加末行对照后，1 条有效记录漏读，数字、公式编号和小数件数也漏检。按 [openpyxl 只读模式说明](https://openpyxl.readthedocs.io/en/3.1/optimized.html)重置读取范围并固定两列，再按独立清单核对每个编号、件数和出现次数。见[组件入口](components/data-pipelines.md#openpyxl)、[命令与证据](../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/942ba7148752fd1ebc2cbf2d30dbe1fc5cc951ae)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5、et-xmlfile 2.0.0。运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v` 和 `python3 -B labs/openpyxl-shipment-dimension/verify.py`，最终版各三次通过。10 项测试覆盖旧用例和真实 XLSX 尾行。重扫从 1 行 2 件恢复为 2 行 7 件，文件字节不变。错误尾行拒绝并定位 A3 或 B3。源表真缺单时缺 1 多 0，3 行 6 件等量换单时缺 1 多 1。独立范围对照仍恢复 3 行 8 件并拒绝真缺行。仅测合成小表和清单，未接真实供应商、上传服务或数据库。
+
+**回归与检索**　JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、40 个场景及 168 条标注问法通过。按 Skill 检索首行正常漏末行和总数相同换单，均找到代码、用例和证据。没有独立清单时无法证明源端齐全。另查整份文件漏传、关单和退款结算，未安装或调用客户端 Skill。
+
+**清理**　测试进程均已退出，已移除临时 XLSX、隔离 Python 环境、独立 Maven 下载、JAR 和构建目录。未创建 Docker 资源，未清理共享缓存。一次性检出待远端确认后移除。
