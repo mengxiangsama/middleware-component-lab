@@ -4780,3 +4780,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归和检索**　原 SHIP-42、`sh labs/postgres-shipment-lease-claim/verify.sh` 单库回归均通过。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 用例跳过。Skill 格式与链接、42 个场景及 182 条标注问法通过。按 Redis 接管后回写超时、插入失败能否 ACK 找到组合证据。双主从切换掉电仍缺，另查单库、快递下单及镜像入口。未安装或调用客户端 Skill。
 
 **清理**　6 个 Redis、7 个 PostgreSQL 隔离实例均已退出，登记端口无监听。已清理本轮源码、二进制、服务数据、驱动、隔离 Maven 和 JAR。未创建 Docker 资源，未动共享缓存。确认远端后清理一次性检出及本轮临时补丁。
+
+## 2026-12-14 20:30（北京时间，Mac）· 首页埋点同版本冲突时保留旧看板
+
+**选题与入口**　从 `905fb27` 同步。原有访问纠错要求同一事件同一版本内容一致。若先筛首页和时间再检查，页面或日期不同的记录会被漏掉。[访问看板](scenarios/visit-pv-uv.md#revision-conflict)现在先对封存的完整输入执行[冲突检查](../labs/clickhouse-visit-pv-uv/revision-conflicts.sql)，有冲突就保留旧表。见[发布例程](../labs/clickhouse-visit-pv-uv/verify_publication.py)、[运行命令与证据](../labs/clickhouse-visit-pv-uv/README.md#revision-conflict)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/26d75ce168111170d87bb575dc40dbcc67d8aae0)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、Docker Desktop 27.3.1、ClickHouse Server 22.8.21.38。两次运行 `python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --publication`。先过滤只发现 2 组，完整检查发现 5 组。重复拒发、追加新版、生成候选表后中断切换，区间仍为 3 次访问、1 名登录访客。用核实后的完整批次重试切换，更新到 4 次、2 人。同批重试和旧批重放均未回退。仅测单节点、单发布者、小表全量刷新，未测掉电、并发发布、跨分片和 Quick BI。
+
+**回归与检索**　原访问统计、功能口径和版本纠错均在同版服务端通过。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，跳过 3 项 Broker 用例。Skill 格式与链接、42 个场景和 185 条标注问法通过。按同版页面或身份冲突、拒发后重试找到对应命令和证据，并核对多发布者问题仍缺实测。另抽查 MySQL 重投、SKU 价格、Redis 回执和 OCI 镜像。未安装或调用客户端 Skill。
+
+**清理**　9 个隔离容器均已移除。未下载或删除镜像，未创建卷和网络。测试进程已退出，本轮独立 Maven、JAR 和临时构建目录已清理。确认远端后清理校验依赖和一次性检出。
