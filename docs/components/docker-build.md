@@ -1,6 +1,6 @@
 # Dockerfile 构建与本地验证
 
-[目标仓库架构核对](../scenarios/registry-image-platform.md)在部署前确认远端平台、子摘要与 config。遇到[嵌套索引或平台字段缺失](../scenarios/registry-image-platform.md#unresolved-platform)，先按摘要复核，再决定是否需要补推。[Distribution 回环实测](../../labs/oci-registry-platform-gate/README.md#unresolved-platform)支持在 Apple 芯片 Mac 上复现。
+[目标仓库架构核对](../scenarios/registry-image-platform.md)在部署前确认远端平台、子摘要与 config。遇到[嵌套索引或平台字段缺失](../scenarios/registry-image-platform.md#unresolved-platform)，用[逐层核对](../scenarios/registry-image-platform.md#tree-audit)区分重复路径、多份候选和已清理分支。[Distribution 回环实测](../../labs/oci-registry-platform-gate/README.md#tree-audit)可在 Apple 芯片 Mac 上复现。
 
 若元数据已匹配、但入口仍报启动错误，见 [Registry 通过后的脚本与 helper 核对](../scenarios/registry-image-platform.md#entrypoint-linux-exec)。Linux 主机的直接执行对照不能替代目标容器的冒烟测试。
 

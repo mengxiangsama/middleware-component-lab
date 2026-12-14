@@ -1790,6 +1790,31 @@
     ]
   },
   {
+    "question": "上线前怎样查完多层镜像索引，确认仓库实际只有一条 linux/amd64 路径？",
+    "index_cues": ["镜像逐层核对", "唯一amd64路径"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/README.md"]
+  },
+  {
+    "question": "两个索引都指向同一个镜像摘要，跟两个不同的 amd64 镜像怎么区分，能直接放行吗？",
+    "index_cues": ["同一镜像多条路径", "多个amd64候选"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/README.md"]
+  },
+  {
+    "question": "已有一个 amd64，另一个子索引被清理后 404，恢复原摘要能重试吗？",
+    "index_cues": ["子索引被清理", "镜像分支404恢复"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/README.md"]
+  },
+  {
+    "question": "检查完多层索引就能证明生产 containerd 在混合节点按预期选择并拉起了镜像吗？",
+    "index_cues": ["containerd混合节点选取启动实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["镜像逐层核对"], "scenarios": ["registry-image-platform"]}
+  },
+  {
     "question": "嵌套镜像索引外层没有 amd64，内层按摘要能读到，必须重建吗？",
     "index_cues": ["嵌套镜像索引", "外层没有amd64"],
     "scenarios": ["registry-image-platform"],

@@ -102,7 +102,72 @@ def select_direct(children, os_name, arch):
     return matches[0]
 
 
-def verify(base, repo, reference, os_name, arch):
+def inspect_tree(root, mime, obj, target, manifest, read_config):
+    """Audit every path. Repeated edges count, even when their digests are equal."""
+    nodes = leaves = 0
+    matches = []
+
+    def walk(kind, body, path, labels):
+        nonlocal nodes, leaves
+        nodes += 1
+        if "artifactType" in body or "subject" in body:
+            raise GateError("unclassified artifact or subject")
+        if kind in INDEXES:
+            entries = body.get("manifests")
+            if not isinstance(entries, list) or not entries:
+                raise GateError("empty or invalid index")
+            for entry in entries:
+                if len(path) > 8 or nodes >= 64:
+                    raise GateError("tree traversal limit exceeded")
+                ref, _ = descriptor(entry)
+                if entry.get("mediaType") not in INDEXES + MANIFESTS or "artifactType" in entry:
+                    raise GateError("unclassified child type")
+                child_labels = labels
+                if "platform" in entry:
+                    child_labels += (entry["platform"],)
+                try:
+                    child, media, data = manifest(ref, entry)
+                    walk(media, data, path + [child], child_labels)
+                except GateError as error:
+                    raise GateError(f"child {ref}: {error}") from error
+            return
+
+        config_digest, cfg = read_config(body)
+        leaves += 1
+        actual = cfg.get("os"), cfg.get("architecture")
+        variants = set()
+        for label in (*labels, cfg):
+            if not isinstance(label, dict) or not all(
+                    platform_token(label.get(key)) for key in ("os", "architecture")):
+                raise GateError("incomplete platform")
+            if (label["os"], label["architecture"]) != actual:
+                raise GateError("path conflicts with image config")
+            if "variant" in label:
+                if not platform_token(label["variant"]):
+                    raise GateError("incomplete variant")
+                variants.add(label["variant"])
+        if len(variants) > 1:
+            raise GateError("conflicting variants along path")
+        if actual == target:
+            matches.append((path, config_digest))
+
+    try:
+        walk(mime, obj, [root], ())
+    except GateError as error:
+        raise GateError(f"platform unresolved at {root}: {error}") from error
+
+    if not matches:
+        raise GateError(f"platform absent after tree audit at {root}: leaves={leaves}")
+    if len(matches) != 1:
+        distinct = len({path[-1] for path, _ in matches})
+        raise GateError(f"multiple matching paths at {root}: paths={len(matches)} manifests={distinct}")
+    path, config_digest = matches[0]
+    return {"audit": "metadata-only", "platform": "/".join(target), "root_digest": root,
+            "path": path, "nodes": nodes, "leaves": leaves,
+            "manifest_digest": path[-1], "config_digest": config_digest}
+
+
+def verify(base, repo, reference, os_name, arch, *, tree=False):
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", base):
         raise GateError("lab only supports a trusted isolated loopback registry")
     if not NAME.fullmatch(repo) or not (TAG.fullmatch(reference) or DIGEST.fullmatch(reference)):
@@ -125,20 +190,28 @@ def verify(base, repo, reference, os_name, arch):
             raise GateError("invalid manifest header/schema")
         return actual, mime, obj
 
+    def read_config(obj):
+        config = obj.get("config")
+        config_digest, config_size = descriptor(config)
+        if config.get("mediaType") not in CONFIGS:
+            raise GateError("not a supported image config")
+        data, _ = get(opener, base, prefix + "/blobs/" + config_digest)
+        if digest(data) != config_digest or len(data) != config_size:
+            raise GateError("config digest/length mismatch")
+        cfg = read_json(data)
+        return config_digest, cfg
+
+    if tree and not all(platform_token(token) for token in (os_name, arch)):
+        raise GateError("invalid target platform")
     root, mime, obj = manifest(reference)
+    if tree:
+        return inspect_tree(root, mime, obj, (os_name, arch), manifest, read_config)
     if mime in INDEXES:
         entry = select_direct(obj.get("manifests"), os_name, arch)
         child, _, obj = manifest(entry["digest"], entry)
     else:
         child = root
-    config = obj.get("config")
-    config_digest, config_size = descriptor(config)
-    if config.get("mediaType") not in CONFIGS:
-        raise GateError("not a supported image config")
-    data, _ = get(opener, base, prefix + "/blobs/" + config_digest)
-    if digest(data) != config_digest or len(data) != config_size:
-        raise GateError("config digest/length mismatch")
-    cfg = read_json(data)
+    config_digest, cfg = read_config(obj)
     if (cfg.get("os"), cfg.get("architecture")) != (os_name, arch):
         raise GateError("destination image config has different platform")
     if mime in INDEXES:
@@ -153,9 +226,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("url", "repo", "reference", "platform"):
         parser.add_argument(arg)
+    parser.add_argument("--tree", action="store_true", help="audit all metadata paths, not runtime selection")
     args = parser.parse_args()
     try:
         os_name, arch = args.platform.split("/")
-        print(json.dumps(verify(args.url, args.repo, args.reference, os_name, arch), sort_keys=True))
+        report = verify(args.url, args.repo, args.reference, os_name, arch, tree=args.tree)
+        print(json.dumps(report, sort_keys=True))
     except (GateError, ValueError) as error:
         parser.exit(1, str(error) + "\n")

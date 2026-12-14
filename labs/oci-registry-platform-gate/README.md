@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** ACK 节点需要 linux/amd64。目标仓库的同名 tag 可能只剩 arm64，也可能把 amd64 放在内层索引里。把后者误判为缺架构会导致无谓重建。另有一个直接匹配时，忽略未核实的分支还可能错误放行。
 
-**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 直接验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按摘要查证。另行确认节点所需 CPU 变体和运行能力。
+**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 直接验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。另行确认节点所需 CPU 变体和运行能力。
 
 1. 从已有授权的发布环境查节点标签，例如 `kubectl get nodes -L kubernetes.io/arch`，确认实际会调度到哪个架构。若节点混合，明确全架构需求，或相应约束调度。用 `docker buildx imagetools inspect TARGET/REPO:TAG` 查远端，不用本地 `docker image inspect` 代替；对单 manifest 还要使用当前 OCI 客户端读取该 digest 的 config。这样才能分开网络失败、找不到 tag、没有目标平台及 metadata 不一致。
 2. 通过后以受验证的索引摘要部署多架构，或在既定平台的调度约束下 pin 子 manifest 摘要。摘要必须来自 **目标** repo；只剩 tag 而发行仓库清理了旧摘要时仍不能拉取。真正发布前仍需签名、权限、层完整性以及实际拉取/启动验证。
@@ -33,7 +33,7 @@ sh labs/oci-registry-platform-gate/verify.sh
 | `platform unresolved` | 存在嵌套索引、无法归类的子类型或不完整的平台。即便有一个直接匹配，也不输出部署摘要。先检查未解析分支 |
 | `multiple matches`、config 冲突、HTTP 404 或传输失败 | 分别查 CPU 变体和选择策略、重核元数据、检查引用是否保留或恢复连接。网络失败不能用来推断镜像平台 |
 
-[OCI 索引规范](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)允许嵌套和省略 `platform`。这里的严格条件是实验的发布策略。直接子项要有明确的 `os` 和 `architecture`，按小写名称比较。带空格、`unknown` 或未识别的附加制品都需复核，不据此宣称索引损坏。检查器不递归选取叶子。
+[OCI 索引规范](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)允许嵌套和省略 `platform`。这里的严格条件是实验的发布策略。直接子项要有明确的 `os` 和 `architecture`，按小写名称比较。带空格、`unknown` 或未识别的附加制品都需复核，不据此宣称索引损坏。默认模式不递归选取叶子。
 
 看到未决时，在同一仓库从固定根摘要开始，用支持嵌套的客户端逐层核对描述符、摘要、大小和类型，核实叶子 config。若已核实单个叶子且节点限定平台，可固定该叶子。混合节点则应逐平台核验，或重新发布有明确平台声明的扁平索引。直接指定叶子可读并不证明运行时能从原 tag 选中它。
 
@@ -58,6 +58,46 @@ PASS pinned inner index and unlabelled leaf resolve to the same AMD64 manifest a
 | 两个候选、404 或已停止的 registry | 歧义、找不到和传输失败各自报告，不猜架构 |
 
 2026-12-12 在托管 Debian 13 x86_64、CPython 3.12.16、真实 Distribution 3.0.0 上只验证 OCI metadata/摘要和人工合成平台；没有执行镜像、验证 CPU variant 兼容性、嵌套索引、Docker mediaType 实例、签名、ACR/OSS 凭据或 ACK。官方：[OCI 索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[镜像配置](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)、[Distribution 发行](https://github.com/distribution/distribution/releases/tag/v3.0.0)、[imagetools inspect](https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/)、[节点标签](https://kubernetes.io/docs/reference/node/node-labels/)。
+
+<a id="tree-audit"></a>
+## 多层索引核对与被清理的分支恢复
+
+**解决什么业务问题？** 发布检查已看到一个 amd64，旁边还有一个没有平台声明的子索引。里面可能是同一个镜像、另一份 amd64，或者已被清理。只查第一条路径会遗漏这些区别。
+
+**建议怎么使用？** 默认模式仍适合直接声明完整的扁平索引。需要查清全部候选时，才在受信任的回环实验仓库运行 [`platform_gate.py`](platform_gate.py) 的 `--tree`。它需要读取更多元数据。它不改变原来的发布策略，也不决定节点实际选哪份镜像。
+
+从仓库根执行，依赖及预取方式见页首。该命令自己创建并关闭测试仓库，无需 Docker 或云账号。
+
+```sh
+sh labs/oci-registry-platform-gate/verify.sh
+```
+
+在[测试代码](verify.py)的 `exercise_tree` 中，`command` 以 `--tree URL REPO REFERENCE linux/amd64` 调用脚本。若自行准备了仍在运行的匿名回环测试仓库，可用下面的命令。把 `BASE` 设为带端口的 `http://127.0.0.1` 地址，`REPO` 为仓库名，`ROOT` 为已记录的 `sha256:…` 根摘要。
+
+```sh
+python3 -B labs/oci-registry-platform-gate/platform_gate.py --tree "$BASE" "$REPO" "$ROOT" linux/amd64
+```
+
+1. 用 tag 启动检查时只解析一次根，后续按摘要获取。逐条核对描述符的类型、长度和 SHA-256，读取每个镜像 manifest 的 config 并校验长度与摘要。省略 `platform` 时可由叶子 config 判定。沿途声明若存在，必须有完整且一致的 OS 和架构，已声明的变体彼此不能冲突。
+2. 只有完整检查后恰好一条匹配路径才退出 0。核对 JSON 中的 `audit=metadata-only`、`root_digest`、`path` 首尾、`manifest_digest` 和 `config_digest`。多条匹配即便指向同一摘要也会暂停。这项保守策略用于发布排查，运行时可有不同选取规则。
+3. 失败退出 1，标准输出为空。看标准错误中的 `paths` 和 `manifests` 区分重复路径与不同制品。全树核完无匹配才报 `platform absent after tree audit`。分支不完整、冲突、未知类型、超限或子项 404 均按未决处理。记录根和出错的子摘要，先恢复该引用再重查。根摘要无法读取时先排查请求和仓库。
+4. 只读重试不会修改仓库。仅测试夹具为一次性实例启用删除，先用含直接命中的索引做基线，再删除其另一子索引。核实 404 后按相同摘要重新上传原始内容，确认整份诊断与删除前相等。检查器本身只发送 GET。
+
+### 2026-12-15 本机验证
+
+macOS 26.5 arm64、CPython 3.13.7、Go 1.24.2、Distribution 3.0.0。回环 Registry 实际收发合成 OCI 元数据和夹具层。5 次节点访问中有 2 个叶子，唯一匹配路径含根在内共 4 个摘要。把 tag 改到仅含 arm64 的树后重查缺失，原根仍得到原结果。第二个 amd64 manifest 仅修改注解，config 相同，仍算不同制品。
+
+```text
+PASS tree nodes=5 leaves=2 path=4; retag absent, pinned root unchanged
+PASS matching paths=2 manifests=1 or 2; both refused without CLI output
+PASS tree blocked 14 inconsistent branches in both orders
+PASS tree depth 8 and 64 visits allowed; depth 9 and 65 visits refused
+PASS missing sibling HTTP 404 blocks direct match; same digest restored, audit identical
+```
+
+7 种异常各交换先后顺序一次，覆盖外层与叶子声明冲突、平台字段残缺、重复摘要的错误长度、未知类型、附加制品声明和变体冲突。按路径计数，根深度为 0，最多向下走 8 层，索引与 manifest 合计最多访问 64 次，单份元数据上限 4 MiB。不会自动忽略证明材料或任意制品。未验证层完整性、签名、CPU 指令集兼容性、运行时拉取与启动、真实云仓库或跨仓库垃圾回收。
+
+参考 [OCI 索引与匹配顺序](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[描述符](https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md)、[镜像配置](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)、[Distribution API](https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md) 和 [Distribution 3.0.0 配置](https://github.com/distribution/distribution/blob/v3.0.0/docs/content/about/configuration.md)。
 
 <a id="entrypoint-linux-exec"></a>
 

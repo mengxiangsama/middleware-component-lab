@@ -151,6 +151,114 @@ def exercise(base):
     must_fail("no-such-tag", "HTTP 404")
     print("wrong config despite AMD64 label, ambiguous entries and HTTP 404 fail for different reasons")
 
+    exercise_tree(base, images, index, publish, cli, http)
+
+
+def exercise_tree(base, images, index, publish, cli, http):
+    def branch(*children, **fields):
+        body = encode(dict(schemaVersion=2, mediaType=INDEX, manifests=list(children)))
+        publish(digest(body), body, INDEX)
+        return desc(body, INDEX, **fields)
+
+    def audit(ref):
+        return verify(base, REPO, ref, "linux", "amd64", tree=True)
+
+    def refused(ref, reason):
+        try:
+            audit(ref)
+        except GateError as error:
+            assert reason in str(error), error
+        else:
+            raise AssertionError(f"unexpected tree match for {ref}")
+
+    def command(ref):
+        return subprocess.run(cli + ["--tree", ref, "linux/amd64"],
+                              capture_output=True, text=True, timeout=10)
+
+    amd = desc(images["amd64"][0], MANIFEST)
+    arm = desc(images["arm64"][0], MANIFEST)
+    x86 = dict(os="linux", architecture="amd64")
+    arm_label = dict(os="linux", architecture="arm64")
+    inner = branch(amd)
+    middle = branch(inner, arm)
+    root = index("release", middle)
+    found = audit("release")
+    assert found == dict(audit="metadata-only", platform="linux/amd64", root_digest=root,
+                         path=[root, middle["digest"], inner["digest"], amd["digest"]],
+                         nodes=5, leaves=2, manifest_digest=amd["digest"],
+                         config_digest=digest(images["amd64"][1]))
+    result = command(root)
+    assert result.returncode == 0 and json.loads(result.stdout) == found, result
+    assert audit(amd["digest"])["path"] == [amd["digest"]]
+    index("release", branch(arm))
+    refused("release", "platform absent after tree audit")
+    result = command("release")
+    assert result.returncode == 1 and not result.stdout and "platform absent after tree audit" in result.stderr
+    assert audit(root) == found
+    print("PASS tree nodes=5 leaves=2 path=4; retag absent, pinned root unchanged")
+
+    # Different paths may lead to one digest. Changing the manifest annotations
+    # produces a second digest with the same platform AND the same config.
+    other = encode(dict(json.loads(images["amd64"][0]), annotations={"lab.revision": "2"}))
+    publish(digest(other), other, MANIFEST)
+    assert digest(other) != amd["digest"]
+    for tag, candidate, count in [("alias", amd, 1), ("choices", desc(other, MANIFEST), 2)]:
+        index(tag, candidate, inner)
+        reason = f"paths=2 manifests={count}"
+        refused(tag, reason)
+        result = command(tag)
+        assert result.returncode == 1 and not result.stdout and reason in result.stderr, result
+    print("PASS matching paths=2 manifests=1 or 2; both refused without CLI output")
+
+    # A known match cannot hide a mislabeled, unreadable or unsupported sibling.
+    bad = [
+        (dict(inner, platform=arm_label), "path conflicts"),
+        (branch(dict(arm, platform=x86)), "path conflicts"),
+        (dict(arm, platform={"os": "linux"}), "incomplete platform"),
+        (dict(amd, size=amd["size"] + 1), "length/type mismatch"),
+        (dict(arm, mediaType="application/vnd.example.other"), "unclassified child"),
+        (dict(arm, artifactType="application/vnd.example.report"), "unclassified child"),
+        (branch(dict(amd, platform=dict(x86, variant="v2")),
+                platform=dict(x86, variant="v3")), "conflicting variants"),
+    ]
+    for child, reason in bad:
+        for order in [[amd, child], [child, amd]]:
+            index("inconsistent", *order)
+            refused("inconsistent", reason)
+    result = command("inconsistent")
+    assert result.returncode == 1 and not result.stdout and "platform unresolved" in result.stderr
+    print(f"PASS tree blocked {2 * len(bad)} inconsistent branches in both orders")
+
+    chain = amd
+    for _ in range(8):
+        chain = branch(chain)
+    assert audit(chain["digest"])["nodes"] == 9
+    index("too-deep", chain)
+    refused("too-deep", "traversal limit")
+    index("at-limit", amd, *([arm] * 62))
+    assert audit("at-limit")["nodes"] == 64
+    index("too-wide", amd, *([arm] * 63))
+    refused("too-wide", "traversal limit")
+    print("PASS tree depth 8 and 64 visits allowed; depth 9 and 65 visits refused")
+
+    # The root stays readable while another branch disappears during cleanup.
+    # Delete only this fixture's child in the disposable loopback registry.
+    transient = encode(dict(schemaVersion=2, mediaType=INDEX,
+                            manifests=[dict(arm, platform=arm_label)]))
+    key = digest(transient)
+    publish(key, transient, INDEX)
+    pinned = index("retention", amd, desc(transient, INDEX))
+    before = audit(pinned)
+    with http("DELETE", f"/v2/{REPO}/manifests/{key}") as response:
+        assert response.status == 202
+    result = command(pinned)
+    assert result.returncode == 1 and not result.stdout, result
+    assert "platform unresolved" in result.stderr and "HTTP 404" in result.stderr, result
+    assert pinned in result.stderr and key in result.stderr and "platform absent" not in result.stderr
+    publish(key, transient, INDEX)
+    assert audit(pinned) == before
+    print("PASS missing sibling HTTP 404 blocks direct match; same digest restored, audit identical")
+
 
 def run(binary, root, extra=None):
     with socket.socket() as probe:
@@ -161,6 +269,8 @@ def run(binary, root, extra=None):
 log:
   level: error
 storage:
+  delete:
+    enabled: true
   filesystem:
     rootdirectory: {json.dumps(str(root / 'store'))}
 http:
