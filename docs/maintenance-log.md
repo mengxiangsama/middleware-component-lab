@@ -4688,3 +4688,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，14 项中 11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、索引和 Git 差异检查通过，40 个场景、161 条标注问法。按 Skill 检索冲突重启、重复入库和写入失败，均定位到查单例程。另查供应商 Excel 冲突和任务重领，边界清晰。未安装或调用客户端 Skill。
 
 **清理**　核对测试进程组均已退出，监听端口关闭，临时库、对照数据、Maven 独立下载和构建产物已清理。未创建 Docker 资源，未清理共享缓存。临时检出待远端确认后清理。
+
+## 2026-12-14 17:00（北京时间）· Quartz 强停后重放原关单
+
+**选题与入口**　从最新 main（含 Redis 登录超时和运单冲突）同步索引、Skill、待办与近期记录；接续 16 点的关单主线。RAMJobStore 的错过触发不覆盖执行中退出，原 H2 持久化示例不覆盖真实关单事务。参照 [Quartz 恢复语义](https://www.quartz-scheduler.org/documentation/quartz-2.4.x/tutorials/tutorial-lesson-03.html)及 [2.5.0 InnoDB DDL](https://github.com/quartz-scheduler/quartz/blob/v2.5.0/quartz/src/main/resources/org/quartz/impl/jdbcjobstore/tables_mysql_innodb.sql)，在原场景和组件入口补上 JDBCJobStore 路径。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83f2a67b7a9b10c6fd1609954441b1a2e053d8a4)。
+
+**实测**　托管 Debian 13 x86_64、OpenJDK 21.0.13.1、Quartz 2.5.0、Connector/J 8.4.0、SLF4J 2.0.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB / 回环 TLS。运行 `sh labs/quartz-mysql-order-timeout/verify.sh --jdbc-crash`。业务写入未提交时 SIGKILL 后原单 PENDING、库存 5/5；已提交未返回 Job 时 SIGKILL 后原单 CLOSED、库存 8/9。两个新 JVM 都恢复了原执行，分别更新一次和零次，库存最终都为 8/9，已付和未来单无变化，Quartz 在途执行已清。无参脚本的原错过点和补扫回归通过。未验集群、数据库进程故障或真实支付。
+
+**Skill 与清理**　40 场景、162 案例，新增「Quartz 关单进程被杀/重启重复还库存」命中场景、例程、证据；格式和原生有无安装发现检查通过，未做客户端模型调用。记录开跑前 JAR 基线；移除各轮夹具、四份下载 JAR 及脚本复制件、类文件、临时 MySQL 与测试环境。未发现 Docker，因此无本轮镜像；不动共享缓存。不强推，核对远端后移除一次性检出。
