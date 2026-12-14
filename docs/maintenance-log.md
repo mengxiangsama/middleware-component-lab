@@ -4938,3 +4938,11 @@ macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3 和 etcd 3.6.8 [单节点回环
 新例程两次直接运行和一次全新虚拟环境冷下载通过。原有 11 项 YAML 测试及打包路由条件写回归通过。根项目 Maven 11 项通过，3 项 Broker 测试跳过。Skill 格式和链接检查通过，42 个场景、232 条标注案例通过。重启、审批切换、同号竞争和失联可查到证据。另抽查本地文件、引用回收、文案、积分、库存和登录，未安装或调用客户端 Skill。
 
 已核实本轮进程退出，清理临时 etcd 节点数据和发行包、YAML、虚拟环境、JAR、隔离 Maven 目录和配置。Docker 仅核查基线。推送、CI 和检出清理结果另记本机活动记录。
+
+## 2026-12-15 03:00（北京时间）· 清理邀请榜旧版不删现行版
+
+[邀请贡献榜](scenarios/invite-contribution-ranking.md#active-snapshot-retention)已有分页和删除后刷新，缺少发布与回收同时运行时的保护。本轮补齐同范围指针锁、退役留存、首页单语句取版本及空榜外键保护。小榜适用；仅需要实时榜首可不保留历史。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7c6de527502c3f46066bf9f05a3892470e64fcd1) · [运行命令与范围](../labs/mysql-invite-ranking/README.md#active-snapshot-retention)
+
+OpenAI 托管云 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。运行 `sh labs/mysql-invite-ranking/verify.sh`。同范围撞发布锁返回 3572，不同范围可查；切版回滚不退役。旧第 2 页总数 5、2 条，在十分钟逻辑到期前 1 微秒不删、删除回滚后可读；提交后提示刷新，现行版保留，空版直接删头返回 1451。未等真实十分钟，未联调清理调度、API 或线上大榜。既有榜单分页、消费筛选和旧版回归通过。
+
+Skill 格式、链接和 42 场景/233 用例通过；临时项目发现开启/关闭均核对，未执行客户端模型调用。测试实例和数据目录退出并删除，清理本轮 MySQL 包、驱动和解包目录；JAR 基线无变化，云电脑没有 Docker。远端核对及临时检出清理由 Activity 记录。
