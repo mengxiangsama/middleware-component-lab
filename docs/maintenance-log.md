@@ -4992,3 +4992,13 @@ Skill 格式、链接及 42 场景/238 用例通过，问法能找到领取 SQL�
 OpenAI 托管云 Linux x86_64，JDK 21.0.13.1、Python 3.12.16、MySQL 8.0.46/InnoDB/TLS、Connector/J 8.4.0、Jackson 3.3.0。执行 `sh labs/mysql-sku-price-publication/verify.sh --dto`，真零与无价在基础类型读法都得到 0；实测 JSON 区分 19.99、0.00 和显式 null（即使全局省略 null）。定价未提交仍 null，提交为 17.49，下架又 null，另一免费品不变。默认扩列与 `--page` 回归通过。未验 HTTP、MyBatis、旧客户端兼容或缓存。
 
 Skill 格式、链接及 42 场景/247 用例通过，临时项目发现开关核对，未调用客户端模型。三次隔离 MySQL 实例退出并清理，一次性 MySQL 与驱动目录、临时信任库、5 份此次下载的 JAR 已删除，仓库 JAR 基线无变化，云电脑无 Docker。远端核对及检出清理见 Activity。
+
+## 2026-12-15 05:00（北京时间，Mac）· 首页看板缺日时核对来源再补零
+
+**选题与入口**　从 `eb223e9` 同步，快进保留并发的 SKU 空价接口和记录 `7991de4`。首页看板只查同版冲突时，缺了一天的批次仍会发布。补上[零访问与采集断档的选择依据](scenarios/visit-pv-uv.md#coverage-gate)、[双向对账](../labs/clickhouse-visit-pv-uv/coverage-check.sql)、[发布例程](../labs/clickhouse-visit-pv-uv/verify_coverage.py)和[执行证据](../labs/clickhouse-visit-pv-uv/README.md#coverage-gate)。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3c9d254763b37ae4aa0b0e7e641c251697a3b2c)。
+
+**业务实测**　macOS 26.5 arm64、CPython 3.13.7、Docker Desktop 27.3.1、ClickHouse Server 22.8.21.38。执行 `python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --coverage`，最终版本在两个独立容器复验。少一天、等量替换撤销、改内容或同版冲突均保留第 2 批。收齐后从 3 PV 变为 2，登录 UV 仍为 1。六个版本全部丢失与三次访问全部撤销时，单查区间都为 0。前者保留第 7 批，后者在完整对账后发布两天及区间全零。上游凭据为合成输入。未联调真实采集，无法由此证明上游无漏报，未验并发发布、跨分片及 BI。
+
+**回归与检索**　默认访问、同名功能、修正重算和冲突发布均通过。根项目 Maven 3.9.11 通过 11 项，缺少 RocketMQ 主题跳过 3 项。Skill 格式、1083 处本地引用、42 个场景和 250 条标注问法通过。缺日和等量漏撤销可查到完整证据，两端同时漏数保留缺口。另抽查日末卡价、SKU 空价与发货旧快照。未安装或调用客户端 Skill。
+
+**清理**　复用本机已有镜像。12 个隔离容器已按身份移除，所有测试进程退出，构建产物、JAR、临时配置与隔离 Maven 已清理。远端确认后再移除本轮检出及临时校验依赖。
