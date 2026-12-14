@@ -1,0 +1,25 @@
+# MySQL：商城未定价的 SKU 别混进最低价
+
+**解决什么问题？** 历史礼品 SKU 被关联到商城商品，新增字段读到默认的 0 元和上架；推荐查询把这个 0 当成真价。
+
+**怎么用？** 为商城价单独加发布状态。使用真实、已核准的商城报价进行回填；不拿礼品价当商城价。发布和回填由 MySQL 校验版本，原子更新 SPU、价格、状态与版本。推荐 SQL 只看已发布上架的 SKU。
+
+1. **迁移和切换。** [夹具](schema.sql)先写旧行，后跑 [扩列](migrate.sql)。旧字段为兼容保留原默认，新状态默认为 PENDING。上线应先盘点所有读写方，确认实际在售老价的来源，填好这些老价的发布状态；启用有门禁的读路径，再允许新老 SKU 的待定迁移扩量。否则旧查询仍可能暴露零价，或新查询因老价未标记而短暂无价。在生产先验证表限制、元数据锁与版本，不能把夹具的 INSTANT 成功视为无阻塞承诺。
+2. **查询。** 检查 [READ 查询](verify_price.py)，将 `mall_status` 和 `price_state` 条件都写在 LEFT JOIN 的 ON 中，保留没有可展示价的 SPU。非空零价是合法示例，不要用 `COALESCE(MIN(...),0)` 混淆。
+3. **更新。** [LIVE 与 BACKFILL](verify_price.py)都按 SKU 和预期版本更新。回填额外检查 PENDING，只做首次初始化。先由业务确认回填来源和批次；SQL 不自动判断数据是否可信。写入 0 行代表当前操作未写入，按原 SKU 查状态、版本、实际售价；已发布就跳过或核对，不放开条件覆盖。
+
+```sh
+sh labs/mysql-sku-price-publication/verify.sh
+```
+
+需要非 root Linux x86_64、Python 3.12、pip、curl、dpkg-deb。临时回环实例，无实际商城凭据。2026-12-14 在 OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB／回环 TLS 独立实测：
+
+| 对照 | 三个 SPU 的最低价或更新结果 |
+| --- | --- |
+| 旧的仅按上架规则（旧行扩列后关联） | 0.00 / 0.00 / 0.00 |
+| 对照：过滤价格 ≤0 | 19.99 / 25.99 / NULL，错误排除明确发布的零价 |
+| 已发布且上架 | 19.99 / 0.00 / NULL；已发布但下架的 3.50 不参加 |
+| 当前发布事务持锁，旧回填确实等待 | 独立连接提交前仍读 19.99；提交后读 17.49；旧回填与重跑都更新 0 行 |
+| 第三个 SPU 获得真实价格 | NULL → 29.90 一次；回填重试不改，原礼品价 80.00 不变 |
+
+只验小表扩列、数据库查询和同库并发；不含生产 DDL 负载、完整发布流程、缓存、真实 Mapper 或 Java 空值映射。参见 [InnoDB 在线 DDL](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html) 与 [MySQL MIN](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_min)。

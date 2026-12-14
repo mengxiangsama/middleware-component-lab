@@ -1814,5 +1814,20 @@
       "labs/mysql-loyalty-grant-batch/README.md",
       "labs/mysql-loyalty-grant-batch/verify_grant.py"
     ]
+  },
+  {
+    "question": "扩列后默认零价导致商城推荐最低价显示零，怎么区分占位零与真实零价并防止旧价格回填覆盖新价？",
+    "index_cues": [
+      "扩列后默认零价",
+      "商城推荐最低价显示零",
+      "旧价格回填覆盖新价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/mysql-sku-price-publication/README.md",
+      "labs/mysql-sku-price-publication/verify_price.py"
+    ]
   }
 ]
