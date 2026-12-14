@@ -7,6 +7,7 @@
 | 方案 | 适用条件及取舍 | 证据 |
 | --- | --- | --- |
 | MySQL 同评级窗口排行（推荐） | 已有标准评级、稳定成交键；按最新价筛选展示。只比较已完成且有效正价，评级未知不进同评级榜。 | [实测步骤与断言](../../labs/mysql-card-grade-return/README.md)，MySQL 8.0.46。 |
+| Go 拉取、PyMySQL 逐页登记、MySQL 排行 | 行情页可能重叠，有可靠的事件身份和评级映射。多维护一行来源进度及逐事件回执，支持同页重试和冲突回滚 | [真实回环 HTTP 与 MySQL 联调](#page-replay)，未接真实市场 |
 | 先按成交行分档再聚合 | 业务要价档内成交量、均价，不要求以当前价格筛卡或按同评级算回报。 | 这是另一口径，本场景未实测。 |
 | 保存带版本的同评级快照 | 实际历史量很大，需要减少重复扫描，并且能定义补录、修订和发布规则。 | 候选，未实测。 |
 
@@ -20,7 +21,7 @@
 
 Go 拉取端在模型前核对 HTTP、完整 JSON、字符串金额、空币种值和时间契约。价格保留四位，美元缺值不变零；未知状态、挂牌、无可靠成交时间不能进入同评级涨跌。只收到 JSON 不等于已有可比成交；上游已提供标准事实时可直接使用本页 MySQL 方案，不必另上 Go。
 
-[回环 HTTP／Go 实测](../../labs/go-card-feed-intake/README.md) · [校验](../../labs/go-card-feed-intake/feed.go) · [样本测试](../../labs/go-card-feed-intake/feed_test.go)。合成的四行中只有一条符合成交条件。未接真实市场，未核实真实状态、时区或与 MySQL 联调。
+[回环 HTTP／Go 实测](../../labs/go-card-feed-intake/README.md) · [校验](../../labs/go-card-feed-intake/feed.go) · [样本测试](../../labs/go-card-feed-intake/feed_test.go)。合成的四行中只有一条符合成交条件。未接真实市场，未核实真实状态或时区。合成数据写库另见[多页联调](#page-replay)。
 
 <a id="duplicate-fields"></a>
 ### 同一行有两个价格或状态，怎么防止挂牌进入成交榜？
@@ -29,4 +30,20 @@ Go 拉取端在模型前核对 HTTP、完整 JSON、字符串金额、空币种�
 
 顶层 `Items` 重复也不能当作正常空页。报错时不要发布前几条或推进采集进度。待来源更正后重读，写入幂等仍需按稳定成交键处理。若数据已落库，需另外核对受影响的记录和榜单版本。只调整 MySQL 分档或提高小数精度都不能找回被覆盖的值。
 
-在 `labs/go-card-feed-intake` 运行 `GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...`。2026-12-14 用 Go 1.24.2 在 macOS arm64 通过[12 组冲突页和更正重读验证](../../labs/go-card-feed-intake/README.md#duplicate-fields)。冲突页零输出，更正后成交 1.2345、挂牌 500.00，重复读取结果一致。仅验证回环输入，未联调榜单发布或数据库。
+在 `labs/go-card-feed-intake` 运行 `GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...`。2026-12-14 用 Go 1.24.2 在 macOS arm64 通过[12 组冲突页和更正重读验证](../../labs/go-card-feed-intake/README.md#duplicate-fields)。冲突页零输出，更正后成交 1.2345、挂牌 500.00，重复读取结果一致。当天仅验证回环输入，未联调榜单发布或数据库。
+
+<a id="page-replay"></a>
+
+## 行情翻页重复成交，页尾又改价，涨跌榜怎么避免半页入账？
+
+**先问来源编号代表什么。** 若它在同一来源内永久标识一条不可变事件，且分页顺序稳定，建议将事件回执、成交和采集进度放在同一个 InnoDB 事务。若挂牌转成交仍复用原号、允许历史改价或翻页时数据会漂移，先确认版本、撤销和分页快照契约。本例遇到冲突会停页，不能自动判定该采用哪个版本。
+
+| 入口 | 负责什么 | 代价与适用条件 |
+| --- | --- | --- |
+| [Go 拉取与分类](../../labs/go-card-feed-intake/cmd/grade-page/main.go) | 在开事务前读取整页。校验状态、金额和时刻，传递原始字符串编号和万分单位 | 已有可信标准成交表时，可直接运行上方 MySQL 窗口排行 |
+| [PyMySQL 写入](../../labs/mysql-card-grade-return/feed_import.py) | 用可信映射关联卡片、评级与成交号。先按来源和事件号核对历史，再排除挂牌。同号同事实跳过新增，同号异价、异时或成交变挂牌整页回滚 | 每个来源串行推进一行进度，牺牲同源并发写入吞吐，换取可核查的重试边界 |
+| [同评级排行](../../labs/mysql-card-grade-return/ranking.sql) | 对已提交成交先配对，再用最新价分档 | 每页单独提交。若要求所有页收齐才可见，仍需独立批次和发布规则 |
+
+数据库超时或断线后先读已提交进度。未提交则重新抓取原页，已提交的末页可重交相同内容核验。遇到主键冲突先查来源映射，不能把所有 1062 都当作重复成功。若回执与实际成交不符，暂停并核对可信来源，不能用重试覆盖原账。
+
+从仓库根运行 `sh labs/mysql-card-grade-return/verify.sh --feed`。2026-12-15 在 macOS arm64、Go 1.24.2、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 上联调。两个连接交同一页，只应用一次。5 个事件中 4 笔成交，PSA 9 的 499.9999 前价保留，最新 500 仅进中档。见[最小配置和证据](../../labs/mysql-card-grade-return/README.md#page-replay)、[进度与回执表](../../labs/mysql-card-grade-return/feed_schema.sql)和[回环 HTTP 到榜单的断言](../../labs/mysql-card-grade-return/verify_feed.py)。未接真实市场或 BI。

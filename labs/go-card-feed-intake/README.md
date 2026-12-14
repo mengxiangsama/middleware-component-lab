@@ -13,7 +13,7 @@ GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...
 
 1. [Fetch](feed.go) 用明确配置的可信 URL，给 HTTP 客户端配置超时与重定向约束。先检查 HTTP 200 再有界完整读取，返回结构错误不在日志打印来源原文。本例整个小页面超限失败；大页分批或流式时仍需先暂存，再按完整批次提交。
 2. 把 JSON 边界 DTO 与业务结构分开。明确字段名和类型，不要假定字段名会自动忽略下划线。固定四位的正值或零不经过浮点，`1.2345 → 12345`（万分单位）。美元缺字段、null、真实零分别保留；USD 不是主金额，也不拿来自动换汇或排序。非法金额、溢出、同页重复 ID 都拒绝整页，这不是跨页去重或补录规则。
-3. 只在可信的版本化合同中配置状态和时区。来源时间没时区且生产者语义未证实，不用运行机器时区；即使有时区，也不能把挂牌时间当成交。同样不要用形似纪元的 `LastOnTime` 填补不能核实的 `EffectiveDate`。下游只有 `SALE` 输出能进入标准成交事实，尚须关联可信卡片/评级、市场、币种与成交 ID。[MySQL 同评级排名](../mysql-card-grade-return/README.md)为独立验证，不与本入口联调。
+3. 只在可信的版本化合同中配置状态和时区。来源时间没时区且生产者语义未证实，不用运行机器时区；即使有时区，也不能把挂牌时间当成交。同样不要用形似纪元的 `LastOnTime` 填补不能核实的 `EffectiveDate`。下游只有 `SALE` 输出能进入标准成交事实，尚须关联可信卡片/评级、市场、币种与成交 ID。已有可信成交可直接运行 [MySQL 同评级排名](../mysql-card-grade-return/README.md)。输入有重叠页时，见[跨页冲突与重试](../../docs/scenarios/card-grade-return.md#page-replay)。
 4. 真实系统应保留来源/解析版本及批次标记，重投按稳定成交键关联，待核对不作为 0 写入看板。记录 HTTP 错误与 JSON 解析错误为两种问题，不因用户复制出来的文本不完整推断压缩、分块或平台故障。
 
 <a id="duplicate-fields"></a>
@@ -42,12 +42,16 @@ macOS 26.5 arm64，Go 1.24.2，真实 `httptest` 回环 HTTP 服务，状态含�
 two rejected pages: no rows; corrected replay: SALE=12345 LISTING=5000000, null and zero USD distinct
 ```
 
-同目录运行 `GOTOOLCHAIN=local GOPROXY=off go test -race -v -count=1 ./...` 也通过。仅验证本地输入分类与重复读取，未测数据库幂等写入。参考 [RFC 8259 对对象成员名的约定](https://www.rfc-editor.org/rfc/rfc8259.html#section-4)、[Go 1.24.2 的键匹配实现](https://github.com/golang/go/blob/go1.24.2/src/encoding/json/decode.go)和 [Decoder.Token 示例](https://pkg.go.dev/encoding/json@go1.24.2#example-Decoder.Token)。
+同目录运行 `GOTOOLCHAIN=local GOPROXY=off go test -race -v -count=1 ./...` 也通过。这次仅验证本地输入分类与重复读取，未测数据库幂等写入。参考 [RFC 8259 对对象成员名的约定](https://www.rfc-editor.org/rfc/rfc8259.html#section-4)、[Go 1.24.2 的键匹配实现](https://github.com/golang/go/blob/go1.24.2/src/encoding/json/decode.go)和 [Decoder.Token 示例](https://pkg.go.dev/encoding/json@go1.24.2#example-Decoder.Token)。
 
 ### 原始金额和时间验证
 
 **2026-12-12 实测**　OpenAI 托管 Debian 13 x86_64、Go **1.27.5** 官方发行，实际 `net/http` 与 `encoding/json`。样本四行仅一条成为 SALE：`1.2345 = 12345`，样本契约 UTC+08 的 12 月 12 日零点为前一日 16:00 UTC。挂牌 0 不入、未经核实的 `-2` 不入、无效时间不入；时区未知或日期不代表成交也不入。分别检查 null、0 和缺失；HTTP 503、短传输、截断 JSON、尾部多一份 JSON 或过大无输出；金额类型、分位溢出或重复行使整页返回错误。
 
 状态码和时区都是**合成契约**，不定义真实平台状态、价格口径、成交时间、翻页一致性或当前接口。没有验证实际 Go→MySQL、数据库事务、压缩或断点恢复。[Go JSON](https://pkg.go.dev/encoding/json#Unmarshal) · [时间解析](https://pkg.go.dev/time#ParseInLocation) · [HTTP Do](https://pkg.go.dev/net/http#Client.Do)。
+
+### 2026-12-15 从 Go 校验到 MySQL 同评级排行
+
+从仓库根运行 `sh labs/mysql-card-grade-return/verify.sh --feed`。[Go 读取命令](cmd/grade-page/main.go)仅从回环端口拉取合成页。经 PyMySQL 将事件回执、成交与进度一起提交。跨页同号改价或改变分类会拒绝整页，已提交末页的等价重试只核对原结果。见[运行条件与联调证据](../mysql-card-grade-return/README.md#page-replay)。仅适用于来源事件号不可变的合成契约。
 
 [返回同评级涨跌场景](../../docs/scenarios/card-grade-return.md#intake-contract)

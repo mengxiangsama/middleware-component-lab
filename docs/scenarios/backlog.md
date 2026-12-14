@@ -5,7 +5,7 @@
 | [目标仓库镜像架构](registry-image-platform.md) | 大型索引与附加制品分类、实际运行时选取、ACR/ACK 鉴权、签名、镜像层、OSS 交接 | 回环 Registry 已验扁平索引、config、[嵌套与缺标签时暂停发布](registry-image-platform.md#unresolved-platform)及[有界全树核对、重复路径、分支 404 与原摘要恢复](registry-image-platform.md#tree-audit)。另验已核对的合成层文件直接在 Linux 主机启动；未验证容器内入口或云平台。 |
 | [卡价日末估值](card-price-as-of-day.md) | 大报表增量定位、并发发布、输入保留和 BI | ClickHouse 22.8 已验有界周期两版差异、旧版回看及沿用日期，未做生产发布。 |
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |
-| [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、跨页去重、补录修订、筛选口径和性能 | MySQL 同评级分档与 Go 回环[重复字段拒绝、更正重读](card-grade-return.md#duplicate-fields)分别实测，未接真实市场，未联调 Go 写入、BI 或快照。 |
+| [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、动态分页快照、跨源身份、补录修订、筛选口径和性能 | MySQL 同评级分档与 Go 回环[重复字段拒绝、更正重读](card-grade-return.md#duplicate-fields)分别实测。已验[Go 经 PyMySQL 入库到排行的重叠页、冲突与重试](card-grade-return.md#page-replay)，未接真实市场、BI 或快照发布。 |
 | [首页访问量与登录人数](visit-pv-uv.md) | 采集完整度与入口裁决、分区增量重建、多发布者、BI 与性能 | MySQL、ClickHouse 26.11 嵌入式及 22.8.5.29 Server 已分别实测。22.8.21.38 单节点另验[同版冲突拒发与整批恢复](visit-pv-uv.md#revision-conflict)，未接真实来源。 |
 | [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、实际报表作业、版本保留、高并发写、撤销的历史时点重放 | MySQL 已验全历史重建及同库只追加付款的并发影响日期；另验同库版本发布、争锁、回滚与旧版重看，另外实测撤销错误支付的首付后移与归零，未联调 BI 或报表作业。 |
 | [商城 SKU 价格发布](catalog-sku-price-publication.md) | 正式历史价格确认、迁移切换、Java 空值映射、缓存失效与真实列表 | MySQL 已验扩列默认、已发布最低价、下架、空价及旧回填争锁与重试；另验无价排最后、类型化续页及变价时快照对照，未验列表规模和快照发布。 |

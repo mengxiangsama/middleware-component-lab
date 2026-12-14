@@ -1370,7 +1370,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 <a id="go-card-feed"></a>
 ## Go encoding/json
 
-[同评级涨跌榜的卡价来源校验](../scenarios/card-grade-return.md#intake-contract)在写入前区分挂牌和成交，保留美元缺价与真实零。若同一记录有两份价格或状态，运行[重复字段与更正重读示例](../../labs/go-card-feed-intake/README.md#duplicate-fields)，核对整页拒绝和更正后的分类。仅用 Go 回环 HTTP 和标准库解析。
+[同评级涨跌榜的卡价来源校验](../scenarios/card-grade-return.md#intake-contract)在写入前区分挂牌和成交，保留美元缺价与真实零。若同一记录有两份价格或状态，运行[重复字段与更正重读示例](../../labs/go-card-feed-intake/README.md#duplicate-fields)，核对整页拒绝和更正后的分类。单页实验仅用 Go 回环 HTTP 和标准库解析。多页重叠时，见[同评级入榜与冲突处理](../scenarios/card-grade-return.md#page-replay)和[Go、PyMySQL、MySQL 联调](../../labs/mysql-card-grade-return/README.md#page-replay)。
 
 ## RoaringBitmap
 

@@ -92,8 +92,9 @@
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测；区分运营改券 SPU 和改全单活动，两项验证独立，不含跨库。 |
 | 当天没新报价，想查看日末卡价；或补录后历史价变了 | [卡价日末估值](../../../docs/scenarios/card-price-as-of-day.md) | 区分估值沿用、当日成交与原来报出的版本；若已存四位小数丢失，先查[定点精度](../../../docs/scenarios/card-price-precision.md)，不是换日界。 |
 | 补录卡价影响后面几天，日末估值保留上次发布 | [估值快照与受影响日期](../../../docs/scenarios/card-price-as-of-day.md#late-quote-snapshot) | 下一笔有效报价截断沿用；同价换时点也有差异。小范围重算，不是涨跌榜、扩列或实时成交。 |
+| 两页行情重叠，同号改价、挂牌与成交分类变化，写库报 1062 或提交结果未知 | [跨页去重与回执核对](../../../docs/scenarios/card-grade-return.md#page-replay) | 先问编号是否标识不可变事件，再核对原始编号、规范事实、成交与已提交页。只验证合成回环 HTTP 经 Go、PyMySQL 到 MySQL 排行，未验证来源修订历史榜单。 |
 | 卡价回包同一行有两个价格，挂牌状态被覆盖，或重复 Items 让整页变空 | [行情字段冲突](../../../docs/scenarios/card-grade-return.md#duplicate-fields) | 先在原始 JSON 中检查同一对象的字段。冲突页暂停交付，更正后再拉。另行处理跨行重复成交号、跨页去重和落库幂等。 |
-| 卡价 JSON 有字符串金额、美元空或无时区日期，挂牌能不能进涨跌榜 | [卡价来源合同](../../../docs/scenarios/card-grade-return.md#intake-contract) | 先匹配真实成交状态与时间，未知不入榜；Go 入口与 MySQL 同评级排行分别实测。 |
+| 卡价 JSON 有字符串金额、美元空或无时区日期，挂牌能不能进涨跌榜 | [卡价来源合同](../../../docs/scenarios/card-grade-return.md#intake-contract) | 先匹配真实成交状态与时间，未知不入榜；单页分类与[多页入库](../../../docs/scenarios/card-grade-return.md#page-replay)分别标注范围。 |
 | 同一卡不同评级都涨、排行榜却显示跌，或最新价跨档后没了前价 | [卡片同评级涨跌和分档](../../../docs/scenarios/card-grade-return.md) | 区分成交身份、最新价分档与按成交行统计；不是日末沿用或小数精度。 |
 | XAUTOCLAIM 返回空批但下一游标不为 0-0，后面的发货提醒却没接管 | [接管游标和下一趟复扫](../../../docs/scenarios/shipment-task-lease-recovery.md#claim-cursor) | 空正文不是本趟完成，也不是被裁剪；单独处理 deleted_ids，Redis 接管不代替数据库租约或承运商对账。 |
 | 恢复旧 RDB 后，已确认的发货提醒又出现、快照后的新任务消失，或 DONE 回执件数不符 | [旧快照下的补扫与回执复核](../../../docs/scenarios/shipment-task-lease-recovery.md#rdb-rollback) | 先确认 MySQL 没有一起回退。旧待确认按结果核对，丢失提醒按到期任务补扫，回执异常不确认。双库同时回退和承运商是否接单需另行核查。 |

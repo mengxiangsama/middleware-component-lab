@@ -1876,6 +1876,31 @@
     ]
   },
   {
+    "question": "行情翻页时重复了一笔成交，Go 解析后写 MySQL，两个采集进程同时重试会不会重复入榜？",
+    "index_cues": ["卡价跨页重复成交", "行情并发重试"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/go-card-feed-intake/cmd/grade-page/main.go", "labs/mysql-card-grade-return/feed_import.py", "labs/mysql-card-grade-return/verify_feed.py", "labs/mysql-card-grade-return/ranking.sql", "labs/mysql-card-grade-return/README.md"]
+  },
+  {
+    "question": "卡价第二页最后一条把之前的成交改成挂牌，前面已写的两笔和采集进度怎样一起回滚？",
+    "index_cues": ["同一成交号改为挂牌", "行情整页回滚"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/go-card-feed-intake/cmd/grade-page/main.go", "labs/mysql-card-grade-return/feed_import.py", "labs/mysql-card-grade-return/verify_feed.py", "labs/mysql-card-grade-return/ranking.sql", "labs/mysql-card-grade-return/README.md"]
+  },
+  {
+    "question": "卡价入库报 1062 能直接跳过吗？同一个来源编号价格变了，或者有回执但成交表被改过怎么办？",
+    "index_cues": ["成交号改价冲突", "行情入库1062", "成交回执与原表不符"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/go-card-feed-intake/cmd/grade-page/main.go", "labs/mysql-card-grade-return/feed_import.py", "labs/mysql-card-grade-return/verify_feed.py", "labs/mysql-card-grade-return/ranking.sql", "labs/mysql-card-grade-return/README.md"]
+  },
+  {
+    "question": "真实交易平台把挂牌号复用为成交号并允许改价，能自动修订以前发布的整张涨跌榜吗？",
+    "index_cues": ["真实市场挂牌转成交自动修订历史榜单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["卡价跨页重复成交"], "scenarios": ["card-grade-return"]}
+  },
+  {
     "question": "卡价数据里 Status 和 status 同时出现，挂牌状态被覆盖成成交，怎么防止进榜？",
     "index_cues": ["挂牌状态被覆盖", "卡价重复字段"],
     "scenarios": ["card-grade-return"],

@@ -19,7 +19,7 @@
 sh labs/mysql-card-grade-return/verify.sh
 ```
 
-需要非 root 的 x86_64 Linux、Python 3、curl、dpkg-deb，需下载固定的 MySQL 和驱动，不需要 Docker。脚本用 [建表与合成成交](fixture.sql)、[可绑定参数的查询](ranking.sql)，断言旧混算对照、各评级的结果、各价格档、时间边界与无前价结果。官方资料：[窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[GROUP BY 与 ANY_VALUE](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html)、[范围比较](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html)。
+需非 root、Python 3（保留断言）、pip 和 curl。[Linux x86_64](../mysql-commission-settlement/mysql-env.sh) 另需 dpkg-deb、sha256sum，[macOS arm64](../mysql-commission-settlement/mysql-macos-env.sh) 另需 tar、shasum。脚本下载固定的 MySQL 和驱动，无需 Docker。脚本用 [建表与合成成交](fixture.sql)、[可绑定参数的查询](ranking.sql)，断言旧混算对照、各评级的结果、各价格档、时间边界与无前价结果。官方资料：[窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[GROUP BY 与 ANY_VALUE](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html)、[范围比较](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html)。
 
 ## 验证记录
 
@@ -34,3 +34,47 @@ sh labs/mysql-card-grade-return/verify.sh
 | BGS 9，只有 PSA 9 的历史 | 无可比前价 → ¥499.99 | 无涨跌，只低档 |
 
 另外核对同毫秒时较大成交 ID 的标题与金额一起选出，交易刚好在开始时计入、恰在结束时排除，未知评级、非正价、取消单、其他市场和币种被排除。未验证实际数据是否混档、采集覆盖、量级与索引性能、MyBatis 接入、ClickHouse 兼容性或 BI。
+
+<a id="page-replay"></a>
+
+## 两页卡价有重叠，补采时怎样保住前价和已发布的成交？
+
+**解决什么业务问题？** 第一页的 900 元成交在下一页又出现，格式改为 900.0000。还有一次，第二页前两笔是新成交，页尾却把已登记的成交改成挂牌。直接按行提交会留下半页，忽略所有重复键又会把冲突当成成功。
+
+**建议怎么使用？** 对能保证来源编号不可变、顺序稳定的小页，先完整拉取，再用一个短事务登记该页。将[同评级涨跌场景](../../docs/scenarios/card-grade-return.md#page-replay)中的 Go 校验、PyMySQL 写入和上方窗口查询连起来。已有标准成交表时只需原查询。若同一编号允许合法改变状态或修订，需另定版本与撤销规则。
+
+### 复现
+
+除上方运行依赖外，需 Go 1.23 或以上的本地工具链，从仓库根执行。无需 Go 第三方模块、市场账号、常驻服务或 Docker。
+
+```sh
+sh labs/mysql-card-grade-return/verify.sh --feed
+```
+
+[脚本](verify.sh)构建 [Go 读取命令](../go-card-feed-intake/cmd/grade-page/main.go)，[联调例程](verify_feed.py)在随机回环端口提供合成 JSON。每次调用 Go 的 [Fetch](../go-card-feed-intake/feed.go)，经过标准输出把完整页传给 Python，PyMySQL 通过回环 TLS 写入独立 MySQL。例程在退出前用新连接核对进度、回执、成交和榜单。进程与数据目录随后清理。
+
+### 项目接入和恢复
+
+1. **固定契约。** 本例合成来源 `lab-cn-v1`、市场 `LAB`、币种 CNY，状态 100 表示成交，200 表示挂牌，成交时点按 UTC+08 转 UTC。用 `CATALOG` 代表可信、固定的事件到内部 ID、卡片、评级映射。源编号是 ASCII 字符串，`01` 与 `1` 不合并。未知编号或未决状态阻断整页。金额用整数万分单位转 Decimal，超出 `DECIMAL(14,4)` 或解析后的成交时刻无法用 `DATETIME(3)` 精确表示时拒绝。
+2. **建立进度。** 在 [card_sale 表](fixture.sql)之外建立[来源进度与回执表](feed_schema.sql)，每个来源预建一行，页号从 0 开始，摘要初始为 NULL。网络拉取和校验完成后，用一条空闲专用连接调用 [`apply_page`](feed_import.py)。它锁定来源的进度行，只允许下一页或刚提交的同一页。末页重试要求按原顺序计算的规范事实摘要一致。过旧、跳页、同页变更均停止。来源须保证稳定翻页，进度号本身无法检测上游删行或漂移。
+3. **核对身份再写。** 回执键为来源和原始事件号。比较内部映射、分类、四位主金额及成交 UTC 时刻。挂牌也登记回执，不入成交表。辅助美元价、无关扩展、挂牌时间不参与本榜的相等判断。相同成交出现时还要锁定并逐列核对真实成交行。业务字段冲突、回执不符或数据库异常均回滚，不能吞掉 1062。只有全页完成才同事务推进进度。采集写入必须共用该入口。
+4. **处理失败。** 确认未提交后重试原页。提交结果未知先重连读进度，最近一页相同可重放，若已推进更远则先核对历史回执。数据冲突需先按原始凭证核查映射和价格，不能擅自覆盖。仅修正未提交的错误页时可以重交。已发布的数据修订和整批可见性仍需版本化策略。
+
+### 2026-12-15 联调证据
+
+macOS 26.5 arm64、Go 1.24.2、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。直接下载和预取依赖均通过。核对下面的输出。
+
+```text
+PASS page 1: 01 and 1 distinct, 3 receipts, 2 sales, no listing on board
+PASS 4 late conflicts rolled back, skipped page blocked, 4 invalid inputs rejected; cursor=1
+PASS unmapped event rejected; unrelated duplicate key 1062 rolled back the whole page
+PASS concurrent page 2: APPLIED + REPLAY, retry unchanged, 5 receipts, 4 sales, cursor=2
+PASS PSA:9 499.9999 -> 500 MID +0.00%, PSA:10 900 -> 1000 HIGH +11.11%
+PASS damaged sale blocked replay, verified fixture repair restored the same board
+```
+
+第一页两笔前价和一条挂牌，当前榜单为空。第二页两笔新成交后分别放入改价、成交改挂牌、改时刻及挂牌改成交，四次独立复查都回到第一页。另测金额过大、时间精度超限、未知状态与同页重号。更正后的第二页包含两笔新成交以及重叠的一笔旧成交和一条挂牌。两个数据库连接同步提交相同页面，得到一次新增和一次重放。再次读取同一事实并改变价格小数尾零，结果不变。
+
+核对 [ranking.sql](ranking.sql) 在 UTC 日期 2026-12-02 的结果。PSA 9 在区间前 1 毫秒的 499.9999 和边界上的 500 配对，实际上涨 0.0001 元，百分比四舍五入显示 0.00%。PSA 10 单独从 900 涨到 1000。例程还临时把已提交的测试成交改为 1，已有回执仍不能令重放成功，按已知样本修复后再核对整张榜。
+
+未覆盖真实来源、直接使用 Go 数据库驱动、真实断线、动态分页快照、多来源 ID 分配、历史更正发布、性能或 BI。参考 [Go HTTP Client](https://pkg.go.dev/net/http@go1.24.2#Client)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[写入与重复键锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html)、[精确数值](https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html)和 [PyMySQL 事务示例](https://pymysql.readthedocs.io/en/latest/user/examples.html)。
