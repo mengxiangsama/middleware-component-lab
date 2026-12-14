@@ -94,3 +94,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 **建议怎么用？** 已有单节点 Quartz，可用 MySQL JDBCJobStore 和请求恢复的 Job 找回中断执行。只回放原订单号，仍调用条件关单事务，不按 Quartz 是否报告成功决定是否还库存。持久化恢复处理的是执行中的任务；独立补扫仍覆盖未触发、未登记或长期失败后的到期单。
 
 [联调、配置与命令](../../labs/quartz-mysql-order-timeout/README.md#jdbc-crash-recovery) · [恢复验证代码](../../labs/quartz-mysql-order-timeout/RestartCheck.java)。2026-12-14 实测实际强停并换 JVM：业务写入未提交则重启后关单并还两个 SKU；业务已提交、Quartz 尚未确认则恢复调用不再释库。两条路径最终库存均为 8 / 9。只证明单节点、同一仍运行的 MySQL 恢复；非集群故障转移或真实支付。
+
+<a id="mysql-parallel-close"></a>
+
+## 多个扫单 Worker 不等支付锁，下一轮仍要补扫
+
+**建议**：订单和库存同在 MySQL 时，多个 Worker 可用到期索引和 `SKIP LOCKED` 每次领一单，领取、条件关单、还库存同事务。领取为空不是已扫完；下次从最早未关的到期单重查。库存锁仍可能阻塞，失败整体回滚。单扫吞吐足够时维持有界分页，不必为并发引入 Broker。
+
+[运行和证据](../../labs/mysql-order-timeout/README.md#parallel-close) · [领取 SQL](../../labs/mysql-order-timeout/parallel-claim.sql) · [业务事务](../../labs/mysql-order-timeout/parallel_close.py)。真实 MySQL 8.0.46 验证支付锁暂跳过、多个 Worker 分开处理、单个 SKU 超时后全部回滚、下一轮补关但不误关已付订单。未验实际调度、支付渠道或跨库。

@@ -2424,5 +2424,21 @@
       "labs/mysql-invite-ranking/retention.py",
       "labs/mysql-invite-ranking/retention.sql"
     ]
+  },
+  {
+    "question": "并行补扫跳过支付锁，跳锁返回空也要补扫吗？先领单再锁库存超时怎么处理？",
+    "index_cues": [
+      "并行补扫跳过支付锁",
+      "跳锁返回空也要补扫",
+      "先领单再锁库存超时"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/mysql-order-timeout/README.md",
+      "labs/mysql-order-timeout/parallel-claim.sql",
+      "labs/mysql-order-timeout/parallel_close.py"
+    ]
   }
 ]

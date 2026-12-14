@@ -4,7 +4,8 @@ case "$#:${1:-}" in
   0:) target=run_lab.py ;;
   1:--bounded-scan) target=bounded_scan.py ;;
   1:--backoff) target=retry_scan.py ;;
-  *) echo "usage: sh verify.sh [--bounded-scan|--backoff]" >&2; exit 2 ;;
+  1:--parallel) target=parallel_close.py ;;
+  *) echo "usage: sh verify.sh [--bounded-scan|--backoff|--parallel]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

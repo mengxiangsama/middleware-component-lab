@@ -59,3 +59,22 @@ sh labs/mysql-order-timeout/verify.sh --backoff
 2026-12-11，托管 Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2，隔离 MySQL 8.0.46/InnoDB 回环 TLS。页大小 1：坏单 1 第一次回滚进入 30 秒退避，正常单 2、3 得以关闭。受控时点 1000/1030/1090 第三次失败转待核对；到 5000 仍不自动跑，库存 7 原样不变，修复预留后单 1 只归还一次到 10。未知注入异常（首个库存更新后）回滚原事务，不登记为预留坏单，之后能正常关单。
 
 仅验证同库资格、回退及人工修复后重入；不含多节点调度规模、真实告警、线上数据修复、消息重投、远端支付，或是否适合这个退避阈值。也没把此模式接入同分册的固定延迟演示；接入时应将候选谓词合并到原稳定游标中。若还有消息入口，同样要尊重暂停/待人工门禁，不要让消息入口绕过它。官方：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [保存点与部分回滚](https://dev.mysql.com/doc/refman/8.0/en/savepoint.html)。
+
+<a id="parallel-close"></a>
+
+## 多个补扫 Worker 并行关单，不能漏过正在支付的订单
+
+**解决什么问题？** 第一张到期订单被支付入口锁住时，多个扫描 Worker 如果都等它，后面的订单虽已到期却不能释库。跳锁读到空也不代表到期队列已清空。
+
+**建议怎么使用？** 订单和预留库存同在 MySQL 8.0/InnoDB，且有多个 Worker 时，在每个关单事务内，用到期索引 `(status, expires_at, id)` 和 `FOR UPDATE SKIP LOCKED` 只锁一张可关订单，接着调用原条件关单与还库存逻辑，再一起提交。不在事务内等外部支付查询或发 MQ。单 Worker 或吞吐足够时，仍可用原来的有界扫描；已用 Broker 时，这条路径可作独立补扫。坏单的持久化退避仍要单独接入，跳锁不是退避。
+
+1. 扫描服务为一次轮询设固定截止、批量和时间预算。每次短事务从最早仍待支付的到期记录尝试领取，下一轮不要沿用上一轮的末尾游标；暂不可领不等于已经关单。
+2. 使用 [领取 SQL](parallel-claim.sql) 和 [业务事务](parallel_close.py)。连接用 `READ COMMITTED`；库存行锁仍可能等待。实验设置 `innodb_lock_wait_timeout=1`；遇 1205 或死锁，显式整体回滚，再由有预算的后续轮次重试，勿只继续剩余库存更新。热点 SKU 可考虑按业务键分流，方案未压测。SQL 表结构和原关单入口仍是 [schema.sql](schema.sql) / [run_lab.py](run_lab.py)。
+3. 在 x86_64 Linux 上使用 Python 3、PyMySQL 和隔离 MySQL：
+   ```sh
+   sh labs/mysql-order-timeout/verify.sh --parallel
+   ```
+
+**2026-12-15 实测**：5 条到期单、1 条未到期单；支付事务锁着 1、2 时，两个不同连接分别关 3、4。订单 6 的第二个 SKU 被锁，1205 后前一个 SKU 与订单一起回滚，仍是 PENDING、库存 7/11；解除锁后关单一次到 10/15。下一次领取为空时 1、2 仍在等待；支付提交后，2 保持 PAID 不释库，下一轮能关掉仍待支付的 1；未到期的 5 不受影响，重复扫不重复归还。
+
+此证据只涵盖真实 MySQL 8.0.46 单实例与本地支付状态，不验证生产调度、负载、共享 SKU 吞吐、真实支付、跨库或失败退避的联合运行。MySQL 官方说明跳锁结果不是一致视图，适合队列式领取，不应用于普通业务报表；也不适用于基于语句的复制。见 [MySQL 官方锁定读说明](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

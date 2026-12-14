@@ -1,6 +1,6 @@
 # 任务调度与工作流
 
-[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：比较定时扫描、本机定时检查和延迟触发方案，核对各自实测范围。另验 [JetStream 重投上限后由 MySQL 补扫](../../labs/nats-mysql-order-timeout/README.md#max-deliver-scan)。
+[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：比较定时扫描、本机定时检查和延迟触发方案，核对各自实测范围。可看 [多个 Worker 并行补扫](../scenarios/order-unpaid-timeout.md#mysql-parallel-close) 跳过支付锁，也可看 [JetStream 重投上限后由 MySQL 补扫](../../labs/nats-mysql-order-timeout/README.md#max-deliver-scan)。
 
 调度组件各有计划触发、过期处理、失败重试和人工补跑入口。测试时记录时区、计划触发时间与实际启动时间，观察错过触发、重复调度和跨夏令时的结果。
 
