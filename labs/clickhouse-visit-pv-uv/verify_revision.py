@@ -28,11 +28,15 @@ def aggregate(db):
     return [(r["day"], r["pv"], r["uv"]) for r in result]
 
 
-def exercise(db):
+def create_history(db):
     db.query("""CREATE TABLE visit_revision (
                 event_id UInt64, revision UInt64, visited_at DateTime64(3,'UTC'),
                 page String, member_id Nullable(UInt64), valid UInt8
                 ) ENGINE=MergeTree ORDER BY (event_id, revision)""")
+
+
+def exercise(db):
+    create_history(db)
     db.query("""CREATE TABLE visit_additive_daily (
                 day Date, pvs AggregateFunction(count),
                 members AggregateFunction(uniqExact, Nullable(UInt64))

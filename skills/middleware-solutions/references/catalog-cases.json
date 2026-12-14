@@ -144,6 +144,25 @@
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   },
   {
+    "question": "首页看板缺了一天，怎么区分零访问和采集断档，能直接补零吗？",
+    "index_cues": ["首页看板缺了一天", "零访问和采集断档", "访问趋势补零"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/coverage-check.sql", "labs/clickhouse-visit-pv-uv/verify_coverage.py", "labs/clickhouse-visit-pv-uv/verify_docker.py", "labs/clickhouse-visit-pv-uv/README.md"]
+  },
+  {
+    "question": "埋点清单和收到的总数相同，却漏了撤销记录，能在更新首页 PV 和登录 UV 前拦下来吗？",
+    "index_cues": ["埋点清单对账", "等量漏撤销"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/coverage-check.sql", "labs/clickhouse-visit-pv-uv/verify_coverage.py", "labs/clickhouse-visit-pv-uv/verify_docker.py", "labs/clickhouse-visit-pv-uv/README.md"]
+  },
+  {
+    "question": "来源清单与接收端同时漏掉一条访问，能用 ClickHouse 证明真实客户端采集无遗漏吗？",
+    "index_cues": ["客户端与清单同步漏采证明"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["零访问和采集断档"], "scenarios": ["visit-pv-uv"]}
+  },
+  {
     "question": "ClickHouse 首页埋点同版本有两个页面，或一次是游客一次是会员，可以让 argMax 选一条吗？",
     "index_cues": ["埋点同版本冲突", "一个事件两个页面", "同版游客和会员"],
     "scenarios": ["visit-pv-uv"],

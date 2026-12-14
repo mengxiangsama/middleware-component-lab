@@ -61,3 +61,15 @@ sh labs/mysql-visit-pv-uv/verify.sh
 [发布例程](../../labs/clickhouse-visit-pv-uv/verify_publication.py)采用单发布者、单节点、固定报表范围。整批无冲突才在同一份输入上重算，日行和区间行一起切换。有冲突就回查采集来源，用更高批次重建可信完整输入。即使补了更高事件版本，这个严格策略也会拦住有历史冲突的批次。已有可信去重保证可省去整批检查，避免额外扫描与存储。
 
 本机已有 22.8 镜像时运行 `python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --publication`。[运行入口](../../labs/clickhouse-visit-pv-uv/verify_docker.py) · [2026-12-14 ClickHouse Server 22.8.21.38 证据](../../labs/clickhouse-visit-pv-uv/README.md#revision-conflict)。提前筛选只发现 2 组，完整检查发现 5 组。旧版区间 PV/登录 UV 保持 3/1，核对重建后为 4/2，同批重试和旧批重放均未切回。未验证并发发布、多分片或 Quick BI。
+
+<a id="coverage-gate"></a>
+
+## 首页看板缺了一天，能直接补 0 吗？
+
+**先核实上游是否已经结算这一天。** 明细表没有记录时，断流和零访问会给出相同的区间数值。如果来源无法证明完整，保留上次发布的结果，标出数据截止时间和待核对状态。首次刷新没有旧版时显示暂无可信结果。单靠同版本无冲突、总行数相等或区间行存在，都不能证明没有漏采。
+
+- 已有可信完整快照，只需有访问的日期时，沿用[冲突检查与整批切换](#revision-conflict)。需要连续日线时可在确认完整后补日历。
+- 单来源、小规模、可提供独立版本清单时，在原刷新作业中调用 [`publish_covered`](../../labs/clickhouse-visit-pv-uv/verify_coverage.py)。先检查同版本冲突，再按[清单差集 SQL](../../labs/clickhouse-visit-pv-uv/coverage-check.sql)核对整批历史，包含撤销和移出首页的记录。只有批号、结算日、清单条数和每个版本内容都对得上，才给缺失日期补零、复核日行及区间行并一起发布。代价是额外保存和扫描全量版本。
+- 对账失败时，回查来源并用更高批号重建完整输入。不要把收到的明细反向当作独立清单。如果两端一起漏掉同一事件，仍需采集侧另行证明。多发布者需另行协调，不依赖这里的单写者重试判断。
+
+本地已有 ClickHouse 22.8 镜像时，运行 `python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --coverage`。[运行入口](../../labs/clickhouse-visit-pv-uv/verify_docker.py) · [2026-12-15 单节点 22.8.21.38 证据](../../labs/clickhouse-visit-pv-uv/README.md#coverage-gate)。漏撤销且总数相同仍保留第 2 批。补全后区间从 3 次访问改为 2 次，登录人数仍是 1。6 个版本全漏时保留第 7 批，完整撤销后才发布全零。上游回执为测试输入，未验证真实采集链路。

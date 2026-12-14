@@ -88,8 +88,10 @@ if __name__ == "__main__":
         from verify_function_scope import exercise
     elif sys.argv[1:] == ["--publication"]:
         from verify_publication import exercise
+    elif sys.argv[1:] == ["--coverage"]:
+        from verify_coverage import exercise
     elif not sys.argv[1:]:
         exercise = verify_visit
     else:
-        raise SystemExit("usage: verify_docker.py [--revision | --function-scope | --publication]")
+        raise SystemExit("usage: verify_docker.py [--revision | --function-scope | --publication | --coverage]")
     verify(exercise)

@@ -44,6 +44,10 @@ def current(db):
 
 
 def publish(db, batch):
+    return publish_with(db, batch, build_candidate)
+
+
+def publish_with(db, batch, prepare):
     # One writer, immutable batch IDs, one fixed report scope. Never retry a swap blindly.
     source(batch)
     active = int(db.query("SELECT max(batch) FROM visit_release.live"))
@@ -52,7 +56,7 @@ def publish(db, batch):
     errors = conflicts(db, batch)
     if errors:
         return "blocked", errors
-    candidate = build_candidate(db, batch)
+    candidate = prepare(db, batch)
     db.query(f"EXCHANGE TABLES visit_release.live AND {candidate}")
     return "published", []
 
@@ -71,14 +75,17 @@ def build_candidate(db, batch):
     return candidate
 
 
-def exercise(db):
-    check_revisions(db)
+def init_release(db):
     db.query("CREATE DATABASE visit_release ENGINE=Atomic")
     db.query("""CREATE TABLE visit_release.live (
         batch UInt64, grain String, report_day Nullable(Date),
         pv UInt64, guest_pv UInt64, login_uv UInt64
     ) ENGINE=MergeTree ORDER BY (batch, grain)""")
 
+
+def exercise(db):
+    check_revisions(db)
+    init_release(db)
     # An identical retry, with guest 0 replacing NULL, must pass.
     db.query("""INSERT INTO visit_revision VALUES
                 (102,1,'2026-12-08 04:00:00.000','home',0,1)""")

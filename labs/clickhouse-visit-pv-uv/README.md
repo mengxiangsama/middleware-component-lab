@@ -8,7 +8,7 @@
 
 1. 埋点明细用 UTC 时间，访问时确定账号身份。最小字段是 `page`、稳定的 `event_id`、`visited_at DateTime64(6, 'UTC')` 和 `member_id Nullable(UInt64)`。[测试建表和数据](verify.py)使用 MergeTree。旧表如果存 Unix 秒或已有页面映射，先核实其类型、单位、匿名标记与事件 ID，再映射到这四列；不能把现有自增日志行 ID 无条件当成重送时不变的事件 ID。
 2. 数据服务对 [报表 SQL](report.sql) 绑定页面和开始/结束日期；12 月 8–9 日的参数是 `home / 2026-12-08 / 2026-12-10`。结束日期不含当日零点。先在服务端验证日期和区间上限。
-3. 看板趋势使用 `DAY`，顶部卡片使用 `PERIOD`。没有观测到访问的日期没有日行，完整性已确认时可以连接日期维表补 0；如果采集状态未知，不能把缺失说成 0。
+3. 看板趋势使用 `DAY`，顶部卡片使用 `PERIOD`。没有观测到访问的日期没有日行，完整性已确认时可以连接日期维表补 0；如果采集状态未知，不能把缺失说成 0。可更正的埋点有独立来源清单时，见[先对账再补零](#coverage-gate)。
 
 同事件 ID 的页面、时间和登录身份必须在采集侧保持不变。SQL 只折叠规范化后相同的行，不会把改了身份或时间的两笔强行选一笔；实务中应在入口拒绝或隔离这种冲突。这个无版本查询不检测内容冲突。可更正且有权威版本的来源，先看[同版本冲突检查与整批拒发](#revision-conflict)。没有稳定事件 ID 时，应先明确表中一行是否就是一次访问，不要用会员和秒时间替代事件 ID，否则两次真实点击可能被吞掉。
 
@@ -138,3 +138,49 @@ PASS batch 4: repaired period PV/UV=4/2; retry and stale batch kept active=4
 仅验证单节点固定范围的小表全量刷新。未验证采集端入库拦截、真实权威裁决、进程掉电、跨分片发布、分区增量重建、旧表保留策略、Quick BI 或大表性能。历史 22.8.5.29 的 HTTP 用例与本次容器验证分开记录。
 
 [22.8 并列 argMax 示例](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/aggregate-functions/reference/argmax.md) · [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) · [Atomic 数据库](https://clickhouse.com/docs/engines/database-engines/atomic) · [EXCHANGE TABLES](https://clickhouse.com/docs/sql-reference/statements/exchange) · [返回场景](../../docs/scenarios/visit-pv-uv.md#revision-conflict)
+
+<a id="coverage-gate"></a>
+
+## 看板断了一天，怎样确认能补零？
+
+**解决什么业务问题？** 首页展示连续两天的趋势。第二天最后一条有效访问可能已被撤销，也可能根本没有收到那天的明细。两种情况下 [原查询](revision-report.sql) 都可能缺一行。直接补零会把漏数当成业务下降。
+
+**建议怎么使用？** 对能提供独立完整清单的小批量来源，在切换看板之前调用 [`publish_covered`](verify_coverage.py)。未结算或对账失败时继续读上次发布的 `visit_release.live`，并由调用方提示数据延迟。已由可信来源保证完整且接受稀疏日期的报表可沿用 [`--publication`](#revision-conflict)，省掉一次全量对账。
+
+### 在刷新作业中接入
+
+1. 沿用 [版本明细结构](verify_revision.py) 和 [单发布者的 Atomic 发布表](verify_publication.py)。固定来源、全局唯一事件 ID、页面 `home`、北京时间 2026-12-08 至 09 两天，结束边界是 10 日零点。批号严格递增，事件版本与批号分开。每次重建都封存不可变的完整历史，不能只发增量。
+2. 生产者独立给出批次 `N` 的结算凭据 `Receipt(N, ("2026-12-08", "2026-12-09"), 4)` 和同结构清单 `visit_release.expected_N`。示例中的 4 是去除相同重投后的版本条数，含已撤销和移出查询范围的版本。收到的明细另存为 `visit_release.events_N`。即使清单为空也要有明确的零条凭据、两天结算声明及两张空表。示例用合成数据模拟这份上游声明，不能从接收表生成它。
+3. 先沿用[同版本冲突检查](revision-conflicts.sql)，再用[双向对账](coverage-check.sql)比较事件、版本、UTC 毫秒时间、页面、身份及有效标记。仅在本例匿名约定下 `NULL` 和 `0` 等价。合并两侧后按完整内容分组，检查清单条数和两侧独有的条数。例如漏了撤销却多了一条订单页访问，虽各有 4 个版本，仍会得到 `missing=1, extra=1`。
+4. 核对通过后，先按事件取最新版，再筛页面、日期和有效性。只在候选表给缺失的日行补 0。核对每天恰有一行、区间恰有一行、各日 PV 和游客 PV 分别加总等于区间值。区间登录 UV 从明细重算。最后执行一次 `EXCHANGE TABLES`。每次读报表应使用同一批次，跨多次读取时需核对批号。
+5. 同版冲突返回 `blocked`，凭据或差集异常抛出 `Incomplete`。两者都在切换前结束。丢失输入时回查来源，用更高批号重新封存。若切换响应丢失，先读线上表的批号，同批已生效或批号更旧时跳过。不要直接交换旧候选表。不同发布者同时写、输出跨分片、清单本身失真和来源与接收端同时漏数均不在保证范围内。
+
+### 运行与验收
+
+本机 Docker Unix socket、已有 `clickhouse/clickhouse-server:22.8` 镜像和 Python 3.9+ 即可。在仓库根目录执行下列命令。[运行器](verify_docker.py)使用镜像 ID、独立容器、禁用外部网络、无端口映射、数据和日志用 tmpfs。结果从真实表读取并断言，成功时退出码为 0，结束前删除测试容器。
+
+```sh
+python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --coverage
+```
+
+**2026-12-15 实测**，macOS 26.5 arm64、CPython 3.13.7、Docker Desktop 27.3.1、Linux arm64 容器、ClickHouse Server 22.8.21.38。以下批号属于本例，独立于前一节。
+
+```text
+PASS empty: no/wrong/partial receipt or short manifest blocked; closed zero -> 2 days + period
+PASS replay: NULL/0 counted once; daily UV=1+1, period PV/guest/UV=3/1/1
+PASS missing day, swapped withdrawal, changed payload and conflict all keep live=2
+PASS repaired: live=7 day 2 zero, period PV/guest/UV=2/1/1; retry and stale safe
+PASS 6 missing versions keep live=7; all 3 visits withdrawn with full history -> live=9 all zero
+```
+
+| 批次 | 核对点 | 应读到的结果 |
+| --- | --- | --- |
+| 1 | 无凭据、批号错误、少一天或清单条数不足，随后明确结算为零 | 先无发布行，确认后两条日行和一条区间行全为零 |
+| 2 | 一位会员跨天访问，另有一次游客访问及重投 | 两天登录 UV 各 1，区间登录 UV 仍为 1 |
+| 3–6 | 少一天、等量替换撤销且重试、同键有效标记被改、同版身份冲突 | 都保留第 2 批的 3 PV、1 游客 PV、1 登录 UV |
+| 7 | 补全撤销，再重试本批和旧批 | 第二天为零，区间 2 PV、1 游客 PV、1 登录 UV |
+| 8–9 | 同一份六版本清单，先漏掉全部版本，再收到完整的三次访问与三次撤销 | 原始区间查询都为零。第 8 批被拒，第 9 批发布全零 |
+
+这里只验证单节点对账、重算和发布。未实测上游结算与回执传输、生产采集、BI 页面、并发发布或大批量成本。
+
+[22.8 UNION ALL](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/select/union.md) · [分组与 NULL](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/select/group-by.md) · [条件聚合示例](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/aggregate-functions/combinators.md) · [原子切换](https://clickhouse.com/docs/sql-reference/statements/exchange) · [返回看板场景](../../docs/scenarios/visit-pv-uv.md#coverage-gate)
