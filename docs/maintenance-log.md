@@ -4818,3 +4818,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　原订单与仓库上限按组隔离，错误摘要在建容器前拒绝。JDK 17.0.16 和 21.0.5 分别拒绝八类坏模板。根项目 `./mvnw -B verify` 通过 11 项，跳过 3 项 Broker 用例。Skill 格式、302 处本地引用、42 个场景及 192 条标注问法通过。按混版和旧版重发找到联调证据，跨机房重启仍缺实测。另查仓区配额、发货租约、承运回执和访问看板。未安装或调用客户端 Skill。
 
 **清理**　含启动排查在内的 7 个容器已按 ID 核实移除，无残留端口监听。未拉取或删除镜像。已清理发行包、隔离 Maven、JAR、SDK 测试数据和构建目录。远端确认后清理一次性检出与校验依赖。
+
+## 2026-12-14 22:00（北京时间）· 商城真实零价与未定价的续页
+
+**选题与入口**　先同步 main 检查首页、组件、Skill、场景、待办及近期记录。接续价格发布验证：上一轮用 NULL 区分未定价，未验跨进 NULL 分组的续页。既有会员报价版本是相邻方案，不代替本轮边界。[MySQL NULL](https://dev.mysql.com/doc/refman/8.0/en/working-with-null.html)、[LIMIT 排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)及 [8.0.46 ORDER BY 测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/order_by.test)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffb579a1f0a730de172df716ad52f6c2c5011e38)。
+
+**实测**　托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。两次 `sh labs/mysql-sku-price-publication/verify.sh --page`、原无参扩列及回填回归通过。默认升序把无价排前，COALESCE 把真零与无价合并，普通二元游标到不了 NULL；明确分支后每页两项 2/1 → 4/3 → 5/6。同价并排、真正零价保留、NULL 不变。发布两项后独立读取的实时游标重复 2、漏新增低价 5，同一 REPEATABLE READ 只读事务保持原三页。只验证库内数据与固定快照语义，无真实 Web/Java、快照版本服务、性能或线上价格变更。
+
+**Skill 与清理**　42 场景、193 案例，按「真实零价和空价翻页」找到新段落、代码与实测；格式、原生发现的缺失与启用均通过，无客户端模型调用。记录镜像和生成物基线；三个临时实例、下载和解包目录已清，无 JAR 或 Docker 镜像，不动共享缓存。非强推，核对远端再移除检出。
