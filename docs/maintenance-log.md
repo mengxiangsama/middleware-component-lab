@@ -4846,3 +4846,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　无参数与 `--restart` 通过。根项目 Maven 3.9.11 执行 `./mvnw -B verify`，11 项通过、3 项 Broker 用例跳过。Skill 格式、1092 处本地引用、42 个场景和 200 条标注问法通过。区分本地记账、首发回包和整机掉电，抽查运单、佣金、关单、活动文案与发货租约。未安装或调用客户端 Skill。
 
 **清理**　测试进程均退出，文件库、临时 JAR、编译目录和隔离 Maven 已移除。Docker 仅核查基线。远端确认后清理一次性检出与校验依赖。
+
+## 2026-12-14 23:00（北京时间）· 较小自增号晚提交，发货事件不该漏
+
+**选题与入口**　先同步 main 查场景、组件、Skill、待办及近期证据。原 MySQL＋JetStream 已验证发送标记和消费者重放，但尚未覆盖错误扫描进度让事件永不投递。接续现有同库待发事件教程，复用原任务身份、领取代数和下游代码，增加两事务反序提交对照。[MySQL 自增](https://dev.mysql.com/doc/refman/8.0/en/innodb-auto-increment-handling.html) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [JetStream](https://docs.nats.io/nats-concepts/jetstream) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8b0a9123338fd777a2f819bb613df09eac8a01d0)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS、nats-py 2.13.0、JetStream 2.15.3。两次 `sh labs/nats-mysql-shipment-outbox/verify.sh --late-commit` 和无参回归通过。1 先分配、2 先提交；下游先见 202/12，1 提交后用进度 2 查仍为空。现有按待发与租约扫描、发布并标记，补得 201/7；JetStream 序号 1、2，两个业务投影各一条，无待 ACK。无严格按业务顺序、真实发货、集群或吞吐保证。
+
+**Skill 与清理**　42 场景、201 案例，能按晚提交定位原场景与可运行联调；格式和原生发现开关通过，无客户端模型调用。记录生成物/镜像基线，三组 SQL 与 JetStream、独立下载和解包已清，无 Docker 或 JAR，不动共享缓存。非强推，核对远端后移除一次性检出。
