@@ -34,8 +34,14 @@ public final class Verify {
         // Fixed locale/keys in this lab. One ordered update stream per locale in service.
         void apply(String body) throws IOException {
             if (body.length() > 16_384) throw new IllegalArgumentException("bundle too large");
-            var parsed = new Properties();
+            var parsed = new Properties() {
+                @Override public synchronized Object put(Object key, Object value) {
+                    if (containsKey(key)) throw new IllegalArgumentException("duplicate template key");
+                    return super.put(key, value);
+                }
+            };
             parsed.load(new StringReader(body));
+            if (parsed.size() != 2) throw new IllegalArgumentException("expected exactly banner and detail");
             var candidate = Map.of("banner", required(parsed, "banner"), "detail", required(parsed, "detail"));
             candidate.values().forEach(Verify::validate);
             active.set(candidate);
@@ -134,6 +140,8 @@ public final class Verify {
             reject(templates, bundle(REORDERED, GOOD + " {4}"), active);
             reject(templates, "banner=" + GOOD + "\n", active);
 
+            reject(templates, bundle(GOOD, GOOD) + "detail=" + REORDERED, active);
+            reject(templates, bundle(GOOD, GOOD) + "revision=7", active);
             templates.apply(bundle(REORDERED, GOOD));
             var reordered = templates.render(PROBE);
             check(reordered.equals(Map.of("banner",
@@ -144,7 +152,7 @@ public final class Verify {
                     "different request values");
             System.out.println("default US: " + usingDefault);
             System.out.println("validated id-ID: " + goodMessage);
-            System.out.println("six invalid properties bundles rejected; both previous templates unchanged");
+            System.out.println("eight invalid properties bundles rejected; both previous templates unchanged");
             System.out.println("reordered release: " + reordered.get("banner"));
         } finally {
             Locale.setDefault(Locale.Category.FORMAT, previous);

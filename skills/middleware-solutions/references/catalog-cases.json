@@ -1872,6 +1872,25 @@
     ]
   },
   {
+    "question": "Nacos活动文案发布成功，详情没显示还差多少，怎样避免横幅和详情混版？活动文案重复键呢？",
+    "index_cues": ["Nacos活动文案", "横幅和详情混版", "活动文案重复键"],
+    "scenarios": ["localized-promotion-template"],
+    "evidence": ["labs/nacos-order-config/README.md", "labs/nacos-order-config/src/test/java/PromotionTemplateTest.java", "labs/jdk-localized-template-reload/Verify.java"]
+  },
+  {
+    "question": "重发旧文案后已有订阅仍显示新版，新订阅读到旧版，是哪里缺了版本记录？",
+    "index_cues": ["重发旧文案", "新订阅读到旧版"],
+    "scenarios": ["localized-promotion-template"],
+    "evidence": ["labs/nacos-order-config/verify.sh", "labs/nacos-order-config/src/test/java/PromotionTemplateTest.java", "labs/nacos-order-config/README.md"]
+  },
+  {
+    "question": "已验证活动文案在多个机房进程重启后仍一致且不会倒退吗？",
+    "index_cues": ["活动文案跨机房重启防回退"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["重发旧文案"], "scenarios": ["localized-promotion-template"]}
+  },
+  {
     "question": "前N次后N次参与候选中，同一人多次参与只一份资格，应该先按人去重还是先取记录？",
     "index_cues": [
       "前N次后N次参与候选",
