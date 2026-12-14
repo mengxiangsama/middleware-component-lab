@@ -12,3 +12,11 @@
 例如 7 人首日共消费 9 分，即首日总额 **9 分**、LTV0 **1.29 分/人**。次日再消费 198 分，累计到次日 207 分、LTV1 **29.57 分/人**。累计分母包含 6 个没有花钱的人；合并不同大小的注册队列时按各队列人数加权。报表集成要显式标明“分/元、总额/人均、当日/累计”和覆盖人数，不能用默认填零代替完成标记。
 
 运行 `sh labs/mysql-cohort-payment-ltv/verify.sh`。2026-12-11 的隔离 MySQL 8.0.46 测试包含同额不同事件、双源完成缺口、跨日毫秒边界、注册前消费和真零；没有连接 Quick BI、实际商城或退款。只要统计精确日活跃的，请看[留存](signup-cohort-retention.md)；只要统计全站历史首次付款人数，请看[首付](first-payment-cohort.md)。
+
+<a id="same-cohort-curve"></a>
+
+## 总览累计 LTV 下跌，先核对每一列是不是同一批人
+
+**建议**：画累计趋势时，以最远展示天数的双源覆盖选一批完成队列，同一条线的金额和分母都固定这批人；每个天数用各自完整队列的方式可另做覆盖总览，不用于解释同一批用户的增长。
+
+[接入、命令及验证](../../labs/mysql-cohort-payment-ltv/README.md#same-cohort-curve) · [SQL](../../labs/mysql-cohort-payment-ltv/ltv.sql) · [口径对照](../../labs/mysql-cohort-payment-ltv/verify_ltv.py)。MySQL 8.0.46 实测逐列换人时 114.33→28.38 分/人；固定 8 人时 3.63→28.38。无共同队列则待统计，队列明细不受影响。未接 Quick BI 或退款表。

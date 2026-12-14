@@ -258,7 +258,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [注册队列留存真零与待统计](../scenarios/signup-cohort-retention.md)：按完整观察日统计精确第 N 天回访，汇总分母随留存窗口变化。见 [MySQL 实测](../../labs/mysql-cohort-retention/README.md)。
 
-[新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。
+[新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖；[累计曲线固定同一批人](../scenarios/signup-payment-ltv.md#same-cohort-curve)。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。
 
 [默认地址与发货快照](../scenarios/shipment-address-snapshot.md)：同一 MySQL 行锁决定改址或建立承运意图；旧消息不覆盖新版本。
 

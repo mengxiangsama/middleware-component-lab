@@ -2550,5 +2550,21 @@
       "labs/mysql-sku-price-publication/display-price.sql",
       "labs/mysql-sku-price-publication/PriceResponse.java"
     ]
+  },
+  {
+    "question": "累计 LTV1 比 LTV0 更低，怎样按最远天数共同覆盖来固定同一批注册队列？",
+    "index_cues": [
+      "累计 LTV1 比 LTV0 更低",
+      "固定同一批注册队列",
+      "最远天数共同覆盖"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/README.md",
+      "labs/mysql-cohort-payment-ltv/ltv.sql",
+      "labs/mysql-cohort-payment-ltv/verify_ltv.py"
+    ]
   }
 ]

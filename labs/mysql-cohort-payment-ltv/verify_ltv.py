@@ -46,9 +46,9 @@ def exercise(cfg, _data):
            ('2026-12-02','mall'),('2026-12-02','draw'),
            ('2026-12-03','mall'),('2026-12-04','mall'),('2026-12-04','draw')""")
 
-        def report(today="2026-12-05"):
+        def report(today="2026-12-05", *, same_cohorts=False, horizon=1):
             cur.execute(SQL, {"first_registration":"2026-12-01", "last_registration_excl":"2026-12-04",
-                              "current_business_day":today, "max_day_no":1})
+                              "current_business_day":today, "max_day_no":horizon, "same_cohorts":same_cohorts})
             return {(scope, day, idx): tuple(fields) for scope, day, idx, *fields in cur.fetchall()}
 
         a, b, c = (date(2026,12,d) for d in (1,2,3))
@@ -67,6 +67,30 @@ def exercise(cfg, _data):
         assert revised["COHORT",b,1] == (1,1,None,20,Decimal("20.00")), revised
         assert revised["TOTAL",None,1] == (9,9,None,227,Decimal("25.22")), revised
         assert report("2026-12-03")["COHORT",b,1] == (1,0,None,None,None)
+        # Large first-day spend from an immature cohort can make an aggregate gross LTV fall
+        # if every column uses a different population. The underlying cohorts did not fall.
+        cur.execute("INSERT INTO captured_purchase VALUES ('mall',5,9,'2026-12-02 16:00:00.001',1000)")
+        cur.execute("DELETE FROM coverage WHERE business_day='2026-12-04' AND stream='draw'")
+        dynamic = report()
+        common = report(same_cohorts=True)
+        assert dynamic["TOTAL",None,0] == (9,9,1029,1029,Decimal("114.33")), dynamic
+        assert dynamic["TOTAL",None,1] == (9,8,None,227,Decimal("28.38")), dynamic
+        assert common["TOTAL",None,0] == (9,8,29,29,Decimal("3.63")), common
+        assert common["TOTAL",None,1] == (9,8,None,227,Decimal("28.38")), common
+        for key in dynamic:
+            if key[0] == "COHORT":
+                assert dynamic[key] == common[key], key
+        assert common["COHORT",c,0] == (1,1,1000,1000,Decimal("1000.00"))
+        assert common["COHORT",c,1] == (1,0,None,None,None)
+        # D2 is incomplete for all cohorts, so a comparable curve must not insert fake zeros.
+        no_eligible = report(today="2026-12-03", same_cohorts=True, horizon=2)
+        for day_no in range(3):
+            assert no_eligible["TOTAL",None,day_no] == (9,0,None,None,None), no_eligible
+        assert report(same_cohorts=True, horizon=0) == report(horizon=0)
+        print("changing eligible cohorts: 9 people D0=114.33 -> 8 people D1=28.38")
+        print("fixed eligible cohorts: 8 people D0=3.63 -> D1=28.38, "
+              "immature cohort detail D0=1000.00; no common cohorts -> NULL, not zero")
+
         print("Dec1: 7 members, 9 cents D0, 1.29 D0/person, 207 cumulative D1, 29.57 D1/person")
         print("D1: incomplete Dec3 -> 207/7=29.57; after both streams complete -> 227/9=25.22; a complete empty cohort is zero")
 

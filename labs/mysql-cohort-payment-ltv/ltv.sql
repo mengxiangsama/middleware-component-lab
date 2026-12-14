@@ -3,7 +3,8 @@ args AS (
  SELECT CAST(%(first_registration)s AS DATE) AS reg_start,
         CAST(%(last_registration_excl)s AS DATE) AS reg_end,
         CAST(%(current_business_day)s AS DATE) AS today,
-        CAST(%(max_day_no)s AS UNSIGNED) AS max_day
+        CAST(%(max_day_no)s AS UNSIGNED) AS max_day,
+        %(same_cohorts)s AS same_cohorts
 ),
 day_numbers AS (
  SELECT 0 AS day_no
@@ -50,14 +51,23 @@ cohort_rows AS (
                          AND p.paid_day BETWEEN r.cohort_day AND r.observe_day
  GROUP BY r.cohort_day,r.day_no,r.registered,r.window_complete
 ),
+eligible_through_max AS (
+ SELECT r.cohort_day
+ FROM cohort_rows r CROSS JOIN args a
+ WHERE r.day_no=a.max_day AND r.window_complete
+),
 included AS (
  SELECT 'COHORT' AS scope, cohort_day, day_no, registered,
         IF(window_complete,registered,0) AS observed_registered, cumulative_cent
  FROM cohort_rows
  UNION ALL
- SELECT 'TOTAL', NULL, day_no, SUM(registered),
-        SUM(IF(window_complete,registered,0)), SUM(cumulative_cent)
- FROM cohort_rows GROUP BY day_no
+ SELECT 'TOTAL', NULL, r.day_no, SUM(r.registered),
+        SUM(IF(r.window_complete AND (NOT a.same_cohorts OR e.cohort_day IS NOT NULL),
+               r.registered,0)),
+        SUM(CASE WHEN NOT a.same_cohorts OR e.cohort_day IS NOT NULL THEN r.cumulative_cent END)
+ FROM cohort_rows r CROSS JOIN args a
+ LEFT JOIN eligible_through_max e ON e.cohort_day=r.cohort_day
+ GROUP BY r.day_no
 )
 SELECT scope,cohort_day,day_no,registered,observed_registered,
        IF(day_no=0,cumulative_cent,NULL) AS first_day_total_cent,
