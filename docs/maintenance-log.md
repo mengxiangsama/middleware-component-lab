@@ -4612,3 +4612,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **组合实测**　托管 Debian 13.7 x86_64 / CPython 3.12.16 / NATS 2.15.3 + nats-py 2.13.0 / MySQL 8.0.46 InnoDB TCP/TLS + PyMySQL 1.1.2。实际一次排程到期送达 2 次，各在首 SKU 后故障回滚，订单仍 PENDING、库存 7/11；告警原 Stream 序号、投递次数 2，待确认归零但 Limits Stream 中仍有正文，无第 3 次交付。在合成失败恢复后，MySQL 独立补扫仅关 11、释库到 10/15；第二扫空，旧提醒再送不改结果；已付和未到期对照不动。暖、冷 `sh labs/nats-mysql-order-timeout/verify.sh --max-deliver` 和原一次排程与停机回归通过。非真实支付、真实告警留存、自动死信重驱、集群或生产延迟。
 
 **Skill 与清理**　38 场景 / 148 问法，人工区分耗尽、没发、Redis 裁剪及渠道真实扣款；格式、索引、Git、Shell 与原生发现正反通过，无模型或用户客户端调用。本轮 Broker、MySQL 和独立测试路径关闭清除，预取约 263 MiB 及冷跑数据已删除，基线零 JAR、无 Docker 镜像，不改共享缓存；核对远端再删除一次性检出。
+
+## 2026-12-14 10:00（北京时间）· 同库跨仓调拨，Redis 不应看到半笔
+
+**选题**　10:00 开始。旧按仓版本与冷缓存回填适用于独立仓变动，但同一 SKU 调拨要求两端同一时刻记账，消息拆开仍会跳数量。在同库事务锁 SKU 根行，原号幂等、扣加同进退，写 outbox 完整两仓版；Redis 按版比较并一键原子发布，展示不代替结算。[场景](scenarios/stock-display-out-of-order.md#warehouse-transfer) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9ade8e270af043960fd4de74567a33cde5cfeed3) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Redis WATCH](https://redis.io/docs/latest/commands/watch/) · [Redis HSET](https://redis.io/docs/latest/commands/hset/)。
+
+**组合实测**　托管 Debian 13.7 x86_64、CPython 3.12.16、MySQL 8.0.46 InnoDB TCP/TLS / PyMySQL 1.1.2、Redis 7.4.12 / redis-py 5.2.1。独立连接读到旧 7/3 直到提交；只扣后故障回滚，无 outbox 或收据。调拨 4 后 3/7，逐仓发布两个顺序分别见错误中间总量 6、14；整版为 10。第二次 4/6，真实 WATCH/EXEC 竞争后旧的相邻大整数版本不覆盖新版，TTL 不延长、冷键不由消息重建。原号重试、异参、不足和同版内容冲突验证。暖与冷 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-transfer` 及逐仓版本回归通过；非实际调拨物流、跨库或 Broker，冷键完整初始化另有既有证据。
+
+**Skill 与清理**　38 场景 / 149 问法；人工比对独立仓、调拨与下单；格式、Shell、Git、原生发现正反通过，无模型或用户端调用。测试 Redis/MySQL 全退出，预取约 284 MiB、冷跑构建与独立数据删除，零 JAR、Docker 不可用无镜像，不动共享缓存；远端核对后删除一次性检出。
