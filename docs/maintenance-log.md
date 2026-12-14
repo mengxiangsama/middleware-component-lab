@@ -5038,3 +5038,13 @@ Skill 格式、链接、42 场景/255 案例通过，临时发现开关均核对
 OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB/TLS。跑 `sh labs/mysql-wallet-reversal-write/verify.sh --spend`，在 MySQL 实际观测钱包锁等待。提交后 1000+8000−7000=2000；回滚后 1000 且无返还或扣分记录，重新返还后原扣分号重试成功；重放不增减、换额拒绝、其他钱包不变。默认和 `--shared-balance` 回归通过。未验真实商城授权、跨库、生产故障或负载。
 
 Skill 格式、链接、42 场景/260 案例通过，临时项目发现开关核对，未调用模型。三个 MySQL 测试实例、私用下载及解包依赖已清理；JAR 基线不变，云电脑无 Docker。远端确认和临时检出清理见 Activity。
+
+## 2026-12-15 07:00（北京时间，Mac）· 合成活动第二页为空，核对分页插件和下架时点
+
+**选题与入口**　已有活动列表验证了候选交集，未解释分页总数异常。基于 `b9f4bad` 同步，快进合入钱包兑换与维护记录至 `a696093`。在[活动候选分页](scenarios/activity-candidate-filter.md#consistent-page)补充[短事务入口与双连接测试](../labs/mybatis-plus-activity-candidates/Paging.java)、[运行与证据](../labs/mybatis-plus-activity-candidates/README.md#consistent-page)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eccf47953b7bb674e2b1de153af49fb3be52a958)。
+
+**实测**　macOS 26.5 arm64、OpenJDK 21.0.5、MyBatis-Plus 3.5.16、Connector/J 8.4.0、MySQL 8.0.46 InnoDB。缺少分页插件时第二页每页一条却得到两条、总数 0。启用后，计数 2 和取第二页之间由另一连接提交下架 102。读已提交事务和可重复读自动提交均读到空页，可重复读短事务仍读到 102。新请求总数 1，第二页为空。参与时仍需复核有效性。未接真实活动服务，未验证跨请求固定版本。
+
+**回归与检索**　运行 `sh labs/mybatis-plus-activity-candidates/verify.sh --pages`，含全新下载和整合后复跑共三次通过。无参数原列表输出与基线一致。根 Maven 通过 11 项，跳过 3 项 RocketMQ 用例。Skill 格式、1132 处本地引用、9 处分页锚点、42 个场景与 264 条标注问法通过。新增三条分页问题命中现有场景，跨请求固定快照判为缺口。抽查原活动列表、钱包等六条问法。未安装或调用客户端 Skill。
+
+**清理**　已核对 11 个进程组退出和 8 个测试目录清除。临时 MySQL、数据、证书、JAR、编译产物、独立驱动与隔离 Maven 已清理。Docker 仅清点。远端核实后清理一次性检出及校验依赖。
