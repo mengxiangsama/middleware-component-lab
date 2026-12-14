@@ -4678,3 +4678,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归和检索**　JDK 17.0.16、Maven 3.9.11 的 `./mvnw -B verify` 采用隔离仓库，14 项中 11 项通过，3 项 Broker 测试跳过。基线 `eaf5179`，合入远端 `7c752b8` 后重验 Skill 文件头、链接与目录，40 个场景、158 条标注用例通过。按 Skill 流程演练鉴权读超时、登录写入和退出重试，能追到例程与证据。另查 Redis Streams 发货重领和 Quartz 漏触发关单，均命中各自场景。未安装或调用客户端 Skill。
 
 **清理**　Redis 进程、HTTP 和转发线程已退出，暂扣 PONG 时中断也能回收连接。已移除隔离数据、源码构建目录、虚拟环境、对照副本、Maven 下载和项目构建产物。未创建 Docker 资源，未清理共享缓存。临时检出待远端核实后移除。
+
+## 2026-12-14 16:30（北京时间，Mac）· 同一票快递查回不同运单，重启后仍待核查
+
+**选题**　从 `c25216d` 同步。检查近期开单、订单、会话和退款方案后，优先修复[快递查单](scenarios/carrier-create-unknown.md#conflict-review)的恢复误判。旧版接受 A、拒绝 B 后，新进程只看到已创建，实测返回 `FOUND`。新版保留两份分类快照，按引用和规范化新回执去重。恢复时一并读取已提交的冲突，返回 `REVIEW_REQUIRED`。见 [SQLite 组件入口](components/database-connectivity.md)、[运行命令与证据](../labs/python-carrier-create-unknown/README.md#conflict-review)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d64b91abf8a2abf7dd5619c3ac7a2f5ce27e3b53)。
+
+**实测**　macOS 26.5 ARM64、CPython 3.13.7、SQLite 3.50.4。从仓库根运行 `python3 -B labs/python-carrier-create-unknown/verify.py` 和 `python3 -B labs/python-carrier-create-unknown/verify_restart.py`，最终版各三次通过。重复 B 和重放 A 后仍有一条冲突。注入写入中止后异常上抛，保留原回执重试两次只新增一条。WAL 模式下两次 HTTP 查询得到不同主单，冲突提交后强停子进程，接手者仍待核查，零额外查询或创建，其他票正常。回归了发送前强停和承运端已创建后强停。回环承运端为合成夹具，未验证真实渠道、提交前丢失的回执恢复或人工解锁。[SQLite 冲突处理](https://sqlite.org/lang_upsert.html) · [隔离](https://sqlite.org/isolation.html)。
+
+**回归与检索**　JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，14 项中 11 项通过，3 项 Broker 测试跳过。Skill 文件头、链接、索引和 Git 差异检查通过，40 个场景、161 条标注问法。按 Skill 检索冲突重启、重复入库和写入失败，均定位到查单例程。另查供应商 Excel 冲突和任务重领，边界清晰。未安装或调用客户端 Skill。
+
+**清理**　核对测试进程组均已退出，监听端口关闭，临时库、对照数据、Maven 独立下载和构建产物已清理。未创建 Docker 资源，未清理共享缓存。临时检出待远端确认后清理。
