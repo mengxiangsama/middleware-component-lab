@@ -412,6 +412,25 @@
     }
   },
   {
+    "question": "供应商只给了一份发货 Excel，首条正确却漏了最后一行运单，openpyxl 只读到 A1:B2 怎么排查？",
+    "index_cues": ["发货表漏掉末行", "openpyxl只读范围过小"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/README.md"]
+  },
+  {
+    "question": "发货表和出库清单的行数、件数都相同，重复运单却替掉了另一单，入库前怎样拦下来？",
+    "index_cues": ["发货清单等量换单", "核对运单重复次数"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/README.md"]
+  },
+  {
+    "question": "没有独立出库记录，能只靠重扫发货 XLSX 证明供应商一单都没漏吗？",
+    "index_cues": ["仅凭发货文件证明没有漏单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货表漏掉末行"], "scenarios": ["shipment-file-import"]}
+  },
+  {
     "question": "批量发货的 Excel 里订单号 19 位，行号有 -1 后缀还报 Long 转换，怎么导入 MySQL 不丢零也不重写原运单？",
     "index_cues": ["批量发货Excel", "19位订单号带后缀", "导入误把行号转Long"],
     "scenarios": ["shipment-file-import"],

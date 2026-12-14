@@ -1,10 +1,11 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from zipfile import ZipFile
 
 from openpyxl import Workbook, load_workbook
 
-from import_shipments import read_shipments
+from import_shipments import read_shipments, read_verified_shipments
 
 ID = 2127309374354919425
 
@@ -33,6 +34,74 @@ class ShipmentWorkbookTest(unittest.TestCase):
         ids = ("000123", "123", str(ID), str(ID + 1), "JC-0001-A")
         self.save([(identity, i + 1, "@") for i, identity in enumerate(ids)])
         self.assertEqual(read_shipments(self.path), [(s, i + 1) for i, s in enumerate(ids)])
+
+    def understate_range(self):
+        # Change only the dimension of our own three-row fixture, leaving row 3 intact.
+        changed = self.path.with_name("short-range.xlsx")
+        with ZipFile(self.path) as src, ZipFile(changed, "w") as dst:
+            for info in src.infolist():
+                data = src.read(info)
+                if info.filename == "xl/worksheets/sheet1.xml":
+                    marker = b'<dimension ref="A1:B3"'
+                    self.assertEqual(data.count(marker), 1)
+                    data = data.replace(marker, b'<dimension ref="A1:B2"')
+                dst.writestr(info, data)
+        return changed
+
+    def test_plausible_but_short_range_preserves_last_shipment(self):
+        expected = [("000123", 2), (str(ID) + "-1", 5)]
+        self.save([(s, n, "@") for s, n in expected])
+        path = self.understate_range()
+        wb = load_workbook(path, read_only=True)
+        try:
+            sheet = wb["shipments"]
+            self.assertEqual(sheet.calculate_dimension(), "A1:B2")
+            self.assertEqual(list(sheet.iter_rows(min_row=2, values_only=True)), expected[:1])
+        finally:
+            wb.close()
+        original = path.read_bytes()
+        self.assertEqual(read_shipments(path), expected)
+        self.assertEqual(read_verified_shipments(path, expected[::-1]), expected)
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_invalid_cells_beyond_declared_range_reject_the_batch(self):
+        for identity, quantity, cell in ((ID, 1, "A3"), ("=1+1", 1, "A3"), ("000456", 1.5, "B3")):
+            with self.subTest(identity=identity, quantity=quantity):
+                self.save([("000123", 2, "@"), (identity, quantity, "@")])
+                with self.assertRaisesRegex(ValueError, f"shipments!{cell}"):
+                    read_shipments(self.understate_range())
+
+    def test_missing_tail_quantity_after_blank_row_reports_physical_coordinate(self):
+        self.save([(None, None, None), ("000456", None, "@")])
+        with self.assertRaisesRegex(ValueError, "shipments!B3"):
+            read_shipments(self.understate_range())
+
+    def test_genuinely_short_workbook_requires_independent_manifest(self):
+        self.save([("000123", 2, "@")])
+        self.assertEqual(read_shipments(self.path), [("000123", 2)])
+        with self.assertRaisesRegex(ValueError, "missing=1, unexpected=0"):
+            read_verified_shipments(self.path, [("000123", 2), (str(ID) + "-1", 5)])
+        with self.assertRaisesRegex(ValueError, "missing=0, unexpected=1"):
+            read_verified_shipments(self.path, [])
+        self.save([])
+        self.assertEqual(read_verified_shipments(self.path, []), [])
+
+    def test_equal_totals_do_not_prove_the_same_shipments(self):
+        a, b = ("000123", 2), ("123", 2)
+        self.save([(s, n, "@") for s, n in (a, b, a)])
+        self.assertEqual(read_verified_shipments(self.path, [b, a, a]), [a, b, a])
+        for wrong, count in (([a, b, b], 1), ([a, a, ("other", 2)], 1),
+                             ([a, ("000123", 1), ("123", 3)], 2)):
+            with self.subTest(manifest=wrong):
+                with self.assertRaisesRegex(ValueError, f"missing={count}, unexpected={count}"):
+                    read_verified_shipments(self.path, wrong)
+
+    def test_bad_manifest_does_not_match_by_numeric_coercion(self):
+        self.save([("000123", 1, "@")])
+        for bad in (None, [("000123", True)], [("000123", 1.0)], [(123, 1)], [("", 1)]):
+            with self.subTest(manifest=bad):
+                with self.assertRaisesRegex(ValueError, "manifest"):
+                    read_verified_shipments(self.path, bad)
 
     def test_number_format_does_not_restore_lost_numeric_id(self):
         self.save([("000123", 1, "@"), (ID, 1, "@")])

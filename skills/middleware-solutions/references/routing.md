@@ -45,6 +45,7 @@
 | 想用现有发货表当商城订单、同 SKU 不同价拆包或最后一件分配 | [订单行与包裹分配](../../../docs/scenarios/shipment-order-line-allocation.md) | 区分原订单行、包裹分配、付款和发货分页；不要用 SKU、包裹头或假背包 ID 当订单行。取消前看[包裹分配释放](../../../docs/scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)，不要把承运商未知当未交运；[MySQL＋合成承运查原号](../../../docs/scenarios/shipment-order-line-allocation.md#handoff-original-reference)核对原行占用。 |
 | 发货异步导出撤权后旧下载链接还能用，重新授权要不要恢复旧文件 | [按授权代号检查发布和下载](../../../docs/scenarios/shipment-export-filter.md#export-grant-epoch) | 是发起人与当前权限变化；不是筛选零行、MyBatis 绑定、上传回执或承运商接口。已传出的不在撤权保障内。 |
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
+| 发货 Excel 首条正确但末行消失，或行数件数都对却换了一张运单 | [工作表范围与出库清单](../../../docs/scenarios/shipment-file-import.md#short-sheet-range) | 单表先查实际行，再按独立清单核对编号、件数与重复次数。少收整个文件查 multipart，多读其他页查页签选择。 |
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |
 | 发货 Excel 同号并发上传，重复点击或另一份已经换内容 | [并发上传按首次提交](../../../docs/scenarios/shipment-file-import.md#concurrent-upload-receipt) | 同内容返首份结果，换表 409；首份未提交回滚则不绑定，不是承运商下单。 |
 | 注册消息第二行 ID 越界，第一行要不要发 | [校验整条与死信](../../../docs/scenarios/signup-coupon-cdc.md#signup-coupon-invalid-row) | 合成坏包先全校验，限次后进死信；不同于合法消息首张已提交后的暂时错误。 |

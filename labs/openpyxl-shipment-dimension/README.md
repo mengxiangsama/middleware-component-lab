@@ -19,4 +19,6 @@ python3 -m venv .venv
 
 样例用当前进程生成真实 XLSX，随后只改测试副本的尺寸元数据，未访问业务工作簿。Linux CPython 3.12.16、openpyxl 3.1.5 实测。大批接入要对可信输入设置文件与行数上限，产物先暂存再提交；不要以重扫代替清单、重复键或账目核对。样例不覆盖所有设备的坏尺寸类型，不接数据库，也未实测网络导入。
 
+当声明看起来正常却漏掉末行，或总数相同但运单被替换时，见[按文本运单号和件数逐项核对](../openpyxl-shipment-text-ids/README.md#batch-integrity)。该入口在读取前统一重置范围，本页例程只针对 `A1:A1` 演示。
+
 [openpyxl 只读模式与使用范围](https://openpyxl.readthedocs.io/en/stable/optimized.html) · [openpyxl 上游](https://foss.heptapod.net/openpyxl/openpyxl)

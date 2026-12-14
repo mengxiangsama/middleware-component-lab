@@ -313,7 +313,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## openpyxl
 
-只读模式会用工作表的声明范围。用 [发货清单重扫](../../labs/openpyxl-shipment-dimension/README.md) 核对范围写错还是真少记录。
+只读模式会用工作表的声明范围。如果[首条发货记录正常但漏掉尾行](../scenarios/shipment-file-import.md#short-sheet-range)，先重置读取范围，再按[独立出库清单逐项核对](../../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)。声明为 `A1:A1` 时另见[发货清单重扫对照](../../labs/openpyxl-shipment-dimension/README.md)。
 
 发货金额不能直接用 Excel 旧公式缓存。运行 [openpyxl 结算公式缓存对照](../../labs/openpyxl-shipment-formula-cache/README.md)，核对缓存值、字面量输入和服务端计算差异。
 

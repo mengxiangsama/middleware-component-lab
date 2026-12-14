@@ -22,6 +22,15 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 2026-12-10 追加[重复表头实测](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)：A2、B2 同名时报两个坐标，数字行号报 B4，拒绝均无写入；更正后两条带后缀的长号和前导零运单保持独立，重传仅回放。[导入器源码](../../labs/poi-shipment-literal-id/ImportMysql.java)只使用合成中文模板和 POI，不代表已验证聚米或 EasyPOI 的注解。
 
+<a id="short-sheet-range"></a>
+## 发货 Excel 首行正常，为什么末行运单没读到？
+
+先区分少传了一份文件、少读工作表尾行、源文件本身缺单。单个 XLSX 已收齐、模板是 `shipments` 页的文本运单号和正整数件数两列时，在写入前用 [openpyxl 检查实际行](../../labs/openpyxl-shipment-text-ids/import_shipments.py)。只读模式下，声明范围即使是 `A1:B2` 也可能挡住第 3 行。`read_shipments` 重置读取范围，固定检查 A、B 列，保留前导零，遇到错误整批拒绝。
+
+有独立出库清单时用 `read_verified_shipments`，按「运单号原文、件数」及出现次数核对，不要求顺序一致。缺单或等量换单时先暂停写入并核对源端。只有文件时无法证明整批齐全。需要登记、重传幂等和并发控制的 Java 项目另看上面的 POI ＋ MySQL 方案，两种模板和验证范围不同。
+
+按[运行步骤与对照证据](../../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)在虚拟环境安装 openpyxl 3.1.5，运行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。2026-12-14 在 macOS arm64、CPython 3.13.7 上[实测](../../labs/openpyxl-shipment-text-ids/test_import_shipments.py)，同一文件从只读到 1 行 2 件恢复为 2 行 7 件，错误尾行定位到 A3 或 B3，真缺行和同总数换单均被清单校验拦下。仅验证本地合成 XLSX，未联调供应商或数据库。
+
 ## 只传了一份 XLSX，为什么还读到隐藏页，或者回滚后仍有归档？
 
 上传文件数只回答传了几份文件，不限制一份里读几张表。如果使用 AutoPOI，从 [可见页与归档例程](../../labs/autopoi-shipment-sheet/README.md) 接入：用 POI 校验约定名称确实存在且可见，再设置 AutoPOI 精确页名、关闭解析器自动保存，最后由 MySQL 事务登记。建议先决定是否需要保留原始上传，再另外设计归档；不要把数据库失败视为文件删除。

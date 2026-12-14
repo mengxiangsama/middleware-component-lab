@@ -1,24 +1,41 @@
 # openpyxl 发货 XLSX 导入时保留运单 ID 原文
 
-## 这个组件在项目中解决什么问题
+**解决什么业务问题？** 发货表中的 `000123`、长号和带后缀的编号需要逐字保留。即使首条运单看起来正确，工作表声明的末行也可能太小，导致最后一条运单没读到，连错误格式都没报。
 
-第三方发货表里的运单 ID 可能是 `000123`、带后缀的编号，或者超过常见数字精度范围的长号。把它当金额或数量读，会吞掉前导零，甚至把两个长号合为一个。工作簿中把显示格式改为文本，也不会把已经以数字保存的值恢复成原始字符串。
-
-openpyxl 在只读模式下可以核对单元格类型。预期是文本 ID 逐字保留，对数值或公式 ID 报出准确单元格，在完整校验后才交付导入记录。
+**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数，全部匹配才交给写入端。只有文件时只能校验读到的内容。
 
 ## 怎么使用
 
-1. 准备 Python 3.9+，在虚拟环境运行 `python -m pip install -r labs/openpyxl-shipment-text-ids/requirements.txt`。模板的 `shipments` 工作表前两列是 `shipment_id` 和 `quantity`。生成 ID 时传字符串，例如 `str(order_id)`；不要仅设置 `number_format="@"`。数量仍以整数保存。
-2. [导入代码](import_shipments.py) 用 `load_workbook(..., read_only=True, data_only=False, keep_links=False)` 逐行检查，读取实际存储的字符串 ID，数量校验为正整数。禁止用 `str(cell.value)` 修补一个已数值化的 ID，遇错返回工作表与单元格。
-3. 检查通过才把结果交给 Java 导入层；ID 在 JSON、数据库和日志边界仍应保持无损文本。真实下载需限制工作簿体积和行数。样例先返回整批结果，不直接修改数据库；大批量导入可采用隔离暂存并统一核对。
+模板的 `shipments` 工作表前两列是 `shipment_id` 和 `quantity`。源端写入原始编号字符串，数量写正整数。改成文本显示格式或调用 `str(cell.value)` 无法还原已数值化的长号。
+
+准备 Python 3.9+，在独立虚拟环境中从仓库根运行以下命令。测试会在临时目录生成并重读真实 XLSX，无需 Excel 客户端。
 
 ```sh
+python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements.txt
 python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 ```
 
+<a id="batch-integrity"></a>
+## 文件里少读一行，还是供应商少发了一行？
+
+1. 在文件接收后、业务写入前调用 [`read_shipments(path)`](import_shipments.py)。只读打开工作簿，保留公式类型。先用 `reset_dimensions()` 清除内存中的行列上限，再用 `iter_rows(min_row=1, min_col=1, max_col=2)` 从表头读到最后一条实际记录。即使声明是看似合理的 `A1:B2` 也重扫，原文件不变。A、B 均空的行跳过，其他行遇错按物理坐标抛出 `ValueError`，不返回前面已读的记录。
+2. 要验收整批时，直接调用同文件的 `read_verified_shipments(path, manifest)`。它先检查外部清单，再复用上述读取逻辑。清单由独立的出库记录提供，例如 `[("000123", 2), ("2127309374354919425-1", 5)]`。用 [Counter](https://docs.python.org/3/library/collections.html#collections.Counter) 比较每个「原文编号、件数」组合出现的次数，允许换序，返回顺序仍跟工作表一致。不要用待验文件自己生成清单。空清单只与零条有效数据行匹配。
+3. 不符时暂停该批，向源端核对并重新导出。文件中真正没有的行无法重扫恢复。重复上传的幂等、并发写入和冲突回滚由下游负责，参见[发货导入方案](../../docs/scenarios/shipment-file-import.md)。这里没有写库，重复行也不会自动合并。
+
+**2026-12-14 实测**　macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5、et-xmlfile 2.0.0。运行上方命令，核对 [10 项测试](test_import_shipments.py) 的 `Ran 10 tests` 和 `OK`。夹具只修改生成副本的 XML 范围声明，保留原行。
+
+| 验收输入 | 实际结果 |
+| --- | --- |
+| 实际到 B3，声明只到 B2 | 默认只读拿到 `000123` 的 2 件。修复后保留末行 `2127309374354919425-1` 的 5 件，合计 2 行 7 件。逆序清单通过，文件字节不变 |
+| 声明外的尾行含数字或公式编号、小数件数，或空行之后缺件数 | 旧入口漏过数字、公式和小数。现在整批拒绝，分别定位 `shipments!A3` 或 `shipments!B3` |
+| 源表确实只有第一条，清单有两条 | 只读返回 1 行，清单验收报 `missing=1, unexpected=0` |
+| 总数都是 3 行 6 件 | `000123` 和 `123` 仍区分。替换一条或改变一次重复归属时报 `missing=1, unexpected=1`。两条分配件数不符时报 `missing=2, unexpected=2`。这两项统计的是记录条数 |
+
+另见 [A1:A1 范围和真缺行对照](../openpyxl-shipment-dimension/README.md) 与 [3.1.5 只读迭代实现](https://foss.heptapod.net/openpyxl/openpyxl/-/raw/3.1.5/openpyxl/worksheet/_read_only.py)。本例只查指定页的前两列，完整结果和清单驻留内存。大文件需另设体积、行数和处理时间上限并隔离暂存。未验证真实供应商模板、清单可信来源、网络上传或数据库联调。
+
 ## 怎么核对结果
 
-Debian 13 x86_64 云电脑、CPython 3.12.16、openpyxl 3.1.5。测试实际生成 XLSX、关闭并重新打开，不使用 Excel GUI。
+2026-12-04，Debian 13 x86_64 云电脑、CPython 3.12.16、openpyxl 3.1.5。测试实际生成 XLSX、关闭并重新打开，不使用 Excel GUI。
 
 | 工作簿输入 | 实测 |
 | --- | --- |
