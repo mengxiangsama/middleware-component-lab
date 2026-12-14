@@ -4652,3 +4652,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64，OpenJDK 21.0.13.1，运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`，常规及显式默认 US 设置均通过。实际 JDK 格式化对照 US `1,234.50`、id-ID `1.234,50`；六类坏配置均保持两条旧文案；合法重排生效，同一个新版可按新请求显示 `2.000,00` 和 `0,00`。不接 Nacos，未验实际回调、乱序、多实例、金额资格规则或前端。
 
 **检索与清理**　活动缺参和格式按语言切换，不误入 Maven 占位符或仓配配置。索引 39 场景、153 例，格式、差异和临时项目识别通过，未调用 Skill 模型。无 Docker、无新增 JAR 或 class，未下载依赖或动 Maven 缓存；临时发现链接已删，远端核对后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c82ecbecec1238dc36bbb1d61d5cb29c5d81f60)。
+
+## 2026-12-14 15:00（北京时间）· 按前后 N 次记录给每人一条资格
+
+**选题**　同步 `f6a3e269`，检查首页、场景、分册与近期历史。现有领奖重试和活动筛选不回答事件窗口和参与人去重的顺序。本轮只做可核验的候选清单，不执行发奖。[场景](scenarios/draw-window-candidates.md) · [可运行例程](../labs/mysql-draw-window-candidates/README.md) · [MySQL LIMIT](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+**实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB/回环 TLS。默认下载数次连接超时，随后用同一正式包、原 SHA-256 和隔离目录预取，才运行 `sh labs/mysql-draw-window-candidates/verify.sh` 两次通过。D、A、A、A、B 的后四条候选 A/B、前四条 A/D，成员各一条；原样重投稳定、冲突拒绝、缺序不封版、封版后新事件不改写；区别真空轮和未封版，其他轮次不串。未测实际活动规则、抽取、发放、真实 Broker 或并发压测。
+
+**检索与清理**　索引 40 场景、154 例，按参与事件窗定位，不混到领奖重试或按人数截取；格式、语法、差异、临时项目识别已验，未调用模型。无新增 JAR，无 Docker；临时实例退出、独立下载解包已删、共享 Maven 缓存未触碰，远端核对后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f9b07a1f3a8bf98336c2e9cf1294c1a032787abe)。
