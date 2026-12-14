@@ -90,20 +90,64 @@ func Fetch(ctx context.Context, client *http.Client, trustedURL string, contract
 	return Decode(body, contract)
 }
 
+// decodeObject consumes a fresh set of field destinations for one JSON object.
+// Read wire keys before binding: an ordinary struct or map can lose the first value.
+func decodeObject(data []byte, fields map[string]any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	start, err := dec.Token()
+	if err != nil || start != json.Delim('{') {
+		return fmt.Errorf("expected feed JSON object")
+	}
+	var ignored json.RawMessage
+	for dec.More() {
+		token, err := dec.Token()
+		key, ok := token.(string)
+		if err != nil || !ok {
+			return fmt.Errorf("invalid feed JSON key")
+		}
+		var dst any = &ignored
+		for name, target := range fields {
+			if !strings.EqualFold(name, key) {
+				continue
+			}
+			if target == nil {
+				return fmt.Errorf("duplicate %s in feed JSON", name)
+			}
+			dst = target
+			fields[name] = nil // consumed even when the value is null
+			break
+		}
+		if err := dec.Decode(dst); err != nil {
+			return fmt.Errorf("invalid feed JSON value")
+		}
+	}
+	if end, err := dec.Token(); err != nil || end != json.Delim('}') {
+		return fmt.Errorf("incomplete feed JSON object")
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return fmt.Errorf("trailing data after feed JSON")
+	}
+	return nil
+}
+
 func Decode(body []byte, contract Contract) ([]Row, error) {
-	// A fresh value and full decode: trailing extra JSON and truncation both fail.
-	var page struct {
-		Items []Raw `json:"Items"`
+	var items []json.RawMessage
+	if err := decodeObject(body, map[string]any{"Items": &items}); err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(body, &page); err != nil {
-		return nil, fmt.Errorf("invalid feed JSON")
-	}
-	if page.Items == nil {
+	if items == nil {
 		return nil, fmt.Errorf("expected Items array")
 	}
-	rows := make([]Row, 0, len(page.Items))
-	seen := make(map[string]bool, len(page.Items))
-	for i, obj := range page.Items {
+	rows := make([]Row, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for i, item := range items {
+		var obj Raw
+		if err := decodeObject(item, map[string]any{
+			"ID": &obj.ID, "Price": &obj.Price, "USD_Price": &obj.USD,
+			"Status": &obj.Status, "EffectiveDate": &obj.Effective, "LastOnTime": &obj.LastOn,
+		}); err != nil {
+			return nil, fmt.Errorf("row %d: %w", i, err)
+		}
 		if obj.ID == "" || seen[obj.ID] {
 			return nil, fmt.Errorf("row %d missing or duplicated ID", i)
 		}

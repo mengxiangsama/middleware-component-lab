@@ -1367,6 +1367,11 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 同一 Go 进程里多个请求同时遇到商品缓存未命中时，可以用 `singleflight.Group` 按商品键合并在途查询。用 `DoChan` 等待共享结果，各调用方可以按自己的上下文停止等待，共享 HTTP 查询使用独立的超时。运行 [Go singleflight + HTTP 价格服务](../../labs/go-singleflight-price/README.md)，核对首个调用取消后其他请求仍收到结果，以及后续请求重新查询上游。[Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
 
+<a id="go-card-feed"></a>
+## Go encoding/json
+
+[同评级涨跌榜的卡价来源校验](../scenarios/card-grade-return.md#intake-contract)在写入前区分挂牌和成交，保留美元缺价与真实零。若同一记录有两份价格或状态，运行[重复字段与更正重读示例](../../labs/go-card-feed-intake/README.md#duplicate-fields)，核对整页拒绝和更正后的分类。仅用 Go 回环 HTTP 和标准库解析。
+
 ## RoaringBitmap
 
 优惠券活动需要将回访与同意名单取交集，再剔除退款、测试和人工名单时，可用 Java RoaringBitmap 保存精确的整数集合。各输入共用同一稳定编号映射。运行 [RoaringBitmap 优惠券人群实验](../../labs/roaring-bitmap-coupon-audience/README.md)，检查重复编号去重、交集和差集，最后将名单序列化再恢复。[RoaringBitmap Java](https://github.com/RoaringBitmap/RoaringBitmap)
@@ -1428,8 +1433,6 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 旧版订单导出缺少新版字段时，可以用 `union_by_name = true` 按列名合并，再用 `COUNT(字段)` 揭示实际覆盖率。运行 [订单结构合并实验](../../labs/duckdb-parquet-schema/README.md)，核对换序、新增列、显式 0 和 `NULL` 对报表的影响。
 
 **同一会员跨渠道付款时的总人数**：运行 [DuckDB 渠道去重汇总](../../labs/duckdb-distinct-buyer-rollup/README.md)，用 `GROUPING SETS` 分别按渠道和全站去重，用 `GROUPING_ID` 区分未知渠道及总计。
-
-[卡价 JSON 入榜门禁](../scenarios/card-grade-return.md#intake-contract)：Go 隔离解析实测，挂牌和未知状态不当成交，缺美元价不变零。
 
 **历史补录后首付日期变化**：见[首次付费统计与补录场景](../scenarios/first-payment-cohort.md)；其中 MySQL 补录重算与 DuckDB 口径示例分别实测。
 

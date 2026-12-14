@@ -20,4 +20,13 @@
 
 Go 拉取端在模型前核对 HTTP、完整 JSON、字符串金额、空币种值和时间契约。价格保留四位，美元缺值不变零；未知状态、挂牌、无可靠成交时间不能进入同评级涨跌。只收到 JSON 不等于已有可比成交；上游已提供标准事实时可直接使用本页 MySQL 方案，不必另上 Go。
 
-[回环 HTTP／Go 实测](../../labs/go-card-feed-intake/README.md) · [校验](../../labs/go-card-feed-intake/feed.go) · [样本测试](../../labs/go-card-feed-intake/feed_test.go)。合成的四行只准一条入榜入口；没有接真实市场、检验真实状态／时区或与 MySQL 联调。
+[回环 HTTP／Go 实测](../../labs/go-card-feed-intake/README.md) · [校验](../../labs/go-card-feed-intake/feed.go) · [样本测试](../../labs/go-card-feed-intake/feed_test.go)。合成的四行中只有一条符合成交条件。未接真实市场，未核实真实状态、时区或与 MySQL 联调。
+
+<a id="duplicate-fields"></a>
+### 同一行有两个价格或状态，怎么防止挂牌进入成交榜？
+
+在拉取端收到原始 JSON 后、写入成交表前校验。用 `Fetch` 检查 HTTP 和响应大小，再由 `Decode` 逐个读键。同一对象里的已知字段只能出现一次。单个 `status` 可以使用，先有 `Status` 再有 `status` 时整页拒绝。只检查入参约定的字段，保留无关扩展。若中间层已经覆盖了第一份值，需要回到原始响应核查。
+
+顶层 `Items` 重复也不能当作正常空页。报错时不要发布前几条或推进采集进度。待来源更正后重读，写入幂等仍需按稳定成交键处理。若数据已落库，需另外核对受影响的记录和榜单版本。只调整 MySQL 分档或提高小数精度都不能找回被覆盖的值。
+
+在 `labs/go-card-feed-intake` 运行 `GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...`。2026-12-14 用 Go 1.24.2 在 macOS arm64 通过[12 组冲突页和更正重读验证](../../labs/go-card-feed-intake/README.md#duplicate-fields)。冲突页零输出，更正后成交 1.2345、挂牌 500.00，重复读取结果一致。仅验证回环输入，未联调榜单发布或数据库。

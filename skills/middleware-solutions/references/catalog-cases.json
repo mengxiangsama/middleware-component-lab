@@ -1395,6 +1395,24 @@
     ]
   },
   {
+    "question": "卡价数据里 Status 和 status 同时出现，挂牌状态被覆盖成成交，怎么防止进榜？",
+    "index_cues": ["挂牌状态被覆盖", "卡价重复字段"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/go-card-feed-intake/feed.go", "labs/go-card-feed-intake/feed_test.go", "labs/go-card-feed-intake/README.md"]
+  },
+  {
+    "question": "同一成交两个价格，先是 500 后是 1，能按最后一个值计算卡片涨跌吗？",
+    "index_cues": ["同一成交两个价格"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/go-card-feed-intake/feed.go", "labs/go-card-feed-intake/README.md"]
+  },
+  {
+    "question": "行情拉取返回 HTTP 200，Items 后面又有一个空的 items，能当正常空页推进进度吗？",
+    "index_cues": ["行情重复Items变空页"],
+    "scenarios": ["card-grade-return"],
+    "evidence": ["labs/go-card-feed-intake/feed_test.go", "labs/go-card-feed-intake/README.md"]
+  },
+  {
     "question": "Go 拉卡价 JSON，价格是字符串、美元缺值，无时区日期和未知状态怎么办，如何保证挂牌不算成交？",
     "index_cues": [
       "卡价 JSON",
