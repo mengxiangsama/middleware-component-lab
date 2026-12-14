@@ -4596,3 +4596,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **组合实测**　托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Spring 5.3.31、Connector/J 8.4.0、MySQL 8.0.46 InnoDB TCP/TLS。驱动连接明确设 autoCommit=false；监听器仍用原绑定连接，直接 INSERT 返回 1，独立读与退出 JVM 后审计均无；另 Bean 的 REQUIRES_NEW 在另一连接提交一条审计，同版重复仍一条，回滚及无事务发布不触发。真实箱子表前后：1、2 已 v2，回滚的 3 仍 v1，仅 2 有审计。预取和冷下载 `sh labs/spring-mysql-box-gift-transaction/verify.sh --after-commit` 通过；默认代理和 --pool 回归通过。不推断所有驱动/池默认设置，不含生产 Boot、持久化队列和停机补写。
 
 **Skill 与清理**　38 场景 / 146 问法，人工区分必须原子写、池耗尽、监听后审计三种情况；格式、目录、Shell、Git、原生发现正反均通过，无模型或用户端调用。临时 Java/MySQL 已退，按路径删除全部冷暖实例、JAR 副本、类和信任库，删约 244 MiB 预取含 11 个 JAR。基线零 JAR，Docker 不可用，无已有镜像或共享 Maven 清理；待远端核对再删除一次性检出。
+
+## 2026-12-14 08:00（北京时间）· 支付交易号大小写撞索引时不应吞掉第二笔
+
+**选题**　08:04 开始。已有同单多笔与通知重放，但字节键只写在建表，未用真实默认字符规则对照。同一渠道若规定原号按字节区分，采用 VARBINARY 和两层唯一键、先验签与核对原订单；不是规定任何具体平台 ID 规则。[场景](scenarios/payment-notify-idempotency.md#opaque-payment-keys) · [例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/01513e479f3ca9c682bb02cd4875fd677bf10efc) · [MySQL 字节列](https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html) · [排序规则](https://dev.mysql.com/doc/refman/8.0/en/charset-collation-names.html) · [8.0.46 源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/strings)。
+
+**实测**　托管 Debian 13.7 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB TCP/TLS。真实 0900_ai_ci 唯一键把合成 T-X9/T-x9 和 N-X9/N-x9 折叠，小写点查取到大写原行；尾空格的 PAD SPACE 与 NO PAD 对照不同。现有字节键方案实际入库，一笔进首次付款，另一同额进待对账，原订单只有一条履约待发；原样重放、同交易换通知、同通知改交易、跨订单绑定冲突、另一商户同原号分别核对。冷热 `sh labs/mysql-payment-notify-idempotency/verify.sh --opaque-keys` 以及默认并发/回滚回归均通过。未执行真实支付、迁移、真实出站或退款。
+
+**Skill 与清理**　38 场景 / 147 问法，人工区分排序规则、真实回调验签、跨来源报表匹配；格式/目录/Git/Shell 与原生发现正反通过，无模型或用户客户端调用。临时 MySQL、约 237 MiB 预取和冷包实例均清，零新增 JAR，Docker 不可用，没改共享缓存；核对远端后删除一次性检出。
