@@ -4762,3 +4762,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　重新核对固定时间边界、跳锁、回滚和重领。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 通过、3 项 Broker 用例跳过。Skill 格式与链接、42 个场景和 179 条标注问法通过。按等锁过期、锁超时重试找到单库证据，Redis 接管叠加锁超时仍缺联调。抽查商城零价、快递查单、镜像架构。未安装或调用客户端 Skill。
 
 **清理**　7 个隔离 PostgreSQL 实例已退出，端口无监听。清理本轮数据、二进制包、JAR、驱动、隔离 Maven 和构建目录。未创建 Docker 资源，未动共享缓存。远端确认后再移除一次性检出及本轮临时保留的补丁。
+
+## 2026-12-14 20:00（北京时间）· amd64 平台通过后再核对入口与 helper
+
+**选题与入口**　从当前 main 查场景、组件、Skill、待办和维护记录。已有回环 Registry 能核对平台与 config，但原层不能运行。接续该场景，用同样的制品摘要关口定位「镜像看起来是 amd64，但入口或单独拷入的程序启动失败」。参考 [Distribution v3.0.0](https://github.com/distribution/distribution/releases/tag/v3.0.0)、[execve](https://man7.org/linux/man-pages/man2/execve.2.html)、[Linux 脚本加载](https://github.com/torvalds/linux/blob/v6.12/fs/binfmt_script.c) 及 [Docker 多平台构建](https://docs.docker.com/build/building/multi-platform/)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0082d89dff968cd163f2bae5cbd35e95b47288cd)。
+
+**实测**　托管 Debian 13 x86_64、Linux 6.18.64、CPython 3.12.16、GNU readelf 2.44、Distribution 3.0.0。两次运行 `sh labs/oci-registry-platform-gate/verify-runtime.sh`，并独立跑原 `verify.sh`，使用校验过的预取归档。本轮五组 amd64 元数据均通过。按摘要取回合成层，正常入口和 amd64 helper 退出 0；arm64 helper 路径先见入口标记、后见 ENOEXEC，shell 退出 126；CRLF/缺 shebang/缺执行权限的直接入口分别为 ENOENT/ENOEXEC/EACCES。显式 shell 可以绕过仅首行为 CRLF 的夹具问题，不能据此放行直接入口。没有容器、镜像内依赖、Canal、ACR 或 ACK 联调。
+
+**Skill 与清理**　42 场景、180 案例，新增问题连接场景/代码/实测；格式和原生安装发现检查通过，无模型调用。记录生成物和镜像基线。包括初次输出断言修正前的运行在内，测试进程和临时层、归档、解包与存储目录均已清；无新增 JAR 或 Docker 镜像。不动共享缓存，核对远端后移除一次性检出。
