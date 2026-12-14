@@ -1661,5 +1661,19 @@
       "labs/mysql-draw-window-candidates/README.md",
       "labs/mysql-draw-window-candidates/verify_candidates.py"
     ]
+  },
+  {
+    "question": "Quartz 错过触发仍占库存，怎么在跳过旧点后独立补扫，不错关已付也不重复释库？",
+    "index_cues": [
+      "Quartz 错过触发仍占库存",
+      "跳过旧点后独立补扫"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/quartz-mysql-order-timeout/README.md",
+      "labs/quartz-mysql-order-timeout/Check.java"
+    ]
   }
 ]

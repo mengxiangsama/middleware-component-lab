@@ -56,6 +56,8 @@ Python 对账任务恢复执行时可由 `misfire_grace_time` 决定哪些旧计
 
 ## Quartz
 
+[订单错过触发的关单实验](../scenarios/order-unpaid-timeout.md#quartz-misfire-close)用真实 Quartz 和 MySQL 对照补一次与跳过，并核对补扫后的业务库存。
+
 Quartz 是嵌入 Java 应用的调度库。应用用 `JobDetail` 描述执行内容，用 `Trigger` 描述什么时候执行。单机可以用内存存储，计划需要跨重启时可落到数据库。并发示例使用 Quartz 2.5.0，Spring Boot JDBC 示例使用 2.5.2，两者都用 JDK 17。
 
 | Quartz 2.5.x 功能 | 教程状态 |

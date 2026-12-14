@@ -78,3 +78,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 `MaxDeliver` 是消费者消息上限，不是业务终态。用耗尽告警定位原序号，MySQL 按订单和原到期时间独立补扫，复用同一幂等事务；不能把告警当作可靠死信队列或强制关单。临时错误恢复后补做，持续错误走退避与人工。
 
 [真实 JetStream＋MySQL 告警、库存结果与命令](../../labs/nats-mysql-order-timeout/README.md#max-deliver-scan) · [验证代码](../../labs/nats-mysql-order-timeout/verify_max_deliver.py)：两次回滚后无第三次投递；补扫关闭一次，后续重放不再释放库存。
+
+<a id="quartz-misfire-close"></a>
+
+## Quartz 跳过了一个触发点，库存怎样补还？
+
+已用 Quartz 时，让 Cron 负责触发，MySQL 事务负责关单和库存。真要补一次可以用 FireAndProceed，跳过旧点用 DoNothing；两者都不能替代独立补扫，也不能拿下一次触发时间当作本次已关单。要跨重启收回调度计划需另行选持久化存储；保留依赖数据库事实的补扫。
+
+[联调说明](../../labs/quartz-mysql-order-timeout/README.md) · [Quartz Job 与业务断言](../../labs/quartz-mysql-order-timeout/Check.java)。运行 `sh labs/quartz-mysql-order-timeout/verify.sh`。真实 RAMJobStore 下错过触发，补跑的过期单关掉、跳过的仍占库；另触发补扫只关掉剩余一单，重放不增加库存，已付和未到期不动。不是 PowerJob、持久化调度或实际支付验证。
