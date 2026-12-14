@@ -503,6 +503,31 @@
     "nearby": {"index_cues": ["H2退款WRITE_DELAY"], "scenarios": ["partial-refund-budget"]}
   },
   {
+    "question": "东西仓发货表都叫 dispatch.xlsx，怎样一次上传两份并一起落库？",
+    "index_cues": ["同名发货表一次上传", "两仓发货表HTTP整批接收"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/requirements-http.txt", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/README.md"]
+  },
+  {
+    "question": "multipart 里东仓重复了两次，西仓也在，为什么还能导入？超出分片上限会留下临时文件吗？",
+    "index_cues": ["发货上传重复字段被吞", "发货分片超限清理"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/verify_http.py"]
+  },
+  {
+    "question": "两仓发货表都传完就断线，如何查原回执，倒过来重传会多登记吗？",
+    "index_cues": ["多份发货表上传断线查回执", "多文件逆序重传"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/verify_http.py"]
+  },
+  {
+    "question": "两份 Excel 是两次 HTTP 请求上传的，已经验证能跨请求续传并凑齐后提交吗？",
+    "index_cues": ["发货表跨请求续传后整批登记已联调"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["两仓发货表HTTP整批接收"], "scenarios": ["shipment-file-import"]}
+  },
+  {
     "question": "仓库分两份发货 Excel，文件名都叫 dispatch.xlsx，怎么收齐后一次入库并查同批回执？",
     "index_cues": ["发货多文件整批登记", "同批两份同名发货表"],
     "scenarios": ["shipment-file-import"],

@@ -9,7 +9,8 @@
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
 | Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
-| openpyxl ＋ SQLite 多文件整批登记 | 已暂存多份两列运单表，有独立分片清单，需要同批一次提交或全部撤销 | [本机真实文件与事务](#multi-file-batch)。未联调 HTTP 或 MySQL 多文件导入。 |
+| openpyxl ＋ SQLite 多文件整批登记 | 已暂存多份两列运单表，有独立分片清单，需要同批一次提交或全部撤销 | [本机真实文件与事务](#multi-file-batch)，可独立用于已暂存文件。 |
+| Werkzeug ＋ openpyxl ＋ SQLite | 同一次请求交齐两份小表，保留重复字段并在整批入库后返回回执 | [回环 HTTP 多表实测](#multipart-batch)，未联调 MySQL 多文件导入。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
 | CSV 与分批任务 | 来源支持约定的 CSV，或文件大到不能用一个事务；要定义进度、部分失败及重复上传的行为 | [Commons CSV 导入字段校验](../../labs/commons-csv-shipment-import/README.md)与 [Spring Batch＋H2 恢复检查点](../../labs/spring-batch-chunk-restart/README.md)为独立例程，不等同于 XLSX＋MySQL 已验大文件 |
 
@@ -30,7 +31,14 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 小表已暂存到本机时，可用 [openpyxl 逐片校验](../../labs/openpyxl-shipment-text-ids/import_shipments.py) 和 [SQLite 批次登记](../../labs/openpyxl-shipment-text-ids/register_batch.py)。两列模板为文本运单号和正整数件数，与 Java 的订单行模板不同。先核对分片集合和每片明细，再用[同库事务](../../labs/openpyxl-shipment-text-ids/batch.sql)一次写全部明细和回执。失败后按原批次重交全套。按供应商和批次号查回执，同内容重放不再插入，更换有效分仓方案会报冲突。写入会串行，适合能一次验完的小批次。
 
-按[依赖、示例和结果](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)安装 openpyxl 3.1.5，在仓库根执行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。2026-12-15 在 CPython 3.13.7、SQLite 3.50.4 上[实测](../../labs/openpyxl-shipment-text-ids/test_register_batch.py)两份同名表合计四行八件，缺片、重复片、等量错仓均拒绝。最后一行写入失败后回执和明细均为零。同批并发重传只登记一次。仅验证本机已收齐文件后的处理，未实现多文件 HTTP 上传或真实交运。
+按[依赖、示例和结果](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)安装 openpyxl 3.1.5，在仓库根执行 `python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v`。2026-12-15 在 CPython 3.13.7、SQLite 3.50.4 上[实测](../../labs/openpyxl-shipment-text-ids/test_register_batch.py)两份同名表合计四行八件，缺片、重复片、等量错仓均拒绝。最后一行写入失败后回执和明细均为零。同批并发重传只登记一次。这组测试从已收齐的文件开始。HTTP 接收见下节，未验证实际交运。
+
+<a id="multipart-batch"></a>
+## 东西两仓同名 Excel 一次上传，怎样防止重复字段被吞掉，没收到响应又怎么查？
+
+**建议先确认上传约定。** 同一次请求必须交齐两份、每片有独立清单、单机串行写入可接受时，使用 [Werkzeug 接收入口](../../labs/openpyxl-shipment-text-ids/shipment_http.py)。由服务端绑定供应商和批次，保留每个文件字段，按序号暂存，交给[同一套验单和事务](#multi-file-batch)。只允许单份的 Spring 接口继续拒绝多传。多请求分批凑齐或要求 MySQL 多份同事务时，库内尚无联调证据。
+
+按[可选依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt)和[复现命令与输出](../../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_http.py`。2026-12-15 在 macOS arm64 用 Werkzeug 3.1.9、openpyxl 3.1.5 和 SQLite 3.50.4 [实测回环 HTTP](../../labs/openpyxl-shipment-text-ids/verify_http.py)。两个东仓字段加一个西仓字段返回 400，零写入。第四行被拒后回执、明细均回滚。客户端未读响应就断开时，可按原路径 GET 查回执，再逆序重交仍只有一份回执、四行八件。查不到时先核实批次，可能有提交在途。换有效清单触发 409 时保留原账并核查。只验合成小表，未实现鉴权与清单冻结。
 
 <a id="short-sheet-range"></a>
 ## 发货 Excel 首行正常，为什么末行运单没读到？

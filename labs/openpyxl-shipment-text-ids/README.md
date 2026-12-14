@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 发货表中的 `000123`、长号和带后缀的编号需要逐字保留。即使首条运单看起来正确，工作表声明的末行也可能太小，导致最后一条运单没读到，连错误格式都没报。
 
-**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。只有文件时只能校验读到的内容。
+**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。只有文件时只能校验读到的内容。
 
 ## 怎么使用
 
@@ -105,6 +105,53 @@ PASS writers: pending receipt invisible, busy left 0/0, concurrent retry inserte
 - 测试触发器只在一条回执和三条明细已写入时拒绝第四行。新连接查到两表都是空的，移除触发器后原批次登记一次。第二个供应商使用相同批次号独立登记。
 - 独立连接持写锁并插入未提交回执时，查询不可见，另一个写入在 50 毫秒等待预算后报锁忙。另两组测试用线程屏障并发调用，核对相同或不同清单下的实际提交结果，未统计锁等待分布。
 
-只覆盖可信来源的有界小表和单机 SQLite，每次只能有一个写事务。未联调供应商身份、清单冻结、网络上传、对象存储、跨批次业务冲突或承运商。相同业务行分布不能证明两份物理文件各自的出处。大表分段提交另需定义检查点与可见性。
+只覆盖可信来源的有界小表和单机 SQLite，每次只能有一个写事务。本节未联调供应商身份、清单冻结、网络上传、对象存储、跨批次业务冲突或承运商。相同业务行分布不能证明两份物理文件各自的出处。大表分段提交另需定义检查点与可见性。
 
 [SQLite 事务与写锁](https://www.sqlite.org/lang_transaction.html) · [只读与禁止自动建库](https://sqlite.org/uri.html) · [Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html) · [返回多文件场景](../../docs/scenarios/shipment-file-import.md#multi-file-batch)
+
+<a id="multipart-batch"></a>
+## 两仓同名发货表通过 HTTP 上传，怎样避免漏收和重复登记？
+
+**解决什么业务问题？** 每仓一份 `dispatch.xlsx`，请求里可能有两次 `east` 和一次 `west`。如果只保留同名字段的第一个值，重复就消失了。客户端也可能交齐两份表后没读到响应，无法判断能否重传。
+
+**建议怎么使用？** 仅当来源可信、文件小、一个请求交齐全套、单机写入可串行且已有独立分仓清单时，才用这个接收入口。已在本地收齐的文件可直接调用[整批登记](#multi-file-batch)。如果业务只允许一份表，继续拒绝多传，见[单文件与多文件的选择](../../docs/scenarios/shipment-file-import.md)。
+
+### 请求与入库
+
+1. 首次在空库执行 [batch.sql](batch.sql)。在上传路由校验身份和批次权限后，按服务端出库记录取出已冻结清单。调用 [shipment_app](shipment_http.py) 时传入数据库路径、私有暂存目录、供应商、批次号和清单。示例只绑定合成的 `vendor-A` 和 `out-17`，不实现登录或冻结过程。
+2. 客户端向 `/batches/out-17` 发 `POST multipart/form-data`，文件字段 `east`、`west` 各一次。拒绝普通表单字段。Werkzeug 用 `files.items(multi=True)` 保留每次出现，逐份写入请求专属临时目录，以序号命名。客户端文件名不参与分仓、路径拼接或去重。
+3. [register](register_batch.py) 先检查片数和片号，再用 [openpyxl](import_shipments.py) 核对每份表。东仓有两行相同的 `000123`，每行两件。西仓为 `123` 一件及 `2127309374354919425-2` 三件。两仓互换时总量相同，分仓核对仍应拒绝。通过后才在 SQLite 中一次写回执和全部四行。
+4. 同路径 `GET` 只查已提交回执。响应丢失时先核对供应商、批次、摘要以及 `part_count=2`、`row_count=4`、`pieces=8`。404 仅表示本次没查到，也可能尚未提交。确认批次和权限无误后，限次退避，按原批次重传全套，不能新建批次绕过去。
+
+| POST 结果 | 业务含义及处理 |
+| --- | --- |
+| 201 / 200 | 首次提交 / 原内容重放。核对 `receipt` 与 `replayed`，后者由 false 变为 true。 |
+| 400 / 413 | 分片或验单失败 / 请求超限。修正后重新提交全套。示例限制请求体 256 KiB、最多 8 个 MIME 部分，业务清单仍只接受指定两份。 |
+| 409 | 另一套有效清单及文件与已登记内容冲突。保留原账，转人工核查。 |
+| 503 | 存储异常。先查原回执，排除写锁、磁盘或约束问题再重试。不能据此断言已经回滚。 |
+
+### 复现和核对
+
+HTTP 测试使用 `unittest.TestCase.enterContext`，请在仓库根目录用独立 Python 3.11+ 环境执行。第一组运行已有表格和本地事务测试，第二组通过真实 TCP 请求本机随机端口。每个用例都生成独立工作簿和数据库，核对后释放端口并清理文件。
+
+```sh
+python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements-http.txt
+python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
+python3 -B labs/openpyxl-shipment-text-ids/verify_http.py
+```
+
+2026-12-15 在 macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、MarkupSafe 3.0.4、openpyxl 3.1.5、et-xmlfile 2.0.0 和 SQLite 3.50.4 上，18 项回归和 [5 项 HTTP 测试](verify_http.py)通过。后者用另一条连接逐行核对数据库中的分片、行序、运单原文和件数，同时检查回执及暂存目录。
+
+```text
+PASS HTTP: changed server plan and matching files=409, original receipt and rows preserved
+PASS HTTP: part/byte limits=413, receipts=0 rows=0, ResourceWarning=0
+PASS HTTP: client closed unread, GET=200, reversed retry=200, receipt unchanged, 4 rows/8 pieces
+PASS HTTP: duplicate/missing/extra/form/swapped/bad=400, receipts=0 rows=0
+PASS HTTP: fourth row failed=503, GET=404, 0/0, retry=201, 1 receipt/4 rows/8 pieces
+```
+
+- 在隔离副本仅把 `items(multi=True)` 改为 `items()`，重复东仓请求误获 201。仅依赖请求默认关闭逻辑时，第九个分片触发 413，解析器还没填充 `request.files`，出现 8 条未关闭流警告。现在创建流时即登记关闭操作，超限后也释放。
+- 使用 SQLite 触发器在已插入三行时拒绝第四行，核对回执与明细均为零，移除触发器后原批次重交成功。断线用例由客户端发完请求就关闭连接，不读取响应，未控制服务端提交与断开的先后顺序。
+- 只验证回环地址上串行开发服务器和合成小表。请求上限不能约束 XLSX 解压体积。未验证不可信文件、生产网关、跨请求续传、HTTP 并发、供应商鉴权、跨批次去重、MySQL 多文件提交或实际交运。
+
+[Werkzeug MultiDict](https://werkzeug.palletsprojects.com/en/stable/datastructures/#werkzeug.datastructures.MultiDict) · [上传流接口](https://werkzeug.palletsprojects.com/en/stable/wrappers/#werkzeug.wrappers.Request._get_file_stream) · [解析器测试](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_formparser.py) · [开发服务器限制](https://werkzeug.palletsprojects.com/en/stable/serving/) · [返回场景](../../docs/scenarios/shipment-file-import.md#multipart-batch)

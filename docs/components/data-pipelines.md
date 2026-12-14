@@ -311,6 +311,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 单帧解压可能只返回第一仓的结果；多帧报表另核对帧完成、约定帧数和摘要。[实测：Python Zstandard 拼接帧](../../labs/zstd-warehouse-frame-boundaries/README.md)。
 
+## Werkzeug
+
+[两仓同名发货表一次上传](../scenarios/shipment-file-import.md#multipart-batch)要保留重复出现的文件字段，按分片号验单。见[回环 HTTP、超限清理及断线查回执](../../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)。
+
 ## openpyxl
 
 [多份同名发货表怎样整批登记](../scenarios/shipment-file-import.md#multi-file-batch)用独立清单按仓逐份验收，再由 SQLite 一次提交明细与回执。见[错仓、末行回滚与并发重放](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)。
