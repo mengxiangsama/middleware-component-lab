@@ -152,7 +152,7 @@ def exercise(base):
     print("wrong config despite AMD64 label, ambiguous entries and HTTP 404 fail for different reasons")
 
 
-def run(binary, root):
+def run(binary, root, extra=None):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -190,6 +190,8 @@ http:
             else:
                 raise RuntimeError("registry didn't start")
             exercise(base)
+            if extra is not None:
+                extra(base)
         finally:
             if proc.poll() is None:
                 proc.terminate()

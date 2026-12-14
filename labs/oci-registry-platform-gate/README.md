@@ -58,3 +58,28 @@ PASS pinned inner index and unlabelled leaf resolve to the same AMD64 manifest a
 | 两个候选、404 或已停止的 registry | 歧义、找不到和传输失败各自报告，不猜架构 |
 
 2026-12-12 在托管 Debian 13 x86_64、CPython 3.12.16、真实 Distribution 3.0.0 上只验证 OCI metadata/摘要和人工合成平台；没有执行镜像、验证 CPU variant 兼容性、嵌套索引、Docker mediaType 实例、签名、ACR/OSS 凭据或 ACK。官方：[OCI 索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[镜像配置](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)、[Distribution 发行](https://github.com/distribution/distribution/releases/tag/v3.0.0)、[imagetools inspect](https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/)、[节点标签](https://kubernetes.io/docs/reference/node/node-labels/)。
+
+<a id="entrypoint-linux-exec"></a>
+
+## 架构校验通过，入口或 helper 仍不能执行
+
+**解决什么问题？** 镜像 config 写着 linux/amd64，平台门禁也通过，但运行节点报启动失败。入口脚本可能没被内核识别，也可能已经启动，失败的是 Dockerfile 单独拷入的 helper。
+
+**怎么用？** 将平台门禁与启动门禁分开。发布后先固定目标仓库的 manifest 摘要，再检查那份制品中真实的入口和原生程序。对脚本核对权限、首行和目标根文件系统内的解释器路径；对 ELF 优先检查 `readelf -h` 的 Machine，动态程序另看 `readelf -l` 的解释器和依赖。目标架构的实际容器冒烟测试仍要用部署时相同的入口方式，不能用 `sh main.sh` 代替直接入口。若入口日志出现、随后 helper 失败，修正 helper 的目标架构，不必先重建整个基础镜像。
+
+```sh
+sh labs/oci-registry-platform-gate/verify-runtime.sh
+```
+
+需 Linux x86_64、未启用跨架构模拟、Python 3、`readelf`、curl、tar、sha256sum。脚本下载并核对 [Distribution v3.0.0 的 Linux amd64 和 arm64 归档](https://github.com/distribution/distribution/releases/tag/v3.0.0)，也可按这个顺序传入两份已下载归档。只读取自己构造的小层，不执行来自任意镜像的内容。
+
+[验证代码](verify_runtime.py)将入口和 helper 装进五个已知文件层，上传真实回环 Registry，并用现有门禁核对 config。按摘要下载并核对层、对照两个已知文件后，在 Linux 主机直接执行。各组的 config 都写 linux/amd64，门禁都通过：
+
+| 夹具 | 实际启动结果 |
+| --- | --- |
+| LF 入口，amd64 helper | 入口打印启动标记，helper 输出 v3.0.0，退出 0 |
+| LF 入口，arm64 helper | 入口已打印；ELF Machine 是 AArch64；直接执行 helper 得 ENOEXEC，入口调用也失败 |
+| shebang 为 CRLF | 脚本文件存在，但直接入口是 ENOENT；显式用 /bin/sh 运行这个夹具却能成功 |
+| 无 shebang 或无执行权限 | 直接入口分别为 ENOEXEC、EACCES |
+
+2026-12-14 在托管 Debian 13 / Linux 6.18.64 x86_64 / CPython 3.12.16 / Distribution 3.0.0 实测。还跑了原来的平台索引回归。错误码来自 Linux 直接执行；shell、Docker、Kubernetes 报错字符串不一定相同。此实验没有启动容器，不验证镜像内解释器与库、完整多层根文件系统、Canal、真实 ACR/ACK。参考 [execve](https://man7.org/linux/man-pages/man2/execve.2.html)、[Linux 脚本加载](https://github.com/torvalds/linux/blob/v6.12/fs/binfmt_script.c) 与 [Docker 多平台构建](https://docs.docker.com/build/building/multi-platform/)。

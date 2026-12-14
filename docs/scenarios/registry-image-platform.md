@@ -20,3 +20,11 @@
 遇到 `platform unresolved` 时停止自动部署。用支持嵌套的客户端按根摘要逐层核对。已核实叶子且节点限定为单平台时可以固定子摘要。要兼容多种节点，逐平台核实或重新发布明确标注各平台的扁平索引。只有确认目标平台制品确实缺失后，才考虑补推或重建。传输失败时先恢复连接，同一摘要重试，避免再次查询 tag 时指向了别的构建。
 
 2026-12-14 在 macOS arm64、Go 1.24.2、Python 3.13.7 和 Distribution 3.0.0 上运行上方命令。12 组未决索引均暂停，按内层和叶子摘要分别查到了相同的 amd64 manifest 与 config。见[依赖、命令行退出状态及验证证据](../../labs/oci-registry-platform-gate/README.md#unresolved-platform)。本例不自动遍历整棵索引，也未验证运行时能从根索引选中并启动该镜像。
+
+<a id="entrypoint-linux-exec"></a>
+
+## 镜像平台已经是 amd64，为什么入口或 helper 还是起不来？
+
+先核对部署用的 manifest 摘要，再按层区分：目标仓库能否拉取 → 直接入口是否能执行 → 入口调用的 helper 是否匹配目标架构。看到入口日志时先查后续程序；没看到入口日志时先查入口权限、首行、解释器，不能只用 shell 手动运行来判定。
+
+[回环 Registry 与 Linux 启动对照](../../labs/oci-registry-platform-gate/README.md#entrypoint-linux-exec) · [可运行验证](../../labs/oci-registry-platform-gate/verify_runtime.py)。在相同 amd64 config 下，真实 Registry 均能查到；Linux 主机直接执行能区分 CRLF 入口的 ENOENT、缺权限的 EACCES 和 arm64 helper 的 ENOEXEC。用 `sh labs/oci-registry-platform-gate/verify-runtime.sh` 复现。不是容器、Canal 或 ACK 启动证明。

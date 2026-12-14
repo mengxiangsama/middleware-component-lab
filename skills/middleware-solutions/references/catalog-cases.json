@@ -1874,5 +1874,20 @@
       "labs/mysql-sku-price-publication/README.md",
       "labs/mysql-sku-price-publication/verify_price.py"
     ]
+  },
+  {
+    "question": "amd64 镜像入口起不来，怎么区别入口脚本 CRLF 和镜像里 helper 架构不对？",
+    "index_cues": [
+      "amd64 镜像入口起不来",
+      "入口脚本 CRLF",
+      "镜像里 helper 架构不对"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/README.md",
+      "labs/oci-registry-platform-gate/verify_runtime.py"
+    ]
   }
 ]
