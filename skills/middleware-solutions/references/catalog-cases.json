@@ -1938,5 +1938,20 @@
       "labs/oci-registry-platform-gate/README.md",
       "labs/oci-registry-platform-gate/verify_runtime.py"
     ]
+  },
+  {
+    "question": "MySQL发货续租请求发出时有效，续租等锁跨期且尚无人接手，怎样避免过期旧租约复活？",
+    "index_cues": [
+      "MySQL发货续租",
+      "续租等锁跨期",
+      "过期旧租约复活"
+    ],
+    "scenarios": [
+      "shipment-task-lease-recovery"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-lease-claim/README.md",
+      "labs/mysql-shipment-lease-claim/verify.py"
+    ]
   }
 ]

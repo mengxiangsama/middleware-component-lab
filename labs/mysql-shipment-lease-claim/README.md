@@ -28,6 +28,31 @@ sh labs/mysql-shipment-lease-claim/verify.sh
 | 101 到期，由 B 接手 | 代数由 1 到 2；旧 A 无法写入；B 的首次注入失败整笔回滚，随后只落一条 B 的回执；同内容重试返回旧结果，异内容冲突 |
 | 对照 201：去掉前置锁定读，直接在 UPDATE 中比较时间 | SQL 在租约有效时发出、到期后才执行更新，仍命中 1 行；对照事务回滚 |
 
-2026-12-09，托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。用真实数据库时钟和多个连接；假回执不代表真实发货。未验 Java/Spring 事务、故障切换、限流与续租、实际调度吞吐、承运商或 Redis ACK。
+2026-12-09，托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。用真实数据库时钟和多个连接；假回执不代表真实发货。未验 Java/Spring 事务、故障切换、限流、实际调度吞吐、承运商或 Redis ACK。
 
 官方资料：[MySQL 锁定读与 SKIP LOCKED 示例](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [UTC_TIMESTAMP 求值时机](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [MySQL Server 8.0.46](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="mysql-lease-renew"></a>
+
+## 长任务的心跳等锁到过期，不能把旧租约续回来
+
+**解决什么？** 任务还没结束，Worker 在到期前发送续租，但更新等锁到过期。如果仍用旧的时间判断，即使没有人重领，旧 Worker 也可能把已经失效的租约续回来，阻止后续接手。
+
+**怎么用？** 在原 Worker 和原代数范围内续租。先按任务 ID 锁行，再用第二条 SQL 取 MySQL UTC 时间。只接受仍 RUNNING、票据一致且尚未到期的请求；新截止不得缩短当前截止，续租不改代数。过期或票据已旧，都不能换个新时间重试来恢复旧所有权。若仍要执行任务，走正常接手并领取新代数。
+
+- [最小代码](verify.py)的 `renew()` 使用已有 InnoDB 表、`READ COMMITTED` 与同一连接。先 `SELECT ... FOR UPDATE`，然后取 `UTC_TIMESTAMP(6)` 和从该时间起算的候选截止；更新后立刻提交。SQL 不持锁等网络。30 秒是实验中的单次上限，不是生产建议；续租周期、最大累计时间、进度门槛、停机策略需要按业务另定。这里判的是取得锁后是否准许续租，不是严格的提交时刻保证。
+- 事件入口使用可信 Worker 身份，原票据中带 task ID 和代数。失败时区别 `UNCHANGED`（当前截止更晚）、`EXPIRED`（已失效，无变更）与 `STALE`（完成或换了票据）。提交结果未知按原任务号和票据查主库，不换代自动重试。真实外部发货仍需业务幂等和查原引用。
+
+```sh
+sh labs/mysql-shipment-lease-claim/verify.sh --renew
+```
+
+2026-12-14，托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。观察独立连接中的实际锁等待：
+
+| 对照 | 结果 |
+| --- | --- |
+| 有效续租并申请一个更短截止 | 保留延长后的截止，代数仍是 1；超过原截止后 B 不能领取，A 能完成 |
+| 续租在锁上等待跨过截止 | 在尚无人领时就返回 EXPIRED，不更新行；B 随后领代数 2，A 再续或回写均被拒绝，只落 B 的一条回执 |
+| 一条 UPDATE 用等待前的 UTC_TIMESTAMP | 到期后仍更新 1 行，证明只比较语句时间会续回旧租约；测试回滚该对照，B 仍可接手 |
+
+未验证真实调度器、周期心跳、自适应时长、跨库/故障转移、Redis、承运商、应用事务或真的发货。参见 [MySQL 日期时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) 与 [行锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

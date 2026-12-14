@@ -91,6 +91,30 @@ def finish(conn, ticket, receipt, *, abort_for_test=False):
         return "COMMITTED"
 
 
+def renew(conn, ticket, lease_us):
+    """Extend from the database's lock-acquired time; never revive or shorten."""
+    if not isinstance(lease_us, int) or not 0 < lease_us <= 30_000_000:
+        raise ValueError("invalid renewal duration")
+    with tx(conn):
+        rows = sql(conn, """
+            SELECT routing_state,worker,epoch,next_claim_at
+            FROM ship_task WHERE id=%s FOR UPDATE
+        """, (ticket.id,))
+        if not rows or rows[0][:3] != ("RUNNING", ticket.worker, ticket.epoch):
+            return "STALE", None
+        deadline = rows[0][3]
+        now, candidate = sql(conn, """
+            SELECT UTC_TIMESTAMP(6), TIMESTAMPADD(MICROSECOND,%s,UTC_TIMESTAMP(6))
+        """, (lease_us,))[0]
+        if now >= deadline:
+            return "EXPIRED", deadline
+        if candidate <= deadline:
+            return "UNCHANGED", deadline
+        sql(conn, "UPDATE ship_task SET next_claim_at=%s WHERE id=%s",
+            (candidate, ticket.id))
+        return "RENEWED", candidate
+
+
 def db_connection(cfg):
     conn = pymysql.connect(**cfg)
     try:
@@ -209,6 +233,84 @@ def exercise(config, _data):
         print("MySQL 8.0.46 InnoDB READ COMMITTED; task 102 skipped locked task 101")
 
 
+def exercise_renew(config, _data):
+    with ExitStack() as stack:
+        admin = stack.enter_context(closing(pymysql.connect(**config)))
+        assert sql(admin, "SELECT VERSION()") == (("8.0.46",),)
+        assert sql(admin, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
+        sql(admin, "CREATE DATABASE lab")
+        cfg = dict(config, database="lab")
+        observer, a, b = [stack.enter_context(closing(db_connection(cfg))) for _ in range(3)]
+        for statement in (HERE / "schema.sql").read_text().strip().rstrip(";").split(";"):
+            sql(a, statement)
+
+        def add(task):
+            sql(a, "INSERT INTO ship_task(id,routing_state,next_claim_at) "
+                   "VALUES (%s,'READY',UTC_TIMESTAMP(6))", (task,))
+
+        def state(task):
+            return sql(observer, "SELECT routing_state,worker,epoch,next_claim_at "
+                                 "FROM ship_task WHERE id=%s", (task,))[0]
+
+        add(301)
+        held = claim(a, b"A", 2_000_000)
+        assert held == Ticket(301, b"A", 1)
+        first = state(301)[3]
+        result, extended = renew(a, held, 8_000_000)
+        assert result == "RENEWED" and extended > first
+        assert renew(a, held, 500_000) == ("UNCHANGED", extended)
+        assert state(301) == ("RUNNING", b"A", 1, extended)
+        until = time.monotonic() + 4
+        while sql(observer, "SELECT UTC_TIMESTAMP(6) < %s", (first,)) == ((1,),):
+            assert time.monotonic() < until
+            time.sleep(.04)
+        assert claim(b, b"B") is None, "B reclaimed at the old deadline"
+        assert finish(a, held, b"renewed") == "COMMITTED"
+        assert renew(a, held, 8_000_000) == ("STALE", None)
+        print("301: renewed without changing epoch; shorter request unchanged; old deadline still protected")
+
+        add(302)
+        old = claim(a, b"A")
+        assert old == Ticket(302, b"A", 1)
+        old_deadline = state(302)[3]
+        waited = wait_over_deadline(observer, b, cfg, old, lambda c: renew(c, old, 8_000_000))
+        assert waited == ("EXPIRED", old_deadline)
+        assert state(302) == ("RUNNING", b"A", 1, old_deadline), "expired renewal changed task"
+        new = claim(b, b"B", 10_000_000)
+        assert new == Ticket(302, b"B", 2)
+        current_deadline = state(302)[3]
+        assert renew(a, old, 8_000_000) == ("STALE", None)
+        assert state(302) == ("RUNNING", b"B", 2, current_deadline)
+        assert finish(a, old, b"stale") == "STALE"
+        assert finish(b, new, b"reclaimed") == "COMMITTED"
+        assert sql(observer, "SELECT task_id,epoch,receipt FROM ship_receipt ORDER BY task_id") == (
+            (301, 1, b"renewed"), (302, 2, b"reclaimed"))
+        print("302: renewal waited past expiry, refused before any reclaim; B reclaimed epoch 2, one receipt")
+
+        add(303)
+        control = claim(a, b"A")
+        assert control == Ticket(303, b"A", 1)
+
+        def unsafe(conn):
+            conn.begin()
+            try:
+                with conn.cursor() as c:
+                    return c.execute("""
+                        UPDATE ship_task SET next_claim_at=TIMESTAMPADD(MICROSECOND,8000000,UTC_TIMESTAMP(6))
+                        WHERE id=%s AND worker=%s AND epoch=%s AND routing_state='RUNNING'
+                          AND next_claim_at>UTC_TIMESTAMP(6)
+                    """, (control.id, control.worker, control.epoch))
+            finally:
+                conn.rollback()
+
+        assert wait_over_deadline(observer, b, cfg, control, unsafe) == 1
+        assert state(303)[:3] == ("RUNNING", b"A", 1)
+        assert claim(b, b"B") == Ticket(303, b"B", 2), "unsafe control was not rolled back"
+        print("303 negative control: one UPDATE targets and extends a lease that expired while waiting; rolled back")
+
+
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, fixture["interrupt"])
-    fixture["main"](*(Path(p).resolve() for p in sys.argv[1:]), exercise=exercise)
+    mode = sys.argv[1]
+    fixture["main"](*(Path(p).resolve() for p in sys.argv[2:]),
+                    exercise=exercise_renew if mode == "--renew" else exercise)

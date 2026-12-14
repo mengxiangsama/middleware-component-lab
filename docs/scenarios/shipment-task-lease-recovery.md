@@ -91,3 +91,11 @@ MySQL 继续当唯一业务台账。若确认旧 Stream 要重建，先协调发
 Redis 扫描前段可以只碰到还没到期的待确认项。即使正文为空，只要返回非 `0-0` 的下一游标，就沿它继续；每次预算耗尽时记住游标，下次接着查。回到 `0-0` 只结束当前趟，稍后从头复查。已确认正文被裁剪才走缺失补扫；消息归属还是不等于数据库租约。
 
 [Redis＋MySQL 游标实测、命令和核对](../../labs/redis-mysql-shipment-trim-recovery/README.md#claim-cursor) · [例程](../../labs/redis-mysql-shipment-trim-recovery/verify_cursor.py)：第一批空却要继续，后两项是一条新做和一条已提交重放；较早一项后来到时可在下一趟接管，未到阈值的一律不动。
+
+<a id="mysql-lease-renew"></a>
+
+## MySQL 的发货心跳等锁跨过租期，还能续租吗？
+
+不能。即便还没有接手者，拿到行锁后的数据库时刻已过期，就要拒绝旧票据。续租使用同一 Worker 和代数，先锁任务，再单独取 MySQL 当前时间；有效期只能延长，不能缩短。已换代、已完成或已过期都不让旧 Worker 复活，需按正常任务接手流程重新领票据。
+
+[接入步骤及实测](../../labs/mysql-shipment-lease-claim/README.md#mysql-lease-renew) · [可运行验证](../../labs/mysql-shipment-lease-claim/verify.py)。`sh labs/mysql-shipment-lease-claim/verify.sh --renew`：有效续租后超过原截止仍不能被接手；真实等待跨期则不续，B 用代数 2 写唯一回执。单条 UPDATE 用等待前时刻则错误更新一行，已回滚。只是 MySQL 和合成回执，未运行定时心跳或外部发货。
