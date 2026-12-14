@@ -2237,5 +2237,20 @@
       "labs/nats-mysql-shipment-outbox/README.md",
       "labs/nats-mysql-shipment-outbox/verify_delta.py"
     ]
+  },
+  {
+    "question": "恢复旧文案备份后仍能渲染，怎样用独立版本记录阻止完整备份导致文案回退？",
+    "index_cues": [
+      "恢复旧文案备份",
+      "独立版本记录",
+      "完整备份导致文案回退"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/mysql-promotion-release-authority/README.md",
+      "labs/mysql-promotion-release-authority/ReleaseCheck.java"
+    ]
   }
 ]

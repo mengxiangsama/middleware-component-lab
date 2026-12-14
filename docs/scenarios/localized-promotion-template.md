@@ -36,3 +36,11 @@
 2. [写入逻辑](../../labs/nacos-order-config/src/test/java/PromotionCheckpoint.java)先校验整包，再把带版本的正文写进同目录临时文件并原子替换，最后才切换内存。中断恢复只认正式文件。存储错误可能发生在替换之后，应停写、隐藏提示并重新打开正式文件核实。
 3. [运行和证据](../../labs/nacos-order-config/README.md#promotion-restart) · [跨 JVM 中断测试](../../labs/nacos-order-config/src/test/java/PromotionRestartTest.java)。2026-12-14，macOS arm64、JDK 17.0.16、Nacos Server 与 Java SDK 3.3.1。配置中心重发 v1，替换前强停恢复 v3，替换后强停恢复 v4，随后接受合法 v6。另一个进程同时争锁被拒绝。
 4. **完整旧备份仍会回退。** 实测把有效的 v3 备份放回 v4 的位置，进程会读到 v3。要防这种情况，需在备份之外另存可信的版本下限。未实测掉电恢复、共享文件系统或跨主机一致切换。
+
+<a id="release-authority"></a>
+
+## 恢复旧文案备份时，用独立版本记录挡住回退
+
+要求冷启动不能展示旧版时，可以在独立 MySQL 中把作用域、生效版本、摘要与批准正文一笔提交。Java 启动只使用与主库批准记录匹配的本机副本，或直接读取批准正文。没有批准记录就不展示；不能因为本机文件语法正确或配置中心说「已发布」就显示旧版。
+
+[实测和最小配置](../../labs/mysql-promotion-release-authority/README.md) · [发布与新 JVM 验证](../../labs/mysql-promotion-release-authority/ReleaseCheck.java)。`sh labs/mysql-promotion-release-authority/verify.sh` 实测完整 v3 旧文件、同版异文均不能覆盖 v4，两条文案均从 v4 渲染；坏 v5 与未审批分开处理。没有联调 Nacos 回调或多节点灾备。
