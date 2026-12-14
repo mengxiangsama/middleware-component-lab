@@ -2040,5 +2040,20 @@
       "labs/mysql-sku-price-publication/README.md",
       "labs/mysql-sku-price-publication/verify_page.py"
     ]
+  },
+  {
+    "question": "Outbox 自增水位漏事件：发货晚提交后怎样从待发状态重新扫描？",
+    "index_cues": [
+      "Outbox 自增水位漏事件",
+      "发货晚提交",
+      "从待发状态重新扫描"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/README.md",
+      "labs/nats-mysql-shipment-outbox/verify_late_commit.py"
+    ]
   }
 ]

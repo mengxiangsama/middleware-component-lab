@@ -31,3 +31,26 @@ sh labs/nats-mysql-shipment-outbox/verify.sh
 2026-12-08：OpenAI Linux x86_64，CPython 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0；真实 MySQL 8.0.46 / InnoDB（TCP/TLS）、真实 NATS 2.15.3 JetStream。投递端采用 READ COMMITTED，实测第二个连接跳过第一连接持有的 Outbox 行锁。注入边界、持久消费及事务实测，不含 CDC、生产集群、外部不可回滚副作用、全局排序、真实发货平台、线上性能或跨主机时钟漂移。不能描述为跨系统原子提交或严格一次投递。
 
 参考：[场景方案](../../docs/scenarios/shipment-outbox-event.md) · [MySQL 锁定读 / SKIP LOCKED](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [JetStream 发布去重](https://docs.nats.io/learn/jetstream/publishing) · [消费确认](https://docs.nats.io/learn/jetstream/delivery-and-acknowledgment)。
+
+<a id="late-commit-outbox"></a>
+
+## Outbox 按自增 ID 记进度，晚提交的发货事件丢了吗？
+
+**解决什么问题？** 发货 A 先往 Outbox 写入并分到较小 ID，但尚未提交；发货 B 分到较大 ID 却先提交并投递。如果发布器把 B 的自增 ID 当作永久进度，A 真正提交后也不会再被扫到。
+
+**怎么用？** 按未发且可领取的**持久状态**轮询，不把见过的最大 ID 当作安全水位。自增号可以用于候选内的稳定排序，但不能作为「之前都发了」的证明。[领取 SQL](claim.sql)从可见的待发集合找一条，短事务写领取代数和租期；提交后再调用 JetStream。收到 PubAck，按原代数[标记已发](confirm.sql)；业务消费方用事件原 ID 和 Inbox 事务判重。
+
+- **接入位置**：发货提交端继续把业务状态和 Outbox 同事务写入，消费者只处理已发布消息。投递端的候选查询保留 `sent=FALSE AND lease_until <= ...`，由到期租约决定可重做；索引以状态、到期和稳定 ID 为起点。先核对积压未发行，不把 HTTP 成功、Broker 确认或空页等同于已处理完所有事务。
+- **边界**：本方案不保证按编号严格发出。若下游要求同一发货单的多类事件严格顺序，要另设计并验证按业务键的版本或顺序协议。已经准备使用 CDC 时，可比较[按已提交 binlog 读](../../docs/scenarios/shipment-outbox-event.md)；不要把 Outbox 表自增主键当作 binlog 位点。传输与标记、消费与 ACK 中间失败仍按原消息 ID 恢复，不应用更大扫描边界掩盖失败。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --late-commit
+```
+
+2026-12-14，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TLS、JetStream 2.15.3。测试专门加一列自增号复现错误，生产接入不要求加该列。[验证代码](verify_late_commit.py)实际核对：
+
+1. A 的发货 201（7 件）先分到 1；B 的 202（12 件）取得 2、先提交，先在 Broker 保存并写入消费投影。
+2. A 提交后，独立连接确认 201 已发货且 Outbox 未标记。以 2 为进度续扫却仍返回空。
+3. 待发状态扫描找到 201，JetStream 先后序号为 1、2；下游只各留一条 201/7 与 202/12，可领取项和待 ACK 均清零。
+
+只覆盖这些独立连接、真实单节点 Broker 与合成发货；未验证集群、长队列吞吐、线上迁移或同单多事件严格顺序。参见 [InnoDB 自增处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-auto-increment-handling.html) 与 [JetStream](https://docs.nats.io/nats-concepts/jetstream)。

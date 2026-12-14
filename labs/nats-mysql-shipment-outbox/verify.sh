@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#" in
+    0) check=outbox.py ;;
+    1) test "$1" = --late-commit; check=verify_late_commit.py ;;
+    *) exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
 test "$(uname -s)" = Linux
@@ -15,4 +19,4 @@ mysql_lab=$(CDPATH= cd -- "$lab/../mysql-order-timeout" && pwd)
 nats_lab=$(CDPATH= cd -- "$lab/../nats-mysql-order-timeout" && pwd)
 . "$nats_lab/nats-env.sh"
 PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$nats_driver:$here:$mysql_lab:$nats_lab" python3 -B \
-    "$lab/outbox.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$nats_server"
+    "$lab/$check" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$nats_server"

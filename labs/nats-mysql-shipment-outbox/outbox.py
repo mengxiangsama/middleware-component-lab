@@ -38,23 +38,25 @@ def transaction(db, action):
         raise
 
 
-def record_dispatch(db, shipment, fail=False):
-    def action():
-        with db.cursor() as cur:
-            if not cur.execute("UPDATE shipment SET state='DISPATCHED' WHERE shipment_id=%s AND state='PACKED'",
-                               (shipment,)):
-                return False
-            cur.execute("SELECT packages * units_per_package FROM shipment WHERE shipment_id=%s", (shipment,))
-            quantity, = cur.fetchone()
-            event = f"shipment-dispatched:{shipment}"
-            data = body(dict(event_id=event, shipment_id=shipment, quantity=quantity))
-            cur.execute("INSERT INTO shipment_outbox(event_id,shipment_id,payload) VALUES(%s,%s,%s)",
-                        (event, shipment, data.decode()))
-            if fail:
-                raise RuntimeError("before dispatch commit")
-            return True
+def stage_dispatch(db, shipment, fail=False):
+    """Update business row and insert event within a caller-owned transaction."""
+    with db.cursor() as cur:
+        if not cur.execute("UPDATE shipment SET state='DISPATCHED' WHERE shipment_id=%s AND state='PACKED'",
+                           (shipment,)):
+            return False
+        cur.execute("SELECT packages * units_per_package FROM shipment WHERE shipment_id=%s", (shipment,))
+        quantity, = cur.fetchone()
+        event = f"shipment-dispatched:{shipment}"
+        data = body(dict(event_id=event, shipment_id=shipment, quantity=quantity))
+        cur.execute("INSERT INTO shipment_outbox(event_id,shipment_id,payload) VALUES(%s,%s,%s)",
+                    (event, shipment, data.decode()))
+        if fail:
+            raise RuntimeError("before dispatch commit")
+        return True
 
-    return transaction(db, action)
+
+def record_dispatch(db, shipment, fail=False):
+    return transaction(db, lambda: stage_dispatch(db, shipment, fail))
 
 
 def lock_claim(db, worker, now, duration=10):

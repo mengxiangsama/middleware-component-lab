@@ -49,3 +49,11 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
 [SQLite RETURNING 限制](https://sqlite.org/lang_returning.html#limitations_and_caveats) · [Debezium Outbox Router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)
 
 [同一源轮转与缺文件拒绝](../../labs/mysql-binlog-shipment-outbox/README.md#rotation)已用 MySQL 8.0.46 的真实日志和 SQLite 核对：新文件偏移更小也能续读，旧文件缺失则拒绝跳到最新位置；原始 [读写例程](../../labs/mysql-binlog-shipment-outbox/run_lab.py) 不属于 Canal、RocketMQ 或 GTID 联调。
+
+<a id="late-commit-outbox"></a>
+
+## 发货 Outbox 按自增 ID 续扫，为什么少了一条晚提交记录？
+
+自增号是分配顺序，不是提交顺序。A 先拿小号、B 后拿大号却先提交时，保存大号进度会漏 A。继续从未发＋租约到期的集合短事务领取，发给 JetStream 后按代数标记；下游按原事件幂等。不要用这个补漏方案承诺发货事件严格有序。
+
+[运行和业务核对](../../labs/nats-mysql-shipment-outbox/README.md#late-commit-outbox) · [联调代码](../../labs/nats-mysql-shipment-outbox/verify_late_commit.py)。运行 `sh labs/nats-mysql-shipment-outbox/verify.sh --late-commit`。真实 MySQL + JetStream 验证：202 先投影为 12 件；以大号续扫看不到随后提交的 201，按待发状态补出 7 件，两笔各一条。非生产调度或多节点。
