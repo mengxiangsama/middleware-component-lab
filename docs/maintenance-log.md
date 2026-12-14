@@ -4836,3 +4836,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　订单与仓库上限隔离、原文案监听均通过。根项目 `./mvnw -B verify` 通过 11 项，跳过 3 项 Broker 用例。Skill 格式、318 处本地引用、42 个场景和 196 条标注问法通过。按重启、双写、旧备份找回证据，跨机房恢复仍标缺口。另查 SKU 分页、仓区配额、发货租约、承运回执和访问看板。未安装或调用客户端 Skill。
 
 **清理**　4 个本轮容器均按 ID 确认移除，测试进程退出，回环端口已释放。未拉取或删除镜像。已清理发行包、隔离 Maven、JAR、SDK 测试数据和构建目录。远端确认后清理一次性检出与校验依赖。
+
+## 2026-12-14 22:30（北京时间，Mac）· 退款提交后进程被强停，重开还能查到吗？
+
+**选题与入口**　从 `dd46369` 同步。原有异常回滚和正常关闭都无法解释提交返回后申请消失的情况。接续[单行退款强停核账](scenarios/partial-refund-budget.md#h2-crash)，复用原冻结和结算事务。见[提交边界测试](../labs/h2-refund-pending-line/CrashRecovery.java)、[命令与逐项证据](../labs/h2-refund-pending-line/README.md#crash-recovery)、[组件入口](components/database-connectivity.md)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6a2611f5917852b33bba9bac778a3054124d018b)。
+
+**实测**　macOS 26.5 arm64、JDK 21.0.5、H2 2.3.232。运行 `sh labs/h2-refund-pending-line/verify.sh --crash`，最终版四次各强停六个写进程，退出码均为 137。默认延迟的两个独立文件库分别出现冻结消失、成功退回未决。时序改变可能保留写入。第三个库设置 `WRITE_DELAY=0`，冻结与结算在提交前强停保留前态，提交返回后强停读到后态。未知挡住 B，同号成功重复确认只记一次，A 333 分、B 667 分合计 3 件 1000 分。仅合成渠道结果，未测提交内部故障、掉电或支付渠道。
+
+**回归与检索**　无参数与 `--restart` 通过。根项目 Maven 3.9.11 执行 `./mvnw -B verify`，11 项通过、3 项 Broker 用例跳过。Skill 格式、1092 处本地引用、42 个场景和 200 条标注问法通过。区分本地记账、首发回包和整机掉电，抽查运单、佣金、关单、活动文案与发货租约。未安装或调用客户端 Skill。
+
+**清理**　测试进程均退出，文件库、临时 JAR、编译目录和隔离 Maven 已移除。Docker 仅核查基线。远端确认后清理一次性检出与校验依赖。
