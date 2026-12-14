@@ -322,6 +322,24 @@
     ]
   },
   {
+    "question": "同一个承运引用查出两张不同主单，重启后运单冲突丢失，怎样让接手的 Worker 继续暂停发货？",
+    "index_cues": ["重启后运单冲突丢失", "运单冲突待核查"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify_restart.py"]
+  },
+  {
+    "question": "同一票的争议运单回执换了子单顺序又送一次，怎么防止冲突回执重复入库？",
+    "index_cues": ["冲突回执重复入库", "分类运单集合重放"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "承运商查单发现主单变了，运单冲突写入失败，能保留原回执重试吗？",
+    "index_cues": ["运单冲突写入失败"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
     "question": "查单回执子单顺序变了，运单类型从整数变字符串，还能按同一结果重放吗？",
     "index_cues": [
       "分类运单集合重放"

@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
 import select
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from urllib.parse import urlsplit
 
-from verify import mark_unknown, read_intent, reconcile, start
+from verify import accept, create_schema, mark_unknown, post, read_intent, reconcile, start
 
 
 def worker(action, db, base, ref):
@@ -30,9 +31,13 @@ def worker(action, db, base, ref):
         raise RuntimeError("parent did not stop fixture in time")
     if action == "create":
         print(start(db, base, ref), flush=True)
-    elif action == "recover":
+    elif action in ("recover", "review"):
         assert start(db, base, ref) == "NO_CREATE"  # Recovery path cannot issue create.
-        print(reconcile(db, base, ref, attempts=1), flush=True)
+        print(reconcile(db, base, ref, attempts=2 if action == "review" else 1), flush=True)
+        if action == "review":
+            # The parent kills this worker after the conflict transaction has committed.
+            Event().wait(15)
+            raise RuntimeError("parent did not stop the review worker in time")
     else:
         raise ValueError(action)
 
@@ -58,25 +63,23 @@ def run_recovery(db, base, ref):
 
 def force_stop(child):
     assert child.poll() is None
-    child.kill()   # On Linux this sends SIGKILL only to this owned child.
+    child.kill()  # POSIX SIGKILL, only for this owned child.
     _, err = child.communicate(timeout=4)
-    assert child.returncode == -9, (child.returncode, err)
+    assert child.returncode == -signal.SIGKILL, (child.returncode, err)
 
 
 def verify_restart(db):
     after_ref, before_ref = "committed-leg", "not-yet-sent-leg"
+    race_ref = "conflict-leg"
     with closing(sqlite3.connect(db)) as store, store:
         assert store.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
-        store.executescript("""
-            CREATE TABLE intent (
-                ref TEXT PRIMARY KEY, sale TEXT NOT NULL, leg INTEGER NOT NULL,
-                state TEXT NOT NULL, waybills TEXT, UNIQUE(sale, leg)
-            ) STRICT;
-        """)
+        create_schema(store)
         store.executemany("INSERT INTO intent VALUES (?, 'sale-demo', ?, 'READY', NULL)",
                           [(after_ref, 1), (before_ref, 2)])
+        store.execute("INSERT INTO intent VALUES (?, 'sale-demo', 3, 'UNKNOWN', NULL)", (race_ref,))
     committed = Event()
     allow_response = Event()
+    second_query, release_second = Event(), Event()
     remote = set()  # Independent synthetic carrier keeps state while workers die.
     calls = Counter()
 
@@ -102,7 +105,15 @@ def verify_restart(db):
             if self.path != "/query":
                 self.send_error(404)
                 return
-            if ref in remote and calls[key] > 1:
+            if ref == race_ref:
+                if calls[key] == 2:
+                    second_query.set()
+                    if not release_second.wait(5):
+                        self.send_error(503)
+                        return
+                number = "parent-A" if calls[key] == 1 else "parent-B"
+                data = {"orderId": ref, "waybillNoInfoList": [{"waybillType": 1, "waybillNo": number}]}
+            elif ref in remote and calls[key] > 1:
                 data = {"orderId": ref, "waybillNoInfoList": [
                     {"waybillType": 2, "waybillNo": ref + "-child"},
                     {"waybillType": 1, "waybillNo": ref + "-parent"},
@@ -144,25 +155,51 @@ def verify_restart(db):
                 force_stop(child)
             assert run_recovery(db, base, before_ref) == "UNKNOWN"
             assert read_intent(db, before_ref) == ("UNKNOWN", None)
+
+            # Both queries start while the local intent is UNKNOWN. Commit A while B is in flight.
+            first = post(base, "/query", race_ref)
+            with owning_worker("review", db, base, race_ref) as child:
+                assert second_query.wait(4), "second worker did not query the original reference"
+                assert read_intent(db, race_ref) == ("UNKNOWN", None)
+                assert accept(db, race_ref, first)
+                release_second.set()
+                assert select.select([child.stdout], [], [], 4)[0], "review worker did not return"
+                assert child.stdout.readline().strip() == "REVIEW_REQUIRED"
+                force_stop(child)
+            assert run_recovery(db, base, race_ref) == "REVIEW_REQUIRED"
+            with closing(sqlite3.connect(db)) as store:
+                evidence = store.execute("SELECT ref, accepted, incoming FROM receipt_conflict").fetchall()
+            assert len(evidence) == 1 and evidence[0][0] == race_ref
+            _, accepted, incoming = evidence[0]
+            assert read_intent(db, race_ref) == ("WAYBILL_CREATED", accepted)
+            assert json.loads(accepted) == {"parent": ["parent-A"], "child": [], "return": []}
+            assert json.loads(incoming) == {"parent": ["parent-B"], "child": [], "return": []}
+            assert run_recovery(db, base, after_ref) == "FOUND"
         finally:
             allow_response.set()
+            release_second.set()
             server.shutdown()
             serving.join(timeout=4)
     assert not serving.is_alive() and server.socket.fileno() == -1
     assert calls == {("/create", after_ref): 1, ("/query", after_ref): 2,
-                     ("/query", before_ref): 1}, calls
+                     ("/query", before_ref): 1, ("/query", race_ref): 2}, calls
     assert remote == {after_ref}
     print(f"SQLite {sqlite3.sqlite_version}/WAL: carrier applied then SIGKILL -> 1 create, 2 queries; early empty stayed UNKNOWN, later recovered original parent/child")
     print("SIGKILL between local commit and first send -> 0 creates, 1 query, still UNKNOWN; no new reference")
+    print("PASS conflict commit -> SIGKILL -> fresh worker REVIEW_REQUIRED; A kept, B recorded once; "
+          "2 queries total, no create or extra query; unrelated leg FOUND")
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("verification requires assertions; disable Python optimization")
     if len(sys.argv) == 6 and sys.argv[1] == "--worker":
         worker(*sys.argv[2:])
     elif len(sys.argv) == 1:
-        if sys.platform != "linux":
-            raise SystemExit("this fixture expects Linux SIGKILL and pipe select")
+        if sys.platform not in ("linux", "darwin"):
+            raise SystemExit("this fixture expects Linux or macOS SIGKILL and pipe select")
         with TemporaryDirectory(prefix="carrier-worker-restart-") as tmp:
             verify_restart(Path(tmp) / "intents.db")
+        assert not Path(tmp).exists()
     else:
         raise SystemExit("use verify_restart.py locally (no arguments)")

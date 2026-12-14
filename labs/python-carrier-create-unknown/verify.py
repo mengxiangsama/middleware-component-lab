@@ -13,9 +13,37 @@ from threading import Barrier, Event, Thread
 from urllib.request import ProxyHandler, Request, build_opener
 
 
+def create_schema(store):
+    store.executescript("""
+        CREATE TABLE intent (
+            ref TEXT PRIMARY KEY, sale TEXT NOT NULL, leg INTEGER NOT NULL,
+            state TEXT NOT NULL, waybills TEXT, UNIQUE(sale, leg)
+        ) STRICT;
+        CREATE TABLE receipt_conflict (
+            ref TEXT NOT NULL, accepted TEXT, incoming TEXT NOT NULL,
+            first_seen_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(ref, incoming)
+        ) STRICT;
+    """)
+
+
 def read_intent(db, ref):
     with closing(sqlite3.connect(db)) as store:
         return store.execute("SELECT state, waybills FROM intent WHERE ref=?", (ref,)).fetchone()
+
+
+def recovery_status(db, ref):
+    # Read the intent and its review flag in a single committed snapshot.
+    with closing(sqlite3.connect(db)) as store:
+        row = store.execute("""
+            SELECT i.state, EXISTS(SELECT 1 FROM receipt_conflict c WHERE c.ref=i.ref)
+            FROM intent i WHERE i.ref=?
+        """, (ref,)).fetchone()
+    if row is None or row[0] == "READY":
+        return "NOT_STARTED"
+    if row[1]:
+        return "REVIEW_REQUIRED"
+    return "FOUND" if row[0] == "WAYBILL_CREATED" else "UNKNOWN"
 
 
 def post(base, path, ref):
@@ -34,6 +62,7 @@ def post(base, path, ref):
 
 
 def accept(db, ref, body):
+    """Compare this receipt only. Use recovery_status() for the whole intent."""
     if body.get("success") is not True:
         return False
     data = body.get("msgData")
@@ -60,21 +89,29 @@ def accept(db, ref, body):
         return False
     for numbers in grouped.values():
         numbers.sort()  # Receipt order is irrelevant; original number strings remain exact.
-    with closing(sqlite3.connect(db)) as store, store:
+    incoming = json.dumps(grouped, sort_keys=True)
+    with closing(sqlite3.connect(db, autocommit=False)) as store, store:
         store.execute("""
             UPDATE intent SET state='WAYBILL_CREATED', waybills=?
             WHERE ref=? AND state='UNKNOWN'
-        """, (json.dumps(grouped, sort_keys=True), ref))
+        """, (incoming, ref))
         stored = store.execute("SELECT state, waybills FROM intent WHERE ref=?", (ref,)).fetchone()
         if stored is None or stored[0] != "WAYBILL_CREATED":
             return False
         try:
             snapshot = json.loads(stored[1])
-            return (isinstance(snapshot, dict) and set(snapshot) == set(grouped)
+            if (isinstance(snapshot, dict) and set(snapshot) == set(grouped)
                     and all(isinstance(snapshot[kind], list)
-                            and sorted(snapshot[kind]) == grouped[kind] for kind in grouped))
+                            and sorted(snapshot[kind]) == grouped[kind] for kind in grouped)):
+                return True
         except (ValueError, TypeError):
-            return False
+            pass  # Preserve unreadable legacy data for review, too.
+        # Only duplicate evidence is ignored. A failed write must reach the caller.
+        store.execute("""
+            INSERT INTO receipt_conflict(ref, accepted, incoming) VALUES (?, ?, ?)
+            ON CONFLICT(ref, incoming) DO NOTHING
+        """, (ref, stored[1], incoming))
+        return False
 
 
 def mark_unknown(db, ref):
@@ -89,30 +126,26 @@ def start(db, base, ref):
     if not mark_unknown(db, ref):
         return "NO_CREATE"
     body = post(base, "/create", ref)
-    if body.get("success") is False and body.get("errorCode") == "8016":
+    accept(db, ref, body)
+    status = recovery_status(db, ref)
+    if status == "UNKNOWN" and body.get("success") is False and body.get("errorCode") == "8016":
         return "QUERY_REQUIRED"
-    return "FOUND" if accept(db, ref, body) else "UNKNOWN"
+    return status
 
 
 def reconcile(db, base, ref, attempts=2):
-    if read_intent(db, ref)[0] == "WAYBILL_CREATED":
-        return "FOUND"
-    if read_intent(db, ref)[0] != "UNKNOWN":
-        return "NOT_STARTED"
+    status = recovery_status(db, ref)
     for _ in range(attempts):
-        if accept(db, ref, post(base, "/query", ref)):
-            return "FOUND"
-    return "UNKNOWN"
+        if status != "UNKNOWN":
+            break
+        accept(db, ref, post(base, "/query", ref))
+        status = recovery_status(db, ref)
+    return status
 
 
 def verify(db):
     with closing(sqlite3.connect(db)) as store, store:
-        store.execute("""
-            CREATE TABLE intent (
-                ref TEXT PRIMARY KEY, sale TEXT NOT NULL, leg INTEGER NOT NULL,
-                state TEXT NOT NULL, waybills TEXT, UNIQUE(sale, leg)
-            ) STRICT
-        """)
+        create_schema(store)
         store.executemany("INSERT INTO intent VALUES (?, 'sale-demo', ?, 'READY', NULL)",
                           [("leg-1", 1), ("leg-2", 2)])
 
@@ -140,9 +173,13 @@ def verify(db):
 
     receipt_cases = {"a": race_a, "b": copy_receipt(), "same": copy_receipt()}
     receipt_cases["b"]["msgData"]["waybillNoInfoList"][1]["waybillNo"] = "parent-B"
-    receipt_cases["same"]["msgData"]["waybillNoInfoList"].reverse()
-    for item in receipt_cases["same"]["msgData"]["waybillNoInfoList"]:
-        item["waybillType"] = str(item["waybillType"]) if type(item["waybillType"]) is int else int(item["waybillType"])
+    receipt_cases["repeat-b"] = json.loads(json.dumps(receipt_cases["b"]))
+    for variant in ("same", "repeat-b"):
+        items = receipt_cases[variant]["msgData"]["waybillNoInfoList"]
+        items.reverse()
+        for item in items:
+            kind = item["waybillType"]
+            item["waybillType"] = str(kind) if type(kind) is int else int(kind)
     for kind, index in (("parent", 1), ("child", 0), ("return", 2)):
         receipt_cases[kind] = copy_receipt()
         receipt_cases[kind]["msgData"]["waybillNoInfoList"][index]["waybillNo"] += "-changed"
@@ -160,8 +197,9 @@ def verify(db):
                 self.connection.shutdown(socket.SHUT_WR)
                 self.close_connection = True
                 return
-            if self.path == "/legacy-receipt":
-                body = json.loads(json.dumps(receipt_cases["same"]))
+            if self.path in ("/legacy-receipt", "/legacy-conflict"):
+                case = "same" if self.path == "/legacy-receipt" else "b"
+                body = json.loads(json.dumps(receipt_cases[case]))
                 body["msgData"]["orderId"] = ref
             elif self.path.startswith("/receipt/"):
                 body = receipt_cases[self.path.rsplit("/", 1)[1]]
@@ -186,6 +224,7 @@ def verify(db):
         t.start()
         try:
             base = f"http://127.0.0.1:{server.server_port}"
+            assert reconcile(db, base, "leg-1") == "NOT_STARTED" and not calls
             assert start(db, base, "leg-1") == "UNKNOWN"
             assert read_intent(db, "leg-1") == ("UNKNOWN", None)
             assert "leg-1" in remote
@@ -255,11 +294,30 @@ def verify(db):
             assert original[0] == "WAYBILL_CREATED"
             assert json.loads(original[1]) == {"parent": ["parent-A"],
                 "child": ["child-A", "child-B"], "return": ["return-A", "return-B"]}
+
+            def conflicts():
+                with closing(sqlite3.connect(db)) as store:
+                    return store.execute("""
+                        SELECT ref, accepted, incoming, first_seen_utc FROM receipt_conflict
+                        ORDER BY ref, incoming
+                    """).fetchall()
+
+            pending = conflicts()
+            assert len(pending) == 1 and pending[0][:2] == (race_ref, original[1])
+            assert json.loads(pending[0][2]) == dict(json.loads(original[1]), parent=["parent-B"])
+            assert not accept(db, race_ref, post(base, "/receipt/repeat-b", race_ref))
             assert accept(db, race_ref, post(base, "/receipt/same", race_ref))
+            assert conflicts() == pending  # Same B deduplicates, matching A never clears a conflict.
+            assert reconcile(db, base, race_ref) == "REVIEW_REQUIRED"
+            assert start(db, base, race_ref) == "NO_CREATE"
+            assert calls[("/query", race_ref)] == calls[("/create", race_ref)] == 0
+            assert reconcile(db, base, "leg-1") == "FOUND"
             assert read_intent(db, race_ref) == original
             for kind in ("parent", "child", "return"):
                 assert not accept(db, race_ref, post(base, "/receipt/" + kind, race_ref))
                 assert read_intent(db, race_ref) == original
+            assert len(conflicts()) == 4
+            assert all(row[:2] == (race_ref, original[1]) for row in conflicts())
             assert all(calls[("/receipt/" + case, race_ref)] == 1 for case in receipt_cases)
             legacy = {"parent": ["parent-A"], "child": ["child-B", "child-A"],
                       "return": ["return-B", "return-A"]}
@@ -269,6 +327,37 @@ def verify(db):
             legacy_snapshot = read_intent(db, "legacy-leg")
             assert accept(db, "legacy-leg", post(base, "/legacy-receipt", "legacy-leg"))
             assert read_intent(db, "legacy-leg") == legacy_snapshot
+            assert reconcile(db, base, "legacy-leg") == "FOUND"
+            # A rejected INSERT must surface as an error. A reliable caller must
+            # retain the evidence until commit, then redeliver that same receipt.
+            retry_body = post(base, "/legacy-conflict", "legacy-leg")
+            prior = conflicts()
+            with closing(sqlite3.connect(db)) as store, store:
+                store.execute("""
+                    CREATE TRIGGER fail_evidence AFTER INSERT ON receipt_conflict
+                    BEGIN SELECT RAISE(ABORT, 'injected conflict write failure'); END
+                """)
+            try:
+                accept(db, "legacy-leg", retry_body)
+                raise AssertionError("conflict storage failure was hidden")
+            except sqlite3.IntegrityError as exc:
+                assert str(exc) == "injected conflict write failure"
+            finally:
+                with closing(sqlite3.connect(db)) as store, store:
+                    store.execute("DROP TRIGGER fail_evidence")
+            assert conflicts() == prior and read_intent(db, "legacy-leg") == legacy_snapshot
+            assert not accept(db, "legacy-leg", retry_body)
+            assert not accept(db, "legacy-leg", retry_body)
+            retried = [c for c in conflicts() if c[0] == "legacy-leg"]
+            assert len(retried) == 1 and retried[0][1] == legacy_snapshot[1]
+            assert retried[0][2] == pending[0][2]  # Same incoming B, different reference.
+            assert reconcile(db, base, "legacy-leg") == "REVIEW_REQUIRED"
+            assert calls[("/legacy-conflict", "legacy-leg")] == 1
+            assert calls[("/query", "legacy-leg")] == calls[("/create", "legacy-leg")] == 0
+            print("PASS evidence write: injected ABORT surfaced, original unchanged; "
+                  "same receipt retried twice -> 1 conflict for second reference")
+            print("PASS conflict review: reordered B + matching A -> 1 pending, REVIEW_REQUIRED; "
+                  "3 distinct changes -> 4 rows; no create/query; unrelated leg FOUND")
             print("Two query threads each observed UNKNOWN and obtained real HTTP replies before writes: "
                   "A accepted=True, conflicting B accepted=False; independent SQLite snapshot keeps parent-A")
             print("HTTP receipt replay: reordered lists and int/string types=True; "
@@ -285,6 +374,8 @@ def verify(db):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("verification requires assertions; disable Python optimization")
     with TemporaryDirectory(prefix="carrier-unknown-") as folder:
         verify(Path(folder) / "local.sqlite")
     assert not Path(folder).exists()
