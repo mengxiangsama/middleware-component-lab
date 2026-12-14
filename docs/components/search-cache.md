@@ -1392,7 +1392,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ### 首页访问次数与登录人数
 
-[已确认埋点改日期、页面或撤销](../../labs/clickhouse-visit-pv-uv/README.md#revision-rollup)：ClickHouse 22.8 实测物化增量不反算旧桶，先按事件取当前有效事实再分组。
+[已确认埋点改日期、页面或撤销](../../labs/clickhouse-visit-pv-uv/README.md#revision-rollup)：ClickHouse 22.8 实测物化增量不反算旧桶。同一事件同版本内容有歧义时，先[检查整批明细并保留旧看板](../scenarios/visit-pv-uv.md#revision-conflict)，通过后再按事件取最新事实并筛选。
 
 埋点已经在 ClickHouse 时，用明细区分登录/未登录次数，按看板选择的日期区间重新算精确登录人数。[运行示例](../../labs/clickhouse-visit-pv-uv/README.md)验证跨日、匿名、重投和旧版 22.8 日期汇总标签；[场景页](../scenarios/visit-pv-uv.md)对比 MySQL 与 Redis HLL。
 

@@ -144,6 +144,25 @@
     "evidence": ["labs/canal-rocketmq-shipment-replay/README.md"]
   },
   {
+    "question": "ClickHouse 首页埋点同版本有两个页面，或一次是游客一次是会员，可以让 argMax 选一条吗？",
+    "index_cues": ["埋点同版本冲突", "一个事件两个页面", "同版游客和会员"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/revision-conflicts.sql", "labs/clickhouse-visit-pv-uv/verify_publication.py", "labs/clickhouse-visit-pv-uv/README.md"]
+  },
+  {
+    "question": "埋点纠错批次被拒发，旧看板能保留吗？核实后重跑会把已发布的访问量切回去吗？",
+    "index_cues": ["看板拒发保留旧版", "修正批次重放"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/verify_docker.py", "labs/clickhouse-visit-pv-uv/verify_publication.py", "labs/clickhouse-visit-pv-uv/README.md"]
+  },
+  {
+    "question": "Quick BI 两个发布者同时切换跨分片访问看板时，仓库验证过全局一致切换吗？",
+    "index_cues": ["Quick BI 访问看板并发跨片切换实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["看板拒发保留旧版"], "scenarios": ["visit-pv-uv"]}
+  },
+  {
     "question": "ClickHouse 埋点修正改日期或撤销，为什么物化视图旧 UV 和 PV 没变，该先按日期筛吗？",
     "index_cues": ["埋点修正改日期", "物化视图旧 UV"],
     "scenarios": ["visit-pv-uv"],

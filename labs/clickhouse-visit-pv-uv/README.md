@@ -10,7 +10,7 @@
 2. 数据服务对 [报表 SQL](report.sql) 绑定页面和开始/结束日期；12 月 8–9 日的参数是 `home / 2026-12-08 / 2026-12-10`。结束日期不含当日零点。先在服务端验证日期和区间上限。
 3. 看板趋势使用 `DAY`，顶部卡片使用 `PERIOD`。没有观测到访问的日期没有日行，完整性已确认时可以连接日期维表补 0；如果采集状态未知，不能把缺失说成 0。
 
-同事件 ID 的页面、时间和登录身份必须在采集侧保持不变。SQL 只折叠规范化后相同的行，不会把改了身份或时间的两笔强行选一笔；实务中应在入口拒绝或隔离这种冲突。本示例不实现冲突检测。没有稳定事件 ID 时，应先明确表中一行是否就是一次访问，不要用会员和秒时间替代事件 ID，否则两次真实点击可能被吞掉。
+同事件 ID 的页面、时间和登录身份必须在采集侧保持不变。SQL 只折叠规范化后相同的行，不会把改了身份或时间的两笔强行选一笔；实务中应在入口拒绝或隔离这种冲突。这个无版本查询不检测内容冲突。可更正且有权威版本的来源，先看[同版本冲突检查与整批拒发](#revision-conflict)。没有稳定事件 ID 时，应先明确表中一行是否就是一次访问，不要用会员和秒时间替代事件 ID，否则两次真实点击可能被吞掉。
 
 ```sh
 sh labs/clickhouse-visit-pv-uv/verify.sh
@@ -78,7 +78,7 @@ sh labs/clickhouse-visit-pv-uv/verify-server.sh --function-scope
 
 **怎么使用？** 用不可变事件键和受控的单事件递增版本，保留 append-only 的修正历史。查询先按事件选当前事实，再按更正后的有效性、页面与北京时间范围筛选。登录人数从这次范围的当前事实精确去重，游客只计次数；同一会员在同一天的两次真实访问仍是两次。这里只接受经过确认的采集修正，不因用户后来登录而回写原游客记录。
 
-1. **采集入口：** 真实系统的键可用「来源/租户＋事件 ID」，必须稳定且不能包含可更正的日期、页面或身份。用 UTC 保存发生时间。为同一事件的新版分配严格递增且权威的版本号，相同版本只允许完全相同的规范化载荷。冲突要在入口拒绝或隔离并核对，不能交给 `argMax` 对并列版本随意决定；ClickHouse 表排序键不等于唯一约束。撤销写无效版本，不直接删除旧事实。
+1. **采集入口：** 真实系统的键可用「来源/租户＋事件 ID」，必须稳定且不能包含可更正的日期、页面或身份。用 UTC 保存发生时间。为同一事件的新版分配严格递增且权威的版本号，相同版本只允许完全相同的规范化载荷。冲突要在入口拒绝或隔离并核对，已入库时可在[刷新前检查完整批次](#revision-conflict)，不能交给 `argMax` 对并列版本随意决定；ClickHouse 表排序键不等于唯一约束。撤销写无效版本，不直接删除旧事实。
 2. **报表查询：** [示例 SQL](revision-report.sql) 使用 `argMax(tuple(发生时间, 页面, 登录身份, 有效性), revision)` 取同一版本的完整事实；保留内层空身份，不分列混拼。可在内部先限定不可变的来源/租户，不提前按可能改变的日期、页面或有效性缩小候选。外层才按 `Asia/Shanghai` 半开日期范围和页面筛选，然后算 `count()`、游客 PV、`uniqExact(member_id)`，区间 UV 不加每日值。
 3. **纠错与产出：** 有效时间或页面移动时，旧桶和新桶都要重新核对；撤销也要检查旧桶补零（缺数据与真正为零仍要区分）。只追加且不会修正的流可继续使用增量物化视图，需单独处理事件重发。大数据若不能查事件历史，考虑根据旧、新桶从权威事实重建版本化聚合并原子发布；区间 UV 合并正确的状态而非人数。本例没有实现分区重建、版本发布、生产回填或并发采集，避免直接在现网执行切表命令。
 4. **排查：** 普通 incremental MV 只处理这次新插入的数据块，不能从历史 UV 集合撤掉一个会员，也不因对目标表执行合并而反算旧贡献。负数只能针对设计成可加减的指标，不是把人数状态做减法的通用办法。
@@ -98,3 +98,43 @@ sh labs/clickhouse-visit-pv-uv/verify-server.sh --revision
 单独查旧日时，若先按原日期过滤，会复活一条跨日的旧版，得到 2 次而不是 1 次。若先过滤无效和页面，也能复活被撤销或移动的旧版。新版本重发和更晚收到的旧版本都不改变重算结果。未验证同版本冲突入库流程、采集完整性、性能、Quick BI、真实事件迁移或多分片。
 
 [ClickHouse 增量物化视图](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view) · [argMax 及并列边界](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [22.8.5.29 源码](https://github.com/ClickHouse/ClickHouse/tree/v22.8.5.29-lts)。
+
+<a id="revision-conflict"></a>
+
+## 同一事件、同一版本有两份内容，首页 PV 和 UV 还能刷新吗？
+
+**解决什么业务问题？** 补录和重投混在同一批时，一个版本可能同时指向首页和订单页，或既是游客又是登录用户。直接选最大版本无法判断哪份正确，先筛首页还会把另一份藏起来。
+
+**建议怎么使用？** 如果已有可信的版本唯一性保证，可直接用[当前事实重算](#revision-rollup)。来源无法保证时，先固定完整输入，再检查冲突，整批通过才切换结果表。发现冲突时继续展示上次成功批次并标明数据时间。首次就失败则显示待核查，不填 0。代价是多一份输入和候选表，单条歧义也会延迟整个刷新。
+
+### 数据服务接入位置
+
+1. **采集完成后**，批次号标识一份完整输入，事件版本只在同一事件内比较。在 [verify_publication.py](verify_publication.py) 的 `seal` 中用一次 `CREATE TABLE … AS SELECT` 复制明细到独立 MergeTree。后续检查与重算都只读该表。示例用一个写入者保证封存后不改动，未配置只读权限。新到的行留在来源表，下一批再检查。生产需另行确认完整性和截止水位。
+2. **筛选前**，运行[同版本冲突检查](revision-conflicts.sql)。按 `event_id, revision` 对时间、页面、规范化身份、有效标志组成的完整元组做 `uniqExact`。只有本来源明确把 NULL 与 0 都定义为游客。事件 ID 在样本内全局唯一，多来源请在检查与[重算 SQL](revision-report.sql)两处都带上来源和租户。禁止先筛日期、页面、有效性或最新版本。本例严格检查全历史，旧版冲突也阻止发布。
+3. **生成候选**，`publish` 发现冲突会返回 `blocked` 和事件 ID、版本、变体数。通过后 `build_candidate` 复用原重算 SQL，针对北京时间 12 月 8 至 9 日首页，把日行和区间行写入同一张新表，检查区间行恰好一条。在 Atomic 库内用一次 `EXCHANGE TABLES` 切换 `visit_release.live`。看板用 `current` 的单条查询同时读取批次、日行和区间行，不把多次独立读取视为同一时刻。
+4. **恢复**，同一份冲突输入重跑仍会拒发。保留异常记录，向来源核对后用新的更高批次重建完整输入，不能仅补一个更高事件版本或随便删掉一个并列值。未切换的候选表不再追加，重试另建新表。交换响应不明时先查当前批次，已生效就结束，旧批次不回切。切勿直接重复交换，否则可能切回旧表。要求每个批次号只绑定一份已完成的输入且单发布者串行执行，不能防止多个发布者同时抢写。
+
+### 最小运行及结果核对
+
+本机 Docker 使用 Unix socket、Python 3 和已在本地的 `clickhouse/clickhouse-server:22.8` 镜像。运行前确认 Docker 连接到本机。[脚本](verify_docker.py)按现有镜像 ID 创建独立容器，禁用外部网络和端口映射，用容器内原生客户端访问回环地址，数据及日志放在 tmpfs。脚本不拉取镜像，结束时核对容器身份并删除本次实例。
+
+```sh
+python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --publication
+```
+
+**2026-12-14 实测**，macOS 26.5 arm64、Docker Desktop 27.3.1、Linux arm64 容器、ClickHouse Server 22.8.21.38、CPython 3.13.7。沿用 [原修正用例](verify_revision.py) 的合成访问。先执行原有修正回归，退出码为 0 并输出以下五项才通过。
+
+```text
+PASS batch 1: NULL/0 replay accepted; sealed period PV/UV=3/1
+PASS batch 2: early filter found 2/5; blocked twice; active=1
+PASS batch 3: newer revision did not mask historical conflicts; active=1
+PASS staged but not exchanged: active=1; fresh attempt published batch 4
+PASS batch 4: repaired period PV/UV=4/2; retry and stale batch kept active=4
+```
+
+- 第 1 批封存后再往来源追加 5 组冲突和新访问 106，第 1 批仍是 3 次访问、1 名登录访客。第 2 批查出 101 页面、102 身份、103 时间、104 撤销标记和 105 历史版本身份的差异。先筛选只能看见 102、105。第 3 批给 102 追加新版，旧冲突仍在。
+- 第 4 批以第 1 批和两条指定的权威记录重建。故意留下未切换候选，旧表仍可读。重试切换后两日各 2 次访问、各 1 名登录访客，区间 4 次、游客 1 次、登录访客 2 人。同批重试和过期批次都没有换回旧表。
+
+仅验证单节点固定范围的小表全量刷新。未验证采集端入库拦截、真实权威裁决、进程掉电、跨分片发布、分区增量重建、旧表保留策略、Quick BI 或大表性能。历史 22.8.5.29 的 HTTP 用例与本次容器验证分开记录。
+
+[22.8 并列 argMax 示例](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/aggregate-functions/reference/argmax.md) · [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) · [Atomic 数据库](https://clickhouse.com/docs/engines/database-engines/atomic) · [EXCHANGE TABLES](https://clickhouse.com/docs/sql-reference/statements/exchange) · [返回场景](../../docs/scenarios/visit-pv-uv.md#revision-conflict)

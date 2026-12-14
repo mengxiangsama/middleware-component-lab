@@ -20,7 +20,7 @@ sh labs/mysql-visit-pv-uv/verify.sh
 
 2026-12-09 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46。合成首页数据 8 次，其中登录 5 次、未登录 3 次；每日登录人数 2、2、0，而整段只有 3 人。已测空日、重复事件、北京时间边界、页面筛选与口径；未修改现网埋点或 BI 看板，也未验证采集缺口或规模化性能。
 
-如果接的是 ClickHouse，用[相应查询](../../labs/clickhouse-visit-pv-uv/report.sql)绑定页面和北京时间区间。查询按同内容重投去重，不处理同事件 ID 的冲突。趋势没有日行时先确认采集完整再补零；顶部区间人数不要累加日行。运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 复现 8 次、登录人数 3。
+如果接的是 ClickHouse，用[相应查询](../../labs/clickhouse-visit-pv-uv/report.sql)绑定页面和北京时间区间。这个无版本查询按同内容重投去重。若事件能修正且带版本，先查[同版本冲突](#revision-conflict)，再[重算当前事实](#revision-rollup)。趋势没有日行时先确认采集完整再补零；顶部区间人数不要累加日行。运行 `sh labs/clickhouse-visit-pv-uv/verify.sh` 复现 8 次、登录人数 3。
 
 如果是旧版 22.8.5.29，保留 SQL 的 `group_by_use_nulls=1`，用空日期区分区间行。此版实测原 `GROUPING(day)` 写法会把汇总标成 1970-01-01，虽然 SQL 本身不报错。复现：`sh labs/clickhouse-visit-pv-uv/verify-server.sh`。
 
@@ -48,6 +48,16 @@ sh labs/mysql-visit-pv-uv/verify.sh
 
 ## 埋点已确认要改日期、页面或撤销，旧报表怎么纠正？
 
-普通增量物化视图只收到新版插入，不会自动从旧桶扣 PV 或移除旧 UV 成员。ClickHouse 明细保留稳定事件 ID 与版本，取整条最新事实后才筛北京时间、页面和有效标记。低到中量先从权威明细重算；需降成本再考虑按受影响日期与页面重建版本化聚合，后者还未实测。更正不是游客后来登录，也不是原样消息重投。
+普通增量物化视图只收到新版插入，不会自动从旧桶扣 PV 或移除旧 UV 成员。ClickHouse 明细保留稳定事件 ID 与版本。先确保同一事件在同一版本上只有一份规范化内容，再取整条最新事实，最后筛北京时间、页面和有效标记。低到中量先从权威明细重算；需降成本再考虑按受影响日期与页面重建版本化聚合，后者还未实测。更正不是游客后来登录，也不是原样消息重投。
 
 [ClickHouse 22.8.5.29 真实 Server 对照](../../labs/clickhouse-visit-pv-uv/README.md#revision-rollup) · [查询](../../labs/clickhouse-visit-pv-uv/revision-report.sql) · [例程](../../labs/clickhouse-visit-pv-uv/verify_revision.py)：两日首页 5 PV/3 登录访客更正为 3/1；先过滤旧日期或只合并目标表都不正确。
+
+<a id="revision-conflict"></a>
+
+## 首页埋点同一版本出现两个页面或两个身份，今天的看板能发布吗？
+
+先保留上次成功结果。相同事件和版本只允许规范化后完全一致的重投。来源不能保证这一点时，在看板刷新作业中先封存整批明细，运行[冲突 SQL](../../labs/clickhouse-visit-pv-uv/revision-conflicts.sql)。日期、页面、身份和有效性都要比较。先筛首页会隐藏另一页的证据，`argMax` 也不能判断并列记录中哪份正确。
+
+[发布例程](../../labs/clickhouse-visit-pv-uv/verify_publication.py)采用单发布者、单节点、固定报表范围。整批无冲突才在同一份输入上重算，日行和区间行一起切换。有冲突就回查采集来源，用更高批次重建可信完整输入。即使补了更高事件版本，这个严格策略也会拦住有历史冲突的批次。已有可信去重保证可省去整批检查，避免额外扫描与存储。
+
+本机已有 22.8 镜像时运行 `python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --publication`。[运行入口](../../labs/clickhouse-visit-pv-uv/verify_docker.py) · [2026-12-14 ClickHouse Server 22.8.21.38 证据](../../labs/clickhouse-visit-pv-uv/README.md#revision-conflict)。提前筛选只发现 2 组，完整检查发现 5 组。旧版区间 PV/登录 UV 保持 3/1，核对重建后为 4/2，同批重试和旧批重放均未切回。未验证并发发布、多分片或 Quick BI。
