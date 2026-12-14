@@ -7,10 +7,9 @@ import pymysql
 from consumption import SQL, STATES, monthly_list
 
 MAX_ROWS = 1000
-PAGE = """
+PAGE_TEMPLATE = """
 WITH header AS (
-    SELECT version_id, sources_ready FROM spend_snapshot
-    WHERE version_id=%(version)s AND inviter=%(inviter)s AND month_start=%(month)s
+    {header}
 ), filtered AS (
     SELECT s.invitee, s.spent_cent, s.credit_cent, s.spend_status
     FROM spend_snapshot_row s JOIN header h USING (version_id)
@@ -22,10 +21,20 @@ WITH header AS (
     ORDER BY credit_cent DESC, invitee DESC
     LIMIT %(size)s OFFSET %(offset)s
 )
-SELECT totals.total, h.sources_ready, p.invitee, p.spent_cent, p.credit_cent, p.spend_status
+SELECT totals.total, h.sources_ready, p.invitee, p.spent_cent, p.credit_cent, p.spend_status, h.version_id
 FROM header h CROSS JOIN totals LEFT JOIN page_rows p ON TRUE
 ORDER BY p.credit_cent DESC, p.invitee DESC
 """
+
+PINNED = PAGE_TEMPLATE.format(header="""
+    SELECT version_id, sources_ready FROM spend_snapshot
+    WHERE version_id=%(version)s AND inviter=%(inviter)s AND month_start=%(month)s
+""")
+FIRST = PAGE_TEMPLATE.format(header="""
+    SELECT s.version_id, s.sources_ready
+    FROM spend_current c JOIN spend_snapshot s USING (inviter, month_start, version_id)
+    WHERE c.inviter=%(inviter)s AND c.month_start=%(month)s
+""")
 
 
 def stage(cur, inviter, month, bounds, row_limit):
@@ -71,17 +80,27 @@ class SnapshotUnavailable(ValueError):
 
 
 def page(cfg, inviter, month, version, status=None, *, size=50, offset=0):
+    _, total, ready, entries = read_page(cfg, PINNED, inviter, month, version, status, size, offset)
+    return total, ready, entries
+
+
+def first_page(cfg, inviter, month, status=None, *, size=50):
+    # Resolve the active pointer and return its rows in the same consistent statement.
+    return read_page(cfg, FIRST, inviter, month, None, status, size, 0)
+
+
+def read_page(cfg, query, inviter, month, version, status, size, offset):
     if status not in STATES or not 1 <= size <= 50 or offset < 0:
         raise ValueError("invalid invitee list request")
     with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
-        cur.execute(PAGE, dict(inviter=inviter, month=month, version=version,
+        cur.execute(query, dict(inviter=inviter, month=month, version=version,
                                status=status, size=size, offset=offset))
         rows = cur.fetchall()
     if not rows:
         raise SnapshotUnavailable("unknown spend snapshot in this scope")
     total, ready = rows[0][:2]
-    return total, bool(ready), [(i, int(s), int(c), k)
-                                for _, _, i, s, c, k in rows if i is not None]
+    return rows[0][6], total, bool(ready), [(i, int(s), int(c), k)
+                                           for _, _, i, s, c, k, _ in rows if i is not None]
 
 
 def check_snapshots(cfg, month, bounds):

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pymysql
 from consumption import check_consumption
 from consumption_snapshot import check_snapshots
+from retention import check_retention
 from verify import interrupt, main
 
 MONTH = date(2026, 12, 1)
@@ -205,6 +206,7 @@ def run(config, _data):
     print("two payments 699+501 cents, stored credit 6+5=11 cents (not aggregate 12)")
     check_consumption(cfg, MONTH, bounds)
     check_snapshots(cfg, MONTH, bounds)
+    check_retention(cfg, MONTH, bounds)
 
 
 if __name__ == "__main__":

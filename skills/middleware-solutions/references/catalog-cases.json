@@ -2383,5 +2383,21 @@
       "labs/mysql-promotion-release-authority/README.md",
       "labs/mysql-promotion-release-authority/ReleaseCheck.java"
     ]
+  },
+  {
+    "question": "邀请榜清理不能删现行版，发布和回收争锁时怎样保护退役后留存窗口？",
+    "index_cues": [
+      "邀请榜清理不能删现行版",
+      "发布和回收争锁",
+      "退役后留存窗口"
+    ],
+    "scenarios": [
+      "invite-contribution-ranking"
+    ],
+    "evidence": [
+      "labs/mysql-invite-ranking/README.md",
+      "labs/mysql-invite-ranking/retention.py",
+      "labs/mysql-invite-ranking/retention.sql"
+    ]
   }
 ]

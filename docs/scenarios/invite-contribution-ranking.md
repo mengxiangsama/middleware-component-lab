@@ -47,3 +47,11 @@ sh labs/mysql-invite-ranking/verify.sh
 **建议**：旧版续页不存在时返回「列表版本不可用，请刷新」，不把页码原样移到新版，也不伪造空结果。用户刷新后从新版第一页开始。按授权范围读取，过期、无此版及越权版本都用同样反馈；合法空页仍是正常结果。回收须保护现行版，在同一事务处理确定可删的旧版头和明细。
 
 [MySQL 提交前后实测](../../labs/mysql-invite-ranking/README.md#snapshot-retirement) · [查询与断言](../../labs/mysql-invite-ranking/consumption_snapshot.py)。运行 `sh labs/mysql-invite-ranking/verify.sh`。旧版第 2 页原为总数 3、成员 21；清理未提交和回滚仍可读，提交后提示刷新，新版首页显示 24、22、总数 4。没有接入实际 API、现行版保护或自动回收。
+
+<a id="active-snapshot-retention"></a>
+
+## 定时清理过期邀请榜，不能删仍给首页服务的版本
+
+**建议**：在 MySQL 为每个邀请人和月份保存现行版指针。发布和清理先锁同一行；发布成功时标记旧版退役，清理重验候选不是现行版且已超过留存期才删。首页同条 SQL 选择指针和数据，旧页仍绑定原版，不跨版本续页。已有实时列表且不承诺跨页稳定时，不需要这套版本回收。
+
+[接入、命令及实测](../../labs/mysql-invite-ranking/README.md#active-snapshot-retention) · [MySQL 事务](../../labs/mysql-invite-ranking/retention.py) · [表结构](../../labs/mysql-invite-ranking/retention.sql)。真实 MySQL 8.0.46 验证同范围争锁不删、切版回滚、十分钟逻辑截止点前后、清理回滚及现行空榜外键保护；没有接真实调度、API 或生产库。
