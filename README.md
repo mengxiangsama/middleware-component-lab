@@ -72,6 +72,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 优惠后分次退款怎样不超实付，支付宝如何确认第二笔 | [部分退款金额与额度](docs/scenarios/partial-refund-budget.md) · [支付宝验签接台账](docs/scenarios/partial-refund-budget.md#dispatch-alipay) · [查满不释放额度](docs/scenarios/partial-refund-budget.md#dispatch-retry) |
 | 一条注册变更包含两名会员，重投怎样补券不多发 | [注册发券 CDC](docs/scenarios/signup-coupon-cdc.md) · [第二行坏 ID 的死信对照](docs/scenarios/signup-coupon-cdc.md#signup-coupon-invalid-row) |
 | 积分兑换取消后，如何查多返、少返或返了两次 | [积分兑换撤销返还对账](docs/scenarios/wallet-redemption-reversal.md) |
+| 手工补发积分，为什么只有余额没有流水 | [补发资格和钱包入账](docs/scenarios/loyalty-grant-reconciliation.md) |
 | 余额加背包可兑换价值超过 5000，兑换中怎样不误选 | [钱包和背包价值筛选](docs/scenarios/wallet-bag-segment.md) · [两边分开提交时先对齐](docs/scenarios/wallet-bag-segment.md#paired-publication) |
 | 合成活动候选为空，为什么却返回所有有效项 | [活动候选与浏览口径](docs/scenarios/activity-candidate-filter.md) |
 | 邀请贡献榜怎么翻页，消费不到一元没佣金怎么筛选 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) · [本月消费筛选](docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) |

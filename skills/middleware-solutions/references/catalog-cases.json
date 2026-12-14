@@ -1762,5 +1762,20 @@
       "labs/quartz-mysql-order-timeout/README.md",
       "labs/quartz-mysql-order-timeout/RestartCheck.java"
     ]
+  },
+  {
+    "question": "手工补发积分，资格写流水零行但余额增加却没有流水，怎么防止补发原键重跑时多发？",
+    "index_cues": [
+      "手工补发积分",
+      "余额增加却没有流水",
+      "补发原键重跑"
+    ],
+    "scenarios": [
+      "loyalty-grant-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-loyalty-grant-batch/README.md",
+      "labs/mysql-loyalty-grant-batch/verify_grant.py"
+    ]
   }
 ]
