@@ -4928,3 +4928,13 @@ macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3 [实测](../labs/pyyaml-warehou
 独立虚拟环境按教程运行 11 项测试和最小调用，均通过。INI 必填层回归通过，根项目 Maven 11 项通过、3 项 Broker 测试跳过。保留并核对同期活动文案变更。Skill 格式和链接检查通过，42 个场景、228 条标注案例通过。部分交付、迟到重载和整数误读均能找到证据，跨重启防回退保留缺口。未安装或调用客户端 Skill。
 
 已核对测试进程退出，清理临时 YAML、清单、虚拟环境、对照副本、JAR、独立 Maven 目录和临时配置。Docker 只核查基线。远端、CI 和检出清理结果另记在本轮本机活动记录。
+
+## 2026-12-15 02:30（北京时间，Mac）· 配额收紧后，阻止旧备份和迟到的拣货计划
+
+上轮已证实整套旧 YAML 恢复后，新进程无法凭本地摘要识别回退。本轮补齐[拣货计划按批准版登记](scenarios/warehouse-quota-reload.md#etcd-picking-admission)。在一笔 etcd 事务中核对批准键的修改修订和尝试号是否空闲，再写计划。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/17dba98881b026a9ee52559cb7fab65e0432a8a3) · [接入、运行和核对](../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)
+
+macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3 和 etcd 3.6.8 [单节点回环实测](../labs/pyyaml-warehouse-quota/verify_etcd.py)。批准额度从 12/30 降到 9/21，校验后才切版和新进程重读旧目录均未写入旧计划。未提交的原号重算为 9/21。两个 Worker 同号只创建一次，已提交但主动关闭连接不读回包时仅返回原回执。失联用未监听端口验证暂停。未验真实设备、跨库库存、集群分区或 etcd 与文件一起回退。
+
+新例程两次直接运行和一次全新虚拟环境冷下载通过。原有 11 项 YAML 测试及打包路由条件写回归通过。根项目 Maven 11 项通过，3 项 Broker 测试跳过。Skill 格式和链接检查通过，42 个场景、232 条标注案例通过。重启、审批切换、同号竞争和失联可查到证据。另抽查本地文件、引用回收、文案、积分、库存和登录，未安装或调用客户端 Skill。
+
+已核实本轮进程退出，清理临时 etcd 节点数据和发行包、YAML、虚拟环境、JAR、隔离 Maven 目录和配置。Docker 仅核查基线。推送、CI 和检出清理结果另记本机活动记录。
