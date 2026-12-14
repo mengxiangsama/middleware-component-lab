@@ -4808,3 +4808,13 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **回归与检索**　原查空、503、8016、回执去重、旧版快照及发送前后中断均通过。JDK 17.0.16、Maven 3.9.11 运行 `./mvnw -B verify`，11 项通过，3 项 Broker 用例跳过。Skill 格式、481 处本地引用、42 个场景和 189 条标注问法通过。按冲突提交前强停、首次收件失败找到对应代码与证据。顺丰生产回调与解锁仍缺实测。另查导入回执、任务接管、续租、Outbox 和 SKU 价格。未安装或调用客户端 Skill。
 
 **清理**　子进程已回收，监听套接字关闭。临时 SQLite、WAL、隔离 Maven、JAR 和构建目录已清。Docker 仅核对清单。远端确认后清理本轮检出、校验依赖和整合时的临时补丁。
+
+## 2026-12-14 21:30（北京时间，Mac）· Nacos 活动文案漏掉剩余金额时保留整版
+
+**选题与入口**　从 `133ff33` 同步。原有[语言包校验](../labs/jdk-localized-template-reload/Verify.java)和接单上限监听分别实测。本轮接通[活动提示热更新](scenarios/localized-promotion-template.md#nacos-listener)，分别核对服务端内容、监听器决策和请求金额。见[监听代码](../labs/nacos-order-config/src/test/java/PromotionTemplateTest.java)、[复跑命令与结果](../labs/nacos-order-config/README.md#promotion-listener)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/98b2d7123b024bc10db08b6c20ab18780dd0299a)。
+
+**实测**　macOS 26.5 arm64、Docker Desktop 27.3.1、JDK 17.0.16、Maven 3.9.11、Nacos Server 和 Java SDK 3.3.1。使用校验过的官方发行包，补齐插件路径后最终版在三个独立单节点实例通过。v2 漏掉详情剩余金额，已有对象两处保留 v1，新订阅暂停展示。v3 修复后两边显示新金额。再发旧版、同版改稿、重复键或原文都不替换 v3。无历史的新对象却接受了重发的 v1。仅同 JVM 两个监听器，未验重启、网络乱序、多实例、前端或本轮默认 Slim 镜像路径。
+
+**回归与检索**　原订单与仓库上限按组隔离，错误摘要在建容器前拒绝。JDK 17.0.16 和 21.0.5 分别拒绝八类坏模板。根项目 `./mvnw -B verify` 通过 11 项，跳过 3 项 Broker 用例。Skill 格式、302 处本地引用、42 个场景及 192 条标注问法通过。按混版和旧版重发找到联调证据，跨机房重启仍缺实测。另查仓区配额、发货租约、承运回执和访问看板。未安装或调用客户端 Skill。
+
+**清理**　含启动排查在内的 7 个容器已按 ID 核实移除，无残留端口监听。未拉取或删除镜像。已清理发行包、隔离 Maven、JAR、SDK 测试数据和构建目录。远端确认后清理一次性检出与校验依赖。
