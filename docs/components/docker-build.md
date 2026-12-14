@@ -1,6 +1,6 @@
 # Dockerfile 构建与本地验证
 
-[目标仓库架构核对](../scenarios/registry-image-platform.md)：部署前确认远端平台、子摘要与 config；本地镜像和 OSS TAR 不替代目标仓库。
+[目标仓库架构核对](../scenarios/registry-image-platform.md)在部署前确认远端平台、子摘要与 config。遇到[嵌套索引或平台字段缺失](../scenarios/registry-image-platform.md#unresolved-platform)，先按摘要复核，再决定是否需要补推。[Distribution 回环实测](../../labs/oci-registry-platform-gate/README.md#unresolved-platform)支持在 Apple 芯片 Mac 上复现。
 
 [Java CI 还没启动 Maven](../scenarios/java-ci-maven-bootstrap.md)：[Wrapper 冷启动实测](../../labs/maven-wrapper-bootstrap/README.md)区分发行包下载、校验、现成解包缓存与 POM 失败；固定官方包摘要，不清共享依赖缓存；[CI 只重试发行包下载](../scenarios/java-ci-maven-bootstrap.md#ci-download-retry)，项目 Verify 单独运行；[标准 Central 连续 429 的归档回退](../scenarios/java-ci-maven-bootstrap.md#central-429-archive)仍使用同版本和同一固定摘要。
 

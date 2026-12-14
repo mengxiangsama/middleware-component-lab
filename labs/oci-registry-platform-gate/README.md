@@ -1,8 +1,8 @@
 # 目标镜像仓库核对：有 tag 不等于有 amd64
 
-**解决什么问题？** Mac 下载、打包或转存了镜像，ACK 节点需要 linux/amd64，但目标仓库同名 tag 只有 arm64。只看本地 Docker 或 tag 名会放过；网络 EOF 又不能证明少架构。
+**解决什么业务问题？** ACK 节点需要 linux/amd64。目标仓库的同名 tag 可能只剩 arm64，也可能把 amd64 放在内层索引里。把后者误判为缺架构会导致无谓重建。另有一个直接匹配时，忽略未核实的分支还可能错误放行。
 
-**建议怎么用？** 先查部署节点架构，再查**将要部署的目标仓库**。镜像索引要找目标平台的描述，再取对应子 manifest 和 config 核对；单架构 tag 直接验 config。记录索引摘要和目标子摘要，不用 tag 名冒充不可变引用。还应检查节点所需 CPU 变体、入口和真实运行能力。
+**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 直接验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按摘要查证。另行确认节点所需 CPU 变体和运行能力。
 
 1. 从已有授权的发布环境查节点标签，例如 `kubectl get nodes -L kubernetes.io/arch`，确认实际会调度到哪个架构。若节点混合，明确全架构需求，或相应约束调度。用 `docker buildx imagetools inspect TARGET/REPO:TAG` 查远端，不用本地 `docker image inspect` 代替；对单 manifest 还要使用当前 OCI 客户端读取该 digest 的 config。这样才能分开网络失败、找不到 tag、没有目标平台及 metadata 不一致。
 2. 通过后以受验证的索引摘要部署多架构，或在既定平台的调度约束下 pin 子 manifest 摘要。摘要必须来自 **目标** repo；只剩 tag 而发行仓库清理了旧摘要时仍不能拉取。真正发布前仍需签名、权限、层完整性以及实际拉取/启动验证。
@@ -12,7 +12,43 @@
 sh labs/oci-registry-platform-gate/verify.sh
 ```
 
-Linux x86_64、Python 3、curl、tar、sha256sum。脚本下载并核对上游 **OCI Distribution 3.0.0** 二进制，创建临时回环仓库，上传一个不能启动的合成层和多种 manifest。也可传入同版发行归档；仍校验固定摘要。验证代码 [verify.py](verify.py)，[只读校验命令](platform_gate.py)限定回环、匿名、不跟随跳转，适用于此实验，**不直接当作云 ACR 客户端**。
+从仓库根运行。准备 Python 3（开启断言）、tar 和 curl，按主机选择 [verify.sh](verify.sh) 对应的依赖。可把下表对应归档的路径作为唯一参数，省去下载，仍会校验固定 SHA-256。摘要不符时先核对上游发布内容，不跳过校验。
+
+| 主机 | Registry 来源与依赖 |
+| --- | --- |
+| macOS arm64 | shasum、Go 1.23.7 或以上。用 Distribution v3.0.0 的[固定源码提交](https://github.com/distribution/distribution/tree/9ed95e7365224025ee89365e12cf128e1f1bf965)和随附 vendor 依赖在临时目录编译，关闭模块下载。预取使用[这一份源码归档](https://codeload.github.com/distribution/distribution/tar.gz/9ed95e7365224025ee89365e12cf128e1f1bf965) |
+| Linux x86_64 | sha256sum、上游发行的 `registry_3.0.0_linux_amd64.tar.gz`，直接运行二进制 |
+
+[verify.py](verify.py) 启动独立的 Distribution 3.0.0，只监听随机回环端口，核对本轮响应标识后上传合成层和 manifest。退出时关闭进程并清理数据。合成层无法运行。[只读校验命令](platform_gate.py)限定匿名回环访问，禁用跳转。实际 ACR 需要另接已授权客户端。
+
+<a id="unresolved-platform"></a>
+## 没有直接标注 amd64，应该重建镜像吗？
+
+先区分下面几种结论。检查索引时，[select_direct](platform_gate.py) 查看全部直接描述符，再决定是否存在唯一候选。结果针对目标仓库当时的指定摘要，tag 更新后应重新检查。
+
+| 结果 | 含义和下一步 |
+| --- | --- |
+| 返回平台、根摘要、manifest 摘要和 config 摘要 | 在本例支持的范围内匹配。单 manifest 的根与 manifest 摘要相同。按计划调度的平台逐个验证，再做实际拉取、验签和启动检查 |
+| `platform absent from direct index declarations` | 扁平索引的直接声明都可判读，但没有目标平台。先核对是否用错仓库或 tag、转存是否只推了单架构，再决定是否补发 |
+| `platform unresolved` | 存在嵌套索引、无法归类的子类型或不完整的平台。即便有一个直接匹配，也不输出部署摘要。先检查未解析分支 |
+| `multiple matches`、config 冲突、HTTP 404 或传输失败 | 分别查 CPU 变体和选择策略、重核元数据、检查引用是否保留或恢复连接。网络失败不能用来推断镜像平台 |
+
+[OCI 索引规范](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)允许嵌套和省略 `platform`。这里的严格条件是实验的发布策略。直接子项要有明确的 `os` 和 `architecture`，按小写名称比较。带空格、`unknown` 或未识别的附加制品都需复核，不据此宣称索引损坏。检查器不递归选取叶子。
+
+看到未决时，在同一仓库从固定根摘要开始，用支持嵌套的客户端逐层核对描述符、摘要、大小和类型，核实叶子 config。若已核实单个叶子且节点限定平台，可固定该叶子。混合节点则应逐平台核验，或重新发布有明确平台声明的扁平索引。直接指定叶子可读并不证明运行时能从原 tag 选中它。
+
+### 2026-12-14 本机验证
+
+macOS 26.5 arm64、CPython 3.13.7、Go 1.24.2，真实 Distribution 3.0.0 回环 HTTP。修复前，外层只含未标平台的内层索引时返回缺平台，按内层摘要却能找到 amd64。直接匹配与嵌套分支混合时，旧检查器不论顺序都放行。
+
+修复后核对 12 组未决索引，含带和不带平台的内层索引、缺失与不完整的平台字段、未知子类型和混合顺序。抽查其中 3 组命令行，均退出 1，标准输出为空。另以独立引用访问内层索引和无平台标签的叶子，均核实了同一份 amd64 manifest 和 config。运行时应看到以下两行。
+
+```text
+PASS unresolved indexes=12; CLI refused 3 with no deployment output
+PASS pinned inner index and unlabelled leaf resolve to the same AMD64 manifest and config
+```
+
+同时回归下表原有路径。本次仅在 macOS 上运行，未测集群如何选择嵌套镜像、实际镜像启动或云仓库访问。
 
 | 测试 | 2026-12-12 实测 |
 | --- | --- |
@@ -21,4 +57,4 @@ Linux x86_64、Python 3、curl、tar、sha256sum。脚本下载并核对上游 *
 | ARM 单 manifest 或索引宣称 AMD64、实际 config ARM | gate 均拒绝；不把标签信作最终证据 |
 | 两个候选、404 或已停止的 registry | 歧义、找不到和传输失败各自报告，不猜架构 |
 
-托管 Debian 13 x86_64、CPython 3.12.16、真实 Distribution 3.0.0。只验证 OCI metadata/摘要和人工合成平台；没有执行镜像、验证 CPU variant 兼容性、嵌套索引、Docker mediaType 实例、签名、ACR/OSS 凭据或 ACK。官方：[OCI 索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[镜像配置](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)、[Distribution 发行](https://github.com/distribution/distribution/releases/tag/v3.0.0)、[imagetools inspect](https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/)、[节点标签](https://kubernetes.io/docs/reference/node/node-labels/)。
+2026-12-12 在托管 Debian 13 x86_64、CPython 3.12.16、真实 Distribution 3.0.0 上只验证 OCI metadata/摘要和人工合成平台；没有执行镜像、验证 CPU variant 兼容性、嵌套索引、Docker mediaType 实例、签名、ACR/OSS 凭据或 ACK。官方：[OCI 索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[镜像配置](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)、[Distribution 发行](https://github.com/distribution/distribution/releases/tag/v3.0.0)、[imagetools inspect](https://docs.docker.com/reference/cli/docker/buildx/imagetools/inspect/)、[节点标签](https://kubernetes.io/docs/reference/node/node-labels/)。

@@ -2,7 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
-| [目标仓库镜像架构](registry-image-platform.md) | ACR/ACK 实际鉴权、签名、启动、镜像层、OSS 交接 | 已验真实回环 Registry 的索引和 config，不代表云平台联调。 |
+| [目标仓库镜像架构](registry-image-platform.md) | 嵌套索引全树核验、实际运行时选取、ACR/ACK 鉴权、签名、镜像层、OSS 交接 | 回环 Registry 已验扁平索引、config、[嵌套与缺标签时暂停发布](registry-image-platform.md#unresolved-platform)及指定摘要复核。未接云平台。 |
 | [卡价日末估值](card-price-as-of-day.md) | 大报表增量定位、并发发布、输入保留和 BI | ClickHouse 22.8 已验有界周期两版差异、旧版回看及沿用日期，未做生产发布。 |
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |
 | [卡片同评级涨跌](card-grade-return.md) | 生产评级和变体键、跨页去重、补录修订、筛选口径和性能 | MySQL 同评级分档与 Go 回环[重复字段拒绝、更正重读](card-grade-return.md#duplicate-fields)分别实测，未接真实市场，未联调 Go 写入、BI 或快照。 |

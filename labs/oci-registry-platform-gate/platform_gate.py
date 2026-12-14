@@ -63,6 +63,45 @@ def read_json(data):
     return v
 
 
+def platform_token(value):
+    # Lab policy for a concrete os/arch declaration, not a registry format rule.
+    return (isinstance(value, str) and value != "unknown"
+            and re.fullmatch(r"[a-z0-9][a-z0-9._-]*", value) is not None)
+
+
+def select_direct(children, os_name, arch):
+    """Only decide uniqueness or absence when all direct entries are classifiable."""
+    if not isinstance(children, list):
+        raise GateError("invalid image index")
+    matches = []
+    unresolved = set()
+    for entry in children:
+        descriptor(entry)
+        media = entry.get("mediaType")
+        if media in INDEXES:
+            unresolved.add("nested index")
+            continue
+        if media not in MANIFESTS:
+            unresolved.add("unclassified child type")
+            continue
+        platform = entry.get("platform")
+        if not isinstance(platform, dict) or not all(
+                platform_token(platform.get(key)) for key in ("os", "architecture")):
+            unresolved.add("incomplete platform")
+            continue
+        if (platform["os"], platform["architecture"]) == (os_name, arch):
+            matches.append(entry)
+
+    if len(matches) > 1:
+        raise GateError("multiple matches; validate variant policy before deploying")
+    if unresolved:
+        reasons = ", ".join(sorted(unresolved))
+        raise GateError(f"platform unresolved: {reasons}; inspect before deploying")
+    if not matches:
+        raise GateError("platform absent from direct index declarations")
+    return matches[0]
+
+
 def verify(base, repo, reference, os_name, arch):
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", base):
         raise GateError("lab only supports a trusted isolated loopback registry")
@@ -88,21 +127,8 @@ def verify(base, repo, reference, os_name, arch):
 
     root, mime, obj = manifest(reference)
     if mime in INDEXES:
-        children = obj.get("manifests")
-        if not isinstance(children, list):
-            raise GateError("invalid image index")
-        chosen = [x for x in children if isinstance(x, dict)
-                  and isinstance(x.get("platform"), dict)
-                  and (x["platform"].get("os"), x["platform"].get("architecture")) == (os_name, arch)]
-        if not chosen:
-            raise GateError("platform absent from destination index")
-        if len(chosen) != 1:
-            raise GateError("multiple matches; validate variant policy before deploying")
-        entry = chosen[0]
-        child_digest, _ = descriptor(entry)
-        if entry.get("mediaType") not in MANIFESTS:
-            raise GateError("nested index or unsupported child; inspect with a full OCI client")
-        child, _, obj = manifest(child_digest, entry)
+        entry = select_direct(obj.get("manifests"), os_name, arch)
+        child, _, obj = manifest(entry["digest"], entry)
     else:
         child = root
     config = obj.get("config")

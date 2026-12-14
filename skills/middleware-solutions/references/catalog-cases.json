@@ -1378,6 +1378,25 @@
     ]
   },
   {
+    "question": "嵌套镜像索引外层没有 amd64，内层按摘要能读到，必须重建吗？",
+    "index_cues": ["嵌套镜像索引", "外层没有amd64"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/README.md"]
+  },
+  {
+    "question": "部署仓库有一个 linux/amd64 直接匹配，旁边还有没标 platform 的子项，可以认定唯一并放行吗？",
+    "index_cues": ["镜像缺少platform", "直接匹配和嵌套并存"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/README.md"]
+  },
+  {
+    "question": "仓库有没有 ACK 节点成功从嵌套索引自动选择并启动镜像的真实证据？",
+    "index_cues": ["ACK嵌套镜像启动实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["嵌套镜像索引"], "scenarios": ["registry-image-platform"]}
+  },
+  {
     "question": "Mac 构建并把镜像推到目标仓库，ACK 要 amd64 与 arm64，如何核对目标仓库架构、镜像索引和 tag 覆盖？",
     "index_cues": [
       "目标仓库架构",
