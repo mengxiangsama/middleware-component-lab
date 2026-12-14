@@ -4660,3 +4660,11 @@ OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、EasySDK 2.2.3／Kernel 1.0.
 **实测**　托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB/回环 TLS。默认下载数次连接超时，随后用同一正式包、原 SHA-256 和隔离目录预取，才运行 `sh labs/mysql-draw-window-candidates/verify.sh` 两次通过。D、A、A、A、B 的后四条候选 A/B、前四条 A/D，成员各一条；原样重投稳定、冲突拒绝、缺序不封版、封版后新事件不改写；区别真空轮和未封版，其他轮次不串。未测实际活动规则、抽取、发放、真实 Broker 或并发压测。
 
 **检索与清理**　索引 40 场景、154 例，按参与事件窗定位，不混到领奖重试或按人数截取；格式、语法、差异、临时项目识别已验，未调用模型。无新增 JAR，无 Docker；临时实例退出、独立下载解包已删、共享 Maven 缓存未触碰，远端核对后清一次性检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f9b07a1f3a8bf98336c2e9cf1294c1a032787abe)。
+
+## 2026-12-14 16:00（北京时间）· 调度错过后核对真实关单和释库
+
+**选题**　同步 `eaf5179`、检查已有调度组件与订单场景。PowerJob 需另行准备真实 Server + Worker，云端无 Docker，未联调；选已有 Quartz 与未付关单的组合缺口。此前 Quartz JDBC 重启例和 MySQL 订单例独立，这轮核对应用可见的真实库存，而不是单凭调度器状态。[场景](scenarios/order-unpaid-timeout.md#quartz-misfire-close) · [运行说明](../labs/quartz-mysql-order-timeout/README.md) · [Quartz Cron 与 misfire](https://www.quartz-scheduler.org/documentation/quartz-2.5.x/tutorials/crontrigger.html)。
+
+**实测**　托管 Debian 13 x86_64、JDK 21.0.13.1、Quartz 2.5.0 RAMJobStore、SLF4J 2.0.16、Connector/J 8.4.0，MySQL 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。因下载端短时超时，经正式来源隔离预取并校验固定 SHA；`sh labs/quartz-mysql-order-timeout/verify.sh` 两次退出 0。FireAndProceed 关 1 单，DoNothing 时间推进但旧单 PENDING；实际触发独立扫描再关 1 单，扫描重跑和关单重放均为 0，库存最终 8/9，已付、未来到期未动。未验 PowerJob、周期补扫调度、持久化触发器、重启、集群或真实付款。
+
+**检索与清理**　按“错过触发仍占库”定位 Quartz 联调，不当作纯 SQL 或 Broker 保证。目录 40 场景、155 例，格式、Shell、差异及临时项目发现前后通过；未调用模型。临时 MySQL 和 Java 进程已退出，预取与校验目录共 10 份 JAR 文件及脚本运行复制品、编译结果和数据均已清除；仓库 JAR 无差异，无 Docker、不动共享缓存，远端核验后再清检出。[例程提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e5cb2003d592a817bbb7f999dae7616c75240602)。
