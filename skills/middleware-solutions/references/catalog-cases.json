@@ -2928,9 +2928,8 @@
   {
     "question": "同一商品标题的旧批次迟到后，能自动按源版本拒绝旧改名吗？",
     "index_cues": ["商品标题跨批次版本仲裁"],
-    "scenarios": [],
-    "evidence": [],
-    "nearby": {"index_cues": ["商品改名后旧词仍命中"], "scenarios": ["product-title-search"]}
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/versions.sql", "labs/sqlite-fts5-product-index/versioned_titles.py", "labs/sqlite-fts5-product-index/verify_versions.py"]
   },
   {
     "question": "Java 发货 XLSX 主表已经分页，但 subFetcher 一张单拉了几万条明细，怎么分批又不漏行？",
@@ -3115,5 +3114,42 @@
     "index_cues": ["只选颜色不能加购", "规格组合完整匹配", "缺尺码有唯一库存", "零规格默认 SKU"],
     "scenarios": ["catalog-sku-spec-resolution"],
     "evidence": ["labs/mysql-sku-spec-resolution/README.md", "labs/mysql-sku-spec-resolution/resolve.sql"]
+  },
+  {
+    "question": "改名后晚到的旧文件把商品标题改回去了，为什么重建索引还是旧标题？",
+    "index_cues": ["重建索引还是旧标题"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/verify_versions.py", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/index.sql"]
+  },
+  {
+    "question": "商品标题没变但来源版本增加，下一次旧改名还能覆盖吗？",
+    "index_cues": ["商品同名更新也要推进版本"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/versioned_titles.py", "labs/sqlite-fts5-product-index/verify_versions.py"]
+  },
+  {
+    "question": "商品删除后被旧批次重新搜到，怎样防止旧标题复活，同时允许新版本恢复？",
+    "index_cues": ["商品删除后旧批次复活"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/versions.sql", "labs/sqlite-fts5-product-index/versioned_titles.py", "labs/sqlite-fts5-product-index/verify_versions.py"]
+  },
+  {
+    "question": "同一批里同一商品版本既有改名又有删除，能按最后一行覆盖吗？",
+    "index_cues": ["商品同版改名和删除冲突"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/versioned_titles.py", "labs/sqlite-fts5-product-index/verify_versions.py"]
+  },
+  {
+    "question": "两个商品标题导入任务抢写，为什么旧事务还能搜到改名前的词？重试怎么处理？",
+    "index_cues": ["商品改名写入竞争与读快照"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/verify_versions.py", "labs/sqlite-fts5-product-index/verify_macos.sh"]
+  },
+  {
+    "question": "几个供应商各自从 1 编商品标题版本，没有统一顺序，能直接选最大版本吗？",
+    "index_cues": ["多来源商品标题版本自动排序"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品标题跨批次版本仲裁"], "scenarios": ["product-title-search"]}
   }
 ]

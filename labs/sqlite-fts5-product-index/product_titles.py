@@ -26,15 +26,23 @@ def write_batch(db):
         raise
 
 
+def validate_id(product_id):
+    # A bound NULL on an INTEGER PRIMARY KEY would allocate a new ID.
+    if type(product_id) is not int or not (0 < product_id < 2**63):
+        raise ValueError("expected a stable positive integer ID")
+
+
+def validate_title(title):
+    if not isinstance(title, str) or not title.strip() or "\x00" in title:
+        raise ValueError("expected a nonempty title without NUL")
+
+
 def import_titles(db, rows):
     """Accept one ordered batch of authoritative (product ID, title) pairs."""
     with write_batch(db):
         for product_id, title in rows:
-            # A bound NULL on an INTEGER PRIMARY KEY would allocate a new ID.
-            if type(product_id) is not int or not (0 < product_id < 2**63):
-                raise ValueError("expected a stable positive integer ID")
-            if not isinstance(title, str) or not title.strip() or "\x00" in title:
-                raise ValueError("expected a nonempty title without NUL")
+            validate_id(product_id)
+            validate_title(title)
             db.execute(UPSERT, (product_id, title))
 
 

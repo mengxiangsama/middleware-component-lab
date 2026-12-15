@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 运营把商品 101 从 `USB charger` 改成 `compact adapter`，搜 `charger` 却还能看到 101 的新标题。修复时既要去掉误命中，又要保留确实叫 `desk charger` 的 102，并且下一批导入不能再写坏索引。
 
-**建议怎么使用？** 如果商品主表在 SQLite，先查主表、真实 `MATCH` 结果和导入 SQL。使用外部内容 FTS5 时，行号来自索引，显示的标题来自主表。确认是替换式写入漏删旧词后，先让所有导入路径按稳定商品 ID 做 UPSERT，再从核实过的主表重建索引并核对。只改以后的写法无法清理历史残留。
+**建议怎么使用？** 如果商品主表在 SQLite，先查主表、真实 `MATCH` 结果和导入 SQL。使用外部内容 FTS5 时，行号来自索引，显示的标题来自主表。确认是替换式写入漏删旧词后，先让所有导入路径按稳定商品 ID 做 UPSERT，再从核实过的主表重建索引并核对。只改以后的写法无法清理历史残留。若主表也回到旧值，先看[来源版本与删除记录](#source-revision)。
 
 ## 先确定搜索语义
 
@@ -29,4 +29,18 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 
 [完整断言](../../labs/sqlite-fts5-product-index/verify_import.py)让 101 从 `compact adapter` 再改成 `bright lamp`，证明只改写法仍残留 `charger`。最终 `charger=[102]`、`lamp=[101]`、`adapter=[]`，主表不变。[实测输出与官方说明](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)记录 macOS ARM64、Python 3.13.7 与 SQLite 3.50.4。
 
-本例假定商品 ID 固定、导入有序。旧批次晚到可能改回旧标题。同批多行同 ID 按输入顺序更新，导入前需自行裁决重复行。未验来源版本仲裁、WAL 模式锁竞争、大目录在线重建或中文分词质量。
+以上接口假定商品 ID 固定、导入有序。同批多行同 ID 按输入顺序更新，旧批次晚到可能改回旧标题。需要版本判断时用下节独立入口。
+
+<a id="source-revision"></a>
+
+## 商品改名又被旧批次改回，删除的商品也重新出现了怎么办？
+
+**解决什么业务问题？** 101 已经从 `compact adapter` 改成 `bright lamp`。迟到的旧文件又把主表改成了 `compact adapter`，此时索引和主表完全一致。重建只会继续索引旧标题。
+
+**建议怎么使用？** 先比对权威来源、主表和搜索结果。若主表已是新标题、只有旧词误命中，按上面的索引修复流程处理。若主表本身退回旧值，先从可信快照恢复。在单一来源能给每件商品提供递增版本、事件带完整标题的前提下，改用版本导入。若所有写入端都能保证有序，原 UPSERT 的维护成本更低。不同渠道各自编号时要先确定仲裁规则。
+
+1. 在导入入口停写并核对全量快照和历史删除记录。用[版本表](../../labs/sqlite-fts5-product-index/versions.sql)保存每件商品最后接受的版本。删除时保留版本和空标题，防止旧改名把它重新插入。普通空标题不能触发删除。
+2. 业务批次调用 [import_versioned_titles](../../labs/sqlite-fts5-product-index/versioned_titles.py)，由同一事务更新版本、主表和 [FTS5 触发器](../../labs/sqlite-fts5-product-index/index.sql)维护的索引。旧版跳过，同版同文重放，同版冲突整批回滚。写入繁忙后整批重试并重读版本。读者若仍在旧快照中，要结束读事务再查。
+3. 仓库根运行 `python3 -B labs/sqlite-fts5-product-index/verify_versions.py`。核对 `lamp=[101]`、`charger=[102]`，以及删除后旧批次没有恢复 101，更高版本明确恢复才搜到 `camera=[101]`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_versions.py)、[版本、命令与输出](../../labs/sqlite-fts5-product-index/README.md#source-revision)和 [Mac 固定版本复跑脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)。
+
+2026-12-15，SQLite 3.50.4、3.51.3 分别验证回滚日志模式的版本导入与提交竞争。最终脚本的多连接 WAL 测试在 3.51.3 通过。未验跨设备复制、来源版本生成、删除记录清理、大目录在线重建。

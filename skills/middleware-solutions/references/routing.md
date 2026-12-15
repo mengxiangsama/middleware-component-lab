@@ -2,7 +2,8 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
-| 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。未验乱序批次版本仲裁。 |
+| 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看下一行。 |
+| 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |
 | 邀请月消费榜新首页从已消费退回待统计，或两个发布任务争锁 | [发布前核对期望版](../../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) | 新连接取数，锁住现行指针检查原版。固定旧页不更新是正常行为。提交断线后凭任务号确认版本归属尚未验证。 |

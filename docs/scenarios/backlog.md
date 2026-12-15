@@ -9,7 +9,7 @@
 | [首页访问量与登录人数](visit-pv-uv.md) | 真实采集端结算与入口裁决、增量定位扫描量、多发布者、BI 与性能 | MySQL、ClickHouse 26.11 嵌入式及 22.8.5.29 Server 已分别实测。22.8.21.38 单节点已验[同版冲突](visit-pv-uv.md#revision-conflict)与[清单对账后补零](visit-pv-uv.md#coverage-gate)。22.8.5.29 另验[替换受影响的精确 UV 桶](visit-pv-uv.md#uv-bucket-rebuild)，权威输入仍全扫。下一步接独立来源，验证迟到撤销与上游漏报。 |
 | [首次付费统计与补录](first-payment-cohort.md) | 真实渠道资格、历史基线切换、高并发写、上游批次完整性、维表与发布版本留存、BI 作业 | MySQL 已验重建、并发补录与撤销、回滚及同库发布。DuckDB 另验[撤销前后按批复核](first-payment-cohort.md#void-as-of)，未联调。 |
 | [商城 SKU 价格发布](catalog-sku-price-publication.md) | 正式历史价格确认、迁移切换、现网 MyBatis 接入、缓存失效与真实列表 | MySQL 已验扩列默认、已发布最低价、下架、空价及旧回填争锁与重试；另验无价排最后、类型化续页及变价时快照对照，另验 [JDBC/Jackson 保留空价](catalog-sku-price-publication.md#nullable-price-dto)，未验真实列表、缓存、规模及快照发布。 |
-| [商品标题搜索](product-title-search.md) | 先补来源版本仲裁，另待验证 WAL、大表在线重建和中文分词 | SQLite 已验替换残留、事务重建、竞争回滚及子串对照。Meilisearch 筛选另验，未联调。 |
+| [商品标题搜索](product-title-search.md) | 多源版本仲裁、删除记录保留期、WAL 检查点压力、大表在线重建和中文分词 | SQLite 已验替换残留、事务重建、子串及[单一来源的版本、删除和竞争重试](product-title-search.md#source-revision)。Meilisearch 筛选另验，未联调。 |
 | [箱子访问与实付口径](box-visit-sales-scope.md) | 实际 BI 与原始键映射、产品历史采集和补录、覆盖证明、访问到支付归因 | ClickHouse 22.8 已验未知和 0，并独立验证目录现值与下单时有效分类、缺失及重叠；未验证任一生产来源或转化。 |
 | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 实际 Mapper、数据库锁依赖、多层嵌套容量、多数据源和审计补投 | Spring 两类代理＋MySQL 已验读可见性、回滚、自调用；另实测 Hikari 池耗尽与提交后监听器新事务和原绑定连接对照。未验证真实发布入口或可靠事件交付。 |
 | [登录会话故障与恢复](login-session-availability.md) | 多主机撤销同步、Sentinel 切换、网络黑洞、Boot/Security、JWT 刷新与撤销 | Python HTTP + 单 Redis 已验停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 断连与[暂扣回复导致的读取超时](login-session-availability.md#read-timeout)，含 GET 空值。另验[旧 RDB 与同机 SQLite 逐会话核对](login-session-availability.md#stale-rdb)，两库同时回退仍会恢复已撤销记录。Spring Session/Tomcat 独立验证停库 503、RDB 恢复与旧 Cookie 401，未接 Boot/Security。 |
