@@ -5356,3 +5356,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、JDK 21.0.13.1、CPython 3.12.16、PyMySQL 1.1.2、Connector/J 8.4.0、MySQL 8.0.46。执行 `sh labs/mysql-wallet-event-codes/verify.sh`，只读 JDBC 账号经隔离 CA 校验的回环 TLS 实查。CNY 代码 4=500、11=100、99=30；USD 20 独立。按旧标签错误合并得 600，显式自助充值口径得 500。重排枚举、改当前文案后原备注及编号不变，未知码与金额保留，过滤其它租户和账户。未运行真实命令写入、历史迁移、导出或 BI。
 
 **检索与清理**　50 场景、388 用例、Skill 格式和项目发现通过，未安装客户端或调用模型。隔离 MySQL、临时 JDBC JAR、证书存储和解包已清理，仓库基线无新增 JAR；Docker 不存在，未触碰共享缓存。远端核对后删除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/53eb5cbbc3016c56872587a44aff325ad001996d)。
+
+## 2026-12-15 23:30（北京时间，Mac）· 邀请月消费榜发布断线后，如何确认是哪次任务发的
+
+**选题与入口**　从 `8dd2e02` 同步。原有期望版检查可以防止旧任务覆盖首页，无法证明刚发布的版本属于哪次任务。新增[发布回执](scenarios/invite-contribution-ranking.md#publication-receipt)，把任务号、邀请人、月份、原期望版和结果版号与切版一起提交。旧榜回收后仍可核实归属。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c2c519d3994b878b5a5e556ddd922ebde755717)。
+
+**业务实测**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS。[命令、隔离级别对照与输出](../labs/mysql-invite-ranking/README.md#publication-receipt)。原普通查询在允许脏读时曾读到随后回滚的回执，改用只读 READ COMMITTED。最终四次通过。验证提交前断开、争锁 3572、回执写入失败 1644、跨邀请人同号等待超时 1205。发出 COMMIT 后未读应答，独立连接看到 99 分榜和回执，原任务重试未多建版，竞争者不能冒领。逻辑截止时间回收两版后仍有三张回执，首页为 299 分。未测真实网络丢包、写盘中断、灾备或分布式调度。
+
+**回归与检索**　原分页、消费筛选、退役回收与发布竞争输出不变。Maven 通过 11 项、跳过 3 项。Skill 格式、链接与索引检查通过，50 个场景、395 条标注用例。检索演练核对 7 个正例，榜单与回执同时回退保持为缺口，另查 16 条既有线索。未安装或调用客户端 Skill。
+
+**清理**　已核实测试进程退出，按本轮清单移除回环实例、临时数据、发行包、驱动、构建 JAR 和隔离 Maven 目录。Docker 仅清点。保留检出与校验模块至推送核实，后续清理及 CI 记入本机活动记录。
