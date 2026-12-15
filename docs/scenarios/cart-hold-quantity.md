@@ -48,3 +48,13 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 [验证脚本](../../labs/redis-cart-hold-identity/verify.py)在本机随机回环端口运行 Redis，逐次核对值和字段截止。旧协议重放后从 3 件倒退到 2 件。新协议下两端只接受一次，版本变 2。后续改回 1 件时版本为 3，初始版本仍被拒绝。另一次修改已执行但客户端未读回复，重试不能覆盖后续的 6 件。核对[关键输出和环境](../../labs/redis-cart-hold-identity/README.md#edit-revision)。
 
 **边界**　此单 Redis 路径只保护已有字段，不处理库存冻结与持久回执。两种路径都未验证跨商品事务或故障切换后的版本回退。提交订单是否能扣库存要看[实际结算事务](checkout-stock-reservation.md)。
+
+<a id="order-handoff"></a>
+
+## 已冻结的件数进入订单：转归属，不重复扣减
+
+**解决什么？** 已占 3 件的购物车下单时不能再扣，也不能让超时扫描归还订单已接管的件数。
+
+**怎么用？** 同库时，在库存 SKU 锁内用原预留 ID、版次、件数和期限重新校验，写订单预留并关闭购物车占用。原请求早已受理则回原结果。锁等待跨过截止的新结算拒绝，原购物车扫描才可释放。Redis 只展示，不参与最终裁决。
+
+[MySQL 实测与命令](../../labs/mysql-redis-cart-hold/README.md#order-handoff) · [事务](../../labs/mysql-redis-cart-hold/handoff.py) · [竞争断言](../../labs/mysql-redis-cart-hold/verify_handoff.py)。单 SKU、同库；未进行跨库或本步骤的 Redis 联调。加购并未预留时，用[下单条件扣减](checkout-stock-reservation.md)，不要硬套这个转归属方案。

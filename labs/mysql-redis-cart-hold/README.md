@@ -53,3 +53,21 @@ PASS sweep: returned 4 once; old release and 4@2 replay leave new hold 202 at 1@
 **边界**　单库单 SKU，Redis 可以短暂落后。刷新持有库存锁等待 Redis，热点 SKU 要评估超时和吞吐。没有跨系统原子提交，缓存请求超时、网络乱序或故障切换后仍需重新核对。未制造真实提交断线，未验证自动刷新任务、长期回执清理、掉电、多库库存服务、支付或下单接管预留。不能把本例已冻结的数量交给独立的下单示例再次扣减。
 
 **官方依据**　[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 事务用例](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/innodb.test) · [锁等待观测](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) · [唯一索引和 NULL](https://dev.mysql.com/doc/refman/8.0/en/create-index.html) · [Redis 7.4.12 字段过期测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/hash-field-expire.tcl) · [HPEXPIREAT](https://redis.io/docs/latest/commands/hpexpireat/) · [Lua 权限与错误处理](https://redis.io/docs/latest/develop/programmability/lua-api/)。
+
+<a id="order-handoff"></a>
+
+## 已冻结 3 件，下单只接管原占用
+
+**解决什么？** 总库存 5，购物车已冻结 3，可售只剩 2。用户下单不能再扣 3，也不能让购物车超时任务把已经移交给订单的 3 件放回。反过来，等锁超过冻结期限的新订单不能继续用旧预留。
+
+**怎么用？** 购物车、库存与订单在同一个 MySQL 时，在同事务内把原预留的归属从购物车移到订单。先锁具体 SKU，按会员和原订单请求键看是否已完成；新请求重新核对预留 ID、版次、数量和数据库当前时间，再写订单预留、关闭购物车的活跃标记。移交不改可售量。过期归还走同一个 SKU 锁，只归还仍属于购物车且已到期的原预留。
+
+1. 结算服务从认证会话取会员，服务端报价保存这次确认的预留号、版次及数量。请求键区分一次意图；原键换内容拒绝，收到不明确响应直接用原键和相同内容确认。旧购物车编辑回执只证明编辑成功，不能用于恢复订单。
+2. 新提交读活跃预留，并在拿锁后另发一个取数据库时间的语句。截止时间等于当前即过期。旧报价失效重新确认，不换成当前购物车里的其它预留。示例用「每 SKU / 会员」请求范围、单一 SKU、整份占用移交；正式多行订单要固定锁顺序，把订单头、完整指纹和所有预留归属一起提交。
+3. 原子提交后刷新 Redis 展示，但 Redis 异步消失不负责库存归还。提交前失败回滚，购物车仍持有原件数；成功后，订单关单应由独立的订单预留流程归还，不能复用购物车超时路径。分库时这个锁不保护另一个权威源，需要另外设计状态交接与恢复协议。
+
+[原购物车表和改量](schema.sql) · [订单预留表](handoff.sql) · [原子归属转移](handoff.py) · [实测断言](verify_handoff.py)。从仓库根执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh`；非 root、Linux x86_64、Python 3/pip、curl、dpkg-deb、sha256sum。复用官方 MySQL 校验与回环临时实例，**本步骤没有运行 Redis**，与上方改量的组合证据分开。
+
+2026-12-16，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。在 Performance Schema 核实真实行锁等待：下单先移交时，可售/购物车/订单为 2/0/3，超时扫描等待后归还 0；结算等锁跨过截止时，不建订单，仅由扫描归还一次至 5；重新冻结后旧请求不动新预留。另验旧版、原请求重试与改量冲突、转移回滚后恢复。未测多 SKU、支付、真实断线、线上 Redis 刷新、订单关单或跨库交接。
+
+参考：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [行锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) · [时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。

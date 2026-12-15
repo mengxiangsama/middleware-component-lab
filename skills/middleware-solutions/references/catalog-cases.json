@@ -3520,5 +3520,21 @@
       "labs/mysql-wallet-event-codes/WalletCodes.java",
       "labs/mysql-wallet-event-codes/fixture.sql"
     ]
+  },
+  {
+    "question": "购物车已经占了 3 件库存，下单怎么转成订单占用又不重复扣？等锁跨过冻结到期怎么办？",
+    "index_cues": [
+      "购物车冻结转订单",
+      "已占库存下单不重扣",
+      "结算等锁跨过冻结到期"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/handoff.py",
+      "labs/mysql-redis-cart-hold/verify_handoff.py"
+    ]
   }
 ]

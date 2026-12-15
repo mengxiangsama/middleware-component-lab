@@ -253,6 +253,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 [下单结算抢最后一件库存](../scenarios/checkout-stock-reservation.md)：库存不足就整单回滚，重复结算复用原单。见 [Java + MySQL 连接实测](../../labs/mysql-checkout-reservation/README.md)及[同表到期释放](../../labs/mysql-checkout-reservation/README.md#下单和到期还库存用同一套表)。 库存已被下一买家预留时，见[迟到付款入待对账](../../labs/mysql-checkout-reservation/README.md#late-payment)；本例的渠道结果为合成数据。
 
 [限时购物车库存与回执](../scenarios/cart-hold-quantity.md#stock-receipt)在 SKU 锁内同事务调整占用并保留成功结果，提交后按当前预留[修复 Redis 展示](../../labs/mysql-redis-cart-hold/README.md)。
+[购物车已冻结转订单](../scenarios/cart-hold-quantity.md#order-handoff)：同库内只转原占用，不再扣可售；比较到期归还与订单接管。
 
 [购物车版本与旧报价](../../labs/mysql-cart-quote-revision/README.md)：下单和改数量锁同一根行，旧报价拒绝，已受理原单仍可重试。
 

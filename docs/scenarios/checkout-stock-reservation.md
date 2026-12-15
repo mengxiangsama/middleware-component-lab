@@ -45,3 +45,5 @@
 **怎么用？** 预览只提示。新请求在扣库存和占券前按服务端所选地址、受限行和当前规则重验，同库可以使用 InnoDB 锁定读。受限行不配送时拒绝整单并标出受影响商品；原单已经受理就按同键同内容返回原回执，不再用新规则拒绝原单。
 
 [MySQL 8.0.46 运行命令与可核对结果](../../labs/mysql-checkout-region-rule/README.md) · [完整事务和竞争断言](../../labs/mysql-checkout-region-rule/check.py)。实测规则、地址或提交先行时的等待与结果，未接真实配送接口；库存预留、券和事件表是同事务占位记录。[发货地址快照](shipment-address-snapshot.md)则解决已下单后的履约地址归属。
+
+如果购物车在下单前**已经真实冻结库存**，不要重复套条件扣减；见[原冻结归属移交](cart-hold-quantity.md#order-handoff)，MySQL 单 SKU 实测同库转移与到期归还竞争。
