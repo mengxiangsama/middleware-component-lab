@@ -5274,3 +5274,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　复跑原 Redis 改量和共享启动脚本的四组发货恢复用例。JDK 21.0.5、Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接、49 个场景和 351 条标注用例通过。按流程核对七个改量问题和一个跨库缺口，另查 12 条线索，含旧报价与限送规则。未安装或调用客户端。
 
 **清理**　测试进程已退出，临时实例、数据、发行包、驱动、编译产物、隔离 Maven 和构建 JAR 已清理。Docker 只清点。推送核实后移除本轮检出和校验依赖，结果记入本机活动记录。
+
+## 2026-12-15 19:30（北京时间，Mac）· 发货对账最新为零，早一班缺回执怎么告警
+
+**选题与入口**　从 `f4cbff7` 同步。原检索把最近成功与逐班核对的问题标为缺口，已有时效规则与回执查询分别验证过。新增[两路监控](scenarios/shipment-reconciliation-freshness.md#shift-monitor)，用 Pushgateway 展示最近一次成功结果，Prometheus 另抓 MySQL 账本，分开判读早班缺报与采集故障。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3b719b5633ca5165e7049d9299326bb672a14624)
+
+**实测与边界**　macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、Pushgateway 1.11.4、Prometheus 与 promtool 3.16.0。[联调命令和结果](../labs/prometheus-pushgateway-warehouse-batch/README.md#shift-monitor)最终版两次一致，含一次从头下载。上海最新为 0，早班缺回执仍告警。补录 7 单未提交和回滚均不解除，提交后解除，最新仍为 0。[断言](../labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py)另验排班漏行、错时、错版本、多余仓、账本读权限撤销与恢复、网关停止。合成结果与固定窗口，不证明实际调度启动、截止时可见、动态改班或通知送达。
+
+**回归与检索**　原 MySQL 班次查询及网关时效联调前后结果一致，另验两组 promtool 规则。JDK 21.0.5 和 Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接、49 个场景、359 条标注用例通过。按检索流程核对八个业务问题，截止时可见性审计保留缺口。抽查 12 条其他线索，未安装或调用客户端。
+
+**清理**　测试进程及采集线程均已退出，隔离数据、发行包、驱动、临时 Maven 和构建 JAR 已清理。Docker 只清点。推送核实后移除一次性检出及校验依赖，结果记入本机活动记录。
