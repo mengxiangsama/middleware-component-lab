@@ -5076,3 +5076,11 @@ Skill 格式、链接、42 场景/265 例通过；临时发现开关核对，未
 **回归与检索**　`python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py` 两次直接运行及全新下载通过。最小接入、旧登记用例、11 项 YAML 测试和打包路由条件写通过。根 Maven 通过 11 项，跳过 3 项 RocketMQ 用例。Skill 格式、1115 处本地引用和 12 处新锚点引用通过。42 个场景和 274 条标注问法通过，新增四条命中，NFS 跨机回收判为缺口，另抽查八条。未安装或调用客户端 Skill。
 
 **清理**　核对 13 个进程组退出、9 个 etcd 临时数据目录清除。发布候选、下载包、隔离 Maven、JAR 和根测试产物已清理，Docker 只读清点。远端核实后回收检出与校验依赖。
+
+## 2026-12-15 09:00（北京时间）· 子母单部分签收按内部包裹计件
+
+[商城拆包与签收](scenarios/shipment-order-line-allocation.md#child-waybill-signoff)已有原订单行分配、取消和建单，缺运输分组与实物件的区分。补入带承运账号的标签映射与按物理包裹唯一的签收凭证，旧资料缺原行不猜。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f96025d950bf5f06304642de716915d3e82f25f4) · [接入与运行](../labs/mysql-shipment-line-allocation/README.md#child-waybill-signoff)
+
+OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。`sh labs/mysql-shipment-line-allocation/verify.sh --waybill`：C2、重投、合成组号、C1、别名的已签累计 2/2/2/3/3；原行最终 2+1，错账号、另一租户及老件无分配不推进。默认分配、取消和回环建单恢复回归均通过。未验真实承运回调、分组语义、B站/WMS 或旧表迁移。
+
+Skill 格式、链接及 42 场景/275 案例通过，临时发现开关已核对，未调用模型。两个隔离实例、临时数据及私用下载和解包已清理；JAR 基线不变，云电脑无 Docker。远端确认及临时检出清理见 Activity。
