@@ -5310,3 +5310,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、实际回环 HTTP、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB，运行 `sh labs/mysql-card-grade-return/verify.sh --snapshot`。实时三页 AB/DE/FX 总数与去重均为 6 仍漏 C，错把 D（+1%）排首。无令牌、第二页 HTTP 410、令牌改动均保留旧版；合成快照 BC/DE/FX 齐后原子切换，独立连接读到 C（+5%）为首，旧任务不能覆盖。无参数同评级回归通过。预置收益仅用于发布断言，未接真实市场、Go 抓取、BI、持续恢复或批量性能。
 
 **检索与清理**　推送前无冲突整合新的 `0789d95`，对未变动的实验保留实测证据，重跑受影响的检索与发现检查：49 场景、367 用例、格式和项目发现通过，未调用模型。数据库、回环 HTTP 与下载解包已清理，Docker 不存在，无新增 JAR，未动共享缓存；远端核对后删除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b1c4ac08c7f87f325822c8e070019e6d725005b4)。
+
+## 2026-12-15 21:30（北京时间，Mac）· 合成活动分三次翻页，候选变了怎样保留首屏顺序
+
+**选题与入口**　从 `f6639ad` 同步。原分页短事务只覆盖单次响应，待办与检索均缺跨请求证据。新增[活动列表按版读取](scenarios/activity-candidate-filter.md#activity-snapshot)。首次查询把总数与有序 ID 写入 MySQL，后续翻页独立读取，刷新另建版本。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/176d3712749c02a58a44d9c3900aaae96bbac07b)
+
+**实测与边界**　macOS 26.5 arm64、OpenJDK 21.0.5、MyBatis-Plus 3.5.16、MyBatis 3.5.19、Connector/J 8.4.0、MySQL 8.0.46。[回环 HTTP 与 SQL 结果](../labs/mybatis-plus-activity-candidates/README.md#activity-snapshot)最终版三次一致，含一次全新下载。固定时刻与候选单独下架 102，实时结果排除它。替换候选后旧版三页仍为 101、102、106，刷新只见 104。[断言](../labs/mybatis-plus-activity-candidates/SnapshotHttp.java)另验两个客户端同时刷新、越界和范围变化、第三行失败回滚、截止时刻拒读及双连接交错清理。仅固定 ID、顺序和总数。未验证真实上游与鉴权、实际参与、跨主机或首屏丢回包后的请求号重放。
+
+**回归与检索**　原列表与 `--pages` 输出改造前后一致。Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接、49 个场景与 374 条标注用例通过。按流程核对 7 个命中问题和 1 个缺口，另抽查 13 条其他线索。未安装或调用客户端。
+
+**清理**　回环监听器、临时数据库与测试进程均已退出，数据、证书库、发行包、驱动、编译产物、隔离 Maven 和构建 JAR 已清理。Docker 仅清点。推送核实后清理一次性检出与校验依赖，结果记入本机活动记录。
