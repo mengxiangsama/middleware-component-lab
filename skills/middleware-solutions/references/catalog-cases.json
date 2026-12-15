@@ -3035,5 +3035,42 @@
     "index_cues": ["订单首次交运", "整单全部发齐时间", "尾件取消结单不是全发"],
     "scenarios": ["shipment-order-line-allocation"],
     "evidence": ["labs/mysql-shipment-line-allocation/README.md", "labs/mysql-shipment-line-allocation/fulfillment-summary.sql"]
+  },
+  {
+    "question": "关单失败告警建工单，写到一半进程退出，重试会漏单吗？",
+    "index_cues": ["关单失败告警建工单"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/incident.sql", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/verify_incident.py", "labs/nats-mysql-order-timeout/verify.sh"]
+  },
+  {
+    "question": "关单工单已提交未确认，告警又投了一次，会不会把正在处理的工单改回待处理？",
+    "index_cues": ["关单工单已提交未确认"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/incident.sql", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/verify_incident.py"]
+  },
+  {
+    "question": "关单流同名重建，旧告警按序号查出的另一笔订单能直接关掉吗？",
+    "index_cues": ["关单流同名重建"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/verify_incident.py", "labs/nats-mysql-order-timeout/verify_advisory_store.py", "labs/nats-mysql-order-timeout/integration.py"]
+  },
+  {
+    "question": "关单告警同号异文，收到的内容不同还能覆盖原工单吗？",
+    "index_cues": ["关单告警同号异文"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/verify_incident.py"]
+  },
+  {
+    "question": "值班系统收到关单告警，工单没绑定订单，停掉消息服务还能补关和释放库存吗？",
+    "index_cues": ["关单工单未绑定订单"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/verify_incident.py", "labs/nats-mysql-order-timeout/integration.py"]
+  },
+  {
+    "question": "关单流已被同名重建，没有旧消息和发布映射，能靠 JetStream 告警自动找回原订单吗？",
+    "index_cues": ["同名重建后只靠告警自动还原原订单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["关单流同名重建"], "scenarios": ["order-unpaid-timeout"]}
   }
 ]

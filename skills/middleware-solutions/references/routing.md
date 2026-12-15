@@ -34,7 +34,8 @@
 | Redis 挂了要不要重新登录、连接正常但鉴权超时、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) · [超时与查空](../../../docs/scenarios/login-session-availability.md#read-timeout) | 按登录、鉴权、退出区分处理。发货 Worker 的 Redis Streams 超时另查[任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。Spring 停库与 Python 读取超时各有独立的验证范围。 |
 | 退出成功后恢复旧快照，能否让另一台设备继续登录 | [已退出会话与旧 RDB](../../../docs/scenarios/login-session-availability.md#stale-rdb) | 核对快照和撤销时间。单机当前表能逐会话核对，两库一起回退仍会放行。区分查空、存储异常与页面缓存。 |
 | Spring Session 读 Redis 失败，怎么不误退出或清登录 Cookie | [会话存储故障边界](../../../docs/scenarios/login-session-availability.md) | 看 Servlet 过滤器的顺序和是否已提交响应；实测 Tomcat，不宣称是 Boot/Security 的默认行为。 |
-| 关单告警处理器离线、事后建流、读取告警找不到原消息 | [关单告警留存与核查](../../../docs/scenarios/order-unpaid-timeout.md#advisory-store) | 只查已留存的事件。正文缺失不能推断订单号，按订单表补扫。自动死信重投、工单持久化和集群掉电均未验证。 |
+| 关单告警处理器离线、事后建流、读取告警找不到原消息 | [关单告警留存与核查](../../../docs/scenarios/order-unpaid-timeout.md#advisory-store) | 只查已留存的事件。正文缺失不能推断订单号，按订单表补扫。独立的工单方案见下行。未测自动死信重投或集群掉电。 |
+| 关单告警建工单时退出、处理进度被重投覆盖或同名流重建串单 | [工单落库后确认](../../../docs/scenarios/order-unpaid-timeout.md#incident-ticket) | 按可信来源与事件 ID 去重，核对原始字节。流身份未知不关联订单，工单不触发关单或归还库存。 |
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |

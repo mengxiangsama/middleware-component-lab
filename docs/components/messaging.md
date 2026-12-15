@@ -279,7 +279,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。
 
-[关单告警处理器离线](../scenarios/order-unpaid-timeout.md#advisory-store)时，预建文件流留存耗尽事件，再按原序号查证。[原消息缺失与独立补扫实测](../../labs/nats-mysql-order-timeout/README.md#advisory-store)。
+[关单告警处理器离线](../scenarios/order-unpaid-timeout.md#advisory-store)时，预建文件流留存耗尽事件。确认仍是原流才能按序号查证。需要保留处理进度时，[在 MySQL 写工单后再确认](../scenarios/order-unpaid-timeout.md#incident-ticket)。[原消息缺失与独立补扫实测](../../labs/nats-mysql-order-timeout/README.md#advisory-store)。
 
 [到期唤醒 + 独立补扫](../scenarios/order-unpaid-timeout.md)：JetStream 单次排程负责发唤醒，MySQL 事务决定是否关单。见 [真实 Broker + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)。
 

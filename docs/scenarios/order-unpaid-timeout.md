@@ -88,9 +88,21 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 - 告警处理器重启后，按原流、消费者和事件的 `stream_seq` 查到期消息正文。同名流重建或正文缺失时，单凭告警不能确认订单号。保留核查线索，不据此直接关单或重复归还库存。
 - 订单扫描与消息消费复用同一条件事务，先核实到期和付款状态。真实扣款有疑问时先走[支付对账](payment-notify-idempotency.md#closed-reconciliation)。告警流没有代替业务补偿，也没有自动重投死信。
 
-从仓库根执行 `sh labs/nats-mysql-order-timeout/verify.sh --advisory-store`。2026-12-15，JetStream 2.15.3 与 MySQL 8.0.46 联调。建流前的 1 条告警未补录，建流后离线期间存下 2 条。停机时补扫关掉全部 3 单，每单库存仅从 7/11 回到 10/15 一次。正常重启后读回 2 条告警，主动删除的那条原消息无法定位到订单。未测掉电、集群或工单持久化。
+从仓库根执行 `sh labs/nats-mysql-order-timeout/verify.sh --advisory-store`。2026-12-15，JetStream 2.15.3 与 MySQL 8.0.46 联调。建流前的 1 条告警未补录，建流后离线期间存下 2 条。停机时补扫关掉全部 3 单，每单库存仅从 7/11 回到 10/15 一次。正常重启后读回 2 条告警，主动删除的那条原消息无法定位到订单。此处仅验证离线复核，未测掉电或集群。持久工单见[告警重投](#incident-ticket)。
 
 [运行与证据](../../labs/nats-mysql-order-timeout/README.md#advisory-store) · [告警留存和复核](../../labs/nats-mysql-order-timeout/verify_advisory_store.py) · [独立补扫](../../labs/nats-mysql-order-timeout/integration.py) · [启动脚本](../../labs/nats-mysql-order-timeout/verify.sh)
+
+<a id="incident-ticket"></a>
+
+## 关单失败告警写工单时进程退出，重投会漏建或重复建单吗？
+
+**解决什么业务问题？** 关单提醒重投耗尽，告警已进文件流。值班程序可能在工单提交前退出，也可能写完工单却没来得及确认消息。源流重建后，旧序号甚至会查出另一笔完全正常的订单。
+
+**建议怎么使用？** 需要值班分派和保留处理进度时，用 JetStream 保留告警并重投，用 MySQL 按来源和事件 ID 存工单，核实已提交再确认。比[离线复查](#advisory-store)多一张表、一个持久消费者和冲突处理。只要求逾期订单最终收回库存、能接受扫描间隔时，可直接用订单表补扫。消息能让检查更及时，两条关单路径仍共用同一套付款状态、到期时间和库存条件事务。
+
+1. 告警消费入口接[工单表](../../labs/nats-mysql-order-timeout/incident.sql)和[写入与确认](../../labs/nats-mysql-order-timeout/incident.py)。同一事件字节相同则保留已有状态，异文暂停确认。不同事件可能对应同一故障。
+2. 原流身份不明时，工单只记线索，订单号留空。实测同名重建后 11 号的旧告警按序号读到了 13 号。需要独立可信的历史映射才能关联，勿按新正文关单或发起补偿。实际补关仍由[订单扫描](../../labs/nats-mysql-order-timeout/integration.py)发起，扣款状态未知先[对账](payment-notify-idempotency.md#closed-reconciliation)。
+3. 在仓库根运行 `sh labs/nats-mysql-order-timeout/verify.sh --incident`。[启动脚本](../../labs/nats-mysql-order-timeout/verify.sh) · [进程退出与重投断言](../../labs/nats-mysql-order-timeout/verify_incident.py) · [配置和结果](../../labs/nats-mysql-order-timeout/README.md#incident-ticket)。2026-12-15，单节点 JetStream 2.15.3 + MySQL 8.0.46 联调。两个不同告警各一单，重投不重置处理中状态，停 Broker 后两笔到期订单各归还一次库存。未验证自动找回原单、外部工单服务或集群恢复。
 
 <a id="quartz-misfire-close"></a>
 

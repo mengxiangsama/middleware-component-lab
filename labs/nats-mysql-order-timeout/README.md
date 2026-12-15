@@ -66,7 +66,7 @@ sh labs/nats-mysql-order-timeout/verify.sh --max-deliver
 1. **预先配置告警流。** 在 [collect](verify_advisory_store.py) 中，`EXPIRY_INCIDENTS` 只接收 `$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.ORDERS_LAB.expiry_worker`。本例使用文件存储、上限 100 条和 3600 秒，按实际峰值和允许的离线时间调整。建流前发出的告警不会自动补录，超出容量或保留期也可能丢失。`no_ack=True` 控制告警流的发布确认，复核消费者仍显式确认。
 2. **按订单表恢复。** 订单服务的 [exhaust 测试](verify_max_deliver.py) 对同一到期消息的两次投递都在写完第一种库存后注入故障，回滚后 NAK。独立任务调用 [scan_once](integration.py) 按到期时间和订单号翻页，复用 [条件关单与预留归还](../mysql-order-timeout/run_lab.py)。只有仍为待付且已到期的订单能在同一事务里关单并归还自己的预留。业务持续失败走[退避与人工核对](../../docs/scenarios/order-unpaid-timeout.md#close-backoff)。渠道扣款状态不清时先对账。
 3. **离线后复核。** [review 和 locate](verify_advisory_store.py) 从告警流拉取事件，校验原流和消费者，取事件中的 `stream_seq` 调用 `get_msg`，再比对原消息的序号、主题和订单号。排程发布序号、到期消息序号、告警流序号含义不同。此处假设原流未被同名重建。若无法确认这一点，暂停按序号关联。错误码 `10037` 表示对应正文已找不到，此时保留待核查状态，不能猜订单号。其他查询错误向上传递。核查程序不写订单或库存。
-4. **确认时机。** 示例只核对内存中的查询结果并逐条 `ack_sync`。若要产生持久工单，应先保存复核结果、处理重复再确认。告警只能辅助排查，未实现自动死信重投，也未证明告警必达。
+4. **确认时机。** 示例只核对内存中的查询结果并逐条 `ack_sync`。若要产生持久工单，见[写工单后再确认](#incident-ticket)。告警只能辅助排查，未实现自动死信重投，也未证明告警必达。
 
 ### 运行与核对
 
@@ -90,6 +90,53 @@ PASS review did not change orders or stock, paid and future untouched
 - 主动删除 13 的到期正文，正常停止 Broker。此时扫描不依赖任何告警，按每页一单关掉 14、11、13。独立连接核对每单两笔预留都只释放一次，库存为 10、15，第二扫为空。
 - 复用原目录正常重启，再创建复核消费者。两条事件的投递次数均为 2。只查得 11 的正文。测试端事先知道另一个序号对应 13，复核程序只能报告缺失。确认后无积压，已付 12 和未到期 15、16 保持原样。
 
-本次在 Mac 也回归了无参数和 `--max-deliver` 两条路径。未测真实支付渠道、生产调度、持久工单、同名流重建、自动过期、异常掉电或集群故障。
+离线复核实验在 Mac 也回归了无参数和 `--max-deliver` 两条路径。该实验未测真实支付渠道、生产调度、持久工单、同名流重建、自动过期、异常掉电或集群故障。
 
 [官方告警主题](https://docs.nats.io/learn/monitoring/advisories-and-events) · [流保留限制](https://docs.nats.io/nats-concepts/jetstream/streams) · [消费上限](https://docs.nats.io/nats-concepts/jetstream/consumers) · [Python 客户端示例](https://github.com/nats-io/nats.py/blob/v2.13.0/README.md) · [业务选型](../../docs/scenarios/order-unpaid-timeout.md#advisory-store)
+
+<a id="incident-ticket"></a>
+
+## 关单告警处理到一半退出，怎样保住值班工单？
+
+**解决什么业务问题？** 关单消费者连续失败，JetStream 已发出投递耗尽告警。若值班程序先确认、后写库，进程退出可能丢掉工单。若先写库、后确认，消息又可能重投。还有一种更隐蔽的错误是按旧序号给新订单建单。
+
+**建议怎么使用？** 仅需日后查证时可用[文件流留存](#advisory-store)。要保存处理进度时，在告警流后增加 MySQL 收件表，按**每个来源的每条告警**建一次待核工单。该表不负责自动分派、关联订单或重投关单消息。只有扫描补漏需求时见[关单选型](../../docs/scenarios/order-unpaid-timeout.md#incident-ticket)。
+
+### 接入方式
+
+1. 在业务消费者启动前，按上一节建立独立的告警文件流。只有成功写入、仍在保留期且可重投的事件才有这条恢复路径。到期消费者本例最多投递 2 次。另一条链路由 `expiry_tickets` 持久拉取消费者读取告警，显式确认。为便于观察设置 `ack_wait=1` 秒、`max_ack_pending=1`、`max_deliver=-1`。生产按写库耗时和积压调整，避免把慢写当作失败。
+2. 用 [incident.sql](incident.sql) 建表。在告警处理器调用 [handle](incident.py)，参数依次为空闲专用连接、由配置给出的稳定来源标识和收到的消息。标识须能区分账户、域和环境，重启后保持相同。来源和事件 `id` 均限制为 1 至 64 个允许的 ASCII 字符，使用区分大小写的二进制复合主键。确认消息来自可信的告警发布方，示例只检查主题、事件类型、流、消费者、序号和投递次数，未配置生产权限。
+3. 事务内插入原始字节与原流序号，`order_id` 留空。遇到重复键 1062，在同一事务锁定读取既有内容。逐字节相同可重放，不改处理状态。即使只是重新编码 JSON，字节变了也拒绝覆盖。提交成功后才 `ack_sync`。数据库提交结果不明则丢弃连接，交给同一持久消费者重试。确认应答不明时允许再次收到。不同告警 ID 仍可能来自同一故障。
+4. 冲突、格式错误、死锁等异常向上传递，不确认。临时故障退避后重试。持续冲突应保留原文并转人工，单条在途配置会阻塞后续事件。生产需另做持久隔离和告警，控制原文的读取权限与保留期限。样例为单条同步写入，未测并发吞吐。
+5. 订单业务独立调用 [scan_once](integration.py)。耗尽事件中的 `stream_seq` 在原流生命周期内才有定位意义。即使当前主题、正文和序号彼此一致，也不能证明这是原流。未保留可信历史映射时保持待核，不拿工单里的序号当订单号。
+
+### 运行与核对
+
+沿用本页开头的依赖。从仓库根运行下列命令。[测试程序](verify_incident.py)只重建本次临时实例中的源流，保留告警流，并使两个专用子进程直接退出。不要在业务环境执行故障注入。
+
+```sh
+sh labs/nats-mysql-order-timeout/verify.sh --incident
+```
+
+2026-12-15，北京时间，macOS 26.5 arm64、Python 3.13.7、NATS Server 2.15.3 单节点文件存储、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TCP/TLS、PyMySQL 1.1.2。使用校验过的隔离发行包跑两次，再从头下载跑一次，以下六行均一致。
+
+```text
+PASS same-name recreation: old order 11 now resolves to 13 by sequence alone, two distinct event IDs
+PASS exit before commit: 0 tickets, delivery 2 created one OPEN ticket and ACKed
+PASS exit after commit before ACK: delivery 2 preserved REVIEWING, 2 tickets, 0 pending
+PASS caller transaction refused without committing or rolling it back
+PASS conflicting payload rejected, both order IDs NULL, both orders PENDING with stock 7/11
+PASS broker stopped: scan=[11, 13], stock 10/15 once, next=[], paid and future untouched
+```
+
+| 故障或对照 | 核对结果 |
+| --- | --- |
+| 11 号两次关单回滚后，删除原流，同名重建并令 13 号也两次回滚 | 两个不同事件 ID 的原流序号相同。故意违反[旧查询](verify_advisory_store.py)的前提，两个查询均返回 13。两张工单都未填订单号。 |
+| 插入后、提交前退出 | 写连接能读到该行，独立连接不可见。退出后表仍为空。换连接从同一持久消费者取得第 2 次投递，建成一张 OPEN 工单。 |
+| 第二条告警提交后、确认前退出 | 独立连接能读到第二张工单，把它改为 REVIEWING。重投核对原文后确认，仍只有两张工单，状态保留，待投递和待确认均为 0。 |
+| 同 ID 异文和调用方事务 | 直接构造修改过的字节测试冲突，未向 Broker 伪造告警。另在已有事务内尝试写工单，确认调用方未提交的修改仍在且未被提前提交。 |
+| 关闭 Broker，按订单扫描 | 两张工单写完时订单均仍为 PENDING，库存各为 7/11。扫描 11、13 后每单恢复到 10/15，第二轮为空。已付 12 和未来到期的 14 至 16 未动，工单不变。 |
+
+这是进程在明确的提交边界直接退出。未注入 COMMIT 或 ACK 应答丢失、数据库宕机、源流自动恢复、工单系统外部调用、自动死信重投或真实支付。测试数据为合成订单。
+
+[JetStream 告警](https://docs.nats.io/learn/monitoring/advisories-and-events) · [消费者配置](https://docs.nats.io/nats-concepts/jetstream/consumers) · [2.15.3 事件字段](https://raw.githubusercontent.com/nats-io/nats-server/v2.15.3/server/jetstream_events.go) · [事件 ID 生成](https://raw.githubusercontent.com/nats-io/nats-server/v2.15.3/server/consumer.go) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html) · [事务提交](https://dev.mysql.com/doc/refman/8.0/en/commit.html) · [PyMySQL 示例](https://raw.githubusercontent.com/PyMySQL/PyMySQL/v1.1.2/docs/source/user/examples.rst)

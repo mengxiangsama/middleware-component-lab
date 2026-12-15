@@ -4,7 +4,8 @@ case "$#:${1:-}" in
     0:) checker=integration.py ;;
     1:--max-deliver) checker=verify_max_deliver.py ;;
     1:--advisory-store) checker=verify_advisory_store.py ;;
-    *) echo "Usage: $0 [--max-deliver|--advisory-store]" >&2; exit 2 ;;
+    1:--incident) checker=verify_incident.py ;;
+    *) echo "Usage: $0 [--max-deliver|--advisory-store|--incident]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 python3 -c 'import sys; sys.exit(0 if __debug__ and sys.version_info >= (3, 11) else "Requires Python 3.11+ with assertions enabled")'
