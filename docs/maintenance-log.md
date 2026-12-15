@@ -5066,3 +5066,13 @@ Skill 格式、链接、42 场景/265 例通过；临时发现开关核对，未
 **回归与检索**　`sh labs/nats-mysql-order-timeout/verify.sh --advisory-store` 预取和全新下载均通过。`--max-deliver` 输出与原用例一致，无参数回归也通过。根 Maven 通过 11 项，跳过 3 项 RocketMQ 用例。Skill 格式、1040 处本地引用和 8 处相关锚点通过。42 个场景、269 条标注问法通过，三条新增问题命中关单，集群掉电自动重投判为缺口。另抽查已付款、运单回执等六条。未安装或调用客户端 Skill。
 
 **清理**　核对 12 个进程组退出、24 个测试目录清除。临时库、文件流、归档、驱动、隔离 Maven、JAR 与根测试产物均已清理。Docker 仅清点。远端核实后移除一次性检出和校验依赖。
+
+## 2026-12-15 08:30（北京时间，Mac）· 两名发布者提交同版配额，批准前后中断如何恢复
+
+**选题与入口**　从 `9921809` 同步。原文件清单要求发布者串行，单个批准键能挡住旧拣货计划，但无法隔离两人写入同一路径的内容。补充[仓区配额同机并发发布](scenarios/warehouse-quota-reload.md#concurrent-publishers)，按版本和具名摘要分别交付候选目录，只有批准键决定生效版本。[发布入口](../labs/pyyaml-warehouse-quota/publishers.py) · [进程与状态断言](../labs/pyyaml-warehouse-quota/verify_publishers.py) · [接入与证据](../labs/pyyaml-warehouse-quota/README.md#concurrent-publishers) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9f1e26e585bea7df881d90c694be0a3159f2ebe7)
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8 单节点。两个发布进程按指定顺序竞争，准备期间仍登记 12/30，9/21 先获批，迟到的 18/24 被拒。分别在请求批准前、etcd 已应答但发布者尚未返回时强停，验证候选不提前生效以及重交不重复写。另验批准键同值重建、损坏西仓文件后暂停新增、原回执重放和重发新版后按 6/15 恢复。仅验同机受信目录与计划登记，未验共享盘、自动回收、掉电或外部派单。
+
+**回归与检索**　`python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py` 两次直接运行及全新下载通过。最小接入、旧登记用例、11 项 YAML 测试和打包路由条件写通过。根 Maven 通过 11 项，跳过 3 项 RocketMQ 用例。Skill 格式、1115 处本地引用和 12 处新锚点引用通过。42 个场景和 274 条标注问法通过，新增四条命中，NFS 跨机回收判为缺口，另抽查八条。未安装或调用客户端 Skill。
+
+**清理**　核对 13 个进程组退出、9 个 etcd 临时数据目录清除。发布候选、下载包、隔离 Maven、JAR 和根测试产物已清理，Docker 只读清点。远端核实后回收检出与校验依赖。
