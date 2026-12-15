@@ -5112,3 +5112,13 @@ Skill 格式、链接及 42 场景/275 案例通过，临时发现开关已核�
 OpenAI 托管 Linux x86_64、Node.js 24.24.0、Python 3.12.16/PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。`sh labs/mysql-sku-copy/verify.sh` 两次隔离运行；最终版直接验证两个合成 ID 的 JS Number 加10无变化，BigInt +10 下发后原样回读。双候选不合并；末条目标被占则新增与回执整体回滚，成功重放不再写，同号改列表拒绝，另一租户不动。另验数值输入、溢出和目标撞源拒绝。未验生产流程、并行发布、真实平台或旧表迁移。
 
 Skill 格式、链接、43 场景/286 案例通过，临时发现开关核对，无模型调用。两个测试实例、数据与独立依赖和下载清理；JAR 基线不变，云电脑无 Docker。远端确认及检出回收见 Activity。
+
+## 2026-12-15 10:30（北京时间，Mac）· 库存同版冲突在物理合并后消失
+
+**选题与入口**　从 `cf88bf9` 同步。原例暂停合并并在两片制造冲突。同片同版在售与删除并存时，替换表合并后却会漏报冲突，非法删除标记 2 还会被旧 SQL 归为在售。补充[库存原始事件留存与报表核对](scenarios/clickhouse-product-current-version.md#retained-stock-evidence)，用普通表、物化视图、替换表和分布式查询联调。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/18f226b9027b4e6a896cd62b6626ac1b948015a0) · [命令与证据](../labs/clickhouse-distributed-product-final/README.md#retained-stock-evidence)。
+
+**实测与边界**　macOS 26.5 arm64、Docker Desktop 27.3.1、CPython 3.13.7、ClickHouse 22.8.21.38 两个单副本分片。核对活跃数据片段和实际行数，左片替换表 8 → 4 行，原始表保留 8 行与两处冲突。删除标记 2 返回 INVALID。已知 7 件时总数为空，更正批次重试和旧版迟到后两片合计 10 件。回归原例可变键、跨片旧版、路由与重投。根项目首次打包超时，重试 11 项通过、3 项 RocketMQ 跳过。未重跑原生 Linux 停片实验，未接真实 DTS、补写或生产水位。
+
+**Skill**　格式与本地链接通过，目录检查 43 个场景、291 条标注。同版冲突、物理合并、非法标记和更正重投可查到 SQL 与断言，原始证据全失无法还原。另查库存展示、历史分类、SKU 复制、日末估值、访问修正和邀请月榜。未安装或调用客户端 Skill。
+
+**清理**　已核查 7 个隔离容器及临时数据移除。保留既有镜像，未新增镜像、卷或网络。进程均已退出，隔离 Maven、临时目录与 JAR 已清理。远端确认后移除一次性检出和校验依赖。
