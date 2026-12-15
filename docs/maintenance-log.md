@@ -5292,3 +5292,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。执行 `sh labs/mysql-coupon-claim-quota/verify.sh --validity`：滚动券次日 00:00／06:00，固定券都在次日 12:00（UTC）；改 48 小时不续旧券，回滚后的原键作为新发券接受新版，缺规则不留券或配额。券包在截止点判过期，结算不能占，解除原占用不续期；另验证真实数据库 UTC 取时路径。无参数原实验真实行锁争用及售罄重放、回滚回归通过。首次回归下载超时，按原校验值重新下载后通过。简化消费 SQL 不等于真实商场、钱包或关单服务联调；历史迁移、追溯修改、跨库与时间锁竞争回归未覆盖。
 
 **检索与清理**　49 场景、360 标注用例，Skill 格式、项目发现及线索检查通过，未安装客户端或发起模型调用。隔离实例、本轮下载与解包清理完成，无新增 JAR，Docker 不存在，不动共享缓存。远端核对后移除临时检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f768f031db0d329c817f781c39620c032cb932df)。
+
+## 2026-12-15 21:00（北京时间，Mac）· 两仓分次交发货表，重启后只补缺仓
+
+**选题与入口**　从 `c73bd95` 同步。原上传入口要一次交齐，两次请求凑齐再登记在待办和检索用例里都缺证据。[分次交表](scenarios/shipment-file-import.md#resume-workbooks)复用原验单与登记事务，按供应商和批次保留收件进度，原入口也不能绕过在途批次。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3747982d1573f4c4ebd30f103ca79167e8f418d4)
+
+**实测与边界**　macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4（DELETE）。[回环 HTTP 联调](../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)的 9 项测试三次通过，含全新虚拟环境。东仓收到 202 后终止服务，重启查缺西仓。并发补交西仓得到 201 和 200，只登记一张回执、四行八件。第四行报错或读锁阻塞提交后，正式表为空、东仓仍在，只补西仓即可恢复。[断言](../labs/openpyxl-shipment-text-ids/verify_resume.py)另验清单变更、损坏的暂存行、未读响应与跨批冲突。每次一份可信小表，未验字节断点、掉电、生产鉴权、实际交运或 MySQL 多文件提交。
+
+**回归与检索**　原单表与批次 18 项、HTTP 5 项、运单归属 7 项通过，改造前后输出一致。JDK 21.0.5 与 Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接、49 个场景及 366 条标注用例通过。按流程演练 6 个正例，单文件按字节续传仍为缺口，另抽查 12 条检索线索。未安装或调用客户端。
+
+**清理**　回环服务与测试进程已退出，临时工作簿、文件库、Python 环境、隔离 Maven 和构建 JAR 已清理。Docker 只清点。推送核实后清理一次性检出及校验依赖，结果记入本机活动记录。
