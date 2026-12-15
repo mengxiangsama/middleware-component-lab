@@ -5448,3 +5448,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　[原回执](../labs/mysql-shipment-shift-coverage/README.md)与网关时效前后输出一致，两组 promtool 规则通过。JDK 21.0.5、Maven 3.9.11 根工程通过 11 项，跳过 3 项。Skill 格式、本地链接、50 场景和 432 条[标注用例](../skills/middleware-solutions/references/catalog-cases.json)通过。沿检索流程核对 5 个新增问法，网关按班次原子拒绝旧写仍为缺口，另抽查 16 条既有线索。未安装或调用客户端 Skill。
 
 **清理**　本轮测试进程已退出，临时实例、测试数据、下载包、独立依赖和构建产物已移除。Docker 仅清点。保留独立检出和校验模块至远端核实，后续清理写本机活动记录。
+
+## 2026-12-16 04:00（北京时间）· 从独立 MySQL 封账核对 ClickHouse 看板
+
+**选题与入口**　从 `f30f002` 同步。旧覆盖门禁的独立清单是同一 ClickHouse 测试输入；本轮接真实 MySQL 上游事务，沿用 ClickHouse 全版本差集和单发布者切换。[场景](scenarios/visit-pv-uv.md#mysql-source-seal)与两侧组件目录、待办、Skill 补入口。参考 MySQL COMMIT、ClickHouse JSONEachRow 和 EXCHANGE 官方资料。
+
+**实测**　`sh labs/clickhouse-visit-pv-uv/verify-upstream.sh`，OpenAI 托管 Debian 13 x86_64，CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS 与 ClickHouse 22.8.5.29 回环 HTTP。独立连接看不到未提交封账；清单与接收均 4 条，缺撤销、多收订单页时页首保持 3 PV/2 UV。完整新版（含同内容重投）发布后第二天确认为零，区间 2 PV/1 UV，旧批和同批重放不切回。无真实采集、线上关闭日期凭据、CDC、生产 BI、多分片或并发发布结论。
+
+**检索与清理**　50 场景、433 标注用例，格式和项目发现通过，未调用客户端模型。两库退出，发行包、解包、驱动、数据目录已清理；Docker 不存在，JAR 基线不变，不动共享缓存；核实远端后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d25a9fec29d44098a085ee436a187d3ac41b0f95)。
