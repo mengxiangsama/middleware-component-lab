@@ -3372,5 +3372,21 @@
       "labs/mysql-card-grade-return/verify_snapshot.py",
       "labs/mysql-card-grade-return/snapshot.sql"
     ]
+  },
+  {
+    "question": "首页滑屏的 6 和 7 是人数还是第几屏？深度和回执怎么分，最深报告能补齐逐屏曝光吗？",
+    "index_cues": [
+      "首页第几屏不是人数",
+      "滑屏深度不能当事件ID",
+      "最深上报不等于逐屏曝光"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/clickhouse-visit-pv-uv/README.md",
+      "labs/clickhouse-visit-pv-uv/screen_depth.sql",
+      "labs/clickhouse-visit-pv-uv/verify_screen_depth.py"
+    ]
   }
 ]

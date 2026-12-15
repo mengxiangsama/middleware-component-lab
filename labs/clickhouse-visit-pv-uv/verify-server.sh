@@ -10,7 +10,8 @@ case "${1:-}" in
     --function-scope) checker=verify_function_scope.py ;;
     --revision) checker=verify_revision.py ;;
     --uv-state) checker=verify_uv_state.py ;;
-    *) echo "Usage: $0 [--function-scope | --revision | --uv-state]" >&2; exit 2 ;;
+    --screen-depth) checker=verify_screen_depth.py ;;
+    *) echo "Usage: $0 [--function-scope | --revision | --uv-state | --screen-depth]" >&2; exit 2 ;;
 esac
 . "$here/server-env.sh"
 python3 -B "$here/$checker" "$ch22" "$tmp/instance"

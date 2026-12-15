@@ -216,3 +216,19 @@ sh labs/clickhouse-visit-pv-uv/verify-server.sh --uv-state
 真实合成更正包含：撤销 A、为同日新增 C、撤掉 B 两条中的一条、把一个访问从购物车次日移至详情页第三日。第二天首页状态沿用；购物车旧桶移除，详情页新桶出现。候选完成但未切换仍读取旧版；切换后两种首页读数与明细直算一致，旧表仍能独立读取。仅合成权威输入和登录 UV；未测试 Quick BI 接入、PV 修正、来源清单、多发布者、分布式或实际规模。
 
 官方文档：[增量物化视图](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view) · [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) · [聚合函数组合器](https://clickhouse.com/docs/sql-reference/aggregate-functions/combinators)。
+
+<a id="screen-depth"></a>
+
+## 首页滑屏：第 7 屏的「7」不是 7 个人
+
+**解决什么？** 一位用户报告第 6、7 屏，另一位只报告第 7 屏。第 7 屏有两位登录会员，不能因为两人都填 7 就去掉一位；第二位达到第 7 屏也不能反推确实曝光了第 6 屏。
+
+**怎么用？** 先展示「第几屏有记录／登录去重人数」。需要看深度阈值时新增「最深上报达到第 N 屏／登录去重人数」；两个指标不可混称为曝光或漏斗。第 N 屏是整数维度，按数值排序，不是事件 ID。
+
+1. 核对埋点契约后，导入稳定的接收回执号、登录会员 ID、上报深度、功能码、页面及 UTC 时间。若确认实际表里 `event_id` 是深度，用独立的受信原事件身份防重；不要凭字段名猜含义。两个用户的深度相同仍是独立记录。回执同号且内容相同只保留一份；同号异内容应在接入端阻断、对账，不能用本例的 `DISTINCT` 当冲突裁决。
+2. 示例只纳入首页 1009，排除 1013 与其它页面；深度必须是合法整数并在已知屏数上限内。按用户选择的半开时间区间绑定 UTC 端点。把深度解析成整数后再分组和排序，避免字符排序或溢出值误归组。屏数应由应用正整数校验并限幅，不接受任意大参数。
+3. 每屏直接按会员去重；匿名只计去掉同回执重放后的次数。达到阈值是「先求每个登录会员最高上报，再比较 N」，没有匿名人数。区间不等于一次会话，逐屏人数不可相加为总人数。例程阈值用小范围交叉计算，不作为大看板容量方案；无观测行也不证明埋点链路完整。
+
+从根目录执行 `sh labs/clickhouse-visit-pv-uv/verify-server.sh --screen-depth`。Linux x86_64、Python 3、curl、tar、sha512sum，无需 Docker 或 BI 账户；运行隔离回环 ClickHouse Server 22.8.5.29。[参数化 SQL](screen_depth.sql) · [测试数据及断言](verify_screen_depth.py)。入参分别是页面、UTC 起止时间、有效屏数上限。
+
+2026-12-15 OpenAI 托管 Debian 13 x86_64、Python 3.12.16 通过：有记录人数第 6 屏 1、第 7 屏 2；最深上报达到两个阈值均为 2。第 7 屏匿名次数 2，重复回执不扩计，按深度去重的错误对照仅 1 个会员。1013、其它页面、非法深度和结束端点都排除；空区间阈值为 0。未连接 Quick BI、生产埋点 SDK、事件冲突处理、真实页面曝光或大规模数据。[ClickHouse uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) · [官方 22.8.5.29 LTS 源码](https://github.com/ClickHouse/ClickHouse/tree/v22.8.5.29-lts)。

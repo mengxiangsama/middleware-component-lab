@@ -82,3 +82,13 @@ sh labs/mysql-visit-pv-uv/verify.sh
 日 UV 只是集合大小。第 1 天 A、B 改成 B、C，第 2 天还是 A，日趋势不动，两天人数从 2 到 3。已有精确状态时，先查更正影响的旧、新日期与页面，从权威事实重建这些桶，不在旧集合上单向补加；然后让趋势和顶部卡片读同一版。规模允许就直接算权威明细，不必引入状态表。
 
 [真实 ClickHouse、运行命令及对照](../../labs/clickhouse-visit-pv-uv/README.md#uv-bucket-rebuild) · [同一版本读取日与区间 SQL](../../labs/clickhouse-visit-pv-uv/uv-state-report.sql)。未改 Quick BI；本例未验证跨查询混版、多发布者或扫描量收益。
+
+<a id="screen-depth"></a>
+
+## 首页第 6、7 屏：区分有记录的人和达到深度的人
+
+**解决什么？** 「7」是屏序号，不是人数。两个人都报告第 7 屏，不应按深度去重成一人；有人只报告第 7 屏，也不能据此补出第 6 屏的曝光。
+
+**怎么用？** 先确认 1009 上报的是逐屏还是深度。保留「第几屏有记录／登录去重人数」；需要深度阈值时另算每人最高报告。用独立稳定回执防重，只计指定页面与功能，1013 不混入、匿名只算次数。
+
+[ClickHouse 22.8 真库结果与命令](../../labs/clickhouse-visit-pv-uv/README.md#screen-depth) · [查询](../../labs/clickhouse-visit-pv-uv/screen_depth.sql) · [测试断言](../../labs/clickhouse-visit-pv-uv/verify_screen_depth.py)。合成第 6 屏有记录 1 人，达到 6 屏 2 人，未验证真实埋点或改动看板。
