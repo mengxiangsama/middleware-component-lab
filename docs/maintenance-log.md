@@ -5048,3 +5048,11 @@ Skill 格式、链接、42 场景/260 案例通过，临时项目发现开关核
 **回归与检索**　运行 `sh labs/mybatis-plus-activity-candidates/verify.sh --pages`，含全新下载和整合后复跑共三次通过。无参数原列表输出与基线一致。根 Maven 通过 11 项，跳过 3 项 RocketMQ 用例。Skill 格式、1132 处本地引用、9 处分页锚点、42 个场景与 264 条标注问法通过。新增三条分页问题命中现有场景，跨请求固定快照判为缺口。抽查原活动列表、钱包等六条问法。未安装或调用客户端 Skill。
 
 **清理**　已核对 11 个进程组退出和 8 个测试目录清除。临时 MySQL、数据、证书、JAR、编译产物、独立驱动与隔离 Maven 已清理。Docker 仅清点。远端核实后清理一次性检出及校验依赖。
+
+## 2026-12-15 08:00（北京时间）· 明确拒绝的旧兑换不会在返还后扣分
+
+[积分兑换终态回执](scenarios/wallet-redemption-reversal.md#terminal-spend-receipt)补齐交互式场景：余额不足也留最终回执，同原号不翻案；与此前显式可重试模式区分。断线结果未知时查原号，不自动新开单。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7df196204402c245dea041de8412ef7971f4b2ad) · [接入和运行](../labs/mysql-wallet-reversal-write/README.md#terminal-spend-receipt)
+
+OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS 与回环 HTTP。`sh labs/mysql-wallet-reversal-write/verify.sh --receipt` 通过：A 拒绝后余额返到 9000，重发仍拒；显式新确认 B 写前断线没有回执，原 B 再试提交后没回包，查原号得成功且余额 2000，重投不变；同号改额拒绝。默认、`--spend` 回归通过。未验生产授权、真实网关、数据库提交断线或线上策略。
+
+Skill 格式、链接、42 场景/265 例通过；临时发现开关核对，未调用模型。三个隔离 MySQL、回环 HTTP、数据、依赖和下载已清理；JAR 基线不变，云电脑无 Docker。远端确认及临时检出回收见 Activity。
