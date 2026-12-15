@@ -5122,3 +5122,11 @@ Skill 格式、链接、43 场景/286 案例通过，临时发现开关核对，
 **Skill**　格式与本地链接通过，目录检查 43 个场景、291 条标注。同版冲突、物理合并、非法标记和更正重投可查到 SQL 与断言，原始证据全失无法还原。另查库存展示、历史分类、SKU 复制、日末估值、访问修正和邀请月榜。未安装或调用客户端 Skill。
 
 **清理**　已核查 7 个隔离容器及临时数据移除。保留既有镜像，未新增镜像、卷或网络。进程均已退出，隔离 Maven、临时目录与 JAR 已清理。远端确认后移除一次性检出和校验依赖。
+
+## 2026-12-15 11:00（北京时间）· 改址漏提醒时从待发单补扫
+
+[改址快照](scenarios/shipment-address-snapshot.md#destination-sweep)已有旧版本拦截，但如果新版提醒没到会停住。本轮以 MySQL 当前待发状态做独立有界补扫，复用原意图事务核对版本，接手不改动结果未知的外部调用。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/37402d5ef858925d46c073aa31bcd6e134a0a7ca) · [运行与范围](../labs/mysql-shipment-address-snapshot/README.md#destination-sweep)
+
+OpenAI 托管云 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。跑 `sh labs/mysql-shipment-address-snapshot/verify.sh --sweep`：未提交改址对另一连接不可见、回滚无草稿；正式 B 漏提醒，旧 A 无法建意图，补扫仅建版本 2/B，另两单仍 A。再次扫为空，同号重放只读，默认争锁与未知不换号回归通过。未验真实调度、Broker、Outbox 或寄件。
+
+Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，无模型调用。隔离实例、数据、下载和私用依赖已清理；JAR 基线不变，云电脑无 Docker。远端确认及检出清理见 Activity。
