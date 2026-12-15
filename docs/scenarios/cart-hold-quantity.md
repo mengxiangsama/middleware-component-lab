@@ -70,3 +70,11 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 ### 库存与订单分库，未知结果先保留待决冻结
 
 准备回执锁定原占用，订单库同事务落「建单与提交裁决」或「禁止迟到建单的撤销裁决」。库存只据此完成接管或归还；查无、读失败或购物车倒计时结束都不是裁决。实测两台独立 MySQL 实例，不含生产服务认证、跨服务消息或断线。[命令、状态分账与范围](../../labs/mysql-redis-cart-hold/README.md#cross-db-verdict) · [同号裁决与恢复](../../labs/mysql-redis-cart-hold/bridge.py) · [双实例断言](../../labs/mysql-redis-cart-hold/verify_bridge.py)。
+
+<a id="cross-db-http-recovery"></a>
+
+### 跨库建单回包丢失，用原号查权威裁决
+
+建单请求前后都可能断线，空应答不能区分“还没建单”和“已提交”。到期未处理的冻结仍保留；HTTP 查询截断或裁决内容不符同样不释放。补查原操作号，核对原预留、会员及数量后，明确提交才转订单占用，明确撤销才释放。在单库时优先沿用[原有同库移交](#multi-order-handoff)，避免不必要的待决流程。
+
+[运行与业务核对](../../labs/mysql-redis-cart-hold/README.md#cross-db-http-recovery) · [运行入口](../../labs/mysql-redis-cart-hold/verify-handoff.sh) · [HTTP 客户端判定](../../labs/mysql-redis-cart-hold/bridge_http.py) · [回环故障验证](../../labs/mysql-redis-cart-hold/verify_bridge_http.py) · [两库裁决事务](../../labs/mysql-redis-cart-hold/bridge.py)。两套真实 MySQL 与回环 HTTP；不是生产网关或支付测试。

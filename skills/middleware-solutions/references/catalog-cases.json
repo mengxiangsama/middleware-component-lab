@@ -3831,5 +3831,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["推荐页清缓存后旧价回填"], "scenarios": ["catalog-sku-price-publication"]}
+  },
+  {
+    "question": "库存和订单不同 MySQL，建单 HTTP 回包丢失或结算裁决查询截断，为什么不能自动释放冻结？",
+    "index_cues": ["跨库建单 HTTP 回包丢失", "裁决查询截断保留冻结"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/verify-handoff.sh", "labs/mysql-redis-cart-hold/bridge_http.py", "labs/mysql-redis-cart-hold/verify_bridge_http.py", "labs/mysql-redis-cart-hold/bridge.py"]
   }
 ]

@@ -64,12 +64,19 @@ def decide(c, f, wanted):
         return wanted
 
 
+def lookup(orders, operation):
+    rows = execute(orders, "SELECT hold_id,member,qty,decision FROM verdict WHERE op=%s", (operation,))
+    return rows[0] if rows else None
+
+
 def recovery(inventory, orders, f):
     # On the primary: no row means unknown, not ABORT. Read failures propagate.
-    rows = execute(orders, "SELECT hold_id,member,qty,decision FROM verdict WHERE op=%s", (f.operation,))
-    if not rows:
+    return apply_verdict(inventory, f, lookup(orders, f.operation))
+
+
+def apply_verdict(inventory, f, row):
+    if row is None:
         return "WAIT"
-    row, = rows
     if row[:3] != (f.hold_id, f.member, f.qty):
         return "CONFLICT"
     if row[3] == "PENDING":

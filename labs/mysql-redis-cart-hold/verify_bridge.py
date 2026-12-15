@@ -10,7 +10,7 @@ from bridge import Fence, decide, now, prepare, recovery, sweep
 from verify import execute, interrupt, main
 
 
-def exercise(a, b):
+def exercise(a, b, *, transport=None):
     assert a["port"] != b["port"]
     with closing(pymysql.connect(**a)) as inventory, closing(pymysql.connect(**b)) as orders:
         av = execute(inventory, "SELECT VERSION(), @@server_uuid")[0]
@@ -33,6 +33,9 @@ def exercise(a, b):
             CREATE TABLE booked_order(op VARBINARY(64) PRIMARY KEY,qty INT NOT NULL,
                 FOREIGN KEY(op) REFERENCES verdict(op)) ENGINE=InnoDB
         """)
+        if transport:
+            transport(a, b, inventory, orders)
+            return
         expiry = now(inventory) + 1400
         execute(inventory, "INSERT INTO reserved VALUES(1,7,3,%s,'CART',NULL),(2,7,2,%s,'CART',NULL),"
                            "(3,8,1,%s,'CART',NULL)", (expiry, expiry, expiry))
@@ -76,9 +79,14 @@ def exercise(a, b):
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupt)
     signal.signal(signal.SIGINT, interrupt)
-    args = tuple(Path(x).resolve() for x in sys.argv[1:])
+    args = tuple(Path(x).resolve() for x in sys.argv[1:4])
+    transport = None
+    if sys.argv[4:] == ["--http"]:
+        from verify_bridge_http import exercise_http as transport
+    elif sys.argv[4:]:
+        raise SystemExit("unexpected arguments")
 
     def first(a, _):
-        main(*args, exercise=lambda b, _data: exercise(a, b))
+        main(*args, exercise=lambda b, _data: exercise(a, b, transport=transport))
 
     main(*args, exercise=first)

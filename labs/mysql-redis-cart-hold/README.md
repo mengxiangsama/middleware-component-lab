@@ -104,3 +104,25 @@ PASS sweep: returned 4 once; old release and 4@2 replay leave new hold 202 at 1@
 执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge`，环境依赖同上。脚本启动两个独立的 MySQL Server，验证不同端口与 server UUID；跨侧不能在本地事务写对方表。[交接与裁决](bridge.py) · [两库测试及表结构](verify_bridge.py)。
 
 2026-12-16，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、两个 MySQL 8.0.46。真实期限到达：未准备 1 件释放，待决 5 件不释放；没有裁决就等待。先后以两个新数据库连接恢复，提交的 3 件保留为订单占用，主动撤销的 2 件归还；连同先释放的 1 件，可售 3、订单 3。晚撤销不能翻转提交，晚建单不能翻转撤销，载荷不匹配拒绝，反复恢复不改变结果。这里只跳过即时处理并重新连接，非模拟掉电或测试网络分区。[MySQL 事务提交](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+<a id="cross-db-http-recovery"></a>
+
+### 建单接口断线，库存不能据此认为已撤销
+
+**解决什么问题？** 在库存库已经冻结后，建单回包丢失。请求可能还没执行，也可能订单库已经提交。若按购物车倒计时或空回包释放，已提交的订单可能没有库存。
+
+**怎么用？** 用同一个不可变的操作号和原预留号、会员、数量对接。准备成功才发起订单服务调用；订单侧事务同时提交订单及裁决，或持久拒绝该操作。库存恢复任务只查询订单权威主库的原操作号：404、超时、截断、未知和待决继续保留冻结；有可核对的提交转订单占用，有可核对的撤销才释放。原号对得上但业务载荷不同仍待核查，不能替换库存账。无权威裁决时要有预警及补查；任何授权撤销得写明确终态并挡住迟到建单。不能用“等够了”当授权。
+
+| 时序 | 观察到的业务状态 |
+| --- | --- |
+| POST 在裁决前切断 | 查原号不存在。已超过购物车期限，原 3 件还是 FENCED；另一个未准备的 1 件正常释放。 |
+| 同号重试提交 3 件、另操作撤销 2 件，两次回包均断开 | 两个终态在订单库存在，库存库尚未应用，5 件仍保留。 |
+| 查询撤销时返回截断的 HTTP 正文 | 保留 2 件，不因响应头是 200 即释放。查询载荷不符也不改库存。 |
+| 重新连接查完整裁决 | 3 件只转一次订单占用，2 件只释放一次；最终订单占用 3、可释放结果 3（含普通到期的 1）。迟到相反请求返回已有裁决。 |
+
+```sh
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge
+```
+
+2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、CPython 3.12.16/PyMySQL 1.1.2、两个独立 MySQL 8.0.46/InnoDB＋回环 TCP/HTTP。[客户端判定](bridge_http.py) · [SQL 状态转换](bridge.py) · [服务端断线实测](verify_bridge_http.py) · [运行脚本](verify-handoff.sh)。HTTP 仅是隔离测试用的内网契约，不带生产鉴权或加密；实际部署要做服务身份、准备凭证绑定和超时退避，并校验主库一致读。未测 Redis、支付、真实网关与负载、多 SKU 跨实例、主从切换、真实可售数量再次分配或长期扫尾。参照 [MySQL COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html)、[Python HTTP 客户端](https://docs.python.org/3.12/library/http.client.html)。
