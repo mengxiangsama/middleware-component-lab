@@ -25,3 +25,17 @@ Linux x86_64 非 root、Python 3、pip、curl、dpkg-deb、sha256sum。脚本复
 | 身份碰撞 | 非本会员不能编辑；旧 ID 改版本或跨发货单复用拒绝，最终只有四条意图 |
 
 未接真实地址、渠道、用户账号、队列投递、补扫、并发主从切换、承运商调用或标签更改。设计参考：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL UPDATE](https://dev.mysql.com/doc/refman/8.0/en/update.html) · [订单自己的收件地址](https://help.shopify.com/en/manual/fulfillment/managing-orders/editing-orders/customer-details)（仅概念对照）。
+
+<a id="destination-sweep"></a>
+
+## 改址已经提交，但新版本任务没送到
+
+**解决什么问题？** 旧 Worker 带 A 的版本 1，用户已把该单改到 B 的版本 2。如果新提醒漏了，正确拒绝旧消息会保护地址，却可能让订单一直没人处理。
+
+**建议怎么使用？** 当同库允许少量调度延迟，用 MySQL 的当前待发货状态做独立补扫；消息只是加速。只回收 `QUEUED`，扫描读到的版本仍要到原意图事务锁行复核。已有消息系统且要求及时唤醒时，可另加事务内 Outbox；结果未知的承运请求不在扫描范围，继续用原引用对账。
+
+1. 在发货服务加 `(state, shipment_id, revision)` 索引和 [候选扫描](sweep.sql)，按发货号有界分段。调度要给后续页预算，推进扫描位置直到本轮扫到末尾，再回到起点；临时位置不是完成凭证，不跨轮永久跳过更早的待发单。
+2. Worker 对每个发货号和版本生成稳定操作 ID，复用 [原意图事务](check.py)。版本改了则不建旧意图；并发或重复调用只读现有结果。这里成功仅指写本地承运意图，后续真正发送或查原引用需独立可靠机制。
+3. `sh labs/mysql-shipment-address-snapshot/verify.sh --sweep`。需要 x86_64 Linux、Python 3/PyMySQL 1.1.2，运行隔离 MySQL 8.0.46/InnoDB/TLS。
+
+2026-12-15 实测：改址写了一半时另一连接仍见版本 1，回滚后无草稿。正式改 B 后故意不发新提醒，旧任务不能建 A 意图；独立扫描为该单只建一条版本 2/B 意图，另两单仍取 A；下一次扫描为空，重复调用返回原结果。未运行持续调度、真实 Broker、外部接口或寄件；不是 Outbox 联调。参照 [MySQL 当前读与事务隔离](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html)。

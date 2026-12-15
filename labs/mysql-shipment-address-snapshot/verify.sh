@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#:${1:-}" in
+    0:) target=check.py ;;
+    1:--sweep) target=verify_sweep.py ;;
+    *) exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -10,5 +14,5 @@ trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 . "$here/mysql-env.sh"
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/check.py" \
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/$target" \
     "$server/usr/sbin/mysqld" "$server/usr" "$aio"

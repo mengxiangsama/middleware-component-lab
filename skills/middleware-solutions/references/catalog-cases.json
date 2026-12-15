@@ -2829,5 +2829,21 @@
       "labs/mysql-sku-copy/plan.mjs",
       "labs/mysql-sku-copy/verify_copy.py"
     ]
+  },
+  {
+    "question": "改址成功但新消息没到，怎么做改址后待发单补扫，扫描当前地址版本？",
+    "index_cues": [
+      "改址成功但新消息没到",
+      "改址后待发单补扫",
+      "扫描当前地址版本"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/sweep.sql",
+      "labs/mysql-shipment-address-snapshot/verify_sweep.py"
+    ]
   }
 ]

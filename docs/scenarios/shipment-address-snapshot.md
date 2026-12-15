@@ -13,3 +13,11 @@
 Java 接入：授权确认时复制不可变快照 → 任务携带发货号与版本 → 本地事务核对并保存唯一承运意图 → 提交后才能交接。保存意图不等于已发货。同 ID 重放只返回原地址版本和状态；改默认信息不用改旧任务。若发货与订单分库，真实发货和重新派发需要另外设计可靠的状态同步。
 
 `sh labs/mysql-shipment-address-snapshot/verify.sh` · [事务](../../labs/mysql-shipment-address-snapshot/check.py) · [最小表](../../labs/mysql-shipment-address-snapshot/schema.sql)。MySQL 8.0.46 实测用 A/B/C 代号，无用户地址及任何真实渠道；不是闲鱼、聚米或其他平台的集成验证。
+
+<a id="destination-sweep"></a>
+
+## 改址成功但新消息没到，用待发单补扫
+
+**建议**：队列仅作提醒时，扫描 MySQL 当前 `QUEUED` 发货单，用同一个意图事务复核当前版本。旧任务拒绝后，新地址仍能从数据库继续。已建意图、交接结果未知的单不重新发起，仍走原引用核对。若要求实时通知，可另建事务内待发记录，本例没跑 Broker。
+
+[运行与边界](../../labs/mysql-shipment-address-snapshot/README.md#destination-sweep) · [扫描 SQL](../../labs/mysql-shipment-address-snapshot/sweep.sql) · [核对代码](../../labs/mysql-shipment-address-snapshot/verify_sweep.py)。MySQL 8.0.46 实测改址失败回滚、旧 A 不建意图、漏提醒后补建唯一 B 意图。没有真实调度器、Broker 或寄件。
