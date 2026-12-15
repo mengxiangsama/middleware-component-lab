@@ -2993,10 +2993,52 @@
   },
   {
     "question": "购物车改数量后只看到当前是三件，能不能拿到之前那次修改成功的持久回执？",
-    "index_cues": ["购物车每次改量的持久操作回执"],
+    "index_cues": ["购物车每次改量的持久操作回执", "购物车改量只查不重试"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/schema.sql", "labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py", "labs/mysql-redis-cart-hold/verify.sh"]
+  },
+  {
+    "question": "购物车加到三件成功后另一端减回两件，重试查回三件时缓存也要改回去吗？",
+    "index_cues": ["改量旧回执与当前展示"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py"]
+  },
+  {
+    "question": "加购时就冻结库存，两个人都想再加最后一件，怎样防止多占？",
+    "index_cues": ["购物车加量抢最后一件"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/schema.sql", "labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py"]
+  },
+  {
+    "question": "购物车扣了可用数，但记录本次请求失败了，怎么验证数量和库存都回滚？",
+    "index_cues": ["改量写回执失败回滚"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/schema.sql", "labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py"]
+  },
+  {
+    "question": "限时预留在改量等锁期间过期，为什么购物车已经空了却还有四件库存被冻结？",
+    "index_cues": ["购物车等锁过期", "购物车过期归还冻结库存"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py"]
+  },
+  {
+    "question": "改量请求原号换了预留号或目标数量，还能当成同一次成功吗？",
+    "index_cues": ["改量同号换参数"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py"]
+  },
+  {
+    "question": "购物车改数量后 Redis 没权限恢复字段期限，会丢掉原倒计时吗？",
+    "index_cues": ["购物车展示刷新权限不足"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/hold.py", "labs/mysql-redis-cart-hold/verify_cart.py"]
+  },
+  {
+    "question": "限时购物车在独立库存服务冻结，下单在另一套数据库，怎么原子地把冻结凭证转成订单预留？",
+    "index_cues": ["购物车预留转订单跨库原子交接"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["购物车编辑版本冲突"], "scenarios": ["cart-hold-quantity"]}
+    "nearby": {"index_cues": ["购物车过期归还冻结库存", "最后一件库存"], "scenarios": ["cart-hold-quantity", "checkout-stock-reservation"]}
   },
   {
     "question": "昨天的首付日报把一笔补录算在上月，今天说这笔支付从未有效。如何按撤销前的资料重算首付？",

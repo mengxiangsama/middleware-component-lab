@@ -89,7 +89,7 @@
 | 恢复整套拣货配置后额度变大、审批刚调低、计划创建丢回复 | [独立批准记录与计划登记](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission) | YAML 只证明本地内容。etcd 中按批准键修订和原尝试号登记，已提交只重放。区分 MySQL 引用回收、真实派单终态及 etcd 一起回退。 |
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |
-| 购物车改数量，旧请求又改回去，还是旧报价要提交 | [限时条目的预留和版本](../../../docs/scenarios/cart-hold-quantity.md) | 尚在编辑时比较该 SKU 的预留 ID 和版本。已到结算页则看[整车报价与下单](../../../docs/scenarios/checkout-stock-reservation.md)，已受理的同键重试先查原单。未验证跨服务联调或逐次操作回执。 |
+| 购物车改数量，旧请求又改回去，还是旧报价要提交 | [限时条目的预留和版本](../../../docs/scenarios/cart-hold-quantity.md) | 仅防覆盖时比较预留 ID 和版本。实际占库存、查某次成功或过期归还时看[改量回执与展示修复](../../../docs/scenarios/cart-hold-quantity.md#stock-receipt)。旧回执不能回写展示。提交整车旧报价看[结算与下单](../../../docs/scenarios/checkout-stock-reservation.md)。跨库移交预留仍是缺口。 |
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | Canal 空目录启动漏掉停机发货，有旧位点备份能不能补回 | [先对账再从备份恢复](../../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta) | 限同源、同 destination、日志仍可读；队列从未收到该 ID 时不要重置消费组。 |

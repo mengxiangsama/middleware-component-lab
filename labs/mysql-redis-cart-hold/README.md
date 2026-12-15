@@ -1,0 +1,55 @@
+# 购物车改量占用真实库存，丢了回复怎么查？
+
+**解决什么业务问题？** 用户从 1 件改到 3 件，服务已扣掉最后 2 件可用库存，但页面还显示 1 件。后来另一端又改成 2 件。客服要确认第一次是否成功，页面要显示现在的 2 件，库存也只能占 2 件。
+
+**建议怎么使用？** 库存、预留和回执能放在同一个 MySQL 库时，把三个写入放进同一事务。只把 Redis 用作可重建的展示层。重试返回当时受理的结果，刷新展示重新查当前预留。仅保存购物意向时可以省去库存和回执表，参见[限时购物车的几种选择](../../docs/scenarios/cart-hold-quantity.md)。
+
+## 接入与判断依据
+
+1. 在库存服务建立[三张表](schema.sql)。每次变更先锁该 SKU 的库存行。所有入口遵循同一顺序，单 SKU 内串行。示例单租户，会员身份来自服务端鉴权。服务端分配不复用的预留号，确定初始期限。本例对同一会员、同一 SKU 只允许一条 `active=1` 的预留。已释放行用 `NULL` 留档，仍保留主键和回执。
+2. 在加购和改量接口调用 [change](hold.py)，传空闲连接、SKU、会员、请求号、预留号、看到的版本和目标绝对数量。版本 0 表示创建，首次版本为 1，目标数量 1 到 1000。请求号是 1 到 64 字节的业务标识，同一会员和 SKU 内唯一。后续重试保持原请求号与原参数。用新连接处理提交结果不明的重试，避免嵌套调用覆盖外层事务。
+3. 客服只查结果时，用主库的独立自动提交连接调用 `lookup(conn, 42, 7, b"edit")`。返回当时的成功记录，按原预留号、版本与目标数量核对。返回 `None` 只表示此次未读到成功回执，原事务可能还在运行。查询不创建预留、不重试写入、不填缓存。
+4. 改量事务在锁内先核对成功回执，命中则不再扣库存。新编辑须核对当前预留号、期限和版本。把可用数减去“目标数量减旧数量”，负差量即归还。数量、版本、原绝对截止和回执随库存一起提交。校验时间取自拿锁后的独立数据库语句，判定的是受理时刻，提交仍可能跨过截止。部署时固定数据库会话时区并校准两端时钟。
+5. 提交后再调用 [refresh](hold.py)。它在独立事务内按同一顺序拿锁、重读最新状态，以 `cart:view:<会员号>` 为 Hash 键、SKU 为字段，写入 `预留号|数量|版本`，用 `HPEXPIREAT` 恢复原截止。失效时删除展示字段。即使是旧请求重放也只能触发重新读取，禁止把回执中的旧数量写回。展示层使用独立键，不能同时接入直接改 Redis 的编辑脚本。
+6. 由库存服务按 `(active, expires_ms)` 扫描到期候选，按 SKU、会员和预留号逐个调用 [release_due](hold.py)。锁内重查是否仍是那次预留且已到期，按最后一次接受的数量归还、关闭记录。同一候选重复处理返回 0。到期后未扫期间仍占库存，同一会员重新加购会被拒绝。可先触发核对归还，再重新申请。生产扫描需要持续推进并处理失败项。
+
+| 接口结果 | 调用方处理 |
+| --- | --- |
+| `ACCEPTED` / `REPLAY` | 返回该次成功回执，含预留号、原版本、目标数量、接受版本、原截止。旧预留已经释放也可能查到历史成功，不能当成当前仍有货。 |
+| `KEY_CONFLICT` | 同键换预留号、版本或数量。拒绝覆盖历史，排查请求号复用。 |
+| `VERSION_CONFLICT` / `STALE_HOLD` / `HOLD_CONFLICT` / `EXPIRED` | 重读当前预留，确认用户意图。不得替旧请求自动套上新版或新预留号。 |
+| `INSUFFICIENT` | 保持原数量。拒绝结果不留回执，后来重新请求时可以有不同结果。 |
+| 数据库报错或提交结果不明 | 弃用异常连接，以相同标识和参数在主库有界重试。不要仅因响应超时自行加回库存。 |
+| 展示缺失、拒写或响应不明 | 先按主库回答，再按会员和 SKU 重刷。脚本预检到期和清理权限，不能依靠 Lua 运行时错误自动回滚。 |
+
+## 运行与核对
+
+在仓库根用非 root 账户运行。实测 macOS 26.5 arm64、Python 3.13.7 和 pip、C 编译工具、make、curl、tar、shasum。需要访问官方发行站和 PyPI。无需已有服务或 Docker。
+
+```sh
+sh labs/mysql-redis-cart-hold/verify.sh
+```
+
+[入口](verify.sh)复用[临时构建与下载](../redis-mysql-shipment-trim-recovery/isolated-env.sh)、[MySQL 启动器](../mysql-commission-settlement/verify.py)和 [Redis 启动器](../redis-mysql-shipment-trim-recovery/verify_trim.py)。默认核对发行包摘要，在临时目录准备 MySQL Community 8.0.46、PyMySQL 1.1.2 和 Redis 7.4.12，两个服务只使用随机回环端口。也可设置 `LAB_MYSQL_MAC_ROOT`、`LAB_PYMYSQL_DIR`、`LAB_REDIS_SERVER`、`LAB_REDIS_CLI` 指向对应版本的安装根、驱动目录和两个本地程序，仍只创建隔离实例。
+
+[业务断言](verify_cart.py)在实例关闭前反复核对可用数加全部活动预留数量等于总数，核对预留身份、版本、回执条数、Redis 值和绝对截止。2026-12-15 联调输出如下，`3@2` 表示 3 件、第 2 版。须退出码为 0，且最后出现 `temporary instance removed`。
+
+```text
+PASS MySQL 8.0.46 InnoDB + Redis 7.4.12 + PyMySQL 1.1.2
+PASS create: 5 = 2 free + 1 + 2 held; wrong member and oversize edit rejected
+PASS receipt insert failure: stock, quantity, revision and receipt count rolled back
+PASS read-only lookup: 3@2 after commit; rollback, other member, SKU and case return no row
+PASS denied expiry: old display and TTL preserved; repaired from MySQL
+PASS missed refresh: Redis 1@1, MySQL 3@2; replay returns 3@2, changed payload refused
+PASS decrease: 1 returned; old receipt 3@2, rebuilt display 2@3, original deadline
+PASS last unit: 2 observed lock waits, 1 accepted, 1 insufficient, 5 held, 0 free
+PASS waited past deadline: EXPIRED; Redis empty while MySQL still holds 4
+PASS sweep: returned 4 once; old release and 4@2 replay leave new hold 202 at 1@1
+```
+
+- SKU 42 初始总量 5。真实触发器在写回执时抛错，前两笔写入随事务一起撤销。重新提交后主动丢弃调用结果、跳过刷新，再从另一连接按原键查询。测试实例临时撤销到期写权限，确认旧展示保留原期限。恢复权限后重刷，减量时再删缓存，重放历史回执也只展示新版。最后让两位会员同时多要 1 件，观察到两个连接都在等测试锁，放锁后核对两种合法赢家之一。
+- SKU 55 从 1 件增加到 4 件。另一编辑在到期前已进入锁等待，过期后拿锁被拒。Redis 字段消失时库中仍只有 2 件可用。补扫归还 4 件后回到 6，新预留 1 件后剩 5。重复释放旧预留和查询旧回执均不影响新预留。
+
+**边界**　单库单 SKU，Redis 可以短暂落后。刷新持有库存锁等待 Redis，热点 SKU 要评估超时和吞吐。没有跨系统原子提交，缓存请求超时、网络乱序或故障切换后仍需重新核对。未制造真实提交断线，未验证自动刷新任务、长期回执清理、掉电、多库库存服务、支付或下单接管预留。不能把本例已冻结的数量交给独立的下单示例再次扣减。
+
+**官方依据**　[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 事务用例](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/innodb.test) · [锁等待观测](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) · [唯一索引和 NULL](https://dev.mysql.com/doc/refman/8.0/en/create-index.html) · [Redis 7.4.12 字段过期测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/hash-field-expire.tcl) · [HPEXPIREAT](https://redis.io/docs/latest/commands/hpexpireat/) · [Lua 权限与错误处理](https://redis.io/docs/latest/develop/programmability/lua-api/)。

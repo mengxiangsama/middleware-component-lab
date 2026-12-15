@@ -68,7 +68,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | Redis 暂时不可用要重登吗，Spring Session 怎样保留 Cookie | [登录会话故障与恢复](docs/scenarios/login-session-availability.md) · [恢复旧快照后如何保持退出](docs/scenarios/login-session-availability.md#stale-rdb) |
 | 商品已下架，如何防止旧库存消息把页面改回可售 | [库存展示防乱序](docs/scenarios/stock-display-out-of-order.md) · [Broker 恢复后补投下架](docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) · [已保存却没收到发布确认](docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) · [跨仓调拨合计一致](docs/scenarios/stock-display-out-of-order.md#warehouse-transfer) |
 | ClickHouse 已用 FINAL，旧库存或已删除商品为何还在 | [ClickHouse 跨分片商品当前版本](docs/scenarios/clickhouse-product-current-version.md) · [合并后复核同版冲突](docs/scenarios/clickhouse-product-current-version.md#retained-stock-evidence) |
-| 手机和平板同时改限时商品数量，如何防止旧请求覆盖且不续期 | [限时购物车改数量](docs/scenarios/cart-hold-quantity.md) |
+| 限时购物车多端改量怎样不续期，已占库存时如何查回执和归还 | [限时购物车改数量](docs/scenarios/cart-hold-quantity.md) |
 | 两人抢最后一件怎样不超卖，或同一人并发下单怎样守住每日限购 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |
 | 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) · [JetStream 重投耗尽后补扫](docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) · [离线告警复核](docs/scenarios/order-unpaid-timeout.md#advisory-store) · [工单重投与冲突隔离](docs/scenarios/order-unpaid-timeout.md#incident-ticket) |
 | 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) · [验签通过仍需核对订单](docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) · [原交易号大小写判重](docs/scenarios/payment-notify-idempotency.md#opaque-payment-keys) |
