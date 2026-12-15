@@ -12,7 +12,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from werkzeug.wrappers import Request, Response
 
-from register_batch import BatchConflict, lookup, register
+from register_batch import BatchConflict, ShipmentConflict, lookup, register
 
 
 class BatchRequest(Request):
@@ -79,6 +79,8 @@ def shipment_app(database: Path, staging: Path, supplier: str, batch_id: str, ma
                 response = handle(request)
             except RequestEntityTooLarge:
                 response = reply(413, error="request exceeds limit")
+            except ShipmentConflict:
+                response = reply(409, error="waybill already registered in another batch")
             except BatchConflict:
                 response = reply(409, error="batch already registered with different contents")
             except (BadRequest, ValueError, BadZipFile, InvalidFileException, ParseError):

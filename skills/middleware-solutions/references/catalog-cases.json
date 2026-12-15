@@ -759,6 +759,37 @@
     "nearby": {"index_cues": ["H2退款WRITE_DELAY"], "scenarios": ["partial-refund-budget"]}
   },
   {
+    "question": "同一供应商把发货表换个批次号又上传一次，怎么避免运单重复入账？",
+    "index_cues": ["发货换批次号重复导入", "同一运单跨批登记"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/verify_ownership.py"]
+  },
+  {
+    "question": "发货表最后一行运单跟旧批次重了，换仓改件数也要撤回整批回执吗？",
+    "index_cues": ["末行撞旧运单整批回滚"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/verify_ownership.py"]
+  },
+  {
+    "question": "老库已经有一票运单分两批入账，能直接启用每票只归一批吗？",
+    "index_cues": ["旧发货账启用跨批限制"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/verify_ownership.py"]
+  },
+  {
+    "question": "两个新批次同时登记同一票运单，怎样只让一个批次成功又保留批内多行？",
+    "index_cues": ["并发抢同一运单", "同批多行一票运单"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/verify_ownership.py"]
+  },
+  {
+    "question": "承运商回收单号后跨账户重新发放，怎样识别它属于哪次交运？",
+    "index_cues": ["跨账户回收运单号重发"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货换批次号重复导入"], "scenarios": ["shipment-file-import"]}
+  },
+  {
     "question": "东西仓发货表都叫 dispatch.xlsx，怎样一次上传两份并一起落库？",
     "index_cues": ["同名发货表一次上传", "两仓发货表HTTP整批接收"],
     "scenarios": ["shipment-file-import"],

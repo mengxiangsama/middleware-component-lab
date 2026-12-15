@@ -55,7 +55,7 @@ class QuietHandler(WSGIRequestHandler):
         pass
 
 
-class UploadTest(unittest.TestCase):
+class UploadFixture(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory(prefix="shipment-check-")))
         self.staging = root / "staging"
@@ -66,8 +66,9 @@ class UploadTest(unittest.TestCase):
         self.east, self.west = [(part, workbook(rows)) for part, rows in PLAN]
 
     @contextmanager
-    def serve(self, plan=PLAN):
-        app = shipment_app(self.database, self.staging, "vendor-A", "out-17", plan)
+    def serve(self, plan=PLAN, *, supplier="vendor-A", batch_id="out-17"):
+        self.route = f"/batches/{batch_id}"
+        app = shipment_app(self.database, self.staging, supplier, batch_id, plan)
         with make_server("127.0.0.1", 0, app, request_handler=QuietHandler) as server:
             self.port = server.server_port
             thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
@@ -78,7 +79,9 @@ class UploadTest(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
-    def send(self, expected, parts=None, *, path=ROUTE, discard=False):
+    def send(self, expected, parts=None, *, path=None, discard=False):
+        if path is None:
+            path = self.route
         with closing(HTTPConnection("127.0.0.1", self.port, timeout=5)) as client:
             if parts is None:
                 client.request("GET", path)
@@ -105,6 +108,8 @@ class UploadTest(unittest.TestCase):
                                     for part, items in PLAN
                                     for i, (ident, qty) in enumerate(items, 1)])
 
+
+class UploadTest(UploadFixture):
     def test_repeated_field_is_not_silently_collapsed(self):
         with self.serve():
             for parts in ([self.east, self.east, self.west], [self.east],

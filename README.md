@@ -89,7 +89,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 同 SKU 不同价，商城拆包后怎样对应原订单行 | [商城拆包分配](docs/scenarios/shipment-order-line-allocation.md) · [取消未交运包裹](docs/scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel) |
 | 发货单连运单后翻页少单、运费算重，或按奖品价值筛不准 | [发货单分页与运单明细](docs/scenarios/shipment-header-pagination.md) |
 | 明明有发货单，为什么筛掉主播后导出是空表 | [发货导出筛选](docs/scenarios/shipment-export-filter.md) · [MyBatis 绑定失败和成功零行](docs/scenarios/shipment-export-filter.md#mybatis-export-binding) · [撤权后拦截旧下载](docs/scenarios/shipment-export-filter.md#export-grant-epoch) |
-| 发货 Excel 的长订单号、行号和运单号怎样原样导入 | [发货文件导入](docs/scenarios/shipment-file-import.md) · [不重传文件也能查原结果](docs/scenarios/shipment-file-import.md#query-original-receipt) · [同号并发上传](docs/scenarios/shipment-file-import.md#concurrent-upload-receipt) · [同名多文件上传与登记](docs/scenarios/shipment-file-import.md#multipart-batch) |
+| 发货 Excel 的长订单号、行号和运单号怎样原样导入 | [发货文件导入](docs/scenarios/shipment-file-import.md) · [不重传文件也能查原结果](docs/scenarios/shipment-file-import.md#query-original-receipt) · [同号并发上传](docs/scenarios/shipment-file-import.md#concurrent-upload-receipt) · [同名多表](docs/scenarios/shipment-file-import.md#multipart-batch) · [跨批运单冲突](docs/scenarios/shipment-file-import.md#waybill-ownership) |
 | 发货任务超时接管怎样挡住旧回执，唤醒消息被裁剪怎么补回 | [发货任务超时重领](docs/scenarios/shipment-task-lease-recovery.md) · [Redis 重建防旧 ACK](docs/scenarios/shipment-task-lease-recovery.md#restart-generation) · [接管空批仍需继续](docs/scenarios/shipment-task-lease-recovery.md#claim-cursor) |
 | 发货落库后怎样形成待发布事件，并核对事件件数 | [发货落库后发布事件](docs/scenarios/shipment-outbox-event.md) · [Canal 恢复旧位点补漏](docs/scenarios/shipment-outbox-event.md#restore-canal-cursor) |
 

@@ -59,7 +59,7 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 1. 由认证上下文确定供应商，并从出库系统取已冻结的批次和清单。向 [register_batch.py](register_batch.py) 传入两组有序对列表。收件端先为同名文件分配独立暂存路径，保留每次出现的分片号，避免先按文件名或分片号建字典覆盖重复项。
 2. 检查文件和清单的分片号集合完全一致且各自不重复。每片必须非空，调用 [read_verified_shipments](import_shipments.py) 验证可见的 `shipments` 页和每个「运单原文、件数」的出现次数。整批校验失败时，修正后重新提供全套文件，不能只传错误的一片。
 3. [batch.sql](batch.sql) 用「供应商、批次号」唯一定位回执。先按分片号排序，再在片内按运单和件数排序，保留重复项，带版本标记计算 SHA-256。相同业务内容即使文件顺序、行序或样式不同也算重放。首次写入时用分片号和片内有效行序号保存明细，重复行不会被合并。摘要不证明文件字节相同或文件来源可信。
-4. `BEGIN IMMEDIATE` 取得写权限后查询回执。首次在一个事务里写回执和所有明细，失败整批回滚。已有相同内容就返回原回执，若新的有效清单及文件与已登记内容不同则抛出 `BatchConflict`，保留原账并转人工。不要自动换批次号。不同批次之间没有运单去重。
+4. `BEGIN IMMEDIATE` 取得写权限后查询回执。首次在一个事务里写回执和所有明细，失败整批回滚。已有相同内容就返回原回执，若新的有效清单及文件与已登记内容不同则抛出 `BatchConflict`，保留原账并转人工。不要自动换批次号。默认允许跨批复用运单。约定一票一批时，另见[按供应商启用](#waybill-ownership)。
 5. 遇到写锁忙时退出当前尝试，按任务预算退避后用原批次重试。结果未知时用 `lookup` 按供应商和批次号只读查已提交回执。查无记录时可能有写入尚未提交。库文件缺失或查询失败应暂停并核实库路径，正常读写不会创建空库。
 
 ### 最小调用
@@ -127,7 +127,7 @@ PASS writers: pending receipt invisible, busy left 0/0, concurrent retry inserte
 | --- | --- |
 | 201 / 200 | 首次提交 / 原内容重放。核对 `receipt` 与 `replayed`，后者由 false 变为 true。 |
 | 400 / 413 | 分片或验单失败 / 请求超限。修正后重新提交全套。示例限制请求体 256 KiB、最多 8 个 MIME 部分，业务清单仍只接受指定两份。 |
-| 409 | 另一套有效清单及文件与已登记内容冲突。保留原账，转人工核查。 |
+| 409 | 同批换内容，或启用[跨批限制](#waybill-ownership)后撞到旧运单。根据错误消息区分，保留原账并人工核查。 |
 | 503 | 存储异常。先查原回执，排除写锁、磁盘或约束问题再重试。不能据此断言已经回滚。 |
 
 ### 复现和核对
@@ -152,6 +152,90 @@ PASS HTTP: fourth row failed=503, GET=404, 0/0, retry=201, 1 receipt/4 rows/8 pi
 
 - 在隔离副本仅把 `items(multi=True)` 改为 `items()`，重复东仓请求误获 201。仅依赖请求默认关闭逻辑时，第九个分片触发 413，解析器还没填充 `request.files`，出现 8 条未关闭流警告。现在创建流时即登记关闭操作，超限后也释放。
 - 使用 SQLite 触发器在已插入三行时拒绝第四行，核对回执与明细均为零，移除触发器后原批次重交成功。断线用例由客户端发完请求就关闭连接，不读取响应，未控制服务端提交与断开的先后顺序。
-- 只验证回环地址上串行开发服务器和合成小表。请求上限不能约束 XLSX 解压体积。未验证不可信文件、生产网关、跨请求续传、HTTP 并发、供应商鉴权、跨批次去重、MySQL 多文件提交或实际交运。
+- 只验证回环地址上串行开发服务器和合成小表。请求上限不能约束 XLSX 解压体积。本节未验证不可信文件、生产网关、跨请求续传、HTTP 并发、供应商鉴权、跨批次去重、MySQL 多文件提交或实际交运。
 
 [Werkzeug MultiDict](https://werkzeug.palletsprojects.com/en/stable/datastructures/#werkzeug.datastructures.MultiDict) · [上传流接口](https://werkzeug.palletsprojects.com/en/stable/wrappers/#werkzeug.wrappers.Request._get_file_stream) · [解析器测试](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_formparser.py) · [开发服务器限制](https://werkzeug.palletsprojects.com/en/stable/serving/) · [返回场景](../../docs/scenarios/shipment-file-import.md#multipart-batch)
+
+<a id="waybill-ownership"></a>
+## 发货表换个批次号再传，怎么避免同一票运单登记两次？
+
+**先确认供应商怎么分批。** 同一批里，一票运单可以占多行，甚至跨仓。若供应商保证在全部保留历史中每票只属于一批，建议在[多文件整批登记](#multi-file-batch)上启用按供应商限制。只认批次号挡不住换号重传。直接给运单列加唯一约束又会拒绝合法的同批多行。允许跨批拆分的供应商保留默认模式。
+
+### 接入和恢复
+
+1. 在已有 [batch.sql](batch.sql) 库上，管理端先调用 [enable_single_batch(db, supplier)](register_batch.py)。由服务端确定供应商与冻结清单。启用成功才开放该供应商写入，首次返回 `True`，已启用返回 `False`。客户端不能选择开关。
+2. 同一 `BEGIN IMMEDIATE` 内建立查询索引、按原文运单统计不同批次数、安装策略表及插入触发器、登记供应商。发现跨批旧账抛 `ShipmentConflict`，同名对象 SQL 与预期不完全一致也停止并回滚，保留历史。先核对原清单、回执与对象定义，人工确认后再执行。锁忙时退避重试整个启用操作。失败后默认规则可能仍允许上传，入口必须保持关闭。
+3. [register](register_batch.py) 仍先核对各仓 XLSX 再进写事务。原批原内容重放原回执。新批次先写回执，再逐行写明细。触发器只拦已启用供应商在另一批登记过的同一文本运单，换仓或改件数也拦。`000123` 和 `123` 分开，其他供应商互不影响。
+4. SQLite 的 `RAISE(ABORT)` 在此只撤销失败语句。第四行冲突时，写连接还能查到回执和前三行。[登记函数](register_batch.py) 必须显式回滚整笔事务。只有约束错误码和专用消息都匹配才转为跨批冲突。提交前其他连接看不到这笔回执。
+5. [HTTP 入口](shipment_http.py) 对跨批冲突回 409 和 `waybill already registered in another batch`。保留原账，停下自动重试，核对重复来源。只有确认新批未入账、重新核准完整清单并修正文件后才整批重交。原批换内容同样是 409，需按错误消息区分。其他存储错误回 503。断线先按原键查询，404 也可能仍在处理，退避后查回执或原样重放。
+
+### 最小复现与核对
+
+在仓库根目录使用隔离的 Python 3.11+ 环境。下面的演示生成两份真实 XLSX，验证重放、冲突和另一条连接读出的总量。
+
+```sh
+python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements-http.txt
+(
+  cd labs/openpyxl-shipment-text-ids || exit 1
+  python3 -B - <<'PY'
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+from register_batch import ShipmentConflict, enable_single_batch, lookup, register
+from verify_http import PLAN, workbook
+
+with TemporaryDirectory(prefix="shipment-demo-") as tmp:
+    root = Path(tmp)
+    db = root / "demo.db"
+    with closing(sqlite3.connect(db)) as init:
+        init.executescript(Path("batch.sql").read_text())
+
+    uploads = []
+    for part, rows in PLAN:
+        path = root / f"{part}.xlsx"
+        path.write_bytes(workbook(rows))
+        uploads.append((part, path))
+
+    # 仅演示已核准的供应商，正式接入时策略由管理端预先启用。
+    enable_single_batch(db, "A")
+    first, replayed = register(db, "A", "B1", uploads, PLAN)
+    assert not replayed and register(db, "A", "B1", uploads, PLAN) == (first, True)
+    try:
+        register(db, "A", "B2", uploads, PLAN)
+    except ShipmentConflict:
+        assert lookup(db, "A", "B2") is None
+    else:
+        raise AssertionError("expected a cross-batch conflict")
+    with closing(sqlite3.connect(db)) as observer:
+        counts = observer.execute("""
+            SELECT (SELECT count(*) FROM shipment_batch), count(*), sum(quantity)
+            FROM shipment_entry
+        """).fetchone()
+        assert counts == (1, 4, 8)
+        print("PASS demo: B1 replayed, B2 rejected, receipts/rows/pieces =", counts)
+PY
+)
+python3 -B labs/openpyxl-shipment-text-ids/verify_ownership.py
+python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
+python3 -B labs/openpyxl-shipment-text-ids/verify_http.py
+```
+
+2026-12-15，macOS 26.5 arm64，CPython 3.13.7，SQLite 3.50.4，openpyxl 3.1.5，et-xmlfile 2.0.0，Werkzeug 3.1.9，MarkupSafe 3.0.4。演示输出末尾为 `(1, 4, 8)`，依次为回执、明细、件数。未启用时同一供应商换批重传得到 `(2, 8, 16)`，历史检查会阻止直接启用。[7 项验证](verify_ownership.py)及原 18 项回归、5 项 HTTP 验证均通过。
+
+```text
+PASS ABORT: writer still sees receipt + 3 rows, observer sees no probe, rollback leaves 1/4/8
+PASS migration: unrelated same-name trigger preserved, no opt-in or partial DDL
+PASS failures: busy activation retried, unrelated trigger=503, no receipt or entries
+PASS history: same files under A/B=2 receipts/8 rows/16 pieces, opt-in blocked, data intact
+PASS HTTP: identical retry under new batch=409, last row overlap=409, GET=404, original=200/4/8
+PASS correction: out-18 accepted=201, replay=200, total=2 receipts/8 rows/15 pieces
+PASS competing batches: saved=1 conflict=1, winner replayed, loser absent, rows=2 pieces=3
+PASS scope: same batch across parts kept, 000123 != 123, independent suppliers and opt-out OK
+```
+
+HTTP 用例将旧批 `out-17` 东仓的 `000123` 放在新批 `out-18` 西仓末行，件数从 2 改为 9。失败后仍为 1 张回执、4 行、8 件。修正后首次提交返回 201，重放返回 200，合计 2 张回执、8 行、15 件。并发用例用两个线程独立连接同一 SQLite 文件，结果一批成功一批冲突，未指定赢家。HTTP 只测回环串行请求。
+
+只覆盖保留全部明细、只追加且使用该写入入口的本地库。修改或删除历史、归档后再导入、跨承运商或账户回收单号、号码归一化、鉴权、实际交运和 MySQL 均未验证。运单可复用时，需先定义承运商、账户与本次交运的稳定标识。
+
+[SQLite 3.50.4 触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/trigger3.test) · [写锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test) · [Python sqlite3 事务控制](https://docs.python.org/3.13/library/sqlite3.html#transaction-control) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#waybill-ownership)

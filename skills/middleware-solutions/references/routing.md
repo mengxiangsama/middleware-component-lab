@@ -59,6 +59,7 @@
 | 发货异步导出撤权后旧下载链接还能用，重新授权要不要恢复旧文件 | [按授权代号检查发布和下载](../../../docs/scenarios/shipment-export-filter.md#export-grant-epoch) | 是发起人与当前权限变化；不是筛选零行、MyBatis 绑定、上传回执或承运商接口。已传出的不在撤权保障内。 |
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 Excel 首条正确但末行消失，或行数件数都对却换了一张运单 | [工作表范围与出库清单](../../../docs/scenarios/shipment-file-import.md#short-sheet-range) | 单表先查实际行，再按独立清单核对编号、件数与重复次数。若单文件接口收到多份，查 multipart 校验。多读其他页查页签选择。 |
+| 更换发货批次号重复登记同一运单，或两批争用一票 | [按供应商限制跨批运单](../../../docs/scenarios/shipment-file-import.md#waybill-ownership) | 只适用于保留全量明细且一票只归一批的供应商。同批可多行，跨账户回收重发未验。按包裹签收另查子母单。 |
 | 同批发货分几份表，漏一份、分仓错配或最后一份入库失败 | [分片清单与整批登记](../../../docs/scenarios/shipment-file-import.md#multi-file-batch) | 两列 XLSX 已暂存时核对各仓清单，SQLite 一次提交。Spring 单文件接口拒绝多份，尚无多文件上传到 MySQL 的联调证据。 |
 | 东西仓同名发货表一次上传、重复字段被吞或多份传完就断线 | [单请求接收多份表与查回执](../../../docs/scenarios/shipment-file-import.md#multipart-batch) | Werkzeug 保留重复字段，openpyxl 分仓验单，SQLite 整批提交。区分跨请求续传、Spring 单表限制和承运商下单。 |
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |

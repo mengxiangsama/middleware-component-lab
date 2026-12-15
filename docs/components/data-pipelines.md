@@ -317,6 +317,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## openpyxl
 
+[发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。
+
 [多份同名发货表怎样整批登记](../scenarios/shipment-file-import.md#multi-file-batch)用独立清单按仓逐份验收，再由 SQLite 一次提交明细与回执。见[错仓、末行回滚与并发重放](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)。
 
 只读模式会用工作表的声明范围。如果[首条发货记录正常但漏掉尾行](../scenarios/shipment-file-import.md#short-sheet-range)，先重置读取范围，再按[独立出库清单逐项核对](../../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)。声明为 `A1:A1` 时另见[发货清单重扫对照](../../labs/openpyxl-shipment-dimension/README.md)。

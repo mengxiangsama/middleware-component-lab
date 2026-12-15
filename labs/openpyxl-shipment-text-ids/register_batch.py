@@ -30,6 +30,64 @@ def _identifier(value):
     return value
 
 
+class ShipmentConflict(ValueError):
+    """This supplier has already registered a waybill in another batch."""
+
+
+# Only this private trigger error is a business conflict. Other constraints are storage errors.
+_OTHER_BATCH = "shipment_entry: waybill belongs to another batch"
+
+
+def _install_exact(db, name, ddl):
+    # This optional migration owns three schema names. Never accept a different
+    # definition merely because an object with the expected name already exists.
+    prior = db.execute("SELECT sql FROM sqlite_master WHERE name=? COLLATE NOCASE", (name,)).fetchall()
+    if not prior:
+        db.execute(ddl)
+    elif prior != [(ddl,)]:
+        raise sqlite3.DatabaseError(f"review schema before enabling: {name}")
+
+
+def enable_single_batch(path: Path, supplier: str, *, timeout: float = 2.0) -> bool:
+    """Opt in one supplier on an existing append-only batch database. Return True on first use."""
+    _identifier(supplier)
+    with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=rw", uri=True,
+                                 timeout=timeout, isolation_level=None)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            # Do not split the historical check and the policy change into two transactions.
+            _install_exact(db, "shipment_owner_lookup",
+                           "CREATE INDEX shipment_owner_lookup ON shipment_entry(supplier, shipment_id, batch_id)")
+            conflict = db.execute("""
+                SELECT 1 FROM shipment_entry WHERE supplier=?
+                GROUP BY shipment_id HAVING count(DISTINCT batch_id)>1 LIMIT 1
+            """, (supplier,)).fetchone()
+            if conflict:
+                raise ShipmentConflict("review existing cross-batch waybills before enabling")
+
+            _install_exact(db, "single_batch_supplier",
+                           "CREATE TABLE single_batch_supplier (supplier TEXT PRIMARY KEY) WITHOUT ROWID")
+            _install_exact(db, "enforce_shipment_owner", f"""CREATE TRIGGER enforce_shipment_owner
+                BEFORE INSERT ON shipment_entry
+                WHEN EXISTS (SELECT 1 FROM single_batch_supplier WHERE supplier=NEW.supplier)
+                 AND EXISTS (SELECT 1 FROM shipment_entry
+                             WHERE supplier=NEW.supplier AND shipment_id=NEW.shipment_id
+                               AND batch_id<>NEW.batch_id)
+                BEGIN
+                    SELECT RAISE(ABORT, '{_OTHER_BATCH}');
+                END""")
+            inserted = db.execute(
+                "INSERT INTO single_batch_supplier VALUES (?) ON CONFLICT(supplier) DO NOTHING",
+                (supplier,),
+            ).rowcount
+            db.commit()
+            return inserted == 1
+        except BaseException:
+            if db.in_transaction:
+                db.rollback()
+            raise
+
+
 def _parts(entries):
     # Do not convert an upload list to a dict before checking for duplicate part IDs.
     result = {}
@@ -121,7 +179,12 @@ def register(path: Path, supplier: str, batch_id: str, uploads, manifest, *,
             )
             db.commit()
             return receipt, False
-        except BaseException:
+        except BaseException as error:
+            # RAISE(ABORT) undoes one statement. Roll back the receipt and prior rows too.
             if db.in_transaction:
                 db.rollback()
+            if (isinstance(error, sqlite3.IntegrityError)
+                    and getattr(error, "sqlite_errorname", None) == "SQLITE_CONSTRAINT_TRIGGER"
+                    and error.args == (_OTHER_BATCH,)):
+                raise ShipmentConflict(_OTHER_BATCH) from error
             raise

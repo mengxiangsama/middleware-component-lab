@@ -40,6 +40,15 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 按[可选依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt)和[复现命令与输出](../../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_http.py`。2026-12-15 在 macOS arm64 用 Werkzeug 3.1.9、openpyxl 3.1.5 和 SQLite 3.50.4 [实测回环 HTTP](../../labs/openpyxl-shipment-text-ids/verify_http.py)。两个东仓字段加一个西仓字段返回 400，零写入。第四行被拒后回执、明细均回滚。客户端未读响应就断开时，可按原路径 GET 查回执，再逆序重交仍只有一份回执、四行八件。查不到时先核实批次，可能有提交在途。换有效清单触发 409 时保留原账并核查。只验合成小表，未实现鉴权与清单冻结。
 
+<a id="waybill-ownership"></a>
+## 发货表换批次重传，同一票运单怎样只入账一次？
+
+若同一供应商在全部保留历史内保证一票只归一批，建议按供应商启用 SQLite 跨批检查。同批跨仓多行仍可登记。若允许合法跨批拆分，沿用[原批次幂等](#multi-file-batch)，它只防同批重放。承运商回收单号或跨账户重发尚缺少区分交运次数的证据。需要按包裹核销到货件数时转到[子母单签收](shipment-order-line-allocation.md#child-waybill-signoff)。
+
+- 放行上传前由管理端在已有批次库调用 [enable_single_batch](../../labs/openpyxl-shipment-text-ids/register_batch.py)。若旧账已有跨批重复，停止启用并人工核账。默认未启用，原文 `000123` 与 `123` 各自独立。
+- [上传入口](../../labs/openpyxl-shipment-text-ids/shipment_http.py) 按服务端清单用 openpyxl 验表。入库时 SQLite 串行写入，末行换仓改量仍撞旧运单时整批回滚并返回 409。保留原账，核准修正后的清单再交。断线先按原批次查回执，避免另起批号。
+- 按[依赖、最小调用与输出](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)安装后，在根目录运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_ownership.py`。2026-12-15，SQLite 3.50.4、openpyxl 3.1.5、Werkzeug 3.1.9 [实测](../../labs/openpyxl-shipment-text-ids/verify_ownership.py)冲突后原账仍为 1 张回执、4 行、8 件。另测两条连接竞争只有一批入账。仅限本地只追加小表与串行回环 HTTP，未验证并发 HTTP、实际交运或生产鉴权。
+
 <a id="short-sheet-range"></a>
 ## 发货 Excel 首行正常，为什么末行运单没读到？
 
