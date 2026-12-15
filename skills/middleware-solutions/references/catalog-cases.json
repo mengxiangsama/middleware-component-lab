@@ -2782,5 +2782,21 @@
       "labs/mysql-shipment-line-allocation/carrier-label.sql",
       "labs/mysql-shipment-line-allocation/verify_waybill.py"
     ]
+  },
+  {
+    "question": "复制 SKU 的长 ID 加 10，遇到同条码两个 SKU，怎么保证目标主键冲突整批回滚？",
+    "index_cues": [
+      "复制 SKU 的长 ID 加 10",
+      "同条码两个 SKU",
+      "目标主键冲突整批回滚"
+    ],
+    "scenarios": [
+      "catalog-sku-copy-identity"
+    ],
+    "evidence": [
+      "labs/mysql-sku-copy/README.md",
+      "labs/mysql-sku-copy/plan.mjs",
+      "labs/mysql-sku-copy/verify_copy.py"
+    ]
   }
 ]
