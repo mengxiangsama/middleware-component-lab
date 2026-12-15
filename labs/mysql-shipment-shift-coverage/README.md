@@ -30,3 +30,24 @@ sh labs/mysql-shipment-shift-coverage/verify.sh
 2026-12-15 在 macOS 26.5 arm64、Python 3.13.7、MySQL 8.0.46 和 PyMySQL 1.1.2 上复跑[原断言](verify.py)。覆盖查询在原四列之后增加计划的 `due_at`、`input_revision` 两列，供独立清单比对，原来四列结果不变。直接复用本例的计划表、回执表、发布方法和查询，在[发货对账时效与缺报](../../docs/scenarios/shipment-reconciliation-freshness.md#shift-monitor)中增加联调。macOS arm64 从仓库根运行 `sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --shifts`。
 
 需要定位早班重推导致的错数时，见[按最近到期班次读回执](../../docs/scenarios/shipment-reconciliation-freshness.md#latest-due)。仍用本页两张表和原查询。先按班次计划选行，不能只从已提交的结果中选最新一条。
+
+<a id="schedule-cutover"></a>
+
+## 对账改班只从切换点生效，不能抹掉已经到期的旧班
+
+**解决什么问题？** 东仓把 09:00 班推迟到 09:30，旧任务却提前报了 0；08:00 班仍欠一份结果。如果查询只认“最新版计划”，早班可能消失；如果把旧回执照抄过去，新班还没跑也会显示 0。
+
+**怎么用？** 每仓发布不可修改的排班版本，写明切换点，版本与该段计划在同一个 MySQL 事务提交。对每个开班时间，取开始时间不晚于它的最大切换点：正好踩线属于新版，线前班次仍属于旧版。对账回执键包括仓、版本、班次，发布前重验版本；改班与写回执先锁同一仓的排班主键。旧任务晚返回只能写回切换点前仍有效的旧班，不覆盖新版；此前已提交的被替换班回执保留作审计，但不能计入当前排班。
+
+1. 排班控制面按业务日期/时区算出未来切换点并批准全量未来计划，账本统一使用约定时区；示例采用受控时钟，不允许追溯改班。接入时以加锁后的可信时钟判断，排班缩减或跨月窗口也需验清单完整性。
+2. Worker 在完成对账时用原版本与班次填回结果。原班同内容重放不多记，变数拒绝；退役班次拒绝新回执，原证据不删除。新版本必须带正确班次，不能搬用旧的零单。
+3. 看板以[版本路由后的计划 SQL](cutover.sql)为分母，宽限前显示待完成，到期没回执显示缺报，已提交 0 才是真零。读到的是当前已经发布的排班与结果，不是“当时本来能看到什么”的历史审计。监控采集若继续用静态旧清单会告警不符，需要消费同一批准计划，但本轮未修改采集端。
+
+```sh
+sh labs/mysql-shipment-shift-coverage/verify.sh --cutover
+sh labs/mysql-shipment-shift-coverage/verify.sh
+```
+
+[版本表](cutover-schema.sql) · [发布与路由验证](verify_cutover.py) · [运行脚本](verify.sh) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、Python 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 回环 TLS。排班未提交与回滚时旧班仍有效；实际等待仓主键的旧 Worker 在切换后被拒绝。切换后 08:00 旧班仍可补 7，09:00 的 0 仅存档；09:30 待完成、到期缺报、提交后是真零。西仓仍为 3。时刻仅作业务示意；运行使用另一固定时间段的同样相对关系。未联调调度器、Prometheus/Pushgateway 或真实审批，也未验证排班完整性和历史时点审计。

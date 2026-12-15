@@ -3868,5 +3868,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["跨库移交未知保留冻结", "多个SKU预留一起移交"], "scenarios": ["cart-hold-quantity"]}
+  },
+  {
+    "question": "发货对账改排班后，怎样漏报照补，又不把切换前旧任务的零回执填到新版班次？",
+    "index_cues": ["改班切换前欠报仍保留", "旧零回执不能填新版班次"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/mysql-shipment-shift-coverage/README.md", "labs/mysql-shipment-shift-coverage/cutover-schema.sql", "labs/mysql-shipment-shift-coverage/cutover.sql", "labs/mysql-shipment-shift-coverage/verify_cutover.py", "labs/mysql-shipment-shift-coverage/verify.sh"]
   }
 ]

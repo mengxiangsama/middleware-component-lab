@@ -69,3 +69,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --shifts
 3. 同班重复回执核对内容，冲突保留原结果。回滚后按原键重试。晚到推送仍可改写网关，恢复前先核对业务结果和原完成时间。不要把推送值或前班单数填入空栏。到期班次按计划选取，不附加一小时的推送时效限制。要查漏报仍需[逐班告警](#shift-monitor)。
 
 **2026-12-16 实测**　沿用上面的 `--shifts` 命令。MySQL 8.0.46、Pushgateway 1.11.4、Prometheus 3.16.0 联调。按上海、北京顺序，迟到推送使时效查询从 0、3 变成 7、0，到期班次仍为 0、3。北京晚班未提交或回滚时空缺，提交后先于推送显示 3。上海下一班提前交的 9 单不参与选班。[联调断言](../../labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py) · [运行命令、输出与限制](../../labs/prometheus-pushgateway-warehouse-batch/README.md#latest-due)。这只反映查询时已可见的结果。多写者发布裁决与历史截止审计仍在[待办](backlog.md)。
+
+<a id="schedule-cutover"></a>
+
+## 改班从切换点生效，旧班欠报仍得补
+
+把新版和未来班次在同一个 MySQL 事务发布。对每个班次按**开班时间**算它所属的版本，切换点同刻归新版。旧计划写过的回执可审计但不自动带入新班；切换点之前的欠报仍按原班补。若只是一个固定班次清单，用[原逐班查询](#shift-coverage)即可，不必引入排班版本。
+
+[运行与结果](../../labs/mysql-shipment-shift-coverage/README.md#schedule-cutover) · [版本表](../../labs/mysql-shipment-shift-coverage/cutover-schema.sql) · [覆盖查询](../../labs/mysql-shipment-shift-coverage/cutover.sql) · [争锁、回滚与读侧断言](../../labs/mysql-shipment-shift-coverage/verify_cutover.py) · [运行脚本](../../labs/mysql-shipment-shift-coverage/verify.sh)。当前只验证 MySQL 账本，未联调动态清单采集或真实排班审批。
