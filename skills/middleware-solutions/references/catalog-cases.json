@@ -3151,5 +3151,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["商品标题跨批次版本仲裁"], "scenarios": ["product-title-search"]}
+  },
+  {
+    "question": "活动每人限领一张优惠券，抢最后一张时怎么防止超发，又能让领成功的原请求在售罄后重放？",
+    "index_cues": ["优惠券每人限领", "最后一张优惠券并发", "售罄后原请求重放", "配额拒绝不扣库存"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/check.py"]
   }
 ]
