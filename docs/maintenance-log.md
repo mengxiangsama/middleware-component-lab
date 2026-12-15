@@ -5130,3 +5130,13 @@ Skill 格式、链接、43 场景/286 案例通过，临时发现开关核对，
 OpenAI 托管云 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。跑 `sh labs/mysql-shipment-address-snapshot/verify.sh --sweep`：未提交改址对另一连接不可见、回滚无草稿；正式 B 漏提醒，旧 A 无法建意图，补扫仅建版本 2/B，另两单仍 A。再次扫为空，同号重放只读，默认争锁与未知不换号回归通过。未验真实调度、Broker、Outbox 或寄件。
 
 Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，无模型调用。隔离实例、数据、下载和私用依赖已清理；JAR 基线不变，云电脑无 Docker。远端确认及检出清理见 Activity。
+
+## 2026-12-15 11:00（北京时间，Mac）· 发货对账任务没跑，看板仍显示零差异
+
+**选题与入口**　从 `1d24242` 同步，快进合入发货地址补扫及记录 `9e23d5b`。原实验只看分组写入和删除，任务退出后留存的 0 可能已经过期。新增[发货对账结果时效与缺报](scenarios/shipment-reconciliation-freshness.md)，按业务完成时间和预期仓库名单筛选看板结果。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/99001ba8df7b78527c43d869c9542c6b64ef66cd) · [运行命令与证据](../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness)
+
+**实测与边界**　macOS 26.5 arm64、Python 3.13.7、Pushgateway 1.11.4 与 Prometheus 3.16.0 本机联调。重推旧 0 仍告警，缺报、未来时间、部分写入和重复分组均隐藏无效结果。停机时仅网关告警，空库重启后逐仓补报，恢复上海 0、北京 3。使用合成对账结果，未验实际对账、逐班次执行凭证、并发覆盖或通知送达。
+
+**回归与检索**　合入后重跑联调，6 组通过。原分组实验通过，Maven verify 通过 11 项、跳过 3 项。Skill 文件格式、本地链接、44 个场景和 298 条标注用例检查通过。5 个新问题指向示例与证据，逐班次证明保留为缺口，另抽查 7 个已有场景。未安装或调用客户端 Skill。
+
+**清理**　测试进程已退出，临时数据、发行包、隔离 Maven 和构建产物已清理。Docker 只读清点。远端确认后移除一次性检出和隔离校验依赖。
