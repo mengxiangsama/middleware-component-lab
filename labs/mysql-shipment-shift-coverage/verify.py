@@ -26,7 +26,7 @@ def coverage(cur, check=CHECK):
     cur.execute(COVERAGE, dict(window_start=EARLY, window_end=NEXT+timedelta(hours=1),
                                checked_at=check))
     return {(warehouse, start): (status, count)
-            for warehouse, start, status, count in cur.fetchall()}
+            for warehouse, start, status, count, _due, _revision in cur.fetchall()}
 
 
 def publish(cur, key, unmatched):

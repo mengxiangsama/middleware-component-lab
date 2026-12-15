@@ -44,6 +44,8 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 [发货对账仍是 0 单，怎么确认结果有效](../scenarios/shipment-reconciliation-freshness.md)用实际成功时间和独立仓库名单核对。见[Pushgateway 与 Prometheus 联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness)，覆盖旧结果重推、缺报及空库重启。
 
+需要发现早班漏报时，在[发货对账班次监控](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)中独立抓取 MySQL 回执。[三组件联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#shift-monitor)区分最新为零、排班不符、班次缺报和账本不可读。
+
 ## Blackbox Exporter
 
 Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 将要探测的 URL 作为 `target` 传给 Exporter 的 `/probe`。用 `up` 判断指标抓取，用 `probe_success` 与 `probe_http_status_code` 判断 HTTP 端点的表现。[多目标 Exporter](https://prometheus.io/docs/guides/multi-target-exporter/) · [HTTP 探测模块](https://github.com/prometheus/blackbox_exporter/blob/v0.29.1/CONFIGURATION.md#http_probe)

@@ -1,0 +1,30 @@
+groups:
+  - name: shipment_shift_coverage
+    rules:
+      # One independent ledger endpoint, same warehouse roster as freshness.yml.
+      - record: shipment_reconcile:shift_observable
+        expr: |
+          (shipment_reconcile:expected == 1)
+          and on () (up{job="shift_ledger"} == 1)
+      - record: shipment_reconcile:shift_count
+        expr: |
+          shipment_shift_count{job="shift_ledger"}
+          and on (instance, warehouse) (shipment_shift_plan_valid{job="shift_ledger"} == 1)
+          and on (warehouse) shipment_reconcile:shift_observable
+
+      - alert: ReconciliationLedgerUnavailable
+        expr: absent(up{job="shift_ledger"} == 1)
+        for: 2s
+      - alert: ReconciliationPlanMismatch
+        expr: |
+          shipment_reconcile:shift_observable
+          unless on (warehouse) (shipment_shift_plan_valid{job="shift_ledger"} == 1)
+        for: 2s
+      - alert: ReconciliationUnlistedWarehouse
+        expr: |
+          (shipment_shift_unexpected_warehouses{job="shift_ledger"} > 0)
+          and on (instance) (up{job="shift_ledger"} == 1)
+        for: 2s
+      - alert: ReconciliationShiftOverdue
+        expr: shipment_reconcile:shift_count{state="overdue"} > 0
+        for: 2s

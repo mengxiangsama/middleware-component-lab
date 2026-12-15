@@ -232,7 +232,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [拆包订单发货时间](../../labs/mysql-shipment-line-allocation/README.md#order-fulfillment-milestones)：从原行和权威交运事实区分首次、发齐、取消余量后结单。
 
-[发货对账班次回执](../../labs/mysql-shipment-shift-coverage/README.md)：以独立计划为左表，真实区分到期缺回执、已报为零和待完成，补跑回原班次。
+[发货对账班次回执](../../labs/mysql-shipment-shift-coverage/README.md)：以独立计划为左表，真实区分到期缺回执、已报为零和待完成，补跑回原班次。联动告警见[发货对账按班次独立采集](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)，按仓核对开班时间、宽限截止和输入版本。
 
 [券包到期与历史页](../../labs/mysql-coupon-wallet-expiry/README.md)：按统一 UTC 时间分类，已过期但状态未写回的券不从两个页签间消失，列表和总数同口径。
 

@@ -152,9 +152,57 @@
   {
     "question": "发货对账一个小时内成功过一次，能否证明今天每个排定班次都没有漏跑？",
     "index_cues": ["逐班次对账任务执行凭证"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/mysql-shipment-shift-coverage/README.md", "labs/mysql-shipment-shift-coverage/coverage.sql"]
+  },
+  {
+    "question": "上海最新发货对账明明零差异，能让早班缺回执仍然告警吗？",
+    "index_cues": ["对账最新为零早班缺报", "班次账本与推送联调"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh", "labs/prometheus-pushgateway-warehouse-batch/prometheus-shifts.yml", "labs/mysql-shipment-shift-coverage/coverage.sql"]
+  },
+  {
+    "question": "班次数一样，但开班时间、宽限截止或对账输入版本被改了，如何避免误报全部完成？",
+    "index_cues": ["对账班次同数错排", "排班截止或版本不符"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/mysql-shipment-shift-coverage/coverage.sql"]
+  },
+  {
+    "question": "对账表里比预期多了一个仓，其他仓的班次数字需要同时消失吗？",
+    "index_cues": ["清单外仓单独告警"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py"]
+  },
+  {
+    "question": "发货对账补早班写入了但事务还没有提交，告警能提前解除吗？",
+    "index_cues": ["未提交补班仍告警"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/mysql-shipment-shift-coverage/coverage.sql"]
+  },
+  {
+    "question": "补录早班 7 单会覆盖最近一次发货对账的 0 单吗？",
+    "index_cues": ["补录早班不覆盖最新对账"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/mysql-shipment-shift-coverage/README.md"]
+  },
+  {
+    "question": "班次回执库读取失败，还能看到最近未匹配数吗？网关停机时呢？",
+    "index_cues": ["对账账本不可读", "对账网关与回执库分别故障"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/prometheus-pushgateway-warehouse-batch/prometheus-shifts.yml"]
+  },
+  {
+    "question": "发货对账没有到期缺报，但仍有一个班次待完成，今天能算全部已报吗？",
+    "index_cues": ["对账待完成不算齐报"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py"]
+  },
+  {
+    "question": "现在能查到补录的发货对账回执，能证明原班次截止那一秒已经提交并可见吗？",
+    "index_cues": ["班次截止时已提交的历史可见性审计"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["发货对账任务没跑"], "scenarios": ["shipment-reconciliation-freshness"]}
+    "nearby": {"index_cues": ["逐班次对账回执"], "scenarios": ["shipment-reconciliation-freshness"]}
   },
   {
     "question": "Redis 接管发货消息时库的租期还没到，或者数据库已经提交但旧 Worker 没有 ACK，要重做吗？",

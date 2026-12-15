@@ -90,7 +90,7 @@ ALERTS{alertname=~"Reconciliation.*",alertstate="firing"}
 
 | 观察到的状态 | 建议动作 |
 | --- | --- |
-| 当前值有 0 | 最近成功的业务结果确实为零。是否还漏了某一次计划，要查调度记录。 |
+| 当前值有 0 | 最近成功的业务结果确实为零。逐班核对见[独立回执采集](#shift-monitor)，任务是否启动另查调度记录。 |
 | `ReconciliationResultExpired` | 对比业务时间和 `push_time_seconds`。有新推送却仍过期时查原始回执，按业务规则补跑缺失批次。单纯重传旧结果不能解除。 |
 | `ReconciliationClockAhead` | 检查秒和毫秒、业务时钟和监控时钟。核实原完成时间后重新上报。 |
 | `ReconciliationReportMissingOrInvalid` | 查是否漏仓、不完整 PUT、分组重复或同组多样本。核实归属后只删除多余的确切组，再从已提交结果恢复完整的一组。 |
@@ -124,3 +124,62 @@ PASS empty restart: both missing -> only Shanghai missing -> 0 and 3, no alerts
 只有单网关、单任务名和两个合成仓库。多租户或多网关需扩展匹配键并约束来源。未验证真实对账算法、计划班次、并发写入裁决、Prometheus 自身不可用、跨机时钟同步、持久化恢复、Alertmanager 或通知送达。
 
 [Pushgateway API 与时间语义](https://github.com/prometheus/pushgateway/blob/v1.11.4/README.md) · [批任务推送边界](https://prometheus.io/docs/practices/pushing/) · [集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [告警规则](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md) · [Prometheus 发行包](https://github.com/prometheus/prometheus/releases/tag/v3.16.0) · [返回业务场景](../../docs/scenarios/shipment-reconciliation-freshness.md)
+
+<a id="shift-monitor"></a>
+## 一小时内成功过，早一班缺回执还会告警吗？
+
+**解决什么业务问题？** 上海仓刚推送未匹配 0 单，早一班的结果却没提交。补跑早班后发现 7 单差异。运营既要看到最新一班仍为 0，也要知道哪一班缺结果，补跑不能覆盖最近一班。
+
+**建议怎么使用？** 只关心最近一次结果是否过期时，用[时效规则](#result-freshness)。只做班次稽核时，直接查[排班和回执](../mysql-shipment-shift-coverage/README.md)。同时需要实时展示与逐班告警时，用下述两路采集。两路能分别失败，任何一路失效都不能靠另一路替它作证。
+
+### 在项目中接入
+
+1. 计划服务生成一份独立的预期清单，按仓列出窗口内的开班时刻、宽限截止和输入版本。写入[计划表](../mysql-shipment-shift-coverage/schema.sql)的过程也可能漏行，不能从待检查的表反推预期值。例程用单独给定的固定清单和 UTC 左闭右开窗口，要求每个预期仓至少有一班。
+2. 对账任务先把核对结果按原仓库、原班次和输入版本提交到 MySQL，再把**最新一班**的未匹配单数和业务成功时间按仓推给 Pushgateway。它按分组覆盖结果。重推使用原成功时间。补早班只补原班次回执，不对最新组做 PUT。例程显式区分两种调用，生产有多个发布者时仍需控制写入顺序。
+3. [班次采集端](shift_exporter.py)在每次抓取时用独立只读账号查数据库时间，再执行一次[班次覆盖 SQL](../mysql-shipment-shift-coverage/coverage.sql)。先核对每个仓的排班集合，完全匹配才统计已提交、到期缺回执、待完成三种班次数。数据库查询失败返回 HTTP 503，不沿用上次成功值。明细留在 MySQL，指标不带班次 ID。
+4. Prometheus 用[双目标配置](prometheus-shifts.yml)分别抓取网关和采集端。[班次规则](shift-rules.yml)复用[时效规则](freshness.yml)里的独立预期仓库名录。实验每秒抓取和求值，告警持续 2 秒才触发。部署时按实际班次、数据库预算和容忍延迟调整。抓取服务只在测试时启动，真正接入时应在业务环境提供受控的监控端点。
+
+采集端入口是 `exporter(cfg, start, end, expected)`，见[完整调用和回环配置](verify_shifts.py)。`cfg` 是可读取两张表的 PyMySQL 连接参数，`start`、`end` 是 UTC 时间，`expected` 按仓列出 `(开班时间, 宽限截止, 输入版本)`。保持采集上下文存活时从返回端口抓取 `/metrics`。静态配置里的 9091 和 9108 仅为示意，脚本改为随机端口并在退出时关闭。仓库名单或有效窗口切换前必须同步更新清单和规则，示例不会自动切窗。
+
+### 看板怎么判读
+
+```promql
+shipment_reconcile:current_unmatched
+shipment_reconcile:shift_count{state="overdue"}
+shipment_reconcile:shift_count{state="pending"}
+shipment_reconcile:shift_count{state="reported"}
+ALERTS{alertname=~"Reconciliation.*",alertstate="firing"}
+```
+
+| 观察 | 应对 |
+| --- | --- |
+| 最新单数为 0，`ReconciliationShiftOverdue` 触发 | 查同窗口的覆盖 SQL，定位 `OVERDUE_NO_RECEIPT` 的原班次和输入版本。先核对在途任务与失败记录，再决定补跑。 |
+| 到期缺回执为 0，待完成为 1 | 仍有一个班次没到截止，不能宣称整天齐报。即使全已报，未匹配单数也要逐班看。 |
+| `ReconciliationPlanMismatch` | 本仓覆盖数留空，核对漏行、同样的行数却不同的开班时间、截止或版本。修复前不要按错误的计划补跑。 |
+| `ReconciliationUnlistedWarehouse` | 窗口内出现清单外的仓，另查计划与名录，已知仓仍单独核对。不能把已知仓合计当全量。 |
+| `ReconciliationLedgerUnavailable` | 班次指标留空。检查采集进程、查询权限、审计窗口和数据库。仅凭成功推送仍不能证明每班齐报。 |
+| `ReconciliationGatewayUnavailable` | 最新单数留空。独立读库正常时仍能核对班次，恢复网关后按可信记录重发最新结果。 |
+
+### 运行和证据
+
+2026-12-15，macOS 26.5 arm64，Python 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46、Pushgateway 1.11.4、Prometheus 和 promtool 3.16.0。非 root 用户准备 Python 3 和 pip、curl、tar、shasum，需能下载发行包和驱动。在仓库根执行：
+
+```sh
+sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --shifts
+```
+
+[脚本](verify-macos.sh)默认校验三个发行包摘要，通过 promtool 检查配置，使用临时数据和随机回环端口。[联调断言](verify_shifts.py)通过真实 Prometheus 查询和告警接口观察触发与解除，在未提交和回滚阶段都等新的抓取和规则求值。核对以下输出、最后的 `temporary instance removed` 及退出码 0。若已有经过校验的同版本工具，`LAB_PROM_BIN_DIR` 可指向包含三个可执行文件的目录，`LAB_MYSQL_MAC_ROOT` 与 `LAB_PYMYSQL_DIR` 分别指定 MySQL 安装根和驱动目录。它们仅供复用本地程序，仍启动新的测试实例。
+
+```text
+PASS latest 0/3; Shanghai reported=1 overdue=1 pending=1; Beijing plan incomplete
+PASS wrong start, deadline or revision invalidates Beijing only; repair leaves Shanghai overdue
+PASS unlisted warehouse alerted separately; both expected warehouses remain visible
+PASS uncommitted backfill and rollback both leave the earlier shift alert firing
+PASS commit clears overdue; replay and conflict preserve earlier 7, latest 0, pending 1
+PASS ledger SELECT revoked: HTTP 503, coverage unknown, latest still 0/3; grant restores counts
+PASS gateway stopped: latest hidden, committed shift counts still available
+```
+
+**恢复边界**　同班同版本同结果可重放，改为 9 的冲突重试不能覆盖原 7。该班回执的提交表明现在有结果，不能证明截止时已提交。查不到回执也不能断言调度器从未启动。放行前应回查业务账本，两路抓取没有共同事务快照。此处使用手工指定的合成结果和固定排班，未验证调度执行历史、真实对账算法、发布竞态、动态换班、多网关、跨日切窗、采集容量、告警送达或 Prometheus 自身故障。
+
+[InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [MySQL 外键](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html) · [抓取目标与 up](https://prometheus.io/docs/concepts/jobs_instances/) · [Prometheus 3.16.0 配置示例](https://github.com/prometheus/prometheus/blob/v3.16.0/documentation/examples/prometheus.yml) · [告警 API](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/api.md) · [Pushgateway 1.11.4](https://github.com/prometheus/pushgateway/blob/v1.11.4/README.md) · [按业务问题选方案](../../docs/scenarios/shipment-reconciliation-freshness.md#shift-monitor)
