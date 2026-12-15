@@ -22,6 +22,38 @@ from verify import interrupt, main
 ADVISORY = f"$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.{STREAM}.{DURABLE}"
 
 
+async def exhaust(orders, db, observer, due, schedules):
+    """Fail both deliveries per order. Neither interleaving nor sequence order is fixed."""
+    seen = {oid: [] for oid in schedules}
+    for _ in range(2 * len(seen)):
+        msg, = await orders.fetch(1, timeout=8)
+        oid = int(msg.data)
+        assert oid in seen and msg.subject == f"{TARGET}.{oid}" and epoch_ms() >= due
+        seq = msg.metadata.sequence.stream
+        assert seq not in schedules.values()
+        assert msg.metadata.num_delivered == len(seen[oid]) + 1 <= 2
+        seen[oid].append(seq)
+        try:
+            commit_attempt(db, lambda *a: attempt_close(*a, fail_after_first=True), oid, epoch_ms())
+        except RuntimeError as error:
+            assert str(error) == "injected failure after first SKU"
+        else:
+            raise AssertionError("the business transaction should have failed")
+        assert state(observer, oid) == BASELINE
+        await msg.nak(delay=.12)
+
+    try:
+        await orders.fetch(1, timeout=1.3)
+    except NatsTimeout:
+        pass
+    else:
+        raise AssertionError("delivery limit did not stop the third attempt")
+    assert all(len(pair) == 2 and pair[0] == pair[1] for pair in seen.values())
+    originals = {oid: pair[0] for oid, pair in seen.items()}
+    assert len(set(originals.values())) == len(seen)
+    return originals
+
+
 async def exercise(url, mysql):
     async with await nats.connect(url, connect_timeout=2, allow_reconnect=False) as nc:
         advisory_sub = await nc.subscribe(ADVISORY)
@@ -35,29 +67,8 @@ async def exercise(url, mysql):
                 cur.execute("UPDATE shop_order SET expires_at=%s WHERE id IN (13,14,15)",
                             (due+60000,))
             installed = await publish_schedule(js, 11, "cap", due)
-            stable_sequence = None
-            for count in (1, 2):
-                msg, = await orders.fetch(1, timeout=8)
-                assert msg.subject == f"{TARGET}.11" and msg.data == b"11" and epoch_ms() >= due
-                seq = msg.metadata.sequence.stream
-                assert seq != installed and (stable_sequence is None or stable_sequence == seq)
-                stable_sequence = seq
-                assert msg.metadata.num_delivered == count
-                try:
-                    commit_attempt(db, lambda *a: attempt_close(*a, fail_after_first=True), 11, epoch_ms())
-                except RuntimeError as error:
-                    assert str(error) == "injected failure after first SKU"
-                else:
-                    raise AssertionError("the business transaction should have failed")
-                assert state(observer, 11) == BASELINE
-                await msg.nak(delay=.12)
-
-            try:
-                await orders.fetch(1, timeout=1.3)
-            except NatsTimeout:
-                pass
-            else:
-                raise AssertionError("delivery limit did not stop the third attempt")
+            sequences = await exhaust(orders, db, observer, due, {11: installed})
+            stable_sequence = sequences[11]
             received = await advisory_sub.next_msg(timeout=5)
             advisory = json.loads(received.data)
             assert (received.subject, advisory["stream"], advisory["consumer"],

@@ -79,6 +79,19 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 [真实 JetStream＋MySQL 告警、库存结果与命令](../../labs/nats-mysql-order-timeout/README.md#max-deliver-scan) · [验证代码](../../labs/nats-mysql-order-timeout/verify_max_deliver.py)：两次回滚后无第三次投递；补扫关闭一次，后续重放不再释放库存。
 
+<a id="advisory-store"></a>
+
+## 关单告警处理器离线，重启后还能查到哪笔订单失败吗？
+
+**要追查失败，在到期消费开始前用独立文件流保存耗尽告警。要补关订单，继续按 MySQL 的到期订单扫描。** 仅在线订阅适合即时提醒，事后建流不会补录。已有 JetStream 并需要离线复核时才增加存储和保留策略。只需补漏且能接受扫描延迟时，用定时扫描即可。
+
+- 告警处理器重启后，按原流、消费者和事件的 `stream_seq` 查到期消息正文。同名流重建或正文缺失时，单凭告警不能确认订单号。保留核查线索，不据此直接关单或重复归还库存。
+- 订单扫描与消息消费复用同一条件事务，先核实到期和付款状态。真实扣款有疑问时先走[支付对账](payment-notify-idempotency.md#closed-reconciliation)。告警流没有代替业务补偿，也没有自动重投死信。
+
+从仓库根执行 `sh labs/nats-mysql-order-timeout/verify.sh --advisory-store`。2026-12-15，JetStream 2.15.3 与 MySQL 8.0.46 联调。建流前的 1 条告警未补录，建流后离线期间存下 2 条。停机时补扫关掉全部 3 单，每单库存仅从 7/11 回到 10/15 一次。正常重启后读回 2 条告警，主动删除的那条原消息无法定位到订单。未测掉电、集群或工单持久化。
+
+[运行与证据](../../labs/nats-mysql-order-timeout/README.md#advisory-store) · [告警留存和复核](../../labs/nats-mysql-order-timeout/verify_advisory_store.py) · [独立补扫](../../labs/nats-mysql-order-timeout/integration.py) · [启动脚本](../../labs/nats-mysql-order-timeout/verify.sh)
+
 <a id="quartz-misfire-close"></a>
 
 ## Quartz 跳过了一个触发点，库存怎样补还？
