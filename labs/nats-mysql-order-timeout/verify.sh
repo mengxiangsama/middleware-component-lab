@@ -6,7 +6,8 @@ case "$#:${1:-}" in
     1:--advisory-store) checker=verify_advisory_store.py ;;
     1:--incident) checker=verify_incident.py ;;
     1:--quarantine) checker=verify_quarantine.py ;;
-    *) echo "Usage: $0 [--max-deliver|--advisory-store|--incident|--quarantine]" >&2; exit 2 ;;
+    1:--unidentified) checker=verify_unidentified.py ;;
+    *) echo "Usage: $0 [--max-deliver|--advisory-store|--incident|--quarantine|--unidentified]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 python3 -c 'import sys; sys.exit(0 if __debug__ and sys.version_info >= (3, 11) else "Requires Python 3.11+ with assertions enabled")'

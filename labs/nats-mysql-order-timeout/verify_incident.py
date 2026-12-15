@@ -56,9 +56,9 @@ async def produce(url, cfg, oid, index):
         return raw
 
 
-async def reader(js):
+async def reader(js, *, archive=ARCHIVE):
     return await js.pull_subscribe(
-        ADVISORY, stream=ARCHIVE, durable=READER,
+        ADVISORY, stream=archive, durable=READER,
         config=ConsumerConfig(durable_name=READER, ack_policy=AckPolicy.EXPLICIT,
                               ack_wait=1, max_ack_pending=1, max_deliver=-1))
 

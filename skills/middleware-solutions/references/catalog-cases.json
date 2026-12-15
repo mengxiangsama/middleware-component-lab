@@ -3310,9 +3310,45 @@
   {
     "question": "关单告警连 JSON 都无法解析、没有事件 ID，能套用异文隔离自动跳过吗？",
     "index_cues": ["无告警标识的损坏报文自动隔离"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/unidentified.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py", "labs/nats-mysql-order-timeout/verify.sh"]
+  },
+  {
+    "question": "到期关单告警没有 id 字段，留证提交后断线，再投会把复核中的记录改回待处理吗？",
+    "index_cues": ["无编号关单告警重投保留复核进度"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/unidentified.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py"]
+  },
+  {
+    "question": "两条关单坏消息内容完全相同，会不会合并掉一条？",
+    "index_cues": ["关单告警同文不同归档位置"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/unidentified.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py"]
+  },
+  {
+    "question": "关单告警含非法 UTF-8 和零字节，如何原样保存并让后面的工单继续？",
+    "index_cues": ["关单坏告警保留二进制原文"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/unidentified.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py"]
+  },
+  {
+    "question": "到期告警写隔离表失败，后面的工单还能进来吗，库存谁来退？",
+    "index_cues": ["关单坏报文落库失败和独立补扫"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py", "labs/nats-mysql-order-timeout/integration.py"]
+  },
+  {
+    "question": "替换关单告警归档流后序号又从 1 开始，改用新流名能分开留证吗？",
+    "index_cues": ["关单告警归档换名重建"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/unidentified.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py", "labs/nats-mysql-order-timeout/verify_incident.py"]
+  },
+  {
+    "question": "删掉告警归档流后沿用原名重建，序号和正文都相同，还能自动区分两代坏报文吗？",
+    "index_cues": ["关单告警归档流原名复用自动识别代次"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["关单告警堵住后续工单"], "scenarios": ["order-unpaid-timeout"]}
+    "nearby": {"index_cues": ["关单告警归档换名重建"], "scenarios": ["order-unpaid-timeout"]}
   },
   {
     "question": "商城 SKU 规格数量不固定，只选颜色却只剩一个尺码有库存，可以直接加购吗？",

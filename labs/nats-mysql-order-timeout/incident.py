@@ -14,6 +14,40 @@ class EventConflict(ValueError):
     """Same source and event ID but different bytes. Do not ACK or overwrite."""
 
 
+class Unidentified(ValueError):
+    """Only these two failures are eligible for separate archive-based review."""
+
+
+def unique_fields(pairs):
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise ValueError("ambiguous advisory field")
+        values[key] = value
+    return values
+
+
+def reject_constant(_):
+    raise ValueError("nonstandard JSON constant")
+
+
+def parse_advisory(raw):
+    try:
+        event = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields,
+                           parse_constant=reject_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise Unidentified("MALFORMED") from error
+    if (not isinstance(event, dict)
+            or event.get("type") != "io.nats.jetstream.advisory.v1.max_deliver"
+            or event.get("stream") != STREAM or event.get("consumer") != DURABLE
+            or type(event.get("stream_seq")) is not int or not 0 < event["stream_seq"] < 2**64
+            or type(event.get("deliveries")) is not int or event["deliveries"] < 1):
+        raise ValueError("unexpected expiry advisory")
+    if "id" not in event:
+        raise Unidentified("MISSING_ID")
+    return event
+
+
 def identity_part(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", value):
         raise ValueError("invalid source or event ID")
@@ -45,12 +79,7 @@ def record(db, source, subject, raw, *, quarantine_conflicts=False):
     """Use a dedicated idle connection. The caller supplies the trusted source namespace."""
     if subject != ADVISORY or not isinstance(raw, bytes) or not 0 < len(raw) <= 65535:
         raise ValueError("unexpected subject or payload length")
-    event = json.loads(raw)
-    if (event["type"] != "io.nats.jetstream.advisory.v1.max_deliver"
-            or event["stream"] != STREAM or event["consumer"] != DURABLE
-            or type(event["stream_seq"]) is not int or not 0 < event["stream_seq"] < 2**64
-            or type(event["deliveries"]) is not int or event["deliveries"] < 1):
-        raise ValueError("unexpected expiry advisory")
+    event = parse_advisory(raw)
     identity = (identity_part(source), identity_part(event["id"]))
     if db.server_status & SERVER_STATUS.SERVER_STATUS_IN_TRANS:
         raise RuntimeError("ticket writer requires an idle connection")

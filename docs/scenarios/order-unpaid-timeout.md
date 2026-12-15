@@ -114,7 +114,20 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 1. 在[工单表](../../labs/nats-mysql-order-timeout/incident.sql)后建[冲突表](../../labs/nats-mysql-order-timeout/quarantine.sql)。JetStream 告警消费者调用 [handle](../../labs/nats-mysql-order-timeout/incident.py) 并显式传 `quarantine_conflicts=True`。重投先按来源、事件 ID 和新正文摘要定位，再逐字节核对双方原文。隔离失败、证据不符、格式错误均不确认。
 2. 原工单和隔离记录分别保留人工进度。确认告警只允许消费继续，不能裁决哪份内容正确。订单仍由[独立扫描](../../labs/nats-mysql-order-timeout/integration.py)核实到期和付款状态，扣款结果未知先对账。
-3. 运行 `sh labs/nats-mysql-order-timeout/verify.sh --quarantine`。见[启动脚本](../../labs/nats-mysql-order-timeout/verify.sh)、[故障与状态断言](../../labs/nats-mysql-order-timeout/verify_quarantine.py)和[配置、命令与证据](../../labs/nats-mysql-order-timeout/README.md#ticket-conflict)。2026-12-15，单节点 JetStream 2.15.3 + MySQL 8.0.46，实测写入失败未确认、断线后只保留一条隔离记录、第二条告警正常建单。异文由预置工单制造，未测无事件 ID 报文的隔离或人工裁决。
+3. 运行 `sh labs/nats-mysql-order-timeout/verify.sh --quarantine`。见[启动脚本](../../labs/nats-mysql-order-timeout/verify.sh)、[故障与状态断言](../../labs/nats-mysql-order-timeout/verify_quarantine.py)和[配置、命令与证据](../../labs/nats-mysql-order-timeout/README.md#ticket-conflict)。2026-12-15，单节点 JetStream 2.15.3 + MySQL 8.0.46，实测写入失败未确认、断线后只保留一条隔离记录、第二条告警正常建单。异文由预置工单制造，未测人工裁决。缺少事件 ID 时另见[按归档位置留证](#unidentified-alert)。
+
+<a id="unidentified-alert"></a>
+
+## 坏告警没有事件 ID，卡住后续关单工单怎么办？
+
+**解决什么业务问题？** 第一条告警解析失败或缺少 ID，单条在途的告警消费者反复收到它，后面订单的耗尽告警无法建单。需要先保留坏消息，再让后续工单继续。
+
+**建议怎么使用？** 来源可信、每次新建归档流都能换用唯一新名、允许稍后复核时，可按归档位置留证。否则暂停确认并人工排查。已有 ID 的[同号异文](#ticket-conflict)另有处理路径。若只需保证最终关单，优先独立扫描订单表，省去告警归档与复核成本。
+
+1. JetStream 预先归档耗尽告警。[读取器](../../labs/nats-mysql-order-timeout/verify_incident.py)拉取后调用 [handle_delivery](../../labs/nats-mysql-order-timeout/unidentified.py)。[解析器](../../labs/nats-mysql-order-timeout/incident.py)将有效事件写入[工单表](../../labs/nats-mysql-order-timeout/incident.sql)，只对解码失败或指定结构缺 ID 的正文启用[隔离表](../../labs/nats-mysql-order-timeout/unidentified.sql)。
+2. MySQL 以可信来源、归档流名和归档流序号定位原文。同文不同位置分别保留。重投核对主题、原因和字节，保留人工进度，提交后再 ACK。写入失败或证据冲突不确认。同名重建可能误合并，无法保证换名时禁用此路径。
+3. 运行 `sh labs/nats-mysql-order-timeout/verify.sh --unidentified`，见[运行入口](../../labs/nats-mysql-order-timeout/verify.sh)、[断言](../../labs/nats-mysql-order-timeout/verify_unidentified.py)和[依赖、配置与实测输出](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。2026-12-15，单节点 JetStream 2.15.3 + MySQL 8.0.46，四条人工坏报文独立留存，提交后断线重投未重复建记录，随后真实耗尽告警首次投递建单，积压归零。未验证人工裁决。
+4. 工单仍未绑定订单。停止 Broker 后，[独立扫描](../../labs/nats-mysql-order-timeout/integration.py)才关掉订单 11，库存从 7/11 恢复至 10/15 一次。支付结果不明时先对账，不能凭坏消息释放库存。
 
 <a id="quartz-misfire-close"></a>
 
