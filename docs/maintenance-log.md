@@ -5482,3 +5482,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　`sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http`，OpenAI 托管 Debian 13 x86_64，CPython 3.12.16、PyMySQL 1.1.2、两个独立 MySQL 8.0.46/InnoDB（回环 TLS）与回环 HTTP。裁决前断线无订单、同号重试提交后断线已有一单；另一操作撤销后同样断线。原始查询缺失、到期、200 但正文截断均不释放，核对载荷不符不动账。依完整原裁决重复恢复，3 件转订单、3 件释放（含普通到期 1 件）；原双库无 HTTP 回归通过。未验证真实服务认证、网关、主从、Redis、付款、可售再次分配或长期调度。
 
 **检索与清理**　50 场景、442 标注用例、Skill 格式和项目发现通过，未调用真实客户端模型。两次双库验证的临时实例、HTTP 进程内服务、发行包、解包及数据清理。Docker 不存在、JAR 基线不变、不动共享缓存；远端核实后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/962773fe2739419615642985dfa4b61ff0235cb1)。
+
+## 2026-12-16 06:30（北京时间，Mac）· 查单结果同时出现提交与撤销，库存能否归还
+
+**选题与入口**　从 `36089a4c` 同步。原查单客户端按最后一个同名字段改账，且检索指引仍把单份跨库移交列为缺口。修正[场景选择](scenarios/cart-hold-quantity.md#ambiguous-verdict)和[检索指引](../skills/middleware-solutions/references/routing.md)，区分重发、重名和参数冲突。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5d3de0106d6b6af8b56d60f002cecba7e030247b) · [命令、两库状态与证据](../labs/mysql-redis-cart-hold/README.md#ambiguous-verdict)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两个 MySQL 8.0.46 实例与回环 HTTP。完整回包追加相反决定，旧客户端误放已建单的 3 件，却把已撤销的 2 件转给订单。修复后单份建单请求字段重复返回 400 且不写入，九种重名回包均保留冻结，正常重发和两次补查后订单占用 3 件、释放 3 件。最终三次通过，含一次从零下载。回归同库单件、整单、双库、断线与截断。未测网关鉴权、多 SKU 跨库、Redis、支付、再次销售或自动扫尾。
+
+**检查**　根项目 Maven 通过 11 项、跳过 3 项。Skill 元数据、链接和索引检查覆盖 50 个场景、447 条标注用例。按检索流程演练新增四问均指向单份预留的双库证据，生产网关多 SKU 跨库验签与自动扫尾一问保留为缺口。另抽查 18 条既有线索。未安装或调用客户端 Skill。
+
+**清理**　测试进程已退出，临时数据库、下载包、工作目录、隔离依赖与构建 JAR 已清理。Docker 仅清点。独立检出和校验模块保留至远端核实，后续处理记入本机活动记录。
