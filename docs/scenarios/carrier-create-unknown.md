@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 先持久化意图，再按原引用查结果 | 渠道有查原单的接口；查到后核对身份、业务状态和运单类型 | [真实回环 HTTP 与 SQLite 联动](../../labs/python-carrier-create-unknown/README.md)，承运端是合成夹具 |
 | 同键重发创建请求 | 只有渠道现行协议明确幂等作用域、期限、返回语义，且参数完全一致才考虑；超期或冲突需核查 | 本轮未验证，不能默认顺丰或其他渠道支持 |
+| [错票隔离](#wrong-ticket)后继续接收其他票 | 已用 JetStream 持久投递，可信发布绑定指向甲票，完整回执却写乙票的引用 | SQLite 提交原文后才能确认，甲票继续暂停。需要独立存储和人工核查 |
 | 暂停自动处理，转人工核查 | 渠道无法按原单查、长期不可见，或结果冲突 | 查不清仍为 UNKNOWN。已落库的冲突返回 REVIEW_REQUIRED，未实现人工裁决、告警或解除流程 |
 
 ## 接到业务的哪一步？
@@ -92,3 +93,20 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 已准备好 NATS Server 2.15.3 和 nats-py 2.13.0 时，在仓库根目录运行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。也可用[隔离安装命令与结果对照](../../labs/python-carrier-create-unknown/README.md#receipt-redelivery)。
 
 2026-12-15，CPython 3.13.7、SQLite 3.50.4/WAL 与本机 JetStream 单节点联调。强停三次、正常重启一次消息服务后，原消息第 4 次投递才确认。A 不变，B 只产生 1 条冲突。另一票内容一致，补齐关联才恢复 `FOUND`。范围限每票一次预登记复查，回执为合成输入。未验真实渠道、HTTP 到消息流的可靠投递、多机接管或外部交运。
+
+<a id="wrong-ticket"></a>
+
+## 复查甲票却收到乙票的引用，怎样不挡住下一票？
+
+**甲票继续暂停，可靠保存错票证据后才确认这条消息。** 前提是已用发布确认把流和序号绑定到甲票，响应本身完整，且甲乙两票可以独立处理。正文中的乙票引用不能决定写入哪张票。若业务要求整批按序核准，或没有可信绑定，先停下核查。
+
+| 核对结果 | 建议处理 |
+| --- | --- |
+| 消息比绑定先到，或写库失败 | 不确认，等待绑定或存储恢复后[原样重投](#receipt-redelivery)。不要仅凭重试次数判断错票。 |
+| 已绑定甲票，回执完整但引用指向乙票 | 在 [receive](../../labs/python-carrier-create-unknown/verify_delivery.py) 开启 `isolate_mismatch=True`，保存原文、甲票引用及流位置，提交后逐条确认。甲票为 `QUARANTINED`，不把报文改投给乙票。乙票仍须收到自己的回执。 |
+| 引用确实是甲票，但运单号变了 | 走[同票冲突核查](#conflict-review)，保留两份有效凭据，结果为 `REVIEW_REQUIRED`。 |
+| 仅有 HTTP 应答，没有持久消息 | 先看[本地收件箱](#receipt-inbox)。首次落库前已丢失且没有副本时，只能按原引用核实。 |
+
+2026-12-16 在 Mac 验证单节点 JetStream 2.15.3 与 SQLite 3.50.4 联调。安装指定版本后，在仓库根运行 `python3 -B labs/python-carrier-create-unknown/verify_quarantine.py "$(command -v nats-server)"`。待确认与待投递都归零时，甲票仍隔离，乙票凭自己的回执恢复 `FOUND`。限固定流、每票一次复查，未接真实承运商或自动解除隔离。
+
+[依赖、故障时序及实测输出](../../labs/python-carrier-create-unknown/README.md#wrong-ticket) · [分类校验](../../labs/python-carrier-create-unknown/verify.py) · [两票状态与强停断言](../../labs/python-carrier-create-unknown/verify_quarantine.py)

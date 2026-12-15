@@ -70,8 +70,8 @@ def post(base, path, ref):
     return {}
 
 
-def stage_receipt(db, ref, body):
-    """Commit one validated, canonical receipt before trying to apply it."""
+def canonical_receipt(ref, body):
+    """Validate and normalize without looking up or writing any intent."""
     if body.get("success") is not True:
         return None
     data = body.get("msgData")
@@ -98,7 +98,14 @@ def stage_receipt(db, ref, body):
         return None
     for numbers in grouped.values():
         numbers.sort()  # Receipt order is irrelevant; original number strings remain exact.
-    incoming = json.dumps(grouped, sort_keys=True)
+    return json.dumps(grouped, sort_keys=True)
+
+
+def stage_receipt(db, ref, body):
+    """Commit one validated, canonical receipt before trying to apply it."""
+    incoming = canonical_receipt(ref, body)
+    if incoming is None:
+        return None
     with closing(sqlite3.connect(db, autocommit=False)) as store, store:
         store.execute("""
             INSERT INTO receipt_inbox(ref, incoming)

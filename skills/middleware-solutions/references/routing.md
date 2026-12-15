@@ -47,6 +47,7 @@
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
 | 第二份运单回执还没进收件箱，或已收件却未确认消息 | [运单复查重投](../../../docs/scenarios/carrier-create-unknown.md#receipt-redelivery) | 先问原回执是否已持久发布、是否预登记了复查。消息未发布且无副本时无法原样重投，消息已确认也不能解除整票核查。 |
+| 复查快递甲票却返回乙票引用，反复投递卡住其他票 | [错票隔离与后续收件](../../../docs/scenarios/carrier-create-unknown.md#wrong-ticket) | 核对发布绑定和正文引用。错引用先保存原文再确认消息，原票保持暂停。引用相同但主单不同走[冲突核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review)。未绑定、证据不一致或保存失败时不确认。 |
 | 查单回执已收到，记录冲突之前就崩溃，是否还得再查一次 | [承运回执收件箱](../../../docs/scenarios/carrier-create-unknown.md#receipt-inbox) | 已收件先重放本票积压。首次收件失败仍需重投或核查。别把[发货出站事件](../../../docs/scenarios/shipment-outbox-event.md)当作查单回执。 |
 | 同一承运引用查出不同运单，进程重启后能否继续发货 | [冲突回执与待核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review) | 已收到两份矛盾回执时暂停核查。若冲突来自供应商表格，查[发货文件导入](../../../docs/scenarios/shipment-file-import.md)。若争议是旧 Worker 的回写资格，查[发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
 | 一分买三件，退两件算出零分，如何验收、拒收或核对最后一分钱 | [单行零分退件](../../../docs/scenarios/partial-refund-budget.md#zero-cash-return) | 试算看 JDK，单行记件看 H2。正额退款成功和零分验收分开。MySQL 共享付款示例未联调此验收流程。 |

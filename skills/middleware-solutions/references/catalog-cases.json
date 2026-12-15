@@ -3874,5 +3874,42 @@
     "index_cues": ["改班切换前欠报仍保留", "旧零回执不能填新版班次"],
     "scenarios": ["shipment-reconciliation-freshness"],
     "evidence": ["labs/mysql-shipment-shift-coverage/README.md", "labs/mysql-shipment-shift-coverage/cutover-schema.sql", "labs/mysql-shipment-shift-coverage/cutover.sql", "labs/mysql-shipment-shift-coverage/verify_cutover.py", "labs/mysql-shipment-shift-coverage/verify.sh"]
+  },
+  {
+    "question": "复查快递甲票的消息里写着乙票的引用，一直重投，后面正常运单也收不到，怎么处理？",
+    "index_cues": ["快递错票回执卡住下一票"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify_quarantine.py"]
+  },
+  {
+    "question": "运单复查内容指向别票，隔离写库失败还能先确认消息吗？",
+    "index_cues": ["运单错票隔离回滚"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify_quarantine.py"]
+  },
+  {
+    "question": "错票原文已经存好，但还没 ACK 消费者就崩了，再次收到会重复保存吗？",
+    "index_cues": ["快递隔离提交后确认前强停"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify_quarantine.py"]
+  },
+  {
+    "question": "承运商回执的积压数和待确认数都是零，原来显示已找到的错票能交运吗？",
+    "index_cues": ["快递队列清空错票仍暂停"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify_quarantine.py"]
+  },
+  {
+    "question": "快递查单返回的引用没变，只是主运单号和上次不一样，要按错票隔离吗？",
+    "index_cues": ["复查引用正确但主单变化"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify.py", "labs/python-carrier-create-unknown/verify_delivery.py", "labs/python-carrier-create-unknown/verify_quarantine.py"]
+  },
+  {
+    "question": "承运回执所在的 JetStream 流同名重建后，能自动识别换代并恢复错票交运资格吗？",
+    "index_cues": ["承运回执同名流重建自动解锁"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["快递错票回执卡住下一票"], "scenarios": ["carrier-create-unknown"]}
   }
 ]

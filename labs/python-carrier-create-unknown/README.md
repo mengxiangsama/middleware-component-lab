@@ -146,11 +146,13 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 3. **消费端**从文件流 `RECEIPTS` 的持久拉取消费者 `intake` 取消息。用流名和流序号找预登记的票号，再用 `stage_receipt()` 校验引用、主单与分类号码并提交收件。下一笔事务将收件行号写回登记表，只允许首次关联或重放同一行。两个提交之间退出，原消息重投可找到同一行。写失败时向上抛错，保留未确认状态。
 4. **消息确认和整票核查**分开。关联提交后才调用 `ack_sync()`。即使 ACK 丢失，重投也复用原行。业务读取时，`ticket_status()` 核对本票与收件行，再调 `resume()` 处理积压。回执有分歧则保留原快照和冲突，转人工核查。消息已确认、主单已创建都不能证明实际交运。
 
-使用 `AckExplicit` 逐条确认。为复现中断，例程设 `AckWait=1.5s`、`MaxAckPending=1`。实际需按最长处理时间和重试预算配置。错引用在例程结束时故意留作未确认，单条上限会阻塞后续投递。实际系统还需隔离坏消息、告警、限制重试并保留该票的暂停状态。
+使用 `AckExplicit` 逐条确认。为复现中断，例程设 `AckWait=1.5s`、`MaxAckPending=1`。实际需按最长处理时间和重试预算配置。原例程故意不确认错引用，单条上限会阻塞后续投递。可另启用[已绑定错票隔离](#wrong-ticket)。其余无法分类的报文仍需告警、限制重试并保留该票的暂停状态。
+
+<a id="receipt-tools"></a>
 
 ### 最小运行与结果核对
 
-Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖并验证。
+Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖，依次运行原重投用例与[错票隔离用例](#wrong-ticket)。
 
 ```sh
 (
@@ -166,6 +168,7 @@ Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，�
   python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: --no-deps --no-compile --require-hashes --target "$d/lib" -r "$d/requirements.txt"
   "$d/$pkg/nats-server" -v
   PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$d/$pkg/nats-server"
+  PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_quarantine.py "$d/$pkg/nats-server"
 )
 ```
 
@@ -189,3 +192,44 @@ PASS server stopped and temporary store removed
 此验证覆盖单机、固定流及一票一次额外复查。未覆盖消息发布前的丢失、PubAck 遗失后的自动补绑、流删除重建、保留期耗尽、主机掉电、跨机并发、真实渠道或交运动作。多次复查须另有稳定的复查编号和完整范围。发现缺失或无法确认归属时先暂停，不能凭最大序号或消息积压量清零解除。原 HTTP 用例单独回归，两段未做真实承运商端到端联调。
 
 [NATS 消费者与重投](https://docs.nats.io/nats-concepts/jetstream/consumers) · [Server 2.15.3](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [nats-py 2.13.0 示例](https://github.com/nats-io/nats.py/blob/v2.13.0/README.md) · [SQLite 冲突处理](https://sqlite.org/lang_upsert.html) · [返回场景](../../docs/scenarios/carrier-create-unknown.md#receipt-redelivery)
+
+<a id="wrong-ticket"></a>
+
+## 一份错票回执让后面的运单都收不到，能跳过吗？
+
+**解决什么业务问题？** 复查甲票时拿到了一份格式完整的回执，里面的 `orderId` 却属于乙票。两票原先都已登记主单。直接按正文入账会污染乙票，直接确认会让甲票失去复查证据。当消费者只有一个待确认名额时，反复重投甲票还会让乙票自己的消息一直排队。
+
+**建议怎么使用？** 对已有可信发布绑定、允许各票独立推进的服务，按原始投递位置保存错票，再释放消息名额。甲票在核查完成前不得交运或换号重建。这个选择需要独立的隔离存储和人工处理。若只需在写库失败后继续处理原回执，用[原有收件与重投](#receipt-redelivery)即可。
+
+### 接入和恢复
+
+1. [查单适配器和消费者](verify_delivery.py)沿用预登记、发布确认和原票绑定。每票只复查一次，固定账号、主题、流及持久消费者。先在同一 SQLite 库建好 `prepare()` 中的 `receipt_quarantine` 表。旧库需先迁移表结构，示例中的 `prepare()` 用于新建测试库。
+2. 在取消息处调用 `await receive(db, msg, isolate_mismatch=True)`。先用流名和序号找甲票，验证唯一字段、成功标志、非空引用及[完整的主子运单分类](verify.py)。只有引用不同且其余校验通过才尝试隔离。引用相同而运单改变仍走原收件箱与冲突处理。默认关闭隔离，便于复跑原对照。
+3. `quarantine()` 在 `BEGIN IMMEDIATE` 后重查甲票状态、绑定和未关联条件。按 `(stream, position)` 保存原票、报文字节与原因。首次写入和重投都要核对留存内容，事务成功结束后才调用 `ack_sync()`。失败时保留消息。证据与新报文不同则保留原件并停下核查。
+4. 交运前调用 `ticket_status(db, ref)`。单看本地旧主单的 `recovery_status()` 仍可能是 `FOUND`。隔离的票保持 `QUARANTINED`，不填成功关联。人工应核对原发布凭证、商户和承运商原始记录。真实回执可能含个人信息，需限制原文访问和保留期，避免写入普通日志。
+
+### 运行与核对
+
+使用 Python 3.12+、SQLite 3.37+、nats-py 2.13.0 和 NATS Server 2.15.3，保持 Python 断言开启。macOS arm64 可直接用[上方隔离安装命令](#receipt-tools)运行两组测试。已备好依赖时从仓库根执行以下命令。
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify_quarantine.py "$(command -v nats-server)"
+```
+
+[实测脚本](verify_quarantine.py)使用回环随机端口、文件流和 SQLite WAL。消费者设 `AckExplicit`、`AckWait=1.5s`、`MaxAckPending=1` 以便观察阻塞。检查退出码为 0，以下是关键输出。
+
+```text
+PASS unbound held; seq=1 redelivered, ack_pending=1 pending=1, seq=2 waiting
+PASS delivery=3 insert rolled back, no evidence, no ACK
+PASS delivery=4 SIGKILL after quarantine commit, before ACK; old FOUND held
+PASS delivery=5 one quarantine row; seq=2 FOUND, ack_pending=0 pending=0, seq=1 QUARANTINED
+PASS same reference, different waybill -> REVIEW_REQUIRED, one conflict, all originals unchanged
+```
+
+- **对照**　[原版](https://github.com/mengxiangsama/middleware-component-lab/blob/b366c4b5128ceebf7ea06e1db4aa2cddffa1f6ff/labs/python-carrier-create-unknown/verify_delivery.py)加发一份正常回执后，三次拿到的都是序号 1，待确认 1、待投递 1。新脚本第一次未绑定，第二次按原策略处理，均不确认。
+- **恢复**　第三次用 SQLite 触发器中止隔离写入。第四次在提交后、消息确认前强停消费子进程。第五次重读相同字节，只留一条隔离记录。随后序号 2 首次到达，乙票只保留原主单，甲票的 `inbox_seq` 仍为空。第三票收到同引用不同主单，另记一条业务冲突。
+- **继续暂停**　缺主单、重名字段、原票状态不符、同位置已存其他字节分别在独立实例验证，均未改写证据或确认消息。这些情况仍可能阻塞，需告警与人工处理。已有不同字节是预置对照，未实测流重建。
+
+2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3、nats-py 2.13.0。真实单节点消息服务、独立消费者进程与本地数据库联调。回执为合成数据，另回归原 HTTP、强停恢复与重投。未覆盖真实承运商、发布确认遗失后的补绑、跨主机、掉电、同名流重建、人工裁决与实际交运。
+
+[NATS 消费者限制](https://docs.nats.io/nats-concepts/jetstream/consumers) · [nats-py 拉取示例](https://github.com/nats-io/nats.py/blob/v2.13.0/README.md) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [SQLite UPSERT](https://sqlite.org/lang_upsert.html) · [返回场景](../../docs/scenarios/carrier-create-unknown.md#wrong-ticket)

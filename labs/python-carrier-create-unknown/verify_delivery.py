@@ -16,7 +16,8 @@ from urllib.parse import urlsplit
 import nats
 from nats.js.api import AckPolicy, ConsumerConfig, StorageType
 
-from verify import accept, create_schema, read_intent, recovery_status, resume, stage_receipt
+from verify import (accept, canonical_receipt, create_schema, read_intent,
+                    recovery_status, resume, stage_receipt)
 
 
 STREAM, SUBJECT, DURABLE = "RECEIPTS", "carrier.recheck", "intake"
@@ -31,6 +32,13 @@ def prepare(db, refs):
         store.execute("""CREATE TABLE expected_reply (
             ref TEXT PRIMARY KEY, stream TEXT NOT NULL, position INTEGER, inbox_seq INTEGER,
             UNIQUE(stream, position), CHECK(position IS NULL OR position > 0)
+        ) STRICT""")
+        store.execute("""CREATE TABLE receipt_quarantine (
+            stream TEXT NOT NULL, position INTEGER NOT NULL CHECK(position > 0),
+            ref TEXT NOT NULL UNIQUE, raw BLOB NOT NULL,
+            reason TEXT NOT NULL CHECK(reason='WRONG_REFERENCE'),
+            first_seen_utc TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(stream, position)
         ) STRICT""")
         for leg, ref in enumerate(refs, 1):
             store.execute("INSERT INTO intent VALUES (?, 'sale', ?, 'UNKNOWN', NULL)", (ref, leg))
@@ -49,6 +57,8 @@ def bind_publication(db, ref, ack):
 def ticket_status(db, ref):
     # A sealed expectation can only advance. A missing entry or broken link also holds the leg.
     with closing(sqlite3.connect(db)) as store:
+        if store.execute("SELECT 1 FROM receipt_quarantine WHERE ref=?", (ref,)).fetchone():
+            return "QUARANTINED"
         received = store.execute("""SELECT 1 FROM expected_reply e JOIN receipt_inbox i
             ON i.seq=e.inbox_seq AND i.ref=e.ref
             WHERE e.ref=? AND e.stream=? AND e.position IS NOT NULL""", (ref, STREAM)).fetchone()
@@ -63,21 +73,65 @@ async def pause(at, point, msg):
         raise RuntimeError("parent failed to stop test worker")
 
 
-async def receive(db, msg, stop=None):
+def unique_fields(pairs):
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise ValueError("ambiguous receipt")
+        result[name] = value
+    return result
+
+
+def quarantine(db, key, ref, raw):
+    # One immutable publication per leg. Recheck the trusted binding under the write lock.
+    with closing(sqlite3.connect(db)) as store, store:
+        store.execute("BEGIN IMMEDIATE")
+        eligible = store.execute("""SELECT 1 FROM expected_reply e JOIN intent i ON i.ref=e.ref
+            WHERE e.stream=? AND e.position=? AND e.ref=? AND e.inbox_seq IS NULL
+            AND i.state IN ('UNKNOWN', 'WAYBILL_CREATED')""", (*key, ref)).fetchone()
+        if not eligible:
+            return False
+        store.execute("""INSERT INTO receipt_quarantine(stream, position, ref, raw, reason)
+            VALUES (?, ?, ?, ?, 'WRONG_REFERENCE') ON CONFLICT(stream, position) DO NOTHING""",
+                      (*key, ref, raw))
+        saved = store.execute("""SELECT ref, raw, reason FROM receipt_quarantine
+            WHERE stream=? AND position=?""", key).fetchone()
+        return saved == (ref, raw, "WRONG_REFERENCE")
+
+
+async def receive(db, msg, stop=None, *, isolate_mismatch=False):
     meta = msg.metadata
+    if meta.stream != STREAM or msg.subject != SUBJECT:
+        return "UNBOUND"
     key = (meta.stream, meta.sequence.stream)
     with closing(sqlite3.connect(db)) as store:
-        expected = store.execute("SELECT ref FROM expected_reply WHERE stream=? AND position=?",
-                                 key).fetchone()
+        expected = store.execute("""SELECT e.ref, q.ref, q.raw FROM expected_reply e
+            LEFT JOIN receipt_quarantine q ON q.stream=e.stream AND q.position=e.position
+            WHERE e.stream=? AND e.position=?""", key).fetchone()
     if expected is None:
         return "UNBOUND"
-    ref, = expected
+    ref, held_ref, held_raw = expected
+    if held_ref is not None and (held_ref != ref or held_raw != msg.data):
+        return "INVALID"
     await pause(stop, "before-stage", msg)
     try:
-        body = json.loads(msg.data)
+        body = json.loads(msg.data, object_pairs_hook=unique_fields)
     except ValueError:
         return "INVALID"
     if not isinstance(body, dict):
+        return "INVALID"
+    data = body.get("msgData")
+    claimed = data.get("orderId") if isinstance(data, dict) else None
+    if claimed != ref:
+        # A transient failure or an incomplete reply must never be classified by a failed insert.
+        if (not isolate_mismatch or not isinstance(claimed, str) or not claimed.strip()
+                or canonical_receipt(claimed, body) is None
+                or not quarantine(db, key, ref, msg.data)):
+            return "INVALID"
+        await pause(stop, "after-quarantine", msg)
+        await msg.ack_sync(timeout=3)
+        return "QUARANTINED"
+    if held_ref is not None:
         return "INVALID"
     seq = stage_receipt(db, ref, body)
     if seq is None:
@@ -110,7 +164,8 @@ async def worker(db, url, point):
         raise ValueError("only the local test server is allowed")
     nc = await nats.connect(url, allow_reconnect=False, max_reconnect_attempts=1)
     try:
-        await receive(db, await fetch(nc.jetstream()), point)
+        await receive(db, await fetch(nc.jetstream()), point,
+                      isolate_mismatch=(point == "after-quarantine"))
         raise RuntimeError("did not reach fault point")
     finally:
         await nc.close()

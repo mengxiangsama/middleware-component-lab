@@ -1,6 +1,6 @@
 # 网络编程
 
-[承运商下单应答丢失](../scenarios/carrier-create-unknown.md)：真实回环 HTTP 客户端和本地 SQLite 联动，按原单查找，不凭 HTTP 状态判断运单结果；同一引用查出不同运单时，[先持久化回执再恢复冲突处理](../scenarios/carrier-create-unknown.md#receipt-inbox)，不用重新请求来猜测丢失的内容。 若首次入库前停机，先确认上游是否保留副本，再选[持久消息重投或暂停复核](../scenarios/carrier-create-unknown.md#receipt-redelivery)。
+[承运商下单应答丢失](../scenarios/carrier-create-unknown.md)：真实回环 HTTP 客户端和本地 SQLite 联动，按原单查找，不凭 HTTP 状态判断运单结果；同一引用查出不同运单时，[先持久化回执再恢复冲突处理](../scenarios/carrier-create-unknown.md#receipt-inbox)，不用重新请求来猜测丢失的内容。 若首次入库前停机，先确认上游是否保留副本，再选[持久消息重投或暂停复核](../scenarios/carrier-create-unknown.md#receipt-redelivery)。消息已发布却写了另一票的引用时，见[错票隔离的条件](../scenarios/carrier-create-unknown.md#wrong-ticket)。
 
 ## Netty
 
