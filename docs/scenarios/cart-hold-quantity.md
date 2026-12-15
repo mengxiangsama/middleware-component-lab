@@ -58,3 +58,9 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 **怎么用？** 同库时，在库存 SKU 锁内用原预留 ID、版次、件数和期限重新校验，写订单预留并关闭购物车占用。原请求早已受理则回原结果。锁等待跨过截止的新结算拒绝，原购物车扫描才可释放。Redis 只展示，不参与最终裁决。
 
 [MySQL 实测与命令](../../labs/mysql-redis-cart-hold/README.md#order-handoff) · [事务](../../labs/mysql-redis-cart-hold/handoff.py) · [竞争断言](../../labs/mysql-redis-cart-hold/verify_handoff.py)。单 SKU、同库；未进行跨库或本步骤的 Redis 联调。加购并未预留时，用[下单条件扣减](checkout-stock-reservation.md)，不要硬套这个转归属方案。
+
+<a id="multi-order-handoff"></a>
+
+### 结算包含两份预留，一份失效则整单不转
+
+同库时使用固定 SKU 加锁顺序，拿齐锁后才决定所有预留是否有效。建单与每行移交放在同一事务，第二行失败则连订单头和第一行的变更都回滚。按整单原请求键和规范行集合重试，倒序同内容仍是同一单。[运行与结果](../../labs/mysql-redis-cart-hold/README.md#multi-order-handoff) · [事务](../../labs/mysql-redis-cart-hold/multi_handoff.py) · [第二行故障与到期断言](../../labs/mysql-redis-cart-hold/verify_multi_handoff.py)。仅实测同库，不代表跨库交接。

@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "${1:-}" in
+    "") test "$#" -eq 0; entry=verify_handoff.py ;;
+    --multi) test "$#" -eq 1; entry=verify_multi_handoff.py ;;
+    *) exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
 unset PYTHONOPTIMIZE
@@ -11,5 +15,5 @@ trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 . "$here/mysql-env.sh"
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/verify_handoff.py" \
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/$entry" \
     "$server/usr/sbin/mysqld" "$server/usr" "$aio"

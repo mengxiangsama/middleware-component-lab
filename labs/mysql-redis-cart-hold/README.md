@@ -71,3 +71,19 @@ PASS sweep: returned 4 once; old release and 4@2 replay leave new hold 202 at 1@
 2026-12-16，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。在 Performance Schema 核实真实行锁等待：下单先移交时，可售/购物车/订单为 2/0/3，超时扫描等待后归还 0；结算等锁跨过截止时，不建订单，仅由扫描归还一次至 5；重新冻结后旧请求不动新预留。另验旧版、原请求重试与改量冲突、转移回滚后恢复。未测多 SKU、支付、真实断线、线上 Redis 刷新、订单关单或跨库交接。
 
 参考：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [行锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) · [时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="multi-order-handoff"></a>
+
+## 两个 SKU 都已冻结，第二件失败也不能留下半张订单
+
+**解决什么？** 顾客确认两件已冻结商品。SKU 1 仍有效，SKU 2 的版次变化、等锁过期或第二行插入失败时，不能让第一件先转给订单并留下半单。
+
+**怎么用？** 同库下单把整单和所有预留移交放进一次 InnoDB 事务。先锁买家结算根并查原请求，按 SKU 主键固定顺序锁库存和原预留；所有锁拿齐后另取一次数据库时间。全部仍有效才落一张订单头和整组订单行，关闭各购物车占用，可售库存不变。
+
+1. 服务端用认证会员与原请求键查订单，比较已保存的规范行集合。示例只支持每 SKU 一行；换行顺序是同内容，换件数或预留是冲突。如果实际承诺还绑金额、优惠券或地址，指纹也必须覆盖这些字段。生产接入用统一下单路径，不让旧单 SKU API 和新多 SKU API 对同一请求分别建单。
+2. 统一「买家根 → SKU 升序 → 预留」拿锁。修改/超时路径保持先锁 SKU 再改预留，不从持有 SKU 的路径反向拿买家根。排序降低死锁风险，不保证所有表和操作永不死锁。发现业务冲突返需确认的 SKU；SQL 错误整单回滚，才允许按原键重试。
+3. 只移交，不重新扣库存；未冻结商品与跨库订单不可套用。若还有跨库预留，先按恢复规则划分权威归属，不把这份同库结果当作补偿协议。下单后关单、Redis 展示刷新、券与支付未联调。
+
+运行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --multi`；不加参数为单 SKU 回归；依赖见上节。[表结构](multi_handoff.sql) · [事务代码](multi_handoff.py) · [真库断言](verify_multi_handoff.py)。
+
+2026-12-16，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。第二行过时与第二个明细被数据库拒绝均留下零订单零明细，两个原冻结都在；成功后每个 SKU 可售/购物车/订单为 3/0/2，倒序同内容回原单。观测到第二 SKU 的真实行锁等待，跨到期后不新增订单或明细；归还仍由到期处理且只做一次。未测全量并发压力或故障转移。参考 [InnoDB 如何减少死锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-deadlocks-handling.html)。

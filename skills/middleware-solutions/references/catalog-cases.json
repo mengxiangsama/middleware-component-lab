@@ -3578,5 +3578,21 @@
       "labs/mysql-redis-cart-hold/handoff.py",
       "labs/mysql-redis-cart-hold/verify_handoff.py"
     ]
+  },
+  {
+    "question": "购物车两个 SKU 已冻结，第二件过期或写订单行失败，怎样不留半单且调换顺序重试回原单？",
+    "index_cues": [
+      "多个SKU预留一起移交",
+      "第二件失败不留半单",
+      "调换顺序用原订单号"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/multi_handoff.py",
+      "labs/mysql-redis-cart-hold/verify_multi_handoff.py"
+    ]
   }
 ]
