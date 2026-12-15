@@ -5492,3 +5492,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **检查**　根项目 Maven 通过 11 项、跳过 3 项。Skill 元数据、链接和索引检查覆盖 50 个场景、447 条标注用例。按检索流程演练新增四问均指向单份预留的双库证据，生产网关多 SKU 跨库验签与自动扫尾一问保留为缺口。另抽查 18 条既有线索。未安装或调用客户端 Skill。
 
 **清理**　测试进程已退出，临时数据库、下载包、工作目录、隔离依赖与构建 JAR 已清理。Docker 仅清点。独立检出和校验模块保留至远端核实，后续处理记入本机活动记录。
+
+## 2026-12-16 07:00（北京时间）· 发货对账改班只改变未来班次
+
+**选题与入口**　从 `4b63b0c` 同步。既有逐班覆盖采用静态排班，改班不能藏旧欠报或把旧零单数套给新版。[发货对账](scenarios/shipment-reconciliation-freshness.md#schedule-cutover)增加 MySQL 版本路由与按仓行锁，更新数据库入口、待办和 Skill。参考 InnoDB 官方锁定读；Prometheus 和 Pushgateway 仍只复用既有方案证据，没有本轮联调结论。
+
+**实测**　`sh labs/mysql-shipment-shift-coverage/verify.sh --cutover`，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS。新版先暂不可见，回滚保留旧版；旧 Worker 真实等待仓主键后拒绝切换点旧回执。切换前仍欠的旧班可补 7；切换点被换走的旧 0 留审计，不进新班；新班从待完成到缺报，提交后才是真零，另一仓仍为 3。原固定排班脚本回归通过。未验证动态监控清单、生产审批与时点审计。
+
+**检索与清理**　50 场景、448 标注用例与项目发现通过；未调用客户端模型。临时实例、驱动、发行包和数据已清除，Docker 不存在、JAR 基线不变，不动共享缓存。远端确认后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/486efa812e1956974c9301ed5206a8e0e4ab49fa)。
