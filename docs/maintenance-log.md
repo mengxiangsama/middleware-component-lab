@@ -5182,3 +5182,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管云 Debian 13.7 x86_64、Python 3.12.16、真实 ClickHouse Server 22.8.5.29。运行 `sh labs/clickhouse-visit-pv-uv/verify-server.sh --uv-state`，另跑 `--revision` 旧用例。两日趋势和区间由原版 [2,1,2] 变为 [2,1,3]，仅追加得到错误的 [3,1,3]。B 尚有一个有效事件所以保留；移出购物车的旧桶不残留、详情新桶建立；未变的第二日沿用；切换前旧版可见、切换后新版与明细直算一致。单发布者、单节点、合成输入；权威明细仍全扫描，不是性能、PV、真实采集、跨报表请求或 Quick BI 联调。
 
 **检索与清理**　46 场景、310 检索案例，Skill 格式与项目发现通过，未调用模型。已停隔离 Server、删除本轮官方包、解包和数据；无 Docker 或 JAR、不清共享缓存。远端核对后移除临时检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3204cf8b2c24bea7ccbf8a95d2871c6b1d4e5df3)。
+
+## 2026-12-15 15:00（北京时间，Mac）· 两台设备同时修改限时购物车数量
+
+**选题与入口**　从 `801c994` 同步，快进合入访问报表修订 `efcbffa`。仅比较预留 ID 时，重发旧操作仍会把 3 件改回 2 件。新增[限时购物车改数量](scenarios/cart-hold-quantity.md)，比较保留字段期限、校验预留身份、按版本编辑及独立的结算报价场景。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/05d6c6d1774f0da3fe27712466feda9f9e8ce22d) · [运行方式和证据](../labs/redis-cart-hold-identity/README.md#edit-revision)
+
+**实测与边界**　macOS 26.5 ARM64、Python 3.13.7、Redis 7.4.2 服务端及 CLI。两客户端持同版并发改量，只有一个成功。数量改回 1 件后旧版仍被拒绝。主动不读回复并独立确认写入后，重试未覆盖后续的 6 件。绝对期限未变，过期不重建，新预留拒绝旧 ID。仅单机合成购物车，未验持久回执、库存冻结归还或集群切换。
+
+**回归与检索**　最终版从源码运行两次，另用已编译二进制运行两次，核对原有用例与教程命令。Maven verify 通过 11 项、跳过 3 项。Skill 格式、链接、47 个场景和 317 条标注用例通过。6 个新问题找到方案，持久操作回执保留为缺口。另查旧报价、下单、库存展示等 9 个检索词，未安装或调用客户端 Skill。
+
+**清理**　测试进程已退出，Redis 临时数据、下载包、两套编译目录、隔离 Maven 和构建 JAR 已清理。Docker 只读清点。远端确认后移除一次性检出与校验依赖。
