@@ -65,6 +65,20 @@ sh labs/mysql-invite-ranking/verify.sh
 **建议**　对有[现行指针与保留窗口](#active-snapshot-retention)的小型月消费榜，调度时固定邀请人、月份和当时的现行版。调用 [publish_current](../../labs/mysql-invite-ranking/retention.py) 新开 MySQL 事务，先锁这一行并核对原版，再用一条查询汇总实付、已存佣金和来源就绪状态。整版切换后才提交。允许跨页变化时可直接查[实时消费名单](#monthly-spend-filter)，省去版本管理。
 
 - 争锁收到 3572 时结束本次事务，按原期望版有限退避重试。前一方回滚可接续，已切版则收到 `VersionChanged`，先核对现行榜。不要把原期望改成最新版强行重发。
-- 已经发布了错误版本时，核实付款和两路就绪记录后，按当前版本发起新任务重算，提示用户刷新。旧页在保留期内仍固定旧内容。仅凭现行指针无法认领一次提交断线的任务。
+- 已经发布了错误版本时，核实付款和两路就绪记录后，按当前版本发起新任务重算，提示用户刷新。旧页在保留期内仍固定旧内容。仅凭现行指针无法认领一次提交断线的任务。需要核对发布归属时见[任务回执](#publication-receipt)。
 
 从仓库根目录运行 `sh labs/mysql-invite-ranking/verify.sh`。2026-12-15 在 Mac ARM64、MySQL 8.0.46、PyMySQL 1.1.2 上[实测](../../labs/mysql-invite-ranking/publication.py)旧读视图把已消费 99 分回退到待统计，修复后新首页恢复 99 分、佣金 0 分，迟到重试未生成额外版本。[最小接入与输出](../../labs/mysql-invite-ranking/README.md#concurrent-spend-publication) · [启动脚本](../../labs/mysql-invite-ranking/verify.sh)。仅覆盖单库月消费榜，未验证跨库对账、实付贡献榜并发发布或实际调度。
+
+<a id="publication-receipt"></a>
+
+## 邀请消费榜提交时断线，怎么知道新版是不是这次任务发布的？
+
+**解决什么业务问题？** 我们和另一名发布者从同一个旧版出发。即使新首页已经显示了预期金额，也无法据此判断哪次任务提交成功。旧页回收后还要能按任务对账。
+
+**建议怎么使用？** 需要自动重试或确认发布归属时，给每次派发分配稳定任务号，由 MySQL 在同一事务写入任务回执并切版。只要防止迟到任务覆盖新榜，可用[期望版检查](#concurrent-spend-publication)，少维护回执。列表允许跨页变化时可用[实时查询](#monthly-spend-filter)。
+
+1. 在[业务表](../../labs/mysql-invite-ranking/schema.sql)和[现行指针](../../labs/mysql-invite-ranking/retention.sql)上增加[发布回执](../../labs/mysql-invite-ranking/publication_receipt.sql)。调度端保存任务号、邀请人、月份和原期望版。调用 [publish_once](../../labs/mysql-invite-ranking/publication_receipt.py)，先[锁现行指针](../../labs/mysql-invite-ranking/retention.py)，核对已有回执。新任务才检查期望版、生成名单、切版和写回执。
+2. 提交断线先用同模块的 `find_publication` 在主库读已提交回执。未查到时原事务可能仍在执行。按原请求有限退避重试，锁超时整笔回滚。同号改参或无回执且原版已变更时停止，不能认领别人的结果。回执独立留存，旧版回收后只能查到当时的版号，打开旧页仍要刷新。
+3. 运行 `sh labs/mysql-invite-ranking/verify.sh`。见[启动脚本](../../labs/mysql-invite-ranking/verify.sh)、[月份计算与测试入口](../../labs/mysql-invite-ranking/ranking.py)、[断线与回收断言](../../labs/mysql-invite-ranking/verify_receipt.py)和[最小接入、配置与输出](../../labs/mysql-invite-ranking/README.md#publication-receipt)。
+
+2026-12-15，单机 MySQL 8.0.46、PyMySQL 1.1.2 真实回环联调。提交前断开和回执写入失败均保住旧榜。发出 COMMIT 后未读应答，重试找回 99 分那一版。两版回收后三张回执仍在，新首页仍为 299 分。未验证网络丢包、主从切换或回执与榜单同时恢复到旧备份。

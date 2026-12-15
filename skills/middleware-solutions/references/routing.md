@@ -7,7 +7,8 @@
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。首屏丢回包按请求号找回未验。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |
-| 邀请月消费榜新首页从已消费退回待统计，或两个发布任务争锁 | [发布前核对期望版](../../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) | 新连接取数，锁住现行指针检查原版。固定旧页不更新是正常行为。提交断线后凭任务号确认版本归属尚未验证。 |
+| 邀请月消费榜新首页从已消费退回待统计，或两个发布任务争锁 | [发布前核对期望版](../../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) | 新连接取数，锁住现行指针检查原版。固定旧页不更新是正常行为。提交断线的归属问题另查任务回执。 |
+| 邀请消费榜提交未收到应答，重试会不会重复发布，旧榜回收后如何核对 | [断线后按任务号查发布回执](../../../docs/scenarios/invite-contribution-ranking.md#publication-receipt) | 同一请求查主库已提交回执。看到新版或旧任务被拒绝都不能证明谁发布的。旧版号仍可核实，已删页面无法靠回执恢复。 |
 | 被邀请人实际消费但佣金是零，月度已消费怎么筛 | [邀请列表按实付筛选](../../../docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) | 消费状态取有效实付，佣金只用于排序；跨页不重另有[固定消费页码](../../../docs/scenarios/invite-contribution-ranking.md#pinned-monthly-spend)，不要套固定实付贡献榜或佣金发放。 |
 | 顾客多次部分退款，待结算佣金怎样冲回 | [按原付款累积退款后重算](../../../docs/scenarios/commission-settlement-replay.md#refund-adjustment) | 和退款额度、已发佣金追缴是不同边界；未知渠道结果不冲回，已结算待核对。 |
 | 退款和佣金结转竞争，哪边先完成决定转多少 | [原付款行锁与结转顺序](../../../docs/scenarios/commission-settlement-replay.md#refund-release-race) | 同库按原付款锁住后重新计算；已结转只返回核对，不等于已经追缴。 |

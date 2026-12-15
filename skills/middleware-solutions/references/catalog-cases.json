@@ -2898,9 +2898,51 @@
   {
     "question": "邀请消费榜发布提交后断线，新版已经上线，怎样证明它一定是我的任务发布的？",
     "index_cues": ["邀请榜断线后按任务回执认领版本"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/publication_receipt.sql", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py", "labs/mysql-invite-ranking/ranking.py", "labs/mysql-invite-ranking/verify.sh"]
+  },
+  {
+    "question": "邀请月榜提交应答没读到，按原任务重试会不会再生成一版？",
+    "index_cues": ["邀请消费榜提交未读应答重试"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py"]
+  },
+  {
+    "question": "我和同事拿着同一个旧版号发邀请榜，他先发完了，能把新榜算作我发布的吗？",
+    "index_cues": ["邀请榜别人先发布不能冒领"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/publication_receipt.sql", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py"]
+  },
+  {
+    "question": "邀请月榜的回执写入出错，首页指针和旧榜退役时间也会回滚吗？",
+    "index_cues": ["邀请榜回执写入失败回滚切版"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication_receipt.sql", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py"]
+  },
+  {
+    "question": "两位邀请人的月榜误用了同一任务号，等待超时会留下半张榜吗？",
+    "index_cues": ["不同邀请人共用任务号锁超时"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/publication_receipt.sql", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py"]
+  },
+  {
+    "question": "邀请榜旧版已回收，原发布任务再来还能查出当时的版本吗，旧页面还能打开吗？",
+    "index_cues": ["邀请旧榜已删仍查发布回执"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py", "labs/mysql-invite-ranking/consumption_snapshot.py"]
+  },
+  {
+    "question": "邀请榜任务后来回滚了，为什么之前查到过发布成功，怎样防止回执脏读？",
+    "index_cues": ["邀请榜脏读未提交回执"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/publication_receipt.py", "labs/mysql-invite-ranking/verify_receipt.py"]
+  },
+  {
+    "question": "邀请消费榜和任务回执一起恢复到发布前的备份，能靠库里现有的记录证明原任务发布过吗？",
+    "index_cues": ["邀请月榜与回执同时回退后仍能认领已发布任务"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["邀请消费榜发布争锁"], "scenarios": ["invite-contribution-ranking"]}
+    "nearby": {"index_cues": ["邀请榜断线后按任务回执认领版本"], "scenarios": ["invite-contribution-ranking"]}
   },
   {
     "question": "邀请榜清理不能删现行版，发布和回收争锁时怎样保护退役后留存窗口？",

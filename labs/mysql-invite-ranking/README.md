@@ -113,7 +113,7 @@ sh labs/mysql-invite-ranking/verify.sh
 | 指针锁忙，错误 3572 | 退出本次事务，按原期望版有界退避。不要跳过锁后继续写 | 对方回滚后可按原版再试，对方提交后应拒绝旧任务 |
 | `VersionChanged` | 停止旧任务并重查，不自动换期望版。首次请求的 `None` 只匹配空指针 | 未多建版头、未改原版退役时间、首页仍为已发布结果 |
 | 已有错误版本 | 先查实付款和来源，再针对错误版本明确派发一次重算 | 新首页恢复已消费，旧页仍按旧版展示，提示刷新 |
-| 提交应答丢失 | 先对账，不能因重试被拒绝就宣称之前已成功 | 要认领具体任务还需同事务保存的任务回执，此处没有实现 |
+| 提交应答丢失 | 先对账，不能因重试被拒绝就宣称之前已成功 | 原入口没有回执。要确认具体任务，改用[带任务回执的发布入口](#publication-receipt) |
 
 ### 运行与核对
 
@@ -135,6 +135,69 @@ PASS stale retry: prior ID and NULL rejected, 2 versions intact, pinned PENDING,
 - 邀请人 4 的付款行始终保留。错误发布后重算，提交前首页仍为待统计，提交后恢复已消费 99 分、佣金 0 分。抢锁失败的一方再用原版号提交会被拒绝。
 - 邀请人 5 的首个发布者回滚后，原版没有退役，也没有残留草稿。调用方旧事务仍只读到 0 笔付款，新连接重试能读到 99 分。旧版号和首次发布两种迟到请求都未改变两版内容。持锁期间邀请人 6 可正常发布。
 
-这里验证同一 MySQL 实例上的事务交错。指针锁不锁住全部付款，汇总查询开始后新提交的付款要等下次发布。未验证任务回执、源数据本身倒退、真实对账完成协议、主从延迟、大榜分段或分布式调度。旧页回收规则见[退役留存](#active-snapshot-retention)。
+这里验证同一 MySQL 实例上的事务交错。指针锁不锁住全部付款，汇总查询开始后新提交的付款要等下次发布。这一组未验证任务回执、源数据本身倒退、真实对账完成协议、主从延迟、大榜分段或分布式调度。旧页回收规则见[退役留存](#active-snapshot-retention)。
 
 [MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [事务隔离级别](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html) · [锁定读与 NOWAIT](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 官方测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/skip_locked_nowait.test) · [返回场景](../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication)
+
+<a id="publication-receipt"></a>
+
+## 邀请消费榜发布时断线，怎样确认哪个任务发了这一版？
+
+**解决什么业务问题？** 两个任务都想替换同一个旧版。任务 B 提交时断线，刷新首页已经能看到 99 分。可能是 B 成功了，也可能是另一任务先发了相同的内容。再发布一次可能生成多余的快照，甚至扰动旧页的留存时间。
+
+**建议怎么使用？** 需要按任务对账或自动重试时，把原始请求和结果版号写在切版的同一个 InnoDB 事务里。任务重试查原回执，首页另查现行指针。只关心首页防回退、失败后能人工核实时，可以保留[仅校验期望版](#concurrent-spend-publication)的入口，少维护一张表。允许翻页内容变化时直接查[实时名单](#monthly-spend-filter)。
+
+### 在发布任务和对账服务中接入
+
+1. 复用 [schema.sql](schema.sql)、[retention.sql](retention.sql) 和每个邀请人、月份预建的 `spend_current` 行，再执行 [publication_receipt.sql](publication_receipt.sql)。回执按全局任务号做主键，结果版号唯一。独立保存回执，不给它建立指向可回收快照的外键。限制更新和删除权限，保留时间至少覆盖所有重试与审计窗口。禁止复用已分配的任务号和版号。
+2. 调度端先持久化唯一任务号、授权邀请人、北京时间月份首日和派发时的现行版号，首次发布用 `None`。任务号限 1 至 64 个 ASCII 字母、数字或 `_.:-`，区分大小写。重试从原请求读取四项，不能现场改成最新期望版。示例固定使用 [bounds](ranking.py) 和[月消费统计规则](consumption.sql)。若引入筛选、租户或规则版本等可变参数，一起纳入请求核对。
+3. 在原发布入口改调 [publish_once](publication_receipt.py)。单独建立连接到同一可写库，开启 `READ COMMITTED` 事务，按[原锁顺序](retention.py)先锁指针，**先查回执，再比较期望版**。有匹配回执直接返回历史版号，不重算、不改指针。否则检查期望版，生成最多 1000 人的[完整名单](consumption_snapshot.py)，切换指针、标记旧版退役、插入回执，一起提交。旧任务若从未写过回执，不能事后根据版号补认。
+4. 断线后丢弃原连接。用 [find_publication](publication_receipt.py) 在主库新开只读 `READ COMMITTED` 事务核对，即使连接默认允许脏读也不接受未提交记录。查到的结果表示该任务已提交过。还要看当前版时调用 `first_page`，旧页回收后提示刷新。两次查询之间允许新的发布。
+
+```python
+from datetime import date
+from ranking import bounds
+from publication_receipt import find_publication, publish_once
+
+# cfg 为受控的 PyMySQL 连接参数，下面是一份已持久化的首次发布请求。
+scope = (7, date(2026, 12, 1))
+request = dict(task_id="job-a", expected_version=None)
+result = publish_once(cfg, scope, bounds, **request)
+# 也可由独立的恢复任务执行下面一行，无需拿到上一步的返回值。
+version = find_publication(cfg, scope, **request)
+```
+
+| 遇到的结果 | 怎样处理 |
+| --- | --- |
+| 查不到回执 | 可能原事务仍在进行。若允许重新尝试，用原参数有限退避后再调 `publish_once`。没有成功记录且期望版仍相同时，会从当时可见的最新来源重新计算 |
+| 3572、1205 或死锁 | 放弃本次事务，整笔回滚，换连接核实后再重试。锁等待超时默认可能只回滚一条语句 |
+| `VersionChanged` | 没有匹配回执且原版已被替换。核对其他任务，禁止将现行版记到本任务名下 |
+| `TaskConflict` 或唯一键冲突 | 同号改参立即拒绝。若并发写入报 1062，先整笔回滚再按原请求核对，不把重复键当成功。无法核实则转人工 |
+| 原任务已成功，后来又发布或回收 | 返回历史版号和 `replayed=True`，首页继续服务较新版。回执不包含旧榜内容，不能据它重建旧页 |
+
+### 运行与核对
+
+用非 root 用户在仓库根目录执行，Mac arm64 需 Python 3.10+、pip、curl、tar、shasum 与下载网络。[脚本](verify.sh)校验 MySQL 发行包，启动隔离回环 TLS 实例，加载合成数据并自动清理。核对退出码 0 和下列输出。
+
+```sh
+sh labs/mysql-invite-ranking/verify.sh
+```
+
+2026-12-15，macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。[故障注入与独立读库断言](verify_receipt.py)对照首页、旧页、指针、退役时间和回执。
+
+```text
+PASS isolation: READ UNCOMMITTED saw draft receipt, read-only READ COMMITTED found none
+PASS before COMMIT: invisible draft, retry busy 3572, disconnect left original and one receipt
+PASS receipt rejected: 1644, no draft, no pointer change, original not retired
+PASS cross-scope collision: 1205 on pending job-b, other head empty, no orphan rows
+PASS unread COMMIT: observer saw SPENT 99/0, job-b replay returned its version, two snapshots
+PASS attribution: competing job has no receipt, stale attempt refused, changed scope/head rejected
+PASS superseded: job-b still owns 99/0, job-c serves 299/2, retirement times unchanged
+PASS collected: two old pages unavailable, three receipts intact, one current 299/2 snapshot
+```
+
+- 任务 A 发布待统计。成员 71 新增 99 分实付、0 佣金后，任务 B 先在提交前断开，再单独注入回执写入错误。两次都只保留 A。另一个邀请人误用在途的 B 任务号时，等待超时，整笔回滚。
+- 成功路径只在测试里使用驱动私有方法发送 COMMIT，由独立连接确认 B 的回执和 99 分首页已经可见，原连接不读取应答就关闭。业务入口正常调用驱动提交。此处验证了提交已生效而客户端没读应答，未制造网络丢包或在写盘中途停机。
+- 任务 C 发出 299 分、佣金 2 分的新榜。用逻辑截止时间[回收](#active-snapshot-retention) A 和 B 后，只留一份可读快照，三张回执都在。重试 A、B 均能查到原版号。未测同号并发报 1062、回执清理、真实调度与鉴权、数据库灾备或旧备份覆盖。测试对象是按佣金排序的月消费名单。
+
+官方资料与示例见 [MySQL 8.0.46](https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-46.html) · [只读事务与隔离级别](https://dev.mysql.com/doc/refman/8.0/en/set-transaction.html) · [一致读与脏读](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [错误回滚范围](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html) · [NOWAIT 官方测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/skip_locked_nowait.test) · [PyMySQL 1.1.2 提交与关闭实现](https://github.com/PyMySQL/PyMySQL/blob/v1.1.2/pymysql/connections.py) · [驱动事务示例](https://github.com/PyMySQL/PyMySQL/blob/v1.1.2/docs/source/user/examples.rst)。返回[业务选型](../../docs/scenarios/invite-contribution-ranking.md#publication-receipt)。

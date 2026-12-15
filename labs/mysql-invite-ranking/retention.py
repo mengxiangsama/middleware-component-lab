@@ -40,6 +40,11 @@ def publish_current(cfg, scope, bounds, *, expected_version):
 def _publish_locked(db, scope, bounds, clock, *, expected_version):
     # Internal transaction body, also used to hold the lock across a test interleaving.
     old = head_locked(db, scope, nowait=True)
+    return _switch_locked(db, scope, bounds, clock, old, expected_version=expected_version)
+
+
+def _switch_locked(db, scope, bounds, clock, old, *, expected_version):
+    # Caller holds the current head row and supplies the value read under that lock.
     if old != expected_version:
         raise VersionChanged("the active spend list has changed")
     with db.cursor() as cur:
