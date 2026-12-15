@@ -3776,5 +3776,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["发货对账早班重推覆盖晚班"], "scenarios": ["shipment-reconciliation-freshness"]}
+  },
+  {
+    "question": "MySQL 采集侧已封账，ClickHouse 收到的条数一样但漏了一个撤销，首页看板怎么保留旧版？",
+    "index_cues": ["MySQL 采集独立封账", "ClickHouse 等量漏撤销跨库门禁"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/README.md", "labs/clickhouse-visit-pv-uv/verify-upstream.sh", "labs/clickhouse-visit-pv-uv/upstream-seal.sql", "labs/clickhouse-visit-pv-uv/verify_upstream.py", "labs/clickhouse-visit-pv-uv/coverage-check.sql"]
   }
 ]

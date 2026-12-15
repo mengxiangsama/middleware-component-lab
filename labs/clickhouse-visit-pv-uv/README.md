@@ -232,3 +232,23 @@ sh labs/clickhouse-visit-pv-uv/verify-server.sh --uv-state
 从根目录执行 `sh labs/clickhouse-visit-pv-uv/verify-server.sh --screen-depth`。Linux x86_64、Python 3、curl、tar、sha512sum，无需 Docker 或 BI 账户；运行隔离回环 ClickHouse Server 22.8.5.29。[参数化 SQL](screen_depth.sql) · [测试数据及断言](verify_screen_depth.py)。入参分别是页面、UTC 起止时间、有效屏数上限。
 
 2026-12-15 OpenAI 托管 Debian 13 x86_64、Python 3.12.16 通过：有记录人数第 6 屏 1、第 7 屏 2；最深上报达到两个阈值均为 2。第 7 屏匿名次数 2，重复回执不扩计，按深度去重的错误对照仅 1 个会员。1013、其它页面、非法深度和结束端点都排除；空区间阈值为 0。未连接 Quick BI、生产埋点 SDK、事件冲突处理、真实页面曝光或大规模数据。[ClickHouse uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) · [官方 22.8.5.29 LTS 源码](https://github.com/ClickHouse/ClickHouse/tree/v22.8.5.29-lts)。
+
+<a id="mysql-source-seal"></a>
+
+## MySQL 采集侧独立封账，ClickHouse 看板不要拿收到的数据自证完整
+
+**解决什么问题？** 首页第二天某次访问被撤销，但分析库漏收撤销，另收一条订单页事件，明细总数仍是 4。直接刷新会保留错误的首页 PV 与登录 UV。
+
+**怎么用？** 采集库在有权声明日期结清的地方，以同一 InnoDB 事务保留版本清单、闭合日期和批次头。ClickHouse 刷新作业分别读取已提交的封账快照与接收到的明细。先对全量规范化版本做双向差集，再按最新版本筛页面、聚合和补零；检查通过才切换 Atomic 数据库中的日行和区间行。一条撤销或一条移出首页的记录也要对账，不能预先过滤。差异批次保持旧版并告警，查明缺失后使用更高批号重试。源仍在追加时切记锁定输入批次，不从两端各选“最新”。
+
+1. 按 [MySQL 表结构](upstream-seal.sql)记录源事件及按版本保留的封账内容。例程只有一个生产者，所有封账读发生在同一事务，提交过的批号及明细不再改写；线上需要写入权限保证、真正可信的关闭日期和多写者的截止位置。这里的源是隔离 MySQL 里的合成事件，不是线上采集证明。
+2. 在刷新作业接 [Python 取清单、落批次及验收](verify_upstream.py)。PyMySQL 读取源清单，ClickHouse HTTP 用 `JSONEachRow` 写预期表与接收表；后者在例程由单独的合成交付路径提供。生产可用文件、消息或 CDC 传明细，但需独立保存核验来源，不能用未验证的同一份下游明细派生两张表。
+3. 用[双向差集 SQL](coverage-check.sql)对齐事件 ID、版本、时间、页面、身份与是否撤销，再用已验证的仓库单发布者切换。若两个通道都漏掉，且源本身错称完整，这一门禁仍不能证明真实到访完整。数据量大时另设计有界批次和保留策略。
+
+```sh
+sh labs/clickhouse-visit-pv-uv/verify-upstream.sh
+```
+
+需要非 root 的 Linux x86_64、Python 3 / pip、curl、dpkg-deb。固定发行包临时下载，不需 Docker。[运行入口](verify-upstream.sh) · [官方 MySQL COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html) · [ClickHouse EXCHANGE](https://clickhouse.com/docs/sql-reference/statements/exchange) · [JSONEachRow](https://clickhouse.com/docs/interfaces/formats/JSONEachRow)。
+
+2026-12-16，北京时间，OpenAI 托管 Debian 13，CPython 3.12.16，PyMySQL 1.1.2，MySQL 8.0.46 InnoDB（回环 TLS）＋ ClickHouse Server 22.8.5.29（回环 HTTP）。未提交封账在另一连接不可见。错误批次清单和接收都是 4 条，漏撤销、多一条订单页事件，保持首页区间 3 PV/2 UV。正确新批次即使重投一条也发布为 2 PV/1 UV，第二天可信为 0；旧批及同批重放不切回。不涉及真实采集、CDC、多发布者、生产 BI 或多分片。

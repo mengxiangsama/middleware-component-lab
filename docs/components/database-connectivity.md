@@ -295,7 +295,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [首次付费统计与补录](../scenarios/first-payment-cohort.md)：完整支付历史分全站和品类算首付，补录后按受影响日期重建。见 [MySQL 查询与重建示例](../../labs/mysql-first-payment-backfill/README.md)，[只追加付款的并发影响日期](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)与[撤销无效事实导致首付后移或消失](../scenarios/first-payment-cohort.md#void-first-fact)。
 
-[首页访问量与登录人数](../scenarios/visit-pv-uv.md)：MySQL 按访问事件记次数、按范围去重非空会员 ID；日期维度保留空日。[MySQL 实测](../../labs/mysql-visit-pv-uv/README.md)。
+[首页访问量与登录人数](../scenarios/visit-pv-uv.md)：MySQL 按访问事件记次数、按范围去重非空会员 ID；日期维度保留空日。分析端另用 ClickHouse 时见[MySQL 封账与跨库核对](../scenarios/visit-pv-uv.md#mysql-source-seal)。[MySQL 实测](../../labs/mysql-visit-pv-uv/README.md)。
 
 [商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：在 MySQL 同事务产生带版本的完整快照与待发记录，Redis 检查版本，冷键从主库回填。
 

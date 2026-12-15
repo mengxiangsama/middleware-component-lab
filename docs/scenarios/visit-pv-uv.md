@@ -92,3 +92,11 @@ sh labs/mysql-visit-pv-uv/verify.sh
 **怎么用？** 先确认 1009 上报的是逐屏还是深度。保留「第几屏有记录／登录去重人数」；需要深度阈值时另算每人最高报告。用独立稳定回执防重，只计指定页面与功能，1013 不混入、匿名只算次数。
 
 [ClickHouse 22.8 真库结果与命令](../../labs/clickhouse-visit-pv-uv/README.md#screen-depth) · [查询](../../labs/clickhouse-visit-pv-uv/screen_depth.sql) · [测试断言](../../labs/clickhouse-visit-pv-uv/verify_screen_depth.py)。合成第 6 屏有记录 1 人，达到 6 屏 2 人，未验证真实埋点或改动看板。
+
+<a id="mysql-source-seal"></a>
+
+## 上游 MySQL 已封账，ClickHouse 等量漏撤销也先不发布
+
+只有采集侧能为批次及日期声明完整时，才从独立提交的 MySQL 封账表取清单，按批号与 ClickHouse 接收记录做双向版本核对。切勿从后者反推前者，也不要用总数代替差集。错批保留旧看板；完整新版才补零。同一去重身份跨日的逻辑不变。若已有可信文件清单，可用[单 ClickHouse 反例](#coverage-gate)，不必新建 MySQL。
+
+[真实 MySQL＋ClickHouse 运行结果](../../labs/clickhouse-visit-pv-uv/README.md#mysql-source-seal) · [运行入口](../../labs/clickhouse-visit-pv-uv/verify-upstream.sh) · [封账表](../../labs/clickhouse-visit-pv-uv/upstream-seal.sql) · [批次和测试](../../labs/clickhouse-visit-pv-uv/verify_upstream.py) · [差集 SQL](../../labs/clickhouse-visit-pv-uv/coverage-check.sql)。4 条对 4 条仍因漏撤销拒发；修复后首页从 3 PV/2 UV 到 2 PV/1 UV。两库真实联调，采集和交付事件为合成输入。
