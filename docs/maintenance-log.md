@@ -5158,3 +5158,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 云端 Debian 13.7 x86_64，JDK 21.0.13.1、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB、Connector/J 8.4.0、POI 6.0.0。运行 `sh labs/mysql-poi-shipment-detail-export/verify.sh`。最大 Java 明细列表 25,000→1,024；读回 25,003 条实明细、1 条空父单、125,023 分，文本 ID 和相同 SKU 的不同明细按顺序保留；只取首批漏 23,976 条。独立连接分页中提交的 999 分新行不进入本份一致性快照；注入第二批前读取异常，无已发布或遗留临时文件。未验证 JVM 堆峰值、压测、生产、HTTP、实际权限或对象存储。
 
 **检索与清理**　按发货 XLSX 明细分块和 subFetcher 等问题复核同一场景及直接证据链接；45 场景、307 检索案例、Skill 格式及项目发现检查通过，未调用实际模型。关闭隔离 MySQL、删除本轮 JAR、测试工作簿、POI 暂存、依赖下载和解包；Docker 未安装、无镜像或容器，不清理共享缓存。检出在发布核对后移除。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d0a4397d83bc123b0050eac1fe8342e4a5fd4508)。
+
+## 2026-12-15 13:00（北京时间）· 券包到期不在两页之间消失
+
+**选题与边界**　已有优惠券下单争锁、期限及购物车列表教程，并不覆盖券包页签。复现历史过滤的空档，把展示分类放在一个 SQL 片段，列表与总数共用；用明细 ID 给并列时间分页定序。官方资料核对 MySQL CASE、当前时间和一致性读。合成枚举，真实产品的作废、状态 2 和 NULL 含义需单独确认，展示不代替核销。
+
+**实测**　OpenAI 托管云 Debian 13.7 x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。运行 `sh labs/mysql-coupon-wallet-expiry/verify.sh`。合成 #11 到期前可用，等于或超过截止时展示为历史过期，存储仍是 0；旧 SQL 则从两页消失。无期限和已用正确分组，未定义状态另行核对，另一账户不泄漏。对照并列时间 ID 翻页、固定时间不冻结写入、同一只读快照保留相同列表；旧预览可见但真实数据库当前时点的资格查询拒绝。未执行核销，未验生产状态、MyBatis、HTTP 或容量。
+
+**检索与清理**　46 场景、308 检索案例，格式与项目发现通过，未调用模型。隔离实例、下载、解包和临时目录已清理，Docker 不存在且无新增镜像、容器或 JAR，不动共享缓存；核对远端后删除独立检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/521119c1f03bfb24af07e6d26402a165be2c0ee8)。
