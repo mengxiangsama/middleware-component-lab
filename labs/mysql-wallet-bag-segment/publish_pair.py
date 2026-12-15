@@ -8,6 +8,11 @@ def receive(conn, member, ref, side, units):
     if side not in ("WALLET", "BAG") or type(units) is not int or units <= 0:
         raise ValueError("bad leg")
     with tx(conn), conn.cursor() as cur:
+        # Both writers lock head -> plan. If this waits behind a publisher,
+        # the dispute is still committed against the correct reporting boundary.
+        cur.execute("SELECT last_seq FROM released_segment WHERE member_id=%s FOR UPDATE", (member,))
+        if cur.fetchone() is None:
+            return "BASELINE_REQUIRED"
         cur.execute("""
             SELECT seq FROM conversion_plan WHERE member_id=%s AND conversion_ref=%s FOR UPDATE
         """, (member, ref))
@@ -49,6 +54,13 @@ def publish_next(conn, member, *, before_commit=None):
         if head is None:
             return "BASELINE_REQUIRED", None
         last, wallet, bag = head
+        cur.execute("""
+            SELECT seq FROM conversion_dispute WHERE member_id=%s AND seq<=%s
+            ORDER BY seq LIMIT 1 FOR SHARE
+        """, (member, last))
+        historical = cur.fetchone()
+        if historical:
+            return "HISTORICAL_REVIEW", historical[0]
         seq = last + 1
         cur.execute("""
             SELECT units FROM conversion_plan WHERE member_id=%s AND seq=%s FOR SHARE
@@ -83,7 +95,10 @@ def publish_next(conn, member, *, before_commit=None):
 
 def snapshot(conn, member):
     return execute(conn, """
-        SELECT last_seq,wallet_units,bag_units,
-               (wallet_units + bag_units > 5000) AS included
-        FROM released_segment WHERE member_id=%s
+        SELECT r.last_seq,r.wallet_units,r.bag_units,
+               CASE WHEN EXISTS (
+                   SELECT 1 FROM conversion_dispute d
+                   WHERE d.member_id=r.member_id AND d.seq<=r.last_seq
+               ) THEN NULL ELSE (r.wallet_units + r.bag_units > 5000) END AS included
+        FROM released_segment r WHERE r.member_id=%s
     """, (member,))

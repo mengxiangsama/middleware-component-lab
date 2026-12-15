@@ -3733,5 +3733,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["零分退件待验收"], "scenarios": ["partial-refund-budget"]}
+  },
+  {
+    "question": "钱包和背包两边发布后已入选，之前的兑换又收到同号不同金额，怎样先从新名单隔离这位会员？",
+    "index_cues": ["已发布兑换迟到冲突", "名单资格待核查"],
+    "scenarios": ["wallet-bag-segment"],
+    "evidence": ["labs/mysql-wallet-bag-segment/README.md", "labs/mysql-wallet-bag-segment/publication.sql", "labs/mysql-wallet-bag-segment/publish_pair.py", "labs/mysql-wallet-bag-segment/verify_publication.py"]
   }
 ]

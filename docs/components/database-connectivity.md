@@ -269,7 +269,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [积分兑换撤销返还对账](../scenarios/wallet-redemption-reversal.md)：按原扣账识别错额和多笔，[MySQL 只读例程](../../labs/mysql-wallet-reversal-audit/README.md)及[同库全额返还一次](../../labs/mysql-wallet-reversal-write/README.md)。[多个原扣账同钱包累加](../scenarios/wallet-redemption-reversal.md#shared-balance)对照流水都已提交但余额被旧值覆盖；[返还与新兑换争余额](../scenarios/wallet-redemption-reversal.md#spend-vs-reversal)以钱包行锁为准；[交互式兑换终态回执](../scenarios/wallet-redemption-reversal.md#terminal-spend-receipt)避免旧拒绝后来扣分。
 
-[钱包和背包价值筛选](../scenarios/wallet-bag-segment.md)：[MySQL 实测](../../labs/mysql-wallet-bag-segment/README.md)区分读到不同时间与真正分开提交；后者另见[两边齐了才发布](../../labs/mysql-wallet-bag-segment/README.md#paired-publication)的 MySQL 并发和回滚实测。
+[钱包和背包价值筛选](../scenarios/wallet-bag-segment.md)：[MySQL 实测](../../labs/mysql-wallet-bag-segment/README.md)区分读到不同时间与真正分开提交；后者另见[两边齐了才发布](../../labs/mysql-wallet-bag-segment/README.md#paired-publication)的 MySQL 并发和回滚实测，已发布证据冲突另见[名单资格暂待核查](../scenarios/wallet-bag-segment.md#historical-conflict)。
 
 [前后 N 次活动候选](../scenarios/draw-window-candidates.md)：按权威顺序截取记录，再按成员去重，不把参与次数当资格权重。
 

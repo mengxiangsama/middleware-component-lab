@@ -16,7 +16,7 @@ CREATE TABLE conversion_leg (
     PRIMARY KEY (member_id,seq,side),
     FOREIGN KEY (member_id,seq) REFERENCES conversion_plan (member_id,seq)
 ) ENGINE=InnoDB;
--- A changed replay is evidence to hold a not-yet-published conversion.
+-- A changed replay holds the conversion or quarantines an already released member.
 CREATE TABLE conversion_dispute (
     member_id BIGINT NOT NULL,
     seq BIGINT NOT NULL,

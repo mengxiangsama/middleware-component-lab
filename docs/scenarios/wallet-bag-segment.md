@@ -19,3 +19,11 @@
 **怎么用？** 用同一笔兑换和每会员的连续序号核对两边，先齐的后笔不跨过前笔；报表一次发布余额、背包和序号。没齐先给旧版并标记进度，冲突保留待对账，不用于实时扣款。可原子写同库时，仍优先用一条聚合查询。
 
 [示例命令和 MySQL 8.0.46 结果](../../labs/mysql-wallet-bag-segment/README.md#paired-publication) · [成对发布事务](../../labs/mysql-wallet-bag-segment/publish_pair.py)：源合计短暂 5600，报表保持 5000 不误入选；两边齐后按序发布。另验真实发布者争锁、重投、回滚和冲突。本轮仅同实例独立提交的合成事实，不是实际跨库、生产余额、兑换 API 或 BI。
+
+<a id="historical-conflict"></a>
+
+## 已发布的兑换迟到冲突，先把会员标成待核查
+
+同号同边金额变了，停止把这一位会员用于新名单，同时保留已发布值作审计。用 `NULL` 表示待核查，不与未达门槛合并；只出可信入选，另列待核查数量。已齐的后续兑换也暂不推进，原内容重送不解除。若业务要求任何疑点立刻阻止整份导出，可用待核查计数作为全局发布门禁，但本例只验会员级隔离。
+
+[MySQL 运行与实测](../../labs/mysql-wallet-bag-segment/README.md#historical-conflict) · [表结构](../../labs/mysql-wallet-bag-segment/publication.sql) · [接收、冻结与读查询](../../labs/mysql-wallet-bag-segment/publish_pair.py) · [真实争锁验证](../../labs/mysql-wallet-bag-segment/verify_publication.py)：5100 从可信入选变待核查，另一个会员不受影响。不改原账，未实现重新审核、补发名单或 BI 接入。
