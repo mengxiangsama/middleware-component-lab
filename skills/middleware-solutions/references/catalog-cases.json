@@ -2632,5 +2632,21 @@
       "labs/mysql-wallet-reversal-write/spend.sql",
       "labs/mysql-wallet-reversal-write/verify_spend.py"
     ]
+  },
+  {
+    "question": "旧兑换请求不能因后续到账变成功，怎样保存余额不足最终回执？兑换断线查原号吗？",
+    "index_cues": [
+      "旧兑换请求不能因后续到账变成功",
+      "余额不足最终回执",
+      "兑换断线查原号"
+    ],
+    "scenarios": [
+      "wallet-redemption-reversal"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-reversal-write/README.md",
+      "labs/mysql-wallet-reversal-write/spend-receipt.sql",
+      "labs/mysql-wallet-reversal-write/verify_receipt.py"
+    ]
   }
 ]

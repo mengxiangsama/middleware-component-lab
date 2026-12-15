@@ -5,7 +5,8 @@ case "${1:-}" in
     "") runner=verify_write.py ;;
     --shared-balance) runner=verify_shared_balance.py ;;
     --spend) runner=verify_spend.py ;;
-    *) echo "usage: verify.sh [--shared-balance|--spend]" >&2; exit 2 ;;
+    --receipt) runner=verify_receipt.py ;;
+    *) echo "usage: verify.sh [--shared-balance|--spend|--receipt]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64

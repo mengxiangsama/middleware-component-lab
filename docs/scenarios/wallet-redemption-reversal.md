@@ -33,3 +33,11 @@
 **建议**：同库钱包在锁后读成功回执和判余额。成功返还才进可用余额；失败回滚不写返还或扣分记录。原请求成功过就按原结果回，不因当前余额不足而报失败。已拆成钱包服务时应查权威回执，不能直接读取其他库的待返金额。
 
 [运行与证据](../../labs/mysql-wallet-reversal-write/README.md#spend-vs-reversal) · [扣分表](../../labs/mysql-wallet-reversal-write/spend.sql) · [真实 MySQL 争锁例程](../../labs/mysql-wallet-reversal-write/verify_spend.py)。1000＋8000－7000＝2000；返还回滚时余额仍 1000，新扣分不入账。未联调实际兑换、跨库或生产服务。
+
+<a id="terminal-spend-receipt"></a>
+
+## 界面已提示余额不足，旧兑换请求不能因后续到账变成功
+
+**建议**：交互式兑换在 MySQL 同事务保存余额不足或已扣款的最终回执。原号已拒就继续拒；用户重新确认才开新请求。网络断开没收到结果时，查原号或按原参数重试，不自动开新号。后台明确允许等到账重试的命令可用另一策略，不与交互入口混用。
+
+[接入、命令和证据](../../labs/mysql-wallet-reversal-write/README.md#terminal-spend-receipt) · [表结构](../../labs/mysql-wallet-reversal-write/spend-receipt.sql) · [联调代码](../../labs/mysql-wallet-reversal-write/verify_receipt.py)。MySQL 8.0.46＋回环 HTTP 实测 A 拒绝后到账仍不扣；新确认 B 提交后丢回包可查原回执，重放不重复扣。未验真实 API 鉴权、网关与数据库提交断线。
