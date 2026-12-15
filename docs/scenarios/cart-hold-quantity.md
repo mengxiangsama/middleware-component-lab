@@ -1,4 +1,4 @@
-# 限时购物车改数量，怎样防止覆盖、重复占库存和续期？
+# 限时购物车改量和下单，怎样避免覆盖、重复占用和误释放？
 
 **解决什么业务问题？** 手机把同一件限时商品改到 3 件，平板稍后重发旧的「改为 2 件」。即使购物车字段一直存在、预留编号未变、倒计时也没延长，用户仍可能看到数量倒退。另一种情况是预留已结束，同一 SKU 又被加入，上一轮请求必须失效。
 
@@ -12,6 +12,7 @@
 | 同一预留可能同时修改、重试或乱序到达 | [预留 ID 加编辑版本](../../labs/redis-cart-hold-identity/README.md#edit-revision)，每个 SKU 单独比较。调用方须保存版本并处理冲突 | Redis 7.4.2，2026-12-15。并发只成功一次，改回原数量也能拒绝旧编辑 |
 | 同一预留内已保证有序，只担心到期后同 SKU 再预留 | [仅比较预留 ID](../../labs/redis-cart-hold-identity/README.md)，沿用两段值。无法阻止同一编号内的乱序覆盖 | Redis 7.4.2，2026-12-07 原验，2026-12-15 复跑并重现同编号覆盖 |
 | 只要给仍存在的字段保留原期限，且另有写入顺序保障 | [Redis 8 字段期限示例](../../labs/redis-cart-field-expiry/README.md)使用 `HSETEX FXX KEEPTTL`。字段存在不足以判断预留身份或编辑版本，丢掉的期限也不会恢复 | Redis 8.4.9，2026-12-07 验证写入、保留期限与过期拒绝。未验证双端竞争 |
+| 购物车已占库存，下单后谁能释放 | 同库在[单份](#order-handoff)或[整单事务](#multi-order-handoff)内交接。分库时[冻结待决](#cross-db-verdict)，[查单有歧义](#ambiguous-verdict)就推迟释放，代价是暂时少卖 | 2026-12-16，MySQL 8.0.46。同库单份及多 SKU，跨库仅单份，含回环 HTTP |
 | 已进入结算，问题是旧报价能否下单 | 转到[购物车报价与下单](checkout-stock-reservation.md#购物车改数量旧结算报价不要悄悄变更)，按购物车整体版本校验，已受理同键重试回原单 | [MySQL 8.0.46 独立实验](../../labs/mysql-cart-quote-revision/README.md)，2026-12-10。未与本 Redis 示例联调 |
 
 <a id="stock-receipt"></a>
@@ -21,7 +22,7 @@
 
 1. 库存服务使用[库存、预留、成功回执表](../../labs/mysql-redis-cart-hold/schema.sql)。加购或改量调用 [change](../../labs/mysql-redis-cart-hold/hold.py)，传服务端核验的会员、SKU、请求号、预留号、预期版本和绝对数量。先锁 SKU，再核对成功回执。同键原参直接返回原结果，换参数拒绝。新改量按差额扣还库存，原期限不变，写回执失败整笔回滚。
 2. 提交后调用 `refresh` 重读最新预留，修复 Redis 展示。客服只查证时从主库用 `lookup` 按会员、SKU 和原请求号取回执，未查到时结果仍可能在途。要继续提交同一意图时才保持原键原参有界重试。成功回执可以比当前版本旧，拒绝类结果不留回执。迟到编辑在拿锁后按数据库时间重新判断期限。
-3. 字段消失并不会归还库存。补扫按原预留号调用 `release_due`，只释放仍匹配且已到期的数量。重新预留后，旧释放和旧回执都不能改变新预留。进入下单时还需交接冻结凭证，跨库接管未验证，不能再扣一次。
+3. 字段消失并不会归还库存。补扫按原预留号调用 `release_due`，只释放仍匹配且已到期的数量。重新预留后，旧释放和旧回执都不能改变新预留。下单沿用原冻结，避免再扣一次。见[同库移交](#order-handoff)和[跨库单份预留的独立验证](#cross-db-verdict)，后者尚未串联这里的 Redis 展示。
 
 从仓库根运行[联调脚本](../../labs/mysql-redis-cart-hold/verify.sh)。macOS arm64 需 Python 3 和 pip、C 编译工具、make、curl、tar、shasum。详见[依赖、返回值和结果](../../labs/mysql-redis-cart-hold/README.md)与[逐项断言](../../labs/mysql-redis-cart-hold/verify_cart.py)。
 
@@ -78,3 +79,17 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 建单请求前后都可能断线，空应答不能区分“还没建单”和“已提交”。到期未处理的冻结仍保留；HTTP 查询截断或裁决内容不符同样不释放。补查原操作号，核对原预留、会员及数量后，明确提交才转订单占用，明确撤销才释放。在单库时优先沿用[原有同库移交](#multi-order-handoff)，避免不必要的待决流程。
 
 [运行与业务核对](../../labs/mysql-redis-cart-hold/README.md#cross-db-http-recovery) · [运行入口](../../labs/mysql-redis-cart-hold/verify-handoff.sh) · [HTTP 客户端判定](../../labs/mysql-redis-cart-hold/bridge_http.py) · [回环故障验证](../../labs/mysql-redis-cart-hold/verify_bridge_http.py) · [两库裁决事务](../../labs/mysql-redis-cart-hold/bridge.py)。两套真实 MySQL 与回环 HTTP；不是生产网关或支付测试。
+
+<a id="ambiguous-verdict"></a>
+
+### 分库查单同时说已提交和已撤销，库存能退吗？
+
+**先保留冻结。** 此处撤销是订单库决定不为本次操作建单，已建单后取消另见[关单与库存归还](order-unpaid-timeout.md)。一份 HTTP 200 回包里出现两次 `decision` 或数量，即使值相同也不能据此改账。在原始 JSON 解码时拒绝重名，按原操作号向订单主库补查。查到唯一、匹配的提交才转订单占用，明确撤销才归还。持续异常会占用可售额度，应告警并人工对账。已误放的库存需另查有无再次售出。
+
+| 当前情况 | 操作与边界 |
+| --- | --- |
+| 同一份建单请求出现两次决定 | 示例在写裁决之前返回 400。修复报文，先核对原号，不能据此认为先前的尝试已撤销。 |
+| 两次独立请求，同号同内容 | 读取同一裁决，重复恢复不再扣还。已做决定后，相反请求也不能翻转结果。 |
+| 查单字段重名，或字段唯一但预留数量不符 | 前者返回 `WAIT`，后者返回 `CONFLICT`。两者都不放库存，后者需核查原预留和请求参数。 |
+
+2026-12-16 在 Mac 用双 MySQL 8.0.46 和回环 HTTP 验证。执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http`，核对 5 件待决、1 件已释放，重查后订单占用 3 件、已释放 3 件。仅覆盖单份预留，未验多 SKU 跨库或生产网关。[前后结果和接入](../../labs/mysql-redis-cart-hold/README.md#ambiguous-verdict) · [解码与补查](../../labs/mysql-redis-cart-hold/bridge_http.py) · [双向故障与重试断言](../../labs/mysql-redis-cart-hold/verify_bridge_http.py)。

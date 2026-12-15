@@ -5,6 +5,19 @@ import json
 from bridge import apply_verdict
 
 
+def decode_verdict(payload):
+    # Inspect decoded names before a dict can silently overwrite the first decision.
+    def unique_fields(pairs):
+        fields = {}
+        for key, value in pairs:
+            if key in fields:
+                raise ValueError("duplicate verdict field")
+            fields[key] = value
+        return fields
+
+    return json.loads(payload, object_pairs_hook=unique_fields)
+
+
 def query(port, method, f, wanted=None):
     client = HTTPConnection("127.0.0.1", port, timeout=2)
     try:
@@ -18,7 +31,7 @@ def query(port, method, f, wanted=None):
             return None
         if response.length is None or not 0 < response.length <= 1024:
             return None
-        body = json.loads(response.read())
+        body = decode_verdict(response.read())
         if (not isinstance(body, dict) or body.get("operation") != f.operation.hex()
             or any(type(body.get(key)) is not int for key in ("hold_id", "member", "qty"))
             or body.get("decision") not in ("PENDING", "COMMIT", "ABORT")):

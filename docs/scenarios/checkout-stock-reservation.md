@@ -46,4 +46,4 @@
 
 [MySQL 8.0.46 运行命令与可核对结果](../../labs/mysql-checkout-region-rule/README.md) · [完整事务和竞争断言](../../labs/mysql-checkout-region-rule/check.py)。实测规则、地址或提交先行时的等待与结果，未接真实配送接口；库存预留、券和事件表是同事务占位记录。[发货地址快照](shipment-address-snapshot.md)则解决已下单后的履约地址归属。
 
-如果购物车在下单前**已经真实冻结库存**，不要重复套条件扣减；见[原冻结归属移交](cart-hold-quantity.md#order-handoff)，MySQL 单 SKU 实测同库转移与到期归还竞争。
+如果购物车在下单前**已经真实冻结库存**，不要重复扣减。见[原冻结归属移交](cart-hold-quantity.md#order-handoff)，同库可按[整单](cart-hold-quantity.md#multi-order-handoff)交接。订单和库存分库时见[单份预留的裁决](cart-hold-quantity.md#cross-db-verdict)，[查单结果有歧义](cart-hold-quantity.md#ambiguous-verdict)就保留冻结，按原号复查。

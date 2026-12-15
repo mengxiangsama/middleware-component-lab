@@ -66,7 +66,7 @@ PASS sweep: returned 4 once; old release and 4@2 replay leave new hold 202 at 1@
 2. 新提交读活跃预留，并在拿锁后另发一个取数据库时间的语句。截止时间等于当前即过期。旧报价失效重新确认，不换成当前购物车里的其它预留。示例用「每 SKU / 会员」请求范围、单一 SKU、整份占用移交；正式多行订单要固定锁顺序，把订单头、完整指纹和所有预留归属一起提交。
 3. 原子提交后刷新 Redis 展示，但 Redis 异步消失不负责库存归还。提交前失败回滚，购物车仍持有原件数；成功后，订单关单应由独立的订单预留流程归还，不能复用购物车超时路径。分库时这个锁不保护另一个权威源，需要另外设计状态交接与恢复协议。
 
-[原购物车表和改量](schema.sql) · [订单预留表](handoff.sql) · [原子归属转移](handoff.py) · [实测断言](verify_handoff.py)。从仓库根执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh`；非 root、Linux x86_64、Python 3/pip、curl、dpkg-deb、sha256sum。复用官方 MySQL 校验与回环临时实例，**本步骤没有运行 Redis**，与上方改量的组合证据分开。
+[原购物车表和改量](schema.sql) · [订单预留表](handoff.sql) · [原子归属转移](handoff.py) · [实测断言](verify_handoff.py)。从仓库根执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh`。使用普通用户，需 Python 3、pip 和 curl。Linux x86_64 需 dpkg-deb、sha256sum，macOS arm64 需 tar、shasum。复用官方 MySQL 校验与回环临时实例，**本步骤没有运行 Redis**，与上方改量的组合证据分开。
 
 2026-12-16，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。在 Performance Schema 核实真实行锁等待：下单先移交时，可售/购物车/订单为 2/0/3，超时扫描等待后归还 0；结算等锁跨过截止时，不建订单，仅由扫描归还一次至 5；重新冻结后旧请求不动新预留。另验旧版、原请求重试与改量冲突、转移回滚后恢复。未测多 SKU、支付、真实断线、线上 Redis 刷新、订单关单或跨库交接。
 
@@ -126,3 +126,38 @@ sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge
 ```
 
 2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、CPython 3.12.16/PyMySQL 1.1.2、两个独立 MySQL 8.0.46/InnoDB＋回环 TCP/HTTP。[客户端判定](bridge_http.py) · [SQL 状态转换](bridge.py) · [服务端断线实测](verify_bridge_http.py) · [运行脚本](verify-handoff.sh)。HTTP 仅是隔离测试用的内网契约，不带生产鉴权或加密；实际部署要做服务身份、准备凭证绑定和超时退避，并校验主库一致读。未测 Redis、支付、真实网关与负载、多 SKU 跨实例、主从切换、真实可售数量再次分配或长期扫尾。参照 [MySQL COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html)、[Python HTTP 客户端](https://docs.python.org/3.12/library/http.client.html)。
+
+<a id="ambiguous-verdict"></a>
+
+### 查单 HTTP 200 里出现两个相反的决定
+
+**解决什么业务问题？** 冻结 3 件后订单已经提交，查单回包却在 `"decision":"COMMIT"` 后又写了一次 `"decision":"ABORT"`。如果直接取最后一个值，库存就会被错误释放。反过来，已经撤销的 2 件也可能被记到不存在的订单上。
+
+**建议怎么使用？** 同库优先用[本地事务](#order-handoff)。必须分库时，在接收原始字节的第一处检查字段唯一性。库存服务继续按[原号查裁决](#cross-db-verdict)，用暂时保留冻结换取核查时间。
+
+1. 订单入口先校验准备凭证，示例假定调用方可信。参见 [do_POST](verify_bridge_http.py)，单次请求的字段重复就返回 400，不执行 `decide`。网络重试应保持原操作号和原参数。合法的同号重发返回已持久化的决定。
+2. 库存恢复任务在 [query](bridge_http.py) 中用 `decode_verdict` 处理原始响应。`object_pairs_hook` 在构造字典前逐个检查解码后的名称，连同值重名和 Unicode 转义后重名都拒绝。若网关或框架已把内容合成字典，丢掉的冲突信息无法在这里还原。
+3. 遇到重复字段时 `reconcile` 返回 `WAIT`，到期扫描也跳过待决行。限次退避重查订单主库，持续异常转人工对账。若原操作号一致但预留、会员或数量不符，[apply_verdict](bridge.py) 返回 `CONFLICT`。仅在可信结果与原冻结匹配时，锁定库存行并应用一次。若历史数据已被误放，先核查是否又被售出，本例不自动反转终态。
+
+**复现与验收**　从仓库根目录以普通用户运行。macOS arm64 需 Python 3、pip、curl、tar 和 shasum，可访问 MySQL 官方发行站及 PyPI。[脚本](verify-handoff.sh)调用[隔离环境脚本](../mysql-commission-settlement/mysql-macos-env.sh)，校验发行包并使用临时目录。无需已有服务、Redis 或 Docker。
+
+```sh
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http
+```
+
+[双实例夹具](verify_bridge.py)核验端口、版本和不同的 server UUID。[故障用例](verify_bridge_http.py)从订单库读出真实决定，在计算响应长度之前追加第二个字段，返回完整 HTTP 200。用 `SELECT op,qty FROM booked_order` 查订单库，并在库存库用 `SELECT state,SUM(qty) FROM reserved GROUP BY state ORDER BY state` 逐步断言。进程退出即清掉临时库，直接检查脚本退出码为 0 和下列输出。
+
+```text
+duplicate field in POST: 400, no verdict or order; ambiguous GET: WAIT, FENCED 5 / FREE 1, booked 3
+expired unresolved and truncated GET remain fenced; original verified decision converges to ORDER 3 / FREE 3 once
+```
+
+| 检查点 | 两库实际结果 |
+| --- | --- |
+| [原客户端](https://github.com/mengxiangsama/middleware-component-lab/blob/36089a4ce170174ebd2328a85d7bea34c483cfe4/labs/mysql-redis-cart-hold/bridge_http.py)加上两次相反决定的回包测试 | 订单表只有 `commit` 3 件。该预留却是 `FREE`，另一个已撤销的预留成为 `ORDER`。 |
+| 修复后收到同样两份响应 | 两次均为 `WAIT`。订单仍只有 3 件，3 件加 2 件仍处于 `FENCED`，只有未交接的 1 件正常到期。即使重名的是操作号、预留号、会员、数量字段，或转义后才同名的决定字段，也会拒绝这份回包。 |
+| 重发合法请求，再按原号查到唯一的决定，连续恢复两次 | 3 件转订单，撤销的 2 件归还，加到期的 1 件共释放 3 件。第二次不重复变更。 |
+
+2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两个 MySQL Community 8.0.46 InnoDB 实例及回环 HTTP。另回归无参数、`--multi` 和 `--bridge`。本次覆盖单份预留的状态分账与恢复，未接入真实网关、服务鉴权、支付、自动扫尾、Redis 或跨库多 SKU，未测试再次销售和 Linux 新用例。
+
+参考 [Python JSON 重名处理与解码接口](https://docs.python.org/3.13/library/json.html)、[CPython 3.13.7 解码测试](https://github.com/python/cpython/blob/v3.13.7/Lib/test/test_json/test_decode.py)、[RFC 8259 第 4 节](https://www.rfc-editor.org/rfc/rfc8259.txt)、[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

@@ -257,7 +257,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 [限时购物车库存与回执](../scenarios/cart-hold-quantity.md#stock-receipt)在 SKU 锁内同事务调整占用并保留成功结果，提交后按当前预留[修复 Redis 展示](../../labs/mysql-redis-cart-hold/README.md)。
 [购物车已冻结转订单](../scenarios/cart-hold-quantity.md#order-handoff)：同库内只转原占用，不再扣可售；比较到期归还与订单接管。
 [多 SKU 冻结整单移交](../scenarios/cart-hold-quantity.md#multi-order-handoff)：同库固定加锁顺序，第二行失败回滚首行和订单头。
-[分库交接待决冻结](../scenarios/cart-hold-quantity.md#cross-db-verdict)：双 MySQL 以原操作号查裁决，未知不释放。另验[建单回包丢失及裁决截断](../scenarios/cart-hold-quantity.md#cross-db-http-recovery)。
+[分库交接待决冻结](../scenarios/cart-hold-quantity.md#cross-db-verdict)用两套 MySQL 验证按原操作号查裁决，未知时保留冻结。回环 HTTP 实测[断线与截断](../scenarios/cart-hold-quantity.md#cross-db-http-recovery)及[同一查单结果含两个相反决定](../scenarios/cart-hold-quantity.md#ambiguous-verdict)。
 
 [购物车版本与旧报价](../../labs/mysql-cart-quote-revision/README.md)：下单和改数量锁同一根行，旧报价拒绝，已受理原单仍可重试。
 

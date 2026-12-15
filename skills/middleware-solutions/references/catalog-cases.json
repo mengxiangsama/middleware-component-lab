@@ -3837,5 +3837,36 @@
     "index_cues": ["跨库建单 HTTP 回包丢失", "裁决查询截断保留冻结"],
     "scenarios": ["cart-hold-quantity"],
     "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/verify-handoff.sh", "labs/mysql-redis-cart-hold/bridge_http.py", "labs/mysql-redis-cart-hold/verify_bridge_http.py", "labs/mysql-redis-cart-hold/bridge.py"]
+  },
+  {
+    "question": "订单库查单返回 HTTP 200，同一段 JSON 先说已提交又说已撤销，过期的购物车冻结能退吗？",
+    "index_cues": ["分库查单同时提交和撤销"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/bridge_http.py", "labs/mysql-redis-cart-hold/verify_bridge_http.py", "labs/mysql-redis-cart-hold/verify-handoff.sh", "labs/mysql-redis-cart-hold/bridge.py"]
+  },
+  {
+    "question": "订单库已经裁决不建单，查单响应里重复写了 decision，库存会被错误转给订单吗？",
+    "index_cues": ["撤销后查单重复裁决字段"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/bridge_http.py", "labs/mysql-redis-cart-hold/verify_bridge_http.py", "labs/mysql-redis-cart-hold/verify-handoff.sh", "labs/mysql-redis-cart-hold/bridge.py"]
+  },
+  {
+    "question": "结算查单回包写了两遍数量且值一样，可以当成同一次正常重试吗？",
+    "index_cues": ["购物车查单数量字段重复"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/bridge_http.py", "labs/mysql-redis-cart-hold/verify_bridge_http.py", "labs/mysql-redis-cart-hold/verify-handoff.sh", "labs/mysql-redis-cart-hold/bridge.py"]
+  },
+  {
+    "question": "已冻结的购物车建单，单次 POST 含两个决定，和网络丢包后同号重发有什么区别？",
+    "index_cues": ["建单重复字段与同号重试"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/mysql-redis-cart-hold/README.md", "labs/mysql-redis-cart-hold/bridge_http.py", "labs/mysql-redis-cart-hold/verify_bridge_http.py", "labs/mysql-redis-cart-hold/verify-handoff.sh", "labs/mysql-redis-cart-hold/bridge.py"]
+  },
+  {
+    "question": "多 SKU 跨库存实例移交时，生产网关如何验证整单准备凭证并自动扫尾？",
+    "index_cues": ["多SKU跨库移交生产网关验签与自动扫尾"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["跨库移交未知保留冻结", "多个SKU预留一起移交"], "scenarios": ["cart-hold-quantity"]}
   }
 ]
