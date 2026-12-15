@@ -27,9 +27,10 @@ def lock_source(db, payment):
 
 def refund_locked(db, payment, refund_id, cents, *, staged=lambda: None):
     # All writers for this path acquire original payment before account.
-    promoter, _, _ = lock_source(db, payment)
+    promoter, _, lifecycle = lock_source(db, payment)
     pending, = sql(db, "SELECT pending FROM account WHERE promoter=%s FOR UPDATE", (promoter,))[0]
-    result = reverse_locked(db, payment, refund_id, cents)
+    result = reverse_locked(db, payment, refund_id, cents,
+                            persist_review=True, after_append=staged if lifecycle == "SETTLED" else lambda: None)
     if result[0] == "APPLIED":
         delta = result[1] - result[2]
         if not 0 <= delta <= pending:
@@ -148,6 +149,31 @@ def exercise(config, _data):
             assert balance("release-first") == (0,199)
             assert payment(b"settle-first") == (0,199,"SETTLED")
 
+        def review_rows():
+            return sql(obs, """SELECT refund_id,payment_id,refund_minor,prior_net_minor,new_net_minor
+                               FROM commission_refund_ledger WHERE disposition='SETTLED_REVIEW'""")
+
+        expected = ((b"late", b"settle-first", 100, 199, 199),)
+        assert review_rows() == expected
+        # Read / replay through new connections: no in-process queue required.
+        assert apply_refund(cfg,b"settle-first",b"late",100) == ("SETTLED_RECONCILE",)
+        assert apply_refund(cfg,b"settle-first",b"late",101) == ("CONFLICT",)
+        assert apply_refund(cfg,b"other",b"late",100) == ("CONFLICT",)
+        assert apply_refund(cfg,b"settle-first",b"R1",100) == ("CONFLICT",)
+        try:
+            with tx(first):
+                refund_locked(first,b"settle-first",b"fault-case",80,staged=fail_after_writes)
+        except RuntimeError as error:
+            assert str(error) == "abort all three writes before commit"
+        else:
+            raise AssertionError("expected review enqueue rollback")
+        assert review_rows() == expected
+        assert apply_refund(cfg,b"settle-first",b"fault-case",80) == ("SETTLED_RECONCILE",)
+        assert sorted(review_rows()) == [(b"fault-case", b"settle-first", 80, 199, 199), *expected]
+        assert balance("release-first") == (0,199)
+        assert payment(b"settle-first") == (0,199,"SETTLED")
+        assert payment(b"other") == (0,1,"PENDING")
+        print("durable review: 2 refund IDs, same replay unchanged, conflicting reuse rejected globally; rollback then retry; no extra money movement")
         assert apply_refund(cfg,b"zero-commission",b"full",199) == ("APPLIED",1,0)
         with tx(first):
             assert release_locked(first,b"zero-commission") == ("RELEASED",0)

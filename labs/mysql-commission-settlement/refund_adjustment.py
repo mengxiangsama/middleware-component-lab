@@ -23,33 +23,45 @@ class ReplayRace(Exception):
     pass
 
 
-def reverse_locked(db, payment, refund, amount, *, after_append=lambda: None):
+def append_receipt(db, refund, payment, amount, before, after, disposition):
+    try:
+        sql(db, "INSERT INTO commission_refund_ledger VALUES (%s,%s,%s,%s,%s,%s)",
+            (refund,payment,amount,before,after,disposition))
+    except pymysql.err.IntegrityError as exc:
+        # Both branches share the refund identity. Release locks and retry
+        # the entire transaction on this specific primary-key collision.
+        if exc.args[0]!=1062:
+            raise
+        raise ReplayRace from exc
+
+
+def reverse_locked(db, payment, refund, amount, *, after_append=lambda: None, persist_review=False):
     """Call inside a transaction; input is already proven final/confirmed."""
     rows = sql(db, """SELECT paid_minor,rate_bps,refunded_minor,net_minor,lifecycle
                       FROM pending_commission WHERE payment_id=%s FOR UPDATE""", (payment,))
     if not rows:
         return ("PAYMENT_MISSING",)
-    prior = sql(db, """SELECT payment_id,refund_minor,prior_net_minor,new_net_minor
+    prior = sql(db, """SELECT payment_id,refund_minor,prior_net_minor,new_net_minor,disposition
                        FROM commission_refund_ledger WHERE refund_id=%s""", (refund,))
     if prior:
-        original_payment, original_amount, before, after = prior[0]
-        return ("REPLAY",before,after) if (original_payment,original_amount)==(payment,amount) else ("CONFLICT",)
+        original_payment, original_amount, before, after, disposition = prior[0]
+        if (original_payment, original_amount) != (payment, amount):
+            return ("CONFLICT",)
+        if disposition == "SETTLED_REVIEW":
+            return ("SETTLED_RECONCILE",)
+        return ("REPLAY",before,after)
     paid, rate, refunded, available, lifecycle = rows[0]
     if lifecycle!="PENDING":
+        if persist_review:
+            append_receipt(db, refund, payment, amount, available, available, "SETTLED_REVIEW")
+            after_append()
         return ("SETTLED_RECONCILE",)
     if amount>paid-refunded:
         return ("OVERPAID",)
     cumulative = refunded+amount
     target = rounded(paid-cumulative,rate)
     assert available==rounded(paid-refunded,rate)
-    try:
-        sql(db, "INSERT INTO commission_refund_ledger VALUES (%s,%s,%s,%s,%s)",
-            (refund,payment,amount,available,target))
-    except pymysql.err.IntegrityError as exc:
-        # Only refund_id is unique in this insert. Release the transaction before reread.
-        if exc.args[0]!=1062:
-            raise
-        raise ReplayRace from exc
+    append_receipt(db, refund, payment, amount, available, target, "APPLIED")
     after_append()
     sql(db, "UPDATE pending_commission SET refunded_minor=%s,net_minor=%s WHERE payment_id=%s",
         (cumulative,target,payment))

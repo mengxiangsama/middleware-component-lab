@@ -3782,5 +3782,11 @@
     "index_cues": ["MySQL 采集独立封账", "ClickHouse 等量漏撤销跨库门禁"],
     "scenarios": ["visit-pv-uv"],
     "evidence": ["labs/clickhouse-visit-pv-uv/README.md", "labs/clickhouse-visit-pv-uv/verify-upstream.sh", "labs/clickhouse-visit-pv-uv/upstream-seal.sql", "labs/clickhouse-visit-pv-uv/verify_upstream.py", "labs/clickhouse-visit-pv-uv/coverage-check.sql"]
+  },
+  {
+    "question": "佣金已经结转后收到退款，怎么让财务能持久查到又不直接扣可提现？",
+    "index_cues": ["佣金已结转退款持久待核对", "晚退款凭证不扣提现"],
+    "scenarios": ["commission-settlement-replay"],
+    "evidence": ["labs/mysql-commission-settlement/README.md", "labs/mysql-commission-settlement/refund-adjustment.sql", "labs/mysql-commission-settlement/refund_adjustment.py", "labs/mysql-commission-settlement/refund_release.py"]
   }
 ]

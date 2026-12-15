@@ -121,3 +121,22 @@ sh labs/mysql-commission-settlement/verify.sh --refund-release
 | 全额退款后的净佣金为 0 | 结转回执记 0，重放还是 0，账户没有结转流水 |
 
 用 MySQL `performance_schema` 分别观察到两笔真实锁等待。此例不做真实资金、退款渠道、实际佣金合同、大批量同时结转、跨库或提现追缴。参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [事务提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+<a id="late-refund-review"></a>
+
+## 结转后才收到退款，留一条长期可查的待对账凭证
+
+**解决什么问题？** 原付款已把 199 分转到可提现。随后收到一笔已证实的退款，如果只返回“待核对”而不落库，Worker 重启或确认丢失后财务可能找不到它。从可提现扣款也不是这条接入规则。
+
+**怎么用？** 在余额服务的退款入口，先验证退款终态及其原付款归属，再用稳定退款号进入短事务，保持「原付款 → 佣金账户」锁顺序。已结转时用同一个退款唯一键写 `SETTLED_REVIEW`；原付款号、退款金额和原已结转净额作为证据。不动余额，不写扣款流水，不改付款的累计待结算退款字段。未结转分支的有效入账标记是 `APPLIED`。两种结果共享唯一键，因此不能把已送审的退款换个付款号再入账。实际退款号若只在商户或渠道内唯一，需先加相应命名空间。
+
+同号同内容返回原结论；金额或原付款变化退回冲突核对。读财务待核对清单按 `disposition='SETTLED_REVIEW'`，计算已冲回时只用 `disposition='APPLIED'` 或账户流水。前后净额相同不代表退款金额为零。当前例子只保留事实，不判断退款是否合法、应追缴多少或能否扣可提现余额；结案、分页、数据迁移、保留期和冲回账本都需单独设计。不要把工作队列删除等同于结案。
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --refund-release
+sh labs/mysql-commission-settlement/verify.sh --refund-adjustment
+```
+
+[统一凭证表](refund-adjustment.sql) · [事务内登记与重放](refund_adjustment.py) · [同库竞争与待核对验收](refund_release.py)。参照 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和 [MySQL 提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+2026-12-16 北京时间，OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。追踪实际付款主键锁等待：结转先提交后，独立连接查得一条待核对；新连接重送不新增，同号改额或换原付款被拒，也不能把已冲回号换到待核对分支。注入待核对写入后回滚，再送按原键留凭证；最终两个退款号、可提现仍 199 分，无额外账户流水。未联调渠道、提现、财务人工确认、恢复备份或跨库。

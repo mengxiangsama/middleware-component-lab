@@ -59,3 +59,11 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 同库、按付款整笔结转时，两条路径按「原付款 → 佣金账户」顺序加锁。退款先提交，按扣回后的 198 分结转，另一笔的 1 分继续待结算；结转先提交，晚退款进入待核对分支，示例不直接追回 199 分。重复退款和结转均按原身份返回历史结果，净额 0 不写假转账。
 
 [MySQL 同库联调和命令](../../labs/mysql-commission-settlement/README.md#refund-release-race) · [事务与断言](../../labs/mysql-commission-settlement/refund_release.py)。真实主键锁分别验证了两种顺序，账户流水与付款级净额在一个事务更新；已结转追缴、持久化财务任务和真实提现未验证。
+
+<a id="late-refund-review"></a>
+
+## 结转后收到已确认退款，怎样留给财务核对而不动余额？
+
+用原退款号登记独立可查的待核对凭证，不从可提现里直接扣钱。待结算冲回和已结转核对共用退款唯一键，防同号跨付款重入；同内容重送返回原结论。财务列表按待核对状态筛，不把这笔退款当作已冲回。一旦已有余额入账，纠错和实际追缴走另外的批准账务流程。
+
+[运行与核对](../../labs/mysql-commission-settlement/README.md#late-refund-review) · [凭证表](../../labs/mysql-commission-settlement/refund-adjustment.sql) · [退款入口](../../labs/mysql-commission-settlement/refund_adjustment.py) · [结转竞争及回滚实测](../../labs/mysql-commission-settlement/refund_release.py)：结转后仍为 199 分，两条不同退款各留一条待核对；重送不多记。未验实际财务结案或打款。
