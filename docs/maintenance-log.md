@@ -5500,3 +5500,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　`sh labs/mysql-shipment-shift-coverage/verify.sh --cutover`，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS。新版先暂不可见，回滚保留旧版；旧 Worker 真实等待仓主键后拒绝切换点旧回执。切换前仍欠的旧班可补 7；切换点被换走的旧 0 留审计，不进新班；新班从待完成到缺报，提交后才是真零，另一仓仍为 3。原固定排班脚本回归通过。未验证动态监控清单、生产审批与时点审计。
 
 **检索与清理**　50 场景、448 标注用例与项目发现通过；未调用客户端模型。临时实例、驱动、发行包和数据已清除，Docker 不存在、JAR 基线不变，不动共享缓存。远端确认后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/486efa812e1956974c9301ed5206a8e0e4ab49fa)。
+
+## 2026-12-16 07:30（北京时间，Mac）· 复查甲票却收到乙票引用，怎样让其他运单继续收件
+
+**选题与入口**　从 `b366c4b5` 同步。原错票留作未确认，单一待确认名额下三次投递都是错票，后面的正常回执仍在等待。为[快递复查](scenarios/carrier-create-unknown.md#wrong-ticket)增加可选的[错票留证和处置](../labs/python-carrier-create-unknown/verify_delivery.py)。沿用预登记和发布绑定，区别同引用运单冲突。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/55e8aae43493f3ba0a3a9c1773e92aa249a5c742) · [命令与结果](../labs/python-carrier-create-unknown/README.md#wrong-ticket)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3、nats-py 2.13.0。未绑定及隔离回滚不确认，提交后确认前强停消费者。第五次投递仅保留一份证据，甲票仍隔离，乙票凭自己的消息恢复，待投递和待确认均为 0。同引用换主单另记冲突。缺主单、字段重名、原票状态不符或已有不同证据都不确认。最终三次通过，含一次从零安装。固定流，每票一次额外复查，使用合成回执，未验真实承运商、丢失发布确认后的补绑、同名流重建或实际交运。
+
+**回归与检索**　原回环 HTTP、强停恢复、JetStream 重投三组修改前后输出一致。根项目 Maven 通过 11 项、跳过 3 项。Skill 元数据和链接检查通过，50 个场景、454 条标注用例。新增五问能定位示例和证据，同名流重建后自动解锁一问标为缺口。另抽查 18 条既有线索。未安装或调用客户端 Skill。
+
+**清理**　测试进程已退出，临时流、SQLite、安装包、隔离依赖及构建 JAR 已清理。Docker 仅清点。独立检出和校验模块留到远端核实，后续清理记录在本机。
