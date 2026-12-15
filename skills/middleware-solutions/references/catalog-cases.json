@@ -3674,5 +3674,21 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["撤回未齐发货批次"], "scenarios": ["shipment-file-import"]}
+  },
+  {
+    "question": "订单库存分库，购物车已过期但结算结果未知，怎么不误释放并拦住撤销后的迟到建单？",
+    "index_cues": [
+      "跨库移交未知保留冻结",
+      "订单撤销裁决拦迟到建单",
+      "查无订单不是撤销"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/verify_bridge.py"
+    ]
   }
 ]

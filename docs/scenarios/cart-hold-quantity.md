@@ -64,3 +64,9 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 ### 结算包含两份预留，一份失效则整单不转
 
 同库时使用固定 SKU 加锁顺序，拿齐锁后才决定所有预留是否有效。建单与每行移交放在同一事务，第二行失败则连订单头和第一行的变更都回滚。按整单原请求键和规范行集合重试，倒序同内容仍是同一单。[运行与结果](../../labs/mysql-redis-cart-hold/README.md#multi-order-handoff) · [事务](../../labs/mysql-redis-cart-hold/multi_handoff.py) · [第二行故障与到期断言](../../labs/mysql-redis-cart-hold/verify_multi_handoff.py)。仅实测同库，不代表跨库交接。
+
+<a id="cross-db-verdict"></a>
+
+### 库存与订单分库，未知结果先保留待决冻结
+
+准备回执锁定原占用，订单库同事务落「建单与提交裁决」或「禁止迟到建单的撤销裁决」。库存只据此完成接管或归还；查无、读失败或购物车倒计时结束都不是裁决。实测两台独立 MySQL 实例，不含生产服务认证、跨服务消息或断线。[命令、状态分账与范围](../../labs/mysql-redis-cart-hold/README.md#cross-db-verdict) · [同号裁决与恢复](../../labs/mysql-redis-cart-hold/bridge.py) · [双实例断言](../../labs/mysql-redis-cart-hold/verify_bridge.py)。
