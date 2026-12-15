@@ -3157,5 +3157,20 @@
     "index_cues": ["优惠券每人限领", "最后一张优惠券并发", "售罄后原请求重放", "配额拒绝不扣库存"],
     "scenarios": ["coupon-claim-quota"],
     "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/check.py"]
+  },
+  {
+    "question": "购物车有普通商品和限送商品，结算预览通过，但提交时省份或配送规则改了，怎么重验又不拒绝已成功原单？",
+    "index_cues": [
+      "限送商品下单重验",
+      "配送省份规则改版",
+      "预览通过提交被拒"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-checkout-region-rule/README.md",
+      "labs/mysql-checkout-region-rule/check.py"
+    ]
   }
 ]

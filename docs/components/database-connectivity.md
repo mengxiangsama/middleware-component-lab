@@ -379,3 +379,5 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 用半开时间区间和 GiST 排他约束，让同月台重叠预约由数据库拒绝；相邻时段仍可用。[实测：卸货预约窗口](../../labs/postgres-dock-slot-exclusion/README.md)。
 
 [批量复制 SKU 的身份与冲突](../scenarios/catalog-sku-copy-identity.md)：Node 计划用精确大整数；MySQL 同事务写目标行和回执，冲突不覆盖。
+
+- **结算限送**：[按提交时规则复核配送省份](../scenarios/checkout-stock-reservation.md#限送商品预览通过提交时规则或地址已变)：MySQL 同库锁定规则版本与地址，保护新订单，并保留已受理订单的原请求回执。
