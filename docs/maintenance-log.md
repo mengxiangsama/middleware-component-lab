@@ -5392,3 +5392,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --multi` 及无参数单 SKU 回归。第二行版次不同、第二个明细实际触发 SQL 错误均无半单，两个冻结原样。成功每 SKU 可售/购物车/订单为 3/0/2，换行顺序返回原订单。Performance Schema 看到实际等锁跨截止，无新增订单，过期预留仅归还一次。未验 Redis、跨库、支付、取消订单、已提交回包断线或吞吐；待办保留跨库权威与恢复。
 
 **检索与清理**　50 场景、404 标注用例，格式、链接、发现通过，未运行客户端模型。两个隔离实例退出，下载与解包已移除；Docker 不存在，无新 JAR，未触碰共享缓存。远端核对后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1f596227f0385e71072fa0ab16100da42e66683f)。
+
+## 2026-12-16 01:00（北京时间，Mac）· 下架发布断线后，重复确认可能指向另一份库存
+
+**选题与入口**　从 `4997b59` 同步，快进到 `3e029b3` 保留购物车批量交接更新。旧发布器仅检查流名和序号，实测同号的在售 7 件会让 MySQL 下架误记已发。现对重复确认读回原消息，核对序号、主题、消息 ID 和正文。[场景与取舍](scenarios/stock-display-out-of-order.md#stock-publish-tcp) · [命令与证据](../labs/mysql-redis-stock-view/README.md#stock-publish-tcp) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8ff7b248eb84dc691b14ab89bedc9f5ac424efda)。
+
+**真实联调**　macOS 26.5 arm64、CPython 3.13.7，MySQL 8.0.46、NATS Server 2.15.3 文件流和 Redis 7.4.12。三次通过，含一次全新下载与编译。存入前断开 TCP 后补发，存入后断开则重复确认匹配原文并补记成功。同号异内容保留冲突，锁内重验后升版修复，旧消息被拒且原过期点不变。普通发布器已暂停，恢复调度前仍需人工裁决原行。未测多发布者、自动隔离、掉电或集群切换。
+
+**回归与检索**　库存基础、旧 RDB 恢复、多仓版本、回填、跨仓调拨、Broker 停启、丢弃发布确认七组通过。根项目 Maven 通过 11 项、跳过 3 项。Skill 格式与本地链接检查通过，索引覆盖 50 个场景、410 条标注用例。按流程验证 5 个问题命中代码和证据，集群自动隔离保留缺口，另抽查 16 条已有线索。未安装或调用客户端。
+
+**清理**　测试进程均已退出，临时数据库、回环代理、消息文件、发行包、驱动、构建产物与独立 Maven 缓存已清理。Docker 仅清点。一次性检出与校验依赖在远端核实后清理，结果记入本机活动记录。
