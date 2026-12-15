@@ -17,6 +17,7 @@
 | catalog-sku-price-publication | [商城 SKU 价格发布](catalog-sku-price-publication.md) | 未定价 SKU；扩列后默认零价；商城推荐最低价显示零；占位零与真实零价；旧价格回填覆盖新价；无可展示价格；未定价放最后；真实零价和空价翻页；跨进无价区；Java 接口把无价变零元；Jackson 显式空价；下架后接口不显示免费 |
 | product-title-search | [商品标题搜索与批量导入纠错](product-title-search.md) | 商品改名后旧词仍命中；搜旧词返回新标题；商品替换导入漏删旧词；改用UPSERT后旧标题仍命中；商品索引检查通过仍误命中；核对商品外部内容表；商品索引重建提交繁忙；商品索引重建回滚；商品标题子串搜索；中文商品名片段搜不到；已有商品缺历史索引；商品标题全文检索；商品关键词和有货过滤；站内搜按价格排序；FTS5商品标题；商品旧关键词搜出改名后的结果 |
 | catalog-sku-copy-identity | [批量复制 SKU 的身份与冲突](catalog-sku-copy-identity.md) | 复制 SKU 的长 ID 加 10；同条码两个 SKU；目标主键冲突整批回滚 |
+| catalog-sku-spec-resolution | [商城选规格和确定加购 SKU](catalog-sku-spec-resolution.md) | 只选颜色不能加购；规格组合完整匹配；缺尺码有唯一库存；零规格默认 SKU；同规格多报价 |
 | box-visit-sales-scope | [箱子访问与实付口径](box-visit-sales-scope.md) | 箱子筛选有实付却零访问；详情事件没有箱子键；箱子访问未知与零；页面访问和订单维度不同；箱子转化归因；箱子改分类历史金额；当前目录与下单时分类；分类历史缺失或重叠；箱子详情点错行；长箱子编号JSON舍入；文本维度与原值筛选 |
 | box-gift-transaction-boundary | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 箱子发布失败奖品还在；奖品查询读旧版；接口 REQUIRES_NEW；Spring 自调用事务；奖品关联一起回滚；REQUIRES_NEW 取连接超时；并发箱子发布占满 Hikari；AFTER_COMMIT 插入成功未落库；发布审计另开事务 |
 | login-session-availability | [Redis 登录会话故障与恢复](login-session-availability.md) | Redis登录挂了；登录态不可用；Redis故障重新登录；会话丢失；退出失败重试；退出后恢复旧RDB；退出成功又恢复登录；只退出一台设备；恢复快照后只有会话表记录；退出只删了会话表；会话表锁超时；会话表文件丢失；Redis和会话表一起回退；503不清登录态；跨实例登录；登录写入响应丢失；退出删除响应丢失；退出503却已失效；登录写入超时；鉴权读取超时；会话查空和超时；退出超时重试；Spring Session 过滤器503；停库保留登录Cookie；恢复旧草稿 |

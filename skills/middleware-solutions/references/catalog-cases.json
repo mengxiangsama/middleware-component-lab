@@ -3109,5 +3109,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["关单告警堵住后续工单"], "scenarios": ["order-unpaid-timeout"]}
+  },
+  {
+    "question": "商城 SKU 规格数量不固定，只选颜色却只剩一个尺码有库存，可以直接加购吗？",
+    "index_cues": ["只选颜色不能加购", "规格组合完整匹配", "缺尺码有唯一库存", "零规格默认 SKU"],
+    "scenarios": ["catalog-sku-spec-resolution"],
+    "evidence": ["labs/mysql-sku-spec-resolution/README.md", "labs/mysql-sku-spec-resolution/resolve.sql"]
   }
 ]
