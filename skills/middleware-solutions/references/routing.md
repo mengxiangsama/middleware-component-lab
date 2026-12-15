@@ -20,6 +20,7 @@
 | 循环领奖有流水却没加分、少加积分、历史流水缺入账凭证 | [余额异常与原号恢复](../../../docs/scenarios/repeatable-reward-claim.md#missing-points-account) | 先核实原号和实际增量。未核清不推进、不补发。区分到账丢回包、手工补发批次对账和已作废轮次。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 改价后旧游标还在用，刚查过版本又为什么读到新版价格 | [JDBC 续页代号与行同快照](../../../docs/scenarios/box-list-price-view.md#versioned-price-cursor) | 同库原子更新，短事务读同一快照，旧游标请重刷；不是固定旧清单或真实 HTTP 的游标签名。 |
+| 商城改价清缓存后又显示旧价、未定价，或下架后仍有价 | [推荐页版本缓存](../../../docs/scenarios/catalog-sku-price-publication.md#price-cache) | 先核对主库聚合和 Java 空值。库里正确、旧查询晚写缓存时按列表版本读。会员券价另看访客视图，提交订单要重新核价。 |
 | 数据库先捞一页，再改成会员价，低价箱子为什么不在首页 | [MySQL 有效价全局排序](../../../docs/scenarios/box-list-price-view.md#mysql-price-page) | 同价靠稳定 ID；变价可跨游标移动，短事务快照不等于跨 HTTP 固定清单。 |
 | 退出后同一列表地址仍显示上一位会员的价，旧标记会不会返回 304 | [个性列表响应](../../../docs/scenarios/box-list-price-view.md#http-personalized-response) | 先验证身份切换、实际响应体与缓存指令；JDK 回环没有联调真实缓存或会话系统。 |
 | 盲盒列表游客显示零元，登录后价格和排序不一致 | [访客价格视图](../../../docs/scenarios/box-list-price-view.md) | 缺券与真零不同；列表排序用同一结果，别拿它当限品优惠券门槛、核销或实付统计。 |

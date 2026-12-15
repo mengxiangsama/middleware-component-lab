@@ -3788,5 +3788,48 @@
     "index_cues": ["佣金已结转退款持久待核对", "晚退款凭证不扣提现"],
     "scenarios": ["commission-settlement-replay"],
     "evidence": ["labs/mysql-commission-settlement/README.md", "labs/mysql-commission-settlement/refund-adjustment.sql", "labs/mysql-commission-settlement/refund_adjustment.py", "labs/mysql-commission-settlement/refund_release.py"]
+  },
+  {
+    "question": "商城刚发布 17.49 元，推荐页明明清了缓存，怎么又显示未定价？",
+    "index_cues": ["推荐页清缓存后旧价回填"],
+    "scenarios": ["catalog-sku-price-publication"],
+    "evidence": ["labs/mysql-sku-price-publication/README.md", "labs/mysql-sku-price-publication/PriceCache.java", "labs/mysql-sku-price-publication/VerifyPriceCache.java", "labs/mysql-sku-price-publication/verify.sh", "labs/mysql-sku-price-publication/generation.sql"]
+  },
+  {
+    "question": "商品换了最低价，为什么取全表最大的 SKU 版本号还是 1，拿它当缓存键靠谱吗？",
+    "index_cues": ["最大SKU版本没变"],
+    "scenarios": ["catalog-sku-price-publication"],
+    "evidence": ["labs/mysql-sku-price-publication/README.md", "labs/mysql-sku-price-publication/PriceCache.java", "labs/mysql-sku-price-publication/VerifyPriceCache.java", "labs/mysql-sku-price-publication/generation.sql"]
+  },
+  {
+    "question": "推荐页查版本后正好赶上改价，慢查询会把新版金额写入旧版缓存吗？",
+    "index_cues": ["最低价查询与版号同快照"],
+    "scenarios": ["catalog-sku-price-publication"],
+    "evidence": ["labs/mysql-sku-price-publication/README.md", "labs/mysql-sku-price-publication/PriceCache.java", "labs/mysql-sku-price-publication/VerifyPriceCache.java", "labs/mysql-sku-price-publication/generation.sql"]
+  },
+  {
+    "question": "最后一个在售 SKU 下架后如何让推荐页缓存显示无价，免费商品仍显示 0.00？",
+    "index_cues": ["下架后缓存区分免费和无价"],
+    "scenarios": ["catalog-sku-price-publication"],
+    "evidence": ["labs/mysql-sku-price-publication/README.md", "labs/mysql-sku-price-publication/PriceCache.java", "labs/mysql-sku-price-publication/VerifyPriceCache.java", "labs/mysql-sku-price-publication/verify_dto.py"]
+  },
+  {
+    "question": "不同 SKU 同时改价，会不会把推荐页的列表版本号只加一次？",
+    "index_cues": ["两件商品争用价格版本行"],
+    "scenarios": ["catalog-sku-price-publication"],
+    "evidence": ["labs/mysql-sku-price-publication/README.md", "labs/mysql-sku-price-publication/PriceCache.java", "labs/mysql-sku-price-publication/VerifyPriceCache.java", "labs/mysql-sku-price-publication/generation.sql"]
+  },
+  {
+    "question": "商品价格版本记录没了，本机还缓存着旧金额，可以先显示或继续改价吗？",
+    "index_cues": ["价格版本行丢失拒绝旧缓存"],
+    "scenarios": ["catalog-sku-price-publication"],
+    "evidence": ["labs/mysql-sku-price-publication/README.md", "labs/mysql-sku-price-publication/PriceCache.java", "labs/mysql-sku-price-publication/VerifyPriceCache.java", "labs/mysql-sku-price-publication/generation.sql"]
+  },
+  {
+    "question": "商城价格主库回档后复用了旧版号，有多个 JVM 的缓存时，能自动换命名空间并保证不会串价吗？",
+    "index_cues": ["价格库回档自动换代并跨JVM验证"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["推荐页清缓存后旧价回填"], "scenarios": ["catalog-sku-price-publication"]}
   }
 ]

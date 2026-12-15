@@ -2,7 +2,7 @@
 
 **解决什么问题？** 历史礼品 SKU 被关联到商城商品，新增字段读到默认的 0 元和上架；推荐查询把这个 0 当成真价。
 
-**怎么用？** 为商城价单独加发布状态。使用真实、已核准的商城报价进行回填；不拿礼品价当商城价。发布和回填由 MySQL 校验版本，原子更新 SPU、价格、状态与版本。推荐 SQL 只看已发布上架的 SKU。
+**怎么用？** 为商城价单独加发布状态。使用真实、已核准的商城报价进行回填；不拿礼品价当商城价。发布和回填由 MySQL 校验版本，原子更新 SPU、价格、状态与版本。推荐 SQL 只看已发布上架的 SKU。需要缓存公开推荐列表时，另见[按列表版本隔离旧回填](#price-cache)。
 
 1. **迁移和切换。** [夹具](schema.sql)先写旧行，后跑 [扩列](migrate.sql)。旧字段为兼容保留原默认，新状态默认为 PENDING。上线应先盘点所有读写方，确认实际在售老价的来源，填好这些老价的发布状态；启用有门禁的读路径，再允许新老 SKU 的待定迁移扩量。否则旧查询仍可能暴露零价，或新查询因老价未标记而短暂无价。在生产先验证表限制、元数据锁与版本，不能把夹具的 INSTANT 成功视为无阻塞承诺。
 2. **查询。** 检查 [READ 查询](verify_price.py)，将 `mall_status` 和 `price_state` 条件都写在 LEFT JOIN 的 ON 中，保留没有可展示价的 SPU。非空零价是合法示例，不要用 `COALESCE(MIN(...),0)` 混淆。
@@ -12,7 +12,7 @@
 sh labs/mysql-sku-price-publication/verify.sh
 ```
 
-需要非 root Linux x86_64、Python 3.12、pip、curl、dpkg-deb。临时回环实例，无实际商城凭据。2026-12-14 在 OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB／回环 TLS 独立实测：
+原验证使用非 root Linux x86_64、Python 3.12、pip、curl、dpkg-deb。新版脚本也支持 [macOS arm64](#price-cache)。临时回环实例，无实际商城凭据。2026-12-14 在 OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB／回环 TLS 独立实测：
 
 | 对照 | 三个 SPU 的最低价或更新结果 |
 | --- | --- |
@@ -52,8 +52,70 @@ sh labs/mysql-sku-price-publication/verify.sh --page
 
 1. 用 [SQL](display-price.sql) 从 SPU 左连合格 SKU；过滤条件放在连接上，无价 SPU 仍能留在列表。
 2. Java repository 用可空 BigDecimal 栏位，映射到 [展示 DTO](PriceResponse.java)。新接口例：`{"spuId":"2","priceState":"PRICED","displayPrice":"0.00"}` 对比 `{"spuId":"3","priceState":"UNPRICED","displayPrice":null}`。客户端先判状态，再决定是否展示金额；结算应重新核价，不信展示 DTO。
-3. 运行：`sh labs/mysql-sku-price-publication/verify.sh --dto`。需要 x86_64 Linux、JDK 21（含 keytool）、Python 3、MySQL 8.0.46、Connector/J 8.4.0、Jackson Databind/Core 3.3.0 与 annotations 2.23。脚本用隔离 MySQL、回环 TLS；复用[依赖清单](../mysql-jackson-box-drilldown/artifacts.txt)并验 SHA-256，无需 Maven 缓存。
+3. 运行：`sh labs/mysql-sku-price-publication/verify.sh --dto`。原验证使用 x86_64 Linux、JDK 21（含 keytool）、Python 3、MySQL 8.0.46、Connector/J 8.4.0、Jackson Databind/Core 3.3.0 与 annotations 2.23。脚本用隔离 MySQL、回环 TLS；复用[依赖清单](../mysql-jackson-box-drilldown/artifacts.txt)并验 SHA-256，无需 Maven 缓存。
 
 2026-12-15：真实 MySQL → Connector/J → DTO → Jackson，再读取实际 JSON 核对字段类型及是否存在。负对照 `getDouble` 将真零、SQL NULL 都读成 0，只有 `wasNull()` 区分。好路径读到 “19.99”、合法 “0.00” 与显式 JSON null；另一个连接尚未提交价格时仍为空，提交后是 “17.49”，下架后又为 null，独立免费商品始终保留 “0.00”。未验证 HTTP、MyBatis 映射、旧前端兼容、缓存和真实结算。
 
 [JDBC ResultSet](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/ResultSet.html) · [Connector/J 类型转换](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-type-conversions.html) · [Jackson 3.3](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.3)
+
+<a id="price-cache"></a>
+## 推荐列表的旧查询晚回来，会盖掉刚发布的新价格吗？
+
+**解决什么问题？** SPU 3 还没定价时，旧请求已开始读库。运营发布 17.49 元，服务清除缓存，新请求也已写回 17.49。若所有结果共用一个键，晚完成的旧查询仍会把价格改回空值。这个例子还保留一个确实免费的商品，方便检查接口有没有把空值当成零。
+
+**建议怎么使用？** 对读多写少、聚合比查一行版本昂贵的固定公开列表，可以用 MySQL 确定读取哪一版，用 Caffeine 复用该版聚合。若不能统一改造写入方或数据库聚合很便宜，直接用[原查询](display-price.sql)更简单。允许短时旧价的展示也可以考虑[提交后失效](../spring-cache-caffeine/README.md)，但需另处理在途查询。本次只对照手工清键与按版本缓存。
+
+### 接到发布与推荐服务
+
+- **写端**　在[原表](schema.sql)和[价格字段](migrate.sql)之外，给这份公开列表建立[版本行](generation.sql)。[PriceCache.publish](PriceCache.java) 在同一事务中按 SKU 预期版本更新，成功才执行 `generation=generation+1`。行锁让不同 SKU 的两个发布者依次推进版本。若把 `MAX(price_version)` 当列表版本，SKU 301 首次发布时自己的版本从 0 变成 1，SKU 102 已是第 1 版，全表最大值不变。
+- **读端**　每个请求使用独立主库连接，关闭自动提交，隔离级别为 `REPEATABLE READ`。首次普通读版本建立一致快照，命中直接复用。未命中时将同一连接传给 [PriceResponse.read](PriceResponse.java) 执行聚合，提交后再按该版本写入 Caffeine。换连接、使用另一条读副本或改成逐语句快照都可能混入不同版本的数据。
+- **接口**　在同一 JVM 复用下面的 `prices` 实例。配置 `maximumSize(4)` 限制缓存条目数，读旧版的请求可以返回旧版。API 应明确这个观察时点。金额为十进制字符串，未定价仍带 `displayPrice: null`。不要让展示价格直接决定付款金额。
+
+```java
+// 初始化一次，query 为 display-price.sql 的内容
+var prices = new PriceCache(connection -> PriceResponse.read(connection, query));
+// 每次请求读取一次
+PriceCache.Page page = prices.read();
+String body = PriceResponse.JSON.writeValueAsString(page.cards());
+```
+
+本例沿用[夹具](verify_dto.py)的回环 TLS 连接。项目中将 `PriceResponse.db()` 换成业务数据源，用最小权限账户。当前只有一个固定查询，版本号即缓存键。店铺、币种、可见范围、过滤、排序或分页参数不同时应隔离对应结果。访客权益另见[按访客报价](../../docs/scenarios/box-list-price-view.md)。
+
+### 如何运行并核对
+
+2026-12-16 在 macOS 26.5 arm64，OpenJDK 21.0.5、Python 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46 InnoDB、Connector/J 8.4.0、Caffeine 3.3.1、Jackson Databind/Core 3.3.0 与 annotations 2.23 上实测。非 root 用户准备包含 javac 和 keytool 的 JDK 21、Python 3 和 pip、curl、tar、shasum 与下载网络。从仓库根运行下列命令。
+
+```sh
+sh labs/mysql-sku-price-publication/verify.sh --cache
+```
+
+[启动脚本](verify.sh)默认下载并校验 MySQL 发行包、[四个 JDBC 与 JSON 依赖](../mysql-jackson-box-drilldown/artifacts.txt)及 Caffeine JAR。也可把 `LAB_MYSQL_MAC_ROOT`、`LAB_PYMYSQL_DIR`、`LAB_PRICE_JARS` 分别指向同版本 MySQL 程序根目录、Python 驱动目录与五个 JAR 所在目录。仍使用新建的隔离实例。核对退出码 0 和以下输出。
+
+```text
+PASS MAX(price_version) stays 1; single key: null -> evict -> 17.49 -> late null
+PASS late v1 reads null after v2 commit; new request keeps 17.49; aggregates=2
+PASS stale edit rejected; staged 3.50 invisible; rollback keeps v2 and 19.99
+PASS unlisting v3: 19.99 / 0.00 / explicit null; repeated read hits v3
+PASS missing revision blocks warm read and rolls back SKU; repaired v4, v5 minimum=3.50
+PASS second SKU writer waits on revision row; v5 during wait, v7 = 6.75 / 0.00 / 17.49
+temporary instance removed
+```
+
+同日回归默认模式、`--page` 和 `--dto`，原查询、分页与 JSON 断言通过。上文历史记录保留各自原验证日期。
+
+[并发测试](VerifyPriceCache.java)让第一个读者拿到 v1 后暂停，等第二个读者取得已提交的 v2 才继续执行旧聚合。单键对照在清除后写回新值，再被同一份迟到的旧结果覆盖。按版本读取时 v1、v2 各聚合一次，其后再读 v2 无需第三次聚合。这里统计缓存加载次数，另有独立核对查询。每次读取都经过版本查询，命中也会访问主库。
+
+| 业务操作 | 核对结果 |
+| --- | --- |
+| 旧编辑再次提交，另一笔降价写入后回滚 | 旧编辑影响 0 行。写者看到 3.50，其他读者仍为 v2 的 19.99，回滚后查库一致。 |
+| SKU 301 下架 | v3 第三个商品没有价格，第二个商品保持 0.00。实际序列化并解析 JSON 核对，第二次读取仍能命中整页。 |
+| 故意移除版本行 | 已缓存 v3 也拒绝读取。更新 SKU 103 后找不到版本行，整笔回滚。核对原表后人为设置 v4，重新发布得到 v5。 |
+| 同时改两个 SKU | 通过 InnoDB 锁等待记录确认第二个写者在版本行的主键上等待。等待中读 v5，两个事务提交后读 v7，三个商品依次是 6.75、0.00 和 17.49。 |
+
+### 失败与限制
+
+同一预期版本重试影响 0 行时，重新核对 SKU 和原操作，不能直接推定上一次成功。死锁或超时要退出整笔事务再做有限重试。提交结果不明时先查可信业务回执。本例没有实现回执、自动重试或重复回源合并。并发冷读可能重复做聚合。单行版本也会让写者排队。
+
+只演示已关联 SKU 改价与上下架。迁移前须让关联改变、批量回填、增删商品等所有影响结果的写入同事务更新版本。若将上面的旧示例直接当成另一条写入路径，会漏更新。版本丢失时停止依赖缓存，先查清已提交状态和已用版本上界。示例已知旧上界为 3，才手工恢复到 4。主库回档后无法证明版本未复用时，应先隔离旧缓存及在途回填，切换可信的新命名空间。未验证回档、多 JVM、跨库、实际前端、生产容量或 Linux 上的新增模式。
+
+[InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [事务隔离](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html) · [锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) · [Caffeine 3.3.1 Cache](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/Cache.java) · [返回价格发布场景](../../docs/scenarios/catalog-sku-price-publication.md#price-cache)

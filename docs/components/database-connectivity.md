@@ -233,6 +233,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 [优惠券限领与总量](../../labs/mysql-coupon-claim-quota/README.md)：单活动锁下同时验证原请求回执、会员额度和发行总量。
 [发券时保存有效期](../../labs/mysql-coupon-claim-quota/README.md#grant-validity)：滚动与固定截止、编辑模板后的原券回执及到期边界。
 
+[推荐页改价后又出现旧价](../scenarios/catalog-sku-price-publication.md#price-cache)时，发布和推进列表版本同事务完成，读端在可重复读快照里查版本与最低价。见 [MySQL 与 Caffeine 并发实测](../../labs/mysql-sku-price-publication/README.md#price-cache)。
+
 [SKU 规格子集与完整匹配](../../labs/mysql-sku-spec-resolution/README.md)：浏览允许未选齐，加购必须校验当前商品的完整轴和值，再复核可售性。
 
 [拆包订单发货时间](../../labs/mysql-shipment-line-allocation/README.md#order-fulfillment-milestones)：从原行和权威交运事实区分首次、发齐、取消余量后结单。

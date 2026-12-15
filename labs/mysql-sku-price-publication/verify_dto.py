@@ -11,7 +11,7 @@ from verify import interrupt, main
 from verify_price import LIVE, ddl
 
 
-def exercise(cfg, data, jars):
+def exercise(cfg, data, jars, cache=False):
     with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as sql:
         sql.execute("CREATE DATABASE price_dto")
         sql.execute("USE price_dto")
@@ -20,6 +20,8 @@ def exercise(cfg, data, jars):
         assert sql.execute(LIVE, (1, "19.99", True, 102, 0)) == 1
         assert sql.execute(LIVE, (1, "3.50", False, 103, 0)) == 1
         assert sql.execute(LIVE, (2, "0.00", True, 201, 0)) == 1
+        if cache:
+            ddl(sql, "generation.sql")
     trust = data.parent / "price-ca.p12"
     pw = "isolated-fixture-public-ca"
     subprocess.run(["keytool", "-importcert", "-noprompt", "-alias", "mysql-lab-ca",
@@ -29,11 +31,23 @@ def exercise(cfg, data, jars):
     env = dict(os.environ, LAB_JDBC_PORT=str(cfg["port"]), LAB_JDBC_PASSWORD=cfg["password"],
                LAB_JDBC_TRUST=trust.as_uri(), LAB_JDBC_TRUST_PASSWORD=pw)
     here = Path(__file__).resolve().parent
-    subprocess.run(["java", "--class-path", str(jars / "*"), str(here / "PriceResponse.java"),
-                    str(here / "display-price.sql")], env=env, check=True, timeout=35)
+    classpath = str(jars / "*")
+    entry = str(here / "PriceResponse.java")
+    if cache:
+        classes = data.parent / "classes"
+        classes.mkdir()
+        subprocess.run(["javac", "-proc:none", "-d", str(classes), "-cp", classpath, entry,
+                        str(here / "PriceCache.java"), str(here / "VerifyPriceCache.java")],
+                       check=True, timeout=25)
+        classpath = str(classes) + os.pathsep + classpath
+        entry = "VerifyPriceCache"
+    subprocess.run(["java", "--class-path", classpath, entry, str(here / "display-price.sql")],
+                   env=env, check=True, timeout=35)
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, interrupt)
-    server, base, lib, jars = (Path(x).resolve() for x in sys.argv[1:])
-    main(server, base, lib, exercise=lambda cfg, data: exercise(cfg, data, jars))
+    if len(sys.argv) < 5 or sys.argv[5:] not in ([], ["--cache"]):
+        raise SystemExit("usage: verify_dto.py MYSQLD BASE LIB JARS [--cache]")
+    server, base, lib, jars = (Path(x).resolve() for x in sys.argv[1:5])
+    main(server, base, lib, exercise=lambda cfg, data: exercise(cfg, data, jars, len(sys.argv) == 6))

@@ -2,12 +2,13 @@
 
 **解决什么业务问题？** 老 SKU 扩字段后默认商城价 0、默认上架。一旦提前关联到 SPU，即使另一件实际卖 ¥19.99，推荐页只按上架算最低价也会显示 ¥0。
 
-**建议怎么使用？** 将「价格已确认发布」与「是否上架」分开。MySQL 只对关联到该 SPU、仍上架、已发布的 SKU 取 `MIN`。有意发布的零价可保留（前提是产品规则允许）；完全没有可显示价格时保留 `NULL`，接口不要转成零。
+**建议怎么使用？** 将「价格已确认发布」与「是否上架」分开。MySQL 只对关联到该 SPU、仍上架、已发布的 SKU 取 `MIN`。有意发布的零价可保留（前提是产品规则允许）；完全没有可显示价格时保留 `NULL`，接口不要转成零。若查库已正确，但清缓存后旧价又出现，见[按列表版本缓存](#price-cache)。
 
 | 方案 | 适用与取舍 | 证据 |
 | --- | --- | --- |
 | 只按上架取最低价，或过滤所有 0 | 前者会混入未定价 SKU；后者只适用于确认禁用零价的系统，但仍不能代替发布状态 | [反例实测](../../labs/mysql-sku-price-publication/README.md) |
 | 发布标志 + 版本化回填 + 已发布集合取最低价 | 对已有零价默认的表，不用先区分零的来源就能让未完成的行不参加展示；须安排旧价确认和读写切换 | [MySQL 实测与命令](../../labs/mysql-sku-price-publication/README.md) · [测试代码与查询](../../labs/mysql-sku-price-publication/verify_price.py) |
+| 列表发布版本 + Caffeine 本地缓存 | 多次读同一份公开列表，所有写入都能推进版本。减少重复聚合，写者会争用版本行 | [迟到回填、版本丢失与并发改价](#price-cache) |
 | 使用可空的新商城价，并发布时联合校验上架 | 新表或能改读写契约时可避免用 0 作占位符；仍要定义草稿、版本与权威价格 | 本例未验证可空字段迁移，不能假定旧客户端能读空 |
 
 接入位置：发布服务把 SPU 关联、商城价、上架状态和版本一笔写入；回填仅填「仍待确认且版本未变」的 SKU；推荐列表从已发布集合取价。排队回填影响 0 行就重新读版本，不能盲换版本强写。商品报价与库存结算是不同检查；会员券排序见[列表按当前访客报价](box-list-price-view.md)。
@@ -29,3 +30,22 @@
 **建议**：MySQL 返回可空 DECIMAL，Java 用可空 BigDecimal，不将 NULL 读成基础类型零。展示 DTO 单独表达 `UNPRICED` 与 `PRICED`；若 API 约定显式 null，独立保护该字段免被全局非空过滤。已有客户端不应直接换金额字段类型。
 
 [接入、命令及验证范围](../../labs/mysql-sku-price-publication/README.md#nullable-price-dto) · [聚合 SQL](../../labs/mysql-sku-price-publication/display-price.sql) · [Java/Jackson 代码](../../labs/mysql-sku-price-publication/PriceResponse.java)。真实 MySQL 8.0.46、Connector/J 8.4.0、Jackson 3.3.0 验证 ¥19.99、免费 ¥0.00 和未定价 null；价格发布提交后才可见，下架恢复未定价。未验 HTTP、现有 MyBatis/前端映射或缓存。
+
+<a id="price-cache"></a>
+## 商城刚改价，清完推荐页缓存怎么又变成了未定价？
+
+**解决什么问题？** 商品从无价变为 17.49 元。清掉缓存、新查询填入 17.49 后，早先开始的查询才返回，覆盖同一个键。下架时也可能把已撤下的价格填回来。
+
+**建议怎么使用？** 如果直接聚合能满足请求量，沿用[已发布最低价查询](../../labs/mysql-sku-price-publication/display-price.sql)。若同一份公开列表被反复读取、聚合开销明显，而且每次请求可以读主库的一行版本，则按列表发布版本缓存。每个请求以首次读到的已提交版本为准。在途请求可以完成旧版，新请求不能命中旧版。
+
+1. 发布服务在一个 InnoDB 事务中同时修改 SKU 和[列表版本](../../labs/mysql-sku-price-publication/generation.sql)。单条 SKU 的版本用来拒绝过期编辑。不同 SKU 可以同时为第 1 版，取全表最大值会漏掉发布。
+2. 推荐服务在同一个可重复读事务中先读版本，命中 Caffeine 就跳过聚合，未命中才在同一连接取价。事务提交后只按读到的版本缓存不可变结果。[读取与发布代码](../../labs/mysql-sku-price-publication/PriceCache.java)复用[可空价格 DTO](../../labs/mysql-sku-price-publication/PriceResponse.java)，下架后无价仍为显式 null，合法零价仍为 0.00。
+3. 所有影响价格和展示范围的写入都得一并推进版本。做不到时优先直接查库。版本行不可用时暂停读写并核账，不用旧缓存兜底。会员价还要区分[访客和权益](box-list-price-view.md)，结算时另行核价。
+
+在非 root 的 macOS arm64 上准备 JDK 21、Python 3 和 pip、curl、tar、shasum 及下载网络，从仓库根执行[脚本](../../labs/mysql-sku-price-publication/verify.sh)。
+
+```sh
+sh labs/mysql-sku-price-publication/verify.sh --cache
+```
+
+**2026-12-16 实测**　MySQL 8.0.46、Connector/J 8.4.0、Caffeine 3.3.1、Jackson 3.3.0。旧请求晚填 null 后，新请求仍命中 17.49。两个发布者同时修改不同 SKU，第二个在列表版本行上等待。两笔提交后列表从第 5 版升至第 7 版，两处改价都保留。见[测试数据与启动方式](../../labs/mysql-sku-price-publication/verify_dto.py)、[并发断言](../../labs/mysql-sku-price-publication/VerifyPriceCache.java)及[完整输出、回滚与恢复边界](../../labs/mysql-sku-price-publication/README.md#price-cache)。仅覆盖单 JVM、单主库和固定公开列表，未验多实例、读副本、回档、真实客户端或结算。
