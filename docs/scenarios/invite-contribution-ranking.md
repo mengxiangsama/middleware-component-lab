@@ -16,7 +16,7 @@
 sh labs/mysql-invite-ranking/verify.sh
 ```
 
-合成数据已验证固定版本前后页、跨月、同额、已付筛选、版本可见性和隔离。未验证真实账本、支付渠道、接口签名、发布者并发和存储成本。
+合成数据已验证固定版本前后页、跨月、同额、已付筛选、版本可见性和隔离。实付排名未验证真实账本、支付渠道、接口签名、发布者并发和存储成本。按佣金排序的月消费名单另有[并发发布验证](#concurrent-spend-publication)。
 
 
 <a id="monthly-spend-filter"></a>
@@ -38,7 +38,7 @@ sh labs/mysql-invite-ranking/verify.sh
 
 **建议怎么使用？** 小列表且浏览期间必须一致时，在 MySQL 将同一读视图的成员、已存佣金、实付状态及来源就绪一并发布；第 1 页返回已选版本，下一页绑定邀请人、月份、版本和筛选。显式刷新才换版本；切筛选回第一页，可沿用该版本。只要最新而不要求跨页固定时，使用[实时列表](#monthly-spend-filter)。
 
-[MySQL 发布与翻页](../../labs/mysql-invite-ranking/consumption_snapshot.py) · [运行与边界](../../labs/mysql-invite-ranking/README.md#pinned-monthly-spend)。真实 MySQL 8.0.46 验证实时第 2 页会重复一人；旧版本仍只给剩下的 99 分／零佣金成员、总数 3，新版本显示新入榜、总数 4。已验未提交不可见、回滚、行数上限拒绝，未验证多个发布者、生产数据或大列表。
+[MySQL 发布与翻页](../../labs/mysql-invite-ranking/consumption_snapshot.py) · [运行与边界](../../labs/mysql-invite-ranking/README.md#pinned-monthly-spend)。真实 MySQL 8.0.46 验证实时第 2 页会重复一人；旧版本仍只给剩下的 99 分／零佣金成员、总数 3，新版本显示新入榜、总数 4。已验未提交不可见、回滚、行数上限拒绝，本节为单发布者，多个发布任务需看[现行版检查](#concurrent-spend-publication)。未验证生产数据或大列表。
 
 <a id="snapshot-retirement"></a>
 
@@ -55,3 +55,16 @@ sh labs/mysql-invite-ranking/verify.sh
 **建议**：在 MySQL 为每个邀请人和月份保存现行版指针。发布和清理先锁同一行；发布成功时标记旧版退役，清理重验候选不是现行版且已超过留存期才删。首页同条 SQL 选择指针和数据，旧页仍绑定原版，不跨版本续页。已有实时列表且不承诺跨页稳定时，不需要这套版本回收。
 
 [接入、命令及实测](../../labs/mysql-invite-ranking/README.md#active-snapshot-retention) · [MySQL 事务](../../labs/mysql-invite-ranking/retention.py) · [表结构](../../labs/mysql-invite-ranking/retention.sql)。真实 MySQL 8.0.46 验证同范围争锁不删、切版回滚、十分钟逻辑截止点前后、清理回滚及现行空榜外键保护；没有接真实调度、API 或生产库。
+
+<a id="concurrent-spend-publication"></a>
+
+## 邀请月榜刚显示已消费，怎么发了更大的版号又变成待统计？
+
+**若是新刷首页回退，先查发布事务。** 同一邀请人、同一月份的两个发布任务即使依次拿到了指针锁，后一个也可能复用早已建立的读视图。版号体现了生成顺序，无法证明付款数据更新。若只是停留在旧页，先看[固定消费页码](#pinned-monthly-spend)，旧页按原版显示是预期行为。
+
+**建议**　对有[现行指针与保留窗口](#active-snapshot-retention)的小型月消费榜，调度时固定邀请人、月份和当时的现行版。调用 [publish_current](../../labs/mysql-invite-ranking/retention.py) 新开 MySQL 事务，先锁这一行并核对原版，再用一条查询汇总实付、已存佣金和来源就绪状态。整版切换后才提交。允许跨页变化时可直接查[实时消费名单](#monthly-spend-filter)，省去版本管理。
+
+- 争锁收到 3572 时结束本次事务，按原期望版有限退避重试。前一方回滚可接续，已切版则收到 `VersionChanged`，先核对现行榜。不要把原期望改成最新版强行重发。
+- 已经发布了错误版本时，核实付款和两路就绪记录后，按当前版本发起新任务重算，提示用户刷新。旧页在保留期内仍固定旧内容。仅凭现行指针无法认领一次提交断线的任务。
+
+从仓库根目录运行 `sh labs/mysql-invite-ranking/verify.sh`。2026-12-15 在 Mac ARM64、MySQL 8.0.46、PyMySQL 1.1.2 上[实测](../../labs/mysql-invite-ranking/publication.py)旧读视图把已消费 99 分回退到待统计，修复后新首页恢复 99 分、佣金 0 分，迟到重试未生成额外版本。[最小接入与输出](../../labs/mysql-invite-ranking/README.md#concurrent-spend-publication) · [启动脚本](../../labs/mysql-invite-ranking/verify.sh)。仅覆盖单库月消费榜，未验证跨库对账、实付贡献榜并发发布或实际调度。

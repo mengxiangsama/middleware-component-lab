@@ -22,8 +22,26 @@ def head_locked(db, scope, *, nowait=False):
     return rows[0][0]
 
 
-def publish_locked(db, scope, bounds, clock):
-    old = head_locked(db, scope)
+class VersionChanged(Exception):
+    """A different version is serving this inviter and month. Reconcile before rescheduling."""
+
+
+def publish_current(cfg, scope, bounds, *, expected_version):
+    """Start a new transaction for one publication attempt, never join the caller's snapshot."""
+    if expected_version is not None and (type(expected_version) is not int or expected_version <= 0):
+        raise ValueError("expected_version must be a positive ID or None for first publication")
+    with closing(pymysql.connect(**cfg)) as db:
+        execute(db, "SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        with tx(db):
+            version = _publish_locked(db, scope, bounds, mysql_utc, expected_version=expected_version)
+        return version
+
+
+def _publish_locked(db, scope, bounds, clock, *, expected_version):
+    # Internal transaction body, also used to hold the lock across a test interleaving.
+    old = head_locked(db, scope, nowait=True)
+    if old != expected_version:
+        raise VersionChanged("the active spend list has changed")
     with db.cursor() as cur:
         new = stage(cur, *scope, bounds, MAX_ROWS)
     execute(db, "UPDATE spend_current SET version_id=%s WHERE inviter=%s AND month_start=%s",
@@ -74,15 +92,15 @@ def check_retention(cfg, month, bounds):
         for scope in (a, empty):
             execute(publisher, "INSERT INTO spend_current VALUES (%s,%s,NULL)", scope)
         with tx(publisher):
-            v1 = publish_locked(publisher, a, bounds, mysql_utc)
-            v_empty = publish_locked(publisher, empty, bounds, mysql_utc)
+            v1 = _publish_locked(publisher, a, bounds, mysql_utc, expected_version=None)
+            v_empty = _publish_locked(publisher, empty, bounds, mysql_utc, expected_version=None)
         assert first_page(cfg, *a, size=2)[0] == v1
         original = page(cfg, *a, v1, size=2, offset=2)
         assert original[0] > 2 and original[2]
         assert page(cfg, *empty, v_empty)[0] == 0
 
         publisher.begin()
-        draft = publish_locked(publisher, a, bounds, lambda _: released)
+        draft = _publish_locked(publisher, a, bounds, lambda _: released, expected_version=v1)
         assert first_page(cfg, *a, size=2)[0] == v1
         try:
             with tx(gc):
@@ -103,7 +121,7 @@ def check_retention(cfg, month, bounds):
             assert collect_locked(gc, a, v1, lambda _: after) == "active"
 
         with tx(publisher):
-            v2 = publish_locked(publisher, a, bounds, lambda _: released)
+            v2 = _publish_locked(publisher, a, bounds, lambda _: released, expected_version=v1)
         assert current(reader, a) == v2
         with tx(gc):
             assert collect_locked(gc, empty, v1, lambda _: after) == "absent"

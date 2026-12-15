@@ -21,7 +21,7 @@ sh labs/mysql-invite-ranking/verify.sh
 - 同金额按 ID 严格区分；北京月切换时仍可续查已选旧月，刷新后才读新月；使用其他邀请人、月份、筛选或版本的游标会拒绝。未提交和回滚版本对其他连接不可见。
 - A 由商城 699 分与抽盒 501 分组成，已存佣金 6+5=11 分；不是把合计重新乘 1% 得 12 分。仅核对示例口径，非真实费率或退款业务。
 
-未接生产 API、账本、支付渠道或 BI；未验证并行发布者、旧版本保留、授权实现和大榜性能。[MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [降序索引](https://dev.mysql.com/doc/refman/8.0/en/descending-indexes.html)。
+实付排名未接生产 API、账本、支付渠道或 BI，未验证并行发布者、旧版本保留、授权实现和大榜性能。按佣金排序的月消费榜另有[并发发布验证](#concurrent-spend-publication)。[MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [降序索引](https://dev.mysql.com/doc/refman/8.0/en/descending-indexes.html)。
 
 
 <a id="monthly-spend-filter"></a>
@@ -73,7 +73,7 @@ sh labs/mysql-invite-ranking/verify.sh
 
 **解决什么问题？** 回收任务先扫描到一个版本号，发布任务可能仍在切版。按版本创建时间或过期名单直接删，可能先删掉仍给首页服务的版本。切版后也要给旧页一个短续读窗口。
 
-**建议怎么使用？** 同库 MySQL 8.0/InnoDB 给每个「授权邀请人 × 月份」预建一行现行指针。小榜发布和回收锁同一行。发布在一笔事务里建完整明细、移动指针、标旧版退役；回收拿锁后重新检查候选归属、当前指针和退役时刻，才在同一事务删旧明细与头。组合外键还会阻止误删被指针引用的空榜头。不要让清理任务走无锁脚本：外键单独挡不住只删现行明细。若只要榜首最新而不承诺跨页稳定，可以用实时查询，不必维护历史版本。
+**建议怎么使用？** 同库 MySQL 8.0/InnoDB 给每个「授权邀请人 × 月份」预建一行现行指针。小榜发布和回收锁同一行。多个任务同时发布时，按[独立事务与期望版检查](#concurrent-spend-publication)接入。发布在一笔事务里建完整明细、移动指针、标旧版退役；回收拿锁后重新检查候选归属、当前指针和退役时刻，才在同一事务删旧明细与头。组合外键还会阻止误删被指针引用的空榜头。不要让清理任务走无锁脚本：外键单独挡不住只删现行明细。若只要榜首最新而不承诺跨页稳定，可以用实时查询，不必维护历史版本。
 
 1. 在原有消费榜头和明细上应用 [DDL](retention.sql)。已有线上榜须先据已发布版本初始化指针、核对明细，再统一切换所有发布者和清理者；不要把未初始化误作无榜。
 2. 首页单条 SQL 选现行版和页数据，连版本一起返回；续页按授权范围查原版，找不到才提示刷新。清理作业按退役时间找候选，以 [事务示例](retention.py) 重验并删除。抢锁返回 `3572` 不删，留下一轮重扫；不要把该错误当作已删除。
@@ -88,3 +88,53 @@ sh labs/mysql-invite-ranking/verify.sh
 窗口从事务内记录的退役时刻算，边界测试用注入 UTC 时钟，没有真的等 10 分钟。若要保证从**发布对外可见**起满 10 分钟，应按可见时间建立保留承诺，或在有提交延迟上界时增加安全余量。未验实际回收调度、迁移、长事务、大榜分批、API 鉴权或主从延迟。
 
 [MySQL 锁定读官方文档](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)
+
+<a id="concurrent-spend-publication"></a>
+
+## 同一份邀请消费月榜有两个发布任务，怎样防止已消费变回待统计？
+
+**问题**　两个任务都能拿到锁，首页仍可能显示旧付款数据。例子里任务 A 在 `REPEATABLE READ` 事务中先读到 0 笔付款。任务 B 随后提交 99 分实付、0 分佣金及两路就绪记录，并发布已消费名单。A 的锁定读能取到 B 的现行版，但普通汇总查询仍沿用付款前的读视图。若 A 把刚锁到的版号当成自己的发布依据，更新后的首页就会显示 0 分、待统计。
+
+**建议**　给每次发布单独开事务，锁住邀请人和月份后先核对派发时固定的期望版，再查来源。小名单可在一笔事务里完成。只要求即时数据的页面用[实时筛选](#monthly-spend-filter)即可。这里用 [月消费榜](#pinned-monthly-spend) 的状态和佣金排序，不影响按实付排序的 [ranking.py](ranking.py) 或佣金结算。
+
+### 项目接入
+
+1. 沿用 [基础表](schema.sql) 与 [现行指针](retention.sql)。按授权邀请人和北京时间月初预建 `spend_current`。任务派发时保存范围和当时的版号，重试必须带回原值。首次发布要求指针行存在且值为 SQL NULL。缺行应停止并核对初始化。
+2. 调用 [retention.publish_current](retention.py)。它用独立 PyMySQL 连接给下一笔事务设置 `READ COMMITTED`，按主键 `FOR UPDATE NOWAIT` 锁住指针，再比对期望版。切勿复用调用方的长事务或把锁到的值临时填回期望版。以下为示例内的调用方式，`cfg` 来自隔离实例，`bounds` 由 [ranking.py](ranking.py) 传入。
+   ```python
+   from retention import publish_current
+
+   version = publish_current(cfg, (inviter, month), bounds, expected_version=scheduled_version)
+   ```
+3. [stage](consumption_snapshot.py) 在锁内以[一条普通查询](consumption.sql)统计成员、实付、佣金和两路就绪。沿用最多 1000 人限制。写入版头、明细，切换指针并标记旧版退役，提交成功后才返回版号。首页按指针读，续页按原版读。其他写入者和清理者须遵守同一行锁协议。
+
+| 遇到的结果 | 处理方式 | 核对点 |
+| --- | --- | --- |
+| 指针锁忙，错误 3572 | 退出本次事务，按原期望版有界退避。不要跳过锁后继续写 | 对方回滚后可按原版再试，对方提交后应拒绝旧任务 |
+| `VersionChanged` | 停止旧任务并重查，不自动换期望版。首次请求的 `None` 只匹配空指针 | 未多建版头、未改原版退役时间、首页仍为已发布结果 |
+| 已有错误版本 | 先查实付款和来源，再针对错误版本明确派发一次重算 | 新首页恢复已消费，旧页仍按旧版展示，提示刷新 |
+| 提交应答丢失 | 先对账，不能因重试被拒绝就宣称之前已成功 | 要认领具体任务还需同事务保存的任务回执，此处没有实现 |
+
+### 运行与核对
+
+在仓库根目录用非 root 账号运行。Mac ARM64 需 Python 3.10+、pip、curl、tar、shasum 和下载网络。[脚本](verify.sh) 复用[官方包校验与解包](../mysql-commission-settlement/mysql-macos-env.sh)和[隔离实例](../mysql-commission-settlement/verify.py)，仅监听回环随机端口，使用临时库与 TLS。脚本在自身进程里清除 `PYTHONOPTIMIZE`，避免跳过验证断言。Linux x86_64 分支仍使用原脚本，本节未在 Linux 重测。
+
+```sh
+sh labs/mysql-invite-ranking/verify.sh
+```
+
+2026-12-15，macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。[多连接断言](publication.py)在第一笔发布事务提交或回滚前发起第二笔，用独立连接读取首页、旧页及版本表。以下为关键输出，首行是故意复用旧事务的反例。
+
+```text
+PASS control: reused RR sees current head but 0 payments, newer version SPENT -> PENDING
+PASS repair: NOWAIT 3572, winner committed SPENT 99/0, old retry rejected, old page unchanged
+PASS contention: NOWAIT 3572, other inviter published, rollback kept original, retry SPENT
+PASS stale retry: prior ID and NULL rejected, 2 versions intact, pinned PENDING, current SPENT 99/0
+```
+
+- 邀请人 4 的付款行始终保留。错误发布后重算，提交前首页仍为待统计，提交后恢复已消费 99 分、佣金 0 分。抢锁失败的一方再用原版号提交会被拒绝。
+- 邀请人 5 的首个发布者回滚后，原版没有退役，也没有残留草稿。调用方旧事务仍只读到 0 笔付款，新连接重试能读到 99 分。旧版号和首次发布两种迟到请求都未改变两版内容。持锁期间邀请人 6 可正常发布。
+
+这里验证同一 MySQL 实例上的事务交错。指针锁不锁住全部付款，汇总查询开始后新提交的付款要等下次发布。未验证任务回执、源数据本身倒退、真实对账完成协议、主从延迟、大榜分段或分布式调度。旧页回收规则见[退役留存](#active-snapshot-retention)。
+
+[MySQL 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [事务隔离级别](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html) · [锁定读与 NOWAIT](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [8.0.46 官方测试](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/skip_locked_nowait.test) · [返回场景](../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication)

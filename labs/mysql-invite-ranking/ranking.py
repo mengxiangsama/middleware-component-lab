@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pymysql
 from consumption import check_consumption
 from consumption_snapshot import check_snapshots
+from publication import check_publication
 from retention import check_retention
 from verify import interrupt, main
 
@@ -207,6 +208,7 @@ def run(config, _data):
     check_consumption(cfg, MONTH, bounds)
     check_snapshots(cfg, MONTH, bounds)
     check_retention(cfg, MONTH, bounds)
+    check_publication(cfg, MONTH, bounds)
 
 
 if __name__ == "__main__":

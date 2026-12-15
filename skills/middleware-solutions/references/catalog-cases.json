@@ -2641,6 +2641,37 @@
     ]
   },
   {
+    "question": "邀请月榜刚显示已消费，另一个任务发了更大的版号又变待统计了，怎么查？",
+    "index_cues": ["邀请月榜已消费退回待统计", "版本号更大付款却不见了"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication.py", "labs/mysql-invite-ranking/verify.sh"]
+  },
+  {
+    "question": "同一邀请人月消费榜发布报 3572，可以跳过锁或直接换成最新版本重发吗？",
+    "index_cues": ["邀请消费榜发布争锁", "月榜发布3572"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication.py", "labs/mysql-invite-ranking/verify.sh"]
+  },
+  {
+    "question": "月消费榜发布者回滚，另一个任务能接着发吗？别的邀请人也得等吗？",
+    "index_cues": ["邀请榜发布回滚后重试"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication.py", "labs/mysql-invite-ranking/verify.sh"]
+  },
+  {
+    "question": "邀请消费名单第一次发布时指针为空，老的首次任务晚到了，怎么保住已发布的那一版？",
+    "index_cues": ["首次发布晚到覆盖邀请榜"],
+    "scenarios": ["invite-contribution-ranking"],
+    "evidence": ["labs/mysql-invite-ranking/README.md", "labs/mysql-invite-ranking/retention.py", "labs/mysql-invite-ranking/publication.py", "labs/mysql-invite-ranking/verify.sh"]
+  },
+  {
+    "question": "邀请消费榜发布提交后断线，新版已经上线，怎样证明它一定是我的任务发布的？",
+    "index_cues": ["邀请榜断线后按任务回执认领版本"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["邀请消费榜发布争锁"], "scenarios": ["invite-contribution-ranking"]}
+  },
+  {
     "question": "邀请榜清理不能删现行版，发布和回收争锁时怎样保护退役后留存窗口？",
     "index_cues": [
       "邀请榜清理不能删现行版",
