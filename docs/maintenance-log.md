@@ -5084,3 +5084,13 @@ Skill 格式、链接、42 场景/265 例通过；临时发现开关核对，未
 OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS。`sh labs/mysql-shipment-line-allocation/verify.sh --waybill`：C2、重投、合成组号、C1、别名的已签累计 2/2/2/3/3；原行最终 2+1，错账号、另一租户及老件无分配不推进。默认分配、取消和回环建单恢复回归均通过。未验真实承运回调、分组语义、B站/WMS 或旧表迁移。
 
 Skill 格式、链接及 42 场景/275 案例通过，临时发现开关已核对，未调用模型。两个隔离实例、临时数据及私用下载和解包已清理；JAR 基线不变，云电脑无 Docker。远端确认及临时检出清理见 Activity。
+
+## 2026-12-15 09:00（北京时间，Mac）· 发货表换批次号重传怎样防止运单重复入账
+
+**选题与入口**　从 `5c117cf` 同步，快进合入子母单签收及记录 `6a13da4`。原回执按批次幂等，同表换批实测会把 8 件记成 16 件。针对待办中的跨批冲突，新增[按供应商启用的运单归属检查](scenarios/shipment-file-import.md#waybill-ownership)，保留同批多行与其他供应商的原规则。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/000ed18874b5385ced8613b6f242267fc2de2c74) · [运行与证据](../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。
+
+**实测与边界**　macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5、Werkzeug 3.1.9、SQLite 3.50.4。旧账冲突阻止启用。末行撞旧运单返回 409，显式回滚后原账仍为 1 张回执、4 行、8 件，修正后重放合计 15 件。两个连接竞争同一票仅一批成功。新增 7 项及原 18 项、5 项 HTTP 回归通过。根项目 11 项通过，3 项 RocketMQ 跳过。仅验只追加小表与串行回环 HTTP，未验 HTTP 并发、跨账户回收单号或实际交运。
+
+**Skill**　格式和本地链接通过。42 个场景、280 条标注通过索引检查。按换批重传、末行冲突、旧账启用和两批竞争找到示例与证据，回收单号重发保留为空缺。另查同批上传、子母单签收、发货事件、关单和仓区配额。未安装或调用客户端 Skill。
+
+**清理**　测试进程已退出，已清理本轮合成表、临时数据库、两套实验依赖、构建目录、隔离 Maven 和 JAR。Docker 只读清点。远端确认后移除一次性检出及索引校验依赖。
