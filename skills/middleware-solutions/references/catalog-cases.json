@@ -3739,5 +3739,42 @@
     "index_cues": ["已发布兑换迟到冲突", "名单资格待核查"],
     "scenarios": ["wallet-bag-segment"],
     "evidence": ["labs/mysql-wallet-bag-segment/README.md", "labs/mysql-wallet-bag-segment/publication.sql", "labs/mysql-wallet-bag-segment/publish_pair.py", "labs/mysql-wallet-bag-segment/verify_publication.py"]
+  },
+  {
+    "question": "发货对账早班重推把晚班的 3 单刷成 0，数据还没过期，看板该信哪一个？",
+    "index_cues": ["发货对账早班重推覆盖晚班"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml"]
+  },
+  {
+    "question": "发货对账晚班已经到期却没回执，前一班是零，晚班回滚期间能先显示零吗？",
+    "index_cues": ["对账到期缺报不沿用前班零单"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml"]
+  },
+  {
+    "question": "仓库对账早班的宽限截止反而更晚，应该按开班时间还是截止时间选最近一班？",
+    "index_cues": ["对账宽限截止顺序颠倒"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py"]
+  },
+  {
+    "question": "下个班次提前交了 9 单发货差异，能挤掉已经到期的班次吗？",
+    "index_cues": ["对账未到期提前交回执"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py"]
+  },
+  {
+    "question": "发货对账显示已报却没有单数，超大整数要去哪里核实？",
+    "index_cues": ["对账超大单数回查账本"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py"]
+  },
+  {
+    "question": "发货对账两个发布者并发写同一组，网关能按班次原子拒绝旧 PUT 并返回冲突吗？",
+    "index_cues": ["对账推送端多写者原子拒绝旧班"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货对账早班重推覆盖晚班"], "scenarios": ["shipment-reconciliation-freshness"]}
   }
 ]

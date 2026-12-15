@@ -25,6 +25,7 @@ def collect(cfg, start, end, expected):
 
     observed = defaultdict(dict)
     unexpected = set()
+    due = {}
     for warehouse, slot, status, count, deadline, revision in rows:
         if warehouse not in expected:
             unexpected.add(warehouse)
@@ -34,9 +35,14 @@ def collect(cfg, start, end, expected):
         if status not in STATES or (count is None) != (status != "REPORTED"):
             raise ValueError("inconsistent receipt")
         observed[warehouse][slot] = (deadline, revision, STATES[status])
+        # Choose the planned shift first. A missing receipt must shadow older successes.
+        if deadline <= checked and (warehouse not in due or slot > due[warehouse][0]):
+            due[warehouse] = (slot, count)
 
     lines = ["# TYPE shipment_shift_plan_valid gauge", "# TYPE shipment_shift_count gauge"]
-    lines.extend(["# TYPE shipment_shift_unexpected_warehouses gauge",
+    lines.extend(["# TYPE shipment_shift_due_reported gauge",
+                  "# TYPE shipment_shift_due_unmatched gauge",
+                  "# TYPE shipment_shift_unexpected_warehouses gauge",
                   f"shipment_shift_unexpected_warehouses {len(unexpected)}"])
     for warehouse, slots in expected.items():
         if not re.fullmatch("[a-z0-9_-]+", warehouse):
@@ -49,6 +55,12 @@ def collect(cfg, start, end, expected):
             counts = Counter(state for _, _, state in actual.values())
             for state in STATES.values():
                 lines.append(f'shipment_shift_count{{warehouse="{warehouse}",state="{state}"}} {counts[state]}')
+            if warehouse in due:
+                _, count = due[warehouse]
+                lines.append(f'shipment_shift_due_reported{{warehouse="{warehouse}"}} {int(count is not None)}')
+                # MySQL BIGINT UNSIGNED has a larger exact range than a Prometheus float sample.
+                if count is not None and 0 <= count < 2**53:
+                    lines.append(f'shipment_shift_due_unmatched{{warehouse="{warehouse}"}} {count}')
     return ("\n".join(lines) + "\n").encode("ascii")
 
 

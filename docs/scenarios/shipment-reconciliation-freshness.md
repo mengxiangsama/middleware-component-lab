@@ -2,7 +2,7 @@
 
 **解决什么问题？** 对账批任务退出后，Pushgateway 仍能暴露上次的零差异。即使抓取正常、刚刚重推了旧数据，也无法据此判断这次对账是否成功。运营需要区分刚核对过的零、过期结果、某仓缺报和整个监控入口不可用。
 
-**建议怎么使用？** 对按仓结束后即退出的任务，在结果落账成功后，把未匹配单数和该次业务成功时间一起推送。用独立的预期仓库名单核对。看板只显示通过完整性和时效检查的单数，其他仓保留“未知”或“过期”，暂停使用该结果做放行判断。如果还要核对每个排定班次，先查[回执账本](#shift-coverage)，需要同时告警时再接[两路监控](#shift-monitor)。
+**建议怎么使用？** 对按仓结束后即退出的任务，在结果落账成功后，把未匹配单数和该次业务成功时间一起推送。用独立的预期仓库名单核对。看板只显示通过完整性和时效检查的单数，其他仓保留“未知”或“过期”，暂停使用该结果做放行判断。如果还要核对每个排定班次，先查[回执账本](#shift-coverage)，需要同时告警时再接[两路监控](#shift-monitor)。早班重推可能覆盖晚班时，按[最近到期班次](#latest-due)取差异数。
 
 ## 方案和取舍
 
@@ -12,6 +12,7 @@
 | 只想保留最近一次写入的指标 | [按仓整组更新](../../labs/prometheus-pushgateway-warehouse-batch/README.md) | 适合查看历史结果。原样重推也会刷新推送时间，不能单独证明结果有效 |
 | 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。仅做过规则求值，无法识别仍在暴露的旧批次结果 |
 | 最新对账为 0，还要发现早一班缺报 | [分别采集最近结果和班次回执](#shift-monitor) | MySQL、Pushgateway 与 Prometheus 真实联调。需要独立的排班清单和常驻采集端 |
+| 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
 
 ## 只看最近一次结果时的接入和验收
@@ -44,7 +45,7 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh
 
 **不能用一小时内的一次成功证明所有班次都跑过。** 需要逐班核对时，按独立排班查看已提交回执。没有回执的班次先查任务是否仍在运行、失败或回滚。要证明调度器实际启动过，另需执行记录。
 
-- 对账任务把结果按原班次提交到 MySQL。最新结果按仓推到 Pushgateway，早班补录只写回原班次。相同结果重放不重复记账，冲突需人工裁决。
+- 对账任务把结果按原班次提交到 MySQL。最新结果按仓推到 Pushgateway，早班补录只写回原班次。若补录也推到同组，见[迟到覆盖实测](#latest-due)。相同结果重放不重复记账，冲突需人工裁决。
 - [独立采集端](../../labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py)每次抓取读取[回执明细](../../labs/mysql-shipment-shift-coverage/coverage.sql)，与清单核对开班时间、截止和输入版本。清单不符时隐藏本仓统计。数据库读失败时班次覆盖为未知。
 - Prometheus [分开抓取](../../labs/prometheus-pushgateway-warehouse-batch/prometheus-shifts.yml)最近结果和班次统计，[告警规则](../../labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml)分别处理到期缺报、计划不符、清单外仓和采集失败。按仓查看 `shipment_reconcile:shift_count`，保留待完成的班次，缺值不补零。
 
@@ -55,3 +56,16 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --shifts
 ```
 
 **2026-12-15 实测**　MySQL 8.0.46、Pushgateway 1.11.4 与 Prometheus 3.16.0 同机联调。上海最新为 0，早班缺回执仍告警。补录 7 单时，未提交与回滚都不解除，提交后最新仍为 0，未来一班仍待完成。账本读失败和网关下线分别只影响一路。[查看运行输出和边界](../../labs/prometheus-pushgateway-warehouse-batch/README.md#shift-monitor)及[业务断言](../../labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py)。只核对当前可见的回执，未验证历史截止时点、调度器运行记录或通知送达。
+
+<a id="latest-due"></a>
+## 早班重推把晚班的 3 单刷成了 0，看板该信哪个数？
+
+**解决什么业务问题？** 北京晚班已经查出 3 单差异。早班的零差异重试晚到，覆盖同仓指标。两班结果都在一小时内，时效检查照样通过。
+
+**建议怎么使用？** 如果运营要的是最近一个已过宽限期的班次，先按计划选班，再取该班回执。每仓在窗口中只考虑 `due_at <= 检查时间` 的计划，按开班时间 `shift_start` 取最大。早班宽限更长也不改变顺序。若业务要的是最后一次成功上报，则单独保留[推送时效](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness)查询，并在发布端保证顺序。只做事后稽核可直接用[逐班查询](#shift-coverage)，无需部署推送链路。
+
+1. 任务按仓、班次、输入版本把结果提交到 MySQL。复用[采集端](../../labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py)和[原查询](../../labs/mysql-shipment-shift-coverage/coverage.sql)，在同一批明细中选班。按仓校验独立清单后才暴露结果。
+2. 看板把 [Prometheus 规则](../../labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml)中的 `shipment_reconcile:due_reported` 和 `shipment_reconcile:due_unmatched` 按仓关联到预期名单。前者为 0 表示缺报，差异栏留空。前者为 1 且后者为 0 才显示零单。计划不符、采集失败或窗口中尚无到期班次时，两项都为空。
+3. 同班重复回执核对内容，冲突保留原结果。回滚后按原键重试。晚到推送仍可改写网关，恢复前先核对业务结果和原完成时间。不要把推送值或前班单数填入空栏。到期班次按计划选取，不附加一小时的推送时效限制。要查漏报仍需[逐班告警](#shift-monitor)。
+
+**2026-12-16 实测**　沿用上面的 `--shifts` 命令。MySQL 8.0.46、Pushgateway 1.11.4、Prometheus 3.16.0 联调。按上海、北京顺序，迟到推送使时效查询从 0、3 变成 7、0，到期班次仍为 0、3。北京晚班未提交或回滚时空缺，提交后先于推送显示 3。上海下一班提前交的 9 单不参与选班。[联调断言](../../labs/prometheus-pushgateway-warehouse-batch/verify_shifts.py) · [运行命令、输出与限制](../../labs/prometheus-pushgateway-warehouse-batch/README.md#latest-due)。这只反映查询时已可见的结果。多写者发布裁决与历史截止审计仍在[待办](backlog.md)。

@@ -12,6 +12,16 @@ groups:
           and on (instance, warehouse) (shipment_shift_plan_valid{job="shift_ledger"} == 1)
           and on (warehouse) shipment_reconcile:shift_observable
 
+      - record: shipment_reconcile:due_reported
+        expr: |
+          shipment_shift_due_reported{job="shift_ledger"}
+          and on (instance, warehouse) (shipment_shift_plan_valid{job="shift_ledger"} == 1)
+          and on (warehouse) shipment_reconcile:shift_observable
+      - record: shipment_reconcile:due_unmatched
+        expr: |
+          shipment_shift_due_unmatched{job="shift_ledger"}
+          and on (instance, warehouse) (shipment_reconcile:due_reported == 1)
+
       - alert: ReconciliationLedgerUnavailable
         expr: absent(up{job="shift_ledger"} == 1)
         for: 2s

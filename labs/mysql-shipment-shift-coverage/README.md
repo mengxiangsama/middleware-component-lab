@@ -28,3 +28,5 @@ sh labs/mysql-shipment-shift-coverage/verify.sh
 ## 监控接入与复跑
 
 2026-12-15 在 macOS 26.5 arm64、Python 3.13.7、MySQL 8.0.46 和 PyMySQL 1.1.2 上复跑[原断言](verify.py)。覆盖查询在原四列之后增加计划的 `due_at`、`input_revision` 两列，供独立清单比对，原来四列结果不变。直接复用本例的计划表、回执表、发布方法和查询，在[发货对账时效与缺报](../../docs/scenarios/shipment-reconciliation-freshness.md#shift-monitor)中增加联调。macOS arm64 从仓库根运行 `sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --shifts`。
+
+需要定位早班重推导致的错数时，见[按最近到期班次读回执](../../docs/scenarios/shipment-reconciliation-freshness.md#latest-due)。仍用本页两张表和原查询。先按班次计划选行，不能只从已提交的结果中选最新一条。
