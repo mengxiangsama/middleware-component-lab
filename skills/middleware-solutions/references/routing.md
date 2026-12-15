@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看下一行。 |
 | 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |
+| 多个供应商各自编号，换供稿方后旧标题又被搜到，或想确认删除会否回退 | [按商品选择供稿方](../../../docs/scenarios/product-title-search.md#supplier-authority) | 版本只在同一商品同一家内比较。按原审批核对供稿方、代次和双方版本。未指定归属时无法靠编号推断全局新旧。 |
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。首屏丢回包按请求号找回未验。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |

@@ -1,7 +1,7 @@
 """Apply complete product titles from one authoritative, per-product revision sequence."""
 from pathlib import Path
 
-from product_titles import CHECK, UPSERT, validate_id, validate_title, write_batch
+from product_titles import CHECK, UPSERT, require_unmanaged_suppliers, validate_id, validate_title, write_batch
 
 
 SCHEMA = Path(__file__).with_name("versions.sql").read_text(encoding="utf-8")
@@ -46,6 +46,7 @@ def initialize_versions(db, snapshot):
     rows = [(pid, rev, title) for pid, states in grouped.items() for rev, title in states.items()]
     live = {pid: title for pid, _, title in rows if title is not None}
     with write_batch(db):
+        require_unmanaged_suppliers(db)
         if dict(db.execute("SELECT id,title FROM products")) != live:
             raise BaselineMismatch("verify active IDs and titles against the source")
         db.execute(CHECK)
@@ -58,6 +59,7 @@ def import_versioned_titles(db, rows):
     grouped = group_events(rows)
     outcomes = {}
     with write_batch(db):
+        require_unmanaged_suppliers(db)
         for pid, states in grouped.items():
             prior = db.execute(
                 "SELECT revision,title FROM product_title_versions WHERE product_id=?", (pid,)

@@ -43,4 +43,5 @@ with closing(sqlite3.connect(":memory:")) as db:
         raise SystemExit("Python did not load the pinned SQLite 3.51.3 with FTS5")
 sys.path.insert(0, sys.argv[1])
 runpy.run_path(str(Path(sys.argv[1]) / "verify_versions.py"), run_name="__main__")
+runpy.run_path(str(Path(sys.argv[1]) / "verify_suppliers.py"), run_name="__main__")
 PY

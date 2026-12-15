@@ -3430,10 +3430,52 @@
   },
   {
     "question": "几个供应商各自从 1 编商品标题版本，没有统一顺序，能直接选最大版本吗？",
+    "index_cues": ["商品标题供应商版本不能跨源比大小"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/supplier_titles.sql", "labs/sqlite-fts5-product-index/verify_suppliers.py", "labs/sqlite-fts5-product-index/verify_macos.sh"]
+  },
+  {
+    "question": "改用新供应商的商品名后，老供应商又传来一个很大的版号，怎么防止站内搜索改回去？",
+    "index_cues": ["供稿切换后旧供应商改名"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/supplier_titles.sql", "labs/sqlite-fts5-product-index/verify_suppliers.py"]
+  },
+  {
+    "question": "当前供稿方删除了商品标题，候选供应商还在更新，重建索引后能保证不自动恢复吗？",
+    "index_cues": ["主供稿删除不回退候选标题"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/supplier_titles.sql", "labs/sqlite-fts5-product-index/verify_suppliers.py", "labs/sqlite-fts5-product-index/product_titles.py"]
+  },
+  {
+    "question": "审核商品标题交接时，任一方发来同名新版本，还能按原审批切换吗？",
+    "index_cues": ["商品供稿审批期间同名升版"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/verify_suppliers.py"]
+  },
+  {
+    "question": "商品标题先从甲切给乙，再切回甲，两个版本都没变，旧审批重放会再切一次吗？",
+    "index_cues": ["商品供稿切回原供应商旧审批重放"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/supplier_titles.sql", "labs/sqlite-fts5-product-index/verify_suppliers.py"]
+  },
+  {
+    "question": "一个查询一直没结束，切换商品供稿方在提交时报 SQLITE_BUSY，归属和搜索词会分开生效吗？",
+    "index_cues": ["切换商品供稿方提交繁忙"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/verify_suppliers.py", "labs/sqlite-fts5-product-index/product_titles.py"]
+  },
+  {
+    "question": "多供应商接入后，程序误调用库里的普通标题导入或单来源导入，能拦住吗？",
+    "index_cues": ["商品多源导入拒绝旧入口"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/supplier_titles.py", "labs/sqlite-fts5-product-index/verify_suppliers.py", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/versioned_titles.py"]
+  },
+  {
+    "question": "多个供应商各自编号，没有指定商品标题归属，也没有公共时间线，能自动推断哪条是全局最新版吗？",
     "index_cues": ["多来源商品标题版本自动排序"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["商品标题跨批次版本仲裁"], "scenarios": ["product-title-search"]}
+    "nearby": {"index_cues": ["商品标题供应商版本不能跨源比大小"], "scenarios": ["product-title-search"]}
   },
   {
     "question": "活动每人限领一张优惠券，抢最后一张时怎么防止超发，又能让领成功的原请求在售罄后重放？",

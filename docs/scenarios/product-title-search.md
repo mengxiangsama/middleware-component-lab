@@ -37,10 +37,24 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 
 **解决什么业务问题？** 101 已经从 `compact adapter` 改成 `bright lamp`。迟到的旧文件又把主表改成了 `compact adapter`，此时索引和主表完全一致。重建只会继续索引旧标题。
 
-**建议怎么使用？** 先比对权威来源、主表和搜索结果。若主表已是新标题、只有旧词误命中，按上面的索引修复流程处理。若主表本身退回旧值，先从可信快照恢复。在单一来源能给每件商品提供递增版本、事件带完整标题的前提下，改用版本导入。若所有写入端都能保证有序，原 UPSERT 的维护成本更低。不同渠道各自编号时要先确定仲裁规则。
+**建议怎么使用？** 先比对权威来源、主表和搜索结果。若主表已是新标题、只有旧词误命中，按上面的索引修复流程处理。若主表本身退回旧值，先从可信快照恢复。在单一来源能给每件商品提供递增版本、事件带完整标题的前提下，改用版本导入。若所有写入端都能保证有序，原 UPSERT 的维护成本更低。不同渠道各自编号时要先确定仲裁规则。能按商品指定供稿方时见[多供应商标题切换](#supplier-authority)。
 
 1. 在导入入口停写并核对全量快照和历史删除记录。用[版本表](../../labs/sqlite-fts5-product-index/versions.sql)保存每件商品最后接受的版本。删除时保留版本和空标题，防止旧改名把它重新插入。普通空标题不能触发删除。
 2. 业务批次调用 [import_versioned_titles](../../labs/sqlite-fts5-product-index/versioned_titles.py)，由同一事务更新版本、主表和 [FTS5 触发器](../../labs/sqlite-fts5-product-index/index.sql)维护的索引。旧版跳过，同版同文重放，同版冲突整批回滚。写入繁忙后整批重试并重读版本。读者若仍在旧快照中，要结束读事务再查。
 3. 仓库根运行 `python3 -B labs/sqlite-fts5-product-index/verify_versions.py`。核对 `lamp=[101]`、`charger=[102]`，以及删除后旧批次没有恢复 101，更高版本明确恢复才搜到 `camera=[101]`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_versions.py)、[版本、命令与输出](../../labs/sqlite-fts5-product-index/README.md#source-revision)和 [Mac 固定版本复跑脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)。
 
 2026-12-15，SQLite 3.50.4、3.51.3 分别验证回滚日志模式的版本导入与提交竞争。最终脚本的多连接 WAL 测试在 3.51.3 通过。未验跨设备复制、来源版本生成、删除记录清理、大目录在线重建。
+
+<a id="supplier-authority"></a>
+
+## 多个供应商各自从 1 编号，切换供稿方后搜索标题该听谁的？
+
+**解决什么业务问题？** 商品 101 的标题已决定从甲的 `USB charger` 换成乙的 `compact adapter`。甲的第 900 版与乙的第 1 版没有共同的时间顺序。直接取最大编号会让乙的标题无法上线，主表和索引却仍能通过一致性检查。
+
+**建议怎么使用？** 对能明确选择一家供稿方的小型目录，按商品和供应商分别保存最新完整标题或删除状态，只有当前供稿方更新搜索。切换需确认双方内容。若上游已统一版本，采用[单源版本导入](#source-revision)更简单。没有可信归属或公共顺序时先保留争议数据，不能自动认定哪家最新。
+
+1. 停掉旧写入，核实商品映射和来源全量快照。用[供稿状态与归属表](../../labs/sqlite-fts5-product-index/supplier_titles.sql)和[初始化、导入与切换](../../labs/sqlite-fts5-product-index/supplier_titles.py)建立独立的多源目录。导入端按可信来源分批，复用[版本校验](../../labs/sqlite-fts5-product-index/versioned_titles.py)、[写事务与搜索](../../labs/sqlite-fts5-product-index/product_titles.py)和[FTS5 触发器](../../labs/sqlite-fts5-product-index/index.sql)。供应商身份和审批权限由业务服务核实。
+2. 候选改名不影响现有搜索。保存 `preview` 的原始审核内容，审批通过后调用 `transfer`。写事务中重核归属代次、双方版本和标题，任一变化就拒绝旧审批。当前供稿方删除时保留删除版本，不自动回退到候选。提交繁忙回滚后用原审批有限重试，结果未知先重新核对。
+3. 运行 `python3 -B labs/sqlite-fts5-product-index/verify_suppliers.py`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_suppliers.py)、[Mac 固定版本脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)和[接入代码、查询与输出](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
+
+2026-12-16，Mac ARM64、SQLite 3.50.4 和 3.51.3。切换后 `adapter=[101]`、`charger=[102]`，甲的第 901 版不能覆盖乙。验证了删除后重建、同名升版、切走再切回、整批回滚和提交繁忙。限本地文件库和合成数据，未实测供应商接口、审批系统或跨机同步。

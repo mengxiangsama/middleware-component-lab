@@ -1,6 +1,6 @@
 # SQLite FTS5 为已有商品表维护全文索引
 
-本机商品工具已有一张 SQLite 商品表，运营需要按标题关键词搜索。FTS5 的外部内容表可以索引既有商品记录，继续用原表作为内容来源。新增搜索功能时先补齐历史索引，再用 SQLite 触发器随原表事务更新索引。批量导入请先看[替换写的误命中与修复](#fts-import-repair)，再按[商品标题搜索场景](../../docs/scenarios/product-title-search.md)选择全文或子串查询。旧批次可能晚到时，先看[按来源版本导入](#source-revision)。[FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
+本机商品工具已有一张 SQLite 商品表，运营需要按标题关键词搜索。FTS5 的外部内容表可以索引既有商品记录，继续用原表作为内容来源。新增搜索功能时先补齐历史索引，再用 SQLite 触发器随原表事务更新索引。批量导入请先看[替换写的误命中与修复](#fts-import-repair)，再按[商品标题搜索场景](../../docs/scenarios/product-title-search.md)选择全文或子串查询。旧批次可能晚到时，先看[按来源版本导入](#source-revision)。多家供应商各自编号时，见[指定供稿方与切换](#supplier-authority)。[FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
 
 | 组件 | 分工 |
 | --- | --- |
@@ -165,6 +165,87 @@ PASS WAL: v3 busy then stale, old snapshot v1, next read v5 with lamp=[101]
 | 提交繁忙 | 独立文件库中读者占用回滚日志模式的快照，写入提交失败。重开确认 101 的删除与 105 的新增均未生效，重试后一起生效。 |
 | WAL 写竞争 | 一个写者在提交前停住，另一个写者收到 SQLITE_BUSY。高版本提交后低版本重试被拒，原读快照仍见 v1，下一读事务见 v5。 |
 
-只在一个本地文件、合成数据上核对。未验证来源版本是否完整、跨机同步、掉电、WAL 检查点压力、在线迁移、大表性能或多源冲突仲裁。
+本节单源实验使用本地文件与合成数据，未验证来源版本是否完整、跨机同步、掉电、WAL 检查点压力、在线迁移或大表性能。多源交接另见[下一节](#supplier-authority)。
 
 [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [快照隔离](https://www.sqlite.org/isolation.html) · [UPSERT](https://www.sqlite.org/lang_upsert.html) · [FTS5 外部内容](https://www.sqlite.org/fts5.html#external_content_tables) · [SQLite 3.50.4 上游示例](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/ext/fts5/test/fts5content.test) · [场景选型](../../docs/scenarios/product-title-search.md#source-revision)
+
+<a id="supplier-authority"></a>
+
+## 两个供应商各自给标题编号，换供稿方时用哪一版？
+
+**解决什么业务问题？** 商品 101 原来用甲的第 900 版 `USB charger`，运营已经选定乙的第 1 版 `compact adapter`。把两家的文件当作同一来源时，第 1 版会被当成旧数据。此时主表与索引仍然一致，重建也改不了供稿归属。
+
+**建议怎么使用？** 在能为每个商品明确指定一家供稿方的本地目录中，按商品和供应商分别保存最新完整状态。只有当前供稿方影响搜索，候选内容留待审核。确认交接后，即使乙的编号更小也可以生效。代价是要维护来源映射、候选状态和审批。上游已为每件商品统一编号时，仍用[单源版本导入](#source-revision)。没有可信归属或统一顺序时无法判断全局新旧，应暂停争议商品的自动覆盖。
+
+### 接入与最小示例
+
+1. 先把不同供应商的商品映射到同一稳定商品 ID。由接入端从已核验的渠道绑定供应商 ID，不能直接信任报文自报的身份。要求每家对同一商品的版本严格递增，传完整标题或显式删除。商品、供应商和版本均用正整数。编号重置、局部补丁和自动合并不在此方案内。
+2. 在维护窗口停掉所有旧写入者。准备 `products(id INTEGER PRIMARY KEY, title TEXT NOT NULL)`、[索引及触发器](index.sql)，补齐存量索引。在可信基线上一次性导入各家状态（含历史删除）和每个商品的唯一当前供稿方。[初始化](supplier_titles.py)在事务中建[两张表](supplier_titles.sql)，比对当前供稿与主表并做外部内容检查。来源是否漏报须另行核实。已有单源版本表时，先在独立副本上据可信来源准备新基线，核对后再切换。示例不做原地迁移。
+3. 每个连接使用 `isolation_level=None`、元组结果，并在事务外启用外键。代码假设已准备好仅含 101 和 102 的在售表及索引，`db` 为空闲连接，当前模块可从实验目录导入。供应商 10 为甲，20 为乙。
+
+```python
+from product_titles import search_titles
+from supplier_titles import initialize_suppliers, import_supplier, preview, transfer
+
+db.execute("PRAGMA foreign_keys=ON")
+initialize_suppliers(db, [
+    (101, 10, 900, "PUT", "USB charger"),
+    (101, 20,   1, "PUT", "compact adapter"),
+    (102, 10,   2, "PUT", "desk charger"),
+], [(101, 10), (102, 10)])
+
+review = preview(db, 101, 20)
+# 示例假定业务方已批准该份 review。真实服务应从受控存储取回原审批内容。
+generation = transfer(db, review)
+result = import_supplier(db, 10, [(101, 901, "PUT", "bright lamp")])
+assert generation == 2 and result == {101: "CANDIDATE"}
+assert search_titles(db, "adapter") == [(101, "compact adapter")]
+assert search_titles(db, "charger") == [(102, "desk charger")]
+assert search_titles(db, "lamp") == []
+```
+
+4. 导入任务给 [import_supplier](supplier_titles.py) 传入**同一来源**的一批完整状态。复用[批内校验](versioned_titles.py)和[写事务、UPSERT、搜索](product_titles.py)。每个商品取这一来源批内最高版，低版返回 `STALE`，同版同文返回 `REPLAY`。当前供稿方的新版本返回 `OWNER`，同时更新主表和触发器维护的索引。其他来源返回 `CANDIDATE`，只更新候选。没有登记的组合、同批或与当前版本同号异文、主表与供稿不符均拒绝整批。只留各家最新状态，无法比对所有历史异文。
+5. 切换时把 [preview](supplier_titles.py) 返回的商品、当前归属代次、双方 ID、版本和标题作为一份审核记录。业务服务核实权限并保留原记录。通过后交给 `transfer`，在 `BEGIN IMMEDIATE` 内重读核对，再一起切换归属和搜索标题。即使新旧标题一样，代次也要增加。示例没有实现审批系统。
+
+### 故障处理与验收
+
+| 现象 | 处理 |
+| --- | --- |
+| 当前供稿方删除 | 保留归属和删除版本，撤掉主表标题和搜索词，不自动采用候选。当前供稿方更高版本明确恢复，或另行批准交接给有效候选，才能重新展示。此处只管理搜索目录，不改变订单和库存 |
+| 两方任一版本变化、候选已删或切走再切回 | 拒绝旧审核记录。核对当前状态，确实还要切换时重新审批。不要在重试时悄悄重新生成审核记录 |
+| 写入或提交报 `SQLITE_BUSY` | 结束冲突事务。确认当前操作已回滚后，原批次或原审核记录做有界重试，由入口重新比较 |
+| 提交结果未知、重复请求 | 新连接核对归属、代次、来源行与实际搜索。重复切换会被拒绝，不会再推进代次。没有任务回执，不能仅凭现状判断具体由谁操作 |
+| 旧路径或绕过入口的 SQL | 本版普通导入、单源导入和多源导入不能混用。历史程序和直接 SQL 仍可能绕过约束，须停用或限制文件写权限。出现差异时暂停写入，核对来源后恢复主表，再核对 FTS5 |
+
+在同一个读快照核对归属和实际标题，再核对关键词的命中 ID。完整性检查在空闲写连接执行。只检查词项不能证明供稿选择正确。
+
+```sql
+BEGIN;
+SELECT o.product_id, o.generation, o.supplier, s.revision, s.title, p.title
+FROM title_owners o JOIN supplier_titles s USING(product_id, supplier)
+LEFT JOIN products p ON p.id = o.product_id ORDER BY o.product_id;
+SELECT rowid, title FROM product_search WHERE product_search MATCH 'adapter';
+COMMIT;
+INSERT INTO product_search(product_search, rank) VALUES('integrity-check', 1);
+```
+
+从仓库根运行。第一条要求 Python 3.11+ 和启用 FTS5 的 SQLite。第二条是 [Mac 固定版本复跑](verify_macos.sh)，需已有 C 编译器、curl、能动态加载 SQLite 的 Python。脚本核对源码摘要，只在临时目录编译并加载。
+
+```sh
+python3 -B labs/sqlite-fts5-product-index/verify_suppliers.py
+sh labs/sqlite-fts5-product-index/verify_macos.sh
+```
+
+2026-12-16，macOS 26.5 arm64、CPython 3.13.7。SQLite 3.50.4 与临时编译的 3.51.3 各跑两次，均得到以下[多源业务断言](verify_suppliers.py)输出。供稿切换使用独立文件库、回滚日志模式、多个连接顺序交错，提交繁忙由未结束的读事务触发。原单源 WAL 测试在 3.51.3 另行通过。
+
+```text
+PASS control: comparing B v1 to A v900 dropped the approved adapter, FTS integrity still OK
+PASS mode: plain and single-source imports refused, both initialization orders fenced
+PASS baseline: missing owner, wrong title, unknown supplier and bypass refused; batch rolled back
+PASS handover: B v1 beat A v900 by approval, old A-B-A review refused, A v901 stayed hidden
+PASS delete: no fallback after rebuild and reopen; explicit B v3 restored 101, deleted A refused
+PASS review: either revision changed => reject; same-title switch advanced generation, lamp=[101]
+PASS busy COMMIT: owner, generation and index rolled back; retry adapter=[101], charger=[102]
+```
+
+合成商品和审核记录，未接生产写入、真实鉴权、自动选源、跨设备复制或供稿源重新编号。未验证多源 WAL 竞争与在线迁移。官方说明与示例见 [事务与提交繁忙](https://www.sqlite.org/lang_transaction.html) · [外键](https://www.sqlite.org/foreignkeys.html) · [UPSERT](https://www.sqlite.org/lang_upsert.html) · [FTS5 外部内容与完整性检查](https://www.sqlite.org/fts5.html) · [3.51.3 外部表测试](https://github.com/sqlite/sqlite/blob/version-3.51.3/ext/fts5/test/fts5content.test) · [锁竞争测试](https://github.com/sqlite/sqlite/blob/version-3.51.3/test/lock.test) · [3.51.3 发行说明与源码摘要](https://www.sqlite.org/releaselog/3_51_3.html) · [Python 事务控制](https://docs.python.org/3.13/library/sqlite3.html)。返回[商品标题搜索](../../docs/scenarios/product-title-search.md#supplier-authority)。

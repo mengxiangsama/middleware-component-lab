@@ -37,9 +37,16 @@ def validate_title(title):
         raise ValueError("expected a nonempty title without NUL")
 
 
+def require_unmanaged_suppliers(db):
+    # All legacy title writers must check this after acquiring the write lock.
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE name='title_owners'").fetchone():
+        raise ValueError("use the supplier-aware import on this catalog")
+
+
 def import_titles(db, rows):
     """Accept one ordered batch of authoritative (product ID, title) pairs."""
     with write_batch(db):
+        require_unmanaged_suppliers(db)
         for product_id, title in rows:
             validate_id(product_id)
             validate_title(title)
