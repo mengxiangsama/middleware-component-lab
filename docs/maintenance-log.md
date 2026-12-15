@@ -5328,3 +5328,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、ClickHouse Server 22.8.5.29 回环 HTTP。运行 `sh labs/clickhouse-visit-pv-uv/verify-server.sh --screen-depth`，有记录第 6 屏 1、第 7 屏 2；最高上报达到两个阈值均 2，匿名第 7 屏 2 次且不计人。按深度当回执的对照错得 1 人。1013、其它页面、异常深度、时间右端及空窗口均覆盖。22.8 初稿要求连接的表函数别名，修正后通过；无参数日与区间 PV/UV 回归通过。未接 Quick BI、生产 SDK 或曝露日志，不把达到阈值写成早前曝光。
 
 **检索与清理**　49 场景、375 标注用例，格式、链接、索引和项目发现通过；未安装客户端或调用模型。测试实例、下载包、解包目录均清理，无新增 JAR，Docker 不存在，不动共享缓存；核实远端后清理一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9d718fef514dcaa60117aaac20dcf38cdebe0184)。
+
+## 2026-12-15 22:00（北京时间，Mac）· 发货进程强停后怎样判断回执是否已提交
+
+**选题与入口**　从 `b61077a` 同步，快进保留滑屏统计和维护记录至 `d632b1b`。原联调主动回滚或省略 ACK，待办仍缺实际进程退出的证据。[发货任务恢复](scenarios/shipment-task-lease-recovery.md#worker-exit)按稳定任务号查 PostgreSQL，再用当前 Redis 投递身份确认。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c2f56289aeae3a4d6dd1f20a2d45db28f138b373)
+
+**实测与边界**　macOS 26.5 arm64、CPython 3.13.7、psycopg 3.3.2、Redis 7.4.12、PostgreSQL 17.8。[联调命令与输出](../labs/redis-postgres-shipment-lease/README.md#worker-exit)最终版四次一致，含一次全新构建和快进后复跑。[断点与恢复](../labs/redis-postgres-shipment-lease/worker_exit.py)每次只强停三个独立 Worker。未提交的任务等租期到期后由第 2 代完成。已提交未读结果、已返回未 ACK 均复用第 1 代，件数冲突保留待确认项。含正常对照，重复消息后仍为 4 张回执、48 件，待确认 0。未读结果组由独立连接确认提交生效，未验证网络丢包、数据库执行提交时中断、掉电、主从切换或实际交运。
+
+**回归与检索**　原固定时点和争锁等 8 条输出前后一致。JDK 21.0.5 和 Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接、49 个场景与 381 条标注用例通过。按流程演练 5 个命中问题，真实链路丢包保留缺口。另抽查 16 条线索，含新合入的滑屏统计。未安装或调用客户端。
+
+**清理**　测试 Worker 和 7 对回环实例均已退出，临时数据、发行包、驱动、编译产物、隔离 Maven 与 JAR 已清理。Docker 只清点。推送核实后清理检出与校验依赖，结果写入本机活动记录。
