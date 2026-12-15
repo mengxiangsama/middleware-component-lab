@@ -78,3 +78,22 @@ PASS damaged sale blocked replay, verified fixture repair restored the same boar
 核对 [ranking.sql](ranking.sql) 在 UTC 日期 2026-12-02 的结果。PSA 9 在区间前 1 毫秒的 499.9999 和边界上的 500 配对，实际上涨 0.0001 元，百分比四舍五入显示 0.00%。PSA 10 单独从 900 涨到 1000。例程还临时把已提交的测试成交改为 1，已有回执仍不能令重放成功，按已知样本修复后再核对整张榜。
 
 未覆盖真实来源、直接使用 Go 数据库驱动、真实断线、动态分页快照、多来源 ID 分配、历史更正发布、性能或 BI。参考 [Go HTTP Client](https://pkg.go.dev/net/http@go1.24.2#Client)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[写入与重复键锁](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html)、[精确数值](https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html)和 [PyMySQL 事务示例](https://pymysql.readthedocs.io/en/latest/user/examples.html)。
+
+<a id="snapshot-publication"></a>
+
+## 页数和去重后总数都对，卡片榜仍少了一张
+
+**解决什么？** 第 1 页拿到 A、B 后，源站移除 A、加入 X。随后两页返回 D、E 和 F、X。总数仍是 6，去重也有 6 张，但仍在源站的 C 被跳过；合成榜错误地以 D（+1%）排首，而不是 C（+5%）。
+
+**怎么用？** 只有来源明确提供稳定快照或完整导出时，才按全量刷新发布。先拿绑定筛选和排序的快照，再用同一快照读每页，把数据写到隔离批次。全部页的覆盖和身份都能核对后，在 MySQL 短事务里切换公开批次；读取榜单只从已经发布的一批取数据。
+
+1. 来源负责冻结范围和排序，本例的合成服务保证同一令牌下得到 B、C／D、E／F、X，并回传固定总数。HTTP 客户端把令牌带入每页并检查响应，页面成功、数量一致或普通游标本身都不能证明覆盖。
+2. 抓取过程不占用长数据库事务。MySQL 暂存行用「批次＋来源编号」唯一键。示例每页写完提交，但旧指针仍可读。全部页齐后用 `UPDATE ... WHERE batch_id = 启动时记录的版本` 切换，防止旧任务覆盖新发布；失败批次不切指针。
+3. 令牌缺失、换代、过期或完整性检查不通过，保留上一版。令牌过期后要重新开启新快照，不拼接旧页。只有普通实时 offset 的来源，可另存部分观测，但不要用缺失记录做全量删除，也不要标为全量刷新。
+4. 示例只用预设收益做排名门禁，不把挂牌当成交，也不改[真实同评级计算 SQL](ranking.sql)。生产接入时还要按来源和查询范围分开版本、定义分页末尾与去重口径，并为读取和清理批次定保留期限；大型榜单应在发布前生成可核对的完整版本。
+
+执行 `sh labs/mysql-card-grade-return/verify.sh --snapshot`，复用上方 MySQL 依赖，不需要 Go、第三方市场账号或 Docker。[表结构](snapshot.sql) · [回环 HTTP 与数据库断言](verify_snapshot.py)。Python 回环服务器只用于合成来源，不作生产 HTTP 服务。
+
+2026-12-15 在 OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 验证：实时偏移 6 条、去重 6 条仍漏 C；无令牌、第二页 HTTP 410、令牌漂移均保留旧版；真快照发布 6 条后，另一数据库连接读到 C（+5%）为第一，旧批次尝试发布被挡。未验证真实卡价平台、真实成交状态、Go 接口改造、BI、连续恢复或大批吞吐。
+
+参考：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[MySQL 8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)、[偏移分页局限的官方示例](https://developer.zendesk.com/documentation/api-basics/pagination/understanding-the-limitations-of-offset-pagination/)。后者不是任何卡价平台的契约。

@@ -3,7 +3,8 @@ set -eu
 case "${1:-}" in
     "") checker=verify_ranking.py ;;
     --feed) checker=verify_feed.py ;;
-    *) echo "Usage: $0 [--feed]" >&2; exit 2 ;;
+    --snapshot) checker=verify_snapshot.py ;;
+    *) echo "Usage: $0 [--feed|--snapshot]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0

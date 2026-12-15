@@ -47,3 +47,13 @@ Go 拉取端在模型前核对 HTTP、完整 JSON、字符串金额、空币种�
 数据库超时或断线后先读已提交进度。未提交则重新抓取原页，已提交的末页可重交相同内容核验。遇到主键冲突先查来源映射，不能把所有 1062 都当作重复成功。若回执与实际成交不符，暂停并核对可信来源，不能用重试覆盖原账。
 
 从仓库根运行 `sh labs/mysql-card-grade-return/verify.sh --feed`。2026-12-15 在 macOS arm64、Go 1.24.2、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 上联调。两个连接交同一页，只应用一次。5 个事件中 4 笔成交，PSA 9 的 499.9999 前价保留，最新 500 仅进中档。见[最小配置和证据](../../labs/mysql-card-grade-return/README.md#page-replay)、[进度与回执表](../../labs/mysql-card-grade-return/feed_schema.sql)和[回环 HTTP 到榜单的断言](../../labs/mysql-card-grade-return/verify_feed.py)。未接真实市场或 BI。
+
+<a id="snapshot-publication"></a>
+
+## 行情总数对但榜单少一张：区分逐页成功和全量发布
+
+**解决什么？** 逐页登记解决重试和重复，不保证动态分页没有跳过仍在源站的记录。分开校验页面写入与整批覆盖。
+
+**怎么用？** 上游保证稳定快照时才用全量发布：按该令牌读取完整页集，写入新批次，核对后原子切换榜单指针。仅有实时偏移时，可保留观测并明确标为部分；不要按未看见的记录做全量删除。令牌过期或中途变化时保留上次可信版本，重新开批，不拼页。
+
+[真实回环 HTTP + MySQL 8.0.46 运行结果](../../labs/mysql-card-grade-return/README.md#snapshot-publication) · [断言](../../labs/mysql-card-grade-return/verify_snapshot.py) · [表结构](../../labs/mysql-card-grade-return/snapshot.sql)。实测总数和唯一数都为 6 仍漏一项、拒绝不可信批次以及切换后旧任务不能覆盖；收益是合成数据，未联调实际供应商或 BI。

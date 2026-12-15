@@ -3314,5 +3314,21 @@
       "labs/mysql-coupon-claim-quota/verify_validity.py",
       "labs/mysql-coupon-claim-quota/validity.sql"
     ]
+  },
+  {
+    "question": "卡牌行情三页都成功、总数和去重数都对却少一张，快照过期后怎样不影响已发布榜单？",
+    "index_cues": [
+      "卡价翻页总数对但漏卡",
+      "快照过期保留旧榜",
+      "行情全量发布门禁"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/mysql-card-grade-return/README.md",
+      "labs/mysql-card-grade-return/verify_snapshot.py",
+      "labs/mysql-card-grade-return/snapshot.sql"
+    ]
   }
 ]
