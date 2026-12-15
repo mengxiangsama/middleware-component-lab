@@ -2937,5 +2937,11 @@
     "index_cues": ["发货 XLSX 明细分块", "subFetcher 一单明细过多", "明细游标写完整文件"],
     "scenarios": ["shipment-header-pagination"],
     "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java"]
+  },
+  {
+    "question": "券包里的优惠券刚过期就从可用和历史都消失，券状态还没更新，怎么让列表和总数一致？",
+    "index_cues": ["券包到期后消失", "未用券到期进历史", "券状态没更新", "券包列表和总数同口径"],
+    "scenarios": ["coupon-wallet-expiry"],
+    "evidence": ["labs/mysql-coupon-wallet-expiry/README.md", "labs/mysql-coupon-wallet-expiry/wallet.sql"]
   }
 ]
