@@ -226,6 +226,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[发货对账班次回执](../../labs/mysql-shipment-shift-coverage/README.md)：以独立计划为左表，真实区分到期缺回执、已报为零和待完成，补跑回原班次。
+
 [券包到期与历史页](../../labs/mysql-coupon-wallet-expiry/README.md)：按统一 UTC 时间分类，已过期但状态未写回的券不从两个页签间消失，列表和总数同口径。
 
 [发货 XLSX 大单明细分块](../../labs/mysql-poi-shipment-detail-export/README.md)：在同一个只读快照内，用账户、父单和唯一明细 ID 的索引续查，再交给 POI，区分明细查询上限与写入窗口。

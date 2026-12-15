@@ -11,7 +11,7 @@
 | 任务已退出，仍要知道哪些仓最近成功 | [Pushgateway 和 Prometheus 联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness) | 需要维护仓库名单、分组与时效。实测两个仓的抓取、告警和恢复 |
 | 只想保留最近一次写入的指标 | [按仓整组更新](../../labs/prometheus-pushgateway-warehouse-batch/README.md) | 适合查看历史结果。原样重推也会刷新推送时间，不能单独证明结果有效 |
 | 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。仅做过规则求值，无法识别仍在暴露的旧批次结果 |
-| 需要追查每个班次有没有实际执行 | 需要排班、运行记录和结果回执逐项核对 | [待办](backlog.md)。一次及时的成功不能证明所有计划都已执行 |
+| 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
 
 ## 接入和验收
 
@@ -28,3 +28,12 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh
 **2026-12-15 实测**　Pushgateway 1.11.4 与 Prometheus 3.16.0 真实回环联调。上海 0 单有效，北京缺报。旧结果过期后即使重推，上海仍不显示，已恢复的北京为 3 单。网关停止后只触发网关告警。无持久化重启后两仓缺报，逐仓补回已确认结果后恢复 0 和 3。[运行断言](../../labs/prometheus-pushgateway-warehouse-batch/verify_freshness.py)覆盖抓取、规则求值和告警触发、解除。另用 promtool 3.16.0 回归常驻 Worker 缺报规则。
 
 仅限单网关、每仓单写者和可信成功时钟。旧任务晚到仍可覆盖新结果，需要在发布端按业务顺序串行。监控异常时先查业务回执，避免直接重做发货。涉及发货执行权与旧回执时查[发货任务超时重领](shipment-task-lease-recovery.md)。未接生产调度、实际对账账本、看板或 Alertmanager。
+
+
+<a id="shift-coverage"></a>
+
+## 最近一班成功，怎样查出之前哪一班缺结果？
+
+按仓生成独立排班清单，固定每班输入版本和宽限截止。实际任务成功后把原班次与结果写进同一 MySQL 回执；查询以计划为左表，空回执保留未知，宽限结束后才计作缺回执。补跑使用原班次键，后来的另一个班次结果不能帮助填旧班次；同一班次重试不能改结果。这个方案和最近结果时效互补，不用监控的推送时间假装每班都已执行。
+
+[MySQL 实测与运行命令](../../labs/mysql-shipment-shift-coverage/README.md) · [班次覆盖 SQL](../../labs/mysql-shipment-shift-coverage/coverage.sql)。东仓旧班次缺回执、后班为真零、提交前不可见、回滚和补回原班次已验证；不包含实际调度和通知。

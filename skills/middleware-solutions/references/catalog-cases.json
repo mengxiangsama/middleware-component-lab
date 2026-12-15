@@ -2943,5 +2943,11 @@
     "index_cues": ["券包到期后消失", "未用券到期进历史", "券状态没更新", "券包列表和总数同口径"],
     "scenarios": ["coupon-wallet-expiry"],
     "evidence": ["labs/mysql-coupon-wallet-expiry/README.md", "labs/mysql-coupon-wallet-expiry/wallet.sql"]
+  },
+  {
+    "question": "仓库发货对账后一个班次成功掩盖漏跑，怎么逐班次核对对账回执，不把缺报算成 0？",
+    "index_cues": ["后一个班次成功掩盖漏跑", "逐班次对账回执", "缺回执不等于零"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/mysql-shipment-shift-coverage/README.md", "labs/mysql-shipment-shift-coverage/coverage.sql"]
   }
 ]
