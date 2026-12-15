@@ -67,12 +67,15 @@ class Verify {
             "jdbc:mysql://127.0.0.1:" + System.getenv("LAB_JDBC_PORT") + "/compose_lab", jdbc);
     }
 
-    public static void main(String[] args) {
-        var ds = dataSource();
+    static org.apache.ibatis.session.SqlSessionFactory factory(javax.sql.DataSource ds) {
         var config = new MybatisConfiguration(new Environment("fixture", new JdbcTransactionFactory(), ds));
         config.addMapper(GiftMapper.class);
+        return new MybatisSqlSessionFactoryBuilder().build(config);
+    }
+
+    public static void main(String[] args) {
         long now = 1_800_000_000_000L; // fixed synthetic millisecond clock
-        try (var session = new MybatisSqlSessionFactoryBuilder().build(config).openSession()) {
+        try (var session = factory(dataSource()).openSession()) {
             var mapper = session.getMapper(GiftMapper.class);
             expect(oldSearch(mapper, now, List.of()), 101L, 102L, 106L);
             expect(browse(mapper, now), 101L, 102L, 106L);

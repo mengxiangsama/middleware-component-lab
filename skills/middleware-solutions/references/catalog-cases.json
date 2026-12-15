@@ -1247,9 +1247,51 @@
   {
     "question": "用户分三次请求翻合成活动列表，上游一直换候选，仓库实测过跨请求固定同一版快照吗？",
     "index_cues": ["合成活动跨请求固定候选快照实测"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/snapshot.sql", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java", "labs/mybatis-plus-activity-candidates/verify.sh", "labs/mybatis-plus-activity-candidates/run.py", "labs/mybatis-plus-activity-candidates/Verify.java"]
+  },
+  {
+    "question": "翻合成商城时第二页的活动已经下架，旧页面仍能拿到 ID，能直接凭它参加吗？",
+    "index_cues": ["活动旧页下架重验"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java", "labs/mybatis-plus-activity-candidates/Verify.java"]
+  },
+  {
+    "question": "同一用户在两个标签页刷新合成活动，能否各自保留不同的顺序和总数？",
+    "index_cues": ["活动双窗口刷新隔离"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/snapshot.sql", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java"]
+  },
+  {
+    "question": "合成活动翻页时改了账号、过滤条件或每页条数，能接着用上个版本吗？",
+    "index_cues": ["活动翻页换人换条件"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/snapshot.sql", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java"]
+  },
+  {
+    "question": "清理过期活动列表正好撞上第二页读取，如何避免总数还在、明细丢了？",
+    "index_cues": ["活动快照到期清理与在途读取"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/snapshot.sql", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java"]
+  },
+  {
+    "question": "合成活动首屏写到第三个 ID 失败，之后会读到残缺版本吗？",
+    "index_cues": ["活动首屏保存失败回滚"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/snapshot.sql", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java"]
+  },
+  {
+    "question": "上游合成活动服务突然查不通，旧页能接着翻吗，明确查空后会变成全量吗？",
+    "index_cues": ["活动上游失败重读原页"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mybatis-plus-activity-candidates/README.md", "labs/mybatis-plus-activity-candidates/Snapshot.java", "labs/mybatis-plus-activity-candidates/SnapshotHttp.java", "labs/mybatis-plus-activity-candidates/Verify.java"]
+  },
+  {
+    "question": "首屏创建合成活动快照的回包丢了，没拿到版本号，重发 POST 一定取回第一次的结果吗？",
+    "index_cues": ["合成活动首屏丢回包按请求号找回首版已实测"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["活动计数后下架"], "scenarios": ["activity-candidate-filter"]}
+    "nearby": {"index_cues": ["合成活动跨请求固定候选快照实测"], "scenarios": ["activity-candidate-filter"]}
   },
   {
     "question": "合成商城传入上游算好的空候选 IDs，MyBatis-Plus 为什么查出全部有效活动，怎么保留时间条件？",

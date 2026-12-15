@@ -4,7 +4,8 @@ test "$(id -u)" -ne 0
 case "${1:-}" in
     "") mode=base ;;
     --pages) mode=pages ;;
-    *) echo "usage: verify.sh [--pages]" >&2; exit 2 ;;
+    --snapshot) mode=snapshot ;;
+    *) echo "usage: verify.sh [--pages|--snapshot]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
