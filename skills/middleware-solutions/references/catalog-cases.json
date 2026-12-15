@@ -1094,6 +1094,43 @@
     ]
   },
   {
+    "question": "发货 Worker 已写 DONE 和回执，提交前进程被杀，Redis 消息交给别人后能马上补发吗？",
+    "index_cues": ["发货Worker提交前被强停", "发货接管后等原租约"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "发货 PG 已发送 COMMIT，进程没读到提交结果就退出，怎样确定要不要重做？",
+    "index_cues": ["发货COMMIT结果未读", "发货提交结果未知查同代回执"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "发货回执提交后、Redis ACK 之前被 SIGKILL，能证明接管后没有再写一次吗？",
+    "index_cues": ["发货提交后强停未ACK", "发货恢复复用原行"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "接手发货任务发现 PG 同代回执是 12 件，业务侧预期 99 件，能先确认消息吗？",
+    "index_cues": ["发货接管同代件数冲突"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "发货进程强停后原消息已经确认，又来了一条不同消息 ID 的同任务提醒，会重复登记吗？",
+    "index_cues": ["发货进程退出换消息号重投"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "发货 Worker 没拿到 PG 的 COMMIT 回包，示例验证过网络中途丢掉服务端回包吗？",
+    "index_cues": ["发货PG提交响应真实链路丢包注入已实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货COMMIT结果未读"], "scenarios": ["shipment-task-lease-recovery"]}
+  },
+  {
     "question": "Redis 和 PostgreSQL 同时主从切换并掉电，是否实测了发货回执和待确认消息一起恢复？",
     "index_cues": [
       "Redis加PG发货双主从切换掉电恢复"

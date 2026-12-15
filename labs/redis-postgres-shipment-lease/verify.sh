@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "$#:${1:-}" in
+    0:) mode="" ;;
+    1:--worker-exit) mode=--worker-exit ;;
+    *) echo "usage: verify.sh [--worker-exit]" >&2; exit 2 ;;
+esac
 test "$(id -u)" != 0
 umask 077
 case "$(uname -s)-$(uname -m)" in
@@ -74,6 +78,8 @@ fi
 test -x "$redis"
 test -x "$cli"
 test -x "$pg/bin/postgres"
+set --
+if [ -n "$mode" ]; then set -- "$mode"; fi
 # No ambient libpq service, address overrides or redis-cli authentication.
 env -i PATH="$PATH" HOME="$tmp" LC_ALL=C PYTHONPATH="$driver" PYTHONNOUSERSITE=1 \
-    python3 -B "$here/run_lab.py" "$pg" "$tmp" "$redis" "$cli"
+    python3 -B "$here/run_lab.py" "$pg" "$tmp" "$redis" "$cli" "$@"

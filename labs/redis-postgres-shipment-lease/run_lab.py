@@ -66,6 +66,65 @@ def write_current(conn, ticket, units):
     return True
 
 
+class Stream:
+    """Private loopback Redis connection settings can be passed to a spawned worker."""
+
+    def __init__(self, cli_bin, port):
+        self.cli_bin = cli_bin
+        self.port = port
+
+    def invoke(self, mode, *args):
+        return subprocess.check_output([str(self.cli_bin), mode, "-h", "127.0.0.1",
+                                        "-p", str(self.port), *args], text=True, timeout=4)
+
+    def __call__(self, *args):
+        return json.loads(self.invoke("--json", *args))
+
+    def pending(self, event):
+        return self("XPENDING", STREAM, GROUP, event, event, "1")
+
+    def token(self, event, owner, count, task):
+        row, = self.pending(event)
+        assert (row[0], row[1], row[3]) == (event, owner, count), row
+        return event, owner, str(count), task
+
+    def guarded_ack(self, delivery):
+        event, owner, count, _task = delivery
+        return self("EVAL", ACK_SCRIPT, "1", STREAM, GROUP, event, owner, count)
+
+    def read(self, worker):
+        payload = self("XREADGROUP", "GROUP", GROUP, worker, "COUNT", "1", "STREAMS", STREAM, ">")
+        entries = payload[STREAM] if isinstance(payload, dict) else dict(payload)[STREAM]
+        (event, (field, task)), = entries
+        assert field == "job"
+        return self.token(event, worker, 1, task)
+
+    def fresh(self, worker, task):
+        event = self("XADD", STREAM, "*", "job", task)
+        delivery = self.read(worker)
+        assert (delivery[0], delivery[3]) == (event, task)
+        return delivery
+
+    def reclaim(self, old, worker, task, count):
+        # The fixture isolates one pending event. Zero idle time forces the desired interleaving.
+        event = old[0]
+        batches = self("XAUTOCLAIM", STREAM, GROUP, worker, "0", "0-0", "COUNT", "1")[1]
+        assert batches == [[event, ["job", task]]], batches
+        return self.token(event, worker, count, task)
+
+    def ack_after_db(self, conn, delivery):
+        if not conn.autocommit or conn.info.transaction_status != TransactionStatus.IDLE:
+            raise ValueError("ACK requires a separate autocommit read outside any transaction")
+        if durable_receipt(conn, delivery[3]) is None:
+            return 0
+        return self.guarded_ack(delivery)
+
+
+def durable_receipt(conn, task):
+    return conn.execute("""SELECT r.epoch,r.units FROM job j JOIN shipment_receipt r
+        ON r.task_id=j.id AND r.epoch=j.epoch WHERE j.id=%s AND j.status='DONE'""", (task,)).fetchone()
+
+
 @contextmanager
 def redis_lab(server_bin, cli_bin, working):
     with TemporaryDirectory(prefix="redis-data-", dir=working) as folder:
@@ -77,13 +136,7 @@ def redis_lab(server_bin, cli_bin, working):
                                      "--protected-mode", "yes", "--dir", folder,
                                      "--save", "", "--appendonly", "no"], stdout=log, stderr=log)
 
-            def invoke(mode, *args):
-                return subprocess.check_output([str(cli_bin), mode, "-h", "127.0.0.1",
-                                                "-p", str(port), *args], text=True, timeout=4)
-
-            def redis(*args):
-                return json.loads(invoke("--json", *args))
-
+            redis = Stream(cli_bin, port)
             try:
                 deadline = time.monotonic() + 6
                 while time.monotonic() < deadline and proc.poll() is None:
@@ -94,7 +147,7 @@ def redis_lab(server_bin, cli_bin, working):
                         time.sleep(.025)
                 else:
                     raise RuntimeError("owned Redis did not start")
-                identity = invoke("--raw", "INFO", "server").splitlines()
+                identity = redis.invoke("--raw", "INFO", "server").splitlines()
                 assert "redis_version:7.4.12" in identity and f"process_id:{proc.pid}" in identity
                 assert redis("PING") == "PONG"
                 print(f"owned Redis pid={proc.pid} port={port}")
@@ -113,7 +166,7 @@ def redis_lab(server_bin, cli_bin, working):
                         proc.wait(3)
 
 
-def exercise(port, data, password, redis):
+def exercise(port, data, password, redis, worker_exit=False):
     opts = dict(host="127.0.0.1", port=port, user="lab", password=password, dbname="postgres",
                 connect_timeout=3, options="-c statement_timeout=3000")
     with ExitStack() as stack:
@@ -131,31 +184,8 @@ def exercise(port, data, password, redis):
         panel.execute("INSERT INTO job(id,priority) VALUES ('SHIP-42',5),('UNRELATED',99)")
         assert redis("XGROUP", "CREATE", STREAM, GROUP, "0-0", "MKSTREAM") == "OK"
 
-        def pending(event):
-            return redis("XPENDING", STREAM, GROUP, event, event, "1")
-
-        def token(event, owner, count, task):
-            row, = pending(event)
-            assert (row[0], row[1], row[3]) == (event, owner, count), row
-            return event, owner, str(count), task
-
-        def guarded_ack(delivery):
-            event, owner, count, _task = delivery
-            return redis("EVAL", ACK_SCRIPT, "1", STREAM, GROUP, event, owner, count)
-
-        def fresh(worker, task):
-            event = redis("XADD", STREAM, "*", "job", task)
-            payload = redis("XREADGROUP", "GROUP", GROUP, worker, "COUNT", "1", "STREAMS", STREAM, ">")
-            entries = payload[STREAM] if isinstance(payload, dict) else dict(payload)[STREAM]
-            assert entries == [[event, ["job", task]]], entries
-            return token(event, worker, 1, task)
-
-        def reclaim(old, worker, task, count):
-            # Use zero only to control test ordering. Production needs a chosen idle threshold.
-            event = old[0]
-            batches = redis("XAUTOCLAIM", STREAM, GROUP, worker, "0", "0-0", "COUNT", "1")[1]
-            assert batches == [[event, ["job", task]]], batches
-            return token(event, worker, count, task)
+        pending, token, guarded_ack = redis.pending, redis.token, redis.guarded_ack
+        fresh, reclaim, ack_after_db = redis.fresh, redis.reclaim, redis.ack_after_db
 
         def claim(conn, task, now):
             return conn.execute(CLAIM_ONE, {"task": task, "now": lease.at(now)}).fetchone()
@@ -167,17 +197,6 @@ def exercise(port, data, password, redis):
                 return False
             conn.execute("INSERT INTO shipment_receipt VALUES (%s,%s,%s)", (*job, units))
             return True
-
-        def durable_receipt(conn, task):
-            return conn.execute("""SELECT r.epoch,r.units FROM job j JOIN shipment_receipt r
-                ON r.task_id=j.id AND r.epoch=j.epoch WHERE j.id=%s AND j.status='DONE'""", (task,)).fetchone()
-
-        def ack_after_db(conn, delivery):
-            if not conn.autocommit or conn.info.transaction_status != TransactionStatus.IDLE:
-                raise ValueError("ACK requires a separate autocommit read outside any transaction")
-            if durable_receipt(conn, delivery[3]) is None:
-                return 0
-            return guarded_ack(delivery)
 
         t = "SHIP-42"
         delivery_a = fresh("a", t)
@@ -323,13 +342,19 @@ def exercise(port, data, password, redis):
         assert final.fetchall() == [("DONE", 2, None, 2, 12)]
         assert panel.execute("SELECT status,epoch FROM job WHERE id='UNRELATED'").fetchone() == ("READY", 0)
         print("PASS SHIP-43 retry: DONE/2, one receipt of 12 units, ACK b=0 c=1 replay=0, pending=0")
+        if worker_exit:
+            from worker_exit import verify_kills
+            verify_kills(opts, panel, redis)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without -O to keep the assertions enabled")
-    pg, work, server, cli = (Path(arg).resolve() for arg in sys.argv[1:])
+    extra = sys.argv[5:]
+    if extra not in ([], ["--worker-exit"]):
+        raise SystemExit("unknown option")
+    pg, work, server, cli = (Path(arg).resolve() for arg in sys.argv[1:5])
     bootstrap = load_file("local_pg", LABS / "postgres-shipment-check-not-valid/verify.py")
     with redis_lab(server, cli, work) as dispatch:
-        bootstrap.verify = lambda port, data, password: exercise(port, data, password, dispatch)
+        bootstrap.verify = lambda port, data, password: exercise(port, data, password, dispatch, bool(extra))
         bootstrap.boot(pg, work)

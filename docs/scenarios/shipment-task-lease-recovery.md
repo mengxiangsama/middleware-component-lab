@@ -14,7 +14,7 @@
 | PostgreSQL 租约和代数 | 业务结果由任务表保存；需要处理超时重领和迟到回执；轮询有负载，也不保证严格公平 | [真实 PostgreSQL 例程](../../labs/postgres-shipment-lease-claim/README.md)核对跳锁、到期重领、[锁后拒绝与超时重试](#pg-lease-wait) |
 | Redis Streams 接管 + 有归属的 ACK | 已有 Redis Streams 消费组；需要保护当前待确认项，不能凭旧 Worker 的普通 ACK 完成 | [真实 Redis 例程](../../labs/redis-stream-owner-ack-guard/README.md)，检查 owner 和投递次数；不保护业务数据库写入 |
 | MySQL 保存任务与结果、Redis Streams 唤醒 | 已有 MySQL 台账且需要消息提醒。Redis 单独回退时既要核对旧回执，也要补扫库内积压 | [裁剪补扫](#trimmed-notification)、[空库重建](#restart-generation)及[旧 RDB 恢复](#rdb-rollback)均已联调，只写同库合成结果 |
-| PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)覆盖先接管后获租约、[回写锁超时和回执插入失败](#stream-db-lock)、提交后漏 ACK 的恢复 |
+| PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)覆盖先接管后获租约、[回写锁超时和回执插入失败](#stream-db-lock)、[进程强停与提交结果未读](#worker-exit) |
 
 ## 接入步骤与失败边界
 
@@ -35,6 +35,8 @@ sh labs/postgres-shipment-lease-claim/verify.sh
 
 # Redis 与 PostgreSQL 同任务联调，macOS arm64 或 Linux x86_64，另需 C 编译器和 make
 sh labs/redis-postgres-shipment-lease/verify.sh
+# 另验发货 Worker 在提交前后被强停
+sh labs/redis-postgres-shipment-lease/verify.sh --worker-exit
 
 # Redis 旧快照与 MySQL 最新任务，macOS arm64 或 Linux x86_64
 sh labs/redis-mysql-shipment-trim-recovery/verify.sh --rdb
@@ -69,6 +71,20 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 - 在 [run_lab.py](../../labs/redis-postgres-shipment-lease/run_lab.py) 用 `claim_current` 只领消息指定的任务。忙行跳过后还要复查。用 `write_current` 先锁后重验，任务和唯一回执一起提交。旧代或过期停止回写。
 - 锁超时 55P03 回滚后，原租期仍有效可有限重试。约束失败 23514 先改正输入。提交结果不明先查库。若已提交但漏 ACK，接手方核实结果后用[当前投递的归属校验](../../labs/redis-stream-owner-ack-guard/ack.lua)确认，不重做发货。
 - [运行脚本](../../labs/redis-postgres-shipment-lease/verify.sh) · [2026-12-14 联调输出](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)。Redis 7.4.12 与 PostgreSQL 17.8 实测等锁跨期、超时和插入失败均保留待确认项，恢复后只一条 12 件回执。省略 ACK 后再接管，旧消费者确认 0、现任 1、重复 0。未验证实际掉电、主从切换或真实承运商。
+
+<a id="worker-exit"></a>
+
+## 发货 Worker 被强停，没收到 PostgreSQL 提交结果，要重新登记吗？
+
+**解决什么业务问题？** 同一条 Redis 消息在提交前、提交结果未读、提交成功但尚未 ACK 三种情况下都可能留在待确认列表。接手者需要判断这批货究竟记过没有。
+
+**建议怎么使用？** 先按消息携带的原任务号查 PostgreSQL 主库，核对 DONE、同代唯一回执和可信清单的件数。三者相符就复用原结果。若只需数据库轮询，选[单库租约](#pg-lease-wait)可省去 Redis 消息接管。若承运商是否已接单也不明，应先[按原业务引用查单](carrier-create-unknown.md)，本地记录无法证明外部未执行。
+
+1. 接管 Redis 消息后，把当前投递和两个独立的自动提交连接交给 [recover](../../labs/redis-postgres-shipment-lease/worker_exit.py)。查不到已提交结果时，用 [claim_current](../../labs/redis-postgres-shipment-lease/run_lab.py) 只尝试领取原任务。行忙或原租约未到期时保留消息，稍后重查。
+2. 领到新代数后才在事务中锁行、重验租期并写本地结果。提交结果不明就重新查库。回执件数冲突暂不确认，核查原清单。核对通过后用[归属校验脚本](../../labs/redis-stream-owner-ack-guard/ack.lua)确认当前消息、消费者和投递次数。旧消费者与重复确认均返回 0。
+3. 从仓库根执行 `sh labs/redis-postgres-shipment-lease/verify.sh --worker-exit`。见[脚本](../../labs/redis-postgres-shipment-lease/verify.sh)、[依赖、各断点和核对输出](../../labs/redis-postgres-shipment-lease/README.md#worker-exit)。2026-12-15 在 macOS arm64、Redis 7.4.12、PostgreSQL 17.8、psycopg 3.3.2 上真实强停三个独立 Worker。提交前停止的任务在到期后由第 2 代完成。已提交但未读结果和已收到结果的两组均复用第 1 代。另有一个正常对照。换消息号重投后仍共 4 张回执、48 件，待确认 0。
+
+只验证 Worker 进程终止时两个服务进程仍运行的场景。未读结果组由独立连接确认提交已生效，未验证网络丢包、数据库执行提交过程中断、主从切换、整机掉电或真实交运。
 
 <a id="trimmed-notification"></a>
 

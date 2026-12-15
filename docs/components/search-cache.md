@@ -723,7 +723,7 @@ redis_lab_cli XRANGE orders "$order_event_id" "$order_event_id"
 
 [发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)说明 Redis 消息确认与 PostgreSQL 状态回写的不同边界。
 
-[Redis Streams 接管后的确认保护](../../labs/redis-stream-owner-ack-guard/README.md)补充实测旧 XACK 能移除新 owner 的待确认项；[与 PostgreSQL 联调](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)验证写库失败不确认、提交后漏 ACK 的接管恢复。另见[场景选型](../scenarios/shipment-task-lease-recovery.md#stream-db-lock)。
+[Redis Streams 接管后的确认保护](../../labs/redis-stream-owner-ack-guard/README.md)补充实测旧 XACK 能移除新 owner 的待确认项；[与 PostgreSQL 联调](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)验证写库失败不确认、提交后漏 ACK 的接管恢复。另见[场景选型](../scenarios/shipment-task-lease-recovery.md#stream-db-lock)。[Worker 强停后接手](../scenarios/shipment-task-lease-recovery.md#worker-exit)还需核对原任务和数据库代数，见[三个中断时点](../../labs/redis-postgres-shipment-lease/README.md#worker-exit)。
 
 批量接管时用返回的游标继续扫描，遇到 `0-0` 时本轮扫描结束。下一轮可再次从 `0-0` 开始，检查后来达到空闲阈值的消息。Redis 7.4 的 `XAUTOCLAIM` 还会返回扫描到的已删除消息 ID，并移除它们在待确认列表中的引用。设置裁剪策略时要留出足够时间完成重投。
 

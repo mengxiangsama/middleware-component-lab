@@ -6,7 +6,7 @@
 
 ## 接到哪一步
 
-[SHIP-43 真实争锁与提交恢复](#stream-db-lock)使用数据库当前时间。下方 SHIP-42 保留指定时间以验证精确到期边界。
+[SHIP-43 真实争锁与提交恢复](#stream-db-lock)使用数据库当前时间。下方 SHIP-42 保留指定时间以验证精确到期边界。进程在提交前后被强停时，见[消费者退出与接手](#worker-exit)。
 
 1. 业务库先存在任务，流消息携带该任务 ID。首次 XREADGROUP 或 XAUTOCLAIM 后记录实际消息 ID、消费者标识和这一次投递次数。生产给每次进程启动独立的消费者标识，不用 `JUSTID` 代替带内容及次数的接管。
 2. 用消息 ID 对应的**业务任务 ID**定位 PostgreSQL 记录。Redis 接管可能早于数据库租期到期，此时新消费者拿不到数据库代数，不执行业务、不 ACK。后续须重试这个待确认项或由 DB 扫描恢复；不能只读 `>` 等新消息。
@@ -63,3 +63,49 @@ PASS SHIP-43 retry: DONE/2, one receipt of 12 units, ACK b=0 c=1 replay=0, pendi
 - 1.5 秒首轮租期和零空闲接管阈值只为复现实验。没有模拟真实掉电、持久化恢复、集群切换或承运商交运。两个系统间没有原子提交，示例不保证外部操作只执行一次。
 
 [Redis XPENDING](https://redis.io/docs/latest/commands/xpending/) · [Redis 7.4.12 消费组用例](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl) · [PostgreSQL 行锁](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) · [时间函数](https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT) · [锁超时](https://www.postgresql.org/docs/17/runtime-config-client.html#GUC-LOCK-TIMEOUT) · [事务上下文](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
+
+<a id="worker-exit"></a>
+
+## 发货 Worker 被强停，库里到底有没有记过这批货？
+
+**解决什么业务问题？** 发货任务由 Redis Streams 投递，Worker 已执行写回执的 SQL，却在消息确认前退出。接手者可能看到同一条待确认消息，也可能收到另一个消息 ID 指向原任务。直接重跑会重复登记，先 ACK 又可能漏掉未提交的回执。
+
+**建议怎么使用？** 用原任务号查 PostgreSQL 主库中同一代的 DONE 和唯一回执。已提交且件数相符时只确认当前投递。未查到时检查能否领取原任务，仍在租期内就留待复查。仅在数据库重新授予租约后，才执行允许重试的本地登记。没有 Redis 时可直接用[单库租约](../postgres-shipment-lease-claim/README.md)。外部下单结果未知要[按原引用查承运商](../../docs/scenarios/carrier-create-unknown.md)。
+
+### 接入顺序
+
+1. **消费者入口**　[Stream.read 和 Stream.reclaim](run_lab.py) 从消息取得稳定的业务任务号。保留消息 ID、消费者和投递次数。用新的消费者标识接手，不能把 Redis 的投递次数当作 PostgreSQL 的任务代数。此实验每次只留一个待接管项，空闲阈值 0 仅用于控制顺序。实际处理积压要[继续遍历接管游标](../../docs/scenarios/shipment-task-lease-recovery.md#claim-cursor)。
+2. **恢复入口**　[recover](worker_exit.py) 接收两个空闲的自动提交连接、消息客户端、当前投递和可信业务清单中的预期件数。先用读连接查 `durable_receipt`。它同时核对任务号、DONE 和回执代数。一时读不到不能推断上次失败。用写连接的 [claim_current](run_lab.py) 仅尝试领取这一条，跳过忙行。领到后在一个事务中执行 `write_current`，先[锁行再重验代数和租期](../postgres-shipment-lease-claim/lock_wait.py)，完成任务与插入回执一起提交。
+3. **确认入口**　提交后仍从读连接重新核对。回执缺失返回 `pending`，保留待确认项并退避。件数不同返回 `conflict`，停止自动处理并核查清单。命中时 `written` 表示本次写入，`reused` 表示复用已提交结果。只有[归属校验 Lua](../redis-stream-owner-ack-guard/ack.lua)返回 1 才说明本次确认生效。返回 0 时重新核实归属或已确认状态，不能覆盖新消费者。
+4. **重试边界**　数据库不可用或提交结果未知时，不发送 ACK。恢复连接后重新从原任务号查起。确认结果未知也可核对待确认项和数据库。要求已完成的任务和回执不可随意删除或修改，预期件数不能从待核对的回执自身取得。若 Redis 数据已经丢失，还需另行补扫。
+
+### 运行与验收
+
+在仓库根使用非 root 账号。依赖与[原启动脚本](verify.sh)一致，需 C 编译器、make、curl、tar（含 xz）、unzip、Python 3 和 pip。脚本校验 Redis 源码和 PostgreSQL 发行包，安装隔离的 psycopg，启动两个回环实例。新增选项先运行原 SHIP-42 和 SHIP-43，再启动四个独立 Python 子进程。默认命令保留原有行为。
+
+```sh
+sh labs/redis-postgres-shipment-lease/verify.sh --worker-exit
+```
+
+**2026-12-15 实测**　macOS 26.5 arm64、Apple clang 21.0.0、GNU Make 3.81、CPython 3.13.7、psycopg 3.3.2、Redis 7.4.12、PostgreSQL 17.8 READ COMMITTED。每组初始状态为 READY/0，预期 12 件。核对退出码 0、一个正常 Worker 的 `exit=0`、三个指定 Worker 的 `exit=-9` 和以下输出。PID、端口每次不同。
+
+```text
+PASS control: worker returned COMMIT, ACK=1, exit=0, pending=0
+PASS before COMMIT: killed, RUNNING/1, receipt absent, early ACK=0; expired -> DONE/2, ACK=1
+PASS unread COMMIT: killed, DONE/1 visible, wrong units ACK=0, reused both rows, ACK=1
+PASS returned COMMIT: killed, DONE/1 visible, wrong units ACK=0, reused both rows, ACK=1
+PASS recovery: stale and repeated ACK=0, 3 duplicate events reused, 4 receipts/48 units, pending=0
+```
+
+| 断点与证据 | 接手结果 |
+| --- | --- |
+| SHIP-44 正常对照，COMMIT 返回后放行 | Worker 自行 ACK 一次，正常退出，待确认项为空。 |
+| SHIP-45 写连接能读到 DONE 和回执，独立连接仍见 RUNNING/1，后端处于事务中 | 强停后会话消失，库中无回执。Redis 已接管，3 秒业务租期未到时不写、不确认。数据库时钟到期后领第 2 代，登记 12 件再确认。 |
+| SHIP-46 用 libpq 发出 COMMIT 并排空发送缓冲，Worker 不取结果。父进程见后端已空闲，另一连接可见 DONE/1 和回执 | 强停后先用错误的预期 99 件核对，确认 0。改回 12 件，复用第 1 代并确认。 |
+| SHIP-47 正常 COMMIT 已返回，尚未发 ACK | 同样保留第一代，无须等待租期或重新登记。 |
+
+[进程控制及断言](worker_exit.py)用管道确认断点、进程和数据库会话，再对本次创建的子进程发送 SIGKILL。每次均检查原会话消失、原消息仍待确认、旧投递不能确认、接手者成功后再次确认返回 0。再按同一任务号发送不同消息 ID，比较任务和回执的 `xmin`，确认测试过程中两行未被改写。最后四个任务各一条回执，共 48 件，消费组待确认数为 0。行版本仅作本次测试观察，业务判断使用任务号与代数。
+
+**限制**　未读结果的测试只改变客户端读取时机，未修改 PostgreSQL 持久化设置。独立连接已确认服务端提交完成，不能据此推断任意断线都已提交。未注入链路丢包，未在数据库执行 COMMIT 的中途杀数据库，也未验证 Redis 持久化、整机断电、主从切换、多条积压或真实交运。示例中件数来自合成清单。Redis 和 PostgreSQL 之间没有分布式原子提交。
+
+[PostgreSQL 连接终止](https://www.postgresql.org/docs/17/protocol-flow.html) · [libpq 异步发命令与取结果](https://www.postgresql.org/docs/17/libpq-async.html) · [后端状态](https://www.postgresql.org/docs/17/monitoring-stats.html) · [psycopg 的 send_query](https://www.psycopg.org/psycopg3/docs/api/pq.html) · [psycopg 3.3.2 用例](https://github.com/psycopg/psycopg/blob/3.3.2/tests/pq/test_pgconn.py) · [Redis XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/) · [XPENDING](https://redis.io/docs/latest/commands/xpending/) · [Redis 7.4.12 消费组用例](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl) · [返回发货场景](../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit)

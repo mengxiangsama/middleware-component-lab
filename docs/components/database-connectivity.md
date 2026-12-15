@@ -352,7 +352,7 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ### 领取任务后拒绝旧代完成回执
 
-[PostgreSQL 发货租约](../../labs/postgres-shipment-lease-claim/README.md)使用多连接对照 SKIP LOCKED、事务回滚与到期重领。发货回执在等锁时过期或报 55P03，查[单库锁后判断及重试](../scenarios/shipment-task-lease-recovery.md#pg-lease-wait)。[与 Redis 联调](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)验证 55P03、回执插入失败与重试，事务回滚后保留待确认消息。
+[PostgreSQL 发货租约](../../labs/postgres-shipment-lease-claim/README.md)使用多连接对照 SKIP LOCKED、事务回滚与到期重领。发货回执在等锁时过期或报 55P03，查[单库锁后判断及重试](../scenarios/shipment-task-lease-recovery.md#pg-lease-wait)。[与 Redis 联调](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)验证 55P03、回执插入失败与重试，事务回滚后保留待确认消息。另见[发货 Worker 强停后查提交结果](../scenarios/shipment-task-lease-recovery.md#worker-exit)与[进程中断实测](../../labs/redis-postgres-shipment-lease/README.md#worker-exit)。
 
 ### 按仓库时区计算发货 SLA
 
