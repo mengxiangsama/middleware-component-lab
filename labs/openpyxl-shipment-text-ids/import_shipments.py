@@ -30,8 +30,7 @@ def read_shipments(path: Path) -> list[tuple[str, int]]:
             return output
 
 
-def read_verified_shipments(path: Path, manifest: list[tuple[str, int]]) -> list[tuple[str, int]]:
-    """Match a small batch against an independent list, preserving duplicate counts."""
+def validate_manifest(manifest: list[tuple[str, int]]) -> None:
     if not isinstance(manifest, list):
         raise ValueError("expected a shipment manifest")
     for entry in manifest:
@@ -39,6 +38,11 @@ def read_verified_shipments(path: Path, manifest: list[tuple[str, int]]) -> list
                 or type(entry[0]) is not str or not entry[0].strip()
                 or type(entry[1]) is not int or entry[1] < 1):
             raise ValueError("invalid shipment manifest entry")
+
+
+def read_verified_shipments(path: Path, manifest: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """Match a small batch against an independent list, preserving duplicate counts."""
+    validate_manifest(manifest)
     rows = read_shipments(path)
     actual, expected = Counter(rows), Counter(manifest)
     if actual != expected:

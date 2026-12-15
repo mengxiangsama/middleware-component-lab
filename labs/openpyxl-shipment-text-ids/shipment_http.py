@@ -12,7 +12,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from werkzeug.wrappers import Request, Response
 
-from register_batch import BatchConflict, ShipmentConflict, lookup, register
+from register_batch import BatchConflict, PendingUpload, ShipmentConflict, lookup, register
 
 
 class BatchRequest(Request):
@@ -44,16 +44,27 @@ def reply(status, **payload):
 def shipment_app(database: Path, staging: Path, supplier: str, batch_id: str, manifest):
     """Bind a trusted scope and a snapshot of the independent manifest at setup."""
     plan = [(part, list(rows)) for part, rows in manifest]
-    route = f"/batches/{batch_id}"
+    def fetch():
+        receipt = lookup(database, supplier, batch_id)
+        if receipt is None:
+            return reply(404, error="no committed receipt")
+        return reply(200, receipt=asdict(receipt))
+
+    def submit(uploads):
+        receipt, replayed = register(database, supplier, batch_id, uploads, plan)
+        return reply(200 if replayed else 201, receipt=asdict(receipt), replayed=replayed)
+
+    return batch_endpoint(f"/batches/{batch_id}", staging, fetch, submit)
+
+
+def batch_endpoint(route, staging, fetch, submit):
+    """Keep repeated file fields and per-request cleanup identical for both protocols."""
 
     def handle(request):
         if request.path != route or request.query_string:
             return reply(404, error="unknown batch")
         if request.method == "GET":
-            receipt = lookup(database, supplier, batch_id)
-            if receipt is None:
-                return reply(404, error="no committed receipt")
-            return reply(200, receipt=asdict(receipt))
+            return fetch()
         if request.method != "POST":
             response = reply(405, error="use POST or GET")
             response.allow = ["GET", "POST"]
@@ -70,8 +81,7 @@ def shipment_app(database: Path, staging: Path, supplier: str, batch_id: str, ma
                 path = Path(folder) / f"{i}.xlsx"
                 file.save(path)
                 uploads.append((part, path))
-            receipt, replayed = register(database, supplier, batch_id, uploads, plan)
-        return reply(200 if replayed else 201, receipt=asdict(receipt), replayed=replayed)
+            return submit(uploads)
 
     def application(environ, start_response):
         with BatchRequest(environ) as request:
@@ -81,6 +91,8 @@ def shipment_app(database: Path, staging: Path, supplier: str, batch_id: str, ma
                 response = reply(413, error="request exceeds limit")
             except ShipmentConflict:
                 response = reply(409, error="waybill already registered in another batch")
+            except PendingUpload:
+                response = reply(409, error="pending upload for this batch")
             except BatchConflict:
                 response = reply(409, error="batch already registered with different contents")
             except (BadRequest, ValueError, BadZipFile, InvalidFileException, ParseError):

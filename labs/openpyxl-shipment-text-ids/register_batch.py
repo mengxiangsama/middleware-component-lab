@@ -1,5 +1,5 @@
 """Register a complete small shipment batch against an independent per-part manifest."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -24,6 +24,10 @@ class BatchConflict(ValueError):
     """A different batch already owns this supplier's batch ID."""
 
 
+class PendingUpload(BatchConflict):
+    """An incomplete upload has reserved this supplier and batch ID."""
+
+
 def _identifier(value):
     if type(value) is not str or not value.strip():
         raise ValueError("expected a nonempty text identifier")
@@ -34,7 +38,8 @@ class ShipmentConflict(ValueError):
     """This supplier has already registered a waybill in another batch."""
 
 
-# Only this private trigger error is a business conflict. Other constraints are storage errors.
+# Only these private trigger errors are business conflicts. Other constraints are storage errors.
+_PENDING = "shipment_batch: incomplete upload"
 _OTHER_BATCH = "shipment_entry: waybill belongs to another batch"
 
 
@@ -143,48 +148,63 @@ def register(path: Path, supplier: str, batch_id: str, uploads, manifest, *,
             raise ValueError(f"part {part}: empty shipment list")
         parts[part] = rows
 
-    # Parts were inserted in sorted ID order. Row order does not affect the digest.
-    canonical = [(part, sorted(rows)) for part, rows in parts.items()]
+    receipt = describe(supplier, batch_id, parts)
+    with write_transaction(path, timeout) as db:
+        old = _receipt(db, supplier, batch_id)
+        if old is not None:
+            if old != receipt:
+                raise BatchConflict("same batch ID with different shipment content")
+            return old, True
+        insert_batch(db, receipt, parts)
+        return receipt, False
+
+
+def describe(supplier, batch_id, parts):
+    """A semantic receipt binds the whole plan, including multiplicities and part assignment."""
+    canonical = [(part, sorted(parts[part])) for part in sorted(parts)]
     raw = json.dumps(["shipment-v1", canonical], separators=(",", ":")).encode("utf-8")
     pieces = sum(count for rows in parts.values() for _, count in rows)
     if pieces > 2**63 - 1:
         raise ValueError("batch quantity exceeds SQLite INTEGER")
-    receipt = Receipt(supplier, batch_id, sha256(raw).hexdigest(), len(parts),
-                      sum(map(len, parts.values())), pieces)
+    return Receipt(supplier, batch_id, sha256(raw).hexdigest(), len(parts),
+                   sum(map(len, parts.values())), pieces)
 
+
+def insert_batch(db, receipt, parts):
+    """Write verified rows in the caller's transaction. No commit here."""
+    supplier, batch_id = receipt.supplier, receipt.batch_id
+    db.execute("INSERT INTO shipment_batch "
+               "(supplier, batch_id, digest, part_count, row_count, pieces) "
+               "VALUES (?, ?, ?, ?, ?, ?)",
+               (supplier, batch_id, receipt.digest, receipt.part_count,
+                receipt.row_count, receipt.pieces))
+    db.executemany(
+        "INSERT INTO shipment_entry "
+        "(supplier, batch_id, part_id, ordinal, shipment_id, quantity) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        ((supplier, batch_id, part, i, identity, quantity)
+         for part, rows in parts.items()
+         for i, (identity, quantity) in enumerate(rows, 1)),
+    )
+
+
+@contextmanager
+def write_transaction(path, timeout=2.0):
     with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=rw", uri=True,
                                  timeout=timeout, isolation_level=None)) as db:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
         try:
-            old = _receipt(db, supplier, batch_id)
-            if old is not None:
-                if old != receipt:
-                    raise BatchConflict("same batch ID with different shipment content")
-                db.commit()
-                return old, True
-
-            db.execute("INSERT INTO shipment_batch "
-                       "(supplier, batch_id, digest, part_count, row_count, pieces) "
-                       "VALUES (?, ?, ?, ?, ?, ?)",
-                       (supplier, batch_id, receipt.digest, receipt.part_count,
-                        receipt.row_count, receipt.pieces))
-            db.executemany(
-                "INSERT INTO shipment_entry "
-                "(supplier, batch_id, part_id, ordinal, shipment_id, quantity) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                ((supplier, batch_id, part, i, identity, quantity)
-                 for part, rows in parts.items()
-                 for i, (identity, quantity) in enumerate(rows, 1)),
-            )
+            yield db
             db.commit()
-            return receipt, False
         except BaseException as error:
             # RAISE(ABORT) undoes one statement. Roll back the receipt and prior rows too.
             if db.in_transaction:
                 db.rollback()
             if (isinstance(error, sqlite3.IntegrityError)
-                    and getattr(error, "sqlite_errorname", None) == "SQLITE_CONSTRAINT_TRIGGER"
-                    and error.args == (_OTHER_BATCH,)):
-                raise ShipmentConflict(_OTHER_BATCH) from error
+                    and getattr(error, "sqlite_errorname", None) == "SQLITE_CONSTRAINT_TRIGGER"):
+                if error.args == (_OTHER_BATCH,):
+                    raise ShipmentConflict(_OTHER_BATCH) from error
+                if error.args == (_PENDING,):
+                    raise PendingUpload(_PENDING) from error
             raise

@@ -114,7 +114,7 @@ PASS writers: pending receipt invisible, busy left 0/0, concurrent retry inserte
 
 **解决什么业务问题？** 每仓一份 `dispatch.xlsx`，请求里可能有两次 `east` 和一次 `west`。如果只保留同名字段的第一个值，重复就消失了。客户端也可能交齐两份表后没读到响应，无法判断能否重传。
 
-**建议怎么使用？** 仅当来源可信、文件小、一个请求交齐全套、单机写入可串行且已有独立分仓清单时，才用这个接收入口。已在本地收齐的文件可直接调用[整批登记](#multi-file-batch)。如果业务只允许一份表，继续拒绝多传，见[单文件与多文件的选择](../../docs/scenarios/shipment-file-import.md)。
+**建议怎么使用？** 仅当来源可信、文件小、一个请求交齐全套、单机写入可串行且已有独立分仓清单时，才用这个接收入口。若两仓分别发送请求，见[逐仓交表与重启后补缺](#resume-workbooks)。已在本地收齐的文件可直接调用[整批登记](#multi-file-batch)。如果业务只允许一份表，继续拒绝多传，见[单文件与多文件的选择](../../docs/scenarios/shipment-file-import.md)。
 
 ### 请求与入库
 
@@ -239,3 +239,60 @@ HTTP 用例将旧批 `out-17` 东仓的 `000123` 放在新批 `out-18` 西仓末
 只覆盖保留全部明细、只追加且使用该写入入口的本地库。修改或删除历史、归档后再导入、跨承运商或账户回收单号、号码归一化、鉴权、实际交运和 MySQL 均未验证。运单可复用时，需先定义承运商、账户与本次交运的稳定标识。
 
 [SQLite 3.50.4 触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/trigger3.test) · [写锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test) · [Python sqlite3 事务控制](https://docs.python.org/3.13/library/sqlite3.html#transaction-control) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#waybill-ownership)
+
+<a id="resume-workbooks"></a>
+## 东仓今天交表，西仓稍后另发请求，如何保留进度并一次登记？
+
+**解决什么业务问题？** 两仓各交一份同名的 `dispatch.xlsx`。第一份上传成功后服务重启，第二份又可能误传或重传。仓管需要只补缺的整份工作簿，不能提前把一半运单登记为成功。
+
+**建议怎么使用？** 仅对来源可信、单批小、单机 SQLite 写入能串行的场景使用。每次 POST 一份完整 XLSX。服务先对照出库系统给出的分仓清单，保存已核对的业务行。最后一份通过时，清除进度、写回执和所有明细共用一次提交。若能一次交齐，选[单请求多表](#multipart-batch)可省掉跨请求的进度管理。单个大文件按字节断点续传需要另行设计。
+
+### 哪些位置接入
+
+1. **部署时**在新库先执行 [batch.sql](batch.sql)，然后执行一次 [resume.sql](resume.sql)。已有相同登记表的库只需后者，先停写并核对表结构。新增 `pending_shipment_part` 主键为供应商、批次、分片。触发器阻止[原整批入口](shipment_http.py)覆盖还在收件的同一批次。已经提交的相同内容仍可通过原入口回放。
+2. **请求入口**在鉴权之后由服务端绑定供应商、业务批次和独立清单。用 [resume_app](resume_http.py) 建立 WSGI 应用，传已有数据库、专用暂存目录、供应商、批次号、清单。运行时须能按原批次重新取得相同清单。例程的清单是 `[("east", [("000123", 2), ("000123", 2)]), ("west", [("123", 1), ("2127309374354919425-2", 3)])]`。分片名由服务端约定，不能用客户端文件名推断。
+3. **验单**复用 [Werkzeug 文件接收和关闭逻辑](shipment_http.py)与 [openpyxl 两列校验](import_shipments.py)。请求体最多 256 KiB，每次只准一个文件字段，保留重复字段以便拒绝。工作表名 `shipments`，列为文本 `shipment_id`、正整数 `quantity`。逐项核对重复次数，保留首次有效行序。请求临时文件在返回前清理，库中只保留业务行和整批摘要。
+4. **进度与提交**共用 [SQLite 写事务与登记函数](register_batch.py)。先在锁外读 XLSX，再用 `BEGIN IMMEDIATE` 串行核对回执和暂存行。沿用 `shipment-v1` 摘要，覆盖全部分片、运单原文、件数和重复次数，忽略文件名、样式和行顺序。未收的西仓清单改变也会使摘要不符。每次重读都将暂存行和清单比对。收齐后在同一事务中删除进度、插入回执和明细，提交失败则回滚至本次请求之前。
+5. **恢复页面**用同一地址 GET，在一个只读快照里查回执和缺片。两个请求并发返回时，早先的 202 可能比 201 更晚到达，不能用它反向覆盖已确认的完成状态。超时先查再重试，查询只能说明当前可见状态。
+
+| 对 `/uploads/out-17` 的请求 | 结果与下一步 |
+| --- | --- |
+| GET | 200，`EMPTY` 尚无进度，`RECEIVING` 读取 `missing`，只有 `COMMITTED` 才带正式回执。 |
+| POST，multipart 字段 `east` | 202，缺 `west`，正式表为空。同片重放仍为 202，`replayed=true`。 |
+| POST，multipart 字段 `west` | 201，首次整批提交。提交后再上传任一匹配分片返回 200 和同一回执。两仓也能逆序到达。 |
+| 400 / 413 | 文件或清单校验失败、字段数错误或超过请求限制。更正后只交缺片。已提交时仍会校验重交文件。 |
+| 409 | 原批次清单冲突、绕过在途批次或启用[跨批限制](#waybill-ownership)后运单撞旧账。先核对原清单与归属，不能用新批号绕过。 |
+| 503 或未读到响应 | 用原范围 GET。锁忙可退避后重试。持续报错或暂存行不符时暂停该批，核对原始证据，不得直接删除进度。 |
+
+### 复跑和验收
+
+在仓库根用独立 Python 3.11+ 环境执行。前 3 组回归原路径，最后一组用真实 TCP、临时 XLSX 与文件数据库验证分次上传。
+
+```sh
+lab=labs/openpyxl-shipment-text-ids
+python3 -m pip install -r "$lab/requirements-http.txt"
+python3 -B -m unittest discover -s "$lab" -v
+python3 -B "$lab/verify_http.py"
+python3 -B "$lab/verify_ownership.py"
+python3 -B "$lab/verify_resume.py"
+```
+
+2026-12-15 在 macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4（DELETE 日志）、Werkzeug 3.1.9、MarkupSafe 3.0.4、openpyxl 3.1.5 和 et-xmlfile 2.0.0 上实测。原 18、5、7 项分别通过。[分次上传测试](verify_resume.py)应为 9 项全部通过，退出码 0。关键输出如下。
+
+```text
+PASS concurrent HTTP: two final posts entered together, 201 + 200, same receipt and 4 rows
+PASS plan: change to unreceived part and all-at-once bypass both 409; original plan completes
+PASS rollback: row 4 failed, 0 receipts/0 entries, east retained; west-only retry 201
+PASS validation: 400/413 leave progress intact; reordered retry preserves first ordinals; full upload replays
+PASS restart: east 202, server terminated, GET missing west; unread last reply, 1 receipt/4 rows/8 pieces
+PASS reader held: rollback journal observed, final POST 503, east retained, west retry 201
+PASS damaged progress: equal pieces with wrong ID fail closed; restored rows allow completion
+PASS supplier: shared batch ID kept separate, ownership conflict 409, no third receipt
+PASS different parts: concurrent first arrivals give 202 + 201; GET committed, no pending rows
+```
+
+[测试夹具](verify_http.py)使用另一连接逐行检查。第一份提交后只有一条进度，正式回执和明细均为零。完整提交后进度为空、回执一张、明细四行八件，`000123` 两行与 `123` 一行互不合并。在第四行报错时，触发器已看到前三行和未提交回执，回滚后东仓仍在。另用读事务保持共享锁，观察到回滚日志出现，写请求超时后只重交西仓即可完成。
+
+**边界**　终止服务发生在收到首份 202 之后。末份未读响应的测试没有控制断线与提交的先后。并发用例在 HTTP 入口会合，没有测吞吐或分布式写入。仅绑定清单的业务内容，不冻结上游计划、不保存原文件。暂存不占用跨批运单归属，冲突可能到末片才发现。未实现取消、超期清理和鉴权，未测掉电、恶意压缩包、实际交运或 MySQL 多文件事务。
+
+[Werkzeug 重复字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/) · [3.1.9 解析测试](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_formparser.py) · [openpyxl 只读工作表](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [回滚日志与锁](https://www.sqlite.org/lockingv3.html) · [SQLite 3.50.4 官方测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock.test) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#resume-workbooks)

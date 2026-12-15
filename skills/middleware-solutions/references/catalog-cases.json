@@ -895,6 +895,42 @@
   {
     "question": "两份 Excel 是两次 HTTP 请求上传的，已经验证能跨请求续传并凑齐后提交吗？",
     "index_cues": ["发货表跨请求续传后整批登记已联调"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume.sql", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py"]
+  },
+  {
+    "question": "东仓发货表交完服务就重启了，怎样查还缺哪个仓，只补西仓？",
+    "index_cues": ["发货服务重启只交缺表"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py"]
+  },
+  {
+    "question": "西仓的末份表两人同时点了提交，或没有读到回包，会重复记运单吗？",
+    "index_cues": ["发货末片并发重交"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "交最后一份表时数据库正忙，或第四条明细写坏了，东仓的进度还在吗？",
+    "index_cues": ["发货末片提交超时保留进度"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume.sql", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "东仓已经交表，西仓未交的出库清单被修订，能和原进度混用吗？",
+    "index_cues": ["发货未交分片清单变更"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py"]
+  },
+  {
+    "question": "能用整批导入接口绕过已经分次交了一半的发货批次吗？",
+    "index_cues": ["整批导入撞未齐发货批次"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume.sql", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "一份发货大表在第 50 MB 断了，能从这个字节位置恢复上传吗？",
+    "index_cues": ["发货单文件按字节偏移续传已联调"],
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["两仓发货表HTTP整批接收"], "scenarios": ["shipment-file-import"]}
