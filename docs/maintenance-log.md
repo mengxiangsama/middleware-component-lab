@@ -5238,3 +5238,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管云 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。运行 `sh labs/mysql-sku-spec-resolution/verify.sh`。只选白色时浏览有 45、46，旧方法过滤后只剩有货的 45，精确路径仍不选；白色加 45 换序结果不变。错轴、跨商品、重复、缺参数及非法长 ID 拒绝；单轴、显式空的零轴默认、租户隔离通过。两条同组合报价须明确标识，缺货、下架与旧规格版本拒绝。合成真实 MySQL 校验，不写购物车、不扣库存、不测实际争锁、前端或迁移。
 
 **检索与清理**　48 场景、336 检索案例，Skill 格式与项目发现检查通过、未调用模型。隔离实例、下载、解包及前一次失败留下的本轮资源已清理，无 Docker 镜像、容器或新增 JAR，不动共享缓存。远端核对后移除独立检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d3927e6244609453b4e168bf9d3dd24b2756612d)。
+
+## 2026-12-15 17:30（北京时间，Mac）· 商品旧批次迟到，改名回退与删除后复活
+
+**选题与入口**　从 `0578b04` 同步。原检索把按来源版本仲裁列为缺口。旧文件可以使商品和索引一起退回旧标题，外部内容检查仍通过，重建也无效。新增[按来源版本导入](scenarios/product-title-search.md#source-revision)，用完整快照核对起点，保留已删商品的最后版本。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/90aaa2497b64f34b506fb780fd98bcaf499b54b6)
+
+**实测**　macOS 26.5 arm64、Python 3.13.7、合成文件库。[运行命令与输出](../labs/sqlite-fts5-product-index/README.md#source-revision)涵盖迟到、同标题推进、同版冲突、整批回滚、删除后重开与更高版本恢复。最终脚本 SQLite 3.50.4 两次通过 7 项并跳过 WAL。核对官方 WAL 重置问题后，校验并临时编译 3.51.3，两次通过全部 8 项，另见[并发断言](../labs/sqlite-fts5-product-index/verify_versions.py)。旧写者遇忙后重试跳过，读事务结束后才看到新版。未验多源裁决、掉电、在线迁移或 WAL 检查点压力。
+
+**回归与检索**　原两组 FTS5 用例前后输出一致，教程代码实跑。JDK 21.0.5、Maven 3.9.11 根项目 verify 通过 11 项、跳过 3 项。Skill 格式、链接、48 个场景和 342 条标注用例通过。按流程区分来源回退、索引残留和子串查询。六个版本问题找到证据，不可比较的多源版本保留为缺口。另查 11 个已有场景线索。未安装或调用客户端。
+
+**清理**　测试进程已退出，临时文件库、源码包、动态库、隔离 Maven 与构建 JAR 已清理。未改变系统 SQLite。Docker 仅清点。核实远端后清理一次性检出和校验依赖，结果记入本机活动记录。
