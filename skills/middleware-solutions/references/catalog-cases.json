@@ -3631,5 +3631,48 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["库存同号异内容"], "scenarios": ["stock-display-out-of-order"]}
+  },
+  {
+    "question": "东仓发货 Excel 交了，西仓还没交，怎样撤回这批并清理暂存，防止迟到的西仓表重新开批？",
+    "index_cues": ["撤回未齐发货批次"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/cancel_upload.py", "labs/openpyxl-shipment-text-ids/cancel.sql", "labs/openpyxl-shipment-text-ids/verify_cancel.py"]
+  },
+  {
+    "question": "发货表已经取消，仓库又走老的整批接口交齐两份，怎么防止重新登记运单？",
+    "index_cues": ["发货取消后整批重传"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/cancel.sql", "labs/openpyxl-shipment-text-ids/verify_cancel.py", "labs/openpyxl-shipment-text-ids/shipment_http.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "我点取消时别人在交最后一份发货表，怎样避免已登记又被清掉？",
+    "index_cues": ["发货末片与取消竞争"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/cancel_upload.py", "labs/openpyxl-shipment-text-ids/verify_cancel.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "发货表取消时服务进程退出，没有收到回复，重启后如何判断能不能重试？",
+    "index_cues": ["发货取消提交前后强停"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/verify_cancel.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "管理员打开撤回页后又多交了一份分仓发货表，旧页还能取消吗？不同供应商的同号批次会受影响吗？",
+    "index_cues": ["撤回发货表旧进度失效"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/cancel_upload.py", "labs/openpyxl-shipment-text-ids/verify_cancel.py"]
+  },
+  {
+    "question": "取消分仓发货表时清理暂存失败，已收进度还在吗？",
+    "index_cues": ["发货取消清理回滚"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/cancel_upload.py", "labs/openpyxl-shipment-text-ids/cancel.sql", "labs/openpyxl-shipment-text-ids/verify_cancel.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "已验证分仓 Excel 超时后自动取消，清掉取消记录并安全复用原出库批次号了吗？",
+    "index_cues": ["发货表自动超期取消并安全复用原批次号"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["撤回未齐发货批次"], "scenarios": ["shipment-file-import"]}
   }
 ]

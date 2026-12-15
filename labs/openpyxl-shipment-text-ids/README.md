@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 发货表中的 `000123`、长号和带后缀的编号需要逐字保留。即使首条运单看起来正确，工作表声明的末行也可能太小，导致最后一条运单没读到，连错误格式都没报。
 
-**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。只有文件时只能校验读到的内容。
+**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。分仓上传一半要放弃时见[取消未齐批次](#cancel-workbooks)。只有文件时只能校验读到的内容。
 
 ## 怎么使用
 
@@ -293,6 +293,77 @@ PASS different parts: concurrent first arrivals give 202 + 201; GET committed, n
 
 [测试夹具](verify_http.py)使用另一连接逐行检查。第一份提交后只有一条进度，正式回执和明细均为零。完整提交后进度为空、回执一张、明细四行八件，`000123` 两行与 `123` 一行互不合并。在第四行报错时，触发器已看到前三行和未提交回执，回滚后东仓仍在。另用读事务保持共享锁，观察到回滚日志出现，写请求超时后只重交西仓即可完成。
 
-**边界**　终止服务发生在收到首份 202 之后。末份未读响应的测试没有控制断线与提交的先后。并发用例在 HTTP 入口会合，没有测吞吐或分布式写入。仅绑定清单的业务内容，不冻结上游计划、不保存原文件。暂存不占用跨批运单归属，冲突可能到末片才发现。未实现取消、超期清理和鉴权，未测掉电、恶意压缩包、实际交运或 MySQL 多文件事务。
+**边界**　终止服务发生在收到首份 202 之后。末份未读响应的测试没有控制断线与提交的先后。并发用例在 HTTP 入口会合，没有测吞吐或分布式写入。仅绑定清单的业务内容，不冻结上游计划、不保存原文件。暂存不占用跨批运单归属，冲突可能到末片才发现。本节原测试不含取消，主动撤回另见[取消与末份竞争](#cancel-workbooks)。未实现超期清理和鉴权，未测掉电、恶意压缩包、实际交运或 MySQL 多文件事务。
 
 [Werkzeug 重复字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/) · [3.1.9 解析测试](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_formparser.py) · [openpyxl 只读工作表](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [回滚日志与锁](https://www.sqlite.org/lockingv3.html) · [SQLite 3.50.4 官方测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock.test) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#resume-workbooks)
+
+<a id="cancel-workbooks"></a>
+## 东仓已上传，西仓还没交，怎样取消整批且不让迟到文件重新入账？
+
+**解决什么业务问题？** 操作员发现这批不该继续导入。只删进度会重新开放批次号，迟到的整批请求就能把已撤回的 4 行、8 件登记成功。另一个风险是操作员确认取消之前，又有人交了文件。
+
+**建议怎么使用？** 对有独立分仓清单、整批一次登记的小表，在同一个 SQLite 文件中永久保留供应商和批次号的取消记录，只清除这一批已校验的暂存行。取消只适用于还没收齐的导入。若只是暂缺西仓，继续[查询并补缺](#resume-workbooks)。已经登记的批次要核对回执，另走授权纠错。撤回上传不会撤销真实交运。
+
+### 在项目里接入
+
+1. 在维护窗口暂停写入，核对结构和备份。新库按 [batch.sql](batch.sql)、[resume.sql](resume.sql)、[cancel.sql](cancel.sql) 顺序各执行一次。已有续传表只加最后一份迁移，保留在途进度。两个触发器分别挡住对正式回执和暂存表的迟到插入。同步升级所有写入口。旧代码可能仍把拒绝当作存储错误。
+2. 每个请求先校验身份，再用服务端确定的供应商、批次、不可变清单和授权绑定 [WSGI 应用](resume_http.py)。`database` 和 `staging` 是本机 Path，后者为专用空目录。沿用[两列小表校验](import_shipments.py)。`can_cancel` 取当前操作者的布尔权限。禁止从表单、查询串或版本值推导权限，也不要把有权限的实例共享给其他主体。
+
+```python
+from resume_http import resume_app
+
+def bind_uploads(database, staging, supplier, batch_id, frozen_plan, can_cancel):
+    return resume_app(database, staging, supplier, batch_id, frozen_plan,
+                      allow_cancel=can_cancel)
+```
+
+3. 向 `/uploads/out-17` 发送 GET。仅已获取消权限且处于 `RECEIVING` 的请求返回 `version`。确认仍缺哪些仓后，向同一路径发送空正文 DELETE，带请求头 `X-Upload-Version`，值为刚审阅的版本。版本由供应商、批次、整份清单摘要和已收仓集合计算。同内容重传不会改变它。
+4. [取消处理](cancel_upload.py)和末份 POST 都通过 [BEGIN IMMEDIATE](register_batch.py) 先获得写入权再复核。检查原终态、暂存内容和版本后，取消操作登记终态并删除匹配的暂存行，核对影响行数。只有事务提交后才应答。若末份先提交，取消返回 409，完整回执和明细保留。取消先提交则有效的迟到上传返回 409，包括[整批接口](shipment_http.py)。
+
+| 操作结果 | 下一步 |
+| --- | --- |
+| 200 且 `CANCELLED` | 查看 `removed_parts`，原版本重复取消会得到 `replayed=true`。进度 GET 仍显示已取消。只查正式回执的旧 GET 可能为 404，不能据此判定批次可用。 |
+| 400 或 405 | 检查版本头、空正文及授权。取消默认关闭。 |
+| 409 | 查最新进度和原清单。进度已变时重新交给操作者决定，不能自动拿新版本重发。空批次、已提交批次也不能取消。 |
+| 503、超时或服务退出 | 先恢复可写数据库并查进度，核对迁移和回执。仍为原进度且决策有效时，退避后用原版本重试。清理失败会回滚取消标记和暂存删除。 |
+
+### 在仓库根目录复现
+
+使用支持 sqlite3 的独立 Python 3.11+ 环境。测试用本机随机回环端口和临时文件库，生成真实 XLSX。强停只针对测试创建的子进程。
+
+```sh
+lab=labs/openpyxl-shipment-text-ids
+python3 -m pip install -r "$lab/requirements-http.txt"
+python3 -B "$lab/verify_cancel.py"
+```
+
+[验收脚本](verify_cancel.py)应输出 `Ran 9 tests` 和 `OK`，退出码 0。脚本自动查询独立连接并清理临时库。在自己的隔离库可按下列顺序核对暂存分片、取消记录、正式回执、正式明细。示例仅收东仓为 `1/0/0/0`，取消后为 `0/1/0/0`，末份胜出为 `0/0/1/4`。同一批不会同时有取消记录和正式回执。
+
+```sql
+WITH k(supplier, batch_id) AS (VALUES ('vendor-A', 'out-17'))
+SELECT
+  (SELECT count(*) FROM pending_shipment_part JOIN k USING(supplier, batch_id)) AS pending,
+  (SELECT count(*) FROM cancelled_shipment_upload JOIN k USING(supplier, batch_id)) AS cancelled,
+  (SELECT count(*) FROM shipment_batch JOIN k USING(supplier, batch_id)) AS receipts,
+  (SELECT count(*) FROM shipment_entry JOIN k USING(supplier, batch_id)) AS entries;
+```
+
+2026-12-16 北京时间，macOS 26.5 arm64，CPython 3.13.7、SQLite 3.50.4 回滚日志模式、Werkzeug 3.1.9、MarkupSafe 3.0.4、openpyxl 3.1.5、et-xmlfile 2.0.0。以下为三次运行一致的关键输出。原有验单、登记、HTTP、跨批归属及续传 39 项回归通过。
+
+```text
+PASS reservation: both direct inserts blocked, revised/full 409, missing batch guard 503
+PASS rollback: cleanup failed 503, counts=1/0/0/0, reviewed retry 200
+PASS cancel first: DELETE 200, last POST 409, CANCELLED 0/1/0/0
+PASS scope: stale view/changed plan/other supplier token 409, removed=2, B committed 5 rows
+PASS unsafe delete: EMPTY, late full upload 201, 1 receipt/4 rows/8 pieces
+PASS unread DELETE: replay 200, fresh process CANCELLED, late parts/full 409, counts=0/1/0/0
+PASS last part first: POST 201, DELETE 409, COMMITTED 0/0/1/4, 8 pieces
+PASS safeguards: missing migration/guard 503, empty 409, invalid input 400/404, progress intact
+PASS SIGKILL: before commit RECEIVING, after commit before headers CANCELLED, retry replayed
+```
+
+并发测试用读事务延迟提交，观察到第一位写者的回滚日志，等另一请求进入 WSGI 后才放开读锁。分别验证两种顺序。强停测试一侧在日志出现且读锁仍阻止提交时结束服务，另一侧用独立连接确认取消已提交，在发送响应头之前结束服务。两次均核对断线、重开库和 `quick_check`。这不能说明断电后磁盘的表现。
+
+边界包括单机单库、可信小文件、固定清单和不复用批次号。保留取消记录有存储成本。清理指删除暂存业务行，不保证物理擦除或回收库文件空间。未测生产鉴权、定时超期、归档后复用、外部交运、MySQL 多文件事务或数据库回退。应用检查迁移对象名称与类型，部署时仍需核对实际定义。
+
+[SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [回滚日志与读锁](https://www.sqlite.org/lockingv3.html) · [触发器与 ABORT](https://www.sqlite.org/lang_createtrigger.html) · [3.50.4 触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/trigger3.test) · [3.50.4 写锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test) · [Werkzeug 请求头](https://werkzeug.palletsprojects.com/en/stable/wrappers/) · [3.1.9 HTTP 服务源码](https://github.com/pallets/werkzeug/blob/3.1.9/src/werkzeug/serving.py) · [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#cancel-workbooks)

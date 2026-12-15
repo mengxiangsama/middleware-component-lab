@@ -313,7 +313,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Werkzeug
 
-[两仓分次交发货表](../scenarios/shipment-file-import.md#resume-workbooks)时每次验一份，重启后查缺仓，收齐才登记。见[并发补交与提交失败恢复](../../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)。
+[两仓分次交发货表](../scenarios/shipment-file-import.md#resume-workbooks)时每次验一份，重启后查缺仓，收齐才登记。见[并发补交与提交失败恢复](../../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)。若决定[撤回未齐批次](../scenarios/shipment-file-import.md#cancel-workbooks)，按已确认的进度取消，保留原号以阻止两个入口重开。
 
 [两仓同名发货表一次上传](../scenarios/shipment-file-import.md#multipart-batch)要保留重复出现的文件字段，按分片号验单。见[回环 HTTP、超限清理及断线查回执](../../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)。
 

@@ -12,7 +12,8 @@ from openpyxl.utils.exceptions import InvalidFileException
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from werkzeug.wrappers import Request, Response
 
-from register_batch import BatchConflict, PendingUpload, ShipmentConflict, lookup, register
+from register_batch import (BatchConflict, PendingUpload, ProgressConflict, ShipmentConflict,
+                            UploadCancelled, lookup, register)
 
 
 class BatchRequest(Request):
@@ -57,7 +58,7 @@ def shipment_app(database: Path, staging: Path, supplier: str, batch_id: str, ma
     return batch_endpoint(f"/batches/{batch_id}", staging, fetch, submit)
 
 
-def batch_endpoint(route, staging, fetch, submit):
+def batch_endpoint(route, staging, fetch, submit, *, cancel=None):
     """Keep repeated file fields and per-request cleanup identical for both protocols."""
 
     def handle(request):
@@ -65,9 +66,13 @@ def batch_endpoint(route, staging, fetch, submit):
             return reply(404, error="unknown batch")
         if request.method == "GET":
             return fetch()
+        if request.method == "DELETE" and cancel is not None:
+            if request.content_length or request.headers.get("Transfer-Encoding"):
+                return reply(400, error="no body expected")
+            return cancel(request.headers.get("X-Upload-Version", ""))
         if request.method != "POST":
-            response = reply(405, error="use POST or GET")
-            response.allow = ["GET", "POST"]
+            response = reply(405, error="method not allowed")
+            response.allow = ["GET", "POST"] + (["DELETE"] if cancel is not None else [])
             return response
         if request.mimetype != "multipart/form-data":
             return reply(415, error="expected multipart/form-data")
@@ -93,6 +98,10 @@ def batch_endpoint(route, staging, fetch, submit):
                 response = reply(409, error="waybill already registered in another batch")
             except PendingUpload:
                 response = reply(409, error="pending upload for this batch")
+            except UploadCancelled:
+                response = reply(409, error="upload cancelled")
+            except ProgressConflict:
+                response = reply(409, error="check current upload progress")
             except BatchConflict:
                 response = reply(409, error="batch already registered with different contents")
             except (BadRequest, ValueError, BadZipFile, InvalidFileException, ParseError):

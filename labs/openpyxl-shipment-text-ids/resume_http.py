@@ -4,11 +4,13 @@ from contextlib import closing
 from dataclasses import asdict
 import json
 from pathlib import Path
+import re
 import sqlite3
 
+from cancel_upload import cancel_pending, progress_version
 from import_shipments import read_verified_shipments, validate_manifest
-from register_batch import (BatchConflict, PendingUpload, _identifier, _parts, _receipt,
-                            describe, insert_batch, write_transaction)
+from register_batch import (BatchConflict, PendingUpload, ProgressConflict, _identifier, _parts,
+                            _receipt, cancellation, describe, insert_batch, write_transaction)
 from shipment_http import batch_endpoint, reply
 
 
@@ -48,8 +50,11 @@ def _progress(plan, received, receipt):
                 missing=sorted(plan.keys() - received.keys()), receipt=None)
 
 
-def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, manifest):
+def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, manifest, *,
+               allow_cancel=False):
     """Caller binds the authorized supplier, batch ID and independent immutable manifest."""
+    if type(allow_cancel) is not bool:
+        raise ValueError("expected an explicit cancellation permission")
     _identifier(supplier)
     _identifier(batch_id)
     plan = _parts((part, list(rows)) for part, rows in manifest)
@@ -65,8 +70,31 @@ def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, mani
         with closing(sqlite3.connect(database.absolute().as_uri() + "?mode=ro",
                                      uri=True, isolation_level=None, timeout=2)) as db:
             db.execute("BEGIN")
+            prior = cancellation(db, target, required=allow_cancel)
+            if prior is not None:
+                return reply(200, state="CANCELLED", receipt=None, missing=[], removed_parts=prior[1])
             saved, received = _load(db, target, plan)
-            return reply(200, **_progress(plan, received, saved))
+            result = _progress(plan, received, saved)
+            if allow_cancel and received:
+                result["version"] = progress_version(target, received)
+            return reply(200, **result)
+
+    def cancel(version):
+        if not re.fullmatch("[0-9a-f]{64}", version):
+            return reply(400, error="expected X-Upload-Version from GET")
+        with write_transaction(database) as db:
+            prior = cancellation(db, target, required=True)
+            if prior is not None:
+                if prior[0] != version:
+                    raise ProgressConflict("different version already cancelled")
+                removed = prior[1]
+            else:
+                saved, received = _load(db, target, plan)
+                if saved is not None:
+                    raise ProgressConflict("batch already committed")
+                removed = cancel_pending(db, target, received, version)
+            return reply(200, state="CANCELLED", receipt=None, missing=[],
+                         removed_parts=removed, replayed=prior is not None)
 
     def submit(uploads):
         if len(uploads) != 1 or uploads[0][0] not in plan:
@@ -79,6 +107,8 @@ def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, mani
         payload = json.dumps(rows, separators=(",", ":"))
         # Parse before taking the writer slot. Never return an acknowledgement before commit.
         with write_transaction(database) as db:
+            if cancellation(db, target, required=allow_cancel) is not None:
+                return reply(409, error="upload cancelled")
             saved, received = _load(db, target, plan)
             if saved is not None:
                 return reply(200, replayed=True, **_progress(plan, {}, saved))
@@ -96,4 +126,5 @@ def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, mani
             insert_batch(db, target, received)
             return reply(201, replayed=False, **_progress(plan, {}, target))
 
-    return batch_endpoint(f"/uploads/{batch_id}", staging, fetch, submit)
+    return batch_endpoint(f"/uploads/{batch_id}", staging, fetch, submit,
+                          cancel=cancel if allow_cancel else None)

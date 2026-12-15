@@ -24,6 +24,14 @@ class BatchConflict(ValueError):
     """A different batch already owns this supplier's batch ID."""
 
 
+class ProgressConflict(BatchConflict):
+    """The operator must re-read the current upload before making a new decision."""
+
+
+class UploadCancelled(BatchConflict):
+    """The supplier's batch ID is permanently reserved by a cancellation."""
+
+
 class PendingUpload(BatchConflict):
     """An incomplete upload has reserved this supplier and batch ID."""
 
@@ -117,6 +125,34 @@ def _receipt(db, supplier, batch_id):
     return Receipt(*row) if row is not None else None
 
 
+def cancellation(db, target, *, required):
+    """Read under the same snapshot as progress. Older databases can still serve uploads."""
+    schema = dict(db.execute("""
+        SELECT name, type FROM sqlite_master WHERE name IN
+        ('cancelled_shipment_upload','block_cancelled_batch','block_cancelled_part')
+    """))
+    if not schema and not required:
+        return None
+    if schema != {"cancelled_shipment_upload": "table", "block_cancelled_batch": "trigger",
+                  "block_cancelled_part": "trigger"}:
+        raise sqlite3.DatabaseError("check cancellation migration")
+    key = target.supplier, target.batch_id
+    row = db.execute("""
+        SELECT plan_digest, progress_version, removed_parts FROM cancelled_shipment_upload
+        WHERE supplier=? AND batch_id=?
+    """, key).fetchone()
+    if row is None:
+        return None
+    if db.execute("""
+        SELECT 1 FROM shipment_batch WHERE supplier=? AND batch_id=?
+        UNION ALL SELECT 1 FROM pending_shipment_part WHERE supplier=? AND batch_id=? LIMIT 1
+    """, key + key).fetchone():
+        raise sqlite3.DatabaseError("conflicting upload states")
+    if row[0] != target.digest:
+        raise UploadCancelled("cancelled batch ID cannot be reused")
+    return row[1], row[2]
+
+
 def lookup(path: Path, supplier: str, batch_id: str) -> Optional[Receipt]:
     """Query a committed receipt without re-uploading or creating a database."""
     with closing(sqlite3.connect(path.absolute().as_uri() + "?mode=ro", uri=True)) as db:
@@ -150,6 +186,9 @@ def register(path: Path, supplier: str, batch_id: str, uploads, manifest, *,
 
     receipt = describe(supplier, batch_id, parts)
     with write_transaction(path, timeout) as db:
+        # Protect the all-at-once API even if an old deployment lost a trigger.
+        if cancellation(db, receipt, required=False) is not None:
+            raise UploadCancelled("upload cancelled")
         old = _receipt(db, supplier, batch_id)
         if old is not None:
             if old != receipt:
@@ -205,6 +244,8 @@ def write_transaction(path, timeout=2.0):
                     and getattr(error, "sqlite_errorname", None) == "SQLITE_CONSTRAINT_TRIGGER"):
                 if error.args == (_OTHER_BATCH,):
                     raise ShipmentConflict(_OTHER_BATCH) from error
+                if error.args == ("shipment upload: cancelled",):
+                    raise UploadCancelled("upload cancelled") from error
                 if error.args == (_PENDING,):
                     raise PendingUpload(_PENDING) from error
             raise
