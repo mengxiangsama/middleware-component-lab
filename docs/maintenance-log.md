@@ -5456,3 +5456,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　`sh labs/clickhouse-visit-pv-uv/verify-upstream.sh`，OpenAI 托管 Debian 13 x86_64，CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS 与 ClickHouse 22.8.5.29 回环 HTTP。独立连接看不到未提交封账；清单与接收均 4 条，缺撤销、多收订单页时页首保持 3 PV/2 UV。完整新版（含同内容重投）发布后第二天确认为零，区间 2 PV/1 UV，旧批和同批重放不切回。无真实采集、线上关闭日期凭据、CDC、生产 BI、多分片或并发发布结论。
 
 **检索与清理**　50 场景、433 标注用例，格式和项目发现通过，未调用客户端模型。两库退出，发行包、解包、驱动、数据目录已清理；Docker 不存在，JAR 基线不变，不动共享缓存；核实远端后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d25a9fec29d44098a085ee436a187d3ac41b0f95)。
+
+## 2026-12-16 05:00（北京时间）· 结转后退款持久待核对
+
+**选题与入口**　从 `bf11a51` 同步。之前晚退款只返回待核对；[佣金结算重放](scenarios/commission-settlement-replay.md#late-refund-review)增加可独立查询的凭证，统一退款身份，更新数据库组件、待办和 Skill。参照 MySQL InnoDB 锁定读、提交回滚和官方锁用例。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。`sh labs/mysql-commission-settlement/verify.sh --refund-release`：结转先提交，晚退款等待真实主键锁后留凭证；同号同内容在新连接重放不新增，改额及换付款或分支被拒；待核对写入回滚后原号重试。两条不同退款各一条凭证，结转 199 分、提现余额不变，没有新增账户冲回。退款先完成仍结转 198 分。`--refund-adjustment` 回归通过，含真实跨付款同唯一键等待；没有生产数据、渠道、提现、财务结案或历史迁移。
+
+**检索与清理**　50 场景、434 标注用例、Skill 格式和项目发现通过，未运行客户端模型。两次独立 MySQL 测试的实例、下载、数据目录和解包已清理。Docker 不存在、JAR 基线不变，不动共享缓存。远端确认后清理一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4e93d2276fdb68fca66946655efd98167571db0b)。
