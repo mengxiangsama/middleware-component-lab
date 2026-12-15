@@ -2,6 +2,8 @@
 
 这里记录检索、分析与缓存组件的常用接入和操作。接口、命令和行为以实际部署版本的官方文档为准。
 
+[商品标题搜索与批量导入纠错](../scenarios/product-title-search.md)比较本地 SQLite 按词搜索、按子串查主表和 Meilisearch 筛选。改名后搜旧词仍有结果，可先查[外部内容索引一致性](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。
+
 ## Elasticsearch
 
 - 常见用途包括全文检索、相关性排序和聚合筛选。创建索引时给全文字段配置 `text` 与分词器，给精确匹配或聚合字段配置 `keyword`。

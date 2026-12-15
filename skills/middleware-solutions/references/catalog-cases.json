@@ -2882,5 +2882,54 @@
       "labs/mysql-shipment-address-snapshot/sweep.sql",
       "labs/mysql-shipment-address-snapshot/verify_sweep.py"
     ]
+  },
+  {
+    "question": "商品批量改名后搜旧词还能看到新标题，用 SQLite 怎么定位？",
+    "index_cues": ["商品改名后旧词仍命中", "搜旧词返回新标题"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/verify_import.py", "labs/sqlite-fts5-product-index/index.sql"]
+  },
+  {
+    "question": "商品导入使用 INSERT OR REPLACE，换成 UPSERT 后怎么清掉历史错词？",
+    "index_cues": ["商品替换导入漏删旧词", "改用UPSERT后旧标题仍命中"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/verify_import.py", "labs/sqlite-fts5-product-index/index.sql"]
+  },
+  {
+    "question": "商品索引普通 integrity-check 通过了，为什么还能搜到已改名的货？",
+    "index_cues": ["商品索引检查通过仍误命中", "核对商品外部内容表"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/verify_import.py", "labs/sqlite-fts5-product-index/index.sql"]
+  },
+  {
+    "question": "维护窗口重建商品全文索引时提交报 SQLITE_BUSY，可以继续开放搜索吗？",
+    "index_cues": ["商品索引重建提交繁忙", "商品索引重建回滚"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/verify_import.py", "labs/sqlite-fts5-product-index/index.sql"]
+  },
+  {
+    "question": "本机小商品库搜「充电器」找不到「轻便充电器」，只要标题里包含这几个字怎么办？",
+    "index_cues": ["商品标题子串搜索", "中文商品名片段搜不到"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/product_titles.py", "labs/sqlite-fts5-product-index/verify_import.py"]
+  },
+  {
+    "question": "给已有商品表加全文搜索，为什么新导入的能搜，老商品搜不到？",
+    "index_cues": ["已有商品缺历史索引", "商品标题全文检索"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/sqlite-fts5-product-index/README.md", "labs/sqlite-fts5-product-index/index.sql", "labs/sqlite-fts5-product-index/verify.py"]
+  },
+  {
+    "question": "商品按名称搜，过滤缺货和类目后能按价格排序吗？",
+    "index_cues": ["商品关键词和有货过滤", "站内搜按价格排序"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/meilisearch-storefront/README.md"]
+  },
+  {
+    "question": "同一商品标题的旧批次迟到后，能自动按源版本拒绝旧改名吗？",
+    "index_cues": ["商品标题跨批次版本仲裁"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品改名后旧词仍命中"], "scenarios": ["product-title-search"]}
   }
 ]
