@@ -29,3 +29,11 @@
 执行 `sh labs/mysql-shipment-header-page/verify.sh --snapshot`。真实 MySQL 8.0.46 两连接对照，计数后新增一张、列表后改运单：快照固定为 2 张/¥12/运单 B，事务后刷新得 3 张/¥19/B-new。查 [运行与边界](../../labs/mysql-shipment-header-page/README.md#split-snapshot) 或 [双连接脚本](../../labs/mysql-shipment-header-page/verify_snapshot.py)；未实测 Spring/MyBatis 插件或线上连接池。
 
 **另一类问题：** 一个包裹装了商城原订单的哪些商品、如何防止同 SKU 串行价或发超，见[商城拆包与原订单行分配](shipment-order-line-allocation.md)。
+
+<a id="xlsx-detail-keyset"></a>
+
+## 主表分页了，为什么一张发货单仍能撑大发货 XLSX 导出？
+
+主单页只限制单数，SXSSF 只限制最近保留的写入行；两者都不限制 `subFetcher` 一次取回的明细数量。明细量可能倾斜时，推荐在导出 Worker 按账户和父单分组，用唯一明细 ID 循环续查，写完一批即释放，不按 SKU 去重。小且有可靠上限的订单可继续一次批查；只加一次 LIMIT 会漏掉余下的明细。要求同一时点的文件用短时一致性快照，长作业优先评估固定发布版本。所有批次完成后才发布文件，失败不交付半成品。
+
+[MySQL + Connector/J + POI 实测、命令和边界](../../labs/mysql-poi-shipment-detail-export/README.md) · [读取明细与写入 XLSX 的完整 Java 示例](../../labs/mysql-poi-shipment-detail-export/Export.java)。

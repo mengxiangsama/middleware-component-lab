@@ -226,6 +226,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[发货 XLSX 大单明细分块](../../labs/mysql-poi-shipment-detail-export/README.md)：在同一个只读快照内，用账户、父单和唯一明细 ID 的索引续查，再交给 POI，区分明细查询上限与写入窗口。
+
 [首付日报发布防倒退](../scenarios/first-payment-cohort.md#publish-generation)：一致读捕获报表快照，写入时核对源代次，在一个事务发布并切指针；验证零人数、并发与回滚。
 
 [按成功付款时点选推广人](../../labs/mysql-referral-payment-time/README.md)：使用付款原号锁定，并用历史关系/费率做一次可审计计提决定。见[佣金场景](../scenarios/commission-settlement-replay.md)。
