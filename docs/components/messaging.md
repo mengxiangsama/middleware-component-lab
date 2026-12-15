@@ -301,7 +301,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 ### 搭配 Go 验证发货发布去重窗口
 
-发货事件在写入 Stream 后丢失确认时，发布者可沿用原 `Nats-Msg-Id` 重试。运行 [NATS JetStream 发布去重实验](../../labs/nats-jetstream-publish-dedup/README.md)，核对去重期间返回原序号和内容，以及窗口过后服务端接受新的记录。需要防止消费副作用重复时，再在业务存储中保存稳定事件 ID。 商品下架则可用[MySQL、JetStream 与 Redis 联调](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback)核对发布确认未到、窗口外复投和按库存业务版本判旧。[JetStream 去重](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive#message-deduplication)
+发货事件在写入 Stream 后丢失确认时，发布者可沿用原 `Nats-Msg-Id` 重试。运行 [NATS JetStream 发布去重实验](../../labs/nats-jetstream-publish-dedup/README.md)，核对去重期间返回原序号和内容，以及窗口过后服务端接受新的记录。需要防止消费副作用重复时，再在业务存储中保存稳定事件 ID。 商品下架则可用[MySQL、JetStream 与 Redis 联调](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback)核对发布确认未到、窗口外复投和按库存业务版本判旧。若重复确认可能指向另一份正文，先[核对下架原文，再标记已发](../scenarios/stock-display-out-of-order.md#stock-publish-tcp)。[JetStream 去重](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive#message-deduplication)
 
 ### 搭配 SQLite 防止重投导致积分重复入账
 

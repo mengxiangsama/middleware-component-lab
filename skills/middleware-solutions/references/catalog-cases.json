@@ -3594,5 +3594,42 @@
       "labs/mysql-redis-cart-hold/multi_handoff.py",
       "labs/mysql-redis-cart-hold/verify_multi_handoff.py"
     ]
+  },
+  {
+    "question": "商品下架消息发布时断线，怎么知道要补发还是已经进了 JetStream？",
+    "index_cues": ["下架发布断线补发"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/verify_jetstream.py", "labs/mysql-redis-stock-view/verify_disconnect.py", "labs/mysql-redis-stock-view/verify.sh"]
+  },
+  {
+    "question": "库存下架后，Redis 已经隐藏商品，为什么 MySQL 还显示待发？",
+    "index_cues": ["下架已生效仍待发"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/verify_jetstream.py", "labs/mysql-redis-stock-view/verify_disconnect.py", "labs/mysql-redis-stock-view/verify.sh"]
+  },
+  {
+    "question": "库存消息 ID 相同但数量不同，收到 duplicate 能把下架标成已发吗？",
+    "index_cues": ["库存同号异内容"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/verify_jetstream.py", "labs/mysql-redis-stock-view/verify_disconnect.py", "labs/mysql-redis-stock-view/verify.sh"]
+  },
+  {
+    "question": "库存下架和在售 7 件撞了同一版本，页面仍显示可售，怎样纠正并防旧事件回放？",
+    "index_cues": ["下架冲突升版修复"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/verify_jetstream.py", "labs/mysql-redis-stock-view/verify_disconnect.py", "labs/mysql-redis-stock-view/verify.sh", "labs/mysql-redis-stock-view/stock_view.lua"]
+  },
+  {
+    "question": "库存下架的重复确认指向另一份正文，如何验证原消息和待发记录？",
+    "index_cues": ["下架重复确认核对原文"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/verify_jetstream.py", "labs/mysql-redis-stock-view/verify_disconnect.py", "labs/mysql-redis-stock-view/verify.sh"]
+  },
+  {
+    "question": "库存下架事件撞号后，多发布者能在集群切换时自动隔离冲突并恢复吗？",
+    "index_cues": ["库存撞号多发布者集群自动隔离"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["库存同号异内容"], "scenarios": ["stock-display-out-of-order"]}
   }
 ]

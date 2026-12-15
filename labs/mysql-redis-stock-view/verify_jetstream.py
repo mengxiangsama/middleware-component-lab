@@ -39,9 +39,22 @@ def headers_for(row):
     return {"Nats-Msg-Id": f"{SKU}:{row[0]}"}
 
 
+class PublicationConflict(ValueError):
+    """The stream's original event cannot certify this Outbox row."""
+
+
 async def send_pending(js, db, row):
-    ack = await js.publish(SUBJECT, payload(row), headers=headers_for(row), timeout=3)
-    assert ack.stream == STREAM and ack.seq > 0
+    body = payload(row)
+    event_id = headers_for(row)["Nats-Msg-Id"]
+    ack = await js.publish(SUBJECT, body, headers=headers_for(row), stream=STREAM, timeout=3)
+    if ack.stream != STREAM or type(ack.seq) is not int or ack.seq <= 0:
+        raise PublicationConflict("unexpected stream or sequence")
+    if ack.duplicate:
+        # Deduplication matches IDs, not bodies. A failed lookup also leaves the row pending.
+        stored = await js.get_msg(STREAM, seq=ack.seq)
+        if (stored.seq != ack.seq or stored.subject != SUBJECT
+                or (stored.headers or {}).get("Nats-Msg-Id") != event_id or stored.data != body):
+            raise PublicationConflict("duplicate ID does not match the stored stock event")
     sql(db, "INSERT INTO sku_stock_published VALUES (%s,%s)", (SKU, row[0]))
     return ack
 
@@ -264,12 +277,9 @@ async def prove_lost_puback(config, root, redis_binary, nats_binary):
             await tap.close()
 
 
-if __name__ == "__main__":
+def run_jetstream(check):
     signal.signal(signal.SIGTERM, fixture["interrupt"])
     server, base, lib, redis_binary, nats_binary = (Path(x).resolve() for x in sys.argv[1:6])
-    mode = sys.argv[6:]
-    assert mode in ([], ["--jetstream-puback"])
-    check = prove_lost_puback if mode else prove
 
     def exercise(config, data):
         with closing(pymysql.connect(**config)) as admin:
@@ -278,3 +288,9 @@ if __name__ == "__main__":
         asyncio.run(check(dict(config, database="lab"), data.parent, redis_binary, nats_binary))
 
     fixture["main"](server, base, lib, exercise=exercise)
+
+
+if __name__ == "__main__":
+    mode = sys.argv[6:]
+    assert mode in ([], ["--jetstream-puback"])
+    run_jetstream(prove_lost_puback if mode else prove)

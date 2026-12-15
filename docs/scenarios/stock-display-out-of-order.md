@@ -25,7 +25,7 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 <a id="jetstream-delist-recovery"></a>
 
-**如果 Broker 停机时已经下架**：优先从提交的 MySQL Outbox 找未发布事件。JetStream 返回 PubAck 才标记已发；Redis 确认写入或明确判旧后再确认消费。Broker 恢复后按业务版本补投旧记录，不因为消息有新序号就覆盖下架。维持固定 TTL 和主库回源作为并行兜底，仍不能用缓存判断交易资格。[MySQL + JetStream + Redis 实测与命令](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)。
+**如果 Broker 停机时已经下架**：优先从提交的 MySQL Outbox 找未发布事件。核验 JetStream PubAck 后标记已发，重复确认须[核对原文](#stock-publish-tcp)；Redis 确认写入或明确判旧后再确认消费。Broker 恢复后按业务版本补投旧记录，不因为消息有新序号就覆盖下架。维持固定 TTL 和主库回源作为并行兜底，仍不能用缓存判断交易资格。[MySQL + JetStream + Redis 实测与命令](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)。
 
 ## 多仓库存为什么不能用一个最大版本挡旧消息？
 
@@ -39,7 +39,7 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 ## JetStream 已保存下架事件，但 Worker 没收到发布确认
 
-Outbox 保留原记录与事件 ID；下一 Worker 同 ID、同内容复投，收到有效发布确认才标记已发。在 Broker 去重窗口里可能直接返回原序号，窗口过后同一事件仍会以新序号投递。Redis 必须继续按业务版本和内容区分重放、过期和冲突；固定 TTL 不续期。不是靠 Broker 序号防旧库存，也不是消费 ACK 超时。
+Outbox 保留原记录与事件 ID；下一 Worker 同 ID、同内容复投，收到有效发布确认才标记已发，重复确认先核对原消息。在 Broker 去重窗口里可能直接返回原序号，窗口过后同一事件仍会以新序号投递。Redis 必须继续按业务版本和内容区分重放、过期和冲突；固定 TTL 不续期。不是靠 Broker 序号防旧库存，也不是消费 ACK 超时。
 
 [MySQL＋JetStream＋Redis 实测与命令](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback) · [运行代码](../../labs/mysql-redis-stock-view/verify_jetstream.py)。回环实测独立连接收到了真实 PubAck 但不交给发布 Worker，窗口前后复投均不改变已下架结果；未模拟 TCP 断链或集群失败。
 
@@ -56,3 +56,16 @@ Redis 的业务版本也会随 RDB 回退；此前成功处理过下架，不代
 若两仓必须在同一提交点完成，逐仓事件即使用独立版本也不能保证合计的一致性。同一 MySQL 事务扣/加两仓并保存 SKU 完整展示快照，由 Redis 单键原子替换一版。不是让两个独立仓自行使用全局版号；真正的跨库、在途库存和实际物流也不能直接套用。
 
 [MySQL＋Redis 实测](../../labs/mysql-redis-stock-view/README.md#warehouse-transfer) · [建表](../../labs/mysql-redis-stock-view/transfer-schema.sql) · [断言](../../labs/mysql-redis-stock-view/verify_transfer.py)：7＋3 调拨到 3＋7，拆两条先后会看到 6 或 14；整版保住 10，乱序和竞争时不改回旧仓分配。
+
+<a id="stock-publish-tcp"></a>
+## 下架发布时断线，或同一消息 ID 指向另一份库存
+
+**解决什么业务问题？** MySQL 已下架，重试却收到重复确认，页面还显示在售 7 件。
+
+**建议怎么使用？** 有 JetStream 时，用原 ID、原正文补发。遇到重复确认，先按序号取回消息并核对主题、ID 和正文。未送达会新增一条，已保存且内容一致只需补记成功。内容不同或无法读回时保留待发。只需最终刷新时可用固定 TTL 加主库回源。购买资格仍查权威状态。
+
+若错误快照已经入缓存，先暂停普通发布器，敏感读取转主库。在锁内确认状态未变后，发布更高版本的权威快照。旧事件再来会被拒绝。原冲突仍需隔离或人工裁决才能恢复常规调度。
+
+运行 `sh labs/mysql-redis-stock-view/verify.sh --jetstream-tcp`。2026-12-16 在 macOS arm64 联调 MySQL 8.0.46、JetStream 2.15.3、Redis 7.4.12，验证存入前后两次真实回环断线、同号异内容拒绝误记、升版纠正及旧事件重放。未验证多发布者自动隔离或集群切换。
+
+[步骤和输出](../../labs/mysql-redis-stock-view/README.md#stock-publish-tcp) · [运行入口](../../labs/mysql-redis-stock-view/verify.sh) · [发布器](../../labs/mysql-redis-stock-view/verify_jetstream.py) · [断线测试](../../labs/mysql-redis-stock-view/verify_disconnect.py) · [库存事务](../../labs/mysql-redis-stock-view/verify.py) · [发布表](../../labs/mysql-redis-stock-view/jetstream-relay.sql) · [缓存判旧](../../labs/mysql-redis-stock-view/stock_view.lua)

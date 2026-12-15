@@ -16,7 +16,7 @@
 
 ## 运行并核对
 
-Linux x86_64、非 root、Python 3/pip、curl、dpkg-deb、tar、C 编译器和 GNU Make。脚本校验 MySQL 与 Redis 固定发行包，启动两个隔离回环实例；MySQL TCP/TLS，Redis 为仅供实验的回环 TCP。无需 Docker 或线上账号。
+非 root，Python 3/pip、curl、tar、C 编译器和 GNU Make。Linux x86_64 需 dpkg-deb 和 sha256sum，macOS arm64 需 shasum。脚本校验 MySQL 与 Redis 固定发行包，启动两个隔离回环实例；MySQL TCP/TLS，Redis 为仅供实验的回环 TCP。无需 Docker 或线上账号。
 
 ```sh
 sh labs/mysql-redis-stock-view/verify.sh
@@ -89,7 +89,7 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill
 **已有 NATS JetStream 和 Redis 时，下架与 Outbox 同事务提交，发布端等真实 PubAck 后才标记已发，消费端按 SKU 版本写 Redis 后再 ACK。** 例如商品库存原为 3，停机时已下架，旧热键还显示 3；Broker 恢复后，保存在 MySQL 的下架事件应让商品停止显示可售，后来重投的旧库存不能把它改回去。若不能接受停机窗口里的旧展示，敏感读取查 MySQL 主库；固定 TTL 回源作为独立兜底，不能代替补投。下单仍按 MySQL 权威状态校验。
 
 1. **商品写入口**：在 InnoDB 同事务更新在售状态、数量、版本和完整 Outbox 快照。按 `(sku_id, revision)` 标识这次状态。版本用十进制字符串传输，避免 JavaScript 或 Lua 把相邻大整数当成同一个版本。
-2. **发布 Worker**：从 MySQL 查已提交、尚无成功标记的待发事件，发到已预建的 JetStream Stream/Subject，检查 PubAck 后才写[发布标记](jetstream-relay.sql)。失败记录应持续可见，按有界退避重试。单 Worker 的[最小代码](verify_jetstream.py)没有多 Worker 租约；多 Worker 的领取、代数确认和确认丢失请看[独立的 JetStream 发货 Outbox 实验](../nats-mysql-shipment-outbox/README.md)，不要只靠 Broker 的短期发布去重窗口。
+2. **发布 Worker**：从 MySQL 查已提交、尚无成功标记的待发事件，发到已预建的 JetStream Stream/Subject，检查 PubAck（重复确认需核对原文）后才写[发布标记](jetstream-relay.sql)。失败记录应持续可见，按有界退避重试。单 Worker 的[最小代码](verify_jetstream.py)没有多 Worker 租约；多 Worker 的领取、代数确认和确认丢失请看[独立的 JetStream 发货 Outbox 实验](../nats-mysql-shipment-outbox/README.md)，不要只靠 Broker 的短期发布去重窗口。
 3. **Redis 消费入口**：持久拉取消费者用逐条 ACK，调用[原 Lua](stock_view.lua)比较完整快照。已更新、已见同样状态、已过时的消息可确认；无热键时不从消息回建，下一请求从主库填；加载中则设置版本下限。遇到同版本不同内容先隔离核对，不能把坏事件当成功。只有权威回填可以重设 TTL。
 4. **验收**：分别看 MySQL 待发表、JetStream 序号/重投计数和 Redis 业务字段。Broker 中有消息或发布表有标记都不是页面已经变更。给待发积压、发布时间、重复/冲突和缓存回源各自做监控。
 
@@ -115,7 +115,7 @@ sh labs/mysql-redis-stock-view/verify.sh --jetstream
 
 **解决什么业务问题？** 商品下架已经写 MySQL，JetStream 保存了事件，但发布 Worker 没收到 `PubAck`。另一 Worker 看见待发记录重新发时，不应丢下架，也不能让 Redis 把迟到的在售库存接回去。
 
-**怎么用？** MySQL 的 Outbox 保留原事件和稳定 ID（示例用 SKU 加权威版本）；发布时设置 `Nats-Msg-Id`，只凭自己的有效 `PubAck` 标记已发。别把 Stream 已保存和 Redis 已处理混成一种 ACK，也不要依赖 Broker 的有限去重窗口解决所有重复。消费者继续按**业务版本及内容**判断：同版同内容是重放，旧版拒绝，同版异内容应核查。Redis 过期和回源仍按原规则执行；不能用消息的 Stream 序号替代业务版本。
+**怎么用？** MySQL 的 Outbox 保留原事件和稳定 ID（示例用 SKU 加权威版本）；发布时设置 `Nats-Msg-Id`，校验自己的 `PubAck` 后标记已发，重复确认须[读回原消息并核对](#stock-publish-tcp)。别把 Stream 已保存和 Redis 已处理混成一种 ACK，也不要依赖 Broker 的有限去重窗口解决所有重复。消费者继续按**业务版本及内容**判断：同版同内容是重放，旧版拒绝，同版异内容应核查。Redis 过期和回源仍按原规则执行；不能用消息的 Stream 序号替代业务版本。
 
 ```sh
 sh labs/mysql-redis-stock-view/verify.sh --jetstream-puback
@@ -173,3 +173,43 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-transfer
 **2026-12-14 实测**，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、MySQL 8.0.46 InnoDB 回环 TLS / PyMySQL 1.1.2、Redis 7.4.12 / redis-py 5.2.1。真实 MySQL 在只扣东仓时注入故障，另一连接无变化、无收据/outbox；正常提交前独立连接也只见 7/3，提交后快照 3/7。用既有逐仓 Redis 脚本实际观察两个顺序的 6 和 14；整版写只看到合计 10。另一轮西仓调回 1 件，利用两条连接触发真实 WATCH/EXEC 竞争，迟到旧版不能替换相邻的大整数新版 4/6，TTL 不延长。重复、异参、库存不足、空键不重建分别核对。这是隔离真实双组件与直接传递 outbox 行，不是消息代理、实际物流、页面或线上并发压测。
 
 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Redis WATCH](https://redis.io/docs/latest/commands/watch/) · [Redis HSET](https://redis.io/docs/latest/commands/hset/) · [Redis 7.4.12 官方 Hash 测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/hash.tcl)。
+
+<a id="stock-publish-tcp"></a>
+## 下架消息发送时断线，重试收到重复确认就能结案吗？
+
+**解决什么业务问题？** 同一件商品在 MySQL 已下架，展示仍为在售 7 件。发布端断线后重试拿到了原序号。若先前有人用相同 ID 发过另一份库存，直接把下架标成已发会漏掉这次变更。
+
+**建议怎么使用？** 已有 JetStream 且允许展示短暂滞后时，保留同事务 Outbox 和固定 TTL，在发布器校验重复确认。要求实时判断能否购买的请求直接核对权威库存。只需定期刷新展示且可接受更长延迟时，可用本页 MySQL 回源加 Redis 固定 TTL，省去消息通道。仅处理 Broker 重启或窗口外重投，分别参见[停机补投](#jetstream-delist-recovery)和[过窗复投](#jetstream-lost-puback)。
+
+[返回库存展示场景与选型](../../docs/scenarios/stock-display-out-of-order.md#stock-publish-tcp)
+
+### 接入与失败处理
+
+1. 在[库存写入事务](verify.py)锁定 SKU，更新状态并写入全量 Outbox。固定同一个 SKU、版本和序列化格式。这里用 `SKU:revision` 作为消息 ID，正文中的版本用十进制字符串。重试从已提交行取原值。
+2. [发布器 send_pending](verify_jetstream.py) 指定预期流，校验确认中的流名和序号。若 `duplicate=true`，使用该序号读取原消息，逐一核对序号、主题、`Nats-Msg-Id` 和完整正文字节。全部匹配后才写[发布标记](jetstream-relay.sql)。这要求有读取原消息的权限和足够长的保留期。格式升级时应保存原始字节或保持可重现的编码，避免语义相同却字节不同。
+3. 连接中断先保留待发，重连后按原 ID 和原文有限退避重试。读回异常也不落成功标记。原文已不可查时转人工核账。确认只反映发布，消费者用[版本比较](stock_view.lua)更新 Redis 并独立确认，投递和命中均不延长原过期时间。
+4. **同号异内容要暂停普通发布器并保留冲突。** 若错误消息先到，Redis 可能展示错误库存。先让敏感读取查主库，排查消息来源，锁定 SKU 重验当前状态。示例仅在状态仍等于待修复行时递增版本，在事务内再写一条下架事件，单独发出新版本。真实业务已改变时重新核账，不能照抄旧状态。相同版本直接覆盖会失去冲突证据。
+5. 修复后原冲突行仍待发。恢复调度前须隔离该行或经审核结案。否则普通循环在窗口内会卡在这条记录，过窗后又可能重新发布它。此例未实现自动隔离。若首次发布时错误事件已经过窗，新的普通确认也无法查出历史撞号，仍需对账。
+
+### 运行与核对
+
+在仓库根目录以非 root 用户运行。macOS arm64 需 Python 3、pip、curl、tar、shasum、C 编译器和 make。脚本复用同仓的 [MySQL 环境](../mysql-commission-settlement/mysql-macos-env.sh)和 [NATS 环境](../nats-mysql-order-timeout/nats-env.sh)，临时准备固定版本、编译 Redis 并启用隔离的回环实例。无需已有数据库或 Docker。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --jetstream-tcp
+```
+
+[断线和冲突验收代码](verify_disconnect.py)对单次发布建立独立的本地 TCP 连接。第一次截住完整发布帧后断开，Broker 消息数应为零。第二次先从 Broker 收到真实发布确认，关闭连接使发布器收不到响应。此时 Redis 可以先完成下架，重试只补齐 MySQL 发布标记。最后用相同 ID 发入错误在售快照，核对冲突、修复和重放。退出码应为 0，核对下列输出。
+
+```text
+PASS TCP before store: pending=1 stream=0, retry seq=1, Redis off/0
+PASS TCP after store: Redis off/0 while pending=1, matched duplicate seq=3, pending=0
+PASS ID collision: duplicate seq=5, MySQL off/0 pending, Redis on/7 CONFLICT
+PASS higher revision: seq=6 Redis off/0, replay STALE, expiry fixed, sent=5 conflict=1
+```
+
+序号 5 存的是错误快照。序号 6 修复后，断言逐行核对 MySQL 已发集合、唯一待发冲突、Redis 下架和绝对过期时间、流内 6 条消息以及消费者待取和未确认均为零。修复前的旧发布逻辑在同样的撞号条件下把下架标为已发，流内却只有在售 7 件。
+
+2026-12-16 北京时间，macOS 26.5 arm64、CPython 3.13.7，MySQL 8.0.46 InnoDB / PyMySQL 1.1.2、NATS Server 2.15.3 单节点文件流 / nats-py 2.13.0、Redis 7.4.12 / redis-py 5.2.1。60 秒去重窗口只为测试。覆盖回环 TCP 断开和人工控制的升版修复。未测集群切换、掉电、多发布者竞争、读回权限失败、线上页面或真实交易。
+
+[发布去重](https://docs.nats.io/learn/jetstream/publishing) · [期望流](https://docs.nats.io/reference/jetstream/api/headers/) · [官方示例](https://github.com/nats-io/nats.py/blob/main/examples/docs/learn_jetstream_publishing_dedup.py) · [发布客户端](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/client.py) · [按序号读取](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/manager.py) · [服务端去重](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go) · [绝对过期点](https://redis.io/docs/latest/commands/pexpiretime/) · [事务](https://dev.mysql.com/doc/refman/8.0/en/commit.html)
