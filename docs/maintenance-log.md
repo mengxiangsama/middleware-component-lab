@@ -5474,3 +5474,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　原价格、分页、DTO 用例前后输出相同，单独运行教程片段得到 19.99、0.00 和显式 null。Maven 3.9.11 通过 11 项，跳过 3 项。Skill 格式和链接、50 个场景及 441 条[标注用例](../skills/middleware-solutions/references/catalog-cases.json)通过。按流程查到 6 个新增问题的证据，跨 JVM 回档恢复保留为缺口，另抽查 18 条既有线索。未安装或调用客户端 Skill。
 
 **清理**　测试进程、临时 MySQL、下载包、独立依赖、JAR、编译输出和临时数据均已清理。Docker 仅清点。独立检出与校验模块留到远端核实，后续清理记录在本机。
+
+## 2026-12-16 06:00（北京时间）· 分库库存移交的建单回包和裁决断线
+
+**选题与入口**　从 `7bab141` 同步。双库裁决前轮跳过即时应用但不含网络断线；本轮增加真实回环 HTTP 的不确定结果与按原号查权威裁决。[限时购物车](scenarios/cart-hold-quantity.md#cross-db-http-recovery)更新场景、数据库目录、待办和 Skill。参考 MySQL 提交与 Python HTTP 客户端文档。
+
+**实测**　`sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http`，OpenAI 托管 Debian 13 x86_64，CPython 3.12.16、PyMySQL 1.1.2、两个独立 MySQL 8.0.46/InnoDB（回环 TLS）与回环 HTTP。裁决前断线无订单、同号重试提交后断线已有一单；另一操作撤销后同样断线。原始查询缺失、到期、200 但正文截断均不释放，核对载荷不符不动账。依完整原裁决重复恢复，3 件转订单、3 件释放（含普通到期 1 件）；原双库无 HTTP 回归通过。未验证真实服务认证、网关、主从、Redis、付款、可售再次分配或长期调度。
+
+**检索与清理**　50 场景、442 标注用例、Skill 格式和项目发现通过，未调用真实客户端模型。两次双库验证的临时实例、HTTP 进程内服务、发行包、解包及数据清理。Docker 不存在、JAR 基线不变、不动共享缓存；远端核实后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/962773fe2739419615642985dfa4b61ff0235cb1)。
