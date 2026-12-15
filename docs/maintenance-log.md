@@ -5464,3 +5464,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。`sh labs/mysql-commission-settlement/verify.sh --refund-release`：结转先提交，晚退款等待真实主键锁后留凭证；同号同内容在新连接重放不新增，改额及换付款或分支被拒；待核对写入回滚后原号重试。两条不同退款各一条凭证，结转 199 分、提现余额不变，没有新增账户冲回。退款先完成仍结转 198 分。`--refund-adjustment` 回归通过，含真实跨付款同唯一键等待；没有生产数据、渠道、提现、财务结案或历史迁移。
 
 **检索与清理**　50 场景、434 标注用例、Skill 格式和项目发现通过，未运行客户端模型。两次独立 MySQL 测试的实例、下载、数据目录和解包已清理。Docker 不存在、JAR 基线不变，不动共享缓存。远端确认后清理一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4e93d2276fdb68fca66946655efd98167571db0b)。
+
+## 2026-12-16 05:30（北京时间，Mac）· 推荐页清缓存后又出现旧价
+
+**选题与入口**　从 `27821405` 同步。商城最低价已能区分免费和无价，原先没有验证慢查询在改价后回填。新增[按列表版本缓存](scenarios/catalog-sku-price-publication.md#price-cache)，MySQL 同事务发布，Caffeine 复用同一快照的结果。每次读仍查主库版本。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f35060785e20b1e90b5b8ac2d64b0d73a24f4844)
+
+**实测与边界**　macOS 26.5 arm64、JDK 21.0.5、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、Connector/J 8.4.0、Jackson 3.3.0、Caffeine 3.3.1。[三次隔离联调](../labs/mysql-sku-price-publication/README.md#price-cache)通过。单键清除后 17.49 被迟到的 null 覆盖，按版本读仍为 17.49。另验回滚、下架后保留免费商品、缺版本时拒绝读取并回滚写入、人工修复。观察到第二个发布者争用版本行，从 v5 到 v7 保留两次改价。只测单 JVM 固定列表，未验多实例、回档、批量关联改写、线上前端或结算。
+
+**回归与检索**　原价格、分页、DTO 用例前后输出相同，单独运行教程片段得到 19.99、0.00 和显式 null。Maven 3.9.11 通过 11 项，跳过 3 项。Skill 格式和链接、50 个场景及 441 条[标注用例](../skills/middleware-solutions/references/catalog-cases.json)通过。按流程查到 6 个新增问题的证据，跨 JVM 回档恢复保留为缺口，另抽查 18 条既有线索。未安装或调用客户端 Skill。
+
+**清理**　测试进程、临时 MySQL、下载包、独立依赖、JAR、编译输出和临时数据均已清理。Docker 仅清点。独立检出与校验模块留到远端核实，后续清理记录在本机。
