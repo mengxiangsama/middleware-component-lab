@@ -2949,5 +2949,11 @@
     "index_cues": ["后一个班次成功掩盖漏跑", "逐班次对账回执", "缺回执不等于零"],
     "scenarios": ["shipment-reconciliation-freshness"],
     "evidence": ["labs/mysql-shipment-shift-coverage/README.md", "labs/mysql-shipment-shift-coverage/coverage.sql"]
+  },
+  {
+    "question": "ClickHouse 首页埋点修正后日 UV 不变但两天登录人数变了，预计算精确状态怎么重建？",
+    "index_cues": ["日 UV 不变区间变化", "更正事件重建精确状态", "旧状态追加残留"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/clickhouse-visit-pv-uv/README.md", "labs/clickhouse-visit-pv-uv/uv-state-report.sql"]
   }
 ]

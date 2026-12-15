@@ -184,3 +184,35 @@ PASS 6 missing versions keep live=7; all 3 visits withdrawn with full history ->
 这里只验证单节点对账、重算和发布。未实测上游结算与回执传输、生产采集、BI 页面、并发发布或大批量成本。
 
 [22.8 UNION ALL](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/select/union.md) · [分组与 NULL](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/select/group-by.md) · [条件聚合示例](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/aggregate-functions/combinators.md) · [原子切换](https://clickhouse.com/docs/sql-reference/statements/exchange) · [返回看板场景](../../docs/scenarios/visit-pv-uv.md#coverage-gate)
+
+<a id="uv-bucket-rebuild"></a>
+
+## 一天的登录人数没变，两天合计却变了
+
+**解决什么问题？** 首页第 1 天原来是 A、B，第 2 天是 A。纠错把第 1 天的 A 改成 C。每天仍是 2 人和 1 人，但两天去重从 2 变 3。按每日总数判断「无变化」会让顶部卡片过时；只合并新成员 C 会留下旧成员 A，把第 1 天误报成 3 人。
+
+**怎么接？** 埋点明细以稳定事件 ID、权威版本、日期和页面为准。修正不是网络重投，也不是给历史游客补挂身份。先满足[同版本不冲突](#revision-conflict)和[来源完整性](#coverage-gate)，再按批号发布：
+
+1. 从变更事件在旧、新版本的有效事实获取两侧的「日期 × 页面」桶；来源跨渠道时把渠道也纳入作用域，双方都标记。即使桶里最后一条记录移走，旧桶也不能沿用。日期在采集时按明确 UTC/北京时间协议计算，本例用已分好的日期。
+2. 已有 ClickHouse 聚合表时，从权威明细重算这些桶的 `uniqExactState`，未受影响的状态复制到候选版，不给旧状态追加补丁。撤掉 B 的一条访问时，B 若还有一条有效访问，就应保留在新状态里。真实数据须确认匿名标记，本例 0 不计登录 UV。
+3. 一起校验后切换整张候选表。[读取 SQL](uv-state-report.sql) 一次扫描，用 `uniqExactMerge` 同时拿每日及区间两种结果，不加日标量。示例是单节点单发布者的 `EXCHANGE TABLES`；两个独立看板查询不能只靠切表避免跨请求混版，需要绑定同一不可变发布版本。多个发布者需要独立协调。没有日桶时先验证采集覆盖再补零。
+
+明细重扫能满足查询成本时，优先保留[从权威事实直接重算](#revision-rollup)，更简单。仅在需要复用大量桶状态时再考虑受影响桶复用。本夹具只有受影响的聚合状态重算；权威事实仍按全输入扫描，没有声称分区扫描量或持久化成本下降。精确集合越大，状态可能越大，生产需实际压测。
+
+Linux x86_64 非 root、Python 3、curl、tar 和 sha512sum。在仓库根目录运行：
+
+```sh
+sh labs/clickhouse-visit-pv-uv/verify-server.sh --uv-state
+```
+
+2026-12-15，OpenAI 托管 Debian 13.7，CPython 3.12.16，ClickHouse Server 22.8.5.29。下载官方固定包、校验，启动回环实例。验证：
+
+| 首页读法 | 第一天 | 第二天 | 两天精确去重 |
+| --- | ---: | ---: | ---: |
+| 原发布或仅比较日人数后跳过重建 | 2 | 1 | 2 |
+| 在旧状态上追加修正后成员 | 3 | 1 | 3 |
+| 重建受影响桶后发布 | 2 | 1 | 3 |
+
+真实合成更正包含：撤销 A、为同日新增 C、撤掉 B 两条中的一条、把一个访问从购物车次日移至详情页第三日。第二天首页状态沿用；购物车旧桶移除，详情页新桶出现。候选完成但未切换仍读取旧版；切换后两种首页读数与明细直算一致，旧表仍能独立读取。仅合成权威输入和登录 UV；未测试 Quick BI 接入、PV 修正、来源清单、多发布者、分布式或实际规模。
+
+官方文档：[增量物化视图](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view) · [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact) · [聚合函数组合器](https://clickhouse.com/docs/sql-reference/aggregate-functions/combinators)。

@@ -48,7 +48,7 @@ sh labs/mysql-visit-pv-uv/verify.sh
 
 ## 埋点已确认要改日期、页面或撤销，旧报表怎么纠正？
 
-普通增量物化视图只收到新版插入，不会自动从旧桶扣 PV 或移除旧 UV 成员。ClickHouse 明细保留稳定事件 ID 与版本。先确保同一事件在同一版本上只有一份规范化内容，再取整条最新事实，最后筛北京时间、页面和有效标记。低到中量先从权威明细重算；需降成本再考虑按受影响日期与页面重建版本化聚合，后者还未实测。更正不是游客后来登录，也不是原样消息重投。
+普通增量物化视图只收到新版插入，不会自动从旧桶扣 PV 或移除旧 UV 成员。ClickHouse 明细保留稳定事件 ID 与版本。先确保同一事件在同一版本上只有一份规范化内容，再取整条最新事实，最后筛北京时间、页面和有效标记。低到中量先从权威明细重算；需降成本再考虑[按受影响日期与页面重建精确 UV 状态](#uv-bucket-rebuild)。更正不是游客后来登录，也不是原样消息重投。
 
 [ClickHouse 22.8.5.29 真实 Server 对照](../../labs/clickhouse-visit-pv-uv/README.md#revision-rollup) · [查询](../../labs/clickhouse-visit-pv-uv/revision-report.sql) · [例程](../../labs/clickhouse-visit-pv-uv/verify_revision.py)：两日首页 5 PV/3 登录访客更正为 3/1；先过滤旧日期或只合并目标表都不正确。
 
@@ -73,3 +73,12 @@ sh labs/mysql-visit-pv-uv/verify.sh
 - 对账失败时，回查来源并用更高批号重建完整输入。不要把收到的明细反向当作独立清单。如果两端一起漏掉同一事件，仍需采集侧另行证明。多发布者需另行协调，不依赖这里的单写者重试判断。
 
 本地已有 ClickHouse 22.8 镜像时，运行 `python3 -B labs/clickhouse-visit-pv-uv/verify_docker.py --coverage`。[运行入口](../../labs/clickhouse-visit-pv-uv/verify_docker.py) · [2026-12-15 单节点 22.8.21.38 证据](../../labs/clickhouse-visit-pv-uv/README.md#coverage-gate)。漏撤销且总数相同仍保留第 2 批。补全后区间从 3 次访问改为 2 次，登录人数仍是 1。6 个版本全漏时保留第 7 批，完整撤销后才发布全零。上游回执为测试输入，未验证真实采集链路。
+
+
+<a id="uv-bucket-rebuild"></a>
+
+## 日 UV 没变，为什么两天的登录人数可以变？
+
+日 UV 只是集合大小。第 1 天 A、B 改成 B、C，第 2 天还是 A，日趋势不动，两天人数从 2 到 3。已有精确状态时，先查更正影响的旧、新日期与页面，从权威事实重建这些桶，不在旧集合上单向补加；然后让趋势和顶部卡片读同一版。规模允许就直接算权威明细，不必引入状态表。
+
+[真实 ClickHouse、运行命令及对照](../../labs/clickhouse-visit-pv-uv/README.md#uv-bucket-rebuild) · [同一版本读取日与区间 SQL](../../labs/clickhouse-visit-pv-uv/uv-state-report.sql)。未改 Quick BI；本例未验证跨查询混版、多发布者或扫描量收益。
