@@ -36,6 +36,7 @@
 | Spring Session 读 Redis 失败，怎么不误退出或清登录 Cookie | [会话存储故障边界](../../../docs/scenarios/login-session-availability.md) | 看 Servlet 过滤器的顺序和是否已提交响应；实测 Tomcat，不宣称是 Boot/Security 的默认行为。 |
 | 关单告警处理器离线、事后建流、读取告警找不到原消息 | [关单告警留存与核查](../../../docs/scenarios/order-unpaid-timeout.md#advisory-store) | 只查已留存的事件。正文缺失不能推断订单号，按订单表补扫。独立的工单方案见下行。未测自动死信重投或集群掉电。 |
 | 关单告警建工单时退出、处理进度被重投覆盖或同名流重建串单 | [工单落库后确认](../../../docs/scenarios/order-unpaid-timeout.md#incident-ticket) | 按可信来源与事件 ID 去重，核对原始字节。流身份未知不关联订单，工单不触发关单或归还库存。 |
+| 关单告警同号异文、隔离写入失败，第一条挡住后面的工单 | [冲突留证与恢复投递](../../../docs/scenarios/order-unpaid-timeout.md#ticket-conflict) | 仅当来源可信、事件可识别且允许稍后裁决时启用。原文都已保存并核实再确认。无 ID 的坏消息不能套用，也不能据此关单。 |
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |

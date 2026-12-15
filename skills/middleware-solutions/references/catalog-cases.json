@@ -3072,5 +3072,42 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["关单流同名重建"], "scenarios": ["order-unpaid-timeout"]}
+  },
+  {
+    "question": "到期关单告警反复重投，第一条内容冲突导致后续工单卡住，能保留证据再继续吗？",
+    "index_cues": ["关单告警堵住后续工单"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/incident.sql", "labs/nats-mysql-order-timeout/quarantine.sql", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/verify_quarantine.py", "labs/nats-mysql-order-timeout/verify.sh"]
+  },
+  {
+    "question": "同一个关单告警号出现两份原文，隔离表写入失败能先确认消息吗？",
+    "index_cues": ["关单告警隔离写入失败"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/quarantine.sql", "labs/nats-mysql-order-timeout/verify_quarantine.py"]
+  },
+  {
+    "question": "关单告警隔离后断线，重投会多一条记录或把人工处理进度改回去吗？",
+    "index_cues": ["关单告警隔离后断线"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/verify_quarantine.py"]
+  },
+  {
+    "question": "关单告警的摘要相同，但隔离记录里的原工单副本不一致，能直接 ACK 吗？",
+    "index_cues": ["关单告警原文副本不一致"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/quarantine.sql", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/verify_quarantine.py"]
+  },
+  {
+    "question": "关单告警等人工复核期间，订单和库存怎样继续补处理？",
+    "index_cues": ["关单告警等人工复核"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/verify_quarantine.py", "labs/nats-mysql-order-timeout/integration.py"]
+  },
+  {
+    "question": "关单告警连 JSON 都无法解析、没有事件 ID，能套用异文隔离自动跳过吗？",
+    "index_cues": ["无告警标识的损坏报文自动隔离"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["关单告警堵住后续工单"], "scenarios": ["order-unpaid-timeout"]}
   }
 ]

@@ -107,7 +107,7 @@ PASS review did not change orders or stock, paid and future untouched
 1. 在业务消费者启动前，按上一节建立独立的告警文件流。只有成功写入、仍在保留期且可重投的事件才有这条恢复路径。到期消费者本例最多投递 2 次。另一条链路由 `expiry_tickets` 持久拉取消费者读取告警，显式确认。为便于观察设置 `ack_wait=1` 秒、`max_ack_pending=1`、`max_deliver=-1`。生产按写库耗时和积压调整，避免把慢写当作失败。
 2. 用 [incident.sql](incident.sql) 建表。在告警处理器调用 [handle](incident.py)，参数依次为空闲专用连接、由配置给出的稳定来源标识和收到的消息。标识须能区分账户、域和环境，重启后保持相同。来源和事件 `id` 均限制为 1 至 64 个允许的 ASCII 字符，使用区分大小写的二进制复合主键。确认消息来自可信的告警发布方，示例只检查主题、事件类型、流、消费者、序号和投递次数，未配置生产权限。
 3. 事务内插入原始字节与原流序号，`order_id` 留空。遇到重复键 1062，在同一事务锁定读取既有内容。逐字节相同可重放，不改处理状态。即使只是重新编码 JSON，字节变了也拒绝覆盖。提交成功后才 `ack_sync`。数据库提交结果不明则丢弃连接，交给同一持久消费者重试。确认应答不明时允许再次收到。不同告警 ID 仍可能来自同一故障。
-4. 冲突、格式错误、死锁等异常向上传递，不确认。临时故障退避后重试。持续冲突应保留原文并转人工，单条在途配置会阻塞后续事件。生产需另做持久隔离和告警，控制原文的读取权限与保留期限。样例为单条同步写入，未测并发吞吐。
+4. 默认将冲突、格式错误、死锁等异常向上传递，不确认。临时故障退避后重试。持续冲突应保留原文并转人工，单条在途配置会阻塞后续事件。允许异文留证后继续消费时，可选[工单冲突隔离](#ticket-conflict)。另需监控待核记录，控制原文的读取权限与保留期限。样例为单条同步写入，未测并发吞吐。
 5. 订单业务独立调用 [scan_once](integration.py)。耗尽事件中的 `stream_seq` 在原流生命周期内才有定位意义。即使当前主题、正文和序号彼此一致，也不能证明这是原流。未保留可信历史映射时保持待核，不拿工单里的序号当订单号。
 
 ### 运行与核对
@@ -140,3 +140,53 @@ PASS broker stopped: scan=[11, 13], stock 10/15 once, next=[], paid and future u
 这是进程在明确的提交边界直接退出。未注入 COMMIT 或 ACK 应答丢失、数据库宕机、源流自动恢复、工单系统外部调用、自动死信重投或真实支付。测试数据为合成订单。
 
 [JetStream 告警](https://docs.nats.io/learn/monitoring/advisories-and-events) · [消费者配置](https://docs.nats.io/nats-concepts/jetstream/consumers) · [2.15.3 事件字段](https://raw.githubusercontent.com/nats-io/nats-server/v2.15.3/server/jetstream_events.go) · [事件 ID 生成](https://raw.githubusercontent.com/nats-io/nats-server/v2.15.3/server/consumer.go) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html) · [事务提交](https://dev.mysql.com/doc/refman/8.0/en/commit.html) · [PyMySQL 示例](https://raw.githubusercontent.com/PyMySQL/PyMySQL/v1.1.2/docs/source/user/examples.rst)
+
+<a id="ticket-conflict"></a>
+
+## 同一告警号来了不同原文，怎样让后面的关单工单继续处理？
+
+**解决什么业务问题？** 值班程序发现同一来源、同一事件 ID 已有工单，但这次收到的字节不同。原工单可能已经有人在处理。覆盖它会丢失历史，直接确认会丢掉本次差异。单条在途且无限重投时，一直拒绝又会让下一条告警无法交付。
+
+**建议怎么使用？** 后续告警相互独立、允许人工稍后裁决、已有可靠的隔离存储和复核流程时，选择先存证再确认。需要严格按顺序裁决、没有隔离保留能力或来源不可信时，仍用[默认工单路径](#incident-ticket)暂停确认。增大在途上限只能留出更多并行位置，无法替值班人员保留这次冲突。
+
+### 在告警处理器接入
+
+1. 先建 [expiry_ticket](incident.sql)，再在同一 InnoDB 库建 [expiry_conflict](quarantine.sql)。复用原持久拉取消费者和显式 ACK。调用 [handle](incident.py) 时传 `await handle(db, source, msg, quarantine_conflicts=True)`。默认关闭。沿用上节的可信账户和域标识、受限的事件 ID 和空闲专用连接。原文上限 65535 字节。
+2. 工单主键冲突时，在同一事务里用 `FOR SHARE` 读原行。字节相同仍按普通重投处理。只有确认同号异文才保存一对原文。原工单不改写，隔离行初始为 OPEN，交给复核流程。新消息的 SHA-256 只用于与来源、事件 ID 一起定位记录。重复键时须核实 `ticket_raw` 和 `incoming_raw` 都逐字节一致，保留已有隔离进度。重新编码 JSON 也可能产生新的字节版本。
+3. 事务提交成功后再调用 `ack_sync`。若已提交但未确认，下一次投递可复核已有证据。死锁、隔离表不可用、查无原工单、证据不一致时不确认。暂时故障退避后重试。提交结果不明时丢弃连接再用新连接复核。证据损坏则停下来查可信备份，不凭摘要猜内容。
+4. 人工核查要能查到来源、事件 ID、两份原文和处理状态。限制原文访问，统一制定工单与隔离记录的保留期限，外键会阻止删除仍被引用的工单。此方案增加原文存储和人工复核成本。缺少 ID、格式错误或其他无法核实身份的消息仍会阻塞，需另订处置策略。
+5. 确认表示告警已保存，工单与订单状态各自独立。即使没有告警，仍由 [scan_once](integration.py) 重新核对订单到期时间、付款状态和预留。业务选型与扣款不明的处理见[超时关单](../../docs/scenarios/order-unpaid-timeout.md#ticket-conflict)。
+
+### 运行与证据
+
+沿用本页开头的依赖。在仓库根运行下列命令，退出码应为 0。脚本仅在临时实例中安装故障触发器、制造和还原副本损坏，结束后清理临时库。故障注入语句只供测试。
+
+```sh
+sh labs/nats-mysql-order-timeout/verify.sh --quarantine
+```
+
+2026-12-15，北京时间，macOS 26.5 arm64、Python 3.13.7、单节点 NATS Server 2.15.3 文件存储、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TCP/TLS、PyMySQL 1.1.2。[验证程序](verify_quarantine.py)使用合成订单。11、13 两单各两次执行关单事务并在第一种库存写入后回滚，JetStream 实际生成两条耗尽告警。按告警到达顺序测试，在 MySQL 为第一条预置原文不同的工单，两条 Broker 消息均未修改。
+
+```text
+PASS strict policy: first alert unacked, second waiting, pull timed out
+PASS failed insert: MySQL 1644, 0 conflicts, first still unacked, second waiting
+PASS committed without ACK: one OPEN conflict with both original byte strings
+PASS reconnect: same incoming digest but damaged ticket copy, no ACK
+PASS delivery 5: both payloads verified, REVIEWING preserved, one conflict, ACKed
+PASS second alert: first delivery created its own OPEN ticket, 0 pending, 0 unacked
+PASS broker stopped: scan=[11, 13], each stock 7/11 -> 10/15 once, next=[]
+```
+
+| 第一个告警的投递 | 独立连接和消费者观察到的结果 |
+| --- | --- |
+| 1 · 默认暂停 | `max_ack_pending=1`、`max_deliver=-1`，第一条待确认，第二条待投递。当前确认窗口内再次拉取超时。 |
+| 2 · 隔离写失败 | 开启隔离，用 MySQL AFTER INSERT 触发器注入错误 1644。隔离行数为 0，原工单仍是 REVIEWING，第二条仍等待。 |
+| 3 · 提交后断开 | 移除测试触发器，保存一条 OPEN 记录，核对两份原文。故意不发 ACK，关闭客户端。 |
+| 4 · 隔离证据不全 | 新连接将隔离进度置为 REVIEWING，故意损坏隔离表中的原工单副本。即使收到的告警和摘要一致，仍拒绝确认，第二条继续等待。 |
+| 5 · 恢复后重投 | 仅还原测试损坏的副本。两份原文相符，保留一条 REVIEWING 隔离记录，原工单仍为 REVIEWING。确认后第二条首次投递即建 OPEN 工单，最终待确认和待投递均为 0。 |
+
+两条告警处理完时，两单均仍为 PENDING，库存各为 7/11。停止 Broker 后订单扫描各归还一次到 10/15，二扫为空，已付和未到期订单未动。上述五次是**告警消费者**的投递次数，包含故障注入。到期消息消费者的上限仍是两次。
+
+未验证多写者竞争、真实提交或 ACK 回包丢失、集群故障、人工裁决、无标识报文隔离、自动死信重投或真实支付渠道。
+
+[MaxAckPending 与 MaxDeliver](https://raw.githubusercontent.com/nats-io/nats.docs/master/nats-concepts/jetstream/consumers.md) · [投递耗尽告警](https://docs.nats.io/learn/monitoring/advisories-and-events) · [2.15.3 消费者源码](https://raw.githubusercontent.com/nats-io/nats-server/v2.15.3/server/consumer.go) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [错误回滚范围](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html) · [触发器中的错误](https://dev.mysql.com/doc/refman/8.0/en/trigger-syntax.html) · [SIGNAL](https://dev.mysql.com/doc/refman/8.0/en/signal.html)
