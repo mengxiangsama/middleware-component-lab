@@ -5210,3 +5210,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管云 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。运行 `sh labs/mysql-shipment-line-allocation/verify.sh --order-fulfillment`。仅建标签时 0 发货；确认两件、重放和异包引用冲突后仍 2/0/1（已发/已取消/待发）。另一连接看不到未提交事实，回滚不推进；真正尾件回执迟到，把首发修正为 03:00 UTC，原件全发为 04:00 UTC。只撤包不改变待发；正式取消尾件为 2/1/0、可结单但全发时间空。原行超量不被另一行抵消，待核对；不同租户无串单。未验真实承运商、同库取消交运争锁、退款、SLA 或历史迁移。
 
 **检索与清理**　47 场景、323 检索案例，Skill 格式和项目发现通过，未调用模型。隔离实例、下载、解包已清理，无 Docker 镜像、容器或新增 JAR，不动共享缓存；核对推送后移除独立检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e4478ef471bf04fbd9566a118c8eab781a90b713)。
+
+## 2026-12-15 16:00（北京时间，Mac）· 关单告警写工单时进程退出
+
+**选题与入口**　从 `76ab6d4` 同步，快进合入拆包交运里程碑 `c827650`。原离线复查只在内存中核对告警，源流同名重建还可能查到别的订单。新增[关单告警工单](scenarios/order-unpaid-timeout.md#incident-ticket)，按可信来源与事件 ID 落库再确认，保留人工处理状态。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/47822e7f4fa785b6129db453a71ab102771b611d)
+
+**组合实测**　macOS 26.5 arm64、Python 3.13.7、JetStream 2.15.3 文件存储、nats-py 2.13.0、MySQL 8.0.46 InnoDB TLS、PyMySQL 1.1.2。运行 `sh labs/nats-mysql-order-timeout/verify.sh --incident`，[断言与结果](../labs/nats-mysql-order-timeout/README.md#incident-ticket)在隔离包、全新下载、合并后均通过。提交前退出后重投补建，提交后退出再投保留 REVIEWING。旧序号从 11 号串到 13 号，两工单均不绑单。停 Broker 后补扫两单，库存各从 7/11 回到 10/15，二扫为空。异文为本地构造，未测真实渠道、外部工单、应答丢失或集群。
+
+**回归与检索**　无参数、`--max-deliver` 和 `--advisory-store` 均通过。JDK 21.0.5、Maven 3.9.11 根项目 verify 通过 11 项、跳过 3 项。Skill 格式、链接、47 个场景与 329 条标注用例通过。按流程找到建单、重投、异文、重建与独立补扫证据，仅凭旧告警自动还原原单列为缺口。另抽查 10 个场景线索，未安装或调用客户端。
+
+**清理**　测试进程均已退出，临时实例与数据、发行包、驱动、隔离 Maven 和构建 JAR 已清理。Docker 仅清点。远端核实后清理一次性检出与校验依赖，结果记入本机活动记录。
