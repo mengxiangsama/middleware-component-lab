@@ -3461,5 +3461,22 @@
       "labs/clickhouse-visit-pv-uv/screen_depth.sql",
       "labs/clickhouse-visit-pv-uv/verify_screen_depth.py"
     ]
+  },
+  {
+    "question": "钱包两种来源都叫充值，Java 枚举重排和改名后怎么不改变历史备注，也不合并未知流水？",
+    "index_cues": [
+      "不同业务同叫充值",
+      "枚举重排不改账",
+      "历史备注不随文案变",
+      "未知流水代码保留原值"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/WalletCodes.java",
+      "labs/mysql-wallet-event-codes/fixture.sql"
+    ]
   }
 ]
