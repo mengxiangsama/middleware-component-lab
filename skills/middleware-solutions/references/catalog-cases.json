@@ -2998,5 +2998,36 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["购物车编辑版本冲突"], "scenarios": ["cart-hold-quantity"]}
+  },
+  {
+    "question": "昨天的首付日报把一笔补录算在上月，今天说这笔支付从未有效。如何按撤销前的资料重算首付？",
+    "index_cues": ["按撤销前的资料重算首付"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/report.sql"]
+  },
+  {
+    "question": "首付日报补录又撤销，为什么两版人数不同？怎么分别核对商城首付和全站首付？",
+    "index_cues": ["首付日报补录又撤销"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/verify.sh", "labs/duckdb-first-payment-scopes/verify_replay.py"]
+  },
+  {
+    "question": "首付更正恰好到达截止时间，要不要从旧报表扣掉这笔付款？",
+    "index_cues": ["首付更正恰好到达截止时间"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/verify_replay.py"]
+  },
+  {
+    "question": "一条更正找不到原付款，首付撤销批次失败重试会不会丢掉上一版？",
+    "index_cues": ["首付撤销批次失败重试"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/verify_replay.py"]
+  },
+  {
+    "question": "没有保存发布记录，仅凭付款和撤销的导出能还原 BI 看板当时显示的首付人数吗？",
+    "index_cues": ["从支付导出证明看板当时显示值"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["按撤销前的资料重算首付"], "scenarios": ["first-payment-cohort"]}
   }
 ]
