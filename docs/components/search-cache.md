@@ -489,6 +489,8 @@ docker stop "$redis_cart_lab"
 
 字段存在和期限没变，不能证明还是同一次预留。运行 [Redis 预留身份校验](../../labs/redis-cart-hold-identity/README.md)，用真实 7.4.2 对照迟到请求、当前数量和截止时间。
 
+[限时购物车改数量](../scenarios/cart-hold-quantity.md)进一步区分两台设备编辑同一预留的情况。[同一预留并发修改](../../labs/redis-cart-hold-identity/README.md#edit-revision)对照只比 ID 与同时比较版本，核对重试、原截止和过期后重加。
+
 ### HyperLogLog 独立访客估算
 
 若看板要显示未登录次数和精确的区间登录人数，见 [MySQL 首页访问统计](../scenarios/visit-pv-uv.md)；本节 HLL 只给稳定 ID 的人数近似值。

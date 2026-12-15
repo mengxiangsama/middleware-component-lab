@@ -1,4 +1,6 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import json
 import os
 import secrets
@@ -51,16 +53,108 @@ def main(server, cli):
             def set_hold(key, value, millis):
                 command("HSET", key, SKU, value)
                 assert command("HPEXPIRE", key, millis, "FIELDS", 1, SKU) == [1]
-                return deadline(key)
+                expires = deadline(key)
+                assert expires > 0
+                return expires
 
             def deadline(key):
                 return command("HPEXPIRETIME", key, "FIELDS", 1, SKU)[0]
 
-            def update(key, hold, qty):
-                return command("--eval", script, key, ",", SKU, hold, qty)
+            def update(key, hold, qty, *revision):
+                return command("--eval", script, key, ",", SKU, hold, qty, *revision)
 
             def value(key):
                 return command("HGET", key, SKU)
+
+            def verify_revisions():
+                key = "lab:cart:edits"
+                command("HSET", key, "regular", "untouched")
+
+                def check(expected, expires):
+                    assert value(key) == expected and deadline(key) == expires
+                    assert command("HGET", key, "regular") == "untouched"
+                    assert command("HPEXPIRETIME", key, "FIELDS", 1, "regular") == [-1]
+
+                # The previous contract cannot distinguish edits of the same hold.
+                expires = set_hold(key, "L1|1", 30_000)
+                for qty in (2, 3, 2):
+                    assert update(key, "L1", qty) == "UPDATED"
+                    check(f"L1|{qty}", expires)
+                assert update(key, "L1", 4, 1) == "FORMAT_MISMATCH"
+                check("L1|2", expires)
+                print("PASS identity only: 2 -> 3 -> late 2 overwrites 3, original deadline intact")
+
+                expires = set_hold(key, "R2|1|1", 30_000)
+                assert update(key, "R2", 5) == "FORMAT_MISMATCH"
+                check("R2|1|1", expires)
+                gate = Barrier(2, timeout=5)
+
+                def edit(qty):
+                    gate.wait()
+                    return update(key, "R2", qty, 1)
+
+                quantities = (2, 3)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    outcomes = dict(zip(quantities, pool.map(edit, quantities)))
+                assert sorted(outcomes.values()) == ["UPDATED", "VERSION_CONFLICT"], outcomes
+                winner = next(q for q, status in outcomes.items() if status == "UPDATED")
+                check(f"R2|{winner}|2", expires)
+                assert update(key, "R2", winner, 1) == "VERSION_CONFLICT"
+                check(f"R2|{winner}|2", expires)
+                print("PASS concurrent edits: one UPDATED, one VERSION_CONFLICT, winner at revision 2")
+
+                assert update(key, "R2", 1, 2) == "UPDATED"
+                check("R2|1|3", expires)
+                assert update(key, "R2", 4, 1) == "VERSION_CONFLICT"
+                check("R2|1|3", expires)
+                print("PASS back to quantity 1: revision 3 rejects revision 1, original deadline intact")
+
+                # Submit a real EVAL without consuming its reply. Independently prove execution.
+                args = [b"EVAL", Path(script).read_bytes(), b"1", key.encode(),
+                        SKU.encode(), b"R2", b"5", b"3"]
+                payload = b"*%d\r\n" % len(args) + b"".join(
+                    b"$%d\r\n%s\r\n" % (len(arg), arg) for arg in args
+                )
+                with socket.create_connection(("127.0.0.1", port), timeout=3) as client:
+                    client.sendall(payload)
+                    until = time.monotonic() + 3
+                    while value(key) != "R2|5|4" and time.monotonic() < until:
+                        time.sleep(0.02)
+                    check("R2|5|4", expires)
+                assert update(key, "R2", 5, 3) == "VERSION_CONFLICT"
+                check("R2|5|4", expires)
+                assert update(key, "R2", 6, 4) == "UPDATED"
+                assert update(key, "R2", 5, 3) == "VERSION_CONFLICT"
+                check("R2|6|5", expires)
+                print("PASS unread reply: observed 5 at revision 4, replay cannot undo 6 at revision 5")
+
+                command("HSET", key, SKU, "R2|6|5")
+                assert update(key, "R2", 7, 5) == "NO_DEADLINE"
+                check("R2|6|5", -1)
+                expires = set_hold(key, "R3|1|2147483646", 30_000)
+                for invalid in ("0", "01", "1.5", "2147483648"):
+                    assert update(key, "R3", 4, invalid) == "INVALID"
+                check("R3|1|2147483646", expires)
+                assert update(key, "R3", 7, 2147483646) == "UPDATED"
+                assert update(key, "R3", 8, 2147483647) == "VERSION_LIMIT"
+                check("R3|7|2147483647", expires)
+                expires = set_hold(key, "R4|1|00", 30_000)
+                assert update(key, "R4", 4, 1) == "BAD_VALUE"
+                check("R4|1|00", expires)
+                print("PASS format: no implicit upgrade or downgrade, malformed and exhausted revisions rejected")
+
+                expires = set_hold(key, "R5|1|1", 1400)
+                assert update(key, "R5", 2, 1) == "UPDATED"
+                check("R5|2|2", expires)
+                until = time.monotonic() + 5
+                while value(key) is not None and time.monotonic() < until:
+                    time.sleep(0.04)
+                assert update(key, "R5", 3, 2) == "MISSING"
+                check(None, -2)
+                expires = set_hold(key, "R6|1|1", 30_000)
+                assert update(key, "R5", 2, 1) == "STALE"
+                check("R6|1|1", expires)
+                print("PASS expiry: no resurrection, new hold at revision 1 rejects old ID, regular item untouched")
 
             try:
                 ready = time.monotonic() + 5
@@ -126,6 +220,7 @@ def main(server, cli):
                 assert json.loads(restricted) == "DENIED"
                 assert value(guarded) == "R2|1" and deadline(guarded) == constrained
                 print("ACL without HPEXPIREAT: denied before overwrite; value and TTL intact")
+                verify_revisions()
             finally:
                 if proc.poll() is None:
                     proc.terminate()
@@ -138,6 +233,8 @@ def main(server, cli):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("enable Python assertions before verification")
     parser = argparse.ArgumentParser()
     parser.add_argument("--server", required=True)
     parser.add_argument("--cli", required=True)

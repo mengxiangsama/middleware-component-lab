@@ -2955,5 +2955,48 @@
     "index_cues": ["日 UV 不变区间变化", "更正事件重建精确状态", "旧状态追加残留"],
     "scenarios": ["visit-pv-uv"],
     "evidence": ["labs/clickhouse-visit-pv-uv/README.md", "labs/clickhouse-visit-pv-uv/uv-state-report.sql"]
+  },
+  {
+    "question": "同一限时购物车里手机和平板同时改数量，怎样只让一个成功，而且倒计时不重置？",
+    "index_cues": ["限时购物车多端改量", "同一预留并发修改"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/redis-cart-hold-identity/README.md", "labs/redis-cart-hold-identity/update_hold.lua", "labs/redis-cart-hold-identity/verify.py", "labs/redis-cart-hold-identity/verify-macos.sh"]
+  },
+  {
+    "question": "购物车数量刚从两件改到三件，旧请求又把它改成两件，预留号一直没换怎么办？",
+    "index_cues": ["重试覆盖购物车数量", "预留编号没变"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/redis-cart-hold-identity/README.md", "labs/redis-cart-hold-identity/update_hold.lua", "labs/redis-cart-hold-identity/verify.py", "labs/redis-cart-hold-identity/verify-macos.sh"]
+  },
+  {
+    "question": "购物车从一件改成两件又改回一件，老页面带的数量相同，还能提交修改吗？",
+    "index_cues": ["购物车数量改回原值", "旧页面改预留数量"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/redis-cart-hold-identity/README.md", "labs/redis-cart-hold-identity/update_hold.lua", "labs/redis-cart-hold-identity/verify.py", "labs/redis-cart-hold-identity/verify-macos.sh"]
+  },
+  {
+    "question": "购物车改数量没读到响应，重发时怎样避免盖掉别人后来改的六件？",
+    "index_cues": ["改预留没收到回复", "购物车编辑版本冲突"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/redis-cart-hold-identity/README.md", "labs/redis-cart-hold-identity/update_hold.lua", "labs/redis-cart-hold-identity/verify.py", "labs/redis-cart-hold-identity/verify-macos.sh"]
+  },
+  {
+    "question": "限时商品过期又加入同一 SKU，上一轮的请求能不能改新预留？",
+    "index_cues": ["同SKU重新预留", "预留到期不重建"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/redis-cart-hold-identity/README.md", "labs/redis-cart-hold-identity/update_hold.lua", "labs/redis-cart-hold-identity/verify.py", "labs/redis-cart-hold-identity/verify-macos.sh"]
+  },
+  {
+    "question": "Redis 8 只需要已有购物车字段改数量时保留期限，过期后不要再写回来，怎么做？",
+    "index_cues": ["购物车字段期限", "限时条目改量不续期"],
+    "scenarios": ["cart-hold-quantity"],
+    "evidence": ["labs/redis-cart-field-expiry/README.md"]
+  },
+  {
+    "question": "购物车改数量后只看到当前是三件，能不能拿到之前那次修改成功的持久回执？",
+    "index_cues": ["购物车每次改量的持久操作回执"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["购物车编辑版本冲突"], "scenarios": ["cart-hold-quantity"]}
   }
 ]
