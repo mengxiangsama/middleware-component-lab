@@ -1,0 +1,55 @@
+groups:
+  - name: shipment_reconciliation
+    rules:
+      # This list is maintained independently of the batch jobs and Pushgateway.
+      - record: shipment_reconcile:expected
+        expr: vector(1)
+        labels: {warehouse: shanghai}
+      - record: shipment_reconcile:expected
+        expr: vector(1)
+        labels: {warehouse: beijing}
+
+      # One gateway in this lab. With multiple gateways match the target scope too.
+      - record: shipment_reconcile:observable
+        expr: |
+          (shipment_reconcile:expected == 1)
+          and on () (up{job="batch_pushgateway"} == 1)
+
+      # Exact label match for count and success time. Reject ambiguous grouping keys.
+      - record: shipment_reconcile:age_seconds
+        expr: |
+          (time() - shipment_reconcile_last_success_timestamp_seconds{job="shipment_reconciliation"})
+          and (shipment_reconcile_last_success_timestamp_seconds{job="shipment_reconciliation"} > 0)
+          and (shipment_reconcile_unmatched_shipments{job="shipment_reconciliation"} >= 0)
+          and (shipment_reconcile_unmatched_shipments{job="shipment_reconciliation"} % 1 == 0)
+          and push_time_seconds{job="shipment_reconciliation",attempt="",instance=""}
+          and on (warehouse) shipment_reconcile:observable
+          and on (warehouse) (
+            count by (warehouse) (shipment_reconcile_unmatched_shipments{job="shipment_reconciliation"}) == 1
+          )
+          and on (warehouse) (
+            count by (warehouse) (shipment_reconcile_last_success_timestamp_seconds{job="shipment_reconciliation"}) == 1
+          )
+          and on (warehouse) (
+            count by (warehouse) (push_time_seconds{job="shipment_reconciliation"}) == 1
+          )
+
+      # No zero filling. A real count of zero survives the set intersection.
+      - record: shipment_reconcile:current_unmatched
+        expr: |
+          shipment_reconcile_unmatched_shipments{job="shipment_reconciliation"}
+          and (shipment_reconcile:age_seconds >= 0)
+          and (shipment_reconcile:age_seconds <= 3600)
+
+      - alert: ReconciliationGatewayUnavailable
+        expr: absent(up{job="batch_pushgateway"} == 1)
+        for: 2s
+      - alert: ReconciliationReportMissingOrInvalid
+        expr: shipment_reconcile:observable unless on (warehouse) shipment_reconcile:age_seconds
+        for: 2s
+      - alert: ReconciliationResultExpired
+        expr: shipment_reconcile:age_seconds > 3600
+        for: 2s
+      - alert: ReconciliationClockAhead
+        expr: shipment_reconcile:age_seconds < 0
+        for: 2s

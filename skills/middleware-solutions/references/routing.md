@@ -88,6 +88,7 @@
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | Canal 空目录启动漏掉停机发货，有旧位点备份能不能补回 | [先对账再从备份恢复](../../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta) | 限同源、同 destination、日志仍可读；队列从未收到该 ID 时不要重置消费组。 |
 | Canal 位点备份截断，准备拿旧备份重启 | [先验备份与源、再决定是否启动](../../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta) | 不等于空目录对照或队列位点回退；没有独立可信清单不称已可安全恢复。 |
+| 发货对账批任务没跑或网关重启，看板仍显示 0 单 | [发货对账时效与缺报](../../../docs/scenarios/shipment-reconciliation-freshness.md) | 确认业务成功时间和预期仓库。常驻 Worker 租约另查发货任务重领。最近一次成功不能证明每班都执行过。 |
 | Redis 已接管发货消息，PG 回写超时或插入回执失败，该不该 ACK | [Redis 与 PostgreSQL 回滚和接管](../../../docs/scenarios/shipment-task-lease-recovery.md#stream-db-lock) | 用已提交的同代回执判断是否可确认，用当前投递归属判断谁能确认。外部接单不明仍查承运商。 |
 | PostgreSQL 发货任务等锁时过期，或回写报 55P03 | [单库锁后判断与重试](../../../docs/scenarios/shipment-task-lease-recovery.md#pg-lease-wait) | 判断任务回写资格。区分过期拒绝和锁超时回滚，别用 Redis 消费组接管或承运商查单证明单库回写成功。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |

@@ -120,6 +120,43 @@
     "evidence": ["labs/nats-mysql-shipment-outbox/README.md"]
   },
   {
+    "question": "发货对账任务退出了，上海仓未匹配单数是 0，怎么确认是新结果而非昨天的缓存？",
+    "index_cues": ["仓库对账零差异过期", "发货对账任务没跑"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/freshness.yml", "labs/prometheus-pushgateway-warehouse-batch/verify_freshness.py", "labs/prometheus-pushgateway-warehouse-batch/prometheus.yml", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh"]
+  },
+  {
+    "question": "定时对账重推了旧的零差异，Pushgateway 的推送时间才几秒，为什么还要报警？",
+    "index_cues": ["对账重推旧结果", "业务完成时间和推送时间"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/freshness.yml", "labs/prometheus-pushgateway-warehouse-batch/verify_freshness.py", "labs/prometheus-pushgateway-warehouse-batch/prometheus.yml", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh"]
+  },
+  {
+    "question": "发货对账北京仓一直没上报，上海仓是 0，怎样只提醒漏报的仓？",
+    "index_cues": ["分仓对账缺报", "未匹配单数为零"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/freshness.yml", "labs/prometheus-pushgateway-warehouse-batch/verify_freshness.py", "labs/prometheus-pushgateway-warehouse-batch/prometheus.yml", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh"]
+  },
+  {
+    "question": "Pushgateway 停了又空库重启，怎样避免把所有仓的对账任务都报失败？",
+    "index_cues": ["对账网关停机", "对账网关重启丢指标"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/freshness.yml", "labs/prometheus-pushgateway-warehouse-batch/verify_freshness.py", "labs/prometheus-pushgateway-warehouse-batch/prometheus.yml", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh"]
+  },
+  {
+    "question": "同一仓库的发货对账结果多出一组重试或多个分片数，监控应该直接合计吗？",
+    "index_cues": ["同仓多组对账指标", "对账指标重复分组"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/freshness.yml", "labs/prometheus-pushgateway-warehouse-batch/verify_freshness.py", "labs/prometheus-pushgateway-warehouse-batch/prometheus.yml", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh"]
+  },
+  {
+    "question": "发货对账一个小时内成功过一次，能否证明今天每个排定班次都没有漏跑？",
+    "index_cues": ["逐班次对账任务执行凭证"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货对账任务没跑"], "scenarios": ["shipment-reconciliation-freshness"]}
+  },
+  {
     "question": "Redis 接管发货消息时库的租期还没到，或者数据库已经提交但旧 Worker 没有 ACK，要重做吗？",
     "index_cues": ["发货落库未ACK", "接管早于数据库租期"],
     "scenarios": ["shipment-task-lease-recovery"],

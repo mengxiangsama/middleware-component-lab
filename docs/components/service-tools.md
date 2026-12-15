@@ -530,6 +530,8 @@ Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原�
 
 预期 Worker 确实上报 0 时不算缺失；没有业务样本时显式标记未知。运行 [Prometheus 仓库积压缺失告警](../../labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。
 
+[短时发货对账任务](../scenarios/shipment-reconciliation-freshness.md)退出后，网关仍会提供上次的值。用[真实抓取与告警](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness)区分业务时间过期、单仓缺报和网关停机。
+
 ### 测试订单服务抓取失败告警
 
 **适用场景**　订单服务偶发一次抓取失败时，希望等失败持续两分钟再触发告警。上线规则前，用固定样本检查等待时间、恢复行为以及告警标签和文案。这里的 `up` 表示 Prometheus 对已配置目标的抓取结果。目标从服务发现中消失时，序列可能缺失，需要单独设计缺失检测。

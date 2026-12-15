@@ -14,6 +14,7 @@ import time
 JOB = "shipment_reconciliation"
 UNMATCHED = "shipment_reconcile_unmatched_shipments"
 DURATION = "shipment_reconcile_duration_seconds"
+SUCCESS = "shipment_reconcile_last_success_timestamp_seconds"
 SAMPLE = re.compile(r"^(shipment_reconcile_\w+)\{([^}]*)\}\s+(\S+)$")
 LABEL = re.compile(r'(\w+)="([^"]*)"')
 
@@ -57,8 +58,10 @@ def group_path(warehouse):
     return f"/metrics/job/{JOB}/warehouse/{warehouse}"
 
 
-def push(port, warehouse, unmatched, duration=None):
+def push(port, warehouse, unmatched, duration=None, *, completed_at=None):
     metrics = f"# TYPE {UNMATCHED} gauge\n{UNMATCHED} {unmatched}\n"
+    if completed_at is not None:
+        metrics += f"# TYPE {SUCCESS} gauge\n{SUCCESS} {completed_at}\n"
     if duration is not None:
         metrics += f"# TYPE {DURATION} gauge\n{DURATION} {duration}\n"
     status, body = request(port, "PUT", group_path(warehouse), metrics)
