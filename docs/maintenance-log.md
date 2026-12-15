@@ -5438,3 +5438,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 回环 TLS 与 PyMySQL 1.1.2。`sh labs/mysql-wallet-bag-segment/verify.sh --publish` 观察到迟到冲突等待同一会员的真实主键锁；发布后独立读保留已发布的 4700+400，资格改为待核查，已齐的第 2 笔停止，重送原值不解除，另一个 5100 会员仍入选。`sh labs/mysql-wallet-bag-segment/verify.sh` 原合计和严格门槛回归通过。未验另行结案、已导出名单撤回、真实跨库/CDC、BI 或生产。
 
 **检索与清理**　50 场景、426 标注用例和项目发现检查通过，未运行客户端模型。临时实例、下载及解包已清理，Docker 不存在、JAR 基线不变，不动共享缓存；远端核实后清理一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1383ee62b7b2c88ff09a303e95f7343cb7ec3edd)。
+
+## 2026-12-16 03:30（北京时间，Mac）· 发货对账早班重推覆盖晚班
+
+**选题与入口**　从 `b5e254ef` 同步。原例让补录只写回执，同组重推仍可能把晚班的 3 单改成 0，时效规则看不出班次乱序。新增[按到期班次查数](scenarios/shipment-reconciliation-freshness.md#latest-due)，同仓按开班时间选已到期计划，缺回执留空。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/23532f6c9efc65b537896aaaef095a138ab11dd3)
+
+**实测与限制**　macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、Pushgateway 1.11.4 与 Prometheus 3.16.0。两次[隔离联调](../labs/prometheus-pushgateway-warehouse-batch/README.md#latest-due)通过。迟报使上海、北京的推送值变为 7、0，到期结果仍为 0、3。北京缺报、未提交和回滚均未沿用上一班的零。另验宽限顺序颠倒、提前交、撤权恢复和停网关。无到期与大整数仅验 MySQL 加 HTTP 采集。未验证网关并发写入裁决、动态切窗、历史时点审计或生产看板。
+
+**回归与检索**　[原回执](../labs/mysql-shipment-shift-coverage/README.md)与网关时效前后输出一致，两组 promtool 规则通过。JDK 21.0.5、Maven 3.9.11 根工程通过 11 项，跳过 3 项。Skill 格式、本地链接、50 场景和 432 条[标注用例](../skills/middleware-solutions/references/catalog-cases.json)通过。沿检索流程核对 5 个新增问法，网关按班次原子拒绝旧写仍为缺口，另抽查 16 条既有线索。未安装或调用客户端 Skill。
+
+**清理**　本轮测试进程已退出，临时实例、测试数据、下载包、独立依赖和构建产物已移除。Docker 仅清点。保留独立检出和校验模块至远端核实，后续清理写本机活动记录。
