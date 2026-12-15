@@ -5166,3 +5166,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管云 Debian 13.7 x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。运行 `sh labs/mysql-coupon-wallet-expiry/verify.sh`。合成 #11 到期前可用，等于或超过截止时展示为历史过期，存储仍是 0；旧 SQL 则从两页消失。无期限和已用正确分组，未定义状态另行核对，另一账户不泄漏。对照并列时间 ID 翻页、固定时间不冻结写入、同一只读快照保留相同列表；旧预览可见但真实数据库当前时点的资格查询拒绝。未执行核销，未验生产状态、MyBatis、HTTP 或容量。
 
 **检索与清理**　46 场景、308 检索案例，格式与项目发现通过，未调用模型。隔离实例、下载、解包和临时目录已清理，Docker 不存在且无新增镜像、容器或 JAR，不动共享缓存；核对远端后删除独立检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/521119c1f03bfb24af07e6d26402a165be2c0ee8)。
+
+## 2026-12-15 14:00（北京时间）· 发货对账逐班次核对回执
+
+**选题与接入**　接续发货对账待办：已有 Prometheus 与 Pushgateway 示范最近结果时效，不能证明较早班次都执行。以独立排班为左表，通过仓、原班次和预定输入版本匹配 MySQL 回执，用同一查询区分待完成、到期缺回执和有业务结果。缺回执不等于差异为零，也不等于调度未启动。参考 MySQL InnoDB 外键与一致性读。
+
+**实测**　OpenAI 托管云 Debian 13.7 x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 / InnoDB。运行 `sh labs/mysql-shipment-shift-coverage/verify.sh`。东仓后一班为真零，旧班仍缺；西仓两班都已报，未来班次待完成。错输入版本与无计划回执拒绝；另连看不到未提交记录，回滚后仍缺；补原班次真实 0 后缺报清空，相同结果回放不增加行，改为 9 的重试不覆盖原结果。未验证实际调度、真实对账、并发重试、改排班、截止时已提交的审计或与监控组合。
+
+**检索与清理**　46 场景、309 检索案例，格式与项目发现通过，未调用模型。移除临时 MySQL、下载和解包，不动共享缓存；没有 Docker 镜像、容器或新增 JAR。远端核对成功后移除独立检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b60bd6e243777114c50966817e3b964e3c88dab6)。
