@@ -331,6 +331,37 @@
     ]
   },
   {
+    "question": "两个发布进程都把东西仓配额改成了第 2 版，内容不同，晚到的会覆盖先获批的吗？",
+    "index_cues": ["仓区配额并发发布", "两仓配额同版不同内容"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_publishers.py"]
+  },
+  {
+    "question": "新版仓区文件已经落盘，发布进程就在批准前被杀了，重启要按哪个版本拣货？",
+    "index_cues": ["拣货候选已落盘未获批", "配额发布进程中断"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_publishers.py"]
+  },
+  {
+    "question": "调整拣货额度后批准已写入，发布程序没返回就退出，怎样重交并查清结果？",
+    "index_cues": ["配额批准后发布者退出", "重交配额不改批准键"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_publishers.py"]
+  },
+  {
+    "question": "获批的西仓文件坏了，旁边还有一份完整旧版，新计划能不能退回去，原有回执还能查吗？",
+    "index_cues": ["已批准的仓区文件损坏", "配额文件坏后查原回执"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_publishers.py"]
+  },
+  {
+    "question": "多台调度主机用 NFS 发布配额，仓库验证过候选目录的跨机可见性和安全清理吗？",
+    "index_cues": ["NFS跨机配额目录回收实测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["仓区配额并发发布"], "scenarios": ["warehouse-quota-reload"]}
+  },
+  {
     "question": "把全部仓区配置恢复成旧备份，新启动的拣货进程能保证检测到回退吗？",
     "index_cues": [
       "整套仓区配置恢复旧备份",

@@ -18,7 +18,7 @@
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 组合版本跨库与缓存、热点根行吞吐和锁超时、多张券或多档活动、已付款后退券规则 | MySQL 已验单券规则改版；已验一券一档活动独立改版、以及同库根行联合发布；已验证预览一次分类生成可用/不可用列表。同库未付关单退原占用已另验；未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
 | [前后 N 次活动候选](draw-window-candidates.md) | 来源闭轮凭证、取消和纠错、多写者、真实活动接入 | MySQL 隔离验证事件窗、参与者去重、闭轮与重投；没有选择获奖人或发放。 |
 | [活动提示模板热更新](localized-promotion-template.md) | 实际联动权威版本、实例磁盘丢失与跨机切换、权限与数据库灾备 | [Nacos 订阅及同机重启](localized-promotion-template.md#nacos-restart)已验，另验[独立 MySQL 权威记录](localized-promotion-template.md#release-authority)拒绝有效旧备份；二者未组合实测。 |
-| [仓区配额热更新](warehouse-quota-reload.md) | etcd 与文件同时回退、真实挂载、多发布者、外部调度终态、结束标识保留和只读副本延迟 | 已验[两仓 YAML 切换](warehouse-quota-reload.md#yaml-file-release)及[独立 etcd 拦截旧计划](warehouse-quota-reload.md#etcd-picking-admission)。MySQL 已验整版发布、引用回收锁和同库提交前后强停，未验实际派单。 |
+| [仓区配额热更新](warehouse-quota-reload.md) | etcd 与文件同时回退、跨主机挂载、候选目录回收、外部调度终态、结束标识保留和只读副本延迟 | 已验[两仓 YAML 切换](warehouse-quota-reload.md#yaml-file-release)及[独立 etcd 拦截旧计划](warehouse-quota-reload.md#etcd-picking-admission)。另验[同机发布竞争和批准前后强停](warehouse-quota-reload.md#concurrent-publishers)。MySQL 已验整版发布、引用回收锁和同库提交前后强停，未验实际派单。 |
 | [合成活动候选查空](activity-candidate-filter.md) | 实际活动 API、测试类型规则、大 ID 列表、跨请求版本固定 | MyBatis-Plus＋MySQL 已验窗口、候选空集、[分页与计数后下架](activity-candidate-filter.md#consistent-page)。未接真实上游或权限。 |
 | [邀请贡献榜翻页](invite-contribution-ranking.md) | 大榜、发布者互斥、版本保留、双源对账完成协议、真实 API 鉴权与退款口径 | 已验 MySQL 实付榜固定版本；另验实时和固定月消费筛选、零佣金、待统计与页码一致。固定版仅小表，不含并行发布；另验受控删除及[现行指针与退役留存](invite-contribution-ranking.md#active-snapshot-retention)，含同范围争锁、逻辑时钟边界及回滚，未验实际回收调度、大榜或迁移。 |
 | [循环任务领奖重试](repeatable-reward-claim.md) | 授权作废、扣回策略、发请求前强停、多 Worker、真实补发审批及历史修账 | 同库已验固定轮次、进度去重、作废拦截；回环 HTTP＋MySQL 已验合成发放断开、查原号、本地失败后恢复和[余额异常拦截与原号重提](repeatable-reward-claim.md#missing-points-account)。未接实际积分服务。 |

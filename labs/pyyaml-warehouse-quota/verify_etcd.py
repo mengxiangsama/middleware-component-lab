@@ -42,7 +42,7 @@ def cold_reader(port, root):
     print("PASS restart: files alone=12/30, approved=9/21, stale plan absent")
 
 
-def pause_before_txn(db, root, attempt, change):
+def pause_before_txn(db, root, attempt, change, *, submit=register):
     ready, resume = Event(), Event()
 
     class SlowWorker(Gateway):
@@ -53,7 +53,7 @@ def pause_before_txn(db, root, attempt, change):
             return super().put_if(key, value, conditions)
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(register, SlowWorker(db.port), root, attempt, DEMAND)
+        pending = pool.submit(submit, SlowWorker(db.port), root, attempt, DEMAND)
         try:
             assert ready.wait(5)
             change()
@@ -171,7 +171,7 @@ def check(db, root):
     print("PASS recovery: unreachable endpoint stopped work, original attempt registered 9/21 after recovery")
 
 
-def exercise(endpoint, member):
+def exercise(endpoint, member, *, run=check):
     db = Gateway(urlsplit(endpoint).port)
     deadline = time.monotonic() + 10
     while True:
@@ -184,7 +184,7 @@ def exercise(endpoint, member):
                 raise
             time.sleep(0.05)
     with TemporaryDirectory(prefix="warehouse-approved-") as tmp:
-        check(db, Path(tmp))
+        run(db, Path(tmp))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,9 @@
 | [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。业务端仍需核对必填仓。 |
 | [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
 | [PyYAML ＋ etcd 拣货计划登记](#etcd-picking-admission) | 文件可能随备份回退，有独立的批准依据，能接受核查失败就暂停新增 | 核对版本和摘要，登记时再比较批准键修订及尝试号。同一 etcd 内有效。 |
+| [同机多进程发布 YAML](#concurrent-publishers) | 共享本地目录，两个发布者可能同时基于同一版改动 | 独立候选目录，etcd 条件切换。落选或中断的候选不自动生效。 |
+
+使用 MySQL 管理跨连接的在途计划时，另看[旧版回收](#retention)和[进程异常退出后核对原尝试](#dispatch-recovery)。
 
 ## 在项目中接入
 
@@ -55,6 +58,19 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 只担心一次请求混读，可用[文件快照](#yaml-file-release)。若业务已由同一 MySQL 管理，优先考虑其事务方案。etcd 中登记的计划不能替代外部派单回执。未收到响应先查原号，已有记录只确认原计划，改量拒绝。未提交且审批发生变化时重新交付匹配文件，再用原尝试号重算。失联时不按旧配额继续登记。
 
 按[依赖、运行命令和证据](../../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)执行 [`python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py`](../../labs/pyyaml-warehouse-quota/verify_etcd.py)。2026-12-15 在 macOS arm64 上用 PyYAML 6.0.3 与 etcd 3.6.8 单节点实测。两仓各待拣 40 件，新进程读到旧目录的 12/30，但批准版已收紧到 9/21，旧计划未写入。两个 Worker 同号并发仅登记一次。未验 etcd 一并回退、集群切换或实际设备执行。
+
+<a id="concurrent-publishers"></a>
+
+## 两个发布进程都提交第 2 版配额，晚到的能覆盖先获批的吗？
+
+**按批准记录选完整目录，别按版本号或修改时间选文件。** 同机多个进程共享受信本地目录、已有独立 etcd 时，用[按内容分目录发布](../../labs/pyyaml-warehouse-quota/publishers.py)。同版不同内容落到不同目录。两仓文件全部就位并校验后，再比较编辑时保存的业务版本和批准键 `mod_revision`。两个发布者基于同一旧版竞争切换，只有一个事务能写入，落选目录不生效。
+
+只有一名串行发布者时可用[清单与快照](#yaml-file-release)。如果配额和业务数据已在同一个 MySQL，优先使用[整版事务](../../labs/mysql-warehouse-quota-revision/README.md)。独立目录要另外管理存储空间和生命周期。
+
+- 批准前中断，旧版仍可用。批准结果不明，先查当前批准键。仍是目标版本和内容时重交只返回 `REPLAY`。若已换版，不能用当前值倒推历史，先查发布记录。
+- 调度调用 `plan`，复用[原尝试号、需求和条件登记](../../labs/pyyaml-warehouse-quota/admission.py)。读取后批准发生变化，旧计划不能写入。当前文件损坏就暂停新增，原号仍可查已登记回执。核实内容后另发新版本，再重试未登记的请求。
+
+从仓库根执行 `python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py`。见[依赖、最小接入与输出](../../labs/pyyaml-warehouse-quota/README.md#concurrent-publishers)和[两个发布进程与强停验证](../../labs/pyyaml-warehouse-quota/verify_publishers.py)。2026-12-15，macOS arm64、PyYAML 6.0.3、etcd 3.6.8 单节点。先获批的 9/21 未被迟到的 18/24 覆盖。批准前强停仍按 9/21 登记。重交第 3 版后切到 6/15。损坏当前文件后，复核原始内容另发第 4 版。即使批准后进程被强停，也能查到已生效的 6/15。只验到计划登记，未验跨主机共享盘、候选目录回收、断电或实际派单。
 
 <a id="retention"></a>
 

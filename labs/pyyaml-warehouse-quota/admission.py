@@ -61,16 +61,18 @@ class Gateway:
         return result.get("succeeded", False)
 
 
-def _identity(plan):
+def approval_identity(plan):
     return {"revision": plan.revision, "sha256": dict(plan.digests)}
 
 
-def approve(db, revision, files, *, expected):
+def approve(db, revision, files, *, expected, expected_mod=None):
     """Trusted publisher only. Use the approved artifact, never a worker's restored files."""
-    candidate = _identity(validate_bundle(revision, dict(files)))
+    candidate = approval_identity(validate_bundle(revision, dict(files)))
     mod, active = db.read(ACTIVE)
     if candidate == active:
         return "REPLAY"
+    if expected_mod is not None and mod != expected_mod:
+        raise Conflict("approval changed since editing began")
     previous = active["revision"] if active is not None else 0
     if type(expected) is not int or previous != expected or revision <= previous:
         raise Conflict("stale edit or conflicting approval")
@@ -91,7 +93,7 @@ def _replay(record, demand):
     return record, True
 
 
-def register(db, root, attempt, outstanding):
+def register(db, root, attempt, outstanding, *, directory=None):
     """Return (durable plan, replayed). A replay is a receipt, never another dispatch."""
     key = plan_key(attempt)
     demand = dict(outstanding)
@@ -101,9 +103,12 @@ def register(db, root, attempt, outstanding):
     if recorded is not None:
         return _replay(recorded, demand)
 
-    plan = Quotas(root).reload()
     mod, active = db.read(ACTIVE)
-    if not mod or active != _identity(plan):
+    if not mod:
+        raise Blocked("approval missing")
+    source = root if directory is None else directory(root, active)
+    plan = Quotas(source).reload()
+    if active != approval_identity(plan):
         raise Blocked("approval missing or files do not match it")
     result = {"attempt": attempt, "demand": demand, "revision": plan.revision,
               "approval_mod": mod, "picked": {w: plan.pick(w, demand[w]) for w in REQUIRED}}
