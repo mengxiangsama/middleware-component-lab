@@ -1,6 +1,6 @@
 CREATE TABLE order_line (
  id VARCHAR(24) PRIMARY KEY,
- total_units INT NOT NULL,
+ total_units INT NOT NULL CHECK (total_units > 0),
  paid_cents INT NOT NULL,
  refunded_units INT NOT NULL DEFAULT 0,
  refunded_cents INT NOT NULL DEFAULT 0,
@@ -13,7 +13,14 @@ CREATE TABLE refund_attempt (
  id VARCHAR(24) NOT NULL,
  units INT NOT NULL CHECK (units > 0),
  cents INT NOT NULL CHECK (cents >= 0),
- status ENUM('PENDING','FAILED','SUCCESS') NOT NULL,
+ status ENUM('PENDING','FAILED','SUCCESS','AWAITING_RETURN','RETURNED_NO_CASH','RETURN_REJECTED') NOT NULL,
+ return_ref VARCHAR(96) UNIQUE,
+ CHECK (
+   (cents > 0 AND status IN ('PENDING','FAILED','SUCCESS') AND return_ref IS NULL)
+   OR (cents = 0 AND status = 'AWAITING_RETURN' AND return_ref IS NULL)
+   OR (cents = 0 AND status IN ('RETURNED_NO_CASH','RETURN_REJECTED')
+       AND return_ref IS NOT NULL AND CHAR_LENGTH(TRIM(return_ref)) > 0)
+ ),
  PRIMARY KEY(line_id,id),
  FOREIGN KEY(line_id) REFERENCES order_line(id)
 );

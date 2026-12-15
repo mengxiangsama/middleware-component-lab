@@ -6,7 +6,9 @@
 
 **建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住下一笔。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
 
-准备 JDK 21、curl 和 Maven Central 网络。从仓库根目录运行：
+若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。
+
+准备 JDK 21、curl、sha256sum 或 shasum 和 Maven Central 网络。从仓库根目录运行：
 
 ```sh
 sh labs/h2-refund-pending-line/verify.sh
@@ -17,7 +19,7 @@ H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由�
 ## 在哪里接入
 
 1. 创建 [订单行和退款请求表](schema.sql)。读结算时已确定的行实付整数分、原件数、确认件数与金额，不重新计算历史优惠。新退款分额用 `floor(行实付分 × 新累计已退件数 / 原件数) - 已确认退款分`。
-2. 以订单行主键 `SELECT ... FOR UPDATE` 锁住同一行。重复 ID 先核对件数，返回原金额；同 ID 改参数则拒绝。其他申请遇到未决槽不得新建；空槽才写本次冻结金额和未决 ID，提交后释放数据库锁。渠道请求、重试或查询放在事务外，重试沿用原 ID 与金额。
+2. 以订单行主键 `SELECT ... FOR UPDATE` 锁住同一行。重复 ID 先核对件数，返回原金额；同 ID 改参数则拒绝。其他申请遇到未决槽不得新建；空槽才写本次冻结金额和未决 ID，提交后释放数据库锁。正额渠道请求、重试或查询放在事务外，重试沿用原 ID 与金额。零分保留待验收标识，不发渠道退款。
 3. 结果不明保持未决，最终确认才在事务内结算或释放。重复成功不再累计。实际使用需依据所接产品的状态语义，不用查询成功的返回码替代退款确认。此例只验证一行的策略；若多个商品行、运费或其他退款共用原付款，还要给付款级额度单独设限。
 
 ## 如何核对
@@ -39,7 +41,7 @@ H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由�
 
 | 已知情况 | 先用独立连接核对 | 下一步 |
 | --- | --- | --- |
-| A 冻结提交前失败，已回滚且未向渠道发送 | 无 A 记录，未决标识为空，已退 0 件 0 分 | 原 ID、原件数重新申请。只有冻结提交后才能发送 |
+| A 冻结提交前失败，已回滚且未向渠道发送 | 无 A 记录，未决标识为空，已退 0 件 0 分 | 原 ID、原件数重新申请。只有正额冻结提交后才能发送 |
 | A 已冻结，更新成功状态后在订单行入账前失败，已回滚 | A 仍为 `PENDING/333`，未决标识为 A，已退 0 件 0 分。B 被挡 | 依据同号已核实的成功结果重试本地结算，不再发起退款。重复确认不增加累计值 |
 | 渠道结果未知 | A 继续占用未决槽 | 向渠道查原号，不能用本地回滚推断渠道失败 |
 
@@ -197,3 +199,75 @@ PASS reopened file: both lines A=333 B=667, slots empty
 这是单机 H2 服务与真实 JDBC TCP 客户端的断连验证。渠道结果为合成输入。未覆盖数据库内部中断、主从延迟、掉电、连接池淘汰、真实退款 API 或跨商品行总额度。进程强停另看[文件库重启对照](#crash-recovery)。多行付款和外部请求中断见[部分退款场景](../../docs/scenarios/partial-refund-budget.md#h2-commit-cut)。
 
 [JDBC commit](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html#commit%28%29) · [H2 2.3.232 提交实现](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/jdbc/JdbcConnection.java#L480-L493) · [H2 TCP 用法](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/tutorial.html) · [连接中断错误码](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java#L1266)
+
+<a id="zero-cash-return"></a>
+## 按件退款算出零分，退件和最后一分钱怎么入账？
+
+**解决什么业务问题？** 3 件商品实付 1 分。先退 2 件，按累计件数向下取整，本次应退 0 分。旧逻辑写入 `PENDING/0`，实测普通合成 `SUCCESS` 就把两件算成已退，无需退件凭据。反过来，若这两件已经收回却没记，最后一件又会按第一件计算。
+
+**建议怎么使用？** 先确定是否允许零分退件，以及谁能最终确认接收或拒收。适合有独立验收依据、单行同价且只用一个 H2 台账的项目。按件分摊可能在首笔或两笔正额之间出现零分。零分不发起渠道退款。保留该行的未决标识，等可信终态后在本地一次入账。无验收流程时可先拒绝自动处理，如[MySQL 付款预算示例](../mysql-partial-refund-budget/README.md#line-allocation)。只做试算见 [JDK 整数算法](../jdk-biginteger-partial-refund/README.md)。
+
+### 从申请到入账
+
+1. [建表](schema.sql)区分正额和零分状态，`return_ref` 在库内唯一。按订单行和申请号定位原记录。使用独占的自动提交连接，让 [Verify.java](Verify.java) 在短事务里先锁订单行，重试先查原申请，禁止改件数。
+2. `reserve` 以原实付分、原件数和已确认累计计算本次差额。正额才建 `PENDING`。零分写 `AWAITING_RETURN`，保留 `pending_id`，此时件数和金额都没变。未决金额合计为 0 也可能还有待办。渠道适配器需同时核对当前未决号、`PENDING` 和正金额，另按原号控制发送及查询。
+3. 验收适配器在事务外确认凭据来源、身份和终态。用已核实的订单行、原申请号、件数、稳定凭据号和结论构造 `ReturnEvidence`。缺证或未决继续核对，不能用超时推定拒收。普通渠道结算 `settle` 拒绝零分记录。
+4. `decideReturn` 在同一写事务内核对当前申请，写入凭据和终态，再更新订单行。接收为 `RETURNED_NO_CASH`，仅增加 `refunded_units`。拒收为 `RETURN_REJECTED`，两个累计均不变。两种终态都会释放原申请的未决标识。这里的 `refunded_units` 包含已验收的零分件数，`refunded_cents` 只统计正额退款成功金额。
+
+### 最小调用和复现
+
+从仓库根运行。需要 JDK 21、curl、sha256sum 或 shasum 和 Maven Central 网络。[脚本](verify.sh)在临时目录准备并校验 H2 2.3.232，编译后执行[文件库联测](ZeroCash.java)，结束清理本次 JAR、类文件及数据库。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --zero-cash
+```
+
+下面是同包 Java 调用片段。使用已建表的全新隔离库，先执行 `INSERT INTO order_line(id,total_units,paid_cents) VALUES('tiny',3,1)`。每次业务调用都独立提交。示例用固定合成凭据，实际接入要先验真。
+
+```java
+var a = Verify.reserve(db, "tiny", "A", 2);
+Verify.equal(a, new Verify.Attempt(2, 0, "AWAITING_RETURN"));
+// Synthetic verified input for the lab. Keep the original reference on retry.
+var receipt = new Verify.ReturnEvidence("tiny", "A", 2, "receipt-A", Verify.Decision.ACCEPTED);
+Verify.equal(Verify.decideReturn(db, "tiny", "A", receipt), true);
+Verify.equal(Verify.decideReturn(db, "tiny", "A", receipt), false);
+Verify.equal(Verify.reserve(db, "tiny", "B", 1), new Verify.Attempt(1, 1, "PENDING"));
+```
+
+用另一条连接查询。按下列列顺序，末件 B 尚未确认时结果为 `tiny/2/0/B/2/0/0/1`。仅在已核实成功的实验分支执行 `Verify.settle(db, "tiny", "B", Verify.Result.SUCCESS)` 后，结果为 `tiny/3/1/null/2/1/1/0`。两条查询均已在隔离库核对。
+
+```sql
+SELECT l.id, l.refunded_units, l.refunded_cents, l.pending_id,
+       SUM(CASE WHEN a.status='RETURNED_NO_CASH' THEN a.units ELSE 0 END) AS local_units,
+       SUM(CASE WHEN a.status='SUCCESS' THEN a.units ELSE 0 END) AS cash_units,
+       SUM(CASE WHEN a.status='SUCCESS' THEN a.cents ELSE 0 END) AS cash_cents,
+       SUM(CASE WHEN a.status IN ('AWAITING_RETURN','PENDING') THEN 1 ELSE 0 END) AS unresolved
+FROM order_line l LEFT JOIN refund_attempt a ON a.line_id=l.id
+WHERE l.id='tiny'
+GROUP BY l.id, l.refunded_units, l.refunded_cents, l.pending_id;
+```
+
+### 重试、竞争与恢复
+
+- 同凭据同终态重放返回 `false`，不会覆盖后来申请的未决标识。改凭据、改结论或改件数均拒绝。跨申请复用同一凭据触发唯一冲突 23505，保留未决，先核查身份。多个来源须在入库前确定不冲突的凭据命名范围。
+- 两个验收连接同时竞争同一行时，从 H2 的 `INFORMATION_SCHEMA.SESSIONS.BLOCKER_ID` 确认两个写者都在等待。放锁后同据一笔生效、一笔回放。互斥终态只有一笔生效，另一笔冲突。先提交的记录需要保留供人工裁决，提交顺序本身不能证明哪份凭据正确。
+- 在写入凭据后让订单行更新违反约束，23513 使同一事务全部回滚。独立连接确认待验收仍在、凭据为空后，原号原凭据可重试。提交结果不明时先换连接核账。旧版 `PENDING/0` 遇到重放或普通结算都要停止，按原业务凭据人工对账。示例为新库建表，未提供历史迁移程序。
+
+### 实测证据
+
+2026-12-16 北京时间，macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232。新命令连续三次退出码 0，关键输出一致。最后一行分别核对了首笔接收和首笔拒收后重新按 1 件、2 件申请的结果。
+
+```text
+PASS blank IDs refused, middle zero delta: 1 + 0 + 1 cents, confirmed 4 units/2 cents
+PASS A=2 units/0 cents AWAITING_RETURN, cash outcomes and invalid evidence refused, B blocked
+PASS reopen: 23513 rolled back receipt and decision, retry counted 2 units/0 cents once
+PASS late A replay kept B pending, B=1 cent settled once, excess units refused
+PASS reused receipt 23505, rejection changed no totals, B=0 and C=1 cent
+PASS two H2 lock waiters: one applied, one replay
+PASS two H2 lock waiters: one applied, one conflict
+PASS reopened audit: tiny=2 local + 1 cash, declined=1 local + 2 cash, each 3 units/1 cent, pending=0
+```
+
+该路径使用同一 JVM，关闭全部连接后以 `IFEXISTS=TRUE` 重开文件库。真实运行 H2 行锁、约束、事务回滚与重开。未测零分流程的进程强停、断电、仓储验签、收货入库、真实打款、退券或多行共享额度。原有正额用例的[强停](#crash-recovery)与[提交断线](#commit-cut)另有证据。
+
+[行锁与事务](https://h2database.github.io/html/features.html#locking) · [SELECT FOR UPDATE](https://h2database.github.io/html/commands.html#select) · [H2 2.3.232 JDBC 实现](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/jdbc/JdbcConnection.java) · [事务测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [23505 与 23513](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java) · [锁等待会话列](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/table/InformationSchemaTable.java) · [H2 示例](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/samples/HelloWorld.java) · [Java 21 事务接口](https://github.com/openjdk/jdk21u/blob/master/src/java.sql/share/classes/java/sql/Connection.java) · [返回部分退款场景](../../docs/scenarios/partial-refund-budget.md#zero-cash-return)

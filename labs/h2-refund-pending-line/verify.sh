@@ -7,8 +7,10 @@ elif [ "$#" -eq 1 ] && [ "$1" = --crash ]; then
     mode=crash
 elif [ "$#" -eq 1 ] && [ "$1" = --commit-cut ]; then
     mode=commit-cut
+elif [ "$#" -eq 1 ] && [ "$1" = --zero-cash ]; then
+    mode=zero-cash
 elif [ "$#" -ne 0 ]; then
-    echo 'usage: verify.sh [--restart | --crash | --commit-cut]' >&2
+    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash]' >&2
     exit 2
 fi
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -18,10 +20,18 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 url=https://repo.maven.apache.org/maven2/com/h2database/h2/2.3.232/h2-2.3.232.jar
-curl -fLsS --max-time 20 "$url" -o "$tmp/h2.jar"
+curl -qfLsS --proto '=https' --max-time 25 "$url" -o "$tmp/h2.jar"
+digest=8dae62d22db8982c3dcb3826edb9c727c5d302063a67eef7d63d82de401f07d3
+if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$tmp" && echo "$digest  h2.jar" | sha256sum -c -)
+else
+    (cd "$tmp" && echo "$digest  h2.jar" | shasum -a 256 -c -)
+fi
 mkdir "$tmp/classes"
-javac --class-path "$tmp/h2.jar" -d "$tmp/classes" "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java"
-if [ "$mode" = commit-cut ]; then
+javac --class-path "$tmp/h2.jar" -d "$tmp/classes" "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" "$here/ZeroCash.java"
+if [ "$mode" = zero-cash ]; then
+    java --class-path "$tmp/classes:$tmp/h2.jar" ZeroCash "$here/schema.sql" "$tmp/zero"
+elif [ "$mode" = commit-cut ]; then
     java -Dh2.bindAddress=127.0.0.1 --class-path "$tmp/classes:$tmp/h2.jar" CommitDisconnect "$here/schema.sql" "$tmp"
 elif [ "$mode" = crash ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" CrashRecovery "$here/schema.sql" "$tmp"

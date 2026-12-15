@@ -4,6 +4,16 @@ import java.util.concurrent.*;
 
 class Verify {
     enum Result { UNKNOWN, FAILED, SUCCESS }
+    enum Decision { ACCEPTED, REJECTED }
+
+    // Construct only from an authenticated, final return decision, not from an amount.
+    record ReturnEvidence(String lineId, String requestId, int units, String reference, Decision decision) {
+        ReturnEvidence {
+            if(lineId==null || lineId.isBlank() || requestId==null || requestId.isBlank() ||
+               units<1 || reference==null || reference.isBlank() || decision==null)
+                throw new IllegalArgumentException("incomplete return evidence");
+        }
+    }
     record Line(int totalUnits,int paidCents,int refundedUnits,int refundedCents,String pending) {}
     record Attempt(int units,int cents,String status) {}
     static String url;
@@ -65,19 +75,26 @@ class Verify {
     static Attempt reserve(Connection c,String key,String id,int units,Runnable beforeCommit,Runnable begin) throws SQLException {
         return inTransaction(c,()->{
             begin.run();
+            if(key==null || key.isBlank()) throw new IllegalArgumentException("missing line ID");
+            if(id==null || id.isBlank()) throw new IllegalArgumentException("missing request ID");
             var line=line(c,key,true);
             var old=attempt(c,key,id);
             Attempt receipt=old;
             if(old!=null) {
                 if(old.units!=units) throw new IllegalArgumentException("same request ID, different units");
+                if(old.cents==0 && !old.status.equals("AWAITING_RETURN") &&
+                   !old.status.equals("RETURNED_NO_CASH") && !old.status.equals("RETURN_REJECTED"))
+                    throw new IllegalStateException("reconcile legacy zero amount");
             } else {
                 if(line.pending!=null) throw new IllegalStateException("another refund is unresolved");
                 if(units<1 || units>line.totalUnits-line.refundedUnits) throw new IllegalArgumentException("invalid units");
                 int cumulative=(int)((long)line.paidCents*(line.refundedUnits+units)/line.totalUnits);
                 int cents=cumulative-line.refundedCents;
-                update(c,"INSERT INTO refund_attempt VALUES(?,?,?,?, 'PENDING')",key,id,units,cents);
+                String state=cents==0 ? "AWAITING_RETURN" : "PENDING";
+                update(c,"INSERT INTO refund_attempt(line_id,id,units,cents,status) VALUES(?,?,?,?,?)",
+                    key,id,units,cents,state);
                 update(c,"UPDATE order_line SET pending_id=? WHERE id=?",id,key);
-                receipt=new Attempt(units,cents,"PENDING");
+                receipt=new Attempt(units,cents,state);
                 beforeCommit.run();
             }
             return receipt;
@@ -94,6 +111,7 @@ class Verify {
             var line=line(c,key,true);
             var req=attempt(c,key,id);
             if(req==null) throw new IllegalArgumentException("unknown reservation");
+            if(req.cents<=0) throw new IllegalStateException("not a cash refund");
             if(outcome==Result.UNKNOWN) return false;
             if(!req.status.equals("PENDING")) {
                 if(!req.status.equals(outcome.name())) throw new IllegalStateException("conflicting terminal outcome");
@@ -109,6 +127,42 @@ class Verify {
             return true;
         });
     }
+    static String reference(Connection c,String key,String id) throws SQLException {
+        try(var q=c.prepareStatement("SELECT return_ref FROM refund_attempt WHERE line_id=? AND id=?")) {
+            q.setString(1,key);
+            q.setString(2,id);
+            try(var r=q.executeQuery()) {
+                if(!r.next()) throw new IllegalArgumentException("unknown reservation");
+                return r.getString(1);
+            }
+        }
+    }
+
+    static boolean decideReturn(Connection c,String key,String id,ReturnEvidence evidence) throws SQLException {
+        if(evidence==null || !evidence.lineId.equals(key) || !evidence.requestId.equals(id))
+            throw new IllegalArgumentException("return identity mismatch");
+        return inTransaction(c,()->{
+            var line=line(c,key,true);
+            var req=attempt(c,key,id);
+            if(req==null || req.units!=evidence.units || req.cents!=0)
+                throw new IllegalArgumentException("return quantity or amount mismatch");
+            boolean accepted=evidence.decision==Decision.ACCEPTED;
+            String status=accepted ? "RETURNED_NO_CASH" : "RETURN_REJECTED";
+            // Replay before inspecting the slot: it may already belong to the next refund.
+            if(!req.status.equals("AWAITING_RETURN")) {
+                if(!req.status.equals(status) || !evidence.reference.equals(reference(c,key,id)))
+                    throw new IllegalStateException("conflicting return evidence");
+                return false;
+            }
+            if(!id.equals(line.pending)) throw new IllegalStateException("inconsistent pending slot");
+            update(c,"UPDATE refund_attempt SET status=?,return_ref=? WHERE line_id=? AND id=?",
+                status,evidence.reference,key,id);
+            update(c,"UPDATE order_line SET refunded_units=refunded_units+?,pending_id=NULL WHERE id=? AND pending_id=?",
+                accepted?req.units:0,key,id);
+            return true;
+        });
+    }
+
     static void waitFor(CountDownLatch latch) {
         try { equal(latch.await(8,TimeUnit.SECONDS),true); }
         catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }

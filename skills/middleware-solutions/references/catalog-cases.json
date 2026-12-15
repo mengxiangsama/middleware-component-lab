@@ -3690,5 +3690,48 @@
       "labs/mysql-redis-cart-hold/bridge.py",
       "labs/mysql-redis-cart-hold/verify_bridge.py"
     ]
+  },
+  {
+    "question": "3 件商品总共实付 1 分，先退 2 件算出来是 0 分，这两件怎么记，末件还能退 1 分吗？",
+    "index_cues": ["三件一分先退两件"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java", "labs/h2-refund-pending-line/verify.sh", "labs/h2-refund-pending-line/schema.sql", "labs/jdk-biginteger-partial-refund/README.md"]
+  },
+  {
+    "question": "部分退款分摊为零，还要请求渠道吗？没有收货凭据，下一笔能直接退吗？",
+    "index_cues": ["零分退件待验收"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java", "labs/h2-refund-pending-line/schema.sql"]
+  },
+  {
+    "question": "退货被拒收，零分申请占着的件数怎样释放，重新申请该从几件开始算？",
+    "index_cues": ["零分拒收释放未决"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java"]
+  },
+  {
+    "question": "上一笔零元退件回执重复到达，会把正在处理的最后一分钱退款清掉吗？",
+    "index_cues": ["退件旧回执不能清新申请"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java"]
+  },
+  {
+    "question": "同一笔零分退件，一个人确认收货一个人拒收，怎么保证只算一次？同一凭据可以跨行用吗？",
+    "index_cues": ["退件验收与拒收竞争"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java", "labs/h2-refund-pending-line/schema.sql"]
+  },
+  {
+    "question": "H2 保存零分退件凭据后更新订单行失败，重开文件库怎样核对件数和现金退款？",
+    "index_cues": ["零分验收写入回滚"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "仓库是否已验证真实仓储系统自动验签，并把零分退件和多行 MySQL 共享付款额度一起联调？",
+    "index_cues": ["零分退件真实仓储验签与MySQL多行联调"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["零分退件待验收"], "scenarios": ["partial-refund-budget"]}
   }
 ]

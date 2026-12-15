@@ -48,6 +48,7 @@
 | 第二份运单回执还没进收件箱，或已收件却未确认消息 | [运单复查重投](../../../docs/scenarios/carrier-create-unknown.md#receipt-redelivery) | 先问原回执是否已持久发布、是否预登记了复查。消息未发布且无副本时无法原样重投，消息已确认也不能解除整票核查。 |
 | 查单回执已收到，记录冲突之前就崩溃，是否还得再查一次 | [承运回执收件箱](../../../docs/scenarios/carrier-create-unknown.md#receipt-inbox) | 已收件先重放本票积压。首次收件失败仍需重投或核查。别把[发货出站事件](../../../docs/scenarios/shipment-outbox-event.md)当作查单回执。 |
 | 同一承运引用查出不同运单，进程重启后能否继续发货 | [冲突回执与待核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review) | 已收到两份矛盾回执时暂停核查。若冲突来自供应商表格，查[发货文件导入](../../../docs/scenarios/shipment-file-import.md)。若争议是旧 Worker 的回写资格，查[发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
+| 一分买三件，退两件算出零分，如何验收、拒收或核对最后一分钱 | [单行零分退件](../../../docs/scenarios/partial-refund-budget.md#zero-cash-return) | 试算看 JDK，单行记件看 H2。正额退款成功和零分验收分开。MySQL 共享付款示例未联调此验收流程。 |
 | 按件退款冻结报错仍占额，或结算时申请改成功、订单行没入账，能重试吗 | [单行退款本地事务](../../../docs/scenarios/partial-refund-budget.md#h2-transaction) | 区分冻结未提交和已冻结后结算失败。此处用 H2 内存库验回滚，渠道未知仍查原号，多行共用付款另需总额控制。 |
 | 部分退款 JDBC 提交断线报 90067，冻结或结算生效了吗 | [断线后换连接按原号核账](../../../docs/scenarios/partial-refund-budget.md#h2-commit-cut) | 同一错误可能对应提交前态或后态。先核对申请和订单行，再查原渠道结果。区分本地事务断连、JVM 强停和外部退款 HTTP 失联。 |
 | 单行退款提交后强停，重启找不到冻结或结算又变回未决 | [H2 文件库强停核账](../../../docs/scenarios/partial-refund-budget.md#h2-crash) | 先查原号。默认延迟可能丢最后写入。仅测提交前及返回后被杀，不推断提交内部故障、掉电或渠道是否已收。 |
