@@ -67,3 +67,17 @@ Linux x86_64 非 root，Python 3、pip、curl、dpkg-deb、sha256sum。复用 [M
 运行 `sh labs/mysql-shipment-line-allocation/verify.sh`。2026-12-13 托管 Debian 13 x86_64、CPython 3.12.16／PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS、Python 本机 HTTP 服务（合成承运契约）。POST 已在夹具建号后真实断开。新连接尝试换引用未改库；另一租户不发外部查询。三次 GET 都是原号：404 → HTTP 200 但件数不符 → 正确 2 件与 SAMPLE-001。前两次取消不释放，第三次后仍保留两件，已有运单不会被冲突回执覆盖；总创建 1、查询 3。没有真实网络／承运商、外部发件、签名鉴权、并行 Worker 冲突压测、渠道幂等期或可证明撤销的承运语义。
 
 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Python HTTPConnection](https://docs.python.org/3/library/http.client.html)。
+
+<a id="child-waybill-signoff"></a>
+
+## 子母单有两件，收到一个签收通知不能把整单算已到
+
+**解决什么问题？** 一个承运商分组号可能只是几个物理包裹的汇总标识。只有发货头和一串子单号，无法知道先签收的是哪条订单行的几件；按母单推进整单会提前完成，按运单通知累加又可能重复。
+
+**建议怎么使用？** 出库时固定「物理包裹 → 原订单行 → 件数」，运输标识再映射到包裹，按租户、承运商和授权账号查标识。MySQL 只把验证过的物理件签收按内部包裹记一次，别名和重复通知不叠加。母单仅为分组时落待核对；若承运商明确其母单就是物理件或权威整组合签收，先规范成经核实的物理件或另建整组规则，不默认所有母单一样。
+
+1. 在 Java 发货入库时持久化包裹分配。用 [标签与签收表](carrier-label.sql) 区分合成分组与物理标签，分组号只用于关联展示，不负责件数。样例映射在交给状态处理器前固定；历史只有标签没有分配保持待核对，不按序号、SKU 或单号文本猜数量。
+2. 回调适配层先核验来源、账号、事件类型及标识含义，再交给 [业务处理及核对](verify_waybill.py)。签收表按内部包裹唯一，读订单进度时连接一次分配表，再按原行统计。对未匹配、非物理或未分配记录由上层保留待核对，不能用本例返回值当作已实现持久化待办。现有单号确定一包且可映射时不需拆成多件；若无法找回历史分配可人工按实物核对。
+3. 运行 `sh labs/mysql-shipment-line-allocation/verify.sh --waybill`。需 x86_64 Linux、Python 3 与 PyMySQL 1.1.2，启动真实隔离 MySQL 8.0.46/InnoDB/TLS。
+
+2026-12-15 实测：同 SKU 两条原行应签 2 件、1 件；C2 带两件先签、重复、仅有分组 M100，再签 C1，累计为 2→2→2→3；C2 别名不增加。错账号找不到，另一租户同号不受影响；没有原行分配的老包裹返回待核对。只验证合成的已确认签收事实与库内计数，未联调真实回调签名、母单契约、撤销、B站/WMS 或历史迁移。[MySQL 外键](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html)说明复合关联；[顺丰面单规范](https://open.sf-express.com/InternalWaybillGuide)仅可参考单件与多件标签的表达，不提供本例的真实状态契约。

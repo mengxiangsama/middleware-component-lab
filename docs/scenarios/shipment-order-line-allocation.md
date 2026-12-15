@@ -33,3 +33,11 @@
 **建议怎么使用？** MySQL 同事务保存包裹门禁、原承运引用和预期件数，提交后才发送。接手连接从数据库查原引用；未找到或回执不匹配时维持待核对，取消继续不释放。准确的回执只更新「运单已创建」，不更新实际已交运。外部查询不要占着数据库锁；写回前再锁包裹校验并拒绝覆盖已保存的不同号码。
 
 [最小运行和结果](../../labs/mysql-shipment-line-allocation/README.md#handoff-original-reference) · [真实 MySQL＋回环 HTTP 代码](../../labs/mysql-shipment-line-allocation/handoff_http.py)。实际断开后仅 1 次创建、3 次只读查询；404 和错误件数不推进，完全匹配才保存运单，两件都保持占用。不证明任一真实承运商的查询协议、物流状态或撤销。
+
+<a id="child-waybill-signoff"></a>
+
+## 子母单只签一件，按原行显示部分到货
+
+**建议**：商城订单行与物理包裹分配保持独立；运单号码只负责找包裹，不计算商品数量。仅有分组号不能自动把全部包裹设为签收，除非真实承运合同明确它代表该范围；没有历史包裹分配则保留未知。
+
+[接入和实测](../../labs/mysql-shipment-line-allocation/README.md#child-waybill-signoff) · [标签与签收表](../../labs/mysql-shipment-line-allocation/carrier-label.sql) · [MySQL 断言](../../labs/mysql-shipment-line-allocation/verify_waybill.py)。真实 MySQL 8.0.46 验证合成子单、重复、分组、最后一件依次为 2、2、2、3，别名不多算。未验证任何外部承运商的签收语义或 B 站部分发货协议。

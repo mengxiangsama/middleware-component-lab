@@ -2704,5 +2704,21 @@
       "labs/mysql-wallet-reversal-write/spend-receipt.sql",
       "labs/mysql-wallet-reversal-write/verify_receipt.py"
     ]
+  },
+  {
+    "question": "子母单只签一件，母单不代表整单到货时，怎么让签收按包裹原行件数？",
+    "index_cues": [
+      "子母单只签一件",
+      "母单不代表整单到货",
+      "签收按包裹原行件数"
+    ],
+    "scenarios": [
+      "shipment-order-line-allocation"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-line-allocation/README.md",
+      "labs/mysql-shipment-line-allocation/carrier-label.sql",
+      "labs/mysql-shipment-line-allocation/verify_waybill.py"
+    ]
   }
 ]
