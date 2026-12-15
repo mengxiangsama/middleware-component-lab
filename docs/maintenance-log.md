@@ -5056,3 +5056,13 @@ Skill 格式、链接、42 场景/260 案例通过，临时项目发现开关核
 OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、真实 MySQL 8.0.46/InnoDB/TLS 与回环 HTTP。`sh labs/mysql-wallet-reversal-write/verify.sh --receipt` 通过：A 拒绝后余额返到 9000，重发仍拒；显式新确认 B 写前断线没有回执，原 B 再试提交后没回包，查原号得成功且余额 2000，重投不变；同号改额拒绝。默认、`--spend` 回归通过。未验生产授权、真实网关、数据库提交断线或线上策略。
 
 Skill 格式、链接、42 场景/265 例通过；临时发现开关核对，未调用模型。三个隔离 MySQL、回环 HTTP、数据、依赖和下载已清理；JAR 基线不变，云电脑无 Docker。远端确认及临时检出回收见 Activity。
+
+## 2026-12-15 08:00（北京时间，Mac）· 关单告警处理器离线，补扫和事后追查分别怎样恢复
+
+**选题与入口**　从 `9f8b5e0` 同步。原上限用例只验证在线订阅，处理器离线时缺少追查证据。新增[关单耗尽告警留存](scenarios/order-unpaid-timeout.md#advisory-store)，区分告警留存和业务补偿。见[离线复核](../labs/nats-mysql-order-timeout/verify_advisory_store.py)、[运行与结果](../labs/nats-mysql-order-timeout/README.md#advisory-store)及[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9716f43b60fcc6ecc9f6a1161d96250988589958)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、JetStream 2.15.3 文件存储、nats-py 2.13.0、MySQL 8.0.46 InnoDB TLS、PyMySQL 1.1.2。14 号订单的在线告警未补录到后来新建的流。处理器离线时，11、13 各回滚两次，流里有两条告警。主动删除 13 的原正文，停 Broker 后独立扫描关单 14、11、13，每单库存 7/11 恢复到 10/15，二扫为空。复用原存储正常重启读回两条告警，只能定位 11。已付款和未到期对照未改变。未验集群掉电、持久工单、自动死信重投或真实支付。
+
+**回归与检索**　`sh labs/nats-mysql-order-timeout/verify.sh --advisory-store` 预取和全新下载均通过。`--max-deliver` 输出与原用例一致，无参数回归也通过。根 Maven 通过 11 项，跳过 3 项 RocketMQ 用例。Skill 格式、1040 处本地引用和 8 处相关锚点通过。42 个场景、269 条标注问法通过，三条新增问题命中关单，集群掉电自动重投判为缺口。另抽查已付款、运单回执等六条。未安装或调用客户端 Skill。
+
+**清理**　核对 12 个进程组退出、24 个测试目录清除。临时库、文件流、归档、驱动、隔离 Maven、JAR 与根测试产物均已清理。Docker 仅清点。远端核实后移除一次性检出和校验依赖。
