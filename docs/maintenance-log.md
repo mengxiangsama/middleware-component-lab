@@ -5220,3 +5220,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　无参数、`--max-deliver` 和 `--advisory-store` 均通过。JDK 21.0.5、Maven 3.9.11 根项目 verify 通过 11 项、跳过 3 项。Skill 格式、链接、47 个场景与 329 条标注用例通过。按流程找到建单、重投、异文、重建与独立补扫证据，仅凭旧告警自动还原原单列为缺口。另抽查 10 个场景线索，未安装或调用客户端。
 
 **清理**　测试进程均已退出，临时实例与数据、发行包、驱动、隔离 Maven 和构建 JAR 已清理。Docker 仅清点。远端核实后清理一次性检出与校验依赖，结果记入本机活动记录。
+
+## 2026-12-15 16:30（北京时间，Mac）· 关单告警冲突时如何让下一张工单继续受理
+
+**选题与入口**　从 `e40b956` 同步。接续上轮工单，单条在途时同号异文反复重投会挡住后面的告警。增加[冲突隔离](scenarios/order-unpaid-timeout.md#ticket-conflict)，允许独立告警在两份原文可靠保存后继续消费。默认仍暂停。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d9a3f0f84b6dda46790d273782460692cbc7b7b9)
+
+**组合实测**　macOS 26.5 arm64、Python 3.13.7、JetStream 2.15.3 文件存储、nats-py 2.13.0、MySQL 8.0.46 InnoDB TLS、PyMySQL 1.1.2。运行 `sh labs/nats-mysql-order-timeout/verify.sh --quarantine`，预取包两次和全新下载一次[结果一致](../labs/nats-mysql-order-timeout/README.md#ticket-conflict)。两条真实耗尽告警，第一张工单预置异文。隔离写失败回滚不确认，提交后断开，副本损坏拒绝确认，修复后重投保留 REVIEWING。第二条首次投递成功，积压归零。停 Broker 后独立扫回两单库存，二扫为空。仅临时实例，未测真实支付、人工裁决、集群和提交应答丢失。
+
+**回归与检索**　无参数、`--max-deliver`、`--advisory-store` 和 `--incident` 均通过。JDK 21.0.5、Maven 3.9.11 根项目 verify 通过 11 项、跳过 3 项。Skill 格式、链接、47 个场景和 335 条标注用例通过。按流程从告警阻塞、写失败、断线、副本不符和订单补扫找到证据，无事件 ID 报文自动隔离列为缺口。另查 10 个已有场景线索，未安装或调用客户端。
+
+**清理**　测试进程已退出，临时库、消息存储、发行包、驱动、隔离 Maven 与构建 JAR 已清理。Docker 仅清点。一次性检出和校验依赖在核实远端后清理，结果记入本机活动记录。
