@@ -3029,5 +3029,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["按撤销前的资料重算首付"], "scenarios": ["first-payment-cohort"]}
+  },
+  {
+    "question": "商城订单拆包后订单头的发货时间怎么记录？只发两件或取消尾件，怎样区分首次交运、整单发齐和结单？",
+    "index_cues": ["订单首次交运", "整单全部发齐时间", "尾件取消结单不是全发"],
+    "scenarios": ["shipment-order-line-allocation"],
+    "evidence": ["labs/mysql-shipment-line-allocation/README.md", "labs/mysql-shipment-line-allocation/fulfillment-summary.sql"]
   }
 ]

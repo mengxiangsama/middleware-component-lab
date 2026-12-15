@@ -41,3 +41,11 @@
 **建议**：商城订单行与物理包裹分配保持独立；运单号码只负责找包裹，不计算商品数量。仅有分组号不能自动把全部包裹设为签收，除非真实承运合同明确它代表该范围；没有历史包裹分配则保留未知。
 
 [接入和实测](../../labs/mysql-shipment-line-allocation/README.md#child-waybill-signoff) · [标签与签收表](../../labs/mysql-shipment-line-allocation/carrier-label.sql) · [MySQL 断言](../../labs/mysql-shipment-line-allocation/verify_waybill.py)。真实 MySQL 8.0.46 验证合成子单、重复、分组、最后一件依次为 2、2、2、3，别名不多算。未验证任何外部承运商的签收语义或 B 站部分发货协议。
+
+<a id="order-fulfillment-milestones"></a>
+
+## 订单头怎么分清首发、发齐与取消余量？
+
+按原订单行核对已交运数量，只接受物理交运事实，不把运单创建计成发货。首次交运取所有已确认事实的最早发生时间；只有原订件数全发才设置全部发齐时间。尾件取消包裹会继续待发，尾件订单行正式取消可以结单但不是全发。接在订单详情读取端，先逐行核对数量，再汇总，不用总量抵消一行超发。
+
+[MySQL 运行和实测](../../labs/mysql-shipment-line-allocation/README.md#order-fulfillment-milestones) · [按行汇总 SQL](../../labs/mysql-shipment-line-allocation/fulfillment-summary.sql)。未验证生产承运事件、SLA 或历史订单迁移；原头字段含义须由产品先确认。

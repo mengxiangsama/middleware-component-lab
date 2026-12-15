@@ -3,6 +3,7 @@ set -eu
 case "$#:${1:-}" in
     0:) target=check.py ;;
     1:--waybill) target=verify_waybill.py ;;
+    1:--order-fulfillment) target=verify_fulfillment.py ;;
     *) exit 2 ;;
 esac
 test "$(id -u)" -ne 0
