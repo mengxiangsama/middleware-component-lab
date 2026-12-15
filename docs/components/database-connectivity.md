@@ -227,6 +227,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 ## MySQL InnoDB
 
 [优惠券限领与总量](../../labs/mysql-coupon-claim-quota/README.md)：单活动锁下同时验证原请求回执、会员额度和发行总量。
+[发券时保存有效期](../../labs/mysql-coupon-claim-quota/README.md#grant-validity)：滚动与固定截止、编辑模板后的原券回执及到期边界。
 
 [SKU 规格子集与完整匹配](../../labs/mysql-sku-spec-resolution/README.md)：浏览允许未选齐，加购必须校验当前商品的完整轴和值，再复核可售性。
 

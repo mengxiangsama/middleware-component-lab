@@ -30,3 +30,22 @@ sh labs/mysql-coupon-claim-quota/verify.sh
 通过 `performance_schema.data_lock_waits` 观察真实等待。跨租户同号活动未被改，复用 A 的请求号绑定 B 时拒绝。未验证真实平台、消息入口、过期后再领、吞吐、实际提交断线或生产计数迁移。
 
 官方资料：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [行锁等待观测](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)。
+
+<a id="grant-validity"></a>
+
+## 领取后 24 小时有效，与全活动同一截止时间
+
+**解决什么？** A 零点领券，B 六点领券。领取后 24 小时有效时，两张券应差六小时到期。管理员后来把规则改为 48 小时，原请求重试不能顺手延长已发券。固定结束的活动则应让两张券在同一时间到期。
+
+**怎么用？** 对「编辑仅影响新发券」的同库业务，在原领券事务中同时保存领取时刻、规则版本和这张券的截止时刻。重复成功请求回原券与原截止；模板负责新券，不再给旧券重新计时。券包和结算读同一个截止，`查询时间 >= 截止时间` 就过期；取消订单只解除原占用，不动截止。
+
+1. 发券服务按原顺序锁活动、校验请求和额度。规则发布也先锁同一活动，再更新有效期规则；避免按两个不同的快照发券。
+2. 仅新领成功时，在持锁后发一个独立的 `SELECT UTC_TIMESTAMP(6)` 取受理时刻，不把进事务、排队或等待前已取的时间当成受理时刻。测试可注入固定日期，业务接口不接受客户端自行指定领取时刻。
+3. 按当前规则取固定截止或「受理＋时长」。把有效期明细和领券、两份额度一并提交；缺规则、已超过固定截止或写失败均回滚。仅解锁旧订单占用不应重算截止。已领券但没有可核对的历史截止时，先对账，不从当前模板猜测。
+4. 示例把 UTC 时点存在 `DATETIME(6)`，应用、SQL 参数和序列化都明确按 UTC；界面按产品时区转换。不等于本地自然日，也不定义活动截止是否截短滚动期限。需要追溯改期时应有显式补发、撤销或额度政策，不应静默改日期。
+
+**运行：** 仓库根执行 `sh labs/mysql-coupon-claim-quota/verify.sh --validity`；不加参数跑原配额实验。依赖同上：非 root、Linux x86_64、Python、curl、dpkg-deb；脚本校验并临时解包真实 MySQL。见[扩展表](validity.sql)和[领取与消费断言](verify_validity.py)。
+
+2026-12-15，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。滚动两张次日 00:00／06:00，固定两张都在次日 12:00（UTC）。已成功的 24 小时原券在改 48 小时后仍返回原截止，已回滚的请求按新规则领取，缺规则不留下任何发券或配额写入。到期瞬间券包判过期、结算拒占用；解除原占用后截止不变、不能再次占用。另核对一次真实数据库 UTC 时钟路径。
+
+这里仅验证同库数据与简化的券包、占用、解除 SQL，不是现有券包、关单服务或生产商城的联合运行；未验证跨库同步、模板发布竞争下的时钟边界、历史迁移或主动追溯改期。实际产品的滚动天数、时区与上限应先明确。[MySQL 日期与时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL 8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。

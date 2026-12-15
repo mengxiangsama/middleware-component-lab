@@ -3262,5 +3262,21 @@
       "labs/mysql-checkout-region-rule/README.md",
       "labs/mysql-checkout-region-rule/check.py"
     ]
+  },
+  {
+    "question": "优惠券有领取后 24 小时与固定截止两种；改成 48 小时后原请求重试、券包和下单怎么还用原截止？",
+    "index_cues": [
+      "领券后有效时间",
+      "固定截止与滚动到期",
+      "改模板旧券不续期"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/verify_validity.py",
+      "labs/mysql-coupon-claim-quota/validity.sql"
+    ]
   }
 ]
