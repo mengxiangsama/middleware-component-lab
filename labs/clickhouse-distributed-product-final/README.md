@@ -9,8 +9,8 @@
 1. **找到实际落表。** 从读写入口和各分片的 `SHOW CREATE TABLE` 对照实际引擎、排序键、分片数和写入客户端的目标。普通 `MergeTree` 不提供这种版本替换；在本例 22.8 对普通表执行 `SELECT ... FINAL` 报错。仅看到 Distributed 用 `rand()` 不能证明 DTS 等采集端经过它，直写本地表会绕过 Distributed 的路由。
 2. **让同一行认同一个键。** [本地表 DDL](local.sql) 使用 `ReplacingMergeTree(event_version) ORDER BY (shop_id,sku_id)`，库存、名称、价格、版本、删除标记都不要放进稳定标识；实际业务如果按仓库分别存库存，仓库号应纳入完整身份。本例的删除记录是独立字段 `deleted=1`，由应用在选完最新版本后检查，不假定是实际 DTS 某个字段，也不依赖新版引擎的删除参数。
 3. **让未来写入落到固定分片。** 两个权重相同的实验分片用 `Distributed('fixture','default','product_local',sku_id)`；正式系统可对完整稳定身份做稳定映射或哈希，且要核实采集端真的走它。确认相同 SKU 的后续版本同片，再用分片本地查询检查；分片数量或权重变化、历史版本迁移都是独立工作。例程用显式本地写入构造已散片的历史，不靠随机路由碰运气。
-4. **历史尚有完整来源时先做全局对账。** [对账 SQL](reconcile.sql) 从原始可读版本而不是剔除删除的当前视图读两片，在 `(shop_id,sku_id,event_version)` 先核对行内容，再按稳定键取最大源版本。只用确认是同一行的库存和删除状态；来源版本并列且内容不同标 `CONFLICT`（待核对），不能靠 `argMax` 随意取一个。相同版本相同字段的重复件不再计数。本例只用库存和删除两列，正式对账纳入所有决定业务结果的字段。不要把跨片聚合改回各片先求和，不要跳过不可达分片。
-5. **把已知合计与待核对分开。** 最后按状态只合计 LIVE；有冲突或读取范围不完整时，不对外标成准确完整库存。若本地合并或清理已删掉必要的版本/删除记录，对账 SQL 找不回；用权威 MySQL 源或完整回放来源按同一水位重对。不要用报表结果替代交易库存扣减。
+4. **历史尚有完整来源时先做全局对账。** [对账 SQL](reconcile.sql) 默认读取两片替换表中仍可见的版本。原例暂停了合并，同片同版冲突需要[保留输入再对账](#retained-stock-evidence)。不要预先筛掉删除行，在 `(shop_id,sku_id,event_version)` 先核对行内容，再按稳定键取最大源版本。只用确认是同一行的库存和删除状态；来源版本并列且内容不同标 `CONFLICT`（待核对），不能靠 `argMax` 随意取一个。相同版本相同字段的重复件不再计数。本例只用库存和删除两列，正式对账纳入所有决定业务结果的字段。不要把跨片聚合改回各片先求和，不要跳过不可达分片。
+5. **把已知合计与待核对分开。** 最后按状态只合计 LIVE；有冲突、删除标记非法或读取范围不完整时，不对外标成准确完整库存。若本地合并或清理已删掉必要的版本/删除记录，对账 SQL 找不回；用权威 MySQL 源或完整回放来源按同一水位重对。不要用报表结果替代交易库存扣减。
 
 ## 运行与核对
 
@@ -31,3 +31,45 @@ sh labs/clickhouse-distributed-product-final/verify.sh
 [ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) · [Distributed 写入路由](https://clickhouse.com/docs/reference/engines/table-engines/special/distributed#writing-data) · [argMax 并列限制](https://clickhouse.com/docs/reference/functions/aggregate-functions/argmax) · [22.8.5.29 发行版](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)。
 
 **验证边界：** 真实两进程、合成记录与单副本，不连接 DTS、真实 MySQL、看板或集群；没验证分片不可用的恢复、复制、分区迁移、生产性能、在线重建或已经丢失的历史。与[单节点下架对照](../clickhouse-catalog-delisting-order/README.md)是独立试验。
+
+<a id="retained-stock-evidence"></a>
+
+## 同一分片发生同版冲突，物理合并后还能复核吗？
+
+**问题**　某店 SKU 501 的源版本 7 有两种说法，库存都是 11，一条在售，一条已删除。SKU 502 同一版的库存分别为 4 和 6。即使不写 `SELECT FINAL`，后台合并后，替换表也可能每个键只剩一条记录。此时仅扫描替换表会漏报两处冲突。
+
+**建议**　若业务需要追责或阻止有争议的库存进入报表，先保存可对账的输入，再派生当前表。已能从权威系统按相同水位完整回放时，可以复用它。若上游能确保同一业务键、同一版本绝无不同内容，只查当前值可沿用同键同片的替换表。保留原始事件会增加写放大、存储和对账扫描成本。
+
+### 接口与接入顺序
+
+1. 每个分片用[本地表定义](local.sql)中的 `plain_local` 保存原始事件，`product_local` 供当前值查询。只取所需的建表语句。停止合并、强制合并和构造错误键都是隔离实验操作，不要作为线上修复命令。
+2. 首次写入前，在每片创建 [history.sql](history.sql) 第一条语句中的物化视图，把新插入块同步写到替换表。协调节点再执行第二条，建立 `products_history`。采集入口改为写这个分布式表或按固定路由写各片 `plain_local`。仍直写 `product_local` 会绕过留存。既有记录需从可信来源另行回填和核对，建视图不会找回旧版本。
+3. 报表端复用 [reconcile.sql](reconcile.sql)，把 `FROM products_stable` 换为 `FROM products_history`，按授权范围绑定 `shop_id`。见 [reconcile(history=True)](verify_shards.py)。同版比较完整的 `(stock, deleted)`，只需保留两种不同取值就能判定存在争议。先按版本分组，再选最高版本。最高版有两种内容记 `CONFLICT`，只有一种但删除标记非法记 `INVALID`，删除为 1 时不计库存。原查询会把标记 2 返回为 `LIVE` 且库存为空，下游需识别新增的 `INVALID`。
+4. 发布服务先确认所有分片读取成功、输入齐全且截止水位一致，再调用 [report_stock](verify_merge.py) 取得已知件数、可发布总数和待核对 SKU。存在争议或非法记录时只显示已知数量，完整总数返回 `None`。不能仅凭空查询或缺失数据认定库存为零。例程使用已知的合成输入，没有自动验证采集完整性。
+5. 冲突时回查权威源，确认后追加更高版本。更正批次重复到达时，按同一版本相同内容计一次，迟到的较低版本不能覆盖更正。若提交结果不明，先核对各片原始数据和替换表，再按相同源标识补齐。示例只验证成功写入后的重投与乱序，未验证跨表原子性、视图写入失败后的补偿或跨片事务。
+
+### 复现和核对
+
+需要 Python 3.9+、本机 Docker Unix socket 和已有的 `clickhouse/clickhouse-server:22.8` 镜像。仓库根目录执行以下命令。
+
+```sh
+python3 -B labs/clickhouse-distributed-product-final/verify_container.py
+```
+
+[容器入口](verify_container.py)复用[本地镜像运行器](../clickhouse-visit-pv-uv/verify_docker.py)，按镜像 ID 创建独立容器，无外部网络、不发布端口，数据和日志放在临时文件系统。两个不同服务进程在容器回环地址组成两个单副本分片，先回归可变键、跨片旧库存、同键路由与重投，再运行[物理合并对照](verify_merge.py)。退出码应为 0，并打印本次容器的移除记录。
+
+2026-12-15，macOS 26.5 arm64、Docker Desktop 27.3.1、Linux arm64 容器、CPython 3.13.7、ClickHouse Server 22.8.21.38。此前的 22.8.5.29 Linux 原生停片测试独立保留，本次没有复测停片。
+
+```text
+PASS before merge: delete tie=CONFLICT, stock tie=CONFLICT, deleted=2 INVALID, known stock=7, total=NULL
+PASS after merge: left projection 8 -> 4, history 8 -> 8, conflicts 2 -> 0 vs 2 -> 2
+PASS correction replay + late v7: SKU 501 DELETED, 502=2, 503=3, 504=1, 505=4, total=10, old variants=2
+```
+
+| 核对位置 | 观察到的结果 |
+| --- | --- |
+| 合并前 | 店铺 8 的 501、502 冲突，504 的删除标记 2 非法。503 的重复记录只计 3，另一片 505 计 4。已知 7，完整总数为空。其他店同 SKU 不串入。 |
+| 左片物理合并后 | 两张表分别执行实验用 `OPTIMIZE TABLE … FINAL`，检查 `system.parts` 中各表只有一个活跃数据片段且 `level > 0`。直接查左片店铺 8 的物理行，替换表 8 → 4，普通表 8 → 8。替换表丢掉两处争议，不依赖具体哪个值胜出。 |
+| 更正与迟到重放 | 通过分布式入口两次写入相同更正，随后往另一片重放 501 的旧在售记录。501 仍按版本 8 删除，502、503、504、505 合计 10。原始表仍能查到 501 版本 7 的两种内容。 |
+
+[22.8 替换规则](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/engines/table-engines/mergetree-family/replacingmergetree.md) · [物化视图](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/create/view.md) · [groupUniqArray](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/aggregate-functions/reference/groupuniqarray.md) · [数据片段](https://clickhouse.com/docs/operations/system-tables/parts) · [返回场景](../../docs/scenarios/clickhouse-product-current-version.md#retained-stock-evidence)

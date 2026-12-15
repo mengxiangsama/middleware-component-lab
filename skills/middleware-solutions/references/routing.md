@@ -28,6 +28,7 @@
 | 首页埋点已经写入，原样重投时唯一键重复但旧快照查不到 | [按原事件当前读](../../../docs/scenarios/visit-pv-uv.md#retry-current-read) | 不是按人或按显示名称去重；旧快照不可用于判重比对，不换 ID 或改写原访问。 |
 | 同名功能要排在一起、多个入口都叫背包或使用相同功能号 | [同名功能排序或合并](../../../docs/scenarios/visit-pv-uv.md#function-scope) | 默认只按名称排序。不按名称、功能号合并；确认等价、动作范围与会员 ID 后才从明细重算 UV。箱子详情点错行则查箱子标识。 |
 | 同名箱子详情点第二行却查到第一行、长编号点击找错记录 | [箱子编号精度](../../../docs/scenarios/box-visit-sales-scope.md) | 先看原始 JSON 与回传筛选；字符串标识从发送端保护，不把功能名当唯一键，不先改访问归因。 |
+| 库存同版在售和删除矛盾，合并后不再报冲突，或标记异常却显示在售 | [保留事件复核同版冲突](../../../docs/scenarios/clickhouse-product-current-version.md#retained-stock-evidence) | 核对原始事件是否仍可读。待核的 SKU 阻止发布完整总数。缺少全部原始来源时不能还原被替换的行。 |
 | ClickHouse FINAL 报错，或仍看到旧库存和删除前商品 | [跨分片商品当前版本](../../../docs/scenarios/clickhouse-product-current-version.md) | 先核本地引擎、ORDER BY、实际分片路由；与箱子历史分类和 Redis 读侧缓存分开。 |
 | Redis 挂了要不要重新登录、连接正常但鉴权超时、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) · [超时与查空](../../../docs/scenarios/login-session-availability.md#read-timeout) | 按登录、鉴权、退出区分处理。发货 Worker 的 Redis Streams 超时另查[任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。Spring 停库与 Python 读取超时各有独立的验证范围。 |
 | 退出成功后恢复旧快照，能否让另一台设备继续登录 | [已退出会话与旧 RDB](../../../docs/scenarios/login-session-availability.md#stale-rdb) | 核对快照和撤销时间。单机当前表能逐会话核对，两库一起回退仍会放行。区分查空、存储异常与页面缓存。 |

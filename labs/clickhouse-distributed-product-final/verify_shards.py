@@ -26,18 +26,16 @@ def reserve_ports(count):
         return [p.getsockname()[1] for p in peers]
 
 
-@contextmanager
-def shard(binary, work, http, native, cluster_ports):
-    work.mkdir(parents=True)
+def server_config(work, http, native, cluster_ports):
     hosts = "".join(f"<shard><replica><host>127.0.0.1</host><port>{port}</port>"
                     "</replica></shard>" for port in cluster_ports)
-    (work / "users.xml").write_text("""<clickhouse>
+    users = """<clickhouse>
       <profiles><default><max_threads>2</max_threads></default></profiles>
       <users><default><password></password><networks><ip>127.0.0.1</ip></networks>
          <profile>default</profile><quota>default</quota></default></users>
       <quotas><default/></quotas>
-    </clickhouse>""")
-    (work / "config.xml").write_text(f"""<clickhouse>
+    </clickhouse>"""
+    config = f"""<clickhouse>
       <listen_host>127.0.0.1</listen_host><http_port>{http}</http_port><tcp_port>{native}</tcp_port>
       <timezone>UTC</timezone><path>{escape(str(work))}/data/</path>
       <tmp_path>{escape(str(work))}/tmp/</tmp_path><users_config>users.xml</users_config>
@@ -46,7 +44,16 @@ def shard(binary, work, http, native, cluster_ports):
       <merge_tree><number_of_free_entries_in_pool_to_execute_mutation>2</number_of_free_entries_in_pool_to_execute_mutation></merge_tree>
       <remote_servers><fixture>{hosts}</fixture></remote_servers>
       <logger><level>warning</level><console>true</console></logger>
-    </clickhouse>""")
+    </clickhouse>"""
+    return users, config
+
+
+@contextmanager
+def shard(binary, work, http, native, cluster_ports):
+    work.mkdir(parents=True)
+    users, config = server_config(work, http, native, cluster_ports)
+    (work / "users.xml").write_text(users)
+    (work / "config.xml").write_text(config)
     log_path = work / "server.log"
     db = Http(http)
     with log_path.open("wb") as log:
@@ -84,9 +91,17 @@ def rows(db, sql, **params):
         raise RuntimeError(exc.read().decode(errors="replace")) from exc
 
 
-def reconcile(db):
-    return {r["sku_id"]: (r["chosen_version"], r["live_stock"], r["state"])
-            for r in rows(db, REC, shop_id=1)}
+def reconcile(db, *, shop_id=1, history=False):
+    # Select between two fixed inputs. No table name comes from a user request.
+    sql = REC
+    if history:
+        if sql.count("FROM products_stable") != 1:
+            raise RuntimeError("cannot switch reconciliation to retained events")
+        sql = sql.replace("FROM products_stable", "FROM products_history")
+    records = rows(db, sql, shop_id=shop_id)
+    result = {r["sku_id"]: (r["chosen_version"], r["live_stock"], r["state"]) for r in records}
+    assert len(result) == len(records), "duplicate SKU in reconciled shop"
+    return result
 
 
 def run(left, right):
@@ -98,8 +113,8 @@ def run(left, right):
 
     try:
         left.query("SELECT * FROM plain_local FINAL")
-    except HTTPError as exc:
-        text = exc.read().decode(errors="replace")
+    except (HTTPError, subprocess.CalledProcessError) as exc:
+        text = exc.read().decode(errors="replace") if isinstance(exc, HTTPError) else exc.stderr
         assert "FINAL" in text and ("ILLEGAL_FINAL" in text or "not support" in text), text
     else:
         raise AssertionError("the plain local MergeTree unexpectedly accepted FINAL")

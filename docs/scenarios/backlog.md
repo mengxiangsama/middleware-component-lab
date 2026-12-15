@@ -13,7 +13,7 @@
 | [箱子发布与奖品事务边界](box-gift-transaction-boundary.md) | 实际 Mapper、数据库锁依赖、多层嵌套容量、多数据源和审计补投 | Spring 两类代理＋MySQL 已验读可见性、回滚、自调用；另实测 Hikari 池耗尽与提交后监听器新事务和原绑定连接对照。未验证真实发布入口或可靠事件交付。 |
 | [登录会话故障与恢复](login-session-availability.md) | 多主机撤销同步、Sentinel 切换、网络黑洞、Boot/Security、JWT 刷新与撤销 | Python HTTP + 单 Redis 已验停机、RDB 恢复、空库重登、退出重试及真实过期，另验 SET/GET/DEL 断连与[暂扣回复导致的读取超时](login-session-availability.md#read-timeout)，含 GET 空值。另验[旧 RDB 与同机 SQLite 逐会话核对](login-session-availability.md#stale-rdb)，两库同时回退仍会恢复已撤销记录。Spring Session/Tomcat 独立验证停库 503、RDB 恢复与旧 Cookie 401，未接 Boot/Security。 |
 | [库存展示防乱序](stock-display-out-of-order.md) | 真实 TCP 发布失败、多 Worker、AOF、Redis/Broker 集群切换和实际页面性能 | 已验 MySQL＋Redis 乱序、冷键、回滚和固定 TTL 回源；单 JetStream 文件存储另验停机保留待发、恢复补投、消费重投和旧消息不回建；另验故意不交付真实 PubAck 时窗口内外同号复投、业务版本判重和 TTL 不延长；另验 Redis 单节点旧 RDB 恢复后的受控代号切换，不含自动故障转移。 |
-| [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | DTS 实际目标核查、源版本语义、历史迁移、不可达与复制 | ClickHouse 22.8 两实例已验可变键、跨片旧版本与删除及并列冲突；未接 DTS 或线上集群。 |
+| [ClickHouse 跨分片商品当前版本](clickhouse-product-current-version.md) | DTS 实际目标核查、源版本语义、历史回填、视图写失败补偿、分片恢复与复制 | ClickHouse 22.8 两实例已验可变键、跨片旧版本、删除与停片拒绝。另验[同片合并后保留冲突](clickhouse-product-current-version.md#retained-stock-evidence)、非法标记及更正重放。未接 DTS 或线上集群。 |
 | [下单结算抢最后一件库存](checkout-stock-reservation.md) | 热点库存负载、连接池和主从切换、真实支付与跨库预留 | 已验 Java/MySQL 同表建单和释放、1205/1213 整笔回滚与有界重试，以及提交请求/回包丢失后的同键恢复；未验证支付渠道。 |
 | [限品优惠券门槛](coupon-scoped-threshold.md) | 组合版本跨库与缓存、热点根行吞吐和锁超时、多张券或多档活动、已付款后退券规则 | MySQL 已验单券规则改版；已验一券一档活动独立改版、以及同库根行联合发布；已验证预览一次分类生成可用/不可用列表。同库未付关单退原占用已另验；未验证多活动、Java Mapper、跨库、现网规则或迁移。 |
 | [前后 N 次活动候选](draw-window-candidates.md) | 来源闭轮凭证、取消和纠错、多写者、真实活动接入 | MySQL 隔离验证事件窗、参与者去重、闭轮与重投；没有选择获奖人或发放。 |

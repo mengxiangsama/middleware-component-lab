@@ -1695,6 +1695,37 @@
     ]
   },
   {
+    "question": "同一 SKU 同一版既在售又删除，库存没变，为何 ClickHouse 合并后不再报冲突？",
+    "index_cues": ["库存同版在售和删除冲突", "合并后库存冲突消失"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/reconcile.sql", "labs/clickhouse-distributed-product-final/verify_merge.py", "labs/clickhouse-distributed-product-final/history.sql"]
+  },
+  {
+    "question": "商品同一源版本一条库存 4 一条 6，后台合并以后怎么还查得到两条证据？",
+    "index_cues": ["同版库存不同保留原始事件"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/reconcile.sql", "labs/clickhouse-distributed-product-final/verify_merge.py", "labs/clickhouse-distributed-product-final/history.sql"]
+  },
+  {
+    "question": "库存报表删除标记是 2，查成在售却没有件数，能用零补上发布总计吗？",
+    "index_cues": ["删除标记异常库存为空", "已知库存不能当总数"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/reconcile.sql", "labs/clickhouse-distributed-product-final/verify_merge.py", "labs/clickhouse-distributed-product-final/history.sql"]
+  },
+  {
+    "question": "库存冲突确认后补一条高版本下架，更正批次重试又收到旧的在售事件，会重新计入吗？",
+    "index_cues": ["库存更正重复投递", "旧在售迟到不复活"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/reconcile.sql", "labs/clickhouse-distributed-product-final/verify_merge.py", "labs/clickhouse-distributed-product-final/history.sql"]
+  },
+  {
+    "question": "库存替换表已经合并，源库和日志都没了，能恢复丢掉的同版库存明细吗？",
+    "index_cues": ["无原始证据恢复已合并库存明细"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["合并后库存冲突消失"], "scenarios": ["clickhouse-product-current-version"]}
+  },
+  {
     "question": "DTS 同步商品到 ClickHouse 后 FINAL 为什么还看得到旧库存？ORDER BY 放了库存且历史版本落到不同分片，怎么核对？",
     "index_cues": [
       "FINAL旧库存",

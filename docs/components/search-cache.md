@@ -1411,7 +1411,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 - **按版本对账**。运行 [ClickHouse + chDB 发货金额](../../labs/clickhouse-versioned-shipments/README.md)，重放同一更正并迟到旧版本，在后台合并前后对照 `FINAL`、明细行数和金额。
 - **商品下架和重新上架**。运行 [ClickHouse 商品版本与下架](../../labs/clickhouse-catalog-delisting-order/README.md)，核对先选最大版本再过滤，以及 PREWHERE 错误复活迟到旧版。
 
-- **跨分片的商品当前版本**。[ClickHouse 两分片实测](../../labs/clickhouse-distributed-product-final/README.md) 对照可变排序键、旧版本散片、全局先选版本及并列冲突；不作为 DTS 验证。
+- **跨分片的商品当前版本**。[两片库存核对](../scenarios/clickhouse-product-current-version.md)对照可变排序键和跨片旧版本。[同版冲突留存](../scenarios/clickhouse-product-current-version.md#retained-stock-evidence)用普通表保留原始事件，物化视图写替换表，防止物理合并后漏报争议。见[运行证据](../../labs/clickhouse-distributed-product-final/README.md#retained-stock-evidence)。未接 DTS。
 
 ### 保留价格窗口边界之外的前值
 
