@@ -5706,3 +5706,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 接续[同名流恢复绑定](scenarios/carrier-create-unknown.md#stream-generation)。消费端以不复用的物理流名和主题区分各代，原绑定入本地收件箱再确认。参照 [JetStream consumer](https://docs.nats.io/nats-concepts/jetstream/consumers)、[ACK 模型](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive)与 [nats-py 投递元数据](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/aio/msg.py)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bd9d7f6509e5f7cde60fed21e6b8e1dd5938b79a)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、SQLite 3.55.0、NATS Server 2.15.3 文件流、nats-py 2.13.0。两次运行 `python3 -B labs/python-carrier-create-unknown/verify_intake_generation.py "$nats_server"`：新流序号 1 与原流编号、原文相同，仍 0 条收件、ACK 进度 0；原流提交前注入失败无收件，真实重投后写 1 条；提交后不 ACK 又重投时只读原收件，原流 ACK 进度变 1。未实测承运商、运单状态写回、同名灾备、权限和自动人工分流。
 - 原 `verify_generation.py` 与 `verify_publication.py` 回归；Skill 格式、52 场景/520 标注用例、项目发现正反通过，无模型/用户客户端调用。临时流、SQLite、发行包及驱动已清理；JAR 基线一致，无容器或镜像，不动共享依赖。一次性检出在核对远端后移除。
+
+## 2026-12-16 22:00（北京时间，Mac）发货对账改班后，旧零单不能冲掉两班欠报
+
+- [改班与监控交接](scenarios/shipment-reconciliation-freshness.md#schedule-handover)接续此前只查 MySQL 的[排班切换](scenarios/shipment-reconciliation-freshness.md#schedule-cutover)。开班与截止都相同，仍需按排班版本比对独立清单。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e767e378f7f42acc6beda741ee0831517f0d4287)复用按仓发布事务和逐班规则，补充采集、组件入口与检索用例。起点 `57947d7a`，快进保留同期快递回执更新至 `bbd90670`。
+- macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、Pushgateway 1.11.4、Prometheus 与 promtool 3.16.0。[运行命令和输出](../labs/prometheus-pushgateway-warehouse-batch/README.md#schedule-handover)最终版联调两次一致，含一次从头下载。清单先到或数据库先提交都只隐藏上海，查询等待时换清单返回 503，稳定后恢复。上海欠报从 2 降到 1 再清零，到期差异仍为 5，网关仍为 0。单窗口、合成审批时间与回执，未验证真实审批、双端回退、截止时可见性或通知送达。
+- 原网关、静态班次、MySQL 两组断言及配置检查通过。JDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接、52 个场景、525 条标注用例通过。沿检索流程核对同刻改版、两侧先后到、读中换版、补交后仍欠报，双端一起回退保留为缺口。另查导入、快递、购物车、关单、退款与库存。未安装或调用客户端 Skill。
+- 已核对进程组退出，清理临时实例、下载与解包、清单、证书、独立依赖和构建产物。Docker 仅清点，未创建或删除资源。
