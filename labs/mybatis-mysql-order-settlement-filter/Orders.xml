@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="OrderSearch">
+  <select id="find" parameterType="map" resultType="long">
+    SELECT o.id FROM reward_order o
+    LEFT JOIN settlement s ON s.order_id = o.id
+    <where>
+      o.member_id = #{member}
+      <if test="state != null">
+        <choose>
+          <when test='state == "UNKNOWN"'>AND s.order_id IS NULL</when>
+          <otherwise>AND s.outcome = #{state}</otherwise>
+        </choose>
+      </if>
+      <if test="cash != null">
+        <choose>
+          <when test='cash == "UNKNOWN"'>AND o.recorded_cash_cents IS NULL</when>
+          <when test='cash == "ZERO"'>AND o.recorded_cash_cents = 0</when>
+          <otherwise>AND o.recorded_cash_cents &gt; 0</otherwise>
+        </choose>
+      </if>
+    </where>
+    ORDER BY o.id
+  </select>
+  <select id="broken" parameterType="map" resultType="long">
+    SELECT o.id FROM reward_order o
+    <where>
+      o.member_id = #{member}
+      <if test='cash == "POSITIVE"'>o.recorded_cash_cents &gt; 0</if>
+    </where>
+  </select>
+</mapper>

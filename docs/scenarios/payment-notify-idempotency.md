@@ -77,3 +77,11 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 若渠道合同按原字节区分，用 `VARBINARY` 保存通知号与交易号，并按渠道和商户维持两套独立唯一键。不要把同额或显示相近当同一笔；已付订单识别出另一笔后入待对账，不再履约。先核实渠道的等价规则，不能假定每个平台都允许这类号码。
 
 [MySQL 唯一键和两层入账对照](../../labs/mysql-payment-notify-idempotency/README.md#opaque-payment-keys) · [运行例程](../../labs/mysql-payment-notify-idempotency/verify_opaque_keys.py)：忽略大小写的旧索引发生碰撞，按字节后第二笔待对账、仍只有一条原单履约；未测真实渠道或线上迁移。
+
+<a id="settlement-vs-cash-filter"></a>
+
+## 订单金额为零，是否就是还没完成？
+
+不是。默认零、明确零、缺失金额和可信结算证据需要分开。**查订单进度用可信结算结果，查现金金额才按正数、记零、未知分组。** 用 MyBatis XML 的两组独立 `AND` 条件与会员范围组合。无可信记录进入历史未知，不能从金额反推出待支付。正数不等于退款后的净实付，零也不自动是已核实的无现金结算。
+
+[接入与运行](../../labs/mybatis-mysql-order-settlement-filter/README.md) · [启动](../../labs/mybatis-mysql-order-settlement-filter/verify.sh) · [DDL](../../labs/mybatis-mysql-order-settlement-filter/schema.sql) · [Mapper](../../labs/mybatis-mysql-order-settlement-filter/Orders.xml) · [接线](../../labs/mybatis-mysql-order-settlement-filter/run.py) · [断言](../../labs/mybatis-mysql-order-settlement-filter/Verify.java)。真实 MyBatis 3.5.19 和 MySQL 8.0.46 实测，零现金完成、默认零未完成、正额冲正、金额未知但有完成证据各走不同分支。仅合成列表筛选，不用于改订单或触发履约。

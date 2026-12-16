@@ -4022,5 +4022,23 @@
       "labs/mysql-activity-snapshot-receipt/schema.sql",
       "labs/mysql-activity-snapshot-receipt/verify_receipt.py"
     ]
+  },
+  {
+    "question": "订单实付默认 0，积分兑换也能完成，MyBatis 怎么按会员筛未完成而不漏单？",
+    "index_cues": [
+      "零现金不等于未完成",
+      "动态where缺AND"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/mybatis-mysql-order-settlement-filter/README.md",
+      "labs/mybatis-mysql-order-settlement-filter/verify.sh",
+      "labs/mybatis-mysql-order-settlement-filter/schema.sql",
+      "labs/mybatis-mysql-order-settlement-filter/Orders.xml",
+      "labs/mybatis-mysql-order-settlement-filter/run.py",
+      "labs/mybatis-mysql-order-settlement-filter/Verify.java"
+    ]
   }
 ]
