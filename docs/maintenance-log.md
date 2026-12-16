@@ -5611,9 +5611,15 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 原回环 HTTP、强停恢复、重投、隔离回归通过。快进保留远端 LTV 改动后重跑本例与根项目 Maven 3.9.11 验证，根项目 11 项通过、3 项跳过。Skill 元数据、链接及 50 场景 485 个标注用例通过。演练区分发布确认和消费确认，缺发布计划不自动认领，另查库存、出站事件和 LTV。未安装或调用客户端 Skill。
 - 本轮测试进程退出，临时流、数据库、发行包、独立依赖与构建目录已移除。Docker 仅清点。远端核实后清理本轮检出及合并时保留的副本。
 
+## 2026-12-16 16:00（北京时间）Nacos：启动时验证远端配置和最终来源
+
+- 选题：main 已覆盖配置监听和最后可用版本恢复，尚缺错误 Data ID、本地默认与覆盖时的启动门禁。参照 [Nacos 3.3.1](https://github.com/alibaba/nacos/releases/tag/3.3.1)、[配置客户端 API](https://nacos.io/en/docs/latest/manual/user/open-api/)和 [Spring Boot 外部配置](https://docs.spring.io/spring-boot/reference/features/external-config.html)。新增场景及 Skill 入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f9772f2c55ce8ee61bd70760003925463bbd6866)。
+- OpenAI 托管 Linux x86_64、JDK 21.0.13.1，官方 Nacos Server 3.3.1 回环 HTTP，复用同发行包 Spring Boot 4.0.9 Binder / Spring 7.0.10 上下文。下载档案并校验后，以 `NACOS_LAB_ARCHIVE` 传给 `sh labs/nacos-startup-config-gate/verify.sh`。首次失败后对照 API 修正嵌套 content 解析。终版六个独立 JVM：正确配置与经批准的备用目标各 READY；错 Data ID、意外来源、允许来源但错误目标、同值但实际被未批准来源覆盖均退出 2。没有真实数据源/Redis、SCA 自动导入、生产鉴权、探针或注册联调。
+- 组件/场景入口、脚本语法、差异、Skill 结构、51 场景/486 检索样例和项目发现对照通过，无模型调用。两次实验服务均退出，发行包、展开目录、临时 JAR、用户目录和日志均清理；仓库 JAR 基线一致。无 Docker，不动共享 Maven 缓存。
+
 ## 2026-12-16 16:00（北京时间，Mac）仓区配额回执清理后防止旧发布号复用
 
 - [仓区配额](scenarios/warehouse-quota-reload.md#receipt-retirement)待办中，直接删除第 2 版成功回执会让旧号基于第 3 版发布第 4 版。已在独立 etcd 节点复现。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e70ee040acd7f9e138bdfe05b4e702ec01de6b72)增加逐笔许可、撤销与按修订回收。保留原键并替换明细，原号查询和重发都明确返回 `Retired`。
 - macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8 回环单节点。运行 `python3 -B labs/pyyaml-warehouse-quota/verify_retention.py` 三次及[临时安装脚本](../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)一次。[对照和输出](../labs/pyyaml-warehouse-quota/README.md#receipt-retirement)覆盖撤销重签、两个回收者、未读回复、压缩和迟到读回。回执当前值 249 变为 31 字节，未测磁盘空间。旧计划保留 9/21，新计划 6/15。未验生产审批、外部归档、集群切换或设备派单。
-- 11 项配置测试及原计划登记、并发发布、回执联调通过，根项目 Maven 3.9.11 验证通过 11 项、跳过 3 项。Skill 元数据、链接与 50 场景 489 个标注用例通过。检索演练区分回执明细、历史压缩及 MySQL 在途引用，不能从标记还原原始摘要。另查快递、活动和订单等场景，未安装或调用客户端 Skill。
+- 11 项配置测试及原计划登记、并发发布、回执联调通过，根项目 Maven 3.9.11 验证通过 11 项、跳过 3 项。Skill 元数据、链接与 50 场景 489 个标注用例通过。保留远端新增的 Nacos 启动配置场景后，复跑回收用例与目录检查，51 场景 490 个标注用例通过。检索演练区分回执明细、历史压缩及 MySQL 在途引用，不能从标记还原原始摘要。另查快递、活动和订单等场景，未安装或调用客户端 Skill。
 - 本轮进程已退出，临时节点数据、候选目录、下载包、独立依赖与构建产物已清理。Docker 仅清点。一次性检出留到远端核对后清理。
