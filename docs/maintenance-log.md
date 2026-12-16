@@ -5726,3 +5726,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、Go 1.24.2、Distribution 3.0.0。[回环实测与命令](../labs/oci-registry-platform-gate/README.md#artifact-review)覆盖 13 个引用。修复前默认检查 10 次返回摘要、1 次报缺平台、2 次报多匹配。修复后两种模式共 26 次均暂停且标准输出为空。另验只在 ARM 叶子正文标注时要用全树检查，以及改回标签后旧报告摘要仍被拦截。只验元数据，未测无标记内容分类、验签、云仓库或真实容器启动。
 - 从头下载和复用归档两次构建结果一致。[原回归](../labs/oci-registry-platform-gate/README.md#tree-audit)含嵌套、多路径、超限、404 恢复与停机。JDK 21.0.5、Maven 3.9.11 根项目 11 项通过、3 项跳过。Skill 格式、链接、52 场景和 532 条标注用例通过。演练 5 个新问法并保留无标记识别缺口，另查发货退避、对账、快递、退款、导入和关单。未安装或调用客户端 Skill。
 - 七个回环 Registry 已退出，临时仓库、合成制品、源码归档、独立 Go 与 Maven 依赖及构建产物已清理。Docker 仅清点，未增删资源。
+
+## 2026-12-16 23:30（北京时间，Mac）配额文件与 etcd 同时恢复后阻止多拣与重复登记
+
+- [仓区配额](scenarios/warehouse-quota-reload.md#snapshot-recovery)原方案只覆盖配置文件回退。两边一同恢复，旧额度仍能通过核对，快照后的拣货尝试号也会消失。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7fca5b522dbb577bca5da90594c1290684d556e9)在备份之外保留 SQLite 批准记录与拟登记计划，etcd 同时核对修改修订、值及原号是否存在。
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、PyYAML 6.0.3、etcd 3.6.8。[运行和输出](../labs/pyyaml-warehouse-quota/README.md#snapshot-recovery)最终版三次一致。一次快照分三次还原，验证修订复用、旧 12/30 被拦、纠正后新批 9/21、原号缺回执仍暂停、发送前退出和提交后未读响应。三份同退会重复登记，未测实际派单、独立介质和多机切换。
+- 官方归档整组 38 项断言输出、11 项单元测试及共享启动器回归通过。JDK 21.0.5、Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接、52 场景和 537 条标注用例通过。双回档由缺口改为有条件命中，核对 5 个问法及发货、退款、关单等旧场景。旧备份证明后来审批和真实设备核对仍缺证据。未安装或调用客户端 Skill。
+- 测试进程已退出，临时 etcd、快照、SQLite、两仓目录、下载与独立依赖及构建产物已清理。Docker 仅清点。
