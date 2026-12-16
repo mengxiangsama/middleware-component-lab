@@ -4355,5 +4355,43 @@
         "cart-hold-quantity"
       ]
     }
+  },
+  {
+    "question": "运营打开商品的类目建议后，别的同事把商品改名了，如何拦住后来提交的旧建议？",
+    "index_cues": [
+      "商品改名后旧类目建议"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/mysql-catalog-category-approval/approval.py"
+    ]
+  },
+  {
+    "question": "类目仍启用但换了父类，人工确认老预览如何避免误归类，确认重试会再写吗？",
+    "index_cues": [
+      "类目移父级后旧预览",
+      "类目预览确认重放"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/mysql-catalog-category-approval/README.md",
+      "labs/mysql-catalog-category-approval/verify_approval.py"
+    ]
+  },
+  {
+    "question": "先不接大模型，怎么在本地做中文商品标题的类目候选与低分复核？",
+    "index_cues": [
+      "本地按中文标题推荐类目"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sklearn-catalog-category-review/README.md"
+    ]
   }
 ]

@@ -44,6 +44,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 用字符 TF-IDF 做中文商品近似匹配，可将不熟悉的标题和跨类目同名标题送人工。运行 [类目预览](../../labs/sklearn-catalog-category-review/README.md)，核对候选来源和两个不同类别的分差，避免把相似度当发布决策。
 
+如需保存运营选中的类目，先核对预览时的商品与类目版本。参见 [商品类目预览与人工确认](../scenarios/catalog-category-approval.md)，包含 scikit-learn 候选联调 MySQL。
+
 ## OpenSearch
 
 - 用于全文检索和日志查询。客户应用连接集群后，先建索引和 mapping，写入样本文档，再经查询 API 验证分词、过滤和排序。用索引别名提供稳定查询入口。深分页可以使用 PIT 和 `search_after`。
