@@ -5510,3 +5510,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　原回环 HTTP、强停恢复、JetStream 重投三组修改前后输出一致。根项目 Maven 通过 11 项、跳过 3 项。Skill 元数据和链接检查通过，50 个场景、454 条标注用例。新增五问能定位示例和证据，同名流重建后自动解锁一问标为缺口。另抽查 18 条既有线索。未安装或调用客户端 Skill。
 
 **清理**　测试进程已退出，临时流、SQLite、安装包、隔离依赖及构建 JAR 已清理。Docker 仅清点。独立检出和校验模块留到远端核实，后续清理记录在本机。
+
+## 2026-12-16 08:00（北京时间）· 商品已删，不让旧改名信号复活搜索结果
+
+**选题与入口**　从 `6fab25a` 同步。已有商品版本纠错与 Meilisearch 搜索筛选各自成立，缺异步索引任务失败或进度漏写后怎样复读权威源。[商品标题搜索](scenarios/product-title-search.md#mysql-title-projection)增加 MySQL 最新版本扫描与真实 Meilisearch 任务终态，更新组件目录、待办和 Skill；参考 Meilisearch 官方发行与异步任务说明。
+
+**实测**　`sh labs/meilisearch-storefront/verify-mysql-projection.sh`，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2，MySQL 8.0.46 InnoDB 回环 TLS＋Meilisearch 1.58.0 回环 HTTP。真实任务缺主键失败，进度保持不动；改名任务成功但进度写入前注入失败且源已删除，新连接补扫后 adapter 无结果，另一个 charger 保留，旧改名不复活，较高版本显式恢复才查到 lamp。原筛选、排序和缺货更新回归通过。未验网络断线、进程崩溃、多发布者、CDC 或生产。
+
+**检索与清理**　50 场景、455 标注用例、格式和项目发现通过，未调用客户端模型。MySQL、Meilisearch、驱动、下载及解包已清理，Docker 不存在、JAR 基线不变，不动共享缓存。远端核查后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/94b77b249a63a254adeb8e459cbbca7bf2f17a9a)。
