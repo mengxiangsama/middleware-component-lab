@@ -244,6 +244,8 @@ def write_transaction(path, timeout=2.0):
                     and getattr(error, "sqlite_errorname", None) == "SQLITE_CONSTRAINT_TRIGGER"):
                 if error.args == (_OTHER_BATCH,):
                     raise ShipmentConflict(_OTHER_BATCH) from error
+                if error.args == ("shipment upload: expired",):
+                    raise ProgressConflict("upload deadline crossed") from error
                 if error.args == ("shipment upload: cancelled",):
                     raise UploadCancelled("upload cancelled") from error
                 if error.args == (_PENDING,):

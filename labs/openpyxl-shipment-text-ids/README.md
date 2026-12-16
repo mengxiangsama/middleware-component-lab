@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 发货表中的 `000123`、长号和带后缀的编号需要逐字保留。即使首条运单看起来正确，工作表声明的末行也可能太小，导致最后一条运单没读到，连错误格式都没报。
 
-**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。分仓上传一半要放弃时见[取消未齐批次](#cancel-workbooks)。只有文件时只能校验读到的内容。
+**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。分仓上传一半要放弃时见[取消未齐批次](#cancel-workbooks)。有明确收件期限时见[迟交拦截与补扫](#expire-workbooks)。只有文件时只能校验读到的内容。
 
 ## 怎么使用
 
@@ -293,7 +293,7 @@ PASS different parts: concurrent first arrivals give 202 + 201; GET committed, n
 
 [测试夹具](verify_http.py)使用另一连接逐行检查。第一份提交后只有一条进度，正式回执和明细均为零。完整提交后进度为空、回执一张、明细四行八件，`000123` 两行与 `123` 一行互不合并。在第四行报错时，触发器已看到前三行和未提交回执，回滚后东仓仍在。另用读事务保持共享锁，观察到回滚日志出现，写请求超时后只重交西仓即可完成。
 
-**边界**　终止服务发生在收到首份 202 之后。末份未读响应的测试没有控制断线与提交的先后。并发用例在 HTTP 入口会合，没有测吞吐或分布式写入。仅绑定清单的业务内容，不冻结上游计划、不保存原文件。暂存不占用跨批运单归属，冲突可能到末片才发现。本节原测试不含取消，主动撤回另见[取消与末份竞争](#cancel-workbooks)。未实现超期清理和鉴权，未测掉电、恶意压缩包、实际交运或 MySQL 多文件事务。
+**边界**　终止服务发生在收到首份 202 之后。末份未读响应的测试没有控制断线与提交的先后。并发用例在 HTTP 入口会合，没有测吞吐或分布式写入。仅绑定清单的业务内容，不冻结上游计划、不保存原文件。暂存不占用跨批运单归属，冲突可能到末片才发现。本节原测试不含取消，主动撤回另见[取消与末份竞争](#cancel-workbooks)。超期清理见[固定收件期限](#expire-workbooks)。未实现鉴权，未测掉电、恶意压缩包、实际交运或 MySQL 多文件事务。
 
 [Werkzeug 重复字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/) · [3.1.9 解析测试](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_formparser.py) · [openpyxl 只读工作表](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [回滚日志与锁](https://www.sqlite.org/lockingv3.html) · [SQLite 3.50.4 官方测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock.test) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#resume-workbooks)
 
@@ -364,6 +364,71 @@ PASS SIGKILL: before commit RECEIVING, after commit before headers CANCELLED, re
 
 并发测试用读事务延迟提交，观察到第一位写者的回滚日志，等另一请求进入 WSGI 后才放开读锁。分别验证两种顺序。强停测试一侧在日志出现且读锁仍阻止提交时结束服务，另一侧用独立连接确认取消已提交，在发送响应头之前结束服务。两次均核对断线、重开库和 `quick_check`。这不能说明断电后磁盘的表现。
 
-边界包括单机单库、可信小文件、固定清单和不复用批次号。保留取消记录有存储成本。清理指删除暂存业务行，不保证物理擦除或回收库文件空间。未测生产鉴权、定时超期、归档后复用、外部交运、MySQL 多文件事务或数据库回退。应用检查迁移对象名称与类型，部署时仍需核对实际定义。
+边界包括单机单库、可信小文件、固定清单和不复用批次号。保留取消记录有存储成本。清理指删除暂存业务行，不保证物理擦除或回收库文件空间。本节仅验手动取消。未测生产鉴权、归档后复用、外部交运、MySQL 多文件事务或数据库回退。应用检查迁移对象名称与类型，部署时仍需核对实际定义。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [回滚日志与读锁](https://www.sqlite.org/lockingv3.html) · [触发器与 ABORT](https://www.sqlite.org/lang_createtrigger.html) · [3.50.4 触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/trigger3.test) · [3.50.4 写锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test) · [Werkzeug 请求头](https://werkzeug.palletsprojects.com/en/stable/wrappers/) · [3.1.9 HTTP 服务源码](https://github.com/pallets/werkzeug/blob/3.1.9/src/werkzeug/serving.py) · [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [返回业务场景](../../docs/scenarios/shipment-file-import.md#cancel-workbooks)
+
+<a id="expire-workbooks"></a>
+## 发货表始终缺一仓，补扫还没跑，超期的末份能入账吗？
+
+**解决什么业务问题？** 东仓已经交表，西仓超过约定时间才交。如果只靠后台定时清理，扫描前的末份仍可能完成整批登记。若只在请求里判断，永远没人补交的批次会一直占着暂存。
+
+**建议怎么使用？** 业务明确约定固定收件窗口、允许永久保留已取消的批次号时，用写入检查拦住迟交，再由已有作业分批清理无人继续上传的批次。若迟交仍可协商，保持[查缺补交](#resume-workbooks)和[按进度手工撤回](#cancel-workbooks)。能一次交齐时可用[单请求多表](#multipart-batch)，省去跨请求计时。
+
+### 配置收件期限
+
+在独立测试库按序执行 [batch.sql](batch.sql)、[resume.sql](resume.sql)、[cancel.sql](cancel.sql)、[expiry.sql](expiry.sql)，已有前三项时只迁移最后一项。先停写并核对表、触发器和所有写端，再按授权供应商配置。例如约定首份有效表写入后半小时内收齐，执行一次下列配置。
+
+```sql
+INSERT INTO shipment_expiry_policy(supplier, window_ms) VALUES ('vendor-A', 1800000);
+```
+
+- [Werkzeug 接收文件](shipment_http.py)，[openpyxl 核单](import_shipments.py)，[分仓接口](resume_http.py)绑定上游独立清单。SQLite 在首份有效分片写入时按本机 UTC 时钟固定截止毫秒，随事务一起生效或回滚。无效文件、重复交表、补交其他仓和改配置都不能延长当前批次。
+- 未配置的供应商不计时。迁移前或启用前就已收件的批次没有可靠首收时间，继续补齐或人工核查后撤回。不要按部署时间批量推算截止时间。
+- GET `/uploads/out-17` 只读。计时中可查 `expires_ms` 和 `expired`。若为 `RECEIVING` 且 `expired=true`，停止催交，等待清理。若业务仍要发货，应核对原回执及取消结果，另走授权新批次流程。
+
+### 请求和补扫共用一条关闭路径
+
+1. 通过验单的 POST 获得 [SQLite 写锁](register_batch.py)后重读暂存。达到截止时间时，[同一事务写取消记录并删除暂存](cancel_upload.py)，提交后返回 409。自动关闭由供应商策略控制，无需授予上传者 DELETE 权限。预检后若恰好跨过期限，分片或回执的插入触发器会拒绝写入，整笔事务回滚，留给下次补扫。这里按**写入检查时刻**裁决，不能保证磁盘提交或 HTTP 回包在截止前完成。
+2. 已有作业调用 [sweep_once](expire_uploads.py)。`database` 为库文件的 `Path`，`resolve_manifest(supplier, batch_id, plan_digest)` 从可信来源取原来的分仓清单，格式同 [PLAN](verify_http.py)。先只读查询候选，在锁外取清单，再逐批取得写锁复核摘要、已收内容、终态和当前期限。成功登记或手动取消都在各自事务中移除计时行。
+3. 调用 `page = sweep_once(database, resolve_manifest, limit=50, after=cursor)`，首次 `cursor=None`。检查 `page.results`，把 `page.next_cursor` 传给下一页。游标按截止毫秒、供应商、批次号排序，同一毫秒的异常批次也不会挡住后页。到 `None` 为止，整轮完成后下次从头复查。单次预算不够时保留游标续扫。示例未部署常驻调度器。
+
+| 结果 | 如何恢复 |
+| --- | --- |
+| `EXPIRED` | 本次已清除暂存。GET 可见 `CANCELLED`，与人工取消共用记录，不能据此区分原因。分仓和整批重传均不能重开。 |
+| `COMMITTED`、`CANCELLED`、`NOT_DUE` | 候选已失效或尚未到期。保留已提交结果，无需反向操作。 |
+| `CHECK_PLAN`、`CHECK_PLAN_OR_STORAGE` | 原清单缺失、内容异常或数据库操作失败。保留核查线索并报警，恢复原清单和存储后从头重扫。读取整页失败时保留原游标退避重试。 |
+| HTTP 503、断线或超时 | 先查进度和回执。清理事务回滚时暂存和截止行都应仍在，排障后重试。不要单独删除计时或取消记录。 |
+
+### 复现与核账
+
+在仓库根、独立 Python 3.11+ 环境运行。脚本使用真实 XLSX、回环随机端口和临时 SQLite 文件，自动核账后清理。
+
+```sh
+lab=labs/openpyxl-shipment-text-ids
+python3 -m pip install -r "$lab/requirements-http.txt"
+python3 -B "$lab/verify_expiry.py"
+```
+
+[验收脚本](verify_expiry.py)应显示 `Ran 7 tests`、`OK`，退出码 0。自己的测试库可查下列两条 SQL，再用[四项核账查询](#cancel-workbooks)对照暂存、取消、回执、明细。仅东仓入库为 `1/0/0/0`，到期未清时出现在第二条查询中，清理后两条查询都没有该批次，四项为 `0/1/0/0`。正常收齐为 `0/0/1/4`，共 8 件。
+
+```sql
+SELECT supplier, batch_id, expires_ms FROM shipment_expiry_deadline;
+SELECT supplier, batch_id, expires_ms FROM shipment_expiry_due;
+```
+
+2026-12-16 北京时间，macOS 26.5 arm64，CPython 3.13.7、SQLite 3.50.4 回滚日志模式、Werkzeug 3.1.9、MarkupSafe 3.0.4、openpyxl 3.1.5、et-xmlfile 2.0.0。连续三次得到以下关键输出，原文件校验与批次登记 18 项、HTTP 5 项、跨批归属 7 项、续传 9 项和手动取消 9 项回归通过。
+
+```text
+PASS frozen: invalid=400, replay + north + policy change + reopen kept deadline, injected overdue, removed=2, rescan empty, stale=CANCELLED
+PASS cursor: tied deadlines, malformed A and missing B retained, C expired, restored plans swept A+B
+PASS opt-in: pre-migration progress and unconfigured supplier remain untimed
+PASS guards: overdue part and receipt both blocked, prior progress intact, missing trigger=503
+PASS sweep: real timeout, missing/changed plan retained, delete failure=503, rollback=1/0/0/0 with deadline, retry=EXPIRED 0/1/0/0
+PASS terminal: A completed=201 1 receipt/4 rows/8 pieces, B manual cancel=200, same ID, deadlines=0
+PASS lock: last XLSX staged before deadline, writer released after deadline, no sweep, POST=409, full=409, pending/cancel/receipt/rows=0/1/0/0
+```
+
+等待写锁用例采用 1 秒窗口，测试线程在截止前观察到末份文件已经落到暂存目录，等 SQLite 时钟到期后才让独立连接释放写锁。清理失败用例实际等待 250 毫秒窗口到期，并在删除时用触发器注入错误。多仓冻结、旧写端和同截止时间翻页用例在隔离库把截止值设为 0。未实际等待半小时，未测主机时钟回拨、生产调度、真实供应商鉴权、取消记录归档复用或 MySQL 多文件事务。
+
+[SQLite 时间函数](https://www.sqlite.org/lang_datefunc.html) · [3.50.4 时间测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/date.test) · [写事务](https://www.sqlite.org/lang_transaction.html) · [触发器回滚范围](https://www.sqlite.org/lang_createtrigger.html) · [多列游标](https://www.sqlite.org/rowvalue.html) · [Werkzeug 多值文件字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/) · [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [业务选型](../../docs/scenarios/shipment-file-import.md#expire-workbooks)

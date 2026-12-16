@@ -3669,11 +3669,35 @@
     "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/cancel_upload.py", "labs/openpyxl-shipment-text-ids/cancel.sql", "labs/openpyxl-shipment-text-ids/verify_cancel.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
   },
   {
+    "question": "东仓发货 Excel 交了，西仓一直不交，能否从首份验单通过开始计时，超期自动关闭并清掉暂存？",
+    "index_cues": ["发货未齐批次自动超期"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/verify_expiry.py", "labs/openpyxl-shipment-text-ids/expiry.sql", "labs/openpyxl-shipment-text-ids/expire_uploads.py", "labs/openpyxl-shipment-text-ids/cancel_upload.py"]
+  },
+  {
+    "question": "西仓发货表到得早，却排队到收件截止后才拿到写锁，补扫还没跑，能挡住末份入账吗？",
+    "index_cues": ["发货末份等写锁跨过截止时间"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/verify_expiry.py", "labs/openpyxl-shipment-text-ids/resume_http.py", "labs/openpyxl-shipment-text-ids/register_batch.py", "labs/openpyxl-shipment-text-ids/expiry.sql"]
+  },
+  {
+    "question": "分仓发货表重传好几次，中途又改了供应商的收件时限，如何避免旧批次被自动续期？",
+    "index_cues": ["发货表重传不续期"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/verify_expiry.py", "labs/openpyxl-shipment-text-ids/expiry.sql", "labs/openpyxl-shipment-text-ids/resume_http.py"]
+  },
+  {
+    "question": "发货文件批次同时到期，第一页找不到原清单，怎样让后面的供应商继续清理，修好后再扫？",
+    "index_cues": ["发货超期补扫坏清单挡住后页"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/verify_expiry.py", "labs/openpyxl-shipment-text-ids/expire_uploads.py", "labs/openpyxl-shipment-text-ids/cancel_upload.py"]
+  },
+  {
     "question": "已验证分仓 Excel 超时后自动取消，清掉取消记录并安全复用原出库批次号了吗？",
     "index_cues": ["发货表自动超期取消并安全复用原批次号"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["撤回未齐发货批次"], "scenarios": ["shipment-file-import"]}
+    "nearby": {"index_cues": ["发货未齐批次自动超期", "撤回未齐发货批次"], "scenarios": ["shipment-file-import"]}
   },
   {
     "question": "订单库存分库，购物车已过期但结算结果未知，怎么不误释放并拦住撤销后的迟到建单？",

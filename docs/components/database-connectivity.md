@@ -122,6 +122,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 [发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。
 
+[未齐发货表自动超期](../scenarios/shipment-file-import.md#expire-workbooks)在写锁内复核收件期限，未等到补扫也能拒绝迟交。见[事务回滚、同一截止时间翻页和核账](../../labs/openpyxl-shipment-text-ids/README.md#expire-workbooks)。
+
 [分次交发货表](../scenarios/shipment-file-import.md#resume-workbooks)在 SQLite 里保留已验进度，齐套后在同一事务清进度、写正式账。见[读锁阻塞提交及回滚恢复](../../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)。[撤回未齐批次](../scenarios/shipment-file-import.md#cancel-workbooks)在同一事务保留取消记录、清除暂存，另验[与末份竞争及提交前后强停](../../labs/openpyxl-shipment-text-ids/README.md#cancel-workbooks)。
 
 [同批多份发货表](../scenarios/shipment-file-import.md#multi-file-batch)先用 openpyxl 核对每片清单，再用 `BEGIN IMMEDIATE` 串行检查供应商批次回执。见[本地事务登记与冲突验证](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)。若同一次请求带两份同名表，见[HTTP 接收、回滚及回执查询](../scenarios/shipment-file-import.md#multipart-batch)。

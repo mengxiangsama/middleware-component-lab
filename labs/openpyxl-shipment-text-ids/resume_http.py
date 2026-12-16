@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from cancel_upload import cancel_pending, progress_version
+from cancel_upload import cancel_pending, close_if_due, deadline, progress_version
 from import_shipments import read_verified_shipments, validate_manifest
 from register_batch import (BatchConflict, PendingUpload, ProgressConflict, _identifier, _parts,
                             _receipt, cancellation, describe, insert_batch, write_transaction)
@@ -50,11 +50,7 @@ def _progress(plan, received, receipt):
                 missing=sorted(plan.keys() - received.keys()), receipt=None)
 
 
-def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, manifest, *,
-               allow_cancel=False):
-    """Caller binds the authorized supplier, batch ID and independent immutable manifest."""
-    if type(allow_cancel) is not bool:
-        raise ValueError("expected an explicit cancellation permission")
+def _plan(supplier, batch_id, manifest):
     _identifier(supplier)
     _identifier(batch_id)
     plan = _parts((part, list(rows)) for part, rows in manifest)
@@ -63,6 +59,15 @@ def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, mani
         if not rows:
             raise ValueError("empty planned part")
     target = describe(supplier, batch_id, plan)
+    return plan, target
+
+
+def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, manifest, *,
+               allow_cancel=False):
+    """Caller binds the authorized supplier, batch ID and independent immutable manifest."""
+    if type(allow_cancel) is not bool:
+        raise ValueError("expected an explicit cancellation permission")
+    plan, target = _plan(supplier, batch_id, manifest)
     key = (supplier, batch_id)
 
     def fetch():
@@ -75,6 +80,9 @@ def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, mani
                 return reply(200, state="CANCELLED", receipt=None, missing=[], removed_parts=prior[1])
             saved, received = _load(db, target, plan)
             result = _progress(plan, received, saved)
+            clock = deadline(db, target)
+            if clock is not None:
+                result.update(expires_ms=clock[0], expired=clock[1])
             if allow_cancel and received:
                 result["version"] = progress_version(target, received)
             return reply(200, **result)
@@ -112,6 +120,9 @@ def resume_app(database: Path, staging: Path, supplier: str, batch_id: str, mani
             saved, received = _load(db, target, plan)
             if saved is not None:
                 return reply(200, replayed=True, **_progress(plan, {}, saved))
+            # Return normally so the automatic cancellation commits with its cleanup.
+            if close_if_due(db, target, received):
+                return reply(409, error="upload expired")
             replayed = part in received
             if not replayed:
                 db.execute("INSERT INTO pending_shipment_part "

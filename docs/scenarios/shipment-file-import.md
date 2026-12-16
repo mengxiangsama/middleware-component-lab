@@ -10,7 +10,7 @@
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
 | Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
 | openpyxl ＋ SQLite 多文件整批登记 | 已暂存多份两列运单表，有独立分片清单，需要同批一次提交或全部撤销 | [本机真实文件与事务](#multi-file-batch)，可独立用于已暂存文件。 |
-| Werkzeug ＋ openpyxl ＋ SQLite | 每个请求一份完整工作簿，跨重启保留收件进度 | [查缺仓与整批提交](#resume-workbooks)，要求稳定的分仓清单。放弃整批见[撤回未齐上传](#cancel-workbooks)。 |
+| Werkzeug ＋ openpyxl ＋ SQLite | 每个请求一份完整工作簿，跨重启保留收件进度 | [查缺仓与整批提交](#resume-workbooks)，要求稳定的分仓清单。放弃整批见[撤回未齐上传](#cancel-workbooks)。有收件期限见[自动关闭](#expire-workbooks)。 |
 | Werkzeug ＋ openpyxl ＋ SQLite | 同一次请求交齐两份小表，保留重复字段并在整批入库后返回回执 | [回环 HTTP 多表实测](#multipart-batch)，未联调 MySQL 多文件导入。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
 | CSV 与分批任务 | 来源支持约定的 CSV，或文件大到不能用一个事务；要定义进度、部分失败及重复上传的行为 | [Commons CSV 导入字段校验](../../labs/commons-csv-shipment-import/README.md)与 [Spring Batch＋H2 恢复检查点](../../labs/spring-batch-chunk-restart/README.md)为独立例程，不等同于 XLSX＋MySQL 已验大文件 |
@@ -50,7 +50,7 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 1. 在[回执与明细表](../../labs/openpyxl-shipment-text-ids/batch.sql)上应用[进度表和防绕过触发器](../../labs/openpyxl-shipment-text-ids/resume.sql)。在鉴权后给 [resume_app](../../labs/openpyxl-shipment-text-ids/resume_http.py) 绑定供应商、出库批次号、清单及隔离目录。[Werkzeug](../../labs/openpyxl-shipment-text-ids/shipment_http.py) 接收每次一个文件字段，[openpyxl](../../labs/openpyxl-shipment-text-ids/import_shipments.py) 检查文本运单号、件数和重复次数。
 2. 对 `/uploads/out-17` 先 POST 字段 `east`，202 只表示东仓已收。重启后 GET 查 `missing`，只补 `west`。最后一份使用[同一写事务](../../labs/openpyxl-shipment-text-ids/register_batch.py)删除进度、登记回执及明细。首次完成返回 201，重交相同内容返回 200。没有收到响应时先查 `COMMITTED`，不能凭晚到的 202 回退状态。
-3. 写锁忙时退避后查进度。回滚保留此前已收的分片。清单发生变化或跨批运单冲突返回 409，需恢复原清单或核查旧账。暂存行损坏时停止重试，查原始凭据。未齐批次的主动取消见[按进度撤回](#cancel-workbooks)。尚未验证自动超期清理或上游清单冻结。
+3. 写锁忙时退避后查进度。回滚保留此前已收的分片。清单发生变化或跨批运单冲突返回 409，需恢复原清单或核查旧账。暂存行损坏时停止重试，查原始凭据。未齐批次的主动取消见[按进度撤回](#cancel-workbooks)。超期清理见[固定收件期限](#expire-workbooks)。上游清单冻结未验。
 
 在独立 Python 3.11+ 环境从仓库根执行 `python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements-http.txt` 和 `python3 -B labs/openpyxl-shipment-text-ids/verify_resume.py`。见[依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt)、[联调代码](../../labs/openpyxl-shipment-text-ids/verify_resume.py)和[实测输出及官方资料](../../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)。2026-12-15 在 macOS arm64 用 Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4 实测 9 项。两次并发补交分别收到 201 和 200，最终一张回执、四行八件。末行失败或读锁令提交超时，正式账为空，解除故障后只补西仓即可。未测掉电、生产鉴权或真实交运。
 
@@ -112,7 +112,22 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 在已安装 [HTTP 依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt) 的独立环境运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_cancel.py`。[测试代码](../../labs/openpyxl-shipment-text-ids/verify_cancel.py) · [命令、核账 SQL 和输出](../../labs/openpyxl-shipment-text-ids/README.md#cancel-workbooks)。
 
-2026-12-16 在 macOS arm64 实测 Werkzeug 3.1.9、openpyxl 3.1.5 和 SQLite 3.50.4。覆盖并发两种顺序、供应商隔离、清理失败回滚和提交前后强停。取消胜出时无暂存、无正式回执、仅一条取消记录。未验证自动超期、原号复用、实际鉴权或 MySQL 多文件事务。
+2026-12-16 在 macOS arm64 实测 Werkzeug 3.1.9、openpyxl 3.1.5 和 SQLite 3.50.4。覆盖并发两种顺序、供应商隔离、清理失败回滚和提交前后强停。取消胜出时无暂存、无正式回执、仅一条取消记录。自动超期见[迟交与补扫](#expire-workbooks)。未验证原号复用、实际鉴权或 MySQL 多文件事务。
+
+<a id="expire-workbooks"></a>
+## 分仓发货表超期，怎样拦住迟交并自动清理？
+
+**解决什么业务问题？** 东仓交表后一直缺西仓。后台补扫有延迟，最后一份表可能在截止前送达，却到截止后才排到写锁。
+
+**建议怎么使用？** 确认收件期限固定、批次号不可复用后，在分仓写入和后台补扫两处检查同一截止时间。允许灵活补交时，保留[续传](#resume-workbooks)和[人工撤回](#cancel-workbooks)。一次能交齐则用[单请求多表](#multipart-batch)。
+
+1. 在支持取消的 SQLite 库应用[到期策略](../../labs/openpyxl-shipment-text-ids/expiry.sql)，按供应商配置毫秒窗口。Werkzeug 接收、openpyxl 验单，首份有效分片入库时固定截止时间。旧进度不补算，重传不续期。
+2. [分仓 POST](../../labs/openpyxl-shipment-text-ids/resume_http.py)拿到写锁后复核期限。[补扫](../../labs/openpyxl-shipment-text-ids/expire_uploads.py)按截止时间、供应商、批次号翻页取原清单。两条路径共用[关闭事务](../../labs/openpyxl-shipment-text-ids/cancel_upload.py)。清单缺失就保留进度，继续下一页，修复后从头重扫。
+3. GET 显示 `expired=true` 时即使仍在收件状态也不要补传。409 或响应丢失后查取消记录与回执。清理失败回滚，再按原清单重试。按回执写入检查时刻裁决，不能承诺提交完成时刻。
+
+从仓库根在已装 [HTTP 依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt) 的 Python 3.11+ 环境执行 `python3 -B labs/openpyxl-shipment-text-ids/verify_expiry.py`。见[测试](../../labs/openpyxl-shipment-text-ids/verify_expiry.py)和[配置、核账与实测输出](../../labs/openpyxl-shipment-text-ids/README.md#expire-workbooks)。
+
+2026-12-16，macOS arm64，Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4 联调。末份等待写锁跨过期限，无需先补扫，分仓和整批请求均返回 409，最终一条取消记录、零暂存、零正式回执与明细。按时交齐则一张回执、四行八件。已验单次补扫和翻页，未验生产调度、时钟回拨或原号复用。
 
 <a id="multipart-stream-owner"></a>
 

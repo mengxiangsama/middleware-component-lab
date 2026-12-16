@@ -28,3 +28,36 @@ def cancel_pending(db, target, received, version):
     if removed != len(received):
         raise sqlite3.DatabaseError("incomplete cancellation")
     return removed
+
+
+def deadline(db, target):
+    """Return the stored deadline and whether it is due, within the caller's snapshot."""
+    objects = dict(db.execute("SELECT name,type FROM sqlite_master WHERE name GLOB 'shipment_expiry_*'"))
+    if not objects:
+        return None
+    expected = {"shipment_expiry_policy": "table", "shipment_expiry_deadline": "table",
+                "shipment_expiry_queue": "index", "shipment_expiry_due": "view",
+                "shipment_expiry_time": "view"}
+    expected.update({"shipment_expiry_" + name: "trigger" for name in
+                     ("start", "part", "receipt", "done", "cancel")})
+    if objects != expected or db.execute("SELECT now_ms FROM shipment_expiry_time").fetchone()[0] is None:
+        raise sqlite3.DatabaseError("check expiry migration and SQLite version")
+    row = db.execute("""
+        SELECT d.plan_digest, d.expires_ms, due.supplier IS NOT NULL
+        FROM shipment_expiry_deadline d LEFT JOIN shipment_expiry_due due USING(supplier,batch_id)
+        WHERE d.supplier=? AND d.batch_id=?
+    """, (target.supplier, target.batch_id)).fetchone()
+    if row is None:
+        return None
+    if row[0] != target.digest:
+        raise ProgressConflict("restore the original expiry plan")
+    return row[1], bool(row[2])
+
+
+def close_if_due(db, target, received):
+    """Called only after reloading the incomplete upload under BEGIN IMMEDIATE."""
+    clock = deadline(db, target)
+    if clock is None or not clock[1]:
+        return False
+    cancel_pending(db, target, received, progress_version(target, received))
+    return True

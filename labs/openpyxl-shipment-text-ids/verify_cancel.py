@@ -35,7 +35,7 @@ def cancel_server(database, staging, pipe):
         server.handle_request()
 
 
-class CancelTest(UploadFixture):
+class CancelFixture(UploadFixture):
     def setUp(self):
         super().setUp()
         self.db.executescript(Path(__file__).with_name("resume.sql").read_text())
@@ -95,6 +95,8 @@ class CancelTest(UploadFixture):
         self.assertEqual(len(progress["version"]), 64)
         return progress["version"]
 
+
+class CancelTest(CancelFixture):
     def test_delete_only_is_not_cancellation(self):
         with self.listen(allowed=False):
             self.send(202, [self.east])
