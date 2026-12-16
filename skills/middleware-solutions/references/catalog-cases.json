@@ -3960,5 +3960,20 @@
     "index_cues": ["AutoPOI重复获取上传流", "解析和关闭同时失败不登记"],
     "scenarios": ["shipment-file-import"],
     "evidence": ["labs/autopoi-shipment-sheet/README.md", "labs/autopoi-shipment-sheet/VerifyStream.java", "labs/autopoi-shipment-sheet/Verify.java", "labs/autopoi-shipment-sheet/verify.sh", "labs/autopoi-shipment-sheet/artifacts.txt"]
+  },
+  {
+    "question": "商城同款红色蓝色，每人每天一共限购两件，分开并发下单怎么防止买超？",
+    "index_cues": [
+      "同款不同规格共享限购"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-spu-daily-limit/README.md",
+      "labs/mysql-spu-daily-limit/verify.sh",
+      "labs/mysql-spu-daily-limit/schema.sql",
+      "labs/mysql-spu-daily-limit/verify_spu.py"
+    ]
   }
 ]

@@ -30,6 +30,13 @@
 
 [最小依赖、运行方式与真库结果](../../labs/mysql-daily-purchase-limit/README.md) · [表结构](../../labs/mysql-daily-purchase-limit/schema.sql) · [事务代码与断言](../../labs/mysql-daily-purchase-limit/verify_limit.py)。
 
+<a id="spu-daily-limit"></a>
+## 同款不同规格共享每日限购
+
+若政策是「买家对一个 SPU 当天最多两件」，红 1＋蓝 2 在同一购物车就应拒绝，两个独立请求也必须争同一行。**按 SPU 合计占每日额度，按 SKU 扣库存**：按请求键插单，固定顺序占 SPU 桶、扣 SKU 库存，任一失败全部回滚。仅限制本单与累计每日是两种业务规则；前者只需在本单按 SPU 合计，后者才需要持久化额度。
+
+[接入、运行与核对](../../labs/mysql-spu-daily-limit/README.md) · [启动脚本](../../labs/mysql-spu-daily-limit/verify.sh) · [表结构](../../labs/mysql-spu-daily-limit/schema.sql) · [事务及实测断言](../../labs/mysql-spu-daily-limit/verify_spu.py)。MySQL 8.0.46 实测同车拒绝、不同规格真实争锁、后续缺货整单回滚及次日原键重放。没验证真实活动、规则改版、取消和支付。
+
 ## 购物车改数量，旧结算报价不要悄悄变更
 
 **解决什么？** 客人打开结算时确认 1 件 ¥10，其他端后来把购物车改成 3 件。若结算协议要求对应当前购物车，旧报价不能无声变成 3 件 ¥30。
