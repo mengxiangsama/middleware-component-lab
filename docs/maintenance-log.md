@@ -5700,3 +5700,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 新命令三轮一致。旧五种模式、README 初始化与调用片段及两套独立核账查询通过。强停和提交断线仅验单行。根工程 Maven 3.9.11 `verify` 通过，14 项中 3 项跳过。未验多行合为一笔申请、真实仓储与支付、历史迁移或掉电。
 - Skill 格式、链接、52 场景和 519 个标注用例通过。按“别行退款未知还能退尾差吗”和“未决号清空仍占额”找到示例与核账证据。合并申请、真实仓储验签保持未覆盖。另查发货、快递、购物车、撤券、关单与结算。未安装或调用客户端 Skill。
 - 本轮测试进程已退出，临时数据库、JAR、独立依赖和构建产物已清理。Docker 仅清点，检出待远端核实后清理。
+
+## 2026-12-16 22:00（北京时间）快递回执：已绑定后只从原流入箱
+
+- 接续[同名流恢复绑定](scenarios/carrier-create-unknown.md#stream-generation)。消费端以不复用的物理流名和主题区分各代，原绑定入本地收件箱再确认。参照 [JetStream consumer](https://docs.nats.io/nats-concepts/jetstream/consumers)、[ACK 模型](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive)与 [nats-py 投递元数据](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/aio/msg.py)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bd9d7f6509e5f7cde60fed21e6b8e1dd5938b79a)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、SQLite 3.55.0、NATS Server 2.15.3 文件流、nats-py 2.13.0。两次运行 `python3 -B labs/python-carrier-create-unknown/verify_intake_generation.py "$nats_server"`：新流序号 1 与原流编号、原文相同，仍 0 条收件、ACK 进度 0；原流提交前注入失败无收件，真实重投后写 1 条；提交后不 ACK 又重投时只读原收件，原流 ACK 进度变 1。未实测承运商、运单状态写回、同名灾备、权限和自动人工分流。
+- 原 `verify_generation.py` 与 `verify_publication.py` 回归；Skill 格式、52 场景/520 标注用例、项目发现正反通过，无模型/用户客户端调用。临时流、SQLite、发行包及驱动已清理；JAR 基线一致，无容器或镜像，不动共享依赖。一次性检出在核对远端后移除。
