@@ -5092,5 +5092,86 @@
       "labs/openpyxl-shipment-text-ids/archive_cancel.py",
       "labs/openpyxl-shipment-text-ids/verify_archive_cancel.py"
     ]
+  },
+  {
+    "question": "装箱第 3 条先报 3 件又报 30 件，第 2 条补齐应该把哪份加进去？",
+    "index_cues": [
+      "装箱补缺前同序号件数冲突"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/delta_inbox.py",
+      "labs/nats-mysql-shipment-outbox/verify_delta.py"
+    ]
+  },
+  {
+    "question": "发货消息待 ACK 已经是零，为什么装箱还只累计九件，怎么查阻塞在哪一条？",
+    "index_cues": [
+      "装箱已确认但件数停在9"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/delta_attention.sql",
+      "labs/nats-mysql-shipment-outbox/verify_delta.py"
+    ]
+  },
+  {
+    "question": "复核装箱时又收到第三种数量，能按刚才看到的两个数选一个吗？",
+    "index_cues": [
+      "装箱审核候选变化"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/delta_inbox.py",
+      "labs/nats-mysql-shipment-outbox/verify_delta.py"
+    ]
+  },
+  {
+    "question": "两人同时确认装箱件数，一个选 7 一个选 70，失败重试会不会多加？",
+    "index_cues": [
+      "装箱件数并发裁决"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/delta_inbox.py",
+      "labs/nats-mysql-shipment-outbox/verify_delta.py"
+    ]
+  },
+  {
+    "question": "装箱已核定 30 件又收到 31 件，会自动改账吗，去哪核对？",
+    "index_cues": [
+      "装箱入账后同号异量"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/delta_attention.sql",
+      "labs/nats-mysql-shipment-outbox/verify_delta.py"
+    ]
+  },
+  {
+    "question": "装箱冲突已经入账，能自动查真实仓库底单并冲正承运商运费吗？",
+    "index_cues": [
+      "装箱自动查底单并冲正承运运费"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "装箱补缺前同序号件数冲突"
+      ],
+      "scenarios": [
+        "shipment-outbox-event"
+      ]
+    }
   }
 ]

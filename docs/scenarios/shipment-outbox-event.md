@@ -70,6 +70,24 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
 
 ## 装箱增量乱序，缺第 2 条时先存第 3 条但不加件数
 
-增量不能按最大版本覆盖。让消息携带每单连续序号，在 MySQL 同事务落收件箱、推进连续已应用位置和累计量，提交后再 ACK。收到未来号只入库、等待补齐；长期缺失按原序号核对。Broker 是否已确认不代表件数已经更新。
+增量不能按最大版本覆盖。让消息携带每单连续序号，在 MySQL 同事务落收件箱、推进连续已应用位置和累计量，提交后再 ACK。收到未来号只入库、等待补齐。长期缺失按原序号核对，已有[同号异量](#delta-review)时继续暂停。Broker 是否已确认不代表件数已经更新。
 
 [接入和业务核对](../../labs/nats-mysql-shipment-outbox/README.md#ordered-delta-gap) · [联调代码](../../labs/nats-mysql-shipment-outbox/verify_delta.py)。`sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta` 实测 3→1→2 到达，累计 0→4→12，真实重投不多加。未实现实际补查、生产调度、集群或外部动作。
+
+<a id="delta-review"></a>
+
+## 装箱第 3 条先报 3 件又报 30 件，补到第 2 条能直接入账吗？
+
+**建议先停在第 2 条。** 每条消息都是新增件数，先后顺序无法证明哪份正确。只要同号异量在入账前已登记，就先累计连续且无争议的部分。预先收到的第 4 条继续保存。拿到可信的装箱依据后，只确认一份，再依次处理后续记录。
+
+- 只缺消息时，按[原序号等补齐](#ordered-delta-gap)。只有完整物流状态才适合[按修订号更新](#status-snapshot-revision)。如果两份数量确实都要加，源端应分配两个不同的业务序号。
+- 在 JetStream 消费回调调用 [`accept`](../../labs/nats-mysql-shipment-outbox/delta_inbox.py)，MySQL 事务提交后再 ACK。用[待核对查询](../../labs/nats-mysql-shipment-outbox/delta_attention.sql)按发货单查到争议，审核入口调用同一模块的 `resolve`。两条路径都先锁这张发货单的累计行。候选已变就重新核对，失败回滚后重试，不能覆盖别人已提交的选择。
+- 只拦截推进时数据库里已知的争议。入账后才收到的异量单列为 `LATE`，原数保留，交给业务核查。没有自动查底单、冲正件数或改运费的实测。
+
+在仓库根运行以下命令。支持非 root 的 macOS arm64 或 Linux x86_64，需要 Python 3.9+、pip 和[对应系统工具](../../labs/nats-mysql-shipment-outbox/README.md#delta-review)。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta
+```
+
+**2026-12-17 实测**　macOS arm64、MySQL 8.0.46、NATS 2.15.3 JetStream。冲突消息实际重投后待 ACK 为 0，业务累计仍停在 9 件。确认 30 件后加上第 4 条的 6 件，累计 45 件，下一处争议继续拦住第 5、6 条。两名审核者并发选择时只采纳一次。[运行断言](../../labs/nats-mysql-shipment-outbox/verify_delta.py) · [原版对照、复核流程和结果](../../labs/nats-mysql-shipment-outbox/README.md#delta-review)。输入和人工选择均为合成数据。

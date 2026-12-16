@@ -130,6 +130,7 @@
 | 发货 Worker 强停，PG 提交结果未读或已落库但来不及 ACK | [提交前后接手](../../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit) | 先按任务核对同代回执与件数，已提交只确认当前投递。读不到就等授权重领，不能由进程退出推断回滚。网络丢包、双库切换与真实交运未验。 |
 | Redis 已接管发货消息，PG 回写超时或插入回执失败，该不该 ACK | [Redis 与 PostgreSQL 回滚和接管](../../../docs/scenarios/shipment-task-lease-recovery.md#stream-db-lock) | 用已提交的同代回执判断是否可确认，用当前投递归属判断谁能确认。外部接单不明仍查承运商。 |
 | PostgreSQL 发货任务等锁时过期，或回写报 55P03 | [单库锁后判断与重试](../../../docs/scenarios/shipment-task-lease-recovery.md#pg-lease-wait) | 判断任务回写资格。区分过期拒绝和锁超时回滚，别用 Redis 消费组接管或承运商查单证明单库回写成功。 |
+| 装箱补缺后件数不对、同一条有两份数量，或待确认清零仍未累计 | [装箱增量争议](../../../docs/scenarios/shipment-outbox-event.md#delta-review) | 只缺序号先等补齐，已知冲突停在前一条。已入账的异量另查。只关心签收状态时查[完整快照](../../../docs/scenarios/shipment-outbox-event.md#status-snapshot-revision)。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |
 | 已投递的发货提醒被 Redis 裁剪，pending 归零却未发货 | [任务表补扫](../../../docs/scenarios/shipment-task-lease-recovery.md) | 清理悬空 ID 不是业务确认；补扫到期 READY 用原任务号，执行中的任务走租约，外部结果不明走原引用查单。 |
 | 能否拉取某个商家平台的待发货订单、回写运单或订阅回调 | 先找该平台、对应 API 动作和授权范围的直接证据 | 若只有承运商合成例程、Outbox 等通用模式，明确平台集成无证据；不要列猜测的接口、权限或已测回调。 |

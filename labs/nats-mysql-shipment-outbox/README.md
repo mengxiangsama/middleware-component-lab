@@ -15,7 +15,7 @@
 
 ## 运行和核对
 
-非 root Linux x86_64、Python 3（含 pip）、curl、tar、dpkg-deb、sha256sum；无需 Docker。脚本下载并校验固定版本服务端，临时启动回环监听的 MySQL 和 JetStream，用完清理。
+非 root 用户，Python 3（含 pip，保留断言，`--ordered-delta` 用到 Python 3.9 起提供的 `asyncio.to_thread`）、curl、tar。Linux x86_64 另需 dpkg-deb、sha256sum，macOS arm64 另需 shasum。脚本下载并校验固定版本服务端，临时启动回环监听的 MySQL 和 JetStream，用完清理。
 
 ```sh
 sh labs/nats-mysql-shipment-outbox/verify.sh
@@ -81,8 +81,8 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --status-snapshot
 
 **怎么用？** JetStream 投递，MySQL 按发货单维护连续确认位置。在短事务锁住该单的计数行；收件箱以 `(发货单, 连续序号)` 保存原件数。先存，再从上次已应用位置的下一条逐条加到遇见缺口为止。提交后才 ACK。这里 ACK 表示已可靠接收，不能把它当作增量已经应用。
 
-- [代码](verify_delta.py)中发货单预先初始化；序号从 1 开始，且是该业务流的每单连续序号，不是 Broker 序号或全表自增号。未来序号按原内容持久保存。数据库接受并 ACK 一条未来增量时，队列可能显示无待确认，业务仍有缺口。
-- 同号同量不重加，异量保留冲突并待核查，不覆盖原件数。投影和收件箱写失败时全部回滚，不 ACK 成功。下游必须监控缺口与滞留，长期缺失按原序号向权威源补查；不能凭超时自动跳过。本例未实现补查任务、高吞吐批预算或冲突冻结流程。
+- [联调脚本](verify_delta.py)中发货单预先初始化，[收件逻辑](delta_inbox.py)按单锁行。为每单独立分配从 1 开始的连续业务序号，不能用 Broker 序号或全表自增号代替。未来序号按原内容持久保存。数据库接受并 ACK 一条未来增量时，队列可能显示无待确认，业务仍有缺口。
+- 同号同量不重加，异量保留冲突并待核查，不覆盖原件数。投影和收件箱写失败时全部回滚，不 ACK 成功。下游必须监控缺口与滞留，长期缺失按原序号向权威源补查，不能凭超时自动跳过。补缺前已出现的同号异量见[暂停累计与审核](#delta-review)。仍未实现自动补查或大批积压分段。
 - 若业务只读最新完整状态而不维护逐条累计，使用[完整快照](#status-snapshot-revision)更简单。这里不模拟实际装箱操作、不进行真实发货。
 
 ```sh
@@ -99,3 +99,50 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta
 | 重新处理第 2 条 | 依次应用第 2、3 条，累计 12；第 3 条重投及异量重投不多加 |
 
 最终无待 ACK，两单分别累计 12/2。仅测试此回环合成消费与数据库事务；非生产、集群、真实装箱、进程重启或外部副作用。参见 [JetStream Pull 消费者](https://docs.nats.io/learn/jetstream/pull-consumers) 和 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="delta-review"></a>
+
+## 已收件的两份数量不一致，补齐前序后怎样继续？
+
+**问题。** 同一发货单的第 3 条先报 3 件，后报 30 件。此时还缺第 2 条。即使所有消息都已确认，直接选先到的值也可能算错。复现时用[原版代码](https://github.com/mengxiangsama/middleware-component-lab/blob/ebbf23d26890a85fbd1e08846c13711e1c5b42dc/labs/nats-mysql-shipment-outbox/verify_delta.py)处理发货单 201。在第 2 条前加送 30 件，旧逻辑虽然已登记冲突，补齐后仍把 4 + 5 + 3 算成 12 件。下方用发货单 203 演练修复。
+
+**建议。** [只加连续且无争议的增量](../../docs/scenarios/shipment-outbox-event.md#delta-review)。收件和审核都以发货单为单位串行。保留每种数量，核实时根据原始装箱凭据选择一份。没有可信依据时保持暂停。
+
+### 接入与复核
+
+1. [建表与投递](verify_delta.py)使用每单从 1 开始的业务序号。`received` 存首次件数，`delta_conflict` 按单、序号、件数去重保存其他值。`delta_review` 以单和序号为主键，保存当时看到的完整候选集合及选定量。`tally` 保存连续已入账位置与合计。
+2. 让每次消费或审核用自己的连接，由[消费与审核代码](delta_inbox.py)管理事务。`accept` 先锁 `tally`，收件并调用 `advance`，遇到缺号或尚未确认的冲突就停。事务成功再 `ack_sync`，丢确认后按原键重投。冲突已落库即可 ACK，后续由业务待办处理。不要在持锁期间等待人工答复或调用 Broker。
+3. [待核对 SQL](delta_attention.sql)的 `%s` 绑定发货单 ID。每个未处理的其他数量占一行。按同一序号收集首次件数与所有其他数量，去重后交给审核人。查询只列已知冲突，空结果不能证明所有序号到齐。
+
+| 查询结果 | 处理方法 |
+| --- | --- |
+| `WAIT_TURN` | 还有前序缺口或争议。补缺或确认前序，再重查 |
+| `REVIEW` | 正在阻塞下一笔。调用 `resolve(db, 203, 3, (3, 30, 300), 30)`，参数依次为连接、发货单、序号、看过的候选和选定量 |
+| `LATE` | 已经入账才收到新数量。查看 `applied_units` 对照实物，另走差异核查，不能覆写历史 |
+
+4. `resolve` 在新事务中锁同一张单，重新核对候选。不是下一条时返回 `NOT_NEXT`，候选变化返回 `STALE`，都需要重查。选定量必须在候选中。决定和连续累加同事务提交，失败时一起回滚。响应不明可用相同候选及选择重试，已成功返回 `REPLAY`。另一选择返回 `DECIDED`，可按单号和序号读 `delta_review.chosen`。已入账且没有历史裁决的记录返回 `ALREADY_APPLIED`。
+5. 重投选中量返回 `REPLAY`，落选量返回 `DISMISSED`，都不重复加件。未见过的异量另记冲突。仅在锁内推进之前已提交的争议才会拦截入账。若补缺先取得锁并提交，后来的冲突按已入账处理。若已入账件数必须更正，需要独立补偿流程。
+
+### 运行与业务验收
+
+工具要求见上方运行说明。使用隔离实例，在仓库根执行。脚本在清理前执行待核对 SQL，断言各次查询结果。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta
+```
+
+**2026-12-17 实测**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TLS、NATS Server 2.15.3 JetStream。两次独立运行分别观察到以下两种并发结果，单次只出现其中一种。
+
+```text
+PASS conflict redelivered once, pending ACK=0, shipment=203 last=2 total=9
+PASS stale review and unknown units rejected, rollback last=2 total=9 decisions=0
+PASS chose 30, applied 3+4, held 5+6, late 31 recorded, last=4 total=45
+PASS review queue: seq=5 WAIT_TURN -> REVIEW -> cleared, seq=3 LATE applied=30 new=31
+```
+
+- 第 3 条的 30 件落库后故意不 ACK，换数据库连接，实际重投同一个流序号，冲突只留一条。第 1、2 条共 9 件。多出 300 后旧审核被拒，选择 99 被拒，确认 30 后提交前注入异常，换连接仍为 9 件且无裁决。
+- 重试确认 30 后，连同第 4 条的 6 件共 45 件。再来 31 列为迟到冲突。第 5 条由两个独立连接同时选择 7 或 70，只有一个决定生效。第 6 条再加 8。实测分别为 `winner=7 last=6 total=60` 和 `winner=70 last=6 total=123`，两次待 ACK 均为零，201、202 仍为 12、2 件。
+
+这里验证的是消息消费与同库累计。未接实际装箱系统或审批权限，未测试集群、长期积压和历史裁决归档。样例假定收件与裁决记录都保留，未处理的迟到差异持续列出。原有的正常补缺、投影失败和真实重投也在同一命令内回归。
+
+[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL JSON 查询](https://dev.mysql.com/doc/refman/8.0/en/json-search-functions.html) · [JetStream 消费确认](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/consumers.md) · [nats.py 2.13.0 示例](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/examples/jetstream.py)

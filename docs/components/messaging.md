@@ -279,6 +279,8 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [运单复查回执首次收件前中断](../scenarios/carrier-create-unknown.md#receipt-redelivery)可用持久消费者重投已发布的回执。[JetStream 与 SQLite 联调](../../labs/python-carrier-create-unknown/README.md#receipt-redelivery)验证先保存收件和关联，再逐条确认。同一引用的运单冲突仍要核查。若正文指向别票，见[保留错票原文后让后续回执继续](../scenarios/carrier-create-unknown.md#wrong-ticket)。
 
+[装箱增量收到两份件数](../scenarios/shipment-outbox-event.md#delta-review)时，JetStream 待确认数为零仍可能有争议。先查收件与核定记录，再推进累计。
+
 [发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。
 
 [关单告警处理器离线](../scenarios/order-unpaid-timeout.md#advisory-store)时，预建文件流留存耗尽事件。确认仍是原流才能按序号查证。需要保留处理进度时，[在 MySQL 写工单后再确认](../scenarios/order-unpaid-timeout.md#incident-ticket)。同号异文阻塞消费时可选[保留冲突原文后继续投递](../scenarios/order-unpaid-timeout.md#ticket-conflict)。[缺少事件 ID 或正文损坏](../scenarios/order-unpaid-timeout.md#unidentified-alert)时可按归档流位置留证，见[重投与积压恢复实测](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。[原消息缺失与独立补扫实测](../../labs/nats-mysql-order-timeout/README.md#advisory-store)。

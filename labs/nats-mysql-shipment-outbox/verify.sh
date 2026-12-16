@@ -6,17 +6,24 @@ case "$#" in
     *) exit 2 ;;
 esac
 test "$(id -u)" -ne 0
-test "$(uname -m)" = x86_64
-test "$(uname -s)" = Linux
+python3 -c 'import sys; sys.exit(0 if __debug__ else "Requires Python assertions enabled")'
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 here=$(CDPATH= cd -- "$lab/../mysql-commission-settlement" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/nats-mysql-outbox-pkg.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
-. "$here/mysql-env.sh"
+case "$(uname -s):$(uname -m)" in
+    Linux:x86_64)
+        . "$here/mysql-env.sh"
+        binary=$server/usr/sbin/mysqld
+        base=$server/usr
+        ;;
+    Darwin:arm64) . "$here/mysql-macos-env.sh" ;;
+    *) echo "Requires Linux x86_64 or macOS arm64" >&2; exit 2 ;;
+esac
 mysql_lab=$(CDPATH= cd -- "$lab/../mysql-order-timeout" && pwd)
 nats_lab=$(CDPATH= cd -- "$lab/../nats-mysql-order-timeout" && pwd)
 . "$nats_lab/nats-env.sh"
 PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$nats_driver:$here:$mysql_lab:$nats_lab" python3 -B \
-    "$lab/$check" "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$nats_server"
+    "$lab/$check" "$binary" "$base" "$aio" "$nats_server"
