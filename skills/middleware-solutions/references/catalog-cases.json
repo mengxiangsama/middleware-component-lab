@@ -4006,5 +4006,21 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["未付核查后确认付款"], "scenarios": ["payment-notify-idempotency"]}
+  },
+  {
+    "question": "活动列表首次 POST 已写库但手机没收到，同键再试要保留原版，过期清理后怎么办？",
+    "index_cues": [
+      "活动首次POST丢回包",
+      "活动旧键过期不建新版"
+    ],
+    "scenarios": [
+      "activity-candidate-filter"
+    ],
+    "evidence": [
+      "labs/mysql-activity-snapshot-receipt/README.md",
+      "labs/mysql-activity-snapshot-receipt/verify.sh",
+      "labs/mysql-activity-snapshot-receipt/schema.sql",
+      "labs/mysql-activity-snapshot-receipt/verify_receipt.py"
+    ]
   }
 ]

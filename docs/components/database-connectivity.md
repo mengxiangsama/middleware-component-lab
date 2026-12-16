@@ -261,6 +261,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [购物车版本与旧报价](../../labs/mysql-cart-quote-revision/README.md)：下单和改数量锁同一根行，旧报价拒绝，已受理原单仍可重试。
 
+[活动快照首次创建回执](../../labs/mysql-activity-snapshot-receipt/README.md)：MySQL 同事务保存快照和请求回执，丢回包查原版。
+
 [按 SPU 限购、按 SKU 扣库存](../../labs/mysql-spu-daily-limit/README.md)：同车和并发订单共享每日用量；缺货回滚额度与库存。
 
 [每日限购与跨天取消](../../labs/mysql-daily-purchase-limit/README.md)：额度与库存同事务，取消只释放原业务日。

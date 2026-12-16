@@ -35,6 +35,14 @@
 
 1. 在活动查询服务鉴权后，按查看人、规范化筛选和页大小建立上下文。由 [MyBatis-Plus](../../labs/mybatis-plus-activity-candidates/Verify.java) 按首次候选、上架状态与起止毫秒查询，用唯一 ID 排序。[Snapshot.create](../../labs/mybatis-plus-activity-candidates/Snapshot.java) 在同一连接将[版本及明细](../../labs/mybatis-plus-activity-candidates/snapshot.sql)写入 MySQL，提交后才返回版本和第一页。
 2. 后续请求带原版本及页号，`Snapshot.read` 用一次短事务读头和明细。读失败可重试同版本。版本过期、换用户或改筛选时拒绝续读，提示从头刷新。不要跨 HTTP 请求持有事务。旧页仅冻结 ID 和顺序，活动详情、资格、名额须另外核对。
-3. 主动刷新创建新版本。首次 POST 丢回包且未取得版本号时，重发无法保证拿到首版。写入失败回滚，清理时调用 `purge` 分批删头并级联删行。明细不全返回错误，不能用实时结果补入旧页。
+3. 主动刷新创建新版本。首次 POST 丢回包且未取得版本号时，仅发普通 POST 无法保证拿到首版；需要重试取回首版时用[首次创建回执](#activity-first-page-receipt)。写入失败回滚，清理时调用 `purge` 分批删头并级联删行。明细不全返回错误，不能用实时结果补入旧页。
 
 在仓库根执行 `sh labs/mybatis-plus-activity-candidates/verify.sh --snapshot`。见[运行脚本](../../labs/mybatis-plus-activity-candidates/verify.sh)、[隔离数据](../../labs/mybatis-plus-activity-candidates/run.py)、[回环 HTTP 与双连接断言](../../labs/mybatis-plus-activity-candidates/SnapshotHttp.java)和[依赖、命令、输出与官方资料](../../labs/mybatis-plus-activity-candidates/README.md#activity-snapshot)。2026-12-15 在 macOS arm64、JDK 21.0.5、MyBatis-Plus 3.5.16、MySQL 8.0.46 上实测。原版三页各一条，依次为 101、102、106，刷新只有 104。两次并发刷新版本分离，截止前读头的事务在清理后仍读到 106，截止时新请求返回 404。使用合成候选与时钟，未验证实际鉴权、真实活动接口、跨机时钟或主从延迟。
+
+<a id="activity-first-page-receipt"></a>
+
+## 首个 POST 回包丢了，重试拿回原版
+
+**怎么用？** 客户端首次创建前持有请求键。服务端按查看者＋请求键唯一定位、核对筛选和页大小，快照和回执同库事务提交。同键查询重试读原版而不是重新计算，改查询返回 409；版本过期或已清理但回执尚存返回 410，明确刷新换新键。
+
+[接入和运行](../../labs/mysql-activity-snapshot-receipt/README.md) · [启动脚本](../../labs/mysql-activity-snapshot-receipt/verify.sh) · [表结构](../../labs/mysql-activity-snapshot-receipt/schema.sql) · [真实断线与事务断言](../../labs/mysql-activity-snapshot-receipt/verify_receipt.py)。真实 MySQL 8.0.46 和回环 HTTP 实测：首版提交后断开，推荐已换为 104，旧键仍回首页 101、总数 3；显式刷新读 104。仅合成列表，没联调真实活动服务或回执清退。
