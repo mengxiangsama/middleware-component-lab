@@ -61,6 +61,7 @@
 | 退款首发 Worker 被杀了，不确定发没发，能否补发或释放额度 | [退款首发强停](../../../docs/scenarios/partial-refund-budget.md#dispatch-crash) | 首发准入已经提交就查原号；本地未决不能区分未发与已收，不把 404 当终态。 |
 | 两笔兑换同时撤销，流水都在但钱包少了 | [同钱包返还累加](../../../docs/scenarios/wallet-redemption-reversal.md#shared-balance) | 原扣账去重不是余额并发控制；同库流水与行内累加一起提交。 |
 | 多次查不到退款，能释放原占额继续处理别的退款吗 | [查单退避与转人工](../../../docs/scenarios/partial-refund-budget.md#dispatch-retry) | 退出自动查询不算拒绝；继续占额，只有同号匹配终态能变账。 |
+| 部署标签指到批次报告，config 仍是 amd64，或镜像清单带 artifactType、subject | [复核交付制品用途](../../../docs/scenarios/registry-image-platform.md#artifact-review) | 先核准发布记录和镜像摘要。关联声明不能证明内容是报告。只查所选平台可能看不到其他分支正文，需整份核对时用全树模式。无标记内容识别、构建证明验真均未验证。 |
 | 上线前要查完多层镜像索引、两个 amd64 路径是否同一份，或另一分支清理后 404 | [固定根摘要逐层核对](../../../docs/scenarios/registry-image-platform.md#tree-audit) | 比较匹配路径数和不同 manifest 数。有分支丢失就暂停，恢复后按原根摘要重查。元数据唯一仍需验证节点实际拉取与启动。 |
 | 镜像外层没写 amd64，内层查得到，或直接匹配旁边还有没标平台的分支 | [嵌套索引与缺平台字段](../../../docs/scenarios/registry-image-platform.md#unresolved-platform) | 未解析分支不能推断平台缺失或唯一匹配。先按摘要核对。叶子可读也不保证运行时能从原 tag 选中。 |
 | Mac 拉到 arm64，但 ACK 要 amd64；问目标仓库架构或镜像 TAR | [目标仓库镜像架构](../../../docs/scenarios/registry-image-platform.md) | 节点与目标 registry 分别验；EOF 不是缺架构；OSS 归档不是 registry，更不是 OpenSearch 索引快照。 |

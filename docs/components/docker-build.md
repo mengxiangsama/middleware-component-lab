@@ -2,6 +2,8 @@
 
 [目标仓库架构核对](../scenarios/registry-image-platform.md)在部署前确认远端平台、子摘要与 config。遇到[嵌套索引或平台字段缺失](../scenarios/registry-image-platform.md#unresolved-platform)，用[逐层核对](../scenarios/registry-image-platform.md#tree-audit)区分重复路径、多份候选和已清理分支。[Distribution 回环实测](../../labs/oci-registry-platform-gate/README.md#tree-audit)可在 Apple 芯片 Mac 上复现。
 
+发布标签可能指到报告时，先[核实将要部署的 manifest](../scenarios/registry-image-platform.md#artifact-review)。[回环对照](../../labs/oci-registry-platform-gate/README.md#artifact-review)中，报告和镜像使用同一个 amd64 config，改回正确标签后仍可按原摘要区分两者。
+
 若元数据已匹配、但入口仍报启动错误，见 [Registry 通过后的脚本与 helper 核对](../scenarios/registry-image-platform.md#entrypoint-linux-exec)。Linux 主机的直接执行对照不能替代目标容器的冒烟测试。
 
 [Java CI 还没启动 Maven](../scenarios/java-ci-maven-bootstrap.md)：[Wrapper 冷启动实测](../../labs/maven-wrapper-bootstrap/README.md)区分发行包下载、校验、现成解包缓存与 POM 失败；固定官方包摘要，不清共享依赖缓存；[CI 只重试发行包下载](../scenarios/java-ci-maven-bootstrap.md#ci-download-retry)，项目 Verify 单独运行；[标准 Central 连续 429 的归档回退](../scenarios/java-ci-maven-bootstrap.md#central-429-archive)仍使用同版本和同一固定摘要。

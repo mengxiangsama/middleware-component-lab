@@ -330,6 +330,7 @@
 
 | 组件 | 常见用法 |
 | --- | --- |
+| [Distribution](docker-build.md) | OCI 镜像仓库。**本机实测** · [发布标签指向报告与镜像平台核对](../scenarios/registry-image-platform.md#artifact-review)。 |
 | [Docker BuildKit](docker-build.md#docker-buildkit) | Dockerfile、JAR 打包、构建上下文、多阶段构建和镜像检查 |
 | [Jib Maven](docker-build.md#jib-maven) | 从 Maven 导出分层 OCI 镜像。**联调实测** · [核对只改 Java 源码时的层摘要](../../labs/jib-java-layered-tar/README.md)。 |
 | [Docker Compose](docker-build.md#docker-compose) | 多容器启动、健康检查、依赖顺序和日志 |

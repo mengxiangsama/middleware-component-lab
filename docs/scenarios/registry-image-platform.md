@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 本地拉到了镜像，但要部署的目标仓库可能没有 amd64，或 tag 被覆盖到其他构建。检查本地平台、远端 tag 和远端镜像内容是三件事。
 
-**建议怎么使用？** 先查目标节点及调度约束，再查部署目标 registry 的 tag。扁平索引中定位目标平台的子 manifest，再核对引用的 config。单 manifest 直接看 config。如果外层还有未解析的分支，先暂停自动发布，按[固定根摘要逐层核对](#tree-audit)后再决定是否补推。
+**建议怎么使用？** 先查目标节点及调度约束，再查部署目标 registry 的 tag。扁平索引先定位目标平台的子 manifest，单 manifest 可直接读取。两种情况都先核对[发布标签与制品用途](#artifact-review)，再查镜像配置。如果外层还有未解析的分支，先暂停自动发布，按[固定根摘要逐层核对](#tree-audit)后再决定是否补推。
 
 | 选项 | 适合哪些情况 | 证据 |
 | --- | --- | --- |
@@ -36,6 +36,23 @@
 接在发布流水线的只读检查阶段。清理与核对并发时，保留错误中的根和子摘要。若有可信的原件，恢复缺失内容后按**原根摘要**重试。若源内容改变，发布新索引并按新摘要重新验收，不能把新 tag 的结果记到旧版本。
 
 2026-12-15 在 macOS arm64、Go 1.24.2、Python 3.13.7、Distribution 3.0.0 上运行 `sh labs/oci-registry-platform-gate/verify.sh`。真实回环仓库验证嵌套唯一命中、两种多路径、tag 改指、子索引删除与恢复。见[检查器](../../labs/oci-registry-platform-gate/platform_gate.py)、[数据与断言](../../labs/oci-registry-platform-gate/verify.py)和[核对输出](../../labs/oci-registry-platform-gate/README.md#tree-audit)。只验证元数据，未验证 containerd 选取、ACR 权限或 ACK 启动。
+
+<a id="artifact-review"></a>
+## 发布报告和镜像都写着 amd64，部署流水线该拿哪个摘要？
+
+**解决什么问题？** 仓库里的批次报告复用了镜像 config，标签也可能指错。平台相符无法证明这个 manifest 应交给部署步骤。
+
+**建议怎么用？** 发布时分开记录镜像和报告的用途与摘要。部署前按可信记录去目标仓库核对镜像 manifest。单平台可直接验已知镜像摘要。要检查整份交付，选[逐层核对](#tree-audit)，多读其他平台的分支。
+
+[检查器](../../labs/oci-registry-platform-gate/platform_gate.py)遇到已读正文的 `artifactType` 或 `subject`，以及子描述符的 `artifactType` 时暂停复核。关联声明本身不足以判定内容类型。收到 `platform unresolved` 时停止传递摘要，核对发布记录，别把它当成缺平台。改回正确标签后重新核验，后续按核实过的摘要交接。
+
+macOS arm64 准备 Python 3、Go 1.23.7 或以上、curl、tar、shasum 和下载网络。从仓库根运行[脚本](../../labs/oci-registry-platform-gate/verify.sh)。
+
+```sh
+sh labs/oci-registry-platform-gate/verify.sh
+```
+
+**2026-12-16 实测**　Distribution 3.0.0 回环仓库中，13 个需复核的引用分别用默认和全树模式检查，均退出 1 且标准输出为空。标签改回普通镜像后恢复，旧报告摘要仍被拦截。另验只在 ARM 分支正文标注报告时，默认模式能选中 amd64，但只有全树模式发现该报告。[数据和断言](../../labs/oci-registry-platform-gate/verify.py) · [前后对照、命令与证据](../../labs/oci-registry-platform-gate/README.md#artifact-review)。未测试无标记制品识别、签名验证或实际容器启动。
 
 <a id="entrypoint-linux-exec"></a>
 

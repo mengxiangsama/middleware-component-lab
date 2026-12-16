@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** ACK 节点需要 linux/amd64。目标仓库的同名 tag 可能只剩 arm64，也可能把 amd64 放在内层索引里。把后者误判为缺架构会导致无谓重建。另有一个直接匹配时，忽略未核实的分支还可能错误放行。
 
-**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 直接验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。另行确认节点所需 CPU 变体和运行能力。
+**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 先核对[制品用途](#artifact-review)，再验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。另行确认节点所需 CPU 变体和运行能力。
 
 1. 从已有授权的发布环境查节点标签，例如 `kubectl get nodes -L kubernetes.io/arch`，确认实际会调度到哪个架构。若节点混合，明确全架构需求，或相应约束调度。用 `docker buildx imagetools inspect TARGET/REPO:TAG` 查远端，不用本地 `docker image inspect` 代替；对单 manifest 还要使用当前 OCI 客户端读取该 digest 的 config。这样才能分开网络失败、找不到 tag、没有目标平台及 metadata 不一致。
 2. 通过后以受验证的索引摘要部署多架构，或在既定平台的调度约束下 pin 子 manifest 摘要。摘要必须来自 **目标** repo；只剩 tag 而发行仓库清理了旧摘要时仍不能拉取。真正发布前仍需签名、权限、层完整性以及实际拉取/启动验证。
@@ -11,6 +11,8 @@
 ```sh
 sh labs/oci-registry-platform-gate/verify.sh
 ```
+
+<a id="registry-setup"></a>
 
 从仓库根运行。准备 Python 3（开启断言）、tar 和 curl，按主机选择 [verify.sh](verify.sh) 对应的依赖。可把下表对应归档的路径作为唯一参数，省去下载，仍会校验固定 SHA-256。摘要不符时先核对上游发布内容，不跳过校验。
 
@@ -30,7 +32,7 @@ sh labs/oci-registry-platform-gate/verify.sh
 | --- | --- |
 | 返回平台、根摘要、manifest 摘要和 config 摘要 | 在本例支持的范围内匹配。单 manifest 的根与 manifest 摘要相同。按计划调度的平台逐个验证，再做实际拉取、验签和启动检查 |
 | `platform absent from direct index declarations` | 扁平索引的直接声明都可判读，但没有目标平台。先核对是否用错仓库或 tag、转存是否只推了单架构，再决定是否补发 |
-| `platform unresolved` | 存在嵌套索引、无法归类的子类型或不完整的平台。即便有一个直接匹配，也不输出部署摘要。先检查未解析分支 |
+| `platform unresolved` | 存在嵌套索引、需复核的制品声明、无法归类的子类型或不完整的平台。即便有一个直接匹配，也不输出部署摘要。先检查未解析分支 |
 | `multiple matches`、config 冲突、HTTP 404 或传输失败 | 分别查 CPU 变体和选择策略、重核元数据、检查引用是否保留或恢复连接。网络失败不能用来推断镜像平台 |
 
 [OCI 索引规范](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)允许嵌套和省略 `platform`。这里的严格条件是实验的发布策略。直接子项要有明确的 `os` 和 `architecture`，按小写名称比较。带空格、`unknown` 或未识别的附加制品都需复核，不据此宣称索引损坏。默认模式不递归选取叶子。
@@ -98,6 +100,51 @@ PASS missing sibling HTTP 404 blocks direct match; same digest restored, audit i
 7 种异常各交换先后顺序一次，覆盖外层与叶子声明冲突、平台字段残缺、重复摘要的错误长度、未知类型、附加制品声明和变体冲突。按路径计数，根深度为 0，最多向下走 8 层，索引与 manifest 合计最多访问 64 次，单份元数据上限 4 MiB。不会自动忽略证明材料或任意制品。未验证层完整性、签名、CPU 指令集兼容性、运行时拉取与启动、真实云仓库或跨仓库垃圾回收。
 
 参考 [OCI 索引与匹配顺序](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)、[描述符](https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md)、[镜像配置](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md)、[Distribution API](https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md) 和 [Distribution 3.0.0 配置](https://github.com/distribution/distribution/blob/v3.0.0/docs/content/about/configuration.md)。
+
+<a id="artifact-review"></a>
+
+## 发布标签指到了报告，为什么平台检查仍会返回 amd64？
+
+**解决什么业务问题？** 交付流水线把应用镜像和批次报告写入同一目标仓库。报告沿用了应用的镜像配置，配置里的系统和架构均符合节点要求。部署步骤如果只核对 config，就可能收到报告的 manifest 摘要。
+
+**建议怎么使用？** 让发布步骤分别记录镜像和报告的仓库、用途与摘要。在部署前对照可信发布记录，从目标仓库按摘要读取元数据。遇到无法确认用途的引用，暂停交接，保留原始摘要，不自动挑下一项或重建。
+
+### 在哪里判断
+
+[检查器](platform_gate.py)中的 `require_image_role` 核查索引或 manifest 正文，`select_direct` 核查扁平索引的直接描述符。按核对范围选择模式。
+
+| 发布条件 | 读取范围及取舍 |
+| --- | --- |
+| 已知单平台镜像摘要，或只想核对扁平索引选中的平台 | 默认模式读根、所有直接描述符和选中子 manifest，再核对 config。成本较低，其他平台叶子的正文可能没被读到 |
+| 要核对整份多平台交付，或怀疑其他分支混有报告 | [全树模式](#tree-audit)按路径检查。遇到未决项即停。多次读取有额外成本，超过深度或访问次数上限仍须人工核对 |
+
+两种模式都对所读索引或 manifest 正文的 `artifactType`、`subject` 和索引子描述符的 `artifactType` 保守处理。`subject` 表示与另一个 manifest 的关联，不能单凭它认定内容是报告。正常镜像描述符也可能声明类型。这里暂停是发布方的复核策略，仓库仍能保存和返回这些对象。
+
+### 复现和核对
+
+在 macOS arm64 准备 Go 1.23.7 或以上、Python 3（开启断言）、curl、tar、shasum 和源码下载网络。从仓库根运行[脚本](verify.sh)。可按[依赖说明](#registry-setup)传入已下载的固定源码归档。
+
+```sh
+sh labs/oci-registry-platform-gate/verify.sh
+```
+
+[exercise_roles](verify.py) 向真实的临时回环 Registry 写入一个批次差异为 3 的合成 JSON 报告，使用与 amd64 镜像完全相同的 config 描述符。另建只带 `subject` 的关联对象。13 个测试引用包含报告的标签和摘要、关联对象摘要、两种被选中的子 manifest、两种根索引、仅描述符声明类型的普通镜像、只有带类型报告的索引，以及同平台和异平台报告各放首尾两种顺序。
+
+2026-12-16，macOS 26.5 arm64、CPython 3.13.7、Go 1.24.2、Distribution 3.0.0。用同一组输入核对[修改前的检查器](https://github.com/mengxiangsama/middleware-component-lab/blob/2469db2bfde724a3746fa5ad58109689889c8953/labs/oci-registry-platform-gate/platform_gate.py)，默认模式 10 次返回摘要、1 次报缺平台、2 次报多匹配。报告标签直接返回了报告的摘要。原全树模式 13 次均为未决。修复后运行上方脚本应退出 0，并包含以下三行。
+
+```text
+PASS role cases=13 x 2 modes: unresolved, exit 1, empty stdout
+PASS marker only inside ARM sibling: direct selects AMD64, tree pauses
+PASS retag selects image; pinned report still blocked despite identical AMD64 config
+```
+
+- 脚本验证了 13 个引用各两种模式。这 26 次检查子命令均退出 1，标准输出为空，标准错误含 `platform unresolved` 和对应字段。流水线应按退出码停止，并清空本次候选输出，避免沿用上次的摘要。
+- 另做范围对照。ARM 报告的描述符省略类型标记，只有其正文带标记。查 amd64 时，默认模式返回正确的 amd64 镜像，全树模式暂停。因此需要核对整份索引时应使用 `--tree`。
+- 恢复时先从发布记录核准镜像 manifest。将测试标签从报告改回原镜像后，两种模式下，通过该标签和通过原镜像摘要查到的结果一致，按旧报告摘要重试仍被拦截。并发改标签时，后续步骤继续传递已核实的摘要，不重新取标签。
+
+本次只验证元数据交接。未验证无标记制品的内容分类、签名、构建证明真伪、云端仓库、容器拉取或启动。普通镜像也使用合成层。需要检查实际启动时另见[入口执行对照](#entrypoint-linux-exec)。
+
+[OCI manifest](https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md) · [索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md) · [描述符](https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md) · [Distribution 源码](https://github.com/distribution/distribution/tree/9ed95e7365224025ee89365e12cf128e1f1bf965) · [回到业务场景](../../docs/scenarios/registry-image-platform.md#artifact-review)
 
 <a id="entrypoint-linux-exec"></a>
 

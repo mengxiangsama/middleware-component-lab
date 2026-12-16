@@ -152,6 +152,86 @@ def exercise(base):
     print("wrong config despite AMD64 label, ambiguous entries and HTTP 404 fail for different reasons")
 
     exercise_tree(base, images, index, publish, cli, http)
+    exercise_roles(base, images, index, publish, cli, blob)
+
+
+def exercise_roles(base, images, index, publish, cli, blob):
+    """A report can reuse the image config. Neither the platform nor that digest selects its role."""
+    amd, config = images["amd64"]
+    x86 = dict(os="linux", architecture="amd64")
+    image = desc(amd, MANIFEST, platform=x86)
+    report_type = "application/vnd.example.batch-report.v1+json"
+    payload = encode({"batch": "fixture", "unmatched": 3})
+    blob(payload)
+
+    def report(arch):
+        body = dict(json.loads(images[arch][0]), artifactType=report_type,
+                    layers=[desc(payload, report_type)])
+        encoded = encode(body)
+        publish(digest(encoded), encoded, MANIFEST)
+        return encoded
+
+    def command(ref, tree):
+        return subprocess.run(cli + (["--tree"] if tree else []) + [ref, "linux/amd64"],
+                              capture_output=True, text=True, timeout=10)
+
+    def refused(ref, tree):
+        result = command(ref, tree)
+        assert result.returncode == 1 and not result.stdout, result
+        assert "platform unresolved" in result.stderr and "platform absent" not in result.stderr, result
+        assert "artifactType" in result.stderr or "subject" in result.stderr, result
+
+    attached = report("amd64")
+    assert digest(attached) != digest(amd)
+    assert json.loads(attached)["config"] == desc(config, CONFIG)
+    # A subject alone is a relationship, not proof of what the attached content does.
+    subject = desc(amd, MANIFEST)
+    related = encode(dict(json.loads(amd), subject=subject))
+    publish(digest(related), related, MANIFEST)
+    publish("release-candidate", attached, MANIFEST)
+
+    cases = ["release-candidate", digest(attached), digest(related)]
+    for label, body, marker in [("report", attached, {"artifactType": report_type}),
+                                ("related", related, {"subject": subject})]:
+        # The descriptor omits the marker. The selected child itself must be read.
+        cases.append(index(label + "-child", desc(body, MANIFEST, platform=x86)))
+        root = encode(dict(schemaVersion=2, mediaType=INDEX, manifests=[image], **marker))
+        publish(digest(root), root, INDEX)
+        cases.append(digest(root))
+
+    other = desc(report("arm64"), MANIFEST, platform=dict(os="linux", architecture="arm64"))
+    marked = dict(other, artifactType=report_type)
+    cases.extend([index("report-only", marked),
+                  index("report-before", marked, image),
+                  index("report-after", image, marked)])
+    # A type on the descriptor alone calls for review, even if the body looks ordinary.
+    declared = dict(image, artifactType=CONFIG)
+    tagged = desc(attached, MANIFEST, platform=x86, artifactType=report_type)
+    cases.extend([index("typed-config", declared),
+                  index("same-platform-first", tagged, image),
+                  index("same-platform-last", image, tagged)])
+    assert len(set(cases)) == len(cases)
+    for ref in cases:
+        for tree in (False, True):
+            refused(ref, tree)
+    print(f"PASS role cases={len(cases)} x 2 modes: unresolved, exit 1, empty stdout")
+
+    # Scope control: direct mode does not fetch a different platform's manifest.
+    mixed = index("body-only-sibling", image, other)
+    direct = command(mixed, False)
+    assert direct.returncode == 0 and json.loads(direct.stdout)["manifest_digest"] == digest(amd)
+    refused(mixed, True)
+    print("PASS marker only inside ARM sibling: direct selects AMD64, tree pauses")
+
+    # Retag the ordinary image. A retry pinned to the old report must stay blocked.
+    publish("release-candidate", amd, MANIFEST)
+    for tree in (False, True):
+        current = verify(base, REPO, "release-candidate", "linux", "amd64", tree=tree)
+        assert current == verify(base, REPO, digest(amd), "linux", "amd64", tree=tree)
+        assert current["root_digest"] == current["manifest_digest"] == digest(amd)
+        assert current["config_digest"] == digest(config)
+        refused(digest(attached), tree)
+    print("PASS retag selects image; pinned report still blocked despite identical AMD64 config")
 
 
 def exercise_tree(base, images, index, publish, cli, http):

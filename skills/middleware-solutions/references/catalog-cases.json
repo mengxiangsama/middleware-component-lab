@@ -2227,6 +2227,43 @@
     ]
   },
   {
+    "question": "部署流水线拿到了批次报告的摘要，明明 config 是 linux/amd64，为什么没选到应用镜像？",
+    "index_cues": ["发布标签指到批次报告"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "目标仓库的 manifest 只有 subject 关联，没有声明制品类型，能断定它是报告吗？",
+    "index_cues": ["镜像清单只有subject关联"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "amd64 报告和镜像共用配置，artifactType 只出现在描述符时，可以直接选第一个吗？",
+    "index_cues": ["同平台报告与镜像共用config"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "只想部署 amd64，ARM 分支的正文才写了报告类型，怎样核对整份发布物？",
+    "index_cues": ["其他平台分支正文才标制品"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "发布标签已从报告改回镜像，按原来固定的报告摘要重试会通过吗？",
+    "index_cues": ["改回镜像标签仍拿旧报告摘要"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "仓库实测过仅从没有用途标记的镜像层内容自动识别报告吗？",
+    "index_cues": ["无标记镜像层内容自动识别报告"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发布标签指到批次报告"], "scenarios": ["registry-image-platform"]}
+  },
+  {
     "question": "上线前怎样查完多层镜像索引，确认仓库实际只有一条 linux/amd64 路径？",
     "index_cues": ["镜像逐层核对", "唯一amd64路径"],
     "scenarios": ["registry-image-platform"],

@@ -69,6 +69,15 @@ def platform_token(value):
             and re.fullmatch(r"[a-z0-9][a-z0-9._-]*", value) is not None)
 
 
+def require_image_role(body, *, direct_path=()):
+    """Pause deployment for review. A subject is a relationship, not an artifact classifier."""
+    for field in ("artifactType", "subject"):
+        if field in body:
+            # Tree traversal already adds the root and child digests to errors.
+            prefix = f"platform unresolved at {' -> '.join(direct_path)}: " if direct_path else ""
+            raise GateError(f"{prefix}review {field} before deploying")
+
+
 def select_direct(children, os_name, arch):
     """Only decide uniqueness or absence when all direct entries are classifiable."""
     if not isinstance(children, list):
@@ -77,6 +86,9 @@ def select_direct(children, os_name, arch):
     unresolved = set()
     for entry in children:
         descriptor(entry)
+        if "artifactType" in entry:
+            unresolved.add(f"artifactType on child descriptor {entry['digest']}")
+            continue
         media = entry.get("mediaType")
         if media in INDEXES:
             unresolved.add("nested index")
@@ -110,8 +122,7 @@ def inspect_tree(root, mime, obj, target, manifest, read_config):
     def walk(kind, body, path, labels):
         nonlocal nodes, leaves
         nodes += 1
-        if "artifactType" in body or "subject" in body:
-            raise GateError("unclassified artifact or subject")
+        require_image_role(body)
         if kind in INDEXES:
             entries = body.get("manifests")
             if not isinstance(entries, list) or not entries:
@@ -120,7 +131,9 @@ def inspect_tree(root, mime, obj, target, manifest, read_config):
                 if len(path) > 8 or nodes >= 64:
                     raise GateError("tree traversal limit exceeded")
                 ref, _ = descriptor(entry)
-                if entry.get("mediaType") not in INDEXES + MANIFESTS or "artifactType" in entry:
+                if "artifactType" in entry:
+                    raise GateError(f"unclassified child {ref}: artifactType on child descriptor")
+                if entry.get("mediaType") not in INDEXES + MANIFESTS:
                     raise GateError("unclassified child type")
                 child_labels = labels
                 if "platform" in entry:
@@ -206,9 +219,11 @@ def verify(base, repo, reference, os_name, arch, *, tree=False):
     root, mime, obj = manifest(reference)
     if tree:
         return inspect_tree(root, mime, obj, (os_name, arch), manifest, read_config)
+    require_image_role(obj, direct_path=(root,))
     if mime in INDEXES:
         entry = select_direct(obj.get("manifests"), os_name, arch)
         child, _, obj = manifest(entry["digest"], entry)
+        require_image_role(obj, direct_path=(root, child))
     else:
         child = root
     config_digest, cfg = read_config(obj)
