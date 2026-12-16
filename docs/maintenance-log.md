@@ -5518,3 +5518,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　`sh labs/meilisearch-storefront/verify-mysql-projection.sh`，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2，MySQL 8.0.46 InnoDB 回环 TLS＋Meilisearch 1.58.0 回环 HTTP。真实任务缺主键失败，进度保持不动；改名任务成功但进度写入前注入失败且源已删除，新连接补扫后 adapter 无结果，另一个 charger 保留，旧改名不复活，较高版本显式恢复才查到 lamp。原筛选、排序和缺货更新回归通过。未验网络断线、进程崩溃、多发布者、CDC 或生产。
 
 **检索与清理**　50 场景、455 标注用例、格式和项目发现通过，未调用客户端模型。MySQL、Meilisearch、驱动、下载及解包已清理，Docker 不存在、JAR 基线不变，不动共享缓存。远端核查后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/94b77b249a63a254adeb8e459cbbca7bf2f17a9a)。
+
+## 2026-12-16 09:00（北京时间）· 原 AOF 恢复也不能只看待确认数
+
+**选题与入口**　从 `5dc5ce0` 同步。既有无持久化与旧 RDB 恢复不同，原 AOF 可保留 PEL，却不能证明每条已做或业务全收到。[发货任务超时重领](scenarios/shipment-task-lease-recovery.md#aof-pel-restart)加入相应分支，更新组件、待办与 Skill。参考 Redis 持久化官方文档。首次并行双目标编译出现对象被清理，改为依次构建两个目标并重新从官方包全量通过。
+
+**实测**　`sh labs/redis-mysql-shipment-trim-recovery/verify.sh --aof`，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、Redis 7.4.12 `appendfsync always` 与 MySQL 8.0.46 回环 TLS。只强停隔离 Redis；重用原 AOF 后 101 已 ACK 未回到待确认、102 已落库只重放、103 才新做，旧 ACK 被拒。即使待确认归零，MySQL 补扫找出从未入队的 104，最终四条原任务各一条结果。原 `--rdb` 回归通过。未验停电、损坏 AOF、AOF 重写、主从、双库回退或生产发货。
+
+**检索与清理**　50 场景、456 标注用例，格式与项目发现通过，未运行客户端模型。两套测试的 Redis/MySQL、下载、编译、解包、AOF 和数据都清理。Docker 不存在，JAR 基线不变，不动共享缓存；远端确认后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5081ff53c49b8c995d18c5a5ddf966069baa8d73)。
