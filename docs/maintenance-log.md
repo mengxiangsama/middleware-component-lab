@@ -5788,3 +5788,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64，ClickHouse 22.8.5.29 真实单节点。`sh labs/clickhouse-card-closing-price/verify.sh` 与 `--snapshot` 通过，快照复验两次。相同重投仍为 11.5000；19.2500 同号晚到后候选报冲突、金额为空、没有写入第 3 版；权威序号 3 修正为 10.2500 后发布 30 行，原版与之后新报价覆盖日不变。未覆盖真实采集、多源裁决、并发发布或 BI。
 - Skill：52 场景和 566 条问例、格式及云端本地发现有无对照通过，未运行模型或用户侧客户端。
 - 清理：本轮测试单节点已退出，临时实例、固定校验发行包、二进制和发现入口已清；无镜像、无 JAR 改变，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/82c593986ca712f6c5b4f532c08bd3a1f9fbf661)。
+
+## 2026-12-17 04:00（北京时间）· 已结转佣金，晚退款不追缴结案
+
+- 选题：此前能登记晚退款待核对，却没有结案边界；补齐同库不可变决议、待办读法、场景与 MySQL 入口，并保留实际追缴待办。
+- 实测：托管 Linux x86_64，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2，`sh labs/mysql-commission-settlement/verify.sh --review-close` 及 `--refund-release` 通过。实际主键等待决定唯一决议；回滚保留两条待办，结案后只剩 R2，回调重送不重开 R，同证据重放、不同证据不覆盖；可提现 199 分与流水保持不变。未验真实财务权限、审批、追缴、渠道或提款。
+- Skill：52 个场景、567 条问例和格式通过，云端本地发现有无对照通过，不含模型调用。
+- 清理：隔离实例、发行件、驱动、临时目录和发现入口已清；无 Docker 镜像，无新 JAR，未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ebb444f9ee342dd242c65011bfe12ea30c9af50)。
