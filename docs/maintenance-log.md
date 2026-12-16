@@ -5584,3 +5584,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　教程片段与 DuckDB 分区、买家去重和首付口径回归通过。Maven 通过 11 项，跳过 3 项依赖 RocketMQ 的测试。整合后重跑完整入口、Skill 格式与链接检查及 50 场景、476 条标注用例。沿检索流程新增五问命中，缺少统一会员键时自动识别自然人仍为缺口。另查 27 条既有线索，含远端新用例。未安装或调用客户端 Skill。
 
 **清理**　23 个登记进程组均已退出。临时数据库、Parquet、DuckDB 依赖、构建 JAR 和本轮 Maven 目录已清理。Docker 仅清点。一次性检出、整合补丁和校验依赖保留至远端核实，后续清理记入本机活动记录。
+
+## 2026-12-16 14:00（北京时间）MySQL：相同运单号的迟到签收按原签发归属
+
+- 选题：main 已验子母单和供应商范围内的运单批次，但号码复用后按「最近一条」会签错包。新增 MySQL 签发作用域、待核对回执及 Skill 用法；对照 [MySQL 二进制字符串](https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html)、[8.0.46 InnoDB 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)和原子母单例。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b25675da00c3e656e8ba170a6f834cfc93662972)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL Community 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。执行 `sh labs/mysql-carrier-label-identity/verify.sh`，只看同账号号码的对照选到 P2；缺引用、错账号、号码不符仅持久化待核对，零签收。旧原引用只签 P1，重送回原结果，同事件改引用冲突，P2 仍未签；不同承运账号分开签 P3/P4，`123` 的引用只签 P5，六条原行分配未变。复用是合成假设，未验证实际承运商、鉴权、签发改绑、撤签、同键并发或迁移。
+- `sh labs/mysql-shipment-line-allocation/verify.sh --waybill` 回归，签收件数 2/2/2/3/3；50 场景/477 检索用例、Skill 结构、发现对照、脚本语法及差异检查通过，未调用真实客户端或模型。进程与本轮下载依赖和临时库退出清理，JAR 基线无变化；没装 Docker、没动镜像和共享缓存。
