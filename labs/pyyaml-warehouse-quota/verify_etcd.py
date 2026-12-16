@@ -63,7 +63,8 @@ def pause_before_txn(db, root, attempt, change, *, submit=register):
     assert db.read(plan_key(attempt)) == (0, None)
 
 
-def lose_reply(db, root):
+def without_reply(db, observed_key):
+    """Send one real transaction, let another connection observe it, skip the response."""
     class Unread(Gateway):
         def post(self, path, payload):
             if path != "kv/txn":
@@ -73,13 +74,18 @@ def lose_reply(db, root):
                                {"Content-Type": "application/json"})
                 # Observe the commit independently. Never consume the sender's response.
                 deadline = time.monotonic() + 4
-                while not db.read(plan_key("lost"))[0]:
+                while not db.read(observed_key)[0]:
                     if time.monotonic() > deadline:
                         raise AssertionError("commit not observed")
                     time.sleep(0.02)
             raise ConnectionAbortedError("fixture closed without reading the reply")
 
-    must_raise(ConnectionAbortedError, register, Unread(db.port), root, "lost", DEMAND)
+    return Unread(db.port)
+
+
+def lose_reply(db, root):
+    must_raise(ConnectionAbortedError, register, without_reply(db, plan_key("lost")),
+               root, "lost", DEMAND)
     mod, receipt = db.read(plan_key("lost"))
     assert receipt["picked"] == {"east": 12, "west": 30}
     return mod, receipt

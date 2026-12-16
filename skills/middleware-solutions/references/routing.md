@@ -96,6 +96,7 @@
 | Nacos 活动提示已发布，横幅和详情仍是旧版，重订阅会回退吗 | [语言包整体验证与本地版本](../../../docs/scenarios/localized-promotion-template.md#nacos-listener) | 核对剩余金额和两个键。新订阅没有历史时不能靠本地序号防倒退。若问的是拣货中的仓区额度，查[配额版本](../../../docs/scenarios/warehouse-quota-reload.md)。 |
 | 两仓文件只到一半、旧线程晚切换或一批多拣少拣 | [YAML 配额清单与请求快照](../../../docs/scenarios/warehouse-quota-reload.md#yaml-file-release) | 核对必填仓、各文件摘要和版本。进程内能拒绝迟到的旧版，新进程无法仅凭还原后的目录识别回退。区分 MySQL 引用回收和 Nacos 活动文案。 |
 | 两名发布者抢同版、配额候选已落盘、发布中断或获批文件损坏 | [同机发布与批准竞争](../../../docs/scenarios/warehouse-quota-reload.md#concurrent-publishers) | 发布者按业务版本和摘要隔离目录，比较编辑时的批准键修订。区分重载线程、拣货尝试号竞争和 MySQL 旧版引用回收。未验证跨机挂载。 |
+| 仓区配额发布没收到回复，已经再换版，或两人提交内容相同 | [按发布请求号查回执](../../../docs/scenarios/warehouse-quota-reload.md#publication-receipt) | 要查哪次编辑获批，按原发布号核对基线、目标版和两仓摘要。只看当前内容相同无法归因。若查哪批货按什么配额拣，走[拣货尝试号](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission)。 |
 | 恢复整套拣货配置后额度变大、审批刚调低、计划创建丢回复 | [独立批准记录与计划登记](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission) | YAML 只证明本地内容。etcd 中按批准键修订和原尝试号登记，已提交只重放。区分 MySQL 引用回收、真实派单终态及 etcd 一起回退。 |
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |

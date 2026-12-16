@@ -128,7 +128,7 @@ python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
 python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
 ```
 
-macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、pip、curl、unzip、shasum。在临时目录安装依赖，验证本节和[同机多发布者](#concurrent-publishers)两种路径，退出时清理。
+macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、pip、curl、unzip、shasum。在临时目录安装依赖，依次验证计划登记、[同机多发布者](#concurrent-publishers)与[按发布号查回执](#publication-receipt)，退出时清理。
 
 ```sh
 (
@@ -147,6 +147,7 @@ macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、p
   export ETCD_BIN="$work/etcd" PYTHONPATH="$work/deps" PYTHONNOUSERSITE=1
   python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
   python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py
+  python3 -B labs/pyyaml-warehouse-quota/verify_receipts.py
 )
 ```
 
@@ -186,7 +187,7 @@ PASS recovery: unreachable endpoint stopped work, original attempt registered 9/
 
 ### 最小接入与复现
 
-使用 Python 3.10+、[PyYAML 6.0.3](requirements.txt) 和 etcd 3.6.8。按[上方运行步骤](#etcd-picking-admission)准备独立 Python 环境，把 etcd 放到 PATH 或设置 `ETCD_BIN`。macOS arm64 可直接运行上面的临时下载脚本，一次验证两种发布路径。以下示例从仓库根执行，启动器只连接临时回环节点。
+使用 Python 3.10+、[PyYAML 6.0.3](requirements.txt) 和 etcd 3.6.8。按[上方运行步骤](#etcd-picking-admission)准备独立 Python 环境，把 etcd 放到 PATH 或设置 `ETCD_BIN`。macOS arm64 可直接运行上面的临时下载脚本，同时验证按发布号保存回执的路径。以下示例从仓库根执行，启动器只连接临时回环节点。
 
 ```sh
 (
@@ -237,8 +238,78 @@ PASS killed after approval: v4 visible, repeat=REPLAY, recovered attempt=6/15
 | 故意损坏当前西仓文件 | 保留第 2 版也不回退，不新增计划。原回执仍可读。原版重交不会修补坏目录。复核原始输入后，另发业务第 4 版的 6/15。 |
 | etcd 已应答，发布进程向调用方返回前被强停 | 重新读取批准键确认第 4 版，原内容再交返回 `REPLAY`，修改修订不变，先前未登记的尝试按 6/15 成功。 |
 
-只在当前批准内容完全相同时把重交视为重放。并发提交相同内容仍可能先收到冲突，先核对现行批准记录。若已有更新版本，单凭当前值无法断言先前操作是否曾生效。需要历史审计时另留发布回执。
+只在当前批准内容完全相同时把重交视为重放。并发提交相同内容仍可能先收到冲突，先核对现行批准记录。若已有更新版本，单凭当前值无法断言先前操作是否曾生效。若要区分哪次请求成功，见[按发布请求号保留批准回执](#publication-receipt)。
 
 本例假定同一用户可读写受信目录，所有发布者只追加已校验目录，所有新计划通过同一批准键准入。落选候选和历史目录会占空间，不按最新文件时间选版或自动清除。未测跨主机挂载、目录回收、断电持久性、etcd 集群故障、etcd 与文件同时回退、外部设备派单或库存扣减。
 
 [etcd 事务语义](https://etcd.io/docs/v3.6/learning/api/#transaction) · [JSON 网关](https://etcd.io/docs/v3.6/dev-guide/api_grpc_gateway/) · [官方条件事务示例](https://github.com/etcd-io/etcd/blob/v3.6.8/tests/integration/clientv3/examples/example_kv_test.go) · [Python 目录改名](https://docs.python.org/3.13/library/os.html#os.rename) · [场景与选型](../../docs/scenarios/warehouse-quota-reload.md#concurrent-publishers)
+
+<a id="publication-receipt"></a>
+
+## 第 2 版发布超时，第 3 版已经生效，怎样核实第 2 版有没有成功？
+
+**解决什么业务问题？** 运营把两仓每批限额从 12/30 调为 9/21，没等到回复。另一位管理员后来调为 6/15。查询当前值不能判断第一次编辑是否获批，直接重发也可能误把同事的修改改回去。
+
+**建议怎么使用？** 只关心当前配置时，用[按内容发布](#concurrent-publishers)即可。需要追查每次获批操作、且有独立 etcd 和可信共享目录时，为每次编辑单独分配发布号，同一事务写入生效内容和成功回执。该方式多保留一个键，需要控制写权限与保留期。示例限同机、一个拣货线、少量配置更新。
+
+### 接入与恢复
+
+1. **打开编辑页**时保存业务版本 `expected` 和批准键的 `mod_revision` 即 `expected_mod`。提交前保存不可复用的发布号、目标版本和两仓文件原始字节。文件按仓分别算摘要，即使只改了空白也视为不同输入。绑定的是请求，操作员身份仍需上层鉴权。
+2. **发布接口**调用 [receipts.publish](receipts.py)。再次收到已成功的请求时，只有原基线、目标版和两仓摘要完全相同才回原修订。新请求必须基于现行批准、业务版本递增，并通过[两仓文件校验](release.py)与[目录交付](publishers.py)。落盘只表示候选已就位。
+3. **生效点**在 [Gateway.put_many_if](admission.py)。用 `/v3/kv/txn` 比较批准键修改修订没有变化且 `publications/<发布号>` 不存在，再同时写批准键和回执键。两键具有同一提交修订。两人提交相同版本和文件，只有获批的发布号有记录。若同号并发，条件失败方再读该号，精确匹配才当重放。
+4. **超时或重启**先调用只读的 `lookup(db, request)`。返回原提交修订和请求内容时，核对原始编辑数据。这里的修订是 etcd 写入序号，业务版本另从 `receipt["approved"]["revision"]` 读取。返回 `(0, None)` 只表示查询时没看到成功回执，原事务仍可能在途。仍允许生效时才用原号原参重试，收到 `Conflict` 先查清差异。服务不可达时不要推断失败。现行批准缺失时停止新发布，历史回执不能授权自动恢复。
+5. **调度**继续按拣货尝试号调用 [plan](publishers.py)。查到早先的成功回执不会切换现行批准，也不会重新派发已登记的计划。
+
+### 最小运行与结果核对
+
+Python 3.10+、[PyYAML 6.0.3](requirements.txt)、etcd 3.6.8。保持断言开启，设置 `ETCD_BIN` 指向本机可执行文件或将其放入 PATH。下列两段都从仓库根运行，各自启动独立回环单节点和临时数据目录。macOS arm64 也可直接执行[上方临时下载及验证脚本](#etcd-picking-admission)，其中包含完整故障用例。
+
+```sh
+(
+  cd labs/pyyaml-warehouse-quota || exit 1
+  python3 -B - <<'PY'
+from admission import ACTIVE
+from publishers import deploy
+from receipts import lookup, publish
+from verify_etcd import V1, V2, exercise, isolated_etcd
+
+def demo(db, root):
+    # 仅在一次性空节点初始化。正式更新从已批准的第 1 版开始。
+    assert db.read(ACTIVE) == (0, None)
+    deploy(db, root, 1, V1, expected=0, expected_mod=0)
+    mod, active = db.read(ACTIVE)
+    edit = dict(expected=active["revision"], expected_mod=mod)
+    commit, replay = publish(db, root, "quota-east-02", 2, V2, **edit)
+    saved, receipt = lookup(db, "quota-east-02")
+    assert not replay and saved == commit
+    assert (saved, receipt["approved"]) == db.read(ACTIVE)
+    assert publish(db, root, "quota-east-02", 2, V2, **edit) == (commit, True)
+    print("approved", receipt["approved"]["revision"], "same receipt on retry")
+
+isolated_etcd(lambda endpoint, member: exercise(endpoint, member, run=demo))
+PY
+)
+```
+
+最小调用输出 `approved 2 same receipt on retry`。继续运行[故障与并发用例](verify_receipts.py)，核对退出码为 0 及以下结果。
+
+```sh
+python3 -B labs/pyyaml-warehouse-quota/verify_receipts.py
+```
+
+```text
+PASS unread v2 response: approval and receipt at same revision, batch-a=9/21
+PASS identical v2: content-only REPLAY, different publication id has no receipt
+PASS compacted v2 history: original receipt replayed, changed edit rejected
+PASS active v3 unchanged: batch-a replay=9/21, new batch-b=6/15
+PASS concurrent edits: same id same bytes replay; distinct ids or changed bytes one winner only
+PASS missing active key: historical receipt readable, no new approval or receipt
+```
+
+**2026-12-16 实测**，macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8（`4e814e2`）。每仓需求 40 件。[原例程](https://github.com/mengxiangsama/middleware-component-lab/blob/76aef1fdbe47aff5f55f6b3f81c0586cb2ff80ed/labs/pyyaml-warehouse-quota/admission.py)在内容相同的第二次提交时返回 `REPLAY`，换版后重交曾经成功的内容却会冲突。它只能判断当前内容。
+
+- [未读回复用例](verify_etcd.py)把真实事务送至网关，用独立连接观察提交后关闭发送连接，未读取响应。先读到第 2 版历史，再按第 3 版的修订执行压缩，确认旧修订查询明确返回已压缩。原发布回执仍是单独保留的当前键值，重试前后批准键的值与修订都未变。
+- 两个线程交付目录后同步竞争。同号同内容一次提交、一次重放。不同号同内容或同号不同内容均仅一方获批。另核对缺仓不留成功记录、同号改基线或目标版被拒、删除批准键后不自动初始化。
+- 只保留成功回执，不记录所有尝试。旧版发布未写回执时不能追溯补证。回执键不设租约，在需要追查或可能重试期间不得清除或复用。历史压缩只移除旧修订。整库回档可能连新写入的回执一起丢失，需要备份之外的独立证据。未验证回执回收、持续审计存档、集群切换、etcd 和文件一同回退、跨机共享盘或实际设备执行。
+
+[etcd 事务与修订](https://etcd.io/docs/v3.6/learning/api/#transaction) · [历史压缩](https://etcd.io/docs/v3.6/op-guide/maintenance/) · [官方事务与压缩示例](https://github.com/etcd-io/etcd/blob/v3.6.8/tests/integration/clientv3/examples/example_kv_test.go) · [场景选择](../../docs/scenarios/warehouse-quota-reload.md#publication-receipt)

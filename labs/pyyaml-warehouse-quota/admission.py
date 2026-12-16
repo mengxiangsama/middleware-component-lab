@@ -50,14 +50,20 @@ class Gateway:
         return int(row["mod_revision"]), json.loads(b64decode(row["value"]))
 
     def put_if(self, key, value, conditions):
+        return self.put_many_if({key: value}, conditions)
+
+    def put_many_if(self, values, conditions):
+        """Apply all distinct keys at one revision, or leave them all untouched."""
         comparisons = []
         for name, revision in conditions:
             # Zero denotes absence. Nonzero is the observed key modification revision.
             target, field = ("MOD", "mod_revision") if revision else ("VERSION", "version")
             comparisons.append({"key": encode(name), "result": "EQUAL",
                                 "target": target, field: str(revision)})
-        put = {"key": encode(key), "value": encode(json.dumps(value, sort_keys=True))}
-        result = self.post("kv/txn", {"compare": comparisons, "success": [{"request_put": put}]})
+        writes = [{"request_put": {"key": encode(key),
+                                   "value": encode(json.dumps(value, sort_keys=True))}}
+                  for key, value in values.items()]
+        result = self.post("kv/txn", {"compare": comparisons, "success": writes})
         return result.get("succeeded", False)
 
 

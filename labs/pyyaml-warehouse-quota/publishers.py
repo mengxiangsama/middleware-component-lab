@@ -15,12 +15,8 @@ def bundle_dir(root, approval):
     return root / sha256(identity).hexdigest()
 
 
-def deploy(db, root, revision, files, *, expected, expected_mod):
-    """Stage an immutable candidate before asking etcd to make it current."""
-    if type(expected_mod) is not int or expected_mod < 0:
-        raise ValueError("pass the approval key revision observed while editing")
-    frozen = dict(files)
-    candidate = validate_bundle(revision, frozen)
+def stage(root, candidate, frozen):
+    """Deliver a private, validated snapshot without changing the active approval."""
     target = bundle_dir(root, approval_identity(candidate))
 
     # Publish never writes to an existing release. A concurrent identical submission
@@ -28,7 +24,7 @@ def deploy(db, root, revision, files, *, expected, expected_mod):
     with TemporaryDirectory(dir=root, prefix=".incoming-") as tmp:
         staged = Path(tmp) / "bundle"
         staged.mkdir()
-        publish(staged, revision, frozen)
+        publish(staged, candidate.revision, frozen)
         if Quotas(staged).reload() != candidate:
             raise Blocked("staged bundle differs from candidate")
         try:
@@ -38,6 +34,14 @@ def deploy(db, root, revision, files, *, expected, expected_mod):
                 raise
     if Quotas(target).reload() != candidate:
         raise Blocked("stored bundle differs from candidate")
+
+
+def deploy(db, root, revision, files, *, expected, expected_mod):
+    """Content-based approval when the caller only needs the current value."""
+    if type(expected_mod) is not int or expected_mod < 0:
+        raise ValueError("pass the approval key revision observed while editing")
+    frozen = dict(files)
+    stage(root, validate_bundle(revision, frozen), frozen)
     return approve(db, revision, frozen, expected=expected, expected_mod=expected_mod)
 
 

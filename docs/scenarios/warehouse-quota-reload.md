@@ -12,6 +12,7 @@
 | [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
 | [PyYAML ＋ etcd 拣货计划登记](#etcd-picking-admission) | 文件可能随备份回退，有独立的批准依据，能接受核查失败就暂停新增 | 核对版本和摘要，登记时再比较批准键修订及尝试号。同一 etcd 内有效。 |
 | [同机多进程发布 YAML](#concurrent-publishers) | 共享本地目录，两个发布者可能同时基于同一版改动 | 独立候选目录，etcd 条件切换。落选或中断的候选不自动生效。 |
+| [etcd 发布回执](#publication-receipt) | 多位发布者或频繁换版，需要查某次编辑是否成功 | 生效键和回执同事务，压缩旧历史后仍可核对保留的回执。需管理回执的存储与权限。 |
 
 使用 MySQL 管理跨连接的在途计划时，另看[旧版回收](#retention)和[进程异常退出后核对原尝试](#dispatch-recovery)。
 
@@ -67,10 +68,22 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 
 只有一名串行发布者时可用[清单与快照](#yaml-file-release)。如果配额和业务数据已在同一个 MySQL，优先使用[整版事务](../../labs/mysql-warehouse-quota-revision/README.md)。独立目录要另外管理存储空间和生命周期。
 
-- 批准前中断，旧版仍可用。批准结果不明，先查当前批准键。仍是目标版本和内容时重交只返回 `REPLAY`。若已换版，不能用当前值倒推历史，先查发布记录。
+- 批准前中断，旧版仍可用。批准结果不明，先查当前批准键。仍是目标版本和内容时重交只返回 `REPLAY`。这只能确认内容相同。若要追查指定请求，尤其已经再次换版时，见[独立发布回执](#publication-receipt)。
 - 调度调用 `plan`，复用[原尝试号、需求和条件登记](../../labs/pyyaml-warehouse-quota/admission.py)。读取后批准发生变化，旧计划不能写入。当前文件损坏就暂停新增，原号仍可查已登记回执。核实内容后另发新版本，再重试未登记的请求。
 
 从仓库根执行 `python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py`。见[依赖、最小接入与输出](../../labs/pyyaml-warehouse-quota/README.md#concurrent-publishers)和[两个发布进程与强停验证](../../labs/pyyaml-warehouse-quota/verify_publishers.py)。2026-12-15，macOS arm64、PyYAML 6.0.3、etcd 3.6.8 单节点。先获批的 9/21 未被迟到的 18/24 覆盖。批准前强停仍按 9/21 登记。重交第 3 版后切到 6/15。损坏当前文件后，复核原始内容另发第 4 版。即使批准后进程被强停，也能查到已生效的 6/15。只验到计划登记，未验跨主机共享盘、候选目录回收、断电或实际派单。
+
+<a id="publication-receipt"></a>
+
+## 配额发布没收到回复，别人又发了新版，怎么确认上一次是否成功？
+
+**按原发布请求号查批准回执。** 当前配额只能回答现在该用哪一版。两人都提交东仓 9、西仓 21 时，即使当前正好是 9/21，也无法据此判定谁的请求生效。若仅需保证当前一批不混版，可继续用[文件快照](#yaml-file-release)。发布和业务都在 MySQL 的项目可先看[同库版本事务](../../labs/mysql-warehouse-quota-revision/README.md)，这里的历史回执仅验证了 etcd 路径。
+
+- **发布时**，管理端保存独立请求号、打开编辑页时的批准键修订和业务版本、目标版及两仓原文件。用[按号发布](../../labs/pyyaml-warehouse-quota/receipts.py)复用[候选目录交付](../../labs/pyyaml-warehouse-quota/publishers.py)，由[同一笔 etcd 事务](../../labs/pyyaml-warehouse-quota/admission.py)切换批准键并保存成功回执。
+- **回复丢失时**，用 `lookup` 只查原号。核对成功时的基线、目标版本与两仓具名摘要。查不到时保留未知状态，核实后续是否还允许原请求生效。只有仍需发布时才以原号原参重试，不能换成最新基线去覆盖他人的编辑。
+- **核对拣货时**，另按[原拣货尝试号](#etcd-picking-admission)查计划。第 2 版曾获批，不代表它现在生效，也不证明设备执行过。
+
+2026-12-16 在 Mac 上用 PyYAML 6.0.3、etcd 3.6.8 单节点验证。运行 `python3 -B labs/pyyaml-warehouse-quota/verify_receipts.py`。压缩历史后，原发布回执仍指向第 2 版，旧计划重放 9/21，新计划按第 3 版登记 6/15。未测回执被删、整库回档或外部派单。[依赖、接入及证据](../../labs/pyyaml-warehouse-quota/README.md#publication-receipt) · [竞争与压缩断言](../../labs/pyyaml-warehouse-quota/verify_receipts.py) · [不读取事务响应的测试](../../labs/pyyaml-warehouse-quota/verify_etcd.py)
 
 <a id="retention"></a>
 

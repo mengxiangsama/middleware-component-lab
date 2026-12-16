@@ -3923,5 +3923,36 @@
     "index_cues": ["Redis AOF 重启待确认恢复", "待确认恢复仍需查库补扫"],
     "scenarios": ["shipment-task-lease-recovery"],
     "evidence": ["labs/redis-mysql-shipment-trim-recovery/README.md", "labs/redis-mysql-shipment-trim-recovery/verify.sh", "labs/redis-mysql-shipment-trim-recovery/verify_aof.py", "labs/redis-mysql-shipment-trim-recovery/verify_trim.py"]
+  },
+  {
+    "question": "仓区配额发布第 2 版没收到回复，第 3 版已经生效，怎么查第 2 版到底成功过没有？",
+    "index_cues": ["配额发布丢回复后又换版"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/receipts.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/verify_receipts.py"]
+  },
+  {
+    "question": "另一位管理员提交了同样的两仓配置，我怎么证明是自己的发布请求获批了？",
+    "index_cues": ["仓区配额同内容不同发布号"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/receipts.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/verify_receipts.py"]
+  },
+  {
+    "question": "两次点发布共用一个号，一次改了西仓额度，能否判成同一份审批？",
+    "index_cues": ["配额发布同号改内容"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/receipts.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/verify_receipts.py"]
+  },
+  {
+    "question": "etcd 历史压缩后还能查原配额发布记录吗，重试会让后面的拣货批次用回旧配额吗？",
+    "index_cues": ["历史压缩后查配额发布回执"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/receipts.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/publishers.py", "labs/pyyaml-warehouse-quota/verify_receipts.py"]
+  },
+  {
+    "question": "etcd 和两仓配置一起恢复到旧备份，能用同一份备份里的回执自动证明后来一次审批成功吗？",
+    "index_cues": ["配额双回档后自动证明后续审批"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["历史压缩后查配额发布回执"], "scenarios": ["warehouse-quota-reload"]}
   }
 ]
