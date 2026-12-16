@@ -5753,3 +5753,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、JDK 21.0.5、Spring 5.3.31、MySQL 8.0.46 InnoDB 回环 TLS、Connector/J 8.4.0、CPython 3.13.7、PyMySQL 1.1.2。[命令和逐版核账](../labs/spring-mysql-box-gift-transaction/README.md#recover-audit)最终版完整下载一次、预取两次。每次四个 JVM 验证提交回调中断、v3 跳锁先完成、v2 插入回滚再补、提交后退出重扫和同键异内容隔离。仅按当前箱号联查会取错奖品。未测严格顺序、连续调度、多机、外部投递或生产。
 - 原两类代理、HikariCP 6.3.3 连接池和提交监听器回归通过。Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式与链接、52 场景和 550 条标注用例通过。五问定位补扫，单凭当前奖品还原历史仍无匹配，另抽查 17 条原线索。未安装或调用客户端 Skill。
 - 本轮 MySQL 和 Java 进程均已退出。临时数据、测试证书、编译目录、发行包、独立依赖与构建产物已清理。Docker 仅清点。
+
+## 2026-12-17 01:00（北京时间）· MySQL 批量迁移 SKU 与整版最低价
+
+- 选题：已有单 SKU 改价与缓存版本方案，但未验证同一批次互换 SPU 归属和价格。补齐商城报价场景、MySQL 组件入口、待办与问题检索；整批回滚优先于发布中间态。
+- 实测：OpenAI 托管 Linux x86_64、隔离 MySQL 8.0.46/InnoDB 和 PyMySQL 1.1.2。`sh labs/mysql-sku-price-publication/verify-batch.sh` 两次通过：逐件提交出现 20.00/7.00；第二行版本过期则旧归属与第 1 版 5.00/7.00 保持不变；提交后第 2 版为 8.00/9.00，旧只读快照不变，旧版本重放拒绝。未验真实 API、缓存、多个写者、大批量及结算。
+- Skill：52 场景和 551 条问题通过，格式通过；云端 Codex 发现有/无对照通过，无模型调用或用户客户端安装测试。
+- 清理：测试进程和临时实例已退出；本轮下载的发行件、驱动目录和发现对照已移除，JAR 基线不变；无 Docker 镜像或容器，不清共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c9d4c8aa8b4e432de1c6c8e4452ffd86b859b0da)。
