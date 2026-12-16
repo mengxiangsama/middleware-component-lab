@@ -130,4 +130,12 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 如果回执流可重建，不用「同名、同序号、同原文」当旧流证据。优先让首次发布和恢复都固定到不复用的代号物理流/主题。必须保留同名时，在发布计划记录原业务代号与服务端创建时间；读原位置前后核对两者，无法证明原身份就继续暂停，不新绑、不重发。
 
-[步骤及适用边界](../../labs/python-carrier-create-unknown/README.md#stream-generation) · [身份限定代码](../../labs/python-carrier-create-unknown/generation.py) · [同名、同序号及同字节对照](../../labs/python-carrier-create-unknown/verify_generation.py)。JetStream 2.15.3 + SQLite 3.55.0 测得原流可补绑一次，改代或创建时间变化不绑；首次查流后重建也不绑。仅验证恢复绑定，原收件 Worker、灾备克隆和生产接入须另验。
+[步骤及适用边界](../../labs/python-carrier-create-unknown/README.md#stream-generation) · [身份限定代码](../../labs/python-carrier-create-unknown/generation.py) · [同名、同序号及同字节对照](../../labs/python-carrier-create-unknown/verify_generation.py)。JetStream 2.15.3 + SQLite 3.55.0 测得原流可补绑一次，改代或创建时间变化不绑；首次查流后重建也不绑。本段仅验证恢复绑定；不复用物理地址时，可继续看[后续消费门禁](#qualified-intake)。灾备克隆和生产接入须另验。
+
+<a id="qualified-intake"></a>
+
+## 已绑旧票还没收件，Worker 已开始读新流
+
+把代号放进不复用的物理流名和主题。SQLite 保存旧单的完整绑定；Worker 按 Broker 投递元数据核对原流、原序号和主题，再核对正文，写收件箱后才 ACK。已经提交但 ACK 未完成时，原流重投只查询并确认原收件；从新流读到同号同字节时不推进旧单。
+
+[接入与运行](../../labs/python-carrier-create-unknown/README.md#qualified-intake) · [本地收件代码](../../labs/python-carrier-create-unknown/intake_generation.py) · [真实拉取、回滚与重投](../../labs/python-carrier-create-unknown/verify_intake_generation.py)。2026-12-16，JetStream 2.15.3 与 SQLite 3.55.0 联调：新流序号 1 未确认、旧流两次中断后领回并确认，只有一条旧流回执。未验证同物理名灾备、死亡信件流程、实际运单状态写回或承运调用。

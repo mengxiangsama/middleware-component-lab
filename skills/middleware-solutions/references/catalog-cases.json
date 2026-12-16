@@ -4589,5 +4589,11 @@
     "index_cues": ["快递回执同名流重建", "PubAck丢失原序号被复用", "重查期间流换代"],
     "scenarios": ["carrier-create-unknown"],
     "evidence": ["labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/verify_generation.py"]
+  },
+  {
+    "question": "快递回执早已绑到旧流序号 1，新流也收到完全相同的 1，如何避免误收，原流入库后没 ACK 又怎么办？",
+    "index_cues": ["快递回执已绑定后消费切流", "新流同号不入旧票", "写收件后没ACK重投"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_intake_generation.py"]
   }
 ]

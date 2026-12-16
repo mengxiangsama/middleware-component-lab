@@ -308,3 +308,25 @@ python3 -B labs/python-carrier-create-unknown/verify_publication.py "$(command -
 - 未验真实快递渠道、真实网络中断、集群或灾备原样恢复、生产权限、新代通知、已绑定后的消费裁决。
 
 参考：[JetStream 管理 API](https://docs.nats.io/reference/reference-protocols/nats_api_reference)、[流配置文档](https://docs.nats.io/nats-concepts/jetstream/streams)、[服务端流实现 v2.15.3](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go)。
+
+<a id="qualified-intake"></a>
+
+## 回执已补绑但还没入库：消费也要核对物理流
+
+**解决什么业务问题？** 旧快递单已绑定回执流序号 1，消费前迁移了流。新流也有序号 1，甚至重新收到同一原文。如果 Worker 只按序号或正文找单，可能用新流回执推进旧单。
+
+**建议怎么使用？** 新建流时生成不复用的代号，写入物理流名、主题和原发布计划。发布及恢复期间仍保留[原位置和正文核验](#lost-puback)；已绑定后，消费用 JetStream 实际交付的物理流名和流序号匹配 SQLite 原绑定，并核对主题、发布编号、原字节和业务回执。匹配才能写本地收件箱，提交后才 ACK。不要拿正文里的流名或票号代替可信的订阅来源。
+
+1. 管理端创建 `RECEIPTS_<代号>`，主题 `carrier.recheck.<代号>`，正常服务重启不改变；新建物理流必须换代，避免重用旧名和主题。各代分开订阅，待核查不能转成另一代的成功，不要重复下单。
+2. [消费代码](intake_generation.py) 在 SQLite 的 `BEGIN IMMEDIATE` 内重读原绑定，写入带流身份的 inbox。按原票唯一和物理流/序号唯一约束重投。若是新地址、仍未绑定、正文不合格或回执冲突则不入箱、不确认；生产应记录待核查并停相应消费或转有界人工队列，不靠无限重试自动治愈。
+3. 提交前失败无收件记录；提交后 ACK 丢失时，同一原流的重复交付只能查回历史收件并确认。上游允许严格保留同名地址时，[管理 API 前后读](#stream-generation)只能帮助恢复绑定，不能用它假设 ACK 与跨组件核验原子完成。优先不复用物理地址；本例没有覆盖灾备原样复制旧物理名、跨账号同名、运维权限或持久代号登记。投递元数据的可信性来自固定 JetStream 连接、账户和受管订阅。
+
+依赖与[上一例](#stream-generation)相同。从仓库根运行：
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify_intake_generation.py "$(command -v nats-server)"
+```
+
+[回环联调](verify_intake_generation.py)：新、旧物理流都真实送出序号 1，原文和发布编号完全相同。新流未入箱，ACK 进度仍为 0；旧流先注入提交前失败，0 条收件；真实重投后已提交但故意不 ACK，再重投只保留 1 条且旧流 ACK 进度变为 1。2026-12-16，OpenAI 托管 Linux x86_64、CPython 3.12.16、SQLite 3.55.0、NATS Server 2.15.3、nats-py 2.13.0。验证到收件箱，不含承运商、正式运单落库、跨主灾备或权限接入。
+
+参考：[JetStream consumer](https://docs.nats.io/nats-concepts/jetstream/consumers)、[确认模型](https://docs.nats.io/using-nats/developer/develop_jetstream/model_deep_dive)、[nats-py 投递元数据和 ACK 实现](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/aio/msg.py)。
