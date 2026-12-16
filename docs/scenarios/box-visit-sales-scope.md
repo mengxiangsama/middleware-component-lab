@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 页面访问和箱子实付分开 | 详情事件缺箱子键，或订单渠道尚无法确认；保留可解释的现有指标，不能提供箱子访客数 | [错把未知当 0 的 SQL 对照](../../labs/clickhouse-box-visit-sales/README.md)；[页面次数/登录人数口径](visit-pv-uv.md)是独立方案 |
 | ClickHouse 按箱子并列展示 | 两端映射和时间、渠道口径都已确认；访问来源有独立的覆盖状态，订单数据另验完整性 | [ClickHouse 22.8.5.29 实测](../../labs/clickhouse-box-visit-sales/README.md)：B 20 元但访问未知，C 7 元且确实 0 次；A 跨到未完整的一天时区间仍未知 |
-| 访问归因到订单后算转化 | 需要可核验的用户或会话关联、归因窗口和去重策略 | 仅后续设计，不是并列总量相除；未验证 |
+| 已付款订单按最近详情归因 | 两端可核实身份、箱子与归因窗口；仅分配已付款金额，不是转化率 | [最近详情归因](#paid-view-attribution)，ClickHouse 22.8.5.29 合成数据实测 |
 
 业务接入顺序：看板筛选 → 确认两端的稳定箱子键及渠道 → ClickHouse 各自聚合后连接 → 看板区分 0 和 NULL。优先核对一条已知箱子的真实详情事件，再以选 / 不选箱子对照图表实际 SQL；如果只有页面级数据，把箱子选择器限定在实付图即可。实付的落日时点用业务确认的付费时间，不想当然用订单创建。未知的箱子访问不计入某箱子，也不能静默从“完整”校验移除。
 
@@ -29,3 +29,11 @@ sh labs/clickhouse-box-visit-sales/verify.sh
 先对比库中精确编号、原始 JSON token、前端传参和后端绑定，排除长编号舍入。两行同名可以挨在一起，仍用各自的字符串编号作为键和标签之外的筛选条件。保留访问量和金额的数值型，别把所有字段都转成文本。
 
 [MySQL＋JDBC＋Jackson＋Node 点击联调](../../labs/mysql-jackson-box-drilldown/README.md) · [精确参数绑定](../../labs/mysql-jackson-box-drilldown/Verify.java)。数字 JSON 两次都查出 110 分，字符串 JSON 分别查出 110/220 分。命令 `sh labs/mysql-jackson-box-drilldown/verify.sh`。是 JSON 与 SQL 往返，不是 Quick BI 联调，也不改变访问采集和分类口径。
+
+<a id="paid-view-attribution"></a>
+
+## 已付款订单想查来自哪次详情访问
+
+有可靠店铺、箱子、登录用户 ID 和真实付费时间时，可约定以付款前 30 分钟内最后一条合格详情作为归因。ClickHouse 先合并同人同箱同毫秒的候选，再以 ASOF LEFT JOIN 保留一单一行。同入口重复不会多算钱；付款和访问同毫秒、同时多入口或身份缺失时保留未知。午夜看板取北京时间付款日，前一天最后半小时的访问仍可匹配。不能用归因金额掩盖未采到的访问，也不能把两组总量直接相除当因果转化。
+
+[运行命令和证据](../../labs/clickhouse-box-visit-attribution/README.md) · [关联 SQL](../../labs/clickhouse-box-visit-attribution/attribution.sql) · [实测断言](../../labs/clickhouse-box-visit-attribution/verify_attribution.py)。2026-12-16 真实 ClickHouse 22.8.5.29：8 单 ¥36 中 3 单 ¥16 可归因，普通关联会把一笔 ¥1 算成 ¥3；迟到访问只改归因入口、同入口重投不改结果。无可信身份或采集证明时，沿用分开看板，未验证真实转化率、退款和发布版本。

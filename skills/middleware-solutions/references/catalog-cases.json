@@ -4456,5 +4456,11 @@
       "labs/go-singleflight-price/README.md",
       "labs/go-singleflight-price/audience_test.go"
     ]
+  },
+  {
+    "question": "同一个会员进了两次箱子详情，怎么按付款前最后一次详情归因，不把这笔钱重复算？跨过北京时间零点怎么办？",
+    "index_cues": ["箱子实付匹配最后一次详情", "跨午夜订单入口归因", "访问重复关联订单金额"],
+    "scenarios": ["box-visit-sales-scope"],
+    "evidence": ["labs/clickhouse-box-visit-attribution/attribution.sql","labs/clickhouse-box-visit-attribution/verify_attribution.py"]
   }
 ]
