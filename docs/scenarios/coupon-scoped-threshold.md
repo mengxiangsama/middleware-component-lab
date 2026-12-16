@@ -31,3 +31,11 @@
 只允许撤未占用券时，撤销与结算锁同一张已发券。撤销先赢则下单拒用；订单先占用则拒撤且原订单不变。运营操作存原结果，同号改券冲突。停发模板、退款后返券、重新发券均是独立政策。
 
 [接入和实测](../../labs/mysql-coupon-revocation-race/README.md) · [启动](../../labs/mysql-coupon-revocation-race/verify.sh) · [DDL](../../labs/mysql-coupon-revocation-race/schema.sql) · [事务断言](../../labs/mysql-coupon-revocation-race/verify_revoke.py)。MySQL 8.0.46 双向真实等待、回滚和租户隔离已验；未联调真实商城、支付或审批。
+
+<a id="discount-line-snapshot"></a>
+
+## 叠加优惠后要按商品行退款，先保存原来每行实付
+
+只有在允许叠加并且明确先券后整单分摊时，用限品券范围内的原价做第一层基数，再用各行券后余额做第二层基数。比例取整数后按余数、原行号分完尾差。建单同事务保存两类分摊，日后按原行实际可退额，而不是重新套当下活动。无法确定历史金额时别拿现价补造。
+
+[运行与边界](../../labs/mysql-order-discount-allocation/README.md) · [MySQL 分摊 SQL](../../labs/mysql-order-discount-allocation/allocation.sql) · [定稿原行与回滚实测](../../labs/mysql-order-discount-allocation/verify_allocation.py)。2026-12-17，MySQL 8.0.46：200－1－2＝197 分，三个原行实付 50/50/97，限品券没落到不适用行；商品报价变更后重放仍还原原行。退款执行另见[原付款退预算](partial-refund-budget.md)。

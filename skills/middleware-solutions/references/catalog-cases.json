@@ -4690,5 +4690,11 @@
     "index_cues": ["发货缺资料退避", "补扫不能按最旧未完成取一条", "退避提交才能ACK"],
     "scenarios": ["shipment-task-lease-recovery"],
     "evidence": ["labs/redis-mysql-shipment-trim-recovery/verify_retry_due.py"]
+  },
+  {
+    "question": "同单用了限品券和满减，优惠怎么分到各商品行？退货时尾差按当时的还是重新算？",
+    "index_cues": ["限品券和整单满减逐行分摊", "混合优惠尾差按行号", "退货不能按当前促销重算"],
+    "scenarios": ["coupon-scoped-threshold"],
+    "evidence": ["labs/mysql-order-discount-allocation/allocation.sql","labs/mysql-order-discount-allocation/verify_allocation.py"]
   }
 ]
