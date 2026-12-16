@@ -1,0 +1,85 @@
+"""Load one sealed export into a local DuckDB file and query exact-day retention."""
+import hashlib
+import shutil
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).parent
+REPORT = (HERE / "report.sql").read_text(encoding="utf-8")
+COLUMNS = [("edition", "INTEGER"), ("visit_day", "DATE"),
+           ("origin", "VARCHAR"), ("member_id", "VARCHAR")]
+
+
+@dataclass(frozen=True)
+class Manifest:
+    edition: int
+    visit_day: date
+    origin: str
+    row_count: int
+    digest: str
+    sealed_on: date
+
+
+def load_batch(db, manifest, path, *, received_on):
+    """Use an idle, dedicated writer. Trust the manifest, not the arriving file."""
+    m = manifest
+    if (type(m.edition) is not int or m.edition < 1 or type(m.visit_day) is not date
+            or m.origin not in ("app", "web") or type(m.row_count) is not int
+            or m.row_count < 0):
+        raise ValueError("invalid manifest")
+    if (type(m.sealed_on) is not date or type(received_on) is not date
+            or not m.visit_day < m.sealed_on <= received_on):
+        raise ValueError("premature or future seal")
+    key = [m.edition, m.visit_day, m.origin]
+    with TemporaryDirectory(prefix="visit-batch-") as folder:
+        # Hash and scan the same private copy, even if the source is replaced.
+        snapshot = Path(folder) / "visits.parquet"
+        shutil.copyfile(path, snapshot)
+        with snapshot.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != m.digest:
+                raise ValueError("digest mismatch")
+        db.execute("BEGIN")
+        try:
+            old = db.execute("""
+                SELECT row_count, digest, sealed_on FROM receipt
+                WHERE edition=? AND visit_day=? AND origin=?
+            """, key).fetchone()
+            if old is not None:
+                if old != (m.row_count, m.digest, m.sealed_on):
+                    raise ValueError("conflicting delivery")
+                db.execute("COMMIT")
+                return "REPLAY"
+
+            db.execute("INSERT INTO receipt VALUES (?,?,?,?,?,?,?)",
+                       key + [m.row_count, m.digest, m.sealed_on, received_on])
+            db.execute("""
+                CREATE TEMP TABLE incoming AS
+                SELECT * FROM read_parquet(?, hive_partitioning=false)
+            """, [str(snapshot)])
+            if [row[:2] for row in db.execute("DESCRIBE incoming").fetchall()] != COLUMNS:
+                raise ValueError("wrong columns")
+            counts = db.execute("""
+                SELECT count(*), count(*) FILTER (
+                    WHERE edition IS DISTINCT FROM ? OR visit_day IS DISTINCT FROM ?
+                       OR origin IS DISTINCT FROM ?)
+                FROM incoming
+            """, key).fetchone()
+            if counts != (m.row_count, 0):
+                raise ValueError("wrong count or partition")
+            db.execute("INSERT INTO visits BY NAME SELECT * FROM incoming")
+            db.execute("DROP TABLE incoming")
+            db.execute("COMMIT")
+            return "LOADED"
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+
+
+def report(db, edition, start, end, today, n=30):
+    if (type(edition) is not int or edition < 1 or type(n) is not int
+            or n not in (1, 3, 7, 14, 30) or any(type(d) is not date for d in (start, end, today))
+            or start >= end):
+        raise ValueError("invalid report parameters")
+    return db.execute(REPORT, [edition, start, end, today, n]).fetchall()

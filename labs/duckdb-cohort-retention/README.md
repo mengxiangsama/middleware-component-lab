@@ -1,0 +1,85 @@
+# DuckDB 用两端访问文件核算注册留存
+
+**解决什么业务问题？** 11 月 9 日注册的会员在 12 月 9 日用 App 回来过，网页明细还没到。此时展示最终 D30 会把半批当成全天。两端都到后，如果同一个人又在网页访问，分别去重再相加还会多算一人。
+
+**建议怎么使用？** 两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
+
+## 从仓库根目录复现
+
+需要 Python 3.11 以上、pip、兼容的 DuckDB 1.4.4 wheel 和下载网络。以下命令把依赖装进临时目录，用合成会员生成真实 Parquet 文件，写入本地 DuckDB 文件并重新打开核对，无需数据库服务。
+
+```sh
+sh labs/duckdb-cohort-retention/verify.sh
+```
+
+[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。关键输出见下方，成功时可见两行 `PASS`。
+
+## 在导入任务与报表中接入
+
+1. 在独立的新库执行 [schema.sql](schema.sql)。向 `signup(member_id, signup_day)` 装入已结算的注册快照，每会员一行。所有日期按北京时间预先归一。两端使用相同、非空的会员文本键，保留前导零。访客不参与会员留存，身份合并和时区转换由上游完成。
+2. 每个版本、观察日和来源各交一份完整文件，来源固定为 `app`、`web`。文件按顺序含 `edition INTEGER, visit_day DATE, origin VARCHAR, member_id VARCHAR`。上游另交可信的 [Manifest](load.py)，依次为版本号、观察日、来源、原始行数、文件字节的 SHA-256 小写十六进制摘要、封存日。封存日必须晚于观察日，且不晚于接收方的业务日。空批也要交同结构零行文件和清单。空文件没有明细可核验归属，依赖清单绑定日期、版本及来源。不能在接收端拿到文件后自行生成预期值。
+3. 单进程、专用空闲写连接调用 `load_batch(db, manifest, path, received_on=收件日)`。从受控本地目录复制文件，校验和读取同一私有副本。DuckDB 在一笔事务内登记回执、检查列和行数、逐行核对分区键并写明细，失败撤销整批。接收日从本地可信作业记录取得。保留输入到提交确认。
+4. 读取端调用 [report](load.py)，依次传连接、版本号、注册起日、注册止日（不含）、报表业务日和 N。支持 1、3、7、14、30。[report.sql](report.sql) 先按版本和接收日期检查两端回执，再对该版本按日、会员去重。注册日加 N 是唯一目标日，D29 缺数不阻塞 D30。注册月份不裁掉次月访问。
+5. 按 `status` 展示。目标日未结束为 `NOT_DUE`，缺交为 `MISSING_APP`、`MISSING_WEB` 或 `MISSING_BOTH`，这些行的已观察分母、回访数和百分比都为 NULL。仅 `READY` 的注册队列可显示 0%。`TOTAL` 的分母是已观察队列的注册人数之和，用它除以所选注册人数即可展示覆盖比例。全无完整队列时百分比为空，无注册时无行。
+
+### 观察一次补齐
+
+在本例目录、已有 `duckdb==1.4.4` 的 Python 环境中执行以下片段。实验生成器代替交付方，实际导入时换成上游清单和文件。
+
+```python
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import duckdb
+from load import HERE, load_batch, report
+from verify import export  # 只用来生成实验文件及其独立清单
+
+today = date(2026, 12, 10)
+period = (date(2026, 11, 1), date(2026, 12, 1), today)
+with TemporaryDirectory() as tmp, duckdb.connect() as db:
+    db.execute((HERE / "schema.sql").read_text())
+    db.execute("INSERT INTO signup VALUES ('001', '2026-11-09')")
+    for source in ("app", "web"):
+        manifest, path = export(db, Path(tmp), date(2026, 12, 9), source, ["001"])
+        load_batch(db, manifest, path, received_on=today)
+        print(report(db, 1, *period, n=30)[0][2:])
+```
+
+第一次输出 `('MISSING_WEB', 1, None, None, None)`，第二次输出 `('READY', 1, 1, 1, 100.0)`。两端同一会员只计一次。
+
+## 失败与恢复
+
+- 缺文件先保留待统计。若清单或内容有误，保留异常文件供核对，重新取得可信交付后重试。不要手写完成标记。数据库只接收合格的交付，没有实现异常文件归档。
+- 同一版本、日、来源只有一张回执。相同清单与文件重试返回 `REPLAY`，内容、行数或封存日冲突会被拒绝。更正要另开版本并交齐所需日期的两端文件，查询显式选版，不能把两个版本各取一端。文件重新编码即使业务行相同，也可能产生不同摘要。
+- 旧读事务仍见补交前的快照，结束后再查。这里验证了同一进程内的独立读写连接。按接收日限制可见范围只精确到日。同日补交会改变同一版查询，不能据此复原当天某一分钟发布过的报表。需要复原时另存发布快照与清单。
+- 固定两端、一个写入者，文件副本和暂存表需要额外空间。没有验证多进程竞争写入、大文件负载、原始埋点无漏报、身份映射、真实采集或 Quick BI。若某端当天停采，需先明确业务规则，不能把缺报当空批。
+
+<a id="evidence"></a>
+
+## 2026-12-16 本机实测
+
+macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。报表业务日取 2026-12-10，选择 11 月注册的 8 人。复用原 MySQL 示例的日期与人数，单独验证文件交付。两套数据库没有联合运行。
+
+| 注册日 | D30 观察日 | 注册人数 | 第 1 版的交付与结果 |
+| --- | --- | ---: | --- |
+| 11 月 7 日 | 12 月 7 日 | 2 | A 在 App 两次、网页一次，合计 1/2。分端去重再加会错成 2/2。 |
+| 11 月 8 日 | 12 月 8 日 | 1 | 两端均交零行文件，0/1。C 前一天的访问不算。 |
+| 11 月 9 日 | 12 月 9 日 | 1 | App 有 D，网页仅第 2 版到达，仍待统计。第 1 版网页补到后为 1/1。 |
+| 11 月 10、11 日 | 12 月 10、11 日 | 3、1 | 当天和未来均待统计。10 日提前封空被拒，11 日收齐两个封存批次后，10 日回访为 1/3。 |
+
+```text
+unsafe: Dec 7 counts 2 for one person; Dec 9 sees 1 despite missing web
+D30: cross-device=1/2 sealed-empty=0/1 missing-web=NULL today/future=NULL
+before: retained=1 observed=3 selected=8 pct=33.33
+rejected: missing file, schema, bytes, count, day, source, edition, null member
+after: old snapshot=1/3 fresh=2/4 pct=50.00 replay=unchanged conflict=rejected
+rollover: early empty rejected, next day missing until final pair, then 1/3
+PASS DuckDB 1.4.4 reopen=2/4 edition 1 web rows on Dec 9=1
+PASS files=48 reports=60 cells=180 totals=60 ready/pending=[1, 3, 7, 14, 30]
+```
+
+补齐前覆盖 3/8 人，回访率 1/3。补齐后覆盖 4/8 人，回访率 2/4。实测坏批次不留网页回执或半批明细，关闭重开文件库后结果一致。另核对 D1 全部缺交、无注册、错版隔离和接收日前的结果。
+
+[五窗口复算](verify_windows.py)独立使用生产端合成的会员集合计算期望结果。两版、六个报表日期和五个窗口共 60 份报告，每个窗口均含已观察和待统计。逐一对比 180 个队列单元和 60 个汇总，包含 `001` 与 `1`、`X` 与 `x` 等不同会员。
+
+[DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [Parquet 读写](https://duckdb.org/docs/1.4/data/parquet/overview.html) · [官方 COPY 参数示例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/copy/parquet/copy_option_prepared.test) · [聚合去重](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [并发范围](https://duckdb.org/docs/1.4/connect/concurrency.html)

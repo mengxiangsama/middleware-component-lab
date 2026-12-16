@@ -4040,5 +4040,42 @@
       "labs/mybatis-mysql-order-settlement-filter/run.py",
       "labs/mybatis-mysql-order-settlement-filter/Verify.java"
     ]
+  },
+  {
+    "question": "App 的 D30 回访已经到了，网页当天还没交访问明细，留存总计要把这批注册会员算进去吗？",
+    "index_cues": ["留存缺网页批次"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify.py", "labs/duckdb-cohort-retention/verify.sh", "labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/schema.sql"]
+  },
+  {
+    "question": "同一个会员用 App 进了两次又浏览了网页，两边人数加起来会把第 30 天的回访算多吗？",
+    "index_cues": ["注册留存跨端去重"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify.py", "labs/duckdb-cohort-retention/verify.sh", "labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/schema.sql"]
+  },
+  {
+    "question": "算次月回访时，访问文件没到和两端都发了零行 Parquet，哪种才能填 0%？",
+    "index_cues": ["留存空文件和缺文件"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify.py", "labs/duckdb-cohort-retention/verify.sh", "labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/schema.sql"]
+  },
+  {
+    "question": "第 1 版的 App 访问和第 2 版的网页明细能拼成完整留存吗？同一份文件重交怎么办？",
+    "index_cues": ["留存批次混版"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify.py", "labs/duckdb-cohort-retention/verify.sh", "labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/schema.sql"]
+  },
+  {
+    "question": "留存导入在当天提前收了空批，过了零点会自动变成没人回访吗？",
+    "index_cues": ["留存提前封空"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify.py", "labs/duckdb-cohort-retention/verify.sh", "labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/schema.sql"]
+  },
+  {
+    "question": "App 和网页没有统一会员号，能自动识别同一自然人并修正历史留存吗？",
+    "index_cues": ["跨端无统一会员号自动识别自然人修正留存"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["注册留存跨端去重"], "scenarios": ["signup-cohort-retention"]}
   }
 ]

@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 证据 |
 | --- | --- | --- |
 | MySQL 按日完成标记 + 注册队列 | 可在同一数据库发布访问事实和当日的完成标记；允许早日数据断档后独立补齐 | [MySQL 实测](../../labs/mysql-cohort-retention/README.md) · [长表 SQL](../../labs/mysql-cohort-retention/retention.sql) |
+| DuckDB + 两端 Parquet | 访问明细分开交付，需要按版本检查缺交与跨端去重。需要可信清单和本地空间。 | [两端到齐再出数](#two-source-retention) · [核对命令与证据](../../labs/duckdb-cohort-retention/README.md) |
 | 可信的连续完成水位 | 已有机制证明此前每一日均完整，不存在跳载；只有「最大成功日」不能证明连续 | 设计备选，未实测跨版本或跨库水位，多来源缺一不能标完成 |
 
 ## 接入位置
@@ -16,3 +17,15 @@
 3. 数据集绑定注册起止（末日排除）和当前业务日。注册月份只筛注册数据，不要同时裁掉次月访问。将 `COHORT` 展示成留存矩阵，空值显示「待统计」，而不是 BI 默认填零；`TOTAL` 使用 SQL 的已观察分子与分母，并展示覆盖队列数。无注册队列与有队列尚不可统计也要区分。
 
 运行 `sh labs/mysql-cohort-retention/verify.sh`，比对跨月 D30、真零、缺批次和回补前后。全站首次付款见[首付场景](first-payment-cohort.md)，累计消费金额见 [新客首日消费与累计 LTV](signup-payment-ltv.md)，两者不替代精确第 N 日的活跃留存。未接现网采集或 Quick BI。
+
+<a id="two-source-retention"></a>
+
+## App 与网页分开交访问文件，D30 怎么算？
+
+**先确认两端交齐，再按会员去重。** 当两个来源按日导出 Parquet，有统一会员键和可信交付清单时，推荐用 DuckDB 在本地核对。网页文件没到，即使 App 已看到回访，也先将该队列标为待统计。两端都交了合格的零行文件才可确认两端当天都无记录。若已有同库原子发布的全日完成标记，优先用上方 MySQL 路径，免去文件复制、收件和版本管理。
+
+1. 导出后按[表结构](../../labs/duckdb-cohort-retention/schema.sql)装入固定注册快照。[导入函数](../../labs/duckdb-cohort-retention/load.py)在同一事务登记每日每端回执和访问明细，检查封存日、摘要、行数和分区。重复交付不重复写，同版冲突先隔离核查，修订另开版本。
+2. 报表绑定版本、注册起止日期、业务日和 N。[查询](../../labs/duckdb-cohort-retention/report.sql)只看精确目标日，不要求从注册日起连续交齐。两端必须同版，今天和未来仍待统计。覆盖人数和实际回访人数分别展示，不能把各端人数相加。
+3. 仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-16 在 macOS arm64、CPython 3.13.7、DuckDB 1.4.4 [实测](../../labs/duckdb-cohort-retention/README.md#evidence)，同一会员跨端三次计一人，双空批为 0/1，缺网页的队列不进分母。补交后汇总从 1/3 变为 2/4。见[运行入口](../../labs/duckdb-cohort-retention/verify.sh)和[重放、回滚与重开核对](../../labs/duckdb-cohort-retention/verify.py)，另有[五个窗口的独立校验](../../labs/duckdb-cohort-retention/verify_windows.py)。
+
+仅验证单进程、单写入者的文件交接。空批的日期和来源依赖可信清单。不能证明上游没漏报、自动合并跨端身份或还原同日某一分钟的看板。
