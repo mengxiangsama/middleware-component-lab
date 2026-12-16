@@ -4139,5 +4139,21 @@
       "labs/nacos-order-config/src/test/java/PromotionTemplateTest.java",
       "labs/nacos-order-config/verify.sh"
     ]
+  },
+  {
+    "question": "LTV前14天应该算到D13还是D14？看板总额和人均怎么都不多算一天？",
+    "index_cues": [
+      "LTV前14天少算多算一天",
+      "LTV天数映射D序"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/README.md",
+      "labs/mysql-cohort-payment-ltv/verify.sh",
+      "labs/mysql-cohort-payment-ltv/ltv.sql",
+      "labs/mysql-cohort-payment-ltv/verify_dashboard.py"
+    ]
   }
 ]

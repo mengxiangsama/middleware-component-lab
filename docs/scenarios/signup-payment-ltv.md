@@ -20,3 +20,11 @@
 **建议**：画累计趋势时，以最远展示天数的双源覆盖选一批完成队列，同一条线的金额和分母都固定这批人；每个天数用各自完整队列的方式可另做覆盖总览，不用于解释同一批用户的增长。
 
 [接入、命令及验证](../../labs/mysql-cohort-payment-ltv/README.md#same-cohort-curve) · [SQL](../../labs/mysql-cohort-payment-ltv/ltv.sql) · [口径对照](../../labs/mysql-cohort-payment-ltv/verify_ltv.py)。MySQL 8.0.46 实测逐列换人时 114.33→28.38 分/人；固定 8 人时 3.63→28.38。无共同队列则待统计，队列明细不受影响。未接 Quick BI 或退款表。
+
+<a id="dashboard-window-labels"></a>
+
+## LTV 前 14 天与累计到 D14，差一整天
+
+**怎么用？** 注册日是 D0；「前 N 个自然日」把总额和人均一起读 `day_no=N-1`，D(N) 零点不算进来。「累计至 DN」才含 DN，「DN 留存」仅查目标日。以同一个截止日判断支付范围和双源完成，不改注册分母，不把未完成显示为零。
+
+[接入与实测](../../labs/mysql-cohort-payment-ltv/README.md#dashboard-window-labels) · [启动命令](../../labs/mysql-cohort-payment-ltv/verify.sh) · [原 SQL](../../labs/mysql-cohort-payment-ltv/ltv.sql) · [展示与边界断言](../../labs/mysql-cohort-payment-ltv/verify_dashboard.py)。MySQL 8.0.46 实测前 14 天 129 分、累计至 D14 329 分；跨月边界、前日注册排除、D13 缺来源和未封账均核对。本例未联调真实看板。

@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+test "$#" -le 1
+case "${1:-}" in
+  "") example=verify_ltv.py ;;
+  --dashboard) example=verify_dashboard.py ;;
+  *) echo "usage: verify.sh [--dashboard]" >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -10,4 +15,4 @@ trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 . "$here/mysql-env.sh"
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/verify_ltv.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver:$here" python3 -B "$lab/$example" "$server/usr/sbin/mysqld" "$server/usr" "$aio"

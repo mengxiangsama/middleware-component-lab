@@ -37,3 +37,23 @@ sh labs/mysql-cohort-payment-ltv/verify.sh
 - 运行 `sh labs/mysql-cohort-payment-ltv/verify.sh`。MySQL 8.0.46/InnoDB/TLS，Python 3/PyMySQL 1.1.2，脚本只起隔离数据库。
 
 2026-12-15 对照（单位：分/人）：逐列口径 D0 是 1029/9 = 114.33，D1 是 227/8 = 28.38；相同队列口径则是 29/8 = 3.63 → 227/8 = 28.38，始终 8 人。未成熟队列明细仍显示 D0 为 1000、D1 待统计；没有共同队列时整条汇总为空。只验证小样毛额和 SQL 输出，不含 Quick BI 图表、退款和生产性能。聚合空值规则见 [MySQL 8.0 聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)。
+
+<a id="dashboard-window-labels"></a>
+
+## 看板「LTV 14 天」不等于累计到 D14
+
+**解决什么？** 注册日记作 D0。若看板表示「含注册日的前 14 个自然日」，最后一天是 D13；把 D14 也算进去会多统计一天。精确第 D14 天的留存又是另一回事，不是累计指标。
+
+**怎么用？** 不改已有 [MySQL 零基日序 SQL](ltv.sql)。查询层传需要的最大偏移，展示层把「前 N 天总金额／人均 LTV」都映射到同一行的 `day_no=N-1`。若标签确实叫「累计至 DN」，才使用偏移 N。前 N 天支付上界为本地注册日加 N 天的零点，**不包含这个零点**；支付同时不能早于实际注册时刻。使用业务时区的日期，而不是注册时刻后 N×24 小时。完整性到相同截止日，覆盖未齐保留 NULL「待统计」，不填 0；人均仍除以原注册人数。
+
+```sh
+sh labs/mysql-cohort-payment-ltv/verify.sh --dashboard
+```
+
+依赖同上，MySQL 8.0.46、PyMySQL 1.1.2；2026-12-16 在 OpenAI 托管 Linux x86_64、CPython 3.12.16 和回环 TLS 实测 [展示映射与合成订单](verify_dashboard.py)。两名注册者，活跃与不消费都计入分母；另一名昨日注册及本会员注册前一毫秒支付均不混入。
+
+- D13 最后一毫秒计入，D14 零点的 200 分只计入「累计至 D14」。前 14 天 129 分、64.50 分/人；累计至 D14 为 329 分、164.50 分/人。
+- D13 少一来源、或 D13 当天还未封账，前 14 天仍待统计；D13 封账后即出值，不等 D14。1–7、14、30、60、90、120 天总额和人均每列均核对。
+- 可保留显示元或分、总额与人均成对显示。固定队列趋势仍使用同一个比较范围，不把逐列样本切换当作金额增长。
+
+[MySQL 日期函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [精确日留存对照](../../docs/scenarios/signup-cohort-retention.md)。仅合成数据验证，北京时间为固定 UTC+8，未验证夏令时、真实 Quick BI 或退款。
