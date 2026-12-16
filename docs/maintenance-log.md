@@ -5610,3 +5610,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3 单节点文件流、nats-py 2.13.0。按[安装命令](../labs/python-carrier-create-unknown/README.md#receipt-tools)和[实测对照](../labs/python-carrier-create-unknown/README.md#lost-puback)运行。故意不接收 PubAck，重启后旧条件重发被拒绝。写库回滚后两次并发核对只绑定一次。序号 1 重投后甲票仅一条冲突，乙票正常，错引用单独隔离。编号或原文不符、原件被删均暂停。合成输入，未验真实渠道、真实丢包、同名流重建或交运。
 - 原回环 HTTP、强停恢复、重投、隔离回归通过。快进保留远端 LTV 改动后重跑本例与根项目 Maven 3.9.11 验证，根项目 11 项通过、3 项跳过。Skill 元数据、链接及 50 场景 485 个标注用例通过。演练区分发布确认和消费确认，缺发布计划不自动认领，另查库存、出站事件和 LTV。未安装或调用客户端 Skill。
 - 本轮测试进程退出，临时流、数据库、发行包、独立依赖与构建目录已移除。Docker 仅清点。远端核实后清理本轮检出及合并时保留的副本。
+
+## 2026-12-16 16:00（北京时间）Nacos：启动时验证远端配置和最终来源
+
+- 选题：main 已覆盖配置监听和最后可用版本恢复，尚缺错误 Data ID、本地默认与覆盖时的启动门禁。参照 [Nacos 3.3.1](https://github.com/alibaba/nacos/releases/tag/3.3.1)、[配置客户端 API](https://nacos.io/en/docs/latest/manual/user/open-api/)和 [Spring Boot 外部配置](https://docs.spring.io/spring-boot/reference/features/external-config.html)。新增场景及 Skill 入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f9772f2c55ce8ee61bd70760003925463bbd6866)。
+- OpenAI 托管 Linux x86_64、JDK 21.0.13.1，官方 Nacos Server 3.3.1 回环 HTTP，复用同发行包 Spring Boot 4.0.9 Binder / Spring 7.0.10 上下文。下载档案并校验后，以 `NACOS_LAB_ARCHIVE` 传给 `sh labs/nacos-startup-config-gate/verify.sh`。首次失败后对照 API 修正嵌套 content 解析。终版六个独立 JVM：正确配置与经批准的备用目标各 READY；错 Data ID、意外来源、允许来源但错误目标、同值但实际被未批准来源覆盖均退出 2。没有真实数据源/Redis、SCA 自动导入、生产鉴权、探针或注册联调。
+- 组件/场景入口、脚本语法、差异、Skill 结构、51 场景/486 检索样例和项目发现对照通过，无模型调用。两次实验服务均退出，发行包、展开目录、临时 JAR、用户目录和日志均清理；仓库 JAR 基线一致。无 Docker，不动共享 Maven 缓存。
