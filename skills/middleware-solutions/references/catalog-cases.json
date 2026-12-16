@@ -4895,5 +4895,20 @@
       "labs/clickhouse-card-closing-price/closing-price.sql",
       "labs/clickhouse-card-closing-price/verify_snapshot.py"
     ]
+  },
+  {
+    "question": "晚退款核对确认不追缴，怎么让佣金退款结案不改可提现余额，回调重送不重开已结案？",
+    "index_cues": [
+      "晚退款核对确认不追缴",
+      "佣金退款结案不改可提现余额",
+      "回调重送不重开已结案"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/mysql-commission-settlement/review-close.sql",
+      "labs/mysql-commission-settlement/review_close.py"
+    ]
   }
 ]

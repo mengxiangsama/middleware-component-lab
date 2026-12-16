@@ -2,8 +2,8 @@
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case ${1:-} in
-    ""|--jdbc|--page|--refund-adjustment|--refund-release) test "$#" -le 1 ;;
-    *) echo "usage: sh verify.sh [--jdbc|--page|--refund-adjustment|--refund-release]" >&2; exit 2 ;;
+    ""|--jdbc|--page|--refund-adjustment|--refund-release|--review-close) test "$#" -le 1 ;;
+    *) echo "usage: sh verify.sh [--jdbc|--page|--refund-adjustment|--refund-release|--review-close]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
@@ -29,6 +29,8 @@ elif test "${1:-}" = --page; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify_pagination.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 elif test "${1:-}" = --refund-release; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/refund_release.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
+elif test "${1:-}" = --review-close; then
+    PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/review_close.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 elif test "${1:-}" = --refund-adjustment; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/refund_adjustment.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 else

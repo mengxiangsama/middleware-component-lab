@@ -67,3 +67,11 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 用原退款号登记独立可查的待核对凭证，不从可提现里直接扣钱。待结算冲回和已结转核对共用退款唯一键，防同号跨付款重入；同内容重送返回原结论。财务列表按待核对状态筛，不把这笔退款当作已冲回。一旦已有余额入账，纠错和实际追缴走另外的批准账务流程。
 
 [运行与核对](../../labs/mysql-commission-settlement/README.md#late-refund-review) · [凭证表](../../labs/mysql-commission-settlement/refund-adjustment.sql) · [退款入口](../../labs/mysql-commission-settlement/refund_adjustment.py) · [结转竞争及回滚实测](../../labs/mysql-commission-settlement/refund_release.py)：结转后仍为 199 分，两条不同退款各留一条待核对；重送不多记。未验实际财务结案或打款。
+
+<a id="refund-review-close"></a>
+
+## 晚退款核对确认不追缴，结案不动已结转余额
+
+保留原退款凭证，另存按原退款号唯一的 `NO_RECOVERY` 决议。财务入口验权限和证据，事务内锁原凭证，重复同内容返回原记录，竞争或变更证据不覆盖。待办排除已结案；晚退款回调重送不得重开。实际追缴要另走审批入账。
+
+[接入、命令和实际结果](../../labs/mysql-commission-settlement/README.md#refund-review-close) · [结案表](../../labs/mysql-commission-settlement/review-close.sql) · [争锁与核账](../../labs/mysql-commission-settlement/review_close.py)。MySQL 8.0.46 验证两条待办中只关一条、回滚不消单、重复不多记、余额仍 199 分；未验证真实财务系统。

@@ -140,3 +140,22 @@ sh labs/mysql-commission-settlement/verify.sh --refund-adjustment
 [统一凭证表](refund-adjustment.sql) · [事务内登记与重放](refund_adjustment.py) · [同库竞争与待核对验收](refund_release.py)。参照 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和 [MySQL 提交与回滚](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
 
 2026-12-16 北京时间，OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。追踪实际付款主键锁等待：结转先提交后，独立连接查得一条待核对；新连接重送不新增，同号改额或换原付款被拒，也不能把已冲回号换到待核对分支。注入待核对写入后回滚，再送按原键留凭证；最终两个退款号、可提现仍 199 分，无额外账户流水。未联调渠道、提现、财务人工确认、恢复备份或跨库。
+
+<a id="refund-review-close"></a>
+
+## 已结转佣金退款：核对结案不等于扣回钱
+
+**解决什么问题？** 客户退款发生在佣金结转后，财务确认本次不追缴。若直接修改退款记账结果、删除任务或调用扣款，历史凭证会失真，重复回调还可能把已结案任务重新打开。
+
+**建议怎么使用？** 在财务核对入口，由业务权限先验证操作者与证据引用，再开启一个 MySQL 事务。锁原退款凭证行并核对为 `SETTLED_REVIEW`，按退款号追加一条不可变的 `NO_RECOVERY` 结案。相同操作者与证据重放返回第一次结论；换人、换证据不覆盖旧记录。待办读「有待核对凭证，但没有结案记录」。渠道回调只保留原退款凭证；展示查结案表，而不是拿回调响应当最新待办状态。这里不读写余额，真正追缴必须另走审批与独立账务凭证。
+
+[结案表与唯一键](review-close.sql) · [事务、待办查询与运行断言](review_close.py) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+用非 root Linux x86_64，准备 Python 3/pip、curl、dpkg-deb、sha256sum 与下载网络，从仓库根执行：
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --review-close
+sh labs/mysql-commission-settlement/verify.sh --refund-release
+```
+
+**2026-12-17 实测**：OpenAI 托管 Linux x86_64，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2。两笔晚退款 R/R2 初始都待核对；结案写入后故意回滚，两条仍在待办；两个操作人竞争同一退款，实际观察主键等待，先提交者唯一保留。结案后同证据可重放，改证据被拦，原回调重送不会重新打开 R，R2 仍在列表，可提现仍 199 分，付款和退款流水不变。不存在或已冲回的退款不能走结案。仅验证隔离账和合成财务操作，不代表真实渠道、授权、审批、审计留存、追缴或实际提现。
