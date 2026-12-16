@@ -5568,3 +5568,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL Community 8.0.46 回环 TLS、PyMySQL 1.1.2。执行 `sh labs/mysql-activity-snapshot-receipt/verify.sh`。首次测试修复 Python 名称遮蔽后终版通过：快照与回执一起回滚；提交后主动关 HTTP socket，真实客户端没取得首版。候选换成 104 后重发返回原版首页 101、总数 3，库内仍只有 1 版；同键改筛选或页大小 409，显式刷新读 104、另一查看者相同键独立；到期和删列表后旧键均 410，不造新版。未验真实活动和鉴权、同键并发、回执清退、跨机时钟或故障切换。
 - 旧 `sh labs/mybatis-plus-activity-candidates/verify.sh --snapshot` 回归通过：系统无 javac 可执行入口，临时使用 JDK 21.0.13.1 编译模块适配，MyBatis-Plus 3.5.16 / Connector/J 8.4.0。原版三页 101、102、106 与刷新 104、范围、空集、截止清理及缺明细检查均通过。目录检查 50 个场景/469 个用例、Skill 结构及有无项目发现对照通过，未运行用户客户端或模型。
 - 清理：本轮各次临时 MySQL 和 HTTP 均退出，下载和编译文件随本轮目录清除（包括临时 JAR、class、编译命令适配），JAR 基线一致；无 Docker，未拉取或清理镜像，共享缓存未动。
+
+## 2026-12-16 13:00（北京时间）MyBatis 与 MySQL：零现金和未完成分别筛
+
+- 选题：main 已有回调与积分撤销方案，缺少列表把默认 0、NULL、完成和冲正分开核对的 MyBatis 实测。新增合成订单的 Mapper、组件入口及 Skill 用例。参照 [MyBatis 动态 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html#trim-where-set)、[WhereSqlNode 3.5.19 官方源码](https://github.com/mybatis/mybatis-3/blob/mybatis-3.5.19/src/main/java/org/apache/ibatis/scripting/xmltags/WhereSqlNode.java)及 [MySQL NULL](https://dev.mysql.com/doc/refman/8.0/en/null-values.html)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a43993c89681d073c7f2cd6175de5e47651de088)。
+- OpenAI 托管 Linux x86_64，JDK 21.0.13.1 / CPython 3.12.16、MyBatis 3.5.19、Connector/J 8.4.0、MySQL Community 8.0.46/InnoDB 回环 TLS。运行 `sh labs/mybatis-mysql-order-settlement-filter/verify.sh`。缺 AND 的 Mapper 在真库报 1064；旧正额/NULL 查询漏三个零值，合并 NULL 和 0 又混入完成和未知。按权威结算证据的结果为待处理 [1,2]、完成 [3,4,9]、冲正 [5]、未知 [6,8]。会员 42 已完成且现金为记零/正数/未知分别 [3]/[4]/[9]；会员 99 只返回 [7]。未验证真实积分钱包、渠道、净额、历史迁移或生产性能。
+- `git diff --check`、脚本语法、50 个场景/470 个用例及 Skill 结构与项目发现对照通过，未启动真实用户客户端或模型。验证退出时只清本轮临时 JAR、信任库、MySQL 数据和下载目录；JAR 基线相同、MySQL 进程退出。云端无 Docker，没有镜像变化，未动共享缓存。
