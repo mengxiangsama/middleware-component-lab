@@ -5536,3 +5536,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　两段教程、11 项 YAML 测试、原计划登记、并发发布与强停、打包路由条件写通过。根项目 Maven 通过 11 项、跳过 3 项。Skill 元数据、链接及索引检查覆盖 50 个场景和 461 条标注用例。按流程新增四问命中，整库和文件同时回档后自动证明审批一问保留缺口。另查 18 条既有线索。未安装或调用客户端 Skill。
 
 **清理**　测试进程已退出，etcd 数据、YAML 候选、下载包、隔离依赖和构建 JAR 已清理。Docker 仅清点。检出和校验模块保留至远端核实，后续清理记入本机活动记录。
+
+## 2026-12-16 10:00（北京时间）· AutoPOI 上传流只获取和关闭同一条
+
+**选题与入口**　从 `ea2a763` 同步。既有发货表验证了页签与归档，但再次读取上传流关闭可能关闭另一条。[发货 Excel](scenarios/shipment-file-import.md#multipart-stream-owner)增加单次获取、资源关闭与登记分界，更新组件入口、待办和 Skill。查阅 AutoPOI 2.0.7 源码、Spring MultipartFile 和 Java 资源异常规则。
+
+**实测**　`labs/autopoi-shipment-sheet/verify.sh` 下载阶段有间歇性超时；按同一官方发行、固定 SHA-256 逐项重试后运行同一个 `run_mysql.py`。OpenAI 托管 Debian 13 x86_64，JDK 21.0.13.1、Spring Web 6.1.21、AutoPOI 2.0.7/POI 5.5.1、Commons IO 2.21.0、Connector/J 8.4.0 与 MySQL 8.0.46/InnoDB 回环 TLS。独立跟踪流旧对照取得两条，读过的关闭 0、未用的关闭 1；正确路径取一次关一次，`000042-1` 写一行，坏表或关闭异常零行，双异常保留解析为主。原隐藏页、归档与回滚回归通过。上传对象为合成替身，未验 Servlet 临时件或生产资源泄漏。
+
+**检索与清理**　50 场景、462 用例、格式与项目发现通过，未运行模型。验证用进程、数据库、依赖、归档、JAR、编译类与信任库已清理；Docker 不存在、不动共享缓存。核对远端后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/77f6a8fc4929724daa0babd3493b3b4a08684a64)。
