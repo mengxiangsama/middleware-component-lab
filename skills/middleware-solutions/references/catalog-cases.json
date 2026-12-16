@@ -4626,5 +4626,11 @@
     "index_cues": ["快递回执已绑定后消费切流", "新流同号不入旧票", "写收件后没ACK重投"],
     "scenarios": ["carrier-create-unknown"],
     "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_intake_generation.py"]
+  },
+  {
+    "question": "第一单缺资料要晚一点重试，但 Redis 总重投它，如何让后面的发货单先跑并避免丢失重试？",
+    "index_cues": ["发货缺资料退避", "补扫不能按最旧未完成取一条", "退避提交才能ACK"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-mysql-shipment-trim-recovery/verify_retry_due.py"]
   }
 ]

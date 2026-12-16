@@ -6,7 +6,8 @@ case "${1:-}" in
     --claim-cursor) checker=verify_cursor.py ;;
     --rdb) checker=verify_rdb.py ;;
     --aof) checker=verify_aof.py ;;
-    *) echo "Usage: $0 [--restart | --claim-cursor | --rdb | --aof]" >&2; exit 2 ;;
+    --retry-due) checker=verify_retry_due.py ;;
+    *) echo "Usage: $0 [--restart | --claim-cursor | --rdb | --aof | --retry-due]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0

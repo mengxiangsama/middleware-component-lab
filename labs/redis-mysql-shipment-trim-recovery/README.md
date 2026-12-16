@@ -146,3 +146,23 @@ sh labs/redis-mysql-shipment-trim-recovery/verify.sh --aof
 **可核对的配置与结果**　实验仅停自己启动的 Redis；`appendonly yes`、`appendfsync always`，关闭周期性 RDB 保存及自动 AOF 重写，复用同一个 AOF 目录。2026-12-16 北京时间，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、Redis 7.4.12 与 MySQL 8.0.46/InnoDB 回环 TLS。SIGKILL 重启后，已确认 101 不再 pending；102 落库未确认只重放，103 未完成才做，旧持有者 ACK 被拒；补扫找回从未进队列的 104。最终 101–104 各一条本地结果，运行中和未到期任务不动。MySQL 没有重启，未验证每秒刷盘、机器掉电、损坏 AOF、AOF 重写、主从切换、跨库同时回退或真实发货。若实际恢复的是[旧 RDB](#rdb-rollback)，待确认项也可能复活或遗失，不能按本实验推断全数保留。
 
 [实测脚本](verify_aof.py) · [启动命令](verify.sh) · [隔离 Redis/本地结果核对](verify_trim.py) · [Redis 官方持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)。
+
+<a id="due-retry"></a>
+
+## 缺发货资料的任务退避，不堵后续正常单
+
+**解决什么业务问题？** 第一笔订单还没拿到可发货地址。若每次都重领这条最旧提醒，或者从待发列表先取一条再检查时间，后面的正常单被拖住。若把提醒提前确认但没记下重试时间，坏单以后可能再也不醒。
+
+**建议怎么使用？** Redis Streams 只负责尽早唤醒；MySQL 保存业务任务、重试到期时间、尝试证据以及本地结果。失败后先提交重试时间或人工待核查，再确认本次唤醒。定时独立扫 MySQL 已到期的任务，确保没有消息也能恢复。无需低延迟时，可以只用 MySQL 补扫，减少运维面；不能只凭 Redis PEL 的空闲时长推断业务什么时候该重试。
+
+1. Worker 收到提醒，按任务 ID 锁 MySQL 原记录。未到期、已完成或已经转人工时，读取原结果，不增加尝试次数；缺业务记录不可直接确认。例子同库地址标记为空时，把尝试次数、确定的失败原因和下次到期一并提交；到上限则保存转人工状态。仅为本地发货写入，不发承运请求。
+2. **确认晚于提交。** 若本地事务回滚，提醒继续未确认；若提交后确认未到，新 Worker 读原到期时间，不重复尝试。用拥有者和交付次数核对原提醒再确认；订单、Redis 代号两层仍需保持各自约束。例子里的 `XCLAIM … 0` 只是确定性模拟接管，不是生产参数。
+3. 定时查询 `WHERE run_state IN ('READY','RETRY') AND due_at <= ? ORDER BY due_at,task_id LIMIT ...`，**先筛到期，再限量**。多个 Worker 入事务后还要重新核对。索引按数据规模验证；落在线上以数据库时钟为准，例子用逻辑秒 0/59/60/119/120 做精确对照。此例固定 60 秒和最多 2 次只是演示，生产按失败类型、退避抖动和 SLA 配置；未知承运结果应[查原请求](../../docs/scenarios/carrier-create-unknown.md)，不能按失败随意重提。
+
+Linux x86_64 非 root、Python 3、curl、make/C 编译器、dpkg-deb。复用本目录锁定的 Redis 7.4.12、MySQL 8.0.46 和 PyMySQL 1.1.2。支持已验证的独立发行包路径，见脚本。
+
+```sh
+sh labs/redis-mysql-shipment-trim-recovery/verify.sh --retry-due
+```
+
+[实现和业务断言](verify_retry_due.py)。2026-12-16，OpenAI 托管 Linux x86_64、CPython 3.12.16、Redis 7.4.12、MySQL 8.0.46/InnoDB TLS、PyMySQL 1.1.2。101 提交前中断不记尝试；提交重试时间后故意不 ACK，接管及重复提醒不增加次数，旧 Worker 无法确认被接管的交付。102 在 0 秒完成，101 到 60 秒才二试，随后转人工；103 未发过提醒，到 120 秒由补扫写入本地发货记录。最终 102/103 各 1 件、101 无发货且有 2 次失败原因、PEL 为 0。未测真实等待 60 秒、分库、周期调度、多 Worker 负载、真实地址或承运 API。

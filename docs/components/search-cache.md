@@ -723,7 +723,7 @@ redis_lab_cli XRANGE orders "$order_event_id" "$order_event_id"
 | worker-b 接管 | 返回游标 `0-0`、原消息的 ID 和字段，以及空的已删除 ID 列表。第二条 `XPENDING` 明细显示归 worker-b，投递次数为 2。 |
 | 确认后检查 | `XACK` 返回 `1`，`XPENDING` 摘要首项为 `0`，`XRANGE` 仍能读到原消息。 |
 
-[发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)说明 Redis 消息确认与 PostgreSQL 状态回写的不同边界。
+[发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)说明 Redis 消息确认与 PostgreSQL 状态回写的不同边界。 缺发货资料需要等再试时，见[MySQL 持久退避与到期补扫](../scenarios/shipment-task-lease-recovery.md#due-retry)，不靠 Redis PEL 决定业务时机。
 
 [Redis Streams 接管后的确认保护](../../labs/redis-stream-owner-ack-guard/README.md)补充实测旧 XACK 能移除新 owner 的待确认项；[与 PostgreSQL 联调](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)验证写库失败不确认、提交后漏 ACK 的接管恢复。另见[场景选型](../scenarios/shipment-task-lease-recovery.md#stream-db-lock)。[Worker 强停后接手](../scenarios/shipment-task-lease-recovery.md#worker-exit)还需核对原任务和数据库代数，见[三个中断时点](../../labs/redis-postgres-shipment-lease/README.md#worker-exit)。
 

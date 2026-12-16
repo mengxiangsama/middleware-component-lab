@@ -143,3 +143,11 @@ Redis 扫描前段可以只碰到还没到期的待确认项。即使正文为�
 恢复的待确认不是业务进度；对账时一条可能已做、另一条还未做。接管后按原号查 MySQL，已做只确认，未做等本地事务提交再确认。此后仍按 MySQL 到期 READY 补扫从未入队的任务。若没有低延迟需求，直接用 MySQL 租约轮询更简单；若恢复的是旧快照，走[旧 RDB 分支](#rdb-rollback)。
 
 [运行与 AOF 配置](../../labs/redis-mysql-shipment-trim-recovery/README.md#aof-pel-restart) · [运行入口](../../labs/redis-mysql-shipment-trim-recovery/verify.sh) · [强停与待确认实测](../../labs/redis-mysql-shipment-trim-recovery/verify_aof.py) · [本地结果](../../labs/redis-mysql-shipment-trim-recovery/verify_trim.py)。实际 Redis 进程强停及同目录恢复，未验停电、主从或真实发货。
+
+<a id="due-retry"></a>
+
+## 第一单缺资料要稍后重试，别拖住后面的单
+
+在 MySQL 持久化尝试次数、原因及下次到期时间，提交后才确认 Redis 的本次唤醒。重复提醒只读原退避状态。补扫直接找已到期任务再取小批，不先取最老未完单再决定能不能跑。达到上限后等待人工，保持故障证据，不把坏单标成发货成功。无需实时唤醒时可用 MySQL 单库模式；外部承运结果未知则按原编号查单，不能直接重提。
+
+[接入与实测命令](../../labs/redis-mysql-shipment-trim-recovery/README.md#due-retry) · [真实 Redis/MySQL 对照](../../labs/redis-mysql-shipment-trim-recovery/verify_retry_due.py)。2026-12-16，101 退避，0 秒 102 仍完成，60 秒 101 二试失败转人工，120 秒 103 没有提醒也可由 MySQL 补扫完成。真实重领和事务回滚，逻辑时间模拟，无承运联调。
