@@ -4,6 +4,8 @@
 
 [商品标题搜索与批量导入纠错](../scenarios/product-title-search.md)比较 SQLite 按词搜索、主表子串、Lucene 中文短语和 Meilisearch 筛选。改名后搜旧词仍有结果，可先查[外部内容索引一致性](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。主表也被旧批次改回时，查[来源版本与删除记录](../scenarios/product-title-search.md#source-revision)。多家供应商各自编号时，先核实[商品供稿归属](../scenarios/product-title-search.md#supplier-authority)，再查[切换前后实际搜索结果](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 
+[商品边改名边导出](../scenarios/product-title-search.md#bounded-search-export)时，小份结果先冻结 ID 和标题，再退出 SQLite 读事务写出。
+
 ## Elasticsearch
 
 - 常见用途包括全文检索、相关性排序和聚合筛选。创建索引时给全文字段配置 `text` 与分词器，给精确匹配或聚合字段配置 `keyword`。

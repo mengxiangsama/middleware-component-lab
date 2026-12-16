@@ -249,3 +249,25 @@ PASS busy COMMIT: owner, generation and index rolled back; retry adapter=[101], 
 ```
 
 合成商品和审核记录，未接生产写入、真实鉴权、自动选源、跨设备复制或供稿源重新编号。未验证多源 WAL 竞争与在线迁移。官方说明与示例见 [事务与提交繁忙](https://www.sqlite.org/lang_transaction.html) · [外键](https://www.sqlite.org/foreignkeys.html) · [UPSERT](https://www.sqlite.org/lang_upsert.html) · [FTS5 外部内容与完整性检查](https://www.sqlite.org/fts5.html) · [3.51.3 外部表测试](https://github.com/sqlite/sqlite/blob/version-3.51.3/ext/fts5/test/fts5content.test) · [锁竞争测试](https://github.com/sqlite/sqlite/blob/version-3.51.3/test/lock.test) · [3.51.3 发行说明与源码摘要](https://www.sqlite.org/releaselog/3_51_3.html) · [Python 事务控制](https://docs.python.org/3.13/library/sqlite3.html)。返回[商品标题搜索](../../docs/scenarios/product-title-search.md#supplier-authority)。
+
+<a id="bounded-search-export"></a>
+
+## 商品边改名边导出时，先冻结小批结果，再慢慢传输
+
+**解决什么问题？** 运营要导出某个关键词的全部命中。第一批传出后，商品导入会新增匹配项或改掉旧标题。每页重跑实时查询会把不同时间的命中拼成一份文件；把长读事务一直绑在下载连接上，又可能阻止 SQLite WAL 完整检查点。
+
+**建议怎么使用？** 对本地小目录和大小有上限的导出，在独立空闲连接用一次 FTS5 查询读齐商品 ID 与显示标题，不只冻结 ID。用 `LIMIT 上限+1` 判定是否超额，超额不发出第一批，让用户缩小范围。拿到完整结果、语句结束并释放连接后，才分页写文件或发送响应。生产还应约束单条标题长度、并发导出和总内存；这里的行数上限本身不保证字节上限。
+
+- 实时翻页仍适合用户可接受变化的浏览结果，不承诺是一份固定报表。
+- 小批固定集合的写出不占读事务；重新发起是新快照。要断线续传原文件，需要另存同一份导出产物与回执，示例未实现。
+- 超限的大报表要单独设计版本快照或离线归档，不应加大上限后在在线库长期阻塞检查点。
+
+Python 3.11+ 标准库 sqlite3、启用 FTS5 的 SQLite 和可写临时目录；从仓库根运行：
+
+```sh
+python3 -B labs/sqlite-fts5-product-index/verify_export.py
+```
+
+**2026-12-17 实测**：托管 Linux x86_64、Python 3.12.16、SQLite 3.55.0/FTS5/WAL，两个运行均通过，另复跑原基本索引示例。词 cable 原始 101/102/103，同期写入后新请求 100/101/103/104，改名的 102 可搜 lamp。实时按 ID 续页拼成 101/103/104；固定导出在改名后仍按原完整 ID 与标题输出。上限 2 拒绝三条，全无匹配返回空。故意保持旧读事务时 PASSIVE 返回 `(0,4,0)`，TRUNCATE 忙；退出旧读事务后 WAL 实测为 0 字节，固定结果仍可继续发送。帧数随环境不同；不要把主动 TRUNCATE 放在每个读请求，也不要手动删除 WAL。
+
+[取数接口](search_export.py) · [完整断言](verify_export.py) · [SQLite WAL](https://sqlite.org/wal.html) · [SQLite FTS5](https://sqlite.org/fts5.html) · [SQLite WAL 上游测试](https://github.com/sqlite/sqlite/blob/master/test/wal.test)。未验证大表性能、HTTP/CSV 写出、持久导出回执、跨机复制或真实运营端。

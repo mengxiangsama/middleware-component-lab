@@ -85,3 +85,11 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --cutover
 旧信号只用来唤醒，不作为当前文档内容。由一个串行发布者重读 MySQL 的标题版本或删除标记，等索引任务成功才记录实际应用的版本。失败或没记下成功回执时从源表重扫：商品已删就发删除，不重放旧改名内容。小型本地目录若能和 FTS5 同事务，仍优先用前面的同库方案。
 
 [运行与效果](../../labs/meilisearch-storefront/README.md#mysql-title-projection) · [表结构](../../labs/meilisearch-storefront/mysql-projection.sql) · [事务、索引补扫和实测](../../labs/meilisearch-storefront/verify_mysql_projection.py) · [运行脚本](../../labs/meilisearch-storefront/verify-mysql-projection.sh) · [搜索任务和原回归](../../labs/meilisearch-storefront/verify.py)。两套真实引擎验证任务失败及进度未写时恢复，不等同于外部消息、真实断网与多发布者联调。
+
+<a id="bounded-search-export"></a>
+
+## 搜索结果导出时商品还在改名，怎么保证不重不漏？
+
+实时浏览可以接受页面变化，运营导出则必须来自同一次查询。小份导出在 SQLite FTS5 一次读齐 ID 和标题，再退出读事务慢慢写出；超过上限就拒绝整份，不发半截，也不在下载期间占住旧 WAL 快照。需要原文件续传时应保留导出产物；超限离线方案待验证。
+
+[接入、命令及实测](../../labs/sqlite-fts5-product-index/README.md#bounded-search-export) · [取数代码](../../labs/sqlite-fts5-product-index/search_export.py) · [验证脚本](../../labs/sqlite-fts5-product-index/verify_export.py)。SQLite 3.55.0 实测改名和新增后，实时续页变成 101/103/104，固定导出保留 101/102/103 原标题。旧读事务退出后成功回收 WAL；未验实际文件或网络传输。

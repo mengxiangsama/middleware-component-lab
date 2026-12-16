@@ -4828,5 +4828,20 @@
       "labs/mysql-sku-price-publication/verify-batch.sh",
       "labs/mysql-sku-price-publication/verify_batch.py"
     ]
+  },
+  {
+    "question": "商品边改名边导出，搜索实时续页混版，怎么冻结标题后释放 WAL 读事务？",
+    "index_cues": [
+      "商品边改名边导出",
+      "搜索实时续页混版",
+      "冻结标题后释放 WAL 读事务"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/search_export.py",
+      "labs/sqlite-fts5-product-index/verify_export.py"
+    ]
   }
 ]
