@@ -4293,5 +4293,21 @@
         "warehouse-quota-reload"
       ]
     }
+  },
+  {
+    "question": "优惠券发错了，后台撤券与下单争锁时怎么避免撤销已经给订单占的券？",
+    "index_cues": [
+      "后台撤券与下单争锁",
+      "订单占券后拒绝撤销"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-revocation-race/README.md",
+      "labs/mysql-coupon-revocation-race/verify.sh",
+      "labs/mysql-coupon-revocation-race/schema.sql",
+      "labs/mysql-coupon-revocation-race/verify_revoke.py"
+    ]
   }
 ]

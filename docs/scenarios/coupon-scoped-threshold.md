@@ -23,3 +23,11 @@
 如果问题发生在**订单已经占券后**，例如未付款超时如何退券、旧关单重投会不会退掉下一单的券，先看[原占用退券方案](order-unpaid-timeout.md#timeout-coupon-return)与[独立 MySQL 8.0 实测](../../labs/mysql-timeout-coupon-return/README.md)。它不决定优惠门槛或已付款退款后的退券规则。
 
 如果不是购物车使用资格，而是[到期券从券包两个页签消失](coupon-wallet-expiry.md)，统一券包展示状态，结算仍按当前时间校验。
+
+<a id="revoke-vs-checkout"></a>
+
+## 后台撤券与用户下单同时发生
+
+只允许撤未占用券时，撤销与结算锁同一张已发券。撤销先赢则下单拒用；订单先占用则拒撤且原订单不变。运营操作存原结果，同号改券冲突。停发模板、退款后返券、重新发券均是独立政策。
+
+[接入和实测](../../labs/mysql-coupon-revocation-race/README.md) · [启动](../../labs/mysql-coupon-revocation-race/verify.sh) · [DDL](../../labs/mysql-coupon-revocation-race/schema.sql) · [事务断言](../../labs/mysql-coupon-revocation-race/verify_revoke.py)。MySQL 8.0.46 双向真实等待、回滚和租户隔离已验；未联调真实商城、支付或审批。
