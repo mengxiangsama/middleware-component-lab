@@ -261,7 +261,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 [限时购物车库存与回执](../scenarios/cart-hold-quantity.md#stock-receipt)在 SKU 锁内同事务调整占用并保留成功结果，提交后按当前预留[修复 Redis 展示](../../labs/mysql-redis-cart-hold/README.md)。
 [购物车已冻结转订单](../scenarios/cart-hold-quantity.md#order-handoff)：同库内只转原占用，不再扣可售；比较到期归还与订单接管。
 [多 SKU 冻结整单移交](../scenarios/cart-hold-quantity.md#multi-order-handoff)：同库固定加锁顺序，第二行失败回滚首行和订单头。
-[跨库建单前回查冻结](../scenarios/cart-hold-quantity.md#prepare-receipt)核对库存主库已提交的预留与参数，再由订单库按操作号裁决。不能直读时由[库存服务核对已冻结的购物车预留](../scenarios/cart-hold-quantity.md#inventory-service)。
+[跨库建单前回查冻结](../scenarios/cart-hold-quantity.md#prepare-receipt)核对库存主库已提交的预留与参数，再由订单库按操作号裁决。不能直读时由[库存服务核对已冻结的购物车预留](../scenarios/cart-hold-quantity.md#inventory-service)。库存侧[按原号查单补扫](../scenarios/cart-hold-quantity.md#service-recovery)，按预留编号翻页避免待决集合缩小时漏退。
 
 [分库交接待决冻结](../scenarios/cart-hold-quantity.md#cross-db-verdict)用两套 MySQL 验证按原操作号查裁决，未知时保留冻结。回环 HTTP 实测[断线与截断](../scenarios/cart-hold-quantity.md#cross-db-http-recovery)及[同一查单结果含两个相反决定](../scenarios/cart-hold-quantity.md#ambiguous-verdict)。
 

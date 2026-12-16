@@ -247,6 +247,61 @@ restored: verdicts 2, orders 1, ORDER 3 / FREE 2; terminal replay with endpoint 
 - 正式准备后，临时改名库存表触发真实 SQL 读取失败，恢复表名再测操作号、会员、数量或预留不符。随后停止 HTTPS 服务，将到期时间设为已过并运行扫描。库存库 `SELECT state,SUM(qty) FROM reserved GROUP BY state` 只有待决 5 件，订单库 `SELECT (SELECT COUNT(*) FROM verdict), COUNT(*) FROM booked_order` 返回 0、0。
 - 恢复服务后，更新回环端口，保持原操作号和参数，3 件提交、2 件撤销。再次停服，重复恢复两次并重发相反请求。订单库有 2 个终态，`SELECT op,qty FROM booked_order` 仅有 `book` 3 件。库存为 `ORDER` 3 件、`FREE` 2 件。
 
-**实测边界**　两个 MySQL 进程，订单代码与库存 HTTPS 服务在同一 Python 进程的不同线程，通过真实回环 TLS 通信。仅验证订单向库存回查一份预留的服务身份和接口授权。反向恢复仍直接查订单库。未测数据库访问隔离策略、业务用户授权、证书轮换、两个方向都经服务接口回查、生产网关、Redis、跨库多 SKU 或支付。
+**实测边界**　两个 MySQL 进程，订单代码与库存 HTTPS 服务在同一 Python 进程的不同线程，通过真实回环 TLS 通信。仅验证订单向库存回查一份预留的服务身份和接口授权。本步骤反向恢复仍直接查订单库。两个方向都经服务接口时见[订单查单与库存分页补扫](#service-recovery)。本步骤未测数据库访问隔离策略、业务用户授权、证书轮换、生产网关、Redis、跨库多 SKU 或支付。
 
 参考 [Python SSL 上下文与证书](https://docs.python.org/3.13/library/ssl.html)、[HTTPSConnection](https://docs.python.org/3.13/library/http.client.html)、[OpenSSL 证书扩展](https://docs.openssl.org/4.1/man5/x509v3_config/)、[MySQL 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+<a id="service-recovery"></a>
+
+### 购物车交接后库存迟迟不退，为什么补扫第二页却为空？
+
+**解决什么业务问题？** 订单和库存服务都不能直读对方的数据库。库存移交结果没能及时落账，补扫遇到三份待决预留。10 号还查不到订单结果，20 号已建单，30 号已有撤销决定。每页两条，处理完 20 号后，待决列表只剩 10、30。此时跳过两条去查第二页，会漏掉本来应该释放的 30 号。
+
+**建议怎么使用？** 单库优先[本地移交](#order-handoff)。仅订单端禁止跨库读时可用[单向回查](#inventory-service)。两边都不能跨库读时，订单服务核实预留，库存恢复任务按原操作号向订单服务查裁决。每页按稳定的预留号往后读，下一遍再从头检查仍待决的记录。多一次服务依赖，换来双方各自管理数据库连接。结果未知期间会暂时少卖。
+
+#### 在哪里接入
+
+1. **订单服务核实冻结。** 继续用 [decide_via_service](inventory_https.py) 通过双向 TLS 查库存服务。首次接受建单或撤销时核对操作号、预留号、会员和数量，订单库按操作号唯一键和行锁裁决。重试先认已持久化的结果。[同号争锁实测](#prepare-receipt)覆盖核验后撤销抢先提交。
+2. **订单服务提供只读裁决。** [verdict_handler](order_https.py) 只接受获准的库存服务查询 `GET /verdict/{原操作号的十六进制}`。先验证客户端证书和库存服务身份，再用独立连接按原操作号从订单主库读取。两条 HTTPS 链路在本例中各用一套临时 CA。库存恢复任务只接收库存连接、查单端口和客户端 TLS 上下文。
+3. **库存端分页补扫。** 用独立的自动提交连接运行 [recover_page](order_https.py)，仅查 `FENCED`。不在网络等待期间持有库存行锁。[响应校验](bridge_http.py)拒绝不完整或含重名字段的结果。[apply_verdict](bridge.py) 在改账前锁定原预留，复核操作号、会员和数量。提交转 `ORDER`，明确撤销转 `FREE`，相同终态重复应用不再扣还。
+4. **继续与重试。** 本例使用正数且不复用的预留号。首批从 0 开始，下一批用最后扫描到的编号，即使该条仍待决。空页只表示这次往后没有更多待决行。下一遍从 0 重查。若处理时间有限，可在批次间保留游标，完成一遍后重置。丢失游标可以从头重扫。生产中要限制每批耗时和重试频率，对长期待决行告警，持续有新行时可按每遍开始时的最大编号限制范围。调度、游标持久化和高水位限制未实测。
+
+```python
+from order_https import recover_page
+
+page = recover_page(inventory, port, worker_tls, after=0, limit=2)
+if page:
+    next_page = recover_page(inventory, port, worker_tls, after=page[-1][0], limit=2)
+```
+
+| 回查结果 | 库存端动作 |
+| --- | --- |
+| 服务返回 403 或客户端报告 TLS 校验错误 | 抛出 `ServiceAccessError`，本次停止，排查授权或信任配置。此前已完成的行保持原结果。 |
+| 查无决定、未决、503、连接失败或响应不可用 | 保留冻结，返回 `WAIT`。继续扫描后续预留，退避后重查。倒计时结束不授权释放。 |
+| 原号可查，但会员、数量或预留号不符 | 返回 `CONFLICT`，保留冻结并对账。不得改参数强行套用。 |
+| 库存已是相反终态 | 抛错并转人工核查，不能倒转已完成的交接。此处撤销是禁止本次建单，已建订单取消另走关单。 |
+
+#### 复现与核对
+
+2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB 两实例、OpenSSL CLI 4.1.0、Python ssl 使用 OpenSSL 3.5.2。沿用[单向回查的依赖和临时环境](#inventory-service)。普通用户准备 Python 3.9+、pip、OpenSSL 3+ 命令行、curl、tar、shasum，并能访问 MySQL 发行站和 PyPI。在仓库根运行以下命令。
+
+```sh
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-recovery
+```
+
+[双库入口](verify_bridge.py)核对不同端口和实例 UUID。[服务夹具](verify_bridge_mtls.py)在本机回环地址使用随机端口。[业务断言](verify_bridge_recovery.py)先准备 1、3、2 件，订单侧完成后两笔的裁决，故意暂不回写库存。把到期时间设为已过，普通扫描均不释放。连续三次运行退出码均为 0，关键输出如下。
+
+```text
+report 403: no order lookup; SQL 503 and stopped service: WAIT, FENCED 6
+mismatch: CONFLICT; page 1: 10 WAIT, 20 ORDER; OFFSET 2 empty, after 20: 30 FREE
+first pass: FENCED 1 / ORDER 3 / FREE 2
+new pass: 10 FREE; repeat scan empty; replay: verdicts 3, orders 1, ORDER 3 / FREE 3
+```
+
+- 受信的报表服务收到 403，订单查询次数为 0。临时改名裁决表触发 503，随后停止订单查询服务。库存端重查三笔均等待，合计 6 件待决。恢复服务后，用错量的旧请求核对真实裁决，结果冲突，库存不变。
+- 在库存库用 `SELECT state,SUM(qty) FROM reserved GROUP BY state ORDER BY state` 核对。20 号转订单后，`ORDER BY hold_id LIMIT 2 OFFSET 2` 在待决集合上返回空，`hold_id > 20 ORDER BY hold_id LIMIT 2` 读到 30 号，释放 2 件。换连接再扫，只剩 10 号等待。
+- 订单服务明确撤销 10 号后，新一遍释放最后 1 件。再扫为空，重放三条裁决仍为订单占用 3 件、释放 3 件。订单库 `SELECT op,qty FROM booked_order` 只有 `sale` 3 件，`SELECT COUNT(*) FROM verdict` 为 3。
+
+**范围**　两套数据库进程和同一 Python 进程内的两个回环 HTTPS 服务。两条业务查询路径均通过服务接口，测试代码直连两库做布置和断言。未测生产网络与数据库权限隔离、证书轮换、真实进程崩溃、多工作进程并发扫尾、跨库多 SKU 原子交接或释放后再销售。
+
+参考 [MySQL LIMIT 与确定排序](https://dev.mysql.com/doc/refman/8.0/en/limit-optimization.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[Python TLS](https://docs.python.org/3.13/library/ssl.html) 和 [HTTPS 客户端](https://docs.python.org/3.13/library/http.client.html)。

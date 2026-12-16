@@ -18,6 +18,20 @@ def decode_verdict(payload):
     return json.loads(payload, object_pairs_hook=unique_fields)
 
 
+def read_reply(response, f):
+    # Not-found, service unavailable and any non-canonical response are uncertain.
+    if response.status != 200:
+        return None
+    if response.length is None or not 0 < response.length <= 1024:
+        return None
+    body = decode_verdict(response.read())
+    if (not isinstance(body, dict) or body.get("operation") != f.operation.hex()
+        or any(type(body.get(key)) is not int for key in ("hold_id", "member", "qty"))
+        or body.get("decision") not in ("PENDING", "COMMIT", "ABORT")):
+        return None
+    return body["hold_id"], body["member"], body["qty"], body["decision"]
+
+
 def query(port, method, f, wanted=None):
     client = HTTPConnection("127.0.0.1", port, timeout=2)
     try:
@@ -26,17 +40,7 @@ def query(port, method, f, wanted=None):
                        body=request if method == "POST" else None,
                        headers={"Content-Type": "application/json"})
         response = client.getresponse()
-        # Not-found, service unavailable and any non-canonical response are uncertain.
-        if response.status != 200:
-            return None
-        if response.length is None or not 0 < response.length <= 1024:
-            return None
-        body = decode_verdict(response.read())
-        if (not isinstance(body, dict) or body.get("operation") != f.operation.hex()
-            or any(type(body.get(key)) is not int for key in ("hold_id", "member", "qty"))
-            or body.get("decision") not in ("PENDING", "COMMIT", "ABORT")):
-            return None
-        return body["hold_id"], body["member"], body["qty"], body["decision"]
+        return read_reply(response, f)
     except (OSError, HTTPException, ValueError):
         return None
     finally:

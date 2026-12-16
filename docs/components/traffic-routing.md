@@ -44,7 +44,7 @@ HTTPS 入口共用地址时，分别核对 SNI 选择、证书主机名、信任
 服务器只发送叶子证书时，即便离线可用中间证书构建信任链，也可能无法握手。运行 [OpenSSL 中间证书](../../labs/openssl-label-gateway-chain/README.md) 核对业务结果。
 
 
-[购物车跨库建单](../scenarios/cart-hold-quantity.md#inventory-service)使用双向 TLS 回查库存冻结。证书受信后再按服务身份决定能否查询。[订单与报表服务对照](../../labs/mysql-redis-cart-hold/README.md#inventory-service)。
+[购物车跨库建单](../scenarios/cart-hold-quantity.md#inventory-service)使用双向 TLS 回查库存冻结。证书受信后再按服务身份决定能否查询。[订单与报表服务对照](../../labs/mysql-redis-cart-hold/README.md#inventory-service)。另验[库存端反向查单与停机恢复](../scenarios/cart-hold-quantity.md#service-recovery)，两个方向分别配置服务身份。
 
 ### 用 CRL 拦截退役设备的客户端证书
 

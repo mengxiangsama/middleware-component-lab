@@ -4428,15 +4428,15 @@
     ]
   },
   {
-    "question": "库存服务也不能直查订单库，反向查询建单裁决的双向 TLS 链路和证书轮换有实测吗？",
+    "question": "库存服务通过双向 TLS 查单时，证书在线轮换不中断恢复有实测吗？",
     "index_cues": [
-      "反向查订单裁决双向 TLS 与轮换"
+      "购物车查单证书在线轮换不中断"
     ],
     "scenarios": [],
     "evidence": [],
     "nearby": {
       "index_cues": [
-        "购物车冻结经库存服务回查"
+        "购物车双向 TLS 查单恢复"
       ],
       "scenarios": [
         "cart-hold-quantity"
@@ -4462,5 +4462,40 @@
     "index_cues": ["箱子实付匹配最后一次详情", "跨午夜订单入口归因", "访问重复关联订单金额"],
     "scenarios": ["box-visit-sales-scope"],
     "evidence": ["labs/clickhouse-box-visit-attribution/attribution.sql","labs/clickhouse-box-visit-attribution/verify_attribution.py"]
+  },
+  {
+    "question": "库存不能直读订单库，购物车交接时又丢了结果，能否由两个服务分别核验冻结和查单后再释放？",
+    "index_cues": [
+      "库存不能直读订单库",
+      "购物车双向 TLS 查单恢复"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/order_https.py",
+      "labs/mysql-redis-cart-hold/bridge_http.py",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/verify-handoff.sh",
+      "labs/mysql-redis-cart-hold/verify_bridge_recovery.py"
+    ]
+  },
+  {
+    "question": "购物车补扫第一条一直查不到订单，第二条结算后翻页变空，第三条明明撤销了为什么还不退库存？",
+    "index_cues": [
+      "购物车待决补扫第二页为空",
+      "首条查无订单后续预留仍要释放"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/order_https.py",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/verify-handoff.sh",
+      "labs/mysql-redis-cart-hold/verify_bridge_recovery.py"
+    ]
   }
 ]

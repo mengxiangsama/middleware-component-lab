@@ -12,19 +12,19 @@ from inventory_https import decide_via_service, inventory_handler
 from verify import execute
 
 
-def contexts(work):
+def contexts(work, server_name="inventory", caller="orders"):
     def openssl(*args):
         subprocess.run(["openssl", *args], cwd=work, capture_output=True, timeout=10, check=True)
 
     key = ("-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-noenc")
-    openssl("req", "-x509", "-new", *key, "-days", "1", "-subj", "/CN=Cart Lab CA",
+    openssl("req", "-x509", "-new", *key, "-days", "1", "-subj", "/CN=Cart Lab " + server_name + " CA",
             "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
             "-addext", "keyUsage=critical,keyCertSign,cRLSign",
             "-keyout", "ca.key", "-out", "ca.pem")
-    for serial, name in enumerate(("inventory", "orders", "report"), start=1):
+    for serial, name in enumerate((server_name, caller, "report"), start=1):
         openssl("req", "-new", *key, "-subj", "/CN=" + name,
                 "-keyout", name + ".key", "-out", name + ".csr")
-        usage = ("serverAuth\nsubjectAltName=IP:127.0.0.1" if name == "inventory"
+        usage = ("serverAuth\nsubjectAltName=IP:127.0.0.1" if name == server_name
                  else "clientAuth\nsubjectAltName=URI:urn:cart-lab:" + name)
         (work / "leaf.ext").write_text("basicConstraints=critical,CA:FALSE\n"
                                        "keyUsage=critical,digitalSignature\n"
@@ -33,7 +33,7 @@ def contexts(work):
                 "-set_serial", str(serial), "-days", "1", "-extfile", "leaf.ext", "-out", name + ".pem")
 
     def context(name):
-        server = name == "inventory"
+        server = name == server_name
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER if server else ssl.PROTOCOL_TLS_CLIENT)
         ctx.verify_mode = ssl.CERT_REQUIRED
         ctx.load_verify_locations(cafile=str(work / "ca.pem"))
@@ -41,11 +41,11 @@ def contexts(work):
             ctx.load_cert_chain(work / (name + ".pem"), work / (name + ".key"))
         return ctx
 
-    return context("inventory"), context("orders"), context("report"), context(None)
+    return context(server_name), context(caller), context("report"), context(None)
 
 
 @contextmanager
-def inventory_server(tls, reader):
+def service_server(tls, handler):
     class Server(HTTPServer):
         handshake_failed = Event()
 
@@ -59,7 +59,7 @@ def inventory_server(tls, reader):
                 sock.close()
                 raise
 
-    class ObservedHandler(inventory_handler(reader)):
+    class ObservedHandler(handler):
         def log_request(self, code="-", size="-"):
             self.server.statuses.append(int(code))
 
@@ -72,6 +72,10 @@ def inventory_server(tls, reader):
         finally:
             server.shutdown()
             worker.join()
+
+
+def inventory_server(tls, reader):
+    return service_server(tls, inventory_handler(reader))
 
 
 def exercise_mtls(a, _b, inventory, orders):
