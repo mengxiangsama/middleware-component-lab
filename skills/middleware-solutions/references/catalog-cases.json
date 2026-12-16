@@ -3917,5 +3917,11 @@
     "index_cues": ["Meilisearch异步任务失败不推进", "旧改名信号不能复活已删商品"],
     "scenarios": ["product-title-search"],
     "evidence": ["labs/meilisearch-storefront/README.md", "labs/meilisearch-storefront/mysql-projection.sql", "labs/meilisearch-storefront/verify_mysql_projection.py", "labs/meilisearch-storefront/verify-mysql-projection.sh", "labs/meilisearch-storefront/verify.py"]
+  },
+  {
+    "question": "发货通知 Redis AOF 重启后待确认还在，怎样区别已落库和未做，并补漏从未入队的任务？",
+    "index_cues": ["Redis AOF 重启待确认恢复", "待确认恢复仍需查库补扫"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-mysql-shipment-trim-recovery/README.md", "labs/redis-mysql-shipment-trim-recovery/verify.sh", "labs/redis-mysql-shipment-trim-recovery/verify_aof.py", "labs/redis-mysql-shipment-trim-recovery/verify_trim.py"]
   }
 ]

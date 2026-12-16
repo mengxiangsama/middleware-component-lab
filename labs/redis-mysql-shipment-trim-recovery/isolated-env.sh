@@ -21,7 +21,12 @@ else
         printf '%s  %s\n' 56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924 "$archive" | verify_sha256
         tar -xzf "$archive"
         export CLANG_MODULE_CACHE_PATH="$tmp/module-cache"
-        if ! make -C redis-7.4.12 -j4 MALLOC=libc BUILD_TLS=no OPTIMIZATION=-O1 redis-server redis-cli > redis-build.log 2>&1; then
+        # Top-level make forwards each goal to an independent src submake.
+        # Do not race the two submakes while bootstrapping the same clean tree.
+        if ! (
+            make -C redis-7.4.12 -j4 MALLOC=libc BUILD_TLS=no OPTIMIZATION=-O1 redis-server &&
+            make -C redis-7.4.12 -j4 MALLOC=libc BUILD_TLS=no OPTIMIZATION=-O1 redis-cli
+        ) > redis-build.log 2>&1; then
             tail -60 redis-build.log >&2
             exit 1
         fi

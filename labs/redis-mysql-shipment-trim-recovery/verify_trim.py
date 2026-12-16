@@ -27,7 +27,7 @@ def sql(conn, query, args=()):
 
 
 @contextmanager
-def isolated_redis(server, cli, root):
+def isolated_redis(server, cli, root, *, aof=False, process_ready=lambda _: None):
     version = subprocess.check_output([str(server), "--version"], text=True, timeout=5)
     assert " v=7.4.12 " in version, version
     with closing(socket.socket()) as probe:
@@ -38,7 +38,9 @@ def isolated_redis(server, cli, root):
     with (root / "redis.log").open("w+") as log:
         proc = subprocess.Popen([str(server), "--port", str(port), "--bind", "127.0.0.1",
                                  "--requirepass", password, "--dir", str(root),
-                                 "--save", "", "--appendonly", "no"],
+                                 "--save", "", "--appendonly", "yes" if aof else "no",
+                                 "--appendfsync", "always" if aof else "everysec",
+                                 "--auto-aof-rewrite-percentage", "0"],
                                 stdout=log, stderr=log)
         try:
             def raw(*args):
@@ -60,6 +62,7 @@ def isolated_redis(server, cli, root):
                 except subprocess.SubprocessError:
                     pass
                 time.sleep(0.025)
+            process_ready(proc)
             yield call
         finally:
             if proc.poll() is None:

@@ -130,3 +130,19 @@ PASS second restore: 101 replayed, no republish, effects=101:1,102:1; 104/105 un
 只覆盖单机 RDB 恢复和合成本地结果。未测试 AOF、故障转移、双库共同回退、线上并发切换或承运商。真实下单结果未知需[按原引用查单](../../docs/scenarios/carrier-create-unknown.md)。
 
 参考 [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)、[SAVE](https://redis.io/docs/latest/commands/save/)、[7.4.12 消费组持久化实现](https://github.com/redis/redis/blob/7.4.12/src/rdb.c)、[消费组示例](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl)和 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="aof-pel-restart"></a>
+
+## 用 AOF 重启后还有待确认项，按哪一个状态补发货？
+
+**解决什么问题？** Redis 强停后用原 AOF 启动，队列恢复出两条待确认项。一笔早已在 MySQL 落库，另一笔还没做；还有一笔 MySQL 已到期但从未进 Redis。单看消费组待确认数，既可能重复执行，也可能漏掉第三笔。
+
+**怎么用？** Redis 按部署策略配置 AOF；不要因为重启就清空消费组或随意从尾部建新组。库内结果仍以 MySQL 为准。先把旧 Worker 隔离，再按消费组的待确认记录接管，分别检查原任务号。已有一致回执只确认，不重做；待执行的事务成功后再确认。即使 PEL（消费组待确认列表）已空，独立补扫也必须找达到执行时间的 READY 任务。超时 RUNNING 仍用租约接手；真实承运商结果未知应按原引用查，不能直接重交。
+
+```sh
+sh labs/redis-mysql-shipment-trim-recovery/verify.sh --aof
+```
+
+**可核对的配置与结果**　实验仅停自己启动的 Redis；`appendonly yes`、`appendfsync always`，关闭周期性 RDB 保存及自动 AOF 重写，复用同一个 AOF 目录。2026-12-16 北京时间，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、Redis 7.4.12 与 MySQL 8.0.46/InnoDB 回环 TLS。SIGKILL 重启后，已确认 101 不再 pending；102 落库未确认只重放，103 未完成才做，旧持有者 ACK 被拒；补扫找回从未进队列的 104。最终 101–104 各一条本地结果，运行中和未到期任务不动。MySQL 没有重启，未验证每秒刷盘、机器掉电、损坏 AOF、AOF 重写、主从切换、跨库同时回退或真实发货。若实际恢复的是[旧 RDB](#rdb-rollback)，待确认项也可能复活或遗失，不能按本实验推断全数保留。
+
+[实测脚本](verify_aof.py) · [启动命令](verify.sh) · [隔离 Redis/本地结果核对](verify_trim.py) · [Redis 官方持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)。

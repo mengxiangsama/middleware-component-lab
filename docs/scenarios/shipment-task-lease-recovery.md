@@ -135,3 +135,11 @@ Redis 扫描前段可以只碰到还没到期的待确认项。即使正文为�
 不能。即便还没有接手者，拿到行锁后的数据库时刻已过期，就要拒绝旧票据。续租使用同一 Worker 和代数，先锁任务，再单独取 MySQL 当前时间；有效期只能延长，不能缩短。已换代、已完成或已过期都不让旧 Worker 复活，需按正常任务接手流程重新领票据。
 
 [接入步骤及实测](../../labs/mysql-shipment-lease-claim/README.md#mysql-lease-renew) · [可运行验证](../../labs/mysql-shipment-lease-claim/verify.py)。`sh labs/mysql-shipment-lease-claim/verify.sh --renew`：有效续租后超过原截止仍不能被接手；真实等待跨期则不续，B 用代数 2 写唯一回执。单条 UPDATE 用等待前时刻则错误更新一行，已回滚。只是 MySQL 和合成回执，未运行定时心跳或外部发货。
+
+<a id="aof-pel-restart"></a>
+
+## AOF 重启带回 Redis 待确认项，为什么仍要扫 MySQL？
+
+恢复的待确认不是业务进度；对账时一条可能已做、另一条还未做。接管后按原号查 MySQL，已做只确认，未做等本地事务提交再确认。此后仍按 MySQL 到期 READY 补扫从未入队的任务。若没有低延迟需求，直接用 MySQL 租约轮询更简单；若恢复的是旧快照，走[旧 RDB 分支](#rdb-rollback)。
+
+[运行与 AOF 配置](../../labs/redis-mysql-shipment-trim-recovery/README.md#aof-pel-restart) · [运行入口](../../labs/redis-mysql-shipment-trim-recovery/verify.sh) · [强停与待确认实测](../../labs/redis-mysql-shipment-trim-recovery/verify_aof.py) · [本地结果](../../labs/redis-mysql-shipment-trim-recovery/verify_trim.py)。实际 Redis 进程强停及同目录恢复，未验停电、主从或真实发货。
