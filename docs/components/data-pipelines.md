@@ -335,7 +335,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 [POI 发货文件原回执](../../labs/poi-shipment-literal-id/README.md#lost-upload-receipt)：小表导入用 MySQL 同事务记下首次条数，HTTP 回包丢失后支持按原请求号[只读查询已提交回执](../../labs/poi-shipment-literal-id/README.md#query-original-receipt)，同号、同内容重试仍可用；[同号并发上传](../../labs/poi-shipment-literal-id/README.md#concurrent-upload-receipt)另验争锁、换表冲突及首份回滚，区分第一份请求和第一份已提交结果。
 
-[AutoPOI 发货页签与归档](../../labs/autopoi-shipment-sheet/README.md)：按可见业务页导入，分别核对解析行、MySQL 事务与归档文件；[发货 Excel 场景](../scenarios/shipment-file-import.md)。
+[AutoPOI 发货页签与归档](../../labs/autopoi-shipment-sheet/README.md)：按可见业务页导入，分别核对解析行、MySQL 事务与归档文件；上传端见[只获取与关闭同一流](../scenarios/shipment-file-import.md#multipart-stream-owner)；[发货 Excel 场景](../scenarios/shipment-file-import.md)。
 
 导入稀疏工作表时按真实单元格地址而不是回调顺序归位。运行 [Apache POI SAX 读稀疏列](../../labs/poi-sax-shipment-sparse/README.md)，核对 B3 缺失与 C4 数量为 0 的不同错误。
 

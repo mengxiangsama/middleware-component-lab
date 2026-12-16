@@ -3954,5 +3954,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["历史压缩后查配额发布回执"], "scenarios": ["warehouse-quota-reload"]}
+  },
+  {
+    "question": "通过 MultipartFile 给 AutoPOI 解析发货表，finally 再 getInputStream 关闭对吗？解析和关闭都失败怎么不登记？",
+    "index_cues": ["AutoPOI重复获取上传流", "解析和关闭同时失败不登记"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/autopoi-shipment-sheet/README.md", "labs/autopoi-shipment-sheet/VerifyStream.java", "labs/autopoi-shipment-sheet/Verify.java", "labs/autopoi-shipment-sheet/verify.sh", "labs/autopoi-shipment-sheet/artifacts.txt"]
   }
 ]

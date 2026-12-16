@@ -36,3 +36,31 @@ sh labs/autopoi-shipment-sheet/verify.sh
 | 校验可见页，自动归档关 | 缺页、隐藏和深度隐藏拒绝；正确命中 `000042-1` | 失败 0 行／0 归档，成功仅一行／0 归档 |
 
 未验证生产、真实 multipart 配置、供应商模板、图片与外部归档、并发或大文件。本例只补页范围和文件副作用；文本 ID、列结构、租户参数、重放与权限仍需各自校验。
+
+<a id="multipart-stream-owner"></a>
+
+## 发货 Excel 上传只拿一次输入流，解析与关闭成功才登记
+
+**解决什么问题？** 控制器给 AutoPOI 传 `file.getInputStream()`，却在 `finally` 再调用一次 `getInputStream().close()`。上传对象可以每次交出不同的流，这个 `finally` 会关闭没读的第二条，不能保证关闭第一条。
+
+**怎么用？** 在控制器用一次 `try (InputStream owned = file.getInputStream())` 管理真正的输入流。下例通过 [Commons IO 的 `CloseShieldInputStream`](https://commons.apache.org/proper/commons-io/apidocs/org/apache/commons/io/input/CloseShieldInputStream.html) 借给解析器一个不转发关闭的视图，明确控制器负责释放底层流；视图不得逃出该作用域。按已验的业务页、文本编号和字段规则读出并校验行，离开资源块后再提交 MySQL 业务事务。若业务需校验页签可见性或重复读取，应在上传大小限制内做隔离副本，不能假定同一流可以从头解析。独立归档或容器临时件生命周期不由这段代码解决。
+
+```java
+List<ShipmentLine> rows;
+try (InputStream owned = file.getInputStream()) {
+    rows = parseAndValidate(CloseShieldInputStream.wrap(owned));
+}
+shipmentService.register(rows);
+```
+
+解析失败、关闭失败都不登记。二者同时发生时保留解析异常为主，关闭异常在 `getSuppressed()` 里供排查；不要在 `finally` 抛另一条异常盖掉原因。这里把关闭失败定义为本次导入失败，放在业务事务开始前，无需假定能撤销已提交记录。
+
+```sh
+sh labs/autopoi-shipment-sheet/verify.sh
+```
+
+[可运行的 Spring MultipartFile 测试替身及 AutoPOI 调用](VerifyStream.java) · [制表与 MySQL 登记](Verify.java) · [固定依赖](artifacts.txt) · [运行脚本](verify.sh) · [AutoPOI 2.0.7 发布源码包](https://repo.maven.apache.org/maven2/org/jeecgframework/autopoi/2.0.7/autopoi-2.0.7-sources.jar) · [Spring MultipartFile](https://docs.spring.io/spring-framework/docs/6.1.21/javadoc-api/org/springframework/web/multipart/MultipartFile.html) · [Java 资源关闭与异常规则](https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.20.3)。
+
+2026-12-16 北京时间，托管 Debian 13 x86_64、JDK 21.0.13.1、Spring Web 6.1.21、AutoPOI 2.0.7/POI 5.5.1、Commons IO 2.21.0、Connector/J 8.4.0、MySQL 8.0.46/InnoDB 回环 TLS。每次获取均返回独立跟踪流。旧写法拿两次，本次有效表解析所用流关闭 0 次、未读取的第二条关闭 1 次。正确入口只取一次且关闭一次：有效表只登记 `000042-1`；坏文件、仅关闭异常、解析及关闭同时失败均登记 0 行；双异常保留解析主异常。原页签选择、实际回滚、归档隔离测试一同运行。未验证 Servlet 临时文件、生产文件描述符泄漏、浏览器或真实供应商模板。
+
+本轮官方依赖端点有瞬时连接超时；按同一清单逐项重试并校验固定 SHA-256 后，运行脚本的同一个 Python/JVM 验证入口。

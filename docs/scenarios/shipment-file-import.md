@@ -113,3 +113,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 在已安装 [HTTP 依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt) 的独立环境运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_cancel.py`。[测试代码](../../labs/openpyxl-shipment-text-ids/verify_cancel.py) · [命令、核账 SQL 和输出](../../labs/openpyxl-shipment-text-ids/README.md#cancel-workbooks)。
 
 2026-12-16 在 macOS arm64 实测 Werkzeug 3.1.9、openpyxl 3.1.5 和 SQLite 3.50.4。覆盖并发两种顺序、供应商隔离、清理失败回滚和提交前后强停。取消胜出时无暂存、无正式回执、仅一条取消记录。未验证自动超期、原号复用、实际鉴权或 MySQL 多文件事务。
+
+<a id="multipart-stream-owner"></a>
+
+## AutoPOI 解析上传，只关闭实际读过的同一条流
+
+上传入口只调用一次 `MultipartFile.getInputStream()`，用资源块关闭同一条；解析、校验与关闭都成功后才调业务登记。若解析和关闭同时失败，保留解析为主异常，关闭的异常另查。这个问题和带后缀编号误转 Long、重复表头或上传份数不同。
+
+[最小接法与实测](../../labs/autopoi-shipment-sheet/README.md#multipart-stream-owner) · [独立流替身与失败断言](../../labs/autopoi-shipment-sheet/VerifyStream.java) · [工作簿与 MySQL 登记](../../labs/autopoi-shipment-sheet/Verify.java) · [运行入口](../../labs/autopoi-shipment-sheet/verify.sh) · [依赖清单](../../labs/autopoi-shipment-sheet/artifacts.txt)。AutoPOI 和 MySQL 真实联调，上传对象是测试替身，不表示已发现生产泄漏。

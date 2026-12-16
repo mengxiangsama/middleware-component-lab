@@ -24,7 +24,8 @@ def exercise(cfg, data, work):
     javac = shutil.which("javac")
     compiler = [javac] if javac else ["java", "-m", "jdk.compiler/com.sun.tools.javac.Main"]
     subprocess.run([*compiler, "-encoding", "UTF-8", "-cp", jars, "-d", str(classes),
-                    str(Path(__file__).with_name("Verify.java"))], check=True, timeout=25)
+                    str(Path(__file__).with_name("Verify.java")),
+                    str(Path(__file__).with_name("VerifyStream.java"))], check=True, timeout=25)
     subprocess.run(["java", f"-Djava.io.tmpdir={work}", "-cp", os.pathsep.join((str(classes), jars)),
                     "Verify", str(classes)], env=env, check=True, timeout=55)
 

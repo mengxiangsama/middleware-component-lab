@@ -200,5 +200,6 @@ public class Verify {
         }
         require(archives("archive/guarded").isEmpty(), "guarded success must not archive");
         System.out.println("先校验可见页、关自动保存：拒缺页及两种隐藏；失败 0 行/0 归档，成功仅 000042-1/0 归档");
+        VerifyStream.exercise(valid);
     }
 }

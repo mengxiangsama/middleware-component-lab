@@ -15,3 +15,5 @@ f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a com/zaxxer/Spar
 d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0 org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36
 f3d7f57f67fd622f4d468dfdd692b3a5e3909246c28017ac3263405f0fe617ed com/google/guava/guava/33.4.8-jre/guava-33.4.8-jre
 d77962877d010777cff997015da90ee689f0f4bb76848340e1488f2b83332af5 com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0
+0729b69e52ac8d9a8d03991315690f632bb0984620a0595e52580d7f3557298d org/springframework/spring-core/6.1.21/spring-core-6.1.21
+0c949274d53aa408165705aafbe62579c5ad77140d448afb6e81d2581e24f2c9 org/springframework/spring-web/6.1.21/spring-web-6.1.21
