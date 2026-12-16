@@ -35,6 +35,20 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 **多仓冷键回填期间收到新事件**：除了按仓比较，还要让加载记录保存每仓已见版本。东仓已经是新版，但西仓仍比已收到的版本旧时，别发布两仓的混合旧快照。重查主库，所有仓达到下限且加载标识仍匹配，才一次发布总库存。[两阶段回填证据](../../labs/mysql-redis-stock-view/README.md#warehouse-refill) · [双库运行代码](../../labs/mysql-redis-stock-view/verify_warehouse_refill.py)。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill`；实测真实 MySQL＋Redis、旧标识拒绝和西仓落后时重查，仍不是 Broker、调拨或实际请求拥塞联调。
 
+<a id="warehouse-repair"></a>
+
+## Redis 多仓总数还在，西仓数量却丢了，能否继续显示或让东仓更新？
+
+**先停用这份展示量。** 如果主库能承受流量，一次查齐两仓最直接。商品页需要恢复缓存时，事件和读请求都要校验两仓版本、数量、合计与到期时间。残缺时事件返回 `INCOMPLETE`，保留事件待重试。读端在 Lua 内重新检查再启动回填，避免迟到的修复请求删掉刚恢复的值。按新的加载标识从 MySQL 主库重新取数，任何一个仓低于期间已见版本都要重查。次数用尽或主库缺仓就返回库存暂不可确认，不能当成零库存，也不要显示被拒的结果。
+
+[运行与结果](../../labs/mysql-redis-stock-view/README.md#warehouse-repair) · [表结构](../../labs/mysql-redis-stock-view/warehouse-schema.sql) · [事件与修复 Lua](../../labs/mysql-redis-stock-view/warehouse_event.lua) · [商品页读法](../../labs/mysql-redis-stock-view/warehouse_reader.py) · [真实字段到期与竞争断言](../../labs/mysql-redis-stock-view/verify_warehouse_repair.py) · [启动脚本](../../labs/mysql-redis-stock-view/verify.sh)
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-repair
+```
+
+2026-12-17 在 macOS arm64 联调 MySQL 8.0.46、Redis 7.4.12。让西仓数量字段单独过期，东仓事件不再误报成功。两个读者得到同一加载标识，西仓归零后拒绝回填旧合计 7，重查才发布 4。缺仓与两仓全零分别验证。仅限固定两仓的商品页展示。完整但陈旧的快照另查[旧 RDB 恢复](#rdb-old-stock-recovery)，整笔调拨查[调拨一致性](#warehouse-transfer)。没有验证消息代理确认、动态仓或下单扣减。
+
 <a id="jetstream-lost-puback"></a>
 
 ## JetStream 已保存下架事件，但 Worker 没收到发布确认

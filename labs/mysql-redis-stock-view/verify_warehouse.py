@@ -6,15 +6,15 @@ import sys
 
 import pymysql
 from verify import fixture, isolated_redis, sql, tx
+from warehouse_reader import LUA, primary_rows
 
 HERE = Path(__file__).resolve().parent
 KEY = "stock:warehouse-total:101"
-LUA = (HERE / "warehouse_event.lua").read_text()
 EAST_START = 2**53
 
 
 def full_rows(conn):
-    return sql(conn,"SELECT warehouse,revision,units FROM stock_by_warehouse WHERE sku=101 ORDER BY warehouse")
+    return primary_rows(conn, 101)
 
 
 def change(writer, warehouse, units):

@@ -54,7 +54,7 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 **解决什么业务问题？** 同一个 SKU 在两个仓都能发货，两仓各用自己的版本。一个仓刚修改到版本 9007199254740994，另一个仓的更新版本只有 3，不能因为 3 较小就丢，否则总量会少算。
 
-**建议怎么使用？** 版本的命名空间与权威记录对齐：本例是 `(sku, warehouse)`。MySQL 保存每仓的绝对可售数及单调版本，同事务附上完整仓快照。Redis 对已经初始化完整的 SKU，用一个 hash 保存两个仓的版本、数量和总数；[事件脚本](warehouse_event.lua)只核对对应仓，再以「总数 − 该仓旧量 ＋ 该仓新量」一次 HSET 写回。旧版本跳过，相同版本同内容不重复加数，同版不同内容交给对账。
+**建议怎么使用？** 版本的命名空间与权威记录对齐：本例是 `(sku, warehouse)`。MySQL 保存每仓的绝对可售数及单调版本，同事务附上完整仓快照。Redis 对已经初始化完整的 SKU，用一个 hash 保存两个仓的版本、数量和总数；[事件脚本](warehouse_event.lua)校验两仓记录和合计后，只比较对应仓的版本，再以「总数 − 该仓旧量 ＋ 该仓新量」一次 HSET 写回。旧版本跳过，相同版本同内容不重复加数，同版不同内容交给对账。
 
 - 输入准备：[建表](warehouse-schema.sql)与[测试入口](verify_warehouse.py)。例程的“总库存”仅对两个固定、都参与该 SKU 展示的仓求和；单一仓的真零仍要保留为明确的仓状态。项目须按可服务仓区定义展示口径，不能将互斥路由或不同市场的库存相加。商品上下架仍是 SKU 级开关，不能被仓级事件改为上架；独立生命周期见前一节。
 - 本例预热发生在发事件之前，仅验证**热键增量合并**。键缺失或不完整时，读主库完整仓集合，不用迟到事件只建一个仓的键；真实并发预热需要单独校验每仓版本下界或使用安全的可见版本发布，不能把本例预热序列照搬至线上。异步事件不延长 TTL；下单仍须查权威库存。如果已有整个 SKU 的单一权威事务版本与完整快照，也可使用该全量版本，而非按独立仓版本比较大小。
@@ -81,6 +81,54 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-refill
 2026-12-11 托管 Linux x86_64，MySQL 8.0.46/InnoDB 回环 TLS、Redis 7.4.12 回环，CPython 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1。真实库读到东仓更新后的 2 件，但西仓旧 3 件，西仓新 6 件事件已到：合计 5 被拒，重读得到 8 才发布。加载键删除并重建后，旧标识的写回遭拒；新标识下仍须等到西仓归零的版本，最终读到 2。另验缺仓、同版本冲突、回填期间晚旧消息不降低下限、事件不延长等待时间。
 
 只测试固定两仓、主库读、受控交错和手工交付 Outbox 事件。未证明从未送达事件的实时性、跨仓调拨原子可见、缓存节点故障切换、跨服务读一致性或实网负载。如果只接受始终最新的库存或有安全校验要求，应读主库并让交易服务以数据库状态为准。参考：[Redis Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Redis EXPIRE](https://redis.io/docs/latest/commands/expire/) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+<a id="warehouse-repair"></a>
+
+### 只过期了西仓数量，为什么东仓更新仍然成功？
+
+**解决什么业务问题？** 东仓 7 件、西仓 3 件，总数 10。Redis 里西仓数量字段先于整个键过期，东仓随后改成 2 件。[旧版事件脚本](https://github.com/mengxiangsama/middleware-component-lab/blob/ef2d8e793ce2196aa16aed1b3e01c32d5622eec6/labs/mysql-redis-stock-view/warehouse_event.lua)只核对东仓和总数，仍返回 `APPLIED`。另一次把总数故意改成 19，同样的东仓事件使它变成 14，主库合计只有 5。旧版读入口已能拦住这两种异常，但事件处理方看到的是成功，读者还得等缓存过期或自行回源。
+
+**建议怎么使用？** 能承受主库流量时，异常请求直接查主库最简单。若商品页需要尽快恢复缓存，读和写都先校验两仓，再让一个新加载标识关联一次完整回填。不要在客户端发现异常后直接删键，另一读者可能已经恢复了它。能接受等键自然到期的场景可先绕过缓存，代价是故障期间每次都查库，且没有到期时间的键不会自行恢复。
+
+#### 事件侧和读侧接入
+
+1. 适用于两个固定仓独立更新的展示量。使用[建表语句](warehouse-schema.sql)保存当前量和同事务 Outbox。事件是单仓的绝对数量和单调版本。版本以十进制串在 Lua 内按长度、字典序比较。交易仍经过权威库存校验。若同一笔调拨须原子可见，见[完整调拨快照](../../docs/scenarios/stock-display-out-of-order.md#warehouse-transfer)。
+2. 一个 SKU 独占一个有期限的哈希。事件侧用 [warehouse_event.lua](warehouse_event.lua) 校验两仓版本、数量、合计与键的剩余期限，确认没有混入加载字段，之后才区分新版、重放和旧版。`INCOMPLETE` 不改变库存或有效期。保留待处理事件，触发回源后重投，重新核对 `DUPLICATE`、`STALE` 或 `APPLIED`。同版本不同数量返回 `CONFLICT` 时转对账。不能只看 Lua 调用有没有抛异常就确认消费。
+3. 商品页调用 [warehouse_reader.py](warehouse_reader.py) 的 `read_total`。用 `decode_responses=True` 的 redis-py 客户端，传入服务端确定的 SKU 和查询函数。查询须使用空闲、自动提交且没有显式事务的主库连接，按 SKU 一条 SQL 取齐两仓，不复用旧快照。下面代码在该实验目录作为模块导入。
+
+```python
+from warehouse_reader import primary_rows, read_total
+
+def warehouse_total(cache, db, sku):
+    return read_total(cache, sku, lambda item: primary_rows(db, item), attempts=3)
+```
+
+4. `begin` 发现异常后，`repair` 在同一段 Lua 中重新检查。已经恢复则返回 `HIT`，有合法加载记录则返回原 `LOAD` 和标识。仍残缺才清除该结构的损坏字段、替换标识，开启 30 秒加载窗口。新建时用全新随机标识。读者共享标识，仍可能同时查库。修复时不从坏键推算丢失的版本，依赖事件已经提交、主库没有回档。
+5. **先取得标识，再重新读主库。** 加载期间事件仅记录各仓版本下限和对应数量。两仓都达到要求且标识匹配才能一次发布总数，成功后缓存有效期 30 秒。遇到旧快照、标识失效或加载字段残缺就限次重试。遇到缺仓、冲突或次数耗尽时，调用方处理 `UnconfirmedStock`，展示暂不可确认。数据库和 Redis 连接错误另行处理。不能把未知当成 0，也不要展示写回被拒的快照。
+
+#### 运行与核对
+
+非 root，macOS arm64 使用 Python 3、pip、curl、tar、shasum、C 编译器和 make。脚本校验 MySQL 与 Redis 发行包，构建临时 Redis 并启动独立回环实例。已有预取目录可用 `LAB_MYSQL_MAC_ROOT`、`LAB_REDIS_SERVER`、`LAB_PYMYSQL_DIR`、`LAB_REDISPY_DIR`，分别提供官方解包目录、服务端二进制和两份 Python 包目录。默认不需要 Docker。仓库根执行以下命令。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-repair
+```
+
+[读回断言与竞争步骤](verify_warehouse_repair.py)先对 `west:q` 设置 80 毫秒字段有效期并等待实际消失，确认 `ready`、西仓版本、总数和原键到期点仍在。再分别制造合计错误、对侧版本缺失、键失去到期时间、加载下限缺少数量。读写均拒绝不完整状态。两个独立 Redis 连接同时尝试修复，只得到一个标识。东仓 4、西仓 3 的主库快照尚未回填时西仓归零，7 被拒绝，重读得到 4。迟到修复不重置结果或到期点。连续两次主库读后又提交新版本，读者耗尽两次机会，下一次请求查到 6。另一 SKU 在 MySQL 缺少西仓记录时不可确认，补齐两条零量后返回 0。
+
+2026-12-17，macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB 回环 TLS、PyMySQL 1.1.2、Redis 7.4.12、redis-py 5.2.1。完整下载安装和编译一次，另用预取依赖运行三次。以下为四次一致的关键输出。
+
+```text
+PASS west field expired or wrong total: INCOMPLETE, no event write or TTL change
+PASS two readers share a load; west 3 -> 0 blocks 7, fresh total 4; late repair keeps 4
+PASS two stale reads return unavailable; later primary 4 + 2 = 6
+PASS lost TTL and torn floor rejected; new load restores 6
+PASS SKU 102 missing west: unavailable; both zero: 0; SKU 101 still 6
+```
+
+只在固定两仓、单机 MySQL 与 Redis 之间手动投递已提交的 Outbox 行。字段过期用于复现异常，正常写入只对整键设期限。字段齐全、合计自洽的旧数据仍可能陈旧，已完全丢失的记录也无法靠结构校验还原。未验证 Broker 确认、集群切换、真实页面流量、动态仓集合或主库回档。
+
+[Redis HPEXPIRE](https://redis.io/docs/latest/commands/hpexpire/) · [HMGET](https://redis.io/docs/latest/commands/hmget/) · [PTTL](https://redis.io/docs/latest/commands/pttl/) · [Lua 执行语义](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Redis 7.4.12 字段过期测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/hash-field-expire.tcl) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)
 
 <a id="jetstream-delist-recovery"></a>
 

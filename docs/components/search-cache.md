@@ -68,6 +68,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 [商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：MySQL 完整状态事件、Redis Lua 单键版本检查，未命中走主库；[热键到期后回源](../../labs/mysql-redis-stock-view/README.md#missed-delist)可处理漏掉下架消息的读侧恢复，区分展示和下单扣减。[JetStream 停机后补投下架](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)另验热键和冷键都不被旧事件回建；[发布确认没到时复投](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback)验证 Broker 去重窗口内外仍由 Redis 核对业务版本。[下架发布断线与撞号](../scenarios/stock-display-out-of-order.md#stock-publish-tcp)演示同号异内容先入缓存时如何升版纠正；[恢复旧 RDB 后的代号切换](../../labs/mysql-redis-stock-view/README.md#rdb-old-stock-recovery)验证持久化回退时不能只信旧键版本；[同库跨仓调拨](../../labs/mysql-redis-stock-view/README.md#warehouse-transfer)对照分仓消息和整版发布。
 
+多仓库存哈希仍有合计却少了某仓数量时，参见[单字段过期、并发修复与回填重试](../scenarios/stock-display-out-of-order.md#warehouse-repair)。
+
 仓库的 Maven 依赖和 Compose 未固定 Redis 服务端或客户端版本。本节以 Redis Open Source 7.4.2 和同版本的 `redis-cli` 为例。大部分示例使用 Docker 镜像 `redis:7.4.2`，RDB、AOF、主从复制和键空间通知实验使用源码构建。 [Redis 7.4.2 官方发布记录](https://github.com/redis/redis/releases/tag/7.4.2)
 
 | 功能 | 教程状态 | 用法 |

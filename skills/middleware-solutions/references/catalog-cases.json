@@ -4910,5 +4910,48 @@
       "labs/mysql-commission-settlement/review-close.sql",
       "labs/mysql-commission-settlement/review_close.py"
     ]
+  },
+  {
+    "question": "商品页 Redis 里总库存还在，只有西仓数量字段过期，东仓更新还能算成功吗？",
+    "index_cues": ["西仓字段过期东仓误报成功"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/warehouse_event.lua", "labs/mysql-redis-stock-view/warehouse_reader.py", "labs/mysql-redis-stock-view/verify_warehouse_repair.py"]
+  },
+  {
+    "question": "两个仓各自的库存都有值，但页面合计不等于两仓之和，怎样恢复？",
+    "index_cues": ["两仓合计不符如何回源"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/warehouse_event.lua", "labs/mysql-redis-stock-view/warehouse_reader.py", "labs/mysql-redis-stock-view/verify_warehouse_repair.py"]
+  },
+  {
+    "question": "两个请求同时发现库存缓存残缺，后发的请求会删掉刚修好的库存吗？",
+    "index_cues": ["并发修复库存残键"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/warehouse_event.lua", "labs/mysql-redis-stock-view/warehouse_reader.py", "labs/mysql-redis-stock-view/verify_warehouse_repair.py"]
+  },
+  {
+    "question": "修复多仓缓存时西仓刚好售罄，读到的旧合计 7 怎么避免写回？",
+    "index_cues": ["库存修复期间西仓归零"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/warehouse_event.lua", "labs/mysql-redis-stock-view/warehouse_reader.py", "labs/mysql-redis-stock-view/verify_warehouse_repair.py"]
+  },
+  {
+    "question": "多仓库存回源每次都落后于新消息，重试耗尽后商品页能否显示零？",
+    "index_cues": ["库存重查耗尽暂不可确认"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/warehouse_event.lua", "labs/mysql-redis-stock-view/warehouse_reader.py", "labs/mysql-redis-stock-view/verify_warehouse_repair.py"]
+  },
+  {
+    "question": "商品展示时主库只查出东仓库存为零，西仓记录缺失，能按两个仓都售罄处理吗？",
+    "index_cues": ["库存缺仓与真零"],
+    "scenarios": ["stock-display-out-of-order"],
+    "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/warehouse_event.lua", "labs/mysql-redis-stock-view/warehouse_reader.py", "labs/mysql-redis-stock-view/verify_warehouse_repair.py"]
+  },
+  {
+    "question": "仓库随时新增或退出，不依赖权威仓单能自动发现并在线切换全量可售仓吗？",
+    "index_cues": ["库存动态仓集合自动发现与切换"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["多仓库存合计"], "scenarios": ["stock-display-out-of-order"]}
   }
 ]
