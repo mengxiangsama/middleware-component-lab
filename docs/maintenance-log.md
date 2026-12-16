@@ -5830,3 +5830,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64，SQLite 3.55.0、Werkzeug 3.1.9、openpyxl 3.1.5。`python3 -B labs/openpyxl-shipment-text-ids/verify_archive_cancel.py` 复跑通过，原 `verify_cancel.py` 九例通过。归档失败回滚，正常移动只留历史一条；同号重复归档与撤回稳定，真实两路 XLSX 迟交和两种 SQL 写入均被拒，正式回执/发货行=0。不含跨库、删除历史、真实供应商或空间回收。
 - Skill：53 场景、584 问例、格式与云端发现两组对照通过；无模型调用或用户客户端验证。
 - 清理：HTTP 进程内服务与临时 SQLite/工作簿结束并清除，私有依赖和发现目录已清；无镜像/JAR 变化，不清共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/86f577ba4581598b018a70d3e67784ca392ea1db)。
+
+## 2026-12-17 07:00（北京时间）· 装箱增量在补缺前报了两份件数
+
+- 原版在第 3 条已有 3、30 两份数量时补齐第 2 条，仍按先到的 3 件累计到 12。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0b9ad20eca61276db49bf2fd319eafd872560058)在[发货事件场景](scenarios/shipment-outbox-event.md#delta-review)补上暂停、查询、核定与重试，并复用 macOS 启动器。
+- macOS 26.5 arm64，Python 3.13.7、PyMySQL 1.1.2、nats-py 2.13.0，MySQL 8.0.46 与 JetStream 2.15.3 [真实联调](../labs/nats-mysql-shipment-outbox/README.md#delta-review)。丢 ACK 后重投只留一条冲突。补缺停在 9，旧候选被拒，事务失败回滚，核定 30 后累计 45。两次并发审核各有一个选择生效，最终 60 或 123，迟到异量另列。未验真实仓单、审批、冲正或集群。
+- 回归原 Outbox、晚提交、状态快照和正常增量均通过。OpenJDK 21.0.5 与 Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式和链接通过，53 场景、590 条标注问法。五问找到依据，自动查底单并冲正运费保留缺口，另查 17 条原有线索。未安装或调用客户端 Skill。
+- 保留远端发货表归档更新，合入后复跑联调和索引。测试进程均退出，临时库、证书、消息存储、发行包、独立依赖、JAR 和编译目录已清理。Docker 仅清点。
