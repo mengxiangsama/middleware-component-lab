@@ -12,7 +12,7 @@
 sh labs/duckdb-cohort-retention/verify.sh
 ```
 
-[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。关键输出见下方，成功时可见两行 `PASS`。
+[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)和[同日多次发布](#published-retention)的实测输出。
 
 ## 在导入任务与报表中接入
 
@@ -51,8 +51,8 @@ with TemporaryDirectory() as tmp, duckdb.connect() as db:
 
 - 缺文件先保留待统计。若清单或内容有误，保留异常文件供核对，重新取得可信交付后重试。不要手写完成标记。数据库只接收合格的交付，没有实现异常文件归档。
 - 同一版本、日、来源只有一张回执。相同清单与文件重试返回 `REPLAY`，内容、行数或封存日冲突会被拒绝。更正要另开版本并交齐所需日期的两端文件，查询显式选版，不能把两个版本各取一端。文件重新编码即使业务行相同，也可能产生不同摘要。
-- 旧读事务仍见补交前的快照，结束后再查。这里验证了同一进程内的独立读写连接。按接收日限制可见范围只精确到日。同日补交会改变同一版查询，不能据此复原当天某一分钟发布过的报表。需要复原时另存发布快照与清单。
-- 固定两端、一个写入者，文件副本和暂存表需要额外空间。没有验证多进程竞争写入、大文件负载、原始埋点无漏报、身份映射、真实采集或 Quick BI。若某端当天停采，需先明确业务规则，不能把缺报当空批。
+- 旧读事务仍见补交前的快照，结束后再查。这里验证了同一进程内的独立读写连接。按接收日限制可见范围只精确到日。同日补交会改变同一版查询，不能据此复原当天某一分钟发布过的报表。需要核对已经发出的报表时，按[发布号保存结果和清单](#published-retention)。
+- 收件示例固定两端、一个导入写入者，文件副本和暂存表需要额外空间。没有验证多进程竞争写入、大文件负载、原始埋点无漏报、身份映射、真实采集或 Quick BI。若某端当天停采，需先明确业务规则，不能把缺报当空批。
 
 <a id="evidence"></a>
 
@@ -83,3 +83,79 @@ PASS files=48 reports=60 cells=180 totals=60 ready/pending=[1, 3, 7, 14, 30]
 [五窗口复算](verify_windows.py)独立使用生产端合成的会员集合计算期望结果。两版、六个报表日期和五个窗口共 60 份报告，每个窗口均含已观察和待统计。逐一对比 180 个队列单元和 60 个汇总，包含 `001` 与 `1`、`X` 与 `x` 等不同会员。
 
 [DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [Parquet 读写](https://duckdb.org/docs/1.4/data/parquet/overview.html) · [官方 COPY 参数示例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/copy/parquet/copy_option_prepared.test) · [聚合去重](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [并发范围](https://duckdb.org/docs/1.4/connect/concurrency.html)
+
+<a id="published-retention"></a>
+
+## 同一天补交网页文件，早报和晚报为什么不一样？
+
+**解决什么业务问题？** 早报选中 8 名注册会员，完整队列只有 3 人，其中 1 人回访。网页文件下午补齐，重跑同一版 D30 变成 4 人中 2 人回访。业务日、文件版号都没变，只记这两个值不能还原早报。
+
+**建议怎么使用？** 只看最新进度时继续用 [report](load.py)。需要解释已经发出的数字时，在报表任务把数字交给展示层之前，为每一次正式发布分配稳定的发布号。把发布号也写在报表上。每次多存一份小型矩阵和来源清单，仍共用原始访问数据。适合单进程本地库、注册快照固定、两端按日交文件的报表。
+
+### 接入与核对
+
+1. 沿用上面的依赖、[基础表](schema.sql)和收件流程。在该库一次性执行 [publication.sql](publication.sql)。同一库只使用一份已确认的注册快照。每期发布号全库唯一，由调用方持久保存。
+2. 在空闲连接调用 [publish](publication.py)。它在一个 DuckDB 事务中登记参数、执行[原查询](report.sql)、保存各注册日及汇总行，再复制同版、目标日匹配且报表日以前或当天收到的文件回执。清单保留来源、行数、摘要、封存日和收件日，包含已交的空批和只到一端的回执，不复制会员明细。报表行按位置保存，汇总行无注册日也能保留。
+3. 提交成功后向下游提供发布号。查历史只调用 `read_release`。返回值依次为参数、报表行和输入清单。无注册时有发布记录但后两项为空，未知发布号抛出 `KeyError`。不能静默回退到最新查询。
+
+下面的片段在本例目录、已安装 DuckDB 1.4.4 的环境运行。用两个真实 Parquet 文件演示一次补交。正式任务替换合成数据和发布号。
+
+```python
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import duckdb
+from load import HERE, load_batch
+from publication import publish, read_release
+from verify import export
+
+params = (1, date(2026, 11, 1), date(2026, 12, 1), date(2026, 12, 10), 30)
+with TemporaryDirectory() as tmp, duckdb.connect(str(Path(tmp) / "demo.duckdb")) as db:
+    for schema in ("schema.sql", "publication.sql"):
+        db.execute((HERE / schema).read_text())
+    db.execute("INSERT INTO signup VALUES ('001', '2026-11-09')")
+    for source, key in (("app", "am"), ("web", "pm")):
+        batch = export(db, Path(tmp), date(2026, 12, 9), source, ["001"])
+        load_batch(db, *batch, received_on=params[3])
+        publish(db, key, *params)
+    for key in ("am", "pm"):
+        saved = read_release(db, key)
+        print(key, saved.cells[0][2:], len(saved.inputs))
+```
+
+输出中最后一列为回执数。早报读取时两份文件都已到库，仍显示网页缺交。
+
+```text
+am ('MISSING_WEB', 1, None, None, None) 1
+pm ('READY', 1, 1, 1, 100.0) 2
+```
+
+### 重试与恢复
+
+- **同号重试**　复用原版号、注册起止、报表日和 N，读取首次提交的结果。换参数会拒绝。确认要纳入新补交时另开发布号。文件版号描述数据修订，发布号标识某次报表，两者分别保存。
+- **进程中断**　丢响应时保留数据库及其 WAL，关闭故障连接，以可写方式重开并查原号。已提交就交付原结果。查无记录且确认原任务已退出时才重新发布。重新计算可能看到后来补交的数据，因此必须在提交后才对外展示。数据库打不开时先排障，不能当作没有记录。
+- **同号竞争**　推荐串行发布。同一进程两个独立连接竞争时，唯一约束可能在写清单或提交时拒绝一方。失败方结束本次事务，换新连接核对原号和参数。参数不一致就停止并核查。其余错误不能一律当成重复成功。
+- **边界**　仅按已有发布号回看，不能还原从未保存的任意时刻。原始文件和可信清单仍由上游归档。示例只追加，未防止直接改表，也没验证注册快照变更、跨进程并发写、磁盘掉电、恢复旧备份、报表送达或真实 BI。
+
+### 2026-12-17 本机验证
+
+macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。仓库根运行下列命令，退出码须为 0。前两个测试保留原有的导入和窗口回归，[五窗口校验](verify_windows.py)另外用生产端合成清单和会员集合逐项比对两版、六个报表日、五个窗口的 60 份发布参数、180 个队列单元、60 个汇总与全部可见文件回执。
+
+```sh
+sh labs/duckdb-cohort-retention/verify.sh
+```
+
+[同日补交实验](verify_publication.py)用 8 人队列。12 月 8 日两端均交空批，0/1 不变。12 月 9 日缺网页时，早报汇总 1/3（33.33%）。补到后晚报 2/4（50%）。发布中用第二连接提交网页文件，首个事务仍保存 5 张回执，其他连接读不到半份报告。另用子进程分别在写完报表行但尚未复制清单、提交后尚未回传结果时退出，重开文件库核对。下方为本次新增输出。
+
+```text
+PASS archived reports=60 cells, totals and visible receipt lists match
+PASS exit before commit: header/cells/inputs=0/0/0; same id retry=1/3
+PASS web committed between writes: partial release hidden; snapshot=1/3 inputs=5
+PASS lost reply: morning replay=1/3 inputs=5; live and evening=2/4 inputs=6
+PASS Dec 8 sealed zero=0/1; Dec 9 MISSING_WEB -> 1/1; other edition/day excluded
+PASS changed parameters rejected; no signups saved as empty; unknown id absent
+PASS same id conflicts at file insert and header commit; different request stays rejected
+PASS DuckDB 1.4.4 competing publishers: one commit; reopen matches all releases
+```
+
+[DuckDB 事务与快照隔离](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [并发写入范围](https://duckdb.org/docs/1.4/connect/concurrency.html) · [主键约束](https://duckdb.org/docs/1.4/sql/constraints.html) · [数据库文件与 WAL](https://duckdb.org/docs/1.4/operations_manual/footprint_of_duckdb/files_created_by_duckdb.html)

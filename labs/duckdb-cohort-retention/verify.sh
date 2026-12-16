@@ -11,3 +11,4 @@ python3 -m pip --disable-pip-version-check install --only-binary=:all: --no-cach
 export PYTHONPATH="$tmp" PYTHONNOUSERSITE=1
 python3 -B "$here/verify.py"
 python3 -B "$here/verify_windows.py"
+python3 -B "$here/verify_publication.py"

@@ -4247,6 +4247,43 @@
     "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify.py", "labs/duckdb-cohort-retention/verify.sh", "labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/schema.sql"]
   },
   {
+    "question": "网页访问下午才补到，为什么相同文件版号的注册 D30 早报是 33.33%，晚报是 50%？怎样核对当时的分母？",
+    "index_cues": ["留存早报晚报不一致"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/verify_publication.py", "labs/duckdb-cohort-retention/verify_windows.py", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "运营要复核某一期注册留存，怎样查回当时缺哪端文件、哪些是零行和各自的摘要？",
+    "index_cues": ["按发布号查留存文件清单"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/verify_publication.py", "labs/duckdb-cohort-retention/verify_windows.py", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "D30 程序算完人数后网页刚好交了，怎么避免把早报的留存率配上晚报的回执？",
+    "index_cues": ["留存发布中途补交"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/verify_publication.py", "labs/duckdb-cohort-retention/verify_windows.py", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "留存报表进程在提交前退出，或者提交成功但没回消息，怎样判断原号要不要重发？",
+    "index_cues": ["留存发布丢响应"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/verify_publication.py", "labs/duckdb-cohort-retention/verify_windows.py", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "两个任务抢着用同一个发布号保存注册留存，能把 D30 直接覆盖成 D7 吗？",
+    "index_cues": ["留存发布号竞争"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/verify_publication.py", "labs/duckdb-cohort-retention/verify_windows.py", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "我们从来没保存过留存早报，只知道收件是哪天，可以重建当日 09:05 的看板吗？",
+    "index_cues": ["未存留存快照还原任意时刻"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["留存早报晚报不一致"], "scenarios": ["signup-cohort-retention"]}
+  },
+  {
     "question": "App 和网页没有统一会员号，能自动识别同一自然人并修正历史留存吗？",
     "index_cues": ["跨端无统一会员号自动识别自然人修正留存"],
     "scenarios": [],

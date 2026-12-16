@@ -25,13 +25,17 @@ def export(db, folder, day, origin, members, edition=1):
     return Manifest(edition, day, origin, len(members), digest, day + timedelta(days=1)), path
 
 
+def seed_signups(db):
+    db.executemany("INSERT INTO signup VALUES (?, ?)", [
+        (key, date(2026, 11, day)) for key, day in zip("ABCDEFGH", [7, 7, 8, 9, 10, 10, 10, 11])
+    ])
+
+
 def verify(folder):
     dbfile = str(folder / "cohorts.duckdb")
     with duckdb.connect(dbfile) as writer, duckdb.connect(dbfile) as reader:
         writer.execute((HERE / "schema.sql").read_text(encoding="utf-8"))
-        writer.executemany("INSERT INTO signup VALUES (?, ?)", [
-            (key, date(2026, 11, day)) for key, day in zip("ABCDEFGH", [7, 7, 8, 9, 10, 10, 10, 11])
-        ])
+        seed_signups(writer)
 
         def send(day, origin, members, edition=1):
             batch = export(writer, folder, date(2026, 12, day), origin, members, edition)

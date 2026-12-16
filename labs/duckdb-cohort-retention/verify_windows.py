@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 from load import HERE, load_batch, report
+from publication import publish, read_release
 from verify import export
 
 START = date(2026, 11, 29)
@@ -34,7 +35,7 @@ def prepare(db, folder):
                 received = day + timedelta(days=1 + (j + i) % 2)
                 batch = export(db, folder, day, origin, ids + ids[:1], edition)
                 assert load_batch(db, *batch, received_on=received) == "LOADED"
-                deliveries[edition, day, origin] = (received, set(ids))
+                deliveries[edition, day, origin] = (received, set(ids), batch[0])
     return deliveries
 
 
@@ -68,6 +69,7 @@ def expected(deliveries, edition, today, n):
 def verify(folder):
     with duckdb.connect(str(folder / "matrix.duckdb")) as db:
         deliveries = prepare(db, folder)
+        db.execute((HERE / "publication.sql").read_text(encoding="utf-8"))
         checks, ready, pending = 0, set(), set()
         for edition in (1, 2):
             for cutoff in (1, 4, 9, 16, 33, 35):
@@ -76,12 +78,25 @@ def verify(folder):
                     rows = report(db, edition, START, START + timedelta(days=3), today, n)
                     want = list(expected(deliveries, edition, today, n))
                     assert rows == want, (edition, today, n, rows, want)
+                    key = f"{edition}/{cutoff}/D{n}"
+                    params = (edition, START, START + timedelta(days=3), today, n)
+                    saved = publish(db, key, *params)
+                    assert saved.parameters == params
+                    assert saved == read_release(db, key) and saved.cells == want
+                    targets = {day + timedelta(days=n) for day in SIGNUPS}
+                    expected_files = sorted(
+                        (day, source, m.row_count, m.digest, m.sealed_on, received)
+                        for (version, day, source), (received, _, m) in deliveries.items()
+                        if version == edition and day in targets and received <= today
+                    )
+                    assert saved.inputs == expected_files
                     for row in rows[:-1]:
                         (ready if row[2] == "READY" else pending).add(n)
                     checks += 1
         assert ready == pending == set(HORIZONS)
         print(f"PASS files={len(deliveries)} reports={checks} cells={checks * len(SIGNUPS)} "
               f"totals={checks} ready/pending={sorted(ready)}")
+        print(f"PASS archived reports={checks} cells, totals and visible receipt lists match")
 
 
 if __name__ == "__main__":

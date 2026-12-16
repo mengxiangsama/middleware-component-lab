@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL 按日完成标记 + 注册队列 | 可在同一数据库发布访问事实和当日的完成标记；允许早日数据断档后独立补齐 | [MySQL 实测](../../labs/mysql-cohort-retention/README.md) · [长表 SQL](../../labs/mysql-cohort-retention/retention.sql) |
 | DuckDB + 两端 Parquet | 访问明细分开交付，需要按版本检查缺交与跨端去重。需要可信清单和本地空间。 | [两端到齐再出数](#two-source-retention) · [核对命令与证据](../../labs/duckdb-cohort-retention/README.md) |
+| DuckDB 按发布号保存留存 | 需要复核同日补交前的报表。要维护发布号并保存每期结果和回执。 | [早报与晚报](#published-retention) |
 | 可信的连续完成水位 | 已有机制证明此前每一日均完整，不存在跳载；只有「最大成功日」不能证明连续 | 设计备选，未实测跨版本或跨库水位，多来源缺一不能标完成 |
 
 ## 接入位置
@@ -28,4 +29,22 @@
 2. 报表绑定版本、注册起止日期、业务日和 N。[查询](../../labs/duckdb-cohort-retention/report.sql)只看精确目标日，不要求从注册日起连续交齐。两端必须同版，今天和未来仍待统计。覆盖人数和实际回访人数分别展示，不能把各端人数相加。
 3. 仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-16 在 macOS arm64、CPython 3.13.7、DuckDB 1.4.4 [实测](../../labs/duckdb-cohort-retention/README.md#evidence)，同一会员跨端三次计一人，双空批为 0/1，缺网页的队列不进分母。补交后汇总从 1/3 变为 2/4。见[运行入口](../../labs/duckdb-cohort-retention/verify.sh)和[重放、回滚与重开核对](../../labs/duckdb-cohort-retention/verify.py)，另有[五个窗口的独立校验](../../labs/duckdb-cohort-retention/verify_windows.py)。
 
-仅验证单进程、单写入者的文件交接。空批的日期和来源依赖可信清单。不能证明上游没漏报、自动合并跨端身份或还原同日某一分钟的看板。
+上述收件示例验证了单进程、单写入者的文件交接。空批的日期和来源依赖可信清单。不能证明上游没漏报、自动合并跨端身份或还原同日某一分钟的看板。
+
+<a id="published-retention"></a>
+
+## 下午补交网页文件后，同一版 D30 变了，早报如何对账？
+
+**按发布号保留当时的数字和文件清单。** 需要复核已经交付的报表时，在展示前保存一次查询。文件版号相同，收件日相同，也可能上午缺交、下午才补齐。只需要当前进度就沿用[当前查询](#two-source-retention)，少存一套报表。已有同库完成标记可继续走 MySQL，当前按发布号回看的实测仅覆盖 DuckDB。
+
+- **接入**　在固定注册快照、统一会员键和可信两端文件的前提下，沿用上方收件步骤。执行[发布表结构](../../labs/duckdb-cohort-retention/publication.sql)。报表作业调用 [publish](../../labs/duckdb-cohort-retention/publication.py)，按全库唯一发布号在同一事务保存参数、队列、汇总和当时可见的目标日回执。把发布号随报表交付。复查时用 `read_release`，不重跑当前查询。
+- **重试与订正**　同一发布号和参数重试取原结果。补交后要刷新则用新发布号。换参数沿用旧号会被拒绝。同号抢写或丢响应时，在新连接查原号。读库失败先停发，确认未提交且原任务已结束才能重算。只在提交成功后展示。查无发布号与已发布空队列分开处理。
+- **验证**　2026-12-17 在 macOS 26.5 arm64、CPython 3.13.7 和 DuckDB 1.4.4 用[真实 Parquet 文件和本地文件库](../../labs/duckdb-cohort-retention/verify_publication.py)验证。8 名注册会员中，早报缺网页，1/3 回访，5 张回执。晚报补齐后 2/4，6 张回执。核对早报仍为 1/3。另验发布中补交、提交前后进程退出、同号竞争、重开读回与[五窗口比对](../../labs/duckdb-cohort-retention/verify_windows.py)。
+
+仓库根执行[验证入口](../../labs/duckdb-cohort-retention/verify.sh)，核对[依赖、示例与输出](../../labs/duckdb-cohort-retention/README.md#published-retention)。
+
+```sh
+sh labs/duckdb-cohort-retention/verify.sh
+```
+
+每次发布需额外存放矩阵与文件回执。竞争只验证了同一进程内两个写连接的交错。进程退出后由另一个进程重开库核对。没有提前保存报表就无法反推任意时刻看到的数字。未验多进程同时写、独立备份、真实采集或 BI 送达。

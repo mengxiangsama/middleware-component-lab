@@ -77,9 +77,13 @@ def load_batch(db, manifest, path, *, received_on):
             raise
 
 
-def report(db, edition, start, end, today, n=30):
+def validate_report(edition, start, end, today, n):
     if (type(edition) is not int or edition < 1 or type(n) is not int
             or n not in (1, 3, 7, 14, 30) or any(type(d) is not date for d in (start, end, today))
             or start >= end):
         raise ValueError("invalid report parameters")
+
+
+def report(db, edition, start, end, today, n=30):
+    validate_report(edition, start, end, today, n)
     return db.execute(REPORT, [edition, start, end, today, n]).fetchall()
