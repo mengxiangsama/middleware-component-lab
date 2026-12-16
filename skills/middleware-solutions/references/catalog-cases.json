@@ -4521,5 +4521,11 @@
       "labs/mysql-redis-cart-hold/verify-handoff.sh",
       "labs/mysql-redis-cart-hold/verify_bridge_recovery.py"
     ]
+  },
+  {
+    "question": "JetStream 快递回执 PubAck 丢了，流同名重建后原序号和正文都一样，可以补绑旧票吗？",
+    "index_cues": ["快递回执同名流重建", "PubAck丢失原序号被复用", "重查期间流换代"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/verify_generation.py"]
   }
 ]

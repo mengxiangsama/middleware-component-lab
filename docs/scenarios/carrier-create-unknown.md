@@ -123,3 +123,11 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 - 适合单一固定流、写入竞争较低、每票一次预登记复查的服务。高并发下不同票也会互相抢位。相同请求重试沿用原条件。SQLite 写入失败后可重查，补绑本身不放行交运。
 - [收件处理](../../labs/python-carrier-create-unknown/verify_delivery.py)继续核对整票。主单变化要保留原件并暂停，引用指向别票则[隔离错票](#wrong-ticket)。
 - 运行 `python3 -B labs/python-carrier-create-unknown/verify_publication.py "$(command -v nats-server)"`。[依赖、输出与反例](../../labs/python-carrier-create-unknown/README.md#lost-puback)记录了 2026-12-16 在 Mac 上用 NATS Server 2.15.3、nats-py 2.13.0、SQLite 3.50.4 的联调。重启后从序号 1 补绑，收件后甲票因主单变化待核查，序号 2 的乙票恢复 `FOUND`。合成承运回执，未接真实渠道，也未验证同名流重建。
+
+<a id="stream-generation"></a>
+
+## PubAck 丢失期间同名流被重建
+
+如果回执流可重建，不用「同名、同序号、同原文」当旧流证据。优先让首次发布和恢复都固定到不复用的代号物理流/主题。必须保留同名时，在发布计划记录原业务代号与服务端创建时间；读原位置前后核对两者，无法证明原身份就继续暂停，不新绑、不重发。
+
+[步骤及适用边界](../../labs/python-carrier-create-unknown/README.md#stream-generation) · [身份限定代码](../../labs/python-carrier-create-unknown/generation.py) · [同名、同序号及同字节对照](../../labs/python-carrier-create-unknown/verify_generation.py)。JetStream 2.15.3 + SQLite 3.55.0 测得原流可补绑一次，改代或创建时间变化不绑；首次查流后重建也不绑。仅验证恢复绑定，原收件 Worker、灾备克隆和生产接入须另验。

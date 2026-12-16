@@ -279,3 +279,32 @@ PASS removed: HOLD, no binding or receipt
 **边界**　全流末序号条件会让不同票竞争同一位置，适合写入竞争较低的固定流。需保证发布者可信、流未重建、记录不回退、原文和消息保留到核实结束。旧流程没有保存发布计划时不能事后推算。未验同名流重建、跨机切换、多次复查、发布前响应丢失、真实渠道或实际交运。
 
 [JetStream 发布条件](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/headers.md) · [nats-py 2.13.0 读指定消息](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/manager.py) · [NATS 2.15.3 错误码](https://github.com/nats-io/nats-server/blob/v2.15.3/server/jetstream_errors_generated.go) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [返回业务场景](../../docs/scenarios/carrier-create-unknown.md#lost-puback)
+
+<a id="stream-generation"></a>
+
+## 同名回执流重建后，不能用相同位置当作旧票证据
+
+**解决什么业务问题？** 快递核查结果发进 JetStream 后没收到 PubAck。原流被删除再建，仍叫同样名字，序号也从 1 开始。恢复时即使查到相同序号、请求标记和原文，也不能据此认定是原流的收件证据。
+
+**建议怎么使用？** 运维允许时，给每次新建的物理流名和主题加新代号，不复用原地址；这是更简单的隔离方式，未在本文演练。如果部署要求同名重建，在建流时设置全新 `carrier.archive.generation`，正常进程重启不换代。保存发布计划时，SQLite 先持久化流名、应用代号、JetStream 服务器创建时间 `created`、主题、目标序号、原发布编号和原始字节；不事后把新代号补进旧计划。
+
+- 恢复程序在读取确切位置**前后**取管理 API 的流信息，只在两次身份都等于原计划且原位置消息匹配时保存带代号的绑定。没有流或代号变化保持待核查；管理接口超时交给上层有限重试，不作成功处理。nats-py 2.13.0 的 `StreamInfo` 不暴露本例使用的 `created`，故示例从标准管理 API 读原始 JSON。
+- 这是失败封闭的核验步骤，不是跨管理和数据接口事务，也不能任意复用已有代号、接受复制了身份元数据的灾备镜像，或在已有绑定但尚未写业务回执时只凭裸序号消费。消费端必须使用同一身份约束，生产切换最好排空旧流并按不同物理名和主题迁移。身份不可核实就保留旧票、不自动重发。
+- 原[固定流确认丢失](#lost-puback)方案可以照用在已核实不会同名重建的部署；本节另外验证绑定判断，不替换现有的收件 Worker，也没把两套方案整合到实际承运服务。
+
+Linux x86_64，安装 nats-py 2.13.0 与 [NATS Server 2.15.3](https://github.com/nats-io/nats-server/releases/tag/v2.15.3)：
+
+```sh
+python -m pip install nats-py==2.13.0
+python3 -B labs/python-carrier-create-unknown/verify_generation.py "$(command -v nats-server)"
+python3 -B labs/python-carrier-create-unknown/verify_publication.py "$(command -v nats-server)"
+```
+
+[恢复检查](generation.py) · [真实建流和重建对照](verify_generation.py)。2026-12-16，OpenAI 托管 Linux x86_64、CPython 3.12.16、SQLite 3.55.0、NATS Server 2.15.3 单节点文件流、nats-py 2.13.0：
+
+- 原流无 PubAck，补绑一次，再核对返回原绑定。
+- 同名流重建并回灌相同位置、编号、头部和正文，旧规则会认为匹配；新规则不绑。即使误复制旧业务代号，服务端创建时间不同仍拦截。首次读完流信息、读消息前发生重建也保持不绑。
+- 未配置流代号时不保存可恢复计划。文件流和 SQLite 均随测试回收。
+- 未验真实快递渠道、真实网络中断、集群或灾备原样恢复、生产权限、新代通知、已绑定后的消费裁决。
+
+参考：[JetStream 管理 API](https://docs.nats.io/reference/reference-protocols/nats_api_reference)、[流配置文档](https://docs.nats.io/nats-concepts/jetstream/streams)、[服务端流实现 v2.15.3](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go)。
