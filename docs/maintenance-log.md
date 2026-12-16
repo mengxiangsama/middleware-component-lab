@@ -5684,3 +5684,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [快递下单结果未知](scenarios/carrier-create-unknown.md#stream-generation)已有固定流 PubAck 恢复，但流名和序号可在新建后复用。参考 [JetStream 管理 API](https://docs.nats.io/reference/reference-protocols/nats_api_reference)、[流信息响应架构](https://github.com/nats-io/jsm.go/blob/main/schemas/jetstream/api/v1/stream_info_response.json)和 [v2.15.3 服务端源码](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7af4157ae89f47ff0db83b29f5d072959851be86)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、SQLite 3.55.0、NATS Server 2.15.3 文件流与 nats-py 2.13.0。运行 `python3 -B labs/python-carrier-create-unknown/verify_generation.py "$nats_server"`。真实发送但不接收 PubAck，原流补绑和重复查询通过；同名新流的序号、正文和发布标记一致仍保持未绑定。误复制业务代号时创建时间不同也拒绝；在查流和读消息之间重建、或缺原始代号均不产生绑定。nats-py 包装未暴露创建时间后，使用服务端原始管理 API 并重测。仅验证恢复绑定，不是已绑定消费保护；未验真实承运、灾备克隆或集群。
 - 原 `verify_publication.py` 回归通过。Skill 格式、52 场景/509 标注样例、项目发现正反对照通过，无模型或客户端调用。已清理本轮临时实例、SQLite、文件流、独立驱动、校验过的发行包和展开件，JAR 基线不变，无容器/镜像，也不改共享依赖。一次性检出待推送后清理。
+
+## 2026-12-16 21:00（北京时间，Mac）Quartz 在线节点接管未付款订单关单
+
+- [单节点恢复](scenarios/order-unpaid-timeout.md#quartz-jdbc-close-recovery)需要原服务重启。这轮补[存活节点接管](scenarios/order-unpaid-timeout.md#quartz-peer-recovery)，验证在途记录清空后仍要查业务库存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fc40a694d64a84594dd6672e58e805b15436b3a6) · [配置、四组输出和核账 SQL](../labs/quartz-mysql-order-timeout/README.md#jdbc-cluster-takeover)。
+- macOS 26.5 arm64、OpenJDK 21.0.5、Quartz 2.5.0、Connector/J 8.4.0、MySQL 8.0.46 InnoDB 回环 TLS、CPython 3.13.7、PyMySQL 1.1.2。运行 `sh labs/quartz-mysql-order-timeout/verify.sh --cluster`，确认两个 JVM 都已登记才强停执行者。提交前中断由同伴恢复原订单，可售 5/5 → 8/9。提交后中断重放不再归还。接管前本地更新为已付则保持 5/5。未请求恢复时，执行记录清零仍占库，独立补扫分别关 1 单、0 单。未测跨机分区、数据库停机、PowerJob、真实渠道或生产周期调度。
+- 最终四组用例三轮一致，含一次默认下载。无参错过触发及 `--jdbc-crash` 单节点重启回归通过。根工程 Maven 3.9.11 `verify` 通过，14 项中 3 项跳过。
+- 保留并发新增的快递回执同名流重建方案。Skill 格式、链接、52 场景与 514 个标注用例通过。按“关单在途记录清零仍占库存”找到接管与补扫对照，跨机切库无已验命中。另查快递流重建、分仓、购物车、撤券与结算。未安装或调用客户端 Skill。
+- 所有本轮测试进程已退出，临时实例、测试证书、发行包、独立依赖和构建产物已清理。Docker 仅清点，检出待远端核实后清理。
