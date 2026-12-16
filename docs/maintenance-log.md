@@ -5662,3 +5662,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 已有[箱子访问与实付口径](scenarios/box-visit-sales-scope.md#paid-view-attribution)并列展示，不能据此推算转化；补双方身份和范围可信时每单归因的可运行方案。参考 [ASOF JOIN 文档](https://clickhouse.com/docs/sql-reference/statements/select/join#asof-join-usage)、[上游示例](https://clickhouse.com/blog/clickhouse-fully-supports-joins-part1)和 [22.8.5.29 HashJoin](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/Interpreters/HashJoin.cpp)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca2b8fe274fd07f1a73f3154909609803f32929f)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16，校验官方 ClickHouse 22.8.5.29 Server，回环 HTTP 两次运行 `sh labs/clickhouse-box-visit-attribution/verify.sh`。一笔 100 分普通 JOIN 计成 300 分，按店铺、箱子、登录身份选最近详情后总 8 单 3,600 分不变，3 单 1,600 分可归因。跨午夜倒查，未来、同毫秒先后不明、同毫秒不同入口和匿名各按业务规则处理；30 分钟正好支持，超出 1 ms 不计。补报较近入口移动一笔归因，订单额不变，同入口重复无变化。不是因果转化或真实 BI；未验数据源、退款、发布水位和集群。
 - 原箱子看板未知与真实 0 回归通过；脚本语法、差异、Skill 格式、52 场景/502 检索用例、项目发现正反对照通过；未调用用户客户端或模型。已清理下载包、两类测试临时 ClickHouse 实例和数据，JAR 基线不变，无 Docker 或共享缓存变动。一次性检出待远端核对后清理。
+
+## 2026-12-16 20:00（北京时间，Mac）购物车待决补扫翻页漏退与库存反向查单
+
+- 接续[双方不能直读对方数据库](scenarios/cart-hold-quantity.md#service-recovery)的交接。原单向示例仍需直读订单库。本轮[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7a719a7f5260285bc6082222e5861f018deb7009)由订单服务按原操作号提供授权查单，库存端按预留号补扫。[命令、两库断言与范围](../labs/mysql-redis-cart-hold/README.md#service-recovery)。
+- macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 两实例、OpenSSL CLI 4.1.0、Python ssl 使用 OpenSSL 3.5.2。执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-recovery`。报表服务 403 未读订单，SQL 503 和停机保留 6 件。首条待决，第二条转订单后 `OFFSET 2` 为空，按最后扫描编号继续却能释放第三条 2 件。首笔明确撤销后再退 1 件，重放仍只有 1 单 3 件。两向均为同一 Python 进程内的回环 HTTPS，未测生产隔离、轮换或跨库整车原子交接。
+- 最终用例连续三次通过。保留并发新增的箱子访问归因记录和检索用例，基于 `1fca2df8` 再验一次并抽查双方检索。回归单向接口、HTTP 断线、直读争锁、同库单份及多 SKU。JDK 21、Maven 3.9.11 根工程 `verify` 通过，14 项中 3 项跳过。
+- Skill 格式、链接、52 场景及 504 个标注用例通过。按“库存不能直读订单库”和“补扫第二页为空”找到命令与证据，证书在线轮换仍为缺口。另查关单、结算、撤券和快递，未安装或调用客户端 Skill。
+- 本轮临时服务和实例退出，证书、数据、发行包、独立依赖及构建产物已清理。Docker 仅清点，检出与整合备份待远端确认后清理。
