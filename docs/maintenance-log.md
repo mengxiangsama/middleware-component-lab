@@ -5739,3 +5739,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [限品券报价](scenarios/coupon-scoped-threshold.md#discount-line-snapshot)已有整单应付，补充允许叠加且约定先券后整单分配的情况下，如何冻结退款需要的原行实付。参照 [窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[整数除法](https://dev.mysql.com/doc/refman/8.0/en/arithmetic-functions.html)和 [MySQL 8.0.46 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.cc)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e325a109ef282776ebfa0bfe486c9e66423160bd)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 和 PyMySQL 1.1.2 回环 TLS。两次执行 `sh labs/mysql-order-discount-allocation/verify.sh`：按余数、原行 ID 分尾差；原 200 分分掉券 1、促销 2，三行 50/50/97 共 197 分。限品券不分给不适用行；原报价资料更正后已定稿仍 50/50/97；写后提交前故障注入回滚 0 行。全免、无券只有整单优惠、无券基数却有券额的拒绝均验。只实测分摊和同库快照，不含真实规则、发券、创建订单的其他部分或退款渠道。
 - 原 `mysql-coupon-scope/verify.sh --promotion` 报价回归通过；脚本语法、差异、Skill 格式、52 场景/538 标注用例和项目发现正反通过，无模型/用户客户端调用。隔离实例、数据、发行包、驱动均清理，JAR 基线一致，无容器、镜像和共享缓存变化。远端确认后回收一次性检出。
+
+## 2026-12-17 00:00（北京时间，Mac）同日补交后按发布号复核注册留存早报
+
+- [注册队列留存](scenarios/signup-cohort-retention.md#published-retention)原查询按日限制收件，同版、同日重算会改变早报。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d50ebb9cc491c546abe0b71f032a197d10955e91)在 DuckDB 一个事务内保存参数、矩阵和可见文件回执。当前收件进度仍可直接查询，核对已发布报表需要提前保存发布号和结果。
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。[命令与证据](../labs/duckdb-cohort-retention/README.md#published-retention)覆盖同日网页补交前后 D30 为 1/3 和 2/4，早报仍保留 5 张回执，晚报为 6 张。实测写入中补交、提交前后进程退出、原号重试、空报表、改参拒绝及同进程两连接抢号。未验多进程同时写、恢复旧库或 BI 送达，不能还原未保存的时点。
+- 两次完整入口通过。最终版按两版、六个业务日、五个窗口核对 60 份报表、180 个单元、60 个汇总及各自清单，两段教程均实跑。JDK 21.0.5、Maven 3.9.11 根项目 11 项通过，3 项跳过。同步远端优惠分摊提交后核对 Skill 格式和链接、52 场景与 544 条标注用例。检索演练含五问命中、一问无匹配及 15 条旧线索。未安装或调用客户端 Skill。
+- 本轮测试进程均已退出，临时文件库、Parquet、隔离依赖及构建产物已清理。Docker 仅清点。
