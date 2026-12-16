@@ -49,3 +49,11 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 ```
 
 **2026-12-16 实测**　MySQL 8.0.46、Connector/J 8.4.0、Caffeine 3.3.1、Jackson 3.3.0。旧请求晚填 null 后，新请求仍命中 17.49。两个发布者同时修改不同 SKU，第二个在列表版本行上等待。两笔提交后列表从第 5 版升至第 7 版，两处改价都保留。见[测试数据与启动方式](../../labs/mysql-sku-price-publication/verify_dto.py)、[并发断言](../../labs/mysql-sku-price-publication/VerifyPriceCache.java)及[完整输出、回滚与恢复边界](../../labs/mysql-sku-price-publication/README.md#price-cache)。仅覆盖单 JVM、单主库和固定公开列表，未验多实例、读副本、回档、真实客户端或结算。
+
+<a id="atomic-spu-move"></a>
+
+## 批量迁移 SKU 时一起发布关联、价格和列表版本
+
+两个 SPU 的 SKU 互换且改价时，逐件提交会在中间暴露错误最低价。后台发布入口把同一批写入放在一个 InnoDB 事务内，按预期版本更新 SKU；任何一行冲突都回滚，全部成功才推进列表版本。推荐服务从同一个快照读取价格与版号，结算仍须另行核价。
+
+[实测、接入和命令](../../labs/mysql-sku-price-publication/README.md#atomic-spu-move) · [运行脚本](../../labs/mysql-sku-price-publication/verify-batch.sh) · [测试代码](../../labs/mysql-sku-price-publication/verify_batch.py)。MySQL 8.0.46 验证逐件发布短暂显示 20.00/7.00，整批发布从 5.00/7.00 直接切到 8.00/9.00，第二行过期整批回滚且旧号重放不升版。未验证多写者、大批量和生产缓存。

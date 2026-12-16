@@ -119,3 +119,21 @@ temporary instance removed
 只演示已关联 SKU 改价与上下架。迁移前须让关联改变、批量回填、增删商品等所有影响结果的写入同事务更新版本。若将上面的旧示例直接当成另一条写入路径，会漏更新。版本丢失时停止依赖缓存，先查清已提交状态和已用版本上界。示例已知旧上界为 3，才手工恢复到 4。主库回档后无法证明版本未复用时，应先隔离旧缓存及在途回填，切换可信的新命名空间。未验证回档、多 JVM、跨库、实际前端、生产容量或 Linux 上的新增模式。
 
 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [事务隔离](https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html) · [锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) · [Caffeine 3.3.1 Cache](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/Cache.java) · [返回价格发布场景](../../docs/scenarios/catalog-sku-price-publication.md#price-cache)
+
+<a id="atomic-spu-move"></a>
+
+## 批量调整 SKU 的 SPU 归属，最低价不能显示半批
+
+两件 SKU 互换所属 SPU 且同时改价。旧版 SPU 1/2 最低价为 5.00/7.00，新版应为 8.00/9.00。逐件提交时，第一件先移走就会短暂显示 20.00/7.00；即使每件都单独推进列表版本，半成品仍会被视为已发布。
+
+**接入**：在后台批量发布入口，把每件的 SKU ID、旧版本、目标 SPU 与已确认价格组成一批。单库小批量用一个 InnoDB 事务：先锁公开列表版本行，再按 SKU ID 顺序按旧版本更新归属和价格。任一 SKU 不存在、已下架、版本过期或更新出错，整单回滚；全部成功才将列表版本加一并提交。所有写端统一取锁顺序和推进版本的规则。失败后重读全部待发布记录并让业务重新确认，不能直接换版本盲重试。提交结果不明需查原请求回执；示例仅拒绝旧版本重放，不提供持久回执。大批量不宜长时间锁住同一列表，考虑先建独立版本并在验证后切换指针；此替代未实测。
+
+读端单条最低价 SQL 能保证一条语句内一致。若分别读取版本和聚合，要在同一连接的可重复读只读事务内完成，避免版本与价格来自两次提交。参见[官方一致性读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和[原最低价 SQL](display-price.sql)。
+
+非 root 的 Linux x86_64 下需 Python 3 / pip、curl、dpkg-deb、sha256sum 及发行件下载网络：
+
+```sh
+sh labs/mysql-sku-price-publication/verify-batch.sh
+```
+
+**2026-12-17 实测**：隔离 MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、OpenAI 托管 Linux x86_64。[测试](verify_batch.py)对比逐件提交 20.00/7.00、第二件版本过期导致全部回滚（第 1 版 5.00/7.00）、正常提交一次（第 2 版 8.00/9.00）。另一连接在提交前只看到旧价，旧可重复读事务在提交后仍保留旧价；重放不改归属、不升版。未测生产批次大小、并行写者、请求回执、读副本、缓存或结算。

@@ -4770,5 +4770,20 @@
     "index_cues": ["限品券和整单满减逐行分摊", "混合优惠尾差按行号", "退货不能按当前促销重算"],
     "scenarios": ["coupon-scoped-threshold"],
     "evidence": ["labs/mysql-order-discount-allocation/allocation.sql","labs/mysql-order-discount-allocation/verify_allocation.py"]
+  },
+  {
+    "question": "批量迁移 SKU 换 SPU 并改价，逐件提交短暂最低价错误，第二个 SKU 过期能整批回滚吗？",
+    "index_cues": [
+      "批量迁移 SKU 换 SPU",
+      "逐件提交短暂最低价错误",
+      "第二个 SKU 过期整批回滚"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/mysql-sku-price-publication/verify-batch.sh",
+      "labs/mysql-sku-price-publication/verify_batch.py"
+    ]
   }
 ]
