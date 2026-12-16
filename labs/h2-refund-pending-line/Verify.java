@@ -72,6 +72,42 @@ class Verify {
         return value;
     }
 
+    record Budget(String paymentId, long limit) {}
+
+    // Caller holds exactly one order_line lock. No other order_line may be locked afterwards.
+    static Budget lockPayment(Connection c, String key) throws SQLException {
+        if (c.getTransactionIsolation() != Connection.TRANSACTION_READ_COMMITTED)
+            throw new IllegalStateException("payment budget requires READ_COMMITTED");
+        try (var q = c.prepareStatement("""
+                SELECT id, paid_cents - prior_refunded_cents FROM payment_budget
+                WHERE id=(SELECT payment_id FROM order_line WHERE id=?) FOR UPDATE
+                """)) {
+            q.setString(1, key);
+            try (var rows = q.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("missing payment");
+                return new Budget(rows.getString(1), rows.getLong(2));
+            }
+        }
+    }
+
+    static void checkBudget(Connection c, String key, int cents) throws SQLException {
+        Budget budget = lockPayment(c, key);
+        // A separate statement after the lock wait sees the winning transaction's commit.
+        // Include settled history even though pending_id has already been cleared.
+        try (var q = c.prepareStatement("""
+                SELECT COALESCE(SUM(a.cents), 0) FROM refund_attempt a
+                JOIN order_line l ON l.id=a.line_id
+                WHERE l.payment_id=? AND a.status IN ('PENDING','SUCCESS')
+                """)) {
+            q.setString(1, budget.paymentId());
+            try (var rows = q.executeQuery()) {
+                rows.next();
+                if (cents > budget.limit() - rows.getLong(1))
+                    throw new IllegalStateException("insufficient payment budget");
+            }
+        }
+    }
+
     static Attempt reserve(Connection c,String key,String id,int units,Runnable beforeCommit,Runnable begin) throws SQLException {
         return inTransaction(c,()->{
             begin.run();
@@ -90,6 +126,7 @@ class Verify {
                 if(units<1 || units>line.totalUnits-line.refundedUnits) throw new IllegalArgumentException("invalid units");
                 int cumulative=(int)((long)line.paidCents*(line.refundedUnits+units)/line.totalUnits);
                 int cents=cumulative-line.refundedCents;
+                if (cents > 0) checkBudget(c, key, cents);
                 String state=cents==0 ? "AWAITING_RETURN" : "PENDING";
                 update(c,"INSERT INTO refund_attempt(line_id,id,units,cents,status) VALUES(?,?,?,?,?)",
                     key,id,units,cents,state);
@@ -118,6 +155,7 @@ class Verify {
                 return false;
             }
             equal(line.pending,id);
+            lockPayment(c, key);
             update(c,"UPDATE refund_attempt SET status=? WHERE line_id=? AND id=?",outcome.name(),key,id);
             afterStatusWrite.run();
             int units=outcome==Result.SUCCESS?req.units:0;
@@ -167,6 +205,14 @@ class Verify {
         try { equal(latch.await(8,TimeUnit.SECONDS),true); }
         catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
     }
+
+    // Single-line fixtures also use a real, separate payment row.
+    static void singleLine(Connection c, String id, int units, int cents) throws SQLException {
+        update(c, "INSERT INTO payment_budget(id,paid_cents) VALUES(?,?)", id, cents);
+        update(c, "INSERT INTO order_line(payment_id,id,total_units,paid_cents) VALUES(?,?,?,?)",
+                id, id, units, cents);
+    }
+
     static void baseline(Path schema) throws Exception {
         url="jdbc:h2:mem:refund_lab;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=8000";
         try(var init=connect();var stmt=init.createStatement()) {
@@ -230,7 +276,7 @@ class Verify {
     static void verifyRollback() throws SQLException {
         try(var c=connect();var observer=connect()) {
             String key="rollback";
-            update(c,"INSERT INTO order_line (id,total_units,paid_cents) VALUES (?,3,1000)",key);
+            singleLine(c, key, 3, 1000);
             var injected=new AssertionError("write interrupted");
             Runnable abort=()->{throw injected;};
             try {
@@ -279,7 +325,7 @@ class Verify {
             System.out.println("PASS settle rollback: A=333 PENDING blocked B, replay once, B=667, confirmed=3/1000");
 
             c.setAutoCommit(false);
-            update(c,"INSERT INTO order_line (id,total_units,paid_cents) VALUES ('caller',1,200)");
+            singleLine(c, "caller", 1, 200);
             try { reserve(c,"caller","X",1); throw new AssertionError("reserve took over caller transaction"); }
             catch(IllegalStateException e) { equal(e.getMessage(),"requires an auto-commit connection"); }
             try { settle(c,key,"A",Result.SUCCESS); throw new AssertionError("settle took over caller transaction"); }

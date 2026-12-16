@@ -1,4 +1,10 @@
+CREATE TABLE payment_budget (
+ id VARCHAR(24) PRIMARY KEY,
+ paid_cents BIGINT NOT NULL CHECK (paid_cents >= 0),
+ prior_refunded_cents BIGINT NOT NULL DEFAULT 0 CHECK (prior_refunded_cents BETWEEN 0 AND paid_cents)
+);
 CREATE TABLE order_line (
+ payment_id VARCHAR(24) NOT NULL REFERENCES payment_budget(id),
  id VARCHAR(24) PRIMARY KEY,
  total_units INT NOT NULL CHECK (total_units > 0),
  paid_cents INT NOT NULL,
@@ -24,4 +30,7 @@ CREATE TABLE refund_attempt (
  PRIMARY KEY(line_id,id),
  FOREIGN KEY(line_id) REFERENCES order_line(id)
 );
-INSERT INTO order_line (id,total_units,paid_cents) VALUES ('failure',3,1000),('late',3,1000);
+CREATE INDEX line_payment ON order_line(payment_id);
+INSERT INTO payment_budget (id,paid_cents) VALUES ('failure',1000),('late',1000);
+INSERT INTO order_line (payment_id,id,total_units,paid_cents)
+ VALUES ('failure','failure',3,1000),('late','late',3,1000);

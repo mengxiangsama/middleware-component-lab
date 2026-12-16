@@ -42,7 +42,7 @@ final class ZeroCash extends Verify {
         equal(scalar(other, "SELECT COUNT(*) FROM refund_attempt"), 0);
 
         // A zero delta can also occur between two positive refunds.
-        update(db, "INSERT INTO order_line(id,total_units,paid_cents) VALUES('middle',4,2)");
+        singleLine(db, "middle", 4, 2);
         equal(reserve(db, "middle", "M1", 2), new Attempt(2, 1, "PENDING"));
         equal(settle(db, "middle", "M1", Result.SUCCESS), true);
         equal(reserve(db, "middle", "M2", 1), new Attempt(1, 0, "AWAITING_RETURN"));
@@ -227,7 +227,7 @@ final class ZeroCash extends Verify {
                 if (!sql.isBlank()) init.execute(sql);
             }
             for (String key : List.of("tiny", "declined", "same", "opposite")) {
-                update(db, "INSERT INTO order_line(id,total_units,paid_cents) VALUES(?,3,1)", key);
+                singleLine(db, key, 3, 1);
             }
             boundaryChecks(db, other);
             waiting(db, other);

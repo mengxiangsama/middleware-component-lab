@@ -3783,6 +3783,37 @@
     "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/ZeroCash.java", "labs/h2-refund-pending-line/verify.sh"]
   },
   {
+    "question": "同一笔付款下，甲行退两件只分到零分，乙行正在申请现金退款，两边可以同时处理吗？",
+    "index_cues": ["零分退件与多行共享额度"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/SharedPayment.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "一笔实付 1000 分，账外已退 1 分，另一行退款 999 分结果未知。末件那 1 分还能退吗？",
+    "index_cues": ["别行退款未知还能退尾差吗"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/SharedPayment.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "不同商品行争同一笔付款，H2 锁超时报 50200，未决位置还在吗？可以沿用原申请号吗？",
+    "index_cues": ["付款锁超时没有退款申请"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/SharedPayment.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "文件库重开后乙行退款已成功，未决号也清了，为什么甲行还是没有退款额度？",
+    "index_cues": ["退款成功未决号清空仍占额"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/SharedPayment.java", "labs/h2-refund-pending-line/Verify.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "H2 有没有一次申请同时退两条商品行、要么一起成功要么一起撤销的实测？",
+    "index_cues": ["H2多行合并一笔退款原子提交"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["零分退件与多行共享额度"], "scenarios": ["partial-refund-budget"]}
+  },
+  {
     "question": "仓库是否已验证真实仓储系统自动验签，并把零分退件和多行 MySQL 共享付款额度一起联调？",
     "index_cues": ["零分退件真实仓储验签与MySQL多行联调"],
     "scenarios": [],

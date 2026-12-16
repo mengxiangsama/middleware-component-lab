@@ -9,8 +9,10 @@ elif [ "$#" -eq 1 ] && [ "$1" = --commit-cut ]; then
     mode=commit-cut
 elif [ "$#" -eq 1 ] && [ "$1" = --zero-cash ]; then
     mode=zero-cash
+elif [ "$#" -eq 1 ] && [ "$1" = --shared-payment ]; then
+    mode=shared-payment
 elif [ "$#" -ne 0 ]; then
-    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash]' >&2
+    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment]' >&2
     exit 2
 fi
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -28,8 +30,12 @@ else
     (cd "$tmp" && echo "$digest  h2.jar" | shasum -a 256 -c -)
 fi
 mkdir "$tmp/classes"
-javac --class-path "$tmp/h2.jar" -d "$tmp/classes" "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" "$here/ZeroCash.java"
-if [ "$mode" = zero-cash ]; then
+javac --class-path "$tmp/h2.jar" -d "$tmp/classes" \
+    "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" \
+    "$here/ZeroCash.java" "$here/SharedPayment.java"
+if [ "$mode" = shared-payment ]; then
+    java --class-path "$tmp/classes:$tmp/h2.jar" SharedPayment "$here/schema.sql" "$tmp/shared"
+elif [ "$mode" = zero-cash ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" ZeroCash "$here/schema.sql" "$tmp/zero"
 elif [ "$mode" = commit-cut ]; then
     java -Dh2.bindAddress=127.0.0.1 --class-path "$tmp/classes:$tmp/h2.jar" CommitDisconnect "$here/schema.sql" "$tmp"

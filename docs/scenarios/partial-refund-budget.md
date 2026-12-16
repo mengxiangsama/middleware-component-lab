@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL InnoDB 锁原付款 + 退款申请台账 | 多条商品行共享一笔付款，需要统一上限；同一付款的额度操作串行，不同付款不必共锁。依赖所有写路径遵守同一把原付款锁。 | [可运行示例与证据](../../labs/mysql-partial-refund-budget/README.md) |
 | MySQL 商品行实付快照 + 原付款预算 | 限品券叠整单活动后，按结算行实付分次按件退；先防同一行未决和超件数，再防原付款超额。 | [商品部分退款联调](../../labs/mysql-partial-refund-budget/README.md#line-allocation)：三行实付守恒、退款分次尾差、真实行锁与非渠道状态验证。 |
+| 单机 H2 付款锁 + 零分退件 | 两个商品行同用一笔付款，需要按验收记零分件数，并让未知现金退款继续占额 | [锁竞争、历史退款与重开对账](#h2-shared-payment)，逐行申请，未接真实支付渠道。 |
 | 订单行未决槽 + 累计分摊 | 同一行按数量退款，下一笔金额依赖上一笔实际成功数量，不能用付款总额度代替这条规则。 | [H2 未决门禁及正常进程重开](../../labs/h2-refund-pending-line/README.md) · [进程强停后核账](#h2-crash) · [提交断线后核账](#h2-commit-cut) · [JDK 整数尾差](../../labs/jdk-biginteger-partial-refund/README.md)。H2 与 JDK 分别实测。已有 MySQL 时优先看同库联调。 |
 
 接入路径：售后服务用已授权的购买记录确定行金额和内部稳定申请 ID → MySQL 校验原付款并预占 → 渠道适配器在事务外使用原渠道退款 ID 请求或查询 → 适配器验真、核对交易号、退款号、币种、金额及真实终态 → 事务更新台账。超时或查询成功但业务结果仍未知，不释放、不换号重发；不同证据或两个互斥终态冲突，保留状态交由对账。
@@ -25,16 +26,32 @@
 | --- | --- |
 | 只算每次金额 | [JDK 累计分摊](../../labs/jdk-biginteger-partial-refund/README.md)可以算出 0 和 1，没有验收或入账能力。 |
 | 单机台账需要记零分件数 | [H2 验收路径与实测](../../labs/h2-refund-pending-line/README.md#zero-cash-return)按订单行串行，独立记录零分终态，代价是同一行必须等本次定案。 |
-| 多行共享原付款额度 | [MySQL 行分摊与付款预算](../../labs/mysql-partial-refund-budget/README.md#line-allocation)遇零分会拒绝建现金退款并提示另定规则。该示例未接入本次 H2 验收路径。 |
+| 单机 H2 多行共享原付款额度 | [付款锁和分行验收](#h2-shared-payment)分别核算现金与件数，要求所有现金申请都经过同一台账。 |
+| MySQL 多行共享原付款额度 | [MySQL 行分摊与付款预算](../../labs/mysql-partial-refund-budget/README.md#line-allocation)遇零分会拒绝建现金退款并提示另定规则。该示例未接入本次 H2 验收路径。 |
 
 在[台账表](../../labs/h2-refund-pending-line/schema.sql)上由售后调用 [reserve](../../labs/h2-refund-pending-line/Verify.java)。`AWAITING_RETURN` 要按原申请核对验收，不能发起现金退款。验真后调用同文件的 `decideReturn`。普通退款只处理 `PENDING` 且金额为正的申请。迟到的旧验收回放不能清除新申请，同一凭据绑定别的申请或出现互斥结果时转对账。
 
 运行 `sh labs/h2-refund-pending-line/verify.sh --zero-cash`，见[运行入口](../../labs/h2-refund-pending-line/verify.sh)和[并发及重开核账](../../labs/h2-refund-pending-line/ZeroCash.java)。2026-12-16 在 macOS arm64、JDK 21.0.5、H2 2.3.232 实测。首笔接收 2 件后累计 2 件 0 分，末件成功后合计 3 件 1 分。拒收路径同样守住总额。验收凭据和渠道结果均为合成输入，未对接真实仓储或支付系统。
 
+<a id="h2-shared-payment"></a>
+## 一行退件分到零分，另一行退款结果未知，还能退最后一分钱吗？
+
+**解决什么业务问题？** 实付 1000 分。甲行三件共 1 分，乙行一件 999 分，另有一笔不在当前申请明细中的历史退款 1 分。甲行先退两件分到 0 分。如果乙行的 999 分仍在处理中，两行各自没超上限，再退甲行最后 1 分就会超出原付款。
+
+**建议怎么使用？** 已经使用单机 H2、能完整核对同一付款的历史退款和全部未决申请时，分开控制退件数量与现金余额。允许零分退件就[按验收记件](#zero-cash-return)。现金不足时暂停这一笔并核账，不改小申请金额。已有 MySQL 的服务优先用[同库付款预算](../../labs/mysql-partial-refund-budget/README.md#line-allocation)，其零分处理规则不同。
+
+1. 在[付款、订单行与申请表](../../labs/h2-refund-pending-line/schema.sql)固定每行归属。可用分 = 实付分 − 明细外已确认退款分 − 全部行的成功分 − 全部行的未决分。历史金额不能重复扣除。
+2. 售后调用 [reserve](../../labs/h2-refund-pending-line/Verify.java)，按行和原申请号判重。零分只等本行验收。正额要再锁原付款，在锁内重新汇总。只允许每笔事务修改一行商品，提交后才对外请求。
+3. 结果未知时继续占额。明确失败并成功提交本地结算后才释放额度。成功退款清除行上的未决号，金额仍计入总额。锁等待超时要查原申请后再试，不能据此认定对方退款失败。
+
+从仓库根运行 `sh labs/h2-refund-pending-line/verify.sh --shared-payment`。见[并发与重开断言](../../labs/h2-refund-pending-line/SharedPayment.java)及[依赖、核账 SQL 与输出](../../labs/h2-refund-pending-line/README.md#shared-payment)。
+
+2026-12-16，macOS arm64、OpenJDK 21.0.5、H2 2.3.232。实测历史已退 1 分加乙行未决 999 分时，甲行两件零分验收成功，末件被拒。重开后乙行成功仍挡住末件。乙行冻结回滚或结算为失败后，甲行可退 1 分。未接真实仓储、支付渠道或跨库账本。
+
 <a id="h2-transaction"></a>
 ## 退款冻结报错却占了额度，或结算只改了申请状态，怎么重试？
 
-单机 H2 按件退款时，用两个本地短事务分别处理冻结和结算。售后入口在 [`reserve`](../../labs/h2-refund-pending-line/Verify.java) 内一起写申请和未决标识。仅正额退款在提交后走渠道，[零分申请](#zero-cash-return)等退件验收。查单确认后，`settle` 一起写申请终态、累计件数和金额并清掉未决标识。两处都需要独占的自动提交连接，拒绝接管调用方事务。多个商品行共用一笔付款时，仍需上表的付款级预算。
+单机 H2 按件退款时，用两个本地短事务分别处理冻结和结算。售后入口在 [`reserve`](../../labs/h2-refund-pending-line/Verify.java) 内一起写申请和未决标识。仅正额退款在提交后走渠道，[零分申请](#zero-cash-return)等退件验收。查单确认后，`settle` 一起写申请终态、累计件数和金额并清掉未决标识。两处都需要独占的自动提交连接，拒绝接管调用方事务。多个商品行共用一笔付款时，另验[付款额度保护](#h2-shared-payment)。
 
 从仓库根用 JDK 21、curl 和 Maven Central 网络运行 `sh labs/h2-refund-pending-line/verify.sh`。2026-12-14 在 H2 2.3.232 和 JDK 21.0.5 上用独立连接核对了以下结果，见[异常注入、输出与恢复边界](../../labs/h2-refund-pending-line/README.md#transaction-recovery)。
 
@@ -54,7 +71,7 @@ sh labs/h2-refund-pending-line/verify.sh --restart
 
 2026-12-09 在 macOS 26.5 ARM64、OpenJDK 25、H2 JDBC 元数据 2.3.232 上实测：A 提交 1 件/333 分后退出；新 JVM 读到 A 仍为 PENDING、pending_id=A，同 ID 回放保留 333 分，改件数拒绝，B 没有新申请，UNKNOWN 结果不释放槽。再重开，仅合成的明确 FAILED 才释放 A；随后 B 两件 666 分、C 一件 334 分确认成功。最后独立 JVM 重开核对 A FAILED/333、B SUCCESS/666、C SUCCESS/334，成功 3 件/1000 分，未决金额为 0；重复成功不再累计。[关键输出与验证限制](../../labs/h2-refund-pending-line/README.md)
 
-H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；上述 `--restart` 仅验证正常关闭。另见[强停对照](#h2-crash)。两者均未验证掉电、损坏恢复、多 JVM 同时打开文件、集群或自动发送/查单任务。渠道结果仍为合成证据，不代表真实退款已到账。现有系统用 MySQL 时继续优先采用上表的同库预算方案，不因这个实验迁移到 H2；多个商品行共用付款仍需付款级总额度门禁。[H2 数据库模式与关闭](https://h2database.github.io/html/features.html#closing_a_database)
+H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；上述 `--restart` 仅验证正常关闭。另见[强停对照](#h2-crash)。两者均未验证掉电、损坏恢复、多 JVM 同时打开文件、集群或自动发送/查单任务。渠道结果仍为合成证据，不代表真实退款已到账。现有系统用 MySQL 时继续优先采用上表的同库预算方案，不因这个实验迁移到 H2；多个商品行共用付款见[同一 H2 文件内的付款锁](#h2-shared-payment)。[H2 数据库模式与关闭](https://h2database.github.io/html/features.html#closing_a_database)
 
 <a id="h2-crash"></a>
 ## 退款提交后 JVM 被强停，重启却查不到申请，能再退吗？
@@ -80,7 +97,7 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；上述 `--restart` 仅
 
 [单行例程](../../labs/h2-refund-pending-line/CommitDisconnect.java)复用 [冻结和结算事务](../../labs/h2-refund-pending-line/Verify.java)。从仓库根执行 `sh labs/h2-refund-pending-line/verify.sh --commit-cut`。见[脚本](../../labs/h2-refund-pending-line/verify.sh)和[四处断连与实测输出](../../labs/h2-refund-pending-line/README.md#commit-cut)。2026-12-15，H2 2.3.232、JDK 21.0.5，本机 TCP 实测四次提交都报 `90067`。结算请求被截断时，两次重放仅首次入账。回复被截断时，两次均未增加金额。两组最终都只有 A 333 分、B 667 分。
 
-这个方案适用于单行本地台账。多行共用一笔付款要优先核对[付款级预算](../../labs/mysql-partial-refund-budget/README.md)。若断在外部退款请求，转到[渠道发送中断](#dispatch-crash)。本例使用合成渠道结果，未测真实到账、数据库内部写盘故障或掉电。
+这个方案适用于单行本地台账。多行共用一笔付款要按所用台账核对[H2 付款锁](#h2-shared-payment)或[MySQL 付款级预算](../../labs/mysql-partial-refund-budget/README.md)。若断在外部退款请求，转到[渠道发送中断](#dispatch-crash)。本例使用合成渠道结果，未测真实到账、数据库内部写盘故障或掉电。
 
 ## 退款任务跑一半，接管先查原退款单
 
