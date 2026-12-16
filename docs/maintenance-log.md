@@ -5561,3 +5561,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **回归与检索**　原支付分类、库存审计触发器、写发货事件前重读件数的前后输出一致。Maven 通过 11 项，跳过 3 项依赖 RocketMQ 的测试。Skill 元数据、链接及索引检查覆盖 50 个场景和 468 条标注用例。按检索流程新增 4 问命中支付对账，跨库撤回已领任务列为缺口，另抽查 22 条原有线索。未安装或调用客户端 Skill。
 
 **清理**　20 个登记进程组已退出。临时 SQLite 数据、构建 JAR、独立 Maven 目录及测试工作目录已清理。Docker 只清点，检出与校验依赖留至远端核实，后续清理记入本机活动记录。
+
+## 2026-12-16 12:00（北京时间）MySQL：活动快照首次 POST 丢回包查原版
+
+- 选题：main 已覆盖活动快照多次翻页和清理，但首次 POST 未拿到版本时无法续原版。新增独立回环实验、组件入口和 Skill 路由，对照 [MySQL COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html)、[InnoDB 加锁源码 8.0.46](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)及仓库原快照实现。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76e0543b515b1a8a3628cebb5a7f8a32a5c9a51e)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL Community 8.0.46 回环 TLS、PyMySQL 1.1.2。执行 `sh labs/mysql-activity-snapshot-receipt/verify.sh`。首次测试修复 Python 名称遮蔽后终版通过：快照与回执一起回滚；提交后主动关 HTTP socket，真实客户端没取得首版。候选换成 104 后重发返回原版首页 101、总数 3，库内仍只有 1 版；同键改筛选或页大小 409，显式刷新读 104、另一查看者相同键独立；到期和删列表后旧键均 410，不造新版。未验真实活动和鉴权、同键并发、回执清退、跨机时钟或故障切换。
+- 旧 `sh labs/mybatis-plus-activity-candidates/verify.sh --snapshot` 回归通过：系统无 javac 可执行入口，临时使用 JDK 21.0.13.1 编译模块适配，MyBatis-Plus 3.5.16 / Connector/J 8.4.0。原版三页 101、102、106 与刷新 104、范围、空集、截止清理及缺明细检查均通过。目录检查 50 个场景/469 个用例、Skill 结构及有无项目发现对照通过，未运行用户客户端或模型。
+- 清理：本轮各次临时 MySQL 和 HTTP 均退出，下载和编译文件随本轮目录清除（包括临时 JAR、class、编译命令适配），JAR 基线一致；无 Docker，未拉取或清理镜像，共享缓存未动。
