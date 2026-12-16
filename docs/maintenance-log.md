@@ -5719,3 +5719,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 已有消息裁剪恢复和租约接管，但最老单未到重试时间不应该卡住全批。补[任务退避](scenarios/shipment-task-lease-recovery.md#due-retry)：MySQL 提交尝试及下一次时间，Redis 仅唤醒，独立按到期补扫。对照 [Redis 7.4.12 stream 源码](https://github.com/redis/redis/blob/7.4.12/src/t_stream.c)、[XACK](https://redis.io/docs/latest/commands/xack/)和 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/11990df8489f7378d489e47d890917955c7f0306)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、Redis 7.4.12、MySQL 8.0.46/InnoDB 回环 TLS 和 PyMySQL 1.1.2。两次运行 `sh labs/redis-mysql-shipment-trim-recovery/verify.sh --retry-due`：101 回滚时无尝试记录、未 ACK；提交退避后重领及重复提醒均不加次数；旧 Worker 不能确认已转移交付。逻辑 0 秒 102 完成，60 秒 101 二试转人工，103 未有消息也由 120 秒补扫完成。最终两条本地发货结果，101 保留失败证据，PEL 空。未验实际定时、地址或承运 API、跨库和生产负载。
 - 原裁剪补扫回归通过。脚本、差异、Skill 格式、52 场景/526 用例、项目发现正反通过，无客户端/模型调用。发行包、源码编译件、独立驱动、两类实例和数据已清理；JAR 基线一致，无 Docker、不动镜像或共享依赖。独立检出待远端核对后清理。
+
+## 2026-12-16 23:00（北京时间，Mac）镜像与批次报告共用配置，部署前核实交付用途
+
+- [目标仓库镜像架构](scenarios/registry-image-platform.md#artifact-review)原默认检查能把合成批次报告的摘要交给部署步骤。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e596fe0e4a682698f1b3d9670095aec0e0ef9be)在读取根、子描述符和选中 manifest 时核对显式制品类型与关联声明，未决时暂停。起点 `2469db2b`，快进保留同期发货退避更新至 `afc2abd2`。
+- macOS 26.5 arm64、CPython 3.13.7、Go 1.24.2、Distribution 3.0.0。[回环实测与命令](../labs/oci-registry-platform-gate/README.md#artifact-review)覆盖 13 个引用。修复前默认检查 10 次返回摘要、1 次报缺平台、2 次报多匹配。修复后两种模式共 26 次均暂停且标准输出为空。另验只在 ARM 叶子正文标注时要用全树检查，以及改回标签后旧报告摘要仍被拦截。只验元数据，未测无标记内容分类、验签、云仓库或真实容器启动。
+- 从头下载和复用归档两次构建结果一致。[原回归](../labs/oci-registry-platform-gate/README.md#tree-audit)含嵌套、多路径、超限、404 恢复与停机。JDK 21.0.5、Maven 3.9.11 根项目 11 项通过、3 项跳过。Skill 格式、链接、52 场景和 532 条标注用例通过。演练 5 个新问法并保留无标记识别缺口，另查发货退避、对账、快递、退款、导入和关单。未安装或调用客户端 Skill。
+- 七个回环 Registry 已退出，临时仓库、合成制品、源码归档、独立 Go 与 Maven 依赖及构建产物已清理。Docker 仅清点，未增删资源。
