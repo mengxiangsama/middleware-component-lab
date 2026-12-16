@@ -6,6 +6,11 @@ trap 'rm -rf "$RUN"' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+runner=verify.py
+if [ "${1:-}" = --touch ]; then
+    runner=verify_touch.py
+    shift
+fi
 python3 -m venv "$RUN/venv"
 "$RUN/venv/bin/python" -m pip --disable-pip-version-check --no-cache-dir install 'redis==5.2.1'
 if [ "$#" -eq 2 ] && [ "$1" = --redis-server ]; then
@@ -29,8 +34,8 @@ PY
     }
     REDIS="$RUN/redis-7.4.2/src/redis-server"
 else
-    echo 'usage: verify.sh [--redis-server /absolute/path/to/redis-server]' >&2
+    echo 'usage: verify.sh [--touch] [--redis-server /absolute/path/to/redis-server]' >&2
     exit 2
 fi
-PYTHONDONTWRITEBYTECODE=1 "$RUN/venv/bin/python" "$LAB/verify.py" --redis-server "$REDIS"
+PYTHONDONTWRITEBYTECODE=1 "$RUN/venv/bin/python" "$LAB/$runner" --redis-server "$REDIS"
 echo 'CLEANUP: verification wrapper removes its venv, downloaded archive, source and build outputs'

@@ -157,3 +157,27 @@ PASS ledger checks: missing=503, restored=200, wrong user=401, expired=401, swee
 成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除本轮临时数据目录及测试台账；中继退出时关闭所有活跃的客户端和上游 socket，并等待接收与转发线程结束。另用真实 Redis PING 建立中继连接，确认两个 socket 仍活跃后注入上下文异常；在客户端主动关闭前核对中继线程和连接均已关闭。包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
 
 官方依据：[Redis 会话存储](https://redis.io/docs/latest/develop/use-cases/session-store/) · [持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · [SET](https://redis.io/docs/latest/commands/set/) · [DEL](https://redis.io/docs/latest/commands/del/) · [redis-py 5.2.1 重试实现](https://github.com/redis/redis-py/blob/v5.2.1/redis/retry.py)
+
+<a id="sliding-session"></a>
+
+## 有操作就延长登录，但退出后不能被迟到请求续活
+
+**解决什么问题？** 登录要有空闲时限，也要有最长有效期。若鉴权先读会话，等业务往下跑时再用 `SET` 写回，会话可能已经被另一个请求退出而删除。这样的续期是重建，不只是延长。
+
+**建议怎么使用？** 不需要滑动时沿用固定 TTL；只需要空闲时限且不设绝对上限时，字符串会话可参考 [GETEX](https://redis.io/docs/latest/commands/getex/)。需要滑动与绝对上限时，在独立命名空间用每次登录生成的新会话号，保存用户与固定绝对截止。登录端一次写入会话和初始过期点；鉴权入口调用[单键 Lua](touch-session.lua)，按 Redis 时间读取，再将过期点设置为「现在加空闲限额」和「最长截止」中更早的一项。旧会话身份绝不重用，退出只删当前会话；续期从不创建键。
+
+1. 初始过期点也必须受绝对截止限制。例程故意注入一条偏长的 TTL 测试失效保护，该配置不是接入建议。按授权策略提供 idle 参数，不接受客户端任意延长。
+2. 空会话按 401；连接失败、超时或坏记录不能当成功，应拒绝本次操作并沿用故障路径（如 503）。本轮未把脚本接入现有 HTTP 适配器，复用示例键名时需迁移到新的 Hash 命名空间。
+3. 退出先执行时，迟到续期不会重建；续期先执行时，随后退出删除。已经通过鉴权的在途业务不因此被取消。不能把单节点命令有序误当作备份、复制或多活不会回滚，见[旧 RDB 对照](#stale-rdb)。
+
+从仓库根运行下面命令，需 Python 3（含 venv/pip）、curl、tar、make、C 编译器及下载网络。也可用支持相应命令的本机 Redis 发行件替代临时编译，例程仍会启动隔离进程：
+
+```sh
+sh labs/redis-session-outage/verify.sh --touch
+# 或
+sh labs/redis-session-outage/verify.sh --touch --redis-server /absolute/path/to/redis-server
+```
+
+**2026-12-17 实测**：OpenAI 托管 Linux x86_64、Redis 7.4.12、redis-py 5.2.1。空闲过期点真正延长，但不超过绝对上限。分别用独立连接按「续期→退出」和「退出→迟到续期」执行，目标键保持不存在，另一设备同账号仍有效。真实空闲过期及 TTL 仍正但绝对截止已到均拒绝，过期后不重建。[断言](verify_touch.py)未验证请求压测/取消、Redis Sentinel、故障回档或线上鉴权。
+
+[Redis 脚本原子性](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [PEXPIREAT](https://redis.io/docs/latest/commands/pexpireat/) · [Redis 7.4.12 上游过期测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/expire.tcl)。

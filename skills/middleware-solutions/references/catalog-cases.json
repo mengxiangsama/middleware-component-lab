@@ -4953,5 +4953,20 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["多仓库存合计"], "scenarios": ["stock-display-out-of-order"]}
+  },
+  {
+    "question": "退出后迟到续期不能重建会话，如何同时限制登录空闲时间和绝对期限，并让另一设备会话仍有效？",
+    "index_cues": [
+      "退出后迟到续期不能重建会话",
+      "登录空闲时间和绝对期限",
+      "另一设备会话仍有效"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/touch-session.lua",
+      "labs/redis-session-outage/verify_touch.py"
+    ]
   }
 ]

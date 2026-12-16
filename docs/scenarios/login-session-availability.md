@@ -91,3 +91,11 @@ sh labs/redis-session-outage/verify.sh
 ## Servlet 会话过滤器遇到 Redis 中断，如何保留登录凭据？
 
 [Spring Session 4.2.0＋真实 Redis 联调](../../labs/spring-session-redis-filter-outage/README.md) · [过滤器边界](../../labs/spring-session-redis-filter-outage/SessionServer.java)。同一合成会话原有草稿 2 件，停库时未加过滤器返回 500；把边界放在真实 Spring Session 过滤器前，读草稿、改草稿、退出均返回 503，不改 Cookie、不跳登录。原数据恢复后旧 Cookie 仍读到 2 件；真正退出后旧 Cookie 才返回 401。命令 `sh labs/spring-session-redis-filter-outage/verify.sh`。这里用真实 Tomcat 和 Servlet 但没有 Spring Boot/Security，不能替代其部署验证；HTTP 已经提交也不能再改成 503。
+
+<a id="sliding-session"></a>
+
+## 用户活动延长登录，退出后的迟到续期不能把会话写回来
+
+使用固定 TTL 更便于管理；必须滑动续期时，鉴权入口在 Redis 一次读取和更新当前会话的过期点，不在请求末尾将旧值写回。需要硬上限时，续期不超过这次登录的固定截止。退出只删除本会话；已经获准的在途业务需要独立的取消或二次校验规则。
+
+[接入说明、命令与实测](../../labs/redis-session-outage/README.md#sliding-session) · [原子续期脚本](../../labs/redis-session-outage/touch-session.lua) · [独立连接断言](../../labs/redis-session-outage/verify_touch.py)。Redis 7.4.12 实测两种先后顺序和过期不会让旧会话恢复，另一设备不掉线；未验生产接入或集群故障转移。
