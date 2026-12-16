@@ -30,6 +30,9 @@ def capture(db, start, end, cutoff):
             query, "TSVRaw", params={"report_day":day,"known_before_utc":cutoff}).splitlines()]
         if [row[0] for row in rows] != scope or any(row[1] != day for row in rows):
             raise ValueError("report scope changed during capture")
+        conflicts = [row[0] for row in rows if row[2] == "QUOTE_CONFLICT"]
+        if conflicts:
+            raise ValueError(f"conflicting closing quote on {day}: cards {','.join(conflicts)}")
         captures[day] = rows
     return captures
 
@@ -39,6 +42,8 @@ def publish(db, revision, cutoff, captures):
     if db.query("SELECT count() FROM card_closing_snapshot WHERE publication={pub:UInt64}",
                 "TSVRaw", params={"pub":revision}).strip() != "0":
         raise ValueError("published revision is immutable")
+    if any(row[2] == "QUOTE_CONFLICT" for rows in captures.values() for row in rows):
+        raise ValueError("publication contains conflicting closing quotes")
     raw = "\n".join("\t".join([str(revision),cutoff,*row])
                     for rows in captures.values() for row in rows)
     # One bounded INSERT rather than visible partial inserts on each day.
@@ -80,6 +85,7 @@ def exercise(db):
     assert capture(db,OPEN,CLOSE,FIRST_CUTOFF) == initial
     revised = capture(db,OPEN,CLOSE,NEXT_CUTOFF)
     publish(db,2,NEXT_CUTOFF,revised)
+    second_result = published(db,2)
     assert published(db,1) == old_result
     try:
         publish(db,1,NEXT_CUTOFF,revised)
@@ -99,6 +105,48 @@ def exercise(db):
         "2026-12-09\t4\tCARRIED\tCARRIED\t3\t3\t1\t2",
         "2026-12-10\t1\tCARRIED\tCARRIED\t12.3499\t11.5\t1\t2",
     ], diff
+    # Same key/same price replays harmlessly. The differing price arrives 1 ms later.
+    after_conflict = "2026-12-13 00:00:00.002"
+    db.query("""INSERT INTO card_quotes VALUES
+      (1,'2026-12-08 09:00:00','2026-12-13 00:00:00',2,11.5000),
+      (1,'2026-12-08 09:00:00','2026-12-13 00:00:00.001',2,19.2500)""")
+    assert capture(db,OPEN,CLOSE,NEXT_CUTOFF) == revised
+    query = (HERE/"closing-price.sql").read_text()
+    bad = db.query(query, "TSVRaw", params={
+        "report_day": "2026-12-08", "known_before_utc": after_conflict,
+    }).splitlines()[0].split("\t")
+    assert bad == ["1","2026-12-08","QUOTE_CONFLICT",r"\N","2026-12-08 09:00:00.000","2"], bad
+    unaffected = capture(db,date(2026,12,11),CLOSE,after_conflict)
+    assert unaffected["2026-12-11"] == revised["2026-12-11"]
+    try:
+        publish(db,3,after_conflict,capture(db,OPEN,CLOSE,after_conflict))
+    except ValueError as error:
+        assert str(error) == "conflicting closing quote on 2026-12-08: cards 1", error
+    else:
+        raise AssertionError("conflicting version was published")
+    try:
+        publish(db,3,after_conflict,{"2026-12-08": [bad]})
+    except ValueError as error:
+        assert str(error) == "publication contains conflicting closing quotes", error
+    else:
+        raise AssertionError("publish accepted a conflict row")
+    assert published(db,3) == ""
+    assert published(db,2) == second_result
+    assert published(db,1) == old_result
+    assert len(published(db,2).splitlines()) == 30
+    print("same-key replay accepted; later price conflict exposes key but no price; version 3 withheld")
+
+    # Trusted upstream correction is a new sequence; the old conflict remains in raw data.
+    db.query("""INSERT INTO card_quotes VALUES
+      (1,'2026-12-08 09:00:00','2026-12-13 00:00:00.002',3,10.2500)""")
+    repaired_cutoff = "2026-12-13 00:00:00.003"
+    repaired = capture(db,OPEN,CLOSE,repaired_cutoff)
+    assert repaired["2026-12-08"][0][2:]==["TODAY","10.25","2026-12-08 09:00:00.000","3"]
+    assert repaired["2026-12-11"] == revised["2026-12-11"]
+    publish(db,3,repaired_cutoff,repaired)
+    assert len(published(db,3).splitlines()) == 30 and published(db,1) == old_result
+    assert published(db,2) == second_result
+    print("trusted sequence 3: 10.25; next-day winner unchanged; verified version 3 published")
     print("two publications of 30 rows; v1 kept, old cutoff reproduces v1, duplicate version refused")
     print("card 1 changed Dec 08–10 only; midnight Dec 11 new quote already covers later days")
     print("card 4 same price but newer quote identity on Dec 08–09; earlier quote card 5 no change; zero and unknown preserved")

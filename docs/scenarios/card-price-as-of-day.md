@@ -21,3 +21,11 @@
 因为日末估值沿用最近报价。先保留原发布版本，再对有界周期用新的接收截止重算并比对；若有一笔已生效的更新报价，它后面不受这次补录影响。金额不变但报价时间和身份变化，也要列入差异，不能悄悄覆盖历史版本。
 
 [ClickHouse 两版实测与边界](../../labs/clickhouse-card-closing-price/README.md#late-quote-snapshot) · [快照重算代码](../../labs/clickhouse-card-closing-price/verify_snapshot.py) · [差异 SQL](../../labs/clickhouse-card-closing-price/snapshot-diff.sql)。合成样本只改 8–10 日旧沿用结果，11 日零点新报价挡住后续影响；另验同价换来源、实际零价及无报价。示例只支持小范围、固定卡片集和串行写，不是自动确定全历史影响范围或发布大促大表。
+
+<a id="conflicting-quote"></a>
+
+## 同一报价号出现两个金额，日末报表先别发
+
+同一卡、同一时刻和源序号，金额相同是重投，金额不同则不能按谁最后到或谁更贵来选。对日末胜出报价标记冲突，保留报价身份与旧报告，新版整版暂缓；可信来源用更高序号更正后再重算。后面已被另一笔有效报价覆盖的日期不变。
+
+[实测和运行命令](../../labs/clickhouse-card-closing-price/README.md#conflicting-quote) · [报价判定 SQL](../../labs/clickhouse-card-closing-price/closing-price.sql) · [拒绝整版、旧报告不变及更正后发布](../../labs/clickhouse-card-closing-price/verify_snapshot.py)。ClickHouse 22.8.5.29 单节点串行实测，未验真实数据源和并行发布。

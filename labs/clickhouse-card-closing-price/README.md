@@ -49,3 +49,22 @@ sh labs/clickhouse-card-closing-price/verify.sh --snapshot
 | 发布后回看 | 接收截止推进 1 毫秒才让刚好等于旧截止的记录可见；旧版依然 30 行且内容完全相同；同一单写者重用版号被拒绝。 |
 
 示例通过一个有界批次落地一个版本，不是数据库对重用版号的并发约束。重算多次查询要求来源只追加、截止前事实已齐且范围冻结；不能靠同一截止修复回填接收时间、原地更正或读到变化的范围。线上需单写者或另行协调构建、完整性和发布指针。未验证大表受影响范围的高效定位、并发发布、自动切换或 BI。参考 [ClickHouse argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [MergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree)。
+
+<a id="conflicting-quote"></a>
+
+## 同一报价号来了两个金额，不替来源猜一个
+
+**解决什么问题？** 同一卡片同一报价时刻同一源序号，先收到 11.5000，后来又收到 19.2500。不带完整唯一排序键的 `argMax` 遇到相同最大键不能作为业务仲裁。也不能用最大价格、最后接收的价格或旧估值假冒当期有效报价。
+
+**建议怎么使用？** 接入单一可信报价流时，按卡片、报价时刻、源序号定义源身份。在事件日界和接收截止内，先按身份合并，金额相等是重复；不同则记录冲突。再按报价时刻和源序号选日末候选。若胜出的身份有冲突，诊断查询显示 `QUOTE_CONFLICT`、空金额和冲突身份；报表发布端拒绝整版，旧版保持原样。不把冲突当无报价或零元。未胜出的旧冲突留在输入账，不能阻止无关日期的估值。人工查明后，仅由可信来源发出更高序号的更正，以新截止重算和核对再发布。若多个来源的序号不可比，先定义权威来源或裁决，不能直接套用。
+
+**接入方式**：[日末 SQL](closing-price.sql)在合并前固定两个截止，`min(price) != max(price)` 只用于检出数值差异；[整版采集和写入](verify_snapshot.py)均拒绝冲突状态。其他有业务意义的字段也必须纳入一致性检验。示例沿用固定卡片集合、串行发布和保留旧版的规则。
+
+```sh
+sh labs/clickhouse-card-closing-price/verify.sh
+sh labs/clickhouse-card-closing-price/verify.sh --snapshot
+```
+
+**2026-12-17 实测**：OpenAI 托管 Linux x86_64 单节点 ClickHouse 22.8.5.29。相同报价重投不改旧截止结果；把截止移后 1 毫秒可见 19.2500 冲突，诊断保留源序号 2 但不显示金额，候选版无写入；后面已有新报价的日期不受影响。可信更正序号 3 以 10.2500 发布 30 行，历史第 1、2 版保留。原每天日界、零价、旧版差异脚本同时复验。未验证生产行情、采集鉴权、多源仲裁、并行发布、BI 或性能。
+
+[ClickHouse argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [版本对应聚合函数源码](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/AggregateFunctions/AggregateFunctionArgMinMax.h)。

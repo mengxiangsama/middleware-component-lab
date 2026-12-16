@@ -4880,5 +4880,20 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["发货第二页失败重跑快照"], "scenarios": ["shipment-header-pagination"]}
+  },
+  {
+    "question": "同一日末报价号有两个金额，卡价重投与冲突怎么区分，能否因报价冲突暂缓整版发布？",
+    "index_cues": [
+      "同一日末报价号有两个金额",
+      "卡价重投与冲突",
+      "报价冲突暂缓整版发布"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/closing-price.sql",
+      "labs/clickhouse-card-closing-price/verify_snapshot.py"
+    ]
   }
 ]
