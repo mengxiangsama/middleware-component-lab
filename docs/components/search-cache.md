@@ -2,7 +2,7 @@
 
 这里记录检索、分析与缓存组件的常用接入和操作。接口、命令和行为以实际部署版本的官方文档为准。
 
-[商品标题搜索与批量导入纠错](../scenarios/product-title-search.md)比较本地 SQLite 按词搜索、按子串查主表和 Meilisearch 筛选。改名后搜旧词仍有结果，可先查[外部内容索引一致性](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。主表也被旧批次改回时，查[来源版本与删除记录](../scenarios/product-title-search.md#source-revision)。多家供应商各自编号时，先核实[商品供稿归属](../scenarios/product-title-search.md#supplier-authority)，再查[切换前后实际搜索结果](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
+[商品标题搜索与批量导入纠错](../scenarios/product-title-search.md)比较 SQLite 按词搜索、主表子串、Lucene 中文短语和 Meilisearch 筛选。改名后搜旧词仍有结果，可先查[外部内容索引一致性](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。主表也被旧批次改回时，查[来源版本与删除记录](../scenarios/product-title-search.md#source-revision)。多家供应商各自编号时，先核实[商品供稿归属](../scenarios/product-title-search.md#supplier-authority)，再查[切换前后实际搜索结果](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 
 ## Elasticsearch
 
@@ -36,7 +36,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ### 在搜索时展开商品同义短语
 
-中文商品标题可用 SmartCN 按词索引，并确保查询端用兼容分词；SKU 则按完整字符串匹配。运行 [Lucene 中文标题和 SKU](../../labs/lucene-smartcn-catalog-title/README.md)，核对分析规则一致与误用时的命中差异。
+中文商品标题可用 SmartCN 按词索引，并确保查询端用兼容分词；SKU 则按完整字符串匹配。运行 [Lucene 中文标题和 SKU](../../labs/lucene-smartcn-catalog-title/README.md)，核对分析规则一致与误用时的命中差异。若老款或新款漏搜，按[商品快照重建并切换分词](../scenarios/product-title-search.md#analyzer-cutover)，回退规则仍保留最新目录的删除和改名。
 
 商品名称有多种常用写法时，索引保留原始词项和位置，查询分析器用 `SynonymGraphFilter` 产生两条等价路径。运行 [Lucene + Java 同义短语实验](../../labs/lucene-query-synonyms/README.md)，用同一索引检索 `USB C charger` 和 `type c charger`，核对两种标题都会命中，同时排除词之间夹有 `fast` 的第三个标题。[SynonymGraphFilter](https://lucene.apache.org/core/10_6_0/analysis/common/org/apache/lucene/analysis/synonym/SynonymGraphFilter.html)
 

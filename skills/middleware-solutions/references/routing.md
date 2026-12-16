@@ -2,7 +2,8 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
-| 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看下一行。 |
+| 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
+| 中文商品换分词后只搜到新款、精确 SKU 丢前导零、切回旧索引已删商品重现 | [中文短语和 SKU 分开查，按最新商品快照换规则](../../../docs/scenarios/product-title-search.md#analyzer-cutover) | 限 Java 单机 Lucene。按连续词查标题。任意片段见[子串对照](../../../docs/scenarios/product-title-search.md)，源表回退见[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
 | 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |
 | 多个供应商各自编号，换供稿方后旧标题又被搜到，或想确认删除会否回退 | [按商品选择供稿方](../../../docs/scenarios/product-title-search.md#supplier-authority) | 版本只在同一商品同一家内比较。按原审批核对供稿方、代次和双方版本。未指定归属时无法靠编号推断全局新旧。 |
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。首次 POST 提交后丢回包见[按原键找回](../../../docs/scenarios/activity-candidate-filter.md#activity-first-page-receipt)；主动刷新换键，过期原键不补新版。 |

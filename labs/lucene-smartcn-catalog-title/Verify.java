@@ -30,10 +30,11 @@ class Verify {
     }
 
     static Set<String> matches(IndexSearcher search, Query query) throws IOException {
+        if (query == null) return Set.of();
         var ids = new TreeSet<String>();
         var stored = search.getIndexReader().storedFields();
-        for (var hit : search.search(query, 10).scoreDocs) {
-            ids.add(stored.document(hit.doc).get("sku"));
+        for (var hit : search.search(query, Math.max(1, search.getIndexReader().numDocs())).scoreDocs) {
+            check(ids.add(stored.document(hit.doc).get("sku")), "duplicate SKU hit");
         }
         return ids;
     }

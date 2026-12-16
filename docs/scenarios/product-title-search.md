@@ -9,12 +9,15 @@
 | 业务要求 | 选择和代价 | 已验证范围 |
 | --- | --- | --- |
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
-| 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中 |
+| 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
+| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换分析规则需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
 **先区分症状。** 旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
 
 ## 从导入到验收
+
+以下三步适用于 SQLite FTS5，Java 分词切换见[Lucene 方案](#analyzer-cutover)。
 
 1. 现有表为 `products(id INTEGER PRIMARY KEY, title TEXT NOT NULL)`。首次接入用[建表与触发器](../../labs/sqlite-fts5-product-index/index.sql)关联主键与索引行号，回填历史行。商品导入使用 [import_titles](../../labs/sqlite-fts5-product-index/product_titles.py)，有冲突时更新主表。触发器先移除旧词再写新词，整批一起提交。每个 ID 在批内只出现一次时，紧接着重放相同批次不会再次写入。
 2. 搜索框走同一模块的 `search_titles`，默认把输入作为短语。对照主表与新旧词命中的 ID，运行[带外部内容核对的检查](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。发现不一致时暂停使用可疑结果，保留原库和导入记录，核实数据源、触发器和所有写入端。
@@ -58,6 +61,22 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 3. 运行 `python3 -B labs/sqlite-fts5-product-index/verify_suppliers.py`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_suppliers.py)、[Mac 固定版本脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)和[接入代码、查询与输出](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 
 2026-12-16，Mac ARM64、SQLite 3.50.4 和 3.51.3。切换后 `adapter=[101]`、`charger=[102]`，甲的第 901 版不能覆盖乙。验证了删除后重建、同名升版、切走再切回、整批回滚和提交繁忙。限本地文件库和合成数据，未实测供应商接口、审批系统或跨机同步。
+
+<a id="analyzer-cutover"></a>
+
+## 中文商品换分词后只搜到新款，怎样避免老款漏搜和回退后已删商品重现？
+
+**先检查写入和查询是否用同一套规则。** 标题相同，只给新商品改用 SmartCN，按单字和按词查询可能各漏一部分。Java 单机服务若能拿到完整商品快照，且能同时保留两个目录，建议在新目录全量重建，验收后一起切换读者和查询分析器。代价是额外空间与验收时间。只查完整 SKU 直接用精确字段；想找任意字符片段，优先比较上方的主表子串方案。主表本身被旧批次覆盖时先查[来源版本](#source-revision)。
+
+1. **同步与发布**　在 [TitleCatalog](../../labs/lucene-smartcn-catalog-title/TitleCatalog.java) 中接收权威目录版本和每件商品的完整标题。`build` 把 SKU 原样保存，标题按目标规则索引。`install` 对照提交元数据、每个 SKU、标题和已知短语命中集，切换前再核对源快照和发布代次。单看文档数会漏掉重复 SKU 顶替其他商品的问题。
+2. **查询与恢复**　在一次 `read` 内做短语和精确查询。规则切换时，在途请求可用旧视图完成。源数据推进后拒绝让新请求读过时目录，期间应提示暂不可用。旧计划不能重复切换，结果不明时先核对 `serving`。要回退规则，必须用最新数据上的旧规则目录。
+3. **验收**　仓库根运行[验证入口](../../labs/lucene-smartcn-catalog-title/verify.sh)。见[依赖和接入代码](../../labs/lucene-smartcn-catalog-title/README.md#analyzer-cutover)、[分词与 SKU 对照](../../labs/lucene-smartcn-catalog-title/Verify.java)、[磁盘切换与回退](../../labs/lucene-smartcn-catalog-title/VerifyCutover.java)。
+
+```sh
+sh labs/lucene-smartcn-catalog-title/verify.sh --cutover
+```
+
+2026-12-17 在 macOS arm64、JDK 21.0.5、Lucene 10.6.0 实测。混写时标准分词只找到老 SKU，SmartCN 只找到新 SKU。全量重建后 14 件商品中「苹果手机」命中 12 件，「三星手机」只命中改名的 `000123-3`。精确 SKU 保留前导零，回退规则后已删的 `000123-2` 仍然查不到。限单 JVM 和合成目录，未测重启自动选版、多机追平和生产分词效果。
 
 <a id="mysql-title-projection"></a>
 

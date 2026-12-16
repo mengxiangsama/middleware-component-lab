@@ -3215,6 +3215,49 @@
     ]
   },
   {
+    "question": "中文商品标题一样，换 SmartCN 后只能搜到新上架的，切回旧分词又只剩老款，怎么一起搜到？",
+    "index_cues": ["商品换中文分词后只搜到新款"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
+  },
+  {
+    "question": "搜苹果手机希望两个词紧挨着，按 SKU 查 000123-1 又不能把前导零丢掉，Java 服务如何接入？",
+    "index_cues": ["中文商品短语与精确SKU"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
+  },
+  {
+    "question": "索引重建期间商品已经改名或删除，旧批次最后才建完，怎样避免切过去后商品又出现？",
+    "index_cues": ["商品重建期间删除拒绝旧目录"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
+  },
+  {
+    "question": "商品索引文档总数没变，实际一个 SKU 重复了另一个没了，怎样验收分词切换？",
+    "index_cues": ["商品索引总数正确却漏SKU"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
+  },
+  {
+    "question": "改中文分词时已有查询还在跑，怎样避免旧读者配新分析器，查完后再释放？",
+    "index_cues": ["商品分词切换在途查询"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
+  },
+  {
+    "question": "新分词上线后想回退，能否把商品搜索直接切回昨天的索引，避免已下架商品重新出现？",
+    "index_cues": ["商品回退分词不能回退数据"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
+  },
+  {
+    "question": "进程重启后多台搜索节点能自动选出正确的 SmartCN 目录并继续追平线上变更吗？",
+    "index_cues": ["商品分词集群重启自动选版"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品换中文分词后只搜到新款"], "scenarios": ["product-title-search"]}
+  },
+  {
     "question": "商品批量改名后搜旧词还能看到新标题，用 SQLite 怎么定位？",
     "index_cues": ["商品改名后旧词仍命中", "搜旧词返回新标题"],
     "scenarios": ["product-title-search"],
