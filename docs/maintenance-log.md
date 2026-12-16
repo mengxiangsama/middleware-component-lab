@@ -5574,3 +5574,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：main 已有回调与积分撤销方案，缺少列表把默认 0、NULL、完成和冲正分开核对的 MyBatis 实测。新增合成订单的 Mapper、组件入口及 Skill 用例。参照 [MyBatis 动态 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html#trim-where-set)、[WhereSqlNode 3.5.19 官方源码](https://github.com/mybatis/mybatis-3/blob/mybatis-3.5.19/src/main/java/org/apache/ibatis/scripting/xmltags/WhereSqlNode.java)及 [MySQL NULL](https://dev.mysql.com/doc/refman/8.0/en/null-values.html)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a43993c89681d073c7f2cd6175de5e47651de088)。
 - OpenAI 托管 Linux x86_64，JDK 21.0.13.1 / CPython 3.12.16、MyBatis 3.5.19、Connector/J 8.4.0、MySQL Community 8.0.46/InnoDB 回环 TLS。运行 `sh labs/mybatis-mysql-order-settlement-filter/verify.sh`。缺 AND 的 Mapper 在真库报 1064；旧正额/NULL 查询漏三个零值，合并 NULL 和 0 又混入完成和未知。按权威结算证据的结果为待处理 [1,2]、完成 [3,4,9]、冲正 [5]、未知 [6,8]。会员 42 已完成且现金为记零/正数/未知分别 [3]/[4]/[9]；会员 99 只返回 [7]。未验证真实积分钱包、渠道、净额、历史迁移或生产性能。
 - `git diff --check`、脚本语法、50 个场景/470 个用例及 Skill 结构与项目发现对照通过，未启动真实用户客户端或模型。验证退出时只清本轮临时 JAR、信任库、MySQL 数据和下载目录；JAR 基线相同、MySQL 进程退出。云端无 Docker，没有镜像变化，未动共享缓存。
+
+## 2026-12-16 13:00（北京时间，Mac）· App 和网页分批交付时怎样核算注册留存
+
+**选题与入口**　从 `97fc38b1` 同步，推送前合入至 `ced211de` 的 MyBatis 结算筛选更新。原 [MySQL 方案](../labs/mysql-cohort-retention/README.md)依赖已完成的单日标记。为[注册留存](scenarios/signup-cohort-retention.md#two-source-retention)增加两端分交 Parquet 的离线选项。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fb41be55446c51895e026c6bb51a8d83e0e98a73) · [运行与证据](../labs/duckdb-cohort-retention/README.md#evidence)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。运行 `sh labs/duckdb-cohort-retention/verify.sh`。网页缺交时不计该队列，跨端三次只算一人，双空批为真零。补齐前后 D30 汇总为 1/3 和 2/4。另验同版冲突、错版、过早封空、校验失败回滚、旧读快照及重新开库。[独立复算](../labs/duckdb-cohort-retention/verify_windows.py)用 48 份文件核对五个窗口的 180 个队列单元和 60 个汇总。合成数据、可信清单、单进程单写，未验真实采集、身份合并、BI 或 MySQL 联调。
+
+**回归与检索**　教程片段与 DuckDB 分区、买家去重和首付口径回归通过。Maven 通过 11 项，跳过 3 项依赖 RocketMQ 的测试。整合后重跑完整入口、Skill 格式与链接检查及 50 场景、476 条标注用例。沿检索流程新增五问命中，缺少统一会员键时自动识别自然人仍为缺口。另查 27 条既有线索，含远端新用例。未安装或调用客户端 Skill。
+
+**清理**　23 个登记进程组均已退出。临时数据库、Parquet、DuckDB 依赖、构建 JAR 和本轮 Maven 目录已清理。Docker 仅清点。一次性检出、整合补丁和校验依赖保留至远端核实，后续清理记入本机活动记录。
