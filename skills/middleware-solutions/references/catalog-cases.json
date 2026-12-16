@@ -2522,6 +2522,43 @@
     ]
   },
   {
+    "question": "箱子发布成功，进程在 AFTER_COMMIT 写审计之前就退出了，重启怎么知道哪版漏了？",
+    "index_cues": ["箱子发布后宕机漏审计"],
+    "scenarios": ["box-gift-transaction-boundary"],
+    "evidence": ["labs/spring-mysql-box-gift-transaction/README.md", "labs/spring-mysql-box-gift-transaction/AuditRecovery.java", "labs/spring-mysql-box-gift-transaction/run_mysql.py", "labs/spring-mysql-box-gift-transaction/audit-recovery.sql", "labs/spring-mysql-box-gift-transaction/audit-check.sql", "labs/spring-mysql-box-gift-transaction/verify.sh"]
+  },
+  {
+    "question": "箱子奖品已从 jade 换成 amber，补 v2 的发布审计怎么避免把 v3 的奖品记进去？",
+    "index_cues": ["箱子换版补旧奖品审计"],
+    "scenarios": ["box-gift-transaction-boundary"],
+    "evidence": ["labs/spring-mysql-box-gift-transaction/README.md", "labs/spring-mysql-box-gift-transaction/AuditRecovery.java", "labs/spring-mysql-box-gift-transaction/run_mysql.py", "labs/spring-mysql-box-gift-transaction/audit-recovery.sql", "labs/spring-mysql-box-gift-transaction/audit-check.sql", "labs/spring-mysql-box-gift-transaction/verify.sh"]
+  },
+  {
+    "question": "两个任务扫箱子发布待办，新的先完成，另一个扫空能判定所有版本都记好了吗？",
+    "index_cues": ["箱子审计补扫跳过锁"],
+    "scenarios": ["box-gift-transaction-boundary"],
+    "evidence": ["labs/spring-mysql-box-gift-transaction/README.md", "labs/spring-mysql-box-gift-transaction/AuditRecovery.java", "labs/spring-mysql-box-gift-transaction/run_mysql.py", "labs/spring-mysql-box-gift-transaction/audit-recovery.sql", "labs/spring-mysql-box-gift-transaction/audit-check.sql", "labs/spring-mysql-box-gift-transaction/verify.sh"]
+  },
+  {
+    "question": "补箱子发布审计时写入报错或提交后没回包，重试怎样避免重复和漏记？",
+    "index_cues": ["箱子发布审计重试"],
+    "scenarios": ["box-gift-transaction-boundary"],
+    "evidence": ["labs/spring-mysql-box-gift-transaction/README.md", "labs/spring-mysql-box-gift-transaction/AuditRecovery.java", "labs/spring-mysql-box-gift-transaction/run_mysql.py", "labs/spring-mysql-box-gift-transaction/audit-recovery.sql", "labs/spring-mysql-box-gift-transaction/audit-check.sql", "labs/spring-mysql-box-gift-transaction/verify.sh"]
+  },
+  {
+    "question": "箱号和版本号一致但已经落库的审计奖品不同，能直接标完成吗？",
+    "index_cues": ["箱子审计同版奖品冲突"],
+    "scenarios": ["box-gift-transaction-boundary"],
+    "evidence": ["labs/spring-mysql-box-gift-transaction/README.md", "labs/spring-mysql-box-gift-transaction/AuditRecovery.java", "labs/spring-mysql-box-gift-transaction/run_mysql.py", "labs/spring-mysql-box-gift-transaction/audit-recovery.sql", "labs/spring-mysql-box-gift-transaction/audit-check.sql", "labs/spring-mysql-box-gift-transaction/verify.sh"]
+  },
+  {
+    "question": "箱子历史发布从未保留原奖品，能否只靠现在的关联自动补全每个旧版本的审计？",
+    "index_cues": ["仅凭当前奖品还原全部发布历史"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["箱子换版补旧奖品审计"], "scenarios": ["box-gift-transaction-boundary"]}
+  },
+  {
     "question": "箱子发布后 AFTER_COMMIT 插入成功未落库，应该让发布审计另开事务吗？",
     "index_cues": ["AFTER_COMMIT 插入成功未落库", "发布审计另开事务"],
     "scenarios": ["box-gift-transaction-boundary"],
