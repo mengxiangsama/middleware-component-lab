@@ -5809,3 +5809,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：托管 Linux x86_64、Redis 7.4.12、redis-py 5.2.1，`sh labs/redis-session-outage/verify.sh --touch --redis-server <本轮编译的发行件>` 及直接断言多次通过；原 HTTP 故障/恢复例程另行回归。两个连接验证退出/续期两种顺序、空闲真实过期、绝对截止、撤销一台设备不影响另一台，不能重建已删会话。新脚本没有接入 HTTP，未验故障转移或生产。
 - Skill：52 场景、575 条问例、格式及云端本地发现两种对照通过，未运行模型或用户客户端。
 - 清理：测试进程、会话数据、发行包、编译输出、驱动和临时入口已清；无 Docker/JAR 变化，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/82dd1b51863fe2af1b915274ae3e96d0fa4770e8)。
+
+## 2026-12-17 06:00（北京时间）· 首日实收与按原付款归属的净 LTV0
+
+- 选题：既有 LTV 验证注册分母和支付截止，但没有实际退款归属。保留原实收列，并增加 D0 按原付款归属、带退款截止、双源封账的净额例程；补场景与 MySQL 入口。
+- 实测：OpenAI 托管 Linux x86_64、真实 MySQL 8.0.46/InnoDB、PyMySQL 1.1.2。`sh labs/mysql-cohort-payment-ltv/verify.sh --net` 与 `--dashboard` 通过。三人首日实收 200 分，次日三笔退款 35 分归回 D0，净 165 分、人均 55 分；同号跨源、次日零点、接收截止、单源待统计与超退核查均核对。未验实际渠道、账务、BI 或多日净额。
+- Skill：52 场景、576 问例、格式和云端本地发现有无对照通过，无模型调用或用户客户端测试。
+- 清理：隔离 MySQL、发行件、驱动、临时目录与发现入口已清；无镜像、无 JAR 变化，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f07c366d8c014174e4eb48b8a9c06acddd82951d)。
