@@ -5795,3 +5795,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：托管 Linux x86_64，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2，`sh labs/mysql-commission-settlement/verify.sh --review-close` 及 `--refund-release` 通过。实际主键等待决定唯一决议；回滚保留两条待办，结案后只剩 R2，回调重送不重开 R，同证据重放、不同证据不覆盖；可提现 199 分与流水保持不变。未验真实财务权限、审批、追缴、渠道或提款。
 - Skill：52 个场景、567 条问例和格式通过，云端本地发现有无对照通过，不含模型调用。
 - 清理：隔离实例、发行件、驱动、临时目录和发现入口已清；无 Docker 镜像，无新 JAR，未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ebb444f9ee342dd242c65011bfe12ea30c9af50)。
+
+## 2026-12-17 04:30（北京时间，Mac）西仓数量过期后，东仓更新不能误报成功
+
+- [商品页多仓展示](scenarios/stock-display-out-of-order.md#warehouse-repair)旧版只检查事件所属仓，西仓字段过期时仍接受东仓更新。另一次合计损坏时缓存写成 14，主库为 5，旧读入口已能拒绝。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5042cde8cf0ebf59415c7f77739652bd235ffa4d)统一两仓校验，并让读者重新核查后再回源。已补 MySQL、Redis 组件入口与场景索引。
+- [命令和读回结果](../labs/mysql-redis-stock-view/README.md#warehouse-repair)在 macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB 回环 TLS、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1 上验证。最终版全新构建一次、预取三次。字段真实到期后拒绝更新且到期点不变。两个读者共用标识，西仓归零后拒绝 7，重读为 4。连续两次落后返回不可确认，后续请求读到 6。缺仓与全零分开核对。限固定两仓，手工投递已提交的 Outbox 行，未验 Broker、集群或生产页面。
+- 教程片段、热键乱序、冷键回填、跨仓调拨、单仓和旧 RDB 恢复通过。OpenJDK 21.0.5 与 Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式与链接、52 场景及 574 条标注用例通过。六问定位，一问保留动态仓缺口，另查 22 条原线索。未安装或调用客户端 Skill。
+- 本轮进程已退出，临时库、TLS、RDB、独立依赖、JAR 和编译目录已清理。Docker 仅清点。
