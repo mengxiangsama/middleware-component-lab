@@ -4077,5 +4077,21 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["注册留存跨端去重"], "scenarios": ["signup-cohort-retention"]}
+  },
+  {
+    "question": "两个承运账号都可能有 000123，同一个号又签发过两次，旧包裹签收晚到要更新哪个？",
+    "index_cues": [
+      "运单号复用迟到签收",
+      "承运账号原标签签发引用"
+    ],
+    "scenarios": [
+      "shipment-order-line-allocation"
+    ],
+    "evidence": [
+      "labs/mysql-carrier-label-identity/README.md",
+      "labs/mysql-carrier-label-identity/verify.sh",
+      "labs/mysql-carrier-label-identity/schema.sql",
+      "labs/mysql-carrier-label-identity/verify_label.py"
+    ]
   }
 ]

@@ -327,6 +327,8 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 承运商补写已有运单的运费时，用唯一键定位原记录，并明确写出要更新的列。运行 [MySQL 运单回调补写](../../labs/mysql-callback-upsert/README.md)，比较两种冲突处理下的主键、人工备注和触发器记录，并检查 `ON DELETE CASCADE` 下的原签收单。[唯一键冲突更新](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)
 
+[同号运单按原签发签收](../../labs/mysql-carrier-label-identity/README.md)：承运商与账号隔离、保留号码原文，归属不明不更改包裹。
+
 - **优惠后按件部分退款**：锁原付款保护全单额度，用结算行实付快照和成功件数计算本次应退，不重算当前优惠。见 [MySQL 实测](../../labs/mysql-partial-refund-budget/README.md#line-allocation)。
 
 - **交易锁错误**：1205 和 1213 都走完整退出和回滚，再以业务幂等键开启新事务；和提交结果不明分开处理。[Java/MySQL 两 SKU 联调](../../labs/mysql-checkout-reservation/README.md#lock-retry)。若提交断线、结果未知，见[回环 TCP/TLS 断线与同键确认](../../labs/mysql-checkout-reservation/README.md#commit-gap)。

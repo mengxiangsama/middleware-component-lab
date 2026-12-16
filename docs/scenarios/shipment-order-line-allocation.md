@@ -49,3 +49,11 @@
 按原订单行核对已交运数量，只接受物理交运事实，不把运单创建计成发货。首次交运取所有已确认事实的最早发生时间；只有原订件数全发才设置全部发齐时间。尾件取消包裹会继续待发，尾件订单行正式取消可以结单但不是全发。接在订单详情读取端，先逐行核对数量，再汇总，不用总量抵消一行超发。
 
 [MySQL 运行和实测](../../labs/mysql-shipment-line-allocation/README.md#order-fulfillment-milestones) · [按行汇总 SQL](../../labs/mysql-shipment-line-allocation/fulfillment-summary.sql)。未验证生产承运事件、SLA 或历史订单迁移；原头字段含义须由产品先确认。
+
+<a id="scoped-label-identity"></a>
+
+## 运单号相同或复用，迟到签收不能认最新包裹
+
+运单号是展示和查找线索，不是全局身份。保存并核对可信的承运商、签约账号、原签发引用与原运单号；找不到唯一可信原签发时入待核对，不猜最新包裹。MySQL 同事务写事件回执与包裹状态，商品数量继续来自原订单行分配。
+
+[接入与实测](../../labs/mysql-carrier-label-identity/README.md) · [启动](../../labs/mysql-carrier-label-identity/verify.sh) · [表结构](../../labs/mysql-carrier-label-identity/schema.sql) · [事务断言](../../labs/mysql-carrier-label-identity/verify_label.py)。MySQL 8.0.46 实测合成旧签发、同号范围隔离、冲突及前导零；没有联调真实渠道或验证其是否复用号码。
