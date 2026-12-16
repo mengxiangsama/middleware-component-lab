@@ -423,7 +423,7 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 ### 拒绝同月台的重叠预约
 
-用半开时间区间和 GiST 排他约束，让同月台重叠预约由数据库拒绝；相邻时段仍可用。[实测：卸货预约窗口](../../labs/postgres-dock-slot-exclusion/README.md)。
+[月台预约与改期](../scenarios/dock-slot-booking.md)比较整点唯一索引与 GiST 区间排他。任意时段只约束有效预约，保留取消记录。见[改约撞期、旧版取消和并发等待实测](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)。
 
 [批量复制 SKU 的身份与冲突](../scenarios/catalog-sku-copy-identity.md)：Node 计划用精确大整数；MySQL 同事务写目标行和回执，冲突不覆盖。
 

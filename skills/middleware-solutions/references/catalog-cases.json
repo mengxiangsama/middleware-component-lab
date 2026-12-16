@@ -5173,5 +5173,111 @@
         "shipment-outbox-event"
       ]
     }
+  },
+  {
+    "question": "两辆车约同一个卸货月台，开始时间不同但时段重叠，怎么防止都预约成功？",
+    "index_cues": [
+      "卸货月台时段重叠"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/schema.sql",
+      "labs/postgres-dock-slot-exclusion/verify_commands.py"
+    ]
+  },
+  {
+    "question": "仓库每车只占一个整点小时，不装扩展如何挡住同一月台重复预约？",
+    "index_cues": [
+      "月台整点预约防重"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/fixed_hour.sql",
+      "labs/postgres-dock-slot-exclusion/verify.py"
+    ]
+  },
+  {
+    "question": "两辆车同时抢卸货位，前一笔回滚，后一辆能约上吗？",
+    "index_cues": [
+      "月台争抢先占者回滚"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/verify_commands.py"
+    ]
+  },
+  {
+    "question": "货车改到别的时段时撞期，原预约会被释放吗？",
+    "index_cues": [
+      "月台改约失败保留原位"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/booking.py",
+      "labs/postgres-dock-slot-exclusion/verify_commands.py"
+    ]
+  },
+  {
+    "question": "预约已改期，旧页面发来的取消请求怎么避免释放新时段？",
+    "index_cues": [
+      "月台改约后迟到取消"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/booking.py",
+      "labs/postgres-dock-slot-exclusion/verify_commands.py"
+    ]
+  },
+  {
+    "question": "卸货预约超时重发拿到成功回执，为什么当前已经取消了？",
+    "index_cues": [
+      "月台历史回执和当前占用"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/verify_commands.py"
+    ]
+  },
+  {
+    "question": "两组人同时停运，会不会把最后一个接单月台也关了？",
+    "index_cues": [
+      "不能关掉最后一个月台"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-last-dock-serializable/verify.py",
+      "labs/postgres-last-dock-serializable/README.md"
+    ]
+  },
+  {
+    "question": "同一座月台允许三辆车同时卸货，第四辆如何按任意时段自动排队？",
+    "index_cues": [
+      "多车容量月台自动排队"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "卸货月台时段重叠"
+      ],
+      "scenarios": [
+        "dock-slot-booking"
+      ]
+    }
   }
 ]

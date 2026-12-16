@@ -4,34 +4,59 @@ import sys
 
 import psycopg
 
-SCHEMA = """
-CREATE TABLE dock_slot (
-  id text PRIMARY KEY,
-  dock text NOT NULL,
-  slot tstzrange NOT NULL,
-  CONSTRAINT half_open_finite CHECK (
-    NOT isempty(slot) AND NOT lower_inf(slot) AND NOT upper_inf(slot)
-    AND isfinite(lower(slot)) AND isfinite(upper(slot))
-    AND lower_inc(slot) AND NOT upper_inc(slot)
-  ),
-  CONSTRAINT no_overlap EXCLUDE USING gist (dock WITH =, slot WITH &&)
-)
-"""
+from verify_commands import verify_commands
+
+SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+
+
+def verify_fixed_hours(conn, rejects):
+    # Negative control: the same unique key allows overlapping, variable windows.
+    conn.execute("""
+        CREATE TEMP TABLE start_only (
+            dock text, starts_at timestamptz, ends_at timestamptz, UNIQUE (dock, starts_at)
+        )
+    """)
+    conn.execute("""
+        INSERT INTO start_only VALUES
+          ('east', '2026-12-17 10:00+00', '2026-12-17 11:00+00'),
+          ('east', '2026-12-17 10:45+00', '2026-12-17 11:15+00')
+    """)
+    assert conn.execute("""
+        SELECT count(*) FROM start_only a JOIN start_only b USING (dock)
+        WHERE a.starts_at < b.starts_at AND a.ends_at > b.starts_at
+    """).fetchone() == (1,)
+    print("PASS unique start alone allowed one overlapping pair")
+
+    assert not conn.execute("SELECT 1 FROM pg_extension WHERE extname='btree_gist'").fetchone()
+    conn.execute(Path(__file__).with_name("fixed_hour.sql").read_text(encoding="utf-8"))
+
+    def book(key, time):
+        conn.execute("INSERT INTO dock_hour (id,dock,starts_at) VALUES (%s,'east',%s)",
+                     (key, f"2026-12-17 {time}"))
+
+    book("one", "10:00+00")
+    book("next", "11:00+00")
+    rejects("23514", "whole_hour", lambda: book("partial", "10:45+00"))
+    rejects("23505", "one_active_hour", lambda: book("duplicate", "18:00+08"))
+    assert conn.execute("UPDATE dock_hour SET cancelled=true WHERE id='one' AND NOT cancelled").rowcount == 1
+    book("reuse", "18:00+08")
+    assert conn.execute("SELECT id FROM dock_hour WHERE NOT cancelled ORDER BY starts_at").fetchall() == [
+        ("reuse",), ("next",)
+    ]
+    print("PASS fixed hours without btree_gist: misaligned=23514 duplicate=23505 active=reuse,next")
 
 
 def verify(port, data, password):
-    with psycopg.connect(host="127.0.0.1", port=port, dbname="postgres", user="lab",
-                         password=password, connect_timeout=3, autocommit=True) as conn:
+    options = dict(host="127.0.0.1", port=port, dbname="postgres", user="lab",
+                   password=password, connect_timeout=3, autocommit=True,
+                   options="-c statement_timeout=7000 -c timezone=UTC")
+    with psycopg.connect(**options) as conn:
+        assert conn.execute("SHOW transaction_isolation").fetchone() == ("read committed",)
         assert Path(conn.execute("SHOW data_directory").fetchone()[0]).resolve() == data
         version = conn.execute("SHOW server_version").fetchone()[0]
         assert version.startswith("17.8"), version
-        conn.execute("CREATE EXTENSION btree_gist")
-        conn.execute("SET TIME ZONE 'UTC'")
-        conn.execute(SCHEMA)
-        version_ext = conn.execute("SELECT extversion FROM pg_extension WHERE extname='btree_gist'").fetchone()[0]
-
         def add(id, dock, start, end, bounds="[)"):
-            conn.execute("INSERT INTO dock_slot VALUES (%s,%s,tstzrange(%s,%s,%s))",
+            conn.execute("INSERT INTO dock_slot (id,dock,slot) VALUES (%s,%s,tstzrange(%s,%s,%s))",
                          (id, dock, start, end, bounds))
 
         def t(time):
@@ -46,6 +71,10 @@ def verify(port, data, password):
                 assert error.diag.constraint_name == label, error
             else:
                 raise AssertionError(f"accepted row with violation {label}")
+
+        verify_fixed_hours(conn, rejects)
+        conn.execute(SCHEMA)
+        version_ext = conn.execute("SELECT extversion FROM pg_extension WHERE extname='btree_gist'").fetchone()[0]
 
         add("old", "east-1", t("10:00"), t("11:00"))
         assert conn.execute("SELECT count(*) FROM dock_slot").fetchone() == (1,)
@@ -65,7 +94,8 @@ def verify(port, data, password):
         ]
         print(f"PostgreSQL={version} psycopg={psycopg.__version__} btree_gist={version_ext}")
         print("old=1; same dock overlap=23P01; four invalid range shapes=23514; explicit infinity distinct from missing bound")
-        print("adjacent same dock and overlapping time at other dock accepted; final=3 rows")
+        print("adjacent same dock and overlapping time at other dock accepted; initial checks=3 rows")
+        verify_commands(options, conn)
 
 
 if __name__ == "__main__":
