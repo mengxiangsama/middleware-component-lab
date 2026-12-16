@@ -313,6 +313,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖；[累计曲线固定同一批人](../scenarios/signup-payment-ltv.md#same-cohort-curve)。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。
 
+[首日实收和按原付款归属的净额](../scenarios/signup-payment-ltv.md#first-day-net)分别展示，退款缺源或冲突不补零。
+
 [前 N 天 LTV 对应 D(N−1)](../../labs/mysql-cohort-payment-ltv/README.md#dashboard-window-labels)：总额、人均和完整性共享自然日截止线。
 
 [默认地址与发货快照](../scenarios/shipment-address-snapshot.md)：同一 MySQL 行锁决定改址或建立承运意图；旧消息不覆盖新版本；[独立补扫](../scenarios/shipment-address-snapshot.md#destination-sweep)可恢复漏提醒的当前版本。

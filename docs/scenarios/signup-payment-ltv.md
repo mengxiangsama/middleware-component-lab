@@ -28,3 +28,11 @@
 **怎么用？** 注册日是 D0；「前 N 个自然日」把总额和人均一起读 `day_no=N-1`，D(N) 零点不算进来。「累计至 DN」才含 DN，「DN 留存」仅查目标日。以同一个截止日判断支付范围和双源完成，不改注册分母，不把未完成显示为零。
 
 [接入与实测](../../labs/mysql-cohort-payment-ltv/README.md#dashboard-window-labels) · [启动命令](../../labs/mysql-cohort-payment-ltv/verify.sh) · [原 SQL](../../labs/mysql-cohort-payment-ltv/ltv.sql) · [展示与边界断言](../../labs/mysql-cohort-payment-ltv/verify_dashboard.py)。MySQL 8.0.46 实测前 14 天 129 分、累计至 D14 329 分；跨月边界、前日注册排除、D13 缺来源和未封账均核对。本例未联调真实看板。
+
+<a id="first-day-net"></a>
+
+## 首日付款第二天退款，首日总额和净 LTV0 怎么显示？
+
+保留首日原始实收；净额作为另一列，按原付款归回 D0 并带上退款截止。同号不同来源要分开，两路退款未封账时仅净额待统计，超退先核查。需要看实际退款现金流时另按退款发生日统计。
+
+[例子、命令和口径](../../labs/mysql-cohort-payment-ltv/README.md#first-day-net) · [SQL](../../labs/mysql-cohort-payment-ltv/first-day-net.sql) · [核对脚本](../../labs/mysql-cohort-payment-ltv/verify_net.py)。MySQL 8.0.46 实测 3 人实收 200 分，翌日退款 35 分后净额 165 分、人均 55 分；未验证真实渠道和 Quick BI。

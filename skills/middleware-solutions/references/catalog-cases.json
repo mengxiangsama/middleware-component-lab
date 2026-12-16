@@ -4968,5 +4968,20 @@
       "labs/redis-session-outage/touch-session.lua",
       "labs/redis-session-outage/verify_touch.py"
     ]
+  },
+  {
+    "question": "首日付款第二天退款，如何让首日实收和净LTV0分开，退款未封账净额待统计？",
+    "index_cues": [
+      "首日付款第二天退款",
+      "首日实收和净LTV0分开",
+      "退款未封账净额待统计"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/first-day-net.sql",
+      "labs/mysql-cohort-payment-ltv/verify_net.py"
+    ]
   }
 ]

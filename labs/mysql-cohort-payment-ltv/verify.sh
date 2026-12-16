@@ -4,7 +4,8 @@ test "$#" -le 1
 case "${1:-}" in
   "") example=verify_ltv.py ;;
   --dashboard) example=verify_dashboard.py ;;
-  *) echo "usage: verify.sh [--dashboard]" >&2; exit 2 ;;
+  --net) example=verify_net.py ;;
+  *) echo "usage: verify.sh [--dashboard|--net]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
