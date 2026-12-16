@@ -5823,3 +5823,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。[真实抓取与关键输出](../labs/prometheus-rules/README.md#orders-coverage)覆盖移除 A、B 持续可抓、A 等待后触发、以 503 重新加入时告警起点不变、双成功后解除。模拟两个 HTTP 指标端，未接订单应用、动态集群或通知端。
 - 五组规则样本通过。错误比较、提前报警、混入其他任务三份副本均被测试拦截。OpenJDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接和目录通过，53 个场景、583 条标注问法。六问找到证据，弹性名单保留缺口，另查 13 条原有线索。未安装或调用客户端 Skill。
 - 测试进程已退出，发现文件、临时库、发行包、反例、独立依赖、JAR 和编译目录已清理。Docker 仅清点。
+
+## 2026-12-17 07:00（北京时间）· 同库撤回归档后继续拒收旧批次
+
+- 选题：撤回阻止迟交已验，原记录移到历史区后两个写入口仍需拒收，并保留原撤回回执。补齐同库移动、迁移顺序、场景和组件入口。
+- 实测：OpenAI 托管 Linux x86_64，SQLite 3.55.0、Werkzeug 3.1.9、openpyxl 3.1.5。`python3 -B labs/openpyxl-shipment-text-ids/verify_archive_cancel.py` 复跑通过，原 `verify_cancel.py` 九例通过。归档失败回滚，正常移动只留历史一条；同号重复归档与撤回稳定，真实两路 XLSX 迟交和两种 SQL 写入均被拒，正式回执/发货行=0。不含跨库、删除历史、真实供应商或空间回收。
+- Skill：53 场景、584 问例、格式与云端发现两组对照通过；无模型调用或用户客户端验证。
+- 清理：HTTP 进程内服务与临时 SQLite/工作簿结束并清除，私有依赖和发现目录已清；无镜像/JAR 变化，不清共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/86f577ba4581598b018a70d3e67784ca392ea1db)。
