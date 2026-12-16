@@ -5678,3 +5678,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 新增 7 项连续三次通过，原有验单、登记、HTTP、跨批归属、续传和人工取消共 48 项回归通过。JDK 21、Maven 3.9.11 根工程 `verify` 通过，14 项中 3 项跳过。
 - Skill 格式和链接、52 个场景与 508 个标注用例通过。按“末份等锁超期”和“坏清单挡住后页”检索到方案、代码和证据，区分续传提交超时和人工撤回，另查购物车、撤券、快递、关单和结算。未安装或调用客户端 Skill。
 - 本轮测试进程均已退出，临时数据库、XLSX、独立测试依赖和构建产物已清理。Docker 仅清点，检出待核实远端后清理。
+
+## 2026-12-16 21:00（北京时间）快递回执：同名流重建后不绑定旧票
+
+- [快递下单结果未知](scenarios/carrier-create-unknown.md#stream-generation)已有固定流 PubAck 恢复，但流名和序号可在新建后复用。参考 [JetStream 管理 API](https://docs.nats.io/reference/reference-protocols/nats_api_reference)、[流信息响应架构](https://github.com/nats-io/jsm.go/blob/main/schemas/jetstream/api/v1/stream_info_response.json)和 [v2.15.3 服务端源码](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7af4157ae89f47ff0db83b29f5d072959851be86)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、SQLite 3.55.0、NATS Server 2.15.3 文件流与 nats-py 2.13.0。运行 `python3 -B labs/python-carrier-create-unknown/verify_generation.py "$nats_server"`。真实发送但不接收 PubAck，原流补绑和重复查询通过；同名新流的序号、正文和发布标记一致仍保持未绑定。误复制业务代号时创建时间不同也拒绝；在查流和读消息之间重建、或缺原始代号均不产生绑定。nats-py 包装未暴露创建时间后，使用服务端原始管理 API 并重测。仅验证恢复绑定，不是已绑定消费保护；未验真实承运、灾备克隆或集群。
+- 原 `verify_publication.py` 回归通过。Skill 格式、52 场景/509 标注样例、项目发现正反对照通过，无模型或客户端调用。已清理本轮临时实例、SQLite、文件流、独立驱动、校验过的发行包和展开件，JAR 基线不变，无容器/镜像，也不改共享依赖。一次性检出待推送后清理。
