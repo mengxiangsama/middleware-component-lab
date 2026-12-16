@@ -5760,3 +5760,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64、隔离 MySQL 8.0.46/InnoDB 和 PyMySQL 1.1.2。`sh labs/mysql-sku-price-publication/verify-batch.sh` 两次通过：逐件提交出现 20.00/7.00；第二行版本过期则旧归属与第 1 版 5.00/7.00 保持不变；提交后第 2 版为 8.00/9.00，旧只读快照不变，旧版本重放拒绝。未验真实 API、缓存、多个写者、大批量及结算。
 - Skill：52 场景和 551 条问题通过，格式通过；云端 Codex 发现有/无对照通过，无模型调用或用户客户端安装测试。
 - 清理：测试进程和临时实例已退出；本轮下载的发行件、驱动目录和发现对照已移除，JAR 基线不变；无 Docker 镜像或容器，不清共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c9d4c8aa8b4e432de1c6c8e4452ffd86b859b0da)。
+
+## 2026-12-17 01:30（北京时间，Mac）中文商品搜索切换分词，回退规则保留最新目录
+
+- [商品标题搜索](scenarios/product-title-search.md#analyzer-cutover)原有 SmartCN 内存示例缺少场景入口和换版验收。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/41484652e562ea7abe47f77ce3d18b18fb360cd3)复现同名新老商品混写后各漏一组，增加磁盘重建、按 SKU 和短语核对、读者与查询分析器一起切换。
+- macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。[命令与实测](../labs/lucene-smartcn-catalog-title/README.md#analyzer-cutover)最终版从头下载一次、预取两次。14 件中「苹果手机」命中 12 件，改名后「三星手机」只命中 000123-3。核对无提交、同数重复 SKU、标错规则、源变化后暂停新读、旧请求完成、重开与回退。旧目录会带回已删的 000123-2，回退到最新数据上的旧规则则不会。只在单 JVM 用已知目录重开，未验自动选版、多机同步或生产召回。
+- 原内存示例和教程片段通过，错误摘要被拒。CPython 3.13.7 与 SQLite 3.50.4 独立复跑子串、改名和修复，未与 Lucene 联调。Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式和链接、52 个场景与 558 条标注用例通过。六问定位新方案，一问保留集群缺口，另查 19 条原线索。未安装或调用客户端 Skill。
+- 本轮测试进程均已退出，索引、临时库、编译目录、独立依赖及构建产物已清理。Docker 仅清点。
