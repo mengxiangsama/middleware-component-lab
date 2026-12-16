@@ -45,6 +45,7 @@
 | 关单告警同号异文、隔离写入失败，第一条挡住后面的工单 | [冲突留证与恢复投递](../../../docs/scenarios/order-unpaid-timeout.md#ticket-conflict) | 仅当来源可信、事件可识别且允许稍后裁决时启用。原文都已保存并核实再确认。无 ID 的坏消息不能套用，也不能据此关单。 |
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 未付核查入队后确认付款、改绑交易，旧分类仍显示未付 | [关闭通知核查失效](../../../docs/scenarios/payment-notify-idempotency.md#order-review-change) | 识别的是对账表旧结论。同库更新可将它转交人工，旧 WAL 快照需重读。未验证跨库撤回已领取的任务。 |
+| 正在关单的节点退出、同伴接管、在途记录没了仍占库存 | [Quartz 集群接管和补扫](../../../docs/scenarios/order-unpaid-timeout.md#quartz-peer-recovery) | 共享 JDBCJobStore 且有存活节点。若只有原服务重启，见[单节点恢复](../../../docs/scenarios/order-unpaid-timeout.md#quartz-jdbc-close-recovery)。还未执行就错过计划则查[触发策略](../../../docs/scenarios/order-unpaid-timeout.md#quartz-misfire-close)。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
 | 快递复查已入流，发布端没收到 PubAck，能拿最新一条补绑吗 | [按发布计划核对原位置](../../../docs/scenarios/carrier-create-unknown.md#lost-puback) | 先问发送前是否固定预期末序号、编号与原文。原位置被抢或证据不全时暂停。已有绑定但收件未确认走重投。库存下架另查[商品版本](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback)。 |

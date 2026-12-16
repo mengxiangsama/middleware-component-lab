@@ -2737,6 +2737,37 @@
     ]
   },
   {
+    "question": "Quartz 正在关未付款订单的节点挂了，不等原进程重启，另一台能自动接手并归还两个 SKU 吗？",
+    "index_cues": ["Quartz 关单节点退出在线节点接管"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/quartz-mysql-order-timeout/README.md", "labs/quartz-mysql-order-timeout/ClusterCheck.java", "labs/quartz-mysql-order-timeout/RestartCheck.java", "labs/quartz-mysql-order-timeout/run.py"]
+  },
+  {
+    "question": "关单和库存已经提交，Quartz 还没记完成，集群接管会不会再退一遍库存？",
+    "index_cues": ["关单接管会不会重复还库存"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/quartz-mysql-order-timeout/README.md", "labs/quartz-mysql-order-timeout/ClusterCheck.java", "labs/quartz-mysql-order-timeout/RestartCheck.java", "labs/mysql-checkout-reservation/StockCheckout.java"]
+  },
+  {
+    "question": "原节点强停后本地订单已付款，恢复的关单任务怎样避免误关和释放库存？",
+    "index_cues": ["接管关单前付款已提交"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/quartz-mysql-order-timeout/README.md", "labs/quartz-mysql-order-timeout/ClusterCheck.java", "labs/quartz-mysql-order-timeout/run.py", "labs/mysql-checkout-reservation/StockCheckout.java"]
+  },
+  {
+    "question": "Quartz 集群没有开 requestRecovery，在途执行清空了但过期订单还占库存，怎样补漏？",
+    "index_cues": ["关单在途记录清零仍占库存"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/quartz-mysql-order-timeout/README.md", "labs/quartz-mysql-order-timeout/ClusterCheck.java", "labs/quartz-mysql-order-timeout/Check.java", "labs/quartz-mysql-order-timeout/RestartCheck.java"]
+  },
+  {
+    "question": "关单用的 Quartz 调度库本身停机，跨主机切换到另一台 MySQL 后接管也已实测吗？",
+    "index_cues": ["Quartz 调度库宕机跨机切库关单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["Quartz 关单节点退出在线节点接管"], "scenarios": ["order-unpaid-timeout"]}
+  },
+  {
     "question": "手工补发积分，资格写流水零行但余额增加却没有流水，怎么防止补发原键重跑时多发？",
     "index_cues": [
       "手工补发积分",

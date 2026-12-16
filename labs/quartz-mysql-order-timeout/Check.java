@@ -16,7 +16,7 @@ public class Check {
             var key = context.getJobDetail().getKey().getName();
             try {
                 int closed = 0;
-                long order = context.getMergedJobDataMap().getLong("order");
+                long order = Long.parseLong(context.getMergedJobDataMap().getString("order"));
                 if (order != 0) {
                     if (StockCheckout.committedClose(order, CUTOFF, false)) closed++;
                 } else {
@@ -45,7 +45,7 @@ public class Check {
     }
 
     static JobDetail job(String name, long order) {
-        return JobBuilder.newJob(DueJob.class).withIdentity(name).usingJobData("order", order).storeDurably().build();
+        return JobBuilder.newJob(DueJob.class).withIdentity(name).usingJobData("order", Long.toString(order)).storeDurably().build();
     }
 
     static CronTrigger missed(String name, boolean skip, Instant yesterday) {

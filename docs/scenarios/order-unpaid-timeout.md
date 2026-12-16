@@ -11,6 +11,7 @@
 | 方案 | 适用条件与主要取舍 | 证据 |
 | --- | --- | --- |
 | 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁、多 SKU 回滚；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
+| Quartz JDBC 集群 + MySQL 条件关单 | 已有共享调度库，希望执行者退出时由在线节点接手。仍需独立补扫和幂等事务 | [双 JVM 接管与未请求恢复的对照](#quartz-peer-recovery)，含提交边界和接管前付款 |
 | 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：实际运行扫描 SQL 和事务，不是调度器联调 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
@@ -143,7 +144,21 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 **建议怎么用？** 已有单节点 Quartz，可用 MySQL JDBCJobStore 和请求恢复的 Job 找回中断执行。只回放原订单号，仍调用条件关单事务，不按 Quartz 是否报告成功决定是否还库存。持久化恢复处理的是执行中的任务；独立补扫仍覆盖未触发、未登记或长期失败后的到期单。
 
-[联调、配置与命令](../../labs/quartz-mysql-order-timeout/README.md#jdbc-crash-recovery) · [恢复验证代码](../../labs/quartz-mysql-order-timeout/RestartCheck.java)。2026-12-14 实测实际强停并换 JVM：业务写入未提交则重启后关单并还两个 SKU；业务已提交、Quartz 尚未确认则恢复调用不再释库。两条路径最终库存均为 8 / 9。只证明单节点、同一仍运行的 MySQL 恢复；非集群故障转移或真实支付。
+[联调、配置与命令](../../labs/quartz-mysql-order-timeout/README.md#jdbc-crash-recovery) · [恢复验证代码](../../labs/quartz-mysql-order-timeout/RestartCheck.java)。2026-12-14 实测实际强停并换 JVM：业务写入未提交则重启后关单并还两个 SKU；业务已提交、Quartz 尚未确认则恢复调用不再释库。两条路径最终库存均为 8 / 9。这组验证仅覆盖单节点重启，MySQL 保持在线。已有其他在线节点时，见[集群接管](#quartz-peer-recovery)。
+
+<a id="quartz-peer-recovery"></a>
+
+## Quartz 正在关单的节点退出，另一台能接手吗？
+
+**解决什么业务问题？** 关单节点在归还两个 SKU 时退出，原进程短期内起不来。接手时这笔订单可能还占着库存、已关闭，或已经付款。
+
+**建议怎么使用？** 已有共享 MySQL 的 Quartz 集群、希望存活节点主动接管正在执行的任务时，为该 Job 请求恢复，并让恢复调用重走原订单的条件关单事务。只要求最终补漏时，优先用[到期扫描](#mysql-parallel-close)。单机能等原服务重启时，见[单节点恢复](#quartz-jdbc-close-recovery)。尚未触发就错过计划，另查[错过触发点](#quartz-misfire-close)。
+
+1. [调度配置与 Job](../../labs/quartz-mysql-order-timeout/RestartCheck.java)使用同一组 Quartz 表和调度器名、不同实例 ID、`isClustered=true` 和 `requestRecovery(true)`。只传原订单号。恢复时重新读业务状态，不能从调度表是否还有执行记录推算库存。
+2. [MySQL 事务](../../labs/mysql-checkout-reservation/StockCheckout.java)只关闭到期且仍为 `PENDING` 的订单，按原预留归还库存。已经关闭或付款都不释放。未登记任务和未请求恢复的中断仍靠[独立补扫](../../labs/quartz-mysql-order-timeout/Check.java)。渠道扣款结果不明时先走[支付核查](payment-notify-idempotency.md)。
+3. 在仓库根执行 `sh labs/quartz-mysql-order-timeout/verify.sh --cluster`。见[依赖、SQL 核账及四组输出](../../labs/quartz-mysql-order-timeout/README.md#jdbc-cluster-takeover)、[两节点断言](../../labs/quartz-mysql-order-timeout/ClusterCheck.java)和[强停时序](../../labs/quartz-mysql-order-timeout/run.py)。
+
+2026-12-16，macOS arm64，Quartz 2.5.0 两个 JVM 共用一台 MySQL 8.0.46。提交前退出，存活节点关单并将可售库存从 5/5 还到 8/9。提交后退出，接管重放不再归还。若本地付款先提交，仍为 5/5。未请求恢复时，调度记录清掉后订单仍待付款，补扫才释放。未验证跨机故障、数据库切换、PowerJob 或真实渠道扣款。
 
 <a id="mysql-parallel-close"></a>
 
