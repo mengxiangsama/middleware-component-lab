@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import timedelta
+import importlib.util
 from pathlib import Path
 from queue import Queue
 import signal
@@ -10,9 +11,13 @@ import time
 
 import pymysql
 
-from verify import EARLY, LATE, NEXT, GRACE, fixture
-
 HERE = Path(__file__).resolve().parent
+# The monitoring lab has its own verify.py. Resolve this fixture by path in both entry points.
+spec = importlib.util.spec_from_file_location("coverage_fixture", HERE / "verify.py")
+ledger = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ledger)
+EARLY, LATE, NEXT, GRACE = ledger.EARLY, ledger.LATE, ledger.NEXT, ledger.GRACE
+fixture = ledger.fixture
 sql = fixture.execute
 tx = fixture.tx
 
@@ -65,7 +70,7 @@ def view(db, check):
     with db.cursor() as cur:
         cur.execute((HERE / "cutover.sql").read_text(),
                     dict(checked_at=check, window_start=EARLY, window_end=NEXT+GRACE))
-        return {(w, start): (rev, status, count) for w, rev, start, status, count in cur.fetchall()}
+        return {(w, start): (rev, status, count) for w, rev, start, status, count, _due in cur.fetchall()}
 
 
 def exercise(cfg, _):

@@ -9,8 +9,9 @@ trap 'exit 143' TERM HUP
 unset PYTHONOPTIMIZE
 case "$#:${1:-}" in
     0:) mode=latest ;;
-    1:--shifts) mode=shifts ;;
-    *) echo "usage: $0 [--shifts]" >&2; exit 2 ;;
+    1:--shifts) mode=verify_shifts.py ;;
+    1:--handover) mode=verify_handover.py ;;
+    *) echo "usage: $0 [--shifts|--handover]" >&2; exit 2 ;;
 esac
 
 download_release() {
@@ -34,12 +35,12 @@ if test -z "${LAB_PROM_BIN_DIR:-}"; then
         prometheus-3.16.0.darwin-arm64/prometheus prometheus-3.16.0.darwin-arm64/promtool
 fi
 
-if test "$mode" = shifts; then
+if test "$mode" != latest; then
     test "$(id -u)" -ne 0
     "$bin/promtool" check config "$lab/prometheus-shifts.yml"
     here=$lab/../mysql-commission-settlement
     . "$here/mysql-macos-env.sh"
-    PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$lab/verify_shifts.py" \
+    PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$lab/$mode" \
         "$binary" "$base" "$aio" "$bin/pushgateway" "$bin/prometheus"
 else
     "$bin/promtool" check config "$lab/prometheus.yml"

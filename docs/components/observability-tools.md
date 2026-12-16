@@ -44,7 +44,7 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 [发货对账仍是 0 单，怎么确认结果有效](../scenarios/shipment-reconciliation-freshness.md)用实际成功时间和独立仓库名单核对。见[Pushgateway 与 Prometheus 联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness)，覆盖旧结果重推、缺报及空库重启。
 
-需要发现早班漏报时，在[发货对账班次监控](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)中独立抓取 MySQL 回执。[三组件联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#shift-monitor)区分最新为零、排班不符、班次缺报和账本不可读。早班重推可能改写网关值，按[最近到期班次](../scenarios/shipment-reconciliation-freshness.md#latest-due)查已提交的差异数。
+需要发现早班漏报时，在[发货对账班次监控](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)中独立抓取 MySQL 回执。[三组件联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#shift-monitor)区分最新为零、排班不符、班次缺报和账本不可读。早班重推可能改写网关值，按[最近到期班次](../scenarios/shipment-reconciliation-freshness.md#latest-due)查已提交的差异数。改班后还要[逐仓核对生效版本](../scenarios/shipment-reconciliation-freshness.md#schedule-handover)，以免旧零掩盖新版缺报。
 
 ## Blackbox Exporter
 

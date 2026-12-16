@@ -54,6 +54,19 @@ def next_scrapes(prom):
     wait_for(lambda: values(prom, f'timestamp({COUNTS}{{state="overdue"}})').get(A, 0) > since + 1, True)
 
 
+def configure(work, port):
+    gateway_port, prom = ports()
+    for name in ("freshness.yml", "shift-rules.yml"):
+        shutil.copyfile(LAB / name, work / name)
+    config = (LAB / "prometheus-shifts.yml").read_text()
+    assert config.count("127.0.0.1:9091") == config.count("127.0.0.1:9108") == 1
+    config = config.replace("127.0.0.1:9091", "127.0.0.1:GATEWAY")
+    config = config.replace("127.0.0.1:9108", f"127.0.0.1:{port}")
+    config = config.replace("127.0.0.1:GATEWAY", f"127.0.0.1:{gateway_port}")
+    (work / "prometheus.yml").write_text(config)
+    return gateway_port, prom
+
+
 def exercise(cfg, data, gateway, prometheus, work):
     with closing(pymysql.connect(**cfg)) as admin, admin.cursor() as sql:
         sql.execute("SELECT VERSION(), @@datadir, UTC_TIMESTAMP(6)")
@@ -105,15 +118,7 @@ def exercise(cfg, data, gateway, prometheus, work):
             completed = {A: initial_time}
             initial = receipts(latest) | receipts(early)
             assert initial == {A: 0, B: 0}
-            gateway_port, prom = ports()
-            for name in ("freshness.yml", "shift-rules.yml"):
-                shutil.copyfile(LAB / name, work / name)
-            config = (LAB / "prometheus-shifts.yml").read_text()
-            assert config.count("127.0.0.1:9091") == config.count("127.0.0.1:9108") == 1
-            config = config.replace("127.0.0.1:9091", "127.0.0.1:GATEWAY")
-            config = config.replace("127.0.0.1:9108", f"127.0.0.1:{port}")
-            config = config.replace("127.0.0.1:GATEWAY", f"127.0.0.1:{gateway_port}")
-            (work / "prometheus.yml").write_text(config)
+            gateway_port, prom = configure(work, port)
             with service(prometheus, prom, work, "--config.file=prometheus.yml", "--storage.tsdb.path=data"):
                 with service(gateway, gateway_port, work):
                     for wh, unmatched in initial.items():
@@ -250,7 +255,7 @@ def exercise(cfg, data, gateway, prometheus, work):
             print("PASS exporter: no due shift omitted, oversized BIGINT reported without a rounded count")
 
 
-if __name__ == "__main__":
+def run_lab(exercise):
     if not __debug__:
         raise RuntimeError("assertions required")
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -263,3 +268,7 @@ if __name__ == "__main__":
     with TemporaryDirectory(prefix="mcl-shift-monitor-") as directory:
         ledger.fixture.main(mysql, base, library, exercise=lambda cfg, data:
                             exercise(cfg, data, gateway, prometheus, Path(directory)))
+
+
+if __name__ == "__main__":
+    run_lab(exercise)

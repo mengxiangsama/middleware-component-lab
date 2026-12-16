@@ -1,6 +1,7 @@
 """Collect a bounded shift window on demand. Never reuse data after a failed query."""
 from collections import Counter, defaultdict
 from contextlib import closing, contextmanager
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import re
@@ -8,20 +9,53 @@ from threading import Thread
 
 import pymysql
 
-COVERAGE = (Path(__file__).resolve().parents[1] / "mysql-shipment-shift-coverage" /
-            "coverage.sql").read_text()
+LEDGER = Path(__file__).resolve().parents[1] / "mysql-shipment-shift-coverage"
+COVERAGE = (LEDGER / "coverage.sql").read_text()
+CUTOVER = (LEDGER / "cutover.sql").read_text()
 STATES = {"REPORTED": "reported", "PENDING": "pending", "OVERDUE_NO_RECEIPT": "overdue"}
 
 
-def collect(cfg, start, end, expected):
-    """UTC [start, end); expected maps each warehouse to (start, deadline, input revision) tuples."""
+def parse_schedule(raw, start, end):
+    """One small independently published UTC manifest for the complete audit window."""
+    expected = defaultdict(list)
+    seen = set()
+    for line in raw.decode("ascii").splitlines():
+        warehouse, slot, due, revision = line.split(",")
+        if not all(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?", stamp)
+                   for stamp in (slot, due)):
+            raise ValueError("use UTC timestamps without offset, up to microseconds")
+        slot, due = datetime.fromisoformat(slot), datetime.fromisoformat(due)
+        if (not re.fullmatch("[a-z0-9_-]{1,24}", warehouse)
+                or not start <= slot < end or due <= slot
+                or not re.fullmatch("[0-9]{1,20}", revision) or int(revision) >= 2**64
+                or (warehouse, slot) in seen):
+            raise ValueError("invalid schedule row")
+        seen.add((warehouse, slot))
+        expected[warehouse].append((slot, due, int(revision)))
+    if not expected:
+        raise ValueError("empty schedule")
+    return expected
+
+
+def collect(cfg, start, end, expected=None, *, schedule_file=None):
+    """Use either fixed input revisions or an independent manifest of effective schedule epochs."""
+    if (expected is None) == (schedule_file is None):
+        raise ValueError("select one schedule source")
+    if schedule_file is not None:
+        raw = schedule_file.read_bytes()
+        expected = parse_schedule(raw, start, end)
     with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
         cur.execute("SELECT UTC_TIMESTAMP(6)")
         checked = cur.fetchone()[0]
         if not start <= checked < end:
             raise ValueError("check the active audit window")
-        cur.execute(COVERAGE, dict(window_start=start, window_end=end, checked_at=checked))
+        query = COVERAGE if schedule_file is None else CUTOVER
+        cur.execute(query, dict(window_start=start, window_end=end, checked_at=checked))
         rows = cur.fetchall()
+    if schedule_file is not None:
+        if schedule_file.read_bytes() != raw:
+            raise ValueError("manifest changed during ledger read")
+        rows = [(w, slot, state, count, due, rev) for w, rev, slot, state, count, due in rows]
 
     observed = defaultdict(dict)
     unexpected = set()
@@ -65,7 +99,7 @@ def collect(cfg, start, end, expected):
 
 
 @contextmanager
-def exporter(cfg, start, end, expected):
+def exporter(cfg, start, end, expected=None, *, schedule_file=None):
     """Loopback-only test endpoint. Send a complete snapshot or fail the scrape."""
     class Metrics(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -76,7 +110,7 @@ def exporter(cfg, start, end, expected):
                 self.send_error(404)
                 return
             try:
-                body = collect(cfg, start, end, expected)
+                body = collect(cfg, start, end, expected, schedule_file=schedule_file)
             except (pymysql.MySQLError, OSError, ValueError):
                 self.send_error(503, "shift ledger unavailable")
                 return

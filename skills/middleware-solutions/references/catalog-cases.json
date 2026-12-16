@@ -3956,6 +3956,37 @@
     "nearby": {"index_cues": ["跨库移交未知保留冻结", "多个SKU预留一起移交"], "scenarios": ["cart-hold-quantity"]}
   },
   {
+    "question": "发货对账只换版本，两个时间都一样，旧晚班报过 0，为什么现在却有两班缺报？",
+    "index_cues": ["对账改班时间不变只换版本"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/verify_handover.py", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/mysql-shipment-shift-coverage/cutover.sql"]
+  },
+  {
+    "question": "上海改班，先发清单或者先更新数据库，怎样让北京看板继续显示 3 单？",
+    "index_cues": ["发货改班清单和账本先后到达"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/verify_handover.py", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/mysql-shipment-shift-coverage/cutover.sql"]
+  },
+  {
+    "question": "Prometheus 抓取发货对账时刚好改了清单，采集端还会给我看旧零单吗？",
+    "index_cues": ["发货对账读库中途换清单"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/verify_handover.py", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/mysql-shipment-shift-coverage/cutover.sql"]
+  },
+  {
+    "question": "发货对账补交新版晚班 5 单以后，早班漏报如何补，重试会改晚班数吗？",
+    "index_cues": ["补交新版仍欠旧早班"],
+    "scenarios": ["shipment-reconciliation-freshness"],
+    "evidence": ["labs/prometheus-pushgateway-warehouse-batch/README.md", "labs/prometheus-pushgateway-warehouse-batch/verify_handover.py", "labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh", "labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py", "labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml", "labs/mysql-shipment-shift-coverage/cutover.sql"]
+  },
+  {
+    "question": "发货对账的排班文件和数据库一起回退到旧版，能否靠采集端单独识别？",
+    "index_cues": ["发货对账清单和数据库一同回退已检测"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["对账改班时间不变只换版本"], "scenarios": ["shipment-reconciliation-freshness"]}
+  },
+  {
     "question": "发货对账改排班后，怎样漏报照补，又不把切换前旧任务的零回执填到新版班次？",
     "index_cues": ["改班切换前欠报仍保留", "旧零回执不能填新版班次"],
     "scenarios": ["shipment-reconciliation-freshness"],

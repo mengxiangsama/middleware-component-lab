@@ -454,7 +454,7 @@
 | [JDK AtomicLong](observability-tools.md#jdk-atomiclong) | 本机原子计数和区间增量边界。**本机实测** · [避免采样清零丢失发货计数](../../labs/jdk-atomic-warehouse-counts/README.md)。 |
 | [VictoriaMetrics](observability-tools.md#victoriametrics) | 时序存储、Prometheus 兼容读写与 MetricsQL。**联调实测** · [按实例处理发货计数器重置再汇总](../../labs/victoriametrics-shipment-counter/README.md)。 |
 | [Telegraf](observability-tools.md#telegraf) | 指标采集、StatsD 聚合和 Influx 行协议。**联调实测** · [按仓区汇总发货计数](../../labs/telegraf-statsd-warehouse-counts/README.md)。 |
-| [Prometheus Pushgateway](observability-tools.md#prometheus-pushgateway) | 短命批任务推送、分组指标覆盖及下线清理。**实测** · [按仓库暴露对账结果](../../labs/prometheus-pushgateway-warehouse-batch/README.md)。 |
+| [Prometheus Pushgateway](observability-tools.md#prometheus-pushgateway) | 短命批任务推送、分组指标覆盖及下线清理。**实测** · [按仓库暴露对账结果](../../labs/prometheus-pushgateway-warehouse-batch/README.md) · [排班换版后区分旧零与缺报](../scenarios/shipment-reconciliation-freshness.md#schedule-handover)。 |
 | [Blackbox Exporter](observability-tools.md#blackbox-exporter) | HTTP 等协议的外部探测与状态诊断。**联调实测** · [搭配 Prometheus 验证就绪、失败与恢复](../../labs/prometheus-blackbox-http/README.md)。 |
 | [Alertmanager](observability-tools.md#alertmanager) | 告警路由、分组、抑制、静默与通知。**联调实测** · [搭配 Prometheus 合并订单告警](../../labs/alertmanager-webhook/README.md) · [抑制只应用在有明确同仓标签时](../../labs/alertmanager-warehouse-inhibition/README.md)。 |
 | [Grafana](observability-tools.md#grafana) | 数据源、Explore 和仪表盘 |

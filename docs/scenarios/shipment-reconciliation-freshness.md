@@ -13,6 +13,7 @@
 | 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。仅做过规则求值，无法识别仍在暴露的旧批次结果 |
 | 最新对账为 0，还要发现早一班缺报 | [分别采集最近结果和班次回执](#shift-monitor) | MySQL、Pushgateway 与 Prometheus 真实联调。需要独立的排班清单和常驻采集端 |
 | 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
+| 同一班只换版本，旧结果仍显示零单 | [排班换版与采集清单交接](#schedule-handover) | 同一窗口内逐仓核对版本，清单与账本不一致时隐藏该仓班次结果 |
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
 
 ## 只看最近一次结果时的接入和验收
@@ -76,4 +77,21 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --shifts
 
 把新版和未来班次在同一个 MySQL 事务发布。对每个班次按**开班时间**算它所属的版本，切换点同刻归新版。旧计划写过的回执可审计但不自动带入新班；切换点之前的欠报仍按原班补。若只是一个固定班次清单，用[原逐班查询](#shift-coverage)即可，不必引入排班版本。
 
-[运行与结果](../../labs/mysql-shipment-shift-coverage/README.md#schedule-cutover) · [版本表](../../labs/mysql-shipment-shift-coverage/cutover-schema.sql) · [覆盖查询](../../labs/mysql-shipment-shift-coverage/cutover.sql) · [争锁、回滚与读侧断言](../../labs/mysql-shipment-shift-coverage/verify_cutover.py) · [运行脚本](../../labs/mysql-shipment-shift-coverage/verify.sh)。当前只验证 MySQL 账本，未联调动态清单采集或真实排班审批。
+[运行与结果](../../labs/mysql-shipment-shift-coverage/README.md#schedule-cutover) · [版本表](../../labs/mysql-shipment-shift-coverage/cutover-schema.sql) · [覆盖查询](../../labs/mysql-shipment-shift-coverage/cutover.sql) · [争锁、回滚与读侧断言](../../labs/mysql-shipment-shift-coverage/verify_cutover.py) · [运行脚本](../../labs/mysql-shipment-shift-coverage/verify.sh)。这一组验证 MySQL 账本。需联动告警时见[动态清单采集](#schedule-handover)。真实排班审批仍未验证。
+
+<a id="schedule-handover"></a>
+## 发货对账改班后，为什么网关显示 0，监控却应该报两班缺回执？
+
+**解决什么业务问题？** 旧早班未交，晚班重排后时间没变，旧版晚班的零差异还在网关里。按开班时间和截止核对，仍可能把这个零误认成新版结果。
+
+**建议怎么使用？** 需要在线发现缺报时，把[版本账本](#schedule-cutover)和审批侧发布的独立清单按仓、开班、截止、排班版本逐项核对。只做事后检查可以直接查账本。固定排班沿用[静态双路采集](#shift-monitor)。推送值仅回答最近一次写了什么。
+
+- 排班服务按仓锁定并提交整版，回执按原班次和版本提交。[采集端](../../labs/prometheus-pushgateway-warehouse-batch/shift_exporter.py)每次抓取重读同一窗口的完整清单，用[生效计划查询](../../labs/mysql-shipment-shift-coverage/cutover.sql)比对。先到的一侧与另一侧不同步时，[规则](../../labs/prometheus-pushgateway-warehouse-batch/shift-rules.yml)隐藏不符仓的班次指标，持续不符再告警。文件丢失、损坏或查询前后内容变化时整路班次未知，修复后重新抓取，别沿用旧零。
+- 清单对齐后，按[最近到期班次](#latest-due)读数，同时查欠报总数。迟到的旧晚班回执不能填新版，切换前的早班仍可补交。同值重放不多记，异值保留原账并核查。补录无需重启采集服务。
+- macOS arm64 非 root 用户，准备 Python 3、pip、curl、tar、shasum 和下载网络。在仓库根运行[脚本](../../labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh)。
+
+```sh
+sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
+```
+
+**2026-12-16 实测**　MySQL 8.0.46、Pushgateway 1.11.4 和 Prometheus 3.16.0 同机联调。上海新版晚班已到期却没有回执，差异留空。补新版 5 单、再补旧早班 7 单，欠报数按 2 → 1 → 0 变化，最近到期仍为 5。北京保持 3，网关上海仍显示 0。[联调断言](../../labs/prometheus-pushgateway-warehouse-batch/verify_handover.py) · [清单格式、PromQL、关键输出与恢复](../../labs/prometheus-pushgateway-warehouse-batch/README.md#schedule-handover)。审批时间为合成输入，当前账本无法证明截止当时已经提交。未验跨日切窗、双端共同回退或告警送达。

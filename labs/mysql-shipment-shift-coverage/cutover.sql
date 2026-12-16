@@ -4,7 +4,7 @@ SELECT p.warehouse, p.revision, p.shift_start,
            WHEN p.due_at <= %(checked_at)s THEN 'OVERDUE_NO_RECEIPT'
            ELSE 'PENDING'
        END AS coverage,
-       r.unmatched_count
+       r.unmatched_count, p.due_at
 FROM epoch_shift AS p
 JOIN schedule_epoch AS e USING (warehouse, revision)
 LEFT JOIN epoch_receipt AS r USING (warehouse, revision, shift_start)

@@ -51,3 +51,5 @@ sh labs/mysql-shipment-shift-coverage/verify.sh
 [版本表](cutover-schema.sql) · [发布与路由验证](verify_cutover.py) · [运行脚本](verify.sh) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
 
 2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、Python 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 回环 TLS。排班未提交与回滚时旧班仍有效；实际等待仓主键的旧 Worker 在切换后被拒绝。切换后 08:00 旧班仍可补 7，09:00 的 0 仅存档；09:30 待完成、到期缺报、提交后是真零。西仓仍为 3。时刻仅作业务示意；运行使用另一固定时间段的同样相对关系。未联调调度器、Prometheus/Pushgateway 或真实审批，也未验证排班完整性和历史时点审计。
+
+**2026-12-16 后续联调**　[改班清单与监控交接](../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover)沿用此处的发布与回执事务。[查询](cutover.sql)在原五列后追加 `due_at` 供采集端核对截止，原五列顺序不变。已在 macOS 26.5 arm64、MySQL 8.0.46 和 PyMySQL 1.1.2 上复跑 [verify_cutover.py](verify_cutover.py) 与 [verify.py](verify.py)。本机三组件运行方法和证据见[监控实验](../prometheus-pushgateway-warehouse-batch/README.md#schedule-handover)。

@@ -237,3 +237,60 @@ temporary instance removed
 退出码应为 0。晚到 PUT 时两仓都通过原时效规则，告警为空。差异列按计划仍为 0 和 3。撤销读权限时两仓到期指标都消失，恢复读取后再次可见。下一班已开班但未截止，提前交了 9 单后，上海已报班次数从 2 变为 3，待完成从 1 变为 0，到期班次仍显示 0 单。最后单独用 `2**53 + 1` 验证超大单数留空。未验证多发布者互斥、网关条件写入、动态切窗、生产对账、截止时可见性审计或看板客户端。
 
 [Pushgateway 分组替换](https://github.com/prometheus/pushgateway/blob/v1.11.4/README.md) · [MySQL UTC 时间](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [Prometheus 规则执行顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [向量匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md)
+
+<a id="schedule-handover"></a>
+
+## 排班换了版本，怎么避免旧零单把新班的缺报盖住？
+
+**解决什么业务问题？** 上海早班欠报，晚班旧任务已提前报 0。改班后，晚班开班时间和宽限截止都没变，只有版本变了。只数班次或只看推送，都会漏掉新版的欠报。
+
+**建议怎么使用？** 已经按版本排班、需要持续告警时，从审批侧另发一份窗口清单，让采集端与 MySQL 当前有效计划逐仓比对。值班人按最近到期班次查差异，同时查每仓欠报总数。仅事后核查可直接读[版本账本](../mysql-shipment-shift-coverage/README.md#schedule-cutover)。班次固定的系统可以沿用[静态清单](#shift-monitor)，省去文件交接。
+
+### 接入和恢复
+
+1. 排班和对账服务复用[版本表](../mysql-shipment-shift-coverage/cutover-schema.sql)、[按仓加锁的发布及回执操作](../mysql-shipment-shift-coverage/verify_cutover.py)。切换点之前的早班仍归旧版，切换点同刻的晚班归新版。旧零单留在原版本。Worker 按仓、版本、开班时间重试，已提交的同值重放不增行，异值冲突需查原账。
+2. 审批侧发布**全窗口有效班次**，包括未换版的仓和仍有效的旧班。不要从待核验的库反向生成清单。用同目录临时文件写完再替换，见[联调中的 release](verify_handover.py)。无表头 ASCII 文件，每行依次是仓、UTC 开班、UTC 截止、排班版本。时间用 `T` 分隔，不写时区后缀，最多 6 位小数。不要添加行首空格。
+
+3. 在[采集端](shift_exporter.py)调用 `exporter(reader, start, end, schedule_file=manifest)`，参数为 PyMySQL 只读连接配置、UTC 左闭右开窗口和清单的 `Path`。每次抓取先读清单，再用一次[有效计划查询](../mysql-shipment-shift-coverage/cutover.sql)取回班次、截止、版本和回执，查完再比对文件内容。沿用[回环抓取配置](prometheus-shifts.yml)和[按仓规则](shift-rules.yml)。Pushgateway 单独保留上报读数供排障。
+4. 两边先后到达时，计划不符仓的班次指标留空，查 `ReconciliationPlanMismatch`。核准版本后补齐落后的一侧，别用旧零补新班。清单丢失、损坏或查询前后内容不同会返回 HTTP 503，整路班次结果暂不可用。修复后下一次稳定抓取重算。抓取和求值各每秒一次，异常持续 2 秒才触发告警。短暂失败可能只在 `up` 上可见。
+
+以下清单仅示意格式，实际窗口采用数据库当前时间前后各两小时。
+
+```text
+shanghai,2026-12-16T00:00:00,2026-12-16T00:05:00,1
+shanghai,2026-12-16T01:00:00,2026-12-16T01:05:00,2
+beijing,2026-12-16T01:00:00,2026-12-16T01:05:00,1
+```
+
+### 复现和判读
+
+macOS arm64 非 root 用户，准备 Python 3、pip、curl、tar、shasum 和下载网络。在仓库根目录执行下列命令。[脚本](verify-macos.sh)核对发行包摘要，用临时库、随机回环端口和只读采集连接运行，退出时关闭服务。已有同版程序时可按[静态清单实验](#shift-monitor)复用。
+
+```sh
+sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
+```
+
+2026-12-16 在 macOS 26.5 arm64，Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、Pushgateway 1.11.4、Prometheus 和 promtool 3.16.0 上实测。核对以下输出和退出码 0。斜线两侧依次为上海、北京。
+
+```text
+PASS manifest replaced during blocked SELECT: HTTP 503, next stable read 200
+PASS manifest first: Shanghai hidden, Beijing 3; restore v1, old zero and 1 overdue
+PASS ledger first: uncommitted and rolled back v2 invisible; commit hides Shanghai only
+PASS same starts and deadlines: v2 due missing, overdue 2, push still 0/3; old retry refused
+PASS missing and malformed manifest: HTTP 503; restore v2 without restarting, overdue 2
+PASS v2 commit 5 leaves 1 overdue; v1 backfill 7 clears it; due 5/3, pushed 0/3
+temporary instance removed
+```
+
+[断言](verify_handover.py)先在 MySQL 元数据锁表观察到只读采集连接等待，再替换文件、放锁并检查 HTTP 响应。随后在同一采集进程上用真实 Prometheus 查询和告警接口核对两个交接顺序。可在接入环境对照以下即时查询。
+
+| 查询 | 上海换至 v2 且清单对齐 | v2 晚班提交 5 | 再补 v1 早班 7 |
+| --- | --- | --- | --- |
+| `shipment_reconcile:shift_count{state="overdue"}` | 2 | 1 | 0 |
+| `shipment_reconcile:due_reported` | 0 | 1 | 1 |
+| `shipment_reconcile:due_unmatched` | 空 | 5 | 5 |
+| `shipment_reconcile:current_unmatched` | 0 | 0 | 0 |
+
+网关值持续为 0，不能替代到期回执。实验以受控审批时间重建两版计划，抓取使用实际数据库时间。只验证同机、单发布者、固定仓库名单和单一窗口。文件与数据库没有跨资源事务，两次读取之间内容改回原值、两侧一起回退或抓取后再改版，都无法靠这次比对识别。看板反映最近一次求值，业务放行前仍须回查账本。未验真实审批、跨日切窗、截止时可见性审计或告警送达。
+
+[MySQL 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [文件替换](https://docs.python.org/3.13/library/os.html#os.replace) · [抓取与 up](https://prometheus.io/docs/concepts/jobs_instances/) · [告警规则](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md) · [Pushgateway 分组写入](https://github.com/prometheus/pushgateway/blob/v1.11.4/README.md) · [回到场景](../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover)
