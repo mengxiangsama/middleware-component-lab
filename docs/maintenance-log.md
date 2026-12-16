@@ -5636,3 +5636,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两套 MySQL 8.0.46/InnoDB。运行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http`，未提交、回滚、查无、读失败或载荷不符均为 0 裁决、0 订单。正常重试与断线恢复后 1 单 3 件，另释放 3 件。`--bridge` 两次按事务 ID 核实同号建单等锁，撤销先提交，2 件未建单。未验服务鉴权、多库存库整车交接、生产网关或支付。
 - 无参数和 `--multi` 同库回归通过，Maven 3.9.11、JDK 21 根项目 `verify` 共 14 项，跳过 3 项，失败 0 项。Skill 文件格式、链接及 51 个场景、494 个标注用例通过。按流程从“冻结未提交就建单”和“错量撤销”找到两库及 HTTP 证据，跨库整车标为缺口，另抽查关单、结算、撤券和快递。未安装或调用客户端 Skill。
 - 临时 MySQL、数据、发行包、独立依赖与构建产物已清理。Docker 仅清点。一次性检出待远端核实后清理。
+
+## 2026-12-16 18:00（北京时间）商品类目建议在人工确认前变旧
+
+- 已有 scikit-learn 中文标题基线，缺从预览到核对当前商品与类目并安全提交的步骤。参考 [scikit-learn 1.8 官方示例](https://scikit-learn.org/1.8/auto_examples/text/plot_document_classification_20newsgroups.html)、[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和 [InnoDB 8.0.46 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0sel.cc)。补 [场景](scenarios/catalog-category-approval.md)、组件入口和案例；[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/56cfdbfc40a4e7cfd8e55b79167ecf9762e25fd8)。
+- OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、scikit-learn 1.8.0、MySQL 8.0.46/InnoDB、PyMySQL 1.1.2 回环 TLS。两次运行 `sh labs/mysql-catalog-category-approval/verify.sh`；旧商品修订 4、类目仍有效但换父级、类目停用均未写。按两个连接 ID 核对类目主键记录等待，改版提交后仍拒绝旧确认。无关类目和显示名编辑不挡正常确认；故障注入为 0 回执，重试只保存 cards/rev 6 一笔；同号返回原回执、另一份旧预览失效，陌生标题转人工。不代表生产目录、权限、真实发布或 LLM 已联调。
+- 原 TF-IDF 三例回归，代码差异、脚本语法、Skill 格式、52 场景/497 标注案例、项目发现正反对照通过；未调用用户客户端或模型。清理本轮临时 MySQL、发行包、展开目录和驱动；无容器、无镜像，JAR 基线不变，不动共享依赖。独立检出保留到远端核对后再清理。
