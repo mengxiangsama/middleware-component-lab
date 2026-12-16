@@ -4093,5 +4093,51 @@
       "labs/mysql-carrier-label-identity/schema.sql",
       "labs/mysql-carrier-label-identity/verify_label.py"
     ]
+  },
+  {
+    "question": "消费活动还差不到一分显示零，门槛是 12.340 的请求也要拦吗？",
+    "index_cues": [
+      "活动还差不到一分显示零",
+      "活动门槛小数被舍入"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
+  },
+  {
+    "question": "活动还差 0.004，仓库是否实测了按显示为零自动判达标并发奖？",
+    "index_cues": [
+      "按活动显示零自动发奖"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "活动还差不到一分显示零"
+      ],
+      "scenarios": [
+        "localized-promotion-template"
+      ]
+    }
+  },
+  {
+    "question": "Nacos 发布后，活动还差不到一分显示零，隐藏提示需要回滚版本吗？下一笔金额纠正后呢？",
+    "index_cues": [
+      "活动还差不到一分显示零",
+      "活动提示恢复无需重新发布"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/nacos-order-config/README.md",
+      "labs/nacos-order-config/src/test/java/PromotionTemplateTest.java",
+      "labs/nacos-order-config/verify.sh"
+    ]
   }
 ]

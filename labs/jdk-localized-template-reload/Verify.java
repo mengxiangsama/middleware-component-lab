@@ -47,9 +47,17 @@ public final class Verify {
             active.set(candidate);
         }
 
+        // Extra trailing zeros are harmless. A nonzero sub-cent digit would change the amount.
+        private static boolean fitsDisplay(BigDecimal amount) {
+            return amount != null && (amount.scale() <= 2 || amount.stripTrailingZeros().scale() <= 2);
+        }
+
         Map<String, String> render(Notice notice) {
             var version = active.get();
             if (version == null) throw new IllegalStateException("no validated templates");
+            if (!fitsDisplay(notice.minimum()) || !fitsDisplay(notice.remaining())) {
+                return Map.of(); // Withhold both notices for this request only.
+            }
             return Map.of("banner", renderOne(version.get("banner"), notice), "detail", renderOne(version.get("detail"), notice));
         }
 
@@ -119,6 +127,28 @@ public final class Verify {
         }
     }
 
+    private static void checkRequestAmounts(Templates templates, Map<String, String> before) {
+        for (String raw : List.of("0.004", "0.006")) {
+            var order = new Notice("09:00", "18:00", PROBE.minimum(), new BigDecimal(raw));
+            var rounded = renderOne(GOOD, order);
+            check(rounded.endsWith(raw.equals("0.004") ? "sisa 0,00" : "sisa 0,01"), "rounding control");
+            check(templates.render(order).isEmpty(), "rounded remainder exposed");
+            check(templates.render(order).isEmpty(), "replay exposed a stale amount");
+            System.out.println("raw " + raw + " -> " + rounded + " | guarded notices=0");
+        }
+        check(templates.render(new Notice("09:00", "18:00", new BigDecimal("100.001"),
+                BigDecimal.ONE)).isEmpty(), "rounded minimum exposed");
+        check(templates.render(new Notice("09:00", "18:00", null, BigDecimal.ONE)).isEmpty(),
+                "missing minimum exposed");
+        check(templates.render(new Notice("09:00", "18:00", PROBE.minimum(), null)).isEmpty(),
+                "missing remainder exposed");
+        var exact = new Notice("09:00", "18:00", new BigDecimal("12.340"), new BigDecimal("0.010"));
+        var expected = "Dari 09:00 hingga 18:00; minimum 12,34; sisa 0,01";
+        check(templates.render(exact).equals(Map.of("banner", expected, "detail", expected)), "exact cents");
+        check(templates.render(PROBE).equals(before), "request changed the active language pack");
+        System.out.println("PASS same templates, both notices: " + expected);
+    }
+
     public static void main(String[] args) throws IOException {
         var previous = Locale.getDefault(Locale.Category.FORMAT);
         Locale.setDefault(Locale.Category.FORMAT, Locale.US);
@@ -131,6 +161,7 @@ public final class Verify {
             var usingDefault = MessageFormat.format(GOOD, PROBE.arguments());
             check(usingDefault.contains("1,234.50") && usingDefault.contains("12.34"), "default locale control");
 
+            checkRequestAmounts(templates, active);
             reject(templates, bundle(REORDERED, "Minimum {}"), active);
             String missing = "Dari {0} hingga {1}; minimum {2" + N + "}";
             check(new MessageFormat(missing, ID).format(PROBE.arguments()).endsWith("1.234,50"), "valid missing control");

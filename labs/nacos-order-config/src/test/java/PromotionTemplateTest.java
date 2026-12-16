@@ -183,6 +183,14 @@ class PromotionTemplateTest {
         System.out.println("PASS Nacos v3 applied to both listeners: " + live.render(next).get("banner"));
 
         Snapshot published = live.active;
+        var fractional = new Verify.Notice("10:00", "20:00", next.minimum(), new BigDecimal("0.004"));
+        assertTrue(live.render(fractional).isEmpty());
+        assertTrue(live.render(fractional).isEmpty());
+        assertSame(published, live.active);
+        assertEquals(after, live.render(ORDER));
+        assertEquals(after, cold.render(ORDER));
+        System.out.println("PASS Nacos v3: 0.004 hidden twice, both notices restored without republishing");
+
         String duplicate = bundle(4, "G " + TEXT, "H " + TEXT) + "\ndetail=I " + NEW;
         for (Event step : new Event[]{new Event(first, Result.OLD), new Event(conflict, Result.CONFLICT),
                 new Event(duplicate, Result.INVALID), new Event(fixed, Result.REPLAY)}) {

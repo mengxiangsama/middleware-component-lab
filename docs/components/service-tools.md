@@ -18,6 +18,8 @@
 
 [活动提示模板热更新](../scenarios/localized-promotion-template.md#nacos-listener)通过真实 Nacos 回调验证整包拒绝、修复和旧版重发。无历史的新对象仍可能接受旧版。[重启先恢复正式快照](../scenarios/localized-promotion-template.md#nacos-restart)可在同机阻止旧配置覆盖，无法排除整个快照被旧备份替换。
 
+活动门槛或剩余金额显示为零时，先查[请求金额能否精确展示](../scenarios/localized-promotion-template.md#request-amount)。只有个别请求异常时，重新发布相同的模板无法修复输入。
+
 ## Consul
 
 Consul 让应用登记各个服务实例，并按健康状态发现可调用的地址。每个实例把服务名、ID 和检查配置注册到 Agent。调用方查询健康接口中的实例地址和端口，再向该地址发起业务请求。

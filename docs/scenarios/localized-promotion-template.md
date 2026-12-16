@@ -15,6 +15,16 @@
 
 运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`。2026-12-14 用 JDK 17.0.16、21.0.5 实测八类坏更新保留旧版、合法重排和 US 与 id-ID 格式差异。此命令仅验证本地渲染。
 
+<a id="request-amount"></a>
+
+## 剩余消费金额只有 0.004，活动提示却显示还差零
+
+**先核对原始金额和精度约定。** 如果活动要求两位小数精确展示，门槛或剩余金额缺失、必须舍入时，这次请求应同时隐藏横幅和详情。入口是页面组装时的 [`Templates.render`](../../labs/jdk-localized-template-reload/Verify.java)。空映射要清掉两处旧内容。保留已生效的模板，重新取到有效金额就能展示。若所有请求都缺同一字段，再检查模板占位符。
+
+从仓库根运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`。检查两处 `guarded notices=0` 和下一次的 `minimum 12,34; sisa 0,01`。[JDK 17 与 21 的对照和证据](../../labs/jdk-localized-template-reload/README.md#request-amount)覆盖尾零、真零、门槛和剩余金额校验。无需引入配置中心。若业务合法使用更多小数位，先调整展示契约。是否达标由业务系统判定，本例未验证发奖。
+
+已有 Nacos 时，沿用同一套渲染校验。2026-12-16 在 [Nacos 3.3.1 单节点](../../labs/nacos-order-config/README.md#request-amount)上验证了 v3 生效后，两次异常请求都没有提示，下一笔正常请求恢复两条文案，未重新发布。[监听与断言](../../labs/nacos-order-config/src/test/java/PromotionTemplateTest.java) · [运行脚本](../../labs/nacos-order-config/verify.sh)
+
 <a id="nacos-listener"></a>
 
 ## Nacos 配置已更新，横幅和详情能否一起生效？

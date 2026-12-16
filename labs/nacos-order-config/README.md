@@ -89,6 +89,20 @@ PASS both live views kept v3; reader without history accepted republished v1
 
 [业务选型](../../docs/scenarios/localized-promotion-template.md#nacos-listener) · [Java SDK](https://nacos.io/en/docs/latest/manual/user/java-sdk/usage/) · [3.3.1 接口](https://github.com/alibaba/nacos/blob/3.3.1/api/src/main/java/com/alibaba/nacos/api/config/ConfigService.java) · [官方示例](https://github.com/alibaba/nacos/blob/3.3.1/example/src/main/java/com/alibaba/nacos/example/ConfigExample.java)
 
+<a id="request-amount"></a>
+
+## Nacos 已发布正确文案，个别请求还差不到一分怎么办？
+
+**只隐藏该请求的两条提示。** 沿用 [`Subscription.render`](src/test/java/PromotionTemplateTest.java) 调用的 [JDK 金额校验](../jdk-localized-template-reload/README.md#request-amount)。缺失或无法精确显示的金额应由业务层纠正。不要回退已生效的版本，也无需重新发布配置。
+
+按[官方发行包路径](#promotion-run)运行。2026-12-16，macOS 26.5 arm64、Docker Desktop 27.3.1、Linux arm64 单容器、JDK 17.0.16、Maven 3.9.11、Nacos Server 和 Java SDK 3.3.1。两个监听器收到修正版本 v3 后，向一个监听器连续传入两次剩余 `0.004`，两次都返回空映射，已生效快照对象保持不变。两个监听器随后都正确显示 `12,34`，横幅和详情前缀仍分别为 E 和 F。核对输出如下。
+
+```text
+PASS Nacos v3: 0.004 hidden twice, both notices restored without republishing
+```
+
+同次回归共四项通过，包含接单分组和跨 JVM 恢复。这里只验证 Java 返回的提示，未联调用户页面、发奖服务或 MySQL 权威记录。[返回场景](../../docs/scenarios/localized-promotion-template.md#request-amount) · [官方 Java 监听示例](https://github.com/alibaba/nacos/blob/3.3.1/example/src/main/java/com/alibaba/nacos/example/ConfigExample.java)
+
 <a id="promotion-restart"></a>
 
 ## 订阅进程重启时，配置中心只有旧文案怎么办？

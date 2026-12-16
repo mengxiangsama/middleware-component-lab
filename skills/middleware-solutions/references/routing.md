@@ -94,6 +94,7 @@
 | 同一 SKU 跨仓调拨总库存跳变，调拨要求同时扣入两边 | [同库调拨的完整快照](../../../docs/scenarios/stock-display-out-of-order.md#warehouse-transfer) | 逐仓版本不防半笔变化；实测同库整版缓存，不是独立仓事件、跨库在途或下单扣减。 |
 | 下架发布断线，重复确认却仍在售，或库存消息同号异内容 | [发布断线与下架纠正](../../../docs/scenarios/stock-display-out-of-order.md#stock-publish-tcp) | 核对流中原文和待发记录。冲突先暂停，重验主库后升版，原冲突需另行裁决。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
+| 活动还差 0.004，为什么印尼语显示还差零，重发配置有用吗 | [请求金额和两位小数](../../../docs/scenarios/localized-promotion-template.md#request-amount) | 先看剩余金额原值和合法精度。区别于所有用户都漏了占位符、卡价入库时丢精度。不能据此判定发奖资格。 |
 | 活动文案在服务重启后退回旧版，或配置文件替换时进程中断 | [正式快照和跨 JVM 恢复](../../../docs/scenarios/localized-promotion-template.md#nacos-restart) | 先问本机正式文件能否保留。远端重发旧版和本地恢复旧备份的结果不同。单机文件锁不能协调跨机写入。 |
 | Nacos 活动提示已发布，横幅和详情仍是旧版，重订阅会回退吗 | [语言包整体验证与本地版本](../../../docs/scenarios/localized-promotion-template.md#nacos-listener) | 核对剩余金额和两个键。新订阅没有历史时不能靠本地序号防倒退。若问的是拣货中的仓区额度，查[配额版本](../../../docs/scenarios/warehouse-quota-reload.md)。 |
 | 两仓文件只到一半、旧线程晚切换或一批多拣少拣 | [YAML 配额清单与请求快照](../../../docs/scenarios/warehouse-quota-reload.md#yaml-file-release) | 核对必填仓、各文件摘要和版本。进程内能拒绝迟到的旧版，新进程无法仅凭还原后的目录识别回退。区分 MySQL 引用回收和 Nacos 活动文案。 |
