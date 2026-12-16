@@ -5629,3 +5629,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：已有领券、到期、用券和关单释放实测，但「仅可撤销未占用的已发券」需要单独裁决撤券和结算的竞争。对照 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[InnoDB 8.0.46 读行源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0sel.cc)与原关单实验，补组件入口与 Skill 路由。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7b1240d9d11173f20982e0b418a057f531e97c90)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB TLS、PyMySQL 1.1.2。执行 `sh labs/mysql-coupon-revocation-race/verify.sh`，核对两方向不同连接 ID 的实际等待。撤券先持锁则不建单，下单先持锁则订单 1001 和占用保留；同号回执、改券冲突、写完前注入失败回滚和跨租户独立通过。真实业务授权、规则、当日退款或券包未联调。
 - `sh labs/mysql-timeout-coupon-return/verify.sh` 回归通过（旧代重投不解下一单，恢复后库存 7）；脚本、差异、Skill 结构、51 场景/491 用例和发现对照通过，无模型调用。临时发行包、依赖、实例和数据清理，JAR 基线一致，云端无 Docker，不动镜像或共享缓存。
+
+## 2026-12-16 17:30（北京时间）购物车冻结还没提交，分库订单已收到建单请求
+
+- 接续[单份预留跨库交接](scenarios/cart-hold-quantity.md#prepare-receipt)。从 `b7774ac5` 复现旧入口误建 1 单。库存事务回滚后，订单库仍有决定。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/756e3a4a1904807fc1a7ea92a2f44219f64ea4e4)让首次建单和撤销都核对库存主库已提交的冻结，重试优先读原裁决。[命令、对照和限制](../labs/mysql-redis-cart-hold/README.md#prepare-receipt)。
+- macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两套 MySQL 8.0.46/InnoDB。运行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http`，未提交、回滚、查无、读失败或载荷不符均为 0 裁决、0 订单。正常重试与断线恢复后 1 单 3 件，另释放 3 件。`--bridge` 两次按事务 ID 核实同号建单等锁，撤销先提交，2 件未建单。未验服务鉴权、多库存库整车交接、生产网关或支付。
+- 无参数和 `--multi` 同库回归通过，Maven 3.9.11、JDK 21 根项目 `verify` 共 14 项，跳过 3 项，失败 0 项。Skill 文件格式、链接及 51 个场景、494 个标注用例通过。按流程从“冻结未提交就建单”和“错量撤销”找到两库及 HTTP 证据，跨库整车标为缺口，另抽查关单、结算、撤券和快递。未安装或调用客户端 Skill。
+- 临时 MySQL、数据、发行包、独立依赖与构建产物已清理。Docker 仅清点。一次性检出待远端核实后清理。
