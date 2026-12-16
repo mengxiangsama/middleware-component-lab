@@ -124,7 +124,7 @@ Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的�
 
 [同版配额有两份不同内容](../scenarios/warehouse-quota-reload.md#concurrent-publishers)时，把两仓文件按版本和摘要分目录，再由批准键选版。见[目录交付与竞争切换](../../labs/pyyaml-warehouse-quota/README.md#concurrent-publishers)。同一份 YAML 可能被多人提交，按[独立发布号](../scenarios/warehouse-quota-reload.md#publication-receipt)核对获批请求。
 
-[两仓配额分开更新](../scenarios/warehouse-quota-reload.md#yaml-file-release)时，先核对发布清单和各仓摘要，再让同一次拣货固定读取一份快照。见[多线程重载和中断恢复实测](../../labs/pyyaml-warehouse-quota/README.md#yaml-file-release)。整套 YAML 随备份回退时，另看[独立 etcd 批准记录与拣货登记](../scenarios/warehouse-quota-reload.md#etcd-picking-admission)。
+[两仓配额分开更新](../scenarios/warehouse-quota-reload.md#yaml-file-release)时，先核对发布清单和各仓摘要，再让同一次拣货固定读取一份快照。见[多线程重载和中断恢复实测](../../labs/pyyaml-warehouse-quota/README.md#yaml-file-release)。仅 YAML 回退时查[独立 etcd 批准记录](../scenarios/warehouse-quota-reload.md#etcd-picking-admission)。etcd 也回档时查[独立账与快照恢复](../scenarios/warehouse-quota-reload.md#snapshot-recovery)。
 
 YAML 别名可共享嵌套对象。运行 [PyYAML 仓级运行状态隔离](../../labs/pyyaml-warehouse-runtime-isolation/README.md)，核对直接修改、浅拷贝和逐仓深拷贝。
 

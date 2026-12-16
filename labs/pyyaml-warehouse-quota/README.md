@@ -128,28 +128,10 @@ python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
 python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
 ```
 
-macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、pip、curl、unzip、shasum。在临时目录安装依赖，依次验证计划登记、[同机多发布者](#concurrent-publishers)、[按发布号查回执](#publication-receipt)和[按许可回收回执明细](#receipt-retirement)，退出时清理。
+macOS arm64 也可在仓库根运行[临时下载与验证脚本](verify-macos.sh)，需要 Python 3.10+（含 sqlite3）、pip、curl、unzip、shasum 和下载网络。脚本校验 etcd 3.6.8 归档并在临时目录安装 PyYAML，依次验证计划登记、[同机多发布者](#concurrent-publishers)、[按发布号查回执](#publication-receipt)、[按许可回收明细](#receipt-retirement)和[快照恢复](#snapshot-recovery)。退出时只清理本次的临时目录。
 
 ```sh
-(
-  set -eu
-  work=$(mktemp -d "${TMPDIR:-/tmp}/etcd-quota.XXXXXXXX")
-  trap 'rm -rf -- "$work"' EXIT
-  curl -q -fsSL --proto '=https' --max-time 90 \
-    https://github.com/etcd-io/etcd/releases/download/v3.6.8/etcd-v3.6.8-darwin-arm64.zip \
-    -o "$work/etcd.zip"
-  (cd "$work" && printf '%s  %s\n' \
-    fa4e24e95c813d63123b19e939fa007251d16a9147bb20dee7cfafe770fc04a8 etcd.zip | shasum -a 256 -c -)
-  unzip -p "$work/etcd.zip" etcd-v3.6.8-darwin-arm64/etcd > "$work/etcd"
-  chmod 700 "$work/etcd"
-  python3 -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: \
-    --target "$work/deps" -r labs/pyyaml-warehouse-quota/requirements.txt
-  export ETCD_BIN="$work/etcd" PYTHONPATH="$work/deps" PYTHONNOUSERSITE=1
-  python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
-  python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py
-  python3 -B labs/pyyaml-warehouse-quota/verify_receipts.py
-  python3 -B labs/pyyaml-warehouse-quota/verify_retention.py
-)
+sh labs/pyyaml-warehouse-quota/verify-macos.sh
 ```
 
 2026-12-15，macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8（`4e814e2`）。[验证脚本](verify_etcd.py)复用[隔离启动器](../etcd-packing-route-mod-revision/verify.py)，仅在随机回环端口启动独立单节点。通过真实 JSON 网关读取和写入，逐笔核对计划键、原始需求、配额版本、件数和重放标记。正常完成时应看到以下输出。
@@ -167,7 +149,7 @@ PASS recovery: unreachable endpoint stopped work, original attempt registered 9/
 
 - 用线程事件在写事务前暂停，分别切换批准版和重建批准键。用屏障让两个 Worker 对同号同时提交。另起 Python 进程读取实际还原的旧文件。
 - 未读回复用例在旁路连接观察到提交后，发送方主动关闭连接。失联用例连接一个已绑定但不监听的回环端口，核对计划不存在，再换回真实节点用原号登记。未测试集群分区或选主。
-- 保障截至同一 etcd 中的计划登记。未执行真实拣货、扣库存或跨系统派单。若 etcd 与文件一起回退、批准来源不可信或计划键过早删除，不能沿用上述保证。大批量任务应另评估存储容量和回收策略。
+- 保障截至同一 etcd 中的计划登记。未执行真实拣货、扣库存或跨系统派单。若 etcd 与文件一起回退、批准来源不可信或计划键过早删除，不能沿用上述保证。双回档时另见[独立 SQLite 记录与反例](#snapshot-recovery)。大批量任务应另评估存储容量和回收策略。
 
 [etcd 事务与键修订](https://etcd.io/docs/v3.6/learning/api/) · [JSON 网关事务示例](https://etcd.io/docs/v3.6/dev-guide/api_grpc_gateway/) · [一致性保证](https://etcd.io/docs/v3.6/learning/api_guarantees/) · [事务定义](https://github.com/etcd-io/etcd/blob/v3.6.8/api/etcdserverpb/rpc.proto) · [返回仓区配额场景](../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission)
 
@@ -359,3 +341,56 @@ PASS missing approval: retained full receipt and permit
 - 模拟发布已提交但回读太晚，期间经历换版和明细回收，原调用得到 `Retired`。仍需向调用方证明结果的业务应延长保留。未验全库回档、跨机切换、实际审批授权、独立审计归档或设备派单。
 
 [etcd 事务](https://etcd.io/docs/v3.6/learning/api/#transaction) · [3.6.8 请求定义](https://github.com/etcd-io/etcd/blob/v3.6.8/api/etcdserverpb/rpc.proto) · [历史压缩与空间整理](https://etcd.io/docs/v3.6/op-guide/maintenance/) · [返回仓区配额场景](../../docs/scenarios/warehouse-quota-reload.md#receipt-retirement)
+
+<a id="snapshot-recovery"></a>
+## etcd 和配额文件都恢复到旧版，会多拣或重复安排吗？
+
+**解决什么业务问题？** 东、西仓各待拣 40 件。备份时批准上限为 12/30，后来收紧至 9/21。把 etcd 和配置目录都还原到备份时，两边会互相印证旧额度。快照之后的计划也可能消失。只补回最新版文件，仍可能把办过的批次再登记一次。
+
+**建议怎么使用？** 调度量小、入口集中在一台机器，且有一个不会随上述两份数据回退的持久目录时，可在事故前用 SQLite 保存独立批准依据和每个尝试号的拟登记内容。账目不齐就暂停核对。只有文件会回退时，用[独立 etcd 批准](#etcd-picking-admission)更简单。若已有同库业务事务，先看[MySQL 版本方案](../mysql-warehouse-quota-revision/README.md)，该方案的事务测试也不能证明整库回档后仍能防重。
+
+### 接入位置与代价
+
+1. **上线前**，在空白拣货线调用 [initialize(journal, revision, files)](recovery.py)。`journal` 是专属 SQLite 文件路径，不能随 etcd 或 YAML 还原。`files` 来自独立核准的东、西仓原始字节。已有存量任务时先核清历史再切换，不能直接建空表补救。所有入口都必须使用同一本账。
+2. **收紧配额时**，先用 `advance` 保存可信业务版本和两仓摘要，再用 [deploy](publishers.py) 交付对应候选并条件切换 etcd。版本降低或同版换内容会拒绝。两步之间新计划暂停。若发布失败，先核对原请求，再完成原交付或批准更高版本，不能用回档内容覆盖 SQLite。
+3. **调度入口**调用 `guarded_plan(db, root, journal, attempt, outstanding)`。`db` 是 [Gateway](admission.py)，`root` 是按内容存放的发布目录，尝试号与原始待拣量由业务持久化。新号先核对 SQLite、etcd 及两份 YAML，计算计划并在 SQLite 提交占号记录，然后才向 etcd 发请求。普通读写按 `mode=rw` 打开，文件丢失不能自动初始化。
+4. **写入时**，再用 `BEGIN IMMEDIATE` 锁住本机写入并复核批准。etcd 同一事务检查批准键的修改修订、批准值原始字节和计划键不存在。示例的网关使用相同的排序 JSON 编码比较和写入。另一个发布者若换了版，旧计划无法写入。因有本机写锁跨越网关调用，应限制等待时间，锁忙或服务失联时暂停新增。
+5. **恢复前**，隔离原集群、旧发布者及在途写入。恢复后保持独立账不动，核对可信版本与两仓文件，确认旧请求的处理状态，再按下表决定是否接单。不要只靠 `mod_revision` 跨恢复辨认版本，也不要让旧工作进程直接重连新集群。
+
+| 原尝试的状态 | 处理方式 |
+| --- | --- |
+| SQLite 与 etcd 均无记录，且三处批准内容一致 | 新尝试可登记。只在 SQLite 历史完整时适用 |
+| 本地记录和 etcd 计划完全一致，原始需求未变 | 只返回原计划及 `replayed=True`。同号改量拒绝 |
+| 本机已占号，etcd 查不到，或两边记录有差异 | 保留原号，核对任务、派单与设备记录。即使实际在发送前退出，也不得自动改号重做 |
+| 只有 etcd 有计划或本地文件缺失 | 先核实是否漏迁历史或错误恢复。不能自动补写空账 |
+
+这里明确接受“少登记，待核查”的代价。两个数据库没有共同事务。尝试号一经占用，即使后续条件写失败也不自动释放。回执只说明登记，不能证明设备执行。保留全部尝试会占用空间，未实现人工裁决、清理或派单。
+
+### 用一次真实快照复现
+
+macOS arm64，准备 Python 3.10+（含 sqlite3）、pip、curl、unzip、shasum 和下载网络。在仓库根执行[整组验证](verify-macos.sh)，退出码应为 0。
+
+```sh
+sh labs/pyyaml-warehouse-quota/verify-macos.sh
+```
+
+若已在独立环境安装 [PyYAML](requirements.txt)，且同一目录有 3.6.8 的 `etcd`、`etcdctl`、`etcdutl`，设置 `ETCD_BIN` 为其中 etcd 的绝对路径，可单独运行 `python3 -B labs/pyyaml-warehouse-quota/verify_recovery.py`。
+
+2026-12-16，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、PyYAML 6.0.3、etcd 3.6.8（`4e814e2`）。[断言](verify_recovery.py)在 12/30 时执行 `etcdctl snapshot save`，再批准 9/21 并登记第二批。原节点退出后，[启动器](../etcd-packing-route-mod-revision/verify.py)依次用 `etcdutl snapshot restore` 恢复到三个全新目录，每次仅有一个回环节点。下列斜线左右依次为东、西仓件数。
+
+```text
+PASS snapshot at 12/30; independent approval and late plan advanced to 9/21
+PASS restored v2=18/24 reuses mod_revision; MOD alone admits 9/21, VALUE blocks
+PASS double rollback: unguarded 12/30, guarded fresh absent, early receipt replay only
+PASS restore approved files: fresh 9/21 once, missing late receipt still on hold
+PASS unread reply replays; pre-send exit holds attempt; missing SQLite never initialized
+PASS two workers: one reservation, one creation, retry returns the recorded plan
+PASS changed approval before write: old attempt held, independent new batch 6/15
+PASS negative control: rolling SQLite back too allows late again at 12/30
+```
+
+- 第一次恢复后发布内容不同的第 2 版 18/24，批准键修订恰好与原第 2 版相同。重放预先保存的事务请求时，完整比较拒绝写入。去掉值比较的对照错误写入了 9/21。实验没有提升恢复修订，复用修订号只是一种可能。
+- 第二次恢复保留独立账。旧流程仍可登记 42 件，新流程暂停。恢复批准版后新批次登记 30 件，快照前的原号只重放，快照后丢失回执的原号仍被拦住。另测两个 Worker 竞争、子进程发送前退出、已提交但连接未读响应和临写前换版。
+- 第三次把 SQLite 也还原，旧号被当作新号再次登记了 42 件。**三份记录都回退时，此方案失效。** 本次只在同机选择性还原，未测试独立存储介质故障、断电、多机接管、并行集群或真实派单。只有旧备份，不能据此还原快照之后的发布回执。
+
+[etcd 恢复与修订提升](https://etcd.io/docs/v3.6/op-guide/recovery/) · [事务比较](https://etcd.io/docs/v3.6/learning/api/) · [SQLite 写事务](https://sqlite.org/lang_transaction.html) · [SQLite 打开模式](https://sqlite.org/uri.html) · [回到场景](../../docs/scenarios/warehouse-quota-reload.md#snapshot-recovery)

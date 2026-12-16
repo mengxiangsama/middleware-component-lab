@@ -56,7 +56,7 @@ class Gateway:
         """Apply all distinct keys at one revision, or leave them all untouched."""
         return bool(self.mutate_if(values, conditions))
 
-    def mutate_if(self, values, conditions, *, delete=()):
+    def mutate_if(self, values, conditions, *, delete=(), equal_values=()):
         """Return the transaction revision, or zero if any comparison failed."""
         if set(values).intersection(delete) or len(set(delete)) != len(delete):
             raise ValueError("each key may only be modified once")
@@ -66,6 +66,10 @@ class Gateway:
             target, field = ("MOD", "mod_revision") if revision else ("VERSION", "version")
             comparisons.append({"key": encode(name), "result": "EQUAL",
                                 "target": target, field: str(revision)})
+        for name, expected in equal_values:
+            # Compare the same encoded bytes that this gateway writes.
+            comparisons.append({"key": encode(name), "result": "EQUAL", "target": "VALUE",
+                                "value": encode(json.dumps(expected, sort_keys=True))})
         writes = [{"request_put": {"key": encode(key),
                                    "value": encode(json.dumps(value, sort_keys=True))}}
                   for key, value in values.items()]
@@ -107,25 +111,34 @@ def _replay(record, demand):
     return record, True
 
 
-def register(db, root, attempt, outstanding, *, directory=None):
-    """Return (durable plan, replayed). A replay is a receipt, never another dispatch."""
-    key = plan_key(attempt)
+def checked_demand(outstanding):
     demand = dict(outstanding)
     if set(demand) != set(REQUIRED) or any(type(n) is not int or n < 0 for n in demand.values()):
         raise ValueError("expected both warehouses with non-negative integer demand")
-    _, recorded = db.read(key)
-    if recorded is not None:
-        return _replay(recorded, demand)
+    return demand
 
-    mod, active = db.read(ACTIVE)
+
+def prepare_plan(root, attempt, demand, mod, active, directory):
     if not mod:
         raise Blocked("approval missing")
     source = root if directory is None else directory(root, active)
     plan = Quotas(source).reload()
     if active != approval_identity(plan):
         raise Blocked("approval missing or files do not match it")
-    result = {"attempt": attempt, "demand": demand, "revision": plan.revision,
-              "approval_mod": mod, "picked": {w: plan.pick(w, demand[w]) for w in REQUIRED}}
+    return {"attempt": attempt, "demand": demand, "revision": plan.revision,
+            "approval_mod": mod, "picked": {w: plan.pick(w, demand[w]) for w in REQUIRED}}
+
+
+def register(db, root, attempt, outstanding, *, directory=None):
+    """Return (durable plan, replayed). A replay is a receipt, never another dispatch."""
+    key = plan_key(attempt)
+    demand = checked_demand(outstanding)
+    _, recorded = db.read(key)
+    if recorded is not None:
+        return _replay(recorded, demand)
+
+    mod, active = db.read(ACTIVE)
+    result = prepare_plan(root, attempt, demand, mod, active, directory)
     if db.put_if(key, result, [(ACTIVE, mod), (key, 0)]):
         return result, False
 

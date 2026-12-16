@@ -80,7 +80,7 @@ def run(endpoint, member):
         print("fresh revision accepted west:9; same-generation stale write rejected")
 
 
-def main(exercise=run):
+def main(exercise=run, *, restore_from=None):
     prog = shutil.which(os.environ.get("ETCD_BIN", "etcd"))
     if not prog:
         raise SystemExit("Set ETCD_BIN to a local etcd executable.")
@@ -96,6 +96,15 @@ def main(exercise=run):
         log_path = root / "etcd.log"
         with log_path.open("wb") as log:
             env = {k: v for k, v in os.environ.items() if not k.startswith("ETCD_")}
+            if restore_from is not None:
+                # Rebuild in this launcher's fresh directory with a new member identity.
+                utility = Path(prog).with_name("etcdutl")
+                subprocess.run([str(utility), "snapshot", "restore", str(restore_from),
+                                "--data-dir", str(root / "data"), "--name", name,
+                                "--initial-cluster", f"{name}={peer}",
+                                "--initial-advertise-peer-urls", peer,
+                                "--initial-cluster-token", name],
+                               stdout=log, stderr=log, env=env, check=True, timeout=20)
             process = subprocess.Popen(args, stdout=log, stderr=log, env=env)
             try:
                 exercise(client, name)

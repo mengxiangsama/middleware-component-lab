@@ -11,6 +11,7 @@
 | [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。业务端仍需核对必填仓。 |
 | [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
 | [PyYAML ＋ etcd 拣货计划登记](#etcd-picking-admission) | 文件可能随备份回退，有独立的批准依据，能接受核查失败就暂停新增 | 核对版本和摘要，登记时再比较批准键修订及尝试号。同一 etcd 内有效。 |
+| [SQLite 独立记账与 etcd 快照恢复](#snapshot-recovery) | 文件与 etcd 可能一起回退，低频任务共用独立持久账 | 已验恢复后拦截旧额度和隔离缺回执的原号。独立账也回退则失效。 |
 | [同机多进程发布 YAML](#concurrent-publishers) | 共享本地目录，两个发布者可能同时基于同一版改动 | 独立候选目录，etcd 条件切换。落选或中断的候选不自动生效。 |
 | [etcd 发布回执](#publication-receipt) | 多位发布者或频繁换版，需要查某次编辑是否成功 | 生效键和回执同事务，压缩旧历史后仍可核对保留的回执。按[业务许可回收明细](#receipt-retirement)后仅保留编号标记。 |
 
@@ -58,7 +59,26 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 
 只担心一次请求混读，可用[文件快照](#yaml-file-release)。若业务已由同一 MySQL 管理，优先考虑其事务方案。etcd 中登记的计划不能替代外部派单回执。未收到响应先查原号，已有记录只确认原计划，改量拒绝。未提交且审批发生变化时重新交付匹配文件，再用原尝试号重算。失联时不按旧配额继续登记。
 
-按[依赖、运行命令和证据](../../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)执行 [`python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py`](../../labs/pyyaml-warehouse-quota/verify_etcd.py)。2026-12-15 在 macOS arm64 上用 PyYAML 6.0.3 与 etcd 3.6.8 单节点实测。两仓各待拣 40 件，新进程读到旧目录的 12/30，但批准版已收紧到 9/21，旧计划未写入。两个 Worker 同号并发仅登记一次。未验 etcd 一并回退、集群切换或实际设备执行。
+按[依赖、运行命令和证据](../../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)执行 [`python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py`](../../labs/pyyaml-warehouse-quota/verify_etcd.py)。2026-12-15 在 macOS arm64 上用 PyYAML 6.0.3 与 etcd 3.6.8 单节点实测。两仓各待拣 40 件，新进程读到旧目录的 12/30，但批准版已收紧到 9/21，旧计划未写入。两个 Worker 同号并发仅登记一次。此组仅验配置目录回退。etcd 也回退时见[快照恢复对照](#snapshot-recovery)。未验集群切换或实际设备执行。
+
+<a id="snapshot-recovery"></a>
+## 配额文件和 etcd 一起回档，如何避免多拣 12 件或重复安排旧批次？
+
+**先看备份外还保留了什么。** 仅 YAML 被恢复时，可用[独立 etcd 批准记录](#etcd-picking-admission)。两者一起回档时，旧版 12/30 仍能通过原核对，快照后登记的尝试号也可能丢失。两仓各待拣 40 件，按新配额 9/21 只应登记 30 件。
+
+**建议怎么用？** 低频、同机、能保留独立账的调度入口，在事故前用 [SQLite 记录批准与拣货尝试](../../labs/pyyaml-warehouse-quota/recovery.py)。新批次须与独立批准版本及两仓摘要一致。先持久化尝试号和计划，再由 [etcd 事务](../../labs/pyyaml-warehouse-quota/admission.py)同时比较批准键修订、值与计划键是否为空。代价是本机写锁会跨越网关调用，异常需停单核对。
+
+- 恢复前先隔离旧集群和在途任务。按可信发布记录重交正确文件与批准。只在三处一致时恢复新批次。
+- 旧号仅在独立记录与现有回执一致时返回原计划，不能再次派单。本机已占号、etcd 查不到时，可能是发送前退出，也可能是回执丢失。保留原号核对，禁止自动补发。
+- **SQLite 也回档就无法防重。** 没有独立记录时先停单，从调度和设备侧核查。不能拿同一份旧备份证明后来的[发布回执](#publication-receipt)。
+
+macOS arm64 需 Python 3.10+（含 sqlite3）、pip、curl、unzip、shasum 和下载网络。在仓库根运行[验证脚本](../../labs/pyyaml-warehouse-quota/verify-macos.sh)。
+
+```sh
+sh labs/pyyaml-warehouse-quota/verify-macos.sh
+```
+
+**2026-12-16 联调**　PyYAML 6.0.3、etcd 3.6.8、SQLite 3.50.4。一次真实快照分三次还原。业务版本和修改修订都相同的两份配额，增加值比较后拦住迟到写入。保留独立账时旧配额无法用于新计划，纠正后新批次按 9/21 登记，旧号缺回执仍暂停。三份一起回档则错误重建为 12/30。[恢复与断言](../../labs/pyyaml-warehouse-quota/verify_recovery.py) · [隔离启动器](../../labs/etcd-packing-route-mod-revision/verify.py) · [运行输出、依赖和边界](../../labs/pyyaml-warehouse-quota/README.md#snapshot-recovery)。仅实测同机单节点计划登记，未验证实际派单或多机切换。
 
 <a id="concurrent-publishers"></a>
 

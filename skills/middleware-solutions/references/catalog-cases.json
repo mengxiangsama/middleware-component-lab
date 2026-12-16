@@ -505,19 +505,40 @@
   },
   {
     "question": "etcd 和仓库文件一起回滚到同一份旧备份，已经证明仍能挡住旧拣货配额吗？",
-    "index_cues": [
-      "配额与etcd同步回退后已验证防倒退"
-    ],
+    "index_cues": ["配额和etcd同时恢复旧备份"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/recovery.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_recovery.py", "labs/pyyaml-warehouse-quota/verify-macos.sh", "labs/etcd-packing-route-mod-revision/verify.py"]
+  },
+  {
+    "question": "etcd 快照恢复后两份第 2 版配额连 mod_revision 都一样，旧计划还能提交吗？",
+    "index_cues": ["配额修改修订相同内容不同"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/recovery.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_recovery.py", "labs/pyyaml-warehouse-quota/verify-macos.sh", "labs/etcd-packing-route-mod-revision/verify.py"]
+  },
+  {
+    "question": "仓库限额已经改回 9/21，快照之后登记的拣货批次查不到回执，可以再安排一次吗？",
+    "index_cues": ["拣货回执随快照回档丢失"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/recovery.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_recovery.py", "labs/pyyaml-warehouse-quota/verify-macos.sh", "labs/etcd-packing-route-mod-revision/verify.py"]
+  },
+  {
+    "question": "拣货请求在发送前进程就退出了，和登记成功但没有读到回包，恢复时如何区分？",
+    "index_cues": ["拣货占号后发送前进程退出"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/recovery.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_recovery.py", "labs/pyyaml-warehouse-quota/verify-macos.sh", "labs/etcd-packing-route-mod-revision/verify.py"]
+  },
+  {
+    "question": "SQLite 和 etcd 以及两仓 YAML 都一起恢复到昨天，原尝试号还能防重吗？",
+    "index_cues": ["配额独立账也回档"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/pyyaml-warehouse-quota/README.md", "labs/pyyaml-warehouse-quota/recovery.py", "labs/pyyaml-warehouse-quota/admission.py", "labs/pyyaml-warehouse-quota/verify_recovery.py", "labs/pyyaml-warehouse-quota/verify-macos.sh", "labs/etcd-packing-route-mod-revision/verify.py"]
+  },
+  {
+    "question": "仓区配额恢复后，系统能自动联系实际拣货设备核对并补派缺回执的批次吗？",
+    "index_cues": ["配额回档后自动核对真实设备并补派"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {
-      "index_cues": [
-        "整套仓区配置恢复旧备份"
-      ],
-      "scenarios": [
-        "warehouse-quota-reload"
-      ]
-    }
+    "nearby": {"index_cues": ["拣货回执随快照回档丢失"], "scenarios": ["warehouse-quota-reload"]}
   },
   {
     "question": "仓库少了必填配置，怎样保留旧配额？",
