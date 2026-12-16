@@ -5076,5 +5076,21 @@
         "order-service-monitoring"
       ]
     }
+  },
+  {
+    "question": "撤回发货表归档后防重，旧批次归档后迟交怎么办，历史取消凭证仍可重放吗？",
+    "index_cues": [
+      "撤回发货表归档后防重",
+      "旧批次归档后迟交",
+      "历史取消凭证仍可重放"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-text-ids/cancel-archive.sql",
+      "labs/openpyxl-shipment-text-ids/archive_cancel.py",
+      "labs/openpyxl-shipment-text-ids/verify_archive_cancel.py"
+    ]
   }
 ]

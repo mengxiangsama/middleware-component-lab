@@ -432,3 +432,24 @@ PASS lock: last XLSX staged before deadline, writer released after deadline, no 
 等待写锁用例采用 1 秒窗口，测试线程在截止前观察到末份文件已经落到暂存目录，等 SQLite 时钟到期后才让独立连接释放写锁。清理失败用例实际等待 250 毫秒窗口到期，并在删除时用触发器注入错误。多仓冻结、旧写端和同截止时间翻页用例在隔离库把截止值设为 0。未实际等待半小时，未测主机时钟回拨、生产调度、真实供应商鉴权、取消记录归档复用或 MySQL 多文件事务。
 
 [SQLite 时间函数](https://www.sqlite.org/lang_datefunc.html) · [3.50.4 时间测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/date.test) · [写事务](https://www.sqlite.org/lang_transaction.html) · [触发器回滚范围](https://www.sqlite.org/lang_createtrigger.html) · [多列游标](https://www.sqlite.org/rowvalue.html) · [Werkzeug 多值文件字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/) · [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [业务选型](../../docs/scenarios/shipment-file-import.md#expire-workbooks)
+
+<a id="cancel-archive"></a>
+
+## 撤回记录移到历史区，原批次号仍不能重开
+
+**解决什么问题？** 批次撤回后想把旧记录从活跃表归档。只保运单或原文件、删除拒收凭证，会让迟到的分仓表或旧全量客户端把原批次当成新批次。
+
+**建议怎么使用？** 数量不大时直接保留原取消凭证最简单。如果必须把活跃与历史分开，先部署懂归档的读端，再在停写维护窗口执行[同库迁移](cancel-archive.sql)。用 `supplier + batch_id` 挪动原取消凭证，不改计划摘要、撤回版本和清理数量。部分上传和旧整批写入的触发器都查活跃与历史；在同一个写事务里先写历史，再删活跃记录。[归档入口](archive_cancel.py)同一原号重试返回原状态，两个位置都有或没有均不当作正常迁移。
+
+归档不允许重新发同号，重新申报须由上游发新号；长期是否保留完整凭证应按业务期限另定。只留防重身份可继续拦写，但无法按原版本重放取消回执。这里历史仍在同一 SQLite 文件，不承诺减小库文件，不能把文件外归档或删历史当作等价替代。部署前先核对两个读写入口和备份，不能在旧读端仍在线时移动记录；旧读端即使被触发器拒写，也可能错误显示空状态。
+
+准备隔离 Python 环境并安装 `requirements-http.txt`，从仓库根运行：
+
+```sh
+python3 -B labs/openpyxl-shipment-text-ids/verify_archive_cancel.py
+python3 -B labs/openpyxl-shipment-text-ids/verify_cancel.py
+```
+
+**2026-12-17 实测**：托管 Linux x86_64，SQLite 3.55.0、openpyxl 3.1.5、Werkzeug 3.1.9。归档中途失败保留原热记录且历史为零；成功后历史一条、热记录零，重复归档不写。按原版本查询与重放撤回仍为 200，错版本 409；真实分仓工作簿与旧整批上传均 409，两个底层写入口也拒绝，正式回执和发货行均为零。原取消回归九例通过。未测异库归档、长期保留、跨机恢复、已完成批次归档或真实供应商。
+
+[业务断言](verify_archive_cancel.py) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [SQLite 触发器](https://sqlite.org/lang_createtrigger.html)。

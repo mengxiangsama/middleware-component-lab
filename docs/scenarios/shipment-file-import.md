@@ -136,3 +136,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 上传入口只调用一次 `MultipartFile.getInputStream()`，用资源块关闭同一条；解析、校验与关闭都成功后才调业务登记。若解析和关闭同时失败，保留解析为主异常，关闭的异常另查。这个问题和带后缀编号误转 Long、重复表头或上传份数不同。
 
 [最小接法与实测](../../labs/autopoi-shipment-sheet/README.md#multipart-stream-owner) · [独立流替身与失败断言](../../labs/autopoi-shipment-sheet/VerifyStream.java) · [工作簿与 MySQL 登记](../../labs/autopoi-shipment-sheet/Verify.java) · [运行入口](../../labs/autopoi-shipment-sheet/verify.sh) · [依赖清单](../../labs/autopoi-shipment-sheet/artifacts.txt)。AutoPOI 和 MySQL 真实联调，上传对象是测试替身，不表示已发现生产泄漏。
+
+<a id="cancel-archive"></a>
+
+## 撤回的发货表移到历史区，旧文件还能重新登记吗？
+
+不能释放原供应商和批次号。少量记录优先原地保留；需归档时先升级读端，同一个 SQLite 写事务移动原凭证，分仓、整批和进度查询都识别历史记录。不要把离线文件当作在线拒收规则。
+
+[接入、运行与实测](../../labs/openpyxl-shipment-text-ids/README.md#cancel-archive) · [迁移](../../labs/openpyxl-shipment-text-ids/cancel-archive.sql) · [归档操作](../../labs/openpyxl-shipment-text-ids/archive_cancel.py) · [业务验证](../../labs/openpyxl-shipment-text-ids/verify_archive_cancel.py)。SQLite、Werkzeug 与真实 XLSX 联调验证归档回滚、取消重放和迟交拒绝；未验异库或清理历史。

@@ -129,20 +129,29 @@ def cancellation(db, target, *, required):
     """Read under the same snapshot as progress. Older databases can still serve uploads."""
     schema = dict(db.execute("""
         SELECT name, type FROM sqlite_master WHERE name IN
-        ('cancelled_shipment_upload','block_cancelled_batch','block_cancelled_part')
+        ('cancelled_shipment_upload','block_cancelled_batch','block_cancelled_part',
+         'archived_shipment_cancellation','shipment_cancel_all')
     """))
     if not schema and not required:
         return None
-    if schema != {"cancelled_shipment_upload": "table", "block_cancelled_batch": "trigger",
-                  "block_cancelled_part": "trigger"}:
+    base = {"cancelled_shipment_upload": "table", "block_cancelled_batch": "trigger",
+            "block_cancelled_part": "trigger"}
+    if schema == base:
+        relation = "cancelled_shipment_upload"
+    elif schema == base | {"archived_shipment_cancellation": "table", "shipment_cancel_all": "view"}:
+        relation = "shipment_cancel_all"
+    else:
         raise sqlite3.DatabaseError("check cancellation migration")
     key = target.supplier, target.batch_id
-    row = db.execute("""
-        SELECT plan_digest, progress_version, removed_parts FROM cancelled_shipment_upload
-        WHERE supplier=? AND batch_id=?
-    """, key).fetchone()
-    if row is None:
+    rows = db.execute(f"""
+        SELECT plan_digest, progress_version, removed_parts FROM {relation}
+        WHERE supplier=? AND batch_id=? LIMIT 2
+    """, key).fetchall()
+    if not rows:
         return None
+    if len(rows) != 1:
+        raise sqlite3.DatabaseError("duplicate cancellation history")
+    row = rows[0]
     if db.execute("""
         SELECT 1 FROM shipment_batch WHERE supplier=? AND batch_id=?
         UNION ALL SELECT 1 FROM pending_shipment_part WHERE supplier=? AND batch_id=? LIMIT 1
