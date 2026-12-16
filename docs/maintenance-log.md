@@ -5544,3 +5544,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　`labs/autopoi-shipment-sheet/verify.sh` 下载阶段有间歇性超时；按同一官方发行、固定 SHA-256 逐项重试后运行同一个 `run_mysql.py`。OpenAI 托管 Debian 13 x86_64，JDK 21.0.13.1、Spring Web 6.1.21、AutoPOI 2.0.7/POI 5.5.1、Commons IO 2.21.0、Connector/J 8.4.0 与 MySQL 8.0.46/InnoDB 回环 TLS。独立跟踪流旧对照取得两条，读过的关闭 0、未用的关闭 1；正确路径取一次关一次，`000042-1` 写一行，坏表或关闭异常零行，双异常保留解析为主。原隐藏页、归档与回滚回归通过。上传对象为合成替身，未验 Servlet 临时件或生产资源泄漏。
 
 **检索与清理**　50 场景、462 用例、格式与项目发现通过，未运行模型。验证用进程、数据库、依赖、归档、JAR、编译类与信任库已清理；Docker 不存在、不动共享缓存。核对远端后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/77f6a8fc4929724daa0babd3493b3b4a08684a64)。
+
+## 2026-12-16 11:00（北京时间）MySQL：同款不同规格共享每日限购
+
+- 选题：main 原实验按 SKU 限购且覆盖跨日取消；若业务定义同一 SPU 按日累计，按 SKU 限量或仅校验本单均不够。新增独立场景段、组件入口和 Skill 命中用例。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5820d29b157ab0de4812fa0dcf92698cffa7de7c)。对照 [MySQL InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[8.0.46 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)和现有每日用量示例。不是实际商城规则认定。
+- OpenAI 托管 Linux x86_64，CPython 3.12.16；真实 MySQL Community 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-spu-daily-limit/verify.sh`：首跑修正 SQL 保留字后重新启动，终版通过。单车红 1＋蓝 2 拒绝且零写入；不同请求 A 红 2、B 蓝 1 在同一 SPU 行产生经连接 ID 核对的真实等待，最终只落 A，库存 3/6；跨天同键不占新桶，改单冲突；第二 SKU 缺货使先扣库存、两个 SPU 用量和订单全部回滚，新请求随后成功。旧 `sh labs/mysql-daily-purchase-limit/verify.sh` 回归通过。
+- `git diff --check`、脚本语法、Skill 校验、50 个场景/463 个检索用例及项目发现有无入口对照通过，未调用用户客户端或模型。未验真实政策、规则换版、该方案取消、支付、压测及跨库。
+- 清理：失败和通过的临时 MySQL 进程均已退出，临时数据/依赖目录为空；JAR 前后清单相同。云端无 Docker，未下载或删除镜像，未动共享缓存或用户设备。
