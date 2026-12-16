@@ -5526,3 +5526,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　`sh labs/redis-mysql-shipment-trim-recovery/verify.sh --aof`，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、Redis 7.4.12 `appendfsync always` 与 MySQL 8.0.46 回环 TLS。只强停隔离 Redis；重用原 AOF 后 101 已 ACK 未回到待确认、102 已落库只重放、103 才新做，旧 ACK 被拒。即使待确认归零，MySQL 补扫找出从未入队的 104，最终四条原任务各一条结果。原 `--rdb` 回归通过。未验停电、损坏 AOF、AOF 重写、主从、双库回退或生产发货。
 
 **检索与清理**　50 场景、456 标注用例，格式与项目发现通过，未运行客户端模型。两套测试的 Redis/MySQL、下载、编译、解包、AOF 和数据都清理。Docker 不存在，JAR 基线不变，不动共享缓存；远端确认后移除一次性检出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5081ff53c49b8c995d18c5a5ddf966069baa8d73)。
+
+## 2026-12-16 09:30（北京时间，Mac）· 仓区配额换版后如何查原发布是否获批
+
+**选题与入口**　从 `76aef1fd` 同步。原方案能判断当前内容相同，无法确认是哪次请求获批，换版后重交曾获批的内容也会冲突。为[仓区配额](scenarios/warehouse-quota-reload.md#publication-receipt)增加[批准键和原发布回执同事务写入](../labs/pyyaml-warehouse-quota/receipts.py)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/aa56ca6a1153dcb2530c1241844efd89df64a555) · [命令与证据](../labs/pyyaml-warehouse-quota/README.md#publication-receipt)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8 单节点。第 2 版提交后发送端不读回复，切换第 3 版并压缩旧历史，原发布回执仍可查，重交不回退。旧批次重放 9/21，新批次登记 6/15。同号同内容仅提交一次，不同号同内容或同号改内容均仅一方获批。最终四次通过，含一次从零安装。未测回执回收、整库回档、集群或实际派单。
+
+**回归与检索**　两段教程、11 项 YAML 测试、原计划登记、并发发布与强停、打包路由条件写通过。根项目 Maven 通过 11 项、跳过 3 项。Skill 元数据、链接及索引检查覆盖 50 个场景和 461 条标注用例。按流程新增四问命中，整库和文件同时回档后自动证明审批一问保留缺口。另查 18 条既有线索。未安装或调用客户端 Skill。
+
+**清理**　测试进程已退出，etcd 数据、YAML 候选、下载包、隔离依赖和构建 JAR 已清理。Docker 仅清点。检出和校验模块保留至远端核实，后续清理记入本机活动记录。
