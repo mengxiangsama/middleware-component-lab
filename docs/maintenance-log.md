@@ -5597,3 +5597,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64，OpenJDK 17.0.16、21.0.5 分别运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`。[对照](../labs/jdk-localized-template-reload/README.md#request-amount)覆盖 `0.004`、`0.006`、空值、门槛多位小数、尾零、真零、八种坏包和重排。按[发行包命令](../labs/nacos-order-config/README.md#promotion-run)用本机 Docker、JDK 17、Nacos Server 和 Java SDK 3.3.1 单节点联调，连续两次隐藏后[无需重发即可恢复 v3 两条提示](../labs/nacos-order-config/README.md#request-amount)，含分组与跨 JVM 恢复共四项通过。
 - Maven 3.9.11 根项目 `verify` 通过，14 项中三项跳过。MySQL 权威记录示例仅用 JDK 21 编译，未做组合联调。未验线上页面及发奖。Skill 格式、链接和索引通过，50 场景、480 个标注用例。检索演练从“还差不到一分显示零”找到两组证据，自动发奖明确无覆盖，另查卡价、留存、支付、关单和配额。未安装或调用客户端 Skill。
 - 测试进程已退出，按 ID 核实移除本轮容器，清理临时发行包、独立依赖目录和构建产物。复用本机镜像，未删镜像、卷或网络。
+
+## 2026-12-16 15:00（北京时间）MySQL：LTV 展示前 N 天不含 DN
+
+- 选题：原例按零基 D 序返回累计数据；看板「含注册日的前 N 天」应读 D(N−1)，不是累计至 DN，也不是精确日留存。新增边界用例、展示映射及 Skill 入口，不改原累计 SQL。查 [MySQL 日期函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)和现有留存例。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e2a38f72eb64727dfea528d14a2544ee0f9efde6)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 回环 TLS，PyMySQL 1.1.2。首取依赖连接超时，用固定依赖和校验值有界重取。执行 `sh labs/mysql-cohort-payment-ltv/verify.sh --dashboard`：跨月 D13 末一毫秒计入，D14 零点不计入前 14 天。分别得到 129/2=64.50 分/人（前 14 天）与 329/2=164.50（含 D14）；1–7、14/30/60/90/120 各列成对核对。D13 缺一来源或未封账仍待统计，不提前填零；前一日注册和注册前支付均排除。原命令不带参数回归通过，7 人首日 9 分、完整次日 207 分，固定队列比较仍正确。未连 Quick BI、真实订单、退款和夏令时区。
+- `git diff --check`、Shell 语法、Skill 结构、50 场景/481 检索样例和项目发现对照通过，无真实模型调用。初次失败与重取后的临时目录、下载和 MySQL 进程均清理，JAR 基线相同，未动 Docker 镜像或共享缓存。
