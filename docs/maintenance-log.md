@@ -5610,3 +5610,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3 单节点文件流、nats-py 2.13.0。按[安装命令](../labs/python-carrier-create-unknown/README.md#receipt-tools)和[实测对照](../labs/python-carrier-create-unknown/README.md#lost-puback)运行。故意不接收 PubAck，重启后旧条件重发被拒绝。写库回滚后两次并发核对只绑定一次。序号 1 重投后甲票仅一条冲突，乙票正常，错引用单独隔离。编号或原文不符、原件被删均暂停。合成输入，未验真实渠道、真实丢包、同名流重建或交运。
 - 原回环 HTTP、强停恢复、重投、隔离回归通过。快进保留远端 LTV 改动后重跑本例与根项目 Maven 3.9.11 验证，根项目 11 项通过、3 项跳过。Skill 元数据、链接及 50 场景 485 个标注用例通过。演练区分发布确认和消费确认，缺发布计划不自动认领，另查库存、出站事件和 LTV。未安装或调用客户端 Skill。
 - 本轮测试进程退出，临时流、数据库、发行包、独立依赖与构建目录已移除。Docker 仅清点。远端核实后清理本轮检出及合并时保留的副本。
+
+## 2026-12-16 16:00（北京时间，Mac）仓区配额回执清理后防止旧发布号复用
+
+- [仓区配额](scenarios/warehouse-quota-reload.md#receipt-retirement)待办中，直接删除第 2 版成功回执会让旧号基于第 3 版发布第 4 版。已在独立 etcd 节点复现。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e70ee040acd7f9e138bdfe05b4e702ec01de6b72)增加逐笔许可、撤销与按修订回收。保留原键并替换明细，原号查询和重发都明确返回 `Retired`。
+- macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8 回环单节点。运行 `python3 -B labs/pyyaml-warehouse-quota/verify_retention.py` 三次及[临时安装脚本](../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)一次。[对照和输出](../labs/pyyaml-warehouse-quota/README.md#receipt-retirement)覆盖撤销重签、两个回收者、未读回复、压缩和迟到读回。回执当前值 249 变为 31 字节，未测磁盘空间。旧计划保留 9/21，新计划 6/15。未验生产审批、外部归档、集群切换或设备派单。
+- 11 项配置测试及原计划登记、并发发布、回执联调通过，根项目 Maven 3.9.11 验证通过 11 项、跳过 3 项。Skill 元数据、链接与 50 场景 489 个标注用例通过。检索演练区分回执明细、历史压缩及 MySQL 在途引用，不能从标记还原原始摘要。另查快递、活动和订单等场景，未安装或调用客户端 Skill。
+- 本轮进程已退出，临时节点数据、候选目录、下载包、独立依赖与构建产物已清理。Docker 仅清点。一次性检出留到远端核对后清理。
