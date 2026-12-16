@@ -5590,3 +5590,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：main 已验子母单和供应商范围内的运单批次，但号码复用后按「最近一条」会签错包。新增 MySQL 签发作用域、待核对回执及 Skill 用法；对照 [MySQL 二进制字符串](https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html)、[8.0.46 InnoDB 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0ins.cc)和原子母单例。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b25675da00c3e656e8ba170a6f834cfc93662972)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL Community 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。执行 `sh labs/mysql-carrier-label-identity/verify.sh`，只看同账号号码的对照选到 P2；缺引用、错账号、号码不符仅持久化待核对，零签收。旧原引用只签 P1，重送回原结果，同事件改引用冲突，P2 仍未签；不同承运账号分开签 P3/P4，`123` 的引用只签 P5，六条原行分配未变。复用是合成假设，未验证实际承运商、鉴权、签发改绑、撤签、同键并发或迁移。
 - `sh labs/mysql-shipment-line-allocation/verify.sh --waybill` 回归，签收件数 2/2/2/3/3；50 场景/477 检索用例、Skill 结构、发现对照、脚本语法及差异检查通过，未调用真实客户端或模型。进程与本轮下载依赖和临时库退出清理，JAR 基线无变化；没装 Docker、没动镜像和共享缓存。
+
+## 2026-12-16 14:30（北京时间）活动还差不到一分，印尼语提示却显示零
+
+- 选题来自[活动提示](scenarios/localized-promotion-template.md#request-amount)。原模板的试渲染通过，实际请求的 `0.004` 却与真零同显 `0,00`。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b032c3b6b169974fee8e9cbe32cd6e27f479da09)在组装响应时检查门槛和剩余金额。两位小数无法精确展示或金额缺失时只隐藏本次两条提示，保留生效版本。
+- macOS 26.5 arm64，OpenJDK 17.0.16、21.0.5 分别运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`。[对照](../labs/jdk-localized-template-reload/README.md#request-amount)覆盖 `0.004`、`0.006`、空值、门槛多位小数、尾零、真零、八种坏包和重排。按[发行包命令](../labs/nacos-order-config/README.md#promotion-run)用本机 Docker、JDK 17、Nacos Server 和 Java SDK 3.3.1 单节点联调，连续两次隐藏后[无需重发即可恢复 v3 两条提示](../labs/nacos-order-config/README.md#request-amount)，含分组与跨 JVM 恢复共四项通过。
+- Maven 3.9.11 根项目 `verify` 通过，14 项中三项跳过。MySQL 权威记录示例仅用 JDK 21 编译，未做组合联调。未验线上页面及发奖。Skill 格式、链接和索引通过，50 场景、480 个标注用例。检索演练从“还差不到一分显示零”找到两组证据，自动发奖明确无覆盖，另查卡价、留存、支付、关单和配额。未安装或调用客户端 Skill。
+- 测试进程已退出，按 ID 核实移除本轮容器，清理临时发行包、独立依赖目录和构建产物。复用本机镜像，未删镜像、卷或网络。
