@@ -4215,5 +4215,20 @@
         "carrier-create-unknown"
       ]
     }
+  },
+  {
+    "question": "Nacos地址正确但应用用本地配置，远端版本也对，怎么在启动时拦下数据源覆盖？",
+    "index_cues": [
+      "Nacos地址正确但应用用本地配置",
+      "远端版本对但数据源被覆盖"
+    ],
+    "scenarios": [
+      "nacos-startup-config-gate"
+    ],
+    "evidence": [
+      "labs/nacos-startup-config-gate/README.md",
+      "labs/nacos-startup-config-gate/verify.sh",
+      "labs/nacos-startup-config-gate/Gate.java"
+    ]
   }
 ]
