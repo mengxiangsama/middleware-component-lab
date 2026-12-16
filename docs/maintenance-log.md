@@ -5623,3 +5623,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8 回环单节点。运行 `python3 -B labs/pyyaml-warehouse-quota/verify_retention.py` 三次及[临时安装脚本](../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)一次。[对照和输出](../labs/pyyaml-warehouse-quota/README.md#receipt-retirement)覆盖撤销重签、两个回收者、未读回复、压缩和迟到读回。回执当前值 249 变为 31 字节，未测磁盘空间。旧计划保留 9/21，新计划 6/15。未验生产审批、外部归档、集群切换或设备派单。
 - 11 项配置测试及原计划登记、并发发布、回执联调通过，根项目 Maven 3.9.11 验证通过 11 项、跳过 3 项。Skill 元数据、链接与 50 场景 489 个标注用例通过。保留远端新增的 Nacos 启动配置场景后，复跑回收用例与目录检查，51 场景 490 个标注用例通过。检索演练区分回执明细、历史压缩及 MySQL 在途引用，不能从标记还原原始摘要。另查快递、活动和订单等场景，未安装或调用客户端 Skill。
 - 本轮进程已退出，临时节点数据、候选目录、下载包、独立依赖与构建产物已清理。Docker 仅清点。一次性检出留到远端核对后清理。
+
+## 2026-12-16 17:00（北京时间）MySQL：运营撤券与结算同时发生
+
+- 选题：已有领券、到期、用券和关单释放实测，但「仅可撤销未占用的已发券」需要单独裁决撤券和结算的竞争。对照 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[InnoDB 8.0.46 读行源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0sel.cc)与原关单实验，补组件入口与 Skill 路由。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7b1240d9d11173f20982e0b418a057f531e97c90)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB TLS、PyMySQL 1.1.2。执行 `sh labs/mysql-coupon-revocation-race/verify.sh`，核对两方向不同连接 ID 的实际等待。撤券先持锁则不建单，下单先持锁则订单 1001 和占用保留；同号回执、改券冲突、写完前注入失败回滚和跨租户独立通过。真实业务授权、规则、当日退款或券包未联调。
+- `sh labs/mysql-timeout-coupon-return/verify.sh` 回归通过（旧代重投不解下一单，恢复后库存 7）；脚本、差异、Skill 结构、51 场景/491 用例和发现对照通过，无模型调用。临时发行包、依赖、实例和数据清理，JAR 基线一致，云端无 Docker，不动镜像或共享缓存。
