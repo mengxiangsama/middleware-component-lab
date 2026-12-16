@@ -4393,5 +4393,54 @@
     "evidence": [
       "labs/sklearn-catalog-category-review/README.md"
     ]
+  },
+  {
+    "question": "限时购物车已占库存，但下单不能直读库存库，怎么通过库存服务核对冻结再决定是否建单？",
+    "index_cues": [
+      "下单不能直读库存库",
+      "购物车冻结经库存服务回查"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/inventory_https.py",
+      "labs/mysql-redis-cart-hold/verify_bridge_mtls.py",
+      "labs/mysql-redis-cart-hold/verify-handoff.sh"
+    ]
+  },
+  {
+    "question": "查询购物车预留时，报表服务和订单服务的证书都由同一机构签发，为什么报表服务仍被拒？库存服务停机后可以原号重试吗？",
+    "index_cues": [
+      "同一CA签发证书查询购物车预留仍被拒",
+      "库存回查停机后原号重试"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/inventory_https.py",
+      "labs/mysql-redis-cart-hold/verify_bridge_mtls.py"
+    ]
+  },
+  {
+    "question": "库存服务也不能直查订单库，反向查询建单裁决的双向 TLS 链路和证书轮换有实测吗？",
+    "index_cues": [
+      "反向查订单裁决双向 TLS 与轮换"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "购物车冻结经库存服务回查"
+      ],
+      "scenarios": [
+        "cart-hold-quantity"
+      ]
+    }
   }
 ]

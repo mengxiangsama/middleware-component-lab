@@ -168,7 +168,7 @@ expired unresolved and truncated GET remain fenced; original verified decision c
 
 **解决什么业务问题？** 库存端在事务里把 1 件商品改成待移交，订单端马上收到请求，随后库存事务回滚。[旧入口](https://github.com/mengxiangsama/middleware-component-lab/blob/b7774ac5946b5033e9d7dc2ac4c86ccae4f5f7a8/labs/mysql-redis-cart-hold/verify_bridge_http.py)直接信任这次请求。用下方未提交用例对照，HTTP 返回 200，订单库已经有 1 条裁决、1 笔订单，原预留却没有交接。
 
-**建议怎么使用？** 同库优先[本地事务](#order-handoff)。分库且允许订单服务读取库存主库时，把已提交的单份待决冻结记录作为准备凭证。首次裁决会多读一次库存主库。库存不可查时推迟处理，可能暂时少卖。若不允许跨库读，需由库存服务提供等效的可信查询接口，这个变体待验。
+**建议怎么使用？** 同库优先[本地事务](#order-handoff)。分库且允许订单服务读取库存主库时，把已提交的单份待决冻结记录作为准备凭证。首次裁决会多读一次库存主库。库存不可查时推迟处理，可能暂时少卖。若不允许跨库读，改用[库存服务双向 TLS 回查](#inventory-service)。
 
 1. 库存端用 [prepare](bridge.py) 锁预留，核对会员、数量及有效期，提交 `FENCED` 后再投递。操作号和预留号不复用，待决行的会员、数量、操作号不得再变，过期扫描只释放 `CART`。
 2. 订单端在 [do_POST](verify_bridge_http.py) 调用 [decide_prepared](bridge.py)。订单连接开启自动提交，先按操作号读原裁决。相同载荷已有终态就原样返回，即使库存已转为 `ORDER` 或 `FREE`。载荷冲突返回 409，核对原请求，不能改参数反复试。
@@ -199,3 +199,54 @@ checked COMMIT waited for ABORT on the same operation: ABORT won, no order for 2
 2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两套 MySQL Community 8.0.46/InnoDB。只验证单份冻结记录与裁决绑定。示例假定调用方可信，服务鉴权、生产网关、主从切换、跨库多 SKU、重新售卖与支付未验。历史误建单应先对账，示例不会自动撤销已有订单。
 
 参考 [MySQL 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)、[InnoDB 事务](https://dev.mysql.com/doc/refman/8.0/en/information-schema-innodb-trx-table.html)、[8.0.46 事务用例](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/commit.test)和 [PyMySQL 事务示例](https://pymysql.readthedocs.io/en/latest/user/examples.html)。
+
+<a id="inventory-service"></a>
+
+### 下单不能直读库存库，怎样确认 3 件商品确实已经冻结？
+
+**解决什么业务问题？** 订单与库存分库，库存服务不向订单服务开放数据库。购物车发起结算时，库存事务可能还没提交。另一个使用同一签发机构的报表服务也不应读到会员的预留。成功标准是只有正确的调用方能回查，只有与原冻结一致的请求能首次写裁决，短暂故障后原号重试不会多建单。
+
+**建议怎么使用？** 同库优先[事务移交](#order-handoff)，允许跨库读可[直查库存主库](#prepare-receipt)。库连接需要留在库存侧时，增加一个只读接口。代价是多一次网络调用，还要维护证书和服务授权。接口停机期间，保留冻结会暂时减少可售数量。
+
+#### 接入顺序
+
+1. **库存服务**在 [prepare](bridge.py) 提交后保留不可变的 `FENCED` 记录，通过 [inventory_handler](inventory_https.py) 提供 `GET /prepared/{hold_id}`。HTTPS 服务端要求客户端证书。通过证书链校验后，接口还要求证书的 URI SAN 含 `urn:cart-lab:orders`。只有这时才用独立连接从库存主库按预留号查已提交的待决记录。该身份和测试 CA 只供本例使用。真实接入时应限制签发该身份的权限，业务方还要单独核对会员与预留归属。
+2. **订单服务**在业务调用方已经获准建单或撤销后调用 [decide_via_service](inventory_https.py)。传订单主库自动提交连接、原 `Fence`、期望决定、回环端口和客户端 TLS 上下文。客户端校验服务端证书及回环 IP。库存库连接参数只交给库存端。服务端的 `read_fence` 与直读方案复用一份查询。
+3. **共用裁决**由 [decide_checked](bridge.py) 先找原操作号。已有终态且载荷匹配，直接返回原决定。首次处理才调用库存接口，严格解码并核对预留号、操作号、会员和数量。全部一致后，在订单事务内用操作号唯一键和行锁再查裁决，防止另一请求已经提交相反决定。争锁过程另见[直读版竞争实测](#prepare-receipt)。
+4. **恢复任务**只根据同号同内容的订单终态改变冻结，重放不重复释放。普通到期扫描跳过待决行。回查失败先核实是否已有裁决，限次退避后重试，积压需告警和人工对账。若业务允许绕开裁决强制解冻或复用旧号，不能直接使用本例。
+
+| 看到的结果 | 应怎样处理 |
+| --- | --- |
+| TLS 握手失败或 HTTP 403 | 暂停提交，核对服务身份、信任链和授权。握手中断时客户端也可能只看到连接关闭。不能把报表服务的拒绝当作预留不存在。 |
+| 未查到待决记录、库存查询失败或服务停机 | 返回 `WAIT`，不写新裁决。库存端的 404 不能证明下单已撤销。 |
+| HTTP 200 但预留与请求不符 | 返回 `CONFLICT`，核对原请求。不能改数量或换会员重试。 |
+| 已有相同载荷的裁决 | 即使库存服务已下线或收到相反请求，也返回原决定。这里的撤销指禁止本次建单，已建订单的取消走关单流程。 |
+
+#### 运行与证据
+
+2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB 两实例，命令行 OpenSSL 4.1.0 签发临时证书，Python `ssl` 使用 OpenSSL 3.5.2 完成握手。普通用户准备 Python 3.9+、pip、OpenSSL 3 或更高版本命令行、curl、tar 和 shasum，可访问 MySQL 发行站与 PyPI。在仓库根运行以下命令。
+
+```sh
+openssl version
+python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-mtls
+```
+
+[启动脚本](verify-handoff.sh)复用 [Mac 隔离环境](../mysql-commission-settlement/mysql-macos-env.sh)，校验 MySQL 发行包并安装指定驱动。[双库夹具](verify_bridge.py)核对版本、端口和实例 UUID。[联调测试](verify_bridge_mtls.py)使用临时 CA、库存、订单和报表服务证书。TLS 上下文加载后即删除临时证书目录。实例与 HTTPS 仅绑定回环随机端口，无需已有数据库或 Docker。
+
+连续三次退出码均为 0，关键输出如下。
+
+```text
+no client identity: handshake rejected; report service: 403; inventory reads 0
+uncommitted 404 / SQL failure 503: WAIT; mismatched 200: CONFLICT
+stopped endpoint: WAIT; fenced 5, verdicts 0, orders 0
+restored: verdicts 2, orders 1, ORDER 3 / FREE 2; terminal replay with endpoint down unchanged
+```
+
+- 两份原预留为 3 件、2 件。没有客户端证书时未进入 HTTP，报表服务证书受信但接口拒绝，两者均未调用库存读取函数。订单服务在库存事务提交前查不到准备记录，该事务随后回滚。
+- 正式准备后，临时改名库存表触发真实 SQL 读取失败，恢复表名再测操作号、会员、数量或预留不符。随后停止 HTTPS 服务，将到期时间设为已过并运行扫描。库存库 `SELECT state,SUM(qty) FROM reserved GROUP BY state` 只有待决 5 件，订单库 `SELECT (SELECT COUNT(*) FROM verdict), COUNT(*) FROM booked_order` 返回 0、0。
+- 恢复服务后，更新回环端口，保持原操作号和参数，3 件提交、2 件撤销。再次停服，重复恢复两次并重发相反请求。订单库有 2 个终态，`SELECT op,qty FROM booked_order` 仅有 `book` 3 件。库存为 `ORDER` 3 件、`FREE` 2 件。
+
+**实测边界**　两个 MySQL 进程，订单代码与库存 HTTPS 服务在同一 Python 进程的不同线程，通过真实回环 TLS 通信。仅验证订单向库存回查一份预留的服务身份和接口授权。反向恢复仍直接查订单库。未测数据库访问隔离策略、业务用户授权、证书轮换、两个方向都经服务接口回查、生产网关、Redis、跨库多 SKU 或支付。
+
+参考 [Python SSL 上下文与证书](https://docs.python.org/3.13/library/ssl.html)、[HTTPSConnection](https://docs.python.org/3.13/library/http.client.html)、[OpenSSL 证书扩展](https://docs.openssl.org/4.1/man5/x509v3_config/)、[MySQL 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。

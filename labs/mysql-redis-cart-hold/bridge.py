@@ -50,7 +50,7 @@ def sweep(c, hold_id):
 def _decide(c, f, wanted):
     if wanted not in ("COMMIT", "ABORT"):
         raise ValueError("invalid terminal decision")
-    # Internal write step. External requests go through decide_prepared first.
+    # Internal write step. Both read paths go through decide_checked first.
     with tx(c):
         execute(c, """
             INSERT INTO verdict(op,hold_id,member,qty,decision) VALUES(%s,%s,%s,%s,'PENDING')
@@ -72,8 +72,22 @@ def lookup(orders, operation):
     return rows[0] if rows else None
 
 
+def read_fence(inventory_config, hold_id):
+    """Inventory-side lookup. Never share the writer's transaction or start a reservation."""
+    with closing(pymysql.connect(**inventory_config)) as reader:
+        execute(reader, "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        rows = execute(reader, "SELECT hold_id,op,member,qty FROM reserved WHERE hold_id=%s "
+                       "AND state='FENCED'", (hold_id,))
+    return Fence(*rows[0]) if rows else None
+
+
 def decide_prepared(orders, inventory_config, f, wanted):
-    """Use a fresh order connection in autocommit mode and a trusted inventory primary."""
+    """Direct-read option when orders can query the inventory primary."""
+    return decide_checked(orders, f, wanted, lambda hold_id: read_fence(inventory_config, hold_id))
+
+
+def decide_checked(orders, f, wanted, read_prepared):
+    """Use a fresh autocommit order connection. The reader must return a committed Fence or None."""
     if (wanted not in ("COMMIT", "ABORT") or not isinstance(f.operation, bytes)
             or not 0 < len(f.operation) <= 64
             or any(type(n) is not int or n <= 0 for n in (f.hold_id, f.member, f.qty))):
@@ -86,14 +100,10 @@ def decide_prepared(orders, inventory_config, f, wanted):
         if prior[3] in ("COMMIT", "ABORT"):
             return prior[3]
 
-    # Never share the writer's transaction or start a new reservation during verification.
-    with closing(pymysql.connect(**inventory_config)) as reader:
-        execute(reader, "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
-        rows = execute(reader, "SELECT op,member,qty,state FROM reserved WHERE hold_id=%s",
-                       (f.hold_id,))
-    if not rows or rows[0][3] != "FENCED":
+    receipt = read_prepared(f.hold_id)
+    if receipt is None:
         return "WAIT"
-    if rows[0][:3] != (f.operation, f.member, f.qty):
+    if receipt != f:
         return "CONFLICT"
 
     # Only an order verdict can end FENCED. A competing verdict wins inside _decide().

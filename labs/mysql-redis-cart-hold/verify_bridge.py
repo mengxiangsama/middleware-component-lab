@@ -111,6 +111,8 @@ if __name__ == "__main__":
     transport = None
     if sys.argv[4:] == ["--http"]:
         from verify_bridge_http import exercise_http as transport
+    elif sys.argv[4:] == ["--mtls"]:
+        from verify_bridge_mtls import exercise_mtls as transport
     elif sys.argv[4:]:
         raise SystemExit("unexpected arguments")
 

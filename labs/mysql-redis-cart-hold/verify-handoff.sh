@@ -5,6 +5,7 @@ case "${1:-}" in
     "") test "$#" -eq 0; entry=verify_handoff.py ;;
     --bridge) test "$#" -eq 1; entry=verify_bridge.py ;;
     --bridge-http) test "$#" -eq 1; entry=verify_bridge.py; mode=--http ;;
+    --bridge-mtls) test "$#" -eq 1; entry=verify_bridge.py; mode=--mtls ;;
     --multi) test "$#" -eq 1; entry=verify_multi_handoff.py ;;
     *) exit 2 ;;
 esac

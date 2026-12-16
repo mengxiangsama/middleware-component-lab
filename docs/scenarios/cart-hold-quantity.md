@@ -12,7 +12,7 @@
 | 同一预留可能同时修改、重试或乱序到达 | [预留 ID 加编辑版本](../../labs/redis-cart-hold-identity/README.md#edit-revision)，每个 SKU 单独比较。调用方须保存版本并处理冲突 | Redis 7.4.2，2026-12-15。并发只成功一次，改回原数量也能拒绝旧编辑 |
 | 同一预留内已保证有序，只担心到期后同 SKU 再预留 | [仅比较预留 ID](../../labs/redis-cart-hold-identity/README.md)，沿用两段值。无法阻止同一编号内的乱序覆盖 | Redis 7.4.2，2026-12-07 原验，2026-12-15 复跑并重现同编号覆盖 |
 | 只要给仍存在的字段保留原期限，且另有写入顺序保障 | [Redis 8 字段期限示例](../../labs/redis-cart-field-expiry/README.md)使用 `HSETEX FXX KEEPTTL`。字段存在不足以判断预留身份或编辑版本，丢掉的期限也不会恢复 | Redis 8.4.9，2026-12-07 验证写入、保留期限与过期拒绝。未验证双端竞争 |
-| 购物车已占库存，下单后谁能释放 | 同库在[单份](#order-handoff)或[整单事务](#multi-order-handoff)内交接。分库时[冻结待决](#cross-db-verdict)，建单前[回查准备凭证](#prepare-receipt)，[查单有歧义](#ambiguous-verdict)就推迟释放，代价是暂时少卖 | 2026-12-16，MySQL 8.0.46。同库单份及多 SKU，跨库仅单份，含回环 HTTP |
+| 购物车已占库存，下单后谁能释放 | 同库在[单份](#order-handoff)或[整单事务](#multi-order-handoff)内交接。分库时[冻结待决](#cross-db-verdict)，建单前[直读核验](#prepare-receipt)或[经库存服务回查](#inventory-service)，[查单有歧义](#ambiguous-verdict)就推迟释放，代价是暂时少卖 | 2026-12-16，MySQL 8.0.46。同库单份及多 SKU，跨库仅单份，含回环 HTTP 查单和双向 TLS 查冻结 |
 | 已进入结算，问题是旧报价能否下单 | 转到[购物车报价与下单](checkout-stock-reservation.md#购物车改数量旧结算报价不要悄悄变更)，按购物车整体版本校验，已受理同键重试回原单 | [MySQL 8.0.46 独立实验](../../labs/mysql-cart-quote-revision/README.md)，2026-12-10。未与本 Redis 示例联调 |
 
 <a id="stock-receipt"></a>
@@ -78,9 +78,21 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 
 **先核对已提交的准备凭证。** 同库沿用[本地事务](#order-handoff)。分库且允许查库存主库时，订单服务首次建单或撤销前，按预留号回查待决记录，逐项核对操作号、会员和数量。多一次读取，可以挡住随后回滚的冻结。尚未准备或读失败就等待，参数冲突转核查。重试先查订单主库已有裁决，防止库存已移交后把合法重发误判为未准备。
 
-前提是待决预留不可改量，只有订单裁决可以结束冻结。核验后仍可能碰到同号撤销，锁内服从已提交的决定。2026-12-16 在 Mac 用两套 MySQL 8.0.46 验证，过早请求留下 0 笔订单和 0 条裁决，撤销抢先提交也未误建单。仅覆盖单份预留，服务鉴权与多库存库整车原子交接未验。
+前提是待决预留不可改量，只有订单裁决可以结束冻结。核验后仍可能碰到同号撤销，锁内服从已提交的决定。2026-12-16 在 Mac 用两套 MySQL 8.0.46 验证，过早请求留下 0 笔订单和 0 条裁决，撤销抢先提交也未误建单。直读版仅覆盖单份预留。服务身份见[库存接口实测](#inventory-service)，多库存库整车原子交接未验。
 
 [命令与前后对照](../../labs/mysql-redis-cart-hold/README.md#prepare-receipt) · [订单入口](../../labs/mysql-redis-cart-hold/bridge.py) · [回环 HTTP 与回滚](../../labs/mysql-redis-cart-hold/verify_bridge_http.py) · [双连接争用同一裁决](../../labs/mysql-redis-cart-hold/verify_bridge.py)。
+
+<a id="inventory-service"></a>
+
+### 订单服务不能直读库存库，怎样核验购物车冻结？
+
+**让库存服务查自己的主库。** 订单服务按原操作号找已有裁决。首次建单或撤销时，用双向 TLS 访问库存服务。库存服务确认调用方是获准回查的订单服务，只返回已提交的待决记录。订单端还要逐项核对预留号、操作号、会员和数量。即使 HTTP 返回 200，内容不符也不能建单或撤销。
+
+同库优先[本地事务](#order-handoff)。允许跨库读时可用[直接回查](#prepare-receipt)，少一次服务调用。接口方案可以把库存库连接留在库存侧，但要管理服务身份、超时和库存暂不可售的风险。证书或权限问题先排查授权。查无记录或服务停机就保留冻结，限次退避后按原号重试。交接已完成时以原裁决为准。
+
+2026-12-16，Mac 上两套 MySQL 8.0.46 与回环 HTTPS 联调。停机时保留 5 件，恢复后仅 1 笔订单占用 3 件，另 2 件释放。只验证订单向库存回查单份预留，反向查订单仍由测试代码直读。未验两库原子交接、生产权限或证书轮换。
+
+[命令与两库结果](../../labs/mysql-redis-cart-hold/README.md#inventory-service) · [库存接口与订单客户端](../../labs/mysql-redis-cart-hold/inventory_https.py) · [共用裁决](../../labs/mysql-redis-cart-hold/bridge.py) · [身份、停机与恢复断言](../../labs/mysql-redis-cart-hold/verify_bridge_mtls.py) · [启动脚本](../../labs/mysql-redis-cart-hold/verify-handoff.sh)。
 
 <a id="cross-db-http-recovery"></a>
 
