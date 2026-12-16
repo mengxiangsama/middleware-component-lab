@@ -1,0 +1,17 @@
+groups:
+  - name: orders-coverage
+    rules:
+      - alert: OrdersScrapeUnconfirmed
+        # Keep this list independent of service discovery. One job, one target per ID.
+        expr: |
+          (
+            label_replace(vector(1), "instance", "orders-a", "", "^$")
+            or label_replace(vector(1), "instance", "orders-b", "", "^$")
+          )
+          unless on (instance) (up{job="orders"} == 1)
+        for: 2m
+        labels:
+          job: orders
+          severity: page
+        annotations:
+          summary: "订单实例 {{ $labels.instance }} 持续未成功抓取"

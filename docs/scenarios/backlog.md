@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [订单服务监控](order-service-monitoring.md) | 弹性扩缩容的独立预期名单、多环境同名实例、监控自身停机和新告警投递 | Prometheus 已验[固定两台中一台消失、重回后仍报 503 和恢复成功](../../labs/prometheus-rules/README.md#orders-coverage)。先验证名单变更与发现更新错开时如何判定。 |
 | [目标仓库镜像架构](registry-image-platform.md) | 大型索引、无标记制品与构建证明分类、实际运行时选取、ACR/ACK 鉴权、签名、镜像层、OSS 交接 | 回环 Registry 已验扁平索引、config、[嵌套与缺标签时暂停发布](registry-image-platform.md#unresolved-platform)、[有界全树核对与分支恢复](registry-image-platform.md#tree-audit)及[显式制品声明与标签纠正](registry-image-platform.md#artifact-review)。另验已核对的合成层文件直接在 Linux 主机启动；未验证容器内入口或云平台。 |
 | [卡价日末估值](card-price-as-of-day.md) | 大报表增量定位、并发发布、输入保留和 BI | ClickHouse 22.8 已验有界周期两版差异、旧版回看及沿用日期，另验[日末胜出报价同号冲突拒绝发布](card-price-as-of-day.md#conflicting-quote)，未验多源仲裁、并行与生产发布。 |
 | [卡价小数精度与回填](card-price-precision.md) | 真实接入方、分片本地表、迁移水位与追平 | MySQL → ClickHouse 22.8 单节点小表、扩列与重新回填已测；未运行实际 CDC、Distributed 或 Quick BI。 |

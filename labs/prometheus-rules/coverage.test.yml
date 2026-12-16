@@ -1,0 +1,60 @@
+rule_files: [coverage.yml]
+evaluation_interval: 1m
+tests:
+  - name: missing then failing stays the same incident until a successful scrape
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders",instance="orders-a",zone="east"}'
+        values: '1 stale _ 0 0 1'
+      - series: 'up{job="orders",instance="orders-b"}'
+        values: '1x5'
+      - series: 'up{job="inventory",instance="orders-a"}'
+        values: '1x5'
+      - series: 'up{job="orders",instance="retired"}'
+        values: '0x5'
+    promql_expr_test:
+      - expr: ALERTS{alertname="OrdersScrapeUnconfirmed"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'ALERTS{alertname="OrdersScrapeUnconfirmed",alertstate="pending",job="orders",instance="orders-a",severity="page"}'
+            value: 1
+      - expr: ALERTS{alertname="OrdersScrapeUnconfirmed"}
+        eval_time: 5m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: OrdersScrapeUnconfirmed
+        exp_alerts:
+          - exp_labels: {job: orders, instance: orders-a, severity: page}
+            exp_annotations: {summary: "订单实例 orders-a 持续未成功抓取"}
+
+  - name: a real success resets the timer and both targets can disappear
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders",instance="orders-a"}'
+        values: '1 0 1 stale _ _ 1'
+      - series: 'up{job="orders",instance="orders-b"}'
+        values: '1 _ 1 stale _ _ 1'
+    promql_expr_test:
+      - expr: ALERTS{alertname="OrdersScrapeUnconfirmed"}
+        eval_time: 1m
+        exp_samples:
+          - labels: 'ALERTS{alertname="OrdersScrapeUnconfirmed",alertstate="pending",job="orders",instance="orders-a",severity="page"}'
+            value: 1
+      - expr: ALERTS{alertname="OrdersScrapeUnconfirmed"}
+        eval_time: 2m
+        exp_samples: []
+      - expr: ALERTS{alertname="OrdersScrapeUnconfirmed"}
+        eval_time: 6m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OrdersScrapeUnconfirmed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OrdersScrapeUnconfirmed
+        exp_alerts:
+          - exp_labels: {job: orders, instance: orders-a, severity: page}
+            exp_annotations: {summary: "订单实例 orders-a 持续未成功抓取"}
+          - exp_labels: {job: orders, instance: orders-b, severity: page}
+            exp_annotations: {summary: "订单实例 orders-b 持续未成功抓取"}

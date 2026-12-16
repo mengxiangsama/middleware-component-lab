@@ -4983,5 +4983,98 @@
       "labs/mysql-cohort-payment-ltv/first-day-net.sql",
       "labs/mysql-cohort-payment-ltv/verify_net.py"
     ]
+  },
+  {
+    "question": "订单服务两台只剩一台了，为什么没有抓取失败告警？",
+    "index_cues": [
+      "订单实例从服务发现消失"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/coverage.yml",
+      "labs/prometheus-rules/verify_coverage.py"
+    ]
+  },
+  {
+    "question": "订单实例重新注册还在返回 503，为什么不能发恢复通知？",
+    "index_cues": [
+      "订单实例重回名单仍然503"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/verify_coverage.py",
+      "labs/prometheus-rules/README.md"
+    ]
+  },
+  {
+    "question": "订单服务两台目标同时消失，能分别告警吗？",
+    "index_cues": [
+      "订单双实例同时消失"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/coverage.test.yml"
+    ]
+  },
+  {
+    "question": "订单服务偶尔一次抓取失败，怎么避免立刻叫醒值班人？",
+    "index_cues": [
+      "订单服务短暂抓取失败"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/alerts.test.yml",
+      "labs/prometheus-rules/alerts.yml"
+    ]
+  },
+  {
+    "question": "订单就绪接口明明是 503，为什么 Prometheus 的 up 还是 1？",
+    "index_cues": [
+      "订单就绪探测失败但抓取正常"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-blackbox-http/verify.py",
+      "labs/prometheus-blackbox-http/README.md"
+    ]
+  },
+  {
+    "question": "两个订单实例同时故障，怎样只发一条通知？",
+    "index_cues": [
+      "订单服务告警合并通知"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/verify.py",
+      "labs/alertmanager-webhook/README.md"
+    ]
+  },
+  {
+    "question": "订单集群弹性扩缩容时，能自动同步每一个 Pod 的预期名单吗？",
+    "index_cues": [
+      "订单弹性扩容自动同步预期Pod"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "订单实例从服务发现消失"
+      ],
+      "scenarios": [
+        "order-service-monitoring"
+      ]
+    }
   }
 ]
