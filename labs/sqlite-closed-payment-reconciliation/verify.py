@@ -8,7 +8,8 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Barrier
 
-SCHEMA = """
+# Keep the original two tables usable for the upgrade test.
+TABLES = """
 PRAGMA foreign_keys = ON;
 CREATE TABLE orders (
     id TEXT PRIMARY KEY,
@@ -25,6 +26,45 @@ CREATE TABLE reconciliation (
     ))
 ) STRICT;
 """
+
+
+# Only these four fields contribute to a strong route. A change in the
+# order must invalidate it even if no other provider notification arrives.
+ORDER_GUARD = """
+CREATE TRIGGER review_changed_order
+AFTER UPDATE ON orders
+WHEN OLD.trade IS NOT NEW.trade
+  OR OLD.currency IS NOT NEW.currency
+  OR OLD.amount_minor IS NOT NEW.amount_minor
+  OR OLD.state IS NOT NEW.state
+BEGIN
+    UPDATE reconciliation SET route='CONFLICT'
+     WHERE order_id=NEW.id AND route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND');
+END
+""".strip()
+SCHEMA = TABLES + ORDER_GUARD + ";\n"
+
+
+def install_guard(db):
+    """Upgrade the unmodified lab tables. Never preinstall the trigger separately."""
+    with closing(sqlite3.connect(db, isolation_level=None)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        found = conn.execute("""
+            SELECT sql FROM sqlite_schema
+             WHERE type='trigger' AND name='review_changed_order'
+        """).fetchone()
+        if found is not None:
+            if found[0] != ORDER_GUARD:
+                raise ValueError("unexpected order guard definition")
+            return 0
+
+        # The original rows hold no evidence snapshot. Even a matching
+        # order today cannot exclude an intervening change and reversal.
+        conn.execute(ORDER_GUARD)
+        return conn.execute("""
+            UPDATE reconciliation SET route='CONFLICT'
+             WHERE route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND')
+        """).rowcount
 
 
 @dataclass(frozen=True)
@@ -54,9 +94,9 @@ def classify(fact, trade, currency, amount_minor, state):
     return "CONFLICT"
 
 
-def queue(db, fact, *, force_rollback=False):
+def queue(db, fact, *, force_rollback=False, timeout=5):
     """Only enqueue a review classification; the worker is not in this example."""
-    with closing(sqlite3.connect(db, isolation_level=None, timeout=5)) as conn:
+    with closing(sqlite3.connect(db, isolation_level=None, timeout=timeout)) as conn:
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("BEGIN IMMEDIATE")
         try:
@@ -160,5 +200,7 @@ def verify(db):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("run without -O so that checks execute")
     with TemporaryDirectory(prefix="closed-reconcile-") as folder:
         verify(Path(folder) / "lab.sqlite")

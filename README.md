@@ -162,7 +162,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 你想了解什么 | 入口 |
 | --- | --- |
 | 整车已满 100，限品优惠券怎么还不可用 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md)，MySQL 实测按适用行金额判定。 |
-| 支付宝返回 TRADE_CLOSED，能按未付款关单吗 | [先区分超时和全退](docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，仅有状态则待核查。 |
+| 支付宝返回 TRADE_CLOSED，能按未付款关单吗 | [先区分超时和全退](docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，仅有状态则待核查。若[后来确认付款](docs/scenarios/payment-notify-idempotency.md#order-review-change)，同步更新旧分类。 |
 | 佣金结算通知重放，如何不漏流水也不多转余额 | [佣金结算的双流水](docs/scenarios/commission-settlement-replay.md)，MySQL 8.0 / InnoDB 与 PostgreSQL 分别实测，按流水方向记账。 |
 | 支付回调发了两次，怎样不重复履约 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md)，核对金额、两层幂等和回滚。 |
 | 下单超过 30 分钟没付款，怎样关单而不重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md)，没有 MQ 时先用定时扫描与 MySQL 条件关单；已有 RocketMQ 或 JetStream 时，可参考已联调的消息唤醒加 MySQL 补扫方案。云 ONS 和真实支付未验证。 |

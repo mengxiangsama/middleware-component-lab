@@ -128,7 +128,7 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 [承运商下单结果未知](../scenarios/carrier-create-unknown.md)时先保存稳定意图，再按原引用查单。SQLite 例程分别验证[强停后查原单](../../labs/python-carrier-create-unknown/README.md#worker-killed)、[冲突提交前从收件箱恢复](../scenarios/carrier-create-unknown.md#receipt-inbox)和[冲突落库后重启仍待核查](../scenarios/carrier-create-unknown.md#conflict-review)。承运端使用本机 HTTP 夹具。 首次入库前丢失的响应需有上游副本，见[JetStream 重投与 SQLite 收件关联](../scenarios/carrier-create-unknown.md#receipt-redelivery)。[错票隔离](../scenarios/carrier-create-unknown.md#wrong-ticket)核对隔离写入回滚、提交后强停与原文重放。
 
-[关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。
+[关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。另见[后来付款或交易改绑](../scenarios/payment-notify-idempotency.md#order-review-change)和[SQLite 触发器、旧库升级与回滚](../../labs/sqlite-closed-payment-reconciliation/README.md#order-review-change)。
 
 [发货落库后发布事件](../scenarios/shipment-outbox-event.md)比较本地 Outbox、CDC 及事务消息，分别说明被验证的提交和交付边界。
 

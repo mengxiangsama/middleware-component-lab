@@ -44,6 +44,7 @@
 | 关单告警缺少 ID 或无法解析，重投挡住后续工单 | [按归档位置留证](../../../docs/scenarios/order-unpaid-timeout.md#unidentified-alert) | 仅在来源可信、归档流名永不复用且允许稍后复核时启用。写入失败或原文不符仍不确认。不能按正文去重或自动绑定订单。 |
 | 关单告警同号异文、隔离写入失败，第一条挡住后面的工单 | [冲突留证与恢复投递](../../../docs/scenarios/order-unpaid-timeout.md#ticket-conflict) | 仅当来源可信、事件可识别且允许稍后裁决时启用。原文都已保存并核实再确认。无 ID 的坏消息不能套用，也不能据此关单。 |
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
+| 未付核查入队后确认付款、改绑交易，旧分类仍显示未付 | [关闭通知核查失效](../../../docs/scenarios/payment-notify-idempotency.md#order-review-change) | 识别的是对账表旧结论。同库更新可将它转交人工，旧 WAL 快照需重读。未验证跨库撤回已领取的任务。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
 | 第二份运单回执还没进收件箱，或已收件却未确认消息 | [运单复查重投](../../../docs/scenarios/carrier-create-unknown.md#receipt-redelivery) | 先问原回执是否已持久发布、是否预登记了复查。消息未发布且无副本时无法原样重投，消息已确认也不能解除整票核查。 |

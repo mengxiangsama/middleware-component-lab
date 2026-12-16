@@ -3975,5 +3975,36 @@
       "labs/mysql-spu-daily-limit/schema.sql",
       "labs/mysql-spu-daily-limit/verify_spu.py"
     ]
+  },
+  {
+    "question": "未付款核查已经排队，本地订单后来收到了付款，不再有回调时如何让旧分类失效？",
+    "index_cues": ["未付核查后确认付款"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "同一订单换绑新交易后，只收到关闭状态，为什么还沿用上一笔交易的未付判断？",
+    "index_cues": ["改绑交易沿用未付分类"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "订单已经记为支付成功，SQLite 对账页怎么还显示未付核查？结束旧读事务有用吗？",
+    "index_cues": ["已付订单核查页仍显示未付"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "旧版对账表只有单号和分类，升级时怎样处理没有凭证快照的旧结论，重试会误伤新单吗？",
+    "index_cues": ["关闭对账旧分类升级"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "订单已经付款，怎么跨库自动撤回另一个服务已领走的关单核查任务？",
+    "index_cues": ["跨库自动撤回已领关单核查任务"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["未付核查后确认付款"], "scenarios": ["payment-notify-idempotency"]}
   }
 ]
