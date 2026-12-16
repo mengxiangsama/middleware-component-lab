@@ -34,3 +34,23 @@ go test -mod=readonly -race -v ./...
 
 - [Go singleflight 包和官方示例](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
 - [v0.19.0 上游仓库](https://github.com/golang/sync/tree/v0.19.0)
+
+<a id="scoped-price-flight"></a>
+
+## 同一 SKU 的游客与会员报价不能共用一次查询
+
+**解决什么业务问题？** 公开价格 ¥10.50，会员活动价为真实 ¥0。如果两个请求同时回源，只按 SKU 的合并键无法区分报价。预期两种价格保持独立，但同范围的并发仍只查一次。
+
+**建议怎么使用？** 在身份和会员资格由业务服务验证后，调用 `LoadScoped(ctx, sku, "public")` 或 `LoadScoped(ctx, sku, "member")`；示例假设会员档内完全同价。不要信任从浏览器直接传来的报价范围。合并键用结构化编码的 SKU 和范围；上游按范围查价，返回 `{"segment":"public","priceCents":1050}`，加载器核对响应范围、不符就报错。原 `Load` 仅适合价格不因调用者变化的入口。
+
+- 若不同会员优惠不同，分开查询，或只合并公开基础价再按账号应用优惠；不会因为登录态都为「会员」就共享券价。
+- 如果有共享 HTTP 缓存还需要单独设计键、禁缓存或失效；这个 Go 组件只合并一个进程内的在途调用，不存回源结果。租户、币种、地区或策略版本影响报价时也必须划分范围。
+- 调用方仍可取消自己的等待；不要在负载或超时故障下将无报价当作 ¥0。本例对上游缺失或返回不同报价范围失败，不做默认降级。
+
+```sh
+cd labs/go-singleflight-price
+go test -mod=readonly -race -count=10 -timeout=65s -v ./...
+go vet -mod=readonly ./...
+```
+
+[并发测试](audience_test.go)：分别阻塞游客或会员的第一个 HTTP 响应，同范围第二个调用加入等待，同时另一范围必须先返回自己的价格。两种顺序都是 3 个调用、2 次 HTTP 请求，游客 1050 分、会员 0 分。错档或缺档响应拒绝；原首个调用取消和后续重新回源案例仍通过。2026-12-16，OpenAI 托管 Linux x86_64、Go 1.24.12 与官方 x/sync v0.19.0；仅合成回环报价，未验证真实认证、个性券、持久缓存、代理或集群。

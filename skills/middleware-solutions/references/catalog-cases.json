@@ -4442,5 +4442,19 @@
         "cart-hold-quantity"
       ]
     }
+  },
+  {
+    "question": "同一箱子游客和会员同时查价，Go singleflight 怎么合并请求但不把会员 0 元价给游客？",
+    "index_cues": [
+      "同一箱子游客会员并发回源",
+      "会员零价不能给游客"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/audience_test.go"
+    ]
   }
 ]

@@ -24,12 +24,26 @@ func NewPriceLoader(client *http.Client, endpoint url.URL, upstreamTimeout time.
 
 // Load shares in-flight reads of the same SKU and lets each caller stop waiting independently.
 func (loader *PriceLoader) Load(ctx context.Context, sku string) (int64, error) {
+	return loader.load(ctx, sku, "")
+}
+
+// LoadScoped shares quotes only within an already authorized pricing segment.
+// It does not authenticate a caller or grant access to the member segment.
+func (loader *PriceLoader) LoadScoped(ctx context.Context, sku, segment string) (int64, error) {
+	if segment != "public" && segment != "member" {
+		return 0, fmt.Errorf("unknown pricing segment")
+	}
+	return loader.load(ctx, sku, segment)
+}
+
+func (loader *PriceLoader) load(ctx context.Context, sku, segment string) (int64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 
-	result := loader.calls.DoChan(sku, func() (any, error) {
-		return loader.fetchPrice(sku)
+	key := url.Values{"sku": {sku}, "segment": {segment}}.Encode()
+	result := loader.calls.DoChan(key, func() (any, error) {
+		return loader.fetchPrice(sku, segment)
 	})
 	select {
 	case <-ctx.Done():
@@ -42,7 +56,7 @@ func (loader *PriceLoader) Load(ctx context.Context, sku string) (int64, error) 
 	}
 }
 
-func (loader *PriceLoader) fetchPrice(sku string) (int64, error) {
+func (loader *PriceLoader) fetchPrice(sku, segment string) (int64, error) {
 	// The shared request has its own deadline and can outlive an individual caller.
 	ctx, cancel := context.WithTimeout(context.Background(), loader.upstreamTimeout)
 	defer cancel()
@@ -50,6 +64,9 @@ func (loader *PriceLoader) fetchPrice(sku string) (int64, error) {
 	endpoint := loader.endpoint
 	query := endpoint.Query()
 	query.Set("sku", sku)
+	if segment != "" {
+		query.Set("segment", segment)
+	}
 	endpoint.RawQuery = query.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {
@@ -66,9 +83,13 @@ func (loader *PriceLoader) fetchPrice(sku string) (int64, error) {
 
 	var quote struct {
 		PriceCents *int64 `json:"priceCents"`
+		Segment    string `json:"segment"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&quote); err != nil {
 		return 0, err
+	}
+	if segment != "" && quote.Segment != segment {
+		return 0, fmt.Errorf("price service returned a mismatched segment")
 	}
 	if quote.PriceCents == nil || *quote.PriceCents < 0 {
 		return 0, fmt.Errorf("price service returned an invalid price")
