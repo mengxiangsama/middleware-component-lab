@@ -92,10 +92,10 @@ def verify(api):
            [("kb-pro", 14900)])
 
 
-def main():
+def main(*, exercise=verify, argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--meilisearch", default="meilisearch", help="path to the Meilisearch executable")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     binary = shutil.which(args.meilisearch)
     if binary is None:
         parser.error("Meilisearch executable not found; pass --meilisearch or add it to PATH")
@@ -130,7 +130,7 @@ def main():
             )
             try:
                 wait_for_health(api, server)
-                verify(api)
+                exercise(api)
             except Exception:
                 print(log_path.read_text(errors="replace")[-3000:].replace(key, "[lab key]"))
                 raise

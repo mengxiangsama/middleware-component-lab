@@ -47,3 +47,23 @@ python3 labs/meilisearch-storefront/verify.py --meilisearch /absolute/path/to/me
 - [电商搜索示例](https://www.meilisearch.com/docs/resources/demos/ecommerce) · [过滤条件](https://www.meilisearch.com/docs/capabilities/filtering_sorting_faceting/getting_started) · [查询排序](https://www.meilisearch.com/docs/capabilities/filtering_sorting_faceting/how_to/sort_results)
 - [POST 搜索](https://www.meilisearch.com/docs/reference/api/search/search-with-post) · [查询异步任务](https://www.meilisearch.com/docs/reference/api/async-task-management/get-task) · [局部更新文档](https://www.meilisearch.com/docs/reference/api/documents/add-or-update-documents)
 - [Meilisearch 组件索引](../../docs/components/search-cache.md#meilisearch)
+
+<a id="mysql-title-projection"></a>
+
+## 搜索任务提交后失败或回执没写，不能用旧改名把删除商品搜回来
+
+**解决什么问题？** 商品 101 改名为 `compact adapter` 后又删除。旧改名信号晚到，若把信号里的旧完整文档覆盖到搜索索引，会复活已经删除的商品。另一方面，Meilisearch 的 HTTP 202 表示入队，不等于写索引完成。
+
+**怎么用？** MySQL 是商品标题权威源。按稳定 SKU 保存最后版本和要发布的完整标题，删除留带版本的标记。使每条变化提交后自然变成“源版本大于索引已确认版本”。单发布者扫描或被按 SKU 的信号唤醒，从 MySQL 重读当前事实再送 Meilisearch；等任务 `succeeded` 才记录**实际提交**的版本。任务失败、结果未知、写进度失败时保留差额，下一次重读同一 SKU 扫尾。不消费旧消息自带的标题或删除标记。若目录本身在单机 SQLite，原有同事务 FTS5 方案不需要处理远端进度。
+
+1. 商品管理入口使用[表结构](mysql-projection.sql)和[事务与回放](verify_mysql_projection.py)。示例已经有可信逐 SKU 单调版本。重放同版本同值保持原态，内容不同或旧版不覆盖。显式、较新版本才恢复商品。
+2. 同一个串行发布者从差额队列逐 SKU 推送完整标题（POST 替换文档）或删文档。实际商品索引若还有价格和类目，替换时要提交完整投影，不要用只有标题的示例覆盖其他字段。
+3. 按[异步任务状态文档](https://www.meilisearch.com/docs/capabilities/indexing/tasks_and_batches/async_operations)区分 202 与任务成功；无成功确认时勿推进进度。也不能用新读取的源版本冒充本次提交版本。运营验收需同时对照源版本、进度和实际搜索结果。删除标记保留多久取决于重放与回灌能力；本例不清理标记。
+
+```sh
+sh labs/meilisearch-storefront/verify-mysql-projection.sh
+```
+
+运行要求：非 root Linux x86_64、Python 3/pip、curl 与 dpkg-deb，首次下载固定版 Meilisearch 大约 341 MiB。[运行脚本](verify-mysql-projection.sh) · [Meilisearch 1.58.0 发行页](https://github.com/meilisearch/meilisearch/releases/tag/v1.58.0) · [原搜索、过滤、排序回归](verify.py)。
+
+2026-12-16，北京时间，OpenAI 托管 Debian 13，CPython 3.12.16/PyMySQL 1.1.2；MySQL 8.0.46（回环 TLS）与 Meilisearch 1.58.0（回环 HTTP）。真实缺主键任务入队后失败，进度不动。另一次改名任务成功后，在写进度前注入失败且删除已提交；新连接按差额补扫执行最新删除，`adapter=[]`、`charger=[sku102]`。旧改名不复活，显式升版后 `lamp=[sku101]`。未验证实际服务进程崩溃、HTTP 回包丢失、未知任务还在执行时的乱序、多发布者、CDC、生产索引、全量重建及性能；本例不是跨组件原子提交，索引有短暂滞后。

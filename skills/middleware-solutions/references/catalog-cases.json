@@ -3911,5 +3911,11 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["快递错票回执卡住下一票"], "scenarios": ["carrier-create-unknown"]}
+  },
+  {
+    "question": "MySQL 删除商品后 Meilisearch 旧改名信号晚到，索引任务失败或没记进度，怎么防止商品复活？",
+    "index_cues": ["Meilisearch异步任务失败不推进", "旧改名信号不能复活已删商品"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/meilisearch-storefront/README.md", "labs/meilisearch-storefront/mysql-projection.sql", "labs/meilisearch-storefront/verify_mysql_projection.py", "labs/meilisearch-storefront/verify-mysql-projection.sh", "labs/meilisearch-storefront/verify.py"]
   }
 ]

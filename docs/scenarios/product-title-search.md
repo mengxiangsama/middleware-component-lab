@@ -58,3 +58,11 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 3. 运行 `python3 -B labs/sqlite-fts5-product-index/verify_suppliers.py`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_suppliers.py)、[Mac 固定版本脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)和[接入代码、查询与输出](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 
 2026-12-16，Mac ARM64、SQLite 3.50.4 和 3.51.3。切换后 `adapter=[101]`、`charger=[102]`，甲的第 901 版不能覆盖乙。验证了删除后重建、同名升版、切走再切回、整批回滚和提交繁忙。限本地文件库和合成数据，未实测供应商接口、审批系统或跨机同步。
+
+<a id="mysql-title-projection"></a>
+
+## MySQL 商品已删，Meilisearch 不应被晚来的改名信号复活
+
+旧信号只用来唤醒，不作为当前文档内容。由一个串行发布者重读 MySQL 的标题版本或删除标记，等索引任务成功才记录实际应用的版本。失败或没记下成功回执时从源表重扫：商品已删就发删除，不重放旧改名内容。小型本地目录若能和 FTS5 同事务，仍优先用前面的同库方案。
+
+[运行与效果](../../labs/meilisearch-storefront/README.md#mysql-title-projection) · [表结构](../../labs/meilisearch-storefront/mysql-projection.sql) · [事务、索引补扫和实测](../../labs/meilisearch-storefront/verify_mysql_projection.py) · [运行脚本](../../labs/meilisearch-storefront/verify-mysql-projection.sh) · [搜索任务和原回归](../../labs/meilisearch-storefront/verify.py)。两套真实引擎验证任务失败及进度未写时恢复，不等同于外部消息、真实断网与多发布者联调。
