@@ -5650,3 +5650,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 同一 Python 进程通过真实回环 HTTPS 查询库存。反向恢复仍直读订单库，未测生产隔离、业务用户授权、证书轮换或跨库多 SKU。回归双库直读争锁、回环 HTTP 断线、同库单份和整单。JDK 21、Maven 3.9.11 根工程 `verify` 通过，14 项中 3 项跳过。
 - Skill 格式、链接、52 场景和 500 个标注用例通过。从禁止直读、同一签发机构仍被拒和停机重试找到本例，反向查单的双向 TLS 与证书轮换保留为缺口。另抽查关单、结算、撤券、快递。未安装或调用客户端 Skill。
 - 测试进程退出，临时证书、实例、数据、发行包、独立依赖和构建产物已清理。Docker 仅清点。一次性检出等待远端确认。
+
+## 2026-12-16 19:00（北京时间）Go 查价合并区分游客和会员
+
+- [访客有效价](scenarios/box-list-price-view.md#scoped-price-flight)已有 Java 展示和无共享整页缓存模式；现有 Go 加载器只合并同 SKU，未给两种报价同时回源的做法。参考 [x/sync v0.19.0 DoChan 实现](https://github.com/golang/sync/blob/v0.19.0/singleflight/singleflight.go)及[官方包示例](https://pkg.go.dev/golang.org/x/sync/singleflight)。建议在已通过身份及报价资格核验后按 SKU 和可信报价范围合并，个人券另算；[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cb3b36674e3fd75b1f91cf663d6413075868d8eb)。
+- OpenAI 托管 Linux x86_64，校验官方 Go 1.24.12 发行包，真实 x/sync v0.19.0 与 Go 回环 HTTP 服务。在 `labs/go-singleflight-price` 执行 `go test -mod=readonly -race -count=10 -timeout=65s ./...` 和 `go vet -mod=readonly ./...`。游客先发或会员先发，两种顺序均为 3 个调用、2 次上游 GET，游客 1050 分、会员真零；错档和缺档响应被拒。原等待方取消及下一次重新回源实测仍通过。远端购物车联调更新先快进保留，再重跑 Go 和 Skill 检查。不含账户资格、租户、个性券、持久缓存或现网接入。
+- Skill 格式、52 场景/501 标注样例、项目发现正反检查通过，演练区分在途合并与整页缓存、访客视图与账户券，无模型调用。临时官方包、Go 模块和编译缓存已移除，仅给本轮临时只读缓存目录补写权限后删除，未动共享缓存；无容器或镜像，JAR 基线不变。一次性检出在远端核对后清理。
