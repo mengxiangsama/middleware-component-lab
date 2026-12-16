@@ -6,6 +6,10 @@ from publishers import stage
 from release import validate_bundle
 
 
+class Retired(Exception):
+    """The ID stays reserved but the original edit can no longer be verified."""
+
+
 def receipt_key(request):
     if not isinstance(request, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request):
         raise ValueError("invalid publication request")
@@ -13,8 +17,11 @@ def receipt_key(request):
 
 
 def lookup(db, request):
-    """Return (approval revision in etcd, original request) or (0, None) if not observed."""
-    return db.read(receipt_key(request))
+    """Return the full receipt or (0, None). A retired ID is neither of these."""
+    mod, record = db.read(receipt_key(request))
+    if record is not None and "retired" in record:
+        raise Retired("publication details retired; do not reuse the ID")
+    return mod, record
 
 
 def publish(db, root, request, revision, files, *, expected, expected_mod):
@@ -31,7 +38,7 @@ def publish(db, root, request, revision, files, *, expected, expected_mod):
     # Read the receipt AFTER the current approval. If another submission advanced
     # the approval first, its receipt is already visible. A later race hits the CAS.
     mod, current = db.read(ACTIVE)
-    saved_mod, saved = db.read(key)
+    saved_mod, saved = lookup(db, request)
     if saved_mod:
         if saved != record:
             raise Conflict("publication request was used for a different edit")
@@ -44,7 +51,7 @@ def publish(db, root, request, revision, files, *, expected, expected_mod):
     stage(root, snapshot, frozen)
     applied = db.put_many_if({ACTIVE: target, key: record}, [(ACTIVE, mod), (key, 0)])
     # Success and a competing submission of this request both have durable evidence.
-    saved_mod, saved = db.read(key)
+    saved_mod, saved = lookup(db, request)
     if saved_mod and saved == record:
         return saved_mod, not applied
     if applied:

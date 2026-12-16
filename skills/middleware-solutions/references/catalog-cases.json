@@ -4215,5 +4215,68 @@
         "carrier-create-unknown"
       ]
     }
+  },
+  {
+    "question": "仓区配额发了新版，能删掉原发布回执吗？迟到的客户端用旧号改发第 4 版会怎样？",
+    "index_cues": [
+      "配额发布回执明细回收",
+      "仓区配额旧发布号复用"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/retention.py",
+      "labs/pyyaml-warehouse-quota/verify_retention.py",
+      "labs/pyyaml-warehouse-quota/receipts.py",
+      "labs/pyyaml-warehouse-quota/admission.py"
+    ]
+  },
+  {
+    "question": "仓库配额的回收许可撤销后又重新签发，原任务会误用新许可吗？",
+    "index_cues": [
+      "配额回收许可撤销重签"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/retention.py",
+      "labs/pyyaml-warehouse-quota/verify_retention.py",
+      "labs/pyyaml-warehouse-quota/admission.py"
+    ]
+  },
+  {
+    "question": "配额回执回收时没收到回复，两个任务同时重试，原拣货计划会被重算吗？",
+    "index_cues": [
+      "配额回收丢响应重试"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/retention.py",
+      "labs/pyyaml-warehouse-quota/verify_retention.py",
+      "labs/pyyaml-warehouse-quota/verify_etcd.py"
+    ]
+  },
+  {
+    "question": "etcd 历史已压缩，仓区配额发布只留回收标记，能从标记还原当时两仓的文件摘要吗？",
+    "index_cues": [
+      "仅从配额回收标记还原两仓摘要"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "配额发布回执明细回收"
+      ],
+      "scenarios": [
+        "warehouse-quota-reload"
+      ]
+    }
   }
 ]

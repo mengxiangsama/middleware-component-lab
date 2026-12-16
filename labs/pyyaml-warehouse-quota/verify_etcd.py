@@ -63,7 +63,7 @@ def pause_before_txn(db, root, attempt, change, *, submit=register):
     assert db.read(plan_key(attempt)) == (0, None)
 
 
-def without_reply(db, observed_key):
+def without_reply(db, observed_key, *, previous_mod=0):
     """Send one real transaction, let another connection observe it, skip the response."""
     class Unread(Gateway):
         def post(self, path, payload):
@@ -74,7 +74,7 @@ def without_reply(db, observed_key):
                                {"Content-Type": "application/json"})
                 # Observe the commit independently. Never consume the sender's response.
                 deadline = time.monotonic() + 4
-                while not db.read(observed_key)[0]:
+                while db.read(observed_key)[0] == previous_mod:
                     if time.monotonic() > deadline:
                         raise AssertionError("commit not observed")
                     time.sleep(0.02)

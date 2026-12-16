@@ -14,8 +14,8 @@ from verify_etcd import DEMAND, V1, V2, exercise, isolated_etcd, must_raise, wit
 from verify_publishers import OTHER, V3, confirm
 
 
-def check_compaction(db, old_mod, current_mod, original):
-    request = {"key": encode(ACTIVE), "revision": str(old_mod)}
+def check_compaction(db, old_mod, current_mod, original, *, key=ACTIVE):
+    request = {"key": encode(key), "revision": str(old_mod)}
     historical, = db.post("kv/range", request)["kvs"]
     assert json.loads(b64decode(historical["value"])) == original
     db.post("kv/compaction", {"revision": str(current_mod)})

@@ -54,6 +54,12 @@ class Gateway:
 
     def put_many_if(self, values, conditions):
         """Apply all distinct keys at one revision, or leave them all untouched."""
+        return bool(self.mutate_if(values, conditions))
+
+    def mutate_if(self, values, conditions, *, delete=()):
+        """Return the transaction revision, or zero if any comparison failed."""
+        if set(values).intersection(delete) or len(set(delete)) != len(delete):
+            raise ValueError("each key may only be modified once")
         comparisons = []
         for name, revision in conditions:
             # Zero denotes absence. Nonzero is the observed key modification revision.
@@ -63,8 +69,10 @@ class Gateway:
         writes = [{"request_put": {"key": encode(key),
                                    "value": encode(json.dumps(value, sort_keys=True))}}
                   for key, value in values.items()]
+        # No range_end: delete exactly the named keys, never a prefix.
+        writes.extend({"request_delete_range": {"key": encode(key)}} for key in delete)
         result = self.post("kv/txn", {"compare": comparisons, "success": writes})
-        return result.get("succeeded", False)
+        return int(result["header"]["revision"]) if result.get("succeeded") else 0
 
 
 def approval_identity(plan):

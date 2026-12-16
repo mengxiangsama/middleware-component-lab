@@ -128,7 +128,7 @@ python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
 python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
 ```
 
-macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、pip、curl、unzip、shasum。在临时目录安装依赖，依次验证计划登记、[同机多发布者](#concurrent-publishers)与[按发布号查回执](#publication-receipt)，退出时清理。
+macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、pip、curl、unzip、shasum。在临时目录安装依赖，依次验证计划登记、[同机多发布者](#concurrent-publishers)、[按发布号查回执](#publication-receipt)和[按许可回收回执明细](#receipt-retirement)，退出时清理。
 
 ```sh
 (
@@ -148,6 +148,7 @@ macOS arm64 也可直接在仓库根运行下方脚本，使用 Python 3.10+、p
   python3 -B labs/pyyaml-warehouse-quota/verify_etcd.py
   python3 -B labs/pyyaml-warehouse-quota/verify_publishers.py
   python3 -B labs/pyyaml-warehouse-quota/verify_receipts.py
+  python3 -B labs/pyyaml-warehouse-quota/verify_retention.py
 )
 ```
 
@@ -257,7 +258,7 @@ PASS killed after approval: v4 visible, repeat=REPLAY, recovered attempt=6/15
 1. **打开编辑页**时保存业务版本 `expected` 和批准键的 `mod_revision` 即 `expected_mod`。提交前保存不可复用的发布号、目标版本和两仓文件原始字节。文件按仓分别算摘要，即使只改了空白也视为不同输入。绑定的是请求，操作员身份仍需上层鉴权。
 2. **发布接口**调用 [receipts.publish](receipts.py)。再次收到已成功的请求时，只有原基线、目标版和两仓摘要完全相同才回原修订。新请求必须基于现行批准、业务版本递增，并通过[两仓文件校验](release.py)与[目录交付](publishers.py)。落盘只表示候选已就位。
 3. **生效点**在 [Gateway.put_many_if](admission.py)。用 `/v3/kv/txn` 比较批准键修改修订没有变化且 `publications/<发布号>` 不存在，再同时写批准键和回执键。两键具有同一提交修订。两人提交相同版本和文件，只有获批的发布号有记录。若同号并发，条件失败方再读该号，精确匹配才当重放。
-4. **超时或重启**先调用只读的 `lookup(db, request)`。返回原提交修订和请求内容时，核对原始编辑数据。这里的修订是 etcd 写入序号，业务版本另从 `receipt["approved"]["revision"]` 读取。返回 `(0, None)` 只表示查询时没看到成功回执，原事务仍可能在途。仍允许生效时才用原号原参重试，收到 `Conflict` 先查清差异。服务不可达时不要推断失败。现行批准缺失时停止新发布，历史回执不能授权自动恢复。
+4. **超时或重启**先调用只读的 `lookup(db, request)`。返回原提交修订和请求内容时，核对原始编辑数据。这里的修订是 etcd 写入序号，业务版本另从 `receipt["approved"]["revision"]` 读取。启用[明细回收](#receipt-retirement)后，`Retired` 表示号码已保留但编辑内容不再可查。返回 `(0, None)` 只表示查询时没看到成功回执，原事务仍可能在途。仍允许生效时才用原号原参重试，收到 `Conflict` 先查清差异。服务不可达时不要推断失败。现行批准缺失时停止新发布，历史回执不能授权自动恢复。
 5. **调度**继续按拣货尝试号调用 [plan](publishers.py)。查到早先的成功回执不会切换现行批准，也不会重新派发已登记的计划。
 
 ### 最小运行与结果核对
@@ -310,6 +311,51 @@ PASS missing active key: historical receipt readable, no new approval or receipt
 
 - [未读回复用例](verify_etcd.py)把真实事务送至网关，用独立连接观察提交后关闭发送连接，未读取响应。先读到第 2 版历史，再按第 3 版的修订执行压缩，确认旧修订查询明确返回已压缩。原发布回执仍是单独保留的当前键值，重试前后批准键的值与修订都未变。
 - 两个线程交付目录后同步竞争。同号同内容一次提交、一次重放。不同号同内容或同号不同内容均仅一方获批。另核对缺仓不留成功记录、同号改基线或目标版被拒、删除批准键后不自动初始化。
-- 只保留成功回执，不记录所有尝试。旧版发布未写回执时不能追溯补证。回执键不设租约，在需要追查或可能重试期间不得清除或复用。历史压缩只移除旧修订。整库回档可能连新写入的回执一起丢失，需要备份之外的独立证据。未验证回执回收、持续审计存档、集群切换、etcd 和文件一同回退、跨机共享盘或实际设备执行。
+- 只保留成功回执，不记录所有尝试。旧版发布未写回执时不能追溯补证。回执键不设租约，在需要追查或可能重试期间不得清除或复用。历史压缩只移除旧修订。整库回档可能连新写入的回执一起丢失，需要备份之外的独立证据。这组测试不含[按许可回收回执明细](#receipt-retirement)，也未验证持续审计存档、集群切换、etcd 和文件一同回退、跨机共享盘或实际设备执行。
 
 [etcd 事务与修订](https://etcd.io/docs/v3.6/learning/api/#transaction) · [历史压缩](https://etcd.io/docs/v3.6/op-guide/maintenance/) · [官方事务与压缩示例](https://github.com/etcd-io/etcd/blob/v3.6.8/tests/integration/clientv3/examples/example_kv_test.go) · [场景选择](../../docs/scenarios/warehouse-quota-reload.md#publication-receipt)
+
+<a id="receipt-retirement"></a>
+
+## 两仓配额已经换版，旧发布回执可以删吗？
+
+**解决什么业务问题？** 第 2 版发布号 `tighten` 已经用过，第 3 版正在生效。如果删掉 `publications/tighten`，迟到的客户端以第 3 版为基线再次使用这个号，可能把第 4 版发布成功。以后再查同一个号就会得到另一份审批。
+
+**建议怎么使用？** 只要仍需按原参数重试、对账或举证，就[保留完整回执](#publication-receipt)。若这些要求均已结束，又要禁止旧号复用，先由可信业务方逐笔许可，再把旧值替换成仅保存原回执修订和许可修订的标记。原键不删除、不设过期。标记可以阻止重用，不能重建两仓文件摘要或核对当年的编辑内容。
+
+### 接入位置和恢复
+
+1. **先升级读写方。** [`lookup` 和 `publish`](receipts.py) 都区分三种情况。完整回执按原请求核对。查不到键时仍不能推断发布失败。遇到标记时抛出 `Retired`，停止自动重试，提示明细已回收。不要拿标记自身的修改修订冒充原发布结果。确需一次新编辑时重新读取现行批准并申请新号。
+2. **在业务确认结束后签发许可。** 从原回执读出 etcd 的 `mod_revision` 作为 `receipt_mod`。签发方调用 [`authorize(db, request, receipt_mod)`](retention.py)，保存它返回的 `permit_mod`。该操作检查原回执未改变，现行批准的业务版本和修订均更新。发布了新版不自动触发回收。演示用显式调用代表人工决定，未实现审批系统或保留期计算。
+3. **需要暂停时**，用 `revoke(db, request, permit_mod)` 在许可键留下撤销记录。重新批准时须把返回的撤销修订作为 `revoked_mod` 传给 `authorize`。旧任务不能自行换成新许可。若回收先提交，撤销会失败，无法凭标记恢复明细。
+4. **回收任务**固定携带发布号、原回执修订和本次许可修订，调用 `retire(db, request, receipt_mod, permit_mod)`。[etcd 条件事务](admission.py)同时比较现行批准、原回执和许可的修改修订，原位写标记并删除这一张许可。若发生换版、许可变化或批准缺失，保留证据并重新核查。不要对回执前缀做范围删除。
+5. **响应丢失时**，回收任务以相同三项输入复核。首个提交返回 `RETIRED`，匹配原标记时返回 `REPLAY`，不会再改键。这里的重放仅指回收操作。拣货方仍按[原尝试号查计划](publishers.py)，不重发任务、不删除候选目录。
+
+### 运行与结果核对
+
+使用 Python 3.10+、[PyYAML 6.0.3](requirements.txt) 和 etcd 3.6.8。把本机 `etcd` 可执行文件放入 PATH 或设置 `ETCD_BIN`。从仓库根执行下列命令。macOS arm64 也可以直接运行[临时安装与回归脚本](#etcd-picking-admission)。
+
+```sh
+python3 -B labs/pyyaml-warehouse-quota/verify_retention.py
+```
+
+[完整断言](verify_retention.py)通过[回环启动器](../etcd-packing-route-mod-revision/verify.py)顺序启动两个独立临时节点。第一个节点故意直接删除旧回执，第二个节点验证按许可回收。2026-12-16，macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3、etcd 3.6.8（`4e814e2`）实测。关键输出如下。
+
+```text
+PASS unsafe deletion: same publication id accepted again, v2 -> v4
+PASS active v2 protected; v3 alone cannot retire v2, exact edit still replayable
+PASS permit revoked and reissued: stale grant, retire and revoke rejected
+PASS unread retirement reply: value bytes 249->31, permit absent, stable replay
+PASS compacted: retired ID blocks original and v4 edits; v3 unchanged, old=9/21 new=6/15
+PASS cutover before retirement: stale transaction left receipt and permit intact
+PASS two collectors: one RETIRED, one REPLAY, permit consumed
+PASS delayed publisher readback: Retired, not a new approval revision
+PASS missing approval: retained full receipt and permit
+```
+
+- 换版后没许可，原编辑仍能重放。读完旧许可后撤销并以相同内容重新签发，迟到的回收不能用掉新许可。两个回收者在写入前会合，最终只有一次改变状态。
+- [丢回复用例](verify_etcd.py)不读取事务回复，由另一连接观察原键修订确实改变。重试后标记未变。旧版审批回执的当前值由 249 缩至 31 字节，这是本次输入的值长度。每个编号仍占一个键，未测磁盘释放量。
+- [历史查询与压缩](verify_receipts.py)先确认原修订还能读出完整内容，压缩后该历史查询才失效。当前标记仍挡住原参数重发及同号改发第 4 版。旧批次保持东仓 9、西仓 21，新批次按第 3 版登记 6/15。
+- 模拟发布已提交但回读太晚，期间经历换版和明细回收，原调用得到 `Retired`。仍需向调用方证明结果的业务应延长保留。未验全库回档、跨机切换、实际审批授权、独立审计归档或设备派单。
+
+[etcd 事务](https://etcd.io/docs/v3.6/learning/api/#transaction) · [3.6.8 请求定义](https://github.com/etcd-io/etcd/blob/v3.6.8/api/etcdserverpb/rpc.proto) · [历史压缩与空间整理](https://etcd.io/docs/v3.6/op-guide/maintenance/) · [返回仓区配额场景](../../docs/scenarios/warehouse-quota-reload.md#receipt-retirement)

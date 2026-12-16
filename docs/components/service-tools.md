@@ -37,6 +37,8 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 ## etcd
 
+对已结束追查的历史配额发布，可[按许可回收明细并保留发布号](../scenarios/warehouse-quota-reload.md#receipt-retirement)。当前键仍在，旧号不能再次使用。若要查当时两仓的文件摘要，需保留完整回执。
+
 [多个进程竞争发布拣货配额](../scenarios/warehouse-quota-reload.md#concurrent-publishers)时，用编辑开始时看到的批准键修订做条件切换。见[双进程竞争与批准前后强停](../../labs/pyyaml-warehouse-quota/README.md#concurrent-publishers)。如果要在换版后核实哪次请求获批，见[同一事务写批准键和发布回执](../scenarios/warehouse-quota-reload.md#publication-receipt)。
 
 [拣货配置恢复旧备份或校验后配额收紧](../scenarios/warehouse-quota-reload.md#etcd-picking-admission)时，在同一事务中核对批准键的 `mod_revision` 和尝试号是否可用，再登记计划。见[PyYAML 与 etcd 重启、竞争和回执实测](../../labs/pyyaml-warehouse-quota/README.md#etcd-picking-admission)。
