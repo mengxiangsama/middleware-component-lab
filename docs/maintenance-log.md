@@ -5816,3 +5816,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64、真实 MySQL 8.0.46/InnoDB、PyMySQL 1.1.2。`sh labs/mysql-cohort-payment-ltv/verify.sh --net` 与 `--dashboard` 通过。三人首日实收 200 分，次日三笔退款 35 分归回 D0，净 165 分、人均 55 分；同号跨源、次日零点、接收截止、单源待统计与超退核查均核对。未验实际渠道、账务、BI 或多日净额。
 - Skill：52 场景、576 问例、格式和云端本地发现有无对照通过，无模型调用或用户客户端测试。
 - 清理：隔离 MySQL、发行件、驱动、临时目录与发现入口已清；无镜像、无 JAR 变化，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f07c366d8c014174e4eb48b8a9c06acddd82951d)。
+
+## 2026-12-17 06:30（北京时间）· 订单服务从发现名单消失
+
+- 两台订单服务只剩一台有指标，仍可能查不到任何抓取失败。[选型与接入](scenarios/order-service-monitoring.md#orders-coverage)按独立预期名单核对抓取，区分接口就绪与通知分组。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb5fff12d8a5052d09f736cbcbe59eeff8a3a555)。
+- macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。[真实抓取与关键输出](../labs/prometheus-rules/README.md#orders-coverage)覆盖移除 A、B 持续可抓、A 等待后触发、以 503 重新加入时告警起点不变、双成功后解除。模拟两个 HTTP 指标端，未接订单应用、动态集群或通知端。
+- 五组规则样本通过。错误比较、提前报警、混入其他任务三份副本均被测试拦截。OpenJDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接和目录通过，53 个场景、583 条标注问法。六问找到证据，弹性名单保留缺口，另查 13 条原有线索。未安装或调用客户端 Skill。
+- 测试进程已退出，发现文件、临时库、发行包、反例、独立依赖、JAR 和编译目录已清理。Docker 仅清点。
