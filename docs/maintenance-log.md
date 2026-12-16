@@ -5733,3 +5733,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、PyYAML 6.0.3、etcd 3.6.8。[运行和输出](../labs/pyyaml-warehouse-quota/README.md#snapshot-recovery)最终版三次一致。一次快照分三次还原，验证修订复用、旧 12/30 被拦、纠正后新批 9/21、原号缺回执仍暂停、发送前退出和提交后未读响应。三份同退会重复登记，未测实际派单、独立介质和多机切换。
 - 官方归档整组 38 项断言输出、11 项单元测试及共享启动器回归通过。JDK 21.0.5、Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接、52 场景和 537 条标注用例通过。双回档由缺口改为有条件命中，核对 5 个问法及发货、退款、关单等旧场景。旧备份证明后来审批和真实设备核对仍缺证据。未安装或调用客户端 Skill。
 - 测试进程已退出，临时 etcd、快照、SQLite、两仓目录、下载与独立依赖及构建产物已清理。Docker 仅清点。
+
+## 2026-12-17 00:00（北京时间）MySQL：限品券和整单满减分到原订单行
+
+- [限品券报价](scenarios/coupon-scoped-threshold.md#discount-line-snapshot)已有整单应付，补充允许叠加且约定先券后整单分配的情况下，如何冻结退款需要的原行实付。参照 [窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[整数除法](https://dev.mysql.com/doc/refman/8.0/en/arithmetic-functions.html)和 [MySQL 8.0.46 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.cc)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e325a109ef282776ebfa0bfe486c9e66423160bd)。
+- OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 和 PyMySQL 1.1.2 回环 TLS。两次执行 `sh labs/mysql-order-discount-allocation/verify.sh`：按余数、原行 ID 分尾差；原 200 分分掉券 1、促销 2，三行 50/50/97 共 197 分。限品券不分给不适用行；原报价资料更正后已定稿仍 50/50/97；写后提交前故障注入回滚 0 行。全免、无券只有整单优惠、无券基数却有券额的拒绝均验。只实测分摊和同库快照，不含真实规则、发券、创建订单的其他部分或退款渠道。
+- 原 `mysql-coupon-scope/verify.sh --promotion` 报价回归通过；脚本语法、差异、Skill 格式、52 场景/538 标注用例和项目发现正反通过，无模型/用户客户端调用。隔离实例、数据、发行包、驱动均清理，JAR 基线一致，无容器、镜像和共享缓存变化。远端确认后回收一次性检出。
