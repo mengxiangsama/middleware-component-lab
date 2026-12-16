@@ -1,5 +1,8 @@
 """Cross-instance handoff contracts; calls below use separate database connections."""
+from contextlib import closing
 from typing import NamedTuple
+
+import pymysql
 
 from verify import execute, tx
 
@@ -44,10 +47,10 @@ def sweep(c, hold_id):
         return True
 
 
-def decide(c, f, wanted):
+def _decide(c, f, wanted):
     if wanted not in ("COMMIT", "ABORT"):
         raise ValueError("invalid terminal decision")
-    # Caller has an authenticated prepare receipt for the exact operation and payload.
+    # Internal write step. External requests go through decide_prepared first.
     with tx(c):
         execute(c, """
             INSERT INTO verdict(op,hold_id,member,qty,decision) VALUES(%s,%s,%s,%s,'PENDING')
@@ -67,6 +70,34 @@ def decide(c, f, wanted):
 def lookup(orders, operation):
     rows = execute(orders, "SELECT hold_id,member,qty,decision FROM verdict WHERE op=%s", (operation,))
     return rows[0] if rows else None
+
+
+def decide_prepared(orders, inventory_config, f, wanted):
+    """Use a fresh order connection in autocommit mode and a trusted inventory primary."""
+    if (wanted not in ("COMMIT", "ABORT") or not isinstance(f.operation, bytes)
+            or not 0 < len(f.operation) <= 64
+            or any(type(n) is not int or n <= 0 for n in (f.hold_id, f.member, f.qty))):
+        return "CONFLICT"
+
+    prior = lookup(orders, f.operation)
+    if prior is not None:
+        if prior[:3] != (f.hold_id, f.member, f.qty):
+            return "CONFLICT"
+        if prior[3] in ("COMMIT", "ABORT"):
+            return prior[3]
+
+    # Never share the writer's transaction or start a new reservation during verification.
+    with closing(pymysql.connect(**inventory_config)) as reader:
+        execute(reader, "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
+        rows = execute(reader, "SELECT op,member,qty,state FROM reserved WHERE hold_id=%s",
+                       (f.hold_id,))
+    if not rows or rows[0][3] != "FENCED":
+        return "WAIT"
+    if rows[0][:3] != (f.operation, f.member, f.qty):
+        return "CONFLICT"
+
+    # Only an order verdict can end FENCED. A competing verdict wins inside _decide().
+    return _decide(orders, f, wanted)
 
 
 def recovery(inventory, orders, f):

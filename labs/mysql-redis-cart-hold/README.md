@@ -99,7 +99,7 @@ PASS sweep: returned 4 once; old release and 4@2 replay leave new hold 202 at 1@
 1. **库存先准备**：锁原预留，确认仍属于该会员且未过期，再持久写入待决标记。原购物车扫尾只能处理普通未移交的过期预留。在生产服务间传可信准备回执，而非把客户端所给预留 ID 当凭证。
 2. **订单再裁决**：用同一个操作号及一致载荷，订单库将订单和提交裁决一起写入；撤销先写永久的拒绝记录，阻止迟到的提交。反向请求不能翻转已决定的结果。不能用查无记录代替撤销，也不能按缓存/延迟副本判断。
 3. **库存恢复**：后台用原号查订单主库。只接受完全匹配的裁决，再以库存行锁把待决转为订单占用或可售。确认撤销后，本例直接归还；若业务要转回仍有效购物车，需要单独定义期限和授权。重试同裁决不重复归还。未知期间库存会继续被占，应告警、补扫或人工核查，不为了可用性静默放回。
-4. **边界**：该步骤是单份预留的裁决与恢复，不是 XA 或生产级跨库框架。真正接入还需服务认证、准备凭证校验、可靠触发、最大保留与人工处置；在仍可能重放的窗口内不可删除裁决记录。示例用状态分账核对数量，未联调实际库存扣减、下一次下单抢购、Redis、实际网络断线、支付或主从切换。
+4. **边界**：该步骤是单份预留的裁决与恢复，不是 XA 或生产级跨库框架。单份准备凭证已有[主库回查实测](#prepare-receipt)，接入还需服务认证、可靠触发、最大保留与人工处置；在仍可能重放的窗口内不可删除裁决记录。示例用状态分账核对数量，未联调实际库存扣减、下一次下单抢购、Redis、实际网络断线、支付或主从切换。
 
 执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge`，环境依赖同上。脚本启动两个独立的 MySQL Server，验证不同端口与 server UUID；跨侧不能在本地事务写对方表。[交接与裁决](bridge.py) · [两库测试及表结构](verify_bridge.py)。
 
@@ -125,7 +125,7 @@ sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http
 sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge
 ```
 
-2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、CPython 3.12.16/PyMySQL 1.1.2、两个独立 MySQL 8.0.46/InnoDB＋回环 TCP/HTTP。[客户端判定](bridge_http.py) · [SQL 状态转换](bridge.py) · [服务端断线实测](verify_bridge_http.py) · [运行脚本](verify-handoff.sh)。HTTP 仅是隔离测试用的内网契约，不带生产鉴权或加密；实际部署要做服务身份、准备凭证绑定和超时退避，并校验主库一致读。未测 Redis、支付、真实网关与负载、多 SKU 跨实例、主从切换、真实可售数量再次分配或长期扫尾。参照 [MySQL COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html)、[Python HTTP 客户端](https://docs.python.org/3.12/library/http.client.html)。
+2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、CPython 3.12.16/PyMySQL 1.1.2、两个独立 MySQL 8.0.46/InnoDB＋回环 TCP/HTTP。[客户端判定](bridge_http.py) · [SQL 状态转换](bridge.py) · [服务端断线实测](verify_bridge_http.py) · [运行脚本](verify-handoff.sh)。HTTP 仅是隔离测试用的内网契约，不带生产鉴权或加密；[准备凭证绑定](#prepare-receipt)已另验，实际部署还要做服务身份校验和超时退避，并校验主库一致读。未测 Redis、支付、真实网关与负载、多 SKU 跨实例、主从切换、真实可售数量再次分配或长期扫尾。参照 [MySQL COMMIT](https://dev.mysql.com/doc/refman/8.0/en/commit.html)、[Python HTTP 客户端](https://docs.python.org/3.12/library/http.client.html)。
 
 <a id="ambiguous-verdict"></a>
 
@@ -135,7 +135,7 @@ sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge
 
 **建议怎么使用？** 同库优先用[本地事务](#order-handoff)。必须分库时，在接收原始字节的第一处检查字段唯一性。库存服务继续按[原号查裁决](#cross-db-verdict)，用暂时保留冻结换取核查时间。
 
-1. 订单入口先校验准备凭证，示例假定调用方可信。参见 [do_POST](verify_bridge_http.py)，单次请求的字段重复就返回 400，不执行 `decide`。网络重试应保持原操作号和原参数。合法的同号重发返回已持久化的决定。
+1. 示例假定调用方可信。[do_POST](verify_bridge_http.py) 先检查字段，单次请求的字段重复就返回 400，未进入[准备凭证核验](#prepare-receipt)。网络重试应保持原操作号和原参数。合法的同号重发返回已持久化的决定。
 2. 库存恢复任务在 [query](bridge_http.py) 中用 `decode_verdict` 处理原始响应。`object_pairs_hook` 在构造字典前逐个检查解码后的名称，连同值重名和 Unicode 转义后重名都拒绝。若网关或框架已把内容合成字典，丢掉的冲突信息无法在这里还原。
 3. 遇到重复字段时 `reconcile` 返回 `WAIT`，到期扫描也跳过待决行。限次退避重查订单主库，持续异常转人工对账。若原操作号一致但预留、会员或数量不符，[apply_verdict](bridge.py) 返回 `CONFLICT`。仅在可信结果与原冻结匹配时，锁定库存行并应用一次。若历史数据已被误放，先核查是否又被售出，本例不自动反转终态。
 
@@ -161,3 +161,41 @@ expired unresolved and truncated GET remain fenced; original verified decision c
 2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两个 MySQL Community 8.0.46 InnoDB 实例及回环 HTTP。另回归无参数、`--multi` 和 `--bridge`。本次覆盖单份预留的状态分账与恢复，未接入真实网关、服务鉴权、支付、自动扫尾、Redis 或跨库多 SKU，未测试再次销售和 Linux 新用例。
 
 参考 [Python JSON 重名处理与解码接口](https://docs.python.org/3.13/library/json.html)、[CPython 3.13.7 解码测试](https://github.com/python/cpython/blob/v3.13.7/Lib/test/test_json/test_decode.py)、[RFC 8259 第 4 节](https://www.rfc-editor.org/rfc/rfc8259.txt)、[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="prepare-receipt"></a>
+
+### 订单已收到建单请求，库存冻结还没提交
+
+**解决什么业务问题？** 库存端在事务里把 1 件商品改成待移交，订单端马上收到请求，随后库存事务回滚。[旧入口](https://github.com/mengxiangsama/middleware-component-lab/blob/b7774ac5946b5033e9d7dc2ac4c86ccae4f5f7a8/labs/mysql-redis-cart-hold/verify_bridge_http.py)直接信任这次请求。用下方未提交用例对照，HTTP 返回 200，订单库已经有 1 条裁决、1 笔订单，原预留却没有交接。
+
+**建议怎么使用？** 同库优先[本地事务](#order-handoff)。分库且允许订单服务读取库存主库时，把已提交的单份待决冻结记录作为准备凭证。首次裁决会多读一次库存主库。库存不可查时推迟处理，可能暂时少卖。若不允许跨库读，需由库存服务提供等效的可信查询接口，这个变体待验。
+
+1. 库存端用 [prepare](bridge.py) 锁预留，核对会员、数量及有效期，提交 `FENCED` 后再投递。操作号和预留号不复用，待决行的会员、数量、操作号不得再变，过期扫描只释放 `CART`。
+2. 订单端在 [do_POST](verify_bridge_http.py) 调用 [decide_prepared](bridge.py)。订单连接开启自动提交，先按操作号读原裁决。相同载荷已有终态就原样返回，即使库存已转为 `ORDER` 或 `FREE`。载荷冲突返回 409，核对原请求，不能改参数反复试。
+3. 首次建单和撤销都用独立连接以 `READ COMMITTED` 查库存主库。按预留号读到 `FENCED` 且操作号、会员和数量都相符才继续。查无、仍是购物车或查询失败返回 503。用原号查裁决并有限退避，持续异常转人工。503 本身不能证明订单未提交。不要在核验时调用 `prepare`，否则可能把未准备的预留变成待决。
+4. 回查和写订单之间没有分布式锁。仅允许依据同一订单库的终态结束冻结。订单事务以操作号唯一键串行化，锁内复核载荷和已有裁决，提交订单与裁决或只写撤销。两次读取之间若已完成交接，按原号重查。回包丢失走[补查与恢复](#cross-db-http-recovery)，不能因倒计时结束自行放货。若系统另有强制解冻路径，先改造该路径再采用此方案。
+
+**复现与核对**　在仓库根以普通用户运行。macOS arm64 准备 Python 3.9+、pip、curl、tar、shasum，可访问 MySQL 官方发行站与 PyPI。[脚本](verify-handoff.sh)复用[校验 MySQL 发行包摘要并安装指定版驱动的脚本](../mysql-commission-settlement/mysql-macos-env.sh)，每次启动两个端口和 UUID 不同的回环实例，退出时清理临时库。无需 Redis 或 Docker。
+
+```sh
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http
+sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge
+```
+
+两条命令退出码均为 0。前两行来自回环 HTTP，末行来自双库并发测试。
+
+```text
+uncommitted / rolled back / absent / SQL failure: 503; mismatched receipt: 409; verdicts 0, orders 0
+terminal replay: COMMIT / ABORT unchanged; verdicts 2, orders 1, booked 3
+checked COMMIT waited for ABORT on the same operation: ABORT won, no order for 2 units
+```
+
+| 业务检查点 | 脚本内的核对方法与结果 |
+| --- | --- |
+| [过早请求和错单](verify_bridge_http.py) | 写连接已经看见第 3 份预留为待决，另一连接仍读到原记录。分别测试提交前建单、回滚后撤销、缺失预留、临时改名使查询失败，以及预留号、操作号、会员或数量不符。每次订单库 `SELECT (SELECT COUNT(*) FROM verdict), COUNT(*) FROM booked_order` 均为 0、0。库存保留普通 1 件和待决 5 件。 |
+| [核验后撤销抢先落库](verify_bridge.py) | 测试事务直接插入 2 件的撤销裁决并暂缓提交。另一连接核验通过后真实等锁。通过事务 ID 找到等待方和阻塞方的连接，确认等待后提交撤销。建单方读回 `ABORT`，该操作号没有订单。 |
+| [断线重查、重复恢复再反向请求](verify_bridge_http.py) | 订单库 `SELECT op,qty FROM booked_order` 只有 `commit` 3 件。库存库 `SELECT state,SUM(qty) FROM reserved GROUP BY state ORDER BY state` 得到订单占用 3 件、释放 3 件（撤销 2 件和普通到期 1 件）。 |
+
+2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、两套 MySQL Community 8.0.46/InnoDB。只验证单份冻结记录与裁决绑定。示例假定调用方可信，服务鉴权、生产网关、主从切换、跨库多 SKU、重新售卖与支付未验。历史误建单应先对账，示例不会自动撤销已有订单。
+
+参考 [MySQL 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)、[InnoDB 事务](https://dev.mysql.com/doc/refman/8.0/en/information-schema-innodb-trx-table.html)、[8.0.46 事务用例](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/commit.test)和 [PyMySQL 事务示例](https://pymysql.readthedocs.io/en/latest/user/examples.html)。

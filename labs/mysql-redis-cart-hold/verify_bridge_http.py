@@ -9,9 +9,46 @@ import time
 
 import pymysql
 
-from bridge import Fence, decide, lookup, now, prepare, sweep
+from bridge import Fence, decide_prepared, lookup, now, prepare, sweep
 from bridge_http import decode_verdict, query, reconcile
 from verify import execute
+
+
+def check_preparation(port, inventory, orders, commit, abort):
+    def rejected(f, decision, expected):
+        with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as client:
+            body = json.dumps(dict(hold_id=f.hold_id, member=f.member, qty=f.qty, decision=decision))
+            client.request("POST", "/verdict/" + f.operation.hex(), body=body,
+                           headers={"Content-Type": "application/json"})
+            status = client.getresponse().status
+        counts = execute(orders, "SELECT (SELECT COUNT(*) FROM verdict), COUNT(*) FROM booked_order")
+        assert (status, counts) == (expected, ((0, 0),)), (status, counts)
+
+    early = Fence(3, b"early", 8, 1)
+    inventory.begin()
+    try:
+        execute(inventory, "UPDATE reserved SET state='FENCED',op=%s WHERE hold_id=3", (early.operation,))
+        assert execute(inventory, "SELECT state,op FROM reserved WHERE hold_id=3") == (("FENCED", b"early"),)
+        rejected(early, "COMMIT", 503)
+    finally:
+        inventory.rollback()
+    assert execute(inventory, "SELECT state,op FROM reserved WHERE hold_id=3") == (("CART", None),)
+    rejected(early, "ABORT", 503)
+    rejected(early._replace(hold_id=99), "COMMIT", 503)
+    for other in (abort._replace(hold_id=commit.hold_id), abort._replace(operation=b"other"),
+                  abort._replace(member=8), abort._replace(qty=3)):
+        rejected(other, "COMMIT", 409)
+    rejected(abort._replace(qty=3), "ABORT", 409)
+
+    # Make the actual inventory read fail. No terminal decision may be inferred.
+    execute(inventory, "RENAME TABLE reserved TO unavailable")
+    try:
+        rejected(abort, "ABORT", 503)
+    finally:
+        execute(inventory, "RENAME TABLE unavailable TO reserved")
+    assert execute(inventory, "SELECT state,SUM(qty) FROM reserved GROUP BY state ORDER BY state") == (
+        ("CART", 1), ("FENCED", 5))
+    print("uncommitted / rolled back / absent / SQL failure: 503; mismatched receipt: 409; verdicts 0, orders 0")
 
 
 def exercise_http(a, b, inventory, orders):
@@ -72,7 +109,15 @@ def exercise_http(a, b, inventory, orders):
                 self.disconnect()
                 return
             with closing(pymysql.connect(**(b | {"database": "boundary_lab"}))) as db:
-                result = decide(db, fence, args["decision"])
+                try:
+                    result = decide_prepared(db, a | {"database": "boundary_lab"}, fence, args["decision"])
+                except pymysql.MySQLError:
+                    # An unavailable database leaves the outcome unknown. Query by the same key.
+                    self.send_error(503)
+                    return
+                if result == "WAIT":
+                    self.send_error(503)
+                    return
                 if result == "CONFLICT":
                     self.send_error(409)
                     return
@@ -99,6 +144,7 @@ def exercise_http(a, b, inventory, orders):
             assert execute(orders, "SELECT COUNT(*) FROM booked_order") == ((0,),)
             assert state(inventory, 1) == "FENCED"
 
+            check_preparation(port, inventory, orders, commit, abort)
             assert query(port, "POST", commit, "COMMIT") is None
             assert lookup(orders, commit.operation) is None
             assert execute(orders, "SELECT COUNT(*) FROM booked_order") == ((0,),)
@@ -152,12 +198,18 @@ def exercise_http(a, b, inventory, orders):
                 for _ in range(2):
                     assert reconcile(resumed, port, commit) == "ORDER"
                     assert reconcile(resumed, port, abort) == "FREE"
+            # After settlement there is no longer a FENCED row. Return the original verdict.
+            assert query(port, "POST", commit, "ABORT") == (1, 7, 3, "COMMIT")
+            assert query(port, "POST", abort, "COMMIT") == (2, 7, 2, "ABORT")
+            assert query(port, "POST", commit._replace(qty=2), "COMMIT") is None
+            assert execute(orders, "SELECT COUNT(*) FROM verdict") == ((2,),)
             assert execute(orders, "SELECT op,qty FROM booked_order") == ((commit.operation,3),)
             assert execute(inventory, "SELECT state,SUM(qty) FROM reserved GROUP BY state ORDER BY state") == (
                 ("ORDER", 3), ("FREE", 3))
         finally:
             server.shutdown()
             worker.join()
+    print("terminal replay: COMMIT / ABORT unchanged; verdicts 2, orders 1, booked 3")
     print("two real MySQL instances + loopback HTTP: POST reply absent both before decision and after COMMIT/ABORT")
     print("duplicate field in POST: 400, no verdict or order; ambiguous GET: WAIT, FENCED 5 / FREE 1, booked 3")
     print("expired unresolved and truncated GET remain fenced; original verified decision converges to ORDER 3 / FREE 3 once")

@@ -4309,5 +4309,51 @@
       "labs/mysql-coupon-revocation-race/schema.sql",
       "labs/mysql-coupon-revocation-race/verify_revoke.py"
     ]
+  },
+  {
+    "question": "限时购物车的库存事务还没提交，订单库先收到建单请求，怎么避免多出一单？",
+    "index_cues": [
+      "跨库建单前核验购物车冻结",
+      "购物车冻结未提交就建单"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/README.md",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/verify_bridge_http.py"
+    ]
+  },
+  {
+    "question": "实际预留两件却收到三件的撤销，之后库存已交接，迟到的反向请求要怎么判？",
+    "index_cues": [
+      "预留数量不符能否撤销",
+      "购物车移交完成后反向重试"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/mysql-redis-cart-hold/verify_bridge_http.py",
+      "labs/mysql-redis-cart-hold/bridge.py",
+      "labs/mysql-redis-cart-hold/verify_bridge.py"
+    ]
+  },
+  {
+    "question": "购物车多 SKU 分别在不同库存库，能否凭这份回查保证所有行同时交接？",
+    "index_cues": [
+      "多库存库整车原子交接"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "跨库建单前核验购物车冻结"
+      ],
+      "scenarios": [
+        "cart-hold-quantity"
+      ]
+    }
   }
 ]

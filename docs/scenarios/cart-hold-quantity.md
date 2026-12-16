@@ -12,7 +12,7 @@
 | 同一预留可能同时修改、重试或乱序到达 | [预留 ID 加编辑版本](../../labs/redis-cart-hold-identity/README.md#edit-revision)，每个 SKU 单独比较。调用方须保存版本并处理冲突 | Redis 7.4.2，2026-12-15。并发只成功一次，改回原数量也能拒绝旧编辑 |
 | 同一预留内已保证有序，只担心到期后同 SKU 再预留 | [仅比较预留 ID](../../labs/redis-cart-hold-identity/README.md)，沿用两段值。无法阻止同一编号内的乱序覆盖 | Redis 7.4.2，2026-12-07 原验，2026-12-15 复跑并重现同编号覆盖 |
 | 只要给仍存在的字段保留原期限，且另有写入顺序保障 | [Redis 8 字段期限示例](../../labs/redis-cart-field-expiry/README.md)使用 `HSETEX FXX KEEPTTL`。字段存在不足以判断预留身份或编辑版本，丢掉的期限也不会恢复 | Redis 8.4.9，2026-12-07 验证写入、保留期限与过期拒绝。未验证双端竞争 |
-| 购物车已占库存，下单后谁能释放 | 同库在[单份](#order-handoff)或[整单事务](#multi-order-handoff)内交接。分库时[冻结待决](#cross-db-verdict)，[查单有歧义](#ambiguous-verdict)就推迟释放，代价是暂时少卖 | 2026-12-16，MySQL 8.0.46。同库单份及多 SKU，跨库仅单份，含回环 HTTP |
+| 购物车已占库存，下单后谁能释放 | 同库在[单份](#order-handoff)或[整单事务](#multi-order-handoff)内交接。分库时[冻结待决](#cross-db-verdict)，建单前[回查准备凭证](#prepare-receipt)，[查单有歧义](#ambiguous-verdict)就推迟释放，代价是暂时少卖 | 2026-12-16，MySQL 8.0.46。同库单份及多 SKU，跨库仅单份，含回环 HTTP |
 | 已进入结算，问题是旧报价能否下单 | 转到[购物车报价与下单](checkout-stock-reservation.md#购物车改数量旧结算报价不要悄悄变更)，按购物车整体版本校验，已受理同键重试回原单 | [MySQL 8.0.46 独立实验](../../labs/mysql-cart-quote-revision/README.md)，2026-12-10。未与本 Redis 示例联调 |
 
 <a id="stock-receipt"></a>
@@ -71,6 +71,16 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 ### 库存与订单分库，未知结果先保留待决冻结
 
 准备回执锁定原占用，订单库同事务落「建单与提交裁决」或「禁止迟到建单的撤销裁决」。库存只据此完成接管或归还；查无、读失败或购物车倒计时结束都不是裁决。实测两台独立 MySQL 实例，不含生产服务认证、跨服务消息或断线。[命令、状态分账与范围](../../labs/mysql-redis-cart-hold/README.md#cross-db-verdict) · [同号裁决与恢复](../../labs/mysql-redis-cart-hold/bridge.py) · [双实例断言](../../labs/mysql-redis-cart-hold/verify_bridge.py)。
+
+<a id="prepare-receipt"></a>
+
+### 购物车冻结还没提交，分库订单先收到了请求
+
+**先核对已提交的准备凭证。** 同库沿用[本地事务](#order-handoff)。分库且允许查库存主库时，订单服务首次建单或撤销前，按预留号回查待决记录，逐项核对操作号、会员和数量。多一次读取，可以挡住随后回滚的冻结。尚未准备或读失败就等待，参数冲突转核查。重试先查订单主库已有裁决，防止库存已移交后把合法重发误判为未准备。
+
+前提是待决预留不可改量，只有订单裁决可以结束冻结。核验后仍可能碰到同号撤销，锁内服从已提交的决定。2026-12-16 在 Mac 用两套 MySQL 8.0.46 验证，过早请求留下 0 笔订单和 0 条裁决，撤销抢先提交也未误建单。仅覆盖单份预留，服务鉴权与多库存库整车原子交接未验。
+
+[命令与前后对照](../../labs/mysql-redis-cart-hold/README.md#prepare-receipt) · [订单入口](../../labs/mysql-redis-cart-hold/bridge.py) · [回环 HTTP 与回滚](../../labs/mysql-redis-cart-hold/verify_bridge_http.py) · [双连接争用同一裁决](../../labs/mysql-redis-cart-hold/verify_bridge.py)。
 
 <a id="cross-db-http-recovery"></a>
 

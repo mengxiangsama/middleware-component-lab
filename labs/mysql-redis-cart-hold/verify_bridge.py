@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 import signal
@@ -6,8 +7,34 @@ import time
 
 import pymysql
 
-from bridge import Fence, decide, now, prepare, recovery, sweep
-from verify import execute, interrupt, main
+from bridge import Fence, decide_prepared, now, prepare, recovery, sweep
+from verify import execute, interrupt, main, tx
+
+
+def abort_while_booking(a, b, holder, fence):
+    """Place ABORT just before its commit. Wait for a checked COMMIT to block on that key."""
+    with closing(pymysql.connect(**b)) as contender, ThreadPoolExecutor(max_workers=1) as pool:
+        execute(contender, "SET SESSION innodb_lock_wait_timeout=8")
+        peers = (contender.thread_id(), holder.thread_id())
+        with tx(holder):
+            execute(holder, "INSERT INTO verdict(op,hold_id,member,qty,decision) VALUES(%s,%s,%s,%s,'ABORT')",
+                    (fence.operation, fence.hold_id, fence.member, fence.qty))
+            booking = pool.submit(decide_prepared, contender, a, fence, "COMMIT")
+            until = time.monotonic() + 4
+            # For an implicit insert lock, use transaction ownership, not the lock event thread.
+            while not execute(holder, """
+                SELECT 1 FROM performance_schema.data_lock_waits w
+                JOIN information_schema.innodb_trx r ON w.REQUESTING_ENGINE_TRANSACTION_ID=r.trx_id
+                JOIN information_schema.innodb_trx h ON w.BLOCKING_ENGINE_TRANSACTION_ID=h.trx_id
+                WHERE r.trx_mysql_thread_id=%s AND h.trx_mysql_thread_id=%s
+            """, peers):
+                if booking.done() or time.monotonic() >= until:
+                    raise AssertionError("expected a real wait on the uncommitted verdict")
+                time.sleep(.2)
+        assert booking.result(timeout=8) == "ABORT"
+    assert execute(holder, "SELECT decision FROM verdict WHERE op=%s", (fence.operation,)) == (("ABORT",),)
+    assert not execute(holder, "SELECT qty FROM booked_order WHERE op=%s", (fence.operation,))
+    print("checked COMMIT waited for ABORT on the same operation: ABORT won, no order for 2 units")
 
 
 def exercise(a, b, *, transport=None):
@@ -55,13 +82,14 @@ def exercise(a, b, *, transport=None):
         assert execute(orders, "SELECT COUNT(*) FROM booked_order") == ((0,),)
         assert execute(inventory, "SELECT SUM(qty) FROM reserved WHERE state='FENCED'") == ((5,),)
         # Commit in one instance and deliberately skip its immediate application in the other.
-        assert decide(orders, f1, "COMMIT") == "COMMIT"
-        assert decide(orders, f1, "ABORT") == "COMMIT"
+        primary = a | {"database": "boundary_lab"}
+        assert decide_prepared(orders, primary, f1, "COMMIT") == "COMMIT"
+        assert decide_prepared(orders, primary, f1, "ABORT") == "COMMIT"
         assert execute(inventory, "SELECT state FROM reserved WHERE hold_id=1") == (("FENCED",),)
         assert recovery(inventory, orders, Fence(1,b"one",7,2)) == "CONFLICT"
-        assert decide(orders, Fence(1,b"one",7,2), "COMMIT") == "CONFLICT"
-        assert decide(orders, f2, "ABORT") == "ABORT"
-        assert decide(orders, f2, "COMMIT") == "ABORT"
+        assert decide_prepared(orders, primary, Fence(1,b"one",7,2), "COMMIT") == "CONFLICT"
+        abort_while_booking(primary, b | {"database": "boundary_lab"}, orders, f2)
+        assert decide_prepared(orders, primary, f2, "COMMIT") == "ABORT"
         # Reopen both connections as a later recovery invocation, not process/network failure.
     with closing(pymysql.connect(**(a | {"database":"boundary_lab"}))) as inventory, \
          closing(pymysql.connect(**(b | {"database":"boundary_lab"}))) as orders:

@@ -106,6 +106,7 @@
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |
 | 购物车改数量，旧请求又改回去，还是旧报价要提交 | [限时条目的预留和版本](../../../docs/scenarios/cart-hold-quantity.md) | 仅防覆盖时比较预留 ID 和版本。实际占库存、查某次成功或过期归还时看[改量回执与展示修复](../../../docs/scenarios/cart-hold-quantity.md#stock-receipt)。旧回执不能回写展示。提交整车旧报价看[结算与下单](../../../docs/scenarios/checkout-stock-reservation.md)。 |
+| 库存冻结尚未提交就收到建单，或预留数量对不上 | [分库建单前核验准备凭证](../../../docs/scenarios/cart-hold-quantity.md#prepare-receipt) | 先按原号查已有终态。首次裁决核对库存主库已提交的单份预留。服务鉴权、多库存库整车原子交接未验。 |
 | 购物车已冻结，下单没收到回复或查单同时说提交和撤销 | [同库转移原冻结](../../../docs/scenarios/cart-hold-quantity.md#order-handoff)或[分库查原操作](../../../docs/scenarios/cart-hold-quantity.md#cross-db-verdict) | 同库多 SKU 走[整单事务](../../../docs/scenarios/cart-hold-quantity.md#multi-order-handoff)。分库只验证了单份预留。[断线或截断](../../../docs/scenarios/cart-hold-quantity.md#cross-db-http-recovery)及[同一回包字段重复](../../../docs/scenarios/cart-hold-quantity.md#ambiguous-verdict)都保留冻结。区分同号重试、字段重复和预留内容不符。 |
 | 两个买家都看见最后一件，下单怎么不超卖 | [下单结算抢库存](../../../docs/scenarios/checkout-stock-reservation.md) | 已创建订单后何时归还预留，是[另一个场景](../../../docs/scenarios/order-unpaid-timeout.md)；不能把独立实测写成全流程联调。 |
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
