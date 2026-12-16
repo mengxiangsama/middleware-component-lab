@@ -79,6 +79,7 @@
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 用户改默认地址，旧发货会不会寄错、这单单独改址是否能挡旧任务 | [发货快照](../../../docs/scenarios/shipment-address-snapshot.md) | 默认不覆盖旧单；单独编辑用版本；结果未知查原引用，不推断平台能力。 |
 | 想用现有发货表当商城订单、同 SKU 不同价拆包或最后一件分配 | [订单行与包裹分配](../../../docs/scenarios/shipment-order-line-allocation.md) | 区分原订单行、包裹分配、付款和发货分页；不要用 SKU、包裹头或假背包 ID 当订单行。取消前看[包裹分配释放](../../../docs/scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)，不要把承运商未知当未交运；[MySQL＋合成承运查原号](../../../docs/scenarios/shipment-order-line-allocation.md#handoff-original-reference)核对原行占用。 |
+| 发货 Excel 只有首批主单、跨页改价后总数对而总额不对、第二页失败再导不同 | [主单和明细两层续查](../../../docs/scenarios/shipment-header-pagination.md#xlsx-parent-pages) | 先确认要当前页还是全量，核对主单号、单内明细和同一快照。重新生成会读新版本。空表查筛选，读已有 Excel 漏行查导入。商品改名后续页变化查[冻结搜索结果](../../../docs/scenarios/product-title-search.md#bounded-search-export)。 |
 | 发货异步导出撤权后旧下载链接还能用，重新授权要不要恢复旧文件 | [按授权代号检查发布和下载](../../../docs/scenarios/shipment-export-filter.md#export-grant-epoch) | 是发起人与当前权限变化；不是筛选零行、MyBatis 绑定、上传回执或承运商接口。已传出的不在撤权保障内。 |
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 Excel 首条正确但末行消失，或行数件数都对却换了一张运单 | [工作表范围与出库清单](../../../docs/scenarios/shipment-file-import.md#short-sheet-range) | 单表先查实际行，再按独立清单核对编号、件数与重复次数。若单文件接口收到多份，查 multipart 校验。多读其他页查页签选择。 |

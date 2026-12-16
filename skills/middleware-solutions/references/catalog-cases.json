@@ -4843,5 +4843,42 @@
       "labs/sqlite-fts5-product-index/search_export.py",
       "labs/sqlite-fts5-product-index/verify_export.py"
     ]
+  },
+  {
+    "question": "发货 Excel 说是全部导出，怎么总只有前十张单，每张单的明细看着都齐？",
+    "index_cues": ["发货导出只有前十张主单"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java", "labs/mysql-poi-shipment-detail-export/PageChecks.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "导出发货单时前一页和后一页的明细 ID 重复了，第二页从哪里继续读？",
+    "index_cues": ["发货跨主单重置明细游标"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java", "labs/mysql-poi-shipment-detail-export/PageChecks.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "导出发货单时两页之间一起调了两张单的价格，Excel 单数没变，为什么总额哪次都对不上？",
+    "index_cues": ["发货跨页改价总额混版"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java", "labs/mysql-poi-shipment-detail-export/PageChecks.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "发货单刚好两页，最后一张没有明细，第十一张正好 1024 行，怎么不多补空行也不漏单？",
+    "index_cues": ["发货导出整批边界与空单"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java", "labs/mysql-poi-shipment-detail-export/PageChecks.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "发货 XLSX 写到第二页失败，重新生成怎么变了，能不能从上一页游标接着写？",
+    "index_cues": ["发货第二页失败重跑快照"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java", "labs/mysql-poi-shipment-detail-export/PageChecks.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "发货导出进程被杀，能否跨机器接着读完全相同的 MySQL 事务快照，保证文件逐字节相同？",
+    "index_cues": ["发货导出跨机续读原事务快照"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货第二页失败重跑快照"], "scenarios": ["shipment-header-pagination"]}
   }
 ]

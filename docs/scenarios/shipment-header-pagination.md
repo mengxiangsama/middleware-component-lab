@@ -37,3 +37,17 @@
 主单页只限制单数，SXSSF 只限制最近保留的写入行；两者都不限制 `subFetcher` 一次取回的明细数量。明细量可能倾斜时，推荐在导出 Worker 按账户和父单分组，用唯一明细 ID 循环续查，写完一批即释放，不按 SKU 去重。小且有可靠上限的订单可继续一次批查；只加一次 LIMIT 会漏掉余下的明细。要求同一时点的文件用短时一致性快照，长作业优先评估固定发布版本。所有批次完成后才发布文件，失败不交付半成品。
 
 [MySQL + Connector/J + POI 实测、命令和边界](../../labs/mysql-poi-shipment-detail-export/README.md) · [读取明细与写入 XLSX 的完整 Java 示例](../../labs/mysql-poi-shipment-detail-export/Export.java)。
+
+<a id="xlsx-parent-pages"></a>
+
+## 发货明细都查完了，为什么 Excel 只有前十张主单，或单数正确而总额错误？
+
+先问要当前页还是筛选范围内全部发货单。只下载当前页可以查一次主单。要全部时，短作业推荐在导出 Worker 用 MySQL 同一只读快照，按账户和主单号翻页，每单重新按明细 ID 续查，POI 负责顺序写 XLSX。只有主单第一页时，再大的写入窗口也补不回后续单据。若文件为空先查[筛选与权限](shipment-export-filter.md)，上传已有表时漏行另查[导入范围](shipment-file-import.md#short-sheet-range)。
+
+在 macOS arm64 用 JDK 21、Python 3 和 pip、curl 运行。脚本准备回环 MySQL、Connector/J 8.4.0 和 POI 6.0.0，见[启动脚本](../../labs/mysql-poi-shipment-detail-export/verify.sh)、[建表与数据](../../labs/mysql-poi-shipment-detail-export/verify.py)、[两层游标与写出](../../labs/mysql-poi-shipment-detail-export/Export.java)、[并发提交与读回断言](../../labs/mysql-poi-shipment-detail-export/PageChecks.java)。
+
+```sh
+sh labs/mysql-poi-shipment-detail-export/verify.sh
+```
+
+[2026-12-17 本机 MySQL 8.0.46 + POI 实测和接入步骤](../../labs/mysql-poi-shipment-detail-export/README.md#parent-pages)中，只查一页会漏掉后 10 张。查完 20 张后，`READ COMMITTED` 仍会把旧价和新价拼成 12,325 分。用 `REPEATABLE READ` 同一连接读到 11,443 分，另一次在第二页注入异常，没有交付半份文件。从头重跑读到新版本 12,425 分。验收需逐行核对主单和明细号，包括空单和不同单的相同行号。原样重下要保留成品或冻结版本，多 Worker 唯一发布、超大文件分表与跨进程续跑未验。
