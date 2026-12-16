@@ -5551,3 +5551,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - OpenAI 托管 Linux x86_64，CPython 3.12.16；真实 MySQL Community 8.0.46/InnoDB 回环 TLS、PyMySQL 1.1.2。运行 `sh labs/mysql-spu-daily-limit/verify.sh`：首跑修正 SQL 保留字后重新启动，终版通过。单车红 1＋蓝 2 拒绝且零写入；不同请求 A 红 2、B 蓝 1 在同一 SPU 行产生经连接 ID 核对的真实等待，最终只落 A，库存 3/6；跨天同键不占新桶，改单冲突；第二 SKU 缺货使先扣库存、两个 SPU 用量和订单全部回滚，新请求随后成功。旧 `sh labs/mysql-daily-purchase-limit/verify.sh` 回归通过。
 - `git diff --check`、脚本语法、Skill 校验、50 个场景/463 个检索用例及项目发现有无入口对照通过，未调用用户客户端或模型。未验真实政策、规则换版、该方案取消、支付、压测及跨库。
 - 清理：失败和通过的临时 MySQL 进程均已退出，临时数据/依赖目录为空；JAR 前后清单相同。云端无 Docker，未下载或删除镜像，未动共享缓存或用户设备。
+
+## 2026-12-16 11:30（北京时间，Mac）· 订单确认付款后让未付核查失效
+
+**选题与入口**　从 `07bfc412` 同步。[支付对账](scenarios/payment-notify-idempotency.md#order-review-change)旧例只在收到通知时更新分类。本机复现订单已付或改绑交易后，按当前交易号重放只有状态的通知，仍返回未付核查。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/36a7c0ca03f34629d39bad93ebfab67b9037d6b3)将[旧分类转人工](../labs/sqlite-closed-payment-reconciliation/verify.py)与本地订单变更放在同一事务。见[命令与证据](../labs/sqlite-closed-payment-reconciliation/README.md#order-review-change)。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。[新脚本](../labs/sqlite-closed-payment-reconciliation/verify_changes.py)终版直接运行三次结果一致。独立连接确认旧快照仍见待付，新事务读到已付、冲突、预留 3。另验交易改绑再改回、金额币种变化、回滚、核查更新失败与写锁释放后重试。旧库升级中断无残留，重试转人工 3 条，重复升级 0 条。教程查询另在两库运行，完整性和外键检查通过。仅合成证据和同库普通更新，未验真实渠道、退款、释放库存、人工结案或跨库撤回任务。
+
+**回归与检索**　原支付分类、库存审计触发器、写发货事件前重读件数的前后输出一致。Maven 通过 11 项，跳过 3 项依赖 RocketMQ 的测试。Skill 元数据、链接及索引检查覆盖 50 个场景和 468 条标注用例。按检索流程新增 4 问命中支付对账，跨库撤回已领任务列为缺口，另抽查 22 条原有线索。未安装或调用客户端 Skill。
+
+**清理**　20 个登记进程组已退出。临时 SQLite 数据、构建 JAR、独立 Maven 目录及测试工作目录已清理。Docker 只清点，检出与校验依赖留至远端核实，后续清理记入本机活动记录。
