@@ -5603,3 +5603,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：原例按零基 D 序返回累计数据；看板「含注册日的前 N 天」应读 D(N−1)，不是累计至 DN，也不是精确日留存。新增边界用例、展示映射及 Skill 入口，不改原累计 SQL。查 [MySQL 日期函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)和现有留存例。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e2a38f72eb64727dfea528d14a2544ee0f9efde6)。
 - OpenAI 托管 Linux x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB 回环 TLS，PyMySQL 1.1.2。首取依赖连接超时，用固定依赖和校验值有界重取。执行 `sh labs/mysql-cohort-payment-ltv/verify.sh --dashboard`：跨月 D13 末一毫秒计入，D14 零点不计入前 14 天。分别得到 129/2=64.50 分/人（前 14 天）与 329/2=164.50（含 D14）；1–7、14/30/60/90/120 各列成对核对。D13 缺一来源或未封账仍待统计，不提前填零；前一日注册和注册前支付均排除。原命令不带参数回归通过，7 人首日 9 分、完整次日 207 分，固定队列比较仍正确。未连 Quick BI、真实订单、退款和夏令时区。
 - `git diff --check`、Shell 语法、Skill 结构、50 场景/481 检索样例和项目发现对照通过，无真实模型调用。初次失败与重取后的临时目录、下载和 MySQL 进程均清理，JAR 基线相同，未动 Docker 镜像或共享缓存。
+
+## 2026-12-16 15:00（北京时间，Mac）快递复查回执入流后丢了发布确认
+
+- [快递下单结果未知](scenarios/carrier-create-unknown.md#lost-puback)已有收件重投，发布位置没能保存时仍缺绑定依据。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2000cab2d88771445f1b78e71b49fed818de144b)在 SQLite 固定原票、发布编号、完整字节和预期流末序号。丢确认只核对原位置，补绑后仍等收件才判断是否有冲突。
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3 单节点文件流、nats-py 2.13.0。按[安装命令](../labs/python-carrier-create-unknown/README.md#receipt-tools)和[实测对照](../labs/python-carrier-create-unknown/README.md#lost-puback)运行。故意不接收 PubAck，重启后旧条件重发被拒绝。写库回滚后两次并发核对只绑定一次。序号 1 重投后甲票仅一条冲突，乙票正常，错引用单独隔离。编号或原文不符、原件被删均暂停。合成输入，未验真实渠道、真实丢包、同名流重建或交运。
+- 原回环 HTTP、强停恢复、重投、隔离回归通过。快进保留远端 LTV 改动后重跑本例与根项目 Maven 3.9.11 验证，根项目 11 项通过、3 项跳过。Skill 元数据、链接及 50 场景 485 个标注用例通过。演练区分发布确认和消费确认，缺发布计划不自动认领，另查库存、出站事件和 LTV。未安装或调用客户端 Skill。
+- 本轮测试进程退出，临时流、数据库、发行包、独立依赖与构建目录已移除。Docker 仅清点。远端核实后清理本轮检出及合并时保留的副本。
