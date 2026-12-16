@@ -5746,3 +5746,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。[命令与证据](../labs/duckdb-cohort-retention/README.md#published-retention)覆盖同日网页补交前后 D30 为 1/3 和 2/4，早报仍保留 5 张回执，晚报为 6 张。实测写入中补交、提交前后进程退出、原号重试、空报表、改参拒绝及同进程两连接抢号。未验多进程同时写、恢复旧库或 BI 送达，不能还原未保存的时点。
 - 两次完整入口通过。最终版按两版、六个业务日、五个窗口核对 60 份报表、180 个单元、60 个汇总及各自清单，两段教程均实跑。JDK 21.0.5、Maven 3.9.11 根项目 11 项通过，3 项跳过。同步远端优惠分摊提交后核对 Skill 格式和链接、52 场景与 544 条标注用例。检索演练含五问命中、一问无匹配及 15 条旧线索。未安装或调用客户端 Skill。
 - 本轮测试进程均已退出，临时文件库、Parquet、隔离依赖及构建产物已清理。Docker 仅清点。
+
+## 2026-12-17 00:30（北京时间，Mac）进程退出后按发布版本补记箱子奖品审计
+
+- [箱子发布](scenarios/box-gift-transaction-boundary.md#recover-audit)原例解决了监听器如何独立提交，未覆盖回调尚未写审计时进程退出。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b88183356ab133de1798adbe95c6ababbef69cb8)随发布保存原奖品待办，补扫在同库事务内写审计并标记。另接通 Mac 验证入口。
+- macOS 26.5 arm64、JDK 21.0.5、Spring 5.3.31、MySQL 8.0.46 InnoDB 回环 TLS、Connector/J 8.4.0、CPython 3.13.7、PyMySQL 1.1.2。[命令和逐版核账](../labs/spring-mysql-box-gift-transaction/README.md#recover-audit)最终版完整下载一次、预取两次。每次四个 JVM 验证提交回调中断、v3 跳锁先完成、v2 插入回滚再补、提交后退出重扫和同键异内容隔离。仅按当前箱号联查会取错奖品。未测严格顺序、连续调度、多机、外部投递或生产。
+- 原两类代理、HikariCP 6.3.3 连接池和提交监听器回归通过。Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式与链接、52 场景和 550 条标注用例通过。五问定位补扫，单凭当前奖品还原历史仍无匹配，另抽查 17 条原线索。未安装或调用客户端 Skill。
+- 本轮 MySQL 和 Java 进程均已退出。临时数据、测试证书、编译目录、发行包、独立依赖与构建产物已清理。Docker 仅清点。
