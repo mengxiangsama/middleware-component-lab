@@ -5774,3 +5774,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64、Python 3.12.16、真实 SQLite 3.55.0/FTS5/WAL。`python3 -B labs/sqlite-fts5-product-index/verify_export.py` 两次通过，原 `verify.py` 通过。实时续查拼出 101/103/104，固定导出保留 101/102/103 与原标题；新请求 100/101/103/104，102 转为 lamp；上限 2 不发部分结果。旧读事务阻碍检查点，释放后 WAL 实测 0 字节。未验证 HTTP/文件传输、真实后台、性能或续传。
 - Skill：52 场景与 559 个问例，格式和云端本地发现有/无对照通过；无模型调用或用户客户端安装试验。
 - 清理：临时 DB/WAL、测试目录和发现入口全部已清；未安装依赖，无镜像及 JAR 变化，未触碰共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/590b1373a944d23ecd63873c9a7c106bed040e64)。
+
+## 2026-12-17 02:00（北京时间，Mac）发货 Excel 只导出前十张主单，翻页改价后金额不一致
+
+- [发货单分页](scenarios/shipment-header-pagination.md#xlsx-parent-pages)的原例只取一页主单，三张单测不出截断。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6825ce4c2198a1ba9c64ce925026ce39b5bad9a2)补主单和明细两层续查、Mac 运行入口，并从 MySQL、POI 组件页和 Skill 引到读回证据。
+- [命令与实测](../labs/mysql-poi-shipment-detail-export/README.md#parent-pages)在 macOS 26.5 arm64、OpenJDK 21.0.5、MySQL 8.0.46 InnoDB 回环 TLS、Connector/J 8.4.0、POI 6.0.0、CPython 3.13.7、PyMySQL 1.1.2 上跑了四次。只取首批得 10 张、55 分。另一连接在两页间提交改价换单，读回 20 张、1,042 条明细和 1 张空单。READ COMMITTED 拼成 12,325 分，同一可重复读快照为 11,443 分。第二页注入异常未发布，整份重跑为 12,425 分，旧文件不变。未验跨机续跑、真实权限、对象存储或超大表拆分。
+- 原三张单的 25,003 条明细与 125,023 分不变。另跑主单分页、拆查快照脚本和 JDK 17.0.16 的 POI 刷盘测试，根项目 Maven 3.9.11 通过 11 项、跳过 3 项。合入并发更新后复跑发货导出，并独立复核 SQLite 商品搜索导出。Skill 格式与链接、52 场景及 565 个标注用例通过。五问定位，一问保留跨机缺口，另抽查 22 条线索。未安装或调用客户端 Skill。
+- 本轮测试进程已退出，临时库、工作簿、POI 暂存、独立依赖、JAR 和构建目录已清理。Docker 仅清点。
