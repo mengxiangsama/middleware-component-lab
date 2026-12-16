@@ -128,6 +128,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 [Redis 从旧快照恢复后的登录撤销](../scenarios/login-session-availability.md#stale-rdb)用同机 SQLite 逐会话核对。[组合实测](../../labs/redis-session-outage/README.md#stale-rdb)包含锁超时、缺文件，以及两份旧备份一起恢复的反例。
 
+发布查单回执前先在 SQLite 保存原始计划。若发布确认丢失，核对 JetStream 消息后再用写事务修复绑定。见[抢位、回滚和并发补绑](../scenarios/carrier-create-unknown.md#lost-puback)。
+
 [承运商下单结果未知](../scenarios/carrier-create-unknown.md)时先保存稳定意图，再按原引用查单。SQLite 例程分别验证[强停后查原单](../../labs/python-carrier-create-unknown/README.md#worker-killed)、[冲突提交前从收件箱恢复](../scenarios/carrier-create-unknown.md#receipt-inbox)和[冲突落库后重启仍待核查](../scenarios/carrier-create-unknown.md#conflict-review)。承运端使用本机 HTTP 夹具。 首次入库前丢失的响应需有上游副本，见[JetStream 重投与 SQLite 收件关联](../scenarios/carrier-create-unknown.md#receipt-redelivery)。[错票隔离](../scenarios/carrier-create-unknown.md#wrong-ticket)核对隔离写入回滚、提交后强停与原文重放。
 
 [关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。另见[后来付款或交易改绑](../scenarios/payment-notify-idempotency.md#order-review-change)和[SQLite 触发器、旧库升级与回滚](../../labs/sqlite-closed-payment-reconciliation/README.md#order-review-change)。

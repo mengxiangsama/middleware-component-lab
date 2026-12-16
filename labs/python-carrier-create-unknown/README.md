@@ -152,7 +152,7 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 ### 最小运行与结果核对
 
-Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖，依次运行原重投用例与[错票隔离用例](#wrong-ticket)。
+Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖，依次运行[原重投](#receipt-redelivery)、[错票隔离](#wrong-ticket)和[发布确认遗失后补绑](#lost-puback)。
 
 ```sh
 (
@@ -169,6 +169,7 @@ Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，�
   "$d/$pkg/nats-server" -v
   PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$d/$pkg/nats-server"
   PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_quarantine.py "$d/$pkg/nats-server"
+  PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_publication.py "$d/$pkg/nats-server"
 )
 ```
 
@@ -233,3 +234,48 @@ PASS same reference, different waybill -> REVIEW_REQUIRED, one conflict, all ori
 2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、NATS Server 2.15.3、nats-py 2.13.0。真实单节点消息服务、独立消费者进程与本地数据库联调。回执为合成数据，另回归原 HTTP、强停恢复与重投。未覆盖真实承运商、发布确认遗失后的补绑、跨主机、掉电、同名流重建、人工裁决与实际交运。
 
 [NATS 消费者限制](https://docs.nats.io/nats-concepts/jetstream/consumers) · [nats-py 拉取示例](https://github.com/nats-io/nats.py/blob/v2.13.0/README.md) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [SQLite UPSERT](https://sqlite.org/lang_upsert.html) · [返回场景](../../docs/scenarios/carrier-create-unknown.md#wrong-ticket)
+
+<a id="lost-puback"></a>
+
+## 快递查单回执已经入流，但发布端没拿到 PubAck
+
+**解决什么问题？** 甲票已有主单 A，复查时却返回另一张主单 B。JetStream 已经保存这份回执，发件方却没有拿到流序号。此时收件端只能看到未绑定消息。直接沿用本地旧主单 A 会漏掉冲突，按当前流尾补绑又可能把乙票的回执当作甲票的证据。
+
+**建议怎么用？** 如果已用固定的 JetStream 文件流，且可以接受并发抢先时暂停这次发布，先在 SQLite 保存待发原文，限定本次发布能写入的位置。丢确认时只核对该位置。正常收到确认时仍可走[原发布绑定和收件流程](#receipt-redelivery)。若只有本地收件提交后的故障，直接用[收件箱恢复](#receipt-inbox)更简单。
+
+### 怎样接到查单适配器
+
+沿用 [`expected_reply` 预登记、绑定与逐条收件](verify_delivery.py)。每票只做一次额外复查，使用同一账号、固定流 `RECEIPTS` 和主题 `carrier.recheck`。[补绑代码与断言](verify_publication.py)从合成查单回执已可用时开始。
+
+1. **发送前**，从 `stream_info` 读取当前末序号 L。调用 `remember` 把原票引用、独立发布编号、L 和将要发送的完整字节写入同一 SQLite 库，提交后才发送。同票同文沿用原记录，同票改文拒绝。实际接入先迁移 `publication` 表，保护原文并约定保留期。
+2. **发布时**，携带 `Nats-Expected-Stream`、`Nats-Expected-Last-Sequence=L` 和 `X-Carrier-Publication`。本例使用普通顺序追加的单流。若期间其他消息先写入，原条件失效。不要刷新 L 后直接重发，也不要把条件失败当成已成功的凭据。
+3. **结果未知时**，`recover_binding` 仅用 `get_msg(STREAM, seq=L+1)` 读原位置。核实序号、主题、三个头和完整字节后，`attach` 在 `BEGIN IMMEDIATE` 内复核发布记录、原票和位置占用情况。空位首次写入返回 `BOUND`，同一绑定返回 `REPLAY`。请求读不到原件或证据不符时返回 `HOLD`。网络或写库异常向上传递，保留原计划，恢复后按原号再查。
+4. **交运前**，用 `ticket_status` 检查回执是否齐全、是否存在冲突，另行核实实际交运条件。尚未绑定的消息不确认。补绑后仍要等收件与关联提交，才可依据回执决定是否继续。同票换主单进入[冲突核查](#conflict-review)，正文指向其他票按[错票隔离](#wrong-ticket)处理，不据此更改绑定。
+
+### 运行和核对
+
+使用 Python 3.12+、SQLite 3.37+、NATS Server 2.15.3、nats-py 2.13.0。已装依赖时从仓库根运行下列命令。也可以用[临时目录安装命令](#receipt-tools)一次跑完相关回归。
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify_publication.py "$(command -v nats-server)"
+```
+
+2026-12-16（北京时间），macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL、nats-py 2.13.0、NATS Server 2.15.3。三个全新目录分别运行，关键输出相同。
+
+```text
+PASS PubAck unread: seq=1 UNBOUND, pending=1, other ticket at seq=2
+PASS restart: retry rejected 10071, 2 messages; ABORT then BOUND + REPLAY at 1, still held
+PASS delivery=2: A unchanged, one B conflict, REVIEW_REQUIRED; other FOUND, pending=0/0
+PASS seq=3: bound to original request, wrong reference QUARANTINED, other still FOUND
+PASS foreign-id: HOLD, no binding or receipt
+PASS changed-body: HOLD, no binding or receipt
+PASS removed: HOLD, no binding or receipt
+```
+
+- 发布时给出无人订阅的回复地址，故意不接收 PubAck。真实消费者拿到序号 1，因未绑定而不确认。乙票再写入序号 2。正常停止服务并从同一文件目录重启，旧条件重发被拒绝，流中仍只有两条。此处是丢确认的可控复现，未注入真实网络丢包。
+- SQLite 触发器中止首次补绑，原票仍处于 `AWAITING_RECEIPT`。解除故障后并发调用两次，分别得到首次绑定和重放。到第 2 次投递收件后才发现 B 冲突，A 不变。输出中的两项积压归零仅对应前两票。随后第 3 票即使正文指向乙票也只隔离第 3 票。
+- 末尾三个反例分别让其他编号发布相同正文、相同编号发布不同正文、删除原消息。三票都没有绑定或新增收件。反例保留待核查状态直至销毁隔离实例。若 `MaxAckPending=1`，未解决的消息仍可能挡住后续投递。
+
+**边界**　全流末序号条件会让不同票竞争同一位置，适合写入竞争较低的固定流。需保证发布者可信、流未重建、记录不回退、原文和消息保留到核实结束。旧流程没有保存发布计划时不能事后推算。未验同名流重建、跨机切换、多次复查、发布前响应丢失、真实渠道或实际交运。
+
+[JetStream 发布条件](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/headers.md) · [nats-py 2.13.0 读指定消息](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/manager.py) · [NATS 2.15.3 错误码](https://github.com/nats-io/nats-server/blob/v2.15.3/server/jetstream_errors_generated.go) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [返回业务场景](../../docs/scenarios/carrier-create-unknown.md#lost-puback)

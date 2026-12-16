@@ -4155,5 +4155,65 @@
       "labs/mysql-cohort-payment-ltv/ltv.sql",
       "labs/mysql-cohort-payment-ltv/verify_dashboard.py"
     ]
+  },
+  {
+    "question": "快递复查发布确认丢失，查单回执入流未绑定，重启后能从流尾补绑吗？",
+    "index_cues": [
+      "快递复查发布确认丢失",
+      "查单回执入流未绑定"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md",
+      "labs/python-carrier-create-unknown/verify_publication.py",
+      "labs/python-carrier-create-unknown/verify_delivery.py"
+    ]
+  },
+  {
+    "question": "快递复查时其他发布先占了位置，正文相同但编号不同，或编号相同但原文不同，能自动补绑吗？消息删了呢？",
+    "index_cues": [
+      "快递复查补绑被抢占",
+      "运单发布记录原文不符"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md",
+      "labs/python-carrier-create-unknown/verify_publication.py"
+    ]
+  },
+  {
+    "question": "运单补绑写库回滚后两个任务同时再查，能否避免绑两次？新查到的主单和原单不同怎么办？",
+    "index_cues": [
+      "运单补绑写库回滚",
+      "同引用不同运单"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md",
+      "labs/python-carrier-create-unknown/verify_publication.py",
+      "labs/python-carrier-create-unknown/verify_delivery.py"
+    ]
+  },
+  {
+    "question": "运单发布前没有记录预期位置和发布编号，能按相同正文自动认领历史消息吗？",
+    "index_cues": [
+      "运单无发布计划按相同正文自动认领"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "查单回执入流未绑定"
+      ],
+      "scenarios": [
+        "carrier-create-unknown"
+      ]
+    }
   }
 ]

@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 先持久化意图，再按原引用查结果 | 渠道有查原单的接口；查到后核对身份、业务状态和运单类型 | [真实回环 HTTP 与 SQLite 联动](../../labs/python-carrier-create-unknown/README.md)，承运端是合成夹具 |
 | 同键重发创建请求 | 只有渠道现行协议明确幂等作用域、期限、返回语义，且参数完全一致才考虑；超期或冲突需核查 | 本轮未验证，不能默认顺丰或其他渠道支持 |
+| [发布确认丢失后补绑](#lost-puback) | JetStream 已收消息，发送前保存了原始发布计划，流身份固定 | 核实原位置、请求编号和字节后补绑。位置被抢或证据不全继续暂停 |
 | [错票隔离](#wrong-ticket)后继续接收其他票 | 已用 JetStream 持久投递，可信发布绑定指向甲票，完整回执却写乙票的引用 | SQLite 提交原文后才能确认，甲票继续暂停。需要独立存储和人工核查 |
 | 暂停自动处理，转人工核查 | 渠道无法按原单查、长期不可见，或结果冲突 | 查不清仍为 UNKNOWN。已落库的冲突返回 REVIEW_REQUIRED，未实现人工裁决、告警或解除流程 |
 
@@ -98,7 +99,7 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 ## 复查甲票却收到乙票的引用，怎样不挡住下一票？
 
-**甲票继续暂停，可靠保存错票证据后才确认这条消息。** 前提是已用发布确认把流和序号绑定到甲票，响应本身完整，且甲乙两票可以独立处理。正文中的乙票引用不能决定写入哪张票。若业务要求整批按序核准，或没有可信绑定，先停下核查。
+**甲票继续暂停，可靠保存错票证据后才确认这条消息。** 前提是已用发布确认或[原位置核验](#lost-puback)把流和序号绑定到甲票，响应本身完整，且甲乙两票可以独立处理。正文中的乙票引用不能决定写入哪张票。若业务要求整批按序核准，或没有可信绑定，先停下核查。
 
 | 核对结果 | 建议处理 |
 | --- | --- |
@@ -110,3 +111,15 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 2026-12-16 在 Mac 验证单节点 JetStream 2.15.3 与 SQLite 3.50.4 联调。安装指定版本后，在仓库根运行 `python3 -B labs/python-carrier-create-unknown/verify_quarantine.py "$(command -v nats-server)"`。待确认与待投递都归零时，甲票仍隔离，乙票凭自己的回执恢复 `FOUND`。限固定流、每票一次复查，未接真实承运商或自动解除隔离。
 
 [依赖、故障时序及实测输出](../../labs/python-carrier-create-unknown/README.md#wrong-ticket) · [分类校验](../../labs/python-carrier-create-unknown/verify.py) · [两票状态与强停断言](../../labs/python-carrier-create-unknown/verify_quarantine.py)
+
+<a id="lost-puback"></a>
+
+## 查单回执已经写入，丢了发布确认怎样补绑？
+
+**先确认丢的是发布端的 PubAck，还是收件端的 ACK。** 如果消息位置已绑定，仅收件确认丢失，走[原消息重投](#receipt-redelivery)。如果回执还未发布且没有副本，先暂停，按原承运引用核查。不能承诺找回相同的响应。
+
+对已经入流、发布位置未知的回执，若查单适配器在发送前已把发布编号、原文和流末序号 L 固定到 SQLite，并用 JetStream 的预期末序号约束发布，可按[原始计划核对位置](../../labs/python-carrier-create-unknown/verify_publication.py)。只读该流的 L+1，核对主题、发布编号、发布条件与原文后再绑定到原票。不能看流尾或由回执自报票号决定绑定。若其他发布先占位、消息已被清理或缺少可信计划，继续暂停。
+
+- 适合单一固定流、写入竞争较低、每票一次预登记复查的服务。高并发下不同票也会互相抢位。相同请求重试沿用原条件。SQLite 写入失败后可重查，补绑本身不放行交运。
+- [收件处理](../../labs/python-carrier-create-unknown/verify_delivery.py)继续核对整票。主单变化要保留原件并暂停，引用指向别票则[隔离错票](#wrong-ticket)。
+- 运行 `python3 -B labs/python-carrier-create-unknown/verify_publication.py "$(command -v nats-server)"`。[依赖、输出与反例](../../labs/python-carrier-create-unknown/README.md#lost-puback)记录了 2026-12-16 在 Mac 上用 NATS Server 2.15.3、nats-py 2.13.0、SQLite 3.50.4 的联调。重启后从序号 1 补绑，收件后甲票因主单变化待核查，序号 2 的乙票恢复 `FOUND`。合成承运回执，未接真实渠道，也未验证同名流重建。

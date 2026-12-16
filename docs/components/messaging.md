@@ -275,6 +275,8 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 ## NATS JetStream
 
+查单回执已经入流却拿不到 PubAck 时，见[按发布前保存的条件补绑](../scenarios/carrier-create-unknown.md#lost-puback)。本次发布只允许写在指定末序号之后的第一位，另一票抢先时不能按流尾猜测归属。
+
 [运单复查回执首次收件前中断](../scenarios/carrier-create-unknown.md#receipt-redelivery)可用持久消费者重投已发布的回执。[JetStream 与 SQLite 联调](../../labs/python-carrier-create-unknown/README.md#receipt-redelivery)验证先保存收件和关联，再逐条确认。同一引用的运单冲突仍要核查。若正文指向别票，见[保留错票原文后让后续回执继续](../scenarios/carrier-create-unknown.md#wrong-ticket)。
 
 [发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。
