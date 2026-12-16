@@ -5837,3 +5837,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64，Python 3.13.7、PyMySQL 1.1.2、nats-py 2.13.0，MySQL 8.0.46 与 JetStream 2.15.3 [真实联调](../labs/nats-mysql-shipment-outbox/README.md#delta-review)。丢 ACK 后重投只留一条冲突。补缺停在 9，旧候选被拒，事务失败回滚，核定 30 后累计 45。两次并发审核各有一个选择生效，最终 60 或 123，迟到异量另列。未验真实仓单、审批、冲正或集群。
 - 回归原 Outbox、晚提交、状态快照和正常增量均通过。OpenJDK 21.0.5 与 Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式和链接通过，53 场景、590 条标注问法。五问找到依据，自动查底单并冲正运费保留缺口，另查 17 条原有线索。未安装或调用客户端 Skill。
 - 保留远端发货表归档更新，合入后复跑联调和索引。测试进程均退出，临时库、证书、消息存储、发行包、独立依赖、JAR 和编译目录已清理。Docker 仅清点。
+
+## 2026-12-17 07:30（北京时间）· 卸货月台争抢与改约
+
+- 原有区间实验只覆盖顺序写入。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a0f007f93c09f91c0866f3f778e7a529bdbfc542)新增[月台预约场景](scenarios/dock-slot-booking.md#booking-changes)，比较固定整点唯一索引和任意时段的排他约束，给出改约、取消和重试入口。
+- macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2、btree_gist 1.7，运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。[实测与反例](../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)覆盖整点限制、七组真实等待、改约失败保位、提交与回滚、迟到取消、同号重放。重跑教程代码和查询，五条历史中三条有效。未验共享容量、门禁、跨库派车或集群。
+- 另用同版独立实例复跑最后一座月台的 Serializable 示例，未接预约服务。三种改错对照均被发现。OpenJDK 21.0.5 和 Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式和链接通过，54 场景、598 条标注问法。七问匹配，多车容量排队留缺口，另查 12 条旧线索。未安装或调用客户端 Skill。
+- PostgreSQL 与测试进程已退出。本轮临时库、解包、反例、独立依赖、JAR 和编译目录已清理。Docker 仅清点。
