@@ -6050,3 +6050,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、Python 3.13.7、psycopg 3.3.2、PostgreSQL 17.8、Redis 7.4.12、Toxiproxy 2.13.0。两次运行最终版 `sh labs/redis-postgres-shipment-lease/verify.sh --commit-link`，见[断流步骤及输出](../labs/redis-postgres-shipment-lease/README.md#commit-link)。上行受阻时等租约到期重领，下行受阻时复用原行，件数冲突不确认。新增两单共 2 张回执、24 件，待确认 0。限本机回环，未验随机丢包、数据库崩溃、双库切主或实际交运。
 - 默认、Worker 强停回归通过。Skill 格式和链接、54 个场景及 699 条标注通过。四问定位到示例，双库切主保留缺口，另查六条已有线索。未安装或调用客户端。额外的根工程 Maven verify 重试到 Surefire 时限时停止，未确认通过。
 - 本轮测试进程已退出，原生实例、临时下载、独立依赖、JAR 和构建目录已清理。Docker 只读清点，未操作外部网络或实例。
+
+## 2026-12-18 00:00（北京时间，Mac）· 防止预发同名订单实例掩盖生产缺失
+
+- 单环境规则只按实例名匹配，共用监控时预发正常可能抵消生产缺失。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3905a103bec30616a9956a142946153f978f58d2)增加[按环境核对名单和抓取结果](scenarios/order-service-monitoring.md#roster-environment)，分别保留两个环境的告警计时。
+- macOS 26.5 arm64、CPython 3.13.7、官方 Prometheus 和 promtool 3.16.0。运行 `python3 -B labs/prometheus-rules/verify_environment.py`，见[配置、命令和输出](../labs/prometheus-rules/README.md#roster-environment)。最终版两次回环实测一致。仅按名查不到生产缺失。新规则下生产缺 A、预发名单 503 转过期 200 各等两分钟触发。预发恢复后生产 503 仍延续原告警，200 解除。生产缩到零，预发仍要求 A。合成端点，未接真实控制面或通知，环境内跨集群重名仍属缺口。
+- 固定、动态和单环境快照的原抓取脚本均通过。文档示意配置通过 promtool 检查。`PROMTOOL=promtool sh labs/prometheus-rules/verify.sh` 五套规则和样本通过。临时改错匹配键、来源关联、等待时长、过期边界、缺源兜底或成员核对，六组均触发断言。
+- Skill 格式、链接、54 个场景和 705 条标注通过。五问命中，一问保留缺口，另查十条已有线索及真实 Pod 名单边界。未安装或调用客户端 Skill。
+- 测试进程已退出，临时数据、改错副本、下载分段和发行包均已清理。Docker 仅清点。
