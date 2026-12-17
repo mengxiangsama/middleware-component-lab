@@ -224,3 +224,25 @@ PASS prod retired: valid zero, stage still expects A, alerts=0
 [固定时钟样本](roster-environment.test.yml)另验两边同时缺同名实例、名单恢复后实例重新等待、整份名单源消失、重复源、过期边界、混入旧源、缺表头与成员错误。两种检查均未验证真实伸缩平台、接单能力或通知链路。环境内 ID 必须唯一。若同一环境的多个集群复用名字，需要端到端引入集群维度，当前规则不能自动区分。上游同数错人、有效期内回退和监控自身停机仍需额外证据。
 
 [官方标签冲突处理](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [同组求值顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [等待与告警状态](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md)
+
+<a id="roster-authority"></a>
+
+## 订单名单还是两台，却把 B 换成 C，监控能看出来吗？
+
+**同样数量不证明是同一份名单。** 单场景中，采集作业可能把已批准的 A/B 读成 A/C，核验时间又很新。建议从独立审批面取得当前版号和精确成员，用双向集合差找多报、漏报；两边都健康且范围一致才判断目标抓取覆盖。两份必须独立，不能用同一缓存生成两个接口。固定实例且不动态调整时，用[固定名单](#orders-coverage)更简单。
+
+1. 给同一环境分别抓 `orders-roster` 与 `orders-authority`，后者应读真正已批准的发布记录。均用[原快照指标格式](#roster-snapshot)，再加 `orders_roster_revision 8`。每个 job 只允许一个源，revision 是可精确表示的正整数（最多 2^53）；指标时钟必须可信。滚动更新时能短暂不一致，不发虚假的实例缺报。
+2. 只装 [roster-authority.yml](roster-authority.yml) 的覆盖告警，别并载旧的同作用域覆盖告警。规则先对两侧健康、新鲜、唯一及数量分别校验，再比较版号和精确成员。按指标 `order_instance` 做双向 `unless`；相同数量但身份不同仍无效。已审批与实报共同报空才是已知空，单边抓取失败仍是未知。
+3. 查 `orders:roster_authority_valid`（0/1）、`orders:roster_members_mismatch:count`、两侧 `up` 和 revision。不一致的来源告警持续两分钟后触发；名单恢复才对确实缺少的业务实例单独计时。差集为零只代表可见样本身份没有差集，不代替健康或版本。此规则不能发现两端共同回退且时间也被错更新；实际要结合可信的审批版本存储及独立回档防护。
+4. [运行配置与断言](verify_authority.py)给出三个抓取作业。多环境仍用[分环境核对](#roster-environment)，如需合并语义要按各环境分别校验，本例不直接组合。
+
+在仓库根执行（本机有 Prometheus 3.16.0、promtool 和 Python 3；规则单测也可用原 Docker 模式）：
+
+```sh
+PROMTOOL="$(command -v promtool)" sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_authority.py
+```
+
+**2026-12-18 云端实测**：Debian 13.7 x86_64、CPython 3.12.16、真实 Prometheus/promtool 3.16.0。两个真实回环抓取源各报两名，批准 A/B、实际 A/C 时差集 2，覆盖未知；名字修对但退回旧版仍是同一次未知告警。下发正确版本后，仅 B 缺失；恢复发现则清除。双方空有效，批准源 503 不算空。另用[规则时间序列](roster-authority.test.yml)验证两分钟告警时间。合成名单，未接真实伸缩控制面、Alertmanager 或跨环境联动。
+
+官方资料：[PromQL 集合运算](https://prometheus.io/docs/prometheus/latest/querying/operators/#logical-set-binary-operators) · [规则单测](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)。

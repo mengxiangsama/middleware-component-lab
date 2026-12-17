@@ -6620,5 +6620,21 @@
       "labs/mysql-commission-settlement/queue_release.py",
       "labs/mysql-commission-settlement/verify_queue_release.py"
     ]
+  },
+  {
+    "question": "订单名单等量错人，把B换成C了或者版本回退，Prometheus 怎样判断名单失真？",
+    "index_cues": [
+      "订单名单等量错人",
+      "订单名单版本回退"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/README.md",
+      "labs/prometheus-rules/roster-authority.yml",
+      "labs/prometheus-rules/roster-authority.test.yml",
+      "labs/prometheus-rules/verify_authority.py"
+    ]
   }
 ]

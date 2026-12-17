@@ -1,0 +1,101 @@
+rule_files: [roster-authority.yml]
+evaluation_interval: 1m
+tests:
+  - name: same count wrong identity and old revision do not clear a missing instance
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x8'
+      - series: 'up{job="orders-authority",instance="approved"}'
+        values: '1x8'
+      - series: 'up{job="orders",instance="orders-a"}'
+        values: '1x8'
+      - series: 'up{job="orders",instance="orders-b"}'
+        values: '_ _ _ _ _ 1x3'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '2x8'
+      - series: 'orders_roster_expected_count{job="orders-authority",instance="approved"}'
+        values: '2x8'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0+60x8'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-authority",instance="approved"}'
+        values: '0+60x8'
+      - series: 'orders_roster_revision{job="orders-roster",instance="source"}'
+        values: '8 8 8 8 8 8 7 7 7'
+      - series: 'orders_roster_revision{job="orders-authority",instance="approved"}'
+        values: '8x8'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-a"}'
+        values: '1x8'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-b"}'
+        values: '_ _ _ 1x5'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-c"}'
+        values: '1 1 1 stale _ _ _ _ _'
+      - series: 'orders_expected_instance{job="orders-authority",instance="approved",order_instance="orders-a"}'
+        values: '1x8'
+      - series: 'orders_expected_instance{job="orders-authority",instance="approved",order_instance="orders-b"}'
+        values: '1x8'
+    promql_expr_test:
+      - expr: orders:roster_members_mismatch:count
+        eval_time: 2m
+        exp_samples:
+          - labels: 'orders:roster_members_mismatch:count{}'
+            value: 2
+      - expr: ALERTS{alertname="OrdersApprovedTargetUnconfirmed"}
+        eval_time: 3m
+        exp_samples:
+          - labels: 'ALERTS{alertname="OrdersApprovedTargetUnconfirmed",alertstate="pending",instance="orders-b",severity="page"}'
+            value: 1
+      - expr: orders:roster_authority_valid
+        eval_time: 6m
+        exp_samples:
+          - labels: 'orders:roster_authority_valid{}'
+            value: 0
+    alert_rule_test:
+      - alertname: OrdersRosterAuthorityUnknown
+        eval_time: 2m
+        exp_alerts: &unknown
+          - exp_labels: {severity: page}
+            exp_annotations: {summary: "订单名单与批准版本不符或来源不可核实"}
+      - alertname: OrdersRosterAuthorityUnknown
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: OrdersRosterAuthorityUnknown
+        eval_time: 8m
+        exp_alerts: *unknown
+  - name: only the approved missing target fires after two minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x3'
+      - series: 'up{job="orders-authority",instance="approved"}'
+        values: '1x3'
+      - series: 'up{job="orders",instance="orders-b"}'
+        values: '_ _ _ 1'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '1x3'
+      - series: 'orders_roster_expected_count{job="orders-authority",instance="approved"}'
+        values: '1x3'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0+60x3'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-authority",instance="approved"}'
+        values: '0+60x3'
+      - series: 'orders_roster_revision{job="orders-roster",instance="source"}'
+        values: '9x3'
+      - series: 'orders_roster_revision{job="orders-authority",instance="approved"}'
+        values: '9x3'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-b"}'
+        values: '1x3'
+      - series: 'orders_expected_instance{job="orders-authority",instance="approved",order_instance="orders-b"}'
+        values: '1x3'
+    alert_rule_test:
+      - alertname: OrdersApprovedTargetUnconfirmed
+        eval_time: 1m
+        exp_alerts: []
+      - alertname: OrdersApprovedTargetUnconfirmed
+        eval_time: 2m
+        exp_alerts:
+          - exp_labels: {instance: orders-b, severity: page}
+            exp_annotations: {summary: "批准的订单实例 orders-b 持续未成功抓取"}
+      - alertname: OrdersApprovedTargetUnconfirmed
+        eval_time: 3m
+        exp_alerts: []

@@ -90,3 +90,11 @@ python3 -B labs/prometheus-rules/verify_environment.py
 2026-12-18 在 macOS 26.5 arm64 上，[真实回环抓取](../../labs/prometheus-rules/verify_environment.py)复现按名称漏报，验证生产缺失、预发名单故障各自计时、生产 503 后恢复和单边缩到零。[固定时钟样本](../../labs/prometheus-rules/roster-environment.test.yml)另验两边同名同时缺失、整份名单源消失和重复来源。见[接入、输出和边界](../../labs/prometheus-rules/README.md#roster-environment)。
 
 两个环境和业务端点均为合成输入。未接真实 Pod 控制面、接单接口或告警投递。同一环境内跨集群重名仍可能互相掩盖。身份来源不可靠、同数错人或名单在有效期内回退时，仅凭这些指标无法核实真实成员。
+
+<a id="roster-authority"></a>
+
+## 名单两边都是两台，但 B 被换成 C，为什么不能当作有效？
+
+**比较批准版号与精确实例集合，不只比数量和核验时间。** 独立批准源指定 A/B，发现层名单给 A/C 时，覆盖未知；版本回退但成员没变也不能通过。两边核实后才对缺少的 B 单独告警。固定名单更简单；多环境要按环境分别做同样核对。
+
+[配置与运行](../../labs/prometheus-rules/README.md#roster-authority) · [PromQL](../../labs/prometheus-rules/roster-authority.yml) · [规则单测](../../labs/prometheus-rules/roster-authority.test.yml) · [真实抓取断言](../../labs/prometheus-rules/verify_authority.py)。Prometheus 3.16.0 实测等量错人、旧版、独立源掉线和真实空名单。未连接线上控制面或通知。

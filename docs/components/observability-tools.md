@@ -46,6 +46,10 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 需要发现早班漏报时，在[发货对账班次监控](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)中独立抓取 MySQL 回执。[三组件联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#shift-monitor)区分最新为零、排班不符、班次缺报和账本不可读。早班重推可能改写网关值，按[最近到期班次](../scenarios/shipment-reconciliation-freshness.md#latest-due)查已提交的差异数。改班后还要[逐仓核对生效版本](../scenarios/shipment-reconciliation-freshness.md#schedule-handover)，以免旧零掩盖新版缺报。
 
+## Prometheus 订单覆盖
+
+[订单名单等量错人或回退](../scenarios/order-service-monitoring.md#roster-authority)：用独立批准版本和两侧精确成员来核对覆盖。
+
 ## Blackbox Exporter
 
 Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 将要探测的 URL 作为 `target` 传给 Exporter 的 `/probe`。用 `up` 判断指标抓取，用 `probe_success` 与 `probe_http_status_code` 判断 HTTP 端点的表现。[多目标 Exporter](https://prometheus.io/docs/guides/multi-target-exporter/) · [HTTP 探测模块](https://github.com/prometheus/blackbox_exporter/blob/v0.29.1/CONFIGURATION.md#http_probe)
