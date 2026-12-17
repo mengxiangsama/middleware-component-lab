@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | MySQL 8.0 读历史 + 带接收时点的日汇总 | 业务库同源、使用统一会员键，历史规模可承受；读到补录后需要重建受影响日期 | [MySQL 重算示例](../../labs/mysql-first-payment-backfill/README.md)，实测历史日移位、旧截止重放、零值覆盖 |
 | DuckDB 全历史查询 | 离线导出已包含所需历史，适合核对指标定义，不必修改业务库 | [DuckDB 首付指标](../../labs/duckdb-first-payment-scopes/README.md)，独立验证月界与注册日差异；不验证增量补录 |
-| [DuckDB 按批次重算](#void-as-of) | 付款和永久撤销均按批保留，需要对比收到更正前后的数字 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、错误撤销批次回滚与零值 |
+| [DuckDB 按批次重算](#void-as-of) | 付款、永久撤销和[注册日更正](#signup-history)按批保留，需要复核不同版本 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、错误撤销批次回滚与零值。另验[注册日补录](../../labs/duckdb-first-payment-scopes/README.md#signup-history) |
 | 维护首付事实和增量校正队列 | 线上历史查询太重，需记录每个会员在各口径的新旧首付及对应受影响日期，按版本发布 | [MySQL 影响日期登记](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)实测同会员锁竞争与回滚；另有[同库发布实测](#publish-generation)，不等同实际报表作业或跨库恢复 |
 
 ## 在项目哪里接入
@@ -63,3 +63,15 @@
 - 在导出落地后、报表聚合前，按[表和过滤规则](../../labs/duckdb-first-payment-scopes/history.sql)建独立库，用[批次导入与查询](../../labs/duckdb-first-payment-scopes/replay.py)串行提交，每次复用[原指标 SQL](../../labs/duckdb-first-payment-scopes/report.sql)。按北京时间选显示日期，缺日补零。截止时刻不含等号。
 - 运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。[入口](../../labs/duckdb-first-payment-scopes/verify.sh)和[断言](../../labs/duckdb-first-payment-scopes/verify_replay.py)覆盖失败整批回滚、重放、多连接快照与重开文件。11 月 30 日全站首付应为 0 → 1 → 0，重看第二批仍为 1。[2026-12-15，DuckDB 1.4.4 实测与限制](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)。
 - 若业务要同步修复当前首付和影响日期，选 [MySQL 8.0.46 撤销事务](#void-first-fact)（2026-12-14）。若要读已发布的汇总，查[发布版本](#publish-generation)（MySQL 8.0.46，2026-12-13）。这些实验各自独立。未保存发布记录时，输入重算无法证明当时看板展示的值。正常退款需另定指标规则。
+
+<a id="signup-history"></a>
+
+## 首付日报里，补录注册日后如何查当时的注册日付费人数？
+
+**解决什么业务问题？** 付款并未改变，晚到的会员资料却让上周的「当天注册且付费」从 0 变成 2。只按批号限制付款和撤销，还会读到未来的注册日。
+
+**建议怎么使用？** 要复核当时掌握的资料，用 DuckDB 离线保存初始会员快照，后续注册日更正与付款、撤销按同一批入库。按所查批号为每名会员取当时最后收到的注册日，再与付款日比较。只问当前口径就用最新快照和全历史付款。若要核实已发布数字，需另查[发布记录](#publish-generation)。若要算注册人均金额，转到[新客 LTV](signup-payment-ltv.md)。
+
+- Python 3.12 或 3.13 配合 pip，导入任务按[建表及选版 SQL](../../labs/duckdb-first-payment-scopes/history.sql)建新库，调用 [load_batch 和 report](../../labs/duckdb-first-payment-scopes/replay.py)。注册信息缺失时保留付费会员。同批同会员重复会回滚整批，原批重送核对所有更正，已提交后的修改另开新批。
+- 仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。对照[断言](../../labs/duckdb-first-payment-scopes/verify_replay.py)和[接入示例与输出](../../labs/duckdb-first-payment-scopes/README.md#signup-history)。2026-12-17，DuckDB 1.4.4 文件库重开后，前三批的 12 月 1 日注册日付费人数为 0 → 2 → 1，全站首付均为 2。旧付款直接关联第三批注册信息会把第一批误算成 1。
+- 需要统一会员键、可追溯的初始快照和完整更正批次，代价是保留输入和重扫历史。只验证本机单写入者与独立读连接。未验证会员合并、MySQL 联调或 BI 展示，不能用当前快照推回已丢失的历史。

@@ -10,7 +10,7 @@
 sh labs/duckdb-first-payment-scopes/verify.sh
 ```
 
-脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)，两者共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
+脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)和[注册日更正](#signup-history)，三组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
 
 ## 在哪里接入
 
@@ -76,3 +76,57 @@ PASS negative control: unbounded voids erase 11/30 in batch 2, bounded replay re
 - 维表、资格或算法变化需要随批保留相应版本。本例未测多写者、崩溃恢复、撤销再恢复、真实渠道、MySQL 联调或 BI 发布。
 
 [官方版本](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [事务示例](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/transactions/test_basic_transactions.test) · [ANTI JOIN](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [表宏](https://duckdb.org/docs/1.4/sql/statements/create_macro.html) · [带时区时间](https://duckdb.org/docs/1.4/sql/functions/timestamptz.html) · [窗口函数](https://duckdb.org/docs/1.4/sql/functions/window_functions.html)
+
+<a id="signup-history"></a>
+
+## 补齐注册日后，为什么旧版首付日报也变了？
+
+**解决什么业务问题？** 12 月 1 日 A、B 都首次付费。首批资料里 A 的注册日是 11 月 28 日，B 缺注册记录。第二批把两人的注册日都改为 12 月 1 日，第三批又把 A 更正到 11 月 29 日。若只冻结付款，把第一批关联到第三批的注册信息，旧报表会凭空多出一名当日注册付费会员。
+
+**建议怎么使用？** 要按当时的输入复算人数，就同时保存原始注册快照、各批注册日更正、付款及撤销。只核对今天认可的结果时，可以直接用[全历史查询](report.sql)配当前会员快照，省去保留版本和每次选版的开销。要证明当天实际发布过什么，还需留存报表与发布记录。参见[场景选型](../../docs/scenarios/first-payment-cohort.md#signup-history)。
+
+### 在离线导入任务接入
+
+1. 使用上文的 Python 与 [DuckDB 1.4.4](requirements.txt)。在独立新库执行 [history.sql](history.sql)，固定 `members` 作为第一批可见的初始快照。旧版库没有更正表和表宏，保留旧库，用原快照和各批原始资料另建新库核对。只剩今天的会员表时无法还原旧值。
+2. 调用 [load_batch](replay.py) 时传可选的 `signups=[(会员文本键, 北京注册日)]`，每会员每批最多一行。传 Python `date`，不晚于该批可用日。不传表示本批无变化，不能用空值删除历史。更正由上游核准，直接给出修订后的日期。需与付款、撤销共用一个批号，即使只有注册信息变化也要封存。
+3. 报表调用 `report` 传已知批号。[members_at](history.sql) 将基线视作第 0 版，先限制可见批次，再按会员取批号最大的记录。按注册日期取最大值会漏掉 A 第三批往前改的更正。会员缺注册日仍计入付费和首付，只有注册日付费要求日期相等。只读一版请保留批号、日期范围和规则版本。
+
+在本实验目录用已装上述依赖的 Python 运行这个两人例子。
+
+```python
+from datetime import date, datetime
+from pathlib import Path
+import duckdb
+from replay import load_batch, report
+
+day = date(2026, 12, 1)
+paid = datetime.fromisoformat("2026-12-01T00:00:00+08:00")
+t1, t2, t3 = [datetime.fromisoformat(f"2026-12-0{n}T09:00:00+08:00") for n in (4, 5, 6)]
+with duckdb.connect() as db:
+    db.execute(Path("history.sql").read_text(encoding="utf-8"))
+    db.execute("INSERT INTO members VALUES ('A', '2026-11-28')")
+    load_batch(db, 1, t1, [("a", "A", "draw", paid), ("b", "B", "mall", paid)], [])
+    load_batch(db, 2, t2, [], [], signups=[("A", day), ("B", day)])
+    load_batch(db, 3, t3, [], [], signups=[("A", date(2026, 11, 29))])
+    rows = [report(db, v, day, date(2026, 12, 2))[0] for v in (1, 2, 3)]
+    assert [row[5] for row in rows] == [0, 2, 1]
+    assert [row[2] for row in rows] == [2, 2, 2]
+```
+
+### 重试和验证结果
+
+2026-12-17（北京时间），macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。在仓库根执行 `sh labs/duckdb-first-payment-scopes/verify.sh` 两次。[文件库断言](verify_replay.py)还加入 B 当天第二笔支付、沿用初始注册日的 C 和第四批才出现的 D。核对以下输出。
+
+```text
+PASS duplicate signup: rollback leaves batches=1 payments=4 voids=0 changes=0
+PASS signup retry: snapshot isolated, reordered replay, missing or changed rows rejected
+PASS mixed batch: new payer and signup committed, void left Dec 2 at zero
+PASS Dec 1 signup-day payers by batch=[0, 2, 1], first overall=[2, 2, 2] after reopen
+PASS negative control: batch 1 payments + batch 3 signups gives 1 instead of 0
+```
+
+- 同一批内 A 出现两个日期，批头、D 的新增付款、对 C 付款的撤销及注册更正全部回滚。先核对交付清单，再用确认后的完整批重试。第四批 D 付款和注册、C 唯一一笔付款作废一起提交，12 月 1 日全站首付变成 3，12 月 2 日五项归零。
+- 提交结果不明时重开库，重送原批。乱序同内容返回 `REPLAY`，漏传、少传或改动注册日都拒绝。已封存数据有误需另开下一批纠正。旧读事务看不到新批，结束事务再查可见。
+- 只验单进程单写入者、独立读连接、合成数据及正常关闭后重开。未验证多写者、掉电恢复、会员合并或删除、历史迁移、上游交付完整性、生产 BI 或 MySQL 联调。
+
+[DuckDB 窗口函数](https://duckdb.org/docs/1.4/sql/functions/window_functions.html) · [QUALIFY 示例](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [事务示例](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/transactions/test_basic_transactions.test)

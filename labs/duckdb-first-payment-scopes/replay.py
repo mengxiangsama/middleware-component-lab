@@ -1,5 +1,5 @@
 """Replay a sealed single-writer export using the original first-payment metrics."""
-from datetime import timezone
+from datetime import date, timedelta, timezone
 from pathlib import Path
 
 
@@ -7,6 +7,7 @@ from pathlib import Path
 METRICS = Path(__file__).with_name("report.sql").read_text(encoding="utf-8").strip().removesuffix(";")
 DAILY = f"""
 WITH pay_event AS (SELECT * FROM valid_payments_at(?)),
+members AS (SELECT * FROM members_at(?)),
 daily AS ({METRICS}),
 calendar AS (
     SELECT d::DATE AS paid_day
@@ -33,11 +34,17 @@ def require_instant(value):
         raise ValueError("timestamp must include a UTC offset")
 
 
-def load_batch(db, number, available_at, payments, voids):
+def load_batch(db, number, available_at, payments, voids, *, signups=()):
     """Import one complete, ordered batch on a dedicated, idle writer connection."""
     require_batch(number)
     require_instant(available_at)
     payments, voids = list(map(tuple, payments)), list(map(tuple, voids))
+    signups = list(map(tuple, signups))
+    available_day = available_at.astimezone(timezone(timedelta(hours=8))).date()
+    for member, day in signups:
+        if (not isinstance(member, str) or not member.strip()
+                or type(day) is not date or day > available_day):
+            raise ValueError("invalid signup correction")
     for _, _, _, paid_at in payments:
         require_instant(paid_at)
         if paid_at > available_at:
@@ -56,11 +63,15 @@ def load_batch(db, number, available_at, payments, voids):
             old_voids = db.execute(
                 "SELECT correction_id, event_id FROM fact_void WHERE batch_no = ?", [number]
             ).fetchall()
+            old_signups = db.execute(
+                "SELECT member_id, signup_day FROM signup_change WHERE batch_no = ?", [number]
+            ).fetchall()
             # Read plain UTC timestamps, avoiding Python timezone-provider dependencies.
             expected = [(event, member, product, paid.astimezone(timezone.utc).replace(tzinfo=None))
                         for event, member, product, paid in payments]
             if (not existing[0] or sorted(old_payments) != sorted(expected)
-                    or sorted(old_voids) != sorted(voids)):
+                    or sorted(old_voids) != sorted(voids)
+                    or sorted(old_signups) != sorted(signups)):
                 raise ValueError("batch payload conflict")
             result = "REPLAY"
         else:
@@ -75,6 +86,8 @@ def load_batch(db, number, available_at, payments, voids):
                 db.execute("INSERT INTO payment_fact VALUES (?, ?, ?, ?, ?)", [*row, number])
             for row in voids:
                 db.execute("INSERT INTO fact_void VALUES (?, ?, ?)", [*row, number])
+            for member, day in signups:
+                db.execute("INSERT INTO signup_change VALUES (?, ?, ?)", [member, day, number])
             result = "SEALED"
     except BaseException:
         db.rollback()
@@ -101,4 +114,4 @@ def report(db, number, start, end):
         raise ValueError("empty date range")
     if not db.execute("SELECT 1 FROM sealed_batch WHERE batch_no = ?", [number]).fetchone():
         raise ValueError("unknown batch")
-    return db.execute(DAILY, [number, start, end, start, end]).fetchall()
+    return db.execute(DAILY, [number, number, start, end, start, end]).fetchall()

@@ -5294,5 +5294,75 @@
       "labs/nats-mysql-shipment-outbox/retire_outbox.py",
       "labs/nats-mysql-shipment-outbox/verify_retire.py"
     ]
+  },
+  {
+    "question": "首付日报里补录了注册日，怎么查当时算出的当天注册付费人数？",
+    "index_cues": [
+      "首付日报补录注册日"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_replay.py"
+    ]
+  },
+  {
+    "question": "会员注册日期先往后改又调早，全站首付没变，为什么注册日付费变了？",
+    "index_cues": [
+      "注册日期往前更正"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/history.sql",
+      "labs/duckdb-first-payment-scopes/verify_replay.py"
+    ]
+  },
+  {
+    "question": "一个会员在同批给了两个注册日期，付款和撤销写了一半怎么办？",
+    "index_cues": [
+      "注册日重复整批回滚"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/history.sql",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_replay.py"
+    ]
+  },
+  {
+    "question": "首付日报导入重试漏了注册日更正，能算同一批吗？",
+    "index_cues": [
+      "首付重试漏传注册日"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_replay.py"
+    ]
+  },
+  {
+    "question": "两套会员账号合并后能自动还原各自合并前首付和注册日吗？",
+    "index_cues": [
+      "会员合并前自动拆分回放首付"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "首付日报补录注册日"
+      ],
+      "scenarios": [
+        "first-payment-cohort"
+      ]
+    }
   }
 ]

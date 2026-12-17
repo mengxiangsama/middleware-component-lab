@@ -132,6 +132,93 @@ def reopen(db):
     print("PASS negative control: unbounded voids erase 11/30 in batch 2, bounded replay retains 1")
 
 
+def verify_signup_history(path):
+    """Fix a late registration without restating earlier sealed reports."""
+    first = MIDNIGHT.date()
+    second = first + timedelta(days=1)
+    stop = second + timedelta(days=1)
+    payments = [
+        ("a", "A", "draw", MIDNIGHT),
+        ("b", "B", "mall", MIDNIGHT),
+        ("b-again", "B", "mall", MIDNIGHT + MICROSECOND),
+        ("c", "C", "mall", MIDNIGHT + timedelta(days=1)),
+    ]
+    changes = [("A", first), ("B", first)]
+    earlier = [("A", date(2026, 11, 29))]
+
+    def check(conn, version, signup_count):
+        assert report(conn, version, first, stop) == [
+            (first, 2, 2, 1, 1, signup_count),
+            (second, 1, 1, 0, 1, 1),
+        ]
+
+    with duckdb.connect(path) as db:
+        db.execute(Path(__file__).with_name("history.sql").read_text(encoding="utf-8"))
+        db.execute("INSERT INTO members VALUES ('A','2026-11-28'), ('C','2026-12-02')")
+        assert load_batch(db, 1, T1, payments, []) == "SEALED"
+        check(db, 1, 0)
+        # One member twice in the same batch: even the preceding payment and void must roll back.
+        with rejects(duckdb.ConstraintException):
+            load_batch(db, 2, T2, [("d", "D", "draw", MIDNIGHT)], [("vc", "c")],
+                       signups=changes + earlier)
+        assert db.execute("""
+            SELECT (SELECT count(*) FROM sealed_batch), (SELECT count(*) FROM payment_fact),
+                   (SELECT count(*) FROM fact_void), (SELECT count(*) FROM signup_change)
+        """).fetchone() == (1, 4, 0, 0)
+        with rejects(ValueError, "unknown batch"):
+            report(db, 2, first, stop)
+        check(db, 1, 0)
+        print("PASS duplicate signup: rollback leaves batches=1 payments=4 voids=0 changes=0")
+
+        with db.cursor() as reader:
+            reader.begin()
+            check(reader, 1, 0)
+            assert load_batch(db, 2, T2, [], [], signups=changes) == "SEALED"
+            with rejects(ValueError, "unknown batch"):
+                report(reader, 2, first, stop)
+            reader.commit()
+            check(reader, 2, 2)
+        with rejects(ValueError, "invalid signup"):
+            load_batch(db, 3, T3, [], [], signups=[("A", T3.date() + timedelta(days=1))])
+        assert load_batch(db, 3, T3, [], [], signups=earlier) == "SEALED"
+        assert batch_before(db, T3) == 2 and batch_before(db, T3 + MICROSECOND) == 3
+        check(db, 3, 1)
+
+    # Reopen after a lost acknowledgement and compare the whole original payload.
+    with duckdb.connect(path) as db:
+        assert load_batch(db, 2, T2, [], [], signups=reversed(changes)) == "REPLAY"
+        for conflict in ([], changes[:1], earlier + changes[1:]):
+            with rejects(ValueError, "conflict"):
+                load_batch(db, 2, T2, [], [], signups=conflict)
+        assert db.execute("SELECT count(*) FROM signup_change").fetchone() == (3,)
+        print("PASS signup retry: snapshot isolated, reordered replay, missing or changed rows rejected")
+
+        # Commit a new payer, a confirmed invalid payment and a signup together.
+        assert load_batch(db, 4, T3 + MICROSECOND, [("d", "D", "draw", MIDNIGHT)],
+                          [("vc", "c")], signups=[("D", first)]) == "SEALED"
+        assert report(db, 4, first, stop) == [
+            (first, 3, 3, 2, 1, 2), (second, *ZERO),
+        ]
+        print("PASS mixed batch: new payer and signup committed, void left Dec 2 at zero")
+
+    with duckdb.connect(path, read_only=True) as db:
+        for version, expected in enumerate((0, 2, 1), start=1):
+            check(db, version, expected)
+        assert db.execute("SELECT * FROM members_at(3) ORDER BY member_id").fetchall() == [
+            *earlier, ("B", first), ("C", second),
+        ]
+        print("PASS Dec 1 signup-day payers by batch=[0, 2, 1], first overall=[2, 2, 2] after reopen")
+
+        # A report frozen at batch 1 accidentally joined to the latest registration snapshot.
+        wrong = db.execute(f"""
+            WITH pay_event AS (SELECT * FROM valid_payments_at(1)),
+                 members AS (SELECT * FROM members_at(3))
+            SELECT * FROM ({METRICS}) AS daily
+        """, [first, stop]).fetchall()
+        assert wrong[0] == (first, 2, 2, 1, 1, 1)
+        print("PASS negative control: batch 1 payments + batch 3 signups gives 1 instead of 0")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without Python optimization to enable assertions")
@@ -142,3 +229,4 @@ if __name__ == "__main__":
             ingest(connection)
         with duckdb.connect(path, read_only=True) as connection:
             reopen(connection)
+        verify_signup_history(str(Path(tmp) / "signup.duckdb"))
