@@ -313,6 +313,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Werkzeug
 
+[单份发货表断点续传](../scenarios/shipment-file-import.md#byte-resume)按已验完整块重取偏移，SQLite 保留进度。见[第 51 块强停、补交和登记](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。
+
 [分仓表迟交与补扫](../scenarios/shipment-file-import.md#expire-workbooks)从首份有效表入库计时，重传不续期。原清单异常先保留，继续处理其余批次。见[回环 HTTP 与 SQLite 联调](../../labs/openpyxl-shipment-text-ids/README.md#expire-workbooks)。
 
 [两仓分次交发货表](../scenarios/shipment-file-import.md#resume-workbooks)时每次验一份，重启后查缺仓，收齐才登记。见[并发补交与提交失败恢复](../../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)。若决定[撤回未齐批次](../scenarios/shipment-file-import.md#cancel-workbooks)，按已确认的进度取消，保留原号以阻止两个入口重开。
@@ -322,6 +324,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 [两仓同名发货表一次上传](../scenarios/shipment-file-import.md#multipart-batch)要保留重复出现的文件字段，按分片号验单。见[回环 HTTP、超限清理及断线查回执](../../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)。
 
 ## openpyxl
+
+[单份发货 XLSX 续传后验单](../scenarios/shipment-file-import.md#byte-resume)先核对原件摘要，再逐项比对独立出库清单。见[42 万行实测与核账 SQL](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。
 
 [发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。
 

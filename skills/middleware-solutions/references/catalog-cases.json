@@ -989,9 +989,45 @@
   {
     "question": "一份发货大表在第 50 MB 断了，能从这个字节位置恢复上传吗？",
     "index_cues": ["发货单文件按字节偏移续传已联调"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/byte_http.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py", "labs/openpyxl-shipment-text-ids/large_workbook.py", "labs/openpyxl-shipment-text-ids/byte_upload.sql"]
+  },
+  {
+    "question": "仓库的发货 Excel 已发出半块就断网，重启上传服务后应该从哪个字节重新开始？",
+    "index_cues": ["发货表半块断线从已收偏移恢复"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/byte_http.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "发货表第 51 块已经开始写盘，进程被强停，重开会漏掉这一块吗？",
+    "index_cues": ["发货表写块中强停"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/byte_http.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py", "labs/openpyxl-shipment-text-ids/large_workbook.py", "labs/openpyxl-shipment-text-ids/byte_upload.sql"]
+  },
+  {
+    "question": "发货 Excel 显示 READY，最后一条运单入库报错，已经收齐的文件还要再传吗？",
+    "index_cues": ["发货表收齐登记失败只重试提交"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/byte_http.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "发货 Excel 已收齐，两台操作终端同时点登记，或者提交回包丢了，会不会重复入账？",
+    "index_cues": ["发货文件收齐后并发登记"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/byte_http.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "发货表上传中断，另存了一份同行不同顺序的表，能沿用原来字节进度吗？",
+    "index_cues": ["发货原件换表续接"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/byte_http.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py", "labs/openpyxl-shipment-text-ids/register_batch.py"]
+  },
+  {
+    "question": "发货 XLSX 传了 50 MB 加 12345 字节，能保证从残块中间继续并在各机器并行乱序写吗？",
+    "index_cues": ["发货单文件任意字节跨机乱序续传"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["两仓发货表HTTP整批接收"], "scenarios": ["shipment-file-import"]}
+    "nearby": {"index_cues": ["发货单文件按字节偏移续传已联调"], "scenarios": ["shipment-file-import"]}
   },
   {
     "question": "仓库分两份发货 Excel，文件名都叫 dispatch.xlsx，怎么收齐后一次入库并查同批回执？",

@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 发货表中的 `000123`、长号和带后缀的编号需要逐字保留。即使首条运单看起来正确，工作表声明的末行也可能太小，导致最后一条运单没读到，连错误格式都没报。
 
-**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。分仓上传一半要放弃时见[取消未齐批次](#cancel-workbooks)。有明确收件期限时见[迟交拦截与补扫](#expire-workbooks)。只有文件时只能校验读到的内容。
+**建议怎么使用？** 对来源已知的两列小表，在入库前用 openpyxl 按实际行检查文本 ID 和正整数件数。有独立批次清单时再核对每个编号、件数和重复次数。多份表需同批提交时，见[逐片验单和 SQLite 整批登记](#multi-file-batch)。HTTP 同次接收多份文件见[重复字段与断线处理](#multipart-batch)。分仓上传一半要放弃时见[取消未齐批次](#cancel-workbooks)。有明确收件期限时见[迟交拦截与补扫](#expire-workbooks)。单份表传到一半断线时见[按已收字节恢复](#byte-resume)。只有文件时只能校验读到的内容。
 
 ## 怎么使用
 
@@ -245,7 +245,7 @@ HTTP 用例将旧批 `out-17` 东仓的 `000123` 放在新批 `out-18` 西仓末
 
 **解决什么业务问题？** 两仓各交一份同名的 `dispatch.xlsx`。第一份上传成功后服务重启，第二份又可能误传或重传。仓管需要只补缺的整份工作簿，不能提前把一半运单登记为成功。
 
-**建议怎么使用？** 仅对来源可信、单批小、单机 SQLite 写入能串行的场景使用。每次 POST 一份完整 XLSX。服务先对照出库系统给出的分仓清单，保存已核对的业务行。最后一份通过时，清除进度、写回执和所有明细共用一次提交。若能一次交齐，选[单请求多表](#multipart-batch)可省掉跨请求的进度管理。单个大文件按字节断点续传需要另行设计。
+**建议怎么使用？** 仅对来源可信、单批小、单机 SQLite 写入能串行的场景使用。每次 POST 一份完整 XLSX。服务先对照出库系统给出的分仓清单，保存已核对的业务行。最后一份通过时，清除进度、写回执和所有明细共用一次提交。若能一次交齐，选[单请求多表](#multipart-batch)可省掉跨请求的进度管理。一份工作簿中途断线可另选[按整块续传](#byte-resume)。
 
 ### 哪些位置接入
 
@@ -453,3 +453,123 @@ python3 -B labs/openpyxl-shipment-text-ids/verify_cancel.py
 **2026-12-17 实测**：托管 Linux x86_64，SQLite 3.55.0、openpyxl 3.1.5、Werkzeug 3.1.9。归档中途失败保留原热记录且历史为零；成功后历史一条、热记录零，重复归档不写。按原版本查询与重放撤回仍为 200，错版本 409；真实分仓工作簿与旧整批上传均 409，两个底层写入口也拒绝，正式回执和发货行均为零。原取消回归九例通过。未测异库归档、长期保留、跨机恢复、已完成批次归档或真实供应商。
 
 [业务断言](verify_archive_cancel.py) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [SQLite 触发器](https://sqlite.org/lang_createtrigger.html)。
+
+<a id="byte-resume"></a>
+## 同一份发货 Excel 传到 50 MB 断线，怎样只补没收到的字节？
+
+**解决什么业务问题？** 仓库的一份运单表在传第 51 块时断线。客户端已发出的字节可能还没落库。即使文件已收齐，运单仍可能错、写库也可能失败。页面要能分别显示“从哪里继续传”和“能否按回执确认登记”。
+
+**建议怎么使用？** 当重发成本高、生成端能固定原件、服务端持有独立出库清单，且能在单机内存中验完整表并一次写库时，按已提交的连续字节数续传。只接收顺序整块。断线先 GET，只有未确认的残块才需要从块头重发。常规小表直接[整份上传](#multipart-batch)更简单。多仓各缺一张表用[按仓补交](#resume-workbooks)。另见[场景选型](../../docs/scenarios/shipment-file-import.md#byte-resume)。
+
+### 部署与接入
+
+1. 为这条入口建空的 SQLite 专库，依次执行 [batch.sql](batch.sql) 和 [byte_upload.sql](byte_upload.sql)。同一供应商、批次号只分配给一种入口。不要在此库启用分仓收件、取消或超期表，也不要让旧系统在别的库同时登记同一批。触发器阻挡没有完成标记的直接写入，历史回执缺少文件绑定时拒绝认领并转人工核查。
+2. 在可信导出端对原始二进制文件调用 [freeze_file](byte_http.py)，保存长度、块长、整件及各块 SHA-256。默认每块 1,000,000 字节，末块取余。由服务端在鉴权后将供应商、批号、独立的「文本运单号、正整数件数」清单和同一份 `FilePlan` 绑定到 `byte_app`。示例路由只服务这一批。摘要用于比对内容，不能证明来源或授予权限。不要从刚收到的文件倒推应收清单。
+3. 续传页面 GET `/file`，用本地原件核对 `sha256`、`length`，重试时还应核对原 `upload_id`。该标识绑定业务范围、清单和文件描述。POST 均带 `X-Upload-Id` 和明确的 `Content-Length`。不要用文件名、已发送量或晚到的旧响应推算续传点。
+4. 文件和业务回执分开核对。[Werkzeug 接口](byte_http.py)按服务端预先冻结的块摘要验收。每块数据和下一偏移在同一写事务落库。[openpyxl](import_shipments.py) 在写锁外读取已经核对整件摘要的文件，检查可见 `shipments` 页 A、B 两列和重复次数。[登记函数](register_batch.py)用 `BEGIN IMMEDIATE` 重查绑定及回执，首次提交将完成标记、回执、明细和删除暂存块一起提交。允许重复验表，只有一份正式账。接收中的文件只追加，不能在线改块、清进度或复用批次号。
+
+| GET 进度 | 客户端操作 | 结果与故障处理 |
+| --- | --- | --- |
+| `EMPTY` / `RECEIVING` | 定位到 `next_offset`，POST `/file`，`Content-Type: application/octet-stream`，`X-Offset` 填十进制起始字节 | 追加 202，已验相同块重试 200。跳块 409，短块、非块边界或摘要不符 400，超块长 413。按原件重查后补交。 |
+| `READY` | 文件全收齐，空正文 POST `/commit` | 仍无正式回执。验单错 400，换原件、换清单或启用[一票一批](#waybill-ownership)后撞旧账 409，暂停并核查，不换批号绕过。写入失败回滚后仍可只重试提交。 |
+| `COMMITTED` | 读取原回执，不再上传 | 首次登记 201，重试 200。清掉块后仍保留文件绑定和偏移。仅代表本库登记完成，未交运。 |
+
+锁忙、存储错误 503 或响应丢失，先退避再 GET，按状态决定补块、重试提交或读回执。库损坏、持续冲突或原清单缺失需停下核账。重传旧块不会修复已损坏的库内数据。测试中恢复损坏块是受控还原夹具，未提供在线修复或自动清理废弃上传的流程。
+
+### 运行与核账
+
+从仓库根在独立 Python 3.11+ 环境运行。需有足够的临时磁盘与内存，允许在本机回环地址分配端口。使用[固定依赖](requirements-http.txt)，无需外部服务。
+
+```sh
+python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements-http.txt
+python3 -B labs/openpyxl-shipment-text-ids/verify_bytes.py --large
+```
+
+2026-12-17，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、Werkzeug 3.1.9、openpyxl 3.1.5。两次运行[回环 HTTP 联调](verify_bytes.py)均得到 `Ran 7 tests`、`OK` 和以下关键输出。去掉 `--large` 只跑六项小表检查。
+
+```text
+PASS short body=12345, SIGKILL during next block, stored=50000000, receipts=0
+PASS restart offset=50000000, remaining=5124306, READY
+PASS COMMITTED blocks=0 receipts=1 rows=420000 pieces=840000, every ID checked
+PASS file digest matched but equal-quantity replacement rejected, rows=0
+PASS row 4 aborted: READY, 0 receipts; retry race: 1 receipt/4 rows/8 pieces, blocks=0
+PASS unread commit reply: GET COMMITTED, same receipt on retry
+```
+
+- [合成工作簿](large_workbook.py)含 420,000 条真实单元格记录。生成两列 XLSX 后将 ZIP 条目无压缩存放，实测 55,124,306 字节。服务端按同一测试规则另生成应收清单。实际文件长度可能因依赖版本略有不同。先发满 50 块，再发声明 1,000,000 字节但只有 12,345 字节的请求并关闭发送方向。确认拒绝后重发完整第 51 块，以读事务阻止提交，观察到回滚日志后强停服务进程。重启仍有 50 块，正式账为空，原件从偏移 50,000,000 继续传。最后逐行核对带前导零和后缀的原文及数量。
+- 小表另验并发首块只存一次、缺块拒绝、不同供应商隔离、换原件或清单不续接、存储损坏拦截、同件数换运单、跨批冲突与提交回包未读。第 4 行触发失败后，前 3 行与回执一同回滚。解除故障并发重试两次提交，无需重发文件。
+- 仅验证本机可信输入。文件上限 64,000,000 字节只约束上传体积。组装文件、清单、解析结果和比对计数都占内存，写事务涵盖全表。未验证任意压缩比、恒定内存分批入账、任意字节截点、并行乱序块、跨机接管、提交中掉电、真实鉴权或生产网关。
+
+### 可运行的小表接入片段
+
+安装上方依赖后，在本实验目录运行下列 Python。使用临时库与本机回环地址，用 GET 重新取得首块后的进度。实际项目应由受信任的上游保存文件描述和清单，重启后按原批次取回，避免重新生成文件。大表客户端按偏移读原文件的方式见 [transfer](verify_bytes.py)。
+
+```python
+from contextlib import closing
+from http.client import HTTPConnection
+from io import BytesIO
+import json, sqlite3
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+
+from werkzeug.serving import make_server
+from byte_http import byte_app, freeze_file
+from verify_http import workbook, QuietHandler
+
+raw = workbook([("000123", 2), ("2127309374354919425-2", 3)])
+spec = freeze_file(BytesIO(raw), width=1024)  # 生成端冻结。服务重启须取得同一份描述。
+expected = [("000123", 2), ("2127309374354919425-2", 3)]  # 来自独立出库单
+with TemporaryDirectory() as tmp:
+    path = Path(tmp) / "demo.sqlite"
+    with closing(sqlite3.connect(path)) as db:
+        for sql in ("batch.sql", "byte_upload.sql"):
+            db.executescript(Path(sql).read_text())
+    app = byte_app(path, "vendor-A", "out-17", expected, spec)
+    with make_server("127.0.0.1", 0, app, request_handler=QuietHandler) as server:
+        def send(method, route, body=None, **headers):
+            with closing(HTTPConnection("127.0.0.1", server.server_port, timeout=10)) as conn:
+                conn.request(method, route, body, headers)
+                with conn.getresponse() as response:
+                    data = json.load(response)
+                    if response.status >= 400:
+                        raise RuntimeError(response.status, data)
+                    return data
+
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            state = send("GET", "/file")
+            assert state["sha256"] == spec.digest and state["length"] == len(raw)
+            base = {"X-Upload-Id": state["upload_id"]}
+            while state["state"] in ("EMPTY", "RECEIVING"):
+                pos = state["next_offset"]
+                headers = {**base, "X-Offset": str(pos), "Content-Type": "application/octet-stream"}
+                state = send("POST", "/file", raw[pos:pos + state["width"]], **headers)
+                if pos == 0:
+                    state = send("GET", "/file")  # 重新查询，接续同一份原件
+                    print(state["state"], state["next_offset"])
+            if state["state"] == "READY":
+                state = send("POST", "/commit", b"", **base)
+            print(state["state"], state["receipt"]["row_count"], state["receipt"]["pieces"])
+        finally:
+            server.shutdown()
+            thread.join()
+    with closing(sqlite3.connect(path)) as db:
+        print(db.execute("SELECT shipment_id,quantity FROM shipment_entry ORDER BY ordinal").fetchall())
+        print(db.execute("SELECT count(*) FROM shipment_block").fetchone()[0])
+```
+
+实测依次输出 `RECEIVING 1024`、`COMMITTED 2 5`、`[('000123', 2), ('2127309374354919425-2', 3)]` 和 `0`。两条明细、五件货，暂存块已清空。接入后可在自己的测试库按批次核账，核对重试前后暂存块数、回执数、行数、件数与同一回执。
+
+```sql
+SELECT f.accepted, f.committed,
+       (SELECT count(*) FROM shipment_block WHERE supplier=f.supplier AND batch_id=f.batch_id) AS blocks,
+       (SELECT count(*) FROM shipment_batch WHERE supplier=f.supplier AND batch_id=f.batch_id) AS receipts,
+       count(e.ordinal) AS rows_written, coalesce(sum(e.quantity), 0) AS pieces
+  FROM shipment_file f LEFT JOIN shipment_entry e USING (supplier, batch_id)
+ WHERE f.supplier='vendor-A' AND f.batch_id='out-17'
+ GROUP BY f.supplier, f.batch_id;
+```
+
+官方资料见 [Werkzeug 请求体读取](https://werkzeug.palletsprojects.com/en/stable/wrappers/)、[3.1.9 用例](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_wrappers.py)、[SQLite 事务](https://www.sqlite.org/lang_transaction.html)、[读写隔离](https://www.sqlite.org/isolation.html)及 [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/stable/optimized.html)。

@@ -96,7 +96,8 @@
 | 同批发货分几份表，漏一份、分仓错配或最后一份入库失败 | [分片清单与整批登记](../../../docs/scenarios/shipment-file-import.md#multi-file-batch) | 两列 XLSX 已暂存时核对各仓清单，SQLite 一次提交。Spring 单文件接口拒绝多份，尚无多文件上传到 MySQL 的联调证据。 |
 | 撤回缺仓发货表、迟到末份撞取消、取消回包丢失或清理回滚 | [未齐批次取消与清理](../../../docs/scenarios/shipment-file-import.md#cancel-workbooks) | 适用分次交表的未齐批次。已登记要核对原回执，承运商撤单和原号复用未验。 |
 | 分仓表长期缺仓、末份排队跨过收件期限、补扫遇到坏清单 | [固定收件期限与自动清理](../../../docs/scenarios/shipment-file-import.md#expire-workbooks) | 首份有效表入库开始计时，锁内复查并保留取消记录。区分收件过期和提交超时。未验生产调度与原号复用。 |
-| 发货 Excel 分两次请求交齐，重启后只补缺仓，末份超时或重复提交 | [分仓进度与整批回执](../../../docs/scenarios/shipment-file-import.md#resume-workbooks) | 每次一份完整小表，SQLite 保留已验业务行。一次交齐看下一行。单文件按字节续传与 MySQL 多表同事务未验。 |
+| 一份发货 Excel 传到 50 MB 断线、重启续传、收齐后登记失败 | [按已收整块接续](../../../docs/scenarios/shipment-file-import.md#byte-resume) | 先查原件和已落库偏移，残块从块头重发。READY 只说明收齐，COMMITTED 才有回执。未验跨机乱序或任意字节截点。缺仓整表看分仓补交。 |
+| 发货 Excel 分两次请求交齐，重启后只补缺仓，末份超时或重复提交 | [分仓进度与整批回执](../../../docs/scenarios/shipment-file-import.md#resume-workbooks) | 每次一份完整小表，SQLite 保留已验业务行。一次交齐看下一行。MySQL 多表同事务未验。 |
 | 东西仓同名发货表一次上传、重复字段被吞或多份传完就断线 | [单请求接收多份表与查回执](../../../docs/scenarios/shipment-file-import.md#multipart-batch) | Werkzeug 保留重复字段，openpyxl 分仓验单，SQLite 整批提交。区分跨请求续传、Spring 单表限制和承运商下单。 |
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |
 | 发货 Excel 同号并发上传，重复点击或另一份已经换内容 | [并发上传按首次提交](../../../docs/scenarios/shipment-file-import.md#concurrent-upload-receipt) | 同内容返首份结果，换表 409；首份未提交回滚则不绑定，不是承运商下单。 |

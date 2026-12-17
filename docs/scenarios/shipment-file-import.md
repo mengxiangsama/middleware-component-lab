@@ -10,6 +10,7 @@
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
 | Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
 | openpyxl ＋ SQLite 多文件整批登记 | 已暂存多份两列运单表，有独立分片清单，需要同批一次提交或全部撤销 | [本机真实文件与事务](#multi-file-batch)，可独立用于已暂存文件。 |
+| Werkzeug ＋ openpyxl ＋ SQLite | 单张工作簿传输中断，能固定原件和独立清单，内存能验完整表 | [按整块接续并单独登记](#byte-resume)，收齐后仍须验单。 |
 | Werkzeug ＋ openpyxl ＋ SQLite | 每个请求一份完整工作簿，跨重启保留收件进度 | [查缺仓与整批提交](#resume-workbooks)，要求稳定的分仓清单。放弃整批见[撤回未齐上传](#cancel-workbooks)。有收件期限见[自动关闭](#expire-workbooks)。 |
 | Werkzeug ＋ openpyxl ＋ SQLite | 同一次请求交齐两份小表，保留重复字段并在整批入库后返回回执 | [回环 HTTP 多表实测](#multipart-batch)，未联调 MySQL 多文件导入。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
@@ -41,12 +42,25 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 按[可选依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt)和[复现命令与输出](../../labs/openpyxl-shipment-text-ids/README.md#multipart-batch)运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_http.py`。2026-12-15 在 macOS arm64 用 Werkzeug 3.1.9、openpyxl 3.1.5 和 SQLite 3.50.4 [实测回环 HTTP](../../labs/openpyxl-shipment-text-ids/verify_http.py)。两个东仓字段加一个西仓字段返回 400，零写入。第四行被拒后回执、明细均回滚。客户端未读响应就断开时，可按原路径 GET 查回执，再逆序重交仍只有一份回执、四行八件。查不到时先核实批次，可能有提交在途。换有效清单触发 409 时保留原账并核查。只验合成小表，未实现鉴权与清单冻结。
 
+<a id="byte-resume"></a>
+## 发货大表传到第 50 MB 断线，能只补传后半段吗？
+
+**解决什么业务问题？** 同一份 XLSX 上传中断或收件进程被强停，客户端的发送位置可能超过数据库已确认的位置。运单不能混入另一份文件的内容，也不能因重试重复登记。
+
+**建议怎么使用？** 单份原件能冻结、上游有独立出库清单、单机有足够内存验完整表且能接受串行写入时，按服务端确认的完整块边界恢复。默认一块 1,000,000 字节。第 51 块断线先 GET，只有确认仍停在 50,000,000 时才从这块起点补传。若进度已前移，按新偏移继续。只缺西仓整张表选[按仓补交](#resume-workbooks)。一次请求足够时优先[整表上传](#multipart-batch)，省去原件冻结与暂存管理。
+
+1. 在可信导出端冻结原件和每块摘要。按[依赖与接入示例](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)初始化空的 SQLite 专库，执行 [batch.sql](../../labs/openpyxl-shipment-text-ids/batch.sql) 和 [byte_upload.sql](../../labs/openpyxl-shipment-text-ids/byte_upload.sql)。鉴权后绑定供应商、批次、文件描述和独立的运单清单。同批次不混用分仓收件、旧上传入口或其他库。
+2. [Werkzeug 接口](../../labs/openpyxl-shipment-text-ids/byte_http.py) GET `/file` 读文件身份及 `next_offset`。客户端核对原件后，从该偏移 POST 完整块。相同块重试不追加，跳块、篡改、同号换表不能续接。文件收齐显示 `READY`，此时正式回执仍为零。
+3. 空正文 POST `/commit`。复核原件后用 [openpyxl](../../labs/openpyxl-shipment-text-ids/import_shipments.py) 核对文本运单、件数和重复次数。[同库事务](../../labs/openpyxl-shipment-text-ids/register_batch.py)重查进度，一次写回执和明细并删除暂存块。并发提交只登记一次。断线或锁忙先 GET，仍为 `READY` 且写库故障已解除时只重试提交。已是 `COMMITTED` 则取原回执。文件损坏、换单或清单冲突暂停核查。
+
+仓库根运行 `python3 -m pip install -r labs/openpyxl-shipment-text-ids/requirements-http.txt` 和 `python3 -B labs/openpyxl-shipment-text-ids/verify_bytes.py --large`。2026-12-17 在 macOS arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4 [实测回环 HTTP](../../labs/openpyxl-shipment-text-ids/verify_bytes.py)。[无压缩合成 XLSX](../../labs/openpyxl-shipment-text-ids/large_workbook.py)在第 51 块写入中强停后补传 5,124,306 字节。核对 1 张回执、420,000 行、840,000 件，逐行比对运单和数量，暂存块归零。另验末行失败回滚和并发重试。未验任意字节截点、分批流式入库、真实网关、跨机恢复或承运商交运。
+
 <a id="resume-workbooks"></a>
 ## 分两次交发货表，如何只补缺仓、收齐再登记？
 
 **解决什么业务问题？** 东仓交表后进程重启，西仓补交时又遇到回包丢失或写库失败。仓管需要查出还缺哪一份，并确认正式账要么为空，要么整批只出现一次。
 
-**建议怎么使用？** 若能一次交齐，优先用[单请求多表](#multipart-batch)。若每仓单独交一份可信小表、上游能固定独立的分仓清单且单机写入可串行，用 SQLite 保存已验的业务行。整份表是最小重交单位。单文件按字节续传和 MySQL 多文件事务仍缺证据。
+**建议怎么使用？** 若能一次交齐，优先用[单请求多表](#multipart-batch)。若每仓单独交一份可信小表、上游能固定独立的分仓清单且单机写入可串行，用 SQLite 保存已验的业务行。整份表是最小重交单位。单份表断在文件中间见[按已收字节恢复](#byte-resume)。MySQL 多文件事务仍缺证据。
 
 1. 在[回执与明细表](../../labs/openpyxl-shipment-text-ids/batch.sql)上应用[进度表和防绕过触发器](../../labs/openpyxl-shipment-text-ids/resume.sql)。在鉴权后给 [resume_app](../../labs/openpyxl-shipment-text-ids/resume_http.py) 绑定供应商、出库批次号、清单及隔离目录。[Werkzeug](../../labs/openpyxl-shipment-text-ids/shipment_http.py) 接收每次一个文件字段，[openpyxl](../../labs/openpyxl-shipment-text-ids/import_shipments.py) 检查文本运单号、件数和重复次数。
 2. 对 `/uploads/out-17` 先 POST 字段 `east`，202 只表示东仓已收。重启后 GET 查 `missing`，只补 `west`。最后一份使用[同一写事务](../../labs/openpyxl-shipment-text-ids/register_batch.py)删除进度、登记回执及明细。首次完成返回 201，重交相同内容返回 200。没有收到响应时先查 `COMMITTED`，不能凭晚到的 202 回退状态。
