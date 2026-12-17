@@ -1,0 +1,73 @@
+groups:
+  - name: orders-roster-environment
+    rules:
+      # Keep this list independent of both discovery jobs. A whole job can disappear.
+      - record: orders:env_expected
+        expr: |
+          label_replace(vector(1), "environment", "prod", "", "")
+          or label_replace(vector(1), "environment", "stage", "", "")
+      - record: orders:env_roster_source
+        expr: |
+          group by (environment, instance) (
+            (up{job="orders-roster"} == 1)
+            and on (environment) (count by (environment) (up{job="orders-roster"}) == 1)
+            and on (environment) orders:env_expected
+          )
+      - record: orders:env_roster_rows
+        expr: |
+          count by (environment) (orders_expected_instance{job="orders-roster"})
+          or (0 * orders:env_expected)
+      - record: orders:env_roster_ids
+        expr: |
+          count by (environment) (
+            group by (environment, order_instance) (
+              (orders_expected_instance{job="orders-roster",order_instance!=""} == 1)
+              and on (environment, instance) orders:env_roster_source
+            )
+          ) or (0 * orders:env_expected)
+      # Do not zero-fill a missing header. Check that both headers came from the live source.
+      - record: orders:env_roster_valid
+        expr: |
+          (
+            orders:env_expected
+            and on (environment) (
+              count by (environment) (orders_roster_verified_timestamp_seconds{job="orders-roster"}) == 1
+            )
+            and on (environment) (
+              ((time() - orders_roster_verified_timestamp_seconds{job="orders-roster"} >= 0) <= 180)
+              and on (environment, instance) orders:env_roster_source
+            )
+            and on (environment) (
+              count by (environment) (orders_roster_expected_count{job="orders-roster"}) == 1
+            )
+            and on (environment) (
+              orders:env_roster_rows == max by (environment) (
+                orders_roster_expected_count{job="orders-roster"}
+                and on (environment, instance) orders:env_roster_source
+              )
+            )
+            and on (environment) (orders:env_roster_rows == orders:env_roster_ids)
+          ) or (0 * orders:env_expected)
+      - alert: OrdersEnvRosterUnknown
+        expr: orders:env_roster_valid == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.environment }} 订单预期名单无法核实，抓取覆盖未知"
+      - alert: OrdersEnvTargetUnconfirmed
+        expr: |
+          (
+            max by (environment, instance) (label_replace(
+              (orders_expected_instance{job="orders-roster",order_instance!=""} == 1)
+              and on (environment, instance) orders:env_roster_source,
+              "instance", "$1", "order_instance", "(.+)"
+            ))
+            and on (environment) (orders:env_roster_valid == 1)
+          )
+          unless on (environment, instance) (up{job="orders"} == 1)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.environment }} 订单实例 {{ $labels.instance }} 持续未成功抓取"

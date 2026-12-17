@@ -1,0 +1,171 @@
+rule_files: [roster-environment.yml]
+evaluation_interval: 1s
+tests:
+  - name: one shared name, independent timers and withdrawals
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",environment="prod",instance="src"}'
+        values: '1x9'
+      - series: 'up{job="orders-roster",environment="stage",instance="src"}'
+        values: '1x3 0 0 0 1 1 1'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="prod",instance="src"}'
+        values: '0+60x9'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="stage",instance="src"}'
+        values: '0+60x9'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="prod",instance="src"}'
+        values: '1x9'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="stage",instance="src"}'
+        values: '1x9'
+      - series: 'orders_expected_instance{job="orders-roster",environment="prod",instance="src",order_instance="orders-a"}'
+        values: '1x9'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="src",order_instance="orders-a"}'
+        values: '1x9'
+      - series: 'up{job="orders",environment="stage",instance="orders-a"}'
+        values: '1 stale'
+      - series: 'up{job="orders",environment="prod",instance="orders-a"}'
+        values: '_ _ _ _ 0 0 0 0 1 1'
+      - series: 'up{job="orders",instance="orders-a"}'
+        values: '1x9'
+      - series: 'up{job="other",environment="prod",instance="orders-a"}'
+        values: '1x9'
+    alert_rule_test:
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 119s
+        exp_alerts: []
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 2m
+        exp_alerts:
+          - &prod
+            exp_labels: {environment: prod, instance: orders-a, severity: page}
+            exp_annotations: {summary: "prod 订单实例 orders-a 持续未成功抓取"}
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 3m
+        exp_alerts:
+          - *prod
+          - &stage
+            exp_labels: {environment: stage, instance: orders-a, severity: page}
+            exp_annotations: {summary: "stage 订单实例 orders-a 持续未成功抓取"}
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 6m
+        exp_alerts: [*prod]
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 6m
+        exp_alerts:
+          - &unknown
+            exp_labels: {environment: stage, severity: page}
+            exp_annotations: {summary: "stage 订单预期名单无法核实，抓取覆盖未知"}
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 7m
+        exp_alerts: []
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 8m
+        exp_alerts: []
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 9m
+        exp_alerts: [*stage]
+
+  - name: verified zero in prod, missing source then overlapping sources in stage
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",environment="prod",instance="src"}'
+        values: '1x5'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="prod",instance="src"}'
+        values: '0+60x5'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="prod",instance="src"}'
+        values: '0x5'
+      - series: 'up{job="orders-roster",environment="stage",instance="src"}'
+        values: '_ _ _ 1 1 1'
+      - series: 'up{job="orders-roster",environment="stage",instance="other"}'
+        values: '_ _ _ 1 0 stale'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="stage",instance="src"}'
+        values: '_ _ _ 180 240 300'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="stage",instance="src"}'
+        values: '_ _ _ 1 1 1'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="src",order_instance="orders-a"}'
+        values: '_ _ _ 1 1 1'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="other",order_instance="orders-a"}'
+        values: '_ _ _ 1 stale'
+    alert_rule_test:
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 2m
+        exp_alerts: [*unknown]
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 4m
+        exp_alerts: [*unknown]
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 5m
+        exp_alerts: []
+    promql_expr_test:
+      - expr: orders:env_roster_valid
+        eval_time: 3m
+        exp_samples: &only_prod
+          - labels: 'orders:env_roster_valid{environment="prod"}'
+            value: 1
+          - labels: 'orders:env_roster_valid{environment="stage"}'
+            value: 0
+      - expr: orders:env_roster_valid
+        eval_time: 5m
+        exp_samples: &both
+          - labels: 'orders:env_roster_valid{environment="prod"}'
+            value: 1
+          - labels: 'orders:env_roster_valid{environment="stage"}'
+            value: 1
+
+  - name: freshness, missing headers, source identity and distinct members are local
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",environment="prod",instance="src"}'
+        values: '1x11'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="prod",instance="src"}'
+        values: '0+60x11'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="prod",instance="src"}'
+        values: '0x11'
+      - series: 'up{job="orders-roster",environment="stage",instance="src"}'
+        values: '1x11'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="stage",instance="src"}'
+        values: '0x3 300 300 360 420 480 540 600 660'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="stage",instance="src"}'
+        values: '0x4 stale _ 2 2 2 2 2'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="stage",instance="old"}'
+        values: '_ _ _ _ _ _ 0 stale'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="src",order_instance="orders-a"}'
+        values: '_ _ _ _ _ _ _ 1 1 1 1 1'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="src",order_instance="orders-a",extra="duplicate"}'
+        values: '_ _ _ _ _ _ _ _ 1 stale'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="old",order_instance="orders-b"}'
+        values: '_ _ _ _ _ _ _ _ _ 1 stale'
+      - series: 'orders_expected_instance{job="orders-roster",environment="stage",instance="src",order_instance="orders-b"}'
+        values: '_ _ _ _ _ _ _ _ _ _ 0 1'
+    promql_expr_test:
+      - {expr: 'orders:env_roster_valid', eval_time: 180s, exp_samples: *both}
+      - {expr: 'orders:env_roster_valid', eval_time: 181s, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 4m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 5m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 6m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 7m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 8m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 9m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 10m, exp_samples: *only_prod}
+      - {expr: 'orders:env_roster_valid', eval_time: 11m, exp_samples: *both}
+    alert_rule_test:
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 301s
+        exp_alerts: [*unknown]
+
+  - name: the entire roster discovery job is gone
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders",environment="stage",instance="orders-a"}'
+        values: '1x2'
+      - series: 'up{job="orders-roster",environment="dev",instance="src"}'
+        values: '1x2'
+    alert_rule_test:
+      - alertname: OrdersEnvRosterUnknown
+        eval_time: 2m
+        exp_alerts:
+          - *unknown
+          - exp_labels: {environment: prod, severity: page}
+            exp_annotations: {summary: "prod 订单预期名单无法核实，抓取覆盖未知"}
+      - alertname: OrdersEnvTargetUnconfirmed
+        eval_time: 2m
+        exp_alerts: []

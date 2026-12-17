@@ -6009,6 +6009,43 @@
     "evidence": ["labs/prometheus-rules/roster-snapshot.yml", "labs/prometheus-rules/verify_snapshot.py", "labs/prometheus-rules/roster-snapshot.test.yml", "labs/prometheus-rules/README.md"]
   },
   {
+    "question": "预发的 orders-a 在线，生产同名实例从发现中消失，为什么订单服务监控还是绿的？",
+    "index_cues": ["订单生产和预发同名实例漏报"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-environment.yml", "labs/prometheus-rules/README.md", "labs/prometheus-rules/verify_environment.py", "labs/prometheus-rules/roster-environment.test.yml"]
+  },
+  {
+    "question": "订单预发名单先报 503，后来一直返回旧表，会让生产的缺实例告警重新计时吗？",
+    "index_cues": ["预发名单故障不重置生产缺员告警"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-environment.yml", "labs/prometheus-rules/README.md", "labs/prometheus-rules/verify_environment.py", "labs/prometheus-rules/roster-environment.test.yml"]
+  },
+  {
+    "question": "同一套监控里两个环境都缺 orders-a，会显示一条还是两条告警？",
+    "index_cues": ["订单两个环境同名实例同时消失"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-environment.yml", "labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-environment.test.yml"]
+  },
+  {
+    "question": "生产已确认缩容到零，预发还要保留订单实例 A，能分别核对吗？",
+    "index_cues": ["订单生产缩零预发仍需采集"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-environment.yml", "labs/prometheus-rules/README.md", "labs/prometheus-rules/verify_environment.py", "labs/prometheus-rules/roster-environment.test.yml"]
+  },
+  {
+    "question": "预发环境的名单目标整个从发现中消失，为什么连失败样本也没有，怎样告警？",
+    "index_cues": ["订单预发名单源整体消失"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-environment.yml", "labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-environment.test.yml"]
+  },
+  {
+    "question": "一个生产环境里有两个集群都叫 orders-a，只用环境和实例名就能精确分出哪个集群少一台吗？",
+    "index_cues": ["生产环境内同名订单实例跨集群自动区分"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["订单生产和预发同名实例漏报"], "scenarios": ["order-service-monitoring"]}
+  },
+  {
     "question": "伸缩控制面漏了一台又多报另一台，时间和数量都正确，能自动核定真实 Pod 名单吗？",
     "index_cues": ["订单同数错人自动核定真实Pod名单"],
     "scenarios": [],

@@ -3,6 +3,7 @@
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
 | 订单服务少一台、重回名单仍然 503，或抓取正常但就绪探针失败 | [订单服务监控](../../../docs/scenarios/order-service-monitoring.md) | 先确认关注的是实例采集、接口就绪还是合并通知。若伸缩名单一直返回 200 却已过期，或空表不知是否可信，查[名单快照核验](../../../docs/scenarios/order-service-monitoring.md#roster-snapshot)。已验合成名单与真实抓取，未接实际 Pod 控制面。订单超过付款期限查[未付款关单](../../../docs/scenarios/order-unpaid-timeout.md)。 |
+| 订单服务生产和预发同名，一边缺实例或名单源失联 | [按环境核对订单采集](../../../docs/scenarios/order-service-monitoring.md#roster-environment) | 先问同一环境内 ID 是否唯一。区分该环境名单未知和已知实例未成功抓取。仅验证合成双环境，不支持在同环境内自动区分跨集群同名实例。 |
 | 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
 | 中文商品换分词后只搜到新款、精确 SKU 丢前导零、切回旧索引已删商品重现 | [中文短语和 SKU 分开查，按最新商品快照换规则](../../../docs/scenarios/product-title-search.md#analyzer-cutover) | 限 Java 单机 Lucene。按连续词查标题。任意片段见[子串对照](../../../docs/scenarios/product-title-search.md)，源表回退见[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
 | 中文商品搜索服务重启，目录建完但发布中断，已删商品会不会又搜到 | [核对商品搜索已发布目录](../../../docs/scenarios/product-title-search.md#restart-selection) | 按当前快照验收目录与分词。若两个进程同时抢同一发布号或留下锁文件，查[同机多进程发布](../../../docs/scenarios/product-title-search.md#local-publishers)。不能推断掉电持久性、跨机互斥或多节点追平。 |

@@ -9,6 +9,7 @@
 | 固定的实例不能静默消失 | [按预期名单核对](#orders-coverage)，缺失和失败共用计时。换名或缩容要同步维护预期 | Prometheus 3.16.0，2026-12-17 [回环实测](../../labs/prometheus-rules/README.md#orders-coverage) |
 | 经常扩缩容且需要指出缺哪一台 | [独立动态名单](#dynamic-roster)，多一个可信名单端点；端点不可用时覆盖未知 | Prometheus 3.16.0，2026-12-17 [真实抓取联调](../../labs/prometheus-rules/README.md#dynamic-roster) |
 | 接口正常但名单可能过期或少传成员 | [核对快照时间、应有数和成员](#roster-snapshot)，要求发布方提供完整性凭据 | Prometheus 3.16.0，2026-12-17 [空表过期和补齐后的联调](../../labs/prometheus-rules/README.md#roster-snapshot) |
+| 生产与预发有同名订单实例 | [按环境和实例核对](#roster-environment)，每个环境各需一个名单源和稳定的环境标签 | Prometheus 3.16.0，2026-12-18 [回环对照](../../labs/prometheus-rules/README.md#roster-environment) |
 | 只追踪仍在抓取的目标，实例允许随时退出 | [已有失败规则](../../labs/prometheus-rules/alerts.yml)只看 `up == 0`，免维护名单，目标消失后可能解除 | promtool 3.16.0，2026-12-17 [样本回归](../../labs/prometheus-rules/alerts.test.yml)，含短故障与等待重置 |
 | 指标能抓到，但发布后订单接口能否接流量 | [Blackbox Exporter 探测就绪地址](../../labs/prometheus-blackbox-http/README.md)，额外部署探测器。用 `probe_success` 判断该端点 | 2026-11-24，Prometheus 3.16.0 + Blackbox Exporter 0.29.1，[模拟就绪端点](../../labs/prometheus-blackbox-http/verify.py)返回 503 时抓取仍成功 |
 | 两台同时报错只想收一条通知 | [Alertmanager 分组](../../labs/alertmanager-webhook/README.md)会增加等待，需保留每条实例标签 | 2026-11-24，Prometheus 3.16.0 + Alertmanager 0.35.0，[本地 Webhook](../../labs/alertmanager-webhook/verify.py)收到合并触发与恢复。使用的是该实验自己的规则 |
@@ -27,7 +28,7 @@ python3 labs/prometheus-rules/verify_coverage.py
 3. 对照 `up{job="orders"}` 和 `ALERTS{alertname="OrdersScrapeUnconfirmed"}`。A 消失后只剩 B 为 1，A 从 pending 进入 firing。A 回来但抓取失败时为 0，告警的 `activeAt` 不变。两台都为 1 后告警清空。见[关键输出与排查](../../labs/prometheus-rules/README.md#orders-coverage)和[双实例同时消失的样本](../../labs/prometheus-rules/coverage.test.yml)。
 4. 发现配置重复发布同一名单时，预期 ID 不变。缺目标先核对发布配置和标签，再恢复发现。抓取失败则排查指标端，交给下一次抓取重试。告警不执行订单补偿，无法据此判断[订单是否应关闭](order-unpaid-timeout.md)。
 
-仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性扩缩容、多集群同名实例、监控自身停机以及新规则到值班平台的投递均未验证，见[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
+固定名单示例仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性伸缩见[动态名单](#dynamic-roster)，生产与预发同名见[分环境核对](#roster-environment)。环境内多集群重名、监控自身停机及新规则到值班平台的投递仍在[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
 
 <a id="dynamic-roster"></a>
 ## 扩容名单和服务发现不同时更新，怎样判断缺谁？
@@ -67,3 +68,25 @@ python3 -B labs/prometheus-rules/verify_snapshot.py
 ```
 
 2026-12-17，[真实回环抓取](../../labs/prometheus-rules/verify_snapshot.py)使用 Prometheus 3.16.0 和合成 HTTP 目标。[固定时钟用例](../../labs/prometheus-rules/roster-snapshot.test.yml)单独核对 180 秒边界、重复 ID 和计时重置。示例假设时钟同步、单一发布者，不能识别同数换错人、上游伪造新时间或有效期内的旧版回放。未接真实伸缩平台、接单探测或消息通知。监控只读，不自动补建实例或重试订单。
+
+<a id="roster-environment"></a>
+## 预发的 orders-a 在线，为什么生产同名实例消失却没有告警？
+
+**解决什么业务问题？** 同一台 Prometheus 汇集生产和预发两套订单指标。仅按 `instance` 扣除抓取成功者，预发的 A 会替生产的 A 抵消告警。把两份名单交给单环境快照规则又会被判为多来源，无法指出缺哪台。
+
+**建议怎么使用？** 两个环境各有一份可信名单、且环境内实例名唯一时，用 `(environment, instance)` 确认覆盖。名单是否可信也按环境分别判断。已有独立 Prometheus 且只在各自环境内求值时，继续用[单环境快照](#roster-snapshot)更简单。实例固定且不伸缩可选[固定名单](#orders-coverage)，前提仍是求值范围内 ID 唯一。
+
+1. 在 Prometheus 的 `orders` 文件发现和 `orders-roster` 抓取配置中都设置目标标签 `environment`。示例预设 `prod` 和 `stage`，每个环境一个名单源。把[多环境规则](../../labs/prometheus-rules/roster-environment.yml)放入 `rule_files`，替换同范围的单环境规则。名单发布者沿用[快照字段](#roster-snapshot)，只在重验成功后刷新时间。预期环境集合单独维护，新增环境时也要修改规则。
+2. 先看 `orders:env_roster_valid`。某环境为 0 时，只暂停该环境的逐台判断，持续两分钟报 `OrdersEnvRosterUnknown`。检查名单目标、时间、条数和成员，重取整版后再判断谁缺席。此时消失的实例告警不能当作恢复。有效空名单可确认缩到零。
+3. 有效环境持续两分钟缺少成功抓取时，按环境和实例报 `OrdersEnvTargetUnconfirmed`。先核对发现标签，再恢复对应服务。重回发现却报 503 时原计时继续，同名预发实例成功也不能解除生产告警。下游分组与静默需要保留环境维度。
+
+在仓库根运行下列命令，需要 Python 3.11+ 和 [Prometheus 3.16.0 发行包](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)中的 `prometheus`、`promtool` 在 PATH。预计三分钟。
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_environment.py
+```
+
+2026-12-18 在 macOS 26.5 arm64 上，[真实回环抓取](../../labs/prometheus-rules/verify_environment.py)复现按名称漏报，验证生产缺失、预发名单故障各自计时、生产 503 后恢复和单边缩到零。[固定时钟样本](../../labs/prometheus-rules/roster-environment.test.yml)另验两边同名同时缺失、整份名单源消失和重复来源。见[接入、输出和边界](../../labs/prometheus-rules/README.md#roster-environment)。
+
+两个环境和业务端点均为合成输入。未接真实 Pod 控制面、接单接口或告警投递。同一环境内跨集群重名仍可能互相掩盖。身份来源不可靠、同数错人或名单在有效期内回退时，仅凭这些指标无法核实真实成员。

@@ -401,7 +401,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | Java 发货量周期取走时怎样不丢并发增量 | [JDK AtomicLong](labs/jdk-atomic-warehouse-counts/README.md)，对照读后清零和原子取走。 |
 | Java 库存页怎样同时读到一致的可售数和预留数 | [JDK StampedLock](labs/jdk-stamped-stock-snapshot/README.md)，复现线程交错并修正混读。 |
 | 发货服务实例重启后怎样正确统计发货量 | [VictoriaMetrics + MetricsQL](labs/victoriametrics-shipment-counter/README.md)，把单节点二进制加入 `PATH`，运行 `python3 labs/victoriametrics-shipment-counter/verify.py` 核对重置与汇总。 |
-| 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查等待和恢复，或按[订单服务监控](docs/scenarios/order-service-monitoring.md#roster-snapshot)实测名单过期和漏登记。 |
+| 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查等待和恢复，或按[订单服务监控](docs/scenarios/order-service-monitoring.md#roster-snapshot)区分名单过期、漏登记与[跨环境同名漏报](docs/scenarios/order-service-monitoring.md#roster-environment)。 |
 | 两个订单实例同时出故障时怎样只发一条告警 | [Prometheus + Alertmanager](labs/alertmanager-webhook/README.md)，在本地 Webhook 核对合并后的触发和恢复通知。 |
 | 库存 API 错误比例过高时怎样自动卡住发布 | [Grafana k6 + HTTP 库存 API](labs/k6-http-release-gate/README.md)，准备 Python 3.9+ 和 k6 2.4.0 后运行 `python3 -B labs/k6-http-release-gate/verify.py --k6 /path/to/k6`。 |
 | 发货对账命令怎样要求单仓或全仓恰选一个 | [Picocli + Java](labs/picocli-shipment-reconciliation-scope/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/picocli-shipment-reconciliation-scope/pom.xml clean test`，核对退出码与计划。 |

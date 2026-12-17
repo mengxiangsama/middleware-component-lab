@@ -1,6 +1,6 @@
 # Prometheus 订单服务抓取告警实验
 
-已知目标抓取失败用下方规则。若两台中消失一台也要告警，直接看[固定名单与真实抓取](#orders-coverage)。弹性伸缩看[动态名单](#dynamic-roster)，名单可能断更或少传实例时看[快照核验](#roster-snapshot)。
+已知目标抓取失败用下方规则。若两台中消失一台也要告警，直接看[固定名单与真实抓取](#orders-coverage)。弹性伸缩看[动态名单](#dynamic-roster)，名单可能断更或少传实例时看[快照核验](#roster-snapshot)。生产和预发有同名目标时看[分环境核对](#roster-environment)。
 
 ## 已知目标的抓取失败
 
@@ -16,7 +16,7 @@
 sh labs/prometheus-rules/verify.sh
 ```
 
-脚本输出版本，用 `promtool check rules` 和 `promtool test rules` 检查四套规则与样本。实验目录以只读方式挂载，容器禁用网络且退出后自动删除，不占用服务端口。规则文件能通过语法检查，并不代表其触发行为符合预期，必须同时检查规则测试的结果。
+脚本输出版本，用 `promtool check rules` 和 `promtool test rules` 检查五套规则与样本。实验目录以只读方式挂载，容器禁用网络且退出后自动删除，不占用服务端口。规则文件能通过语法检查，并不代表其触发行为符合预期，必须同时检查规则测试的结果。
 
 接入已有 Prometheus 时，将规则文件放入配置目录，用 `rule_files` 加载，并确保抓取配置的 job 名称为 `orders`。以下片段需合并到自己的 `prometheus.yml`，规则路径相对于该配置文件：
 
@@ -161,3 +161,66 @@ PASS B 503 same activeAt, B 200 clears; verified zero valid=1 alerts=0
 这里验证的是单个稳定名单端点和单环境的采集覆盖。相同人数但身份错误、快照在有效期内回退、多个发布者并发写、真实伸缩控制面和通知投递均未验证。
 
 [官方时间和标量函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [规则组求值顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [等待期](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md)
+
+<a id="roster-environment"></a>
+## 生产和预发都叫 orders-a，怎样防止互相掩盖？
+
+**解决什么业务问题？** 生产 A 从发现中消失，预发同名 A 仍能抓到。仅按名字核对会漏报。若预发名单也出错，生产的告警仍要继续计时。
+
+**建议怎么使用？** 已有一个跨环境抓取的 Prometheus，每个环境各有一份完整、独立的名单时，采用[分环境核对](../../docs/scenarios/order-service-monitoring.md#roster-environment)。只有一个环境时选[单环境快照](#roster-snapshot)，可以省去维护环境清单的工作。
+
+### 在哪里接入
+
+[规则文件](roster-environment.yml)单独加载到 `rule_files`，不与其他订单覆盖规则对同一批目标重复告警。[联调脚本](verify_environment.py)的 `publish` 生成业务发现文件，`main` 配置两个名单端，[启动器](verify_coverage.py)配置一秒抓取和求值。以下为最小配置示意，替换端口并按实际环境提供指标。
+
+```yaml
+rule_files: [roster-environment.yml]
+scrape_configs:
+  - job_name: orders
+    file_sd_configs:
+      - files: [targets.json]
+  - job_name: orders-roster
+    honor_labels: false
+    static_configs:
+      - targets: ["127.0.0.1:9101"]
+        labels: {environment: prod}
+      - targets: ["127.0.0.1:9102"]
+        labels: {environment: stage}
+```
+
+`targets.json` 的两个目标有意使用相同的业务 ID。两边的名单端各按[快照格式](#roster-snapshot)提供独立的核验时间、应有数 1 和 `order_instance="orders-a"`。名单抓取自身的 `instance` 保留为源地址。环境由抓取配置赋值，不依赖指标正文或仅供外发的标签。
+
+```json
+[
+  {"targets":["127.0.0.1:9201"],"labels":{"environment":"prod","instance":"orders-a"}},
+  {"targets":["127.0.0.1:9202"],"labels":{"environment":"stage","instance":"orders-a"}}
+]
+```
+
+1. 在 `orders:env_expected` 中独立列出预期环境。即使两个名单目标都消失，仍有基准。未列出的环境不会自动纳入检查。新增、下线时同步调整预期范围。
+2. 每环境只允许一个成功且唯一的名单来源。核验时间和声明条数各一条，必须来自这个来源。时间年龄在 0 到 180 秒内，原始行数、有效且不重复的 ID 数和声明数三者相等才有效。只给成员数补零，缺表头不能算零实例。两份名单切换期间若有重叠，受影响环境先显示未知，等单一来源恢复后重新计时。
+3. 查询 `orders:env_roster_valid`，每个预期环境应有一个 0 或 1。没有序列先查规则加载和求值。只对有效环境映射业务 ID，用 `unless on (environment, instance)` 扣掉成功抓取的同环境业务目标。单个环境名单无效时查名单源，其他环境保持判断。重发同一快照沿用原时间，修复后重新核验，不用新时间掩盖旧名单。
+4. 分别查 `up{job="orders"}`、`up{job="orders-roster"}` 和 `ALERTS{alertname=~"OrdersEnv.*"}`。通过 `/api/v1/alerts` 核对 `activeAt`。发现短暂交错可在等待期内消退。仅恢复抓取不能证明可以接单。
+
+### 运行与核对
+
+将[同一份官方发行包](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)中的两个原生命令加入 PATH，准备 Python 3.11+，从仓库根执行。第一条用固定时钟，第二条约三分钟，使用随机回环端口和临时数据，退出时关闭实例并删除数据。
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_environment.py
+```
+
+**2026-12-18 实测**　macOS 26.5 arm64、CPython 3.13.7、Prometheus 和 promtool 3.16.0，darwin-arm64 发行包 SHA-256 与[上节](#roster-snapshot)一致。订单与名单是合成 HTTP 目标。真实 Prometheus 读文件发现并抓取四个端点。先移除生产 A，按名称的对照查询为空，而新规则仅报生产缺失。预发名单从 503 变为 200 旧表，两个告警分别从自己的起点等待两分钟。脚本核对首个 firing 样本时间和各自的 `activeAt`，恢复后再验证生产单独退役。
+
+```text
+PASS stage A up, prod A absent: name-only misses, prod A pending
+PASS stage roster 503 -> stale 200: stage unknown and prod A fire after 120s each
+PASS stage recovered, prod A rejoined HTTP=503: only prod firing, same activeAt
+PASS prod A HTTP=200: both environments covered, alerts=0
+PASS prod retired: valid zero, stage still expects A, alerts=0
+```
+
+[固定时钟样本](roster-environment.test.yml)另验两边同时缺同名实例、名单恢复后实例重新等待、整份名单源消失、重复源、过期边界、混入旧源、缺表头与成员错误。两种检查均未验证真实伸缩平台、接单能力或通知链路。环境内 ID 必须唯一。若同一环境的多个集群复用名字，需要端到端引入集群维度，当前规则不能自动区分。上游同数错人、有效期内回退和监控自身停机仍需额外证据。
+
+[官方标签冲突处理](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [同组求值顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [等待与告警状态](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md)

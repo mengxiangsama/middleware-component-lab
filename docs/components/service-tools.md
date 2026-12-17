@@ -542,7 +542,7 @@ Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原�
 
 ### 测试订单服务抓取失败告警
 
-**适用场景**　订单服务偶发一次抓取失败时，希望等失败持续两分钟再触发告警。上线规则前，用固定样本检查等待时间、恢复行为以及告警标签和文案。这里的 `up` 表示 Prometheus 对已配置目标的抓取结果。目标从服务发现中消失时，序列可能缺失。固定名单请看[订单服务少一台却没有告警](../scenarios/order-service-monitoring.md#orders-coverage)，实测从文件发现中移除实例、重新加入后返回 503 和恢复成功。名单会增撤时另看[动态预期名单与覆盖告警](../scenarios/order-service-monitoring.md#dynamic-roster)。若接口一直返回 200 却不更新，先查[订单名单的核验时间和完整性](../scenarios/order-service-monitoring.md#roster-snapshot)，再判断缺哪台。
+**适用场景**　订单服务偶发一次抓取失败时，希望等失败持续两分钟再触发告警。上线规则前，用固定样本检查等待时间、恢复行为以及告警标签和文案。这里的 `up` 表示 Prometheus 对已配置目标的抓取结果。目标从服务发现中消失时，序列可能缺失。固定名单请看[订单服务少一台却没有告警](../scenarios/order-service-monitoring.md#orders-coverage)，实测从文件发现中移除实例、重新加入后返回 503 和恢复成功。名单会增撤时另看[动态预期名单与覆盖告警](../scenarios/order-service-monitoring.md#dynamic-roster)。若接口一直返回 200 却不更新，先查[订单名单的核验时间和完整性](../scenarios/order-service-monitoring.md#roster-snapshot)，再判断缺哪台。若生产和预发共用监控，按[环境与实例名](../scenarios/order-service-monitoring.md#roster-environment)同时匹配，防止预发成功掩盖生产缺失。
 
 **接入步骤**　准备可运行 Linux 容器的 Docker。从仓库根目录使用 [规则文件](../../labs/prometheus-rules/alerts.yml)和[测试文件](../../labs/prometheus-rules/alerts.test.yml)。规则选择 `job="orders"` 的实例，`up == 0` 持续满足 `for: 2m` 后进入 firing。测试每分钟提供一个样本并评估一次规则。接入运行中的 3.16.0 服务端时，将规则文件加入 `prometheus.yml` 的 `rule_files`，并确认抓取任务名和评估间隔符合预期。
 
@@ -571,7 +571,7 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 **官方文档**　[3.16.0 告警规则](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md) · [3.16.0 规则单元测试](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md)
 
-**扩展验证**　[完整实验文档](../../labs/prometheus-rules/README.md)补充了短暂故障不触发、中途恢复后重新等待，以及健康实例和其他 job 的筛选对照。测试还查询 `ALERTS`，明确断言 `2m` pending、`3m` firing、`4m` 解除。运行 `sh labs/prometheus-rules/verify.sh` 可一次完成版本输出、两套规则检查和五组样本测试，CI 使用同一入口。回环抓取需按场景页另行运行。
+**扩展验证**　[完整实验文档](../../labs/prometheus-rules/README.md)补充了短暂故障不触发、中途恢复后重新等待，以及健康实例和其他 job 的筛选对照。测试还查询 `ALERTS`，明确断言 `2m` pending、`3m` firing、`4m` 解除。运行 `sh labs/prometheus-rules/verify.sh` 可一次完成版本输出、五套规则检查和对应样本测试，CI 使用同一入口。回环抓取需按场景页另行运行。
 
 ### 给已触发的积压规则设置短暂保持
 
