@@ -6000,3 +6000,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 整点与单车位原例回归通过，四种临时改错均被测试发现。根项目 Maven 通过 11 项、跳过 3 项。接续远端已付款退券改动后复跑月台示例和索引检查，保留双方记录。
 - Skill 格式、1475 处本地链接、9 个相关锚点、54 个场景和 672 条标注用例通过。六问命中，宽车自动分配相邻双位仍是缺口，另抽查 39 条线索。未安装或调用客户端 Skill。
 - 受测实例和测试进程已退出，临时数据库、发行包、驱动、JAR 和独立构建目录已清理。Docker 仅清点。
+
+## 2026-12-17 21:00（北京时间）· 月台在线降容与新预约争锁
+- **选题**：共享容量的上一轮方案只能固定容量。补[立即调低一座月台](scenarios/dock-slot-booking.md#capacity-resize)，保留已确认预约，不拿旧预览作为降容依据。
+- **实测**：21:00 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。最终 `sh labs/postgres-dock-slot-exclusion/verify.sh` 两遍通过（含原整点、单车位和共享容量回归）。三次真实争锁：预约先提交降容拒绝、降容先提交第二辆拒绝、降容回滚仍可订。已结束不拦，仍在用时段拦；直写保护、旧修订、原号重放及 55P03 回滚重试均核验。[命令与范围](../labs/postgres-dock-slot-exclusion/README.md#capacity-resize)，仅同库合成预约，无实际门禁或分时、跨台调容。
+- **Skill 与清理**：54 场景、673 标注用例、格式与临时项目发现正反通过，无模型客户端调用。隔离实例退出，每轮解包、独立驱动、临时数据及 PostgreSQL 发行 JAR 已清；无 Docker 或共享缓存改动。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/11a9238c4d113cc37206c0778860d2bd80b6e34f)与本记录非强制更新 main 后核对。
