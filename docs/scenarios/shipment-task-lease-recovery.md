@@ -14,7 +14,7 @@
 | PostgreSQL 租约和代数 | 业务结果由任务表保存；需要处理超时重领和迟到回执；轮询有负载，也不保证严格公平 | [真实 PostgreSQL 例程](../../labs/postgres-shipment-lease-claim/README.md)核对跳锁、到期重领、[锁后拒绝与超时重试](#pg-lease-wait) |
 | Redis Streams 接管 + 有归属的 ACK | 已有 Redis Streams 消费组；需要保护当前待确认项，不能凭旧 Worker 的普通 ACK 完成 | [真实 Redis 例程](../../labs/redis-stream-owner-ack-guard/README.md)，检查 owner 和投递次数；不保护业务数据库写入 |
 | MySQL 保存任务与结果、Redis Streams 唤醒 | 已有 MySQL 台账且需要消息提醒。Redis 单独回退时既要核对旧回执，也要补扫库内积压 | [裁剪补扫](#trimmed-notification)、[空库重建](#restart-generation)及[旧 RDB 恢复](#rdb-rollback)均已联调，只写同库合成结果 |
-| PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)覆盖先接管后获租约、[回写锁超时和回执插入失败](#stream-db-lock)、[进程强停与提交结果未读](#worker-exit) |
+| PostgreSQL 保存业务结果、Redis 负责投递 | Redis 作为唤醒，数据库代数与业务幂等键才是防重复写依据；要设计崩溃在提交后、ACK 前的恢复 | [真实组合联调](../../labs/redis-postgres-shipment-lease/README.md)覆盖先接管后获租约、[回写锁超时和回执插入失败](#stream-db-lock)、[进程强停与提交结果未读](#worker-exit)、[提交请求或回包断流](#commit-link) |
 
 ## 接入步骤与失败边界
 
@@ -85,6 +85,18 @@ python3 -B labs/redis-stream-owner-ack-guard/verify.py /path/to/redis-server /pa
 3. 从仓库根执行 `sh labs/redis-postgres-shipment-lease/verify.sh --worker-exit`。见[脚本](../../labs/redis-postgres-shipment-lease/verify.sh)、[依赖、各断点和核对输出](../../labs/redis-postgres-shipment-lease/README.md#worker-exit)。2026-12-15 在 macOS arm64、Redis 7.4.12、PostgreSQL 17.8、psycopg 3.3.2 上真实强停三个独立 Worker。提交前停止的任务在到期后由第 2 代完成。已提交但未读结果和已收到结果的两组均复用第 1 代。另有一个正常对照。换消息号重投后仍共 4 张回执、48 件，待确认 0。
 
 只验证 Worker 进程终止时两个服务进程仍运行的场景。未读结果组由独立连接确认提交已生效，未验证网络丢包、数据库执行提交过程中断、主从切换、整机掉电或真实交运。
+
+<a id="commit-link"></a>
+
+## 发货提交断线，怎样分辨没写入和只丢回包？
+
+**解决什么业务问题？** Worker 等不到 PostgreSQL 的 COMMIT 回包，Redis 消息仍在待确认列表。需要避免接手时少登或多登一批货。
+
+**建议怎么使用？** 已有 Redis Streams 和 PostgreSQL 时，消息接管只决定谁来核对。断开有疑问的连接，按原任务号在主库复查结果，复用[强停恢复的 recover](../../labs/redis-postgres-shipment-lease/worker_exit.py)。只有单库轮询需求可选[数据库租约](#pg-lease-wait)。若不确定的是承运商是否接单，改查[外部原单](carrier-create-unknown.md)。
+
+- 上行提交请求被挡住时，原事务断开回滚。原租期内不确认，拿到新代数后才登记并复查。
+- 下行回包被挡住时，若 DONE、同代回执与原清单相符，只确认当前投递。件数冲突、查询失败或记录不一致时保留消息，核查后再试。不能把查询失败当成没有回执。
+- 从仓库根执行 `sh labs/redis-postgres-shipment-lease/verify.sh --commit-link`。见[双向对照代码](../../labs/redis-postgres-shipment-lease/commit_link.py)和[依赖、命令与实测输出](../../labs/redis-postgres-shipment-lease/README.md#commit-link)。2026-12-17 在 macOS arm64 用 Redis 7.4.12、PostgreSQL 17.8、psycopg 3.3.2 和 Toxiproxy 2.13.0 验证回环 TCP 单向断流。上行阻断后第 2 代完成，下行阻断复用第 1 代，共 2 张回执、24 件，待确认 0。未验证随机丢包、提交中数据库崩溃、双库切主或真实交运。
 
 <a id="trimmed-notification"></a>
 

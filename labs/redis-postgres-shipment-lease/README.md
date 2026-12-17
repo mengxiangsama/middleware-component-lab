@@ -6,7 +6,7 @@
 
 ## 接到哪一步
 
-[SHIP-43 真实争锁与提交恢复](#stream-db-lock)使用数据库当前时间。下方 SHIP-42 保留指定时间以验证精确到期边界。进程在提交前后被强停时，见[消费者退出与接手](#worker-exit)。
+[SHIP-43 真实争锁与提交恢复](#stream-db-lock)使用数据库当前时间。下方 SHIP-42 保留指定时间以验证精确到期边界。进程在提交前后被强停时，见[消费者退出与接手](#worker-exit)。写入端等不到回包时，见[提交请求与响应断流对照](#commit-link)。
 
 1. 业务库先存在任务，流消息携带该任务 ID。首次 XREADGROUP 或 XAUTOCLAIM 后记录实际消息 ID、消费者标识和这一次投递次数。生产给每次进程启动独立的消费者标识，不用 `JUSTID` 代替带内容及次数的接管。
 2. 用消息 ID 对应的**业务任务 ID**定位 PostgreSQL 记录。Redis 接管可能早于数据库租期到期，此时新消费者拿不到数据库代数，不执行业务、不 ACK。后续须重试这个待确认项或由 DB 扫描恢复；不能只读 `>` 等新消息。
@@ -109,3 +109,38 @@ PASS recovery: stale and repeated ACK=0, 3 duplicate events reused, 4 receipts/4
 **限制**　未读结果的测试只改变客户端读取时机，未修改 PostgreSQL 持久化设置。独立连接已确认服务端提交完成，不能据此推断任意断线都已提交。未注入链路丢包，未在数据库执行 COMMIT 的中途杀数据库，也未验证 Redis 持久化、整机断电、主从切换、多条积压或真实交运。示例中件数来自合成清单。Redis 和 PostgreSQL 之间没有分布式原子提交。
 
 [PostgreSQL 连接终止](https://www.postgresql.org/docs/17/protocol-flow.html) · [libpq 异步发命令与取结果](https://www.postgresql.org/docs/17/libpq-async.html) · [后端状态](https://www.postgresql.org/docs/17/monitoring-stats.html) · [psycopg 的 send_query](https://www.psycopg.org/psycopg3/docs/api/pq.html) · [psycopg 3.3.2 用例](https://github.com/psycopg/psycopg/blob/3.3.2/tests/pq/test_pgconn.py) · [Redis XAUTOCLAIM](https://redis.io/docs/latest/commands/xautoclaim/) · [XPENDING](https://redis.io/docs/latest/commands/xpending/) · [Redis 7.4.12 消费组用例](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/stream-cgroups.tcl) · [返回发货场景](../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit)
+
+<a id="commit-link"></a>
+
+## 发货提交后等不到回包，接管时能直接补写吗？
+
+**解决什么业务问题？** 同样是写入端等不到 COMMIT 结果，请求可能没到 PostgreSQL，也可能只有回包没回来。直接补写可能重复登记，直接确认 Redis 消息可能漏记。
+
+**建议怎么使用？** 写入端超时后丢弃原连接，保留消息。在消费者接管分支调用 [recover](worker_exit.py)，用独立连接按原任务号读主库。查到 DONE、同代回执且与可信清单件数相符，才用[当前归属和投递次数](../redis-stream-owner-ack-guard/ack.lua)确认。记录冲突或主库不可读时保留消息并核查。只有原租约已过期、成功领取新代数后才允许补写。外部交运结果未知时另按[业务引用查单](../../docs/scenarios/carrier-create-unknown.md)。
+
+### 运行与核对
+
+沿用上方非 root 构建环境，从仓库根运行。新选项额外下载并校验 [Toxiproxy 2.13.0](https://github.com/Shopify/toxiproxy/releases/tag/v2.13.0)，也可用 `LAB_TOXIPROXY_SERVER` 指向同版官方可执行文件。代理只用于测试，管理端和数据端均绑定独立回环端口。默认例和强停例无需代理。
+
+```sh
+sh labs/redis-postgres-shipment-lease/verify.sh --commit-link
+```
+
+[启动脚本](verify.sh)先跑 SHIP-42、SHIP-43。[断流用例](commit_link.py)只代理写入端，先确认空事务能收到 COMMIT，再用 [claim_current 和 write_current](run_lab.py)领取 READY/0 任务并暂写 12 件。写入端已读到回执、独立连接还读不到时，单向启用 `timeout=0`，直到销毁该代理。客户端发出 COMMIT 并刷出缓冲，读取可用输入后再等 250 毫秒，核对仍无结果。另一路连接通过后端 PID 查看状态，断开写入端并等待旧会话消失后再接管。
+
+| 方向 | 独立连接观察 | 接手结果 |
+| --- | --- | --- |
+| SHIP-48 上行阻断 | 后端仍在事务中，最后一条语句不是 COMMIT。断开后暂写回滚，只剩 RUNNING/1 | 租约内不确认。等数据库时钟越过 5 秒租期，重领后写 DONE/2 和第 2 代回执 |
+| SHIP-49 下行阻断 | 后端已空闲，最后一条是 COMMIT，独立连接读到 DONE/1 和第 1 代回执 | 99 件的错误清单无法确认，按原 12 件确认一次。任务与回执的 xmin 均未变 |
+
+**2026-12-17 实测**　macOS 26.5 arm64、CPython 3.13.7、psycopg 3.3.2、PostgreSQL 17.8、Redis 7.4.12、Toxiproxy 2.13.0。复用本轮独立校验的发行包、驱动和编译出的 Redis，分别启动新实例。核对退出码 0 与末三行。两张回执只统计新增两单，XPENDING 检查整个消费组。
+
+```text
+PASS upstream: no COMMIT reply, no receipt, early ACK=0, expired -> DONE/2 ACK=1
+PASS downstream: no COMMIT reply, DONE/1 visible, conflict ACK=0, reused ACK=1
+PASS link: stale and repeated ACK=0, 2 receipts/24 units, pending=0
+```
+
+这里测的是回环 TCP 单向阻断与客户端限时等待。未测物理网络随机丢包、提交期间数据库崩溃、双库切主或真实交运。250 毫秒等待、5 秒租约与零空闲接管只用于构造交错。正式重试应限制频率，避免在主库不可读时连续抢占。
+
+[Toxiproxy 超时实现](https://github.com/Shopify/toxiproxy/blob/v2.13.0/toxics/timeout.go) · [官方用例](https://github.com/Shopify/toxiproxy/blob/v2.13.0/toxics/timeout_test.go) · [libpq 异步结果](https://www.postgresql.org/docs/17/libpq-async.html) · [后端活动](https://www.postgresql.org/docs/17/monitoring-stats.html) · [Redis 接管](https://redis.io/docs/latest/commands/xautoclaim/) · [返回场景](../../docs/scenarios/shipment-task-lease-recovery.md#commit-link)

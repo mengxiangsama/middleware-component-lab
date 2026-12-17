@@ -1219,10 +1219,34 @@
   },
   {
     "question": "发货 Worker 没拿到 PG 的 COMMIT 回包，示例验证过网络中途丢掉服务端回包吗？",
-    "index_cues": ["发货PG提交响应真实链路丢包注入已实测"],
+    "index_cues": ["发货PG提交响应回环断流"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/commit_link.py", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh"]
+  },
+  {
+    "question": "发货提交请求没到数据库，Redis 已经换人，能立刻补登吗？",
+    "index_cues": ["发货提交请求被截断等租约"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/commit_link.py", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh"]
+  },
+  {
+    "question": "发货写入后回包被拦，库里有同代回执，还要再发一次吗？",
+    "index_cues": ["发货只丢回包复用同代回执"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/commit_link.py", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh"]
+  },
+  {
+    "question": "发货断线后原清单写十二件，接手人拿到九十九件，能不能确认消息？",
+    "index_cues": ["发货提交断流件数不符拒绝确认"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-postgres-shipment-lease/README.md", "labs/redis-postgres-shipment-lease/commit_link.py", "labs/redis-postgres-shipment-lease/worker_exit.py", "labs/redis-postgres-shipment-lease/run_lab.py", "labs/redis-postgres-shipment-lease/verify.sh"]
+  },
+  {
+    "question": "发货提交期间 Redis 和 PostgreSQL 同时切主，演练过不丢不重吗？",
+    "index_cues": ["发货双库同步切主不丢不重联调"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["发货COMMIT结果未读"], "scenarios": ["shipment-task-lease-recovery"]}
+    "nearby": {"index_cues": ["发货PG提交响应回环断流"], "scenarios": ["shipment-task-lease-recovery"]}
   },
   {
     "question": "Redis 和 PostgreSQL 同时主从切换并掉电，是否实测了发货回执和待确认消息一起恢复？",

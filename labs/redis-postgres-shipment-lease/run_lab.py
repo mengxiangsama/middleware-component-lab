@@ -166,7 +166,7 @@ def redis_lab(server_bin, cli_bin, working):
                         proc.wait(3)
 
 
-def exercise(port, data, password, redis, worker_exit=False):
+def exercise(port, data, password, redis, worker_exit=False, link=None):
     opts = dict(host="127.0.0.1", port=port, user="lab", password=password, dbname="postgres",
                 connect_timeout=3, options="-c statement_timeout=3000")
     with ExitStack() as stack:
@@ -345,16 +345,21 @@ def exercise(port, data, password, redis, worker_exit=False):
         if worker_exit:
             from worker_exit import verify_kills
             verify_kills(opts, panel, redis)
+        if link:
+            from commit_link import verify_link
+            verify_link(opts, panel, redis, *link)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without -O to keep the assertions enabled")
     extra = sys.argv[5:]
-    if extra not in ([], ["--worker-exit"]):
+    if extra not in ([], ["--worker-exit"]) and not (len(extra) == 2 and extra[0] == "--commit-link"):
         raise SystemExit("unknown option")
     pg, work, server, cli = (Path(arg).resolve() for arg in sys.argv[1:5])
     bootstrap = load_file("local_pg", LABS / "postgres-shipment-check-not-valid/verify.py")
     with redis_lab(server, cli, work) as dispatch:
-        bootstrap.verify = lambda port, data, password: exercise(port, data, password, dispatch, bool(extra))
+        link = (Path(extra[1]).resolve(), work) if len(extra) == 2 else None
+        bootstrap.verify = lambda port, data, password: exercise(
+            port, data, password, dispatch, extra == ["--worker-exit"], link)
         bootstrap.boot(pg, work)

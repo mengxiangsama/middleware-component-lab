@@ -137,7 +137,8 @@
 | Canal 位点备份截断，准备拿旧备份重启 | [先验备份与源、再决定是否启动](../../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta) | 不等于空目录对照或队列位点回退；没有独立可信清单不称已可安全恢复。 |
 | 对账改班只换版本，旧零还在，监控怎么认新版欠报 | [改班清单与监控交接](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover) | 先区分网关读数、当前有效计划与历史截止审计。清单和账本不一致时查计划告警，对齐后看欠报数及到期回执。只查库可用[排班切换](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-cutover)。跨日自动切窗和双端一起回退未验。 |
 | 发货对账批任务没跑或网关重启，看板仍显示 0 单 | [发货对账时效与缺报](../../../docs/scenarios/shipment-reconciliation-freshness.md) | 最近是否成功查上报时效。问早班漏报、补录或读库失败时查[逐班回执与告警](../../../docs/scenarios/shipment-reconciliation-freshness.md#shift-monitor)。早班重推覆盖晚班、到期缺报仍显示前班零单时查[按到期班次读账](../../../docs/scenarios/shipment-reconciliation-freshness.md#latest-due)。它不能阻止网关覆盖，也不能证明截止时已交。实际启动另查调度。常驻 Worker 租约另查发货任务重领。 |
-| 发货 Worker 强停，PG 提交结果未读或已落库但来不及 ACK | [提交前后接手](../../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit) | 先按任务核对同代回执与件数，已提交只确认当前投递。读不到就等授权重领，不能由进程退出推断回滚。网络丢包、双库切换与真实交运未验。 |
+| 发货 Worker 强停，PG 提交结果未读或已落库但来不及 ACK | [提交前后接手](../../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit) | 先按任务核对同代回执与件数，已提交只确认当前投递。读不到就等授权重领，不能由进程退出推断回滚。 |
+| 发货提交回包丢失，PG 请求没到还是已提交 | [回环断流对照](../../../docs/scenarios/shipment-task-lease-recovery.md#commit-link) | 独立读主库。结果相符只确认当前投递，租约有效时不补写，冲突时不确认。区分单向 TCP 阻断与未验证的物理丢包、双库切换和真实交运。 |
 | Redis 已接管发货消息，PG 回写超时或插入回执失败，该不该 ACK | [Redis 与 PostgreSQL 回滚和接管](../../../docs/scenarios/shipment-task-lease-recovery.md#stream-db-lock) | 用已提交的同代回执判断是否可确认，用当前投递归属判断谁能确认。外部接单不明仍查承运商。 |
 | PostgreSQL 发货任务等锁时过期，或回写报 55P03 | [单库锁后判断与重试](../../../docs/scenarios/shipment-task-lease-recovery.md#pg-lease-wait) | 判断任务回写资格。区分过期拒绝和锁超时回滚，别用 Redis 消费组接管或承运商查单证明单库回写成功。 |
 | 装箱补缺后件数不对、同一条有两份数量，或待确认清零仍未累计 | [装箱增量争议](../../../docs/scenarios/shipment-outbox-event.md#delta-review) | 只缺序号先等补齐，已知冲突停在前一条。已入账的异量另查。只关心签收状态时查[完整快照](../../../docs/scenarios/shipment-outbox-event.md#status-snapshot-revision)。 |

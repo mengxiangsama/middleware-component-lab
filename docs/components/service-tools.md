@@ -393,7 +393,7 @@ first=in-stock third=in-stock
 
 Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删除延迟等故障。创建代理后，将被测客户端的目标改为代理的监听地址，连接、请求和后端仍使用各自的协议。可以分别控制上行和下行。控制 API 应仅供实验操作访问。[代理和 toxic 配置](https://github.com/Shopify/toxiproxy/tree/v2.13.0#toxics)
 
-运行 [Toxiproxy + Java HttpClient](../../labs/toxiproxy-http-timeout/README.md)，核对正常库存查询、仅增加响应延迟时的请求超时，以及移除延迟后恢复。实验用后端请求数确认超时的请求确实到达过后端。
+运行 [Toxiproxy + Java HttpClient](../../labs/toxiproxy-http-timeout/README.md)，核对正常库存查询、仅增加响应延迟时的请求超时，以及移除延迟后恢复。实验用后端请求数确认超时的请求确实到达过后端。比较[发货回执提交时的请求和响应断流](../scenarios/shipment-task-lease-recovery.md#commit-link)，两种情况均需独立查库。
 
 ## WireMock
 

@@ -2,8 +2,8 @@
 set -eu
 case "$#:${1:-}" in
     0:) mode="" ;;
-    1:--worker-exit) mode=--worker-exit ;;
-    *) echo "usage: verify.sh [--worker-exit]" >&2; exit 2 ;;
+    1:--worker-exit|1:--commit-link) mode=$1 ;;
+    *) echo "usage: verify.sh [--worker-exit|--commit-link]" >&2; exit 2 ;;
 esac
 test "$(id -u)" != 0
 umask 077
@@ -79,7 +79,27 @@ test -x "$redis"
 test -x "$cli"
 test -x "$pg/bin/postgres"
 set --
-if [ -n "$mode" ]; then set -- "$mode"; fi
+if [ "$mode" = --commit-link ]; then
+    case "$target" in
+        darwin-arm64v8)
+            suffix=darwin-arm64
+            digest=21e5d0cbfc4af6e9967f617ee7a1645fa26181220fee3961630311a8de14705c ;;
+        linux-amd64)
+            suffix=linux-amd64
+            digest=bf529e8bb9a05cd293f45a3f1d0aa66ff9469680dcdca7e0ebeae21f1b83de89 ;;
+    esac
+    tox=${LAB_TOXIPROXY_SERVER:-$tmp/toxiproxy-server}
+    if [ -z "${LAB_TOXIPROXY_SERVER:-}" ]; then
+        url=https://github.com/Shopify/toxiproxy/releases/download/v2.13.0/toxiproxy-server-$suffix
+        curl -q -fLsS --proto '=https' --connect-timeout 15 --max-time 240 "$url" -o "$tox"
+    fi
+    check_archive "$tox" "$digest"
+    if [ -z "${LAB_TOXIPROXY_SERVER:-}" ]; then chmod 700 "$tox"; fi
+    test -x "$tox"
+    set -- "$mode" "$tox"
+elif [ -n "$mode" ]; then
+    set -- "$mode"
+fi
 # No ambient libpq service, address overrides or redis-cli authentication.
 env -i PATH="$PATH" HOME="$tmp" LC_ALL=C PYTHONPATH="$driver" PYTHONNOUSERSITE=1 \
     python3 -B "$here/run_lab.py" "$pg" "$tmp" "$redis" "$cli" "$@"
