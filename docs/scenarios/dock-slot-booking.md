@@ -1,28 +1,48 @@
-# 卸货月台怎样防止预约重叠，改约失败还能保住原位？
+# 卸货月台怎样防止超约，改约失败还能保住原位？
 
-**解决什么业务问题？** 两辆车都查到同一座月台空闲。第一辆要用 10:00–11:00，第二辆要用 10:45–11:15。调度系统必须只准一辆占用重叠时段。改约没有成功时原时段仍有效，迟到的取消请求也不能把改好的时段释放。
+**解决什么业务问题？** 两辆车都查到同一座月台空闲。第一辆要用 10:00–11:00，第二辆要用 10:45–11:15。单车位月台在重叠时段只能接一辆。多车共享的月台则要确认整个时段都有余量，避免拒绝仍能接下的预约。改约没有成功时原时段仍有效，迟到的取消请求也不能把改好的时段释放。
 
-**建议怎么使用？** 先确认时长、起点粒度、清场时间和每座月台能否同时接多辆车。容量为一、时长可变时，让 PostgreSQL 对有效预约做区间排他检查。查空位只辅助选时间，保存时由数据库决定能否占用。
+**建议怎么使用？** 先确认时长、起点粒度、清场时间和每座月台能否同时接多辆车。容量为一、时长可变时，让 PostgreSQL 对有效预约做区间排他检查。多辆车共享时，按同时在场的峰值判断。查空位只辅助选时间，保存时由数据库决定能否占用。
 
 | 预约方式 | 方案与取舍 | 覆盖范围 |
 | --- | --- | --- |
-| 起止时间可变，或每车清场时长不同 | [区间排他约束](../../labs/postgres-dock-slot-exclusion/schema.sql)按月台与时段共同判断。需要 `btree_gist`。清场时间要提前算入结束时间 | [并发预约与改约](../../labs/postgres-dock-slot-exclusion/verify_commands.py)，包含取消、回滚和同号重试 |
-| 每车只占一个 UTC 整点开始的小时 | [整点校验和部分唯一索引](../../labs/postgres-dock-slot-exclusion/fixed_hour.sql)，无需扩展。限制更强，不能覆盖任意时长 | [顺序写入对照](../../labs/postgres-dock-slot-exclusion/verify.py)，含跨时区重复和取消复用。未验证并发改约 |
+| 多车共享固定容量，起止时间可变 | [锁月台后查区间峰值](#shared-capacity)，位置可互换。同一月台的容量复核需串行 | [实测争抢最后一个名额、跨台改约、超时重试](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity) |
+| 单车位，起止时间可变或清场时长不同 | [区间排他约束](../../labs/postgres-dock-slot-exclusion/schema.sql)按月台与时段共同判断。需要 `btree_gist`。清场时间要提前算入结束时间 | [并发预约与改约](../../labs/postgres-dock-slot-exclusion/verify_commands.py)，包含取消、回滚和同号重试 |
+| 单车位，每车只占一个 UTC 整点开始的小时 | [整点校验和部分唯一索引](../../labs/postgres-dock-slot-exclusion/fixed_hour.sql)，无需扩展。限制更强，不能覆盖任意时长 | [顺序写入对照](../../labs/postgres-dock-slot-exclusion/verify.py)，含跨时区重复和取消复用。未验证并发改约 |
 
 <a id="booking-changes"></a>
 
-## 接入预约服务
+## 单车位怎样接入预约服务
 
 1. 用稳定的月台编号和预约号，带时区偏移提交起止时间。区间为左闭右开，两辆车可以在 11:00 交接。只限制开始时间唯一会漏掉不同起点的重叠。
 2. 在[写入入口](../../labs/postgres-dock-slot-exclusion/booking.py)用独立连接调用 `apply`。新约用版本 0，改约与取消带查询时看到的版本。改约直接更新原行，撞期时回滚到保存点并保留原时段。取消只改变当前有效版本，提交后时段才释放。
 3. 提交结果不明，用原请求号和原参数重试。旧回执说明当时的结果。查当前占用要看 `dock_slot` 中未取消的行。旧版修改返回 `STALE`，同号改参返回 `KEY_CONFLICT`。想重试曾被拒绝的时段，重新查空位并换新请求号。死锁或序列化失败需有界重试整个事务。
 
-macOS arm64 或 Linux x86_64、非 root、Python 3.10+、pip、curl、unzip 与支持 xz 的 tar。在仓库根运行以下命令。它会启动临时 PostgreSQL，运行两个方案，再退出清理。
+macOS arm64 或 Linux x86_64、非 root、Python 3.10+、pip、curl、unzip 与支持 xz 的 tar。在仓库根运行以下命令。它会启动临时 PostgreSQL，运行三种方案，再退出清理。
 
 ```sh
 sh labs/postgres-dock-slot-exclusion/verify.sh
 ```
 
-**2026-12-17 实测**　macOS arm64、PostgreSQL 17.8、psycopg 3.3.2，任意时长方案使用 btree_gist 1.7。两种方案的[接入与核对命令](../../labs/postgres-dock-slot-exclusion/README.md)及[验证记录](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)分别列明。自由时段争抢时，先占者提交则等待者被拒，先占者回滚则等待者成功。最后五份预约中只有 B、D、F 仍有效。未接入实际门禁、车辆、跨库派车或多车容量管理，见[待办](backlog.md)。
+**2026-12-17 实测**　macOS arm64、PostgreSQL 17.8、psycopg 3.3.2，任意时长方案使用 btree_gist 1.7。两种单车位方案的[接入与核对命令](../../labs/postgres-dock-slot-exclusion/README.md)及[验证记录](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)分别列明。自由时段争抢时，先占者提交则等待者被拒，先占者回滚则等待者成功。最后五份预约中只有 B、D、F 仍有效。以上两种单车位方案未接入实际门禁、车辆、跨库派车或多车容量管理，见[待办](backlog.md)。
 
 两个班组同时停运，要求至少留一座月台接单时，约束跨越多行，另看 [Serializable 全事务重试](../../labs/postgres-last-dock-serializable/README.md)和[并发对照](../../labs/postgres-last-dock-serializable/verify.py)。2026-12-17 在同版本隔离实例单独复跑，Repeatable Read 下两次停运均提交，Serializable 下一个事务收到 `40001`，重读后保留一座。未与预约接口联调。
+
+<a id="shared-capacity"></a>
+## 月台能同时卸几辆车，跨两个时段还能约吗？
+
+**解决什么业务问题？** 东月台能同时接两辆。A 用 10:00–11:00，B 用 11:00–12:00。C 想约 10:30–11:30，虽然碰到两张预约，但任一时刻最多两车，应该接单。此时再来一张 10:15–11:45，首尾都有空，唯独中间会到三车，必须拒绝。
+
+**建议怎么使用？** 如果每车占一份、位置可互换、容量固定，用[共享月台规则](../../labs/postgres-dock-slot-exclusion/shared.sql)按同一时刻的最高占用验收。同一月台的预约要依次复核，即使时段不同也可能等锁。若必须指定固定车位，可把车位号当作单容量资源，沿用[区间排他](#booking-changes)。自动选位和候补排队都需要额外逻辑。
+
+1. 在新测试库依次执行 [schema.sql](../../labs/postgres-dock-slot-exclusion/schema.sql) 和 [shared.sql](../../labs/postgres-dock-slot-exclusion/shared.sql)。先初始化各月台的容量。预约服务只用 `search_path=shared`、`READ COMMITTED` 的专用连接调用 [apply](../../labs/postgres-dock-slot-exclusion/booking.py)。两套表的占用和回执彼此独立，同一业务范围只能选一套。
+2. PostgreSQL 写完预约行，在提交前按编号依次锁住涉及的月台容量行。等锁结束后另查与新时段相交的有效预约，截取相交部分，在同一时刻合并进出车辆，再计算峰值。超限则退回保存点，原位和版本不变，外层只提交 `OCCUPIED` 回执。
+3. 提交结果不明时原号原参重试。收到满位回执后，即使后来有空，原号仍返回拒绝。重新申请需换请求号。等锁超时 `55P03` 则回滚整笔事务，按原号有限重试。取消成功才释放，跨台改约成功才换位。旧版本的取消不能释放新位。
+
+在仓库根运行下方命令，依赖同上。看[接入示例、状态查询和关键输出](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity)。
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+2026-12-17 在 macOS arm64 用 PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2 [实测共享容量](../../labs/postgres-dock-slot-exclusion/verify_shared.py)。无锁对照在两个名额里订进三辆。南月台已有两辆，两车争第三个名额时只有一辆成功。先占者回滚则等待者成功。最终东、南、西月台最高占用分别为 2、3、1。另核对 78 个预约区间和[真实锁等待](../../labs/postgres-dock-slot-exclusion/verify_commands.py)。合成预约，未接实际车辆、跨库派车或生产排队系统。在线变更容量会被示例拒绝。

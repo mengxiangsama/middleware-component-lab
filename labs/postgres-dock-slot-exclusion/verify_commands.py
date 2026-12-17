@@ -1,11 +1,34 @@
 """Observe real lock waits and check the committed result from a third session."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import partial
 from time import monotonic, sleep
 
 import psycopg
 
 from booking import apply
+
+
+def race_booking(options, observer, first, second, expected, *, rollback=False):
+    with (psycopg.connect(**options) as leader, psycopg.connect(**options) as waiter,
+          ThreadPoolExecutor(max_workers=1) as pool):
+        with leader.transaction(force_rollback=rollback):
+            assert apply(leader, *first) == expected
+            waiter_pid = waiter.info.backend_pid
+            future = pool.submit(apply, waiter, *second)
+            deadline = monotonic() + 4
+            while True:
+                blockers, = observer.execute("SELECT pg_blocking_pids(%s)",
+                                             (waiter_pid,)).fetchone()
+                if leader.info.backend_pid in blockers:
+                    break
+                if future.done() or monotonic() >= deadline:
+                    raise AssertionError(f"no lock wait for {second[0]}")
+                sleep(0.02)
+            assert not observer.execute(
+                "SELECT 1 FROM dock_request WHERE request_id IN (%s, %s)", (first[0], second[0])
+            ).fetchall()
+        return future.result(timeout=8)
 
 
 def verify_commands(options, observer):
@@ -23,24 +46,7 @@ def verify_commands(options, observer):
             SELECT outcome, applied_revision FROM dock_request WHERE request_id=%s
         """, (key,)).fetchone()
 
-    def race(first, second, expected, *, rollback=False):
-        with (psycopg.connect(**options) as leader, psycopg.connect(**options) as waiter,
-              ThreadPoolExecutor(max_workers=1) as pool):
-            with leader.transaction(force_rollback=rollback):
-                assert apply(leader, *first) == expected
-                waiter_pid = waiter.info.backend_pid
-                future = pool.submit(apply, waiter, *second)
-                deadline = monotonic() + 4
-                while True:
-                    blockers, = observer.execute("SELECT pg_blocking_pids(%s)",
-                                                 (waiter_pid,)).fetchone()
-                    if leader.info.backend_pid in blockers:
-                        break
-                    if future.done() or monotonic() >= deadline:
-                        raise AssertionError(f"no lock wait for {second[0]}")
-                    sleep(0.02)
-                assert receipt(first[0]) is None and receipt(second[0]) is None
-            return future.result(timeout=8)
+    race = partial(race_booking, options, observer)
 
     dock = "east-2"
     booked = ("BOOKED", 1)

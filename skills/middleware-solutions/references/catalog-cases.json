@@ -5929,5 +5929,48 @@
       "labs/mysql-partial-refund-budget/verify-coupon-return.sh",
       "labs/mysql-partial-refund-budget/verify_coupon_return.py"
     ]
+  },
+  {
+    "question": "卸货月台可以同时停两辆，A、B 在 11 点交班，C 从 10:30 约到 11:30，交叠两张单还能约吗？",
+    "index_cues": ["月台两车交接跨段可约"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/verify_shared.py", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "月台预约开始和结束时都有空，唯独中间半小时已满，怎样挡住超约？",
+    "index_cues": ["月台只在中段超容量"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/verify_shared.py", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "同一座月台能同时卸三辆车，两人都看到最后一个空位，同时预约怎么防止第四辆进来？",
+    "index_cues": ["共享月台抢最后一个名额"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/verify_shared.py", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "我在西月台已有预约，改到东月台时对方取消回滚了，原来的位子能留住吗？",
+    "index_cues": ["共享月台跨台改约失败保位"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/verify_shared.py", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "共享卸货区预约等锁报 55P03，重试同一单会重复占位吗？",
+    "index_cues": ["月台锁超时同号重试"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/verify_shared.py", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "货车预约满了被拒，别的车取消后，重放原请求能订上吗？",
+    "index_cues": ["多车月台满位回执重放"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/verify_shared.py", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "同一辆宽车要同时占两个相邻车位，能按物理位置自动分配一对车位吗？",
+    "index_cues": ["宽车预约自动分配相邻双车位"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["共享月台抢最后一个名额"], "scenarios": ["dock-slot-booking"]}
   }
 ]

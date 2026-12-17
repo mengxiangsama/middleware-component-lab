@@ -1,7 +1,7 @@
 """Apply a booking command in a PostgreSQL READ COMMITTED transaction."""
 from datetime import timezone
 
-from psycopg.errors import ExclusionViolation
+from psycopg.errors import CheckViolation, ExclusionViolation
 from psycopg.types.json import Jsonb
 
 
@@ -40,11 +40,15 @@ def apply(conn, request_id, action, booking_id, revision, dock=None, start=None,
             return (result, applied) if prior == payload else ("KEY_CONFLICT", None)
 
         try:
-            # Roll back just the attempted slot change on a known overlap.
+            # Keep the receipt if a named scheduling rule refuses the change.
             with conn.transaction():
                 result, applied = _change(conn, action, booking_id, revision, dock, start, end)
         except ExclusionViolation as error:
             if error.diag.constraint_name != "no_overlap":
+                raise
+            result, applied = "OCCUPIED", None
+        except CheckViolation as error:
+            if error.diag.constraint_name != "dock_capacity_peak":
                 raise
             result, applied = "OCCUPIED", None
 

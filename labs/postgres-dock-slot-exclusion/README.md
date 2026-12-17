@@ -1,8 +1,8 @@
-# 同一卸货月台怎样避免重复预约？
+# 卸货月台怎样避免超约和重复预约？
 
-**解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
+**解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认每次能占用多久。固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量和时长。多车共享固定容量看[最高同时占用](#shared-capacity)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 ## 运行方法
 
@@ -80,6 +80,81 @@ macOS 26.5 arm64、CPython 3.13.7、psycopg 3.3.2、PostgreSQL 17.8、btree_gist
 
 [原有边界断言](verify.py)一并通过，跨月台可重叠，同月台相邻可接续，空区间、双闭、缺上界、显式无穷均返回 `23514`。本轮另在临时副本放宽取消版本判断、让已取消行继续占位、忽略同号改参，三种改动都被测试发现。2026-12-08 的 Linux 顺序写入记录保留在[维护日志](../../docs/maintenance-log.md)。
 
-仅验证单库合成预约。未覆盖真实车辆、门禁、跨库调度、多容量月台、请求回执归档或故障切换。示例假定每个业务范围内月台号、预约号和请求号均有明确唯一性，回执与取消记录持续保留。
+以上单车位实测仅验证单库合成预约。未覆盖真实车辆、门禁、跨库调度、多容量月台、请求回执归档或故障切换。示例假定每个业务范围内月台号、预约号和请求号均有明确唯一性，回执与取消记录持续保留。
 
 [PostgreSQL 区间排他](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT) · [btree_gist](https://www.postgresql.org/docs/17/btree-gist.html) · [部分唯一索引](https://www.postgresql.org/docs/17/indexes-partial.html) · [隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html) · [psycopg 事务和保存点](https://www.psycopg.org/psycopg3/docs/basic/transactions.html) · [上游并发插入用例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/isolation/specs/insert-conflict-do-nothing.spec)
+
+<a id="shared-capacity"></a>
+
+## 任意时段可同时接多辆车
+
+**解决什么业务问题？** 每辆车占一个名额，入场前不分固定车位。跨时段可能先后遇到多辆车，只要任一时刻都不超过容量就可接单。两名调度员同时争抢最后一个名额，也只能有一人成功。
+
+**建议怎么使用？** 单库、固定容量、同一月台的写入可以串行时，用[共享容量规则](shared.sql)。需要固定车位身份时，按每个车位做单容量排他更直接。见[方案比较](../../docs/scenarios/dock-slot-booking.md#shared-capacity)。
+
+### 接入与核对
+
+在空的实验库依次运行 [schema.sql](schema.sql) 和 [shared.sql](shared.sql)，前者建立单容量对照和 `btree_gist`，后者复用列、默认值和区间检查，不复制单容量排他索引。两者**不共享任何预约或回执数据**。不要把切换搜索路径当成存量迁移。共享容量连接单独配置 `options="-c search_path=shared"`，使用可信的 schema、`autocommit=True` 和 `READ COMMITTED`。不要让同一业务在两套表之间切换。
+
+先初始化容量。下面用独立月台号演示接入。初始化语句只运行一次，重试时复用同一月台。新开连接 `conn`，让 [booking.py](booking.py) 在 Python 导入路径里。时间使用 UTC，清场时间已算在结束时刻内。
+
+```python
+from datetime import datetime, timezone
+from booking import apply
+
+assert conn.execute("SELECT current_schema()").fetchone() == ("shared",)
+conn.execute("INSERT INTO dock_capacity (dock, places) VALUES ('demo', 2)")
+
+def book(key, start, end):
+    return apply(conn, "req-" + key, "book", key, 0, "demo",
+                 datetime.fromisoformat("2026-12-17T" + start).replace(tzinfo=timezone.utc),
+                 datetime.fromisoformat("2026-12-17T" + end).replace(tzinfo=timezone.utc))
+
+assert book("one", "10:00", "11:00") == ("BOOKED", 1)
+assert book("two", "11:00", "12:00") == ("BOOKED", 1)
+assert book("three", "10:30", "11:30") == ("BOOKED", 1)
+assert book("four", "10:15", "11:45") == ("OCCUPIED", None)
+```
+
+按所有有效预约的起点独立复算最高占用。左闭右开的预约只有在入场时刻才可能抬高峰值。用同一份测试数据，第一条查询应返回 3 份有效预约、最多同时 2 辆。第二条应返回一条 `OCCUPIED`，版本为空。
+
+```sql
+WITH active AS (
+  SELECT slot FROM shared.dock_slot WHERE dock = 'demo' AND NOT cancelled
+)
+SELECT (SELECT count(*) FROM active) AS bookings,
+       max((SELECT count(*) FROM active b WHERE b.slot @> lower(a.slot))) AS peak
+FROM active a;
+
+SELECT outcome, applied_revision FROM shared.dock_request WHERE request_id = 'req-four';
+```
+
+### 为什么要先等锁再算峰值
+
+- [写入触发器](shared.sql)在实际写入后执行，旧预约改期后只计新行，取消后不计占用。新约触发主键冲突并跳过插入时，不会误报容量不足。跨台改约按月台编号顺序锁两行。使用 `FOR NO KEY UPDATE`，和外键检查的键共享锁兼容，同一月台的容量复核彼此等待。
+- 触发器声明为 `VOLATILE`，等锁后用独立 SQL 读已提交的竞争结果和自己的更改。示例拒绝其他隔离级别。禁止将加锁和峰值计算合成同一语句依赖旧快照。批量调整和多请求长事务另需处理死锁，示例每次只提交一个命令。
+- 对每个相交时段取交集，左端记 +1、右端记 −1。`UNION ALL` 保留同一时刻的多辆车，先合并同一时间的净变化再累加。11:00 一进一出抵消，不能先把入场车重复计入。核对的是峰值，单查起点会漏掉中段满载，累计相交行数又会把先后到达的车误算成同时在场。
+- 只有 `23514/dock_capacity_peak` 在共享路径转成满位回执。其他检查错误直接向外抛出。回执和预约同一事务，失败改约保留原时段。锁超时或死锁先回滚整笔事务，按原请求号退避重试并限制次数。已明确被拒的请求不自动转成预约。
+- 容量行初始化后锁定名额数，避免直接降低上限使已有预约超额。未实现在线调容、候补排队、多车位绑定、回执归档、故障切换或跨库派车。实际接入需防止绕过触发器，并评估热点月台排锁和区间扫描开销。
+
+### 验证记录
+
+2026-12-17，macOS 26.5 arm64、Python 3.13.7、psycopg 3.3.2、PostgreSQL 17.8、btree_gist 1.7。在仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh` 两次，输出一致。使用隔离实例与合成车辆，未接实际仓库。
+
+[并发用例](verify_shared.py)使用[第三个连接](verify_commands.py)查 `pg_blocking_pids` 和未提交回执。另将 09:30 至 12:30 UTC 按每 15 分钟取点，枚举 78 个区间并逐个回滚，对照独立的逐点计数。这里的 15 分钟仅用于生成对照数据。实际改约还验证了 10:35–11:25 的非整刻区间。
+
+```text
+PASS unguarded: both saw 1/2, committed 3/2
+PASS east: A then B, C spans handoff; two overlaps accepted, middle-only overload rejected
+PASS independent oracle: 20 accepted + 58 rejected, all probes rolled back
+PASS cancel rollback: X retained west; commit: X moved east, stale cancel refused, west reused
+PASS last of 3: R committed, S refused; after R cancelled, U rolled back, V booked
+PASS direct overflow=23514/dock_capacity_peak; resize and repeatable read blocked
+PASS unrelated check propagated without receipt
+PASS timeout 55P03 left no Z or receipt; two retries returned one booking
+PASS independent peak audit east=2 south=3 west=1 active=A,B,P,Q,V,X,Y,Z
+```
+
+临时副本中分别移除月台锁、把 `UNION ALL` 改成去重、拒绝刚好满额的请求、将其他检查错误也当满位，四种错误均被测试发现。
+
+[隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html) · [行锁冲突表](https://www.postgresql.org/docs/17/explicit-locking.html) · [触发器可见性](https://www.postgresql.org/docs/17/trigger-datachanges.html) · [函数与快照](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [区间运算](https://www.postgresql.org/docs/17/functions-range.html) · [窗口累加](https://www.postgresql.org/docs/17/tutorial-window.html) · [上游区间用例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql)

@@ -5,6 +5,7 @@ import sys
 import psycopg
 
 from verify_commands import verify_commands
+from verify_shared import verify_shared
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 
@@ -96,6 +97,7 @@ def verify(port, data, password):
         print("old=1; same dock overlap=23P01; four invalid range shapes=23514; explicit infinity distinct from missing bound")
         print("adjacent same dock and overlapping time at other dock accepted; initial checks=3 rows")
         verify_commands(options, conn)
+        verify_shared(options, conn)
 
 
 if __name__ == "__main__":
