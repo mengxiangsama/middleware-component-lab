@@ -70,7 +70,7 @@ def exercise(cfg, _):
             for ddl in (HERE / name).read_text().split(";"):
                 if ddl.strip():
                     o.execute(ddl)
-        o.execute("INSERT INTO campaign VALUES(7,1,4,1,0),(7,2,2,1,0),(7,3,2,1,0),(7,4,2,1,0),(7,5,2,1,0)")
+        o.execute("INSERT INTO campaign VALUES(7,1,4,1,0,0),(7,2,2,1,0,0),(7,3,2,1,0,0),(7,4,2,1,0,0),(7,5,2,1,0,0)")
         o.execute("""INSERT INTO validity_policy VALUES
                      (7,1,1,24,NULL),(7,2,1,NULL,'2026-12-16 12:00:00'),(7,3,1,24,NULL),(7,5,1,24,NULL)""")
         cfg = cfg | {"database": "coupon_validity"}

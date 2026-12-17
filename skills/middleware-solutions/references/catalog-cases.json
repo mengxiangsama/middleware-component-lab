@@ -4001,6 +4001,55 @@
     "nearby": {"index_cues": ["商品标题供应商版本不能跨源比大小"], "scenarios": ["product-title-search"]}
   },
   {
+    "question": "回流会员定向发券，名单导出后有人撤回同意，旧批次怎么避免继续发？",
+    "index_cues": ["回流发券名单生成后撤回同意"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "同一活动内只给已同意的回流用户发券，怎么排除退款、测试账号和被屏蔽的人？",
+    "index_cues": ["定向发券排除退款测试和屏蔽会员"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "用户撤回和发券同时进行，撤回回滚后还可以领吗？",
+    "index_cues": ["撤回资格与发券双向争锁"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "先发券再退出活动，任务重放要查到原券，怎么避免又发一张？",
+    "index_cues": ["退出定向活动后原请求查回执"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "会员号超过有符号长整数上限，怎么避免筛券名单时把不同人合并？",
+    "index_cues": ["发券名单无符号64位会员号"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "回流发券任务传成普通活动号，会绕过人群条件吗？",
+    "index_cues": ["定向发券误传普通活动号"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "定向发券提交前断开，重试怎么核对活动余量和会员计数？",
+    "index_cues": ["定向发券提交前断连重试"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java", "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify.sh", "labs/mysql-coupon-claim-quota/README.md", "labs/roaring-bitmap-coupon-audience/README.md"]
+  },
+  {
+    "question": "退出营销后，能跨系统同步撤销已经核销的券并自动退回已付订单差额吗？",
+    "index_cues": ["跨系统撤销已核销回流券并自动退差额"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["回流发券名单生成后撤回同意"], "scenarios": ["coupon-claim-quota"]}
+  },
+  {
     "question": "活动每人限领一张优惠券，抢最后一张时怎么防止超发，又能让领成功的原请求在售罄后重放？",
     "index_cues": ["优惠券每人限领", "最后一张优惠券并发", "售罄后原请求重放", "配额拒绝不扣库存"],
     "scenarios": ["coupon-claim-quota"],

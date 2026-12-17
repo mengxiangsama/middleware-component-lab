@@ -1398,6 +1398,8 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## RoaringBitmap
 
+[回流定向发券](../scenarios/coupon-claim-quota.md#targeted-audience)按无符号 64 位会员号筛选候选，MySQL 负责撤回复核和额度。
+
 优惠券活动需要将回访与同意名单取交集，再剔除退款、测试和人工名单时，可用 Java RoaringBitmap 保存精确的整数集合。各输入共用同一稳定编号映射。运行 [RoaringBitmap 优惠券人群实验](../../labs/roaring-bitmap-coupon-audience/README.md)，检查重复编号去重、交集和差集，最后将名单序列化再恢复。[RoaringBitmap Java](https://github.com/RoaringBitmap/RoaringBitmap)
 
 ## H3

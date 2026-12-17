@@ -14,20 +14,32 @@ from verify import interrupt, main
 HERE = Path(__file__).resolve().parent
 
 
-def claim(cur, campaign, member, request):
+def claim(cur, campaign, member, request, *, require_targeted=False):
     scope = (7, campaign)
     # Common lock order for all issuance sources sharing this campaign.
-    cur.execute("""SELECT issue_limit, member_limit, issued_count FROM campaign
+    cur.execute("""SELECT issue_limit, member_limit, issued_count, targeted FROM campaign
                   WHERE tenant=%s AND campaign_id=%s FOR UPDATE""", scope)
     policy = cur.fetchone()
     if policy is None:
         return "not_found", None
-    supply, cap, issued = policy
+    supply, cap, issued, targeted = policy
+    if require_targeted and not targeted:
+        return "not_targeted", None
+    if targeted and (type(member) is not int or not 0 < member < 2**64):
+        raise ValueError("positive integer member ID required")
     cur.execute("""SELECT coupon_id, member_id FROM entitlement
                   WHERE tenant=%s AND campaign_id=%s AND request_id=%s FOR UPDATE""", (*scope, request))
     previous = cur.fetchone()
     if previous:
         return ("replay", previous[0]) if previous[1] == member else ("conflict", None)
+
+    if targeted:
+        # An old batch can identify a candidate, never authorize a new grant.
+        cur.execute("""SELECT returning_user, consented, refunded, test_user, blocked
+                       FROM campaign_audience
+                       WHERE tenant=%s AND campaign_id=%s AND member_id=%s FOR UPDATE""", (*scope, member))
+        if cur.fetchone() != (1, 1, 0, 0, 0):
+            return "ineligible", None
 
     cur.execute("""SELECT claimed_count FROM member_claims
                   WHERE tenant=%s AND campaign_id=%s AND member_id=%s FOR UPDATE""", (*scope, member))
@@ -61,13 +73,19 @@ def balances(cur, campaign):
 
 
 def contend(cfg, observer, opener, challenger):
+    first, second = race(cfg, observer, lambda c: claim(c, *opener), lambda c: claim(c, *challenger))
+    assert first[0] == "issued"
+    return first, second
+
+
+def race(cfg, observer, opener, challenger, *, rollback=False):
+    """Hold the first transaction until a third connection observes the second one waiting."""
     ready, result = Queue(), Queue()
     with closing(pymysql.connect(**cfg)) as winner, winner.cursor() as w:
         w.execute("SELECT CONNECTION_ID()")
         blocker = w.fetchone()[0]
         winner.begin()
-        first = claim(w, *opener)
-        assert first[0] == "issued"
+        first = opener(w)
 
         def worker():
             try:
@@ -75,7 +93,7 @@ def contend(cfg, observer, opener, challenger):
                     cur.execute("SELECT CONNECTION_ID()")
                     ready.put(cur.fetchone()[0])
                     conn.begin()
-                    second = claim(cur, *challenger)
+                    second = challenger(cur)
                     conn.commit()
                     result.put(second)
             except Exception as exc:
@@ -96,7 +114,10 @@ def contend(cfg, observer, opener, challenger):
                 time.sleep(.02)
             else:
                 raise AssertionError("did not observe a real row-lock wait")
-            winner.commit()
+            if rollback:
+                winner.rollback()
+            else:
+                winner.commit()
         finally:
             winner.rollback()
             t.join(7)
@@ -116,7 +137,7 @@ def exercise(cfg, _):
         for ddl in (HERE / "schema.sql").read_text().split(";"):
             if ddl.strip():
                 o.execute(ddl)
-        o.execute("INSERT INTO campaign VALUES (7,1,2,1,0),(7,2,1,1,0),(7,3,3,2,0),(8,1,2,1,0)")
+        o.execute("INSERT INTO campaign VALUES (7,1,2,1,0,0),(7,2,1,1,0,0),(7,3,3,2,0,0),(8,1,2,1,0,0)")
         scoped = cfg | {"database": "coupon_claim"}
 
         first, denied = contend(scoped, o, (1,101,b"a1"), (1,101,b"a2"))

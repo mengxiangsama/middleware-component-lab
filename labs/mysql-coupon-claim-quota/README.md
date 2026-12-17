@@ -4,8 +4,8 @@
 
 **怎么使用？** 在领券/发券服务共享同一套发券事务：用活动行保护总供应、用成员行记录领用次数、用请求唯一键还原原始领取结果。发券成功才同时增加两种计数并写一张发券凭据，拒绝不耗用任何额度。这里的总量是**发行张数**，不是当前可用数或已经核销数。
 
-1. 在 MySQL 8.0/InnoDB 创建[最小三表](schema.sql)。主键包含租户和活动，成员额度再加成员 ID，成功请求键作用域内唯一。示例的两个限额都必须大于 0；接到旧 `per_limit` 前确认 0 的真实约定、有效期、运营补发、注销、不同入口是否共用同一限额，不照搬。
-2. [领券写入过程](check.py)在短事务内按「活动 → 原请求 → 成员」取当前锁。先看成功回执，同活动、同请求、同成员返回原 ID；请求冲突时不对其他成员返回原 ID。没有回执才检查成员配额和活动余量。多入口使用同一锁顺序；仅修改 MySQL 当前活动和成员，不在持锁期间调用外部发券接口。
+1. 在 MySQL 8.0/InnoDB 创建[三张发券表和一张定向资格表](schema.sql)。主键包含租户和活动，成员额度再加成员 ID，成功请求键作用域内唯一。示例的两个限额都必须大于 0；接到旧 `per_limit` 前确认 0 的真实约定、有效期、运营补发、注销、不同入口是否共用同一限额，不照搬。
+2. [领券写入过程](check.py)在短事务内按「活动 → 原请求 → 定向活动的资格 → 成员」取当前锁。先看成功回执，同活动、同请求、同成员返回原 ID；请求冲突时不对其他成员返回原 ID。没有回执才检查成员配额和活动余量。多入口使用同一锁顺序；仅修改 MySQL 当前活动和成员，不在持锁期间调用外部发券接口。
 3. 只有券、成员计数和活动计数都写完并提交后，才回复发券成功。锁等待超时、断开或未知提交不要当成「没券」；回滚不完整事务，恢复时先使用原请求号查询已提交回执，再按同键重试。本例把真正的业务拒绝返回给本次请求，不为拒绝存终态回执；若接口承诺重复拒绝必须得到固定结果，需要另行定义。不要根据自增主键是否连续推断已发数量。
 4. 订单超时返还的是[同一张已发券的使用权](../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return)，不是发一张新券。除非另有明确业务规则和审计事件，不因此减少已领人数或增加未发行库存。
 
@@ -13,13 +13,13 @@
 
 ## 运行和核对
 
-Linux x86_64 非 root、Python 3、curl 和 dpkg-deb。在仓库根目录：
+macOS arm64 或 Linux x86_64，非 root、Python 3 和 pip、curl，macOS 另需 tar 和 shasum，Linux 另需 dpkg-deb。在仓库根目录运行以下命令。
 
 ```sh
 sh labs/mysql-coupon-claim-quota/verify.sh
 ```
 
-脚本校验真实 MySQL 与 libaio 发行包、临时安装 PyMySQL、启动隔离实例后清理。2026-12-15，OpenAI 托管 Debian 13.7、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。
+默认下载并校验 MySQL 发行包，Linux 还校验 libaio。脚本临时安装 PyMySQL，启动隔离实例后清理。2026-12-15，OpenAI 托管 Debian 13.7、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。
 
 | 合成对照 | 真实数据库核对 |
 | --- | --- |
@@ -44,8 +44,48 @@ sh labs/mysql-coupon-claim-quota/verify.sh
 3. 按当前规则取固定截止或「受理＋时长」。把有效期明细和领券、两份额度一并提交；缺规则、已超过固定截止或写失败均回滚。仅解锁旧订单占用不应重算截止。已领券但没有可核对的历史截止时，先对账，不从当前模板猜测。
 4. 示例把 UTC 时点存在 `DATETIME(6)`，应用、SQL 参数和序列化都明确按 UTC；界面按产品时区转换。不等于本地自然日，也不定义活动截止是否截短滚动期限。需要追溯改期时应有显式补发、撤销或额度政策，不应静默改日期。
 
-**运行：** 仓库根执行 `sh labs/mysql-coupon-claim-quota/verify.sh --validity`；不加参数跑原配额实验。依赖同上：非 root、Linux x86_64、Python、curl、dpkg-deb；脚本校验并临时解包真实 MySQL。见[扩展表](validity.sql)和[领取与消费断言](verify_validity.py)。
+**运行：** 仓库根执行 `sh labs/mysql-coupon-claim-quota/verify.sh --validity`；不加参数跑原配额实验。依赖同上，脚本校验并临时解包真实 MySQL。见[扩展表](validity.sql)和[领取与消费断言](verify_validity.py)。
 
 2026-12-15，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。滚动两张次日 00:00／06:00，固定两张都在次日 12:00（UTC）。已成功的 24 小时原券在改 48 小时后仍返回原截止，已回滚的请求按新规则领取，缺规则不留下任何发券或配额写入。到期瞬间券包判过期、结算拒占用；解除原占用后截止不变、不能再次占用。另核对一次真实数据库 UTC 时钟路径。
 
 这里仅验证同库数据与简化的券包、占用、解除 SQL，不是现有券包、关单服务或生产商城的联合运行；未验证跨库同步、模板发布竞争下的时钟边界、历史迁移或主动追溯改期。实际产品的滚动天数、时区与上限应先明确。[MySQL 日期与时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL 8.0.46 官方源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="targeted-audience"></a>
+## 回流名单导出后，会员撤回同意怎么办？
+
+**解决什么问题？** 一次活动每人一张、总计两张。名单算好后仍会有人退出。退出已提交就不能再给他发新券，发过的原请求必须能找回同一张券，失败不占额度。
+
+**建议怎么使用？** 以发券事务内的当前资格为准。如果五个标志都在一张小表里，优先用 SQL 直接筛候选，沿用下述复核。已有批量集合运算时可用[位图筛选](../roaring-bitmap-coupon-audience/README.md#targeted-audience)。本例实测后者，完整复制数据有成本，没有做吞吐比较。要求按报名瞬间冻结名单的活动应另存版本。
+
+1. 用[空库表结构](schema.sql)显式区分普通和定向活动，创建后固定类型。每租户、活动、会员只保留一行资格。业务端负责把回流、同意、退款、测试、屏蔽事实准确写入同库。示例仅用合成数据，未验旧表迁移。
+2. [联调脚本](verify_audience.py) 的 `shortlist` 在发券事务外按租户和活动一次读取，经标准输入送 Java。只保留回流且同意、未退款、非测试、未屏蔽的会员。任务端用可信身份生成 `return:<十进制会员号>`，在该租户和活动内跨批次复用。不同入口需协调请求号空间，不能让客户端指定身份。
+3. 每人一次 `dispatch`。在[发券入口](check.py)先锁活动，定向任务传入普通活动就拒绝。查原请求，同人返回原券，换人报冲突。新请求只要活动是定向的，都用主键锁读资格，缺行或任一标志不符即拒绝。通过后才检查额度，同事务提交会员计数、总量和券。撤回也先锁活动再改该会员行。活动热点会串行。
+4. 先撤回并提交，即使旧快照看见同意也拒发。撤回回滚则资格仍在。先发券并提交，随后退出只阻止新发，原券不撤销。提交前断连回滚后以原键重试。若提交结果不明，先查成功回执再按原键重试，不能从刷新后的名单推断谁领过。拒绝不落成功回执，重新同意后可能改变结果。未验证提交响应丢失、再次同意的批次隔离、跨库延迟、发放顺序公平性或外部通知。
+
+在仓库根目录以普通用户运行，依赖见上文，另需 JDK 17+。脚本校验下载的位图包，编译 Java，启动本机临时 MySQL，自动检查 TLS、隔离级别、真实锁等待和三账，然后清理。无需连接已有库。
+
+```sh
+sh labs/mysql-coupon-claim-quota/verify.sh --audience
+sh labs/mysql-coupon-claim-quota/verify.sh
+sh labs/mysql-coupon-claim-quota/verify.sh --validity
+```
+
+联调从零券、零计数开始。可在 `exercise` 最后用临时库观察连接复核以下查询，脚本已有对应断言。12 撤回成功，最大号的撤回回滚，另一位大号先断连再重试成功，99 最后遇到售罄。应得到总数 2，两名大号各 1、各一张券，其他活动和租户仍为零。
+
+```sql
+SELECT tenant,campaign_id,issued_count FROM campaign ORDER BY tenant,campaign_id;
+SELECT member_id,claimed_count FROM member_claims WHERE tenant=7 AND campaign_id=1;
+SELECT member_id,request_id,coupon_id FROM entitlement WHERE tenant=7 AND campaign_id=1;
+```
+
+2026-12-18 在 macOS 26.5 arm64、JDK 21.0.5（release 17）、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB REPEATABLE READ 与 RoaringBitmap 1.6.29 上实测，两次独立实例输出一致。原配额与有效期回归通过。本轮未跑 Linux。用[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)复核当前行，用[等待关系](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)确认确实争锁。会员号按[无符号整数范围](https://dev.mysql.com/doc/refman/8.0/en/integer-types.html)传递。
+
+```text
+PASS MySQL 8.0.46 TLS -> RoaringBitmap 1.6.29 candidates (12, 99, 9223372036854775808, 18446744073709551615)
+PASS ordinary campaign: not_targeted (0, (), 0)
+PASS no consent, not returning, refund, test, blocked, other campaign/tenant: zero issued
+PASS withdrawal committed: old snapshot saw consent=1, locking read refused, counts=0/0
+PASS withdrawal rolled back: uint64 max issued and replayed once
+PASS disconnect before commit rolled back; grant before withdrawal kept original receipt only
+PASS refreshed candidates (99, 18446744073709551615) issued members (9223372036854775808, 18446744073709551615) counts=2/2
+```

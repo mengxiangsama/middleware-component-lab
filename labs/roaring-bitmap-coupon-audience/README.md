@@ -1,6 +1,6 @@
 # RoaringBitmap 计算优惠券活动的发放人群
 
-回访用户活动只给符合条件且已同意接收活动的会员发券。退款用户、测试账号和人工排除名单需要剔除。将各来源的用户编号放入 Java RoaringBitmap，可以批量计算交集和差集，得到精确的待发名单和人数。
+回访用户活动只给符合条件且已同意接收活动的会员发券。退款用户、测试账号和人工排除名单需要剔除。将各来源的用户编号放入 Java RoaringBitmap，可以批量计算交集和差集，得到该时点的候选名单和人数。真正发券前，按[回流资格复核](#targeted-audience)处理名单导出后的变化。
 
 | 输入或组件 | 在项目中的分工 |
 | --- | --- |
@@ -42,3 +42,12 @@ var audience = RoaringBitmap.andNot(intersection, excluded);
 
 - [RoaringBitmap 1.6.29 发行版](https://github.com/RoaringBitmap/RoaringBitmap/releases/tag/1.6.29) · [Java API 实现](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/roaringbitmap/src/main/java/org/roaringbitmap/RoaringBitmap.java)
 - [Roaring 可移植序列化格式](https://github.com/RoaringBitmap/RoaringFormatSpec)
+
+<a id="targeted-audience"></a>
+## 会员号超过 32 位，如何筛选回流发券名单？
+
+**解决什么问题？** 12 与退款账号 4294967308 的低 32 位相同，截断会误删合法会员。上面的 32 位例子适合已有稳定映射的场合。
+
+**建议怎么使用？** 直接使用 MySQL 无符号大整数时，按租户和活动分别调用 [ReturnAudience](src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java)。每行按制表符传十进制正整数和五个 0/1 标志，依次为回流、同意、退款、测试、屏蔽。用 [Roaring64NavigableMap](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/roaringbitmap/src/main/java/org/roaringbitmap/longlong/Roaring64NavigableMap.java) 无符号排序，取前两组交集，再剔除后三组。重复会员或非法行让整批失败。候选不代表发券成功，落库前仍要检查撤回。
+
+在仓库根运行 `./mvnw -B -ntp -f labs/roaring-bitmap-coupon-audience/pom.xml clean test`。2026-12-18 在 macOS arm64、JDK 21.0.5、Maven 3.9.11、RoaringBitmap 1.6.29 上 3 个测试通过，含[无符号边界与错误输入](src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)。[回流发券场景](../../docs/scenarios/coupon-claim-quota.md#targeted-audience)和[真库联调记录](../mysql-coupon-claim-quota/README.md#targeted-audience)另验两种撤回顺序。没有验证海量数据下的内存和速度。
