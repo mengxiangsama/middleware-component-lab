@@ -6087,3 +6087,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 归档第二条明细触发约束失败后，表头和明细均为 0。重开文件按原号查回两版，跨日复用被拒。同一联调复用发行包及全新下载均通过。三份反例分别降低隔离级别、移除归档事务、重试重读源库，都触发预期失败。仅用合成数据，未重跑 Linux 或接真实埋点、支付、BI、跨库批次或多机写入。
 - Skill 格式、链接、54 场景与 724 条标注通过。6 问找到方案和证据，跨库对齐与多机发布保留缺口，另抽查 13 条已有线索。未安装或调用客户端 Skill。
 - 本轮测试进程已退出，临时实例、归档文件、发行包、驱动、依赖和反例副本已清理。Docker 只读清点，未改动网络。
+
+## 2026-12-18 02:00（北京时间）· Nacos 候选文案不能提前生效
+- **选题**：已有 Nacos 订阅和独立 MySQL 冷启防回退，但未联调。补[真实 Nacos HTTP＋MySQL 批准记录](scenarios/localized-promotion-template.md#nacos-mysql-authority)，同一份横幅和详情只能从符合批准的正文渲染。
+- **实测**：02:01 起，OpenAI 托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Nacos 3.3.1、MySQL 8.0.46、Connector/J 8.4.0 TLS。新 `verify.sh --promotion-authority` 两遍（含原 MySQL 冷启回归）和原 Nacos 启动门禁均通过。远端 v3、同版异文、未批 v5 均展示 v4；批准后展示 v5，远端再退回 v4 不复旧；无记录或已闭 JDBC 连接均隐藏。核对实际印尼语金额 1.234,50 与 12,34。[命令和范围](../labs/mysql-promotion-release-authority/README.md#nacos-mysql-authority)，未验 SDK 监听、真实页面、权限、实际网络失联或主库回档。
+- **Skill 与清理**：54 场景、725 标注用例、格式与临时项目发现正反通过，无客户端调用。隔离进程、包、独立 JAR、类文件、依赖、信任库和测试数据均清，无镜像，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/94fb4a8bf040af235e8ee550249b398cbbc19575)与本记录非强制更新 main，核对远端。
