@@ -5932,3 +5932,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 缺原始流水不封版，全撤销得到已封版空名单。观察到真实行锁等待，先写者提交时只保留第 1、5 笔撤销并拒绝冲突清单，回滚时另一事务仅撤第 1、2 笔。未接真实活动，未验证上游清单完整性、封版后更正或发奖追回。
 - 默认示例与修改前结果一致。根项目 Maven 验证通过 11 项、跳过 3 项。Skill 格式、743 处链接、8 个相关锚点、54 个场景和 639 条标注用例通过。检索演练五问命中，发奖后自动追回与补发仍属缺口，另复查 25 条既有线索。未安装或调用客户端 Skill。
 - 临时实例和测试进程已退出，本轮数据、独立依赖、发行包和构建产物已清理。Docker 仅清点。
+
+## 2026-12-17 15:00（北京时间）· Nacos 启动门禁与真实 HTTP 就绪
+- **选题**：现有门禁只演示退出，不说明端口已监听时怎么拒接订单。补充[独立存活、就绪与业务入口](scenarios/nacos-startup-config-gate.md#orders-readiness)。
+- **实测**：15:00:47 起在 OpenAI 托管 Debian 13 x86_64，JDK 21.0.13.1、官方校验 Nacos 3.3.1、Spring Boot 4.0.9 Binder 和 Availability、Spring Framework 7.0.10。真实读取 Nacos 与回环 HTTP：启动前活着 200，但就绪/订单 503；错 Data ID 或本地同值覆盖仍 503；正确远端和获准备用覆盖，在 Spring context 刷新后就绪/订单 200。原退出式回归六项通过。[命令与验证范围](../labs/nacos-startup-config-gate/README.md#orders-readiness)。未联调 SCA、Actuator、真实集群、注册或数据库/Redis。
+- **Skill 和清理**：格式、54 场景与 640 个用例、临时项目发现正反通过；未调用客户端。已停本轮 Java/Nacos 进程并删除下载、JAR、解包、编译类与本轮临时检查文件；基线无变化，无镜像，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fd619540f3f12a939930cb171b448fa5d88798f4) 与本记录非强制更新 main 后核对。
