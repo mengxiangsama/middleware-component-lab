@@ -23,14 +23,16 @@ WITH RECURSIVE args AS (
       AND p.paid_utc<TIMESTAMP(a.cohort_day+INTERVAL (a.last_day+1) DAY)-INTERVAL 8 HOUR
       AND p.paid_utc<a.cutoff
 ), per_payment AS (
-    SELECT p.stream,p.event_id,p.day_index,p.cent,COALESCE(SUM(r.cent),0) AS refunded
+    SELECT p.stream,p.event_id,p.day_index,p.cent,COALESCE(SUM(r.cent),0) AS refunded,
+           -- Keep a visible refund even when its timestamp contradicts the payment.
+           MAX(CASE WHEN r.confirmed_utc<p.paid_utc THEN 1 ELSE 0 END) AS time_conflict
     FROM payments p CROSS JOIN args a
     LEFT JOIN confirmed_refund r
       ON r.stream=p.stream AND r.original_event_id=p.event_id
-     AND r.confirmed_utc>=p.paid_utc AND r.confirmed_utc<a.cutoff AND r.known_utc<a.cutoff
+     AND r.confirmed_utc<a.cutoff AND r.known_utc<a.cutoff
     GROUP BY p.stream,p.event_id,p.day_index,p.cent
 ), per_day AS (
-    SELECT day_index,SUM(cent) AS gross,SUM(cent-refunded) AS net,SUM(refunded>cent) AS conflicts
+    SELECT day_index,SUM(cent) AS gross,SUM(cent-refunded) AS net,SUM(time_conflict=1 OR refunded>cent) AS conflicts
     FROM per_payment GROUP BY day_index
 ), aligned AS (
     SELECT d.day_index,COALESCE(p.gross,0) AS gross,COALESCE(p.net,0) AS net,

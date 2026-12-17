@@ -17,15 +17,17 @@ WITH args AS (
     CROSS JOIN bounds
     WHERE p.paid_utc>=m.registered_utc AND p.paid_utc<end_utc
 ), by_payment AS (
-    SELECT p.stream,p.event_id,p.cent,COALESCE(SUM(r.cent),0) AS refunded
+    SELECT p.stream,p.event_id,p.cent,COALESCE(SUM(r.cent),0) AS refunded,
+           -- Keep a visible refund even when its timestamp contradicts the payment.
+           MAX(CASE WHEN r.confirmed_utc<p.paid_utc THEN 1 ELSE 0 END) AS time_conflict
     FROM first_day_paid p CROSS JOIN bounds
     LEFT JOIN confirmed_refund r
       ON r.stream=p.stream AND r.original_event_id=p.event_id
-     AND r.confirmed_utc>=p.paid_utc AND r.confirmed_utc<cutoff AND r.known_utc<cutoff
+     AND r.confirmed_utc<cutoff AND r.known_utc<cutoff
     GROUP BY p.stream,p.event_id,p.cent
 ), sums AS (
     SELECT COALESCE(SUM(cent),0) AS gross, COALESCE(SUM(cent-refunded),0) AS net,
-           COALESCE(SUM(refunded>cent),0) AS conflicts
+           COALESCE(SUM(time_conflict=1 OR refunded>cent),0) AS conflicts
     FROM by_payment
 ), state AS (
     SELECT (SELECT COUNT(*) FROM members) AS registered,

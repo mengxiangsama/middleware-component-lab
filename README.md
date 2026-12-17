@@ -494,7 +494,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 跨时区仓库的发货日报怎样按当地零点截单 | [Python zoneinfo + SQLite](labs/zoneinfo-shipment-day/README.md)，对照 23、24 和 25 小时的业务日。 |
 | 发货对账日填错或跨周年度时怎样避免改天记账 | [JDK 日期严格解析](labs/jdk-strict-settlement-date/README.md)，对照无效闰日、日历年和周所属年。 |
 | 怎样合并有序多仓 CSV 并防止坏批覆盖报表 | [Python heapq.merge](labs/python-heapq-shipment-export/README.md)，实测发货排序、重复与临时文件清理。 |
-| 新用户首日花费怎样与累计 LTV 分开 | [pandas 队列观察窗](labs/pandas-cohort-day-window/README.md)，核对时区、消费日、固定分母及待统计。 |
+| 新用户首日花费怎样与累计 LTV 分开 | [新客 LTV 选型](docs/scenarios/signup-payment-ltv.md) · [pandas 队列观察窗](labs/pandas-cohort-day-window/README.md) · [MySQL 净额与异常退款核查](docs/scenarios/signup-payment-ltv.md#refund-time)。 |
 | 运费对账怎样防止重复仓库档案把金额乘大 | [Polars 连接基数校验](labs/polars-shipment-join-cardinality/README.md)，按教程运行测试，核对复合键、缺档案费用和重复档案拒绝。 |
 | 跨 UTC 零点的发货记录怎样按北京时间汇总到正确的周 | [Polars + Python CSV 扫描](labs/polars-shipment-weekly/README.md)，按教程运行单元测试，核对周界、仓库金额与 CSV 下推。 |
 | 自定义发货数据源怎样让 SQL 提前按仓库筛选 | [Apache Calcite + Java FilterableTable](labs/calcite-shipment-filter-pushdown/README.md)，运行 `./mvnw -B -ntp -f labs/calcite-shipment-filter-pushdown/pom.xml clean test`，核对下推和剩余条件。 |

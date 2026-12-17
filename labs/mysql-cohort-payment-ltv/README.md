@@ -13,7 +13,7 @@
 sh labs/mysql-cohort-payment-ltv/verify.sh
 ```
 
-非 root Linux x86_64 / Python 3、curl、dpkg-deb 和哈希校验；固定发行版运行，临时实例退出清理。2026-12-11 托管 Linux / CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TCP/TLS 实测：
+运行环境为非 root Linux x86_64 或 macOS arm64，依赖和校验方式见[运行说明](#refund-time)。临时实例退出清理。2026-12-11 托管 Linux / CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TCP/TLS 实测：
 
 | 项目 | 结果 |
 | --- | --- |
@@ -67,10 +67,10 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --dashboard
 **建议怎么使用？** 保留 D0 成功付款毛额；另按原付款归属修订 D0 净额，并显示退款截止。现金流看板则按实际退款发生日另列退款支出，不与此指标共用。净 LTV0 仍除以原注册人数，不只除以付款者。未打齐来源的退款段显示待统计，不能按零处理。
 
 1. MySQL 保存成功支付及已确认退款。用「来源＋原成功付款号」归属；退款自身也用来源和退款号唯一，真实支付/退款适配层要处理冲突和去重。支付是北京时间 D0 的半开区间，不能包含次日零点。已确认且已接收的退款均严格早于本次 UTC 截止，后知退款留给下一版。
-2. 每个来源在可信接收水位完成后，给同一截止记录封账标记。没收到两路退款封账时原实收仍可展示，净额为空。退款先按原单聚合再汇总，避免一笔付款被多条部分退款乘开；任一单累计超过原付款金额为待核查，不截断为零。
+2. 每个来源在可信接收水位完成后，给同一截止记录封账标记。没收到两路退款封账时原实收仍可展示，净额为空。退款先按原单聚合再汇总，避免一笔付款被多条部分退款乘开；任一单累计超过原付款金额或[确认时间早于原付款](#refund-time)都需核查。
 3. 在报表服务独立输出实收、核对状态、净额、人均及截止。若要求能复核历史，应保存正式版本或可信不可变输入及标记。样例仅用有界合成事实重查两个截止，不保证实际生产按时间戳查询就能重现任意已发布版本。
 
-[报告 SQL](first-day-net.sql) · [表结构和业务断言](verify_net.py) · [MySQL CTE 手册](https://dev.mysql.com/doc/refman/8.0/en/with.html)。用非 root Linux x86_64、Python/pip、curl、dpkg-deb、sha256sum 及下载网络运行：
+[报告 SQL](first-day-net.sql) · [表结构和业务断言](verify_net.py) · [MySQL CTE 手册](https://dev.mysql.com/doc/refman/8.0/en/with.html)。准备[本机依赖](#refund-time)，执行下列命令。
 
 ```sh
 sh labs/mysql-cohort-payment-ltv/verify.sh --net
@@ -86,6 +86,43 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --net
 
 - 同号商城 D0 付 100 分、抽赏 D1 付 200 分，D2 再付 500 分。D1 少抽赏封账，即使 D2 双源都齐，D1/D2 也不显示。补齐后实收累计 100/300/800；D3 零点、其他注册日和注册前 1 毫秒的付款不算。
 - D0 多笔退款共 40 分，D1 退 50 分；知道时间刚等于截止的 D2 退款不算。以原付款日累计净额 60/210/710，固定两人；同一退款截止按封账后的固定支付输入复核。仅一路退款封账，净额仍待统计。
-- D1 超退时只影响 D1 及后续净额，实收和 D0 不受影响；若支付自然日尚未结束，即使先写覆盖标记也不能出数。
+- D1 超退时只影响 D1 及后续净额，时间异常另见[核查明细](#refund-time)，实收和 D0 不受影响；若支付自然日尚未结束，即使先写覆盖标记也不能出数。
 
 [MySQL 8.0 CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html) · [窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-functions.html)。封账标记必须由可信上游在完成对账后写入；示例只消费标记，不实现生产发放、来源封账流程或历史快照。
+
+<a id="refund-time"></a>
+
+## 一笔退款时间早于付款，怎样定位净 LTV 异常？
+
+**解决什么业务问题？** 两名注册人中只有一人支付。商城原单 7 实收 100 分，1 分退款时间早了 1 毫秒。原查询在关联时剔除了这笔已知退款，首日和累计 D0 都给出 `READY`、净额 100 分、人均 50 分。修复后保留实收，暂停发布有疑问的净额和人均值。
+
+**建议怎么使用？** 在报表查询层使用[首日 SQL](first-day-net.sql)或[累计 SQL](cumulative-net.sql)。看到 `CHECK_REFUND` 时再读[核查明细](refund-conflicts.sql)，按来源、原付款号和退款号回查。了解[实收、净额和实际退款日的区别](../../docs/scenarios/signup-payment-ltv.md#refund-time)。
+
+### 接入与恢复
+
+1. 表结构沿用 [create_tables](verify_net.py)。业务日期按北京时间，付款、确认、接收时间均为 UTC `DATETIME(3)`。三条查询绑定相同的 `cohort_day` 和 `as_of_utc`，累计和明细另传 0 到 90 的整数 `last_day`，核对首日时传 0。只读已成功付款与已确认退款，假设来源内退款号唯一、原单引用有效。
+2. `confirmed_utc` 与 `known_utc` 均严格早于截止才进入本版。迟到退款在下一次满足条件的截止参与核查。按来源和原单先聚合，任何一条早于付款，或同一笔付款累计退款超额，都阻断该日及以后累计净额。缺支付覆盖或退款封账仍优先待统计。不要把空值填成零。
+3. 明细中 `time_conflict=1` 指该退款确认早于付款。`over_refund=1` 指该原单累计超退，此时展示该单所有可见退款。两者可同时出现。`refund_cent` 是单笔值，`paid_cent` 与 `refunded_cent` 是重复展示的原单值，不能跨明细行再相加。核对时检查同号的商城与抽赏是否分开。
+4. 使用 InnoDB `REPEATABLE READ`，在同一连接执行 `START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY`，依次查询汇总和明细，读取完成立即结束事务。若中途断开，重开快照重查两者。不要跨人工审核长时间持有事务。更正需另行核实上游事实，提交后开新快照再算。只读重查不会重复扣减。
+5. 本例只验证同一次读事务的稳定性。测试用独立写连接模拟已核实的时间更正，直接修改原记录可能改变同一旧截止的重查值。生产审批、证据留存、历史冻结与真实渠道对账未验证。
+
+### 运行与核对
+
+准备非 root 账号、Python 3.11+、pip、curl 和下载网络。macOS arm64 使用 tar 和 shasum，Linux x86_64 使用 dpkg-deb 和 sha256sum。[启动脚本](verify.sh)复用共享下载校验逻辑，在临时目录创建只监听回环地址的 MySQL。所有数据均为合成数据。
+
+```sh
+sh labs/mysql-cohort-payment-ltv/verify.sh --refund-time
+```
+
+2026-12-18 在 macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB 回环 TLS 实测。[验证脚本](verify_refund_time.py)按北京时间 2026-12-01 注册队列检查 D0 至 D2。对照原查询已复现漏判。修复后核对退出码 0 与下列输出。
+
+```text
+PASS cutoff equality excluded; missing seal PENDING; D0 -1ms blocks D0..D2, gross=100/300/800
+PASS uncommitted and rolled-back correction invisible; exact payment time allowed, D0 net=99
+PASS mixed draw refunds 5+25 below 200: D0 READY, D1/D2 CHECK_REFUND
+PASS same snapshot: D1 conflict and drill-down agree across correction commit
+PASS corrected net=99/269/769; 2 members, LTV=49.50/134.50/384.50; replay unchanged
+PASS over-refund only: draw/7 has 5+25+171=201 > 200, three details, D0 unchanged
+```
+
+[MySQL 8.0 关联条件](https://dev.mysql.com/doc/refman/8.0/en/join.html) · [时间精度](https://dev.mysql.com/doc/refman/8.0/en/fractional-seconds.html) · [窗口累计](https://dev.mysql.com/doc/refman/8.0/en/window-functions-frames.html) · [InnoDB 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [PyMySQL 连接](https://pymysql.readthedocs.io/en/latest/modules/connections.html)

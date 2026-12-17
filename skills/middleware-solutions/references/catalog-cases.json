@@ -5784,6 +5784,43 @@
     ]
   },
   {
+    "question": "新客实收 100 分，1 分退款的确认时间比付款早一毫秒，为什么净 LTV0 还是按 100 分算？",
+    "index_cues": ["净LTV退款早于付款一毫秒"],
+    "scenarios": ["signup-payment-ltv"],
+    "evidence": ["labs/mysql-cohort-payment-ltv/README.md", "labs/mysql-cohort-payment-ltv/first-day-net.sql", "labs/mysql-cohort-payment-ltv/cumulative-net.sql", "labs/mysql-cohort-payment-ltv/refund-conflicts.sql", "labs/mysql-cohort-payment-ltv/verify_refund_time.py"]
+  },
+  {
+    "question": "新客 D1 某笔退款时间不对，D0 已经对过账，累计净 LTV 哪几天应该留空？",
+    "index_cues": ["次日退款时间异常阻断后续净LTV"],
+    "scenarios": ["signup-payment-ltv"],
+    "evidence": ["labs/mysql-cohort-payment-ltv/README.md", "labs/mysql-cohort-payment-ltv/first-day-net.sql", "labs/mysql-cohort-payment-ltv/cumulative-net.sql", "labs/mysql-cohort-payment-ltv/refund-conflicts.sql", "labs/mysql-cohort-payment-ltv/verify_refund_time.py"]
+  },
+  {
+    "question": "退款确认和付款在同一毫秒，收到这笔退款时又刚好到了统计截止，首日净额要扣吗？",
+    "index_cues": ["首日退款同毫秒与截止等点"],
+    "scenarios": ["signup-payment-ltv"],
+    "evidence": ["labs/mysql-cohort-payment-ltv/README.md", "labs/mysql-cohort-payment-ltv/first-day-net.sql", "labs/mysql-cohort-payment-ltv/cumulative-net.sql", "labs/mysql-cohort-payment-ltv/refund-conflicts.sql", "labs/mysql-cohort-payment-ltv/verify_refund_time.py"]
+  },
+  {
+    "question": "净 LTV 报待核查，怎么按原单区分是退款时间倒挂，还是多次部分退款合计超退？",
+    "index_cues": ["净LTV核查时间倒挂和累计超退"],
+    "scenarios": ["signup-payment-ltv"],
+    "evidence": ["labs/mysql-cohort-payment-ltv/README.md", "labs/mysql-cohort-payment-ltv/first-day-net.sql", "labs/mysql-cohort-payment-ltv/cumulative-net.sql", "labs/mysql-cohort-payment-ltv/refund-conflicts.sql", "labs/mysql-cohort-payment-ltv/verify_refund_time.py"]
+  },
+  {
+    "question": "净 LTV 汇总刚查完就有退款更正提交，为什么点开明细找不到之前的异常？",
+    "index_cues": ["净LTV汇总明细同一快照"],
+    "scenarios": ["signup-payment-ltv"],
+    "evidence": ["labs/mysql-cohort-payment-ltv/README.md", "labs/mysql-cohort-payment-ltv/first-day-net.sql", "labs/mysql-cohort-payment-ltv/cumulative-net.sql", "labs/mysql-cohort-payment-ltv/refund-conflicts.sql", "labs/mysql-cohort-payment-ltv/verify_refund_time.py"]
+  },
+  {
+    "question": "新客净 LTV 发现退款早于支付，是否已经会自动裁定渠道错账、修改生产流水并还原此前的 BI 发布版？",
+    "index_cues": ["净LTV自动裁决渠道错账并还原历史发布"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["净LTV退款早于付款一毫秒"], "scenarios": ["signup-payment-ltv"]}
+  },
+  {
     "question": "D0 到 D2 累计净 LTV 怎么查，D1 少一个支付来源或后面才收到退款怎么办？",
     "index_cues": [
       "多日累计净LTV中间缺源"
