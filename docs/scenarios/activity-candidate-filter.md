@@ -8,6 +8,7 @@
 | --- | --- |
 | 服务入口分支＋MyBatis-Plus BaseMapper | 推荐。口径容易读懂，空集合不走数据库；[分页例程](#consistent-page)同步返回 0 条、总数 0。 |
 | 首屏保存有序 ID，后续按版读取 | [跨请求固定清单](#activity-snapshot)适合小候选集，需承担存储与清理成本。 |
+| 首屏请求键和回执 | [同号找回第一份已提交快照](#activity-first-page-receipt)，适合创建响应可能丢失的场景。同键写入需等锁，还要保留回执。 |
 | 在固定 SQL 分支写恒假条件 | Mapper 必须统一生成列表和计数时可用；要确保两者采用同一筛选、条件不来自客户端。设计替代，未在此例运行。 |
 | 已有同库候选关系，用 `EXISTS` 查询 | 候选无需回应用或数量很大时可另评估；需定义关联键和索引。此例未实测。 |
 
@@ -41,8 +42,16 @@
 
 <a id="activity-first-page-receipt"></a>
 
-## 首个 POST 回包丢了，重试拿回原版
+## 首屏没有拿到版本号，重发 POST 一定能取回原版吗？
 
-**怎么用？** 客户端首次创建前持有请求键。服务端按查看者＋请求键唯一定位、核对筛选和页大小，快照和回执同库事务提交。同键查询重试读原版而不是重新计算，改查询返回 409；版本过期或已清理但回执尚存返回 410，明确刷新换新键。
+**解决什么业务问题？** 合成活动首屏已选出 101、102、106，回包却丢了。重试时推荐只剩 104，用户希望恢复上一次结果。先区分“已创建但未收到”和“第一笔没有提交”。
 
-[接入和运行](../../labs/mysql-activity-snapshot-receipt/README.md) · [启动脚本](../../labs/mysql-activity-snapshot-receipt/verify.sh) · [表结构](../../labs/mysql-activity-snapshot-receipt/schema.sql) · [真实断线与事务断言](../../labs/mysql-activity-snapshot-receipt/verify_receipt.py)。真实 MySQL 8.0.46 和回环 HTTP 实测：首版提交后断开，推荐已换为 104，旧键仍回首页 101、总数 3；显式刷新读 104。仅合成列表，没联调真实活动服务或回执清退。
+**建议怎么使用？** 只发普通 POST 无法保证取回原版。需要保留本次结果时，在发请求前固定 `Idempotency-Key`，按查看者和键保存首屏回执。在[支持按版翻页的 Java 示例](#activity-snapshot)里，已拿到 UUID 就用原 UUID 读后续页。这里的 Python 回执示例仅实现首屏创建与重放。只要求单个响应的总数与本页一致时用[短事务](#consistent-page)，省掉快照与回执写入。
+
+1. 在活动查询入口完成鉴权和参数规范化，向 `POST /activity-snapshots` 提交类别和页大小。通过 [MySQL 表](../../labs/mysql-activity-snapshot-receipt/schema.sql)的查看者、请求键联合主键串行处理。[first_page](../../labs/mysql-activity-snapshot-receipt/verify_receipt.py) 在同一事务保存有序活动 ID 和回执。第一次成功创建返回 201。重试要保持查看者、键和查询一致，改查询返回 409。
+2. 原请求已提交且快照仍有效，排队重试返回 200、同版本、首页 101、总数 3。空名单也可重放。首笔回滚，排队请求可以按当时的候选首次创建，得到 104。MySQL 1205 锁等待超时显式整笔回滚，返回 503，限次退避后沿用原键。
+3. 先锁回执，再锁快照，再单独读取数据库当前时间。排队期间到期或快照已清理、回执仍在时返回 410，提示主动刷新换新键。不能只按入口时间判断。回执保留应覆盖重试期，旧键清退后如何拒绝迟到重试仍待验证。
+
+在仓库根执行 `sh labs/mysql-activity-snapshot-receipt/verify.sh`。见[接入、依赖、关键输出与官方资料](../../labs/mysql-activity-snapshot-receipt/README.md#receipt-waits)、[启动脚本](../../labs/mysql-activity-snapshot-receipt/verify.sh)、[真实锁等待和并发 HTTP 断言](../../labs/mysql-activity-snapshot-receipt/verify_waits.py)与[回执核对 SQL](../../labs/mysql-activity-snapshot-receipt/check.sql)。
+
+2026-12-17 在 macOS arm64、CPython 3.13.7、MySQL 8.0.46、PyMySQL 1.1.2 实测。五组同键竞争各新增一份快照和一条回执。跨期对照中，按到达时间判断会返回 200，等回执或快照锁后复核均为 410。另回归 MyBatis-Plus 3.5.16 的普通创建与按版翻页，两例使用不同表和版本格式，未做跨实现续读。合成候选与身份，未验真实活动接口、权限变更或主从切换。参与和领奖时另验资格。

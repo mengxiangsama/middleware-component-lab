@@ -1420,9 +1420,51 @@
   {
     "question": "首屏创建合成活动快照的回包丢了，没拿到版本号，重发 POST 一定取回第一次的结果吗？",
     "index_cues": ["合成活动首屏丢回包按请求号找回首版已实测"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/verify_waits.py", "labs/mysql-activity-snapshot-receipt/check.sql", "labs/mybatis-plus-activity-candidates/README.md"]
+  },
+  {
+    "question": "合成活动首屏点了两次，第一个请求提交后断线，排队的请求会把推荐换成最新的吗？",
+    "index_cues": ["活动首屏同键并发丢回包"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/verify_waits.py", "labs/mysql-activity-snapshot-receipt/check.sql"]
+  },
+  {
+    "question": "活动列表第一笔创建快照回滚了，等锁的同号请求应该看到旧推荐还是新推荐？",
+    "index_cues": ["活动首笔回滚后排队创建"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/verify_waits.py", "labs/mysql-activity-snapshot-receipt/check.sql"]
+  },
+  {
+    "question": "活动首屏重试进入时还有效，排队等回执或快照行锁期间过期，还能返回旧版吗？",
+    "index_cues": ["活动同键等锁跨过期点"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/verify_waits.py"]
+  },
+  {
+    "question": "合成活动重试等锁报 1205，应该另换请求键再查吗？",
+    "index_cues": ["活动首屏锁超时原键重试"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/verify_waits.py"]
+  },
+  {
+    "question": "活动推荐首屏确实为空，稍后有活动了，同键重发会把旧空列表变成新内容吗？",
+    "index_cues": ["活动空名单原键重放"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/check.sql"]
+  },
+  {
+    "question": "创建活动快照时两个请求复用一个键，却改了每页条数，能自动覆盖原版吗？",
+    "index_cues": ["活动同号并发改页大小"],
+    "scenarios": ["activity-candidate-filter"],
+    "evidence": ["labs/mysql-activity-snapshot-receipt/README.md", "labs/mysql-activity-snapshot-receipt/verify_receipt.py", "labs/mysql-activity-snapshot-receipt/verify_waits.py"]
+  },
+  {
+    "question": "活动首屏的请求回执和版本都清退了，服务是否已经能自动识别迟到的旧键并拒绝重建？",
+    "index_cues": ["活动回执清退后自动识别迟到旧键"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["合成活动跨请求固定候选快照实测"], "scenarios": ["activity-candidate-filter"]}
+    "nearby": {"index_cues": ["活动旧键过期不建新版"], "scenarios": ["activity-candidate-filter"]}
   },
   {
     "question": "合成商城传入上游算好的空候选 IDs，MyBatis-Plus 为什么查出全部有效活动，怎么保留时间条件？",

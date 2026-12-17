@@ -8,7 +8,8 @@
 | 中文商品搜索服务重启，目录建完但发布中断，已删商品会不会又搜到 | [核对商品搜索已发布目录](../../../docs/scenarios/product-title-search.md#restart-selection) | 按当前快照验收目录与分词。若两个进程同时抢同一发布号或留下锁文件，查[同机多进程发布](../../../docs/scenarios/product-title-search.md#local-publishers)。不能推断掉电持久性、跨机互斥或多节点追平。 |
 | 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |
 | 多个供应商各自编号，换供稿方后旧标题又被搜到，或想确认删除会否回退 | [按商品选择供稿方](../../../docs/scenarios/product-title-search.md#supplier-authority) | 版本只在同一商品同一家内比较。按原审批核对供稿方、代次和双方版本。未指定归属时无法靠编号推断全局新旧。 |
-| 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。首次 POST 提交后丢回包见[按原键找回](../../../docs/scenarios/activity-candidate-filter.md#activity-first-page-receipt)；主动刷新换键，过期原键不补新版。 |
+| 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。普通创建每次生成新版本。 |
+| 合成活动首次 POST 未拿到版本号、重复点击、同键等锁过期 | [首次创建回执](../../../docs/scenarios/activity-candidate-filter.md#activity-first-page-receipt) | 先问首次创建是否已带键并写回执。已提交且仍有效才复用，空列表也能重放。首笔回滚可按新候选创建。锁超时沿用原键，已过期提示刷新。回执清退后拒绝迟到旧键未验。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |
 | 前后 N 次活动参与有人撤销，是否递补、重复参与怎么算、两份闭轮清单不一致 | [活动参与窗口与撤销清单](../../../docs/scenarios/draw-window-candidates.md#cancelled-window) | 按有效次数才递补，固定位置不递补。只算候选，不推断获奖或自动追回。 |
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |
