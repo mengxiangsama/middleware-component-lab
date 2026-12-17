@@ -6020,3 +6020,12 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：北京时间 22:03 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。新例 `verify.sh --staged-release` 两次和原 `verify-batch.sh` 通过。284 行跨封版查询页，缺失及等量错 SKU 拦截，异值分块回滚；指针真正争锁，先提交切到 800/900 分、NULL、0，旧事务保持 500/700，候选败者拒绝。切换前注入回滚保留旧版。[接入与运行](../labs/mysql-sku-price-publication/README.md#staged-listing-release)，未验生产源、接口、多实例、规模或历史回收。
 - **Skill 与清理**：54 场景、681 标注用例、格式和临时项目发现正反通过，未调用客户端。隔离实例及本轮下载、解包、独立依赖和临时文件已清，无新镜像或 JAR，不清共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2cb08341f828e71cfce8cf67aeb921b56fc05db2)与本记录非强制更新 main 后核对。
+
+## 2026-12-17 22:00（北京时间，Mac）· 单份发货 Excel 在第 50 MB 断线
+
+- 原用例标为无匹配，已有分仓续传以整份工作簿为单位。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e386d802f9d910a3cec6ac1ccbbc278076249144)补上[单份原件按整块接续](scenarios/shipment-file-import.md#byte-resume)。用服务端已落库偏移决定补传起点，文件收齐后独立验单与登记，写库失败无需重新送文件。
+- macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4。运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_bytes.py --large`，见[接入、输出与核账 SQL](../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。短块被拒，完整第 51 块写入期间强停服务，重启后从 50,000,000 补交 5,124,306 字节。逐行核对 420,000 条、840,000 件，1 张回执、0 个暂存块。
+- 两轮联调后从 `054dd32c` 快进保留 SKU 发布更新 `757655e4`，第三轮 7 项再验通过。另跑 18 项单元和 44 项联调检查（含上述 6 项小表检查），覆盖末行失败回滚、并发登记、换原件与响应丢失。教程示例、五个阶段的核账 SQL 通过，五组故意改错均被发现。Maven 根项目通过 11 项、跳过 3 项。
+- 文件是无压缩合成 XLSX。单机专库、可信原件及独立清单，全表仍需内存和单事务。未验生产网关、跨机乱序、任意字节截点或分批入账。
+- Skill 格式、1726 处本地链接、15 个相关锚点、54 个场景、687 条标注用例通过。六问命中，跨机乱序保留缺口，另抽查 44 条既有线索并复核缺仓与断块的区别。未安装或调用客户端 Skill。
+- 测试进程均已退出，临时工作簿、数据库、改错副本、合并临时文件、独立依赖、构建目录和 JAR 已清理。Docker 仅清点。
