@@ -6131,3 +6131,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 初版定向任务误传普通活动号仍发一张，修正后券和两项计数均为零。[位图测试](../labs/roaring-bitmap-coupon-audience/README.md#targeted-audience) 3 项通过，原配额、有效期回归通过，6 份改错副本均被断言拦截。根工程通过 11 项，跳过 3 项。仅合成数据，未验跨库撤回、再次同意后旧批次、提交响应丢失、生产吞吐或 Linux。
 - Skill 格式和链接检查通过，54 个场景、757 条标注通过。7 问找到示例和证据，跨系统撤销已核销券退差额保留缺口，另抽查 10 条已有线索。未安装或调用客户端 Skill。
 - 测试进程已退出，临时实例、发行包、驱动、反例、独立 Maven 库及构建产物已清理。Docker 仅清点，网络清单与基线有差异，未操作其他资源。
+
+## 2026-12-18 04:00（北京时间）· 佣金批量结转跳锁与补回
+- **选题**：单笔退款和结转锁已有实测。补[有界待结转扫描](scenarios/commission-settlement-replay.md#batch-release-queue)，真实锁住第一笔时仍能做后续，并避免空批或游标把旧付款漏掉。
+- **实测**：04:04 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。新 `verify.sh --queue-release` 两遍和原 `--refund-release` 通过。A 持锁时 B 结转 10 分、C 0 分结案，空批时普通读仍见到期 A。退款后 A 为 198，结转回滚重扫只入账一次；截止后 1 微秒的 D 后续处理，NULL 日期 E 保留。[实测及命令](../labs/mysql-commission-settlement/README.md#batch-release-queue)，仅合成账本，无真实打款、调度或批次封账。
+- **Skill 与清理**：54 场景、758 条标注、格式和临时项目发现正反通过，未调用客户端。隔离实例、下载包、独立依赖与临时数据已清，无 JAR 或镜像，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8e5deb08a81291f0801f683eb34cde0c2a5715f) 与本记录非强制更新 main 后核对。
