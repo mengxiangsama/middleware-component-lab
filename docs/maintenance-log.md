@@ -5886,3 +5886,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 文件库，三次运行 `sh labs/h2-refund-pending-line/verify.sh --batch`。[业务实测与核账](../labs/h2-refund-pending-line/README.md#batch-refund)中，差一分两行都不冻结。第二行约束失败整批回滚，同号换序并发仅新建一次，单行与整单竞争时按付款锁后的余额决定。重开后 600 加 400 分只入账一次。只验证本地事务，使用合成终态，未接支付渠道或跨库补偿。
 - 原六种模式、教程调用与独立核账 SQL 通过，强停与提交断线仅覆盖原单行。Maven 3.9.11 根工程通过 11 项、跳过 3 项。已快进保留 `6afe6233` 的可售仓更新。Skill 格式、链接和 54 场景、617 条标注问法通过。五问命中，渠道部分成功后的自动补偿留缺口，另核对 20 条已有线索。未安装或调用客户端 Skill。
 - 测试进程已退出，本轮 H2 文件库、临时依赖、JAR 与编译目录已清理。Docker 仅清点，出现一份非本轮下载的镜像，未改动。
+
+## 2026-12-17 11:00（北京时间）· Prometheus 订单实例动态名单
+- **选题**：固定规则不能解释伸缩与发现错开。补充[独立预期名单及失联告警](scenarios/order-service-monitoring.md#dynamic-roster)，更新场景、组件、待办与 Skill 检索。
+- **实测**：11:02:28 起在 OpenAI 托管 Debian 13 x86_64，官方发行包 SHA256 核对，Prometheus/promtool 3.16.0、Python 3.12.16。三份 promtool 回归与真实动态/固定回环抓取都通过：扩容只报缺失 C，撤 A 后不误报，C 抓取 503 延续同一告警，200 恢复；名单 503 独立 pending，空名单 200 不误报。名单故障持续 firing 和名单目标消失用固定时钟样本验证。[命令与输出](../labs/prometheus-rules/README.md#dynamic-roster)。未接真实控制面、名单新鲜度、多集群或通知。
+- **Skill 与清理**：54 个场景、618 个检索用例；格式与临时项目发现正反检查通过，未调用实际客户端模型。Docker 不可用，无新增镜像和 JAR；停止回环进程，清除本轮下载、解包、测试数据及临时发现，未动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/90f998ea87980f92067d1206207e8bb70c96d66f) 与本记录非强制更新 main 后核对。
