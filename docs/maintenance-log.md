@@ -5851,3 +5851,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64，真实 MySQL 8.0.46、JetStream 2.15.3、PyMySQL 1.1.2、nats-py 2.13.0。`sh labs/nats-mysql-shipment-outbox/verify.sh --retire` 两次通过，基础回归通过。容量 1 淘汰有 PubAck 的 A；无凭证保留 A，B 入账 5 件；补发 A 两次只记 6 件。错量凭证挡归档，故障回滚，随后只留两条历史、两条 Inbox。未覆盖跨库、多必达下游、自动修复、集群或生产。
 - Skill：54 场景、599 问例，格式及云电脑本地发现有/无对照通过；无模型调用或用户客户端测试。
 - 清理：隔离 MySQL/NATS 进程、数据、锁定发行件、临时依赖和发现目录均清理；无 Docker/JAR 变化，不清共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d640bd800c07d07db76157948fe424be94843859)。
+
+## 2026-12-17 08:30（北京时间，Mac）· 补录注册日后复核旧版首付日报
+
+- 原流程要求注册快照固定，覆盖快照后旧批当日注册付费人数从 0 变为 2。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1e121bc156b817f68fe61b7b1a20ac5908b6981b)让[首付日报](scenarios/first-payment-cohort.md#signup-history)按同一批号选取付款、撤销和注册日更正，补充组件反查、选型及检索问法。
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两次运行 `sh labs/duckdb-first-payment-scopes/verify.sh`，并单独复跑两段教程。[文件库证据](../labs/duckdb-first-payment-scopes/README.md#signup-history)中前三版重开后注册日付费人数为 0、2、1，全站首付均为 2。另验同批冲突回滚、独立读快照、重送缺行拒绝和第四批混合提交。单写入者、合成数据，未验账号合并、生产 BI 或 MySQL 联调。
+- 原首付口径与撤销回放通过，四种改错对照均触发断言。OpenJDK 21.0.5、Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接及 54 场景、604 条标注问法通过。检索演练四问命中，账号合并后拆分留缺口，另抽查 16 条旧线索。未安装或调用客户端 Skill。
+- 测试进程已退出，临时库、反例副本、独立测试依赖、构建目录与 JAR 已清理。Docker 仅清点。
