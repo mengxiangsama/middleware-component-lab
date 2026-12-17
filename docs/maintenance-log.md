@@ -6165,3 +6165,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：06:00 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46＋真实回环 HTTP，新 `--external-void` 两遍及原 `--external` 通过。实际锁等待：发送资格先提交，原号 404 仍拒撤，原请求后续入 5 分；第二轮撤回先占锁，Worker 得不到资格、零 POST，轮次停 2。撤回事务回滚无凭证、同号重放及换号拦截。[命令与证据](../labs/mysql-repeatable-reward-claim/README.md#external-authorization-void)，合成批准及钱包，未验真实撤回、扣回、调度或审批。
 - **Skill 与清理**：55 场景、780 标注、格式和临时项目发现正反通过，无实际客户端调用。实例退出、下载、解包、独立依赖、临时数据已清，无 JAR 或镜像，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/60d580ce9b8263993b28d1c1b4b5e6babdd65542)与本记录非强制更新 main 后核对。
+
+## 2026-12-18 06:00（北京时间，Mac）· 发货运单超过 Excel 单表容量
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/30101c234f4c66c03a351fb6a3316cef7ee121fe) · [场景和接入位置](scenarios/shipment-header-pagination.md#xlsx-rollover) · [完整命令与读回结果](../labs/apache-poi-shipment-export/README.md#xlsx-rollover)。原实验验证了主单与明细续查和 SXSSF 刷盘，仍缺导出超出工作表容量时的数据核对。本轮复用原写入端，补上按需换表、跨表检查和本机同名发布。
+- macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、POI 6.0.0。三次完整测试各 5 项通过。1,048,575 条装满单表，1,048,577 条分成满表和 2 条，每张表重复表头，逐格核对 20 位文本运单号、仓库与包裹数。小样本另验中断后目标和临时名均不存在、重试读回 4 条、并发只有一个成品且再写不覆盖。另跑三次竞争测试。五份隔离反例分别提前换表、将运单号写成数值、等量替换首条、保留临时名和覆盖原件，均触发预期断言。只测合成输入和支持硬链接的本机目录，未接百万行数据库查询、桌面 Excel、对象存储或断电恢复。
+- 保留同期积分撤回更新。原 250 行回归、文档 Java 示例通过，根工程通过 11 项、跳过 3 项。Skill 格式与链接、55 场景和 788 条标注检查通过。按流程演练新增 7 问找到示例与证据，跨区断电续写仍为缺口，另查 12 条原有线索。未安装或调用客户端 Skill。
+- 测试进程已退出，工作簿、反例、两个构建目录、临时依赖与独立 Maven 仓库已清理。Docker 仅清点，网络清单相对基线有变化，本轮未操作任何 Docker 资源。
