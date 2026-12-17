@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
+python3 -c 'import sys; sys.exit(0 if __debug__ else "Requires assertions enabled")'
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 case ${1:-} in
-    ""|--jdbc|--page|--refund-adjustment|--refund-release|--review-close) test "$#" -le 1 ;;
-    *) echo "usage: sh verify.sh [--jdbc|--page|--refund-adjustment|--refund-release|--review-close]" >&2; exit 2 ;;
+    ""|--jdbc|--page|--refund-adjustment|--refund-release|--review-close|--queue-release) test "$#" -le 1 ;;
+    *) echo "usage: sh verify.sh [--jdbc|--page|--refund-adjustment|--refund-release|--review-close|--queue-release]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
@@ -31,6 +32,8 @@ elif test "${1:-}" = --refund-release; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/refund_release.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 elif test "${1:-}" = --review-close; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/review_close.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
+elif test "${1:-}" = --queue-release; then
+    PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/verify_queue_release.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 elif test "${1:-}" = --refund-adjustment; then
     PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$here/refund_adjustment.py" "$server/usr/sbin/mysqld" "$server/usr" "$aio"
 else

@@ -159,3 +159,25 @@ sh labs/mysql-commission-settlement/verify.sh --refund-release
 ```
 
 **2026-12-17 实测**：OpenAI 托管 Linux x86_64，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2。两笔晚退款 R/R2 初始都待核对；结案写入后故意回滚，两条仍在待办；两个操作人竞争同一退款，实际观察主键等待，先提交者唯一保留。结案后同证据可重放，改证据被拦，原回调重送不会重新打开 R，R2 仍在列表，可提现仍 199 分，付款和退款流水不变。不存在或已冲回的退款不能走结案。仅验证隔离账和合成财务操作，不代表真实渠道、授权、审批、审计留存、追缴或实际提现。
+
+<a id="batch-release-queue"></a>
+
+## 批量结转时第一笔被退款事务锁住，后面能先处理吗？
+
+**可以在 MySQL 用短事务跳过被锁的付款，但不能用最后一个 ID 标记结转完成。** 按已批准的可结转时间挑一笔未结转记录、锁住原付款，再用已有入账事务结转。批次只预算本轮处理数；下次从全体仍待结转的付款头部重新挑。单笔人工处理可用原 [退款与结转事务](#refund-release-race)，不用扫描。
+
+1. 套用[就绪时间列和索引](queue-release.sql)。存 UTC 且只填业务已确认的资格时间；未知为 NULL，不用回调抵达时间替代。每轮把批准截止点冻成参数，查询 `PENDING` 且 `release_ready_at <= cutoff`。若不同账套或币种，先做范围隔离，此例只有一套。
+2. 每个 Worker 用专用 MySQL 8.0/InnoDB 主库连接，在 `READ COMMITTED` 下调用 [release_one](queue_release.py)。`FOR UPDATE SKIP LOCKED` 只跳过该查询争抢的付款记录；既有路径仍按付款→账户加锁，相同账户可能等锁。不要承诺全程无等待。每笔提交或回滚独立，不做整批长事务；失败可有限重试，长期坏单应另做退避和告警。
+3. 工作入口可迭代 `release_batch`，以小批为限。**没有领到不等于没有待办**，被锁的行可能仍符合。日结核对另以同一截止参数查应处理付款与业务回执；要证明批次范围固定、已完成，需冻结独立清单并排除迟到补录，本例没有实现批次封账。
+4. 对账使用 `commission_payment_release` 与原付款，零分也须有结转凭证但不生成金额分录。结转日、费率、追缴和渠道规则需由真实业务提供，例子沿用合成的固定账期；不提现、不发钱。
+
+Linux x86_64 非 root、Python 3.12/pip、curl、dpkg-deb、sha256sum。仓库根运行：
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --queue-release
+sh labs/mysql-commission-settlement/verify.sh --refund-release
+```
+
+**2026-12-18 云端实测**：Debian 13.7 x86_64、MySQL 8.0.46、PyMySQL 1.1.2。[断言](verify_queue_release.py)：独立事务真实锁着 A 时，B 结转 10 分，C 用零分凭证结案；领不到时普通读仍见到期的 A。退款确认后 A 待结 198 分；注入结转失败未留下半笔，重扫恰结转 198。截止后 1 微秒的 D 到下一轮才结转，未知日期 E 不处理。单库合成数据，未跑持续调度、真实审批、提现或规模压测。
+
+官方资料：[MySQL 8.0 锁定读、NOWAIT 与 SKIP LOCKED](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

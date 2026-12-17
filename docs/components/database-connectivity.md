@@ -347,7 +347,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 循环任务进度入口：来源＋原事件号＋任务作用域去重；进度与轮次同库提交。见 [进度去重与解锁实测](../../labs/mysql-repeatable-reward-progress/README.md)。
 
-[MySQL / InnoDB 佣金结算](../scenarios/commission-settlement-replay.md)：锁住账户行再判重，保留两条合法流水，并核对异常回滚。另见 [Connector/J 行数与 1205](../../labs/mysql-commission-settlement/README.md#jdbc-replay)和[实发列表游标与首页摘要](../../labs/mysql-commission-settlement/README.md#grant-page)。多次小额退款只对尚未结算部分另验[用累计净实付计算佣金](../../labs/mysql-commission-settlement/README.md#refund-adjustment)，并用[同库事务](../../labs/mysql-commission-settlement/README.md#refund-release-race)核对退款抢先和结转抢先；[结转后退款待核对](../scenarios/commission-settlement-replay.md#late-refund-review)可按原号重查，不动提现余额。
+[MySQL / InnoDB 佣金结算](../scenarios/commission-settlement-replay.md)：锁住账户行再判重，保留两条合法流水，并核对异常回滚。另见 [Connector/J 行数与 1205](../../labs/mysql-commission-settlement/README.md#jdbc-replay)和[实发列表游标与首页摘要](../../labs/mysql-commission-settlement/README.md#grant-page)。多次小额退款只对尚未结算部分另验[用累计净实付计算佣金](../../labs/mysql-commission-settlement/README.md#refund-adjustment)，并用[同库事务](../../labs/mysql-commission-settlement/README.md#refund-release-race)核对退款抢先和结转抢先；[结转后退款待核对](../scenarios/commission-settlement-replay.md#late-refund-review)可按原号重查，不动提现余额。 另见[批量结转跳锁后补回](../scenarios/commission-settlement-replay.md#batch-release-queue)。
 
 [晚退款不追缴结案](../scenarios/commission-settlement-replay.md#refund-review-close)保留原凭证，用退款唯一键防漂移，不生成扣款。
 

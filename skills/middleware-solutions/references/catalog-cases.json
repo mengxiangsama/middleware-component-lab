@@ -6549,5 +6549,21 @@
       "labs/mysql-shipment-address-snapshot/destination_wakeup.py",
       "labs/mysql-shipment-address-snapshot/verify_wakeup.py"
     ]
+  },
+  {
+    "question": "佣金批量结转能跳过锁住的付款吗？空批不等于结齐的话，下轮怎么找回这笔？",
+    "index_cues": [
+      "批量结转跳过锁住付款",
+      "空批不等于结齐"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/mysql-commission-settlement/README.md",
+      "labs/mysql-commission-settlement/queue-release.sql",
+      "labs/mysql-commission-settlement/queue_release.py",
+      "labs/mysql-commission-settlement/verify_queue_release.py"
+    ]
   }
 ]

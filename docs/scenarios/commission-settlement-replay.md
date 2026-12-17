@@ -75,3 +75,11 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 保留原退款凭证，另存按原退款号唯一的 `NO_RECOVERY` 决议。财务入口验权限和证据，事务内锁原凭证，重复同内容返回原记录，竞争或变更证据不覆盖。待办排除已结案；晚退款回调重送不得重开。实际追缴要另走审批入账。
 
 [接入、命令和实际结果](../../labs/mysql-commission-settlement/README.md#refund-review-close) · [结案表](../../labs/mysql-commission-settlement/review-close.sql) · [争锁与核账](../../labs/mysql-commission-settlement/review_close.py)。MySQL 8.0.46 验证两条待办中只关一条、回滚不消单、重复不多记、余额仍 199 分；未验证真实财务系统。
+
+<a id="batch-release-queue"></a>
+
+## 批量结转先跳过锁住的付款，下一轮怎样补回来？
+
+**按已确认的资格时间领待办，不保存越过锁行的永久游标。** 多个任务可用 MySQL `SKIP LOCKED` 先做其他付款，每笔独立提交，下一轮从仍待结转集合重扫。空批可能是锁住，不是结算已齐。一个请求只处理一笔时沿用[原付款锁路径](#refund-release-race)。
+
+[接入和运行](../../labs/mysql-commission-settlement/README.md#batch-release-queue) · [索引](../../labs/mysql-commission-settlement/queue-release.sql) · [领取与结转](../../labs/mysql-commission-settlement/queue_release.py) · [实测断言](../../labs/mysql-commission-settlement/verify_queue_release.py)。MySQL 8.0.46 实测 B 先结 10 分、C 零分结案、A 退款后再结 198 分，拥有完整业务回执。只验本地账本，不是结算日封账或真实打款。
