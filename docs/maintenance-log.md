@@ -6093,3 +6093,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：02:01 起，OpenAI 托管 Debian 13.7 x86_64、OpenJDK 21.0.13.1、Nacos 3.3.1、MySQL 8.0.46、Connector/J 8.4.0 TLS。新 `verify.sh --promotion-authority` 两遍（含原 MySQL 冷启回归）和原 Nacos 启动门禁均通过。远端 v3、同版异文、未批 v5 均展示 v4；批准后展示 v5，远端再退回 v4 不复旧；无记录或已闭 JDBC 连接均隐藏。核对实际印尼语金额 1.234,50 与 12,34。[命令和范围](../labs/mysql-promotion-release-authority/README.md#nacos-mysql-authority)，未验 SDK 监听、真实页面、权限、实际网络失联或主库回档。
 - **Skill 与清理**：54 场景、725 标注用例、格式与临时项目发现正反通过，无客户端调用。隔离进程、包、独立 JAR、类文件、依赖、信任库和测试数据均清，无镜像，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/94fb4a8bf040af235e8ee550249b398cbbc19575)与本记录非强制更新 main，核对远端。
+
+## 2026-12-18 02:00（北京时间，Mac）· 库存预留提交前后强停与接管
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1cea61333d62f4fdf8b2933add99e49a6a4d2eb6)。原单条预留只测库存充足和模拟中断。扩大输入后，同号改量被当作重复，余量 5 扣 6 得到 −1。将[异步库存预留](scenarios/checkout-stock-reservation.md#worker-recovery)接入结算场景，按原号核对 SKU 与数量，条件扣减和回执同事务提交，冲突持久化后才确认。
+- macOS 26.5 arm64、CPython 3.13.7、Valkey 8.1.12 回环单节点、SQLite 3.50.4 临时文件。[命令与证据](../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)覆盖原模拟接管和 SIGKILL 真实子进程。提交前强停后 7 → 7 → 5，提交后确认前强停为 7 → 5 → 5，各一份回执。另用同进程两个连接验证接管时旧写未提交，新持有者遇锁忙不确认，旧确认返回 0，重试只扣一次。
+- 原号换消息 ID、改量或换 SKU、冲突写失败接管、最后一件竞争、补货后重试和目录修复通过。负数与重复字段两条坏消息留待核查，随隔离实例退出清除。已有测试二进制与全新源码构建结果一致，五份改错副本均触发预期失败。未接生产订单、集群、流裁剪或外部副作用。
+- 已保留远端同期文案变更。Skill 格式、链接、54 个场景和 732 条标注通过。6 问定位、1 问保留缺口，另抽查 12 条线索。未安装或调用客户端 Skill。
+- 测试进程均已退出。临时实例、数据库、下载及构建目录和反例副本已清理。Docker 只读清点。
