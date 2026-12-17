@@ -6043,3 +6043,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 终版三次一致，包含一次全新下载和快进保留发货对账更新 `82757464` 后的复验。接入片段实跑，四组改错被检出。普通 MyBatis-Plus 3.5.16 翻页回归两次通过，根项目 Maven 通过 11 项、跳过 3 项。合成身份和候选，两例版本不互通，未验生产权限、死锁重试、回执清退或主从切换。
 - Skill 格式、1506 处本地链接、24 个相关锚点、54 个场景及 695 条标注用例通过。七问命中，回执清退后拒绝旧键仍无证据，另查 53 条既有线索。未安装或调用客户端 Skill。
 - 临时实例和回环服务已退出。原生发行包、隔离数据、改错副本、JAR、独立依赖和构建目录已清理。Docker 仅清点。
+
+## 2026-12-17 23:30（北京时间，Mac）· 发货 COMMIT 超时后按原任务查回执
+
+- 旧例只在提交前后强停 Worker。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5bb5221b96bc16579ce40893a4455570c9392cdf)补上[请求与回包分别断流](scenarios/shipment-task-lease-recovery.md#commit-link)，说明为什么相同的客户端超时可能对应不同的业务结果。
+- macOS 26.5 arm64、Python 3.13.7、psycopg 3.3.2、PostgreSQL 17.8、Redis 7.4.12、Toxiproxy 2.13.0。两次运行最终版 `sh labs/redis-postgres-shipment-lease/verify.sh --commit-link`，见[断流步骤及输出](../labs/redis-postgres-shipment-lease/README.md#commit-link)。上行受阻时等租约到期重领，下行受阻时复用原行，件数冲突不确认。新增两单共 2 张回执、24 件，待确认 0。限本机回环，未验随机丢包、数据库崩溃、双库切主或实际交运。
+- 默认、Worker 强停回归通过。Skill 格式和链接、54 个场景及 699 条标注通过。四问定位到示例，双库切主保留缺口，另查六条已有线索。未安装或调用客户端。额外的根工程 Maven verify 重试到 Surefire 时限时停止，未确认通过。
+- 本轮测试进程已退出，原生实例、临时下载、独立依赖、JAR 和构建目录已清理。Docker 只读清点，未操作外部网络或实例。
