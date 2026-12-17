@@ -18,6 +18,43 @@
     "evidence": ["labs/mysql-order-timeout/bounded_scan.py"]
   },
   {
+    "question": "PostgreSQL 定时关单总是选到同一百笔未付款订单，热门商品的库存行被锁，第 101 笔怎么关？",
+    "index_cues": ["PostgreSQL关单前百单库存锁超时"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/scan_page.sql", "labs/postgres-order-timeout-close/close.sql", "labs/postgres-order-timeout-close/verify_paging.py", "labs/postgres-order-timeout-close/verify.sh", "labs/postgres-order-timeout-close/schema.sql"]
+  },
+  {
+    "question": "几百个未付款订单在同一秒到期，如何分页才不会漏掉和页尾到期时间相同的订单？",
+    "index_cues": ["同刻到期关单按订单号续扫"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/scan_page.sql", "labs/postgres-order-timeout-close/close.sql", "labs/postgres-order-timeout-close/verify_paging.py", "labs/postgres-order-timeout-close/verify.sh", "labs/postgres-order-timeout-close/schema.sql"]
+  },
+  {
+    "question": "超时关单扫到一半，又补进一张更早到期的单，怎么找回游标之前的订单？",
+    "index_cues": ["关单游标之前迟到补单"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/scan_page.sql", "labs/postgres-order-timeout-close/close.sql", "labs/postgres-order-timeout-close/verify_paging.py", "labs/postgres-order-timeout-close/verify.sh", "labs/postgres-order-timeout-close/schema.sql"]
+  },
+  {
+    "question": "本页只选到的那笔订单被买家抢先付款了，关单数是零就停吗？",
+    "index_cues": ["付款抢先整页零关单继续翻页"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/scan_page.sql", "labs/postgres-order-timeout-close/close.sql", "labs/postgres-order-timeout-close/verify_paging.py", "labs/postgres-order-timeout-close/verify.sh", "labs/postgres-order-timeout-close/schema.sql"]
+  },
+  {
+    "question": "两个过期订单同时归还同一 SKU 的两件和三件，PostgreSQL 会不会只加一次或者重复加？",
+    "index_cues": ["多笔关单并发归还同一库存行"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/scan_page.sql", "labs/postgres-order-timeout-close/close.sql", "labs/postgres-order-timeout-close/verify_paging.py", "labs/postgres-order-timeout-close/verify.sh", "labs/postgres-order-timeout-close/schema.sql"]
+  },
+  {
+    "question": "订单和库存分属两套 PostgreSQL，关单事务能保证跨库归还和真实支付退款一起原子完成吗？",
+    "index_cues": ["跨库关单还库存和渠道退款原子提交"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["PostgreSQL关单前百单库存锁超时"], "scenarios": ["order-unpaid-timeout"]}
+  },
+  {
     "question": "已用 RocketMQ，延时消息发漏了还能自动关订单吗？",
     "index_cues": ["RocketMQ延时关单", "漏发补扫"],
     "scenarios": ["order-unpaid-timeout"],

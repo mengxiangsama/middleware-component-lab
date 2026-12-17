@@ -12,14 +12,14 @@
 | --- | --- | --- |
 | 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁、多 SKU 回滚；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
 | Quartz JDBC 集群 + MySQL 条件关单 | 已有共享调度库，希望执行者退出时由在线节点接手。仍需独立补扫和幂等事务 | [双 JVM 接管与未请求恢复的对照](#quartz-peer-recovery)，含提交边界和接管前付款 |
-| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：实际运行扫描 SQL 和事务，不是调度器联调 |
+| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)。未接调度器 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
 | RocketMQ DELAY + MySQL 扫描兜底 | 已有 RocketMQ；消费者负责及时唤醒，未发送的订单由扫描补扫。先复用同一幂等关单事务 | [真实 RocketMQ + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)：到期、重投、重复、漏发；非云 ONS 或 Broker 宕机测试 |
 
 ### 接入位置
 
-- 下单事务：记录库存预留、PENDING、到期时间。扫描服务：[MySQL scan.sql](../../labs/mysql-order-timeout/scan.sql) 或 [PostgreSQL scan.sql](../../labs/postgres-order-timeout-close/scan.sql) 找候选，固定一轮的可信时间点并分页。关单服务使用各自的条件更新重新验证到期及状态，仅按实际关闭的订单归还库存。支付服务：用自己的原子状态迁移竞争，不直接覆写关闭状态。
+- 下单事务：记录库存预留、PENDING、到期时间。扫描服务：[MySQL scan.sql](../../labs/mysql-order-timeout/scan.sql) 或 [PostgreSQL 首页](../../labs/postgres-order-timeout-close/scan.sql)找候选。多页固定本轮截止点，PostgreSQL 用[复合游标](#pg-shared-stock)续读。关单服务使用各自的条件更新重新验证到期及状态，仅按实际关闭的订单归还库存。支付服务：用自己的原子状态迁移竞争，不直接覆写关闭状态。
 - 超时重跑：条件更新返回零行就不释放库存。若事务失败，关闭和释放一起回滚；重扫重新判断。
 - 真实支付：对权威支付渠道已扣款但回调迟到、支付状态查询失败、关单后收到成功回调，明确进入渠道对账、退款或人工补偿。只有本地 UPDATE 条件不能替代渠道状态；这几条生产路径本实验未验证。订单和库存跨库时也不能使用单库事务结论。
 
@@ -159,6 +159,20 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 3. 在仓库根执行 `sh labs/quartz-mysql-order-timeout/verify.sh --cluster`。见[依赖、SQL 核账及四组输出](../../labs/quartz-mysql-order-timeout/README.md#jdbc-cluster-takeover)、[两节点断言](../../labs/quartz-mysql-order-timeout/ClusterCheck.java)和[强停时序](../../labs/quartz-mysql-order-timeout/run.py)。
 
 2026-12-16，macOS arm64，Quartz 2.5.0 两个 JVM 共用一台 MySQL 8.0.46。提交前退出，存活节点关单并将可售库存从 5/5 还到 8/9。提交后退出，接管重放不再归还。若本地付款先提交，仍为 5/5。未请求恢复时，调度记录清掉后订单仍待付款，补扫才释放。未验证跨机故障、数据库切换、PowerJob 或真实渠道扣款。
+
+<a id="pg-shared-stock"></a>
+
+## PostgreSQL 到期关单反复读到同一百单，怎样处理后面的订单？
+
+**解决什么业务问题？** 101 单同时到期，前 100 单归还同一个热门 SKU 时都等锁超时。只重查第一页，另一种商品的第 101 单也会一直占库存。只按时间翻页则会漏掉与页尾同刻到期的订单。
+
+**建议怎么使用？** PostgreSQL 同库、每单一个 SKU、能容忍一段扫描延迟时，优先让单个扫描器按 `(expires_at, id)` 翻页，每单独立事务。即使整页都锁超时，也按最后读到的候选继续，下一次遍历从头补漏。代价是逐单提交和累计等待。MySQL 多个工作进程同时领单可看[并行领取](#mysql-parallel-close)。需要到期及时唤醒时可参考上面的消息路径，现有消息联调使用 MySQL，不能当成 PostgreSQL 联调证据。
+
+1. [建表和索引](../../labs/postgres-order-timeout-close/schema.sql)限定预留指向库存行。调度入口把固定截止点交给[分页处理器](../../labs/postgres-order-timeout-close/paged_close.py)，[候选 SQL](../../labs/postgres-order-timeout-close/scan_page.sql)用时间与 ID 的组合保留同一时刻的下一单。
+2. [条件关单与归还](../../labs/postgres-order-timeout-close/close.sql)重查付款状态和到期时间。锁超时整单回滚，付款抢先则不释放预留。除锁超时外的异常向上抛出，从已知安全位置重试。游标前补录、锁超时和进程退出都要靠后续从头重查，真实渠道已扣款则走对账。
+3. 仓库根运行 `sh labs/postgres-order-timeout-close/verify.sh --paging`。见[依赖、接入片段与实测输出](../../labs/postgres-order-timeout-close/README.md#shared-stock-page)、[启动脚本](../../labs/postgres-order-timeout-close/verify.sh)和[并发断言](../../labs/postgres-order-timeout-close/verify_paging.py)。
+
+2026-12-17，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。热门库存仍锁住时 P101 已关。P001 先付款，补扫只归还 99 件，热门库存从 7 增至 106。另两笔订单竞争同一库存行，分别归还 2 和 3 件，库存 20 变 25，重试不再增加。仅验证本地事务、轮次内续读与重新扫描，未测生产调度、吞吐、真实支付或跨库库存。
 
 <a id="mysql-parallel-close"></a>
 

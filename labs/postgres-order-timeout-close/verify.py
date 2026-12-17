@@ -27,13 +27,7 @@ def run(config, data):
         version = setup.execute("SHOW server_version").fetchone()[0]
         assert setup.info.server_version == 170008, version
         assert setup.execute("SHOW transaction_isolation").fetchone()[0] == "read committed"
-        setup.execute("CREATE TABLE inventory(sku text PRIMARY KEY, available int NOT NULL CHECK(available >= 0))")
-        setup.execute("""CREATE TABLE orders(
-          id text PRIMARY KEY, status text NOT NULL CHECK(status IN ('PENDING','PAID','CLOSED')),
-          created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
-          sku text NOT NULL REFERENCES inventory, reserved_units int NOT NULL CHECK(reserved_units > 0)
-        )""")
-        setup.execute("CREATE INDEX scan_pending ON orders(expires_at, id) WHERE status='PENDING'")
+        setup.execute((HERE / "schema.sql").read_text())
         for name in ("paid-first", "close-first", "rollback", "future"):
             setup.execute("INSERT INTO inventory VALUES (%s,7)", (name,))
             begins = CREATED + (timedelta(minutes=10) if name == "future" else timedelta())
@@ -105,7 +99,7 @@ def run(config, data):
           "both competing updates blocked and returned no row; rollback kept PENDING/stock7, retry released once; "
           "future PENDING/stock7")
 
-def main(bin_root):
+def main(bin_root, paging=False):
     with TemporaryDirectory(prefix="postgres-order-timeout-") as tmp:
         root = Path(tmp)
         data = root / "data"
@@ -137,8 +131,12 @@ def main(bin_root):
                         time.sleep(0.07)
                 else:
                     raise RuntimeError("local isolated PostgreSQL did not start")
-                run(dict(host="127.0.0.1", port=port, dbname="postgres", user="lab",
-                         password=password, connect_timeout=3), data)
+                config = dict(host="127.0.0.1", port=port, dbname="postgres", user="lab",
+                              password=password, connect_timeout=3)
+                run(config, data)
+                if paging:
+                    from verify_paging import check_paging
+                    check_paging(config)
             except Exception:
                 log.seek(0)
                 print(log.read()[-3000:], file=sys.stderr)
@@ -158,4 +156,6 @@ def stop(*_):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, stop)
-    main(Path(sys.argv[1]).resolve())
+    if not __debug__ or sys.argv[2:] not in ([], ["--paging"]):
+        raise SystemExit("enable assertions, then use verify.py SERVER [--paging]")
+    main(Path(sys.argv[1]).resolve(), paging=len(sys.argv) == 3)
