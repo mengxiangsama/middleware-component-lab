@@ -7,11 +7,12 @@ case "$#:${1:-}" in
   1:--warehouse-vector) runner=verify_warehouse.py ;;
   1:--warehouse-repair) runner=verify_warehouse_repair.py ;;
   1:--warehouse-roster) runner=verify_roster.py ;;
+  1:--warehouse-retention) runner=verify_retention.py ;;
   1:--warehouse-refill) runner=verify_warehouse_refill.py ;;
   1:--warehouse-transfer) runner=verify_transfer.py ;;
   1:--jetstream|1:--jetstream-puback) runner=verify_jetstream.py ;;
   1:--jetstream-tcp) runner=verify_disconnect.py ;;
-  *) echo "usage: $0 [--rdb-recovery|--warehouse-vector|--warehouse-refill|--warehouse-repair|--warehouse-roster|--warehouse-transfer|--jetstream|--jetstream-puback|--jetstream-tcp]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--rdb-recovery|--warehouse-vector|--warehouse-refill|--warehouse-repair|--warehouse-roster|--warehouse-retention|--warehouse-transfer|--jetstream|--jetstream-puback|--jetstream-tcp]" >&2; exit 2 ;;
 esac
 mode=${1:-}
 test "$(id -u)" -ne 0

@@ -283,3 +283,16 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-roster
 **2026-12-17 实测**：OpenAI 托管 Linux x86_64，MySQL 8.0.46、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1。退出东仓并加入北仓，旧版 10、新版 5，旧快照晚填仍不改新版；失败的完整清单不升版，旧编辑重试被拒。北仓无数量时不缓存或显示 0，两仓明确为 0 才返回 0。[断言](verify_roster.py)仅覆盖单节点、两连接顺序和异常数据，不含真实列表、消息传播、跨机故障与大批量性能。
 
 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Redis SET](https://redis.io/docs/latest/commands/set/)。
+
+<a id="warehouse-version-retention"></a>
+
+## 回收旧版与迟到读取、回填的竞争
+
+[接入](../../docs/scenarios/stock-display-out-of-order.md#warehouse-version-retention)。2026-12-17，OpenAI 托管 Debian 13 x86_64，MySQL 8.0.46、Redis 7.4.12、Python 3.12.16、PyMySQL 1.1.2、redis-py 5.2.1。运行 `sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention`。
+
+- 版 1 合计 10，切到版 2 合计 5。故意令旧版 SQL 回收回滚，旧仓行仍在，但 Redis 门禁不退；重试删完旧行。早开始的 RR 读仍能得到 10，却不能回填；新连接查已删旧版为未确认。
+- 版 2 的慢请求算出 5 但没写缓存；此时发布版 3 合计 0，回收版 2，再放行旧写入，不会重建旧缓存。补执行版 1 的回收不降低最低版号。
+- 精准移除测试 SKU 的最低版号，普通请求不读写缓存，主库复核重建后只允许新版本。旧 RDB 或主从回档测试不在本轮。
+- 同一 SKU 的 Lua 键使用同一 hash tag；这里只跑单节点，并不证明集群切换。版本隔离与回收只能用于展示，不能代替真实扣库存事务。
+
+[Redis 官方 Lua 原子语义](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。

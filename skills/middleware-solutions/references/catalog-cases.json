@@ -5845,5 +5845,19 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["留存按观察日切换来源"], "scenarios": ["signup-cohort-retention"]}
+  },
+  {
+    "question": "库存旧版已经回收了，慢请求怎么避免又把旧 Redis 键写回来？",
+    "index_cues": [
+      "库存旧版回收后迟到回填"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/roster_retention.lua",
+      "labs/mysql-redis-stock-view/roster_retention.py",
+      "labs/mysql-redis-stock-view/verify_retention.py"
+    ]
   }
 ]

@@ -74,7 +74,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 多仓库存哈希仍有合计却少了某仓数量时，参见[单字段过期、并发修复与回填重试](../scenarios/stock-display-out-of-order.md#warehouse-repair)。
 
-[新增可售仓或撤销旧仓](../scenarios/stock-display-out-of-order.md#warehouse-roster-switch)时，从主库读整版，再按版号缓存总数。
+[新增可售仓或撤销旧仓](../scenarios/stock-display-out-of-order.md#warehouse-roster-switch)时，从主库读整版，再按版号缓存总数。[旧版回收门禁](../scenarios/stock-display-out-of-order.md#warehouse-version-retention)阻止慢请求重新建旧缓存。
 
 仓库的 Maven 依赖和 Compose 未固定 Redis 服务端或客户端版本。本节以 Redis Open Source 7.4.2 和同版本的 `redis-cli` 为例。大部分示例使用 Docker 镜像 `redis:7.4.2`，RDB、AOF、主从复制和键空间通知实验使用源码构建。 [Redis 7.4.2 官方发布记录](https://github.com/redis/redis/releases/tag/7.4.2)
 

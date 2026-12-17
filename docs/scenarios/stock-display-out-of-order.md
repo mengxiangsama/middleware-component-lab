@@ -91,3 +91,19 @@ Redis 的业务版本也会随 RDB 回退；此前成功处理过下架，不代
 可售仓清单和数量一起发布到 MySQL。每个新页面请求读主库版号，再查只属于该版的 Redis 合计；旧请求晚回填也写旧键。缺仓数量属于未确认，合法库存 0 要由完整清单核对。
 
 [运行与实测](../../labs/mysql-redis-stock-view/README.md#warehouse-roster-switch) · [表结构](../../labs/mysql-redis-stock-view/warehouse-roster.sql) · [发布及读取](../../labs/mysql-redis-stock-view/roster_view.py) · [换仓、回滚、回填和零库存断言](../../labs/mysql-redis-stock-view/verify_roster.py)。MySQL + Redis 验证东/西仓 10 切到西/北仓 5，迟到的旧版不写坏新版；未验结算和线上吞吐。
+
+<a id="warehouse-version-retention"></a>
+
+## 旧仓库版本能删了，怎么办才不被迟到回填重新建出来？
+
+**建议：** 新请求先从 MySQL 主库取得活动版号，只读该版缓存。需要主动回收时，Redis 先原子提高最低可缓存版号并删除本次旧键，Lua 读写都检查它；接着在 MySQL 删除确认不再活动的版本。不使用 Lua 的路径不能同时写这套键。仅靠固定 TTL 也能最终收敛，但无法保证旧键删完不再被慢请求建回来。
+
+1. 在回收 Worker 锁 SKU 版本根行，用主库当前活动版核对边界，不删当前版。Redis 最低版号不随展示键过期，也不能由读者用手上旧版初始化。[Lua](../../labs/mysql-redis-stock-view/roster_retention.lua)把检查、写入或推进边界放到同一次执行，旧请求即使已算出原合计也不能越过门禁。
+2. MySQL 同一事务删旧版本的仓数量和仓集合。[回收代码](../../labs/mysql-redis-stock-view/roster_retention.py)先立 Redis 门禁再删 SQL；SQL 回滚不降低 Redis 门禁，按原版本重试即可。版号 3 仍可读完整的零库存。已经拿到 RR 快照的旧请求能结束，但不再回填；没拿到旧快照又找不到行时，按当前版重试或返回库存未确认，不能当零。持有历史报告或需要长期读老版本时，应先有留存约定，本例不提供通用版本回收策略。
+3. 最低版号缺失时不读不写 Redis，只回源；恢复后由主库活动版重新建门禁。旧 RDB 可能连最低版号一起回滚，须先切独立代号或阻断旧缓存，见[旧 RDB 恢复](#rdb-old-stock-recovery)，不是本轮失键测试。
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention
+```
+
+[MySQL＋Redis 实测与范围](../../labs/mysql-redis-stock-view/README.md#warehouse-version-retention) · [验证脚本](../../labs/mysql-redis-stock-view/verify_retention.py)。例程按 SKU 逐版回收，未验集群、跨区域、Redis 回档与 SQL 删除同时发生、长读吞吐或下单扣减。
