@@ -5865,3 +5865,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64，Python 3.12.16、scikit-learn 1.8.0，`python3 -B labs/sklearn-catalog-category-review/verify_eval.py` 复跑通过，原 3 项单测通过。同族/同名泄漏拒绝；校准默认 3 正确/1 错推/1 复核，校准后 2/0/3，独立留出 1/1/2，拒绝放行。配件与套装相似度很高不代表同类。未验真实准召、生产阈值、客户端或数据库联调。
 - Skill：54 场景、605 问例、格式及云电脑发现有/无对照通过；无模型调用。
 - 清理：仅复用云端预装 Python 依赖，发现目录已清；无镜像、JAR、常驻进程或依赖缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c16c311afefde60d8ab21edc977e5203e682b9c1)。
+
+## 2026-12-17 09:30（北京时间，Mac）· 平台匹配后核对镜像缺层与恢复
+
+- 目标仓库第二层已报 404，原有两种元数据检查仍返回相同的 manifest。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7d73567be75a6bd3081361491e354a1cd3186d03)为[镜像交接](scenarios/registry-image-platform.md#selected-layers)增加可选的 `--check-layers`，并补充 Docker 分册反查和 Skill 检索问法。
+- macOS 26.5 arm64、Python 3.13.7、Go 1.24.2、Distribution 3.0.0。运行 `sh labs/oci-registry-platform-gate/verify.sh`，另传固定归档复跑。[回环仓库实测](../labs/oci-registry-platform-gate/README.md#selected-layers)中，扁平与嵌套路径均定位到第二层缺失，退出 1 且无标准输出。重新压缩后新标签通过，旧摘要仍失败。补回原字节后两份旧报告均恢复。另验六种层不一致、两种超限和教程命令。仅查选中平台的合成小层，未验云仓库、签名、容器拉取或启动。
+- 原有平台、嵌套路径和制品声明回归通过。OpenJDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接和 54 场景、611 条标注问法通过。检索演练五问命中，云端大层与 ACK 启动留缺口，另抽查 20 条原有线索。未安装或调用客户端 Skill。
+- 本轮 Registry 和测试进程已退出，临时仓库、合成层、源码、独立构建缓存、测试依赖与 JAR 已清理。Docker 仅清点。
