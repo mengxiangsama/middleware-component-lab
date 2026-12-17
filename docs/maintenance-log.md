@@ -5879,3 +5879,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 实测：OpenAI 托管 Linux x86_64，真实 MySQL 8.0.46、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1。`sh labs/mysql-redis-stock-view/verify.sh --warehouse-roster` 两次通过，原 `--warehouse-repair` 回归。东/西仓 10 切成西/北仓 5，延迟补缓存不改新版；故障回滚、旧版提交拒绝、缺北仓不缓存、完整零库存返回 0。未验真实页面、多个范围、版本归档或性能。
 - Skill：54 场景、612 条问例、格式和云端本地发现有/无对照通过，无模型或用户客户端测试。
 - 清理：测试实例、发行包、编译件、临时驱动和发现目录已清；未拉镜像、未生成 JAR，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/811f8c9c21beb80bb319b369fbe4f053032ba5e5)。
+
+## 2026-12-17 10:00（北京时间，Mac）· 一张售后单合并多行正额退款
+
+- 原逐行调用在可用 999 分时留下甲行 600 分未决，乙行 400 分被拒。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c2bce96131b303b53bd843aafd3435a7c636c8b0)补齐[同一付款整单冻结和结算](scenarios/partial-refund-budget.md#h2-batch)，保留独立逐行入口，更新组件反查与原缺口问法。
+- macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 文件库，三次运行 `sh labs/h2-refund-pending-line/verify.sh --batch`。[业务实测与核账](../labs/h2-refund-pending-line/README.md#batch-refund)中，差一分两行都不冻结。第二行约束失败整批回滚，同号换序并发仅新建一次，单行与整单竞争时按付款锁后的余额决定。重开后 600 加 400 分只入账一次。只验证本地事务，使用合成终态，未接支付渠道或跨库补偿。
+- 原六种模式、教程调用与独立核账 SQL 通过，强停与提交断线仅覆盖原单行。Maven 3.9.11 根工程通过 11 项、跳过 3 项。已快进保留 `6afe6233` 的可售仓更新。Skill 格式、链接和 54 场景、617 条标注问法通过。五问命中，渠道部分成功后的自动补偿留缺口，另核对 20 条已有线索。未安装或调用客户端 Skill。
+- 测试进程已退出，本轮 H2 文件库、临时依赖、JAR 与编译目录已清理。Docker 仅清点，出现一份非本轮下载的镜像，未改动。
