@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 本地拉到了镜像，但要部署的目标仓库可能没有 amd64，或 tag 被覆盖到其他构建。检查本地平台、远端 tag 和远端镜像内容是三件事。
 
-**建议怎么使用？** 先查目标节点及调度约束，再查部署目标 registry 的 tag。扁平索引先定位目标平台的子 manifest，单 manifest 可直接读取。两种情况都先核对[发布标签与制品用途](#artifact-review)，再查镜像配置。如果外层还有未解析的分支，先暂停自动发布，按[固定根摘要逐层核对](#tree-audit)后再决定是否补推。
+**建议怎么使用？** 先查目标节点及调度约束，再查部署目标 registry 的 tag。扁平索引先定位目标平台的子 manifest，单 manifest 可直接读取。两种情况都先核对[发布标签与制品用途](#artifact-review)，再查镜像配置。如果外层还有未解析的分支，先暂停自动发布，按[固定根摘要逐层核对](#tree-audit)后再决定是否补推。若清单仍在但层拉取失败，检查[所选平台的镜像层](#selected-layers)。
 
 | 选项 | 适合哪些情况 | 证据 |
 | --- | --- | --- |
@@ -53,6 +53,17 @@ sh labs/oci-registry-platform-gate/verify.sh
 ```
 
 **2026-12-16 实测**　Distribution 3.0.0 回环仓库中，13 个需复核的引用分别用默认和全树模式检查，均退出 1 且标准输出为空。标签改回普通镜像后恢复，旧报告摘要仍被拦截。另验只在 ARM 分支正文标注报告时，默认模式能选中 amd64，但只有全树模式发现该报告。[数据和断言](../../labs/oci-registry-platform-gate/verify.py) · [前后对照、命令与证据](../../labs/oci-registry-platform-gate/README.md#artifact-review)。未测试无标记制品识别、签名验证或实际容器启动。
+
+<a id="selected-layers"></a>
+## 平台和 config 都查得到，为什么拉取镜像层还会报 404？
+
+**解决什么业务问题？** 根索引和 manifest 仍可读，部署节点按固定摘要取第二层时失败。即便同名标签已更新成功，原版本也可能仍缺文件。
+
+**建议怎么使用？** 复制镜像后、部署前，按目标仓库的原根摘要运行 `--check-layers`。Distribution 提供 blob，[检查器](../../labs/oci-registry-platform-gate/platform_gate.py)按顺序核对存储字节数、摘要和未压缩层的 DiffID。排查平台声明时先只查元数据，节省下载。遇到嵌套索引时加 [`--tree`](#tree-audit) 核对所有分支的元数据，层内容仍只验证选中的平台。拉取成功后才报错，另查[入口与 helper](#entrypoint-linux-exec)。
+
+- Mac arm64 准备 Python 3.13、Go 1.23.7 或以上、curl、tar、shasum。仓库根运行 `sh labs/oci-registry-platform-gate/verify.sh`。见[命令、结果与恢复步骤](../../labs/oci-registry-platform-gate/README.md#selected-layers)及[验收断言](../../labs/oci-registry-platform-gate/verify.py)。
+- 2026-12-17，真实 Distribution 3.0.0 回环仓库移除第二层后，元数据仍匹配，查层退出 1 且没有部署输出。改用相同内容重新压缩的层后，新标签可用，旧根仍报 404。补回原字节并重查原根，结果与原先相同。
+- 只读重试固定原摘要，保留发布期间所需的层，防止检查后又被清理。混合节点分别验证每个平台。只验合成小层，最多 16 层，单层存储与解压后各限 4 MiB。未验证生产拉取、容器启动或 ACR/ACK。
 
 <a id="entrypoint-linux-exec"></a>
 

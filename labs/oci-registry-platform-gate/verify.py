@@ -15,7 +15,7 @@ from urllib.parse import urljoin, urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
 
-from platform_gate import OCI, GateError, NoRedirect, digest, verify
+from platform_gate import LIMIT, OCI, GateError, NoRedirect, digest, verify
 
 
 INDEX, MANIFEST, CONFIG, LAYER = (OCI + medium for medium in (
@@ -153,6 +153,125 @@ def exercise(base):
 
     exercise_tree(base, images, index, publish, cli, http)
     exercise_roles(base, images, index, publish, cli, blob)
+    exercise_layers(base, images, index, publish, cli, blob, http, raw_layer)
+
+
+def exercise_layers(base, images, index, publish, cli, blob, http, raw_layer):
+    """The manifest can remain readable even when its second layer has disappeared."""
+    tar_type = OCI + "layer.v1.tar"
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        text = b"release 42\n"
+        info = tarfile.TarInfo("release.txt")
+        info.size = len(text)
+        archive.addfile(info, io.BytesIO(text))
+    raw_top = buffer.getvalue()
+    top = gzip.compress(raw_top, compresslevel=9, mtime=0)
+    blob(raw_layer)
+    blob(top)
+    layers = [desc(raw_layer, tar_type), desc(top, LAYER)]
+    diff_ids = [digest(raw_layer), digest(raw_top)]
+    assert diff_ids[1] != digest(top)
+    x86 = dict(os="linux", architecture="amd64")
+
+    def image(entries, ids):
+        cfg = encode(dict(**x86, config={}, rootfs=dict(type="layers", diff_ids=ids)))
+        blob(cfg)
+        body = encode(dict(schemaVersion=2, mediaType=MANIFEST, config=desc(cfg, CONFIG),
+                           layers=entries))
+        publish(digest(body), body, MANIFEST)
+        return desc(body, MANIFEST, platform=x86)
+
+    child = image(layers, diff_ids)
+    tag = "layers-deploy"
+    root = index(tag, child)
+    key = digest(top)
+    resource = f"/v2/{REPO}/blobs/{key}"
+    ordinary = verify(base, REPO, root, "linux", "amd64")
+    assert ordinary["manifest_digest"] == child["digest"]
+
+    def command(ref, *flags):
+        return subprocess.run(cli + ["--check-layers", *flags, ref, "linux/amd64"],
+                              capture_output=True, text=True, timeout=10)
+
+    def refused(ref, reason, *flags):
+        result = command(ref, *flags)
+        assert result.returncode == 1 and not result.stdout, result
+        assert reason in result.stderr and "platform absent" not in result.stderr, result
+        return result.stderr
+
+    def success(ref, *flags):
+        result = command(ref, *flags)
+        assert result.returncode == 0, result
+        return json.loads(result.stdout)
+
+    expected = [dict(digest=item["digest"], size=item["size"], diff_id=diff)
+                for item, diff in zip(layers, diff_ids)]
+    checked = success(tag)
+    assert checked == dict(ordinary, audit="metadata+selected-layers", layers=expected)
+    assert success(child["digest"])["layers"] == expected
+    inner = encode(dict(schemaVersion=2, mediaType=INDEX, manifests=[child]))
+    assert digest(inner) == root
+    arm = desc(images["arm64"][0], MANIFEST, platform=dict(os="linux", architecture="arm64"))
+    nested = index("layers-nested", desc(inner, INDEX), arm)
+    tree = success(nested, "--tree")
+    assert tree["path"] == [nested, root, child["digest"]] and tree["layers"] == expected
+    assert tree["audit"] == "metadata+selected-layers"
+    print("PASS selected layers: tar + gzip, two ordered DiffIDs, direct and nested paths")
+
+    # Only remove this test's second blob from this disposable repository.
+    with http("DELETE", resource) as response:
+        assert response.status == 202
+    assert verify(base, REPO, root, "linux", "amd64") == ordinary
+    assert verify(base, REPO, nested, "linux", "amd64", tree=True)["path"] == tree["path"]
+    for ref, flags in [(root, []), (nested, ["--tree"])]:
+        error = refused(ref, "HTTP 404", *flags)
+        assert ref in error and child["digest"] in error and f"layer 2 {key}" in error
+    # A tree metadata audit is global, but the layer check covers only its selected leaf.
+    sibling = verify(base, REPO, nested, "linux", "arm64", tree=True, check_layers=True)
+    assert len(sibling["layers"]) == 1 and sibling["manifest_digest"] == arm["digest"]
+    print("PASS missing layer 2: metadata still matches, both checks exit 1 with empty stdout; ARM OK")
+
+    # Same uncompressed bytes and config, different gzip blob. The old release is still broken.
+    replacement = gzip.compress(raw_top, compresslevel=1, mtime=0)
+    assert digest(replacement) != key
+    blob(replacement)
+    updated = image([layers[0], desc(replacement, LAYER)], diff_ids)
+    new_root = index(tag, updated)
+    changed = success(tag)
+    assert changed["root_digest"] == new_root != root
+    assert changed["manifest_digest"] == updated["digest"] != child["digest"]
+    assert changed["config_digest"] == ordinary["config_digest"]
+    assert changed["layers"][1]["diff_id"] == diff_ids[1]
+    assert changed["layers"][1]["digest"] == digest(replacement)
+    refused(root, "HTTP 404")
+    blob(top)
+    assert success(root) == checked
+    assert success(nested, "--tree") == tree
+    assert success(tag) == changed
+    print("PASS retag with identical DiffIDs cannot repair old root; original bytes restore both paths")
+
+    # All descriptors point at existing blobs. The metadata alone cannot detect these faults.
+    bad = [
+        (layers, diff_ids[:1], "layer count"),
+        (layers[::-1], diff_ids, "DiffID mismatch"),
+        (layers, [diff_ids[0], key], "DiffID mismatch"),
+        ([layers[0], dict(layers[1], size=len(top) + 1)], diff_ids, "blob digest/length"),
+        ([dict(layers[0], mediaType=LAYER), layers[1]], diff_ids, "invalid gzip"),
+        ([layers[0], dict(layers[1], mediaType="application/example")], diff_ids, "unsupported layer"),
+    ]
+    for entries, ids, reason in bad:
+        ref = image(entries, ids)["digest"]
+        assert verify(base, REPO, ref, "linux", "amd64")["manifest_digest"] == ref
+        refused(ref, reason)
+    print(f"PASS layer mismatches={len(bad)}: count, order, DiffID, size, gzip, media type")
+
+    oversized = bytes(LIMIT + 1)
+    compressed = gzip.compress(oversized, mtime=0)
+    blob(compressed)
+    refused(image([desc(compressed, LAYER)], [digest(oversized)])["digest"], "oversized")
+    refused(image(layers * 9, diff_ids * 9)["digest"], "1 to 16 layers")
+    print("PASS layer limits: 4 MiB + 1 after decompression and 18 entries refused")
 
 
 def exercise_roles(base, images, index, publish, cli, blob):

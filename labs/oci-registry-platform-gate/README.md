@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** ACK 节点需要 linux/amd64。目标仓库的同名 tag 可能只剩 arm64，也可能把 amd64 放在内层索引里。把后者误判为缺架构会导致无谓重建。另有一个直接匹配时，忽略未核实的分支还可能错误放行。
 
-**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 先核对[制品用途](#artifact-review)，再验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。另行确认节点所需 CPU 变体和运行能力。
+**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 先核对[制品用途](#artifact-review)，再验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。交付前可[回读选中镜像的层](#selected-layers)，另行确认节点所需 CPU 变体和运行能力。
 
 1. 从已有授权的发布环境查节点标签，例如 `kubectl get nodes -L kubernetes.io/arch`，确认实际会调度到哪个架构。若节点混合，明确全架构需求，或相应约束调度。用 `docker buildx imagetools inspect TARGET/REPO:TAG` 查远端，不用本地 `docker image inspect` 代替；对单 manifest 还要使用当前 OCI 客户端读取该 digest 的 config。这样才能分开网络失败、找不到 tag、没有目标平台及 metadata 不一致。
 2. 通过后以受验证的索引摘要部署多架构，或在既定平台的调度约束下 pin 子 manifest 摘要。摘要必须来自 **目标** repo；只剩 tag 而发行仓库清理了旧摘要时仍不能拉取。真正发布前仍需签名、权限、层完整性以及实际拉取/启动验证。
@@ -145,6 +145,51 @@ PASS retag selects image; pinned report still blocked despite identical AMD64 co
 本次只验证元数据交接。未验证无标记制品的内容分类、签名、构建证明真伪、云端仓库、容器拉取或启动。普通镜像也使用合成层。需要检查实际启动时另见[入口执行对照](#entrypoint-linux-exec)。
 
 [OCI manifest](https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md) · [索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md) · [描述符](https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md) · [Distribution 源码](https://github.com/distribution/distribution/tree/9ed95e7365224025ee89365e12cf128e1f1bf965) · [回到业务场景](../../docs/scenarios/registry-image-platform.md#artifact-review)
+
+<a id="selected-layers"></a>
+
+## 镜像平台和配置都对，为什么拉取第二层仍报 404？
+
+**解决什么业务问题？** 发布流水线能读到目标仓库的索引、amd64 manifest 和 config。清理时第二层被移除，原检查仍返回相同的部署摘要。后来同一个 tag 已能通过检查，固定在旧摘要的节点却仍然取不到文件。
+
+**建议怎么使用？** 在镜像复制完成后、交给部署步骤前，记录目标仓库的根摘要，按实际调度平台回读镜像层。仅需排查架构时，原有元数据检查更省流量。检查嵌套索引时加 `--tree`，再加 `--check-layers` 验证选中的镜像。混合节点要对每种目标平台分别执行。见[场景与取舍](../../docs/scenarios/registry-image-platform.md#selected-layers)。
+
+### 复现与接入
+
+从仓库根目录运行下列命令。依赖见[实验环境](#registry-setup)。脚本只在临时回环仓库中上传、移除、补回自己的合成层并清理实例。
+
+```sh
+sh labs/oci-registry-platform-gate/verify.sh
+```
+
+已有受信的匿名回环测试仓库时，可直接使用[只读检查器](platform_gate.py)。沿用[前文变量](#tree-audit)，`ROOT` 取发布时保存的目标根摘要。以下示例用于扁平索引或单 manifest。嵌套场景在命令中追加 `--tree`。
+
+```sh
+python3 -B labs/oci-registry-platform-gate/platform_gate.py --check-layers "$BASE" "$REPO" "$ROOT" linux/amd64
+```
+
+1. `verify` 先确定唯一匹配路径。Distribution 按摘要提供层文件，`verify_layers` 按 manifest 的顺序读每个 blob，核对实际字节数和 SHA-256。对 gzip 层还要解压，再按位置与 config 的 `rootfs.diff_ids` 核对。DiffID 对应未压缩的 tar 字节。改用另一种压缩级别后，DiffID 可以相同，仓库寻址用的摘要却会变。
+2. 只在退出码为 0、JSON 的 `audit` 为 `metadata+selected-layers`、`root_digest` 与发布记录一致时读取结果。记下 `manifest_digest`、`config_digest` 和依次列出的 `layers[].digest`、`size`、`diff_id`。两层夹具的第一层是原始 tar，第二层是 gzip。检查器只读，不写仓库或解包到磁盘。
+3. 检查失败退出 1，标准输出为空。遇到第二层 404，查标准错误中的根摘要、子 manifest、层序号和 blob 摘要。先核对目标仓库与保留记录。由有权限的发布方按原摘要补回原始字节，再用同一个根摘要重试。只有新内容时，登记新版本并重新验收。层数、顺序或摘要冲突时先核对构建产物，重复请求不能修正不一致的声明。
+4. 每次读取只能证明检查时该层可用。部署前还需协调清理策略和保留窗口。即使加了 `--tree`，所有分支都查元数据，只有最终选中的镜像查层内容。其他平台缺层时仍可能通过本平台检查。
+
+### 2026-12-17 本机证据
+
+macOS 26.5 arm64、Python 3.13.7、Go 1.24.2、Distribution 3.0.0。[原版](https://github.com/mengxiangsama/middleware-component-lab/blob/9bf7b0a753a7b540e8ff0746a1795776104c6ec2/labs/oci-registry-platform-gate/platform_gate.py)在第二层 GET 已返回 404 时仍可读到平台信息。运行[新断言](verify.py)中的 `exercise_layers`，直接下载与预取归档两种方式均得到以下输出。
+
+```text
+PASS selected layers: tar + gzip, two ordered DiffIDs, direct and nested paths
+PASS missing layer 2: metadata still matches, both checks exit 1 with empty stdout; ARM OK
+PASS retag with identical DiffIDs cannot repair old root; original bytes restore both paths
+PASS layer mismatches=6: count, order, DiffID, size, gzip, media type
+PASS layer limits: 4 MiB + 1 after decompression and 18 entries refused
+```
+
+移除第二层后，扁平和嵌套索引均能通过原元数据检查，新增检查在两种路径上都拒绝输出摘要。另一条 arm64 分支仍能读到自己的层。重新压缩并改指 tag 后，config 与 DiffID 不变，manifest 和根摘要已改变，旧根仍报 404。补回原始压缩文件后，原根的两份核对结果都和移除前完全一致，新 tag 保持原状。
+
+本实验仅支持 1 至 16 层、SHA-256、OCI tar 和 tar+gzip。每层存储字节和解压后字节各限 4 MiB，超限或其他格式需另行核对。没有校验 tar 内部结构、文件权限、签名或材料来源，未执行容器，未接入云仓库或 Kubernetes。要排查拉取成功后的入口错误，见[入口与 helper](#entrypoint-linux-exec)。
+
+[OCI 层顺序](https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md) · [层格式](https://github.com/opencontainers/image-spec/blob/v1.1.1/layer.md) · [DiffID 定义](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md) · [Distribution API](https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md) · [上游删除与重传测试](https://github.com/distribution/distribution/blob/9ed95e7365224025ee89365e12cf128e1f1bf965/registry/handlers/api_test.go)
 
 <a id="entrypoint-linux-exec"></a>
 

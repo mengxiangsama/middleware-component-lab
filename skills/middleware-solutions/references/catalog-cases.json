@@ -5378,5 +5378,87 @@
     "evidence": [
       "labs/sklearn-catalog-category-review/verify_eval.py"
     ]
+  },
+  {
+    "question": "目标仓库的 amd64 配置还在，拉取镜像第二层却报 404，怎样定位？",
+    "index_cues": [
+      "镜像层拉取404"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/platform_gate.py",
+      "labs/oci-registry-platform-gate/verify.py",
+      "labs/oci-registry-platform-gate/README.md"
+    ]
+  },
+  {
+    "question": "同一个 tag 重新发布后能拉了，怎样确认固定旧摘要的镜像也补回了缺层？",
+    "index_cues": [
+      "补回镜像层复查原摘要"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/verify.py",
+      "labs/oci-registry-platform-gate/README.md"
+    ]
+  },
+  {
+    "question": "镜像重新压缩后 DiffID 一样，为什么旧 manifest 还是缺层？",
+    "index_cues": [
+      "重新压缩后DiffID相同"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/verify.py",
+      "labs/oci-registry-platform-gate/platform_gate.py"
+    ]
+  },
+  {
+    "question": "每个镜像层文件都在，顺序和 config 的 diff_ids 对不上，怎么阻止交给部署？",
+    "index_cues": [
+      "镜像层顺序不符"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/platform_gate.py",
+      "labs/oci-registry-platform-gate/verify.py"
+    ]
+  },
+  {
+    "question": "嵌套索引检查完了，只验证 arm64 能否证明 amd64 的每层都能读？",
+    "index_cues": [
+      "全树只查选中平台的层"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/README.md",
+      "labs/oci-registry-platform-gate/verify.py"
+    ]
+  },
+  {
+    "question": "能直接在 ACR 上验证 2 GB 的 zstd 镜像层并启动 ACK 容器吗？",
+    "index_cues": [
+      "云仓库大体积zstd层实拉启动"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "镜像层拉取404"
+      ],
+      "scenarios": [
+        "registry-image-platform"
+      ]
+    }
   }
 ]

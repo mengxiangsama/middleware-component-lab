@@ -1,8 +1,12 @@
 """Read-only exact-platform gate for the isolated registry lab."""
 import argparse
+import gzip
 import hashlib
+import io
 import json
 import re
+import zlib
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import (HTTPRedirectHandler, ProxyHandler, Request, build_opener)
 
@@ -36,11 +40,11 @@ def get(opener, base, path, accept=None):
         with opener.open(Request(base + path, headers=headers), timeout=6) as reply:
             data = reply.read(LIMIT + 1)
             if len(data) > LIMIT:
-                raise GateError("metadata exceeds lab limit")
+                raise GateError("response exceeds lab limit")
             return data, reply.headers
     except HTTPError as e:
         raise GateError(f"registry request failed HTTP {e.code}") from e
-    except (URLError, TimeoutError, OSError) as e:
+    except (URLError, TimeoutError, OSError, HTTPException) as e:
         raise GateError("registry transport failed; no platform conclusion") from e
 
 
@@ -114,13 +118,57 @@ def select_direct(children, os_name, arch):
     return matches[0]
 
 
-def inspect_tree(root, mime, obj, target, manifest, read_config):
+def verify_layers(image, cfg, read_blob):
+    """Read small OCI layers in manifest order. No extraction or execution."""
+    entries = image.get("layers")
+    rootfs = cfg.get("rootfs")
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 16:
+        raise GateError("lab requires 1 to 16 layers")
+    if not isinstance(rootfs, dict) or rootfs.get("type") != "layers":
+        raise GateError("unsupported rootfs")
+    ids = rootfs.get("diff_ids")
+    if not isinstance(ids, list) or len(ids) != len(entries):
+        raise GateError("layer count differs from rootfs.diff_ids")
+
+    checked = []
+    for number, (entry, expected) in enumerate(zip(entries, ids), 1):
+        try:
+            key, size = descriptor(entry)
+        except GateError as error:
+            raise GateError(f"layer {number}: {error}") from error
+        media = entry.get("mediaType")
+        try:
+            if media not in (OCI + "layer.v1.tar", OCI + "layer.v1.tar+gzip"):
+                raise GateError("unsupported layer type")
+            if not isinstance(expected, str) or not DIGEST.fullmatch(expected):
+                raise GateError("invalid DiffID")
+            data = read_blob(key)
+            if len(data) != size or digest(data) != key:
+                raise GateError("blob digest/length mismatch")
+            if media.endswith("+gzip"):
+                try:
+                    with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+                        data = stream.read(LIMIT + 1)
+                except (OSError, EOFError, zlib.error) as error:
+                    raise GateError("invalid gzip layer") from error
+            if not data or len(data) > LIMIT:
+                raise GateError("empty or oversized uncompressed layer")
+            if digest(data) != expected:
+                raise GateError("DiffID mismatch")
+        except GateError as error:
+            raise GateError(f"layer {number} {key}: {error}") from error
+        checked.append({"digest": key, "size": size, "diff_id": expected})
+    return checked
+
+
+def inspect_tree(root, mime, obj, target, manifest, read_config, *, finish=None):
     """Audit every path. Repeated edges count, even when their digests are equal."""
     nodes = leaves = 0
     matches = []
+    selected = None
 
     def walk(kind, body, path, labels):
-        nonlocal nodes, leaves
+        nonlocal nodes, leaves, selected
         nodes += 1
         require_image_role(body)
         if kind in INDEXES:
@@ -163,6 +211,8 @@ def inspect_tree(root, mime, obj, target, manifest, read_config):
             raise GateError("conflicting variants along path")
         if actual == target:
             matches.append((path, config_digest))
+            # Keep one leaf for optional layer reads only after uniqueness is known.
+            selected = body, cfg
 
     try:
         walk(mime, obj, [root], ())
@@ -175,12 +225,13 @@ def inspect_tree(root, mime, obj, target, manifest, read_config):
         distinct = len({path[-1] for path, _ in matches})
         raise GateError(f"multiple matching paths at {root}: paths={len(matches)} manifests={distinct}")
     path, config_digest = matches[0]
-    return {"audit": "metadata-only", "platform": "/".join(target), "root_digest": root,
-            "path": path, "nodes": nodes, "leaves": leaves,
-            "manifest_digest": path[-1], "config_digest": config_digest}
+    report = {"audit": "metadata-only", "platform": "/".join(target), "root_digest": root,
+              "path": path, "nodes": nodes, "leaves": leaves,
+              "manifest_digest": path[-1], "config_digest": config_digest}
+    return finish(report, *selected) if finish else report
 
 
-def verify(base, repo, reference, os_name, arch, *, tree=False):
+def verify(base, repo, reference, os_name, arch, *, tree=False, check_layers=False):
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", base):
         raise GateError("lab only supports a trusted isolated loopback registry")
     if not NAME.fullmatch(repo) or not (TAG.fullmatch(reference) or DIGEST.fullmatch(reference)):
@@ -214,11 +265,24 @@ def verify(base, repo, reference, os_name, arch, *, tree=False):
         cfg = read_json(data)
         return config_digest, cfg
 
+    def finish(report, image, cfg):
+        if check_layers:
+            def read_blob(key):
+                return get(opener, base, prefix + "/blobs/" + key)[0]
+
+            try:
+                report["layers"] = verify_layers(image, cfg, read_blob)
+            except GateError as error:
+                raise GateError(f"layer check failed at {report['root_digest']} "
+                                f"manifest {report['manifest_digest']}: {error}") from error
+            report["audit"] = "metadata+selected-layers"
+        return report
+
     if tree and not all(platform_token(token) for token in (os_name, arch)):
         raise GateError("invalid target platform")
     root, mime, obj = manifest(reference)
     if tree:
-        return inspect_tree(root, mime, obj, (os_name, arch), manifest, read_config)
+        return inspect_tree(root, mime, obj, (os_name, arch), manifest, read_config, finish=finish)
     require_image_role(obj, direct_path=(root,))
     if mime in INDEXES:
         entry = select_direct(obj.get("manifests"), os_name, arch)
@@ -233,8 +297,9 @@ def verify(base, repo, reference, os_name, arch, *, tree=False):
         variant = entry["platform"].get("variant")
         if variant and cfg.get("variant") and variant != cfg["variant"]:
             raise GateError("platform variant mismatch between descriptor and config")
-    return {"platform": f"{os_name}/{arch}", "root_digest": root, "manifest_digest": child,
-            "config_digest": config_digest}
+    report = {"platform": f"{os_name}/{arch}", "root_digest": root, "manifest_digest": child,
+              "config_digest": config_digest}
+    return finish(report, obj, cfg)
 
 
 if __name__ == "__main__":
@@ -242,10 +307,13 @@ if __name__ == "__main__":
     for arg in ("url", "repo", "reference", "platform"):
         parser.add_argument(arg)
     parser.add_argument("--tree", action="store_true", help="audit all metadata paths, not runtime selection")
+    parser.add_argument("--check-layers", action="store_true",
+                        help="check the selected image's small OCI tar/gzip blobs and ordered DiffIDs")
     args = parser.parse_args()
     try:
         os_name, arch = args.platform.split("/")
-        report = verify(args.url, args.repo, args.reference, os_name, arch, tree=args.tree)
+        report = verify(args.url, args.repo, args.reference, os_name, arch,
+                        tree=args.tree, check_layers=args.check_layers)
         print(json.dumps(report, sort_keys=True))
     except (GateError, ValueError) as error:
         parser.exit(1, str(error) + "\n")
