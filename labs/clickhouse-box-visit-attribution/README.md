@@ -33,3 +33,22 @@ sh labs/clickhouse-box-visit-attribution/verify.sh
 只有合成数据；未接实际订单、真实埋点、Quick BI、集群或性能压测。付款与曝光系统的身份关联、时间同步和事件覆盖均需另外验证。
 
 参考：[ClickHouse ASOF JOIN](https://clickhouse.com/docs/sql-reference/statements/select/join#asof-join-usage)、[官方时点关联示例](https://clickhouse.com/blog/clickhouse-fully-supports-joins-part1)、[22.8.5.29 HashJoin 源码](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/Interpreters/HashJoin.cpp)。
+
+<a id="closed-attribution-report"></a>
+
+## 午夜订单归因日结：为什么昨天最后半小时也要封账？
+
+**归因闭窗要同时收齐付款和访问的范围。** 按北京时间付费日关账时，付款需当天，详情访问需当天及前一天最后 30 分钟。缺一个就待确认；授权来源明确交了一份空片段才等于没有访问。需要实时诊断时仍可跑原始归因 SQL，但不要把实时结果说成历史定稿。
+
+1. 由可信的上游为每个需要的范围出具独立的冻结版本、完整行数及内容摘要。输入用非可变的版本存储；补报发新版本而不是写回原版。小型例子用[发布代码](closed_report.py)定义的协议：每个对象按键排序、紧凑 ASCII JSON，再按规范字符串排序，保留重复、取阵列 SHA-256。实际链路要另验上游能否可靠证明完整性，不能从当前 ClickHouse 内容自行反推「已采齐」。
+2. 让单发布者核对前日尾段、当日访问、当日实付三份确切内容。少份、等量错人、付款单号重复均停发；用实际入库版本复用 [ASOF SQL](attribution.sql)，再逐单核对金额。任一片段限定最多 10,000 行；这是小型示例的限制，不是 ClickHouse 的规模上限。
+3. 通过后按报告 ID 新增一条包含结果和依据的归档，不覆盖；同号同依据回放，同号不同依据拒绝。迟到仍可另发新版，下游按指定报告号读取。此例不包含全局最新指针、并发发布锁或跨分片原子性；ClickHouse 的排序键不等于唯一约束。真实发布者须串行化，隔离原始表写权限并落实保留期。不能据此推算转化分母或退款净额。
+
+```sh
+sh labs/clickhouse-box-visit-attribution/verify.sh --closed-report
+sh labs/clickhouse-box-visit-attribution/verify.sh
+```
+
+2026-12-18，OpenAI 托管 Debian 13.7 x86_64、Python 3.12.16、真实 ClickHouse 22.8.5.29。[验证](verify_closed_report.py)核对缺前半小时、同数错人及超限拒绝发布，明确空片段可发但不产生该入口归因。旧报 101 归搜索，新报因迟到详情改为首页，两份各 2 单/300 分，原报不改，重复付款与同号换依据拒绝。合成清单与数据，未接业务采集、BI、跨库、真实发布调度或大报表。
+
+参考：[ClickHouse ASOF JOIN](https://clickhouse.com/docs/sql-reference/statements/select/join#asof-join-usage) · [INSERT INTO](https://clickhouse.com/docs/sql-reference/statements/insert-into)。

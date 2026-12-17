@@ -37,3 +37,11 @@ sh labs/clickhouse-box-visit-sales/verify.sh
 有可靠店铺、箱子、登录用户 ID 和真实付费时间时，可约定以付款前 30 分钟内最后一条合格详情作为归因。ClickHouse 先合并同人同箱同毫秒的候选，再以 ASOF LEFT JOIN 保留一单一行。同入口重复不会多算钱；付款和访问同毫秒、同时多入口或身份缺失时保留未知。午夜看板取北京时间付款日，前一天最后半小时的访问仍可匹配。不能用归因金额掩盖未采到的访问，也不能把两组总量直接相除当因果转化。
 
 [运行命令和证据](../../labs/clickhouse-box-visit-attribution/README.md) · [关联 SQL](../../labs/clickhouse-box-visit-attribution/attribution.sql) · [实测断言](../../labs/clickhouse-box-visit-attribution/verify_attribution.py)。2026-12-16 真实 ClickHouse 22.8.5.29：8 单 ¥36 中 3 单 ¥16 可归因，普通关联会把一笔 ¥1 算成 ¥3；迟到访问只改归因入口、同入口重投不改结果。无可信身份或采集证明时，沿用分开看板，未验证真实转化率、退款和发布版本。
+
+<a id="closed-attribution-report"></a>
+
+## 付费日已结算，缺前一天最后半小时的访问能发归因报表吗？
+
+**先别发历史定稿。** 30 分钟归因跨日时，需要核对当日付款、当日详情和前一天最后半小时详情的独立冻结清单。清单没到不等于没访问，同样行数也不保证内容一致。等范围齐了再封版；补报另发新报告，原版仍可对账。不具备独立清单时只做[实时诊断](#paid-view-attribution)或分开展示。
+
+[接入与命令](../../labs/clickhouse-box-visit-attribution/README.md#closed-attribution-report) · [封版及归档](../../labs/clickhouse-box-visit-attribution/closed_report.py) · [实测](../../labs/clickhouse-box-visit-attribution/verify_closed_report.py)。ClickHouse 22.8.5.29 验证缺尾段和等量错人拒发；迟到仅改入口，两版都为 2 单/300 分。合成冻结输入、单写者，未验实际采集、退款或 BI。

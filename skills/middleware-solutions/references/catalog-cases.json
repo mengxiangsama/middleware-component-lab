@@ -6239,5 +6239,20 @@
       "labs/mysql-shipment-shift-coverage/cutoff_observation.py",
       "labs/mysql-shipment-shift-coverage/verify_cutoff_observation.py"
     ]
+  },
+  {
+    "question": "箱子订单做归因闭窗时缺前一天最后半小时的详情怎么办？迟到详情要另发归因新报吗？",
+    "index_cues": [
+      "归因闭窗缺前一天最后半小时",
+      "迟到详情另发归因新报"
+    ],
+    "scenarios": [
+      "box-visit-sales-scope"
+    ],
+    "evidence": [
+      "labs/clickhouse-box-visit-attribution/README.md",
+      "labs/clickhouse-box-visit-attribution/closed_report.py",
+      "labs/clickhouse-box-visit-attribution/verify_closed_report.py"
+    ]
   }
 ]
