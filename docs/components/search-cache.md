@@ -1448,7 +1448,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 - **按历史报价计算发货成本**。先用供应商和货品匹配，再用 `ASOF LEFT JOIN` 取不晚于发货时间的最近一条生效成本。运行 [ClickHouse ASOF JOIN 发货成本](../../labs/clickhouse-asof-shipment-cost/README.md)，核对历史价、未来价排除、缺少成本和真实零价。[ClickHouse ASOF JOIN](https://clickhouse.com/docs/reference/statements/select/join#asof-join-usage)
 - **箱子订单按最近详情归因**。按店铺、箱子与可信会员，用 ASOF LEFT JOIN 为付款找最近的合格详情，金额保留一单一次。见[关联、歧义和午夜边界实测](../scenarios/box-visit-sales-scope.md#paid-view-attribution)。 另见[跨日覆盖和报告换版](../scenarios/box-visit-sales-scope.md#closed-attribution-report)。
-- **增量汇总**。物化视图对新写入批次计算聚合状态，目标表用 `AggregatingMergeTree` 保存。查询用 `...Merge` 函数合并同组的状态。[ClickHouse + chDB 支付实验](../../labs/clickhouse-payment-rollup/README.md)验证旧数据回填、跨批次去重和按北京时间分日。
+- **增量汇总**。物化视图对新写入批次计算聚合状态，目标表用 `AggregatingMergeTree` 保存。查询用 `...Merge` 函数合并同组的状态。[ClickHouse + chDB 支付实验](../../labs/clickhouse-payment-rollup/README.md)验证旧数据回填、跨批次去重和按北京时间分日。会重投、改日或更正买家时，见[支付日报重建与换表恢复](../scenarios/daily-sales-day-boundary.md#payment-rebuild)。
 
 ## pgvector
 

@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | MySQL：原始时间范围 + 北京日期聚合 | 直接查订单或支付事实，日期少，已有或能评估合适的索引；先保证口径正确 | [MySQL 样例](../../labs/mysql-daily-sales-range/README.md)，校验临界时刻、补零和读取行数 |
 | MySQL 毫秒资金事实：按收款与退款各自的生效日 | 已能取得可信生效时间，且要区分毛收款、退款和下单金额；缺时间需对账 | [收款与退款发生日实测](../../labs/mysql-daily-sales-range/README.md#movement-clock) · [资金日报 SQL](../../labs/mysql-daily-sales-range/movement.sql) |
-| ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；有可靠输入和回填边界，退款或更正需另设计 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
+| ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；适合每笔只进一次、不会更正且回填边界明确的场景 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
+| ClickHouse 可更正支付日报 | 有权威版本、数据量允许整批重算且看板读得多 | [按支付身份重建，核对买家集合后换表](#payment-rebuild)，单发布者 |
 
 ## 接入顺序
 
@@ -32,3 +33,16 @@
 **建议：** 先用权威「支付渠道＋商户＋交易号」核对，加出来的是已核实部分、不是全部实收。同一身份的金额、会员、实付时间一致才计一笔。解析不了或冲突先单列，不按金额去重，也不要先按某天剪掉参与核对的来源行。有可靠且唯一的支付事实表时，直接从该表聚合更简单。
 
 [两来源 MySQL 8.0.46 核对与日报实测](../../labs/mysql-payment-source-reconciliation/README.md) · [身份核对 SQL](../../labs/mysql-payment-source-reconciliation/reconcile.sql) · [日报汇总 SQL](../../labs/mysql-payment-source-reconciliation/daily.sql)：三笔各 ¥7，直接相加 ¥28，按金额去重 ¥7，核实结果 ¥21；新增可核实映射后 ¥24，但仍有待核对。没有接 Quick BI、生产数据、真实渠道或退款。
+
+<a id="payment-rebuild"></a>
+
+## 支付数据会重投、改买家或跨天换渠道，日报怎样纠错？
+
+**解决什么问题？** 一笔款从昨晚 app 改到今天 web，旧日不能残留。只改买家也可能改变区间去重人数，即使每天的金额、笔数、人数都相同。
+
+**建议怎么使用？** 已有唯一、只追加的支付事实时，用[原增量视图](../../labs/clickhouse-payment-rollup/verify.py)。来源允许更正且读取不频繁时，可直接按最高版本查明细。小型看板反复查询、需要失败时沿用上版时，选[封存、重建与发布](../../labs/clickhouse-payment-rollup/rebuild.py)。代价是整批扫描、去重集合和额外存储。多来源先做[支付身份核对](#payment-source-reconciliation)，实际退款按资金发生日处理，不能把退款当作误记撤销。
+
+- 确认历史齐全后，由一个任务发布。按商户和收款号合并同版重投，同一版本内容冲突就停止发布。按最高版本选整行，再看有效性、北京日期和渠道。ClickHouse 用独立汇总表重算，区间合并买家状态，不能加各日人数。逐组检查买家集合，避免人数对上却认错人。
+- 切换前记录批号及输入、旧表、候选表 UUID。进程中断后先查线上 UUID，已切换就返回原结果，未切换就核对原计划并继续发布。整批历史缺失保留上版，历史齐全且全部撤销才发空结果。
+- 仓库根目录按[固定依赖](../../labs/clickhouse-payment-rollup/requirements.txt)准备 Python 3.13 虚拟环境，执行 `.venv-clickhouse/bin/python -B labs/clickhouse-payment-rollup/verify_rebuild.py`。[断言](../../labs/clickhouse-payment-rollup/verify_rebuild.py)与[复现命令、查账 SQL 和输出](../../labs/clickhouse-payment-rollup/README.md#rebuild)覆盖重投、身份纠正、跨日迁移与两次进程退出。
+- 2026-12-18，macOS arm64、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。两笔共 3100 分，纠正买家后区间人数从 1 变 2。改日、改入口和金额后只剩次日 web 两笔 3400 分。未验外部付款、MySQL 同步、多发布者或集群切换。

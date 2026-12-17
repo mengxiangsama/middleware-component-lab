@@ -34,7 +34,7 @@ python3.13 -m venv .venv-clickhouse
 | 2026-11-24 | app | 3 | 5500 | 2 |
 | 2026-11-24 | web | 1 | 900 | 1 |
 
-实验用每行代表一笔付款的追加明细。重复输入需要接入方按业务事件处理。已写入数据的修改、删除和退款需要另行设计汇总更新方式。实验范围为本地 ClickHouse SQL 和单机表，不涉及集群延迟或查询性能基准。
+实验用每行代表一笔付款的追加明细。若会重投或改写支付事实，另见[按版本重建与切换](#rebuild)。真实退款需要另按业务口径处理。实验范围为本地 ClickHouse SQL 和单机表，不涉及集群延迟或查询性能基准。
 
 ## 实测记录
 
@@ -44,3 +44,57 @@ python3.13 -m venv .venv-clickhouse
 
 - [ClickHouse 增量物化视图](https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view) · [AggregatingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/aggregatingmergetree)
 - [chDB 4.0.2 发行版](https://github.com/chdb-io/chdb/releases/tag/v4.0.2) · [chDB Session 用法](https://github.com/chdb-io/chdb)
+
+<a id="rebuild"></a>
+
+## 支付日报重投或纠错后，怎样把旧金额和旧买家一起移走？
+
+**解决什么业务问题？** 同一笔付款重投，买家数看起来正确，金额却多了一笔。还有一种更隐蔽的错误，两天各有一名买家，改正身份后各天人数都不变，整个区间却应从一人变为两人。
+
+**建议怎么使用？** 能保证每笔只写一次且从不更正，保留上面的增量视图。小报表偶尔读取，直接查当前明细更简单。若更正会跨天或改渠道，且看板需要反复查询、失败时仍能读上一次完整结果，可按封闭历史重建独立的汇总表，再一次切换。代价是全量扫描、精确买家集合和新旧两份以上的存储。这里没有给原物化视图换目标，也没有测在线迁移。
+
+### 数据契约与接入位置
+
+1. **核对支付身份。** 本例限定同一支付系统、单一币种，共用一套买家编号。正整数商户号和收款流水号共同标识一笔钱，`channel` 是可纠正的业务入口。多支付机构要把机构加入身份，拆单或多次实付不能用订单号代替。上游若有两份来源，先[核对同一笔收款](../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)。业务端提供权威递增的单笔版本、UTC 实付秒、入口、正整数买家号、非负整数分和是否计入。误记撤销用更高版本标为 0，真实退款另按[资金发生日](../mysql-daily-sales-range/README.md#movement-clock)核算。
+2. **批处理封存。** 在[重建代码](rebuild.py)中，`init` 建立独立 Atomic 数据库。来源核齐后由唯一发布者按严格递增批号调用 `seal` 冻结历史，每批只建一次，之后禁止改写。批号与流水版本不同。所有版本都检查，同笔同版同内容可重投，同版异内容拒发。没有任何历史也拒发。已完整覆盖但全部被撤销才允许空结果。非空不能证明齐全，来源缺日或停采时须由上游暂停发布并标记旧版时间。
+3. **重算与验收。** `current` 按收款键取最高版本的整个元组，随后才筛有效性、转北京日和分渠道。复用[原汇总 SQL](verify.py) 的状态列，每次新建空表。所有有效款的总和先用 UInt128 检查，避免原 UInt64 状态溢出。独立参照用版本倒序和 `LIMIT 1 BY` 选当前明细。除逐组和区间三项指标外，`audit` 还合并候选和参照的买家状态。两个集合各有一人，若并集有两人，说明认错了人，即使全期人数也相等仍拒发。
+4. **切换与恢复。** `publish` 验收后在 `pay.plans` 记录批号、输入表、原表和候选表的 UUID，再用一次 `EXCHANGE TABLES` 切换。若生成计划前中断，可用同份输入另建空表。写入计划后中断，先核对 `system.tables`，只在原表仍在线、输入表和候选表身份匹配且重新验收通过时继续发布。候选已在线且原输入身份一致就返回已发布。盲目重做交换会把旧表换回。旧批次不能覆盖新版，未结计划挡住新批次，身份异常需人工核对。UUID 识别表，不能检测同表原地改写。
+
+### 复现和查账
+
+在仓库根目录按上文安装[固定依赖](requirements.txt)。逐个运行，避免同时启动多套嵌入式实例。[验证脚本](verify_rebuild.py)自行创建临时库，先跑原例，再启动子进程，在写计划后和交换返回后分别以 81、82 直接退出。父进程重新打开同一目录核对，整条命令应返回 0 并清除测试目录。
+
+```sh
+.venv-clickhouse/bin/python -B labs/clickhouse-payment-rollup/verify_rebuild.py
+```
+
+在脚本的会话内，日表用 `daily(db)` 核对，整个区间用 `period(db)`。后者等价于下列第一条查询。若只看部分日期，在合并前用 `paid_day` 限定范围。第 2 批切换后，线上 UUID 应等于该批的候选 UUID。
+
+```sql
+SELECT countMerge(orders_state), sumMerge(amount_state), uniqExactMerge(buyers_state)
+FROM pay.live;
+
+SELECT candidate FROM pay.plans WHERE batch = 2;
+SELECT uuid FROM system.tables WHERE database = 'pay' AND name = 'live';
+```
+
+2026-12-18，macOS 26.5 arm64、CPython 3.13.7、chDB 4.0.2、ClickHouse 25.8.2.1，合成数据。原例 11 月 24 日 app 重投 1900 分，买家数没变但多算一笔。另用两商户同号付款，12 月 17 日 23:59:59 的 app 1200 分与次日零点的 web 1900 分最初都属于 7 号。首笔更正给 42 号后，区间买家从 1 变 2。再把首笔移到次日 web 并改为 1500 分，旧组消失。以下三项依次为笔数、分、去重买家数。
+
+```text
+PASS append-only replay: app 3/5500/2 -> 4/7400/2
+PASS two merchants, same payment number, replay collapsed, daily buyers sum=2, period 2/3100/1
+PASS duplicate state and wrong buyer with identical daily AND period totals rejected
+PASS exit 81 before exchange: old report retained, newer plan and replaced input blocked
+PASS exit 82 after exchange: replay kept UUID, same daily totals, period buyers 1 -> 2
+PASS midnight + channel + amount correction: old app gone, web 2/3400/2
+PASS recording errors withdrawn: 1/1900/1 then empty 0/0/0, no revival
+PASS UInt64 overflow blocked, corrected total 501, superseded revision conflict blocked
+PASS empty input blocked, previous 2/501/1 intact
+PASS temporary payment database removed
+```
+
+连续运行反例时曾在重开库时遇到 `ASYNC_LOAD_WAIT_FAILED`，没有把加载异常算作业务断言。脚本在本次 Session 内关闭异步加载，前台和后台加载线程池各设为 1，并从 `system.server_settings` 核对。这些设置仅用于本机复现，参见[服务设置](https://clickhouse.com/docs/operations/server-configuration-parameters/settings)。
+
+本例只验证本机单发布者、不可变完整历史和单次查询。未验证多进程并发发布、上游封账、交换语句执行中断电、集群副本、保留期与生产性能。脚本随临时库清除候选和旧表。实际回收前须保留待恢复计划依赖的表和审计凭据。
+
+参考 [增量物化视图](https://clickhouse.com/docs/materialized-view/incremental-materialized-view)、[argMax 的并列语义](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)、[精确去重](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)、[状态合并](https://clickhouse.com/docs/sql-reference/aggregate-functions/combinators)、[Atomic 表身份](https://clickhouse.com/docs/engines/database-engines/atomic)、[EXCHANGE](https://clickhouse.com/docs/sql-reference/statements/exchange) 和 [system.tables](https://clickhouse.com/docs/operations/system-tables/tables)。

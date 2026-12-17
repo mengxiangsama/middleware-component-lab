@@ -1724,6 +1724,61 @@
     "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/stock_view.lua"]
   },
   {
+    "question": "支付看板重复投了一笔后金额多了，买家数却没变，增量视图会自己改回来吗？",
+    "index_cues": ["支付日报重投多算金额但买家数不变"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "两个商户给了相同的收款流水号，同一买家又跨渠道付款，日报如何去重？",
+    "index_cues": ["不同商户同号付款与跨渠道买家去重"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "纠正了一笔实付的会员号，两天每天各有一人，为什么区间付款人数从一变成二？",
+    "index_cues": ["更正付款人后每天人数不变区间变了"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "新报表各天和全期的金额、笔数、人数都能对上，能发现把钱算错人吗？",
+    "index_cues": ["支付日报同数错人核对买家集合"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "将昨晚的 app 实付移到今天零点的 web 并改金额，昨天的日报怎么清掉旧记录？",
+    "index_cues": ["实付更正跨日换渠道要清旧桶"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "收款误记全部撤销后还收到旧版，怎样区分日报真的归零和历史断流？",
+    "index_cues": ["付款误记撤销归零与空输入停发"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "支付看板换表前后发布进程退出，再跑一次怎么避免把旧报表换回来？",
+    "index_cues": ["支付报表换表中断按UUID恢复"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "旧版支付流水出现两个买家，但最新版本一致，或者汇总金额超出无符号整数，还能发布吗？",
+    "index_cues": ["支付日报历史同版冲突和总分溢出"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_rebuild.py", "labs/clickhouse-payment-rollup/verify.py", "labs/clickhouse-payment-rollup/requirements.txt", "labs/clickhouse-payment-rollup/README.md"]
+  },
+  {
+    "question": "分布式支付集群断电时，能保证多副本同时换表且跨地域读取都自动回到同一批吗？",
+    "index_cues": ["跨地域支付汇总断电多副本原子换表"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["支付报表换表中断按UUID恢复"], "scenarios": ["daily-sales-day-boundary"]}
+  },
+  {
     "question": "MySQL 销售日报补零后凌晨付款还算成昨天，用时间戳取模会少扫记录吗？",
     "index_cues": ["北京时间销售日报", "凌晨金额串日", "时间戳取模", "原始时间范围"],
     "scenarios": ["daily-sales-day-boundary"],

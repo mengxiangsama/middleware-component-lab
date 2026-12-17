@@ -479,7 +479,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 球星卡四位小数价格的第一笔变化怎样算 | [ClickHouse 价格窗口前值](labs/clickhouse-price-window-predecessor/README.md)，保留区间起点前最新价并处理同毫秒顺序。 |
 | 商品下架后为什么不能提前按在售过滤 | [ClickHouse 商品版本与下架](labs/clickhouse-catalog-delisting-order/README.md)，对照先选最新与提前过滤复活旧价。 |
 | 商品详情怎样找同门店同仓的在售相似商品 | [PostgreSQL + pgvector](labs/pgvector-product-search/README.md)，运行 `sh labs/pgvector-product-search/verify.sh` 核对筛选范围、余弦距离和排序。 |
-| 支付看板怎样增量汇总并跨批去重 | [ClickHouse + chDB](labs/clickhouse-payment-rollup/README.md)，用 Python 核对北京时间分日、回填和买家去重。 |
+| 支付看板怎样跨批去重，改买家或改日后怎样重算 | [只追加的增量汇总](labs/clickhouse-payment-rollup/README.md) · [可纠错的支付日报](docs/scenarios/daily-sales-day-boundary.md#payment-rebuild) |
 | 优惠券发给谁，怎样排除退款和测试账号、处理会员退出 | [定向发券与撤回](docs/scenarios/coupon-claim-quota.md#targeted-audience)用 MySQL 复核当前资格。 [RoaringBitmap + Java 发券人群](labs/roaring-bitmap-coupon-audience/README.md)，运行 `./mvnw -B -ntp -f labs/roaring-bitmap-coupon-audience/pom.xml clean test` 核对交集、剔除和名单恢复。 |
 | 发货批次重放或旧版本晚到时怎样更新数据湖 | [Delta Lake + PyArrow MERGE](labs/delta-rs-shipment-merge/README.md)，按教程运行单元测试，核对行数、费用和 Delta 提交历史。 |
 | 发货金额补录后怎样复算结账时的旧报表 | [Iceberg + PyIceberg + Parquet](labs/iceberg-shipment-snapshots/README.md)，安装实验依赖后运行 `python labs/iceberg-shipment-snapshots/verify.py` 比较快照金额。 |
