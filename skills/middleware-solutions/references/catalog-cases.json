@@ -139,6 +139,49 @@
     "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify_restart.py"]
   },
   {
+    "question": "仓库已经扣了两件，库存预留消息还没确认进程就挂了，换个消费者接手会再扣吗？",
+    "index_cues": ["预留已扣库存未确认就宕机"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_recovery.py", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "库存预留写到一半和提交之后分别强停，怎么知道接管时要扣货还是只补确认？",
+    "index_cues": ["库存预留提交前后强停接管"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_recovery.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "同一预留号换了消息 ID，但数量从两件改成三件，能按重投直接确认吗？",
+    "index_cues": ["预留消息同号改数量或SKU"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_recovery.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "异步预留抢最后一件，没抢到的消息在补货后重新投递，能直接改成有货吗？",
+    "index_cues": ["异步预留缺货后补货重投"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_recovery.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "另一个仓库消费者接管了扣库存消息，原进程恢复后迟到的确认会清掉谁的待办？",
+    "index_cues": ["库存预留旧消费者迟到确认"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_recovery.py", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "预留号冲突没登记成功，或者库存库写锁忙了，消息此时可以确认吗？",
+    "index_cues": ["库存冲突登记失败或写锁忙"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_recovery.py", "labs/redis-stream-owner-ack-guard/ack.lua"]
+  },
+  {
+    "question": "能直接从已经裁掉正文的库存流恢复每笔预留，并保证跨库订单和付款也一起提交吗？",
+    "index_cues": ["库存流裁剪后自动找回正文并跨库提交订单付款"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["预留已扣库存未确认就宕机"], "scenarios": ["checkout-stock-reservation"]}
+  },
+  {
     "question": "两个用户都看见最后一件、同时结算，MySQL 如何防止超卖？",
     "index_cues": ["最后一件库存", "下单超卖", "MySQL扣库存"],
     "scenarios": ["checkout-stock-reservation"],

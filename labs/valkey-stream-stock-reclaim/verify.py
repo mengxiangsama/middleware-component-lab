@@ -1,5 +1,6 @@
 """Recover an unacknowledged stock event on an isolated Valkey."""
 from contextlib import closing
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import socket
@@ -9,23 +10,32 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
-STREAM, GROUP = "lab:stock:events", "projection"
-FIELDS = ["event_id", "reserve-101", "units", "2"]
+from reservation import GROUP, STREAM, handle, initialize, ticket
 
 
-def run_case(root, server, cli):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = str(probe.getsockname()[1])
+FIELDS = ["event_id", "reserve-101", "sku", "red", "units", "2"]
 
-    def call(*words, mode="--json"):
+
+@dataclass(frozen=True)
+class Command:
+    cli: str
+    port: str
+
+    def call(self, *words, mode="--json"):
         return subprocess.run(
-            [cli, "-2", "-e", mode, "-h", "127.0.0.1", "-p", port, *words],
+            [self.cli, "-2", "-e", mode, "-h", "127.0.0.1", "-p", self.port, *words],
             timeout=5, capture_output=True, text=True, check=True,
         ).stdout
 
-    def cmd(*words):
-        return json.loads(call(*words))
+    def __call__(self, *words):
+        return json.loads(self.call(*words))
+
+
+def run_case(root, server, cli, exercise):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = str(probe.getsockname()[1])
+    cmd = Command(cli, port)
 
     with (root / "server.log").open("w+") as log:
         process = subprocess.Popen(
@@ -40,7 +50,7 @@ def run_case(root, server, cli):
                     log.seek(0)
                     raise AssertionError(log.read())
                 try:
-                    info = call("INFO", "server", mode="--raw")
+                    info = cmd.call("INFO", "server", mode="--raw")
                 except subprocess.CalledProcessError:
                     sleep(.03)
                     continue
@@ -49,7 +59,7 @@ def run_case(root, server, cli):
                 break
             else:
                 raise AssertionError("isolated Valkey failed to start")
-            verify_stock_events(root / "warehouse.db", cmd)
+            exercise(root / "warehouse.db", cmd)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -60,26 +70,24 @@ def run_case(root, server, cli):
                     process.wait(timeout=4)
 
 
-def apply(db, fields):
-    event_id, change = fields[1], int(fields[3])
-    with db:
-        inserted = db.execute("INSERT INTO processed VALUES (?) ON CONFLICT DO NOTHING",
-                              (event_id,)).rowcount
-        if inserted:
-            db.execute("UPDATE stock SET units = units - ?", (change,))
-    return inserted
-
-
 def verify_stock_events(path, cmd):
     assert cmd("XGROUP", "CREATE", STREAM, GROUP, "0-0", "MKSTREAM") == "OK"
     msg_id = cmd("XADD", STREAM, "*", *FIELDS)
-    assert cmd("XREADGROUP", "GROUP", GROUP, "A", "COUNT", "1", "STREAMS", STREAM, ">") == [
-        [STREAM, [[msg_id, FIELDS]]]
-    ]
-    with closing(sqlite3.connect(path)) as db, closing(sqlite3.connect(path)) as reader:
-        db.executescript("CREATE TABLE processed (event_id TEXT PRIMARY KEY NOT NULL);"
-                         "CREATE TABLE stock (units INTEGER NOT NULL); INSERT INTO stock VALUES (7);")
-        assert apply(db, FIELDS) == 1
+    received = cmd("XREADGROUP", "GROUP", GROUP, "A", "COUNT", "1", "STREAMS", STREAM, ">")
+    assert received == [[STREAM, [[msg_id, FIELDS]]]]
+    initialize(path)
+    with closing(sqlite3.connect(path, isolation_level=None)) as reader:
+        reader.execute("INSERT INTO stock VALUES ('red',7)")
+
+        def interrupted():
+            raise InterruptedError("simulate lost ACK")
+
+        try:
+            handle(cmd, path, ticket(cmd, "A", received[0][1][0]), after_commit=interrupted)
+        except InterruptedError as exc:
+            assert str(exc) == "simulate lost ACK"
+        else:
+            raise AssertionError("expected interruption")
         assert reader.execute("SELECT units FROM stock").fetchone() == (5,)
         assert cmd("XPENDING", STREAM, GROUP)[0] == 1
         # Simulate A leaving after DB commit, before ACK: do not ACK as A.
@@ -96,18 +104,17 @@ def verify_stock_events(path, cmd):
         assert cursor == "0-0" and claimed == [[msg_id, FIELDS]] and deleted == []
         pending = cmd("XPENDING", STREAM, GROUP, "-", "+", "10")
         assert len(pending) == 1 and pending[0][:2] == [msg_id, "B"] and pending[0][3] == 2
-        assert apply(db, claimed[0][1]) == 0
+        assert handle(cmd, path, ticket(cmd, "B", claimed[0])) == ("RESERVED", 1)
         assert reader.execute("SELECT units FROM stock").fetchone() == (5,)
-        assert reader.execute("SELECT event_id FROM processed").fetchall() == [("reserve-101",)]
-        assert cmd("XACK", STREAM, GROUP, msg_id) == 1
+        assert reader.execute("SELECT event_id FROM receipt").fetchall() == [("reserve-101",)]
         assert cmd("XPENDING", STREAM, GROUP)[0] == 0 and cmd("XLEN", STREAM) == 1
         print("pending A -> B; deliveries=2; SQLite stock 7 -> 5 -> 5; pending=0; stream=1")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 3 or not __debug__:
         raise SystemExit("usage: verify.py /path/to/valkey-server /path/to/valkey-cli")
     with TemporaryDirectory(prefix="valkey-stock-reclaim-") as directory:
         tmp = Path(directory)
-        run_case(tmp, sys.argv[1], sys.argv[2])
+        run_case(tmp, sys.argv[1], sys.argv[2], verify_stock_events)
     assert not tmp.exists()

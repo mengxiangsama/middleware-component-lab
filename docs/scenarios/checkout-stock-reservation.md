@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL 8.0 / InnoDB 条件更新 + 唯一请求键 | 现有关系库可承担原子库存及订单；热点行会串行，需监控等待和事务耗时 | [Java/JDBC 可运行示例](../../labs/mysql-checkout-reservation/README.md)：库存竞争、同键重试、改数量冲突和回滚 |
 | 先读数据库行并显式加锁，再执行复杂业务规则 | 当必须在锁内读取多个当前值并依据其组合决策时考虑；锁持有时间更长，需统一加锁顺序 | 候选，未在本场景单独实测 |
+| [异步预留消息的接管](#worker-recovery) | 已有入队请求，库存端只裁决一条单 SKU 申请，可接受异步返回结果 | Valkey Streams + SQLite 单机联调，覆盖实际进程强停、重投、冲突和余量竞争 |
 | Redis 预占再异步落库 | 适合有非常热 SKU 且能承担库存状态同步与补偿的架构；缓存扣减成功不等于订单已落库 | 本场景未联调，不作为已验证的接入方案 |
 
 [锁超时和死锁重试](../../labs/mysql-checkout-reservation/README.md#lock-retry)补验真实 1205/1213、先完整回滚再用原键开启新事务、重试次数用尽不留半张订单。不把提交结果不明当作普通锁错误。
@@ -54,3 +55,17 @@
 [MySQL 8.0.46 运行命令与可核对结果](../../labs/mysql-checkout-region-rule/README.md) · [完整事务和竞争断言](../../labs/mysql-checkout-region-rule/check.py)。实测规则、地址或提交先行时的等待与结果，未接真实配送接口；库存预留、券和事件表是同事务占位记录。[发货地址快照](shipment-address-snapshot.md)则解决已下单后的履约地址归属。
 
 如果购物车在下单前**已经真实冻结库存**，不要重复扣减。见[原冻结归属移交](cart-hold-quantity.md#order-handoff)，同库可按[整单](cart-hold-quantity.md#multi-order-handoff)交接。订单和库存分库时见[单份预留的裁决](cart-hold-quantity.md#cross-db-verdict)，[查单结果有歧义](cart-hold-quantity.md#ambiguous-verdict)就保留冻结，按原号复查。
+
+<a id="worker-recovery"></a>
+
+## 库存已经扣了，预留消息还没确认，接手会再扣一次吗？
+
+**先确定扣的是哪份库存。** 如果要求下单时同时建单并预留，优先用上面的 MySQL 同库事务。若下单服务已经把单 SKU 预留请求交给异步队列，库存端需要在消费失败时按原预留号恢复。这里验证 Valkey Streams 消费者组和 SQLite 单库的处理方式。它不涵盖生产者投递保证、Redis 先扣后写库、跨库下单或订单超时释放。
+
+1. 消费者拿到新条目或接管超时条目，都执行[同一库存事务](../../labs/valkey-stream-stock-reclaim/reservation.py)。把稳定的预留号绑定 SKU 和数量。首次请求按余量条件更新，并在同一事务保存成功或缺货回执。重发换消息 ID 也查原结果。
+2. 同号改数量或 SKU，先持久化冲突再确认，保留原回执交给人工核对。真正修改已冻结数量查[购物车改量](cart-hold-quantity.md)。本例缺货是终态，补货不会让旧拒绝自动变成预留。
+3. 接管时旧消费者可能仍在写库。锁忙、提交不明或冲突记录写失败时不确认。接管者用原号重读。提交成功后用[确认脚本](../../labs/redis-stream-owner-ack-guard/ack.lua)在 Valkey 内同时核对消费者和投递次数，迟到的旧确认不能移掉新持有者的待办。该脚本只管消息确认，库存去重仍依赖业务库。
+
+在仓库根运行 `sh labs/valkey-stream-stock-reclaim/verify.sh`。见[依赖、步骤与输出](../../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)、[运行脚本](../../labs/valkey-stream-stock-reclaim/verify.sh)、[接管对照](../../labs/valkey-stream-stock-reclaim/verify.py)及[强停、抢最后一件与回执核对](../../labs/valkey-stream-stock-reclaim/verify_recovery.py)。
+
+2026-12-18，macOS arm64、Valkey 8.1.12、SQLite 3.50.4。提交前强停后库存 7 → 7 → 5，提交后确认前强停为 7 → 5 → 5，两种情况各一份回执。并发抢一件只有一个成功。未验证生产流量、流裁剪、集群切换或真实订单接入。只关心页面收到旧库存时查[展示快照](stock-display-out-of-order.md)。

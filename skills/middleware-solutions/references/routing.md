@@ -112,6 +112,7 @@
 | 支付交易号只差大小写，MySQL 唯一键把两笔合成一笔 | [按原号字节核对](../../../docs/scenarios/payment-notify-idempotency.md#opaque-payment-keys) | 先确认渠道的等价规则，不把同订单同金额当重投；第二笔只进待对账，不是退款或跨来源报表匹配。 |
 | 支付宝回调验签成功，金额、应用、商户或订单不匹配 | [验签后的入账核对](../../../docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) | 签名只认证内容，只有可信渠道身份和本地订单匹配才能进入事务；不是退款查单。 |
 | 支付宝 App 生成支付串，查单不存在，库存快到期 | 先查 [App Pay 签名串与对账](../../../docs/scenarios/payment-notify-idempotency.md#alipay-app-orderstring)，再查[到期关单](../../../docs/scenarios/order-unpaid-timeout.md) | 区分签名、本地库存截止、渠道终态；本地签名验证不等于支付宝关单或实际扣款。 |
+| 异步库存预留已扣未确认、旧消费者迟到确认、补货后旧申请又被投递 | [按预留回执接管](../../../docs/scenarios/checkout-stock-reservation.md#worker-recovery) | 已入队单 SKU 申请核对业务号、SKU 和数量。同步建单查[结算事务](../../../docs/scenarios/checkout-stock-reservation.md)，页面旧库存查[展示快照](../../../docs/scenarios/stock-display-out-of-order.md)，发货工单改派查[任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
 | Broker 停机时下架，恢复后补投并收到旧库存 | [下架补投与 Redis 版本守卫](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-delist-recovery) | 区分 MySQL 未发、Broker 未确认与 Redis 陈旧；不是下单扣减，也不把单 Broker 当成集群故障验证。 |
 | 下架事件已写 JetStream 但 PubAck 没到、超过去重窗口再发 | [库存下架发布确认与业务判重](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback) | 区分发布确认和消费确认；用原业务 ID 复投，Redis 按业务版本拒绝迟到库存，不用 Stream 序号。 |
 | Redis 恢复旧 RDB，先前已处理下架的商品又显示可售 | [受控恢复隔离旧缓存代](../../../docs/scenarios/stock-display-out-of-order.md#rdb-old-stock-recovery) | Redis 实际回退，不是单纯漏掉新消息或排序问题；先停止旧代读取，主库确认再上线。 |

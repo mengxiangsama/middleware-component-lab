@@ -1207,9 +1207,11 @@ test ! -e "$lab_dir"
 - Valkey 提供共享内存键值服务。用支持目标拓扑的客户端或 `valkey-cli` 连到测试实例，从 `PING`、`SET`、`GET` 和 `TTL` 验证基本读写和过期，再测试应用实际使用的脚本、数据类型和命令。[命令参考](https://valkey.io/commands/)
 - Redis 迁移到 Valkey 前按版本核对 RESP、命令、脚本、模块及 RDB/AOF 格式。异步复制切换时有数据丢失窗口，验证存量键值、TTL、持久化恢复和故障转移后的读写。[Valkey 迁移指南](https://valkey.io/topics/migration/) · [Valkey 复制](https://valkey.io/topics/replication/)
 
-### 按分数截榜并保留并列
+### 库存已扣，消息还没确认
 
-消费者组接管库存待确认消息时，仍需业务库按事件去重。运行 [Valkey Streams + SQLite 接管库存事件](../../labs/valkey-stream-stock-reclaim/README.md)，核对未确认转移、重复投递与扣库存只生效一次。
+[异步库存预留接管](../scenarios/checkout-stock-reservation.md#worker-recovery)按预留号核对 SKU、数量和业务结果，再校验当前持有者。见 [Valkey Streams + SQLite 强停实测](../../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)。
+
+### 按分数截榜并保留并列
 
 同分时有序集合的默认成员顺序未必等于业务 ID 顺序。运行 [Valkey 仓库排行榜](../../labs/valkey-warehouse-leaderboard-ties/README.md)，核对固定 K 名与末位同分全部展示的差别。
 
