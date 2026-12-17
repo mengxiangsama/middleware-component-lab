@@ -164,3 +164,24 @@ PASS review queue: seq=5 WAIT_TURN -> REVIEW -> cleared, seq=3 LATE applied=30 n
 **2026-12-17 实测**：OpenAI 托管 Linux x86_64，MySQL 8.0.46、JetStream 2.15.3、PyMySQL 1.1.2、nats-py 2.13.0。[断言](verify_retire.py)用真实保留上限 1：A 收到 PubAck 后被 B 挤掉，A 无 Inbox 被保留；B 入账 5 件并归档。补发 A 两次，A 只入账 6 件；核对不符不能归档；回滚不移原文，随后成功归档，两条历史、两条 Inbox。未验集群、自动补扫、跨库、实际承运商或多投影。
 
 [JetStream 保留限制](https://docs.nats.io/nats-concepts/jetstream/streams) · [MySQL 事务](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
+
+<a id="retire-all-projections"></a>
+
+## 发货看板显示了，计费没收到：何时回收原事件？
+
+**建议：在发货事务里冻结必达下游名单，以每个下游的事务回执决定回收，不以第一条 ACK 决定。** 看板和计费用两个不同的 JetStream durable。一个下游可用多个实例共享自己的 durable，但两个独立业务不能共享同一个 durable 去抢任务。此例使用默认 LimitsPolicy；不采用只让一组消费者取走每条消息的 WorkQueuePolicy。两路都提交后，才把原事件从热补发区移入历史。只有一路必达时，[单下游版](#receipt-retirement)更简单；看到 PubAck 即移档只适用于允许丢失该结果且不承诺修复的通知，不适合必达计费。
+
+1. 按[原发送路径](../../docs/scenarios/shipment-outbox-event.md)建表，引入 [多下游表](projection-retirement.sql)。在更新发货状态的同一事务调用 [`stage_with_roster`](projection_retirement.py)，保存每个必达投影的稳定身份，例如 `display-v1` 和 `billing-v1`。以后配置变动只影响新事件；不能把旧事件的名单改小以便快速回收。
+2. 发布原内容。每个 durable 的服务端配置绑定自己的投影身份，不接受消息指定身份。在回调里用同库事务核对原件、写业务投影及本投影的回执，提交后 ACK。例中的两张业务投影用一张带 `projection` 的测试表模拟。冲突返回单独结果；生产应先留原件并登记异常再 ACK，避免毒消息反复投递。试验里的错误报文是断言完才显式 ACK。
+3. 归档任务调用 `retire_all`，按原事件和冻结名单核对回执身份与内容，在一个事务完成移档。缺回执续留原事件并可同号补发；原件不符不能当成功。归档后仍需保留名单与回执，重投据此判重，不能随热表一并删除。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --retire-all
+sh labs/nats-mysql-shipment-outbox/verify.sh --retire
+```
+
+**2026-12-17 云端实测**（Debian 13.7 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46、nats-py 2.13.0、NATS 2.15.3）：JetStream 保留上限为 1 时，A 的看板已记 6 件，但消息被 B 挤掉，计费没入账；A 留在补发区，只有看板必达的 B 则可正常归档。A 的错误 60 件消息无法写入待计费投影；原件补发时计费第一次回滚，真实重投后看板及计费各为 6 件，再补发不加数。同投影错误回执、旧写端没名单均挡住归档；注入归档失败后可重试。[断言源码](verify_retire_all.py)。
+
+适用于同一 InnoDB 实例中可用单事务证明的投影、单节点 Broker、合成发货件数。不同服务的数据库不能用此 SQL 直接实现原子证明；跨库回执身份、持久重试、自动调度、回执保留期、索引吞吐、真实计费和生产鉴权均未验证。例程不删除回执，也不发送外部动作。
+
+官方资料：[JetStream Consumers](https://docs.nats.io/learn/jetstream/pull-consumers) · [保留策略](https://docs.nats.io/learn/jetstream/retention-policies) · [NATS 发行包](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

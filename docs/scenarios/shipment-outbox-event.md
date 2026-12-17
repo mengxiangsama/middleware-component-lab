@@ -99,3 +99,11 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --ordered-delta
 PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达投影，保留原事件可补发，直到核对下游同事务写入的持久 Inbox。若源和 Inbox 在同一 MySQL 实例，检查凭证和转入历史一起提交；回执缺失或内容不符，不移出重发区。
 
 [命令与实测](../../labs/nats-mysql-shipment-outbox/README.md#receipt-retirement) · [归档事务](../../labs/nats-mysql-shipment-outbox/retire_outbox.py) · [真实消息淘汰、补发与回滚](../../labs/nats-mysql-shipment-outbox/verify_retire.py)。单 JetStream 容量测试中 A 确认后被挤掉，补发两次只记 6 件，下游凭证匹配才归档；未验跨库或多个投影。
+
+<a id="retire-all-projections"></a>
+
+## 发货看板已入账，但计费没收到，Outbox 能回收吗？
+
+**不能只看第一个成功回执。** 同库时，将必达下游名单和发货事件在同一事务登记。看板与计费用不同的 JetStream durable，各自提交业务和回执再 ACK；归档任务核对原事件冻结的名单、回执身份与内容。只要求一个投影可用[单下游版](#receipt-retirement)。下游分库时不能套用同库事务，需要另外验证跨库持久回执和身份。
+
+[依赖、命令与结果](../../labs/nats-mysql-shipment-outbox/README.md#retire-all-projections) · [表结构](../../labs/nats-mysql-shipment-outbox/projection-retirement.sql) · [业务接入](../../labs/nats-mysql-shipment-outbox/projection_retirement.py) · [联调断言](../../labs/nats-mysql-shipment-outbox/verify_retire_all.py)。真实 MySQL 8.0.46＋JetStream 2.15.3 验证，看板先记 6 件后消息被挤掉，缺计费回执的原件不归档；计费失败回滚后重投，两边各记一次 6 件。未验跨库、实际计费或线上补发调度。

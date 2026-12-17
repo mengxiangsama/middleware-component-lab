@@ -5859,5 +5859,21 @@
       "labs/mysql-redis-stock-view/roster_retention.py",
       "labs/mysql-redis-stock-view/verify_retention.py"
     ]
+  },
+  {
+    "question": "发货看板已经入账，计费没收到就被 Broker 淘汰，Outbox 等多个下游的回执才能归档吗？",
+    "index_cues": [
+      "看板入账计费未收到",
+      "Outbox等多个下游回执"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/README.md",
+      "labs/nats-mysql-shipment-outbox/projection-retirement.sql",
+      "labs/nats-mysql-shipment-outbox/projection_retirement.py",
+      "labs/nats-mysql-shipment-outbox/verify_retire_all.py"
+    ]
   }
 ]
