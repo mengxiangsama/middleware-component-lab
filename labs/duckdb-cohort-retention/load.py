@@ -22,11 +22,39 @@ class Manifest:
     sealed_on: date
 
 
+def initialize_calendar(db, spans):
+    """Create a fresh database with one immutable calendar. Never edit a live edition."""
+    rows = list(spans)
+    if not rows:
+        raise ValueError("empty source calendar")
+    for origin, start, end in rows:
+        if (origin not in ("app", "web", "mini") or type(start) is not date
+                or type(end) is not date or end <= start):
+            raise ValueError("invalid source span")
+    db.execute("BEGIN")
+    try:
+        db.execute((HERE / "schema.sql").read_text(encoding="utf-8"))
+        # The schema must have been created here, so no reader sees an intermediate plan.
+        db.execute("DELETE FROM source_span")
+        db.executemany("INSERT INTO source_span VALUES (?, ?, ?)", rows)
+        overlap = db.execute("""
+            SELECT 1 FROM source_span
+            QUALIFY lag(inactive_from) OVER (PARTITION BY origin ORDER BY active_from) > active_from
+            LIMIT 1
+        """).fetchone()
+        if overlap:
+            raise ValueError("overlapping source spans")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+    db.execute("COMMIT")
+
+
 def load_batch(db, manifest, path, *, received_on):
     """Use an idle, dedicated writer. Trust the manifest, not the arriving file."""
     m = manifest
     if (type(m.edition) is not int or m.edition < 1 or type(m.visit_day) is not date
-            or m.origin not in ("app", "web") or type(m.row_count) is not int
+            or m.origin not in ("app", "web", "mini") or type(m.row_count) is not int
             or m.row_count < 0):
         raise ValueError("invalid manifest")
     if (type(m.sealed_on) is not date or type(received_on) is not date
@@ -42,6 +70,11 @@ def load_batch(db, manifest, path, *, received_on):
                 raise ValueError("digest mismatch")
         db.execute("BEGIN")
         try:
+            if not db.execute("""
+                SELECT 1 FROM source_span
+                WHERE origin=? AND active_from<=? AND inactive_from>?
+            """, [m.origin, m.visit_day, m.visit_day]).fetchone():
+                raise ValueError("source not scheduled for visit day")
             old = db.execute("""
                 SELECT row_count, digest, sealed_on FROM receipt
                 WHERE edition=? AND visit_day=? AND origin=?

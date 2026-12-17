@@ -1,8 +1,8 @@
-# DuckDB 用两端访问文件核算注册留存
+# DuckDB 用分端访问文件核算注册留存
 
 **解决什么业务问题？** 11 月 9 日注册的会员在 12 月 9 日用 App 回来过，网页明细还没到。此时展示最终 D30 会把半批当成全天。两端都到后，如果同一个人又在网页访问，分别去重再相加还会多算一人。
 
-**建议怎么使用？** 两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
+**建议怎么使用？** 两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。若来源会变，先看[小程序上线与网页停采](#source-calendar)。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
 
 ## 从仓库根目录复现
 
@@ -12,7 +12,7 @@
 sh labs/duckdb-cohort-retention/verify.sh
 ```
 
-[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)和[同日多次发布](#published-retention)的实测输出。
+[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)与[来源切换](#source-calendar)的实测输出。
 
 ## 在导入任务与报表中接入
 
@@ -52,7 +52,7 @@ with TemporaryDirectory() as tmp, duckdb.connect() as db:
 - 缺文件先保留待统计。若清单或内容有误，保留异常文件供核对，重新取得可信交付后重试。不要手写完成标记。数据库只接收合格的交付，没有实现异常文件归档。
 - 同一版本、日、来源只有一张回执。相同清单与文件重试返回 `REPLAY`，内容、行数或封存日冲突会被拒绝。更正要另开版本并交齐所需日期的两端文件，查询显式选版，不能把两个版本各取一端。文件重新编码即使业务行相同，也可能产生不同摘要。
 - 旧读事务仍见补交前的快照，结束后再查。这里验证了同一进程内的独立读写连接。按接收日限制可见范围只精确到日。同日补交会改变同一版查询，不能据此复原当天某一分钟发布过的报表。需要核对已经发出的报表时，按[发布号保存结果和清单](#published-retention)。
-- 收件示例固定两端、一个导入写入者，文件副本和暂存表需要额外空间。没有验证多进程竞争写入、大文件负载、原始埋点无漏报、身份映射、真实采集或 Quick BI。若某端当天停采，需先明确业务规则，不能把缺报当空批。
+- 上述默认收件示例固定两端、一个导入写入者，文件副本和暂存表需要额外空间。没有验证多进程竞争写入、大文件负载、原始埋点无漏报、身份映射、真实采集或 Quick BI。若某端当天停采，需先明确业务规则，不能把缺报当空批。
 
 <a id="evidence"></a>
 
@@ -159,3 +159,90 @@ PASS DuckDB 1.4.4 competing publishers: one commit; reopen matches all releases
 ```
 
 [DuckDB 事务与快照隔离](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [并发写入范围](https://duckdb.org/docs/1.4/connect/concurrency.html) · [主键约束](https://duckdb.org/docs/1.4/sql/constraints.html) · [数据库文件与 WAL](https://duckdb.org/docs/1.4/operations_manual/footprint_of_duckdb/files_created_by_duckdb.html)
+
+<a id="source-calendar"></a>
+
+## 小程序刚上线，网页又停采，按哪一天的来源算回访？
+
+**解决什么业务问题？** 12 月 8 日小程序开始上报，12 月 9 日网页正式停采。若沿用固定两端，8 日可能提前出数，9 日又会等一个不再交付的来源。即使交付份数凑够，停采端的残留明细也可能污染分子。
+
+**建议怎么使用？** 在计算前确认各端在北京时间哪些自然日应采集。按注册日加 N 得到目标日，只认该日应交、同版、报表日已可见的文件。两端不变就直接用[固定交付](#evidence)。若现成的同库完成标记已涵盖所有当日来源，可沿用 [MySQL 示例](../mysql-cohort-retention/README.md)。临时采集故障不等于业务停采，缺文件时继续等待。
+
+### 接入步骤
+
+1. 在空闲连接上对**新空库**调用 [initialize_calendar](load.py)，不要先手工建表。函数在同一事务创建[基础表](schema.sql)并设置 `source_span`。来源可选 `app`、`web`、`mini`，每行依次为来源、首日和首个停采日。相邻两段可以首尾相接，同端重叠会失败。直接执行基础表脚本仍默认要求 App 和网页。
+2. 装入固定注册快照。用 [load_batch](load.py) 导入每端每日的完整 Parquet 与独立可信清单。按文件的访问日核验来源，晚到仍保留实际收件日。停采期的空批也拒收。同版同日同端重交不增行，冲突退回核查，修订另开文件版本。
+3. [report.sql](report.sql) 逐个目标日生成应交集合，按名称查缺，再用有效回执筛明细，按日和会员去重。沿用原七列。目标日未结束优先 `NOT_DUE`，到期却无来源返回 `NO_PLAN`。缺交列出来源，如 `MISSING_APP_MINI`。仅 App 与网页应交且全缺时保留 `MISSING_BOTH`。这些状态下分母、回访数和比例均为空。
+4. 需留证时再执行一次 [publication.sql](publication.sql)。[发布事务](publication.py)通过同一有效回执视图记录实际输入，包括未齐队列已交的部分。新文件提交后可以新号发布，查旧号用 `read_release`。同一库的所有版本共用固定排期，另存该库与排期依据。改排期要用新库重建，保留原库，不能靠切换文件版号修改已发布的规则。
+
+### 最小复现
+
+在本例目录使用 Python 3.11+ 和 `duckdb==1.4.4`。片段用[实验导出器](verify.py)代替上游。实际接入时由采集方提供文件与原始清单。
+
+```python
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import duckdb
+from load import initialize_calendar, load_batch, report
+from verify import export
+
+day = date(2026, 12, 8)
+today = date(2026, 12, 12)
+with TemporaryDirectory() as tmp, duckdb.connect(str(Path(tmp) / "cohorts.duckdb")) as db:
+    initialize_calendar(db, [
+        ("app", date(2026, 12, 7), date(2026, 12, 10)),
+        ("web", date(2026, 12, 7), date(2026, 12, 9)),
+        ("mini", day, date(2026, 12, 11)),
+    ])
+    db.execute("INSERT INTO signup VALUES ('C', '2026-11-08'), ('D', '2026-11-08'), ('E', '2026-11-08')")
+    for origin, members in [("app", ["C"]), ("web", ["C"]), ("mini", ["C", "D", "D"])]:
+        batch = export(db, Path(tmp), day, origin, members)
+        load_batch(db, *batch, received_on=today)
+        print(report(db, 1, date(2026, 11, 1), date(2026, 12, 1), today, n=30)[0][2:])
+```
+
+依次缺两端、缺小程序、三端到齐。C 在三端都有访问，D 在小程序重复，两人各计一次。
+
+```text
+('MISSING_MINI_WEB', 3, None, None, None)
+('MISSING_MINI', 3, None, None, None)
+('READY', 3, 3, 2, 66.67)
+```
+
+### 2026-12-17 联调证据
+
+macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库与本地 Parquet。仓库根运行 [verify.sh](verify.sh)，需要 pip 及匹配的 wheel。脚本使用临时目录，退出码应为 0。
+
+```sh
+sh labs/duckdb-cohort-retention/verify.sh
+```
+
+[切换验收](verify_calendar.py)把观察日固定在 12 月 7 至 12 日，按各个 N 倒推注册日期。使用 10 名合成会员，每次独立建库，报表业务日为 12 月 12 日。
+
+| 观察日 | 应交端 | 验收 |
+| --- | --- | --- |
+| 7 日 | App、网页 | 12 日才收到的停采前网页文件仍有效，跨端合计 1/2 |
+| 8 日 | App、网页、小程序 | 其他版小程序文件不能填缺。同版补齐后由待统计变为 2/3 |
+| 9 日 | App、小程序 | 故意绕过导入接口写入一张过期网页回执与访问。不能顶替小程序，补齐后按 1/2 统计，发布清单不含网页 |
+| 10 日 | 小程序 | 只有一端应交，已封存零行文件，结果为 0/1 |
+| 11 日 | 无排期 | `NO_PLAN`，核查排期，不能填零 |
+| 12 日 | 无排期且尚未结束 | `NOT_DUE`，不纳入分母 |
+
+早报写完报表行后，第二个连接补交 8 日小程序文件，再由早报事务复制清单。早报只覆盖 5 人，回访 2 人，7 张回执。晚报覆盖 8 人，回访 4 人，8 张回执。原号重试与重开文件后早报都保持原值。关键输出如下。
+
+```text
+PASS invalid spans rejected, overlap rolled back all tables, adjacent spans accepted
+PASS early mini / retired web / inactive app / uncovered day: no receipts
+PASS stale web sees 2/2 without filtering, scheduled=1/2; mini only=0/1
+PASS missing mini blocks Dec 8; Dec 11 NO_PLAN and Dec 12 NOT_DUE excluded
+PASS same-day arrival: morning=2/5 files=7, evening=4/8 files=8, selected=10
+PASS Dec 8 app+web+mini unique=2/3; replay stable, changed file rejected
+PASS live reinitialization rejected; both releases and current matrix survive reopen
+PASS source changes verified at D1, D3, D7, D14, D30
+PASS temporary DuckDB and Parquet files removed
+```
+
+边界为单进程内独立连接、按自然日切换和已统一的会员标识。不能据此证明源数据齐全，也未实测盘中切换、跨端身份推断、旧库迁移、直接改表防护或真实 BI 交付。
+
+[DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [Parquet 读写](https://duckdb.org/docs/1.4/data/parquet/overview.html) · [有序聚合](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [返回留存场景](../../docs/scenarios/signup-cohort-retention.md#source-calendar)

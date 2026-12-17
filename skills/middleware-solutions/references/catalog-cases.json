@@ -5802,5 +5802,48 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["查单回执缺主单堵住下一票"], "scenarios": ["carrier-create-unknown"]}
+  },
+  {
+    "question": "11 月注册的会员算 D30，12 月小程序刚上线。App 和网页都交了，缺小程序还能算吗？",
+    "index_cues": ["留存按观察日切换来源"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify_calendar.py", "labs/duckdb-cohort-retention/README.md"]
+  },
+  {
+    "question": "网页已经停采，今天才送来停采前的访问文件，还算注册回访吗？",
+    "index_cues": ["留存网页停采前迟交"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify_calendar.py", "labs/duckdb-cohort-retention/README.md"]
+  },
+  {
+    "question": "注册留存只要求 App 和小程序，仓库残留网页明细，会把缺的小程序补成齐套或多算会员吗？",
+    "index_cues": ["留存停采端残留访问"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify_calendar.py", "labs/duckdb-cohort-retention/README.md"]
+  },
+  {
+    "question": "观察日没人配置采集来源，和小程序交了零行文件，能都显示 0% 吗？",
+    "index_cues": ["留存无应交来源和空批"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify_calendar.py", "labs/duckdb-cohort-retention/README.md"]
+  },
+  {
+    "question": "小程序和另外两端都有同一人，发布早报中途小程序才补交，历史分母怎么查？",
+    "index_cues": ["三端留存补交与早报回看"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify_calendar.py", "labs/duckdb-cohort-retention/README.md"]
+  },
+  {
+    "question": "同一端两段采集周期重叠，能重新初始化已有的留存数据库覆盖旧排期吗？",
+    "index_cues": ["留存采集区间重叠"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/report.sql", "labs/duckdb-cohort-retention/load.py", "labs/duckdb-cohort-retention/verify_calendar.py", "labs/duckdb-cohort-retention/README.md"]
+  },
+  {
+    "question": "微信小程序的访客和 App 会员没有统一标识，能自动确定是同一人并重算真实留存吗？",
+    "index_cues": ["小程序匿名访客自动合并会员身份"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["留存按观察日切换来源"], "scenarios": ["signup-cohort-retention"]}
   }
 ]

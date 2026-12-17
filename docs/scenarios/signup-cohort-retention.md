@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL 按日完成标记 + 注册队列 | 可在同一数据库发布访问事实和当日的完成标记；允许早日数据断档后独立补齐 | [MySQL 实测](../../labs/mysql-cohort-retention/README.md) · [长表 SQL](../../labs/mysql-cohort-retention/retention.sql) |
 | DuckDB + 两端 Parquet | 访问明细分开交付，需要按版本检查缺交与跨端去重。需要可信清单和本地空间。 | [两端到齐再出数](#two-source-retention) · [核对命令与证据](../../labs/duckdb-cohort-retention/README.md) |
+| DuckDB 按观察日选择来源 | 小程序上线或网页停采，按预先确认的有效期确定应交端。需要固定排期和统一会员键。 | [上线、停采与来源断档](#source-calendar) |
 | DuckDB 按发布号保存留存 | 需要复核同日补交前的报表。要维护发布号并保存每期结果和回执。 | [早报与晚报](#published-retention) |
 | 可信的连续完成水位 | 已有机制证明此前每一日均完整，不存在跳载；只有「最大成功日」不能证明连续 | 设计备选，未实测跨版本或跨库水位，多来源缺一不能标完成 |
 
@@ -48,3 +49,17 @@ sh labs/duckdb-cohort-retention/verify.sh
 ```
 
 每次发布需额外存放矩阵与文件回执。竞争只验证了同一进程内两个写连接的交错。进程退出后由另一个进程重开库核对。没有提前保存报表就无法反推任意时刻看到的数字。未验多进程同时写、独立备份、真实采集或 BI 送达。
+
+<a id="source-calendar"></a>
+
+## 小程序上线、网页停采，D30 还要等哪些文件？
+
+**解决什么业务问题？** 11 月 8 日注册的会员，D30 是 12 月 8 日。若小程序当日上线，只收齐 App 和网页就定稿会漏算。网页从 9 日停采后，继续等 9 日的网页文件又会让后面的队列一直待统计。
+
+**建议怎么使用？** 以注册日加 N 得到的**观察日**为准，事前确定每端的有效期。稳定的两端交付继续用[默认方案](#two-source-retention)，同库已有可信全日完成标记可用上方 MySQL 路径。只在采集范围按日变化、能事先确认排期且已有统一会员键时，引入来源有效期表。
+
+1. 在新的本地 DuckDB 文件中用 [initialize_calendar](../../labs/duckdb-cohort-retention/load.py) 一次性建立[来源表与有效回执视图](../../labs/duckdb-cohort-retention/schema.sql)。停采前的观察日可以迟交，停采当天的文件不收。采集故障仍是缺交，不能缩短有效期掩盖缺报。
+2. [留存查询](../../labs/duckdb-cohort-retention/report.sql)按日逐端核对同版回执，再跨端去重。缺小程序为 `MISSING_MINI`，已到期但排期断档为 `NO_PLAN`，两者都不进汇总分母。应交来源全部封空才可认定整日没有访问。即使收到过其他会员的访问，当前队列也可能是 0%。
+3. 用 [publish](../../labs/duckdb-cohort-retention/publication.py) 保存结果和有效回执。补交后要刷新，另用新号发布。[原号回看](#published-retention)仍取早报。来源排期变更需另建库核对，未验证旧库迁移或在线切换。
+
+在仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-17，macOS arm64、CPython 3.13.7、DuckDB 1.4.4 与真实 Parquet 文件，实测 D1、D3、D7、D14、D30。停采端残留访问若不筛选会算成 2/2，按排期得到 1/2。补交前后早晚报分别为 2/5 和 4/8。[最小示例、命令与输出](../../labs/duckdb-cohort-retention/README.md#source-calendar) · [切换和失败断言](../../labs/duckdb-cohort-retention/verify_calendar.py)。合成会员，未接真实采集或 BI。

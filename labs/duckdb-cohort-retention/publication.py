@@ -40,7 +40,7 @@ def _copy_inputs(db, release_id):
         INSERT INTO published_input
         SELECT p.release_id, r.visit_day, r.origin, r.row_count, r.digest,
                r.sealed_on, r.received_on
-        FROM receipt r JOIN publication p ON p.edition = r.edition
+        FROM scheduled_receipt r JOIN publication p ON p.edition = r.edition
         WHERE p.release_id = ? AND r.received_on <= p.report_day
           AND EXISTS (
               SELECT 1 FROM published_cell c

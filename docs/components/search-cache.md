@@ -1460,6 +1460,8 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 **注册第 30 天的回访人数**　[两端文件交接](../scenarios/signup-cohort-retention.md#two-source-retention)区分未交和已交零行，按指定版本检查两端齐套后再去重。见 [DuckDB 与 Parquet 实测](../../labs/duckdb-cohort-retention/README.md#evidence)。若补交改变了同日数字，按[留存发布号](../scenarios/signup-cohort-retention.md#published-retention)复核原来的分母和文件清单。
 
+[按观察日切换留存来源](../scenarios/signup-cohort-retention.md#source-calendar)在导入、人数统计和发布清单中核对同一份有效期表。见[停采网页残留与三端去重实测](../../labs/duckdb-cohort-retention/README.md#source-calendar)。
+
 **同一会员跨渠道付款时的总人数**：运行 [DuckDB 渠道去重汇总](../../labs/duckdb-distinct-buyer-rollup/README.md)，用 `GROUPING SETS` 分别按渠道和全站去重，用 `GROUPING_ID` 区分未知渠道及总计。
 
 **历史补录后首付日期变化**：见[首次付费统计与补录场景](../scenarios/first-payment-cohort.md)；其中 MySQL 补录重算与 DuckDB 口径示例分别实测。

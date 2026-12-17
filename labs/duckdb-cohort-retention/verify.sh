@@ -12,3 +12,4 @@ export PYTHONPATH="$tmp" PYTHONNOUSERSITE=1
 python3 -B "$here/verify.py"
 python3 -B "$here/verify_windows.py"
 python3 -B "$here/verify_publication.py"
+python3 -B "$here/verify_calendar.py"
