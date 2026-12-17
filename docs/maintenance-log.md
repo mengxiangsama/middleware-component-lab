@@ -6137,3 +6137,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：04:04 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。新 `verify.sh --queue-release` 两遍和原 `--refund-release` 通过。A 持锁时 B 结转 10 分、C 0 分结案，空批时普通读仍见到期 A。退款后 A 为 198，结转回滚重扫只入账一次；截止后 1 微秒的 D 后续处理，NULL 日期 E 保留。[实测及命令](../labs/mysql-commission-settlement/README.md#batch-release-queue)，仅合成账本，无真实打款、调度或批次封账。
 - **Skill 与清理**：54 场景、758 条标注、格式和临时项目发现正反通过，未调用客户端。隔离实例、下载包、独立依赖与临时数据已清，无 JAR 或镜像，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8e5deb08a81291f0801f683eb34cde0c2a5715f) 与本记录非强制更新 main 后核对。
+
+## 2026-12-18 04:30（北京时间，Mac）· 支付日报改了买家，为什么每天人数没变？
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/09024f52df22c22f9acfa50aa0437a4ad961cd74)。原增量视图只处理不重复的追加事实。重投一笔 1900 分，app 从 3 笔 5500 分变成 4 笔 7400 分，买家仍是 2 人。[可更正的支付日报](scenarios/daily-sales-day-boundary.md#payment-rebuild)适合有权威版本、可整批重建并需要反复查询的场合。
+- macOS 26.5 arm64、CPython 3.13.7、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。[实测与命令](../labs/clickhouse-payment-rollup/README.md#rebuild)覆盖两商户同流水号、同版重投、跨日换渠道和误记撤销。两笔 3100 分，更正买家后两天仍各一人，区间 1 人变 2 人。另造逐日与全期汇总均相同的错误买家，按集合核对拦截。误记全撤销可归零，空历史、同版冲突和总额溢出拒发。
+- 发布进程分别在记录计划后和交换完成后直接退出，重开同一目录，旧版可读，换过表的批次重放没有换回去。早期反例出现异步加载失败，未当作断言通过。只在测试会话限制加载后，两套独立安装共 5 遍输出一致，8 组反例命中预期检查，原增量例程输出保持一致。根工程 11 项通过、3 项跳过。仅单发布者与合成数据，未测集群、断电、实际支付和来源封账。
+- Skill 格式和链接、54 个场景及 767 条标注通过。8 问命中方案和证据，跨地域断电换表保留缺口，另抽查 13 条已有线索。未安装或调用客户端 Skill。
+- 已核对测试进程退出，临时库、虚拟环境、依赖、反例和 Maven 构建产物已清理。Docker 只读清点。
