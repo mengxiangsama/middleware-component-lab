@@ -1,6 +1,6 @@
 # Prometheus 订单服务抓取告警实验
 
-已知目标抓取失败用下方规则。若两台中消失一台也要告警，直接看[固定名单与真实抓取](#orders-coverage)。
+已知目标抓取失败用下方规则。若两台中消失一台也要告警，直接看[固定名单与真实抓取](#orders-coverage)。弹性伸缩看[动态名单](#dynamic-roster)，名单可能断更或少传实例时看[快照核验](#roster-snapshot)。
 
 ## 已知目标的抓取失败
 
@@ -16,7 +16,7 @@
 sh labs/prometheus-rules/verify.sh
 ```
 
-脚本输出版本，用 `promtool check rules` 和 `promtool test rules` 检查本文两套规则与样本。实验目录以只读方式挂载，容器禁用网络且退出后自动删除，不占用服务端口。规则文件能通过语法检查，并不代表其触发行为符合预期，必须同时检查规则测试的结果。
+脚本输出版本，用 `promtool check rules` 和 `promtool test rules` 检查四套规则与样本。实验目录以只读方式挂载，容器禁用网络且退出后自动删除，不占用服务端口。规则文件能通过语法检查，并不代表其触发行为符合预期，必须同时检查规则测试的结果。
 
 接入已有 Prometheus 时，将规则文件放入配置目录，用 `rule_files` 加载，并确保抓取配置的 job 名称为 `orders`。以下片段需合并到自己的 `prometheus.yml`，规则路径相对于该配置文件：
 
@@ -103,7 +103,7 @@ PASS A recovered B=1 alerts=0
 
 [接入方案](../../docs/scenarios/order-service-monitoring.md#dynamic-roster)。2026-12-17，OpenAI 托管 Debian 13 x86_64，官方 Linux/amd64 Prometheus 和 promtool 3.16.0，Python 3.12。发行包 SHA256 `68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34`，运行前核对。
 
-先运行 `PROMTOOL=promtool sh labs/prometheus-rules/verify.sh` 检查三套规则和三份固定时钟样本。再运行 `python3 -B labs/prometheus-rules/verify_roster.py`。脚本维护独立 HTTP 名单并通过文件发现更改业务抓取目标。等待真实两分钟告警，检查 `up` 和 `/api/v1/alerts` 的标签、状态和 `activeAt`。
+先运行 `PROMTOOL=promtool sh labs/prometheus-rules/verify.sh` 检查四套规则和四份固定时钟样本。再运行 `python3 -B labs/prometheus-rules/verify_roster.py`。脚本维护独立 HTTP 名单并通过文件发现更改业务抓取目标。等待真实两分钟告警，检查 `up` 和 `/api/v1/alerts` 的标签、状态和 `activeAt`。
 
 ```text
 PASS desired A,B,C discovery A,B: only C firing
@@ -114,3 +114,50 @@ PASS authoritative empty 200 is not the same as roster HTTP 503
 ```
 
 名单故障持续两分钟的 firing 和整个名单目标消失由固定时钟样本覆盖；回环联调只等到该告警 pending，再恢复端点。名单故障时实例告警清除，必须用名单状态区分未知与恢复。未测试 Kubernetes 控制面、生产名单的新鲜度、部署和通知。
+
+<a id="roster-snapshot"></a>
+## HTTP 200 的空名单会不会已经过期？
+
+**解决什么业务问题？** 缓存一直提供昨天的空名单时，抓取成功也可能漏报新扩的实例。**建议怎么使用？** 已有单一权威名单且担心中途断更或少传成员时，采用[带核验时间和条数的方案](../../docs/scenarios/order-service-monitoring.md#roster-snapshot)。先确定成员核验周期和最大允许延迟。若无法取得这两项凭据，不能直接把未知覆盖显示为健康。
+
+### 接入
+
+将 [roster-snapshot.yml](roster-snapshot.yml) 单独放入 `rule_files`，替换 `roster.yml`。一个环境只抓一个名单源，保持默认标签处理，不要沿用普通动态方案中的 `metric_relabel_configs`。业务抓取任务 `orders` 以 `instance` 区分目标。名单任务见[可运行配置](verify_snapshot.py)中的 `main`。下面是一个完整响应示意，时间值为示例 Unix 秒，接入时换成实际成功核验时刻。
+
+```text
+orders_roster_verified_timestamp_seconds 1767225600
+orders_roster_expected_count 2
+orders_expected_instance{order_instance="orders-a"} 1
+orders_expected_instance{order_instance="orders-b"} 1
+```
+
+- 从控制面的同一已完成快照读应有数和成员。条数不能从收到的残片反算。并发发布时先完整构建再原子切换，并由发布方防止旧版本回写。失败就重试核验，保留原时间或返回错误。合法的零实例仍返回两项表头，条数为 0。
+- 同组先计算成员行数，再计算 `orders:roster_snapshot_valid`。只有一条成功的名单 `up`、唯一核验时间与应有数、年龄落在闭区间 [0, 180] 秒、行数等于应有数且每个 ID 非空、唯一、值为 1 才通过。用 `time()` 减指标**值**，重抓缓存只会刷新样本时间。请按实际刷新周期、传输延迟和时钟偏差调整阈值。
+- 有效时按 `order_instance` 对齐 `instance`，扣除抓取成功者。无效时停用逐实例判断，只保留一条名单告警。原因和时间不进告警标签，故障切换不会重置同一等待期。查询 `ALERTS{alertname=~"OrdersRoster.*"}` 与 `up{job="orders"}`，再看 `/api/v1/alerts` 的 `activeAt`。告警解除不保证接单成功。
+- 过期和等待是两段时间。断更后可能要等约三分钟才判无效，再等两分钟才 firing，另计抓取和求值间隔。若不允许这段盲区，须缩短阈值、调整等待并单独验收。不要凭没有 firing 推断覆盖正常。
+
+### 运行与核对
+
+按上文准备同版原生命令及 Python 3.11+，在仓库根执行。脚本只用标准库，回环随机端口，独立临时目录，结束后关闭服务并删除临时数据。
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_snapshot.py
+```
+
+[固定时钟样本](roster-snapshot.test.yml)检查核验后第 180 秒仍有效，181 秒进入 pending，301 秒 firing，302 秒收到新空表解除。另验来源缺失、两源混入、重复 ID、成员值错误、声明数缺失和实例重新等待。对照[普通规则样本](roster.test.yml)，同样持续返回旧空表，六分钟时仍无告警。
+
+**2026-12-17 实测**　macOS 26.5 arm64、CPython 3.13.7、真实 Prometheus 和 promtool 3.16.0。对照[官方发行包](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)的校验清单核对 darwin-arm64 压缩包 SHA-256 `f7c71b553316f822bdd860a3ea527ebefb2f8e944e5b7dfd419ae2653cf3ba01`。合成名单和订单指标端由回环 HTTP 提供，抓取和求值均每秒一次。
+
+[脚本](verify_snapshot.py)先发布新鲜空表，再注入已核验约 170 秒的空表并保持响应不变，等待真实过期和两次独立的两分钟告警。中途变更失败原因，核对同一告警起点。刷新名单后仅 A 可抓，随后 B 加入发现，从 503 恢复到 200。最后在发现尚未移除 A、B 时发布已核验的零实例名单。
+
+```text
+PASS frozen empty HTTP=200 up=1 valid=1->0 unknown=pending->firing
+PASS stale B / no time / future / only 1 of 2 / HTTP=503: same unknown activeAt
+PASS refreshed A+B discovery A: unknown cleared, only B pending->firing
+PASS B 503 same activeAt, B 200 clears; verified zero valid=1 alerts=0
+```
+
+这里验证的是单个稳定名单端点和单环境的采集覆盖。相同人数但身份错误、快照在有效期内回退、多个发布者并发写、真实伸缩控制面和通知投递均未验证。
+
+[官方时间和标量函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [规则组求值顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [等待期](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md)

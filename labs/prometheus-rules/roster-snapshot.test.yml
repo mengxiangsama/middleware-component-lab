@@ -1,0 +1,123 @@
+rule_files: [roster-snapshot.yml]
+evaluation_interval: 1s
+tests:
+  - name: an empty snapshot is valid through second 180 and expires at 181
+    interval: 1s
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x302'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '0x302'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0x301 302'
+    promql_expr_test:
+      - expr: orders:roster_snapshot_valid
+        eval_time: 180s
+        exp_samples: &valid
+          - labels: 'orders:roster_snapshot_valid{}'
+            value: 1
+      - expr: orders:roster_snapshot_valid
+        eval_time: 181s
+        exp_samples: &unknown
+          - labels: 'orders:roster_snapshot_valid{}'
+            value: 0
+      - expr: ALERTS
+        eval_time: 181s
+        exp_samples:
+          - labels: 'ALERTS{alertname="OrdersRosterSnapshotUnknown",alertstate="pending",severity="page"}'
+            value: 1
+      - expr: orders:roster_snapshot_valid
+        eval_time: 302s
+        exp_samples: *valid
+    alert_rule_test:
+      - alertname: OrdersRosterSnapshotUnknown
+        eval_time: 300s
+        exp_alerts: []
+      - alertname: OrdersRosterSnapshotUnknown
+        eval_time: 301s
+        exp_alerts: &source
+          - exp_labels: {severity: page}
+            exp_annotations: {summary: "订单预期名单无法核实，抓取覆盖未知"}
+      - alertname: OrdersRosterSnapshotUnknown
+        eval_time: 302s
+        exp_alerts: []
+  - name: losing the snapshot withdraws the instance alert and recovery restarts its timer
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x7'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-b"}'
+        values: '1x7'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '1 1 1 stale 1 1 1 1'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0+60x7'
+      - series: 'up{job="other",instance="orders-b"}'
+        values: '1x7'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 4m
+        exp_samples:
+          - labels: 'ALERTS{alertname="OrdersRosterTargetUnconfirmed",alertstate="pending",instance="orders-b",severity="page"}'
+            value: 1
+    alert_rule_test:
+      - alertname: OrdersRosterTargetUnconfirmed
+        eval_time: 2m
+        exp_alerts: &only_b
+          - exp_labels: {severity: page, instance: orders-b}
+            exp_annotations: {summary: "应在场的订单实例 orders-b 持续未成功抓取"}
+      - alertname: OrdersRosterTargetUnconfirmed
+        eval_time: 3m
+        exp_alerts: []
+      - alertname: OrdersRosterTargetUnconfirmed
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: OrdersRosterTargetUnconfirmed
+        eval_time: 6m
+        exp_alerts: *only_b
+  - name: a duplicate ID, bad value or missing ID cannot complete the declared two
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x3'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0+60x3'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '2x3'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-a"}'
+        values: '1x3'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-a",zone="extra"}'
+        values: '1 stale _ _'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-b"}'
+        values: '_ 0 stale 1'
+      - series: 'orders_expected_instance{job="orders-roster",instance="source"}'
+        values: '_ _ 1 stale'
+    alert_rule_test:
+      - alertname: OrdersRosterSnapshotUnknown
+        eval_time: 2m
+        exp_alerts: *source
+      - alertname: OrdersRosterTargetUnconfirmed
+        eval_time: 2m
+        exp_alerts: []
+    promql_expr_test:
+      - expr: orders:roster_snapshot_valid
+        eval_time: 3m
+        exp_samples: *valid
+  - name: two sources must not mask loss of the designated source
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1 1 1 stale'
+      - series: 'up{job="orders-roster",instance="other"}'
+        values: '0 0 0 stale'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '0 0 0 stale'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0 60 120 stale'
+    alert_rule_test:
+      - alertname: OrdersRosterSnapshotUnknown
+        eval_time: 2m
+        exp_alerts: *source
+      - alertname: OrdersRosterSnapshotUnknown
+        eval_time: 3m
+        exp_alerts: *source

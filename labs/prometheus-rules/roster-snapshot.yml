@@ -1,0 +1,43 @@
+groups:
+  - name: orders-roster-snapshot
+    rules:
+      # One source per job. Keep order_instance on the member samples.
+      - record: orders:roster_members:count
+        expr: count(orders_expected_instance{job="orders-roster"}) or vector(0)
+      - record: orders:roster_snapshot_valid
+        expr: |
+          (
+            (vector(scalar(up{job="orders-roster"})) == 1)
+            and
+            ((vector(time() - scalar(orders_roster_verified_timestamp_seconds{job="orders-roster"})) >= 0) <= 180)
+            and
+            (orders:roster_members:count == scalar(orders_roster_expected_count{job="orders-roster"}))
+            and
+            (orders:roster_members:count == (
+              count(group by (order_instance) (
+                orders_expected_instance{job="orders-roster",order_instance!=""} == 1
+              )) or vector(0)
+            ))
+          ) or vector(0)
+      - alert: OrdersRosterSnapshotUnknown
+        expr: orders:roster_snapshot_valid == 0
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "订单预期名单无法核实，抓取覆盖未知"
+      - alert: OrdersRosterTargetUnconfirmed
+        expr: |
+          (
+            max by (instance) (label_replace(
+              orders_expected_instance{job="orders-roster",order_instance!=""} == 1,
+              "instance", "$1", "order_instance", "(.+)"
+            ))
+            and on () (orders:roster_snapshot_valid == 1)
+          )
+          unless on (instance) (up{job="orders"} == 1)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "应在场的订单实例 {{ $labels.instance }} 持续未成功抓取"

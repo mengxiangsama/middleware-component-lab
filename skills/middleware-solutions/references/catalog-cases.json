@@ -5875,5 +5875,42 @@
       "labs/nats-mysql-shipment-outbox/projection_retirement.py",
       "labs/nats-mysql-shipment-outbox/verify_retire_all.py"
     ]
+  },
+  {
+    "question": "订单服务扩容后，伸缩名单接口一直返回 200，内容却停在昨天的空表，监控全绿还能信吗？",
+    "index_cues": ["订单伸缩名单200但已过期"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-snapshot.yml", "labs/prometheus-rules/verify_snapshot.py", "labs/prometheus-rules/roster-snapshot.test.yml", "labs/prometheus-rules/README.md"]
+  },
+  {
+    "question": "订单实例都退役了，怎样区分确实缩到零和缺少核验时间的空名单？",
+    "index_cues": ["订单缩到零与空名单缺时间"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-snapshot.yml", "labs/prometheus-rules/verify_snapshot.py", "labs/prometheus-rules/roster-snapshot.test.yml", "labs/prometheus-rules/README.md"]
+  },
+  {
+    "question": "订单服务应该有两台，名单只传来一条，能把另一台当成已下线吗？",
+    "index_cues": ["订单预期两台只收到一条"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-snapshot.yml", "labs/prometheus-rules/verify_snapshot.py", "labs/prometheus-rules/roster-snapshot.test.yml", "labs/prometheus-rules/README.md"]
+  },
+  {
+    "question": "伸缩名单恢复后还少一个订单实例，之前的告警时长能沿用吗？",
+    "index_cues": ["订单名单恢复后缺员重新计时"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-snapshot.yml", "labs/prometheus-rules/verify_snapshot.py", "labs/prometheus-rules/roster-snapshot.test.yml", "labs/prometheus-rules/README.md"]
+  },
+  {
+    "question": "订单伸缩名单发了未来时间，随后端点又变成 503，会丢掉之前的告警吗？",
+    "index_cues": ["订单名单时间超前再报503"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/roster-snapshot.yml", "labs/prometheus-rules/verify_snapshot.py", "labs/prometheus-rules/roster-snapshot.test.yml", "labs/prometheus-rules/README.md"]
+  },
+  {
+    "question": "伸缩控制面漏了一台又多报另一台，时间和数量都正确，能自动核定真实 Pod 名单吗？",
+    "index_cues": ["订单同数错人自动核定真实Pod名单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["订单预期两台只收到一条"], "scenarios": ["order-service-monitoring"]}
   }
 ]

@@ -401,7 +401,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | Java 发货量周期取走时怎样不丢并发增量 | [JDK AtomicLong](labs/jdk-atomic-warehouse-counts/README.md)，对照读后清零和原子取走。 |
 | Java 库存页怎样同时读到一致的可售数和预留数 | [JDK StampedLock](labs/jdk-stamped-stock-snapshot/README.md)，复现线程交错并修正混读。 |
 | 发货服务实例重启后怎样正确统计发货量 | [VictoriaMetrics + MetricsQL](labs/victoriametrics-shipment-counter/README.md)，把单节点二进制加入 `PATH`，运行 `python3 labs/victoriametrics-shipment-counter/verify.py` 核对重置与汇总。 |
-| 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查短暂故障、持续故障和等待时间重置。 |
+| 告警上线前怎样验证等待、触发与恢复 | [Prometheus 告警规则实验](labs/prometheus-rules/README.md)，用固定样本检查等待和恢复，或按[订单服务监控](docs/scenarios/order-service-monitoring.md#roster-snapshot)实测名单过期和漏登记。 |
 | 两个订单实例同时出故障时怎样只发一条告警 | [Prometheus + Alertmanager](labs/alertmanager-webhook/README.md)，在本地 Webhook 核对合并后的触发和恢复通知。 |
 | 库存 API 错误比例过高时怎样自动卡住发布 | [Grafana k6 + HTTP 库存 API](labs/k6-http-release-gate/README.md)，准备 Python 3.9+ 和 k6 2.4.0 后运行 `python3 -B labs/k6-http-release-gate/verify.py --k6 /path/to/k6`。 |
 | 发货对账命令怎样要求单仓或全仓恰选一个 | [Picocli + Java](labs/picocli-shipment-reconciliation-scope/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/picocli-shipment-reconciliation-scope/pom.xml clean test`，核对退出码与计划。 |
@@ -692,7 +692,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | Collector 怎样把每次发货增量转换为累计计数 | [OpenTelemetry Collector 增量转累计](labs/otel-delta-to-cumulative/README.md)，准备 Collector Contrib 后运行验证脚本，核对真实 OTLP 点的值、时间区间和仓库。 |
 | 下单变慢时怎样查入口和库存调用各花多久 | [OpenTelemetry Collector + Grafana Tempo](labs/otel-collector-tempo/README.md)，按一个 Trace ID 核对两段 span 的父子关系和耗时。 |
 
-这些 Java 实验都需要 Java 17+，在仓库根目录运行自带的 Maven Wrapper。RocketMQ 事务消息的端到端演示还需要 Docker Compose，Spring Modulith 的测试使用内嵌 H2。Prometheus 规则实验只需 Docker 和 Shell，运行 `sh labs/prometheus-rules/verify.sh`。
+这些 Java 实验都需要 Java 17+，在仓库根目录运行自带的 Maven Wrapper。RocketMQ 事务消息的端到端演示还需要 Docker Compose，Spring Modulith 的测试使用内嵌 H2。Prometheus 固定样本可用 Docker 和 Shell 运行 `sh labs/prometheus-rules/verify.sh`。回环抓取使用本机 Prometheus、promtool 和 Python 3.11+，可全程免 Docker。
 
 在 Python 虚拟环境安装 `labs/clickhouse-payment-rollup/requirements.txt` 中的依赖，然后运行 `python labs/clickhouse-payment-rollup/verify.py`，对账 ClickHouse 原始明细和增量报表。
 

@@ -74,3 +74,16 @@ tests:
               severity: page
             exp_annotations:
               summary: "订单实例预期名单不可用，抓取覆盖未知"
+  - name: limit of the basic rule - serving a six-minute-old empty roster still looks healthy
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x6'
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
+        values: '0x6'
+      - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
+        values: '0x6'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 6m
+        exp_samples: []
