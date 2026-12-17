@@ -5972,3 +5972,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：18:00 起在 OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46/InnoDB、真实 Redis 7.4.12、Python 3.12.16。两次回收例和原换仓回归通过。SQL 注入回滚、重试、真实 RR 仍可读旧 10、迟到写不能复建已退休版；新版本保持正确 0，门禁缺失退回主库并从主库恢复。[命令与范围](../labs/mysql-redis-stock-view/README.md#warehouse-version-retention)；不含 Redis RDB 回档、跨区、线上回收调度或扣减。
 - **Skill 与清理**：格式、54 场景、657 用例和临时项目发现正反通过，无实际模型调用。停三个隔离环境，按本轮归属清掉包、Redis 构建、解包、依赖与临时验证文件，无新 JAR 或镜像，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/13e29cdc8fd76e804a5c4881d0dad24ef0600d67) 与本记录非强制更新 main 后核对。
+
+## 2026-12-17 19:00（北京时间）· 看板与计费两个下游的发货事件回收
+- **选题**：单下游凭证归档已经验证，但第一个正常下游不能替另一个盖章。发货原事务冻结必达名单，两个 JetStream durable 独立消费，MySQL 同库核对每个业务回执再移档。见[场景与接入](scenarios/shipment-outbox-event.md#retire-all-projections)。
+- **实测**：北京时间 19:05 起用 OpenAI 托管 Debian 13.7 x86_64、MySQL 8.0.46、JetStream 2.15.3、Python 3.12.16。新例 `--retire-all` 两次、旧例 `--retire` 一次通过。看板先得 6、消息被挤掉、计费仍空，保留 A；新单 B 只要求看板可归档。假消息 60 拒入账；原件补发，计费回滚后真实重投，两端各 6 件且补发不加数。错回执及缺名单挡住移档，归档回滚后重试成功。见[命令与证据](../labs/nats-mysql-shipment-outbox/README.md#retire-all-projections)，未验真实计费、跨库或持续调度。
+- **Skill 与清理**：格式、54 场景、658 条用例及临时项目发现正反测试通过，未调用模型或客户端。实例退出；本轮发行包、独立依赖、临时数据及发现目录已清，无新 JAR 或镜像，未使用 Docker 或共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2af9c428543498bc17728305a63fc5e07f7eb7aa)与本记录非强制更新 main 后核对。
