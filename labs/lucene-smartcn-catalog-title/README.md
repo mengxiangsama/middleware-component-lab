@@ -81,6 +81,66 @@ PASS disk reopen and rollback: old directory would restore 000123-2; source 2 ke
 
 第一组是两个同名商品的混写反例。第二组从 13 件商品开始，删除 `000123-2`，将 `000123-3` 改为「三星手机 保护套」，新增 `000123-14` 和一条只含「苹果」的标题。最新 14 件商品中「苹果手机」命中 12 件，「三星手机」仅命中改名后的 SKU，按 `123-1` 查不到 `000123-1`。另外核对了目录无提交、等量重复 SKU、分词规则标注错误、旧请求跨切换完成、重开目录和回退。
 
-**边界**　这是小目录全量扫描核对。要求至少一个正向样本，不覆盖全空目录发布。新旧规则切换时的并发测试使用同一份源数据。已验证用已知计划重开磁盘目录，现行指针只在单 JVM 内存中。未验证进程重启自动选版、跨节点同步、线上不停写追平、大目录性能或真实品牌词典。搜索命中不能替代结算时的库存和可售性校验。
+**边界**　这是小目录全量扫描核对。要求至少一个正向样本，不覆盖全空目录发布。新旧规则切换时的并发测试使用同一份源数据。已验证用已知计划重开磁盘目录，现行指针只在单 JVM 内存中。[进程重启自动选版](#restart-selection)见下方独立实验。未验证跨节点同步、线上不停写追平、大目录性能或真实品牌词典。搜索命中不能替代结算时的库存和可售性校验。
 
 [SmartCN](https://lucene.apache.org/core/10_6_0/analysis/smartcn/org/apache/lucene/analysis/cn/smart/SmartChineseAnalyzer.html) · [IndexWriter 提交元数据](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/IndexWriter.html) · [DirectoryReader](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/DirectoryReader.html) · [Lucene 提交测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/index/TestIndexWriterCommit.java)
+
+<a id="restart-selection"></a>
+
+## 商品搜索发布中断，重启后到底该打开哪个目录？
+
+**解决什么业务问题？** 商品 `000123-2` 已删除，`000123-3` 已改为「三星手机 数据线」。磁盘上却同时有删除前的索引、已经发布的标准分词索引和刚建完的 SmartCN 索引。服务在切换时退出，按目录时间挑最新的一份可能提前启用未发布的规则，随便挑能打开的旧目录又可能让已删商品重现。
+
+**建议怎么使用？** 单机能暂停发布和源数据变更、保留多份不可变索引时，让发布者单独记录已批准的目录。启动只读这份 `CURRENT`，再用独立取得的最新完整商品快照和已知查询验收。缺少可信输入就保持未就绪，向调用方报告暂不可用。若每次启动都能接受完整重建的时间，另一个选择是从可信快照按已批准规则重建并验收，省去在多份旧目录间选版。[单进程热切换](#analyzer-cutover)可处理在途查询，本节单独验证停机发布和启动恢复。
+
+### 在发布和启动入口接入
+
+1. **固定输入。** 由外部流程保证单发布者，发布和启动验收时冻结源版本。用 [TitleCatalog.build](TitleCatalog.java) 在同一私有根目录生成候选。Lucene 的 `commit()` 让目录有可读提交。由应用另记发布号，源版本 2 可以先用标准分词发布为第 2 版，再用 SmartCN 发布为第 3 版。
+2. **记录发布决定。** [CatalogRelease](CatalogRelease.java) 把发布号、源版本、分词规则和候选目录名写成一行，例如 `3 2 SMART_CN candidate-123`。在外部保留经批准的完整请求，重试沿用同一目录。只有全新目录首次部署调用 `initialize`。后续 `publish` 先重开候选，核对元数据、所有 SKU 和标题、短语命中集合。通过后在同目录写临时文件，正常升级须紧接当前发布号且源版本不得倒退，最后用 `ATOMIC_MOVE` 替换 `CURRENT`。
+3. **启动搜索。** 在开启流量前调用 `recover`。它按指针载入匹配的读者和分析器，重新验证可信源和查询结果。只要有一项失败就不返回视图。运行中的视图不会自行跟随文件变化，恢复后仍须按既有商品更新流程处理后续变更。这里只在没有并发请求时关闭视图。
+
+以下是与上面两个 Java 文件同包的方法片段。用 `java.util.Map`、`java.util.Set`，允许抛出 `IOException`。`root` 是已有本例第 3 版的 `java.nio.file.Path`。实项目将合成快照替换为可信来源，另备验收用例。
+
+```java
+var source = new TitleCatalog.Snapshot(2, Map.of(
+        "000123-1", "苹果手机 保护套", "000123-3", "三星手机 数据线"));
+var probes = Map.of("苹果手机", Set.of("000123-1"), "三星手机", Set.of("000123-3"));
+try (var view = CatalogRelease.recover(root, source, probes)) {
+    System.out.println(view.phrase("三星手机") + " deleted=" + view.exact("000123-2"));
+}
+```
+
+期望 `[000123-3] deleted=0`。同样查询「苹果手机」还应只得到 `000123-1`。
+
+### 结果不明时怎样恢复
+
+| 现场 | 先核对，再处理 |
+| --- | --- |
+| 候选已提交，临时指针还在 | 启动忽略临时文件。原发布仍符合最新快照时可以服务，否则先重建。核准后用原请求重新发布。 |
+| 发布未应答，或移动、清理抛异常 | 重读 `CURRENT` 和实际查询结果。完全相同的请求通过复核后返回 `false`，表示无需再次切换。旧发布号、同号不同目录都拒绝。核对清楚前保留相关文件。 |
+| 指针丢失或截断 | 暂停启动与自动发布，不能把空缺当成首次部署。人工核对外部发布记录、源版本和目录，恢复可信记录后再验收。本例只验证拦截。 |
+| 指针可读，但目标目录不存在或查询不符 | 隔离损坏目录。用最新可信数据和已批准规则另建新目录，按下一个发布号发布并重启复核。旧请求、旧读者和待核对记录不再引用后，才回收旧目录。 |
+
+### 实测命令和证据
+
+在仓库根运行。使用上节相同的 JDK 21、curl、摘要工具和[三个固定版本的 JAR](artifacts.txt)。需要可写的本地临时目录和支持原子替换已有文件的文件系统。不支持时停止发布，不要先删除旧指针。可用 `LAB_LUCENE_JARS` 指定预取目录。
+
+```sh
+sh labs/lucene-smartcn-catalog-title/verify.sh --restart
+```
+
+2026-12-17，北京时间，macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。一次在线下载、两次预取均核对 SHA-256 并通过。[脚本](verify.sh)先跑原内存和切换测试，再让[九个独立 JVM](VerifyRestart.java)依次操作同一临时磁盘目录。两个发布进程分别在暂存完成后、发布返回但外部尚未收到回执时调用 `halt`，脚本核对退出码 71、72，其余阶段必须为 0。末五行断言结果如下。
+
+```text
+PASS revision 1 blocked after deletion; release 2 rebuilt from revision 2
+PASS before move: committed SmartCN ignored, restart uses release 2 STANDARD
+PASS after move: release 3 SMART_CN, replay unchanged, old and conflicting requests blocked
+PASS missing/truncated pointer, missing directory and wrong tokens blocked; rebuilt release 4
+PASS restart release 4: Apple=[000123-1], Samsung=[000123-3], deleted 000123-2 absent
+```
+
+第 1 版中三件商品都命中「苹果手机」。第 2 版起核对改名、删除和 SKU 前导零。故障对照还把同数、同标题、元数据标为 SmartCN 的目录换成实际按单字分词的索引，启动时短语核对失败。第 4 版重建后再开新进程通过。
+
+**边界**　只验证单机、串行、合成小目录和进程中断。原子替换已有文件依赖文件系统实现。没有验证掉电持久性、多发布者竞争、跨节点追平、外部审批或全量回档。若指针与源一起回退，或同一源版本下被换回另一份完整有效的旧发布记录，单靠本地校验不能判定哪次审批最新。
+
+[Lucene 提交元数据](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/IndexCommit.html) · [JDK 21 文件移动](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) · [JDK 21 Runtime.halt](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Runtime.html)

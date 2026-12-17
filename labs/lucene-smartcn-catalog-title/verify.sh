@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 test "$#" -le 1 || exit 2
-case "${1:-}" in ""|--cutover) ;; *) echo 'Usage: verify.sh [--cutover]' >&2; exit 2 ;; esac
+case "${1:-}" in ""|--cutover|--restart) ;; *) echo 'Usage: verify.sh [--cutover|--restart]' >&2; exit 2 ;; esac
 lab=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/lucene-smartcn.XXXXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
@@ -22,8 +22,29 @@ while read -r checksum jar; do
 done < "$lab/artifacts.txt"
 javac -encoding UTF-8 -cp "$temp/*" -d "$temp/classes" "$lab/Verify.java"
 java -cp "$temp/*:$temp/classes" Verify
-if test "${1:-}" = --cutover; then
+if test -n "${1:-}"; then
     javac -encoding UTF-8 -cp "$temp/*:$temp/classes" -d "$temp/classes" \
         "$lab/TitleCatalog.java" "$lab/VerifyCutover.java"
     java -cp "$temp/*:$temp/classes" VerifyCutover "$temp"
+fi
+if test "${1:-}" = --restart; then
+    javac -encoding UTF-8 -cp "$temp/*:$temp/classes" -d "$temp/classes" "$lab/VerifyRestart.java" "$lab/CatalogRelease.java"
+    mkdir "$temp/restart"
+    phase() {
+        code=0
+        java -cp "$temp/*:$temp/classes" VerifyRestart "$temp/restart" "$1" || code=$?
+        if test "$code" -ne "${2:-0}"; then
+            echo "unexpected exit $code in $1" >&2
+            exit 1
+        fi
+    }
+    phase initial
+    phase advance
+    phase before 71
+    phase restart-before
+    phase after 72
+    phase restart-after
+    phase damage
+    phase repair
+    phase final
 fi

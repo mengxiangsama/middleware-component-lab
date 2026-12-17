@@ -3251,6 +3251,43 @@
     "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/TitleCatalog.java", "labs/lucene-smartcn-catalog-title/VerifyCutover.java", "labs/lucene-smartcn-catalog-title/Verify.java", "labs/lucene-smartcn-catalog-title/verify.sh"]
   },
   {
+    "question": "商品搜索切换分词时进程退出，重启时怎么找到已经发布的那一版？",
+    "index_cues": ["商品搜索重启选择已发布目录"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyRestart.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/TitleCatalog.java"]
+  },
+  {
+    "question": "SmartCN 索引已经建完，商品服务却在切换前强停，下次启动能认最新目录吗？",
+    "index_cues": ["商品索引提交后未发布就停机"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyRestart.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/TitleCatalog.java"]
+  },
+  {
+    "question": "商品索引切换成功但没收到回执，重新发布会把现行分词切回旧版吗？",
+    "index_cues": ["商品搜索发布回执丢失重试"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyRestart.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/TitleCatalog.java"]
+  },
+  {
+    "question": "明明已经删除了商品，重启后旧索引却还能搜到，怎样挡住过时结果？",
+    "index_cues": ["商品搜索重启后已删商品重现"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyRestart.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/TitleCatalog.java"]
+  },
+  {
+    "question": "目录里的商品数和标题都对，开机时怎样识别标了 SmartCN 却用了错误分词的索引？",
+    "index_cues": ["商品搜索启动时核验分词规则"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/README.md", "labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyRestart.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/TitleCatalog.java"]
+  },
+  {
+    "question": "整台机器掉电后还能保证商品索引和发布记录一定持久化吗？",
+    "index_cues": ["商品搜索掉电后发布记录持久性"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品搜索重启选择已发布目录"], "scenarios": ["product-title-search"]}
+  },
+  {
     "question": "进程重启后多台搜索节点能自动选出正确的 SmartCN 目录并继续追平线上变更吗？",
     "index_cues": ["商品分词集群重启自动选版"],
     "scenarios": [],

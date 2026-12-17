@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
 | 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
-| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换分析规则需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover) |
+| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换分析规则需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
 **先区分症状。** 旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
@@ -76,7 +76,21 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 sh labs/lucene-smartcn-catalog-title/verify.sh --cutover
 ```
 
-2026-12-17 在 macOS arm64、JDK 21.0.5、Lucene 10.6.0 实测。混写时标准分词只找到老 SKU，SmartCN 只找到新 SKU。全量重建后 14 件商品中「苹果手机」命中 12 件，「三星手机」只命中改名的 `000123-3`。精确 SKU 保留前导零，回退规则后已删的 `000123-2` 仍然查不到。限单 JVM 和合成目录，未测重启自动选版、多机追平和生产分词效果。
+2026-12-17 在 macOS arm64、JDK 21.0.5、Lucene 10.6.0 实测。混写时标准分词只找到老 SKU，SmartCN 只找到新 SKU。全量重建后 14 件商品中「苹果手机」命中 12 件，「三星手机」只命中改名的 `000123-3`。精确 SKU 保留前导零，回退规则后已删的 `000123-2` 仍然查不到。这组测试限单 JVM 和合成目录，未测多机追平和生产分词效果。
+
+<a id="restart-selection"></a>
+
+## 商品搜索发布到一半进程退出，重启后怎样避免已删商品重新出现？
+
+**解决什么业务问题？** 新分词索引已经提交，但发布者没有收到成功回执。磁盘上还留着改名前的目录。服务需要知道哪版可以开放搜索，重复发布也不能把新结果覆盖掉。这里的删除指从可搜索快照移除 SKU。如果下架后仍可搜索，只是页面又显示有货，应查[库存展示防乱序](stock-display-out-of-order.md)。
+
+**建议怎么使用？** 单机且可以暂停源数据变化时，让唯一发布者把发布号、完整商品快照版本、规则和目录名一起写入 `CURRENT`。启动只打开记录指定的目录，再用独立的最新快照、已知中文短语和精确 SKU 验收。代价是保留多份目录和启动时全量核对。只做进程内热切换可用[上一节](#analyzer-cutover)。若权威商品标题本身已回退，先查[导入批次](#source-revision)。
+
+1. [构建任务](../../labs/lucene-smartcn-catalog-title/TitleCatalog.java)每次生成独立目录。[发布与启动入口](../../labs/lucene-smartcn-catalog-title/CatalogRelease.java)在验收后原子替换指针。替换前退出仍选原发布，替换后回执丢失可按同一请求重试。旧号或同号不同目录会被拒绝。
+2. 服务启动先 `recover` 后接流量。索引中的源版本落后、短语不符或指针丢失时保持未就绪。指针缺失要人工核对发布记录。指针可信而索引损坏时，按最新数据重建、递增发布号，再重启核对。
+3. 在仓库根运行 `sh labs/lucene-smartcn-catalog-title/verify.sh --restart`。见[依赖、接入代码和实测输出](../../labs/lucene-smartcn-catalog-title/README.md#restart-selection)、[分进程脚本](../../labs/lucene-smartcn-catalog-title/verify.sh)与[中断及故障断言](../../labs/lucene-smartcn-catalog-title/VerifyRestart.java)。
+
+2026-12-17，macOS arm64、JDK 21.0.5、Lucene 10.6.0。替换前后强停分别恢复第 2 版标准分词、第 3 版 SmartCN。换入标错分词的索引被拦截，重建第 4 版后「苹果手机」只命中 `000123-1`，「三星手机」只命中改名的 `000123-3`，已删除的 `000123-2` 仍查不到。只测单机串行与小目录，未测掉电、多节点、并发发布或全量回档。
 
 <a id="mysql-title-projection"></a>
 
