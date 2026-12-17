@@ -5858,3 +5858,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两次运行 `sh labs/duckdb-first-payment-scopes/verify.sh`，并单独复跑两段教程。[文件库证据](../labs/duckdb-first-payment-scopes/README.md#signup-history)中前三版重开后注册日付费人数为 0、2、1，全站首付均为 2。另验同批冲突回滚、独立读快照、重送缺行拒绝和第四批混合提交。单写入者、合成数据，未验账号合并、生产 BI 或 MySQL 联调。
 - 原首付口径与撤销回放通过，四种改错对照均触发断言。OpenJDK 21.0.5、Maven 3.9.11 根项目通过 11 项、跳过 3 项。Skill 格式、链接及 54 场景、604 条标注问法通过。检索演练四问命中，账号合并后拆分留缺口，另抽查 16 条旧线索。未安装或调用客户端 Skill。
 - 测试进程已退出，临时库、反例副本、独立测试依赖、构建目录与 JAR 已清理。Docker 仅清点。
+
+## 2026-12-17 09:00（北京时间）· 商品类目校准与留出门禁
+
+- 选题：已有类目建议和 MySQL 确认，但缺少用独立样本核对阈值和复核量的步骤；补齐按商品族隔离、独立留出判断与关联入口。
+- 实测：OpenAI 托管 Linux x86_64，Python 3.12.16、scikit-learn 1.8.0，`python3 -B labs/sklearn-catalog-category-review/verify_eval.py` 复跑通过，原 3 项单测通过。同族/同名泄漏拒绝；校准默认 3 正确/1 错推/1 复核，校准后 2/0/3，独立留出 1/1/2，拒绝放行。配件与套装相似度很高不代表同类。未验真实准召、生产阈值、客户端或数据库联调。
+- Skill：54 场景、605 问例、格式及云电脑发现有/无对照通过；无模型调用。
+- 清理：仅复用云端预装 Python 依赖，发现目录已清；无镜像、JAR、常驻进程或依赖缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c16c311afefde60d8ab21edc977e5203e682b9c1)。
