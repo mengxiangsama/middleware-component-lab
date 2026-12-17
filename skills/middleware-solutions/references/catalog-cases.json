@@ -5449,6 +5449,55 @@
     ]
   },
   {
+    "question": "全量发货有 110 万条运单，Excel 写到第 1048577 行报错，加大 SXSSF 窗口能解决吗？",
+    "index_cues": ["发货Excel超过单表行数上限"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "首行是列名，恰好 1048575 条发货明细会不会多出来一张只有表头的表？",
+    "index_cues": ["发货1048575条满表不建空页"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "一张发货报表需要三个页签，表头怎么重复，没运单时应该下载什么？",
+    "index_cues": ["多表发货明细重复表头与空结果"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "发货导出的第二张表行数对了，可首条运单似乎把上一张的末条又写了一次，怎样验？",
+    "index_cues": ["发货跨表等量重行漏行"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "发货导出里 20 位运单号跨表后如何保住前导零和最后几位？",
+    "index_cues": ["发货导出跨表长运单号按文本保存"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "写发货文件第二个页签时数据源断了，怎样避免出现一半的下载，恢复后从哪里写？",
+    "index_cues": ["发货第二张工作表失败整份重写"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "两个线程抢同一个本机发货文件名，怎样保住先写好的 Excel，重试会不会覆盖？",
+    "index_cues": ["发货导出同名本机文件并发发布"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java"]
+  },
+  {
+    "question": "跨区域对象存储断电后，能从第 200 万条发货明细接着写原来的 XLSX 并保留原字节吗？",
+    "index_cues": ["发货对象存储跨区域断电后原字节续写"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货第二张工作表失败整份重写"], "scenarios": ["shipment-header-pagination"]}
+  },
+  {
     "question": "发货 Excel 说是全部导出，怎么总只有前十张单，每张单的明细看着都齐？",
     "index_cues": ["发货导出只有前十张主单"],
     "scenarios": ["shipment-header-pagination"],

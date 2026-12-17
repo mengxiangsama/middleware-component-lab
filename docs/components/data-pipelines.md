@@ -347,7 +347,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 导入稀疏工作表时按真实单元格地址而不是回调顺序归位。运行 [Apache POI SAX 读稀疏列](../../labs/poi-sax-shipment-sparse/README.md)，核对 B3 缺失与 C4 数量为 0 的不同错误。
 
-运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
+运营需要导出发货明细 XLSX 时，可以用 `SXSSFWorkbook` 控制写入过程中保留的行窗口，较早的行随数据追加刷到临时文件。运行 [Apache POI + Java 明细导出](../../labs/apache-poi-shipment-export/README.md)，核对已刷行、最终工作簿的首尾记录和工作簿关闭后的临时文件数量。超过单表行数时见[发货明细跨表续写和同名发布](../scenarios/shipment-header-pagination.md#xlsx-rollover)，按全局序号核对所有页签的运单号、仓库与包裹数。[POI SXSSF](https://poi.apache.org/components/spreadsheet/how-to.html#sxssf)
 
 [发货 XLSX 只含前十张单或跨页金额不一致](../scenarios/shipment-header-pagination.md#xlsx-parent-pages)时，先查主单是否翻完、是否共用快照。若主单已分页但单张有大量明细，写入行窗口外还要限制数据库返回批次。见 [MySQL 明细游标 + POI 完整导出](../../labs/mysql-poi-shipment-detail-export/README.md)，对照一次全取、只取首批和循环续查。需要小批原件重下时见[冻结行、唯一发布与同字节下载](../scenarios/shipment-header-pagination.md#frozen-xlsx-retry)。
 

@@ -575,7 +575,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 导入发货 XLSX 时怎样保留前导零和长运单号 | [openpyxl 文本运单 ID](labs/openpyxl-shipment-text-ids/README.md)，核对类型、原值和错误单元格。 |
 | Excel 工作簿的日期起点不同怎样正确导入发货时间 | [openpyxl 日期系统](labs/openpyxl-warehouse-date-epoch/README.md)，核对 1462 天差值以及本地时间转换。 |
 | Java 长订单号怎样安全传给 Node.js | [JSON 原文与字符串 ID](labs/node-json-java-order-id/README.md)，核对相邻 ID 不被合并。 |
-| 大批发货明细怎样逐行写进 XLSX | [Apache POI SXSSF + Java](labs/apache-poi-shipment-export/README.md)，运行 `./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml clean test`，核对行窗口、临时文件和最终读回。 |
+| 大批发货明细怎样逐行写进 XLSX | [POI 单表行窗口与刷盘](labs/apache-poi-shipment-export/README.md) · [超过单表上限时分表、核对长运单号和处理同名竞争](docs/scenarios/shipment-header-pagination.md#xlsx-rollover)。 |
 | 日结发货汇总怎样按仓库拆成并行步骤 | [Spring Batch Partitioner + H2](labs/spring-batch-warehouse-partitions/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/spring-batch-warehouse-partitions/pom.xml clean test`，核对分仓输出和步骤元数据。 |
 | 发货 CSV 导入中途失败时怎样从上次提交处续跑 | [Spring Batch + H2](labs/spring-batch-chunk-restart/README.md)，运行 `./mvnw -B -f labs/spring-batch-chunk-restart/pom.xml clean verify` 核对失败批次回滚与续跑。 |
 | 库存接口已写入却返回 503，流程怎样安全重试 | [Temporal + Go Activity](labs/temporal-activity-retry/README.md)，启动本地 Temporal 后运行 `(cd labs/temporal-activity-retry && go run -mod=readonly .)`。 |

@@ -50,7 +50,25 @@
 sh labs/mysql-poi-shipment-detail-export/verify.sh
 ```
 
-[2026-12-17 本机 MySQL 8.0.46 + POI 实测和接入步骤](../../labs/mysql-poi-shipment-detail-export/README.md#parent-pages)中，只查一页会漏掉后 10 张。查完 20 张后，`READ COMMITTED` 仍会把旧价和新价拼成 12,325 分。用 `REPEATABLE READ` 同一连接读到 11,443 分，另一次在第二页注入异常，没有交付半份文件。从头重跑读到新版本 12,425 分。验收需逐行核对主单和明细号，包括空单和不同单的相同行号。原样重下要保留成品或冻结版本，多 Worker 唯一发布、超大文件分表与跨进程续跑未验。
+[2026-12-17 本机 MySQL 8.0.46 + POI 实测和接入步骤](../../labs/mysql-poi-shipment-detail-export/README.md#parent-pages)中，只查一页会漏掉后 10 张。查完 20 张后，`READ COMMITTED` 仍会把旧价和新价拼成 12,325 分。用 `REPEATABLE READ` 同一连接读到 11,443 分，另一次在第二页注入异常，没有交付半份文件。从头重跑读到新版本 12,425 分。验收需逐行核对主单和明细号，包括空单和不同单的相同行号。原样重下要保留成品或冻结版本，该 MySQL 示例未验多 Worker 唯一发布、超大文件分表与跨进程续跑。
+
+<a id="xlsx-rollover"></a>
+
+## 发货明细超过 Excel 单表上限，怎样分表并核对长运单号？
+
+先确认导出端已查全、下游会遍历所有工作表。若需要一个 XLSX，推荐在导出 Worker 把顺序读取的运单逐行交给 POI SXSSF。每张表留一行表头，写满 1,048,575 条后**有下一条才换表**。只重置表内行号，保留上游游标，运单号从头到尾传文本。窗口控制可访问的行数，无法增加表容量。
+
+- 只查出前十张单，先修[主单和明细分页](#xlsx-parent-pages)。确定不会超限可以用[单表写出](../../labs/apache-poi-shipment-export/README.md)。下游只读首表时先协商分文件与清单，库内尚无该交付实测。
+- 输入是一行一条运单，不能据此逐行累加主单运费。若要求同一主单绝不跨表，需要提前按组计数，单组超过一表时还需调整交付要求。本例没有验证整组换表。
+- 使用支持硬链接的本机目录，先写临时文件，全部成功并关闭后才创建最终文件名。第二张表失败则从同一数据版本整份重做。两个写者竞争同名路径时仅一份成功，冲突后核对任务和摘要。要原样重下需保留成品，另见[小批冻结](#frozen-xlsx-retry)。
+
+[依赖](../../labs/apache-poi-shipment-export/pom.xml) · [写入和发布](../../labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java) · [逐格读回与竞争测试](../../labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java) · [命令、关键输出和官方资料](../../labs/apache-poi-shipment-export/README.md#xlsx-rollover)
+
+```sh
+./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml -Dshipment.full=true -DargLine=-Xmx384m clean test
+```
+
+2026-12-18，macOS arm64、JDK 21.0.5、POI 6.0.0。恰好满表时只有一张，多两条时读回 1,048,575 + 2 条，逐行核对 20 位运单号、仓库和包裹数。小样本另验第二张表中断后重试、两个线程竞争和重复发布不覆盖。这里实测的是本机文件写出和读回，MySQL 快照实验独立验证，未联调百万行数据库查询、对象存储或桌面 Excel。
 
 <a id="frozen-xlsx-retry"></a>
 
