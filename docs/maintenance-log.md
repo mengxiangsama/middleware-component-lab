@@ -5978,3 +5978,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：北京时间 19:05 起用 OpenAI 托管 Debian 13.7 x86_64、MySQL 8.0.46、JetStream 2.15.3、Python 3.12.16。新例 `--retire-all` 两次、旧例 `--retire` 一次通过。看板先得 6、消息被挤掉、计费仍空，保留 A；新单 B 只要求看板可归档。假消息 60 拒入账；原件补发，计费回滚后真实重投，两端各 6 件且补发不加数。错回执及缺名单挡住移档，归档回滚后重试成功。见[命令与证据](../labs/nats-mysql-shipment-outbox/README.md#retire-all-projections)，未验真实计费、跨库或持续调度。
 - **Skill 与清理**：格式、54 场景、658 条用例及临时项目发现正反测试通过，未调用模型或客户端。实例退出；本轮发行包、独立依赖、临时数据及发现目录已清，无新 JAR 或镜像，未使用 Docker 或共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2af9c428543498bc17728305a63fc5e07f7eb7aa)与本记录非强制更新 main 后核对。
+
+## 2026-12-17 19:30（北京时间，Mac）· 订单伸缩名单一直返回旧空表
+
+- [订单服务监控](scenarios/order-service-monitoring.md#roster-snapshot)原先只核对名单抓取成功，旧空表六分钟仍无告警。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34f136de5de4b400074a297dcfd48f66285e5328)用核验时间、声明条数和成员检查区分真实缩容、覆盖未知和实例缺失。
+- macOS 26.5 arm64、CPython 3.13.7、Prometheus 与 promtool 3.16.0。[命令与关键输出](../labs/prometheus-rules/README.md#roster-snapshot)两次回环运行一致。HTTP 200 空表过期报未知，缺时间、未来时间、少一条和 503 保持同一起点。刷新后单独报 B，重回发现时 503 延续，200 解除。名单与订单指标为合成数据，未接伸缩平台和通知端，不能核实同数错人。
+- 四套规则及固定时钟用例通过，另验原固定和动态抓取。临时改错有效期、条数校验或等待时长，测试均能发现。根项目 Maven 通过 11 项、跳过 3 项。
+- Skill 格式、1275 处本地链接、10 个相关锚点、54 个场景和 664 条标注用例通过。五问命中，一问确认缺口，另抽查 36 条旧线索。未安装或调用客户端 Skill。
+- 测试进程均已退出，临时数据、发行包、独立 Maven、JAR 及构建目录已清理。Docker 仅清点。
