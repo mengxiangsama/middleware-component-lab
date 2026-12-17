@@ -5917,3 +5917,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：14:03:29 起在 OpenAI 托管 Debian 13 x86_64；MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2、openpyxl 3.1.5。两张旧单（含空单）350 分，改价加单后新任务三张 1,250 分，旧任务由新进程原字节下载。按真实连接 ID 看双 Worker 争同一主键，后者不覆盖；写入后失败不发布；5,001 行不留部分任务；换过滤条件拒绝。旧拆查读快照回归通过。[运行与边界](../labs/mysql-shipment-header-page/README.md#frozen-xlsx-retry)。未测真实 HTTP、权限、对象存储、大任务或存档期限。
 - **Skill 和清理**：格式、54 个场景与 627 个用例、临时项目发现正反通过；无模型调用。已清隔离 MySQL、临时包、解包、驱动、检查文件；无镜像及新 JAR、不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/49d8fc5a0a74069943a4b15f163ff017ffa9442d) 与本记录非强制更新 main 后核对。
+
+## 2026-12-17 14:00（北京时间，Mac）· 到期订单整页等锁后继续关单
+
+- 原 PostgreSQL 查询连读两次仍是同一百笔待付款订单。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/95185afabb764e09cc1c424d8702fe805ae0ff21)补齐[按最后候选翻页和下一轮补漏](scenarios/order-unpaid-timeout.md#pg-shared-stock)，沿用原条件关单 SQL，增加 Mac arm64 验证入口。
+- macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/postgres-order-timeout-close/verify.sh --paging`，见[实测输出与接入片段](../labs/postgres-order-timeout-close/README.md#shared-stock-page)。首百单锁超时后仍能关闭同刻到期的第 101 单。P001 先付款，重扫补回迟到订单，热门库存只加 99 件。另验付款在扫描后抢先、截止点推进 1 微秒、两单竞争同一库存行从 20 增至 25，重试不再增加。每单一个 SKU，限同库本地事务，未接调度平台、支付渠道或跨库补偿。
+- 原例、默认入口和扩展入口通过，教程用 201 单核对分页数 100、100、1，重扫为 0。Maven 3.9.11 根工程通过 11 项、跳过 3 项。快进保留发货冻结导出更新 `3370e135`，复跑扩展例及目录检查。Skill 格式、链接、54 个场景与 633 条标注用例通过，五问命中、跨库原子提交留缺口，另查 20 条原线索。未安装或调用客户端 Skill。
+- 测试进程已退出，独立数据库、临时下载、JAR、驱动、Maven 与构建产物已清理。Docker 仅清点，未改动其资源。
