@@ -26,4 +26,20 @@
 
 同号同边金额变了，停止把这一位会员用于新名单，同时保留已发布值作审计。用 `NULL` 表示待核查，不与未达门槛合并；只出可信入选，另列待核查数量。已齐的后续兑换也暂不推进，原内容重送不解除。若业务要求任何疑点立刻阻止整份导出，可用待核查计数作为全局发布门禁，但本例只验会员级隔离。
 
-[MySQL 运行与实测](../../labs/mysql-wallet-bag-segment/README.md#historical-conflict) · [表结构](../../labs/mysql-wallet-bag-segment/publication.sql) · [接收、冻结与读查询](../../labs/mysql-wallet-bag-segment/publish_pair.py) · [真实争锁验证](../../labs/mysql-wallet-bag-segment/verify_publication.py)：5100 从可信入选变待核查，另一个会员不受影响。不改原账，未实现重新审核、补发名单或 BI 接入。
+[MySQL 运行与实测](../../labs/mysql-wallet-bag-segment/README.md#historical-conflict) · [表结构](../../labs/mysql-wallet-bag-segment/publication.sql) · [接收、冻结与读查询](../../labs/mysql-wallet-bag-segment/publish_pair.py) · [真实争锁验证](../../labs/mysql-wallet-bag-segment/verify_publication.py)：5100 从可信入选变待核查，另一个会员不受影响。不改原账，此步不含补发名单或 BI；确认原账后恢复见下文。
+
+<a id="confirmed-original-review"></a>
+
+## 对账确认原账没错，怎样让待核查会员重新入选？
+
+**建议：** 只在可信对账确认证据后，以「会员、原兑换序号、冲突侧、冲突值」记一条裁决；再用同一条查询读取是否还有未结冲突。原流水和冲突都留下，相同数据重送不会自动解除隔离。若确认真正错的是原账，不走这条路，应做独立更正与新版本发布；本例未验证更正原账或撤回已经导出的名单。
+
+1. 投影接收方为每个不同冲突值留证据；结案服务在鉴权和查验原钱包、原背包账后，提交明确引用的核查结果。[表结构](../../labs/mysql-wallet-bag-segment/publication.sql)中的核查凭证号唯一。只确认某个冲突值，不代表授权忽略该兑换所有后来的变值。
+2. 收件、裁决及后续发布使用同一 InnoDB 会员根锁。先比对证据是否指向已发布兑换的精确冲突、原计划和两边的原事实，再追加裁决。还有任何历史冲突未结，该会员仍显示待核查，后续序号仍暂停。都确认后按已发布值判断资格，后续齐备的兑换再按序推进，不重放旧金额。
+3. 同号同证据可安全重试，换对象复用结案号拒绝。结案写入后回滚不解封。已结的相同冲突值再到仍保留原裁决；出现未审核的新值则重新隔离。若早期版本只记录首个冲突，迁移时不能凭空恢复其他变值，需重新核对来源或继续隔离。
+
+```sh
+sh labs/mysql-wallet-bag-segment/verify.sh --review
+```
+
+[入账证据、裁决与筛选](../../labs/mysql-wallet-bag-segment/publish_pair.py) · [MySQL 并发与回滚脚本](../../labs/mysql-wallet-bag-segment/verify_review.py) · [实测范围和业务核对](../../labs/mysql-wallet-bag-segment/README.md#confirmed-original-review)。例子用合成裁决作为可信输入，不实现实际审核权限、真实跨服务取证、钱包修账、已发名单撤回或 BI。

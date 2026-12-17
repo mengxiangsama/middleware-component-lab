@@ -100,7 +100,7 @@ def exercise(cfg, _data):
             assert publish_next(publisher, 1) == ("WAIT_PLAN", 3)
             assert receive(bag, 1, b"a", "BAG", 599) == "CONFLICT"
             assert execute(observer, """
-                SELECT first_conflicting_units FROM conversion_dispute WHERE member_id=1 AND seq=1
+                SELECT conflicting_units FROM conversion_dispute WHERE member_id=1 AND seq=1
             """) == ((599,),)
             assert snapshot(observer, 1) == ((2, 5000, 0, None),)
             print("publisher waited on member primary row; published seq 1 then seq 2 once; end 5000+0, not included")
@@ -129,8 +129,8 @@ def exercise(cfg, _data):
             assert receive(wallet, 3, b"a", "WALLET", 797) == "CONFLICT"
             assert receive(bag, 3, b"a", "BAG", 800) == "RECORDED"
             assert execute(observer, """
-                SELECT first_conflicting_units FROM conversion_dispute WHERE member_id=3
-            """) == ((799,),)
+                SELECT conflicting_units FROM conversion_dispute WHERE member_id=3 ORDER BY conflicting_units
+            """) == ((797,), (799,))
             assert publish_next(publisher, 3) == ("REVIEW", 1)
             assert snapshot(observer, 3) == ((0, 4001, 999, 0),)
             assert receive(wallet, 5, b"a", "WALLET", 799) == "RECORDED"

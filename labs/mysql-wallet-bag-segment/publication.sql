@@ -21,9 +21,20 @@ CREATE TABLE conversion_dispute (
     member_id BIGINT NOT NULL,
     seq BIGINT NOT NULL,
     side ENUM('WALLET','BAG') NOT NULL,
-    first_conflicting_units INT NOT NULL CHECK (first_conflicting_units > 0),
-    PRIMARY KEY (member_id,seq,side),
+    conflicting_units INT NOT NULL CHECK (conflicting_units > 0),
+    PRIMARY KEY (member_id,seq,side,conflicting_units),
     FOREIGN KEY (member_id,seq) REFERENCES conversion_plan (member_id,seq)
+) ENGINE=InnoDB;
+CREATE TABLE conversion_review (
+    member_id BIGINT NOT NULL,
+    seq BIGINT NOT NULL,
+    side ENUM('WALLET','BAG') NOT NULL,
+    conflicting_units INT NOT NULL,
+    original_units INT NOT NULL,
+    review_ref VARBINARY(64) NOT NULL UNIQUE,
+    PRIMARY KEY (member_id,seq,side,conflicting_units),
+    FOREIGN KEY (member_id,seq,side,conflicting_units)
+      REFERENCES conversion_dispute (member_id,seq,side,conflicting_units)
 ) ENGINE=InnoDB;
 -- Authoritative reporting snapshot; not the spendable wallet.
 CREATE TABLE released_segment (

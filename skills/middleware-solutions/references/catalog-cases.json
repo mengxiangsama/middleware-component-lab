@@ -5732,5 +5732,19 @@
       "labs/nacos-startup-config-gate/OrdersReadiness.java",
       "labs/nacos-startup-config-gate/verify_readiness.sh"
     ]
+  },
+  {
+    "question": "钱包加背包是 5100 但会员待核查，确定原兑换没错后怎样恢复名单又防止新冲突被漏掉？",
+    "index_cues": [
+      "核查原账正确恢复入选"
+    ],
+    "scenarios": [
+      "wallet-bag-segment"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-bag-segment/publish_pair.py",
+      "labs/mysql-wallet-bag-segment/publication.sql",
+      "labs/mysql-wallet-bag-segment/verify_review.py"
+    ]
   }
 ]
