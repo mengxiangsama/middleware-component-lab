@@ -5924,3 +5924,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/postgres-order-timeout-close/verify.sh --paging`，见[实测输出与接入片段](../labs/postgres-order-timeout-close/README.md#shared-stock-page)。首百单锁超时后仍能关闭同刻到期的第 101 单。P001 先付款，重扫补回迟到订单，热门库存只加 99 件。另验付款在扫描后抢先、截止点推进 1 微秒、两单竞争同一库存行从 20 增至 25，重试不再增加。每单一个 SKU，限同库本地事务，未接调度平台、支付渠道或跨库补偿。
 - 原例、默认入口和扩展入口通过，教程用 201 单核对分页数 100、100、1，重扫为 0。Maven 3.9.11 根工程通过 11 项、跳过 3 项。快进保留发货冻结导出更新 `3370e135`，复跑扩展例及目录检查。Skill 格式、链接、54 个场景与 633 条标注用例通过，五问命中、跨库原子提交留缺口，另查 20 条原线索。未安装或调用客户端 Skill。
 - 测试进程已退出，独立数据库、临时下载、JAR、驱动、Maven 与构建产物已清理。Docker 仅清点，未改动其资源。
+
+## 2026-12-17 14:30（北京时间，Mac）· 活动最后一笔参与撤销，谁能递补？
+
+- [原场景](scenarios/draw-window-candidates.md#cancelled-window)已有前后 N 次参与去重，缺少撤销后怎样取窗口的对照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/507937ec1de8e2faa90523e1804388169defca47)保留全部原始流水，要求闭轮时明确传入完整撤销清单，补齐组件反查和检索入口。
+- macOS 26.5 arm64、MySQL 8.0.46 / InnoDB、Python 3.13.7、PyMySQL 1.1.2。直接下载在 180 秒超时，按[预取、校验与实测步骤](../labs/mysql-draw-window-candidates/README.md#cancelled-window)用同版官方包运行 `sh labs/mysql-draw-window-candidates/verify.sh --cancelled`。D、E、A、A、B 撤销 B，固定最后三位只留 A，最后三次有效参与为 E、A、A，候选 A 和 E。教程片段执行两次并用 SQL 复核。
+- 缺原始流水不封版，全撤销得到已封版空名单。观察到真实行锁等待，先写者提交时只保留第 1、5 笔撤销并拒绝冲突清单，回滚时另一事务仅撤第 1、2 笔。未接真实活动，未验证上游清单完整性、封版后更正或发奖追回。
+- 默认示例与修改前结果一致。根项目 Maven 验证通过 11 项、跳过 3 项。Skill 格式、743 处链接、8 个相关锚点、54 个场景和 639 条标注用例通过。检索演练五问命中，发奖后自动追回与补发仍属缺口，另复查 25 条既有线索。未安装或调用客户端 Skill。
+- 临时实例和测试进程已退出，本轮数据、独立依赖、发行包和构建产物已清理。Docker 仅清点。
