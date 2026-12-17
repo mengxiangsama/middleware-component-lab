@@ -7,6 +7,7 @@
 | 需求 | 选法和取舍 | 验证依据 |
 | --- | --- | --- |
 | 固定的实例不能静默消失 | [按预期名单核对](#orders-coverage)，缺失和失败共用计时。换名或缩容要同步维护预期 | Prometheus 3.16.0，2026-12-17 [回环实测](../../labs/prometheus-rules/README.md#orders-coverage) |
+| 经常扩缩容且需要指出缺哪一台 | [独立动态名单](#dynamic-roster)，多一个可信名单端点；端点不可用时覆盖未知 | Prometheus 3.16.0，2026-12-17 [真实抓取联调](../../labs/prometheus-rules/README.md#dynamic-roster) |
 | 只追踪仍在抓取的目标，实例允许随时退出 | [已有失败规则](../../labs/prometheus-rules/alerts.yml)只看 `up == 0`，免维护名单，目标消失后可能解除 | promtool 3.16.0，2026-12-17 [样本回归](../../labs/prometheus-rules/alerts.test.yml)，含短故障与等待重置 |
 | 指标能抓到，但发布后订单接口能否接流量 | [Blackbox Exporter 探测就绪地址](../../labs/prometheus-blackbox-http/README.md)，额外部署探测器。用 `probe_success` 判断该端点 | 2026-11-24，Prometheus 3.16.0 + Blackbox Exporter 0.29.1，[模拟就绪端点](../../labs/prometheus-blackbox-http/verify.py)返回 503 时抓取仍成功 |
 | 两台同时报错只想收一条通知 | [Alertmanager 分组](../../labs/alertmanager-webhook/README.md)会增加等待，需保留每条实例标签 | 2026-11-24，Prometheus 3.16.0 + Alertmanager 0.35.0，[本地 Webhook](../../labs/alertmanager-webhook/verify.py)收到合并触发与恢复。使用的是该实验自己的规则 |
@@ -26,3 +27,21 @@ python3 labs/prometheus-rules/verify_coverage.py
 4. 发现配置重复发布同一名单时，预期 ID 不变。缺目标先核对发布配置和标签，再恢复发现。抓取失败则排查指标端，交给下一次抓取重试。告警不执行订单补偿，无法据此判断[订单是否应关闭](order-unpaid-timeout.md)。
 
 仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性扩缩容、多集群同名实例、监控自身停机以及新规则到值班平台的投递均未验证，见[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
+
+<a id="dynamic-roster"></a>
+## 扩容名单和服务发现不同时更新，怎样判断缺谁？
+
+**推荐：** 分开记录“当前应该在场”和“实际抓取成功”。由伸缩控制面在新实例过了业务允许的预热期、应当提供服务时，将它加入预期名单。批准退役后，从名单移除，再等发现收敛。不要从同一服务发现或已有的 `up` 反推预期名单，否则漏登记的实例无法被发现。固定双实例用前面的规则更简单；只关心总容量时可以比较期望副本与成功抓取数，但数量相同不保证成员正确。
+
+1. 接一个独立的名单指标端点，一次 200 返回完整名单。每个应在场的实例发布 `orders_expected_instance{order_instance="orders-a"} 1`；参照[抓取与重标配置](../../labs/prometheus-rules/verify_roster.py)，将其映射为与业务 `up` 对应的稳定 `instance`。不能确认名单完整时返回失败，不返回伪造的 200 空名单。只有确知缩到零才发布空名单。能连通但一直返回旧名单，需要发布端另验版本与新鲜度。
+2. 配置 `orders` 抓业务目标、`orders-roster` 抓预期名单，加载[动态规则](../../labs/prometheus-rules/roster.yml)；不要再用固定规则对同一批目标重复告警。连续两分钟未确认才 firing，实际延迟还要加上名单传播、抓取和评估间隔。
+3. 实例未确认时查发现与该实例的指标 HTTP 状态。名单端点失联时单独报覆盖未知，依赖它的实例告警会退出，**不等于实例已恢复**。如果要发恢复通知，接收端应同时核对名单有效与抓取成功；本轮未联调通知。
+
+把[官方 Prometheus 和 promtool 3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0) 放入 PATH，在仓库根运行，预留约三分钟：
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_roster.py
+```
+
+查阅[真实抓取联调与环境](../../labs/prometheus-rules/README.md#dynamic-roster)及[固定时钟回归](../../labs/prometheus-rules/roster.test.yml)。本轮使用真实 Prometheus 与回环 HTTP，名单和订单目标为合成数据。未接 Kubernetes、Nacos、生产名单、多集群、通知链路，也未验证实例 ID 复用。[官方集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [抓取与指标重标](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md)。

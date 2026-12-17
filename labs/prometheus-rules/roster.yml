@@ -1,0 +1,22 @@
+groups:
+  - name: orders-dynamic-roster
+    rules:
+      - alert: OrdersExpectedRosterUnavailable
+        expr: absent(up{job="orders-roster"} == 1)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "订单实例预期名单不可用，抓取覆盖未知"
+      - alert: OrdersRosterTargetUnconfirmed
+        expr: |
+          (
+            max by (instance) (orders_expected_instance{job="orders-roster"} == 1)
+            and on () (up{job="orders-roster"} == 1)
+          )
+          unless on (instance) (up{job="orders"} == 1)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "应在场的订单实例 {{ $labels.instance }} 持续未成功抓取"

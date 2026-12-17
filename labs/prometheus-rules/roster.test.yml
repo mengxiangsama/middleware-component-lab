@@ -1,0 +1,76 @@
+rule_files: [roster.yml]
+evaluation_interval: 1m
+tests:
+  - name: expected additions alert without an up series; removing a target before discovery is not failure
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1x5'
+      - series: 'orders_expected_instance{job="orders-roster",instance="orders-a"}'
+        values: '1 1 stale _ _ _'
+      - series: 'orders_expected_instance{job="orders-roster",instance="orders-b"}'
+        values: '1x5'
+      - series: 'orders_expected_instance{job="orders-roster",instance="orders-c"}'
+        values: '_ 1x4'
+      - series: 'up{job="orders",instance="orders-a"}'
+        values: '1 1 1 stale _ _'
+      - series: 'up{job="orders",instance="orders-b"}'
+        values: '1x5'
+      - series: 'up{job="orders",instance="orders-c"}'
+        values: '_ _ _ _ 0 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OrdersRosterTargetUnconfirmed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: OrdersRosterTargetUnconfirmed
+        exp_alerts: &only_c
+          - exp_labels:
+              instance: orders-c
+              severity: page
+            exp_annotations:
+              summary: "应在场的订单实例 orders-c 持续未成功抓取"
+      - eval_time: 4m
+        alertname: OrdersRosterTargetUnconfirmed
+        exp_alerts: *only_c
+      - eval_time: 5m
+        alertname: OrdersRosterTargetUnconfirmed
+        exp_alerts: []
+  - name: expected source failure is distinct from recovery and from a published empty list
+    interval: 1m
+    input_series:
+      - series: 'up{job="orders-roster",instance="source"}'
+        values: '1 1 1 0 0 0 1'
+      - series: 'orders_expected_instance{job="orders-roster",instance="orders-c"}'
+        values: '1 1 1 stale _ _ _'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OrdersRosterTargetUnconfirmed
+        exp_alerts: *only_c
+      - eval_time: 3m
+        alertname: OrdersRosterTargetUnconfirmed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: OrdersExpectedRosterUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OrdersExpectedRosterUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "订单实例预期名单不可用，抓取覆盖未知"
+      - eval_time: 6m
+        alertname: OrdersExpectedRosterUnavailable
+        exp_alerts: []
+  - name: if the expected source disappears from discovery, its absence still fires
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OrdersExpectedRosterUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "订单实例预期名单不可用，抓取覆盖未知"

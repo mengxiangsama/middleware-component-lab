@@ -28,16 +28,17 @@ class Metrics(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; version=0.0.4")
         self.end_headers()
-        self.wfile.write(b"orders_example 1\n")
+        self.wfile.write(self.server.metrics())
 
     def log_message(self, *args):
         pass
 
 
 @contextmanager
-def endpoint():
+def endpoint(metrics=lambda: b"orders_example 1\n"):
     with HTTPServer((HOST, 0), Metrics) as server:
         server.failing = threading.Event()
+        server.metrics = metrics
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
@@ -56,20 +57,20 @@ def publish(directory, endpoints):
 
 
 @contextmanager
-def prometheus(directory):
-    shutil.copyfile(LAB / "coverage.yml", directory / "coverage.yml")
-    (directory / "prometheus.yml").write_text("""\
+def prometheus(directory, rules="coverage.yml", extra_config=""):
+    shutil.copyfile(LAB / rules, directory / rules)
+    (directory / "prometheus.yml").write_text(f"""\
 global:
   scrape_interval: 1s
   scrape_timeout: 800ms
   evaluation_interval: 1s
-rule_files: [coverage.yml]
+rule_files: [{rules}]
 scrape_configs:
   - job_name: orders
     file_sd_configs:
       - files: [targets.json]
         refresh_interval: 1s
-""", encoding="utf-8")
+{extra_config}""", encoding="utf-8")
     subprocess.run(["promtool", "check", "config", "prometheus.yml"], cwd=directory, check=True)
     log = directory / "server.log"
     with log.open("w") as output:

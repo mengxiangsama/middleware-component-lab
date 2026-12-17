@@ -97,3 +97,20 @@ PASS A recovered B=1 alerts=0
 另在临时副本分别把比较改为 `== bool 1`、等待缩至一分钟、去掉 job 限定，原测试均以非零退出。此次联调仅验证本地文件发现、抓取和告警状态。未运行真实订单应用、注册中心或通知接收方。
 
 [官方集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [标签函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [过期样本](https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness) · [告警查询 API](https://prometheus.io/docs/prometheus/latest/querying/api/#alerts)
+
+<a id="dynamic-roster"></a>
+## 动态预期名单：扩容缺口和正式缩容分开看
+
+[接入方案](../../docs/scenarios/order-service-monitoring.md#dynamic-roster)。2026-12-17，OpenAI 托管 Debian 13 x86_64，官方 Linux/amd64 Prometheus 和 promtool 3.16.0，Python 3.12。发行包 SHA256 `68727009472a2c02e1ff7f062fd5b3e637285bffc8fc2d340c76fb449d6e0f34`，运行前核对。
+
+先运行 `PROMTOOL=promtool sh labs/prometheus-rules/verify.sh` 检查三套规则和三份固定时钟样本。再运行 `python3 -B labs/prometheus-rules/verify_roster.py`。脚本维护独立 HTTP 名单并通过文件发现更改业务抓取目标。等待真实两分钟告警，检查 `up` 和 `/api/v1/alerts` 的标签、状态和 `activeAt`。
+
+```text
+PASS desired A,B,C discovery A,B: only C firing
+PASS retire A before discovery catches up: no A alert; C retains activeAt
+PASS C discovered with HTTP 503, then 200: only successful scrape clears C
+PASS independent roster HTTP 503: dedicated unknown-coverage alert pending
+PASS authoritative empty 200 is not the same as roster HTTP 503
+```
+
+名单故障持续两分钟的 firing 和整个名单目标消失由固定时钟样本覆盖；回环联调只等到该告警 pending，再恢复端点。名单故障时实例告警清除，必须用名单状态区分未知与恢复。未测试 Kubernetes 控制面、生产名单的新鲜度、部署和通知。

@@ -542,7 +542,7 @@ Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原�
 
 ### 测试订单服务抓取失败告警
 
-**适用场景**　订单服务偶发一次抓取失败时，希望等失败持续两分钟再触发告警。上线规则前，用固定样本检查等待时间、恢复行为以及告警标签和文案。这里的 `up` 表示 Prometheus 对已配置目标的抓取结果。目标从服务发现中消失时，序列可能缺失。固定名单请看[订单服务少一台却没有告警](../scenarios/order-service-monitoring.md#orders-coverage)，实测从文件发现中移除实例、重新加入后返回 503 和恢复成功。
+**适用场景**　订单服务偶发一次抓取失败时，希望等失败持续两分钟再触发告警。上线规则前，用固定样本检查等待时间、恢复行为以及告警标签和文案。这里的 `up` 表示 Prometheus 对已配置目标的抓取结果。目标从服务发现中消失时，序列可能缺失。固定名单请看[订单服务少一台却没有告警](../scenarios/order-service-monitoring.md#orders-coverage)，实测从文件发现中移除实例、重新加入后返回 503 和恢复成功。名单会增撤时另看[动态预期名单与覆盖告警](../scenarios/order-service-monitoring.md#dynamic-roster)。
 
 **接入步骤**　准备可运行 Linux 容器的 Docker。从仓库根目录使用 [规则文件](../../labs/prometheus-rules/alerts.yml)和[测试文件](../../labs/prometheus-rules/alerts.test.yml)。规则选择 `job="orders"` 的实例，`up == 0` 持续满足 `for: 2m` 后进入 firing。测试每分钟提供一个样本并评估一次规则。接入运行中的 3.16.0 服务端时，将规则文件加入 `prometheus.yml` 的 `rule_files`，并确认抓取任务名和评估间隔符合预期。
 

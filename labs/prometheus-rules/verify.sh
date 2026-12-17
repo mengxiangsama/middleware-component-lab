@@ -15,5 +15,5 @@ promtool() {
 }
 
 promtool --version
-promtool check rules alerts.yml coverage.yml
-promtool test rules alerts.test.yml coverage.test.yml
+promtool check rules alerts.yml coverage.yml roster.yml
+promtool test rules alerts.test.yml coverage.test.yml roster.test.yml

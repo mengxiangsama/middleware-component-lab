@@ -5555,5 +5555,19 @@
       "labs/mysql-redis-stock-view/roster_view.py",
       "labs/mysql-redis-stock-view/verify_roster.py"
     ]
+  },
+  {
+    "question": "订单扩容加了 C、缩容撤掉 A，名单和发现不同步时应该告警谁？",
+    "index_cues": [
+      "订单伸缩名单更新不同步"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/roster.yml",
+      "labs/prometheus-rules/verify_roster.py",
+      "labs/prometheus-rules/roster.test.yml"
+    ]
   }
 ]
