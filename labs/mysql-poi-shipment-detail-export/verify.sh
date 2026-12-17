@@ -1,7 +1,11 @@
 #!/bin/sh
 set -eu
 unset PYTHONOPTIMIZE
-test "$#" -eq 0
+case "$#:${1:-}" in
+    0:) snapshot=0 ;;
+    1:--snapshot) snapshot=1 ;;
+    *) echo "usage: sh verify.sh [--snapshot]" >&2; exit 2 ;;
+esac
 test "$(id -u)" -ne 0
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 here=$lab/../mysql-commission-settlement
@@ -40,5 +44,5 @@ while read -r hash gav; do
     )
     cp=${cp:+"${cp}:"}$file
 done < "$lab/artifacts.txt"
-LAB_EXPORT_CP="$cp" PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$lab/verify.py" \
+LAB_SNAPSHOT="$snapshot" LAB_EXPORT_CP="$cp" PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$lab/verify.py" \
     "$binary" "$base" "$aio"

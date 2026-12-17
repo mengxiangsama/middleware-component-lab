@@ -66,6 +66,18 @@ def exercise(cfg, _):
                         "-Dlog4j.provider=org.apache.logging.log4j.simple.internal.SimpleProvider", "-cp",
                         str(classes) + os.pathsep + cp, "Export", str(root)],
                        env=env, check=True, timeout=80)
+        if env.get("LAB_SNAPSHOT") == "1":
+            writer = HERE.parent / "apache-poi-shipment-export" / (
+                "src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java")
+            classpath = str(classes) + os.pathsep + cp
+            subprocess.run(["javac", "-encoding", "UTF-8", "-cp", classpath, "-d", str(classes),
+                            str(writer), str(writer.with_name("ShipmentReader.java")),
+                            str(HERE / "SnapshotExport.java"), str(HERE / "SnapshotChecks.java")],
+                           env=env, check=True, timeout=40)
+            subprocess.run(["java", "-Xmx384m", f"-Djava.io.tmpdir={tmp}",
+                            "-Dlog4j.provider=org.apache.logging.log4j.simple.internal.SimpleProvider",
+                            "-cp", classpath, "SnapshotChecks", str(root)],
+                           env=env, check=True, timeout=300)
         assert not any(p.is_file() for p in tmp.rglob("*")), "POI spool leaked"
         assert {p.name for p in root.iterdir() if p.is_file()} == {
             "all.xlsx", "first-only.xlsx", "complete.xlsx", "first-page.xlsx",

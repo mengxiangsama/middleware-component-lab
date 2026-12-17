@@ -59,7 +59,7 @@ new ShipmentSheet().writeOnce(java.nio.file.Path.of("delivery-42.xlsx"), rows);
 ./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml -Dshipment.full=true -DargLine=-Xmx384m clean test
 ```
 
-[ShipmentRolloverTest](src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java) 用 POI `XSSFReader` 按工作簿顺序打开每一张表，再用 JDK StAX 流式检查行号、单元格坐标、类型、表头和全部三个字段。运单号是带前导零的 20 位文本。跨表逐条按全局序号比较，可以发现用上表末行替换下表首行造成的等量错单。
+[ShipmentRolloverTest](src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java) 复用 [ShipmentReader](src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java)，用 POI `XSSFReader` 按工作簿顺序打开每一张表，再用 JDK StAX 流式检查行号、单元格坐标、类型、表头和全部三个字段。运单号是带前导零的 20 位文本。跨表逐条按全局序号比较，可以发现用上表末行替换下表首行造成的等量错单。
 
 2026-12-18，macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、POI 6.0.0。直接写索引 1,048,576 抛出 `IllegalArgumentException`。分表后结果如下。
 
@@ -77,6 +77,6 @@ PASS second sheet interrupted: no final or part; retry=4
 PASS two writers: one winner, no mixed rows, retry preserved bytes
 ```
 
-小样本另验第二张表写完首条后读取下一条失败，目标和临时名均不存在，重跑读回 4 条。两个线程各写不同仓库的 5 条数据到同一路径，只有一份发布成功，再次写入未改变原文件字节。完整命令 5 项通过，含原 250 条回归。只验证本机 POI 与合成数据，未接百万行 MySQL 查询、桌面 Excel、网络盘、对象存储或断电恢复。
+小样本另验第二张表写完首条后读取下一条失败，目标和临时名均不存在，重跑读回 4 条。两个线程各写不同仓库的 5 条数据到同一路径，只有一份发布成功，再次写入未改变原文件字节。完整命令 5 项通过，含原 250 条回归。只验证本机 POI 与合成数据，该单组件实验未接 MySQL、桌面 Excel、网络盘、对象存储或断电恢复。另见[百万运单 MySQL 实际联调](../../docs/scenarios/shipment-header-pagination.md#waybill-snapshot)，验证中途更正、等量换单与成品摘要。
 
 [Excel 行数规格](https://support.microsoft.com/en-us/office/excel-specifications-and-limits-1672b34d-7043-467e-8e27-269d656771c3) · [POI 6.0.0 表容量](https://github.com/apache/poi/blob/REL_6_0_0/poi/src/main/java/org/apache/poi/ss/SpreadsheetVersion.java) · [SXSSF 官方示例](https://github.com/apache/poi/blob/REL_6_0_0/poi-examples/src/main/java/org/apache/poi/examples/xssf/streaming/Outlining.java) · [事件读取示例](https://github.com/apache/poi/blob/REL_6_0_0/poi-examples/src/main/java/org/apache/poi/examples/xssf/eventusermodel/XLSX2CSV.java) · [JDK Files.createLink](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html#createLink%28java.nio.file.Path,java.nio.file.Path%29)

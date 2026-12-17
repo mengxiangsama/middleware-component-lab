@@ -5498,6 +5498,49 @@
     "nearby": {"index_cues": ["发货第二张工作表失败整份重写"], "scenarios": ["shipment-header-pagination"]}
   },
   {
+    "question": "仓库导出了一百多万条运单，行数、包裹总数都对，为什么第一页还是老仓库，最后一张表却已经换单？",
+    "index_cues": ["百万运单跨表等量换单混版"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/SnapshotExport.java", "labs/mysql-poi-shipment-detail-export/SnapshotChecks.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "从 MySQL 导出一行一票的运单明细，不要空主单，能直接按账户和运单行 ID 续查吗？",
+    "index_cues": ["按账户直接分页导出一行一票"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/SnapshotExport.java", "labs/mysql-poi-shipment-detail-export/SnapshotChecks.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "发货文件已经写完，怎么独立验证所有页签与数据库快照的运单号、仓库和件数一致再放下载？",
+    "index_cues": ["发货工作簿读回与源快照逐字段核对"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/SnapshotExport.java", "labs/mysql-poi-shipment-detail-export/SnapshotChecks.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "两家店铺有相同运单行号，导出时怎么避免把别家的记录带进第二张工作表？",
+    "index_cues": ["百万运单跨表同号隔离账户"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/SnapshotExport.java", "labs/mysql-poi-shipment-detail-export/SnapshotChecks.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "运单更正后行号并不连续，MySQL 导出到第二张表时断了，重试还能沿用原游标吗？",
+    "index_cues": ["发货第二表断批换快照重试"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/SnapshotExport.java", "labs/mysql-poi-shipment-detail-export/SnapshotChecks.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "如何让分表 XLSX 的数据库摘要和读回结果能对上，不受压缩文件时间影响？",
+    "index_cues": ["按运单顺序计算业务字段摘要"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/SnapshotExport.java", "labs/mysql-poi-shipment-detail-export/SnapshotChecks.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java", "labs/mysql-poi-shipment-detail-export/verify.py", "labs/mysql-poi-shipment-detail-export/verify.sh"]
+  },
+  {
+    "question": "要求单个主单的百万条运单一定落在同一页签，跨库恢复也要沿用原快照，仓库有实测吗？",
+    "index_cues": ["跨库冻结并按发货主单整组换表已验证"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["按账户直接分页导出一行一票"], "scenarios": ["shipment-header-pagination"]}
+  },
+  {
     "question": "发货 Excel 说是全部导出，怎么总只有前十张单，每张单的明细看着都齐？",
     "index_cues": ["发货导出只有前十张主单"],
     "scenarios": ["shipment-header-pagination"],

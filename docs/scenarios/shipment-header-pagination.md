@@ -68,7 +68,23 @@ sh labs/mysql-poi-shipment-detail-export/verify.sh
 ./mvnw -B -ntp -f labs/apache-poi-shipment-export/pom.xml -Dshipment.full=true -DargLine=-Xmx384m clean test
 ```
 
-2026-12-18，macOS arm64、JDK 21.0.5、POI 6.0.0。恰好满表时只有一张，多两条时读回 1,048,575 + 2 条，逐行核对 20 位运单号、仓库和包裹数。小样本另验第二张表中断后重试、两个线程竞争和重复发布不覆盖。这里实测的是本机文件写出和读回，MySQL 快照实验独立验证，未联调百万行数据库查询、对象存储或桌面 Excel。
+2026-12-18，macOS arm64、JDK 21.0.5、POI 6.0.0。恰好满表时只有一张，多两条时读回 1,048,575 + 2 条，逐行核对 20 位运单号、仓库和包裹数。小样本另验第二张表中断后重试、两个线程竞争和重复发布不覆盖。本节只测本机 POI 文件读写，未测对象存储或桌面 Excel。接入数据库见[百万运单同一快照](#waybill-snapshot)。
+
+<a id="waybill-snapshot"></a>
+
+## 百万运单导出时别人换了单，总行数、包裹数都对，如何避免交付混版文件？
+
+**一行一票且需对账时**，建议在导出 Worker 用同一账户、同一 InnoDB 只读连接和同一 `REPEATABLE READ` 事务。先按 ID 顺序流式计算运单号、仓库和包裹数的摘要，再按 `(account_id, id)` 每批最多取 4,096 票。只用上批末尾实际 ID 续查，换表时不重置数据库游标。POI SXSSF 负责分表写入，事务结束后逐表读回，比对有序摘要、行数和总件数。匹配后才用本机硬链接发布，同名目标不覆盖。
+
+- 两次读库、一次读回会增加耗时。输入已固定只需拆表时可用[单独的 POI 方案](#xlsx-rollover)。需要空主单或单级费用时看[两层游标](#xlsx-parent-pages)。长作业需要评估留存可重读版本，重试要求原件时另看[小批冻结](#frozen-xlsx-retry)。
+- [建表、换单、故障及独立期望值](../../labs/mysql-poi-shipment-detail-export/SnapshotChecks.java) · [数据库连接](../../labs/mysql-poi-shipment-detail-export/Export.java) · [游标、摘要和发布](../../labs/mysql-poi-shipment-detail-export/SnapshotExport.java) · [分表写入](../../labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java) · [流式读回](../../labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentReader.java)
+- [启动脚本](../../labs/mysql-poi-shipment-detail-export/verify.sh) · [临时实例入口](../../labs/mysql-poi-shipment-detail-export/verify.py) · [依赖、证据和限制](../../labs/mysql-poi-shipment-detail-export/README.md#waybill-snapshot)
+
+```sh
+sh labs/mysql-poi-shipment-detail-export/verify.sh --snapshot
+```
+
+2026-12-18，macOS arm64、JDK 21.0.5、MySQL 8.0.46、Connector/J 8.4.0、POI 6.0.0 联调。1,048,577 票、2,621,442 件。另一连接更正首票仓库并等量替换末尾一票，`READ COMMITTED` 保留旧首票却读到新尾部，校验阻止交付。同一快照读出 1,048,575 + 2 票，保留原来两条尾记录。更正后在第二表首行写完时中断，没有新成品或暂存目录。从头重试读到新版本，旧成品摘要不变。未验证多库、对象存储、生产权限或按主单整组换表。
 
 <a id="frozen-xlsx-retry"></a>
 

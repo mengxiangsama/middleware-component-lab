@@ -265,7 +265,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [券包到期与历史页](../../labs/mysql-coupon-wallet-expiry/README.md)：按统一 UTC 时间分类，已过期但状态未写回的券不从两个页签间消失，列表和总数同口径。
 
-[发货主单全量导出](../scenarios/shipment-header-pagination.md#xlsx-parent-pages)逐页查单，每单重置明细游标。[发货 XLSX 大单明细分块](../../labs/mysql-poi-shipment-detail-export/README.md)：在同一个只读快照内，用账户、父单和唯一明细 ID 的索引续查，再交给 POI，区分明细查询上限与写入窗口。
+[发货主单全量导出](../scenarios/shipment-header-pagination.md#xlsx-parent-pages)逐页查单，每单重置明细游标。[发货 XLSX 大单明细分块](../../labs/mysql-poi-shipment-detail-export/README.md)：在同一个只读快照内，用账户、父单和唯一明细 ID 的索引续查，再交给 POI，区分明细查询上限与写入窗口。只按运单对账时，见[同一账户百万运单分表实测](../scenarios/shipment-header-pagination.md#waybill-snapshot)，独立扫描源数据后对比文件有序摘要。
 
 [首付日报发布防倒退](../scenarios/first-payment-cohort.md#publish-generation)：一致读捕获报表快照，写入时核对源代次，在一个事务发布并切指针；验证零人数、并发与回滚。
 

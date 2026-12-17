@@ -1,18 +1,11 @@
 package io.github.middlewarelab.poishipment;
 
 import io.github.middlewarelab.poishipment.ShipmentSheet.Shipment;
-import org.apache.poi.openxml4j.opc.OPCPackage;
-import org.apache.poi.openxml4j.opc.PackageAccess;
-import org.apache.poi.xssf.eventusermodel.XSSFReader;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamConstants;
-import javax.xml.stream.XMLStreamReader;
-import java.io.InputStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -123,73 +116,15 @@ class ShipmentRolloverTest {
         System.out.println("PASS XLSX 1048575 + 2 details, two headers, all 1048577 text IDs and parcels");
     }
 
-    // Read the actual package in workbook order. Never materialize a million rows in XSSF.
+    // Read every row from the completed package. Never materialize a million rows in XSSF.
     private static void verify(Path file, int total, int capacity, String depot) throws Exception {
-        try (var pkg = OPCPackage.open(file.toFile(), PackageAccess.READ)) {
-            var sheets = (XSSFReader.SheetIterator) new XSSFReader(pkg).getSheetsData();
-            int seen = 0;
-            int number = 0;
-            while (sheets.hasNext()) {
-                try (var input = sheets.next()) {
-                    number++;
-                    assertEquals(number == 1 ? "shipments" : "shipments-" + number, sheets.getSheetName());
-                    int expected = Math.min(capacity, total - seen);
-                    checkRows(input, seen, expected, depot);
-                    seen += expected;
-                }
-            }
-            assertEquals(Math.max(1, (total + capacity - 1) / capacity), number);
-            assertEquals(total, seen);
-        }
-    }
-
-    // This fixture emits inline strings and numeric parcel counts. Check types before values.
-    private static void checkRows(InputStream input, int offset, int expected, String depot) throws Exception {
-        var factory = XMLInputFactory.newFactory();
-        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        XMLStreamReader xml = factory.createXMLStreamReader(input);
-        String[] header = {"运单号", "仓库", "包裹数"};
-        int row = 0;
-        boolean inCell = false;
-        int column = 0;
-        try {
-            while (xml.hasNext()) {
-                int event = xml.next();
-                if (event == XMLStreamConstants.END_ELEMENT) {
-                    if (xml.getLocalName().equals("row")) assertEquals(3, column);
-                    if (xml.getLocalName().equals("c")) assertFalse(inCell, "empty cell");
-                }
-                if (event != XMLStreamConstants.START_ELEMENT) continue;
-                switch (xml.getLocalName()) {
-                    case "row" -> {
-                        column = 0;
-                        row++;
-                        assertEquals(Integer.toString(row), xml.getAttributeValue(null, "r"));
-                    }
-                    case "c" -> {
-                        inCell = true;
-                        assertTrue(column < 3);
-                        assertEquals("ABC".charAt(column) + Integer.toString(row), xml.getAttributeValue(null, "r"));
-                        assertEquals(row == 1 || column < 2 ? "inlineStr" : "n", xml.getAttributeValue(null, "t"));
-                    }
-                    case "t", "v" -> {
-                        assertTrue(inCell);
-                        inCell = false;
-                        String value = xml.getElementText();
-                        int i = offset + row - 1;
-                        if (row == 1) assertEquals(header[column], value);
-                        else if (column == 0) assertEquals("000123456789" + (10_000_000 + i), value);
-                        else if (column == 1) assertEquals(depot, value);
-                        else assertEquals(1 + i % 4, Double.parseDouble(value));
-                        column++;
-                    }
-                    case "f" -> fail("unexpected formula");
-                }
-            }
-            assertEquals(expected + 1, row);
-        } finally {
-            xml.close();
-        }
+        int[] seen = {0};
+        ShipmentReader.read(file, capacity, row -> {
+            int i = ++seen[0];
+            assertEquals("000123456789" + (10_000_000 + i), row.shipmentId());
+            assertEquals(depot, row.warehouse());
+            assertEquals(1 + i % 4, row.parcels());
+        });
+        assertEquals(total, seen[0]);
     }
 }
