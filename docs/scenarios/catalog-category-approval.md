@@ -14,3 +14,11 @@
 [目录夹具](../../labs/mysql-catalog-category-approval/schema.sql) · [确认代码](../../labs/mysql-catalog-category-approval/approval.py) · [执行命令和验证范围](../../labs/mysql-catalog-category-approval/README.md) · [并发业务断言](../../labs/mysql-catalog-category-approval/verify_approval.py)。
 
 2026-12-16，真实 scikit-learn 1.8.0 排序结果经 PyMySQL 1.1.2 进入隔离 MySQL 8.0.46/InnoDB：仍有效但改路径的候选被拦住，竞争中核对了实际行锁等待；新预览审批后只写一次，提交前失败不留半笔。无生产目录、审批权限、线上流量或模型 API 联调。商品改名后搜索仍命中旧标题属于[搜索投影](product-title-search.md)，不是确认旧建议。
+
+<a id="category-policy-holdout"></a>
+
+## 商品类目建议阈值调好了，怎么判断能不能给运营用？
+
+按可信商品族分开参考、校准和独立留出样本，不按单条 SKU 随机拆。校准选定阈值之后，独立报告「建议正确、建议错类、人工复核」；没过门槛就不放行，并准备新的留出再测。
+
+[流程、命令与实测](../../labs/sklearn-catalog-category-review/README.md#category-policy-holdout) · [分组校验、真实打分和门禁](../../labs/sklearn-catalog-category-review/verify_eval.py)。scikit-learn 1.8.0 合成案例中，校准零错推仍有留出配件错类。未验证生产准确率，也不替代确认接口的版本检查。

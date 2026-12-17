@@ -46,4 +46,4 @@
 | [未付款订单到期关单](order-unpaid-timeout.md) | 渠道迟到扣款和退款、跨库库存、不同订单同时关闭的负载、共享 SKU 冲突及生产重试 | 已验同库多 SKU、只归还本订单的预留，以及[并行跳过订单锁和库存超时回滚后补扫](order-unpaid-timeout.md#mysql-parallel-close)；外部渠道和跨库不能套用同库结论。 |
 | [新客首日与累计 LTV](signup-payment-ltv.md) | 真实 BI 标签、实际退款和跨时区 | MySQL 已验固定分母、双源完成、[展示天数与零基 D 序对照](signup-payment-ltv.md#dashboard-window-labels)。另验[按原付款归回 D0 净额](signup-payment-ltv.md#first-day-net)及双退款来源封账。未验累计多日净额、真实 Quick BI 或夏令时。 |
 | [Nacos 启动配置来源门禁](nacos-startup-config-gate.md) | SCA 具体启动线、服务注册、就绪探针、鉴权与灾备 | Nacos 读取及 Spring Binder 已在独立进程实测，未混同到 SCA 导入。 |
-| [商品类目预览与人工确认](catalog-category-approval.md) | 实际授权、目录语义版本传播、预览回执保留期、真实分类准召 | scikit-learn 1.8.0 + MySQL 8.0.46 已验过期、停用、争锁、回滚和重放；未接生产或 LLM。 |
+| [商品类目预览与人工确认](catalog-category-approval.md) | 实际授权、目录语义版本传播、预览回执保留期、真实分类准召 | scikit-learn 1.8.0 + MySQL 8.0.46 已验过期、停用、争锁、回滚和重放；未接生产或 LLM。 另验[合成留出样本的阈值反例](catalog-category-approval.md#category-policy-holdout)，真实分类准召仍未验证。 |

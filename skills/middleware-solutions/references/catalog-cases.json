@@ -5364,5 +5364,19 @@
         "first-payment-cohort"
       ]
     }
+  },
+  {
+    "question": "商品类目阈值如何校准，同族跨训练测试会泄漏吗，配件高分错类留出阻挡上线怎么办？",
+    "index_cues": [
+      "商品类目阈值如何校准",
+      "同族跨训练测试会泄漏",
+      "配件高分错类留出阻挡上线"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sklearn-catalog-category-review/verify_eval.py"
+    ]
   }
 ]

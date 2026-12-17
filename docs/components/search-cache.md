@@ -48,6 +48,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 如需保存运营选中的类目，先核对预览时的商品与类目版本。参见 [商品类目预览与人工确认](../scenarios/catalog-category-approval.md)，包含 scikit-learn 候选联调 MySQL。
 
+评估[标题推荐的阈值与人工复核量](../scenarios/catalog-category-approval.md#category-policy-holdout)时按商品族隔离校准和留出，门禁未通过不放行。
+
 ## OpenSearch
 
 - 用于全文检索和日志查询。客户应用连接集群后，先建索引和 mapping，写入样本文档，再经查询 API 验证分词、过滤和排序。用索引别名提供稳定查询入口。深分页可以使用 PIT 和 `search_after`。

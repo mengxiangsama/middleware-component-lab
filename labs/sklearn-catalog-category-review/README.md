@@ -29,3 +29,26 @@ Debian 13 x86_64 云电脑、CPython 3.12.16、scikit-learn 1.8.0。真实运行
 仅为小词表基线。文本相似不代表同义理解，也没有测过生产分类准确率。
 
 - [scikit-learn TF-IDF API](https://scikit-learn.org/1.8/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html) · [官方文本示例](https://scikit-learn.org/1.8/auto_examples/text/plot_document_classification_20newsgroups.html) · [1.8.0 官方实现](https://github.com/scikit-learn/scikit-learn/blob/1.8.0/sklearn/feature_extraction/text.py)
+
+<a id="category-policy-holdout"></a>
+
+## 调好类目推荐阈值后，用独立商品检验是否适合上线
+
+**解决什么问题？** 随机拆标题容易把同款的两个规格分到参考集和测试集，看起来准，但难以预测新商品，尤其是套装的配件和包装。运营要同时知道错推多少、多少件仍要人工处理。
+
+**建议怎么使用？** 先从后台取可信商品族 ID 或经核对的同款组及人工类目，按组拆为参考、校准和留出三份；参考集训练，校准集选择阈值和领先差，只用冻结参数跑一次独立留出。归一化后完全相同的标题跨组也先检查，本例直接拒绝；线上广泛同名时应核查这些样本，不能悄悄删掉困难案例。标记无合适类目或必须复核的样本，单列错推、正确建议、人工复核，保留分母和产品族。相似度不是置信概率。
+
+1. 在离线发布门禁运行，[实现](verify_eval.py)只在校准集取零错推且建议量较大的候选策略。真正上线需要按业务代价和样本量确定误推及复核预算，不适用本例阈值或零错误门槛。
+2. 留出不达标就保留人工流程，不在同一留出上反复调到通过。补配件、同名等案例，复核商品族和类目，并用新独立留出重验。
+3. 若只需要建议，不必保存结果；若需要运营确认入库，仍须使用[MySQL 版本确认](../../docs/scenarios/catalog-category-approval.md)，评估通过也不是自动保存授权。
+
+准备本目录固定依赖（scikit-learn 1.8.0）后，从仓库根运行：
+
+```sh
+python3 -B labs/sklearn-catalog-category-review/verify_eval.py
+python3 -B -m unittest discover -s labs/sklearn-catalog-category-review -v
+```
+
+**2026-12-17 实测**：OpenAI 托管 Linux x86_64、Python 3.12、scikit-learn 1.8.0，真实 TF-IDF。同族与归一化同名泄漏都被拦。校准 5 条，默认 3 正确/1 错推/1 复核；选定样例阈值 0.85、领先差 0.08 后 2/0/3。独立留出 4 条仍有 1 条配件被高分错推（1 正确/1 错推/2 复核），故不放行。合成极小样本只证明流程与失败门禁，不能据此承诺生产准召、行业阈值、吞吐、API 或实际上线。
+
+[scikit-learn 分组评估](https://scikit-learn.org/1.8/modules/cross_validation.html#cross-validation-iterators-for-grouped-data) · [上游分组切分源码](https://github.com/scikit-learn/scikit-learn/blob/1.8.0/sklearn/model_selection/_split.py)。
