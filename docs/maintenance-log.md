@@ -5892,3 +5892,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：11:02:28 起在 OpenAI 托管 Debian 13 x86_64，官方发行包 SHA256 核对，Prometheus/promtool 3.16.0、Python 3.12.16。三份 promtool 回归与真实动态/固定回环抓取都通过：扩容只报缺失 C，撤 A 后不误报，C 抓取 503 延续同一告警，200 恢复；名单 503 独立 pending，空名单 200 不误报。名单故障持续 firing 和名单目标消失用固定时钟样本验证。[命令与输出](../labs/prometheus-rules/README.md#dynamic-roster)。未接真实控制面、名单新鲜度、多集群或通知。
 - **Skill 与清理**：54 个场景、618 个检索用例；格式与临时项目发现正反检查通过，未调用实际客户端模型。Docker 不可用，无新增镜像和 JAR；停止回环进程，清除本轮下载、解包、测试数据及临时发现，未动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/90f998ea87980f92067d1206207e8bb70c96d66f) 与本记录非强制更新 main 后核对。
+
+## 2026-12-17 12:00（北京时间）· 多日累计净 LTV
+- **选题与方案**：现有净额示例只到 D0，[扩到固定注册队列的多日累计](scenarios/signup-payment-ltv.md#cumulative-net)。按原付款日扣跨日退款，支付从 D0 到目标日连续封账，退款按同一截止双源封账。
+- **实测**：12:04:29 起在 OpenAI 托管 Debian 13 x86_64；MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。D1 支付缺源则 D1/D2 都待统计；补齐后实收 100/300/800 分，退款后净额 60/210/710 分，人均 30/105/355 分。超退只阻断相关日期的累计净额；退款截止等点、未结束日、原首日与实收累计回归通过。[命令与业务核对](../labs/mysql-cohort-payment-ltv/README.md#cumulative-net)。不含真实 BI、生产封账或历史支付快照。
+- **Skill 与清理**：格式、54 个场景及 619 个检索用例通过，临时发现正反检查通过，未运行客户端调用。实际 MySQL 临时实例和本轮下载、解包、驱动、发现已清理；未生成 JAR，无 Docker 或镜像，未动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/407528be312f1ba1bdd49b6e6aeb25cb23870064) 与本记录非强制更新 main 后核对。
