@@ -5632,5 +5632,18 @@
       "labs/mysql-loyalty-grant-batch/revision.sql",
       "labs/mysql-loyalty-grant-batch/verify_revision.py"
     ]
+  },
+  {
+    "question": "发货导出 Worker 重启后，原任务怎么重下相同 Excel，且两个 Worker 不覆盖？",
+    "index_cues": [
+      "发货旧任务原样重下Excel"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/frozen-export.sql",
+      "labs/mysql-shipment-header-page/verify_frozen_export.py"
+    ]
   }
 ]

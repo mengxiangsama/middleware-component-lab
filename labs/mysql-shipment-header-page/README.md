@@ -155,3 +155,19 @@ sh labs/mysql-shipment-header-page/verify.sh --export-grant
 **2026-12-14 实测**（OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TCP/TLS，CPython HTTP 回环）：[隔离建表](export-grant.sql) · [运行断言](verify_export_grant.py)。T1 店铺 4 文件 101、105；同编号的 T2 店铺只有 204，T1 同租户另一个账号无内容；T1 有权空店只下载表头。第三连接观察到发布等待授权主键，撤权提交前已存在的文件仍可获取，提交后新请求是 404、无附件字节；正在生成的另一个任务没有 BLOB，已经生成的旧 BLOB 保留且不可由该入口下载。重授后旧两项仍不可用，新代任务可正常生成下载。仅使用合成编号，不含真实运单或个人信息。
 
 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [8.0.46 实现](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/storage/innobase) · [Python 3.12 HTTP 测试服务器](https://docs.python.org/3.12/library/http.server.html)。
+
+<a id="frozen-xlsx-retry"></a>
+
+## 冻结小批发货单并原样重下 XLSX
+
+[接入方案](../../docs/scenarios/shipment-header-pagination.md#frozen-xlsx-retry)。2026-12-17，OpenAI 托管 Debian 13 x86_64，MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2、openpyxl 3.1.5。先在实验虚拟环境安装 `openpyxl==3.1.5`，运行 `sh labs/mysql-shipment-header-page/verify.sh --frozen-export`。
+
+| 核对 | 结果 |
+| --- | --- |
+| 接单后改价、新增发货单 | 原任务仍是两张单（含一张空单），合计 350 分；新任务三张、1,250 分 |
+| Worker 写入后注入异常 | 回滚，仍不能下载，不交付部分文件 |
+| 两个 Worker 产出不同字节、相同业务行 | 在 MySQL 按两条真实连接核对任务主键等待；第一个文件提交后第二个只查已发布，不覆盖 |
+| 新起独立进程下载原任务 | 逐字节等于唯一交付件，读取重新计算 SHA-256；换仓区复用原编号拒绝 |
+| 超过示例行数 | 5,001 行拒绝，任务行与冻结明细一并回滚 |
+
+[官方 InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [openpyxl 读取与写出说明](https://openpyxl.readthedocs.io/en/3.1.3/optimized.html)。这里的冻结行与文件不得在发布后原地更改；未做对象存储签名、权限或到期清理策略。

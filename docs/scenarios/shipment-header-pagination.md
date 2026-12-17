@@ -51,3 +51,20 @@ sh labs/mysql-poi-shipment-detail-export/verify.sh
 ```
 
 [2026-12-17 本机 MySQL 8.0.46 + POI 实测和接入步骤](../../labs/mysql-poi-shipment-detail-export/README.md#parent-pages)中，只查一页会漏掉后 10 张。查完 20 张后，`READ COMMITTED` 仍会把旧价和新价拼成 12,325 分。用 `REPEATABLE READ` 同一连接读到 11,443 分，另一次在第二页注入异常，没有交付半份文件。从头重跑读到新版本 12,425 分。验收需逐行核对主单和明细号，包括空单和不同单的相同行号。原样重下要保留成品或冻结版本，多 Worker 唯一发布、超大文件分表与跨进程续跑未验。
+
+<a id="frozen-xlsx-retry"></a>
+
+## 导出 Worker 重启或重复执行，怎样让原任务下载同一份 Excel？
+
+**建议：** 小批且需要原样复核时，接单先在短事务冻结**发货单和明细值**，不只留 ID；成功发布后按原任务读取已交付文件的字节，不重新查询或生成。只想下载最新数据则提交新任务。无需跨任务复核时，同连接的一次性快照更简单；大文件另用冻结版本和带摘要的对象存储，不能把这个小文件方案直接放大。
+
+1. 下载业务授权通过后，服务端以唯一导出编号登记完整范围和过滤条件。同号同条件查旧任务，同号换条件拒绝。示例条件只有仓区；生产还应冻结租户、筛选和模板版本，但下载时仍要重新查当前权限。
+2. MySQL 在同一事务短读主单和明细并固化成行，包含没有明细的单。事务提交后才让 Worker 按原号读行，不能重新连回实时单据。示例用 openpyxl 写 XLSX，ID 按文本保存；限制 5,000 行和 1 MiB。超限不截断、不留半份快照。
+3. Worker 可重做尚未完成的文件。发布时按任务锁定，只允许第一份文件提交，在同一行写入文件和 SHA-256；另一个 Worker 不覆盖。失败或发布未提交时不可下载，提交后断线就按原编号查并返回成品。任务早于新数据，原件仍应不变，不能因为总行数相同就认定复核成功。
+
+```sh
+python3 -m pip install openpyxl==3.1.5  # 在实验虚拟环境中安装
+sh labs/mysql-shipment-header-page/verify.sh --frozen-export
+```
+
+[建表](../../labs/mysql-shipment-header-page/frozen-export.sql) · [冻结、发布与并发核对](../../labs/mysql-shipment-header-page/verify_frozen_export.py) · [实测环境和业务结果](../../labs/mysql-shipment-header-page/README.md#frozen-xlsx-retry)。这是同库小报表，未测试线上下载接口与鉴权、对象存储、多库、存档期限或分页大报表吞吐。

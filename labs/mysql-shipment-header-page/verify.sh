@@ -7,7 +7,8 @@ case "${1:-}" in
     --export-mapper) test "$#" -eq 1; script=verify_mapper.py ;;
     --export-grant) test "$#" -eq 1; script=verify_export_grant.py ;;
     --snapshot) test "$#" -eq 1; script=verify_snapshot.py ;;
-    *) echo "usage: $0 [--value | --export-scope | --export-mapper | --export-grant | --snapshot]" >&2; exit 2 ;;
+    --frozen-export) test "$#" -eq 1; script=verify_frozen_export.py ;;
+    *) echo "usage: $0 [--value | --export-scope | --export-mapper | --export-grant | --snapshot | --frozen-export]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
