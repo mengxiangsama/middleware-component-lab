@@ -5912,5 +5912,22 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["订单预期两台只收到一条"], "scenarios": ["order-service-monitoring"]}
+  },
+  {
+    "question": "商城订单实付已经全退，但有件零元商品没退齐，优惠券能恢复吗？全退以后怎么返原券，已过期能用吗？",
+    "index_cues": [
+      "实付全退但商品没退齐",
+      "全退以后返原券"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/mysql-partial-refund-budget/README.md",
+      "labs/mysql-partial-refund-budget/coupon-return.sql",
+      "labs/mysql-partial-refund-budget/coupon_return.py",
+      "labs/mysql-partial-refund-budget/verify-coupon-return.sh",
+      "labs/mysql-partial-refund-budget/verify_coupon_return.py"
+    ]
   }
 ]

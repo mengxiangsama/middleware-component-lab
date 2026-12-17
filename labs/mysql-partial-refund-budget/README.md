@@ -178,3 +178,24 @@ sh labs/mysql-partial-refund-budget/verify.sh --dispatch-crash
 | 首次领取已提交，但还未发 HTTP | 0 次 POST；沿原号 `p2-A` 查得 HTTP 404 | 停止前后无首发回执，未决继续占 6000 分，4000 分申请拒绝；下一代仍只能查原号 |
 
 2026-12-14 在 OpenAI 托管 Debian Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB（回环 TLS）实测。两个子进程均以 `-SIGKILL` 结束，网关进程未停，接管由测试驱动；网关记录只在内存中。未验证真实渠道幂等合同、验签、退款到账、自动调度、网关或数据库崩溃。MySQL 锁保证本地一致性，不保证远端收到或仅执行一次。[MySQL 锁读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Python 进程终止](https://docs.python.org/3.12/library/multiprocessing.html#multiprocessing.Process.kill)
+
+<a id="paid-coupon-return"></a>
+
+## 订单实付已全部退回，但商品没退齐，券能恢复吗？
+
+**仅当结算时约定「全部商品退回并全退实付才返原券」时，两项都确认才恢复。** 正金额已退完，不代表零元赠品或行实付为零的商品已经退回。仓库先确认也不能代替到账；仅退款、部分退件或未知结果不解锁。若业务规则为付款后永不退券，冻结 `NEVER` 即可，无需解锁。未付款超时仍走[未付原占用退券](../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return)。
+
+1. 在建单/付款快照里保存原付款、实付分值、原已发券 ID 及占用代次、返券规则。此例只支持单笔正额实付、同库和一张原券。以 [独立建表](coupon-return.sql) 试跑，不直接迁移生产表。
+2. 支付侧只把权威成功的原付款、原退款号及**单笔**实际退分输入 [`reconcile`](coupon_return.py)；未决和撤回要留在退款流程，不传入此模块。仓储侧先核对每条原订单行、数量及零分行，再提供不可变的整单验收凭证。示例接受合成凭证，未连接支付/仓储，也不生成验收凭证。
+3. 两路按原订单主键串行写证据，最后一个条件满足才锁原券、核对持有订单和代次，在同一事务更新返券凭证。旧券截止时间原样保留；已过期只记 `EXPIRED`，不再可用。新订单使用券还需自行锁券、验证当前归属和时效。旧退款事件重放只读取原回执，不碰新订单的券。
+4. 操作结果未知按原号重试；同号异量、整单凭证冲突或原券代次不符不自动纠正。生产接入应持久保留支付与仓储原记录用于查对和补跑，并避免旁路写入；权威退款已成功不会因本地返券失败而撤销。不要把退款通知的 ACK 当作业务落库完成。
+
+**运行**：Linux x86_64 非 root、Python 3/pip、curl、dpkg-deb、sha256sum；脚本校验并使用隔离 MySQL 8.0.46 和 PyMySQL 1.1.2。
+
+```sh
+sh labs/mysql-partial-refund-budget/verify-coupon-return.sh
+```
+
+**2026-12-17 云端实测**：Debian 13.7 x86_64、Python 3.12.16。实退 60＋40 分但缺全件验收时，券仍为 `USED`。补齐才变 `READY`；中途失败回滚，原凭证重试成功；后来新订单持券，旧退款重投未改变新占用。异量、串付款和多退一分不通过。反向到达也可完成，但已过期仍为 `EXPIRED`、不返券政策继续 `USED`。两个独立连接的末笔退款真正在原订单主键争锁，提交后重试方只回放，最终仅两条退款证据。见[运行断言](verify_coupon_return.py)。未验证真实退货、支付、优惠条款或跨库传递；原订单金额为零、多笔付款、拆分预付与更正凭证须另定义。
+
+官方资料：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [CHECK 约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)。

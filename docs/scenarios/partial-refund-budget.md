@@ -144,3 +144,11 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；上述 `--restart` 仅
 **不能从本地未决状态判断。** 首发权提交后、发请求前强停，与网关收到请求但回包前强停，MySQL 都留下相同的占额和待查状态。接管先按原退款号查，拿到匹配终态才变更台账；缺少权威结果时保留原占用，走[退避与人工对账](#dispatch-retry)。不按新号补发，也不因一次查不到就释放额度。
 
 [强停与恢复实测](../../labs/mysql-partial-refund-budget/README.md#dispatch-crash) · [运行代码](../../labs/mysql-partial-refund-budget/dispatch_crash.py)。运行 `sh labs/mysql-partial-refund-budget/verify.sh --dispatch-crash`。真实 SIGKILL、MySQL 和回环 HTTP；请求已收分支只记一次 ¥60，发前退出分支 0 次 POST、404 后仍占 ¥60。适用于已有稳定退款号和可靠查单接口的路径；只有通用 HTTP 超时而无业务查单时，不把网络错误当终态，先做人工核对。未连接真实支付渠道。
+
+<a id="paid-coupon-return"></a>
+
+## 实付全退，但没有退齐商品，能返优惠券吗？
+
+**如果下单约定「实付全退且商品全部退回才返原券」，就让两类凭证各自齐备再返。** 零分行仍要验收；渠道已退 100 分不等于退齐。MySQL 同库用原订单锁串行记录，最后才核对原券占用代次；原券已到期不延长。若约定不返券，就不释放。未付款订单另看[超时退券](order-unpaid-timeout.md#timeout-coupon-return)。
+
+[接入、命令和节选结果](../../labs/mysql-partial-refund-budget/README.md#paid-coupon-return) · [表结构](../../labs/mysql-partial-refund-budget/coupon-return.sql) · [事务](../../labs/mysql-partial-refund-budget/coupon_return.py) · [验证入口](../../labs/mysql-partial-refund-budget/verify-coupon-return.sh) · [断言](../../labs/mysql-partial-refund-budget/verify_coupon_return.py)。真实 MySQL 验证先退全款仍占券、补齐凭证才返、过期不续、回滚和末笔退款并发重放。仓储及渠道凭证均为合成，未验证真实支付或售后条款。
