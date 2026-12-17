@@ -3477,6 +3477,61 @@
     ]
   },
   {
+    "question": "搜快充充电宝套装，商品名写移动电源或 PowerBank 也能查到吗？不想重建整个索引。",
+    "index_cues": ["充电宝移动电源别名不重建索引"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "用户选了充电设备，搜充电宝怎么避免把同名保护套带出来？在保护套类目也不想套用设备同义词。",
+    "index_cues": ["商品同义词只在指定类目展开"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "商品别名有的分成两个词，有的只有一个词，怎么保留快充和套装的前后顺序、排除夹词？",
+    "index_cues": ["商品别名长短不同仍要前后词相邻"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "为什么搜快充充电，宝套装，设置词距为零还会搜出完整充电宝？",
+    "index_cues": ["同义短语跨过标点位置间隔"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "给商品标题加了别名后，精确搜 SKU 0007 会不会一起命中 7？",
+    "index_cues": ["商品别名与前导零SKU隔离"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "运营误把充电器也加进充电宝别名，预览前两条都对，怎么拦住多出来的商品？",
+    "index_cues": ["商品别名验收只看前两条漏误命中"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "同一搜索进程里两个人同时发同版商品别名，撤回后已构造的查询还能按旧规则查吗？",
+    "index_cues": ["商品别名同版竞争和撤回在途查询"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "查 USB C charger 和 Type C charger 想搜到相同两件，但不想搜出 Type Fast C charger。",
+    "index_cues": ["USB C和Type C同义短语排除夹词"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/QuerySynonymsTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
+  },
+  {
+    "question": "别名规则更新后，能保证所有机房重启后自动恢复批准词典，连正在执行的查询也全部撤销吗？",
+    "index_cues": ["跨机房自动恢复商品别名并撤销在途查询"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品别名同版竞争和撤回在途查询"], "scenarios": ["product-title-search"]}
+  },
+  {
     "question": "中文商品标题一样，换 SmartCN 后只能搜到新上架的，切回旧分词又只剩老款，怎么一起搜到？",
     "index_cues": ["商品换中文分词后只搜到新款"],
     "scenarios": ["product-title-search"],

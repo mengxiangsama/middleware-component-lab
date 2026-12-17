@@ -6,6 +6,7 @@
 | 订单服务生产和预发同名，一边缺实例或名单源失联 | [按环境核对订单采集](../../../docs/scenarios/order-service-monitoring.md#roster-environment) | 先问同一环境内 ID 是否唯一。区分该环境名单未知和已知实例未成功抓取。仅验证合成双环境，不支持在同环境内自动区分跨集群同名实例。 |
 | 商品类目建议测试全对，标题只换大小写，或加了礼装还是满分 | [类目样本跨组同名](../../../docs/scenarios/catalog-category-approval.md#title-leakage) | 先确认要测新品还是回购老款。按族号和归一化标题排查，近似同款另核实。若问改名后能否确认旧建议，查[预览版本](../../../docs/scenarios/catalog-category-approval.md)。 |
 | 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
+| 搜充电宝还要找到移动电源、别名带出保护套、撤回错误同义词 | [按类目展开商品别名](../../../docs/scenarios/product-title-search.md#category-aliases) | 先确认标题分词、类目与 SKU 字段。查原词项位置和整组命中，区分查询别名和索引端换分词。仅单进程内存规则。 |
 | 中文商品换分词后只搜到新款、精确 SKU 丢前导零、切回旧索引已删商品重现 | [中文短语和 SKU 分开查，按最新商品快照换规则](../../../docs/scenarios/product-title-search.md#analyzer-cutover) | 限 Java 单机 Lucene。按连续词查标题。任意片段见[子串对照](../../../docs/scenarios/product-title-search.md)，源表回退见[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
 | 中文商品搜索服务重启，目录建完但发布中断，已删商品会不会又搜到 | [核对商品搜索已发布目录](../../../docs/scenarios/product-title-search.md#restart-selection) | 按当前快照验收目录与分词。若两个进程同时抢同一发布号或留下锁文件，查[同机多进程发布](../../../docs/scenarios/product-title-search.md#local-publishers)。不能推断掉电持久性、跨机互斥或多节点追平。 |
 | 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |

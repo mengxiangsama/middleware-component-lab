@@ -10,10 +10,11 @@
 | --- | --- | --- |
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
 | 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
-| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换分析规则需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
+| 同一类目的一件商品有不同叫法 | Lucene 在查询时展开等价短语。需有一致分词和可靠类目，另行验收别名 | [中文别名、误命中与撤回](#category-aliases) |
+| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
-**先区分症状。** 旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
+**先区分症状。** 同样的商品有多种写法，先看[按类目展开别名](#category-aliases)。旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
 
 ## 从导入到验收
 
@@ -61,6 +62,26 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 3. 运行 `python3 -B labs/sqlite-fts5-product-index/verify_suppliers.py`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_suppliers.py)、[Mac 固定版本脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)和[接入代码、查询与输出](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 
 2026-12-16，Mac ARM64、SQLite 3.50.4 和 3.51.3。切换后 `adapter=[101]`、`charger=[102]`，甲的第 901 版不能覆盖乙。验证了删除后重建、同名升版、切走再切回、整批回滚和提交繁忙。限本地文件库和合成数据，未实测供应商接口、审批系统或跨机同步。
+
+<a id="category-aliases"></a>
+
+## 搜「充电宝」怎样同时找到「移动电源」，又不把保护套一起带出来？
+
+**解决什么业务问题？** 用户选中充电设备类目，搜索「快充充电宝套装」。同款可能写「快充移动电源套装」或「快充PowerBank套装」。需要保留快充、套装和词序，保护套类目的同名商品不能混入。输入精确 SKU 时，`0007` 和 `7` 仍各指一件。
+
+**建议怎么使用？** 如果索引已有 SmartCN 标题、精确类目和 SKU 字段，只在指定类目查询时展开已核准的别名。用同一读者核对完整 SKU 集合，规则可撤回，无需改写这份索引。若缺类目字段或写入分词不同，先[补数据与重建](#analyzer-cutover)。仅有英文 USB C 和 Type C 两种短语时可看[原始英文实验](../../labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/QuerySynonymsTest.java)。若输入只是任意片段，先考虑上方的子串查询。
+
+1. 使用 JDK 21、[Lucene 依赖](../../labs/lucene-query-synonyms/pom.xml)和固定的 `IndexSearcher`。在商品查询服务中调用 [TitleAliases](../../labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java)。`title` 先检查原分词位置，再对指定类目展开短语，按精确类目过滤。`sku` 单独走精确查询。类目来自可信的商品数据。
+2. 搜「快充充电，宝套装」时，直接展开会跨过逗号留下的位置间隔，误命中三件连续标题。示例拒绝带位置间隔的查询，调用方应提示改写。连续短语不保证整条标题相等，不能靠词距替代类目。
+3. 同一实例串行发布。验收用业务确认的完整命中集，多读一条检查多余结果。坏规则保留原版，同号同正文重试不重复切换，同号改正文被拒。撤回提交下一版，已有查询仍可按原规则执行。见[同号竞争、撤回及误命中对照](../../labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java)。
+
+在仓库根执行下方命令，核对[接入示例和输出](../../labs/lucene-query-synonyms/README.md#category-aliases)。
+
+```sh
+./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test
+```
+
+2026-12-18 在 macOS arm64、OpenJDK 21.0.5、Maven 3.9.11、Lucene 10.6.0 实测。11 件合成商品中，单搜「充电宝」「移动电源」或「powerbank」各命中同 7 件。加上前缀「快充」和后缀「套装」后，启用前各命中一件，启用后都命中 `[0007, 7, P3]`，撤回后「快充移动电源套装」恢复为 `[7]`。另复跑同版英文短语实验。中文示例限单实例内存规则、一组别名和最多 6 个分析后词项。重启需重新发布，未验跨机同步、热换读者或真实商品召回率。
 
 <a id="analyzer-cutover"></a>
 
