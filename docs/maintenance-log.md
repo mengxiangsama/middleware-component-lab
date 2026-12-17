@@ -6058,3 +6058,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 固定、动态和单环境快照的原抓取脚本均通过。文档示意配置通过 promtool 检查。`PROMTOOL=promtool sh labs/prometheus-rules/verify.sh` 五套规则和样本通过。临时改错匹配键、来源关联、等待时长、过期边界、缺源兜底或成员核对，六组均触发断言。
 - Skill 格式、链接、54 个场景和 705 条标注通过。五问命中，一问保留缺口，另查十条已有线索及真实 Pod 名单边界。未安装或调用客户端 Skill。
 - 测试进程已退出，临时数据、改错副本、下载分段和发行包均已清理。Docker 仅清点。
+
+## 2026-12-18 00:30（北京时间，Mac）· 净 LTV 不再漏掉时间异常的退款
+
+- 首日和累计查询曾在关联时过滤早于付款的退款。原例实付 100 分、1 分退款早 1 毫秒，两处都误报 READY、净额 100 分。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b3438e6f0fedb84867a30b2007cdc2be9dd88528)改为按原单核查可见退款，保留实收，[异常原付款日及之后的净额留空](scenarios/signup-payment-ltv.md#refund-time)。
+- macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB。执行 `sh labs/mysql-cohort-payment-ltv/verify.sh --refund-time`，见[配置、明细 SQL 与实测输出](../labs/mysql-cohort-payment-ltv/README.md#refund-time)。复用校验包和全新下载的结果一致。未提交或回滚的更正不放行。另一连接提交更正后，原快照的汇总与明细仍一致。新快照净累计 99、269、769 分，重查不重复扣减。另核对同号跨来源、封账缺失、同毫秒、截止等点与三笔合计 201 分超过 200 分。合成数据，未接生产渠道、审批或真实 BI，未冻结历史版。
+- 原四个入口回归通过。原版 SQL 和五组改错副本均触发预期断言。Skill 格式、链接、54 个场景、711 条标注通过。五问定位，自动裁决与恢复历史发布保留缺口，另抽查 14 条已有线索。未安装或调用客户端 Skill。
+- 本轮 MySQL 与测试进程已退出，临时数据、发行包、驱动、反例副本和下载中断的检出目录已清理。Docker 只读清点。
