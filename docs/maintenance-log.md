@@ -5992,3 +5992,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：北京时间 20:01 起，OpenAI 托管 Debian 13.7 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。两次 `verify-coupon-return.sh` 与原 `verify.sh --line-allocation` 通过。60＋40 分实退但无整单凭证仍占券；补齐后返一次，归还写入失败回滚后原号可重试；过期不续、永不返券政策保留、新订单占券不受旧回放影响。末笔两连接真实争锁只入账一次。[命令与边界](../labs/mysql-partial-refund-budget/README.md#paid-coupon-return)，未连支付、仓库或生产系统。
 - **Skill 与清理**：格式、54 场景、665 标注用例及临时项目发现正反通过，无客户端调用。隔离实例退出，下载包、独立依赖和临时数据已清，无新 JAR 或镜像，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d79816302d6fc939ecf234e3e1f512019739ccdd)与本记录非强制更新 main 后核对。
+
+## 2026-12-17 20:00（北京时间，Mac）· 共享卸货月台怎样防超约
+
+- [单车位排他和多车共享的选型](scenarios/dock-slot-booking.md#shared-capacity)。交接时两张预约先后占位，按重叠行数会误拒，单查起点又会漏掉中段满载。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b9244258897f215ae784e3ed10784309ca18114)在单独的 schema 锁月台行，再查区间内的同时占用峰值，沿用请求回执和改约保存点。
+- macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[运行命令与核对方法](../labs/postgres-dock-slot-exclusion/README.md#shared-capacity)两次从头运行一致。无保护时容量 2 订入 3 辆。独立核对 78 个时段，20 个通过、58 个拒绝。另验两车抢最后一位、跨台改约保位、直接写超限和 55P03 后同号重试。教程片段实跑得到 3 份预约、峰值 2、第 4 份被拒。仅合成车辆，未接门禁或跨库派车，未验在线调容、自动选位或候补。
+- 整点与单车位原例回归通过，四种临时改错均被测试发现。根项目 Maven 通过 11 项、跳过 3 项。接续远端已付款退券改动后复跑月台示例和索引检查，保留双方记录。
+- Skill 格式、1475 处本地链接、9 个相关锚点、54 个场景和 672 条标注用例通过。六问命中，宽车自动分配相邻双位仍是缺口，另抽查 39 条线索。未安装或调用客户端 Skill。
+- 受测实例和测试进程已退出，临时数据库、发行包、驱动、JAR 和独立构建目录已清理。Docker 仅清点。
