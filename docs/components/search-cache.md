@@ -1458,6 +1458,8 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 旧版订单导出缺少新版字段时，可以用 `union_by_name = true` 按列名合并，再用 `COUNT(字段)` 揭示实际覆盖率。运行 [订单结构合并实验](../../labs/duckdb-parquet-schema/README.md)，核对换序、新增列、显式 0 和 `NULL` 对报表的影响。
 
+**首访和回流两列合报**　在 MySQL 同一快照取数，再按[发布号保存会员判断](../scenarios/dormant-user-return-payment.md#paired-release)。补录另发新版，旧版可查。只看当前结果可省去归档。
+
 **注册第 30 天的回访人数**　[两端文件交接](../scenarios/signup-cohort-retention.md#two-source-retention)区分未交和已交零行，按指定版本检查两端齐套后再去重。见 [DuckDB 与 Parquet 实测](../../labs/duckdb-cohort-retention/README.md#evidence)。若补交改变了同日数字，按[留存发布号](../scenarios/signup-cohort-retention.md#published-retention)复核原来的分母和文件清单。
 
 [按观察日切换留存来源](../scenarios/signup-cohort-retention.md#source-calendar)在导入、人数统计和发布清单中核对同一份有效期表。见[停采网页残留与三端去重实测](../../labs/duckdb-cohort-retention/README.md#source-calendar)。

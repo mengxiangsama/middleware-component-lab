@@ -80,6 +80,7 @@
 | Java CI 缓存命中但 Maven Central 一直 429 | [发行包限流的同版本归档回退](../../../docs/scenarios/java-ci-maven-bootstrap.md#central-429-archive) | 只适用标准 Maven 3 发行包下载；不替代项目依赖镜像，也不绕过摘要。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 留存早晚报不同、同日补交、发布号重试或冲突 | [复核留存发布](../../../docs/scenarios/signup-cohort-retention.md#published-retention) | 按发布号查当时的分母与文件清单。只查当前进度见下一行。未保存的历史时刻无法反推，不能从收件日期推断看板送达。 |
+| 补了历史访问，迟到首访和回流付费合计重复、漏人，或查旧版谁改了列 | [同一快照核对两类付费](../../../docs/scenarios/dormant-user-return-payment.md#paired-release) | 先判断是第一次访问还是沉默后回来。找第一笔历史实收去[首付](../../../docs/scenarios/first-payment-cohort.md)，问注册第 N 天是否回来查[留存](../../../docs/scenarios/signup-cohort-retention.md)。 |
 | App、网页访问没交齐，注册第 N 天回访跨端重复或全是 0% | [注册队列留存](../../../docs/scenarios/signup-cohort-retention.md#two-source-retention) | 精确目标日看同版两端的交付和会员去重。[累计 LTV](../../../docs/scenarios/signup-payment-ltv.md)核对连续付款窗口，[访问 UV](../../../docs/scenarios/visit-pv-uv.md)不以注册队列为分母。未验跨端身份自动合并。 |
 | 小程序上线、网页正式停采或采集排期有空档，D30 还要等几端 | [留存来源有效期](../../../docs/scenarios/signup-cohort-retention.md#source-calendar) | 先问是正式停采还是临时故障。按注册日加 N 查应交名单，缺端或无排期不计分母。已到的停采端文件不能代替缺交。真实跨端会员身份映射未验证。 |
 | 两个补录作业改同会员首付日，怎样记影响日期和覆盖零人数 | [并发首付补录](../../../docs/scenarios/first-payment-cohort.md#incremental-impact) | 锁会员、同事务记录旧日和新日；只追加合格付款，不把冲回退款或原地更正当补录，也不声称已验证报表作业。 |

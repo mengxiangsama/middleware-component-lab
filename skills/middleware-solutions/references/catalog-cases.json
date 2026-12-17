@@ -1747,6 +1747,49 @@
     ]
   },
   {
+    "question": "补录一条历史访问，为什么迟到首访付费加回流付费比实际多了一个人？",
+    "index_cues": ["补录后首访和回流付费重复计人"],
+    "scenarios": ["dormant-user-return-payment"],
+    "evidence": ["labs/mysql-dormant-return/README.md", "labs/mysql-dormant-return/paired.py", "labs/mysql-dormant-return/verify_paired.py", "labs/mysql-dormant-return/first-visit.sql", "labs/mysql-dormant-return/returns.sql"]
+  },
+  {
+    "question": "把两条 SQL 调个顺序，先查回流再查首访，怎么又漏掉一个付费会员？",
+    "index_cues": ["先查回流再查首访漏人"],
+    "scenarios": ["dormant-user-return-payment"],
+    "evidence": ["labs/mysql-dormant-return/README.md", "labs/mysql-dormant-return/paired.py", "labs/mysql-dormant-return/verify_paired.py", "labs/mysql-dormant-return/first-visit.sql", "labs/mysql-dormant-return/returns.sql"]
+  },
+  {
+    "question": "首访和回流报表都列了五位访客，能只比人数不核对会员号吗？",
+    "index_cues": ["首访回流人数相同名单不同"],
+    "scenarios": ["dormant-user-return-payment"],
+    "evidence": ["labs/mysql-dormant-return/README.md", "labs/mysql-dormant-return/paired.py", "labs/mysql-dormant-return/verify_paired.py", "labs/mysql-dormant-return/first-visit.sql", "labs/mysql-dormant-return/returns.sql"]
+  },
+  {
+    "question": "回流总数和首访总数变了，原先发出去的日报里哪位会员换了列，能查旧版吗？",
+    "index_cues": ["按原发布号查首访回流改列"],
+    "scenarios": ["dormant-user-return-payment"],
+    "evidence": ["labs/mysql-dormant-return/README.md", "labs/mysql-dormant-return/paired.py", "labs/mysql-dormant-return/verify_paired.py", "labs/mysql-dormant-return/archive.py"]
+  },
+  {
+    "question": "当天没人来，收款批次还没收齐，首访和回流两栏都可以发零吗？",
+    "index_cues": ["首访回流合报空日待关账"],
+    "scenarios": ["dormant-user-return-payment"],
+    "evidence": ["labs/mysql-dormant-return/README.md", "labs/mysql-dormant-return/paired.py", "labs/mysql-dormant-return/verify_paired.py", "labs/mysql-dormant-return/archive.py"]
+  },
+  {
+    "question": "首访回流日报写到一半失败，重新跑会留下半张表或者覆盖上次发过的名单吗？",
+    "index_cues": ["回流首访归档中断重试"],
+    "scenarios": ["dormant-user-return-payment"],
+    "evidence": ["labs/mysql-dormant-return/README.md", "labs/mysql-dormant-return/paired.py", "labs/mysql-dormant-return/verify_paired.py", "labs/mysql-dormant-return/archive.py"]
+  },
+  {
+    "question": "首访回流合报能否跨两套生产库自动对齐埋点批次，并让多台 BI 机器同时发布同一个文件？",
+    "index_cues": ["首访回流跨生产库自动对齐并多机同时发布"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["补录后首访和回流付费重复计人"], "scenarios": ["dormant-user-return-payment"]}
+  },
+  {
     "question": "怎么统计连续一个月没访问、今天回来并付费的人？今天上午先付的算吗，少一天访问数据怎么算？",
     "index_cues": [
       "沉默30天回流付费",
