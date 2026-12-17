@@ -95,3 +95,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 ```
 
 **2026-12-16 实测**　MySQL 8.0.46、Pushgateway 1.11.4 和 Prometheus 3.16.0 同机联调。上海新版晚班已到期却没有回执，差异留空。补新版 5 单、再补旧早班 7 单，欠报数按 2 → 1 → 0 变化，最近到期仍为 5。北京保持 3，网关上海仍显示 0。[联调断言](../../labs/prometheus-pushgateway-warehouse-batch/verify_handover.py) · [清单格式、PromQL、关键输出与恢复](../../labs/prometheus-pushgateway-warehouse-batch/README.md#schedule-handover)。审批时间为合成输入，当前账本无法证明截止当时已经提交。未验跨日切窗、双端共同回退或告警送达。
+
+<a id="deadline-observation"></a>
+
+## 晚到的补报修好了看板，为什么稽核还说截止时没报？
+
+**看板回答现在，审计保存当时的观察。** 用独立主库连接观察已提交回执，记录读操作的数据库时间上下界。只增不删的回执在截止前已可见能证明按时，截止后仍缺能证明截至当时没有；只有补报后的结果或跨截止观察，不能追认按时。要求精确提交时刻时另验提交日志，不拿 INSERT 时间替代。
+
+[接入和命令](../../labs/mysql-shipment-shift-coverage/README.md#deadline-observation) · [审计表](../../labs/mysql-shipment-shift-coverage/cutoff-observation.sql) · [观察与裁决](../../labs/mysql-shipment-shift-coverage/cutoff_observation.py) · [业务断言](../../labs/mysql-shipment-shift-coverage/verify_cutoff_observation.py)。MySQL 8.0.46 实测截止前插入但未提交的回执没有被提前算作已报；东仓后来补回 7 单，在线恢复而原审计不改。未验证真实调度、回档或跨主库时钟。

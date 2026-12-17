@@ -1,8 +1,10 @@
 #!/bin/sh
 set -eu
+python3 -c 'import sys; sys.exit(0 if __debug__ else "Requires assertions enabled")'
 case "${1:-}" in
     "") test "$#" -eq 0; entry=verify.py ;;
     --cutover) test "$#" -eq 1; entry=verify_cutover.py ;;
+    --cutoff-observation) test "$#" -eq 1; entry=verify_cutoff_observation.py ;;
     *) exit 2 ;;
 esac
 test "$(id -u)" -ne 0

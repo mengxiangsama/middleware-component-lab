@@ -6083,5 +6083,21 @@
       "labs/mysql-sku-price-publication/staged_release.py",
       "labs/mysql-sku-price-publication/verify_staged_release.py"
     ]
+  },
+  {
+    "question": "发货早班迟补后看板显示7，怎么保留截止审计？截止前执行 INSERT 但未提交，能算按时报吗？",
+    "index_cues": [
+      "补报后保留截止审计",
+      "截止前插入但未提交"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-shift-coverage/README.md",
+      "labs/mysql-shipment-shift-coverage/cutoff-observation.sql",
+      "labs/mysql-shipment-shift-coverage/cutoff_observation.py",
+      "labs/mysql-shipment-shift-coverage/verify_cutoff_observation.py"
+    ]
   }
 ]

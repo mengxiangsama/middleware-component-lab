@@ -53,3 +53,23 @@ sh labs/mysql-shipment-shift-coverage/verify.sh
 2026-12-16（北京时间），OpenAI 托管 Debian 13 x86_64、Python 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 回环 TLS。排班未提交与回滚时旧班仍有效；实际等待仓主键的旧 Worker 在切换后被拒绝。切换后 08:00 旧班仍可补 7，09:00 的 0 仅存档；09:30 待完成、到期缺报、提交后是真零。西仓仍为 3。时刻仅作业务示意；运行使用另一固定时间段的同样相对关系。未联调调度器、Prometheus/Pushgateway 或真实审批，也未验证排班完整性和历史时点审计。
 
 **2026-12-16 后续联调**　[改班清单与监控交接](../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover)沿用此处的发布与回执事务。[查询](cutover.sql)在原五列后追加 `due_at` 供采集端核对截止，原五列顺序不变。已在 macOS 26.5 arm64、MySQL 8.0.46 和 PyMySQL 1.1.2 上复跑 [verify_cutover.py](verify_cutover.py) 与 [verify.py](verify.py)。本机三组件运行方法和证据见[监控实验](../prometheus-pushgateway-warehouse-batch/README.md#schedule-handover)。
+
+<a id="deadline-observation"></a>
+
+## 早班补回 7 单后，还能知道截止时是否缺报吗？
+
+**把在线覆盖和截止审计分开。** 在线结果可以从缺报变为 7 单；审计保存观察当时能读到什么，不根据补报后的状态倒推。不要拿任务启动、SQL 插入或写入 `NOW()` 的时刻当作提交可见时间。
+
+1. 用[班次计划和回执表](schema.sql)与[审计表](cutoff-observation.sql)。按仓、开班时间、输入版本与不可变截止核对。仅适用于同一权威 MySQL 主库、同一可核实且不回拨的时钟域、回执只增不删的范围。主从切换、时钟跳变或数据回档后不能直接沿用这些推断。
+2. 用独立主库连接（自动提交、无外层事务）调用 [observe](cutoff_observation.py)，用数据库时钟在一次非锁定覆盖查询前后取界。回执为空保持 NULL，真实 0 保留。查询出错或查不到计划不留伪观测；缺证据才标不确定。同号重试保留最初成功保存的观察，不覆盖。断开在保存前只能重新观察，不能伪造先前记录。
+3. 同一班次同一版本读取审计行，传入 [evidence](cutoff_observation.py)。**整次观察严格早于截止且回执已可见**，可判 `VISIBLE_BY_DUE`；**观察严格晚于截止且仍没看到回执**，在只增不删前提下可判 `MISSING_AT_DUE`。只有补报后才看到、观察跨截止、正好等于边界或从没观察都不能独立证明是否按时。证据相互矛盾应报告异常，不取最新覆盖。
+4. 以稳定请求号安排截止前后检查。当前告警仍读[在线覆盖](coverage.sql)，独立审计读 `shift_observation`；这不是 CDC/真实提交时间采集，不承诺每班恰好在截止时取到快照。要求精确提交时刻时，应另验证权威提交日志及其时钟、保留范围和容灾。
+
+```sh
+sh labs/mysql-shipment-shift-coverage/verify.sh --cutoff-observation
+sh labs/mysql-shipment-shift-coverage/verify.sh
+```
+
+2026-12-17，OpenAI 托管 Debian 13.7 x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46。[实测断言](verify_cutoff_observation.py)：数据库时钟实际跨过截止。东仓事务在截止前执行 INSERT，但超过截止仍未提交，观察缺报；提交后在线为 7，审计仍缺报。西仓截止前真零可见；已有结果但观察横跨截止、补报后才首次读和没有观察均不确定。失败观察无记录，同号重试不改写。固定排班、合成数据；未连接 Prometheus、真实调度、主从或回档。
+
+官方资料：[InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [MySQL UTC 时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html#function_utc-timestamp)。

@@ -257,7 +257,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [拆包订单发货时间](../../labs/mysql-shipment-line-allocation/README.md#order-fulfillment-milestones)：从原行和权威交运事实区分首次、发齐、取消余量后结单。
 
-[发货对账班次回执](../../labs/mysql-shipment-shift-coverage/README.md)：以独立计划为左表，真实区分到期缺回执、已报为零和待完成，补跑回原班次。联动告警见[发货对账按班次独立采集](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)，按仓核对开班时间、宽限截止和输入版本。需要[按已到期班次显示差异](../scenarios/shipment-reconciliation-freshness.md#latest-due)时，先选计划再看回执，缺报留空。动态改班见[按开班时间切换版本](../scenarios/shipment-reconciliation-freshness.md#schedule-cutover)和[清单与监控交接](../scenarios/shipment-reconciliation-freshness.md#schedule-handover)。
+[发货对账班次回执](../../labs/mysql-shipment-shift-coverage/README.md)：以独立计划为左表，真实区分到期缺回执、已报为零和待完成，补跑回原班次。联动告警见[发货对账按班次独立采集](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)，按仓核对开班时间、宽限截止和输入版本。需要[按已到期班次显示差异](../scenarios/shipment-reconciliation-freshness.md#latest-due)时，先选计划再看回执，缺报留空。动态改班见[按开班时间切换版本](../scenarios/shipment-reconciliation-freshness.md#schedule-cutover)和[清单与监控交接](../scenarios/shipment-reconciliation-freshness.md#schedule-handover)。 另见[补报后的截止审计](../scenarios/shipment-reconciliation-freshness.md#deadline-observation)。
 
 [券包到期与历史页](../../labs/mysql-coupon-wallet-expiry/README.md)：按统一 UTC 时间分类，已过期但状态未写回的券不从两个页签间消失，列表和总数同口径。
 
