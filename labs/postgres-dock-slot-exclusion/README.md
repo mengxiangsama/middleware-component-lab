@@ -2,7 +2,7 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量和时长。多车共享固定容量看[最高同时占用](#shared-capacity)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。多车共享固定容量看[最高同时占用](#shared-capacity)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 ## 运行方法
 
@@ -177,3 +177,82 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 运行环境、依赖见本页前面。**2026-12-17 云端实测**：Debian 13.7 x86_64、CPython 3.12.16、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[断言](verify_capacity_change.py)用 `pg_blocking_pids` 核实三次真实锁等待：第二辆先提交，降容被拒且保留两份预约；降容先提交则第二辆被拒；降容回滚则第二辆成功。已结束预约不阻止，仍在预约时段的两辆会阻止。另验直改 SQL、旧修订、同号重放和 55P03 之后原号重试。仅隔离单库与合成预约，未验证生产角色、DDL 上线时延、规模性能或实时车辆。
 
 官方资料：[PostgreSQL 17 事务隔离](https://www.postgresql.org/docs/17/transaction-iso.html) · [VOLATILE 函数的快照](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [17.8 源码](https://github.com/postgres/postgres/tree/REL_17_8)。
+
+<a id="fixed-bays"></a>
+
+## 宽车整段要占相邻两位，怎样自动选位？
+
+**解决什么业务问题？** 1、2 号位 10 点到 11 点已约，3、4 号位 11 点到 12 点已约。10:30 到 11:30 每一刻都空两位，车却要在 11 点换到另一侧。另一种情况是整段只剩 2、3 号位，中间隔着过道。两种情况都不能承诺给宽车。
+
+**建议怎么使用？** 先让仓库列出真正能同时使用的单位置和相邻双位。每辆车在整段时间占用同一组位置，系统按起始位编号从小到大选第一组。若只承诺接车数量、可以互换位置，用[共享容量峰值](#shared-capacity)更简单。调度员已选好一个位置时，可把该位置作为[单车位](#booking-changes)资源。
+
+### 最小接入与核对
+
+在仓库根运行下方命令。依赖和隔离方式见本页开头，原有整点、单车位、共享容量和即时调容也会一起验证。
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+在空的隔离测试库依次执行 [schema.sql](schema.sql) 和 [fixed-bays.sql](fixed-bays.sql)。只复用前者的时间检查、字段和 `btree_gist`。固定车位业务只写 `fixed` 下的表，不能同时用其他方案分配相同资源。接入前核对并冻结布局，限制写入口。以下月台允许单车占任一位，宽车只可占 1+2 或 3+4。整数区间右端不计入，例如 `[1,3)` 表示 1、2 号。
+
+```sql
+INSERT INTO fixed.dock VALUES ('north');
+INSERT INTO fixed.layout VALUES
+  ('north','[1,2)'), ('north','[2,3)'), ('north','[3,4)'), ('north','[4,5)'),
+  ('north','[1,3)'), ('north','[3,5)');
+```
+
+预约服务引入 [bays.py](bays.py) 和 [booking.py](booking.py)。使用驱动 psycopg 3、`autocommit=True`、`READ COMMITTED` 的独立连接 `db`，每次命令通过 `assign` 提交。不要把原单车位的 `apply` 用于固定布局。下方一组命令可放到 [verify_bays](verify_bays.py) 的连接作用域里，在上方初始化之后运行。
+
+```python
+from datetime import datetime
+from bays import assign
+
+start = datetime.fromisoformat("2026-12-18T10:00:00+08:00")
+end = datetime.fromisoformat("2026-12-18T11:00:00+08:00")
+def reserve(key, truck):
+    return assign(db, key, "book", truck, 0, "north", start, end, width=2)
+
+assert reserve("r1", "T1") == ("BOOKED", 1, (1, 2))
+assert reserve("r2", "T2") == ("BOOKED", 1, (3, 4))
+assert reserve("r3", "T3") == ("OCCUPIED", None, ())
+assert assign(db, "cancel1", "cancel", "T1", 1, "north") == ("CANCELLED", 2, (1, 2))
+assert reserve("r3", "T3") == ("OCCUPIED", None, ())
+assert reserve("r4", "T3") == ("BOOKED", 1, (1, 2))
+```
+
+这里的 T1 至 T3 是预约号。下面两条查询分别核对当前占用和历史回执。应只有 T2 在 3+4、T3 在 1+2。r3 仍是拒绝，r4 才是成功。
+
+```sql
+SELECT id, revision, bays FROM fixed.reservation
+WHERE dock='north' AND NOT cancelled ORDER BY id;
+SELECT request_id, outcome, assigned FROM fixed.receipt
+WHERE request_id IN ('r3','r4') ORDER BY request_id;
+```
+
+### 写入、失败与恢复
+
+- 先登记请求，再锁同一月台行。等锁后另发查询，排除和整个申请时段有交集、同时占用候选位置的有效预约。外键要求组合已登记，GiST 排他约束拦住同台、位置和时间都重叠的写入。相邻时段可交接，清场时间要算入结束时间。不同位置也会等同一把锁，按编号优先可能留下零散空位。
+- `book` 传宽度 1 或 2。`move` 传当前版本和新时段，限同台同宽，重新选位时排除自身，有可能换位。找不到位置则保留原位和版本。`cancel` 只传预约身份、当前版本和月台。迟到操作返回 `STALE`。同一预约号不能另建一单。
+- 未登记这种宽度返回 `NO_LAYOUT`，应先核对布局。有合法组合但都不适用于整个时段返回 `OCCUPIED`，可改时间再申请。两种拒绝都持久化。提交结果未知用原号原参重放，拿到当时的版本及位置。同号改参数返回 `KEY_CONFLICT`。拒绝后重新申请需新号，旧成功回执不能当作当前通行许可。
+- 锁超时 `55P03` 会回滚预约和请求登记。退避后原号有限重试。未知月台、配置错误或意外约束错误向外抛出，先排查布局和旁路写入。单次改约只更新一行，无需先取消再补位。
+
+### 可复核的结果
+
+2026-12-18 在 macOS 26.5 arm64、CPython 3.13.7、psycopg 3.3.2、PostgreSQL 17.8、btree_gist 1.7 实测。复用已校验发行包和重新下载运行的断言结果一致。[验证程序](verify_bays.py)枚举两个相邻小时各 16 种占用，按单车和宽车分别用集合核对首个可用组合。用[第三连接](verify_commands.py)看真实锁等待及未提交回执。
+
+```text
+PASS no approved pair: NO_LAYOUT even with both numbered places empty
+PASS fixed bays: 2 free throughout but no continuous bay; exact handoff took 1+2
+PASS aisle: 2+3 rejected (23503), single 2 accepted; partial overlap rejected (23P01)
+PASS 512 probes rolled back: single 175/256, pair 31/256 accepted, all matched physical positions
+PASS pair contention: commit -> 3+4, rollback -> 1+2, last pair had one winner
+PASS move retained old pair on failure; stale cancel refused; original receipt 3+4 after 1+2 reused
+PASS same key, different width: commit -> KEY_CONFLICT; rollback -> single 1; one receipt each
+PASS timeout 55P03: no booking or receipt; retry took 1+2 once; active collisions=0
+```
+
+七份临时副本分别只看起点、改约不排除自身、将位置重叠改为相等、移除月台锁、回执不校验宽度、继续计算已取消预约、混淆没有布局与满位，均触发预期失败。仅回环单库合成预约。未验证实际场地、变更布局、候补排队、跨台迁移、全局最优排车或生产负载。
+
+[PostgreSQL 区间排他](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT) · [区间运算](https://www.postgresql.org/docs/17/functions-range.html) · [行锁](https://www.postgresql.org/docs/17/explicit-locking.html) · [隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html) · [上游排他例子](https://github.com/postgres/postgres/blob/REL_17_8/contrib/btree_gist/sql/not_equal.sql)

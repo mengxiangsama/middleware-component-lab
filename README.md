@@ -225,7 +225,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 承运商已经返回 200，怎样防止正文超时耗住发货回执 | [Node.js fetch 总超时](labs/node-fetch-shipment-body-deadline/README.md)，验证响应体未完成时不覆盖旧值。 |
 | Vector 正常日志已裁剪字段，为什么拒绝事件还有原文 | [Vector 失败分支字段白名单](labs/vector-shipment-dropped-sanitize/README.md)，对照错误和中止后的两个输出。 |
 | 两个仓的 Zstandard 文件拼成一份，报表为什么只读到一仓 | [Zstandard 多帧校验](labs/zstd-warehouse-frame-boundaries/README.md)，区分第一帧成功和整批完整。 |
-| 卸货月台怎么防止超约，又不误拒跨时段的车 | [月台预约与改期](docs/scenarios/dock-slot-booking.md)，比较整点、任意时段和[多车共享容量](docs/scenarios/dock-slot-booking.md#shared-capacity)，核对并发取消和改约。 |
+| 卸货月台怎么防止超约，又不误拒跨时段的车 | [月台预约与改期](docs/scenarios/dock-slot-booking.md)，比较整点、任意时段、[多车共享容量](docs/scenarios/dock-slot-booking.md#shared-capacity)与[固定单车位或相邻双位](docs/scenarios/dock-slot-booking.md#fixed-bays)。 |
 | 两批 Arrow 账单总额没错，分仓为什么不对 | [Arrow 字典合并](labs/arrow-warehouse-dictionary-codes/README.md)，核对相同数字编码在各分块的含义。 |
 | 先提交的仓库分片还在等，怎样先看到已完成结果 | [JDK 完成队列](labs/jdk-completion-warehouse-result/README.md)，区分进度、整批成功和失败。 |
 | 增加指标 sidecar 后，发货 CPU 补丁怎样避免改错容器 | [Kustomize 补丁目标](labs/kustomize-container-target-guard/README.md)，对照下标断言与按名字合并。 |

@@ -5,8 +5,8 @@ from psycopg.errors import CheckViolation, ExclusionViolation
 from psycopg.types.json import Jsonb
 
 
-def apply(conn, request_id, action, booking_id, revision, dock=None, start=None, end=None):
-    """Return the original (outcome, revision) for an exact retry, not current availability."""
+def command_payload(request_id, action, booking_id, revision, dock, start, end):
+    """Validate identity and action, normalize equal instants for replay across offsets."""
     if action not in ("book", "move", "cancel") or not all(
         isinstance(key, str) and key.strip() for key in (request_id, booking_id)
     ):
@@ -26,7 +26,12 @@ def apply(conn, request_id, action, booking_id, revision, dock=None, start=None,
         if start >= end:
             raise ValueError("expected a non-empty interval")
         payload.update(dock=dock, start=start.isoformat(), end=end.isoformat())
+    return payload, start, end
 
+
+def apply(conn, request_id, action, booking_id, revision, dock=None, start=None, end=None):
+    """Return the original (outcome, revision) for an exact retry, not current availability."""
+    payload, start, end = command_payload(request_id, action, booking_id, revision, dock, start, end)
     with conn.transaction():
         claimed = conn.execute("""
             INSERT INTO dock_request (request_id, payload) VALUES (%s, %s)

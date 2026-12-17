@@ -6262,9 +6262,51 @@
   {
     "question": "同一辆宽车要同时占两个相邻车位，能按物理位置自动分配一对车位吗？",
     "index_cues": ["宽车预约自动分配相邻双车位"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "货车卸货全程不能挪车，前半段和后半段分别有空位，为什么中间跨过去还是订不了？",
+    "index_cues": ["月台每刻有空位却要中途挪车"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "卸货区的 2 号和 3 号都空着，中间有过道，宽车能一起用这两个位置吗？",
+    "index_cues": ["月台连续编号隔着过道"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "月台只登记了单个卸货位，怎么分清宽车根本不能接和这个时段刚好没空？",
+    "index_cues": ["宽车没有核准组合还是当前满位"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "两辆宽车都想订最后一对卸货位，先占的车回滚了，后车能得到原来那对吗？",
+    "index_cues": ["宽车争最后一对车位先占回滚"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "宽车改约后换了卸货位，重放首次预约，返回的原车位还能直接用于放行吗？",
+    "index_cues": ["宽车改约后重放旧车位回执"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "同一预约请求号同时申请单车位和双车位，哪个宽度生效？",
+    "index_cues": ["同号预约并发改车宽"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/verify_bays.py", "labs/postgres-dock-slot-exclusion/README.md"]
+  },
+  {
+    "question": "卸货月台临时封了一排，能否自动把已经约好的宽车迁到别的月台，再按候补队列补位？",
+    "index_cues": ["月台封排后跨台自动迁移和候补补位"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["共享月台抢最后一个名额"], "scenarios": ["dock-slot-booking"]}
+    "nearby": {"index_cues": ["宽车预约自动分配相邻双车位"], "scenarios": ["dock-slot-booking"]}
   },
   {
     "question": "卸货月台临时降容量，从2降到一位已有两辆，同时还有新预约怎么办？",

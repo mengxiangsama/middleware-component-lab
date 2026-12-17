@@ -5,17 +5,19 @@ from functools import partial
 from time import monotonic, sleep
 
 import psycopg
+from psycopg import sql
 
 from booking import apply
 
 
-def race_booking(options, observer, first, second, expected, *, rollback=False):
+def race_booking(options, observer, first, second, expected, *, rollback=False,
+                 command=apply, receipts=sql.Identifier("dock_request")):
     with (psycopg.connect(**options) as leader, psycopg.connect(**options) as waiter,
           ThreadPoolExecutor(max_workers=1) as pool):
         with leader.transaction(force_rollback=rollback):
-            assert apply(leader, *first) == expected
+            assert command(leader, *first) == expected
             waiter_pid = waiter.info.backend_pid
-            future = pool.submit(apply, waiter, *second)
+            future = pool.submit(command, waiter, *second)
             deadline = monotonic() + 4
             while True:
                 blockers, = observer.execute("SELECT pg_blocking_pids(%s)",
@@ -26,7 +28,8 @@ def race_booking(options, observer, first, second, expected, *, rollback=False):
                     raise AssertionError(f"no lock wait for {second[0]}")
                 sleep(0.02)
             assert not observer.execute(
-                "SELECT 1 FROM dock_request WHERE request_id IN (%s, %s)", (first[0], second[0])
+                sql.SQL("SELECT 1 FROM {} WHERE request_id IN (%s, %s)").format(receipts),
+                (first[0], second[0]),
             ).fetchall()
         return future.result(timeout=8)
 

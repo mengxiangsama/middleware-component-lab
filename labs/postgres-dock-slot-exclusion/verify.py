@@ -4,6 +4,7 @@ import sys
 
 import psycopg
 
+from verify_bays import verify_bays
 from verify_commands import verify_commands
 from verify_shared import verify_shared
 from verify_capacity_change import verify_capacity_change
@@ -100,6 +101,7 @@ def verify(port, data, password):
         verify_commands(options, conn)
         verify_shared(options, conn)
         verify_capacity_change(options, conn)
+        verify_bays(options, conn)
 
 
 if __name__ == "__main__":
