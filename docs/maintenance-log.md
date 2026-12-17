@@ -6115,3 +6115,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：03:00 起在 OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、MySQL 8.0.46、NATS/JetStream 2.15.3、PyMySQL 1.1.2、nats-py 2.13.0。最终 `verify.sh --wakeup` 两次，原默认地址争锁和补扫回归通过。改址及提醒同回滚；PubAck 后未标记可再发；A 拒绝，B 消费先回滚后真重投，唯一 B 意图，重复只读原 UNKNOWN，改 C 无提醒。[命令与范围](../labs/mysql-shipment-address-snapshot/README.md#destination-jetstream-wakeup)。未验真实寄件、多发送者或消息淘汰。
 - **Skill 与清理**：54 场景、740 标注用例、格式与临时项目发现正反通过，无客户端调用。隔离实例、下载、解包、独立依赖、临时数据均清，无镜像或新 JAR，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f289a58eee81e8c4964ff618b482e7c8d851e704) 与本记录非强制更新 main 后核对。
+
+## 2026-12-18 03:00（北京时间，Mac）· 搜充电宝怎样找齐移动电源又排除保护套
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/482fe3ffa4617566f2a4ebaaed47c5147596c147)。原英文同义短语和中文分词切换分别验证，缺少中文别名、精确 SKU 和类目范围的对照。新增[商品标题查询别名](scenarios/product-title-search.md#category-aliases)，使用同一份 SmartCN 索引，按类目展开不同长度的等价短语。
+- macOS 26.5 arm64、OpenJDK 21.0.5、Maven 3.9.11、Lucene 10.6.0。[接入、复跑和证据](../labs/lucene-query-synonyms/README.md#category-aliases)覆盖 11 件合成商品。三种别名单搜各 7 件，加上「快充」和「套装」各 3 件，撤回后「快充移动电源套装」恢复为单件。直接展开带逗号的输入误中 3 件，去掉类目过滤又多出 2 件保护套。示例先拒绝词项间隔。
+- 同号发布竞争、坏规则保留上一版、撤回和旧查询通过。限同实例固定读者，未验多机、重启恢复或真实召回率。含原英文实验共 5 项通过，文档代码另跑通过，7 份改错副本均失败。单独复跑 SmartCN 分词切换。根项目通过 11 项、跳过 3 项。
+- 已快进整合同期发货改址提交并复跑。Skill 格式、链接、54 场景与 749 条标注通过，8 问命中，1 问保留跨机恢复缺口，另查 14 条旧线索。未安装或调用客户端 Skill。
+- 本轮测试进程均退出，临时索引、下载、文档和反例副本、独立 Maven 依赖与构建产物已清，无遗留 JAR。Docker 仅清点。
