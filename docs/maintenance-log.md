@@ -5966,3 +5966,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 另验重叠区间回滚、非当日来源空批拒收、迟交、冲突重试和重开读回。两次运行 `sh labs/duckdb-cohort-retention/verify.sh` 和三个教程片段通过。旧例输出与改前相同，含 60 份双端报告的独立复算。根项目 Maven 通过 11 项、跳过 3 项。合成会员，未接实际采集或 BI，未验旧库迁移、盘中切换或跨端身份映射。
 - Skill 格式、931 处本地链接、10 个相关锚点、54 个场景及 656 条标注用例通过。六个问题命中，匿名访客自动合并会员身份仍为缺口，另抽查 35 条旧线索。未安装或调用客户端 Skill。
 - 测试进程已退出，临时库、Parquet、独立依赖、JAR 及构建产物已清理。Docker 仅清点。
+
+## 2026-12-17 18:00（北京时间）· 可售仓旧版回收
+- **选题**：整版发布已隔离新旧键，但迟到写会复建旧键。补充[回收时先立最低缓存版号](scenarios/stock-display-out-of-order.md#warehouse-version-retention)，旧请求完成不等于允许回填。
+- **实测**：18:00 起在 OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46/InnoDB、真实 Redis 7.4.12、Python 3.12.16。两次回收例和原换仓回归通过。SQL 注入回滚、重试、真实 RR 仍可读旧 10、迟到写不能复建已退休版；新版本保持正确 0，门禁缺失退回主库并从主库恢复。[命令与范围](../labs/mysql-redis-stock-view/README.md#warehouse-version-retention)；不含 Redis RDB 回档、跨区、线上回收调度或扣减。
+- **Skill 与清理**：格式、54 场景、657 用例和临时项目发现正反通过，无实际模型调用。停三个隔离环境，按本轮归属清掉包、Redis 构建、解包、依赖与临时验证文件，无新 JAR 或镜像，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/13e29cdc8fd76e804a5c4881d0dad24ef0600d67) 与本记录非强制更新 main 后核对。
