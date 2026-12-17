@@ -21,3 +21,11 @@ Java 接入：授权确认时复制不可变快照 → 任务携带发货号与�
 **建议**：队列仅作提醒时，扫描 MySQL 当前 `QUEUED` 发货单，用同一个意图事务复核当前版本。旧任务拒绝后，新地址仍能从数据库继续。已建意图、交接结果未知的单不重新发起，仍走原引用核对。若要求实时通知，可另建事务内待发记录，本例没跑 Broker。
 
 [运行与边界](../../labs/mysql-shipment-address-snapshot/README.md#destination-sweep) · [扫描 SQL](../../labs/mysql-shipment-address-snapshot/sweep.sql) · [核对代码](../../labs/mysql-shipment-address-snapshot/verify_sweep.py)。MySQL 8.0.46 实测改址失败回滚、旧 A 不建意图、漏提醒后补建唯一 B 意图。没有真实调度器、Broker 或寄件。
+
+<a id="destination-jetstream-wakeup"></a>
+
+## JetStream 同时收到改址前后的提醒，会不会寄错？
+
+**Broker 只唤醒，地址以 MySQL 的订单快照和版本为准。** 改址和待发提醒同事务；消息只带发货号和版本。旧 A 被拒，新 B 只有一笔本地意图，收到重复提醒按原号查。低延迟可用 JetStream，不需要实时的用[纯 MySQL 补扫](#destination-sweep)。寄件结果未知只查原引用，不能把重复消息变成一次新发货。
+
+[接入和运行](../../labs/mysql-shipment-address-snapshot/README.md#destination-jetstream-wakeup) · [待发提醒 DDL](../../labs/mysql-shipment-address-snapshot/destination-wakeup.sql) · [事务和投递](../../labs/mysql-shipment-address-snapshot/destination_wakeup.py) · [实测](../../labs/mysql-shipment-address-snapshot/verify_wakeup.py)。MySQL 8.0.46＋JetStream 2.15.3 实测改址回滚、PubAck 后标记失败和消费实际重投；唯一 B 意图。未接真实承运商。

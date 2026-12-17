@@ -6429,5 +6429,21 @@
       "labs/mysql-promotion-release-authority/run.py",
       "labs/nacos-startup-config-gate/verify.sh"
     ]
+  },
+  {
+    "question": "JetStream 收到改址前后的提醒，旧地址A和新地址B的消息都重投，怎么保证只建一个新地址意图？",
+    "index_cues": [
+      "JetStream改址前后提醒",
+      "新地址提醒重投"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/destination-wakeup.sql",
+      "labs/mysql-shipment-address-snapshot/destination_wakeup.py",
+      "labs/mysql-shipment-address-snapshot/verify_wakeup.py"
+    ]
   }
 ]
