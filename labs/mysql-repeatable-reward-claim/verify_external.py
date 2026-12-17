@@ -60,13 +60,14 @@ def start(db, target_round, operation):
     return "READY"
 
 
-def take_for_send(db, operation):
+def take_for_send(db, operation, *, staged=lambda: None):
     with tx(db):
         row = sql(db, """SELECT member,task,round_no,points,state FROM claim_side.intent
                          WHERE operation=%s FOR UPDATE""", (operation,))
         if not row or row[0][-1] != "READY":
             return None
         sql(db, "UPDATE claim_side.intent SET state='IN_DOUBT' WHERE operation=%s", (operation,))
+        staged()
     # Commit uncertainty before I/O so crashes cannot turn this back into a fresh operation.
     return dict(zip(RECEIPT_FIELDS, row[0][:4]))
 

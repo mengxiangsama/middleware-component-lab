@@ -133,3 +133,25 @@ PASS legacy: no balance evidence, GET=409 POST=409, balance=30, IN_DOUBT, 110/40
 2026-12-15 在 macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 实测。旧逻辑对照在两轮成功后移除测试余额行，用第三轮的原号发放并查回，实得 200、200、流水 15 分、余额表零行、下一轮为 4。修复后用两次临时触发器分别令余额不变、少加 14 分，均回滚。预解包与从头下载两种路径通过，原有断线、错额回执、同库并发领奖及作废拦截也通过。仅验一个实例中的独立账号、库和事务。未验证真实积分服务、多 Worker 并发恢复、进程强停或扣回。此处 HTTP 状态为例程约定。
 
 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [UPDATE 的影响行数](https://dev.mysql.com/doc/refman/8.0/en/update.html) · [PyMySQL 游标](https://pymysql.readthedocs.io/en/latest/modules/cursors.html) · [返回场景](../../docs/scenarios/repeatable-reward-claim.md#missing-points-account)
+
+<a id="external-authorization-void"></a>
+
+## 外部积分还没发出，运营撤回授权能生效吗？
+
+**只有在发送资格还未提交时，才能在领奖库确认撤回。** 撤回和 Worker 领取锁同一原操作。撤回先提交，Worker 不许发；Worker 已把意图改成 `IN_DOUBT`，实际请求可能已发或仍会发，本地不能撤回。HTTP 查不到也不证明原请求不会到达。积分与任务同库时，优先在同一事务决定是否发放，不需要这条外部发送边界。
+
+1. 在[原外部发放表](verify_external.py)基础上加[取消状态与回执](external-void.sql)。审批侧先核对会员、任务、轮次、授权和操作号。入参以原操作为范围，传可信决策引用，不从前端假定权限。示例只接收合成审批，不判断真实角色。
+2. 调用 [cancel](cancel_external.py)。同操作、同取消决策返回原回执，同操作换决策不覆盖。撤回凭证和 `CANCELLED` 一笔提交，不推进轮次、不清理被作废的原身份；换点击号仍不能绕过。失败回滚可重试。实际业务如要重开轮次，应设计另一次明确核准，不能删掉原记录自动重领。
+3. 所有 Worker 必须通过 [take_for_send](verify_external.py)：锁同一意图，将 `READY` 改成 `IN_DOUBT`，提交之后才能带原号发 HTTP。若状态已成 `CANCELLED` 则不给发送资格。状态为 `IN_DOUBT` 仍走[查原号](#external-result-unknown)，保留同一轮，避免将 404 当终态；要停止对方的已受理操作或扣回积分，需要实际外部能力、权限与补偿业务证据。此例没有发送取消请求。
+4. 对照本地 `intent`、`authorization_void`、进度，以及外部服务按原号给出的确认。发送和撤回各用独立事务，数据库事务中不发网络请求。
+
+沿用原 MySQL/HTTP 依赖。仓库根运行：
+
+```sh
+sh labs/mysql-repeatable-reward-claim/verify.sh --external-void
+sh labs/mysql-repeatable-reward-claim/verify.sh --external
+```
+
+**2026-12-18 云端实测**：Debian 13.7 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46、回环 HTTP。[断言](verify_external_void.py)观察到两种锁等待：发送资格先提交，查询仍真实返回 404，撤回被拒；原操作后续只加 5 分。第二轮撤回先提交，Worker 得不到发送资格，HTTP 没有该操作的 POST，原轮次保留。撤回回滚无记录，随后只留一条回执，换决策或换点击号不生效。没有真实账号、发放、扣回、审批或多进程调度。
+
+官方资料：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [HTTP 404 语义](https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found)。

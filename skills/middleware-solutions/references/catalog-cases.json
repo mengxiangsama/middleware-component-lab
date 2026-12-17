@@ -6703,5 +6703,21 @@
       "labs/prometheus-rules/roster-authority.test.yml",
       "labs/prometheus-rules/verify_authority.py"
     ]
+  },
+  {
+    "question": "积分运营撤回后Worker又来抢发送资格，查询原号404能不能算撤回成功？",
+    "index_cues": [
+      "积分撤回和Worker抢发送资格",
+      "积分查单404不等于撤回"
+    ],
+    "scenarios": [
+      "repeatable-reward-claim"
+    ],
+    "evidence": [
+      "labs/mysql-repeatable-reward-claim/README.md",
+      "labs/mysql-repeatable-reward-claim/external-void.sql",
+      "labs/mysql-repeatable-reward-claim/cancel_external.py",
+      "labs/mysql-repeatable-reward-claim/verify_external_void.py"
+    ]
   }
 ]

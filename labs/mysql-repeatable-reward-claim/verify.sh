@@ -1,10 +1,12 @@
 #!/bin/sh
 set -eu
+python3 -c 'import sys; sys.exit(0 if __debug__ else "Requires assertions enabled")'
 case "${1:-}" in
     "") checker=verify_claim.py ;;
     --external) checker=verify_external.py ;;
+    --external-void) checker=verify_external_void.py ;;
     --void) checker=verify_void.py ;;
-    *) echo "Usage: $0 [--void|--external]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--void|--external|--external-void]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0

@@ -48,3 +48,11 @@
 能控制积分服务时，在[积分入账事务](../../labs/mysql-repeatable-reward-claim/verify_external.py)中锁定会员余额，检查原号和载荷。新操作缺账户就拒绝，更新必须影响一行，并回读确认实际增量。异常时流水和余额一起回滚。领奖侧保留原轮待核对，旧流水无入账凭证时转人工，不能靠新建零余额账户或更换请求号解锁。
 
 按[依赖和实测结果](../../labs/mysql-repeatable-reward-claim/README.md#missing-points-account)执行 [`sh labs/mysql-repeatable-reward-claim/verify.sh --external`](../../labs/mysql-repeatable-reward-claim/verify.sh)。2026-12-15 在 macOS arm64 用 MySQL 8.0.46、PyMySQL 1.1.2 与回环 HTTP 联调。第三轮应加 15 分，账户缺失、加 0 分或加 1 分都停在 `110/30`。恢复测试账户并按原号重提后余额从 15 到 30，进度只到 `110/40`。仅验证合成服务，未联调实际账户审批和历史补账。
+
+<a id="external-authorization-void"></a>
+
+## 积分还没发出，撤回审批和 Worker 领取谁先生效？
+
+**两条路径争同一个原意图。** 发送资格未提交时可原子撤回并保留原轮；已经进入结果未知后，即便查原号是 404，也不能宣布撤回。只控制单库奖励时无需引入外部发送边界；外部已发则走[核对原操作](#external-result-unknown)，不要换号或自动扣回。
+
+[用法和命令](../../labs/mysql-repeatable-reward-claim/README.md#external-authorization-void) · [撤回表](../../labs/mysql-repeatable-reward-claim/external-void.sql) · [撤回事务](../../labs/mysql-repeatable-reward-claim/cancel_external.py) · [并发与 HTTP 断言](../../labs/mysql-repeatable-reward-claim/verify_external_void.py)。MySQL 8.0.46＋回环 HTTP 实测发送先胜只发 5 分；撤回先胜时该操作零 POST，轮次未推进。仅合成授权，未验真实撤回或实际钱包。
