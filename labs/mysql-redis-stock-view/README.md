@@ -261,3 +261,25 @@ PASS higher revision: seq=6 Redis off/0, replay STALE, expiry fixed, sent=5 conf
 2026-12-16 北京时间，macOS 26.5 arm64、CPython 3.13.7，MySQL 8.0.46 InnoDB / PyMySQL 1.1.2、NATS Server 2.15.3 单节点文件流 / nats-py 2.13.0、Redis 7.4.12 / redis-py 5.2.1。60 秒去重窗口只为测试。覆盖回环 TCP 断开和人工控制的升版修复。未测集群切换、掉电、多发布者竞争、读回权限失败、线上页面或真实交易。
 
 [发布去重](https://docs.nats.io/learn/jetstream/publishing) · [期望流](https://docs.nats.io/reference/jetstream/api/headers/) · [官方示例](https://github.com/nats-io/nats.py/blob/main/examples/docs/learn_jetstream_publishing_dedup.py) · [发布客户端](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/client.py) · [按序号读取](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/manager.py) · [服务端去重](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go) · [绝对过期点](https://redis.io/docs/latest/commands/pexpiretime/) · [事务](https://dev.mysql.com/doc/refman/8.0/en/commit.html)
+
+<a id="warehouse-roster-switch"></a>
+
+## 商品更换可售仓，别让旧仓和新仓拼成一个总数
+
+**解决什么问题？** SKU 原由东仓和西仓供货，合计 10。东仓撤下后改由西仓和北仓供货，应该显示 5。若读端缓存按 SKU 覆盖，换仓前读到的 10 可以在换版后晚回填；若改成逐仓累加，缺新仓数量还可能被填成 0。
+
+**建议怎么使用？** 仓集合会变、跨仓必须整版一致时，MySQL 发布完整的「仓清单＋各仓数量」和当前版号，Redis 只缓存指定版号的合计。新请求从主库读一次当前版号，再查该版缓存或回源。旧请求可以完成它读到的旧版，但只回填旧键。真正零库存必须来自完整仓集合；缺任一仓返回未确认，不以旧总数兜底。若每次查库的汇总成本可接受，可先不用 Redis；固定两仓和高频局部更新可以沿用[仓字段修复](#warehouse-repair)，不能拿它直接扩展成动态仓集合。
+
+1. [表结构](warehouse-roster.sql)保留历史版仓清单和数量；[发布代码](roster_view.py)在 InnoDB 中先锁该 SKU 的当前版号，校验预期版，然后写下一版和指针。一批失败全回滚，旧编辑须重新取得本次修改的完整清单。
+2. 商品页以读到的主库版号为准，缓存键包含 SKU 和版号；多个销售区域应再带业务范围。读端仅在完整核对后设置有 TTL 的缓存，不再刷新旧键。示例先关注展示，订单下单前仍需按实际可售仓校验和扣减。每次库存变更也须升版，旧版不能原地改。
+3. 代号不能在故障恢复后复用；示例不做历史回收。大量更新时旧版保留期须覆盖在途请求与核对窗口，单个 SKU 热写和主库查版成本需实测。当前版号或明细不可证实就拒绝展示确定数字。
+
+从仓库根在独立 Linux x86_64 环境运行，需 Python/pip、curl、tar、make、C 编译器、dpkg-deb 及下载网络：
+
+```sh
+sh labs/mysql-redis-stock-view/verify.sh --warehouse-roster
+```
+
+**2026-12-17 实测**：OpenAI 托管 Linux x86_64，MySQL 8.0.46、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1。退出东仓并加入北仓，旧版 10、新版 5，旧快照晚填仍不改新版；失败的完整清单不升版，旧编辑重试被拒。北仓无数量时不缓存或显示 0，两仓明确为 0 才返回 0。[断言](verify_roster.py)仅覆盖单节点、两连接顺序和异常数据，不含真实列表、消息传播、跨机故障与大批量性能。
+
+[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Redis SET](https://redis.io/docs/latest/commands/set/)。

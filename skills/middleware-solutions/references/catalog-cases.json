@@ -5460,5 +5460,21 @@
         "registry-image-platform"
       ]
     }
+  },
+  {
+    "question": "新增可售仓或撤销旧仓后，换仓后旧库存回填会不会出错，怎么做动态仓清单与数量整版发布？",
+    "index_cues": [
+      "新增可售仓或撤销旧仓",
+      "换仓后旧库存回填",
+      "动态仓清单与数量整版发布"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/mysql-redis-stock-view/warehouse-roster.sql",
+      "labs/mysql-redis-stock-view/roster_view.py",
+      "labs/mysql-redis-stock-view/verify_roster.py"
+    ]
   }
 ]

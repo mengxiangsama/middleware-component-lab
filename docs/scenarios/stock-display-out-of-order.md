@@ -83,3 +83,11 @@ Redis 的业务版本也会随 RDB 回退；此前成功处理过下架，不代
 运行 `sh labs/mysql-redis-stock-view/verify.sh --jetstream-tcp`。2026-12-16 在 macOS arm64 联调 MySQL 8.0.46、JetStream 2.15.3、Redis 7.4.12，验证存入前后两次真实回环断线、同号异内容拒绝误记、升版纠正及旧事件重放。未验证多发布者自动隔离或集群切换。
 
 [步骤和输出](../../labs/mysql-redis-stock-view/README.md#stock-publish-tcp) · [运行入口](../../labs/mysql-redis-stock-view/verify.sh) · [发布器](../../labs/mysql-redis-stock-view/verify_jetstream.py) · [断线测试](../../labs/mysql-redis-stock-view/verify_disconnect.py) · [库存事务](../../labs/mysql-redis-stock-view/verify.py) · [发布表](../../labs/mysql-redis-stock-view/jetstream-relay.sql) · [缓存判旧](../../labs/mysql-redis-stock-view/stock_view.lua)
+
+<a id="warehouse-roster-switch"></a>
+
+## 仓库加入或退出可售范围，商品页应该读哪一版总库存？
+
+可售仓清单和数量一起发布到 MySQL。每个新页面请求读主库版号，再查只属于该版的 Redis 合计；旧请求晚回填也写旧键。缺仓数量属于未确认，合法库存 0 要由完整清单核对。
+
+[运行与实测](../../labs/mysql-redis-stock-view/README.md#warehouse-roster-switch) · [表结构](../../labs/mysql-redis-stock-view/warehouse-roster.sql) · [发布及读取](../../labs/mysql-redis-stock-view/roster_view.py) · [换仓、回滚、回填和零库存断言](../../labs/mysql-redis-stock-view/verify_roster.py)。MySQL + Redis 验证东/西仓 10 切到西/北仓 5，迟到的旧版不写坏新版；未验结算和线上吞吐。
