@@ -3,7 +3,8 @@ set -eu
 case "$#:${1:-}" in
     0:) runner=verify.py ;;
     1:--snapshot) runner=verify_snapshot.py ;;
-    *) echo "usage: $0 [--snapshot]" >&2; exit 2 ;;
+    1:--source-policy) runner=verify_source_policy.py ;;
+    *) echo "usage: $0 [--snapshot|--source-policy]" >&2; exit 2 ;;
 esac
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ch="$lab/../clickhouse-visit-pv-uv"

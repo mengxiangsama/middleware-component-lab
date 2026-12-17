@@ -68,3 +68,15 @@ sh labs/clickhouse-card-closing-price/verify.sh --snapshot
 **2026-12-17 实测**：OpenAI 托管 Linux x86_64 单节点 ClickHouse 22.8.5.29。相同报价重投不改旧截止结果；把截止移后 1 毫秒可见 19.2500 冲突，诊断保留源序号 2 但不显示金额，候选版无写入；后面已有新报价的日期不受影响。可信更正序号 3 以 10.2500 发布 30 行，历史第 1、2 版保留。原每天日界、零价、旧版差异脚本同时复验。未验证生产行情、采集鉴权、多源仲裁、并行发布、BI 或性能。
 
 [ClickHouse argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [版本对应聚合函数源码](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/AggregateFunctions/AggregateFunctionArgMinMax.h)。
+
+<a id="preferred-quote-source"></a>
+
+## 主备来源：缺失才能回退，冲突不能藏
+
+[接入方案](../../docs/scenarios/card-price-as-of-day.md#preferred-quote-source)。2026-12-17 使用 OpenAI 托管 Debian 13 x86_64、Python 3.12.16 与 SHA-512 校验的 ClickHouse 22.8.5.29 单节点。运行 `sh labs/clickhouse-card-closing-price/verify.sh --source-policy`。
+
+- 主源未封账，全部标为待主源确认，备源已封也不替代。
+- 主源 10.25 与备源同一时刻、同序号但不同价格不算源内冲突；备源后续升到 99 仍选合格主源 10.25。主源超过 24 小时，才用正好 48 小时的备源 30。更旧的备源以及次日零点的报价都不纳入。
+- 主源胜出同号金额不同留空并报冲突，即使备源有 90；采用备用时，备用自身同号冲突也留空。真实零价仍为 0。较高主源序号的更正刚好落在旧接收截止，旧版查到原状态；新截止才见 12.5。新截止未封备源时，依赖备价的卡片仍待确认。
+
+[argMax 官方语义](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)。两个价龄窗口以次日北京时间零点为基准，左闭右开。样本使用已对齐的身份、币种和价格定义，两路封账是测试输入，不验证采集完成或多源快照写入。

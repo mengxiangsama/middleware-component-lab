@@ -5746,5 +5746,18 @@
       "labs/mysql-wallet-bag-segment/publication.sql",
       "labs/mysql-wallet-bag-segment/verify_review.py"
     ]
+  },
+  {
+    "question": "卡价主来源过期能用备价吗？如果主来源同号报价冲突该怎么处理？",
+    "index_cues": [
+      "主备报价超龄回退"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/source-policy.sql",
+      "labs/clickhouse-card-closing-price/verify_source_policy.py"
+    ]
   }
 ]

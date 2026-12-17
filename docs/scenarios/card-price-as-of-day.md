@@ -29,3 +29,19 @@
 同一卡、同一时刻和源序号，金额相同是重投，金额不同则不能按谁最后到或谁更贵来选。对日末胜出报价标记冲突，保留报价身份与旧报告，新版整版暂缓；可信来源用更高序号更正后再重算。后面已被另一笔有效报价覆盖的日期不变。
 
 [实测和运行命令](../../labs/clickhouse-card-closing-price/README.md#conflicting-quote) · [报价判定 SQL](../../labs/clickhouse-card-closing-price/closing-price.sql) · [拒绝整版、旧报告不变及更正后发布](../../labs/clickhouse-card-closing-price/verify_snapshot.py)。ClickHouse 22.8.5.29 单节点串行实测，未验真实数据源和并行发布。
+
+<a id="preferred-quote-source"></a>
+
+## 主来源和备用来源都有报价，日末该用谁？
+
+**建议：** 先固定同一卡片、评级、币种和价格口径，再给数据来源定优先级与最长允许价龄。主源未确认收齐，不能把“还没收到”当“没有价”；主源已封账而且没有合格报价，才查已封账的备用源。胜出的主报价金额冲突时待核查，不用备用价把问题遮掉。不能跨来源比较各自的报价序号。
+
+1. 接入时按「卡片＋来源＋报价时间＋源内序号」保存事实，接收时刻固定。原样重投可以归并，金额变了是冲突；后续按该源更高序号更正，并保留原记录。各来源在同一个报告截点对账后才写齐全标记，不能用行数大致相近推断齐全。
+2. 报表查询按北京时间次日零点截断，先按每个来源选最后的合格身份。[示例策略](../../labs/clickhouse-card-closing-price/source-policy.sql)固定主源近 24 小时、备源近 48 小时；价龄是业务阈值，不是所有卡片的推荐默认。只晚到一分钟的备源也不覆盖合格主源。允许只用单源时，沿用前面的单源方案，少维护一个封账依赖。
+3. 返回状态、来源、报价时间和源内号；无新鲜报价或冲突时金额留空，实际零价保留。核查前保留旧报告，不把冲突价格写入新公开版；[已有单源快照门禁](card-price-as-of-day.md#conflicting-quote)可参考，本轮只验证多源查询。对外保存版本时要连同策略和封账截止冻结。
+
+```sh
+sh labs/clickhouse-card-closing-price/verify.sh --source-policy
+```
+
+[ClickHouse 22.8.5.29 实测与环境](../../labs/clickhouse-card-closing-price/README.md#preferred-quote-source) · [双源封账和边界测试](../../labs/clickhouse-card-closing-price/verify_source_policy.py)。未接真实供应商、实际成交、币种折算、采集封账或 BI。

@@ -1484,4 +1484,4 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 [日末卡价场景](../scenarios/card-price-as-of-day.md)区分当日报价、沿用旧价、实为零元和从未有报价。[22.8 单节点例程](../../labs/clickhouse-card-closing-price/README.md)通过事件日界和接收截止取同一笔报价，暴露实际报价时间；[两版快照](../../labs/clickhouse-card-closing-price/README.md#late-quote-snapshot)实测哪些沿用日期被修订及原报表如何保留。
 
-[同号报价金额冲突](../scenarios/card-price-as-of-day.md#conflicting-quote)时不要让 `argMax` 在同一身份上任意选价；先核对来源，再发布新版。
+[同号报价金额冲突](../scenarios/card-price-as-of-day.md#conflicting-quote)时不要让 `argMax` 在同一身份上任意选价；先核对来源，再发布新版。[主备报价与价龄](../scenarios/card-price-as-of-day.md#preferred-quote-source)展示主源何时可切备源。
