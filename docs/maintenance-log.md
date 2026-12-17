@@ -5872,3 +5872,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、Python 3.13.7、Go 1.24.2、Distribution 3.0.0。运行 `sh labs/oci-registry-platform-gate/verify.sh`，另传固定归档复跑。[回环仓库实测](../labs/oci-registry-platform-gate/README.md#selected-layers)中，扁平与嵌套路径均定位到第二层缺失，退出 1 且无标准输出。重新压缩后新标签通过，旧摘要仍失败。补回原字节后两份旧报告均恢复。另验六种层不一致、两种超限和教程命令。仅查选中平台的合成小层，未验云仓库、签名、容器拉取或启动。
 - 原有平台、嵌套路径和制品声明回归通过。OpenJDK 21.0.5、Maven 3.9.11 根项目通过 11 项，跳过 3 项。Skill 格式、链接和 54 场景、611 条标注问法通过。检索演练五问命中，云端大层与 ACK 启动留缺口，另抽查 20 条原有线索。未安装或调用客户端 Skill。
 - 本轮 Registry 和测试进程已退出，临时仓库、合成层、源码、独立构建缓存、测试依赖与 JAR 已清理。Docker 仅清点。
+
+## 2026-12-17 10:00（北京时间）· 可售仓集合换版与库存缓存隔离
+
+- 选题：固定两仓已核对字段过期和修复，但仓增加、撤下时还需清单与库存整版切换。补齐 MySQL 版本化发布与 Redis 按版缓存、组件入口和场景检索。
+- 实测：OpenAI 托管 Linux x86_64，真实 MySQL 8.0.46、Redis 7.4.12、PyMySQL 1.1.2、redis-py 5.2.1。`sh labs/mysql-redis-stock-view/verify.sh --warehouse-roster` 两次通过，原 `--warehouse-repair` 回归。东/西仓 10 切成西/北仓 5，延迟补缓存不改新版；故障回滚、旧版提交拒绝、缺北仓不缓存、完整零库存返回 0。未验真实页面、多个范围、版本归档或性能。
+- Skill：54 场景、612 条问例、格式和云端本地发现有/无对照通过，无模型或用户客户端测试。
+- 清理：测试实例、发行包、编译件、临时驱动和发现目录已清；未拉镜像、未生成 JAR，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/811f8c9c21beb80bb319b369fbe4f053032ba5e5)。
