@@ -215,3 +215,21 @@ sh labs/oci-registry-platform-gate/verify-runtime.sh
 | 无 shebang 或无执行权限 | 直接入口分别为 ENOEXEC、EACCES |
 
 2026-12-14 在托管 Debian 13 / Linux 6.18.64 x86_64 / CPython 3.12.16 / Distribution 3.0.0 实测。还跑了原来的平台索引回归。错误码来自 Linux 直接执行；shell、Docker、Kubernetes 报错字符串不一定相同。此实验没有启动容器，不验证镜像内解释器与库、完整多层根文件系统、Canal、真实 ACR/ACK。参考 [execve](https://man7.org/linux/man-pages/man2/execve.2.html)、[Linux 脚本加载](https://github.com/torvalds/linux/blob/v6.12/fs/binfmt_script.c) 与 [Docker 多平台构建](https://docs.docker.com/build/building/multi-platform/)。
+
+<a id="selected-zstd-layers"></a>
+
+## 复制镜像后，zstd 层的摘要和 DiffID 为什么不一样？
+
+**核对目标仓库里的两种不同内容。** Blob 摘要和长度验证实际存储的压缩字节；DiffID 验证解压后原始 tar。图库用 gzip 或 zstd 重新压缩相同层时，DiffID 与 config 可以完全不变，但层摘要和引用它的 manifest/索引会改变。流水线持有旧摘要时，标签改指新索引并不会让旧镜像恢复。只查平台声明时可跳过拉层；需要证明某一固定发布的层可读时必须查完整字节。
+
+在可信隔离 Registry 中按**已批准根摘要**运行原 [`--check-layers`](platform_gate.py)。检查器只支持 Linux/macOS 的回环 Registry；读到 OCI `application/vnd.oci.image.layer.v1.tar+zstd` 时调用本机 zstd。先判目标仓库实际 blob 的长度和 SHA-256；再限制解码内存、时间和输出大小，通过管道计算原始 DiffID，且要求解码正常结束。没有安装 zstd、帧/校验截断、DiffID 不符或超预算一律不输出可部署结果。两个媒体类型不能按扩展名互换。代码不解包路径，也不启动容器。
+
+仓库根运行（Linux x86_64 或原脚本所列 macOS arm64 构建环境，另需 zstd CLI）：
+
+```sh
+LAB_VERIFY_ZSTD=1 sh labs/oci-registry-platform-gate/verify.sh
+```
+
+**2026-12-18 云端实测**：Debian 13.7 x86_64、CPython 3.12.16、Distribution 3.0.0、Zstandard CLI 1.5.7。[测试](verify.py)用真实发布/回读确认同一 tar 从 gzip 换 zstd 后压缩摘要/子 manifest 改变、config 和 DiffID 不变；完整层成功，截断校验的描述符仍可读但解码失败；把压缩摘要误作 DiffID、解压超 4 MiB 同样拒绝。原小层及索引/制品回归一并运行。最多 16 个小层，压缩输入仍会暂存且最多 4 MiB，未验大层远端流式下载、Docker/ACK 运行、ACR 鉴权、镜像签名或 OSS。
+
+官方资料：[OCI 1.1.1 Layer](https://github.com/opencontainers/image-spec/blob/v1.1.1/layer.md) · [Image config 与 DiffID](https://github.com/opencontainers/image-spec/blob/v1.1.1/config.md) · [zstd CLI](https://github.com/facebook/zstd/blob/dev/programs/zstd.1.md)。

@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+if [ "${LAB_VERIFY_ZSTD:-0}" = 1 ]; then command -v zstd >/dev/null; fi
 test "$#" -le 1
 platform="$(uname -s):$(uname -m)"
 case "$platform" in

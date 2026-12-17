@@ -273,6 +273,33 @@ def exercise_layers(base, images, index, publish, cli, blob, http, raw_layer):
     refused(image(layers * 9, diff_ids * 9)["digest"], "1 to 16 layers")
     print("PASS layer limits: 4 MiB + 1 after decompression and 18 entries refused")
 
+    if os.environ.get("LAB_VERIFY_ZSTD") == "1":
+        def compress(value):
+            return subprocess.run(["zstd", "-q", "--check", "-c"], input=value, check=True,
+                                  capture_output=True, timeout=8).stdout
+
+        medium = OCI + "layer.v1.tar+zstd"
+        zstd = compress(raw_top)
+        assert digest(zstd) != digest(top) != digest(raw_top)
+        blob(zstd)
+        zchild = image([layers[0], desc(zstd, medium)], diff_ids)
+        zroot = index("layers-zstd", zchild)
+        zcheck = success(zroot)
+        assert zcheck["config_digest"] == checked["config_digest"]  # same uncompressed layers
+        assert zcheck["manifest_digest"] != checked["manifest_digest"]
+        assert zcheck["layers"][1] == dict(digest=digest(zstd), size=len(zstd), diff_id=diff_ids[1])
+        refused(image([desc(zstd, medium)], [digest(zstd)])["digest"], "DiffID mismatch")
+
+        truncated = zstd[:-1]
+        blob(truncated)
+        tref = image([desc(truncated, medium)], [digest(raw_top)])["digest"]
+        assert verify(base, REPO, tref, "linux", "amd64")["manifest_digest"] == tref
+        refused(tref, "invalid or empty zstd layer")
+        expanded = compress(oversized)
+        blob(expanded)
+        refused(image([desc(expanded, medium)], [digest(oversized)])["digest"], "oversized")
+        print("PASS zstd release: equal DiffID and config, distinct blob/manifest; truncated checksum, wrong DiffID and excess output refused")
+
 
 def exercise_roles(base, images, index, publish, cli, blob):
     """A report can reuse the image config. Neither the platform nor that digest selects its role."""

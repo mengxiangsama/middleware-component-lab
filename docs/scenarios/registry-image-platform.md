@@ -72,3 +72,11 @@ sh labs/oci-registry-platform-gate/verify.sh
 先核对部署用的 manifest 摘要，再按层区分：目标仓库能否拉取 → 直接入口是否能执行 → 入口调用的 helper 是否匹配目标架构。看到入口日志时先查后续程序；没看到入口日志时先查入口权限、首行、解释器，不能只用 shell 手动运行来判定。
 
 [回环 Registry 与 Linux 启动对照](../../labs/oci-registry-platform-gate/README.md#entrypoint-linux-exec) · [可运行验证](../../labs/oci-registry-platform-gate/verify_runtime.py)。在相同 amd64 config 下，真实 Registry 均能查到；Linux 主机直接执行能区分 CRLF 入口的 ENOENT、缺权限的 EACCES 和 arm64 helper 的 ENOEXEC。用 `sh labs/oci-registry-platform-gate/verify-runtime.sh` 复现。不是容器、Canal 或 ACK 启动证明。
+
+<a id="selected-zstd-layers"></a>
+
+## 镜像改用 zstd 压缩后，能不能用旧 DiffID 当作仓库里的层摘要？
+
+**不能。** 按部署选中的根摘要回读，先对照压缩字节的长度和 blob SHA-256，再验证解压后的 DiffID。即便 config 一样，换压缩后的 manifest 也可能不同。只查平台用元数据门禁；验证可读层则需目标仓库逐层检查。
+
+[运行与边界](../../labs/oci-registry-platform-gate/README.md#selected-zstd-layers) · [检查器](../../labs/oci-registry-platform-gate/platform_gate.py) · [真实回环断言](../../labs/oci-registry-platform-gate/verify.py)。Distribution 3.0.0＋zstd 1.5.7 验证小层成功、截断和错 DiffID 均拦。未拉起容器，未接 ACR/ACK 或 OSS。

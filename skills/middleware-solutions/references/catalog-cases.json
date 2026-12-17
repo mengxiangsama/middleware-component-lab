@@ -6811,5 +6811,20 @@
       "labs/mysql-repeatable-reward-claim/cancel_external.py",
       "labs/mysql-repeatable-reward-claim/verify_external_void.py"
     ]
+  },
+  {
+    "question": "镜像复制到目标库后用了 zstd，怎么核对镜像层摘要？压缩摘要和 DiffID 能用同一个值吗？",
+    "index_cues": [
+      "镜像zstd层摘要",
+      "压缩摘要不等于DiffID"
+    ],
+    "scenarios": [
+      "registry-image-platform"
+    ],
+    "evidence": [
+      "labs/oci-registry-platform-gate/README.md",
+      "labs/oci-registry-platform-gate/platform_gate.py",
+      "labs/oci-registry-platform-gate/verify.py"
+    ]
   }
 ]

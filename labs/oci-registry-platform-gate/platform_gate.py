@@ -4,7 +4,12 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
+import selectors
+import subprocess
+import tempfile
+import time
 import zlib
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
@@ -118,6 +123,47 @@ def select_direct(children, os_name, arch):
     return matches[0]
 
 
+def zstd_diff_id(compressed):
+    """Decode a small layer through a bounded pipe; require successful stream completion."""
+    with tempfile.TemporaryFile() as source:
+        source.write(compressed)
+        source.seek(0)
+        try:
+            child = subprocess.Popen(["zstd", "-q", "-d", "-c", "-M16MiB"], stdin=source,
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except FileNotFoundError as error:
+            raise GateError("zstd executable required for this layer type") from error
+        try:
+            digestor = hashlib.sha256()
+            size = 0
+            deadline = time.monotonic() + 5
+            with selectors.DefaultSelector() as ready:
+                ready.register(child.stdout, selectors.EVENT_READ)
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not ready.select(remaining):
+                        raise GateError("zstd decode timed out")
+                    chunk = os.read(child.stdout.fileno(), min(65536, LIMIT + 1 - size))
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > LIMIT:
+                        raise GateError("oversized uncompressed zstd layer")
+                    digestor.update(chunk)
+            try:
+                status = child.wait(timeout=max(0, deadline-time.monotonic()))
+            except subprocess.TimeoutExpired as error:
+                raise GateError("zstd decode timed out") from error
+            if status or not size:
+                raise GateError("invalid or empty zstd layer")
+            return "sha256:" + digestor.hexdigest()
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            child.stdout.close()
+
+
 def verify_layers(image, cfg, read_blob):
     """Read small OCI layers in manifest order. No extraction or execution."""
     entries = image.get("layers")
@@ -138,7 +184,7 @@ def verify_layers(image, cfg, read_blob):
             raise GateError(f"layer {number}: {error}") from error
         media = entry.get("mediaType")
         try:
-            if media not in (OCI + "layer.v1.tar", OCI + "layer.v1.tar+gzip"):
+            if media not in (OCI + "layer.v1.tar", OCI + "layer.v1.tar+gzip", OCI + "layer.v1.tar+zstd"):
                 raise GateError("unsupported layer type")
             if not isinstance(expected, str) or not DIGEST.fullmatch(expected):
                 raise GateError("invalid DiffID")
@@ -151,9 +197,13 @@ def verify_layers(image, cfg, read_blob):
                         data = stream.read(LIMIT + 1)
                 except (OSError, EOFError, zlib.error) as error:
                     raise GateError("invalid gzip layer") from error
-            if not data or len(data) > LIMIT:
-                raise GateError("empty or oversized uncompressed layer")
-            if digest(data) != expected:
+            if media.endswith("+zstd"):
+                actual_diff_id = zstd_diff_id(data)
+            else:
+                if not data or len(data) > LIMIT:
+                    raise GateError("empty or oversized uncompressed layer")
+                actual_diff_id = digest(data)
+            if actual_diff_id != expected:
                 raise GateError("DiffID mismatch")
         except GateError as error:
             raise GateError(f"layer {number} {key}: {error}") from error
@@ -308,7 +358,7 @@ if __name__ == "__main__":
         parser.add_argument(arg)
     parser.add_argument("--tree", action="store_true", help="audit all metadata paths, not runtime selection")
     parser.add_argument("--check-layers", action="store_true",
-                        help="check the selected image's small OCI tar/gzip blobs and ordered DiffIDs")
+                        help="check the selected image's small OCI tar/gzip/zstd blobs and ordered DiffIDs")
     args = parser.parse_args()
     try:
         os_name, arch = args.platform.split("/")
