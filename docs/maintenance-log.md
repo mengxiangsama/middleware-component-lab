@@ -5911,3 +5911,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：13:00 起在 OpenAI 托管 Debian 13 x86_64；MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。两次新例、一次既有回归通过。使用真实连接 ID 核对两种顺序都发生批次主键等待：换版先提交，旧 500 不发，新 450 注入故障回滚后原号一笔；记账先提交，旧 200 保留，后续 700 不加不改。[命令及范围](../labs/mysql-loyalty-grant-batch/README.md#approved-revision)，未测生产审批、跨库钱包、冲正或吞吐。
 - **Skill 和清理**：格式、54 个场景与 626 个用例、临时项目发现正反通过；未调用模型。清掉三个临时实例、本轮下载、解包、驱动及发现目录；无新增 JAR、无 Docker 镜像，未动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f831d9af0770c1fa6c6d72868c8adc1446bb207) 与本记录非强制更新 main 后核对。
+
+## 2026-12-17 14:00（北京时间）· 发货小批 XLSX 原样重下
+- **选题**：原导出例重跑会读新版本。补充[持久冻结行、同库发布一次和原字节重下](scenarios/shipment-header-pagination.md#frozen-xlsx-retry)，独立于分页读取和权限方案。
+- **实测**：14:03:29 起在 OpenAI 托管 Debian 13 x86_64；MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2、openpyxl 3.1.5。两张旧单（含空单）350 分，改价加单后新任务三张 1,250 分，旧任务由新进程原字节下载。按真实连接 ID 看双 Worker 争同一主键，后者不覆盖；写入后失败不发布；5,001 行不留部分任务；换过滤条件拒绝。旧拆查读快照回归通过。[运行与边界](../labs/mysql-shipment-header-page/README.md#frozen-xlsx-retry)。未测真实 HTTP、权限、对象存储、大任务或存档期限。
+- **Skill 和清理**：格式、54 个场景与 627 个用例、临时项目发现正反通过；无模型调用。已清隔离 MySQL、临时包、解包、驱动、检查文件；无镜像及新 JAR、不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/49d8fc5a0a74069943a4b15f163ff017ffa9442d) 与本记录非强制更新 main 后核对。
