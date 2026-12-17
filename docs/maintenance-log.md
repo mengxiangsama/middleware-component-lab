@@ -6006,3 +6006,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：21:00 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。最终 `sh labs/postgres-dock-slot-exclusion/verify.sh` 两遍通过（含原整点、单车位和共享容量回归）。三次真实争锁：预约先提交降容拒绝、降容先提交第二辆拒绝、降容回滚仍可订。已结束不拦，仍在用时段拦；直写保护、旧修订、原号重放及 55P03 回滚重试均核验。[命令与范围](../labs/postgres-dock-slot-exclusion/README.md#capacity-resize)，仅同库合成预约，无实际门禁或分时、跨台调容。
 - **Skill 与清理**：54 场景、673 标注用例、格式与临时项目发现正反通过，无模型客户端调用。隔离实例退出，每轮解包、独立驱动、临时数据及 PostgreSQL 发行 JAR 已清；无 Docker 或共享缓存改动。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/11a9238c4d113cc37206c0778860d2bd80b6e34f)与本记录非强制更新 main 后核对。
+
+## 2026-12-17 21:30（北京时间，Mac）· 多个进程发布商品搜索目录
+
+- [商品搜索的重启方案](scenarios/product-title-search.md#local-publishers)原先要求外部串行。两个任务都读到第 1 版后，单次原子移动仍会让同号目录互相覆盖。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b6dd60e33177d7c7e587eaab68f6db46565768ed)让初始化、发布和重试共用一把本地锁，持锁重读指针及权威快照，验收后再切换。
+- macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。按[命令与业务结果](../labs/lucene-smartcn-catalog-title/README.md#local-publishers)运行 `sh labs/lucene-smartcn-catalog-title/verify.sh --publishers`，在线下载一次、复用预取依赖两次通过。无锁时第 2 版 SmartCN 被同号标准分词覆盖。加锁时同号异目录不能覆盖。强停持锁 JVM 后保留锁文件，原请求只切换一次。新 JVM 用第 3 版查到改名后的 000123-3，已删除的 000123-2 仍无命中。
+- 原有分词、热切换与九进程重启回归通过。教程片段实跑，四组故意引入的错误均被测试发现。根项目 Maven 通过 11 项、跳过 3 项。使用合成商品，发布期间须保持权威快照稳定，未验网络盘、跨机互斥、掉电或外部审批。
+- Skill 格式、1361 处本地链接、8 个相关锚点、54 场景及 680 条标注用例通过。六问命中，跨机自动选主与追平保留缺口，另抽查 39 条线索。未安装或调用客户端 Skill。
+- 测试进程已退出，索引、测试副本、临时 JAR、独立依赖和构建目录已清理。Docker 仅清点。
