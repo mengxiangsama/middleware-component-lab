@@ -6035,3 +6035,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：23:02 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。新 `verify.sh --cutoff-observation` 两遍和原逐班回归通过。东仓截止前 INSERT 但未提交，截止后仍缺，补交后当前 7、原观察保持缺报。西仓截止前真零可见；只在截止后看到、观察跨界或没观察均不确定；失败无审计行、旧快照拒绝、同号原样回放。[运行和限制](../labs/mysql-shipment-shift-coverage/README.md#deadline-observation)，没有真实计划、多库复制、通知或精确提交时间验证。
 - **Skill 与清理**：54 场景、688 标注用例、格式、临时项目发现正反通过，未调用客户端。隔离实例退出，发行包、解包、独立依赖、临时数据已清，无镜像或 JAR，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d2c2b238d42ef45fb1cc93948356ba8c90ac81fd)与本记录非强制更新 main 后核对。
+
+## 2026-12-17 23:00（北京时间，Mac）· 合成活动首屏回包丢失与等锁过期
+
+- [首屏重试](scenarios/activity-candidate-filter.md#activity-first-page-receipt)在目录里既被标为缺口，又有带键回执证据。原例按请求到达时刻判定，等锁期间可能过期。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/977105b92156c6a6454de36cf2d92803083359ac)区分普通 POST 和原键重放，改为锁住回执与快照后单独取数据库时间。
+- macOS 26.5 arm64、CPython 3.13.7、MySQL Community 8.0.46、PyMySQL 1.1.2。运行 `sh labs/mysql-activity-snapshot-receipt/verify.sh`，见[联调、命令及核账 SQL](../labs/mysql-activity-snapshot-receipt/README.md#receipt-waits)。五组竞争均查到实际主键锁等待，每组只新增一版一条回执。首笔提交后断线仍回 101，首笔回滚由排队者创建 104。改页大小 409，1205 整笔回滚后沿用原键。跨期对照错误返回 200，分别阻塞回执或快照时修复后均返回 410。
+- 终版三次一致，包含一次全新下载和快进保留发货对账更新 `82757464` 后的复验。接入片段实跑，四组改错被检出。普通 MyBatis-Plus 3.5.16 翻页回归两次通过，根项目 Maven 通过 11 项、跳过 3 项。合成身份和候选，两例版本不互通，未验生产权限、死锁重试、回执清退或主从切换。
+- Skill 格式、1506 处本地链接、24 个相关锚点、54 个场景及 695 条标注用例通过。七问命中，回执清退后拒绝旧键仍无证据，另查 53 条既有线索。未安装或调用客户端 Skill。
+- 临时实例和回环服务已退出。原生发行包、隔离数据、改错副本、JAR、独立依赖和构建目录已清理。Docker 仅清点。
