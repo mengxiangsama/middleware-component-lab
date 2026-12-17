@@ -5279,5 +5279,20 @@
         "dock-slot-booking"
       ]
     }
+  },
+  {
+    "question": "发货PubAck后消息被淘汰，为什么已发送不能直接归档，如何收件凭证核对后归档？",
+    "index_cues": [
+      "发货PubAck后消息被淘汰",
+      "已发送不能直接归档",
+      "收件凭证核对后归档"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/retire_outbox.py",
+      "labs/nats-mysql-shipment-outbox/verify_retire.py"
+    ]
   }
 ]

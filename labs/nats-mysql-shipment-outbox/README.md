@@ -146,3 +146,21 @@ PASS review queue: seq=5 WAIT_TURN -> REVIEW -> cleared, seq=3 LATE applied=30 n
 这里验证的是消息消费与同库累计。未接实际装箱系统或审批权限，未测试集群、长期积压和历史裁决归档。样例假定收件与裁决记录都保留，未处理的迟到差异持续列出。原有的正常补缺、投影失败和真实重投也在同一命令内回归。
 
 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [MySQL JSON 查询](https://dev.mysql.com/doc/refman/8.0/en/json-search-functions.html) · [JetStream 消费确认](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/consumers.md) · [nats.py 2.13.0 示例](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/examples/jetstream.py)
+
+<a id="receipt-retirement"></a>
+
+## 发货事件收到 PubAck，也不能只凭已发送归档
+
+**解决什么问题？** JetStream 已确认接收，但保留上限先淘汰消息，下游从来没入账。如果此时把已发送的记录挪出可重发区，就很难找回原事件。
+
+**建议怎么使用？** 将「Broker 已接收」和「所需业务投影已提交」分开。对单一必达下游、源和下游凭证同一 MySQL 实例的场景，先保留发送行和原始正文。在下游同一事务提交 Inbox 和业务投影，然后才 ACK。归档任务锁原发送行、查下游不可变收件凭证，核对事件身份与业务内容；一致才同一事务转入历史。任何未入账或不符的记录留在可恢复区。不要求 Broker ack floor 作为业务入账证明。
+
+1. 缺凭证时先核对下游与流水状态，再从保留的 SQL 正文按原业务事件号补发。例程没有启用 `Nats-Msg-Id`；生产若启用 Broker 去重，修复投递须考虑去重窗，不把重复 PubAck 当重发交付证明。
+2. 按[事务例程](retire_outbox.py)将一致凭证作为归档门槛。失败整笔回滚，重复归档按原事件号返回原结论。生产需保持 Inbox 不可变，按审核和重投窗口留存原文与证据；如果有多个必达下游，须逐个确认。跨库不能把两次读取视为同一个事务，本例不覆盖。
+3. 如果只移动历史且重发工具可用历史重建，可以另设计基于保留期和复核的方案；不要在没有恢复验证时物理删除。例程不是自动修复或清理定时器。
+
+从仓库根在独立环境运行 `sh labs/nats-mysql-shipment-outbox/verify.sh --retire`，使用非 root Linux x86_64、Python/pip、curl、tar、dpkg-deb、sha256sum 和下载网络。
+
+**2026-12-17 实测**：OpenAI 托管 Linux x86_64，MySQL 8.0.46、JetStream 2.15.3、PyMySQL 1.1.2、nats-py 2.13.0。[断言](verify_retire.py)用真实保留上限 1：A 收到 PubAck 后被 B 挤掉，A 无 Inbox 被保留；B 入账 5 件并归档。补发 A 两次，A 只入账 6 件；核对不符不能归档；回滚不移原文，随后成功归档，两条历史、两条 Inbox。未验集群、自动补扫、跨库、实际承运商或多投影。
+
+[JetStream 保留限制](https://docs.nats.io/nats-concepts/jetstream/streams) · [MySQL 事务](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。
