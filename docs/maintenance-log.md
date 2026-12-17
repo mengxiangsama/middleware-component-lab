@@ -6109,3 +6109,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 复用发行包和重新下载结果一致。单独运行文档示例，取消后原拒绝仍为拒绝，新号获 1、2 号位。原预约路径回归通过，七份故意改错的副本均触发预期失败。OpenJDK 21.0.5 与 Maven 3.9.11 根项目通过 11 项、跳过 3 项。
 - Skill 格式与链接、54 个场景及 739 条标注通过。宽车自动分配从缺口改为命中，七问定位、一问保留跨台迁移和候补缺口，另查 14 条旧线索。未安装或调用客户端 Skill。
 - 本轮测试进程均已退出，临时实例、数据、发行包、驱动、独立 Maven 依赖、构建产物、文档及反例副本已清，无遗留 JAR。Docker 只读清点。
+
+## 2026-12-18 03:00（北京时间）· 发货改址后的 JetStream 提醒
+- **选题**：原 MySQL 补扫不提供即时提醒。补[改址与提醒一笔提交、消息只唤醒](scenarios/shipment-address-snapshot.md#destination-jetstream-wakeup)，不给旧 A 或同版重送产生发货意图的机会。
+- **实测**：03:00 起在 OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、MySQL 8.0.46、NATS/JetStream 2.15.3、PyMySQL 1.1.2、nats-py 2.13.0。最终 `verify.sh --wakeup` 两次，原默认地址争锁和补扫回归通过。改址及提醒同回滚；PubAck 后未标记可再发；A 拒绝，B 消费先回滚后真重投，唯一 B 意图，重复只读原 UNKNOWN，改 C 无提醒。[命令与范围](../labs/mysql-shipment-address-snapshot/README.md#destination-jetstream-wakeup)。未验真实寄件、多发送者或消息淘汰。
+- **Skill 与清理**：54 场景、740 标注用例、格式与临时项目发现正反通过，无客户端调用。隔离实例、下载、解包、独立依赖、临时数据均清，无镜像或新 JAR，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f289a58eee81e8c4964ff618b482e7c8d851e704) 与本记录非强制更新 main 后核对。
