@@ -6071,3 +6071,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：00 点首次通过，01:01 起在 OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、ClickHouse 22.8.5.29 再运行 `verify.sh --closed-report` 两遍和原实时归因回归。缺尾段、等量错人、超限和付款单号重复拒发；明确空片段允许。迟到使 101 搜索→首页，两版均 2 单/300 分，原报不改。[命令和验证范围](../labs/clickhouse-box-visit-attribution/README.md#closed-attribution-report)，仅单节点和合成冻结清单，无实际源、并发发布、退款、BI 或规模测试。
 - **Skill 与清理**：格式、54 场景、712 标注用例及项目发现正反通过，无客户端调用。测试实例退出，下载、解包、临时数据和临时发现目录已清，无镜像或 JAR，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/de1011e8c5d3c360e01d3530eb5d90f7a365ce2a)与本记录一并核对 main。
+
+## 2026-12-18 01:00（北京时间，Mac）· 商品类目评估中的跨组同名
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/aec1a6ba9be1b9306537a15e90abc642d62947de)。检查新品类目建议时，原版允许换族号的全角大写标题和半角小写标题跨组。真实 TF-IDF 生成相同向量，合成留出被计作 1 次正确、0 错推。现在[三组样本共用排序器的标题处理](scenarios/catalog-category-approval.md#title-leakage)，拟合前拒绝冲突并报告涉及的两组。
+- macOS 26.5 arm64、CPython 3.13.7、scikit-learn 1.8.0。[复跑命令与对照结果](../labs/sklearn-catalog-category-review/README.md#title-leakage)覆盖三对分组、大小写、全半角、原始标题和分数，10 项测试通过。原留出仍为 1 正确、1 错推、2 复核，保持人工流程。加“礼装”仍可满分，未验证自动判同款或生产准确率。
+- [预览确认回归](../labs/mysql-catalog-category-approval/README.md#mac-approval)用 PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS，复用发行包及重新下载均通过。观察到真实行锁等待，过期预览未写入，回滚后无回执，重试只确认一次。仅测合成目录，未重跑 Linux 或连接生产。
+- 保留远端同期的箱子归因改动，整合后复跑。Skill 格式、链接、54 个场景和 717 条标注通过。4 问命中，1 问保留缺口，另抽查 11 条已有线索。未安装或调用客户端 Skill。
+- 测试进程均退出。临时数据库、驱动、虚拟环境、发行包及整合临时文件已清理。Docker 只读清点，未改动网络。
