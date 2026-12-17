@@ -5619,5 +5619,18 @@
       "labs/mysql-cohort-payment-ltv/cumulative-net.sql",
       "labs/mysql-cohort-payment-ltv/verify_cumulative_net.py"
     ]
+  },
+  {
+    "question": "运营更新积分补发审批后，队列里的 v1 能否继续发？已经发的 v1 怎样查原流水？",
+    "index_cues": [
+      "积分审批换版旧任务"
+    ],
+    "scenarios": [
+      "loyalty-grant-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-loyalty-grant-batch/revision.sql",
+      "labs/mysql-loyalty-grant-batch/verify_revision.py"
+    ]
   }
 ]

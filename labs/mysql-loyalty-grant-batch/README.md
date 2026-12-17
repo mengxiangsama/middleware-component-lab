@@ -22,3 +22,16 @@ sh labs/mysql-loyalty-grant-batch/verify.sh
 | 中途出错 | 流水已插但更新钱包前异常；回滚后该会员无流水、余额仍 1,000。原键重新提交后为 1,300；预览不再把这笔当待发 |
 
 2026-12-14，OpenAI 托管 Debian 13 / x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL Community 8.0.46 InnoDB／回环 TLS。资格是合成的、初始批次在实验开始时已固定；不验证批次生成、真实管理端审批、旧账修复、不同分库、线上钱包或大批处理。参考 [MySQL INSERT … SELECT](https://dev.mysql.com/doc/refman/8.0/en/insert-select.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) 和 [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)。
+
+<a id="approved-revision"></a>
+
+## 补发资格换版：待发会被拦，已发仍查原流水
+
+[业务接入](../../docs/scenarios/loyalty-grant-reconciliation.md#approved-revision)。2026-12-17，OpenAI 托管 Debian 13 x86_64，MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。运行 `sh labs/mysql-loyalty-grant-batch/verify.sh --revision`。脚本用真实连接 ID 在 `performance_schema.data_lock_waits` 核对两个提交顺序都在批次主键等待，再看余额和流水：
+
+| 顺序与重试 | 预期结果 |
+| --- | --- |
+| v2 先换版，旧 v1 的 500 分紧接着执行 | v1 被拦、余额仍 1,000；移出的资格不发。新 v2 450 分入账前故障全部回滚，原号重跑后余额 1,450、一条流水 |
+| v1 的 200 分先写，v2 切换等待 | 余额最终 1,200、一条 v1 流水；v1 重试原样返回，v2 请求 700 分进入待核对 |
+
+[MySQL 8.0 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [锁等待表](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)。示例把审批快照视为真的、不可变且已落库；没有实现 RBAC、发布记录审计或撤销历史积分。
