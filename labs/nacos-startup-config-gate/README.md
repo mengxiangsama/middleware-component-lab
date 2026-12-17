@@ -26,3 +26,17 @@ Linux x86_64、JDK 21、Python 3、tar、curl、OpenSSL、sha256sum。使用校�
 | 值等于远端但实际来自未批准覆盖 | BLOCKED，退出 2 |
 
 [启动与实测断言](verify.sh) · [官方 Nacos 3.3.1](https://github.com/alibaba/nacos/releases/tag/3.3.1) · [Nacos 配置客户端 API](https://nacos.io/en/docs/latest/manual/user/open-api/) · [Spring Boot 外部配置](https://docs.spring.io/spring-boot/reference/features/external-config.html) · [Binder API](https://docs.spring.io/spring-boot/api/java/org/springframework/boot/context/properties/bind/Binder.html)。未连接真实数据库、Redis、MSE，不验证 SCA 的 bootstrap/import、服务注册、Kubernetes 探针、认证或热更新。
+
+<a id="orders-readiness"></a>
+
+## 端口已开与接单就绪分开
+
+[接入场景](../../docs/scenarios/nacos-startup-config-gate.md#orders-readiness)。2026-12-17 OpenAI 托管 Debian 13 x86_64，JDK 21.0.13.1；来自校验后的 Nacos 3.3.1 发行包的 Spring Boot 4.0.9 与 Spring Framework 7.0.10。执行 `sh labs/nacos-startup-config-gate/verify.sh --readiness`；不依赖 Docker。JDK HTTP 监听在 127.0.0.1，脚本先短暂阻塞初始化以观测探针，随后真实读 Nacos、校验绑定并尝试刷新 Spring context。
+
+| 条件 | livez | readyz | orders |
+| --- | --- | --- | --- |
+| HTTP 已监听，配置门禁未运行 | 200 | 503 | 503 |
+| Data ID 不存在、或本地同值但来源不符 | 200 | 503 | 503 |
+| 远端正确且初始化完成、或备用地址的覆盖获准 | 200 | 200 | 200 |
+
+测试里的触发文件用于稳定观测时序，不是部署参数。远端配置未授权或不可验证时，不能把返回 200 的存活探针当可接单证据。当前只是 Java 回环订单端点，未启动本例订单依赖、真实集群、SCA 或 Actuator。旧的 `verify.sh` 仍保留立即退出式对照。

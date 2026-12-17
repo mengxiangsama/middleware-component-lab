@@ -1,9 +1,15 @@
 #!/bin/sh
 set -eu
+case "${1:-}" in
+    ""|--readiness) test "$#" -le 1 ;;
+    *) echo "usage: verify.sh [--readiness]" >&2; exit 2 ;;
+esac
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/nacos-startup.XXXXXXXX")
 pid=
+app_pid=
 cleanup() {
+    if [ -n "$app_pid" ]; then kill "$app_pid" 2>/dev/null || :; wait "$app_pid" 2>/dev/null || :; fi
     if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi
     rm -rf -- "$tmp"
 }
@@ -79,6 +85,10 @@ curl --noproxy '*' -fsS --max-time 5 "$base/nacos/v3/admin/cs/config" \
     -d namespaceId=public -d groupName=ORDERS -d dataId=orders.properties \
     --data-urlencode "content@$tmp/remote.properties" |
     python3 -c 'import json,sys;p=json.load(sys.stdin);assert p["code"]==0 and p["data"] is True,p'
+if [ "${1:-}" = --readiness ]; then
+    . "$lab/verify_readiness.sh"
+    exit 0
+fi
 run() {
     expected_code=$1; expected_reason=$2; shift 2
     actual_code=0

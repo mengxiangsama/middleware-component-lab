@@ -5719,5 +5719,18 @@
       "labs/mysql-shipment-header-page/frozen-export.sql",
       "labs/mysql-shipment-header-page/verify_frozen_export.py"
     ]
+  },
+  {
+    "question": "Nacos 配置没校验完但端口已开，怎么让 readiness 失败并拒绝接单？",
+    "index_cues": [
+      "Nacos配置未验证就绪与拒接订单"
+    ],
+    "scenarios": [
+      "nacos-startup-config-gate"
+    ],
+    "evidence": [
+      "labs/nacos-startup-config-gate/OrdersReadiness.java",
+      "labs/nacos-startup-config-gate/verify_readiness.sh"
+    ]
   }
 ]
