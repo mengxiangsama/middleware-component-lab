@@ -14,27 +14,31 @@ LATER = "2026-12-03 02:00:00"
 BAD = "2026-12-04 02:00:00"
 
 
+def create_tables(cur):
+    for sql in (
+        "CREATE TABLE registrations (member_id INT PRIMARY KEY,registered_utc DATETIME(3) NOT NULL)",
+        """CREATE TABLE captured_purchase (
+            stream ENUM('mall','draw'), event_id INT, member_id INT NOT NULL,
+            paid_utc DATETIME(3) NOT NULL, cent INT NOT NULL CHECK (cent>0),
+            PRIMARY KEY(stream,event_id))""",
+        "CREATE TABLE coverage (business_day DATE,stream ENUM('mall','draw'),PRIMARY KEY(business_day,stream))",
+        """CREATE TABLE confirmed_refund (
+            stream ENUM('mall','draw'), refund_id INT, original_event_id INT NOT NULL,
+            confirmed_utc DATETIME(3) NOT NULL, known_utc DATETIME(3) NOT NULL,
+            cent INT NOT NULL CHECK (cent>0),
+            PRIMARY KEY(stream,refund_id),
+            FOREIGN KEY(stream,original_event_id) REFERENCES captured_purchase(stream,event_id),
+            CHECK(known_utc>=confirmed_utc))""",
+        "CREATE TABLE refund_seal (cutoff_utc DATETIME(3),stream ENUM('mall','draw'),PRIMARY KEY(cutoff_utc,stream))",
+    ):
+        cur.execute(sql + " ENGINE=InnoDB")
+
+
 def exercise(cfg, _):
     with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as cur:
         cur.execute("CREATE DATABASE ltv_net")
         conn.select_db("ltv_net")
-        for sql in (
-            "CREATE TABLE registrations (member_id INT PRIMARY KEY,registered_utc DATETIME(3) NOT NULL)",
-            """CREATE TABLE captured_purchase (
-                stream ENUM('mall','draw'), event_id INT, member_id INT NOT NULL,
-                paid_utc DATETIME(3) NOT NULL, cent INT NOT NULL CHECK (cent>0),
-                PRIMARY KEY(stream,event_id))""",
-            "CREATE TABLE coverage (business_day DATE,stream ENUM('mall','draw'),PRIMARY KEY(business_day,stream))",
-            """CREATE TABLE confirmed_refund (
-                stream ENUM('mall','draw'), refund_id INT, original_event_id INT NOT NULL,
-                confirmed_utc DATETIME(3) NOT NULL, known_utc DATETIME(3) NOT NULL,
-                cent INT NOT NULL CHECK (cent>0),
-                PRIMARY KEY(stream,refund_id),
-                FOREIGN KEY(stream,original_event_id) REFERENCES captured_purchase(stream,event_id),
-                CHECK(known_utc>=confirmed_utc))""",
-            "CREATE TABLE refund_seal (cutoff_utc DATETIME(3),stream ENUM('mall','draw'),PRIMARY KEY(cutoff_utc,stream))",
-        ):
-            cur.execute(sql + " ENGINE=InnoDB")
+        create_tables(cur)
         cur.execute("""INSERT INTO registrations VALUES
           (1,'2026-11-30 16:00:00'),(2,'2026-11-30 17:00:00'),(3,'2026-12-01 01:00:00')""")
         cur.execute("""INSERT INTO captured_purchase VALUES

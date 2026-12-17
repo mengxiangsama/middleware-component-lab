@@ -77,3 +77,15 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --net
 ```
 
 **2026-12-17 实测**：OpenAI 托管 Linux x86_64、MySQL 8.0.46/InnoDB、PyMySQL 1.1.2。首日 3 人、1 人付款、商城与抽赏同号实收共 200 分；第二天三笔已知部分退款 35 分，归原 D0 净 165 分、人均 55.00 分。次日零点那笔付款及其退款不混入；恰逢截止才知的退款不入本版。只封一路时净额待统计，累计超退款时标记核查，之前截止仍为 165 分。只覆盖单注册日/D0 和合成事实，未验实际支付渠道、退货、流水结算、跨机采集、真实 BI 或累计多日净 LTV。
+
+<a id="cumulative-net"></a>
+
+## 多日累计净额：按原付款日归属，缺一天不跳过
+
+[接入目的和口径](../../docs/scenarios/signup-payment-ltv.md#cumulative-net)。2026-12-17 使用 OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46/InnoDB、Python 3.12 和固定 PyMySQL 依赖，临时本机实例与合成数据。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --cumulative-net`，脚本负责隔离实例和测试后清理。
+
+- 同号商城 D0 付 100 分、抽赏 D1 付 200 分，D2 再付 500 分。D1 少抽赏封账，即使 D2 双源都齐，D1/D2 也不显示。补齐后实收累计 100/300/800；D3 零点、其他注册日和注册前 1 毫秒的付款不算。
+- D0 多笔退款共 40 分，D1 退 50 分；知道时间刚等于截止的 D2 退款不算。以原付款日累计净额 60/210/710，固定两人；同一退款截止按封账后的固定支付输入复核。仅一路退款封账，净额仍待统计。
+- D1 超退时只影响 D1 及后续净额，实收和 D0 不受影响；若支付自然日尚未结束，即使先写覆盖标记也不能出数。
+
+[MySQL 8.0 CTE](https://dev.mysql.com/doc/refman/8.0/en/with.html) · [窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-functions.html)。封账标记必须由可信上游在完成对账后写入；示例只消费标记，不实现生产发放、来源封账流程或历史快照。

@@ -5569,5 +5569,18 @@
       "labs/prometheus-rules/verify_roster.py",
       "labs/prometheus-rules/roster.test.yml"
     ]
+  },
+  {
+    "question": "D0 到 D2 累计净 LTV 怎么查，D1 少一个支付来源或后面才收到退款怎么办？",
+    "index_cues": [
+      "多日累计净LTV中间缺源"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/cumulative-net.sql",
+      "labs/mysql-cohort-payment-ltv/verify_cumulative_net.py"
+    ]
   }
 ]
