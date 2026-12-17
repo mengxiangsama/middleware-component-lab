@@ -158,3 +158,22 @@ PASS independent peak audit east=2 south=3 west=1 active=A,B,P,Q,V,X,Y,Z
 临时副本中分别移除月台锁、把 `UNION ALL` 改成去重、拒绝刚好满额的请求、将其他检查错误也当满位，四种错误均被测试发现。
 
 [隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html) · [行锁冲突表](https://www.postgresql.org/docs/17/explicit-locking.html) · [触发器可见性](https://www.postgresql.org/docs/17/trigger-datachanges.html) · [函数与快照](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [区间运算](https://www.postgresql.org/docs/17/functions-range.html) · [窗口累加](https://www.postgresql.org/docs/17/tutorial-window.html) · [上游区间用例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql)
+
+<a id="capacity-resize"></a>
+
+## 月台要从 2 位降到 1 位，同时有人预约怎么办？
+
+**建议让调容和预约锁同一行，等锁后检查现在起所有未结束预约的同时占用峰值。** 已订两辆不能强行降到一位；降容先提交，等待的第二辆应按新容量判断。如果维护可以停写，保持原固定容量方案更简单；要预约「明天 10 点起降容」则需要按时段定义容量，本例不覆盖。
+
+1. 在[共享容量结构](shared.sql)基础上、暂停写入并核对当前有效数据后安装 [增量 DDL](capacity-change.sql)。启用修订号和请求回执，原来直接拒绝变更的触发器替换为检查峰值的触发器。配置修改应限制给已授权的业务入口，本例只验证数据库行为。
+2. 后台使用 `READ COMMITTED` 连接调用 [resize](capacity_change.py)，带月台、预览所见修订号、新容量和稳定请求号。PostgreSQL 更新该月台容量元数据时与预约写入争锁；得到锁后的 `VOLATILE` 触发器重新读取当时已提交的预约。忽略已结束区间，已在用及未来预约仍算，半开区间交接不会误计。拒降时回滚候选容量，但保留这次拒绝回执；不会静默取消预约。
+3. 提交不明用原号原参重放。若已得到容量不足的拒绝，等取消或完成后按新修订读状态，用新请求号重新提交；并发改版后刷新预览。锁超时则整个事务回滚，原号可重试。只改一座月台。多座一起调容、提前生效的时间表、真实车辆仍在场但预约已结束、管理员强制改期等都须另定规则。
+4. 核对 `shared.dock_capacity(places, revision)`、`shared.dock_slot` 中未取消预约及 `shared.capacity_change_receipt`。容量是预约承诺，不是门禁核实出来的实时车数。
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+运行环境、依赖见本页前面。**2026-12-17 云端实测**：Debian 13.7 x86_64、CPython 3.12.16、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[断言](verify_capacity_change.py)用 `pg_blocking_pids` 核实三次真实锁等待：第二辆先提交，降容被拒且保留两份预约；降容先提交则第二辆被拒；降容回滚则第二辆成功。已结束预约不阻止，仍在预约时段的两辆会阻止。另验直改 SQL、旧修订、同号重放和 55P03 之后原号重试。仅隔离单库与合成预约，未验证生产角色、DDL 上线时延、规模性能或实时车辆。
+
+官方资料：[PostgreSQL 17 事务隔离](https://www.postgresql.org/docs/17/transaction-iso.html) · [VOLATILE 函数的快照](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [17.8 源码](https://github.com/postgres/postgres/tree/REL_17_8)。

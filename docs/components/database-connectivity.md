@@ -425,7 +425,7 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 ### 拒绝同月台的重叠预约
 
-[月台预约与改期](../scenarios/dock-slot-booking.md)比较单车位整点唯一索引与 GiST 区间排他。多辆车共用、位置可互换时，按[共享容量与区间峰值](../scenarios/dock-slot-booking.md#shared-capacity)复核，避免把交接时的两张预约算成同时在场。任意时段只约束有效预约，保留取消记录。见[改约撞期、旧版取消和并发等待实测](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)。
+[月台预约与改期](../scenarios/dock-slot-booking.md)比较单车位整点唯一索引与 GiST 区间排他。多辆车共用、位置可互换时，按[共享容量与区间峰值](../scenarios/dock-slot-booking.md#shared-capacity)复核，避免把交接时的两张预约算成同时在场。任意时段只约束有效预约，保留取消记录。见[改约撞期、旧版取消和并发等待实测](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)。 另见[在线调低一个月台的容量](../scenarios/dock-slot-booking.md#capacity-resize)。
 
 [批量复制 SKU 的身份与冲突](../scenarios/catalog-sku-copy-identity.md)：Node 计划用精确大整数；MySQL 同事务写目标行和回执，冲突不覆盖。
 

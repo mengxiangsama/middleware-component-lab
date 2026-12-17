@@ -6,6 +6,7 @@ import psycopg
 
 from verify_commands import verify_commands
 from verify_shared import verify_shared
+from verify_capacity_change import verify_capacity_change
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 
@@ -98,6 +99,7 @@ def verify(port, data, password):
         print("adjacent same dock and overlapping time at other dock accepted; initial checks=3 rows")
         verify_commands(options, conn)
         verify_shared(options, conn)
+        verify_capacity_change(options, conn)
 
 
 if __name__ == "__main__":

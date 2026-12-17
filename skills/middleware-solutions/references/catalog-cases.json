@@ -5972,5 +5972,21 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["共享月台抢最后一个名额"], "scenarios": ["dock-slot-booking"]}
+  },
+  {
+    "question": "卸货月台临时降容量，从2降到一位已有两辆，同时还有新预约怎么办？",
+    "index_cues": [
+      "月台降容量",
+      "降到一位已有两辆"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/capacity-change.sql",
+      "labs/postgres-dock-slot-exclusion/capacity_change.py",
+      "labs/postgres-dock-slot-exclusion/verify_capacity_change.py"
+    ]
   }
 ]

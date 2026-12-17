@@ -46,3 +46,11 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 ```
 
 2026-12-17 在 macOS arm64 用 PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2 [实测共享容量](../../labs/postgres-dock-slot-exclusion/verify_shared.py)。无锁对照在两个名额里订进三辆。南月台已有两辆，两车争第三个名额时只有一辆成功。先占者回滚则等待者成功。最终东、南、西月台最高占用分别为 2、3、1。另核对 78 个预约区间和[真实锁等待](../../labs/postgres-dock-slot-exclusion/verify_commands.py)。合成预约，未接实际车辆、跨库派车或生产排队系统。在线变更容量会被示例拒绝。
+
+<a id="capacity-resize"></a>
+
+## 容量从 2 降到 1，会不会把已经约好的车挤掉？
+
+**不要靠运营页面上一次查到的空位。** 若要立即降容，让修改容量和预约更新使用同一月台锁；按锁后未结束预约的峰值判断，超了拒降，不取消车辆。预约晚到时以新容量判断。可以停写就用更简单的[固定容量](#shared-capacity)；按未来时间表分段或调多台不是本例。
+
+[运行与接入](../../labs/postgres-dock-slot-exclusion/README.md#capacity-resize) · [DDL](../../labs/postgres-dock-slot-exclusion/capacity-change.sql) · [修订、回执与重试代码](../../labs/postgres-dock-slot-exclusion/capacity_change.py) · [真实锁等待和边界测试](../../labs/postgres-dock-slot-exclusion/verify_capacity_change.py)。PostgreSQL 17.8 在云端验证预约或降容谁先提交谁先生效、降容回滚、已结束不阻拦但在用区间仍计、旧修订与超时重试。单库合成预约，无真实门禁。
