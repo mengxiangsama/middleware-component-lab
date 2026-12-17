@@ -5905,3 +5905,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。运行 `sh labs/lucene-smartcn-catalog-title/verify.sh --restart`，见[九进程实测和业务断言](../labs/lucene-smartcn-catalog-title/README.md#restart-selection)。替换前后强停分别重开第 2、3 版，重复请求不切换，旧请求和同号异目录被拒。指针缺失、截断、目录丢失或分词错误均拒绝提供结果。重建后「三星手机」只命中改名的 000123-3，已删 000123-2 未重现。限单机、串行和合成小目录，未测掉电、多节点、全量回档或并发发布。
 - 原内存、切换例程和两段教程代码通过。Maven 3.9.11 根工程通过 11 项、跳过 3 项。快进保留 `0996dc96` 的累计净 LTV 更新，复跑重启实验和 Skill 检查。文件格式、链接及 54 场景、625 条标注用例通过。五问定位本方案，掉电持久性保留缺口，另查 25 条已有线索。未安装或调用客户端 Skill。
 - 测试进程组已退出，本轮索引目录、测试数据、临时依赖、JAR、编译产物和整合备份已清理。Docker 仅清点，未修改已有资源。
+
+## 2026-12-17 13:00（北京时间）· 补发积分审批换版
+- **选题**：已有逐条资格和防重，未解释旧工单遇到新审批。补充[未发按版本拦截、已发按原流水核对](scenarios/loyalty-grant-reconciliation.md#approved-revision)，同批会员业务键不拼版本。
+- **实测**：13:00 起在 OpenAI 托管 Debian 13 x86_64；MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。两次新例、一次既有回归通过。使用真实连接 ID 核对两种顺序都发生批次主键等待：换版先提交，旧 500 不发，新 450 注入故障回滚后原号一笔；记账先提交，旧 200 保留，后续 700 不加不改。[命令及范围](../labs/mysql-loyalty-grant-batch/README.md#approved-revision)，未测生产审批、跨库钱包、冲正或吞吐。
+- **Skill 和清理**：格式、54 个场景与 626 个用例、临时项目发现正反通过；未调用模型。清掉三个临时实例、本轮下载、解包、驱动及发现目录；无新增 JAR、无 Docker 镜像，未动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f831d9af0770c1fa6c6d72868c8adc1446bb207) 与本记录非强制更新 main 后核对。
