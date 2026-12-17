@@ -6179,3 +6179,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、JDK 21.0.5、MySQL 8.0.46、Connector/J 8.4.0、POI 6.0.0。全新下载和复用校验依赖各跑通一次。另一连接更正首票仓库并替换尾部一票。1,048,577 票和 2,621,442 件保持不变，READ COMMITTED 的有序摘要不符，未发布。同一 REPEATABLE READ 快照分成 1,048,575 + 2 票，三种摘要另用 Python 复算一致。更正后第 1,048,576 行对应 ID 1,048,577，按这个实际末键触发取数失败，未留新文件。重跑读到新版本，旧件仍完整。
 - 原分页回归、共享读回器的 POI 五项测试通过。只核对合计、放宽账户条件和降低隔离级别的三份反例均触发断言。根工程通过 11 项、跳过 3 项。Skill 格式、链接和 55 个场景的 795 条标注通过。六问能查到示例与证据，一问保留跨库整组换表缺口，另查 14 条已有线索。未安装或调用客户端 Skill。未测生产权限、对象存储或桌面 Excel。
 - 测试进程已退出，临时 MySQL 实例与安装包、工作簿、反例、构建目录和独立依赖已清理。Docker 只读清点，网络列表与基线有变化，未操作 Docker 资源。
+
+## 2026-12-18 07:00（北京时间）· 镜像 zstd 层的摘要与 DiffID
+- **选题**：原发布门禁只验 tar/gzip。补回环仓库[核对小型 zstd 层](scenarios/registry-image-platform.md#selected-zstd-layers)，区分目标仓库存储内容与解压原 tar。
+- **实测**：07:00 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、Distribution 3.0.0、zstd CLI 1.5.7。最终 `LAB_VERIFY_ZSTD=1 sh labs/oci-registry-platform-gate/verify.sh` 两遍（复用同一已核验发行包）：同 tar 重新压缩后 blob/manifest 变、config/DiffID 不变；截断、错摘要口径、解压超 4 MiB 拒绝。原扁平、嵌套、制品、gzip、缺层及恢复回归通过。[运行与限制](../labs/oci-registry-platform-gate/README.md#selected-zstd-layers)，仅合成小层，不启容器、不接 ACR/ACK 或 OSS。
+- **Skill 与清理**：55 场景、796 条标注、格式及临时项目发现正反通过，无客户端调用。隔离 registry 及解码子进程退出，本轮包、解包、仓库数据及临时数据已清，无新镜像或 JAR，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c26475c0b9ab45f64ebefbb45acb61d23079b156)与本记录非强制更新 main 后核对。
