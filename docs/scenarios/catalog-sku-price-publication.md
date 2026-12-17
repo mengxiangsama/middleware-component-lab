@@ -57,3 +57,11 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 两个 SPU 的 SKU 互换且改价时，逐件提交会在中间暴露错误最低价。后台发布入口把同一批写入放在一个 InnoDB 事务内，按预期版本更新 SKU；任何一行冲突都回滚，全部成功才推进列表版本。推荐服务从同一个快照读取价格与版号，结算仍须另行核价。
 
 [实测、接入和命令](../../labs/mysql-sku-price-publication/README.md#atomic-spu-move) · [运行脚本](../../labs/mysql-sku-price-publication/verify-batch.sh) · [测试代码](../../labs/mysql-sku-price-publication/verify_batch.py)。MySQL 8.0.46 验证逐件发布短暂显示 20.00/7.00，整批发布从 5.00/7.00 直接切到 8.00/9.00，第二行过期整批回滚且旧号重放不升版。未验证多写者、大批量和生产缓存。
+
+<a id="staged-listing-release"></a>
+
+## SKU 分批写完，怎样让推荐价格整版切换？
+
+**写到不对外的完整草稿，核对预期行数及精确内容，然后只切换一个公开版号。** 页面按同一版查关联与最低价；少行、等量错 SKU 或另一发布抢先改基线都不能切。小批优先用[原表一个事务](#atomic-spu-move)，不用复制全量目录。
+
+[分批、封版、切换和核对命令](../../labs/mysql-sku-price-publication/README.md#staged-listing-release) · [DDL](../../labs/mysql-sku-price-publication/staged-release.sql) · [业务入口](../../labs/mysql-sku-price-publication/staged_release.py) · [MySQL 联调断言](../../labs/mysql-sku-price-publication/verify_staged_release.py)。MySQL 8.0.46 实测旧 500/700 分，不暴露草稿；新 800/900 分、NULL 与 0 一次可见。指针真实争锁、回滚与旧读视图已验；未验发布流水线、线上缓存、历史清理或规模性能。

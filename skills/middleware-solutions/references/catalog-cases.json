@@ -6031,5 +6031,21 @@
     "scenarios": [],
     "evidence": [],
     "nearby": {"index_cues": ["商品搜索同机双发布者同号覆盖"], "scenarios": ["product-title-search"]}
+  },
+  {
+    "question": "商城 SKU 很多想分批写完再整版切换推荐页最低价，但行数一样混了另一个 SKU 能封版吗？",
+    "index_cues": [
+      "SKU分批写完整版切换",
+      "等量错SKU不能封版"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/mysql-sku-price-publication/README.md",
+      "labs/mysql-sku-price-publication/staged-release.sql",
+      "labs/mysql-sku-price-publication/staged_release.py",
+      "labs/mysql-sku-price-publication/verify_staged_release.py"
+    ]
   }
 ]

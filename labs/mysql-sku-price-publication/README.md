@@ -137,3 +137,25 @@ sh labs/mysql-sku-price-publication/verify-batch.sh
 ```
 
 **2026-12-17 实测**：隔离 MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、OpenAI 托管 Linux x86_64。[测试](verify_batch.py)对比逐件提交 20.00/7.00、第二件版本过期导致全部回滚（第 1 版 5.00/7.00）、正常提交一次（第 2 版 8.00/9.00）。另一连接在提交前只看到旧价，旧可重复读事务在提交后仍保留旧价；重放不改归属、不升版。未测生产批次大小、并行写者、请求回执、读副本、缓存或结算。
+
+<a id="staged-listing-release"></a>
+
+## SKU 太多想分批准备，如何一次切换推荐页最低价？
+
+**可以分批提交草稿，不要分批修改当前可见版本。** 先用权威全量目录生成预期行数和内容摘要，只有整版核对一致才能按原发布基线切换。小批次能一次事务完成时，用[原表整批发布](#atomic-spu-move)更简单，无需额外持有版本副本。
+
+1. 用 [DDL](staged-release.sql) 建草稿、明细与唯一公开指针。独立可信的目录导出记录预期版号、基线、行数及 SHA-256（按数值 SKU 升序，每行 JSON 数组 `[sku,spu,整数分或null]`，紧凑无空格，ASCII，末尾 LF）。该完整版本含所有可见 SKU，不能把局部更新当全量；摘要不是授权或签名。
+2. 后台按小批调用 [stage](staged_release.py)，相同 SKU 与内容可重放，同键异值整批回滚。未封版前可以续交缺行；若误交内容，应弃用该草稿重新构建，不在本例中覆盖。封版在草稿锁下逐页核对行数和摘要，所以相同行数但混入另一 SKU 也不通过。所有写入都必须遵循草稿锁，不能绕开服务直接写已封明细。例程未验证角色与封版数据的长期留存。
+3. 在 [publish](staged_release.py) 中锁指针，只有已封草稿且当前版仍等于记录的基线才推进。上一版有并发变更须根据新权威快照重建，不能临时改 expected_active 强发。已成功发布的请求重试不把它重新切回来。假如源价能独立于该发布指针修改，应另外校验源快照或让所有发布共用一次基线约束。
+4. [listing](staged_release.py) 单 SQL 按指针查最低价，真正的零与 NULL 保持不同。结算仍需查订单权威价格。本例只证明两个读视图不会混版；跨请求翻页、历史版清理及多副本延迟另验。
+
+从仓库根运行，环境同原 MySQL Lab，使用 Python 3.10+、pip、curl 和对应系统的解包与校验工具：
+
+```sh
+sh labs/mysql-sku-price-publication/verify.sh --staged-release
+sh labs/mysql-sku-price-publication/verify-batch.sh
+```
+
+**2026-12-17 云端实测**：Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB。[断言](verify_staged_release.py)覆盖 284 个 SKU 的分页封版、缺行与等量错 SKU 拒绝、异内容分块回滚；各批可见仍为 500/700 分。同基线两候选在真实指针锁上等待，先提交者整版切到 800/900 分、未定价 NULL、免费 0；等待者拒绝，原事务仍见旧版。注入切换回滚后原版未变。没有规模压测、实际推荐接口、缓存、外部源授权或垃圾回收。
+
+官方资料：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [源码](https://github.com/mysql/mysql-server)。

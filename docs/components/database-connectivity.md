@@ -249,7 +249,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [推荐页改价后又出现旧价](../scenarios/catalog-sku-price-publication.md#price-cache)时，发布和推进列表版本同事务完成，读端在可重复读快照里查版本与最低价。见 [MySQL 与 Caffeine 并发实测](../../labs/mysql-sku-price-publication/README.md#price-cache)。
 
-[批量换 SPU 时保持最低价整批切换](../scenarios/catalog-sku-price-publication.md#atomic-spu-move)，任一 SKU 过期即回滚关联、价格与列表版本。
+[批量换 SPU 时保持最低价整批切换](../scenarios/catalog-sku-price-publication.md#atomic-spu-move)，任一 SKU 过期即回滚关联、价格与列表版本。 也可[分块构建整版并原子切换](../scenarios/catalog-sku-price-publication.md#staged-listing-release)。
 
 [SKU 规格子集与完整匹配](../../labs/mysql-sku-spec-resolution/README.md)：浏览允许未选齐，加购必须校验当前商品的完整轴和值，再复核可售性。
 

@@ -5,6 +5,7 @@ case "$#" in
     0) check=verify_price.py ;;
     1) case "$1" in
            --page) check=verify_page.py ;;
+           --staged-release) check=verify_staged_release.py ;;
            --dto|--cache) check=verify_dto.py ;;
            *) exit 2 ;;
        esac ;;
