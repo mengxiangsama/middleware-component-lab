@@ -118,6 +118,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 **订单行退款未决闸门** 见[部分退款场景](../scenarios/partial-refund-budget.md#h2-transaction)。用 JDBC 短事务保留原退款金额。若分摊为零，改查[退件验收与末件尾差](../scenarios/partial-refund-budget.md#zero-cash-return)，按可信终态记件数，另见[并发验收与重开核账](../../labs/h2-refund-pending-line/README.md#zero-cash-return)。[H2 退款状态与尾差](../../labs/h2-refund-pending-line/README.md#transaction-recovery)用独立连接核对冻结与结算失败回滚、原号重试及调用方事务隔离。`--restart` 另验 JVM 正常退出后重开文件库仍保留未决槽与原金额。[`--crash` 强停核账](../scenarios/partial-refund-budget.md#h2-crash)对比默认写入延迟和 `WRITE_DELAY=0`，用[提交前后两表状态](../../labs/h2-refund-pending-line/README.md#crash-recovery)判断何时只补本地账。若 JDBC 提交报 90067，见[部分退款提交断线](../scenarios/partial-refund-budget.md#h2-commit-cut)和[两种断连的实测对照](../../labs/h2-refund-pending-line/README.md#commit-cut)。这些单行用例的渠道结果为合成输入。
 
+一张售后单必须整单受理时，用[同一付款的多行正额申请](../scenarios/partial-refund-budget.md#h2-batch)，在付款锁前按固定顺序取得全部行锁。见[第二行失败回滚与逆序重试](../../labs/h2-refund-pending-line/README.md#batch-refund)。
+
 [H2 多行退款与零分验收](../scenarios/partial-refund-budget.md#h2-shared-payment)在商品行之外锁原付款，按明细重算可用额。见[付款锁等待、超时后重试和文件重开](../../labs/h2-refund-pending-line/README.md#shared-payment)。
 
 ## SQLite

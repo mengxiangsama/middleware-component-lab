@@ -6,7 +6,7 @@
 
 **建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住本行下一笔，并继续占用原付款额度。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
 
-若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。
+若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。若一次申请必须整单处理，见[多行合并退款](#batch-refund)。
 
 准备 JDK 21、curl、sha256sum 或 shasum 和 Maven Central 网络。从仓库根目录运行：
 
@@ -289,7 +289,7 @@ PASS reopened audit: tiny=2 local + 1 cash, declined=1 local + 2 cash, each 3 un
 1. [新库结构](schema.sql)要求每条 `order_line` 通过非空外键绑定 `payment_budget`。结算时固化行实付、实付总额和币种口径。示例只处理一种币种的整数分。`prior_refunded_cents` 仅存建账前已核实、未在 `refund_attempt` 重复记录的已退金额，默认 0。建账前的未决款也必须查清。旧库应先核对并迁移，不能在旧表上直接运行新版。
 2. [reserve](Verify.java) 先锁订单行。以 `(line_id,id)` 查旧申请，件数一致直接返回原记录。即使当前余额为 0 也允许回放。若接外部渠道，必须为这个组合保留稳定、全局唯一的渠道退款号，不能把行内申请号单独当作跨行唯一号。
 3. 零分只写 `AWAITING_RETURN` 并占本行未决位置。可信终态交给 `decideReturn`，详见[验收与拒收](#zero-cash-return)。其他行仍可申请。正额才调用 `checkBudget`，按已锁行查原付款并执行 `SELECT ... FOR UPDATE`。使用独占的自动提交连接和 `READ_COMMITTED`，取得付款锁后**另发一条查询**，汇总本付款所有 `PENDING` 和 `SUCCESS` 的金额。付款余额不足就回滚，不建立申请，也不把 999 分自动改成 998 分。
-4. 所有现金写入都按一条订单行、再一条付款的顺序加锁。持有付款锁后不再锁第二条商品行。渠道调用在提交之后进行。结算 `settle` 将已核实的终态和行累计一起提交。只有明确失败并成功提交后才释放现金占用。结果未知保留 `PENDING`。不要只统计 `pending_id`，成功记录已经清掉该标识。
+4. 本节逐行现金写入按一条订单行、再一条付款的顺序加锁。持有付款锁后不再锁第二条商品行。渠道调用在提交之后进行。结算 `settle` 将已核实的终态和行累计一起提交。只有明确失败并成功提交后才释放现金占用。结果未知保留 `PENDING`。不要只统计 `pending_id`，成功记录已经清掉该标识。
 5. 付款锁等待超时，先换连接查原申请。确认未创建且未发送后，用原号重试，重新核对件数与余额。若是提交断线且不知是否发出，请看[按原号恢复](#commit-cut)。不要直接换号。并发量大或历史记录多时，按申请明细重算要衡量扫描成本和锁等待时间。
 
 ### 复现和核账
@@ -337,6 +337,75 @@ PASS lock: accepted 2/0, tail timeout=50200 no slot, other payment completed, B 
 PASS reopen: B pending then success once, 1+999 still full, no tail, all budgets reconciled
 ```
 
-另复跑无参、`--restart`、`--zero-cash`、`--crash` 和 `--commit-cut`。强停和提交断线仍是原有单行用例。多行用例在同一 JVM 内使用独立连接，合成验收与退款终态，不证明实际收货或退款到账。未验证多行同一请求原子退、真实渠道、多币种、历史迁移、其他服务绕过付款锁写入或掉电。
+另复跑无参、`--restart`、`--zero-cash`、`--crash` 和 `--commit-cut`。强停和提交断线仍是原有单行用例。多行用例在同一 JVM 内使用独立连接，合成验收与退款终态，不证明实际收货或退款到账。本节未验证多行同一请求原子退、真实渠道、多币种、历史迁移、其他服务绕过付款锁写入或掉电。
 
 [H2 事务与锁](https://h2database.github.io/html/features.html#locking) · [SELECT FOR UPDATE](https://h2database.github.io/html/commands.html#select) · [H2 2.3.232 错误码](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java) · [事务测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [返回部分退款选型](../../docs/scenarios/partial-refund-budget.md#h2-shared-payment)
+
+<a id="batch-refund"></a>
+
+## 一张售后单退两行，如何避免只冻结或只结算其中一行？
+
+**解决什么业务问题？** 同一笔付款实收 1000 分，甲行应退 600 分，乙行应退 400 分。另有一笔不在明细里的历史退款 1 分，可用 999 分。若逐行调用 `reserve`，甲行会先提交，乙行才发现余额不足。售后单被拒，甲行却还占着 600 分。用独立连接复核[原逐行调用](https://github.com/mengxiangsama/middleware-component-lab/blob/15faf3400edecf78e565897f5c732b1e6d9060fd/labs/h2-refund-pending-line/Verify.java)可见这一结果。
+
+**建议怎么使用？** 单机 H2 已统一记录同笔付款下所有退款，且这张售后单只能整笔确认成功或失败时，用一个本地事务冻结所有行，再用另一个本地事务统一结算。各行可分别处理时用[逐行申请](#shared-payment)，锁定范围更小。含零分的申请需要[单独验收](#zero-cash-return)，本例拒绝整批。外部允许部分成功时须另建逐项核对与补偿流程。见[退款场景选型](../../docs/scenarios/partial-refund-budget.md#h2-batch)。
+
+### 从仓库根复现
+
+准备 JDK 21、curl、sha256sum 或 shasum 和 Maven Central 网络。[运行脚本](verify.sh)校验 H2 2.3.232 JAR，在临时目录创建文件库，运行[并发与恢复断言](VerifyBatch.java)，退出后删除本次数据库与构建文件。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --batch
+```
+
+### 售后入口和查单任务
+
+1. 用[新库结构](schema.sql)固定付款、行归属、件数和实付分。旧库需先核账并迁移，尤其要区分逐行申请与合并申请。`refund_attempt.is_batch` 区分两种请求，不能按相同字符串猜测旧单分组。付款与申请号共同标识整单，各明细仍以行号与申请号唯一。保留全部明细，不能单独归档某一行。
+2. 售后入口从已授权订单取行号与退件数量。调用 [reserveBatch](BatchRefund.java)，传空闲自动提交连接，隔离级别为 `READ_COMMITTED`。至少两行，禁止重复行、跨付款和非正额。按 Java 字符串自然顺序逐行加锁，再锁付款，拿锁后重新查询该付款与申请号的整组明细。换序重试返回已有金额与当前状态，`created=false`。变更行集或件数拒绝。不要让逐行入口拆开结算合并明细。
+3. 新申请复用[单行累计分摊与付款余额算法](Verify.java)，每行以整数分计算，合计用 `long`。可用额扣除账外已退、全部未决和成功明细。足额才一起写明细和每行的 `pending_id`。任何一步失败都回滚。所有写入方遵守相同锁顺序，持有付款锁后不再加锁其他订单行。
+4. 本地提交后才在事务外发起渠道请求，给整笔申请分配稳定且唯一的外部退款号。回执不明时查原号。确认归属、币种、整笔金额和可信结果后才调用 [settleBatch](BatchRefund.java)。未知结果保留占用，失败释放全部行，成功一起增加各行累计。重复终态不再入账，冲突停下核查。旧单重放也不会清掉新单的未决号。
+5. 处理锁超时或提交结果不明时换连接查原申请，核对完整行集与渠道记录。已确认外部成功但本地结算回滚，只重试本地结算。查不到本地明细也不能据此推断渠道一定没收到。这里没有实现可靠发送或自动查单。
+
+下面使用[验收程序](VerifyBatch.java)中 `seed(db, "sale", 0, false)` 初始化的独立新库，尚未创建 S。示例代码和实验类放在同一默认包。两行都有一件，付款足额。
+
+```java
+var items = java.util.List.of(new BatchRefund.Item("sale-a", 1),
+                              new BatchRefund.Item("sale-b", 1));
+var hold = BatchRefund.reserveBatch(db, "sale", "S", items);
+if (!hold.equals(new BatchRefund.Receipt(1000, "PENDING", true))) throw new AssertionError();
+// 下面仅演示已核实的整笔结果。真实系统还要在事务外查原退款号。
+BatchRefund.settleBatch(db, "sale", "S", items, 1000, Verify.Result.UNKNOWN);
+boolean applied = BatchRefund.settleBatch(db, "sale", "S", items, 1000, Verify.Result.SUCCESS);
+boolean replay = BatchRefund.settleBatch(db, "sale", "S", items.reversed(), 1000, Verify.Result.SUCCESS);
+if (!applied || replay) throw new AssertionError();
+```
+
+在另一连接执行下列核对。S 应有两行 `SUCCESS`，甲乙分别退 1 件 600 分和 1 件 400 分，累计值相同，两个未决号均为 NULL。这里只看这一张单，核对整笔付款还要用[付款汇总查询](#shared-payment)。
+
+```sql
+SELECT a.id, a.line_id, a.units, a.cents, a.status,
+       l.refunded_units, l.refunded_cents, l.pending_id
+FROM refund_attempt a JOIN order_line l ON l.id = a.line_id
+WHERE l.payment_id = 'sale' AND a.id = 'S' AND a.is_batch
+ORDER BY a.line_id;
+```
+
+### 2026-12-17 实测结果
+
+macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 文件库，`WRITE_DELAY=0`、`LOCK_TIMEOUT=8000`。同一 JVM 内关闭全部连接，再用 `IFEXISTS=TRUE` 重开。三次运行上述命令得到以下结果。
+
+```text
+PASS available=999, request=600+400 denied, no details or slots
+PASS hold B failed 23513: both rolled back; retry held 1000 once; UNKNOWN still held
+PASS reopened: failed R freed both, late R left S; settle B failed 23513, retry paid 600+400 once
+PASS payment lock wait: single 1 rolled back, batch held 1000, single retry denied
+PASS payment lock wait: single 1 committed, no partial batch
+PASS concurrent AB/BA: both waited on A, B free, one creation and one replay
+PASS two positive lines settled 3000000000 cents without int overflow
+PASS final reopen: S SUCCESS, two details, total 1000, both slots free
+```
+
+- 第二行写入分别触发 H2 检查约束错误 23513。冻结失败后两行都无记录，结算失败后两行都仍未决。独立读连接核对明细、累计和未决号。重开时同号重放保留已成功的 1000 分。
+- 另一组实收 1001 分，已退 1 分，第三行再抢 1 分。通过 `INFORMATION_SCHEMA.SESSIONS.BLOCKER_ID` 观察整批等待付款锁。第三行提交后整批被拒，回滚后整批可占 1000 分。另让两个相反行序的同号申请一起等在甲行，此时乙行仍可加锁，最终一笔新建、一笔重放。
+- 仅验证真实 H2 本地台账，渠道终态为合成输入。没有实际支付、仓库验收、跨库事务或真实渠道部分成功测试。[进程强停](#crash-recovery)和[提交时断线](#commit-cut)只覆盖原单行流程。
+
+[H2 2.3.232](https://github.com/h2database/h2database/releases/tag/version-2.3.232) · [H2 并发与回滚示例](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [H2 FOR UPDATE](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv) · [JDBC Connection](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html)

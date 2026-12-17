@@ -29,20 +29,27 @@ class Verify {
         }
     }
     static Line line(Connection c,String key,boolean lock) throws SQLException {
-        try(var q=c.prepareStatement("SELECT total_units,paid_cents,refunded_units,refunded_cents,pending_id FROM order_line WHERE id=?"+(lock?" FOR UPDATE":""))) {
+        return line(c,key,lock,null);
+    }
+    static Line line(Connection c,String key,boolean lock,String payment) throws SQLException {
+        try(var q=c.prepareStatement("SELECT total_units,paid_cents,refunded_units,refunded_cents,pending_id,payment_id FROM order_line WHERE id=?"+(lock?" FOR UPDATE":""))) {
             q.setString(1,key);
             try(var r=q.executeQuery()) {
                 if(!r.next()) throw new IllegalArgumentException("unknown line");
+                if(payment!=null && !payment.equals(r.getString(6)))
+                    throw new IllegalArgumentException("line belongs to different payment");
                 return new Line(r.getInt(1),r.getInt(2),r.getInt(3),r.getInt(4),r.getString(5));
             }
         }
     }
     static Attempt attempt(Connection c,String key,String id) throws SQLException {
-        try(var q=c.prepareStatement("SELECT units,cents,status FROM refund_attempt WHERE line_id=? AND id=?")) {
+        try(var q=c.prepareStatement("SELECT units,cents,status,is_batch FROM refund_attempt WHERE line_id=? AND id=?")) {
             q.setString(1,key);
             q.setString(2,id);
             try(var r=q.executeQuery()) {
-                return r.next() ? new Attempt(r.getInt(1),r.getInt(2),r.getString(3)) : null;
+                if(!r.next()) return null;
+                if(r.getBoolean(4)) throw new IllegalStateException("use batch operation");
+                return new Attempt(r.getInt(1),r.getInt(2),r.getString(3));
             }
         }
     }
@@ -74,7 +81,7 @@ class Verify {
 
     record Budget(String paymentId, long limit) {}
 
-    // Caller holds exactly one order_line lock. No other order_line may be locked afterwards.
+    // Lock all affected lines first. Never take another line lock after the payment lock.
     static Budget lockPayment(Connection c, String key) throws SQLException {
         if (c.getTransactionIsolation() != Connection.TRANSACTION_READ_COMMITTED)
             throw new IllegalStateException("payment budget requires READ_COMMITTED");
@@ -91,7 +98,10 @@ class Verify {
     }
 
     static void checkBudget(Connection c, String key, int cents) throws SQLException {
-        Budget budget = lockPayment(c, key);
+        checkBudget(c, lockPayment(c, key), cents);
+    }
+
+    static void checkBudget(Connection c, Budget budget, long cents) throws SQLException {
         // A separate statement after the lock wait sees the winning transaction's commit.
         // Include settled history even though pending_id has already been cleared.
         try (var q = c.prepareStatement("""
@@ -108,6 +118,13 @@ class Verify {
         }
     }
 
+    static int refundCents(Line line, int units) {
+        if(line.pending!=null) throw new IllegalStateException("another refund is unresolved");
+        if(units<1 || units>line.totalUnits-line.refundedUnits) throw new IllegalArgumentException("invalid units");
+        int cumulative=(int)((long)line.paidCents*(line.refundedUnits+units)/line.totalUnits);
+        return cumulative-line.refundedCents;
+    }
+
     static Attempt reserve(Connection c,String key,String id,int units,Runnable beforeCommit,Runnable begin) throws SQLException {
         return inTransaction(c,()->{
             begin.run();
@@ -122,10 +139,7 @@ class Verify {
                    !old.status.equals("RETURNED_NO_CASH") && !old.status.equals("RETURN_REJECTED"))
                     throw new IllegalStateException("reconcile legacy zero amount");
             } else {
-                if(line.pending!=null) throw new IllegalStateException("another refund is unresolved");
-                if(units<1 || units>line.totalUnits-line.refundedUnits) throw new IllegalArgumentException("invalid units");
-                int cumulative=(int)((long)line.paidCents*(line.refundedUnits+units)/line.totalUnits);
-                int cents=cumulative-line.refundedCents;
+                int cents=refundCents(line,units);
                 if (cents > 0) checkBudget(c, key, cents);
                 String state=cents==0 ? "AWAITING_RETURN" : "PENDING";
                 update(c,"INSERT INTO refund_attempt(line_id,id,units,cents,status) VALUES(?,?,?,?,?)",

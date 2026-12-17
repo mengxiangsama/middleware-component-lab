@@ -3946,10 +3946,89 @@
   },
   {
     "question": "H2 有没有一次申请同时退两条商品行、要么一起成功要么一起撤销的实测？",
-    "index_cues": ["H2多行合并一笔退款原子提交"],
+    "index_cues": [
+      "H2多行合并一笔退款原子提交"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyBatch.java",
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/schema.sql",
+      "labs/h2-refund-pending-line/verify.sh"
+    ]
+  },
+  {
+    "question": "一张售后单要退 600 和 400 分，付款只剩 999 分，怎样避免先冻住第一行？",
+    "index_cues": [
+      "合并退款差一分不占额"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyBatch.java",
+      "labs/h2-refund-pending-line/Verify.java"
+    ]
+  },
+  {
+    "question": "两次提交同一张售后单，商品行顺序反过来，还会冻结两遍吗？",
+    "index_cues": [
+      "多行退款换序重试"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyBatch.java"
+    ]
+  },
+  {
+    "question": "整笔退款已经确认，第二条商品行写失败了，重开后怎么补记又不多退？",
+    "index_cues": [
+      "合并退款第二行结算失败"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/VerifyBatch.java",
+      "labs/h2-refund-pending-line/BatchRefund.java"
+    ]
+  },
+  {
+    "question": "单行申请和整张售后单同时抢最后一分钱，怎么避免付款超退？",
+    "index_cues": [
+      "单行和整单同时抢退款额度"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/VerifyBatch.java",
+      "labs/h2-refund-pending-line/Verify.java"
+    ]
+  },
+  {
+    "question": "同一张售后单里渠道只成功退了一行，能自动给另一行跨库补偿吗？",
+    "index_cues": [
+      "合并退款渠道部分成功跨库补偿"
+    ],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["零分退件与多行共享额度"], "scenarios": ["partial-refund-budget"]}
+    "nearby": {
+      "index_cues": [
+        "H2多行合并一笔退款原子提交"
+      ],
+      "scenarios": [
+        "partial-refund-budget"
+      ]
+    }
   },
   {
     "question": "仓库是否已验证真实仓储系统自动验签，并把零分退件和多行 MySQL 共享付款额度一起联调？",

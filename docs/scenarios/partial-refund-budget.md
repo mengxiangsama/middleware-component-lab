@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL InnoDB 锁原付款 + 退款申请台账 | 多条商品行共享一笔付款，需要统一上限；同一付款的额度操作串行，不同付款不必共锁。依赖所有写路径遵守同一把原付款锁。 | [可运行示例与证据](../../labs/mysql-partial-refund-budget/README.md) |
 | MySQL 商品行实付快照 + 原付款预算 | 限品券叠整单活动后，按结算行实付分次按件退；先防同一行未决和超件数，再防原付款超额。 | [商品部分退款联调](../../labs/mysql-partial-refund-budget/README.md#line-allocation)：三行实付守恒、退款分次尾差、真实行锁与非渠道状态验证。 |
+| 单机 H2 同一张售后单合并多行 | 同一付款下各行都是正额，要求在本地整单受理，统一确认终态 | [整单冻结和结算](#h2-batch)，多行锁定，不处理渠道部分成功。 |
 | 单机 H2 付款锁 + 零分退件 | 两个商品行同用一笔付款，需要按验收记零分件数，并让未知现金退款继续占额 | [锁竞争、历史退款与重开对账](#h2-shared-payment)，逐行申请，未接真实支付渠道。 |
 | 订单行未决槽 + 累计分摊 | 同一行按数量退款，下一笔金额依赖上一笔实际成功数量，不能用付款总额度代替这条规则。 | [H2 未决门禁及正常进程重开](../../labs/h2-refund-pending-line/README.md) · [进程强停后核账](#h2-crash) · [提交断线后核账](#h2-commit-cut) · [JDK 整数尾差](../../labs/jdk-biginteger-partial-refund/README.md)。H2 与 JDK 分别实测。已有 MySQL 时优先看同库联调。 |
 
@@ -41,12 +42,23 @@
 **建议怎么使用？** 已经使用单机 H2、能完整核对同一付款的历史退款和全部未决申请时，分开控制退件数量与现金余额。允许零分退件就[按验收记件](#zero-cash-return)。现金不足时暂停这一笔并核账，不改小申请金额。已有 MySQL 的服务优先用[同库付款预算](../../labs/mysql-partial-refund-budget/README.md#line-allocation)，其零分处理规则不同。
 
 1. 在[付款、订单行与申请表](../../labs/h2-refund-pending-line/schema.sql)固定每行归属。可用分 = 实付分 − 明细外已确认退款分 − 全部行的成功分 − 全部行的未决分。历史金额不能重复扣除。
-2. 售后调用 [reserve](../../labs/h2-refund-pending-line/Verify.java)，按行和原申请号判重。零分只等本行验收。正额要再锁原付款，在锁内重新汇总。只允许每笔事务修改一行商品，提交后才对外请求。
+2. 售后调用 [reserve](../../labs/h2-refund-pending-line/Verify.java)，按行和原申请号判重。零分只等本行验收。正额要再锁原付款，在锁内重新汇总。这个逐行入口每笔事务修改一行，提交后才对外请求。需整单处理时改用[合并申请](#h2-batch)。
 3. 结果未知时继续占额。明确失败并成功提交本地结算后才释放额度。成功退款清除行上的未决号，金额仍计入总额。锁等待超时要查原申请后再试，不能据此认定对方退款失败。
 
 从仓库根运行 `sh labs/h2-refund-pending-line/verify.sh --shared-payment`。见[并发与重开断言](../../labs/h2-refund-pending-line/SharedPayment.java)及[依赖、核账 SQL 与输出](../../labs/h2-refund-pending-line/README.md#shared-payment)。
 
 2026-12-16，macOS arm64、OpenJDK 21.0.5、H2 2.3.232。实测历史已退 1 分加乙行未决 999 分时，甲行两件零分验收成功，末件被拒。重开后乙行成功仍挡住末件。乙行冻结回滚或结算为失败后，甲行可退 1 分。未接真实仓储、支付渠道或跨库账本。
+
+<a id="h2-batch"></a>
+## 一张售后单同时退两条商品行，怎样避免只退了一半？
+
+**解决什么业务问题？** 甲行应退 600 分，乙行应退 400 分，原付款仅剩 999 分可退。逐行提交会先占住甲行。若要求整张售后单一起受理，应当两行都不冻结。
+
+**建议怎么使用？** 单机 H2、同一笔付款、所有行均为正额且只会有一个整笔终态时，先在本地一起冻结，核实渠道结果后再一起结算。代价是同时持有多行锁。各行独立处理时选[逐行共享付款额度](#h2-shared-payment)。含[零分退件](#zero-cash-return)或渠道可能部分成功时，不能套用整笔终态。
+
+- 使用[新库结构](../../labs/h2-refund-pending-line/schema.sql)。售后入口调用 [reserveBatch](../../labs/h2-refund-pending-line/BatchRefund.java)，按固定顺序锁完商品行，再锁付款、检查整单明细和可用额。相同付款与申请号换序可重放，改件数或换行拒绝。未知状态保留全部占用，确认结果后用 `settleBatch` 同时入账或释放。若结算回滚，按原号核对后只补本地账。
+- JDK 21、curl、shasum 或 sha256sum 和 Maven Central 网络。运行 `sh labs/h2-refund-pending-line/verify.sh --batch`，见[两连接核账与并发断言](../../labs/h2-refund-pending-line/VerifyBatch.java)和[接入代码、核对 SQL 与输出](../../labs/h2-refund-pending-line/README.md#batch-refund)。
+- 2026-12-17，H2 2.3.232 文件库实测。余额差 1 分时两行都未占用。足额时第二行写失败可整批回滚，换序并发只创建一次，重开后成功明细为 600 和 400 分。仅本地事务，未验真实渠道到账、整批强停、跨库补偿或混合零分申请。
 
 <a id="h2-transaction"></a>
 ## 退款冻结报错却占了额度，或结算只改了申请状态，怎么重试？

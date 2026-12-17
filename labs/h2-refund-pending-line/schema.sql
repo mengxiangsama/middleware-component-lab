@@ -21,6 +21,8 @@ CREATE TABLE refund_attempt (
  cents INT NOT NULL CHECK (cents >= 0),
  status ENUM('PENDING','FAILED','SUCCESS','AWAITING_RETURN','RETURNED_NO_CASH','RETURN_REJECTED') NOT NULL,
  return_ref VARCHAR(96) UNIQUE,
+ is_batch BOOLEAN NOT NULL DEFAULT FALSE,
+ CHECK (NOT is_batch OR cents > 0),
  CHECK (
    (cents > 0 AND status IN ('PENDING','FAILED','SUCCESS') AND return_ref IS NULL)
    OR (cents = 0 AND status = 'AWAITING_RETURN' AND return_ref IS NULL)
@@ -30,6 +32,7 @@ CREATE TABLE refund_attempt (
  PRIMARY KEY(line_id,id),
  FOREIGN KEY(line_id) REFERENCES order_line(id)
 );
+CREATE INDEX batch_lookup ON refund_attempt(id,is_batch);
 CREATE INDEX line_payment ON order_line(payment_id);
 INSERT INTO payment_budget (id,paid_cents) VALUES ('failure',1000),('late',1000);
 INSERT INTO order_line (payment_id,id,total_units,paid_cents)
