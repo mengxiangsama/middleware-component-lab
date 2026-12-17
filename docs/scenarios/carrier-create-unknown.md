@@ -10,6 +10,7 @@
 | 同键重发创建请求 | 只有渠道现行协议明确幂等作用域、期限、返回语义，且参数完全一致才考虑；超期或冲突需核查 | 本轮未验证，不能默认顺丰或其他渠道支持 |
 | [发布确认丢失后补绑](#lost-puback) | JetStream 已收消息，发送前保存了原始发布计划，流身份固定 | 核实原位置、请求编号和字节后补绑。位置被抢或证据不全继续暂停 |
 | [错票隔离](#wrong-ticket)后继续接收其他票 | 已用 JetStream 持久投递，可信发布绑定指向甲票，完整回执却写乙票的引用 | SQLite 提交原文后才能确认，甲票继续暂停。需要独立存储和人工核查 |
+| [坏回执留证](#malformed-receipt) | 甲票缺主单或 JSON 解析失败，乙票可独立处理，能验证发布前原文与唯一归属 | 甲票隔离，乙票独立入箱。需要人工跟进，不自动解除暂停 |
 | 暂停自动处理，转人工核查 | 渠道无法按原单查、长期不可见，或结果冲突 | 查不清仍为 UNKNOWN。已落库的冲突返回 REVIEW_REQUIRED，未实现人工裁决、告警或解除流程 |
 
 ## 接到业务的哪一步？
@@ -139,3 +140,17 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 把代号放进不复用的物理流名和主题。SQLite 保存旧单的完整绑定；Worker 按 Broker 投递元数据核对原流、原序号和主题，再核对正文，写收件箱后才 ACK。已经提交但 ACK 未完成时，原流重投只查询并确认原收件；从新流读到同号同字节时不推进旧单。
 
 [接入与运行](../../labs/python-carrier-create-unknown/README.md#qualified-intake) · [本地收件代码](../../labs/python-carrier-create-unknown/intake_generation.py) · [真实拉取、回滚与重投](../../labs/python-carrier-create-unknown/verify_intake_generation.py)。2026-12-16，JetStream 2.15.3 与 SQLite 3.55.0 联调：新流序号 1 未确认、旧流两次中断后领回并确认，只有一条旧流回执。未验证同物理名灾备、死亡信件流程、实际运单状态写回或承运调用。
+
+<a id="malformed-receipt"></a>
+
+## 查单回执缺主单，怎样让下一票继续收件？
+
+**解决什么业务问题？** 甲票查单回执只含子单，或 JSON 截断、字段重名。消费者一次只允许一条消息待确认，反复重投会挡住乙票。希望乙票独立收件，甲票仍可查到原文并保持暂停。
+
+**建议怎么使用？** 仅当两票独立、物理流名和主题不复用、发布前已保存可信原文且有人工核查渠道时，开启坏回执隔离。需要整批按序核准时保持[默认暂停](#qualified-intake)。回执完整却指向别票，另看[固定流错票处理](#wrong-ticket)。原文与发布计划不符时不能套用这两种隔离。
+
+1. [查单适配器](../../labs/python-carrier-create-unknown/generation.py)保存原票、流代号、预期位置、发布编号和原始字节，按原流核实绑定。JetStream 持久拉取消费者负责重投。
+2. [收件端](../../labs/python-carrier-create-unknown/intake_generation.py)调用 `await receive(db, None, msg, isolate_malformed=True)`。SQLite 按投递位置反查唯一绑定，校验主题、发布编号和字节。缺主单或无法解析时存入待核查记录，提交后才确认。未绑定、同一位置另有完全匹配的发布计划（即使尚未绑定）、证据冲突或写入失败均不确认。
+3. [实测步骤与判据](../../labs/python-carrier-create-unknown/README.md#malformed-receipt)和[可运行断言](../../labs/python-carrier-create-unknown/verify_malformed.py)。已备依赖时，在仓库根运行 `python3 -B labs/python-carrier-create-unknown/verify_malformed.py "$(command -v nats-server)"`。
+
+2026-12-17，macOS arm64，JetStream 2.15.3、nats-py 2.13.0 与 SQLite 3.50.4 联调。隔离写入回滚后无确认，提交后进程退出再重投仅一条证据。积压归零时只有乙票进入正常收件箱。甲票按原引用核查，不能换号重下或直接交运。未接真实承运商，未验证人工解锁或历史表迁移。

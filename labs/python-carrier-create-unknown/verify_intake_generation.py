@@ -29,6 +29,27 @@ def inbox(db):
         return conn.execute("SELECT ref,stream,generation,seq,body FROM qualified_inbox").fetchall()
 
 
+async def provision(js):
+    generation = uuid4().hex
+    name, subject = f"RECEIPTS_{generation}", f"carrier.recheck.{generation}"
+    await js.add_stream(config=StreamConfig(
+        name=name, subjects=[subject], storage=StorageType.FILE,
+        metadata={EPOCH_KEY: generation}))
+    await js.add_consumer(name, config=ConsumerConfig(
+        durable_name="intake", ack_policy=AckPolicy.EXPLICIT,
+        ack_wait=0.35, max_ack_pending=1))
+    return generation, name, subject
+
+
+async def fetch(js, name):
+    sub = await js.pull_subscribe_bind(consumer="intake", stream=name)
+    try:
+        msg, = await sub.fetch(1, timeout=5)
+        return msg
+    finally:
+        await sub.unsubscribe()
+
+
 async def run(endpoint, db):
     prepare_generation(db)
     initialize_inbox(db)
@@ -39,26 +60,7 @@ async def run(endpoint, db):
     raw = json.dumps(reply(ref, "SYNTHETIC-42")).encode()
     pub = uuid4().hex
     try:
-        async def provision():
-            generation = uuid4().hex
-            name, subject = f"RECEIPTS_{generation}", f"carrier.recheck.{generation}"
-            await js.add_stream(config=StreamConfig(
-                name=name, subjects=[subject], storage=StorageType.FILE,
-                metadata={EPOCH_KEY: generation}))
-            await js.add_consumer(name, config=ConsumerConfig(
-                durable_name="intake", ack_policy=AckPolicy.EXPLICIT,
-                ack_wait=0.35, max_ack_pending=1))
-            return generation, name, subject
-
-        async def fetch(name):
-            sub = await js.pull_subscribe_bind(consumer="intake", stream=name)
-            try:
-                msg, = await sub.fetch(1, timeout=5)
-                return msg
-            finally:
-                await sub.unsubscribe()
-
-        gen, original, old_subject = await provision()
+        gen, original, old_subject = await provision(js)
         await save_plan(db, archive, ref, original, old_subject, pub, raw)
         # No PubAck received; recovery qualifies the archived original before intake.
         headers = {"X-Carrier-Publication": pub}
@@ -66,9 +68,9 @@ async def run(endpoint, db):
         await nc.flush()
         assert await recover_generation(db, archive, ref) == "BOUND"
 
-        _, replacement, replacement_subject = await provision()
+        _, replacement, replacement_subject = await provision(js)
         assert (await js.publish(replacement_subject, raw, headers=headers)).seq == 1
-        replacement_msg = await fetch(replacement)
+        replacement_msg = await fetch(js, replacement)
         assert replacement_msg.metadata.sequence.stream == 1
         assert replacement_msg.data == raw and replacement_msg.headers["X-Carrier-Publication"] == pub
         assert await receive(db, ref, replacement_msg) == "HOLD_ORIGIN"
@@ -76,7 +78,7 @@ async def run(endpoint, db):
         state = await js.consumer_info(replacement, "intake")
         assert state.ack_floor.stream_seq == 0 and state.num_ack_pending == 1
 
-        original_msg = await fetch(original)
+        original_msg = await fetch(js, original)
         assert original_msg.metadata.sequence.stream == 1
         try:
             await receive(db, ref, original_msg, before_commit=interrupt)
@@ -85,7 +87,7 @@ async def run(endpoint, db):
         else:
             raise AssertionError("commit interruption not simulated")
         assert inbox(db) == []
-        retry = await fetch(original)
+        retry = await fetch(js, original)
         assert retry.metadata.num_delivered > original_msg.metadata.num_delivered
         try:
             await receive(db, ref, retry, after_commit=interrupt)
@@ -95,7 +97,7 @@ async def run(endpoint, db):
             raise AssertionError("ACK interruption not simulated")
         assert inbox(db) == [(ref, original, gen, 1, raw)]
         assert (await js.consumer_info(original, "intake")).ack_floor.stream_seq == 0
-        again = await fetch(original)
+        again = await fetch(js, original)
         assert again.metadata.num_delivered > retry.metadata.num_delivered
         assert await receive(db, ref, again) == "REPLAY"
         assert inbox(db) == [(ref, original, gen, 1, raw)]

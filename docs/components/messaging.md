@@ -279,6 +279,8 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [运单复查回执首次收件前中断](../scenarios/carrier-create-unknown.md#receipt-redelivery)可用持久消费者重投已发布的回执。[JetStream 与 SQLite 联调](../../labs/python-carrier-create-unknown/README.md#receipt-redelivery)验证先保存收件和关联，再逐条确认。同一引用的运单冲突仍要核查。若正文指向别票，见[保留错票原文后让后续回执继续](../scenarios/carrier-create-unknown.md#wrong-ticket)。
 
+若甲票缺主单且占住唯一待确认名额，见[带代号的 JetStream 回执隔离](../scenarios/carrier-create-unknown.md#malformed-receipt)。确认消息后仍需查甲票，乙票可独立收件。
+
 [装箱增量收到两份件数](../scenarios/shipment-outbox-event.md#delta-review)时，JetStream 待确认数为零仍可能有争议。先查收件与核定记录，再推进累计。
 
 [发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。

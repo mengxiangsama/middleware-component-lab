@@ -57,6 +57,7 @@
 | 快递复查已入流，发布端没收到 PubAck，能拿最新一条补绑吗 | [按发布计划核对原位置](../../../docs/scenarios/carrier-create-unknown.md#lost-puback) | 先问发送前是否固定预期末序号、编号与原文。原位置被抢或证据不全时暂停。已有绑定但收件未确认走重投。库存下架另查[商品版本](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback)。 |
 | 第二份运单回执还没进收件箱，或已收件却未确认消息 | [运单复查重投](../../../docs/scenarios/carrier-create-unknown.md#receipt-redelivery) | 先问原回执是否已持久发布、是否预登记了复查。消息未发布且无副本时无法原样重投，消息已确认也不能解除整票核查。 |
 | 复查快递甲票却返回乙票引用，反复投递卡住其他票 | [错票隔离与后续收件](../../../docs/scenarios/carrier-create-unknown.md#wrong-ticket) | 核对发布绑定和正文引用。错引用先保存原文再确认消息，原票保持暂停。引用相同但主单不同走[冲突核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review)。未绑定、证据不一致或保存失败时不确认。 |
+| 查单回执缺主单、只有子单，或 JSON 截断、字段重名，下一票一直等 | [坏回执留证与后续收件](../../../docs/scenarios/carrier-create-unknown.md#malformed-receipt) | 先确认原票能否唯一定位、发布前字节是否一致、两票能否分开处理。另一票有相同发布计划也要暂停。隔离后仍需人工核查。 |
 | 查单回执已收到，记录冲突之前就崩溃，是否还得再查一次 | [承运回执收件箱](../../../docs/scenarios/carrier-create-unknown.md#receipt-inbox) | 已收件先重放本票积压。首次收件失败仍需重投或核查。别把[发货出站事件](../../../docs/scenarios/shipment-outbox-event.md)当作查单回执。 |
 | 同一承运引用查出不同运单，进程重启后能否继续发货 | [冲突回执与待核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review) | 已收到两份矛盾回执时暂停核查。若冲突来自供应商表格，查[发货文件导入](../../../docs/scenarios/shipment-file-import.md)。若争议是旧 Worker 的回写资格，查[发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
 | 别的商品行退款未知，零分退件能否验收，最后一分钱还能不能退 | [H2 共享付款额度](../../../docs/scenarios/partial-refund-budget.md#h2-shared-payment) | 按行验收，现金占额要合并同一付款的已成功和未决明细。区分付款锁超时和渠道失败。MySQL 零分验收未验。 |

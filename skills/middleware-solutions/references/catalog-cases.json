@@ -5759,5 +5759,48 @@
       "labs/clickhouse-card-closing-price/source-policy.sql",
       "labs/clickhouse-card-closing-price/verify_source_policy.py"
     ]
+  },
+  {
+    "question": "快递甲票查单成功却缺少运单列表，反复重投堵住乙票，能先收乙票吗？",
+    "index_cues": ["查单回执缺主单堵住下一票"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_malformed.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "查单响应只有子单或缺少运单列表，队列清空后能按已交运处理吗？",
+    "index_cues": ["快递只返回子单待核查"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_malformed.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "快递查单 JSON 有两个 orderId，两个收件线程会重复建核查记录吗？",
+    "index_cues": ["快递回执重复字段并发隔离"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_malformed.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "运单坏回执写库回滚，或刚提交进程就退出，消息重投后会丢原文吗？",
+    "index_cues": ["查单坏回执隔离后未确认"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_malformed.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "两张快递单都绑到同一条坏回执，或发布编号和原文对不上，能隔离后直接确认吗？",
+    "index_cues": ["快递回执同一位置绑定多票"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_malformed.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "查单回执 JSON 截断，连票号都解析不出来，能从发布前的计划确认归属并保存原文吗？",
+    "index_cues": ["查单回执JSON截断"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_malformed.py", "labs/python-carrier-create-unknown/README.md"]
+  },
+  {
+    "question": "隔离了顺丰查单的坏回执，能自动裁决、解锁并通知真实承运商交运吗？",
+    "index_cues": ["顺丰坏回执自动裁决和交运"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["查单回执缺主单堵住下一票"], "scenarios": ["carrier-create-unknown"]}
   }
 ]
