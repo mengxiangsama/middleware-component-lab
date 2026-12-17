@@ -10,6 +10,7 @@
 | 多个供应商各自编号，换供稿方后旧标题又被搜到，或想确认删除会否回退 | [按商品选择供稿方](../../../docs/scenarios/product-title-search.md#supplier-authority) | 版本只在同一商品同一家内比较。按原审批核对供稿方、代次和双方版本。未指定归属时无法靠编号推断全局新旧。 |
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。首次 POST 提交后丢回包见[按原键找回](../../../docs/scenarios/activity-candidate-filter.md#activity-first-page-receipt)；主动刷新换键，过期原键不补新版。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |
+| 前后 N 次活动参与有人撤销，是否递补、重复参与怎么算、两份闭轮清单不一致 | [活动参与窗口与撤销清单](../../../docs/scenarios/draw-window-candidates.md#cancelled-window) | 按有效次数才递补，固定位置不递补。只算候选，不推断获奖或自动追回。 |
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |
 | 邀请月消费榜新首页从已消费退回待统计，或两个发布任务争锁 | [发布前核对期望版](../../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) | 新连接取数，锁住现行指针检查原版。固定旧页不更新是正常行为。提交断线的归属问题另查任务回执。 |
 | 邀请消费榜提交未收到应答，重试会不会重复发布，旧榜回收后如何核对 | [断线后按任务号查发布回执](../../../docs/scenarios/invite-contribution-ranking.md#publication-receipt) | 同一请求查主库已提交回执。看到新版或旧任务被拒绝都不能证明谁发布的。旧版号仍可核实，已删页面无法靠回执恢复。 |

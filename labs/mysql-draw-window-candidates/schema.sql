@@ -12,3 +12,10 @@ CREATE TABLE draw_event (
     UNIQUE KEY event_once (round_id, event_id),
     FOREIGN KEY (round_id) REFERENCES draw_round (round_id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE draw_cancelled (
+    round_id BIGINT NOT NULL,
+    draw_seq INT NOT NULL,
+    PRIMARY KEY (round_id, draw_seq),
+    FOREIGN KEY (round_id, draw_seq) REFERENCES draw_event (round_id, draw_seq)
+) ENGINE=InnoDB;

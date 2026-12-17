@@ -297,7 +297,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [钱包和背包价值筛选](../scenarios/wallet-bag-segment.md)：[MySQL 实测](../../labs/mysql-wallet-bag-segment/README.md)区分读到不同时间与真正分开提交；后者另见[两边齐了才发布](../../labs/mysql-wallet-bag-segment/README.md#paired-publication)的 MySQL 并发和回滚实测，已发布证据冲突另见[名单资格暂待核查](../scenarios/wallet-bag-segment.md#historical-conflict)。
 
-[前后 N 次活动候选](../scenarios/draw-window-candidates.md)：按权威顺序截取记录，再按成员去重，不把参与次数当资格权重。
+[前后 N 次活动候选](../scenarios/draw-window-candidates.md)：按权威顺序截取记录，再按成员去重，不把参与次数当资格权重。出现撤销时先确认[是否需要递补](../scenarios/draw-window-candidates.md#cancelled-window)，按[两种截取顺序与并发封版证据](../../labs/mysql-draw-window-candidates/README.md#cancelled-window)核对。
 
 [邀请贡献榜翻页](../scenarios/invite-contribution-ranking.md)：按版本固定排名和已付筛选，避免翻页中有人上涨而漏掉；[按本月实付筛选](../scenarios/invite-contribution-ranking.md#monthly-spend-filter)不误把零佣金当未消费；[固定消费页码](../scenarios/invite-contribution-ranking.md#pinned-monthly-spend)用于跨页保持口径；[旧版回收后提示刷新](../scenarios/invite-contribution-ranking.md#snapshot-retirement)不跨版本续页；[现行指针与退役留存](../scenarios/invite-contribution-ranking.md#active-snapshot-retention)防止定时清理误删在用榜。[月消费榜发布竞争](../scenarios/invite-contribution-ranking.md#concurrent-spend-publication)用独立事务核对期望版，防止旧读视图覆盖新付款。提交时断线可[按任务号确认邀请榜发布结果](../scenarios/invite-contribution-ranking.md#publication-receipt)，见[只读回执与重试实测](../../labs/mysql-invite-ranking/README.md#publication-receipt)。[MySQL 样例](../../labs/mysql-invite-ranking/README.md)。
 

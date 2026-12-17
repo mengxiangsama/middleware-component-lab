@@ -47,25 +47,52 @@ def record(cfg, round_id, seq, event, member):
         return "recorded"
 
 
-def seal(cfg, round_id, from_source):
-    # from_source is the trusted final sequence, not MAX of messages received so far.
-    if not 0 <= from_source <= 2_147_483_647:
-        raise ValueError("invalid final sequence")
+def seal(cfg, round_id, from_source, *, cancelled):
+    """The trusted close notice must supply both the raw boundary and the full exclusion list."""
     with tx(cfg) as cur:
-        final = round_lock(cur, round_id)
-        if final is not None:
-            return "replay" if final == from_source else "conflict"
-        count, high = sql(cur, """SELECT COUNT(*), COALESCE(MAX(draw_seq),0)
-                                  FROM draw_event WHERE round_id=%s""", (round_id,))[0]
-        # A positive, unique sequence covering 1..from_source is required.
-        if (count, high) != (from_source, from_source):
-            return "incomplete"
-        cur.execute("UPDATE draw_round SET final_seq=%s WHERE round_id=%s", (from_source, round_id))
-        return "sealed"
+        return seal_in_tx(cur, round_id, from_source, cancelled=cancelled)
+
+
+def seal_in_tx(cur, round_id, from_source, *, cancelled):
+    # Call at the start of a fresh transaction. Every writer takes this same parent lock first.
+    if type(from_source) is not int or not 0 <= from_source <= 2_147_483_647:
+        raise ValueError("invalid final sequence")
+    if not isinstance(cancelled, (tuple, list)):
+        raise ValueError("explicit cancellation list required")
+    requested = {}
+    for seq, event, member in cancelled:
+        if (type(seq) is not int or not 1 <= seq <= from_source or seq in requested
+                or not isinstance(event, bytes) or not 1 <= len(event) <= 40
+                or type(member) is not int):
+            raise ValueError("invalid or duplicate cancellation")
+        requested[seq] = (event, member)
+
+    final = round_lock(cur, round_id)
+    if final is not None:
+        prior = sql(cur, """SELECT e.draw_seq,e.event_id,e.member_id
+            FROM draw_cancelled c JOIN draw_event e USING (round_id,draw_seq)
+            WHERE c.round_id=%s""", (round_id,))
+        same = {seq: (event, member) for seq, event, member in prior} == requested
+        return "replay" if final == from_source and same else "conflict"
+
+    # A cancelled event must still be present. Positive, unique raw positions must cover 1..final.
+    count, high = sql(cur, """SELECT COUNT(*), COALESCE(MAX(draw_seq),0)
+                              FROM draw_event WHERE round_id=%s""", (round_id,))[0]
+    if (count, high) != (from_source, from_source):
+        return "incomplete"
+    if requested:
+        stored = sql(cur, """SELECT draw_seq,event_id,member_id FROM draw_event
+            WHERE round_id=%s AND draw_seq IN %s""", (round_id, tuple(requested)))
+        if {seq: (event, member) for seq, event, member in stored} != requested:
+            return "conflict"
+        cur.executemany("INSERT INTO draw_cancelled (round_id,draw_seq) VALUES (%s,%s)",
+                        [(round_id, seq) for seq in sorted(requested)])
+    cur.execute("UPDATE draw_round SET final_seq=%s WHERE round_id=%s", (from_source, round_id))
+    return "sealed"
 
 
 def candidates(cfg, round_id, edge, n):
-    if edge not in ("first", "last") or not 1 <= n <= 500:
+    if edge not in ("first", "last") or type(n) is not int or not 1 <= n <= 500:
         raise ValueError("invalid window")
     direction = "ASC" if edge == "first" else "DESC"
     with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
@@ -75,6 +102,8 @@ def candidates(cfg, round_id, edge, n):
         ), windowed AS (
             SELECT d.draw_seq,d.member_id FROM draw_event d JOIN sealed s USING (round_id)
             WHERE d.draw_seq <= s.final_seq
+              AND NOT EXISTS (SELECT 1 FROM draw_cancelled c
+                              WHERE c.round_id=d.round_id AND c.draw_seq=d.draw_seq)
             ORDER BY d.draw_seq {direction} LIMIT %s
         ), people AS (
             SELECT member_id, COUNT(*) AS audit_draws, MIN(draw_seq) AS lo, MAX(draw_seq) AS hi
@@ -105,19 +134,19 @@ def run(cfg, _data):
     assert record(cfg, 1, 5, b"E5", 20) == "replay"
     assert record(cfg, 1, 5, b"E5", 40) == "conflict"
     assert record(cfg, 1, 5, b"other", 20) == "conflict"
-    assert seal(cfg, 1, 5) == "incomplete" and candidates(cfg, 1, "last", 4) is None
+    assert seal(cfg, 1, 5, cancelled=()) == "incomplete" and candidates(cfg, 1, "last", 4) is None
     assert record(cfg, 1, 3, b"E3", 10) == "recorded"
-    assert seal(cfg, 1, 5) == "sealed"
+    assert seal(cfg, 1, 5, cancelled=()) == "sealed"
     assert record(cfg, 1, 6, b"E6", 30) == "sealed"
     assert record(cfg, 1, 5, b"E5", 20) == "replay"
-    assert seal(cfg, 1, 5) == "replay" and seal(cfg, 1, 6) == "conflict"
+    assert seal(cfg, 1, 5, cancelled=()) == "replay" and seal(cfg, 1, 6, cancelled=()) == "conflict"
     assert candidates(cfg, 1, "last", 4) == ((10,3,2,4),(20,1,5,5))
     assert candidates(cfg, 1, "first", 4) == ((10,3,2,4),(40,1,1,1))
     assert candidates(cfg, 1, "last", 1) == ((20,1,5,5),)
     assert candidates(cfg, 1, "first", 10) == ((10,3,2,4),(20,1,5,5),(40,1,1,1))
-    assert record(cfg, 2, 1, b"E5", 30) == "recorded" and seal(cfg, 2, 1) == "sealed"
+    assert record(cfg, 2, 1, b"E5", 30) == "recorded" and seal(cfg, 2, 1, cancelled=()) == "sealed"
     assert candidates(cfg, 2, "last", 4) == ((30,1,1,1),)
-    assert seal(cfg, 3, 0) == "sealed" and candidates(cfg, 3, "last", 4) == ()
+    assert seal(cfg, 3, 0, cancelled=()) == "sealed" and candidates(cfg, 3, "last", 4) == ()
     print("last 4 events: A,A,A,B; candidates A/B once each; first 4 candidates A/D")
     print("replay stable; collision rejected; missing seq 3 blocks seal, late seq 6 does not rewrite it")
     print("different round isolated; empty sealed and unsealed distinguished; no winners selected")

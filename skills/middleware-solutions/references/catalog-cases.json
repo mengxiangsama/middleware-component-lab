@@ -2841,6 +2841,43 @@
     ]
   },
   {
+    "question": "活动按最后三次有效参与给资格，最后一笔撤销了，排在前面的 E 能递补吗？",
+    "index_cues": ["活动末次撤销后按有效次数递补"],
+    "scenarios": ["draw-window-candidates"],
+    "evidence": ["labs/mysql-draw-window-candidates/README.md", "labs/mysql-draw-window-candidates/verify_candidates.py", "labs/mysql-draw-window-candidates/schema.sql", "labs/mysql-draw-window-candidates/verify_cancelled.py", "labs/mysql-draw-window-candidates/verify.sh"]
+  },
+  {
+    "question": "前 N 次活动里第一个人取消了，先取前 N 条再删他，为什么会少一个候选？",
+    "index_cues": ["活动前N次先排除撤销再截窗"],
+    "scenarios": ["draw-window-candidates"],
+    "evidence": ["labs/mysql-draw-window-candidates/README.md", "labs/mysql-draw-window-candidates/verify_candidates.py", "labs/mysql-draw-window-candidates/schema.sql", "labs/mysql-draw-window-candidates/verify_cancelled.py", "labs/mysql-draw-window-candidates/verify.sh"]
+  },
+  {
+    "question": "同一会员参加两次只撤销一次，计算活动候选时还能保留另一条资格吗？",
+    "index_cues": ["活动撤销一次保留同人其他参与"],
+    "scenarios": ["draw-window-candidates"],
+    "evidence": ["labs/mysql-draw-window-candidates/README.md", "labs/mysql-draw-window-candidates/verify_candidates.py", "labs/mysql-draw-window-candidates/schema.sql", "labs/mysql-draw-window-candidates/verify_cancelled.py", "labs/mysql-draw-window-candidates/verify.sh"]
+  },
+  {
+    "question": "闭轮清单说最后一笔已撤销，但原事件没送来，可以直接封版吗？全部撤销和缺流水怎么区分？",
+    "index_cues": ["活动全撤销与缺序未封版"],
+    "scenarios": ["draw-window-candidates"],
+    "evidence": ["labs/mysql-draw-window-candidates/README.md", "labs/mysql-draw-window-candidates/verify_candidates.py", "labs/mysql-draw-window-candidates/schema.sql", "labs/mysql-draw-window-candidates/verify_cancelled.py", "labs/mysql-draw-window-candidates/verify.sh"]
+  },
+  {
+    "question": "同一轮活动两份撤销清单数量一样却不是同几笔，同时封版或换序重试会改名单吗？",
+    "index_cues": ["活动闭轮撤销清单竞争和重投"],
+    "scenarios": ["draw-window-candidates"],
+    "evidence": ["labs/mysql-draw-window-candidates/README.md", "labs/mysql-draw-window-candidates/verify_candidates.py", "labs/mysql-draw-window-candidates/schema.sql", "labs/mysql-draw-window-candidates/verify_cancelled.py", "labs/mysql-draw-window-candidates/verify.sh"]
+  },
+  {
+    "question": "活动已经封版并发放奖励，后来要撤销一笔，能自动改写名单、追回奖品并补发给递补的人吗？",
+    "index_cues": ["活动封版后自动追回奖品再补发"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["活动末次撤销后按有效次数递补"], "scenarios": ["draw-window-candidates"]}
+  },
+  {
     "question": "Quartz 错过触发仍占库存，怎么在跳过旧点后独立补扫，不错关已付也不重复释库？",
     "index_cues": [
       "Quartz 错过触发仍占库存",
