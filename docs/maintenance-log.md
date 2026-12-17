@@ -5944,3 +5944,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：16:02:38 起，OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。两次新例、一次旧发布回归通过。错证据或裁决回滚仍待核查；599 裁决和 598 到达真实争同一主键，仍暂停发布。第二份凭证确认后恢复 5100 入选，第 2 笔只发布一次，原事实、冲突和凭证保留。[命令与边界](../labs/mysql-wallet-bag-segment/README.md#confirmed-original-review)。无实际审批、改账、跨库、BI 或已导出名单撤回。
 - **Skill 和清理**：格式、54 场景与 641 个用例和临时项目发现正反通过，无模型调用。三个隔离 MySQL、下载、解包、驱动与临时检查文件清除；无镜像、新 JAR 或共享缓存变更。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/87d0e91c39cfa490f648497a8ae8f0eb9147017b) 与本记录非强制更新 main 后核对。
+
+## 2026-12-17 17:00（北京时间）· 日末卡价主备来源
+- **选题**：单源胜出报价已有冲突检查，补充[主备价龄、封账与回退](scenarios/card-price-as-of-day.md#preferred-quote-source)，隔离各来源序号，不能靠报价更贵或到得更晚裁决。
+- **实测**：17:01:55 起在 OpenAI 托管 Debian 13 x86_64，Python 3.12.16、SHA-512 核对的 ClickHouse 22.8.5.29。主源没封不能回退；合格主价 10.25 优先于备价 99，主价超龄才取备价 30；主或备的胜出同号冲突留空，零价保留，次日零点排除。新截止经较高源内序号见 12.5，旧截止不变；原单源快照回归通过。[运行命令](../labs/clickhouse-card-closing-price/README.md#preferred-quote-source)。未接真实来源、采集封账、生产或多源发布。
+- **Skill 与清理**：格式、54 场景、642 用例及临时发现正反通过，未实际调用模型。ClickHouse 实例及本轮下载、解包、检查文件已删，无镜像和新增 JAR，不碰共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/453acab4f65086908207603070e7e3f7d9583cb5) 与本记录非强制更新 main 后核对。
