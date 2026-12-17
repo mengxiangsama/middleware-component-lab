@@ -3,11 +3,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
+import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.store.NativeFSLockFactory;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 
-/** Single publisher, immutable directories, stable authoritative input during publication/startup. */
+/** Local cooperating publishers, immutable candidates, stable authority during publish/startup. */
 record CatalogRelease(long number, long revision, TitleCatalog.Rules rules, String directory) {
     CatalogRelease {
         if (number < 1 || revision < 1 || !directory.matches("candidate-[a-zA-Z0-9_-]+"))
@@ -63,34 +65,59 @@ record CatalogRelease(long number, long revision, TitleCatalog.Rules rules, Stri
         }
     }
 
-    // Only the initial setup may create a pointer. A missing pointer at runtime is a fault.
+    // All writers share the same persistent lock file, including initial deployment.
     void initialize(Path root, TitleCatalog.Snapshot source, Map<String, Set<String>> probes)
             throws IOException {
-        Path target = root.resolve("CURRENT");
-        if (number != 1 || !Files.notExists(target, NOFOLLOW_LINKS))
-            throw new IllegalStateException("not a new catalog");
-        Files.move(prepare(root, source, probes), target, ATOMIC_MOVE);
+        activate(root, () -> source, probes, true);
     }
 
-    // On retry verify the exact request again, even when it has already been published.
+    // Only use this overload for a snapshot already frozen by the caller.
     boolean publish(Path root, TitleCatalog.Snapshot source, Map<String, Set<String>> probes)
             throws IOException {
-        var staged = prepare(root, source, probes);
-        try {
-            return activate(root, staged);
-        } finally {
-            Files.deleteIfExists(staged);
-        }
+        return publish(root, () -> source, probes);
     }
 
-    private boolean activate(Path root, Path staged) throws IOException {
-        if (!equals(read(staged))) throw new IllegalStateException("different request");
+    @FunctionalInterface
+    interface Source {
+        TitleCatalog.Snapshot latest() throws IOException;
+    }
+
+    // Reload the authoritative input after acquiring the lock. Its owner must
+    // keep it stable through the pointer change; the file lock covers writers only.
+    boolean publish(Path root, Source source, Map<String, Set<String>> probes) throws IOException {
+        return activate(root, source, probes, false);
+    }
+
+    private boolean activate(Path root, Source source, Map<String, Set<String>> probes,
+                             boolean initial) throws IOException {
         Path target = root.resolve("CURRENT");
-        var live = current(root);
-        if (equals(live)) return false;
-        if (number != Math.incrementExact(live.number) || revision < live.revision)
-            throw new IllegalStateException("out of order");
-        Files.move(staged, target, ATOMIC_MOVE);
-        return true;
+        try (var dir = FSDirectory.open(root, NativeFSLockFactory.INSTANCE);
+             var lock = dir.obtainLock("publish.lock")) {
+            if (initial) {
+                if (number != 1 || !Files.notExists(target, NOFOLLOW_LINKS))
+                    throw new IllegalStateException("not a new catalog");
+            } else {
+                var live = current(root);
+                if (equals(live)) {
+                    // Recheck both the approved source and the actual index on replay.
+                    try (var checked = verified(root, source.latest(), probes)) {
+                        lock.ensureValid();
+                        return false;
+                    }
+                }
+                if (number != Math.incrementExact(live.number) || revision < live.revision)
+                    throw new IllegalStateException("out of order");
+            }
+
+            var staged = prepare(root, source.latest(), probes);
+            try {
+                if (!equals(read(staged))) throw new IllegalStateException("different request");
+                lock.ensureValid();
+                Files.move(staged, target, ATOMIC_MOVE);
+                return true;
+            } finally {
+                Files.deleteIfExists(staged);
+            }
+        }
     }
 }

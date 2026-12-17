@@ -294,7 +294,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | Spring Kafka 已拉到同仓后续消息时怎样不越过失败记录 | [Spring Kafka 混合批次](labs/spring-kafka-mixed-poll-failure/README.md)，实测按分区提交与同组接手。 |
 | 商品已经按低价排前面，怎样让搜索筛选和展示同价 | [Lucene 价格字段更新](labs/lucene-price-representation-update/README.md)，对照只改排序与完整文档替换。 |
 | 夏令时回拨时发货看板怎样区分两个 01:00 | [Python zoneinfo 小时桶](labs/zoneinfo-shipment-repeated-hour/README.md)，对照总额正确但分桶错误。 |
-| 中文商品标题和精确 SKU 怎样分别检索 | [Lucene SmartCN](labs/lucene-smartcn-catalog-title/README.md)，核对分词对齐和 SKU 前导零。 |
+| 中文商品标题和精确 SKU 怎样分别检索 | [Lucene SmartCN](labs/lucene-smartcn-catalog-title/README.md)，核对分词对齐和 SKU 前导零。多个任务同时切换目录看[同机商品索引发布](docs/scenarios/product-title-search.md#local-publishers)。 |
 | 球星卡标题相似时怎样避免串到错误价格记录 | [RapidFuzz 候选和目录校验](labs/rapidfuzz-card-catalog-gate/README.md)，对照同分候选、版本和评级。 |
 | 发货头生成主键后怎样保证同 SKU 明细不串单 | [MyBatis 生成键](labs/mybatis-shipment-generated-keys/README.md)，对照普通插入、批处理 flush 和整单回滚。 |
 | 逐行发货文件太长时怎样拒绝不完整报表 | [Go Scanner](labs/go-scanner-shipment-report/README.md)，对照 2 件假成功和完整 14 件。 |

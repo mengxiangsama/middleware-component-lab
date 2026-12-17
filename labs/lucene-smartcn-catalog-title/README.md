@@ -95,7 +95,7 @@ PASS disk reopen and rollback: old directory would restore 000123-2; source 2 ke
 
 ### 在发布和启动入口接入
 
-1. **固定输入。** 由外部流程保证单发布者，发布和启动验收时冻结源版本。用 [TitleCatalog.build](TitleCatalog.java) 在同一私有根目录生成候选。Lucene 的 `commit()` 让目录有可读提交。由应用另记发布号，源版本 2 可以先用标准分词发布为第 2 版，再用 SmartCN 发布为第 3 版。
+1. **固定输入。** 本节按单个发布者演示，发布和启动验收时冻结源版本。若有多个进程会更新同一指针，另看[同机发布互斥](#local-publishers)。用 [TitleCatalog.build](TitleCatalog.java) 在同一私有根目录生成候选。Lucene 的 `commit()` 让目录有可读提交。由应用另记发布号，源版本 2 可以先用标准分词发布为第 2 版，再用 SmartCN 发布为第 3 版。
 2. **记录发布决定。** [CatalogRelease](CatalogRelease.java) 把发布号、源版本、分词规则和候选目录名写成一行，例如 `3 2 SMART_CN candidate-123`。在外部保留经批准的完整请求，重试沿用同一目录。只有全新目录首次部署调用 `initialize`。后续 `publish` 先重开候选，核对元数据、所有 SKU 和标题、短语命中集合。通过后在同目录写临时文件，正常升级须紧接当前发布号且源版本不得倒退，最后用 `ATOMIC_MOVE` 替换 `CURRENT`。
 3. **启动搜索。** 在开启流量前调用 `recover`。它按指针载入匹配的读者和分析器，重新验证可信源和查询结果。只要有一项失败就不返回视图。运行中的视图不会自行跟随文件变化，恢复后仍须按既有商品更新流程处理后续变更。这里只在没有并发请求时关闭视图。
 
@@ -141,6 +141,73 @@ PASS restart release 4: Apple=[000123-1], Samsung=[000123-3], deleted 000123-2 a
 
 第 1 版中三件商品都命中「苹果手机」。第 2 版起核对改名、删除和 SKU 前导零。故障对照还把同数、同标题、元数据标为 SmartCN 的目录换成实际按单字分词的索引，启动时短语核对失败。第 4 版重建后再开新进程通过。
 
-**边界**　只验证单机、串行、合成小目录和进程中断。原子替换已有文件依赖文件系统实现。没有验证掉电持久性、多发布者竞争、跨节点追平、外部审批或全量回档。若指针与源一起回退，或同一源版本下被换回另一份完整有效的旧发布记录，单靠本地校验不能判定哪次审批最新。
+**本节边界**　这组重启用例只验证单机、串行、合成小目录和进程中断。原子替换已有文件依赖文件系统实现。没有验证掉电持久性、多发布者竞争、跨节点追平、外部审批或全量回档。若指针与源一起回退，或同一源版本下被换回另一份完整有效的旧发布记录，单靠本地校验不能判定哪次审批最新。
 
 [Lucene 提交元数据](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/IndexCommit.html) · [JDK 21 文件移动](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) · [JDK 21 Runtime.halt](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Runtime.html)
+
+<a id="local-publishers"></a>
+## 定时重建与人工重试同时发布，怎样保住已切换的商品目录？
+
+**解决什么业务问题？** 发布号只能对应一个确定的目录。两个任务各自写完索引，即使只用原子移动，也可能先后把不同的第 2 版写进 `CURRENT`。后到任务重复了同一发布号，搜索结果和先前收到的发布回执却对不上。
+
+**建议怎么使用？** 在[单机商品搜索](../../docs/scenarios/product-title-search.md#local-publishers)中允许并行构建不同目录，所有写入发布指针的进程统一使用 [CatalogRelease](CatalogRelease.java)。需要支持操作系统文件锁和同目录原子替换的私有本地文件系统。接入前先停用绕开此入口的旧脚本。
+
+### 接入顺序
+
+1. 为每次构建生成独立候选。Lucene 的索引写锁保护各自的候选目录，多个候选不会借此互斥。审批通过后保留原请求和不可变目录。只有真正首次部署才调用 `initialize`，不要用它补写丢失的 `CURRENT`。
+2. 在目录根使用 `FSDirectory` 和 `NativeFSLockFactory` 取得同一把 `publish.lock`。持锁期间检查初始化条件或当前发布，随后调用 `Source.latest()`，核对目录和业务探测结果。重试也需重新验证。临时指针写完再检查锁有效性，最后用 `ATOMIC_MOVE` 替换。全量核对期间其他发布者无法进入，建议给数据读取设超时。
+3. 文件锁只能约束协作的发布进程。商品源需要独立保证快照可信，读取到完成替换期间不能换版。若源已经冻结，可直接传入该快照。候选过旧时停止切换，重建后重新审批。启动时按[重启流程](#restart-selection)验证指针和查询结果。运行中的读者需另行刷新。
+4. 保留锁文件，不按文件是否存在判断持锁。所有仍被读者、已批准请求或待确认发布引用的目录都要保留。不要在持锁期间回收另一个进程正在准备的目录。
+
+下面的 Java 片段和 [TitleCatalog](TitleCatalog.java) 在同一包，使用 `java.nio.file.*`、`java.util.*`，方法允许抛出 `IOException`。`root` 是已有[第 1 版商品](VerifyRestart.java)的独立实验根目录。用未使用过的 `request-2` 文件演示保存批准请求。**重试从读取原请求开始**，无需重新构建。实项目应由可信发布记录提供批准内容。
+
+```java
+var source = new TitleCatalog.Snapshot(2, Map.of(
+        "000123-1", "苹果手机 保护套", "000123-3", "三星手机 数据线"));
+var probes = Map.of("苹果手机", Set.of("000123-1"), "三星手机", Set.of("000123-3"));
+var plan = new TitleCatalog.Plan(2, source, TitleCatalog.Rules.SMART_CN);
+var dir = TitleCatalog.build(root, plan);
+var request = new CatalogRelease(2, source.revision(), plan.rules(), dir.getFileName().toString());
+Files.writeString(root.resolve("request-2"), request.encode(), StandardOpenOption.CREATE_NEW);
+
+// 演示期间数据已冻结。实际接入时在回调内读取权威版本及完整商品目录。
+CatalogRelease.Source authority = () -> source;
+System.out.println("switched=" + request.publish(root, authority, probes));
+var retry = CatalogRelease.read(root.resolve("request-2"));
+System.out.println("replay=" + retry.publish(root, authority, probes));
+try (var view = CatalogRelease.recover(root, authority.latest(), probes)) {
+    System.out.println(view.phrase("三星手机") + " deleted=" + view.exact("000123-2"));
+}
+```
+
+期望依次输出 `switched=true`、`replay=false`、`[000123-3] deleted=0`。两次发布成功返回时，第一次切换目录，第二次确认原请求仍在生效。
+
+| 观察到的结果 | 发布任务怎样处理 |
+| --- | --- |
+| `LockObtainFailedException` | 检查是否有其他发布者，有限退避后按原请求重试。持续失败时核对锁实现、路径和权限，不能删除锁文件强行接管。 |
+| 发布号相同，规则或目录不同 | 拒绝覆盖。即使标题相同，重新构建出来的目录也有不同身份。核清哪份获批后再安排下一版。 |
+| 指针可能已移动，未收到回执 | 重读完整指针，对照最新商品快照和搜索结果。完全相同且验收通过时重试返回 `false`。若已推进到更高发布号，当前指针无法证明旧请求当时是否成功，需查外部历史。 |
+| 其他 I/O 异常、指针缺失或源数据不符 | 暂停自动发布，按[故障核对](#restart-selection)处理。旧视图不再符合商品快照时不得用于新请求。 |
+
+### 实测与复现
+
+沿用本页的 JDK 21、curl、摘要工具和[三份 JAR 的固定摘要](artifacts.txt)。从仓库根运行。脚本创建独立临时目录，先复跑分词、切换和重启，再运行竞争测试。已预取三份依赖时可指定 `LAB_LUCENE_JARS`。
+
+```sh
+sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
+```
+
+2026-12-17，北京时间，macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。在线下载一次、本地预取两次，核验 SHA-256 和业务断言均通过。另在独立测试目录编译运行上方接入片段。
+
+[竞争测试](VerifyPublishers.java)用父子 JVM 访问同一临时根目录，子进程在指定位置发就绪信号，父进程确认后再竞争。无锁对照在两边都读过第 1 版时放行，两个候选目录都能被选中。正式路径在持锁读取快照时暂停子进程，分别验证完成发布和强制终止。后者在移动前终止，锁文件留在原位，另一进程用原请求接续。最后由新 JVM 重读第 3 版。
+
+```text
+PASS unlocked control: release 2 SMART_CN overwritten by release 2 STANDARD
+PASS revision 2 blocked a stale release 2 built before deletion
+PASS busy: rival, exact retry and initialize blocked; release 2 SMART_CN won
+PASS exact replay unchanged; same number with other rules or directory refused
+PASS holder killed: lock file retained, release 2 intact; original request installed 3 once
+PASS fresh JVM: release 3 STANDARD, Apple=[000123-1], Samsung=[000123-3], deleted=0
+```
+
+合成小目录。未验证源持续变更、外部审批、已打开读者的跨进程刷新、网络文件系统、跨节点互斥、掉电或整机回档。[Lucene 本地文件锁](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/store/NativeFSLockFactory.html) · [获取目录锁](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/store/Directory.html) · [上游锁测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/store/TestNativeFSLockFactory.java) · [JDK 文件移动](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html) · [子进程终止与等待](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Process.html)

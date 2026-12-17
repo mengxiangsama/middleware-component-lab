@@ -5988,5 +5988,48 @@
       "labs/postgres-dock-slot-exclusion/capacity_change.py",
       "labs/postgres-dock-slot-exclusion/verify_capacity_change.py"
     ]
+  },
+  {
+    "question": "商品搜索两个发布进程都打算上第 2 版，一个切换中文分词，一个保留旧规则，怎样避免后写覆盖？",
+    "index_cues": ["商品搜索同机双发布者同号覆盖"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyPublishers.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/README.md"]
+  },
+  {
+    "question": "两个子目录各有写锁，为什么商品搜索 CURRENT 还是会被另一份目录替换？",
+    "index_cues": ["商品索引目录各自有锁仍覆盖"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyPublishers.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/README.md"]
+  },
+  {
+    "question": "同一台机器上，商品搜索发布进程被强停，publish.lock 文件还在，原发布请求还能接着用吗？",
+    "index_cues": ["商品分词发布强停后锁文件残留"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyPublishers.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/README.md"]
+  },
+  {
+    "question": "商品目录发布回执丢了，同号重建一个内容相同的新目录再提交，算重试吗？",
+    "index_cues": ["商品索引同号不同目录重试"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyPublishers.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/README.md"]
+  },
+  {
+    "question": "商品已经改名并删除旧 SKU，另一个任务早先构建的分词目录排到发布时还可以切上去吗？",
+    "index_cues": ["商品旧索引拿到锁后源已更新"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyPublishers.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/README.md"]
+  },
+  {
+    "question": "商品搜索正在发布，另一进程同时做首次初始化，会抢走 CURRENT 吗？",
+    "index_cues": ["商品搜索初始化与发布竞争"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-smartcn-catalog-title/CatalogRelease.java", "labs/lucene-smartcn-catalog-title/VerifyPublishers.java", "labs/lucene-smartcn-catalog-title/verify.sh", "labs/lucene-smartcn-catalog-title/README.md"]
+  },
+  {
+    "question": "两台搜索机各自用本地盘和发布锁，能自动选主并把已删除的商品同步到所有机房吗？",
+    "index_cues": ["跨机房商品搜索本地锁自动选主追平"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品搜索同机双发布者同号覆盖"], "scenarios": ["product-title-search"]}
   }
 ]

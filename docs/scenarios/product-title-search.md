@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
 | 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
-| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换分析规则需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection) |
+| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换分析规则需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
 **先区分症状。** 旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
@@ -90,7 +90,27 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --cutover
 2. 服务启动先 `recover` 后接流量。索引中的源版本落后、短语不符或指针丢失时保持未就绪。指针缺失要人工核对发布记录。指针可信而索引损坏时，按最新数据重建、递增发布号，再重启核对。
 3. 在仓库根运行 `sh labs/lucene-smartcn-catalog-title/verify.sh --restart`。见[依赖、接入代码和实测输出](../../labs/lucene-smartcn-catalog-title/README.md#restart-selection)、[分进程脚本](../../labs/lucene-smartcn-catalog-title/verify.sh)与[中断及故障断言](../../labs/lucene-smartcn-catalog-title/VerifyRestart.java)。
 
-2026-12-17，macOS arm64、JDK 21.0.5、Lucene 10.6.0。替换前后强停分别恢复第 2 版标准分词、第 3 版 SmartCN。换入标错分词的索引被拦截，重建第 4 版后「苹果手机」只命中 `000123-1`，「三星手机」只命中改名的 `000123-3`，已删除的 `000123-2` 仍查不到。只测单机串行与小目录，未测掉电、多节点、并发发布或全量回档。
+2026-12-17，macOS arm64、JDK 21.0.5、Lucene 10.6.0。替换前后强停分别恢复第 2 版标准分词、第 3 版 SmartCN。换入标错分词的索引被拦截，重建第 4 版后「苹果手机」只命中 `000123-1`，「三星手机」只命中改名的 `000123-3`，已删除的 `000123-2` 仍查不到。这组重启用例只测单机串行与小目录，未测掉电、多节点、并发发布或全量回档。
+
+<a id="local-publishers"></a>
+## 两个进程同时发布商品索引，会不会都成功，最后又换回旧分词？
+
+**解决什么业务问题？** 定时重建和人工重试都看到第 1 版，各自准备发布第 2 版。一个目录采用 SmartCN，另一个采用标准分词。每次都原子替换 `CURRENT`，仍可能让慢任务覆盖先发布的目录。商品已经改名或删除时，还得防止旧快照重新上线。
+
+**建议怎么使用？** 如果所有发布任务在同一台机器、同一个本地目录内运行，让初始化、升级和重试共用根目录的 `publish.lock`。同一时刻只允许一个发布者检查并替换指针。若调度层已保证唯一发布者，沿用[重启选版流程](#restart-selection)即可。只切换同一 JVM 的查询视图，参考[进程内热切换](#analyzer-cutover)。多台机器各自持有本地锁无法协调发布。
+
+1. 用 [TitleCatalog.build](../../labs/lucene-smartcn-catalog-title/TitleCatalog.java) 在独立目录建索引。审批时记录发布号、商品快照版本、分词规则和目录名，保留不可变候选与原始请求。同一发布号的选择须由业务审批，抢到锁不代表获准变更。
+2. 让发布任务调用 [CatalogRelease.publish](../../labs/lucene-smartcn-catalog-title/CatalogRelease.java)。取得锁后重读 `CURRENT`，再从权威来源取最新完整商品快照，核对每个 SKU、标题、分词和探测查询。数据必须保持稳定直到替换完成。验证占用锁的时间越长，其他发布者越容易遇到忙。
+3. 锁忙时保留原请求，退避后有限重试。若另一个目录已占用同号，停止重试并核对审批。不要自动递增发布号。收到结果前进程退出时，先核对当前指针和实际命中，再决定是否重试。锁文件可以留下，不要手动删除。
+4. 重启使用 `recover` 验收当前发布，再开放搜索。已打开的读者不会自动跟随指针。若仍读到删除前的源版本，先保持未就绪，再从最新快照重建。
+
+使用 JDK 21、curl、SHA-256 工具、支持文件锁和原子替换的本地文件系统，在仓库根运行以下命令。
+
+```sh
+sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
+```
+
+2026-12-17 在 macOS arm64、OpenJDK 21.0.5、Lucene 10.6.0 上[实测多个 JVM 竞争](../../labs/lucene-smartcn-catalog-title/VerifyPublishers.java)。未加锁时第 2 版被同号覆盖。共用锁时只有 SmartCN 请求切换成功。下一次发布被强停后按原请求接续，第 3 版改回标准分词，精确 SKU 保留前导零，已删除的 `000123-2` 仍无命中。见[接入代码、输出和边界](../../labs/lucene-smartcn-catalog-title/README.md#local-publishers)与[运行脚本](../../labs/lucene-smartcn-catalog-title/verify.sh)。未验证网络盘、跨机选主、断电持久性或源数据与指针同时回退。
 
 <a id="mysql-title-projection"></a>
 
