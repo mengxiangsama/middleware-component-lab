@@ -15,7 +15,7 @@
 
 ### 运行及核对
 
-Linux x86_64 非 root，Python 3.11+、pip、curl、dpkg-deb、sha256sum。命令为独立测试下载并校验 MySQL 8.0.46 Server 与 libaio，安装 PyMySQL 1.1.2；不使用生产连接。用虚拟环境安装依赖。连接断开时生产端应查同一预览回执再重试，不应生成新确认号；生产接入还需补授权、超期/归档、有限死锁重试和错误响应。
+非 root，Python 3.11+、pip、curl。Linux x86_64 需要 dpkg-deb、sha256sum 和脚本下载的 libaio。macOS arm64 需要 tar 和 shasum。脚本为独立测试下载并校验 MySQL 8.0.46，安装 PyMySQL 1.1.2，只连接临时实例。用虚拟环境安装依赖。连接断开时生产端应查同一预览回执再重试，不应生成新确认号；生产接入还需补授权、超期/归档、有限死锁重试和错误响应。
 
 ```sh
 python3 -m venv .venv
@@ -40,3 +40,9 @@ python -B -m unittest discover -s labs/sklearn-catalog-category-review -v
 2026-12-16，北京时间 18:00 轮，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46/InnoDB，PyMySQL 1.1.2 回环 TLS，scikit-learn 1.8.0。只用合成目录，未接实际商城、LLM、Spring AI、生产权限或压测，也未执行真实商品发布。
 
 参考：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[InnoDB 8.0.46 源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/storage/innobase/row/row0sel.cc)、[锁等待关系](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)、[scikit-learn 1.8 文本示例](https://scikit-learn.org/1.8/auto_examples/text/plot_document_classification_20newsgroups.html)、[Spring AI 结构化输出](https://docs.spring.io/spring-ai/reference/api/structured-output.html)。
+
+<a id="mac-approval"></a>
+
+### 在 Mac 上回归类目建议确认
+
+2026-12-18，macOS 26.5 arm64、CPython 3.13.7、scikit-learn 1.8.0、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB 回环 TLS。运行上面的命令，先复用已校验的发行包，再通过[共享脚本](../mysql-commission-settlement/mysql-macos-env.sh)全新下载，结果一致。上表断言全部通过，观察到 `category PRIMARY record wait`，提交前回滚为 0 张回执，重新确认写入 `cards/rev 6` 与唯一回执，原号重放仍返回 6。临时实例退出并清理数据后输出 `temporary instance removed`。仅用合成数据，本次未重跑 Linux 分支，未接生产。排序器的[同名跨集检查](../sklearn-catalog-category-review/README.md#title-leakage)另在离线评估执行。

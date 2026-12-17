@@ -48,7 +48,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 如需保存运营选中的类目，先核对预览时的商品与类目版本。参见 [商品类目预览与人工确认](../scenarios/catalog-category-approval.md)，包含 scikit-learn 候选联调 MySQL。
 
-评估[标题推荐的阈值与人工复核量](../scenarios/catalog-category-approval.md#category-policy-holdout)时按商品族隔离校准和留出，门禁未通过不放行。
+评估[标题推荐的阈值与人工复核量](../scenarios/catalog-category-approval.md#category-policy-holdout)时按商品族隔离校准和留出，门禁未通过不放行。标题只改大小写或全半角时，先查[三组样本是否重名](../scenarios/catalog-category-approval.md#title-leakage)。
 
 ## OpenSearch
 

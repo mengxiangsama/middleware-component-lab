@@ -13,11 +13,24 @@ class Row:
 
 
 def validate_splits(reference, calibration, holdout):
-    for left, right in combinations((reference, calibration, holdout), 2):
-        if {r.family for r in left} & {r.family for r in right}:
-            raise ValueError("product family crosses splits")
-        if {normalized(r.title) for r in left} & {normalized(r.title) for r in right}:
-            raise ValueError("normalized exact title crosses splits")
+    keys = []
+    for name, rows in (("reference", reference), ("calibration", calibration), ("holdout", holdout)):
+        if not rows:
+            raise ValueError(f"empty evaluation split ({name})")
+        families, titles = set(), set()
+        for row in rows:
+            title = normalized(row.title or "")
+            family = (row.family or "").strip()
+            if not family or not title:
+                raise ValueError(f"missing product family or title ({name})")
+            families.add(family)
+            titles.add(title)
+        keys.append((name, families, titles))
+    for (left, families, titles), (right, other_families, other_titles) in combinations(keys, 2):
+        if families & other_families:
+            raise ValueError(f"product family crosses splits ({left}, {right})")
+        if titles & other_titles:
+            raise ValueError(f"normalized exact title crosses splits ({left}, {right})")
 
 
 def evaluate(ranker, rows, minimum, margin):
@@ -70,28 +83,33 @@ HOLDOUT = (
 )
 
 
+def assess(reference, calibration, holdout, policies):
+    """Validate before fitting, choose on calibration, then score the holdout once."""
+    reference, calibration, holdout = tuple(reference), tuple(calibration), tuple(holdout)
+    validate_splits(reference, calibration, holdout)
+    if any(not row.category for row in reference):
+        raise ValueError("unlabeled reference example")
+    ranker = CatalogRanker([(r.category, r.title) for r in reference])
+    default = evaluate(ranker, calibration, .24, .08)
+    policy = choose(ranker, calibration, policies)
+    if policy is None:
+        raise ValueError("no safe calibration policy")
+    calibrated = evaluate(ranker, calibration, *policy)
+    tested = evaluate(ranker, holdout, *policy)
+    return default, policy, calibrated, tested
+
+
 def main():
-    validate_splits(REFERENCE, CALIBRATION, HOLDOUT)
-    for leak in (Row("cards-blue", "球星签名藏品", "cards"),
-                 Row("another-family", "  球星签名收藏卡盒  ", "cards")):
-        try:
-            validate_splits(REFERENCE, CALIBRATION + (leak,), HOLDOUT)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("leakage not refused")
-    ranker = CatalogRanker([(r.category, r.title) for r in REFERENCE])
-    default = evaluate(ranker, CALIBRATION, .24, .08)
+    default, policy, calibrated, tested = assess(
+        REFERENCE, CALIBRATION, HOLDOUT, [(0.24, 0.08), (0.85, 0.08), (0.95, 0.08)]
+    )
     assert default == (3, 1, 1), default
-    policy = choose(ranker, CALIBRATION, [(0.24, 0.08), (0.85, 0.08), (0.95, 0.08)])
     assert policy == (0.85, 0.08), policy
-    calibrated = evaluate(ranker, CALIBRATION, *policy)
     assert calibrated == (2, 0, 3), calibrated
-    tested = evaluate(ranker, HOLDOUT, *policy)
     assert tested == (1, 1, 2), tested
     # Policy for this demo, not a statistical production threshold.
     assert not (tested[1] == 0 and tested[0] > 0), "the rollout gate should stay closed"
-    print("reference/calibration/holdout family and normalized-title leaks rejected")
+    print("reference/calibration/holdout passed family and normalized-title checks")
     print("correct, unsafe, review: calibration default", default, "fixed policy", policy, calibrated)
     print("independent holdout", tested, "=> no rollout; keep manual-only, do not retune on holdout")
 

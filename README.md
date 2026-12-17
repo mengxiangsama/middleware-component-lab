@@ -322,7 +322,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 同 SKU 共享报价加载时怎样隔离一个调用的超时 | [Caffeine AsyncCache](labs/caffeine-async-caller-timeout/README.md)，比较共享 Future 与独立等待视图。 |
 | 归档以后当前发货日志怎么没新记录了 | [logrotate 轮转后重开](labs/logrotate-shipment-file-reopen/README.md)，核对旧描述符与新文件的请求号。 |
 | 发货 Excel 的合计公式缓存过期怎样重新核对 | [openpyxl 公式缓存](labs/openpyxl-shipment-formula-cache/README.md)，核对缓存 10 分和计算 14 分。 |
-| 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。 |
+| 中文商品类目推荐怎样在低分或同分时交给人工 | [scikit-learn TF-IDF 类目预览](labs/sklearn-catalog-category-review/README.md)，核对命中、陌生标题及同名歧义。评估新品前先查[类目样本是否跨组重名](docs/scenarios/catalog-category-approval.md#title-leakage)。 |
 | 订单落库后怎样可靠地向其他服务发布消息 | [RocketMQ 事务消息实验](#run-locally)，启动 Broker 和示例应用，用 HTTP 请求观察提交、回滚、事务回查和消费去重。 |
 | 订单付款截止后怎样触发一次检查 | [RocketMQ 延时与定时消息](docs/components/messaging.md#订单定时消息)，用 Broker 和 Java 客户端对照计划投递、实际存储与消费时间。 |
 | 订单库和库存库怎样一起提交或回滚 | [Apache Seata AT + PostgreSQL](labs/seata-at-jdbc/README.md)，准备 JDK 25 和 Seata Server 后运行 `./mvnw -B -ntp -f labs/seata-at-jdbc/pom.xml -Dservice.default.grouplist=127.0.0.1:38091 clean verify`，核对订单、库存与回滚日志。 |

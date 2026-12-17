@@ -22,3 +22,13 @@
 按可信商品族分开参考、校准和独立留出样本，不按单条 SKU 随机拆。校准选定阈值之后，独立报告「建议正确、建议错类、人工复核」；没过门槛就不放行，并准备新的留出再测。
 
 [流程、命令与实测](../../labs/sklearn-catalog-category-review/README.md#category-policy-holdout) · [分组校验、真实打分和门禁](../../labs/sklearn-catalog-category-review/verify_eval.py)。scikit-learn 1.8.0 合成案例中，校准零错推仍有留出配件错类。未验证生产准确率，也不替代确认接口的版本检查。
+
+<a id="title-leakage"></a>
+
+## 换了 SKU，标题只改大小写，类目测试全对能上线吗？
+
+先暂停放行。若目的是衡量新品，按可信商品族拆组，并在训练前用[排序器的标题处理](../../labs/sklearn-catalog-category-review/rank_catalog.py)检查三组间的同名样本。只分 SKU 或商品族会漏掉换号重刊。只看分数也分不清新品与同名老款。确实要测老款时单列结果。核实同款后重新分组并换独立留出，保留参考集内部跨类同名触发的人工复核。
+
+- [离线评估入口](../../labs/sklearn-catalog-category-review/verify_eval.py)先固定三组输入，再检查族号及 NFKC、空白、小写归一后的标题。任意两组重合就拒绝本批，不给分。运行 `python3 -B -m unittest discover -s labs/sklearn-catalog-category-review -v` 和 `python3 -B labs/sklearn-catalog-category-review/verify_eval.py`。参见[最小依赖、对照命令和输出](../../labs/sklearn-catalog-category-review/README.md#title-leakage)及[回归样本](../../labs/sklearn-catalog-category-review/test_eval.py)。
+- 2026-12-18，macOS arm64、scikit-learn 1.8.0，合成对照中全角大写与半角小写同名从满分误放变为拟合前拒绝。原留出仍为 1 正确、1 错推、2 人工，保持人工复核。近似标题加“礼装”仍可满分，不能据此证明自动识别同款或生产准确率。
+- 同日单独运行 `sh labs/mysql-catalog-category-approval/verify.sh`，用同一排序器联调 MySQL 8.0.46 和 PyMySQL 1.1.2，[确认旧预览阻断、回滚与回执重放](../../labs/mysql-catalog-category-approval/README.md#mac-approval)。离线检查不需要数据库，评估结果也不授权写库。

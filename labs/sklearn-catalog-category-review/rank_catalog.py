@@ -6,7 +6,8 @@ from sklearn.metrics.pairwise import linear_kernel
 
 
 def normalized(name: str) -> str:
-    return " ".join(normalize("NFKC", name).strip().split())
+    # Match the previous TF-IDF preprocessor (str.lower, not casefold).
+    return " ".join(normalize("NFKC", name).split()).lower()
 
 
 @dataclass(frozen=True)
@@ -19,13 +20,15 @@ class Candidate:
 class CatalogRanker:
     def __init__(self, examples: list[tuple[str, str]]):
         self.examples = tuple(examples)
-        if len({category for category, _ in examples}) < 2:
+        if len({category for category, _ in self.examples}) < 2:
             raise ValueError("need at least two categories")
-        self.vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(2, 3), norm="l2")
-        self.vectors = self.vectorizer.fit_transform([normalized(title) for _, title in examples])
+        self.vectorizer = TfidfVectorizer(
+            analyzer="char", ngram_range=(2, 3), norm="l2", preprocessor=normalized, lowercase=False
+        )
+        self.vectors = self.vectorizer.fit_transform([title for _, title in self.examples])
 
     def preview(self, title: str, *, minimum=0.24, margin=0.08):
-        query = self.vectorizer.transform([normalized(title)])
+        query = self.vectorizer.transform([title])
         best_by_category = {}
         for (category, exemplar), score in zip(self.examples, linear_kernel(query, self.vectors)[0]):
             candidate = Candidate(category, exemplar, float(score))

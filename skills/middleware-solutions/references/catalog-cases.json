@@ -5658,6 +5658,37 @@
     }
   },
   {
+    "question": "商品类目评估换了 SKU 和商品族，标题只改了英文大小写，测试全对能上线吗？",
+    "index_cues": ["类目测试标题只改大小写"],
+    "scenarios": ["catalog-category-approval"],
+    "evidence": ["labs/sklearn-catalog-category-review/README.md", "labs/sklearn-catalog-category-review/rank_catalog.py", "labs/sklearn-catalog-category-review/verify_eval.py", "labs/sklearn-catalog-category-review/test_eval.py"]
+  },
+  {
+    "question": "类目推荐里全角品牌名和半角品牌名分别出现在参考集和留出集，满分算新品命中吗？",
+    "index_cues": ["类目推荐全角半角跨集同名"],
+    "scenarios": ["catalog-category-approval"],
+    "evidence": ["labs/sklearn-catalog-category-review/README.md", "labs/sklearn-catalog-category-review/rank_catalog.py", "labs/sklearn-catalog-category-review/verify_eval.py", "labs/sklearn-catalog-category-review/test_eval.py"]
+  },
+  {
+    "question": "商品类目阈值还没选，怎么发现校准集和留出集用了同名商品？",
+    "index_cues": ["类目校准和留出同名"],
+    "scenarios": ["catalog-category-approval"],
+    "evidence": ["labs/sklearn-catalog-category-review/README.md", "labs/sklearn-catalog-category-review/rank_catalog.py", "labs/sklearn-catalog-category-review/verify_eval.py", "labs/sklearn-catalog-category-review/test_eval.py"]
+  },
+  {
+    "question": "商品名多了礼装两个字，类目相似度还是满分，能证明系统识别出同款了吗？",
+    "index_cues": ["类目标题加礼装仍满分"],
+    "scenarios": ["catalog-category-approval"],
+    "evidence": ["labs/sklearn-catalog-category-review/README.md", "labs/sklearn-catalog-category-review/rank_catalog.py", "labs/sklearn-catalog-category-review/verify_eval.py", "labs/sklearn-catalog-category-review/test_eval.py"]
+  },
+  {
+    "question": "能自动跨商家识别所有换图改名的同款商品，并把真实目录的类目准确率担保到 99% 吗？",
+    "index_cues": ["自动识别所有换图改名同款并担保生产准确率"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["类目测试标题只改大小写"], "scenarios": ["catalog-category-approval"]}
+  },
+  {
     "question": "商品类目阈值如何校准，同族跨训练测试会泄漏吗，配件高分错类留出阻挡上线怎么办？",
     "index_cues": [
       "商品类目阈值如何校准",
