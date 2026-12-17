@@ -6328,5 +6328,21 @@
       "labs/clickhouse-box-visit-attribution/closed_report.py",
       "labs/clickhouse-box-visit-attribution/verify_closed_report.py"
     ]
+  },
+  {
+    "question": "Nacos提前推文案但MySQL未审批，冷启动按什么批准版本渲染横幅和详情？",
+    "index_cues": [
+      "Nacos提前推文案未审批",
+      "冷启动按MySQL批准"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/mysql-promotion-release-authority/README.md",
+      "labs/mysql-promotion-release-authority/NacosAuthority.java",
+      "labs/mysql-promotion-release-authority/run.py",
+      "labs/nacos-startup-config-gate/verify.sh"
+    ]
   }
 ]

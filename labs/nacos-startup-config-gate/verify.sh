@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 case "${1:-}" in
-    ""|--readiness) test "$#" -le 1 ;;
-    *) echo "usage: verify.sh [--readiness]" >&2; exit 2 ;;
+    ""|--readiness|--promotion-authority) test "$#" -le 1 ;;
+    *) echo "usage: verify.sh [--readiness|--promotion-authority]" >&2; exit 2 ;;
 esac
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/nacos-startup.XXXXXXXX")
@@ -80,6 +80,11 @@ until curl --noproxy '*' -fsS --max-time 2 "$base/nacos/v3/admin/core/state/read
 done
 curl --noproxy '*' -fsS --max-time 4 "$base/nacos/v3/admin/core/state" |
     grep -Eq '"version"[[:space:]]*:[[:space:]]*"3\.3\.1"'
+if [ "${1:-}" = --promotion-authority ]; then
+    TMPDIR="$tmp" NACOS_LAB_BASE="$base" NACOS_LAB_JAVA_LIB="$tmp/lib" \
+        sh "$lab/../mysql-promotion-release-authority/verify.sh" --nacos
+    exit 0
+fi
 printf 'gate.revision=12\ngate.datasource=orders-primary\ngate.redis=orders-cache\n' > "$tmp/remote.properties"
 curl --noproxy '*' -fsS --max-time 5 "$base/nacos/v3/admin/cs/config" \
     -d namespaceId=public -d groupName=ORDERS -d dataId=orders.properties \

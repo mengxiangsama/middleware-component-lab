@@ -8,8 +8,8 @@ import java.util.Arrays;
 import java.util.Map;
 
 public final class ReleaseCheck {
-    private static final String DB = "promotion_lab";
-    private static final String KEY = "promotion:id-ID";
+    static final String DB = "promotion_lab";
+    static final String KEY = "promotion:id-ID";
     private static final String FORMAT = "{0} sampai {1}; minimum {2,number,#,##0.00}; sisa {3,number,#,##0.00}";
     record Approved(long revision, byte[] hash, byte[] body) {}
 

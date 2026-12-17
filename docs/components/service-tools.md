@@ -18,7 +18,7 @@
 
 [启动配置来源门禁](../../labs/nacos-startup-config-gate/README.md)：远端读取与 Spring 最终绑定分别核对。错 Data ID 或意外覆盖可以立即退出；保留诊断进程时，见[活着但不接流量](../scenarios/nacos-startup-config-gate.md#orders-readiness)。
 
-[活动提示模板热更新](../scenarios/localized-promotion-template.md#nacos-listener)通过真实 Nacos 回调验证整包拒绝、修复和旧版重发。无历史的新对象仍可能接受旧版。[重启先恢复正式快照](../scenarios/localized-promotion-template.md#nacos-restart)可在同机阻止旧配置覆盖，无法排除整个快照被旧备份替换。
+[活动提示模板热更新](../scenarios/localized-promotion-template.md#nacos-listener)通过真实 Nacos 回调验证整包拒绝、修复和旧版重发。无历史的新对象仍可能接受旧版。[重启先恢复正式快照](../scenarios/localized-promotion-template.md#nacos-restart)可在同机阻止旧配置覆盖，无法排除整个快照被旧备份替换。 另见[Nacos 传输与 MySQL 批准版本](../scenarios/localized-promotion-template.md#nacos-mysql-authority)。
 
 活动门槛或剩余金额显示为零时，先查[请求金额能否精确展示](../scenarios/localized-promotion-template.md#request-amount)。只有个别请求异常时，重新发布相同的模板无法修复输入。
 

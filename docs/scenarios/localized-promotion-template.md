@@ -54,3 +54,11 @@
 要求冷启动不能展示旧版时，可以在独立 MySQL 中把作用域、生效版本、摘要与批准正文一笔提交。Java 启动只使用与主库批准记录匹配的本机副本，或直接读取批准正文。没有批准记录就不展示；不能因为本机文件语法正确或配置中心说「已发布」就显示旧版。
 
 [实测和最小配置](../../labs/mysql-promotion-release-authority/README.md) · [发布与新 JVM 验证](../../labs/mysql-promotion-release-authority/ReleaseCheck.java)。`sh labs/mysql-promotion-release-authority/verify.sh` 实测完整 v3 旧文件、同版异文均不能覆盖 v4，两条文案均从 v4 渲染；坏 v5 与未审批分开处理。没有联调 Nacos 回调或多节点灾备。
+
+<a id="nacos-mysql-authority"></a>
+
+## Nacos 提前推了新版，MySQL 还没审批，冷启动会显示哪一版？
+
+**显示 MySQL 已批准的完整语言包。** Nacos 提供传输内容；远端同一版本且正文摘要一致才能用，否则回到批准正文。无可信批准记录就隐藏两条，不靠候选或旧缓存。少改文案时也可直接从 MySQL 读；只靠本地备份不能防备份回退。
+
+[接入和运行](../../labs/mysql-promotion-release-authority/README.md#nacos-mysql-authority) · [Java 渲染](../../labs/mysql-promotion-release-authority/NacosAuthority.java) · [联调断言](../../labs/mysql-promotion-release-authority/run.py) · [脚本](../../labs/nacos-startup-config-gate/verify.sh)。Nacos 3.3.1＋MySQL 8.0.46 实测，新 JVM 遇远端旧版、同版异文和未批新版都使用 v4；批准 v5 后远端回退也不降版。只验真实 HTTP 读取与合成审批，不是 Nacos SDK 回调或真实页面联调。
