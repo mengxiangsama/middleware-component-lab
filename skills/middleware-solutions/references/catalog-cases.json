@@ -3070,6 +3070,73 @@
     "nearby": {"index_cues": ["重发旧文案"], "scenarios": ["localized-promotion-template"]}
   },
   {
+    "question": "活动前五名发奖励，两个人并列第五，最终应该给五个还是六个名额？",
+    "index_cues": ["活动第五名同分固定席位还是并列入围"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/redis-award-cutoff-ties/README.md", "labs/redis-award-cutoff-ties/verify.py", "labs/valkey-warehouse-leaderboard-ties/verify.py"]
+  },
+  {
+    "question": "Redis 积分相同，9 为什么排在 10 前面，固定五席希望数字编号大的优先。",
+    "index_cues": ["排行榜同分按数字ID排序"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/redis-award-cutoff-ties/README.md", "labs/redis-award-cutoff-ties/verify.py"]
+  },
+  {
+    "question": "Valkey 先读第二名分数再拿入围者，中间有人加分，怎么避免名单多出两人？",
+    "index_cues": ["排行榜读取分界期间加分"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/verify.py"]
+  },
+  {
+    "question": "闭榜说有七人，只来了六人，前五名都到了，可以确认奖励名单吗？",
+    "index_cues": ["闭榜应到人数不足停止确认"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "前五名必须包含所有同分，预算只有五个名额，能只留下排名靠前的人吗？",
+    "index_cues": ["奖励预算不足不能截断并列"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "同分的候选换了人，固定五席和总人数都没变，还能沿用之前预览的榜单吗？",
+    "index_cues": ["预览后分界同分组等量换人"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "同一期榜单两人同时确认，一个选固定五席，一个选并列都入围，会出两份资格吗？",
+    "index_cues": ["同一期排行榜不同规则并发确认"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "排行榜入围资格刚写第一行就宕机，或者提交后没收到结果榜又删了，重跑会怎样？",
+    "index_cues": ["榜单资格提交前后退出删榜重放"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "排行榜确认时 SQLite 写锁被占用，重试能否避免多生成资格，查到的名单换了人又怎么办？",
+    "index_cues": ["结榜名单写锁忙与回执不符"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "奖励榜第一名有一百多人同分，只有一个固定名额，可以直接取有序集合第一条吗？",
+    "index_cues": ["超大并列组拒绝在线截榜"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/cutoff.lua", "labs/valkey-warehouse-leaderboard-ties/award.py", "labs/valkey-warehouse-leaderboard-ties/verify_award.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "跨机房断电后能自动找回未封榜的所有得分，还能保证第三方现金奖励到账一次吗？",
+    "index_cues": ["跨机房恢复未封榜积分并保证外部奖励到账"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["榜单资格提交前后退出删榜重放"], "scenarios": ["leaderboard-award-cutoff"]}
+  },
+  {
     "question": "前N次后N次参与候选中，同一人多次参与只一份资格，应该先按人去重还是先取记录？",
     "index_cues": [
       "前N次后N次参与候选",

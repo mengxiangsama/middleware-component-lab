@@ -1,7 +1,9 @@
 from contextlib import contextmanager
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 import json
+import signal
 import socket
 import subprocess
 from sys import argv
@@ -15,8 +17,22 @@ def score_pairs(payload):
     return [(identity, Decimal(str(score))) for identity, score in zip(payload[::2], payload[1::2])]
 
 
+def call(cli, port, mode, *arguments):
+    return subprocess.run(
+        [cli, mode, "-h", "127.0.0.1", "-p", str(port), *arguments],
+        capture_output=True, text=True, check=True, timeout=4,
+    )
+
+
+def query(cli, port, *arguments):
+    reply = call(cli, port, "--json", *arguments)
+    if not reply.stdout.strip():
+        raise AssertionError(reply.stderr)
+    return json.loads(reply.stdout)
+
+
 @contextmanager
-def isolated_valkey(server, cli):
+def isolated_server(server, cli):
     with TemporaryDirectory(prefix="valkey-rank-") as path:
         root = Path(path)
         with socket.socket() as reservation:
@@ -29,39 +45,29 @@ def isolated_valkey(server, cli):
                 stdout=log, stderr=log, text=True,
             )
             try:
-                def call(mode, *arguments):
-                    return subprocess.run(
-                        [cli, mode, "-h", "127.0.0.1", "-p", str(port), *arguments],
-                        capture_output=True, text=True, check=True, timeout=4,
-                    )
-
-                def query(*arguments):
-                    reply = call("--json", *arguments)
-                    if not reply.stdout.strip():
-                        raise AssertionError(reply.stderr)
-                    return json.loads(reply.stdout)
-
                 deadline = monotonic() + 8
                 while monotonic() < deadline:
                     if process.poll() is not None:
                         log.seek(0)
                         raise AssertionError(log.read())
                     try:
-                        info = call("--raw", "INFO", "server")
+                        info = call(cli, port, "--raw", "INFO", "server")
                         if not info.stdout.strip():
                             sleep(.025)
                             continue
                         if f"process_id:{process.pid}" in info.stdout.splitlines():
                             break
-                        raise AssertionError("loopback port belongs to a different Valkey process")
+                        raise AssertionError("loopback port belongs to a different server process")
                     except subprocess.CalledProcessError:
                         sleep(.025)
                 else:
-                    raise AssertionError("Valkey did not start")
-                assert query("PING") == "PONG"
-                yield query
+                    raise AssertionError("server did not start")
+                cmd = partial(query, cli, port)
+                assert cmd("PING") == "PONG"
+                yield cmd
             finally:
-                process.terminate()
+                if process.poll() is None:
+                    process.terminate()
                 try:
                     process.wait(timeout=4)
                 except subprocess.TimeoutExpired:
@@ -71,7 +77,7 @@ def isolated_valkey(server, cli):
 
 def verify(server, cli):
     script = Path(__file__).with_name("cutoff.lua").read_text()
-    with isolated_valkey(server, cli) as cmd:
+    with isolated_server(server, cli) as cmd:
         key = "lab:warehouse:points"
         assert cmd("ZADD", key, "100", "1", "90", "9", "90", "10", "90", "11", "80", "12") == 5
         naive = cmd("ZRANGE", key, "0", "1", "REV")
@@ -90,7 +96,12 @@ def verify(server, cli):
         print(f"default strict = {naive}; business strict = {tied[:2]}; include ties = {tied}")
 
 
+def interrupt(*_):
+    raise SystemExit(143)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, interrupt)
     if len(argv) != 3:
         raise SystemExit("usage: verify.py /path/to/valkey-server /path/to/valkey-cli")
     verify(*argv[1:])

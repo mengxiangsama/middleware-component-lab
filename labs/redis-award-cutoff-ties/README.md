@@ -8,6 +8,10 @@
 2. **固定五人，同分数值 ID 大者优先**：取回分界分这一整组后再按明确业务次序取足人数。ID 仅当业务定义为无前导零的十进制整数才可按数字解释；字符串 ID 不应用这种规则。样例验证 `10` 占第五席。
 3. 榜单为空或不足五人时，不可无条件访问第 5 个元素；先由业务决定有效分门槛和不足名额的处理。结榜版本需在建立后冻结，否则两次查询之间分数变化会产生不一致。真实发奖还需按活动、冻结版本和用户持久化幂等，勿只依赖 Redis 查询。
 
+## 确认名单后要防止重复生成资格
+
+先看[排行榜奖励场景](../../docs/scenarios/leaderboard-award-cutoff.md)。[Redis 与 SQLite 联调](../valkey-warehouse-leaderboard-ties/README.md#award-confirmation)在只读脚本中一次取全分界组，再把已确认的候选和资格一起保存。2026-12-18 在 macOS arm64 另验 Redis 7.4.12、SQLite 3.50.4。两次读之间加分会按旧分界选中 4 人，同刻只读脚本选中 2 人。执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis` 可复现，含下方原例。未连接真实奖励系统。
+
 ## 运行
 
 准备兼容的 `redis-server`、`redis-cli`（实测官方 Redis Open Source 7.4.12）及 Python 3。从仓库根运行：
