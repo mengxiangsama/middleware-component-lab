@@ -6065,3 +6065,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL Community 8.0.46/InnoDB。执行 `sh labs/mysql-cohort-payment-ltv/verify.sh --refund-time`，见[配置、明细 SQL 与实测输出](../labs/mysql-cohort-payment-ltv/README.md#refund-time)。复用校验包和全新下载的结果一致。未提交或回滚的更正不放行。另一连接提交更正后，原快照的汇总与明细仍一致。新快照净累计 99、269、769 分，重查不重复扣减。另核对同号跨来源、封账缺失、同毫秒、截止等点与三笔合计 201 分超过 200 分。合成数据，未接生产渠道、审批或真实 BI，未冻结历史版。
 - 原四个入口回归通过。原版 SQL 和五组改错副本均触发预期断言。Skill 格式、链接、54 个场景、711 条标注通过。五问定位，自动裁决与恢复历史发布保留缺口，另抽查 14 条已有线索。未安装或调用客户端 Skill。
 - 本轮 MySQL 与测试进程已退出，临时数据、发行包、驱动、反例副本和下载中断的检出目录已清理。Docker 只读清点。
+
+## 2026-12-18 01:00（北京时间）· 箱子归因跨日闭窗与补报换版
+- **选题与接续**：00 点验证完成但 GitHub 未移动 main，保留未发布提交；01 点轮次在新 main 整合并重新实测。原 ASOF 是实时归因，缺前日尾段不能宣告无访问。[定稿范围和原报告保留](scenarios/box-visit-sales-scope.md#closed-attribution-report)核对三个独立输入。
+- **实测**：00 点首次通过，01:01 起在 OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、ClickHouse 22.8.5.29 再运行 `verify.sh --closed-report` 两遍和原实时归因回归。缺尾段、等量错人、超限和付款单号重复拒发；明确空片段允许。迟到使 101 搜索→首页，两版均 2 单/300 分，原报不改。[命令和验证范围](../labs/clickhouse-box-visit-attribution/README.md#closed-attribution-report)，仅单节点和合成冻结清单，无实际源、并发发布、退款、BI 或规模测试。
+- **Skill 与清理**：格式、54 场景、712 标注用例及项目发现正反通过，无客户端调用。测试实例退出，下载、解包、临时数据和临时发现目录已清，无镜像或 JAR，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/de1011e8c5d3c360e01d3530eb5d90f7a365ce2a)与本记录一并核对 main。
