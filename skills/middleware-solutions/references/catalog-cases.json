@@ -6842,5 +6842,21 @@
       "labs/openpyxl-shipment-text-ids/mysql_scoped_waybill.py",
       "labs/openpyxl-shipment-text-ids/verify_mysql_scoped_waybill.py"
     ]
+  },
+  {
+    "question": "同月台两车原子交换时段，月台时段互换撞期怎么办？",
+    "index_cues": [
+      "同月台两车原子交换时段",
+      "月台时段互换撞期"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/swap.sql",
+      "labs/postgres-dock-slot-exclusion/swap.py",
+      "labs/postgres-dock-slot-exclusion/verify_swap.py"
+    ]
   }
 ]

@@ -256,3 +256,25 @@ PASS timeout 55P03: no booking or receipt; retry took 1+2 once; active collision
 七份临时副本分别只看起点、改约不排除自身、将位置重叠改为相等、移除月台锁、回执不校验宽度、继续计算已取消预约、混淆没有布局与满位，均触发预期失败。仅回环单库合成预约。未验证实际场地、变更布局、候补排队、跨台迁移、全局最优排车或生产负载。
 
 [PostgreSQL 区间排他](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT) · [区间运算](https://www.postgresql.org/docs/17/functions-range.html) · [行锁](https://www.postgresql.org/docs/17/explicit-locking.html) · [隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html) · [上游排他例子](https://github.com/postgres/postgres/blob/REL_17_8/contrib/btree_gist/sql/not_equal.sql)
+
+<a id="atomic-swap"></a>
+
+## 同一月台的两辆车互换预约时段
+
+**解决什么问题？** A 占 10:00–11:00，B 占 11:00–12:00。两车同意互换，逐辆改期时第一笔会撞上另一辆；先取消又可能被第三辆抢走。仓库要么一次把 A 改到 11:00、B 改到 10:00，要么两笔都保留原状。
+
+**怎么使用？** 在测试库启用 `btree_gist`，加载 [swap.sql](swap.sql)，按实时时区输入 `[开始,结束)`。调度接口确认两车都允许互换、时长与清场要求都适合对方时段，再用空闲的 psycopg 3 自动提交连接调用 [swap.py](swap.py) 的 `swap(conn, ("A", 1), ("B", 1))`。函数自行开始和提交事务，带上两张预约当前版本，不要套在调用方外层事务中。
+
+1. 按预约号顺序锁两行，然后重查双方都未取消、版本匹配且属于同一月台。旧页面发出的命令返回 `STALE`，跨月台返回 `DIFFERENT_DOCK`。
+2. 平时排他约束按语句立即检查。仅在交换事务里把命名约束暂时延后，交换两段并各加一次版本，再切回立即检查，让数据库复核最终没有重叠。整笔提交之后才返回 `SWAPPED`；约束冲突为 `OCCUPIED`。不删原记录，也不提前释放车位。
+3. 提交成功后再展示和通知。连接中断不能从 `STALE` 推断原请求成功；这份示例未存交换回执，生产要将请求号、参数与结果同事务落库。锁超时或死锁应回滚，由调用端有限重试和复核，不对旧版本自动换新。
+
+在仓库根运行：
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+[验证脚本](verify_swap.py)核对旧方案第一笔就被拒绝、最终仍冲突时两行一起回滚、未提交时另一连接仍见旧状态，以及两个反向请求同时等锁时仅一笔交换成功。PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2，Linux x86_64 云端隔离库。最终 A 11:00、B 10:00、两行版本均为 2，C 原时段不受影响。示例限同月台、两张单车位预约；不验证迁移已有排他约束、改约权限、跨台交换、消息通知和实际派车。
+
+参考 [区间排他约束](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT)、[延后与立即复核](https://www.postgresql.org/docs/17/sql-set-constraints.html)及[官方回归示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/constraints.sql)。

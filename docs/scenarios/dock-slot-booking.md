@@ -9,6 +9,7 @@
 | 整段固定单车位或相邻两位 | [按核准布局选位](#fixed-bays)，同月台串行复查，只使用事先登记的组合 | [实测跨时段缺连续位置、过道、抢位和回执](../../labs/postgres-dock-slot-exclusion/README.md#fixed-bays) |
 | 多车共享固定容量，起止时间可变 | [锁月台后查区间峰值](#shared-capacity)，位置可互换。同一月台的容量复核需串行 | [实测争抢最后一个名额、跨台改约、超时重试](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity) |
 | 单车位，起止时间可变或清场时长不同 | [区间排他约束](../../labs/postgres-dock-slot-exclusion/schema.sql)按月台与时段共同判断。需要 `btree_gist`。清场时间要提前算入结束时间 | [并发预约与改约](../../labs/postgres-dock-slot-exclusion/verify_commands.py)，包含取消、回滚和同号重试 |
+| 同月台两辆已预约车辆都要换给对方 | [一个事务交换两笔](#atomic-swap)，只在交换时延后检查 | [先改一辆会撞期、两辆原子交换](../../labs/postgres-dock-slot-exclusion/README.md#atomic-swap) |
 | 单车位，每车只占一个 UTC 整点开始的小时 | [整点校验和部分唯一索引](../../labs/postgres-dock-slot-exclusion/fixed_hour.sql)，无需扩展。限制更强，不能覆盖任意时长 | [顺序写入对照](../../labs/postgres-dock-slot-exclusion/verify.py)，含跨时区重复和取消复用。未验证并发改约 |
 
 <a id="booking-changes"></a>
@@ -73,3 +74,13 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 ```
 
 2026-12-18，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。256 种两小时占位组合中，单车能约 175 种，宽车能约 31 种。两个连接抢最后一对只成功一份，先占者回滚则等待者可接单。另核对[真实阻塞](../../labs/postgres-dock-slot-exclusion/verify_commands.py)、锁超时和原号回执。限合成数据、单库、同月台同宽改约。未验证在线改布局、跨台自动迁移、候补或真实门禁。
+
+<a id="atomic-swap"></a>
+
+## 同一月台两辆车已经占好时段，怎样一起交换？
+
+**解决什么问题？** A 的 10 点和 B 的 11 点互换时，单独改 A 会撞上 B。先取消其中一辆会释放位置，不是安全的替代办法。
+
+**建议怎么使用？** 同月台、单车位、两车都允许互换时，PostgreSQL 支持在一个事务中暂时推迟区间排他检查，提交前复核最终状态。先固定顺序锁两张预约、校验双方版本、换时段并加版本，然后立即检查。普通单车改期仍用[原方案](#booking-changes)，不需要延迟检查。
+
+[运行命令与业务核对](../../labs/postgres-dock-slot-exclusion/README.md#atomic-swap) · [约束](../../labs/postgres-dock-slot-exclusion/swap.sql) · [调用](../../labs/postgres-dock-slot-exclusion/swap.py) · [真实并发验证](../../labs/postgres-dock-slot-exclusion/verify_swap.py)。实测 A 改 11 点、B 改 10 点，两张版本各加一；同时交换只成一次，最终仍撞期则全回滚。未验证在线迁移或提交回执，不要把旧版本拒绝当作交换成功的凭证。
