@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | MySQL 8.0 读历史 + 带接收时点的日汇总 | 业务库同源、使用统一会员键，历史规模可承受；读到补录后需要重建受影响日期 | [MySQL 重算示例](../../labs/mysql-first-payment-backfill/README.md)，实测历史日移位、旧截止重放、零值覆盖 |
 | DuckDB 全历史查询 | 离线导出已包含所需历史，适合核对指标定义，不必修改业务库 | [DuckDB 首付指标](../../labs/duckdb-first-payment-scopes/README.md)，独立验证月界与注册日差异；不验证增量补录 |
-| [DuckDB 按批次重算](#void-as-of) | 付款、永久撤销和[注册日更正](#signup-history)按批保留，需要复核不同版本 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、错误撤销批次回滚与零值。另验[注册日补录](../../labs/duckdb-first-payment-scopes/README.md#signup-history) |
+| [DuckDB 按批次重算](#void-as-of) | 付款、永久撤销、[注册日更正](#signup-history)和[账号合并与拆回](#identity-history)按批保留，需要复核不同版本 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、错误撤销批次回滚与零值。另验[注册日补录](../../labs/duckdb-first-payment-scopes/README.md#signup-history) |
 | 维护首付事实和增量校正队列 | 线上历史查询太重，需记录每个会员在各口径的新旧首付及对应受影响日期，按版本发布 | [MySQL 影响日期登记](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)实测同会员锁竞争与回滚；另有[同库发布实测](#publish-generation)，不等同实际报表作业或跨库恢复 |
 
 ## 在项目哪里接入
@@ -74,4 +74,16 @@
 
 - Python 3.12 或 3.13 配合 pip，导入任务按[建表及选版 SQL](../../labs/duckdb-first-payment-scopes/history.sql)建新库，调用 [load_batch 和 report](../../labs/duckdb-first-payment-scopes/replay.py)。注册信息缺失时保留付费会员。同批同会员重复会回滚整批，原批重送核对所有更正，已提交后的修改另开新批。
 - 仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。对照[断言](../../labs/duckdb-first-payment-scopes/verify_replay.py)和[接入示例与输出](../../labs/duckdb-first-payment-scopes/README.md#signup-history)。2026-12-17，DuckDB 1.4.4 文件库重开后，前三批的 12 月 1 日注册日付费人数为 0 → 2 → 1，全站首付均为 2。旧付款直接关联第三批注册信息会把第一批误算成 1。
-- 需要统一会员键、可追溯的初始快照和完整更正批次，代价是保留输入和重扫历史。只验证本机单写入者与独立读连接。未验证会员合并、MySQL 联调或 BI 展示，不能用当前快照推回已丢失的历史。
+- 本节需要统一会员键、可追溯的初始快照和完整更正批次，代价是保留输入和重扫历史。只验证本机单写入者与独立读连接。该次未验证 MySQL 联调或 BI 展示，[会员合并](#identity-history)另有实测，不能用当前快照推回已丢失的历史。
+
+<a id="identity-history"></a>
+
+## 两个账号合并后，商城首付没变，全站新增为什么少了一个？
+
+**解决什么业务问题？** 老号上月付过抽赏，新号本月第一次买商城。按账号统计，新号是全站新增。按同一人追溯核对，他只是商城新客。误合并拆回后，复核中间那版仍要按当时的归属算。
+
+**建议怎么使用？** 原始付款保留账号、上游能提供已核准的归属变更时，用 [DuckDB 按批复核](../../labs/duckdb-first-payment-scopes/README.md#identity-history)。在导出和报表之间把全历史有效付款映射到所查批次的主账号，再分全站和品类计算首付，最后筛日期。注册日取全组最早日，缺任一账号的注册日，暂不计该组的注册日付费。需保留历史并重扫。会员键固定时可沿用[注册日更正](#signup-history)。要查已经发出的汇总，另查[发布记录](#publish-generation)。
+
+- 新库用[归属表和按批查询](../../labs/duckdb-first-payment-scopes/history.sql)。在 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传 `identities=[("A", "B")]` 合并，后批用 `[("A", "A")]` 拆回。不传沿用原归属。未知账号、链式或循环归属会回滚整批。重试核对原批完整变更，纠错另开新批。
+- Python 3.12 或 3.13 加 pip，仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。2026-12-18，macOS arm64、DuckDB 1.4.4，[六批实测](../../labs/duckdb-first-payment-scopes/verify_identity.py)中前三版同一天全站首付 1 → 0 → 1，商城首付始终为 1。[可复制示例与读回结果](../../labs/duckdb-first-payment-scopes/README.md#identity-history)另列同批撤销与注册日缺失的结果。
+- 只验本地离线重算。没有原号、没有历史归属，无法仅靠今天的主号还原。未验证自动认人、同号按订单拆分、按付款发生时归属统计或真实 BI。两处记录的是同一笔收款时，先做[付款去重](daily-sales-day-boundary.md#payment-source-reconciliation)。

@@ -6857,7 +6857,50 @@
     ]
   },
   {
-    "question": "两套会员账号合并后能自动还原各自合并前首付和注册日吗？",
+    "question": "老账号上月抽赏，新账号本月首次买商城，合并会员后为什么全站新增少了一个，商城首付没少？",
+    "index_cues": ["会员合并后全站首付减少商城首付不变"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/verify_identity.py", "labs/duckdb-first-payment-scopes/report.sql", "labs/duckdb-first-payment-scopes/verify.sh"]
+  },
+  {
+    "question": "两张会员卡上周认成一个人，这周拆回，如何分别复算合并前、合并中、拆分后的新增付费人数？",
+    "index_cues": ["会员误合并拆回重算首付日报"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/verify_identity.py", "labs/duckdb-first-payment-scopes/report.sql", "labs/duckdb-first-payment-scopes/verify.sh"]
+  },
+  {
+    "question": "两个号同一天都付款，合成一个会员后当天付费人数算几个，原付款要改吗？",
+    "index_cues": ["同日双账号合并去重付费人数"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/verify_identity.py", "labs/duckdb-first-payment-scopes/report.sql", "labs/duckdb-first-payment-scopes/verify.sh"]
+  },
+  {
+    "question": "主账号注册日比老号晚，合并后当天注册且付费按哪天，另一个号缺注册资料怎么办？",
+    "index_cues": ["合并会员缺注册日如何计算当天注册付费"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/verify_identity.py", "labs/duckdb-first-payment-scopes/report.sql", "labs/duckdb-first-payment-scopes/verify.sh"]
+  },
+  {
+    "question": "上批把A并到B，这批只把B改到D，首付重算能否拦住这种间接归属并回滚同批撤销？",
+    "index_cues": ["首付批次会员归属成链整批回滚"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/verify_identity.py", "labs/duckdb-first-payment-scopes/report.sql", "labs/duckdb-first-payment-scopes/verify.sh"]
+  },
+  {
+    "question": "首付重算重送了同批付款，却没有再带两账号合并关系，能算同一批吗？",
+    "index_cues": ["首付重试漏传会员合并关系"],
+    "scenarios": ["first-payment-cohort"],
+    "evidence": ["labs/duckdb-first-payment-scopes/README.md", "labs/duckdb-first-payment-scopes/replay.py", "labs/duckdb-first-payment-scopes/history.sql", "labs/duckdb-first-payment-scopes/verify_identity.py", "labs/duckdb-first-payment-scopes/report.sql", "labs/duckdb-first-payment-scopes/verify.sh"]
+  },
+  {
+    "question": "一个账号多年由两个人共用，能自动按每笔付款识别实际使用者，拆开重算两人的全站首付吗？",
+    "index_cues": ["共用单账号自动逐笔拆人重算首付"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["会员合并后全站首付减少商城首付不变", "首付日报补录注册日"], "scenarios": ["first-payment-cohort"]}
+  },
+  {
+    "question": "只剩合并后的主账号，没有原号、归属记录和注册快照，能自动还原合并前两人的首付和注册日吗？",
     "index_cues": [
       "会员合并前自动拆分回放首付"
     ],

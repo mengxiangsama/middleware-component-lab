@@ -106,7 +106,8 @@
 | 补录和撤销同时改首付，怎样避免最后一条写覆盖 | [同会员争锁的两种顺序](../../../docs/scenarios/first-payment-cohort.md#append-void-interleave) | 两边先共享会员锁再重算，可能登记不同日期；按最终事实覆盖汇总，不按日志条数加减。 |
 | 原首付其实无效，撤销后首付应该后移还是消失 | [撤销错误首付事实](../../../docs/scenarios/first-payment-cohort.md#void-first-fact) | 暂不把退款当无效支付；对剩余历史重新求最早，登记新旧日期及零值。 |
 | 补录又撤销，如何按当时资料重算首付日报 | [首付按批次复核](../../../docs/scenarios/first-payment-cohort.md#void-as-of) | 同批号限制付款和撤销，再求全历史首付。先确认资料是否封存、维表是否固定。要证明当时看板显示值还需发布和展示记录。 |
-| 注册日补录或改早，如何按当时资料重算首付日报中的当日注册付费人数 | [注册日按批复核](../../../docs/scenarios/first-payment-cohort.md#signup-history) | 核对人数时先确认初始快照与更正是否保留。人均金额查[新客 LTV](../../../docs/scenarios/signup-payment-ltv.md)，回访比例查[留存](../../../docs/scenarios/signup-cohort-retention.md)。会员身份合并后的历史拆分尚未验证。 |
+| 注册日补录或改早，如何按当时资料重算首付日报中的当日注册付费人数 | [注册日按批复核](../../../docs/scenarios/first-payment-cohort.md#signup-history) | 核对人数时先确认初始快照与更正是否保留。人均金额查[新客 LTV](../../../docs/scenarios/signup-payment-ltv.md)，回访比例查[留存](../../../docs/scenarios/signup-cohort-retention.md)。归属变更看下一行。 |
+| 老账号上月付过、新号本月首买商城，会员合并或拆回后重算新增 | [首付按当时归属复核](../../../docs/scenarios/first-payment-cohort.md#identity-history) | 先区分账号与人。需原始账号和已确认的直接归属。按整号追溯重算，不推断同一人，也不能从合并后的总数还原原单。 |
 | 首付日报旧任务覆盖补录后的新版，或旧日归零后重新冒出来 | [首付日报发布](../../../docs/scenarios/first-payment-cohort.md#publish-generation) | 同库一致快照与发布代次校验，输出可固定旧版；不是佣金分页或实际 BI 认证。 |
 | 收款日报少一天、缺日能否补零、换表恢复时清单变了 | [逐日封账与缺日拒发](../../../docs/scenarios/daily-sales-day-boundary.md#payment-coverage) | 先核对独立预定日期和修订内容。已确认零笔才补零。缺修订、跨来源重复、时区切日和退款分属不同问题。 |
 | 已识别同一笔实付，重投后总额多了、改付款人后人数错了，或更正日报换表时退出 | [支付日报重建与恢复](../../../docs/scenarios/daily-sales-day-boundary.md#payment-rebuild) | 先核权威版本，再算日期、渠道和买家集合。区分跨源配对、实际退款和回调履约。 |

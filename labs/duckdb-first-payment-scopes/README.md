@@ -10,7 +10,7 @@
 sh labs/duckdb-first-payment-scopes/verify.sh
 ```
 
-脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)和[注册日更正](#signup-history)，三组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
+脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)和[会员合并与拆回](#identity-history)，四组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
 
 ## 在哪里接入
 
@@ -127,6 +127,90 @@ PASS negative control: batch 1 payments + batch 3 signups gives 1 instead of 0
 
 - 同一批内 A 出现两个日期，批头、D 的新增付款、对 C 付款的撤销及注册更正全部回滚。先核对交付清单，再用确认后的完整批重试。第四批 D 付款和注册、C 唯一一笔付款作废一起提交，12 月 1 日全站首付变成 3，12 月 2 日五项归零。
 - 提交结果不明时重开库，重送原批。乱序同内容返回 `REPLAY`，漏传、少传或改动注册日都拒绝。已封存数据有误需另开下一批纠正。旧读事务看不到新批，结束事务再查可见。
-- 只验单进程单写入者、独立读连接、合成数据及正常关闭后重开。未验证多写者、掉电恢复、会员合并或删除、历史迁移、上游交付完整性、生产 BI 或 MySQL 联调。
+- 只验单进程单写入者、独立读连接、合成数据及正常关闭后重开。该次未验证多写者、掉电恢复、会员合并或删除、历史迁移、上游交付完整性、生产 BI 或 MySQL 联调。会员归属有变化时见[后续实验](#identity-history)。
 
 [DuckDB 窗口函数](https://duckdb.org/docs/1.4/sql/functions/window_functions.html) · [QUALIFY 示例](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [事务示例](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/transactions/test_basic_transactions.test)
+
+<a id="identity-history"></a>
+
+## 老账号和新账号合并又拆回，首付日报如何复算？
+
+**解决什么业务问题？** A 在 11 月 30 日首次抽赏付款，12 月 1 日又付一次。B 在 12 月 1 日首次买商城。两号被认定为同一人后，12 月 1 日的商城首付仍有 1 人，全站首付却应为 0。若后来查明是误合并，运营还要能解释中间那版数字。
+
+**建议怎么使用？** 适合离线复核、有原账号明细和已核准归属记录的团队。用所查批次认定的会员归属，追溯重算该版全部有效历史，再按北京时间截取日期。没有归属变化就沿用[普通首付查询](report.sql)。要按每笔付款发生时的归属统计，需另建带生效时间的历史。只剩合并后的主号时，无法推断原付款属于谁。
+
+### 在导出后、首付窗口计算前接入
+
+1. 在独立新库执行 [history.sql](history.sql)。保存第一批可见的初始注册快照。后续付款和注册日更正始终写原账号，撤销引用原付款键。上游统一账号命名空间和支付资格，基线与付款使用稳定非空文本账号，跨来源同笔收款先[去重](../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)。本例不判断两个账号是否同一人。旧库缺少归属表时，保留旧库，另用初始资料和封存的原批重建。
+2. 单写入者调用 [load_batch](replay.py)。可选的 `identities` 是本批**变更**，每行是两个非空文本组成的元组或列表，依次为原账号和主账号。缺省沿用上批，首次出现默认归自己。传 `("A", "B")` 把 A 全部归给 B，传 `("A", "A")` 拆回 A。不能把单个字符串当成一对账号。拆回多个账号须逐个给出变更。
+3. 两端都须在本批或更早的注册资料或付款明细里出现，包含后来作废的付款。主账号必须直接归自己。已有 A → B，若要全组再并到 D，要同批把 A、B 及其余成员分别指向 D。只传 B → D 会留下 A → B → D。[check_identities](replay.py) 校验变更后的全部归属，拒绝间接指向、循环和未知账号。批内同号重复由主键拦截。首次接收时若上游漏报整组归属变更，库内无法发现，仍须核对上游封存清单。
+4. [identities_at](history.sql) 按原账号取截止本批的最后归属和注册日。[report](replay.py) 用同一批的付款及撤销，把有效原付款映射到主账号，才交给 [report.sql](report.sql) 计算全站和各品类最早日。同一天的多笔付款按主账号去重。全站与各品类可以分别有不同的首付日。
+5. **本例约定**同一人的注册日取全组最早的注册日，包含尚未付款的账号。只要一号缺注册资料，整组仍计付费和首付，但暂不计入注册日付费，补齐后另批重算。这个人数只统计能确认的会员。若业务用主号注册日或要求资料齐全才能出报表，需调整规则并单独留版。
+
+### 最小复现
+
+仓库根运行下方命令，依赖与上文相同。入口在临时目录安装固定版本，自动清理。核对末尾的 [六批文件库测试](verify_identity.py)。
+
+```sh
+sh labs/duckdb-first-payment-scopes/verify.sh
+```
+
+已有 Python 3.12 或 3.13 和 DuckDB 1.4.4 时，也可以在本实验目录运行下面的双账号示例。
+
+```python
+from datetime import date, datetime
+from pathlib import Path
+import duckdb
+from replay import load_batch, report
+
+def ts(day, time):
+    return datetime.fromisoformat(f"2026-{day}T{time}+08:00")
+
+with duckdb.connect() as db:
+    db.execute(Path("history.sql").read_text(encoding="utf-8"))
+    db.execute("INSERT INTO members VALUES ('A','2026-11-30'),('B','2026-12-01')")
+    pay = [("old", "A", "draw", ts("11-30", "23:59:59.999999")),
+           ("again", "A", "draw", ts("12-01", "00:00:00")),
+           ("shop", "B", "mall", ts("12-01", "01:00:00"))]
+    load_batch(db, 1, ts("12-04", "09:00:00"), pay, [])
+    load_batch(db, 2, ts("12-05", "09:00:00"), [], [], identities=[("A", "B")])
+    load_batch(db, 3, ts("12-06", "09:00:00"), [], [], identities=[("A", "A")])
+    for v in (1, 2, 3):
+        print(v, report(db, v, date(2026, 12, 1), date(2026, 12, 2))[0][1:])
+```
+
+输出的五列依次为当日付费、全站首付、抽赏首付、商城首付、注册日付费人数。
+
+```text
+1 (2, 1, 0, 1, 1)
+2 (1, 0, 0, 1, 0)
+3 (2, 1, 0, 1, 1)
+```
+
+在上述连接关闭前用 `db.execute(...).fetchall()` 分别核对。第二批 A 与 B 都归 B，A 的注册日仍是 11 月 30 日。原付款始终是 A 两笔、B 一笔。
+
+```sql
+SELECT member_id, person_id, signup_day FROM identities_at(2) ORDER BY member_id;
+SELECT member_id, count(*) FROM payment_fact GROUP BY member_id ORDER BY member_id;
+```
+
+### 回滚、复核和实测范围
+
+**2026-12-18 北京时间，macOS 26.5 arm64，CPython 3.13.7，DuckDB 1.4.4。** 从 PyPI 获取并按官方 SHA-256 核对 wheel 后，用本轮临时包目录离线安装。完整入口两次通过，原口径、补录撤销、注册更正均回归。上面的短例与 SQL 单独核对。以下是新增文件库输出。
+
+```text
+PASS original accounts at batch 2: Dec 1 first overall=1, corrected=0
+PASS malformed assignments and invalid payment member keys rejected
+PASS chain/cycle/unknown/duplicate rejected: batches=2 payments=4 voids=0 signups=0 links=2
+PASS snapshot, split and reordered merge replay; omitted/changed links rejected
+PASS reopen: Dec 1 payers=[2, 1, 2] first overall=[1, 0, 1] first mall=[1, 1, 1] signup-day=[1, 0, 1]
+PASS merged with void: Nov 30 zero, Dec 1 first overall/draw/mall=1/1/1 signup-day=[0, 1, 0] original accounts retained
+PASS DuckDB 1.4.4 identity history
+```
+
+- 前三批在短例基础上增加 B 的第二笔商城付款和未付款账号 C。按原号算第二批会多出一名全站新增。错误映射批另带 D 的付款、撤销和注册更正，失败后仍为两批、四笔原付款、两条归属变更，撤销与注册更正均为零。先核对清单，再以修复后的整批重试。
+- 第四批把 A、B、C 直接归给新付款账号 D，同时撤销 A 的 11 月付款并更正 A 的注册日。11 月 30 日五项归零，12 月 1 日全站、抽赏、商城的首付人数各为 1。D 缺注册日，第五批补齐，第六批又把未付款 C 的注册日改早，注册日付费人数依次为 0、1、0。
+- 提交结果未知时按原批号重送完整内容，变更行换序可重放，漏传或改动会拒绝。已封存后发现误合并就另开批次纠正。旧读事务仍读旧批，结束后重读。正常关闭再只读重开，逐日逐列核对六批结果，原付款账号未变。
+- 代价是保留原始资料和全历史重扫。仅验证同进程单写者与独立读连接，未验真实身份判定、单账号按订单拆人、删除、迁移、多写者、崩溃恢复、MySQL 联调或 BI 发布。复算输入不能证明看板当时已经发布。
+
+[DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [QUALIFY 示例](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [聚合及空值](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [表宏](https://duckdb.org/docs/1.4/sql/statements/create_macro.html) · [事务与回滚](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [官方事务用例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/transactions/test_basic_transactions.test) · [场景与备选方案](../../docs/scenarios/first-payment-cohort.md#identity-history)
