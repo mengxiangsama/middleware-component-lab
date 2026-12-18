@@ -7669,5 +7669,21 @@
       "labs/restic-freight-close-gate/README.md",
       "labs/restic-freight-close-gate/verify.py"
     ]
+  },
+  {
+    "question": "夏令时02:30对账跑两次，春季02:30对账漏一天，怎么封账？",
+    "index_cues": [
+      "夏令时02:30对账跑两次",
+      "春季02:30对账漏一天"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/spring-mysql-daily-close-dst/README.md",
+      "labs/spring-mysql-daily-close-dst/Verify.java",
+      "labs/spring-mysql-daily-close-dst/verify.py",
+      "labs/spring-mysql-daily-close-dst/verify.sh"
+    ]
   }
 ]

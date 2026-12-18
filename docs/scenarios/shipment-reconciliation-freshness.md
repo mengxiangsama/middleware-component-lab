@@ -131,3 +131,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 **不能把写入最新快照当本次封账。** 运费和回执必须配套时，先固定独立文件清单，再同时核对 Restic 的退出码和按准确 ID 恢复的内容。失败保留旧版供历史核对，本批标待处理，不发布不完整数据。这个方案核对归档内容；任务是否按时提交仍看业务回执或班次监控。
 
 2026-12-18，Restic 0.20.0 本地仓库实测：读失败时退出 3 但产出 ID，最新快照只有 ¥13.45 运费；文件本来缺失时即使退出 0 也拒绝。补齐后确认两文件 SHA-256 摘要，原 ¥11.20 仍可按 ID 恢复。[依赖、接入和证据](../../labs/restic-freight-close-gate/README.md) · [实际运行与断言](../../labs/restic-freight-close-gate/verify.py)。
+
+<a id="spring-dst-close"></a>
+
+## 夏令时 02:30 对账重复跑，或春天漏了一天，怎么封账？
+
+**用当地业务日期做账，触发只是唤醒。** 能改时间就避开切换小时；必须按原 02:30，明确重叠取哪一次、缺失何时到期，再独立扫描应封却没封的日期。Spring 按当地时区计算触发点，MySQL 以仓库＋当地封账日唯一写入；没有已核对的来源则不生成结果。单纯选 cron 方言或预览时刻不解决业务防重。
+
+2026-12-18，用 Spring 5.3.31 和真实 MySQL 8.0.46 实测：柏林秋季两个 02:30，按 UTC 触发点入了 ¥26.90，正确只入 ¥13.45；春季 02:30 不存在，明确当地 03:00 起由补扫入 ¥11.20 一次。仅验证真实 CronExpression 和数据库，未运行注解调度器。[依赖与运行命令](../../labs/spring-mysql-daily-close-dst/README.md) · [触发计算及 JDBC](../../labs/spring-mysql-daily-close-dst/Verify.java) · [隔离 Python 启动](../../labs/spring-mysql-daily-close-dst/verify.py) · [可运行脚本](../../labs/spring-mysql-daily-close-dst/verify.sh)。

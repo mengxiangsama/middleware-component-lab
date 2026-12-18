@@ -42,6 +42,10 @@
 
 一次性本机检查被频繁改期时，可移除已取消的等待任务；已经开始的回调仍需核对权威业务状态。运行 [JDK 定时池替换订单检查](../../labs/jdk-scheduler-replace-timeout/README.md)，对照队列条目数量与已付款订单的状态。
 
+## Spring Scheduling
+
+仓库当地封账时刻可能重复或不存在。运行 [Spring CronExpression + MySQL 夏令时封账](../../labs/spring-mysql-daily-close-dst/README.md)，核对真实触发计算、按仓日防重和缺日补查。
+
 ## cron-utils
 
 仓库排程后台可以在保存前按目标调度器的 cron 方言校验表达式，再按仓库的 IANA 时区预览后续运转时间。运行 [cron-utils 仓库日报预览](../../labs/cron-utils-warehouse-schedule-preview/README.md)，核对两种方言等价表达式、当地 09:00、UTC 和夏令时。 [cron-utils](https://github.com/jmrozanec/cron-utils/tree/9.2.1)
