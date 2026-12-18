@@ -6536,3 +6536,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [订单逐行核价](scenarios/order-price-reconciliation.md)补齐原示例只有生效时间、无法判别下单时是否已收到修订的缺口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0719011ed3ba91531b7f0bb9e6a961e78bb9db80)保留成交快照，复核时同时展示两种差额，缺少接收历史时限定结论。
 - [命令与证据](../labs/pandas-effective-price-at-order/README.md#receipt-cut)来自 macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两行原差额分别为 0、+10 分，迟到修订后复核为 −100、−90 分。原例、两个截止时点回放和 1056 次独立比对通过，九项故障注入均被检出，恢复后通过。只验离线合成数据，未接支付、退款和在线定价。
 - Skill 元数据、相对链接及目录检查通过（56 个场景、1006 个用例）。从业务问题独立检索到回放和证据，日末估值另行分流，未安装或调用客户端。Maven 验证通过 11 项，跳过 3 项。本轮测试进程已退出，独立依赖、虚拟环境、临时文件和构建产物已清理，未启动容器。
+
+## 2026-12-19 06:00（北京时间）· ClickHouse 当前运单号显式清空
+
+- 选题：同步 main，查首页、Skill、相关场景与组件、待办和近期提交。已有金额冲突与价格按时点回放，缺独立列聚合跳过 NULL 后把旧运单号带回的用例。参考 [argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)、[uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)和 [22.8.5.29 源码](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/AggregateFunctions/AggregateFunctionArgMinMax.h)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、ClickHouse 22.8.5.29 官方包。初稿修正 22.8 revision 别名覆盖，真实单节点直跑两次和 `sh labs/clickhouse-versioned-shipments/verify-tracking.sh` 一次通过。标量把 000042 留在 CLEARED 行；Tuple 方案保留显式 NULL、另一门店仍为 000099；冲突只标状态，更高经核准修订返回 000088，历史冲突仍可查。只验全量修订，无 CDC、实际导出、跨机或在线承运商。
+- 检索和清理：56 场景、1007 用例；Skill 元数据、项目发现有／无与 shell 语法通过，不调用模型。停临时 ClickHouse，删除本轮当前与失败试验的实例、日志、发行包和解包；JAR 基线无差异，无镜像和共享缓存清理，不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/33aa2ab5b8f5b6d7597b80fb3c9283005b79cf6f)。
