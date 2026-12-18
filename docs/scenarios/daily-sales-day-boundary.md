@@ -64,3 +64,11 @@
 ```
 
 2026-12-18，macOS arm64、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。漏掉 12 月 18 日时，原流程把 3100 分覆盖为 1200 分。启用清单后拦截缺日、等额换单、漏撤销和等量换买家，仍为 2 笔、3100 分、1 位买家。全部误记均有撤销记录时才发布空结果。只测小规模合成账本，未验证真实支付方封账、签名或集群。若两端同时漏记，须另找独立来源对账。
+
+<a id="jdbc-session-timezone"></a>
+
+## JDBC 回读时刻正常，为什么销售日报还是串到前一天？
+
+**用独立连接检查 TIMESTAMP 真实时刻。** 若应用驱动假定 UTC 而会话按 +08:00，写入和原连接读出可能互相抵消。选用同一 UTC 解释的驱动与会话，业务日报的日界仍按北京时间换算，查询用半开区间。上线前确认已有 NOW() 和连接池会话约定；这不自动修旧数据。
+
+2026-12-19 真实 MySQL 8.0.46 + Connector/J 8.4.0：错配时同连接看对，但独立 UTC 查询把 ¥12.50 算前一天；对齐后前／当／次日分别 ¥0.70／¥12.50／¥0.90。[依赖、配置、运行方法](../../labs/mysql-jdbc-sales-timezone/README.md) · [真实 JDBC 断言](../../labs/mysql-jdbc-sales-timezone/Verify.java) · [临时数据库夹具](../../labs/mysql-jdbc-sales-timezone/verify.py) · [脚本](../../labs/mysql-jdbc-sales-timezone/verify.sh)。

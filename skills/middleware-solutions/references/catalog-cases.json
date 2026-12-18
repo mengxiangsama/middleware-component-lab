@@ -8102,5 +8102,21 @@
       "labs/caffeine-public-price-negative-cache/README.md",
       "labs/caffeine-public-price-negative-cache/Verify.java"
     ]
+  },
+  {
+    "question": "JDBC写入回读正常但日报串日，Connector/J时区和MySQL会话不一致怎么查？",
+    "index_cues": [
+      "JDBC写入回读正常但日报串日",
+      "Connector/J时区和MySQL会话不一致"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/mysql-jdbc-sales-timezone/README.md",
+      "labs/mysql-jdbc-sales-timezone/Verify.java",
+      "labs/mysql-jdbc-sales-timezone/verify.py",
+      "labs/mysql-jdbc-sales-timezone/verify.sh"
+    ]
   }
 ]
