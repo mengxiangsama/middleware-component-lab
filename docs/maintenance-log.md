@@ -6213,3 +6213,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、Python 3.13.7、Prometheus 3.16.0、Alertmanager 0.35.0、SQLite 3.50.4。两次独立联调都使用原规则的两分钟等待。提交后返回 500，重投 204 未新增。恢复后同标签再次告警新增一单，重放旧通知未影响新单，最终两单均关闭。最终版还核对了服务端第二次尝试成功的日志。指标和本地工单端由 Python 提供，未验证真实值班平台、短信、动态名单通知和长期故障。
 - 原分组、两份配置、六套规则和四项构造消息的 SQLite 测试通过，包含八路并发、混合状态和整批回滚。七个错误副本均触发预期失败。根工程 11 通过、3 跳过。Skill 格式与链接、55 个场景和 813 条标注检查通过。六问可定位示例，短信送达与人工确认保留缺口，另抽查 12 条旧线索。未安装或调用客户端 Skill。
 - 测试进程已退出，临时库、原生程序、反例、独立 Maven 依赖与构建目录已清理。Docker 仅清点，未操作已有资源。
+
+## 2026-12-18 10:00（北京时间）· 发货金额同版冲突不出账
+
+**选题**　同步 main 后核对根 README、组件目录、场景、Skill 和近期提交。近期已有 PostgreSQL 月台互换、MySQL 运单与 Prometheus 工单联调。旧 ClickHouse 发货金额教程依赖同版内容一致，本轮补足假设不成立时的业务门禁。对照 [ClickHouse 官方仓库](https://github.com/ClickHouse/ClickHouse)、[ReplacingMergeTree 示例与语义](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree)及 [uniqExact](https://clickhouse.com/docs/reference/functions/aggregate-functions/uniqExact)。
+
+**实测**　OpenAI 管理的 Linux x86_64 云电脑，ClickHouse Server 22.8.5.29，Python 3，回环 HTTP。两次运行 `sh labs/clickhouse-versioned-shipments/verify-amount.sh`。无输入不报 0，明确有效零元报 0；同值重投后 2,300 分；同版两个金额和真实零元对取消两类冲突均让金额为 NULL。实际 `OPTIMIZE ... FINAL` 后，替换引擎丢掉同版差异，追加引擎仍能识别两键。核准更高版本后当前总额 2,400 分，保留历史冲突。目录 55 个场景、814 个案例，Skill 格式与发现正反对照通过，未触发模型。
+
+**范围与清理**　单机场景，合成数据，无 CDC、生产输入完整性、分布式性能或正式发布。临时压缩包、静态程序与实例数据已清，进程退出，JAR 基线无变化，无 Docker 镜像或容器，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1dc33e0a5e0f694f7b66c0b056ad58a4cb235357)。
