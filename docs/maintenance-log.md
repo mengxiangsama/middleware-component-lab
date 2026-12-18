@@ -6478,3 +6478,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 未知账号、链、环、重复归属整批回滚，已有四笔付款未变。验证读快照、拆回、换序重送与漏传冲突。修正初稿把字符串误拆成两个账号的情况。八组隔离反例均触发断言，恢复后通过。原首付、撤销与注册日脚本回归，文档短例和 SQL 单独实跑。根项目 Maven verify 通过 11 项，跳过 3 项。只测本机单写者合成输入，不含身份判定、逐笔拆人、真实看板或 MySQL 联调。
 - 同步保留渠道 LTV 的两笔并发提交，逐行比对后重跑完整示例与检索。Skill 格式、链接、55 个场景和 970 个标注问题检查通过。独立检索从两号误合并找到中间版、示例和实测，原号和归属历史已丢时不建议自动还原。另抽查渠道 LTV、支付对账、留存、发货、库存与关单。未安装或调用客户端 Skill。
 - 本轮测试进程已退出，临时文件库、对照副本、依赖包与构建产物已清理。Docker 只读核对，镜像、容器和卷与基线一致，一条网络 ID 变化，未干预。
+
+## 2026-12-19 00:00（北京时间）· Caffeine 报价缺失与故障分流
+
+- 选题：同步 main，检查首页、组件、场景、Skill 和近期提交。已有 Caffeine 批量查询、有效期和异步等待隔离，未验报价故障被当成可缓存缺价；用真实 HTTP 复现而非单测模拟状态。参考 [Caffeine 加载](https://github.com/ben-manes/caffeine/wiki/Population)、[过期策略](https://github.com/ben-manes/caffeine/wiki/Eviction)及 [3.3.1 Expiry 官方代码](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/Expiry.java)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、JDK 21.0.13.1、Caffeine 3.3.1（SHA-256 `1f916d052a3f8c0c10951f343f043f176ff2d3c2f9e380e15f0be673c5e67c48`）。`java --class-path /path/to/caffeine.jar labs/caffeine-public-price-negative-cache/Verify.java` 两次通过。错误缓存 503 后服务恢复为 0 分仍不回源；正确路径 503 无缓存，下次得到真零；明确 404 缓存 30 秒，读取不续期，到期回源 1749 分，按正常价期限读取。仅单 JVM、回环 HTTP 和可控时钟，未验证多节点或真实报价发布。
+- 检索与清理：55 场景、971 用例，Skill 元数据与项目发现有／无通过，无模型调用。停止回环 HTTP，删除本轮独立下载 JAR、运行目录；仓库 JAR 基线无差异，无容器或镜像，不动共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab40d873904203aa94b35c4bd4bba696fb477b70)。
