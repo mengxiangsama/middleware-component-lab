@@ -6354,3 +6354,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 适用前提是原文和计划已保存、物理流和主题不复用。承运响应为合成数据。未接真实承运商，未验证网络丢包、掉电、跨机或旧库迁移。回归覆盖创建请求中断、发布确认丢失、流换代、收件重投和坏回执隔离。文档调用片段通过，根项目 Maven verify 通过 11 项、跳过 3 项。
 - Skill 格式、链接与目录检查通过，55 个场景、892 个标注问题。独立检索演练区分回执发送前退出、创建运单中断和原件未保存。未安装或调用客户端 Skill。
 - 本轮测试进程已退出。临时文件流、SQLite 库、专用发行包、依赖副本和构建产物已移除，Docker 资源清单与基线一致。
+
+## 2026-12-18 18:00（北京时间）· etcd 打包台在线租约与换班
+
+- 选题：同步 main 后检查首页、组件目录、Skill、近期提交与配额场景。MySQL 管的是持久配额，现有 etcd 实验覆盖修订、Watch 和审批；近期较少覆盖在线键的租约归属。补打包台更新参数后脱离租约和换班误删，不重复 ClickHouse 库存或物流回执教程。核对 [官方 API](https://etcd.io/docs/v3.6/learning/api/)、[v3.6.8 RPC](https://github.com/etcd-io/etcd/blob/v3.6.8/api/etcdserverpb/rpc.proto)与[官方 KV 示例](https://github.com/etcd-io/etcd/blob/v3.6.8/client/v3/example_kv_test.go)。
+- 实测：OpenAI 云电脑 Debian 13.7 x86_64 / CPython 3.12.16 / etcd 3.6.8 官方 Linux amd64，SHA-256 `cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693`。运行 `ETCD_BIN=/path/to/etcd python3 -B labs/etcd-packing-station-lease/verify.py` 两次均通过。裸 PUT 让 A 脱离租约；正确换班后撤销 A 和落选 C 均保留 B，A 即使重读 B 的修订也写删失败；撤销 B 和自然到期 D 均清掉在线键，持久配额保留 12。既有 ModRevision 示例通过。仅验单节点回环，无真实派单、续约线程或跨库联调。
+- 检索和清理：catalog 55 场景、893 用例；Skill 元数据和项目有／无发现对照均通过，未调用模型。退出独立进程，移除本轮临时数据、官方压缩包、二进制和发现目录。JAR 基线无差异，Docker 不可用、无容器镜像下载，不碰共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5d0e677515cba700e71899ebd7aaf81063b00762)。
