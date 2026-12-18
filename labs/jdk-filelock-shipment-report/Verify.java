@@ -39,6 +39,54 @@ class Verify {
         return output;
     }
 
+    static void verifyChannelLifetime(Path parent) throws Exception {
+        if (!System.getProperty("os.name").equals("Linux")) {
+            System.out.println("SKIP Linux-only second-channel behavior");
+            return;
+        }
+        var dir = Files.createDirectory(parent.resolve("channel-lifetime"));
+        var lockPath = Files.createFile(dir.resolve("run.lock"));
+        var progress = dir.resolve("progress.txt");
+        var report = dir.resolve("report.csv");
+        try {
+            // Control: the owner alone opens the lock file; other IO uses another file.
+            try (var owner = FileChannel.open(lockPath, StandardOpenOption.WRITE);
+                 var held = owner.tryLock()) {
+                check(held != null, "control lock unavailable");
+                Files.writeString(progress, "owner still generating report");
+                var checkBeforeRelease = inFreshJvm(dir);
+                check(checkBeforeRelease.equals("BUSY_OTHER_JVM") && !Files.exists(report),
+                        checkBeforeRelease);
+            }
+            var control = inFreshJvm(dir);
+            check(control.equals("PUBLISHED_7") && Files.readString(report).equals(REPORT), control);
+            Files.delete(report);
+            System.out.println("PASS one channel: child busy until release; then exactly one report");
+
+            // Negative control: keep the original file, lock object and channel.
+            try (var owner = FileChannel.open(lockPath, StandardOpenOption.WRITE);
+                 var held = owner.tryLock()) {
+                check(held != null, "negative control lock unavailable");
+                var before = inFreshJvm(dir);
+                check(before.equals("BUSY_OTHER_JVM") && !Files.exists(report), before);
+                try (var diagnostic = FileChannel.open(lockPath, StandardOpenOption.READ)) {
+                    check(diagnostic.size() == 0, "unexpected lock file data");
+                }
+                check(owner.isOpen(), "owner channel closed unexpectedly");
+                boolean javaValid = held.isValid();
+                var early = inFreshJvm(dir);
+                check(early.equals("PUBLISHED_7") && Files.readString(report).equals(REPORT), early);
+                System.out.println("PASS diagnostic channel close: child published early, owner open, isValid="
+                        + javaValid);
+            }
+        } finally {
+            Files.deleteIfExists(report);
+            Files.deleteIfExists(progress);
+            Files.deleteIfExists(lockPath);
+            Files.delete(dir);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length == 2 && args[0].equals("child")) {
             child(Path.of(args[1]));
@@ -81,6 +129,7 @@ class Verify {
             var ready = inFreshJvm(dir);
             check(ready.equals("PUBLISHED_7") && Files.readString(report).equals(REPORT), ready);
             System.out.println(ready + " report rows and leading zeros match");
+            verifyChannelLifetime(dir);
         } finally {
             Files.deleteIfExists(report);
             Files.deleteIfExists(lockFile);

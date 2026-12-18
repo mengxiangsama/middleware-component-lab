@@ -112,3 +112,11 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 **建议怎么使用？** 本地 SQLite WAL 工具在**同一只读事务**内读定版本和清单、逐页备份，再重开目标核对摘要；源版已经变化时不冒充旧版。此处备份的是 SQLite 文件，不是 MySQL 查询或 Excel 导出。
 
 [最小结构、接入和运行](../../labs/sqlite-online-shipment-backup/README.md#pinned-handoff) · [复制与重核](../../labs/sqlite-online-shipment-backup/handoff_backup.py) · [真实提交与中断对照](../../labs/sqlite-online-shipment-backup/test_handoff_backup.py)。SQLite 3.55.0 实测未固定快照读到换单后版本、固定快照保留原单；未验远端发布或整机掉电。
+
+<a id="filelock-channel-owner"></a>
+
+## 发货报表还没生成完，另一个 JVM 却拿到了本机文件锁？
+
+**解决什么问题？** 诊断代码又打开同一锁文件，关了自己的通道。报表线程未结束，在某些平台上操作系统锁却已释放。
+
+**建议怎么使用？** 单机合作任务，每个锁文件在同一 JVM 只由一个通道管理；进度读写用不同文件，不测 `isValid()` 当作跨进程凭据。[接入和运行](../../labs/jdk-filelock-shipment-report/README.md#single-channel-lifetime) · [真实两 JVM 实验](../../labs/jdk-filelock-shipment-report/Verify.java)。Linux/JDK 21 对照中，唯一通道直到释放才允许第二个 JVM 写报表；额外只读通道一关闭，第二个 JVM 就能提前写出 7 件。未验跨主机、网络盘或报表发布。

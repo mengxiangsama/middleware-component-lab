@@ -18,7 +18,7 @@
 
 ## JDK FileLock
 
-同 JVM 用本地锁，跨 JVM 用同路径文件锁。[Java 发货报表互斥](../../labs/jdk-filelock-shipment-report/README.md)对照重叠异常、另一进程的 null 和释放后产出完整报表。
+同 JVM 用本地锁，跨 JVM 用同路径文件锁。[Java 发货报表互斥](../../labs/jdk-filelock-shipment-report/README.md)对照重叠异常、另一进程的 null 和释放后产出完整报表。另验[同一锁文件的另一通道关闭](../../labs/jdk-filelock-shipment-report/README.md#single-channel-lifetime)可能提前放锁。
 
 ## Linux flock
 

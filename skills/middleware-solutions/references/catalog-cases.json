@@ -7366,5 +7366,19 @@
       "labs/redis-cart-hold-identity/watch_edit.py",
       "labs/redis-cart-hold-identity/verify_watch.py"
     ]
+  },
+  {
+    "question": "报表锁通道关闭提前放锁，FileLock有效但另一进程拿到锁怎么办？",
+    "index_cues": [
+      "报表锁通道关闭提前放锁",
+      "FileLock有效但另一进程拿到锁"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/jdk-filelock-shipment-report/README.md",
+      "labs/jdk-filelock-shipment-report/Verify.java"
+    ]
   }
 ]
