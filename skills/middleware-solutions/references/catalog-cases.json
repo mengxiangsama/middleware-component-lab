@@ -8239,5 +8239,20 @@
       "labs/sqlite-shipment-foreign-keys/README.md",
       "labs/sqlite-shipment-foreign-keys/test_nested_release.py"
     ]
+  },
+  {
+    "question": "PostgreSQL三票发货只收到一次NOTIFY，通知合并后补扫被锁运单怎么做？",
+    "index_cues": [
+      "PostgreSQL三票发货只收到一次NOTIFY",
+      "通知合并后补扫被锁运单"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-notify-batch/README.md",
+      "labs/postgres-shipment-notify-batch/drain.sql",
+      "labs/postgres-shipment-notify-batch/verify.py"
+    ]
   }
 ]

@@ -107,3 +107,11 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 **不能只看第一个成功回执。** 同库时，将必达下游名单和发货事件在同一事务登记。看板与计费用不同的 JetStream durable，各自提交业务和回执再 ACK；归档任务核对原事件冻结的名单、回执身份与内容。只要求一个投影可用[单下游版](#receipt-retirement)。下游分库时不能套用同库事务，需要另外验证跨库持久回执和身份。
 
 [依赖、命令与结果](../../labs/nats-mysql-shipment-outbox/README.md#retire-all-projections) · [表结构](../../labs/nats-mysql-shipment-outbox/projection-retirement.sql) · [业务接入](../../labs/nats-mysql-shipment-outbox/projection_retirement.py) · [联调断言](../../labs/nats-mysql-shipment-outbox/verify_retire_all.py)。真实 MySQL 8.0.46＋JetStream 2.15.3 验证，看板先记 6 件后消息被挤掉，缺计费回执的原件不归档；计费失败回滚后重投，两边各记一次 6 件。未验跨库、实际计费或线上补发调度。
+
+<a id="postgres-notify-batch"></a>
+
+## 同批三票发货只收到一个 NOTIFY，怎样不漏另外两票？
+
+**把通知当叫醒信号，待发表才是权威。** PostgreSQL 同一事务的同频道同载荷通知可合并，不能拿一次通知对应一票。注册监听后查待发，收到通知继续按有上限的批次扫描，同时留定期补扫。被锁记录不能算结清；实际跨服务交付仍应有持久身份和确认。
+
+2026-12-19 PostgreSQL 17.8：一条通知对应三票，按通知只处理一票会剩两票；补扫全入本库回执。跳过被锁的 104 后，即便无新通知，下一次扫也能补齐。[依赖与接入](../../labs/postgres-shipment-notify-batch/README.md) · [批次 SQL](../../labs/postgres-shipment-notify-batch/drain.sql) · [断言](../../labs/postgres-shipment-notify-batch/verify.py)。
