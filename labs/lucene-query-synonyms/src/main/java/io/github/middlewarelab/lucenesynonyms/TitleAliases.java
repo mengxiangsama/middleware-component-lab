@@ -20,15 +20,25 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.text.ParseException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** Approved query aliases for one category on a caller-owned, fixed catalog reader. */
 public final class TitleAliases {
-    private record Rules(long version, List<String> lines, SynonymMap map) {}
+    private record Selection(Map<String, Set<String>> phrases, Map<String, Set<String>> controls) {}
+    private record Rules(long version, List<String> lines, SynonymMap map,
+                         Selection selection, Query selectedQuery) {
+        Rules(long version, List<String> lines, SynonymMap map) {
+            this(version, lines, map, null, null);
+        }
+    }
     public record Plan(long version, Query query) {}
+    public record Hits(long version, List<String> skus) {}
 
     private final IndexSearcher catalog;
     private final String category;
@@ -44,6 +54,12 @@ public final class TitleAliases {
         return plan(live, selected, text);
     }
 
+    /** Plan, search and read stored SKUs on the same catalog. The caller owns its lifetime. */
+    public Hits searchTitle(String selected, String text, int limit) throws IOException {
+        var current = title(selected, text);
+        return new Hits(current.version(), readSkus(current.query(), limit));
+    }
+
     public Query sku(String selected, String id) {
         return inCategory(selected, new TermQuery(new Term("sku", id)));
     }
@@ -56,6 +72,11 @@ public final class TitleAliases {
     }
 
     private Plan plan(Rules rules, String selected, String text) throws IOException {
+        // Only exact, previously validated input strings opt in. No name-only fallback.
+        if (category.equals(selected) && rules.selection() != null
+                && rules.selection().phrases().containsKey(text)) {
+            return new Plan(rules.version(), rules.selectedQuery());
+        }
         try (var plain = new SmartChineseAnalyzer()) {
             checkTerms(plain, text);
             var map = category.equals(selected) ? rules.map() : null;
@@ -126,7 +147,12 @@ public final class TitleAliases {
     }
 
     private boolean next(long version, List<String> lines) {
-        if (version == live.version() && lines.equals(live.lines())) return false;
+        return next(version, lines, null);
+    }
+
+    private boolean next(long version, List<String> lines, Selection selection) {
+        if (version == live.version() && lines.equals(live.lines())
+                && Objects.equals(selection, live.selection())) return false;
         if (version != Math.incrementExact(live.version())) {
             throw new IllegalArgumentException("stale, conflicting or skipped version");
         }
@@ -134,15 +160,27 @@ public final class TitleAliases {
     }
 
     private void verify(Rules candidate, String text, Set<String> wanted) throws IOException {
-        var query = plan(candidate, category, text).query();
+        verify(plan(candidate, category, text).query(), wanted);
+    }
+
+    private void verify(Query query, Set<String> wanted) throws IOException {
         // One extra hit detects over-recall even when all wanted SKUs rank first.
-        var hits = catalog.search(query, wanted.size() + 1).scoreDocs;
-        var found = new HashSet<String>();
-        var fields = catalog.storedFields();
-        for (var hit : hits) found.add(fields.document(hit.doc).get("sku"));
-        if (hits.length != wanted.size() || !found.equals(wanted)) {
+        var hits = readSkus(query, wanted.size() + 1);
+        if (hits.size() != wanted.size() || !new HashSet<>(hits).equals(wanted)) {
             throw new IllegalArgumentException("catalog check failed");
         }
+    }
+
+    private List<String> readSkus(Query query, int limit) throws IOException {
+        var hits = catalog.search(query, limit).scoreDocs;
+        var fields = catalog.storedFields();
+        var found = new ArrayList<String>(hits.length);
+        for (var hit : hits) {
+            String sku = fields.document(hit.doc).get("sku");
+            if (sku == null) throw new IllegalArgumentException("missing stored SKU");
+            found.add(sku);
+        }
+        return List.copyOf(found);
     }
 
     // Called with the publisher monitor held. Nothing becomes visible until every check passes.
@@ -194,6 +232,66 @@ public final class TitleAliases {
         var candidate = new Rules(version, lines, map);
         for (var pair : pairs) verify(candidate, (previewPrefix + " " + pair).strip(), expected);
         activate(candidate, controls);
+    }
+
+    /**
+     * One category, one group of literal input strings. The supplied SKUs are acceptance
+     * evidence, never a substitute for searching the title index.
+     */
+    public synchronized void publishSelection(long version, Map<String, Set<String>> phrases,
+                                              Map<String, Set<String>> controls) throws IOException {
+        var selection = new Selection(freeze(phrases), freeze(controls));
+        if (next(version, List.of(), selection)) installSelection(version, selection);
+    }
+
+    /** Return a separate, verified service. Serialize handoff with other writes at the caller. */
+    public synchronized TitleAliases recheckSelection(IndexSearcher nextCatalog) throws IOException {
+        var current = live;
+        if (current.selection() == null) throw new IllegalStateException("no selection to recheck");
+        var replacement = new TitleAliases(nextCatalog, category);
+        replacement.installSelection(current.version(), current.selection());
+        return replacement;
+    }
+
+    private void installSelection(long version, Selection selection) throws IOException {
+        if (selection.phrases().size() < 2 || selection.phrases().size() > 9
+                || selection.controls().isEmpty()
+                || !Collections.disjoint(selection.phrases().keySet(), selection.controls().keySet())) {
+            throw new IllegalArgumentException("require 2-9 approved inputs and separate controls");
+        }
+
+        var alternatives = new BooleanQuery.Builder().setMinimumNumberShouldMatch(1);
+        var union = new HashSet<String>();
+        try (var plain = new SmartChineseAnalyzer()) {
+            var builder = new QueryBuilder(plain);
+            for (var entry : selection.phrases().entrySet()) {
+                if (entry.getValue().isEmpty()) throw new IllegalArgumentException("missing original SKUs");
+                // Check each mapping first. Swapping two SKUs leaves the union unchanged.
+                checkTerms(plain, entry.getKey());
+                var phrase = builder.createPhraseQuery("title", entry.getKey(), 0);
+                verify(inCategory(category, phrase), entry.getValue());
+                alternatives.add(phrase, BooleanClause.Occur.SHOULD);
+                union.addAll(entry.getValue());
+            }
+        }
+
+        var candidate = new Rules(version, List.of(), null, selection,
+                inCategory(category, alternatives.build()));
+        for (var text : selection.phrases().keySet()) verify(candidate, text, union);
+        activate(candidate, selection.controls());
+    }
+
+    private static Map<String, Set<String>> freeze(Map<String, Set<String>> input) {
+        if (input == null) throw new IllegalArgumentException("missing acceptance data");
+        var snapshot = new HashMap<String, Set<String>>();
+        for (var entry : input.entrySet()) {
+            var text = entry.getKey();
+            if (text == null || text.isBlank() || entry.getValue() == null) {
+                throw new IllegalArgumentException("missing query or SKU set");
+            }
+            snapshot.put(text, Set.copyOf(entry.getValue()));
+        }
+        return Map.copyOf(snapshot);
     }
 
     public synchronized void disable(long version) {

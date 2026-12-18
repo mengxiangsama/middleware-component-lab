@@ -26,10 +26,10 @@ import static io.github.middlewarelab.lucenesynonyms.TitleAliasesTest.ids;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PairedAliasesTest {
-    private static final String NAMES = "充电宝,移动电源,powerbank";
-    private static final String PACKS = "套装,组合装,kit";
-    private static final List<String> SKUS = List.of("0007", "7", "A3", "B1", "B2", "B3", "C1", "C2", "C3");
-    private static final List<String> TITLES = List.of(
+    static final String NAMES = "充电宝,移动电源,powerbank";
+    static final String PACKS = "套装,组合装,kit";
+    static final List<String> SKUS = List.of("0007", "7", "A3", "B1", "B2", "B3", "C1", "C2", "C3");
+    static final List<String> TITLES = List.of(
             "快充充电宝套装", "快充充电宝组合装", "快充充电宝Kit",
             "快充移动电源套装", "快充移动电源组合装", "快充移动电源Kit",
             "快充PowerBank套装", "快充PowerBank组合装", "快充PowerBank Kit");
@@ -48,22 +48,26 @@ class PairedAliasesTest {
     @BeforeEach
     void load() throws IOException {
         try (var plain = new SmartChineseAnalyzer(); var writer = new IndexWriter(index, new IndexWriterConfig(plain))) {
-            for (int i = 0; i < SKUS.size(); i++) add(writer, SKUS.get(i), "power", TITLES.get(i));
-            add(writer, "charger", "power", "快充充电器套装");
-            add(writer, "charger-kit", "power", "快充充电器Kit");
-            add(writer, "joined", "power", "快充PowerBankKit");
-            add(writer, "travel", "power", "快充充电宝旅行套装");
-            add(writer, "travel-kit", "power", "快充移动电源旅行Kit");
-            add(writer, "reverse", "power", "快充组合装充电宝");
-            add(writer, "short", "power", "快充移动电源");
-            add(writer, "no-speed", "power", "移动电源套装");
-            add(writer, "gift", "power", "快充移动电源礼盒");
-            add(writer, "cover", "case", "快充充电宝套装保护套");
-            add(writer, "cover-kit", "case", "快充PowerBank Kit保护套");
+            populate(writer);
         }
         reader = DirectoryReader.open(index);
         searcher = new IndexSearcher(reader);
         aliases = new TitleAliases(searcher, "power");
+    }
+
+    static void populate(IndexWriter writer) throws IOException {
+        for (int i = 0; i < SKUS.size(); i++) add(writer, SKUS.get(i), "power", TITLES.get(i));
+        add(writer, "charger", "power", "快充充电器套装");
+        add(writer, "charger-kit", "power", "快充充电器Kit");
+        add(writer, "joined", "power", "快充PowerBankKit");
+        add(writer, "travel", "power", "快充充电宝旅行套装");
+        add(writer, "travel-kit", "power", "快充移动电源旅行Kit");
+        add(writer, "reverse", "power", "快充组合装充电宝");
+        add(writer, "short", "power", "快充移动电源");
+        add(writer, "no-speed", "power", "移动电源套装");
+        add(writer, "gift", "power", "快充移动电源礼盒");
+        add(writer, "cover", "case", "快充充电宝套装保护套");
+        add(writer, "cover-kit", "case", "快充PowerBank Kit保护套");
     }
 
     @AfterEach

@@ -4058,6 +4058,49 @@
     "evidence": ["labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/QuerySynonymsTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
   },
   {
+    "question": "充电宝、移动电源和 PowerBank 配三种包装，九种搭配里只批了三种互认，怎么搜？",
+    "index_cues": ["商品包装只批准部分组合"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java"]
+  },
+  {
+    "question": "只按商品名展开和按批准组合搜都返回三件，怎么发现搜错了货号？",
+    "index_cues": ["商品别名数量一样但货号不对"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java"]
+  },
+  {
+    "question": "两个搜索短语的 SKU 写反了，合并结果没变，发布前怎么拦下来？",
+    "index_cues": ["商品短语互换SKU合并不变"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java"]
+  },
+  {
+    "question": "只同意快充PowerBank Kit，大小写不同或多打一个空格也会展开吗？",
+    "index_cues": ["商品完整问法大小写空格"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java"]
+  },
+  {
+    "question": "商品别名之前验过，换索引后把新来的保护套也搜出来，怎样挡住切换？",
+    "index_cues": ["商品别名换索引误中保护套"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java"]
+  },
+  {
+    "question": "运营把三个获批商品问法撤掉一个，同时一个旧查询还在跑，结果会变吗？",
+    "index_cues": ["商品组合撤掉一个完整问法"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java"]
+  },
+  {
+    "question": "商品别名审批后怎样跨机自动同步多个类目的词典并在重启后恢复每组规则？",
+    "index_cues": ["商品别名跨机自动同步并恢复全部规则"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品包装只批准部分组合", "商品名和包装别名一起搜"], "scenarios": ["product-title-search"]}
+  },
+  {
     "question": "商品名和包装都有不同叫法，搜快充充电宝套装时，怎么同时找到移动电源组合装和 PowerBank Kit？",
     "index_cues": ["商品名和包装别名一起搜"],
     "scenarios": ["product-title-search"],
