@@ -6360,3 +6360,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main 后检查首页、组件目录、Skill、近期提交与配额场景。MySQL 管的是持久配额，现有 etcd 实验覆盖修订、Watch 和审批；近期较少覆盖在线键的租约归属。补打包台更新参数后脱离租约和换班误删，不重复 ClickHouse 库存或物流回执教程。核对 [官方 API](https://etcd.io/docs/v3.6/learning/api/)、[v3.6.8 RPC](https://github.com/etcd-io/etcd/blob/v3.6.8/api/etcdserverpb/rpc.proto)与[官方 KV 示例](https://github.com/etcd-io/etcd/blob/v3.6.8/client/v3/example_kv_test.go)。
 - 实测：OpenAI 云电脑 Debian 13.7 x86_64 / CPython 3.12.16 / etcd 3.6.8 官方 Linux amd64，SHA-256 `cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693`。运行 `ETCD_BIN=/path/to/etcd python3 -B labs/etcd-packing-station-lease/verify.py` 两次均通过。裸 PUT 让 A 脱离租约；正确换班后撤销 A 和落选 C 均保留 B，A 即使重读 B 的修订也写删失败；撤销 B 和自然到期 D 均清掉在线键，持久配额保留 12。既有 ModRevision 示例通过。仅验单节点回环，无真实派单、续约线程或跨库联调。
 - 检索和清理：catalog 55 场景、893 用例；Skill 元数据和项目有／无发现对照均通过，未调用模型。退出独立进程，移除本轮临时数据、官方压缩包、二进制和发现目录。JAR 基线无差异，Docker 不可用、无容器镜像下载，不碰共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5d0e677515cba700e71899ebd7aaf81063b00762)。
+
+## 2026-12-18 18:00 北京时间 · 公开商品新价命中后又回旧价
+
+- 已有实验覆盖等锁超时，未解释新价已经 HIT 后为何又命中旧价。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2734067083477d313593286b716308dcdaeb5760)补上[锁龄到期、同键重载与按版隔离](scenarios/box-list-price-view.md#public-cache-lock-age)。同一 URL 下，网关把可信版本同时用于缓存键和回源请求，源站须能按版本读取报价。
+- macOS 26.5 arm64、Apple clang 21.0.0、官方 NGINX 1.28.0、Python 3.13.7 回环源站。运行 `python3 -B labs/nginx-product-cache-lock/verify_age.py --nginx /path/to/nginx`。三组均先 HIT ¥219，再放行 ¥199 的慢请求。实时共键、重载共键最终均 HIT ¥199，按版分键仍 HIT ¥219，每组回源两次。另将[文档配置](../labs/nginx-product-cache-lock/README.md#lock-age)放入模板实跑，访客传 999 和 123，源站只读一次第 18 版。
+- 修复旧超时脚本在 Python 优化模式下只发一次请求仍显示通过的问题。复测 `-O` 发 4 次，3 次回源。开关锁、内部 URI 选版和文档命令回归通过，根项目 Maven verify 通过 11 项、跳过 3 项。只测单网关受控重载，旧请求仍拿到旧价，未测多网关、真实发布、会员价与 CDN。
+- Skill 格式、链接及目录检查通过，55 个场景、898 个标注问题。独立检索演练区分等锁超时与新价回退，跨网关全局单次回源仍为缺口。抽查并发合入的打包台租约场景通过。未安装或调用客户端 Skill。
+- 本轮进程已退出，临时缓存、源码副本、二进制、依赖副本与构建产物已移除。Docker 仅查清单，网络 ID 有变化，未操作任何 Docker 资源。
