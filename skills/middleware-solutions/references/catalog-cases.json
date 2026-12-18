@@ -8225,5 +8225,19 @@
       "labs/grpc-python-freight-cancel/freight.proto",
       "labs/grpc-python-freight-cancel/verify.py"
     ]
+  },
+  {
+    "question": "SQLite释放内层保存点却未入库，包裹导入回执不能提前确认怎么做？",
+    "index_cues": [
+      "SQLite释放内层保存点却未入库",
+      "包裹导入回执不能提前确认"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-foreign-keys/README.md",
+      "labs/sqlite-shipment-foreign-keys/test_nested_release.py"
+    ]
   }
 ]

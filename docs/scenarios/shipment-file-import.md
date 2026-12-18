@@ -202,3 +202,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 在独立 Python 环境安装[固定依赖](../../labs/duckdb-shipment-csv-rejects/requirements.txt)，运行 `python3 -B labs/duckdb-shipment-csv-rejects/verify_manifest.py`。见[最小调用和关键输出](../../labs/duckdb-shipment-csv-rejects/README.md#csv-manifest)、[总量对照](../../labs/duckdb-shipment-csv-rejects/verify.py)及[文件库验收](../../labs/duckdb-shipment-csv-rejects/verify_manifest.py)。
 
 2026-12-18，macOS arm64、CPython 3.13.7、DuckDB 1.5.0。合成 CSV 等量换单、互换仓库和错分件数均被拦截。两个连接实测未提交及回滚后仍读到旧版 1 票 1 件。修正后新版 4 票 11 件，重放不增行。未验证真实供应商清单、并发发布或仓储交运。
+
+<a id="sqlite-nested-import-receipt"></a>
+
+## 包裹导入释放保存点以后能回成功吗？
+
+不能只看内层 RELEASE。SQLite 延迟外键可以让子页先写包裹，父运单仍要在外层提交前补齐。把回执留在同事务，外层提交成功后才对外确认；提交失败先回滚。外层本身是 SAVEPOINT 时，最外层 RELEASE 就负责校验和提交。
+
+2026-12-19 真实 SQLite 3.55.0：内层释放后仅写连接看到回执；缺运单导致外层提交失败，观察端仍无回执。补齐原批后才看到运单 101、包裹 501 和一个回执。[接入与证据](../../labs/sqlite-shipment-foreign-keys/README.md#nested-release) · [两连接断言](../../labs/sqlite-shipment-foreign-keys/test_nested_release.py)。
