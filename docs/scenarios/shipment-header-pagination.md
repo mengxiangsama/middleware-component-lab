@@ -102,3 +102,13 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 ```
 
 [建表](../../labs/mysql-shipment-header-page/frozen-export.sql) · [冻结、发布与并发核对](../../labs/mysql-shipment-header-page/verify_frozen_export.py) · [实测环境和业务结果](../../labs/mysql-shipment-header-page/README.md#frozen-xlsx-retry)。这是同库小报表，未测试线上下载接口与鉴权、对象存储、多库、存档期限或分页大报表吞吐。
+
+<a id="sqlite-handoff-snapshot"></a>
+
+## 本地交接备份时另一人换了一张单，怎样让清单和文件对上？
+
+**解决什么问题？** 备份前后都为两张、200 分，第二张却从 `000042` 换成 `000088`。库能打开、单数和金额仍对，也不能说明交接的是原来那版。
+
+**建议怎么使用？** 本地 SQLite WAL 工具在**同一只读事务**内读定版本和清单、逐页备份，再重开目标核对摘要；源版已经变化时不冒充旧版。此处备份的是 SQLite 文件，不是 MySQL 查询或 Excel 导出。
+
+[最小结构、接入和运行](../../labs/sqlite-online-shipment-backup/README.md#pinned-handoff) · [复制与重核](../../labs/sqlite-online-shipment-backup/handoff_backup.py) · [真实提交与中断对照](../../labs/sqlite-online-shipment-backup/test_handoff_backup.py)。SQLite 3.55.0 实测未固定快照读到换单后版本、固定快照保留原单；未验远端发布或整机掉电。

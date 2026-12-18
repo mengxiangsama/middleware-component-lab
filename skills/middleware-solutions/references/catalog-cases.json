@@ -7237,5 +7237,20 @@
       "labs/nginx-product-cache-lock/README.md",
       "labs/nginx-product-cache-lock/verify_timeout.py"
     ]
+  },
+  {
+    "question": "发货SQLite备份清单不同版，逐页备份换单金额一样，怎么保证名单和文件一致？",
+    "index_cues": [
+      "发货SQLite备份清单不同版",
+      "逐页备份换单金额一样"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/sqlite-online-shipment-backup/README.md",
+      "labs/sqlite-online-shipment-backup/handoff_backup.py",
+      "labs/sqlite-online-shipment-backup/test_handoff_backup.py"
+    ]
   }
 ]

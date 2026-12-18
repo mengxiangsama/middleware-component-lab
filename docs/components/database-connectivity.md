@@ -198,7 +198,7 @@ SQLite 递归 CTE 可以在同步商品目录后沿父节点检查面包屑。�
 
 ### 用 Online Backup 复制写入中的数据库
 
-已提交的修改可能还在 WAL，单独复制主文件不能当作在线备份。运行 [SQLite Online Backup 发货库恢复验证](../../labs/sqlite-online-shipment-backup/README.md)，对照三种副本中实际可查到的运单，并核对待提交写入不可见。
+已提交的修改可能还在 WAL，单独复制主文件不能当作在线备份。运行 [SQLite Online Backup 发货库恢复验证](../../labs/sqlite-online-shipment-backup/README.md)及[同一快照校验交接清单](../../labs/sqlite-online-shipment-backup/README.md#pinned-handoff)，对照三种副本中实际可查到的运单，并核对待提交写入不可见。
 
 ### 为已有商品表添加 FTS5 搜索
 
