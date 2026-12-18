@@ -6492,3 +6492,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 本地与回环 68 项两次通过。另跑 42 万行，写第 51 块时强停，从 50,000,000 字节续传后逐行核对共 84 万件。PyMySQL 1.1.2 与本机 MySQL 8.4.13 Linux arm64 容器另验承运账户归属、竞争与重传，C4 异常未改变 5 份回执、8 行、23 件。未跑原 Linux 下载脚本。六组隔离反例均检出，恢复后通过。根项目 Maven 3.9.11 校验本机分发包后重试，11 项通过、3 项跳过。未验证真实供应商、旧表追溯或废弃文件清理。
 - Skill 格式与链接通过，55 个场景、979 个标注问题。独立检索从西仓多列定位整批重交和仅补西仓的差别，另抽查首付、库存展示与关单。未安装或调用客户端 Skill。
 - 测试进程退出，本轮临时容器、网络、工作簿、数据库、对照副本、构建和隔离依赖已清理。沿用原有镜像。镜像、容器及卷与基线一致，一条非本轮网络的 ID 变化，未干预。
+
+## 2026-12-19 01:00（北京时间）· Connector/J 会话错配导致销售串日
+
+- 选题：同步 main，检查首页、场景、组件、Skill 和近期提交。日报有北京时间 SQL 边界但缺 JDBC 与会话时区独立对照，区别于最近跨夏令时调度及 LTV。参考 [时区配置](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-datetime-types-processing.html)、[保留时间瞬间](https://dev.mysql.com/doc/connector-j/en/connector-j-time-instants.html)和 [Connector/J 8.4.0 官方测试](https://github.com/mysql/mysql-connector-j/blob/8.4.0/src/test/java/testsuite/simple/DateTimeTest.java)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、JDK 21.0.13.1、CPython 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46、Connector/J 8.4.0。真实夹具两次，`sh labs/mysql-jdbc-sales-timezone/verify.sh`（复用本轮 MySQL 下载）一次。驱动 UTC、会话 +08:00：同连接回读匹配，但独立 UTC 连接发现早 8 小时，1250 分进前一天。当两端 UTC、按北京时间半开区间，前／当／次日为 70／1250／90 分。未验生产连接池、MyBatis、历史回填或真实账单。
+- 检索和清理：55 场景、980 用例，Skill 元数据、项目发现有／无、shell 语法通过，未调用模型。删除本轮数据库数据、独立驱动 JAR 和下载；JAR 基线无差异，未用镜像或共享缓存，不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5def1e82111b0fc11ddb4438b6c2335eb8d9fab6)。
