@@ -6498,3 +6498,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，检查首页、场景、组件、Skill 和近期提交。日报有北京时间 SQL 边界但缺 JDBC 与会话时区独立对照，区别于最近跨夏令时调度及 LTV。参考 [时区配置](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-datetime-types-processing.html)、[保留时间瞬间](https://dev.mysql.com/doc/connector-j/en/connector-j-time-instants.html)和 [Connector/J 8.4.0 官方测试](https://github.com/mysql/mysql-connector-j/blob/8.4.0/src/test/java/testsuite/simple/DateTimeTest.java)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、JDK 21.0.13.1、CPython 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46、Connector/J 8.4.0。真实夹具两次，`sh labs/mysql-jdbc-sales-timezone/verify.sh`（复用本轮 MySQL 下载）一次。驱动 UTC、会话 +08:00：同连接回读匹配，但独立 UTC 连接发现早 8 小时，1250 分进前一天。当两端 UTC、按北京时间半开区间，前／当／次日为 70／1250／90 分。未验生产连接池、MyBatis、历史回填或真实账单。
 - 检索和清理：55 场景、980 用例，Skill 元数据、项目发现有／无、shell 语法通过，未调用模型。删除本轮数据库数据、独立驱动 JAR 和下载；JAR 基线无差异，未用镜像或共享缓存，不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5def1e82111b0fc11ddb4438b6c2335eb8d9fab6)。
+
+## 2026-12-19 01:00 北京时间 · 预留库存重试提示忙，原请求还会扣货吗？
+
+- 近期已验库存消息接管和补扫。原 JDK HTTP 示例只对照串行丢响应，缺少[同步预留重试](scenarios/checkout-stock-reservation.md#http-reservation)的检索入口和并发证据。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce6008b41fa6feb2b8689a850e556ce87c7fcd31) · [命令、回执与读回 SQL](../labs/jdk-http-h2-reservation-replay/README.md#http-reservation)。
+- macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 文件库。回环 HTTP 两个请求同时等锁，同号同量均 201 只扣一次，同号异量只有一笔成功，异号抢最后一件得到 201 和 412。两次 503 都读到七件且没有回执，一次需原号重试，另一次原请求仍能提交。另起 JVM 读五个库，确认 A 余五件的回执可与 B 扣后余三件并存。未验强停、清退回执、真实订单与跨库补偿。
+- 下载与 SHA-256 校验单独跑通，最终版在线下载超时，使用同一摘要的本地副本。本地 JAR 跑脚本三次，原串行两组、文档 SQL 和七组隔离反例通过。Maven 3.9.11 根工程 11 项通过、3 项跳过。Skill 格式、链接、55 场景和 987 个标注问题通过。独立检索区分换号风险、旧回执与当前余量，识别仅凭版本无法恢复历史请求号。未安装或调用客户端 Skill。
+- 测试进程、临时库、对照副本、隔离 JAR 和构建已清理。Docker 只读，镜像、容器、卷与基线一致。三条网络中一条 ID 变化，未干预。
