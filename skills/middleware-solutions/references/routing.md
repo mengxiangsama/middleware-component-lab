@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 订单采集告警落库后返回 500，旧恢复晚到或故障复发 | [订单告警重投与工单](../../../docs/scenarios/order-service-monitoring.md#ticket-retry) | 先区分合并提醒、每次故障开单和支付回调。固定名单规则已联调本地接收端。外部值班平台、短信送达和人工确认无直接证据。 |
 | 订单服务少一台、重回名单仍然 503，或抓取正常但就绪探针失败 | [订单服务监控](../../../docs/scenarios/order-service-monitoring.md) | 先确认关注的是实例采集、接口就绪还是合并通知。若伸缩名单一直返回 200 却已过期，或空表不知是否可信，查[名单快照核验](../../../docs/scenarios/order-service-monitoring.md#roster-snapshot)。已验合成名单与真实抓取，未接实际 Pod 控制面。订单超过付款期限查[未付款关单](../../../docs/scenarios/order-unpaid-timeout.md)。 |
 | 订单服务生产和预发同名，一边缺实例或名单源失联 | [按环境核对订单采集](../../../docs/scenarios/order-service-monitoring.md#roster-environment) | 先问同一环境内 ID 是否唯一。区分该环境名单未知和已知实例未成功抓取。仅验证合成双环境，不支持在同环境内自动区分跨集群同名实例。 |
 | 商品类目建议测试全对，标题只换大小写，或加了礼装还是满分 | [类目样本跨组同名](../../../docs/scenarios/catalog-category-approval.md#title-leakage) | 先确认要测新品还是回购老款。按族号和归一化标题排查，近似同款另核实。若问改名后能否确认旧建议，查[预览版本](../../../docs/scenarios/catalog-category-approval.md)。 |

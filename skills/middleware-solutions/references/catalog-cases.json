@@ -1773,6 +1773,49 @@
     "nearby": {"index_cues": ["支付日报非空历史漏日拒发"], "scenarios": ["daily-sales-day-boundary"]}
   },
   {
+    "question": "订单服务少一台，告警已经开单但回调报 500，下一次推送会不会又开一张？",
+    "index_cues": ["订单告警落库后500重投去重"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/tickets.py", "labs/alertmanager-webhook/verify_tickets.py", "labs/prometheus-rules/coverage.yml", "labs/alertmanager-webhook/alertmanager.yml"]
+  },
+  {
+    "question": "同一台订单实例恢复后很快又失联，告警分组没变，怎么开第二张工单？",
+    "index_cues": ["订单告警同组同标签复发开新单"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/tickets.py", "labs/alertmanager-webhook/verify_tickets.py", "labs/prometheus-rules/coverage.yml", "labs/alertmanager-webhook/alertmanager.yml"]
+  },
+  {
+    "question": "订单监控上一轮的恢复通知晚到了，怎么避免关掉刚开的故障单？",
+    "index_cues": ["订单旧告警恢复误关新工单"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/tickets.py", "labs/alertmanager-webhook/verify_tickets.py", "labs/prometheus-rules/coverage.yml", "labs/alertmanager-webhook/alertmanager.yml"]
+  },
+  {
+    "question": "订单告警一组里 A 已经好转、B 还在报错，要不要整组关单？",
+    "index_cues": ["订单告警同组触发和恢复混合"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/tickets.py", "labs/alertmanager-webhook/test_tickets.py"]
+  },
+  {
+    "question": "八个请求同时推送同一条订单采集故障，怎样只记一条？",
+    "index_cues": ["订单告警并发重复开单"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/tickets.py", "labs/alertmanager-webhook/test_tickets.py"]
+  },
+  {
+    "question": "订单服务监控先收到恢复，再收到旧故障，如何避免重新开单？",
+    "index_cues": ["订单告警恢复先到阻止迟到触发"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/tickets.py", "labs/alertmanager-webhook/test_tickets.py"]
+  },
+  {
+    "question": "订单告警的 Webhook 已经返回 204，能证明值班同事手机上的短信送达并确认了吗？",
+    "index_cues": ["订单告警运营商短信送达及人工确认"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["订单告警落库后500重投去重"], "scenarios": ["order-service-monitoring"]}
+  },
+  {
     "question": "支付看板重复投了一笔后金额多了，买家数却没变，增量视图会自己改回来吗？",
     "index_cues": ["支付日报重投多算金额但买家数不变"],
     "scenarios": ["daily-sales-day-boundary"],

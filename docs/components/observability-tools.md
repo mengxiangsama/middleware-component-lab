@@ -58,6 +58,8 @@ Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 
 
 ## Alertmanager
 
+[订单覆盖告警开单后返回 500](../scenarios/order-service-monitoring.md#ticket-retry)时按每次故障去重，比较分组、重投和同一实例复发。
+
 抑制规则的 equal 会把缺失与空标签视为相等。运行 [只在同仓时抑制](../../labs/alertmanager-warehouse-inhibition/README.md)，对照两侧非空匹配、实际回调及抑制来源。
 
 - **常用功能**。接收 Prometheus 已触发的告警，按标签分组和路由，去重后发给通知接收方。Silence 用标签匹配和期限临时静默通知。Inhibition 在匹配的源告警存在时抑制目标告警通知，例如同一 `cluster` 的上游故障抑制次生告警。 [告警分组、抑制和静默](https://prometheus.io/docs/alerting/latest/alertmanager/)

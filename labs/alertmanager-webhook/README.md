@@ -1,5 +1,7 @@
 # Prometheus + Alertmanager 合并订单服务告警
 
+[订单覆盖告警已写入工单却返回 500，怎样处理重试和复发？](#ticket-retry)
+
 ## 适用场景
 
 两个订单实例的指标同时抓取失败时，值班人员需要收到一条包含两个实例的通知，方便定位影响范围。实例恢复后，再用恢复通知结束这次告警。
@@ -46,3 +48,47 @@ python3 labs/alertmanager-webhook/verify.py
 
 - [Prometheus 3.16.0 发布](https://github.com/prometheus/prometheus/releases/tag/v3.16.0) · [告警规则](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) · [配置 Alertmanager 接收地址](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#alertmanager_config)
 - [Alertmanager 0.35.0 发布](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0) · [官方路由示例](https://github.com/prometheus/alertmanager/blob/v0.35.0/doc/examples/simple.yml) · [分组机制](https://prometheus.io/docs/alerting/latest/alertmanager/#grouping)
+
+<a id="ticket-retry"></a>
+## 订单告警写入工单后返回 500，重投怎么办？
+
+**解决什么业务问题？** 订单实例 A 从服务发现中消失，B 仍正常。接收端开单成功，Alertmanager 却收到 HTTP 500。重试要复用这张单。A 恢复后再次消失，值班人员又需要一张新单。
+
+**建议怎么使用？** 只想合并提醒时，沿用上面的分组配置。通知会改变本地工单状态时，在 Webhook 事务里逐条识别故障。分组能合并通知，单靠 `groupKey` 会把组内不同实例或同一实例的新故障合在一起。
+
+### 接入和复现
+
+1. Prometheus 使用[固定名单规则](../prometheus-rules/coverage.yml)及[发现文件与指标端](../prometheus-rules/verify_coverage.py)。A、B 都必须在场。独立名单扣除抓取成功者，持续两分钟未确认才触发。前一个示例只看 `up == 0`，目标完全消失时检测不到。按[场景页](../../docs/scenarios/order-service-monitoring.md#ticket-retry)选择。
+2. [联调脚本](verify_tickets.py)将 Prometheus 的 `alerting.alertmanagers` 指向本次 Alertmanager，复用 [alertmanager.yml](alertmanager.yml) 并替换 Webhook 端口。按告警名和 job 分组，首等 6 秒，组变更间隔 4 秒，重复提醒间隔 1 小时，开启 `send_resolved`。所有监听都在回环地址上使用动态端口，关闭集群监听。
+3. 在接收端解析 JSON，调用 [record(path, source, message)](tickets.py)。`source` 由受信接入点固定，标签按键排序，使用原始 `startsAt`。三者组成唯一键。对同一事件，来源、完整标签及时间格式必须稳定。标签含可变量、上游重启改变起点或多副本标签不同都可能拆单。
+4. SQLite 以 `BEGIN IMMEDIATE` 串行写入，同一请求整批提交后再应答。按每条 `alerts[].status` 处理，`firing` 仅在键不存在时写入 `open`，`resolved` 仅把同键的 `open` 改为 `closed`。先到的恢复写 `resolved_first` 占位。旧触发无法重开，旧恢复不会关闭另一次故障。拒收截断消息，坏状态使本批回滚。
+
+准备 Python 3.11+（含 sqlite3）、上列官方版本的 `prometheus`、`promtool`、`alertmanager` 和 `amtool`，四个程序放在 PATH。使用这两个固定版本复现，联调还会核对 Alertmanager 默认日志中的重试记录。在仓库根执行，联调约五分钟，会生成并自动移除临时数据库和进程目录。
+
+```sh
+python3 -B labs/alertmanager-webhook/test_tickets.py
+python3 -B labs/alertmanager-webhook/verify_tickets.py
+```
+
+### 怎样核对
+
+[接收端测试](test_tickets.py)用构造的消息操作真实 SQLite。四项覆盖八路并发仅一次新增、跨来源与组内混合状态、先恢复后触发与复发、截断和整批回滚。看最后的 `OK`。联调则先确认两台都能抓取，再移走 A，保留 B。第一次提交后故意回 500，使用新连接读取已提交状态，再由 Alertmanager 实际重试。A 回来先返回 503，成功抓取后才恢复。第二次移走同一台，核对标签和分组未变、起点不同。此时直接把第一次的两份通知重放给接收函数，最后恢复 A。
+
+2026-12-18，macOS 26.5 arm64，Python 3.13.7，SQLite 3.50.4，Prometheus 3.16.0，Alertmanager 0.35.0。按顺序核对联调输出和进程退出码 0。
+
+```text
+PASS firing HTTP=500 opened=1 closed=0 states=['open']
+PASS firing HTTP=204 opened=0 closed=0 states=['open']
+PASS resolved HTTP=204 opened=0 closed=1 states=['closed']
+PASS firing HTTP=204 opened=1 closed=0 states=['closed', 'open']
+PASS same group and labels, new startsAt, old firing/resolved replay unchanged
+PASS resolved HTTP=204 opened=0 closed=1 states=['closed', 'closed']
+PASS two closed, no extra delivery within 5s
+PASS Alertmanager serverError attempts=1 then success attempts=2
+```
+
+**失败与边界。** 这里的工单就是本地状态行，指标端和接收服务由 Python 提供。只验证上述 500 后重试与短观察窗口。未覆盖长期不可达、永久丢失、真实工单平台或短信送达。恢复只代表这条告警退出，排障还要查名单和抓取，无法推断订单已能成交。不要因一条恢复通知自动修改订单。
+
+接入实际系统还需验证来源和权限，区分临时写入失败与永久坏数据。失败持续时监控通知错误并对照当前告警、投递历史和未结工单人工核实，禁止仅凭告警消失批量关单。保留已关记录和恢复占位至少覆盖可能的重放窗口。若还要调外部开单 API，可把待发送事件与状态同事务持久化，使用下游幂等键并核对回执。该外部步骤尚未联调。
+
+[Webhook 格式](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [0.35.0 HTTP 结果处理](https://github.com/prometheus/alertmanager/blob/v0.35.0/notify/webhook/webhook.go) · [重试判定](https://github.com/prometheus/alertmanager/blob/v0.35.0/notify/util.go) · [SQLite 唯一键冲突处理](https://www.sqlite.org/lang_UPSERT.html)
