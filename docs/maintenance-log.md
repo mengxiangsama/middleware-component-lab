@@ -6244,3 +6244,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Linux x86_64 云端，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、回环 TCP/TLS。两次运行 `sh labs/mysql-cart-quote-revision/verify.sh`（独立下载及复用本轮已校验包），原购物车版本回归通过。用系统表观察购物车与库存真实锁等待：报价有效时阻塞，数据库越过期限才解锁，两单都拒绝，库存仍 5、累计 3 单。旧同键在报价到期且 SKU 锁占用时还能复用原单；新报价确认后才扣至 4。Skill 核对 55 个场景、823 个案例，格式与发现正反对照通过，不含模型调用。
 
 **范围与清理**　单 SKU、扣减前受理时间，不宣称 COMMIT 一定早于截止或已验多 SKU、调价、支付、真实断线。两组临时依赖与实例已清理；JAR 基线无变化，无 Docker 镜像或容器，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6770bd330614b70e6af1fab7a955ae3c4aaddfa5)。
+
+## 2026-12-18 12:00（北京时间，Mac）· 排行榜审批后中断与删榜恢复
+
+- 旧示例依赖上游冻结榜和内存中的批准内容。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/caf7b44cc89824e808647fbf05c2328f11a0c2b4)补齐[按流水封榜及审批后恢复](scenarios/leaderboard-award-cutoff.md#durable-closure)，从[运行命令与查账结果](../labs/valkey-warehouse-leaderboard-ties/README.md#durable-closure)反查资格。保留同期结算报价等待锁时过期的修复。
+- macOS 26.5 arm64、Apple clang 21、Python 3.13.7。Redis 7.4.12、Valkey 8.1.12 分别联调 SQLite 3.50.4。重编译和复用二进制结果一致。缺第 6 条却多第 9 条、总分相同也拒绝封榜，迟到加分、无审批、同人数换人均被拦截。封榜、建缓存、审批、首行和提交后分别退出进程。恢复后第一期并列六人、第二期固定五席，两期 11 条资格。单机合成数据，每期限 100 名参与者和 1000 条流水，未验外部鉴权、真实发奖、上游同时漏报或集群。
+- 修复缺号异常留下未读游标导致补录提交阻塞的问题，补等量替换验证。两引擎原例、确认回归、文档 Python 与 SQL 通过，十份错误副本触发预期失败。根工程 11 通过 3 跳过。Skill 格式、链接、55 场景及 831 条标注通过，七问命中，一问保留缺口，另查 15 条旧线索。未安装或调用客户端 Skill。
+- 测试进程已退出，本轮临时库、引擎源码和二进制、反例、Maven 独立依赖和构建目录已清理。Docker 只清点，未操作已有资源。
