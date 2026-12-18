@@ -534,7 +534,7 @@ Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原�
 
 ### 记录按请求量加权的发货成功率
 
-如果采集只余部分实例，正确加权也会高估。用 [发货成功率的采集覆盖门禁](../../labs/prometheus-shipment-ratio-coverage/README.md) 核对 99% 变成原始 100% 时为何不展示。
+发货看板从 99% 升到 100% 时，先查[按请求量加权与采集完整性](../scenarios/shipment-success-ratio.md)。即使抓取返回 200，也可能漏了失败分类。[本地抓取实验](../../labs/prometheus-shipment-ratio-coverage/README.md)核对单仓漏报、补报后等待和再次漏报。
 
 先按每条 Counter 取速率，再按仓汇总分子与分母，避免用 Pod 比率平均值。[发货成功率记录规则](../../labs/prometheus-shipment-success-recording/README.md)用真实 promtool 核对 99%、全失败和无流量。
 

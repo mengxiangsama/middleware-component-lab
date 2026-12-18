@@ -242,7 +242,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | Helm values 明明关了扫码，为什么渲染仍开启 | [Helm 布尔覆盖](labs/helm-explicit-false-switch/README.md)，核对最终清单、命令覆盖及类型。 |
 | Java 广播有一个订阅者丢消息，其他人收到了吗 | [JDK SubmissionPublisher](labs/jdk-submissionpublisher-partial-delivery/README.md)，核对局部丢失及盲重试。 |
 | 信号量开了公平，小导出为什么还会插队 | [JDK Semaphore](labs/jdk-fair-export-semaphore/README.md)，核对零等待获取方式与大任务排队。 |
-| 发货成功率突然 100%，是不是有实例没采到 | [Prometheus 采集覆盖](labs/prometheus-shipment-ratio-coverage/README.md)，区分健康零请求和采集不全。 |
+| 发货成功率突然 100%，抓取正常也会漏掉失败吗 | [发货成功率与采集完整性](docs/scenarios/shipment-success-ratio.md)，比较按请求量加权和逐实例核对两种结果。 |
 | 改了 ConfigMap，发货进程真的会用新配置吗 | [Kustomize 配置版本](labs/kustomize-carrier-config-rollout/README.md)，对照有哈希和固定名字的 Pod 模板。 |
 | 主读库存 503，怎样有界切换到备用 | [NGINX 读库存回退](labs/nginx-stock-read-fallback/README.md)，核对实际命中和两次上限。 |
 | 东仓导出失败后，西仓还在写临时文件吗 | [Python TaskGroup](labs/python-taskgroup-warehouse-export/README.md)，核对异常后兄弟任务清理与报表取舍。 |

@@ -71,6 +71,13 @@ scrape_configs:
       - files: [targets.json]
         refresh_interval: 1s
 {extra_config}""", encoding="utf-8")
+    with serve(directory) as url:
+        yield url
+
+
+@contextmanager
+def serve(directory):
+    """Run a checked configuration with a private TSDB and loopback listener."""
     subprocess.run(["promtool", "check", "config", "prometheus.yml"], cwd=directory, check=True)
     log = directory / "server.log"
     with log.open("w") as output:

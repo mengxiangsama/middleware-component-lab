@@ -4,15 +4,33 @@ groups:
     rules:
       - record: warehouse:shipping:expected
         expr: count by (warehouse) (shipment_expected_worker == 1)
+      # One scrape stream per worker. Preserve the sample count, not a boolean.
+      - record: warehouse_instance:shipping:scrapes2m
+        expr: |
+          max by (warehouse, instance) (count_over_time(up{job="shipment"}[2m]) >= 2)
+          and on (warehouse, instance)
+            (count by (warehouse, instance) (count_over_time(up{job="shipment"}[2m])) == 1)
+          and on (warehouse, instance) (up{job="shipment"} == 1)
+          and on (warehouse, instance) (min_over_time(up{job="shipment"}[2m]) == 1)
+      # Exactly one success and one error stream, both present now and on every scrape.
+      - record: warehouse_instance:shipping:paired2m
+        expr: |
+          (count by (warehouse, instance) (
+            count_over_time(shipment_requests_total{job="shipment"}[2m])
+          ) == 2)
+          and on (warehouse, instance) (shipment_requests_total{job="shipment",result="success"} >= 0)
+          and on (warehouse, instance) (shipment_requests_total{job="shipment",result="error"} >= 0)
+          and on (warehouse, instance) (
+            count by (warehouse, instance) (
+              count_over_time(shipment_requests_total{job="shipment"}[2m])
+              == on (warehouse, instance) group_left warehouse_instance:shipping:scrapes2m
+            ) == 2
+          )
       - record: warehouse:shipping:usable
         expr: |
           count by (warehouse) (
             (shipment_expected_worker == 1)
-            and on (warehouse, instance) (up{job="shipment"} == 1)
-            and on (warehouse, instance) (min_over_time(up{job="shipment"}[2m]) == 1)
-            and on (warehouse, instance) (count_over_time(up{job="shipment"}[2m]) >= 2)
-            and on (warehouse, instance)
-              (count by (warehouse, instance) (rate(shipment_requests_total{job="shipment"}[2m])) > 0)
+            and on (warehouse, instance) warehouse_instance:shipping:paired2m
           )
           or on (warehouse) (0 * warehouse:shipping:expected)
       - record: warehouse:shipping:coverage

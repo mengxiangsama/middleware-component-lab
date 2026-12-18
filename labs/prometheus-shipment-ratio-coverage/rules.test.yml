@@ -16,12 +16,16 @@ tests:
         values: '1 1 1 0 0 stale'
       - series: 'up{job="shipment",warehouse="west",instance="idle"}'
         values: '1 1 1 1 1 1'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="fast",result="error"}'
+        values: '0+0x5'
       - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="fast",result="success"}'
         values: '0 98 196 294 392 490'
       - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="success"}'
         values: '0 1 2 stale _ _'
       - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="error"}'
         values: '0 1 2 stale _ _'
+      - series: 'shipment_requests_total{job="shipment",warehouse="west",instance="idle",result="error"}'
+        values: '0+0x5'
       - series: 'shipment_requests_total{job="shipment",warehouse="west",instance="idle",result="success"}'
         values: '0 0 0 0 0 0'
       - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="retired",result="error"}'
@@ -62,3 +66,166 @@ tests:
       - expr: 'warehouse:shipping:covered_success_ratio2m{warehouse="west"}'
         eval_time: 5m
         exp_samples: []
+
+  # A successful scrape can lose just the error counter; require a full window to recover.
+  - interval: 1m
+    input_series:
+      - series: 'shipment_expected_worker{warehouse="east",instance="fast"}'
+        values: '1+0x6'
+      - series: 'up{job="shipment",warehouse="east",instance="fast"}'
+        values: '1+0x6'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="fast",result="success"}'
+        values: '0+98x6'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="fast",result="error"}'
+        values: '0+0x6'
+      - series: 'shipment_expected_worker{warehouse="east",instance="slow"}'
+        values: '1+0x6'
+      - series: 'up{job="shipment",warehouse="east",instance="slow"}'
+        values: '1+0x6'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="success"}'
+        values: '0+1x6'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="error"}'
+        values: '0 1 2 stale _ 5 6'
+    promql_expr_test:
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse:shipping:coverage
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="east"}'
+            value: 0.5
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 3m
+        exp_samples: []
+      - expr: warehouse:shipping:raw_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:raw_success_ratio2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 4m
+        exp_samples: []
+      - expr: warehouse:shipping:coverage
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="east"}'
+            value: 0.5
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 5m
+        exp_samples: []
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="east"}'
+            value: 0.99
+
+  # After a single gap both rates exist but the error series has only 3 of 4 samples.
+  - interval: 30s
+    input_series:
+      - series: 'shipment_expected_worker{warehouse="east",instance="slow"}'
+        values: '1+0x8'
+      - series: 'up{job="shipment",warehouse="east",instance="slow"}'
+        values: '1+0x8'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="success"}'
+        values: '0+9x8'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="slow",result="error"}'
+        values: '0 1 2 3 stale 5 6 7 8'
+    promql_expr_test:
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="east"}'
+            value: 0.9
+      - expr: warehouse:shipping:coverage
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 3m
+        exp_samples: []
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="east"}'
+            value: 0.9
+
+  # Distinguish genuine zero success, a reset and invalid exporter contracts.
+  - interval: 1m
+    input_series:
+      - series: 'shipment_expected_worker{warehouse="failed",instance="a"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="failed",instance="a"}'
+        values: '1+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="failed",instance="a",result="success"}'
+        values: '0+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="failed",instance="a",result="error"}'
+        values: '0+1x2'
+      - series: 'shipment_expected_worker{warehouse="reset",instance="b"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="reset",instance="b"}'
+        values: '1+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="reset",instance="b",result="success"}'
+        values: '9 18 9'
+      - series: 'shipment_requests_total{job="shipment",warehouse="reset",instance="b",result="error"}'
+        values: '1 2 1'
+      - series: 'shipment_expected_worker{warehouse="lost",instance="c"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="lost",instance="c"}'
+        values: '1+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="lost",instance="c",result="error"}'
+        values: '0+1x2'
+      - series: 'shipment_expected_worker{warehouse="wrong",instance="d"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="wrong",instance="d"}'
+        values: '1+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="wrong",instance="d",result="success"}'
+        values: '0+1x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="wrong",instance="d",result="failure"}'
+        values: '0+1x2'
+      - series: 'shipment_expected_worker{warehouse="overlap",instance="f"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="overlap",instance="f",address="old"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="overlap",instance="f",address="new"}'
+        values: '1+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="overlap",instance="f",result="success"}'
+        values: '0+1x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="overlap",instance="f",result="error"}'
+        values: '0+1x2'
+      - series: 'shipment_expected_worker{warehouse="duplicate",instance="e"}'
+        values: '1+0x2'
+      - series: 'up{job="shipment",warehouse="duplicate",instance="e"}'
+        values: '1+0x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="duplicate",instance="e",result="success"}'
+        values: '0+1x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="duplicate",instance="e",result="error"}'
+        values: '0+1x2'
+      - series: 'shipment_requests_total{job="shipment",warehouse="duplicate",instance="e",result="error",replica="other"}'
+        values: '0+1x2'
+    promql_expr_test:
+      - expr: warehouse:shipping:coverage
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="failed"}'
+            value: 1
+          - labels: 'warehouse:shipping:coverage{warehouse="reset"}'
+            value: 1
+          - labels: 'warehouse:shipping:coverage{warehouse="lost"}'
+            value: 0
+          - labels: 'warehouse:shipping:coverage{warehouse="wrong"}'
+            value: 0
+          - labels: 'warehouse:shipping:coverage{warehouse="overlap"}'
+            value: 0
+          - labels: 'warehouse:shipping:coverage{warehouse="duplicate"}'
+            value: 0
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="failed"}'
+            value: 0
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="reset"}'
+            value: 0.9

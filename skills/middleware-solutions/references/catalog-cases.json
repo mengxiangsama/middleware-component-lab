@@ -8619,5 +8619,106 @@
       "labs/openpyxl-shipment-merged-waybill/import_rows.py",
       "labs/openpyxl-shipment-merged-waybill/test_import_rows.py"
     ]
+  },
+  {
+    "question": "发货看板从 99% 突然变 100%，两台进程的 up 都是 1，失败计数没了还能展示吗？",
+    "index_cues": [
+      "发货成功率突然100%"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/verify_live.py"
+    ]
+  },
+  {
+    "question": "仓库上报恢复了，为什么已经能算速率但发货成功率还空着？",
+    "index_cues": [
+      "发货失败计数补报后比例仍空"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/verify_live.py"
+    ]
+  },
+  {
+    "question": "有一个发货进程直接从服务发现消失，剩下的都成功怎么办？",
+    "index_cues": [
+      "发货实例漏采"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/rules.test.yml"
+    ]
+  },
+  {
+    "question": "有单但是全失败和今天没有发货请求，怎么分开显示？",
+    "index_cues": [
+      "发货全部失败和无请求"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.test.yml",
+      "labs/prometheus-shipment-success-recording/README.md",
+      "labs/prometheus-shipment-success-recording/rules.test.yml"
+    ]
+  },
+  {
+    "question": "两个发货 Pod 处理请求量不同，成功率取平均是 75% 还是 99%？",
+    "index_cues": [
+      "发货成功率按请求量加权"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-success-recording/README.md",
+      "labs/prometheus-shipment-success-recording/rules.yml",
+      "labs/prometheus-shipment-success-recording/rules.test.yml"
+    ]
+  },
+  {
+    "question": "发货失败指标改名或者被重复暴露了，如何防止继续显示成功率？",
+    "index_cues": [
+      "发货结果分类重复或缺失"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/rules.test.yml"
+    ]
+  },
+  {
+    "question": "同一运单多次重试最后成功，能直接算跨承运商去重后的最终妥投率吗？",
+    "index_cues": [
+      "跨承运商运单去重最终妥投率"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "按仓发货成功率"
+      ],
+      "scenarios": [
+        "shipment-success-ratio"
+      ]
+    }
   }
 ]
