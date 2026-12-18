@@ -3,7 +3,7 @@ CREATE TABLE cart (
 ) ENGINE=InnoDB;
 CREATE TABLE quote (
   quote_id INT PRIMARY KEY, buyer INT NOT NULL, revision BIGINT UNSIGNED NOT NULL,
-  quantity INT NOT NULL, unit_cents INT NOT NULL
+  quantity INT NOT NULL, unit_cents INT NOT NULL, expires_utc DATETIME(6) NOT NULL
 ) ENGINE=InnoDB;
 CREATE TABLE inventory (sku INT PRIMARY KEY, available INT NOT NULL CHECK(available >= 0)) ENGINE=InnoDB;
 CREATE TABLE checkout_order (

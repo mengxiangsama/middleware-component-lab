@@ -7024,5 +7024,20 @@
       "labs/nats-kv-cas/receipted_progress.py",
       "labs/nats-kv-cas/verify_progress.py"
     ]
+  },
+  {
+    "question": "报价等库存锁时过期，等购物车锁到期不扣库存，已受理旧单怎么查？",
+    "index_cues": [
+      "报价等库存锁时过期",
+      "等购物车锁到期不扣库存"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-cart-quote-revision/README.md",
+      "labs/mysql-cart-quote-revision/schema.sql",
+      "labs/mysql-cart-quote-revision/verify_quote.py"
+    ]
   }
 ]

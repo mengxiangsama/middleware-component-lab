@@ -283,7 +283,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [分库交接待决冻结](../scenarios/cart-hold-quantity.md#cross-db-verdict)用两套 MySQL 验证按原操作号查裁决，未知时保留冻结。回环 HTTP 实测[断线与截断](../scenarios/cart-hold-quantity.md#cross-db-http-recovery)及[同一查单结果含两个相反决定](../scenarios/cart-hold-quantity.md#ambiguous-verdict)。
 
-[购物车版本与旧报价](../../labs/mysql-cart-quote-revision/README.md)：下单和改数量锁同一根行，旧报价拒绝，已受理原单仍可重试。
+[购物车版本与旧报价](../../labs/mysql-cart-quote-revision/README.md)：下单和改数量锁同一根行，旧报价拒绝，已受理原单仍可重试；[报价等库存锁跨截止](../../labs/mysql-cart-quote-revision/README.md#quote-deadline-locks)在锁后独立检查。
 
 [合成活动首屏丢回包](../scenarios/activity-candidate-filter.md#activity-first-page-receipt)时，MySQL 同事务保存快照与回执。同键排队后需锁住快照再取时。见[并发重试、回滚、超时和跨期对照](../../labs/mysql-activity-snapshot-receipt/README.md#receipt-waits)。
 

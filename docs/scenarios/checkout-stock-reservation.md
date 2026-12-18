@@ -69,3 +69,13 @@
 在仓库根运行 `sh labs/valkey-stream-stock-reclaim/verify.sh`。见[依赖、步骤与输出](../../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)、[运行脚本](../../labs/valkey-stream-stock-reclaim/verify.sh)、[接管对照](../../labs/valkey-stream-stock-reclaim/verify.py)及[强停、抢最后一件与回执核对](../../labs/valkey-stream-stock-reclaim/verify_recovery.py)。
 
 2026-12-18，macOS arm64、Valkey 8.1.12、SQLite 3.50.4。提交前强停后库存 7 → 7 → 5，提交后确认前强停为 7 → 5 → 5，两种情况各一份回执。并发抢一件只有一个成功。未验证生产流量、流裁剪、集群切换或真实订单接入。只关心页面收到旧库存时查[展示快照](stock-display-out-of-order.md)。
+
+<a id="quote-deadline-locks"></a>
+
+## 点击下单时还没过期，等库存锁时过期了怎么办？
+
+**解决什么问题？** 等锁期间报价过期，旧请求不该扣库存；已经受理的同键请求不能因为报价过期而查不到原单。
+
+**建议怎么使用？** MySQL 同库下单先锁购物车并查原订单。新订单锁到 SKU 后再独立读取数据库 UTC 时间，核对报价截止，过期则回滚。不把请求到达时间、事务开始时间或带锁语句的开始时间当作拿到锁的时间。此口径叫“受理校验时仍有效”，不等于承诺截止前提交。
+
+[表结构](../../labs/mysql-cart-quote-revision/schema.sql) · [接入和运行](../../labs/mysql-cart-quote-revision/README.md#quote-deadline-locks) · [真实 MySQL 行锁断言](../../labs/mysql-cart-quote-revision/verify_quote.py)。先等购物车锁或库存锁、再越过截止，均不扣库存、不落单；旧同键还可回原单。单 SKU，不覆盖支付或真实网络断线。
