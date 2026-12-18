@@ -1,0 +1,11 @@
+syntax = "proto3";
+package freight;
+
+service Preview {
+  rpc Quote(QuoteRequest) returns (QuoteReply);
+}
+service Rates {
+  rpc Lookup(QuoteRequest) returns (QuoteReply);
+}
+message QuoteRequest { string shipment_ref = 1; }
+message QuoteReply { int32 cents = 1; }

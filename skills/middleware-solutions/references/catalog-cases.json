@@ -8161,5 +8161,20 @@
       "labs/mysql-jdbc-sales-timezone/verify.py",
       "labs/mysql-jdbc-sales-timezone/verify.sh"
     ]
+  },
+  {
+    "question": "关闭发货预览后运费还在查询，Python gRPC取消下游报价怎么做？",
+    "index_cues": [
+      "关闭发货预览后运费还在查询",
+      "Python gRPC取消下游报价"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/grpc-python-freight-cancel/README.md",
+      "labs/grpc-python-freight-cancel/freight.proto",
+      "labs/grpc-python-freight-cancel/verify.py"
+    ]
   }
 ]

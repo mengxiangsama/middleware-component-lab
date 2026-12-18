@@ -167,3 +167,11 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 3. [实测步骤与判据](../../labs/python-carrier-create-unknown/README.md#malformed-receipt)和[可运行断言](../../labs/python-carrier-create-unknown/verify_malformed.py)。已备依赖时，在仓库根运行 `python3 -B labs/python-carrier-create-unknown/verify_malformed.py "$(command -v nats-server)"`。
 
 2026-12-17，macOS arm64，JetStream 2.15.3、nats-py 2.13.0 与 SQLite 3.50.4 联调。隔离写入回滚后无确认，提交后进程退出再重投仅一条证据。积压归零时只有乙票进入正常收件箱。甲票按原引用核查，不能换号重下或直接交运。未接真实承运商，未验证人工解锁或历史表迁移。
+
+<a id="grpc-freight-preview-cancel"></a>
+
+## 只读发货预览关闭后，怎样停止下游运费查询？
+
+预览查询不是创建运单。已有 Python gRPC 时，预览服务用本次 RPC 的剩余时间限制下游，用入站终止回调取消正在等待的下游调用，计价服务自己停止不再需要的工作。正常结果继续返回，失败不能当作 0 元。如果是在查已提交但回包丢失的创建动作，仍按原业务号复核，不能用取消推断未创建。
+
+2026-12-19 真实 gRPC 双跳回环：错误路径在页面超时后仍算出 ¥17.49；修正后超时和提前取消均停下，普通查询仍返回同一报价。[依赖、接入和运行](../../labs/grpc-python-freight-cancel/README.md) · [Protobuf 契约](../../labs/grpc-python-freight-cancel/freight.proto) · [双跳断言](../../labs/grpc-python-freight-cancel/verify.py)。
