@@ -6267,3 +6267,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Debian 13 Linux x86_64，NGINX 1.28.0 官方源码 481d28c 构建，Python 3 回环源站。两次运行 `python3 -B labs/nginx-product-cache-lock/verify_timeout.py --nginx /path/to/nginx` 和原开关回归。首请求读 ¥199 后暂停，后两次等锁超时都读 ¥219 MISS、不填缓存。原请求完成后下次 HIT ¥199，总计 3 次回源；原回归关锁 8 次回源、开锁 1 次。Skill 的 55 场景、840 案例、格式和原生发现正反对照通过，未发起模型轮次。
 
 **范围与清理**　合成公开商品、单网关；未验证锁年龄到期、真实业务发布、多实例负载或会员价。临时代理/源站、缓存、源码和构建均清理；JAR 基线不变，无 Docker 镜像，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bbf35c9f1ce1de55eaba6c71d9e5aafc7fa9a318)。
+
+## 2026-12-18 13:00（北京时间，Mac）· 订单名单失效与工单误关
+
+- 原固定名单接收端记录告警结束，动态名单失效却可能让仍离线的实例先收到恢复通知。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/71dd3d2abb0600c03508da425e5fea9faf894e4a)为[动态名单工单](scenarios/order-service-monitoring.md#roster-ticket)增加独立复核，提供[查询、接入和结果](../labs/alertmanager-webhook/README.md#roster-ticket)。保留同期 NGINX 缓存锁更新。
+- macOS 26.5 arm64、Python 3.13.7、Prometheus 3.16.0、Alertmanager 0.35.0、SQLite 3.50.4。三次联调保留两个原始两分钟等待。B 仍消失时收到恢复，名单未知还在等待，工单保留。最终用例另核对批准端改报 C、批准移除 B 和恢复名单后 B 报 503 均不结单。B 重新抓取成功才关一次，凭据与原始 up 样本时间一致。
+- 固定样本复现先比较再提取时间会把 180 秒改成 240 秒，修正后六组规则与原双源抓取通过。固定名单 500 重发和复发通过。构造消息、查询及时间的 7 项新测试、4 项原测试通过，9 个错误副本按预期失败。名单与指标来源为合成数据，未验证真实控制面、跨集群身份、外部工单、短信或订单交易。
+- 根工程 11 通过、3 跳过。Skill 格式、链接、55 场景和 848 条标注检查通过。七问命中，一问保留缺口，另查 18 条已有线索。未安装或调用客户端 Skill。进程已退出，本轮临时库、程序、反例、独立依赖与构建目录已清理。Docker 仅清点。
