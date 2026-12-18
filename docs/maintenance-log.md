@@ -6448,3 +6448,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，读首页、组件、场景、Skill 和近期提交。奖励已有排名分界、同分与资格落库；近期 Redis/Valkey 示例更偏缓存和流，未验独立资格 Set 参与排名计分。参考 [ZINTER](https://redis.io/docs/latest/commands/zinter/)、[EVAL_RO](https://redis.io/docs/latest/commands/eval_ro/)和 [7.4.12 官方测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/zset.tcl)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、Redis 7.4.12 官方源码（SHA-256 `56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924`）。首次从顶层并行编译两个目标遇到链接缺对象，清理本轮源码树后改在 src 中一次构建成功。按教程命令真实回环复跑两次。默认 SUM 使 B 99→100 错入围；权重 1/0 后仅 A 100 入围，C 105 无资格仍排除。已封空名单可用，未封、错版、漏键拒绝；既有同分例通过。未验上游、集群、多写者或发奖。
 - 检索及清理：55 场景、947 用例，Skill 元数据和项目发现有／无对照通过，未调用模型。临时 Redis 实例、源码、构建物、压缩包及临时日志均删除；JAR 基线无差异，无容器、镜像、共享缓存清理或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d563e2fa8e68ff491022551411b786fcf4d5b8f)。
+
+## 2026-12-18 22:00 北京时间 · 批量复制 SKU，预览后有人改价怎么办？
+
+- 原流程只确认编号映射，第二件商品从 9200 改成 8900 分时会按 8900 分复制。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3fe77a728b5823ed9cc4bf4202267c7620337a9c)为[必须核对预览内容的批量复制](scenarios/catalog-sku-copy-identity.md#reviewed-copy)增加服务端预览、修订记录和锁后确认，保留按最新值复制的入口。原启动脚本只接受 Linux，本次复用仓库已有 macOS arm64 发行包配置。
+- macOS 26.5 arm64、Node.js 22.16.0、CPython 3.13.7、MySQL 8.0.46 InnoDB 回环 TCP/TLS、PyMySQL 1.1.2，运行 `sh labs/mysql-sku-copy/verify.sh --preview`。见[运行、SQL 与业务证据](../labs/mysql-sku-copy/README.md#reviewed-copy)。改价先提交则旧预览失效，目标 0 件。重新预览后确认先取得锁，双击一次 COPIED、一次 REPLAY，两个目标保留 7500、8900 分，源价随后到 9700 分。核对双方事务和连接，观察到五次锁等待。
+- 价格改回、同号同值重建、条码改变和删除均拒绝。末项冲突与 1205 超时未留首件，解除阻塞后用原预览成功。提交后主动中断，删除源行仍能换连接查原回执。未测生产授权、在线升级、历史回档、真实链路断开、跨库或 Linux 上的新流程。
+- 重新下载校验发行包及使用隔离副本均通过，原模式回归输出一致，独立复跑接入代码和核账 SQL。六种故意改坏的实现均未通过。合入并发排行榜更新后重跑两种模式。根项目 Maven verify 通过 11 项、跳过 3 项。Skill 文件格式与链接通过，55 个场景、955 个标注问题。独立检索区分复制、类目审批与列表定价，未安装或调用客户端 Skill。
+- 测试进程已退出，临时库、发行包、隔离副本、依赖和构建产物已清理。Docker 仅读取清单，镜像、容器和卷与基线一致，观察到一条网络 ID 变化，未干预。
