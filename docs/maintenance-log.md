@@ -6382,3 +6382,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main 后查首页、组件目录、场景与近期提交，MySQL/H2 已有核账与回执，Restic 较少覆盖部分成功，现有教程侧重历史恢复和保留预览。补备份退出码与业务清单门禁。参考 [备份文档](https://restic.readthedocs.io/en/stable/040_backup.html)、[恢复示例](https://restic.readthedocs.io/en/stable/050_restore.html)及 [v0.20.0 实现](https://github.com/restic/restic/blob/v0.20.0/cmd/restic/cmd_backup.go)。
 - 实测：OpenAI 云电脑 Debian 13.7 x86_64、CPython 3.12.16 普通用户，Restic 0.20.0 官方 amd64（发布 SHA-256 `0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7`）。两次运行 `python3 -B labs/restic-freight-close-gate/verify.py /path/to/restic` 通过。权限错误退出 3 仍产生 ID，latest 读到 ¥13.45 无回执，仓库 check 通过；直接缺文件退出 0，恢复后清单仍拒绝，旧 ¥11.20 不变；补齐后按 ID 核对两文件并转为通过。历史恢复用例通过。仅真实本地仓库，无远端、并发发布、实际供应商或删除试验。
 - 检索和清理：catalog 55 场景、905 用例；Skill 元数据和项目发现有／无对照通过，未调用模型。已清本轮临时本地仓库、恢复文件、Restic 下载包、校验清单和二进制；JAR 基线无差异，Docker 不可用、无镜像，无共享缓存删除或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a4ddf1bca189d079454b4e2a41fc688b0484078a)。
+
+## 2026-12-18 19:00 北京时间 · 发货 CSV 总数对了，运单与仓库却对不上
+
+- 原实验能识别解析错误与总量不足，仍会接受 4 票 11 件中的换单、错仓和件数互换。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/30ee4ceb46c2bca09fd160856e0b0824fbc1c421)把[逐票核对与失败恢复](scenarios/shipment-file-import.md#csv-manifest)接入发货文件场景。用独立出库清单对照文本运单号、件数、仓库和出现次数。
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.5.0 文件库。运行 `python3 -B labs/duckdb-shipment-csv-rejects/verify_manifest.py`，见[安装、最小调用和关键输出](../labs/duckdb-shipment-csv-rejects/README.md#csv-manifest)。换号缺 1 多 1，等件数调仓或两票对调数量均缺 2 多 2。写入后另一连接仍读旧版，回滚重开保留 1 票 1 件。修正后新版 4 票 11 件，同版换序不增行，同版改清单与旧版迟交被拒。
+- 普通模式、Python 优化模式和独立虚拟环境复跑新旧脚本，另实际执行文档调用，保留 000042 与 42 两个文本编号。根项目 Maven verify 通过 11 项，跳过 3 项。仅测合成 CSV、单账户、单发布者、非空全量快照。未验证真实供应商、并发发布或实际交运。
+- Skill 格式、链接及目录检查通过，55 个场景、910 个标注问题。独立检索按 CSV 与 XLSX 分流，只有汇总不能证明逐票正确。未安装或调用客户端 Skill。
+- 本轮测试进程已退出，临时 CSV、文件库、虚拟环境、依赖副本与构建产物均已清理。Docker 只读盘点，网络 ID 有变化，未操作任何 Docker 资源。
