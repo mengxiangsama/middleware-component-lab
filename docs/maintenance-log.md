@@ -6404,3 +6404,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，读首页、类别、场景、Skill 和近期提交。cron-utils 现有教程偏方言与预览，Quartz 有停业日、补触发教程，近期较少覆盖 Spring 触发点与仓库业务日整合；继续优先用 MySQL 做封账。读 [Spring CronExpression](https://docs.spring.io/spring-framework/docs/5.3.31/javadoc-api/org/springframework/scheduling/support/CronExpression.html)、[官方测试](https://github.com/spring-projects/spring-framework/blob/v5.3.31/spring-context/src/test/java/org/springframework/scheduling/support/CronExpressionTests.java) 和 [InnoDB 文档](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html)。
 - 实测：OpenAI 云电脑 Debian 13.7 x86_64，CPython 3.12.16/PyMySQL 1.1.2、JDK 21.0.13.1、Spring 5.3.31、Connector/J 8.4.0、MySQL 8.0.46 InnoDB。独立夹具两次复跑及 `sh labs/spring-mysql-daily-close-dst/verify.sh`（复用本轮已下载的 MySQL 包）均通过。秋季两个触发点对照 ¥26.90，正确仅 ¥13.45；春季 cron 漏日，补查 03:00 记 ¥11.20，提前不记，迟到重放不加，缺已确认输入无结果。未启动注解调度、多实例或联调实单。
 - 检索及清理：catalog 55 场景、917 用例，Skill 元数据、发现开关和 shell 语法通过，未调用模型。临时 MySQL 实例、数据、四个独立 JAR 和下载、驱动目录均已清；工作树 JAR 基线无差异，无容器或镜像，不清共享缓存、不 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e7505be45a5f9de879759da9c0d8fa9bdc13b0d0)。
+
+## 2026-12-18 20:00 北京时间 · 订单实例跨集群重名与滚动换址
+
+- [原分环境方案](scenarios/order-service-monitoring.md#roster-environment)假定环境内名称唯一。生产东区的 `orders-a` 消失，西区同名实例却能抵消只按环境与实例名计算的缺口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76866d7bdbcea679c67deb095c3540877907bcdb)增加[分集群核对](scenarios/order-service-monitoring.md#roster-cluster)，按环境和集群验证名单，按逻辑实例确认唯一的成功抓取地址。
+- macOS 26.5 arm64、CPython 3.13.7、Prometheus 与 promtool 3.16.0，运行 `python3 -B labs/prometheus-rules/verify_cluster.py`，见[配置、排查查询与输出](../labs/prometheus-rules/README.md#roster-cluster)。真实回环抓取中，生产东区缺员与西区名单 503 分别满 120 秒触发，预发东区不告警。东区单地址 503、两地址一好一坏、两者都成功期间告警起点不变。仅剩一个成功地址才恢复。批准缩零后旧地址仍可见，已从确认名单移除。
+- `PROMTOOL=promtool sh labs/prometheus-rules/verify.sh` 的 7 组规则测试通过。临时对照中，漏匹配集群、只统计成功地址和接受缺失地址标签均触发预期失败。原分环境回环实验通过。根项目 Maven verify 通过 11 项、跳过 3 项。业务端与名单均为合成输入，未验实际 Pod 身份、伸缩平台、接单或外部工单。允许同号多地址的场景需另设标准。
+- 合入同期仓库日报夏令时方案后复查规则、Skill 格式、链接与目录，55 个场景、924 个标注问题通过。独立检索演练从两机房重名、换址和缩零定位到命令与证据。未安装或调用客户端 Skill。
+- 回环进程退出，临时抓取数据、发行包、对照文件、构建产物和私有依赖已清理。Docker 仅读取清单，镜像、容器和卷与基线一致，一条网络 ID 发生变化，未干预。
