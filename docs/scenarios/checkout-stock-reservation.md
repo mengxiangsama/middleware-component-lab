@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL 8.0 / InnoDB 条件更新 + 唯一请求键 | 现有关系库可承担原子库存及订单；热点行会串行，需监控等待和事务耗时 | [Java/JDBC 可运行示例](../../labs/mysql-checkout-reservation/README.md)：库存竞争、同键重试、改数量冲突和回滚 |
 | 先读数据库行并显式加锁，再执行复杂业务规则 | 当必须在锁内读取多个当前值并依据其组合决策时考虑；锁持有时间更长，需统一加锁顺序 | 候选，未在本场景单独实测 |
+| [同步预留响应丢失或重试超时](#http-reservation) | 调库存接口保留单件或同一 SKU 多件，按号重放成功结果。保护行会串行化请求 | JDK HTTP + H2 文件库实测，未联调订单库 |
 | [异步预留消息的接管](#worker-recovery) | 已有入队请求，库存端只裁决一条单 SKU 申请，可接受异步返回结果 | Valkey Streams + SQLite 单机联调，覆盖实际进程强停、重投、冲突和余量竞争 |
 | [先受理再发消息，按申请补扫](#trim-reconciliation) | 担心消息没发出或流被裁剪，库存端可持久保存每笔申请 | Valkey Streams ＋ SQLite 单机实测，覆盖受理后强停、裁剪、迟到重投和补扫竞争 |
 | Redis 预占再异步落库 | 适合有非常热 SKU 且能承担库存状态同步与补偿的架构；缓存扣减成功不等于订单已落库 | 本场景未联调，不作为已验证的接入方案 |
@@ -96,3 +97,14 @@
 **建议怎么使用？** MySQL 同库下单先锁购物车并查原订单。新订单锁到 SKU 后再独立读取数据库 UTC 时间，核对报价截止，过期则回滚。不把请求到达时间、事务开始时间或带锁语句的开始时间当作拿到锁的时间。此口径叫“受理校验时仍有效”，不等于承诺截止前提交。
 
 [表结构](../../labs/mysql-cart-quote-revision/schema.sql) · [接入和运行](../../labs/mysql-cart-quote-revision/README.md#quote-deadline-locks) · [真实 MySQL 行锁断言](../../labs/mysql-cart-quote-revision/verify_quote.py)。先等购物车锁或库存锁、再越过截止，均不扣库存、不落单；旧同键还可回原单。单 SKU，不覆盖支付或真实网络断线。
+
+<a id="http-reservation"></a>
+## 库存预留 POST 超时，重试两次都成功会扣两次吗？
+
+**建议怎么使用？** 库存是独立 HTTP 接口且只预留单 SKU 时，客户端在首次发送前保存预留号。库存端在一次事务中扣减并写成功回执。原请求和重试都返回 201 时按同号合并结果。不要用剩余件数或 ETag 推断哪笔成功。
+
+- 订单调用方按原号、原 SKU 和原数量重试。库存端先查回执，内容相同返回原结果，改件数则 409。新请求才校验 `If-Match`。异号争最后一件，旧版本返回 412，重新读到余量 0 后再提交是缺货 409。
+- 重试得到 503 且一时查不到回执时，原请求仍可能在等锁。退避后用原号核对，超限转人工核查。不能换号重扣或直接归还。需要当前库存时重新 GET，历史回执没有当前 ETag。
+- 若必须原子建单并扣多件，优先用上面的 MySQL 同库事务。允许异步、要在缺货时也持久记录拒绝，考虑[消息接管](#worker-recovery)。已有购物车冻结要移交订单，见[冻结移交](cart-hold-quantity.md#order-handoff)。
+
+从仓库根用 JDK 21 运行 `sh labs/jdk-http-h2-reservation-replay/verify.sh`。见[依赖、运行与读回 SQL](../../labs/jdk-http-h2-reservation-replay/README.md#http-reservation)、[脚本](../../labs/jdk-http-h2-reservation-replay/verify.sh)和 [HTTP 与 JDBC 代码](../../labs/jdk-http-h2-reservation-replay/Verify.java)。2026-12-19，macOS arm64、OpenJDK 21.0.5、H2 2.3.232 回环实测。两个同号请求同时等锁，最终只扣一次。另一组 A 的回执为 5 件、版本 18，B 扣后当前为 3 件、版本 19，重放 A 仍回原结果。仅验证单租户成功回执保留期间的同步预留，未验进程强停、跨库补偿、回执过期或真实商城。

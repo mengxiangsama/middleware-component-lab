@@ -194,6 +194,49 @@
     "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify_restart.py"]
   },
   {
+    "question": "预留库存的 POST 没回包，同一个请求又发了一遍，两个 201 会扣两次吗？",
+    "index_cues": ["库存预留HTTP丢响应同号两次成功"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/jdk-http-h2-reservation-replay/README.md", "labs/jdk-http-h2-reservation-replay/Verify.java", "labs/jdk-http-h2-reservation-replay/verify.sh"]
+  },
+  {
+    "question": "原扣库存请求还卡着，重试拿到 503，查不到回执就能换预留号重下吗？",
+    "index_cues": ["预留重试503原请求仍在等锁"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/jdk-http-h2-reservation-replay/README.md", "labs/jdk-http-h2-reservation-replay/Verify.java", "labs/jdk-http-h2-reservation-replay/verify.sh"]
+  },
+  {
+    "question": "库存预留第一次等锁超时，解锁后用旧版本和原号再试能成功吗？",
+    "index_cues": ["库存预留首次锁超时原号重试"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/jdk-http-h2-reservation-replay/README.md", "labs/jdk-http-h2-reservation-replay/Verify.java", "labs/jdk-http-h2-reservation-replay/verify.sh"]
+  },
+  {
+    "question": "预留回执写着还有五件，库存接口只剩三件，重放结果能当最新 ETag 用吗？",
+    "index_cues": ["预留回执余量和当前库存不一致"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/jdk-http-h2-reservation-replay/README.md", "labs/jdk-http-h2-reservation-replay/Verify.java", "labs/jdk-http-h2-reservation-replay/verify.sh"]
+  },
+  {
+    "question": "两个买家读到最后一件同时发 If-Match，没抢到的人刷新再试为什么从 412 变成 409？",
+    "index_cues": ["最后一件库存旧版412刷新后缺货409"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/jdk-http-h2-reservation-replay/README.md", "labs/jdk-http-h2-reservation-replay/Verify.java", "labs/jdk-http-h2-reservation-replay/verify.sh"]
+  },
+  {
+    "question": "同一个预留号一个请求要两件、另一个同时要三件，怎么确认哪笔生效？",
+    "index_cues": ["库存预留同号并发改件数"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/jdk-http-h2-reservation-replay/README.md", "labs/jdk-http-h2-reservation-replay/Verify.java", "labs/jdk-http-h2-reservation-replay/verify.sh"]
+  },
+  {
+    "question": "库存预留的成功回执已经全部清掉，又没有其他流水，能只看当前 ETag 还原每笔预留号并自动补回吗？",
+    "index_cues": ["仅凭库存ETag恢复全部已删预留回执"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["库存预留HTTP丢响应同号两次成功", "预留重试503原请求仍在等锁"], "scenarios": ["checkout-stock-reservation"]}
+  },
+  {
     "question": "库存预留流已经裁掉了，待处理显示为零，怎么仍有订单没扣货？",
     "index_cues": ["库存预留流裁剪后待处理为零"],
     "scenarios": ["checkout-stock-reservation"],

@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.*;
 import java.time.Duration;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 class Verify {
@@ -38,6 +39,7 @@ class Verify {
     static Reply reserve(String url, String id, String sku, int units, String expected, Fault fault) throws SQLException {
         try(var c=db(url)) {
             c.setAutoCommit(false);
+            boolean committing = false;
             try {
                 // This small demo has one tenant. Its lock serializes receipt lookup and stock writes.
                 try(var guard=c.createStatement(); var row=guard.executeQuery("SELECT id FROM tenant_guard WHERE id=1 FOR UPDATE")) {
@@ -77,8 +79,13 @@ class Verify {
                     c.rollback();
                     return new Reply(503,"temporary-failure",null);
                 }
+                committing = true;
                 c.commit();
                 return new Reply(201,"reserved:"+remaining+"/v"+version,null);
+            } catch (SQLException e) {
+                c.rollback();
+                if (!committing && e.getErrorCode() == 50200) return new Reply(503, "reservation-busy", null);
+                throw e;
             } catch(Exception e) {
                 c.rollback();
                 throw e;
@@ -114,12 +121,14 @@ class Verify {
                 } else send(e,new Reply(404,"not-found",null));
             } catch(SQLException x) { throw new IOException(x); }
         });
+        // Loopback test with at most two callers. Allow two JDBC sessions to block independently.
+        server.setExecutor(task -> Thread.ofPlatform().daemon().start(task));
         server.start();
         return server;
     }
     static Reply request(HttpServer server,String id,String sku,int qty,String etag) throws Exception {
         String route="/stock/"+(sku==null?"SKU-A":sku);
-        var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+server.getAddress().getPort()+route)).timeout(Duration.ofSeconds(4));
+        var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+server.getAddress().getPort()+route)).timeout(Duration.ofSeconds(12));
         if(id!=null) {
             b.header("Idempotency-Key",id).POST(HttpRequest.BodyPublishers.ofString(Integer.toString(qty)));
             if(etag!=null) b.header("If-Match",etag);
@@ -179,9 +188,152 @@ class Verify {
         } finally { s.stop(0); }
         System.out.println("rolled back/other reserved: read=5/v18; fresh retry=3/v19; two receipts");
     }
+    // Test fixture only: a third session holds a row until the HTTP workers really wait in H2.
+    static void hold(Connection c, String row) throws SQLException {
+        c.setAutoCommit(false);
+        try (var q = c.createStatement(); var rs = q.executeQuery(
+                "SELECT * FROM " + row + " FOR UPDATE")) {
+            ensure(rs.next(), "fixture row missing");
+        }
+    }
+    static void awaitBlocked(Connection c, int count) throws Exception {
+        long end = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        try (var q = c.createStatement()) {
+            do {
+                try (var rs = q.executeQuery("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS "
+                        + "WHERE BLOCKER_ID = SESSION_ID()")) {
+                    rs.next();
+                    if (rs.getInt(1) == count) return;
+                }
+                Thread.sleep(10);
+            } while (System.nanoTime() < end);
+        }
+        throw new AssertionError("expected blocked HTTP sessions: " + count);
+    }
+    static void ledger(String url, String expected) throws SQLException {
+        try (var c = db(url); var q = c.createStatement();
+             var rs = q.executeQuery("SELECT req, sku, units, remaining, ver FROM receipt ORDER BY req")) {
+            var rows = new StringBuilder();
+            while (rs.next()) {
+                rows.append(rs.getString(1)).append(':').append(rs.getString(2)).append(':')
+                        .append(rs.getInt(3)).append(':').append(rs.getInt(4))
+                        .append("/v").append(rs.getInt(5)).append(';');
+            }
+            ensure(rows.toString().equals(expected), "unexpected ledger " + rows);
+        }
+    }
+    static Reply success(int units) {
+        return new Reply(201, "reserved:" + (7-units) + "/v18", null);
+    }
+    static void race(String url, int initial, String secondId, int a, int b) throws Exception {
+        init(url);
+        try (var c = db(url); var q = c.prepareStatement("UPDATE stock SET qty=? WHERE sku='SKU-A'")) {
+            q.setInt(1, initial);
+            ensure(q.executeUpdate() == 1, "seed last unit");
+        }
+        var s = start(url + ";LOCK_TIMEOUT=8000", Fault.NONE);
+        try (var clients = Executors.newVirtualThreadPerTaskExecutor(); var gate = db(url)) {
+            hold(gate, "tenant_guard WHERE id=1");
+            var first = clients.submit(() -> request(s, "R-A", "SKU-A", a, tag(17)));
+            var second = clients.submit(() -> request(s, secondId, "SKU-A", b, tag(17)));
+            try {
+                awaitBlocked(gate, 2);
+            } finally {
+                gate.rollback();
+            }
+            Reply x = first.get(), y = second.get();
+            String winner = x.code == 201 ? "R-A" : secondId;
+            int units = x.code == 201 ? a : b;
+            if (!secondId.equals("R-A")) {
+                Reply sold = new Reply(201, "reserved:0/v18", null);
+                Reply stale = new Reply(412, "stale-stock", null);
+                ensure((x.equals(sold) && y.equals(stale))
+                        || (y.equals(sold) && x.equals(stale)), "last unit race");
+                String loser = winner.equals("R-A") ? secondId : "R-A";
+                ensure(request(s, loser, "SKU-A", b, tag(18))
+                        .equals(new Reply(409, "insufficient-stock", null)), "retry while sold out");
+            } else if (a != b) {
+                Reply conflict = new Reply(409, "request-id-payload-conflict", null);
+                ensure((x.equals(success(a)) && y.equals(conflict))
+                        || (y.equals(success(b)) && x.equals(conflict)), "changed units race");
+            } else {
+                ensure(x.equals(success(a)) && y.equals(x), "duplicate race");
+            }
+            stock(s, initial-units, 18);
+            ledger(url, winner + ":SKU-A:" + units + ":" + (initial-units) + "/v18;");
+        } finally {
+            s.stop(0);
+        }
+    }
+    static void busy(String url) throws Exception {
+        init(url);
+        var s = start(url + ";LOCK_TIMEOUT=250", Fault.NONE);
+        try (var gate = db(url)) {
+            hold(gate, "stock WHERE sku='SKU-A'");
+            try {
+                ensure(request(s, "R-A", "SKU-A", 2, tag(17))
+                        .equals(new Reply(503, "reservation-busy", null)), "first attempt busy");
+                stock(s, 7, 17);
+                ledger(url, "");
+            } finally {
+                gate.rollback();
+            }
+            ensure(request(s, "R-A", "SKU-A", 2, tag(17)).equals(success(2)), "retry after unlock");
+            stock(s, 5, 18);
+            ledger(url, "R-A:SKU-A:2:5/v18;");
+        } finally {
+            s.stop(0);
+        }
+        System.out.println("first attempt=503: 7/v17, no receipt; same ID after unlock=5/v18; one receipt");
+    }
+    static void pending(String url) throws Exception {
+        init(url);
+        var original = start(url + ";LOCK_TIMEOUT=8000", Fault.NONE);
+        try (var clients = Executors.newVirtualThreadPerTaskExecutor(); var gate = db(url)) {
+            // A holds tenant_guard and waits for stock. A's retry times out on tenant_guard.
+            hold(gate, "stock WHERE sku='SKU-A'");
+            var inFlight = clients.submit(() -> request(original, "R-A", "SKU-A", 2, tag(17)));
+            try {
+                awaitBlocked(gate, 1);
+                var retry = start(url + ";LOCK_TIMEOUT=250", Fault.NONE);
+                try {
+                    ensure(request(retry, "R-A", "SKU-A", 2, tag(17))
+                            .equals(new Reply(503, "reservation-busy", null)), "lock timeout reply");
+                    ensure(!inFlight.isDone(), "original still waiting");
+                    stock(retry, 7, 17);
+                    ledger(url, "");
+                } finally {
+                    retry.stop(0);
+                }
+            } finally {
+                gate.rollback();
+            }
+            ensure(inFlight.get().equals(success(2)), "original commits");
+            ensure(request(original, "R-B", "SKU-A", 2, tag(18))
+                    .equals(new Reply(201, "reserved:3/v19", null)), "later buyer");
+            for (int v : new int[]{17, 19}) {
+                ensure(request(original, "R-A", "SKU-A", 2, tag(v)).equals(success(2)),
+                        "old receipt is not current stock");
+            }
+            stock(original, 3, 19);
+            ledger(url, "R-A:SKU-A:2:5/v18;R-B:SKU-A:2:3/v19;");
+        } finally {
+            original.stop(0);
+        }
+        System.out.println("retry=503 while original pending: 7/v17, no receipt; "
+                + "A replay=5/v18 without ETag; GET=3/v19; two receipts");
+    }
     public static void main(String[] args) throws Exception {
         String root=Path.of(args[0]).toAbsolutePath().toString();
         committed("jdbc:h2:file:"+root+"/committed");
         rolledBack("jdbc:h2:file:"+root+"/rolled-back");
+        String prefix = "jdbc:h2:file:" + root + "/";
+        race(prefix + "repeat", 7, "R-A", 2, 2);
+        race(prefix + "conflict", 7, "R-A", 2, 3);
+        race(prefix + "last", 1, "R-B", 1, 1);
+        System.out.println("blocked=2 each: duplicate 201/201; conflict 201/409; "
+                + "last unit 201/412 then 409; one receipt each");
+        busy(prefix + "busy");
+        pending(prefix + "pending");
     }
 }

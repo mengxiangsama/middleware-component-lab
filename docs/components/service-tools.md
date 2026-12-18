@@ -417,7 +417,7 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 ### 库存写入丢响应后按业务 ID 找回回执
 
-运行 [JDK HTTP + H2 库存回执](../../labs/jdk-http-h2-reservation-replay/README.md)，对照提交后丢响应、写后回滚以及按持久化业务 ID 安全重试。
+运行 [JDK HTTP + H2 库存回执](../../labs/jdk-http-h2-reservation-replay/README.md)，对照提交后丢响应、写后回滚以及按持久化业务 ID 安全重试。 见[库存预留超时和并发重试](../scenarios/checkout-stock-reservation.md#http-reservation)，另有[回执与实时余量读回](../../labs/jdk-http-h2-reservation-replay/README.md#http-reservation)。
 
 
 ### 把业务时限覆盖到读完整份面单
