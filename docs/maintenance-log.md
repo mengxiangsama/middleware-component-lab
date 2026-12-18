@@ -6314,3 +6314,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **回归与边界**　原单组和英文共 5 项，新组合 5 项，完整套件连续两次通过。7 份分别改错的副本均触发测试失败。SmartCN 分词切换另跑通过，未做联合切换。根项目 Maven 回归 11 通过、3 跳过。仅单进程、固定内存索引，要求所有组合等价。未验跨机恢复、真实召回率、排序或品牌词典消歧。
 - **检索与并发整合**　快进保留同期购物车 WATCH 改动，重新运行 Lucene 套件和目录检查。Skill 格式、链接及 55 场景、872 条标注通过。七种问法和独立只读检索演练定位商品方案与证据。多机恢复、三组消歧和转化率无匹配。复查购物车、既有别名、订单、退款及留存。未安装或调用客户端。
 - **清理**　测试进程退出，两处构建目录、私有依赖、临时索引、分词探查和测试副本已清理。未创建或清除 Docker 资源。独立检出和整合补丁待远端核实后清理。
+
+## 2026-12-18 16:00（北京时间）· Java 报表锁只由一个通道管理
+
+**选题**　同步 main 后核对根文档、组件目录、场景、Skill 和近期提交。近期 Redis、Lucene 与 SQLite 已有更新；JDK 发货对账只验正常线程/进程互斥，未验诊断误开锁文件后对本机互斥的影响。对照 [JDK FileLock](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/channels/FileLock.html)、[OpenJDK Unix 实现](https://github.com/openjdk/jdk21u/blob/master/src/java.base/unix/native/libnio/ch/FileDispatcherImpl.c)与 [OpenJDK FileChannel 测试目录](https://github.com/openjdk/jdk21u/tree/master/test/jdk/java/nio/channels/FileChannel)。
+
+**实测**　OpenAI 管理的 Debian 13 x86_64、OpenJDK 21.0.13.1、tmpfs 临时目录。两次运行 `java -Djava.io.tmpdir=<临时目录> labs/jdk-filelock-shipment-report/Verify.java`。唯一通道时，第二 JVM 忙、报表未创建，释放后才写出两张单共 7 件。关闭同 JVM 另开的只读通道后，原通道仍开、isValid=true，但第二 JVM 提前锁定并写出 7 件。原回归通过；目录 55 场景、873 案例，Skill 格式及发现正反对照通过，未发起模型调用。
+
+**范围与清理**　两真实 JVM，合成发货数据；未验证 NFS、跨主机、掉电或正式报表发布。测试文件及临时目录已清，子进程退出；JAR 基线不变，无镜像、容器和共享缓存变更。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48765ef8d512d164fe25cdded4573515904589fe)。
