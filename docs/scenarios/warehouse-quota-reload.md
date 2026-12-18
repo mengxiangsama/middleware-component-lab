@@ -130,3 +130,11 @@ sh labs/pyyaml-warehouse-quota/verify-macos.sh
 同库派单已提交结果和终态时，恢复器核对原尝试及原版本后关闭引用；若终态未提交或缺证据，保留原版，业务恢复仍沿用当时的配额，不因为进程不在或过了 TTL 就删除。只有最后一个引用关闭且版本不是活动版，才按回收规则删除。
 
 [MySQL＋独立子进程实测](../../labs/mysql-warehouse-quota-revision/README.md#dispatch-recovery) · [表结构](../../labs/mysql-warehouse-quota-revision/dispatch-recovery.sql) · [完整断言](../../labs/mysql-warehouse-quota-revision/verify_dispatch_recovery.py)：在同库终态提交前后分别强停，旧版分别保留和释放。不是实际 WMS/承运商终态判断或 MySQL 服务器故障恢复。
+
+<a id="etcd-packing-station-lease"></a>
+
+## 打包台下线仍能接单，换班后怎么防止旧进程删掉新注册？
+
+**如果配额没有错、但调度还找到旧进程，先检查在线键有没有丢租约。** 已有 etcd 时，把固定配额和带租约的在线键分开。首次登记检查键不存在；更新和换班用同一事务核对修改修订与原租约，再显式绑定正确租约。旧进程只能撤销自己的租约，不直接按台号删键。若旧进程还能写订单库，业务库也需自己的校验；这里不解决在途请求。
+
+2026-12-18 用真实 etcd 3.6.8 单节点验证：普通 PUT 让 A 下线后仍可查；正确换班后，撤销 A 不影响 B，A 读到 B 的新修订也不能删。撤销 B 或等待 D 到期后看不到在线键，固定配额仍为 12。[最小接入和运行命令](../../labs/etcd-packing-station-lease/README.md) · [实际事务和断言](../../labs/etcd-packing-station-lease/verify.py)。

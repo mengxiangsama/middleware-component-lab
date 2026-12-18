@@ -7505,5 +7505,19 @@
       "labs/mysql-json-table-shipment-fees/exact-fees.sql",
       "labs/mysql-json-table-shipment-fees/verify_exact.py"
     ]
+  },
+  {
+    "question": "打包台下线仍能接单，打包台租约换班旧进程删新注册怎么处理？",
+    "index_cues": [
+      "打包台下线仍能接单",
+      "打包台租约换班旧进程删新注册"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/etcd-packing-station-lease/README.md",
+      "labs/etcd-packing-station-lease/verify.py"
+    ]
   }
 ]
