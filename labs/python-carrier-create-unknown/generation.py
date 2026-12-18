@@ -82,6 +82,11 @@ async def recover_generation(db, js, ref):
         plan = read_plan(conn, ref)
     if not plan:
         return "HOLD"
+    return await bind_snapshot(db, js, ref, plan)
+
+
+async def bind_snapshot(db, js, ref, plan):
+    """Prove this exact plan before binding, even when network I/O took a long time."""
     stream, generation, created, _, seq, _, _, _ = plan
     expected = Origin(generation, created)
     try:

@@ -152,7 +152,7 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 ### 最小运行与结果核对
 
-Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖，依次运行[原重投](#receipt-redelivery)、[错票隔离](#wrong-ticket)、[发布确认遗失后补绑](#lost-puback)、[按物理流收件](#qualified-intake)和[坏回执隔离](#malformed-receipt)。
+Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，在仓库根目录执行 `python3 -B labs/python-carrier-create-unknown/verify_delivery.py "$(command -v nats-server)"`。程序自行启动本地进程，监听 `127.0.0.1` 随机端口，使用临时存储，不连接已有服务。macOS arm64 可用下列命令在临时目录准备依赖，依次运行[原重投](#receipt-redelivery)、[错票隔离](#wrong-ticket)、[发布确认遗失后补绑](#lost-puback)、[按物理流收件](#qualified-intake)、[坏回执隔离](#malformed-receipt)和[发送前强停恢复](#saved-before-send)。
 
 ```sh
 (
@@ -172,6 +172,7 @@ Python 3.12+、SQLite 3.37+，保持断言开启。已安装下列版本时，�
   PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_publication.py "$d/$pkg/nats-server"
   PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_intake_generation.py "$d/$pkg/nats-server"
   PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_malformed.py "$d/$pkg/nats-server"
+  PYTHONPATH="$d/lib" python3 -B labs/python-carrier-create-unknown/verify_resume.py "$d/$pkg/nats-server"
 )
 ```
 
@@ -383,3 +384,66 @@ PASS server stopped and temporary store removed
 最后八个反例依次为错引用、业务失败、主单号空白、双重归属、新物理流、不同原文、不同发布编号和历史证据冲突。双重归属在第二票补绑前后各测一次。后三种在隔离库预置差异。两个写者使用同一真实投递和独立连接。未测跨机并发、网络丢包、掉电、同名灾备恢复或旧库迁移。承运输入为合成数据，未接真实渠道、人工裁决系统或交运接口。
 
 [消费者与待确认上限](https://docs.nats.io/nats-concepts/jetstream/consumers) · [客户端确认实现](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/aio/msg.py) · [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [JSON 键值对钩子](https://docs.python.org/3.13/library/json.html#json.load) · [返回业务场景](../../docs/scenarios/carrier-create-unknown.md#malformed-receipt)
+
+<a id="saved-before-send"></a>
+
+## 查单回执写进 SQLite，发送前进程被杀，如何接手？
+
+**解决什么业务问题？** 快递复查已拿到回执。发送进程保存原文后退出，接手者不知道消息是否进了 JetStream。目标是按原票找回同一份回执，两人接手时至多写入原位置一次，只有收件事务提交后才确认消费。
+
+**建议怎么使用？** 已有 JetStream、每票一次额外复查、写入竞争低且允许抢位失败后转核查时，采用[保存计划](generation.py)和[按原条件恢复](resume_publication.py)。若本机已经可靠收件，直接走[本地收件箱](#receipt-inbox)。已确认固定流收到消息，只缺绑定，可[只读原位置](#lost-puback)。写入繁忙时不同票频繁争同一流尾，需另行设计分流或有序发布。
+
+### 接到哪里
+
+1. **初始化。** 使用独立 SQLite 文件和单副本 JetStream 文件流。流代号由可信配置分配，每代用新的物理流名和唯一主题，例如 `RECEIPTS_<代号>` 与 `carrier.recheck.<代号>`，流元数据 `carrier.archive.generation` 与代号一致。保留流和原文直至核对结束。仅对空库调用一次 `initialize_outbox(db)` 和 `initialize_inbox(db)`。前者禁止直接修改已存计划的业务字段，发布编号唯一，同一流位置只能绑定一票。不同票仍可先登记同一预期位置。
+2. **取得回执时。** 通过查单上下文确定原票，用独立发布编号、原始字节和读取的原流身份保存计划。读取流尾 L 后将预期位置 L+1 固定到 SQLite，提交成功再发。不要从回执内的引用猜原票。首次保存和发送之间可以退出，恢复时不要重建计划。若流信息不可用或原文尚未落库，先按原引用核查，无法保证恢复相同字节。
+3. **首次发布和恢复时。** 使用同一 `resume`。确认流代号、创建时间和主题，且尚未绑定、当前流尾仍是 L 时，才发送保存的字节和编号。由服务端校验 `Nats-Expected-Stream` 与 `Nats-Expected-Last-Sequence`，普通查询到空位不能独占它。网络等待期间不占用 SQLite 写事务。
+4. **收件时。** [收件模块](intake_generation.py)按实际投递的流和序号反查绑定，验证主题、编号与正文，SQLite 提交后才调用 `ack_sync`。未绑定不确认。已入箱但确认失败可重投，详见[按物理流收件](#qualified-intake)。确认只代表保存了证据，运单冲突仍需[独立核查](#conflict-review)。
+
+下列代码放在实验目录的异步适配器里。`nc` 是已连接的 nats-py 客户端，`db` 为已初始化的库路径，`ref` 是可信原票，`stream`、`subject` 对应同一代。仅首次登记调用 `save_plan`，重启后用现存计划调用 `resume`。
+
+```python
+from generation import Archive, save_plan
+from resume_publication import resume
+
+archive = Archive(nc)
+await save_plan(db, archive, ref, stream, subject, publication_id, original_bytes)
+result = await resume(db, archive, ref)
+print(result.send, result.binding)
+```
+
+| 观察结果 | 应怎么做 |
+| --- | --- |
+| `SENT`、`RACED`（错误 10071）或 `UNKNOWN`（超时） | 这三个值只说明发送过程。代码均回读原位置，不能从发送结果推断归属。成功发出的进程也可能晚于另一个进程绑定。 |
+| `LOOKUP` | 已绑定或流尾已推进，只查 L+1。消息删除后即使当前消息数为零也不改用下一位置。 |
+| `BOUND` 或 `REPLAY` | 核实原流身份、位置、主题、发布编号、完整字节后，在 SQLite 写事务里重新比对计划。分别表示首次绑定和已有同一绑定。仍需单独确认收件进度。 |
+| `HOLD`、身份不明或其他异常 | 保留计划并暂停放行。暂时断线、绑定写入失败可退避后按原票有限重试。位置被抢、流重建、原件已清理或证据异常需人工核查。不能重排位置或另起运单。 |
+
+### 运行与证据
+
+macOS 或 Linux，Python 3.12+、SQLite 3.37+、nats-py 2.13.0 和 NATS Server 2.15.3，保持 Python 断言开启。可用[macOS arm64 临时安装及回归命令](#receipt-tools)。已有依赖时从仓库根执行以下命令。
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify_resume.py "$(command -v nats-server)"
+```
+
+2026-12-18 北京时间，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、nats-py 2.13.0、NATS Server 2.15.3。[验证脚本](verify_resume.py)只启用本机回环随机端口和临时目录。退出码 0，以下输出应同时出现。
+
+```text
+PASS sender killed after SQLite commit: plan=1, messages=0, inbox=0
+PASS restart: both workers read tail 0, SENT + RACED (10071), BOUND + REPLAY, one message
+PASS one receipt committed, ACK floor 0 -> 1, repeat=LOOKUP/REPLAY
+PASS seq 2 accepted, binding rolled back, lookup bound without seq 3, ACK floor=2
+PASS plan update rejected, earlier ticket still read at seq 1 when tail=2
+PASS no plan, other publisher, changed bytes, deleted message and recreated stream: HOLD
+PASS NoAck: publisher timed out, read-back bound seq 1, repeat kept one, not yet in inbox
+PASS two tickets wanted seq 1: one stored, loser held, no seq 2
+PASS servers stopped and temporary store removed
+```
+
+- 子进程报告已提交，父进程确认流中零消息后对该子进程发 SIGKILL。正常停止并用原目录重启 NATS。两个独立进程先各自读到末序号 0，再放行真实发布请求。仅一条写入成功。收件前确认位置为 0，收件后为 1。
+- 第二票写入序号 2 后，用 SQLite 触发器中止绑定。解除故障后只补绑，不产生序号 3。此时重查第一票仍能找到原位置。另一组让两票同时争第一位，胜者入箱，另一票保持未绑定。
+- 单独的测试流设置 `NoAck`，使客户端实际等待发布确认超时。消息已入流，读回后可绑定，但尚未入箱。此开关只用于实验。另测相同正文不同编号、同编号不同字节、删除原件和复制代号的同名重建，全部暂停。
+- 适用前提是发布者可信、计划不删除或替换、流不回退、物理名称和主题不复用。发布条件无法原子校验创建时间。若检查后同名重建，事后拒绝绑定也无法撤销已经发出的字节。未验证同代灾备克隆、掉电、真实网络丢包、多机、旧库迁移、真实承运接口和交运。
+
+[发布条件](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/headers.md) · [流配置与 NoAck](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/streams.md) · [服务端校验](https://github.com/nats-io/nats-server/blob/v2.15.3/server/stream.go) · [客户端发布](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/client.py) · [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [返回快递场景](../../docs/scenarios/carrier-create-unknown.md#saved-before-send)

@@ -5538,6 +5538,49 @@
     ]
   },
   {
+    "question": "快递查单已经返回，回执写进 SQLite 后发布进程被杀，消息流还是空的，重启能补发原件吗？",
+    "index_cues": ["快递回执存好发送前强停"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/resume_publication.py", "labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_resume.py"]
+  },
+  {
+    "question": "两个进程都捡到同一张未发的查单回执，都读到空流，会不会登记两次？",
+    "index_cues": ["快递复查双进程竞争补发"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/resume_publication.py", "labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_resume.py"]
+  },
+  {
+    "question": "运单回执被 JetStream 接受了，本地绑定事务回滚，重试会新增消息吗？",
+    "index_cues": ["快递回执已发绑定回滚"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/resume_publication.py", "labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_resume.py"]
+  },
+  {
+    "question": "快递复查消息发送超时，怎么判断到底发出去了没有，为什么不直接追加到队尾？",
+    "index_cues": ["快递复查发送超时读原位"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/resume_publication.py", "labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_resume.py"]
+  },
+  {
+    "question": "两票快递复查都计划写第一个位置，抢输的票是不是可以换到第二个位置？",
+    "index_cues": ["两票快递抢同一消息位置"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/resume_publication.py", "labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_resume.py"]
+  },
+  {
+    "question": "快递回执曾经发出但原消息已清理，能把本地保留的字节自动再投到流尾吗？",
+    "index_cues": ["快递原消息清理后禁止换位补发"],
+    "scenarios": ["carrier-create-unknown"],
+    "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/resume_publication.py", "labs/python-carrier-create-unknown/generation.py", "labs/python-carrier-create-unknown/intake_generation.py", "labs/python-carrier-create-unknown/verify_resume.py"]
+  },
+  {
+    "question": "快递查单只返回一次，发布前连本地原文都没保存，能保证还原那一份响应吗？",
+    "index_cues": ["未留原件还原首次查单字节"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["快递回执存好发送前强停"], "scenarios": ["carrier-create-unknown"]}
+  },
+  {
     "question": "快递复查发布确认丢失，查单回执入流未绑定，重启后能从流尾补绑吗？",
     "index_cues": [
       "快递复查发布确认丢失",

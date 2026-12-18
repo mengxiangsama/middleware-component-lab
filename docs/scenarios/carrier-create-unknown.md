@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 先持久化意图，再按原引用查结果 | 渠道有查原单的接口；查到后核对身份、业务状态和运单类型 | [真实回环 HTTP 与 SQLite 联动](../../labs/python-carrier-create-unknown/README.md)，承运端是合成夹具 |
 | 同键重发创建请求 | 只有渠道现行协议明确幂等作用域、期限、返回语义，且参数完全一致才考虑；超期或冲突需核查 | 本轮未验证，不能默认顺丰或其他渠道支持 |
+| [原文已保存，发送前强停](#saved-before-send) | 低并发复查，原物理流和主题不复用，允许抢位失败后暂停 | JetStream 按原计划条件发布。两个进程同时接手只写一条，SQLite 收件提交后才确认 |
 | [发布确认丢失后补绑](#lost-puback) | JetStream 已收消息，发送前保存了原始发布计划，流身份固定 | 核实原位置、请求编号和字节后补绑。位置被抢或证据不全继续暂停 |
 | [错票隔离](#wrong-ticket)后继续接收其他票 | 已用 JetStream 持久投递，可信发布绑定指向甲票，完整回执却写乙票的引用 | SQLite 提交原文后才能确认，甲票继续暂停。需要独立存储和人工核查 |
 | [坏回执留证](#malformed-receipt) | 甲票缺主单或 JSON 解析失败，乙票可独立处理，能验证发布前原文与唯一归属 | 甲票隔离，乙票独立入箱。需要人工跟进，不自动解除暂停 |
@@ -112,6 +113,18 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 2026-12-16 在 Mac 验证单节点 JetStream 2.15.3 与 SQLite 3.50.4 联调。安装指定版本后，在仓库根运行 `python3 -B labs/python-carrier-create-unknown/verify_quarantine.py "$(command -v nats-server)"`。待确认与待投递都归零时，甲票仍隔离，乙票凭自己的回执恢复 `FOUND`。限固定流、每票一次复查，未接真实承运商或自动解除隔离。
 
 [依赖、故障时序及实测输出](../../labs/python-carrier-create-unknown/README.md#wrong-ticket) · [分类校验](../../labs/python-carrier-create-unknown/verify.py) · [两票状态与强停断言](../../labs/python-carrier-create-unknown/verify_quarantine.py)
+
+<a id="saved-before-send"></a>
+
+## 查单回执已保存，发布进程还没发送就退出，重启后怎么办？
+
+**解决什么问题？** 已取得承运方的复查响应，发布者把原文与计划提交到 SQLite 后退出。消息可能尚未入流，也可能只是没拿到发布确认。需要把原件送进收件箱，不能重新创建运单。
+
+**建议怎么用？** 对低并发、每票一次复查且物理流与主题不复用的场景，首次发送和接手都走[同一发布入口](../../labs/python-carrier-create-unknown/resume_publication.py)。只在原位置仍是下一位时带原流名及预期末序号发送。超时、抢位失败或位置已经存在时，按[原计划与流身份](../../labs/python-carrier-create-unknown/generation.py)核实原位。只有核对成功才绑定，再由[收件端](../../labs/python-carrier-create-unknown/intake_generation.py)入库后确认。另一票占位、已删或换流时暂停，不改计划、不向流尾追加。
+
+如果创建请求本身中断，先[按原承运引用查单](#worker-killed)。回执没有留存就无法保证恢复原文。已入固定流只缺绑定看[丢失发布确认](#lost-puback)，已入本地收件箱只需[恢复处理](#receipt-inbox)。这些路径都不代表允许运单交运。
+
+在仓库根执行 `python3 -B labs/python-carrier-create-unknown/verify_resume.py "$(command -v nats-server)"`。2026-12-18，macOS arm64、SQLite 3.50.4、NATS Server 2.15.3、nats-py 2.13.0。[双进程断言](../../labs/python-carrier-create-unknown/verify_resume.py)确认两名发布者都读到空流，最终只有一条消息和一条收件记录。另测发布超时、绑定回滚和两票抢位。仅本机文件流和合成承运响应，未测承运商接口、跨机接管或掉电。见[最小依赖、调用顺序及证据](../../labs/python-carrier-create-unknown/README.md#saved-before-send)。
 
 <a id="lost-puback"></a>
 
