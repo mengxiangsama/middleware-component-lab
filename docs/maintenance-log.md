@@ -6338,3 +6338,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Linux x86_64 云电脑，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、回环 TLS。两次执行 `sh labs/mysql-json-table-shipment-fees/verify-exact.sh`。即使 SQL 严格模式加 ERROR ON ERROR，直接转 12.345 与 −0.25 仍给总数 12.10 和 1265 警告。门禁改为先判断保存后的类型、分位及范围：次分坏单总额 NULL，正常 12.30−0.25 得 12.05，临近金额上限的差额 0.01。在 10 批数据中区分有效 0、显式空数组、坏形状、缺失、null、错类型及超范围。Skill 55 场景、878 案例，格式与原生项目发现正反对照通过，未发起模型轮次。
 
 **范围与清理**　单币种、合成批次，未验证原始报文的规范化前格式、供应商接口、跨币种或通知去重。临时 MySQL 实例和下载依赖已移除，JAR 基线不变，无 Docker 镜像或容器，未触碰共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/03672233e16fc696deacac0d8782b4b73cb61751)。
+
+## 2026-12-18 17:00 北京时间 · 商品库存物化视图漏写后如何恢复
+
+- 原例保留了库存事件，但没有验证目标写失败后的处理。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34312e61ab61dd08e70a2f1c8555c06aa4937827)新增[逐片核对与补写](scenarios/clickhouse-product-current-version.md#projection-repair)，只在原片补缺失或落后的当前行。覆盖下架、重复事件、跨片同版争议和部分成功后的重试。
+- macOS 26.5 arm64、CPython 3.13.7、Docker Desktop 27.3.1、ClickHouse 22.8.21.38 两个单副本分片。运行 `python3 -B labs/clickhouse-distributed-product-final/verify_container.py --repair`，见[故障与核对输出](../labs/clickhouse-distributed-product-final/README.md#projection-repair)。目标表约束报 469 后，原始事件算出 16 件，目标表仍为 24 件。先修左片后合计都是 16，右片却多算 6 件又漏报 6 件。重试只补右片两行，再跑零行。新事件合计 17，物理合并后两片各从 5 行变为 3 行，下架未失效。
+- 停写、输入完整、单修复者为前提。七组异常在写入前被拦住。未验证在线并发修复、实际 DTS、跨片原子提交或副本切换。原容器示例、独立导入及文档片段通过，未复跑 Linux 原生停片实验。根项目 Maven verify 共 14 项，11 通过、3 跳过。
+- 保留并发提交的 MySQL 运费精度改动，重新运行两片实验和目录检查。Skill 格式及链接通过，55 场景、885 个标注案例。检索演练能区分报表漏写、页面旧缓存与原始事件丢失，在线跨片原子修复标为缺口。未安装或调用客户端。
+- 已核对并移除 8 个隔离容器及临时数据，Docker 镜像、容器、网络和卷清单与原基线一致。私有构建目录、JAR 和临时副本已清理。
