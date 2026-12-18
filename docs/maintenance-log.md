@@ -6322,3 +6322,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Debian 13 x86_64、OpenJDK 21.0.13.1、tmpfs 临时目录。两次运行 `java -Djava.io.tmpdir=<临时目录> labs/jdk-filelock-shipment-report/Verify.java`。唯一通道时，第二 JVM 忙、报表未创建，释放后才写出两张单共 7 件。关闭同 JVM 另开的只读通道后，原通道仍开、isValid=true，但第二 JVM 提前锁定并写出 7 件。原回归通过；目录 55 场景、873 案例，Skill 格式及发现正反对照通过，未发起模型调用。
 
 **范围与清理**　两真实 JVM，合成发货数据；未验证 NFS、跨主机、掉电或正式报表发布。测试文件及临时目录已清，子进程退出；JAR 基线不变，无镜像、容器和共享缓存变更。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48765ef8d512d164fe25cdded4573515904589fe)。
+
+## 2026-12-18 16:30 北京时间 · PostgreSQL 多商品超时关单
+
+- 原 PostgreSQL 例只覆盖每单一个 SKU。两单商品顺序相反、同品拆行时，逐行照单归还可能交叉等待，直接连接更新可能少还。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7b2362d08d5b7017ff50ba00f7ff5bd3c9c0d555)把[多商品关单](scenarios/order-unpaid-timeout.md#pg-multi-sku)接到原分页器，先条件关单，按本单 SKU 求和并统一顺序更新，明细数不符整单回滚。
+- macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/postgres-order-timeout-close/verify.sh --multi`，默认下载和预取依赖结果一致。[输出与恢复步骤](../labs/postgres-order-timeout-close/README.md#multi-sku)记录两单并发加一次重复触发，库存从 10/20 到 18/25，另一单第二件锁超时仍为 18/25，补扫后 20/28。付款先提交没有释放，缺行修复后才到 24/33。仅同库合成预留，未测真实扣款、跨库、自动死锁重试和吞吐。
+- 回归通过单 SKU、`--paging` 和接入片段。临时副本改为逆序取锁、按最大值归还或跳过缺行检查，三次均被断言拦住。根项目 Maven verify 共 14 项，通过 11、跳过 3。
+- Skill 格式、链接及目录通过，55 个场景、877 个标注案例。按业务问题检索到事务、命令和证据，前百单锁超时指向单 SKU 续扫，已付款退一件指向部分退款。未安装或调用客户端。
+- 测试进程已退出，临时实例、数据、发行包、构建产物和对照副本已清理。未用 Docker 启动测试或修改其资源。
