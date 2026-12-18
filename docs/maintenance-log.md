@@ -6290,3 +6290,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Debian 13 x86_64 云端，CPython 3.12.16、SQLite 3.55.0。最终两次执行 `python3 -B -m unittest discover -s labs/sqlite-online-shipment-backup -v` 各 6 例通过。独立连接在备份进行中将 000042 改为 000088；两版均为 2 张、200 分且可打开。未固定备份拿了第 8 版，固定读快照保留第 7 版，逐行摘要能检出差异。旧版新请求拒绝，新版允许；模拟中断不留候选且旧文件不覆盖。Skill 核对 55 场景、855 案例，格式及项目发现正反对照通过，未发起模型轮次。
 
 **范围与清理**　单机 SQLite 与合成数据，未验证 MySQL、对象存储、整机掉电、长读压力或正式发布。临时 SQLite 主文件、WAL 与候选备份已退出并移除；JAR 基线不变，无 Docker 镜像或容器，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dffe21864ccc08a8f522ad708a9025cead6e9133)。
+
+## 2026-12-18 14:30（北京时间，Mac）· 零分退件验收和最后一分钱
+
+- **选题与入口**　近期已覆盖发货备份和留存复核。已有 H2 验收方案，MySQL 按件入口此前只拒绝零分。[本次示例](https://github.com/mengxiangsama/middleware-component-lab/commit/61cb70a2790a4b1d86dc63609dc25389d336be2a)补齐[同库退件验收与末件结算](scenarios/partial-refund-budget.md#mysql-zero-return)。默认仍拒绝零分，允许时走独立退件表，原付款锁下核对现金与件数。见[命令、审计 SQL 及输出](../labs/mysql-partial-refund-budget/README.md#mysql-zero-return)。
+- **修复**　在 `python -O` 子进程重现原结算 SQL 被断言优化掉，返回 `applied` 后另一连接仍见 `HELD`，占用/已退为 1000/0 分。将 SQL 移出断言并显式检查更新行数后，读到 `SUCCEEDED` 和 999/1 分。重复确认没有多记。
+- **实测与回归**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 InnoDB 回环 TLS。两次运行 `sh labs/mysql-partial-refund-budget/verify-zero.sh` 均通过。覆盖拒收重申、旧回执、验收回滚、两连接争锁、跨付款凭证冲突、现金同号派发拦截、余额不足后重试。三件一分先收两件，现金申请与派发任务均为零，末件结算一分。原付款预算、按件分摊和派发恢复通过。独立重跑文档片段，重试取回同号。三份分别漏计已收件数、放宽凭证唯一性和取消现金拦截的副本均触发断言。JDK 21 Maven 回归 11 通过、3 跳过。
+- **检索与边界**　Skill 格式、链接与目录检查通过（55 场景、862 用例）。六种问法找到示例和证据，真实仓储验签及跨申请拆收均无匹配。抽查 H2、退款回包丢失、订单、注册留存。未安装或调用客户端。仓储与渠道回执为合成输入，未验真实到账、旧库迁移、跨库交付或旧版 Linux 8.0.46 运行包。
+- **清理**　九个一次性容器及其网络、临时数据、构建产物、测试副本与隔离依赖均已清理。Docker 清单恢复到基线。独立检出待远端核实后清理。
