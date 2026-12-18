@@ -6185,3 +6185,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：07:00 起，OpenAI 托管 Debian 13.7 x86_64、CPython 3.12.16、Distribution 3.0.0、zstd CLI 1.5.7。最终 `LAB_VERIFY_ZSTD=1 sh labs/oci-registry-platform-gate/verify.sh` 两遍（复用同一已核验发行包）：同 tar 重新压缩后 blob/manifest 变、config/DiffID 不变；截断、错摘要口径、解压超 4 MiB 拒绝。原扁平、嵌套、制品、gzip、缺层及恢复回归通过。[运行与限制](../labs/oci-registry-platform-gate/README.md#selected-zstd-layers)，仅合成小层，不启容器、不接 ACR/ACK 或 OSS。
 - **Skill 与清理**：55 场景、796 条标注、格式及临时项目发现正反通过，无客户端调用。隔离 registry 及解码子进程退出，本轮包、解包、仓库数据及临时数据已清，无新镜像或 JAR，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c26475c0b9ab45f64ebefbb45acb61d23079b156)与本记录非强制更新 main 后核对。
+
+## 2026-12-18 08:00（北京时间）· 跨承运账户的运单原号
+- **选题**：已有按供应商限制跨批，无法安全处理独立承运账户同号。补[只有确知编号作用域才隔离](scenarios/shipment-file-import.md#mysql-carrier-account-ownership)，账户须由可信清单提供；同账户由两供应商上传也不得重复。
+- **实测**：08:00 起在 OpenAI 托管 Debian 13.7 x86_64、Python 3.12.16、openpyxl 3.1.5、PyMySQL 1.1.2、MySQL 8.0.46。联调 `verify-mysql-scoped-waybill.sh` 两次，原解析与 SQLite 登记 18 项回归通过。三个作用域允许 000123，各保留两行共 6 行15件。同号换账户拒绝，跨供应商同账户冲突回滚前一行；123 独立；两个连接真实主键争锁，仅一批提交。[命令和边界](../labs/openpyxl-shipment-text-ids/README.md#mysql-carrier-account-ownership)，未接线上承运商、上传、历史迁移或账户编号回收。
+- **Skill 与清理**：55 场景、797 标注、格式和临时项目发现正反通过，无客户端调用。隔离实例、包、解包、独立依赖、XLSX、数据库和临时数据已清，无 JAR/镜像，不动共享缓存。
+- **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/29f87e6211b2c180d85bc651a580e692fdeb14b0) 与本记录非强制更新 main 后核对。
