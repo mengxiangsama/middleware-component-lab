@@ -114,6 +114,7 @@
 | 发货 Excel 只有首批主单、跨页改价后总数对而总额不对、第二页失败再导不同 | [主单和明细两层续查](../../../docs/scenarios/shipment-header-pagination.md#xlsx-parent-pages) | 先确认要当前页还是全量，核对主单号、单内明细和同一快照。重新生成会读新版本。空表查筛选，读已有 Excel 漏行查导入。商品改名后续页变化查[冻结搜索结果](../../../docs/scenarios/product-title-search.md#bounded-search-export)。 |
 | 发货异步导出撤权后旧下载链接还能用，重新授权要不要恢复旧文件 | [按授权代号检查发布和下载](../../../docs/scenarios/shipment-export-filter.md#export-grant-epoch) | 是发起人与当前权限变化；不是筛选零行、MyBatis 绑定、上传回执或承运商接口。已传出的不在撤权保障内。 |
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
+| 发货 CSV 解析零错误，票数件数都对却换单、调仓或错分件数 | [DuckDB 逐票核对](../../../docs/scenarios/shipment-file-import.md#csv-manifest) | 先确认有独立的运单号、件数和仓库明细。仅有总数无法验单。单个文件库更新报表，实际交运登记另查。 |
 | 发货 Excel 首条正确但末行消失，或行数件数都对却换了一张运单 | [工作表范围与出库清单](../../../docs/scenarios/shipment-file-import.md#short-sheet-range) | 单表先查实际行，再按独立清单核对编号、件数与重复次数。若单文件接口收到多份，查 multipart 校验。多读其他页查页签选择。 |
 | 更换发货批次号重复登记同一运单，或两批争用一票 | [按供应商限制跨批运单](../../../docs/scenarios/shipment-file-import.md#waybill-ownership) | 只适用于保留全量明细且一票只归一批的供应商。同批可多行，跨账户回收重发未验。按包裹签收另查子母单。 |
 | 同批发货分几份表，漏一份、分仓错配或最后一份入库失败 | [分片清单与整批登记](../../../docs/scenarios/shipment-file-import.md#multi-file-batch) | 两列 XLSX 已暂存时核对各仓清单，SQLite 一次提交。Spring 单文件接口拒绝多份，尚无多文件上传到 MySQL 的联调证据。 |

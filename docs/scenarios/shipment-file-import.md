@@ -1,11 +1,12 @@
-# 批量导入发货 Excel，保住长订单号和运单行号
+# 发货文件导入，怎样保住文本编号并核对每票货？
 
-**解决什么业务问题？** 供应商发来一张 XLSX；同订单内有两条发货行，行号末尾是 `-1`、`-2`，运单号可能有前导零。Excel 把号码存成数值时可能已改掉长号，把 `000123` 和 `123` 当一个号码也会串单。重复上传时只接受相同内容，不能把已登记的运单静默盖掉。
+**解决什么业务问题？** 承运商 CSV 总数正确也可能错单或错仓，见[逐票核对](#csv-manifest)。供应商发来一张 XLSX 时，同订单内有两条发货行，行号末尾是 `-1`、`-2`，运单号可能有前导零。Excel 把号码存成数值时可能已改掉长号，把 `000123` 和 `123` 当一个号码也会串单。重复上传时只接受相同内容，不能把已登记的运单静默盖掉。
 
 **建议怎么使用？** 模板的订单号、发货行号、运单号都存**原始文本**。Java 用 POI 按表头校验单元格原始类型，拒绝数字、公式和缺格，明确报告坐标；校验完整小表后，MySQL 用「供应商＋订单号＋发货行号」唯一定位，写字符串。原运单一致是重放，不再插入；不一致则整批回滚并核查，改运单另走授权流程。若一批本就需要多份文件，先确定每份应包含哪些记录，另见[按分片验单与整批提交](#multi-file-batch)。
 
 | 方案 | 适用条件与取舍 | 本库证据 |
 | --- | --- | --- |
+| DuckDB 核对 CSV 与独立出库清单 | 单个承运账户、每票一行、单发布者。适合完整快照报表，不能代替交运登记 | [等量换单、错仓和回滚](#csv-manifest) |
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
 | Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
@@ -176,3 +177,17 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 **建议怎么使用？** 小批次可用 JetStream KV 同一个 key 保存固定分片清单、已处理标记和累计值。只有导入库提交后才能凭持久化回执更新 KV。CAS 失败时重读，超时也用原回执查。导入落库和进度不是一个事务；大批次、长留存或要求与导入强一致时，优先查数据库的逐片回执，不用 KV 进度代替。
 
 [接入和运行](../../labs/nats-kv-cas/README.md#receipted-progress) · [条件写入](../../labs/nats-kv-cas/receipted_progress.py) · [真实 Broker 验证](../../labs/nats-kv-cas/verify_progress.py)。JetStream 2.15.3 实测并发、调用方模拟丢结果、摘要冲突和正常重启；未实测 Excel 导入库联调、真实丢包或集群。
+
+<a id="csv-manifest"></a>
+
+## 发货 CSV 总数都对，怎样查出两张运单发错了仓？
+
+**解决什么业务问题？** 两票各 2 件，东西仓对调。总票数、总件数甚至分仓件数都没变。只看解析日志或合计会放行。如果只有汇总，没有独立出库明细，无法证明每票都正确。
+
+**建议怎么使用？** 已有可信出库清单、每票一行、一个承运账户、每版为非空完整报表时，在导入任务接收完文件后、更新报表前，用 DuckDB 比对文本运单号、件数、仓库和出现次数。两边分别做 `EXCEPT ALL`，有缺失或多余就保留旧版。若是 XLSX，先查[工作表漏行](#short-sheet-range)。需要防止同一运单跨批登记时，查[交运归属](#waybill-ownership)。
+
+单发布者调用 [publish](../../labs/duckdb-shipment-csv-rejects/manifest.py)。同版同内容换序可重放，同版换清单或迟到旧版拒绝。中断后重开核对 `current_shipments`，已提交就核账，未提交再用原清单重试。修正已发布内容需审批新版本。
+
+在独立 Python 环境安装[固定依赖](../../labs/duckdb-shipment-csv-rejects/requirements.txt)，运行 `python3 -B labs/duckdb-shipment-csv-rejects/verify_manifest.py`。见[最小调用和关键输出](../../labs/duckdb-shipment-csv-rejects/README.md#csv-manifest)、[总量对照](../../labs/duckdb-shipment-csv-rejects/verify.py)及[文件库验收](../../labs/duckdb-shipment-csv-rejects/verify_manifest.py)。
+
+2026-12-18，macOS arm64、CPython 3.13.7、DuckDB 1.5.0。合成 CSV 等量换单、互换仓库和错分件数均被拦截。两个连接实测未提交及回滚后仍读到旧版 1 票 1 件。修正后新版 4 票 11 件，重放不增行。未验证真实供应商清单、并发发布或仓储交运。

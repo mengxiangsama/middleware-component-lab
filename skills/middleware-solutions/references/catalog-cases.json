@@ -127,6 +127,37 @@
     "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/dispatch_retry.py"]
   },
   {
+    "question": "发货 CSV 行数、件数、解析错误都没问题，换了一张运单怎么还能过？",
+    "index_cues": ["发货CSV等量换单"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/duckdb-shipment-csv-rejects/README.md", "labs/duckdb-shipment-csv-rejects/manifest.py", "labs/duckdb-shipment-csv-rejects/verify_manifest.py", "labs/duckdb-shipment-csv-rejects/verify.py", "labs/duckdb-shipment-csv-rejects/requirements.txt"]
+  },
+  {
+    "question": "两张发货运单各两件，东西仓对调了，按仓统计也对，怎么验 CSV？",
+    "index_cues": ["发货CSV同件数互换仓库"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/duckdb-shipment-csv-rejects/README.md", "labs/duckdb-shipment-csv-rejects/manifest.py", "labs/duckdb-shipment-csv-rejects/verify_manifest.py", "labs/duckdb-shipment-csv-rejects/verify.py", "labs/duckdb-shipment-csv-rejects/requirements.txt"]
+  },
+  {
+    "question": "承运商 CSV 一票多一件、另一票少一件，总件数不变还能发现吗？",
+    "index_cues": ["运单CSV总量相同逐票错分"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/duckdb-shipment-csv-rejects/README.md", "labs/duckdb-shipment-csv-rejects/manifest.py", "labs/duckdb-shipment-csv-rejects/verify_manifest.py", "labs/duckdb-shipment-csv-rejects/verify.py", "labs/duckdb-shipment-csv-rejects/requirements.txt"]
+  },
+  {
+    "question": "发货 CSV 导入时回滚，怎么保住旧报表并允许同版换序重交？",
+    "index_cues": ["发货CSV回滚与换序重放"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/duckdb-shipment-csv-rejects/README.md", "labs/duckdb-shipment-csv-rejects/manifest.py", "labs/duckdb-shipment-csv-rejects/verify_manifest.py", "labs/duckdb-shipment-csv-rejects/verify.py", "labs/duckdb-shipment-csv-rejects/requirements.txt"]
+  },
+  {
+    "question": "承运商只提供 CSV 总件数，能据此证明每张运单和仓库都对吗？",
+    "index_cues": ["仅凭总件数确认逐票仓库"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货CSV等量换单"], "scenarios": ["shipment-file-import"]}
+  },
+  {
     "question": "发货 Excel 上传后断线，导入成功没回包，重传怎样查回原条数，同一请求号换表怎么处理？",
     "index_cues": ["上传断线原回执", "同一请求号换表", "导入成功没回包"],
     "scenarios": ["shipment-file-import"],
