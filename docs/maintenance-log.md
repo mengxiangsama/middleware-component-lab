@@ -6505,3 +6505,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232 文件库。回环 HTTP 两个请求同时等锁，同号同量均 201 只扣一次，同号异量只有一笔成功，异号抢最后一件得到 201 和 412。两次 503 都读到七件且没有回执，一次需原号重试，另一次原请求仍能提交。另起 JVM 读五个库，确认 A 余五件的回执可与 B 扣后余三件并存。未验强停、清退回执、真实订单与跨库补偿。
 - 下载与 SHA-256 校验单独跑通，最终版在线下载超时，使用同一摘要的本地副本。本地 JAR 跑脚本三次，原串行两组、文档 SQL 和七组隔离反例通过。Maven 3.9.11 根工程 11 项通过、3 项跳过。Skill 格式、链接、55 场景和 987 个标注问题通过。独立检索区分换号风险、旧回执与当前余量，识别仅凭版本无法恢复历史请求号。未安装或调用客户端 Skill。
 - 测试进程、临时库、对照副本、隔离 JAR 和构建已清理。Docker 只读，镜像、容器、卷与基线一致。三条网络中一条 ID 变化，未干预。
+
+## 2026-12-19 02:00（北京时间）· Python gRPC 运费预览取消下游
+
+- 选题：同步 main，检查首页、组件、Skill、场景与近期提交。已有 Java gRPC 自动 deadline 传播，近期较少覆盖 Python 显式传递剩余预算和提前取消；这是运费预览只读流程，不是创建运单补偿。参考 [deadline](https://grpc.io/docs/guides/deadlines/)、[取消](https://grpc.io/docs/guides/cancellation/)和 [Python 生成示例](https://github.com/grpc/grpc/tree/v1.76.0/examples/python/helloworld)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、grpcio/grpcio-tools 1.76.0、protobuf 6.33.5。按教程生成临时 Stub，`python3 -B labs/grpc-python-freight-cancel/verify.py` 三次通过。错误控制在上游超时后仍计算 1749 分；剩余预算和终止回调接好后，deadline 与提前主动取消均停下游，正常结果仍是 1749 分。只验证双跳回环和可取消的示例工作，不含真实计费、TLS、数据库或跨机。
+- 检索及清理：55 场景、988 用例，Skill 元数据、项目发现有／无通过，未调用模型。关闭临时服务并删除本轮 wheel 解包、生成 Stub、运行目录；JAR 基线无差异，无 Docker 镜像、共享缓存清理或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/31bdc6b47da27709d41ab372e3e76d183b725ba2)。
