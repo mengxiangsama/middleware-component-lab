@@ -6484,3 +6484,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，检查首页、组件、场景、Skill 和近期提交。已有 Caffeine 批量查询、有效期和异步等待隔离，未验报价故障被当成可缓存缺价；用真实 HTTP 复现而非单测模拟状态。参考 [Caffeine 加载](https://github.com/ben-manes/caffeine/wiki/Population)、[过期策略](https://github.com/ben-manes/caffeine/wiki/Eviction)及 [3.3.1 Expiry 官方代码](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/Expiry.java)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、JDK 21.0.13.1、Caffeine 3.3.1（SHA-256 `1f916d052a3f8c0c10951f343f043f176ff2d3c2f9e380e15f0be673c5e67c48`）。`java --class-path /path/to/caffeine.jar labs/caffeine-public-price-negative-cache/Verify.java` 两次通过。错误缓存 503 后服务恢复为 0 分仍不回源；正确路径 503 无缓存，下次得到真零；明确 404 缓存 30 秒，读取不续期，到期回源 1749 分，按正常价期限读取。仅单 JVM、回环 HTTP 和可控时钟，未验证多节点或真实报价发布。
 - 检索与清理：55 场景、971 用例，Skill 元数据与项目发现有／无通过，无模型调用。停止回环 HTTP，删除本轮独立下载 JAR、运行目录；仓库 JAR 基线无差异，无容器或镜像，不动共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab40d873904203aa94b35c4bd4bba696fb477b70)。
+
+## 2026-12-19 00:30 北京时间 · 前两列验单通过，右侧却还有一组运单
+
+- [发货文件导入](scenarios/shipment-file-import.md#strict-columns)原来重扫末行时仍把列上限固定为 B。本机复现西仓隐藏第二列件数 99 仍获 201，右侧另贴一票 7 件又获 200 重放。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f9adcbca992579c739de9bebaec86051285daa8a)在清单比对前检查指定页实际列，拒绝额外表头、公式、零值及右侧运单，允许仅有格式的空列。只适用于已约定的两列模板。
+- macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5、Werkzeug 3.1.9、SQLite 3.50.4，[命令、SQL 和输出](../labs/openpyxl-shipment-text-ids/README.md#strict-columns)。A1:B2 声明外的 G5 仍被发现。回环 HTTP 两仓一次提交错误返回 400，读库零行。纠正后 201，再传坏表 400，正确重放 200，仍为 1 份回执、4 行 8 件。分次提交保留已验仓。按字节收齐的错误表两次提交均未登记。
+- 本地与回环 68 项两次通过。另跑 42 万行，写第 51 块时强停，从 50,000,000 字节续传后逐行核对共 84 万件。PyMySQL 1.1.2 与本机 MySQL 8.4.13 Linux arm64 容器另验承运账户归属、竞争与重传，C4 异常未改变 5 份回执、8 行、23 件。未跑原 Linux 下载脚本。六组隔离反例均检出，恢复后通过。根项目 Maven 3.9.11 校验本机分发包后重试，11 项通过、3 项跳过。未验证真实供应商、旧表追溯或废弃文件清理。
+- Skill 格式与链接通过，55 个场景、979 个标注问题。独立检索从西仓多列定位整批重交和仅补西仓的差别，另抽查首付、库存展示与关单。未安装或调用客户端 Skill。
+- 测试进程退出，本轮临时容器、网络、工作簿、数据库、对照副本、构建和隔离依赖已清理。沿用原有镜像。镜像、容器及卷与基线一致，一条非本轮网络的 ID 变化，未干预。
