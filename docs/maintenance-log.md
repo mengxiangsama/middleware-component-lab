@@ -6390,3 +6390,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 普通模式、Python 优化模式和独立虚拟环境复跑新旧脚本，另实际执行文档调用，保留 000042 与 42 两个文本编号。根项目 Maven verify 通过 11 项，跳过 3 项。仅测合成 CSV、单账户、单发布者、非空全量快照。未验证真实供应商、并发发布或实际交运。
 - Skill 格式、链接及目录检查通过，55 个场景、910 个标注问题。独立检索按 CSV 与 XLSX 分流，只有汇总不能证明逐票正确。未安装或调用客户端 Skill。
 - 本轮测试进程已退出，临时 CSV、文件库、虚拟环境、依赖副本与构建产物均已清理。Docker 只读盘点，网络 ID 有变化，未操作任何 Docker 资源。
+
+## 2026-12-18 19:30 北京时间 · 库存预留消息被裁剪，待处理为零仍有漏扣
+
+- [原接管实验](scenarios/checkout-stock-reservation.md#worker-recovery)需要流里还有消息正文。未读即裁剪或根本没发出的申请无法靠接管找回。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a651a4d6888fee7b6791f435aac1b7a2f6d21abb)在[库存预留场景](scenarios/checkout-stock-reservation.md#trim-reconciliation)增加库存端先受理、流仅传预留号、按申请与回执差异补扫的路径。没有可信原单时无法仅凭流 ID 补扣。
+- 在 macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、Valkey 8.1.12 单节点运行 `sh labs/valkey-stream-stock-reclaim/verify.sh`，见[命令与实测证据](../labs/valkey-stream-stock-reclaim/README.md#trim-reconciliation)。一笔受理后发消息前强停，另外三条精确裁剪。接管仅报告两条删除 ID，待处理清零时库存库仍有三笔无回执。补扫第二笔写回执失败，该笔回滚，第一笔保留。解除故障后补两笔再扫为空，四笔全部重投后四个 SKU 仍各余 5 件，各一份回执。
+- 补扫与迟到消费竞争只扣一次，补扫不代替消费者确认。回归覆盖提交前后强停、旧消费者迟到确认、缺货重试与冲突。文档 Python 和 SQL 片段实跑余量为 4。修复默认构建并行递归时出现的 `release.h` 编译失败后，两次全新源码构建和三次自备二进制运行均通过。根项目 Maven verify 通过 11 项、跳过 3 项。未验证真实订单交付、跨库原子性、多商品、取消、持续调度或集群切换。
+- Skill 格式、链接和目录检查通过，55 个场景、916 个标注问题。独立检索演练命中裁剪后补扫的方案、示例与证据，区分原消息接管和只剩删除 ID 的情况。未安装或调用客户端 Skill。
+- 测试进程已退出，临时实例、文件库、源码、构建产物与本轮依赖副本已清理。Docker 仅读取清单，镜像、容器和卷与基线一致，观察到一条网络 ID 变化，未干预。
