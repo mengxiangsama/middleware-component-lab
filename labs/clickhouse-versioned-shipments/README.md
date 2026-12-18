@@ -6,7 +6,7 @@
 
 ## 怎么使用
 
-1. 用门店和发货编号组成稳定的排序键。由业务端为每次更正提供版本号，同一版本重投时保持金额一致。
+1. 用门店和发货编号组成稳定的排序键。由业务端为每次更正提供版本号，同一版本重投时保持金额一致。如果上游不保证这一点，先做[同版冲突门禁](#amount-conflict-gate)。
 
    ```sql
    CREATE TABLE shipment_value (
@@ -53,3 +53,25 @@ python3.13 -m venv "$env_dir"
 [验证脚本](verify.py)另建一张按 `reported_day` 分区的表，故意把同一运单的第 1 版和第 2 版写进两天。执行实验合并后，普通查询仍有 2 行、2,500 分。用 `FINAL` 并设置 `do_not_merge_across_partitions_select_final = 0`，跨分区只保留第 2 版 1,500 分。将该设置改为 `1` 后，每个分区内独立去重，查询又得到 2 行、2,500 分。
 
 使用分区内的 `FINAL` 优化前，确认同一业务键的所有版本都按稳定字段分到同一个分区，例如采用首次发货日期。生产查询成本需用实际排序键、分区与数据量验证。[ClickHouse 的 `FINAL` 与分区](https://clickhouse.com/resources/engineering/clickhouse-optimize-table-final)
+
+<a id="amount-conflict-gate"></a>
+
+## 同一版发货金额不一致，先拦住出账
+
+**解决什么问题？** 101 门店的同一运单第 2 版上报 1,500 分，又以第 2 版上报 1,700 分。202 门店刚好也有这个运单号，金额 800 分。正常重投只能算一次；101 门店的矛盾版本不能任选一条，也不能把 202 门店卷进来。零元有效单和已取消单金额都可能是 0，但不是同一种业务状态。
+
+**怎么使用？** 在对账数据接入处保留追加写入的明细，使用 [MergeTree 明细与最新修订视图](amount-audit.sql)。源系统按门店＋运单号给修订号，每版都传完整金额和取消状态。先按业务键＋修订号数不同的业务内容，再取最大修订号。不能先用 `FINAL` 或只取 `argMax(金额, 修订号)` 回头查冲突，那时同版的不同内容可能已经只剩一份。
+
+1. 对要对账的整批明细执行[出账门禁](amount-report.sql)，同一条 SQL 返回状态、冲突键和金额。最新版本只有同内容重投时保留一个值；任一键最新版本冲突，整批 `total_cents` 为 NULL。完整金额经 `READY` 才能使用，`confirmed_active` 在冲突时只是无争议的有效单数，不是整批单数。无输入返回 `NO_INPUT`，不能当零单。
+2. 根据门店、运单号与修订号查原始明细。由业务源核准后发严格更高的完整修订，再执行门禁；保留旧冲突供审计。历史版本冲突不会阻止已核准新版本的“当前值”报告。如果业务要求历史每版都一致，另查所有修订，不能只看本门禁。
+3. 示例表就是一个合成批次。接入真实报表时先固定批次并按独立清单核对已到齐，再使用门禁。不要按更正上报日先过滤行，否则可能漏掉最新版本。导出与正式发布要绑定同一经核对的批次；本例不负责这两步。
+
+Linux x86_64 准备 Python 3、curl、tar 和 sha512sum，在仓库根运行：
+
+```sh
+sh labs/clickhouse-versioned-shipments/verify-amount.sh
+```
+
+[实际断言](verify_amount.py)：ClickHouse Server 22.8.5.29，正常重投后 2,300 分；最高版本出现 1,500/1,700 分及“有效零元/取消”两种冲突后，金额不出账；相同数据的 `ReplacingMergeTree` 合并后仅剩一个版本内容，追加表合并后仍检出两条冲突键；补经核准的新版本后为 2,400 分，旧冲突仍可查。同机单节点、合成运单，不含 CDC、分布式查询、输入完整性及 BI 发布。
+
+参考 [ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) 和 [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)。

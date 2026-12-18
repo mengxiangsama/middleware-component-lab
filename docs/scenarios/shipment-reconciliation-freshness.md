@@ -103,3 +103,13 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 **看板回答现在，审计保存当时的观察。** 用独立主库连接观察已提交回执，记录读操作的数据库时间上下界。只增不删的回执在截止前已可见能证明按时，截止后仍缺能证明截至当时没有；只有补报后的结果或跨截止观察，不能追认按时。要求精确提交时刻时另验提交日志，不拿 INSERT 时间替代。
 
 [接入和命令](../../labs/mysql-shipment-shift-coverage/README.md#deadline-observation) · [审计表](../../labs/mysql-shipment-shift-coverage/cutoff-observation.sql) · [观察与裁决](../../labs/mysql-shipment-shift-coverage/cutoff_observation.py) · [业务断言](../../labs/mysql-shipment-shift-coverage/verify_cutoff_observation.py)。MySQL 8.0.46 实测截止前插入但未提交的回执没有被提前算作已报；东仓后来补回 7 单，在线恢复而原审计不改。未验证真实调度、回档或跨主库时钟。
+
+<a id="amount-conflict-gate"></a>
+
+## 对账按最新发货金额出账，同一版却有两个值怎么办？
+
+**解决什么问题？** 101 门店同一运单第 2 版先后报了 1,500 分和 1,700 分。最新值报表不能随机选一笔，更不能抹掉同编号的 202 门店运单。
+
+**建议怎么使用？** 业务源给一张运单分配单调修订号。ClickHouse 追加保存原始上报，先判断各修订的金额与取消状态是否一致，再查每张运单的最新修订。有最新冲突就不报合计，等业务源确认并提交更高修订。重投一致仍只算一次，0 元和取消不可混成一种状态。只有确认上报齐全之后，这个门禁才足以判断能否给出合计，它不能用来代替上面的班次缺报核对。
+
+[接入和实测命令](../../labs/clickhouse-versioned-shipments/README.md#amount-conflict-gate) · [追加表与视图](../../labs/clickhouse-versioned-shipments/amount-audit.sql) · [出账 SQL](../../labs/clickhouse-versioned-shipments/amount-report.sql) · [ClickHouse 22.8 实测](../../labs/clickhouse-versioned-shipments/verify_amount.py)。2,300 分 → 冲突不出账 → 修订后 2,400 分。未验证 CDC、实时补齐检查、分布式查询或生产发布。

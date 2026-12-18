@@ -1437,7 +1437,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 - `ReplacingMergeTree` 在后台合并时按排序键处理重复记录，查询可能看到合并前的多版本数据。需要当前版本时明确查询口径及对应成本，并区分业务去重与插入批次重试去重。
 - 追加同排序键的多版本与删除标记，比较普通查询和 `FINAL` 的结果及开销。不同数据批次用样本校验插入重试和回填的结果。[排序键](https://clickhouse.com/docs/concepts/best-practices/choosing-a-primary-key) · [ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) · [去重策略](https://clickhouse.com/docs/concepts/features/operations/insert/deduplication)
 
-- **按版本对账**。运行 [ClickHouse + chDB 发货金额](../../labs/clickhouse-versioned-shipments/README.md)，重放同一更正并迟到旧版本，在后台合并前后对照 `FINAL`、明细行数和金额。
+- **按版本对账**。运行 [ClickHouse + chDB 发货金额](../../labs/clickhouse-versioned-shipments/README.md)，重放同一更正并迟到旧版本，在后台合并前后对照 `FINAL`、明细行数和金额。如果发货金额同版不一致，用[追加明细拦截出账](../../labs/clickhouse-versioned-shipments/README.md#amount-conflict-gate)，不要先去重删掉原始差异。
 - **商品下架和重新上架**。运行 [ClickHouse 商品版本与下架](../../labs/clickhouse-catalog-delisting-order/README.md)，核对先选最大版本再过滤，以及 PREWHERE 错误复活迟到旧版。
 
 - **跨分片的商品当前版本**。[两片库存核对](../scenarios/clickhouse-product-current-version.md)对照可变排序键和跨片旧版本。[同版冲突留存](../scenarios/clickhouse-product-current-version.md#retained-stock-evidence)用普通表保留原始事件，物化视图写替换表，防止物理合并后漏报争议。见[运行证据](../../labs/clickhouse-distributed-product-final/README.md#retained-stock-evidence)。未接 DTS。

@@ -6950,5 +6950,21 @@
       "labs/postgres-dock-slot-exclusion/swap.py",
       "labs/postgres-dock-slot-exclusion/verify_swap.py"
     ]
+  },
+  {
+    "question": "发货金额同版冲突不出账：运单同一修订报两个金额，怎么核对重投和新修订？",
+    "index_cues": [
+      "发货金额同版冲突不出账",
+      "运单同一修订报两个金额"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/clickhouse-versioned-shipments/README.md",
+      "labs/clickhouse-versioned-shipments/amount-audit.sql",
+      "labs/clickhouse-versioned-shipments/amount-report.sql",
+      "labs/clickhouse-versioned-shipments/verify_amount.py"
+    ]
   }
 ]
