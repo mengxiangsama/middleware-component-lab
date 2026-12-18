@@ -10,7 +10,7 @@ prices = pd.DataFrame({
     "warehouse": ["E", "E", "W", "E"], "sku": ["000042"] * 4,
     "effective_at": seconds(5, 0, 33, 0),
     "cents": pd.array([1490, 1090, 990, 1190], dtype="Int64"),
-    "revision": [3, 1, 8, 2],
+    "revision": pd.array([3, 1, 8, 2], dtype="Int64"),
 })
 orders = pd.DataFrame({
     "order": ["E-stale", "W-exact", "E-before", "E-at-limit", "E-no-history"],
@@ -40,6 +40,7 @@ else:
 
 checked = match(direction="backward", tolerance=pd.Timedelta("30s"))
 assert len(checked) == len(orders)
+assert str(checked.revision.dtype) == "Int64"  # no float conversion on missing quotes
 assert checked.at["E-before", "cents"] == 1190  # choose explicit revision 2 at t=0
 assert checked.at["E-before", "revision"] == 2
 assert checked.at["W-exact", "cents"] == 990

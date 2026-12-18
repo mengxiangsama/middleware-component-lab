@@ -2311,6 +2311,55 @@
     ]
   },
   {
+    "question": "订单 10:00:04 成交，最近的一条报价在 10:00:05，能拿这条更新的价格核账吗？",
+    "index_cues": ["历史订单误取未来报价"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "下单时 1190 分，七秒后收到追溯到下单前的 1290 分修订，昨天那笔算卖错了吗？",
+    "index_cues": ["下单后补录报价核对成交快照"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "新的报价早已生效，但我下单时仓库还没收到，能退回当时已收到的上一条吗？",
+    "index_cues": ["订单核价已生效但尚未收到"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "同款同仓老价格的最高修订最后才到，会把后面已经生效的新报价挤掉吗？",
+    "index_cues": ["订单核价旧生效价高版本迟到"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "仓库在报价生效后 30 秒才收到，下一秒下单对账还能用它吗？丢失价格能填零吗？",
+    "index_cues": ["订单报价接收晚不延长有效期"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "同一订单两行相同 SKU 实际单价不同，复核时能逐行保留差价，并区分缺成交快照吗？",
+    "index_cues": ["同单同款逐行核价差额"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "昨天复核后，今天同仓同款同一报价版本来了两个价，重跑昨天和今天的批次该怎么处理？",
+    "index_cues": ["订单报价同版本异价按复核截止拒绝"],
+    "scenarios": ["order-price-reconciliation"],
+    "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
+  },
+  {
+    "question": "没有保存任何报价接收时间和订单成交单价，能只凭当前商品价还原当时每笔实收并自动退款吗？",
+    "index_cues": ["仅凭当前商品价还原历史实收并自动退款"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["下单后补录报价核对成交快照", "订单历史报价对账"], "scenarios": ["order-price-reconciliation"]}
+  },
+  {
     "question": "当天没有新报价，球星卡日末估值能沿用旧价格吗？没历史的卡要显示零元吗？晚到报价会改已出的数吗？",
     "index_cues": [
       "日末卡价",

@@ -251,7 +251,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 报表看着一样大，为什么清理出来的空间不同 | [GNU du 工作区占用](labs/gnu-du-report-staging-bytes/README.md)，区分稀疏文件和硬链接。 |
 | 一份库存批次重复更新同 SKU，怎么保留最高版本 | [PostgreSQL 批量 UPSERT](labs/postgres-stock-batch-revision-merge/README.md)，核对更新冲突、旧版和重放。 |
 | Java 打成单 JAR 后为什么少了一个运费适配器 | [JDK ServiceLoader](labs/jdk-serviceloader-carrier-packaging/README.md)，对照类仍存在与服务描述丢失。 |
-| 用时间最近的报价对账，会误取订单之后的价格吗 | [pandas 生效报价](labs/pandas-effective-price-at-order/README.md)，核对将来价、修订与报价过期。 |
+| 下单后才收到的报价修订，会让原订单看起来卖错价吗 | [按订单行核价](docs/scenarios/order-price-reconciliation.md)，区分下单时所知与事后参考价。 |
 | 仓库没请求为什么让前端报表打不开 | [Python JSON 非有限值](labs/python-json-warehouse-nonfinite/README.md)，对照零成功率、空流量与 NaN。 |
 | 发货表工作区像是空的，文件实际只写了一个格吗 | [openpyxl 工作表范围](labs/openpyxl-shipment-dimension/README.md)，按清单校验重扫结果。 |
 | 活动第五名同分怎么定名单，积分发到一半怎样补齐 | [排行榜奖励与确认](docs/scenarios/leaderboard-award-cutoff.md) · [封榜和审批后恢复](docs/scenarios/leaderboard-award-cutoff.md#durable-closure) · [逐人发积分与对账](docs/scenarios/leaderboard-award-cutoff.md#points-wallet) |
