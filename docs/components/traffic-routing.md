@@ -16,7 +16,7 @@ WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下
 
 同一 SKU 的价格可能同时出现在单商品响应和批次推荐中。运行 [NGINX 推荐价快照缓存键](../../labs/nginx-recommendation-cache-generation/README.md)，核对旧请求晚到不覆盖新版本；版本由应用提供，缓存锁本身不保证数据最新。
 
-商品目录等公开 GET 路由可用 `proxy_cache_lock` 减少同一缓存键同时回源；不能直接用于用户专属响应。[NGINX 缓存锁](../../labs/nginx-product-cache-lock/README.md)（含[等待超时后的回源与缓存](../../labs/nginx-product-cache-lock/README.md#lock-timeout)）以两种配置对照真实上游调用。
+商品目录等公开 GET 路由可用 `proxy_cache_lock` 减少同一缓存键同时回源；不能直接用于用户专属响应。[NGINX 缓存锁](../../labs/nginx-product-cache-lock/README.md)（含[等待超时后的回源与缓存](../../labs/nginx-product-cache-lock/README.md#lock-timeout)）以两种配置对照真实上游调用。若[商品新价已命中却又回旧价](../scenarios/box-list-price-view.md#public-cache-lock-age)，对照[锁龄到期、热重载与版本隔离实测](../../labs/nginx-product-cache-lock/README.md#lock-age)。
 
 ### 重载后确认发货规则真正切换
 

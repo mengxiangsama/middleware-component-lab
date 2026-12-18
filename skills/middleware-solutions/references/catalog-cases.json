@@ -7434,6 +7434,37 @@
     ]
   },
   {
+    "question": "公开商品已命中新价，为什么慢请求结束后又命中旧价？",
+    "index_cues": ["商品新价命中后又回旧价"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/nginx-product-cache-lock/README.md", "labs/nginx-product-cache-lock/verify_age.py", "labs/nginx-product-cache-lock/nginx.conf.template", "labs/nginx-product-cache-lock/verify.py"]
+  },
+  {
+    "question": "第一个公开价请求还没完成，NGINX 怎么又放了第二个请求填缓存？",
+    "index_cues": ["公开价缓存锁龄到期再次填充"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/nginx-product-cache-lock/README.md", "labs/nginx-product-cache-lock/verify_age.py", "labs/nginx-product-cache-lock/nginx.conf.template", "labs/nginx-product-cache-lock/verify.py"]
+  },
+  {
+    "question": "商品改价只重载网关配置，老进程的慢响应会把新版冲掉吗？",
+    "index_cues": ["商品改价重载后旧请求回写"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/nginx-product-cache-lock/README.md", "labs/nginx-product-cache-lock/verify_age.py", "labs/nginx-product-cache-lock/nginx.conf.template", "labs/nginx-product-cache-lock/verify.py"]
+  },
+  {
+    "question": "同一个商品链接不变，切价后怎样让新请求继续命中新版？",
+    "index_cues": ["公开价版本同时进缓存键和回源"],
+    "scenarios": ["box-list-price-view"],
+    "evidence": ["labs/nginx-product-cache-lock/README.md", "labs/nginx-product-cache-lock/verify_age.py", "labs/nginx-product-cache-lock/nginx.conf.template", "labs/nginx-product-cache-lock/verify.py"]
+  },
+  {
+    "question": "两台独立网关怎样用一把全局锁保证公开价只回源一次？",
+    "index_cues": ["跨独立网关全局单次回源"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品新价命中后又回旧价"], "scenarios": ["box-list-price-view"]}
+  },
+  {
     "question": "商品公开价缓存锁等待超时，NGINX超时回源不填缓存是怎么回事？",
     "index_cues": [
       "商品公开价缓存锁等待超时",

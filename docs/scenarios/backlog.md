@@ -51,4 +51,4 @@
 | [新客首日与累计 LTV](signup-payment-ltv.md) | 真实 BI 标签、渠道对账、历史发布冻结和跨时区 | MySQL 已验固定分母、双源完成、[展示天数与零基 D 序对照](signup-payment-ltv.md#dashboard-window-labels)。另验[双源封账与首日净额](signup-payment-ltv.md#first-day-net)、[多日净额](signup-payment-ltv.md#cumulative-net)及[退款早于支付、超退明细和一致读](signup-payment-ltv.md#refund-time)。未验真实 Quick BI 或夏令时。 |
 | [Nacos 启动配置来源门禁](nacos-startup-config-gate.md) | SCA 具体启动线、服务注册、真实 Pod 探针、依赖连通、鉴权与灾备 | Nacos 读取及 Spring Binder 已在独立进程实测，另验[启动门禁前后真实 HTTP 就绪与业务拒接](nacos-startup-config-gate.md#orders-readiness)，未联调 SCA 或 Kubernetes。 |
 | [商品类目预览与人工确认](catalog-category-approval.md) | 实际授权、目录语义版本传播、预览回执保留期、近似同款与真实分类准召 | scikit-learn 1.8.0 + MySQL 8.0.46 已验过期、停用、争锁、回滚和重放；另验[留出错推](catalog-category-approval.md#category-policy-holdout)和[标题大小写跨集冲突](catalog-category-approval.md#title-leakage)。下一步需经核对的同款组和独立标注，尚未接生产或 LLM。 |
-| [盲盒列表公开价缓存](box-list-price-view.md) | 多网关与锁年龄分支，真实价发布联动 | 已验[等待超时回源不填缓存](box-list-price-view.md#public-cache-lock-timeout)。 |
+| [盲盒列表公开价缓存](box-list-price-view.md) | 多网关切换，真实报价发布联动 | 已验[等待超时](box-list-price-view.md#public-cache-lock-timeout)及[锁龄到期、单网关换版](box-list-price-view.md#public-cache-lock-age)。 |

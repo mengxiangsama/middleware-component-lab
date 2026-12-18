@@ -39,10 +39,14 @@ def request(p, path, barrier=None):
         client.close()
 
 
+def render(template, proxy, origin, locking, age, timeout):
+    cfg = template.replace("__PROXY__", str(proxy)).replace("__ORIGIN__", str(origin))
+    return cfg.replace("__LOCK__", locking).replace("__AGE__", age).replace("__TIMEOUT__", timeout)
+
+
 @contextmanager
-def nginx(binary, root, proxy, origin, locking, *, age="5s", timeout="5s"):
-    cfg = TEMPLATE.replace("__PROXY__", str(proxy)).replace("__ORIGIN__", str(origin))
-    cfg = cfg.replace("__LOCK__", locking).replace("__AGE__", age).replace("__TIMEOUT__", timeout)
+def nginx(binary, root, proxy, origin, locking, *, age="5s", timeout="5s", template=TEMPLATE):
+    cfg = render(template, proxy, origin, locking, age, timeout)
     (root / "nginx.conf").write_text(cfg)
     (root / "html").mkdir()
     (root / "html" / "ready").write_bytes(b"cache-lock-lab")
@@ -63,7 +67,7 @@ def nginx(binary, root, proxy, origin, locking, *, age="5s", timeout="5s"):
                     time.sleep(.05)
             else:
                 raise AssertionError("NGINX did not start")
-            yield
+            yield process
         finally:
             if process.poll() is None:
                 process.terminate()

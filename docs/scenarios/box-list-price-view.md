@@ -6,6 +6,7 @@
 
 | 方案 | 什么时候用 | 当前证据 |
 | --- | --- | --- |
+| [公开商品改价后防止慢回源覆盖新价](#public-cache-lock-age) | 可共享的公开 GET，源站能按可信版本提供快照 | 单网关锁龄到期与换版对照，不能保证在途请求看到新价 |
 | 统一按公开价排序和展示，会员券放详情或结算 | 列表必须在用户间共享、分页由数据库负责，产品不要求列表按个人优惠找最低价 | 例程验证游客的公开价结果；未验证数据库分页或共享缓存 |
 | 按当前访客的有效价排序和展示 | 要让会员按自己可见价格找箱子；能在排序分页前拿到有效候选的全部必要价格 | [Java 21 可运行例程](../../labs/jdk-box-list-pricing/README.md)：同一目录数据、三种会员结果和游客往返 |
 | 结算阶段重新计算范围与优惠 | 创建订单时价格必须权威、券不能被并发重复使用 | 另见[限品券与结算](coupon-scoped-threshold.md)，列表的价不代表成交或已占券 |
@@ -69,4 +70,16 @@
 
 **建议怎么使用？** NGINX 缓存锁用来减少公开商品的并发回源。设置等待预算，同时为超时后的额外回源做容量保护；严格的商品发布换版用可信版本缓存键或绕开缓存，不能靠锁保证新价。不适用于会员或订单价格。
 
-[配置、运行与结果](../../labs/nginx-product-cache-lock/README.md#lock-timeout) · [真实 NGINX 与回环源站](../../labs/nginx-product-cache-lock/verify_timeout.py)。两次等锁超时各回源且不填，原填充完成后才有 HIT。只验证单网关公共 GET；未验锁年龄分支、正式发布或实际流量。
+[配置、运行与结果](../../labs/nginx-product-cache-lock/README.md#lock-timeout) · [真实 NGINX 与回环源站](../../labs/nginx-product-cache-lock/verify_timeout.py)。两次等锁超时各回源且不填，原填充完成后才有 HIT。2026-12-18 的 NGINX 1.28.0 实验只覆盖单网关公共 GET 等待超时。若已命中过新价再回退，见下节。
+
+<a id="public-cache-lock-age"></a>
+
+## 公开商品已命中 ¥219，为什么慢请求返回后又命中 ¥199？
+
+**解决什么问题？** 同一商品链接，先有新价 HIT，再有旧价 HIT。先核对两次命中是否在同一网关、同一缓存键上。首个请求读定旧价后一直没写完，超过 `proxy_cache_lock_age` 后另一个请求也能填缓存。它先写入新价，原请求后完成，仍可能覆盖同一个键。[等锁超时](#public-cache-lock-timeout)则只拿到新价 MISS，没有填进去。
+
+**建议怎么使用？** 允许短暂旧价，只想减轻源站压力时，用单网关缓存锁，按能容忍的旧价时间设置缓存期限，并给额外回源留容量。要求换版后新请求不被旧响应覆盖时，先发布可按版本读取的不可变报价，再由网关把同一个可信版本写进缓存键和回源头。仅重载配置仍会共用原键。无法保证版本对应时，绕过共享缓存，直接向权威价格服务查询。
+
+接在商品列表的公开 GET 与报价服务之间。重试保持同一版本，缺版要明确失败，回滚发布用新代号指向确认过的内容。已在处理的旧请求仍能拿到 ¥199。若旧价来自应用本地缓存，见[推荐页版本与 Caffeine](catalog-sku-price-publication.md#price-cache)。会员专享价参见[按报价范围合并](#scoped-price-flight)，下单时重新核价。
+
+[配置、命令、输出与边界](../../labs/nginx-product-cache-lock/README.md#lock-age) · [三组实测](../../labs/nginx-product-cache-lock/verify_age.py) · [模板](../../labs/nginx-product-cache-lock/nginx.conf.template) · [网关启动](../../labs/nginx-product-cache-lock/verify.py)。2026-12-18，macOS arm64、NGINX 1.28.0、Python 3.13.7 回环报价源站。每组回源两次，共用键最终 HIT ¥199，按版本分键最终 HIT ¥219。只测单机受控切换，真实报价发布、多网关一致性和在途响应撤回均未验证。
