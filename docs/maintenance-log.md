@@ -6236,3 +6236,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、JDK 21.0.5、Python 3.13.7、PyMySQL 1.1.2、RoaringBitmap 1.6.29、MySQL 8.0.46 InnoDB 回环 TLS。最终版两次联调一致。冻结版本 1 对当前 3、旧读视图 3 等锁后对当前 5 均拒发。回滚、提交前断连、重投和跨批争锁符合预期。旧批 10 查回的券实际由 13 发出。查账确认两名会员各一张，候选改写、删除及策略降级被拒。只有同意切换推进版本，清除退款标志后旧批可重新符合资格。仅同库合成数据，需限制批次写权限，未验外部同步、旧库迁移、灾备回退或真实发券服务。
 - 原配额、有效期、当前资格和三项位图回归通过，八个错误副本均触发预期断言。根工程首次下载依赖超时，复用已校验的本地依赖副本后 11 通过、3 跳过。Skill 格式与链接、55 个场景和 822 条标注通过，六问命中，外部授权尚未同步保留缺口，另查 11 条旧线索。未安装或调用客户端 Skill。
 - 本轮测试进程已退出，隔离实例、发行包、JAR、构建目录、反例和独立依赖已清理。Docker 仅清点，原草稿和检查点保留。
+
+## 2026-12-18 12:00（北京时间）· 报价等库存锁跨截止
+
+**选题**　同步 main，核对根 README、组件目录、场景、Skill 和近期提交。最近有定向发券、JetStream 和 ClickHouse，购物车报价教程验证了数量版本，但未覆盖报价仍有效时点下单、等锁过程中到期。按 MySQL 主栈补足接入。对照 [UTC_TIMESTAMP 与语句时间](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)、[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和[官方 InnoDB 用例](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/suite/innodb/t/innodb.test)。
+
+**实测**　OpenAI 管理的 Linux x86_64 云端，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、回环 TCP/TLS。两次运行 `sh labs/mysql-cart-quote-revision/verify.sh`（独立下载及复用本轮已校验包），原购物车版本回归通过。用系统表观察购物车与库存真实锁等待：报价有效时阻塞，数据库越过期限才解锁，两单都拒绝，库存仍 5、累计 3 单。旧同键在报价到期且 SKU 锁占用时还能复用原单；新报价确认后才扣至 4。Skill 核对 55 个场景、823 个案例，格式与发现正反对照通过，不含模型调用。
+
+**范围与清理**　单 SKU、扣减前受理时间，不宣称 COMMIT 一定早于截止或已验多 SKU、调价、支付、真实断线。两组临时依赖与实例已清理；JAR 基线无变化，无 Docker 镜像或容器，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6770bd330614b70e6af1fab7a955ae3c4aaddfa5)。
