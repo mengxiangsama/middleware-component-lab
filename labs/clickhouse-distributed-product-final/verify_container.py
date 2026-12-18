@@ -49,9 +49,14 @@ def exercise(right):
     print(f"two servers {version}, native loopback, no published ports")
     run(left, right)
     check_merge(left, right)
+    if sys.argv[1:] == ["--repair"]:
+        from verify_repair import check_repair
+        check_repair(left, right)
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] not in ([], ["--repair"]):
+        raise SystemExit("usage: verify_container.py [--repair]")
     if not __debug__:
         raise SystemExit("run without -O to keep checks enabled")
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):

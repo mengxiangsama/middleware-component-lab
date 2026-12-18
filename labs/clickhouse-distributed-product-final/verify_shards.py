@@ -11,8 +11,6 @@ import time
 from urllib.error import HTTPError, URLError
 from xml.sax.saxutils import escape
 
-from verify_server import Http, terminate
-
 LAB = Path(__file__).resolve().parent
 DDL = (LAB / "local.sql").read_text()
 REC = (LAB / "reconcile.sql").read_text()
@@ -50,6 +48,8 @@ def server_config(work, http, native, cluster_ports):
 
 @contextmanager
 def shard(binary, work, http, native, cluster_ports):
+    from verify_server import Http
+
     work.mkdir(parents=True)
     users, config = server_config(work, http, native, cluster_ports)
     (work / "users.xml").write_text(users)
@@ -167,6 +167,8 @@ def run(left, right):
 
 
 if __name__ == "__main__":
+    from verify_server import terminate
+
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, terminate)
     binary, root = (Path(p).resolve() for p in sys.argv[1:])

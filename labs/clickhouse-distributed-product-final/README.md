@@ -46,7 +46,7 @@ sh labs/clickhouse-distributed-product-final/verify.sh
 2. 首次写入前，在每片创建 [history.sql](history.sql) 第一条语句中的物化视图，把新插入块同步写到替换表。协调节点再执行第二条，建立 `products_history`。采集入口改为写这个分布式表或按固定路由写各片 `plain_local`。仍直写 `product_local` 会绕过留存。既有记录需从可信来源另行回填和核对，建视图不会找回旧版本。
 3. 报表端复用 [reconcile.sql](reconcile.sql)，把 `FROM products_stable` 换为 `FROM products_history`，按授权范围绑定 `shop_id`。见 [reconcile(history=True)](verify_shards.py)。同版比较完整的 `(stock, deleted)`，只需保留两种不同取值就能判定存在争议。先按版本分组，再选最高版本。最高版有两种内容记 `CONFLICT`，只有一种但删除标记非法记 `INVALID`，删除为 1 时不计库存。原查询会把标记 2 返回为 `LIVE` 且库存为空，下游需识别新增的 `INVALID`。
 4. 发布服务先确认所有分片读取成功、输入齐全且截止水位一致，再调用 [report_stock](verify_merge.py) 取得已知件数、可发布总数和待核对 SKU。存在争议或非法记录时只显示已知数量，完整总数返回 `None`。不能仅凭空查询或缺失数据认定库存为零。例程使用已知的合成输入，没有自动验证采集完整性。
-5. 冲突时回查权威源，确认后追加更高版本。更正批次重复到达时，按同一版本相同内容计一次，迟到的较低版本不能覆盖更正。若提交结果不明，先核对各片原始数据和替换表，再按相同源标识补齐。示例只验证成功写入后的重投与乱序，未验证跨表原子性、视图写入失败后的补偿或跨片事务。
+5. 冲突时回查权威源，确认后追加更高版本。更正批次重复到达时，按同一版本相同内容计一次，迟到的较低版本不能覆盖更正。若提交结果不明，先核对各片原始数据和替换表，再按相同源标识补齐。下方合并实验只验证成功写入后的重投与乱序。视图失败见[按片补写](#projection-repair)。两项实验都不保证跨表或跨片原子性。
 
 ### 复现和核对
 
@@ -73,3 +73,57 @@ PASS correction replay + late v7: SKU 501 DELETED, 502=2, 503=3, 504=1, 505=4, t
 | 更正与迟到重放 | 通过分布式入口两次写入相同更正，随后往另一片重放 501 的旧在售记录。501 仍按版本 8 删除，502、503、504、505 合计 10。原始表仍能查到 501 版本 7 的两种内容。 |
 
 [22.8 替换规则](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/engines/table-engines/mergetree-family/replacingmergetree.md) · [物化视图](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/create/view.md) · [groupUniqArray](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/aggregate-functions/reference/groupuniqarray.md) · [数据片段](https://clickhouse.com/docs/operations/system-tables/parts) · [返回场景](../../docs/scenarios/clickhouse-product-current-version.md#retained-stock-evidence)
+
+<a id="projection-repair"></a>
+
+## 商品库存视图写失败，重试时怎样只补漏掉的版本？
+
+**解决什么问题？** 库存更新、下架和新品一起写入，客户端收到异常。此时原始表可能已有全部或部分数据，日常查询的替换表仍是旧数。希望在恢复查询前核清每个商品，重试时保留已完成的工作。
+
+**建议怎么使用？** 只查一次报表，可以用 [reconcile(history=True)](verify_shards.py) 将[版本查询](reconcile.sql)的来源换成 `products_history`，对留存事件选最新版本并核对争议。需要恢复本例的一对一物化视图目标表时，在停写窗口内逐片补当前值，避免往原始表重复投递。缺历史、依赖聚合增量或多表关联时不能照用此法，需要另行核实输入和重建方式。
+
+### 接入到报表发布之前
+
+1. 暂停该店铺的写入、重放、清理和发布，等在途写入结束。确认只有一个修复者，两个单副本分片与协调节点配置一致，原始表在同一截止点输入齐全。按权威批次核实，不要把收到异常当成全批失败。两台服务 UUID 不同只能排除重复连接同一实例。脚本不负责停写、校验上游水位或加分布式锁。
+2. 用[逐片 SQL](latest_local.sql)读每片的 `plain_local` 和 `product_local`，无需先做 `FINAL`。用店铺和 SKU 定位商品，先对每个源版本保留至多两种不同的 `(stock, deleted)`，再取最高版。重复的相同行只算一种。删除行也要保留库存原值，报表展示层的空值不能用来回写。
+3. 调用 [audit](projection_repair.py) 检查两片，再排除目标写入故障。出现本片最高版本冲突、非法标记、跨片源最高版冲突、目标无本片来源、目标超前或同版内容不符时，在首笔写入前停止。核实原始凭证和写入路由，不能自行抬高版本。此检查只覆盖当前仍可读的每片最高版，已经被合并抹去的目标争议或更早版本不在范围内。
+4. 调用同一模块的 `repair` 重查两片，只向原片的 `product_local` 直接插入缺失或低版的最新原始行。对照[表结构](local.sql)和[视图定义](history.sql)，该路径只用于修复。异常或回执丢失时继续暂停发布，查明原因后从头再审，不复用旧清单。没有跨片回滚。成功返回前重新检查两片最新输入、差异及两条 [Distributed 对账查询](verify_shards.py) 的逐项结果，再确认新写入能正常传播。外部发布流程还需单独恢复。
+
+在实验目录的 Python 模块中，`left` 为协调节点兼第一片，`right` 为第二片。使用[现有查询封装](verify_container.py)的 `query(sql, format=None, params=None)` 接口，关闭 64 位整数 JSON 引号。调用时用已经授权的整数店铺号。每片每表限 500 个 SKU，限制返回键数和补写量，历史扫描、分组和排序成本仍随数据量增长。两片原始输入都为空时先核查范围。
+
+```python
+from projection_repair import audit, repair
+
+plan = audit(left, right, shop_id=21)
+print(tuple(map(len, plan.missing)))
+# 确认故障解除、停写条件仍成立后再执行
+print(repair(left, right, shop_id=21))
+```
+
+### 运行与核对
+
+在仓库根执行以下命令。依赖 Python 3.9+、本机 Docker Unix socket 和已有镜像 `clickhouse/clickhouse-server:22.8`。沿用本页的双实例回环配置，无宿主机端口。只在隔离容器内给目标表临时加约束制造异常。不要在线上执行故障注入、停合并或强制合并语句。
+
+```sh
+python3 -B labs/clickhouse-distributed-product-final/verify_container.py --repair
+```
+
+2026-12-18 北京时间，macOS 26.5 arm64、CPython 3.13.7、Docker Desktop 27.3.1、Linux arm64、ClickHouse Server 22.8.21.38。先回归原跨片与合并实验，再核对[故障与恢复断言](verify_repair.py)。应退出 0，以下输出之后还有容器移除记录。
+
+```text
+PASS view error 469: history rows=6/4, target rows=2/2, stock=16 vs 24, gaps=3/2
+PASS second shard failed: both totals=16 but SKU 104 stale and 106 absent, gaps=0/2
+PASS retry=0/2, repeat=0/0, deleted SKU 102 retains stock field 9, history unchanged
+PASS new event through restored view: stock=17 on both paths
+PASS global rows match but local gap detected and repaired=1/0
+PASS preflight blocked 7 shops before first write: ties, invalid, ahead, mismatch, orphan
+PASS duplicate server, empty source and 501 keys rejected
+PASS after physical merge: rows 5/5 -> 3/3, retry=0/0, stock=17, deletion preserved
+```
+
+- 店铺 21 原有 24 件。两片目标约束都报 469，原始表仍有本批事件，按最新版本计 16 件。左片的新品 103 在原始表重复两次，只补一行。102 下架，保留原始库存字段 9，合计不计这 9 件。
+- 先让左片恢复，右片写入仍失败。右片 104 实为 1 件却显示 7 件，漏掉的 106 恰好有 6 件，两处差错在总数中相抵。第二次只补右片，第三次零写入。检查原始行未变、其他店同 SKU 不受影响。随后新版本经视图正常写入，合计 17 件。目标表物理合并后两片各从 5 行变为 3 行，再次运行无差异。
+- 店铺 40 的同一条记录在另一片也存在，全局逐项一致仍掩盖本地缺行。店铺 41 至 47 分别验证跨片冲突、源冲突、非法标记、目标超前、同版删除行原值不同、孤立目标、目标冲突。第二片有问题时第一片均未补写。
+- 仅验证上述单写者、受控输入与错误类型。未验证实时采集、复制、在线并发补写、业务权限或跨片事务。若输入水位或拓扑不可信，先停止发布并核对源数据。
+
+[物化视图写入机制](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/create/view.md) · [约束语法](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/alter/constraint.md) · [写入链实现](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/src/Processors/Transforms/buildPushingToViewsChain.cpp) · [返回业务场景](../../docs/scenarios/clickhouse-product-current-version.md#projection-repair)

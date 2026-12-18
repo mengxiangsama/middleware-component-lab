@@ -2398,6 +2398,49 @@
     ]
   },
   {
+    "question": "ClickHouse 库存事件写入报错，但原始表已有商品，物化视图目标表还是旧数，要重发整批吗？",
+    "index_cues": ["库存物化视图写失败补写"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/latest_local.sql", "labs/clickhouse-distributed-product-final/projection_repair.py", "labs/clickhouse-distributed-product-final/verify_repair.py", "labs/clickhouse-distributed-product-final/verify_container.py"]
+  },
+  {
+    "question": "第一片补库存成功第二片失败，两张表的合计都一样，为什么还不能发布？",
+    "index_cues": ["库存总数相同但SKU漏写"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/latest_local.sql", "labs/clickhouse-distributed-product-final/projection_repair.py", "labs/clickhouse-distributed-product-final/verify_repair.py", "labs/clickhouse-distributed-product-final/verify_container.py"]
+  },
+  {
+    "question": "商品下架的删除行库存字段不为零，补写时要改成零吗？",
+    "index_cues": ["库存补写保留删除行原值"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/latest_local.sql", "labs/clickhouse-distributed-product-final/projection_repair.py", "labs/clickhouse-distributed-product-final/verify_repair.py", "labs/clickhouse-distributed-product-final/verify_container.py"]
+  },
+  {
+    "question": "ClickHouse 分布式库存逐项都一样，怎样找到只在一个分片漏掉的商品版本？",
+    "index_cues": ["全局库存一致但单片缺行"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/latest_local.sql", "labs/clickhouse-distributed-product-final/projection_repair.py", "labs/clickhouse-distributed-product-final/verify_repair.py", "labs/clickhouse-distributed-product-final/verify_container.py"]
+  },
+  {
+    "question": "补库存时发现另一片替换表版本比原始表还高，或者同一版有两个库存值，能直接覆盖吗？",
+    "index_cues": ["库存补写前目标超前或同版不符"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/latest_local.sql", "labs/clickhouse-distributed-product-final/projection_repair.py", "labs/clickhouse-distributed-product-final/verify_repair.py", "labs/clickhouse-distributed-product-final/verify_container.py"]
+  },
+  {
+    "question": "库存视图第二个分片补写失败，怎样只重试漏掉的 SKU？",
+    "index_cues": ["第二片库存补写失败重扫"],
+    "scenarios": ["clickhouse-product-current-version"],
+    "evidence": ["labs/clickhouse-distributed-product-final/README.md", "labs/clickhouse-distributed-product-final/latest_local.sql", "labs/clickhouse-distributed-product-final/projection_repair.py", "labs/clickhouse-distributed-product-final/verify_repair.py", "labs/clickhouse-distributed-product-final/verify_container.py"]
+  },
+  {
+    "question": "采集端还在写，能保证 ClickHouse 跨分片库存在线修复原子提交吗？",
+    "index_cues": ["在线跨片库存原子补写"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["库存物化视图写失败补写"], "scenarios": ["clickhouse-product-current-version"]}
+  },
+  {
     "question": "同一 SKU 同一版既在售又删除，库存没变，为何 ClickHouse 合并后不再报冲突？",
     "index_cues": ["库存同版在售和删除冲突", "合并后库存冲突消失"],
     "scenarios": ["clickhouse-product-current-version"],

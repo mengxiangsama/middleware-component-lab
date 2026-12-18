@@ -9,6 +9,7 @@
 | 同稳定键、同片，分片本地选版本 | 能控制真正的写入路由、身份及版本；不能用来搬运以前散掉的行 | [真实两分片与可变键反例](../../labs/clickhouse-distributed-product-final/README.md) |
 | 全局按身份和源版本核对，再滤删除 | 仍能读取两片及必要版本，源版本可比较；最高版本不同内容单列冲突 | [真实 Distributed 查询](../../labs/clickhouse-distributed-product-final/reconcile.sql)，17→5，删除前置会报 10；停掉一片则拒绝输出全量 |
 | 普通表留存事件，物化视图写替换表 | 同片同版可能冲突，合并后仍需核对。为追溯多存一份输入 | [同片合并、异常隔离及更正重投](#retained-stock-evidence) |
+| 原始事件已入库，物化视图的目标表漏写 | 能暂停写入和发布、原始事件齐全、只补当前值。按片核对可以找到被另一片掩盖的缺口 | [两片补写及部分失败重试](#projection-repair) |
 | 分片或历史不完整，从权威源复核 | 缺分片、缺版本或已清理删除记录；需要同一水位，不直接改线上 | 设计边界，未实测在线重建或 DTS |
 
 Linux x86_64 原生两片例程运行 `sh labs/clickhouse-distributed-product-final/verify.sh`。这里核对库存报表当前值。页面遇到旧库存消息请查[Redis 回源](stock-display-out-of-order.md)，历史订单统计请查[下单时类别](box-visit-sales-scope.md)。DTS 链路、业务字段及生产分片未验证。
@@ -25,4 +26,16 @@ Linux x86_64 原生两片例程运行 `sh labs/clickhouse-distributed-product-fi
 
 2026-12-15 在 Mac ARM64 的本机 Docker 中，以两个 ClickHouse 22.8.21.38 实例验证。左片替换表从 8 行变成 4 行，原始表保留 8 行和两处冲突。已知 7 件时总数为空。更正批次重试、旧在售记录迟到后，已删除商品仍不计，两片合计 10 件。已有本地镜像时运行 `python3 -B labs/clickhouse-distributed-product-final/verify_container.py`。
 
-[环境与输出](../../labs/clickhouse-distributed-product-final/README.md#retained-stock-evidence) · [两片启动入口](../../labs/clickhouse-distributed-product-final/verify_container.py) · [合并和报表断言](../../labs/clickhouse-distributed-product-final/verify_merge.py)。未验证实际采集端、线上水位、故障补写或历史迁移。若所有原始来源均已丢失，无法据此恢复被合并掉的明细。
+[环境与输出](../../labs/clickhouse-distributed-product-final/README.md#retained-stock-evidence) · [两片启动入口](../../labs/clickhouse-distributed-product-final/verify_container.py) · [合并和报表断言](../../labs/clickhouse-distributed-product-final/verify_merge.py)。该次未验证实际采集端、线上水位、故障补写或历史迁移。若所有原始来源均已丢失，无法据此恢复被合并掉的明细。
+
+<a id="projection-repair"></a>
+
+## 库存写入报错，原始表已有商品，报表为何仍显示旧数？
+
+**解决什么问题？** 物化视图的目标表写入失败后，原始表可能已经保留本批事件。只修好视图不会自动重放这些事件。只补好其中一片后，即使库存合计相等，也可能有商品漏报。
+
+**建议怎么使用？** 如果只需核对当前报表，原始事件齐全时可以先走[全局按版本对账](#retained-stock-evidence)，代价是每次读历史。还需恢复日常查询时，先暂停相关写入和发布，核实分片与截止水位。由单个修复者对比每片每个 SKU 的最新版本、数量与删除标记，只在原片补写缺失或落后的当前行。另一片写失败时保留已写内容，排除错误后重查差异。发现冲突、目标超前或来源不全时停止，回到权威源核实。缺原始证据时不能据替换表反推。
+
+[逐片查询](../../labs/clickhouse-distributed-product-final/latest_local.sql) · [补写及复核](../../labs/clickhouse-distributed-product-final/projection_repair.py) · [故障断言](../../labs/clickhouse-distributed-product-final/verify_repair.py) · [两片入口](../../labs/clickhouse-distributed-product-final/verify_container.py) · [依赖、接入和证据](../../labs/clickhouse-distributed-product-final/README.md#projection-repair)
+
+在仓库根运行 `python3 -B labs/clickhouse-distributed-product-final/verify_container.py --repair`。2026-12-18，Mac arm64、本机 Docker、ClickHouse 22.8.21.38 两个单副本分片。写入报错后，原始表和目标表算出的库存分别为 16 和 24。只补左片后两边都是 16，右片仍有两处差异。重试只补右片两行，再跑两片均补零行。未验证在线并发修复、跨片事务、DTS 或副本故障切换。
