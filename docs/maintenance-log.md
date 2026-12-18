@@ -6282,3 +6282,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **回归与边界**　原四组脚本通过。另用旧代码建库并用新版读、重试和发布固定名单报表，未做迁移。十份分别削弱校验或选版逻辑的临时副本均触发断言。JDK 21 Maven 14 项中 11 通过、3 跳过。数据为合成全量，未接真实上游或 BI，未验跨进程并发写。
 - **Skill**　格式、链接及目录检查通过（55 场景、854 用例）。按检索流程核对五种注册变更问法，均可定位脚本和证据。无映射自动识别跨端会员无匹配。抽查既有留存、首付日报、订单超时和订单监控，未安装或调用客户端。
 - **清理**　测试进程已退出，临时库、Parquet、对照副本、构建产物和隔离依赖已清理。未创建 Docker 资源。独立检出待远端确认后清理。
+
+## 2026-12-18 14:00（北京时间）· 发货库备份与交接清单用同一快照
+
+**选题**　同步 main，核对根 README、组件目录、场景与近期提交。近期已有 DuckDB 留存、Prometheus 与 NGINX；旧 SQLite 备份只验证 WAL 的已提交可见性，未覆盖逐页备份时用户更换同金额运单导致清单错版。对照 [SQLite Backup C 示例](https://www.sqlite.org/backup.html)、[备份步进](https://www.sqlite.org/c3ref/backup_finish.html)、[WAL 快照隔离](https://www.sqlite.org/isolation.html)和[官方源码测试](https://github.com/sqlite/sqlite/blob/master/test/backup.test)。
+
+**实测**　OpenAI 管理的 Debian 13 x86_64 云端，CPython 3.12.16、SQLite 3.55.0。最终两次执行 `python3 -B -m unittest discover -s labs/sqlite-online-shipment-backup -v` 各 6 例通过。独立连接在备份进行中将 000042 改为 000088；两版均为 2 张、200 分且可打开。未固定备份拿了第 8 版，固定读快照保留第 7 版，逐行摘要能检出差异。旧版新请求拒绝，新版允许；模拟中断不留候选且旧文件不覆盖。Skill 核对 55 场景、855 案例，格式及项目发现正反对照通过，未发起模型轮次。
+
+**范围与清理**　单机 SQLite 与合成数据，未验证 MySQL、对象存储、整机掉电、长读压力或正式发布。临时 SQLite 主文件、WAL 与候选备份已退出并移除；JAR 基线不变，无 Docker 镜像或容器，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dffe21864ccc08a8f522ad708a9025cead6e9133)。
