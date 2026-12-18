@@ -1418,6 +1418,8 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## ClickHouse
 
+[当前运单号显式清空](../../labs/clickhouse-versioned-shipments/README.md#tracking-clear)：用整条最新修订防止 argMax 跳过 NULL 后带回旧号。
+
 [受影响桶精确 UV 重建](../../labs/clickhouse-visit-pv-uv/README.md#uv-bucket-rebuild)：纠错后保留无变化的状态、替换旧新作用域，再合并同版本区间集合。
 
 **箱子访问和实付**：两侧聚合后再按箱子和日期合并；没有可验证的访问范围时保留未知。见 [旧查询误报 0 与覆盖校验](../../labs/clickhouse-box-visit-sales/README.md)，ClickHouse 22.8.5.29 实测。

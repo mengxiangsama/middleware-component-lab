@@ -75,3 +75,25 @@ sh labs/clickhouse-versioned-shipments/verify-amount.sh
 [实际断言](verify_amount.py)：ClickHouse Server 22.8.5.29，正常重投后 2,300 分；最高版本出现 1,500/1,700 分及“有效零元/取消”两种冲突后，金额不出账；相同数据的 `ReplacingMergeTree` 合并后仅剩一个版本内容，追加表合并后仍检出两条冲突键；补经核准的新版本后为 2,400 分，旧冲突仍可查。同机单节点、合成运单，不含 CDC、分布式查询、输入完整性及 BI 发布。
 
 参考 [ReplacingMergeTree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree) 和 [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)。
+
+<a id="tracking-clear"></a>
+
+## 当前运单号已经撤销，导出不能回填旧单号
+
+**这个组件在项目中解决什么问题？** 门店 7 的发货单先绑定 `000042`，随后业务撤销运单号，新发货单状态为 CLEARED，单号显式 NULL。分别用 `argMax(status, revision)` 与 `argMax(tracking, revision)` 会拼出「已撤销却仍有旧号」：Nullable 单号参数为 NULL 的行会被标量聚合跳过。
+
+**怎么使用？** 已用 ClickHouse 做发货当前视图时，按门店和发货单稳定标识保存全量修订。运单号为字符串，保留前导零。源端用状态区分「未分配」「明确撤销」「已绑定」，只有完整快照才可直接聚合；若源事件只修改部分字段，须先根据原值和字段存在性归并，不能把字段省略当撤销。
+
+1. 在追加明细中按业务键与 revision 用 `uniqExact(tuple(status, tracking))` 核对同版内容。最新同版冲突时标为 CONFLICT，不输出运单号。运单发出前由业务入口暂停这票，或按业务要求挡住整批，**不要**把隐去的单号当作正常未分配或正常撤销。
+2. 使用[查询](current-tracking.sql)从同一个最新非空 Tuple 取状态与单号。Tuple 内的 nullable 单号保持 NULL；同版内容一致才用该行，旧版本不会补回旧号。22.8 查询中用 `latest_revision` 给聚合结果换名，避免覆盖输入 revision。
+3. 列表和导出在返回时保留状态，不把 NULL 渲染成旧值。真实批量交付需要另做候选完整性、数据版本固定与发布门禁。若仅在事务数据库中查询单条最新发货记录，优先读权威行，不必新增分析库。
+
+Linux x86_64、Python 3、curl、tar、sha512sum，从仓库根运行：
+
+```sh
+sh labs/clickhouse-versioned-shipments/verify-tracking.sh
+```
+
+[断言](verify_tracking.py)在 Debian 13.7 x86_64、CPython 3.12.16、ClickHouse Server 22.8.5.29 实际通过。门店 7 清掉 `000042`，门店 8 同号不受影响仍为 `000099`；未分配保留独立状态。确切重投不改变结果，最新同版冲突只标状态，不暴露号码。业务准备好更高修订后显示 `000088`，原冲突仍可查。未验证 CDC、真实运单外部接口、分布式聚合或 XLSX 生成。
+
+参考：[argMax 与 NULL](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax) · [uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)。

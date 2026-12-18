@@ -128,3 +128,11 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 **先确认用的是 MySQL 命名锁，不是事务行锁。** HikariCP 归还 JDBC 句柄不等于关闭物理会话。单个 MySQL 实例内可用命名锁按仓库和日期互斥，但要在同一连接上获取、处理事务并精确释放，再归还。另用业务主键防重复发布。单机不共享数据库时可选文件锁；跨数据库服务器不使用这个锁替代分布式任务协议。
 
 2026-12-18 真实 MySQL 8.0.46/HikariCP 7.1.0 实测：回滚、提交和归还后独立会话仍拿不到；同会话重入后仅释放一次也不行。修正后失败不留行或锁，另一连接产出且只产出一行 ¥12.50。[依赖、运行命令、边界](../../labs/mysql-hikari-report-named-lock/README.md) · [事务及锁断言](../../labs/mysql-hikari-report-named-lock/Verify.java) · [隔离启动器](../../labs/mysql-hikari-report-named-lock/verify.py) · [脚本](../../labs/mysql-hikari-report-named-lock/verify.sh)。
+
+<a id="clickhouse-current-tracking"></a>
+
+## 当前快递单号明确清空，ClickHouse 导出为何仍显示旧号？
+
+**从同一最新修订读取整行。** 对完整快照，用 `argMax(tuple(状态, 运单号), revision)`，保留 Tuple 内的 NULL；不能从旧版本向当前字段补值。先核对同版内容，最新修订冲突时不给具体单号。局部更新里的字段省略不等于撤销；不能直接交给这条全量快照 SQL。
+
+2026-12-19 在 ClickHouse 22.8.5.29 实测：标量聚合把已撤销的 000042 带回；整行聚合返回 NULL，门店 8 的 000099 不变。冲突保持未知，新核准版才显示 000088。[接入与运行](../../labs/clickhouse-versioned-shipments/README.md#tracking-clear) · [SQL](../../labs/clickhouse-versioned-shipments/current-tracking.sql) · [断言](../../labs/clickhouse-versioned-shipments/verify_tracking.py)。

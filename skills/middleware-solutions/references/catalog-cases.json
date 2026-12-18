@@ -8303,5 +8303,20 @@
       "labs/postgres-shipment-notify-batch/drain.sql",
       "labs/postgres-shipment-notify-batch/verify.py"
     ]
+  },
+  {
+    "question": "ClickHouse已撤销却显示旧运单号，argMax跳过空运单号怎么处理？",
+    "index_cues": [
+      "ClickHouse已撤销却显示旧运单号",
+      "argMax跳过空运单号"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/clickhouse-versioned-shipments/README.md",
+      "labs/clickhouse-versioned-shipments/current-tracking.sql",
+      "labs/clickhouse-versioned-shipments/verify_tracking.py"
+    ]
   }
 ]
