@@ -6398,3 +6398,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 补扫与迟到消费竞争只扣一次，补扫不代替消费者确认。回归覆盖提交前后强停、旧消费者迟到确认、缺货重试与冲突。文档 Python 和 SQL 片段实跑余量为 4。修复默认构建并行递归时出现的 `release.h` 编译失败后，两次全新源码构建和三次自备二进制运行均通过。根项目 Maven verify 通过 11 项、跳过 3 项。未验证真实订单交付、跨库原子性、多商品、取消、持续调度或集群切换。
 - Skill 格式、链接和目录检查通过，55 个场景、916 个标注问题。独立检索演练命中裁剪后补扫的方案、示例与证据，区分原消息接管和只剩删除 ID 的情况。未安装或调用客户端 Skill。
 - 测试进程已退出，临时实例、文件库、源码、构建产物与本轮依赖副本已清理。Docker 仅读取清单，镜像、容器和卷与基线一致，观察到一条网络 ID 变化，未干预。
+
+## 2026-12-18 20:00（北京时间）· Spring 触发跨夏令时，MySQL 按仓日封账
+
+- 选题：同步 main，读首页、类别、场景、Skill 和近期提交。cron-utils 现有教程偏方言与预览，Quartz 有停业日、补触发教程，近期较少覆盖 Spring 触发点与仓库业务日整合；继续优先用 MySQL 做封账。读 [Spring CronExpression](https://docs.spring.io/spring-framework/docs/5.3.31/javadoc-api/org/springframework/scheduling/support/CronExpression.html)、[官方测试](https://github.com/spring-projects/spring-framework/blob/v5.3.31/spring-context/src/test/java/org/springframework/scheduling/support/CronExpressionTests.java) 和 [InnoDB 文档](https://dev.mysql.com/doc/refman/8.0/en/innodb-locks-set.html)。
+- 实测：OpenAI 云电脑 Debian 13.7 x86_64，CPython 3.12.16/PyMySQL 1.1.2、JDK 21.0.13.1、Spring 5.3.31、Connector/J 8.4.0、MySQL 8.0.46 InnoDB。独立夹具两次复跑及 `sh labs/spring-mysql-daily-close-dst/verify.sh`（复用本轮已下载的 MySQL 包）均通过。秋季两个触发点对照 ¥26.90，正确仅 ¥13.45；春季 cron 漏日，补查 03:00 记 ¥11.20，提前不记，迟到重放不加，缺已确认输入无结果。未启动注解调度、多实例或联调实单。
+- 检索及清理：catalog 55 场景、917 用例，Skill 元数据、发现开关和 shell 语法通过，未调用模型。临时 MySQL 实例、数据、四个独立 JAR 和下载、驱动目录均已清；工作树 JAR 基线无差异，无容器或镜像，不清共享缓存、不 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e7505be45a5f9de879759da9c0d8fa9bdc13b0d0)。
