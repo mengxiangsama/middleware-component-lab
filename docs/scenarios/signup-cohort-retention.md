@@ -10,6 +10,7 @@
 | DuckDB + 两端 Parquet | 访问明细分开交付，需要按版本检查缺交与跨端去重。需要可信清单和本地空间。 | [两端到齐再出数](#two-source-retention) · [核对命令与证据](../../labs/duckdb-cohort-retention/README.md) |
 | DuckDB 按观察日选择来源 | 小程序上线或网页停采，按预先确认的有效期确定应交端。需要固定排期和统一会员键。 | [上线、停采与来源断档](#source-calendar) |
 | DuckDB 按发布号保存留存 | 需要复核同日补交前的报表。要维护发布号并保存每期结果和回执。 | [早报与晚报](#published-retention) |
+| DuckDB + 全量注册快照 | 注册日期会更正或名单会撤人。保留各版文件及清单，按发布号复核。固定名单不需要多存副本。 | [注册换版实测](#signup-version) |
 | 可信的连续完成水位 | 已有机制证明此前每一日均完整，不存在跳载；只有「最大成功日」不能证明连续 | 设计备选，未实测跨版本或跨库水位，多来源缺一不能标完成 |
 
 ## 接入位置
@@ -63,3 +64,14 @@ sh labs/duckdb-cohort-retention/verify.sh
 3. 用 [publish](../../labs/duckdb-cohort-retention/publication.py) 保存结果和有效回执。补交后要刷新，另用新号发布。[原号回看](#published-retention)仍取早报。来源排期变更需另建库核对，未验证旧库迁移或在线切换。
 
 在仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-17，macOS arm64、CPython 3.13.7、DuckDB 1.4.4 与真实 Parquet 文件，实测 D1、D3、D7、D14、D30。停采端残留访问若不筛选会算成 2/2，按排期得到 1/2。补交前后早晚报分别为 2/5 和 4/8。[最小示例、命令与输出](../../labs/duckdb-cohort-retention/README.md#source-calendar) · [切换和失败断言](../../labs/duckdb-cohort-retention/verify_calendar.py)。合成会员，未接真实采集或 BI。
+
+<a id="signup-version"></a>
+## 注册日期改了，访问明细没变，D30 为什么从 100% 变成 0%？
+
+**解决什么业务问题？** 11 月 7 日、8 日各注册一人。两人分别在 12 月 7 日、8 日回来。上游对调了两人的注册日期，每日注册数看起来完全一样，但两人都不再恰好在第 30 天回来。只比总人数会漏掉这次更正。
+
+**建议怎么使用？** 需要解释历史报表时，先按发布号查原结果。要隔离注册更正的影响，保持访问版本、实际到件、观察日排期及报表日期一致，另取发布号指定新注册全量。先比文件清单，再比两个版本中每个会员的注册日和目标日。若新名单改变了目标日范围，所需文件也会变。只有访问文件迟到时沿用[原发布流程](#published-retention)，无需复制名单。
+
+- 在导出与报表之间用 [DuckDB 表结构](../../labs/duckdb-cohort-retention/publication.sql) 和[名单导入](../../labs/duckdb-cohort-retention/snapshots.py)保存封存版本，同版同内容重复到件保留首次收件日。每版独立替换，不能把撤掉的人从旧版拼回来。没有可信全量或统一会员键时先补上游契约。
+- [发布事务](../../labs/duckdb-cohort-retention/publication.py)同时保存参数、结果和到件清单。原号重试读取已存结果，换版必须换号。提交结果不明时重连查原号。缺来源的队列仍待统计，不能把缺交解释成更正后的零留存。
+- 2026-12-18，macOS arm64、DuckDB 1.4.4 本地文件实测，同一批五份访问件下旧版 2/2、新版 0/2。小程序未交时分别只有 1/1 和 0/1。见[复现命令与查询输出](../../labs/duckdb-cohort-retention/README.md#signup-version)、[验收用例](../../labs/duckdb-cohort-retention/verify_snapshots.py)和[运行入口](../../labs/duckdb-cohort-retention/verify.sh)。未验证线上导出、身份映射或老库迁移。

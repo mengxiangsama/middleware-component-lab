@@ -12,7 +12,7 @@
 sh labs/duckdb-cohort-retention/verify.sh
 ```
 
-[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)与[来源切换](#source-calendar)的实测输出。
+[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)、[来源切换](#source-calendar)与[注册快照换版](#signup-version)的实测输出。
 
 ## 在导入任务与报表中接入
 
@@ -246,3 +246,68 @@ PASS temporary DuckDB and Parquet files removed
 边界为单进程内独立连接、按自然日切换和已统一的会员标识。不能据此证明源数据齐全，也未实测盘中切换、跨端身份推断、旧库迁移、直接改表防护或真实 BI 交付。
 
 [DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [Parquet 读写](https://duckdb.org/docs/1.4/data/parquet/overview.html) · [有序聚合](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [返回留存场景](../../docs/scenarios/signup-cohort-retention.md#source-calendar)
+
+<a id="signup-version"></a>
+## 上游修正注册日后，如何复核已发出的留存？
+
+**解决什么业务问题？** 每日新增人数没变，回访文件也没换，修正了会员所属的注册日却可能改变每个人的 D30。需要区分名单更正与同日补交，并能查回更正前的分母。
+
+**建议怎么使用？** 能交付可信的注册全量时，保存每版名单，发布时明确选版。只用固定名单的项目沿用原调用即可。跨端 ID 不统一或手里只有增量时，先在上游完成映射和全量重建。见[选型与反例](../../docs/scenarios/signup-cohort-retention.md#signup-version)。
+
+### 接在注册导出和报表发布之间
+
+1. 复用 [load.py](load.py) 初始化新文件库及来源排期，再执行一次 [publication.sql](publication.sql)。每个版本多存一份名单。旧库仍可用固定名单模式，不能直接重跑建表脚本升级。
+2. 用 [load_signups](snapshots.py) 核验一份封存的 Parquet。列顺序为 `signup_version INTEGER, member_id VARCHAR, signup_day DATE`，每版每人一行，保留前导零。清单独立给出完整区间（左闭右开）、行数、SHA-256 与封存日。零行也要有清单和文件。测试在本地生成两者，生产中要验证清单来源。
+3. 访问侧仍用 `load_batch`。在空闲连接中按下例调用，`digest` 和 `path` 分别来自清单和收件目录。完整可运行数据见 [verify_snapshots.py](verify_snapshots.py)。
+
+```python
+from datetime import date
+from snapshots import SignupManifest, load_signups
+from publication import publish, read_release
+
+start, end, today = date(2026, 11, 7), date(2026, 11, 10), date(2026, 12, 12)
+m = SignupManifest(10, start, end, 2, digest, date(2026, 12, 11))
+load_signups(db, m, path, received_on=today)
+publish(db, "old-full", 1, start, end, today, 30, signup_version=10)
+old = read_release(db, "old-full")
+assert publish(db, "old-full", *old.parameters) == old
+```
+
+访问版本 1 与注册版本 10 各自独立。用指定版的会员集合限定 [report.sql](report.sql)，按调整后的目标日取所需来源。[发布](publication.py)在同一事务内保存结果及文件清单。同版本同清单重交不修改首次接收日，冲突拒收。缺版、收件晚于报表日、覆盖区间不足或库内名单少行时停止新发布。先核对原始文件和库的完整性，缺损时从可信备份恢复或封存新版。不要直接篡改已发快照。
+
+并发抢同一发布号时，失败方重连后查原号并比较所有参数。固定模式五项，换版模式另含注册版本。提交前退出且查无记录时用原参数重试，提交后丢响应时读回原报表。新版本使用新号。保留原号、注册快照和输入文件，不能只靠当前最新名单还原历史。
+
+### 2026-12-18 实测
+
+macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4，临时文件库和真实 Parquet。在仓库根运行，需 pip 可取得对应 wheel。
+
+```sh
+sh labs/duckdb-cohort-retention/verify.sh
+```
+
+脚本清理前执行以下查询。按顺序核对发布号、注册版本、访问版本、回访人数、可统计注册人数和到件数。最后一列含已交的空文件。
+
+```sql
+SELECT p.release_id, p.signup_version, p.edition, c.retained, c.observed_signups,
+       (SELECT count(*) FROM published_input i WHERE i.release_id=p.release_id) AS receipts
+FROM publication p JOIN published_cell c USING (release_id)
+WHERE c.status='TOTAL' AND p.release_id IN ('early','corrected','old-full','new-full','replace')
+ORDER BY p.release_id;
+```
+
+```text
+PASS signup invalid version, schema, dates, members, count or digest: 0 headers / 0 rows
+PASS signup absent, future and out-of-range rejected; sealed empty saved, replay preserves receipt
+PASS signup v10 -> v11 with mini missing: 1/1 -> 0/1; concurrent v12 + mini excluded
+PASS D30 same 5 visit files, dates exchanged: v10=2/2 v11=0/2; 007 distinct from 7
+PASS signup v12 replacement: removed 7, no Dec 7 receipts, Dec 9 app+mini; 1/3
+PASS signup same id fixed/version changes rejected; race won by v11; two child exits recovered
+PASS signup publication audit [('corrected', 11, 1, 0, 1, 4), ('early', 10, 1, 1, 1, 4), ('new-full', 11, 1, 0, 2, 5), ('old-full', 10, 1, 2, 2, 5), ('replace', 12, 1, 1, 3, 5)]
+PASS signup source lost a row: fresh release refused, saved report unchanged
+```
+
+`007` 和 `7` 分别在 12 月 7 日和 8 日访问。v10 两人的注册日分别为 11 月 7 日和 8 日，v11 交换注册日。8 日小程序未交时，只有 7 日对应队列可计入。补齐后，同样五份文件从 2/2 变成 0/2。v12 撤掉 `7`、保留 `007` 并补入 9 日的 K、N，只需 12 月 8、9 日的文件，只有 N 命中，结果 1/3。
+
+另用变更前的表和代码建库，再用新版读旧报表、原号重试和发布第二份固定名单报表，均通过。未做迁移。并发限同进程多连接，子进程退出后重新打开库单独验恢复。假定受控写入，行数不能识别等量篡改，摘要不能证明源头没有漏人。未接真实上游、跨进程并发写入或 BI 推送。
+
+官方参考见 [Parquet](https://duckdb.org/docs/1.4/data/parquet/overview.html)、[事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)和 [WITH](https://duckdb.org/docs/1.4/sql/query_syntax/with.html)。

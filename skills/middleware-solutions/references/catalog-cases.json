@@ -1926,6 +1926,43 @@
     "evidence": ["labs/mysql-daily-sales-range/README.md", "labs/mysql-daily-sales-range/daily.sql", "labs/clickhouse-payment-rollup/README.md"]
   },
   {
+    "question": "修正了两人的注册日期，为什么回访文件没动，D30 变了？",
+    "index_cues": ["注册日期更正后D30变化"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/snapshots.py", "labs/duckdb-cohort-retention/verify_snapshots.py", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "每天新增人数相同，交换两人的注册日后留存为什么不同？",
+    "index_cues": ["交换注册日复核留存"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/snapshots.py", "labs/duckdb-cohort-retention/verify_snapshots.py", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "补录新用户后怎样查回上版留存人数？",
+    "index_cues": ["补录注册后查旧版留存"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/snapshots.py", "labs/duckdb-cohort-retention/verify_snapshots.py", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "全量注册名单撤掉一个人，留存分母还会算他吗？",
+    "index_cues": ["注册名单撤人重算留存"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/snapshots.py", "labs/duckdb-cohort-retention/verify_snapshots.py", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "同一个留存发布号可以改用新注册名单吗？",
+    "index_cues": ["留存发布号换注册版本"],
+    "scenarios": ["signup-cohort-retention"],
+    "evidence": ["labs/duckdb-cohort-retention/README.md", "labs/duckdb-cohort-retention/snapshots.py", "labs/duckdb-cohort-retention/verify_snapshots.py", "labs/duckdb-cohort-retention/publication.py", "labs/duckdb-cohort-retention/publication.sql", "labs/duckdb-cohort-retention/verify.sh"]
+  },
+  {
+    "question": "没有映射表，怎么自动认出不同端的两个账号是同一个人？",
+    "index_cues": ["自动推断跨端会员身份"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["注册日期更正后D30变化"], "scenarios": ["signup-cohort-retention"]}
+  },
+  {
     "question": "D30留存一片0%，缺的活动批次还没加载，怎样区分真零并计算汇总分母？",
     "index_cues": ["D30留存", "待统计不是0%", "活动批次完成", "汇总分母"],
     "scenarios": ["signup-cohort-retention"],
