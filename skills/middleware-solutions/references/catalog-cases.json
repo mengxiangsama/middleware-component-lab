@@ -3978,6 +3978,55 @@
     ]
   },
   {
+    "question": "运营核对了两个同条码 SKU 的预览价，点批量复制前第二件被改价了，怎么防止照新价偷偷复制？",
+    "index_cues": ["复制SKU预览后改价整批失效"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "复制商品前价格调高又改回原价，之前的确认还能用吗？",
+    "index_cues": ["复制SKU价格改回原值"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "源 SKU 删掉后同编号同价格重新建了，旧复制预览会不会误通过？",
+    "index_cues": ["复制SKU同号删除重建"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "运营双击复制确认的同时另一个人改价，怎样防止重复生成两批礼品？",
+    "index_cues": ["复制SKU双击确认和改价争锁"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "复制礼品时第二个目标 ID 已经占用或者等锁超时，第一条和预览状态怎么办？",
+    "index_cues": ["复制SKU第二件锁超时原预览重试"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "商品复制已经提交，页面没收到结果，源商品又删了，能查回原来那批吗？",
+    "index_cues": ["复制SKU提交后断开源商品已删"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "旧版按实时价复制和新版按预览价复制能不能共用一个操作号？",
+    "index_cues": ["复制SKU实时价和预览价混用"],
+    "scenarios": ["catalog-sku-copy-identity"],
+    "evidence": ["labs/mysql-sku-copy/README.md", "labs/mysql-sku-copy/preview.py", "labs/mysql-sku-copy/preview.sql", "labs/mysql-sku-copy/verify_preview.py", "labs/mysql-sku-copy/verify_copy.py", "labs/mysql-sku-copy/plan.mjs"]
+  },
+  {
+    "question": "源商品和批次回执都从备份回档了，怎样只靠当时的预览号恢复完整的复制历史？",
+    "index_cues": ["仅凭预览号恢复回档丢失的复制历史"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["复制SKU预览后改价整批失效", "复制 SKU 的长 ID 加 10"], "scenarios": ["catalog-sku-copy-identity"]}
+  },
+  {
     "question": "复制 SKU 的长 ID 加 10，遇到同条码两个 SKU，怎么保证目标主键冲突整批回滚？",
     "index_cues": [
       "复制 SKU 的长 ID 加 10",

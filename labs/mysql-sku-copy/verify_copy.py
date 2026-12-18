@@ -26,12 +26,20 @@ def candidates(db, tenant, barcode):
                (tenant, barcode))
 
 
+def insert_target(cur, tenant, move, barcode, price):
+    # No upsert: an occupied destination fails the entire batch.
+    cur.execute("""INSERT INTO sku (tenant_id,sku_id,spu_id,barcode,mall_cent,gift_cent,offer_type)
+                   VALUES (%s,%s,NULL,%s,%s,%s,1)""",
+                (tenant, int(move["to"]), barcode, price, price))
+
+
 def apply(db, tenant, operation, ids):
     moves = sorted(plan(ids), key=lambda row: int(row["from"]))
     encoded = json.dumps(moves)
     with tx(db), db.cursor() as cur:
         try:
-            cur.execute("INSERT INTO copy_receipt VALUES (%s,%s,%s)", (tenant, operation, encoded))
+            cur.execute("INSERT INTO copy_receipt (tenant_id,operation_id,plan) VALUES (%s,%s,%s)",
+                        (tenant, operation, encoded))
         except pymysql.err.IntegrityError as exc:
             if exc.args[0] != 1062:
                 raise
@@ -46,9 +54,7 @@ def apply(db, tenant, operation, ids):
             if source is None:
                 raise ValueError("source missing in this tenant")
             barcode, price = source
-            # No upsert: a destination occupied by another row fails the entire batch.
-            cur.execute("INSERT INTO sku VALUES (%s,%s,NULL,%s,%s,%s,1)",
-                        (tenant, int(move["to"]), barcode, price, price))
+            insert_target(cur, tenant, move, barcode, price)
     return "COPIED"
 
 

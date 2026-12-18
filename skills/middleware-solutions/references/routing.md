@@ -37,6 +37,7 @@
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 商品已经命中新价，慢请求返回又命中旧价，重载网关也没用 | [公开价锁龄与换版](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-age) | 确认同一网关和键有过新价 HIT。只有 MISS 先查[等锁超时](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-timeout)。版本同时控制键与源站，会员价另分范围。 |
 | 改价后旧游标还在用，刚查过版本又为什么读到新版价格 | [JDBC 续页代号与行同快照](../../../docs/scenarios/box-list-price-view.md#versioned-price-cursor) | 同库原子更新，短事务读同一快照，旧游标请重刷；不是固定旧清单或真实 HTTP 的游标签名。 |
+| 复制 SKU 为礼品、预览后改价又改回、重复确认或复制中途等锁 | [按预览核对并整批复制](../../../docs/scenarios/catalog-sku-copy-identity.md#reviewed-copy) | 先确认是否接受写入时的最新价。复制按租户和原编号选择，只有预览仍有效才写入。推荐页价格回退见下一行，商品分类复核见[类目审批](../../../docs/scenarios/catalog-category-approval.md)。 |
 | 商城改价清缓存后又显示旧价、未定价，或下架后仍有价 | [推荐页版本缓存](../../../docs/scenarios/catalog-sku-price-publication.md#price-cache) | 先核对主库聚合和 Java 空值。库里正确、旧查询晚写缓存时按列表版本读。会员券价另看访客视图，提交订单要重新核价。 |
 | 数据库先捞一页，再改成会员价，低价箱子为什么不在首页 | [MySQL 有效价全局排序](../../../docs/scenarios/box-list-price-view.md#mysql-price-page) | 同价靠稳定 ID；变价可跨游标移动，短事务快照不等于跨 HTTP 固定清单。 |
 | 退出后同一列表地址仍显示上一位会员的价，旧标记会不会返回 304 | [个性列表响应](../../../docs/scenarios/box-list-price-view.md#http-personalized-response) | 先验证身份切换、实际响应体与缓存指令；JDK 回环没有联调真实缓存或会话系统。 |
