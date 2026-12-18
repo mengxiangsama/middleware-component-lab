@@ -71,3 +71,11 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --cumulative-net
 在报表服务中，汇总和明细使用同一注册日、最大 D 序、UTC 截止及同一 InnoDB 一致快照。核对来源、交易号和时间基准后，按权威更正重新计算。更正回滚时继续待核查。若要复核历史发布值，还须保存当时的数据版本或报表结果。
 
 从仓库根运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --refund-time`。见[测试代码](../../labs/mysql-cohort-payment-ltv/verify_refund_time.py)和[最小依赖、接入与输出](../../labs/mysql-cohort-payment-ltv/README.md#refund-time)。2026-12-18 在 macOS arm64、MySQL 8.0.46 和 PyMySQL 1.1.2 上实测。两人队列更正后 D0 至 D2 净累计为 99、269、769 分，人均 49.50、134.50、384.50 分。仅用合成事实验证报表和并发读取，未接真实渠道、审批或 BI。
+
+<a id="channel-calendar"></a>
+
+## APP 筛选后丢零新增日期，LTV 的空值和零怎么区分？
+
+**先生成选中的渠道和日期，再拼数据。** 某天 APP 为零时，输出仍标为 APP，不能取右侧 NULL 当渠道；真实无来源会员可看未归因。应到注册没齐时人数待统计；已齐但零新增时 LTV 不适用；已有新增但支付未齐时金额待统计；确认完整且未消费才是 LTV 0。全部范围按总金额除以总新客人数。
+
+2026-12-18 MySQL 8.0.46 开启 ONLY_FULL_GROUP_BY 实测 1–7、14、30、60、90、120 天输出。其中两位 APP 新客的首日金额为 ¥9.00、人均 ¥4.50；两天 ¥10.00、人均 ¥5.00。未连真实 Quick BI。[接入、命令和范围](../../labs/mysql-cohort-payment-ltv/README.md#channel-calendar) · [SQL](../../labs/mysql-cohort-payment-ltv/channel-ltv.sql) · [结果断言](../../labs/mysql-cohort-payment-ltv/verify_channel_ltv.py) · [运行器](../../labs/mysql-cohort-payment-ltv/verify.sh)。

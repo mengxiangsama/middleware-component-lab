@@ -254,6 +254,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[渠道 LTV 报表留零注册日期](../../labs/mysql-cohort-payment-ltv/README.md#channel-calendar)：以日期和渠道为主键补齐行，分开未归因、未到齐与真实零。
+
 [箱子换版后补审计](../scenarios/box-gift-transaction-boundary.md#recover-audit)用同事务待办保留原奖品。跳过锁时新版可以先完成，空结果仍需后续补扫。
 
 [定向发券与撤回](../scenarios/coupon-claim-quota.md#targeted-audience)在事务中区分已发回执与新发资格，撤回后重新同意见[冻结授权版本](../scenarios/coupon-claim-quota.md#consent-generation)。

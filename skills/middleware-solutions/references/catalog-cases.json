@@ -7980,5 +7980,21 @@
       "labs/redis-award-eligibility-intersection/eligible.lua",
       "labs/redis-award-eligibility-intersection/verify.py"
     ]
+  },
+  {
+    "question": "LTV筛APP丢零注册日期，渠道空行和未归因混淆怎么解决？",
+    "index_cues": [
+      "LTV筛APP丢零注册日期",
+      "渠道空行和未归因混淆"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/README.md",
+      "labs/mysql-cohort-payment-ltv/channel-ltv.sql",
+      "labs/mysql-cohort-payment-ltv/verify_channel_ltv.py",
+      "labs/mysql-cohort-payment-ltv/verify.sh"
+    ]
   }
 ]

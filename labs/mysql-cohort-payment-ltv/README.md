@@ -126,3 +126,27 @@ PASS over-refund only: draw/7 has 5+25+171=201 > 200, three details, D0 unchange
 ```
 
 [MySQL 8.0 关联条件](https://dev.mysql.com/doc/refman/8.0/en/join.html) · [时间精度](https://dev.mysql.com/doc/refman/8.0/en/fractional-seconds.html) · [窗口累计](https://dev.mysql.com/doc/refman/8.0/en/window-functions-frames.html) · [InnoDB 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [PyMySQL 连接](https://pymysql.readthedocs.io/en/latest/modules/connections.html)
+
+<a id="channel-calendar"></a>
+
+## 按渠道筛选时保留没有新增的日期
+
+**这个组件在项目中解决什么问题？** 运营选择 APP 看每日新增和 1–120 天累计 LTV。日期表 LEFT JOIN 注册明细后按右表渠道分组，某天无 APP 新增会显示成 NULL 渠道，外层 APP 过滤就可能丢掉这天，还可能和实际「未归因」混在一起。
+
+**怎么使用？** 先从可信的日期维表和有效渠道键生成 `(注册日, 统计范围, 观察天数)`，再左联各自聚合好的注册人数、付款覆盖及金额。范围是稳定键：APP/WEB 为具体渠道，`UNATTRIBUTED` 为确实没有渠道的注册，`ALL` 是跨渠道合计，不是对多个渠道 LTV 求平均。示例一次选一个范围；需并列展示时，只展开实际需要的范围，前端不要将 ALL 与各渠道重复相加。
+
+1. 查[可复制的查询](channel-ltv.sql)和[建表、绑定及断言](verify_channel_ltv.py)。用参数绑定 `scope`、`start`、`end`，结束日不含；范围先通过允许列表验证。源日期已换算为同一业务时区；支付输入应预先去重、核对成功状态、排除注册前付款。源覆盖采用独立的逐日通过记录：注册记录只在当日应到源齐全后写入通过；付款记录要覆盖同一窗口的每一天和所有应到来源。
+2. 首日就是 1 天，第 2 天累计含注册日和次日。查询输出 1–7、14、30、60、90、120 天长表，每个窗口有同口径累计金额和人均值；画表时再按 `n` 转列。支付多笔不能把注册人数放大，分母是该日范围内全部新客、包括没花钱的人。
+3. 保留状态列，不要把所有 NULL 都变 0。注册未齐时人数未知；注册完整且该范围零人时金额为 0、LTV 不适用；有新增但付款未齐时累计金额和 LTV 待统计；有新增且付款齐、没有消费才是 LTV 0。真实「未归因」是范围，不是上述状态。空字符串是否也未归因由来源协议决定，本例只把 NULL 算未归因。
+
+Linux x86_64 非 root，Python 3、curl、dpkg-deb 和下载网络，从仓库根目录执行：
+
+```sh
+sh labs/mysql-cohort-payment-ltv/verify.sh --channels
+```
+
+2026-12-18，Debian 13.7 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46，开启 `ONLY_FULL_GROUP_BY`。APP 无新增日期仍带 APP 键；两人分母首日 ¥9.00/LTV ¥4.50，两天 ¥10.00/LTV ¥5.00；WEB 完整无支出为 0，真实未归因首日 ¥4.00；ALL 是 3 人 ¥13.00，人均 ¥4.33。注册未齐不编人数，付款未齐不编金额。
+
+未改 Quick BI，也未验证实际占位符或图表渲染。接看板时先确认「全部」是合计还是分渠道展示、未归因如何绑定，再显示「待统计」和「不适用」；不要依赖图表默认空值规则。另未验证生产支付、撤销、跨源覆盖生成或大样本性能。
+
+参考：[MySQL LEFT JOIN](https://dev.mysql.com/doc/refman/8.0/en/join.html) · [MySQL GROUP BY](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html) · [Quick BI 占位符](https://help.aliyun.com/zh/quick-bi/user-guide/placeholder)。
