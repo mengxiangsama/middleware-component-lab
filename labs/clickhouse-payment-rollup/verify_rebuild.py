@@ -50,16 +50,16 @@ def double_load(db, batch, table):
     db.query(f"INSERT INTO pay.{table} SELECT * FROM pay.{table}")
 
 
-def interrupt(path, point, code):
+def interrupt(path, point, code, manifest):
     def stop(stage):
         if stage == point:
             os._exit(code)  # Abrupt exit without closing the embedded engine or reporting success.
     with closing(Session(path)) as db:
-        publish(db, 2, checkpoint=stop)
+        publish(db, 2, manifest=manifest, checkpoint=stop)
 
 
-def crash(path, point, code):
-    process = get_context("spawn").Process(target=interrupt, args=(path, point, code))
+def crash(path, point, code, *, manifest=None):
+    process = get_context("spawn").Process(target=interrupt, args=(path, point, code, manifest))
     process.start()
     process.join(40)
     if process.is_alive():
@@ -81,7 +81,7 @@ def start(db):
     assert "2026-11-24\tapp\t4\t7400\t2" in query(db, READ_ROLLUP.format(source="daily_payments")).splitlines()
     print("PASS append-only replay: app 3/5500/2 -> 4/7400/2")
 
-    init(db)
+    init(db, window=None)  # original example assumes completeness verified externally
     add(db, FIRST, OTHER)
     add(db, FIRST)
     seal(db, 1)
@@ -174,13 +174,17 @@ def revisions(db):
     print("PASS empty input blocked, previous 2/501/1 intact")
 
 
+def session_path(root):
+    # Limit table loading for this embedded test only. Reopen the same data after each exit.
+    return (str(Path(root) / "data") +
+            "?async_load_databases=0&tables_loader_foreground_pool_size=1&tables_loader_background_pool_size=1")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without -O to enable assertions")
     with TemporaryDirectory(prefix="payment-rebuild-") as root:
-        # Limit table loading for this embedded test only. Reopen the same data after each exit.
-        path = (str(Path(root) / "data") +
-                "?async_load_databases=0&tables_loader_foreground_pool_size=1&tables_loader_background_pool_size=1")
+        path = session_path(root)
         with closing(Session(path)) as db:
             first_id = start(db)
         recover(path, first_id)

@@ -9,7 +9,7 @@
 | MySQL：原始时间范围 + 北京日期聚合 | 直接查订单或支付事实，日期少，已有或能评估合适的索引；先保证口径正确 | [MySQL 样例](../../labs/mysql-daily-sales-range/README.md)，校验临界时刻、补零和读取行数 |
 | MySQL 毫秒资金事实：按收款与退款各自的生效日 | 已能取得可信生效时间，且要区分毛收款、退款和下单金额；缺时间需对账 | [收款与退款发生日实测](../../labs/mysql-daily-sales-range/README.md#movement-clock) · [资金日报 SQL](../../labs/mysql-daily-sales-range/movement.sql) |
 | ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；适合每笔只进一次、不会更正且回填边界明确的场景 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
-| ClickHouse 可更正支付日报 | 有权威版本、数据量允许整批重算且看板读得多 | [按支付身份重建，核对买家集合后换表](#payment-rebuild)，单发布者 |
+| ClickHouse 可更正支付日报 | 有权威版本、数据量允许整批重算且看板读得多 | [按支付身份重建](#payment-rebuild) · [漏日时保留上版](#payment-coverage)，单发布者 |
 
 ## 接入顺序
 
@@ -42,7 +42,25 @@
 
 **建议怎么使用？** 已有唯一、只追加的支付事实时，用[原增量视图](../../labs/clickhouse-payment-rollup/verify.py)。来源允许更正且读取不频繁时，可直接按最高版本查明细。小型看板反复查询、需要失败时沿用上版时，选[封存、重建与发布](../../labs/clickhouse-payment-rollup/rebuild.py)。代价是整批扫描、去重集合和额外存储。多来源先做[支付身份核对](#payment-source-reconciliation)，实际退款按资金发生日处理，不能把退款当作误记撤销。
 
-- 确认历史齐全后，由一个任务发布。按商户和收款号合并同版重投，同一版本内容冲突就停止发布。按最高版本选整行，再看有效性、北京日期和渠道。ClickHouse 用独立汇总表重算，区间合并买家状态，不能加各日人数。逐组检查买家集合，避免人数对上却认错人。
+- 先[核对来源是否缺日](#payment-coverage)。确认历史齐全后，由一个任务发布。按商户和收款号合并同版重投，同一版本内容冲突就停止发布。按最高版本选整行，再看有效性、北京日期和渠道。ClickHouse 用独立汇总表重算，区间合并买家状态，不能加各日人数。逐组检查买家集合，避免人数对上却认错人。
 - 切换前记录批号及输入、旧表、候选表 UUID。进程中断后先查线上 UUID，已切换就返回原结果，未切换就核对原计划并继续发布。整批历史缺失保留上版，历史齐全且全部撤销才发空结果。
 - 仓库根目录按[固定依赖](../../labs/clickhouse-payment-rollup/requirements.txt)准备 Python 3.13 虚拟环境，执行 `.venv-clickhouse/bin/python -B labs/clickhouse-payment-rollup/verify_rebuild.py`。[断言](../../labs/clickhouse-payment-rollup/verify_rebuild.py)与[复现命令、查账 SQL 和输出](../../labs/clickhouse-payment-rollup/README.md#rebuild)覆盖重投、身份纠正、跨日迁移与两次进程退出。
 - 2026-12-18，macOS arm64、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。两笔共 3100 分，纠正买家后区间人数从 1 变 2。改日、改入口和金额后只剩次日 web 两笔 3400 分。未验外部付款、MySQL 同步、多发布者或集群切换。
+
+<a id="payment-coverage"></a>
+
+## 支付日报源表有数据，却少了一天，怎样判断能不能发布？
+
+**先区分零笔与漏采。** 上游可能迟交或缺分区时，建议由调度任务固定北京日期范围，再用独立账本的逐日封账清单核对。只在核齐后重建、换表。给缺失日期补零会把漏采伪装成零收入。若上游已经完整核对，可用[原重建流程](#payment-rebuild)节省逐日排序和摘要成本。
+
+- 在单发布者任务中先封存本批全部修订。清单按天写明是否封账、去重修订数和 SHA-256。每个日期都必须出现一次，零笔日也需要封账。完全相同的重投折叠，同版冲突拒发。更正跨天时按各版实付时间分别核对，撤销和旧版都要在场，最后才取每笔最高版本。
+- 核对失败继续展示上次成功结果及其时间。换表计划同时记录日历、清单摘要与表 UUID。进程重启后用原清单核对，防止内容被替换或反向换表。凭据缺失时暂停并核查来源。
+- [封账规则与 SQL](../../labs/clickhouse-payment-rollup/coverage_manifest.py) · [重建发布](../../labs/clickhouse-payment-rollup/rebuild.py) · [独立封账样例、缺日和进程退出验证](../../labs/clickhouse-payment-rollup/verify_coverage.py) · [固定依赖](../../labs/clickhouse-payment-rollup/requirements.txt) · [命令与查账证据](../../labs/clickhouse-payment-rollup/README.md#payment-coverage)
+
+在仓库根目录按实验说明准备 Python 3.13 虚拟环境，运行以下命令。
+
+```sh
+.venv-clickhouse/bin/python -B labs/clickhouse-payment-rollup/verify_coverage.py
+```
+
+2026-12-18，macOS arm64、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。漏掉 12 月 18 日时，原流程把 3100 分覆盖为 1200 分。启用清单后拦截缺日、等额换单、漏撤销和等量换买家，仍为 2 笔、3100 分、1 位买家。全部误记均有撤销记录时才发布空结果。只测小规模合成账本，未验证真实支付方封账、签名或集群。若两端同时漏记，须另找独立来源对账。

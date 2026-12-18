@@ -91,6 +91,7 @@
 | 补录又撤销，如何按当时资料重算首付日报 | [首付按批次复核](../../../docs/scenarios/first-payment-cohort.md#void-as-of) | 同批号限制付款和撤销，再求全历史首付。先确认资料是否封存、维表是否固定。要证明当时看板显示值还需发布和展示记录。 |
 | 注册日补录或改早，如何按当时资料重算首付日报中的当日注册付费人数 | [注册日按批复核](../../../docs/scenarios/first-payment-cohort.md#signup-history) | 核对人数时先确认初始快照与更正是否保留。人均金额查[新客 LTV](../../../docs/scenarios/signup-payment-ltv.md)，回访比例查[留存](../../../docs/scenarios/signup-cohort-retention.md)。会员身份合并后的历史拆分尚未验证。 |
 | 首付日报旧任务覆盖补录后的新版，或旧日归零后重新冒出来 | [首付日报发布](../../../docs/scenarios/first-payment-cohort.md#publish-generation) | 同库一致快照与发布代次校验，输出可固定旧版；不是佣金分页或实际 BI 认证。 |
+| 收款日报少一天、缺日能否补零、换表恢复时清单变了 | [逐日封账与缺日拒发](../../../docs/scenarios/daily-sales-day-boundary.md#payment-coverage) | 先核对独立预定日期和修订内容。已确认零笔才补零。缺修订、跨来源重复、时区切日和退款分属不同问题。 |
 | 已识别同一笔实付，重投后总额多了、改付款人后人数错了，或更正日报换表时退出 | [支付日报重建与恢复](../../../docs/scenarios/daily-sales-day-boundary.md#payment-rebuild) | 先核权威版本，再算日期、渠道和买家集合。区分跨源配对、实际退款和回调履约。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 新客净 LTV 偏高、退款早于付款、净额待核查但明细变了 | [原付款和退款明细](../../../docs/scenarios/signup-payment-ltv.md#refund-time) | 先分清确认时间和接收时间。按同一截止和快照核对时序与累计超退。查实际退款日看[资金日报](../../../docs/scenarios/daily-sales-day-boundary.md)，申请退款能否放行看[额度预占](../../../docs/scenarios/partial-refund-budget.md)。 |

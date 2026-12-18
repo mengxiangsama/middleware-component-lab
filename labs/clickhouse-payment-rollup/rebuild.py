@@ -1,11 +1,8 @@
 """Rebuild a small, closed payment history. One publisher, immutable inputs, one currency."""
 from uuid import UUID, uuid4
 
+from coverage_manifest import Rejected, check_input, window_id
 from verify import AGGREGATE, CREATE_DAILY, READ_RAW, READ_ROLLUP
-
-
-class Rejected(Exception):
-    """Keep the current report. Investigate the frozen input or staged data."""
 
 
 def query(db, sql):
@@ -26,7 +23,9 @@ def table_id(db, name):
     return value
 
 
-def init(db):
+def init(db, *, window):
+    """Supply a fixed Beijing calendar, or explicitly opt into external checks with None."""
+    calendar = window_id(window)
     db.query("CREATE DATABASE pay ENGINE=Atomic")
     db.query("""CREATE TABLE pay.history (
         merchant_id UInt64, payment_id UInt64, revision UInt64,
@@ -36,9 +35,11 @@ def init(db):
     # Separate from the append-only MV target. Only EXCHANGE changes the serving table.
     db.query(CREATE_DAILY.format(table="pay.live"))
     db.query("""CREATE TABLE pay.plans (
-        batch UInt64, frozen UUID, previous UUID, candidate UUID, token UUID
+        batch UInt64, frozen UUID, previous UUID, candidate UUID, token UUID,
+        calendar String, manifest_hash String
     ) ENGINE=MergeTree ORDER BY batch""")
-    db.query(f"INSERT INTO pay.plans (batch,candidate) VALUES (0,'{table_id(db, 'live')}')")
+    db.query(f"""INSERT INTO pay.plans (batch,candidate,calendar,manifest_hash)
+        VALUES (0,'{table_id(db, 'live')}','{calendar}','-')""")
 
 
 def seal(db, batch):
@@ -112,12 +113,12 @@ def build(db, batch, table):
     db.query(f"INSERT INTO pay.{table} {sql}")
 
 
-def publish(db, batch, *, prepare=build, checkpoint=lambda stage: None):
+def publish(db, batch, *, manifest=None, prepare=build, checkpoint=lambda stage: None):
     """Finish any recorded exchange before accepting a newer batch. Never swap twice."""
     name = source(batch)
-    plan = query(db, """SELECT batch,frozen,previous,candidate,token FROM pay.plans
+    plan = query(db, """SELECT batch,frozen,previous,candidate,token,calendar,manifest_hash FROM pay.plans
                         ORDER BY batch DESC LIMIT 1""").split("\t")
-    latest, frozen, previous, candidate, token = plan
+    latest, frozen, previous, candidate, token, calendar, pinned = plan
     active = table_id(db, "live")
     if active == candidate:
         if batch < int(latest):
@@ -125,22 +126,30 @@ def publish(db, batch, *, prepare=build, checkpoint=lambda stage: None):
         if batch == int(latest):
             if table_id(db, name) != frozen:
                 raise Rejected("released input changed")
+            check_input(db, name, batch, calendar, manifest, pinned=pinned)
             return "active"
         frozen = table_id(db, name)
         validate(db, batch)
+        pinned = check_input(db, name, batch, calendar, manifest)
         token = str(uuid4())
         table = "stage_" + UUID(token).hex
         prepare(db, batch, table)
         audit(db, batch, table)
         candidate = table_id(db, table)
         db.query(f"""INSERT INTO pay.plans VALUES
-            ({batch},'{frozen}','{active}','{candidate}','{token}')""")
+            ({batch},'{frozen}','{active}','{candidate}','{token}','{calendar}','{pinned}')""")
         checkpoint("planned")
+        # The publisher may have waited after recording the plan. Use the original proof.
+        if calendar != "-":
+            if table_id(db, name) != frozen or table_id(db, table) != candidate:
+                raise Rejected("prepared table changed")
+            check_input(db, name, batch, calendar, manifest, pinned=pinned)
     elif active == previous and batch == int(latest):
         table = "stage_" + UUID(token).hex
         if table_id(db, name) != frozen or table_id(db, table) != candidate:
             raise Rejected("prepared table changed")
         validate(db, batch)
+        check_input(db, name, batch, calendar, manifest, pinned=pinned)
         audit(db, batch, table)
     else:
         raise Rejected("resolve pending or unknown release first")

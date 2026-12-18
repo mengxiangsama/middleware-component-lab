@@ -1724,6 +1724,55 @@
     "evidence": ["labs/mysql-redis-stock-view/README.md", "labs/mysql-redis-stock-view/stock_view.lua"]
   },
   {
+    "question": "支付日报重算后从 3100 分降到 1200 分，源表还有流水，却少了一天。怎样拦住发布？",
+    "index_cues": ["支付日报非空历史漏日拒发"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "支付看板昨天没收款，到底是真零笔，还是昨晚的分区没送到，能直接补零吗？",
+    "index_cues": ["支付零笔日与未封账缺日区分"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "渠道把最后一天从文件和清单里一起删了，行数对得上，还能识别少一天吗？",
+    "index_cues": ["支付清单与明细同时缩短日期范围"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "两份支付明细每天总金额和人数都一样，但流水号换了或买家换了，换表前怎么发现？",
+    "index_cues": ["支付入库清单等额换单或换人"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "一笔实付昨天移到今天，昨天旧修订没传，或者误记撤销版本不见了，日报会不会又算回去？",
+    "index_cues": ["跨日更正漏旧版与漏撤销修订"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "同一笔支付同版本传了两遍，如何让清单核对接受重投，同时挡住同版改金额？",
+    "index_cues": ["逐日封账核对前折叠相同修订"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "支付日报发版写计划后进程退出，重试时清单被换了，输入表 UUID 没变，可以直接切换吗？",
+    "index_cues": ["支付日报恢复时封账清单被替换"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/clickhouse-payment-rollup/README.md", "labs/clickhouse-payment-rollup/coverage_manifest.py", "labs/clickhouse-payment-rollup/rebuild.py", "labs/clickhouse-payment-rollup/verify_coverage.py", "labs/clickhouse-payment-rollup/requirements.txt"]
+  },
+  {
+    "question": "封账清单和入仓历史一起被错误地标成零笔，能靠下游日报自动找回从未送达的支付吗？",
+    "index_cues": ["独立找回上游账本和清单同时漏掉的付款"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["支付日报非空历史漏日拒发"], "scenarios": ["daily-sales-day-boundary"]}
+  },
+  {
     "question": "支付看板重复投了一笔后金额多了，买家数却没变，增量视图会自己改回来吗？",
     "index_cues": ["支付日报重投多算金额但买家数不变"],
     "scenarios": ["daily-sales-day-boundary"],

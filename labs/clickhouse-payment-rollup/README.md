@@ -2,7 +2,7 @@
 
 ## 适用场景
 
-支付报表按北京时间的日期和渠道统计笔数、金额及付款人数。每日看板反复扫描明细时，可以在写入批次时先计算聚合状态，再在读取时合并状态。同一买家跨批次付款，合并后的付款人数仍按买家去重。
+支付报表按北京时间的日期和渠道统计笔数、金额及付款人数。若日报重建时可能只收到部分日期，先看[封账清单与覆盖核对](#payment-coverage)。每日看板反复扫描明细时，可以在写入批次时先计算聚合状态，再在读取时合并状态。同一买家跨批次付款，合并后的付款人数仍按买家去重。
 
 | 组件 | 分工 |
 | --- | --- |
@@ -56,9 +56,9 @@ python3.13 -m venv .venv-clickhouse
 ### 数据契约与接入位置
 
 1. **核对支付身份。** 本例限定同一支付系统、单一币种，共用一套买家编号。正整数商户号和收款流水号共同标识一笔钱，`channel` 是可纠正的业务入口。多支付机构要把机构加入身份，拆单或多次实付不能用订单号代替。上游若有两份来源，先[核对同一笔收款](../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)。业务端提供权威递增的单笔版本、UTC 实付秒、入口、正整数买家号、非负整数分和是否计入。误记撤销用更高版本标为 0，真实退款另按[资金发生日](../mysql-daily-sales-range/README.md#movement-clock)核算。
-2. **批处理封存。** 在[重建代码](rebuild.py)中，`init` 建立独立 Atomic 数据库。来源核齐后由唯一发布者按严格递增批号调用 `seal` 冻结历史，每批只建一次，之后禁止改写。批号与流水版本不同。所有版本都检查，同笔同版同内容可重投，同版异内容拒发。没有任何历史也拒发。已完整覆盖但全部被撤销才允许空结果。非空不能证明齐全，来源缺日或停采时须由上游暂停发布并标记旧版时间。
+2. **批处理封存。** 在[重建代码](rebuild.py)中，原实验用 `init(db, window=None)` 明确依赖外部完整性检查，建立独立 Atomic 数据库。来源核齐后由唯一发布者按严格递增批号调用 `seal` 冻结历史，每批只建一次，之后禁止改写。批号与流水版本不同。所有版本都检查，同笔同版同内容可重投，同版异内容拒发。没有任何历史也拒发。已完整覆盖但全部被撤销才允许空结果。非空不能证明齐全。需在本库拦截缺日时用[预设日历和独立清单](#payment-coverage)。
 3. **重算与验收。** `current` 按收款键取最高版本的整个元组，随后才筛有效性、转北京日和分渠道。复用[原汇总 SQL](verify.py) 的状态列，每次新建空表。所有有效款的总和先用 UInt128 检查，避免原 UInt64 状态溢出。独立参照用版本倒序和 `LIMIT 1 BY` 选当前明细。除逐组和区间三项指标外，`audit` 还合并候选和参照的买家状态。两个集合各有一人，若并集有两人，说明认错了人，即使全期人数也相等仍拒发。
-4. **切换与恢复。** `publish` 验收后在 `pay.plans` 记录批号、输入表、原表和候选表的 UUID，再用一次 `EXCHANGE TABLES` 切换。若生成计划前中断，可用同份输入另建空表。写入计划后中断，先核对 `system.tables`，只在原表仍在线、输入表和候选表身份匹配且重新验收通过时继续发布。候选已在线且原输入身份一致就返回已发布。盲目重做交换会把旧表换回。旧批次不能覆盖新版，未结计划挡住新批次，身份异常需人工核对。UUID 识别表，不能检测同表原地改写。
+4. **切换与恢复。** `publish` 验收后在 `pay.plans` 记录批号、输入表、原表和候选表的 UUID，再用一次 `EXCHANGE TABLES` 切换。若生成计划前中断，可用同份输入另建空表。写入计划后中断，先核对 `system.tables`，只在原表仍在线、输入表和候选表身份匹配且重新验收通过时继续发布。候选已在线且原输入身份一致就返回已发布。盲目重做交换会把旧表换回。旧批次不能覆盖新版，未结计划挡住新批次，身份异常需人工核对。UUID 识别表，仅凭 UUID 无法发现同表原地改写。
 
 ### 复现和查账
 
@@ -98,3 +98,61 @@ PASS temporary payment database removed
 本例只验证本机单发布者、不可变完整历史和单次查询。未验证多进程并发发布、上游封账、交换语句执行中断电、集群副本、保留期与生产性能。脚本随临时库清除候选和旧表。实际回收前须保留待恢复计划依赖的表和审计凭据。
 
 参考 [增量物化视图](https://clickhouse.com/docs/materialized-view/incremental-materialized-view)、[argMax 的并列语义](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)、[精确去重](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)、[状态合并](https://clickhouse.com/docs/sql-reference/aggregate-functions/combinators)、[Atomic 表身份](https://clickhouse.com/docs/engines/database-engines/atomic)、[EXCHANGE](https://clickhouse.com/docs/sql-reference/statements/exchange) 和 [system.tables](https://clickhouse.com/docs/operations/system-tables/tables)。
+
+<a id="payment-coverage"></a>
+
+## 支付历史只少一天，为什么日报能对上账却少收了钱？
+
+**解决什么业务问题？** 看板从 3100 分变成 1200 分。汇总和验收都读同一张缺失 12 月 18 日的表，双方算出来都是 1200 分。非空、行数相同或者给缺日补零都不能证明数据齐全。
+
+**建议怎么使用？** 来源可能迟交、漏分区或只传了部分修订时，在[重建发布](rebuild.py)前加入[逐日封账检查](coverage_manifest.py)。发布任务预先确定完整的北京日期范围。上游从独立权威账本出具封账清单，下游逐日核对冻结的交付内容。核对失败继续展示上次成功结果和其截止时间，交给上游排查。上游已有可靠的完整性检查时可沿用[原重建流程](#rebuild)，它不额外计算清单。只追加且每笔只到一次时可用本页的增量视图。
+
+### 先约定清单，再接入发布任务
+
+1. 本例为同一支付系统、单一币种、固定商户范围的完整修订历史。首次建库时调用 `init(db, window=(date(2026, 12, 16), date(2026, 12, 21)))`，含 16 日、不含 21 日。日历独立于本次文件；首尾缺日、内部断日、同日重复或顺序错误均拒发。新建计划表增加了 `calendar` 和 `manifest_hash`，旧库需另做迁移，本实验只在新库运行。
+2. [上游样例 upstream](verify_coverage.py) 按独立合成账本生成 `{"batch": 1, "days": [...]}`。每天须有 `day`、`closed: true`、`rows` 和 `sha256`。零笔也要有明确记录，行数为 0、摘要为零字节的 SHA-256。批号必须与发布申请一致。清单必须独立取得，从待核对文件现算的清单无法识别文件本身漏行。
+3. 每个版本按**该版本**的实付秒转北京日。先拒绝同商户、同流水、同版不同内容，完全相同的重投只算一次。逐日核对全部修订，包括被替代的旧版和撤销版。核齐后才按最新版本汇总。所以某天的修订数与当天最终收款笔数可以不同。
+4. 逐行按商户号、收款号、版本、UTC 秒、渠道 UTF-8 字节的大写十六进制、买家号、金额分、是否计入编码。整数用十进制，字段以冒号分隔。按整行字节升序排序，以单个 LF 连接，末尾不加 LF，再计算小写十六进制 SHA-256。ClickHouse 显式排序，避免依赖 `groupArray` 的收集顺序。渠道含中文或冒号也能按此规则核对。
+5. 单发布者执行 `seal(db, batch)` 后调用 `publish(db, batch, manifest=proof)`。清单缺失、非空历史漏日、清单与内容不符或范围外多出一行，均不切换。整批源历史为空仍拒发。完整历史明确撤销所有误记才允许空报表。真实退款另按[资金发生日](../mysql-daily-sales-range/README.md#movement-clock)核算。
+
+### 中断后怎样恢复
+
+- 未记录计划时保留原报表，补齐来源后重新封存为新批次。已记录计划后保存原始清单，通过计划中的日历、清单摘要和表 UUID 核对，不能用改过的清单继续。摘要是核对凭据，无法反推出原清单。
+- 切换前退出，重新取得原清单和不可变输入，重新核对并完成原计划。已切换则确认当前表和原凭据，返回 `active`，避免反向换表。原凭据丢失或表内容变了，暂停并人工核对。脚本故意改坏再恢复测试数据，用来验证保护逻辑，生产不要原地修补已封存表。
+
+### 复现和证据
+
+从仓库根执行，复用本页[固定依赖](requirements.txt)和[重启测试工具](verify_rebuild.py)。前两条命令只需在首次准备环境时执行。
+
+```sh
+python3.13 -m venv .venv-clickhouse
+.venv-clickhouse/bin/python -m pip install --only-binary=:all: -r labs/clickhouse-payment-rollup/requirements.txt
+.venv-clickhouse/bin/python -B labs/clickhouse-payment-rollup/verify_coverage.py
+```
+
+2026-12-18，macOS 26.5 arm64、CPython 3.13.7、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。首批两笔在北京 23:59:59 与次日 00:00，金额分别为 1200 和 1900 分。输出三项依次为收款笔数、总分和去重买家数。
+
+```text
+PASS control without close records: lost Dec 18 accepted, 3100 -> 1200 cents
+PASS explicit zero days + replay + Beijing midnight: 2/3100/1
+PASS missing day, shortened calendar, duplicate, unclosed zero, missing or stale manifest blocked
+PASS wrong payment or buyer, missing withdrawal or old revision, out-of-range row: kept 2/3100/1
+PASS exits 81/82: changed proof or same-UUID input blocked, restored proof exchanged once, 2/3100/2
+PASS corrected day 2/3400/2, empty source blocked, full withdrawal history 0/0/0
+PASS reordered delivery + repeated UTF-8 channel containing colon: 1/900/1
+PASS proof replaced after plan: 900 retained, original proof resumed to 0
+PASS temporary coverage database removed
+```
+
+在测试脚本的 `finish(db)` 完成后、临时库关闭前执行下列查询。第 7 批应显示 `2026-12-16/2026-12-21`、64 和 1。最后一列核对候选表是否已经在线，单凭计划存在无法判断是否完成。
+
+```sql
+SELECT batch, calendar, length(manifest_hash) AS digest_chars, candidate = (
+    SELECT uuid FROM system.tables WHERE database = 'pay' AND name = 'live'
+) AS serving
+FROM pay.plans ORDER BY batch DESC LIMIT 1;
+```
+
+**边界。** 本机使用真实 ClickHouse 引擎和合成账本，未对接真实支付系统或验证清单签名。若权威账本与交付同时漏记同一笔，或两者都错误地宣称某天零笔，下游无法凭摘要找回。排序和精确核对需要额外扫描和内存，只适合单日修订量可控的固定范围小报表。未测滚动窗口、并发发布者、分片集群与停电恢复。
+
+[按时区取日](https://clickhouse.com/docs/sql-reference/functions/date-time-functions) · [groupArray 顺序](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/grouparray) · [arraySort](https://clickhouse.com/docs/sql-reference/functions/array-functions) · [SHA256](https://clickhouse.com/docs/sql-reference/functions/hash-functions) · [表 UUID 与原子交换](https://clickhouse.com/docs/sql-reference/statements/exchange)
