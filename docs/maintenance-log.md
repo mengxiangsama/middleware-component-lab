@@ -6549,3 +6549,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [JetStream 与 SQLite 联调](../labs/nats-jetstream-sqlite/README.md#order-reward)在 macOS 26.5 arm64、Go 1.24.2、NATS 2.12.2、SQLite 3.51.1 运行。换号后仍为 100 分，换人与改分留证。另一单余额写入失败、提交失败后第 3 次投递才入账。双连接并发后共 3 笔奖励、150 分、4 条核查记录、待确认 0。三次竞态检测通过，链接器报告 LC_DYSYMTAB 警告。
 - [Spring Modulith 1.4.14 与 H2 2.3.232](../labs/spring-modulith/README.md#paid-order-check) 的 5 项测试通过。原登记重投后另发同单，仍为 10 分、1 条流水。仅同会员、同步执行器。两种方案均为合成数据，未验证真实支付、退款追缴或多机切换。
 - 保留同期 ClickHouse 运单撤销改动，合并后复核 Skill 元数据、链接、57 个场景和 1017 个标注用例。独立检索能区分换号换人与支付回调商户不符。未安装或调用客户端。根项目 Maven 回归通过 11 项，跳过 3 项。测试进程已退出，独立依赖、临时库与构建产物已清理，无本轮容器。
+
+## 2026-12-19 06:30 北京时间 · 门店查价超限，如何保住其他门店的可用次数
+
+- [报价限流选型](scenarios/quote-request-quota.md)区分按店保护、供应商总量和固定窗口双层计数。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/57e83dfd92af6d389200c3554d51c7d01fa075c1)验证先后获取两个许可时，任一顺序都会在第二步失败时浪费第一个许可。改为 Valkey 一次判断，两项都满足才一起计数。
+- [联调命令与证据](../labs/redisson-shared-rate/README.md#account-and-shop)来自 macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。两轮各 8 项通过。双入口并发 16 次，供应商收到 5 次，每店最多 2 次，另 11 次返回 429。先复现旧配置抢先和计数整键丢失意外放行，再验证 503 拦截与下窗恢复。双层实验用同 JVM 两个客户端和回环 HTTP，单总量另验跨 JVM。未接真实供应商或测试跨机切换。
+- [Bucket4j 8.23.0](../labs/bucket4j-http-quota/README.md) 三项通过，HAProxy 仅引用原日期。根项目 11 项通过，3 项跳过。Skill 元数据与链接检查通过，58 个场景、1027 个标注用例。独立检索区分报价次数与买家同款每日限购，未安装或调用客户端。测试进程均已退出，独立依赖、构建产物与临时 Valkey 已清理，无本轮容器。
