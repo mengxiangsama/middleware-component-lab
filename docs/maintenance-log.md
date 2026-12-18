@@ -6191,3 +6191,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测**：08:00 起在 OpenAI 托管 Debian 13.7 x86_64、Python 3.12.16、openpyxl 3.1.5、PyMySQL 1.1.2、MySQL 8.0.46。联调 `verify-mysql-scoped-waybill.sh` 两次，原解析与 SQLite 登记 18 项回归通过。三个作用域允许 000123，各保留两行共 6 行15件。同号换账户拒绝，跨供应商同账户冲突回滚前一行；123 独立；两个连接真实主键争锁，仅一批提交。[命令和边界](../labs/openpyxl-shipment-text-ids/README.md#mysql-carrier-account-ownership)，未接线上承运商、上传、历史迁移或账户编号回收。
 - **Skill 与清理**：55 场景、797 标注、格式和临时项目发现正反通过，无客户端调用。隔离实例、包、解包、独立依赖、XLSX、数据库和临时数据已清，无 JAR/镜像，不动共享缓存。
 - **发布**：[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/29f87e6211b2c180d85bc651a580e692fdeb14b0) 与本记录非强制更新 main 后核对。
+
+## 2026-12-18 09:00（北京时间）· PostgreSQL 两车原子交换月台时段
+
+**选题**　同步 main 后核对根 README、组件目录、Skill 和近期提交。近期已有 MySQL 运单导入与 OCI 镜像校验；PostgreSQL 月台实验已有整点、共享容量、动态降容和自动选位，但尚未覆盖两辆已分配车辆互换时段。保留原有单车改约，另用[命名排他约束](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT)和 [SET CONSTRAINTS](https://www.postgresql.org/docs/17/sql-set-constraints.html)验证成对改约；对照 [PostgreSQL 官方回归](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/constraints.sql)。
+
+**实测**　OpenAI 管理的 Linux x86_64 云电脑，PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。两次执行 `sh labs/postgres-dock-slot-exclusion/verify.sh` 均通过（含现有回归）。直接更新第一辆触发 `23P01`；延后检查后若最终撞上 C，提交失败且 A/B/C/D 状态不变；真实锁等待期间另一连接只见旧状态，并发反向交换仅一笔成功，A 11 点/B 10 点各升至版本 2，旧版重放、跨台与取消后的交换都不改记录。Skill 目录通过 55 个场景、798 个案例、格式检查及项目发现正反对照，未发起客户端模型轮次。
+
+**范围与清理**　隔离单库，两张同月台单车位预约；未验证实际派车、通知、在线迁移或提交回执。启动前记录 JAR 基线；临时下载 JAR、解压服务端、Python 依赖和数据库进程已清理，仓库 JAR 无新增；无 Docker、没有镜像或容器，不清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/009dd27af4a025e31bc756bd52a3b46292a9c153)。
