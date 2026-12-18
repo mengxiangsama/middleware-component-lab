@@ -6518,3 +6518,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，另在独立临时库执行文档片段。读回 M2 仍为版本 1，跨段 T1 得 3+4，11 点的 T2 得 1+2。检修延长一分钟被拒，缩短后尾段可用。五次真实争锁、超时重试、同号改位与迟到取消均符合预期。旧取消 SQL 可误撤检修，反例已回滚，须停用旧写入端。未验在线迁移、整排停用、跨台调度或真实门禁。
 - 原用例输出一致，含 512 次固定布局试分配。七组隔离反例均检出，恢复后通过。根项目 Maven 3.9.11 验证 11 项通过、3 项跳过。Skill 格式和链接、55 个场景与 996 个标注问题通过。独立检索区分指定位置、共享名额及跨仓门禁缺口，未安装或调用客户端 Skill。
 - 临时服务器退出，数据目录、发行包、测试副本、JAR、驱动与隔离构建已清理。Docker 仅读取清单，镜像、容器和卷与基线相同，一条网络 ID 有变化，未干预。
+
+## 2026-12-19 03:00（北京时间）· SQLite 发货导入保存点不等于回执提交
+
+- 选题：同步 main，读首页、组件、场景、Skill 与最近提交。SQLite 已有先子后父、普通保存点，缺内层 RELEASE 成功却不能确认回执的对照。区别于近期 PostgreSQL 卸货位排程。参考 [延迟外键](https://www.sqlite.org/foreignkeys.html#fk_deferred)、[SAVEPOINT](https://www.sqlite.org/lang_savepoint.html)和 [SQLite 官方外键测试](https://github.com/sqlite/sqlite/blob/master/test/fkey1.test)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、SQLite 3.55.0，`python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 两次各 5 项通过。内层 RELEASE 后仅写连接有回执，缺父运单时外层 COMMIT 失败且事务未结束；回滚后观察端 0。补齐原批才出现运单 101、包裹 501 与一个回执；最外层 SAVEPOINT RELEASE 立即校验。只验本机文件库和独立连接，无外部发货或消息投递。
+- 检索和清理：55 场景、997 用例，Skill 元数据和项目发现有／无通过，无模型调用。本轮 SQLite 临时库和发现目录已删除；没有下载 JAR、生成镜像或共享缓存清理。JAR 基线无差异，无 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cfbe76fe22c541a33c992c8a91b87132e5b92323)。
