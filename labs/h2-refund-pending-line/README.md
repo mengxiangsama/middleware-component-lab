@@ -6,7 +6,7 @@
 
 **建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住本行下一笔，并继续占用原付款额度。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
 
-若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。若一次申请必须整单处理，见[多行合并退款](#batch-refund)。
+若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。整单受理后按渠道结果选择[统一结算](#batch-refund)或[分笔确认](#split-refund)。
 
 准备 JDK 21、curl、sha256sum 或 shasum 和 Maven Central 网络。从仓库根目录运行：
 
@@ -347,7 +347,7 @@ PASS reopen: B pending then success once, 1+999 still full, no tail, all budgets
 
 **解决什么业务问题？** 同一笔付款实收 1000 分，甲行应退 600 分，乙行应退 400 分。另有一笔不在明细里的历史退款 1 分，可用 999 分。若逐行调用 `reserve`，甲行会先提交，乙行才发现余额不足。售后单被拒，甲行却还占着 600 分。用独立连接复核[原逐行调用](https://github.com/mengxiangsama/middleware-component-lab/blob/15faf3400edecf78e565897f5c732b1e6d9060fd/labs/h2-refund-pending-line/Verify.java)可见这一结果。
 
-**建议怎么使用？** 单机 H2 已统一记录同笔付款下所有退款，且这张售后单只能整笔确认成功或失败时，用一个本地事务冻结所有行，再用另一个本地事务统一结算。各行可分别处理时用[逐行申请](#shared-payment)，锁定范围更小。含零分的申请需要[单独验收](#zero-cash-return)，本例拒绝整批。外部允许部分成功时须另建逐项核对与补偿流程。见[退款场景选型](../../docs/scenarios/partial-refund-budget.md#h2-batch)。
+**建议怎么使用？** 单机 H2 已统一记录同笔付款下所有退款，且这张售后单只能整笔确认成功或失败时，用一个本地事务冻结所有行，再用另一个本地事务统一结算。各行可分别处理时用[逐行申请](#shared-payment)，锁定范围更小。含零分的申请需要[单独验收](#zero-cash-return)，本例拒绝整批。支持独立子退款号和部分成功时见[分笔核账](#split-refund)。见[退款场景选型](../../docs/scenarios/partial-refund-budget.md#h2-batch)。
 
 ### 从仓库根复现
 
@@ -409,3 +409,76 @@ PASS final reopen: S SUCCESS, two details, total 1000, both slots free
 - 仅验证真实 H2 本地台账，渠道终态为合成输入。没有实际支付、仓库验收、跨库事务或真实渠道部分成功测试。[进程强停](#crash-recovery)和[提交时断线](#commit-cut)只覆盖原单行流程。
 
 [H2 2.3.232](https://github.com/h2database/h2database/releases/tag/version-2.3.232) · [H2 并发与回滚示例](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [H2 FOR UPDATE](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv) · [JDBC Connection](https://docs.oracle.com/en/java/javase/21/docs/api/java.sql/java/sql/Connection.html)
+
+<a id="split-refund"></a>
+
+## 一张售后单只有部分商品退成，怎么核账？
+
+**解决什么业务问题？** [一张售后单](../../docs/scenarios/partial-refund-budget.md#h2-split)只有全部商品都能占到额度才受理。渠道分笔处理，甲已退 600 分，乙 200 分结果未知，丙 200 分明确失败。既不能重发甲，也不能因为丙失败就放掉乙的额度。
+
+**建议怎么使用？** 同一付款、各行都是正额、每行一笔且能按子号查清结果时，整单冻结，逐笔确认。代价是整单受理要同时锁多行，还要长期保存每笔身份与终态。只有一次整笔结果时选[统一结算](#batch-refund)。允许部分受理时选[逐行冻结](#shared-payment)。零分件走[退件验收](#zero-cash-return)。若只有付款累计额，无法从两条同额明细中认出成功行，应保留未决并核对原始流水。
+
+### 接入售后受理与查单
+
+1. [schema.sql](schema.sql)适用于新库。保留原付款预算、行归属、实付分和全部申请。分笔模式在 `is_batch=TRUE` 的每行保存非空的 `part_ref`，所有分笔引用在这个库内唯一。统一结算的合并行不填该字段。老库要先核账和迁移，不能把历史同号行猜成分笔申请。示例假设同一渠道、商户和币种，子号从专用命名空间分配，不能复用其他退款的外部号。
+2. [BatchRefund.reserveSplit](BatchRefund.java)接收授权后的商品行、件数和子号映射。传空闲自动提交连接，隔离级别为 `READ_COMMITTED`。先按行号排序锁行，再按[共享预算](Verify.java)锁原付款。足额才一起写申请与未决号。原号换序重放返回各行最新状态，子号、行集或件数变化则拒绝。提交后才允许发渠道请求，网络操作在事务外。重复申请或提交异常先查原记录，不能据此重新打款。
+3. 查单端在验签并核实渠道、商户、币种及状态含义后，按原付款号、申请号、行号和子号匹配，核对件数、金额。一次 `settlePart` 先锁该行再锁付款，只修改对应子单与订单行。未知与重复终态返回 `false`，调用方还要查看原状态。超时、查无记录和未通过验真均不能当失败。按原来的子退款号限次退避查询，超限转人工，继续占额。
+4. 仅确认不会迟到成功的失败才释放本行。确认成功但本地回滚时，换连接核实明细后只补账。若同一子号终态相互冲突，停止自动处置，核查渠道流水及关联申请。失败后再申请需要单独审批，示例用独立的逐行申请 C2 演示，未实现审批、自动重发或跨库冲正。
+
+从空的隔离库执行 [schema.sql](schema.sql)，再写入以下合成数据。付款 `pay` 实付 1001 分，另有 1 分已退历史，四行各一件。运行完整脚本时，程序自行建库并准备数据，无需手工插入。
+
+```sql
+INSERT INTO payment_budget (id, paid_cents, prior_refunded_cents) VALUES ('pay', 1001, 1);
+INSERT INTO order_line (payment_id, id, total_units, paid_cents)
+VALUES ('pay','A',1,600), ('pay','B',1,200), ('pay','C',1,200), ('pay','D',1,1);
+```
+
+以下 Java 片段与实验类放在同一默认包，导入 `java.util.List`、`java.util.Map`，用 JDBC 连接 `db` 访问刚才的库。回执为合成输入。
+
+```java
+var items = List.of(new BatchRefund.Item("A", 1), new BatchRefund.Item("B", 1),
+        new BatchRefund.Item("C", 1));
+var refs = Map.of("A", "r1", "B", "r2", "C", "r3");
+var group = BatchRefund.reserveSplit(db, "pay", "S", items, refs);
+// 生产中先在事务外核实每个子号对应的结果。
+BatchRefund.settlePart(db, new BatchRefund.PartResult(
+        "pay", "S", "A", "r1", 1, 600, Verify.Result.SUCCESS));
+BatchRefund.settlePart(db, new BatchRefund.PartResult(
+        "pay", "S", "B", "r2", 1, 200, Verify.Result.UNKNOWN));
+BatchRefund.settlePart(db, new BatchRefund.PartResult(
+        "pay", "S", "C", "r3", 1, 200, Verify.Result.FAILED));
+```
+
+写完后关闭连接并以 `IFEXISTS=TRUE` 重开同一文件库，执行以下查询。A 为 SUCCESS，累计 600 分。B 为 PENDING，未决号 S。C 为 FAILED，累计 0。可用分为 1001 − 1 − 600 − 200 = 200。若此后新增 C2，核账要一起看 C2，不能把订单行的累计值当作 S 的单笔金额。
+
+```sql
+SELECT a.line_id, a.id, a.part_ref, a.cents, a.status, l.pending_id, l.refunded_cents
+FROM refund_attempt a JOIN order_line l ON l.id = a.line_id
+WHERE l.payment_id = 'pay' ORDER BY a.line_id, a.id;
+```
+
+### 运行和验收
+
+从仓库根运行。准备 JDK 21、curl、sha256sum 或 shasum 及 Maven Central 网络。[脚本](verify.sh)核对 H2 JAR 的 SHA-256，编译后用临时文件库执行[业务断言](VerifySplit.java)，退出时清理该目录。上面的查询适用于自行调用片段时保留的库。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --split
+```
+
+2026-12-18，macOS 26.5 arm64、OpenJDK 21.0.5、H2 2.3.232，`WRITE_DELAY=0`。关键输出如下。
+
+```text
+PASS reserved 600+200+200; swapped IDs and wrong modes rejected; duplicate child 23505 rolled back both rows
+PASS after 23513 rollback: two blocked A confirmations, one write, one replay
+PASS A SUCCESS 600, B UNKNOWN holds 200, C FAILED releases 200; history=1, available=200
+PASS reopen: mixed replay, late C failure left C2 held; B confirmed once, C2 settled once
+PASS final reopen: original S paid 800, separate C2 paid 200, pending=0, 1+1000=1001; extra cent denied
+```
+
+- 另一张申请第二行复用已有子号触发 23505，两行都未占用。两笔同额回执互换子号、件数或金额错误、跨付款及混用统一结算均被拒绝。
+- 在甲的订单行上加 CHECK 令写入失败，23513 后另一连接仍见三行未决。移除故障后，借助 [BLOCKER_ID 检查](VerifyBatch.java)证实两个补账连接都等在甲的行锁上。放行后只有一次写入。
+- 关闭全部连接再以 `IFEXISTS=TRUE` 重开，逆序重放原单读回三种状态。新申请 C2 持有丙时重放旧失败，未决号仍为 C2。乙随后确认，丙按新申请结算，重开后成功额共 1000 分，历史 1 分也计入预算，丁再退 1 分被拒。
+- 另从新库执行上述初始化 SQL、Java 调用与只读核账，重开后实得 `A/S/r1/600/SUCCESS/null/600`、`B/S/r2/200/PENDING/S/0`、`C/S/r3/200/FAILED/null/0`。
+- H2 事务、锁等待、约束失败与重开均实测。分笔结果是合成输入，未验证实际渠道通知、支付到账、分笔流程强停或旧库迁移。
+
+参考 [H2 2.3.232 锁与唯一约束](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv) · [隔离级别](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/advanced.html) · [事务测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [JDBC 连接](https://github.com/openjdk/jdk21u/blob/jdk-21.0.5-ga/src/java.sql/share/classes/java/sql/Connection.java)。

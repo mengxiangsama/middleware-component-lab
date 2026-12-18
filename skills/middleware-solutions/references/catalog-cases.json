@@ -4928,6 +4928,43 @@
     ]
   },
   {
+    "question": "一张售后单三行要一起受理，渠道却退成一笔、超时一笔、拒绝一笔，账该怎么记？",
+    "index_cues": ["多行退款整单冻结分笔结算"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/BatchRefund.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/VerifySplit.java", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "有一行查不到退款结果，能否把整单剩下的钱释放出来给其他商品用？",
+    "index_cues": ["分笔退款只释放明确失败行"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/BatchRefund.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/VerifySplit.java", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "两件商品都退两块钱，子退款号传反了，怎样防止记错行？",
+    "index_cues": ["同额子退款号互换"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/BatchRefund.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/VerifySplit.java", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "两名对账员同时补记同一子单，怎样保证成功件数和退款金额只加一次？",
+    "index_cues": ["子退款成功并发补账"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/BatchRefund.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/VerifySplit.java", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "一条明细失败后另开新申请，原售后单迟来的失败回执会清掉它吗？",
+    "index_cues": ["子退款旧失败回执与新申请"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/h2-refund-pending-line/README.md", "labs/h2-refund-pending-line/BatchRefund.java", "labs/h2-refund-pending-line/schema.sql", "labs/h2-refund-pending-line/VerifySplit.java", "labs/h2-refund-pending-line/verify.sh"]
+  },
+  {
+    "question": "渠道只返回一个总退款金额，能按行金额猜出具体哪笔子退款成功吗？",
+    "index_cues": ["按渠道累计金额推断成功子单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["多行退款整单冻结分笔结算"], "scenarios": ["partial-refund-budget"]}
+  },
+  {
     "question": "一张售后单要退 600 和 400 分，付款只剩 999 分，怎样避免先冻住第一行？",
     "index_cues": [
       "合并退款差一分不占额"
@@ -4990,7 +5027,7 @@
     "evidence": [],
     "nearby": {
       "index_cues": [
-        "H2多行合并一笔退款原子提交"
+        "多行退款整单冻结分笔结算"
       ],
       "scenarios": [
         "partial-refund-budget"

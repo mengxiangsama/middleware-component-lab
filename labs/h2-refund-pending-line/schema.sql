@@ -22,6 +22,8 @@ CREATE TABLE refund_attempt (
  status ENUM('PENDING','FAILED','SUCCESS','AWAITING_RETURN','RETURNED_NO_CASH','RETURN_REJECTED') NOT NULL,
  return_ref VARCHAR(96) UNIQUE,
  is_batch BOOLEAN NOT NULL DEFAULT FALSE,
+ part_ref VARCHAR(64) UNIQUE,
+ CHECK (part_ref IS NULL OR (is_batch AND CHAR_LENGTH(TRIM(part_ref)) > 0)),
  CHECK (NOT is_batch OR cents > 0),
  CHECK (
    (cents > 0 AND status IN ('PENDING','FAILED','SUCCESS') AND return_ref IS NULL)

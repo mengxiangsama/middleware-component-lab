@@ -120,6 +120,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 一张售后单必须整单受理时，用[同一付款的多行正额申请](../scenarios/partial-refund-budget.md#h2-batch)，在付款锁前按固定顺序取得全部行锁。见[第二行失败回滚与逆序重试](../../labs/h2-refund-pending-line/README.md#batch-refund)。
 
+整单先受理、渠道分行给结果时，见[一张售后单部分成功](../scenarios/partial-refund-budget.md#h2-split)。用子号核实同额明细，未知行继续占原付款额度。见[重复确认与旧回执对照](../../labs/h2-refund-pending-line/README.md#split-refund)。
+
 [H2 多行退款与零分验收](../scenarios/partial-refund-budget.md#h2-shared-payment)在商品行之外锁原付款，按明细重算可用额。见[付款锁等待、超时后重试和文件重开](../../labs/h2-refund-pending-line/README.md#shared-payment)。
 
 ## SQLite

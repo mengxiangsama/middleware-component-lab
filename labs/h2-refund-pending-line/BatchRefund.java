@@ -1,10 +1,18 @@
 import java.sql.*;
 import java.util.*;
 
-/** One local request per (payment, request ID), with one authoritative cash outcome. */
+/** One local request per (payment, request ID), with either one outcome or a fixed child reference per line. */
 final class BatchRefund extends Verify {
     record Item(String lineId, int units) {}
     record Receipt(long cents, String status, boolean created) {}
+
+    record Group(Map<String, Attempt> lines, boolean created) {
+        Group { lines = Map.copyOf(lines); }
+    }
+
+    // Supply only after verifying the provider, merchant, currency and status semantics.
+    record PartResult(String payment, String id, String lineId, String ref,
+                      int units, int cents, Result outcome) {}
 
     private static TreeMap<String, Integer> normalize(String payment, String id, List<Item> items) {
         if (payment == null || payment.isBlank() || id == null || id.isBlank()
@@ -19,7 +27,7 @@ final class BatchRefund extends Verify {
         return quantities;
     }
 
-    // Both transitions lock the complete set in the same natural String order.
+    // Reserve and whole-batch settlement lock every line in natural String order.
     private static Map<String, Line> lockLines(Connection c, String payment, Set<String> keys)
             throws SQLException {
         var lines = new LinkedHashMap<String, Line>();
@@ -29,10 +37,11 @@ final class BatchRefund extends Verify {
 
     // After the payment lock, read the WHOLE original request, not just overlapping lines.
     private static Map<String, Attempt> load(Connection c, String payment, String id,
-                                             Map<String, Integer> quantities) throws SQLException {
+                                             Map<String, Integer> quantities,
+                                             Map<String, String> refs) throws SQLException {
         var saved = new TreeMap<String, Attempt>();
         try (var q = c.prepareStatement("""
-                SELECT a.line_id,a.units,a.cents,a.status FROM refund_attempt a
+                SELECT a.line_id,a.units,a.cents,a.status,a.part_ref FROM refund_attempt a
                 JOIN order_line l ON l.id=a.line_id
                 WHERE l.payment_id=? AND a.id=? AND a.is_batch
                 """)) {
@@ -44,7 +53,10 @@ final class BatchRefund extends Verify {
                     var part = new Attempt(rows.getInt(2), rows.getInt(3), rows.getString(4));
                     if (!Objects.equals(quantities.get(key), part.units()))
                         throw new IllegalArgumentException("batch contents changed");
-                    if (!saved.isEmpty() && !saved.firstEntry().getValue().status().equals(part.status()))
+                    if (!Objects.equals(refs.get(key), rows.getString(5)))
+                        throw new IllegalArgumentException("batch mode or child reference changed");
+                    if (refs.isEmpty() && !saved.isEmpty()
+                            && !saved.firstEntry().getValue().status().equals(part.status()))
                         throw new IllegalStateException("mixed batch states");
                     saved.put(key, part);
                 }
@@ -62,12 +74,30 @@ final class BatchRefund extends Verify {
 
     static Receipt reserveBatch(Connection c, String payment, String id, List<Item> items)
             throws SQLException {
+        Group group = reserveGroup(c, payment, id, items, Map.of());
+        return receipt(group.lines(), group.created());
+    }
+
+    static Group reserveSplit(Connection c, String payment, String id, List<Item> items,
+                              Map<String, String> childRefs) throws SQLException {
+        if (childRefs == null || childRefs.isEmpty())
+            throw new IllegalArgumentException("missing child references");
+        return reserveGroup(c, payment, id, items, Map.copyOf(childRefs));
+    }
+
+    // An empty map selects one outcome for the entire batch.
+    private static Group reserveGroup(Connection c, String payment, String id, List<Item> items,
+                                      Map<String, String> refs) throws SQLException {
         var quantities = normalize(payment, id, items);
+        if (!refs.isEmpty() && (!refs.keySet().equals(quantities.keySet())
+                || refs.values().stream().anyMatch(ref -> ref.isBlank() || ref.length() > 64)
+                || new HashSet<>(refs.values()).size() != refs.size()))
+            throw new IllegalArgumentException("invalid child references");
         return inTransaction(c, () -> {
             var lines = lockLines(c, payment, quantities.keySet());
             Budget budget = lockPayment(c, quantities.firstKey());
-            var parts = load(c, payment, id, quantities);
-            if (!parts.isEmpty()) return receipt(parts, false);
+            var parts = load(c, payment, id, quantities, refs);
+            if (!parts.isEmpty()) return new Group(parts, false);
             for (var entry : lines.entrySet()) {
                 String key = entry.getKey();
                 if (attempt(c, key, id) != null)
@@ -77,18 +107,17 @@ final class BatchRefund extends Verify {
                 if (cents <= 0) throw new IllegalArgumentException("batch requires positive cash on every line");
                 parts.put(key, new Attempt(units, cents, "PENDING"));
             }
-            Receipt result = receipt(parts, true);
-            checkBudget(c, budget, result.cents);
+            checkBudget(c, budget, parts.values().stream().mapToLong(Attempt::cents).sum());
             for (var entry : parts.entrySet()) {
                 String key = entry.getKey();
                 Attempt part = entry.getValue();
                 update(c, """
-                        INSERT INTO refund_attempt(line_id,id,units,cents,status,is_batch)
-                        VALUES(?,?,?,?,'PENDING',TRUE)
-                        """, key, id, part.units(), part.cents());
+                        INSERT INTO refund_attempt(line_id,id,units,cents,status,is_batch,part_ref)
+                        VALUES(?,?,?,?,'PENDING',TRUE,?)
+                        """, key, id, part.units(), part.cents(), refs.get(key));
                 update(c, "UPDATE order_line SET pending_id=? WHERE id=? AND pending_id IS NULL", id, key);
             }
-            return result;
+            return new Group(parts, true);
         });
     }
 
@@ -99,28 +128,63 @@ final class BatchRefund extends Verify {
         return inTransaction(c, () -> {
             lockLines(c, payment, quantities.keySet());
             lockPayment(c, quantities.firstKey());
-            var parts = load(c, payment, id, quantities);
+            var parts = load(c, payment, id, quantities, Map.of());
             if (parts.isEmpty()) throw new IllegalArgumentException("unknown batch");
             Receipt saved = receipt(parts, false);
             if (cents != saved.cents) throw new IllegalArgumentException("batch amount mismatch");
             if (outcome == Result.UNKNOWN || saved.status.equals(outcome.name())) return false;
             if (!saved.status.equals("PENDING"))
                 throw new IllegalStateException("conflicting terminal outcome");
-            for (var entry : parts.entrySet()) {
-                String key = entry.getKey();
-                Attempt part = entry.getValue();
-                update(c, """
-                        UPDATE refund_attempt SET status=?
-                        WHERE line_id=? AND id=? AND is_batch AND status='PENDING'
-                        """, outcome.name(), key, id);
-                update(c, """
-                        UPDATE order_line SET refunded_units=refunded_units+?,
-                            refunded_cents=refunded_cents+?,pending_id=NULL
-                        WHERE id=? AND pending_id=?
-                        """, outcome == Result.SUCCESS ? part.units() : 0,
-                        outcome == Result.SUCCESS ? part.cents() : 0, key, id);
-            }
+            for (var entry : parts.entrySet())
+                apply(c, entry.getKey(), id, entry.getValue(), outcome);
             return true;
         });
+    }
+
+    static boolean settlePart(Connection c, PartResult evidence) throws SQLException {
+        Objects.requireNonNull(evidence.outcome());
+        if (evidence.payment() == null || evidence.payment().isBlank()
+                || evidence.ref() == null || evidence.ref().isBlank())
+            throw new IllegalArgumentException("missing payment or child reference");
+        return inTransaction(c, () -> {
+            String key = evidence.lineId();
+            line(c, key, true, evidence.payment());
+            lockPayment(c, key);
+            Attempt saved;
+            try (var q = c.prepareStatement("""
+                    SELECT units,cents,status FROM refund_attempt
+                    WHERE line_id=? AND id=? AND is_batch AND part_ref=?
+                    """)) {
+                q.setString(1, key);
+                q.setString(2, evidence.id());
+                q.setString(3, evidence.ref());
+                try (var rows = q.executeQuery()) {
+                    if (!rows.next()) throw new IllegalArgumentException("unknown child");
+                    saved = new Attempt(rows.getInt(1), rows.getInt(2), rows.getString(3));
+                }
+            }
+            if (saved.units() != evidence.units() || saved.cents() != evidence.cents())
+                throw new IllegalArgumentException("child quantity or amount mismatch");
+            Result outcome = evidence.outcome();
+            if (outcome == Result.UNKNOWN || saved.status().equals(outcome.name())) return false;
+            if (!saved.status().equals("PENDING"))
+                throw new IllegalStateException("conflicting terminal outcome");
+            apply(c, key, evidence.id(), saved, outcome);
+            return true;
+        });
+    }
+
+    private static void apply(Connection c, String key, String id, Attempt part, Result outcome)
+            throws SQLException {
+        update(c, """
+                UPDATE refund_attempt SET status=?
+                WHERE line_id=? AND id=? AND is_batch AND status='PENDING'
+                """, outcome.name(), key, id);
+        update(c, """
+                UPDATE order_line SET refunded_units=refunded_units+?,
+                    refunded_cents=refunded_cents+?,pending_id=NULL
+                WHERE id=? AND pending_id=?
+                """, outcome == Result.SUCCESS ? part.units() : 0,
+                outcome == Result.SUCCESS ? part.cents() : 0, key, id);
     }
 }
