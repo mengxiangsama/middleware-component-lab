@@ -4541,11 +4541,54 @@
     "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/unidentified.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_unidentified.py", "labs/nats-mysql-order-timeout/verify_incident.py"]
   },
   {
-    "question": "删掉告警归档流后沿用原名重建，序号和正文都相同，还能自动区分两代坏报文吗？",
-    "index_cues": ["关单告警归档流原名复用自动识别代次"],
+    "question": "关单告警归档流要沿用原名，坏消息的序号和内容都会重复，怎样避免复用已经办完的记录？",
+    "index_cues": ["关单告警归档流同名重建分代留证"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/archive_generation.py", "labs/nats-mysql-order-timeout/archive_generation.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_archive_generation.py"]
+  },
+  {
+    "question": "旧的关单告警消费者迟到确认，新归档里还没写入的第一条为什么从待确认里消失了？",
+    "index_cues": ["关单告警旧消费者迟到确认新归档"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/archive_generation.py", "labs/nats-mysql-order-timeout/archive_generation.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_archive_generation.py"]
+  },
+  {
+    "question": "无编号告警已落库，发确认前同名归档被重建，连标签都照抄，还能沿用旧审批吗？",
+    "index_cues": ["关单坏告警提交后换流标签相同"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/archive_generation.py", "labs/nats-mysql-order-timeout/archive_generation.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_archive_generation.py"]
+  },
+  {
+    "question": "运营批准了新告警归档，但没有建对应的消费者，读取器可不可以自己建一个？",
+    "index_cues": ["关单告警换代缺少已批准的消费者"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/archive_generation.py", "labs/nats-mysql-order-timeout/archive_generation.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_archive_generation.py"]
+  },
+  {
+    "question": "新归档的坏报文证据损坏，旧归档同一位置有一样的原文，能否先确认？",
+    "index_cues": ["关单告警旧代同文不能代替新证据"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/archive_generation.py", "labs/nats-mysql-order-timeout/archive_generation.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_archive_generation.py"]
+  },
+  {
+    "question": "重建关单告警流后再次导入同一个有效事件，会多一张工单或重复退库存吗？",
+    "index_cues": ["关单告警跨代重放同一事件"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/nats-mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/archive_generation.py", "labs/nats-mysql-order-timeout/archive_generation.sql", "labs/nats-mysql-order-timeout/unidentified.py", "labs/nats-mysql-order-timeout/verify_archive_generation.py", "labs/nats-mysql-order-timeout/incident.py", "labs/nats-mysql-order-timeout/integration.py"]
+  },
+  {
+    "question": "同名关单告警归档直接从灾备克隆，连流的创建时间和标签都相同，怎么自动区分？",
+    "index_cues": ["关单告警同创建时间同标签灾备克隆自动识别"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["关单告警归档换名重建"], "scenarios": ["order-unpaid-timeout"]}
+    "nearby": {"index_cues": ["关单告警归档流同名重建分代留证", "关单告警归档换名重建"], "scenarios": ["order-unpaid-timeout"]}
+  },
+  {
+    "question": "事前未登记关单告警归档身份，删流后沿用原名重建，仅凭相同的流名、序号和正文能自动区分两代坏报文吗？",
+    "index_cues": ["未登记关单告警归档身份仅靠同名同序号同文自动识别"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["关单告警归档换名重建", "关单告警归档流同名重建分代留证"], "scenarios": ["order-unpaid-timeout"]}
   },
   {
     "question": "商城 SKU 规格数量不固定，只选颜色却只剩一个尺码有库存，可以直接加购吗？",

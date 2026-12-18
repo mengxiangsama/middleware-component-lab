@@ -289,7 +289,9 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [发布后被保留上限淘汰](../scenarios/shipment-outbox-event.md#receipt-retirement)时，从保留的 SQL 正文补发，核对业务 Inbox 才归档。
 
-[关单告警处理器离线](../scenarios/order-unpaid-timeout.md#advisory-store)时，预建文件流留存耗尽事件。确认仍是原流才能按序号查证。需要保留处理进度时，[在 MySQL 写工单后再确认](../scenarios/order-unpaid-timeout.md#incident-ticket)。同号异文阻塞消费时可选[保留冲突原文后继续投递](../scenarios/order-unpaid-timeout.md#ticket-conflict)。[缺少事件 ID 或正文损坏](../scenarios/order-unpaid-timeout.md#unidentified-alert)时可按归档流位置留证，见[重投与积压恢复实测](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。[原消息缺失与独立补扫实测](../../labs/nats-mysql-order-timeout/README.md#advisory-store)。
+[关单告警处理器离线](../scenarios/order-unpaid-timeout.md#advisory-store)时，预建文件流留存耗尽事件。确认仍是原流才能按序号查证。需要保留处理进度时，[在 MySQL 写工单后再确认](../scenarios/order-unpaid-timeout.md#incident-ticket)。同号异文阻塞消费时可选[保留冲突原文后继续投递](../scenarios/order-unpaid-timeout.md#ticket-conflict)。[缺少事件 ID 或正文损坏](../scenarios/order-unpaid-timeout.md#unidentified-alert)时，流名不复用可按归档位置留证，见[重投与积压恢复实测](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。[原消息缺失与独立补扫实测](../../labs/nats-mysql-order-timeout/README.md#advisory-store)。
+
+[告警归档同名重建](../scenarios/order-unpaid-timeout.md#archive-generation)时，复用消费者名可能让旧确认跳过新消息。见[按代绑定及迟到确认对照](../../labs/nats-mysql-order-timeout/README.md#archive-generation)。
 
 [到期唤醒 + 独立补扫](../scenarios/order-unpaid-timeout.md)：JetStream 单次排程负责发唤醒，MySQL 事务决定是否关单。见 [真实 Broker + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)。
 

@@ -197,7 +197,7 @@ PASS broker stopped: scan=[11, 13], each stock 7/11 -> 10/15 once, next=[]
 
 **解决什么业务问题？** 告警消费者一次只允许一条未确认。第一条连 JSON 都解析不了，后续真实工单就会积压。直接丢弃会失去追查依据，用正文去重又会把两个位置上的相同告警合并。
 
-**建议怎么使用？** 只有来源受控、每次新建归档流都能分配从未使用过的名字、且允许事后复核时，才启用下述隔离。不能满足时，保留暂停确认并通知值班人员。已有相同事件 ID 但原文不同，走[冲突隔离](#ticket-conflict)。仅需保障关单，可直接做[订单补扫](../../docs/scenarios/order-unpaid-timeout.md)，无需为此引入工单。
+**建议怎么使用？** 只有来源受控、每次新建归档流都能分配从未使用过的名字、且允许事后复核时，才启用下述隔离。需要复用流名时见[归档换代](#archive-generation)。不能证明归档身份时，暂停确认并通知值班人员。已有相同事件 ID 但原文不同，走[冲突隔离](#ticket-conflict)。仅需保障关单，可直接做[订单补扫](../../docs/scenarios/order-unpaid-timeout.md)，无需为此引入工单。
 
 ### 接入
 
@@ -240,3 +240,80 @@ PASS broker stopped: scan=[11], stock 7/11 -> 10/15 once, next=[], paid and futu
 首条第 2 次投递触发 MySQL 错误，第 3 次提交后刻意断开且未 ACK。第 4 次分别改坏三项证据，均拒绝确认，再从已知样本恢复。第 5 次确认后，后续工单与四份证据并存。只在实验中移除已消费完的旧流，换新名再投同文验证序号 1 的独立性。停止 Broker 后，补扫才将订单 11 从待付改为已关。未实测数据库提交回包丢失、并发隔离、权限配置、人工裁决或同名重建识别。若旧名复用且序号与内容相同，这套键无法辨别两代报文。
 
 官方资料与示例见 [消费配置](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/consumers.md) · [投递元数据与同步确认](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/aio/msg.py) · [客户端联调示例](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/tests/test_js.py) · [耗尽告警](https://docs.nats.io/learn/monitoring/advisories-and-events) · [二进制原文](https://dev.mysql.com/doc/refman/8.0/en/blob.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html) · [注入写入失败](https://dev.mysql.com/doc/refman/8.0/en/signal.html)。
+
+<a id="archive-generation"></a>
+
+## 关单告警归档沿用原名，旧消费者还能确认新流的消息吗？
+
+**解决什么业务问题？** 值班系统刚把一条坏告警保存到 MySQL，JetStream 归档就被删除并沿用原名重建。若序号和原文也相同，新报文可能继承旧记录的 RESOLVED。即使修复了证据主键，复用同名持久消费者时，旧请求的迟到确认仍可能让新消息从待确认列表消失。
+
+**建议怎么使用？** 能换流名就用[原有不复用流名的方案](#unidentified-alert)。必须沿用原名时，把归档身份同时用于存证和选择消费者。前提是归档来源可信，能在启用消费前登记每一代，能阻止旧消费者名被重新分配。没有这些条件应暂停消费并人工核对。只求订单最终关掉时，直接采用[独立补扫](../../docs/scenarios/order-unpaid-timeout.md)。归档工单用于追查失败。
+
+### 归档和消费接入
+
+1. **部署端**在受控账户和默认 JetStream 域预建文件流，单一主题为 [ADVISORY](verify_max_deliver.py)，`no_ack=True` 控制归档接收时的发布回执。流元数据设 `expiry.archive` 业务标签。将稳定的来源键、流名、标签和原始 `created` 随部署审批独立保存。用 [describe](archive_generation.py) 读取服务端原值。保留小数秒精度，不转换成秒级时间。在本例中来源、标签和时间串须通过 [identity_part](incident.py)，流名只用 1 到 64 位 ASCII 字母、数字、下划线或短横线。
+2. **每代单独建消费者**。按 [ApprovedArchive.durable](archive_generation.py) 从四个字段派生消费者名。预建 `DeliverPolicy.ALL`、显式确认、每次最多一条待确认、无限重投的持久拉取消费者，不过滤子主题，读取完整正文。见[实验里的 provision](verify_archive_generation.py)。这里确认的是消费结果，独立于发布回执。样例的确认等待为 1 秒，仅用于加速重投。
+3. **MySQL** 使用 [incident.sql](incident.sql) 和 [archive_generation.sql](archive_generation.sql)。新表保留来源、流名、标签、创建时间及归档序号五个键字段。[旧表](unidentified.sql) 只供原路径及对照实验。切换前停旧入口，核对存量并处置尚未确认的投递。两张表互不迁移，重读旧归档可能把已在复核的记录重新列为 OPEN。不能按当前流的创建时间补填历史证据。
+4. **值班服务**从已批准记录读四个字段，使用同一来源的 nats-py 连接 `nc` 和独占空闲 PyMySQL 连接 `db`（autocommit，元组游标）。以下是异步消费一条的步骤。正常循环复用绑定，退出时取消订阅，超时和退避由调用方处理。
+
+```python
+from archive_generation import ApprovedArchive
+
+plan = ApprovedArchive(source, archive, label, created)
+sub = await plan.bind(nc)
+msg, = await sub.fetch(1, timeout=5)
+outcome = await plan.handle(nc, db, msg)
+```
+
+[读取器](archive_generation.py)只绑定已存在的消费者，绑定前、写库前、提交后确认前均核对标签和创建时间。消息还须符合预期流名、消费者、主题和有效序号。最后一次核对和 ACK 之间仍可能换流，因此旧消费者名必须永不复用。禁止从备份导回旧消费者名。消费者配置只在绑定时校验，运行期间不要改动配置、标签或重建同名消费者。拉取和处理使用同一条受控连接。不能用每次重试时读到的最新流信息自动替换旧审批。
+
+### 失败和恢复
+
+- **换流或身份不明**　停止确认，保留已提交的旧证据。核对旧归档剩余消息与新流来源，经批准后再切换。旧投递不能传给新消费者补确认。删除归档前未保存的内容无法靠新流还原。
+- **写入失败或回包不明**　[存证事务](unidentified.py)仅隔离指定格式的缺 ID 或损坏报文。写入失败回滚。提交结果不明时弃用连接，换连接等待重投。相同主键需核对主题、原因和原始字节，不符则停止确认并从可信留档复核。已提交但 ACK 超时也按同一套逻辑恢复。
+- **有效告警跨代重放**　[工单](incident.py)继续用来源和事件 ID 去重，原文一致保留人工进度，同号异文在此入口暂停。工单不填订单号。若重建的是原到期提醒流，另看[为什么不能按序号找原订单](#incident-ticket)。
+
+### 运行和核对
+
+在仓库根用非 root 用户运行。需要 Python 3.11+ 且开启断言，另需 pip、curl、tar，macOS arm64 上需 shasum。[脚本](verify.sh)使用独立回环端口和临时数据，下载并校验 [MySQL](../mysql-commission-settlement/mysql-macos-env.sh) 与 [NATS](nats-env.sh) 的固定发行包。实验会删除并重建自己的临时归档，不对外部实例执行。
+
+```sh
+sh labs/nats-mysql-order-timeout/verify.sh --archive-generation
+```
+
+[实验](verify_archive_generation.py)复用[投递耗尽流程](verify_quarantine.py)。订单 11、13 各两次关单回滚，收集服务器产生的两条耗尽告警。再用独立测试归档按指定位置回放，坏报文由实验注入。提交后的异常在客户端显式注入，换流、确认、重投和读写均使用真实组件。
+
+| 对照 | 实际观察 |
+| --- | --- |
+| 两代都只投一条坏消息，复用流名及消费者名 | 旧请求迟到确认后，新消费者确认位置从 0 变 1，待确认从 1 变 0，此时新请求未处理完 |
+| 只改为每代独立消费者 | 旧确认未送达时位置仍是 0，待确认 1，只有新消费者确认后才到 1 |
+| 两代的第 2 条均为相同坏报文，连标签也相同 | 旧表只剩一条 RESOLVED。新表分别保留旧 REVIEWING 与新 OPEN。换流发生在旧代证据提交后、确认前，旧处理器停止确认 |
+| 新证据提交后中断，再故意改坏新行 | 即使旧行原文相同也拒绝确认。仅从已知测试样本修复，再次重投未多写，后续有效事件正常建单 |
+| 同一有效事件跨代出现，另一个事件随后送达 | 一张 REVIEWING、一张 OPEN，均未绑定订单。最终确认到序号 3，待投递和待确认为零 |
+| Broker 停机 | 由 [scan_once](integration.py) 补关 11、13 号，各自两项库存从 7/11 回到 10/15，复扫为空，已付款和未来到期订单未动 |
+
+脚本自动断言并清理。要在[独立观察连接](verify_archive_generation.py)核账，可在清理前、最后一次补扫前执行以下 SQL。预期两条证据的创建时间不同，原文十六进制都是 `7B2274797065223A`。两种工单状态各一张，关联订单数均为 0。
+
+```sql
+SELECT source_key, archive_name, archive_label, stream_created, archive_seq, status,
+       HEX(raw_payload) AS payload_hex
+FROM expiry_archive_evidence
+WHERE source_key='lab.account.default' AND archive_name='EXPIRY_INCIDENTS'
+ORDER BY stream_created, archive_seq;
+
+SELECT status, COUNT(*) AS tickets, COUNT(order_id) AS bound_orders
+FROM expiry_ticket GROUP BY status ORDER BY status;
+```
+
+2026-12-18，macOS 26.5 arm64，CPython 3.13.7、NATS Server 2.15.3 单节点文件存储、nats-py 2.13.0、MySQL 8.0.46 InnoDB 回环 TCP/TLS、PyMySQL 1.1.2。隔离发行包和重新下载两种运行均通过，独立副本运行接入片段与核账 SQL。分别忽略创建时间、复用消费者名、取消提交后核对、从主键去掉创建时间、放过原文不符，五个改动都让实验失败。关键输出如下。
+
+```text
+PASS fixed durable: late completion advanced the new floor 0 -> 1, unacked 1 -> 0
+PASS distinct durable: late completion left new floor=0, unacked=1 until current ACK
+PASS damaged new evidence: matching old bytes did not authorize ACK; floor=1
+PASS redelivery: two evidence rows, one REVIEWING ticket plus one OPEN, floor=3, pending=0
+```
+
+旧归档与新归档若连标签和创建时间都一致，这套方法不能分辨。未验证同身份灾备克隆、集群故障、跨机部署、生产权限与审批、数据库提交回包真实丢失、历史迁移或自动死信重投。不能凭告警直接关单、重复还库存或判断支付渠道结果。
+
+官方资料见 [流元数据](https://docs.nats.io/nats-concepts/jetstream/streams)、[消费者确认](https://docs.nats.io/nats-concepts/jetstream/consumers)、[服务端创建时间与 ACK 主题](https://github.com/nats-io/nats-server/blob/v2.15.3/server/jetstream_api.go)、[绑定已有消费者的测试](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/tests/test_js.py)、[客户端确认实现](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/aio/msg.py)和 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

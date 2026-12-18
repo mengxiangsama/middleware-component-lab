@@ -123,12 +123,26 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 **解决什么业务问题？** 第一条告警解析失败或缺少 ID，单条在途的告警消费者反复收到它，后面订单的耗尽告警无法建单。需要先保留坏消息，再让后续工单继续。
 
-**建议怎么使用？** 来源可信、每次新建归档流都能换用唯一新名、允许稍后复核时，可按归档位置留证。否则暂停确认并人工排查。已有 ID 的[同号异文](#ticket-conflict)另有处理路径。若只需保证最终关单，优先独立扫描订单表，省去告警归档与复核成本。
+**建议怎么使用？** 来源可信、每次新建归档流都能换用唯一新名、允许稍后复核时，可按归档位置留证。必须沿用流名时，先看[归档换代和迟到确认](#archive-generation)。缺少可信身份时暂停确认并人工排查。已有 ID 的[同号异文](#ticket-conflict)另有处理路径。若只需保证最终关单，优先独立扫描订单表，省去告警归档与复核成本。
 
 1. JetStream 预先归档耗尽告警。[读取器](../../labs/nats-mysql-order-timeout/verify_incident.py)拉取后调用 [handle_delivery](../../labs/nats-mysql-order-timeout/unidentified.py)。[解析器](../../labs/nats-mysql-order-timeout/incident.py)将有效事件写入[工单表](../../labs/nats-mysql-order-timeout/incident.sql)，只对解码失败或指定结构缺 ID 的正文启用[隔离表](../../labs/nats-mysql-order-timeout/unidentified.sql)。
 2. MySQL 以可信来源、归档流名和归档流序号定位原文。同文不同位置分别保留。重投核对主题、原因和字节，保留人工进度，提交后再 ACK。写入失败或证据冲突不确认。同名重建可能误合并，无法保证换名时禁用此路径。
 3. 运行 `sh labs/nats-mysql-order-timeout/verify.sh --unidentified`，见[运行入口](../../labs/nats-mysql-order-timeout/verify.sh)、[断言](../../labs/nats-mysql-order-timeout/verify_unidentified.py)和[依赖、配置与实测输出](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。2026-12-15，单节点 JetStream 2.15.3 + MySQL 8.0.46，四条人工坏报文独立留存，提交后断线重投未重复建记录，随后真实耗尽告警首次投递建单，积压归零。未验证人工裁决。
 4. 工单仍未绑定订单。停止 Broker 后，[独立扫描](../../labs/nats-mysql-order-timeout/integration.py)才关掉订单 11，库存从 7/11 恢复至 10/15 一次。支付结果不明时先对账，不能凭坏消息释放库存。
+
+<a id="archive-generation"></a>
+
+## 告警归档流同名重建，怎样避免新坏消息沿用旧处理状态或被旧消费者确认？
+
+**解决什么业务问题？** 关单提醒达到投递上限，值班系统从告警归档建工单。重建归档后，流名、序号、标签和损坏的原文都可能与旧记录相同。仅用旧键，新消息会被判为已处理。即使数据库分开留证，复用同名消费者时，旧请求的迟到确认也可能跳过新消息。
+
+**建议怎么使用？** 能换名时优先用[每代唯一的物理流名](#unidentified-alert)。必须复用归档流名、能提前登记归档身份并独立管理消费者时，用[按代绑定的读取器](../../labs/nats-mysql-order-timeout/archive_generation.py)。仅需最终关单时保留独立补扫即可。若缺可信登记或连创建时间都一样，暂停确认并人工核对。
+
+1. 部署时固定来源、流名、业务标签和服务端创建时间原串。JetStream 为每代预建独立持久拉取消费者。处理器只绑定已批准的消费者，写库前和确认前再核对归档身份。
+2. 无 ID 的坏消息在 [MySQL 新表](../../labs/nats-mysql-order-timeout/archive_generation.sql) 按归档身份和序号[留证](../../labs/nats-mysql-order-timeout/unidentified.py)。同代重投核对原文，复用处理进度。有效事件仍按[来源和事件 ID](../../labs/nats-mysql-order-timeout/incident.py) 去重。两条路径都不能据此修改订单，原到期流同名重建后找错订单另看[工单关联边界](#incident-ticket)。
+3. 在仓库根执行 `sh labs/nats-mysql-order-timeout/verify.sh --archive-generation`。见[故障注入与业务断言](../../labs/nats-mysql-order-timeout/verify_archive_generation.py)及[接入代码、核对 SQL 和实测输出](../../labs/nats-mysql-order-timeout/README.md#archive-generation)。相同序号 2 留下旧 REVIEWING、新 OPEN 两行。旧消费者的迟到确认不能推进新消费者的确认位置。
+
+2026-12-18，macOS arm64，单节点 JetStream 2.15.3 与 MySQL 8.0.46 联调。用两条实际产生的告警重放和合成坏报文验证同名重建、提交后切换及重投。Broker 停机后补扫只关 11、13 号，各归还一次库存。未验同身份灾备克隆、未归档原文恢复、多主机或真实支付。
 
 <a id="quartz-misfire-close"></a>
 
