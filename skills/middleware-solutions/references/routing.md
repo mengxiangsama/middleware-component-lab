@@ -122,6 +122,7 @@
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 CSV 解析零错误，票数件数都对却换单、调仓或错分件数 | [DuckDB 逐票核对](../../../docs/scenarios/shipment-file-import.md#csv-manifest) | 先确认有独立的运单号、件数和仓库明细。仅有总数无法验单。单个文件库更新报表，实际交运登记另查。 |
 | 发货 Excel 首条正确但末行消失，或行数件数都对却换了一张运单 | [工作表范围与出库清单](../../../docs/scenarios/shipment-file-import.md#short-sheet-range) | 单表先查实际行，再按独立清单核对编号、件数与重复次数。若单文件接口收到多份，查 multipart 校验。多读其他页查页签选择。 |
+| 发货表与清单吻合但右侧多一票、隐藏第二列数量、重传被拒 | [两列模板额外内容](../../../docs/scenarios/shipment-file-import.md#strict-columns) | 先确认是否只允许两列，再查指定页各行的实际内容。区别于漏读末行、隐藏页或 HTTP 重复字段。含义不明先核对模板。 |
 | 更换发货批次号重复登记同一运单，或两批争用一票 | [按供应商限制跨批运单](../../../docs/scenarios/shipment-file-import.md#waybill-ownership) | 只适用于保留全量明细且一票只归一批的供应商。同批可多行，跨账户回收重发未验。按包裹签收另查子母单。 |
 | 同批发货分几份表，漏一份、分仓错配或最后一份入库失败 | [分片清单与整批登记](../../../docs/scenarios/shipment-file-import.md#multi-file-batch) | 两列 XLSX 已暂存时核对各仓清单，SQLite 一次提交。Spring 单文件接口拒绝多份，尚无多文件上传到 MySQL 的联调证据。 |
 | 撤回缺仓发货表、迟到末份撞取消、取消回包丢失或清理回滚 | [未齐批次取消与清理](../../../docs/scenarios/shipment-file-import.md#cancel-workbooks) | 适用分次交表的未齐批次。已登记要核对原回执，承运商撤单和原号复用未验。 |

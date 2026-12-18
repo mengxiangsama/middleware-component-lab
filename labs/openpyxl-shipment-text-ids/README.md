@@ -6,7 +6,7 @@
 
 ## 怎么使用
 
-模板的可见 `shipments` 工作表前两列是 `shipment_id` 和 `quantity`。源端写入原始编号字符串，数量写正整数。改成文本显示格式或调用 `str(cell.value)` 无法还原已数值化的长号。
+模板的可见 `shipments` 工作表只允许 `shipment_id` 和 `quantity` 两列有值。遇到重复列或右侧第二块表，见[严格验列与重传](#strict-columns)。源端写入原始编号字符串，数量写正整数。改成文本显示格式或调用 `str(cell.value)` 无法还原已数值化的长号。
 
 准备包含 sqlite3 的 Python 3.9+，在独立虚拟环境中从仓库根运行以下命令。测试会在临时目录生成并重读真实 XLSX，无需 Excel 客户端。
 
@@ -18,7 +18,7 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 <a id="batch-integrity"></a>
 ## 文件里少读一行，还是供应商少发了一行？
 
-1. 在文件接收后、业务写入前调用 [`read_shipments(path)`](import_shipments.py)。只读打开工作簿，保留公式类型。先用 `reset_dimensions()` 清除内存中的行列上限，再用 `iter_rows(min_row=1, min_col=1, max_col=2)` 从表头读到最后一条实际记录。即使声明是看似合理的 `A1:B2` 也重扫，原文件不变。A、B 均空的行跳过，其他行遇错按物理坐标抛出 `ValueError`，不返回前面已读的记录。
+1. 在文件接收后、业务写入前调用 [`read_shipments(path)`](import_shipments.py)。只读打开工作簿，保留公式类型。先用 `reset_dimensions()` 清除内存中的行列上限，再用 `iter_rows()` 从表头读到最后一条实际记录，先检查额外列。即使声明是看似合理的 `A1:B2` 也重扫，原文件不变。A、B 均空的行跳过，其他行遇错按物理坐标抛出 `ValueError`，不返回前面已读的记录。
 2. 要验收整批时，直接调用同文件的 `read_verified_shipments(path, manifest)`。它先检查外部清单，再复用上述读取逻辑。清单由独立的出库记录提供，例如 `[("000123", 2), ("2127309374354919425-1", 5)]`。用 [Counter](https://docs.python.org/3/library/collections.html#collections.Counter) 比较每个「原文编号、件数」组合出现的次数，允许换序，返回顺序仍跟工作表一致。不要用待验文件自己生成清单。空清单只与零条有效数据行匹配。
 3. 不符时暂停该批，向源端核对并重新导出。文件中真正没有的行无法重扫恢复。重复上传的幂等、并发写入和冲突回滚由下游负责，参见[发货导入方案](../../docs/scenarios/shipment-file-import.md)。单表读取函数不写库，重复行也不会自动合并。
 
@@ -31,7 +31,7 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 | 源表确实只有第一条，清单有两条 | 只读返回 1 行，清单验收报 `missing=1, unexpected=0` |
 | 总数都是 3 行 6 件 | `000123` 和 `123` 仍区分。替换一条或改变一次重复归属时报 `missing=1, unexpected=1`。两条分配件数不符时报 `missing=2, unexpected=2`。这两项统计的是记录条数 |
 
-另见 [A1:A1 范围和真缺行对照](../openpyxl-shipment-dimension/README.md) 与 [3.1.5 只读迭代实现](https://foss.heptapod.net/openpyxl/openpyxl/-/raw/3.1.5/openpyxl/worksheet/_read_only.py)。本例只查指定页的前两列，完整结果和清单驻留内存。大文件需另设体积、行数和处理时间上限并隔离暂存。原单表实验未验证真实供应商模板、清单可信来源、网络上传或数据库联调。
+另见 [A1:A1 范围和真缺行对照](../openpyxl-shipment-dimension/README.md) 与 [3.1.5 只读迭代实现](https://foss.heptapod.net/openpyxl/openpyxl/-/raw/3.1.5/openpyxl/worksheet/_read_only.py)。2026-12-14 的版本只查指定页的前两列，现行版本同时检查额外列，完整结果和清单驻留内存。大文件需另设体积、行数和处理时间上限并隔离暂存。原单表实验未验证真实供应商模板、清单可信来源、网络上传或数据库联调。
 
 ## 怎么核对结果
 
@@ -46,6 +46,55 @@ python3 -B -m unittest discover -s labs/openpyxl-shipment-text-ids -v
 若源文件已经丢失精度，需回原始系统重新导出，不能从显示格式还原。本实验不验证所有电子表格程序的显示行为。
 
 - [openpyxl 官方教程](https://openpyxl.readthedocs.io/en/3.1/tutorial.html#loading-from-a-file) · [只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [官方字符串转写源码](https://openpyxl.readthedocs.io/en/3.1/_modules/openpyxl/compat/strings.html)
+
+<a id="strict-columns"></a>
+
+## 清单完全匹配，为什么还漏掉右侧一组运单？
+
+**解决什么业务问题？** 西仓交来的表中，A、B 列与出库清单逐条一致。另一列同名件数被隐藏，或在空行右边的 C4、D4 又贴了一票。旧读法把迭代上限设为 B，根本见不到这些内容。本次复现中，隐藏的 C2 写了 99，首次上传仍返回 201。换成右侧多一票 `000999`、7 件的文件后，旧接口甚至返回 200 重放，数据库仍为 4 行 8 件。
+
+**建议怎么使用？** 只在双方明确约定可见的 `shipments` 页只有两列业务值时使用。把整行检查放在[读取器](import_shipments.py)中，先排除额外内容，再校验原文编号、正整数件数及独立清单。额外列可能是另一批，也可能是备注，不能擅自并入或忽略。允许备注或附加字段时应另定有版本的列清单。需要区分同名表头的 Java 项目可参考 [POI 中文模板](../poi-shipment-literal-id/README.md#duplicate-headers)。
+
+### 如何接入与重试
+
+- [只读迭代](https://openpyxl.readthedocs.io/en/stable/optimized.html)先重置工作表声明范围，调用 `iter_rows()` 时不指定列上限。表头、普通行以及 A、B 均空的行，先查 C 列及其右侧。按 openpyxl 返回的值判定，非 `None` 一律报告首个多余坐标，含隐藏列、0、布尔假、空格和公式。保留 `data_only=False`。仅带格式而值为空的列放行。缺行或短行补空单元格，缺件数仍报 B 列原坐标。
+- [一次交两仓](shipment_http.py)在开写事务前验完两份。若第二份不合格，修好后按原批号重新提交两份。重传也先验表，坏表不能凭相同的前两列取到重放成功。遇到响应丢失先 GET 查回执。新旧回执的摘要均只绑定验过的业务行，不足以证明历史文件没有额外列。
+- [分次交表](resume_http.py)时已验东仓仍待收齐，只需补正西仓。旧程序已暂存的行没有保留右侧内容，切换前先隔离旧批并核对原件。旧版已登记的批次需按原文件和原始出库记录对账，不能清空回执重新登记。
+- [按字节续传](byte_http.py)先确认字节完整，提交时才验表。错误文件留在 `READY`，原样重试不会修好。按[文件绑定规则](#byte-resume)核对旧批并为改过的文件使用新的上传身份。旧版已提交的文件再提交会重放回执，不能替代重新验原件。
+
+### 怎么验证
+
+在独立 Python 3.11+ 环境中，从仓库根运行。使用合成工作簿、回环随机端口和临时 SQLite 文件库。
+
+```sh
+lab=labs/openpyxl-shipment-text-ids
+python3 -m pip install -r "$lab/requirements-http.txt"
+python3 -B -m unittest discover -s "$lab" -v
+python3 -B "$lab/verify_http.py"
+python3 -B "$lab/verify_resume.py"
+python3 -B "$lab/verify_bytes.py"
+```
+
+**2026-12-19 北京时间，macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5、et-xmlfile 2.0.0、Werkzeug 3.1.9、SQLite 3.50.4。** [本地测试](test_import_shipments.py)与原整批测试共 21 项。声明从 A1:H5 缩到 A1:B2，仍拒绝 G5，文件字节不变。仅带样式的 C1、E2、J5 不影响 A5 的前导零。另见[同次提交](verify_http.py)、[分次补交](verify_resume.py)和[字节提交](verify_bytes.py)的实测输出。
+
+```text
+PASS width HTTP: hidden/side=400 GET=404 rows=0 corrected=201 bad retry=400 clean retry=200 receipt=1 rows=4 pieces=8
+PASS width resume: east=202 west=400 missing=west corrected=201 pending=0 bad retry=400 clean retry=200 rows=4 pieces=8
+PASS width bytes: matching digest=READY commit twice=400 blocks retained receipts=0 rows=0
+```
+
+在测试库关闭前，另一连接查询以下两项。一次交两仓坏表得到 0、0 行 0 件。纠正后得到 1、4 行 8 件，再传坏表或重放合规文件均不改变结果。分次交表失败后 `pending_shipment_part` 只有东仓。按字节上传的坏表两次提交均无回执。
+
+```sql
+SELECT count(*) FROM shipment_batch;
+SELECT count(*), coalesce(sum(quantity), 0) FROM shipment_entry;
+```
+
+- 另跑 `python3 -B labs/openpyxl-shipment-text-ids/verify_bytes.py --large`。第 51 块写入中断后从 50,000,000 字节继续，登记 420,000 行、840,000 件，逐行核对通过。取消、到期、归档、运单归属也已回归。
+- [承运账户回归](verify_mysql_scoped_waybill.py)另在本机隔离的 MySQL 8.4.13 Linux arm64 容器上调用 `exercise`，PyMySQL 1.1.2。旧批和新批都在 C4 被拒绝，仍为 5 份回执、8 行、23 件，干净旧表重放成功。[原 Linux 命令](#mysql-carrier-account-ownership)限定其对应环境，本轮未运行该下载脚本。
+- 增加了对实际宽度的扫描，需控制输入体积、行列规模和处理时间。只验约定来源的规范 XLSX 和指定页，其他页、图形、批注、无序或重复 XML 坐标、真实供应商文件、历史补录与废弃块清理未验证。
+
+[只读工作表实现](https://foss.heptapod.net/openpyxl/openpyxl/-/raw/3.1.5/openpyxl/worksheet/_read_only.py) · [openpyxl 3.1.5](https://pypi.org/project/openpyxl/3.1.5/) · [选项与公式](https://openpyxl.readthedocs.io/en/stable/api/openpyxl.reader.excel.html) · [Werkzeug 重复字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/#werkzeug.datastructures.MultiDict) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [返回场景](../../docs/scenarios/shipment-file-import.md#strict-columns)
 
 <a id="multi-file-batch"></a>
 ## 同一批发货分成两份同名 Excel，怎样一起验收和登记？

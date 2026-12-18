@@ -177,6 +177,18 @@ class ByteTest(UploadFixture):
             self.assertEqual(self.totals(), (len(self.spec.blocks), 1, 4, 8))
         print("PASS opt-in single-batch supplier: second file 409, original ledger intact")
 
+    def test_valid_digest_does_not_approve_extra_columns(self):
+        body = workbook([*ROWS, (None, None, "000999", 7)])
+        self.spec = freeze_file(BytesIO(body), 1024)
+        with self.listen():
+            self.assertEqual(self.transfer(BytesIO(body))["state"], "READY")
+            for _ in range(2):
+                self.call(400, commit=True)
+                self.assertEqual(self.resume(len(body))["state"], "READY")
+                self.assertEqual(self.totals(), (len(self.spec.blocks), 0, 0, 0))
+        print("PASS width bytes: matching digest=READY commit twice=400 "
+              "blocks retained receipts=0 rows=0")
+
     def test_matching_bytes_wrong_waybill(self):
         with self.listen(ROWS[:-1] + [("wrong", 3)]):
             self.transfer(BytesIO(self.body))

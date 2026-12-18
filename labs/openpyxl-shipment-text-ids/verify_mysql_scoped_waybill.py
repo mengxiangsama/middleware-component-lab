@@ -91,6 +91,21 @@ def exercise(config, data):
         assert sql(see, "SELECT COUNT(*),SUM(quantity) FROM scoped_import_line") == ((8, 23),)
         assert sql(see, "SELECT COUNT(*) FROM scoped_import") == ((5,),)
         assert sql(see, "SELECT COUNT(*) FROM waybill_owner") == ((5,),)
+        # A:B alone still matches the plan. A second table at C4:D4 must not
+        # be accepted, even as a replay of an already registered batch.
+        extra = workbook("side-table", [*records, (None, None, "000999", 7)])
+        for batch in (b"A", b"NEW"):
+            try:
+                register(writer, b"supplier", batch, b"fast", b"alpha", extra, records)
+            except ValueError as exc:
+                assert "shipments!C4: unexpected" in str(exc)
+            else:
+                raise AssertionError("ignored extra cells in a shipment workbook")
+        assert sql(see, "SELECT COUNT(*),SUM(quantity) FROM scoped_import_line") == ((8, 23),)
+        assert sql(see, "SELECT COUNT(*) FROM scoped_import") == ((5,),)
+        assert register(writer, b"supplier", b"A", b"fast", b"alpha", path, records) == (
+            "REPLAY", (2, 5))
+        print("PASS MySQL width: C4 rejected on old/new batch, 5 receipts/8 rows/23 pieces, clean replay")
         print("One XLSX number 000123 accepted in 3 carrier/account scopes; 6 rows, 15 pieces with same-batch lines retained.")
         print("Same account: cross-supplier conflict rolled back; 123 preserved separately; two writers waited on MySQL PK, one won.")
         print("MySQL", sql(see, "SELECT VERSION()")[0][0])

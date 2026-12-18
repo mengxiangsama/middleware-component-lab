@@ -57,6 +57,25 @@ class ResumeTest(UploadFixture):
                 server.shutdown()
                 thread.join()
 
+    def test_extra_columns_leave_first_warehouse_pending(self):
+        bad = ("west", workbook([*WEST, (None, None, "000999", 7)]))
+        with self.listen():
+            self.send(202, [self.east])
+            before = self.pending()
+            self.assertEqual(len(before), 1)
+            self.send(400, [bad])
+            self.assertEqual(self.pending(), before)
+            self.assertEqual(self.send(200)["missing"], ["west"])
+            self.check_state()
+            saved = self.send(201, [self.west])["receipt"]
+            self.assertEqual(self.pending(), [])
+            self.check_state(saved)
+            self.send(400, [bad])
+            self.assertTrue(self.send(200, [self.west])["replayed"])
+            self.check_state(saved)
+        print("PASS width resume: east=202 west=400 missing=west corrected=201 "
+              "pending=0 bad retry=400 clean retry=200 rows=4 pieces=8")
+
     def test_process_restart_and_unread_last_reply(self):
         ctx = get_context("spawn")
         reader, writer = ctx.Pipe(duplex=False)

@@ -1,3 +1,4 @@
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -35,18 +36,61 @@ class ShipmentWorkbookTest(unittest.TestCase):
         self.save([(identity, i + 1, "@") for i, identity in enumerate(ids)])
         self.assertEqual(read_shipments(self.path), [(s, i + 1) for i, s in enumerate(ids)])
 
-    def understate_range(self):
-        # Change only the dimension of our own three-row fixture, leaving row 3 intact.
+    def understate_range(self, actual=b"A1:B3"):
+        # Change only the declared dimension, leaving all cells intact.
         changed = self.path.with_name("short-range.xlsx")
         with ZipFile(self.path) as src, ZipFile(changed, "w") as dst:
             for info in src.infolist():
                 data = src.read(info)
                 if info.filename == "xl/worksheets/sheet1.xml":
-                    marker = b'<dimension ref="A1:B3"'
+                    marker = b'<dimension ref="' + actual + b'"'
                     self.assertEqual(data.count(marker), 1)
                     data = data.replace(marker, b'<dimension ref="A1:B2"')
                 dst.writestr(info, data)
         return changed
+
+    def test_unexpected_cells_even_when_the_manifest_matches(self):
+        expected = [("000123", 2)]
+        for column, row, value in (("C", 1, "quantity"), ("C", 2, 0), ("F", 2, False),
+                                   ("E", 5, "=1-1"), ("D", 6, " "), ("C", 7, "000999")):
+            with self.subTest(column=column, row=row, value=value):
+                coordinate = f"{column}{row}"
+                with closing(Workbook()) as book:
+                    sheet = book.active
+                    sheet.title = "shipments"
+                    sheet.append(("shipment_id", "quantity"))
+                    sheet.append(expected[0])
+                    sheet.column_dimensions[column].hidden = True
+                    sheet[coordinate] = value
+                    book.save(self.path)
+                with self.assertRaisesRegex(ValueError, f"shipments!{coordinate}: unexpected"):
+                    read_verified_shipments(self.path, expected)
+
+    def test_right_hand_data_beyond_both_declared_limits(self):
+        with closing(Workbook()) as book:
+            sheet = book.active
+            sheet.title = "shipments"
+            sheet.append(("shipment_id", "quantity"))
+            sheet.append(("000123", 2))
+            sheet["G5"], sheet["H5"] = "000999", 7
+            book.save(self.path)
+        path = self.understate_range(b"A1:H5")
+        original = path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "shipments!G5: unexpected"):
+            read_verified_shipments(path, [("000123", 2)])
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_empty_styled_columns_and_skipped_rows_are_not_shipments(self):
+        with closing(Workbook()) as book:
+            sheet = book.active
+            sheet.title = "shipments"
+            sheet.append(("shipment_id", "quantity"))
+            sheet["C1"].number_format = "@"
+            sheet["E2"].number_format = "0"
+            sheet["A5"], sheet["B5"] = "000123", 2
+            sheet["J5"].number_format = "@"
+            book.save(self.path)
+        self.assertEqual(read_shipments(self.path), [("000123", 2)])
 
     def test_plausible_but_short_range_preserves_last_shipment(self):
         expected = [("000123", 2), (str(ID) + "-1", 5)]

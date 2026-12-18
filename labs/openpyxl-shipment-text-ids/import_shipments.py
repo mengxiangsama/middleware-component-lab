@@ -3,6 +3,19 @@ from contextlib import closing
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.cell.read_only import EmptyCell
+
+
+def _template_pair(row):
+    # Inspect the entire physical row before skipping blanks or comparing the manifest.
+    # Hidden cells and formulas are still content. Formatting by itself is not.
+    for cell in row[2:]:
+        if cell.value is not None:
+            raise ValueError(f"shipments!{cell.coordinate}: unexpected data outside A:B")
+    # With no fixed max_col, omitted rows and missing trailing cells are not padded.
+    if len(row) < 2:
+        return (row[0] if row else EmptyCell()), EmptyCell()
+    return row[0], row[1]
 
 
 def read_shipments(path: Path) -> list[tuple[str, int]]:
@@ -14,11 +27,12 @@ def read_shipments(path: Path) -> list[tuple[str, int]]:
             raise ValueError("shipments: expected a visible worksheet")
         # Even a plausible range such as A1:B2 can hide real rows in the sheet XML.
         sheet.reset_dimensions()
-        with closing(sheet.iter_rows(min_row=1, min_col=1, max_col=2)) as rows:
-            if tuple(cell.value for cell in next(rows, ())) != ("shipment_id", "quantity"):
+        with closing(sheet.iter_rows()) as rows:
+            if tuple(cell.value for cell in _template_pair(next(rows, ()))) != ("shipment_id", "quantity"):
                 raise ValueError("shipments: expected shipment_id and quantity headers")
             output = []
-            for row_number, (identity, quantity) in enumerate(rows, 2):
+            for row_number, row in enumerate(rows, 2):
+                identity, quantity = _template_pair(row)
                 if identity.value is None and quantity.value is None:
                     continue
                 value = identity.value

@@ -12,7 +12,7 @@ import unittest
 from uuid import uuid4
 import warnings
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from werkzeug.serving import WSGIRequestHandler, make_server
 
 from shipment_http import BatchRequest, shipment_app
@@ -110,6 +110,30 @@ class UploadFixture(unittest.TestCase):
 
 
 class UploadTest(UploadFixture):
+    def test_extra_columns_are_not_a_replay(self):
+        # West A:B exactly match the plan. A second quantity and a second table do not.
+        with closing(load_workbook(BytesIO(self.west[1]))) as book, BytesIO() as buf:
+            sheet = book["shipments"]
+            sheet["C1"], sheet["C2"] = "quantity", 99
+            sheet.column_dimensions["C"].hidden = True
+            book.save(buf)
+            duplicate = ("west", buf.getvalue())
+        side = ("west", workbook([*WEST, (None, None, "000999", 7)]))
+        with self.serve():
+            for bad in (duplicate, side):
+                self.send(400, [self.east, bad])
+                self.send(404)
+                self.check_state()
+            saved = self.send(201, [self.east, self.west])["receipt"]
+            self.check_state(saved)
+            self.send(400, [self.east, side])
+            self.assertEqual(self.send(200)["receipt"], saved)
+            self.assertEqual(self.send(200, [self.west, self.east]),
+                             {"receipt": saved, "replayed": True})
+            self.check_state(saved)
+        print("PASS width HTTP: hidden/side=400 GET=404 rows=0 corrected=201 "
+              "bad retry=400 clean retry=200 receipt=1 rows=4 pieces=8")
+
     def test_repeated_field_is_not_silently_collapsed(self):
         with self.serve():
             for parts in ([self.east, self.east, self.west], [self.east],

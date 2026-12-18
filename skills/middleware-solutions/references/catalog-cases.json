@@ -1196,6 +1196,55 @@
     "nearby": {"index_cues": ["上传两份只导第一份", "发货多文件整批登记"], "scenarios": ["shipment-file-import"]}
   },
   {
+    "question": "发货 Excel 在右边又贴了一小表，前两列和出库清单完全一致，为什么仍会漏运单？",
+    "index_cues": ["发货表右侧多一组运单"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "同一张发货表藏着第二列 quantity，两个件数不一致，还能正常登记吗？",
+    "index_cues": ["发货表隐藏重复件数列"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "Excel 自报范围只有 A1:B2，G5 还有一张运单，怎样在导入前拦住？",
+    "index_cues": ["发货表声明范围外还有其他列"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "运单模板右侧只有空白样式，与填了零、假值或公式的额外列要怎么区分？",
+    "index_cues": ["运单空样式列与额外公式"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "东西仓一次交表，西仓表多了一列，东仓会不会先入库，修正后能原号再交吗？",
+    "index_cues": ["发货表多列整批拒收原号重试"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "东仓已经暂存，补传的西仓 Excel 右侧夹了别的运单，要两仓全部重传吗？",
+    "index_cues": ["发货表多列保留已验仓"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "上传文件摘要正确也显示 READY，但发货表夹带其他列，提交后有回执吗？",
+    "index_cues": ["发货表额外列字节收齐不能登记"],
+    "scenarios": ["shipment-file-import"],
+    "evidence": ["labs/openpyxl-shipment-text-ids/README.md", "labs/openpyxl-shipment-text-ids/import_shipments.py", "labs/openpyxl-shipment-text-ids/test_import_shipments.py", "labs/openpyxl-shipment-text-ids/verify_http.py", "labs/openpyxl-shipment-text-ids/verify_resume.py", "labs/openpyxl-shipment-text-ids/verify_bytes.py"]
+  },
+  {
+    "question": "没有模板和供应商说明，能自动判断两列同名件数哪个是实发数，哪个是赠品吗？",
+    "index_cues": ["无模板自动裁决同名件数业务含义"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["发货表右侧多一组运单", "发货表漏掉末行"], "scenarios": ["shipment-file-import"]}
+  },
+  {
     "question": "供应商只给了一份发货 Excel，首条正确却漏了最后一行运单，openpyxl 只读到 A1:B2 怎么排查？",
     "index_cues": ["发货表漏掉末行", "openpyxl只读范围过小"],
     "scenarios": ["shipment-file-import"],

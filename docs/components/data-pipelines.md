@@ -333,6 +333,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 只读模式会用工作表的声明范围。如果[首条发货记录正常但漏掉尾行](../scenarios/shipment-file-import.md#short-sheet-range)，先重置读取范围，再按[独立出库清单逐项核对](../../labs/openpyxl-shipment-text-ids/README.md#batch-integrity)。声明为 `A1:A1` 时另见[发货清单重扫对照](../../labs/openpyxl-shipment-dimension/README.md)。
 
+[两列发货表右侧还有运单](../scenarios/shipment-file-import.md#strict-columns)时，先检查所有实际列，再比对清单。见[隐藏列、分仓补交与字节提交实测](../../labs/openpyxl-shipment-text-ids/README.md#strict-columns)。
+
 发货金额不能直接用 Excel 旧公式缓存。运行 [openpyxl 结算公式缓存对照](../../labs/openpyxl-shipment-formula-cache/README.md)，核对缓存值、字面量输入和服务端计算差异。
 
 第三方 XLSX 的运单号应核对实际单元格类型，而不是只看格式。运行 [openpyxl 文本运单号导入](../../labs/openpyxl-shipment-text-ids/README.md)，对照前导零、相邻长 ID 以及数字格式无法恢复原值的例子。

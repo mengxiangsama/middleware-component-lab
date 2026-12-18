@@ -78,10 +78,21 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 - [上传入口](../../labs/openpyxl-shipment-text-ids/shipment_http.py) 按服务端清单用 openpyxl 验表。入库时 SQLite 串行写入，末行换仓改量仍撞旧运单时整批回滚并返回 409。保留原账，核准修正后的清单再交。断线先按原批次查回执，避免另起批号。
 - 按[依赖、最小调用与输出](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)安装后，在根目录运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_ownership.py`。2026-12-15，SQLite 3.50.4、openpyxl 3.1.5、Werkzeug 3.1.9 [实测](../../labs/openpyxl-shipment-text-ids/verify_ownership.py)冲突后原账仍为 1 张回执、4 行、8 件。另测两条连接竞争只有一批入账。仅限本地只追加小表与串行回环 HTTP，未验证并发 HTTP、实际交运或生产鉴权。
 
+<a id="strict-columns"></a>
+
+## 发货表右侧还有一组运单，为什么前两列验单通过了？
+
+**解决什么业务问题？** 只比 A、B 两列与出库清单，发现不了隐藏的第二列件数，也发现不了右侧另贴的运单。这和[末行少读](#short-sheet-range)、选错工作表是不同问题。
+
+**建议怎么使用？** 若只允许两列，在[openpyxl 读取器](../../labs/openpyxl-shipment-text-ids/import_shipments.py)重置声明范围后先查每行全部实际列。C 列起出现任何非空值就拒绝整份，再由供应商确认版本。只有样式的空列可以保留。正式允许额外字段时，应按版本明确列名与语义。两个件数字段不能由导入器自行选择。
+
+- [一次交齐](#multipart-batch)时任何坏表都会阻止整批登记，修正后按原批号重交。已登记再传坏表也返回 400，只读查询仍能拿到原回执。[分仓补交](#resume-workbooks)则保留已验仓。[字节续传](#byte-resume)的 READY 只表示字节已齐，坏表不会产生登记回执。
+- [依赖、运行命令和实测](../../labs/openpyxl-shipment-text-ids/README.md#strict-columns)使用 Python 3.11+。安装实验目录的 `requirements-http.txt` 后，仓库根运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_http.py`。2026-12-19 在 macOS arm64 用 openpyxl 3.1.5、Werkzeug 3.1.9 和 SQLite 3.50.4 [回环联调](../../labs/openpyxl-shipment-text-ids/verify_http.py)，多余列拒收后零行，修正后 1 份回执、4 行 8 件。未验真实供应商。历史回执不能证明旧表没有多余内容。
+
 <a id="short-sheet-range"></a>
 ## 发货 Excel 首行正常，为什么末行运单没读到？
 
-先区分少传了一份文件、少读工作表尾行、源文件本身缺单。如果单个 XLSX 已收齐，且模板约定在可见的 `shipments` 页填写文本运单号和正整数件数，在写入前用 [openpyxl 检查实际行](../../labs/openpyxl-shipment-text-ids/import_shipments.py)。只读模式下，声明范围即使是 `A1:B2` 也可能挡住第 3 行。`read_shipments` 重置读取范围，固定检查 A、B 列，保留前导零，遇到错误整批拒绝。
+先区分少传了一份文件、少读工作表尾行、源文件本身缺单。如果单个 XLSX 已收齐，且模板约定在可见的 `shipments` 页填写文本运单号和正整数件数，在写入前用 [openpyxl 检查实际行](../../labs/openpyxl-shipment-text-ids/import_shipments.py)。只读模式下，声明范围即使是 `A1:B2` 也可能挡住第 3 行。`read_shipments` 重置读取范围，检查 A、B 列及[右侧额外内容](#strict-columns)，保留前导零，遇到错误整批拒绝。
 
 有独立出库清单时用 `read_verified_shipments`，按「运单号原文、件数」及出现次数核对，不要求顺序一致。缺单或等量换单时先暂停写入并核对源端。只有文件时无法证明整批齐全。单机登记见[openpyxl ＋ SQLite](#multi-file-batch)。Java 项目另看上面的 POI ＋ MySQL，两种模板和验证范围不同。
 
