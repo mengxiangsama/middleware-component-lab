@@ -6562,3 +6562,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16 / openpyxl 3.1.5，连续两轮运行 `python3 -B labs/openpyxl-shipment-merged-waybill/test_import_rows.py`，每轮 6 条通过。真实 XLSX 读回 A3 = None，范围 A2:A3；正确 2 票 3 行 4 件。移动合并区后同为 4 件但 L-102 错票，被独立清单拒绝。裸空白、违规合并、数值格式/公式号、重复明细和缺件数均拒收。仅导入前校验，未测大文件、数据库或承运接口。
 - **发现与清理：** Skill 58 个场景、1028 个目录样例及启用/未安装发现对照通过，不代表实际模型调用。XLSX 仅在内存；临时发现目录和链接已清理，JAR 前后基线相同，云端无 Docker，未下载镜像；未动共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b9eee5fb433d38a795a2d22925673fe8141d4ab1)。
+
+## 2026-12-19 07:00 北京时间 · 发货抓取正常却突然显示 100%
+
+- [发货成功率](scenarios/shipment-success-ratio.md)原先只要有一种结果能算速率，就把实例算入覆盖。新增漏报样本后复现第 3 分钟正式比例误报 100%。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/243f07e2e4d65c4cd2d93a10fcfb1a0165462406)改为逐实例核对名单、抓取次数和成功、失败两种计数。另列[只需按流量加权的方案](../labs/prometheus-shipment-success-recording/README.md)，标明两套示例的失败标签差异。
+- [本地实测与命令](../labs/prometheus-shipment-ratio-coverage/README.md)使用 macOS 26.5 arm64、Prometheus 和 promtool 3.16.0、Python 3.13.7。每秒抓取回环合成端点，保留两分钟窗口。东仓失败计数缺失时原始比例 1，正式比例留空。从开始轮询算起，第 129 秒确认补报恢复到 0.9，再次漏报又留空，西仓保持 0.8。未接承运商、生产名单、看板或通知，无法推断去重后的最终签收率。
+- 两套发货规则共 10 条通过校验及合成序列测试。复用的[订单抓取脚本](../labs/prometheus-rules/verify_coverage.py)实测离线、持续告警、503 和恢复，另跑 7 组规则回归。根项目 11 项通过，3 项跳过。保留远端新增的 Excel 合并单元格用例，再次核对 Skill 元数据、链接和检索目录，59 个场景、1035 个标注用例。独立检索区分失败计数漏报、按流量加权、最终妥投率缺口和班次缺报。未安装或调用客户端。
+- 本轮测试进程均退出，临时采集数据、发行包、独立依赖和构建产物已清理，未创建 Docker 资源。
