@@ -6426,3 +6426,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，检查首页、组件、场景、Skill 和近期提交。已有 FileLock、ShedLock 和 HikariCP 未提交数据清理；命名锁属于数据库会话而非事务，现有示例未覆盖。参考 [MySQL 命名锁](https://dev.mysql.com/doc/refman/8.0/en/locking-functions.html)与 [HikariCP 7.1.0 连接归还源码](https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java#L241-L269)。
 - 实测：OpenAI 云 Debian 13.7 x86_64，JDK 21.0.13.1、CPython 3.12.16/PyMySQL 1.1.2、HikariCP 7.1.0、Connector/J 8.4.0、MySQL 8.0.46 InnoDB。夹具两次及 `sh labs/mysql-hikari-report-named-lock/verify.sh`（复用本轮 MySQL 下载）通过。回滚、提交、归还后持有会话号不变，独立连接拿锁返回 0；同会话重入且释放一次仍不足。正确失败路径同时回滚报表和释放锁，独立会话补跑仅产一行 1,250 分。未验证切主、代理、真实网络中断或外部报表交付。
 - 检索和清理：55 场景、932 用例，Skill 元数据和发现有／无、shell 语法通过，未调模型。移除本轮服务、数据、四个下载的 JAR 和程序包；仓库 JAR 基线无差异，无 Docker 镜像、共享缓存更改或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bd51a0f2d121742bcaa2a476fd4dd1df0e4e5955)。
+
+## 2026-12-18 21:00 北京时间 · 商品和包装九种搭配里只批准三种互认
+
+- [商品与包装组合](scenarios/product-title-search.md#product-package-aliases)要求所有搭配等价。实际只认可部分问法时，单换商品名也可能件数正确、货号错误。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9991f751de9159d58c4071caaa1c8d348eda2521)在[商品搜索](scenarios/product-title-search.md#selected-aliases)加入按类目和完整输入展开的清单，核对每句原始货号、合并结果及对照。
+- macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Lucene 10.6.0，运行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test`。见[接入、命令和实测](../labs/lucene-query-synonyms/README.md#selected-aliases)。20 件合成商品里搜「快充充电宝套装」，原词命中 0007，只替换商品名命中 0007、B1、C1，两组搭配展开命中九件，清单命中 0007、B2、C3。第 21 件保护套错分类时，旧查询直接查新目录多出 sleeve，重验拒绝切换。改正类目后保留 v2 和三件目标商品。
+- 旧版 10 项、新增专项 5 项、完整 15 项均通过。覆盖同号竞争、输入复制、撤一条、停用和在途查询。独立副本实跑教程片段，五种故意破坏校验的改动均被测试发现。合入并发的发货报表更新后重跑 15 项和目录检查。根项目 Maven verify 通过 11 项、跳过 3 项。仅覆盖单 JVM 内存索引显式切换，未验自动刷新、重启恢复、跨机同步或线上排序。
+- Skill 格式与链接通过，55 个场景、939 个标注问题。独立按业务问法找到清单、对照、切换示例及证据，区分跨机同步与单机选版。未安装或调用客户端 Skill。
+- 测试进程已退出，临时副本、构建产物和本轮 Maven 依赖已清理。Docker 仅读取清单，镜像、容器和卷与基线一致，一条网络 ID 变化，未干预。
