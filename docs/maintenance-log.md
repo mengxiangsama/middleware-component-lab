@@ -6298,3 +6298,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测与回归**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 InnoDB 回环 TLS。两次运行 `sh labs/mysql-partial-refund-budget/verify-zero.sh` 均通过。覆盖拒收重申、旧回执、验收回滚、两连接争锁、跨付款凭证冲突、现金同号派发拦截、余额不足后重试。三件一分先收两件，现金申请与派发任务均为零，末件结算一分。原付款预算、按件分摊和派发恢复通过。独立重跑文档片段，重试取回同号。三份分别漏计已收件数、放宽凭证唯一性和取消现金拦截的副本均触发断言。JDK 21 Maven 回归 11 通过、3 跳过。
 - **检索与边界**　Skill 格式、链接与目录检查通过（55 场景、862 用例）。六种问法找到示例和证据，真实仓储验签及跨申请拆收均无匹配。抽查 H2、退款回包丢失、订单、注册留存。未安装或调用客户端。仓储与渠道回执为合成输入，未验真实到账、旧库迁移、跨库交付或旧版 Linux 8.0.46 运行包。
 - **清理**　九个一次性容器及其网络、临时数据、构建产物、测试副本与隔离依赖均已清理。Docker 清单恢复到基线。独立检出待远端核实后清理。
+
+## 2026-12-18 15:00（北京时间）· 购物车不同 SKU 的 WATCH 冲突
+
+**选题**　同步 main，核对根 README、组件目录、场景和近期提交。近期有 MySQL 零分退件、SQLite 备份、DuckDB 留存；旧 Redis 预留例聚焦身份与版本。补足不同商品修改也互相中断的取舍，保留同 Hash 的 Lua 方案。参考 [Redis 事务/WATCH](https://redis.io/docs/latest/develop/using-commands/transactions/)、[SET](https://redis.io/docs/latest/commands/set/)和[官方事务测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/multi.t)。
+
+**实测**　OpenAI 管理的 Debian 13 Linux x86_64 云端，官方 Redis 7.4.12、redis-py 5.2.1。两次 `python3 -B labs/redis-cart-hold-identity/verify_watch.py /path/to/redis-server` 通过，并复跑原 Lua 身份/版本回归。同 Hash 改 B 时 A 被拒、数量仍 1；按 SKU 分键后 A=2、B=3，原期限不变。同一商品竞争仍拒绝旧更新；强制旧预留期满并建新预留，原事务和迟到重放不改新值、期限。Skill 55 场景、863 案例及格式、正反发现通过，未发起模型调用。
+
+**验证与清理**　同机两独立连接，合成购物车，不验库存扣减、多键事务、主从、集群或真实断网。两轮专用实例已退出，删除临时构建、驱动和目录；无 Docker 镜像，JAR 基线无变化，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b2fa8fe615110c212ed983d748a3d9be9aa00dc1)。
