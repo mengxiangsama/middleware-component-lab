@@ -5561,6 +5561,49 @@
     ]
   },
   {
+    "question": "订单同步把待付款覆盖成已付款了，重新打开对账页仍是未付核查，怎么回事？",
+    "index_cues": ["订单整行覆盖后仍显示未付核查"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_replace.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "SQLite 用 INSERT OR REPLACE 同步付款，旧订单的核查记录还能信吗？",
+    "index_cues": ["REPLACE同步付款绕过订单更新"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_replace.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "另一张订单还没生成核查记录，新订单拿走它的交易号后原单怎么就消失了？",
+    "index_cues": ["同步新订单占用另一单交易号"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_replace.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "导入本地支付订单，第二行撞单了，第一行和同一事务之前写的订单怎么一起撤掉？",
+    "index_cues": ["订单同步第二行撞单整批回滚"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_replace.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "订单核查库已经有更新触发器，过去整行覆盖过，升级还要重新核对未付和全退吗？",
+    "index_cues": ["旧核查库补装防覆盖触发器"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_replace.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "本地付款同步碰到另一个写入者，重试时已经支付，怎么区分重放和串单？",
+    "index_cues": ["订单付款同步遇锁重试核对原交易"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify.py", "labs/sqlite-closed-payment-reconciliation/verify_replace.py", "labs/sqlite-closed-payment-reconciliation/verify_changes.py"]
+  },
+  {
+    "question": "订单对账库里原单被替换没了，没有账单、备份或任何原记录，能从现在的交易号自动还原原单吗？",
+    "index_cues": ["仅用现存交易号还原被替换丢失的订单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["订单整行覆盖后仍显示未付核查", "未付核查后确认付款"], "scenarios": ["payment-notify-idempotency"]}
+  },
+  {
     "question": "未付款核查已经排队，本地订单后来收到了付款，不再有回调时如何让旧分类失效？",
     "index_cues": ["未付核查后确认付款"],
     "scenarios": ["payment-notify-idempotency"],

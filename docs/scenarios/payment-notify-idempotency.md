@@ -55,11 +55,21 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 
 **让订单写入同时更新核查分类。** 如果两表同在 SQLite 文件内、订单号不变且使用普通 `UPDATE`，推荐[订单变更时转人工复核](../../labs/sqlite-closed-payment-reconciliation/README.md#order-review-change)。旧示例只在收到通知时更新分类，订单改为已付或改绑交易后，弱通知重放仍可能返回未付核查。该问题不同于[到期扫描关单](order-unpaid-timeout.md)或[释库后登记迟到收款](../../labs/mysql-checkout-reservation/README.md#late-payment)。
 
-- 新库用[示例的 SCHEMA、queue 和触发器](../../labs/sqlite-closed-payment-reconciliation/verify.py)。交易号、币种、分币金额或状态改变，已有未付或全退核查在同一事务变为 `CONFLICT`。旧库缺少原证据快照，`install_guard` 首次升级会把这两类历史结论都送人工，需评估复核量。核查写失败也会影响本地记账，保留支付凭据并经核对后重试。
+- 新库先核对[当前同步写入限制](#order-sync-replace)，再用[示例的 SCHEMA、queue 和触发器](../../labs/sqlite-closed-payment-reconciliation/verify.py)。交易号、币种、分币金额或状态改变，已有未付或全退核查在同一事务变为 `CONFLICT`。旧库缺少原证据快照，`install_guard` 首次升级会把这两类历史结论都送人工，需评估复核量。核查写失败也会影响本地记账，保留支付凭据并经核对后重试。
 - 仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_changes.py`。2026-12-16，macOS arm64、CPython 3.13.7、SQLite 3.50.4，[实测脚本](../../labs/sqlite-closed-payment-reconciliation/verify_changes.py)核对付款前后、改绑、强弱通知重放、争写重试和升级回滚。新读事务看到已付、冲突，预留仍为 3。WAL 旧读事务仍能看到旧分类，执行前须结束旧快照并重新核对。未验证撤回已领任务、跨库更新、真实渠道或人工结案。
 
 如果问题是已付款后多条售后申请会不会超过实付，而不是支付回调是否触发履约，见[同笔付款的部分退款额度](partial-refund-budget.md)。
 
+
+<a id="order-sync-replace"></a>
+
+### 整行同步订单后，对账页重开仍显示未付，另一单还消失了？
+
+**先查同步 SQL。** 结束旧读事务后仍然不对，检查同步程序是否用 `INSERT OR REPLACE`。同号覆盖可能留下旧核查，异号占用同一交易号还可能移除没有核查记录的原单。仅看外键是否报错不能排除漏单。
+
+- 本地 SQLite 允许保留历史订单、能统一写入方式时，采用[新单检查两个键，付款按原交易条件更新](../../labs/sqlite-closed-payment-reconciliation/README.md#order-sync-replace)。[触发器和升级入口](../../labs/sqlite-closed-payment-reconciliation/verify.py)会拒绝重复插入、改订单号、物理删除和抢占别单交易号。订单同步只写业务列。碰到重复付款，用 [sync_paid](../../labs/sqlite-closed-payment-reconciliation/verify_replace.py) 重读核对，不能直接忽略重复键。须兼容原有 UPSERT 或物理清档的系统不适用。只是旧快照则先按[普通更新路径](#order-review-change)重新读取。
+- 旧库暂停写入和消费，备份后运行 `install_guard`，旧版仅有更新触发器也需重新清查。已丢订单靠权威清单或备份核对。批量失败整笔回滚，锁冲突重试时再核对订单和交易。
+- 仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_replace.py`。2026-12-18，macOS arm64、CPython 3.13.7、SQLite 3.50.4，同号和跨单覆盖均被拦截。正常确认付款后旧分类转人工，预留仍为 3，另一单仍在。实测升级回滚和争写重试，未接真实支付渠道、库存或跨库任务。
 
 <a id="signed-notify-order-match"></a>
 ## 支付宝回调验签通过，仍不能直接标记已付款

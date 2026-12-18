@@ -42,25 +42,62 @@ BEGIN
      WHERE order_id=NEW.id AND route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND');
 END
 """.strip()
-SCHEMA = TABLES + ORDER_GUARD + ";\n"
+# Sync contract: create with a fresh id and trade, amend with UPDATE.
+# REPLACE can remove rows via either unique key, bypassing the UPDATE above.
+# The importer writes only named business columns, never SQLite rowids.
+GUARDS = {
+    "review_changed_order": ORDER_GUARD,
+    "require_new_order": """
+CREATE TRIGGER require_new_order
+BEFORE INSERT ON orders
+WHEN EXISTS (SELECT 1 FROM orders WHERE id=NEW.id OR trade=NEW.trade)
+BEGIN
+    SELECT RAISE(ABORT, 'order or trade already exists');
+END
+""".strip(),
+    "preserve_order_identity": """
+CREATE TRIGGER preserve_order_identity
+BEFORE UPDATE ON orders
+WHEN OLD.id IS NOT NEW.id
+  OR EXISTS (SELECT 1 FROM orders WHERE trade=NEW.trade AND id<>OLD.id)
+BEGIN
+    SELECT RAISE(ABORT, 'order identity conflict');
+END
+""".strip(),
+    "retain_order": """
+CREATE TRIGGER retain_order
+BEFORE DELETE ON orders
+BEGIN
+    SELECT RAISE(ABORT, 'retain order for reconciliation');
+END
+""".strip(),
+}
+SCHEMA = TABLES + "".join(sql + ";\n" for sql in GUARDS.values())
 
 
 def install_guard(db):
-    """Upgrade the unmodified lab tables. Never preinstall the trigger separately."""
+    """Upgrade either previous lab schema. Do not preinstall guards manually."""
     with closing(sqlite3.connect(db, isolation_level=None)) as conn, conn:
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("BEGIN IMMEDIATE")
-        found = conn.execute("""
-            SELECT sql FROM sqlite_schema
-             WHERE type='trigger' AND name='review_changed_order'
-        """).fetchone()
-        if found is not None:
-            if found[0] != ORDER_GUARD:
+        if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+            raise ValueError("orphaned reconciliation")
+        installed = dict(conn.execute("""
+            SELECT name, sql FROM sqlite_schema WHERE type='trigger'
+        """))
+        missing = []
+        for name, sql in GUARDS.items():
+            if name not in installed:
+                missing.append(sql)
+            elif installed[name] != sql:
                 raise ValueError("unexpected order guard definition")
+        if not missing:
             return 0
 
-        # The original rows hold no evidence snapshot. Even a matching
-        # order today cannot exclude an intervening change and reversal.
-        conn.execute(ORDER_GUARD)
+        # Even the UPDATE-only schema allowed a same-id replacement.
+        # No evidence snapshot remains to distinguish its old routes.
+        for sql in missing:
+            conn.execute(sql)
         return conn.execute("""
             UPDATE reconciliation SET route='CONFLICT'
              WHERE route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND')
