@@ -16,8 +16,8 @@ http {
             proxy_cache_key $scheme$proxy_host$request_uri;
             proxy_cache_valid 200 30s;
             proxy_cache_lock __LOCK__;
-            proxy_cache_lock_age 5s;
-            proxy_cache_lock_timeout 5s;
+            proxy_cache_lock_age __AGE__;
+            proxy_cache_lock_timeout __TIMEOUT__;
             add_header X-Lab-Cache $upstream_cache_status always;
         }
     }

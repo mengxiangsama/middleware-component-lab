@@ -60,3 +60,13 @@
 如果价格还取决于租户、区域、优惠政策版或账号持有的独立优惠券，就只能合并等价请求；更简单的是只合并公开基础价，各账号优惠另算。不要从用户传入的 `segment` 决定资格；样例不提供用户入口，也未验证真实鉴权。HTTP 整份响应的缓存策略和数据库排序也不由 `singleflight` 决定。
 
 [使用和实测命令](../../labs/go-singleflight-price/README.md#scoped-price-flight) · [加载器](../../labs/go-singleflight-price/price.go) · [回环 HTTP 业务断言](../../labs/go-singleflight-price/audience_test.go)。2026-12-16 真实 Go/x/sync 测得游客与会员无论谁先发起，3 个并发请求均只产生 2 次上游请求；游客 ¥10.50，会员真实 ¥0，返回范围不符拒绝。此处是固定两档的合成报价，不是实际个性化优惠、缓存或生产验证。
+
+<a id="public-cache-lock-timeout"></a>
+
+## 商品公开价的缓存锁等待超时，新价为何没有填进缓存？
+
+**解决什么问题？** 首个回源读到 ¥199 后尚未返回，后面的请求等锁超时，回源读到 ¥219。超时者读到了新价，但并不意味着热缓存也更新成了新价。
+
+**建议怎么使用？** NGINX 缓存锁用来减少公开商品的并发回源。设置等待预算，同时为超时后的额外回源做容量保护；严格的商品发布换版用可信版本缓存键或绕开缓存，不能靠锁保证新价。不适用于会员或订单价格。
+
+[配置、运行与结果](../../labs/nginx-product-cache-lock/README.md#lock-timeout) · [真实 NGINX 与回环源站](../../labs/nginx-product-cache-lock/verify_timeout.py)。两次等锁超时各回源且不填，原填充完成后才有 HIT。只验证单网关公共 GET；未验锁年龄分支、正式发布或实际流量。

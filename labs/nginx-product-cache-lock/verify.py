@@ -40,9 +40,9 @@ def request(p, path, barrier=None):
 
 
 @contextmanager
-def nginx(binary, root, proxy, origin, locking):
+def nginx(binary, root, proxy, origin, locking, *, age="5s", timeout="5s"):
     cfg = TEMPLATE.replace("__PROXY__", str(proxy)).replace("__ORIGIN__", str(origin))
-    cfg = cfg.replace("__LOCK__", locking)
+    cfg = cfg.replace("__LOCK__", locking).replace("__AGE__", age).replace("__TIMEOUT__", timeout)
     (root / "nginx.conf").write_text(cfg)
     (root / "html").mkdir()
     (root / "html" / "ready").write_bytes(b"cache-lock-lab")

@@ -7137,5 +7137,19 @@
       "labs/mysql-cart-quote-revision/schema.sql",
       "labs/mysql-cart-quote-revision/verify_quote.py"
     ]
+  },
+  {
+    "question": "商品公开价缓存锁等待超时，NGINX超时回源不填缓存是怎么回事？",
+    "index_cues": [
+      "商品公开价缓存锁等待超时",
+      "NGINX超时回源不填缓存"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/README.md",
+      "labs/nginx-product-cache-lock/verify_timeout.py"
+    ]
   }
 ]
