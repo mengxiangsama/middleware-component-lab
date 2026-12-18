@@ -554,7 +554,7 @@ docker stop "$redis_uv_lab"
 
 ### 有序集合积分排行
 
-结算奖励时如果同分并列或按数值 ID 决定席位，不能直接把 Redis 的元素序号当业务名次。见 [实测分界](../../labs/redis-award-cutoff-ties/README.md)。要核对名额上限、重复确认和删榜后查回执，见[排行榜奖励场景](../scenarios/leaderboard-award-cutoff.md)。
+结算奖励时如果同分并列或按数值 ID 决定席位，不能直接把 Redis 的元素序号当业务名次。见 [实测分界](../../labs/redis-award-cutoff-ties/README.md)。要核对名额上限、重复确认和删榜后查回执，见[排行榜奖励场景](../scenarios/leaderboard-award-cutoff.md)。若审批后缓存丢失，可[按封榜记录重建](../scenarios/leaderboard-award-cutoff.md#durable-closure)。
 
 **适用场景**　活动积分榜需要按分数取前几名，也需要按用户查询名次。用用户 ID 作为有序集合的成员，积分作为分值。重复提交同一加分事件会重复累加，应用应按事件 ID 去重。如果业务规定同分时按达成时间排序，需要另外设计排序规则。
 
@@ -1215,7 +1215,7 @@ test ! -e "$lab_dir"
 
 ### 按分数截榜并保留并列
 
-同分时有序集合的默认成员顺序未必等于业务 ID 顺序。运行 [Valkey 仓库排行榜](../../labs/valkey-warehouse-leaderboard-ties/README.md)，核对固定 K 名与末位同分全部展示的差别。[结榜名单确认](../scenarios/leaderboard-award-cutoff.md)另验 Valkey 与 SQLite 联调。
+同分时有序集合的默认成员顺序未必等于业务 ID 顺序。运行 [Valkey 仓库排行榜](../../labs/valkey-warehouse-leaderboard-ties/README.md)，核对固定 K 名与末位同分全部展示的差别。[结榜名单确认](../scenarios/leaderboard-award-cutoff.md)另验 Valkey 与 SQLite 联调，覆盖[封榜后迟到加分与审批恢复](../scenarios/leaderboard-award-cutoff.md#durable-closure)。
 
 ### 搭配 Lettuce 跟踪商品价格
 

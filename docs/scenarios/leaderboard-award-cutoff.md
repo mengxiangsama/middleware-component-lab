@@ -9,6 +9,7 @@
 | 第五名并列都入围 | 名次等于严格高分人数加一，9 和 10 都是第五。六人需要六个名额，只有五个就停止确认，交运营处理。 |
 | 必须固定五席 | 示例按分数降序，同分时按数值 ID 降序，10 获得第五席。只在活动已约定这种规则时使用，其他规则需要对应的排序数据。 |
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
+| 结榜后要阻止迟到加分，审批后还要能恢复 | [封榜流水与审批记录](#durable-closure)锁定整期原始依据。适合人数有限、能提供独立截止序号的活动。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
 
 ## 从运营预览到资格落库
@@ -26,4 +27,15 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis
 sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 ```
 
-2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。Redis 7.4.12 与 SQLite、Valkey 8.1.12 与 SQLite 分别实测通过。[Redis 原例](../../labs/redis-award-cutoff-ties/verify.py)与 Valkey 原例均回归。[联调断言](../../labs/valkey-warehouse-leaderboard-ties/verify_award.py)核对固定五席和并列六人，首行后退出为 0 份表头、0 条资格，提交后退出重放仍为 1 份表头、6 条资格。见[查账命令、关键输出和限制](../../labs/valkey-warehouse-leaderboard-ties/README.md#award-confirmation)。未验证实际封榜、审批、外部发奖、多机写入或集群故障。
+2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。Redis 7.4.12 与 SQLite、Valkey 8.1.12 与 SQLite 分别实测通过。[Redis 原例](../../labs/redis-award-cutoff-ties/verify.py)与 Valkey 原例均回归。[联调断言](../../labs/valkey-warehouse-leaderboard-ties/verify_award.py)核对固定五席和并列六人，首行后退出为 0 份表头、0 条资格，提交后退出重放仍为 1 份表头、6 条资格。见[查账命令、关键输出和限制](../../labs/valkey-warehouse-leaderboard-ties/README.md#award-confirmation)。本段依赖外部给定的冻结版本和批准内容，未验证实际发奖、多机写入或集群故障。
+
+<a id="durable-closure"></a>
+## 运营审批后宕机，缓存也没了，怎样按原榜继续？
+
+**建议先确定谁负责封榜。** 已有可靠封榜及审批记录时，沿用上面的确认接口。缺少这些记录的小活动可用 [SQLite 计分、封榜与持久审批](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)，Redis 或 Valkey 任选一个提供榜单查询。换来可恢复的原始依据，代价是单机写入串行，每期最多 1000 条加分流水和 100 名参与者。
+
+1. 计分服务逐条保存事件，结榜服务在同一数据库写锁内核对上游给定的最后序号与应到人数。缺第 6 条、多第 9 条时，即使总分相同也拒绝。关闭前先补齐，封榜后同一事件重投不重复加分，迟到的新流水会被拒绝。
+2. 运营端只从冻结记录生成榜单，已有同版榜要核对全体成员和分数。用[分界脚本](../../labs/valkey-warehouse-leaderboard-ties/cutoff.lua)取全入围候选，批准时写入审核者、请求号、规则和候选。无审批、换规则或预算不足时不得生成资格。冲突缓存先隔离和查因，不能直接覆盖。
+3. 资格任务按租户、活动、期次和审批请求号重试。审批后缓存丢失，从原冻结版恢复。资格已提交则直接查回执。[中断与竞争测试](../../labs/valkey-warehouse-leaderboard-ties/verify_settlement.py)覆盖审批后退出、写首行退出、提交后退出和并发审批。
+
+从仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis` 或将最后一个参数换成 `valkey`，依赖见上文。[2026-12-18 查账 SQL 和输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#durable-closure)分别联调 Redis 7.4.12 或 Valkey 8.1.12 与 SQLite 3.50.4，第一期审批后为 0 条资格，发布成功为 6 条，固定席位的第二期为 5 条。封榜输入与审核者为合成数据，未接外部审批、鉴权和实际发奖，不能证明上游没有同时漏报流水与截止序号。

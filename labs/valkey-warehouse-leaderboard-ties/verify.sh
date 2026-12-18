@@ -53,3 +53,4 @@ esac
 "$2" --version | grep -Fx "$engine-cli $version"
 python3 -B "$baseline" "$1" "$2"
 python3 -B "$lab/verify_award.py" "$1" "$2"
+python3 -B "$lab/verify_settlement.py" "$1" "$2"

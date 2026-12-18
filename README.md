@@ -254,7 +254,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 用时间最近的报价对账，会误取订单之后的价格吗 | [pandas 生效报价](labs/pandas-effective-price-at-order/README.md)，核对将来价、修订与报价过期。 |
 | 仓库没请求为什么让前端报表打不开 | [Python JSON 非有限值](labs/python-json-warehouse-nonfinite/README.md)，对照零成功率、空流量与 NaN。 |
 | 发货表工作区像是空的，文件实际只写了一个格吗 | [openpyxl 工作表范围](labs/openpyxl-shipment-dimension/README.md)，按清单校验重扫结果。 |
-| 活动第五名同分怎么定名单，重复确认会多出一批资格吗 | [排行榜奖励与确认](docs/scenarios/leaderboard-award-cutoff.md) · [Redis 分界查询](labs/redis-award-cutoff-ties/README.md) |
+| 活动第五名同分怎么定名单，重复确认会多出一批资格吗 | [排行榜奖励与确认](docs/scenarios/leaderboard-award-cutoff.md) · [封榜和审批后恢复](docs/scenarios/leaderboard-award-cutoff.md#durable-closure) · [Redis 分界查询](labs/redis-award-cutoff-ties/README.md) |
 | 仓库漏扫和多扫能否分开对账 | [GNU comm 运单对账](labs/gnu-comm-shipment-reconcile/README.md)，核对重复扫描、漏扫及计划外 ID。 |
 | 商家每月 31 日结算，二月后如何恢复 31 日 | [JDK YearMonth](labs/jdk-monthly-settlement-anchor/README.md)，核对短月、跨年和月结规则。 |
 | 更新运单状态怎样保住已入库的包裹 | [SQLite UPSERT](labs/sqlite-shipment-upsert-preserve-parcels/README.md)，核对同主键下 REPLACE 级联清空与原地更新。 |

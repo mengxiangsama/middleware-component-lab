@@ -3162,6 +3162,55 @@
     "nearby": {"index_cues": ["重发旧文案"], "scenarios": ["localized-promotion-template"]}
   },
   {
+    "question": "积分榜说最后一条是第八条，缺了第六条却多了第九条，人数和分数都一样，能结榜吗？",
+    "index_cues": ["排行榜封榜流水缺号但总分人数相同"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "最后一笔积分跟结榜同时提交，如何防止关榜以后迟到的加分改掉获奖人？",
+    "index_cues": ["活动封榜与最后一笔加分争写锁"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "榜单封好后原来的积分事件又来了一次，同一序号改了分数还能接受吗？",
+    "index_cues": ["封榜后原积分重投和同序号冲突"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "运营刚确认了奖励名单进程就停了，Redis 榜也没了，怎么按原审批继续生成资格？",
+    "index_cues": ["排行榜审批后宕机删榜按原决议恢复"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "奖励榜前五都没变，只换了最后一名，能直接把同版本缓存盖掉继续发奖吗？",
+    "index_cues": ["结榜缓存非入围者等量换人"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "两个运营同时审批同一期入围名单，能保存两份不同的审批吗？",
+    "index_cues": ["同一期积分榜并发审批只接受一份"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "活动只有七个人，想先把预览写成资格，后面再补审批，能绕过确认吗？",
+    "index_cues": ["排行榜未审批阻止资格落库"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify_settlement.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh", "labs/valkey-warehouse-leaderboard-ties/award.py"]
+  },
+  {
+    "question": "结榜方自己漏报了最后一笔积分和最终序号，能从缓存自动证明所有真实积分都已入账吗？",
+    "index_cues": ["自动发现结榜上游流水和最终序号同时漏报"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["排行榜封榜流水缺号但总分人数相同"], "scenarios": ["leaderboard-award-cutoff"]}
+  },
+  {
     "question": "活动前五名发奖励，两个人并列第五，最终应该给五个还是六个名额？",
     "index_cues": ["活动第五名同分固定席位还是并列入围"],
     "scenarios": ["leaderboard-award-cutoff"],
