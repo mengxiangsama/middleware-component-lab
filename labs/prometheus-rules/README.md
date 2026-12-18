@@ -246,3 +246,5 @@ python3 -B labs/prometheus-rules/verify_authority.py
 **2026-12-18 云端实测**：Debian 13.7 x86_64、CPython 3.12.16、真实 Prometheus/promtool 3.16.0。两个真实回环抓取源各报两名，批准 A/B、实际 A/C 时差集 2，覆盖未知；名字修对但退回旧版仍是同一次未知告警。下发正确版本后，仅 B 缺失；恢复发现则清除。双方空有效，批准源 503 不算空。另用[规则时间序列](roster-authority.test.yml)验证两分钟告警时间。合成名单，未接真实伸缩控制面、Alertmanager 或跨环境联动。
 
 官方资料：[PromQL 集合运算](https://prometheus.io/docs/prometheus/latest/querying/operators/#logical-set-binary-operators) · [规则单测](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)。
+
+**订单工单的恢复凭据。** [动态名单告警投递和复核](../../docs/scenarios/order-service-monitoring.md#roster-ticket)使用同组新增的 `orders:approved_target_success_seconds`。核准名单有效、该实例仍在名单且只有一个目标并采集成功时，记录原始抓取时间。2026-12-18 在 macOS arm64 上用 Prometheus/promtool 3.16.0 验证旧样本时间不会随规则求值更新。见[规则样本](roster-authority.test.yml)和[工单实测](../alertmanager-webhook/README.md#roster-ticket)。

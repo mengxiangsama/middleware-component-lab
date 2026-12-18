@@ -35,6 +35,24 @@ tests:
       - series: 'orders_expected_instance{job="orders-authority",instance="approved",order_instance="orders-b"}'
         values: '1x8'
     promql_expr_test:
+      - expr: orders:approved_target_success_seconds
+        eval_time: 2m
+        exp_samples: []
+      - expr: orders:approved_target_success_seconds
+        eval_time: 4m
+        exp_samples:
+          - labels: 'orders:approved_target_success_seconds{instance="orders-a"}'
+            value: 240
+      - expr: orders:approved_target_success_seconds
+        eval_time: 5m
+        exp_samples:
+          - labels: 'orders:approved_target_success_seconds{instance="orders-a"}'
+            value: 300
+          - labels: 'orders:approved_target_success_seconds{instance="orders-b"}'
+            value: 300
+      - expr: orders:approved_target_success_seconds
+        eval_time: 6m
+        exp_samples: []
       - expr: orders:roster_members_mismatch:count
         eval_time: 2m
         exp_samples:
@@ -66,27 +84,45 @@ tests:
     interval: 1m
     input_series:
       - series: 'up{job="orders-roster",instance="source"}'
-        values: '1x3'
+        values: '1x7'
       - series: 'up{job="orders-authority",instance="approved"}'
-        values: '1x3'
+        values: '1x7'
       - series: 'up{job="orders",instance="orders-b"}'
-        values: '_ _ _ 1'
+        values: '_ _ _ 1 _ 1 1 1'
+      - series: 'up{job="orders",instance="orders-b",copy="duplicate"}'
+        values: '_ _ _ _ _ 0 stale _'
+      - series: 'up{job="orders",instance="orders-c"}'
+        values: '1x7'
       - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
-        values: '1x3'
+        values: '1x7'
       - series: 'orders_roster_expected_count{job="orders-authority",instance="approved"}'
-        values: '1x3'
+        values: '1x7'
       - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
-        values: '0+60x3'
+        values: '0+60x7'
       - series: 'orders_roster_verified_timestamp_seconds{job="orders-authority",instance="approved"}'
-        values: '0+60x3'
+        values: '0+60x7'
       - series: 'orders_roster_revision{job="orders-roster",instance="source"}'
-        values: '9x3'
+        values: '9x7'
       - series: 'orders_roster_revision{job="orders-authority",instance="approved"}'
-        values: '9x3'
+        values: '9x7'
       - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-b"}'
-        values: '1x3'
+        values: '1x7'
       - series: 'orders_expected_instance{job="orders-authority",instance="approved",order_instance="orders-b"}'
-        values: '1x3'
+        values: '1x7'
+    promql_expr_test:
+      - expr: orders:approved_target_success_seconds
+        eval_time: 4m
+        exp_samples:
+          - labels: 'orders:approved_target_success_seconds{instance="orders-b"}'
+            value: 180
+      - expr: orders:approved_target_success_seconds
+        eval_time: 5m
+        exp_samples: []
+      - expr: orders:approved_target_success_seconds
+        eval_time: 6m
+        exp_samples:
+          - labels: 'orders:approved_target_success_seconds{instance="orders-b"}'
+            value: 360
     alert_rule_test:
       - alertname: OrdersApprovedTargetUnconfirmed
         eval_time: 1m

@@ -1773,6 +1773,55 @@
     "nearby": {"index_cues": ["支付日报非空历史漏日拒发"], "scenarios": ["daily-sales-day-boundary"]}
   },
   {
+    "question": "订单实例 B 还没回来，名单服务一报 503，为什么 Alertmanager 先说 B 恢复了，能关工单吗？",
+    "index_cues": ["订单名单故障导致实例告警假恢复"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml"]
+  },
+  {
+    "question": "订单监控里动态名单未知还在等两分钟，原来那台已 resolved，这段空窗怎么留住故障？",
+    "index_cues": ["订单覆盖未知等待期保留工单"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml"]
+  },
+  {
+    "question": "订单实例已经 up=1，批准名单里却把 B 换成了 C，能自动结束排障吗？",
+    "index_cues": ["订单实例恢复抓取但名单错人"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml"]
+  },
+  {
+    "question": "扩缩容已经批准移走 B，服务发现还在采它，订单工单能算恢复吗？",
+    "index_cues": ["订单批准缩容后旧实例仍在抓取"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml"]
+  },
+  {
+    "question": "订单名单恢复了，订单服务的指标地址仍然 503，为什么还不能关单？",
+    "index_cues": ["订单名单恢复但指标仍失败不结单"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml"]
+  },
+  {
+    "question": "订单采集规则每秒都在更新，怎样避免把旧的成功样本当成刚恢复？",
+    "index_cues": ["订单告警复核原始抓取时间"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml", "labs/prometheus-rules/roster-authority.test.yml"]
+  },
+  {
+    "question": "订单服务告警先收到恢复，八个复核任务又同时处理，能只关闭一次且不影响下一次故障吗？",
+    "index_cues": ["订单采集恢复乱序重放与并发复核"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/roster_tickets.py", "labs/alertmanager-webhook/verify_roster_tickets.py", "labs/prometheus-rules/roster-authority.yml", "labs/alertmanager-webhook/test_roster_tickets.py"]
+  },
+  {
+    "question": "动态名单里订单旧实例名被新容器复用了，能自动证明旧实例和新容器属于同一故障并结束值班平台工单吗？",
+    "index_cues": ["订单实例身份复用自动合并外部工单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["订单名单故障导致实例告警假恢复"], "scenarios": ["order-service-monitoring"]}
+  },
+  {
     "question": "订单服务少一台，告警已经开单但回调报 500，下一次推送会不会又开一张？",
     "index_cues": ["订单告警落库后500重投去重"],
     "scenarios": ["order-service-monitoring"],

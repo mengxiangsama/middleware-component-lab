@@ -85,3 +85,5 @@ Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 
 ## HdrHistogram
 
 实例汇总时先合并同窗口、同单位的延迟分布，再求百分位。运行 [HdrHistogram 多实例耗时](../../labs/hdrhistogram-replica-percentile/README.md)，核对真实编码、合并和请求数量。
+
+[动态订单名单下的工单复核](../scenarios/order-service-monitoring.md#roster-ticket)由 Alertmanager 投递状态。名单失效导致告警退出时，先等 Prometheus 确认新抓取再关单。

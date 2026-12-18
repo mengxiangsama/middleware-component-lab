@@ -1,6 +1,6 @@
 # Prometheus + Alertmanager 合并订单服务告警
 
-[订单覆盖告警已写入工单却返回 500，怎样处理重试和复发？](#ticket-retry)
+[订单覆盖告警已写入工单却返回 500，怎样处理重试和复发？](#ticket-retry) · [名单故障时怎样防止误关工单？](#roster-ticket)
 
 ## 适用场景
 
@@ -92,3 +92,59 @@ PASS Alertmanager serverError attempts=1 then success attempts=2
 接入实际系统还需验证来源和权限，区分临时写入失败与永久坏数据。失败持续时监控通知错误并对照当前告警、投递历史和未结工单人工核实，禁止仅凭告警消失批量关单。保留已关记录和恢复占位至少覆盖可能的重放窗口。若还要调外部开单 API，可把待发送事件与状态同事务持久化，使用下游幂等键并核对回执。该外部步骤尚未联调。
 
 [Webhook 格式](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [0.35.0 HTTP 结果处理](https://github.com/prometheus/alertmanager/blob/v0.35.0/notify/webhook/webhook.go) · [重试判定](https://github.com/prometheus/alertmanager/blob/v0.35.0/notify/util.go) · [SQLite 唯一键冲突处理](https://www.sqlite.org/lang_UPSERT.html)
+
+<a id="roster-ticket"></a>
+
+## 实例告警退出，怎样证明订单指标真的恢复了？
+
+**解决什么业务问题？** B 从发现文件消失，值班人员已经开单。此后批准名单接口返回 503，Prometheus 暂停按实例判断，B 的告警随之退出。即使 B 从未恢复，Webhook 也会收到 `resolved`。名单未知告警需要独立等待两分钟，不能靠第二条通知赶在第一条之前拦截关单。
+
+**建议怎么使用？** 动态名单和批准名单来自两个可信端点时，收到实例恢复先保留工单，复核通过再关。每个来源固定对应一个单环境 Prometheus，实例名唯一、稳定且不复用。只跟踪固定名单的通知周期可用[原接收端](#ticket-retry)。参见[按业务目标选型](../../docs/scenarios/order-service-monitoring.md#roster-ticket)。
+
+### 接入位置与恢复条件
+
+1. Prometheus 加载[双源名单规则](../prometheus-rules/roster-authority.yml)。`orders-roster` 和 `orders-authority` 各一个端点，分别给出核验时间、版本、应有人数及成员，格式见[指标约定](../prometheus-rules/README.md#roster-authority)。业务目标通过 `orders` 任务发现，`instance` 对应名单的 `order_instance`。
+2. [本地联调程序](verify_roster_tickets.py)每秒抓取和求值，实例缺失和名单未知均保持原有两分钟等待。复用 [Alertmanager 配置](alertmanager.yml)，首等 6 秒、组间隔 4 秒、发送恢复。按每条告警的状态处理。动态规则按实例聚合，标签不要求含 `job`。
+3. 在受信 Webhook 内调用 [record(path, source, message)](roster_tickets.py)，以来源、完整标签和 `startsAt` 为主键。SQLite 在 `BEGIN IMMEDIATE` 下整批提交，提交后才给 204。实例由 `open` 转 `review`，先收到恢复也保留待核对记录。重复通知不推迟首次复核起点。名单未知的 `unknown → ended` 单独记账，不影响实例状态。
+4. 在应用已有的工单复核流程调用 `reconcile(path, source, url)`。使用与来源绑定的 Prometheus API 根地址，形如 `http://127.0.0.1:<动态端口>/api/v1/`。查询 `orders:approved_target_success_seconds` 时，取 `value[1]` 中的原始抓取时间。先在写锁外查询，再在锁内核对年龄。需样本晚于收到恢复的时间，且年龄在 0 至 5 秒内。示例的 5 秒只适用于本机一秒周期，跨机需另评估时钟偏差和延迟。
+5. 查询超时、返回警告、同实例多份证据或时间不合格时不关单。调用方应捕获失败、退避重试、告警长期积压并人工核对。仅凭名单缺项无法确认批准下线。核准缩容走单独变更核实。若先前待复核的多次故障都早于同一有效成功样本，可以一起结案，仍在 `open` 的新故障不动。保留结束记录以防迟到消息重开。
+
+### 复现和核查
+
+安装到隔离目录的四个程序需在 PATH。Python 3.11+ 含 SQLite。从仓库根目录执行，最后一条约五分钟。测试使用回环动态端口，临时数据在退出前清理。
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/alertmanager-webhook/test_roster_tickets.py
+python3 -B labs/alertmanager-webhook/verify_roster_tickets.py
+```
+
+[规则测试](../prometheus-rules/roster-authority.test.yml)覆盖重复目标、名单差异和原始采样时间。第 4 分钟查到上一分钟成功的 B，应该返回 180 而非 240。先求 `timestamp(up{job="orders"})` 再按成功序列筛选。若先计算 `up == 1` 再取时间，Prometheus 3.16.0 会给出本次求值时刻，旧数据就会被当成新证据。
+
+[接收端测试](test_roster_tickets.py)使用构造的通知、查询结果和时钟，操作真实 SQLite。7 项覆盖查询失败、先恢复后触发、来源和故障隔离、过期或未来样本、整批回滚、名单退出及八路并发只关闭一次。实际联调另用新连接查询以下字段，并将结单依据与 `up{job="orders",instance="orders-b"}[20s]` 的原始成功样本比对。
+
+```sql
+SELECT instance,state,review_after,successful_scrape
+FROM roster_incident ORDER BY instance;
+```
+
+预期从 B 一条 `open` 开始，收到实例退出通知后为 `review`，名单失效期间没有 `successful_scrape`。最终名单行为 `ended`，B 为 `closed`，且 `successful_scrape > review_after`。
+
+2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、Prometheus/promtool 3.16.0、Alertmanager/amtool 0.35.0。联调输出如下。
+
+```text
+PASS B absent, A healthy, B pending
+PASS B firing via Alertmanager, one open ticket
+PASS approval HTTP 503, B still absent, B resolved, unknown pending, review held
+PASS B up=1 but approval unavailable, no closure
+PASS unknown firing tracked separately, B still in review
+PASS approved C observed in place of B, both lists size 2, review held
+PASS approved removal: B still scraped but no longer required, no auto-close
+PASS wrong member rejected; roster recovered but B HTTP 503, review held
+PASS ticket evidence matched a raw up=1 scrape timestamp
+PASS approved B with a newer successful scrape closed once; replay unchanged
+```
+
+**边界。** 合成的 HTTP 名单与实例由 Python 提供，Prometheus 实际抓取，Alertmanager 实际投递，工单只写本机 SQLite。最后的旧消息重放为直接调用接收函数。这里只证明采集曾在复核窗口内成功，不能推断仍在持续成功或订单可成交。未验外部工单、短信送达、真实伸缩控制面、来源鉴权、永久丢报、身份复用或长期自动调度。名单源同时回退仍可能误判。
+
+[同组记录规则](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/) · [时间戳函数](https://prometheus.io/docs/prometheus/latest/querying/functions/#timestamp) · [即时查询响应](https://prometheus.io/docs/prometheus/latest/querying/api/#instant-queries) · [Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [告警退出逻辑](https://github.com/prometheus/prometheus/blob/v3.16.0/rules/alerting.go)

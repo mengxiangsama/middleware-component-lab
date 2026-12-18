@@ -64,3 +64,16 @@ groups:
           severity: page
         annotations:
           summary: "批准的订单实例 {{ $labels.instance }} 持续未成功抓取"
+      # Keep the original scrape time as the value, not the rule evaluation time.
+      - record: orders:approved_target_success_seconds
+        expr: |
+          min by (instance) (
+            timestamp(up{job="orders"}) and (up{job="orders"} == 1)
+          )
+          and on (instance) (count by (instance) (up{job="orders"}) == 1)
+          and on (instance) label_replace(
+            orders_expected_instance{job="orders-authority",order_instance!=""} == 1,
+            "instance", "$1", "order_instance", "(.+)"
+          )
+          and on () (orders:roster_authority_valid == 1)
+          and on () (timestamp(orders:roster_authority_valid) == time())

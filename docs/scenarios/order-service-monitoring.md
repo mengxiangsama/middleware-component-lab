@@ -12,6 +12,7 @@
 | 生产与预发有同名订单实例 | [按环境和实例核对](#roster-environment)，每个环境各需一个名单源和稳定的环境标签 | Prometheus 3.16.0，2026-12-18 [回环对照](../../labs/prometheus-rules/README.md#roster-environment) |
 | 只追踪仍在抓取的目标，实例允许随时退出 | [已有失败规则](../../labs/prometheus-rules/alerts.yml)只看 `up == 0`，免维护名单，目标消失后可能解除 | promtool 3.16.0，2026-12-17 [样本回归](../../labs/prometheus-rules/alerts.test.yml)，含短故障与等待重置 |
 | 指标能抓到，但发布后订单接口能否接流量 | [Blackbox Exporter 探测就绪地址](../../labs/prometheus-blackbox-http/README.md)，额外部署探测器。用 `probe_success` 判断该端点 | 2026-11-24，Prometheus 3.16.0 + Blackbox Exporter 0.29.1，[模拟就绪端点](../../labs/prometheus-blackbox-http/verify.py)返回 503 时抓取仍成功 |
+| 实例仍缺失却收到恢复，或名单不可核实 | [动态名单工单复核](#roster-ticket)，增加一次抓取证据查询 | 2026-12-18，[Prometheus、Alertmanager 与本地工单](../../labs/alertmanager-webhook/README.md#roster-ticket) |
 | 告警写工单后返回 500，恢复又复发 | [按每次故障记工单](#ticket-retry)，接收端需保存状态 | 2026-12-18，固定名单规则经 Prometheus 3.16.0、Alertmanager 0.35.0 [投递至本地 SQLite](../../labs/alertmanager-webhook/README.md#ticket-retry) |
 | 两台同时报错只想收一条通知 | [Alertmanager 分组](../../labs/alertmanager-webhook/README.md)会增加等待，需保留每条实例标签 | 2026-11-24，Prometheus 3.16.0 + Alertmanager 0.35.0，[本地 Webhook](../../labs/alertmanager-webhook/verify.py)收到合并触发与恢复。使用的是该实验自己的规则 |
 
@@ -39,7 +40,7 @@ python3 labs/prometheus-rules/verify_coverage.py
 1. Prometheus 加载[固定名单规则](../../labs/prometheus-rules/coverage.yml)，识别 A 消失而 B 抓取正常的情况。[Alertmanager 路由](../../labs/alertmanager-webhook/alertmanager.yml)负责合并、投递和发送恢复。按[运行脚本](../../labs/alertmanager-webhook/verify_tickets.py)配置两端地址。
 2. Webhook 逐条读取告警状态，在[接收函数](../../labs/alertmanager-webhook/tickets.py)中对整批执行 SQLite 事务。提交后应答，重复触发不新增，恢复只关闭同一事件。恢复先到时保留记录，防止迟到的触发又开单。来源和标签要稳定，不能把故障时间从接收时间反推。
 3. Python 3.11+ 含 sqlite3，PATH 提供 Prometheus 与 promtool 3.16.0、Alertmanager 与 amtool 0.35.0。从仓库根运行 `python3 -B labs/alertmanager-webhook/verify_tickets.py`，核对 500 后 204 的新增数依次为 1、0，复发新增 1，最终两单都关闭。另运行 `python3 -B labs/alertmanager-webhook/test_tickets.py`，核对[四项接收端测试](../../labs/alertmanager-webhook/test_tickets.py)通过。
-4. [2026-12-18 运行记录与恢复边界](../../labs/alertmanager-webhook/README.md#ticket-retry)使用真实 Prometheus、Alertmanager 和 SQLite 3.50.4，指标及本地工单接收端由 Python 提供。旧通知乱序是直接重放，八路并发与混合分组为构造输入。持续投递失败要核对投递记录和工单，不能仅凭无告警关单。动态名单、真实值班平台、短信送达与人工确认未联调。
+4. [2026-12-18 运行记录与恢复边界](../../labs/alertmanager-webhook/README.md#ticket-retry)使用真实 Prometheus、Alertmanager 和 SQLite 3.50.4，指标及本地工单接收端由 Python 提供。旧通知乱序是直接重放，八路并发与混合分组为构造输入。持续投递失败要核对投递记录和工单，不能仅凭无告警关单。动态名单见[独立工单复核](#roster-ticket)。真实值班平台、短信送达与人工确认未联调。
 
 <a id="dynamic-roster"></a>
 ## 扩容名单和服务发现不同时更新，怎样判断缺谁？
@@ -108,4 +109,19 @@ python3 -B labs/prometheus-rules/verify_environment.py
 
 **比较批准版号与精确实例集合，不只比数量和核验时间。** 独立批准源指定 A/B，发现层名单给 A/C 时，覆盖未知；版本回退但成员没变也不能通过。两边核实后才对缺少的 B 单独告警。固定名单更简单；多环境要按环境分别做同样核对。
 
-[配置与运行](../../labs/prometheus-rules/README.md#roster-authority) · [PromQL](../../labs/prometheus-rules/roster-authority.yml) · [规则单测](../../labs/prometheus-rules/roster-authority.test.yml) · [真实抓取断言](../../labs/prometheus-rules/verify_authority.py)。Prometheus 3.16.0 实测等量错人、旧版、独立源掉线和真实空名单。未连接线上控制面或通知。
+[配置与运行](../../labs/prometheus-rules/README.md#roster-authority) · [PromQL](../../labs/prometheus-rules/roster-authority.yml) · [规则单测](../../labs/prometheus-rules/roster-authority.test.yml) · [真实抓取断言](../../labs/prometheus-rules/verify_authority.py)。Prometheus 3.16.0 实测等量错人、旧版、独立源掉线和真实空名单。原实验未接线上控制面或通知。通知投递与本地工单另见[复核流程](#roster-ticket)。
+
+<a id="roster-ticket"></a>
+
+## 订单实例还没回来，名单接口一报错就收到恢复通知，能关工单吗？
+
+**先保留待复核工单。** 原因是[双源名单](#roster-authority)失效后，实例告警的判断条件不再成立。Alertmanager 会投递这条告警的 `resolved`，而名单未知告警还可能在等待两分钟。此时即使没有触发中的告警，也可能根本没有采到 B。
+
+- 固定两台且只需记录一次告警的开始和结束，可沿用[固定名单的工单](#ticket-retry)。只需合并提醒时用[分组通知](../../labs/alertmanager-webhook/README.md)，无需增加复核状态。
+- 动态名单下要以实际采集成功结单，建议加一次独立查询。需要稳定且不可复用的实例 ID、两个可信名单源、可用的 Prometheus 查询接口和持久状态。确认业务接口可用还要查就绪探测或实际请求。
+- [规则](../../labs/prometheus-rules/roster-authority.yml)只对名单一致、仍须在场且只有一条目标序列的实例保留最近成功抓取的原始时间。[接收端](../../labs/alertmanager-webhook/roster_tickets.py)按来源、完整标签和 `startsAt` 记录故障。实例告警退出时转 `review`，名单未知单独记录。复核任务向同一来源查询，仅在成功样本晚于收到恢复通知且足够新时关闭对应待复核项。
+- 查询失败、名单不一致、实例仍报 503 时保留原单，限次退避再查。已批准移除的实例由值班人核对变更后另行处置。不要把缩容记成恢复。新故障有独立起点，旧消息重放不会关闭仍在告警的新单。
+
+准备 Python 3.11+ 和以下两个项目的服务端及检查工具，放在 PATH。从仓库根运行 `python3 -B labs/alertmanager-webhook/verify_roster_tickets.py`，约五分钟。[真实联调](../../labs/alertmanager-webhook/verify_roster_tickets.py)核对 B 缺失时收到恢复仍留单，双源核准且 B 新抓取成功后只关一次。另查[规则样本](../../labs/prometheus-rules/roster-authority.test.yml)、[并发与乱序测试](../../labs/alertmanager-webhook/test_roster_tickets.py)和[配置、查账及输出](../../labs/alertmanager-webhook/README.md#roster-ticket)。
+
+2026-12-18，macOS 26.5 arm64，Python 3.13.7、SQLite 3.50.4、Prometheus 3.16.0、Alertmanager 0.35.0 本机联调。名单与指标端为合成输入，工单为本地 SQLite 状态行。未验证真实控制面、跨环境重名、外部值班平台、短信送达或订单交易成功。
