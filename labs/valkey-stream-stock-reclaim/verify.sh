@@ -23,7 +23,7 @@ PY
     tar -xzf "$tmp/valkey.tar.gz" -C "$tmp"
     src="$tmp/valkey-8.1.12"
     GIT_CEILING_DIRECTORIES="$tmp" CLANG_MODULE_CACHE_PATH="$tmp/modules" \
-      make -C "$src" -j4 MALLOC=libc BUILD_TLS=no OPT=-O2 valkey-server valkey-cli
+      make -C "$src/src" -j4 MALLOC=libc BUILD_TLS=no OPT=-O2 valkey-server valkey-cli
     set -- "$src/src/valkey-server" "$src/src/valkey-cli"
     ;;
   2) ;;
@@ -33,3 +33,4 @@ esac
 "$2" --version | grep -Fx 'valkey-cli 8.1.12'
 python3 -B "$lab/verify.py" "$1" "$2"
 python3 -B "$lab/verify_recovery.py" "$1" "$2"
+python3 -B "$lab/verify_trim.py" "$1" "$2"

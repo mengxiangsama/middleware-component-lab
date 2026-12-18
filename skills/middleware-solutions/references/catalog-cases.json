@@ -194,6 +194,43 @@
     "evidence": ["labs/python-carrier-create-unknown/README.md", "labs/python-carrier-create-unknown/verify_restart.py"]
   },
   {
+    "question": "库存预留流已经裁掉了，待处理显示为零，怎么仍有订单没扣货？",
+    "index_cues": ["库存预留流裁剪后待处理为零"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/intents.py", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_trim.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "预留消息还没被任何人读到就删掉，接管也找不到，库存服务怎么补？",
+    "index_cues": ["库存预留未读就被裁剪"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/intents.py", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_trim.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "库存服务刚存完预留申请，还没发消息就被强停，怎样不漏处理？",
+    "index_cues": ["预留已受理发送前强停"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/intents.py", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_trim.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "原库存申请已经扣了两件，确认之前消息被裁了，补扫会重复扣吗？",
+    "index_cues": ["预留已扣未确认又裁剪"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/intents.py", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_trim.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "补扫和迟到的预留消息都看中了最后一件，库存会扣几次？补扫能顺便确认吗？",
+    "index_cues": ["库存预留补扫与迟到消费并发"],
+    "scenarios": ["checkout-stock-reservation"],
+    "evidence": ["labs/valkey-stream-stock-reclaim/README.md", "labs/valkey-stream-stock-reclaim/intents.py", "labs/valkey-stream-stock-reclaim/reservation.py", "labs/valkey-stream-stock-reclaim/verify_trim.py", "labs/valkey-stream-stock-reclaim/verify.sh"]
+  },
+  {
+    "question": "没存预留申请也找不到原单，只剩被删的流消息编号，能还原货号和件数吗？",
+    "index_cues": ["仅凭已删流编号还原预留数量"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["库存预留流裁剪后待处理为零"], "scenarios": ["checkout-stock-reservation"]}
+  },
+  {
     "question": "仓库已经扣了两件，库存预留消息还没确认进程就挂了，换个消费者接手会再扣吗？",
     "index_cues": ["预留已扣库存未确认就宕机"],
     "scenarios": ["checkout-stock-reservation"],
@@ -234,7 +271,7 @@
     "index_cues": ["库存流裁剪后自动找回正文并跨库提交订单付款"],
     "scenarios": [],
     "evidence": [],
-    "nearby": {"index_cues": ["预留已扣库存未确认就宕机"], "scenarios": ["checkout-stock-reservation"]}
+    "nearby": {"index_cues": ["库存预留未读就被裁剪"], "scenarios": ["checkout-stock-reservation"]}
   },
   {
     "question": "两个用户都看见最后一件、同时结算，MySQL 如何防止超卖？",

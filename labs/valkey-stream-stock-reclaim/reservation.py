@@ -17,9 +17,9 @@ class Ticket(NamedTuple):
     fields: tuple[str, ...]
 
 
-def ticket(cmd, owner, entry):
+def ticket(cmd, owner, entry, *, stream=STREAM, group=GROUP):
     entry_id, fields = entry
-    rows = cmd("XPENDING", STREAM, GROUP, entry_id, entry_id, "1")
+    rows = cmd("XPENDING", stream, group, entry_id, entry_id, "1")
     if not rows or rows[0][1] != owner:
         raise RuntimeError("delivery no longer owned")
     return Ticket(entry_id, owner, rows[0][3], tuple(fields))

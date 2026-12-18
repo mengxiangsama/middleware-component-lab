@@ -58,21 +58,34 @@ def worker(cmd, path, boundary, channel):
 
 
 def kill_at(cmd, path, boundary):
+    def check_pending(item):
+        if pending(cmd) != 1:
+            raise AssertionError("expected one pending delivery")
+
+    return kill_parked(worker, (cmd, path, boundary), boundary, check_pending)
+
+
+def kill_parked(target, args, boundary, check):
+    """Only target the spawned worker. Check the reported boundary while it is paused."""
     ctx = multiprocessing.get_context("spawn")
     parent, child = ctx.Pipe()
     with parent, child:
-        process = ctx.Process(target=worker, args=(cmd, path, boundary, child))
+        process = ctx.Process(target=target, args=(*args, child))
         process.start()
         child.close()
         try:
-            assert parent.poll(10), "worker did not reach commit boundary"
+            if not parent.poll(10):
+                raise AssertionError("worker did not reach commit boundary")
             item = parent.recv()
-            assert process.is_alive() and pending(cmd) == 1
+            if not process.is_alive():
+                raise AssertionError("worker already exited")
+            check(item)
         finally:
             if process.is_alive():
                 process.kill()
             process.join(5)
-        assert process.exitcode == -signal.SIGKILL, process.exitcode
+        if process.exitcode != -signal.SIGKILL:
+            raise AssertionError(process.exitcode)
         print(f"worker {boundary} pid={process.pid} exit={process.exitcode}")
         process.close()
         return item

@@ -126,6 +126,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[先受理库存申请，再发唤醒消息](../scenarios/checkout-stock-reservation.md#trim-reconciliation)。申请、余量和回执在同一个 SQLite 库，用[按号补扫](../../labs/valkey-stream-stock-reclaim/intents.py)处理未发送、未领取或流已裁剪的缺口。
+
 [库存预留消息重投](../scenarios/checkout-stock-reservation.md#worker-recovery)用同一写事务保存条件扣减和业务回执，缺货重试读原结果，同号改量留冲突记录。见[进程退出前后核账](../../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)。
 
 [发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。

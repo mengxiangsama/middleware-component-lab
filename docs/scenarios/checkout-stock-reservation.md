@@ -9,6 +9,7 @@
 | MySQL 8.0 / InnoDB 条件更新 + 唯一请求键 | 现有关系库可承担原子库存及订单；热点行会串行，需监控等待和事务耗时 | [Java/JDBC 可运行示例](../../labs/mysql-checkout-reservation/README.md)：库存竞争、同键重试、改数量冲突和回滚 |
 | 先读数据库行并显式加锁，再执行复杂业务规则 | 当必须在锁内读取多个当前值并依据其组合决策时考虑；锁持有时间更长，需统一加锁顺序 | 候选，未在本场景单独实测 |
 | [异步预留消息的接管](#worker-recovery) | 已有入队请求，库存端只裁决一条单 SKU 申请，可接受异步返回结果 | Valkey Streams + SQLite 单机联调，覆盖实际进程强停、重投、冲突和余量竞争 |
+| [先受理再发消息，按申请补扫](#trim-reconciliation) | 担心消息没发出或流被裁剪，库存端可持久保存每笔申请 | Valkey Streams ＋ SQLite 单机实测，覆盖受理后强停、裁剪、迟到重投和补扫竞争 |
 | Redis 预占再异步落库 | 适合有非常热 SKU 且能承担库存状态同步与补偿的架构；缓存扣减成功不等于订单已落库 | 本场景未联调，不作为已验证的接入方案 |
 
 [锁超时和死锁重试](../../labs/mysql-checkout-reservation/README.md#lock-retry)补验真实 1205/1213、先完整回滚再用原键开启新事务、重试次数用尽不留半张订单。不把提交结果不明当作普通锁错误。
@@ -68,7 +69,23 @@
 
 在仓库根运行 `sh labs/valkey-stream-stock-reclaim/verify.sh`。见[依赖、步骤与输出](../../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)、[运行脚本](../../labs/valkey-stream-stock-reclaim/verify.sh)、[接管对照](../../labs/valkey-stream-stock-reclaim/verify.py)及[强停、抢最后一件与回执核对](../../labs/valkey-stream-stock-reclaim/verify_recovery.py)。
 
-2026-12-18，macOS arm64、Valkey 8.1.12、SQLite 3.50.4。提交前强停后库存 7 → 7 → 5，提交后确认前强停为 7 → 5 → 5，两种情况各一份回执。并发抢一件只有一个成功。未验证生产流量、流裁剪、集群切换或真实订单接入。只关心页面收到旧库存时查[展示快照](stock-display-out-of-order.md)。
+2026-12-18，macOS arm64、Valkey 8.1.12、SQLite 3.50.4。提交前强停后库存 7 → 7 → 5，提交后确认前强停为 7 → 5 → 5，两种情况各一份回执。并发抢一件只有一个成功。这组接管要求流中仍有正文。裁剪时见[按受理申请补扫](#trim-reconciliation)。未验证生产流量、集群切换或真实订单接入。只关心页面收到旧库存时查[展示快照](stock-display-out-of-order.md)。
+
+<a id="trim-reconciliation"></a>
+
+## 预留流被裁剪，待处理为零，怎样确认没有漏扣库存？
+
+**解决什么业务问题？** 两条预留已经领走，一条尚未领走。流被裁剪后，接管能报告两条已删除的 ID，却看不到未领的那条。已领的两条里也可能一条扣过、一条还没扣。不能照着删除数量补扣。
+
+**建议怎么使用？** 允许异步确认、库存服务能先持久受理单 SKU 申请时，把申请和回执放在库存库里，Valkey Streams 只传预留号。消息及时触发，按申请查缺回执可以补漏。若流中仍有完整请求，只处理消费者中断，选[原消息接管](#worker-recovery)。必须同时建单和扣库存时，优先用上面的 MySQL 同库事务。没有受理记录和可信原单时，仅凭删除 ID 无法恢复内容。
+
+1. 库存入口鉴权后调用 [accept](../../labs/valkey-stream-stock-reclaim/intents.py)。预留号、SKU、数量一起提交，再调用 `wake`。同号换数量或 SKU 拒绝。受理成功只表示可追查，要等回执才能确认预留。
+2. 消费者调用 `consume`，补扫调用 `sweep`。两条路径都按原号读取申请，复用[同一扣减与回执事务](../../labs/valkey-stream-stock-reclaim/reservation.py)。成功或缺货只记一次。消费者在提交后核对持有者再[确认消息](../../labs/redis-stream-owner-ack-guard/ack.lua)，补扫不动他人待办。
+3. 锁忙、提交结果未知时按原号查回执，退避重试。发送失败也要查未结申请。坏消息及缺少可信原单的请求暂停核查。需额外承担受理写入、定期扫描和证据留存。
+
+用 Python 3.11+、SQLite、POSIX 工具及 Valkey 8.1.12，从仓库根运行 `sh labs/valkey-stream-stock-reclaim/verify.sh`。见[构建和运行入口](../../labs/valkey-stream-stock-reclaim/verify.sh)、[接入、SQL 与输出](../../labs/valkey-stream-stock-reclaim/README.md#trim-reconciliation)、[裁剪与并发断言](../../labs/valkey-stream-stock-reclaim/verify_trim.py)。
+
+2026-12-18，macOS arm64、CPython 3.13.7、SQLite 3.50.4、Valkey 8.1.12。另有一笔受理后、发送前强停，因此待处理归零时仍查出三笔未结。补扫第二笔写回执失败，第一笔保留，第二笔回滚。修复后补齐两笔再重投，四个 SKU 各从 7 减到 5，各一份回执。仅验证库存端单机受理以后的流程，未验证订单侧可靠交付、跨库事务、持续调度或库存库丢失。
 
 <a id="quote-deadline-locks"></a>
 
