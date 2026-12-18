@@ -6524,3 +6524,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，读首页、组件、场景、Skill 与最近提交。SQLite 已有先子后父、普通保存点，缺内层 RELEASE 成功却不能确认回执的对照。区别于近期 PostgreSQL 卸货位排程。参考 [延迟外键](https://www.sqlite.org/foreignkeys.html#fk_deferred)、[SAVEPOINT](https://www.sqlite.org/lang_savepoint.html)和 [SQLite 官方外键测试](https://github.com/sqlite/sqlite/blob/master/test/fkey1.test)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、SQLite 3.55.0，`python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 两次各 5 项通过。内层 RELEASE 后仅写连接有回执，缺父运单时外层 COMMIT 失败且事务未结束；回滚后观察端 0。补齐原批才出现运单 101、包裹 501 与一个回执；最外层 SAVEPOINT RELEASE 立即校验。只验本机文件库和独立连接，无外部发货或消息投递。
 - 检索和清理：55 场景、997 用例，Skill 元数据和项目发现有／无通过，无模型调用。本轮 SQLite 临时库和发现目录已删除；没有下载 JAR、生成镜像或共享缓存清理。JAR 基线无差异，无 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cfbe76fe22c541a33c992c8a91b87132e5b92323)。
+
+## 2026-12-19 05:00（北京时间）· PostgreSQL 发货唤醒合并与补扫
+
+- 选题：同步 main，检查首页、相关场景、组件、Skill 及近期提交。原 LISTEN/NOTIFY 例按待办 ID，已有断线补扫，缺同事务通知合并及因锁暂时查空后的业务对照。核对 [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html)、[锁子句](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE)与 [17.8 官方通知测试](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/async.sql)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、PostgreSQL 17.8、psycopg 3.3.2，`sh labs/postgres-shipment-notify-batch/verify.sh` 两次通过。三票只唤醒一次，错误只处理 101；补扫 102、103。104 被锁则先登记 105，无新通知后补扫 104；五个 ID 各有一份、件数 2/3/1/4/5，扫重不重复。只验本库，不含实际承运商、外部消息或规模压测。
+- 检索与清理：55 场景、998 用例，Skill 元数据、项目发现有／无和 shell 语法通过，无模型调用。PostgreSQL 子进程、临时数据、发行 JAR 及依赖均已清理，工作树 JAR 基线无差异；无镜像、不动共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/172cca1d2df2a0177c00000b75677c8461246186)。
