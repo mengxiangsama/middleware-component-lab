@@ -6569,3 +6569,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [本地实测与命令](../labs/prometheus-shipment-ratio-coverage/README.md)使用 macOS 26.5 arm64、Prometheus 和 promtool 3.16.0、Python 3.13.7。每秒抓取回环合成端点，保留两分钟窗口。东仓失败计数缺失时原始比例 1，正式比例留空。从开始轮询算起，第 129 秒确认补报恢复到 0.9，再次漏报又留空，西仓保持 0.8。未接承运商、生产名单、看板或通知，无法推断去重后的最终签收率。
 - 两套发货规则共 10 条通过校验及合成序列测试。复用的[订单抓取脚本](../labs/prometheus-rules/verify_coverage.py)实测离线、持续告警、503 和恢复，另跑 7 组规则回归。根项目 11 项通过，3 项跳过。保留远端新增的 Excel 合并单元格用例，再次核对 Skill 元数据、链接和检索目录，59 个场景、1035 个标注用例。独立检索区分失败计数漏报、按流量加权、最终妥投率缺口和班次缺报。未安装或调用客户端。
 - 本轮测试进程均退出，临时采集数据、发行包、独立依赖和构建产物已清理，未创建 Docker 资源。
+
+## 2026-12-19 07:30 北京时间 · 结算页已超时，积压的运费查询还会发出吗？
+
+- 旧实验已验排队、放行和满载拒绝，缺少队中超时的证据。新增[结算页多家承运商询价](scenarios/carrier-quote-deadline.md)，比较立即拒绝、短队列、连接等待和重试总预算。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c14a406b1bcecf37d2a21e9af39139a9ae90f0e2)把截止时间带到出队和读取完整正文这两步。
+- [回环 HTTP 验证](../labs/resilience4j-thread-pool-shipments/README.md)使用 macOS 26.5 arm64、Maven 3.9.11 和 Resilience4j 2.4.0。只等 future 时，A 在超时后仍收到 S102。改后 A 仅收到 S101、S104，B 给 S102 报价 2200 分。另验 A 先拒绝时 B 仍可用、提前取消、503 和恢复。OpenJDK 17.0.16 先复现响应头和一个字节到达后同步调用占住工作线程，再验证服务端仍未放行时下一笔已成功。最终在 17.0.16 和 21.0.5 各通过 8 项。未接真实承运商或验证免计费。
+- 单独复跑[信号量](../labs/resilience4j-shipping-bulkheads/README.md)与[HttpClient 5.6.5 路由隔离](../labs/httpclient5-carrier-route-pool/README.md)，各 1 项回环测试通过。[Failsafe 3.3.2](../labs/failsafe-carrier-time-budget/README.md)两项使用可中断夹具。根项目 11 项通过、3 项跳过。
+- Skill 元数据和链接检查通过，60 个场景、1044 个标注用例。独立检索能区分排队过期、正文停顿、账号限额和快递写入超时，未安装或调用客户端。测试进程均已退出，临时依赖、片段和构建产物已清理，未创建 Docker 资源。
