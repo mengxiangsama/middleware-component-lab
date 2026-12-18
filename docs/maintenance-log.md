@@ -6542,3 +6542,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，查首页、Skill、相关场景与组件、待办和近期提交。已有金额冲突与价格按时点回放，缺独立列聚合跳过 NULL 后把旧运单号带回的用例。参考 [argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)、[uniqExact](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqexact)和 [22.8.5.29 源码](https://github.com/ClickHouse/ClickHouse/blob/v22.8.5.29-lts/src/AggregateFunctions/AggregateFunctionArgMinMax.h)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、ClickHouse 22.8.5.29 官方包。初稿修正 22.8 revision 别名覆盖，真实单节点直跑两次和 `sh labs/clickhouse-versioned-shipments/verify-tracking.sh` 一次通过。标量把 000042 留在 CLEARED 行；Tuple 方案保留显式 NULL、另一门店仍为 000099；冲突只标状态，更高经核准修订返回 000088，历史冲突仍可查。只验全量修订，无 CDC、实际导出、跨机或在线承运商。
 - 检索和清理：56 场景、1007 用例；Skill 元数据、项目发现有／无与 shell 语法通过，不调用模型。停临时 ClickHouse，删除本轮当前与失败试验的实例、日志、发行包和解包；JAR 基线无差异，无镜像和共享缓存清理，不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/33aa2ab5b8f5b6d7597b80fb3c9283005b79cf6f)。
+
+## 2026-12-19 06:00 北京时间 · 支付后换号重发，积分只能送一次
+
+- 原实验只按事件号去重。同单先后发 A 和 B 会把 100 分加成 200 分，同号换会员又查不到差异。[订单奖励场景](scenarios/paid-order-reward.md)补上独立消费与同应用登记的选择依据。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/31c7571f1be9c67ed7c39c5c9e6c24ec1fdbd18f)附[核查 SQL](../labs/nats-jetstream-sqlite/review.sql)，可对照事件首次绑定和订单实际入账的会员。
+- [JetStream 与 SQLite 联调](../labs/nats-jetstream-sqlite/README.md#order-reward)在 macOS 26.5 arm64、Go 1.24.2、NATS 2.12.2、SQLite 3.51.1 运行。换号后仍为 100 分，换人与改分留证。另一单余额写入失败、提交失败后第 3 次投递才入账。双连接并发后共 3 笔奖励、150 分、4 条核查记录、待确认 0。三次竞态检测通过，链接器报告 LC_DYSYMTAB 警告。
+- [Spring Modulith 1.4.14 与 H2 2.3.232](../labs/spring-modulith/README.md#paid-order-check) 的 5 项测试通过。原登记重投后另发同单，仍为 10 分、1 条流水。仅同会员、同步执行器。两种方案均为合成数据，未验证真实支付、退款追缴或多机切换。
+- 保留同期 ClickHouse 运单撤销改动，合并后复核 Skill 元数据、链接、57 个场景和 1017 个标注用例。独立检索能区分换号换人与支付回调商户不符。未安装或调用客户端。根项目 Maven 回归通过 11 项，跳过 3 项。测试进程已退出，独立依赖、临时库与构建产物已清理，无本轮容器。
