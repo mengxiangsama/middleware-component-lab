@@ -65,3 +65,11 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 **写到不对外的完整草稿，核对预期行数及精确内容，然后只切换一个公开版号。** 页面按同一版查关联与最低价；少行、等量错 SKU 或另一发布抢先改基线都不能切。小批优先用[原表一个事务](#atomic-spu-move)，不用复制全量目录。
 
 [分批、封版、切换和核对命令](../../labs/mysql-sku-price-publication/README.md#staged-listing-release) · [DDL](../../labs/mysql-sku-price-publication/staged-release.sql) · [业务入口](../../labs/mysql-sku-price-publication/staged_release.py) · [MySQL 联调断言](../../labs/mysql-sku-price-publication/verify_staged_release.py)。MySQL 8.0.46 实测旧 500/700 分，不暴露草稿；新 800/900 分、NULL 与 0 一次可见。指针真实争锁、回滚与旧读视图已验；未验发布流水线、线上缓存、历史清理或规模性能。
+
+<a id="negative-price-cache"></a>
+
+## 报价 503 被缓存成无价，恢复后为什么正常零元也不显示？
+
+**只缓存明确的缺价结论，别缓存上游故障。** 对已有 JVM 本地缓存的公开价格查询，成功金额包括 0，专用报价接口确认无价才用短期限缓存，503/超时保持暂不可用。读取缺价不续期。发布后若不能容忍短暂无价，使用[版本隔离](#price-cache)或不缓存缺价。
+
+2026-12-19 真实 Caffeine 3.3.1 与回环 HTTP 两次对照：把 503 误记为空会挡住随后真实 ¥0.00；正确路径下次回源回到零元；确认 404 期满后回源 ¥17.49。未验生产接口、跨节点或并发发布。[依赖、接入、运行](../../labs/caffeine-public-price-negative-cache/README.md) · [回环 HTTP 与缓存断言](../../labs/caffeine-public-price-negative-cache/Verify.java)。

@@ -1257,6 +1257,8 @@ Meta get 返回 W/Z 与空占位；只有有效值才能用于展示。运行 [�
 
 ## Caffeine
 
+[报价缺失短缓存](../../labs/caffeine-public-price-negative-cache/README.md)：确认无价与 HTTP 503 分开，有效 0 分不当缺价。
+
 推荐页清缓存后又显示旧价时，先查[列表发布版本和慢查询回填](../scenarios/catalog-sku-price-publication.md#price-cache)。[MySQL 与 Caffeine 联调](../../labs/mysql-sku-price-publication/README.md#price-cache)按同一快照的版本保存聚合，缓存命中仍需读主库的版本行。
 
 报价有效时间逐条不同时，运行 [Caffeine 单条报价有效期](../../labs/caffeine-quote-validity/README.md)，对照覆盖旧期限，以及读取不会延长上游报价。

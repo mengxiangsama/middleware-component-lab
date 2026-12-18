@@ -8039,5 +8039,19 @@
       "labs/mysql-cohort-payment-ltv/verify_channel_ltv.py",
       "labs/mysql-cohort-payment-ltv/verify.sh"
     ]
+  },
+  {
+    "question": "报价503被缓存成无价，Caffeine缺价缓存不续期怎么做？",
+    "index_cues": [
+      "报价503被缓存成无价",
+      "Caffeine缺价缓存不续期"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/Verify.java"
+    ]
   }
 ]
