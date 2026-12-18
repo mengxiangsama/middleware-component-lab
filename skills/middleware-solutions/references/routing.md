@@ -61,6 +61,7 @@
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 未付核查入队后确认付款、改绑交易，旧分类仍显示未付 | [关闭通知核查失效](../../../docs/scenarios/payment-notify-idempotency.md#order-review-change) | 识别的是对账表旧结论。同库更新可将它转交人工，旧 WAL 快照需重读。未验证跨库撤回已领取的任务。 |
 | 正在关单的节点退出、同伴接管、在途记录没了仍占库存 | [Quartz 集群接管和补扫](../../../docs/scenarios/order-unpaid-timeout.md#quartz-peer-recovery) | 共享 JDBCJobStore 且有存活节点。若只有原服务重启，见[单节点恢复](../../../docs/scenarios/order-unpaid-timeout.md#quartz-jdbc-close-recovery)。还未执行就错过计划则查[触发策略](../../../docs/scenarios/order-unpaid-timeout.md#quartz-misfire-close)。 |
+| 未付款订单商品顺序相反、同品多行或第二件被锁，会不会只还一件 | [PostgreSQL 多商品整单关单](../../../docs/scenarios/order-unpaid-timeout.md#pg-multi-sku) | 同库、预留冻结才按本单汇总并统一顺序归还。已经部分释放先核对账实，不能照例重加。已付款退货查[部分退款](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 扫描到期未付款订单，前百单都在等库存锁、整页没关掉一单或多单同时还同一 SKU | [PostgreSQL 逐单回滚和翻页补扫](../../../docs/scenarios/order-unpaid-timeout.md#pg-shared-stock) | PostgreSQL 每单一个 SKU，同库按最后候选续读。MySQL 多工作进程见[跳过订单锁](../../../docs/scenarios/order-unpaid-timeout.md#mysql-parallel-close)。不涵盖跨库或渠道退款。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |

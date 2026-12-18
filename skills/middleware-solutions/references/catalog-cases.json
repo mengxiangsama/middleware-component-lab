@@ -18,6 +18,30 @@
     "evidence": ["labs/mysql-order-timeout/bounded_scan.py"]
   },
   {
+    "question": "两笔没付款的订单都占了 A 和 B，一笔先买 A、一笔先买 B，PostgreSQL 并发超时关单怎么避免交叉等待？",
+    "index_cues": ["多商品关单明细顺序相反"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/multi_schema.sql", "labs/postgres-order-timeout-close/multi_close.sql", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_multi.py", "labs/postgres-order-timeout-close/verify.sh"]
+  },
+  {
+    "question": "同一个商品在未付款订单里拆成两行，定时器又重复触发关单，会少还或多还库存吗？",
+    "index_cues": ["同一SKU分多行超时归还"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/multi_schema.sql", "labs/postgres-order-timeout-close/multi_close.sql", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_multi.py", "labs/postgres-order-timeout-close/verify.sh"]
+  },
+  {
+    "question": "PostgreSQL 关单时第二个 SKU 锁超时，第一个已经加回的库存会怎样，补扫前已付款呢？",
+    "index_cues": ["关单第二件库存锁超时"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/multi_schema.sql", "labs/postgres-order-timeout-close/multi_close.sql", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_multi.py", "labs/postgres-order-timeout-close/verify.sh"]
+  },
+  {
+    "question": "超时关单发现下单有两行预留，现在只剩一行，能否先还一件并关掉订单？",
+    "index_cues": ["关单预留明细缺行"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/multi_schema.sql", "labs/postgres-order-timeout-close/multi_close.sql", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_multi.py", "labs/postgres-order-timeout-close/verify.sh"]
+  },
+  {
     "question": "PostgreSQL 定时关单总是选到同一百笔未付款订单，热门商品的库存行被锁，第 101 笔怎么关？",
     "index_cues": ["PostgreSQL关单前百单库存锁超时"],
     "scenarios": ["order-unpaid-timeout"],

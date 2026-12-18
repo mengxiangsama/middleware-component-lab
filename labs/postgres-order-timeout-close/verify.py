@@ -99,7 +99,7 @@ def run(config, data):
           "both competing updates blocked and returned no row; rollback kept PENDING/stock7, retry released once; "
           "future PENDING/stock7")
 
-def main(bin_root, paging=False):
+def main(bin_root, mode=None):
     with TemporaryDirectory(prefix="postgres-order-timeout-") as tmp:
         root = Path(tmp)
         data = root / "data"
@@ -134,9 +134,12 @@ def main(bin_root, paging=False):
                 config = dict(host="127.0.0.1", port=port, dbname="postgres", user="lab",
                               password=password, connect_timeout=3)
                 run(config, data)
-                if paging:
+                if mode == "--paging":
                     from verify_paging import check_paging
                     check_paging(config)
+                elif mode == "--multi":
+                    from verify_multi import check_multi
+                    check_multi(config)
             except Exception:
                 log.seek(0)
                 print(log.read()[-3000:], file=sys.stderr)
@@ -156,6 +159,6 @@ def stop(*_):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, stop)
-    if not __debug__ or sys.argv[2:] not in ([], ["--paging"]):
-        raise SystemExit("enable assertions, then use verify.py SERVER [--paging]")
-    main(Path(sys.argv[1]).resolve(), paging=len(sys.argv) == 3)
+    if not __debug__ or sys.argv[2:] not in ([], ["--paging"], ["--multi"]):
+        raise SystemExit("enable assertions, then use verify.py SERVER [--paging|--multi]")
+    main(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) == 3 else None)

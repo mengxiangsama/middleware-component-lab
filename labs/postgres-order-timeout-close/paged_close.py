@@ -30,7 +30,8 @@ def require_idle(con):
         raise ValueError("use a dedicated idle autocommit connection")
 
 
-def close_one(con, order_id, as_of, lock_ms):
+def close_one(con, order_id, as_of, lock_ms, *, close_sql=CLOSE):
+    """Use a trusted statement returning a row only on a successful close."""
     require_idle(con)
     if as_of.utcoffset() is None:
         raise ValueError("aware cutoff required")
@@ -39,7 +40,7 @@ def close_one(con, order_id, as_of, lock_ms):
     try:
         with con.transaction():
             con.execute("SELECT set_config('lock_timeout', %s, true)", (f"{lock_ms}ms",))
-            released = con.execute(CLOSE, {"order_id": order_id, "as_of": as_of}).fetchone()
+            released = con.execute(close_sql, {"order_id": order_id, "as_of": as_of}).fetchone()
     except LockNotAvailable:
         # SQLSTATE 55P03. The transaction context has already rolled back the order update.
         require_idle(con)
@@ -47,7 +48,7 @@ def close_one(con, order_id, as_of, lock_ms):
     return "closed" if released is not None else "unchanged"
 
 
-def scan_page(con, cursor, *, page_size=100, lock_ms=100):
+def scan_page(con, cursor, *, page_size=100, lock_ms=100, close_sql=CLOSE):
     require_idle(con)
     if cursor.as_of.utcoffset() is None or type(page_size) is not int or not 1 <= page_size <= 1000:
         raise ValueError("aware cutoff and page size 1..1000 required")
@@ -56,7 +57,7 @@ def scan_page(con, cursor, *, page_size=100, lock_ms=100):
                                   after_id=after_id, page_size=page_size)).fetchall()
     groups = {"closed": [], "unchanged": [], "deferred": []}
     for _, order_id in rows:
-        result = close_one(con, order_id, cursor.as_of, lock_ms)
+        result = close_one(con, order_id, cursor.as_of, lock_ms, close_sql=close_sql)
         groups[result].append(order_id)
 
     # Even an entirely deferred page must move forward. None ends only this pass.

@@ -8,7 +8,7 @@ trap 'exit 143' TERM HUP
 test "$(id -u)" -ne 0
 test "$#" -le 1 || exit 2
 mode=${1:-}
-case "$mode" in ""|--paging) ;; *) echo 'Usage: verify.sh [--paging]' >&2; exit 2 ;; esac
+case "$mode" in ""|--paging|--multi) ;; *) echo 'Usage: verify.sh [--paging|--multi]' >&2; exit 2 ;; esac
 python3 -c 'import sys; sys.exit(0 if __debug__ else "Tests require Python assertions")'
 case "$(uname -s):$(uname -m)" in
     Darwin:arm64)
@@ -28,7 +28,7 @@ else
   artifact=embedded-postgres-binaries-$platform
   name=$artifact-17.8.0.jar
   root=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/$artifact/17.8.0
-  curl -qfLsS --connect-timeout 10 --max-time 60 "$root/$name" -o "$tmp/$name"
+  curl -qfLsS --connect-timeout 10 --max-time 120 "$root/$name" -o "$tmp/$name"
   python3 - "$tmp/$name" "$checksum" <<'PYDIGEST'
 import hashlib
 from pathlib import Path
