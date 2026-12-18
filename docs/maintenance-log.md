@@ -6511,3 +6511,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，检查首页、组件、Skill、场景与近期提交。已有 Java gRPC 自动 deadline 传播，近期较少覆盖 Python 显式传递剩余预算和提前取消；这是运费预览只读流程，不是创建运单补偿。参考 [deadline](https://grpc.io/docs/guides/deadlines/)、[取消](https://grpc.io/docs/guides/cancellation/)和 [Python 生成示例](https://github.com/grpc/grpc/tree/v1.76.0/examples/python/helloworld)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、grpcio/grpcio-tools 1.76.0、protobuf 6.33.5。按教程生成临时 Stub，`python3 -B labs/grpc-python-freight-cancel/verify.py` 三次通过。错误控制在上游超时后仍计算 1749 分；剩余预算和终止回调接好后，deadline 与提前主动取消均停下游，正常结果仍是 1749 分。只验证双跳回环和可取消的示例工作，不含真实计费、TLS、数据库或跨机。
 - 检索及清理：55 场景、988 用例，Skill 元数据、项目发现有／无通过，未调用模型。关闭临时服务并删除本轮 wheel 解包、生成 Stub、运行目录；JAR 基线无差异，无 Docker 镜像、共享缓存清理或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/31bdc6b47da27709d41ab372e3e76d183b725ba2)。
+
+## 2026-12-19 02:00 北京时间 · 2 号卸货位检修，宽车还能约哪一对？
+
+- 原[分时停用](scenarios/dock-slot-booking.md#maintenance-window)只扣共享名额，无法保证 2 号位空出来。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c784d31c71e4a44cf427eeb2c2d079b510427a74)让[指定位置检修](scenarios/dock-slot-booking.md#bay-maintenance)与车辆共用排他约束。[调用、核账与实测](../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance)。
+- macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，另在独立临时库执行文档片段。读回 M2 仍为版本 1，跨段 T1 得 3+4，11 点的 T2 得 1+2。检修延长一分钟被拒，缩短后尾段可用。五次真实争锁、超时重试、同号改位与迟到取消均符合预期。旧取消 SQL 可误撤检修，反例已回滚，须停用旧写入端。未验在线迁移、整排停用、跨台调度或真实门禁。
+- 原用例输出一致，含 512 次固定布局试分配。七组隔离反例均检出，恢复后通过。根项目 Maven 3.9.11 验证 11 项通过、3 项跳过。Skill 格式和链接、55 个场景与 996 个标注问题通过。独立检索区分指定位置、共享名额及跨仓门禁缺口，未安装或调用客户端 Skill。
+- 临时服务器退出，数据目录、发行包、测试副本、JAR、驱动与隔离构建已清理。Docker 仅读取清单，镜像、容器和卷与基线相同，一条网络 ID 有变化，未干预。
