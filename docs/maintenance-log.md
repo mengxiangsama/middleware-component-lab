@@ -6199,3 +6199,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Linux x86_64 云电脑，PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。两次执行 `sh labs/postgres-dock-slot-exclusion/verify.sh` 均通过（含现有回归）。直接更新第一辆触发 `23P01`；延后检查后若最终撞上 C，提交失败且 A/B/C/D 状态不变；真实锁等待期间另一连接只见旧状态，并发反向交换仅一笔成功，A 11 点/B 10 点各升至版本 2，旧版重放、跨台与取消后的交换都不改记录。Skill 目录通过 55 个场景、798 个案例、格式检查及项目发现正反对照，未发起客户端模型轮次。
 
 **范围与清理**　隔离单库，两张同月台单车位预约；未验证实际派车、通知、在线迁移或提交回执。启动前记录 JAR 基线；临时下载 JAR、解压服务端、Python 依赖和数据库进程已清理，仓库 JAR 无新增；无 Docker、没有镜像或容器，不清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/009dd27af4a025e31bc756bd52a3b46292a9c153)。
+
+## 2026-12-18 09:00（北京时间，Mac）· 支付日报非空却少了一天
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0b1c5470491bab3b0d920eea11b2ebbf92d8844f) · [场景和取舍](scenarios/daily-sales-day-boundary.md#payment-coverage) · [运行、查账与输出](../labs/clickhouse-payment-rollup/README.md#payment-coverage)。原核对和汇总读同一批数据，缺少 12 月 18 日时仍把 3100 分改为 1200 分。增加独立日历和逐日封账清单，核对全部修订后再选最高版。
+- macOS 26.5 arm64、Python 3.13.7、chDB 4.0.2 内嵌 ClickHouse 25.8.2.1。两套独立依赖，最终脚本三次输出一致。非空缺日、漏旧版或撤销、等额换单换人时保持 2 笔 3100 分，显式零笔日和重投通过，完整撤销后可归零。写计划后与换表后分别退出，检测原 UUID 内容被改或清单被换，恢复后只交换一次。文档 SQL 查到第 7 批已上线。只测固定范围、独立合成账本和单一发布者，未验证实际支付方封账、签名或集群。
+- 原增量和重建回归输出保持一致，九份错误副本触发预期失败。根工程通过 11 项，跳过 3 项。保留同期月台预约更新。Skill 格式与链接、55 个场景和 806 条标注通过，新增七问找到方案和证据，账本与交付同时漏记保留缺口，另查 18 条已有线索。未安装或调用客户端 Skill。
+- 临时库、虚拟环境、反例、独立 Maven 仓库和构建目录已清理，进程已退出。Docker 仅清点，网络清单相对基线有变化，未改动 Docker 资源。
