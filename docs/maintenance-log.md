@@ -6330,3 +6330,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 回归通过单 SKU、`--paging` 和接入片段。临时副本改为逆序取锁、按最大值归还或跳过缺行检查，三次均被断言拦住。根项目 Maven verify 共 14 项，通过 11、跳过 3。
 - Skill 格式、链接及目录通过，55 个场景、877 个标注案例。按业务问题检索到事务、命令和证据，前百单锁超时指向单 SKU 续扫，已付款退一件指向部分退款。未安装或调用客户端。
 - 测试进程已退出，临时实例、数据、发行包、构建产物和对照副本已清理。未用 Docker 启动测试或修改其资源。
+
+## 2026-12-18 17:00（北京时间）· 物流费用先验分位再出账
+
+**选题**　同步 main，核对根 README、组件目录、场景、Skill 及近期提交。近期是 PostgreSQL 关单、文件锁与 Lucene；旧 JSON_TABLE 教程演示对象类型转换报错，尚未核对小数过精度仅警告而继续汇总。补足 MySQL 8.0 运费核对。依据 [JSON_TABLE](https://dev.mysql.com/doc/refman/8.0/en/json-table-functions.html)、[JSON 类型函数](https://dev.mysql.com/doc/refman/8.0/en/json-attribute-functions.html)及 [MySQL 8.0.46 官方源码与测试](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/suite/json)。
+
+**实测**　OpenAI 管理的 Linux x86_64 云电脑，MySQL 8.0.46/InnoDB、PyMySQL 1.1.2、回环 TLS。两次执行 `sh labs/mysql-json-table-shipment-fees/verify-exact.sh`。即使 SQL 严格模式加 ERROR ON ERROR，直接转 12.345 与 −0.25 仍给总数 12.10 和 1265 警告。门禁改为先判断保存后的类型、分位及范围：次分坏单总额 NULL，正常 12.30−0.25 得 12.05，临近金额上限的差额 0.01。在 10 批数据中区分有效 0、显式空数组、坏形状、缺失、null、错类型及超范围。Skill 55 场景、878 案例，格式与原生项目发现正反对照通过，未发起模型轮次。
+
+**范围与清理**　单币种、合成批次，未验证原始报文的规范化前格式、供应商接口、跨币种或通知去重。临时 MySQL 实例和下载依赖已移除，JAR 基线不变，无 Docker 镜像或容器，未触碰共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/03672233e16fc696deacac0d8782b4b73cb61751)。
