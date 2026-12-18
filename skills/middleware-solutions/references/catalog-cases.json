@@ -6966,5 +6966,20 @@
       "labs/clickhouse-versioned-shipments/amount-report.sql",
       "labs/clickhouse-versioned-shipments/verify_amount.py"
     ]
+  },
+  {
+    "question": "发货导入分片重试不多算进度：KV分片回执更新超时，同时有两个 Worker 怎么办？",
+    "index_cues": [
+      "发货导入分片重试不多算进度",
+      "KV分片回执更新超时"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/nats-kv-cas/README.md",
+      "labs/nats-kv-cas/receipted_progress.py",
+      "labs/nats-kv-cas/verify_progress.py"
+    ]
   }
 ]

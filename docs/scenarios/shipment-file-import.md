@@ -166,3 +166,13 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 **先确认编号的真实作用域，再按承运商、账户和文本原号登记。** 同号在两个可靠的独立作用域内可各有一票；两个供应商共享同一承运账户却不能跨批重复。账户来自服务端批准清单，不能由表格选择。编号若在同账户回收，需另核实交运身份，当前例程不接受重用。单供应商 SQLite 另见[原门禁](#waybill-ownership)。
 
 [接入和命令](../../labs/openpyxl-shipment-text-ids/README.md#mysql-carrier-account-ownership) · [DDL](../../labs/openpyxl-shipment-text-ids/mysql-scoped-waybill.sql) · [事务](../../labs/openpyxl-shipment-text-ids/mysql_scoped_waybill.py) · [实际 XLSX 及争锁](../../labs/openpyxl-shipment-text-ids/verify_mysql_scoped_waybill.py)。openpyxl 3.1.5＋MySQL 8.0.46 验证三账户作用域及共享账户跨批冲突，全批回滚、原样重放。合成账户，未验线上或承运商。
+
+<a id="kv-chunk-receipts"></a>
+
+## 导入分片已经落库，进度写入超时，怎样避免重复加行数？
+
+**解决什么问题？** 先确认提交了 10 行，没收到进度更新结果后得重试。其余两个 Worker 同时确认 2 行和 3 行。正确累计是 15，不因第一片重试变 25，也不因写覆盖变 12 或 13。
+
+**建议怎么使用？** 小批次可用 JetStream KV 同一个 key 保存固定分片清单、已处理标记和累计值。只有导入库提交后才能凭持久化回执更新 KV。CAS 失败时重读，超时也用原回执查。导入落库和进度不是一个事务；大批次、长留存或要求与导入强一致时，优先查数据库的逐片回执，不用 KV 进度代替。
+
+[接入和运行](../../labs/nats-kv-cas/README.md#receipted-progress) · [条件写入](../../labs/nats-kv-cas/receipted_progress.py) · [真实 Broker 验证](../../labs/nats-kv-cas/verify_progress.py)。JetStream 2.15.3 实测并发、调用方模拟丢结果、摘要冲突和正常重启；未实测 Excel 导入库联调、真实丢包或集群。

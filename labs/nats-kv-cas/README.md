@@ -43,3 +43,25 @@
 - [NATS KV Go 示例](https://examples.nats.io/examples/kv/intro/go/)
 - [nats.go 1.47.0 的 KeyValue 接口](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/kv.go)
 - [NATS Server 2.12.2](https://github.com/nats-io/nats-server/releases/tag/v2.12.2)
+
+<a id="receipted-progress"></a>
+
+## 发货导入分片确认丢了，重试不多算进度
+
+**解决什么问题？** 有一份 15 行的发货导入，分片先完成 10 行，后续两个 Worker 分别提交 2 行和 3 行。首个 Worker 没收到写入结果，重试时不能把这 10 行再加一遍。其余两个 Worker 同时写时，也不能把对方刚更新的进度盖掉。
+
+**怎么使用？** 小批次可用 JetStream KV 将已核准的分片清单、已计入的分片号和累计行数放在同一个 key。用 [receipted_progress.py](receipted_progress.py) 的 `kv.create(batch_key, initial(plan))` 创建，计划按分片号固定行数和真实文件 SHA-256。批次 key 不复用。每片先由导入库提交结果，再从已持久化回执取分片号、已提交行数和摘要，调用 `record(kv, batch_key, chunk, rows, digest)`。本例不导入 Excel，也不把 KV 当作已经落库的凭证。
+
+1. 读取当前 KV value 与 revision。回执和清单不符则拒绝；同回执已记账则返回现有进度。否则用一次带当前 revision 的条件更新写入回执标记和新进度。
+2. revision 冲突或结果超时，都用原参数重读重算。达到重试上限返回 `UNKNOWN`，业务不要当失败重加，用同一回执再查。批次中途不要清理回执或删除 key。若要对外承诺跨库恢复，用 MySQL 同库回执或 outbox 补推；本示例没有验证此链路。
+3. 示例只收 1–128 个分片，单片最多 100,000 行；启用文件存储和 `history=1`。历史条数可以为一，因为有效回执保存在当前值里，不存在旧版本里。所有 Worker 必须走同一写入入口；生产仍需限制谁能写 KV、保证回执来源和配置保留期。大批次、长留存或频繁更新优先用数据库逐片唯一约束和聚合，不让单个 KV 值无限增长。
+
+Linux x86_64，准备 Python 3、pip、curl、tar、sha256sum 和下载网络：
+
+```sh
+sh labs/nats-kv-cas/verify-progress.sh
+```
+
+[业务断言](verify_progress.py)：NATS Server 2.15.3、nats-py 2.13.0。真实 Broker 首笔写入后，在调用方故意隐藏成功结果，另一连接重试仍为 10；两个连接同时读 10 后有一次真实 CAS 失败，重读后总数为 15。外批分片和同片不同摘要均被拒绝。关闭再启动 Broker，仍保留 3 份回执，重放还是 15。这里只模拟调用方丢结果，不宣称实测网络丢包、强杀、集群故障、回执签名或 MySQL 联调。
+
+参考 [NATS KV 文档](https://docs.nats.io/learn/key-value/) · [官方 Python 示例](https://examples.nats.io/examples/kv/intro/python) · [nats.py](https://github.com/nats-io/nats.py)。

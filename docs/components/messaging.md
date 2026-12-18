@@ -317,7 +317,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 ### 搭配 Go 条件更新批次进度
 
-多个 Worker 维护同一个批次计数时，用 JetStream KV 保存数值和 revision。Go 客户端读出旧值和 revision，计算新值后调用 `Update`。遇到确定的版本冲突时重新读取、重新计算并在限定次数内重试。[运行双连接联调实验](../../labs/nats-kv-cas/README.md) · [NATS KV 语义](https://docs.nats.io/nats-concepts/jetstream/key-value-store)
+多个 Worker 维护同一个批次计数时，用 JetStream KV 保存数值和 revision。Go 客户端读出旧值和 revision，计算新值后调用 `Update`。遇到确定的版本冲突时重新读取、重新计算并在限定次数内重试。[运行双连接联调实验](../../labs/nats-kv-cas/README.md) · [固定小批次：用同一 KV 记录分片回执和累计行数](../../labs/nats-kv-cas/README.md#receipted-progress) · [NATS KV 语义](https://docs.nats.io/nats-concepts/jetstream/key-value-store)
 
 ## Eclipse Mosquitto
 
