@@ -25,14 +25,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** One approved alias group for one category on a caller-owned, fixed catalog reader. */
+/** Approved query aliases for one category on a caller-owned, fixed catalog reader. */
 public final class TitleAliases {
-    private record Rules(long version, String line, SynonymMap map) {}
+    private record Rules(long version, List<String> lines, SynonymMap map) {}
     public record Plan(long version, Query query) {}
 
     private final IndexSearcher catalog;
     private final String category;
-    private volatile Rules live = new Rules(0, null, null);
+    private volatile Rules live = new Rules(0, List.of(), null);
 
     public TitleAliases(IndexSearcher catalog, String category) {
         if (category.isBlank()) throw new IllegalArgumentException("missing category");
@@ -97,55 +97,106 @@ public final class TitleAliases {
         };
     }
 
-    // Sample policy: one comma-separated equivalence group, two or three spellings.
-    static SynonymMap parse(String line) throws IOException, ParseException {
+    // Keep the original API strict: a raw line cannot inject another group.
+    private static List<String> spellings(Analyzer plain, String line) throws IOException {
         if (line == null || !line.matches("[\\p{L}\\p{N}]+(,[\\p{L}\\p{N}]+){1,2}")) {
             throw new IllegalArgumentException("expected one alias group");
         }
-        try (var plain = new SmartChineseAnalyzer()) {
-            var seen = new HashSet<List<String>>();
-            for (var word : line.split(",")) {
-                if (!seen.add(checkTerms(plain, word))) {
-                    throw new IllegalArgumentException("duplicate after analysis");
-                }
+        var words = List.of(line.split(","));
+        var seen = new HashSet<List<String>>();
+        for (var word : words) {
+            if (!seen.add(checkTerms(plain, word))) {
+                throw new IllegalArgumentException("duplicate after analysis");
             }
-            var parser = new SolrSynonymParser(true, true, plain);
-            parser.parse(new StringReader(line));
-            return parser.build();
+        }
+        return words;
+    }
+
+    private static SynonymMap compile(Analyzer plain, String rules) throws IOException, ParseException {
+        var parser = new SolrSynonymParser(true, true, plain);
+        parser.parse(new StringReader(rules));
+        return parser.build();
+    }
+
+    static SynonymMap parse(String line) throws IOException, ParseException {
+        try (var plain = new SmartChineseAnalyzer()) {
+            spellings(plain, line);
+            return compile(plain, line);
         }
     }
 
-    private boolean next(long version, String line) {
-        if (version == live.version() && java.util.Objects.equals(line, live.line())) return false;
+    private boolean next(long version, List<String> lines) {
+        if (version == live.version() && lines.equals(live.lines())) return false;
         if (version != Math.incrementExact(live.version())) {
             throw new IllegalArgumentException("stale, conflicting or skipped version");
         }
         return true;
     }
 
-    // Serialize writers only. Verify against the same reader before making a rule visible.
-    public synchronized void publish(long version, String line, Map<String, Set<String>> expected)
-            throws IOException, ParseException {
-        if (line == null) throw new IllegalArgumentException("use disable to withdraw a rule");
-        if (!next(version, line)) return;
-        if (expected.isEmpty()) throw new IllegalArgumentException("missing checks");
-        var candidate = new Rules(version, line, parse(line));
-        for (var check : expected.entrySet()) {
-            var query = plan(candidate, category, check.getKey()).query();
-            var wanted = check.getValue();
-            // One extra hit detects over-recall even when all wanted SKUs rank first.
-            var hits = catalog.search(query, wanted.size() + 1).scoreDocs;
-            var found = new HashSet<String>();
-            var fields = catalog.storedFields();
-            for (var hit : hits) found.add(fields.document(hit.doc).get("sku"));
-            if (hits.length != wanted.size() || !found.equals(wanted)) {
-                throw new IllegalArgumentException("catalog check failed");
-            }
+    private void verify(Rules candidate, String text, Set<String> wanted) throws IOException {
+        var query = plan(candidate, category, text).query();
+        // One extra hit detects over-recall even when all wanted SKUs rank first.
+        var hits = catalog.search(query, wanted.size() + 1).scoreDocs;
+        var found = new HashSet<String>();
+        var fields = catalog.storedFields();
+        for (var hit : hits) found.add(fields.document(hit.doc).get("sku"));
+        if (hits.length != wanted.size() || !found.equals(wanted)) {
+            throw new IllegalArgumentException("catalog check failed");
         }
+    }
+
+    // Called with the publisher monitor held. Nothing becomes visible until every check passes.
+    private void activate(Rules candidate, Map<String, Set<String>> checks) throws IOException {
+        if (checks.isEmpty()) throw new IllegalArgumentException("missing checks");
+        for (var check : checks.entrySet()) verify(candidate, check.getKey(), check.getValue());
         live = candidate;
     }
 
+    public synchronized void publish(long version, String line, Map<String, Set<String>> expected)
+            throws IOException, ParseException {
+        if (line == null) throw new IllegalArgumentException("use disable to withdraw a rule");
+        var lines = List.of(line);
+        if (next(version, lines)) activate(new Rules(version, lines, parse(line)), expected);
+    }
+
+    /**
+     * The name group also works alone. A package spelling expands only as part of
+     * a name + package phrase, never as a category-wide alias for other products.
+     * The prefix qualifies the acceptance sample, not the scope of the live rule.
+     */
+    public synchronized void publishPair(long version, String names, String packages,
+                                         String previewPrefix, Set<String> expected,
+                                         Map<String, Set<String>> controls) throws IOException, ParseException {
+        if (names == null || packages == null) throw new IllegalArgumentException("missing alias group");
+        var lines = List.of(names, packages);
+        if (!next(version, lines)) return;
+        if (previewPrefix == null) throw new IllegalArgumentException("use an empty string for no prefix");
+        if (expected.isEmpty()) throw new IllegalArgumentException("missing positive sample");
+
+        var pairs = new ArrayList<String>();
+        SynonymMap map;
+        try (var plain = new SmartChineseAnalyzer()) {
+            var products = spellings(plain, names);
+            var packs = spellings(plain, packages);
+            // Conservative catalog policy: even partial token overlap needs manual review.
+            var productTerms = new HashSet<String>();
+            for (var product : products) productTerms.addAll(checkTerms(plain, product));
+            for (var pack : packs) {
+                if (checkTerms(plain, pack).stream().anyMatch(productTerms::contains)) {
+                    throw new IllegalArgumentException("overlapping name and package terms");
+                }
+                for (var product : products) pairs.add(product + " " + pack);
+            }
+            // One filter can match the longer phrase before falling back to the bare name.
+            // A second independent line for packages would also rewrite unrelated titles.
+            map = compile(plain, names + "\n" + String.join(",", pairs));
+        }
+        var candidate = new Rules(version, lines, map);
+        for (var pair : pairs) verify(candidate, (previewPrefix + " " + pair).strip(), expected);
+        activate(candidate, controls);
+    }
+
     public synchronized void disable(long version) {
-        if (next(version, null)) live = new Rules(version, null, null);
+        if (next(version, List.of())) live = new Rules(version, List.of(), null);
     }
 }

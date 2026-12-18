@@ -11,6 +11,7 @@
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
 | 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
 | 同一类目的一件商品有不同叫法 | Lucene 在查询时展开等价短语。需有一致分词和可靠类目，另行验收别名 | [中文别名、误命中与撤回](#category-aliases) |
+| 商品与包装同时有不同叫法 | Lucene 在已选类目内展开指定商品和紧邻包装。前提是所有组合都等价，其他商品仍按原包装词查询。 | [双组查询与局部撤回](#product-package-aliases) |
 | Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
@@ -81,7 +82,21 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 ./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test
 ```
 
-2026-12-18 在 macOS arm64、OpenJDK 21.0.5、Maven 3.9.11、Lucene 10.6.0 实测。11 件合成商品中，单搜「充电宝」「移动电源」或「powerbank」各命中同 7 件。加上前缀「快充」和后缀「套装」后，启用前各命中一件，启用后都命中 `[0007, 7, P3]`，撤回后「快充移动电源套装」恢复为 `[7]`。另复跑同版英文短语实验。中文示例限单实例内存规则、一组别名和最多 6 个分析后词项。重启需重新发布，未验跨机同步、热换读者或真实商品召回率。
+2026-12-18 在 macOS arm64、OpenJDK 21.0.5、Maven 3.9.11、Lucene 10.6.0 实测。11 件合成商品中，单搜「充电宝」「移动电源」或「powerbank」各命中同 7 件。加上前缀「快充」和后缀「套装」后，启用前各命中一件，启用后都命中 `[0007, 7, P3]`，撤回后「快充移动电源套装」恢复为 `[7]`。另复跑同版英文短语实验。上述单组示例限单实例内存规则和最多 6 个分析后词项。重启需重新发布，未验跨机同步、热换读者或真实商品召回率。
+
+<a id="product-package-aliases"></a>
+
+## 搜「快充充电宝套装」如何也找到「快充移动电源组合装」？
+
+**解决什么业务问题？** 商品名和包装名分别有三种写法，用户只输入其中一种组合。只展开商品名会漏掉其他包装。全类目都展开「套装、组合装、Kit」又会把不等价的「充电器 Kit」带进「充电器套装」的结果。
+
+**建议怎么使用？** 如果运营确认指定商品的九种组合都等价，且包装紧跟商品名，用 [TitleAliases.publishPair](../../labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java)。把商品名与包装的完整短语写进同一份查询词典。单搜包装和其他商品沿用原词。只有商品名变化时选[单组规则](#category-aliases)。部分组合等价、任意词序、跨品牌消歧或输入要按任意子串匹配时，不能直接套用。
+
+1. 商品检索服务复用 SmartCN 标题、精确类目和 SKU 的固定索引。用 `title` 做短语查询，`sku` 仍查原号。单搜「套装」不扩成 Kit。中间插入「旅行」不触发包装替换。连写 `PowerBankKit` 是一个词，不能保证命中有空格的标题。
+2. 发布时逐一核对全部组合的 SKU 集合，另加真实连写、无结果和相邻商品对照。分词后词项跨组重叠、超过 6 个词项或结果不符均保留旧版。相同版号与两组原文重放不重复切换，变化后递增一版。仅撤回包装就用下一版 `publish` 重新发布商品名，全部撤回才用 `disable`。已构造的查询仍读旧规则。
+3. 用 JDK 21 和 [Lucene 10.6.0 依赖](../../labs/lucene-query-synonyms/pom.xml)，在仓库根运行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml -Dtest=PairedAliasesTest clean test`，核对 [5 项测试及样本](../../labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java)与[接入代码及实际输出](../../labs/lucene-query-synonyms/README.md#product-package-aliases)。
+
+2026-12-18，macOS arm64、Corretto 21.0.5、Maven 3.9.11、Lucene 10.6.0。20 件合成商品、同一内存索引。启用前各命中 1 件，只启用商品名各 3 件，成对启用后九种问法各命中同九件。「快充充电器套装」从全类目扩展时的两件恢复为仅 `charger`。同版竞争只发布一套。未验重启恢复、跨机同步、真实流量召回率或排序。
 
 <a id="analyzer-cutover"></a>
 

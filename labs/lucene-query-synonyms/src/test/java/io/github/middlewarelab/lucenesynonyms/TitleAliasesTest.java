@@ -68,7 +68,7 @@ class TitleAliasesTest {
         index.close();
     }
 
-    private static void add(IndexWriter writer, String sku, String category, String title) throws IOException {
+    static void add(IndexWriter writer, String sku, String category, String title) throws IOException {
         var doc = new Document();
         doc.add(new StringField("sku", sku, Field.Store.YES));
         doc.add(new StringField("category", category, Field.Store.NO));
@@ -77,9 +77,13 @@ class TitleAliasesTest {
     }
 
     private List<String> ids(Query query) throws IOException {
+        return ids(searcher, query);
+    }
+
+    static List<String> ids(IndexSearcher searcher, Query query) throws IOException {
         var ids = new ArrayList<String>();
         var fields = searcher.storedFields();
-        for (var hit : searcher.search(query, reader.numDocs()).scoreDocs) {
+        for (var hit : searcher.search(query, searcher.getIndexReader().numDocs()).scoreDocs) {
             ids.add(fields.document(hit.doc).get("sku"));
         }
         ids.sort(String::compareTo);

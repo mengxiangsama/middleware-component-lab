@@ -3923,6 +3923,62 @@
     "evidence": ["labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/QuerySynonymsTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
   },
   {
+    "question": "商品名和包装都有不同叫法，搜快充充电宝套装时，怎么同时找到移动电源组合装和 PowerBank Kit？",
+    "index_cues": ["商品名和包装别名一起搜"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "只想给移动电源加包装别名，怎么避免充电器套装把充电器 Kit 也搜出来？",
+    "index_cues": ["包装同义词误带其他商品"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "为什么查 PowerBank Kit 能命中充电宝套装，搜连写 PowerBankKit 却只找到一件？",
+    "index_cues": ["PowerBankKit连写与分词"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "给商品加上套装和 Kit 的别名后，搜索单独的套装或者中间多出旅行两个字也会被扩展吗？",
+    "index_cues": ["单搜包装和商品包装中间夹词"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "商品同义词和包装名分词后有重叠，发布前能否拦住？",
+    "index_cues": ["包装别名词项冲突拒绝发布"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "只撤回包装叫法，保留充电宝和移动电源互搜，旧查询还能按旧规则执行吗？",
+    "index_cues": ["撤回包装别名保留商品别名"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "Lucene 同一个版本只改包装别名，两个人同时发布能否保证只有一套生效？",
+    "index_cues": ["包装别名同版发布竞争"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java", "labs/lucene-query-synonyms/pom.xml"]
+  },
+  {
+    "question": "同一商品同时按品牌、型号、包装三组别名智能消歧，有现成的联合规则吗？",
+    "index_cues": ["商品三组别名自动消歧"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品名和包装别名一起搜"], "scenarios": ["product-title-search"]}
+  },
+  {
+    "question": "能按这个本地实验直接保证线上品牌词典的搜索转化率提升吗？",
+    "index_cues": ["品牌词典真实转化提升实证"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["商品名和包装别名一起搜"], "scenarios": ["product-title-search"]}
+  },
+  {
     "question": "别名规则更新后，能保证所有机房重启后自动恢复批准词典，连正在执行的查询也全部撤销吗？",
     "index_cues": ["跨机房自动恢复商品别名并撤销在途查询"],
     "scenarios": [],

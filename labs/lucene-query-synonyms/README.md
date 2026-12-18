@@ -1,6 +1,6 @@
 # Lucene 在查询时展开商品名称同义短语
 
-中文商品的不同叫法只对指定类目生效时，先看[充电宝与移动电源的查询、验收和撤回](#category-aliases)。
+中文别名只在某一类目生效时，先看[商品名查询与撤回](#category-aliases)。商品和包装的叫法都不同时，见[仅给指定商品展开包装别名](#product-package-aliases)。
 
 商品里有 `USB C Charger` 和 `Type C Charger` 两种写法。用户搜索任一个名称时，可以命中两种标题，同时保留短语搜索要求的相邻词项。Lucene 的 `SynonymGraphFilter` 在查询分析阶段给两种写法建立替代路径，`QueryBuilder` 再按这些路径生成短语查询。
 
@@ -83,17 +83,17 @@ System.out.println("sku " + ids(aliases.sku("power", "0007")));
 
 例如「快充充电，宝套装」的普通查询是 `title:"快 充 充电 ? 宝 套装"`，在本组数据只命中带逗号的 `split`。直接展开时，分隔位置被跨过，同类目竟命中三件连续标题，连 `split` 也丢了。再去掉类目过滤还会带出两件保护套。仅设 `slop=0` 挡不住这类错误。
 
-因此先检查原始分词流。词项位置增量不为 1、空查询或超过 6 个分析后词项时抛出 `IllegalArgumentException`，接入层应提示改写，避免当成零商品。这只检查分析器保留下来的位置间隔，不保证标点逐字匹配。本例限制为一个由半角逗号分隔、含 2 或 3 种写法的等价组，每种只允许 Unicode 字母（含汉字）和数字，以限制路径数。分析后相同的写法（如 `PowerBank,powerbank`）会被拒绝。输入上限和格式都是示例策略。
+因此先检查原始分词流。词项位置增量不为 1、空查询或超过 6 个分析后词项时抛出 `IllegalArgumentException`，接入层应提示改写，避免当成零商品。这只检查分析器保留下来的位置间隔，不保证标点逐字匹配。单组入口 `publish` 接受一个由半角逗号分隔、含 2 或 3 种写法的等价组，每种只允许 Unicode 字母（含汉字）和数字，以限制路径数。分析后相同的写法（如 `PowerBank,powerbank`）会被拒绝。输入上限和格式都是示例策略。
 
 ### 发布失败与恢复
 
 - 由业务侧独立给出应命中的 SKU 和应为空的查询。每次最多读期望数量加一条，同时比较数量和完整集合。只看前两条可能放过多出来的第三件。语法正确却把「充电器」加进来的规则也会被这组验收拦下。样本未涵盖的歧义仍要评估。
 - 同一服务实例串行发布，验收通过才整组替换，查询只读取一次当前版本。两名发布者同时提交同号不同正文时，只有一份能生效。版本从 0 开始，发布或显式撤回都递增一版。当前版本和原始规则正文相同则直接返回，不复验更换后的清单。若要重验请提交下一版。旧版、跳版、同版不同内容或空规则都被拒绝。验收失败保留旧版，可修正规则后重试下一版。
-- 撤回用 `disable`。同一实例中已经构造的查询不会随之改变。重启后从无规则的第 0 版开始。跨进程同步、持久化审批、换索引读者后重验、多个同义词组冲突以及真实流量的排序效果都未覆盖。
+- 撤回用 `disable`。同一实例中已经构造的查询不会随之改变。重启后从无规则的第 0 版开始。跨进程同步、持久化审批、换索引读者后重验和真实流量排序效果都未覆盖。[商品与包装两组](#product-package-aliases)另验冲突及局部撤回。
 
 ### 复跑与验证记录
 
-仓库根执行下方命令。需要能下载 Maven 依赖。总计 5 项测试，其中 4 项覆盖上述中文别名，另 1 项保留本页原英文短语对照。
+仓库根执行下方命令。需要能下载 Maven 依赖。下列单组记录对应当时的 5 项测试，其中 4 项覆盖中文别名，另 1 项为英文对照。加入商品与包装组合后，同一命令运行 10 项。
 
 ```sh
 ./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test
@@ -115,3 +115,81 @@ PASS competing v1 publications: one winner, one conflict; complete winning resul
 另在七份临时副本中分别去掉位置间隔检查、类目过滤或别名作用范围，放宽词距，只读期望数量，提前切换，忽略同版正文冲突。测试均发现错误。[SmartCN 分词切换](../lucene-smartcn-catalog-title/verify.sh)单独以 `--cutover` 复跑，未与这组别名实现联合切换。
 
 [SmartCN](https://lucene.apache.org/core/10_6_0/analysis/smartcn/org/apache/lucene/analysis/cn/smart/SmartChineseAnalyzer.html) · [位置增量](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/analysis/tokenattributes/PositionIncrementAttribute.java) · [同义词图的输入要求](https://lucene.apache.org/core/10_6_0/analysis/common/org/apache/lucene/analysis/synonym/SynonymGraphFilter.html) · [Lucene 多词短语测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/util/TestQueryBuilder.java)
+
+<a id="product-package-aliases"></a>
+
+## 搜快充充电宝套装，怎样找齐移动电源组合装，又不扩大充电器的搜索范围？
+
+**解决什么业务问题？** 同一充电设备类目里，运营确认三种商品名「充电宝、移动电源、PowerBank」和三种包装写法「套装、组合装、Kit」可以两两组合，共九件。只加商品名别名会漏掉六件。直接把包装名设为全类目的等价词，又会让「快充充电器套装」误中充电器 Kit。
+
+**建议怎么使用？** 当全部组合都经业务确认等价，且包装词紧跟商品名时，用 `publishPair` 一起发布。只有商品名不同，沿用[单组规则](#category-aliases)。如果只有部分组合等价，或者词序、夹词、品牌和型号会改变含义，先保留单组或原词查询，不要直接生成全部组合。真正要改索引分词时，再看[重建与切换](../lucene-smartcn-catalog-title/README.md#analyzer-cutover)。
+
+### 规则放在查询服务
+
+- 按[实验依赖](pom.xml)使用 JDK 21、Lucene 10.6.0 的 core、analysis-common、analysis-smartcn。索引中标题用带词项位置的 SmartCN `TextField`，类目和 SKU 走精确字段，存储 SKU 供验收。固定读者场景下不用重建索引。参见[商品数据与断言](src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java)和[字段写入](src/test/java/io/github/middlewarelab/lucenesynonyms/TitleAliasesTest.java)。
+- [TitleAliases](src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java) 解析两行等价规则。第一行是三种商品名，第二行是九种完整的「商品名 + 包装」短语。只生成一份 `SynonymMap`，只经过一次 `SynonymGraphFilter`。匹配更长的完整短语时可替换包装，仅匹配商品名时只替换商品名。单独的「套装」没有规则。对同类目其他商品，两行各写一个独立组会放大召回，见下方对照。
+- `title` 先检查原始词项位置，再用零词距建短语查询并过滤所选类目。`sku` 不展开。包装前夹了「旅行」就只展开商品名。「快充」是用户给定的限定词，发布参数 `previewPrefix` 只给验收问法加前缀，不会给用户自动加词。无前缀传空串。实测不带快充的「充电宝套装」会多查出一件普通款。
+- 每组 2 至 3 种写法，半角逗号分隔。拒绝分析后重复的 `kit,kits`，也保守拒绝跨组共用词项，如「移动电源」与「电源包」共用「电源」。单次查询最多 6 个原始词项，带位置间隔、空输入和超长查询应提示改写，不能当成没货。
+
+### 如何验收、重试和只撤回包装规则
+
+在 `PairedAliasesTest` 的测试方法里使用以下片段。复用其 20 件商品、`searcher` 及 `new TitleAliases(searcher, "power")` 创建的 `aliases`。业务应独立给出准确的 SKU 集合，不能从候选查询抄回结果。
+
+```java
+var all = Set.of("0007", "7", "A3", "B1", "B2", "B3", "C1", "C2", "C3");
+var checks = Map.of(
+        "快充充电宝套装", all,
+        "快充移动电源组合装", all,
+        "快充充电器套装", Set.of("charger"),
+        "快充PowerBankKit", Set.of("joined"),
+        "无线充电宝套装", Set.<String>of());
+aliases.publishPair(1, "充电宝,移动电源,powerbank", "套装,组合装,kit", "快充", all, checks);
+var saved = aliases.title("power", "快充充电宝套装");
+aliases.publish(2, "充电宝,移动电源,powerbank",
+        Map.of("快充充电宝套装", Set.of("0007", "B1", "C1")));
+System.out.println("saved " + ids(searcher, saved.query()));
+System.out.println("name only " + power("快充充电宝套装"));
+aliases.disable(3);
+System.out.println("plain " + power("快充充电宝套装"));
+```
+
+在独立测试副本中执行上方片段，实际输出如下。
+
+```text
+saved [0007, 7, A3, B1, B2, B3, C1, C2, C3]
+name only [0007, B1, C1]
+plain [0007]
+```
+
+自动验收在前缀、商品和包装之间加空格，逐个检查所有组合的完整 SKU 集合。再用 `checks` 核对真实用户写法、其他商品和应为空的问法。SmartCN 将 `PowerBank Kit` 分为两个词，连写的 `PowerBankKit` 只有一个词，测试中仅匹配 `joined`。如果连写也必须命中九件，把要求加入验收就会拦截这次发布，需另定连写规则。
+
+同一服务实例内发布者串行，全部检查通过才替换当前规则。任一检查失败保留原版，修正后重试下一版。当前版号、两组原文及顺序相同视为重复，不重验新的样本。改验收清单要升版。同号改包装、跳版或重放过期版本均拒绝。撤回包装用下一版 `publish`，撤回全部用 `disable`。记录计划版本，已经取得的查询仍按原版执行。重启回到第 0 版，恢复需重新加载可信规则并验收。
+
+### 运行与结果核对
+
+仓库根目录执行，Maven 需能下载依赖且使用 JDK 21。仅核对本节可加 `-Dtest=PairedAliasesTest`。
+
+```sh
+./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test
+```
+
+| 问法 | 原词 | 只启用商品名 | 商品名与包装组合 |
+| --- | --- | --- | --- |
+| 快充充电宝套装 | 0007 | 0007、B1、C1 | 全部九件 |
+| 快充移动电源组合装 | B2 | 7、B2、C2 | 全部九件 |
+| 快充充电器套装 | charger | charger | charger |
+
+2026-12-18，macOS 26.5 arm64、Corretto OpenJDK 21.0.5、Maven 3.9.11、Lucene 10.6.0。固定内存索引，完整 10 项连续两次通过，含组合 5 项、单组中文 4 项和英文 1 项。复核表中完整集合、包装单搜、重叠词项、同号争用与在途查询。四组合反例里只有最后一种「快充 充电宝 旅行组合装」达到 7 个词项，整版被拦截。
+
+```text
+PASS paired: concurrent v1 with different packages kept one complete six-SKU set
+PASS paired: independent groups [charger, charger-kit] -> scoped [charger]; bare package unchanged [0007, B1, C1, charger, no-speed, travel]
+PASS paired: fourth combination over six terms and false joined spelling both blocked
+PASS paired: 20 documents; 1 exact -> 3 by name -> all 9 spellings each find [0007, 7, A3, B1, B2, B3, C1, C2, C3]
+PASS paired: order, gaps, other category, joined PowerBankKit and exact SKUs isolated
+PASS paired: invalid releases kept v1; name-only v2=3, disabled v3=1, saved v1=9
+```
+
+在独立副本里把包装扩到整个类目、只验第一种组合、跳过控制样本、提前切换、放行词项重叠、忽略包装版本或只保留商品名，测试均失败。未覆盖真实商品召回率、排序、自动拆连写、任意多组冲突消解、持久化或多机发布。
+
+官方依据见 [规则解析格式](https://lucene.apache.org/core/10_6_0/analysis/common/org/apache/lucene/analysis/synonym/SolrSynonymParser.html)、[图过滤器的输入约束和最长匹配](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/analysis/common/src/java/org/apache/lucene/analysis/synonym/SynonymGraphFilter.java)、[按路径创建短语查询](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/util/QueryBuilder.java)和[同义词图测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/analysis/common/src/test/org/apache/lucene/analysis/synonym/TestSynonymGraphFilter.java)。

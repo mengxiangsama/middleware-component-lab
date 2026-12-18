@@ -42,6 +42,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 中文商品同类目有多种叫法时，先看[查询别名与撤回](../scenarios/product-title-search.md#category-aliases)。[充电宝和移动电源对照](../../labs/lucene-query-synonyms/README.md#category-aliases)还验证了分词间隔、保护套误命中和同版冲突。
 
+[商品与包装都有别名](../scenarios/product-title-search.md#product-package-aliases)时，仅对指定商品展开紧邻的包装词。[20 件商品实测](../../labs/lucene-query-synonyms/README.md#product-package-aliases)对比单组、成对展开及包装别名误伤同类其他商品，并核对撤回后的查询。
+
 商品名称有多种常用写法时，索引保留原始词项和位置，查询分析器用 `SynonymGraphFilter` 产生两条等价路径。运行 [Lucene + Java 同义短语实验](../../labs/lucene-query-synonyms/README.md)，用同一索引检索 `USB C charger` 和 `type c charger`，核对两种标题都会命中，同时排除词之间夹有 `fast` 的第三个标题。[SynonymGraphFilter](https://lucene.apache.org/core/10_6_0/analysis/common/org/apache/lucene/analysis/synonym/SynonymGraphFilter.html)
 
 ## scikit-learn
