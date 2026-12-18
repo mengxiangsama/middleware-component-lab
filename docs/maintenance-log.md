@@ -6376,3 +6376,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 子号重复触发 23505 后两行都回滚。甲写入失败 23513 后，两条补账连接实际等锁，仅一笔生效。另验同额错号、混用整单和分笔入口、迟到冲突及逆序重放。回执与审批为合成输入，未接真实支付或跨库补偿。原有七种模式回归通过，强停与提交断线只覆盖原单行流程。根项目 Maven verify 通过 11 项、跳过 3 项。
 - 另从文档提取建数 SQL、Java 片段和查询实跑，重开读回三种状态。Skill 格式和链接检查通过，目录覆盖 55 个场景、904 个标注问题。独立检索找到分笔方案，累计额推断成功行及跨库自动补偿仍是缺口。未安装或调用客户端 Skill。
 - 测试进程已退出，临时库、JAR、依赖副本及编译产物已清理。Docker 只读盘点，网络 ID 有变化，未改动任何 Docker 资源。
+
+## 2026-12-18 19:00（北京时间）· Restic 月结备份缺回执不封账
+
+- 选题：同步 main 后查首页、组件目录、场景与近期提交，MySQL/H2 已有核账与回执，Restic 较少覆盖部分成功，现有教程侧重历史恢复和保留预览。补备份退出码与业务清单门禁。参考 [备份文档](https://restic.readthedocs.io/en/stable/040_backup.html)、[恢复示例](https://restic.readthedocs.io/en/stable/050_restore.html)及 [v0.20.0 实现](https://github.com/restic/restic/blob/v0.20.0/cmd/restic/cmd_backup.go)。
+- 实测：OpenAI 云电脑 Debian 13.7 x86_64、CPython 3.12.16 普通用户，Restic 0.20.0 官方 amd64（发布 SHA-256 `0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7`）。两次运行 `python3 -B labs/restic-freight-close-gate/verify.py /path/to/restic` 通过。权限错误退出 3 仍产生 ID，latest 读到 ¥13.45 无回执，仓库 check 通过；直接缺文件退出 0，恢复后清单仍拒绝，旧 ¥11.20 不变；补齐后按 ID 核对两文件并转为通过。历史恢复用例通过。仅真实本地仓库，无远端、并发发布、实际供应商或删除试验。
+- 检索和清理：catalog 55 场景、905 用例；Skill 元数据和项目发现有／无对照通过，未调用模型。已清本轮临时本地仓库、恢复文件、Restic 下载包、校验清单和二进制；JAR 基线无差异，Docker 不可用、无镜像，无共享缓存删除或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a4ddf1bca189d079454b4e2a41fc688b0484078a)。
