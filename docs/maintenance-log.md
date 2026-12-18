@@ -6420,3 +6420,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 36 个时段共 108 次试写后回滚。观察 5 次预约、检修和降容争锁，另验超时后同号重试、改量冲突、迟到取消、拒改保留原计划和撤销后重放。旧版触发器仅计车辆，直接叠加检修表会接受 4 份占用。最终脚本对旧版、混版及停用的必要触发器均拒绝安装。原有回归关键输出一致，根项目 Maven verify 通过 11 项、跳过 3 项。
 - Skill 文件格式、链接和目录检查通过，55 个场景、931 个标注问题。独立检索演练从午间检修和旧单重放定位到脚本与核账结果，区分共享名额和真实坞门调度。未安装或调用客户端 Skill。
 - 本轮临时 PostgreSQL、测试进程、数据目录、驱动、JAR 与隔离构建产物均已清理。Docker 仅读取清单，镜像、容器和卷与基线一致，观察到一条网络 ID 变化，未干预。
+
+## 2026-12-18 21:00（北京时间）· MySQL 报表命名锁与 HikariCP 归还
+
+- 选题：同步 main，检查首页、组件、场景、Skill 和近期提交。已有 FileLock、ShedLock 和 HikariCP 未提交数据清理；命名锁属于数据库会话而非事务，现有示例未覆盖。参考 [MySQL 命名锁](https://dev.mysql.com/doc/refman/8.0/en/locking-functions.html)与 [HikariCP 7.1.0 连接归还源码](https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java#L241-L269)。
+- 实测：OpenAI 云 Debian 13.7 x86_64，JDK 21.0.13.1、CPython 3.12.16/PyMySQL 1.1.2、HikariCP 7.1.0、Connector/J 8.4.0、MySQL 8.0.46 InnoDB。夹具两次及 `sh labs/mysql-hikari-report-named-lock/verify.sh`（复用本轮 MySQL 下载）通过。回滚、提交、归还后持有会话号不变，独立连接拿锁返回 0；同会话重入且释放一次仍不足。正确失败路径同时回滚报表和释放锁，独立会话补跑仅产一行 1,250 分。未验证切主、代理、真实网络中断或外部报表交付。
+- 检索和清理：55 场景、932 用例，Skill 元数据和发现有／无、shell 语法通过，未调模型。移除本轮服务、数据、四个下载的 JAR 和程序包；仓库 JAR 基线无差异，无 Docker 镜像、共享缓存更改或 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bd51a0f2d121742bcaa2a476fd4dd1df0e4e5955)。
