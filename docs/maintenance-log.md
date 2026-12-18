@@ -6259,3 +6259,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 同人数同总分换人、错分、缺流水及方案变化均拦截。另复现对账后异人抢先占位的唯一约束异常，修正为同时处理两种唯一冲突并核对原记录。实测范围限合成名单与零初始余额的奖励专户，未验消费、第三方发奖、提交回包丢失或两库同时回档。
 - Redis 与 Valkey 8.1.12 原有资格流程回归通过，Valkey 未联调积分库。根工程 11 通过、3 跳过。Skill 格式、链接、55 场景和 839 条标注检查通过。七问命中，一问明确缺口，抽查 19 条旧线索。未安装或调用客户端 Skill。
 - 测试进程已退出，临时库、程序、异常副本、独立依赖和构建目录已清理。Docker 仅清点，未改动其他资源。
+
+## 2026-12-18 13:00（北京时间）· 公开商品缓存锁超时回源不填充
+
+**选题**　同步 main，核对根 README、组件目录、场景与近期提交。近期是 MySQL、排行榜和 JetStream，NGINX 旧缓存锁示例只验正常等待。补足热门商品等待预算用尽后的真实回源、填充与价格边界。参考 [官方模块文档](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_lock_timeout)、[官方实现](https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_file_cache.c)及[上游回归](https://github.com/nginx/nginx-tests/blob/master/proxy_cache_lock.t)。
+
+**实测**　OpenAI 管理的 Debian 13 Linux x86_64，NGINX 1.28.0 官方源码 481d28c 构建，Python 3 回环源站。两次运行 `python3 -B labs/nginx-product-cache-lock/verify_timeout.py --nginx /path/to/nginx` 和原开关回归。首请求读 ¥199 后暂停，后两次等锁超时都读 ¥219 MISS、不填缓存。原请求完成后下次 HIT ¥199，总计 3 次回源；原回归关锁 8 次回源、开锁 1 次。Skill 的 55 场景、840 案例、格式和原生发现正反对照通过，未发起模型轮次。
+
+**范围与清理**　合成公开商品、单网关；未验证锁年龄到期、真实业务发布、多实例负载或会员价。临时代理/源站、缓存、源码和构建均清理；JAR 基线不变，无 Docker 镜像，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bbf35c9f1ce1de55eaba6c71d9e5aafc7fa9a318)。
