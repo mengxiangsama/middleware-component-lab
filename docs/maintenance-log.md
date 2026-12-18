@@ -6555,3 +6555,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [报价限流选型](scenarios/quote-request-quota.md)区分按店保护、供应商总量和固定窗口双层计数。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/57e83dfd92af6d389200c3554d51c7d01fa075c1)验证先后获取两个许可时，任一顺序都会在第二步失败时浪费第一个许可。改为 Valkey 一次判断，两项都满足才一起计数。
 - [联调命令与证据](../labs/redisson-shared-rate/README.md#account-and-shop)来自 macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。两轮各 8 项通过。双入口并发 16 次，供应商收到 5 次，每店最多 2 次，另 11 次返回 429。先复现旧配置抢先和计数整键丢失意外放行，再验证 503 拦截与下窗恢复。双层实验用同 JVM 两个客户端和回环 HTTP，单总量另验跨 JVM。未接真实供应商或测试跨机切换。
 - [Bucket4j 8.23.0](../labs/bucket4j-http-quota/README.md) 三项通过，HAProxy 仅引用原日期。根项目 11 项通过，3 项跳过。Skill 元数据与链接检查通过，58 个场景、1027 个标注用例。独立检索区分报价次数与买家同款每日限购，未安装或调用客户端。测试进程均已退出，独立依赖、构建产物与临时 Valkey 已清理，无本轮容器。
+
+## 2026-12-19 07:00（北京时间）· openpyxl 发货表同票合并行
+
+- **选题：** 已有文本 ID、尾行重扫与额外列检查，没有区分真实合并区域与裸空白的逐票证据。openpyxl 近期覆盖较少。本轮保留三列小表范围。对照[官方源仓库](https://foss.heptapod.net/openpyxl/openpyxl)、[合并示例](https://openpyxl.pages.heptapod.net/openpyxl/editing_worksheets.html#merge-unmerge-cells)与[合并范围源码](https://openpyxl.pages.heptapod.net/openpyxl/_modules/openpyxl/worksheet/merge.html)。
+- **实测：** OpenAI 托管 Debian 13 x86_64 / CPython 3.12.16 / openpyxl 3.1.5，连续两轮运行 `python3 -B labs/openpyxl-shipment-merged-waybill/test_import_rows.py`，每轮 6 条通过。真实 XLSX 读回 A3 = None，范围 A2:A3；正确 2 票 3 行 4 件。移动合并区后同为 4 件但 L-102 错票，被独立清单拒绝。裸空白、违规合并、数值格式/公式号、重复明细和缺件数均拒收。仅导入前校验，未测大文件、数据库或承运接口。
+- **发现与清理：** Skill 58 个场景、1028 个目录样例及启用/未安装发现对照通过，不代表实际模型调用。XLSX 仅在内存；临时发现目录和链接已清理，JAR 前后基线相同，云端无 Docker，未下载镜像；未动共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b9eee5fb433d38a795a2d22925673fe8141d4ab1)。
