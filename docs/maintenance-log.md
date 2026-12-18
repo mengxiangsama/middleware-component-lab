@@ -6530,3 +6530,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main，检查首页、相关场景、组件、Skill 及近期提交。原 LISTEN/NOTIFY 例按待办 ID，已有断线补扫，缺同事务通知合并及因锁暂时查空后的业务对照。核对 [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html)、[锁子句](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE)与 [17.8 官方通知测试](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/async.sql)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16、PostgreSQL 17.8、psycopg 3.3.2，`sh labs/postgres-shipment-notify-batch/verify.sh` 两次通过。三票只唤醒一次，错误只处理 101；补扫 102、103。104 被锁则先登记 105，无新通知后补扫 104；五个 ID 各有一份、件数 2/3/1/4/5，扫重不重复。只验本库，不含实际承运商、外部消息或规模压测。
 - 检索与清理：55 场景、998 用例，Skill 元数据、项目发现有／无和 shell 语法通过，无模型调用。PostgreSQL 子进程、临时数据、发行 JAR 及依赖均已清理，工作树 JAR 基线无差异；无镜像、不动共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/172cca1d2df2a0177c00000b75677c8461246186)。
+
+## 2026-12-19 05:00 北京时间 · 下单后收到价格修订，原订单卖错了吗？
+
+- [订单逐行核价](scenarios/order-price-reconciliation.md)补齐原示例只有生效时间、无法判别下单时是否已收到修订的缺口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0719011ed3ba91531b7f0bb9e6a961e78bb9db80)保留成交快照，复核时同时展示两种差额，缺少接收历史时限定结论。
+- [命令与证据](../labs/pandas-effective-price-at-order/README.md#receipt-cut)来自 macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两行原差额分别为 0、+10 分，迟到修订后复核为 −100、−90 分。原例、两个截止时点回放和 1056 次独立比对通过，九项故障注入均被检出，恢复后通过。只验离线合成数据，未接支付、退款和在线定价。
+- Skill 元数据、相对链接及目录检查通过（56 个场景、1006 个用例）。从业务问题独立检索到回放和证据，日末估值另行分流，未安装或调用客户端。Maven 验证通过 11 项，跳过 3 项。本轮测试进程已退出，独立依赖、虚拟环境、临时文件和构建产物已清理，未启动容器。
