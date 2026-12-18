@@ -10,6 +10,7 @@ import pymysql
 from run_lab import (HERE, Evidence, apply_evidence, lock_payment, note_unknown, perform,
                      request_row, reserve, totals, transaction, wait_on_payment)
 from verify import interrupt, main
+from zero_return import find_return, return_counts
 
 
 def distribute(cents, weights):
@@ -52,12 +53,19 @@ def save_snapshot(cur, payment_id, paid, snapshot):
                     [(payment_id, *line) for line in snapshot])
 
 
-def reserve_line(cur, payment, key, line_id, qty):
+def reserve_line(cur, payment, key, line_id, qty, *, allow_zero=False):
+    if type(payment) is not int or type(line_id) is not int:
+        raise ValueError("integer payment and line IDs required")
     if type(qty) is not int or qty <= 0 or not re.fullmatch(rb"[A-Za-z0-9_-]{1,32}", key):
         raise ValueError("stable request key and positive quantity required")
     if lock_payment(cur, payment) is None:
         return ("missing_payment",)
     # Payment lock first, including retries; all state writes use it too.
+    local = find_return(cur, payment, key)
+    if local:
+        if local[:2] != (line_id, qty):
+            return ("conflict",)
+        return ("replay", local[2], None, 0)
     previous = request_row(cur, payment, key)
     if previous is not None:
         cur.execute("SELECT line_id,quantity FROM refund_line_claim WHERE payment_id=%s AND request_key=%s",
@@ -79,7 +87,10 @@ def reserve_line(cur, payment, key, line_id, qty):
                    FROM refund_line_claim c JOIN refund_request r USING (payment_id,request_key)
                    WHERE c.payment_id=%s AND c.line_id=%s""", (payment, line_id))
     returned, refunded, pending = map(int, cur.fetchone())
-    if pending:
+    # A policy switch only changes admission, never previously recorded quantities.
+    accepted, awaiting = return_counts(cur, payment, line_id)
+    returned += accepted
+    if pending or awaiting:
         return ("line_pending",)
     if qty > original_qty - returned:
         return ("over_quantity",)
@@ -87,8 +98,12 @@ def reserve_line(cur, payment, key, line_id, qty):
         raise RuntimeError("historical line ledger mismatch; reconcile before proceeding")
     amount = net * (returned + qty) // original_qty - refunded
     if amount == 0:
-        # This fixture does not implement the non-cash return/settlement path.
-        return ("zero_cash_requires_policy",)
+        if allow_zero is not True:
+            return ("zero_cash_requires_policy",)
+        cur.execute("""INSERT INTO zero_cash_return
+                       (payment_id,request_key,line_id,quantity,state)
+                       VALUES (%s,%s,%s,%s,'AWAITING_RETURN')""", (payment, key, line_id, qty))
+        return ("awaiting_return", "AWAITING_RETURN", None, 0)
     answer = reserve(cur, payment, key, amount)
     if answer[0] != "created":
         return answer
@@ -97,10 +112,10 @@ def reserve_line(cur, payment, key, line_id, qty):
     return (*answer, amount)
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as admin, admin.cursor() as cur:
         cur.execute("SELECT VERSION(),@@default_storage_engine")
-        assert cur.fetchone() == ("8.0.46", "InnoDB")
+        assert cur.fetchone() == (expected_version, "InnoDB")
         cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
         assert cur.fetchone()[1]
         cur.execute("CREATE DATABASE refund_line_lab")

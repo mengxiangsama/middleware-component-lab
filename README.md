@@ -72,7 +72,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 两人抢最后一件怎样不超卖，或同一人并发下单怎样守住每日限购 | [下单结算抢库存](docs/scenarios/checkout-stock-reservation.md) |
 | 订单超过 30 分钟没付款，怎样关单并避免重复释放库存 | [未付款订单到期关单](docs/scenarios/order-unpaid-timeout.md) · [JetStream 重投耗尽后补扫](docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) · [离线告警复核](docs/scenarios/order-unpaid-timeout.md#advisory-store) · [工单重投与冲突隔离](docs/scenarios/order-unpaid-timeout.md#incident-ticket) · [无 ID 告警留证](docs/scenarios/order-unpaid-timeout.md#unidentified-alert) |
 | 支付回调重复或金额冲突，怎样避免重复履约；App 支付串已生成但查单不存在怎么办 | [支付回调重复与冲突](docs/scenarios/payment-notify-idempotency.md) · [验签通过仍需核对订单](docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) · [原交易号大小写判重](docs/scenarios/payment-notify-idempotency.md#opaque-payment-keys) |
-| 优惠后分次退款怎样不超实付，支付宝如何确认第二笔 | [部分退款金额与额度](docs/scenarios/partial-refund-budget.md) · [零分退件与末件尾差](docs/scenarios/partial-refund-budget.md#zero-cash-return) · [支付宝验签接台账](docs/scenarios/partial-refund-budget.md#dispatch-alipay) · [查满不释放额度](docs/scenarios/partial-refund-budget.md#dispatch-retry) |
+| 优惠后分次退款怎样不超实付，支付宝如何确认第二笔 | [部分退款金额与额度](docs/scenarios/partial-refund-budget.md) · [零分退件选型](docs/scenarios/partial-refund-budget.md#zero-cash-return) · [MySQL 验收与末件尾差](docs/scenarios/partial-refund-budget.md#mysql-zero-return) · [支付宝验签接台账](docs/scenarios/partial-refund-budget.md#dispatch-alipay) · [查满不释放额度](docs/scenarios/partial-refund-budget.md#dispatch-retry) |
 | 一条注册变更包含两名会员，重投怎样补券不多发 | [注册发券 CDC](docs/scenarios/signup-coupon-cdc.md) · [第二行坏 ID 的死信对照](docs/scenarios/signup-coupon-cdc.md#signup-coupon-invalid-row) |
 | 积分兑换取消后，如何查多返、少返或返了两次 | [积分兑换撤销返还对账](docs/scenarios/wallet-redemption-reversal.md) |
 | 手工补发积分，为什么只有余额没有流水 | [补发资格和钱包入账](docs/scenarios/loyalty-grant-reconciliation.md) |

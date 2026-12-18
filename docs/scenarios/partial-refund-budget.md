@@ -9,6 +9,7 @@
 | MySQL InnoDB 锁原付款 + 退款申请台账 | 多条商品行共享一笔付款，需要统一上限；同一付款的额度操作串行，不同付款不必共锁。依赖所有写路径遵守同一把原付款锁。 | [可运行示例与证据](../../labs/mysql-partial-refund-budget/README.md) |
 | MySQL 商品行实付快照 + 原付款预算 | 限品券叠整单活动后，按结算行实付分次按件退；先防同一行未决和超件数，再防原付款超额。 | [商品部分退款联调](../../labs/mysql-partial-refund-budget/README.md#line-allocation)：三行实付守恒、退款分次尾差、真实行锁与非渠道状态验证。 |
 | 单机 H2 同一张售后单合并多行 | 同一付款下各行都是正额，要求在本地整单受理，统一确认终态 | [整单冻结和结算](#h2-batch)，多行锁定，不处理渠道部分成功。 |
+| MySQL 同库零分退件 | 允许先收货后按累计件数退尾差。要有稳定的单笔验收凭证，所有写入口共用原付款锁。 | [零分与现金分账核对](#mysql-zero-return) |
 | 单机 H2 付款锁 + 零分退件 | 两个商品行同用一笔付款，需要按验收记零分件数，并让未知现金退款继续占额 | [锁竞争、历史退款与重开对账](#h2-shared-payment)，逐行申请，未接真实支付渠道。 |
 | 订单行未决槽 + 累计分摊 | 同一行按数量退款，下一笔金额依赖上一笔实际成功数量，不能用付款总额度代替这条规则。 | [H2 未决门禁及正常进程重开](../../labs/h2-refund-pending-line/README.md) · [进程强停后核账](#h2-crash) · [提交断线后核账](#h2-commit-cut) · [JDK 整数尾差](../../labs/jdk-biginteger-partial-refund/README.md)。H2 与 JDK 分别实测。已有 MySQL 时优先看同库联调。 |
 
@@ -28,18 +29,31 @@
 | 只算每次金额 | [JDK 累计分摊](../../labs/jdk-biginteger-partial-refund/README.md)可以算出 0 和 1，没有验收或入账能力。 |
 | 单机台账需要记零分件数 | [H2 验收路径与实测](../../labs/h2-refund-pending-line/README.md#zero-cash-return)按订单行串行，独立记录零分终态，代价是同一行必须等本次定案。 |
 | 单机 H2 多行共享原付款额度 | [付款锁和分行验收](#h2-shared-payment)分别核算现金与件数，要求所有现金申请都经过同一台账。 |
-| MySQL 多行共享原付款额度 | [MySQL 行分摊与付款预算](../../labs/mysql-partial-refund-budget/README.md#line-allocation)遇零分会拒绝建现金退款并提示另定规则。该示例未接入本次 H2 验收路径。 |
+| MySQL 多行共享原付款额度 | [按件分摊](../../labs/mysql-partial-refund-budget/README.md#line-allocation)默认拒绝零分。明确允许时，启用[MySQL 本地验收](#mysql-zero-return)，同一付款下的现金申请仍受总额限制。 |
 
 在[台账表](../../labs/h2-refund-pending-line/schema.sql)上由售后调用 [reserve](../../labs/h2-refund-pending-line/Verify.java)。`AWAITING_RETURN` 要按原申请核对验收，不能发起现金退款。验真后调用同文件的 `decideReturn`。普通退款只处理 `PENDING` 且金额为正的申请。迟到的旧验收回放不能清除新申请，同一凭据绑定别的申请或出现互斥结果时转对账。
 
 运行 `sh labs/h2-refund-pending-line/verify.sh --zero-cash`，见[运行入口](../../labs/h2-refund-pending-line/verify.sh)和[并发及重开核账](../../labs/h2-refund-pending-line/ZeroCash.java)。2026-12-16 在 macOS arm64、JDK 21.0.5、H2 2.3.232 实测。首笔接收 2 件后累计 2 件 0 分，末件成功后合计 3 件 1 分。拒收路径同样守住总额。验收凭据和渠道结果均为合成输入，未对接真实仓储或支付系统。
+
+<a id="mysql-zero-return"></a>
+## MySQL 三件实付一分，先收两件后怎样保住末件的一分？
+
+**解决什么业务问题？** 前两件按累计比例取整为 0 分。仓库未验收就计件会提前放行末件，验收后不记件又会一直算成零。另一行的现金退款结果未知时，还要防止整笔付款超退。
+
+**建议怎么使用？** 只有业务允许零分退件且每笔申请有可信的最终收货凭证，才开启本地验收。默认遇零分停下，不建现金退款。同一商品行只能有一笔未决。只有单机 H2 的项目见[H2 付款锁方案](#h2-shared-payment)，只做试算可看[JDK 算法](../../labs/jdk-biginteger-partial-refund/README.md)。
+
+1. 在[付款和现金账](../../labs/mysql-partial-refund-budget/schema.sql)及[结算行快照](../../labs/mysql-partial-refund-budget/line-schema.sql)上，所有写入口先锁原付款。售后用 [reserve_line](../../labs/mysql-partial-refund-budget/line_allocation.py) 按申请号核对行与数量。零分待验不进[现金派发队列](../../labs/mysql-partial-refund-budget/dispatch_recovery.py)，原号即使拒收后也不能改为现金申请。
+2. 仓储适配器核实凭证后调用 [decide_return](../../labs/mysql-partial-refund-budget/zero_return.py)。验收增加有效件数，拒收原件数不变，重新申请换号。原号原凭证同结论可重放，改凭证、串单或反向结论转核对。超时重连先读原申请。
+3. 末件按累计件数算出 1 分后再查付款可用额。余额不够就暂停，未知不释放。用[现金结算](../../labs/mysql-partial-refund-budget/run_lab.py)核对原渠道终态。如果 Python 开启优化后返回 `applied` 却仍见 `HELD`，先复核原号及账本。旧逻辑曾把 SQL 放进断言，修复后按受影响行数判定，不能据本地漏记重发退款。
+
+在仓库根运行 `sh labs/mysql-partial-refund-budget/verify-zero.sh`。需要 Python 3、pip、本机 Docker 和指定镜像。见[镜像、步骤和 SQL 实测](../../labs/mysql-partial-refund-budget/README.md#mysql-zero-return)、[运行入口](../../labs/mysql-partial-refund-budget/verify-zero.sh)与[并发及重放验收](../../labs/mysql-partial-refund-budget/verify_zero.py)。2026-12-18，macOS arm64、MySQL 8.4.13。两个连接竞争验收和拒收只计两件，现金申请和派发任务均为零。另有 999 分和 1 分未决时末件申请被拒，后者明确失败才放行。仓库与渠道回执均为合成输入，未验真实验签、到账或跨库交付。
 
 <a id="h2-shared-payment"></a>
 ## 一行退件分到零分，另一行退款结果未知，还能退最后一分钱吗？
 
 **解决什么业务问题？** 实付 1000 分。甲行三件共 1 分，乙行一件 999 分，另有一笔不在当前申请明细中的历史退款 1 分。甲行先退两件分到 0 分。如果乙行的 999 分仍在处理中，两行各自没超上限，再退甲行最后 1 分就会超出原付款。
 
-**建议怎么使用？** 已经使用单机 H2、能完整核对同一付款的历史退款和全部未决申请时，分开控制退件数量与现金余额。允许零分退件就[按验收记件](#zero-cash-return)。现金不足时暂停这一笔并核账，不改小申请金额。已有 MySQL 的服务优先用[同库付款预算](../../labs/mysql-partial-refund-budget/README.md#line-allocation)，其零分处理规则不同。
+**建议怎么使用？** 已经使用单机 H2、能完整核对同一付款的历史退款和全部未决申请时，分开控制退件数量与现金余额。允许零分退件就[按验收记件](#zero-cash-return)。现金不足时暂停这一笔并核账，不改小申请金额。已有 MySQL 的服务优先用[同库付款预算与零分验收](#mysql-zero-return)。
 
 1. 在[付款、订单行与申请表](../../labs/h2-refund-pending-line/schema.sql)固定每行归属。可用分 = 实付分 − 明细外已确认退款分 − 全部行的成功分 − 全部行的未决分。历史金额不能重复扣除。
 2. 售后调用 [reserve](../../labs/h2-refund-pending-line/Verify.java)，按行和原申请号判重。零分只等本行验收。正额要再锁原付款，在锁内重新汇总。这个逐行入口每笔事务修改一行，提交后才对外请求。需整单处理时改用[合并申请](#h2-batch)。

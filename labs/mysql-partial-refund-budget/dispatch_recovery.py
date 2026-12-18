@@ -74,9 +74,9 @@ def finish(cur, payment, key, generation, evidence=None, *, clock=db_time):
     return "done"
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as db, db.cursor() as cur:
-        assert cur.execute("SELECT VERSION()") == 1 and cur.fetchone() == ("8.0.46",)
+        assert cur.execute("SELECT VERSION()") == 1 and cur.fetchone() == (expected_version,)
         cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
         assert cur.fetchone()[1]
         cur.execute("CREATE DATABASE refund_dispatch_lab")
@@ -136,7 +136,7 @@ def run(config, _data):
         assert perform(cfg, finish, 2, b"A", 1, reject) == "stale"
         assert totals(obs, 2) == (0, 0)
         assert perform(cfg, enqueue, 2, b"B", 4000)[0] == "created"
-        print("MySQL 8.0.46 TLS: rolled-back enqueue leaves no hold or task")
+        print(f"MySQL {expected_version} TLS: rolled-back enqueue leaves no hold or task")
         print("SEND -> expired -> QUERY same p1-A; old generation fenced; unknown still holds 6000, 4000 blocked")
         print("Terminal success books 6000, leaves 3999; separate terminal rejection releases 6000 once")
 

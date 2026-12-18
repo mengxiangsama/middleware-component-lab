@@ -1,8 +1,10 @@
-# MySQL 8.0：锁住同一原付款的退款额度
+# MySQL 8.0 与 8.4 如何锁住同一原付款的退款额度
 
-**解决什么问题？** 原付款实付 99.99 元，两个不同商品行同时申请 60.00 和 40.00 元。只能接受其中一条，已经发出但状态未知的退款必须继续占用额度。
+**解决什么业务问题？** 原付款实付 99.99 元，两个不同商品行同时申请 60.00 和 40.00 元。只能接受其中一条，已经发出但状态未知的退款必须继续占用额度。
 
-**怎么使用？** 建立[原付款和退款申请表](schema.sql)。售后入口使用服务端确定的整数分、原付款归属和稳定内部申请 ID。用 [运行代码](run_lab.py)中的短事务先锁付款，再读取已占用及已成功金额；同 ID 同金额返回原状态和引用，同 ID 不同金额拒绝。不同商品行不分开守总上限。非退款业务允许的其它金额或优惠分摊还需另做行级校验。
+**建议怎么使用？** 建立[原付款和退款申请表](schema.sql)。售后入口使用服务端确定的整数分、原付款归属和稳定内部申请 ID。用 [运行代码](run_lab.py)中的短事务先锁付款，再读取已占用及已成功金额；同 ID 同金额返回原状态和引用，同 ID 不同金额拒绝。不同商品行不分开守总上限。非退款业务允许的其它金额或优惠分摊还需另做行级校验。
+
+需要按件处理零分退货，或 Python 服务返回退款已更新、台账却没变时，先看[验收和末件结算](#mysql-zero-return)。新版现金入口也会查询 `zero_cash_return`，使用本目录配套的新库表结构。
 
 ## 事务与渠道边界
 
@@ -37,8 +39,8 @@ sh labs/mysql-partial-refund-budget/verify.sh
 ### 在项目哪里接入
 
 1. **订单结算**：报价已选定优惠后再做分摊。此例先把限品券分给适用商品，再按各行券后净额分整单满减。不适用券的商品仍可分得整单活动。每笔优惠先按整数分比例取整，再按余数从大到小补分，相同余数用稳定行 ID 排序。校验各行净额非负且合计等于原付款；真实项目按已确定的活动、取消和退款条款选择分摊基数，不把这套比例作为通用规则。
-2. **MySQL**：保存[行快照和退款申请明细](line-schema.sql)，复用[原付款与金额台账](schema.sql)。售后入口先核对调用者对付款、商品行和申请的权限，再在短事务内锁原付款主键。先查稳定申请 ID；同 ID 同行同数量返回已存金额与退款号，改行或改数量拒绝。行未决就暂缓新申请。不允许售后流程改快照。以整数分计算 `floor(行实付 × (已成功件数 + 本次申请件数) / 原件数) − 已成功退款分`，检查剩余件数及原付款额度，金额预占与行申请一起提交。
-3. **支付适配器**：提交后才由可恢复的待发任务使用原退款号和已冻结金额发起或查询；结果未知继续占用，明确失败才释放；权威成功计入已退金额和数量。不同商品行不必等另一行的外部结果，但共享同一付款金额上限。退款为零分的请求另定本地退件流程，不发零元渠道请求，不当成已经退货。
+2. **MySQL**：保存[行快照和退款申请明细](line-schema.sql)，复用[原付款与金额台账](schema.sql)。售后入口先核对调用者对付款、商品行和申请的权限，再在短事务内锁原付款主键。先查稳定申请 ID；同 ID 同行同数量返回已存的现金退款号与金额，零分退件则返回本地状态且无渠道号。改行或改数量拒绝。行未决就暂缓新申请。不允许售后流程改快照。以整数分计算 `floor(行实付 × (现金成功件数 + 零分验收件数 + 本次申请件数) / 原件数) − 已成功退款分`，检查剩余件数及原付款额度，金额预占与行申请一起提交。
+3. **支付适配器**：提交后才由可恢复的待发任务使用原退款号和已冻结金额发起或查询；结果未知继续占用，明确失败才释放；权威成功计入已退金额和数量。不同商品行不必等另一行的外部结果，但共享同一付款金额上限。算得零分默认拒绝建单。允许先收货时显式开启[本地退件验收](#mysql-zero-return)，不发零元渠道请求。
 4. **核对和迁移**：对齐支付实扣、行实付之和、退款台账及各行已退件数。用同一组成功退款行汇总金额和数量；旧订单缺行分摊或已退款找不到所属行时，先对账补齐，不能直接按现价生成历史快照。部分退款后是否收回整单优惠、退券、退运费、退税或赠品联动要另定规则。
 
 ### 运行与验证
@@ -59,6 +61,79 @@ sh labs/mysql-partial-refund-budget/verify.sh --line-allocation
 2026-12-09，在托管 Debian Linux x86_64 / CPython 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46 InnoDB READ COMMITTED 回环 TLS 实测。第 20 行第一笔 ¥18.00 未提交时，另一申请实际等待原付款主键；提交后同一行因未决不能新增。等待权威结果期间第 30 行可以退两件；第 20 行明确失败后，另一笔重新核算仍是 ¥18.00，最后一件为 ¥18.01。独立连接核对每条行快照没有被改，全部成功金额、数量逐行对齐；同 ID 重放、重复终态、失败回滚、预算不足、越量和多一分都没有多退。两条原价相同的券适用行在反转输入后仍分到同样尾差，付款差一分拒绝保存。
 
 本例未调用支付服务，最终状态由合成证据提供；不验实际到账、Java 实现、运费税费、自动追回优惠或退券。单行舍入算法另见 [JDK 累计尾差](../jdk-biginteger-partial-refund/README.md)，原报价计算见 [MySQL 限品券与整单满减](../mysql-coupon-scope/README.md#order-promotion)，不能把三个独立验收当成生产流程全链路。参考 [MySQL 精确数学](https://dev.mysql.com/doc/refman/8.0/en/precision-math.html)与 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="mysql-zero-return"></a>
+## 退两件算出零分，MySQL 怎样等验收再给末件退款？
+
+**解决什么业务问题？** 甲行三件，原价 301 分，抵扣 300 分。先退两件时 `floor(1 × 2 / 3) = 0`。若丢掉这次退件，最后一件还会算出 0 分。另一行已发起 999 分退款，结果未明，全单实付只有 1000 分。
+
+**建议怎么使用？** 同一 MySQL 库能锁原付款、所有写入方都遵守相同记账规则、仓库每次只裁定一个申请时，使用独立退件表。没有可靠验收凭证就保留默认拒绝或暂停已在途的申请。只需试算、已有 H2 或需要多行原子申请时，比较[零分退件选型](../../docs/scenarios/partial-refund-budget.md#zero-cash-return)。
+
+### 接入顺序
+
+1. 新库按顺序执行 [schema.sql](schema.sql)、[line-schema.sql](line-schema.sql)。验收还加载 [dispatch-schema.sql](dispatch-schema.sql) 检查误派发。现金账仍只收正额。即使只走现金入口，新版也会查询 `zero_cash_return`。旧库要先补表和外键、核对历史件数、升级全部写入方，才能开放新入口。未实测旧库迁移或新旧服务混跑。
+2. 授权后由售后服务生成稳定申请号，使用 [transaction](run_lab.py) 的 READ COMMITTED 短事务，先锁原付款再查申请。按[行快照](line_allocation.py)计算 **有效件数 = 已成功现金申请件数 + 已验收零分件数**。本次分数为 `floor(行实付 × (有效件数 + 本次件数) / 原件数) − 本行已成功现金分`。实付和累计件数不一致先对账。不要在锁内等待仓库或渠道。
+3. 零分默认返回 `zero_cash_requires_policy`。开启后写 `AWAITING_RETURN`，不生成渠道号。待验的行暂停下一笔，其他行仍可用剩余额度。只有 `ACCEPTED` 计件，`REFUSED` 原号封存。再次申请用新号。关闭新申请开关也要继续读取待验和已验件数。
+4. 在仓储适配器验真后传入[不可变凭证](zero_return.py)，绑定付款号、申请号、行、件数、唯一凭证号和最终结论。同一凭证重放返回 `duplicate`。不同申请争用凭证依靠全表唯一索引，冲突返回 `needs_reconciliation`。保留原状态，人工核实，不覆盖。此例不支持一张仓单对应多笔申请。
+5. 末件为正额时按原付款减已成功、已冻结和未知额。用 [apply_evidence](run_lab.py) 落账，只有可信终态拒绝才释放占额。锁超时或死锁时先回滚，重新开事务按原号有限重试。提交结果不明，重连按付款和申请号查两张表，核对参数和终态。渠道结果不明只查原渠道号。
+
+以下片段使用验收脚本中已初始化的连接配置和快照。收货事实为合成数据。各段事务独立，实际业务要在收到对应回执后再推进。
+
+```python
+from line_allocation import reserve_line
+from run_lab import transaction, perform
+from zero_return import Receipt, decide_return
+
+with transaction(cfg) as cur:
+    pending = reserve_line(cur, 1, b"new", 20, 2, allow_zero=True)
+if pending[0] not in ("awaiting_return", "replay") or pending[1] not in ("AWAITING_RETURN", "ACCEPTED"):
+    raise RuntimeError("check original request")
+receipt = Receipt(1, b"new", 20, 2, b"recv-2", "ACCEPTED")
+decision = perform(cfg, decide_return, receipt)
+if decision not in ("applied", "duplicate"):
+    raise RuntimeError("check original receipt")
+last = perform(cfg, reserve_line, 1, b"last", 20, 1)
+print(last)  # 新申请有可用额度时为 ("created", "HELD", b"p1-last", 1)
+```
+
+### 运行与核账
+
+2026-12-18 在 macOS 26.5 arm64、Docker Desktop 引擎 27.3.1、MySQL Community 8.4.13 InnoDB、CPython 3.13.7 和 PyMySQL 1.1.2 实测。与上文 Linux 8.0.46 的历史记录分开。需要本机 Docker Unix 套接字上下文、未设置 DOCKER_HOST、Python 3 和 pip。在仓库根先确认镜像，缺少时才拉取。
+
+```sh
+image=mysql@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+docker image inspect "$image" >/dev/null || docker pull "$image"
+sh labs/mysql-partial-refund-budget/verify-zero.sh
+```
+
+[脚本](verify-zero.sh)临时安装[驱动](../mysql-commission-settlement/requirements.txt)。[验收程序](verify_zero.py)用已存在的镜像启动隔离网络、内存数据目录和回环随机端口，验证临时 CA 下的 TLS。退出清理容器和网络，保留镜像。先运行原付款预算、按件分摊和[派发恢复](dispatch_recovery.py)用例，再用新库验证退件。用两条独立连接在 `performance_schema.data_lock_waits` 观察到付款主键争锁。脚本在清理前换连接执行以下 SQL，最后两列均应为 0。
+
+```sql
+SELECT z.payment_id,z.line_id,z.request_key,z.quantity,z.state,
+       COUNT(r.request_key) AS cash_rows,COUNT(d.request_key) AS tasks
+FROM zero_cash_return z
+LEFT JOIN refund_request r USING(payment_id,request_key)
+LEFT JOIN refund_dispatch d USING(payment_id,request_key)
+GROUP BY z.payment_id,z.line_id,z.request_key,z.quantity,z.state
+ORDER BY z.payment_id,z.request_key;
+```
+
+```text
+PASS refused=0 units, original receipt replay and mismatches leave new return pending
+PASS rollback then competing decisions: accepted=2 once, held=999, zero cash tasks=0
+PASS unknown 999+1 blocks last cent; no orphan claim; prior rejection releases 1
+python -O settlement returned applied
+observer last (1, 'SUCCEEDED', b'p1-last') held/refunded (999, 1)
+PASS last unit=1 cent; other unknown=999; both settled=1000; extra unit/cent refused
+PASS cash/return/cash=1/0/1; concurrent dispatch blocked; cross-payment receipt refused
+PASS audit ((1, 20, b'new', 2, 'ACCEPTED', 0, 0), (1, 20, b'old', 2, 'REFUSED', 0, 0), (2, 20, b'fourth', 1, 'ACCEPTED', 0, 0))
+```
+
+- 验收事务中途回滚，外部仍见待验。重新验收与拒收争锁，先提交验收后仅记两件。拒收旧单回执不能结清新申请。另一笔付款五件共 2 分，按三件、一件、一件依次退 1、0、1 分，同号现金派发被挡住。
+- 甲行验收时只有乙行的 999 分未决。再加一笔单独的 1 分未决，末件被原付款预算拒绝，没有残留行申请。该笔 1 分明确失败后末件才可冻结。乙行最后确认成功，总计正好 1000 分。
+- 修复前在 `python -O` 子进程中，末件结算返回 `applied`，另一连接仍读到 `HELD`，占用/已退为 1000/0。原代码把更新 SQL 写在断言中。现在正常执行 SQL 并显式检查更新行数，独立连接读到 999/1，重复确认不多记。验收主进程始终开启断言。
+
+仅验证单库、本地金额与合成终态。不含真实支付、仓储签名、自动调度、退券、掉电恢复或跨库原子性。参考 [InnoDB 锁定读与示例](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)、[锁等待观测](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-data-lock-waits-table.html)、[唯一索引与空值](https://dev.mysql.com/doc/refman/8.4/en/create-index.html)和 [Python 断言与优化模式](https://docs.python.org/3.13/reference/simple_stmts.html#the-assert-statement)。
 
 <a id="dispatch-recovery"></a>
 ## 退款 Worker 停了：额度留下，用原单号继续查

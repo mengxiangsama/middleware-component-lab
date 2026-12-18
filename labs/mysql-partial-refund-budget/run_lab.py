@@ -66,6 +66,12 @@ def reserve(cur, payment, key, amount):
         if row[0] != amount:
             return ("conflict",)
         return ("replay", row[1], row[2])
+    # Payment lock held. A local return key never becomes a provider reference,
+    # even after warehouse refusal or a retry through the dispatch entry point.
+    cur.execute("SELECT 1 FROM zero_cash_return WHERE payment_id=%s AND request_key=%s",
+                (payment, key))
+    if cur.fetchone():
+        return ("conflict",)
     held, refunded = totals(cur, payment)
     if amount > root[2] - held - refunded:
         return ("over_budget",)
@@ -98,9 +104,12 @@ def apply_evidence(cur, payment, key, evidence):
         return "duplicate"
     if current not in ("HELD", "UNKNOWN"):
         return "needs_reconciliation"
-    assert cur.execute("""UPDATE refund_request SET state=%s
-                          WHERE payment_id=%s AND request_key=%s AND state IN ('HELD','UNKNOWN')""",
-                       (evidence.outcome, payment, key)) == 1
+    # An optimized Python worker skips assert statements, including any SQL inside.
+    changed = cur.execute("""UPDATE refund_request SET state=%s
+                             WHERE payment_id=%s AND request_key=%s AND state IN ('HELD','UNKNOWN')""",
+                          (evidence.outcome, payment, key))
+    if changed != 1:
+        raise RuntimeError("cash request changed outside the payment lock")
     return "applied"
 
 
@@ -126,10 +135,10 @@ def wait_on_payment(observer, owner, waiter):
     raise AssertionError("no wait on the shared captured payment")
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as admin, admin.cursor() as cur:
         cur.execute("SELECT VERSION(),@@default_storage_engine")
-        assert cur.fetchone() == ("8.0.46", "InnoDB")
+        assert cur.fetchone() == (expected_version, "InnoDB")
         cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
         assert cur.fetchone()[1]
         cur.execute("CREATE DATABASE refund_budget_lab")

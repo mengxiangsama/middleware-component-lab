@@ -21,3 +21,6 @@ CREATE TABLE refund_line_claim (
     FOREIGN KEY (payment_id,line_id) REFERENCES paid_order_line(payment_id,line_id),
     FOREIGN KEY (payment_id,request_key) REFERENCES refund_request(payment_id,request_key)
 ) ENGINE=InnoDB;
+
+ALTER TABLE zero_cash_return
+    ADD FOREIGN KEY (payment_id, line_id) REFERENCES paid_order_line(payment_id, line_id);

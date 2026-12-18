@@ -363,7 +363,7 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 [同号运单按原签发签收](../../labs/mysql-carrier-label-identity/README.md)：承运商与账号隔离、保留号码原文，归属不明不更改包裹。
 
-- **优惠后按件部分退款**：锁原付款保护全单额度，用结算行实付快照和成功件数计算本次应退，不重算当前优惠。见 [MySQL 实测](../../labs/mysql-partial-refund-budget/README.md#line-allocation)。
+- **优惠后按件部分退款**：锁原付款保护全单额度，用结算行实付快照和成功件数计算本次应退，不重算当前优惠。见 [MySQL 实测](../../labs/mysql-partial-refund-budget/README.md#line-allocation)。当本次只退件不退钱，参考[零分验收与末件尾差](../scenarios/partial-refund-budget.md#mysql-zero-return)，在同一付款锁下分开记录件数和现金。
 
 - **交易锁错误**：1205 和 1213 都走完整退出和回滚，再以业务幂等键开启新事务；和提交结果不明分开处理。[Java/MySQL 两 SKU 联调](../../labs/mysql-checkout-reservation/README.md#lock-retry)。若提交断线、结果未知，见[回环 TCP/TLS 断线与同键确认](../../labs/mysql-checkout-reservation/README.md#commit-gap)。
 

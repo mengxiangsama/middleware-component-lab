@@ -69,9 +69,10 @@
 | 查单回执缺主单、只有子单，或 JSON 截断、字段重名，下一票一直等 | [坏回执留证与后续收件](../../../docs/scenarios/carrier-create-unknown.md#malformed-receipt) | 先确认原票能否唯一定位、发布前字节是否一致、两票能否分开处理。另一票有相同发布计划也要暂停。隔离后仍需人工核查。 |
 | 查单回执已收到，记录冲突之前就崩溃，是否还得再查一次 | [承运回执收件箱](../../../docs/scenarios/carrier-create-unknown.md#receipt-inbox) | 已收件先重放本票积压。首次收件失败仍需重投或核查。别把[发货出站事件](../../../docs/scenarios/shipment-outbox-event.md)当作查单回执。 |
 | 同一承运引用查出不同运单，进程重启后能否继续发货 | [冲突回执与待核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review) | 已收到两份矛盾回执时暂停核查。若冲突来自供应商表格，查[发货文件导入](../../../docs/scenarios/shipment-file-import.md)。若争议是旧 Worker 的回写资格，查[发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
-| 别的商品行退款未知，零分退件能否验收，最后一分钱还能不能退 | [H2 共享付款额度](../../../docs/scenarios/partial-refund-budget.md#h2-shared-payment) | 按行验收，现金占额要合并同一付款的已成功和未决明细。区分付款锁超时和渠道失败。MySQL 零分验收未验。 |
+| 别的商品行退款未知，零分退件能否验收，最后一分钱还能不能退 | [H2 共享付款额度](../../../docs/scenarios/partial-refund-budget.md#h2-shared-payment) | 按行验收，现金占额要合并同一付款的已成功和未决明细。区分付款锁超时和渠道失败。已有 MySQL 时见[按原付款锁验收](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return)。 |
 | 一张售后单退两行，余额差一分或结算第二行出错，会只记一半吗 | [H2 多行合并申请](../../../docs/scenarios/partial-refund-budget.md#h2-batch) | 同一付款、每行都是正额、整单只有一个终态。按固定行序再锁付款，整批冻结与统一结算分别提交。真实渠道部分成功、跨库补偿留缺口。 |
-| 一分买三件，退两件算出零分，如何验收、拒收或核对最后一分钱 | [单行零分退件](../../../docs/scenarios/partial-refund-budget.md#zero-cash-return) | 试算看 JDK，单行记件看 H2。正额退款成功和零分验收分开。MySQL 共享付款示例未联调此验收流程。 |
+| 一分买三件，退两件算出零分，如何验收、拒收或核对最后一分钱 | [单行零分退件](../../../docs/scenarios/partial-refund-budget.md#zero-cash-return) | 试算看 JDK，单行记件看 H2。正额退款成功和零分验收分开。MySQL 有独立的[同库零分验收](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return)。 |
+| MySQL 零分拒收后重申、退件和现金撞号、末件尾差，或 Python 开 -O 后退款返回成功仍冻结 | [MySQL 退件与现金核账](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return) | 核对付款、申请、行、件数和凭证。零分不建渠道任务。若实扣结果未知，保留额度查原号。未联调真实仓储验签。 |
 | 按件退款冻结报错仍占额，或结算时申请改成功、订单行没入账，能重试吗 | [单行退款本地事务](../../../docs/scenarios/partial-refund-budget.md#h2-transaction) | 区分冻结未提交和已冻结后结算失败。此处用 H2 内存库验回滚，渠道未知仍查原号，多行共用付款另需总额控制。 |
 | 部分退款 JDBC 提交断线报 90067，冻结或结算生效了吗 | [断线后换连接按原号核账](../../../docs/scenarios/partial-refund-budget.md#h2-commit-cut) | 同一错误可能对应提交前态或后态。先核对申请和订单行，再查原渠道结果。区分本地事务断连、JVM 强停和外部退款 HTTP 失联。 |
 | 单行退款提交后强停，重启找不到冻结或结算又变回未决 | [H2 文件库强停核账](../../../docs/scenarios/partial-refund-budget.md#h2-crash) | 先查原号。默认延迟可能丢最后写入。仅测提交前及返回后被杀，不推断提交内部故障、掉电或渠道是否已收。 |

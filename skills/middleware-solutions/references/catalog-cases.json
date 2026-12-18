@@ -4875,6 +4875,49 @@
     }
   },
   {
+    "question": "MySQL 里三件共付一分钱，前两件验收零分退货后末件还能退一分吗？",
+    "index_cues": ["MySQL零分退件验收与末件退款"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/verify_zero.py", "labs/mysql-partial-refund-budget/verify-zero.sh", "labs/mysql-partial-refund-budget/zero_return.py", "labs/mysql-partial-refund-budget/line_allocation.py", "labs/mysql-partial-refund-budget/schema.sql"]
+  },
+  {
+    "question": "用 MySQL 做退件，拒收后又提交了新申请，旧仓库回执会算到新申请上吗？",
+    "index_cues": ["MySQL拒收旧回执重放"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/verify_zero.py", "labs/mysql-partial-refund-budget/verify-zero.sh", "labs/mysql-partial-refund-budget/zero_return.py", "labs/mysql-partial-refund-budget/line_allocation.py", "labs/mysql-partial-refund-budget/schema.sql"]
+  },
+  {
+    "question": "退款队列和本地退件抢了同一个申请号，会不会把零分退货发到渠道？",
+    "index_cues": ["零分退件与现金派发同号竞争"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/verify_zero.py", "labs/mysql-partial-refund-budget/verify-zero.sh", "labs/mysql-partial-refund-budget/zero_return.py", "labs/mysql-partial-refund-budget/line_allocation.py", "labs/mysql-partial-refund-budget/schema.sql", "labs/mysql-partial-refund-budget/run_lab.py", "labs/mysql-partial-refund-budget/dispatch_recovery.py"]
+  },
+  {
+    "question": "先退现金，再收一件零分退货，最后一件怎么按原行实付算？",
+    "index_cues": ["现金退款中间穿插零分退件"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/verify_zero.py", "labs/mysql-partial-refund-budget/verify-zero.sh", "labs/mysql-partial-refund-budget/zero_return.py", "labs/mysql-partial-refund-budget/line_allocation.py", "labs/mysql-partial-refund-budget/schema.sql"]
+  },
+  {
+    "question": "甲行两件零分验收了，乙行还占着 999 分，甲行最后一分钱能退吗？",
+    "index_cues": ["MySQL零分验收后末件额度不足"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/verify_zero.py", "labs/mysql-partial-refund-budget/verify-zero.sh", "labs/mysql-partial-refund-budget/zero_return.py", "labs/mysql-partial-refund-budget/line_allocation.py", "labs/mysql-partial-refund-budget/schema.sql"]
+  },
+  {
+    "question": "Python 开 -O 后退款返回 applied，MySQL 里的原申请为何仍然 HELD？",
+    "index_cues": ["优化模式退款返回成功但未更新"],
+    "scenarios": ["partial-refund-budget"],
+    "evidence": ["labs/mysql-partial-refund-budget/README.md", "labs/mysql-partial-refund-budget/verify_zero.py", "labs/mysql-partial-refund-budget/verify-zero.sh", "labs/mysql-partial-refund-budget/run_lab.py"]
+  },
+  {
+    "question": "仓库一张签收单覆盖两个售后申请，能直接拆分凭证按行自动收货吗？",
+    "index_cues": ["跨售后单共享仓储凭证自动拆收"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["MySQL零分退件验收与末件退款"], "scenarios": ["partial-refund-budget"]}
+  },
+  {
     "question": "仓库是否已验证真实仓储系统自动验签，并把零分退件和多行 MySQL 共享付款额度一起联调？",
     "index_cues": ["零分退件真实仓储验签与MySQL多行联调"],
     "scenarios": [],
