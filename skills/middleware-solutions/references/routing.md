@@ -171,6 +171,7 @@
 | PostgreSQL 发货任务等锁时过期，或回写报 55P03 | [单库锁后判断与重试](../../../docs/scenarios/shipment-task-lease-recovery.md#pg-lease-wait) | 判断任务回写资格。区分过期拒绝和锁超时回滚，别用 Redis 消费组接管或承运商查单证明单库回写成功。 |
 | 装箱补缺后件数不对、同一条有两份数量，或待确认清零仍未累计 | [装箱增量争议](../../../docs/scenarios/shipment-outbox-event.md#delta-review) | 只缺序号先等补齐，已知冲突停在前一条。已入账的异量另查。只关心签收状态时查[完整快照](../../../docs/scenarios/shipment-outbox-event.md#status-snapshot-revision)。 |
 | 货车抢卸货时段、改约撞期、旧取消释放新时段 | [月台预约](../../../docs/scenarios/dock-slot-booking.md#booking-changes) | 先确认容量和时长。单车位固定一个整点小时可用唯一索引，任意时长看区间排他。多辆车共用且无需指定车位，查[共享容量峰值](../../../docs/scenarios/dock-slot-booking.md#shared-capacity)。整段不能挪车、宽车需要相邻两位，查[固定车位分配](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)，核对是否有登记可用的组合。未验候补排队和在线改布局。保留最后一个接单月台是跨行约束。 |
+| 月台提前安排午间检修、跨段预约或检修与降容竞争 | [检修时段占位](../../../docs/scenarios/dock-slot-booking.md#maintenance-window) | 先分清停用几个共享名额、[立即改变总容量](../../../docs/scenarios/dock-slot-booking.md#capacity-resize)和[指定物理位置](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)。指定位置检修、自动挪车和真实门禁未验。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |
 | 已投递的发货提醒被 Redis 裁剪，pending 归零却未发货 | [任务表补扫](../../../docs/scenarios/shipment-task-lease-recovery.md) | 清理悬空 ID 不是业务确认；补扫到期 READY 用原任务号，执行中的任务走租约，外部结果不明走原引用查单。 |
 | 能否拉取某个商家平台的待发货订单、回写运单或订阅回调 | 先找该平台、对应 API 动作和授权范围的直接证据 | 若只有承运商合成例程、Outbox 等通用模式，明确平台集成无证据；不要列猜测的接口、权限或已测回调。 |

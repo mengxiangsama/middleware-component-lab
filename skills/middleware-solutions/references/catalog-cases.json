@@ -7260,6 +7260,49 @@
     "nearby": {"index_cues": ["宽车预约自动分配相邻双车位"], "scenarios": ["dock-slot-booking"]}
   },
   {
+    "question": "月台有 3 个位，明天中午检修要停两个，能提前只扣这一小时吗？",
+    "index_cues": ["卸货月台检修分时降容"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py"]
+  },
+  {
+    "question": "货车 11:30 到、13:30 走，开始结束都有空位，中间检修一小时会不会超约？",
+    "index_cues": ["月台跨检修时段预约"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py"]
+  },
+  {
+    "question": "同一月台两张不同的检修单在同一小时各停一个位，会不会只算一份？",
+    "index_cues": ["两张检修单同时占位"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py"]
+  },
+  {
+    "question": "月台已经排了明天的检修，今天想把总车位数调低，怎么保护已经约好的车？",
+    "index_cues": ["月台即时降容漏算未来检修"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py", "labs/postgres-dock-slot-exclusion/capacity-change.sql"]
+  },
+  {
+    "question": "月台检修延长会跟车辆撞期，修改失败能保留原安排吗？旧取消会误撤新计划吗？",
+    "index_cues": ["月台检修改期失败保留原计划"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py"]
+  },
+  {
+    "question": "排检修抢月台超时，原单再试时另一个请求把停用数改了，能拦住吗？",
+    "index_cues": ["检修占位锁超时同号改量"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py"]
+  },
+  {
+    "question": "对向车道设备坏了，要锁死物理 3 号坞门并自动调度相邻两个位置，是否已经接了真实门禁？",
+    "index_cues": ["指定物理坞门检修自动迁移车辆并联动门禁"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["卸货月台检修分时降容", "宽车预约自动分配相邻双车位"], "scenarios": ["dock-slot-booking"]}
+  },
+  {
     "question": "卸货月台临时降容量，从2降到一位已有两辆，同时还有新预约怎么办？",
     "index_cues": [
       "月台降容量",

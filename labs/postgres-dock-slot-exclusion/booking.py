@@ -32,6 +32,12 @@ def command_payload(request_id, action, booking_id, revision, dock, start, end):
 def apply(conn, request_id, action, booking_id, revision, dock=None, start=None, end=None):
     """Return the original (outcome, revision) for an exact retry, not current availability."""
     payload, start, end = command_payload(request_id, action, booking_id, revision, dock, start, end)
+    return record_request(conn, request_id, payload,
+                          lambda: _change(conn, action, booking_id, revision, dock, start, end))
+
+
+def record_request(conn, request_id, payload, change):
+    """Persist only final decisions. Unexpected database errors roll the claim back too."""
     with conn.transaction():
         claimed = conn.execute("""
             INSERT INTO dock_request (request_id, payload) VALUES (%s, %s)
@@ -47,7 +53,7 @@ def apply(conn, request_id, action, booking_id, revision, dock=None, start=None,
         try:
             # Keep the receipt if a named scheduling rule refuses the change.
             with conn.transaction():
-                result, applied = _change(conn, action, booking_id, revision, dock, start, end)
+                result, applied = change()
         except ExclusionViolation as error:
             if error.diag.constraint_name != "no_overlap":
                 raise

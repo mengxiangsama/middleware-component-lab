@@ -2,7 +2,7 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。多车共享固定容量看[最高同时占用](#shared-capacity)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 ## 运行方法
 
@@ -135,7 +135,7 @@ SELECT outcome, applied_revision FROM shared.dock_request WHERE request_id = 're
 - 触发器声明为 `VOLATILE`，等锁后用独立 SQL 读已提交的竞争结果和自己的更改。示例拒绝其他隔离级别。禁止将加锁和峰值计算合成同一语句依赖旧快照。批量调整和多请求长事务另需处理死锁，示例每次只提交一个命令。
 - 对每个相交时段取交集，左端记 +1、右端记 −1。`UNION ALL` 保留同一时刻的多辆车，先合并同一时间的净变化再累加。11:00 一进一出抵消，不能先把入场车重复计入。核对的是峰值，单查起点会漏掉中段满载，累计相交行数又会把先后到达的车误算成同时在场。
 - 只有 `23514/dock_capacity_peak` 在共享路径转成满位回执。其他检查错误直接向外抛出。回执和预约同一事务，失败改约保留原时段。锁超时或死锁先回滚整笔事务，按原请求号退避重试并限制次数。已明确被拒的请求不自动转成预约。
-- 容量行初始化后锁定名额数，避免直接降低上限使已有预约超额。未实现在线调容、候补排队、多车位绑定、回执归档、故障切换或跨库派车。实际接入需防止绕过触发器，并评估热点月台排锁和区间扫描开销。
+- 容量行初始化后锁定名额数，避免直接降低上限使已有预约超额。在线调整基础容量看[即时调容](#capacity-resize)，提前停用一段时间看[检修排程](#maintenance-window)。本节未验证候补排队、多车位绑定、回执归档、故障切换或跨库派车。实际接入需防止绕过触发器，并评估热点月台排锁和区间扫描开销。
 
 ### 验证记录
 
@@ -163,10 +163,10 @@ PASS independent peak audit east=2 south=3 west=1 active=A,B,P,Q,V,X,Y,Z
 
 ## 月台要从 2 位降到 1 位，同时有人预约怎么办？
 
-**建议让调容和预约锁同一行，等锁后检查现在起所有未结束预约的同时占用峰值。** 已订两辆不能强行降到一位；降容先提交，等待的第二辆应按新容量判断。如果维护可以停写，保持原固定容量方案更简单；要预约「明天 10 点起降容」则需要按时段定义容量，本例不覆盖。
+**建议让调容和预约锁同一行，等锁后检查现在起所有未结束预约的同时占用峰值。** 已订两辆不能强行降到一位；降容先提交，等待的第二辆应按新容量判断。如果维护可以停写，保持原固定容量方案更简单；明天 10 点到 12 点仅停用部分名额时看[分时检修](#maintenance-window)。
 
-1. 在[共享容量结构](shared.sql)基础上、暂停写入并核对当前有效数据后安装 [增量 DDL](capacity-change.sql)。启用修订号和请求回执，原来直接拒绝变更的触发器替换为检查峰值的触发器。配置修改应限制给已授权的业务入口，本例只验证数据库行为。
-2. 后台使用 `READ COMMITTED` 连接调用 [resize](capacity_change.py)，带月台、预览所见修订号、新容量和稳定请求号。PostgreSQL 更新该月台容量元数据时与预约写入争锁；得到锁后的 `VOLATILE` 触发器重新读取当时已提交的预约。忽略已结束区间，已在用及未来预约仍算，半开区间交接不会误计。拒降时回滚候选容量，但保留这次拒绝回执；不会静默取消预约。
+1. 使用同一提交的[共享容量结构](shared.sql)，暂停写入并核对当前有效数据后安装 [增量 DDL](capacity-change.sql)。启用修订号和请求回执，原来直接拒绝变更的触发器替换为检查峰值的触发器。配置修改应限制给已授权的业务入口，本例只验证数据库行为。
+2. 后台使用 `READ COMMITTED` 连接调用 [resize](capacity_change.py)，带月台、预览所见修订号、新容量和稳定请求号。PostgreSQL 更新该月台容量元数据时与预约写入争锁；得到锁后的 `VOLATILE` 触发器重新读取当时已提交的预约。忽略已结束区间，已在用及未来预约仍算，半开区间交接不会误计。启用[检修扩展](#maintenance-window)后，当前版本也会合计停用的名额。拒降时回滚候选容量，但保留这次拒绝回执；不会静默取消预约。
 3. 提交不明用原号原参重放。若已得到容量不足的拒绝，等取消或完成后按新修订读状态，用新请求号重新提交；并发改版后刷新预览。锁超时则整个事务回滚，原号可重试。只改一座月台。多座一起调容、提前生效的时间表、真实车辆仍在场但预约已结束、管理员强制改期等都须另定规则。
 4. 核对 `shared.dock_capacity(places, revision)`、`shared.dock_slot` 中未取消预约及 `shared.capacity_change_receipt`。容量是预约承诺，不是门禁核实出来的实时车数。
 
@@ -278,3 +278,88 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 [验证脚本](verify_swap.py)核对旧方案第一笔就被拒绝、最终仍冲突时两行一起回滚、未提交时另一连接仍见旧状态，以及两个反向请求同时等锁时仅一笔交换成功。PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2，Linux x86_64 云端隔离库。最终 A 11:00、B 10:00、两行版本均为 2，C 原时段不受影响。示例限同月台、两张单车位预约；不验证迁移已有排他约束、改约权限、跨台交换、消息通知和实际派车。
 
 参考 [区间排他约束](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT)、[延后与立即复核](https://www.postgresql.org/docs/17/sql-set-constraints.html)及[官方回归示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/constraints.sql)。
+
+<a id="maintenance-window"></a>
+## 明天中午检修两位，怎样避免把跨午间的车辆约进来？
+
+**解决什么业务问题？** 同一月台可接 3 辆，11:00–14:00 已有一辆，明天 12:00–13:00 检修占两位。另一辆想从 11:30 停到 13:30。只查到达时还有两个空位，会漏掉中间一小时的满载。若直接把全天容量降成 1，又会挡住午间以外的车辆。
+
+**建议怎么使用？** [月台的车位可以互换](../../docs/scenarios/dock-slot-booking.md#maintenance-window)、每辆占一位、检修明确停用几个名额时，先登记检修号、起止时间和停用数。对每个时段合计在约车辆与检修占位，最高值不能超过月台容量。开始和结束都按预约时间推算，无需依赖到点执行两次调容任务。
+
+- 只需从现在起调整基础容量时用[即时调容](#capacity-resize)。已排检修也要参与降容检查，已结束的区间不再阻止降容。
+- 检修占用固定数量，两项互不重复的检修同时进行就相加。原有 3 位、停用 2 位，后来扩到 4 位就能接 2 辆。要求扩容后仍只放行一辆、动态封闭整台、同一台设备被两张工单重复登记时，需要额外的业务规则。
+- 不能互换物理位置时，先看[按布局选位](#fixed-bays)。本例只保证总量，未实现对指定位置停用或相邻双位的检修安排。
+
+### 接入和核对
+
+在空的隔离实验库按同一提交依次加载 [schema.sql](schema.sql)、[shared.sql](shared.sql)、[capacity-change.sql](capacity-change.sql)、[maintenance.sql](maintenance.sql)。第三步允许即时调整基础容量，若固定容量可以省略第三步。不要直接覆盖旧库。排期脚本检查当前的预约和容量触发器，过旧或停用时以 `0A000` 拒绝，先回滚并核对版本。不能单独复制新表、强行跳过检查或混用老调容逻辑。
+
+调度后台在审批后调用 [plan](maintenance.py)，司机预约入口继续调用 [apply](booking.py)。两者使用独立的 `READ COMMITTED` 连接，psycopg 设置 `autocommit=True`、`options="-c search_path=shared"`，一次请求一个事务。只有外层提交成功后才可通知司机或安排开工。以下片段在实验目录内运行，`db` 指向已装完上述四份结构的临时库。
+
+```python
+from datetime import datetime, timedelta, timezone
+from booking import apply
+from capacity_change import resize
+from maintenance import plan
+
+
+def demo(db):
+    def at(hour, minute=0):
+        return datetime(2099, 5, 2, hour, minute, tzinfo=timezone(timedelta(hours=8)))
+
+    db.execute("INSERT INTO dock_capacity(dock,places) VALUES ('demo',3)")
+    print(apply(db, "v1", "book", "truck-1", 0, "demo", at(11), at(14)))
+    print(plan(db, "p1", "schedule", "lift", 0, "demo", at(12), at(13), 2))
+    print(apply(db, "v2", "book", "truck-2", 0, "demo", at(11, 30), at(13, 30)))
+    print(apply(db, "v3", "book", "truck-3", 0, "demo", at(13), at(14)))
+    print(resize(db, "r1", "demo", 1, 2))
+```
+
+首次执行依次得到 `BOOKED`、`PLANNED`、`OCCUPIED`、`BOOKED`、`EXISTING_BOOKINGS`。拒降后基础容量仍为 3。初始化月台只执行一次。用另一个连接核对下方三行，预期占用分别为 1、3、2，余量为 2、0、1。这里的三个时点方便业务核账，写入检查会计算整个区间。
+
+```sql
+WITH moments(t) AS (
+  VALUES ('2099-05-02 11:30+08'::timestamptz),
+         ('2099-05-02 12:00+08'::timestamptz),
+         ('2099-05-02 13:00+08'::timestamptz)
+)
+SELECT t AT TIME ZONE 'Asia/Shanghai' AS local_time,
+       coalesce(sum(l.units),0) AS used, c.places - coalesce(sum(l.units),0) AS free
+FROM moments CROSS JOIN shared.dock_capacity c
+LEFT JOIN shared.dock_load l ON l.dock=c.dock AND l.slot @> t
+WHERE c.dock='demo' GROUP BY t,c.places ORDER BY t;
+```
+
+### 竞争、撤销与恢复
+
+1. `shared.dock_load` 合并有效车辆和未取消检修。按左闭右开区间与待查范围求交，开始加占位数、结束减占位数。用 `UNION ALL` 保留同时开始的两项作业，先合并同一时刻的净变化再求累计最大值，允许边界交接。
+2. 两类写入共用[容量行锁和峰值函数](shared.sql)。`VOLATILE` 触发器先等待月台行锁，再用新的查询调用 `shared.peak_use`，读取竞争者的提交和本事务的变动。即时调容在取得同一行锁后只查当前时刻至未来。预约或检修先提交，另一方看到余量不够就拒绝。先写者回滚则按释放后的状态复查。
+3. `schedule` 用修订 0，`revise` 传当前修订和完整的新月台、时段、停用数，`cancel` 只传请求号、动作、检修号和修订。改期或加量超额时回滚候选变更，旧计划和修订不变。迟到的撤销得到 `STALE`。实际开工延误或延长需重新核准，不能靠数据库自动赶走已预约的车辆。
+4. 预约和检修共用 `shared.dock_request`。同号同参重放原结果，换操作或名额数返回 `KEY_CONFLICT`。提交结果不明时重新连接后按原号重试。已拒绝的请求即使腾出位置也保留原结果，应刷新状态并用新号申请。查当前安排读 `shared.dock_maintenance` 和 `shared.dock_slot`，旧的成功回执不会复活已撤销的计划。即时调容另用 `shared.capacity_change_receipt`。
+5. 容量检查只将指定的 `23514/dock_capacity_peak` 作为满位处理。锁超时或死锁时先回滚整个事务，再按原号有限次退避重试。表结构、权限和参数错误需要修复，不能按满位吞掉。不要允许普通预约入口写检修表，审批与生产角色授权需要接入方实现。
+
+### 实测与边界
+
+按[运行方法](#运行方法)准备非 root 用户、Python 3.10+、pip、curl、unzip 与支持 xz 的 tar，在仓库根运行。脚本包含原有回归，使用独立 PostgreSQL 和回环临时端口，退出时清理数据。
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+2026-12-18，macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[验证代码](verify_maintenance.py)通过独立连接的 `pg_blocking_pids` 确认真实等待。以下为本节关键输出。
+
+```text
+PASS disabled booking or capacity trigger rejected before installation (0A000)
+PASS day capacity 3: 1 van + 2 blocked at noon; crossing OCCUPIED, noon handoffs accepted
+PASS failed changes retained original plan; stale cancel refused, old refusal replayed, noon vans=3
+PASS overlapping jobs added, adjacent jobs handed off: 36 windows, 108 rolled-back probes
+PASS 5 observed waits: booking vs plan, rollback and immediate resize vs future plan
+PASS 55P03 left no job or receipt; concurrent same-key retry with altered count refused
+PASS finished plan ignored, active plan blocked resize, 4 places minus 2 still leaves 2
+```
+
+其中 36 个候选时段来自 9 个相隔 15 分钟的边界，每段分别尝试车辆占 1 位、检修占 2 位和 3 位。每次结果都与手工分段的预期占用核对，108 次试写全部回滚。5 次锁等待覆盖预约与检修两种先后顺序、检修回滚、即时降容与检修的两种顺序，另验同号并发改量。停用任一必要触发器的反例只在临时库执行。
+
+另在独立临时库对照[本次改动前的结构](https://github.com/mengxiangsama/middleware-component-lab/tree/ce76402a51c0775077236fdf4ce2b117cba23800/labs/postgres-dock-slot-exclusion)。旧版预约触发器只计车辆，试验中直接叠加未设安装检查的检修表后，3 位会接受 2 位检修加 2 辆车。最终脚本在旧结构和新预约搭配旧调容两种条件下都拒绝安装，回滚后检修表不存在。另验当前固定容量路径直接加检修，3 位停 2 位，第一辆成功、第二辆被拒。安装检查仅针对示例中的函数和触发器绑定，未验证存量迁移、真实审批、门禁、物理检修、跨库派车或生产吞吐。
+
+官方资料见 [PostgreSQL 17 区间运算](https://www.postgresql.org/docs/17/functions-range.html)、[行锁](https://www.postgresql.org/docs/17/explicit-locking.html)、[函数快照](https://www.postgresql.org/docs/17/xfunc-volatility.html)、[触发器状态](https://www.postgresql.org/docs/17/catalog-pg-trigger.html)、[阻塞会话](https://www.postgresql.org/docs/17/functions-info.html)、[17.8 区间测试](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql)与 [psycopg 3.3.2 事务](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/transactions.rst)。

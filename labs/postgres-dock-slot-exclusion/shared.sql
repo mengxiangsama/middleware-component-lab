@@ -25,7 +25,27 @@ CREATE TRIGGER fixed_capacity BEFORE UPDATE OF places ON shared.dock_capacity
   FOR EACH ROW WHEN (OLD.places IS DISTINCT FROM NEW.places)
   EXECUTE FUNCTION shared.fixed_capacity();
 
-CREATE FUNCTION shared.check_peak() RETURNS trigger LANGUAGE plpgsql VOLATILE AS $$
+-- Optional maintenance.sql adds weighted, time-limited losses to this view.
+CREATE VIEW shared.dock_load AS
+  SELECT dock, slot, 1 AS units FROM shared.dock_slot WHERE NOT cancelled;
+
+-- Called in a new statement after the dock lock, for both booking and resizing.
+CREATE FUNCTION shared.peak_use(p_dock text, p_window tstzrange)
+RETURNS bigint LANGUAGE sql STABLE AS $$
+  WITH spans AS (
+    SELECT slot * p_window AS part, units FROM shared.dock_load
+    WHERE dock = p_dock AND slot && p_window
+  ), events AS (
+    SELECT lower(part) AS t, units AS delta FROM spans
+    UNION ALL
+    SELECT upper(part), -units FROM spans
+  ), occupancy AS (
+    SELECT sum(sum(delta)) OVER (ORDER BY t) AS used FROM events GROUP BY t
+  )
+  SELECT coalesce(max(used), 0)::bigint FROM occupancy
+$$;
+
+CREATE FUNCTION shared.check_load_peak() RETURNS trigger LANGUAGE plpgsql VOLATILE AS $$
 DECLARE
   previous_dock text;
   capacity integer;
@@ -47,19 +67,7 @@ BEGIN
 
   -- New statements after the wait see the winner's commit and our own new row.
   SELECT places INTO STRICT capacity FROM shared.dock_capacity WHERE dock = NEW.dock;
-  WITH spans AS (
-    SELECT slot * NEW.slot AS part
-    FROM shared.dock_slot
-    WHERE dock = NEW.dock AND NOT cancelled AND slot && NEW.slot
-  ), events AS (
-    SELECT lower(part) AS t, 1 AS delta FROM spans
-    UNION ALL
-    SELECT upper(part), -1 FROM spans
-  ), occupancy AS (
-    SELECT sum(sum(delta)) OVER (ORDER BY t) AS used
-    FROM events GROUP BY t
-  )
-  SELECT max(used) INTO peak FROM occupancy;
+  SELECT shared.peak_use(NEW.dock, NEW.slot) INTO peak;
   IF peak > capacity THEN
     RAISE EXCEPTION 'dock % would exceed capacity %', NEW.dock, capacity
       USING ERRCODE = '23514', CONSTRAINT = 'dock_capacity_peak';
@@ -70,4 +78,4 @@ $$;
 
 -- AFTER skips ON CONFLICT DO NOTHING and counts a moved reservation only once.
 CREATE TRIGGER check_peak AFTER INSERT OR UPDATE ON shared.dock_slot
-  FOR EACH ROW EXECUTE FUNCTION shared.check_peak();
+  FOR EACH ROW EXECUTE FUNCTION shared.check_load_peak();

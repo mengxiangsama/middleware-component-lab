@@ -437,6 +437,8 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 [月台预约与改期](../scenarios/dock-slot-booking.md)比较单车位整点唯一索引与 GiST 区间排他。多辆车共用、位置可互换时，按[共享容量与区间峰值](../scenarios/dock-slot-booking.md#shared-capacity)复核，避免把交接时的两张预约算成同时在场。任意时段只约束有效预约，保留取消记录。见[改约撞期、旧版取消和并发等待实测](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)。需要整段固定位置或宽车占相邻两位时，按[核准布局选位](../scenarios/dock-slot-booking.md#fixed-bays)。另见[在线调低一个月台的容量](../scenarios/dock-slot-booking.md#capacity-resize)及[同月台两车原子交换时段](../scenarios/dock-slot-booking.md#atomic-swap)。
 
+[卸货月台分时检修](../scenarios/dock-slot-booking.md#maintenance-window)用同一行锁核对车辆和检修的加权峰值，防止午间停用名额被跨段预约占走。见[PostgreSQL 接线与核账 SQL](../../labs/postgres-dock-slot-exclusion/README.md#maintenance-window)。
+
 [批量复制 SKU 的身份与冲突](../scenarios/catalog-sku-copy-identity.md)：Node 计划用精确大整数；MySQL 同事务写目标行和回执，冲突不覆盖。
 
 - **结算限送**：[按提交时规则复核配送省份](../scenarios/checkout-stock-reservation.md#限送商品预览通过提交时规则或地址已变)：MySQL 同库锁定规则版本与地址，保护新订单，并保留已受理订单的原请求回执。
