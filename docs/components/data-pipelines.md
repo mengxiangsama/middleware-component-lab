@@ -325,6 +325,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## openpyxl
 
+[发货合并运单列](../scenarios/shipment-file-import.md#merged-waybill)只在合法纵向合并范围内读取左上角，逐行对照批准清单，拒绝裸空白和错票。见[两票三行实测](../../labs/openpyxl-shipment-merged-waybill/README.md)。
+
 [单份发货 XLSX 续传后验单](../scenarios/shipment-file-import.md#byte-resume)先核对原件摘要，再逐项比对独立出库清单。见[42 万行实测与核账 SQL](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。
 
 [发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。 另见[跨承运账户同号运单在 MySQL 的隔离](../scenarios/shipment-file-import.md#mysql-carrier-account-ownership)。

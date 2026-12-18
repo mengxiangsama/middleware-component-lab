@@ -210,3 +210,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 不能只看内层 RELEASE。SQLite 延迟外键可以让子页先写包裹，父运单仍要在外层提交前补齐。把回执留在同事务，外层提交成功后才对外确认；提交失败先回滚。外层本身是 SAVEPOINT 时，最外层 RELEASE 就负责校验和提交。
 
 2026-12-19 真实 SQLite 3.55.0：内层释放后仅写连接看到回执；缺运单导致外层提交失败，观察端仍无回执。补齐原批后才看到运单 101、包裹 501 和一个回执。[接入与证据](../../labs/sqlite-shipment-foreign-keys/README.md#nested-release) · [两连接断言](../../labs/sqlite-shipment-foreign-keys/test_nested_release.py)。
+
+<a id="merged-waybill"></a>
+
+## 发货表上同一票运单跨两行合并，第二行空白能直接填上一票吗？
+
+**不能。** 要区分真正落在合并范围里的空白与没有运单号的裸空白。兼容已批准的三列小表时，用 openpyxl 识别运单列数据区的纵向合并，只取其左上角的文本运单号。对裸空白、身份列合并、公式或错票拒收。用独立出库清单核对每个发货明细号的运单和件数，不能只核对总件数。
+
+实际 XLSX 测得两票三行共 4 件；错误移动合并范围，件数仍等于 4，但第二条明细挂错票，被清单拦截。[使用方法、固定依赖与命令](../../labs/openpyxl-shipment-merged-waybill/README.md) · [整表解析门禁](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) · [验收](../../labs/openpyxl-shipment-merged-waybill/test_import_rows.py)。未联调写库或承运接口。如果能统一供应商模板，优先逐行填写文本运单号。

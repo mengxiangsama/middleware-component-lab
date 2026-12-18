@@ -8604,5 +8604,20 @@
         "quote-request-quota"
       ]
     }
+  },
+  {
+    "question": "供应商 Excel 把同票运单合并成多行，怎么识别合法空白并防止合并运单等量错绑？",
+    "index_cues": [
+      "发货表合并运单号",
+      "合并运单等量错绑"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/test_import_rows.py"
+    ]
   }
 ]
