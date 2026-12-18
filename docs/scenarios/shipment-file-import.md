@@ -158,3 +158,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 不能释放原供应商和批次号。少量记录优先原地保留；需归档时先升级读端，同一个 SQLite 写事务移动原凭证，分仓、整批和进度查询都识别历史记录。不要把离线文件当作在线拒收规则。
 
 [接入、运行与实测](../../labs/openpyxl-shipment-text-ids/README.md#cancel-archive) · [迁移](../../labs/openpyxl-shipment-text-ids/cancel-archive.sql) · [归档操作](../../labs/openpyxl-shipment-text-ids/archive_cancel.py) · [业务验证](../../labs/openpyxl-shipment-text-ids/verify_archive_cancel.py)。SQLite、Werkzeug 与真实 XLSX 联调验证归档回滚、取消重放和迟交拒绝；未验异库或清理历史。
+
+<a id="mysql-carrier-account-ownership"></a>
+
+## 不同承运账户有同一个运单号，Excel 会误去重吗？
+
+**先确认编号的真实作用域，再按承运商、账户和文本原号登记。** 同号在两个可靠的独立作用域内可各有一票；两个供应商共享同一承运账户却不能跨批重复。账户来自服务端批准清单，不能由表格选择。编号若在同账户回收，需另核实交运身份，当前例程不接受重用。单供应商 SQLite 另见[原门禁](#waybill-ownership)。
+
+[接入和命令](../../labs/openpyxl-shipment-text-ids/README.md#mysql-carrier-account-ownership) · [DDL](../../labs/openpyxl-shipment-text-ids/mysql-scoped-waybill.sql) · [事务](../../labs/openpyxl-shipment-text-ids/mysql_scoped_waybill.py) · [实际 XLSX 及争锁](../../labs/openpyxl-shipment-text-ids/verify_mysql_scoped_waybill.py)。openpyxl 3.1.5＋MySQL 8.0.46 验证三账户作用域及共享账户跨批冲突，全批回滚、原样重放。合成账户，未验线上或承运商。

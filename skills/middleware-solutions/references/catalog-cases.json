@@ -6826,5 +6826,21 @@
       "labs/oci-registry-platform-gate/platform_gate.py",
       "labs/oci-registry-platform-gate/verify.py"
     ]
+  },
+  {
+    "question": "发货 Excel 跨承运账户同号运单 000123 是否重复？两个供应商共享承运账户的跨批冲突怎么处理？",
+    "index_cues": [
+      "跨承运账户同号运单",
+      "共享承运账户跨批冲突"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-text-ids/README.md",
+      "labs/openpyxl-shipment-text-ids/mysql-scoped-waybill.sql",
+      "labs/openpyxl-shipment-text-ids/mysql_scoped_waybill.py",
+      "labs/openpyxl-shipment-text-ids/verify_mysql_scoped_waybill.py"
+    ]
   }
 ]

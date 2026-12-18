@@ -573,3 +573,23 @@ SELECT f.accepted, f.committed,
 ```
 
 官方资料见 [Werkzeug 请求体读取](https://werkzeug.palletsprojects.com/en/stable/wrappers/)、[3.1.9 用例](https://github.com/pallets/werkzeug/blob/3.1.9/tests/test_wrappers.py)、[SQLite 事务](https://www.sqlite.org/lang_transaction.html)、[读写隔离](https://www.sqlite.org/isolation.html)及 [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/stable/optimized.html)。
+
+<a id="mysql-carrier-account-ownership"></a>
+
+## 两个承运账户都出现 000123，为什么不能按号码全局去重？
+
+**按已核准的承运商＋承运账户＋运单原文确定一票，而不是按 Excel 单号或上传供应商。** 同号码在不同承运账户里可以是不同包裹；同一账户即使两个供应商上传仍是同一份归属。使用此方案前，必须确认承运商的编号实际以该账户为作用域，且在保留期内不回收。若号段全局共享、账户只是登录身份，就没有理由按账户隔离。不能确认时不要放宽。仅要求按供应商防跨批且单进程单 SQLite，可用[现有供应商门禁](#waybill-ownership)。
+
+1. 服务端核对上传者所在的供应商、已批准账户和清单。Excel 只提供文本单号和件数；不从表的页名、文件名或自行填的承运商决定归属。用 [openpyxl 原验证](import_shipments.py)按原行和出现次数核对。真实上传大小和解压限制需要外围另加，本示例只接本地小型文件。
+2. 建立[MySQL 表](mysql-scoped-waybill.sql)，使用 [register](mysql_scoped_waybill.py)在同一事务写请求回执、运单归属和明细。组合主键按精确字节区分 `000123`、`123`。同一账下同批多行保留，但跨批撞原归属就整笔回滚。请求按供应商和批次号回放；同号换账户或换内容拒绝，不偷换作用域。
+3. 归属按单号排序加锁，真并发时由主键裁决；结果不明按原批次查询或原样重放。锁超时或死锁须整笔有限重试，本例未跑负载。已有历史迁入要先对齐每笔可信账户、跨批重号和撤单，缺账户不得猜；若编号会回收，须另验承运商给的交运实例号，不能随意加日期绕开重复保护。
+
+Linux x86_64 非 root、Python 3.12/pip、curl、dpkg-deb、sha256sum。在仓库根运行：
+
+```sh
+sh labs/openpyxl-shipment-text-ids/verify-mysql-scoped-waybill.sh
+```
+
+**2026-12-18 云端实测**：Debian 13.7 x86_64、openpyxl 3.1.5、PyMySQL 1.1.2、MySQL 8.0.46。[断言](verify_mysql_scoped_waybill.py)用真实 XLSX 同一 `000123` 在三个合法作用域登记，原两行各保留，共 6 行 15 件；同号改用另一个合法账户拒绝。两个供应商共享同一承运账户时，只保存先提交的批次，冲突批连其前一条不同号码都回滚。另验真实主键锁等待及保留前导零。未连接实际承运商、鉴权、线上上传或历史迁移。
+
+官方资料：[openpyxl 优化读取](https://openpyxl.readthedocs.io/en/stable/optimized.html) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

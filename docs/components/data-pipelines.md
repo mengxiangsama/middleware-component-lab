@@ -327,7 +327,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 [单份发货 XLSX 续传后验单](../scenarios/shipment-file-import.md#byte-resume)先核对原件摘要，再逐项比对独立出库清单。见[42 万行实测与核账 SQL](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。
 
-[发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。
+[发货表换批重传](../scenarios/shipment-file-import.md#waybill-ownership)可按供应商限制一票只归一批，保留同批多行。见[旧账检查、并发与整批回滚](../../labs/openpyxl-shipment-text-ids/README.md#waybill-ownership)。 另见[跨承运账户同号运单在 MySQL 的隔离](../scenarios/shipment-file-import.md#mysql-carrier-account-ownership)。
 
 [多份同名发货表怎样整批登记](../scenarios/shipment-file-import.md#multi-file-batch)用独立清单按仓逐份验收，再由 SQLite 一次提交明细与回执。见[错仓、末行回滚与并发重放](../../labs/openpyxl-shipment-text-ids/README.md#multi-file-batch)。
 
