@@ -6306,3 +6306,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Debian 13 Linux x86_64 云端，官方 Redis 7.4.12、redis-py 5.2.1。两次 `python3 -B labs/redis-cart-hold-identity/verify_watch.py /path/to/redis-server` 通过，并复跑原 Lua 身份/版本回归。同 Hash 改 B 时 A 被拒、数量仍 1；按 SKU 分键后 A=2、B=3，原期限不变。同一商品竞争仍拒绝旧更新；强制旧预留期满并建新预留，原事务和迟到重放不改新值、期限。Skill 55 场景、863 案例及格式、正反发现通过，未发起模型调用。
 
 **验证与清理**　同机两独立连接，合成购物车，不验库存扣减、多键事务、主从、集群或真实断网。两轮专用实例已退出，删除临时构建、驱动和目录；无 Docker 镜像，JAR 基线无变化，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b2fa8fe615110c212ed983d748a3d9be9aa00dc1)。
+
+## 2026-12-18 15:00（北京时间，Mac）· 查充电宝套装时也找齐移动电源组合装
+
+- **选题**　近期覆盖退款、备份和留存。原商品搜索能展开名称，包装也换了叫法时仍会漏搜。若把包装扩展到整个类目，又会误中充电器 Kit。本轮补入[限定商品的包装别名](scenarios/product-title-search.md#product-package-aliases)，见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/69b0b65a97775e350deed421e15d80eb4e5117ab)及[接入和输出](../labs/lucene-query-synonyms/README.md#product-package-aliases)。
+- **实测**　macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Lucene 10.6.0。运行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test`，10 项通过。20 件合成商品，九种问法各自命中数从原词 1 件、仅换名称 3 件增至同样 9 件。对照中「快充充电器套装」误中两件，限定后只有 `charger`。核对词项间隔、连续英文、夹词、跨类目、精确 SKU 和同号争用。在独立副本中运行文档片段，撤回包装、再撤回商品后新查询为 3、1 件，旧查询仍为 9 件。
+- **回归与边界**　原单组和英文共 5 项，新组合 5 项，完整套件连续两次通过。7 份分别改错的副本均触发测试失败。SmartCN 分词切换另跑通过，未做联合切换。根项目 Maven 回归 11 通过、3 跳过。仅单进程、固定内存索引，要求所有组合等价。未验跨机恢复、真实召回率、排序或品牌词典消歧。
+- **检索与并发整合**　快进保留同期购物车 WATCH 改动，重新运行 Lucene 套件和目录检查。Skill 格式、链接及 55 场景、872 条标注通过。七种问法和独立只读检索演练定位商品方案与证据。多机恢复、三组消歧和转化率无匹配。复查购物车、既有别名、订单、退款及留存。未安装或调用客户端。
+- **清理**　测试进程退出，两处构建目录、私有依赖、临时索引、分词探查和测试副本已清理。未创建或清除 Docker 资源。独立检出和整合补丁待远端核实后清理。
