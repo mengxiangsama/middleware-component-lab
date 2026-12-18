@@ -80,3 +80,25 @@ PASS expiry: no resurrection, new hold at revision 1 rejects old ID, regular ite
 ```
 
 原两段值实验于 2026-12-07 在 Debian 13 x86_64、Python 3.12.16 和 Redis 7.4.2 上运行，本次在 Mac 复跑。测试的初始字段和期限分步写入，仅作无竞争的测试准备。未联调原子创建、真实客户端网络故障、库存服务或 Redis 主从切换。参考 [7.4.2 字段到期测试](https://github.com/redis/redis/blob/7.4.2/tests/unit/type/hash-field-expire.tcl)与 [Lua API](https://redis.io/docs/latest/develop/programmability/lua-api/)。
+
+<a id="watch-scope"></a>
+
+## 同一个购物车改不同 SKU，为什么 WATCH 也会冲突？
+
+**解决什么问题？** A 设备准备把 SKU A 从 1 件改成 2 件，B 设备只把 SKU B 改成 3 件。若整个购物车是同一个 Redis Hash，WATCH 观察的是键，不是字段。B 写了别的字段，A 的事务也会取消，热点购物车可能反复冲突。
+
+**怎么使用？** 已经使用一个 Hash 时，可以沿用[按字段核对预留的 Lua](#edit-revision)。若允许每个 SKU 独立一个带 TTL 的键，例如 `cart:9:A`，可用 [WATCH + SET XX KEEPTTL](watch_edit.py)。先核对原预留 ID 和编辑版本，再用 `MULTI/EXEC` 只写该 SKU；独立的 B 键更新不打断 A。相同 SKU 更新仍互斥，重试不能自动换新版本。例程的值是 `预留号|件数|版本`，初始化必须原子设置正的绝对期限或 TTL。
+
+1. Python 3 安装 `redis==5.2.1`。接入购物车展示编辑入口时调用 `apply(client, key, (hold_id, seen_revision), qty)`。同预留合法更新保留原截止；丢失、无期限、换预留或旧版本不写。
+2. 同一 SKU 冲突，重新读，按原意图处理。连接中断时写入结果可能未知，即便客户端报告 WATCH 失败也不要认定肯定没写；需要知道原操作是否受理时用权威回执。本例是展示改量，不作为扣库存或下单凭证。
+3. 多 SKU 要一起生效时不能拆成几个独立的成功回执；根据需要选同键脚本或 MySQL 事务。每 SKU 一个键也会产生更多键，列表读取与回收需单独设计和测试。
+
+在仓库根运行，准备 Redis 7.4.12 与 Python 3：
+
+```sh
+python3 -B labs/redis-cart-hold-identity/verify_watch.py /path/to/redis-server
+```
+
+[真实 Redis 回环验证](verify_watch.py)：同 Hash B 改成 3 导致 A 未写；拆键两次都生效，A=2、B=3，A 的绝对期限不变。同一 SKU 仍拒绝冲突；强制原预留到期并创建新预留后，旧写入和重放都不能改新值和期限。实测 Debian 13 Linux x86_64、Redis 7.4.12、redis-py 5.2.1，未覆盖集群、主从或网络中断。
+
+参考 [Redis 事务与 WATCH](https://redis.io/docs/latest/develop/using-commands/transactions/) · [SET](https://redis.io/docs/latest/commands/set/) · [官方事务测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/multi.t)。

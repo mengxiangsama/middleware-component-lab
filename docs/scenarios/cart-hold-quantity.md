@@ -127,3 +127,13 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 | 查单字段重名，或字段唯一但预留数量不符 | 前者返回 `WAIT`，后者返回 `CONFLICT`。两者都不放库存，后者需核查原预留和请求参数。 |
 
 2026-12-16 在 Mac 用双 MySQL 8.0.46 和回环 HTTP 验证。执行 `sh labs/mysql-redis-cart-hold/verify-handoff.sh --bridge-http`，核对 5 件待决、1 件已释放，重查后订单占用 3 件、已释放 3 件。仅覆盖单份预留，未验多 SKU 跨库或生产网关。[前后结果和接入](../../labs/mysql-redis-cart-hold/README.md#ambiguous-verdict) · [解码与补查](../../labs/mysql-redis-cart-hold/bridge_http.py) · [双向故障与重试断言](../../labs/mysql-redis-cart-hold/verify_bridge_http.py)。
+
+<a id="redis-watch-sku"></a>
+
+## 同一购物车的两个设备改不同 SKU，为什么也被判为冲突？
+
+**解决什么问题？** 同一个 Redis Hash 上的 WATCH 关注整个键。B 改了另一个商品，A 的改量也可能因 WATCH 而取消。
+
+**建议怎么使用？** 想保留 Hash 就继续在 Lua 内按字段核对预留身份和版本。如果独立改量多、无需多 SKU 原子写，考虑每 SKU 一个有期限的键。WATCH 只守当前商品，仍须校验预留号和编辑版本；`SET XX KEEPTTL` 只替换已有值并保留期限。
+
+[配置、运行及边界](../../labs/redis-cart-hold-identity/README.md#watch-scope) · [编辑代码](../../labs/redis-cart-hold-identity/watch_edit.py) · [真实 Redis 对照](../../labs/redis-cart-hold-identity/verify_watch.py)。拆键后不同 SKU 都写成，同 SKU 与换预留后旧请求仍受保护；未验集群和实际库存。

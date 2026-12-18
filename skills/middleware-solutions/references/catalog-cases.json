@@ -7295,5 +7295,20 @@
       "labs/sqlite-online-shipment-backup/handoff_backup.py",
       "labs/sqlite-online-shipment-backup/test_handoff_backup.py"
     ]
+  },
+  {
+    "question": "购物车不同SKU也WATCH冲突，Redis购物车按商品拆键有什么取舍？",
+    "index_cues": [
+      "购物车不同SKU也WATCH冲突",
+      "Redis购物车按商品拆键"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/watch_edit.py",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
   }
 ]
