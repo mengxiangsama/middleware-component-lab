@@ -16,6 +16,10 @@ HikariCP 是 JVM 内的 JDBC 连接池。应用向同一个 `DataSource` 借取�
 
 应用在 HikariCP 借出的 JDBC 连接上关闭自动提交并写入记录时，正常流程应在归还前显式提交或回滚。运行 [HikariCP 归还连接实验](../../labs/hikaricp-transaction-cleanup/README.md)，使用单连接池核对归还未提交写入后同会话里的数据状态、自动提交默认值及显式提交的可见性。[HikariCP ProxyConnection](https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java)
 
+### 在归还前精确释放 MySQL 命名锁
+
+[发货报表互斥与池化连接](../../labs/mysql-hikari-report-named-lock/README.md)用真实两个会话对照回滚、提交、同会话重入与配对释放。
+
 ### 软驱逐不打断借出连接
 
 库存连接需要退役时，软驱逐保留已借用者直到归还，不会提前释放活跃事务。运行 [HikariCP 软驱逐库存连接](../../labs/hikaricp-soft-evict-stock/README.md)，核对事务提交和新物理连接。

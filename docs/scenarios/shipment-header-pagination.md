@@ -120,3 +120,11 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 **解决什么问题？** 诊断代码又打开同一锁文件，关了自己的通道。报表线程未结束，在某些平台上操作系统锁却已释放。
 
 **建议怎么使用？** 单机合作任务，每个锁文件在同一 JVM 只由一个通道管理；进度读写用不同文件，不测 `isValid()` 当作跨进程凭据。[接入和运行](../../labs/jdk-filelock-shipment-report/README.md#single-channel-lifetime) · [真实两 JVM 实验](../../labs/jdk-filelock-shipment-report/Verify.java)。Linux/JDK 21 对照中，唯一通道直到释放才允许第二个 JVM 写报表；额外只读通道一关闭，第二个 JVM 就能提前写出 7 件。未验跨主机、网络盘或报表发布。
+
+<a id="mysql-hikari-named-lock"></a>
+
+## 报表失败后归还连接，后面的作业为何还拿不到锁？
+
+**先确认用的是 MySQL 命名锁，不是事务行锁。** HikariCP 归还 JDBC 句柄不等于关闭物理会话。单个 MySQL 实例内可用命名锁按仓库和日期互斥，但要在同一连接上获取、处理事务并精确释放，再归还。另用业务主键防重复发布。单机不共享数据库时可选文件锁；跨数据库服务器不使用这个锁替代分布式任务协议。
+
+2026-12-18 真实 MySQL 8.0.46/HikariCP 7.1.0 实测：回滚、提交和归还后独立会话仍拿不到；同会话重入后仅释放一次也不行。修正后失败不留行或锁，另一连接产出且只产出一行 ¥12.50。[依赖、运行命令、边界](../../labs/mysql-hikari-report-named-lock/README.md) · [事务及锁断言](../../labs/mysql-hikari-report-named-lock/Verify.java) · [隔离启动器](../../labs/mysql-hikari-report-named-lock/verify.py) · [脚本](../../labs/mysql-hikari-report-named-lock/verify.sh)。

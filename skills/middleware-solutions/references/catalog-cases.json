@@ -7771,5 +7771,21 @@
       "labs/spring-mysql-daily-close-dst/verify.py",
       "labs/spring-mysql-daily-close-dst/verify.sh"
     ]
+  },
+  {
+    "question": "报表归还连接仍锁住，GET_LOCK同会话重入之后怎么释放？",
+    "index_cues": [
+      "报表归还连接仍锁住",
+      "GET_LOCK同会话重入"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-hikari-report-named-lock/README.md",
+      "labs/mysql-hikari-report-named-lock/Verify.java",
+      "labs/mysql-hikari-report-named-lock/verify.py",
+      "labs/mysql-hikari-report-named-lock/verify.sh"
+    ]
   }
 ]
