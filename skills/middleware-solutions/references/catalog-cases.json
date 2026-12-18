@@ -8460,5 +8460,149 @@
         "paid-order-reward"
       ]
     }
+  },
+  {
+    "question": "多个报价服务都在用同一供应商账号，怎样避免每个副本各得一整份额度？",
+    "index_cues": [
+      "报价多实例共享供应商总量"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/SharedRateTest.java"
+    ]
+  },
+  {
+    "question": "每个整分钟供应商最多三次，每家门店两次，可以先拿总许可再拿门店许可吗？",
+    "index_cues": [
+      "报价双层限流白扣"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "A 店查价超限被拒，B 店能否用掉最后一次？账号用光后 C 店要不要记次数？",
+    "index_cues": [
+      "门店查价拒绝不扣总量"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "四家门店经两个入口同时询价，怎么核对实际上游收到了多少次？",
+    "index_cues": [
+      "多入口报价并发核对源站"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "供应商报价返回 503，重试还需要重新领一次额度吗？",
+    "index_cues": [
+      "供应商报价失败重试计次"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "旧副本抢在下一分钟第一笔查价，会重新用更高额度吗？",
+    "index_cues": [
+      "报价换窗旧配置先到"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "报价计数键突然没了，如何避免当分钟再放满一轮，什么时候能自动恢复？",
+    "index_cues": [
+      "查价计数丢失等下窗"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "单进程报价希望分门店限流，每隔两秒补一个令牌，超限要告诉它等几秒。",
+    "index_cues": [
+      "门店报价令牌补发"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/bucket4j-http-quota/README.md",
+      "labs/bucket4j-http-quota/src/test/java/io/github/middlewarelab/quota/ShopQuotaServerTest.java"
+    ]
+  },
+  {
+    "question": "同一出口 IP 的商户共用运费报价代理，如何分开限流？",
+    "index_cues": [
+      "同出口IP商户询价限流"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/haproxy-merchant-rate/README.md"
+    ]
+  },
+  {
+    "question": "如何保证供应商按实际收包时间统计的任意连续六十秒永不超额，且每家店都有保底？",
+    "index_cues": [
+      "供应商连续窗口严格收包和保底"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "报价双层限流白扣"
+      ],
+      "scenarios": [
+        "quote-request-quota"
+      ]
+    }
   }
 ]

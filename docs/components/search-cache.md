@@ -1200,6 +1200,8 @@ test ! -e "$lab_dir"
 
 多个报价服务实例共用同一个供应商额度时，可让它们连接到同一 Valkey 并使用同名 `RRateLimiter`。配置 `RateType.OVERALL`，在发出请求前用 `tryAcquire()` 申请许可。运行 [Redisson + Valkey 跨 JVM 验证](../../labs/redisson-shared-rate/README.md)，核对两个独立 JVM 取用两份额度后，第三次申请被拒绝。[RRateLimiter](https://redisson.pro/docs/data-and-services/objects/#ratelimiter)
 
+同时约束总量和每店次数时，先后申请两个许可会白扣。按[报价场景](../scenarios/quote-request-quota.md)选型，或直接核对[固定窗口内的两级计数](../../labs/redisson-shared-rate/README.md#account-and-shop)。
+
 ### 拒绝过期持锁者扣库存
 
 发货 Worker 持锁时可能暂停到租约过期，让另一实例接管。用 Valkey 上的同名 `RFencedLock` 为两次获取锁生成递增令牌，在 JDBC 条件更新中比较并写入库存表的 `last_fence`。运行 [Redisson + Valkey + JDBC 库存实验](../../labs/redisson-fenced-inventory/README.md)，核对后来的 Worker 更新 1 行，恢复后的旧 Worker 即使余量足够也更新 0 行。[Redisson Fenced Lock](https://redisson.pro/docs/data-and-services/locks-and-synchronizers/#fenced-lock)

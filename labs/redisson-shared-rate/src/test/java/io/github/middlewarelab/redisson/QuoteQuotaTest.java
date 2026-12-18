@@ -1,0 +1,332 @@
+package io.github.middlewarelab.redisson;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.redisson.api.RScript;
+import org.redisson.api.RateType;
+import org.redisson.api.RedissonClient;
+import org.redisson.client.RedisException;
+import org.redisson.client.codec.StringCodec;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.*;
+
+@Timeout(60)
+class QuoteQuotaTest extends ValkeyFixture {
+    private static final String KEY = "quote:fixed:{vendor}";
+    private final List<HttpServer> servers = new ArrayList<>();
+    private final ExecutorService workers = Executors.newFixedThreadPool(8);
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(2)).build();
+    private final Map<String, Integer> hits = new ConcurrentHashMap<>();
+    private final AtomicBoolean failNext = new AtomicBoolean();
+    private RedissonClient a, b;
+    private URI supplier;
+
+    @BeforeEach
+    void startClients() throws IOException {
+        a = connect(address);
+        b = connect(address);
+        // Use a separate dispatcher so blocked gateway handlers cannot starve the supplier.
+        var server = localServer();
+        server.createContext("/", exchange -> {
+            hits.merge(exchange.getRequestURI().getPath().substring(1), 1, Integer::sum);
+            reply(exchange, failNext.getAndSet(false) ? 503 : 200, "supplier");
+        });
+        server.start();
+        supplier = base(server);
+    }
+
+    @AfterEach
+    void closeClients() {
+        servers.forEach(server -> server.stop(0));
+        workers.shutdownNow();
+        if (a != null) a.shutdown();
+        if (b != null) b.shutdown();
+    }
+
+    private HttpServer localServer() throws IOException {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 32);
+        servers.add(server);
+        return server;
+    }
+
+    private static URI base(HttpServer server) {
+        return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+    }
+
+    private static void reply(HttpExchange exchange, int status, String text) throws IOException {
+        try (exchange) {
+            byte[] bytes = text.getBytes(UTF_8);
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+        }
+    }
+
+    private static HttpRequest request(URI endpoint, String shop) {
+        return HttpRequest.newBuilder(endpoint.resolve(shop)).timeout(Duration.ofSeconds(8)).GET().build();
+    }
+
+    private URI gateway(RedissonClient client, int seconds, int total, int perShop) throws IOException {
+        return gateway(client, "vendor", seconds, total, perShop);
+    }
+
+    private URI gateway(RedissonClient client, String account, int seconds, int total, int perShop)
+            throws IOException {
+        var quota = new QuoteQuota(client, account, seconds, total, perShop);
+        var server = localServer();
+        server.setExecutor(workers);
+        server.createContext("/", exchange -> {
+            // Fixed test routes stand in for already verified shop identities.
+            String shop = exchange.getRequestURI().getPath().substring(1);
+            if (!List.of("A", "B", "C", "D").contains(shop)) {
+                reply(exchange, 404, "unknown");
+                return;
+            }
+            QuoteQuota.Decision d;
+            try {
+                d = quota.acquire(shop);
+            } catch (RedisException unavailable) {
+                reply(exchange, 503, "quota unavailable");
+                return;
+            }
+            if (d.result() != QuoteQuota.Result.ALLOW) {
+                exchange.getResponseHeaders().set("Retry-After", Long.toString(d.retryAfterSeconds()));
+                reply(exchange, 429, d.result().name());
+                return;
+            }
+            try {
+                var result = http.send(request(supplier, shop), HttpResponse.BodyHandlers.ofString());
+                reply(exchange, result.statusCode(), result.body());
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                exchange.close();
+            }
+        });
+        server.start();
+        return base(server);
+    }
+
+    private HttpResponse<String> call(URI gateway, String shop, int status, String body) throws Exception {
+        var response = http.send(request(gateway, shop), HttpResponse.BodyHandlers.ofString());
+        assertEquals(status, response.statusCode(), response.body());
+        assertEquals(body, response.body());
+        if (status == 429) assertTrue(retry(response) > 0);
+        else assertTrue(response.headers().firstValue("Retry-After").isEmpty());
+        return response;
+    }
+
+    private static long retry(HttpResponse<String> response) {
+        return response.headers().firstValueAsLong("Retry-After").orElseThrow();
+    }
+
+    private Map<String, String> counters() {
+        return a.<String, String>getMap(KEY, StringCodec.INSTANCE).readAllMap();
+    }
+
+    private long number(String script) {
+        return a.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, script,
+                RScript.ReturnType.LONG, List.of(KEY));
+    }
+
+    // Wait on the real server clock only if a test would start too close to a boundary.
+    private long window(int seconds, int needMillis) throws InterruptedException {
+        long width = seconds * 1000L;
+        for (int i = 0; i < 4; i++) {
+            long now = number("local t=redis.call('TIME'); return t[1]*1000+math.floor(t[2]/1000)");
+            long left = width - now % width;
+            if (left >= needMillis) return now + left;
+            Thread.sleep(left + 15);
+        }
+        throw new AssertionError("could not enter a fresh window");
+    }
+
+    @Test
+    void twoSeparateAcquisitionsLoseTheFirstPermit() {
+        for (String first : List.of("account", "shop")) {
+            var x = a.getRateLimiter("first:" + first);
+            var y = b.getRateLimiter("second:" + first);
+            assertTrue(x.trySetRate(RateType.OVERALL, 1, Duration.ofHours(1)));
+            assertTrue(y.trySetRate(RateType.OVERALL, 1, Duration.ofHours(1)));
+            assertTrue(y.tryAcquire());
+            assertFalse(x.tryAcquire() && y.tryAcquire());
+            assertEquals(0, x.availablePermits());
+        }
+        System.out.println("QUOTA split: account-first and shop-first both spent the first permit on denial");
+    }
+
+    // Only the test setup plays the role of an independent policy publisher.
+    private void publish(String account, String policy) {
+        var meta = a.<String, String>getMap("quote:policy:{" + account + "}", StringCodec.INSTANCE);
+        // Provision only new test accounts. A policy update must keep the in-use deadline.
+        if (!meta.isExists()) {
+            meta.putAll(Map.of("rule", policy, "through", "0"));
+        } else {
+            meta.put("rule", policy);
+        }
+    }
+
+    @Test
+    void staleFirstCallerCannotPickTheCap() throws Exception {
+        publish("vendor", "60:3:2");
+        URI stale = gateway(b, 60, 99, 2);
+        call(stale, "A", 503, "quota unavailable");
+        assertTrue(hits.isEmpty());
+        assertTrue(counters().isEmpty());
+    }
+
+    @Test
+    void denialDoesNotChargeTheOtherSide() throws Exception {
+        publish("vendor", "60:3:2");
+        URI left = gateway(a, 60, 3, 2);
+        URI right = gateway(b, 60, 3, 2);
+        URI stale = gateway(b, 60, 99, 2);
+        long reset = window(60, 10000);
+        call(left, "unknown", 404, "unknown");
+        assertTrue(counters().isEmpty());
+        failNext.set(true);
+        call(left, "A", 503, "supplier");
+        call(right, "A", 200, "supplier");
+        var before = counters();
+        assertEquals("2", before.get("total"));
+        assertEquals("2", before.get("shop:A"));
+        call(left, "A", 429, "SHOP_LIMIT");
+        call(stale, "B", 503, "quota unavailable");
+        assertEquals(before, counters());
+        call(right, "B", 200, "supplier");
+        var full = counters();
+        call(left, "C", 429, "ACCOUNT_LIMIT");
+        assertEquals(full, counters());
+        assertFalse(full.containsKey("shop:C"));
+        assertEquals("3", full.get("total"));
+        assertEquals("1", full.get("shop:B"));
+        assertEquals(reset, number("return redis.call('PEXPIRETIME', KEYS[1])"));
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+        System.out.println("QUOTA A=503,200,429 B=200 C=429; stale policy=503; supplier A=2 B=1 total=3 C absent");
+    }
+
+    @Test
+    void separateAccountsAndIncompleteConfiguration() throws Exception {
+        URI first = gateway(a, 60, 1, 1);
+        URI second = gateway(b, "other", 60, 1, 1);
+        window(60, 10000);
+        call(first, "A", 503, "quota unavailable");
+        assertTrue(counters().isEmpty());
+        publish("vendor", "60:1:1");
+        publish("other", "60:1:1");
+        call(first, "A", 200, "supplier");
+        call(first, "A", 429, "SHOP_LIMIT");
+        call(second, "A", 200, "supplier");
+        call(first, "B", 429, "ACCOUNT_LIMIT");
+        var before = counters();
+        // Changing the publisher alone must not replenish a partially used window.
+        publish("vendor", "60:4:2");
+        call(first, "B", 503, "quota unavailable");
+        call(gateway(b, 60, 4, 2), "B", 503, "quota unavailable");
+        publish("vendor", "60:1:1");
+        call(first, "B", 429, "ACCOUNT_LIMIT");
+        assertEquals(1, number("return redis.call('PERSIST', KEYS[1])"));
+        call(first, "B", 503, "quota unavailable");
+        assertEquals(before, counters());
+        assertEquals(Map.of("A", 2), hits);
+        System.out.println("QUOTA two accounts: A sent once per account; missing policy, mid-window change, lost expiry=503");
+    }
+
+    @Test
+    void concurrentGatewaysRespectBothCaps() throws Exception {
+        publish("vendor", "60:5:2");
+        URI[] endpoints = {gateway(a, 60, 5, 2), gateway(b, 60, 5, 2)};
+        window(60, 10000);
+        var calls = new ArrayList<CompletableFuture<HttpResponse<String>>>();
+        for (int round = 0; round < 4; round++) {
+            for (String shop : List.of("A", "B", "C", "D")) {
+                calls.add(http.sendAsync(request(endpoints[round % 2], shop), HttpResponse.BodyHandlers.ofString()));
+            }
+        }
+        int accepted = 0;
+        for (var call : calls) {
+            var reply = call.get(12, SECONDS);
+            if (reply.statusCode() == 200) accepted++;
+            else {
+                assertEquals(429, reply.statusCode());
+                assertTrue(retry(reply) > 0 && retry(reply) <= 60);
+            }
+        }
+        var stored = counters();
+        assertEquals(5, accepted);
+        assertEquals("5", stored.get("total"));
+        assertEquals(5, hits.values().stream().mapToInt(Integer::intValue).sum());
+        for (String shop : List.of("A", "B", "C", "D")) {
+            int sent = hits.getOrDefault(shop, 0);
+            assertTrue(sent <= 2);
+            assertEquals(sent, Integer.parseInt(stored.getOrDefault("shop:" + shop, "0")));
+        }
+        System.out.println("QUOTA race: 16 requests, 5 forwarded, 11 denied, each shop <= 2; supplier=" + hits);
+    }
+
+    @Test
+    void losingTheCounterDoesNotGrantANewBudget() throws Exception {
+        publish("vendor", "3:1:1");
+        URI left = gateway(a, 3, 1, 1);
+        URI right = gateway(b, 3, 1, 1);
+        long reset = window(3, 2100);
+        call(left, "A", 200, "supplier");
+        assertEquals(reset, number("return redis.call('PEXPIRETIME', KEYS[1])"));
+        // Simulate losing only this test account's counter, retaining the deadline.
+        assertTrue(a.getMap(KEY, StringCodec.INSTANCE).delete());
+        call(right, "B", 503, "quota unavailable");
+        assertTrue(counters().isEmpty());
+        assertEquals(Map.of("A", 1), hits);
+        long remaining = reset - number("return tonumber(redis.call('TIME')[1])*1000");
+        Thread.sleep(Math.max(0, remaining) + 50);
+        call(right, "B", 200, "supplier");
+        assertEquals(Map.of("A", 1, "B", 1), hits);
+        assertFalse(counters().containsKey("shop:A"));
+        System.out.println("QUOTA counter lost: B blocked 503 until reset, next window B=200");
+    }
+
+    @Test
+    void aNewWindowRestoresBothCapsAndAnOutageStopsTraffic() throws Exception {
+        publish("vendor", "3:1:1");
+        URI stale = gateway(b, 3, 80, 80);
+        URI left = gateway(a, 3, 1, 1);
+        URI right = gateway(b, 3, 1, 1);
+        long reset = window(3, 2100);
+        call(left, "A", 200, "supplier");
+        assertEquals(reset, number("return redis.call('PEXPIRETIME', KEYS[1])"));
+        long wait = retry(call(right, "A", 429, "SHOP_LIMIT"));
+        assertTrue(wait >= 1 && wait <= 3);
+        call(right, "B", 429, "ACCOUNT_LIMIT");
+        Thread.sleep(wait * 1000 + 50);
+        call(stale, "A", 503, "quota unavailable");
+        assertTrue(counters().isEmpty());
+        call(right, "A", 200, "supplier");
+        assertEquals("1", counters().get("total"));
+        assertEquals("1", counters().get("shop:A"));
+        stopValkey();
+        call(left, "B", 503, "quota unavailable");
+        assertEquals(Map.of("A", 2), hits);
+        System.out.println("QUOTA reset: Retry-After=" + wait + ", stale first=503, A recovered; Valkey down=503; supplier=2");
+    }
+}

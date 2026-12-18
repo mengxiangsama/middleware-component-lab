@@ -136,6 +136,8 @@ sku-featured BLOCK
 
 应用可以用 Bucket4j 为各门店维护独立的令牌桶。报价请求消耗一个令牌，桶耗尽后返回 HTTP 429。用 `tryConsumeAndReturnRemaining` 得到接受结果和等待下一令牌的时间，再换算成 `Retry-After` 秒数。运行 [Bucket4j + Java HTTP 门店限流](../../labs/bucket4j-http-quota/README.md)，对照两家门店的额度和补发边界。[Bucket4j 接入示例](https://github.com/bucket4j/bucket4j/tree/8.23.0)
 
+需要跨实例共享一个上游账号时，先确认按固定窗口计次还是逐步补充令牌。见[报价限流方案比较](../scenarios/quote-request-quota.md)。
+
 **配额热更新**：运行 [Bucket4j 令牌继承](../../labs/bucket4j-quota-replacement/README.md)，查看收紧限额时三种余额策略及新补发周期。
 
 ## Spring Framework 并发限制
