@@ -1,5 +1,7 @@
 # NATS JetStream + SQLite 防止订单积分重复入账
 
+先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。下方原例只覆盖事件号和内容都不变的重投。
+
 ## 适用场景
 
 订单支付后，积分服务消费支付事件，为会员加积分。Worker 可能在提交积分事务后、发送 ACK 前断开连接。JetStream 会重投未确认的消息。积分服务用事件 ID 去重，同一支付事件重投后仍只加一次积分。
@@ -43,3 +45,46 @@
 - [NATS Server 2.12.2](https://github.com/nats-io/nats-server/releases/tag/v2.12.2) · [nats.go 1.47.0](https://github.com/nats-io/nats.go/releases/tag/v1.47.0)
 - [Go durable pull consumer 示例](https://examples.nats.io/examples/jetstream/pull-consumer/go/) · [AckWait 与重投](https://docs.nats.io/learn/jetstream/acknowledgment) · [Go DoubleAck 示例](https://examples.nats.io/examples/jetstream/ack-ack/go/)
 - [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [SQLite UPSERT](https://www.sqlite.org/lang_upsert.html) · [go-sqlite3 编译说明](https://github.com/mattn/go-sqlite3/tree/v1.14.33#compilation)
+
+<a id="order-reward"></a>
+## 同一笔订单换了消息号，还会再送一次积分吗？
+
+**业务目标**　会员 42 的订单只应送 100 分。生产者先发 A，再发 B，两次事件号不同。用上面的 `credit` 试算会入账 200 分。反过来，复用 A 却把会员改为 43，原逻辑会当作已处理，查不到差异。[对照测试](reward_test.go)直接调用原函数，原消息格式没有订单号。
+
+**建议**　按订单确定奖励份数，按事件号追溯消息。示例只处理单商户、每单一次的 `ORDER_PAID`，由可信上游提供已核准的正整数积分和规范化标识。撤单、退款和规则追补需要独立的冲正或补差流水。跨商户或允许多种奖励时，先明确商户、订单、奖励类型及实际发放次数的唯一范围。
+
+### 接入积分消费者
+
+1. 发布方传入不可变快照，例如 `{"event_id":"A","order_id":"order-1","member_id":42,"points":100}`。实验让每次发布都进入流，验证数据库能否识别重复。向指定的持久消费者投递，使用逐条确认。测试的 `AckWait=1s`、`MaxDeliver=6` 只为复现重投。
+2. 按 [openLedger](reward_test.go) 在同机共享一个 SQLite 文件，连接参数用 `_txlock=immediate&_busy_timeout=3000&_foreign_keys=on`。在空库运行 [rewardSchema](reward.go)，从积分消费循环把每条消息交给 `handleReward`。这套表独立于原示例，旧的事件 ID 表没有订单映射，迁移前必须先从可信历史补齐并对账。
+3. `postReward` 在同一事务写入 `received`，再比对该事件首次收到的订单、会员和分值。事件号不同也要检查 `awards.order_id`。新订单写一份奖励流水、累加 `balances`，并要求两次写入各影响一行。两个写者由 SQLite 串行处理。遇到锁超时、写入失败或提交失败，不确认消息。
+4. 核查记录按收到的四个字段去重，写完读回原因。提交成功才调用 `DoubleAck`。若确认结果未知，保留原身份应对重投。不要在返回错误时再手工加分。
+
+| 结果 | 数据库变化 | 处理方式 |
+| --- | --- | --- |
+| `CREDITED` | 首笔奖励及余额一起提交 | 正常确认 |
+| `REPLAY` | 同单同人同分，换号时保留新的事件映射 | 只确认，不再累加 |
+| `EVENT_CONFLICT` | 已知事件号换单、换人或改分，保留原映射 | 写入 `review` 后确认 |
+| `ORDER_CONFLICT` | 新号对应旧单，会员或分值不同 | 保留新号映射和 `review`，原奖励不变 |
+
+在测试库执行[核查查询](review.sql)，同时看本次请求、该事件首次绑定的内容、请求订单实际入账的流水。C 首次绑定会员 43，但原单入账事件是 A、获赠会员是 42。B 先绑定订单 1，再请求订单 2，后者无奖励也要显示。按原单与本次订单回查会员余额。保留首次入账记录，回查支付事实和奖励规则后另行审批。确认只代表本次差异已留存，无法证明先到的内容正确。相同冲突反复投递只留一份，示例不统计投递次数。
+
+### 运行与核对
+
+与原示例共用 [go.mod](go.mod) 和 Go 1.24+、CGO、C 编译器。无需预装 NATS 或 SQLite。仓库根执行下列命令，测试在回环地址随机端口启动真实 JetStream，在临时文件库中逐项查表，结束后自动清理。
+
+```sh
+(cd labs/nats-jetstream-sqlite && CGO_ENABLED=1 go test -count=1 -v .)
+```
+
+**2026-12-19 实测**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。[测试断言与故障注入](reward_test.go)核对结果如下。
+
+- 序号 1 提交后不确认，关闭再打开 SQLite，同一序号第 2 次投递。另发 B 后共 2 个事件号、1 笔奖励、100 分。
+- 换会员时先让核查写入失败，消息仍待确认，重投后留证。重复同一冲突、换号改分、原号改分、把 B 用于另一单，最终 4 条核查记录。会员 42 仍为 100 分，43 无余额行。
+- 另一单应送 30 分。第一次让余额写入报错，第二次用延迟外键让 `COMMIT` 失败，两次都没有该单映射、流水或余额增量。解除故障后第 3 次投递入账，余额 130 分。
+- 再为 `order-4` 分别发送 E 和 F，用两个独立数据库连接并发加 20 分。一次入账、一次重放。共 10 条流消息，7 个事件号、3 笔奖励、150 分，`ackPending=0`，`floor=10`。
+- SQLite 单独验证整数余额溢出回滚，以及触发器静默跳过流水、余额或核查写入时事务失败。原例 `go run .` 也复跑通过。`go vet ./...` 通过，`go test -race -count=3 .` 通过，链接器有 `LC_DYSYMTAB` 警告。
+
+测试使用合成的合法消息。缺订单号、非法会员或非正积分直接报错，不进入上述业务冲突分类。实际服务需监控重投上限并隔离坏消息。账本和事件映射应覆盖整个重放期，不能按 ACK 进度删业务凭证。未验证生产者漏发、集群故障、确认回包丢失、历史账本缺失、异库钱包或核查后的自动冲正。
+
+[场景与同应用替代方案](../../docs/scenarios/paid-order-reward.md) · [JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers) · [nats.go 消息确认源码](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/message.go) · [SQLite 延迟外键](https://www.sqlite.org/foreignkeys.html#fk_deferred) · [严格类型表](https://www.sqlite.org/stricttables.html) · [触发器处理](https://www.sqlite.org/lang_createtrigger.html)

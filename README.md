@@ -333,7 +333,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 发布确认丢失后怎样安全重发同一条发货事件 | [NATS JetStream + Go 发布去重](labs/nats-jetstream-publish-dedup/README.md)，准备 NATS Server 后运行 `sh labs/nats-jetstream-publish-dedup/verify.sh` 核对窗口内外的序号和存储。 |
 | 发货消息延迟重试时怎样让下一笔订单先处理 | [NSQ + Go 延迟重投](labs/nsq-shipment-requeue/README.md)，准备 nsqd 后运行 Go 测试，核对 REQ、FIN 和队列状态。 |
 | 仓库屏幕怎样用 ZeroMQ 收到各自的即时发货通知 | [ZeroMQ + JeroMQ 订阅](labs/zeromq-warehouse-subscription/README.md)，运行 `./mvnw -B -ntp -f labs/zeromq-warehouse-subscription/pom.xml clean test`，核对订阅帧、主题与正文。 |
-| 订单支付消息重投后怎样避免积分重复发放 | [NATS JetStream + SQLite](labs/nats-jetstream-sqlite/README.md)，实测 Worker 提交后断开、Broker 重投与数据库去重。 |
+| 支付后消息重投或换号，怎么只送一次积分 | [订单支付送积分](docs/scenarios/paid-order-reward.md)，比较同应用事件登记和独立消费者，核对换人、改分及提交失败。 |
 | 两个 Worker 更新同一个批次进度时怎样避免覆盖 | [NATS JetStream KV + Go](labs/nats-kv-cas/README.md)，运行 `(cd labs/nats-kv-cas && go run -mod=readonly .)` 检查版本冲突与重试。 |
 | 发货消费者重启与补数时怎样控制读取位置 | [Kafka 消费位点恢复与独立重放](labs/kafka-offset-replay/README.md)，运行 `./mvnw -B -f labs/kafka-offset-replay/pom.xml clean verify`。 |
 | 一条失败发货事件怎样隔离并继续处理同分区订单 | [Spring Kafka + Kafka 死信主题](labs/spring-kafka-shipment-dlt/README.md)，运行 `python3 -B -u labs/spring-kafka-shipment-dlt/verify.py` 核对有限重试与原位点。 |
@@ -698,7 +698,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 
 使用 Go 1.24+ 和 NATS Server 2.15.3 做 Core NATS 请求应答实验。先运行 `nats-server -a 127.0.0.1 -p 14222`，再在仓库根目录运行 `(cd labs/nats-core-request-reply && go run -mod=readonly . -url nats://127.0.0.1:14222)`。
 
-使用 Go 1.24+ 和 C 编译器，在仓库根目录运行 `(cd labs/nats-jetstream-sqlite && CGO_ENABLED=1 go run .)`，验证 JetStream 重投时积分只入账一次。
+使用 Go 1.24+ 和 C 编译器，在仓库根目录运行 `(cd labs/nats-jetstream-sqlite && CGO_ENABLED=1 go run .)`，验证同事件号重投时积分只入账一次。生产者可能换号时见[按订单核查](labs/nats-jetstream-sqlite/README.md#order-reward)。
 
 使用 Go 1.24+ 运行 `(cd labs/etcd-leader-election && go run .)`，验证 etcd 租约过期后的任务接手和写入保护。
 

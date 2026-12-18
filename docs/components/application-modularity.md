@@ -55,7 +55,7 @@ Spring Modulith 以 Java 库形式运行在 Spring Boot 应用内。仓库的[�
 | 1.4.14 支持的主要功能 | 教程状态 |
 | --- | --- |
 | 模块发现、依赖验证和显式依赖白名单 | 已有教程 · [在测试中校验订单与积分模块边界](#在测试中校验订单与积分模块边界) |
-| 应用事件监听、JDBC 投递登记、失败重投与幂等消费 | 已有教程 · [订单积分实验](../../labs/spring-modulith/README.md#运行实验) |
+| 应用事件监听、JDBC 投递登记、失败重投与幂等消费 | 已有教程 · [订单积分实验](../../labs/spring-modulith/README.md#运行实验) · [支付送积分的选型与换号处理](../scenarios/paid-order-reward.md) |
 | 已完成投递记录清理 | 已有教程 · [按完成时间清理](../../labs/spring-modulith/README.md#清理已完成的投递记录) |
 | 命名接口、嵌套模块和自定义模块发现 | 待补 · [模块模型](https://docs.spring.io/spring-modulith/reference/1.4/fundamentals.html) |
 | 向外部消息系统转发应用事件 | 待补 · [应用事件](https://docs.spring.io/spring-modulith/reference/1.4/events.html) |

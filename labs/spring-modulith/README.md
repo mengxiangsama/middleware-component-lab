@@ -48,3 +48,10 @@ completedPublications.deletePublicationsOlderThan(Duration.ofDays(7));
 
 - [Spring Modulith 1.4 事件文档](https://docs.spring.io/spring-modulith/reference/1.4/events.html)
 - [Spring Boot 兼容矩阵](https://docs.spring.io/spring-modulith/reference/1.4/appendix.html#compatibility-matrix)
+
+<a id="paid-order-check"></a>
+## 订单支付送积分的核对结果
+
+2026-12-19 在 macOS 26.5 arm64 以 JDK 21.0.5、Maven 3.9.11、Spring Boot 3.5.16、Spring Modulith 1.4.14 和 H2 2.3.232 复跑本页 POM 的 `clean verify`。共 5 项通过，未跳过。[投递测试](src/test/java/io/github/modulithlab/OrderPaidDeliveryTest.java)验证支付提交、积分失败、重投原记录及另发新事件。两条登记均完成，积分仍为 10 分，流水 1 条。支付回滚与按完成时间清理也通过。
+
+本次使用内存库与同步执行器。[监听器](src/main/java/io/github/modulithlab/loyalty/OrderPaidListener.java)对重复键直接返回，未核对是否换会员。若订单与积分分属独立服务或要保留冲突证据，比较[支付积分的两种接入方式](../../docs/scenarios/paid-order-reward.md)。

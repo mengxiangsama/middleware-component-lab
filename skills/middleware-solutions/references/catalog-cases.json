@@ -8318,5 +8318,147 @@
       "labs/clickhouse-versioned-shipments/current-tracking.sql",
       "labs/clickhouse-versioned-shipments/verify_tracking.py"
     ]
+  },
+  {
+    "question": "支付后积分入账了却没确认消息，另一名消费者重收会再送吗？",
+    "index_cues": [
+      "支付积分提交后未确认"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/reward_test.go"
+    ]
+  },
+  {
+    "question": "同一笔订单已经送了 100 分，重发换了 event_id 怎么拦？",
+    "index_cues": [
+      "订单送积分换事件号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/reward_test.go"
+    ]
+  },
+  {
+    "question": "积分事件 A 已经加过分，重发时换了订单或改了分值，怎样让客服能查到？",
+    "index_cues": [
+      "送积分同号换单或改分"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/reward_test.go"
+    ]
+  },
+  {
+    "question": "同一已付款订单，第二条奖励消息改了会员，核查写入失败后如何恢复？",
+    "index_cues": [
+      "支付奖励换会员核查失败"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/review.sql",
+      "labs/nats-jetstream-sqlite/reward_test.go"
+    ]
+  },
+  {
+    "question": "订单加分时所有 SQL 都执行了，最后提交失败，消息可以确认吗？",
+    "index_cues": [
+      "订单积分提交失败重投"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/reward_test.go"
+    ]
+  },
+  {
+    "question": "两个 Worker 同时收到不同编号的支付奖励，能否只加一次？",
+    "index_cues": [
+      "两名消费者同时为同一单送积分"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/reward_test.go"
+    ]
+  },
+  {
+    "question": "Spring Boot 单体里支付成功，积分模块失败，如何重投原登记？",
+    "index_cues": [
+      "同应用支付后发积分"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/spring-modulith/README.md",
+      "labs/spring-modulith/src/main/java/io/github/modulithlab/loyalty/OrderPaidListener.java",
+      "labs/spring-modulith/src/test/java/io/github/modulithlab/OrderPaidDeliveryTest.java"
+    ]
+  },
+  {
+    "question": "支付送积分的两次投递都完成，清理时怎么保留失败的和最近完成的？",
+    "index_cues": [
+      "订单积分清理已完成投递"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/spring-modulith/README.md",
+      "labs/spring-modulith/src/main/java/io/github/modulithlab/loyalty/OrderPaidListener.java",
+      "labs/spring-modulith/src/test/java/io/github/modulithlab/OrderPaidDeliveryTest.java"
+    ]
+  },
+  {
+    "question": "支付后只发一份积分，同服务内登记和独立消费分别怎么做？",
+    "index_cues": [
+      "订单支付送积分"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/spring-modulith/README.md"
+    ]
+  },
+  {
+    "question": "某支付渠道退款后，怎样按它的实际线上协议自动追回已转出的积分？",
+    "index_cues": [
+      "真实支付渠道退款自动追回已转出积分"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "订单支付送积分"
+      ],
+      "scenarios": [
+        "paid-order-reward"
+      ]
+    }
   }
 ]
