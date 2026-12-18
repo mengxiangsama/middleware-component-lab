@@ -6221,3 +6221,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 管理的 Linux x86_64 云电脑，ClickHouse Server 22.8.5.29，Python 3，回环 HTTP。两次运行 `sh labs/clickhouse-versioned-shipments/verify-amount.sh`。无输入不报 0，明确有效零元报 0；同值重投后 2,300 分；同版两个金额和真实零元对取消两类冲突均让金额为 NULL。实际 `OPTIMIZE ... FINAL` 后，替换引擎丢掉同版差异，追加引擎仍能识别两键。核准更高版本后当前总额 2,400 分，保留历史冲突。目录 55 个场景、814 个案例，Skill 格式与发现正反对照通过，未触发模型。
 
 **范围与清理**　单机场景，合成数据，无 CDC、生产输入完整性、分布式性能或正式发布。临时压缩包、静态程序与实例数据已清，进程退出，JAR 基线无变化，无 Docker 镜像或容器，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1dc33e0a5e0f694f7b66c0b056ad58a4cb235357)。
+
+## 2026-12-18 11:00（北京时间）· 发货导入分片进度不多算
+
+**选题**　同步 main，核对根 README、组件目录、场景、Skill 和近期提交。近期有 PostgreSQL 月台和 ClickHouse 金额对账；旧 JetStream KV 教程只验旧 revision 被拒绝、重读后合计，没有验证重放已提交分片。本轮补足同一 key 内的条件更新与回执。参考 [NATS KV](https://docs.nats.io/learn/key-value/)、[Python 官方示例](https://examples.nats.io/examples/kv/intro/python)和 [nats.py](https://github.com/nats-io/nats.py)。
+
+**实测**　OpenAI 管理的 Linux x86_64 云电脑，真实 NATS Server 2.15.3 / nats-py 2.13.0。两次运行 `sh labs/nats-kv-cas/verify-progress.sh`：实际写入后在调用方模拟隐藏成功结果，重试 10 仍为 10；两个连接同读 10 产生一次真实 CAS 失败，重读加 2 和 3 后为 15。改摘要、外批和原回执重放不改变版本；文件存储正常停机再启动仍保留 3 份回执和 15。目录检查 55 个场景、815 个案例，Skill 格式和项目发现正反对照通过，未发起模型轮次。
+
+**范围与清理**　单机、固定小批、合成回执；未运行实际 Excel 导入或 MySQL 联调，未验证真实丢包、强杀或集群。已清本轮 Broker、下载、依赖、数据与临时目录；JAR 基线不变，无 Docker 镜像，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35797e817475adbe508d4a27ce1b8493506e61a1)。
