@@ -6464,3 +6464,9 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 旧库升级清查失败时保留原触发器和数据。重试将两条旧结论转人工，重复安装保留新核查，有孤立记录则停止升级。已丢订单仍缺失，须另查上游原单。示例只操作本地测试表的业务列和合成数据，未接真实渠道、库存、跨库处理或线上迁移。
 - 原分类与订单变更脚本回归通过。独立副本逐项移除七处校验，均触发断言，恢复后通过。文档命令和 SQL 实查三张订单，根项目 Maven verify 通过 11 项、跳过 3 项。Skill 格式和链接检查通过，55 个场景、962 个标注问题。独立检索从重开页面仍误判未付和另一单消失找到覆盖防护及其限制。另抽查关单、库存展示、发货导入和月台预约。未安装或调用客户端 Skill。
 - 本轮测试进程均退出，临时数据库、对照副本、构建产物和隔离依赖已清理。Docker 仅读取清单，镜像、容器、卷与基线一致，一条网络的 ID 有变化，未干预。
+
+## 2026-12-18 23:00（北京时间）· MySQL 渠道 LTV 保留零新增日期
+
+- 选题：同步 main 后读首页、组件、场景、Skill 和近期提交。原 LTV 覆盖天数与付款完整性，但缺按 APP 筛选后日期标签丢失的验证，区别于近期 SKU 复制与支付分类。参考 [MySQL JOIN](https://dev.mysql.com/doc/refman/8.0/en/join.html)、[GROUP BY](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html)和 [MySQL 8.0.46 官方测试](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/t)。
+- 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 开启 ONLY_FULL_GROUP_BY。初稿同名 day 列歧义后改为带别名的连接；`sh labs/mysql-cohort-payment-ltv/verify.sh --channels` 两次及原 `verify.sh` 回归通过。APP 无新增保留日期，真实未归因独立；APP 首日 ¥9.00 人均 ¥4.50、两天 ¥10.00 人均 ¥5.00，分母 2 不变；WEB 零消费是真零，注册或付款来源未齐显示待统计。输出全部约定窗口的长表，未验证 Quick BI 参数、图表渲染、真实数据或大样本。
+- 检索与清理：55 场景、963 用例、Skill 元数据、项目发现有／无、shell 语法均通过，未调用模型。停止本轮 MySQL，删除临时数据、下载包及驱动；JAR 基线无差异，无 Docker 镜像、不清共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c7801fd9b593883739e60f280b632a23a05373da)。
