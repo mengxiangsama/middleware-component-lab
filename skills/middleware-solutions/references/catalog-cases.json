@@ -7573,6 +7573,55 @@
     "nearby": {"index_cues": ["宽车预约自动分配相邻双车位"], "scenarios": ["dock-slot-booking"]}
   },
   {
+    "question": "卸货月台有四个车位，明天只修 2 号，跨过维修时段的宽车怎样避开 1+2 这一对？",
+    "index_cues": ["月台指定2号位检修宽车避让"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "月台同时封了 2、3 号，明明还剩两个空位，为什么预约不了一辆需要相邻两位的车？",
+    "index_cues": ["月台检修剩两位却不能停宽车"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "宽车已经确认占 1、2 号，维修班组再来封 2 号，可以拒绝而不自动挪到 3 号吗？",
+    "index_cues": ["月台指定车位检修撞上已预约宽车"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "设备工单延长一分钟就压到下一辆车，能保住原检修时间吗？提前完工缩短后还能约空出的那一段吗？",
+    "index_cues": ["月台指定位置检修延长失败缩短放位"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "司机误拿了月台检修工单号当预约号，取消预约会不会把正在维修的车位放出来？",
+    "index_cues": ["月台司机取消误放检修位"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "封 2 号的工单重试时换成 3 号，跟旧取消请求同时到，怎样防止释放错误位置？",
+    "index_cues": ["月台检修同号改位和迟到撤销"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "车位维修与货车预订同时提交，先占者回滚或锁超时怎么重试？",
+    "index_cues": ["固定车位检修与宽车抢位回滚重试"],
+    "scenarios": ["dock-slot-booking"],
+    "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/bays.py", "labs/postgres-dock-slot-exclusion/fixed-bays.sql", "labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py", "labs/postgres-dock-slot-exclusion/verify.sh", "labs/postgres-dock-slot-exclusion/booking.py", "labs/postgres-dock-slot-exclusion/verify_commands.py"]
+  },
+  {
+    "question": "可以把多张检修工单一次性原子撤掉并自动把所有受影响车辆改派到另一座月台吗？",
+    "index_cues": ["月台检修整批撤销并跨台自动改派"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["月台指定2号位检修宽车避让", "宽车预约自动分配相邻双车位"], "scenarios": ["dock-slot-booking"]}
+  },
+  {
     "question": "月台有 3 个位，明天中午检修要停两个，能提前只扣这一小时吗？",
     "index_cues": ["卸货月台检修分时降容"],
     "scenarios": ["dock-slot-booking"],

@@ -9,6 +9,7 @@
 | 整段固定单车位或相邻两位 | [按核准布局选位](#fixed-bays)，同月台串行复查，只使用事先登记的组合 | [实测跨时段缺连续位置、过道、抢位和回执](../../labs/postgres-dock-slot-exclusion/README.md#fixed-bays) |
 | 多车共享固定容量，起止时间可变 | [锁月台后查区间峰值](#shared-capacity)，位置可互换。同一月台的容量复核需串行 | [实测争抢最后一个名额、跨台改约、超时重试](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity) |
 | 检修时暂时停用部分名额 | [提前排定检修窗口](#maintenance-window)，同一月台内车辆和检修共享一个容量上限，需审批和维护计划 | [实测跨段申请、边界交接、调容竞争与恢复](../../labs/postgres-dock-slot-exclusion/README.md#maintenance-window) |
+| 指定编号检修，车辆必须全程固定位置 | [工单占用指定位置](#bay-maintenance)，检修和车辆按同一布局检查。需停用旧写入端 | [实测宽车避让、检修改期和并发撤销](../../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance) |
 | 单车位，起止时间可变或清场时长不同 | [区间排他约束](../../labs/postgres-dock-slot-exclusion/schema.sql)按月台与时段共同判断。需要 `btree_gist`。清场时间要提前算入结束时间 | [并发预约与改约](../../labs/postgres-dock-slot-exclusion/verify_commands.py)，包含取消、回滚和同号重试 |
 | 同月台两辆已预约车辆都要换给对方 | [一个事务交换两笔](#atomic-swap)，只在交换时延后检查 | [先改一辆会撞期、两辆原子交换](../../labs/postgres-dock-slot-exclusion/README.md#atomic-swap) |
 | 单车位，每车只占一个 UTC 整点开始的小时 | [整点校验和部分唯一索引](../../labs/postgres-dock-slot-exclusion/fixed_hour.sql)，无需扩展。限制更强，不能覆盖任意时长 | [顺序写入对照](../../labs/postgres-dock-slot-exclusion/verify.py)，含跨时区重复和取消复用。未验证并发改约 |
@@ -21,7 +22,7 @@
 2. 在[写入入口](../../labs/postgres-dock-slot-exclusion/booking.py)用独立连接调用 `apply`。新约用版本 0，改约与取消带查询时看到的版本。改约直接更新原行，撞期时回滚到保存点并保留原时段。取消只改变当前有效版本，提交后时段才释放。
 3. 提交结果不明，用原请求号和原参数重试。旧回执说明当时的结果。查当前占用要看 `dock_slot` 中未取消的行。旧版修改返回 `STALE`，同号改参返回 `KEY_CONFLICT`。想重试曾被拒绝的时段，重新查空位并换新请求号。死锁或序列化失败需有界重试整个事务。
 
-macOS arm64 或 Linux x86_64、非 root、Python 3.10+、pip、curl、unzip 与支持 xz 的 tar。在仓库根运行以下命令。它会启动临时 PostgreSQL，运行单车位、共享容量、即时调容、固定车位、时段交换和分时检修示例，再退出清理。
+macOS arm64 或 Linux x86_64、非 root、Python 3.10+、pip、curl、unzip 与支持 xz 的 tar。在仓库根运行以下命令。它会启动临时 PostgreSQL，运行单车位、共享容量、即时调容、固定车位、时段交换、分时检修和指定位置检修示例，再退出清理。
 
 ```sh
 sh labs/postgres-dock-slot-exclusion/verify.sh
@@ -64,7 +65,7 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 **解决什么业务问题？** 3 个共享名额已有一辆从 11 点停到 14 点。12 点到 13 点检修占两位。第二辆 11:30 到场时还有空位，但停到 13:30 就会在午间超额。既有预约也要能挡住后来提交的冲突检修。
 
-**建议怎么使用？** 车辆可以互换位置、检修停用数明确时，用[带起止时间的检修计划](../../labs/postgres-dock-slot-exclusion/maintenance.sql)。每一时刻的车辆数加检修占位数不能超过基础容量。若基础容量从现在起调整，用[即时调容](#capacity-resize)并计入未结束的检修。要求停用某个特定物理位置时，先看[固定布局](#fixed-bays)，该方案尚未联动检修排程。
+**建议怎么使用？** 车辆可以互换位置、检修停用数明确时，用[带起止时间的检修计划](../../labs/postgres-dock-slot-exclusion/maintenance.sql)。每一时刻的车辆数加检修占位数不能超过基础容量。若基础容量从现在起调整，用[即时调容](#capacity-resize)并计入未结束的检修。要停用特定物理位置时，使用[按编号检修与固定车位分配](#bay-maintenance)。
 
 1. 使用同一版 [共享容量结构](../../labs/postgres-dock-slot-exclusion/shared.sql)与扩展，在调度审批后调用 [plan](../../labs/postgres-dock-slot-exclusion/maintenance.py)。司机端继续调用 [apply](../../labs/postgres-dock-slot-exclusion/booking.py)。检修申请和车辆都锁月台行，等锁后重新核算峰值，时段按左闭右开交接。检修占用固定名额，基础容量增加时可用数也会增加。
 2. 超额返回 `OCCUPIED`，改期或加量被拒保留原计划。取消要带当前修订。提交结果未知或锁超时，回滚未决事务后按原号原参限次重试。同号改量会冲突，想在拒绝后重新申请应换新请求号。用 `shared.dock_load` 查指定时间的总占用，用业务表核对当前修订。
@@ -89,6 +90,17 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 ```
 
 2026-12-18，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。256 种两小时占位组合中，单车能约 175 种，宽车能约 31 种。两个连接抢最后一对只成功一份，先占者回滚则等待者可接单。另核对[真实阻塞](../../labs/postgres-dock-slot-exclusion/verify_commands.py)、锁超时和原号回执。限合成数据、单库、同月台同宽改约。未验证在线改布局、跨台自动迁移、候补或真实门禁。
+
+<a id="bay-maintenance"></a>
+## 2 号卸货位检修，为什么还有两个空位却不能接宽车？
+
+**建议怎么使用？** 先问停的是几个名额，还是特定设备。若只能停 2 号位，在[固定布局](#fixed-bays)上把车辆与工单记在同一张占位表。2 号停用后，原来可用的 1+2 和 3+4 只剩后一对。如果 3 号也停用，剩下的 1 和 4 只能分别接普通车。仅按数量停用、车辆位置可互换时，选[共享名额检修](#maintenance-window)，无需维护物理组合。
+
+1. 在空库执行 [schema.sql](../../labs/postgres-dock-slot-exclusion/schema.sql) 和 [fixed-bays.sql](../../labs/postgres-dock-slot-exclusion/fixed-bays.sql)，登记单位置与核准组合。审批端调 [maintain](../../labs/postgres-dock-slot-exclusion/bays.py) 指定单位置，车辆端调同文件的 `assign`。复用[参数校验](../../labs/postgres-dock-slot-exclusion/booking.py)，按月台锁后复核整段。不同位置的请求也会等锁。
+2. 先约到的车挡住冲突检修。延长检修失败保留原时段，缩短后仅释放尾段。对同一工单改期或取消都要核对类型、位置和当前版本。停用旧写入端，旧取消语句可能误放检修位。锁超时回滚或响应不明时按原请求号原参数重试。同号改位冲突，历史回执不能用于现场放行。
+3. 从仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。见[依赖、调用和核账 SQL](../../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance)、[启动脚本](../../labs/postgres-dock-slot-exclusion/verify.sh)、[检修测试](../../labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py)和[锁等待观测](../../labs/postgres-dock-slot-exclusion/verify_commands.py)。
+
+2026-12-19，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。2 号检修时跨段宽车得到 3+4，11 点的车得到 1+2。延长一分钟被拒。实测五次阻塞、先占者回滚、锁超时重试和改期后的迟到取消。限单库固定布局，未验证整排工单原子撤销、自动挪车、旧系统在线升级或门禁联动。
 
 <a id="atomic-swap"></a>
 

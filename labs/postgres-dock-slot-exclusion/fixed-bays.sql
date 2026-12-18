@@ -15,6 +15,11 @@ CREATE TABLE fixed.reservation (
     LIKE public.dock_slot INCLUDING DEFAULTS INCLUDING CONSTRAINTS,
     PRIMARY KEY (id),
     bays int4range NOT NULL,
+    -- Maintenance blocks one registered position, including any pair that contains it.
+    kind text NOT NULL DEFAULT 'truck',
+    CONSTRAINT valid_bay_use CHECK (
+        kind='truck' OR (kind='maintenance' AND upper(bays)-lower(bays)=1)
+    ),
     FOREIGN KEY (dock, bays) REFERENCES fixed.layout,
     CONSTRAINT no_bay_overlap EXCLUDE USING gist
         (dock WITH =, bays WITH &&, slot WITH &&) WHERE (NOT cancelled)

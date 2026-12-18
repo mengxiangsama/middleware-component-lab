@@ -2,7 +2,7 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 ## 运行方法
 
@@ -226,7 +226,7 @@ assert reserve("r4", "T3") == ("BOOKED", 1, (1, 2))
 
 ```sql
 SELECT id, revision, bays FROM fixed.reservation
-WHERE dock='north' AND NOT cancelled ORDER BY id;
+WHERE dock='north' AND kind='truck' AND NOT cancelled ORDER BY id;
 SELECT request_id, outcome, assigned FROM fixed.receipt
 WHERE request_id IN ('r3','r4') ORDER BY request_id;
 ```
@@ -288,7 +288,7 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 - 只需从现在起调整基础容量时用[即时调容](#capacity-resize)。已排检修也要参与降容检查，已结束的区间不再阻止降容。
 - 检修占用固定数量，两项互不重复的检修同时进行就相加。原有 3 位、停用 2 位，后来扩到 4 位就能接 2 辆。要求扩容后仍只放行一辆、动态封闭整台、同一台设备被两张工单重复登记时，需要额外的业务规则。
-- 不能互换物理位置时，先看[按布局选位](#fixed-bays)。本例只保证总量，未实现对指定位置停用或相邻双位的检修安排。
+- 共享名额只保证总量。需要停用指定编号并约束宽车时，选[固定布局下指定位置检修](#bay-maintenance)，两套占位表不能并行管理同一月台。
 
 ### 接入和核对
 
@@ -363,3 +363,66 @@ PASS finished plan ignored, active plan blocked resize, 4 places minus 2 still l
 另在独立临时库对照[本次改动前的结构](https://github.com/mengxiangsama/middleware-component-lab/tree/ce76402a51c0775077236fdf4ce2b117cba23800/labs/postgres-dock-slot-exclusion)。旧版预约触发器只计车辆，试验中直接叠加未设安装检查的检修表后，3 位会接受 2 位检修加 2 辆车。最终脚本在旧结构和新预约搭配旧调容两种条件下都拒绝安装，回滚后检修表不存在。另验当前固定容量路径直接加检修，3 位停 2 位，第一辆成功、第二辆被拒。安装检查仅针对示例中的函数和触发器绑定，未验证存量迁移、真实审批、门禁、物理检修、跨库派车或生产吞吐。
 
 官方资料见 [PostgreSQL 17 区间运算](https://www.postgresql.org/docs/17/functions-range.html)、[行锁](https://www.postgresql.org/docs/17/explicit-locking.html)、[函数快照](https://www.postgresql.org/docs/17/xfunc-volatility.html)、[触发器状态](https://www.postgresql.org/docs/17/catalog-pg-trigger.html)、[阻塞会话](https://www.postgresql.org/docs/17/functions-info.html)、[17.8 区间测试](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql)与 [psycopg 3.3.2 事务](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/transactions.rst)。
+
+<a id="bay-maintenance"></a>
+## 只检修 2 号位，宽车能不能跨过这段时间？
+
+**建议把工单和车辆写进同一张占位表。** 车辆可以选位，工单只能停用指定位置。北月台允许宽车使用 1+2 或 3+4。2 号检修时，宽车只能约 3+4。若 3 号也停用，空着的 1 和 4 可以分别接普通车，却无法接一辆宽车。只关心停用几个可互换名额时，用[分时检修](#maintenance-window)即可。回到[业务选型](../../docs/scenarios/dock-slot-booking.md#bay-maintenance)。
+
+### 接入和核对
+
+在仓库根用本页[运行方法](#运行方法)的环境执行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。脚本在临时回环实例跑完原用例和[指定位置检修测试](verify_bay_maintenance.py)，结束清理。手工接入时，在**空测试库**运行 [schema.sql](schema.sql)、[固定布局](fixed-bays.sql)，按[上文 north 例子](#fixed-bays)只插入月台与布局，不运行前面的 T1–T3。每个可以单独检修的编号都要登记单位置，只有双位组合不够。
+
+审批服务调用 [maintain](bays.py)，司机预约仍用同文件的 `assign`。两者复用[时间和版本校验](booking.py)。使用 psycopg 3 的独立 `READ COMMITTED` 连接 `db`，设 `autocommit=True`。下面演示一次 10:00–11:00 检修及后续改期，时间均为北京时间。
+
+```python
+from datetime import datetime, timedelta, timezone
+from bays import assign, maintain
+
+start = datetime(2026, 12, 19, 10, tzinfo=timezone(timedelta(hours=8)))
+end = start + timedelta(hours=1)
+minute = timedelta(minutes=1)
+plan = ("job-1", "schedule", "M2", 0, "north", 2, start, end)
+assert maintain(db, *plan) == ("BOOKED", 1, (2,))
+assert assign(db, "car-1", "book", "T1", 0, "north",
+              start - minute, end + minute, width=2) == ("BOOKED", 1, (3, 4))
+assert assign(db, "car-2", "book", "T2", 0, "north",
+              end, end + timedelta(hours=1), width=2) == ("BOOKED", 1, (1, 2))
+assert maintain(db, "delay", "revise", "M2", 1, "north", 2,
+                start, end + minute) == ("OCCUPIED", None, ())
+assert maintain(db, *plan) == ("BOOKED", 1, (2,))
+```
+
+另开连接复核。M2 仍为版本 1，停用区间是 10:00–11:00。T1 占 3+4，T2 恰在 11:00 取得 1+2。`delay` 只有拒绝回执。
+
+```sql
+SELECT id, kind, revision, bays,
+       lower(slot) AT TIME ZONE 'Asia/Shanghai' AS starts,
+       upper(slot) AT TIME ZONE 'Asia/Shanghai' AS ends
+FROM fixed.reservation WHERE dock='north' AND NOT cancelled ORDER BY id;
+SELECT request_id, outcome, applied_revision, assigned
+FROM fixed.receipt WHERE request_id IN ('delay','job-1') ORDER BY request_id;
+```
+
+### 并发、拒绝和恢复
+
+- 车辆与检修共用预约号空间，请求号也全局唯一。先认领请求，再锁月台，等锁结束后用新语句查整段占用。车辆选首个可用组合，检修只查核准单位置。未登记返回 `NO_LAYOUT`，不会停用任何位置，应先核对布局。时间与位置都重叠时，GiST 排他约束也会拦截直接插入。
+- `revise` 只改时间。延长撞车返回 `OCCUPIED`，禁止先撤旧单。提前放行先确认现场已安全，缩短结束时间或调用 `maintain(db, "finish", "cancel", "M2", 1, "north", 2)`。须提供当前版本和原位置。改期返回 `MOVED` 表示时段变化，位置不变。错入口、错位、旧版本都返回 `STALE`。拒绝不会替调度员迁车。
+- 回执与占位同事务提交。锁超时 55P03 回滚后，按原号原参数有限退避重试。响应丢失同样重放，改目标位置会返回 `KEY_CONFLICT`。历史成功和拒绝都按原结果返回，再申请用新请求号。实际通行另查当前未取消记录。
+- **上线前停用所有旧写入端。** 旧车辆取消 SQL 缺少类型检查，实测可以误撤检修。车辆清单限定 `kind='truck'`，排位则必须计入两类。分开授权司机和审批服务，禁止旁路写入。示例没有实现身份认证、在线升级或门禁控制。
+
+### 2026-12-19 实测
+
+macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。用[第三连接](verify_commands.py)观察实际锁等待。原用例输出保持一致，包括 512 次固定布局试分配。另验缩短至 10:45 后 10:45–11:00 可重用 1+2，取消前 10:30–10:45 仍不可用。
+
+```text
+PASS old UPDATE without kind cancelled maintenance; control rolled back
+PASS bay 2 closed: boundary trucks 1+2, crossing 3+4; extending by 1 min refused
+PASS kind, dock, bay and revision protected; cancelled v3; replay v1; fresh truck 1+2
+PASS bays 2 and 3 closed: two singles but no pair; raw overlap 23P01, wide closure 23514
+PASS 5 waits: work first, truck first, rollback, changed target, stale cancel; 55P03 retry; collisions=0
+```
+
+七个隔离反例分别去掉目标位筛选、回执中的位置、入口类型、原位校验、排位时的检修记录、单位置限制或检修侧月台锁，均未通过。同一月台的不同位置也要串行复核，吞吐需另测。仅限单库、冻结布局、一单停用一个登记位置。未验真实设备、整排原子停用、跨台派车和在途工单迁移。
+
+[PostgreSQL 排他约束示例](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT) · [17.8 上游用例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql) · [行锁](https://www.postgresql.org/docs/17/explicit-locking.html) · [语句快照](https://www.postgresql.org/docs/17/transaction-iso.html) · [psycopg 事务](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
