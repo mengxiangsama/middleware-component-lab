@@ -48,6 +48,8 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 ## Prometheus 订单覆盖
 
+[东西两个集群同名订单实例互相掩盖](../scenarios/order-service-monitoring.md#roster-cluster)时，按集群对照名单，再核查[换址时的两个抓取地址](../../labs/prometheus-rules/README.md#roster-cluster)。
+
 [订单名单等量错人或回退](../scenarios/order-service-monitoring.md#roster-authority)：用独立批准版本和两侧精确成员来核对覆盖。
 
 ## Blackbox Exporter

@@ -15,5 +15,5 @@ promtool() {
 }
 
 promtool --version
-promtool check rules alerts.yml coverage.yml roster.yml roster-snapshot.yml roster-environment.yml roster-authority.yml
-promtool test rules alerts.test.yml coverage.test.yml roster.test.yml roster-snapshot.test.yml roster-environment.test.yml roster-authority.test.yml
+promtool check rules alerts.yml coverage.yml roster.yml roster-snapshot.yml roster-environment.yml roster-authority.yml roster-cluster.yml
+promtool test rules alerts.test.yml coverage.test.yml roster.test.yml roster-snapshot.test.yml roster-environment.test.yml roster-authority.test.yml roster-cluster.test.yml

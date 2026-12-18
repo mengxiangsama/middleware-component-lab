@@ -7414,6 +7414,49 @@
     ]
   },
   {
+    "question": "生产东区的订单服务从发现消失，西区也叫 orders-a 还正常，监控为什么全绿？",
+    "index_cues": ["订单同环境跨集群重名漏报"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-cluster.yml", "labs/prometheus-rules/verify_cluster.py"]
+  },
+  {
+    "question": "生产两个集群同名订单实例同时消失，能分别报警吗？",
+    "index_cues": ["订单两集群同名实例同时消失"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-cluster.yml", "labs/prometheus-rules/roster-cluster.test.yml"]
+  },
+  {
+    "question": "订单实例换址，新目标正常但旧地址还报 503，可以解除原来的告警了吗？",
+    "index_cues": ["订单滚动换址一好一坏"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-cluster.yml", "labs/prometheus-rules/verify_cluster.py"]
+  },
+  {
+    "question": "一个集群的同名订单实例两个抓取地址都成功，为什么还在告警？",
+    "index_cues": ["订单同号双地址都成功仍告警"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-cluster.yml", "labs/prometheus-rules/verify_cluster.py"]
+  },
+  {
+    "question": "订单东区少实例，西区的预期名单抓取失败，会让东区重新计时吗？",
+    "index_cues": ["西区名单失败东区缺员不重置"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-cluster.yml", "labs/prometheus-rules/verify_cluster.py"]
+  },
+  {
+    "question": "订单东区已经核准缩到零，旧指标还在上报，会影响另一个集群的同名实例吗？",
+    "index_cues": ["订单集群缩零旧地址仍可抓取"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/prometheus-rules/README.md", "labs/prometheus-rules/roster-cluster.yml", "labs/prometheus-rules/verify_cluster.py"]
+  },
+  {
+    "question": "只剩一个健康抓取地址，能证明订单实例还是上次那个 Pod 并自动关闭外部工单吗？",
+    "index_cues": ["仅凭抓取成功确认原Pod身份并关闭外部工单"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["订单同环境跨集群重名漏报"], "scenarios": ["order-service-monitoring"]}
+  },
+  {
     "question": "订单名单等量错人，把B换成C了或者版本回退，Prometheus 怎样判断名单失真？",
     "index_cues": [
       "订单名单等量错人",

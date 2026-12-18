@@ -10,6 +10,7 @@
 | 经常扩缩容且需要指出缺哪一台 | [独立动态名单](#dynamic-roster)，多一个可信名单端点；端点不可用时覆盖未知 | Prometheus 3.16.0，2026-12-17 [真实抓取联调](../../labs/prometheus-rules/README.md#dynamic-roster) |
 | 接口正常但名单可能过期或少传成员 | [核对快照时间、应有数和成员](#roster-snapshot)，要求发布方提供完整性凭据 | Prometheus 3.16.0，2026-12-17 [空表过期和补齐后的联调](../../labs/prometheus-rules/README.md#roster-snapshot) |
 | 生产与预发有同名订单实例 | [按环境和实例核对](#roster-environment)，每个环境各需一个名单源和稳定的环境标签 | Prometheus 3.16.0，2026-12-18 [回环对照](../../labs/prometheus-rules/README.md#roster-environment) |
+| 同一环境多集群重名，或同号换址短暂重叠 | [按集群和唯一抓取地址核对](#roster-cluster)，各集群独立维护名单，地址重叠期间保留未确认状态 | Prometheus 3.16.0，2026-12-18 [同名隔离与换址](../../labs/prometheus-rules/README.md#roster-cluster) |
 | 只追踪仍在抓取的目标，实例允许随时退出 | [已有失败规则](../../labs/prometheus-rules/alerts.yml)只看 `up == 0`，免维护名单，目标消失后可能解除 | promtool 3.16.0，2026-12-17 [样本回归](../../labs/prometheus-rules/alerts.test.yml)，含短故障与等待重置 |
 | 指标能抓到，但发布后订单接口能否接流量 | [Blackbox Exporter 探测就绪地址](../../labs/prometheus-blackbox-http/README.md)，额外部署探测器。用 `probe_success` 判断该端点 | 2026-11-24，Prometheus 3.16.0 + Blackbox Exporter 0.29.1，[模拟就绪端点](../../labs/prometheus-blackbox-http/verify.py)返回 503 时抓取仍成功 |
 | 实例仍缺失却收到恢复，或名单不可核实 | [动态名单工单复核](#roster-ticket)，增加一次抓取证据查询 | 2026-12-18，[Prometheus、Alertmanager 与本地工单](../../labs/alertmanager-webhook/README.md#roster-ticket) |
@@ -30,7 +31,7 @@ python3 labs/prometheus-rules/verify_coverage.py
 3. 对照 `up{job="orders"}` 和 `ALERTS{alertname="OrdersScrapeUnconfirmed"}`。A 消失后只剩 B 为 1，A 从 pending 进入 firing。A 回来但抓取失败时为 0，告警的 `activeAt` 不变。两台都为 1 后告警清空。见[关键输出与排查](../../labs/prometheus-rules/README.md#orders-coverage)和[双实例同时消失的样本](../../labs/prometheus-rules/coverage.test.yml)。
 4. 发现配置重复发布同一名单时，预期 ID 不变。缺目标先核对发布配置和标签，再恢复发现。抓取失败则排查指标端，交给下一次抓取重试。告警不执行订单补偿，无法据此判断[订单是否应关闭](order-unpaid-timeout.md)。
 
-固定名单示例仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性伸缩见[动态名单](#dynamic-roster)，生产与预发同名见[分环境核对](#roster-environment)。环境内多集群重名、监控自身停机及新规则到值班平台的投递仍在[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
+固定名单示例仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性伸缩见[动态名单](#dynamic-roster)，生产与预发同名见[分环境核对](#roster-environment)。同环境跨集群重名见[逐集群核对](#roster-cluster)。监控自身停机及新规则到值班平台的投递仍在[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
 
 <a id="ticket-retry"></a>
 ## 订单采集告警已开单却回了 500，怎样防止重复处置？
@@ -101,7 +102,27 @@ python3 -B labs/prometheus-rules/verify_environment.py
 
 2026-12-18 在 macOS 26.5 arm64 上，[真实回环抓取](../../labs/prometheus-rules/verify_environment.py)复现按名称漏报，验证生产缺失、预发名单故障各自计时、生产 503 后恢复和单边缩到零。[固定时钟样本](../../labs/prometheus-rules/roster-environment.test.yml)另验两边同名同时缺失、整份名单源消失和重复来源。见[接入、输出和边界](../../labs/prometheus-rules/README.md#roster-environment)。
 
-两个环境和业务端点均为合成输入。未接真实 Pod 控制面、接单接口或告警投递。同一环境内跨集群重名仍可能互相掩盖。身份来源不可靠、同数错人或名单在有效期内回退时，仅凭这些指标无法核实真实成员。
+两个环境和业务端点均为合成输入。未接真实 Pod 控制面、接单接口或告警投递。同一环境内跨集群重名请改用[分集群名单与唯一地址核对](#roster-cluster)。身份来源不可靠、同数错人或名单在有效期内回退时，仅凭这些指标无法核实真实成员。
+
+<a id="roster-cluster"></a>
+## 生产东区和西区都有 orders-a，为什么少了一台还全绿？
+
+**解决什么业务问题？** 生产东区的订单实例消失，西区同名实例仍能抓到。只按环境和实例名去掉成功目标，会把东区的缺口一起抹掉。滚动换址还可能在同一集群短时间内看到两个同号地址，其中一个成功就解除告警会过早。
+
+**建议怎么使用？** 一台 Prometheus 监控多个集群，而且每个逻辑实例应当只有一个抓取地址时，按环境、集群分别验证名单，再按 `(environment, cluster, instance)` 确认唯一成功抓取。不同集群各自独立求值可继续用[单环境快照](#roster-snapshot)。若同号本来就有多个合法副本，先为每个成员分配稳定 ID，或另设副本数目标，直接套用本例会误报。
+
+1. 在发现和名单两侧提供可信的环境与集群标签。用[分集群规则](../../labs/prometheus-rules/roster-cluster.yml)替换同范围的覆盖规则，单独维护应监控的集群清单。业务抓取额外保留地址标签 `scrape_target`，详见[抓取配置与排查查询](../../labs/prometheus-rules/README.md#roster-cluster)。
+2. 先查 `orders:cluster_valid`。值为 0 时恢复该集群的名单发布和抓取，持续两分钟报 `OrdersClusterRosterUnknown`。名单失效会撤下该集群的逐台告警，此时不能据此关工单。名单修好后按新结果重新计时，别的集群继续独立判断。
+3. 名单有效时，一台应到实例缺席、抓取失败或有多个地址都算未确认。持续两分钟报 `OrdersClusterTargetUnconfirmed`。逐个核对发现地址与发布计划，等旧地址确实退出、唯一地址抓取成功，再确认恢复。告警键保留集群和实例，地址留在原始指标上。监控不主动删目标、回滚发布或补订单。
+
+Python 3.11+ 与 [Prometheus 3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0) 中的两个命令在 PATH 时，在仓库根执行，预留三至四分钟。
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_cluster.py
+```
+
+2026-12-18，macOS 26.5 arm64、CPython 3.13.7、Prometheus 3.16.0。[真实回环抓取](../../labs/prometheus-rules/verify_cluster.py)中生产东区实例消失，西区名单返回 503，各自等满两分钟触发，预发东区没有告警。生产东区先是一个地址返回 503，随后两个地址一好一坏，最后两者均成功，原告警起点不变。仅剩一个成功地址才恢复。[固定时钟回归](../../labs/prometheus-rules/roster-cluster.test.yml)另验同时缺员、名单故障和标签缺失。目标与名单均为合成输入，未接真实集群控制面、接单接口、Alertmanager 或外部工单，不能证明新地址仍是原 Pod。
 
 <a id="roster-authority"></a>
 

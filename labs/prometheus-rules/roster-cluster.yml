@@ -1,0 +1,89 @@
+groups:
+  - name: orders-roster-cluster
+    rules:
+      # Keep the approved set outside discovery, including scopes scaled down to zero.
+      - record: orders:cluster_expected
+        labels: {environment: prod, cluster: east}
+        expr: vector(1)
+      - record: orders:cluster_expected
+        labels: {environment: prod, cluster: west}
+        expr: vector(1)
+      - record: orders:cluster_expected
+        labels: {environment: stage, cluster: east}
+        expr: vector(1)
+
+      # "instance" here is the roster endpoint, not the order worker.
+      - record: orders:cluster_source
+        expr: |
+          group by (environment, cluster, instance) (
+            (up{job="orders-roster",instance!=""} == 1)
+            and on (environment, cluster)
+              (count by (environment, cluster) (up{job="orders-roster"}) == 1)
+            and on (environment, cluster) orders:cluster_expected
+          )
+      - record: orders:cluster_rows
+        expr: |
+          count by (environment, cluster) (orders_expected_instance{job="orders-roster"})
+          or (0 * orders:cluster_expected)
+      - record: orders:cluster_members
+        expr: |
+          group by (environment, cluster, order_instance) (
+            (orders_expected_instance{job="orders-roster",order_instance!=""} == 1)
+            and on (environment, cluster, instance) orders:cluster_source
+          )
+      - record: orders:cluster_valid
+        expr: |
+          (
+            orders:cluster_expected
+            and on (environment, cluster)
+              (count by (environment, cluster) (orders_roster_verified_timestamp_seconds{job="orders-roster"}) == 1)
+            and on (environment, cluster) (
+              ((time() - orders_roster_verified_timestamp_seconds{job="orders-roster"} >= 0) <= 180)
+              and on (environment, cluster, instance) orders:cluster_source
+            )
+            and on (environment, cluster)
+              (count by (environment, cluster) (orders_roster_expected_count{job="orders-roster"}) == 1)
+            and on (environment, cluster) (
+              orders:cluster_rows == max by (environment, cluster) (
+                orders_roster_expected_count{job="orders-roster"}
+                and on (environment, cluster, instance) orders:cluster_source
+              )
+            )
+            and on (environment, cluster) (
+              orders:cluster_rows == (
+                count by (environment, cluster) (orders:cluster_members)
+                or (0 * orders:cluster_expected)
+              )
+            )
+          ) or (0 * orders:cluster_expected)
+      - record: orders:cluster_required
+        expr: |
+          group by (environment, cluster, instance) (
+            label_replace(orders:cluster_members, "instance", "$1", "order_instance", "(.+)")
+            and on (environment, cluster) (orders:cluster_valid == 1)
+          )
+
+      # Count all observed series first. One healthy + one failed is still ambiguous.
+      - record: orders:cluster_targets
+        expr: |
+          count by (environment, cluster, instance) (up{job="orders"})
+          and on (environment, cluster) orders:cluster_expected
+      - record: orders:cluster_confirmed
+        expr: |
+          orders:cluster_required
+          and on (environment, cluster, instance) (orders:cluster_targets == 1)
+          and on (environment, cluster, instance) (up{job="orders",scrape_target!=""} == 1)
+      - alert: OrdersClusterRosterUnknown
+        expr: orders:cluster_valid == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $labels.environment }}/{{ $labels.cluster }} 订单名单无法核实"
+      - alert: OrdersClusterTargetUnconfirmed
+        expr: |
+          orders:cluster_required
+          unless on (environment, cluster, instance) orders:cluster_confirmed
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $labels.environment }}/{{ $labels.cluster }} 订单实例 {{ $labels.instance }} 未确认唯一成功抓取"

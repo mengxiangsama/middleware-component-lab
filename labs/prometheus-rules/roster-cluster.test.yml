@@ -1,0 +1,183 @@
+rule_files: [roster-cluster.yml]
+evaluation_interval: 1s
+tests:
+  - name: same name missing in both production clusters, replacement overlap, missing labels
+    interval: 1m
+    input_series:
+      - &east_source
+        series: 'up{job="orders-roster",environment="prod",cluster="east",instance="source"}'
+        values: '1x10'
+      - &east_time
+        series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="prod",cluster="east",instance="source"}'
+        values: '0+60x10'
+      - &east_count
+        series: 'orders_roster_expected_count{job="orders-roster",environment="prod",cluster="east",instance="source"}'
+        values: '1x10'
+      - &east_member
+        series: 'orders_expected_instance{job="orders-roster",environment="prod",cluster="east",instance="source",order_instance="orders-a"}'
+        values: '1x10'
+      - &west_source
+        series: 'up{job="orders-roster",environment="prod",cluster="west",instance="source"}'
+        values: '1x10'
+      - &west_time
+        series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="prod",cluster="west",instance="source"}'
+        values: '0+60x10'
+      - &west_count
+        series: 'orders_roster_expected_count{job="orders-roster",environment="prod",cluster="west",instance="source"}'
+        values: '1x10'
+      - &west_member
+        series: 'orders_expected_instance{job="orders-roster",environment="prod",cluster="west",instance="source",order_instance="orders-a"}'
+        values: '1x10'
+      - &stage_source
+        series: 'up{job="orders-roster",environment="stage",cluster="east",instance="source"}'
+        values: '1x10'
+      - &stage_time
+        series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="stage",cluster="east",instance="source"}'
+        values: '0+60x10'
+      - &stage_count
+        series: 'orders_roster_expected_count{job="orders-roster",environment="stage",cluster="east",instance="source"}'
+        values: '1x10'
+      - &stage_member
+        series: 'orders_expected_instance{job="orders-roster",environment="stage",cluster="east",instance="source",order_instance="orders-a"}'
+        values: '1x10'
+      - &stage_worker
+        series: 'up{job="orders",environment="stage",cluster="east",instance="orders-a",scrape_target="stage"}'
+        values: '1x10'
+      - series: 'up{job="orders",environment="prod",instance="orders-a",scrape_target="unscoped"}'
+        values: '1x10'
+      - series: 'up{job="orders",environment="prod",cluster="west",instance="orders-a",scrape_target="west"}'
+        values: '_ _ _ 1x7'
+      - series: 'up{job="orders",environment="prod",cluster="east",instance="orders-a",scrape_target="old"}'
+        values: '_ _ _ 0 1 stale'
+      - series: 'up{job="orders",environment="prod",cluster="east",instance="orders-a",scrape_target="new"}'
+        values: '_ _ _ 1 1 1 stale _ _ _ 1'
+      - series: 'up{job="orders",environment="prod",cluster="east",instance="orders-a"}'
+        values: '_ _ _ _ _ _ 1 1 1 stale'
+    alert_rule_test:
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 119s, exp_alerts: []}
+      - alertname: OrdersClusterTargetUnconfirmed
+        eval_time: 2m
+        exp_alerts:
+          - &east
+            exp_labels: {severity: page, environment: prod, cluster: east, instance: orders-a}
+            exp_annotations: {summary: "prod/east 订单实例 orders-a 未确认唯一成功抓取"}
+          - &west
+            exp_labels: {severity: page, environment: prod, cluster: west, instance: orders-a}
+            exp_annotations: {summary: "prod/west 订单实例 orders-a 未确认唯一成功抓取"}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 3m, exp_alerts: [*east]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 4m, exp_alerts: [*east]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 5m, exp_alerts: []}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 479s, exp_alerts: []}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 8m, exp_alerts: [*east]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 9m, exp_alerts: [*east]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 10m, exp_alerts: []}
+      - {alertname: OrdersClusterRosterUnknown, eval_time: 10m, exp_alerts: []}
+
+  - name: extra failed roster, stale and foreign members, timer restart, then approved empty
+    interval: 1m
+    input_series:
+      - *stage_source
+      - *stage_time
+      - *stage_count
+      - *stage_member
+      - *stage_worker
+      - *west_source
+      - *west_time
+      - *west_count
+      - *west_member
+      - *east_source
+      - *east_time
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="prod",cluster="east",instance="source"}'
+        values: '1x8 0 0'
+      - series: 'orders_expected_instance{job="orders-roster",environment="prod",cluster="east",instance="source",order_instance="orders-a"}'
+        values: '1 1 1 stale _ 1 1 1 1 stale'
+      - series: 'up{job="orders-roster",environment="prod",cluster="east",instance="second"}'
+        values: '_ _ _ 0 stale'
+      - series: 'orders_expected_instance{job="orders-roster",environment="prod",cluster="east",instance="second",order_instance="orders-a"}'
+        values: '_ _ _ 1 1 stale'
+      - series: 'orders_expected_instance{job="orders-roster",environment="prod",cluster="east",instance="source",order_instance="orders-a",replica="other"}'
+        values: '_ _ _ _ _ 1 stale'
+    alert_rule_test:
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 2m, exp_alerts: [*east, *west]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 3m, exp_alerts: [*west]}
+      - alertname: OrdersClusterRosterUnknown
+        eval_time: 5m
+        exp_alerts:
+          - &east_unknown
+            exp_labels: {severity: page, environment: prod, cluster: east}
+            exp_annotations: {summary: "prod/east 订单名单无法核实"}
+      - {alertname: OrdersClusterRosterUnknown, eval_time: 6m, exp_alerts: []}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 479s, exp_alerts: [*west]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 8m, exp_alerts: [*east, *west]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 9m, exp_alerts: [*west]}
+    promql_expr_test:
+      - expr: 'orders:cluster_valid{environment="prod",cluster="east"}'
+        eval_time: 9m
+        exp_samples:
+          - labels: 'orders:cluster_valid{environment="prod",cluster="east"}'
+            value: 1
+
+  - name: missing source, timestamp ages out, duplicate source with missing cluster label
+    interval: 1m
+    input_series:
+      - *stage_source
+      - *stage_time
+      - *stage_count
+      - *stage_member
+      - *stage_worker
+      - *west_source
+      - *west_count
+      - *west_member
+      - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",environment="prod",cluster="west",instance="source"}'
+        values: '0x6'
+      - series: 'up{job="orders-roster",environment="prod",instance="source"}'
+        values: '1x6'
+    alert_rule_test:
+      - {alertname: OrdersClusterRosterUnknown, eval_time: 2m, exp_alerts: [*east_unknown]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 180s, exp_alerts: [*west]}
+      - {alertname: OrdersClusterTargetUnconfirmed, eval_time: 181s, exp_alerts: []}
+      - {alertname: OrdersClusterRosterUnknown, eval_time: 300s, exp_alerts: [*east_unknown]}
+      - alertname: OrdersClusterRosterUnknown
+        eval_time: 301s
+        exp_alerts:
+          - *east_unknown
+          - exp_labels: {severity: page, environment: prod, cluster: west}
+            exp_annotations: {summary: "prod/west 订单名单无法核实"}
+
+  - name: healthy former endpoint stays visible across duplicate roster source and approved scale-down
+    interval: 1m
+    input_series:
+      - *stage_source
+      - *stage_time
+      - *stage_count
+      - *stage_member
+      - *stage_worker
+      - *east_source
+      - *east_time
+      - series: 'up{job="orders-roster",environment="prod",cluster="east",instance="second"}'
+        values: '_ 0 0 0 stale'
+      - series: 'orders_roster_expected_count{job="orders-roster",environment="prod",cluster="east",instance="source"}'
+        values: '1x4 0 0'
+      - series: 'orders_expected_instance{job="orders-roster",environment="prod",cluster="east",instance="source",order_instance="orders-a"}'
+        values: '1x4 stale'
+      - series: 'up{job="orders",environment="prod",cluster="east",instance="orders-a",scrape_target="old"}'
+        values: '1x6'
+    promql_expr_test:
+      - expr: &confirmed 'orders:cluster_confirmed{environment="prod",cluster="east"}'
+        eval_time: 0m
+        exp_samples: &one
+          - labels: 'orders:cluster_confirmed{environment="prod",cluster="east",instance="orders-a"}'
+            value: 1
+      - {expr: *confirmed, eval_time: 3m, exp_samples: []}
+      - {expr: *confirmed, eval_time: 4m, exp_samples: *one}
+      - {expr: *confirmed, eval_time: 5m, exp_samples: []}
+      - expr: 'orders:cluster_targets{environment="prod",cluster="east"}'
+        eval_time: 5m
+        exp_samples:
+          - labels: 'orders:cluster_targets{environment="prod",cluster="east",instance="orders-a"}'
+            value: 1
+      - expr: 'orders:cluster_valid{environment="prod",cluster="east"}'
+        eval_time: 3m
+        exp_samples:
+          - labels: 'orders:cluster_valid{environment="prod",cluster="east"}'
+            value: 0

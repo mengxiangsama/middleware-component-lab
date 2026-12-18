@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 同一生产环境两个集群都有同名订单实例，或者换址后一好一坏 | [订单抓取按集群核对](../../../docs/scenarios/order-service-monitoring.md#roster-cluster) | 先问是否集中求值、同号是否应该只有一个地址。名单有效且身份唯一才能按实例确认抓取。接单可用性、原 Pod 身份和工单关闭需要各自的证据。 |
 | 订单实例仍缺失却收到恢复、名单未知或核准缩容，是否应关工单 | [动态订单工单复核](../../../docs/scenarios/order-service-monitoring.md#roster-ticket) | 先问是否依赖动态名单，核对来源、实例身份和新抓取。告警退出、名单重新可用、业务恢复分开判断。外部平台关单与实例身份复用未验。 |
 | 订单采集告警落库后返回 500，旧恢复晚到或故障复发 | [订单告警重投与工单](../../../docs/scenarios/order-service-monitoring.md#ticket-retry) | 先区分合并提醒、每次故障开单和支付回调。固定名单规则已联调本地接收端。外部值班平台、短信送达和人工确认无直接证据。 |
 | 订单服务少一台、重回名单仍然 503，或抓取正常但就绪探针失败 | [订单服务监控](../../../docs/scenarios/order-service-monitoring.md) | 先确认关注的是实例采集、接口就绪还是合并通知。若伸缩名单一直返回 200 却已过期，或空表不知是否可信，查[名单快照核验](../../../docs/scenarios/order-service-monitoring.md#roster-snapshot)。已验合成名单与真实抓取，未接实际 Pod 控制面。订单超过付款期限查[未付款关单](../../../docs/scenarios/order-unpaid-timeout.md)。 |

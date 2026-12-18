@@ -1,6 +1,6 @@
 # Prometheus 订单服务抓取告警实验
 
-已知目标抓取失败用下方规则。若两台中消失一台也要告警，直接看[固定名单与真实抓取](#orders-coverage)。弹性伸缩看[动态名单](#dynamic-roster)，名单可能断更或少传实例时看[快照核验](#roster-snapshot)。生产和预发有同名目标时看[分环境核对](#roster-environment)。
+已知目标抓取失败用下方规则。若两台中消失一台也要告警，直接看[固定名单与真实抓取](#orders-coverage)。弹性伸缩看[动态名单](#dynamic-roster)，名单可能断更或少传实例时看[快照核验](#roster-snapshot)。生产和预发有同名目标时看[分环境核对](#roster-environment)。同环境跨集群重名或同号换址时看[分集群核对](#roster-cluster)。
 
 ## 已知目标的抓取失败
 
@@ -221,7 +221,7 @@ PASS prod A HTTP=200: both environments covered, alerts=0
 PASS prod retired: valid zero, stage still expects A, alerts=0
 ```
 
-[固定时钟样本](roster-environment.test.yml)另验两边同时缺同名实例、名单恢复后实例重新等待、整份名单源消失、重复源、过期边界、混入旧源、缺表头与成员错误。两种检查均未验证真实伸缩平台、接单能力或通知链路。环境内 ID 必须唯一。若同一环境的多个集群复用名字，需要端到端引入集群维度，当前规则不能自动区分。上游同数错人、有效期内回退和监控自身停机仍需额外证据。
+[固定时钟样本](roster-environment.test.yml)另验两边同时缺同名实例、名单恢复后实例重新等待、整份名单源消失、重复源、过期边界、混入旧源、缺表头与成员错误。两种检查均未验证真实伸缩平台、接单能力或通知链路。环境内 ID 必须唯一。若同一环境的多个集群复用名字，改用[按集群核对名单与地址](#roster-cluster)，当前分环境规则不能自动区分。上游同数错人、有效期内回退和监控自身停机仍需额外证据。
 
 [官方标签冲突处理](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [同组求值顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [等待与告警状态](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md)
 
@@ -248,3 +248,73 @@ python3 -B labs/prometheus-rules/verify_authority.py
 官方资料：[PromQL 集合运算](https://prometheus.io/docs/prometheus/latest/querying/operators/#logical-set-binary-operators) · [规则单测](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)。
 
 **订单工单的恢复凭据。** [动态名单告警投递和复核](../../docs/scenarios/order-service-monitoring.md#roster-ticket)使用同组新增的 `orders:approved_target_success_seconds`。核准名单有效、该实例仍在名单且只有一个目标并采集成功时，记录原始抓取时间。2026-12-18 在 macOS arm64 上用 Prometheus/promtool 3.16.0 验证旧样本时间不会随规则求值更新。见[规则样本](roster-authority.test.yml)和[工单实测](../alertmanager-webhook/README.md#roster-ticket)。
+
+<a id="roster-cluster"></a>
+## 同环境两个集群重名，换址期间如何认定恢复？
+
+**解决什么业务问题？** 生产东区、生产西区、预发东区各需一台 `orders-a`。生产东区的实例消失后，西区的成功抓取不应替它消除告警。交接时若旧地址报 503，新地址正常，仍需知道哪一侧多出了地址、何时只剩一个有效目标。
+
+**建议怎么使用？** 在[集中监控订单实例](../../docs/scenarios/order-service-monitoring.md#roster-cluster)时，若每个逻辑实例约定只有一个地址，名单按 `environment, cluster` 分开判断，覆盖按 `environment, cluster, instance` 计算。换址期间保留各地址的抓取结果，告警只按这三个稳定标签区分。多地址是合法常态或只要任一副本能接单时，这个标准过严。若各环境内实例名唯一且只有一份环境名单，可用[分环境方案](#roster-environment)。只问业务是否就绪，另看[就绪探测](../prometheus-blackbox-http/README.md)。
+
+### 抓取和规则配置
+
+1. 将 [roster-cluster.yml](roster-cluster.yml) 单独加入 Prometheus 的 `rule_files`，替换相同目标范围内原有的覆盖规则。前三条记录声明独立的应监控范围，示例为 `prod/east`、`prod/west`、`stage/east`。新增集群时先明确纳管范围，退役也要按批准结果更新。仅靠发现结果构造这个集合，会漏掉整份名单源消失的集群。
+2. 每个范围只抓一个 `orders-roster` 端点，使用[快照格式](#roster-snapshot)。配置给它可信的环境与集群，保留默认的源地址 `instance`。同一快照必须包含核验时间、声明人数和逐人记录。缩到零时仍要报两项表头。只有成功重新核验才能刷新时间。接口异常时保留旧时间或返回错误。
+3. 业务目标通过文件发现提供 `environment`、`cluster` 和稳定的 `instance`。在 **orders 抓取任务**下保留地址，配置如下。若同号目标被写成完全相同的时间序列，规则无法还原有几个地址。地址进入原始指标会增加时间序列数量，注意地址变动频率及标签访问范围。
+
+```yaml
+relabel_configs:
+  - source_labels: [__address__]
+    target_label: scrape_target
+```
+
+[可运行配置](verify_cluster.py)的 `publish` 用临时文件替换发现清单，`configuration` 将上述配置追加到[基础抓取配置](verify_coverage.py)的业务任务，再配置三个名单端。名单端与业务端都保持 `honor_labels: false`。名单成员的业务编号来自 `order_instance`，不拿名单端自己的地址匹配业务实例。
+
+### 值班时怎样核对
+
+| 查询 | 读数与处理 |
+| --- | --- |
+| `orders:cluster_valid` | 每个登记范围应有一个值。1 表示本范围只有一个成功且唯一的来源，时间年龄在 0 到 180 秒之间，表头唯一、行数与有效去重成员数均等于声明人数。0 表示覆盖未知，先修来源与快照。登记范围缺序列时检查规则加载与求值。 |
+| `orders:cluster_required` | 有效名单里的逐台预期。合法空表没有成员，须与上一项的 1 一起看。 |
+| `orders:cluster_targets` | 按逻辑实例统计所有可见的 `up` 序列，包括失败。没有发现目标时可能没有序列。已退役地址仍可出现在这里。 |
+| `orders:cluster_confirmed` | 只有名单有效、仍被要求、恰有一条序列且带地址并抓取成功才出现。先过滤成功再计数会把一好一坏看成唯一成功。 |
+| `ALERTS{alertname=~"OrdersCluster.*"}` | 查看各自的 pending 或 firing。另用 `/api/v1/alerts` 的 `activeAt` 核对同一故障的起点。 |
+
+分别用下列两条查询找出未确认的实例和同号重叠的抓取地址。第二条也会显示未纳入当前名单的重叠地址，是否在册另查 `orders:cluster_required`。
+
+```promql
+orders:cluster_required unless on (environment, cluster, instance) orders:cluster_confirmed
+```
+
+```promql
+up{job="orders"} and on (environment, cluster, instance) (orders:cluster_targets > 1)
+```
+
+同一实例消失、返回 503、换址重叠都延续 `OrdersClusterTargetUnconfirmed`。核对发现和实际发布归属，修好错误标签或撤下确已退役的地址，等待下一次抓取和规则求值。不要仅凭其中一个地址成功就删除另一个。授权转为零实例会撤销该范围内的预期，旧地址还能抓到也要另查下线进度。
+
+名单无效时该集群的逐台告警会退出，`OrdersClusterRosterUnknown` 单独等待两分钟。若两者都没在 firing，仍应区分处于等待期、名单无效、确已缩容和采集恢复。名单恢复后未确认的成员重新计时。重试发布同一名单要沿用稳定标签，通知分组和去重也应保留环境、集群与实例。规则只读取指标，不操作订单或外部工单。
+
+### 运行与证据
+
+准备 Python 3.11+ 标准库和 [Prometheus 3.16.0 官方发行包](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)。将同一版 `promtool` 和 `prometheus` 放在当前终端的 PATH，仓库根目录运行。第二条使用本机回环随机端口和临时数据目录，实际等待两分钟的告警计时，预留三至四分钟。使用普通 Python 模式，脚本会拒绝关闭断言的 `-O`。
+
+```sh
+PROMTOOL=promtool sh labs/prometheus-rules/verify.sh
+python3 -B labs/prometheus-rules/verify_cluster.py
+```
+
+2026-12-18，macOS 26.5 arm64、CPython 3.13.7、Prometheus 与 promtool 3.16.0。真实 Prometheus 每秒抓取并求值，HTTP 业务目标、名单与文件发现均由本地脚本提供。关键输出如下。
+
+```text
+PASS east absent, west and stage healthy: environment-only misses, prod/east pending
+PASS east missing and west roster 503 fire independently after 120s; stage clear
+PASS west restored; east 503 -> [0,1] -> [1,1]: one alert, same activeAt
+PASS one healthy replacement clears east; retired address still up but no longer confirmed
+PASS approved east zero leaves west and stage required
+```
+
+第一项对照从生产东区应到名单里按 `on (environment, instance)` 扣掉任一 `up{job="orders"} == 1` 的目标，西区的成功抵消了东区缺口。原[分环境规则](roster-environment.yml)要求一个环境只有一份名单，直接接入同环境两份名单会判来源不唯一。两者都无法按集群判定缺哪台。第二项从每条告警的首次 firing 样本减去自己的 `activeAt`，两者均为 120 秒。该数字不含发现和首次求值前的等待。
+
+[固定时钟样本](roster-cluster.test.yml)单独核对两侧同时缺员、缺集群或地址标签、名单源消失或重复、混入旧来源、180 秒过期边界、恢复后重新等待，以及授权缩零后旧端点仍然成功。只保留一个地址不能证明它仍是原来的 Pod。未测实际伸缩平台、同数错人、规则重载、跨监控副本去重、告警投递或实际接单。名单与批准版的核对另见[单环境方案](#roster-authority)，没有与本规则组合实测。
+
+官方资料见[目标标签配置](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md)、[集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md)、[同组求值](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md)、[告警状态](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/alerting_rules.md)与[规则样本](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md)。
