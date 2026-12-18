@@ -1,6 +1,6 @@
 # Valkey Sorted Set 按业务规则处理仓库排行榜并列
 
-仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。
+仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。名单发布后还要逐人发放积分，见 [Redis、SQLite 与 PostgreSQL 联调](#points-wallet)。
 
 ## 这个组件在项目中解决什么问题
 
@@ -111,7 +111,7 @@ PASS SQLite 3.50.4, integrity ok, temporary ledger removed
 2. **结榜。** 在同样的写事务中调用 `seal(db, rule, through)`。上游给出独立的最终序号和应到人数。确认序号恰好为 1 到终点、人数吻合、总分小于 2 的 53 次方，再保存完整分数、版本、名额、规则及预算。缺号时补齐真实流水，越界或冲突时先查来源。落分先提交则进入核对，封榜先提交则拒绝新流水，重投原事件仍可识别。换版不能重封同一期。
 3. **运营复核。** `prepare(path, cmd, scope)` 用一段 Lua 在缺榜时一次建榜，已有榜则逐人逐分比较。发现差异立即停止，不能直接覆盖。正常时用 [cutoff.lua](cutoff.lua) 取全分界组，再与 SQLite 冻结结果比较。即使两次脚本间发生换榜，也不能用改变后的入围者替换审批内容。排查并隔离坏缓存后才能按原记录恢复。
 4. **持久审批。** 审批接口拿到用户实际复核的提案后调用 `approve(path, reviewed, request, reviewer)`。核对完整候选、规则和预算，记录审核者与请求号。每期只接受一份决议，请求号在租户内唯一。相同请求、审核者和内容可以重试，冲突停止。六人同获资格但预算仅五份时不会留下审批，需另行裁决，示例不自动放宽预算或改规则。
-5. **发布资格。** 队列只需携带期次标识和原审批请求号。调用 `publish(path, cmd, scope, request)`，从 SQLite 重建决议，无审批时拒绝。缓存缺失时先按冻结版恢复，再复用 [confirm](award.py) 写资格。提交后即使无缓存也能按原请求查回执。出现 `SQLITE_BUSY` 或响应不明时按原键限次退避重试。下游实际发奖还需逐人幂等和对账。
+5. **发布资格。** 队列只需携带期次标识和原审批请求号。调用 `publish(path, cmd, scope, request)`，从 SQLite 重建决议，无审批时拒绝。缓存缺失时先按冻结版恢复，再复用 [confirm](award.py) 写资格。提交后即使无缓存也能按原请求查回执。出现 `SQLITE_BUSY` 或响应不明时按原键限次退避重试。下游逐人幂等和对账参见[独立积分库](#points-wallet)。
 
 应用内最小调用顺序如下。这里假定 `path` 是已经完成初始化的数据库，`cmd` 是返回解码结果的命令接口，实验使用 [query](verify.py) 绑定临时客户端和端口。线上要把审批和发布分到各自的授权入口。
 
@@ -172,3 +172,60 @@ PASS integrity ok, temporary settlement removed
 **适用边界。** 本例每期限 1000 条流水、100 名参与者，限制的是整榜人数。只核对候选的原方案限制 100 名入围候选。SQLite 单写者会串行，Lua 检查整榜时也会占用引擎。示例假定写入口受控，审批身份、独立截止消息和计分输入均为合成数据，不能识别上游把流水及截止序号一起漏报。未验证外部审批鉴权、重开结榜、扣分、实际发奖、数据库回档、集群或断电。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [触发器](https://www.sqlite.org/lang_createtrigger.html) · [Redis 有序集合精度](https://redis.io/docs/latest/commands/zadd/) · [Valkey 计分](https://valkey.io/commands/zadd/) · [官方 Redis 测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/zset.tcl) · [官方 Valkey 测试](https://github.com/valkey-io/valkey/blob/8.1.12/tests/unit/type/zset.tcl)
+
+<a id="points-wallet"></a>
+## 已发布的排行榜怎样逐人发积分，宕机后怎样补齐？
+
+**适用问题。** 每位入围会员统一加 100 奖励积分。比赛所得 150 分或 100 分只用于排名。并列第五都入围时要发 600 分，固定五席时只发 500 分。发到一半重启，任务进度和余额合计都无法单独证明谁已经收到。
+
+**建议用在有独立积分库的小活动。** 从 [已发布资格](#durable-closure)读原名单，PostgreSQL 管理单独的奖励积分账户、发放计划和流水。允许每人分开提交。若资格和账户同库，先看[同库事务和其他选择](../../docs/scenarios/leaderboard-award-cutoff.md#points-wallet)。
+
+### 运行和接入
+
+从仓库根目录执行。需非 root、Python 3.11+（含 SQLite 和 pip）、curl、tar/xz、unzip、make、C 编译工具链及网络访问。不要指定线上实例。[脚本](verify.sh)校验 Redis 和 PostgreSQL 包摘要，安装私有目录内的驱动，创建独立的回环实例和空库。退出时移除测试目录。只跑原资格用例时省掉 `--wallet`。
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet
+```
+
+1. 上游沿用 [settlement.py](settlement.py) 的 `publish`。发放端只读 SQLite 文件，在同一读事务中调用 `frozen` 和 [receipt](award.py)，核对原审批请求、候选和实际发布的逐人记录。只读原资格，不调用会新建资格的发布函数。
+2. 在空测试库执行 [wallet.py](wallet.py) 的 `SCHEMA` 一次。由积分系统预先创建零余额的 `prize_account(tenant,member)`。会员号是规范十进制文本，避免有符号整数截断。发放端持有指向该独立库的空闲 psycopg 连接，设置 `autocommit=True`，每个人的 `transaction()` 才是独立提交。完整建库及调用在 [verify_wallet.py](verify_wallet.py) 的 `verify`。
+3. 发布完成后调 `pay_round(path, db, (7, 21, 1), "review7")`。参数依次是本地资格库路径、上述连接、租户与活动及期次、原审批号。返回值是本次新入账人数和该期核对通过的总人数。多个执行者合计补 3 人，每个执行者返回的总人数都是 6。重跑返回 `(0, 6)`。第二期使用 `(7, 21, 2)` 与 `review8`。
+
+### 事务和异常处置
+
+- `prize_round` 以租户、活动、期次固定请求号、批准内容和发放分值。相同期次不能通过更换请求号或规则重新发一遍。核对前后各使用一次可重复读快照，逐人比对本期流水，另对本租户所有期做余额核对。只补查明的缺项。
+- `prize_credit` 同一期每人、每席各有唯一约束。插入用 `ON CONFLICT DO NOTHING RETURNING` 同时处理两种冲突。只有插入成功才加余额，账户缺失会回滚流水。未插入时使用读已提交下的下一条查询核对本人席位、名次和分值，不能把另一个人的同席流水当成成功。
+- 事务中断会撤销该人的修改，前面已提交的人保留。连接异常、结果未知或锁超时，换用空闲连接，原参数限次退避重查。审核号变化、错人占位、专户余额和流水不符时暂停，保存凭证并核实。测试中的直接改表用于注入异常，线上冲正需另经授权并留痕。
+
+### 查账和实测结果
+
+脚本在清理前运行以下两条查询并逐项断言。积分账户从 0 开始，第一期的第 3 笔提交后子进程立即退出，此时只有 31、22、20 三名会员各 100。两条连接竞争第 4 笔时，观察连接通过 `pg_blocking_pids` 确认锁等待。两人同为第五的第一期恢复到 6 笔，固定五席的第二期在最后一笔提交后退出。重试后 9 号只有第一期的 100 分，10 号两期共 200 分。
+
+```sql
+SELECT period, count(*), sum(points),
+       array_agg(member ORDER BY seat) AS recipients
+FROM prize_credit WHERE tenant=7 AND activity=21
+GROUP BY period ORDER BY period;
+
+SELECT member, balance FROM prize_account
+WHERE tenant=7 ORDER BY member;
+```
+
+2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、Redis 7.4.12、PostgreSQL 17.8（Zonky 17.8.0）、psycopg 3.3.2。脚本重新构建与指定已校验的本机程序，两次下列结果一致。
+
+```text
+PASS unpublished, wrong approval, changed eligibility, boolean period and nested transaction blocked
+PASS missing account and two pre-commit exits: 0; after third commit: 3 credits / 300
+PASS same count and total but wrong recipient, wrong points, lost ledger and plan drift blocked
+PASS unexpected member took seat 4 after audit; stopped without crediting member 18
+PASS observed PostgreSQL lock wait; two workers added 3, replay added 0
+PASS fixed five: exit after final commit, restart added 0
+PASS credits [(1, 6, 600, ['31', '22', '20', '18', '10', '9']), (2, 5, 500, ['31', '22', '20', '18', '10'])]
+PASS balances [('10', 200), ('18', 200), ('20', 200), ('22', 200), ('31', 200), ('9', 100)]
+PASS PostgreSQL 17.8 stopped, psycopg 3.3.2
+```
+
+**限制。** 本实验的积分库只允许发放程序写入，账户从零开始且不消费，无并行的手工改账。演示覆盖三种进程退出时点、两条独立连接、同人数同总分换人及缺流水。检测出冲突只会停止后续发放，已提交的个人入账不会整体回滚。每期最多 100 名参与者，核账要扫描租户历史，不能直接套用到大账本。若余额和流水同时丢失，必须另取独立凭据。未测试网络丢失 COMMIT 回包、数据库宕机、现金发奖、第三方钱包、跨机部署或 Valkey 发放。
+
+[PostgreSQL 冲突处理](https://www.postgresql.org/docs/17/sql-insert.html) · [事务隔离](https://www.postgresql.org/docs/17/transaction-iso.html) · [17.8 冲突回归示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/insert_conflict.sql) · [psycopg 事务与保存点](https://www.psycopg.org/psycopg3/docs/basic/transactions.html) · [SQLite 读事务](https://www.sqlite.org/lang_transaction.html)

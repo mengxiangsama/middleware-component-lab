@@ -16,27 +16,45 @@ case "${1:-}" in
         optimize=OPT=-O2
         baseline="$lab/verify.py"
         ;;
-    *) echo "usage: sh verify.sh redis|valkey [server-binary cli-binary]" >&2; exit 2 ;;
+    *) echo "usage: sh verify.sh redis|valkey [--wallet (redis only)] [server-binary cli-binary]" >&2; exit 2 ;;
 esac
 engine=$1
 shift
+wallet=no
+if [ "${1:-}" = --wallet ]; then
+    test "$engine" = redis || { echo "wallet example requires redis" >&2; exit 2; }
+    test "$(id -u)" != 0
+    umask 077
+    wallet=yes
+    shift
+fi
 unset REDISCLI_AUTH VALKEYCLI_AUTH PYTHONPATH PYTHONOPTIMIZE MAKEFLAGS
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/award-cutoff.XXXXXXXX")
-trap 'rm -rf -- "$tmp"' EXIT
+cleanup() {
+    if [ -e "$tmp/data/postmaster.pid" ]; then
+        echo "PostgreSQL shutdown unconfirmed, keeping test directory" >&2
+        return
+    fi
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 export TMPDIR="$tmp" PYTHONNOUSERSITE=1
-case "$#" in
-    0)
-        curl -qfsSL --proto '=https' --proto-redir '=https' --connect-timeout 8 --max-time 90 \
-            --retry 1 --retry-max-time 30 "$url" -o "$tmp/source.tgz"
-        python3 -B - "$tmp/source.tgz" "$digest" <<'PY'
+check_archive() {
+    python3 -B - "$1" "$2" <<'PY'
 import hashlib
 import sys
 with open(sys.argv[1], "rb") as archive:
     if hashlib.sha256(archive.read()).hexdigest() != sys.argv[2]:
         raise SystemExit("source checksum mismatch")
 PY
+}
+case "$#" in
+    0)
+        curl -qfsSL --proto '=https' --proto-redir '=https' --connect-timeout 8 --max-time 90 \
+            --retry 1 --retry-max-time 30 "$url" -o "$tmp/source.tgz"
+        check_archive "$tmp/source.tgz" "$digest"
         tar -xzf "$tmp/source.tgz" -C "$tmp"
         src="$tmp/$engine-$version"
         export GIT_CEILING_DIRECTORIES="$tmp" CLANG_MODULE_CACHE_PATH="$tmp/modules"
@@ -54,3 +72,38 @@ esac
 python3 -B "$baseline" "$1" "$2"
 python3 -B "$lab/verify_award.py" "$1" "$2"
 python3 -B "$lab/verify_settlement.py" "$1" "$2"
+
+[ "$wallet" = yes ] || exit 0
+server=$1
+cli=$2
+if [ -n "${LAB_AWARD_PG:-}" ] && [ -n "${LAB_AWARD_DRIVER:-}" ]; then
+    pg=$LAB_AWARD_PG
+    driver=$LAB_AWARD_DRIVER
+else
+    case "$(uname -s)-$(uname -m)" in
+        Darwin-arm64)
+            target=darwin-arm64v8
+            checksum=19022eadefcbb09274519e88daa3cf3f5888d5fdd96beaf63922285970e6adc3 ;;
+        Linux-x86_64)
+            target=linux-amd64
+            checksum=5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810 ;;
+        *) echo 'requires macOS arm64 or Linux x86_64' >&2; exit 2 ;;
+    esac
+    artifact=embedded-postgres-binaries-$target
+    base=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/$artifact/17.8.0
+    jar="$tmp/$artifact-17.8.0.jar"
+    curl -qfsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 90 \
+        "$base/$artifact-17.8.0.jar" -o "$jar"
+    check_archive "$jar" "$checksum"
+    unzip -q "$jar" -d "$tmp/package"
+    set -- "$tmp"/package/*.txz
+    test "$#" -eq 1
+    pg="$tmp/pg"
+    mkdir "$pg"
+    tar -xJf "$1" -C "$pg"
+    driver="$tmp/deps"
+    python3 -m pip --disable-pip-version-check install --only-binary=:all: --no-cache-dir \
+        --retries 1 --timeout 15 --target "$driver" -r "$lab/../postgres-shipment-check-not-valid/requirements.txt"
+fi
+env -i PATH="$PATH" HOME="$tmp" TMPDIR="$tmp" LC_ALL=C PYTHONPATH="$driver" PYTHONNOUSERSITE=1 \
+    python3 -B "$lab/verify_wallet.py" "$pg" "$tmp" "$server" "$cli"

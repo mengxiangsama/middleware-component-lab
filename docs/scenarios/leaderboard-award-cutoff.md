@@ -10,13 +10,14 @@
 | 必须固定五席 | 示例按分数降序，同分时按数值 ID 降序，10 获得第五席。只在活动已约定这种规则时使用，其他规则需要对应的排序数据。 |
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
 | 结榜后要阻止迟到加分，审批后还要能恢复 | [封榜流水与审批记录](#durable-closure)锁定整期原始依据。适合人数有限、能提供独立截止序号的活动。 |
+| 名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
 
 ## 从运营预览到资格落库
 
 1. 结榜服务提供租户、活动、期次、不可复用的冻结版本和独立的应到人数。预览接口调用[只读脚本](../../labs/valkey-warehouse-leaderboard-ties/cutoff.lua)，一次核对人数、找第 K 项分数、检查候选规模并读取所有不低于该分的会员。名额有限也要先取全并列组。
 2. 在[确认服务](../../labs/valkey-warehouse-leaderboard-ties/award.py)中保留规则和候选。未提交时，缺榜、候选变动或超预算都不写资格。确认时在 SQLite 写锁内再查回执，保存本期唯一表头和逐人明细。并发同请求返回同一结果，换规则或版本不能重发一批。提交前失败用原请求重试，提交后即使榜单已删也能查回执。
-3. 本例只生成入围名单。外部奖励仍需要逐人幂等和对账。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
+3. 确认只生成入围名单。要给入围者逐人加分，见[发放中断后补齐](#points-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
 
 ## 运行与证据
 
@@ -39,3 +40,23 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 3. 资格任务按租户、活动、期次和审批请求号重试。审批后缓存丢失，从原冻结版恢复。资格已提交则直接查回执。[中断与竞争测试](../../labs/valkey-warehouse-leaderboard-ties/verify_settlement.py)覆盖审批后退出、写首行退出、提交后退出和并发审批。
 
 从仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis` 或将最后一个参数换成 `valkey`，依赖见上文。[2026-12-18 查账 SQL 和输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#durable-closure)分别联调 Redis 7.4.12 或 Valkey 8.1.12 与 SQLite 3.50.4，第一期审批后为 0 条资格，发布成功为 6 条，固定席位的第二期为 5 条。封榜输入与审核者为合成数据，未接外部审批、鉴权和实际发奖，不能证明上游没有同时漏报流水与截止序号。
+
+<a id="points-wallet"></a>
+## 排行榜的奖励积分发到一半，重跑怎样避免漏发或重复入账？
+
+**建议先查资格和逐人流水。** 活动给每位入围者固定 100 奖励积分，和比赛得分无关。假设六人中前三人已到账，队列又投了整期任务。若积分库能对每人使用唯一业务键，且一笔事务内能写流水和改余额，就从已发布的原名单找差额，只给后三人入账。不能按“第几行跑过”推断到账。
+
+| 已有条件 | 接入选择和代价 |
+| --- | --- |
+| 只需决定谁有资格 | 用[封榜和审批](#durable-closure)，Redis 或 Valkey 二选一。已批准但未发布时停止发放。 |
+| 资格和积分同在 MySQL | 对照[按资格补发](loyalty-grant-reconciliation.md)的同库事务，少维护一份跨库计划。该例验证手工补发，未接排行榜。 |
+| 已有独立的 PostgreSQL 奖励积分库 | 下述路径保留已完成的个人入账，整期允许短暂只发出一部分，前后两次对账要扫描租户流水。 |
+| 第三方只返回“受理”或无法查原号 | 保留待核对状态，先查渠道原始凭证。可对照[循环领奖回包丢失](repeatable-reward-claim.md#external-result-unknown)，榜单现金支付和第三方发放未验证。 |
+
+1. 排行服务用 Redis 生成候选，[结榜服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)在 SQLite 保存封榜、审批和资格。发放任务只传租户、活动、期次和审批号。[积分任务](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)在同一只读快照内查原审批及完整资格，只认已发布的席位。固定五席时第六名不领，删榜也不重新排名。
+2. 在 PostgreSQL 固定本期决议和每人分值，按会员核对席位、名次、积分，并对账专用余额。每人一笔事务，以租户、活动、期次、会员为唯一键。只有新流水才加分，账户不存在就回滚该笔。有人抢先占位，另查原记录，完全一致才认作重放。
+3. 中断或锁等待超时后，用原审批号限次退避重试。两份任务都读到缺项也由数据库去重。发完重新查整期名单和余额，全部一致才报告完成。异人占位、错金额、余额与流水不符时停发查因。已生效的积分需另走核实和补偿流程。
+
+在仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`。依赖上文的构建工具，另需非 root 用户、pip、unzip 和支持 xz 的 tar。[测试代码](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)和[接入、查账 SQL 与完整输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#points-wallet)可核对发放前后结果。
+
+2026-12-18，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2 本机联调。第一期从 3 笔恢复到 6 笔，第二期固定 5 笔，两期 1100 分。仅验证零初始余额、只入账的专用积分账户和单机合成数据。未验证 Valkey 到积分库、外部鉴权、真实商户渠道、断电或两库共同回档。

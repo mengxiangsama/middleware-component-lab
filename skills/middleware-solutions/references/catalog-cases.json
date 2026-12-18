@@ -3162,6 +3162,55 @@
     "nearby": {"index_cues": ["重发旧文案"], "scenarios": ["localized-promotion-template"]}
   },
   {
+    "question": "排行榜奖励发到一半服务停了，前面三位已经到账，剩下三位怎样补齐又不多发？",
+    "index_cues": ["排行榜奖励发到一半按人补积分"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "活动积分榜的名单已经审批了，资格还没发布，能不能先给大家加分？",
+    "index_cues": ["积分榜审批后未发布资格拒绝发分"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "两个任务同时补发同一期排行榜积分，遇到同一会员时怎么防止余额加两次？",
+    "index_cues": ["同一期榜单并发发奖按会员去重"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "榜单已发人数和总积分都能对上，获奖人却换了一位，还要补剩下的人吗？",
+    "index_cues": ["排行榜发奖总分人数相同但收款人错误"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "积分榜发放时会员余额还在，奖励流水却丢了，能当漏发直接补吗？",
+    "index_cues": ["排行榜积分到账流水丢失暂停补发"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "结榜发奖时已经查过账，另一个人又占了第四席，怎么避免把本人的奖励标记成已发？",
+    "index_cues": ["排行榜发放核对后席位被他人抢占"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "活动限制五席，两人并列第五，最后一位积分刚提交进程就退出，会给第六人再发吗？",
+    "index_cues": ["固定五席发分最后一笔提交后重试"],
+    "scenarios": ["leaderboard-award-cutoff"],
+    "evidence": ["labs/valkey-warehouse-leaderboard-ties/README.md", "labs/valkey-warehouse-leaderboard-ties/wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py", "labs/valkey-warehouse-leaderboard-ties/verify.sh"]
+  },
+  {
+    "question": "排行榜奖金打到第三方现金账户，渠道与本地账同时回档后，如何自动证明每个人曾经收款？",
+    "index_cues": ["排行榜现金渠道与本地账共同回档验真"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["排行榜奖励发到一半按人补积分"], "scenarios": ["leaderboard-award-cutoff"]}
+  },
+  {
     "question": "积分榜说最后一条是第八条，缺了第六条却多了第九条，人数和分数都一样，能结榜吗？",
     "index_cues": ["排行榜封榜流水缺号但总分人数相同"],
     "scenarios": ["leaderboard-award-cutoff"],
