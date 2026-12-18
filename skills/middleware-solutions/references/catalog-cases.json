@@ -7404,5 +7404,20 @@
       "labs/jdk-filelock-shipment-report/README.md",
       "labs/jdk-filelock-shipment-report/Verify.java"
     ]
+  },
+  {
+    "question": "物流费用三位小数不能出账，JSON_TABLE金额静默舍入怎么防止？",
+    "index_cues": [
+      "物流费用三位小数不能出账",
+      "JSON_TABLE金额静默舍入"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/mysql-json-table-shipment-fees/README.md",
+      "labs/mysql-json-table-shipment-fees/exact-fees.sql",
+      "labs/mysql-json-table-shipment-fees/verify_exact.py"
+    ]
   }
 ]

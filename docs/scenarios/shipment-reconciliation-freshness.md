@@ -113,3 +113,13 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 **建议怎么使用？** 业务源给一张运单分配单调修订号。ClickHouse 追加保存原始上报，先判断各修订的金额与取消状态是否一致，再查每张运单的最新修订。有最新冲突就不报合计，等业务源确认并提交更高修订。重投一致仍只算一次，0 元和取消不可混成一种状态。只有确认上报齐全之后，这个门禁才足以判断能否给出合计，它不能用来代替上面的班次缺报核对。
 
 [接入和实测命令](../../labs/clickhouse-versioned-shipments/README.md#amount-conflict-gate) · [追加表与视图](../../labs/clickhouse-versioned-shipments/amount-audit.sql) · [出账 SQL](../../labs/clickhouse-versioned-shipments/amount-report.sql) · [ClickHouse 22.8 实测](../../labs/clickhouse-versioned-shipments/verify_amount.py)。2,300 分 → 冲突不出账 → 修订后 2,400 分。未验证 CDC、实时补齐检查、分布式查询或生产发布。
+
+<a id="strict-fee-cents"></a>
+
+## 物流回调费用有 12.345，为什么报表却出了 12.10？
+
+**解决什么问题？** 运费 12.345 加上折扣 −0.25，按两位小数直接读可能舍入后继续结算。如果合同只允许到分，应阻止出账，不用警告代替失败。
+
+**建议怎么使用？** MySQL 先用 `JSON_TABLE` 定位原数组项，再检查数值类型、允许的小数位和范围；验完才转金额。坏费用不给总额，明确无费用与上报缺项分别处理。这里只核对数据库保存后的数值，不验证供应商原始字节或币种。
+
+[表结构、接入和命令](../../labs/mysql-json-table-shipment-fees/README.md#exact-cents) · [SQL](../../labs/mysql-json-table-shipment-fees/exact-fees.sql) · [MySQL 8.0 实测](../../labs/mysql-json-table-shipment-fees/verify_exact.py)。原转换给 12.10 和警告，门禁拒绝；正常账单得 12.05。

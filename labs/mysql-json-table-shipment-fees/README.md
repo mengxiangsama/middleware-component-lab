@@ -39,3 +39,32 @@ python3 labs/mysql-json-table-shipment-fees/verify.py
 - [MySQL 8.4 JSON 数据类型](https://dev.mysql.com/doc/refman/8.4/en/json.html)
 - [MySQL 8.4.13.1 版本说明](https://dev.mysql.com/doc/relnotes/mysql/8.4/en/news-8-4-13-1.html)
 - [MySQL Docker 官方镜像](https://hub.docker.com/_/mysql)
+
+<a id="exact-cents"></a>
+
+## 费用带三位小数，为什么严格转换也会出账？
+
+**解决什么问题？** 同一张物流账单上报运费 ¥12.345 和折扣 −¥0.25。合同只允许到分。直接把 JSON 拆成两位小数，即使用 `ERROR ON ERROR`，MySQL 也可能只警告并给出 ¥12.10，后台因此误把未核定账单当成已核对。
+
+**怎么使用？** 对已识别批次的单币种费用，在原始 JSON 表建立唯一批次 ID。先用 `JSON_TABLE` 取真实数组下标，再从原 JSON 取值、判断类型和金额范围。通过后才转 `DECIMAL(12,2)`，[完整查询](exact-fees.sql)同一条语句给出总额与异常项数。最小建表：
+
+```sql
+CREATE TABLE fee_batch (
+  batch_id INT PRIMARY KEY,
+  payload JSON NOT NULL
+) ENGINE=InnoDB;
+```
+
+1. 本例的合同只接收 JSON 数值；不自动接收上面宽松教程里的字符串折扣。按 MySQL 保存后的数值表示，整数部分最多十位、小数最多两位、允许负折扣，不猜额外的小数舍入规则。这不是对供应商原始字节的校验：JSON 列可能规范化小数、指数、重复键等。要精确保留原写法，先存原响应并在入库前校验，或约定直接传整数分。
+2. 单条费用缺失、为 null、类型不符或超精度，本批 `BAD_FEE`，整批总额为 NULL。费用数组字段缺失或形状错误是 `BAD_ARRAY`，也不出账。仅在接口合同明确“空数组代表已确认无费用”时，才把显式 [] 当 0；明确数值 0 是有效项。
+3. 只在 `READY` 时消费总额。查错用批次号与数组位置回到原始回调。例程未合并同一运单的重复通知或多版本、没有判断币种和账单是不是已齐全；这些应由业务入口另行确认。
+
+Linux x86_64、非 root，准备 Python 3/pip、curl、dpkg-deb、sha256sum。从仓库根运行：
+
+```sh
+sh labs/mysql-json-table-shipment-fees/verify-exact.sh
+```
+
+[验证](verify_exact.py)在 MySQL 8.0.46 中用严格 SQL 模式实测。对照转换仍给 12.10 与警告，门禁拒绝 12.345，正常 12.30 − 0.25 得 12.05。10 组账单同时核对超范围、空数组、缺数组、零元、缺值、显式 null、错误类型和接近十位金额上限的 1 分差。未验证真实承运商、原始报文字面格式、其他币种或跨版本接入。
+
+参考 [MySQL 8.0 JSON_TABLE](https://dev.mysql.com/doc/refman/8.0/en/json-table-functions.html) · [JSON 类型函数](https://dev.mysql.com/doc/refman/8.0/en/json-attribute-functions.html)。
