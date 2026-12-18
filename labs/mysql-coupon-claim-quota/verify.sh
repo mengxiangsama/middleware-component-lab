@@ -3,6 +3,7 @@ set -eu
 case "${1:-}" in
     "") test "$#" -eq 0; entry=check.py ;;
     --validity) test "$#" -eq 1; entry=verify_validity.py ;;
+    --consent) test "$#" -eq 1; entry=verify_consent.py ;;
     --audience) test "$#" -eq 1; entry=verify_audience.py ;;
     *) exit 2 ;;
 esac
@@ -23,7 +24,7 @@ case "$(uname -s):$(uname -m)" in
     Darwin:arm64) . "$here/mysql-macos-env.sh" ;;
     *) echo "Requires Linux x86_64 or macOS arm64" >&2; exit 2 ;;
 esac
-if test "$entry" = verify_audience.py; then
+if test "$entry" = verify_audience.py || test "$entry" = verify_consent.py; then
     dep=RoaringBitmap-1.6.29.jar
     if test -n "${LAB_ROARING_JAR:-}"; then
         cp "$LAB_ROARING_JAR" "$tmp/$dep"

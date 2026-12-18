@@ -18,13 +18,20 @@ COLLISION = 2**32 + 12
 OK = (1, 1, 0, 0, 0)
 
 
-def shortlist(cur, campaign):
+def snapshot(cur, campaign, policy):
     # One row per member in a single consistent read. No locks held during Java work.
-    cur.execute("""SELECT member_id, returning_user, consented, refunded, test_user, blocked
+    cur.execute("""SELECT member_id, returning_user, consented, refunded, test_user, blocked, consent_version
                    FROM campaign_audience JOIN campaign USING (tenant, campaign_id)
-                   WHERE tenant=7 AND campaign_id=%s AND targeted=1""", (campaign,))
-    rows = cur.fetchall()
-    payload = "".join("\t".join(map(str, row)) + "\n" for row in rows)
+                   WHERE tenant=7 AND campaign_id=%s AND targeted=%s""", (campaign, policy))
+    return cur.fetchall()
+
+
+def shortlist(cur, campaign):
+    return select_members(snapshot(cur, campaign, 1))
+
+
+def select_members(rows):
+    payload = "".join("\t".join(map(str, row[:6])) + "\n" for row in rows)
     result = subprocess.run(
         ["java", "-Djava.awt.headless=true", "-cp", os.environ["AUDIENCE_CP"],
          "io.github.middlewarelab.roaringaudience.ReturnAudience"],
@@ -74,7 +81,9 @@ def seed(cur):
         if sql.strip():
             cur.execute(sql)
     cur.execute("INSERT INTO campaign VALUES (7,1,2,1,0,1),(7,2,1,1,0,1),(7,3,1,1,0,0),(8,1,2,1,0,1)")
-    cur.executemany("INSERT INTO campaign_audience VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", [
+    cur.executemany("""INSERT INTO campaign_audience
+                       (tenant,campaign_id,member_id,returning_user,consented,refunded,test_user,blocked)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", [
         (7, 1, 12, *OK), (7, 1, HIGH, *OK), (7, 1, MAX_ID, *OK), (7, 1, 99, *OK),
         (7, 1, COLLISION, 1, 1, 1, 0, 0),  # low 32 bits are 12
         (7, 1, 13, 1, 0, 0, 0, 0), (7, 1, 14, 0, 1, 0, 0, 0),

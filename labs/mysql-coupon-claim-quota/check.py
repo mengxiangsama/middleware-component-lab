@@ -14,7 +14,7 @@ from verify import interrupt, main
 HERE = Path(__file__).resolve().parent
 
 
-def claim(cur, campaign, member, request, *, require_targeted=False):
+def claim(cur, campaign, member, request, *, require_targeted=False, batch=None):
     scope = (7, campaign)
     # Common lock order for all issuance sources sharing this campaign.
     cur.execute("""SELECT issue_limit, member_limit, issued_count, targeted FROM campaign
@@ -23,6 +23,10 @@ def claim(cur, campaign, member, request, *, require_targeted=False):
     if policy is None:
         return "not_found", None
     supply, cap, issued, targeted = policy
+    if batch is not None and (type(batch) is not int or not 0 < batch < 2**64):
+        raise ValueError("positive integer batch ID required")
+    if batch is not None and targeted != 2:
+        return "wrong_policy", None
     if require_targeted and not targeted:
         return "not_targeted", None
     if targeted and (type(member) is not int or not 0 < member < 2**64):
@@ -35,11 +39,23 @@ def claim(cur, campaign, member, request, *, require_targeted=False):
 
     if targeted:
         # An old batch can identify a candidate, never authorize a new grant.
-        cur.execute("""SELECT returning_user, consented, refunded, test_user, blocked
+        cur.execute("""SELECT returning_user, consented, refunded, test_user, blocked, consent_version
                        FROM campaign_audience
                        WHERE tenant=%s AND campaign_id=%s AND member_id=%s FOR UPDATE""", (*scope, member))
-        if cur.fetchone() != (1, 1, 0, 0, 0):
+        current = cur.fetchone()
+        if not current or current[:5] != (1, 1, 0, 0, 0):
             return "ineligible", None
+        if targeted == 2:
+            if batch is None:
+                return "batch_required", None
+            cur.execute("""SELECT consent_version FROM audience_candidate
+                           WHERE tenant=%s AND campaign_id=%s AND batch_id=%s
+                             AND member_id=%s FOR UPDATE""", (*scope, batch, member))
+            candidate = cur.fetchone()
+            if candidate is None:
+                return "not_selected", None
+            if candidate[0] != current[5]:
+                return "stale_consent", None
 
     cur.execute("""SELECT claimed_count FROM member_claims
                   WHERE tenant=%s AND campaign_id=%s AND member_id=%s FOR UPDATE""", (*scope, member))
@@ -56,8 +72,8 @@ def claim(cur, campaign, member, request, *, require_targeted=False):
                   WHERE tenant=%s AND campaign_id=%s AND member_id=%s""", (*scope, member))
     else:
         cur.execute("INSERT INTO member_claims VALUES (%s,%s,%s,1)", (*scope, member))
-    cur.execute("""INSERT INTO entitlement(tenant,campaign_id,request_id,member_id)
-                   VALUES (%s,%s,%s,%s)""", (*scope, request, member))
+    cur.execute("""INSERT INTO entitlement(tenant,campaign_id,request_id,member_id,source_batch)
+                   VALUES (%s,%s,%s,%s,%s)""", (*scope, request, member, batch))
     return "issued", cur.lastrowid
 
 

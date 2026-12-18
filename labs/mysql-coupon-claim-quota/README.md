@@ -55,12 +55,12 @@ sh labs/mysql-coupon-claim-quota/verify.sh
 
 **解决什么问题？** 一次活动每人一张、总计两张。名单算好后仍会有人退出。退出已提交就不能再给他发新券，发过的原请求必须能找回同一张券，失败不占额度。
 
-**建议怎么使用？** 以发券事务内的当前资格为准。如果五个标志都在一张小表里，优先用 SQL 直接筛候选，沿用下述复核。已有批量集合运算时可用[位图筛选](../roaring-bitmap-coupon-audience/README.md#targeted-audience)。本例实测后者，完整复制数据有成本，没有做吞吐比较。要求按报名瞬间冻结名单的活动应另存版本。
+**建议怎么使用？** 以发券事务内的当前资格为准。如果五个标志都在一张小表里，优先用 SQL 直接筛候选，沿用下述复核。已有批量集合运算时可用[位图筛选](../roaring-bitmap-coupon-audience/README.md#targeted-audience)。本例实测后者，完整复制数据有成本，没有做吞吐比较。若重新同意必须重新入选，见[按同意版本发券](#consent-generation)。
 
 1. 用[空库表结构](schema.sql)显式区分普通和定向活动，创建后固定类型。每租户、活动、会员只保留一行资格。业务端负责把回流、同意、退款、测试、屏蔽事实准确写入同库。示例仅用合成数据，未验旧表迁移。
 2. [联调脚本](verify_audience.py) 的 `shortlist` 在发券事务外按租户和活动一次读取，经标准输入送 Java。只保留回流且同意、未退款、非测试、未屏蔽的会员。任务端用可信身份生成 `return:<十进制会员号>`，在该租户和活动内跨批次复用。不同入口需协调请求号空间，不能让客户端指定身份。
 3. 每人一次 `dispatch`。在[发券入口](check.py)先锁活动，定向任务传入普通活动就拒绝。查原请求，同人返回原券，换人报冲突。新请求只要活动是定向的，都用主键锁读资格，缺行或任一标志不符即拒绝。通过后才检查额度，同事务提交会员计数、总量和券。撤回也先锁活动再改该会员行。活动热点会串行。
-4. 先撤回并提交，即使旧快照看见同意也拒发。撤回回滚则资格仍在。先发券并提交，随后退出只阻止新发，原券不撤销。提交前断连回滚后以原键重试。若提交结果不明，先查成功回执再按原键重试，不能从刷新后的名单推断谁领过。拒绝不落成功回执，重新同意后可能改变结果。未验证提交响应丢失、再次同意的批次隔离、跨库延迟、发放顺序公平性或外部通知。
+4. 先撤回并提交，即使旧快照看见同意也拒发。撤回回滚则资格仍在。先发券并提交，随后退出只阻止新发，原券不撤销。提交前断连回滚后以原键重试。若提交结果不明，先查成功回执再按原键重试，不能从刷新后的名单推断谁领过。拒绝不落成功回执，重新同意后可能改变结果。这条当前资格路径不隔离再次同意前后的批次。未验证提交响应丢失、跨库延迟、发放顺序公平性或外部通知。
 
 在仓库根目录以普通用户运行，依赖见上文，另需 JDK 17+。脚本校验下载的位图包，编译 Java，启动本机临时 MySQL，自动检查 TLS、隔离级别、真实锁等待和三账，然后清理。无需连接已有库。
 
@@ -89,3 +89,52 @@ PASS withdrawal rolled back: uint64 max issued and replayed once
 PASS disconnect before commit rolled back; grant before withdrawal kept original receipt only
 PASS refreshed candidates (99, 18446744073709551615) issued members (9223372036854775808, 18446744073709551615) counts=2/2
 ```
+
+<a id="consent-generation"></a>
+## 会员重新同意后，旧批次能否继续发券？
+
+**解决什么业务问题？** 昨晚圈人时会员已同意，今天先退出、又重新报名。任务重试看到的仍是同意。活动若要求每次新报名都重新入选，就需要辨认当时是哪一次同意。
+
+**建议怎么使用？** 和业务方先确认撤回是否永久终止旧批次对该会员的发放资格。允许按发券当下判断时，保留[当前资格方案](#targeted-audience)，无需持久化候选。要求重新入选时，选下述严格模式，代价是保存每批名单并维护同意变更历史的版本号。两者都复核当前退款等排除条件。简单人群可以用 SQL 计算，本次实测沿用 Java 位图链路。
+
+### 接入顺序
+
+1. [空库建表](schema.sql)时固定活动策略 `targeted`。0 为普通，1 只看当前资格，2 还要同一授权版本。所有修改资格的入口按活动、会员行的顺序加锁。以同库有效事实为准，`consented` 每次切换由触发器推进 `consent_version`，重复写同一值不推进。所有模式下资格行都禁止改主键或删除重建，撤回写 0。不能靠删除数据重置版本。
+2. [freeze](verify_consent.py) 在写事务开始前，用自动提交连接的[同一次查询](verify_audience.py)取五个标志和版本，再将会员号及标志交给 [RoaringBitmap](../roaring-bitmap-coupon-audience/README.md#targeted-audience)。只按返回的 ID 从原快照取版本。批次头和明细同事务写入，空名单也保留头。批号由可信任务分配，租户和活动内唯一。提交后按只读名单使用。触发器拒绝修改活动策略以及改写或删除已入选的明细。仍要限制写入权限，只有建批流程可插入明细，不能另向旧批次追加成员。重复建批会冲突，应按原批号查库续跑，禁止用新快照覆盖。未成功持久化的名单不可投递。
+3. 在[统一发券事务](check.py)传入批号。锁定活动后先按原请求查回执。对同一会员，`return:<会员号>` 跨批次保持不变，已成功时返回原券，`source_batch` 仍指首次成功批次。换人返回冲突。首次发放锁读当前资格，核对租户、活动、批号、会员及同意版本。缺批号、未入选、版本过期分别返回 `batch_required`、`not_selected`、`stale_consent`，均不扣额度。只有全部通过才更新个人和活动计数并发券。
+4. 旧版本失效后不能替旧任务改绑新版本。重新圈人并分配新批号，未领者才可新发。断连后先按原请求查回执，若未提交则重试时再次判断资格。原请求查回不表示该批次又获准发券。撤回不自动作废已发券。实测会员 12 用批次 10 的原请求重放，查回批次 13 发出的券，不能计入批次 10 的发放量。
+5. 同意版本只跟踪退出和重新同意。退款等其他标志按发券时的值复核。实验中会员 99 入选后退款被拒，清除退款标志后原批次可发，演练随即回滚。若退款要永久作废旧名单，也需为该条件记录变更并参与比对。
+
+### 运行与核对
+
+普通用户、Python 3.9+、curl、JDK 17+。在仓库根运行，复用[脚本](verify.sh)的临时 MySQL 与位图依赖。合成租户 7 里，活动 1 为当前资格对照，活动 4 为严格模式，活动 5 检查空名单和活动隔离。初始都没有已发券。
+
+```sh
+sh labs/mysql-coupon-claim-quota/verify.sh --consent
+```
+
+脚本自动查账。手工复核可在 `exercise` 末尾用同库观察连接执行以下查询，退出后临时实例自动删除。活动 4 的两张券分别来自批次 13 和 10，会员各计一次，活动总数为 2。
+
+```sql
+SELECT e.member_id,e.source_batch,m.claimed_count,c.issued_count
+FROM entitlement e JOIN member_claims m USING(tenant,campaign_id,member_id)
+JOIN campaign c USING(tenant,campaign_id)
+WHERE e.tenant=7 AND e.campaign_id=4 ORDER BY e.member_id;
+```
+
+2026-12-18，macOS 26.5 arm64、JDK 21.0.5、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB REPEATABLE READ（回环 TLS）、RoaringBitmap 1.6.29。两次独立实例得到相同结果。真实等待通过 `performance_schema.data_lock_waits` 确认，包含变更提交、回滚及两批同时发放。会员 12 在快照后先撤回再同意，旧批冻结版本 1，当前版本 3。第二次竞争中旧读视图为 3，锁读为 5。另一会员取无符号 64 位最大值，授权未变。
+
+```text
+PASS current eligibility: old list issued after 1 -> 0 -> 1
+PASS frozen=1 current=3 stale_consent; reused, missing or foreign batch blocked; 0/0
+PASS policy downgrade and candidate rewrite/delete rejected; original batch stale
+PASS delete and identity change rejected; current refund overrides frozen selection
+PASS refund flag cleared: same batch eligible again; probe rolled back
+PASS old snapshot v3 waited for v5 and refused; precommit disconnect left 0/0
+PASS rollback kept v5; batch 10 replay found the original coupon from batch 13
+PASS concurrent batches 10/14: uint64 max issued once; sources 12=13 max=10; 2/2
+```
+
+单活动锁会串行，名单全量读取占用内存。仅覆盖同库、活动策略固定、名单不可变、资格按顺序写入的前提。未验证历史迁移、外部撤回延迟或乱序、灾备回退、数据清退与提交响应丢失。若事实源在外部，先确认变更是否已同步，不能凭本地版本承诺立即停发。
+
+[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [触发器](https://dev.mysql.com/doc/refman/8.0/en/trigger-syntax.html)

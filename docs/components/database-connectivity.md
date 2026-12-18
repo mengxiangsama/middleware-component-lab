@@ -248,7 +248,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [箱子换版后补审计](../scenarios/box-gift-transaction-boundary.md#recover-audit)用同事务待办保留原奖品。跳过锁时新版可以先完成，空结果仍需后续补扫。
 
-[定向发券与撤回](../scenarios/coupon-claim-quota.md#targeted-audience)在事务中区分已发回执与新发资格，防止旧名单误发。
+[定向发券与撤回](../scenarios/coupon-claim-quota.md#targeted-audience)在事务中区分已发回执与新发资格，撤回后重新同意见[冻结授权版本](../scenarios/coupon-claim-quota.md#consent-generation)。
 
 [优惠券限领与总量](../../labs/mysql-coupon-claim-quota/README.md)：单活动锁下同时验证原请求回执、会员额度和发行总量。
 [发券时保存有效期](../../labs/mysql-coupon-claim-quota/README.md#grant-validity)：滚动与固定截止、编辑模板后的原券回执及到期边界。

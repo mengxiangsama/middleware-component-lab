@@ -4,7 +4,7 @@ CREATE TABLE campaign (
   issue_limit INT UNSIGNED NOT NULL,
   member_limit INT UNSIGNED NOT NULL,
   issued_count INT UNSIGNED NOT NULL DEFAULT 0,
-  targeted TINYINT NOT NULL CHECK (targeted IN (0, 1)),
+  targeted TINYINT NOT NULL CHECK (targeted IN (0, 1, 2)),
   PRIMARY KEY (tenant, campaign_id),
   CHECK (issue_limit>0 AND member_limit>0 AND issued_count<=issue_limit)
 ) ENGINE=InnoDB;
@@ -25,6 +25,7 @@ CREATE TABLE entitlement (
   campaign_id BIGINT UNSIGNED NOT NULL,
   request_id VARBINARY(64) NOT NULL,
   member_id BIGINT UNSIGNED NOT NULL,
+  source_batch BIGINT UNSIGNED NULL,
   UNIQUE KEY original_request (tenant, campaign_id, request_id),
   FOREIGN KEY (tenant,campaign_id) REFERENCES campaign(tenant,campaign_id)
 ) ENGINE=InnoDB;
@@ -35,6 +36,7 @@ CREATE TABLE campaign_audience (
   campaign_id BIGINT UNSIGNED NOT NULL,
   member_id BIGINT UNSIGNED NOT NULL CHECK (member_id > 0),
   returning_user TINYINT NOT NULL CHECK (returning_user IN (0,1)),
+  consent_version BIGINT UNSIGNED NOT NULL DEFAULT 1 CHECK (consent_version>0),
   consented TINYINT NOT NULL CHECK (consented IN (0,1)),
   refunded TINYINT NOT NULL CHECK (refunded IN (0,1)),
   test_user TINYINT NOT NULL CHECK (test_user IN (0,1)),
@@ -42,3 +44,42 @@ CREATE TABLE campaign_audience (
   PRIMARY KEY (tenant, campaign_id, member_id),
   FOREIGN KEY (tenant,campaign_id) REFERENCES campaign(tenant,campaign_id)
 ) ENGINE=InnoDB;
+
+-- 0 = ordinary, 1 = current eligibility, 2 = current eligibility and same consent.
+CREATE TRIGGER consent_transition BEFORE UPDATE ON campaign_audience
+FOR EACH ROW SET NEW.consent_version =
+  IF(NEW.tenant=OLD.tenant AND NEW.campaign_id=OLD.campaign_id AND NEW.member_id=OLD.member_id,
+     OLD.consent_version + (NEW.consented <> OLD.consented), 0);
+
+CREATE TRIGGER retain_consent BEFORE DELETE ON campaign_audience
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Withdraw consent instead of deleting the row';
+
+CREATE TABLE audience_batch (
+  tenant BIGINT UNSIGNED NOT NULL,
+  campaign_id BIGINT UNSIGNED NOT NULL,
+  batch_id BIGINT UNSIGNED NOT NULL CHECK (batch_id > 0),
+  PRIMARY KEY (tenant, campaign_id, batch_id),
+  FOREIGN KEY (tenant, campaign_id) REFERENCES campaign(tenant, campaign_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE audience_candidate (
+  tenant BIGINT UNSIGNED NOT NULL,
+  campaign_id BIGINT UNSIGNED NOT NULL,
+  batch_id BIGINT UNSIGNED NOT NULL,
+  member_id BIGINT UNSIGNED NOT NULL,
+  consent_version BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (tenant, campaign_id, batch_id, member_id),
+  FOREIGN KEY (tenant, campaign_id, batch_id) REFERENCES audience_batch(tenant, campaign_id, batch_id),
+  FOREIGN KEY (tenant, campaign_id, member_id) REFERENCES campaign_audience(tenant, campaign_id, member_id)
+) ENGINE=InnoDB;
+
+-- Changing issuance policy in place would let a caller bypass batch checks.
+-- An invalid value fails the existing CHECK rather than silently changing policy.
+CREATE TRIGGER retain_policy BEFORE UPDATE ON campaign
+FOR EACH ROW SET NEW.targeted = IF(NEW.targeted=OLD.targeted, OLD.targeted, -1);
+
+CREATE TRIGGER fixed_selection BEFORE UPDATE ON audience_candidate
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Create another batch instead of editing a candidate';
+
+CREATE TRIGGER retain_selection BEFORE DELETE ON audience_candidate
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Keep the original candidate for retries';

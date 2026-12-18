@@ -4215,6 +4215,49 @@
     "nearby": {"index_cues": ["商品标题供应商版本不能跨源比大小"], "scenarios": ["product-title-search"]}
   },
   {
+    "question": "回流用户撤回后又勾选同意，昨晚导出的旧名单还能继续发券吗？",
+    "index_cues": ["回流发券撤回又同意后旧名单失效"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "活动圈人和跑位图之间，会员先退出又重新报名，如何避免旧批次带上新授权？",
+    "index_cues": ["发券圈人时冻结同意版本"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "发券任务出了故障，能用原批次号重新圈一遍人覆盖之前的名单吗？",
+    "index_cues": ["定向发券旧批号禁止重建"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "旧任务查到一张券，怎样知道原来是哪次圈人真正发的？",
+    "index_cues": ["跨批次查回原券和实际发放批次"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "会员同意状态看上去没变，但发券线程等锁时授权已更新，该怎么处理？",
+    "index_cues": ["定向发券等锁后核对授权代次"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "两个回流名单都有同一个会员，同时发放如何只给一张？",
+    "index_cues": ["回流券新旧批次同时发放"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/verify_audience.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "外部授权中心撤回消息还没到 MySQL，能保证定向发券立即停发吗？",
+    "index_cues": ["跨系统撤回尚未同步时保证零误发"],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {"index_cues": ["回流发券撤回又同意后旧名单失效"], "scenarios": ["coupon-claim-quota"]}
+  },
+  {
     "question": "回流会员定向发券，名单导出后有人撤回同意，旧批次怎么避免继续发？",
     "index_cues": ["回流发券名单生成后撤回同意"],
     "scenarios": ["coupon-claim-quota"],

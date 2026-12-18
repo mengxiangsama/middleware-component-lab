@@ -30,4 +30,13 @@
 
 [资格与额度表](../../labs/mysql-coupon-claim-quota/schema.sql)按租户和活动隔离。[批处理入口](../../labs/mysql-coupon-claim-quota/verify_audience.py)把会员号和五个标志交给 [Java 筛选](../../labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java)，回流与同意取交集，剔除退款、测试和屏蔽。[边界测试](../../labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)覆盖无符号大号。[发券事务](../../labs/mysql-coupon-claim-quota/check.py)与撤回都先锁活动。误投普通活动要拒绝。按会员生成稳定请求号，先查原回执，再对新发锁读当前资格。撤回先提交则拒发，撤回回滚仍可领，发券先提交则保留原券。提交前断连按原键重试，重新拉名单不能替代查回执。
 
-从仓库根目录调用[验证脚本](../../labs/mysql-coupon-claim-quota/verify.sh)，执行 `sh labs/mysql-coupon-claim-quota/verify.sh --audience`。普通用户、Python 3、curl、JDK 17+，使用独立临时库。2026-12-18 在 macOS arm64、JDK 21.0.5、PyMySQL 1.1.2、RoaringBitmap 1.6.29 与 MySQL 8.0.46 实测，四名候选中两名大号各得一张，活动已发 2，撤回的 12 和售罄时的 99 均未领。[命令、查账与实测输出](../../labs/mysql-coupon-claim-quota/README.md#targeted-audience)含依赖和限制。未验证跨系统撤回、再次同意后的旧批次策略或生产吞吐。
+从仓库根目录调用[验证脚本](../../labs/mysql-coupon-claim-quota/verify.sh)，执行 `sh labs/mysql-coupon-claim-quota/verify.sh --audience`。普通用户、Python 3、curl、JDK 17+，使用独立临时库。2026-12-18 在 macOS arm64、JDK 21.0.5、PyMySQL 1.1.2、RoaringBitmap 1.6.29 与 MySQL 8.0.46 实测，四名候选中两名大号各得一张，活动已发 2，撤回的 12 和售罄时的 99 均未领。[命令、查账与实测输出](../../labs/mysql-coupon-claim-quota/README.md#targeted-audience)含依赖和限制。跨系统撤回和生产吞吐未验证。再次同意时见[旧批次处理](#consent-generation)。
+
+<a id="consent-generation"></a>
+## 回流用户撤回又重新同意，旧名单还能发券吗？
+
+**先看授权范围。** 若只要求发放时符合资格，原方案允许再次同意后按旧名单发券。若退出即终止原报名，建议在圈人时冻结同意版本。多一份批次存储，换来可查的发放来源。普通抢券无需引入这条流程。
+
+1. [建表](../../labs/mysql-coupon-claim-quota/schema.sql)时固定 `targeted=2`，同意状态每次切换都推进版本。[同一次查询](../../labs/mysql-coupon-claim-quota/verify_audience.py)读取标志与版本，RoaringBitmap 只计算候选人。用 [freeze](../../labs/mysql-coupon-claim-quota/verify_consent.py) 保存原版本，不能等位图算完再补读。批号重复时查原批次，不重建。只允许建批流程写入候选，防止事后追加成员。
+2. [发券事务](../../labs/mysql-coupon-claim-quota/check.py)先按原请求找回执。新发必须锁读当前资格，并匹配同活动、同批次的会员和版本。发放前已撤回又同意则返回 `stale_consent`，不扣额度，重新圈人后用新批次继续。重试保留原请求号，已成功只查回原券，可从券记录核对首发批号，不再次占用。已发券的作废另行处理。
+3. 普通用户、Python 3.9+、curl、JDK 17+，从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --consent`。[2026-12-18 实测与查账](../../labs/mysql-coupon-claim-quota/README.md#consent-generation)中 MySQL 8.0.46 和 RoaringBitmap 1.6.29 真实联调。旧版本 1 与当前 3 不符时为 0 张，变更回滚后原批仍有效，跨批并发后两名会员共 2 张。批次 10 查回批次 13 发出的券，实际发放来源仍记 13。同意版本只跟踪同意状态，退款等条件按当前值判断。仅验证同库合成数据，未覆盖外部授权中心同步延迟。
