@@ -6470,3 +6470,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 选题：同步 main 后读首页、组件、场景、Skill 和近期提交。原 LTV 覆盖天数与付款完整性，但缺按 APP 筛选后日期标签丢失的验证，区别于近期 SKU 复制与支付分类。参考 [MySQL JOIN](https://dev.mysql.com/doc/refman/8.0/en/join.html)、[GROUP BY](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html)和 [MySQL 8.0.46 官方测试](https://github.com/mysql/mysql-server/tree/mysql-8.0.46/mysql-test/t)。
 - 实测：OpenAI 云 Debian 13.7 x86_64、CPython 3.12.16/PyMySQL 1.1.2、MySQL 8.0.46 开启 ONLY_FULL_GROUP_BY。初稿同名 day 列歧义后改为带别名的连接；`sh labs/mysql-cohort-payment-ltv/verify.sh --channels` 两次及原 `verify.sh` 回归通过。APP 无新增保留日期，真实未归因独立；APP 首日 ¥9.00 人均 ¥4.50、两天 ¥10.00 人均 ¥5.00，分母 2 不变；WEB 零消费是真零，注册或付款来源未齐显示待统计。输出全部约定窗口的长表，未验证 Quick BI 参数、图表渲染、真实数据或大样本。
 - 检索与清理：55 场景、963 用例、Skill 元数据、项目发现有／无、shell 语法均通过，未调用模型。停止本轮 MySQL，删除临时数据、下载包及驱动；JAR 基线无差异，无 Docker 镜像、不清共享缓存、不做 prune。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c7801fd9b593883739e60f280b632a23a05373da)。
+
+## 2026-12-18 23:00 北京时间 · 会员合并后全站新增少一人，商城首付为什么没变
+
+- [首付日报](scenarios/first-payment-cohort.md#identity-history)原先要求统一会员键。遇到老号上月抽赏、新号本月首购，直接按原号会多计一名全站新增。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0940e4daea412acbabe62912aecf8488fb6971d4)保留原账号，按所查批次的核准归属重算全部有效历史，支持后批拆回。注册日按组内资料齐全后的最早日计算。
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4，首次在线安装连接中断，重试下载 PyPI wheel 并核对 SHA-256 后从临时目录安装。仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`，见[示例、SQL 与读回证据](../labs/duckdb-first-payment-scopes/README.md#identity-history)。文件库只读重开逐日核对六批。前三版 12 月 1 日付费人数 2 → 1 → 2，全站首付 1 → 0 → 1，商城首付始终 1。后续同批撤销、补齐注册日、未付账号注册日改早，注册日付费人数 0 → 1 → 0。
+- 未知账号、链、环、重复归属整批回滚，已有四笔付款未变。验证读快照、拆回、换序重送与漏传冲突。修正初稿把字符串误拆成两个账号的情况。八组隔离反例均触发断言，恢复后通过。原首付、撤销与注册日脚本回归，文档短例和 SQL 单独实跑。根项目 Maven verify 通过 11 项，跳过 3 项。只测本机单写者合成输入，不含身份判定、逐笔拆人、真实看板或 MySQL 联调。
+- 同步保留渠道 LTV 的两笔并发提交，逐行比对后重跑完整示例与检索。Skill 格式、链接、55 个场景和 970 个标注问题检查通过。独立检索从两号误合并找到中间版、示例和实测，原号和归属历史已丢时不建议自动还原。另抽查渠道 LTV、支付对账、留存、发货、库存与关单。未安装或调用客户端 Skill。
+- 本轮测试进程已退出，临时文件库、对照副本、依赖包与构建产物已清理。Docker 只读核对，镜像、容器和卷与基线一致，一条网络 ID 变化，未干预。
