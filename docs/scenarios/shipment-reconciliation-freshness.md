@@ -123,3 +123,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 **建议怎么使用？** MySQL 先用 `JSON_TABLE` 定位原数组项，再检查数值类型、允许的小数位和范围；验完才转金额。坏费用不给总额，明确无费用与上报缺项分别处理。这里只核对数据库保存后的数值，不验证供应商原始字节或币种。
 
 [表结构、接入和命令](../../labs/mysql-json-table-shipment-fees/README.md#exact-cents) · [SQL](../../labs/mysql-json-table-shipment-fees/exact-fees.sql) · [MySQL 8.0 实测](../../labs/mysql-json-table-shipment-fees/verify_exact.py)。原转换给 12.10 和警告，门禁拒绝；正常账单得 12.05。
+
+<a id="restic-freight-close"></a>
+
+## 月结备份有快照没回执，能用 latest 对账吗？
+
+**不能把写入最新快照当本次封账。** 运费和回执必须配套时，先固定独立文件清单，再同时核对 Restic 的退出码和按准确 ID 恢复的内容。失败保留旧版供历史核对，本批标待处理，不发布不完整数据。这个方案核对归档内容；任务是否按时提交仍看业务回执或班次监控。
+
+2026-12-18，Restic 0.20.0 本地仓库实测：读失败时退出 3 但产出 ID，最新快照只有 ¥13.45 运费；文件本来缺失时即使退出 0 也拒绝。补齐后确认两文件 SHA-256 摘要，原 ¥11.20 仍可按 ID 恢复。[依赖、接入和证据](../../labs/restic-freight-close-gate/README.md) · [实际运行与断言](../../labs/restic-freight-close-gate/verify.py)。

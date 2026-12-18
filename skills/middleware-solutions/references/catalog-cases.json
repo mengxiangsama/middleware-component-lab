@@ -7587,5 +7587,19 @@
       "labs/etcd-packing-station-lease/README.md",
       "labs/etcd-packing-station-lease/verify.py"
     ]
+  },
+  {
+    "question": "月结备份有快照没回执，Restic退出3仍产出ID能用最新快照吗？",
+    "index_cues": [
+      "月结备份有快照没回执",
+      "Restic退出3仍产出ID"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/restic-freight-close-gate/README.md",
+      "labs/restic-freight-close-gate/verify.py"
+    ]
   }
 ]

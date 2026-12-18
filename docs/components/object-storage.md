@@ -8,6 +8,10 @@
 
 仓库对账任务会反复覆盖同名 CSV 时，可用 Restic 保存每次已生成的快照，复核时把历史快照 ID 和最新快照分别恢复到新目录。运行 [Restic 对账文件恢复](../../labs/restic-shipment-report-restore/README.md)，核对两份文件内容、源文件及 `check --read-data` 的结果。[Restic 恢复](https://restic.readthedocs.io/en/stable/050_restore.html)
 
+### 月结备份缺回执时不置为通过
+
+[按快照 ID 恢复核对业务清单](../../labs/restic-freight-close-gate/README.md)：部分输入故障仍可能保存快照；恢复精确 ID 并核对两份文件，再记通过。
+
 ### 同一路径区分日报和月结保留策略
 
 默认分组不区分标签。运行 [Restic 月结快照分组](../../labs/restic-shipment-retention-groups/README.md)，只预览保留候选并恢复月结核对。
