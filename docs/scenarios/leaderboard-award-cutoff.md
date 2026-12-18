@@ -60,3 +60,11 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 在仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`。依赖上文的构建工具，另需非 root 用户、pip、unzip 和支持 xz 的 tar。[测试代码](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)和[接入、查账 SQL 与完整输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#points-wallet)可核对发放前后结果。
 
 2026-12-18，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2 本机联调。第一期从 3 笔恢复到 6 笔，第二期固定 5 笔，两期 1100 分。仅验证零初始余额、只入账的专用积分账户和单机合成数据。未验证 Valkey 到积分库、外部鉴权、真实商户渠道、断电或两库共同回档。
+
+<a id="eligibility-intersection"></a>
+
+## 资格名单只是过滤，为什么 99 分也拿到 100 分门槛的奖？
+
+已有 Redis 时，把固定版本的成绩和资格分开。Set 参与 ZINTER 默认 SUM 会贡献 1；显式给资格权重 0，再用成绩做门槛。用同一封榜版本核对计数，缺件不当作零资格。交集只计算候选；确认与发放沿用已验证的持久账本方案。
+
+2026-12-18 真实 Redis 7.4.12 单节点：默认让 99 分 B 入围，修正后仅 100 分 A 入围，105 分但无资格的 C 排除。确认封板的空名单才返回空；未封、错版和漏键都失败。[最小接入和验证](../../labs/redis-award-eligibility-intersection/README.md) · [只读脚本](../../labs/redis-award-eligibility-intersection/eligible.lua) · [运行断言](../../labs/redis-award-eligibility-intersection/verify.py)。

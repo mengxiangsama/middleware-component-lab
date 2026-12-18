@@ -7873,5 +7873,20 @@
       "labs/mysql-hikari-report-named-lock/verify.py",
       "labs/mysql-hikari-report-named-lock/verify.sh"
     ]
+  },
+  {
+    "question": "资格名单把99分变100，Redis榜单资格交集加分怎么防止？",
+    "index_cues": [
+      "资格名单把99分变100",
+      "Redis榜单资格交集加分"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-eligibility-intersection/README.md",
+      "labs/redis-award-eligibility-intersection/eligible.lua",
+      "labs/redis-award-eligibility-intersection/verify.py"
+    ]
   }
 ]
