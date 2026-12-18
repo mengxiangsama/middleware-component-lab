@@ -246,6 +246,8 @@ Go HTTP/1.1 探针在确认支持 HEAD 后可只读头部；GET 则在业务和�
 
 报价服务共用一个客户端时，可以用 `PoolingHttpClientConnectionManager` 设置全局连接额度和每个承运商路由的上限。运行 [HttpClient 5 承运商路由连接池](../../labs/httpclient5-carrier-route-pool/README.md)，核对东仓占用与等待、西仓先响应、东仓恢复后继续处理。[Apache HttpClient 连接管理](https://hc.apache.org/httpcomponents-client-5.6.x/connection-management.html)
 
+如果等的是应用的工作队列，查[结算页运费询价](../scenarios/carrier-quote-deadline.md)。其中按承运商隔离任务，出队时复核截止时间。
+
 ## Retrofit
 
 对账任务要随着响应到达逐步处理 CSV 时，可以用 Retrofit 声明 HTTP 接口，再用 `@Streaming` 把底层 OkHttp 响应体交给文件写入或解析流程。运行 [Retrofit 发货 CSV](../../labs/retrofit-shipment-streaming/README.md)，核对最后一行仍未发送时的读取差异和文件摘要。 [Retrofit 3.0.0](https://github.com/square/retrofit/releases/tag/3.0.0)

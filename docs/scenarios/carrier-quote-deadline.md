@@ -1,0 +1,37 @@
+# 结算页同时向多家承运商询运费，怎样避免一家卡住所有报价？
+
+**解决什么业务问题？** A 的老请求一直没回，新的报价在排队。顾客等到超时后，过期的询价还会发给 A。希望 B 的有效报价仍可选，A 的过期任务不再发出，后续询价能恢复。
+
+**建议怎么使用？** 先确定能不能排队。能直接拒绝时，用每家一个信号量最简单。阻塞调用需要独立工作线程、业务能容忍短队列时，用每家一个有界池，让排队和读取正文共用结算截止时间。只给等待结果的 future 设置超时，已经进队的任务仍可能执行。
+
+| 瓶颈和选择条件 | 已有方案 | 代价和边界 |
+| --- | --- | --- |
+| 已有调用线程，不希望等空位 | [Resilience4j 信号量](../../labs/resilience4j-shipping-bulkheads/README.md)，满了当场拒绝 | 占用调用线程，按进程计数，不负责控制整页时长 |
+| 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
+| 各家共用 HTTP 客户端，等的是可用连接 | [Apache HttpClient 5 路由连接池](../../labs/httpclient5-carrier-route-pool/README.md) | 每路由和全局同时设上限，同一主机端口下不同路径可能共享路由。单靠它无法跳过过期任务 |
+| 需要限制重试的总耗时 | [Failsafe 策略顺序](../../labs/failsafe-carrier-time-budget/README.md) | 外层超时覆盖重试和等待，内层超时会给下一次尝试重新计时。没有验证与上述线程池组合 |
+
+## 接在哪里
+
+1. 在结算服务的运费查询入口创建一次 `Deadline`。用可信的承运商配置复用各自客户端、线程池和 HTTP 连接。最小依赖见 [POM](../../labs/resilience4j-thread-pool-shipments/pom.xml)。
+2. [CarrierQuoteClient.requestAll](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java) 先提交所有线路，单路拒绝不会打断剩余提交。按承运商分别接收结果。A 失败时仍可选 B 的 2200 分。两路都失败应提示暂时无法估算，禁止把错误折算为免运费。
+3. 出队时复核剩余时间和调用方取消状态。发出后等待完整正文也消耗同一预算，到期尝试取消，在途请求可能已送达。超时后不要把旧结果填给下一次结算。仅对仍在预算内、允许重试的只读请求考虑有限重试，并确认对方如何计费。示例不自动重试。
+4. 需要按供应商账号和门店跨实例限制次数，另查[共享额度](quote-request-quota.md)。已经创建运单却没收到应答，转到[快递下单结果未知](carrier-create-unknown.md)按原号查单。不要用重新询价的策略重建运单。
+
+## 复现与证据
+
+从仓库根目录用 JDK 17 和 Maven Wrapper 执行。2026-12-19 在 macOS 26.5 arm64、Maven 3.9.11、OpenJDK 17.0.16 上分别验证。第一条还在 OpenJDK 21.0.5 上复验。
+
+```sh
+./mvnw -B -ntp -f labs/resilience4j-thread-pool-shipments/pom.xml clean verify
+./mvnw -B -ntp -f labs/resilience4j-shipping-bulkheads/pom.xml clean test
+./mvnw -B -ntp -f labs/httpclient5-carrier-route-pool/pom.xml clean test
+./mvnw -B -ntp -f labs/failsafe-carrier-time-budget/pom.xml clean test
+```
+
+- **Resilience4j 2.4.0 有界池**。[HTTP 测试](../../labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClientTest.java)中只给 future 设置超时，A 收到 S101、S102。改为出队复核后，A 只收到 S101、S104，B 收到 S102。另验 A 满时 B 仍响应、主动取消、503 和正文只返回首字节时恢复。加上[原排队测试](../../labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ShipmentQuoteBulkheadTest.java)，两个 JDK 各通过 8 项。
+- **Resilience4j 2.4.0 信号量**。[同步客户端](../../labs/resilience4j-shipping-bulkheads/src/main/java/io/github/middlewarelab/bulkhead/ShippingQuotes.java)与[双端点测试](../../labs/resilience4j-shipping-bulkheads/src/test/java/io/github/middlewarelab/bulkhead/ShippingQuotesTest.java)验证 A 忙时本实例不多发，B 可用，另一份注册表仍能访问 A，503 后许可归还。
+- **HttpClient 5.6.5**。[路由测试](../../labs/httpclient5-carrier-route-pool/src/test/java/io/github/middlewarelab/httpclientpool/CarrierRoutePoolTest.java)用两个回环端口，东仓一条租用、一条等待时西仓先返回，随后东仓等待清零。
+- **Failsafe 3.3.2**。[可中断夹具](../../labs/failsafe-carrier-time-budget/src/test/java/io/github/middlewarelab/failsafe/CarrierQuoteTimeBudgetTest.java)验证 400 毫秒总预算仅尝试一次，单次预算模式下等待 700 毫秒后第二次成功。该项没有 HTTP 请求。
+
+上述 HTTP 端点使用合成数据。未验证真实承运商、页面渲染、跨机故障或收费。详见[维护记录](../maintenance-log.md)和[上游隔离配置](https://resilience4j.readme.io/docs/bulkhead)。

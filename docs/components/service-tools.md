@@ -164,7 +164,7 @@ Go 询价 Worker 可用 `x/time/rate` 为每个承运商账户预约请求时刻
 
 ## Resilience4j
 
-Resilience4j 是嵌入 JVM 的调用侧库，无独立服务端或容器。仓库根 POM、Spring Modulith 实验和 Compose 均未配置 Resilience4j 运行依赖或镜像。本节选用 Resilience4j 2.3.0 和 Java 17。 [官方 2.3.0 发布记录](https://github.com/resilience4j/resilience4j/releases/tag/v2.3.0) · [2.3.0 模块与示例](https://github.com/resilience4j/resilience4j/tree/v2.3.0)
+Resilience4j 是嵌入 JVM 的调用侧库，无独立服务端或容器。仓库根 POM、Spring Modulith 实验和 Compose 均未配置 Resilience4j 运行依赖或镜像。库存示例使用 Resilience4j 2.3.0，具体 JDK 以各实验说明为准。承运商隔离示例使用 [2.4.0](https://github.com/resilience4j/resilience4j/releases/tag/v2.4.0)。 [官方 2.3.0 发布记录](https://github.com/resilience4j/resilience4j/releases/tag/v2.3.0) · [2.3.0 模块与示例](https://github.com/resilience4j/resilience4j/tree/v2.3.0)
 
 | 主要功能 | 状态 | 用途 |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ resilience4j:
 - **运行边界**。熔断关注统计与阻断，限制并发要单独使用 Bulkhead。Retry 的 `maxAttempts` 包含首次调用。核对 HTTP 客户端是否也会重试，超时后还要观察实际 I/O 或异步任务是否停止。
 - **验证**。让测试调用连续抛出被计入失败率的异常，记录实际下游请求数、熔断是否打开和后续请求是否被拒绝。恢复接口后等待开路窗口，再发请求验证半开试探和恢复。若启用重试，单独记录每次业务调用到达下游的次数。 [事件与指标](https://resilience4j.readme.io/docs/getting-started-3)
 
-承运商报价调用需要从请求线程移出时，可以用 Resilience4j `ThreadPoolBulkhead` 提供工作线程和固定等待队列。运行 [Resilience4j 有界报价队列](../../labs/resilience4j-thread-pool-shipments/README.md)，验证任务什么时候排队、何时直接拒绝及放行后的处理顺序。[Resilience4j Bulkhead](https://resilience4j.readme.io/docs/bulkhead)
+[结算页同时向多家承运商询运费](../scenarios/carrier-quote-deadline.md)时，先确认是工作线程、HTTP 连接还是重试等待耗尽了时间。允许短暂排队时，运行[有界池与截止时间实验](../../labs/resilience4j-thread-pool-shipments/README.md)，按实际收到的请求核对排队过期、满载拒绝和响应体卡住后的恢复。
 
 需要同时处理短暂 503 和持续故障时，运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。Retry 在外层决定是否安排下一次尝试，CircuitBreaker 在内层决定是否允许发送 HTTP 请求。实验直接在库存 HTTP 服务端核对请求次数。
 

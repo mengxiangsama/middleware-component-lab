@@ -8720,5 +8720,131 @@
         "shipment-success-ratio"
       ]
     }
+  },
+  {
+    "question": "结算页向两家快递查运费，页面超时了，排队的请求怎么还打到了上游？",
+    "index_cues": [
+      "询运费排队超时仍发请求"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClientTest.java"
+    ]
+  },
+  {
+    "question": "运费响应头已经到了，正文只回来一个字节，下一笔怎么一直等？",
+    "index_cues": [
+      "询价响应体卡住占线程"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClientTest.java"
+    ]
+  },
+  {
+    "question": "A 的工作线程和队列都满了，怎样让 B 的报价仍然可选？",
+    "index_cues": [
+      "承运商报价队满仍查另一家"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClientTest.java"
+    ]
+  },
+  {
+    "question": "用户提前退出结算，取消队中和已发出的查价有什么不同？",
+    "index_cues": [
+      "结算页取消运费询价"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClientTest.java"
+    ]
+  },
+  {
+    "question": "阻塞式运费查询怎样移出请求线程，如何核对队列已满的拒绝？",
+    "index_cues": [
+      "承运商有界线程池"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ShipmentQuoteBulkheadTest.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClientTest.java"
+    ]
+  },
+  {
+    "question": "已有并发调用线程，慢快递不想排队，请求超出就直接拒绝，能保留其他快递的价格吗？",
+    "index_cues": [
+      "运费询价按承运商立即拒绝"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-shipping-bulkheads/README.md",
+      "labs/resilience4j-shipping-bulkheads/src/main/java/io/github/middlewarelab/bulkhead/ShippingQuotes.java",
+      "labs/resilience4j-shipping-bulkheads/src/test/java/io/github/middlewarelab/bulkhead/ShippingQuotesTest.java"
+    ]
+  },
+  {
+    "question": "共用连接池时，东仓运费接口占着连接，西仓怎样先返回？",
+    "index_cues": [
+      "承运商路由连接池"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/httpclient5-carrier-route-pool/README.md",
+      "labs/httpclient5-carrier-route-pool/src/test/java/io/github/middlewarelab/httpclientpool/CarrierRoutePoolTest.java"
+    ]
+  },
+  {
+    "question": "查询运费时，400 毫秒给每次重试还是包含重试等待的总时长？",
+    "index_cues": [
+      "询运费单次超时和总预算"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/failsafe-carrier-time-budget/README.md",
+      "labs/failsafe-carrier-time-budget/src/test/java/io/github/middlewarelab/failsafe/CarrierQuoteTimeBudgetTest.java"
+    ]
+  },
+  {
+    "question": "页面取消能保证承运商没有处理在途的报价请求且一定不会收费吗？",
+    "index_cues": [
+      "承运商在途必撤且保证免计费"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "结算页取消运费询价"
+      ],
+      "scenarios": [
+        "carrier-quote-deadline"
+      ]
+    }
   }
 ]
