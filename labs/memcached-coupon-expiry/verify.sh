@@ -17,11 +17,20 @@ cd "$build_dir"
 curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 15 --max-time 75 -o memcached-1.6.46.tar.gz https://www.memcached.org/files/memcached-1.6.46.tar.gz
 curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 15 --max-time 75 -o libevent-2.1.13-stable.tar.gz https://github.com/libevent/libevent/releases/download/release-2.1.13-stable/libevent-2.1.13-stable.tar.gz
 curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 15 --max-time 75 -o pkgconf-3.0.11.tar.xz https://github.com/pkgconf/pkgconf/releases/download/pkgconf-3.0.11/pkgconf-3.0.11.tar.xz
-sha256sum -c <<'CHECKSUMS'
-a2a91689bfef6b773d7c7d4ddeaf9ceaf6b765e496fe62126db04c5251d0c33e  memcached-1.6.46.tar.gz
-f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c  libevent-2.1.13-stable.tar.gz
-d0cd841bc8e55b9da888106c00dc256d05b7d1d8e5a46f4be4eb4c5125bd2dc4  pkgconf-3.0.11.tar.xz
-CHECKSUMS
+python3 - <<'PYTHON'
+from hashlib import sha256
+from pathlib import Path
+
+expected = {
+    "memcached-1.6.46.tar.gz": "a2a91689bfef6b773d7c7d4ddeaf9ceaf6b765e496fe62126db04c5251d0c33e",
+    "libevent-2.1.13-stable.tar.gz": "f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c",
+    "pkgconf-3.0.11.tar.xz": "d0cd841bc8e55b9da888106c00dc256d05b7d1d8e5a46f4be4eb4c5125bd2dc4",
+}
+for archive, digest in expected.items():
+    if sha256(Path(archive).read_bytes()).hexdigest() != digest:
+        raise SystemExit(f"checksum mismatch: {archive}")
+    print(f"{archive}: OK")
+PYTHON
 tar -xzf memcached-1.6.46.tar.gz
 tar -xzf libevent-2.1.13-stable.tar.gz
 tar -xf pkgconf-3.0.11.tar.xz

@@ -3,9 +3,18 @@ from contextlib import closing
 from pathlib import Path
 import signal
 import socket
+import sqlite3
+import sys
 import subprocess
 import tempfile
 import time
+
+from verify_campaign import verify_campaign
+
+if sys.version_info < (3, 11) or sqlite3.sqlite_version_info < (3, 38):
+    raise SystemExit("use Python 3.11+ with SQLite 3.38+")
+if not __debug__:
+    raise SystemExit("run verification without -O or PYTHONOPTIMIZE")
 
 
 def stop(_signal, _frame):
@@ -38,6 +47,30 @@ def stats(stream):
         assert prefix == "STAT"
         values[key] = value
     return values
+
+
+class TermsCache:
+    """Tiny text protocol adapter for the lab's fixed ASCII campaign terms."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def get(self, key):
+        header = call(self.stream, f"get {key}")
+        if header == "END":
+            return None
+        value = line(self.stream)
+        assert header == f"VALUE {key} 0 {len(value)}"
+        assert line(self.stream) == "END"
+        return value
+
+    def put(self, key, value, deadline):
+        assert value.isascii() and "\r" not in value and "\n" not in value
+        command = f"set {key} 0 {deadline} {len(value)}\r\n{value}"
+        assert call(self.stream, command) == "STORED"
+
+    def delete(self, key):
+        assert call(self.stream, f"delete {key}") == "DELETED"
 
 
 with tempfile.TemporaryDirectory(prefix="memcached-ttl-socket-") as run:
@@ -91,6 +124,7 @@ with tempfile.TemporaryDirectory(prefix="memcached-ttl-socket-") as run:
                 assert line(wire) == "rule" and line(wire) == "END"
                 print(f"PASS Memcached {info['version']}: 30-day TTL={at_boundary}; "
                       f"30d+1 and relative 45d miss after STORED; absolute 45d TTL={absolute}")
+                verify_campaign(Path(run) / "campaign.db", TermsCache(wire))
         finally:
             if proc.poll() is None:
                 proc.terminate()

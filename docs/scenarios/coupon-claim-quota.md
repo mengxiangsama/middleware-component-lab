@@ -7,6 +7,7 @@
 | 路径 | 要点 |
 | --- | --- |
 | MySQL 单活动锁 + 三个账目 | 推荐先实现。易查原请求且在一库提交，热活动吞吐需评估。 |
+| 领券入口过早消失或停领后复现 | [按版展示与停领复核](#campaign-cache)处理缓存和旧页，已有成功回执仍可查回。 |
 | 定向回流发券 | [名单与撤回](#targeted-audience)在发券前锁读当前资格，已领原券仍可查回。 |
 | 定向授权消息有乱序和重投 | [按会员核对连续序号](#consent-events)，缺号或同号冲突先停该会员的新发。 |
 | 预分配额度或异步排队 | 作大活动候选；要额外处理公平、回放和恢复，未验证。 |
@@ -53,3 +54,14 @@
 - [建批](../../labs/mysql-coupon-claim-quota/verify_consent.py)时用 `policy=3` 冻结版本，RoaringBitmap 只筛候选。[发券事务](../../labs/mysql-coupon-claim-quota/check.py)先查回执，再锁读事件和当前资格。缺号时不扣额度，补齐后若版本变化，原批返回 `stale_consent`，新报名必须重新入选。
 
 从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --events`。见[依赖、接入与查账](../../labs/mysql-coupon-claim-quota/README.md#consent-events)及[争锁和断连测试](../../labs/mysql-coupon-claim-quota/verify_events.py)。2026-12-20 在 macOS arm64、MySQL 8.0.46 与 RoaringBitmap 1.6.29 真实联调。会员 12 的批次 21 失效，缺号期间未入选 22，批次 23 并发只发一张。仅用合成事件和小规模全量历史，未连接真实授权中心或消息队列。
+
+<a id="campaign-cache"></a>
+## 活动缓存写成功却读不到，提前停领后旧页面还能领吗？
+
+**解决什么业务问题？** 45 天领券活动写入 Memcached 就消失。改成绝对截止秒后，运营提前停领并删键，一次慢回填又挂出旧入口。重开时文案和规则可能已经变了。
+
+**建议怎么使用？** 简单规则直接读权威库。已有 Memcached 且文案较重时，只缓存带版本的展示内容。相对秒最多 30 天，更长用明确的 Unix 截止秒，或缩短缓存周期。先看[过期参数和实际回读](../../labs/memcached-coupon-expiry/verify.py)，不能仅凭 `STORED` 判断写对了。
+
+- **展示。** 发布端每次变更都推进活动版本。[查询端](../../labs/memcached-coupon-expiry/campaign.py)从 SQLite 读取当前版本、启停和截止，按版本取文案。回填或命中后再次核对，期间变化就丢弃结果。旧键尚在也不能重开活动。代价是每次展示仍要读权威库，无法撤回已经返回的页面。
+- **领取。** 按账户与活动在同一写事务中先查回执。新领才查当前启停、截止和页面版本。写忙后原参数重试，停领拒绝新发，重开遇旧页需刷新确认。原成功请求仍可查回，已领券是否到期另查[券包展示](coupon-wallet-expiry.md)。多会员争最后一张按本页 MySQL 总量方案处理，活动复核需并入同一事务。
+- **复现。** 普通用户、Python 3.11+、SQLite 3.38+ 和编译工具，从仓库根运行 `bash labs/memcached-coupon-expiry/verify.sh`。[命令、输出与核账](../../labs/memcached-coupon-expiry/README.md#campaign-cache) · [时序断言](../../labs/memcached-coupon-expiry/verify_campaign.py)。2026-12-20 在 macOS arm64、Memcached 1.6.46、SQLite 3.50.4 实测。无版本键被写回后，停领重试仍只一张。第 3 版重开拒绝第 1 版页面，重读新规则后发第二张。另验自然截止与重开文件后重放。仅单机单文件、每人一张，未联调 MySQL 总量、真实客户端或跨机发布。

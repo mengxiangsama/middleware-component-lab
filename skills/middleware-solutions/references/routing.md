@@ -145,6 +145,7 @@
 | 发货 Excel 断线或重开页面，不想再选文件 | [按原请求号只读查回执](../../../docs/scenarios/shipment-file-import.md#query-original-receipt) | 查不到不等于失败，只查本地登记；原号原内容重传是后备，不是承运商创建订单超时。 |
 | 发货 Excel 同号并发上传，重复点击或另一份已经换内容 | [并发上传按首次提交](../../../docs/scenarios/shipment-file-import.md#concurrent-upload-receipt) | 同内容返首份结果，换表 409；首份未提交回滚则不绑定，不是承运商下单。 |
 | 注册消息第二行 ID 越界，第一行要不要发 | [校验整条与死信](../../../docs/scenarios/signup-coupon-cdc.md#signup-coupon-invalid-row) | 合成坏包先全校验，限次后进死信；不同于合法消息首张已提交后的暂时错误。 |
+| 领券活动缓存 45 天立即失效、提前停领旧回填、改版重开与旧页重试 | [活动缓存与停领复核](../../../docs/scenarios/coupon-claim-quota.md#campaign-cache) | 先分活动是否开放、个人是否同意和已领券是否过期。展示按版，领取查权威状态，旧成功请求查回执。单机示例不含总量争抢。 |
 | 回流券的同意与撤回消息乱序、重投、缺号或同号异值 | [按授权序号核对定向发券](../../../docs/scenarios/coupon-claim-quota.md#consent-events) | 先确认权威来源按会员连续编号。发现缺号暂停新发，退出后重新圈人。已发原请求查回执。未到的尾部消息仍不可见。 |
 | 定向券撤回后又同意、旧批次重试或两个名单同时发 | [按同意版本发券](../../../docs/scenarios/coupon-claim-quota.md#consent-generation) | 先区分当前同意即可、需重新入选和已发回执查询。仅同库实测，不能推断外部撤回已同步。 |
 | 回流人群定向发券，名单导出后撤回同意或任务重放 | [定向资格与原回执](../../../docs/scenarios/coupon-claim-quota.md#targeted-audience) | 发券前复核，区分注册 CDC、券包过期与已发券作废。 |

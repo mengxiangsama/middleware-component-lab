@@ -5148,6 +5148,36 @@
     "nearby": {"index_cues": ["回流发券名单生成后撤回同意"], "scenarios": ["coupon-claim-quota"]}
   },
   {
+    "question": "优惠券活动 45 天，Memcached 返回 STORED，怎么马上读不到？",
+    "index_cues": ["领券活动缓存45天", "活动缓存写成功立即未命中"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/memcached-coupon-expiry/README.md", "labs/memcached-coupon-expiry/verify.py"]
+  },
+  {
+    "question": "运营提前关了领券入口，缓存也删了，前面没查完的请求为什么又把旧活动挂回来了？",
+    "index_cues": ["活动停领后旧回填写回", "领券入口删缓存又出现"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/memcached-coupon-expiry/campaign.py", "labs/memcached-coupon-expiry/verify_campaign.py"]
+  },
+  {
+    "question": "活动重新开放优惠变了，用户拿上一次打开的页面提交领券，能照旧发吗？",
+    "index_cues": ["活动重开旧页领券", "领券文案改版"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/memcached-coupon-expiry/campaign.py", "labs/memcached-coupon-expiry/verify_campaign.py"]
+  },
+  {
+    "question": "活动停领碰到写锁，之前那张券的成功响应丢了，重试应该返回旧券还是拒绝？",
+    "index_cues": ["活动停领后查回原券", "停领争锁后重试"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/memcached-coupon-expiry/campaign.py", "labs/memcached-coupon-expiry/verify_campaign.py"]
+  },
+  {
+    "question": "没有再改过活动状态，领券截止到了，旧页面还能继续领吗？",
+    "index_cues": ["领券活动自然截止", "领券活动无写入到期"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/memcached-coupon-expiry/README.md", "labs/memcached-coupon-expiry/verify_campaign.py"]
+  },
+  {
     "question": "活动每人限领一张优惠券，抢最后一张时怎么防止超发，又能让领成功的原请求在售罄后重放？",
     "index_cues": ["优惠券每人限领", "最后一张优惠券并发", "售罄后原请求重放", "配额拒绝不扣库存"],
     "scenarios": ["coupon-claim-quota"],
