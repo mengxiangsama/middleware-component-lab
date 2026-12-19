@@ -6906,3 +6906,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。在独立环境运行 `python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py`，见[命令、输入和逐行核账](../labs/pandas-effective-price-at-order/README.md#cancel-revision)。C1/a 成交 1290 分，当时差 0，第 7 秒复核回到 1190 分，差 +100。回退到暂停、报价过期或没有剩余版本都不算差额。三次截止共 1368 次逐行核对，十组错误输入拒绝，八处独立错误对照均被检测，三个历史示例回归输出一致。仅实测合成订单离线复核，未接供应商、并发发布或实际退差。
 
 **检索与清理**　Skill 格式和链接、60 个场景与 1127 条标注用例通过。独立检索区分单版作废、整段暂停与当前列表价，核账示例另用 C1，避免与历史补录样例 O1 混淆。未安装或调用客户端。临时测试进程已退出，专用虚拟环境与对照副本已清理。未创建 Docker 资源，观察到一项网络 ID 变化，未干预。
+
+## 2026-12-20 04:00（北京时间）· SQLite 同毫秒运单更正与作废导出
+
+同步 main、根 README、组件目录、Skill、近期变更和发货导出场景。既有导出覆盖 MySQL 渠道排除与权限，未覆盖本地 SQLite 缓存的同毫秒版本裁决。参考 SQLite 官方 SELECT 裸列、窗口函数及官方 window1.test。
+
+OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-shipment-export-revision/verify.py -v` 及 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-shipment-export-revision/verify.py -v`，各 3 项通过。MAX 时间不变，两条扫描路径选出不同裸列。用业务时间＋来源修订先选状态，1000ms 仅 P2／000022；先筛 READY 会复活 P1。999ms 无记录，2000ms 两单均不导出，西仓互不影响，冲突同修订拒绝写入。仅合成本地读侧，不是历史可见性、生产承运商或 MySQL 验证。
+
+`git diff --check`、Skill 元数据、空目录缺失及项目发现校验通过；目录 60 场景、1128 条用例，仅静态检查，未调用模型。内存数据库关闭；空白目录和临时 Skill 链接已移除。Docker 不存在，无镜像/容器增量，JAR 与基线一致，无依赖缓存改动；仅在云端运行。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e914dbe8105e502fc709ee3ee197b14c20724982)。
