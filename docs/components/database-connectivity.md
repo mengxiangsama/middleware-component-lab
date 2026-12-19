@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[离线发货导出同毫秒更正](../../labs/sqlite-shipment-export-revision/README.md)：用业务时间和来源修订选状态，再筛 READY，避免作废运单复活。
+
 [承运账号与运单复合引用](../../labs/sqlite-carrier-composite-reference/README.md)：外键不会拒绝半空键；由业务状态 CHECK 明确两列必须同时存在。
 
 [发货导入回执与保存点](../../labs/sqlite-shipment-foreign-keys/README.md#nested-release)：内层 RELEASE 不是提交；用独立连接核对回执可见性。

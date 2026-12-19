@@ -35,3 +35,11 @@
 **不能。** 即使两版字节一样多，第二次打开可能读到新文件而响应头还写旧版。生成端写新文件完成后才切换别名，读取端把版本、长度和正文固定在同一个已打开的 Java NIO 通道。不能改写已发布的原文件。如果挂载无法保证原子切换，使用不可变版本地址，不退回删除再复制。
 
 [接入、运行与 JDK 回环结果](../../labs/jdk-nio-report-snapshot/README.md) · [实测源码](../../labs/jdk-nio-report-snapshot/Verify.java)。旧头配新正文时仍可能 HTTP 200；单句柄旧请求读 1,200 分，新请求读新版 8,500 与 0 分。未验代理、对象存储和重启持久化。
+
+<a id="sqlite-same-time-revision"></a>
+
+## 导出并不为空，但作废运单为什么又出来了？
+
+离线 SQLite 缓存允许同包裹同毫秒有多个修订时，不用 MAX 时间配未聚合状态。按账户和业务截止取候选，每个包裹用「有效时间、来源修订」取最新**状态**后再筛可交接。没有可信修订次序的冲突不应自动放行。
+
+[SQLite 实测与命令](../../labs/sqlite-shipment-export-revision/README.md) · [导出 SQL](../../labs/sqlite-shipment-export-revision/export.sql) · [表定义](../../labs/sqlite-shipment-export-revision/schema.sql) · [运行断言](../../labs/sqlite-shipment-export-revision/verify.py)。实测 P1 作废后不再输出、P2 使用新文本号；与上文 MySQL 渠道和权限问题独立，不是实际承运商交接或历史快照。

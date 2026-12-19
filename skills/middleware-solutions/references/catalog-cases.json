@@ -10024,5 +10024,21 @@
       "labs/mysql-refund-running-window/report.sql",
       "labs/mysql-refund-running-window/check.py"
     ]
+  },
+  {
+    "question": "SQLite 离线发货导出同一毫秒有登记和作废，怎样只选最新修订不导出作废运单？",
+    "index_cues": [
+      "SQLite同毫秒运单更正不能用MAX配裸列",
+      "运单作废先选修订再筛可导出"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-export-revision/README.md",
+      "labs/sqlite-shipment-export-revision/export.sql",
+      "labs/sqlite-shipment-export-revision/schema.sql",
+      "labs/sqlite-shipment-export-revision/verify.py"
+    ]
   }
 ]
