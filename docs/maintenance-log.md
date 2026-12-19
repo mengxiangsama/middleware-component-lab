@@ -6826,3 +6826,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　[命令和输出](../labs/python-carrier-create-unknown/README.md#intent-recovery) · [局部覆盖](../labs/python-carrier-create-unknown/verify_evidence.py) · [消息已确认后改号](../labs/python-carrier-create-unknown/verify_delivery.py)。macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL，回环 HTTP 两票各创建一次，旧快照矛盾时不再发请求。恢复 A 后若有 B，按冲突保留。另用 JetStream 2.15.3 和 nats-py 2.13.0 联调，消息已确认、无待投递仍暂停错号票。原查询和强停回归、七组消息例程均通过。未验真实承运商、整库共同回退、人工解锁或 HTTP 到消息流的完整交付。
 
 **检索与清理**　Skill 格式、相关链接、60 个场景及 1111 条标注用例通过。独立按业务问题检索区分退回待创建、已确认却错号、真正下单超时和商城未付关单，未安装或调用客户端。已清理本轮进程、数据库、临时消息存储和依赖。未使用 Docker 实例，未处理其他网络变化。
+
+## 2026-12-20 00:00（北京时间）· SQLite 回执复合外键与半空引用
+
+**选题**　既有快递结果未知与外键启用教程；补足账号＋运单任一缺失时，普通复合外键仍放过的存储边界，以及 UNKNOWN 到 CREATED 的状态护栏。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0。正常和优化各跑 `python3 -B labs/sqlite-carrier-composite-reference/check.py`（优化使用 `-OB`）；旧 `python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 五项通过。旧表半空引用 FK 核对无告警；新表拒绝 5 种非法更新，独立读仍 UNKNOWN。正确 A/000042 提交后才见 CREATED。Skill 结构、原生发现正反和目录 60/1112 均过，无模型调用。未接承运商、消息、迁移或多写者。
+
+**清理**　SQLite 临时库及发现目录已清；JAR 与基线相同，环境无 Docker、镜像未变，未改共享缓存。[教程](../labs/sqlite-carrier-composite-reference/README.md) · [SQLite 复合外键](https://www.sqlite.org/foreignkeys.html#fk_composite) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/084305ac1af394a99dabaf9fd4e1c524b9787709)。
