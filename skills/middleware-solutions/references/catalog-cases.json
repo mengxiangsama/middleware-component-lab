@@ -9948,5 +9948,20 @@
       "labs/mysql-payment-dual-unique/verify.sh",
       "labs/mysql-payment-dual-unique/check.py"
     ]
+  },
+  {
+    "question": "MySQL 两笔退款生效时间相同，如何逐笔累计并让第二页保留前页退款金额？",
+    "index_cues": [
+      "MySQL同毫秒退款默认RANGE累计提前",
+      "退款流水先累计再翻页保留期初"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/mysql-refund-running-window/README.md",
+      "labs/mysql-refund-running-window/report.sql",
+      "labs/mysql-refund-running-window/check.py"
+    ]
   }
 ]

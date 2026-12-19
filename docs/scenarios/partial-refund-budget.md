@@ -6,6 +6,7 @@
 
 | 方案 | 适合什么情况、主要取舍 | 证据 |
 | --- | --- | --- |
+| MySQL 已确认退款展示 | 同毫秒累计和跨页期初；只读，不做预算裁决 | [逐笔窗口实测](#refund-running-window) |
 | MySQL InnoDB 锁原付款 + 退款申请台账 | 多条商品行共享一笔付款，需要统一上限；同一付款的额度操作串行，不同付款不必共锁。依赖所有写路径遵守同一把原付款锁。 | [可运行示例与证据](../../labs/mysql-partial-refund-budget/README.md) |
 | MySQL 商品行实付快照 + 原付款预算 | 限品券叠整单活动后，按结算行实付分次按件退；先防同一行未决和超件数，再防原付款超额。 | [商品部分退款联调](../../labs/mysql-partial-refund-budget/README.md#line-allocation)：三行实付守恒、退款分次尾差、真实行锁与非渠道状态验证。 |
 | 单机 H2 同一张售后单分笔确认 | 受理须整单冻结，每行有独立退款号和结果。要保存各行映射与状态 | [子单核账与失败处理](#h2-split)，真实台账、合成回执。 |
@@ -180,3 +181,11 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；上述 `--restart` 仅
 **如果下单约定「实付全退且商品全部退回才返原券」，就让两类凭证各自齐备再返。** 零分行仍要验收；渠道已退 100 分不等于退齐。MySQL 同库用原订单锁串行记录，最后才核对原券占用代次；原券已到期不延长。若约定不返券，就不释放。未付款订单另看[超时退券](order-unpaid-timeout.md#timeout-coupon-return)。
 
 [接入、命令和节选结果](../../labs/mysql-partial-refund-budget/README.md#paid-coupon-return) · [表结构](../../labs/mysql-partial-refund-budget/coupon-return.sql) · [事务](../../labs/mysql-partial-refund-budget/coupon_return.py) · [验证入口](../../labs/mysql-partial-refund-budget/verify-coupon-return.sh) · [断言](../../labs/mysql-partial-refund-budget/verify_coupon_return.py)。真实 MySQL 验证先退全款仍占券、补齐凭证才返、过期不续、回滚和末笔退款并发重放。仓储及渠道凭证均为合成，未验证真实支付或售后条款。
+
+<a id="refund-running-window"></a>
+
+## 同一毫秒两笔退款，明细如何逐笔展示已退累计？
+
+MySQL 默认按时间窗口会把同毫秒两条都计入第一行；先翻页再求累计又丢期初。按业务时间与持久序号排序，显式 ROWS 并先求累计再分页。实测 1000/6000/9999 分，第二页末笔保留前 6000；未知申请不计入已确认总额，却仍可能占写侧预算。仅验证固定合成账本。
+
+[接入与运行](../../labs/mysql-refund-running-window/README.md) · [窗口及翻页 SQL](../../labs/mysql-refund-running-window/report.sql) · [真实 MySQL 验证](../../labs/mysql-refund-running-window/check.py)
