@@ -6770,3 +6770,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16 / PyMySQL 1.1.2。正常及 PYTHONOPTIMIZE=1 运行 `sh labs/mysql-grouped-checkout-lines/verify.sh` 均通过。原始 JOIN 对照实际 A 剩 3 而非应剩 2，不依赖来源行选择；合计事务后 A=2/B=2，原号重试不再扣，B 不足及 X 缺失时整单回滚且不改 NEW。两行 A 的价格和行号保持。Skill 结构、发现正反、60 场景/1100 用例通过，无模型调用。未联调订单 API、跨仓库存和生产并发。
 
 **清理**　已退出 MySQL，临时数据、下载的 MySQL/libaio 与驱动均删，JAR 和镜像基线未变化，环境无 Docker，未改共享缓存。[教程](../labs/mysql-grouped-checkout-lines/README.md) · [MySQL UPDATE](https://dev.mysql.com/doc/refman/8.0/en/update.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48f490ba5acbb49e0d505dd1d4eedfab30c51644)。
+
+## 2026-12-19 20:00（北京时间）· 失败进程刚下线，为什么发货成功率变成 100%？
+
+**选题**　[发货成功率](scenarios/shipment-success-ratio.md#roster-window)原查询按当前名单汇总。名单漏登或缩容时，刚才发生的失败也可能被排除，单独核对完成数仍会显示满分。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/60515b64a4041bb33dde2aa8f24d15fd0b309fb1)增加可选查询，校验名单确认时间、成员数和抓取时刻，并反查两分钟窗口内的名单外实例。保留原查询供排障。
+
+**实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。[命令与结果](../labs/prometheus-shipment-ratio-coverage/README.md#roster-window)包括 14 条规则检查、原加权与覆盖回归、[名单样本](../labs/prometheus-shipment-ratio-coverage/roster.test.yml)和[回环实抓](../labs/prometheus-shipment-ratio-coverage/verify_roster.py)。移除同次抓取检查时，第 2、3、4 分钟分别错误复用旧成员、人数和确认时间。普通和优化模式实抓均通过。东仓漏登和缩容过渡期，旧查询均为 100%，新查询留空。补登恢复约 90%，名单过期或少传再次留空，离场记录移出窗口后恢复 100%。西仓各核对点均为 80%。另实抓漏报与冻结两条恢复路径。单机合成输入，未接真实伸缩控制面和承运商。名单和发现共同遗漏且没有观测记录的进程仍需独立证据。
+
+**检索与清理**　合入同期 MySQL 订单行扣库改动后，Skill 格式和内部链接、60 个场景和 1102 条标注用例通过。独立检索区分缩容、计数冻结和按班次缺报。未安装或调用客户端。7 个临时 Prometheus 实例及端点已退出，临时数据和下载文件已清理。Docker 仅清点，网络集合有变化，未干预。
