@@ -6730,3 +6730,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1，以 `java --add-modules jdk.httpserver labs/jdk-first-valid-carrier-quote/Verify.java` 实跑两次；`java labs/jdk-shared-quote-deadline/Verify.java` 回归通过。真实回环 HTTP 503 让 anyOf 先异常，错购物车的 HTTP 200 拒绝，聚合等到 B 的 1749 分。全失败立即失败；到期后底层 0 分晚包不能改写旧结果，重新询价时合法 0 分通过。Skill 结构、项目发现正反及目录 60/1093 通过，无模型调用。未接真实供应商、未比价、未验证向下游传播取消。
 
 **清理**　回环服务与执行器已关闭；临时发现目录已清，未新增 JAR、class 或外部依赖，环境无 Docker，未生成镜像或改共享缓存。[教程](../labs/jdk-first-valid-carrier-quote/README.md) · [Java 21 CompletableFuture API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8468c5460658b3c31c25d8a0740f6f1942c63bb)。
+
+## 2026-12-19 17:30（北京时间）· 撤号与旧运单出现在同一条增量里
+
+**选题**　[发货列表](scenarios/shipment-header-pagination.md#tracking-patches)原有 ClickHouse 整行修订方案，缺少通往 DuckDB 增量和完整快照的入口。旧增量表允许同一条消息同时带号码和清空指令。DuckDB 1.4.4 取第一项，交换键顺序就改变结果。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/745860ccca2056b1ad7195e2f22123c0156530ce)改为接收原文时核对字段，整批拒收歧义数据。旧表查询遇到重复顶层键返回 `DUPLICATE_KEYS`，隐藏号码和字段修订，保留订单修订。查询移除了两个错误示范列，旧调用方需核对五列输出。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。运行 `sh labs/duckdb-shipment-patch-presence/verify.sh`，[核对命令与结果](../labs/duckdb-shipment-patch-presence/README.md#duplicate-tracking)覆盖旧表、转义同名键、缺键和清空。重开临时库后，A 的第 4 版备注仍保留第 3 版撤号，原文重传新增 0 行。第 6 版两连接争写，先提交的撤号生效，失败方同批 B 回滚，纠正后才从 000082 变为 000083。另跑增量程序的优化模式和文档代码。运行 `sh labs/duckdb-shipment-cleared-label/verify.sh` 复核[完整快照](../labs/duckdb-shipment-cleared-label/README.md)中当前无号和没有历史的区别。只测合成数据与同进程双连接。未联调真实承运、跨进程写入或 Excel 交付，ClickHouse 沿用此前记录。
+
+**检索与清理**　Skill 格式、链接、60 个场景和 1095 条标注用例通过。独立只读检索区分增量重复键、全量空号与快递创建超时，未安装或调用客户端。测试进程已退出，临时数据库、安装目录及下载文件已清理。本轮未创建 Docker 资源，清点发现一项网络 ID 变化，未干预。
