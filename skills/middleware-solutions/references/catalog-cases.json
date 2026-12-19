@@ -9231,5 +9231,66 @@
       "labs/mysql-freight-replay-strict/import_bill.py",
       "labs/mysql-freight-replay-strict/check.py"
     ]
+  },
+  {
+    "question": "我的券包角标有三张可用，点进去只剩两张，翻到空页又把总数清零了",
+    "index_cues": [
+      "券包角标和列表对不上"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/live_page.py",
+      "labs/mysql-coupon-wallet-expiry/wallet.sql",
+      "labs/mysql-coupon-wallet-expiry/verify_live.py"
+    ]
+  },
+  {
+    "question": "券包翻页时刚用掉一张又收到一张，总数没变但新券漏了，怎么刷新",
+    "index_cues": [
+      "券包翻页漏新券"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/live_page.py",
+      "labs/mysql-coupon-wallet-expiry/revision.sql",
+      "labs/mysql-coupon-wallet-expiry/verify_live.py"
+    ]
+  },
+  {
+    "question": "没写过状态，上一页的券刚过期，历史页继续下拉会漏掉它吗",
+    "index_cues": [
+      "券自然到期后历史页漏券"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/live_page.py",
+      "labs/mysql-coupon-wallet-expiry/verify_docker.py",
+      "labs/mysql-coupon-wallet-expiry/verify_live.py"
+    ]
+  },
+  {
+    "question": "用户离线两天，手机上的券包能自动弹到期提醒并证明送达吗",
+    "index_cues": [
+      "离线券包到期推送送达回执"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "券包角标和列表对不上"
+      ],
+      "scenarios": [
+        "coupon-wallet-expiry"
+      ]
+    }
   }
 ]

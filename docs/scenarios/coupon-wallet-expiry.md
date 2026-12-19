@@ -11,3 +11,18 @@
 | 结算时重新校验 | 券包仅展示；[限品结算及锁后判有效期](coupon-scoped-threshold.md)才负责使用资格，不信任展示时点。 |
 
 在券包 API 读取认证账户 → 统一分类 → 从同一状态集合分页、计数并渲染。排序用创建时间加唯一发券 ID，固定展示时间不等于冻结数据库变化。[MySQL 运行与证据](../../labs/mysql-coupon-wallet-expiry/README.md) · [公共分类 SQL](../../labs/mysql-coupon-wallet-expiry/wallet.sql)。验证使用合成状态规则，未定位线上故障。
+
+<a id="live-pages"></a>
+## 角标显示三张可用，只列两张，或者继续下拉漏了新券
+
+先看问题发生在哪一次请求。一次返回内，先数再查时另一连接可能刚用掉一张券。即便两次使用相同截止时间，也可能读到不同提交。跨请求时，用户用掉一张又收到一张，总数不变，按旧位置继续读仍会漏掉排在前面的新券。
+
+| 展示承诺 | 选择和代价 |
+| --- | --- |
+| 本次列表和两个角标一致 | 用 [单条分类查询](../../labs/mysql-coupon-wallet-expiry/wallet.sql)和 [read_slice](../../labs/mysql-coupon-wallet-expiry/live_page.py) 一次返回。无需版本表，空页也保留总数。若需分开查，可在同一短事务里复用一致性读和查询时点。 |
+| 连续翻页遇变化就刷新 | 允许放弃旧列表时，增加[账户版本和触发器](../../labs/mysql-coupon-wallet-expiry/revision.sql)。每次续页同时检查版本与上次读取的最近到期时间。多一次版本维护，热门账户写入会竞争，持续变更时可能反复刷新。 |
+| 要求多次请求始终看到同一份历史结果 | 另做冻结明细或可重建版本的快照。当前版本号只能识别变化，不能读回旧内容，未验证此方案。 |
+
+在券包查询服务调用 `live_page`。从认证上下文取账户，服务端保存续页状态。遇 `RefreshRequired` 丢弃两页签旧内容和计数，重新取首页，禁止把新结果接到旧列表尾部。只要有一张可用券到期，即使没有数据库写入，也要刷新历史页。下单另查[限品金额与锁后有效期](coupon-scoped-threshold.md)。
+
+[本地命令和逐项结果](../../labs/mysql-coupon-wallet-expiry/README.md#live-pages) · [隔离实例入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py) · [双连接断言](../../labs/mysql-coupon-wallet-expiry/verify_live.py)。2026-12-19 在 macOS arm64、MySQL 8.4.13 实测，换券后可用仍为 3，刷新得到 `[44,43,42]`。无写入到期后可用和历史从 2/2 变为 1/3。仅验证查询层和数据库写入，未验证 HTTP、移动端、提醒送达或实际核销。

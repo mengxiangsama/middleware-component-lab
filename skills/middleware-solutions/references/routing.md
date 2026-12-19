@@ -195,6 +195,7 @@
 | 积分/魔鱼石兑换撤销按现价多返、返了两次、原扣账缺失 | [积分钱包按原扣账对账](../../../docs/scenarios/wallet-redemption-reversal.md) | 不要误入真实付款渠道的占额或查单；只读对账结果不能直接触发补返或扣回；若问如何在新流程只返一次，看同一场景的同库写入例程。 |
 | 余额加可兑换背包总值超过 5000，兑换时人群跳变 | [钱包和背包价值筛选](../../../docs/scenarios/wallet-bag-segment.md) | 先问两边是否原子提交；快照不能修复已提交的中间态；不原子时看[成对发布](../../../docs/scenarios/wallet-bag-segment.md#paired-publication)，不是撤销退款问题。 |
 | 提交下单排队时优惠券到期，为什么还是按券后价建了单 | [拿锁后再判有效期](../../../docs/scenarios/coupon-scoped-threshold.md)（表中「券行锁后复核截止点」） | 区分受理、占券、提交和付款时间；原单回放不重新判断有效期。这不是关单后的退券，也不是运营改报价。 |
+| 券包角标比列表多、总数没变却翻页漏新券、没写状态但历史漏了刚过期的券 | [券包计数与翻页刷新](../../../docs/scenarios/coupon-wallet-expiry.md#live-pages) | 展示按发券记录查。同一响应共用读视图，续页校验版本和到期时间。下单可用额、抢券配额、离线推送送达另判。 |
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测；区分运营改券 SPU 和改全单活动，两项验证独立，不含跨库。 |
 | 历史订单单价不符、报价后来才收到或追溯修订 | [按订单行核对两个时点的价格](../../../docs/scenarios/order-price-reconciliation.md) | 保留成交快照，问清报价生效和接收时间。当前列表查[商城价格发布](../../../docs/scenarios/catalog-sku-price-publication.md)，提交下单的优惠复算看[限品券结算](../../../docs/scenarios/coupon-scoped-threshold.md)。 |
 | 当天没新报价，想查看日末卡价；或补录后历史价变了 | [卡价日末估值](../../../docs/scenarios/card-price-as-of-day.md) | 区分估值沿用、当日成交与原来报出的版本；若已存四位小数丢失，先查[定点精度](../../../docs/scenarios/card-price-precision.md)，不是换日界。 |

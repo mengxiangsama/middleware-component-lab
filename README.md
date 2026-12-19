@@ -82,6 +82,7 @@ Skill 的回答应继续说明付款与关单竞争、重复触发和库存释�
 | 邀请贡献榜怎么翻页，消费不到一元没佣金怎么筛选 | [邀请贡献榜翻页](docs/scenarios/invite-contribution-ranking.md) · [本月消费筛选](docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) · [并发发布防回退](docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) · [断线后确认发布归属](docs/scenarios/invite-contribution-ranking.md#publication-receipt) |
 | 重复进度事件如何不多解锁，或领奖重试如何不领下一轮 | [循环任务领奖重试](docs/scenarios/repeatable-reward-claim.md) · [已作废不自动补发](docs/scenarios/repeatable-reward-claim.md#voided-round) · [积分回包丢失](docs/scenarios/repeatable-reward-claim.md#external-result-unknown) · [有流水却没加分](docs/scenarios/repeatable-reward-claim.md#missing-points-account) |
 | 佣金重放怎样不多转余额，补录怎样不改变固定对账清单 | [佣金结算重放](docs/scenarios/commission-settlement-replay.md) · [多次退款冲回待结算](docs/scenarios/commission-settlement-replay.md#refund-adjustment) · [退款与结转竞争](docs/scenarios/commission-settlement-replay.md#refund-release-race) |
+| 券包显示三张可用，点进去只剩两张，翻页还会漏券怎么办 | [券包计数与翻页刷新](docs/scenarios/coupon-wallet-expiry.md#live-pages) |
 | 购物车已满 100 元，为什么指定商品优惠券仍不能用，或排队下单时券到期怎么办 | [限品优惠券门槛](docs/scenarios/coupon-scoped-threshold.md) · [锁后核对有效期](labs/mysql-coupon-scope/README.md#coupon-expiry-lock) |
 | 前后 N 次参与中同一人出现多次，如何核对候选 | [前后 N 次活动候选](docs/scenarios/draw-window-candidates.md) |
 | 活动文案热改后漏掉剩余消费金额 | [活动提示模板热更新](docs/scenarios/localized-promotion-template.md) |

@@ -1,5 +1,5 @@
 WITH params AS (
-    SELECT CAST(%(as_of)s AS DATETIME(6)) AS as_of
+    SELECT COALESCE(CAST(%(as_of)s AS DATETIME(6)), UTC_TIMESTAMP(6)) AS as_of
 ), wallet AS (
     SELECT c.issue_id, c.issued_at, c.expires_at, c.status,
            CASE

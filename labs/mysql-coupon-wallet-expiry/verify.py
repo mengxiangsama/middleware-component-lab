@@ -8,20 +8,17 @@ import sys
 
 import pymysql
 
+from live_page import TAB, read_slice
+from verify_live import exercise_live
+
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location(
     "mysql_fixture", HERE.parent / "mysql-commission-settlement" / "verify.py")
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 
-WALLET = (HERE / "wallet.sql").read_text()
 EXPIRES = datetime(2026, 4, 15, 12)
 TICK = timedelta(microseconds=1)
-TAB = {
-    "available": ("AVAILABLE",),
-    "history": ("USED", "EXPIRED"),
-    "internal_review": ("REVIEW",),
-}
 
 
 def fetch(cur, sql, params=None):
@@ -30,18 +27,11 @@ def fetch(cur, sql, params=None):
 
 
 def wallet(cur, as_of, tab, *, after=None, limit=3):
-    clause = ", ".join(f"%(state{i})s" for i, _ in enumerate(TAB[tab]))
-    params = dict(account=7, as_of=as_of, limit=limit)
-    params.update({f"state{i}": status for i, status in enumerate(TAB[tab])})
-    where = f" WHERE display_status IN ({clause}) "
-    # Count has the same eligibility as the list, before its cursor and LIMIT.
-    total = fetch(cur, WALLET + "SELECT COUNT(*) FROM wallet" + where, params)[0][0]
-    if after:
-        params.update(issued=after[1], issue=after[0])
-        where += " AND (issued_at < %(issued)s OR (issued_at = %(issued)s AND issue_id < %(issue)s)) "
-    rows = fetch(cur, WALLET + "SELECT issue_id, issued_at FROM wallet" + where
-                 + " ORDER BY issued_at DESC, issue_id DESC LIMIT %(limit)s", params)
-    return [r[0] for r in rows], total, rows[-1] if rows else None
+    seek = (after[1], after[0]) if after else None
+    meta, rows = read_slice(cur, 7, tab, seek, limit, as_of=as_of)
+    totals = dict(zip(TAB, meta[3:]))
+    page = rows[:limit]
+    return [r[0] for r in page], totals[tab], page[-1][:2] if page else None
 
 
 def old(cur, as_of):
@@ -119,7 +109,11 @@ def exercise(cfg, _):
               AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP(6))""") == ()
         print("old wallet preview still shows #11; live DB-time eligibility guard rejects it (no redemption)")
 
+    exercise_live(cfg)
+
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("run without optimization to enable assertions")
     signal.signal(signal.SIGTERM, fixture.interrupt)
     fixture.main(*(Path(x).resolve() for x in sys.argv[1:]), exercise=exercise)
