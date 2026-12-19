@@ -6970,3 +6970,11 @@ OpenAI 云电脑 Debian 13 x86_64 / OpenJDK 21.0.13.1；`timeout 12s java labs/j
 OpenAI 云电脑 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 / PyMySQL 1.1.2，真实回环 TLS 实例。隔离下载固定包后，复用本轮 LAB_MYSQL_ROOT、LAB_LIBAIO_DIR、LAB_PYMYSQL_DIR，运行 `sh labs/mysql-shipment-json-details/verify.sh` 及 `PYTHONOPTIMIZE=1` 复跑。101 三行 10/20/30、1000 分，两条相同 SKU 未合并，前导零与十九位运单保留；102 空数组，103 下一页，另一租户不混入。错误默认帧首行只有 10，LEFT JOIN 补位聚合为 [null]。只验单查询及合成数据，无生产、驱动映射、跨页快照或性能验证。
 
 `git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1145 用例通过，未调用模型。MySQL 实例、数据库及本轮下载包和驱动已清理，无残留 mysqld；临时发现链接和空目录已清，JAR 和基线一致；无 Docker/镜像/容器、未改共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b637929d9e9213943d560ef8b2162501f7a37ad4)。
+
+## 2026-12-20 07:00（北京时间）· 四位卡价回填成功，总额相同就能切报表吗？
+
+**选题**　[卡价精度](scenarios/card-price-precision.md#checked-backfill)原例能复现扩列无法恢复旧值，但缺少可执行的回填校验。原转换路径把 12.34019 存成 12.3401，还接受了超出目标声明位数的金额。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/517ee1e720f6cac3fbf66f2cd79e50e110c713ba)在写入前按列检查冻结批次，写入后按事件核对前价、后价和独立变动额。
+
+**联调与回归**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 TLS 和 ClickHouse 22.8.21.38 MergeTree。三次运行 `python3 -B -u labs/mysql-clickhouse-card-price/check_docker.py`，[核对命令和证据](../labs/mysql-clickhouse-card-price/README.md#checked-backfill)覆盖第五位非零整批拒绝、末尾零和正负边界。第二行触发约束后首行仍在，拒绝原表追加，新表重跑四行一致。变动额保留来源的 0.0098，未用端点相减得到的 0.0100 替代。行数相同的重复漏行和合计相同的金额互换均被识别。复跑原例扩列、混合精度和八位整数用例。仅验证独占表与合成小批，未测在线迁移、分片、并发切换和真实报表。原 Linux 启动脚本只查语法。
+
+**检索与清理**　快进保留并发的发货单 JSON 聚合改动后复验。Skill 格式、链接、61 个场景及 1149 条标注用例通过。独立检索可区分回填核账、旧值丢失和日末估值，未安装或调用客户端。测试进程已退出，本轮 12 个容器已移除，私有驱动、探针和合并临时文件已清理，保留已有镜像。
