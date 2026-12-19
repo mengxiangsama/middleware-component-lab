@@ -6643,3 +6643,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、DuckDB 1.5.0。两次运行 `python3 -B labs/duckdb-parquet-schema/test_fee_units.py`，另复跑原 `verify.py`。真实 Parquet 直接按名加得 2525.00（单位混用）；按可信版次和类型归一，2500/2500/0/NULL，共 4 行、已知 3 行 5,000 分，换序一致。拒绝缺文件、错版本、重复文件及运单。未验对象存储、实际账单和发布；没有可信版本不能从类型推断业务单位。
 - **检索与清理：** Skill 60 场景、1079 案例和项目发现两态通过，未执行模型调用。临时文件、DuckDB 依赖和测试目录已删除；无新增 JAR 或镜像，无 Docker，不动共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dc0a6a99a077fcda2a6cf7093886a7ee2d8b53e7)。
+
+## 2026-12-19 11:30 北京时间 · 门店查价用满，计数少一个字段又能多查
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c55d2d2245f6a863f705210f355898f92b5efaae) · [场景与换版](scenarios/quote-request-quota.md#counter-integrity) · [实测命令和核对方法](../labs/redisson-shared-rate/README.md#counter-integrity)。旧脚本能拦截整键丢失，单独删除或调低 A 的次数时仍发出第 3 次查询，调低总量后账号发出第 4 次。新版在同一脚本内核对总数、活跃门店数、字段数和本店两份计数，增加每个活跃门店一个字段。
+- macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。两次模块验证和一次 Wrapper 命令各 13 项通过，无跳过。两个回环 HTTP 入口使用同 JVM 独立客户端。删 A 字段后 A 与 B 均返回 503，供应商仍只收到两次。原到期点不变，下窗 B 恢复。调低总数时仍只有三次转发。另验少一整对字段、单店数值不符、账号用满 429 和 16 个并发请求只发 5 次。
+- 新规则需 `v2:` 前缀，已有账号只改 `rule`，保留 `through`。另用旧 Lua 与新脚本在同一实例验证换版，切换后旧窗暂停发放，旧脚本抢先也不能开启下一窗。未验证多机切换、整份状态同步回退、连续窗口保底或真实供应商。
+- Skill 元数据、链接和新增锚点通过，60 个场景、1083 个标注用例。独立检索能区分入口拒绝与供应商 503，抽查买家限购、仓区配额和结算询价，纠正仓区每批件数的说明。未安装或调用客户端。
+- 已清理回环实例、构建产物、临时 JAR、独立依赖及下载包。Docker 仅清点，未干预网络清单变化。推送核实和后续清理写入本机活动日志。
