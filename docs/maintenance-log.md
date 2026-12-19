@@ -6890,3 +6890,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16/PyMySQL 1.1.2，正常与优化分别 `sh labs/mysql-refund-running-window/verify.sh`。默认按时间 1000/9999/9999 分；稳定顺序＋显式 ROWS 得 1000/6000/9999 分。早分页错成 3999，先累计后续页保住此前 6000、尾余额 0，隔离另笔付款与 UNKNOWN。Skill 结构、原生发现正反、目录 60/1123 均过，无模型调用。无真实支付、写侧预算验证或并发稳定翻页。
 
 **清理**　MySQL 实例、数据、包和本轮驱动已清；无新增 JAR、容器、镜像或共享缓存变化。[教程](../labs/mysql-refund-running-window/README.md) · [MySQL 窗口帧](https://dev.mysql.com/doc/refman/8.0/en/window-functions-frames.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/31a7222dab3ce61fe9b25b786598cfaba00f76cf)。
+
+## 2026-12-20 03:00（北京时间）· 榜首没有资格，积分发到一半怎么续？
+
+**选题**　[按名册发积分](scenarios/leaderboard-award-cutoff.md#filtered-wallet)接续上一轮的资格筛选。只有席位回执无法核对封榜和审批依据。[本轮示例](https://github.com/mengxiangsama/middleware-component-lab/commit/d72dad82c419574d870bad7abc8b1a840419d036)将门槛、名册和计分截止一并封存，发布后从原审批恢复，积分库核对整份发放计划。即使换门槛后仍是同一批人，也不能接着发。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`，见[接入、查账与输出](../labs/valkey-warehouse-leaderboard-ties/README.md#filtered-wallet)。缓存缺件或换人时拦截，全部丢失重建为 10、9。发布并停掉 Redis 后，10 号入账即退出。错回执和改门槛都被拒绝，两路并发只补 9 号一次，重放零笔。两人各 100 分，无资格的 55 号与未达线的 11 号均为 0。空名册零笔。全榜发分与 Valkey 8.1.12 原榜单回归通过。使用合成名册和专用账户，未验外部审批、历史迁移、第三方冲正或 Valkey 按名册发分。
+
+**检索与清理**　快进保留同期 MySQL 退款窗口改动。Skill 格式、链接、60 个场景与 1125 条标注用例通过。独立检索区分按名册续发、全榜续发与手工补发对账，未安装或调用客户端。测试进程已退出，临时数据库、源码构建、JAR 和驱动已清。未创建 Docker 资源，清点发现一项网络 ID 变化，未干预。
