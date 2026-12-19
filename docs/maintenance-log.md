@@ -6688,3 +6688,13 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **本机实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。[命令和数据](../labs/sqlite-returning-trigger-outbox/README.md#producer-replay)与[8 项用例](../labs/sqlite-returning-trigger-outbox/verify_replay.py)普通和优化模式均通过。3 包的换算由 4 改为 6 件，写进程在提交前退出，两表为空，重试记 18 件。提交后退出，原票仍是 12 件，改包数或 SKU 即使总数相同也拒绝。另验写锁竞争、读者阻塞提交、事件失败回滚、缺失或错量不补写及超范围输入。原 12/0 与 12/12 对照复跑通过。改夹具为 15 件且仍期望 12 时，旧版优化模式误报通过，改后退出 1。未测掉电、消息投递与承运商接口。参阅 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)和[锁竞争测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test)。
 
 **检索与清理**　保留并发提交的 jq 运单导入和索引，合并后 Skill 格式、链接、60 场景及 1088 条标注用例通过。独立检索演练命中原票重传的代码和证据，承运商下单失联转查原引用。未安装或调用客户端。测试进程退出，临时库和目录已清理，未构建 JAR 或创建 Docker 资源。镜像、容器和卷与基线一致，网络列表有变化，未干预。
+
+## 2026-12-19 15:30（北京时间）· 失败计数仍在上报，发货成功率却虚高
+
+**选题与接入**　[发货成功率](scenarios/shipment-success-ratio.md#counter-freeze)已有名单和分类漏采检查。待办中的计数冻结仍能通过这些检查。新增[按实例核对完成数与结果分类](../labs/prometheus-shipment-ratio-coverage/README.md#counter-freeze)，保留原查询供无法独立计数时排查。差额不一致时仅隐藏受影响仓的比例。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f2ca759428ceb82c7369d1e0abae0d1c068ebfd6)。
+
+**本机实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。[回环抓取](../labs/prometheus-shipment-ratio-coverage/verify_frozen.py)用合成名单和两个业务端点。东仓每十次失败一次，失败值停在零时，原查询为 100%，新增查询留空。从轮询开始算，第 12 秒确认已补记，差额归零但比例仍留空。第 131 秒恢复 90%，第 134 秒再次冻结后又留空。西仓在四个核对点均保持真实的 100%。另复跑原漏报、补报和再漏报路径。未验证真实承运商、动态名单或看板，完成数和分类一起冻结仍可能漏过。
+
+**规则与检索**　[10 条记录规则](../labs/prometheus-shipment-ratio-coverage/rules.yml)和[合成序列](../labs/prometheus-shipment-ratio-coverage/rules.test.yml)通过。另验没有过期标记时，窗口外的旧标签可让覆盖误为 1，要求窗口内两类都出现后降为 0。参见 [Prometheus 回看语义](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md#staleness)。加权和订单监控规则回归通过。Skill 文件格式、链接及 60 场景 1089 条标注用例通过。只读检索找到冻结的接入与恢复证据，另抽查发货对账旧值与订单实例缺失。未安装或调用客户端。
+
+**清理**　测试进程均已退出。临时 TSDB、日志、校验过的发行包和二进制已移除。无 JAR 或新增 Docker 资源。镜像、容器和卷与基线一致，网络列表有变化，未干预。
