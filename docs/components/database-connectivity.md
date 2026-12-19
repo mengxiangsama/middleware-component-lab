@@ -196,7 +196,7 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 ### 核对触发器计算后的发货事件字段
 
-`RETURNING` 返回的字段可能不含 AFTER 触发器随后写入的值。运行 [SQLite RETURNING 复核](../../labs/sqlite-returning-trigger-outbox/README.md)，按返回主键在同一事务重读件数，将正确值写入待发事件。
+`RETURNING` 返回的字段可能不含 AFTER 触发器随后写入的值。运行 [SQLite RETURNING 复核](../../labs/sqlite-returning-trigger-outbox/README.md)，按返回主键在同一事务重读件数，将正确值写入待发事件。若登记进程退出后每包件数已变，按[发货登记重试](../scenarios/shipment-outbox-event.md#producer-replay)区分已提交回读和未提交首写。
 
 ### 审计商品类目父级与循环
 

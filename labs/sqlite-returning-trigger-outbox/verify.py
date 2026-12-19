@@ -33,6 +33,11 @@ def connect(path):
     return conn
 
 
+def check(actual, expected):
+    if actual != expected:
+        raise AssertionError((actual, expected))
+
+
 def capture(writer, reader, shipment, *, reread):
     writer.execute("BEGIN")
     try:
@@ -41,14 +46,14 @@ def capture(writer, reader, shipment, *, reread):
             (shipment, "000042", 3),
         )) as cursor:
             rows = cursor.fetchall()
-        assert len(rows) == 1, rows
+        check(len(rows), 1)
         line_id, bound = rows[0]
         (actual,) = writer.execute("SELECT pieces FROM shipment_line WHERE id=?", (line_id,)).fetchone()
-        assert (bound, actual) == (0, 12), (bound, actual)
+        check((bound, actual), (0, 12))
         writer.execute("INSERT INTO outbox VALUES (?, ?)", (line_id, actual if reread else bound))
-        assert reader.execute(
+        check(reader.execute(
             "SELECT count(*) FROM outbox WHERE line_id=?", (line_id,)
-        ).fetchone() == (0,)
+        ).fetchone(), (0,))
         writer.execute("COMMIT")
     except BaseException:
         if writer.in_transaction:
@@ -61,13 +66,14 @@ def capture(writer, reader, shipment, *, reread):
     """, (line_id,)).fetchone()
 
 
-with tempfile.TemporaryDirectory(prefix="sqlite-returning-trigger-") as d:
-    path = Path(d) / "shipments.db"
-    with closing(connect(path)) as writer, closing(connect(path)) as reader:
-        writer.executescript(SCHEMA)
-        naive = capture(writer, reader, "000031", reread=False)
-        fixed = capture(writer, reader, "000032", reread=True)
-        assert naive == ("000031", "000042", 12, 0), naive
-        assert fixed == ("000032", "000042", 12, 12), fixed
-        assert reader.execute("PRAGMA foreign_key_check").fetchall() == []
-        print(f"PASS SQLite {sqlite3.sqlite_version}: direct={naive} reread={fixed}")
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="sqlite-returning-trigger-") as d:
+        path = Path(d) / "shipments.db"
+        with closing(connect(path)) as writer, closing(connect(path)) as reader:
+            writer.executescript(SCHEMA)
+            naive = capture(writer, reader, "000031", reread=False)
+            fixed = capture(writer, reader, "000032", reread=True)
+            check(naive, ("000031", "000042", 12, 0))
+            check(fixed, ("000032", "000042", 12, 12))
+            check(reader.execute("PRAGMA foreign_key_check").fetchall(), [])
+            print(f"PASS SQLite {sqlite3.sqlite_version}: direct={naive} reread={fixed}")

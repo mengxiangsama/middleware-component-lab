@@ -329,6 +329,12 @@
     "evidence": ["labs/mysql-checkout-reservation/README.md"]
   },
   {
+    "question": "仓库发货登记没收到回包，每包从 4 件改成 6 件了，重传原运单按哪个件数？如果改包数后总件数碰巧一样呢？",
+    "index_cues": ["发货登记没收到回包", "包装规格变了重传原票", "同运单改包数但总件数相同"],
+    "scenarios": ["shipment-outbox-event"],
+    "evidence": ["labs/sqlite-returning-trigger-outbox/README.md", "labs/sqlite-returning-trigger-outbox/register.py", "labs/sqlite-returning-trigger-outbox/verify_replay.py"]
+  },
+  {
     "question": "发货事件发了没标记，重新投递如何不多计件？",
     "index_cues": ["发了没标记", "Outbox重投"],
     "scenarios": ["shipment-outbox-event"],

@@ -10,7 +10,7 @@
 
 | 方案 | 适用条件与取舍 | 已验证与未验证 |
 | --- | --- | --- |
-| SQLite + Outbox，写后按主键重读 | 本地或边缘应用使用 SQLite，旧逻辑由 AFTER 触发器改业务字段 | [SQLite 实测](../../labs/sqlite-returning-trigger-outbox/README.md)，核对旧读值 0、正确事件件数 12、提交前不可见；不发送消息 |
+| SQLite + Outbox，写后按主键重读 | 本地或边缘应用使用 SQLite，旧逻辑由 AFTER 触发器改业务字段 | [SQLite 实测](../../labs/sqlite-returning-trigger-outbox/README.md)，核对旧读值 0、正确事件件数 12、提交前不可见。另验[登记回包丢失与换规格重传](#producer-replay)。未发送消息 |
 | MySQL Outbox + JetStream 轮询投递 | 已有 MySQL 和 NATS，不另起 CDC；短事务领取、收到 PubAck 后按代数标记，消费者用 Inbox 判重 | [真实组件联调](../../labs/nats-mysql-shipment-outbox/README.md)：落库回滚、发布确认与标记之间的重试、消费重投及同 ID 改额 |
 | MySQL 行级 binlog + 下游 SQLite 事务 | 需要针对 MySQL Outbox 验证原始 CDC 和断点边界，而不引入消息代理；示例支持同一源的正常轮转，不支持源切换 | [真实 MySQL CDC + SQLite 联调](../../labs/mysql-binlog-shipment-outbox/README.md)：行事件中断、目标回滚和提交位点重读，未验证 Canal 或生产环境 |
 | Canal Protobuf 编解码 + RocketMQ → SQLite 消费段 | 已采用 Canal MQ 二进制格式，要求多行变更及重投不多算；验证从真实 Broker 到 SQLite，发布端输入为夹具 | [消费段实测](../../labs/canal-rocketmq-shipment-replay/README.md)：同一 Entry 的 3+4 件，回滚、真实重投、新消息重发始终最终 7；未运行 Canal Server 或源端 MySQL |
@@ -24,6 +24,14 @@
 ### 误用空目录后，已有备份能否恢复？
 
 先查漏掉的事件是否到过 RocketMQ。未发布时，回退消费组无效；若有缺口之前的可信位点，同源同 destination 且所需 binlog 可读，保留两份现场目录，停掉误配置实例，再在独立目录恢复旧位点。下游用稳定事件 ID 判重，按缺口事件、已入账重放和最后核对标记分别验收。[可运行的同源恢复实验](../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta)不适用于直接启动损坏的备份、换源或日志已清理。备份疑似截断时，先用[位点恢复前的校验门槛](../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta)比较独立清单的摘要、坐标与源身份；失败就停止，只有可信旧位点才进入同源恢复流程。
+
+<a id="producer-replay"></a>
+
+## 发货登记没收到回包，重传时包装规格变了
+
+先区分仓库登记、消息投递和承运商开单。若仓库按首次成功提交时的规格结算，一票一行且保留原事件，可在 SQLite 登记接口用[原号核对并返回首次件数](../../labs/sqlite-returning-trigger-outbox/register.py)。同号必须比原 SKU 和包数，即使总件数相等也不能放过改单。锁忙退避后重试整笔，缺事件或件数不符先核查。若按贴标时刻计件，应另存贴标快照。
+
+[2026-12-19 本机实测与命令](../../labs/sqlite-returning-trigger-outbox/README.md#producer-replay)和[中断及竞争用例](../../labs/sqlite-returning-trigger-outbox/verify_replay.py)覆盖 SQLite 3.50.4 文件库。3 包从每包 4 件变为 6 件，提交后退出再重传仍为 12 件，提交前退出再首次落库则为 18 件。已发未标记看 [MySQL 与 JetStream 重投](../../labs/nats-mysql-shipment-outbox/README.md)。若是承运商建单后没应答，转[按原引用查单](carrier-create-unknown.md)，本地登记回执无法证明承运商已接单。
 
 ## 接入位置与失败处理
 
