@@ -6930,3 +6930,11 @@ OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `py
 OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、tzdb 2026f。运行 `java -Duser.timezone=UTC labs/jdk-zoned-dock-booking/Verify.java` 和 `java -Duser.timezone=Asia/Shanghai labs/jdk-zoned-dock-booking/Verify.java`，均通过。直接解析冬季 10:00→09:00、跳时 02:30→03:30；严格校验错偏移、错地区、缺字段、无效日期和无效区间均保留原预约；秋季两个 01:30 转为 08:30Z 和 09:30Z。真实 JDK 与合成内存写路径，不含 HTTP、数据库、并发或生产预约。
 
 `git diff --check`、Skill 元数据、空目录与项目发现通过，目录核对 60 场景、1132 条用例，未调用模型。Java 源文件模式无保留 CLASS 或 JAR，JAR 与基线相同。Docker 不存在，无镜像、容器或依赖缓存增量；临时发现链接与空白目录已删，仅在云端执行。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/339e867915a289e68c6fcd2d58b9cf0d47306786)。
+
+## 2026-12-20 05:00（北京时间）· 先收到第 3 条同意，再补第 2 条撤回，回流券还能发吗？
+
+**选题**　[定向发券](scenarios/coupon-claim-quota.md#consent-events)的本地授权版本要求按序更新。对照试验按到达顺序覆盖授权，漏掉中间撤回和重投旧同意各误发一张。[本轮示例](https://github.com/mengxiangsama/middleware-component-lab/commit/7f4fb819ab0f6b511cabda8311169d618e2fd4c9)要求同一来源按活动内会员连续编号。缺号或同号异值时暂停新发，补齐后核对批次是否仍属本次报名。
+
+**验证**　macOS 26.5 arm64、OpenJDK 25（目标 17）、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、RoaringBitmap 1.6.29。运行 `sh labs/mysql-coupon-claim-quota/verify.sh --events`，见[命令、输入与查账](../labs/mysql-coupon-claim-quota/README.md#consent-events)。会员 12 缺号期间被批次 22 排除。补交撤回时断连再重试，批次 21 失效，批次 23 并发只发一张。冲突值均留存，重放已成功请求可查原券。三名会员各得一张，活动计数与券记录一致。普通、有效期、人群和本地授权版本四种模式回归通过。仅使用合成授权事件和小规模历史，未联调授权中心或消息队列，序号齐全也不能证明尾部撤回已到。
+
+**检索与清理**　快进保留同期 JDK 月台预约改动。Skill 格式、链接、60 个场景和 1135 条标注用例通过。独立检索区分授权乱序、本地授权版本、当前资格和普通抢券，未安装或调用客户端。测试进程已退出，临时数据库、发行包、JAR 和驱动已清理。未创建 Docker 资源，一项网络 ID 变化未干预。
