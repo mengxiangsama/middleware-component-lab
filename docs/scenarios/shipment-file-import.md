@@ -218,3 +218,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 **不能。** 要区分真正落在合并范围里的空白与没有运单号的裸空白。兼容已批准的三列小表时，用 openpyxl 识别运单列数据区的纵向合并，只取其左上角的文本运单号。对裸空白、身份列合并、公式或错票拒收。用独立出库清单核对每个发货明细号的运单和件数，不能只核对总件数。
 
 实际 XLSX 测得两票三行共 4 件；错误移动合并范围，件数仍等于 4，但第二条明细挂错票，被清单拦截。[使用方法、固定依赖与命令](../../labs/openpyxl-shipment-merged-waybill/README.md) · [整表解析门禁](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) · [验收](../../labs/openpyxl-shipment-merged-waybill/test_import_rows.py)。未联调写库或承运接口。如果能统一供应商模板，优先逐行填写文本运单号。
+
+<a id="strict-freight-replay"></a>
+
+## 运费补录用 INSERT IGNORE 去重，为什么这票变成了零运费？
+
+**不要把原样重放和坏值都交给 IGNORE。** MySQL 8.0 严格模式下，坏运费仍可能在 IGNORE 时以警告落成零。仅对批准的账单行，先校验文本运单和整数分，再用同一个 InnoDB 事务普通 INSERT。遇到 1062 锁定读原行，金额相同算重放，改变金额就整组回滚；缺省和真实 0 不是一回事。
+
+[固定依赖与核账](../../labs/mysql-freight-replay-strict/README.md) · [最小表](../../labs/mysql-freight-replay-strict/schema.sql) · [事务](../../labs/mysql-freight-replay-strict/import_bill.py) · [真实 InnoDB 实测](../../labs/mysql-freight-replay-strict/check.py)。修正后 3 票共 2,050 分，同账单重放不新增。不适用于改写已确认金额、真实承运商联调或全账单结算。

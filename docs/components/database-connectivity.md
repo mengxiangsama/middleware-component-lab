@@ -256,6 +256,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[运费补录严格判重](../scenarios/shipment-file-import.md#strict-freight-replay)对照 IGNORE 警告及错额变零，使用普通 INSERT、复合键、锁定读和整组回滚。[MySQL 8.0 实测](../../labs/mysql-freight-replay-strict/README.md)。
+
 [Connector/J 会话时区与销售日界](../../labs/mysql-jdbc-sales-timezone/README.md)：另开已对齐时区的连接核对 TIMESTAMP，防止同连接回读掩盖串日。
 
 [渠道 LTV 报表留零注册日期](../../labs/mysql-cohort-payment-ltv/README.md#channel-calendar)：以日期和渠道为主键补齐行，分开未归因、未到齐与真实零。

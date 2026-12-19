@@ -9215,5 +9215,21 @@
         "first-payment-cohort"
       ]
     }
+  },
+  {
+    "question": "运费补录用 INSERT IGNORE 去重时坏值变零，怎样只接受相同原值的重放？",
+    "index_cues": [
+      "运费补录坏值变零",
+      "同号运费改金额整组回滚"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/mysql-freight-replay-strict/README.md",
+      "labs/mysql-freight-replay-strict/schema.sql",
+      "labs/mysql-freight-replay-strict/import_bill.py",
+      "labs/mysql-freight-replay-strict/check.py"
+    ]
   }
 ]
