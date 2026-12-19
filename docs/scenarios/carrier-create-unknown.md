@@ -38,6 +38,18 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 上述历史测试控制了回执提交顺序，没有测数据库锁等待或并发负载。系统只核对已经收到的回执，不会持续复查渠道是否后来改号。[SQLite 隔离](https://sqlite.org/isolation.html) · [条件 UPDATE](https://sqlite.org/lang_update.html)
 
+<a id="intent-recovery"></a>
+
+## 旧档覆盖了运单，恢复任务为什么又下了一次单？
+
+**解决什么业务问题？** 承运方已回主单 A，收件箱也记了 A。只恢复业务表后，这票可能显示 B，甚至退回待创建。若只看业务状态，会放行错单、重发创建请求，或把后来的 B 也记成匹配。
+
+**建议怎么使用？** 在发货 Worker 首次发送、接手旧单和应用积压回执时，按同一个承运引用核对业务表和收件箱。继续复用[原意图与收件表](../../labs/python-carrier-create-unknown/verify.py)。两方证据矛盾时暂停这一票，先查原始凭据。不能用业务表里的号码自行补一条匹配回执。
+
+- 本地只用 HTTP 和 SQLite 时，首次发送调 `start()`，恢复用 `reconcile()`。真正的未知单仍查原引用。已有回执却退回待创建的票不再发送。单条 `accept()` 成功也不能解除整票冲突。
+- 若已用 [JetStream 登记复查](#receipt-redelivery)，读取 `ticket_status()`，还要等收件关联完整。消息都已确认也要核对主单。仅防止本地旧档覆盖时，无需引入消息服务。
+- [复现与证据](../../labs/python-carrier-create-unknown/README.md#intent-recovery) · [回环 HTTP 测试](../../labs/python-carrier-create-unknown/verify_evidence.py) · [消息确认后的检查](../../labs/python-carrier-create-unknown/verify_delivery.py)。2026-12-19 在 SQLite 3.50.4/WAL 分别联调回环 HTTP 和 NATS JetStream 2.15.3。两票各创建一次，异常票保持暂停，另一票独立恢复。仅验证局部覆盖。若意图与全部凭据一起退回旧版，需独立对账来源。
+
 <a id="conflict-review"></a>
 
 ## 冲突已经拒绝，为什么重启后还得暂停发货？
@@ -46,10 +58,11 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 | 已提交的证据 | 恢复结果 | 接下来怎么做 |
 | --- | --- | --- |
-| 本票仍为 `READY`，尚未发起创建 | `NOT_STARTED` | 只有成功把 `READY` 改为 `UNKNOWN` 并提交的 Worker 才能首次发送 |
+| 本票仍为 `READY`，没有快照、收件或冲突 | `NOT_STARTED` | 只有成功把 `READY` 改为 `UNKNOWN` 并提交的 Worker 才能首次发送 |
 | 已提交 `UNKNOWN`，还没有有效运单 | `UNKNOWN` | 按原引用限次查询，长期查不到则人工核对 |
-| 已收件但未处理完 | [`PENDING_RECEIPT`](#receipt-inbox) | 先重放本票收件箱，处理失败时暂停 |
-| 已保存 A，没有待处理回执或冲突 | `FOUND` | 复用 A，交运和平台回写仍各自核验 |
+| 旧档覆盖后与收件记录矛盾，或仅有快照而无回执 | `REVIEW_REQUIRED` | [暂停并核对原始凭据](#intent-recovery)，不能据此再发创建 |
+| 状态与历史一致，已收件但未处理完 | [`PENDING_RECEIPT`](#receipt-inbox) | 先重放本票收件箱，处理失败时暂停 |
+| 已保存 A，恰有一条匹配 A 的回执，没有积压或冲突 | `FOUND` | 复用 A，交运和平台回写仍各自核验 |
 | 已保存 A，也记录了不同的 B | `REVIEW_REQUIRED` | 停止自动查单与创建，核查两份凭据。同一 B 乱序重放只保留一条，重放 A 也不解除核查 |
 
 2026-12-14，macOS 26.5 ARM64、CPython 3.13.7、SQLite 3.50.4。先运行上方命令，再运行 `python3 -B labs/python-carrier-create-unknown/verify_restart.py`。在[真实子进程测试](../../labs/python-carrier-create-unknown/verify_restart.py)中，冲突提交后强停进程，接手者重开原库仍返回待核查，保留 A 和 B，没有额外查单或创建。另一票正常返回 `FOUND`。

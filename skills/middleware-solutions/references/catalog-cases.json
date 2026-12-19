@@ -182,6 +182,34 @@
     "evidence": ["labs/poi-shipment-literal-id/README.md", "labs/poi-shipment-literal-id/ImportReceipt.java"]
   },
   {
+    "question": "快递主单已经开过，恢复旧备份又变成待创建，怎样拦住第二次下单？",
+    "index_cues": [
+      "已开运单退回待创建"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md",
+      "labs/python-carrier-create-unknown/verify.py",
+      "labs/python-carrier-create-unknown/verify_evidence.py"
+    ]
+  },
+  {
+    "question": "快递复查的消息已经全部确认，系统里的主运单却被旧档改成了另一个号，能让仓库继续交运吗？",
+    "index_cues": [
+      "快递消息确认后主单被改"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/python-carrier-create-unknown/README.md",
+      "labs/python-carrier-create-unknown/verify.py",
+      "labs/python-carrier-create-unknown/verify_delivery.py"
+    ]
+  },
+  {
     "question": "快递下单后 HTTP 超时，能不能换个订单号重试？",
     "index_cues": ["快递下单超时", "换单号重试"],
     "scenarios": ["carrier-create-unknown"],

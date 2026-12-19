@@ -38,21 +38,45 @@ def read_intent(db, ref):
         return store.execute("SELECT state, waybills FROM intent WHERE ref=?", (ref,)).fetchone()
 
 
-def recovery_status(db, ref):
-    # A prior success alone cannot clear a newly arrived receipt.
-    with closing(sqlite3.connect(db)) as store:
-        row = store.execute("""
-            SELECT i.state, EXISTS(SELECT 1 FROM receipt_conflict c WHERE c.ref=i.ref),
-                   EXISTS(SELECT 1 FROM receipt_inbox b WHERE b.ref=i.ref AND b.outcome IS NULL)
-            FROM intent i WHERE i.ref=?
-        """, (ref,)).fetchone()
-    if row is None or row[0] == "READY":
+def _receipt_status(store, ref):
+    """Read the intent and all local evidence in one SQLite snapshot."""
+    row = store.execute("""
+        SELECT i.state, i.waybills,
+               EXISTS(SELECT 1 FROM receipt_conflict c WHERE c.ref=i.ref),
+               COUNT(b.seq), COUNT(b.outcome),
+               COUNT(CASE WHEN b.outcome='MATCH' THEN 1 END),
+               MIN(CASE WHEN b.outcome='MATCH' THEN b.incoming END)
+        FROM intent i LEFT JOIN receipt_inbox b ON b.ref=i.ref
+        WHERE i.ref=? GROUP BY i.ref, i.state, i.waybills
+    """, (ref,)).fetchone()
+    if row is None:
         return "NOT_STARTED"
-    if row[2]:
+    state, snapshot, conflict, total, processed, matched, incoming = row
+    pending = total > processed
+    # INCONSISTENT blocks even pending writes. A normal conflict can still
+    # receive further evidence, but must never be reported as FOUND.
+    if state == "READY":
+        return "INCONSISTENT" if snapshot is not None or total or conflict else "NOT_STARTED"
+    if state == "UNKNOWN":
+        if snapshot is not None or processed or conflict:
+            return "INCONSISTENT"
+        return "PENDING_RECEIPT" if pending else "UNKNOWN"
+    if state != "WAYBILL_CREATED" or matched > 1:
+        return "INCONSISTENT"
+    if matched == 1 and not matches(snapshot, incoming):
+        return "INCONSISTENT"
+    if pending:
+        # A legacy snapshot can acquire its first MATCH via an actual receipt.
         return "PENDING_RECEIPT"
-    if row[1]:
+    if conflict or processed != matched or not matched:
         return "REVIEW_REQUIRED"
-    return "FOUND" if row[0] == "WAYBILL_CREATED" else "UNKNOWN"
+    return "FOUND"
+
+
+def recovery_status(db, ref):
+    with closing(sqlite3.connect(db)) as store:
+        status = _receipt_status(store, ref)
+    return "REVIEW_REQUIRED" if status == "INCONSISTENT" else status
 
 
 def post(base, path, ref):
@@ -117,14 +141,28 @@ def stage_receipt(db, ref, body):
         return row[0] if row else None
 
 
+def _unique_keys(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("duplicate snapshot key")
+    return data
+
+
 def matches(stored, incoming):
     try:
-        snapshot = json.loads(stored)
-        grouped = json.loads(incoming)
-        return (isinstance(snapshot, dict) and set(snapshot) == set(grouped)
-                and all(isinstance(snapshot[kind], list)
-                        and sorted(snapshot[kind]) == grouped[kind] for kind in grouped))
-    except (ValueError, TypeError):
+        snapshot = json.loads(stored, object_pairs_hook=_unique_keys)
+        grouped = json.loads(incoming, object_pairs_hook=_unique_keys)
+        roles = {"parent", "child", "return"}
+        if not all(isinstance(obj, dict) and set(obj) == roles for obj in (snapshot, grouped)):
+            return False
+        if not all(isinstance(obj[k], list) for obj in (snapshot, grouped) for k in roles):
+            return False
+        numbers = [number for role in roles for number in grouped[role]]
+        return (len(grouped["parent"]) == 1
+                and all(isinstance(no, str) and no.strip() for no in numbers)
+                and len(numbers) == len(set(numbers))
+                and all(sorted(snapshot[k]) == grouped[k] for k in roles))
+    except (ValueError, TypeError, RecursionError):
         return False  # Preserve unreadable legacy data for review, too.
 
 
@@ -132,6 +170,8 @@ def apply_pending(store, ref):
     """Inside a single caller-owned write transaction, in receipt commit order."""
     if not store.in_transaction:
         raise RuntimeError("receipt processing requires a transaction")
+    if _receipt_status(store, ref) == "INCONSISTENT":
+        return False
     rows = store.execute("""
         SELECT seq, incoming FROM receipt_inbox
         WHERE ref=? AND outcome IS NULL ORDER BY seq
@@ -155,13 +195,15 @@ def apply_pending(store, ref):
         """, (outcome, seq, ref)).rowcount
         if changed != 1:
             raise RuntimeError("lost pending receipt")
+    return True
 
 
 def drain(db, ref, seq=None):
     # Acquire the writer before reading the queue. No HTTP inside this transaction.
     with closing(sqlite3.connect(db, autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)) as store, store:
         store.execute("BEGIN IMMEDIATE")
-        apply_pending(store, ref)
+        if not apply_pending(store, ref):
+            return False
         if seq is not None:
             row = store.execute("SELECT outcome FROM receipt_inbox WHERE ref=? AND seq=?",
                                 (ref, seq)).fetchone()
@@ -183,7 +225,10 @@ def resume(db, ref):
 
 
 def mark_unknown(db, ref):
-    with closing(sqlite3.connect(db)) as store, store:
+    with closing(sqlite3.connect(db, autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)) as store, store:
+        store.execute("BEGIN IMMEDIATE")
+        if _receipt_status(store, ref) != "NOT_STARTED":
+            return False
         # Commit a stable intent and mark uncertainty BEFORE the first network call.
         sent = store.execute("UPDATE intent SET state='UNKNOWN' WHERE ref=? AND state='READY'",
                              (ref,)).rowcount

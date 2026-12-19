@@ -41,6 +41,50 @@ Legacy unsorted stored snapshot: same normalized waybill set=True; raw snapshot 
 
 [场景和接入建议](../../docs/scenarios/carrier-create-unknown.md) · [Python HTTP 服务端](https://docs.python.org/3.12/library/http.server.html) · [Python HTTP 客户端](https://docs.python.org/3.12/library/urllib.request.html) · [SQLite 事务](https://sqlite.org/lang_transaction.html)
 
+<a id="intent-recovery"></a>
+
+## 已创建的主单被覆盖，或旧备份把任务改回待创建
+
+**解决什么业务问题？** 同一承运引用已经收到主单 A。业务表恢复了旧内容，收件箱仍保留 A。重启后如何拦住错号、再次开单和第二条相互矛盾的匹配记录？
+
+**建议怎么使用？** 复用[现有发货意图与收件箱](verify.py)。让恢复读取、首次发送资格和应用回执三处都核对本票证据。只需本地持久状态时使用 SQLite。已有异步复查还要核对[消息收件关联](#receipt-redelivery)，不能拿队列清空来证明主单正确。见[场景与取舍](../../docs/scenarios/carrier-create-unknown.md#intent-recovery)。
+
+### 接入和处理
+
+1. 用 `create_schema()` 在独立空库建表。每票在 `intent` 预存稳定的 `ref`、销售单、分票序号、`READY` 和空快照。用 `start(db, base, ref)` 发起创建。示例只用合成承运端。`mark_unknown()` 先取得 SQLite 写事务，确认该票仍为待创建、没有快照、收件或冲突，提交 `UNKNOWN` 后才发送。返回 `NO_CREATE` 表示这次没有取得发送资格，接续时按整票状态处理。
+2. `recovery_status()` 用一条查询看同一份已提交数据。以业务表为起点，左连接本票收件箱，用 `COUNT(b.seq)` 区分没有回执和有一条未处理回执。仅在恰好一条 `MATCH` 时取它核对主单、子单和签回单集合。号码保留原字符串，允许旧快照的数组顺序不同。空快照、重复键、多个匹配、已处理的冲突或快照不一致均不能报 `FOUND`。
+3. 重启调用 `reconcile()`。真正未决且无矛盾的票可按原号限次查询。若有积压，`drain()` 取得写事务后再次核对。旧状态与已有证据矛盾时，不把后来的 B 套到退回未知的意图上，不消耗待处理项，也不把 A 的旧匹配当成本次接受成功。数据库忙或提交失败应先重读，再有限重试本地处理，不重新发起创建。
+4. `REVIEW_REQUIRED` 时先暂停交运，独立核对承运账号、原引用、渠道凭据和备份。旧单仅有快照时必须等可核对的原回执。实验中的恢复写入只还原夹具。如果原 A 恢复后还留有 B，重放结果仍是冲突。若 A 与 B 本身确有争议，需人工裁决，不能直接删掉冲突记录解除暂停。
+
+### 命令与结果
+
+在仓库根目录用 Python 3.12+ 和 SQLite 3.37+，开启断言。前三条均只用标准库、回环地址和临时库。
+
+```sh
+python3 -B labs/python-carrier-create-unknown/verify_evidence.py
+python3 -B labs/python-carrier-create-unknown/verify.py
+python3 -B labs/python-carrier-create-unknown/verify_restart.py
+```
+
+2026-12-19，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。用[原版](https://github.com/mengxiangsama/middleware-component-lab/blob/9b5d5805fd86709fb14a9342545beb0f9e8ee7c0/labs/python-carrier-create-unknown/verify.py)和修订版分别在临时 WAL 库注入局部覆盖。原版主单改成 B 后仍返回 `FOUND`，恢复为 `READY` 后同一引用收到两次创建请求，退回 `UNKNOWN` 再收到 B 后出现两条 `MATCH`。新版[逐项断言](verify_evidence.py)按新连接重读业务表和有序收件记录。核对退出码 0 和以下输出。
+
+```text
+PASS changed/missing/broken snapshot -> REVIEW_REQUIRED; restore A -> FOUND
+PASS READY rollback with prior MATCH -> NO_CREATE; 1 create, 0 queries per leg
+PASS UNKNOWN rollback -> B pending; two MATCH rows held; restore A -> MATCH + CONFLICT
+PASS missing MATCH held; matching receipt restores leg two only; no extra HTTP
+```
+
+另按[隔离依赖和命令](#receipt-tools)运行 [verify_delivery.py](verify_delivery.py)。真实本机 NATS Server 2.15.3、nats-py 2.13.0 和 SQLite 联调。第二票回执已确认、两类积压均为零，单独改写该票主单后 `ticket_status()` 返回 `REVIEW_REQUIRED`。还原后只有第二票恢复，第一票原冲突保留。
+
+```text
+PASS ACK pending=0, waiting=0: changed snapshot held; restore original -> FOUND on that leg only
+```
+
+回归覆盖原回环查询、冲突、强停、消息重投、错票隔离、发布确认丢失、流换代和坏回执处理。两条路径分别联调，未对接真实承运商或验证 HTTP 到消息流的交付。收件箱必须按需要核对的期限保存。此检查只反映读取时点，无法发现所有本地记录一起回退、替代外部凭据或撤销已经交运的包裹。旧表升级、跨机接管、人工解锁和生产写入压力未验证。
+
+参考 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)、[快照隔离](https://www.sqlite.org/isolation.html)、[聚合函数](https://www.sqlite.org/lang_aggfunc.html)、[Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html)和 [JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers)。
+
 <a id="conflict-review"></a>
 
 ## 运单冲突已被拒绝，进程重启后还要核查吗？
@@ -69,7 +113,7 @@ PASS conflict review: reordered B + matching A -> 1 pending, REVIEW_REQUIRED; 3 
 PASS conflict commit -> SIGKILL -> fresh worker REVIEW_REQUIRED; A kept, B recorded once; 2 queries total, no create or extra query; unrelated leg FOUND
 ```
 
-该检查只覆盖**已经提交**的冲突，不重新校验全部历史快照，也无法追溯撤回此前的 `FOUND` 或已经发生的交运。SQLite 和回环 HTTP 均实际运行，承运端为合成夹具。当时未测的[持久化回执收件箱](#receipt-inbox)已单独实测。人工裁决与解锁、跨主机接管、掉电和真实渠道仍未测。参考 [SQLite UPSERT](https://sqlite.org/lang_upsert.html)、[隔离语义](https://sqlite.org/isolation.html)、[触发器 RAISE](https://sqlite.org/lang_createtrigger.html)、[Python SQLite 事务控制](https://docs.python.org/3.13/library/sqlite3.html#transaction-control)。
+这次历史验证只覆盖**已经提交**的冲突。[后续实测](#intent-recovery)增加了意图与匹配回执的核对，也无法追溯撤回此前的 `FOUND` 或已经发生的交运。SQLite 和回环 HTTP 均实际运行，承运端为合成夹具。当时未测的[持久化回执收件箱](#receipt-inbox)已单独实测。人工裁决与解锁、跨主机接管、掉电和真实渠道仍未测。参考 [SQLite UPSERT](https://sqlite.org/lang_upsert.html)、[隔离语义](https://sqlite.org/isolation.html)、[触发器 RAISE](https://sqlite.org/lang_createtrigger.html)、[Python SQLite 事务控制](https://docs.python.org/3.13/library/sqlite3.html#transaction-control)。
 
 <a id="receipt-inbox"></a>
 

@@ -326,6 +326,23 @@ async def recover(db, url, ack, original):
         assert ticket_status(db, ref) == "REVIEW_REQUIRED"
         print("PASS matching leg: unbound + inbox ABORT held, delivery=3 -> 1 canonical row, FOUND")
 
+        # A delivered receipt still has to agree with the current local intent.
+        _, saved = read_intent(db, other)
+        changed = json.loads(saved)
+        assert changed["parent"] == ["A-" + other]
+        changed["parent"] = ["old-label"]
+        with closing(sqlite3.connect(db)) as store, store:
+            store.execute("UPDATE intent SET waybills=? WHERE ref=?", (json.dumps(changed), other))
+        assert ticket_status(db, other) == "REVIEW_REQUIRED"
+        assert audit(db, other) == (["MATCH"], 0)
+        consumer = await js.consumer_info(STREAM, DURABLE)
+        assert consumer.num_ack_pending == consumer.num_pending == 0
+        # Test-only restoration of the saved fixture, not automatic dispute resolution.
+        with closing(sqlite3.connect(db)) as store, store:
+            store.execute("UPDATE intent SET waybills=? WHERE ref=?", (saved, other))
+        assert ticket_status(db, other) == "FOUND" and ticket_status(db, ref) == "REVIEW_REQUIRED"
+        print("PASS ACK pending=0, waiting=0: changed snapshot held; restore original -> FOUND on that leg only")
+
         wrong = await js.publish(SUBJECT, json.dumps(reply(other, "wrong")).encode())
         bind_publication(db, bad, wrong)
         invalid = await fetch(js)
