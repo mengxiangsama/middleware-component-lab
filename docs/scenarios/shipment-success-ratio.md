@@ -2,13 +2,14 @@
 
 **解决什么业务问题？** 两个发货进程分别成功 98/98、1/2。看板显示 75% 说明把进程等权平均了。昨天显示 99%，今天跳到 100%，还得确认报错的那个进程和它的失败计数都在。即使抓取一直返回 200，也可能只剩成功计数。
 
-**建议怎么使用？** 先确认要算的是发货请求成功率还是最终发货成功的订单占比。下表都按尝试次数统计。值班看板有可信实例名单时先检查采集覆盖。若失败计数仍有样本却不再增长，且能单独统计完成次数，使用第三种方案。名单来源不可靠时只作趋势参考，单独核对发货流水。
+**建议怎么使用？** 先确认要算的是发货请求成功率还是最终发货成功的订单占比。下表都按尝试次数统计。值班看板有可信实例名单时先检查采集覆盖。若失败计数仍有样本却不再增长，且能单独统计完成次数，使用第三种方案。若可能漏登或刚缩容，优先查第四种方案。没有独立名单依据时只作趋势参考，单独核对发货流水。
 
 | 条件 | 推荐与取舍 | 验收信号 |
 | --- | --- | --- |
 | 已有其他机制核实采集完整，只需修复大小实例等权问题 | [按仓加权，5 分钟](../../labs/prometheus-shipment-success-recording/README.md)只需业务计数器，漏采也可能有结果 | 东仓 99%，全失败 0%，无请求无比例 |
 | 需要识别整台掉线、单个分类漏报或刚补报 | [核对名单和两类计数，2 分钟](../../labs/prometheus-shipment-ratio-coverage/README.md)需要独立名单和固定标签。异常期主动留空 | 失败计数缺失时即使原始值 100%，正式比例也消失。其他仓独立计算 |
 | 失败数卡在零，仍有两种样本，且能独立统计完成次数 | [每次采集核对完成数和分类数](#counter-freeze)，需同一快照、额外差额指标和可信名单 | 冻结时本仓留空，真正全成功的仓仍显示 100% |
+| 独立名单可能少传、过期，或失败进程刚离场 | [核对名单和最近两分钟出现过的实例](#roster-window)，需要独立确认时间、声明人数及完成数。正常缩容也可能短时留空 | 仍有名单外进程的样本时，不把剩余进程的满分当全仓结果 |
 
 ## 接入与核对
 
@@ -35,9 +36,23 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_live.py
 
 2026-12-19 在 macOS 26.5 arm64 上用 Prometheus 3.16.0 [抓取合成端点](../../labs/prometheus-shipment-ratio-coverage/verify_frozen.py)。东仓每十次有一次失败，失败计数冻结后，旧比例为 100%，新查询无值。补记并等窗口恢复后显示 90%。西仓真正的 100% 保留。若完成数也跟着冻结或失败被错分成成功，差额仍可能为零。未验证真实承运商或最终订单妥投率。
 
+<a id="roster-window"></a>
+
+## 名单少了一台，或者刚缩容，就能报 100% 吗？
+
+不能只看名单内的覆盖率。东仓 A 成功 98/98、B 成功 1/2，合计 99%。如果名单删掉 B，即使两台都在报数、各自的完成数也核平了，只统计 A 仍会显示 100%。若 B 确实刚下线，最近两分钟也可能包含它的失败。
+
+**建议怎么使用？** 在单集群内，有独立的名单确认时间、应有成员数和完成数时，用[同一组规则](../../labs/prometheus-shipment-ratio-coverage/rules.yml)中的 `warehouse:shipping:audited_success_ratio2m`。先核对本次名单是否完整，确认时间距求值时刻应为 0 到 90 秒，再反查近两分钟内是否出现名单外的实例。单仓少报只隐藏该仓的比例。共享名单源失效则所有仓都待核。用原始计数排查原因，不把未经确认的进程直接并入分母。
+
+- `warehouse:shipping:roster_ready2m` 为 0 或缺失时，显示「名单待核」。先查 `warehouse_instance:shipping:unlisted2m`，再查确认时间和声明人数。抓取正常也可能在反复读取旧名单。
+- 漏登时从独立来源核准后补齐。若仍有完整的分类和完成数，下一次核对就可能恢复。批准缩容时保留空档，等离场实例的最后一个样本移出窗口。两种情况都不要重发业务请求。
+- 名单通过后仍按前面的采集、完成数和流量判断。既没登记、又从未留下任何监控信号的实例，需要外部证据。不能从剩余进程推断它没有失败。
+
+见[接入配置和命令](../../labs/prometheus-shipment-ratio-coverage/README.md#roster-window)、[固定时间样本](../../labs/prometheus-shipment-ratio-coverage/roster.test.yml)与[真实抓取脚本](../../labs/prometheus-shipment-ratio-coverage/verify_roster.py)。2026-12-19，Prometheus / promtool 3.16.0 在 macOS arm64 核对。99% 对照使用合成序列。回环实抓另用约 90% 的东仓，漏登及下线过渡期原查询显示 100%，新查询留空，旧样本移出窗口后恢复 100%。西仓各核对点保持 80%。未接真实伸缩控制面。
+
 ## 证据与范围
 
 - 5 分钟加权使用 promtool 3.16.0。保留 [2026-12-07 Debian 13 原始记录](https://github.com/mengxiangsama/middleware-component-lab/commit/c1584c9c6b189a539e4fbcfb720619017711a228)，2026-12-19 在 macOS 26.5 arm64 复跑，均为合成序列求值。
-- 2 分钟覆盖检查使用 Prometheus 和 promtool 3.16.0。2026-12-19 同台 Mac 实测[规则与本地 HTTP 抓取](../../labs/prometheus-shipment-ratio-coverage/README.md)。输入为合成计数和固定名单，未接真实承运商、动态控制面、看板或通知。参考[官方记录规则实践](https://prometheus.io/docs/practices/rules/)和[维护记录](../maintenance-log.md)。
+- 2 分钟覆盖检查使用 Prometheus 和 promtool 3.16.0。2026-12-19 同台 Mac 实测[规则与本地 HTTP 抓取](../../labs/prometheus-shipment-ratio-coverage/README.md)。漏采与冻结实验使用合成计数和固定名单。名单实验改变合成名单内容，并通过文件服务发现加入和移除抓取目标。均未接真实承运商、伸缩控制面、看板或通知。参考[官方记录规则实践](https://prometheus.io/docs/practices/rules/)和[维护记录](../maintenance-log.md)。
 
 如果要查每天的对账任务有没有漏跑，看[发货对账结果时效](shipment-reconciliation-freshness.md)。订单服务少一台却没告警，看[订单服务监控](order-service-monitoring.md)。

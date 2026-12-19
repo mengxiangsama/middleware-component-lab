@@ -83,3 +83,61 @@ groups:
         expr: |
           warehouse:shipping:covered_success_ratio2m
           and on (warehouse) (warehouse:shipping:balanced_coverage2m == 1)
+      # Optional: one independent roster scrape, with a confirmation time and
+      # declared size for each warehouse. Base rules match all expected workers,
+      # so reject duplicates, invalid members and any other job writing them.
+      - record: warehouse:shipping:roster_members
+        expr: |
+          count by (warehouse) (
+            group by (warehouse, instance) (
+              shipment_expected_worker{job="roster",warehouse!="",instance!=""} == 1
+            )
+          )
+          == count by (warehouse) (shipment_expected_worker)
+          == max by (warehouse) (shipment_roster_declared_workers{job="roster"})
+          and on (warehouse) (count by (warehouse) (shipment_roster_declared_workers{job="roster"}) == 1)
+          and on (warehouse) (count by (warehouse) (shipment_roster_confirmed_timestamp_seconds{job="roster"}) == 1)
+          and on (warehouse) (
+            ((time() - max by (warehouse) (
+              shipment_roster_confirmed_timestamp_seconds{job="roster"}
+            )) >= 0) <= 90
+          )
+          # Require the same scrape as the sole roster target. Without stale
+          # markers an instant selector could otherwise reuse old fields.
+          and on (warehouse) (
+            min by (warehouse) (timestamp(shipment_expected_worker{job="roster"}))
+            == scalar(timestamp(up{job="roster"}))
+          )
+          and on (warehouse) (
+            max by (warehouse) (timestamp(shipment_roster_declared_workers{job="roster"}))
+            == scalar(timestamp(up{job="roster"}))
+          )
+          and on (warehouse) (
+            max by (warehouse) (timestamp(shipment_roster_confirmed_timestamp_seconds{job="roster"}))
+            == scalar(timestamp(up{job="roster"}))
+          )
+          and on () (count(up{job="roster"}) == 1)
+          and on () (up{job="roster"} == 1)
+      # Keep recently retired workers in scope: rate() can still see their
+      # errors. Even a failed scrape (up=0) is evidence of an extra identity.
+      - record: warehouse_instance:shipping:unlisted2m
+        expr: |
+          group by (warehouse, instance) (
+            present_over_time(up{job="shipment"}[2m])
+            or present_over_time(shipment_requests_total{job="shipment"}[2m])
+            or present_over_time(shipment_result_gap{job="shipment"}[2m])
+            or present_over_time(shipment_expected_worker[2m])
+          )
+          unless on (warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
+      - record: warehouse:shipping:roster_ready2m
+        expr: |
+          (
+            (warehouse:shipping:roster_members > bool 0)
+            unless on (warehouse) warehouse_instance:shipping:unlisted2m
+          )
+          or on (warehouse) (0 * warehouse:shipping:expected)
+          or on (warehouse) (0 * count by (warehouse) (warehouse_instance:shipping:unlisted2m))
+      - record: warehouse:shipping:audited_success_ratio2m
+        expr: |
+          warehouse:shipping:verified_success_ratio2m
+          and on (warehouse) (warehouse:shipping:roster_ready2m == 1)

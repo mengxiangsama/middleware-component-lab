@@ -1,0 +1,231 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  # 98/98 + 1/2, omit the second member, restore it, then retire it at 4m.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="roster"}'
+        values: '1+0x10'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east"}'
+        values: '0 60 120 180 240 300 269 421 390 540 600'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east"}'
+        values: '2 2 1 2 1 1 1 1 1 1 1'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",instance="a"}'
+        values: '1+0x10'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",instance="b"}'
+        values: '1 1 stale 1 stale'
+      - series: 'up{job="shipment",warehouse="east",instance="a"}'
+        values: '1+0x10'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1 1 1 1 stale'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",instance="a"}'
+        values: '0+0x10'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",instance="b"}'
+        values: '0 0 0 0 stale'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="a",result="success"}'
+        values: '0+98x8 784 784'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="a",result="error"}'
+        values: '0+0x9 1'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="b",result="success"}'
+        values: '0 1 2 3 stale'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="b",result="error"}'
+        values: '0 1 2 3 stale'
+    promql_expr_test:
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse:shipping:audited_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:verified_success_ratio2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse_instance:shipping:unlisted2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse_instance:shipping:unlisted2m{warehouse="east",instance="b"}'
+            value: 1
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 2m
+        exp_samples: []
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:audited_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:verified_success_ratio2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse_instance:shipping:unlisted2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse_instance:shipping:unlisted2m{warehouse="east",instance="b"}'
+            value: 1
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 4m
+        exp_samples: []
+      - expr: warehouse_instance:shipping:unlisted2m
+        eval_time: 5m
+        exp_samples: []
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipping:audited_success_ratio2m{warehouse="east"}'
+            value: 1
+      # Confirmed 91 seconds ago, one second in the future, and exactly 90s old.
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 6m
+        exp_samples: []
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 7m
+        exp_samples: []
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 8m
+        exp_samples:
+          - labels: 'warehouse:shipping:audited_success_ratio2m{warehouse="east"}'
+            value: 1
+      # No attempts, then one failed attempt.
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 9m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 9m
+        exp_samples: []
+      - expr: warehouse:shipping:audited_success_ratio2m
+        eval_time: 10m
+        exp_samples:
+          - labels: 'warehouse:shipping:audited_success_ratio2m{warehouse="east"}'
+            value: 0
+  # A new scrape must not borrow a member, size or timestamp from an old
+  # response in the instant selector lookback (2m, 3m and 4m, no stale marker).
+  # Further faults: wrong size, duplicate member, foreign writer, source down,
+  # two roster targets, repeated size, repeated confirmation, then recovery.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="roster",instance="primary"}'
+        values: '1+0x7 0 1 1 1 1'
+      - series: 'up{job="roster",instance="other"}'
+        values: '_ _ _ _ _ _ _ _ _ 1 stale'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east"}'
+        values: '0 60 120 180 _ 300 360 420 480 540 600 660 720'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east"}'
+        values: '1 1 1 _ 1 2 2 2 1 1 1 1 1'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",instance="a"}'
+        values: '1 1 _ 1+0x9'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",instance="a",copy="2"}'
+        values: '_ _ _ _ _ _ 1 stale'
+      - series: 'shipment_expected_worker{job="other",warehouse="east",instance="a"}'
+        values: '_ _ _ _ _ _ _ 1 stale'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east",copy="2"}'
+        values: '_ _ _ _ _ _ _ _ _ _ 1 stale'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east",copy="2"}'
+        values: '_ _ _ _ _ _ _ _ _ _ _ 660 stale'
+    promql_expr_test:
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 7m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 8m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 9m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 10m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 11m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 12m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 1
+  # Unmatched identities need not still be up. A failed scrape, a counter,
+  # a gap or a retired roster member alone is enough. Same size, new name.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="roster"}'
+        values: '1 1 1 1'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east"}'
+        values: '0 60 120 180'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east"}'
+        values: '1 1 1 1'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",instance="old"}'
+        values: '1 1 stale'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",instance="new"}'
+        values: '_ _ 1 1'
+      - series: 'up{job="shipment",warehouse="east",instance="offline"}'
+        values: '_ 0 stale'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="counter",result="error"}'
+        values: '_ 4 stale'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",instance="gap"}'
+        values: '_ 0 stale'
+    promql_expr_test:
+      - expr: warehouse_instance:shipping:unlisted2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse_instance:shipping:unlisted2m{warehouse="east",instance="old"}'
+            value: 1
+          - labels: 'warehouse_instance:shipping:unlisted2m{warehouse="east",instance="offline"}'
+            value: 1
+          - labels: 'warehouse_instance:shipping:unlisted2m{warehouse="east",instance="counter"}'
+            value: 1
+          - labels: 'warehouse_instance:shipping:unlisted2m{warehouse="east",instance="gap"}'
+            value: 1
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:roster_ready2m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:roster_ready2m{warehouse="east"}'
+            value: 1

@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 东仓两个进程分别成功 98/98 和 1/2，按请求量算是 99%。如果第二个进程还在运行，却漏报失败计数，抓取成功也可能算出 100%。需要让值班人员看到「采集不全」，同时保留其他仓的正常结果。
 
-**建议怎么使用？** 若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
+**建议怎么使用？** 若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
 
 ## 最小接入
 
@@ -114,7 +114,7 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_frozen.py
 
 2026-12-19 在 macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0 实测。
 
-- **规则求值**。10 条规则通过检查。[合成序列](rules.test.yml)中，东仓两台有一台冻结，按采集检查的覆盖为 1、比例为 1，计数一致的实例占比降至 0.5，比例留空。另验多报与少报交替、漏采一次、NaN、重复差额序列、未部署差额、无请求、全失败和计数器重置。临时去掉极值检查时，正负差额抵消，第 6 分钟误出 0.9。单独去掉总和检查时，第 10 分钟带 NaN 也误出 0.9。
+- **规则求值**。当时的 10 条规则通过检查。[合成序列](rules.test.yml)中，东仓两台有一台冻结，按采集检查的覆盖为 1、比例为 1，计数一致的实例占比降至 0.5，比例留空。另验多报与少报交替、漏采一次、NaN、重复差额序列、未部署差额、无请求、全失败和计数器重置。临时去掉极值检查时，正负差额抵消，第 6 分钟误出 0.9。单独去掉总和检查时，第 10 分钟带 NaN 也误出 0.9。
 - **旧标签回看**。没有过期标记时，瞬时查询仍能选到窗口外的旧 `error`。注入改名为 `failure` 的合成样本后，仅核对流数和当前标签会在第 3 分钟误判覆盖为 1。现要求两种指定标签都在窗口内出现，覆盖为 0。此例只做了规则求值。
 - **真实抓取**。沿用一秒抓取和求值、完整两分钟窗口。写入本地临时 TSDB，再通过 HTTP 查询，连续两次满足条件才记录。在两仓 `up` 都为 1 的四个核对点上，西仓的新比例均为 1。下表是一次运行的东仓结果，秒数和过渡比例随抓取时刻变化。
 
@@ -128,3 +128,76 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_frozen.py
 差额只检查数量关系。共同冻结、失败被错分成成功、两次抓取之间已自行修正的短暂错误都可能漏过。进程重启后若计数已超过重启前的值，速率也可能失真。名单仍须独立可信。未接真实承运商、生产流水、通知或看板。
 
 参考 [Gauge](https://prometheus.io/docs/concepts/metric_types/)、[瞬时回看与过期](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md#staleness)、[同组求值顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md)和[规则测试](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md)。
+
+<a id="roster-window"></a>
+
+## 为什么已核平的仓在缩容时仍会突然满分？
+
+**解决什么业务问题？** 旧查询先按当前名单过滤请求，名单外的失败不参加计算。名单漏掉一台，或失败进程刚从服务发现和名单一起移除，`verified_success_ratio2m` 都可能显示 100%。值班人员需要区分可信的全成功、名单待核和没有请求。
+
+**建议怎么使用？** 在[完成数核对](#counter-freeze)之上增加名单校验。如果要避免看板在缩容时忽略窗口内的旧失败，可选这套规则。代价是正常缩容也可能暂时没有比例。若要求连续呈现历史订单结果，请按业务流水统计。[场景选型](../../docs/scenarios/shipment-success-ratio.md#roster-window)还比较只加权和只查漏采的做法。
+
+### 名单端发布什么
+
+保留原抓取配置和同组规则顺序。使用单个独立的 `job_name: roster` 目标，保留成员标签 `honor_labels: true`。每仓一次响应从同一份确认快照输出以下字段，不给样本附加自定义抓取时间戳。示例中的确认值是 Unix 秒，实际替换成源端最近一次核实成员的时间。
+
+```text
+shipment_roster_confirmed_timestamp_seconds{warehouse="east"} 1797660000
+shipment_roster_declared_workers{warehouse="east"} 2
+shipment_expected_worker{warehouse="east",instance="a"} 1
+shipment_expected_worker{warehouse="east",instance="retry"} 1
+```
+
+此处的确认时间由名单源给出，抓取时刻由 Prometheus 记录。声明人数取自权威快照，不能对已经截断的输出行重新计数。读取旧缓存时保留原确认时间。示例允许确认时间落后求值时刻 0 到 90 秒。确认周期、时钟偏差、抓取与求值延迟都要算进预算。发货端仍需同时暴露成功、失败和独立计算的差额。
+
+### 如何定位空值
+
+按以下顺序查询 [rules.yml](rules.yml) 的记录指标。
+
+| 顺序 | 信号 | 操作 |
+| --- | --- | --- |
+| 1 | `warehouse:shipping:roster_members` 缺失 | 核对名单目标唯一且在线、确认时间未过期也未超前、声明数与有效且不重名的成员数相同。检查字段和名单抓取的样本时间是否一致。其他任务写进同仓的名单行也会被拒绝。 |
+| 2 | `warehouse_instance:shipping:unlisted2m` 有值 | 查看仓和实例。过去两分钟内的抓取、请求计数、完成差额或成员记录有一项出现过，却不在当前有效名单中。抓取失败的 `up=0` 也算出现。 |
+| 3 | `warehouse:shipping:roster_ready2m` | 为 0 或缺失先查名单。为 1 再核对采集覆盖和完成数。该值不保证每个成员都在工作。 |
+| 4 | `warehouse:shipping:audited_success_ratio2m` | 只有名单、采集、完成数核对通过才沿用原比例。检查都通过且没有流量时无值，全失败时为 0。不要用旧比例填空。 |
+
+例如在本地 Prometheus 查询以下表达式，先定位名单外成员，再从抓取端和名单端比对。最后一行计算的是源端确认距今多久。
+
+```promql
+warehouse_instance:shipping:unlisted2m{warehouse="east"}
+count_over_time(up{job="shipment",warehouse="east"}[2m])
+shipment_expected_worker{job="roster",warehouse="east"}
+time() - shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east"}
+```
+
+发现配置和名单并发更新时，先按批准的变更核对身份。漏登后补回仍在完整上报的成员，无需清空历史。正常下线则等旧成员最后的样本离开左开右闭的两分钟窗口。名单过期时重新核实来源，不能只刷新时间。重复求值不会修改发货数据，也无法补齐从未上报的失败。
+
+### 运行和结果核对
+
+从仓库根目录运行，依赖沿用上文。最后一条启动真实 Prometheus、临时 TSDB 和本机合成端点，约需两分半。只将抓取和求值周期设为一秒，保留两分钟窗口和 90 秒确认期限。
+
+```sh
+promtool check rules labs/prometheus-shipment-ratio-coverage/rules.yml
+promtool test rules labs/prometheus-shipment-ratio-coverage/rules.test.yml
+promtool test rules labs/prometheus-shipment-ratio-coverage/roster.test.yml
+python3 -B labs/prometheus-shipment-ratio-coverage/verify_roster.py
+```
+
+2026-12-19，macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。
+
+- [规则样本](roster.test.yml)核对 14 条规则所在的规则组。98/98 加 1/2 得 99%，名单遗漏时旧查询升到 100%，新查询无值。补回后恢复 99%。另验同数换人、名单源失败或重复、无流量与全失败、时间超前、恰好 90 秒和超过 90 秒。移除同次抓取时间检查的对照在第 2、3、4 分钟分别错误沿用了旧成员、旧人数、旧确认时间。
+- [回环抓取](verify_roster.py)让东仓一台每次增加九次成功，另一台每次增加一次失败。两台独立调度，速率估算会略有波动。脚本通过 HTTP 查询，连续两次满足条件才记录。普通模式和加 `-O` 的 Python 优化模式均通过。下表选取一次普通模式运行，秒数用于复核先后顺序。
+
+| 阶段 | 秒 | 旧查询 | 核对名单后 | 东仓观察 |
+| --- | ---: | ---: | ---: | --- |
+| `complete` | 9 | 0.903094 | 0.903094 | 两台均在名单 |
+| `omitted` | 12 | 1 | 无 | 失败进程仍有上报，名单和声明人数一起减为一 |
+| `restored` | 15 | 0.901091 | 0.901091 | 补登后恢复 |
+| `expired` | 18 | 0.900822 | 无 | 名单端正常响应，确认时间已过去 180 秒 |
+| `truncated` | 24 | 0.900550 | 无 | 声明三台，只列出两台 |
+| `departed` | 38 | 1 | 无 | 服务发现文件移除失败进程，当前已无该实例的抓取和请求序列，窗口仍保留旧身份 |
+| `drained` | 157 | 1 | 1 | 两分钟窗口内仅有全成功的实例 |
+
+西仓各核对点均为 80%。另跑[漏报与补报](verify_live.py)及[冻结与补记](verify_frozen.py)，两条旧路径均在窗口恢复后显示 90%。单环境、单集群、身份不复用。若名单与发现共同漏掉从未采到的进程，或业务端和完成数一起冻结，仍可能漏判。未验证真实控制面、跨集群合并、通知和订单去重。
+
+参考 [PromQL 集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md)、[窗口和时间函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md)与[范围选择器](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md)。
