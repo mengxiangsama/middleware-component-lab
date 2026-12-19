@@ -6850,3 +6850,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1；运行 `java labs/jdk-strict-settlement-date/VerifyArchive.java`（JVM 默认 US/CN 各一次，英国周规则明确设定），原 `java labs/jdk-strict-settlement-date/Verify.java` 回归通过。北京时间两个元旦旧键同为 2026-01-01.csv，后写可覆盖；核对正文日期拒绝错档。按日历键留 2026/2027 两个文件、1200/2400 分，CREATE_NEW 阻止同键覆盖。Skill 结构、发现正反、目录 60/1115 均过，无模型调用。仅验证单机文件，不接生产、数据库/对象存储，也不验证原子发布。
 
 **清理**　临时 CSV、项目发现目录和检出按轮清理，无 class、JAR 变化；无镜像或共享缓存更改。[教程](../labs/jdk-strict-settlement-date/README.md#archive-date) · [Java DateTimeFormatter](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1797968bcd9a6427d1b31dd41eedea61daf4d895)。
+
+## 2026-12-20 01:30（北京时间）· 拆单运费缺一笔，能当免运费吗？
+
+**选题**　[结算页询价](scenarios/carrier-quote-deadline.md#required-quotes)已有任选一家时等待首个有效报价的方案。两仓都要发货时，原 Go 示例却会把西仓 HTTP 200 的空对象解为零分。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/58f9f0ce2eb18cd0416162836472f37a02ab046c)要求收到两份完整且有效的金额才合计，并把结算请求的取消传到两仓。
+
+**实测**　macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0，使用本机 HTTP/1.1 回环服务。[运行命令和结果](../labs/go-errgroup-warehouse-cancel/README.md#required-quotes)覆盖 15 种无效正文、合计溢出和合法零元。缺价返回 502，完整 JSON 后正文迟迟不结束返回 504。直连调用方断开，两仓都观察到取消，并发和后续报价各得 10100 分。原 503 与两仓成功用例一并回归，6 项各跑三次，vet 和全套竞态检测通过。另在竞态检测下重复两项取消测试各 25 次。按教程注册路由后，GET 合计 10100 分，POST 返回 405。未连接真实承运商，未验证浏览器经代理取消、跨机时限或计费。
+
+**检索和清理**　Skill 格式和链接检查通过，60 个场景、1117 条标注用例通过。独立检索区分两仓合计、任选一家和快递创建结果未知，未安装或调用客户端。测试进程已退出，专用 Go 工具链、下载和缓存已清理。本轮未创建 Docker 资源，清点时网络 ID 有变动，未操作。
