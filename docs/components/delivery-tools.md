@@ -10,6 +10,8 @@ Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让
 
 不可变报表需要原子提交完整文件，还要禁止替换已存在的目标。运行 [Java NIO 报表首次发布](../../labs/jdk-nio-first-publisher/README.md)，对照本机原子移动和同文件系统硬链接的竞争结果。
 
+[报表下载跨换版](../scenarios/shipment-export-filter.md#single-download-version)把版本、长度与正文绑定同一 FileChannel。[JDK HTTP 对照](../../labs/jdk-nio-report-snapshot/README.md)。
+
 ## JDK ProcessBuilder
 
 阻塞等待之前须安排子进程两路输出的读取或独立重定向。运行 [JDK 发货导出管道](../../labs/jdk-shipment-process-pipes/README.md)，对照不消费、分开重定向和错误合并。

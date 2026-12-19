@@ -27,3 +27,11 @@
 如果业务要求撤权提交后不能用旧链接下载，推荐把授权代号记到导出任务：生成只取经过认证的租户和店铺，发布持授权行锁核对当前代号，下载再核对发起人、租户、店铺和代号，不公开产物。重新授权只让新任务可交付；空但有权限的文件和无权查看要区分。小文件可先用同库私有产物；大文件候选是私有对象存储＋受控下载，未实测。不是改排除名单、MyBatis 绑定或导入回执；也不能收回已经发出去的字节。
 
 [MySQL＋回环 HTTP 实测、最小命令和边界](../../labs/mysql-shipment-header-page/README.md#export-grant-epoch) · [建表](../../labs/mysql-shipment-header-page/export-grant.sql) · [完整断言](../../labs/mysql-shipment-header-page/verify_export_grant.py)。
+
+<a id="single-download-version"></a>
+
+## 对账 CSV 下载跨换版时，能先读旧文件版本再重新打开当前路径吗？
+
+**不能。** 即使两版字节一样多，第二次打开可能读到新文件而响应头还写旧版。生成端写新文件完成后才切换别名，读取端把版本、长度和正文固定在同一个已打开的 Java NIO 通道。不能改写已发布的原文件。如果挂载无法保证原子切换，使用不可变版本地址，不退回删除再复制。
+
+[接入、运行与 JDK 回环结果](../../labs/jdk-nio-report-snapshot/README.md) · [实测源码](../../labs/jdk-nio-report-snapshot/Verify.java)。旧头配新正文时仍可能 HTTP 200；单句柄旧请求读 1,200 分，新请求读新版 8,500 与 0 分。未验代理、对象存储和重启持久化。

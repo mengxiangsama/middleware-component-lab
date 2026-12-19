@@ -349,7 +349,7 @@
 | 组件 | 常见用法 |
 | --- | --- |
 | [Picocli](delivery-tools.md#picocli) | Java 命令行、参数分组、互斥校验和退出状态。**本机实测** · [验证发货对账命令的仓区范围](../../labs/picocli-shipment-reconciliation-scope/README.md)。 |
-| [Java NIO Files](delivery-tools.md#java-nio-files) | 本机临时文件和不可覆盖交付。**本机实测** · [核对报表首个发布者](../../labs/jdk-nio-first-publisher/README.md)。 |
+| [Java NIO Files](delivery-tools.md#java-nio-files) | 本机临时文件和不可覆盖交付。**本机实测** · [核对报表首个发布者](../../labs/jdk-nio-first-publisher/README.md) · [下载跨换版时固定同一文件](../../labs/jdk-nio-report-snapshot/README.md)。 |
 | [JDK ServiceLoader](delivery-tools.md#jdk-serviceloader) | 在最终构件发现服务实现。**本机实测** · [承运商适配器单包重复资源合并](../../labs/jdk-serviceloader-carrier-packaging/README.md)。 |
 | [JDK ProcessBuilder](delivery-tools.md#jdk-processbuilder) | 子进程日志和业务结果分别接收。**本机实测** · [发货导出管道](../../labs/jdk-shipment-process-pipes/README.md)。 |
 | [Python subprocess](delivery-tools.md#python-subprocess) | 本机命令驱动、进程组和超时。**本机实测** · [限制发货导出子进程时间](../../labs/python-subprocess-export-timeout/README.md)。 |

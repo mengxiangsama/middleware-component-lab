@@ -9425,5 +9425,19 @@
         "quote-request-quota"
       ]
     }
+  },
+  {
+    "question": "对账 CSV 下载时版本还写旧的，长度也正确但内容已经换版，如何固定一次读取？",
+    "index_cues": [
+      "报表旧响应头新正文",
+      "对账文件换版下载长度正确却串版"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/jdk-nio-report-snapshot/README.md",
+      "labs/jdk-nio-report-snapshot/Verify.java"
+    ]
   }
 ]
