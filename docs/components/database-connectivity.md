@@ -258,6 +258,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[支付双唯一键交叉冲突](../../labs/mysql-payment-dual-unique/README.md)：upsert 选到一条不代表两键一致；1062 后按商家核对完整身份再认定重投。
+
 [多店首页按组合键去重](../../labs/mysql-visit-tenant-member-key/README.md)：COUNT DISTINCT 多列区分店内会员，登录身份缺失另记。
 
 [同 SKU 多条订单行扣库](../../labs/mysql-grouped-checkout-lines/README.md)：多表 UPDATE 对一个匹配目标只更新一次；先合计需扣数量，再条件扣减并保留原行。

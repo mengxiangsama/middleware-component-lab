@@ -9871,5 +9871,20 @@
       "labs/jdk-strict-settlement-date/README.md",
       "labs/jdk-strict-settlement-date/VerifyArchive.java"
     ]
+  },
+  {
+    "question": "支付回调订单号命中一行、渠道交易号命中另一行，MySQL 多唯一键 upsert 怎样避免误推进？",
+    "index_cues": [
+      "支付订单号和交易号分别撞不同唯一键",
+      "MySQL双唯一键upsert错误推进支付"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/mysql-payment-dual-unique/README.md",
+      "labs/mysql-payment-dual-unique/verify.sh",
+      "labs/mysql-payment-dual-unique/check.py"
+    ]
   }
 ]

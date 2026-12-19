@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | JDK BigDecimal 精确分币 | 用于已验签的文本金额输入，不接受自动四舍五入；不替代持久化幂等 | [JDK 金额与回调](../../labs/jdk-decimal-callback-replay/README.md)：本机内存，19.9 和 19.9000 归一相同，19.901 不接受 |
 | MySQL 通知键 + 交易键 + 同库 Outbox | 已有 MySQL；要区分同交易换通知 ID 与同一订单的另一笔成功交易 | [真实 MySQL 8.0.46 实测](../../labs/mysql-payment-notify-idempotency/README.md)：实际并发、原消息冲突、额外收款待对账及回滚，不接真实渠道 |
+| MySQL 订单键与渠道交易键分别撞不同记录 | 两键指向同一记录才可比原金额、认定重投 | [双唯一键交叉冲突实测](#dual-unique-conflict) |
 | PostgreSQL 通知唯一键 + 条件迁移 + 履约 Outbox | 订单和待发事件同库；处理并发回调、回滚和重投，热点订单需限制锁等待 | [PostgreSQL 实测](../../labs/postgres-payment-notify-idempotency/README.md)：真实行锁与持久化结果，不连支付宝等真实渠道或 Broker |
 | MySQL 8.0 + Java：释库后登记迟到付款 | 订单、预留、待对账记录同库；只受理匹配的渠道证据，待对账不是发货或退款命令 | [MySQL 同库实测](../../labs/mysql-checkout-reservation/README.md#late-payment)：真实库存从旧单转给新单，旧付款重投只留一条待核查 |
 | Redis 快速过滤重复请求 | 可缓解流量，但只靠临时缓存不能证明订单已入账，也不能覆盖同订单不同事件 ID | 候选，当前场景未验 Redis 与订单库联合 |
@@ -95,3 +96,11 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 不是。默认零、明确零、缺失金额和可信结算证据需要分开。**查订单进度用可信结算结果，查现金金额才按正数、记零、未知分组。** 用 MyBatis XML 的两组独立 `AND` 条件与会员范围组合。无可信记录进入历史未知，不能从金额反推出待支付。正数不等于退款后的净实付，零也不自动是已核实的无现金结算。
 
 [接入与运行](../../labs/mybatis-mysql-order-settlement-filter/README.md) · [启动](../../labs/mybatis-mysql-order-settlement-filter/verify.sh) · [DDL](../../labs/mybatis-mysql-order-settlement-filter/schema.sql) · [Mapper](../../labs/mybatis-mysql-order-settlement-filter/Orders.xml) · [接线](../../labs/mybatis-mysql-order-settlement-filter/run.py) · [断言](../../labs/mybatis-mysql-order-settlement-filter/Verify.java)。真实 MyBatis 3.5.19 和 MySQL 8.0.46 实测，零现金完成、默认零未完成、正额冲正、金额未知但有完成证据各走不同分支。仅合成列表筛选，不用于改订单或触发履约。
+
+<a id="dual-unique-conflict"></a>
+
+## 重投时订单号匹配甲行、渠道交易号匹配乙行，可以更新吗？
+
+不能。MySQL 多唯一键的 upsert 可能只选一条错误记录并改状态。真实对照 O1/T2 让某一笔错误推进；改用普通 INSERT，1062 后锁读两个唯一键，交叉或单边匹配直接拒绝。原两单保持 AUTHORIZED；独立正常 O3/T3 才写一次履约待办，原样重投不增加，改额拒绝。未接真实支付渠道。
+
+[接入和命令](../../labs/mysql-payment-dual-unique/README.md) · [运行脚本](../../labs/mysql-payment-dual-unique/verify.sh) · [实际 MySQL 状态对照](../../labs/mysql-payment-dual-unique/check.py)
