@@ -105,7 +105,7 @@ def run(db):
     assert corrected[1:] == baseline[1:]
     insert(db, "box_views", [new_view])
     assert evaluate() == corrected
-    print("ClickHouse 22.8.5.29: naive order 101 counted 3 times and 300 cents; "
+    print(f"ClickHouse {db.query('SELECT version()').strip()}: naive order 101 counted 3 times and 300 cents; "
           "ASOF paid 8 / 3600 cents, attributed 3 / 1600 cents; "
           "late view moves attribution, duplicate changes nothing")
 

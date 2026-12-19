@@ -45,3 +45,15 @@ sh labs/clickhouse-box-visit-sales/verify.sh
 **先别发历史定稿。** 30 分钟归因跨日时，需要核对当日付款、当日详情和前一天最后半小时详情的独立冻结清单。清单没到不等于没访问，同样行数也不保证内容一致。等范围齐了再封版；补报另发新报告，原版仍可对账。不具备独立清单时只做[实时诊断](#paid-view-attribution)或分开展示。
 
 [接入与命令](../../labs/clickhouse-box-visit-attribution/README.md#closed-attribution-report) · [封版及归档](../../labs/clickhouse-box-visit-attribution/closed_report.py) · [实测](../../labs/clickhouse-box-visit-attribution/verify_closed_report.py)。ClickHouse 22.8.5.29 验证缺尾段和等量错人拒发；迟到仅改入口，两版都为 2 单/300 分。合成冻结输入、单写者，未验实际采集、退款或 BI。
+
+<a id="checked-attribution"></a>
+
+## 日结清单核过了，订单金额没变，为什么归因入口从搜索变成首页？
+
+**解决什么业务问题？** 核对完成时，订单 101 在付款前只看过搜索入口的箱子详情。归因查询开始前，同一批次补进一条更近的首页访问。如果重读原表，订单仍是一笔 320 分，入口却变成首页。只对订单号和金额无法发现这次变化。
+
+**建议怎么使用？** 先问来源版本是否还能补写。能保证冻结后只读，沿用[按版本重读](#closed-attribution-report)。若批次较小、能取得独立可信的清单，但物理表还可能变动，用[已核对的付款和访问行](../../labs/clickhouse-box-visit-attribution/closed_report.py)作为本次 ClickHouse 归因查询的外部表。多一次传输，换来报告只计算清单里的数据。若缺前日尾段的清单，两种方式都不能封版。
+
+1. 单个发布者在归因日结处调用 `archive(..., checked=True)`。保留原有三段核对和[最近一次有效访问规则](../../labs/clickhouse-box-visit-attribution/attribution.sql)。新方式要求客户端支持查询外部表。
+2. 回放沿用原报告号、计算方式和清单。旧方式的存档不自动变为已核对行的结果。补报时换来源版本、更新清单、另发报告号。旧号与新依据冲突时停止。
+3. [本机运行与输出](../../labs/clickhouse-box-visit-attribution/README.md#checked-attribution) · [客户端与入口](../../labs/clickhouse-box-visit-attribution/verify_container.py) · [在核对和计算之间插入新行的测试](../../labs/clickhouse-box-visit-attribution/verify_checked.py)。2026-12-20 在 ClickHouse 22.8.21.38 单节点实测，直接使用已核对行的原报告保留搜索，收到新清单后另发的补报归到首页。未测真实采集、并发发布、退款或 BI。

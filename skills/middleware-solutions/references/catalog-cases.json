@@ -7907,6 +7907,36 @@
     ]
   },
   {
+    "question": "箱子归因清单核对完，跑报表前又往同一批补了一条访问，怎样只算核过的详情和订单？",
+    "index_cues": [
+      "箱子归因清单核对后又补写"
+    ],
+    "scenarios": [
+      "box-visit-sales-scope"
+    ],
+    "evidence": [
+      "labs/clickhouse-box-visit-attribution/README.md",
+      "labs/clickhouse-box-visit-attribution/closed_report.py",
+      "labs/clickhouse-box-visit-attribution/verify_checked.py",
+      "labs/clickhouse-box-visit-attribution/verify_container.py"
+    ]
+  },
+  {
+    "question": "箱子日结实付笔数和钱都对，订单入口却从搜索变成首页。要补报又要保留老报告怎么做？",
+    "index_cues": [
+      "实付金额没变但归因入口变了"
+    ],
+    "scenarios": [
+      "box-visit-sales-scope"
+    ],
+    "evidence": [
+      "labs/clickhouse-box-visit-attribution/README.md",
+      "labs/clickhouse-box-visit-attribution/closed_report.py",
+      "labs/clickhouse-box-visit-attribution/verify_checked.py",
+      "labs/clickhouse-box-visit-attribution/verify_container.py"
+    ]
+  },
+  {
     "question": "箱子订单做归因闭窗时缺前一天最后半小时的详情怎么办？迟到详情要另发归因新报吗？",
     "index_cues": [
       "归因闭窗缺前一天最后半小时",

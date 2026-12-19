@@ -45,6 +45,7 @@
 | 数据库先捞一页，再改成会员价，低价箱子为什么不在首页 | [MySQL 有效价全局排序](../../../docs/scenarios/box-list-price-view.md#mysql-price-page) | 同价靠稳定 ID；变价可跨游标移动，短事务快照不等于跨 HTTP 固定清单。 |
 | 退出后同一列表地址仍显示上一位会员的价，旧标记会不会返回 304 | [个性列表响应](../../../docs/scenarios/box-list-price-view.md#http-personalized-response) | 先验证身份切换、实际响应体与缓存指令；JDK 回环没有联调真实缓存或会话系统。 |
 | 盲盒列表游客显示零元，登录后价格和排序不一致 | [访客价格视图](../../../docs/scenarios/box-list-price-view.md) | 缺券与真零不同；列表排序用同一结果，别拿它当限品优惠券门槛、核销或实付统计。 |
+| 箱子归因日结已核对，金额没变却从搜索变成首页 | [核对后补写与归因重放](../../../docs/scenarios/box-visit-sales-scope.md#checked-attribution) | 看清单范围和来源版本能否继续写入。缺清单不能定稿，版本只读可重查，小批次还可直接用已核对的行。分类变化和转化率另判。 |
 | 箱子改分类会不会把历史订单移到别的类别 | [箱子分类口径](../../../docs/scenarios/box-visit-sales-scope.md) | 分开当前目录和下单时类别；先匹配完整区间再筛，缺失/重叠单列。不是访问归因，也不改报表日期。 |
 | 箱子发布后进程中断、换版补旧审计、两次补扫抢同一条、同版奖品冲突 | [原版待办与审计恢复](../../../docs/scenarios/box-gift-transaction-boundary.md#recover-audit) | 要求事先保存原版内容、同库且允许乱序。只查回调内提交见下一行。不能仅靠最新奖品补历史，未验跨服务送达。 |
 | 箱子发布成功，AFTER_COMMIT 插入返回 1 但审计查不到 | [提交后审计如何落库](../../../docs/scenarios/box-gift-transaction-boundary.md#after-commit-audit) | 判别要求一起提交、独立提交或可靠待发；与 REQUIRES_NEW 取连接卡住、多数据源不是同一问题。 |
