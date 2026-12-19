@@ -6914,3 +6914,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-shipment-export-revision/verify.py -v` 及 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-shipment-export-revision/verify.py -v`，各 3 项通过。MAX 时间不变，两条扫描路径选出不同裸列。用业务时间＋来源修订先选状态，1000ms 仅 P2／000022；先筛 READY 会复活 P1。999ms 无记录，2000ms 两单均不导出，西仓互不影响，冲突同修订拒绝写入。仅合成本地读侧，不是历史可见性、生产承运商或 MySQL 验证。
 
 `git diff --check`、Skill 元数据、空目录缺失及项目发现校验通过；目录 60 场景、1128 条用例，仅静态检查，未调用模型。内存数据库关闭；空白目录和临时 Skill 链接已移除。Docker 不存在，无镜像/容器增量，JAR 与基线一致，无依赖缓存改动；仅在云端运行。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e914dbe8105e502fc709ee3ee197b14c20724982)。
+
+## 2026-12-20 04:00（北京时间）· 多架构镜像多了 unknown/unknown，能跳过吗？
+
+**选题**　[目标仓库镜像核对](scenarios/registry-image-platform.md#buildkit-pairs)原先会放行误标为 amd64 的 Docker 引用和复用镜像配置的 in-toto 报告。直接和全树模式均已复现。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4b4371423b99b84a72daf0f0277a7a88f90e5139)让普通检查暂停交接。已约定扁平索引且每个平台各一份证明清单时，用 `--buildkit-pairs` 按原根摘要逐条核对声明。
+
+**验证**　macOS 26.5 arm64、Go 1.24.2、Python 3.13.7、Distribution 3.0.0，运行 `sh labs/oci-registry-platform-gate/verify.sh`，另用 Zstandard CLI 1.5.7 回归小层。见[复现与核对](../labs/oci-registry-platform-gate/README.md#buildkit-pairs)。回环仓库两镜像、两报告、三声明按摘要对应，换序后仍选中正确平台。20 组异常未返回部署摘要。删除 ARM 声明阻断整批交接，改标签后旧根仍失败，补回原字节恢复。合成数据按 BuildKit v0.20.2 文档构造，仅验结构关联，未实跑 BuildKit 构建、验签、云仓库或容器启动。
+
+**检索与清理**　快进保留同期 SQLite 发货导出改动。Skill 格式、链接、60 个场景与 1131 条标注用例通过。独立检索区分随附证明、嵌套索引和 zstd 小层，修正小层已验却仍标待验的路由。未安装或调用客户端。Registry 与测试进程已退出，临时数据、探针、源码及隔离构建目录已清理。未创建 Docker 资源，一项网络 ID 变化未干预。
