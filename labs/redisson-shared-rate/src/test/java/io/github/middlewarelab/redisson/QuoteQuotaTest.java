@@ -187,9 +187,150 @@ class QuoteQuotaTest extends ValkeyFixture {
         }
     }
 
+    private static final String POLICY = "quote:policy:{vendor}";
+
+    private Map<String, String> metadata() {
+        return a.<String, String>getMap(POLICY, StringCodec.INSTANCE).readAllMap();
+    }
+
+    private void assertUnavailable(URI endpoint, String shop) throws Exception {
+        var before = counters();
+        var header = metadata();
+        var sent = Map.copyOf(hits);
+        long reset = number("return redis.call('PEXPIRETIME', KEYS[1])");
+        call(endpoint, shop, 503, "quota unavailable");
+        assertEquals(sent, hits);
+        assertEquals(before, counters());
+        assertEquals(header, metadata());
+        assertEquals(reset, number("return redis.call('PEXPIRETIME', KEYS[1])"));
+    }
+
+    @Test
+    void missingShopStopsBothGatewaysUntilTheOriginalReset() throws Exception {
+        publish("vendor", "v2:4:3:2");
+        URI first = gateway(a, 4, 3, 2);
+        URI second = gateway(b, 4, 3, 2);
+        long reset = window(4, 3000);
+        call(first, "A", 200, "supplier");
+        call(second, "A", 200, "supplier");
+        call(first, "A", 429, "SHOP_LIMIT");
+        assertEquals("2:1", counters().get("check"));
+        assertEquals(1, number("return redis.call('HDEL', KEYS[1], 'shop:A')"));
+        assertUnavailable(second, "A");
+        assertUnavailable(first, "B");
+        assertEquals(Map.of("A", 2), hits);
+        assertEquals(reset, number("return redis.call('PEXPIRETIME', KEYS[1])"));
+        waitUntilReset(reset);
+        call(second, "B", 200, "supplier");
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+        assertEquals(Map.of("policy", "v2:4:3:2", "total", "1", "check", "1:1",
+                "shop:B", "1", "copy:B", "1"), counters());
+        System.out.println("QUOTA lost shop:A: A=503 B=503 hits=2; deadline unchanged; next window B=200 total=1");
+    }
+
+    private void waitUntilReset(long reset) throws InterruptedException {
+        long remaining = reset - number("local t=redis.call('TIME'); return t[1]*1000+math.floor(t[2]/1000)");
+        Thread.sleep(Math.max(0, remaining) + 50);
+    }
+
+    @Test
+    void loweredTotalOrMissingHeaderCannotReopenAFullAccount() throws Exception {
+        publish("vendor", "v2:60:3:2");
+        URI first = gateway(a, 60, 3, 2);
+        URI second = gateway(b, 60, 3, 2);
+        window(60, 12000);
+        call(first, "A", 200, "supplier");
+        call(second, "A", 200, "supplier");
+        call(second, "B", 200, "supplier");
+        call(first, "C", 429, "ACCOUNT_LIMIT");
+        assertEquals("3:2", counters().get("check"));
+        var hash = a.<String, String>getMap(KEY, StringCodec.INSTANCE);
+        assertEquals("3", hash.put("total", "2"));
+        assertUnavailable(second, "C");
+        assertUnavailable(first, "A");
+        // Test fixture only: restore the known value to isolate each new fault.
+        hash.put("total", "3");
+        assertEquals("3:2", hash.remove("check"));
+        assertUnavailable(first, "C");
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+        System.out.println("QUOTA lowered total or missing check: C=503 forwarded=3 cap=3");
+    }
+
+    @Test
+    void lostPairCannotPassAsOneShopThatCouldHaveSpentTheTotal() throws Exception {
+        publish("vendor", "v2:60:3:2");
+        URI first = gateway(a, 60, 3, 2);
+        URI second = gateway(b, 60, 3, 2);
+        window(60, 12000);
+        call(first, "A", 200, "supplier");
+        call(second, "B", 200, "supplier");
+        assertEquals(2, number("return redis.call('HDEL', KEYS[1], 'shop:A', 'copy:A')"));
+        // A single remaining shop could have spent both grants. C sees no per-shop fields.
+        assertEquals(5, number("return redis.call('HLEN', KEYS[1])"));
+        assertEquals("2:2", counters().get("check"));
+        assertUnavailable(second, "C");
+        assertUnavailable(first, "A");
+        assertEquals(Map.of("A", 1, "B", 1), hits);
+        System.out.println("QUOTA lost pair: total=2 expected shops=2 HLEN=5 A=503 C=503 forwarded=2");
+    }
+
+    @Test
+    void loweredShopCannotSpendAgainEvenWithUnchangedHashLength() throws Exception {
+        publish("vendor", "v2:60:4:2");
+        URI first = gateway(a, 60, 4, 2);
+        URI second = gateway(b, 60, 4, 2);
+        window(60, 12000);
+        call(first, "A", 200, "supplier");
+        call(second, "A", 200, "supplier");
+        var hash = a.<String, String>getMap(KEY, StringCodec.INSTANCE);
+        assertEquals("2", hash.put("shop:A", "1"));
+        assertUnavailable(second, "A");
+        // With only one active shop, the two copies must agree with the total as well.
+        hash.put("copy:A", "1");
+        assertUnavailable(first, "A");
+        hash.put("copy:A", "2");
+        // The check is local to the requested shop. B can spend the real remaining budget.
+        call(first, "B", 200, "supplier");
+        assertUnavailable(first, "A");
+        assertEquals("3:2", counters().get("check"));
+        assertEquals("1", counters().get("shop:A"));
+        assertEquals("2", counters().get("copy:A"));
+        assertEquals("1", hash.put("copy:B", "0"));
+        assertUnavailable(second, "B");
+        // Even equal copies cannot justify a count outside the feasible range.
+        hash.put("shop:B", "0");
+        assertUnavailable(first, "B");
+        hash.putAll(Map.of("shop:B", "01", "copy:B", "01"));
+        assertUnavailable(first, "B");
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+        System.out.println("QUOTA lowered A with intact shape: A=503 B=200 A=503 hits A=2 B=1");
+    }
+
+    @Test
+    void versionChangePreservesAnOldWindowInsteadOfReissuingPermits() throws Exception {
+        URI endpoint = gateway(a, 4, 3, 2);
+        publish("vendor", "4:3:2");
+        assertUnavailable(endpoint, "A");
+        long reset = window(4, 3000);
+        // Recreate the exact pre-upgrade state, including the independent deadline.
+        a.<String, String>getMap(POLICY, StringCodec.INSTANCE).put("through", Long.toString(reset));
+        a.<String, String>getMap(KEY, StringCodec.INSTANCE).putAll(
+                Map.of("policy", "4:3:2", "total", "1", "shop:A", "1"));
+        assertEquals(1, number("return redis.call('PEXPIREAT', KEYS[1], " + reset + ")"));
+        publish("vendor", "v2:4:3:2");
+        assertEquals(Long.toString(reset), metadata().get("through"));
+        assertUnavailable(endpoint, "B");
+        assertTrue(hits.isEmpty());
+        waitUntilReset(reset);
+        call(endpoint, "B", 200, "supplier");
+        assertEquals(Map.of("B", 1), hits);
+        assertEquals("v2:4:3:2", counters().get("policy"));
+        System.out.println("QUOTA old rule or old hash: 503; through preserved; first fresh grant B=200");
+    }
+
     @Test
     void staleFirstCallerCannotPickTheCap() throws Exception {
-        publish("vendor", "60:3:2");
+        publish("vendor", "v2:60:3:2");
         URI stale = gateway(b, 60, 99, 2);
         call(stale, "A", 503, "quota unavailable");
         assertTrue(hits.isEmpty());
@@ -198,7 +339,7 @@ class QuoteQuotaTest extends ValkeyFixture {
 
     @Test
     void denialDoesNotChargeTheOtherSide() throws Exception {
-        publish("vendor", "60:3:2");
+        publish("vendor", "v2:60:3:2");
         URI left = gateway(a, 60, 3, 2);
         URI right = gateway(b, 60, 3, 2);
         URI stale = gateway(b, 60, 99, 2);
@@ -233,18 +374,18 @@ class QuoteQuotaTest extends ValkeyFixture {
         window(60, 10000);
         call(first, "A", 503, "quota unavailable");
         assertTrue(counters().isEmpty());
-        publish("vendor", "60:1:1");
-        publish("other", "60:1:1");
+        publish("vendor", "v2:60:1:1");
+        publish("other", "v2:60:1:1");
         call(first, "A", 200, "supplier");
         call(first, "A", 429, "SHOP_LIMIT");
         call(second, "A", 200, "supplier");
         call(first, "B", 429, "ACCOUNT_LIMIT");
         var before = counters();
         // Changing the publisher alone must not replenish a partially used window.
-        publish("vendor", "60:4:2");
+        publish("vendor", "v2:60:4:2");
         call(first, "B", 503, "quota unavailable");
         call(gateway(b, 60, 4, 2), "B", 503, "quota unavailable");
-        publish("vendor", "60:1:1");
+        publish("vendor", "v2:60:1:1");
         call(first, "B", 429, "ACCOUNT_LIMIT");
         assertEquals(1, number("return redis.call('PERSIST', KEYS[1])"));
         call(first, "B", 503, "quota unavailable");
@@ -255,7 +396,7 @@ class QuoteQuotaTest extends ValkeyFixture {
 
     @Test
     void concurrentGatewaysRespectBothCaps() throws Exception {
-        publish("vendor", "60:5:2");
+        publish("vendor", "v2:60:5:2");
         URI[] endpoints = {gateway(a, 60, 5, 2), gateway(b, 60, 5, 2)};
         window(60, 10000);
         var calls = new ArrayList<CompletableFuture<HttpResponse<String>>>();
@@ -281,13 +422,16 @@ class QuoteQuotaTest extends ValkeyFixture {
             int sent = hits.getOrDefault(shop, 0);
             assertTrue(sent <= 2);
             assertEquals(sent, Integer.parseInt(stored.getOrDefault("shop:" + shop, "0")));
+            assertEquals(stored.get("shop:" + shop), stored.get("copy:" + shop));
         }
+        assertEquals("5:" + hits.size(), stored.get("check"));
+        assertEquals(3 + hits.size() * 2, stored.size());
         System.out.println("QUOTA race: 16 requests, 5 forwarded, 11 denied, each shop <= 2; supplier=" + hits);
     }
 
     @Test
     void losingTheCounterDoesNotGrantANewBudget() throws Exception {
-        publish("vendor", "3:1:1");
+        publish("vendor", "v2:3:1:1");
         URI left = gateway(a, 3, 1, 1);
         URI right = gateway(b, 3, 1, 1);
         long reset = window(3, 2100);
@@ -308,7 +452,7 @@ class QuoteQuotaTest extends ValkeyFixture {
 
     @Test
     void aNewWindowRestoresBothCapsAndAnOutageStopsTraffic() throws Exception {
-        publish("vendor", "3:1:1");
+        publish("vendor", "v2:3:1:1");
         URI stale = gateway(b, 3, 80, 80);
         URI left = gateway(a, 3, 1, 1);
         URI right = gateway(b, 3, 1, 1);

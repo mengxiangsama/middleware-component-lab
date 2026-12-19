@@ -65,7 +65,7 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -f labs/redisson-shared-
 ### 接入步骤
 
 1. 使用 JDK 17+ 和 [Redisson 4.8.0](pom.xml)。把 Java 类和 Lua 资源随应用打包，所有入口复用同一 Valkey 库。复用客户端，按[测试连接](src/test/java/io/github/middlewarelab/redisson/ValkeyFixture.java)设置有限超时，禁用额度请求的自动重试。示例没有访问任何外部供应商。
-2. 由配置发布方在**全新测试账号**上一次性初始化下表的策略。示例等价命令是 `HSET quote:policy:{vendor} rule 60:3:2 through 0`。三个数字依次为固定窗口秒数、账号上限、单店上限。策略不设过期。已有账号不得重置 `through`，更不能由旧应用启动时自动覆盖规则。
+2. 由配置发布方在**全新测试账号**上一次性初始化下表的策略。示例等价命令是 `HSET quote:policy:{vendor} rule v2:60:3:2 through 0`。已有旧规则先按[换版步骤](#counter-integrity)操作。`v2` 表示校验格式，三个数字依次为固定窗口秒数、账号上限、单店上限。策略不设过期。已有账号不得重置 `through`，更不能由旧应用启动时自动覆盖规则。
 3. 后端按实际共享额度的供应商账号选键，用已确认的门店 ID 调用，不能直接相信请求头。示例每次尝试扣 1 次，门店上限相同。调用方式如下。
 
 ```java
@@ -80,9 +80,9 @@ var decision = quota.acquire(verifiedShopId);
 | Valkey 键 | 内容与作用 |
 | --- | --- |
 | `quote:policy:{vendor}` | 不随计数过期，保留规则和已开启窗口的截止毫秒 `through`。旧副本即使抢在新窗口第一个到达也须匹配规则。 |
-| `quote:fixed:{vendor}` | 临时哈希，保存本窗规则、`total` 和已使用的 `shop:A` 等字段。一次 `HSET` 更新两项计数，过期点固定，后续访问不续期。 |
+| `quote:fixed:{vendor}` | 临时哈希，保存本窗规则、`total`、`check` 和各店的 `shop:A`、`copy:A` 等字段。一次 `HSET` 写入，过期点固定，后续访问不续期。 |
 
-脚本从 Valkey `TIME` 取时，以 Unix 纪元为起点对齐窗口。60 秒就是每个整分钟，等待秒数向上取整。若当期计数缺失但 `through` 仍在未来，拒绝重新发额，到下一个窗口才恢复。收到 503 时，先在同一库只读核查 `HMGET quote:policy:{vendor} rule through`、`HMGET quote:fixed:{vendor} policy total shop:A` 和 `PEXPIRETIME quote:fixed:{vendor}`。排查混版、失效时间和实例可用性。旧窗仍在时规则不符会暂停放行，正常换版应协调所有入口在边界切换。
+脚本从 Valkey `TIME` 取时，以 Unix 纪元为起点对齐窗口。60 秒就是每个整分钟，等待秒数向上取整。若当期计数缺失但 `through` 仍在未来，拒绝重新发额，到下一个窗口才恢复。收到 503 时，先在同一库只读核查 `HMGET quote:policy:{vendor} rule through`、`HMGET quote:fixed:{vendor} policy total check shop:A copy:A` 和 `PEXPIRETIME quote:fixed:{vendor}`。排查混版、失效时间和实例可用性。旧窗仍在时规则不符会暂停放行，正常换版应协调所有入口在边界切换。
 
 ### 运行与证据
 
@@ -92,7 +92,7 @@ var decision = quota.acquire(verifiedShopId);
 VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
 ```
 
-2026-12-19 在 macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12 上实测。模块共 8 项通过，无跳过，重复运行结果一致。关键输出以 `QUOTA` 开头。
+2026-12-19 在 macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12 上实测。初版模块共 8 项通过，无跳过。加入[字段校验和换版](#counter-integrity)后，同日三轮各 13 项通过，无跳过。关键输出以 `QUOTA` 开头。
 
 | 操作 | 实际核对 |
 | --- | --- |
@@ -110,6 +110,57 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 - 统计授权发出的尝试。拿到许可后如果进程退出，可能少用一次。供应商报错或超时时不自动返还。若业务允许重试，每次重新申请。配额请求本身超时也可能已经扣减，停止本次转发。
 - 脚本执行期间其他命令无法穿插，脚本报错可能留下此前写入。新窗先记截止时间，计数未写成时保守拒绝。计数缺失与过期时间被破坏是不同故障，后者应先隔离并核账，不能盲删重建。
 - 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。若按任意连续 60 秒计费或要求严格保障每店保底量，需要另选算法。
-- 所有入口必须共用状态并使用专用键。未验证集群切换、时钟回拨、元数据和计数共同回档、部分字段丢失、热点账号负载或真实供应商接口。状态不可信时暂停流量，核对供应商账单与窗口后再恢复。
+- 所有入口必须共用状态并使用专用键。未验证集群切换、时钟回拨、元数据和计数共同回档、热点账号负载或真实供应商接口。状态不可信时暂停流量，核对供应商账单与窗口后再恢复。
 
 [业务选型](../../docs/scenarios/quote-request-quota.md) · [Redisson 脚本接口](https://redisson.pro/docs/server-side-scripting/) · [Redisson 4.8.0 示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [Valkey 脚本执行](https://valkey.io/topics/eval-intro/) · [TIME](https://valkey.io/commands/time/) · [PEXPIRETIME](https://valkey.io/commands/pexpiretime/) · [PEXPIREAT](https://valkey.io/commands/pexpireat/) · [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
+
+<a id="counter-integrity"></a>
+## 门店字段丢失、总数变小或换版时，如何避免多放一次？
+
+**解决什么业务问题？** 显示总量仍有剩余，实际一家门店已经用满。旧脚本能发现整个键丢失，却把缺失的门店字段当作首次申请。如果只调低账号总量，下一店也可能获得并不存在的许可。
+
+**建议怎么使用？** 对共享账号的固定窗口，在[出站前](src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java)调用[同一段 Lua](src/main/resources/quote-quota.lua)核对当前账目再扣减。单次只读固定数量的字段，不在每次询价时扫描全部门店。代价是每个本窗用过额度的门店多一个字段。参见[场景与替代方案](../../docs/scenarios/quote-request-quota.md#counter-integrity)。
+
+### 读懂两个层次的检查
+
+- 账号级。临时哈希有 `policy`、`total`、`check` 三个固定字段。每家活跃门店有 `shop:<ID>` 和 `copy:<ID>` 两个字段。若 A 查两次、B 查一次，应看到 `total=3`、`check=3:2`、`HLEN=7`。脚本用字段数推算门店数，再和 `check` 中记录的总量、门店数核对。少一个字段、少一对或只降低总量时，即便新店来查也会被挡住。
+- 门店级。请求 A 时读取 A 的两份计数。都缺失且账号检查通过才按新店处理，存在时必须相等、为正整数且符合额度和已用总数。只把 A 的数字从 2 改到 1，不改变字段数，A 被拒，B 仍可能正常使用剩余额度。不会主动检查所有其他店的数值。
+- 放行时用一次 `HSET` 更新账号信息与申请门店的两份计数。完整但用满返回 429。检测到不一致时脚本在写入前报错，[网关](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)返回 503，不接触供应商、不延长窗口。不要把这种错误降级为单机限流后继续发送。
+
+在有权限的隔离实例中可用以下只读命令核对示例账号。多条命令之间可能有新请求或换窗，只用于排查。实际准入在脚本内完成。
+
+```text
+HMGET quote:policy:{vendor} rule through
+HMGET quote:fixed:{vendor} policy total check shop:A copy:A shop:B copy:B
+HLEN quote:fixed:{vendor}
+PEXPIRETIME quote:fixed:{vendor}
+```
+
+### 升级已有账号
+
+1. 先确认所有入口都能停发或切到新版，规则发布方不会回写旧值。确认旧键截止时间与 `through` 一致。没有可信规则、过期时间丢失或怀疑整份状态回退时先停发核账，不能靠删键恢复。
+2. 保持窗口长度和上限不变。仅在核实为同一账号、旧策略是 `60:3:2` 时，由唯一配置发布方把已有 `rule` 改为 `v2:60:3:2`，保留 `through`。不要对已有账号重跑新建命令。尽量在窗口边界协调切换，先停旧入口，等旧窗到期后启用新入口。
+3. 如果提前改了规则，旧客户端因规则不同停止发放，新客户端因仍有旧窗结构也会停止。旧窗正常到期后新客户端可重新申请。回退也要停发、核账、保留截止时间并等到安全边界。升级和回退都不能通过把 `through` 归零来释放额度。
+
+### 复现与实测范围
+
+用上面的构建方法准备 Valkey 8.1.12，仓库根执行以下命令。只需服务端二进制，不需要已有服务。测试用随机回环端口、临时数据目录、独立 Redisson 客户端和记录实际请求次数的 HTTP 服务。
+
+```sh
+VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
+```
+
+2026-12-19，macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。[回归测试](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)包括以下场景。查日志中的 `QUOTA` 和 `Tests run: 13, Failures: 0, Errors: 0, Skipped: 0`。13 项包含原来跨 JVM 的单限流器测试。
+
+| 操作 | 核对结果 |
+| --- | --- |
+| 用[旧脚本](https://github.com/mengxiangsama/middleware-component-lab/blob/af908b2eb33c2d63f33b875d0dd9736d1fb206af/labs/redisson-shared-rate/src/main/resources/quote-quota.lua)单独做对照 | 删掉 A 或只将 A 从 2 调到 1，A 第三次仍得到 200。只把账号总数从 3 改到 2，供应商收到第 4 次请求。 |
+| 新版 4 秒窗，A 两次用满后删除 `shop:A` | A 和 B 都返回 503，供应商仍只收到 A 的两次请求。计数、策略及绝对到期点没有被拒绝请求改变。换窗 B 成功，只有 B 一份用量。 |
+| A、B 各查一次，完整移除 A 两个字段 | `total=2` 仍在单店可用范围，字段数为 5 却应有两家店。新店 C 和 A 均返回 503，供应商只收两次。 |
+| A 两次、B 一次，降低总数或移除校验头 | C 返回 503，供应商共收三次。只降低 A 字段的另一组测试中，A 被拦、B 成功，供应商收到 A 两次和 B 一次。 |
+| 升级期间旧规则或旧窗仍在 | 新脚本拒绝，旧窗到期后 B 得到 200。另将旧脚本与新版在同一 Valkey 进程交替运行，旧脚本在新窗抢先也无法取得许可。 |
+| 16 个请求同时走两个入口，账号上限 5，每店上限 2 | 转发 5 次，11 次返回 429，实际到达量、总数、门店数及各店两份计数吻合。 |
+
+旧脚本对照和交替运行是在同机另做的检查，当前 13 项测试通过旧数据格式复现切换。两份值都在同一哈希里，同时回退且仍然互相吻合时可能查不出异常。未验证多机故障转移、同源回档检测、热账号吞吐或实际供应商账单。
+
+官方资料见 [Valkey HMGET](https://valkey.io/commands/hmget/)、[HLEN](https://valkey.io/commands/hlen/)、[HSET](https://valkey.io/commands/hset/)、[HDEL](https://valkey.io/commands/hdel/)及 [8.1.12 哈希命令测试](https://github.com/valkey-io/valkey/blob/8.1.12/tests/unit/type/hash.tcl)。

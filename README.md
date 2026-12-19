@@ -626,7 +626,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 商品批量同步到 ES 后，怎样只补写失败的 SKU | [Elasticsearch + Python](labs/elasticsearch-bulk-retry/README.md)，运行 `python3 labs/elasticsearch-bulk-retry/verify.py /path/to/elasticsearch-9.5.7` 核对部分失败、修正补写和搜索结果。 |
 | 商品搜索怎样筛出有库存的结果并按价格排序 | [Meilisearch 商品搜索实验](labs/meilisearch-storefront/README.md)，运行 `python3 labs/meilisearch-storefront/verify.py` 核对异步写入、过滤和价格顺序。 |
 | 对账导出翻页时怎样避免被新的订单变更打乱 | [OpenSearch + Python PIT 分页](labs/opensearch-pit-pagination/README.md)，运行 `sh labs/opensearch-pit-pagination/run.sh /path/to/opensearch-3.10.0`，对照快照和最新查询。 |
-| 多个入口共用报价账号，怎样避免一家店耗尽其他门店的额度 | [报价请求限流](docs/scenarios/quote-request-quota.md)，比较入口隔离、进程内令牌桶、共享总量和双层限流。 |
+| 多个入口共用报价账号，怎样避免一家店耗尽其他门店的额度 | [报价请求限流](docs/scenarios/quote-request-quota.md)，比较入口隔离、进程内令牌桶与共享额度。另见[门店次数丢失后拦截超发](docs/scenarios/quote-request-quota.md#counter-integrity)。 |
 | 持锁实例暂停到租约过期后怎样防止迟到扣库存 | [Redisson + Valkey + JDBC 库存写入保护](labs/redisson-fenced-inventory/README.md)，运行 `python3 -B -u labs/redisson-fenced-inventory/verify.py` 核对新旧令牌的数据库更新行数。 |
 | 两次发货请求读到同一库存版本时怎样避免覆盖 | [Dapr + HTTP ETag 库存状态](labs/dapr-state-etag/README.md)，准备 `daprd` 后运行 `python3 -B -u labs/dapr-state-etag/verify.py --binary /path/to/daprd`，核对 409 和重新读取。 |
 | 一个门店频繁查价时怎样保护其他门店的额度 | [Bucket4j + Java HTTP](labs/bucket4j-http-quota/README.md)，准备 JDK 17 后运行 `./mvnw -B -ntp -f labs/bucket4j-http-quota/pom.xml clean verify`，核对令牌补发、429 和等待时间。 |

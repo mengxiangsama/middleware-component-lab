@@ -9366,5 +9366,64 @@
       "labs/duckdb-parquet-schema/fee_units.py",
       "labs/duckdb-parquet-schema/test_fee_units.py"
     ]
+  },
+  {
+    "question": "门店只能查两次，为什么换个报价入口还能发出第三次，少了一个字段还能当首单吗",
+    "index_cues": [
+      "报价门店计数丢了又放行"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "供应商查价明明只有三个名额，总数被调小以后第四次也能发出去，怎么拦住",
+    "index_cues": [
+      "供应商查价总数回退超发"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "报价限流规则升级，旧服务先抢到下一分钟会重发额度吗，503 怎样恢复",
+    "index_cues": [
+      "报价限流旧脚本换版"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/resources/quote-quota.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "供应商要求任意连续60秒每店都有保底次数，能按实际账单自动退款吗",
+    "index_cues": [
+      "连续窗口保底查价及供应商账单退款"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "报价门店计数丢了又放行"
+      ],
+      "scenarios": [
+        "quote-request-quota"
+      ]
+    }
   }
 ]

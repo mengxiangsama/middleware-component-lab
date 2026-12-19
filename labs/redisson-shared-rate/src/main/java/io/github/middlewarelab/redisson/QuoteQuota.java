@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Fixed UTC windows aligned to the Unix epoch. A grant pays for one outbound attempt. */
+/**
+ * Fixed UTC windows aligned to the Unix epoch. A grant pays for one outbound attempt.
+ * The policy publisher must provision rule v2:seconds:total:perShop and retain through.
+ */
 public final class QuoteQuota {
     public enum Result { ALLOW, SHOP_LIMIT, ACCOUNT_LIMIT }
 
