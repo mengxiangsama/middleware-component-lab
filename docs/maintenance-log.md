@@ -6698,3 +6698,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **规则与检索**　[10 条记录规则](../labs/prometheus-shipment-ratio-coverage/rules.yml)和[合成序列](../labs/prometheus-shipment-ratio-coverage/rules.test.yml)通过。另验没有过期标记时，窗口外的旧标签可让覆盖误为 1，要求窗口内两类都出现后降为 0。参见 [Prometheus 回看语义](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md#staleness)。加权和订单监控规则回归通过。Skill 文件格式、链接及 60 场景 1089 条标注用例通过。只读检索找到冻结的接入与恢复证据，另抽查发货对账旧值与订单实例缺失。未安装或调用客户端。
 
 **清理**　测试进程均已退出。临时 TSDB、日志、校验过的发行包和二进制已移除。无 JAR 或新增 Docker 资源。镜像、容器和卷与基线一致，网络列表有变化，未干预。
+
+## 2026-12-19 16:00（北京时间）· MySQL 首付日报重算失败保留旧版
+
+**选题**　已有按代次发布；补足单发布者按日期替换时误用 TRUNCATE 导致旧报表丢失的边界，明确它与多发布者版本方案的选择。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16 / PyMySQL 1.1.2。三次 `sh labs/mysql-first-payment-truncate-boundary/verify.sh`（含最终脚本独立下载）及 `sh labs/mysql-first-payment-backfill/verify.sh --publish` 回归通过。TRUNCATE 后读者已见空表及 STARTED，重复键 1062 后回滚仍空两天；按日事务替换失败恢复商城 1/抽赏 2，回执不留，提交正确批次后商城 0/抽赏 3、次日仍 9、只有 COMPLETE 回执。Skill 结构、发现正反和目录 60/1090 校验通过，无模型调用。只测单发布者及独立读连接，未接生产支付、Quick BI 或验证重试和并发发布。
+
+**清理**　测试 MySQL 实例已关停，临时数据目录、下载的 MySQL/libaio 包和本轮驱动目录已删除，无残留 mysqld。JAR 与基线相同；托管环境无 Docker，未生成镜像、容器或修改共享依赖缓存。[运行教程](../labs/mysql-first-payment-truncate-boundary/README.md) · [MySQL 隐式提交](https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d06c559e3929e4272a69964eb9062f26f9100be8)。
