@@ -9564,5 +9564,20 @@
       "labs/zoneinfo-dock-local-time/booking_time.py",
       "labs/zoneinfo-dock-local-time/test_booking_time.py"
     ]
+  },
+  {
+    "question": "同一 MySQL 连接 SELECT INTO 查不到佣金费率却沿用上次值，怎样阻止误计提并保留明确 0%？",
+    "index_cues": [
+      "MySQL佣金SELECT INTO查无行沿用旧费率",
+      "商家佣金未配费率不等于零费率"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/mysql-commission-missing-rate/README.md",
+      "labs/mysql-commission-missing-rate/verify.sh",
+      "labs/mysql-commission-missing-rate/check.py"
+    ]
   }
 ]

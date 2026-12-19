@@ -9,6 +9,7 @@
 | MySQL / InnoDB 账户锁 + 操作主键与双流水 | 业务库是 MySQL；所有写入口先锁账户、后登记操作，只将 1062 按同键同内容判重 | [MySQL 8.0.46 实测](../../labs/mysql-commission-settlement/README.md)，真实并发、回滚及月报 |
 | Java / MySQL：普通 INSERT 判重，不依赖 no-op upsert 行数 | Connector/J 的计数受连接参数影响；1205 要整笔回滚再重试，不留孤立业务标记 | [Connector/J 8.4.0 实测](../../labs/mysql-commission-settlement/README.md#jdbc-replay)，真实 InnoDB 锁超时 |
 | PostgreSQL 操作主键、明细复合键及余额行锁 | 同库余额和流水；并发要保护同一账本，热点需控制锁等待，失败重试整个事务 | [PostgreSQL 实例](../../labs/postgres-commission-settlement/README.md)，含并发、回滚和真实记录核对 |
+| MySQL 查费率必须明确存在 | 缺配置不计提、显式 0% 有决定；单写者对照 | [防止沿用上一笔费率](#missing-rate) |
 | Python Decimal 每笔取整 | 已有付款文本和批准的费率，只解决取整口径；不保证余额、并发或重放正确 | [独立算术例程](../../labs/python-decimal-referral-credit/README.md)，不作为退款规则或联调证据 |
 | MySQL 付款级待结算佣金冲回 | 规则按原费率和剩余实付取整，且尚未结算 | [部分退款独立实测](#refund-adjustment)，不改已结算或提现余额 |
 | 跨库账本、已有数据迁移或外部提现 | 不直接复用 PostgreSQL 事务结论，先设计独立核对与恢复 | 未验证 |
@@ -83,3 +84,11 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 **按已确认的资格时间领待办，不保存越过锁行的永久游标。** 多个任务可用 MySQL `SKIP LOCKED` 先做其他付款，每笔独立提交，下一轮从仍待结转集合重扫。空批可能是锁住，不是结算已齐。一个请求只处理一笔时沿用[原付款锁路径](#refund-release-race)。
 
 [接入和运行](../../labs/mysql-commission-settlement/README.md#batch-release-queue) · [索引](../../labs/mysql-commission-settlement/queue-release.sql) · [领取与结转](../../labs/mysql-commission-settlement/queue_release.py) · [实测断言](../../labs/mysql-commission-settlement/verify_queue_release.py)。MySQL 8.0.46 实测 B 先结 10 分、C 零分结案、A 退款后再结 198 分，拥有完整业务回执。只验本地账本，不是结算日封账或真实打款。
+
+<a id="missing-rate"></a>
+
+## 费率查不到，为什么 B 还计提了 A 的比例？
+
+同一 MySQL 连接里，`SELECT INTO @rate` 查无行会留旧值并报 1329 警告。A 已有 200 基点，B 未配置，旧做法误记 B 200 分。首笔按普通结果集判断确实存在费率，缺失就不计提、转对账；C 显式 0 基点保留零决定。回放按原决定不重新读比例；多个写者仍需账户锁与原号判重。
+
+[实测教程](../../labs/mysql-commission-missing-rate/README.md) · [运行命令](../../labs/mysql-commission-missing-rate/verify.sh) · [真实 MySQL 断言](../../labs/mysql-commission-missing-rate/check.py)
