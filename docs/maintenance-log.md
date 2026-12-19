@@ -6938,3 +6938,11 @@ OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、tzdb 2026f。运行 `jav
 **验证**　macOS 26.5 arm64、OpenJDK 25（目标 17）、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46、RoaringBitmap 1.6.29。运行 `sh labs/mysql-coupon-claim-quota/verify.sh --events`，见[命令、输入与查账](../labs/mysql-coupon-claim-quota/README.md#consent-events)。会员 12 缺号期间被批次 22 排除。补交撤回时断连再重试，批次 21 失效，批次 23 并发只发一张。冲突值均留存，重放已成功请求可查原券。三名会员各得一张，活动计数与券记录一致。普通、有效期、人群和本地授权版本四种模式回归通过。仅使用合成授权事件和小规模历史，未联调授权中心或消息队列，序号齐全也不能证明尾部撤回已到。
 
 **检索与清理**　快进保留同期 JDK 月台预约改动。Skill 格式、链接、60 个场景和 1135 条标注用例通过。独立检索区分授权乱序、本地授权版本、当前资格和普通抢券，未安装或调用客户端。测试进程已退出，临时数据库、发行包、JAR 和驱动已清理。未创建 Docker 资源，一项网络 ID 变化未干预。
+
+## 2026-12-20 05:30（北京时间）· 发货 P95 相差悬殊，发布后还能判断 250 毫秒达标率吗？
+
+**选题**　原例需要统一桶边界，按发货问题检索时也缺少耗时入口。新增[发货调用耗时](scenarios/shipment-latency-slo.md)，对比同边界 P95、共同阈值和 Java 分布合并。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/24e30670672ffb332c05012eade49334441f7613)在两个固定实例上逐个核对阈值桶与总桶，避免只剩快仓时误判达标。
+
+**验证**　macOS 26.5 arm64，Python 3.13.7，Prometheus 与 promtool 3.16.0。[命令和观测](../labs/prometheus-shipment-p95-bucket-merge/README.md#threshold)覆盖七组规则用例及真实回环抓取。合成调用中有一笔恰好 250 毫秒，全队 100/110 达标，约 90.91%。两端抓取均正常，东仓隐藏阈值桶后全队比例消失。补回后等缺样离开一分钟窗口，比例恢复。未接真实发货、动态伸缩或看板。原经典桶规则回归为全队 96 毫秒、错误平均 998 毫秒。另用 OpenJDK 25 独立复跑 [HdrHistogram 2.2.1](../labs/hdrhistogram-replica-percentile/README.md)，1010 笔合成报价合并后 P95 为 10 毫秒，未与 Prometheus 联调。
+
+**检索与清理**　Skill 格式、链接、61 个场景及 1139 条标注用例通过。独立检索区分耗时、成功率和询价截止时间，核对了只有实例 P95 时无法合并的限制。未安装或调用客户端。进程已退出，临时数据库、发行包、JAR 与对照文件已清理。未创建 Docker 资源，未干预其他网络变化。
