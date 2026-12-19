@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 本库证据 |
 | --- | --- | --- |
 | DuckDB 核对 CSV 与独立出库清单 | 单个承运账户、每票一行、单发布者。适合完整快照报表，不能代替交运登记 | [等量换单、错仓和回滚](#csv-manifest) |
+| JDK 严格校验本地化运费 | 已知模板语言和币种；先校验完整格式再转分 | [JDK 导入货币格式](#localized-freight-decimal) |
 | jq 核对 JSON 与独立出库清单 | 小批量、同一承运账户、每票一行；数字或丢零编号不放行 | [文本运单逐票校验](#json-waybill-manifest) |
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
@@ -251,3 +252,11 @@ zstd 可在末尾报错之前写出正文；Bash 的默认退出码只跟最后�
 JSON 上游将两个相邻的 19 位运单号按数字输出。实测 jq 1.7 直读能区分，但对数字做 `+ 0` 后合并成一个；件数相加仍是 7。适配层直接输出文本，jq 在登记前按独立批准清单核对「仓、票、件」，拒绝数字编号、丢零、等量换票或错仓。真实 jq 通过样本结果为 3 票、7 件；未接承运商或数据库。
 
 [教程](../../labs/jq-shipment-manifest-keys/README.md) · [校验过滤器](../../labs/jq-shipment-manifest-keys/gate.jq) · [可运行对照](../../labs/jq-shipment-manifest-keys/verify.sh)
+
+<a id="localized-freight-decimal"></a>
+
+## 模板用逗号作小数点，为什么 17.49 被读成了 1749 欧元？
+
+JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信模板固定 Locale、币种和数字格式，确保分组正确、读完整串，然后用 BigDecimal 精确转成分。实测 10 种坏批保留旧版，新批 3 单共 125199 欧分且有一票合法为零。只验证入库前解析，不代替 [MySQL 补录与回滚](#strict-freight-replay)。
+
+[接入与命令](../../labs/jdk-localized-freight-decimal/README.md) · [实跑对照](../../labs/jdk-localized-freight-decimal/Verify.java)

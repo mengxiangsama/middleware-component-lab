@@ -9654,5 +9654,19 @@
       "labs/mysql-grouped-checkout-lines/verify.sh",
       "labs/mysql-grouped-checkout-lines/check.py"
     ]
+  },
+  {
+    "question": "Java DecimalFormat 导入逗号小数的运费时把 17.49 读成 1749，怎样严格校验本地化金额？",
+    "index_cues": [
+      "DecimalFormat运费整串解析仍接受坏分组",
+      "承运商欧元17.49读成1749"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/jdk-localized-freight-decimal/README.md",
+      "labs/jdk-localized-freight-decimal/Verify.java"
+    ]
   }
 ]

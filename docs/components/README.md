@@ -255,6 +255,7 @@
 | [QuestDB](data-pipelines.md#questdb) | 时序数据、ILP 写入、指定时间戳和 SQL 窗口。**联调实测** · [乱序发货上报与分钟汇总](../../labs/questdb-shipment-event-time/README.md)。 |
 | [Node.js Intl.Collator](data-pipelines.md#nodejs-intlcollator) | 展示自然排序与可续读的二级键。**本机实测** · [SKU 游标分页](../../labs/node-sku-collation-cursor/README.md)。 |
 | [NumPy](data-pipelines.md#numpy) | 数组计算、整数类型和边界验证。**本机实测** · [防止盘点金额乘积回绕](../../labs/numpy-inventory-cent-overflow/README.md) · [同库存索引逐事件累加](../../labs/numpy-repeated-stock-index/README.md)。 |
+| [JDK DecimalFormat](data-pipelines.md#jdk-decimalformat) | 本地化数值解析与精确金额。**本机实测** · [运费格式校验](../../labs/jdk-localized-freight-decimal/README.md)。 |
 | [JavaMoney / Moneta](data-pipelines.md#javamoney-与-moneta) | Java 币种金额、精确累加及舍入。**本机实测** · [在发货单据层汇总和舍入费用](../../labs/javamoney-shipment-invoice-rounding/README.md)。 |
 | [shopspring/decimal](data-pipelines.md#shopspringdecimal) | Go 十进制定点数、商与余数和金额舍入。**本机实测** · [整单优惠精确分摊到商品行](../../labs/go-decimal-invoice-discount/README.md)。 |
 | [Python decimal](data-pipelines.md#python-decimal) | 局部精度与按笔取整。**本机实测** · [佣金按已入账金额汇总](../../labs/python-decimal-referral-credit/README.md)。 |
