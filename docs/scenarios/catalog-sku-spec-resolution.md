@@ -10,4 +10,28 @@
 | 写入时用规范化组合键 | 同组合只允许一个 SKU，读写频繁；适合在导入和发布时阻止重复。本轮未验证组合键迁移。 |
 | 前端提交 SKU ID | 不用再按文字猜规格；服务端仍核对 SKU 属于商品、租户、选定组合与发布版本，再验当前上架、库存。 |
 
-接入购物车服务先校验完整选择再核对可售性；详情候选和库存提示本身不能替代加购或预留。SKU ID 的复制见[另一个场景](catalog-sku-copy-identity.md)。[MySQL 运行与验证](../../labs/mysql-sku-spec-resolution/README.md) · [兼容与精确模式 SQL](../../labs/mysql-sku-spec-resolution/resolve.sql)。未验证真实购物车写入和库存争锁。
+接入购物车服务先校验完整选择再核对可售性；详情候选和库存提示本身不能替代加购或预留。SKU ID 的复制见[另一个场景](catalog-sku-copy-identity.md)。[MySQL 运行与验证](../../labs/mysql-sku-spec-resolution/README.md) · [兼容与精确模式 SQL](../../labs/mysql-sku-spec-resolution/resolve.sql)。2026-12-15 原版仅在 MySQL 8.0.46 上验证选规格和可售性。
+
+<a id="cart-add"></a>
+## 选了白色 45，商家把同一个 SKU 改成 46，重试会加错吗？
+
+**建议先确认加购是否占库存。** 普通购物车只记购买意向时，把用户看到的版本和选择一起交给购物车服务。一次加购的重发共用请求号。已经成功就返回当时的回执，第一次到达但版本过期就提示重新选择。按当前 SKU 编号直接合并会把旧尺码和新尺码混为一行。
+
+| 业务动作 | 方案与取舍 |
+| --- | --- |
+| 只在商品页筛选规格 | 复用前面的兼容查询。不会写购物车，也不能保证下次仍然有货 |
+| 增加 N 件，暂不占库存 | 推荐[同库加购与回执](../../labs/mysql-sku-spec-resolution/README.md#cart-add)。按买家和商品加锁，换取规格、数量和回执一致。热点商品要评估锁等待 |
+| 加购就要为用户留货 | 查[限时预留与回执](cart-hold-quantity.md#stock-receipt)。要另外管理归还和到期，不能把普通购物车当成预留凭证 |
+| 到结算才竞争最后一件 | 查[下单库存事务](checkout-stock-reservation.md)。结算时重验规格、价格与库存，普通加购成功不保证下单成功 |
+
+1. 在[商品表](../../labs/mysql-sku-spec-resolution/schema.sql)旁增加[购物车根行、明细和回执](../../labs/mysql-sku-spec-resolution/cart.sql)。先预建买家根行，所有购物车写入口都锁同一根行。请求号只对认证租户和买家有效。
+2. [加购入口](../../labs/mysql-sku-spec-resolution/cart.py)独立开启事务。先比对原回执的完整参数，再对新请求锁商品、验版、[精确选规格](../../labs/mysql-sku-spec-resolution/selection.py)、锁 SKU 复查可售性。规格发布方也须先锁商品，改映射与递增版本同事务完成。
+3. 同版同 SKU 累加，保留当时的轴值 ID，行和回执一起提交。`view` 标记过期版本要求重选，不能拿新版映射替换旧选择。提交结果未知时用原号和相同参数在主库重试。不同请求号代表不同动作，无法合并两次独立点击。
+
+从仓库根目录运行下方命令。需本机 Docker、预置的官方 `mysql:8.4` 镜像和 Python 3.10+ 环境中的 `PyMySQL==1.1.2`。临时安装驱动和完整输出见[环境准备与核对](../../labs/mysql-sku-spec-resolution/README.md#cart-add)。
+
+```sh
+python3 -B -u labs/mysql-sku-spec-resolution/verify_docker.py
+```
+
+**验证范围**　2026-12-19 在 macOS arm64、MySQL 8.4.13、PyMySQL 1.1.2 上用[本机容器](../../labs/mysql-sku-spec-resolution/verify_docker.py)两次跑通[并发与恢复断言](../../labs/mysql-sku-spec-resolution/check_cart.py)。发布先完成，旧请求没有新增行。加购先完成，同号并发得到 `added + replay + conflict`，换版后 45 和 46 各一件，原 45 需重选。回执写失败时明细回滚，重发回执数量 2、当前数量 3、库存仍为 4。另复现旧事务混读新版本和旧映射的误判，见 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)。丢响应是提交后忽略结果，未测真实网络中断、前端、跨库预留或扣款。历史和本轮验证见[维护记录](../maintenance-log.md)。

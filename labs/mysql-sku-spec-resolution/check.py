@@ -1,57 +1,18 @@
 """Exact SKU resolution is not a stock-filtered compatibility lookup."""
 from contextlib import closing
-import json
 from pathlib import Path
-import re
 import signal
 import sys
 
 import pymysql
 
-from verify import interrupt, main
+from selection import check_for_add, find
 
 HERE = Path(__file__).resolve().parent
-QUERY = (HERE / "resolve.sql").read_text()
 COLOR = "8000000000000000000"
 SIZE = "11"
 WHITE, GRAY, S45, S46 = "10", "12", "21", "22"
 FULL = [[COLOR, WHITE], [SIZE, S45]]
-
-
-def valid_id(value):
-    return isinstance(value, str) and bool(re.fullmatch("[1-9][0-9]{0,19}", value)) and int(value) < 2**64
-
-
-def find(cur, tenant, product, values, *, exact):
-    if values is None:
-        raise ValueError("selection was omitted")
-    if not isinstance(values, list) or any(
-        not isinstance(pair, list) or len(pair) != 2 or not all(map(valid_id, pair))
-        for pair in values
-    ):
-        raise ValueError("selection must be explicit decimal-string axis/value pairs")
-    cur.execute(QUERY, dict(tenant=tenant, product=product, selection=json.dumps(values), exact=int(exact)))
-    return cur.fetchall()
-
-
-def check_for_add(cur, product, seen_revision, values, chosen=None):
-    # Fixture only. Real catalog publishers take the same parent lock before mutating
-    # any allowed axis, SKU mapping or listing revision, and this caller owns the tx.
-    cur.execute("SELECT revision FROM product WHERE tenant=7 AND product_id=%s FOR UPDATE", (product,))
-    if cur.fetchone() != (seen_revision,):
-        return "refresh"
-    matches = find(cur, 7, product, values, exact=True)
-    if chosen is not None:
-        matches = tuple(row for row in matches if row[0] == chosen)
-    if not matches:
-        return "no_exact_match"
-    if len(matches) != 1:
-        return "offer_required"
-    sku = matches[0][0]
-    cur.execute("""SELECT stock, listed FROM sku
-                   WHERE tenant=7 AND product_id=%s AND sku_id=%s FOR UPDATE""", (product, sku))
-    state = cur.fetchone()
-    return ("eligible", sku) if state and state[1] and state[0] > 0 else "not_sellable"
 
 
 def exercise(cfg, _):
@@ -104,20 +65,24 @@ def exercise(cfg, _):
         with closing(pymysql.connect(**cfg)) as check, check.cursor() as c:
             c.execute("USE sku_selection")
             check.autocommit(False)
-            assert check_for_add(c, 101, 1, FULL) == "offer_required"
-            assert check_for_add(c, 101, 1, FULL, 501) == ("eligible", 501)
-            assert check_for_add(c, 101, 1, FULL, 503) == "not_sellable"
-            assert check_for_add(c, 101, 1, FULL, 502) == "no_exact_match"
+            assert check_for_add(c, 7, 101, 1, FULL) == "offer_required"
+            assert check_for_add(c, 7, 101, 1, FULL, 501) == ("eligible", 501, 4)
+            assert check_for_add(c, 7, 101, 1, FULL, 503) == "not_sellable"
+            assert check_for_add(c, 7, 101, 1, FULL, 502) == "no_exact_match"
             check.commit()
             cur.execute("UPDATE product SET revision=2 WHERE tenant=7 AND product_id=101")
-            assert check_for_add(c, 101, 1, FULL, 501) == "refresh"
+            assert check_for_add(c, 7, 101, 1, FULL, 501) == "refresh"
             check.commit()
             cur.execute("UPDATE sku SET listed=0 WHERE tenant=7 AND product_id=101 AND sku_id=501")
-            assert check_for_add(c, 101, 2, FULL, 501) == "no_exact_match"
+            assert check_for_add(c, 7, 101, 2, FULL, 501) == "no_exact_match"
             check.rollback()
         print("two exact offers need explicit identity; stale revision, unavailable stock and delisting rejected")
 
 
 if __name__ == "__main__":
+    from verify import interrupt, main
+
+    if not __debug__:
+        raise RuntimeError("Assertions are required")
     signal.signal(signal.SIGTERM, interrupt)
     main(*(Path(x).resolve() for x in sys.argv[1:]), exercise=exercise)

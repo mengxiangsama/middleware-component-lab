@@ -164,6 +164,7 @@
 | 查价超额、门店被其他门店挤占、供应商账号总量或换窗重发 | [报价限流](../../../docs/scenarios/quote-request-quota.md) | 先问是按入站商户还是按出站账号计数，固定窗口或逐步补发。区分买家限购、拣货配额和下载依赖遇到 429。 |
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |
 | 配额已发新版，处理中的拣货仍跨连接读旧版，能否清理 | [配额版本引用与回收](../../../docs/scenarios/warehouse-quota-reload.md#retention) | 能一次取完先本地持有；有活动引用则保留，关闭或缺失拒绝读，不等于仓区库存消息。 |
+| 商品换了尺码，加购晚到或重发，购物车旧行跟着变了 | [普通加购与回执](../../../docs/scenarios/catalog-sku-spec-resolution.md#cart-add) | 先问加购是增加几件还是改成几件、是否已经占货。旧版加购与已成功回执分开处理。冻结库存、改预留和结算抢最后一件分别查限时购物车与下单。 |
 | 购物车改数量，旧请求又改回去，还是旧报价要提交 | [限时条目的预留和版本](../../../docs/scenarios/cart-hold-quantity.md) | 仅防覆盖时比较预留 ID 和版本。实际占库存、查某次成功或过期归还时看[改量回执与展示修复](../../../docs/scenarios/cart-hold-quantity.md#stock-receipt)。旧回执不能回写展示。提交整车旧报价看[结算与下单](../../../docs/scenarios/checkout-stock-reservation.md)。 |
 | 库存冻结尚未提交就收到建单，或预留数量对不上 | [分库建单前核验准备凭证](../../../docs/scenarios/cart-hold-quantity.md#prepare-receipt) | 先按原号查已有终态。首次裁决核对库存主库已提交的单份预留。多库存库整车原子交接未验。 |
 | 下单不能直读库存库，或查询购物车冻结被拒 | [经库存服务核验已冻结的预留](../../../docs/scenarios/cart-hold-quantity.md#inventory-service) | 订单向库存回查，分清证书受信、接口授权和预留内容一致。停机时保留待决，恢复后原号重试。库存恢复仍可直读订单库时选该例。 |

@@ -8861,5 +8861,152 @@
       "labs/spring-mysql-checkout-lock-return/Verify.java",
       "labs/spring-mysql-checkout-lock-return/verify.sh"
     ]
+  },
+  {
+    "question": "明明选的白色 45，同一 SKU 被商家改成 46，等加购锁释放后会不会加错？",
+    "index_cues": [
+      "同一SKU改尺码后加购"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/resolve.sql",
+      "labs/mysql-sku-spec-resolution/selection.py",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "普通购物车没扣库存，加购回包丢失后同一请求号再发会多加一件吗？",
+    "index_cues": [
+      "普通加购丢回包重发"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/cart.sql",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "两个窗口同时用同一个号加购，规格顺序相反或件数不同，结果该怎么算？",
+    "index_cues": [
+      "同号加购换序与改件数"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/cart.sql",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "第一个请求加了 2 件，后来购物车变 3 件，为什么重发只返回 2 件？",
+    "index_cues": [
+      "加购回执和当前数量不同"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/cart.sql",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "加购时已锁住最新版商品，为什么查出来的尺码还是上个版本的？",
+    "index_cues": [
+      "加购锁新版读旧规格快照"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/resolve.sql",
+      "labs/mysql-sku-spec-resolution/selection.py",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "同编号 SKU 换成大一码后，怎样让老的购物车行提示重选而不显示新尺码？",
+    "index_cues": [
+      "购物车旧规格要求重选"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/cart.sql",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "等待商品库存行解锁的过程中余量降为零，购物车和回执还能写进去吗？",
+    "index_cues": [
+      "加购等锁后无库存"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/resolve.sql",
+      "labs/mysql-sku-spec-resolution/selection.py",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "购物车已经插入一行，保存成功凭据失败怎么恢复？",
+    "index_cues": [
+      "普通加购回执失败回滚"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/cart.sql",
+      "labs/mysql-sku-spec-resolution/cart.py",
+      "labs/mysql-sku-spec-resolution/check_cart.py",
+      "labs/mysql-sku-spec-resolution/verify_docker.py"
+    ]
+  },
+  {
+    "question": "能保证跨库普通加购、锁库存和扣款由一个事务全部提交吗？",
+    "index_cues": [
+      "普通购物车跨库锁货扣款原子提交"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "普通加购丢回包重发"
+      ],
+      "scenarios": [
+        "catalog-sku-spec-resolution"
+      ]
+    }
   }
 ]

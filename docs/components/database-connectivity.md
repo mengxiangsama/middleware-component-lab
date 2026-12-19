@@ -271,7 +271,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [批量换 SPU 时保持最低价整批切换](../scenarios/catalog-sku-price-publication.md#atomic-spu-move)，任一 SKU 过期即回滚关联、价格与列表版本。 也可[分块构建整版并原子切换](../scenarios/catalog-sku-price-publication.md#staged-listing-release)。
 
-[SKU 规格子集与完整匹配](../../labs/mysql-sku-spec-resolution/README.md)：浏览允许未选齐，加购必须校验当前商品的完整轴和值，再复核可售性。
+[SKU 规格子集与完整匹配](../../labs/mysql-sku-spec-resolution/README.md)区分浏览和加购。普通购物车遇到同一 SKU 改码、重复加购或回执失败，查[按版本写入和原号重放](../scenarios/catalog-sku-spec-resolution.md#cart-add)。
 
 [拆包订单发货时间](../../labs/mysql-shipment-line-allocation/README.md#order-fulfillment-milestones)：从原行和权威交运事实区分首次、发齐、取消余量后结单。
 
