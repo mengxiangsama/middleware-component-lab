@@ -6802,3 +6802,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、Go 1.27.5，以 `GO111MODULE=off go test -count=2 -v ./labs/go-csv-shipment-offset` 两轮各两项通过；已有 `GO111MODULE=off go test -count=1 ./labs/go-csv-shipment-row-reuse` 回归通过。CRLF/中文多行首票结束于 48 字节，而底层指针已到末尾 83；按解析器相对位置换算绝对字节并逐票重开，保持 000042/000043/000044 共 7 件；等长替换文件、坏件数和坏引号拒绝推进。Skill 结构、发现正反、目录 60/1106 通过，无模型调用。未验数据库提交窗口、断电或远端 Range。
 
 **清理**　Go 包、仅本轮编译/运行缓存、测试文件已删；无 JAR/镜像，环境无 Docker，不改共享缓存。[教程](../labs/go-csv-shipment-offset/README.md) · [Go 官方 InputOffset](https://pkg.go.dev/encoding/csv#Reader.InputOffset) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca65e3f9aed8fa4ca86182f64a30811200eea138)。
+
+## 2026-12-19 22:30（北京时间）· 券包刷新后，已用券又回到可用列表
+
+**选题与接入**　[券包翻页](scenarios/coupon-wallet-expiry.md#http-cursor)原有查询能拒绝版本变化，却无法撤回已经读出的尾页。待办还缺游标丢失后的处理。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2c34ec54d43e2616bf0232dcdf65a2f685848b6e)把首页和续页分开，服务端要求失效续页重取首页，页面按请求实例丢弃旧成功和旧错误。单屏列表只需原查询。
+
+**联调与回归**　[本机命令与输出](../labs/mysql-coupon-wallet-expiry/README.md#http-cursor) · [请求顺序断言](../labs/mysql-coupon-wallet-expiry/verify_http.py)。macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2，最终版本在两个独立 MySQL 8.4.13 实例上各通过一次回环 HTTP 联调和原五项查询回归。丢失游标时重取首页，晚到的 409 没有清屏。换券后旧尾页若直接追加会得到 `[44,43,41]`，实测相同游标重试只补一次 #42。切换账户后未串页，无写入到期后历史页以 #85 开头，可用/历史为 1/4。仅用合成身份、进程内游标和单活动页签，未测生产认证、移动端、多节点或持续换券下的刷新上限。
+
+**检索与清理**　Skill 格式、相关链接、60 个场景和 1108 条标注用例通过。独立按业务问题检索，游标丢失和响应乱序均找到 HTTP 证据，到期归类和下单限品门槛分别找到对应方案。未安装或调用客户端。本轮基线、开发及最终验证共五个临时容器均已按归属移除，进程和临时环境已清理，原有镜像、容器、卷和网络清单不变。
