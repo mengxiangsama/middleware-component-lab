@@ -6,6 +6,7 @@
 
 | 方案 | 适用条件与取舍 | 当前证据 |
 | --- | --- | --- |
+| JDK 日历年归档键 | 已有可信结算日期；日报不与周报混用字面格式 | [真实跨年文件碰撞](#archive-calendar-date) |
 | MySQL：原始时间范围 + 北京日期聚合 | 直接查订单或支付事实，日期少，已有或能评估合适的索引；先保证口径正确 | [MySQL 样例](../../labs/mysql-daily-sales-range/README.md)，校验临界时刻、补零和读取行数 |
 | MySQL 毫秒资金事实：按收款与退款各自的生效日 | 已能取得可信生效时间，且要区分毛收款、退款和下单金额；缺时间需对账 | [收款与退款发生日实测](../../labs/mysql-daily-sales-range/README.md#movement-clock) · [资金日报 SQL](../../labs/mysql-daily-sales-range/movement.sql) |
 | ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；适合每笔只进一次、不会更正且回填边界明确的场景 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
@@ -72,3 +73,11 @@
 **用独立连接检查 TIMESTAMP 真实时刻。** 若应用驱动假定 UTC 而会话按 +08:00，写入和原连接读出可能互相抵消。选用同一 UTC 解释的驱动与会话，业务日报的日界仍按北京时间换算，查询用半开区间。上线前确认已有 NOW() 和连接池会话约定；这不自动修旧数据。
 
 2026-12-19 真实 MySQL 8.0.46 + Connector/J 8.4.0：错配时同连接看对，但独立 UTC 查询把 ¥12.50 算前一天；对齐后前／当／次日分别 ¥0.70／¥12.50／¥0.90。[依赖、配置、运行方法](../../labs/mysql-jdbc-sales-timezone/README.md) · [真实 JDBC 断言](../../labs/mysql-jdbc-sales-timezone/Verify.java) · [临时数据库夹具](../../labs/mysql-jdbc-sales-timezone/verify.py) · [脚本](../../labs/mysql-jdbc-sales-timezone/verify.sh)。
+
+<a id="archive-calendar-date"></a>
+
+## 元旦销售日报归档，为什么覆盖了去年同一天？
+
+ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。不能用 `YYYY-MM-dd` 拼日账键；统一用北京时间 LocalDate、日历年和文件内日期复核。真实本地文件对照：旧键碰撞，修正后 2026-01-01 的 1200 分与 2027-01-01 的 2400 分分别保留。未连支付库及对象存储。
+
+[接入和命令](../../labs/jdk-strict-settlement-date/README.md#archive-date) · [真实 CSV 验证](../../labs/jdk-strict-settlement-date/VerifyArchive.java)

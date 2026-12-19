@@ -237,6 +237,8 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## JDK DateTimeFormatter
 
+[跨年销售日报文件归档](../../labs/jdk-strict-settlement-date/README.md#archive-date)验证周所属年会造成同名覆盖；分区键与正文账期都用确定的日历日。
+
 CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使用日历年。运行 [JDK 严格对账日期](../../labs/jdk-strict-settlement-date/README.md)，对照 SMART、LENIENT 和 STRICT，以及北京时间的年末命名。
 
 ## Apache Commons CSV

@@ -27,3 +27,20 @@ java labs/jdk-strict-settlement-date/Verify.java
 
 [DateTimeFormatter 格式符](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html) · [ResolverStyle 官方语义](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/ResolverStyle.html)
 [OpenJDK 21 ResolverStyle 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/time/format/ResolverStyle.java)
+
+<a id="archive-date"></a>
+
+## 跨年销售日报：用文件路径和内容日期双核对
+
+**解决什么问题？** 已归档 2026-01-01 销售额 1200 分。2027-01-01 再归档时，英国周规则下 `YYYY-MM-dd` 把 2027-01-01 也写成 `2026-01-01`；按同名覆盖后，财务查旧日期会误读新一年的 2400 分。
+
+**怎么使用？** 按结算时区从 UTC 得到唯一的 `LocalDate`，用同一对象生成查询边界、文件键和内容日期。日报键用 `ISO_LOCAL_DATE`（周报另用周规则），下游读档时核对期望日期与文件内容的 `report_date`。历史资料若路径与内容不符，应隔离并去权威库重做，不根据路径猜实际账期。只写一次的归档可配置不允许同名覆盖；正式发布还需要临时文件、完整校验与原子暴露，修订应创建新版本。本例的 `CREATE_NEW` 只做防覆盖对照，不验证完整的原子发布。
+
+```sh
+java -Duser.language=en -Duser.country=US labs/jdk-strict-settlement-date/VerifyArchive.java
+java -Duser.language=zh -Duser.country=CN labs/jdk-strict-settlement-date/VerifyArchive.java
+```
+
+**实测：** Debian 13 x86_64、OpenJDK 21.0.13.1，真实临时 CSV。两个默认区域下都观察到旧路径冲突，按报告正文日期拒绝错档。正规键分别是 `sales-2026-01-01.csv` 与 `sales-2027-01-01.csv`，旧/新金额 1200/2400 分，同名重写失败且旧值未改。只验证单写者同机文件，不接 MySQL、对象存储、并发写档或真实支付。
+
+[运行源代码](VerifyArchive.java) · [Java DateTimeFormatter 官方文档](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html) · [OpenJDK 对应测试目录](https://github.com/openjdk/jdk21u/tree/master/test/jdk/java/time/test/java/time/format)

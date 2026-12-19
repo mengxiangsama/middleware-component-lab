@@ -9827,5 +9827,19 @@
       "labs/sqlite-carrier-composite-reference/schema.sql",
       "labs/sqlite-carrier-composite-reference/check.py"
     ]
+  },
+  {
+    "question": "Java 用 YYYY-MM-dd 归档北京时间销售日报，为什么元旦会覆盖去年的那一天？",
+    "index_cues": [
+      "元旦日报YYYY覆盖去年同一天",
+      "Java周所属年导致跨年销售日报文件名碰撞"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/jdk-strict-settlement-date/README.md",
+      "labs/jdk-strict-settlement-date/VerifyArchive.java"
+    ]
   }
 ]
