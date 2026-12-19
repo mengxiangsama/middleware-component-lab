@@ -55,3 +55,25 @@ two rejected pages: no rows; corrected replay: SALE=12345 LISTING=5000000, null 
 从仓库根运行 `sh labs/mysql-card-grade-return/verify.sh --feed`。[Go 读取命令](cmd/grade-page/main.go)仅从回环端口拉取合成页。经 PyMySQL 将事件回执、成交与进度一起提交。跨页同号改价或改变分类会拒绝整页，已提交末页的等价重试只核对原结果。见[运行条件与联调证据](../mysql-card-grade-return/README.md#page-replay)。仅适用于来源事件号不可变的合成契约。
 
 [返回同评级涨跌场景](../../docs/scenarios/card-grade-return.md#intake-contract)
+
+<a id="paid-freight"></a>
+
+## 卡价有两份运费，到手价取哪一份？
+
+**解决什么问题？** 同一张卡商品成交价 125.00，行情返回两个运费字段，分别显示 0.00 和 9.90。没有证据说明买家付的是哪个值，不能得出“免邮”，也不能任选一个加到成交价。挂牌更不是成交。
+
+**怎么使用？** 采集时用 `encoding/json` 保留 `PostageMoney` 和 `NewPostageMoney` 原始 JSON 值（缺失、null、字符串零不同），不设优先级，只进待对账区。请先确认商品成交价不含运费。再从独立、已核验的最终买家账单按市场及成交 ID 关联同币种的实付运费；必须是能归到这笔成交的金额。只有证明是已成交且取到这条账单，才调用 [DeliveredTotal](delivered.go)。示例口径为商品成交价＋实付运费，不含税和其他费用，不改已有的商品成交价排行。
+
+1. 无额外依赖，Go 1.23+。先调用 `Fetch(ctx, client, url, verifiedContract)` 读完整页，可信来源契约明确成交状态及时间。两个候选键重复绑定仍拒绝整页，不推进成功进度。
+2. `DeliveredTotal(row, "CNY", nil)` 返回未知；只有真正核对到免邮凭证，才传 `PaidFreight{SaleID: row.ID, Currency: "CNY", Units4: 0}`。运费 8.50 传 85000，函数返回 1335000（133.50）。上游保证账单与同一市场、成交、口径匹配；不能自行拼造凭证。如果只拿到合并结算的总运费、没有独立分摊证据，先保留未知。
+3. 下游把“商品成交价”与“含运费到手价”分字段，对未知使用 NULL 或单独状态，不混入同一个口径。错成交号、错币种、负值与溢出报错待核对，不静默发布；本例未实现数据库保存或账单更正流程。
+
+```sh
+cd labs/go-card-feed-intake
+GOTOOLCHAIN=local GOPROXY=off go test -v -count=1 ./...
+GOTOOLCHAIN=local GOPROXY=off go test -race -count=1 ./...
+```
+
+2026-12-19 09:00（北京时间），OpenAI 托管 Debian 13 x86_64、Go 1.27.5，使用真实回环 HTTP 的合成页面。两条商品成交价均 125.00；候选字段 0 与 9.90 不产生总价。最终实付运费 8.50 得 133.50，真实零得 125.00；挂牌不产出总价。重复运费字段拒绝整页。详见[回环和金额测试](delivered_test.go)。未接真实市场、未确认平台字段含义、账单来源、合并运费分摊或真实写库。
+
+参考 [Go JSON RawMessage 文档与示例](https://pkg.go.dev/encoding/json#RawMessage)、[Go 1.27.5 解码器源码](https://github.com/golang/go/blob/go1.27.5/src/encoding/json/stream.go)。

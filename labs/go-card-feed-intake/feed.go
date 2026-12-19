@@ -41,12 +41,14 @@ func amount(raw json.RawMessage) (Amount, error) {
 }
 
 type Raw struct {
-	ID        string          `json:"ID"`
-	Price     json.RawMessage `json:"Price"`
-	USD       json.RawMessage `json:"USD_Price"`
-	Status    *int            `json:"Status"`
-	Effective string          `json:"EffectiveDate"`
-	LastOn    json.RawMessage `json:"LastOnTime"`
+	ID         string          `json:"ID"`
+	Price      json.RawMessage `json:"Price"`
+	USD        json.RawMessage `json:"USD_Price"`
+	Status     *int            `json:"Status"`
+	Effective  string          `json:"EffectiveDate"`
+	LastOn     json.RawMessage `json:"LastOnTime"`
+	Postage    json.RawMessage `json:"PostageMoney"`
+	NewPostage json.RawMessage `json:"NewPostageMoney"`
 }
 
 type Contract struct {
@@ -62,6 +64,8 @@ type Row struct {
 	ID, Disposition string
 	Price, USD      Amount
 	SaleUTC         time.Time
+	// Wire values are observation only: empty means missing and "null" stays explicit.
+	PostageRaw, NewPostageRaw string
 }
 
 const MaxBody = 64 * 1024
@@ -145,6 +149,7 @@ func Decode(body []byte, contract Contract) ([]Row, error) {
 		if err := decodeObject(item, map[string]any{
 			"ID": &obj.ID, "Price": &obj.Price, "USD_Price": &obj.USD,
 			"Status": &obj.Status, "EffectiveDate": &obj.Effective, "LastOnTime": &obj.LastOn,
+			"PostageMoney": &obj.Postage, "NewPostageMoney": &obj.NewPostage,
 		}); err != nil {
 			return nil, fmt.Errorf("row %d: %w", i, err)
 		}
@@ -160,7 +165,8 @@ func Decode(body []byte, contract Contract) ([]Row, error) {
 		if err != nil {
 			return nil, fmt.Errorf("row %d invalid USD price", i)
 		}
-		row := Row{ID: obj.ID, Price: price, USD: usd, Disposition: "UNVERIFIED_STATUS"}
+		row := Row{ID: obj.ID, Price: price, USD: usd, Disposition: "UNVERIFIED_STATUS",
+			PostageRaw: string(obj.Postage), NewPostageRaw: string(obj.NewPostage)}
 		switch {
 		case obj.Status != nil && contract.HasListing && *obj.Status == contract.ListingCode:
 			row.Disposition = "LISTING"

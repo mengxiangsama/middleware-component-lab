@@ -9104,5 +9104,20 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "卡价返回两份运费，如何对账实付运费和成交到手价，而不把未知运费当免邮？",
+    "index_cues": [
+      "卡价两份运费不能猜",
+      "实付运费核对成交到手价"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/go-card-feed-intake/README.md",
+      "labs/go-card-feed-intake/delivered.go",
+      "labs/go-card-feed-intake/delivered_test.go"
+    ]
   }
 ]

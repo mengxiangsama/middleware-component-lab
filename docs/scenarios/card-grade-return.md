@@ -57,3 +57,11 @@ Go 拉取端在模型前核对 HTTP、完整 JSON、字符串金额、空币种�
 **怎么用？** 上游保证稳定快照时才用全量发布：按该令牌读取完整页集，写入新批次，核对后原子切换榜单指针。仅有实时偏移时，可保留观测并明确标为部分；不要按未看见的记录做全量删除。令牌过期或中途变化时保留上次可信版本，重新开批，不拼页。
 
 [真实回环 HTTP + MySQL 8.0.46 运行结果](../../labs/mysql-card-grade-return/README.md#snapshot-publication) · [断言](../../labs/mysql-card-grade-return/verify_snapshot.py) · [表结构](../../labs/mysql-card-grade-return/snapshot.sql)。实测总数和唯一数都为 6 仍漏一项、拒绝不可信批次以及切换后旧任务不能覆盖；收益是合成数据，未联调实际供应商或 BI。
+
+<a id="paid-freight"></a>
+
+## 行情同时有两份运费，能直接算成交到手价吗？
+
+**不能按字段名猜。** 采集 Go 服务保留两份候选的原始值，但不更改商品成交价。先确认该记录的确为成交、商品金额不含运费，再按市场和成交号读取已核验、同币种的最终单笔运费，才计算含运费到手价。没有凭证就未知，免邮必须有实付零证据。挂牌、税费、合并订单运费分摊不混算。
+
+[接入与运行](../../labs/go-card-feed-intake/README.md#paid-freight) · [金额函数](../../labs/go-card-feed-intake/delivered.go) · [回环核对](../../labs/go-card-feed-intake/delivered_test.go)。合成成交商品价 125.00，候选 0 或 9.90 均不采信；实付 8.50 得 133.50，真实免邮得 125.00，挂牌无到手成交价。未验真实市场字段或结算账单。

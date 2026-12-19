@@ -1408,6 +1408,8 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 [同评级涨跌榜的卡价来源校验](../scenarios/card-grade-return.md#intake-contract)在写入前区分挂牌和成交，保留美元缺价与真实零。若同一记录有两份价格或状态，运行[重复字段与更正重读示例](../../labs/go-card-feed-intake/README.md#duplicate-fields)，核对整页拒绝和更正后的分类。单页实验仅用 Go 回环 HTTP 和标准库解析。多页重叠时，见[同评级入榜与冲突处理](../scenarios/card-grade-return.md#page-replay)和[Go、PyMySQL、MySQL 联调](../../labs/mysql-card-grade-return/README.md#page-replay)。
 
+[卡价和实付运费不能混用](../scenarios/card-grade-return.md#paid-freight)：保留行情候选，另验同笔账单，再算含运费到手价。[Go 回环对照](../../labs/go-card-feed-intake/README.md#paid-freight)。
+
 ## RoaringBitmap
 
 [回流定向发券](../scenarios/coupon-claim-quota.md#targeted-audience)按无符号 64 位会员号筛选候选，MySQL 负责撤回复核和额度。若退出使旧批次失效，需[一并冻结版本](../scenarios/coupon-claim-quota.md#consent-generation)。

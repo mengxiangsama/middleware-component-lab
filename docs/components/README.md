@@ -129,7 +129,7 @@
 | [Spring Cache](search-cache.md#spring-cache) | 用注解声明读取、写入和失效策略。**联调实测** · [搭配 Caffeine 处理商品改价](search-cache.md#搭配-spring-cache-处理商品改价)。 |
 | [Spring Session](search-cache.md#spring-session) | 在多个 Servlet 应用实例间共享会话。**联调实测** · [搭配 Redis 跨实例登录、编辑草稿并退出](../../labs/spring-session-redis/README.md) · [停库时不清 Cookie](../../labs/spring-session-redis-filter-outage/README.md)。 |
 | [Go singleflight](search-cache.md#go-singleflight) | 合并同键的在途调用。**联调实测** · [搭配 Go HTTP 客户端合并热点商品回源](../../labs/go-singleflight-price/README.md)。 |
-| [Go encoding/json](search-cache.md#go-card-feed) | [卡价入榜前校验](../scenarios/card-grade-return.md#duplicate-fields)，识别重复状态、重复价格与整页覆盖。[回环 HTTP 实测](../../labs/go-card-feed-intake/README.md#duplicate-fields) |
+| [Go encoding/json](search-cache.md#go-card-feed) | [卡价入榜前校验](../scenarios/card-grade-return.md#duplicate-fields)，识别重复状态、重复价格与整页覆盖。[回环 HTTP 实测](../../labs/go-card-feed-intake/README.md#duplicate-fields) · [对账确认实付运费](../../labs/go-card-feed-intake/README.md#paid-freight) |
 | [pgvector](search-cache.md#pgvector) | PostgreSQL 向量字段、距离函数及索引。**联调实测** · [按门店与仓库过滤后推荐相似商品](../../labs/pgvector-product-search/README.md)。 |
 | [RoaringBitmap](search-cache.md#roaringbitmap) | Java 压缩整数集合、交并差和序列化。**本机实测** · [合并优惠券发放名单](../../labs/roaring-bitmap-coupon-audience/README.md)。 |
 | [H3](search-cache.md#h3) | 六边形空间索引、邻格遍历和球面距离。**本机实测** · [仓库配送点分桶与邻区候选](../../labs/h3-shipment-neighborhood/README.md)。 |
