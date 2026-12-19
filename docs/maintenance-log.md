@@ -6898,3 +6898,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`，见[接入、查账与输出](../labs/valkey-warehouse-leaderboard-ties/README.md#filtered-wallet)。缓存缺件或换人时拦截，全部丢失重建为 10、9。发布并停掉 Redis 后，10 号入账即退出。错回执和改门槛都被拒绝，两路并发只补 9 号一次，重放零笔。两人各 100 分，无资格的 55 号与未达线的 11 号均为 0。空名册零笔。全榜发分与 Valkey 8.1.12 原榜单回归通过。使用合成名册和专用账户，未验外部审批、历史迁移、第三方冲正或 Valkey 按名册发分。
 
 **检索与清理**　快进保留同期 MySQL 退款窗口改动。Skill 格式、链接、60 个场景与 1125 条标注用例通过。独立检索区分按名册续发、全榜续发与手工补发对账，未安装或调用客户端。测试进程已退出，临时数据库、源码构建、JAR 和驱动已清。未创建 Docker 资源，清点发现一项网络 ID 变化，未干预。
+
+## 2026-12-20 03:30（北京时间）· 供应商只作废第二版报价，成交时就算多收了吗？
+
+**选题**　[订单行核价](scenarios/order-price-reconciliation.md#cancel-revision)已能处理整段暂停。只作废一版时，实测把作废时间直接附在旧报价上会漏掉复核差额，删掉该版则会误改下单时的差额。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8379c8e3e5019c00555c3de82a1bf5f37ccba233)单独接收带版本键的作废日志，保留原成交快照和作废接收时间。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。在独立环境运行 `python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py`，见[命令、输入和逐行核账](../labs/pandas-effective-price-at-order/README.md#cancel-revision)。C1/a 成交 1290 分，当时差 0，第 7 秒复核回到 1190 分，差 +100。回退到暂停、报价过期或没有剩余版本都不算差额。三次截止共 1368 次逐行核对，十组错误输入拒绝，八处独立错误对照均被检测，三个历史示例回归输出一致。仅实测合成订单离线复核，未接供应商、并发发布或实际退差。
+
+**检索与清理**　Skill 格式和链接、60 个场景与 1127 条标注用例通过。独立检索区分单版作废、整段暂停与当前列表价，核账示例另用 C1，避免与历史补录样例 O1 混淆。未安装或调用客户端。临时测试进程已退出，专用虚拟环境与对照副本已清理。未创建 Docker 资源，观察到一项网络 ID 变化，未干预。
