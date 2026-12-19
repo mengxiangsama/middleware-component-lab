@@ -6882,3 +6882,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12 与 SQLite 3.50.4。运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`，见[接入、命令与输出](../labs/redis-award-eligibility-intersection/README.md#filtered-release)。同人数换人、落选者互挪分、缺键和错版均拒绝。写首席后异常回滚，两名确认者并发只保存一份名单，删缓存后可查原回执。并列、固定和空名册三期分别有 2、1、0 席。另验 100 人边界、优化模式和教程调用。Redis 源码构建、复用二进制与 Valkey 8.1.12 原全榜回归通过。未验证 Valkey 过滤、外部审批或发放积分，原全榜积分流程不能直接接过滤回执。
 
 **检索与清理**　Skill 格式和链接、60 个场景与 1122 条标注用例通过。独立检索区分资格加分、明细变化、原名单重放与逐人发分。未安装或调用客户端。回环实例退出，临时库、源码包和编译目录已清理。未建 Docker 资源，清点发现网络 ID 变化，未操作。
+
+## 2026-12-20 03:00（北京时间）· 退款同毫秒累计与翻页
+
+**选题**　已有部分退款写侧额度保护，补读侧同毫秒默认 RANGE 连算和分页丢期初；不把确认累计当写侧可用额度。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16/PyMySQL 1.1.2，正常与优化分别 `sh labs/mysql-refund-running-window/verify.sh`。默认按时间 1000/9999/9999 分；稳定顺序＋显式 ROWS 得 1000/6000/9999 分。早分页错成 3999，先累计后续页保住此前 6000、尾余额 0，隔离另笔付款与 UNKNOWN。Skill 结构、原生发现正反、目录 60/1123 均过，无模型调用。无真实支付、写侧预算验证或并发稳定翻页。
+
+**清理**　MySQL 实例、数据、包和本轮驱动已清；无新增 JAR、容器、镜像或共享缓存变化。[教程](../labs/mysql-refund-running-window/README.md) · [MySQL 窗口帧](https://dev.mysql.com/doc/refman/8.0/en/window-functions-frames.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/31a7222dab3ce61fe9b25b786598cfaba00f76cf)。
