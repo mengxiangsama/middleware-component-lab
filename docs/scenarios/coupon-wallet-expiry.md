@@ -25,4 +25,15 @@
 
 在券包查询服务调用 `live_page`。从认证上下文取账户，服务端保存续页状态。遇 `RefreshRequired` 丢弃两页签旧内容和计数，重新取首页，禁止把新结果接到旧列表尾部。只要有一张可用券到期，即使没有数据库写入，也要刷新历史页。下单另查[限品金额与锁后有效期](coupon-scoped-threshold.md)。
 
-[本地命令和逐项结果](../../labs/mysql-coupon-wallet-expiry/README.md#live-pages) · [隔离实例入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py) · [双连接断言](../../labs/mysql-coupon-wallet-expiry/verify_live.py)。2026-12-19 在 macOS arm64、MySQL 8.4.13 实测，换券后可用仍为 3，刷新得到 `[44,43,42]`。无写入到期后可用和历史从 2/2 变为 1/3。仅验证查询层和数据库写入，未验证 HTTP、移动端、提醒送达或实际核销。
+[本地命令和逐项结果](../../labs/mysql-coupon-wallet-expiry/README.md#live-pages) · [隔离实例入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py) · [双连接断言](../../labs/mysql-coupon-wallet-expiry/verify_live.py)。2026-12-19 在 macOS arm64、MySQL 8.4.13 实测，换券后可用仍为 3，刷新得到 `[44,43,42]`。无写入到期后可用和历史从 2/2 变为 1/3。这组断言只覆盖查询层和数据库写入。HTTP 续页见下节，未验证移动端、提醒送达或实际核销。
+
+<a id="http-cursor"></a>
+## 券包续页游标丢了，或旧响应把刚刷新的首页改回去了
+
+**解决什么业务问题？** 服务端丢了翻页位置，第二页收到的却是第一页。另一个常见现象是下拉刷新后，已用的券又被追加到可用列表。后一条请求可能读到了正确的新数据，前一条查询的结果却更晚送达。
+
+**建议怎么使用？** 只查一次列表和角标，用[一次查询](#live-pages)。跨请求翻页且允许重新开始时，在券包 API 给首页和续页分开入口。续页无有效游标或数据库视图已经变化，明确让页面刷新。页面按请求实例接收结果，**先判断请求是否仍有效，再处理成功或错误**。只在服务端查版本，挡不住已经离开数据库的旧结果。
+
+- 查询服务从认证上下文取会话和账户。[WalletAPI](../../labs/mysql-coupon-wallet-expiry/wallet_http.py) 用不透明句柄查回续页位置，交给 [MySQL 查询层](../../labs/mysql-coupon-wallet-expiry/live_page.py)检查版本与到期时间。进程丢失状态后需要重读首页。多实例若频繁切换节点，先评估能否接受这种刷新成本。
+- 页面在刷新、切换账户或页签时撤销旧请求的显示资格。当前续页收到 `409 REFRESH_REQUIRED` 才清旧列表、两个计数和游标，重新取首页。晚到的成功不能追加，晚到的失效也不能清屏。重试同一游标只接收最后一次请求的结果。下单资格仍需[重新校验](coupon-scoped-threshold.md)。
+- [复现命令与实测记录](../../labs/mysql-coupon-wallet-expiry/README.md#http-cursor) · [HTTP 时序断言](../../labs/mysql-coupon-wallet-expiry/verify_http.py) · [启动入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py)。2026-12-19 在本机回环 HTTP 和 MySQL 8.4.13 实测，旧尾页 `[41]` 未混入新列表，最终为 `[44,43,42]`。单进程、单活动页签，未测真实移动端、身份认证或多节点游标共享。

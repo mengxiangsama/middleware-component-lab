@@ -4534,6 +4534,34 @@
     "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java"]
   },
   {
+    "question": "券包服务丢了续页位置，下拉时接口又返回第一页，怎样避免重复拼接并重新取回角标？",
+    "index_cues": [
+      "券包续页游标丢失"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_http.py"
+    ]
+  },
+  {
+    "question": "可用券总数还是三张，刷新后已用的券又出现了。慢的上一页或失效错误晚到了，怎么保护新列表？",
+    "index_cues": [
+      "券包旧响应覆盖新首页"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_http.py"
+    ]
+  },
+  {
     "question": "券包里的优惠券刚过期就从可用和历史都消失，券状态还没更新，怎么让列表和总数一致？",
     "index_cues": ["券包到期后消失", "未用券到期进历史", "券状态没更新", "券包列表和总数同口径"],
     "scenarios": ["coupon-wallet-expiry"],

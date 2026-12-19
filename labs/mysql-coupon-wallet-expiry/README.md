@@ -33,6 +33,8 @@ def load_wallet(cfg, authenticated_account, tab, saved=None):
         return live_page(cfg, authenticated_account, tab, limit=20), True
 ```
 
+这里的 `saved=None` 只用于明确请求首页。若 HTTP 续页查不到已保存的位置，直接按[续页协议](#http-cursor)返回 409，不能把缺失值传给这个函数。
+
 返回值第二项表示替换列表。对续页失效，清掉两页签缓存，用新首页覆盖两个角标，另一页签重新加载。只把 `items` 和计数等展示数据返回前端。服务端按会话、账户和页签保管 `more`，禁止把客户端传来的对象当作可信状态。错误账户或页签直接拒绝。刷新遇到故障可重试首页，避免无限续页。读操作不做核销或补偿。
 
 - **写入变化**。新增、删除、更新由行级触发器在同一事务递增版本，转移归属同时更新两方。回滚不改变外部可见版本。写操作遇死锁要回滚整个事务，按业务请求号核对后有限重试。保持版本行，不重置或复用版本。禁止绕过触发器的写法，如 TRUNCATE 或外键级联改券。恢复备份或切换数据源后统一废弃旧游标。
@@ -64,9 +66,50 @@ PASS no write, #65 expired: both cursors refresh, totals 2/2 -> 1/3, stored=0
 
 先计数，另一连接把 #42 改为已用，旧计数为 3，单次读取显示可用 2、历史 2，另有 1 张内部核对券。再复原 #42，同一事务用掉 #41 并发放 #44，提交前及回滚后仍能读到 #41。提交后直接沿旧游标续查会漏掉 #44，服务要求从首页刷新。最后让 #65 在数据库时间 3 秒后自然到期，期间不写库，版本未变，两个旧游标均失效。新历史第一张是 #65，状态仍存 0，可用仅剩 #64。
 
-同时回归原分类、微秒边界和跨连接快照。下方 Linux 历史记录保留原日期，更新后的 Linux 启动路径未复测。未测生产迁移、HTTP 游标存储、客户端响应乱序、主从延迟、死锁重试及大账户性能。
+同时回归原分类、微秒边界和跨连接快照。下方 Linux 历史记录保留原日期，更新后的 Linux 启动路径未复测。这组查询测试不含 HTTP。游标丢失和响应乱序见[回环测试](#http-cursor)。未测生产迁移、主从延迟、死锁重试及大账户性能。
 
 官方资料见 [MySQL 一致性读](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)、[时间函数](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html)、[触发器语法](https://dev.mysql.com/doc/refman/8.4/en/trigger-syntax.html)、[触发器限制](https://dev.mysql.com/doc/refman/8.4/en/stored-program-restrictions.html)和 [MySQL 8.4.13 触发器测试](https://github.com/mysql/mysql-server/blob/mysql-8.4.13/mysql-test/t/trigger.test)。
+
+<a id="http-cursor"></a>
+## 续页位置丢失和网络响应乱序
+
+**解决什么业务问题？** 券包初次返回 `[43,42]`，可用共三张。尾页已从数据库读出 #41，但响应尚未送达。此时 #41 被用掉，账户又收到 #44。新首页变成 `[44,43]`，可用总数仍为三。把旧尾页直接接上去，数量看似正确，却把已用券显示为可用，还漏掉了 #42。
+
+**建议怎么使用？** [实时券包](../../docs/scenarios/coupon-wallet-expiry.md#http-cursor)允许丢弃旧列表时，由服务端判断能否续查，页面判断能否接收本次结果。列表只有一屏时无需保存位置。要求原样回看历史的报表仍需另存快照。
+
+### 接口和页面各做什么
+
+1. 在认证后的查询入口创建并复用 [WalletAPI](wallet_http.py)，传入[上文的主库连接配置](#live-pages)，调用 `api.get(session_id, account_id, path, cursor_header)`，返回 HTTP 状态和待序列化的 JSON 对象。会话标识随登录更换，账户取自服务端。示例将响应标为 `Cache-Control: no-store`，不在日志里记录游标。不要用实验中的身份头代替鉴权。
+2. `GET /wallet/available` 或 `GET /wallet/history` 取首页，不带游标。成功返回 `items`、`available`、`history` 和 `cursor`。最后一页的 `cursor` 为 `null`。只有非空时才请求同一路径下的 `/next`，原样带上 `Wallet-Cursor` 头。客户端不能指定数据库版本、排序位置和截止时间。
+3. 进程内最多保留 1024 条续页记录，按写入顺序淘汰，读取不消费。游标缺失或未知、会话、账户或页签不匹配、数据变更或跨过到期点时，均返回 `409 {"error":"REFRESH_REQUIRED"}`，不带券和续页位置。这是本接口约定。首页带游标返回 400。数据库连接异常与游标冲突分开处理。
+4. 在单个 UI 事件循环维护一个 [WalletView](wallet_http.py)。切换或刷新调用 `first(session, tab)`，续页调用 `more()`。回调保留原请求对象，调用 `receive(request, status, body)`。相同参数的重试也是不同请求。仅当前请求可修改画面且只消费一次。退出登录调用 `clear()`。示例只保留活动页签，若应用另存其他页签，失效时也要清掉。
+5. `refresh` 表示已清空，调用方用当前登录上下文重取一次首页。若再次失效，提示用户主动刷新，避免循环。读失败或超时可在当前页面有限重试，未收到成功前不要推进位置。只读展示无需回滚核销。接口不会主动更新静止页面，也不能撤回已经发出的内容。
+
+### 复现和证据
+
+在仓库根目录按[本机复现与核对](#live-pages)准备本地 Docker、已有的 `mysql:8.4` 和 Python 3.10+。上面的临时依赖安装命令可直接复用。若当前虚拟环境已有 PyMySQL 1.1.2，直接执行以下命令。
+
+```sh
+python3 -B labs/mysql-coupon-wallet-expiry/verify_docker.py
+```
+
+[入口](verify_docker.py)先回归原查询，再运行 [HTTP 用例](verify_http.py)。用两个合成账户，在回环随机端口发真实 GET 请求，查询本轮隔离的 InnoDB。用事件在 SQL 连接关闭后、HTTP 发送前暂停指定响应，无需猜测网络延迟。2026-12-19 在 macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13（镜像 ID 前缀 `eafc133d1af3`）用两个全新实例复测通过。核对上文五项回归、以下三行、`Removed` 和退出码 0。
+
+```text
+PASS HTTP missing/unknown/wrong scope -> 409; store loss -> clear + first; late 409 ignored
+PASS HTTP swap -> 409; late 200 [41] ignored; same cursor twice -> [44,43,42] once
+PASS HTTP switch ignored old first; no write at expiry -> history 409 -> [85,83], 1/4
+```
+
+| 刻意安排的顺序 | 实际核对 |
+| --- | --- |
+| 只替换进程内游标表，保留客户端和数据库。两次旧续页都收到 409 | 当前错误清空后重取 `[43,42]`，另一次 409 晚到，首页、3/1 计数和新游标不变。缺头、空头、未知句柄、跨账户、同账户另一次登录和跨页签均无法续读。 |
+| #41 被用掉并在同一事务发 #44，旧尾页晚到 | 旧位置续读返回 409。若直接追加旧结果会得到 `[44,43,41]`。实测新首页和 3/2 计数保持不变，续读只补 #42。同参数旧回调先到、后到及重复交付均未多加一张。 |
+| 切到账户 B 历史页后账户 A 首页才返回。随后 #85 自然到期 | 历史页保持 `[83,82]`。从设定到期时间后到续读之间版本不变，续页仍返回 409。刷新后首张为 `[85,"EXPIRED"]`，可用/历史从 2/3 变成 1/4。 |
+
+HTTP 使用标准库测试服务器和合成登录映射。未验证生产认证、移动客户端、网络断连、数据库故障、多节点共享、进程重启或高频变更下的刷新次数。替换游标表只验证状态丢失。不要将测试服务器对外开放。
+
+参考 [Python HTTP 服务](https://docs.python.org/3.13/library/http.server.html)、[HTTP 客户端](https://docs.python.org/3.13/library/http.client.html)、[CPython 3.13.7 HTTP 测试](https://github.com/python/cpython/blob/v3.13.7/Lib/test/test_httpservers.py)和 [RFC 9110 的 409 语义](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.10)。
 
 ## Linux 入口与原分类验证
 
