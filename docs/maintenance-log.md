@@ -6620,3 +6620,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS，`sh labs/mysql-freight-replay-strict/verify.sh` 两次通过。严格会话下 IGNORE 仍把冲突 1062、非法金额 1366 降为警告，坏行写 0。普通 INSERT 拒绝坏值。校验版先拒绝坏批，同号改金额连已插首行一起回滚；修正后独立连接读到三票共 2,050 分（含真实零），换序重放新增 0。只测合成增量，未验写并发、账单源、真实结转或提交结果不明。
 - **检索与清理：** 60 场景、1070 个目录案例、Skill 静态和发现有无通过，不代表模型调用。两个临时 MySQL 进程、数据和下载均清理；JAR 基线不变，无 Docker 或镜像下载；共享缓存不动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ed74857a7a2508e9ada1362e30fddfac21f46fac)。
+
+## 2026-12-19 10:00 北京时间 · 券包显示三张却只列两张，翻页又漏掉新券
+
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f27df39a3ecfa04b3ade5ada7c2a8b53b251bebf) · [场景选型](scenarios/coupon-wallet-expiry.md#live-pages) · [命令和实测结果](../labs/mysql-coupon-wallet-expiry/README.md#live-pages)。旧示例即使固定时点，计数和明细之间仍能插入一次已提交的状态变更。现将两角标和本页放进一条查询，跨请求需要识别变更时再加账户版本和全账户最近到期检查。
+- macOS arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 InnoDB。两个独立实例复现分查 3 对 2，核对空页保留总数、同时间排序、账户隔离、回滚、转移与删除。用掉一张又发一张，总数仍为 3，直接续查为空，刷新得到 [44,43,42]。#65 自然到期没有写入，两个旧游标均失效，角标 2/2 变为 1/3。
+- 复跑原分类微秒边界和快照、教程命令与 22 张券接入示例。抽取本机 Docker 启动脚本后复跑 [SKU 与加购](../labs/mysql-sku-spec-resolution/README.md)，含锁等待、失败回滚及重放。未验 HTTP、真实核销、客户端送达、生产迁移、更新后的 Linux 启动路径。
+- Skill 元数据、相对链接和新增锚点检查通过。目录校验覆盖 60 场景、1074 个标注用例。另按流程独立检索角标、换券和自然到期，能区分下单复核与离线提醒缺口，抽查未付款关单和运费补录。未安装或调用客户端。
+- 9 个隔离容器已按归属清理，临时驱动与下载包已移除。镜像、容器、卷、网络与基线一致。推送核验和最后清理见本机活动日志。
