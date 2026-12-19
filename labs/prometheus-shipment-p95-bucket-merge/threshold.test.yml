@@ -1,0 +1,231 @@
+rule_files: [threshold.yml]
+evaluation_interval: 10s
+tests:
+  - name: request weighting, counter reset, idle, then entirely slow traffic
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x26'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+99x13 1287x12'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x13 1300x5 1400+100x6'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x26'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '0+1x6 0+1x6 6x12'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '0+10x6 0+10x6 60x5 70+10x6'
+    promql_expr_test:
+      # The first reset is at 70s. The counters stop after 130s and only +Inf grows after 190s.
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 40s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 40s
+        exp_samples: []
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 1}]
+      - expr: round(10000 * fleet:shipment_latency:within250ms_ratio1m)
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 9091}]
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 70s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 70s
+        exp_samples: []
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 110s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: round(10000 * fleet:shipment_latency:within250ms_ratio1m)
+        eval_time: 130s
+        exp_samples: [{labels: '{}', value: 9091}]
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 190s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 1}]
+      - expr: fleet:shipment_latency:attempts_per_second1m
+        eval_time: 190s
+        exp_samples: [{labels: 'fleet:shipment_latency:attempts_per_second1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 190s
+        exp_samples: []
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 260s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 1}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 260s
+        exp_samples: [{labels: 'fleet:shipment_latency:within250ms_ratio1m{}', value: 0}]
+  - name: missing east denominator, warm-up and recovery
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x14'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+100x14'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x14'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x14'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '0+1x14'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '_x7 70+10x7'
+    promql_expr_test:
+      # At 60s the unpaired sum gives 101 percent. Silently keeping only the complete west pair gives 100 percent.
+      - expr: round(100 * sum(rate(shipment_duration_seconds_bucket{le="0.25"}[1m])) / sum(rate(shipment_duration_seconds_bucket{le="+Inf"}[1m])))
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 101}]
+      - expr: round(100 * sum(worker:shipment_latency:within250ms_rate1m) / sum(worker:shipment_latency:bucket_rate1m{le="+Inf"}))
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 100}]
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 90s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 90s
+        exp_samples: []
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 130s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 1}]
+      - expr: round(10000 * fleet:shipment_latency:within250ms_ratio1m)
+        eval_time: 130s
+        exp_samples: [{labels: '{}', value: 9182}]
+  - name: failed scrape followed by one reset bucket and a duplicate source
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x26'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+95x26'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x26'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x5 0 1x19'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '0+95x12 0+95x13'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '0+100x26'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",extra="duplicate",le="0.25"}'
+        values: '_x20 0+1x6'
+    promql_expr_test:
+      # Only the east threshold resets at 130s. A second threshold label then appears at 200s.
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+      - expr: round(10000 * fleet:shipment_latency:within250ms_ratio1m)
+        eval_time: 120s
+        exp_samples: [{labels: '{}', value: 9500}]
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 130s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 130s
+        exp_samples: []
+      - expr: round(10000 * fleet:shipment_latency:within250ms_ratio1m)
+        eval_time: 190s
+        exp_samples: [{labels: '{}', value: 9500}]
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 230s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 230s
+        exp_samples: []
+  - name: two workers but a different east identity
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+99x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x6'
+      - series: 'up{job="shipment",warehouse="east",instance="other"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="other",le="0.25"}'
+        values: '0+1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="other",le="+Inf"}'
+        values: '0+10x6'
+    promql_expr_test:
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+  - name: threshold grows faster than the total despite plausible fleet totals
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+90x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x6'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '0+11x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '100+10x6'
+    promql_expr_test:
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+  - name: cumulative threshold above total despite reasonable rates
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+90x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x6'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '1000+9x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '0+10x6'
+    promql_expr_test:
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+  - name: a nonfinite sample inside an otherwise valid window
+    interval: 10s
+    input_series:
+      - series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+90x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x6'
+      - series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '0 9 18 NaN 36 45 54'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '0+10x6'
+    promql_expr_test:
+      - expr: fleet:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'fleet:shipment_latency:complete1m{}', value: 0}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []

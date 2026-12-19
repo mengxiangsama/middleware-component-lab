@@ -1,0 +1,38 @@
+# 发货调用的 P95 和 250 毫秒达标率怎么算？
+
+**解决什么业务问题？** 在原 P95 示例中，西仓每分钟 1000 次调用，东仓仅 10 次。把两个仓的 P95 求平均，会把全队的 96 毫秒误报成 998 毫秒。滚动发布期间，两个版本又可能使用不同的延迟桶。全队的第 95 百分位耗时是多少？至少 95% 的调用能在 250 毫秒内结束吗？
+
+**建议怎么使用？** 如果只关心 250 毫秒目标，直接数耗时不超过 0.25 秒的调用。即使其他分桶不同，也能用共同边界估算比例。想看 P95 曲线时，先统一所有边界再合并分布。无论哪种都保留分仓结果，避免低流量仓的慢请求被整体数据掩盖。
+
+| 已具备的条件 | 方案与接入点 | 能回答什么 |
+| --- | --- | --- |
+| 两个固定发货进程，均有 0.25 秒和正无穷桶 | [核对两个桶和采集覆盖](../../labs/prometheus-shipment-p95-bucket-merge/README.md#threshold)。在调用结束时记录一次，Prometheus 核对每个实例再汇总 | 近一分钟内的达标比例。缺桶时留空，不能还原完整 P95 |
+| 经典直方图所有边界、单位和范围相同，另有机制核实采集完整 | [按桶算 P95](../../labs/prometheus-shipment-p95-bucket-merge/rules.yml)。每条序列先取速率，按 `le` 汇总，再算分位 | 近五分钟全队和分仓 P95 的插值估计。边界不一致时暂停这张图或按版本分开 |
+| 能在 JVM 内采集并传递相同窗口的分布，想在离线批次合并 | [HdrHistogram 压缩与合并](../../labs/hdrhistogram-replica-percentile/README.md)。收齐每个实例的一份分布再求分位 | 不依赖抓取。需要自己保证窗口、单位、精度、传输和去重，示例仅验证本地编码与合并 |
+
+只有几个 P95 数字时，即使知道各仓单量也无法重建全队分布。若缺少共同的 250 毫秒桶，先补埋点，不能用相邻桶猜达标单数。需要逐单结算时，从有唯一尝试号的明细核账。
+
+## 如何接入和判断
+
+在承运商客户端从发起请求计时到结果返回或本地判定超时。成功、失败、超时都按尝试记录耗时，重试另算。向 Prometheus 暴露秒为单位的经典直方图 `shipment_duration_seconds`，目标标签、抓取和查询见[示例配置](../../labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py)。
+
+查询[阈值规则](../../labs/prometheus-shipment-p95-bucket-merge/threshold.yml)的 `fleet:shipment_latency:complete1m`。为 0 或无值时先查采集。为 1 且总速率为 0 才显示无流量。有流量时将 `fleet:shipment_latency:within250ms_ratio1m` 与 0.95 比较，使用未四舍五入的值。临界结果需考虑抓取和速率外推误差。
+
+[阈值抓取示例](../../labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py)另用两仓流量相差十倍的数据。西仓 99/100，东仓 1/10，后者有一笔刚好 250 毫秒。全队约 90.91%，未达到目标。东仓丢失阈值桶时，若只保留完整的西仓，会误报 99%。补回桶后要等缺样离开窗口。重复桶、实例换名、重置和倒挂见[规则用例](../../labs/prometheus-shipment-p95-bucket-merge/threshold.test.yml)。
+
+## 复现与证据
+
+仓库根目录运行。准备 Prometheus 与 promtool 3.16.0、Python 3.9+。最后一条仅用于 JVM 方案，需要 JDK 21+、curl 和 Maven Central 网络。
+
+```sh
+promtool test rules labs/prometheus-shipment-p95-bucket-merge/tests.yml
+promtool test rules labs/prometheus-shipment-p95-bucket-merge/threshold.test.yml
+python3 -B labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py
+sh labs/hdrhistogram-replica-percentile/verify.sh
+```
+
+- 经典桶 P95 的[原用例](../../labs/prometheus-shipment-p95-bucket-merge/tests.yml)在 2026-12-08 用 Debian 13、promtool 3.16.0 验证，2026-12-20 在 macOS 26.5 arm64 同版本复跑。全队约 96 毫秒，错误平均约 998 毫秒，东仓约 1900 毫秒。仅合成序列求值。
+- 2026-12-20 同台 Mac 用 Prometheus 与 promtool 3.16.0、Python 3.13.7 验证[共同阈值与缺桶恢复](../../labs/prometheus-shipment-p95-bucket-merge/README.md#threshold)。真实 HTTP 抓取合成耗时，未接生产发货、动态扩缩容或看板。
+- HdrHistogram 2.2.1 [合并代码](../../labs/hdrhistogram-replica-percentile/Verify.java)在 2026-12-05 用 Debian 13、OpenJDK 21 验证，2026-12-20 用同台 Mac、OpenJDK 25 复跑。1010 笔合成报价合并后 P95 为 10 毫秒，P99.9 为 500 毫秒。它是同类分布计算的参考，未联调发货服务或 Prometheus。
+
+耗时达标不代表发货成功。[发货成功率](shipment-success-ratio.md)检查成功与失败分类。下单页希望超时就停止询价，查[承运商询价截止时间](carrier-quote-deadline.md)。[维护记录](../maintenance-log.md)

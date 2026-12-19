@@ -55,4 +55,4 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_live.py
 - 5 分钟加权使用 promtool 3.16.0。保留 [2026-12-07 Debian 13 原始记录](https://github.com/mengxiangsama/middleware-component-lab/commit/c1584c9c6b189a539e4fbcfb720619017711a228)，2026-12-19 在 macOS 26.5 arm64 复跑，均为合成序列求值。
 - 2 分钟覆盖检查使用 Prometheus 和 promtool 3.16.0。2026-12-19 同台 Mac 实测[规则与本地 HTTP 抓取](../../labs/prometheus-shipment-ratio-coverage/README.md)。漏采与冻结实验使用合成计数和固定名单。名单实验改变合成名单内容，并通过文件服务发现加入和移除抓取目标。均未接真实承运商、伸缩控制面、看板或通知。参考[官方记录规则实践](https://prometheus.io/docs/practices/rules/)和[维护记录](../maintenance-log.md)。
 
-如果要查每天的对账任务有没有漏跑，看[发货对账结果时效](shipment-reconciliation-freshness.md)。订单服务少一台却没告警，看[订单服务监控](order-service-monitoring.md)。
+如果要查调用耗时和 250 毫秒达标率，看[发货调用 P95](shipment-latency-slo.md)。如果要查每天的对账任务有没有漏跑，看[发货对账结果时效](shipment-reconciliation-freshness.md)。订单服务少一台却没告警，看[订单服务监控](order-service-monitoring.md)。

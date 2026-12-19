@@ -1,0 +1,60 @@
+groups:
+  - name: shipment_threshold
+    interval: 10s
+    rules:
+      # Fixed fleet, one target per worker. Use the scrape samples, not wall
+      # clock arithmetic, as the reference for both cumulative buckets.
+      - record: worker:shipment_latency:scrapes1m
+        expr: |
+          max by (warehouse, instance) (
+            (count_over_time(up{job="shipment"}[1m]) >= 6)
+            and present_over_time(up{job="shipment"}[10s] offset 50s)
+            and present_over_time(up{job="shipment"}[10s])
+            and (min_over_time(up{job="shipment"}[1m]) == 1)
+            and (up{job="shipment"} == 1)
+          )
+      # Other boundaries may differ between releases. Require each selected
+      # bucket on every scrape and now. Wait out resets instead of inferring
+      # how many of the missing observations met the threshold.
+      - record: worker:shipment_latency:bucket_rate1m
+        expr: |
+          sum by (warehouse, instance, le) (
+            rate(shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m])
+            and (
+              count_over_time(shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m])
+              == on (warehouse, instance) group_left worker:shipment_latency:scrapes1m
+            )
+            and (shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"} >= 0)
+            and (min_over_time(shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m]) >= 0)
+            and (sum_over_time(shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m]) < +Inf)
+            and (resets(shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m]) == 0)
+          )
+      # A missing half cannot be treated as zero. Keep genuine zero rates.
+      - record: worker:shipment_latency:within250ms_rate1m
+        expr: |
+          sum without (le) (worker:shipment_latency:bucket_rate1m{le="0.25"})
+          <= sum without (le) (worker:shipment_latency:bucket_rate1m{le="+Inf"})
+          and (
+            sum by (warehouse, instance) (shipment_duration_seconds_bucket{job="shipment",le="0.25"})
+            <= sum by (warehouse, instance) (shipment_duration_seconds_bucket{job="shipment",le="+Inf"})
+          )
+      # Both known identities must be usable. Counting raw series across the
+      # window also rejects extras, duplicate labels and recently retired peers.
+      - record: fleet:shipment_latency:complete1m
+        expr: |
+          (
+            group(worker:shipment_latency:within250ms_rate1m{warehouse="west",instance="a"})
+            and group(worker:shipment_latency:within250ms_rate1m{warehouse="east",instance="b"})
+            and (count(count_over_time(up{job="shipment"}[1m])) == 2)
+            and (count(count_over_time(
+              shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m]
+            )) == 4)
+          ) or vector(0)
+      - record: fleet:shipment_latency:attempts_per_second1m
+        expr: |
+          sum(worker:shipment_latency:bucket_rate1m{le="+Inf"})
+          and (fleet:shipment_latency:complete1m == 1)
+      - record: fleet:shipment_latency:within250ms_ratio1m
+        expr: |
+          sum(worker:shipment_latency:within250ms_rate1m)
+          / (fleet:shipment_latency:attempts_per_second1m > 0)

@@ -8924,6 +8924,30 @@
     ]
   },
   {
+    "question": "两个仓的发货请求量相差百倍，平均 P95 报 998 毫秒，全队真的超过 250 毫秒了吗？",
+    "index_cues": ["发货P95不能平均", "发货全队和分仓耗时"],
+    "scenarios": ["shipment-latency-slo"],
+    "evidence": ["labs/prometheus-shipment-p95-bucket-merge/README.md", "labs/prometheus-shipment-p95-bucket-merge/rules.yml", "labs/prometheus-shipment-p95-bucket-merge/tests.yml"]
+  },
+  {
+    "question": "发货服务滚动发布，东西仓的延迟桶不一样，还能知道 95% 的尝试是否在 250 毫秒内结束吗？",
+    "index_cues": ["发货滚动发布分桶不同", "发货250毫秒达标比例"],
+    "scenarios": ["shipment-latency-slo"],
+    "evidence": ["labs/prometheus-shipment-p95-bucket-merge/threshold.yml", "labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py", "labs/prometheus-shipment-p95-bucket-merge/README.md"]
+  },
+  {
+    "question": "发货实例抓取正常，但只剩一台有 250ms 桶，补回后为什么看板还没有达标率？",
+    "index_cues": ["发货缺少阈值桶", "补桶后达标率仍为空"],
+    "scenarios": ["shipment-latency-slo"],
+    "evidence": ["labs/prometheus-shipment-p95-bucket-merge/threshold.yml", "labs/prometheus-shipment-p95-bucket-merge/threshold.test.yml", "labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py"]
+  },
+  {
+    "question": "Java 发货服务能上报一批同时间窗的延迟分布，怎么合并算跨实例 P95？",
+    "index_cues": ["发货按窗口合并延迟分布"],
+    "scenarios": ["shipment-latency-slo"],
+    "evidence": ["labs/hdrhistogram-replica-percentile/README.md", "labs/hdrhistogram-replica-percentile/Verify.java"]
+  },
+  {
     "question": "东仓失败进程缩容后从监控里消失，最近两分钟发货成功率立即显示 100%，要等多久才能信？",
     "index_cues": [
       "失败进程下线后发货成功率满分"
