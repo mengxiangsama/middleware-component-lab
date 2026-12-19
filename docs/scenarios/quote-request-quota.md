@@ -7,18 +7,31 @@
 | 已有条件 | 选型与取舍 |
 | --- | --- |
 | 多个入口共用供应商账号，要求固定窗口内同时检查总量和单店上限 | [Redisson + Valkey 双层限流](../../labs/redisson-shared-rate/README.md#account-and-shop)。拒绝时两边都不扣，需要共享存储、准确时钟和统一策略。门店上限不能保证每家都有保底份额。 |
+| 账号和门店均按本方任意连续 60 秒限次 | [共享滑动窗口](#rolling-quota)逐次到期，不会在跨分钟时清空用量。适合每个账号配额较小的情况，需保存并遍历最近的授权。 |
 | 只需要各实例共用一个总量 | [同名 RRateLimiter](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/SharedRateTest.java) 使用 `OVERALL`，初始化后共享许可。无需自己维护两级计数，未证明按供应商整分钟重置。 |
 | 单个 Java 进程按店限流，需要随时间补充令牌 | [Bucket4j](../../labs/bucket4j-http-quota/README.md) 可返回 429 和等待秒数。每个进程各有余额，扩容会增加合计可用量。 |
 | 商户共用出口 IP，需要在代理层隔离流量 | [HAProxy 商户限流](../../labs/haproxy-merchant-rate/README.md) 按认证所得商户统计请求速率。单网关实验未验证多网关合计或供应商总量。 |
 
-## 在哪里接入
+<a id="rolling-quota"></a>
+## 供应商按任意连续 60 秒限次，怎么避免跨整分钟连发两轮？
+
+**先确认计时点。** 若约束的是本方出站准入，且账号额度很小，可按供应商账号保留最近 60 秒的每次许可，在一次脚本里同时核对总量和门店用量。每次许可独立到期。若按自然分钟刷新，用下方固定窗口更省空间。若按供应商实际收包时刻结算，网络在途和重试会改变间距，库内没有严格收包保障、每店保底或按账单自动退额的实测。
+
+以任意 60 秒内账号 3 次、单店 2 次为例。先 B 一次、再 A 两次。跨整分钟后两店的次数仍在，A 和新店 C 都会收到 429。B 那次先满 60 秒，C 可以申请，A 仍然需要等自己的用量到期。A 的 `Retry-After` 要等到两级都有空位，返回值向上取整，重试仍需竞争。拒绝不增加用量，策略或历史异常返回 503 并停止转发。
+
+在实际访问供应商前调用 [QuoteQuota.rolling](../../labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java)。所有入口用同一账号策略和同一 Valkey 库。[滑动窗口脚本](../../labs/redisson-shared-rate/src/main/resources/quote-rolling.lua)以服务端时间计次，单账号上限 256 次，每次检查整段历史。原固定窗与新规则必须协调切换。见[初始化、运行、重试与恢复](../../labs/redisson-shared-rate/README.md#rolling-quota)及[双入口 HTTP 测试](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)。
+
+2026-12-19，Redisson 4.8.0 与单节点 Valkey 8.1.12 联调。真实 60 秒跨整分钟时，固定窗对照账号已获准，滑动窗 A 和 C 仍分别等待 44 秒和 19 秒。独立的 60 秒并发用例中，16 次请求放行 5 次，每店最多 2 次。使用同一 JVM 内两个独立客户端和本机合成供应商，未接真实计费或多机切换。
+
+
+## 固定窗口在哪里接入
 
 1. 配置方预先发布账号的规则。当前示例使用 `v2:60:3:2`，已有账号先看[计数字段校验与换版](#counter-integrity)。报价服务复用 Redisson 客户端，按供应商账号初始化 [QuoteQuota](../../labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java)。从可信身份取门店，在缓存未命中、确需向外查询时申请一次。
 2. [Lua 脚本](../../labs/redisson-shared-rate/src/main/resources/quote-quota.lua) 用 Valkey 时间算出固定窗口，核对当前规则和已开启窗口的截止时间，一次读取总量和单店用量。先取一个许可再取另一个会在第二步失败时白扣，无论顺序如何。
 3. 获准才调用。超限返回 429 和向上取整的等待秒数，等到再试时仍需重新竞争。配置不符、共享存储不可用或本窗计数异常时停止转发，返回 503。供应商已收到请求但返回 503 时仍算一次。授权后进程退出可能少用一次，不盲目退还。
 4. 本例只控制发出前的准入。若供应商按实际接收时刻、任意连续窗口或特定时区结算，要先核对时钟、网络延迟和窗口边界。不能据此保证供应商永不返回 429。
 
-## 运行与核对
+## 固定窗口与替代方案的运行核对
 
 从仓库根执行。使用 JDK 17+，按[构建说明](../../labs/valkey-client-cache/README.md#验证方法)准备 Valkey 8.1.12 后替换二进制路径。只验证单进程令牌桶时运行第二条即可。
 

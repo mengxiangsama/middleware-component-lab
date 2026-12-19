@@ -1,6 +1,6 @@
 # Redisson + Valkey 跨实例共享报价接口额度
 
-只有账号总额时用下面的单限流器。需要同时限制每店和总量时，见[同一固定窗口的两级判断](#account-and-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。
+只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。
 
 ## 适用场景
 
@@ -109,7 +109,7 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 
 - 统计授权发出的尝试。拿到许可后如果进程退出，可能少用一次。供应商报错或超时时不自动返还。若业务允许重试，每次重新申请。配额请求本身超时也可能已经扣减，停止本次转发。
 - 脚本执行期间其他命令无法穿插，脚本报错可能留下此前写入。新窗先记截止时间，计数未写成时保守拒绝。计数缺失与过期时间被破坏是不同故障，后者应先隔离并核账，不能盲删重建。
-- 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。若按任意连续 60 秒计费或要求严格保障每店保底量，需要另选算法。
+- 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。本方按任意连续 60 秒准入可改用[滑动窗口](#rolling-quota)，门店保底仍需额外策略。
 - 所有入口必须共用状态并使用专用键。未验证集群切换、时钟回拨、元数据和计数共同回档、热点账号负载或真实供应商接口。状态不可信时暂停流量，核对供应商账单与窗口后再恢复。
 
 [业务选型](../../docs/scenarios/quote-request-quota.md) · [Redisson 脚本接口](https://redisson.pro/docs/server-side-scripting/) · [Redisson 4.8.0 示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [Valkey 脚本执行](https://valkey.io/topics/eval-intro/) · [TIME](https://valkey.io/commands/time/) · [PEXPIRETIME](https://valkey.io/commands/pexpiretime/) · [PEXPIREAT](https://valkey.io/commands/pexpireat/) · [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
@@ -150,7 +150,7 @@ PEXPIRETIME quote:fixed:{vendor}
 VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
 ```
 
-2026-12-19，macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。[回归测试](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)包括以下场景。查日志中的 `QUOTA` 和 `Tests run: 13, Failures: 0, Errors: 0, Skipped: 0`。13 项包含原来跨 JVM 的单限流器测试。
+2026-12-19，macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。[回归测试](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)包括以下场景。当时的日志可见 `QUOTA` 和 `Tests run: 13, Failures: 0, Errors: 0, Skipped: 0`。13 项包含原来跨 JVM 的单限流器测试。
 
 | 操作 | 核对结果 |
 | --- | --- |
@@ -161,6 +161,63 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 | 升级期间旧规则或旧窗仍在 | 新脚本拒绝，旧窗到期后 B 得到 200。另将旧脚本与新版在同一 Valkey 进程交替运行，旧脚本在新窗抢先也无法取得许可。 |
 | 16 个请求同时走两个入口，账号上限 5，每店上限 2 | 转发 5 次，11 次返回 429，实际到达量、总数、门店数及各店两份计数吻合。 |
 
-旧脚本对照和交替运行是在同机另做的检查，当前 13 项测试通过旧数据格式复现切换。两份值都在同一哈希里，同时回退且仍然互相吻合时可能查不出异常。未验证多机故障转移、同源回档检测、热账号吞吐或实际供应商账单。
+旧脚本对照和交替运行是在同机另做的检查，当时 13 项测试通过旧数据格式复现切换。两份值都在同一哈希里，同时回退且仍然互相吻合时可能查不出异常。未验证多机故障转移、同源回档检测、热账号吞吐或实际供应商账单。
 
 官方资料见 [Valkey HMGET](https://valkey.io/commands/hmget/)、[HLEN](https://valkey.io/commands/hlen/)、[HSET](https://valkey.io/commands/hset/)、[HDEL](https://valkey.io/commands/hdel/)及 [8.1.12 哈希命令测试](https://github.com/valkey-io/valkey/blob/8.1.12/tests/unit/type/hash.tcl)。
+
+<a id="rolling-quota"></a>
+## 只有 1 秒之隔，为什么跨了整分钟又能查一轮？
+
+**解决什么业务问题？** 供应商要求同一账号任意连续 60 秒最多查 3 次，每家店最多 2 次。A 在 12:00:59 连续查两次，12:01:00 仍不能再查。按整分钟清零会过早放行，按比例补令牌也可能提前返还额度。
+
+**建议怎么使用？** 约束出站准入、各店上限一致且每个账号额度较小时，用一次共享判断保留逐次授权时间。若合同明确按自然分钟刷新，选[固定窗口](#account-and-shop)即可。只需要共享总量且接受限流器自身的时间语义时，优先用[单限流器](#适用场景)。[选型对照](../../docs/scenarios/quote-request-quota.md#rolling-quota)另列单进程和网关选项。
+
+### 配置与接入
+
+1. 沿用本模块 [Redisson 4.8.0](pom.xml) 和 [Valkey 回环测试配置](src/test/java/io/github/middlewarelab/redisson/ValkeyFixture.java)。在同一库按真实供应商账号使用 `quote:policy:{vendor}`。仅由发布端对**已确认没有在途请求、没有遗留用量的全新测试账号**初始化。见[测试中的 provisionRolling](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)，脚本同时检查策略键和固定窗键不存在，才一次写入以下四个字段。出现空库或读失败时禁止服务自动补建。
+2. `rule` 和 `through` 都写入 `rolling1:60:3:2`，后三段是窗口秒数、总上限、单店上限。非数字的 `through` 防止固定窗程序把它当成正常的到期点。初始 `grants` 和 `mirror` 都是字符串 `0|`，策略键无 TTL。两份历史用于发现单字段损坏，不能证明整个库没有同步回退。
+3. 每个入口复用客户端，为该账号构造 [QuoteQuota](src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java)。门店取自已验证的身份。仅在确定需要访问供应商时申请一次，关闭透明重试。每次新的出站尝试都要重新申请。
+
+```java
+var quota = QuoteQuota.rolling(client, "vendor", 60, 3, 2);
+var decision = quota.acquire(verifiedShopId);
+```
+
+[Lua](src/main/resources/quote-rolling.lua)通过 Valkey 获取服务端时间  `TIME`，以微秒为单位保留 `(当前时间 − 窗口长度, 当前时间]` 的许可。每个条目保存时间和门店，相同微秒的两次授权也分别计数。两级均有余量时追加一次授权，连同仍有效的条目用一次 `HSET` 更新两份历史。拒绝时不改任何字段，即使有过期记录也只在内存中排除。成功写入时才清除过期记录，空闲账号最多留下最后一窗的数据。
+
+该实现每次判断都遍历单个账号的有界历史。在读取内容前先检查字段长度，窗口范围为 1 至 3600 秒，总量 1 至 256 次，单店上限不能超过总量。这是本示例的限制。脚本执行期间会阻塞同节点的其他命令，高吞吐账号需另行压测和设计。
+
+### 拒绝、失败与切换
+
+| 观察 | 调用方处理 |
+| --- | --- |
+| `ALLOW` | 最多发起一次。供应商收到后返回 503，或调用方获准后没发出，都保留用量。许可本身不按业务请求号去重。 |
+| `SHOP_LIMIT` 或 `ACCOUNT_LIMIT` | 不转发，返回 429。取两级限制各自最早可用时间中较晚者，向上取整填入 `Retry-After`。无预留，重试还要申请。 |
+| 脚本异常、连接中断、许可响应未知 | 停止转发，示例返回 503。不要在额度未知时换客户端绕开判断、清空历史或直接退还次数。 |
+| 规则不符、历史不全、有未来记录、策略带过期时间 | 停止该账号的转发。用 `PTTL quote:policy:{vendor}` 核对无过期时返回 -1，受限环境内核对 `HMGET quote:policy:{vendor} rule through grants mirror`。向独立用量记录核实，不能据损坏字段推断可用量。 |
+
+固定窗与滑动窗复用策略键，滑动窗会拒绝仍存在 `quote:fixed:{vendor}` 的账号。切换前停用所有入口，排空在途和重试，按最后可能发生的用量等待新旧窗口中较长者，核对真实结算后再由发布端协调更新全套规则和状态。只改 `rule` 会被拒绝。此处是保守的切换建议，未验证在线迁移。
+
+### 运行与核对
+
+在仓库根使用 [Valkey 8.1.12 本地构建说明](../valkey-client-cache/README.md#验证方法)准备可执行文件。把下面的路径替换为实际路径。第一条跑完整模块，跨边界测试默认用 5 秒。第二条单跑真实 60 秒边界，可能需要等待两个以上的自然分钟。
+
+```sh
+VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
+VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml \
+  -Dquote.rolling.realMinute=true '-Dtest=QuoteQuotaTest#rollingGrantsAgeOneAtATimeAcrossFixedBoundary' clean verify
+```
+
+**2026-12-19 实测**　macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。依赖已缓存，本轮 Maven 加 `-o`。两个回环 HTTP 入口各用独立客户端，另设合成供应商。每个测试启动单独的本机 Valkey。对照组使用独立固定窗账号，只核对其许可。
+
+| 核对点 | 观察 |
+| --- | --- |
+| 先 B 后 A、A，跨整窗 | 真实 60 秒跨整分钟时，固定窗对照账号已获准，滑动窗 A 和 C 仍分别等待 44 秒和 19 秒。B 的首次请求到达供应商后返回 503，也占一次。B 到期后 C 先获准，A 仍受限。A 的两次到期后可再查。 |
+| 60 秒内总量 5、单店 2 | 4 家店经两个入口并发 16 次，5 次转发，11 次 429。按店核对历史和供应商收到的次数，每店不超过 2。 |
+| A 获准后故意不转发 | A 重试仍被拒，只有 B 到达供应商。删除策略后 C 得到 503。 |
+| 错误配置与存储故障 | 历史缺失、镜像不一致、乱序、未来时间、异常长度、混用规则、残留固定窗、设置 TTL 或停服时均停止转发。 |
+| 同时授权与容量上界 | 注入同一微秒两条 A 记录，B 用最后一次，C 被拒。另预置 255 条，接受第 256 条后再拒绝。这里是构造历史后真实执行脚本。 |
+
+日志核对 `ROLLING boundary`、`ROLLING race` 以及完整模块 `Tests run: 19, Failures: 0, Errors: 0, Skipped: 0`。仅单限流器旧用例跨两个 JVM。滑动窗按本方许可时间计算，不保证供应商实际收包间隔或门店保底份额。未验证真实计费、系统时钟前跳、全库回档、集群切换和高并发容量。
+
+参考 [Valkey TIME](https://valkey.io/commands/time/)、[脚本执行与阻塞](https://valkey.io/topics/programmability/)、[HSET](https://valkey.io/commands/hset/) 和 [Redisson 脚本示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java)。

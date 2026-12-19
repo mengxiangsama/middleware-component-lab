@@ -167,6 +167,7 @@
 | etcd 和仓区配额文件一起还原，批次回执消失或修订号重复 | [独立批准和拣货尝试记录](../../../docs/scenarios/warehouse-quota-reload.md#snapshot-recovery) | 先确认 SQLite 账是否事先建立并独立保留。新号核对批准内容，旧号缺回执暂停核查。三份同退已复现重复登记。不能靠旧快照证明后来审批成功或设备已执行。 |
 | 恢复整套拣货配置后额度变大、审批刚调低、计划创建丢回复 | [独立批准记录与计划登记](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission) | YAML 只证明本地内容。etcd 中按批准键修订和原尝试号登记，已提交只重放。只验文件回退。etcd 也回退时看上行，另区分 MySQL 引用回收及真实派单终态。 |
 | 结算查运费，一家卡住、页面超时仍发出、正文停顿或重试耗时 | [多家承运商询价](../../../docs/scenarios/carrier-quote-deadline.md) | 先区分排队、已发、等连接和重试。按账号或门店限制调用次数查报价限流。快递已下单且结果未知应查原单，不能靠取消 future 撤销。 |
+| 报价跨整分钟突发、任意连续 60 秒或两级一起超限 | [共享滑动窗口](../../../docs/scenarios/quote-request-quota.md#rolling-quota) | 先问本方许可还是对方收包。前者按许可逐次到期，实际收包、保底或退款没有实测。 |
 | 门店查满后换入口又放行、报价次数少了一格、换版后旧脚本抢先 | [查价计数缺失和换版](../../../docs/scenarios/quote-request-quota.md#counter-integrity) | 看供应商实际收到几次。额度用尽返回 429，计数不可信则停止转发。确认是固定窗，另辨供应商自己返回的 503 和仓区拣货配额。 |
 | 查价超额、门店被其他门店挤占、供应商账号总量或换窗重发 | [报价限流](../../../docs/scenarios/quote-request-quota.md) | 先问是按入站商户还是按出站账号计数，固定窗口或逐步补发。区分买家限购、拣货配额和下载依赖遇到 429。 |
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |

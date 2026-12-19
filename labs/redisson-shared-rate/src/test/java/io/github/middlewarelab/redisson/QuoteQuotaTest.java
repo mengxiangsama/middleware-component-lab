@@ -94,7 +94,10 @@ class QuoteQuotaTest extends ValkeyFixture {
 
     private URI gateway(RedissonClient client, String account, int seconds, int total, int perShop)
             throws IOException {
-        var quota = new QuoteQuota(client, account, seconds, total, perShop);
+        return gateway(new QuoteQuota(client, account, seconds, total, perShop));
+    }
+
+    private URI gateway(QuoteQuota quota) throws IOException {
         var server = localServer();
         server.setExecutor(workers);
         server.createContext("/", exchange -> {
@@ -399,25 +402,9 @@ class QuoteQuotaTest extends ValkeyFixture {
         publish("vendor", "v2:60:5:2");
         URI[] endpoints = {gateway(a, 60, 5, 2), gateway(b, 60, 5, 2)};
         window(60, 10000);
-        var calls = new ArrayList<CompletableFuture<HttpResponse<String>>>();
-        for (int round = 0; round < 4; round++) {
-            for (String shop : List.of("A", "B", "C", "D")) {
-                calls.add(http.sendAsync(request(endpoints[round % 2], shop), HttpResponse.BodyHandlers.ofString()));
-            }
-        }
-        int accepted = 0;
-        for (var call : calls) {
-            var reply = call.get(12, SECONDS);
-            if (reply.statusCode() == 200) accepted++;
-            else {
-                assertEquals(429, reply.statusCode());
-                assertTrue(retry(reply) > 0 && retry(reply) <= 60);
-            }
-        }
+        concurrentCalls(endpoints);
         var stored = counters();
-        assertEquals(5, accepted);
         assertEquals("5", stored.get("total"));
-        assertEquals(5, hits.values().stream().mapToInt(Integer::intValue).sum());
         for (String shop : List.of("A", "B", "C", "D")) {
             int sent = hits.getOrDefault(shop, 0);
             assertTrue(sent <= 2);
@@ -472,5 +459,222 @@ class QuoteQuotaTest extends ValkeyFixture {
         call(left, "B", 503, "quota unavailable");
         assertEquals(Map.of("A", 2), hits);
         System.out.println("QUOTA reset: Retry-After=" + wait + ", stale first=503, A recovered; Valkey down=503; supplier=2");
+    }
+
+    private void concurrentCalls(URI[] endpoints) throws Exception {
+        var calls = new ArrayList<CompletableFuture<HttpResponse<String>>>();
+        for (int round = 0; round < 4; round++) {
+            for (String shop : List.of("A", "B", "C", "D")) {
+                calls.add(http.sendAsync(request(endpoints[round % 2], shop), HttpResponse.BodyHandlers.ofString()));
+            }
+        }
+        int accepted = 0;
+        for (var call : calls) {
+            var reply = call.get(12, SECONDS);
+            if (reply.statusCode() == 200) accepted++;
+            else {
+                assertEquals(429, reply.statusCode());
+                assertTrue(retry(reply) > 0 && retry(reply) <= 60);
+            }
+        }
+        assertEquals(5, accepted);
+        assertEquals(5, hits.values().stream().mapToInt(Integer::intValue).sum());
+    }
+
+    // Only the independent test publisher may initialize a confirmed unused account.
+    // An empty store after an outage does not establish that an account is unused.
+    private boolean provisionRolling(int seconds, int total, int perShop) {
+        String rule = "rolling1:" + seconds + ":" + total + ":" + perShop;
+        Long added = a.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, """
+                if redis.call('EXISTS', KEYS[1], KEYS[2]) ~= 0 then return 0 end
+                redis.call('HSET', KEYS[2], 'rule', ARGV[1], 'through', ARGV[1],
+                           'grants', '0|', 'mirror', '0|')
+                return 1
+                """, RScript.ReturnType.LONG, List.of(KEY, POLICY), rule);
+        return added == 1;
+    }
+
+    private String[] grants() {
+        var meta = metadata();
+        String history = meta.get("grants");
+        assertEquals(history, meta.get("mirror"));
+        String[] parts = history.split("[|]", 2);
+        String[] entries = parts[1].split(";");
+        assertEquals(Integer.parseInt(parts[0]), entries.length);
+        return entries;
+    }
+
+    private static long grantMillis(String entry) {
+        return Long.parseLong(entry.substring(0, entry.indexOf(':'))) / 1000;
+    }
+
+    @Test
+    @Timeout(180)
+    void rollingGrantsAgeOneAtATimeAcrossFixedBoundary() throws Exception {
+        int seconds = Boolean.getBoolean("quote.rolling.realMinute") ? 60 : 5;
+        long millis = 1000L * seconds;
+        assertTrue(provisionRolling(seconds, 3, 2));
+        URI left = gateway(QuoteQuota.rolling(a, "vendor", seconds, 3, 2));
+        URI right = gateway(QuoteQuota.rolling(b, "vendor", seconds, 3, 2));
+        // Separate control account. Observe decisions only, with no supplier traffic.
+        publish("control", "v2:" + seconds + ":3:2");
+        var fixed = new QuoteQuota(a, "control", seconds, 3, 2);
+        // Enter the same fixed window at about 30% and 73% of its duration.
+        long boundary = window(seconds, 730 * seconds);
+        waitUntilReset(boundary - 700L * seconds);
+        failNext.set(true);
+        call(left, "B", 503, "supplier"); // the request reached the supplier
+        waitUntilReset(boundary - 270L * seconds);
+        call(right, "A", 200, "supplier");
+        call(left, "A", 200, "supplier");
+        assertEquals(QuoteQuota.Result.ALLOW, fixed.acquire("A").result());
+        assertEquals(QuoteQuota.Result.ALLOW, fixed.acquire("A").result());
+        var entries = grants();
+        assertEquals(3, entries.length);
+        assertTrue(grantMillis(entries[2]) < boundary);
+        var full = metadata();
+
+        waitUntilReset(boundary);
+        assertEquals(QuoteQuota.Result.ALLOW, fixed.acquire("A").result());
+        long shopWait = retry(call(right, "A", 429, "SHOP_LIMIT"));
+        long accountWait = retry(call(left, "C", 429, "ACCOUNT_LIMIT"));
+        assertTrue(shopWait > accountWait && shopWait <= seconds);
+        assertEquals(full, metadata());
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+
+        waitUntilReset(grantMillis(entries[0]) + millis);
+        call(right, "C", 200, "supplier");
+        assertArrayEquals(new String[]{"A", "A", "C"}, owners());
+        call(left, "A", 429, "SHOP_LIMIT");
+        waitUntilReset(grantMillis(entries[2]) + millis);
+        call(right, "A", 200, "supplier");
+        assertArrayEquals(new String[]{"C", "A"}, owners());
+        assertEquals(Map.of("A", 3, "B", 1, "C", 1), hits);
+        System.out.println("ROLLING boundary " + seconds + "s: fixed A allowed, rolling A=429 wait=" + shopWait
+                + " C=429 wait=" + accountWait + "; B aged -> C allowed A blocked; A aged -> A allowed");
+    }
+
+    private String[] owners() {
+        return java.util.Arrays.stream(grants()).map(e -> e.substring(e.indexOf(':') + 1))
+                .toArray(String[]::new);
+    }
+
+    @Test
+    void rollingConcurrentGateways() throws Exception {
+        assertTrue(provisionRolling(60, 5, 2));
+        URI[] endpoints = {gateway(QuoteQuota.rolling(a, "vendor", 60, 5, 2)),
+                           gateway(QuoteQuota.rolling(b, "vendor", 60, 5, 2))};
+        concurrentCalls(endpoints);
+        Map<String, Integer> accounted = new java.util.HashMap<>();
+        for (String owner : owners()) accounted.merge(owner, 1, Integer::sum);
+        assertEquals(hits, accounted);
+        assertEquals(5, grants().length);
+        assertTrue(accounted.values().stream().allMatch(n -> n <= 2));
+        assertFalse(provisionRolling(60, 5, 2));
+        call(endpoints[1], "D", 429, accounted.getOrDefault("D", 0) == 2 ? "SHOP_LIMIT" : "ACCOUNT_LIMIT");
+        System.out.println("ROLLING race: 16 requests, 5 forwarded, 11 denied, each shop <= 2; supplier=" + hits);
+    }
+
+    @Test
+    void rollingRejectsMixedRulesAndBrokenHistory() throws Exception {
+        URI endpoint = gateway(QuoteQuota.rolling(a, "vendor", 60, 3, 2));
+        URI fixed = gateway(b, 60, 3, 2);
+        assertUnavailable(endpoint, "A");
+        assertTrue(provisionRolling(60, 3, 2));
+        call(endpoint, "A", 200, "supplier");
+        var map = a.<String, String>getMap(POLICY, StringCodec.INSTANCE);
+        var intact = metadata();
+        assertUnavailable(fixed, "B");
+        map.put("rule", "v2:60:3:2");
+        assertUnavailable(fixed, "B"); // through remains nonnumeric
+        map.put("rule", "rolling1:60:4:2");
+        assertUnavailable(gateway(QuoteQuota.rolling(b, "vendor", 60, 4, 2)), "B");
+        map.putAll(intact);
+        map.remove("grants");
+        assertUnavailable(endpoint, "B");
+        map.put("grants", "0|");
+        assertUnavailable(endpoint, "B"); // mirror still has A
+        String stamp = firstGrantMicros(intact.get("grants"));
+        long t = Long.parseLong(stamp);
+        for (String damaged : List.of("2|" + t + ":A;", "1|" + (t + 120_000_000) + ":B;",
+                "2|" + t + ":A;" + (t - 1) + ":B;", "1|" + t + ":A;extra", "0|" + "x".repeat(300))) {
+            map.putAll(Map.of("grants", damaged, "mirror", damaged));
+            assertUnavailable(endpoint, "B");
+        }
+        map.putAll(intact);
+        a.getMap(KEY, StringCodec.INSTANCE).put("total", "1");
+        assertUnavailable(endpoint, "B");
+        a.getMap(KEY, StringCodec.INSTANCE).delete();
+        call(endpoint, "A", 200, "supplier");
+        call(endpoint, "A", 429, "SHOP_LIMIT");
+        call(endpoint, "B", 200, "supplier");
+        assertTrue(map.expire(Duration.ofMinutes(5)));
+        assertUnavailable(endpoint, "B");
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+        stopValkey();
+        call(endpoint, "B", 503, "quota unavailable");
+        assertEquals(Map.of("A", 2, "B", 1), hits);
+        System.out.println("ROLLING missing/mixed/damaged/future/expiring/down=503; A=2 B=1");
+    }
+
+    private static String firstGrantMicros(String history) {
+        return history.substring(history.indexOf('|') + 1, history.indexOf(':'));
+    }
+
+    @Test
+    void rollingSameMicrosecondIsNotDeduplicated() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> QuoteQuota.rolling(a, "vendor", 60, 257, 1));
+        assertTrue(provisionRolling(60, 3, 2));
+        var endpoint = gateway(QuoteQuota.rolling(a, "vendor", 60, 3, 2));
+        call(endpoint, "A", 200, "supplier");
+        // Deliberate fixture for a tie. Do not claim two HTTP calls occurred in one microsecond.
+        String t = firstGrantMicros(metadata().get("grants"));
+        String same = "2|" + t + ":A;" + t + ":A;";
+        a.<String, String>getMap(POLICY, StringCodec.INSTANCE).putAll(Map.of("grants", same, "mirror", same));
+        call(endpoint, "A", 429, "SHOP_LIMIT");
+        call(endpoint, "B", 200, "supplier");
+        call(endpoint, "C", 429, "ACCOUNT_LIMIT");
+        assertArrayEquals(new String[]{"A", "A", "B"}, owners());
+        assertEquals(Map.of("A", 1, "B", 1), hits);
+        System.out.println("ROLLING injected tie: two A entries retained; B spent last slot; C denied");
+    }
+
+    @Test
+    void rollingDiscardedGrantDoesNotPayForARetry() throws Exception {
+        assertTrue(provisionRolling(60, 2, 1));
+        var quota = QuoteQuota.rolling(a, "vendor", 60, 2, 1);
+        URI right = gateway(QuoteQuota.rolling(b, "vendor", 60, 2, 1));
+        // The first caller never sends its request after receiving a grant.
+        assertEquals(QuoteQuota.Result.ALLOW, quota.acquire("A").result());
+        var before = metadata();
+        call(right, "A", 429, "SHOP_LIMIT");
+        assertEquals(before, metadata());
+        assertTrue(hits.isEmpty());
+        call(right, "B", 200, "supplier");
+        call(right, "C", 429, "ACCOUNT_LIMIT");
+        assertArrayEquals(new String[]{"A", "B"}, owners());
+        assertTrue(a.getMap(POLICY, StringCodec.INSTANCE).delete());
+        assertUnavailable(right, "C");
+        assertTrue(metadata().isEmpty());
+        assertEquals(Map.of("B", 1), hits);
+        System.out.println("ROLLING unused grant: retry A denied, only B reached supplier; lost policy=503");
+    }
+
+    @Test
+    void rollingBoundedHistoryAcceptsItsLargestValidRepresentation() {
+        assertTrue(provisionRolling(60, 256, 256));
+        String shop = "a".repeat(64);
+        var quota = QuoteQuota.rolling(a, "vendor", 60, 256, 256);
+        assertEquals(QuoteQuota.Result.ALLOW, quota.acquire(shop).result());
+        String t = firstGrantMicros(metadata().get("grants"));
+        String seeded = "255|" + (t + ":" + shop + ";").repeat(255);
+        a.<String, String>getMap(POLICY, StringCodec.INSTANCE)
+                .putAll(Map.of("grants", seeded, "mirror", seeded));
+        assertEquals(QuoteQuota.Result.ALLOW, quota.acquire(shop).result());
+        assertEquals(256, grants().length);
+        var full = metadata();
+        assertEquals(QuoteQuota.Result.ACCOUNT_LIMIT, quota.acquire("new").result());
+        assertEquals(full, metadata());
+        System.out.println("ROLLING seeded 255 grants: 256th accepted, further grant denied");
     }
 }

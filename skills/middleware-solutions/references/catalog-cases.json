@@ -8492,6 +8492,36 @@
     }
   },
   {
+    "question": "同一个供应商账号里每店连续 60 秒最多查两次，怎样防止在 59 秒和下一分钟各报两次？",
+    "index_cues": [
+      "报价跨整分钟突发"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "分店和整个账号的询价次数都用完了，为什么先有一笔总额度恢复，分店却仍要等？",
+    "index_cues": [
+      "门店与账号同时超额等多久"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
     "question": "多个报价服务都在用同一供应商账号，怎样避免每个副本各得一整份额度？",
     "index_cues": [
       "报价多实例共享供应商总量"
