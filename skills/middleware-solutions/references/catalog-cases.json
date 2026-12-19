@@ -9292,5 +9292,64 @@
         "coupon-wallet-expiry"
       ]
     }
+  },
+  {
+    "question": "支付送积分的消息里先写 42 又写 43 两个会员号，该给谁发，怎样让正确会员收到？",
+    "index_cues": [
+      "送积分消息里有两个会员号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/reward.go",
+      "labs/nats-jetstream-sqlite/quarantine.go",
+      "labs/nats-jetstream-sqlite/quarantine_test.go"
+    ]
+  },
+  {
+    "question": "订单积分消费遇到坏 JSON，能跳过继续处理下一笔吗，怎么留证？",
+    "index_cues": [
+      "订单积分快照坏消息隔离"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/quarantine.go",
+      "labs/nats-jetstream-sqlite/quarantine_test.go"
+    ]
+  },
+  {
+    "question": "支付后积分没到账，重试次数已经用完，待确认变成零怎么找回那条消息？",
+    "index_cues": [
+      "送积分重投耗尽后待确认为零"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/quarantine.go",
+      "labs/nats-jetstream-sqlite/quarantine_test.go"
+    ]
+  },
+  {
+    "question": "错发给别人后能自动冻结对方跨平台钱包并原路扣回积分吗",
+    "index_cues": [
+      "跨平台错发积分自动冻结扣回"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "送积分消息里有两个会员号"
+      ],
+      "scenarios": [
+        "paid-order-reward"
+      ]
+    }
   }
 ]

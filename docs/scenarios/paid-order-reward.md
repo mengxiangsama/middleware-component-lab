@@ -31,3 +31,20 @@
 - **2026-12-19，macOS arm64**　[Go 联调断言](../../labs/nats-jetstream-sqlite/reward_test.go)与[实测结果](../../labs/nats-jetstream-sqlite/README.md#order-reward)。Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、SQLite 3.51.1。首单重投和换号后仍为 100 分。另两单在故障恢复和双连接并发后分别增加 30 和 20 分，合计 150 分、3 笔奖励、4 条核查记录、待确认 0。原事件号示例在 2026-11-24 验证过断连重投，本次复跑通过。
 - **2026-12-19，macOS arm64**　[同应用回归](../../labs/spring-modulith/README.md#paid-order-check)。JDK 21.0.5、Maven 3.9.11、Spring Boot 3.5.16、Spring Modulith 1.4.14、H2 2.3.232。支付先完成，积分失败后按原号恢复，重发后仍为 10 分和 1 条流水。内存库、同步执行器，未验证异步并发。
 - 均为合成业务数据，未接真实支付、跨库钱包或退款追缴。若问题发生在支付渠道通知，先看[支付回调](payment-notify-idempotency.md)。审批补发看[手工补发积分](loyalty-grant-reconciliation.md)，按进度多轮领取看[循环任务领奖](repeatable-reward-claim.md)。
+
+<a id="reward-quarantine"></a>
+## 同一条送积分消息有两个会员号，或重试完了还没到账
+
+**解决什么业务问题？** 消息里先写会员 42 又写 43。Go 直接解到结构体时本例会给 43 加分。再发正确的 42，原事件已经绑定，留下冲突却无法自动挽回错账。另一种故障是消息根本读不出来，达到投递上限后待确认数为零，账本仍没有任何记录。
+
+**建议怎么使用？** 接收原始字节时就检查，不在两个收款人中挑一个。在 [JetStream 消费入口](../../labs/nats-jetstream-sqlite/reward.go)区分三种情况。
+
+| 收到的内容或故障 | 动作与取舍 |
+| --- | --- |
+| 缺字段、重复键、未知字段、坏 JSON 或非正积分 | 使用[独立隔离表](../../labs/nats-jetstream-sqlite/quarantine.go)，按同一代流的发布位置保存原文和原因。提交后才确认，不占用业务事件号。代价是存储敏感原文并需有人处理。 |
+| 合法消息与已登记会员、订单或积分不符 | 保持原来的 [review 核查](../../labs/nats-jetstream-sqlite/review.sql)。已经错发时冻结争议、核实支付事实并走审批冲正，禁止自动换号补第二笔。 |
+| 锁等待、余额溢出、隔离写入或提交失败 | 保留重投机会。达到上限后查告警和原流，不能把待确认数归零当作到账。合法消息单独核账，不经坏消息路径补分。 |
+
+修复输入后先核对权威订单与账本。坏消息未入账且身份已核准时，保留订单号和业务事件号。若原发布用了 `Nats-Msg-Id`，更正版本用独立的发布号，检查发布确认的 `Duplicate` 和流序号。同一版本传输重试仍用原发布号。仅限单商户、同一代流、共享同机账本。已有同应用登记且无需消息服务时，仍可选上面的 Spring Modulith。
+
+[运行与证据](../../labs/nats-jetstream-sqlite/README.md#reward-quarantine) · [联调断言](../../labs/nats-jetstream-sqlite/quarantine_test.go)。2026-12-19，macOS arm64，NATS Server 2.12.2、nats.go 1.47.0、SQLite 3.51.1 实测。会员 42 最终 100 分，43 无余额行。隔离写失败两次后，按在线告警序号取回原文两遍只留一行。首次恢复前已删原文则明确失败。未验证跨代自动关联、真实支付或自动扣回。

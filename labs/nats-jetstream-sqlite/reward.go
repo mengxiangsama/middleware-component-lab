@@ -3,10 +3,8 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -20,7 +18,7 @@ type award struct {
 	Points int64  `json:"points"`
 }
 
-const rewardSchema = `
+const rewardSchema = quarantineSchema + `
  CREATE TABLE received (
    event_id TEXT PRIMARY KEY, order_id TEXT NOT NULL,
    member_id INTEGER NOT NULL, points INTEGER NOT NULL
@@ -48,20 +46,33 @@ const (
 // A conflict can be acknowledged only after a durable handoff to review.
 // An error (including an uncertain ACK) must never trigger a new award ID.
 func handleReward(ctx context.Context, db *sql.DB, msg jetstream.Msg) (string, error) {
-	var a award
-	if err := json.Unmarshal(msg.Data(), &a); err != nil {
-		return "", err
-	}
-	result, err := postReward(ctx, db, a)
+	result, err := storeReward(ctx, db, msg)
 	if err != nil {
 		return "", err
 	}
 	return result, msg.DoubleAck(ctx)
 }
 
+func storeReward(ctx context.Context, db *sql.DB, msg jetstream.Msg) (string, error) {
+	meta, err := msg.Metadata()
+	if err != nil {
+		return "", err
+	}
+	if meta.Stream != streamName || msg.Subject() != subject {
+		return "", fmt.Errorf("unexpected reward source")
+	}
+	a, reason := decodeReward(msg.Data())
+	if reason != "" {
+		if err := keepRejected(ctx, db, meta.Sequence.Stream, msg.Data(), reason); err != nil {
+			return "", err
+		}
+		return quarantined, nil
+	}
+	return postReward(ctx, db, a)
+}
+
 func postReward(ctx context.Context, db *sql.DB, a award) (string, error) {
-	if a.Event == "" || a.Order == "" || a.Event != strings.TrimSpace(a.Event) ||
-		a.Order != strings.TrimSpace(a.Order) || a.Member <= 0 || a.Points <= 0 {
+	if !validAward(a) {
 		return "", fmt.Errorf("invalid paid order reward")
 	}
 	tx, err := db.BeginTx(ctx, nil)

@@ -1,6 +1,6 @@
 # NATS JetStream + SQLite 防止订单积分重复入账
 
-先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。下方原例只覆盖事件号和内容都不变的重投。
+先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。收到重复会员号或积分重试耗尽时，见[隔离和找回](#reward-quarantine)。下方原例只覆盖事件号和内容都不变的重投。
 
 ## 适用场景
 
@@ -57,7 +57,7 @@
 
 1. 发布方传入不可变快照，例如 `{"event_id":"A","order_id":"order-1","member_id":42,"points":100}`。实验让每次发布都进入流，验证数据库能否识别重复。向指定的持久消费者投递，使用逐条确认。测试的 `AckWait=1s`、`MaxDeliver=6` 只为复现重投。
 2. 按 [openLedger](reward_test.go) 在同机共享一个 SQLite 文件，连接参数用 `_txlock=immediate&_busy_timeout=3000&_foreign_keys=on`。在空库运行 [rewardSchema](reward.go)，从积分消费循环把每条消息交给 `handleReward`。这套表独立于原示例，旧的事件 ID 表没有订单映射，迁移前必须先从可信历史补齐并对账。
-3. `postReward` 在同一事务写入 `received`，再比对该事件首次收到的订单、会员和分值。事件号不同也要检查 `awards.order_id`。新订单写一份奖励流水、累加 `balances`，并要求两次写入各影响一行。两个写者由 SQLite 串行处理。遇到锁超时、写入失败或提交失败，不确认消息。
+3. 先检查原文是否符合[四字段约定](#reward-quarantine)。合法数据由 `postReward` 在同一事务写入 `received`，再比对该事件首次收到的订单、会员和分值。事件号不同也要检查 `awards.order_id`。新订单写一份奖励流水、累加 `balances`，并要求两次写入各影响一行。两个写者由 SQLite 串行处理。遇到锁超时、写入失败或提交失败，不确认消息。
 4. 核查记录按收到的四个字段去重，写完读回原因。提交成功才调用 `DoubleAck`。若确认结果未知，保留原身份应对重投。不要在返回错误时再手工加分。
 
 | 结果 | 数据库变化 | 处理方式 |
@@ -85,6 +85,54 @@
 - 再为 `order-4` 分别发送 E 和 F，用两个独立数据库连接并发加 20 分。一次入账、一次重放。共 10 条流消息，7 个事件号、3 笔奖励、150 分，`ackPending=0`，`floor=10`。
 - SQLite 单独验证整数余额溢出回滚，以及触发器静默跳过流水、余额或核查写入时事务失败。原例 `go run .` 也复跑通过。`go vet ./...` 通过，`go test -race -count=3 .` 通过，链接器有 `LC_DYSYMTAB` 警告。
 
-测试使用合成的合法消息。缺订单号、非法会员或非正积分直接报错，不进入上述业务冲突分类。实际服务需监控重投上限并隔离坏消息。账本和事件映射应覆盖整个重放期，不能按 ACK 进度删业务凭证。未验证生产者漏发、集群故障、确认回包丢失、历史账本缺失、异库钱包或核查后的自动冲正。
+上述原验证使用合成的合法消息。现已补充[坏消息隔离和重投耗尽恢复](#reward-quarantine)。缺订单号、非法会员或非正积分不进入业务冲突表。账本和事件映射应覆盖整个重放期，不能按 ACK 进度删业务凭证。未验证生产者漏发、集群故障、确认回包丢失、历史账本缺失、异库钱包或核查后的自动冲正。
 
 [场景与同应用替代方案](../../docs/scenarios/paid-order-reward.md) · [JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers) · [nats.go 消息确认源码](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/message.go) · [SQLite 延迟外键](https://www.sqlite.org/foreignkeys.html#fk_deferred) · [严格类型表](https://www.sqlite.org/stricttables.html) · [触发器处理](https://www.sqlite.org/lang_createtrigger.html)
+
+<a id="reward-quarantine"></a>
+## 送积分时遇到两个会员号，隔离后如何让正确的人只收到一次？
+
+**解决什么业务问题？** 一条已支付事件把会员写了两次。直接解到 Go 结构体时，第二个值可能覆盖第一个，数据库会把错发也当成成功。全部报错等重试则可能耗尽投递次数。目标是让异常原文可追查，别的订单能继续，核实后的订单只入账一次。
+
+**建议怎么使用？** 对固定格式的 `orders.paid`，从原始消息开始校验。确定坏报文才持久隔离。合法消息仍走[按订单入账与核查](#order-reward)。数据库故障不应变成坏报文。先看[适用范围和替代方案](../../docs/scenarios/paid-order-reward.md#reward-quarantine)。
+
+### 复现与核对
+
+Go 1.24+、CGO、C 编译器，依赖版本见 [go.mod](go.mod)。仓库根执行，测试启动真实单节点 JetStream，监听回环随机端口，使用临时文件流和 SQLite 文件。每组测试从独立空库开始，退出后自动清理。
+
+```sh
+(
+  cd labs/nats-jetstream-sqlite || exit 1
+  export CGO_ENABLED=1
+  go test -count=1 -v -run 'AmbiguousReward|InvalidReward|Quarantine' .
+)
+```
+
+[测试与核对 SQL](quarantine_test.go)使用如下合成消息。保留原始字节，不经过会折叠重名字段的字典。
+
+```text
+{"event_id":"E","order_id":"paid-1","member_id":42,"member_id":43,"points":100}
+```
+
+2026-12-19，macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。核对退出码 0、`PASS` 及以下业务结果。
+
+| 测试 | 关键结果 |
+| --- | --- |
+| TestAmbiguousRewardControl | 旧解码路径给 43 加了 100 分并确认。更正为 42 后得到 EVENT_CONFLICT，42 没有余额行。 |
+| TestRewardQuarantine | 序号 1 隔离提交后故意不确认。重开库，同序号第 2 次投递只留 1 份原文，四张业务表仍空。排队的下一单给 55 加 20 分。同样坏内容以序号 3 再发，另留 1 份。 |
+| 同一测试中的更正 | 复用发布号得到 `duplicate=true seq=1`，没有新投递。新发布号得到 `duplicate=false seq=4`。保留 E 和 paid-1，再投一次同内容后，42 得 100 分，43 无余额行，两单合计 120 分，`pending=0 floor=5`。 |
+| TestInvalidRewardBodies | 15 份坏输入逐条比对原因及原文字节，余额写入 0。合法大整数会员号 9007199254740993 和订单号 007 完整保留。 |
+| TestQuarantineWriteFailure | 触发器跳过写入和延迟外键使提交失败，均未确认、未留记录。第 3 次投递成功隔离，余额表仍空。 |
+| TestQuarantineAfterMaxDeliver | 两次写入报错。继续拉取时下一单入账 20 分，在线收到原序号的上限告警。此时 `pending=0 quarantine=0`。按告警序号补读两次只留 1 行。合法消息及同位置异文拒绝隔离。另一组在首次补读前删掉原消息，得到 `ErrMsgNotFound`，隔离仍为 0。 |
+
+### 接入和恢复
+
+1. **先核对格式。** [decodeReward](quarantine.go) 只收单个 UTF-8 JSON 对象。解码后的键必须精确为 `event_id`、`order_id`、`member_id`、`points`，各出现一次。拒绝大小写别名、重复转义键和额外字段。标识为非空、首尾无空白的文本，拒绝 NUL 和替换字符。会员号和积分为正 int64。比直接解结构体更严格，上游若允许扩展，先按版本约定白名单并升级消费者。先核对已订阅主题，旧三字段实验和四字段奖励消息不可混发。
+2. **分开留证。** 空库使用 [rewardSchema](reward.go)。已有四表账本先备份并按迁移流程增加 [quarantineSchema](quarantine.go)，不要重建业务表。使用 `ORDERS` 文件流、`LimitsPolicy` 和 `rewards` 持久拉取消费者，逐条确认。测试用 `AckWait=1s`、`MaxAckPending=1`，上限演练用 `MaxDeliver=2`。线上按处理耗时和排障周期设置超时、保留量与重试预算。
+3. **提交再确认。** 消费循环调用 [handleReward](reward.go)。语法或字段错误写 `reward_quarantine`，用流名和流序号定位，读回字节与原因一致再提交并 `DoubleAck`。返回 `QUARANTINED` 仅表示隔离已提交，仍需处理确认错误。隔离不登记业务事件号。合法事件发生同号异文或同单换人仍写 `review`。写入、读回、提交失败均不确认。ACK 结果未知时允许同一发布重投。
+4. **找回耗尽的坏消息。** 在线监听 `$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.ORDERS.rewards`，核实来源、事件类型、流和消费者，取 `stream_seq`。测试继续发起拉取，不假定停止拉取也能按时收到通知。修复隔离库后用 [recoverRejected](quarantine.go) 从同代流按序号 `GetMsg`，核对主题、序号并重新校验。只对确认无效的报文补隔离。合法事件转账本核对，缺原文转上游归档调查，不根据告警发分。
+5. **更正前先查账。** 由授权人员核对支付底单、会员、奖励规则和原流水。仅对确认未发且未绑定冲突的订单发送核准版本。业务事件号和订单号保持不变，改过正文的版本单独分配 `Nats-Msg-Id`。同版本重试复用它。查发布回执的重复标志和序号，再读奖励流水及余额。若已经错发，转人工冲正，不直接重发或清表。
+
+仅适用于一个可信来源、一个商户和同一代流共享的本机账本，流序号须在 SQLite 正整数范围内。重建流之前先停止旧消费者并隔离旧告警，切换时区分来源代次且保留订单判重历史。同名同序号无法证明是原消息，不能把旧告警直接用于新流。旁例[关单告警归档换代](../../docs/scenarios/order-unpaid-timeout.md#archive-generation)有独立验证。这里不含跨代自动识别、告警离线补收、服务端收到 ACK 后丢回复、集群切换、真实支付和审批冲正。原文可能包含个人资料，应限制访问、控制保留期限，避免打印。隔离成功也需要跟踪处理积压。
+
+官方资料见 [Go JSON 解码](https://pkg.go.dev/encoding/json@go1.24.2)、[消费者投递限制](https://docs.nats.io/nats-concepts/jetstream/consumers)、[NATS 上限通知](https://github.com/nats-io/nats-server/blob/v2.12.2/server/consumer.go)、[发布去重号](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/message.go)、[按序号取原文](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/stream.go)和 [SQLite 3.51.1 冲突处理测试](https://github.com/sqlite/sqlite/blob/version-3.51.1/test/upsert1.test)。
