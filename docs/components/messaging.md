@@ -317,7 +317,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 ### 搭配 SQLite 防止重投导致积分重复入账
 
-订单支付事件可能在积分事务已提交、ACK 未发出时被重投。[原联调实验](../../labs/nats-jetstream-sqlite/README.md)按事件号去重。生产者重发换号时，改用[按订单入账](../scenarios/paid-order-reward.md)，在 SQLite 同一事务核对原奖励，写余额或保留冲突记录，提交后再确认。若一条消息写了两个会员号，先[隔离坏消息并按原流序号恢复](../scenarios/paid-order-reward.md#reward-quarantine)。[更正发布实测](../../labs/nats-jetstream-sqlite/README.md#reward-quarantine)区分发布去重号和业务事件号。
+订单支付事件可能在积分事务已提交、ACK 未发出时被重投。[原联调实验](../../labs/nats-jetstream-sqlite/README.md)按事件号去重。生产者重发换号时，改用[按订单入账](../scenarios/paid-order-reward.md)，在 SQLite 同一事务核对原奖励，写余额或保留冲突记录，提交后再确认。若一条消息写了两个会员号，先[隔离坏消息并按原流序号恢复](../scenarios/paid-order-reward.md#reward-quarantine)。[更正发布实测](../../labs/nats-jetstream-sqlite/README.md#reward-quarantine)区分发布去重号和业务事件号。错过投递上限通知时，可用[已确认的发布范围核查积分账本](../scenarios/paid-order-reward.md#reward-audit)，区分已有流水、换号未绑定和快照中未见入账。确认状态须另查。
 
 ### 搭配 Go 条件更新批次进度
 
