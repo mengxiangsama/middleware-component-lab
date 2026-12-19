@@ -6665,3 +6665,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS。`sh labs/mysql-coupon-scope/verify.sh --scope-concat` 两次通过，原报价验收一次。隔离会话限制 5 字节，实际触发 1260，范围 7/12345 截成 7/123；错误接受 123、拒绝 12345。关系匹配只接受 7 与 12345，各减 ¥15，空限品全拒，显式全场全收，在会话上限恢复后结果一致。未验真实券数据、核销、并发或旧数据恢复。
 - **检索与清理：** 60 场景、1085 个目录案例与项目发现两态通过，不代表模型调用。三次隔离进程、库和临时依赖都已清；JAR 基线不变，无 Docker 或镜像下载，未动共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68e360e910593fde8514823dea8bfb9ecb57abba)。
+
+## 2026-12-19 14:00（北京时间）· zstd 解压与报表发布边界
+
+- **选题：** 已有 Python 多帧 API 和 Go 流式核对，尚未验证 Bash 统计管道掩盖解压失败及其发布边界。Zstandard 近期覆盖较少。查 [zstd 1.5.7 CLI 官方手册](https://github.com/meta/zstd/blob/v1.5.7/programs/zstd.1.md)、[官方帧示例](https://github.com/meta/zstd/blob/v1.5.7/doc/zstd_compression_format.md)及 [Bash 管道规则](https://www.gnu.org/software/bash/manual/bash.html#Pipelines)。
+- **实测：** OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、zstd 1.5.7、Bash 5.2.37。最终版两次 `python3 -B labs/zstd-warehouse-frame-boundaries/test_publish_csv.py` 通过。坏尾普通管道退出 0、pipefail 退出 1，但都输出 7。另一份完整错票可通过 zstd -t，仍不符合逐票清单。两种失败保留旧表 1 件，正确档案才替换为两票 7 件。未验外部存储、并发发布或断电持久化。
+- **检索与清理：** 60 场景、1086 案例、Skill 静态和项目发现两态通过，无模型调用。测试压缩件、暂存 CSV 和运行目录清理；未生成 JAR，未下载镜像，云端无 Docker，未动共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76b83621bbcf9a9aba04ebdd0b4d7b6869b8b501)。
