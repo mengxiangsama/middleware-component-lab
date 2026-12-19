@@ -6738,3 +6738,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。运行 `sh labs/duckdb-shipment-patch-presence/verify.sh`，[核对命令与结果](../labs/duckdb-shipment-patch-presence/README.md#duplicate-tracking)覆盖旧表、转义同名键、缺键和清空。重开临时库后，A 的第 4 版备注仍保留第 3 版撤号，原文重传新增 0 行。第 6 版两连接争写，先提交的撤号生效，失败方同批 B 回滚，纠正后才从 000082 变为 000083。另跑增量程序的优化模式和文档代码。运行 `sh labs/duckdb-shipment-cleared-label/verify.sh` 复核[完整快照](../labs/duckdb-shipment-cleared-label/README.md)中当前无号和没有历史的区别。只测合成数据与同进程双连接。未联调真实承运、跨进程写入或 Excel 交付，ClickHouse 沿用此前记录。
 
 **检索与清理**　Skill 格式、链接、60 个场景和 1095 条标注用例通过。独立只读检索区分增量重复键、全量空号与快递创建超时，未安装或调用客户端。测试进程已退出，临时数据库、安装目录及下载文件已清理。本轮未创建 Docker 资源，清点发现一项网络 ID 变化，未干预。
+
+## 2026-12-19 18:00（北京时间）· 月台预约当地时间有效性
+
+**选题**　日报已覆盖 UTC 分桶和回拨两小时，而输入预约时必须反过来判定墙钟值能否定位。补足提交前跳时拒绝、重复时刻选择和偏移校验，不改已有容量方案。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、IANA 2026c。以 UTC 和 Asia/Tokyo 分别运行 `python3 -B labs/zoneinfo-dock-local-time/test_booking_time.py`（各 3 项），旧 `python3 -B labs/zoneinfo-shipment-repeated-hour/verify.py` 回归通过。洛杉矶 02:30 跳时不静默挪至 03:30；回拨 01:30 可选 08:30–09:00 或 09:30–10:00 UTC，错偏移拒绝；上海 09:00 正常转 01:00 UTC，相邻时段边界吻合。Skill 结构、发现正反、目录 60 场景/1096 用例通过，无模型调用。未写预约数据库、未验证容量争抢或未来区划变化。
+
+**清理**　无残留解释器生成物或测试文件，临时发现目录和检出按轮清理；无 JAR 变化、无 Docker/镜像、无共享依赖变更。[运行教程](../labs/zoneinfo-dock-local-time/README.md) · [zoneinfo 官方文档](https://docs.python.org/3.12/library/zoneinfo.html#using-zoneinfo) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16990edbf92a92539d8a5c3a81d9f2a22ac897f8)。
