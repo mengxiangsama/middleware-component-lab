@@ -6672,3 +6672,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、zstd 1.5.7、Bash 5.2.37。最终版两次 `python3 -B labs/zstd-warehouse-frame-boundaries/test_publish_csv.py` 通过。坏尾普通管道退出 0、pipefail 退出 1，但都输出 7。另一份完整错票可通过 zstd -t，仍不符合逐票清单。两种失败保留旧表 1 件，正确档案才替换为两票 7 件。未验外部存储、并发发布或断电持久化。
 - **检索与清理：** 60 场景、1086 案例、Skill 静态和项目发现两态通过，无模型调用。测试压缩件、暂存 CSV 和运行目录清理；未生成 JAR，未下载镜像，云端无 Docker，未动共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/76b83621bbcf9a9aba04ebdd0b4d7b6869b8b501)。
+
+## 2026-12-19 15:00（北京时间）· jq 发货 JSON 保留长运单号
+
+**选题**　已有 Java/Node 长订单号接口示例和 XLSX 文本导入，但缺少在 jq 脚本登记前核对 JSON 运单身份的例子。总件数不能发现等量换票，运单号也不应参与浮点算术。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、jq 1.7，运行 `sh labs/jq-shipment-manifest-keys/verify.sh` 两次、原 `sh labs/jq-warehouse-rollout-gate/verify.sh` 回归通过。两个 19 位数字直读区分，经 `+ 0` 后唯一数从 2 变 1；文本合同、单账户独立清单按「仓、票、件」核对，乱序原件通过（3 票、7 件）；12 项坏输入退出非零且无通过回执，包括等量换票、同总数件数互换、错仓、丢零、重复与数字编号。Skill 结构、临时项目发现正反及目录检查通过（60 场景、1087 用例，无模型调用）；未连接真实供应商、数据库或验证原始重复属性、大批量、签名及上游来源。
+
+**清理**　退出时删除本轮临时 JSON，运行目录已清空；JAR 清单与基线一致，环境无 Docker，未生成镜像、容器或额外依赖，未碰共享缓存。[运行教程](../labs/jq-shipment-manifest-keys/README.md) · [jq 官方手册](https://jqlang.org/manual/v1.7/) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68c2fc3f4815a7a764d95188adf7b1904c7ef132)。
