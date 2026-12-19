@@ -26,11 +26,19 @@ def _table(frame, ids, clock, amounts, *, received_by=None):
     fields = ids + [clock] + amounts
     if received_by is not None:
         fields.append("received_at")
+        if "action" in frame:
+            fields.append("action")
     result = frame[fields].copy().reset_index(drop=True)
     if received_by is not None:
         # A missing receipt cannot be assigned to either side of the cut. Reject it.
         result["received_at"] = _timestamps(result["received_at"])
         result = result.loc[result.received_at <= received_by].copy()
+        # Only the legacy, entirely action-less feed implies SET. A missing
+        # operation on an individual row must never make an old price usable.
+        if "action" not in result:
+            result["action"] = "SET"
+        if not all(isinstance(v, str) and v in ("SET", "WITHDRAW") for v in result.action):
+            raise ValueError("invalid price action")
     result[clock] = _timestamps(result[clock])
     for key in ids:
         if not all(isinstance(v, str) and v.strip() for v in result[key]):
@@ -38,7 +46,13 @@ def _table(frame, ids, clock, amounts, *, received_by=None):
         result[key] = result[key].astype("string")
     for key in amounts:
         minimum = 1 if key == "revision" else 0
-        for value in result[key]:
+        values = result[key]
+        if key == "cents":
+            withdrawn = result.action == "WITHDRAW"
+            if any(v is not None and v is not pd.NA for v in values[withdrawn]):
+                raise ValueError("WITHDRAW must not carry cents")
+            values = values[~withdrawn]
+        for value in values:
             if key == "snapshot_cents" and pd.isna(value):
                 continue
             if (not isinstance(value, Integral) or isinstance(value, bool)
@@ -70,12 +84,21 @@ def _lookup(lines, quotes, *, at_order):
     result.loc[result.delta == 0, "status"] = "MATCH"
     result.loc[joined.snapshot_cents.isna(), "status"] = "NO_SNAPSHOT"
     result.loc[stale, "status"] = "STALE"
+    # A withdrawal competes in both timelines. Its null price is intentional.
+    # No old quote can reappear when the 30s price lifetime elapses.
+    result.loc[joined.action == "WITHDRAW", "status"] = "WITHDRAWN"
     result.loc[joined.effective_at.isna(), "status"] = "NO_QUOTE"
     return result
 
 
-def reconcile(orders, prices, reviewed_at):
-    """Return one row per (order_id, line_id). Both prices use the same order timestamp."""
+def reconcile(orders, prices, reviewed_at, *, require_action=False):
+    """Compare at order and review. SET publishes cents, WITHDRAW suspends
+    pricing for this warehouse/SKU until a higher-priority SET is visible.
+    Use require_action=True for withdrawal-aware feeds to reject a missing
+    column mapping. Only legacy SET-only feeds should omit the action column.
+    """
+    if require_action and "action" not in prices.columns:
+        raise ValueError("missing action column")
     cut = _instant(reviewed_at)
     lines = _table(orders, LINE + SCOPE, "ordered_at", ["snapshot_cents"])
     quotes = _table(prices, SCOPE, "effective_at", ["revision", "cents"], received_by=cut)
@@ -83,9 +106,9 @@ def reconcile(orders, prices, reviewed_at):
         raise ValueError("duplicate order line or order later than review")
     # Collapse identical re-deliveries to their first receipt *inside* this audit cut.
     quotes = quotes.sort_values("received_at")
-    quotes = quotes.drop_duplicates(VERSION + ["cents"], keep="first")
+    quotes = quotes.drop_duplicates(VERSION + ["action", "cents"], keep="first")
     if quotes.duplicated(VERSION).any():
-        raise ValueError("conflicting amounts for one price revision")
+        raise ValueError("conflicting amounts or actions for one price revision")
     quotes = quotes.sort_values(["effective_at", "revision"]).reset_index(drop=True)
     quotes["rank"] = quotes.index
     lines = lines.sort_values(["ordered_at", *LINE]).reset_index(drop=True)

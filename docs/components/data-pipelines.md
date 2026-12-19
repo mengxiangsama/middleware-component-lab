@@ -399,7 +399,7 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 对账需要区分真实零、金额未知和未上报时，运行 [pandas 到账覆盖](../../labs/pandas-warehouse-coverage/README.md)，核对分组保留的源行和金额。
 
-[订单行历史核价](../scenarios/order-price-reconciliation.md)按仓和 SKU 匹配，区分下单时所知、之后补录和成交快照。见 [pandas 生效时间与接收时间回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。
+[订单行历史核价](../scenarios/order-price-reconciliation.md)按仓和 SKU 匹配，区分下单时所知、之后补录和成交快照。见 [pandas 生效时间与接收时间回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。暂停报价时先确认[撤价的生效范围](../scenarios/order-price-reconciliation.md#withdrawal)，按[动作列与可空金额的示例](../../labs/pandas-effective-price-at-order/README.md#withdrawal)区分撤价和真实零元。
 
 核对多承运商发货明细时，按承运商和订单号关联订单头，校验多对一并拒绝空键，避免重复头扩大件数。运行 [pandas 发货关联校验](../../labs/pandas-shipment-join-guard/README.md)，对照正常 4 件和未校验的 7 件。
 

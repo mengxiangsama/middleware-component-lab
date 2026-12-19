@@ -2329,6 +2329,34 @@
     ]
   },
   {
+    "question": "第 4 秒成交，第 7 秒收到从第 3 秒起撤价的通知，原来的报价还没过期，订单行对账能沿用吗？",
+    "index_cues": [
+      "下单后收到追溯撤价"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/reconcile.py",
+      "labs/pandas-effective-price-at-order/verify_withdrawal.py"
+    ]
+  },
+  {
+    "question": "仓库暂停报价后重新发布了零元单价，怎样区分没有参考价和真实零元，晚到更正会改变哪些订单行？",
+    "index_cues": [
+      "撤价后重发零元价"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/reconcile.py",
+      "labs/pandas-effective-price-at-order/verify_withdrawal.py"
+    ]
+  },
+  {
     "question": "订单 10:00:04 成交，最近的一条报价在 10:00:05，能拿这条更新的价格核账吗？",
     "index_cues": ["历史订单误取未来报价"],
     "scenarios": ["order-price-reconciliation"],

@@ -6,29 +6,43 @@
 
 | 已有条件 | 选法与取舍 |
 | --- | --- |
-| 有逐条报价的生效、接收时间和修订号 | 推荐[按两个时点回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。可以区分晚到修订与原有差异，需要可靠的接收历史和可复现的输入批次。 |
-| 报价按时到达且不追溯，或只想看给定报价表里的事后参考价 | 用[按生效时间向后匹配](../../labs/pandas-effective-price-at-order/verify.py)。依赖更少，无法单凭这张表证明下单时知道什么。 |
+| 某仓某款收到暂停报价通知，之后可能重新定价 | [按撤价和恢复事件回放](#withdrawal)。需要明确的动作、接收日志和修订顺序。撤价期间不再用旧报价计算差额。 |
+| 只有定价，且有逐条报价的生效、接收时间和修订号 | 推荐[按两个时点回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。可以区分晚到修订与原有差异，需要可靠的接收历史和可复现的输入批次。 |
+| 纯定价表，按时到达且不追溯，或只核对表内的事后参考价 | 用[按生效时间向后匹配](../../labs/pandas-effective-price-at-order/verify.py)。依赖更少，无法单凭这张表证明下单时知道什么。 |
 | 无接收历史或无成交快照 | 缺接收历史时只做有条件的事后比对。快照缺失时保留未知，回查订单原始凭据。当前商品价无法补出历史实收。 |
 
 ## 在项目哪里接入
 
 1. 在订单对账批次读取已封存的订单行与报价。先确认比较的是同币种、同税费和折扣口径的单位价格。订单号加行号唯一，仓库加 SKU 决定报价范围。若按会员、渠道或价目表分价，先按真实范围隔离。
-2. 调用 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)。pandas 先排除复核截止以后才收到的资料，再按仓库和 SKU 向后匹配。生效时间优先，同一生效时间取最高可见修订。示例约定生效后 30 秒仍有效，第 31 秒过期，晚收不会续期。
-3. 分别查看 `then_delta`、`audit_delta`，均为成交快照减参考单价。按订单行检查记录数。未知金额留空，真实零价可参与对比。重投保留首次接收时点，同版本异价停止本批，修复后用相同输入版本与截止时间重跑。并发导入需先封存一致的输入，脚本不负责锁定源库。
+2. 含撤价的来源必须保留动作列并启用下文的严格检查。调用 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)。pandas 先排除复核截止以后才收到的资料，再按仓库和 SKU 向后匹配。生效时间优先，同一生效时间取最高可见修订。普通定价从生效起算，恰好 30 秒仍有效，超过 30 秒即过期。晚收不会续期，暂停报价也不会因超过 30 秒而失效。
+3. 分别查看 `then_delta`、`audit_delta`，均为成交快照减参考单价。按订单行检查记录数。未知金额留空，真实零价可参与对比。同版同内容重投保留首次接收时点。金额或动作冲突时停止本批，保留原始凭据，核实后用纠正并重新封存的批次复核。并发导入需先封存一致的输入，脚本不负责锁定源库。
+
+<a id="withdrawal"></a>
+
+## 下单后才收到撤价，能沿用尚未过期的旧价吗？
+
+先问清撤价的含义。如果通知表示从某时起暂停该仓该 SKU 的报价，建议保留撤价记录，参与两个时点的版本选择。若只作废一条错误修订、允许恢复上一版，这个规则不适用，库内尚无这种回退的实测。
+
+东仓第 0 秒报 1190 分，第 4 秒成交两行，单价分别为 1190 和 1200 分。第 7 秒收到从第 3 秒起暂停报价的通知。第 6 秒复核差额还是 0、10 分。第 7 秒复核，两行的 `then_delta` 仍是 0、10，`audit_status` 变为 `WITHDRAWN`，复核价和差额都留空。先暂停按这份参考价自动判差，保留成交快照和此前批次。删掉撤价行会重新命中 1190 分，填零会把整笔单价当成差额。
+
+在订单行对账任务读完封存批次后调用 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)，传入 `require_action=True`。显式区分有金额的 `SET` 与无金额的 `WITHDRAW`。当前胜出的事件是撤价时，保留其生效时间、首次接收时间和修订号。只有优先级更高且对该视角可见的定价才能恢复参考价。真实零价仍可比较。
+
+见[接入、重跑与冲突恢复](../../labs/pandas-effective-price-at-order/README.md#withdrawal)和[撤价与重新定价测试](../../labs/pandas-effective-price-at-order/verify_withdrawal.py)。2026-12-19，macOS arm64、pandas 2.2.3 实跑合成订单和内存 CSV。另核对同一时点高版本更正只改变相关区间，后续零价和其他仓不受影响。无真实接收日志时无法证明下单时已经获知撤价。
 
 ## 怎么运行和核对
 
-从仓库根目录，在独立 Python 3.13 环境安装[依赖](../../labs/pandas-effective-price-at-order/requirements.txt)，再运行两组示例。
+从仓库根目录，在独立 Python 3.13 环境安装[依赖](../../labs/pandas-effective-price-at-order/requirements.txt)，再运行以下示例。
 
 ```sh
 python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
 python3 -B labs/pandas-effective-price-at-order/verify.py
 python3 -B labs/pandas-effective-price-at-order/verify_replay.py
+python3 -B labs/pandas-effective-price-at-order/verify_withdrawal.py
 ```
 
 [原示例](../../labs/pandas-effective-price-at-order/verify.py)应显示最近匹配误取 1490、向后取 1190。[回放示例](../../labs/pandas-effective-price-at-order/verify_replay.py)中 O1/a 当时差 0，复核差 −100。O1/b 当时已差 10，两行不能按 SKU 合并。详见[输入、命令、结果及官方资料](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。
 
 - 2026-12-07，Linux、Python 3.12.16、pandas 2.2.3，[原生效时间实测](https://github.com/mengxiangsama/middleware-component-lab/commit/e11a129cc3eaeb34b54a3f493a0cbb08f551950e)。验证未来价、跨仓、同刻修订与过期。
-- 2026-12-19，macOS arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两组均运行，另以逐行枚举核对 1056 次。仅合成输入、真实 pandas 离线计算。未接线上报价、支付、优惠分摊、自动退款或并发发布。
+- 2026-12-19，macOS arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。前两组均运行，原回放以逐行枚举核对 1056 次。撤价示例另核对 832 次。仅合成输入、真实 pandas 离线计算。未接线上报价、支付、优惠分摊、自动退款或并发发布。
 
 要核对每天收盘时的估值看[日末卡价](card-price-as-of-day.md)。若要在提交订单时拦截失效优惠，查[限品券结算](coupon-scoped-threshold.md)。当前列表的最低价看[商城价格发布](catalog-sku-price-publication.md)。
