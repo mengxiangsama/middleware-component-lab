@@ -303,6 +303,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Go encoding/csv
 
+[发货 CSV 字节断点续读](../../labs/go-csv-shipment-offset/README.md)：用 InputOffset 而不是文件预读位置，绑定原件、模板和业务提交。
+
 开启 `ReuseRecord` 后，应在下一次读取前复制仍要保留的数据。运行 [Go CSV 批量发货](../../labs/go-csv-shipment-row-reuse/README.md)，对照误覆盖、行快照和坏行拒绝。
 
 ## Zstandard

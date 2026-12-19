@@ -17,6 +17,7 @@
 | Werkzeug ＋ openpyxl ＋ SQLite | 每个请求一份完整工作簿，跨重启保留收件进度 | [查缺仓与整批提交](#resume-workbooks)，要求稳定的分仓清单。放弃整批见[撤回未齐上传](#cancel-workbooks)。有收件期限见[自动关闭](#expire-workbooks)。 |
 | Werkzeug ＋ openpyxl ＋ SQLite | 同一次请求交齐两份小表，保留重复字段并在整批入库后返回回执 | [回环 HTTP 多表实测](#multipart-batch)，未联调 MySQL 多文件导入。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
+| Go 逐票持久化 CSV 进度 | 不可变原件、确定模板，按解析器记录边界记字节进度 | [真实 CSV 重开续读](#go-csv-offset) |
 | CSV 与分批任务 | 来源支持约定的 CSV，或文件大到不能用一个事务；要定义进度、部分失败及重复上传的行为 | [Commons CSV 导入字段校验](../../labs/commons-csv-shipment-import/README.md)与 [Spring Batch＋H2 恢复检查点](../../labs/spring-batch-chunk-restart/README.md)为独立例程，不等同于 XLSX＋MySQL 已验大文件 |
 
 导入入口先从已认证账户确定供应商，校验文件数量和字段，再完成模板校验，再进入数据库事务提交。只读核对最终的订单号、行号、运单号和条数；不要先转 `Long`，也不要将错误的数字格简单改格式再重传，请供应商从原始 IDs 重新导出。存入登记表不代表已经向承运商提交或已交运。API 下单超时见[快递下单结果未知](carrier-create-unknown.md)，落库后发事件见[发货 Outbox](shipment-outbox-event.md)。
@@ -260,3 +261,11 @@ JSON 上游将两个相邻的 19 位运单号按数字输出。实测 jq 1.7 直
 JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信模板固定 Locale、币种和数字格式，确保分组正确、读完整串，然后用 BigDecimal 精确转成分。实测 10 种坏批保留旧版，新批 3 单共 125199 欧分且有一票合法为零。只验证入库前解析，不代替 [MySQL 补录与回滚](#strict-freight-replay)。
 
 [接入与命令](../../labs/jdk-localized-freight-decimal/README.md) · [实跑对照](../../labs/jdk-localized-freight-decimal/Verify.java)
+
+<a id="go-csv-offset"></a>
+
+## 中文备注里有换行，发货 CSV 登记一半怎样重开续读？
+
+底层文件指针可能预读到文件尾，不能当最后已登记位置。Go `csv.Reader.InputOffset()` 表示当前解析器读完一条记录的相对字节末端；重开后要加上初始绝对偏移。与密封文件版本和模板绑定，只有业务提交成功才采纳候选位置。真实 CRLF、多行中文备注，逐票重开得到 3 票 7 件；坏行不出新进度，同长度换原件拒绝。未联调数据库提交。
+
+[接入及运行](../../labs/go-csv-shipment-offset/README.md) · [解析和候选位置](../../labs/go-csv-shipment-offset/checkpoint.go) · [本地续读检验](../../labs/go-csv-shipment-offset/checkpoint_test.go)

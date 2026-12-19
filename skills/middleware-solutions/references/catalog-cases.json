@@ -9696,5 +9696,20 @@
       "labs/jdk-localized-freight-decimal/README.md",
       "labs/jdk-localized-freight-decimal/Verify.java"
     ]
+  },
+  {
+    "question": "Go 发货 CSV 含多行中文备注，重开后如何用 InputOffset 续读且不漏已分批登记的票？",
+    "index_cues": [
+      "Go CSV多行中文备注按记录字节续读",
+      "InputOffset和文件游标不同发货漏票"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/go-csv-shipment-offset/README.md",
+      "labs/go-csv-shipment-offset/checkpoint.go",
+      "labs/go-csv-shipment-offset/checkpoint_test.go"
+    ]
   }
 ]
