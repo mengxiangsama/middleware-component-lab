@@ -6714,3 +6714,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　macOS 26.5 arm64、Docker Desktop 本地 Linux arm64 容器、MySQL 8.4.13 InnoDB/TLS、CPython 3.13.7、PyMySQL 1.1.2。运行 `python3 -B labs/mysql-order-timeout/verify_docker.py`，见[双模式结果与限制](../labs/mysql-order-timeout/README.md#release-integrity)。普通和 `-O` 模式均验证付款胜出不归还、重复关单只归还一次、第二项锁超时及两种更新零变更后整笔回滚。重试后为 10/15。另验有界补扫、退避、人工修复前置条件、并发跳锁和异常单分页。仅核查历史单，未自动补账、连接支付渠道或复跑 MQ 组合与 Linux 8.0.46 启动流程。
 
 **检索与清理**　保留并发提交的首付报表方案。Skill 格式、链接、60 场景和 1091 条标注用例通过。独立检索区分已关闭库存未还、扣款后关闭和出库登记重传。未安装或调用客户端。6 个临时实例均已移除，含旧版对照和排错实例。独立依赖、证书目录及测试进程已清理。镜像、容器、卷和网络清单与基线一致，无新增 JAR。
+
+## 2026-12-19 16:30（北京时间）· 到期提醒指向两笔订单，拒收后怎样补关
+
+**选题**　接续[关单库存核查](scenarios/order-unpaid-timeout.md#mysql-closed-holds)。旧联调函数先把正文转整数，`011` 也会匹配目标 11。原 shell 已拒绝优化模式，但直接用 `-O` 复用旧函数会跳过付款准备及漏发补扫，实测函数报告通过，独立连接却查到 12 已关、13 待付。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f6a72edc1bfca2beeee701b44ddf7668386f1f81)在事务前校验规范编号和目标，显式执行付款、补扫和核验。对照 [nats-py 2.13.0 配置](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/api.py)，纠正旧教程对排程参数的描述，改用 SDK 建流并核对服务端配置。
+
+**联调**　macOS 26.5 arm64、CPython 3.13.7、JetStream 2.15.3、nats-py 2.13.0、Docker Desktop Linux arm64 的 MySQL 8.4.13 InnoDB/TLS、PyMySQL 1.1.2。按[命令与结果](../labs/nats-mysql-order-timeout/README.md#wakeup-identity)运行 [verify_docker.py](../labs/nats-mysql-order-timeout/verify_docker.py)。正常和优化模式均验证[目标 11 正文 13 的排程及 011 直投](../labs/nats-mysql-order-timeout/verify_wakeup.py)各被拒两次，均产生耗尽告警。待确认已清零，11、13 仍待付。后续 14 正常关单，独立补扫结果为 `[11,13]`、`[]`，迟到合法消息未重复释放库存，库存保持 10/15。同步回归付款、重复排程、漏发、回滚、提交后未确认、停机补扫和同存储重启。另在普通模式为告警留存和工单示例的 `seed` 传入实际 8.4.13 版本，验过同名流重建及提交前后退出。未复跑 8.0.46 启动脚本，未验证发布鉴权、集群、真实支付或工单优化模式。
+
+**检索与清理**　Skill 格式、链接、60 个场景和 1092 条标注用例通过。独立检索区分[提醒目标与正文不符](scenarios/order-unpaid-timeout.md#wakeup-identity)、[告警工单同号异文](scenarios/order-unpaid-timeout.md#ticket-conflict)及[快递下单结果未知](scenarios/carrier-create-unknown.md)，未安装或调用客户端。含旧版对照和单独中断控制器的测试，9 个临时容器全部移除。测试进程、文件存储、证书、下载包和独立依赖已清理，镜像、容器、卷和网络清单与基线一致。
