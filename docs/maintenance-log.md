@@ -6866,3 +6866,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16/PyMySQL 1.1.2。正常/优化运行 `sh labs/mysql-payment-dual-unique/verify.sh`，现有 `sh labs/mysql-payment-notify-idempotency/verify.sh` 回归通过。O1/T2 在弱 upsert 实际推进 O1；普通 INSERT 后锁读双键，交叉与单边冲突都保留原两条 AUTHORIZED 且无待办。O3/T3 新增一次履约，原样重投不增加，改金额拒绝。Skill 结构、发现正反、60/1118 均过，无模型调用。未联调真实支付、外部队列或对新示例做并发负载。
 
 **清理**　临时 MySQL 进程与库、下载包和驱动已删，未新增 JAR/容器/镜像或改共享缓存。[教程](../labs/mysql-payment-dual-unique/README.md) · [MySQL 多唯一键 upsert](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d47fa41eea4ad1520be047742f38ca45ca1a142c)。
+
+## 2026-12-20 02:00（北京时间）· 两仓运费询价经代理取消与两种 504
+
+**选题**　[拆单询价](scenarios/carrier-quote-deadline.md#proxy-abort)已验证直连断开，仍缺少实际代理转达的证据。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df7905844986d374a7cbaddbe2555dbd37401834)复用原结算服务和两仓夹具，用 Node.js 发起请求，经真实 NGINX 对照客户端主动取消与保持连接的结果。
+
+**联调**　macOS 26.5 arm64、Node.js 22.16.0、NGINX 1.28.0、Go 1.26.11、x/sync v0.25.0。[运行命令和四组核对方法](../labs/go-errgroup-warehouse-cancel/README.md#proxy-abort)覆盖两仓都在途时的取消。两组主动取消时调用端均看到 AbortError，代理转达时结算入站取消，忽略时仍等满 2 秒。调用端保持连接时，代理先读超时与结算先到期都记 `504 504`，仅后者由结算写出 504。四组均核对两仓取消及重查 10100 分。代理用例重复三次并复跑，另验六个直连用例、vet 和带代理的全套竞态检测。仅测 HTTP/1.1 回环与合成数据，未验证真实浏览器关页、HTTP/2、多级代理或收费。
+
+**检索与清理**　快进保留并发的 MySQL 支付校验改动。Skill 格式、链接、60 个场景和 1120 条标注用例通过。独立检索区分代理取消、两种超时、直连断开和运单创建结果未知。未安装或调用客户端。测试进程已退出，清理了临时前缀、源码构建目录、独立工具链及缓存。未创建 Docker 资源，清点发现网络 ID 有变化，未操作。
