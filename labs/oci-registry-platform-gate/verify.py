@@ -153,7 +153,141 @@ def exercise(base):
 
     exercise_tree(base, images, index, publish, cli, http)
     exercise_roles(base, images, index, publish, cli, blob)
+    exercise_pairs(base, images, index, publish, cli, blob, http)
     exercise_layers(base, images, index, publish, cli, blob, http, raw_layer)
+
+
+def exercise_pairs(base, images, index, publish, cli, blob, http):
+    """Publish synthetic BuildKit-format pairs to the same isolated repository."""
+    mode = "--buildkit-pairs"
+    media = "application/vnd.in-toto+json"
+    predicate_key = "in-toto.io/predicate-type"
+    ref_type = "vnd.docker.reference.type"
+    ref_digest = "vnd.docker.reference.digest"
+    unknown = dict(os="unknown", architecture="unknown")
+    amd, arm = [desc(images[arch][0], MANIFEST, platform=dict(os="linux", architecture=arch))
+                for arch in ("amd64", "arm64")]
+
+    def call(ref, *flags, platform="linux/amd64"):
+        return subprocess.run(cli + [ref, platform, *flags], timeout=10, capture_output=True, text=True)
+
+    def reject(ref, reason, *flags, **opts):
+        result = call(ref, *flags, **opts)
+        assert result.returncode == 1 and not result.stdout, result
+        assert reason in result.stderr and "platform absent" not in result.stderr, result
+        return result.stderr
+
+    def subject(image):
+        return {"name": "lab", "digest": {"sha256": image["digest"][7:]}}
+
+    def statement(image, label="build", extra=None):
+        subjects = [subject(image)]
+        if extra:
+            subjects.append(subject(extra))
+        return dict(_type="https://in-toto.io/Statement/v0.1", subject=subjects,
+                    predicateType="https://example.invalid/" + label, predicate={"lab": True})
+
+    def layer(data, kind="build"):
+        blob(data)
+        return desc(data, media, annotations={predicate_key: "https://example.invalid/" + kind})
+
+    def sidecar(image, layers, config=None):
+        if config is None:
+            config = encode(dict(**unknown, rootfs=dict(type="layers",
+                                                       diff_ids=[x["digest"] for x in layers])))
+        blob(config)
+        body = encode(dict(schemaVersion=2, mediaType=MANIFEST,
+                           config=desc(config, CONFIG), layers=layers))
+        publish(digest(body), body, MANIFEST)
+        return desc(body, MANIFEST, platform=unknown,
+                    annotations={ref_type: "attestation-manifest", ref_digest: image["digest"]})
+
+    build = layer(encode(statement(amd)))
+    inventory = layer(encode(statement(amd, "inventory")), "inventory")
+    arm_bytes = encode(statement(arm))
+    other = layer(arm_bytes)
+    x = sidecar(amd, [build, inventory])
+    y = sidecar(arm, [other])
+    root = index("paired", amd, arm, x, y)
+    marked = dict(amd, annotations=y["annotations"])
+    index("disguised", marked)
+    reused = sidecar(arm, [other], config=images["amd64"][1])
+    for flags in ([], ["--tree"]):
+        reject("paired", "Docker reference", *flags)
+        reject("disguised", "Docker reference", *flags)
+        reject(reused["digest"], "in-toto", *flags)
+    reject(x["digest"], "invalid target", platform="unknown/unknown")
+    reject(root, "choose one", mode, "--tree")
+    print("PASS direct/tree block reference markers and in-toto report despite AMD64 config")
+
+    result = call("paired", mode, "--check-layers")
+    assert result.returncode == 0, result
+    receipt = json.loads(result.stdout)
+    assert receipt["root_digest"] == root and receipt["path"] == [root, amd["digest"]]
+    assert receipt["manifest_digest"] == amd["digest"] and len(receipt["layers"]) == 1
+    assert receipt["pairs"] == [
+        dict(image=amd["digest"], attestation=x["digest"], statements=2),
+        dict(image=arm["digest"], attestation=y["digest"], statements=1)]
+    assert receipt["audit"] == "metadata+selected-layers+buildkit-pairs"
+    swapped = index("reordered", y, amd, x, arm)
+    other_view = verify(base, REPO, swapped, "linux", "arm64", buildkit_pairs=True)
+    assert other_view["manifest_digest"] == arm["digest"] and "layers" not in other_view
+    assert other_view["audit"] == "image-metadata+buildkit-pairs"
+    print("PASS flat OCI pairs: 2 images, 2 reports, 3 statements, 1 selected layer; reordered ARM OK")
+    print("paired root", root, "selected", receipt["manifest_digest"])
+
+    duplicate = encode(statement(arm)).replace(b'"subject":', b'"subject":[],"subject":')
+    partial = dict(x, annotations={ref_digest: amd["digest"]})
+    # All cases retain an apparently valid AMD64 image.
+    cases = [
+        ([amd, arm, x], "one attestation"),
+        ([amd, arm, x, x], "duplicate digest"),
+        ([amd, arm, x, sidecar(amd, [build])], "conflicting attestation"),
+        ([amd, dict(arm, platform=amd["platform"]), x, y], "duplicate image platform"),
+        ([amd, dict(arm, platform={"os": "linux", "architecture": "s390x"}), x, y], "path conflicts"),
+        ([amd, arm, x, dict(y, annotations={})], "unresolved or duplicate"),
+        ([amd, arm, partial, y], "incomplete or conflicting"),
+        ([amd, arm, dict(x, platform=amd["platform"]), y], "incomplete or conflicting"),
+        ([amd, arm, x, reused], "attestation config"),
+        ([amd, arm, x, sidecar(arm, [build])], "statement subject"),
+        ([amd, arm, x, sidecar(arm, [other, build])], "statement subject"),
+        ([amd, arm, x, sidecar(arm, [layer(encode(statement(arm, extra=amd)))])], "statement subject"),
+        ([amd, arm, x, sidecar(arm, [layer(encode(dict(statement(arm), subject=[])))])], "missing statement"),
+        ([amd, arm, x, sidecar(arm, [layer(duplicate)])], "duplicate JSON key"),
+        ([amd, arm, x, sidecar(arm, [dict(other, size=other["size"] + 1)])], "statement length"),
+        ([amd, arm, x, sidecar(arm, [dict(other, mediaType=LAYER)])], "statement type"),
+        ([amd, arm, x, sidecar(arm, [dict(other, annotations={predicate_key: "wrong"})])], "predicate"),
+    ]
+    for fs, reason in [(None, "unsupported rootfs"), ([], "layer count"), (["bad"], "invalid DiffID")]:
+        cfg = {"os": "linux", "architecture": "arm64"}
+        if fs is not None:
+            cfg["rootfs"] = dict(type="layers", diff_ids=fs)
+        data = encode(cfg)
+        blob(data)
+        body = encode(dict(json.loads(images["arm64"][0]), config=desc(data, CONFIG)))
+        publish(digest(body), body, MANIFEST)
+        bad_arm = desc(body, MANIFEST, platform=arm["platform"])
+        bad_report = sidecar(bad_arm, [layer(encode(statement(bad_arm)))])
+        cases.append(([amd, bad_arm, x, bad_report], reason))
+
+    for i, (entries, reason) in enumerate(cases):
+        wrong = index("pair-error-" + str(i), *entries)
+        assert wrong in reject(wrong, reason, mode)
+    print(f"PASS {len(cases)} pair errors including wrong ARM subject: exit 1, empty stdout")
+
+    with http("DELETE", f"/v2/{REPO}/blobs/{other['digest']}") as response:
+        assert response.status == 202
+    error = reject(root, "HTTP 404", mode, "--check-layers")
+    assert root in error and y["digest"] in error
+    new_root = index("paired", amd, x)
+    assert new_root != root
+    new = verify(base, REPO, "paired", "linux", "amd64", buildkit_pairs=True)
+    assert new["root_digest"] == new_root and len(new["pairs"]) == 1
+    reject(root, "HTTP 404", mode)
+    blob(arm_bytes)
+    restored = call(root, mode, "--check-layers")
+    assert restored.returncode == 0 and json.loads(restored.stdout) == receipt, restored
+    print("PASS missing ARM statement blocks AMD64; retag does not repair pinned root; bytes restored")
 
 
 def exercise_layers(base, images, index, publish, cli, blob, http, raw_layer):

@@ -63,9 +63,18 @@ def descriptor(d):
 
 
 def read_json(data):
+    def unique_fields(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise GateError("duplicate JSON key")
+        return obj
+
+    def invalid_constant(_):
+        raise GateError("non-finite JSON constant")
+
     try:
-        v = json.loads(data)
-    except (UnicodeError, json.JSONDecodeError) as e:
+        v = json.loads(data, object_pairs_hook=unique_fields, parse_constant=invalid_constant)
+    except (UnicodeError, json.JSONDecodeError, RecursionError) as e:
         raise GateError("invalid registry JSON") from e
     if not isinstance(v, dict):
         raise GateError("expected JSON object")
@@ -78,13 +87,37 @@ def platform_token(value):
             and re.fullmatch(r"[a-z0-9][a-z0-9._-]*", value) is not None)
 
 
+REFERENCE = "vnd.docker.reference."
+IN_TOTO = "application/vnd.in-toto+json"
+PREDICATE = "in-toto.io/predicate-type"
+
+
+def annotations(obj):
+    values = obj.get("annotations", {})
+    if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
+        raise GateError("invalid annotations")
+    return values
+
+
+def has_reference(obj):
+    return any(key.startswith(REFERENCE) for key in annotations(obj))
+
+
+def has_statement(body):
+    layers = body.get("layers")
+    return isinstance(layers, list) and any(
+        isinstance(layer, dict) and layer.get("mediaType") == IN_TOTO for layer in layers)
+
+
 def require_image_role(body, *, direct_path=()):
     """Pause deployment for review. A subject is a relationship, not an artifact classifier."""
+    # Tree traversal already adds the root and child digests to errors.
+    prefix = f"platform unresolved at {' -> '.join(direct_path)}: " if direct_path else ""
     for field in ("artifactType", "subject"):
         if field in body:
-            # Tree traversal already adds the root and child digests to errors.
-            prefix = f"platform unresolved at {' -> '.join(direct_path)}: " if direct_path else ""
             raise GateError(f"{prefix}review {field} before deploying")
+    if has_reference(body) or has_statement(body):
+        raise GateError(prefix + "review Docker reference or in-toto layers before deploying")
 
 
 def select_direct(children, os_name, arch):
@@ -97,6 +130,9 @@ def select_direct(children, os_name, arch):
         descriptor(entry)
         if "artifactType" in entry:
             unresolved.add(f"artifactType on child descriptor {entry['digest']}")
+            continue
+        if has_reference(entry):
+            unresolved.add("Docker reference on child descriptor " + entry["digest"])
             continue
         media = entry.get("mediaType")
         if media in INDEXES:
@@ -164,8 +200,8 @@ def zstd_diff_id(compressed):
             child.stdout.close()
 
 
-def verify_layers(image, cfg, read_blob):
-    """Read small OCI layers in manifest order. No extraction or execution."""
+def layer_metadata(image, cfg):
+    """Match the ordered layer declarations to config before any blob downloads."""
     entries = image.get("layers")
     rootfs = cfg.get("rootfs")
     if not isinstance(entries, list) or not 1 <= len(entries) <= 16:
@@ -176,18 +212,26 @@ def verify_layers(image, cfg, read_blob):
     if not isinstance(ids, list) or len(ids) != len(entries):
         raise GateError("layer count differs from rootfs.diff_ids")
 
-    checked = []
+    metadata = []
     for number, (entry, expected) in enumerate(zip(entries, ids), 1):
         try:
             key, size = descriptor(entry)
-        except GateError as error:
-            raise GateError(f"layer {number}: {error}") from error
-        media = entry.get("mediaType")
-        try:
+            media = entry.get("mediaType")
             if media not in (OCI + "layer.v1.tar", OCI + "layer.v1.tar+gzip", OCI + "layer.v1.tar+zstd"):
                 raise GateError("unsupported layer type")
             if not isinstance(expected, str) or not DIGEST.fullmatch(expected):
                 raise GateError("invalid DiffID")
+        except GateError as error:
+            raise GateError(f"layer {number}: {error}") from error
+        metadata.append((key, size, media, expected))
+    return metadata
+
+
+def verify_layers(image, cfg, read_blob):
+    """Read small OCI layers in manifest order. No extraction or execution."""
+    checked = []
+    for number, (key, size, media, expected) in enumerate(layer_metadata(image, cfg), 1):
+        try:
             data = read_blob(key)
             if len(data) != size or digest(data) != key:
                 raise GateError("blob digest/length mismatch")
@@ -231,6 +275,8 @@ def inspect_tree(root, mime, obj, target, manifest, read_config, *, finish=None)
                 ref, _ = descriptor(entry)
                 if "artifactType" in entry:
                     raise GateError(f"unclassified child {ref}: artifactType on child descriptor")
+                if has_reference(entry):
+                    raise GateError(f"unclassified child {ref}: Docker reference")
                 if entry.get("mediaType") not in INDEXES + MANIFESTS:
                     raise GateError("unclassified child type")
                 child_labels = labels
@@ -281,7 +327,106 @@ def inspect_tree(root, mime, obj, target, manifest, read_config, *, finish=None)
     return finish(report, *selected) if finish else report
 
 
-def verify(base, repo, reference, os_name, arch, *, tree=False, check_layers=False):
+def check_statement(layer, target, read_blob):
+    key, size = descriptor(layer)
+    if layer.get("mediaType") != IN_TOTO:
+        raise GateError("unsupported statement type")
+    data = read_blob(key)
+    if len(data) != size or digest(data) != key:
+        raise GateError("statement length/digest mismatch")
+    statement = read_json(data)
+    kind = statement.get("predicateType")
+    if (statement.get("_type") != "https://in-toto.io/Statement/v0.1"
+            or not isinstance(kind, str) or not kind.strip()
+            or not isinstance(statement.get("predicate"), dict)
+            or annotations(layer).get(PREDICATE, kind) != kind):
+        raise GateError("unsupported statement or predicate mismatch")
+    subjects = statement.get("subject")
+    if not isinstance(subjects, list) or not subjects:
+        raise GateError("missing statement subjects")
+    for item in subjects:
+        if (not isinstance(item, dict) or not isinstance(item.get("name"), str)
+                or item.get("digest") != {"sha256": target[7:]}):
+            raise GateError("statement subject differs from referenced image")
+
+
+def inspect_pairs(root, mime, obj, target, manifest, read_config, read_blob, finish):
+    """Strict flat BuildKit lab profile. Structural correspondence only."""
+    require_image_role(obj)
+    entries = obj.get("manifests")
+    if mime != INDEXES[0] or not isinstance(entries, list) or not 2 <= len(entries) <= 16:
+        raise GateError("expected a flat OCI index with 2 to 16 entries")
+    images, reports = {}, {}
+    seen, platforms = set(), set()
+    for entry in entries:
+        ref, _ = descriptor(entry)
+        if ref in seen or entry.get("mediaType") != MANIFESTS[0] or "artifactType" in entry:
+            raise GateError("duplicate digest or unsupported child " + ref)
+        seen.add(ref)
+        label = entry.get("platform")
+        if not isinstance(label, dict):
+            raise GateError("missing child platform")
+        if has_reference(entry):
+            marks = annotations(entry)
+            image = marks.get(REFERENCE + "digest", "")
+            if (marks.get(REFERENCE + "type") != "attestation-manifest"
+                    or not DIGEST.fullmatch(image) or image in reports
+                    or label != {"os": "unknown", "architecture": "unknown"}):
+                raise GateError("incomplete or conflicting attestation descriptor " + ref)
+            reports[image] = entry
+        else:
+            platform = label.get("os"), label.get("architecture")
+            if not all(map(platform_token, platform)) or platform in platforms:
+                raise GateError("unresolved or duplicate image platform")
+            platforms.add(platform)
+            images[ref] = entry
+    if images.keys() != reports.keys():
+        raise GateError("require one attestation manifest per image")
+
+    pairs = []
+    for image, entry in reports.items():
+        ref = entry["digest"]
+        try:
+            _, _, report = manifest(ref, entry)
+            if "artifactType" in report or "subject" in report or has_reference(report):
+                raise GateError("unsupported attestation manifest markers")
+            _, config = read_config(report)
+            layers = report.get("layers")
+            if not isinstance(layers, list) or not 1 <= len(layers) <= 8:
+                raise GateError("expected 1 to 8 statement layers")
+            keys = [descriptor(layer)[0] for layer in layers]
+            fs = config.get("rootfs")
+            if (report["config"]["mediaType"] != CONFIGS[0]
+                    or (config.get("os"), config.get("architecture")) != ("unknown", "unknown")
+                    or not isinstance(fs, dict) or fs.get("type") != "layers"
+                    or fs.get("diff_ids") != keys):
+                raise GateError("attestation config mismatch")
+            for layer in layers:
+                check_statement(layer, image, read_blob)
+        except GateError as error:
+            raise GateError(f"attestation {ref} for {image}: {error}") from error
+        pairs.append(dict(image=image, attestation=ref, statements=len(layers)))
+
+    def image_config(body):
+        key, cfg = read_config(body)
+        if body["config"]["mediaType"] != CONFIGS[0]:
+            raise GateError("expected OCI image config")
+        layer_metadata(body, cfg)
+        return key, cfg
+
+    # All sidecars accounted for. Reuse the full image path/config checks,
+    # preserving the digest of the original root and never resolving its tag again.
+    image_index = dict(obj, manifests=list(images.values()))
+    result = inspect_tree(root, mime, image_index, target, manifest, image_config, finish=finish)
+    result["nodes"] += len(reports)
+    result["leaves"] += len(reports)
+    result["audit"] = ("metadata+selected-layers" if "layers" in result else "image-metadata") + "+buildkit-pairs"
+    result["pairs"] = pairs
+    return result
+
+
+def verify(base, repo, reference, os_name, arch, *, tree=False, check_layers=False,
+           buildkit_pairs=False):
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", base):
         raise GateError("lab only supports a trusted isolated loopback registry")
     if not NAME.fullmatch(repo) or not (TAG.fullmatch(reference) or DIGEST.fullmatch(reference)):
@@ -315,11 +460,11 @@ def verify(base, repo, reference, os_name, arch, *, tree=False, check_layers=Fal
         cfg = read_json(data)
         return config_digest, cfg
 
+    def read_blob(key):
+        return get(opener, base, prefix + "/blobs/" + key)[0]
+
     def finish(report, image, cfg):
         if check_layers:
-            def read_blob(key):
-                return get(opener, base, prefix + "/blobs/" + key)[0]
-
             try:
                 report["layers"] = verify_layers(image, cfg, read_blob)
             except GateError as error:
@@ -328,9 +473,16 @@ def verify(base, repo, reference, os_name, arch, *, tree=False, check_layers=Fal
             report["audit"] = "metadata+selected-layers"
         return report
 
-    if tree and not all(platform_token(token) for token in (os_name, arch)):
+    if buildkit_pairs and tree:
+        raise GateError("choose one of --tree or --buildkit-pairs")
+    if not all(platform_token(token) for token in (os_name, arch)):
         raise GateError("invalid target platform")
     root, mime, obj = manifest(reference)
+    if buildkit_pairs:
+        try:
+            return inspect_pairs(root, mime, obj, (os_name, arch), manifest, read_config, read_blob, finish)
+        except GateError as error:
+            raise GateError(f"BuildKit pair audit at {root}: {error}") from error
     if tree:
         return inspect_tree(root, mime, obj, (os_name, arch), manifest, read_config, finish=finish)
     require_image_role(obj, direct_path=(root,))
@@ -357,13 +509,16 @@ if __name__ == "__main__":
     for arg in ("url", "repo", "reference", "platform"):
         parser.add_argument(arg)
     parser.add_argument("--tree", action="store_true", help="audit all metadata paths, not runtime selection")
+    parser.add_argument("--buildkit-pairs", action="store_true",
+                        help="check flat OCI image/attestation pairs, without authenticating provenance")
     parser.add_argument("--check-layers", action="store_true",
                         help="check the selected image's small OCI tar/gzip/zstd blobs and ordered DiffIDs")
     args = parser.parse_args()
     try:
         os_name, arch = args.platform.split("/")
         report = verify(args.url, args.repo, args.reference, os_name, arch,
-                        tree=args.tree, check_layers=args.check_layers)
+                        tree=args.tree, check_layers=args.check_layers,
+                        buildkit_pairs=args.buildkit_pairs)
         print(json.dumps(report, sort_keys=True))
     except (GateError, ValueError) as error:
         parser.exit(1, str(error) + "\n")

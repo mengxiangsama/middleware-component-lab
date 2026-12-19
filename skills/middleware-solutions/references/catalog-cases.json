@@ -3084,6 +3084,24 @@
     ]
   },
   {
+    "question": "构建多架构镜像后，索引多出两个 unknown/unknown，能直接删掉它们，挑 amd64 上线吗？",
+    "index_cues": ["BuildKit索引多出unknown/unknown"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "报告注解指向 arm64，第二条 in-toto 声明却引用 amd64 镜像，流水线能交付这批构建证明吗？",
+    "index_cues": ["构建证明引用错平台镜像"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
+    "question": "这次只部署 amd64，ARM 那份证明的 blob 被清理了，为什么改标签不能修复原批次？",
+    "index_cues": ["ARM证明缺失阻断amd64交接"],
+    "scenarios": ["registry-image-platform"],
+    "evidence": ["labs/oci-registry-platform-gate/README.md", "labs/oci-registry-platform-gate/verify.py", "labs/oci-registry-platform-gate/platform_gate.py", "labs/oci-registry-platform-gate/verify.sh"]
+  },
+  {
     "question": "部署流水线拿到了批次报告的摘要，明明 config 是 linux/amd64，为什么没选到应用镜像？",
     "index_cues": ["发布标签指到批次报告"],
     "scenarios": ["registry-image-platform"],

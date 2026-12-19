@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 本地拉到了镜像，但要部署的目标仓库可能没有 amd64，或 tag 被覆盖到其他构建。检查本地平台、远端 tag 和远端镜像内容是三件事。
 
-**建议怎么使用？** 先查目标节点及调度约束，再查部署目标 registry 的 tag。扁平索引先定位目标平台的子 manifest，单 manifest 可直接读取。两种情况都先核对[发布标签与制品用途](#artifact-review)，再查镜像配置。如果外层还有未解析的分支，先暂停自动发布，按[固定根摘要逐层核对](#tree-audit)后再决定是否补推。若清单仍在但层拉取失败，检查[所选平台的镜像层](#selected-layers)。
+**建议怎么使用？** 先查目标节点及调度约束，再查部署目标 registry 的 tag。扁平索引先定位目标平台的子 manifest，单 manifest 可直接读取。索引里出现 BuildKit 随附证明时，先看[未知平台与镜像配对](#buildkit-pairs)。两种情况都先核对[发布标签与制品用途](#artifact-review)，再查镜像配置。如果外层还有未解析的分支，先暂停自动发布，按[固定根摘要逐层核对](#tree-audit)后再决定是否补推。若清单仍在但层拉取失败，检查[所选平台的镜像层](#selected-layers)。
 
 | 选项 | 适合哪些情况 | 证据 |
 | --- | --- | --- |
@@ -53,6 +53,17 @@ sh labs/oci-registry-platform-gate/verify.sh
 ```
 
 **2026-12-16 实测**　Distribution 3.0.0 回环仓库中，13 个需复核的引用分别用默认和全树模式检查，均退出 1 且标准输出为空。标签改回普通镜像后恢复，旧报告摘要仍被拦截。另验只在 ARM 分支正文标注报告时，默认模式能选中 amd64，但只有全树模式发现该报告。[数据和断言](../../labs/oci-registry-platform-gate/verify.py) · [前后对照、命令与证据](../../labs/oci-registry-platform-gate/README.md#artifact-review)。未测试无标记制品识别、签名验证或实际容器启动。
+
+<a id="buildkit-pairs"></a>
+## BuildKit 多了 unknown/unknown，能跳过它直接部署 amd64 吗？
+
+**先查这份交付是否约定每个平台都有随附证明。** 未知平台可能是证明清单，也可能是残缺的镜像描述。既不能凭它判定缺少 amd64，也不能直接忽略。即使报告复用了 amd64 配置，也不要把报告的摘要当成部署目标。
+
+- 普通镜像沿用[用途复核](#artifact-review)。[检查器](../../labs/oci-registry-platform-gate/platform_gate.py)默认和全树模式遇到 Docker 引用标记或读到 in-toto 层时都会暂停。嵌套索引查[整棵树](#tree-audit)。
+- 发布方约定扁平 OCI 索引、每个平台一份 BuildKit 格式的证明清单时，复制完镜像后用 `--buildkit-pairs`。按原根摘要把每个镜像与报告一一对应，逐条核对声明中的所有 subject 是否指向该镜像。成功后看 `manifest_digest` 选镜像，用 `pairs` 查关联报告。需回读所选镜像的小层时再加 `--check-layers`。
+- 这是整批核对。实测 ARM 声明缺失会阻断 amd64 交接。并发清理后保留根和报告摘要，补回原字节后按原根重试。标签指向另一批次无法修复旧引用。若只核对一份已批准的镜像摘要，不能据此宣称整批证明齐全。
+
+按[环境、命令和输出](../../labs/oci-registry-platform-gate/README.md#buildkit-pairs)，从根目录运行 `sh labs/oci-registry-platform-gate/verify.sh`。2026-12-20 在 macOS arm64、Go 1.24.2、Python 3.13.7、Distribution 3.0.0 上[真实回环验证](../../labs/oci-registry-platform-gate/verify.py)。两份镜像、两份报告、三条声明正确对应，20 组异常均退出 1 且未输出部署摘要。使用合成数据，未运行 BuildKit 构建、验证证明真伪或启动容器。
 
 <a id="selected-layers"></a>
 ## 平台和 config 都查得到，为什么拉取镜像层还会报 404？

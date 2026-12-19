@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** ACK 节点需要 linux/amd64。目标仓库的同名 tag 可能只剩 arm64，也可能把 amd64 放在内层索引里。把后者误判为缺架构会导致无谓重建。另有一个直接匹配时，忽略未核实的分支还可能错误放行。
 
-**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。单 manifest 先核对[制品用途](#artifact-review)，再验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。交付前可[回读选中镜像的层](#selected-layers)，另行确认节点所需 CPU 变体和运行能力。
+**建议怎么使用？** 在发布后、部署前核对**目标仓库**。对于描述完整的扁平索引，只接受一个直接匹配，并校验对应 manifest 和 config。遇到随镜像发布的构建证明，先核对[镜像和声明的对应关系](#buildkit-pairs)。单 manifest 先核对[制品用途](#artifact-review)，再验 config。遇到[嵌套或描述不全](#unresolved-platform)时暂缓自动部署，按[根摘要逐层查证](#tree-audit)。交付前可[回读选中镜像的层](#selected-layers)，另行确认节点所需 CPU 变体和运行能力。
 
 1. 从已有授权的发布环境查节点标签，例如 `kubectl get nodes -L kubernetes.io/arch`，确认实际会调度到哪个架构。若节点混合，明确全架构需求，或相应约束调度。用 `docker buildx imagetools inspect TARGET/REPO:TAG` 查远端，不用本地 `docker image inspect` 代替；对单 manifest 还要使用当前 OCI 客户端读取该 digest 的 config。这样才能分开网络失败、找不到 tag、没有目标平台及 metadata 不一致。
 2. 通过后以受验证的索引摘要部署多架构，或在既定平台的调度约束下 pin 子 manifest 摘要。摘要必须来自 **目标** repo；只剩 tag 而发行仓库清理了旧摘要时仍不能拉取。真正发布前仍需签名、权限、层完整性以及实际拉取/启动验证。
@@ -145,6 +145,59 @@ PASS retag selects image; pinned report still blocked despite identical AMD64 co
 本次只验证元数据交接。未验证无标记制品的内容分类、签名、构建证明真伪、云端仓库、容器拉取或启动。普通镜像也使用合成层。需要检查实际启动时另见[入口执行对照](#entrypoint-linux-exec)。
 
 [OCI manifest](https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md) · [索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md) · [描述符](https://github.com/opencontainers/image-spec/blob/v1.1.1/descriptor.md) · [Distribution 源码](https://github.com/distribution/distribution/tree/9ed95e7365224025ee89365e12cf128e1f1bf965) · [回到业务场景](../../docs/scenarios/registry-image-platform.md#artifact-review)
+
+<a id="buildkit-pairs"></a>
+
+## 构建后多了两份 unknown/unknown，交接时怎样找到对应的镜像？
+
+**解决什么业务问题？** 两个平台一起发布，目标仓库里却有四个子项。除了 amd64 和 arm64，另两份可能是 BuildKit 附带的构建证明。直接丢弃未知项会漏掉错配。反过来，证明若被误标为 amd64 或复用镜像配置，单看平台会把报告交给部署步骤。
+
+**建议怎么使用？** 先问发布方是否约定每个镜像都附带一份证明清单。明确采用下述扁平格式时，在镜像复制完毕、填写部署参数之前，用 `--buildkit-pairs` 对整批进行结构核对。合格后从 `manifest_digest` 取所选平台的镜像摘要，按 `pairs[].image` 找到对应的 `attestation` 供后续审查。保留根摘要，在可信发布记录、签名、平台限制和拉取试启动都满足项目要求后再发布。
+
+| 上游实际格式 | 选法与取舍 |
+| --- | --- |
+| 普通镜像，或只知道有不明附加项 | 用默认模式，已知用途标记会使检查暂停。读取到 `vnd.docker.reference.*` 描述符注解或含 in-toto 层的清单时，不交出报告摘要。不能推断未知项一定是证明。 |
+| 每个平台一份随附证明，符合下面的约定 | 使用配对模式。它多读取所有报告、配置与声明正文。即使仅选 amd64，另一平台的证明不全也会阻断整批。 |
+| 嵌套索引、带 `artifactType` 或 `subject` 的其他格式 | [全树检查](#tree-audit)可用于核对镜像路径。[用途复核](#artifact-review)仍需另查发布记录。这些格式不在配对模式范围内，不能改掉标记强行通过。 |
+
+### 如何检查
+
+[检查器](platform_gate.py)的 `inspect_pairs` 采用比通用 OCI 格式更窄的约定。与发布方核对以下条件。
+
+1. 扁平 OCI 根索引有 2 至 16 个子项。每个镜像有明确且唯一的 OS 与架构组合。每份证明的描述符标为 `unknown/unknown`，`vnd.docker.reference.type` 为 `attestation-manifest`，`vnd.docker.reference.digest` 指向同一根内唯一的镜像 manifest。逐一检查两端，不能按数组位置、config 或层摘要关联。
+2. 回读所有清单和配置，核对描述符长度与摘要。按本例的 BuildKit 兼容格式，证明配置也是 `unknown/unknown`，其 DiffID 列表等于 1 至 8 个未压缩声明层的有序摘要。每层都是 `application/vnd.in-toto+json`。逐个读取 Statement v0.1，核对非空的 subject 列表，每个 subject 的摘要都必须是同一镜像的 SHA-256。若层上声明了谓词类型，检查与正文是否一致。重复 JSON 字段拒绝。上游允许 subject 指向内部对象时，需要另行约定。
+3. 所有镜像都核对平台、配置、层描述符和 DiffID 数量与格式。每个镜像限定 1 至 16 个小型 OCI tar、gzip 或 zstd 层，单个描述符和响应上限 4 MiB。`--check-layers` 另下载并核对**所选镜像**的[实际层内容](#selected-layers)。其他平台若也要发布，需要逐个选择检查。
+
+### 运行与核对
+
+按[环境准备](#registry-setup)在仓库根运行。第一条命令即会创建临时回环仓库、上传样例并核对退出状态与返回内容。第二条命令另外回归 zstd，需要本机有 zstd 命令。
+
+```sh
+sh labs/oci-registry-platform-gate/verify.sh
+LAB_VERIFY_ZSTD=1 sh labs/oci-registry-platform-gate/verify.sh
+```
+
+若已准备自己的可信回环测试实例，`REGISTRY` 为带端口的 `http://127.0.0.1` 地址，`REPO` 为测试仓库名，`ROOT` 为已核准的索引摘要。下面是[自动验收](verify.py)中调用的只读接口。配对与 `--tree` 互斥。
+
+```sh
+python3 -B labs/oci-registry-platform-gate/platform_gate.py \
+  "$REGISTRY" "$REPO" "$ROOT" linux/amd64 --buildkit-pairs --check-layers
+```
+
+**2026-12-20 实测**　macOS 26.5 arm64、Go 1.24.2、Distribution 3.0.0、Python 3.13.7。真实 Registry 收发合成 OCI 索引、清单、层和声明。原直接检查与全树检查在两组误标输入上均交出了摘要。现在两种模式均暂停。新模式对换序的索引也能按摘要选中正确镜像。
+
+```text
+PASS direct/tree block reference markers and in-toto report despite AMD64 config
+PASS flat OCI pairs: 2 images, 2 reports, 3 statements, 1 selected layer; reordered ARM OK
+PASS 20 pair errors including wrong ARM subject: exit 1, empty stdout
+PASS missing ARM statement blocks AMD64; retag does not repair pinned root; bytes restored
+```
+
+在 `exercise_pairs` 中核对 `path` 的首尾分别是原根和 amd64 镜像，`pairs` 中两份报告分别有 2 和 1 条声明。第二条声明或同一声明里的第二个 subject 指错镜像、另一平台的配置缺失 rootfs、注解不完整、报告重复等都未交付摘要。另用 Zstandard CLI 1.5.7 回归[压缩层的回读与截断拦截](#selected-zstd-layers)。
+
+失败时退出 1，标准输出为空。整批检查期间只解析一次根引用。若清理与发布并发，保留出错的原根、报告与镜像摘要。实测删除 ARM 声明后请求 amd64 也报 404。改指新的单平台标签无法修复原根，补回原字节后按原根复查，完整返回与首次一致。只读复核可重复执行，内容变更要以新的根重新验收。
+
+此处只检查声明指向的对象。示例没有调用 BuildKit 构建、验证签名或证明来源，没有判定 SBOM 或 provenance 的内容是否真实完整，也未测试云仓库和容器启动。格式依据见 [BuildKit v0.20.2 存储示例](https://github.com/moby/buildkit/blob/v0.20.2/docs/attestations/attestation-storage.md)、[清单写入实现](https://github.com/moby/buildkit/blob/v0.20.2/exporter/containerimage/writer.go)、[Docker 存储说明](https://docs.docker.com/build/metadata/attestations/attestation-storage/)和 [OCI 1.1.1 索引](https://github.com/opencontainers/image-spec/blob/v1.1.1/image-index.md)。
 
 <a id="selected-layers"></a>
 

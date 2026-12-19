@@ -4,6 +4,8 @@
 
 发布标签可能指到报告时，先[核实将要部署的 manifest](../scenarios/registry-image-platform.md#artifact-review)。[回环对照](../../labs/oci-registry-platform-gate/README.md#artifact-review)中，报告和镜像使用同一个 amd64 config，改回正确标签后仍可按原摘要区分两者。
 
+索引多出 `unknown/unknown` 时，查[BuildKit 格式的证明与平台镜像配对](../scenarios/registry-image-platform.md#buildkit-pairs)。回环示例核对声明指向的镜像摘要，未验证构建来源。
+
 若清单可读、拉取层却报 404，按[发布时的根摘要回读镜像层](../scenarios/registry-image-platform.md#selected-layers)。重新压缩可能保留 DiffID 却改变仓库中的文件摘要。 [zstd 小层实测](../scenarios/registry-image-platform.md#selected-zstd-layers)进一步区分仓库字节摘要与解压 DiffID。
 
 若元数据已匹配、但入口仍报启动错误，见 [Registry 通过后的脚本与 helper 核对](../scenarios/registry-image-platform.md#entrypoint-linux-exec)。Linux 主机的直接执行对照不能替代目标容器的冒烟测试。
