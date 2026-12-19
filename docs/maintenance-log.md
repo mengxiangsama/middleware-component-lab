@@ -6978,3 +6978,11 @@ OpenAI 云电脑 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 / PyMySQL 1.1
 **联调与回归**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 TLS 和 ClickHouse 22.8.21.38 MergeTree。三次运行 `python3 -B -u labs/mysql-clickhouse-card-price/check_docker.py`，[核对命令和证据](../labs/mysql-clickhouse-card-price/README.md#checked-backfill)覆盖第五位非零整批拒绝、末尾零和正负边界。第二行触发约束后首行仍在，拒绝原表追加，新表重跑四行一致。变动额保留来源的 0.0098，未用端点相减得到的 0.0100 替代。行数相同的重复漏行和合计相同的金额互换均被识别。复跑原例扩列、混合精度和八位整数用例。仅验证独占表与合成小批，未测在线迁移、分片、并发切换和真实报表。原 Linux 启动脚本只查语法。
 
 **检索与清理**　快进保留并发的发货单 JSON 聚合改动后复验。Skill 格式、链接、61 个场景及 1149 条标注用例通过。独立检索可区分回填核账、旧值丢失和日末估值，未安装或调用客户端。测试进程已退出，本轮 12 个容器已移除，私有驱动、探针和合并临时文件已清理，保留已有镜像。
+
+## 2026-12-20 07:30（北京时间）· 活动停领删了缓存，旧入口为什么又回来了？
+
+**选题与修复**　原例只验证 Memcached 的 30 天过期边界，缺少[停领、改版与原请求重试](scenarios/coupon-claim-quota.md#campaign-cache)的接入证据。在这台 Mac 上，原构建命令用 `sha256sum -c` 读标准输入失败。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0dba7ad77afceb5636a340986c1c0acdbe617d6d)改用 Python 核对相同的三个固定摘要。展示按活动版本查文案，领取在 SQLite 写事务中先找原券，再判断新发资格。
+
+**联调与回归**　macOS 26.5 arm64、CPython 3.13.7、Memcached 1.6.46、SQLite 3.50.4。运行 `bash labs/memcached-coupon-expiry/verify.sh` 及两次独立执行最终验证程序，见[命令、结果与核账](../labs/memcached-coupon-expiry/README.md#campaign-cache)。45 天相对秒写成功立即未命中，绝对截止可读回。运营持锁停领时新领遇忙，停领提交后无版本键被慢查询写回，重试仍拒发。原请求查回券 1。重开后第 1 版旧页被拒，改用第 3 版取得券 2。另验漏升版、停领回滚、命中时缩短截止、自然到期、重开文件核账，以及错误摘要和优化模式拒绝。仅单文件、双连接合成时序与每人一张，未覆盖 MySQL 总量、多发布者、真实网络丢包或终端。
+
+**检索与清理**　Skill 文件格式、链接、61 个场景与 1154 条标注用例通过。独立检索区分活动停领与已领券到期，未安装或调用客户端。五次临时 Memcached 确认退出，数据库、构建产物与下载归档已移除。本轮未创建 Docker 资源，基线对比发现网络 ID 一增一减，未干预。
