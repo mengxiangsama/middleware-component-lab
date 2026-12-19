@@ -6962,3 +6962,11 @@ OpenAI 云电脑 Debian 13 x86_64 / OpenJDK 21.0.13.1；`timeout 12s java labs/j
 **联调与回归**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。见[命令、结果和限制](../labs/nats-jetstream-sqlite/README.md#reward-audit)。未订阅通知时，四条发布分别缺隔离、未见入账、首笔匹配、换号匹配，只有一笔 20 分。补存隔离并另行重发核准订单后两笔共 120 分。还验证了在途别名、批内矛盾、缺首笔绑定、并发写入时的只读快照、原文缺号和同名重建。删除奖励流水的反例中，新号最初被误判为未见，补查旧回执后新旧号均提示查账。五个新增测试连续两遍和竞态检测通过，全包 14 个顶层测试及 go vet 通过。合成支付、回环单节点，未验证生产清单、告警归档或保留原创建时间的克隆。
 
 **检索与清理**　Skill 格式、链接、61 个场景和 1144 条标注用例通过。独立检索核对了换号未绑定、漏收告警和同单换人，未安装或调用客户端。测试进程已退出，文件流、SQLite 文件和本轮独立 Go 缓存均已清理。未创建 Docker 资源，未干预其他网络变化。
+
+## 2026-12-20 07:00（北京时间）· MySQL 发货单有序明细数组
+
+同步 main、根 README、组件入口、Skill、发货分页及 jOOQ/H2 相关例程、近期提交。补真实 MySQL 数据库内聚合完整明细与空单语义，避免把 H2 语法当 MySQL 保证。参考 MySQL 8.0 聚合与默认帧、8.0.46 官方窗口 JSON 测试。
+
+OpenAI 云电脑 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 / PyMySQL 1.1.2，真实回环 TLS 实例。隔离下载固定包后，复用本轮 LAB_MYSQL_ROOT、LAB_LIBAIO_DIR、LAB_PYMYSQL_DIR，运行 `sh labs/mysql-shipment-json-details/verify.sh` 及 `PYTHONOPTIMIZE=1` 复跑。101 三行 10/20/30、1000 分，两条相同 SKU 未合并，前导零与十九位运单保留；102 空数组，103 下一页，另一租户不混入。错误默认帧首行只有 10，LEFT JOIN 补位聚合为 [null]。只验单查询及合成数据，无生产、驱动映射、跨页快照或性能验证。
+
+`git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1145 用例通过，未调用模型。MySQL 实例、数据库及本轮下载包和驱动已清理，无残留 mysqld；临时发现链接和空目录已清，JAR 和基线一致；无 Docker/镜像/容器、未改共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b637929d9e9213943d560ef8b2162501f7a37ad4)。
