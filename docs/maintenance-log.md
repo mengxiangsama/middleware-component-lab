@@ -6954,3 +6954,11 @@ OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、tzdb 2026f。运行 `jav
 OpenAI 云电脑 Debian 13 x86_64 / OpenJDK 21.0.13.1；`timeout 12s java labs/jdk-quote-flight-ownership/Verify.java` 三次通过。实际单线程回调执行器在第 2 次已登记后交付旧回包。按键删除触发第 3 次；按登记对象原子删除只发起 2 次，并拦住旧定时通知。原等待者超时，正常两名等待者收到修订 2、1200 分。仅本地合成报价、逻辑发起分支，不含 HTTP、实际计费、压测、多实例与缓存发布。
 
 `git diff --check`、Skill 元数据、空目录和项目发现及目录核对通过（61 场景、1140 条用例），未调用模型。执行器关闭，临时发现链接及空白目录已移除，无保留 CLASS、JAR 增量或共享缓存改动；无 Docker、镜像及容器增量，仅使用云电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b7518313f2dffce9fae60b09d41eb1be1863fc6c)。
+
+## 2026-12-20 06:30（北京时间）· 错过上限告警，支付积分待确认数为零，哪些订单需要核查？
+
+**选题**　[订单送积分](scenarios/paid-order-reward.md#reward-audit)原先按在线通知找回坏消息。值班端离线时，已发未确认和写入失败都可能耗尽重试。[本轮示例](https://github.com/mengxiangsama/middleware-component-lab/commit/ac17b902d993e04cf5477b9fe99dac06577b71ec)按预先记录的流创建时间和发布区间，核对同一份账本快照。核查不推进消费，也不自动发分。
+
+**联调与回归**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。见[命令、结果和限制](../labs/nats-jetstream-sqlite/README.md#reward-audit)。未订阅通知时，四条发布分别缺隔离、未见入账、首笔匹配、换号匹配，只有一笔 20 分。补存隔离并另行重发核准订单后两笔共 120 分。还验证了在途别名、批内矛盾、缺首笔绑定、并发写入时的只读快照、原文缺号和同名重建。删除奖励流水的反例中，新号最初被误判为未见，补查旧回执后新旧号均提示查账。五个新增测试连续两遍和竞态检测通过，全包 14 个顶层测试及 go vet 通过。合成支付、回环单节点，未验证生产清单、告警归档或保留原创建时间的克隆。
+
+**检索与清理**　Skill 格式、链接、61 个场景和 1144 条标注用例通过。独立检索核对了换号未绑定、漏收告警和同单换人，未安装或调用客户端。测试进程已退出，文件流、SQLite 文件和本轮独立 Go 缓存均已清理。未创建 Docker 资源，未干预其他网络变化。
