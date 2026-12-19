@@ -6613,3 +6613,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 两次完整入口通过。覆盖清单漏行、重复、目标互换、未知付款整批回滚、旧读快照、重开后换序重放。旧口径、补录撤销、注册日与账号归属回归通过。未提供独立清单时无法识别上游已改成合法文本的错号。未验真实审批、退款、跨库或 BI 切换。
 - Skill 元数据、链接和新增锚点通过，60 个场景、1069 个标注用例。另按流程区分错撤、会员合并与实际退款，抽查订单漏关和发货单分页。未安装或调用客户端。
 - 本轮进程已退出，临时文件库、旧代码副本、下载包和测试依赖已清理。Docker 仅清点，未操作已有或并发资源。推送后的检查与清理记入本机活动日志。
+
+## 2026-12-19 10:00（北京时间）· MySQL 运费补录只允许精确重放
+
+- **选题：** 库内运费补写比较 REPLACE 与定向 UPDATE，但未实测把 INSERT IGNORE 当作导入去重会吞掉金额错误。以账单文本键和整数分拆开原样重放与更正。查阅 [MySQL INSERT](https://dev.mysql.com/doc/refman/8.0/en/insert.html)、[严格模式](https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html)及 [8.0.46 上游回归](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/mysql-test/t/strict.test)。
+- **实测：** OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS，`sh labs/mysql-freight-replay-strict/verify.sh` 两次通过。严格会话下 IGNORE 仍把冲突 1062、非法金额 1366 降为警告，坏行写 0。普通 INSERT 拒绝坏值。校验版先拒绝坏批，同号改金额连已插首行一起回滚；修正后独立连接读到三票共 2,050 分（含真实零），换序重放新增 0。只测合成增量，未验写并发、账单源、真实结转或提交结果不明。
+- **检索与清理：** 60 场景、1070 个目录案例、Skill 静态和发现有无通过，不代表模型调用。两个临时 MySQL 进程、数据和下载均清理；JAR 基线不变，无 Docker 或镜像下载；共享缓存不动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ed74857a7a2508e9ada1362e30fddfac21f46fac)。
