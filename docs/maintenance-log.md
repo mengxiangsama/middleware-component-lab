@@ -6794,3 +6794,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **验证**　macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。[命令与结果](../labs/pandas-effective-price-at-order/README.md#withdrawal)及[独立回放](../labs/pandas-effective-price-at-order/verify_withdrawal.py)使用合成订单和内存 CSV。第 7 秒追溯撤价后，下单差额仍为 0、10 分，复核差额留空。第 20 秒的更正使这两行复核差额变为 40、50 分，后续零元和西仓未变。六组错误输入到达截止点时均拒绝整批。新回放逐行核对 832 次，普通与优化模式一致。原生效时间和 1056 次逐行回归通过。另验证含空值的报价列指定类型后保留大整数和 SKU 前导零。只验按仓和 SKU 暂停报价，未验证作废单条修订后回退、线上接收日志、并发发布或实际退差。
 
 **检索与清理**　保留同期运费格式校验改动后，Skill 格式、内部链接、60 个场景和 1105 条标注用例通过。独立检索区分追溯撤价、指定修订回退缺口和结算核券。未安装或调用客户端。进程已退出，临时虚拟环境已清理。Docker 仅清点，网络集合变化未干预。
+
+## 2026-12-19 22:00（北京时间）· Go 发货 CSV 按记录断点续读
+
+**选题**　已有 CSV 行复用和 XLSX 文件续传，缺少多行备注的 CSV 在业务逐票登记后能重开续读的证据；较少覆盖的 Go 标准库可直接复现。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、Go 1.27.5，以 `GO111MODULE=off go test -count=2 -v ./labs/go-csv-shipment-offset` 两轮各两项通过；已有 `GO111MODULE=off go test -count=1 ./labs/go-csv-shipment-row-reuse` 回归通过。CRLF/中文多行首票结束于 48 字节，而底层指针已到末尾 83；按解析器相对位置换算绝对字节并逐票重开，保持 000042/000043/000044 共 7 件；等长替换文件、坏件数和坏引号拒绝推进。Skill 结构、发现正反、目录 60/1106 通过，无模型调用。未验数据库提交窗口、断电或远端 Range。
+
+**清理**　Go 包、仅本轮编译/运行缓存、测试文件已删；无 JAR/镜像，环境无 Docker，不改共享缓存。[教程](../labs/go-csv-shipment-offset/README.md) · [Go 官方 InputOffset](https://pkg.go.dev/encoding/csv#Reader.InputOffset) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca65e3f9aed8fa4ca86182f64a30811200eea138)。
