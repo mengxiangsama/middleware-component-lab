@@ -6746,3 +6746,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、IANA 2026c。以 UTC 和 Asia/Tokyo 分别运行 `python3 -B labs/zoneinfo-dock-local-time/test_booking_time.py`（各 3 项），旧 `python3 -B labs/zoneinfo-shipment-repeated-hour/verify.py` 回归通过。洛杉矶 02:30 跳时不静默挪至 03:30；回拨 01:30 可选 08:30–09:00 或 09:30–10:00 UTC，错偏移拒绝；上海 09:00 正常转 01:00 UTC，相邻时段边界吻合。Skill 结构、发现正反、目录 60 场景/1096 用例通过，无模型调用。未写预约数据库、未验证容量争抢或未来区划变化。
 
 **清理**　无残留解释器生成物或测试文件，临时发现目录和检出按轮清理；无 JAR 变化、无 Docker/镜像、无共享依赖变更。[运行教程](../labs/zoneinfo-dock-local-time/README.md) · [zoneinfo 官方文档](https://docs.python.org/3.12/library/zoneinfo.html#using-zoneinfo) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/16990edbf92a92539d8a5c3a81d9f2a22ac897f8)。
+
+## 2026-12-19 19:00（北京时间）· MySQL 缺失佣金费率不串上一笔
+
+**选题**　已有按付款规则版本、取整及结算回放；补齐同连接查无费率保留旧变量的计提故障，区分未配置和确认为零。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16 / PyMySQL 1.1.2，经回环 TLS。两次 `sh labs/mysql-commission-missing-rate/verify.sh`、一次优化模式及 `sh labs/mysql-commission-settlement/verify.sh` 回归通过。同一连接 SELECT INTO 查无行报 1329 仍留 200 基点，导致 B 对照误计 200 分；标量赋值变 NULL。普通结果集严格区分缺失与显式零：B 无回执，C 有零决定无待结算，A 只有 200 分，旧号返回原值、改金额重投拒绝。Skill 结构、发现正反、目录 60/1097 通过，无模型调用。没有接生产、连接池、历史费率区间和多写者。
+
+**清理**　测试实例已分别退出，临时数据、MySQL/libaio 包及本轮驱动已删，JAR 基线相同；无 Docker/镜像、不改共享缓存。[教程](../labs/mysql-commission-missing-rate/README.md) · [MySQL SELECT INTO](https://dev.mysql.com/doc/refman/8.0/en/select-into.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eef6ac8daf2bf7e961da73925ae40ce6eb5f7b1d)。
