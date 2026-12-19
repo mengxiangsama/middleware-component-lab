@@ -9469,5 +9469,20 @@
       "labs/zstd-warehouse-frame-boundaries/publish_csv.py",
       "labs/zstd-warehouse-frame-boundaries/test_publish_csv.py"
     ]
+  },
+  {
+    "question": "jq 核对发货 JSON 时 19 位运单号加零后合并，总件数正确还可能换错票，怎样发布前核对？",
+    "index_cues": [
+      "jq发货清单长运单号加零合并",
+      "发货JSON总件数正确却换错运单"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/jq-shipment-manifest-keys/README.md",
+      "labs/jq-shipment-manifest-keys/gate.jq",
+      "labs/jq-shipment-manifest-keys/verify.sh"
+    ]
   }
 ]

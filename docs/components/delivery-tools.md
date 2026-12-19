@@ -108,6 +108,8 @@ Java 服务可在 Maven `validate` 阶段启用 `dependencyConvergence`，构建
 
 发布门禁不只检查所有返回项，还要确认所有预期项确实返回。运行 [jq 仓库发布门禁](../../labs/jq-warehouse-rollout-gate/README.md)，对照空集合、版本和实例重复对退出码的影响。
 
+对于小批量发货 JSON，jq 在登记前核对每票的仓区、文本编号和件数。运行 [发货 JSON 运单逐票核对](../../labs/jq-shipment-manifest-keys/README.md)，对照长编号做浮点运算后合并、总件数正确仍换错票。
+
 ## Git bisect
 
 把重现业务回归的固定脚本放在被二分的工作树外，自动对比好坏版本。[优惠券边界二分](../../labs/git-bisect-coupon-boundary/README.md)核对精确定位与中间版本不可测时的候选结果。

@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 本库证据 |
 | --- | --- | --- |
 | DuckDB 核对 CSV 与独立出库清单 | 单个承运账户、每票一行、单发布者。适合完整快照报表，不能代替交运登记 | [等量换单、错仓和回滚](#csv-manifest) |
+| jq 核对 JSON 与独立出库清单 | 小批量、同一承运账户、每票一行；数字或丢零编号不放行 | [文本运单逐票校验](#json-waybill-manifest) |
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
 | 明确模板版本并拒绝重复表头 | 同名列无法安全推断；先反馈两个坐标，拿到有区分的表头再导入 | [合成中文模板到 MySQL](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)；无供应商原件或 EasyPOI 验证 |
 | Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
@@ -242,3 +243,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 zstd 可在末尾报错之前写出正文；Bash 的默认退出码只跟最后一段。先暂存，等 zstd 自己退出 0，再按批准清单逐票比对，最后才替换现行文件。单用 `pipefail` 不能回滚已写内容，单用 `zstd -t` 或总件数也发现不了错票。
 
 [命令和实测](../../labs/zstd-warehouse-frame-boundaries/README.md#cli-publication-gate) · [本机暂存发布](../../labs/zstd-warehouse-frame-boundaries/publish_csv.py) · [管道与清单对照](../../labs/zstd-warehouse-frame-boundaries/test_publish_csv.py)。坏尾仍输出 7，完整错票也得 7，两种都保留旧版 1 件；只有正确两票 7 件才发布。未测外部存储或并发。
+
+<a id="json-waybill-manifest"></a>
+
+## JSON 运单快照：字面值看起来正确也不能按数字去重
+
+JSON 上游将两个相邻的 19 位运单号按数字输出。实测 jq 1.7 直读能区分，但对数字做 `+ 0` 后合并成一个；件数相加仍是 7。适配层直接输出文本，jq 在登记前按独立批准清单核对「仓、票、件」，拒绝数字编号、丢零、等量换票或错仓。真实 jq 通过样本结果为 3 票、7 件；未接承运商或数据库。
+
+[教程](../../labs/jq-shipment-manifest-keys/README.md) · [校验过滤器](../../labs/jq-shipment-manifest-keys/gate.jq) · [可运行对照](../../labs/jq-shipment-manifest-keys/verify.sh)
