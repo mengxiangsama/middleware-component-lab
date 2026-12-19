@@ -2,6 +2,8 @@
 
 **解决什么业务问题？** 仓库列表一行代表一张发货单，一单可以没有运单，也可以有多条运单。先连明细再分页，会让同一张单占掉多个名额，甚至把一单的运单拆到两页；费用也可能重复累计。
 
+只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
+
 **建议怎么使用？** MySQL 8.0/InnoDB 先选满足仓区、权限和查询条件的发货单，再按创建时间和发货单 ID 分页，最后只为当页补齐运单。总数与费用从同一批符合条件的发货单计算；按某个运单号找单但仍要看完整明细时，用 `EXISTS` 筛单，不要在展开运单的连接上过滤。
 
 | 方案 | 适用条件与取舍 |
@@ -129,10 +131,31 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 
 2026-12-18 真实 MySQL 8.0.46/HikariCP 7.1.0 实测：回滚、提交和归还后独立会话仍拿不到；同会话重入后仅释放一次也不行。修正后失败不留行或锁，另一连接产出且只产出一行 ¥12.50。[依赖、运行命令、边界](../../labs/mysql-hikari-report-named-lock/README.md) · [事务及锁断言](../../labs/mysql-hikari-report-named-lock/Verify.java) · [隔离启动器](../../labs/mysql-hikari-report-named-lock/verify.py) · [脚本](../../labs/mysql-hikari-report-named-lock/verify.sh)。
 
+<a id="tracking-patches"></a>
+
+## 撤掉旧面单后只改了备注，为什么导出又出现旧号？
+
+**先问每条记录是完整状态还是只发改动。** 若只查一单且业务库已有可信当前值，直接读权威行。需要从一批历史事件还原发货列表时，先按来源协议还原每票的当前值，再用于筛选或导出。创建请求没有回包时应去[查原承运引用](carrier-create-unknown.md)。
+
+| 来源与取舍 | 接入与实测 |
+| --- | --- |
+| 只发改动，缺字段保留原值，明确 null 撤号 | DuckDB 先保留字段存在性，再按运单字段最后一次出现的修订取值。必须有完整历史或可靠基线。见[增量方案](../../labs/duckdb-shipment-patch-presence/README.md#duplicate-tracking)、[入库](../../labs/duckdb-shipment-patch-presence/ingest.py)、[约束](../../labs/duckdb-shipment-patch-presence/schema.sql)、[查询](../../labs/duckdb-shipment-patch-presence/project.sql)和[批次验证](../../labs/duckdb-shipment-patch-presence/verify_batch.py)。 |
+| 每版都给出当前值，允许空号 | 本地核对可用 DuckDB 的 `arg_max_null`，保留最新空值与修订号。只能判断当前无号，不能凭空值推断撤号原因。见[全量方案](../../labs/duckdb-shipment-cleared-label/README.md)、[查询](../../labs/duckdb-shipment-cleared-label/project.sql)和[核对程序](../../labs/duckdb-shipment-cleared-label/verify.py)。 |
+| 已有 ClickHouse 且状态和单号需要对应同一版 | 使用[完整修订的整行聚合](#clickhouse-current-tracking)，对最新同版冲突停止出号。 |
+
+**冲突如何恢复？** 同一增量里两次写 `tracking`，不要挑第一项或最后一项。新批拒绝并暂停交付，旧表含重复顶层键时显示 `DUPLICATE_KEYS` 并隐藏号码。同单同版重传按原文核对，异文整批回滚。查明来源再重交，不能把回滚前的旧列表作为本次成功结果。
+
+仓库根执行下列命令。2026-12-19 在 macOS arm64、CPython 3.13.7、DuckDB 1.4.4 分别实测。增量撤号后迟到旧版仍为 `CLEARED`，两连接争写时失败方另一单也回滚。全量 A 的最新号为空，B 为 `000052`，C 无历史。只验证本地数据，未调用承运商或生成 Excel。
+
+```sh
+sh labs/duckdb-shipment-patch-presence/verify.sh
+sh labs/duckdb-shipment-cleared-label/verify.sh
+```
+
 <a id="clickhouse-current-tracking"></a>
 
 ## 当前快递单号明确清空，ClickHouse 导出为何仍显示旧号？
 
-**从同一最新修订读取整行。** 对完整快照，用 `argMax(tuple(状态, 运单号), revision)`，保留 Tuple 内的 NULL；不能从旧版本向当前字段补值。先核对同版内容，最新修订冲突时不给具体单号。局部更新里的字段省略不等于撤销；不能直接交给这条全量快照 SQL。
+**从同一最新修订读取整行。** 对完整快照，用 `argMax(tuple(状态, 运单号), revision)`，保留 Tuple 内的 NULL；不能从旧版本向当前字段补值。先核对同版内容，最新修订冲突时不给具体单号。[局部更新](#tracking-patches)里的字段省略不等于撤销，不能直接交给这条全量快照 SQL。
 
 2026-12-19 在 ClickHouse 22.8.5.29 实测：标量聚合把已撤销的 000042 带回；整行聚合返回 NULL，门店 8 的 000099 不变。冲突保持未知，新核准版才显示 000088。[接入与运行](../../labs/clickhouse-versioned-shipments/README.md#tracking-clear) · [SQL](../../labs/clickhouse-versioned-shipments/current-tracking.sql) · [断言](../../labs/clickhouse-versioned-shipments/verify_tracking.py)。

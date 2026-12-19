@@ -1498,7 +1498,7 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 ### 增量事件中缺键不等于清空
 
-增量字段只在键出现时更新。[发货 PATCH](../../labs/duckdb-shipment-patch-presence/README.md)对照缺键、显式清空与替换，不把不同来源的增量协议归为同一种。
+[发货列表如何区分全量和增量](../scenarios/shipment-header-pagination.md#tracking-patches)取决于来源约定。增量字段只在键出现时更新。[发货 PATCH](../../labs/duckdb-shipment-patch-presence/README.md)对照缺键、显式清空与替换。若同一条报文写了两个号码，见[重复键拒收、旧表核查与重传](../../labs/duckdb-shipment-patch-presence/README.md#duplicate-tracking)。
 
 ### 按业务列名导入对账记录
 

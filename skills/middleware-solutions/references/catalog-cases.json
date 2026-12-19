@@ -8323,6 +8323,18 @@
     ]
   },
   {
+    "question": "发货列表撤销面单以后只改了备注，旧快递号怎么又回来了？一条增量里两个 tracking，一个写单号、一个写 null，重交会覆盖别的单吗？",
+    "index_cues": ["撤掉面单后只改备注又显示旧号", "运单号缺键和显式清空", "发货增量重复tracking", "同一运单修订重传冲突"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/duckdb-shipment-patch-presence/README.md", "labs/duckdb-shipment-patch-presence/ingest.py", "labs/duckdb-shipment-patch-presence/schema.sql", "labs/duckdb-shipment-patch-presence/project.sql", "labs/duckdb-shipment-patch-presence/verify_batch.py"]
+  },
+  {
+    "question": "仓库每版都发全量快照，最新运单是空的，本地报表却捞到了旧号。如何和从未上报区分？",
+    "index_cues": ["全量快照空运单号", "未报运单和当前无号"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/duckdb-shipment-cleared-label/README.md", "labs/duckdb-shipment-cleared-label/project.sql", "labs/duckdb-shipment-cleared-label/verify.py"]
+  },
+  {
     "question": "ClickHouse已撤销却显示旧运单号，argMax跳过空运单号怎么处理？",
     "index_cues": [
       "ClickHouse已撤销却显示旧运单号",

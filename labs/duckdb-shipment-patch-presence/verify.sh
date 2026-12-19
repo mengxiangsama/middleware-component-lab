@@ -9,3 +9,4 @@ mkdir "$tmp/build"
 TMPDIR="$tmp/build" python3 -m pip --disable-pip-version-check install --no-cache-dir \
   --only-binary=:all: --retries 1 --timeout 15 --target "$tmp/site" -r "$here/requirements.txt"
 PYTHONPATH="$tmp/site" PYTHONNOUSERSITE=1 python3 -B "$here/verify.py"
+PYTHONPATH="$tmp/site" PYTHONNOUSERSITE=1 python3 -B "$here/verify_batch.py"
