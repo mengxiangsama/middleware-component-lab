@@ -6576,3 +6576,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - [回环 HTTP 验证](../labs/resilience4j-thread-pool-shipments/README.md)使用 macOS 26.5 arm64、Maven 3.9.11 和 Resilience4j 2.4.0。只等 future 时，A 在超时后仍收到 S102。改后 A 仅收到 S101、S104，B 给 S102 报价 2200 分。另验 A 先拒绝时 B 仍可用、提前取消、503 和恢复。OpenJDK 17.0.16 先复现响应头和一个字节到达后同步调用占住工作线程，再验证服务端仍未放行时下一笔已成功。最终在 17.0.16 和 21.0.5 各通过 8 项。未接真实承运商或验证免计费。
 - 单独复跑[信号量](../labs/resilience4j-shipping-bulkheads/README.md)与[HttpClient 5.6.5 路由隔离](../labs/httpclient5-carrier-route-pool/README.md)，各 1 项回环测试通过。[Failsafe 3.3.2](../labs/failsafe-carrier-time-budget/README.md)两项使用可中断夹具。根项目 11 项通过、3 项跳过。
 - Skill 元数据和链接检查通过，60 个场景、1044 个标注用例。独立检索能区分排队过期、正文停顿、账号限额和快递写入超时，未安装或调用客户端。测试进程均已退出，临时依赖、片段和构建产物已清理，未创建 Docker 资源。
+
+## 2026-12-19 08:00（北京时间）· Spring 结算捕获 1205 仍可能提交草稿
+
+- **选题：** 既有 Java/JDBC 锁重试证明了 MySQL 1205 的边界，没有覆盖 Spring 编程式事务内部把异常映射为正常返回后是否提交。沿用结算场景，新增优惠券、库存与回执三项对照。查阅[官方 Spring 事务示例](https://docs.spring.io/spring-framework/reference/data-access/transaction/programmatic.html)、[Spring 6.2.19 源码](https://github.com/spring-projects/spring-framework/blob/v6.2.19/spring-tx/src/main/java/org/springframework/transaction/support/TransactionTemplate.java)及[官方 MySQL 错误回滚规则](https://dev.mysql.com/doc/refman/8.0/en/innodb-error-handling.html)。
+- **实测：** OpenAI 托管 Debian 13 x86_64、JDK 21.0.13.1、Spring 6.2.19、Connector/J 8.4.0、MySQL 8.0.46/InnoDB，回环 TLS。执行 `sh labs/spring-mysql-checkout-lock-return/verify.sh` 两次，最终版校验 6 个 JAR。三分支都由真实行锁引发 1205。仅捕获正常返回会提交已用券和 BUILDING，库存仍 5；标记回滚或异常出模板后再转换，都保持未用/5/无回执。两种修法原号重试再重放都是已用/4/单份 RESERVED。仅编程式事务，未验代理、连接池、实际支付和提交断线。
+- **发现与清理：** 60 场景、1045 目录案例、Skill 有无项目发现检查通过，不代表模型调用。两个隔离实例和依赖临时目录均已移除；未留本轮 JAR、MySQL 进程或镜像，Docker 不存在，未动共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be8660a0dc63167b378bbe3783d456710af6d25b)。
