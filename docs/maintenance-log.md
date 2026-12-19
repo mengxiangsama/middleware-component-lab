@@ -6810,3 +6810,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **联调与回归**　[本机命令与输出](../labs/mysql-coupon-wallet-expiry/README.md#http-cursor) · [请求顺序断言](../labs/mysql-coupon-wallet-expiry/verify_http.py)。macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2，最终版本在两个独立 MySQL 8.4.13 实例上各通过一次回环 HTTP 联调和原五项查询回归。丢失游标时重取首页，晚到的 409 没有清屏。换券后旧尾页若直接追加会得到 `[44,43,41]`，实测相同游标重试只补一次 #42。切换账户后未串页，无写入到期后历史页以 #85 开头，可用/历史为 1/4。仅用合成身份、进程内游标和单活动页签，未测生产认证、移动端、多节点或持续换券下的刷新上限。
 
 **检索与清理**　Skill 格式、相关链接、60 个场景和 1108 条标注用例通过。独立按业务问题检索，游标丢失和响应乱序均找到 HTTP 证据，到期归类和下单限品门槛分别找到对应方案。未安装或调用客户端。本轮基线、开发及最终验证共五个临时容器均已按归属移除，进程和临时环境已清理，原有镜像、容器、卷和网络清单不变。
+
+## 2026-12-19 23:00（北京时间）· 多店首页登录 UV 组合身份
+
+**选题**　已有精确跨日 UV 和游客 PV，补足同名会员号跨店碰撞及已登录却缺身份，避免以单字段去重或把缺身份计为游客。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46 / CPython 3.12.16 / PyMySQL 1.1.2；`sh labs/mysql-visit-tenant-member-key/verify.sh` 正常、优化各一次，原 `sh labs/mysql-visit-pv-uv/verify.sh` 回归通过。两天首页 8 次：未登录 2、登录 6，登录中 2 次身份不全。完整店铺和会员键精确 3，裸号/直接拼接 2，日 UV 加总 4。结束边界与其他页未混入。Skill 结构、发现正反、60 场景/1109 用例通过，无模型调用；未联调 Quick BI、真实身份映射与采集覆盖。
+
+**清理**　测试进程退出，临时数据、下载包、驱动及临时目录已清；未新增 JAR/镜像或改共享缓存，托管环境无 Docker。[运行教程](../labs/mysql-visit-tenant-member-key/README.md) · [MySQL 官方聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_count-distinct) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f52bd5229a9e33ec2acdc4ba5cd2b08ef07eab4e)。
