@@ -9523,5 +9523,19 @@
       "labs/mysql-first-payment-truncate-boundary/verify.sh",
       "labs/mysql-first-payment-truncate-boundary/check.py"
     ]
+  },
+  {
+    "question": "CompletableFuture anyOf 多家询价第一家报 503，备用有效报价怎样等到又不超总时限？",
+    "index_cues": [
+      "CompletableFuture询价先失败仍等备用报价",
+      "承运商首个完成不是首个有效报价"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/jdk-first-valid-carrier-quote/README.md",
+      "labs/jdk-first-valid-carrier-quote/Verify.java"
+    ]
   }
 ]

@@ -6,6 +6,7 @@
 
 | 瓶颈和选择条件 | 已有方案 | 代价和边界 |
 | --- | --- | --- |
+| 结算只需首个符合条件的报价 | [JDK CompletableFuture 首个有效](#first-valid-quote) | 先失败不拦其他路线；不比较最低价，不保证取消在途 |
 | 已有调用线程，不希望等空位 | [Resilience4j 信号量](../../labs/resilience4j-shipping-bulkheads/README.md)，满了当场拒绝 | 占用调用线程，按进程计数，不负责控制整页时长 |
 | 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
 | 各家共用 HTTP 客户端，等的是可用连接 | [Apache HttpClient 5 路由连接池](../../labs/httpclient5-carrier-route-pool/README.md) | 每路由和全局同时设上限，同一主机端口下不同路径可能共享路由。单靠它无法跳过过期任务 |
@@ -35,3 +36,11 @@
 - **Failsafe 3.3.2**。[可中断夹具](../../labs/failsafe-carrier-time-budget/src/test/java/io/github/middlewarelab/failsafe/CarrierQuoteTimeBudgetTest.java)验证 400 毫秒总预算仅尝试一次，单次预算模式下等待 700 毫秒后第二次成功。该项没有 HTTP 请求。
 
 上述 HTTP 端点使用合成数据。未验证真实承运商、页面渲染、跨机故障或收费。详见[维护记录](../maintenance-log.md)和[上游隔离配置](https://resilience4j.readme.io/docs/bulkhead)。
+
+<a id="first-valid-quote"></a>
+
+## 第一家先返回 503，能否继续等备用报价？
+
+结算要的是当前购物车的首个可用报价，不是首个完成的 Future。A 的 503 令 `anyOf` 失败，C 的错购物车 HTTP 200 也不能使用；JDK 聚合在同一截止时间内接住 B 的 1749 分。全失败及统一到期分别处理，晚包不改写已超时的结果，合法 0 分仍可新报价。适合任一可用报价即可的流程；不能用于比价或重发写操作，也不自动取消底层请求。
+
+[接入与命令](../../labs/jdk-first-valid-carrier-quote/README.md) · [真实回环对照](../../labs/jdk-first-valid-carrier-quote/Verify.java)

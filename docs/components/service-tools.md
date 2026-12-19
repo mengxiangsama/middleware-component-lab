@@ -609,4 +609,6 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 ## JDK CompletableFuture
 
+[首个有效承运商报价](../../labs/jdk-first-valid-carrier-quote/README.md)：区分 anyOf 的首个完成和首个已校验成功；失败的线路不拦备用报价。
+
 合并查价时不要在共享 future 上直接设置单次请求超时；给各调用方副本，再独立设置预算。运行 [JDK 共享报价超时隔离](../../labs/jdk-shared-quote-deadline/README.md)，对照一方超时、取消和其他等待者拿到报价。
