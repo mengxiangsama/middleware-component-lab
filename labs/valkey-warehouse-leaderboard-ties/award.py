@@ -51,6 +51,9 @@ class Approval:
         return json.dumps(["score-desc-id-desc-v1", astuple(self.rule), self.candidates],
                           separators=(",", ":"))
 
+    def refresh(self, cmd):
+        return preview(cmd, self.rule)
+
     def places(self):
         rows = self.candidates[:self.rule.k] if self.rule.mode == "fixed" else self.candidates
         if len(rows) > self.rule.budget:
@@ -130,7 +133,7 @@ def confirm(path, cmd, approved, *, timeout=2, checkpoint=lambda stage: None):
             return saved
         places = approved.places()
         # No network I/O under the writer lock. The board version must already be closed.
-        if preview(cmd, approved.rule).payload() != approved.payload():
+        if approved.refresh(cmd).payload() != approved.payload():
             raise Rejected("preview changed")
         checkpoint("checked")
         db.execute("BEGIN IMMEDIATE")

@@ -9,8 +9,9 @@
 | 第五名并列都入围 | 名次等于严格高分人数加一，9 和 10 都是第五。六人需要六个名额，只有五个就停止确认，交运营处理。 |
 | 必须固定五席 | 示例按分数降序，同分时按数值 ID 降序，10 获得第五席。只在活动已约定这种规则时使用，其他规则需要对应的排序数据。 |
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
+| 只有名册中的会员才能参评 | [先核对成绩和资格，再定席位](#filtered-release)。先取全榜前几名再剔除不合格者，可能漏掉应入围者。 |
 | 结榜后要阻止迟到加分，审批后还要能恢复 | [封榜流水与审批记录](#durable-closure)锁定整期原始依据。适合人数有限、能提供独立截止序号的活动。 |
-| 名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
+| 全榜审批名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
 
 ## 从运营预览到资格落库
@@ -44,7 +45,7 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 <a id="points-wallet"></a>
 ## 排行榜的奖励积分发到一半，重跑怎样避免漏发或重复入账？
 
-**建议先查资格和逐人流水。** 活动给每位入围者固定 100 奖励积分，和比赛得分无关。假设六人中前三人已到账，队列又投了整期任务。若积分库能对每人使用唯一业务键，且一笔事务内能写流水和改余额，就从已发布的原名单找差额，只给后三人入账。不能按“第几行跑过”推断到账。
+**建议先查资格和逐人流水。** 下文的 PostgreSQL 发分程序要求全榜审批记录，不能直接处理[按独立名册过滤的回执](#filtered-release)。活动给每位入围者固定 100 奖励积分，和比赛得分无关。假设六人中前三人已到账，队列又投了整期任务。若积分库能对每人使用唯一业务键，且一笔事务内能写流水和改余额，就从已发布的原名单找差额，只给后三人入账。不能按“第几行跑过”推断到账。
 
 | 已有条件 | 接入选择和代价 |
 | --- | --- |
@@ -65,6 +66,16 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 ## 资格名单只是过滤，为什么 99 分也拿到 100 分门槛的奖？
 
-已有 Redis 时，把固定版本的成绩和资格分开。Set 参与 ZINTER 默认 SUM 会贡献 1；显式给资格权重 0，再用成绩做门槛。用同一封榜版本核对计数，缺件不当作零资格。交集只计算候选；确认与发放沿用已验证的持久账本方案。
+已有 Redis 时，把固定版本的成绩和资格分开。Set 参与 ZINTER 默认 SUM 会贡献 1；显式给资格权重 0，再用成绩做门槛。用同一封榜版本核对计数，缺件不当作零资格。计数只能检查数量，交集只用于计算候选。需要确认时使用下方的过滤流程，不能把未过滤的全榜交给发放任务。
 
 2026-12-18 真实 Redis 7.4.12 单节点：默认让 99 分 B 入围，修正后仅 100 分 A 入围，105 分但无资格的 C 排除。确认封板的空名单才返回空；未封、错版和漏键都失败。[最小接入和验证](../../labs/redis-award-eligibility-intersection/README.md) · [只读脚本](../../labs/redis-award-eligibility-intersection/eligible.lua) · [运行断言](../../labs/redis-award-eligibility-intersection/verify.py)。
+
+<a id="filtered-release"></a>
+
+## 资格名单人数没变却换了人，还能按原审批发放席位吗？
+
+**先查原回执。** 本期已确认，按原批准内容核对并返回席位。未确认且名册不符，停止发布。仅看人数或总分都不够。会员 55 的 150 分在全榜最高，却没有资格。把有资格的 10 换成 55 后人数不变，按当前交集重选会换掉获奖人。
+
+对于每份输入不超过 100 人、能独立提供两份封存明细的小榜，用 [Redis 只读脚本](../../labs/redis-award-eligibility-intersection/eligible.lua)一次核对全部成绩和资格，再求交集。[过滤与选席](../../labs/valkey-warehouse-leaderboard-ties/filtered.py)先过分数门槛再定分界，绑定名册和规则。[SQLite 确认](../../labs/valkey-warehouse-leaderboard-ties/award.py)按租户、活动、期次只接受一份决议。只需展示且两份输入可保证不可变时，可以只查交集。无独立资格限制时使用[全榜封榜与审批](#durable-closure)。
+
+从仓库根执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`。2026-12-20，macOS 26.5 arm64、Redis 7.4.12、CPython 3.13.7、SQLite 3.50.4。[运行断言](../../labs/valkey-warehouse-leaderboard-ties/verify_filtered.py)验证同人数换人和同总分改分均停发。并发确认只保存 10、9 两席，删缓存后仍可查回原回执。[依赖、核对输出与恢复](../../labs/redis-award-eligibility-intersection/README.md#filtered-release)仅覆盖单机合成输入与资格落库。全榜 PostgreSQL 发分流程没有接入这份过滤名单。

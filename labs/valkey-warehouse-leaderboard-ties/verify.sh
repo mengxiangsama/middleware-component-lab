@@ -73,6 +73,11 @@ python3 -B "$baseline" "$1" "$2"
 python3 -B "$lab/verify_award.py" "$1" "$2"
 python3 -B "$lab/verify_settlement.py" "$1" "$2"
 
+if [ "$engine" = redis ]; then
+    python3 -B "$lab/../redis-award-eligibility-intersection/verify.py" "$1" "$2"
+    python3 -B "$lab/verify_filtered.py" "$1" "$2"
+fi
+
 [ "$wallet" = yes ] || exit 0
 server=$1
 cli=$2

@@ -1,6 +1,6 @@
 # Valkey Sorted Set 按业务规则处理仓库排行榜并列
 
-仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。名单发布后还要逐人发放积分，见 [Redis、SQLite 与 PostgreSQL 联调](#points-wallet)。
+仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。下文发积分只接入全榜流程。全榜名单发布后还要逐人发放积分，见 [Redis、SQLite 与 PostgreSQL 联调](#points-wallet)。
 
 ## 这个组件在项目中解决什么问题
 

@@ -20,6 +20,7 @@
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。普通创建每次生成新版本。 |
 | 合成活动首次 POST 未拿到版本号、重复点击、同键等锁过期 | [首次创建回执](../../../docs/scenarios/activity-candidate-filter.md#activity-first-page-receipt) | 先问首次创建是否已带键并写回执。已提交且仍有效才复用，空列表也能重放。首笔回滚可按新候选创建。锁超时沿用原键，已过期提示刷新。回执清退后拒绝迟到旧键未验。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |
+| 积分榜还要筛资格，名册人数没变却换人或总分没变却改分 | [双清单核对后选席位](../../../docs/scenarios/leaderboard-award-cutoff.md#filtered-release) | 先问名册能否独立核实，再区分资格确认与已到账积分。未确认时停发查因，已发布时核对原回执。只有全榜计分流水时看封榜审批。 |
 | 排行榜名单已发布，奖励积分部分到账、重发、占错席位或流水丢失 | [排行榜按人发积分](../../../docs/scenarios/leaderboard-award-cutoff.md#points-wallet) | 先核对期次和已发布资格，再逐人查 PostgreSQL 流水和专户余额。手工补发、循环任务领奖、第三方现金发放各有不同的资格或凭据。 |
 | 计分流水缺号、封榜后迟到加分、已审批但名单未落库或缓存丢失 | [冻结榜与审批后恢复](../../../docs/scenarios/leaderboard-award-cutoff.md#durable-closure) | 先核对上游截止序号，再区分已封榜、已审批、已生成资格。外部实际到账及上游同步漏报需另查证据。 |
 | 活动积分榜末位同分、固定名额、并列全选、结榜确认重跑 | [排行榜奖励名单](../../../docs/scenarios/leaderboard-award-cutoff.md) | 按分数决定入围，区分按参与先后截窗、月榜翻页和已实际发奖。只确认资格时查本节，积分到账另看逐人发放。 |

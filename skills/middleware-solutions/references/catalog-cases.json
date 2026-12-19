@@ -8332,6 +8332,38 @@
     ]
   },
   {
+    "question": "积分榜原本第一名没有参赛资格，审批后资格名册人数没变却换了人，怎么避免把奖励给错人？",
+    "index_cues": [
+      "排行榜资格名册人数没变却换人"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-eligibility-intersection/README.md",
+      "labs/redis-award-eligibility-intersection/eligible.lua",
+      "labs/valkey-warehouse-leaderboard-ties/filtered.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_filtered.py",
+      "labs/valkey-warehouse-leaderboard-ties/award.py"
+    ]
+  },
+  {
+    "question": "封榜人数和总分都对，但两个落选会员互相挪了分，候选没变，还能确认原来的席位吗？",
+    "index_cues": [
+      "结榜总分不变却把分给了别人"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-eligibility-intersection/README.md",
+      "labs/redis-award-eligibility-intersection/eligible.lua",
+      "labs/valkey-warehouse-leaderboard-ties/filtered.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_filtered.py",
+      "labs/valkey-warehouse-leaderboard-ties/award.py"
+    ]
+  },
+  {
     "question": "资格名单把99分变100，Redis榜单资格交集加分怎么防止？",
     "index_cues": [
       "资格名单把99分变100",
