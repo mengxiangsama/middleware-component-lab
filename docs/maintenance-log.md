@@ -6680,3 +6680,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、jq 1.7，运行 `sh labs/jq-shipment-manifest-keys/verify.sh` 两次、原 `sh labs/jq-warehouse-rollout-gate/verify.sh` 回归通过。两个 19 位数字直读区分，经 `+ 0` 后唯一数从 2 变 1；文本合同、单账户独立清单按「仓、票、件」核对，乱序原件通过（3 票、7 件）；12 项坏输入退出非零且无通过回执，包括等量换票、同总数件数互换、错仓、丢零、重复与数字编号。Skill 结构、临时项目发现正反及目录检查通过（60 场景、1087 用例，无模型调用）；未连接真实供应商、数据库或验证原始重复属性、大批量、签名及上游来源。
 
 **清理**　退出时删除本轮临时 JSON，运行目录已清空；JAR 清单与基线一致，环境无 Docker，未生成镜像、容器或额外依赖，未碰共享缓存。[运行教程](../labs/jq-shipment-manifest-keys/README.md) · [jq 官方手册](https://jqlang.org/manual/v1.7/) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68c2fc3f4815a7a764d95188adf7b1904c7ef132)。
+
+## 2026-12-19 15:00（北京时间）· 换包装规格后重传出库单
+
+**选题与接入**　[发货登记](scenarios/shipment-outbox-event.md#producer-replay)原来只演示触发器写完后如何取件数。终端没收到回包时，唯一键错误无法还原原单结果，按最新包装资料重算又会改掉历史件数。[SQLite 登记接口](../labs/sqlite-returning-trigger-outbox/register.py)在同一事务核对运单、SKU、包数和待发事件。按首次提交计件的仓库可返回旧回执，按贴标计件的仓库还需另存快照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e6a116e349f5b07ce82eee6ff046fcc7367f2921)。
+
+**本机实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。[命令和数据](../labs/sqlite-returning-trigger-outbox/README.md#producer-replay)与[8 项用例](../labs/sqlite-returning-trigger-outbox/verify_replay.py)普通和优化模式均通过。3 包的换算由 4 改为 6 件，写进程在提交前退出，两表为空，重试记 18 件。提交后退出，原票仍是 12 件，改包数或 SKU 即使总数相同也拒绝。另验写锁竞争、读者阻塞提交、事件失败回滚、缺失或错量不补写及超范围输入。原 12/0 与 12/12 对照复跑通过。改夹具为 15 件且仍期望 12 时，旧版优化模式误报通过，改后退出 1。未测掉电、消息投递与承运商接口。参阅 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)和[锁竞争测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test)。
+
+**检索与清理**　保留并发提交的 jq 运单导入和索引，合并后 Skill 格式、链接、60 场景及 1088 条标注用例通过。独立检索演练命中原票重传的代码和证据，承运商下单失联转查原引用。未安装或调用客户端。测试进程退出，临时库和目录已清理，未构建 JAR 或创建 Docker 资源。镜像、容器和卷与基线一致，网络列表有变化，未干预。
