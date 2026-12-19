@@ -108,3 +108,13 @@
 - 若必须原子建单并扣多件，优先用上面的 MySQL 同库事务。允许异步、要在缺货时也持久记录拒绝，考虑[消息接管](#worker-recovery)。已有购物车冻结要移交订单，见[冻结移交](cart-hold-quantity.md#order-handoff)。
 
 从仓库根用 JDK 21 运行 `sh labs/jdk-http-h2-reservation-replay/verify.sh`。见[依赖、运行与读回 SQL](../../labs/jdk-http-h2-reservation-replay/README.md#http-reservation)、[脚本](../../labs/jdk-http-h2-reservation-replay/verify.sh)和 [HTTP 与 JDBC 代码](../../labs/jdk-http-h2-reservation-replay/Verify.java)。2026-12-19，macOS arm64、OpenJDK 21.0.5、H2 2.3.232 回环实测。两个同号请求同时等锁，最终只扣一次。另一组 A 的回执为 5 件、版本 18，B 扣后当前为 3 件、版本 19，重放 A 仍回原结果。仅验证单租户成功回执保留期间的同步预留，未验进程强停、跨库补偿、回执过期或真实商城。
+
+<a id="spring-lock-return"></a>
+
+## Spring 结算捕获锁超时、正常返回“请重试”，为何券还是已用？
+
+1205 默认只回滚等待的库存语句。如果 `TransactionTemplate` 的回调捕获异常后正常返回，可能提交之前写的草稿和券。首选让异常穿出事务，在外层映射结果；必须在回调内返回时，先标记 `setRollbackOnly()`，等最外层结束才响应。之后按原请求键与原清单重试，不换键，也不要把提交断线映射成已回滚。
+
+[最小依赖、代码和核账](../../labs/spring-mysql-checkout-lock-return/README.md)实测 Spring 6.2.19＋MySQL 8.0.46：正常返回时已用券、库存仍为 5、有草稿；两种修法都恢复未用券、库存 5、无草稿，释放锁后原键成功且重放仍只有一份预留。未联调代理、连接池或支付。
+
+[Java 联调源码](../../labs/spring-mysql-checkout-lock-return/Verify.java) · [运行脚本](../../labs/spring-mysql-checkout-lock-return/verify.sh)。

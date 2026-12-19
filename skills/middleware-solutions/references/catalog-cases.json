@@ -8846,5 +8846,20 @@
         "carrier-quote-deadline"
       ]
     }
+  },
+  {
+    "question": "Spring 结算捕获 MySQL 锁超时返回请重试，却留下草稿和已用券，怎样确保回滚？",
+    "index_cues": [
+      "Spring捕获锁超时却占券",
+      "下单返回重试留下草稿"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/spring-mysql-checkout-lock-return/README.md",
+      "labs/spring-mysql-checkout-lock-return/Verify.java",
+      "labs/spring-mysql-checkout-lock-return/verify.sh"
+    ]
   }
 ]

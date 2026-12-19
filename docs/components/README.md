@@ -430,7 +430,7 @@
 | [JDK ThreadPoolExecutor](service-tools.md#jdk-threadpoolexecutor) | 有界线程池及拒绝策略。**本机实测** · [订单导出满载与停机拒绝](../../labs/jdk-bounded-order-export/README.md)。 |
 | [JDK CompletableFuture](service-tools.md#jdk-completablefuture) | 在途结果共享及调用方等待边界。**本机实测** · [热点报价超时隔离](../../labs/jdk-shared-quote-deadline/README.md)。 |
 | [Spring Framework 事务重试](service-tools.md#spring-framework-事务重试) | 指定可重试异常、尝试上限和事务代理次序。**联调实测** · [搭配 JDBC 与 H2 验证每次尝试的事务结果](../../labs/spring-transactional-shipment-retry/README.md)。 |
-| [Spring JDBC 事务规则](service-tools.md#spring-jdbc-事务规则) | 指定异常与代理边界上的提交或回滚。**联调实测** · [受检异常与发货两表完整性](../../labs/spring-jdbc-checked-rollback/README.md) · [箱子发布和奖品事务边界](../scenarios/box-gift-transaction-boundary.md)。 |
+| [Spring JDBC 事务规则](service-tools.md#spring-jdbc-事务规则) | 指定异常与代理边界上的提交或回滚。**联调实测** · [受检异常与发货两表完整性](../../labs/spring-jdbc-checked-rollback/README.md) · [下单 1205 的返回边界](../../labs/spring-mysql-checkout-lock-return/README.md) · [箱子发布和奖品事务边界](../scenarios/box-gift-transaction-boundary.md)。 |
 | [Spring Framework 并发限制](service-tools.md#spring-framework-并发限制) | 在代理方法上限制正在执行的调用数。**联调实测** · [核对拒绝与真实下游请求](../../labs/spring-concurrency-limit/README.md)。 |
 | [Toxiproxy](service-tools.md#toxiproxy) | 用 TCP 代理注入延迟等网络异常。**联调实测** · [搭配 Java HttpClient 验证超时和恢复](../../labs/toxiproxy-http-timeout/README.md)。 |
 | [WireMock](service-tools.md#wiremock) | 模拟 HTTP 依赖、按状态切换响应、核对实际请求。**联调实测** · [搭配 Java HttpClient 验证运单重试](../../labs/wiremock-shipment-retry/README.md) · [用响应模板返还不同运单的预计时间](../../labs/wiremock-shipment-response-template/README.md)。 |

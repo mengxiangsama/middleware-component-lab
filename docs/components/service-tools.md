@@ -150,6 +150,8 @@ Spring Framework 的 `@ConcurrencyLimit` 可以限制某个受代理方法正在
 
 ## Spring JDBC 事务规则
 
+[下单锁超时后的 Spring 正常返回](../scenarios/checkout-stock-reservation.md#spring-lock-return)用真实 MySQL 验证吞掉 1205 会留下已用券和草稿，先回滚再给出重试结果。见[编程式事务三分支](../../labs/spring-mysql-checkout-lock-return/README.md)。
+
 [箱子发布与奖品事务](../scenarios/box-gift-transaction-boundary.md)：Spring 5.3.31 和真实 MySQL 对照两类代理、接口标注、外部调用、自调用及回滚后数据；[提交后审计新事务](../../labs/spring-mysql-box-gift-transaction/README.md#after-commit-audit)分清 SQL 执行和独立提交。进程退出漏了回调时，按[原版本待办补审计](../scenarios/box-gift-transaction-boundary.md#recover-audit)。
 
 运行 [Spring 受检异常回滚](../../labs/spring-jdbc-checked-rollback/README.md)，用代理和两张真实 H2 表对照默认受检异常、显式回滚条件、非受检异常和成功提交。
