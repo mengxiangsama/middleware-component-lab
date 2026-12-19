@@ -6786,3 +6786,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1，两种进程默认地区 US/CN 运行 `java -Duser.language=... -Duser.country=... labs/jdk-localized-freight-decimal/Verify.java`；旧 `java labs/jdk-localized-template-reload/Verify.java` 回归通过。宽松解析 17.49→1749、错分组 12.34,56→1234.56 且整串消费、带后缀只读 17.49。严格模板路由拒绝 10 种坏批保旧 1200 欧分，正确 3 票 125199 欧分含 1 票 0。Skill 结构、发现正反、目录 60/1103 通过，无模型调用。未接承运商文件、数据库、汇兑或并发。
 
 **清理**　未产生 class、JAR、镜像或新依赖，临时项目发现目录及轮次检出已按轮清理；无 Docker，未改共享缓存。[教程](../labs/jdk-localized-freight-decimal/README.md) · [Java DecimalFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bee8fc1ca8c0b811d00a103bf81782573af85bda)。
+
+## 2026-12-19 21:00（北京时间）· 下单后收到追溯撤价，还能拿旧报价算差额吗？
+
+**选题**　[订单行历史核价](scenarios/order-price-reconciliation.md#withdrawal)缺少撤价处理。原回放丢掉动作列，撤价携原价会误判相符，携零会误报差额 1190 分。直接过滤空金额又会选中旧报价。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48630a74fbba3ab4b720622d765ff8929c6f09de)让撤价和定价一起参与两个时点的选择。含撤价的来源启用 `require_action=True`，旧纯定价表仍可用原入口。
+
+**验证**　macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。[命令与结果](../labs/pandas-effective-price-at-order/README.md#withdrawal)及[独立回放](../labs/pandas-effective-price-at-order/verify_withdrawal.py)使用合成订单和内存 CSV。第 7 秒追溯撤价后，下单差额仍为 0、10 分，复核差额留空。第 20 秒的更正使这两行复核差额变为 40、50 分，后续零元和西仓未变。六组错误输入到达截止点时均拒绝整批。新回放逐行核对 832 次，普通与优化模式一致。原生效时间和 1056 次逐行回归通过。另验证含空值的报价列指定类型后保留大整数和 SKU 前导零。只验按仓和 SKU 暂停报价，未验证作废单条修订后回退、线上接收日志、并发发布或实际退差。
+
+**检索与清理**　保留同期运费格式校验改动后，Skill 格式、内部链接、60 个场景和 1105 条标注用例通过。独立检索区分追溯撤价、指定修订回退缺口和结算核券。未安装或调用客户端。进程已退出，临时虚拟环境已清理。Docker 仅清点，网络集合变化未干预。
