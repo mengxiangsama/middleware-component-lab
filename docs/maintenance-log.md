@@ -6651,3 +6651,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 新规则需 `v2:` 前缀，已有账号只改 `rule`，保留 `through`。另用旧 Lua 与新脚本在同一实例验证换版，切换后旧窗暂停发放，旧脚本抢先也不能开启下一窗。未验证多机切换、整份状态同步回退、连续窗口保底或真实供应商。
 - Skill 元数据、链接和新增锚点通过，60 个场景、1083 个标注用例。独立检索能区分入口拒绝与供应商 503，抽查买家限购、仓区配额和结算询价，纠正仓区每批件数的说明。未安装或调用客户端。
 - 已清理回环实例、构建产物、临时 JAR、独立依赖及下载包。Docker 仅清点，未干预网络清单变化。推送核实和后续清理写入本机活动日志。
+
+## 2026-12-19 12:00（北京时间）· JDK NIO 报表下载换版不串行
+
+- **选题：** 已有首次发布者与 Go Range 续传，缺少 Java 接收时在同一路径分两次打开、换版时混用响应头和正文的对照。不修改已有发布互斥。参考 [Java 21 Files.move](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html)、[FileChannel](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/channels/FileChannel.html)和 [OpenJDK Unix 实现](https://github.com/openjdk/jdk21u/blob/master/src/java.base/unix/classes/sun/nio/fs/UnixCopyFile.java)。
+- **实测：** OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、tmpfs。`java -Djava.io.tmpdir="$TMPDIR" labs/jdk-nio-report-snapshot/Verify.java` 两次通过，真实回环 HTTP。等长切换后负例 HTTP 200、长度对、v1 头，却发 v2 的 8,500 分。固定同一文件句柄后，换版中旧请求仍得 v1 的 1,200 分，新请求完整得到 v2 的 8,500 和 0 分。未测试异地挂载、范围下载、网络代理或断电持久化。
+- **检索与清理：** Skill 60 场景、1084 案例，静态及项目发现两态通过，无模型调用。两个试验目录、CSV、临时发布件及发现链接均清。JAR 基线不变，云端无 Docker 或镜像下载；未动共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb3040e7027500349379c27310a9e9cd482f8efa)。
