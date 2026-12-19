@@ -41,3 +41,11 @@
 [运行与边界](../../labs/mysql-order-discount-allocation/README.md) · [MySQL 分摊 SQL](../../labs/mysql-order-discount-allocation/allocation.sql) · [定稿原行与回滚实测](../../labs/mysql-order-discount-allocation/verify_allocation.py)。2026-12-17，MySQL 8.0.46：200－1－2＝197 分，三个原行实付 50/50/97，限品券没落到不适用行；商品报价变更后重放仍还原原行。退款执行另见[原付款退预算](partial-refund-budget.md)。
 
 已付款订单如约定「全件退回＋全退实付才返原券」，见[实付全退但商品未退齐](partial-refund-budget.md#paid-coupon-return)。这不是未付超时退占用，也不决定结算是否可用券。
+
+<a id="scope-concat"></a>
+
+## 把限品券 SPU 聚成逗号列表，为什么无关商品也被算进去了？
+
+聚合结果有长度上限。真实 MySQL 8.0 把 `7,12345` 截成 `7,123` 时，后面仍是合法数字，按该串报价会错发给 123、漏掉 12345。范围应保存在关系表，用 `EXISTS` 按 SPU 逐行匹配后再合计；显式全场与空限品必须分开。怀疑旧串已截断时，需要可信原始范围，不用推测补齐。
+
+[依赖与 MySQL 命令](../../labs/mysql-coupon-scope/README.md#scope-concat) · [真实 SQL 对照](../../labs/mysql-coupon-scope/scope_concat_lab.py) · [关系报价](../../labs/mysql-coupon-scope/quote.sql)。本例只做报价，不覆盖核销、旧数据回填或线上配置。

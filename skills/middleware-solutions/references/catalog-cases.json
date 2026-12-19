@@ -9439,5 +9439,20 @@
       "labs/jdk-nio-report-snapshot/README.md",
       "labs/jdk-nio-report-snapshot/Verify.java"
     ]
+  },
+  {
+    "question": "限品券范围字符串被 GROUP_CONCAT 截断成另一个 SPU，怎样避免错误报价？",
+    "index_cues": [
+      "限品券范围字符串截断",
+      "GROUP_CONCAT截半个SPU错发券"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/README.md",
+      "labs/mysql-coupon-scope/scope_concat_lab.py",
+      "labs/mysql-coupon-scope/quote.sql"
+    ]
   }
 ]

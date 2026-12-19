@@ -256,6 +256,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[限品券范围聚合截断](../scenarios/coupon-scoped-threshold.md#scope-concat)会把部分 SPU 截成另一个合法号。先用关系表 EXISTS 判资格，再合计。[真实 MySQL 对照](../../labs/mysql-coupon-scope/README.md#scope-concat)。
+
 [运费补录严格判重](../scenarios/shipment-file-import.md#strict-freight-replay)对照 IGNORE 警告及错额变零，使用普通 INSERT、复合键、锁定读和整组回滚。[MySQL 8.0 实测](../../labs/mysql-freight-replay-strict/README.md)。
 
 [Connector/J 会话时区与销售日界](../../labs/mysql-jdbc-sales-timezone/README.md)：另开已对齐时区的连接核对 TIMESTAMP，防止同连接回读掩盖串日。

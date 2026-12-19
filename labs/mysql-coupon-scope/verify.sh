@@ -9,7 +9,8 @@ case "${1:-}" in
     --promotion-bundle) program=promotion_bundle_lab.py ;;
     --coupon-lists) program=coupon_lists_lab.py ;;
     --coupon-expiry) program=expiry_lab.py ;;
-    *) printf 'usage: %s [--redeem|--promotion|--promotion-checkout|--promotion-bundle|--coupon-lists|--coupon-expiry]\n' "$0" >&2; exit 2 ;;
+    --scope-concat) program=scope_concat_lab.py ;;
+    *) printf 'usage: %s [--redeem|--promotion|--promotion-checkout|--promotion-bundle|--coupon-lists|--coupon-expiry|--scope-concat]\n' "$0" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64
