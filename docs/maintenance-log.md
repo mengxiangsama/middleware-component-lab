@@ -6842,3 +6842,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　[命令与结果](../labs/clickhouse-box-visit-attribution/README.md#checked-attribution) · [补写、截断和回放](../labs/clickhouse-box-visit-attribution/verify_checked.py)。macOS 26.5 arm64、Python 3.13.7、ClickHouse 22.8.21.38 单节点。两次完整运行均保留原入口搜索，补报另发才归首页。核对后多付一单不混入本版，破损 JSON 和整行缺失均未归档，完整重试成功。另验 1200 个大编号与特殊字符、原实时归因及原封账回归。仅合成清单与单发布者，未验上游封账、多写者、跨节点、退款与 BI。
 
 **检索与清理**　快进保留同期 SQLite 快递复合引用提交。Skill 格式、相关链接、60 个场景和 1114 条标注用例通过。独立检索区分归因补写、缺跨日清单、分类变化与首页 UV，未安装或调用客户端。11 个隔离容器均核对移除，测试进程和临时目录已清理，原有镜像、容器、卷与网络清单不变。
+
+## 2026-12-20 01:00（北京时间）· 销售日报跨年文件归档
+
+**选题**　原 DateTimeFormatter 教程证明周所属年误标日期，补真实文件被覆盖、正文拒绝错账期与两档原值并存，正值年末。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1；运行 `java labs/jdk-strict-settlement-date/VerifyArchive.java`（JVM 默认 US/CN 各一次，英国周规则明确设定），原 `java labs/jdk-strict-settlement-date/Verify.java` 回归通过。北京时间两个元旦旧键同为 2026-01-01.csv，后写可覆盖；核对正文日期拒绝错档。按日历键留 2026/2027 两个文件、1200/2400 分，CREATE_NEW 阻止同键覆盖。Skill 结构、发现正反、目录 60/1115 均过，无模型调用。仅验证单机文件，不接生产、数据库/对象存储，也不验证原子发布。
+
+**清理**　临时 CSV、项目发现目录和检出按轮清理，无 class、JAR 变化；无镜像或共享缓存更改。[教程](../labs/jdk-strict-settlement-date/README.md#archive-date) · [Java DateTimeFormatter](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/format/DateTimeFormatter.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1797968bcd9a6427d1b31dd41eedea61daf4d895)。
