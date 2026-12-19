@@ -6922,3 +6922,11 @@ OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `py
 **验证**　macOS 26.5 arm64、Go 1.24.2、Python 3.13.7、Distribution 3.0.0，运行 `sh labs/oci-registry-platform-gate/verify.sh`，另用 Zstandard CLI 1.5.7 回归小层。见[复现与核对](../labs/oci-registry-platform-gate/README.md#buildkit-pairs)。回环仓库两镜像、两报告、三声明按摘要对应，换序后仍选中正确平台。20 组异常未返回部署摘要。删除 ARM 声明阻断整批交接，改标签后旧根仍失败，补回原字节恢复。合成数据按 BuildKit v0.20.2 文档构造，仅验结构关联，未实跑 BuildKit 构建、验签、云仓库或容器启动。
 
 **检索与清理**　快进保留同期 SQLite 发货导出改动。Skill 格式、链接、60 个场景与 1131 条标注用例通过。独立检索区分随附证明、嵌套索引和 zstd 小层，修正小层已验却仍标待验的路由。未安装或调用客户端。Registry 与测试进程已退出，临时数据、探针、源码及隔离构建目录已清理。未创建 Docker 资源，一项网络 ID 变化未干预。
+
+## 2026-12-20 05:00（北京时间）· Java 月台改约地区时区与偏移核对
+
+同步 main 并读根 README、Skill、组件入口、近期变更和月台预约。已有 Python zoneinfo 及 PostgreSQL 占位方案，未覆盖 Java 入口能解析却隐式改当地时间。参考 JDK 21 ofStrict、Formatter 解析规则、OpenJDK JDK 21u 官方测试。
+
+OpenAI 云电脑 Debian 13 x86_64、OpenJDK 21.0.13.1、tzdb 2026f。运行 `java -Duser.timezone=UTC labs/jdk-zoned-dock-booking/Verify.java` 和 `java -Duser.timezone=Asia/Shanghai labs/jdk-zoned-dock-booking/Verify.java`，均通过。直接解析冬季 10:00→09:00、跳时 02:30→03:30；严格校验错偏移、错地区、缺字段、无效日期和无效区间均保留原预约；秋季两个 01:30 转为 08:30Z 和 09:30Z。真实 JDK 与合成内存写路径，不含 HTTP、数据库、并发或生产预约。
+
+`git diff --check`、Skill 元数据、空目录与项目发现通过，目录核对 60 场景、1132 条用例，未调用模型。Java 源文件模式无保留 CLASS 或 JAR，JAR 与基线相同。Docker 不存在，无镜像、容器或依赖缓存增量；临时发现链接与空白目录已删，仅在云端执行。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/339e867915a289e68c6fcd2d58b9cf0d47306786)。
