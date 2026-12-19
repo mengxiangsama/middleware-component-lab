@@ -9454,5 +9454,20 @@
       "labs/mysql-coupon-scope/scope_concat_lab.py",
       "labs/mysql-coupon-scope/quote.sql"
     ]
+  },
+  {
+    "question": "zstd 解压坏尾，Bash 管道仍成功且件数正确，怎样避免发布不完整的发货报表？",
+    "index_cues": [
+      "zstd解压坏尾管道仍成功",
+      "压缩CSV件数正确却不能发布"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/zstd-warehouse-frame-boundaries/README.md",
+      "labs/zstd-warehouse-frame-boundaries/publish_csv.py",
+      "labs/zstd-warehouse-frame-boundaries/test_publish_csv.py"
+    ]
   }
 ]

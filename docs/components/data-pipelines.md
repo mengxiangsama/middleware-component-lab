@@ -311,6 +311,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 单帧解压可能只返回第一仓的结果；多帧报表另核对帧完成、约定帧数和摘要。[实测：Python Zstandard 拼接帧](../../labs/zstd-warehouse-frame-boundaries/README.md)。
 
+[解压管道退出 0 仍不能发布](../scenarios/shipment-file-import.md#zstd-pipeline-publish)：zstd 退出、业务逐票清单和原子发布分别核对。[CLI 实测](../../labs/zstd-warehouse-frame-boundaries/README.md#cli-publication-gate)。
+
 ## Werkzeug
 
 [单份发货表断点续传](../scenarios/shipment-file-import.md#byte-resume)按已验完整块重取偏移，SQLite 保留进度。见[第 51 块强停、补交和登记](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。

@@ -234,3 +234,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 **不能只按列名合并。** 用独立批准的文件版本清单锁定单位：DuckDB 校验字段类型，旧版直接取整数分，新版定点金额乘 100。再按原文本运单核对明细、已知数和总行数；空不是零。类型和文件名不能代替版本依据。
 
 [依赖、调用和运行](../../labs/duckdb-parquet-schema/README.md#fee-unit-contract) · [版本映射](../../labs/duckdb-parquet-schema/fee_units.py) · [真实 Parquet 与合计对照](../../labs/duckdb-parquet-schema/test_fee_units.py)。直接相加得混用单位的 2525.00；分版归一后应为 5000 分、已知 3/4，另含真实零和未知。未联调运费账单或发布。
+
+<a id="zstd-pipeline-publish"></a>
+
+## zstd 管道显示成功、件数也对，为什么接收端还是不能发布？
+
+zstd 可在末尾报错之前写出正文；Bash 的默认退出码只跟最后一段。先暂存，等 zstd 自己退出 0，再按批准清单逐票比对，最后才替换现行文件。单用 `pipefail` 不能回滚已写内容，单用 `zstd -t` 或总件数也发现不了错票。
+
+[命令和实测](../../labs/zstd-warehouse-frame-boundaries/README.md#cli-publication-gate) · [本机暂存发布](../../labs/zstd-warehouse-frame-boundaries/publish_csv.py) · [管道与清单对照](../../labs/zstd-warehouse-frame-boundaries/test_publish_csv.py)。坏尾仍输出 7，完整错票也得 7，两种都保留旧版 1 件；只有正确两票 7 件才发布。未测外部存储或并发。
