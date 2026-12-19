@@ -1490,7 +1490,7 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 **历史补录后首付日期变化**：见[首次付费统计与补录场景](../scenarios/first-payment-cohort.md)；其中 MySQL 补录重算与 DuckDB 口径示例分别实测。
 
-**首付按历史和产品分别算**　运行 [DuckDB 首付口径](../../labs/duckdb-first-payment-scopes/README.md)，核对先算完整历史、后筛报表日期，以及同日注册的独立统计。补录后又撤销时，按[封存批次复核两版首付](../scenarios/first-payment-cohort.md#void-as-of)。补录会员资料时让[注册日与付款使用同一批号](../scenarios/first-payment-cohort.md#signup-history)，保留旧版人数。会员发生[合并或拆回](../scenarios/first-payment-cohort.md#identity-history)时，先按所查批次映射全部原付款，再计算首付，见[六版核对](../../labs/duckdb-first-payment-scopes/README.md#identity-history)。
+**首付按历史和产品分别算**　运行 [DuckDB 首付口径](../../labs/duckdb-first-payment-scopes/README.md)，核对先算完整历史、后筛报表日期，以及同日注册的独立统计。补录后又撤销时，按[封存批次复核两版首付](../scenarios/first-payment-cohort.md#void-as-of)。外键通过但品类或会员不对时，查[首付作废配对和旧库复核](../scenarios/first-payment-cohort.md#void-keys)。补录会员资料时让[注册日与付款使用同一批号](../scenarios/first-payment-cohort.md#signup-history)，保留旧版人数。会员发生[合并或拆回](../scenarios/first-payment-cohort.md#identity-history)时，先按所查批次映射全部原付款，再计算首付，见[六版核对](../../labs/duckdb-first-payment-scopes/README.md#identity-history)。
 
 **最新修订明确清空字段**：用 `arg_max_null` 保留当前状态的 NULL，并用修订号区分未上报。运行 [DuckDB 运单修订](../../labs/duckdb-shipment-cleared-label/README.md) 对照普通聚合回填旧号的结果。
 

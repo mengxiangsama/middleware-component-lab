@@ -11,3 +11,4 @@ export PYTHONPATH="$tmp" PYTHONNOUSERSITE=1
 python3 -B "$here/verify.py"
 python3 -B "$here/verify_replay.py"
 python3 -B "$here/verify_identity.py"
+python3 -B "$here/verify_void_keys.py"

@@ -10,7 +10,7 @@
 sh labs/duckdb-first-payment-scopes/verify.sh
 ```
 
-脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)和[会员合并与拆回](#identity-history)，四组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
+脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)、[会员合并与拆回](#identity-history)和[作废目标核对](#void-keys)，五组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
 
 ## 在哪里接入
 
@@ -40,7 +40,7 @@ A 在 11 月 30 日已付过；12 月 1 日凌晨再次支付并首买商城。�
 
 ### 在导出和报表之间接入
 
-1. 独立空库执行 [history.sql](history.sql)，导入固定的 `members(member_id, signup_day)`。上游按统一的会员与全局付款键去重，确认支付资格。付款元组为 `(event_id, member_id, product, paid_at)`，品类为 `draw` 或 `mall`。永久失效的更正元组为 `(correction_id, event_id)`。正常付款后发生退款不自动作废原事实。
+1. 独立空库执行 [history.sql](history.sql)，导入固定的 `members(member_id, signup_day)`。上游按统一的会员与全局付款键去重，确认支付资格。付款元组为 `(event_id, member_id, product, paid_at)`，品类为 `draw` 或 `mall`。永久失效的更正元组为 `(correction_id, event_id)`。保留两列原始文本，见[编号与审批清单核对](#void-keys)。正常付款后发生退款不自动作废原事实。
 2. 每个封存批次用独占的空闲写连接调用 [load_batch](replay.py) 一次，参数依次为连接、从 1 开始的连续批号、严格递增的资料可用时间、付款列表、更正列表。时间传有时区的 Python datetime，精度为微秒。可用时间由上游清单给出，与付款发生时间和数据库提交时间分开。先核对清单、行数和交付范围，空批也须确认。样例能拒绝跳号、倒签和未知原付款，无法发现上游漏行或尚未送达的尾批。
 3. 首选直接传已记录的批号。按时刻核对时，先确认清单已完整送达该时刻，再用 `batch_before` 取可用时间严格早于截止的最大批号并保存。没有适用批号就报错。`valid_payments_at` 限制两侧批号，再用 ANTI JOIN 排除无效付款。[report.sql](report.sql) 先对全部剩余历史求最早日，再取北京时间左闭右开的显示区间。[report](replay.py) 补齐无交易日期。
 
@@ -76,6 +76,84 @@ PASS negative control: unbounded voids erase 11/30 in batch 2, bounded replay re
 - 维表、资格或算法变化需要随批保留相应版本。本例未测多写者、崩溃恢复、撤销再恢复、真实渠道、MySQL 联调或 BI 发布。
 
 [官方版本](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [事务示例](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/transactions/test_basic_transactions.test) · [ANTI JOIN](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [表宏](https://duckdb.org/docs/1.4/sql/statements/create_macro.html) · [带时区时间](https://duckdb.org/docs/1.4/sql/functions/timestamptz.html) · [窗口函数](https://duckdb.org/docs/1.4/sql/functions/window_functions.html)
+
+<a id="void-keys"></a>
+
+## 作废 007 却撤了 7，为什么全站首付人数没变？
+
+**解决什么业务问题？** A 的抽赏付款号是 `007`，B 的商城付款号是 `7`。两人都在 12 月 1 日首次付费，只有 A 当天注册。审核确认 `007` 从未有效。若导入时把它读成数字 7，外键仍能找到 B 的付款。当天全站首付仍是 1 人，留下的会员、品类和注册日付费人数却都错了。
+
+**建议怎么使用？** 离线核数时，先在导出端把编号保留为原始文本。在[批次入口](replay.py)验证行结构和键类型。有独立的作废审批清单时，按批号逐对比较更正号与原付款号，封存后再从库里核对。仅把同一份待导入数据抄一遍，发现不了上游已把 `007` 改写成文本 `7` 的错误。普通退款是否影响首付要另定规则。
+
+### 接入与运行
+
+1. 使用[按批复核的表和导入顺序](#void-as-of)。`load_batch` 的付款、更正、注册和归属参数都接收逐行列表或迭代器，每行是对应宽度的元组或列表。不要传字典、裸字符串或字节串。付款号、更正号、会员号用非空且不全为空白的字符串，保留原文。付款号须在这条数据流内跨来源唯一。
+2. 审批端提供 `VoidManifest(批号, ((更正号, 付款号), ...))`，两列都要求唯一。导入端显式传 `void_manifest`，首送和重试都核对整批配对，允许换序。已确认没有更正时传 `VoidManifest(批号, ())`。参数省略或为 `None` 时信任输入配对，仅适用于已由上游独立核准的导出。如果要求独立核对但清单未到，暂停该批。
+3. 传入清单时，写入前拒绝错批、缺行、重复或互换目标。通过后由 DuckDB 在同一事务内用[外键和唯一约束](history.sql)检查付款存在且只作废一次。读端用 `audit` 在一条查询中核对批头及明细。批次不存在或旧快照看不到时报告 `unknown batch`，不会当成零更正。
+
+Python 3.12 或 3.13、pip 和 DuckDB 1.4.4。仓库根执行完整回归，依赖和示例文件库放在临时目录。
+
+```sh
+sh labs/duckdb-first-payment-scopes/verify.sh
+```
+
+若已有同版本 Python 环境，在本示例目录可单独运行 `python3 -B verify_void_keys.py`。以下用[同一组合成数据](verify_void_keys.py)演示接入。实际项目用审批来源的独立记录替代示例值。
+
+```python
+import duckdb
+from replay import VoidManifest, load_batch, report
+from verify_void_keys import setup, NEXT, T2, DAY, END
+
+approved = VoidManifest(2, (("V7", "007"), ("V8", "008")))
+received = [("V8", "008"), ("V7", "007")]
+with duckdb.connect(":memory:") as db:
+    setup(db)  # 第一批已有 007、7、008
+    print(load_batch(db, 2, T2, NEXT, received, void_manifest=approved))
+    approved.audit(db)
+    print(db.execute("SELECT event_id, member_id FROM valid_payments_at(2) ORDER BY 1").fetchall())
+    print([row[1:] for row in report(db, 2, DAY, END)])
+```
+
+### 按付款号、会员和日期验收
+
+`SEALED` 后应保留 `[('009', 'A'), ('7', 'B')]`。008 是第三位会员 C 的另一笔无效付款。009 是 A 在 12 月 2 日的商城付款。下表五项依次是付费、全站首付、抽赏首付、商城首付、注册日付费人数。
+
+| 第二批的结果 | 12 月 1 日留下谁 | 12 月 1 日 | 12 月 2 日 | 12 月 3 日 |
+| --- | --- | --- | --- | --- |
+| 上游已把目标写成文本 7，未传独立清单 | A 的 007 | 1, 1, 1, 0, 1 | 1, 0, 0, 1, 0 | 全零 |
+| 按审批作废 007 和 008 | B 的 7 | 1, 1, 0, 1, 0 | 1, 1, 0, 1, 0 | 全零 |
+
+**2026-12-19 北京时间，macOS 26.5 arm64，Python 3.13.7，DuckDB 1.4.4。** 使用按 PyPI 摘要核对的 wheel，在独立目录运行两次完整入口。原口径、补录撤销、注册日更正和会员合并回归通过。上方短例另行执行。[文件库断言](verify_void_keys.py)的输出如下。
+
+```text
+PASS wrong file: same total=1, kept 007/A, Dec 1 (1, 1, 1, 0, 1)
+PASS malformed keys, wrong batch, missing, duplicate and swapped pairs rejected
+PASS unknown event: rollback to 1 batch, 3 payments, 0 voids
+PASS snapshot: old reader cannot audit batch 2 until the next transaction
+PASS rebuilt: reordered REPLAY, kept 7/B, Dec 1 (1, 1, 0, 1, 0) Dec 2 first overall=1
+PASS DuckDB 1.4.4 old report and voids preserved, temporary files removed
+```
+
+同日另用[改动前的导入模块](https://github.com/mengxiangsama/middleware-component-lab/blob/dd7a971de8878149bc8882593e90d354bb1b2a0f/labs/duckdb-first-payment-scopes/replay.py)复现。只给 007 和 7 两笔付款，误传 `{"V7": "007"}` 时，遍历字典得到键 `"V7"`，再转元组就成了 `("V", "7")`。更改字典值重发仍返回 `REPLAY`。另传 `[("V7", 7)]` 时，首次入库变成文本 `7`，原样重试反报内容冲突。新版在首次和重放前均拒绝这些格式。旧文件只读核对发现配对错误，用原始资料另建文件后清单通过，原文件内容未变。
+
+### 失败与恢复
+
+发生 `void manifest mismatch` 后，在只读连接按批查更正实际指向的人。确认批头存在，再用更正号逐一对照独立清单。本例第二批中，V7 应指向 007、A、draw。若查到 7、B、mall，哪怕总数相同也要暂停发布。
+
+```sql
+SELECT v.correction_id, v.event_id, p.member_id, p.product
+FROM fact_void v LEFT JOIN payment_fact p USING (event_id)
+WHERE v.batch_no = 2
+ORDER BY v.correction_id;
+```
+
+- **本批未提交。** 格式或清单错误在写入前拒绝。如果审批与导入都指向不存在的付款，外键会让本批的新付款和前面已写的更正一起回滚。核查原始资料后，按原批号重交完整批次。
+- **结果未知。** 重新连接，重送同一批号、可用时间、完整内容和审批清单。已封存且一致才返回 `REPLAY`。旧读事务要结束后再核对。核对更正通过只证明配对与所给清单相同。
+- **已封错。** 停止使用受影响版本，保留原库、审批与原始导出。在独立新库从可信起点按序重建，核对每批明细和影响日期后再决定是否换库。同号修改会冲突，不能再造一笔付款或再撤另一笔来凑人数。没有可靠清单时保留争议，无法从日报反推原号。
+
+仅验证本地单数据流、同进程单写者与独立读连接。清单在内存排序，适合有界批次。审批来源、完整性与所属数据流需另核实。未联调真实渠道、MySQL、BI 切换或多写者。没有实现原地反撤销。
+
+[Python 元组构造](https://docs.python.org/3.13/library/stdtypes.html#tuple) · [DuckDB Python 类型转换](https://duckdb.org/docs/1.4/clients/python/conversion.html) · [写入转换](https://duckdb.org/docs/1.4/sql/statements/insert.html) · [约束](https://duckdb.org/docs/1.4/sql/constraints.html) · [事务示例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/transactions/test_basic_transactions.test) · [返回场景](../../docs/scenarios/first-payment-cohort.md#void-keys)
 
 <a id="signup-history"></a>
 

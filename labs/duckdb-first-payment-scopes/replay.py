@@ -1,5 +1,7 @@
 """Replay a sealed single-writer export using the original first-payment metrics."""
-from datetime import date, timedelta, timezone
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -38,8 +40,64 @@ def require_batch(number):
 
 
 def require_instant(value):
-    if value.utcoffset() is None:
+    if not isinstance(value, datetime) or value.utcoffset() is None:
         raise ValueError("timestamp must include a UTC offset")
+
+
+def _rows(source, width, label):
+    # In particular, dict iteration yields keys and tuple("V7") yields ("V", "7").
+    if isinstance(source, (Mapping, str, bytes, bytearray, memoryview)):
+        raise ValueError(f"invalid {label} collection")
+    try:
+        iterator = iter(source)
+    except TypeError as exc:
+        raise ValueError(f"invalid {label} collection") from exc
+    for row in iterator:
+        if not isinstance(row, (list, tuple)) or len(row) != width:
+            raise ValueError(f"invalid {label} row")
+        yield tuple(row)
+
+
+def _key(value):
+    # Check for blank input without normalizing, casting or removing leading zeros.
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _voids(source):
+    pairs = list(_rows(source, 2, "void"))
+    if any(not _key(correction) or not _key(event) for correction, event in pairs):
+        raise ValueError("invalid void correction or event ID")
+    return pairs
+
+
+@dataclass(frozen=True)
+class VoidManifest:
+    """Independent approval for one batch of permanent invalidations in this stream."""
+
+    batch_no: int
+    pairs: tuple[tuple[str, str], ...]
+
+    def __post_init__(self):
+        require_batch(self.batch_no)
+        rows = _voids(self.pairs)
+        if len({v for v, _ in rows}) != len(rows) or len({e for _, e in rows}) != len(rows):
+            raise ValueError("duplicate correction or event in void manifest")
+        object.__setattr__(self, "pairs", tuple(sorted(rows)))
+
+    def _check_pairs(self, number, rows):
+        if self.batch_no != number or self.pairs != tuple(sorted(rows)):
+            raise ValueError("void manifest mismatch")
+
+    def audit(self, db):
+        """Read the batch header and stored pairs together. Empty differs from missing."""
+        rows = db.execute("""
+            SELECT v.correction_id, v.event_id
+            FROM sealed_batch b LEFT JOIN fact_void v USING (batch_no)
+            WHERE b.batch_no = ?
+        """, [self.batch_no]).fetchall()
+        if not rows:
+            raise ValueError("unknown batch")
+        self._check_pairs(self.batch_no, [] if rows == [(None, None)] else rows)
 
 
 def check_identities(db, number):
@@ -59,26 +117,29 @@ def check_identities(db, number):
         raise ValueError("unknown account or indirect identity")
 
 
-def load_batch(db, number, available_at, payments, voids, *, signups=(), identities=()):
-    """Import one complete, ordered batch on a dedicated, idle writer connection."""
+def load_batch(db, number, available_at, payments, voids, *, signups=(), identities=(),
+               void_manifest=None):
+    """Import an ordered batch on an idle writer. Omitting the manifest trusts the input pairs."""
     require_batch(number)
     require_instant(available_at)
-    payments, voids = list(map(tuple, payments)), list(map(tuple, voids))
-    signups = list(map(tuple, signups))
-    # tuple("AB") is ("A", "B"): do not silently turn a string into a merge.
-    assignments = []
-    for row in identities:
-        if (not isinstance(row, (list, tuple)) or len(row) != 2
-                or not all(isinstance(key, str) and key.strip() for key in row)):
-            raise ValueError("invalid identity assignment")
-        assignments.append(tuple(row))
+    payments = list(_rows(payments, 4, "payment"))
+    voids = _voids(voids)
+    if void_manifest is not None:
+        if not isinstance(void_manifest, VoidManifest):
+            raise ValueError("invalid void manifest")
+        void_manifest._check_pairs(number, voids)
+    signups = list(_rows(signups, 2, "signup"))
+    assignments = list(_rows(identities, 2, "identity"))
+    if any(not _key(member) or not _key(person) for member, person in assignments):
+        raise ValueError("invalid identity assignment")
     available_day = available_at.astimezone(timezone(timedelta(hours=8))).date()
     for member, day in signups:
-        if (not isinstance(member, str) or not member.strip()
-                or type(day) is not date or day > available_day):
+        if not _key(member) or type(day) is not date or day > available_day:
             raise ValueError("invalid signup correction")
-    for _, member, _, paid_at in payments:
-        if not isinstance(member, str) or not member.strip():
+    for event, member, product, paid_at in payments:
+        if not _key(event) or not isinstance(product, str):
+            raise ValueError("invalid payment event or product")
+        if not _key(member):
             raise ValueError("invalid payment member")
         require_instant(paid_at)
         if paid_at > available_at:

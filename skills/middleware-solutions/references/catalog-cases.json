@@ -9119,5 +9119,101 @@
       "labs/go-card-feed-intake/delivered.go",
       "labs/go-card-feed-intake/delivered_test.go"
     ]
+  },
+  {
+    "question": "付费日报作废了 007，结果取消的是 7；全站新增没错，商城首付和抽赏首付反了，怎么查？",
+    "index_cues": [
+      "付款号前导零丢失撤错首付"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_void_keys.py",
+      "labs/duckdb-first-payment-scopes/README.md"
+    ]
+  },
+  {
+    "question": "两个付款号都存在，作废明细只交换了目标，人数也相同，如何发现更正号配错？",
+    "index_cues": [
+      "首付作废清单配对错误"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_void_keys.py"
+    ]
+  },
+  {
+    "question": "把首付撤销传成字典，改了原付款号，为什么重送还是 REPLAY？",
+    "index_cues": [
+      "撤销字典误重放"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py"
+    ]
+  },
+  {
+    "question": "作废批次的付款号是数字，首次导入通过，同一份重试却报冲突怎么办？",
+    "index_cues": [
+      "作废数字付款号重试冲突"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_void_keys.py"
+    ]
+  },
+  {
+    "question": "读首付报表的老事务查不到刚提交的批次，能按零作废处理吗？",
+    "index_cues": [
+      "首付空更正和缺批"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/verify_void_keys.py",
+      "labs/duckdb-first-payment-scopes/replay.py"
+    ]
+  },
+  {
+    "question": "复核发现前几天首付撤错会员，旧库已经封批，如何保留错误现场并重算？",
+    "index_cues": [
+      "首付误撤后独立重建"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/verify_void_keys.py"
+    ]
+  },
+  {
+    "question": "首付日报的作废明细能替我直接调用真实收银渠道撤销扣款并把钱退回去吗？",
+    "index_cues": [
+      "首付报表直接调用收银渠道退钱"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "付款号前导零丢失撤错首付"
+      ],
+      "scenarios": [
+        "first-payment-cohort"
+      ]
+    }
   }
 ]

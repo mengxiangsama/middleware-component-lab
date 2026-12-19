@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | MySQL 8.0 读历史 + 带接收时点的日汇总 | 业务库同源、使用统一会员键，历史规模可承受；读到补录后需要重建受影响日期 | [MySQL 重算示例](../../labs/mysql-first-payment-backfill/README.md)，实测历史日移位、旧截止重放、零值覆盖 |
 | DuckDB 全历史查询 | 离线导出已包含所需历史，适合核对指标定义，不必修改业务库 | [DuckDB 首付指标](../../labs/duckdb-first-payment-scopes/README.md)，独立验证月界与注册日差异；不验证增量补录 |
-| [DuckDB 按批次重算](#void-as-of) | 付款、永久撤销、[注册日更正](#signup-history)和[账号合并与拆回](#identity-history)按批保留，需要复核不同版本 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、错误撤销批次回滚与零值。另验[注册日补录](../../labs/duckdb-first-payment-scopes/README.md#signup-history) |
+| [DuckDB 按批次重算](#void-as-of) | 付款、永久撤销、[注册日更正](#signup-history)和[账号合并与拆回](#identity-history)按批保留，需要复核不同版本 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、批次回滚与零值。核对作废的原单看[错撤与重建](#void-keys)。另验[注册日补录](../../labs/duckdb-first-payment-scopes/README.md#signup-history) |
 | 维护首付事实和增量校正队列 | 线上历史查询太重，需记录每个会员在各口径的新旧首付及对应受影响日期，按版本发布 | [MySQL 影响日期登记](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)实测同会员锁竞争与回滚；另有[同库发布实测](#publish-generation)，不等同实际报表作业或跨库恢复 |
 
 ## 在项目哪里接入
@@ -63,6 +63,17 @@
 - 在导出落地后、报表聚合前，按[表和过滤规则](../../labs/duckdb-first-payment-scopes/history.sql)建独立库，用[批次导入与查询](../../labs/duckdb-first-payment-scopes/replay.py)串行提交，每次复用[原指标 SQL](../../labs/duckdb-first-payment-scopes/report.sql)。按北京时间选显示日期，缺日补零。截止时刻不含等号。
 - 运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。[入口](../../labs/duckdb-first-payment-scopes/verify.sh)和[断言](../../labs/duckdb-first-payment-scopes/verify_replay.py)覆盖失败整批回滚、重放、多连接快照与重开文件。11 月 30 日全站首付应为 0 → 1 → 0，重看第二批仍为 1。[2026-12-15，DuckDB 1.4.4 实测与限制](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)。
 - 若业务要同步修复当前首付和影响日期，选 [MySQL 8.0.46 撤销事务](#void-first-fact)（2026-12-14）。若要读已发布的汇总，查[发布版本](#publish-generation)（MySQL 8.0.46，2026-12-13）。这些实验各自独立。未保存发布记录时，输入重算无法证明当时看板展示的值。正常退款需另定指标规则。
+
+<a id="void-keys"></a>
+
+## 作废后首付总人数正确，怎么变成另一位会员了？
+
+**解决什么业务问题？** 付款号 `007` 属于当天注册的抽赏会员 A，`7` 属于更早注册的商城会员 B。把前者转成数字，可能错撤后者。两种结果的全站首付都是 1，品类和当天注册付费却恰好相反。
+
+**建议怎么使用？** 在离线导入作废明细时，把更正号、原付款号按原始文本保留。有独立审批资料就给 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传同批 `VoidManifest`，提交前逐对核对，提交后用 `audit` 复查。少传清单时，单凭类型和外键无法识别已经写成文本 `7` 的错号。没有可信原始资料时，先暂停受影响日报。只需重算有效首付见[按批复核](#void-as-of)，渠道真实退款另看[部分退款](partial-refund-budget.md)。
+
+- Python 3.12 或 3.13、pip、DuckDB 1.4.4。仓库根执行 `sh labs/duckdb-first-payment-scopes/verify.sh`。查看[最小接入和结果表](../../labs/duckdb-first-payment-scopes/README.md#void-keys)及[文件库断言](../../labs/duckdb-first-payment-scopes/verify_void_keys.py)。
+- 2026-12-19 在 macOS arm64 实测。正确撤销后 12 月 1 日保留 B 的商城首付，A 的全站首付移到 2 日。错误配对被拒，未知原单整批回滚。重开换序重发返回 `REPLAY`，旧读事务结束后才看到新批。已封错的旧库只读保留，另建新库核对更正。未验真实审批、自动换库或跨数据流裁决。
 
 <a id="signup-history"></a>
 
