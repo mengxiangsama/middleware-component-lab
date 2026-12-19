@@ -8332,6 +8332,39 @@
     ]
   },
   {
+    "question": "全榜第一没参赛资格，按名册发积分只发了一人就宕机，Redis 榜也没了，如何只补剩下的人？",
+    "index_cues": [
+      "排行榜无资格的榜首不能发积分",
+      "按资格名册发积分一半删榜续发"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/filtered.py",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
+  },
+  {
+    "question": "按白名单发排行榜奖励积分，中途改了入围门槛但获奖者没变，还能接着用原审批号补发吗？",
+    "index_cues": [
+      "积分榜发奖中途改门槛但名单没变"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/filtered.py",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
+  },
+  {
     "question": "积分榜原本第一名没有参赛资格，审批后资格名册人数没变却换了人，怎么避免把奖励给错人？",
     "index_cues": [
       "排行榜资格名册人数没变却换人"

@@ -1,5 +1,6 @@
 """Resume fixed points from a published round. The wallet owns its ledger and balance."""
 from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -7,6 +8,7 @@ import sqlite3
 from psycopg.pq import TransactionStatus
 
 from award import Rejected, receipt
+from filtered import FilteredApproval
 from settlement import frozen
 
 
@@ -44,7 +46,11 @@ def released(path, scope, request):
         if not published:
             raise Rejected("not published")
         prizes = {member: (seat, rank, POINTS) for seat, member, _, rank in published[1]}
-        manifest = json.dumps([request, approved.payload(), POINTS], separators=(",", ":"))
+        identity = approved.payload()
+        if isinstance(approved, FilteredApproval):
+            # Pin the whole decision without copying non-winners into the wallet.
+            identity = "roster-v1:" + sha256(identity.encode()).hexdigest()
+        manifest = json.dumps([request, identity, POINTS], separators=(",", ":"))
         return manifest, prizes
 
 

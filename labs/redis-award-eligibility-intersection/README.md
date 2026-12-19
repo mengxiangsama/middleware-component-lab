@@ -60,7 +60,7 @@ release_id, seats = confirm(path, cmd, approved)
 
 [confirm](../valkey-warehouse-leaderboard-ties/award.py) 先查本期回执。未提交时通过 `approved.refresh` 复核两份输入，不能换成只查总榜的 `preview`。在 SQLite 写锁内再查一次，表头与席位同事务提交。Redis 读取在写锁之外，复核通过后只写原批准的内容，缓存再被删也不会改变决议。未完成复核且缓存缺件时要先恢复输入。已提交的同一审批即使删榜也能查回，换资格、门槛或改用全榜流程都会被拒绝。
 
-这套流程只确认入围资格。真实审批来源和外部撤销不在实验内。批准后需改名单，应冻结后续发放并按原记录另走复核、冲正，不能换版本重发。同库回执保存完整名单，要按业务要求控制访问和保留期。[全榜审批及发积分](../valkey-warehouse-leaderboard-ties/README.md#points-wallet)使用另一种审批内容，不能直接读取这里的过滤结果。
+这套流程只确认入围资格。真实审批来源和外部撤销不在实验内。批准后需改名单，应冻结后续发放并按原记录另走复核、冲正，不能换版本重发。同库回执保存完整名单，要按业务要求控制访问和保留期。如果还要发放积分，建库时就用[名册封存、持久审批和 PostgreSQL 续发](../valkey-warehouse-leaderboard-ties/README.md#filtered-wallet)。本节仅有席位回执的库没有审批记录，不能直接用于发分。
 
 ### 运行和结果核对
 

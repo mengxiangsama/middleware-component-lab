@@ -11,6 +11,7 @@
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
 | 只有名册中的会员才能参评 | [先核对成绩和资格，再定席位](#filtered-release)。先取全榜前几名再剔除不合格者，可能漏掉应入围者。 |
 | 结榜后要阻止迟到加分，审批后还要能恢复 | [封榜流水与审批记录](#durable-closure)锁定整期原始依据。适合人数有限、能提供独立截止序号的活动。 |
+| 参赛资格受限，积分发到一半 | [按封存名册逐人续发](#filtered-wallet)。需要独立名册、审批记录和已发布的席位，不能按全榜重选。 |
 | 全榜审批名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
 
@@ -18,7 +19,7 @@
 
 1. 结榜服务提供租户、活动、期次、不可复用的冻结版本和独立的应到人数。预览接口调用[只读脚本](../../labs/valkey-warehouse-leaderboard-ties/cutoff.lua)，一次核对人数、找第 K 项分数、检查候选规模并读取所有不低于该分的会员。名额有限也要先取全并列组。
 2. 在[确认服务](../../labs/valkey-warehouse-leaderboard-ties/award.py)中保留规则和候选。未提交时，缺榜、候选变动或超预算都不写资格。确认时在 SQLite 写锁内再查回执，保存本期唯一表头和逐人明细。并发同请求返回同一结果，换规则或版本不能重发一批。提交前失败用原请求重试，提交后即使榜单已删也能查回执。
-3. 确认只生成入围名单。要给入围者逐人加分，见[发放中断后补齐](#points-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
+3. 确认只生成入围名单。发分时区分[全榜续发](#points-wallet)和[按名册续发](#filtered-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，手工补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
 
 ## 运行与证据
 
@@ -45,7 +46,7 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 <a id="points-wallet"></a>
 ## 排行榜的奖励积分发到一半，重跑怎样避免漏发或重复入账？
 
-**建议先查资格和逐人流水。** 下文的 PostgreSQL 发分程序要求全榜审批记录，不能直接处理[按独立名册过滤的回执](#filtered-release)。活动给每位入围者固定 100 奖励积分，和比赛得分无关。假设六人中前三人已到账，队列又投了整期任务。若积分库能对每人使用唯一业务键，且一笔事务内能写流水和改余额，就从已发布的原名单找差额，只给后三人入账。不能按“第几行跑过”推断到账。
+**建议先查资格和逐人流水。** 下文使用全榜审批。只有部分会员能参赛时看[按名册发积分](#filtered-wallet)。活动给每位入围者固定 100 奖励积分，和比赛得分无关。假设六人中前三人已到账，队列又投了整期任务。若积分库能对每人使用唯一业务键，且一笔事务内能写流水和改余额，就从已发布的原名单找差额，只给后三人入账。不能按“第几行跑过”推断到账。
 
 | 已有条件 | 接入选择和代价 |
 | --- | --- |
@@ -78,4 +79,15 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 对于每份输入不超过 100 人、能独立提供两份封存明细的小榜，用 [Redis 只读脚本](../../labs/redis-award-eligibility-intersection/eligible.lua)一次核对全部成绩和资格，再求交集。[过滤与选席](../../labs/valkey-warehouse-leaderboard-ties/filtered.py)先过分数门槛再定分界，绑定名册和规则。[SQLite 确认](../../labs/valkey-warehouse-leaderboard-ties/award.py)按租户、活动、期次只接受一份决议。只需展示且两份输入可保证不可变时，可以只查交集。无独立资格限制时使用[全榜封榜与审批](#durable-closure)。
 
-从仓库根执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`。2026-12-20，macOS 26.5 arm64、Redis 7.4.12、CPython 3.13.7、SQLite 3.50.4。[运行断言](../../labs/valkey-warehouse-leaderboard-ties/verify_filtered.py)验证同人数换人和同总分改分均停发。并发确认只保存 10、9 两席，删缓存后仍可查回原回执。[依赖、核对输出与恢复](../../labs/redis-award-eligibility-intersection/README.md#filtered-release)仅覆盖单机合成输入与资格落库。全榜 PostgreSQL 发分流程没有接入这份过滤名单。
+从仓库根执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`。2026-12-20，macOS 26.5 arm64、Redis 7.4.12、CPython 3.13.7、SQLite 3.50.4。[运行断言](../../labs/valkey-warehouse-leaderboard-ties/verify_filtered.py)验证同人数换人和同总分改分均停发。并发确认只保存 10、9 两席，删缓存后仍可查回原回执。[依赖、核对输出与恢复](../../labs/redis-award-eligibility-intersection/README.md#filtered-release)仅覆盖单机合成输入与资格落库。若还要发积分，从封榜时就保存名册与审批，接入下节流程。
+
+<a id="filtered-wallet"></a>
+
+## 全榜第一没有参赛资格，按名册发积分到一半怎么续？
+
+**先用原审批号查发布记录。** 只完成预览或审批时不能发分。已发布后，按原席位和积分流水逐人对账，即使 Redis 已停机也不重新选人。只存了[过滤后的席位回执](#filtered-release)却没有封存依据和原审批的旧库，不能直接接入。全员参评时可沿用[全榜流程](#points-wallet)。
+
+1. 在 [SQLite 封榜与审批](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)里用 `seal_filtered` 同时固定计分截止、资格名册和门槛。[Redis 过滤](../../labs/valkey-warehouse-leaderboard-ties/filtered.py)遇到部分丢失或等量换人时停发，三个版本键全丢才从封存记录重建。
+2. 发布后，[积分服务](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)从同一 SQLite 读事务核对原审批与每个席位，再向 PostgreSQL 逐人写流水和余额。即使获奖者相同，已经开始发放的计划也不接受另一份门槛。冲突时暂停并核实，已发部分不会自动冲回。
+
+从仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`。2026-12-20 在 macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2 上[真实联调](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。10 号到账后进程退出，两个任务只补了 9 号一次。两人各得 100，榜首 55 无资格、11 未达线，各为 0。[接入、运行与查账](../../labs/valkey-warehouse-leaderboard-ties/README.md#filtered-wallet)覆盖单机合成名册与专用奖励账户，未验外部审批、历史迁移或第三方冲正。

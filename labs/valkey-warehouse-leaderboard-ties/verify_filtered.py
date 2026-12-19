@@ -168,16 +168,20 @@ def exercise(path, cmd):
     print("100 scores and 100 eligible: exact largest ID and score, top two selected")
 
 
+def checked_client(raw):
+    def cmd(*args):
+        try:
+            return raw("-e", *args)
+        except subprocess.CalledProcessError as error:
+            if (error.stderr or "").startswith("ERR award "):
+                raise Rejected(error.stderr.strip()) from error
+            raise
+    return cmd
+
+
 def verify(server, cli):
     with TemporaryDirectory(prefix="filtered-award-") as folder, isolated_server(server, cli) as raw:
-        def cmd(*args):
-            try:
-                return raw("-e", *args)
-            except subprocess.CalledProcessError as error:
-                if (error.stderr or "").startswith("ERR award "):
-                    raise Rejected(error.stderr.strip()) from error
-                raise
-
+        cmd = checked_client(raw)
         print("SQLite", sqlite3.sqlite_version, "Redis", cmd("HELLO", "3")["version"])
         exercise(Path(folder) / "awards.sqlite", cmd)
 

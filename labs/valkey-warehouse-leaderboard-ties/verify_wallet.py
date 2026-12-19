@@ -2,21 +2,25 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import replace
+from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 from multiprocessing import get_context
+import json
 import os
 from pathlib import Path
 import signal
 import sys
-from threading import Event
+from threading import Barrier, Event
 import time
 
 import psycopg
 
 from award import Rejected
-from settlement import approve, prepare, publish, seal, setup, write
+from filtered import keys
+from settlement import approve, prepare, publish, score, seal, seal_filtered, setup, write
 from verify import interrupt, isolated_server
 from verify_award import BASE, FIXED, TIED, members
+from verify_filtered import ELIGIBLE, RULE, SCORES, checked_client
 from verify_settlement import FINAL, feed
 from wallet import SCHEMA, pay_round
 
@@ -150,6 +154,119 @@ def corrupt(path, db):
     amounts(db, TIED[:3])
 
 
+def roster_round(path, cmd, rule, minimum, eligible, request):
+    """Fresh test database only. The real reviewer is authenticated upstream."""
+    with write(path) as source:
+        for seq, (member, points) in enumerate(SCORES, 1):
+            score(source, rule.scope, seq, int(member), points)
+        with refused("invalid manifest size or threshold"):
+            seal_filtered(source, rule, len(SCORES), minimum, None)
+        assert seal_filtered(source, rule, len(SCORES), minimum, eligible) == "sealed"
+        assert seal_filtered(source, rule, len(SCORES), minimum, eligible[::-1]) == "replay"
+        with refused("different closure"):
+            seal_filtered(source, rule, len(SCORES), minimum, (*eligible, "55"))
+        with refused("different closure"):
+            seal(source, rule, len(SCORES))
+        with refused("different closure"):
+            seal_filtered(source, rule, len(SCORES), minimum + 1, eligible)
+    proposal = prepare(path, cmd, rule.scope)
+    with refused("decision differs"):
+        approve(path, replace(proposal, candidates=(("55", 150),)), request, "ops2")
+    assert approve(path, proposal, request, "ops2") == "approved"
+    assert approve(path, proposal, request, "ops2") == "replay"
+    return proposal
+
+
+def filtered_payout(root, opts, db):
+    path = root / "filtered.sqlite"
+    other = root / "other.sqlite"
+    rule = replace(RULE, tenant=8)
+    empty = replace(rule, period=2)
+    request = "members-1"
+    scope = rule.scope
+    setup(path)
+    setup(other)
+    db.execute("INSERT INTO prize_account(tenant,member) VALUES (8,'55'),(8,'10'),(8,'9'),(8,'11')")
+
+    with isolated_server(*sys.argv[3:]) as raw:
+        cmd = checked_client(raw)
+        approved = roster_round(path, cmd, rule, 100, ELIGIBLE, request)
+        assert members(approved.places()) == ("10", "9")
+        with refused("not published"):
+            pay_round(path, db, scope, request)
+        _, names = keys(rule)
+        cmd("SREM", names[2], "10")
+        cmd("SADD", names[2], "55")
+        with refused("ERR award eligibility mismatch"):
+            publish(path, cmd, scope, request)
+        assert cmd("SISMEMBER", names[2], "55") == 1
+        assert cmd("DEL", names[2]) == 1
+        with refused("ERR award snapshot count mismatch"):
+            publish(path, cmd, scope, request)
+        with refused("not published"):
+            pay_round(path, db, scope, request)
+        assert db.execute("SELECT count(*) FROM prize_round WHERE tenant=8").fetchone() == (0,)
+
+        # Remove only this fixture's remaining keys to simulate total cache loss.
+        assert cmd("DEL", *names) == 2
+        assert members(publish(path, cmd, scope, request)[1]) == ("10", "9")
+        assert set(cmd("SMEMBERS", names[2])) == set(ELIGIBLE)
+        assert cmd("DEL", *names) == 3
+        # A stale snapshot can carry the same request and winners but a different threshold.
+        changed = roster_round(other, cmd, rule, 99, ELIGIBLE, request)
+        assert changed.places() == approved.places() and changed.payload() != approved.payload()
+        publish(other, cmd, scope, request)
+        roster_round(path, cmd, empty, 100, (), "members-2")
+        assert publish(path, cmd, empty.scope, "members-2")[1] == ()
+    print("PASS filtered: unpublished, swapped and partial rosters blocked; full cache loss rebuilt 10,9")
+
+    # The Redis process has exited. Only SQLite approval + release and the PG ledger remain.
+    def unavailable(*_):
+        raise AssertionError("published round must not query Redis")
+
+    assert members(publish(path, unavailable, scope, request)[1]) == ("10", "9")
+    with refused("approval required"):
+        pay_round(path, db, scope, "members-2")
+    crash(path, opts, "committed", "10", rule, request)
+    credits = """SELECT member,seat,competition_rank,points FROM prize_credit
+                 WHERE tenant=8 ORDER BY period,seat"""
+    assert db.execute(credits).fetchall() == [("10", 1, 1, 100)]
+    manifest = json.loads(db.execute("SELECT manifest FROM prize_round WHERE tenant=8").fetchone()[0])
+    assert manifest == [request, "roster-v1:" + sha256(approved.payload().encode()).hexdigest(), 100]
+    with refused("different payout plan"):
+        pay_round(other, db, scope, request)
+    with write(path) as source:
+        source.execute("UPDATE eligibility SET member='55' WHERE member='9'")
+    with refused("receipt mismatch"):
+        pay_round(path, db, scope, request)
+    assert db.execute(credits).fetchall() == [("10", 1, 1, 100)]
+    with write(path) as source:
+        source.execute("UPDATE eligibility SET member='9' WHERE member='55'")
+    print("PASS filtered: exit after 10 credited; wrong request, changed threshold and wrong recipient blocked")
+
+    barrier = Barrier(2, timeout=6)
+
+    def resume():
+        def both_pending(stage, member):
+            if stage == "before":
+                assert member == "9"
+                barrier.wait()
+        with psycopg.connect(**opts) as worker:
+            return pay_round(path, worker, scope, request, checkpoint=both_pending)
+
+    with ThreadPoolExecutor(2) as pool:
+        workers = [pool.submit(resume) for _ in range(2)]
+        assert sorted(f.result() for f in workers) == [(0, 2), (1, 2)]
+    assert pay_round(path, db, scope, request) == (0, 2)
+    assert pay_round(path, db, empty.scope, "members-2") == (0, 0)
+    assert db.execute("SELECT count(*) FROM prize_round WHERE tenant=8").fetchone() == (2,)
+    assert db.execute(credits).fetchall() == [("10", 1, 1, 100), ("9", 2, 1, 100)]
+    balances = db.execute("SELECT member,balance FROM prize_account WHERE tenant=8 ORDER BY member").fetchall()
+    assert balances == [("10", 100), ("11", 0), ("55", 0), ("9", 100)]
+    print("PASS filtered: two workers added 1, replay added 0, empty approved roster paid 0")
+    print("PASS filtered balances", balances)
+
+
 def verify(port, data, password):
     opts = dict(host="127.0.0.1", port=port, user="lab", password=password, dbname="postgres",
                 connect_timeout=3, autocommit=True, options="-c statement_timeout=9000")
@@ -223,6 +340,7 @@ def verify(port, data, password):
         assert balances == sorted([(member, 200) for member in FIXED] + [("9", 100)])
         print("PASS credits", totals)
         print("PASS balances", balances)
+        filtered_payout(data.parent, opts, db)
 
 
 if __name__ == "__main__":

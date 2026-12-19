@@ -1,6 +1,6 @@
 # Valkey Sorted Set 按业务规则处理仓库排行榜并列
 
-仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。下文发积分只接入全榜流程。全榜名单发布后还要逐人发放积分，见 [Redis、SQLite 与 PostgreSQL 联调](#points-wallet)。
+仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。逐人发积分可按[全榜审批](#points-wallet)或[先筛资格再发分](#filtered-wallet)选择接入方式。
 
 ## 这个组件在项目中解决什么问题
 
@@ -176,7 +176,7 @@ PASS integrity ok, temporary settlement removed
 <a id="points-wallet"></a>
 ## 已发布的排行榜怎样逐人发积分，宕机后怎样补齐？
 
-**适用问题。** 每位入围会员统一加 100 奖励积分。比赛所得 150 分或 100 分只用于排名。并列第五都入围时要发 600 分，固定五席时只发 500 分。发到一半重启，任务进度和余额合计都无法单独证明谁已经收到。
+**适用问题。** 本节演示全榜参评。需要独立名册时转到[先筛资格再发分](#filtered-wallet)。每位入围会员统一加 100 奖励积分。比赛所得 150 分或 100 分只用于排名。并列第五都入围时要发 600 分，固定五席时只发 500 分。发到一半重启，任务进度和余额合计都无法单独证明谁已经收到。
 
 **建议用在有独立积分库的小活动。** 从 [已发布资格](#durable-closure)读原名单，PostgreSQL 管理单独的奖励积分账户、发放计划和流水。允许每人分开提交。若资格和账户同库，先看[同库事务和其他选择](../../docs/scenarios/leaderboard-award-cutoff.md#points-wallet)。
 
@@ -229,3 +229,46 @@ PASS PostgreSQL 17.8 stopped, psycopg 3.3.2
 **限制。** 本实验的积分库只允许发放程序写入，账户从零开始且不消费，无并行的手工改账。演示覆盖三种进程退出时点、两条独立连接、同人数同总分换人及缺流水。检测出冲突只会停止后续发放，已提交的个人入账不会整体回滚。每期最多 100 名参与者，核账要扫描租户历史，不能直接套用到大账本。若余额和流水同时丢失，必须另取独立凭据。未测试网络丢失 COMMIT 回包、数据库宕机、现金发奖、第三方钱包、跨机部署或 Valkey 发放。
 
 [PostgreSQL 冲突处理](https://www.postgresql.org/docs/17/sql-insert.html) · [事务隔离](https://www.postgresql.org/docs/17/transaction-iso.html) · [17.8 冲突回归示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/insert_conflict.sql) · [psycopg 事务与保存点](https://www.psycopg.org/psycopg3/docs/basic/transactions.html) · [SQLite 读事务](https://www.sqlite.org/lang_transaction.html)
+
+<a id="filtered-wallet"></a>
+
+## 先筛参赛资格，再发积分。缓存没了，如何接着发？
+
+**解决什么业务问题？** 会员 55 得 150 分却没有参赛资格。名册里 10 和 9 都得 100 分，并列第一，11 只有 99 分。活动规定至少 100 分才能参加排名，第一名并列都发，每人固定奖励 100 积分。10 刚到账，任务就退出。恢复后应只补 9，不能给 55 或 11 入账，也不能重复发给 10。
+
+**建议怎么使用？** 有独立资格名单、可以核对最后一笔计分序号的小活动，在 SQLite 封榜时同时保存名册和门槛。发布前让 Redis 核对两份明细，发分时只读已发布的资格及原审批，再核查 PostgreSQL 流水。只有预览需求时可停在[交集与席位确认](../redis-award-eligibility-intersection/README.md#filtered-release)。全员都可参评的活动继续用[全榜流程](#points-wallet)。
+
+### 从封榜到入账
+
+1. **新活动建库。** 用 [settlement.setup](settlement.py) 初始化空的 SQLite 资格库。计分服务在 `write(path)` 事务里用 `score` 接收同一期连续编号的正整数加分流水。最多 1000 条、100 名得分者。独立名册也至多 100 人，业务方需核对来源、版本及完整性。仅有 `award.initialize` 创建的表头和席位无法证明谁批准了原名册，不要据此追补审批。
+2. **确定谁能参评。** 在同一写事务里调用 `seal_filtered(source, rule, through, minimum, eligible)`。第一期用租户 8、活动 21、期次 1、版本 3、5 人成绩、截止序号 5、门槛 100、资格 `("9","10","11")`、前 1 名含并列、预算 2 席。缺名单要停，明确的空名单可以封存。封存后再改门槛、名册或切回全榜都被拒绝。
+3. **审批并发布。** `prepare(path, cmd, scope)` 用[冻结明细和 Redis 核对](filtered.py)得出候选，审批端复核后用 `approve` 保存原审批号与审核人。任务用 `publish(path, cmd, scope, request)` 发布本期唯一席位。Redis 三个版本键全丢时，按封存原件重建再核对。部分丢失或同人数换人时保留现场，先核实并修复副本，禁止把不一致的版本当作缓存未命中。示例删键仅为隔离环境注入故障。
+4. **按人入账。** 按[积分库准备方法](#points-wallet)在空 PostgreSQL 库创建专用账户和流水表。任务调用 [pay_round](wallet.py)，第一期参数为 `path, db, (8, 21, 1), "members-1"`。在 SQLite 同一只读快照里从封存明细推导获奖者，逐条对照原审批和已发布席位。此时不需要 Redis。PostgreSQL 对这一期保存审批号、完整批准内容的 SHA-256 摘要和固定分值，无需复制全部未获奖会员。摘要用于识别计划变化，审核人身份及权限由上游负责。
+5. **中断恢复。** 沿用同一期和审批号重试。每个人的流水和余额一起提交。两个任务都查到 9 未领时，唯一约束只允许一次新增，另一方核对已有流水。不同门槛即使选出同两人，也不能替换已开始发放的计划。已入账部分不会自动撤回，错人、错账或冲正需冻结后续处理并另行核实。
+
+### 复现与查账
+
+从仓库根运行下列命令。需要非 root 用户、Python 3.11 及以上（带 SQLite、pip）、编译工具、make、curl、unzip 和支持 xz 的 tar。脚本先回归全榜，再执行[过滤名单联调](verify_wallet.py)中的 `filtered_payout`，自动创建并清理临时实例。
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet
+```
+
+2026-12-20，macOS 26.5 arm64、Apple clang 21、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8（Zonky 17.8.0）、psycopg 3.3.2。源码构建和复用独立二进制均通过。重点核对以下输出。
+
+```text
+PASS filtered: unpublished, swapped and partial rosters blocked; full cache loss rebuilt 10,9
+PASS filtered: exit after 10 credited; wrong request, changed threshold and wrong recipient blocked
+PASS filtered: two workers added 1, replay added 0, empty approved roster paid 0
+PASS filtered balances [('10', 100), ('11', 0), ('55', 0), ('9', 100)]
+```
+
+测试在清理前用以下查询核对。第一期已审批但未发布时不生成发放计划。发布后停止 Redis，发放子进程在 10 的事务提交后退出，此时仅一条流水。改错席位的试验被拦截，修复后两个独立连接并发续发。最终仅有 `10 / 1 / 1 / 100`、`9 / 2 / 1 / 100`。第二期明确空名册，保留空计划，新增 0 笔。
+
+```sql
+SELECT member,seat,competition_rank,points FROM prize_credit
+WHERE tenant=8 ORDER BY period,seat;
+SELECT member,balance FROM prize_account WHERE tenant=8 ORDER BY member;
+```
+
+本轮只用合成名册和零起始、只进不出的独立奖励账户。未验证外部审批、历史表迁移、Valkey 过滤发分、跨机宕机、两库同时回档或第三方积分冲正。SQLite 写入串行，发分仍需核对本租户历史流水。可参考 [Redis 脚本原子执行](https://redis.io/docs/latest/develop/programmability/eval-intro/)、[SQLite 事务](https://www.sqlite.org/lang_transaction.html)和 [PostgreSQL 冲突处理](https://www.postgresql.org/docs/17/sql-insert.html)。

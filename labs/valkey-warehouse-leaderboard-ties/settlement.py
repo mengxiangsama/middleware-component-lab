@@ -10,6 +10,7 @@ import re
 import sqlite3
 
 from award import Approval, MAX_CANDIDATES, Rejected, Rule, confirm, initialize, preview, receipt
+from filtered import FilteredApproval, from_manifests, prepare_filtered, roster
 
 
 MAX_EVENTS = 1000
@@ -107,6 +108,21 @@ def score(db, scope, seq, member, points):
 
 
 def seal(db, rule, through):
+    """Full-board rounds retain their original on-disk format."""
+    return _seal(db, rule, through, encode(rule))
+
+
+def encode_filtered(rule, minimum, eligible):
+    return json.dumps({"type": "roster-v1", "rule": astuple(rule), "minimum": minimum,
+                       "eligible": roster(minimum, eligible)}, separators=(",", ":"))
+
+
+def seal_filtered(db, rule, through, minimum, eligible):
+    """The trusted roster and the complete score journal close in one transaction."""
+    return _seal(db, rule, through, encode_filtered(rule, minimum, eligible))
+
+
+def _seal(db, rule, through, policy):
     """Use inside write(). A gap, extra event or incomplete population stops closure."""
     if not db.in_transaction:
         raise ValueError("write transaction required")
@@ -114,7 +130,7 @@ def seal(db, rule, through):
         raise ValueError("invalid final sequence")
     old = closed(db, rule.scope)
     if old:
-        if old[:2] != (encode(rule), through):
+        if old[:2] != (policy, through):
             raise Rejected("different closure")
         return "replay"
     # Drain this bounded read before rejecting a gap. Keeping a live cursor on the
@@ -136,7 +152,7 @@ def seal(db, rule, through):
         raise Rejected("population mismatch")
     rows = sorted(scores.items(), key=lambda x: (x[1], int(x[0])), reverse=True)
     db.execute("INSERT INTO sealed VALUES(?,?,?,?,?,?)",
-               (*rule.scope, encode(rule), through, json.dumps(rows, separators=(",", ":"))))
+               (*rule.scope, policy, through, json.dumps(rows, separators=(",", ":"))))
     return "sealed"
 
 
@@ -144,8 +160,20 @@ def frozen(db, scope):
     row = closed(db, scope)
     if not row:
         raise Rejected("not sealed")
-    rule = Rule(*json.loads(row[0]))
+    policy = json.loads(row[0])
     scores = tuple(tuple(pair) for pair in json.loads(row[2]))
+    if isinstance(policy, dict):
+        if (set(policy) != {"type", "rule", "minimum", "eligible"}
+                or policy["type"] != "roster-v1"):
+            raise Rejected("invalid roster policy")
+        rule = Rule(*policy["rule"])
+        approved = from_manifests(rule, policy["minimum"], scores, policy["eligible"])
+        if rule.scope != scope or encode_filtered(rule, approved.minimum, approved.eligible) != row[0]:
+            raise Rejected("invalid roster snapshot")
+        return approved, scores
+    if not isinstance(policy, list):
+        raise Rejected("invalid round policy")
+    rule = Rule(*policy)
     if rule.scope != scope or len(scores) != rule.expected:
         raise Rejected("invalid snapshot")
     floor = scores[min(len(scores), rule.k) - 1][1]
@@ -156,6 +184,8 @@ def frozen(db, scope):
 def prepare(path, cmd, scope):
     with closing(sqlite3.connect(path)) as db:
         expected, scores = frozen(db, scope)
+    if isinstance(expected, FilteredApproval):
+        return prepare_filtered(cmd, expected)
     args = [value for member, total in scores for value in (str(total), member)]
     state = cmd("EVAL", MATERIALIZE, "1", expected.rule.key, *args)
     if state not in ("same", "built"):
