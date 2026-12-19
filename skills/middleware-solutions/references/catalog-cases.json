@@ -10114,5 +10114,19 @@
       "labs/jdk-zoned-dock-booking/README.md",
       "labs/jdk-zoned-dock-booking/Verify.java"
     ]
+  },
+  {
+    "question": "Java 合并运费询价时，第一次上游过期后旧回包误删第二次，怎样避免第三次重复请求？",
+    "index_cues": [
+      "合并询价旧回包误删新一轮",
+      "ConcurrentHashMap按原Future条件删除"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/jdk-quote-flight-ownership/README.md",
+      "labs/jdk-quote-flight-ownership/Verify.java"
+    ]
   }
 ]

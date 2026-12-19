@@ -9,6 +9,7 @@
 | 拆单两仓都发货，缺一笔就不能报价 | [Go errgroup 两仓合计](#required-quotes) | 缺价拒收，显式零元可用。任一仓失败会放弃本次合计 |
 | 调用端放弃后两仓仍在跑，或代理和上游都记 504 | [经 NGINX 取消与超时判别](#proxy-abort) | 检查每一跳的取消和截止时间。代理断开无法撤回计费 |
 | 结算只需首个符合条件的报价 | [JDK CompletableFuture 首个有效](#first-valid-quote) | 先失败不拦其他路线；不比较最低价，不保证取消在途 |
+| 同一只读询价合并后允许新一轮 | [旧回包按登记对象清理](#retired-quote-callback) | 单进程实测，避免旧回包把第 2 次从在途表删掉；不等同上游撤单 |
 | 已有调用线程，不希望等空位 | [Resilience4j 信号量](../../labs/resilience4j-shipping-bulkheads/README.md)，满了当场拒绝 | 占用调用线程，按进程计数，不负责控制整页时长 |
 | 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
 | 各家共用 HTTP 客户端，等的是可用连接 | [Apache HttpClient 5 路由连接池](../../labs/httpclient5-carrier-route-pool/README.md) | 每路由和全局同时设上限，同一主机端口下不同路径可能共享路由。单靠它无法跳过过期任务 |
@@ -66,3 +67,11 @@
 结算要的是当前购物车的首个可用报价，不是首个完成的 Future。A 的 503 令 `anyOf` 失败，C 的错购物车 HTTP 200 也不能使用；JDK 聚合在同一截止时间内接住 B 的 1749 分。全失败及统一到期分别处理，晚包不改写已超时的结果，合法 0 分仍可新报价。适合任一可用报价即可的流程；不能用于比价或重发写操作，也不自动取消底层请求。
 
 2026-12-19，Debian 13 x86_64、OpenJDK 21.0.13.1，历史回环 HTTP 实测。[接入与命令](../../labs/jdk-first-valid-carrier-quote/README.md) · [真实回环对照](../../labs/jdk-first-valid-carrier-quote/Verify.java)
+
+<a id="retired-quote-callback"></a>
+
+## 第一次询价已结束等待，为什么迟来的回包会触发第三次询价？
+
+合并的是同授权、同报价输入的只读请求。上游到期退役第 1 次后，第 2 次已登记。旧回包按业务键直接删除，会让第三个等待者误以为没有在途查询。用 `ConcurrentHashMap.putIfAbsent` 登记，用 `remove(key, owner)` 只退役或完成自己的 Future；等待者的一次局部超时只改自己的副本。
+
+[实测、接入与命令](../../labs/jdk-quote-flight-ownership/README.md) · [Java 断言](../../labs/jdk-quote-flight-ownership/Verify.java)。合成报价下对照发起分支 3 次与 2 次，修订 2 保持 1200 分。未发出实际 HTTP；单请求取消和传输预算仍需看[代理联调](#proxy-abort)。
