@@ -7,6 +7,7 @@
 | 做法 | 何时适用 | 验证范围 |
 | --- | --- | --- |
 | 先持久化意图，再按原引用查结果 | 渠道有查原单的接口；查到后核对身份、业务状态和运单类型 | [真实回环 HTTP 与 SQLite 联动](../../labs/python-carrier-create-unknown/README.md)，承运端是合成夹具 |
+| UNKNOWN 到 CREATED 的数据库约束 | 要保留未核实状态；回执两列必须一起齐 | [SQLite 半空复合引用](#partial-carrier-reference)，只验证存储边界 |
 | 同键重发创建请求 | 只有渠道现行协议明确幂等作用域、期限、返回语义，且参数完全一致才考虑；超期或冲突需核查 | 本轮未验证，不能默认顺丰或其他渠道支持 |
 | [原文已保存，发送前强停](#saved-before-send) | 低并发复查，原物理流和主题不复用，允许抢位失败后暂停 | JetStream 按原计划条件发布。两个进程同时接手只写一条，SQLite 收件提交后才确认 |
 | [发布确认丢失后补绑](#lost-puback) | JetStream 已收消息，发送前保存了原始发布计划，流身份固定 | 核实原位置、请求编号和字节后补绑。位置被抢或证据不全继续暂停 |
@@ -188,3 +189,11 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 预览查询不是创建运单。已有 Python gRPC 时，预览服务用本次 RPC 的剩余时间限制下游，用入站终止回调取消正在等待的下游调用，计价服务自己停止不再需要的工作。正常结果继续返回，失败不能当作 0 元。如果是在查已提交但回包丢失的创建动作，仍按原业务号复核，不能用取消推断未创建。
 
 2026-12-19 真实 gRPC 双跳回环：错误路径在页面超时后仍算出 ¥17.49；修正后超时和提前取消均停下，普通查询仍返回同一报价。[依赖、接入和运行](../../labs/grpc-python-freight-cancel/README.md) · [Protobuf 契约](../../labs/grpc-python-freight-cancel/freight.proto) · [双跳断言](../../labs/grpc-python-freight-cancel/verify.py)。
+
+<a id="partial-carrier-reference"></a>
+
+## 只收到运单号没收到账户，为什么 SQLite 外键仍然通过？
+
+可空复合外键有一列 NULL 即不要求匹配。未知状态保持正式回执两列都空，CREATED 要两列都存在、账号与意图一致，并且外键对上正式运单。旧数据不能只用外键检查，另核对状态与半空键。真实 SQLite 验证无效更新保持 UNKNOWN，正确回执提交后才可见。仍须在业务层核对原请求身份。
+
+[接入与命令](../../labs/sqlite-carrier-composite-reference/README.md) · [建表](../../labs/sqlite-carrier-composite-reference/schema.sql) · [真实文件实测](../../labs/sqlite-carrier-composite-reference/check.py)

@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[承运账号与运单复合引用](../../labs/sqlite-carrier-composite-reference/README.md)：外键不会拒绝半空键；由业务状态 CHECK 明确两列必须同时存在。
+
 [发货导入回执与保存点](../../labs/sqlite-shipment-foreign-keys/README.md#nested-release)：内层 RELEASE 不是提交；用独立连接核对回执可见性。
 
 [先受理库存申请，再发唤醒消息](../scenarios/checkout-stock-reservation.md#trim-reconciliation)。申请、余量和回执在同一个 SQLite 库，用[按号补扫](../../labs/valkey-stream-stock-reclaim/intents.py)处理未发送、未领取或流已裁剪的缺口。

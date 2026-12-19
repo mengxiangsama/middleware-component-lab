@@ -9782,5 +9782,20 @@
       "labs/mysql-visit-tenant-member-key/report.sql",
       "labs/mysql-visit-tenant-member-key/check.py"
     ]
+  },
+  {
+    "question": "SQLite 复合外键只收到了运单号为什么也通过，怎样防止快递意图误标创建成功？",
+    "index_cues": [
+      "SQLite承运商复合外键账号运单半空也通过",
+      "快递已创建回执必须有账号和运单号"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/sqlite-carrier-composite-reference/README.md",
+      "labs/sqlite-carrier-composite-reference/schema.sql",
+      "labs/sqlite-carrier-composite-reference/check.py"
+    ]
   }
 ]
