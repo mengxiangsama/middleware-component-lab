@@ -1,6 +1,6 @@
 # SQLite FTS5 为已有商品表维护全文索引
 
-本机商品工具已有一张 SQLite 商品表，运营需要按标题关键词搜索。FTS5 的外部内容表可以索引既有商品记录，继续用原表作为内容来源。新增搜索功能时先补齐历史索引，再用 SQLite 触发器随原表事务更新索引。批量导入请先看[替换写的误命中与修复](#fts-import-repair)，再按[商品标题搜索场景](../../docs/scenarios/product-title-search.md)选择全文或子串查询。旧批次可能晚到时，先看[按来源版本导入](#source-revision)。多家供应商各自编号时，见[指定供稿方与切换](#supplier-authority)。[FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
+本机商品工具已有一张 SQLite 商品表，运营需要按标题关键词搜索。FTS5 的外部内容表可以索引既有商品记录，继续用原表作为内容来源。新增搜索功能时先补齐历史索引，再用 SQLite 触发器随原表事务更新索引。批量导入请先看[替换写的误命中与修复](#fts-import-repair)，再按[商品标题搜索场景](../../docs/scenarios/product-title-search.md)选择全文或子串查询。旧批次可能晚到时，先看[按来源版本导入](#source-revision)。已有单源版本表时，先[核对当前快照并补装触发器](#version-guards)。多家供应商各自编号时，见[指定供稿方与切换](#supplier-authority)。[FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
 
 | 组件 | 分工 |
 | --- | --- |
@@ -101,8 +101,8 @@ PASS REPLACE ON control: charger=[102], adapter=[101], rank=1 OK
 ### 接入和切换
 
 1. 停止旧写入，保存可恢复副本。在同一份可信快照中取得所有在用商品的 ID、完整标题和版本，以及可能收到旧事件的已删除 ID 和删除版本。核实并按需修复主表和[外部内容索引](index.sql)。未收到过删除信息的 ID 无法从当前主表反推出历史。
-2. 用 `sqlite3.connect(path, isolation_level=None)` 打开空闲连接。在已有表上一次性执行 [initialize_versions](versioned_titles.py)，由它核对所有在用行、检查索引，并在同一事务建立[版本表](versions.sql)。已有记录只凭本地标题就从版本 1 起算是不安全的。已删除行必须来自可信清单。切换期间保留后续输入，从快照对应的位置接续。
-3. 所有增量写入改走同一入口。参数为 `(商品 ID, 来源版本, 动作, 标题)`。前两项均为正的有符号 64 位整数。`PUT` 需要完整非空标题，`DELETE` 必须显式传 `None`。每个商品保留一行当前版本，包括已删除商品。版本可跳号，不能因删除就丢掉记录。
+2. 用 `sqlite3.connect(path, isolation_level=None)` 打开空闲连接。在初次切换时执行 [initialize_versions](versioned_titles.py)，由它核对所有在用行、检查索引，并在同一事务建立[版本表](versions.sql)。已有记录只凭本地标题就从版本 1 起算是不安全的。已删除行必须来自可信清单。切换期间保留后续输入，从快照对应的位置接续。
+3. 旧版本库升级先按[当前快照补装检查](#version-guards)。所有增量写入改走同一入口。参数为 `(商品 ID, 来源版本, 动作, 标题)`。前两项均为正的有符号 64 位整数。`PUT` 需要完整非空标题，`DELETE` 必须显式传 `None`。每个商品保留一行当前版本，包括已删除商品。版本可跳号，不能因删除就丢掉记录。
 4. 下面例子要求主表和索引已有 101、102 两条对应商品，103 曾被删除。版本表尚未创建，`db` 是上述连接。在示例目录导入模块。
 
 ```python
@@ -136,7 +136,7 @@ Python 3.11+，需要 SQLite FTS5 与 UPSERT。仓库根执行[验证脚本](ver
 python3 -B labs/sqlite-fts5-product-index/verify_versions.py
 ```
 
-2026-12-15，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。最终脚本两次通过下方前 7 个 PASS，输出 `SKIP WAL`。SQLite 官方说明了[多连接 WAL 重置问题](https://www.sqlite.org/wal.html#the_wal_reset_bug)。一次成功读写不能证明不受该问题影响。脚本仅对 3.51.3 及以上和官方列出的 3.44.6、3.50.7 补丁版运行 WAL 竞争项。
+2026-12-15，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。当时的脚本两次通过下方前 7 个 PASS，输出 `SKIP WAL`。SQLite 官方说明了[多连接 WAL 重置问题](https://www.sqlite.org/wal.html#the_wal_reset_bug)。一次成功读写不能证明不受该问题影响。脚本仅对 3.51.3 及以上和官方列出的 3.44.6、3.50.7 补丁版运行 WAL 竞争项。
 
 同日同机用 [verify_macos.sh](verify_macos.sh) 复跑两次。需要动态链接 SQLite 的 Python、已装的 C 编译器、curl 和下载网络。脚本校验 [3.51.3 官方源码摘要](https://www.sqlite.org/releaselog/3_51_3.html)，临时编译，只有测试进程加载该库。若 Python 仍使用其他库则停止，不会把旧版结果标为 3.51.3。
 
@@ -160,7 +160,7 @@ PASS WAL: v3 busy then stale, old snapshot v1, next read v5 with lamp=[101]
 | 对照 | 核对结果 |
 | --- | --- |
 | 迟到批次写回旧标题 | 有序接口收到乱序输入，主表变旧且索引检查通过。重建仍能搜到 adapter。 |
-| 切换与改名 | 缺在用行、含多个起始版本、索引残留或绕过版本入口导致的标题不符被拒绝。101 在 v5 改成 lamp，v8 同名推进，迟到 v7 不覆盖。 |
+| 切换与改名 | 缺在用行、含多个起始版本或索引残留会拒绝切换。旧脚本的 `bypass write refused` 实际在写错后的版本重放才拒绝。现在的[切换测试](#version-guards)另验写入当场被拦截。101 在 v5 改成 lamp，v8 同名推进，迟到 v7 不覆盖。 |
 | 版本冲突与删除 | 101 同版冲突使先改的 102 也回滚。101 在 v9 删除，103 在基线即删除，104 首次收到删除。重建、重开、重发旧版后三者仍查不到，101 收到 v10 才恢复。 |
 | 提交繁忙 | 独立文件库中读者占用回滚日志模式的快照，写入提交失败。重开确认 101 的删除与 105 的新增均未生效，重试后一起生效。 |
 | WAL 写竞争 | 一个写者在提交前停住，另一个写者收到 SQLITE_BUSY。高版本提交后低版本重试被拒，原读快照仍见 v1，下一读事务见 v5。 |
@@ -168,6 +168,64 @@ PASS WAL: v3 busy then stale, old snapshot v1, next read v5 with lamp=[101]
 本节单源实验使用本地文件与合成数据，未验证来源版本是否完整、跨机同步、掉电、WAL 检查点压力、在线迁移或大表性能。多源交接另见[下一节](#supplier-authority)。
 
 [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [快照隔离](https://www.sqlite.org/isolation.html) · [UPSERT](https://www.sqlite.org/lang_upsert.html) · [FTS5 外部内容](https://www.sqlite.org/fts5.html#external_content_tables) · [SQLite 3.50.4 上游示例](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/ext/fts5/test/fts5content.test) · [场景选型](../../docs/scenarios/product-title-search.md#source-revision)
+
+<a id="version-guards"></a>
+
+## 版本表里明明是新标题，旧工具为什么还能改回去？
+
+**解决什么业务问题？** 101 的第 5 版是 `bright lamp`，103 的第 7 版已删除。未升级的导入程序只写 `products`，可以把 101 改回 `compact adapter`，还把 103 当成新品插入。索引跟着主表一起改错，`rank=1` 仍通过。下一批正确的版本事件才报 `BaselineMismatch`，搜索早已显示错误结果。
+
+**建议怎么使用？** 采用上节单源方案时，先停旧任务，核实来源，再让同一份 SQLite 文件检查每次商品变更。当前[普通导入](product_titles.py)取得写锁后发现版本表，直接拒绝整批。旧程序不认识这个检查，因此还要装[三个持久触发器](versioned_titles.py)。事件本身迟到仍由版本比较处理。多供应商各自编号时用[供稿归属](#supplier-authority)，不要在同一库叠加两种导入。
+
+### 首次切换和已有版本库升级
+
+1. 维护窗口停写，保留原库副本和待处理输入。按[上节接入示例](#source-revision)准备与当前切换点对应的完整可信快照，包含已删 ID 的最后版本。要求示例表结构、默认启用触发器、无临时同名表，使用独立空闲连接和默认元组行。只适用于可全量核对的小目录。
+2. 首次和升级都执行 `initialize_versions(db, snapshot)`。它在一个 `BEGIN IMMEDIATE` 事务里核对在用商品和外部索引。新库创建版本表，旧库逐行核对全部 ID、版本和标题，包括删除记录。**已运行的旧库必须提供当前基线**，不能再交最初那份清单。旧库不会被参数覆盖。三个触发器逐条安装，提交后才放开业务写入。重复交相同基线不会重复安装。缺触发器的旧库调用新版增量入口会暂停，先完成升级。
+3. 统一走 `import_versioned_titles`，先更新版本表，再改商品和 FTS5。新增和更新后，商品 ID 对应的有效标题必须逐字相同，不能改主键。删除后必须已有该商品的空标题删除记录。触发器用 `RAISE(ABORT, ...)` 撤销违规语句，`write_batch` 负责回滚本批前面已成功的语句。外部程序也要自行回滚整批。它若提交早先的语句，不能靠 ABORT 自动撤销。
+4. 在同一读事务核对下列差异，预期零行。另查真实搜索结果并在空闲写连接运行 [CHECK](product_titles.py)。这只能说明本地数据一致。来源漏发删除、版本本身错误，还要对照独立快照。
+
+```sql
+SELECT p.id FROM products p
+LEFT JOIN product_title_versions v ON v.product_id = p.id
+WHERE v.title IS NOT p.title
+UNION ALL
+SELECT v.product_id FROM product_title_versions v
+LEFT JOIN products p ON p.id = v.product_id
+WHERE v.title IS NOT NULL AND p.id IS NULL;
+```
+
+本次在 3.50.4 执行上面的核对 SQL，正确导入时返回零行。分别给 101 写错标题、漏掉在用 102、插回已删除的 103、增加未登记的 104，查到四个对应 ID，此时索引检查仍通过。
+
+- 旧程序先提交时，重试切换仍要重读快照。读者挡住切换提交时，先确认事务已回滚，等冲突解除后有界重试。提交结果不明时，保持停写，用新连接和同一份确认过的快照再核对。
+- 发现主表错、版本不符、同名触发器被替换时暂停并保留现场。核对权威清单后修复或从可信副本恢复，再检查索引并重试。只重建索引会保留错误标题。触发器定义按保存的 SQL 全文比对，手工改写即使等价也需人工核对。
+- 这项检查只约束商品行与版本表的关系。没有校验来源身份。能关闭触发器、修改版本表、改表结构或直接写索引的程序仍可造成损坏。应限制库文件写入者。多源库、在线迁移、掉电和大表耗时不在本次验证范围。
+
+### 命令和结果
+
+Python 3.11+ 标准库、SQLite FTS5、可写临时目录。仓库根运行[切换断言](verify_cutover.py)，需正常开启 Python 断言。Mac 上可另按[固定版本脚本](verify_macos.sh)的编译前提复跑。
+
+```sh
+python3 -B labs/sqlite-fts5-product-index/verify_cutover.py
+python3 -B labs/sqlite-fts5-product-index/verify_versions.py
+```
+
+2026-12-19，北京时间，macOS 26.5 arm64、Python 3.13.7，SQLite 3.50.4 和核对源码摘要后临时编译的 3.51.3 各运行两次。切换测试用回滚日志模式的临时文件库，合成商品。两版均有下列输出。
+
+```text
+PASS unguarded: rank=1 OK after rebuild, adapter=[101], camera=[103], upgrade refused
+PASS verified repair + reopen: lamp=[101], camera=[], guards=3
+PASS upgrade: missing or older tombstone refused, busy COMMIT guards=0, retry twice guards=3
+PASS changed trigger: upgrade and import refused
+PASS legacy first: busy, old snapshot refused, confirmed v2 adapter=[101]
+PASS open writer: plain import refused, 8 old SQL writes aborted, lamp=[101], camera=[]
+PASS batch rollback: charger=[102], delete v6 replay, explicit v7 restores camera=[101]
+```
+
+另在 3.50.4 用独立 Python 进程加载[切换前的原版模块](https://github.com/mengxiangsama/middleware-component-lab/blob/6a508da81006ff5ff46d7d696a100dd7551faa44/labs/sqlite-fts5-product-index/product_titles.py)，保持同一条连接跨过切换。新版提交 101 的 v5 后，旧进程分别调用 `import_titles` 改回 101、插回 103，两次都报 `SQLITE_CONSTRAINT_TRIGGER`，事务已退出。重开后 `lamp=[101]`、`charger=[102]`、`adapter=[]`、`camera=[]`。脚本内用两条连接直接复用旧 UPSERT，同时覆盖替换导入、未知商品、直接改标题、改行号和删除，共八次拒绝，无需检出历史文件。
+
+原单源、多源测试均通过。3.50.4 按原脚本跳过 WAL。3.51.3 另跑通 WAL 竞争与固定导出。直接修改版本表的对照中，改写成功，下一次重放才拒绝。下方多源方案没有安装单源触发器。
+
+[触发器与 RAISE](https://www.sqlite.org/lang_createtrigger.html) · [ABORT 的范围](https://www.sqlite.org/lang_conflict.html) · [事务和提交繁忙](https://www.sqlite.org/lang_transaction.html) · [SQLite 3.50.4 触发器示例](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/trigger1.test) · [返回场景](../../docs/scenarios/product-title-search.md#version-guards)
 
 <a id="supplier-authority"></a>
 
@@ -215,7 +273,7 @@ assert search_titles(db, "lamp") == []
 | 两方任一版本变化、候选已删或切走再切回 | 拒绝旧审核记录。核对当前状态，确实还要切换时重新审批。不要在重试时悄悄重新生成审核记录 |
 | 写入或提交报 `SQLITE_BUSY` | 结束冲突事务。确认当前操作已回滚后，原批次或原审核记录做有界重试，由入口重新比较 |
 | 提交结果未知、重复请求 | 新连接核对归属、代次、来源行与实际搜索。重复切换会被拒绝，不会再推进代次。没有任务回执，不能仅凭现状判断具体由谁操作 |
-| 旧路径或绕过入口的 SQL | 本版普通导入、单源导入和多源导入不能混用。历史程序和直接 SQL 仍可能绕过约束，须停用或限制文件写权限。出现差异时暂停写入，核对来源后恢复主表，再核对 FTS5 |
+| 旧路径或绕过入口的 SQL | 已启用多源归属的库拒绝本版普通和单源入口。多源库的历史程序和直接 SQL 仍可能绕过约束，须停用或限制文件写权限。出现差异时暂停写入，核对来源后恢复主表，再核对 FTS5 |
 
 在同一个读快照核对归属和实际标题，再核对关键词的命中 ID。完整性检查在空闲写连接执行。只检查词项不能证明供稿选择正确。
 

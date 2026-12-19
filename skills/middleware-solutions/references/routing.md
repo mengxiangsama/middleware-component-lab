@@ -14,6 +14,7 @@
 | 搜充电宝还要找到移动电源、别名带出保护套、撤回错误同义词 | [按类目展开商品别名](../../../docs/scenarios/product-title-search.md#category-aliases) | 先确认标题分词、类目与 SKU 字段。查原词项位置和整组命中，区分查询别名和索引端换分词。仅单进程内存规则。 |
 | 中文商品换分词后只搜到新款、精确 SKU 丢前导零、切回旧索引已删商品重现 | [中文短语和 SKU 分开查，按最新商品快照换规则](../../../docs/scenarios/product-title-search.md#analyzer-cutover) | 限 Java 单机 Lucene。按连续词查标题。任意片段见[子串对照](../../../docs/scenarios/product-title-search.md)，源表回退见[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
 | 中文商品搜索服务重启，目录建完但发布中断，已删商品会不会又搜到 | [核对商品搜索已发布目录](../../../docs/scenarios/product-title-search.md#restart-selection) | 按当前快照验收目录与分词。若两个进程同时抢同一发布号或留下锁文件，查[同机多进程发布](../../../docs/scenarios/product-title-search.md#local-publishers)。不能推断掉电持久性、跨机互斥或多节点追平。 |
+| 版本表保留了新标题或删除记录，老工具却能改回去，升级商品库还遇到写锁 | [单源目录阻止旧程序写回](../../../docs/scenarios/product-title-search.md#version-guards) | 比较版本表、主表、搜索命中。主表也被写错时先核实来源。限离线切换，不能保证有权限的程序无法关掉触发器。 |
 | 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |
 | 多个供应商各自编号，换供稿方后旧标题又被搜到，或想确认删除会否回退 | [按商品选择供稿方](../../../docs/scenarios/product-title-search.md#supplier-authority) | 版本只在同一商品同一家内比较。按原审批核对供稿方、代次和双方版本。未指定归属时无法靠编号推断全局新旧。 |
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。普通创建每次生成新版本。 |

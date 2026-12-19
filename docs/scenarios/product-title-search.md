@@ -45,11 +45,21 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 
 **建议怎么使用？** 先比对权威来源、主表和搜索结果。若主表已是新标题、只有旧词误命中，按上面的索引修复流程处理。若主表本身退回旧值，先从可信快照恢复。在单一来源能给每件商品提供递增版本、事件带完整标题的前提下，改用版本导入。若所有写入端都能保证有序，原 UPSERT 的维护成本更低。不同渠道各自编号时要先确定仲裁规则。能按商品指定供稿方时见[多供应商标题切换](#supplier-authority)。
 
-1. 在导入入口停写并核对全量快照和历史删除记录。用[版本表](../../labs/sqlite-fts5-product-index/versions.sql)保存每件商品最后接受的版本。删除时保留版本和空标题，防止旧改名把它重新插入。普通空标题不能触发删除。
+1. 在导入入口停写并核对全量快照和历史删除记录。已启用单源版本的旧库先[核对现有数据并升级](#version-guards)。用[版本表](../../labs/sqlite-fts5-product-index/versions.sql)保存每件商品最后接受的版本。删除时保留版本和空标题，防止旧改名把它重新插入。普通空标题不能触发删除。
 2. 业务批次调用 [import_versioned_titles](../../labs/sqlite-fts5-product-index/versioned_titles.py)，由同一事务更新版本、主表和 [FTS5 触发器](../../labs/sqlite-fts5-product-index/index.sql)维护的索引。旧版跳过，同版同文重放，同版冲突整批回滚。写入繁忙后整批重试并重读版本。读者若仍在旧快照中，要结束读事务再查。
 3. 仓库根运行 `python3 -B labs/sqlite-fts5-product-index/verify_versions.py`。核对 `lamp=[101]`、`charger=[102]`，以及删除后旧批次没有恢复 101，更高版本明确恢复才搜到 `camera=[101]`。见[业务断言](../../labs/sqlite-fts5-product-index/verify_versions.py)、[版本、命令与输出](../../labs/sqlite-fts5-product-index/README.md#source-revision)和 [Mac 固定版本复跑脚本](../../labs/sqlite-fts5-product-index/verify_macos.sh)。
 
 2026-12-15，SQLite 3.50.4、3.51.3 分别验证回滚日志模式的版本导入与提交竞争。最终脚本的多连接 WAL 测试在 3.51.3 通过。未验跨设备复制、来源版本生成、删除记录清理、大目录在线重建。
+
+<a id="version-guards"></a>
+
+## 已有版本表，为什么旧程序还会把删掉的商品重新导入？
+
+**解决什么业务问题？** 版本表仍写着新标题或删除记录，主表却被旧工具的普通 UPSERT 改回去。此时 FTS5 与主表一致，重建仍会显示错误商品。若主表正确、只有旧词误命中，回到[索引修复](#从导入到验收)。
+
+**建议怎么使用？** 同一台机器上多条写入路径共用单源目录时，停掉旧任务，备份后按[当前来源快照核对和升级](../../labs/sqlite-fts5-product-index/README.md#version-guards)。[当前普通入口](../../labs/sqlite-fts5-product-index/product_titles.py)取得写锁后拒绝混用。[单源初始化和增量入口](../../labs/sqlite-fts5-product-index/versioned_titles.py)用三个持久触发器检查旧程序直接写入的商品行。合法改名、删除或恢复先推进来源版本。提交繁忙先回滚再有界重试，基线不符先查来源。多家各自编号时看[供稿归属](#supplier-authority)。
+
+在仓库根用 Python 3.11+、启用 FTS5 的 SQLite 运行 `python3 -B labs/sqlite-fts5-product-index/verify_cutover.py`。2026-12-19 在 Mac arm64 用 SQLite 3.50.4 和 3.51.3 [实测切换、回滚与重开](../../labs/sqlite-fts5-product-index/verify_cutover.py)。旧库改错后仍搜到 101 的旧标题和已删 103，升级拒绝。核实修复后只搜到新版 `lamp=[101]`，`camera=[]`。提交遇忙不留半套触发器。3.50.4 另验[旧进程跨切换继续写入](../../labs/sqlite-fts5-product-index/README.md#version-guards)，两次违规写均失败。限离线切换、默认启用触发器的本地小目录，不能阻止直接改版本表或禁用触发器。
 
 <a id="supplier-authority"></a>
 

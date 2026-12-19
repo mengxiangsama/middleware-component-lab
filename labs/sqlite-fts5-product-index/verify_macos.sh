@@ -42,6 +42,8 @@ with closing(sqlite3.connect(":memory:")) as db:
     if not fts or not source.endswith("737ae4a34738ffa0c3ff7f9bb18df914dd1cad163f28fd6b6e114a344fe6d618"):
         raise SystemExit("Python did not load the pinned SQLite 3.51.3 with FTS5")
 sys.path.insert(0, sys.argv[1])
-runpy.run_path(str(Path(sys.argv[1]) / "verify_versions.py"), run_name="__main__")
-runpy.run_path(str(Path(sys.argv[1]) / "verify_suppliers.py"), run_name="__main__")
+if not __debug__:
+    raise SystemExit("run without optimization to enable assertions")
+for case in ("verify_versions", "verify_suppliers", "verify_cutover", "verify_export"):
+    runpy.run_path(str(Path(sys.argv[1]) / (case + ".py")), run_name="__main__")
 PY

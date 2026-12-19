@@ -1,7 +1,9 @@
 """Apply complete product titles from one authoritative, per-product revision sequence."""
 from pathlib import Path
 
-from product_titles import CHECK, UPSERT, require_unmanaged_suppliers, validate_id, validate_title, write_batch
+from product_titles import (
+    CHECK, UPSERT, has_versions, require_unmanaged_suppliers, validate_id, validate_title, write_batch,
+)
 
 
 SCHEMA = Path(__file__).with_name("versions.sql").read_text(encoding="utf-8")
@@ -38,8 +40,41 @@ def group_events(rows):
     return grouped
 
 
+# ADVANCE runs before the products write. Also protect against an older job
+# that still submits its cached UPSERT without checking the import mode.
+_LIVE = """EXISTS (
+    SELECT 1 FROM product_title_versions
+    WHERE product_id=NEW.id AND title IS NOT NULL AND title=NEW.title COLLATE BINARY
+)"""
+_DELETED = """EXISTS (
+    SELECT 1 FROM product_title_versions WHERE product_id=OLD.id AND title IS NULL
+)"""
+
+
+def _check_guards(db, *, install=False):
+    for event, valid in (
+        ("INSERT", _LIVE),
+        ("UPDATE", "OLD.id = NEW.id AND " + _LIVE),
+        ("DELETE", _DELETED),
+    ):
+        name = "title_version_" + event.lower()
+        sql = f"""CREATE TRIGGER {name} AFTER {event} ON products
+WHEN NOT ({valid})
+BEGIN
+    SELECT RAISE(ABORT, 'product differs from title version');
+END"""
+        stored = db.execute(
+            "SELECT sql FROM main.sqlite_schema WHERE type='trigger' AND name=? COLLATE NOCASE",
+            (name,),
+        ).fetchone()
+        if stored is None and install:
+            db.execute(sql)  # Keep each DDL statement inside the caller's transaction.
+        elif stored != (sql,):
+            raise BaselineMismatch(f"missing or altered trigger: {name}")
+
+
 def initialize_versions(db, snapshot):
-    """Install once during cutover. The source must include prior deletions."""
+    """Install or upgrade offline. Require the exact current snapshot, including deletions."""
     grouped = group_events(snapshot)
     if any(len(states) != 1 for states in grouped.values()):
         raise ValueError("expected one starting version per product")
@@ -50,8 +85,16 @@ def initialize_versions(db, snapshot):
         if dict(db.execute("SELECT id,title FROM products")) != live:
             raise BaselineMismatch("verify active IDs and titles against the source")
         db.execute(CHECK)
-        db.execute(SCHEMA)
-        db.executemany(ADVANCE, rows)
+        if has_versions(db):
+            stored = db.execute(
+                "SELECT product_id,revision,title FROM product_title_versions ORDER BY product_id"
+            ).fetchall()
+            if stored != sorted(rows):
+                raise BaselineMismatch("verify current versions and deletions against the source")
+        else:
+            db.execute(SCHEMA)
+            db.executemany(ADVANCE, rows)
+        _check_guards(db, install=True)
 
 
 def import_versioned_titles(db, rows):
@@ -60,6 +103,7 @@ def import_versioned_titles(db, rows):
     outcomes = {}
     with write_batch(db):
         require_unmanaged_suppliers(db)
+        _check_guards(db)
         for pid, states in grouped.items():
             prior = db.execute(
                 "SELECT revision,title FROM product_title_versions WHERE product_id=?", (pid,)

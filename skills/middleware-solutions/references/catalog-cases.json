@@ -9008,5 +9008,101 @@
         "catalog-sku-spec-resolution"
       ]
     }
+  },
+  {
+    "question": "接入版本表后旧商品导入程序还在跑，会把已删商品重新插入搜索目录吗？",
+    "index_cues": [
+      "旧导入复活已删商品"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/product_titles.py",
+      "labs/sqlite-fts5-product-index/versioned_titles.py",
+      "labs/sqlite-fts5-product-index/verify_cutover.py"
+    ]
+  },
+  {
+    "question": "商品版本里明明是新标题，为什么重建了搜索索引仍然显示旧名？",
+    "index_cues": [
+      "商品版本和主表不同"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/verify_cutover.py"
+    ]
+  },
+  {
+    "question": "旧版商品搜索库怎么升级，漏了已删除商品的版本还能继续吗？",
+    "index_cues": [
+      "商品搜索升级漏删除版本"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/versioned_titles.py",
+      "labs/sqlite-fts5-product-index/verify_cutover.py"
+    ]
+  },
+  {
+    "question": "安装商品标题触发器提交遇忙，怎样确认没有装一半再重试？",
+    "index_cues": [
+      "商品标题触发器提交遇忙"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/versioned_titles.py",
+      "labs/sqlite-fts5-product-index/verify_cutover.py"
+    ]
+  },
+  {
+    "question": "老工具先拿到写锁改了商品名，还能用原快照开通版本导入吗？",
+    "index_cues": [
+      "切换标题导入前旧程序先改名"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/versioned_titles.py",
+      "labs/sqlite-fts5-product-index/verify_cutover.py"
+    ]
+  },
+  {
+    "question": "删掉商品后旧连接插回原号，和来源明确发布更高版本恢复怎么区分？",
+    "index_cues": [
+      "旧连接写回和高版本恢复"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/verify_versions.py",
+      "labs/sqlite-fts5-product-index/verify_cutover.py"
+    ]
+  },
+  {
+    "question": "多个城市的商品目录能自动在线无停机切换，还能防止有权限的程序关闭触发器吗？",
+    "index_cues": [
+      "商品搜索跨机在线切换禁止关闭触发器"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "旧导入复活已删商品"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]

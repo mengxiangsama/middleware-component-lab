@@ -2,7 +2,7 @@
 
 这里记录检索、分析与缓存组件的常用接入和操作。接口、命令和行为以实际部署版本的官方文档为准。
 
-[商品标题搜索与批量导入纠错](../scenarios/product-title-search.md)比较 SQLite 按词搜索、主表子串、Lucene 中文短语和 Meilisearch 筛选。改名后搜旧词仍有结果，可先查[外部内容索引一致性](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。主表也被旧批次改回时，查[来源版本与删除记录](../scenarios/product-title-search.md#source-revision)。多家供应商各自编号时，先核实[商品供稿归属](../scenarios/product-title-search.md#supplier-authority)，再查[切换前后实际搜索结果](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
+[商品标题搜索与批量导入纠错](../scenarios/product-title-search.md)比较 SQLite 按词搜索、主表子串、Lucene 中文短语和 Meilisearch 筛选。改名后搜旧词仍有结果，可先查[外部内容索引一致性](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)。主表也被旧批次改回时，查[来源版本与删除记录](../scenarios/product-title-search.md#source-revision)。已启用版本仍被改回时，查[旧导入入口和触发器](../scenarios/product-title-search.md#version-guards)。多家供应商各自编号时，先核实[商品供稿归属](../scenarios/product-title-search.md#supplier-authority)，再查[切换前后实际搜索结果](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 
 [商品边改名边导出](../scenarios/product-title-search.md#bounded-search-export)时，小份结果先冻结 ID 和标题，再退出 SQLite 读事务写出。
 

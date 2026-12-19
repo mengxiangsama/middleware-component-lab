@@ -71,13 +71,18 @@ def verify_baseline(path):
         assert not db.in_transaction
         rebuild_index(db)
         initialize_versions(db, updated)
-        # A writer bypasses the version guard. Even a replay must refuse this drift.
-        import_titles(db, [LATEST])
+        with rejects(ValueError):
+            import_titles(db, [LATEST])
+        assert versions(db)[0] == (101, 2, RENAMED[1])
+        assert search_titles(db, "adapter") == [RENAMED]
+        assert search_titles(db, "lamp") == []
+        # A direct edit to the version ledger is outside the projection guards.
+        db.execute("UPDATE product_title_versions SET title=? WHERE product_id=101", (LATEST[1],))
+        assert versions(db)[0] == (101, 2, LATEST[1])
+        assert search_titles(db, "adapter") == [RENAMED]
         with rejects(BaselineMismatch):
             import_versioned_titles(db, updated)
-        assert versions(db)[0] == (101, 2, RENAMED[1])
-        assert search_titles(db, "lamp") == [LATEST]
-    print("PASS cutover: missing active row, ambiguous baseline, stale FTS and bypass write refused")
+    print("PASS cutover: invalid baselines, stale FTS and plain import refused; replay refused after ledger edit")
 
 
 def verify_batches(path):

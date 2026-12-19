@@ -43,10 +43,18 @@ def require_unmanaged_suppliers(db):
         raise ValueError("use the supplier-aware import on this catalog")
 
 
+def has_versions(db):
+    return db.execute(
+        "SELECT 1 FROM main.sqlite_schema WHERE name='product_title_versions' COLLATE NOCASE"
+    ).fetchone() is not None
+
+
 def import_titles(db, rows):
     """Accept one ordered batch of authoritative (product ID, title) pairs."""
     with write_batch(db):
         require_unmanaged_suppliers(db)
+        if has_versions(db):
+            raise ValueError("use the versioned import on this catalog")
         for product_id, title in rows:
             validate_id(product_id)
             validate_title(title)
