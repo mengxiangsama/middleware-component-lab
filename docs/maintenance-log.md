@@ -6834,3 +6834,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0。正常和优化各跑 `python3 -B labs/sqlite-carrier-composite-reference/check.py`（优化使用 `-OB`）；旧 `python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 五项通过。旧表半空引用 FK 核对无告警；新表拒绝 5 种非法更新，独立读仍 UNKNOWN。正确 A/000042 提交后才见 CREATED。Skill 结构、原生发现正反和目录 60/1112 均过，无模型调用。未接承运商、消息、迁移或多写者。
 
 **清理**　SQLite 临时库及发现目录已清；JAR 与基线相同，环境无 Docker、镜像未变，未改共享缓存。[教程](../labs/sqlite-carrier-composite-reference/README.md) · [SQLite 复合外键](https://www.sqlite.org/foreignkeys.html#fk_composite) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/084305ac1af394a99dabaf9fd4e1c524b9787709)。
+
+## 2026-12-20 00:00（北京时间）· 箱子归因清单核过了，为什么入口变了？
+
+**选题与取舍**　[按版本封账](scenarios/box-visit-sales-scope.md#closed-attribution-report)要求冻结后只读。用另一客户端在核对后向同一版本补写一次访问，101 号订单依旧 320 分，入口却从搜索变为首页。对有可信清单、不能保证物理表只读的小批次，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9bc273c41c6f1fcb18dc86741f1f5e711e9da9f5)改为可选地把已核对的行传给当次查询。版本只读时仍可用原方式，省去额外传输。原例运行时输出改读真实服务端版本。
+
+**实测**　[命令与结果](../labs/clickhouse-box-visit-attribution/README.md#checked-attribution) · [补写、截断和回放](../labs/clickhouse-box-visit-attribution/verify_checked.py)。macOS 26.5 arm64、Python 3.13.7、ClickHouse 22.8.21.38 单节点。两次完整运行均保留原入口搜索，补报另发才归首页。核对后多付一单不混入本版，破损 JSON 和整行缺失均未归档，完整重试成功。另验 1200 个大编号与特殊字符、原实时归因及原封账回归。仅合成清单与单发布者，未验上游封账、多写者、跨节点、退款与 BI。
+
+**检索与清理**　快进保留同期 SQLite 快递复合引用提交。Skill 格式、相关链接、60 个场景和 1114 条标注用例通过。独立检索区分归因补写、缺跨日清单、分类变化与首页 UV，未安装或调用客户端。11 个隔离容器均核对移除，测试进程和临时目录已清理，原有镜像、容器、卷与网络清单不变。
