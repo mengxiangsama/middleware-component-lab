@@ -6706,3 +6706,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16 / PyMySQL 1.1.2。三次 `sh labs/mysql-first-payment-truncate-boundary/verify.sh`（含最终脚本独立下载）及 `sh labs/mysql-first-payment-backfill/verify.sh --publish` 回归通过。TRUNCATE 后读者已见空表及 STARTED，重复键 1062 后回滚仍空两天；按日事务替换失败恢复商城 1/抽赏 2，回执不留，提交正确批次后商城 0/抽赏 3、次日仍 9、只有 COMPLETE 回执。Skill 结构、发现正反和目录 60/1090 校验通过，无模型调用。只测单发布者及独立读连接，未接生产支付、Quick BI 或验证重试和并发发布。
 
 **清理**　测试 MySQL 实例已关停，临时数据目录、下载的 MySQL/libaio 包和本轮驱动目录已删除，无残留 mysqld。JAR 与基线相同；托管环境无 Docker，未生成镜像、容器或修改共享依赖缓存。[运行教程](../labs/mysql-first-payment-truncate-boundary/README.md) · [MySQL 隐式提交](https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d06c559e3929e4272a69964eb9062f26f9100be8)。
+
+## 2026-12-19 16:00（北京时间）· 订单关了，两个 SKU 仍被占用
+
+**选题**　检查[未付款订单到期关单](scenarios/order-unpaid-timeout.md#mysql-closed-holds)时发现，旧示例用 `assert` 执行库存更新、标记释放和调用退避中的关单函数。[Python 优化运行](https://docs.python.org/3.13/reference/simple_stmts.html#the-assert-statement)会跳过整条语句。旧版在独立 MySQL 上复现关单后可售量仍是 7/11，重复关单返回假。另一笔退避结果为 `closed`，独立连接仍读到 `PENDING`。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0ee419451850930d85aac35e149d0d6b05d13c0e)改为显式执行并核对写入，另提供[只读历史清单](../labs/mysql-order-timeout/closed-holds.sql)。
+
+**实测**　macOS 26.5 arm64、Docker Desktop 本地 Linux arm64 容器、MySQL 8.4.13 InnoDB/TLS、CPython 3.13.7、PyMySQL 1.1.2。运行 `python3 -B labs/mysql-order-timeout/verify_docker.py`，见[双模式结果与限制](../labs/mysql-order-timeout/README.md#release-integrity)。普通和 `-O` 模式均验证付款胜出不归还、重复关单只归还一次、第二项锁超时及两种更新零变更后整笔回滚。重试后为 10/15。另验有界补扫、退避、人工修复前置条件、并发跳锁和异常单分页。仅核查历史单，未自动补账、连接支付渠道或复跑 MQ 组合与 Linux 8.0.46 启动流程。
+
+**检索与清理**　保留并发提交的首付报表方案。Skill 格式、链接、60 场景和 1091 条标注用例通过。独立检索区分已关闭库存未还、扣款后关闭和出库登记重传。未安装或调用客户端。6 个临时实例均已移除，含旧版对照和排错实例。独立依赖、证书目录及测试进程已清理。镜像、容器、卷和网络清单与基线一致，无新增 JAR。
