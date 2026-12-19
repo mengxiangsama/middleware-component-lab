@@ -6778,3 +6778,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。[命令与结果](../labs/prometheus-shipment-ratio-coverage/README.md#roster-window)包括 14 条规则检查、原加权与覆盖回归、[名单样本](../labs/prometheus-shipment-ratio-coverage/roster.test.yml)和[回环实抓](../labs/prometheus-shipment-ratio-coverage/verify_roster.py)。移除同次抓取检查时，第 2、3、4 分钟分别错误复用旧成员、人数和确认时间。普通和优化模式实抓均通过。东仓漏登和缩容过渡期，旧查询均为 100%，新查询留空。补登恢复约 90%，名单过期或少传再次留空，离场记录移出窗口后恢复 100%。西仓各核对点均为 80%。另实抓漏报与冻结两条恢复路径。单机合成输入，未接真实伸缩控制面和承运商。名单和发现共同遗漏且没有观测记录的进程仍需独立证据。
 
 **检索与清理**　合入同期 MySQL 订单行扣库改动后，Skill 格式和内部链接、60 个场景和 1102 条标注用例通过。独立检索区分缩容、计数冻结和按班次缺报。未安装或调用客户端。7 个临时 Prometheus 实例及端点已退出，临时数据和下载文件已清理。Docker 仅清点，网络集合有变化，未干预。
+
+## 2026-12-19 21:00（北京时间）· 本地化运费格式校验
+
+**选题**　已有运费补录与 Parquet 单位校验，补足 Java 读本地化金额时前缀解析和宽松分组。明确币种与模板版本优先，不能猜点或逗号。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1，两种进程默认地区 US/CN 运行 `java -Duser.language=... -Duser.country=... labs/jdk-localized-freight-decimal/Verify.java`；旧 `java labs/jdk-localized-template-reload/Verify.java` 回归通过。宽松解析 17.49→1749、错分组 12.34,56→1234.56 且整串消费、带后缀只读 17.49。严格模板路由拒绝 10 种坏批保旧 1200 欧分，正确 3 票 125199 欧分含 1 票 0。Skill 结构、发现正反、目录 60/1103 通过，无模型调用。未接承运商文件、数据库、汇兑或并发。
+
+**清理**　未产生 class、JAR、镜像或新依赖，临时项目发现目录及轮次检出已按轮清理；无 Docker，未改共享缓存。[教程](../labs/jdk-localized-freight-decimal/README.md) · [Java DecimalFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bee8fc1ca8c0b811d00a103bf81782573af85bda)。
