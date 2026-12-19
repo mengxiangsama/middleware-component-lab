@@ -6858,3 +6858,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0，使用本机 HTTP/1.1 回环服务。[运行命令和结果](../labs/go-errgroup-warehouse-cancel/README.md#required-quotes)覆盖 15 种无效正文、合计溢出和合法零元。缺价返回 502，完整 JSON 后正文迟迟不结束返回 504。直连调用方断开，两仓都观察到取消，并发和后续报价各得 10100 分。原 503 与两仓成功用例一并回归，6 项各跑三次，vet 和全套竞态检测通过。另在竞态检测下重复两项取消测试各 25 次。按教程注册路由后，GET 合计 10100 分，POST 返回 405。未连接真实承运商，未验证浏览器经代理取消、跨机时限或计费。
 
 **检索和清理**　Skill 格式和链接检查通过，60 个场景、1117 条标注用例通过。独立检索区分两仓合计、任选一家和快递创建结果未知，未安装或调用客户端。测试进程已退出，专用 Go 工具链、下载和缓存已清理。本轮未创建 Docker 资源，清点时网络 ID 有变动，未操作。
+
+## 2026-12-20 02:00（北京时间）· 支付双唯一键交叉冲突
+
+**选题**　已有幂等明细和金钱校验；补齐订单、渠道交易分别匹配不同记录时 upsert 错误推进的数据库边界。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16/PyMySQL 1.1.2。正常/优化运行 `sh labs/mysql-payment-dual-unique/verify.sh`，现有 `sh labs/mysql-payment-notify-idempotency/verify.sh` 回归通过。O1/T2 在弱 upsert 实际推进 O1；普通 INSERT 后锁读双键，交叉与单边冲突都保留原两条 AUTHORIZED 且无待办。O3/T3 新增一次履约，原样重投不增加，改金额拒绝。Skill 结构、发现正反、60/1118 均过，无模型调用。未联调真实支付、外部队列或对新示例做并发负载。
+
+**清理**　临时 MySQL 进程与库、下载包和驱动已删，未新增 JAR/容器/镜像或改共享缓存。[教程](../labs/mysql-payment-dual-unique/README.md) · [MySQL 多唯一键 upsert](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d47fa41eea4ad1520be047742f38ca45ca1a142c)。
