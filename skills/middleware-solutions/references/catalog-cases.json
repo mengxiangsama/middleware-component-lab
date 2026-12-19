@@ -6,6 +6,12 @@
     "evidence": ["labs/mysql-order-timeout/README.md", "labs/nats-mysql-order-timeout/README.md"]
   },
   {
+    "question": "未支付订单到期后已经关闭，两件商品的库存都没回来，继续补扫有用吗？Python 开优化后退避任务还报告已关，但查库仍待付。",
+    "index_cues": ["订单已关库存没还", "关单补扫不释放库存", "Python优化后关单未释库", "退避返回已关但仍待付"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/mysql-order-timeout/README.md", "labs/mysql-order-timeout/run_lab.py", "labs/mysql-order-timeout/retry_scan.py", "labs/mysql-order-timeout/closed-holds.sql", "labs/mysql-order-timeout/verify_docker.py", "labs/mysql-order-timeout/release_checks.py"]
+  },
+  {
     "question": "未付款关单退券后，新单用了同一张券，如何防止旧关单误退新单券？原期限还算吗？",
     "index_cues": ["未付款关单退券", "旧关单误退新单券", "退券不续期"],
     "scenarios": ["order-unpaid-timeout"],

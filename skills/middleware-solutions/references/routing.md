@@ -140,6 +140,7 @@
 | 定向券撤回后又同意、旧批次重试或两个名单同时发 | [按同意版本发券](../../../docs/scenarios/coupon-claim-quota.md#consent-generation) | 先区分当前同意即可、需重新入选和已发回执查询。仅同库实测，不能推断外部撤回已同步。 |
 | 回流人群定向发券，名单导出后撤回同意或任务重放 | [定向资格与原回执](../../../docs/scenarios/coupon-claim-quota.md#targeted-audience) | 发券前复核，区分注册 CDC、券包过期与已发券作废。 |
 | Canal 一条 INSERT 带两名会员，发一张后重试怎样不多发 | [注册发券 CDC](../../../docs/scenarios/signup-coupon-cdc.md) | 遍历全部行，按活动及会员防重；不是已领券核销、到期退券、库存 CDC 或生产补发。 |
+| 订单超时已经关闭，库存仍被占用，反复扫也没归还 | [核对关单和预留](../../../docs/scenarios/order-unpaid-timeout.md#mysql-closed-holds) | 区分待付时整单回滚和已关闭仍有预留。已扣款先查[支付对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能直接增加可售量。 |
 | 未付款关单退券，旧关单重试时下一单已占券 | [关单与退回原占用](../../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return) | 不是限品门槛或已付款后的换券退款；同库 MySQL 实测仅退原订单的占用，不续期，支付结果未知先对账。 |
 | 支付交易号只差大小写，MySQL 唯一键把两笔合成一笔 | [按原号字节核对](../../../docs/scenarios/payment-notify-idempotency.md#opaque-payment-keys) | 先确认渠道的等价规则，不把同订单同金额当重投；第二笔只进待对账，不是退款或跨来源报表匹配。 |
 | 支付宝回调验签成功，金额、应用、商户或订单不匹配 | [验签后的入账核对](../../../docs/scenarios/payment-notify-idempotency.md#signed-notify-order-match) | 签名只认证内容，只有可信渠道身份和本地订单匹配才能进入事务；不是退款查单。 |

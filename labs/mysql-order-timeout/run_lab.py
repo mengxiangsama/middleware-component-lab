@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pymysql
+from pymysql.constants import CLIENT
 from verify import interrupt, main
 
 HERE = Path(__file__).resolve().parent
@@ -18,8 +19,14 @@ class ReservationInconsistent(ValueError):
     pass
 
 
+class ReleaseMismatch(AssertionError):
+    """Explicit invariant failure, including when Python runs with -O."""
+
+
 def attempt_close(conn, order_id, cutoff, *, fail_after_first=False):
     """Run inside a transaction owned by the caller; exceptions must roll it all back."""
+    if conn.client_flag & CLIENT.FOUND_ROWS:
+        raise ValueError("close requires changed rows, not CLIENT_FOUND_ROWS")
     with conn.cursor() as cur:
         if cur.execute(CLOSE, (order_id, cutoff)) != 1:
             return False
@@ -29,11 +36,15 @@ def attempt_close(conn, order_id, cutoff, *, fail_after_first=False):
         if not held or any(row[2] for row in held):
             raise ReservationInconsistent("reservation does not match a pending stocked order")
         for index, (sku, units, _) in enumerate(held):
-            assert cur.execute("UPDATE sku_stock SET available=available+%s WHERE sku_id=%s",
-                               (units, sku)) == 1
-            assert cur.execute("UPDATE reservation SET released=TRUE "
-                               "WHERE order_id=%s AND sku_id=%s AND released=FALSE",
-                               (order_id, sku)) == 1
+            changed = cur.execute(
+                "UPDATE sku_stock SET available=available+%s WHERE sku_id=%s", (units, sku))
+            if changed != 1:
+                raise ReleaseMismatch("stock release did not change one row")
+            changed = cur.execute(
+                "UPDATE reservation SET released=TRUE "
+                "WHERE order_id=%s AND sku_id=%s AND released=FALSE", (order_id, sku))
+            if changed != 1:
+                raise ReleaseMismatch("reservation release did not change one row")
             if fail_after_first and index == 0:
                 raise RuntimeError("injected failure after first SKU")
         return True
@@ -54,6 +65,12 @@ def commit_attempt(conn, op, order, at):
     except BaseException:
         conn.rollback()
         raise
+
+
+def check(condition, detail="unexpected order or inventory state"):
+    """Keep the lab checks active under python -O as well."""
+    if not condition:
+        raise AssertionError(detail)
 
 
 def read(conn, sql, args=()):
@@ -93,7 +110,7 @@ def race(config, observer, order, first, second, *, commit_first=True):
     # Start first and hold the lock without relying on a timing sleep.
     with closing(pymysql.connect(**config)) as db:
         db.begin()
-        assert first[0](db, order, first[1])
+        check(first[0](db, order, first[1]))
         dbid = db.thread_id()
         with ThreadPoolExecutor(max_workers=1) as pool:
             running = pool.submit(contender)
@@ -119,15 +136,15 @@ def race(config, observer, order, first, second, *, commit_first=True):
             return running.result(timeout=8)
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as admin, admin.cursor() as cur:
         cur.execute("CREATE DATABASE timeout_lab")
     config = dict(config, database="timeout_lab")
     with closing(pymysql.connect(**config)) as db, db.cursor() as c:
         c.execute("SELECT VERSION(),@@transaction_isolation")
-        assert c.fetchone() == ("8.0.46", "REPEATABLE-READ")
+        check(c.fetchone() == (expected_version, "REPEATABLE-READ"))
         c.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
-        assert c.fetchone()[1]
+        check(c.fetchone()[1])
         for ddl in (HERE / "schema.sql").read_text().split(";"):
             if ddl.strip():
                 c.execute(ddl)
@@ -139,32 +156,32 @@ def run(config, _data):
         pending = ((0,7),(0,11))
         released = ((1,10),(1,15))
         before = read(db, SCAN, (CUTOFF,-1,-1,0,3))
-        assert before == ((3,1700),(1,1800),(2,1800)), before
-        assert read(db, SCAN, (CUTOFF,1800,1800,2,3)) == ((4,1800),(6,1800))
+        check(before == ((3,1700),(1,1800),(2,1800)), before)
+        check(read(db, SCAN, (CUTOFF,1800,1800,2,3)) == ((4,1800),(6,1800)))
         cl = (attempt_close,CUTOFF)
         pa = (attempt_payment,CUTOFF-1)
-        assert not race(config,db,1,pa,cl) and state(db,1) == ("PAID",pending)
-        assert not race(config,db,2,cl,pa) and state(db,2) == ("CLOSED",released)
-        assert not race(config,db,3,cl,cl) and state(db,3) == ("CLOSED",released)
-        assert race(config,db,6,cl,cl,commit_first=False) and state(db,6) == ("CLOSED",released)
-        assert not commit_attempt(db,attempt_close,5,CUTOFF)
-        assert not commit_attempt(db,attempt_payment,5,1801)
-        assert state(db,5) == ("PENDING",pending)
-        assert state(db,4) == ("PENDING",pending)
+        check(not race(config,db,1,pa,cl) and state(db,1) == ("PAID",pending))
+        check(not race(config,db,2,cl,pa) and state(db,2) == ("CLOSED",released))
+        check(not race(config,db,3,cl,cl) and state(db,3) == ("CLOSED",released))
+        check(race(config,db,6,cl,cl,commit_first=False) and state(db,6) == ("CLOSED",released))
+        check(not commit_attempt(db,attempt_close,5,CUTOFF))
+        check(not commit_attempt(db,attempt_payment,5,1801))
+        check(state(db,5) == ("PENDING",pending))
+        check(state(db,4) == ("PENDING",pending))
         try:
             commit_attempt(db,lambda *a: attempt_close(*a,fail_after_first=True),4,CUTOFF)
         except RuntimeError as error:
-            assert str(error) == "injected failure after first SKU"
+            check(str(error) == "injected failure after first SKU")
         else:
             raise AssertionError("expected rollback")
         with closing(pymysql.connect(**config)) as observer:
-            assert state(observer,4) == ("PENDING",pending)
-            assert read(observer,SCAN,(CUTOFF,-1,-1,0,8)) == ((4,1800),)
-        assert commit_attempt(db,attempt_close,4,CUTOFF)
-        assert not commit_attempt(db,attempt_close,4,CUTOFF)
-        assert state(db,4) == ("CLOSED",released)
-        assert read(db,SCAN,(CUTOFF,-1,-1,0,8)) == ()
-        print("MySQL 8.0.46 / InnoDB / REPEATABLE-READ / TLS")
+            check(state(observer,4) == ("PENDING",pending))
+            check(read(observer,SCAN,(CUTOFF,-1,-1,0,8)) == ((4,1800),))
+        check(commit_attempt(db,attempt_close,4,CUTOFF))
+        check(not commit_attempt(db,attempt_close,4,CUTOFF))
+        check(state(db,4) == ("CLOSED",released))
+        check(read(db,SCAN,(CUTOFF,-1,-1,0,8)) == ())
+        print(f"MySQL {expected_version} / InnoDB / REPEATABLE-READ / TLS")
         print("PASS: payment wins 7/11; close wins 10/15 once; both close races waited;")
         print("      first-SKU failure restored PENDING 7/11; re-scan then CLOSED 10/15;")
         print("      cutoff inclusive for close, exclusive for pay; cursor and not-due unchanged")

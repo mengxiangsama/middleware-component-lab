@@ -1,8 +1,10 @@
-# MySQL 8.0：未付款订单关单，多个 SKU 一次性归还
+# MySQL：未付款订单关单，多个 SKU 一次性归还
 
 **解决什么问题？** 订单锁库存 30 分钟；付款和超时检查撞在一起时，已支付订单不能被误关。若关单归还第一个 SKU 后失败，订单和所有库存都要恢复，下一轮扫描还能处理。
 
 **怎么使用？** 扫描只找候选；真正关单在 InnoDB 事务里用主键、状态和到期时间执行条件更新。只有成功把 `PENDING` 改成 `CLOSED` 的事务才按 SKU 主键顺序归还全部预留；订单、预留与库存一起提交或回滚。正常支付分支也用条件更新竞争同一订单行。
+
+订单已关但库存不变，或要在本机 Docker 上测试 MySQL 8.4，见[关单与释放一致性核查](#release-integrity)。
 
 ## 接入顺序
 
@@ -78,3 +80,49 @@ sh labs/mysql-order-timeout/verify.sh --backoff
 **2026-12-15 实测**：5 条到期单、1 条未到期单；支付事务锁着 1、2 时，两个不同连接分别关 3、4。订单 6 的第二个 SKU 被锁，1205 后前一个 SKU 与订单一起回滚，仍是 PENDING、库存 7/11；解除锁后关单一次到 10/15。下一次领取为空时 1、2 仍在等待；支付提交后，2 保持 PAID 不释库，下一轮能关掉仍待支付的 1；未到期的 5 不受影响，重复扫不重复归还。
 
 此证据只涵盖真实 MySQL 8.0.46 单实例与本地支付状态，不验证生产调度、负载、共享 SKU 吞吐、真实支付、跨库或失败退避的联合运行。MySQL 官方说明跳锁结果不是一致视图，适合队列式领取，不应用于普通业务报表；也不适用于基于语句的复制。见 [MySQL 官方锁定读说明](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="release-integrity"></a>
+
+## 订单已经关闭，为什么库存没回来？
+
+**解决什么业务问题？** 已到期的未付款订单预留了 3 件和 4 件，可售库存原为 7、11。关单提交后应为 10、15，且两条预留都标记已归还。若只改了订单状态，下次按待付状态补扫就找不到这笔单。
+
+**建议怎么使用？** 先查原订单、逐行预留和库存流水。仍是 `PENDING` 时让已有扫描器或到期消息重走同一个条件事务。已是 `CLOSED` 时转入[只读核查](closed-holds.sql)。不要重新打开订单，也不要仅凭未释放标记给库存加数。
+
+### 写入路径
+
+- [关单事务](run_lab.py)先执行[条件更新](close.sql)，只有从待支付改到已关闭的事务才继续。在本单预留行上加锁，按 SKU 顺序先增加可售量再改释放标记。两次 UPDATE 均须实际改变一行，否则抛错，由调用者回滚整单。此约束依赖每条预留数量为正、无其他改写数量的触发器和实际变更行数语义。
+- [Python 优化选项](https://docs.python.org/3.13/reference/simple_stmts.html#the-assert-statement)会移除整条 `assert`，包括里面的函数调用。业务 SQL、准入检查和验证都要显式执行。使用 PyMySQL 默认行数语义。启用 `CLIENT_FOUND_ROWS` 时未改变数据也可报告匹配一行，此入口拒绝该配置。其他驱动先核对[受影响行数约定](https://dev.mysql.com/doc/refman/8.4/en/information-functions.html#function_row-count)。
+- [退避入口](retry_scan.py)拿锁并复核准入后必须执行关单。若执行器返回假，回滚并保留原重试记录。缺预留等已识别业务错误按原策略退避。写入异常、锁超时均先回滚，重新判定状态后再有界重试。付款先提交则关单不释放库存。外部扣款有疑问时先走[支付核对](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)。
+
+### 已关单的历史核查
+
+[分页查询](closed-holds.sql)仅适用于每单都必须有预留的示例表。用只读连接绑定上页末尾订单号和页大小，正数 ID 从 `(0, 100)` 开始。返回订单号、现存预留行数和未释放行数。示例每页查一笔，用独立连接读到 `(3, 2, 2)`、`(4, 0, 0)` 和空页，前两笔都要核查。已正确释放的订单不在结果里。
+
+若只缺部分明细、标记已释放但库存有误，单看这三张表无法还原事实。还要查下单预留凭据、历史库存流水和人工调整记录，确认没有重复归还后按审批流程处理。并发关单可能落在已翻过的 ID 范围，持续巡检需重新从头扫描或另定快照。示例不执行补账。
+
+### 在本机复现
+
+准备 Python 3.10+、PyMySQL 1.1.2 和本地 Docker Unix socket，预先有官方 `mysql:8.4` 镜像。从仓库根运行。先用普通 Python 启动[控制器](verify_docker.py)，它通过[仓库公共入口](../../scripts/lab_mysql_docker.py)分别创建两个临时实例，第二次用 `-O` 子进程运行同一套测试。外层带 `-O` 会被公共入口拒绝。实例仅开放回环随机端口，数据目录用 tmpfs，退出后清理。无需现有数据库连接。
+
+```sh
+docker image inspect mysql:8.4 --format '{{.Id}}'
+python3 -B labs/mysql-order-timeout/verify_docker.py
+```
+
+**2026-12-19 实测**　macOS 26.5 arm64、Docker Desktop 本地引擎 27.3.1、Linux arm64 MySQL 8.4.13 / InnoDB / TLS、CPython 3.13.7、PyMySQL 1.1.2。
+
+在[修复前版本](https://github.com/mengxiangsama/middleware-component-lab/tree/e668ef85b05470f019598a28d8d7607209c36e35/labs/mysql-order-timeout)用优化解释器直接调用关单事务，第一次返回真，第二次返回假。另一连接仍读到 `CLOSED`、两个释放标记均为 0、库存 7/11。另一笔退避路径返回 `closed`，实查仍是 `PENDING`。旧结果只用于说明故障。
+
+修复后，检查 `mode=0` 和 `mode=1` 各自的输出。两轮均通过[写入失败和旧单核查](release_checks.py)、支付竞争、[有界扫描](bounded_scan.py)、[重试退避](retry_scan.py)与[并行跳锁](parallel_close.py)。
+
+| 实验 | 独立连接或执行结果 |
+| --- | --- |
+| 付款先赢，或关单重复执行 | 付款胜出仍为 7/11。关单胜出只还一次，库存 10/15，释放标记均为 1 |
+| 在第二个 SKU 上用测试触发器分别阻止库存增加和释放标记更新 | 两次都回滚至 `PENDING`、7/11。去掉故障后重试成功 |
+| 第二个 SKU 等锁超时 1205 | 首项写入也撤回，下一次扫描成功 |
+| 连接启用 `CLIENT_FOUND_ROWS` | 原值写回也返回 1，关单入口拒绝该连接 |
+| 关单执行器写入后返回假 | 订单和库存回滚，重试记录保留。正常执行后才清除记录 |
+| 旧单已关闭但两条预留都未释放 | 重试没有增加库存，核查清单仍能找到 |
+
+本轮未复跑 Linux 8.0.46 下载启动流程、消息代理或真实支付。8.0.46 的原始记录保留在前文。参考 [PyMySQL execute](https://github.com/PyMySQL/PyMySQL/blob/v1.1.2/pymysql/cursors.py)、[InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.4/en/innodb-error-handling.html)和[触发器行为](https://dev.mysql.com/doc/refman/8.4/en/trigger-syntax.html)。

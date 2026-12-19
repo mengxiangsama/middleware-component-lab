@@ -6,7 +6,7 @@ import sys
 
 import pymysql
 
-from run_lab import (CUTOFF, HERE, attempt_close, attempt_payment, read, state)
+from run_lab import CUTOFF, HERE, attempt_close, attempt_payment, check, read, state
 from verify import interrupt, main, tx
 
 CLAIM = (HERE / "parallel-claim.sql").read_text()
@@ -28,8 +28,9 @@ def close_next(db, cutoff):
         return oid
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as admin, admin.cursor() as cur:
+        check(read(admin, "SELECT VERSION()") == ((expected_version,),))
         cur.execute("CREATE DATABASE parallel_timeout")
     config = dict(config, database="parallel_timeout")
     with (closing(pymysql.connect(**config)) as a,
@@ -54,38 +55,38 @@ def run(config, _data):
 
         pay.begin()
         # The payment route holds orders 1 and 2. Only 2 will be paid.
-        assert read(pay, "SELECT id FROM shop_order WHERE id=1 FOR UPDATE") == ((1,),)
-        assert attempt_payment(pay, 2, 1749)
+        check(read(pay, "SELECT id FROM shop_order WHERE id=1 FOR UPDATE") == ((1,),))
+        check(attempt_payment(pay, 2, 1749))
         with tx(a):
-            assert claim(a, CUTOFF) == 3
-            assert close_next(b, CUTOFF) == 4
-            assert attempt_close(a, 3, CUTOFF)
-            assert state(observer, 3) == pending
-        assert state(observer, 3) == state(observer, 4) == closed
+            check(claim(a, CUTOFF) == 3)
+            check(close_next(b, CUTOFF) == 4)
+            check(attempt_close(a, 3, CUTOFF))
+            check(state(observer, 3) == pending)
+        check(state(observer, 3) == state(observer, 4) == closed)
 
         # A downstream SKU lock is not an order-row lock: 1205 must undo all business writes.
         stock.begin()
-        assert read(stock, "SELECT sku_id FROM sku_stock WHERE sku_id=62 FOR UPDATE") == ((62,),)
+        check(read(stock, "SELECT sku_id FROM sku_stock WHERE sku_id=62 FOR UPDATE") == ((62,),))
         try:
             close_next(b, CUTOFF)
         except pymysql.err.OperationalError as e:
-            assert e.args[0] == 1205, e
+            check(e.args[0] == 1205, e)
         else:
             raise AssertionError("stock lock unexpectedly skipped")
-        assert state(observer, 6) == pending
+        check(state(observer, 6) == pending)
         stock.rollback()
-        assert close_next(b, CUTOFF) == 6
-        assert close_next(b, CUTOFF) is None
-        assert state(observer, 1) == state(observer, 2) == pending
+        check(close_next(b, CUTOFF) == 6)
+        check(close_next(b, CUTOFF) is None)
+        check(state(observer, 1) == state(observer, 2) == pending)
         pay.commit()
 
         # Empty claim was not proof of completion. Next poll starts from the earliest due row.
-        assert close_next(a, CUTOFF) == 1
-        assert close_next(a, CUTOFF) is None and close_next(b, CUTOFF) is None
-        assert state(observer, 1) == state(observer, 6) == closed
-        assert state(observer, 2) == ("PAID", pending[1])
-        assert state(observer, 5) == pending
-        print("MySQL 8.0.46/InnoDB: workers claimed 3 and 4 while payment locked 1 and 2; "
+        check(close_next(a, CUTOFF) == 1)
+        check(close_next(a, CUTOFF) is None and close_next(b, CUTOFF) is None)
+        check(state(observer, 1) == state(observer, 6) == closed)
+        check(state(observer, 2) == ("PAID", pending[1]))
+        check(state(observer, 5) == pending)
+        print(f"MySQL {expected_version}/InnoDB: workers claimed 3 and 4 while payment locked 1 and 2; "
               "SKU 62 caused 1205, order 6 rolled back to PENDING 7/11, then CLOSED 10/15; "
               "empty claim then next poll closed 1 after payment released it; "
               "paid 2 and not-due 5 stayed unchanged; no second release")

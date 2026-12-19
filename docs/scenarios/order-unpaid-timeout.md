@@ -10,7 +10,7 @@
 
 | 方案 | 适用条件与主要取舍 | 证据 |
 | --- | --- | --- |
-| 定时扫描 + MySQL 8.0 / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：真实行锁、多 SKU 回滚；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
+| 定时扫描 + MySQL / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：8.0.46 真实行锁、多 SKU 回滚及 [8.4.13 已关但未释放的核查](#mysql-closed-holds)；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
 | Quartz JDBC 集群 + MySQL 条件关单 | 已有共享调度库，希望执行者退出时由在线节点接手。仍需独立补扫和幂等事务 | [双 JVM 接管与未请求恢复的对照](#quartz-peer-recovery)，含提交边界和接管前付款 |
 | 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)与[多商品整单回滚](#pg-multi-sku)。未接调度器 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
@@ -51,6 +51,16 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 ```
 
 **2026-12-08 分别实测，不是联调。** MySQL 8.0.46 / InnoDB：真实等待下支付先赢 7/11 不变、关单先赢只归还到 10/15；第一 SKU 后失败两种库存和订单一起回滚，下一扫成功。 PostgreSQL 17.8 / psycopg 3.3.2：支付先赢 PAID、库存保留7；关单先赢 CLOSED、库存7→10一次；事务回滚仍待支付/7，重试才恢复3；较晚到期不关。真实行锁竞争由另一连接观察。OpenJDK 21.0.13.1：改期100次默认队列101、移除取消任务后1；已启动的旧检查不关闭已支付的本机夹具。上述单组件实验没有真实支付或 Broker；另行做过 [JetStream 2.15.3 + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)和 [RocketMQ 5.3.4 + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)。两种 Broker 证据分开，真实支付、实际持续调度、云版客户端等见 [待办](backlog.md)。更多证据见 [维护记录](../maintenance-log.md)。
+
+<a id="mysql-closed-holds"></a>
+
+## 未付款订单已关，库存没还，再补扫有用吗？
+
+先核对状态、预留明细和可售量。若订单仍待付且符合到期条件，整单回滚后可由[补扫](#mysql-parallel-close)重试。若已关闭，再次执行条件关单会返回零行。此时用[已关订单预留核查 SQL](../../labs/mysql-order-timeout/closed-holds.sql)找出预留未释放或整单缺行的候选，核对真实流水后再决定补偿。不要直接重放库存加法。若已经扣款，先查[付款凭据与本地状态](payment-notify-idempotency.md#closed-reconciliation)。
+
+[MySQL 关单代码](../../labs/mysql-order-timeout/run_lab.py)把订单、每个 SKU 的可售量和释放标记放在一个事务里。[退避入口](../../labs/mysql-order-timeout/retry_scan.py)只有确认成功才清理重试记录。尤其不要把更新语句放到 Python 的 `assert` 里，优化运行会跳过调用。
+
+[2026-12-19 本机证据与命令](../../labs/mysql-order-timeout/README.md#release-integrity)使用 MySQL 8.4.13 和 PyMySQL 1.1.2。在仓库根运行 `python3 -B labs/mysql-order-timeout/verify_docker.py`。[两个解释器模式](../../labs/mysql-order-timeout/verify_docker.py)均[验证第二项未写入时的回滚、重试和历史核查](../../labs/mysql-order-timeout/release_checks.py)。支付先赢仍为 7/11，关单成功只归还一次到 10/15。没有自动修复历史库存，也未连接支付渠道。
 
 <a id="close-backoff"></a>
 

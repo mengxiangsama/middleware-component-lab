@@ -5,7 +5,7 @@ import signal
 import sys
 
 import pymysql
-from run_lab import HERE, ReservationInconsistent, attempt_close, read, state
+from run_lab import HERE, ReservationInconsistent, attempt_close, check, read, state
 from verify import interrupt, main
 
 
@@ -34,7 +34,8 @@ def attempt(conn, oid, cutoff, now, closer=attempt_close):
                 return "not_admitted"
             cur.execute("SAVEPOINT before_close")
             try:
-                assert closer(conn, oid, cutoff)
+                if not closer(conn, oid, cutoff):
+                    raise RuntimeError("locked order was not closed")
             except ReservationInconsistent:
                 # The closer raised this explicit business error.
                 # Do not translate connector or unknown exceptions to "bad business order".
@@ -64,9 +65,11 @@ def repair_fixture(conn, oid, sku, quantity, now):
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT status FROM shop_order WHERE id=%s FOR UPDATE", (oid,))
-            assert cur.fetchone() == ("PENDING",)
+            if cur.fetchone() != ("PENDING",):
+                raise RuntimeError("only pending orders can be repaired")
             cur.execute("SELECT review_required FROM close_retry WHERE order_id=%s FOR UPDATE", (oid,))
-            assert cur.fetchone() == (1,)
+            if cur.fetchone() != (1,):
+                raise RuntimeError("order is not awaiting review")
             cur.execute("INSERT INTO reservation(order_id,sku_id,quantity) VALUES(%s,%s,%s)",
                         (oid,sku,quantity))
             cur.execute("""UPDATE close_retry SET failures=0,next_retry_at=%s,
@@ -77,10 +80,10 @@ def repair_fixture(conn, oid, sku, quantity, now):
         raise
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as admin, admin.cursor() as cur:
-        assert read(admin,"SELECT VERSION()") == (("8.0.46",),)
-        assert read(admin,"SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
+        check(read(admin,"SELECT VERSION()") == ((expected_version,),))
+        check(read(admin,"SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1])
         cur.execute("CREATE DATABASE close_backoff")
     cfg = dict(config,database="close_backoff")
     with (closing(pymysql.connect(**cfg)) as a, closing(pymysql.connect(**cfg)) as b,
@@ -92,15 +95,15 @@ def run(config, _data):
         cur.execute("INSERT INTO shop_order VALUES (1,'PENDING',999),(2,'PENDING',1000),(3,'PENDING',1000)")
         cur.execute("INSERT INTO sku_stock VALUES (101,7),(102,7),(103,7)")
         cur.execute("INSERT INTO reservation VALUES(2,102,3,FALSE),(3,103,3,FALSE)")
-        assert candidates(a,1000,1000,1) == [1]
-        assert attempt(a,1,1000,1000) == "backoff"
-        assert state(obs,1) == ("PENDING", ())
-        assert read(obs,"SELECT available FROM sku_stock WHERE sku_id=101") == ((7,),)
+        check(candidates(a,1000,1000,1) == [1])
+        check(attempt(a,1,1000,1000) == "backoff")
+        check(state(obs,1) == ("PENDING", ()))
+        check(read(obs,"SELECT available FROM sku_stock WHERE sku_id=101") == ((7,),))
         # Simulated old candidate/another worker must recheck persisted retry state.
-        assert attempt(b,1,1000,1001) == "not_admitted"
-        assert candidates(b,1000,1001,1) == [2]
-        assert attempt(b,2,1000,1001) == "closed"
-        assert candidates(a,1000,1002,1) == [3]
+        check(attempt(b,1,1000,1001) == "not_admitted")
+        check(candidates(b,1000,1001,1) == [2])
+        check(attempt(b,2,1000,1001) == "closed")
+        check(candidates(a,1000,1002,1) == [3])
 
         def interrupted(conn, oid, cutoff):
             return attempt_close(conn,oid,cutoff,fail_after_first=True)
@@ -108,29 +111,29 @@ def run(config, _data):
         try:
             attempt(a,3,1000,1002,closer=interrupted)
         except RuntimeError as exc:
-            assert "injected failure" in str(exc)
+            check("injected failure" in str(exc))
         else:
             raise AssertionError("unexpected error must leave the transaction")
-        assert state(obs,3) == ("PENDING", ((0,7),))
-        assert read(obs,"SELECT COUNT(*) FROM close_retry WHERE order_id=3") == ((0,),)
-        assert attempt(a,3,1000,1002) == "closed"
-        assert candidates(b,1000,1029,1) == []
-        assert candidates(b,1000,1030,1) == [1]
-        assert attempt(b,1,1000,1030) == "backoff"
-        assert candidates(a,1000,1089,1) == []
-        assert candidates(a,1000,1090,1) == [1]
-        assert attempt(a,1,1000,1090) == "review"
-        assert read(obs,"SELECT failures,review_required,last_reason FROM close_retry WHERE order_id=1") == (
-            (3,1,"reservation_inconsistent"),)
-        assert candidates(b,1000,5000,1) == []
-        assert attempt(b,1,1000,5000) == "not_admitted"
-        assert state(obs,1) == ("PENDING", ())
+        check(state(obs,3) == ("PENDING", ((0,7),)))
+        check(read(obs,"SELECT COUNT(*) FROM close_retry WHERE order_id=3") == ((0,),))
+        check(attempt(a,3,1000,1002) == "closed")
+        check(candidates(b,1000,1029,1) == [])
+        check(candidates(b,1000,1030,1) == [1])
+        check(attempt(b,1,1000,1030) == "backoff")
+        check(candidates(a,1000,1089,1) == [])
+        check(candidates(a,1000,1090,1) == [1])
+        check(attempt(a,1,1000,1090) == "review")
+        check(read(obs,"SELECT failures,review_required,last_reason FROM close_retry WHERE order_id=1") == (
+            (3,1,"reservation_inconsistent"),))
+        check(candidates(b,1000,5000,1) == [])
+        check(attempt(b,1,1000,5000) == "not_admitted")
+        check(state(obs,1) == ("PENDING", ()))
         repair_fixture(a,1,101,3,5000)
-        assert candidates(b,1000,5000,1) == [1]
-        assert attempt(b,1,1000,5000) == "closed"
-        assert attempt(a,1,1000,5001) == "not_due"
-        assert all(state(obs,oid) == ("CLOSED", ((1,10),)) for oid in (1,2,3))
-        assert read(obs,"SELECT COUNT(*) FROM close_retry") == ((0,),)
+        check(candidates(b,1000,5000,1) == [1])
+        check(attempt(b,1,1000,5000) == "closed")
+        check(attempt(a,1,1000,5001) == "not_due")
+        check(all(state(obs,oid) == ("CLOSED", ((1,10),)) for oid in (1,2,3)))
+        check(read(obs,"SELECT COUNT(*) FROM close_retry") == ((0,),))
         print("page size 1: first bad order backed off; good orders 2/3 closed")
         print("order 1 failure at 1000/1030/1090 -> review; stock unchanged until explicit repair")
         print("unexpected exception fully rolled back; no business backoff; repair requeued and restocked once")

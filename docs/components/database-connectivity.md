@@ -315,7 +315,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [发货落库后发事件](../scenarios/shipment-outbox-event.md)：业务与 Outbox 同一事务，独立 Inbox 核对消费后果。见 [MySQL + JetStream 联调](../../labs/nats-mysql-shipment-outbox/README.md)。
 
-[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)。[Quartz 节点退出后接管](../scenarios/order-unpaid-timeout.md#quartz-peer-recovery)时要分开查调度记录、订单状态和两笔预留，见[同库核账 SQL](../../labs/quartz-mysql-order-timeout/README.md#jdbc-cluster-takeover)。同库同时占会员券时，另见[关单退原券与旧消息重投](../../labs/mysql-timeout-coupon-return/README.md)，按券实例、原订单和占用代次归还。值班工单可另用 [MySQL 保存冲突原文](../scenarios/order-unpaid-timeout.md#ticket-conflict)，核实后确认告警。[没有事件 ID 的坏告警](../scenarios/order-unpaid-timeout.md#unidentified-alert)在流名不复用时可按归档位置保留二进制原文，见[断线重投实测](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。
+[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：用条件关单和同库事务归还多个 SKU，核对支付竞争与回滚。见 [MySQL 8.0 实测](../../labs/mysql-order-timeout/README.md)及 [8.4 订单已关但库存未还](../scenarios/order-unpaid-timeout.md#mysql-closed-holds)。[Quartz 节点退出后接管](../scenarios/order-unpaid-timeout.md#quartz-peer-recovery)时要分开查调度记录、订单状态和两笔预留，见[同库核账 SQL](../../labs/quartz-mysql-order-timeout/README.md#jdbc-cluster-takeover)。同库同时占会员券时，另见[关单退原券与旧消息重投](../../labs/mysql-timeout-coupon-return/README.md)，按券实例、原订单和占用代次归还。值班工单可另用 [MySQL 保存冲突原文](../scenarios/order-unpaid-timeout.md#ticket-conflict)，核实后确认告警。[没有事件 ID 的坏告警](../scenarios/order-unpaid-timeout.md#unidentified-alert)在流名不复用时可按归档位置保留二进制原文，见[断线重投实测](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。
 
 [关单告警归档沿用原名](../scenarios/order-unpaid-timeout.md#archive-generation)时，[新表](../../labs/nats-mysql-order-timeout/archive_generation.sql)按已登记的流身份分开保存坏消息。有效工单仍按来源与事件号去重。
 

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pymysql
-from run_lab import HERE, SCAN, attempt_close, commit_attempt, read, state
+from run_lab import HERE, SCAN, ReservationInconsistent, attempt_close, check, commit_attempt, read, state
 from verify import interrupt, main
 
 
@@ -30,7 +30,7 @@ class Sweep:
             try:
                 if commit_attempt(db, attempt_close, order, as_of):
                     result.closed.append(order)
-            except ValueError:
+            except ReservationInconsistent:
                 # Domain inconsistency (missing pre-reservation in this demo).
                 # Log this order separately; a later sweeper should retry after repair.
                 result.inconsistent.append(order)
@@ -51,10 +51,10 @@ class Tick:
     sweep_finished: bool = False
 
 
-def run(config, _data):
+def run(config, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**config)) as admin, admin.cursor() as cur:
         cur.execute("SELECT VERSION(), @@default_storage_engine")
-        assert cur.fetchone() == ("8.0.46","InnoDB")
+        check(cur.fetchone() == (expected_version,"InnoDB"))
         cur.execute("CREATE DATABASE scan_lab")
         admin.select_db("scan_lab")
         for ddl in (HERE/"schema.sql").read_text().split(";"):
@@ -87,32 +87,32 @@ def run(config, _data):
             reports.append(report)
             n=len(reports)
             if n==1:
-                assert report==Tick(1000,[1,2],[2],[1],False), report
-                assert state(obs,1)==("PENDING",()) and state(obs,2)==closed
+                check(report==Tick(1000,[1,2],[2],[1],False), report)
+                check(state(obs,1)==("PENDING",()) and state(obs,2)==closed)
                 fixture(9,998)  # Arrives late with a key before the active cursor.
                 observed_time=1001
             if n==2:
-                assert report==Tick(1000,[3],[3],[],True), report
-                assert state(obs,4)==baseline and state(obs,9)==baseline
+                check(report==Tick(1000,[3],[3],[],True), report)
+                check(state(obs,4)==baseline and state(obs,9)==baseline)
             if n==3:
-                assert report==Tick(1001,[9,1],[9],[1],False), report
+                check(report==Tick(1001,[9,1],[9],[1],False), report)
                 cur.execute("INSERT INTO reservation(order_id,sku_id,quantity) VALUES(1,101,3)")
             if n==4:
-                assert report==Tick(1001,[4],[4],[],True), report
-                assert state(obs,1)==baseline
+                check(report==Tick(1001,[4],[4],[],True), report)
+                check(state(obs,1)==baseline)
             if n==5:
-                assert report==Tick(1001,[1],[1],[],True), report
+                check(report==Tick(1001,[1],[1],[],True), report)
             if n==6:
-                assert report==Tick(1001,[],[],[],True), report
+                check(report==Tick(1001,[],[],[],True), report)
             if n<6:
                 scheduler.enter(small_delay,1,scheduled_tick)
 
         scheduler.enter(0,1,scheduled_tick)
         scheduler.run()
-        assert len(reports)==6 and all(y-x>=small_delay-.009 for x,y in zip(started,started[1:]))
-        assert len({oid for r in reports for oid in r.closed})==5
-        assert all(state(obs,k)==closed for k in (1,2,3,4,9))
-        assert read(obs,SCAN,(1001,-1,-1,0,5))==()
+        check(len(reports)==6 and all(y-x>=small_delay-.009 for x,y in zip(started,started[1:])))
+        check(len({oid for r in reports for oid in r.closed})==5)
+        check(all(state(obs,k)==closed for k in (1,2,3,4,9)))
+        check(read(obs,SCAN,(1001,-1,-1,0,5))==())
         print("six real local fixed-delay ticks:", [(r.cutoff,r.candidates,r.closed,r.inconsistent) for r in reports])
         print("PASS: inconsistent order did not starve followers, late earlier key retried next sweep,"
               " future order not closed in prior sweep, repaired row closed once")
