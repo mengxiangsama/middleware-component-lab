@@ -9549,5 +9549,20 @@
       "labs/jdk-first-valid-carrier-quote/README.md",
       "labs/jdk-first-valid-carrier-quote/Verify.java"
     ]
+  },
+  {
+    "question": "仓库月台预约的当地 02:30 被夏令时跳过，或回拨出现两个 01:30，怎样避免登记错时段？",
+    "index_cues": [
+      "月台预约夏令时02:30不存在",
+      "仓库预约当地时间回拨要求选偏移"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/booking_time.py",
+      "labs/zoneinfo-dock-local-time/test_booking_time.py"
+    ]
   }
 ]

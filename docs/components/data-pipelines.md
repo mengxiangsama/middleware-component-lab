@@ -383,6 +383,10 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 日报任务用仓库的 IANA 时区把当地当天和次日零点分别转换成 UTC 查询边界；数据库保留 UTC 事件时间并按左闭右开范围过滤。这样即使自然日因夏令时只有 23 小时或有 25 小时，运单也不会因固定 24 小时窗口漏算或跨日。运行 [Python zoneinfo + SQLite 发货日报](../../labs/zoneinfo-shipment-day/README.md) 对照上海月界、洛杉矶短日与长日。
 
+### 拦截月台预约的无效当地时间
+
+[月台时间校验](../../labs/zoneinfo-dock-local-time/README.md)区分跳时与重复小时；先确定 UTC 预约区间，再送数据库做容量检查。
+
 ### 分开回拨时重复的发货小时
 
 [重复小时发货看板](../../labs/zoneinfo-shipment-repeated-hour/README.md)对照当地 `datetime` 键合并两桶与 UTC 键完整分桶；本地展示保留偏移。
