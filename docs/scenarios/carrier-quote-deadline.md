@@ -2,24 +2,25 @@
 
 **解决什么业务问题？** A 的老请求一直没回，新的报价在排队。顾客等到超时后，过期的询价还会发给 A。希望 B 的有效报价仍可选，A 的过期任务不再发出，后续询价能恢复。
 
-**建议怎么使用？** 先确定能不能排队。能直接拒绝时，用每家一个信号量最简单。阻塞调用需要独立工作线程、业务能容忍短队列时，用每家一个有界池，让排队和读取正文共用结算截止时间。只给等待结果的 future 设置超时，已经进队的任务仍可能执行。
+**建议怎么使用？** 先问是同一包裹可任选一家，还是拆成两仓都必须报价。后者直接看[两仓运费合计](#required-quotes)。对于可替代的线路，再确定能不能排队。能直接拒绝时，用每家一个信号量最简单。阻塞调用需要独立工作线程、业务能容忍短队列时，用每家一个有界池，让排队和读取正文共用结算截止时间。只给等待结果的 future 设置超时，已经进队的任务仍可能执行。
 
 | 瓶颈和选择条件 | 已有方案 | 代价和边界 |
 | --- | --- | --- |
+| 拆单两仓都发货，缺一笔就不能报价 | [Go errgroup 两仓合计](#required-quotes) | 缺价拒收，显式零元可用。任一仓失败会放弃本次合计 |
 | 结算只需首个符合条件的报价 | [JDK CompletableFuture 首个有效](#first-valid-quote) | 先失败不拦其他路线；不比较最低价，不保证取消在途 |
 | 已有调用线程，不希望等空位 | [Resilience4j 信号量](../../labs/resilience4j-shipping-bulkheads/README.md)，满了当场拒绝 | 占用调用线程，按进程计数，不负责控制整页时长 |
 | 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
 | 各家共用 HTTP 客户端，等的是可用连接 | [Apache HttpClient 5 路由连接池](../../labs/httpclient5-carrier-route-pool/README.md) | 每路由和全局同时设上限，同一主机端口下不同路径可能共享路由。单靠它无法跳过过期任务 |
 | 需要限制重试的总耗时 | [Failsafe 策略顺序](../../labs/failsafe-carrier-time-budget/README.md) | 外层超时覆盖重试和等待，内层超时会给下一次尝试重新计时。没有验证与上述线程池组合 |
 
-## 接在哪里
+## 可替代线路的排队控制接在哪里
 
 1. 在结算服务的运费查询入口创建一次 `Deadline`。用可信的承运商配置复用各自客户端、线程池和 HTTP 连接。最小依赖见 [POM](../../labs/resilience4j-thread-pool-shipments/pom.xml)。
 2. [CarrierQuoteClient.requestAll](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java) 先提交所有线路，单路拒绝不会打断剩余提交。按承运商分别接收结果。A 失败时仍可选 B 的 2200 分。两路都失败应提示暂时无法估算，禁止把错误折算为免运费。
 3. 出队时复核剩余时间和调用方取消状态。发出后等待完整正文也消耗同一预算，到期尝试取消，在途请求可能已送达。超时后不要把旧结果填给下一次结算。仅对仍在预算内、允许重试的只读请求考虑有限重试，并确认对方如何计费。示例不自动重试。
 4. 需要按供应商账号和门店跨实例限制次数，另查[共享额度](quote-request-quota.md)。已经创建运单却没收到应答，转到[快递下单结果未知](carrier-create-unknown.md)按原号查单。不要用重新询价的策略重建运单。
 
-## 复现与证据
+## 排队、连接池与重试的复现和证据
 
 从仓库根目录用 JDK 17 和 Maven Wrapper 执行。2026-12-19 在 macOS 26.5 arm64、Maven 3.9.11、OpenJDK 17.0.16 上分别验证。第一条还在 OpenJDK 21.0.5 上复验。
 
@@ -37,10 +38,20 @@
 
 上述 HTTP 端点使用合成数据。未验证真实承运商、页面渲染、跨机故障或收费。详见[维护记录](../maintenance-log.md)和[上游隔离配置](https://resilience4j.readme.io/docs/bulkhead)。
 
+<a id="required-quotes"></a>
+
+## 拆单两仓运费缺一不可，西仓返回 200 却没报金额怎么办？
+
+东仓和西仓各发一个包裹，必须两笔金额都明确才能合计。只收到东仓 4900 分和西仓 `{}` 应整单拒绝报价。西仓明确给出 `{"cents":0}` 才能合计 4900 分。若同一包裹可任选一家，改看[首个有效报价](#first-valid-quote)。按承运商隔离线程能防止相互挤占，但不能证明金额齐全。
+
+在 Go 结算服务的 [HTTP 入口](../../labs/go-errgroup-warehouse-cancel/checkout.go)用调用方上下文派生本次预算。[并行查仓与金额校验](../../labs/go-errgroup-warehouse-cancel/quotes.go)等完整正文，任一路无效都取消同组其余请求。缺价返回 502，预算耗尽返回 504。仅对可重复的只读操作重新询价，旧请求取消无法撤销已经发生的计费。
+
+2026-12-20，macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。[回环 HTTP 测试](../../labs/go-errgroup-warehouse-cancel/checkout_test.go)验证调用方直连 TCP 断开后，两仓都观察到取消。并发询价及后续重查各得 10100 分。未验证浏览器经代理断开、跨机超时或收费。见[依赖、运行命令与逐项证据](../../labs/go-errgroup-warehouse-cancel/README.md#required-quotes)。
+
 <a id="first-valid-quote"></a>
 
 ## 第一家先返回 503，能否继续等备用报价？
 
 结算要的是当前购物车的首个可用报价，不是首个完成的 Future。A 的 503 令 `anyOf` 失败，C 的错购物车 HTTP 200 也不能使用；JDK 聚合在同一截止时间内接住 B 的 1749 分。全失败及统一到期分别处理，晚包不改写已超时的结果，合法 0 分仍可新报价。适合任一可用报价即可的流程；不能用于比价或重发写操作，也不自动取消底层请求。
 
-[接入与命令](../../labs/jdk-first-valid-carrier-quote/README.md) · [真实回环对照](../../labs/jdk-first-valid-carrier-quote/Verify.java)
+2026-12-19，Debian 13 x86_64、OpenJDK 21.0.13.1，历史回环 HTTP 实测。[接入与命令](../../labs/jdk-first-valid-carrier-quote/README.md) · [真实回环对照](../../labs/jdk-first-valid-carrier-quote/Verify.java)

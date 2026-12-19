@@ -236,7 +236,7 @@ Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的
 
 ## Go errgroup
 
-Go 报价服务并行访问多个仓库时，可以用 `errgroup.WithContext` 将同一业务请求的 HTTP 调用绑定到派生上下文。运行 [Go errgroup 并查仓库报价](../../labs/go-errgroup-warehouse-cancel/README.md)，实测第一处失败后另一端观察到连接上的请求取消，以及两端都成功的返回结果。[errgroup 文档](https://pkg.go.dev/golang.org/x/sync/errgroup)
+Go 报价服务并行访问多个仓库时，可以用 `errgroup.WithContext` 将同一业务请求的 HTTP 调用绑定到派生上下文。运行 [Go errgroup 并查仓库报价](../../labs/go-errgroup-warehouse-cancel/README.md)，实测第一处失败后另一端观察到连接上的请求取消，以及两端都成功的返回结果。拆单结算时还要区分缺价和合法零元，见[两仓运费必须齐全与调用端断开](../scenarios/carrier-quote-deadline.md#required-quotes)。[errgroup 文档](https://pkg.go.dev/golang.org/x/sync/errgroup)
 
 ### 让只读库存探针复用 HTTP 连接
 

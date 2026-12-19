@@ -8932,6 +8932,36 @@
     }
   },
   {
+    "question": "拆单要从两个仓发货，西仓接口 200 却没有金额，结算怎么把它当免运费了？",
+    "index_cues": [
+      "拆单两仓运费缺金额误算免运费"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quotes.go",
+      "labs/go-errgroup-warehouse-cancel/checkout.go",
+      "labs/go-errgroup-warehouse-cancel/checkout_test.go"
+    ]
+  },
+  {
+    "question": "顾客在结算时断开连接，东西两仓各有一笔运费在查，怎样一起取消又不影响别人的询价？",
+    "index_cues": [
+      "顾客断开结算连接取消两仓询价"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quotes.go",
+      "labs/go-errgroup-warehouse-cancel/checkout.go",
+      "labs/go-errgroup-warehouse-cancel/checkout_test.go"
+    ]
+  },
+  {
     "question": "结算页向两家快递查运费，页面超时了，排队的请求怎么还打到了上游？",
     "index_cues": [
       "询运费排队超时仍发请求"
