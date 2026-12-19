@@ -6754,3 +6754,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16 / PyMySQL 1.1.2，经回环 TLS。两次 `sh labs/mysql-commission-missing-rate/verify.sh`、一次优化模式及 `sh labs/mysql-commission-settlement/verify.sh` 回归通过。同一连接 SELECT INTO 查无行报 1329 仍留 200 基点，导致 B 对照误计 200 分；标量赋值变 NULL。普通结果集严格区分缺失与显式零：B 无回执，C 有零决定无待结算，A 只有 200 分，旧号返回原值、改金额重投拒绝。Skill 结构、发现正反、目录 60/1097 通过，无模型调用。没有接生产、连接池、历史费率区间和多写者。
 
 **清理**　测试实例已分别退出，临时数据、MySQL/libaio 包及本轮驱动已删，JAR 基线相同；无 Docker/镜像、不改共享缓存。[教程](../labs/mysql-commission-missing-rate/README.md) · [MySQL SELECT INTO](https://dev.mysql.com/doc/refman/8.0/en/select-into.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eef6ac8daf2bf7e961da73925ae40ce6eb5f7b1d)。
+
+## 2026-12-19 19:00（北京时间）· 多个报价入口跨整分钟还能再查一轮吗？
+
+**选题**　[报价限额](scenarios/quote-request-quota.md#rolling-quota)的固定窗口会在整分钟恢复全部额度。供应商要求本方在任意连续 60 秒内同时限制账号和每家店时，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5767f747220130aa4da08d4e56ce2bf787e4332c)增加按许可时间逐笔恢复的方案。两个入口共用一份小额账号历史，只有两级都有余量才授权。拒绝不扣额，两级都满时等到较晚的一笔到期，再重新申请。
+
+**验证**　macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。[运行命令与核对](../labs/redisson-shared-rate/README.md#rolling-quota)包含单独运行的真实 60 秒边界。固定窗对照已放行，滑动窗 A 和 C 仍收到 429，分别等待 44 秒、19 秒。B 的请求到达合成供应商后返回 503，仍占用一次。B 到期后 C 先通过，A 仍受限。另测 16 次并发转发 5 次，每店至多 2 次，损坏历史、混版和停服均停止转发。最终模块 19 项通过，无跳过。双入口同 JVM，单节点 Valkey，未覆盖供应商收包间隔、真实计费、门店保底、集群切换与整库回退。
+
+**检索与清理**　独立检索区分连续限次、保底缺口与每日限购。合入同期佣金改动后复核 Skill 格式、链接、60 个场景及 1099 条标注用例，未安装或调用客户端。56 个临时实例已退出，测试数据、JAR、源码包及编译目录已清理。本轮未创建 Docker 资源，复检时网络集合有变化，未干预。
