@@ -9739,5 +9739,20 @@
       "labs/go-csv-shipment-offset/checkpoint.go",
       "labs/go-csv-shipment-offset/checkpoint_test.go"
     ]
+  },
+  {
+    "question": "不同店铺的会员 ID 会重复，MySQL 首页 UV 怎样按组合键跨日去重并区分缺身份的登录访问？",
+    "index_cues": [
+      "多店首页会员号相同登录人数按店与会员去重",
+      "双列COUNT DISTINCT登录缺身份不是游客"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/mysql-visit-tenant-member-key/README.md",
+      "labs/mysql-visit-tenant-member-key/report.sql",
+      "labs/mysql-visit-tenant-member-key/check.py"
+    ]
   }
 ]

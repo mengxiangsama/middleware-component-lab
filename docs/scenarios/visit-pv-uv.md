@@ -7,6 +7,7 @@
 | 方案 | 何时选择 | 实测范围 |
 | --- | --- | --- |
 | MySQL 明细精确统计 | 数据量适合关系库查询，又需要点开核对明细和精确人数 | [MySQL 8.0.46 例程](../../labs/mysql-visit-pv-uv/README.md)：筛选、北京时间、空日、重投、日与区间人数 |
+| MySQL 按店铺会员去重 | 会员号仅在店内唯一；身份缺字段单列，不改计未登录 | [多店首页口径](#tenant-member-uv) |
 | Redis HyperLogLog | 只需要轻量的登录人数估计、已有稳定 ID 且能接受误差 | [Redis 合并独立实验](../components/search-cache.md#hyperloglog-独立访客估算)：跨日应合并集合，非 MySQL 联调；未登录次数单独保留 |
 | ClickHouse 明细精确聚合 | 埋点数据已落 ClickHouse，直接查明细并按区间计算 `uniqExact` | [ClickHouse 22.8.5.29 Server + 26.11.1.1 嵌入式例程](../../labs/clickhouse-visit-pv-uv/README.md)：NULL/0、重投、跨天、页面过滤及旧版粒度标记，分别实测；未接 Quick BI |
 
@@ -100,3 +101,11 @@ sh labs/mysql-visit-pv-uv/verify.sh
 只有采集侧能为批次及日期声明完整时，才从独立提交的 MySQL 封账表取清单，按批号与 ClickHouse 接收记录做双向版本核对。切勿从后者反推前者，也不要用总数代替差集。错批保留旧看板；完整新版才补零。同一去重身份跨日的逻辑不变。若已有可信文件清单，可用[单 ClickHouse 反例](#coverage-gate)，不必新建 MySQL。
 
 [真实 MySQL＋ClickHouse 运行结果](../../labs/clickhouse-visit-pv-uv/README.md#mysql-source-seal) · [运行入口](../../labs/clickhouse-visit-pv-uv/verify-upstream.sh) · [封账表](../../labs/clickhouse-visit-pv-uv/upstream-seal.sql) · [批次和测试](../../labs/clickhouse-visit-pv-uv/verify_upstream.py) · [差集 SQL](../../labs/clickhouse-visit-pv-uv/coverage-check.sql)。4 条对 4 条仍因漏撤销拒发；修复后首页从 3 PV/2 UV 到 2 PV/1 UV。两库真实联调，采集和交付事件为合成输入。
+
+<a id="tenant-member-uv"></a>
+
+## 跨店两个会员都叫 23，首页登录人数怎么算？
+
+先选口径：店铺会员用 `(shop_id, member_id)` 精确去重；跨店自然人需要可信统一 ID。直接拼接会把 (1,23) 与 (12,3) 合为一个。MySQL 8.0 实测两天共 8 次（未登录 2、登录 6）；登录中 2 次缺完整身份，已识别去重人数 3，不等于日 UV 相加的 4。不要把缺身份登录改成游客。
+
+[接入与运行](../../labs/mysql-visit-tenant-member-key/README.md) · [统计 SQL](../../labs/mysql-visit-tenant-member-key/report.sql) · [逐身份验证](../../labs/mysql-visit-tenant-member-key/check.py)
