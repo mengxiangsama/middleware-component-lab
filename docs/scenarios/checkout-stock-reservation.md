@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 证据 |
 | --- | --- | --- |
 | MySQL 8.0 / InnoDB 条件更新 + 唯一请求键 | 现有关系库可承担原子库存及订单；热点行会串行，需监控等待和事务耗时 | [Java/JDBC 可运行示例](../../labs/mysql-checkout-reservation/README.md)：库存竞争、同键重试、改数量冲突和回滚 |
+| 同 SKU 多条有不同成交价的订单行 | [先按库存键合计再条件扣减](#grouped-checkout-stock) | 真实 MySQL 反例漏扣；按原明细履约，缺一项整单回滚 |
 | 先读数据库行并显式加锁，再执行复杂业务规则 | 当必须在锁内读取多个当前值并依据其组合决策时考虑；锁持有时间更长，需统一加锁顺序 | 候选，未在本场景单独实测 |
 | [同步预留响应丢失或重试超时](#http-reservation) | 调库存接口保留单件或同一 SKU 多件，按号重放成功结果。保护行会串行化请求 | JDK HTTP + H2 文件库实测，未联调订单库 |
 | [异步预留消息的接管](#worker-recovery) | 已有入队请求，库存端只裁决一条单 SKU 申请，可接受异步返回结果 | Valkey Streams + SQLite 单机联调，覆盖实际进程强停、重投、冲突和余量竞争 |
@@ -118,3 +119,11 @@
 [最小依赖、代码和核账](../../labs/spring-mysql-checkout-lock-return/README.md)实测 Spring 6.2.19＋MySQL 8.0.46：正常返回时已用券、库存仍为 5、有草稿；两种修法都恢复未用券、库存 5、无草稿，释放锁后原键成功且重放仍只有一份预留。未联调代理、连接池或支付。
 
 [Java 联调源码](../../labs/spring-mysql-checkout-lock-return/Verify.java) · [运行脚本](../../labs/spring-mysql-checkout-lock-return/verify.sh)。
+
+<a id="grouped-checkout-stock"></a>
+
+## 同 SKU 两条订单行，为什么 UPDATE JOIN 只扣了一条？
+
+MySQL 的多表 UPDATE 对每个匹配目标行只写一次。两条 A 分别 2 件、1 件时，不能把原始订单行直接 JOIN 库存后就期待扣 3。先锁已确认订单，对库存键 `SUM(qty)` 并固定顺序做条件更新，最后同一事务登记成功；只在扣减侧合计，履约明细和原价不能合。真实 MySQL 中 A=2/B=2，重试不再扣，库存不足或缺 SKU 则全单回滚。
+
+[接入与运行](../../labs/mysql-grouped-checkout-lines/README.md) · [运行脚本](../../labs/mysql-grouped-checkout-lines/verify.sh) · [真实 MySQL 核账](../../labs/mysql-grouped-checkout-lines/check.py)

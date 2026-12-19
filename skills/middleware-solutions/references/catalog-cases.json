@@ -9609,5 +9609,20 @@
       "labs/mysql-commission-missing-rate/verify.sh",
       "labs/mysql-commission-missing-rate/check.py"
     ]
+  },
+  {
+    "question": "同一 SKU 两条不同价订单行，MySQL UPDATE JOIN 为何少扣库存，怎样合计并保留原行？",
+    "index_cues": [
+      "同SKU多条订单行UPDATE JOIN漏扣",
+      "MySQL订单明细按库存键合计扣库"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-grouped-checkout-lines/README.md",
+      "labs/mysql-grouped-checkout-lines/verify.sh",
+      "labs/mysql-grouped-checkout-lines/check.py"
+    ]
   }
 ]

@@ -256,6 +256,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[同 SKU 多条订单行扣库](../../labs/mysql-grouped-checkout-lines/README.md)：多表 UPDATE 对一个匹配目标只更新一次；先合计需扣数量，再条件扣减并保留原行。
+
 [缺失佣金费率拒绝计提](../../labs/mysql-commission-missing-rate/README.md)：SELECT INTO 查无行可保留本连接旧变量；按结果集确认费率存在，明确零和缺失分开。
 
 [首付日报重算的隐式提交边界](../../labs/mysql-first-payment-truncate-boundary/README.md)：TRUNCATE 不能随事务回滚。小范围同事务按日 DELETE、重插和回执，失败后旧报表仍可读。
