@@ -6722,3 +6722,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **联调**　macOS 26.5 arm64、CPython 3.13.7、JetStream 2.15.3、nats-py 2.13.0、Docker Desktop Linux arm64 的 MySQL 8.4.13 InnoDB/TLS、PyMySQL 1.1.2。按[命令与结果](../labs/nats-mysql-order-timeout/README.md#wakeup-identity)运行 [verify_docker.py](../labs/nats-mysql-order-timeout/verify_docker.py)。正常和优化模式均验证[目标 11 正文 13 的排程及 011 直投](../labs/nats-mysql-order-timeout/verify_wakeup.py)各被拒两次，均产生耗尽告警。待确认已清零，11、13 仍待付。后续 14 正常关单，独立补扫结果为 `[11,13]`、`[]`，迟到合法消息未重复释放库存，库存保持 10/15。同步回归付款、重复排程、漏发、回滚、提交后未确认、停机补扫和同存储重启。另在普通模式为告警留存和工单示例的 `seed` 传入实际 8.4.13 版本，验过同名流重建及提交前后退出。未复跑 8.0.46 启动脚本，未验证发布鉴权、集群、真实支付或工单优化模式。
 
 **检索与清理**　Skill 格式、链接、60 个场景和 1092 条标注用例通过。独立检索区分[提醒目标与正文不符](scenarios/order-unpaid-timeout.md#wakeup-identity)、[告警工单同号异文](scenarios/order-unpaid-timeout.md#ticket-conflict)及[快递下单结果未知](scenarios/carrier-create-unknown.md)，未安装或调用客户端。含旧版对照和单独中断控制器的测试，9 个临时容器全部移除。测试进程、文件存储、证书、下载包和独立依赖已清理，镜像、容器、卷和网络清单与基线一致。
+
+## 2026-12-19 17:00（北京时间）· JDK 并行询价首个有效结果
+
+**选题**　已有询价隔离、排队截止和共享 Future 超时，但缺少首个失败与首个业务有效报价的对照；仅适用于有一条可用即可的结算，不代替比价。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1，以 `java --add-modules jdk.httpserver labs/jdk-first-valid-carrier-quote/Verify.java` 实跑两次；`java labs/jdk-shared-quote-deadline/Verify.java` 回归通过。真实回环 HTTP 503 让 anyOf 先异常，错购物车的 HTTP 200 拒绝，聚合等到 B 的 1749 分。全失败立即失败；到期后底层 0 分晚包不能改写旧结果，重新询价时合法 0 分通过。Skill 结构、项目发现正反及目录 60/1093 通过，无模型调用。未接真实供应商、未比价、未验证向下游传播取消。
+
+**清理**　回环服务与执行器已关闭；临时发现目录已清，未新增 JAR、class 或外部依赖，环境无 Docker，未生成镜像或改共享缓存。[教程](../labs/jdk-first-valid-carrier-quote/README.md) · [Java 21 CompletableFuture API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8468c5460658b3c31c25d8a0740f6f1942c63bb)。
