@@ -2,7 +2,7 @@
 
 **解决什么问题：** 报价每隔几秒变化。订单在 10:00:04 提交，上一报价是 1190 分，10:00:05 有新价 1490 分。按“时间最近”连接会把尚未生效的新价补给历史订单。
 
-**建议怎么使用？** 若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
+**建议怎么使用？** 若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
 
 下列命令在仓库根目录执行，使用 Python 3.13 和新虚拟环境。已有同名环境时请另选目录。
 
@@ -88,7 +88,7 @@ PASS 264 lines x 2 cutoffs x 2 views = 1056 independent checks
 
 **解决什么业务问题？** 成交时有价可查，复核前收到一条追溯生效的暂停报价通知。若把空价行当脏数据丢掉，旧报价就会重新参与核价。若填零，差价可能被放大到整个成交单价。
 
-**建议怎么使用？** 先核对上游合同。下面约定撤价从生效时点开始暂停同仓同 SKU 的报价。保留该事件，照常选择当前可见的最高优先级版本，然后判断它是否提供价格。如果上游要作废一条指定修订并恢复上一版，需另定义回退规则。只收到普通报价可沿用[原回放](#receipt-cut)。[场景页](../../docs/scenarios/order-price-reconciliation.md#withdrawal)说明何时停止自动判差。
+**建议怎么使用？** 先核对上游合同。下面约定撤价从生效时点开始暂停同仓同 SKU 的报价。保留该事件，照常选择当前可见的最高优先级版本，然后判断它是否提供价格。如果只作废某条指定修订并允许回退，见[独立作废日志](#cancel-revision)。只收到普通报价可沿用[原回放](#receipt-cut)。[场景页](../../docs/scenarios/order-price-reconciliation.md#withdrawal)说明何时停止自动判差。
 
 ### 接收和复核
 
@@ -140,3 +140,57 @@ PY
 并发补录时，先固定本次读取的订单行和事件版本。上游按原版本重投同一动作和金额只保留首次接收时间。同版本内容不一致时，隔离冲突，向来源核实并保留原始凭据。确保输入不再含冲突后再重跑，单独追加更高版本无法消除已存在的同版冲突。正常业务更正用新修订另出复核批次。脚本只返回 DataFrame。保留旧批次、暂停下游处理和发布新版本由接入方负责。未连接生产报价源，未测试并发发布、优惠分摊和实际退差。
 
 参考 [pandas 2.2.3 CSV 字段类型与缺失值](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.read_csv.html)、[重复记录处理](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.drop_duplicates.html)和[官方时间匹配用例](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py)。
+
+<a id="cancel-revision"></a>
+
+## 只作废一条报价修订，历史订单该按哪一版复核？
+
+**解决什么业务问题？** 东仓的 1190 分报价在第 2 秒修订为 1290 分。顾客第 4 秒按 1290 分下单，第 7 秒才收到作废第二版的通知。旧程序直接给报价增加 `cancelled_at` 会忽略这列，两个时点都报差 0。预先删掉第二版又会让两个时点都报差 100 分。两者都会误导复核。
+
+**建议怎么使用？** 只有上游明确允许撤销一条指定修订、恢复其余有效记录时，才用[按版本作废](../../docs/scenarios/order-price-reconciliation.md#cancel-revision)。保留报价原件，另存不可变的作废接收日志。若通知要求整个仓款暂停报价，用 [WITHDRAW](#withdrawal)。不能确定目标或恢复规则时先查原始通知。
+
+### 在对账批次接入
+
+沿用[订单行和报价输入](#receipt-cut)，每条报价必须有 `action`。在 [reconcile](reconcile.py) 传 `cancellations=voids`，即使本批没有作废也传带列名的空表。这张表只含以下五列。
+
+| 字段 | 约定 |
+| --- | --- |
+| `warehouse, sku, effective_at, revision` | 精确指向一条原始记录，可指向定价或暂停。生效时间是原记录的生效时点。修订号用整数，仓库与 SKU 用字符串。 |
+| `cancelled_at` | 本系统实际获知作废的时点，不能早于目标首次接收。所有时间使用含完整日期和明确偏移的时间戳，精度至多纳秒。 |
+
+先核对同版内容，再用 [pandas 一对一连接](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge.html)检查目标。作废永久生效，重投取首次接收。原报价重投不会恢复，重新定价必须发新版本。把 `cancelled_at` 附在报价表里会报错。
+
+- 下单时只看当时已生效且已接收的事件。作废通知恰在下单时收到也算。最高版本可能降低，所以有作废时按下单时间扫描，按仓库和 SKU 用[优先队列](https://docs.python.org/3.13/library/heapq.html)选出尚未作废的最高优先级记录。
+- 复核时只排除截至复核时点已作废的版本，再按原下单时点[向后匹配](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge_asof.html)。两个视角都先取最近的生效时间，再取该时点最高的有效修订，可能跳过多版。价龄从原生效时间算。落到暂停为 `WITHDRAWN`，过期为 `STALE`，没有剩余记录为 `NO_QUOTE`，均不算差额。
+- `order_quote_cancelled_at` 是截至复核时已知的、下单视角所选版本的首次作废时间。它只能证明该版本何时作废。核查差价还要对照两边的生效时点、修订号和金额。
+
+### 运行、核账与恢复
+
+使用本页开头的独立虚拟环境，在根目录运行[实测脚本](verify_cancellation.py)，可直接查出作废前后的修订。
+
+```sh
+.venv/bin/python -B labs/pandas-effective-price-at-order/verify_cancellation.py
+.venv/bin/python -B - <<'PY'
+import sys
+sys.path.insert(0, "labs/pandas-effective-price-at-order")
+from reconcile import reconcile
+from verify_cancellation import at, example
+
+lines, events, voids = example()
+for cut in (6, 7):
+    row = reconcile(lines.head(1), events, at(cut), cancellations=voids).iloc[0]
+    print(cut, row.then_revision, row.audit_revision, row.then_delta,
+          row.audit_delta, row.order_quote_cancelled_at)
+PY
+```
+
+2026-12-20 在 macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6 实测。样例以北京时间 2026-12-19 10:00:00 为起点，输出时间为 UTC。
+
+```text
+6 2 2 0 0 NaT
+7 2 1 0 100 2026-12-19 02:00:07+00:00
+```
+
+C1 仍按 1290 分成交，复核参考价变为 1190 分。第 7 秒的 C2 两边都用 1190 分。西仓 C4 的同号修订仍为 990 分。东仓从第 9 秒起的新价 1490 分只匹配 C3。另验回退到暂停、零价、30 秒再过 1 纳秒、全部作废、乱序与重投。三个截止点、两个视角共 1368 次逐行核对，普通和 `-O` 运行输出一致。
+
+缺作废接收时间就无法划分批次。截止内目标不明、通知早于原接收、同版冲突都会中止整批，不能靠作废掩盖冲突。十组错误输入均被拒绝，恢复干净输入后结果一致。并发补录时先固定订单、报价和作废日志的共同批次，核实原件后另出新批，保留旧结果。只验合成输入和真实 pandas 离线计算，不自动退差。未验上游日志完整性、撤回作废通知、并发发布或大表内存。

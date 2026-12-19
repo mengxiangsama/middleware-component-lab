@@ -1,4 +1,6 @@
 """Compare an order line with what was known then and with a later, fixed audit cut."""
+from collections import defaultdict
+from heapq import heappop, heappush
 from numbers import Integral
 
 import pandas as pd
@@ -62,6 +64,48 @@ def _table(frame, ids, clock, amounts, *, received_by=None):
     return result
 
 
+def _cancellation_times(log, quotes, cut):
+    # This feed only voids an exact version, permanently. An unknown target
+    # cannot safely be interpreted as a suspension or a request to drop a SKU.
+    if not log.columns.is_unique or set(log.columns) != set(VERSION + ["cancelled_at"]):
+        raise ValueError("expected a version key and cancelled_at")
+    voids = log.copy().reset_index(drop=True)
+    voids["cancelled_at"] = _timestamps(voids["cancelled_at"])
+    voids = voids.loc[voids.cancelled_at <= cut].reset_index(drop=True)
+    keys = _table(voids, SCOPE, "effective_at", ["revision"])
+    keys["cancelled_at"] = voids.cancelled_at
+    first = keys.sort_values("cancelled_at").drop_duplicates(VERSION)
+    matched = first.merge(quotes[VERSION + ["received_at", "rank"]], on=VERSION,
+                          how="left", validate="one_to_one", indicator=True)
+    if not (matched["_merge"] == "both").all():
+        raise ValueError("unknown cancellation target")
+    if (matched.cancelled_at < matched.received_at).any():
+        raise ValueError("cancellation before first receipt")
+    return dict(zip(matched["rank"], matched.cancelled_at))
+
+
+def _at_order_after_cancellations(lines, quotes, cancelled):
+    # A running maximum cannot decrease. Sweep orders in time order instead.
+    # Each version enters once and is discarded when it reaches the top
+    # and its cancellation is known. An empty heap really means no quote.
+    arrivals = quotes.assign(start=quotes[["effective_at", "received_at"]].max(axis=1))
+    pending = arrivals.sort_values("start").itertuples(index=False)
+    event = next(pending, None)
+    heaps = defaultdict(list)
+    picks = []
+    for line in lines.itertuples(index=False):
+        while event is not None and event.start <= line.ordered_at:
+            heappush(heaps[event.warehouse, event.sku], -event.rank)
+            event = next(pending, None)
+        heap = heaps[line.warehouse, line.sku]
+        while heap and -heap[0] in cancelled and cancelled[-heap[0]] <= line.ordered_at:
+            heappop(heap)
+        picks.append(-heap[0] if heap else -1)
+    # rank is the original RangeIndex label. reindex(-1) inserts a missing
+    # row, unlike iloc[-1], which would borrow a real price.
+    return quotes.reindex(picks).reset_index(drop=True)
+
+
 def _lookup(lines, quotes, *, at_order):
     # Rank already orders (effective_at, revision). Visibility can arrive out of order.
     events = quotes.copy()
@@ -73,16 +117,19 @@ def _lookup(lines, quotes, *, at_order):
     best = events.groupby(SCOPE)["rank"].cummax()
     # An older event received late must not displace a newer effective quote.
     timeline = events.loc[events["rank"] == best].drop_duplicates(SCOPE + ["visible_at"], keep="last")
-    joined = pd.merge_asof(lines, timeline, left_on="ordered_at", right_on="visible_at",
-                           by=SCOPE, direction="backward")
+    return pd.merge_asof(lines, timeline, left_on="ordered_at", right_on="visible_at",
+                         by=SCOPE, direction="backward")
+
+
+def _compare(lines, joined):
     # The age of the price starts at effectiveness, not receipt or correction.
-    stale = joined.ordered_at - joined.effective_at > MAX_AGE
+    stale = lines.ordered_at - joined.effective_at > MAX_AGE
     result = joined[["effective_at", "received_at", "revision", "cents"]].copy()
     result["cents"] = result.cents.mask(stale)
-    result["delta"] = joined.snapshot_cents - result.cents
+    result["delta"] = lines.snapshot_cents - result.cents
     result["status"] = "DIFFERENT"
     result.loc[result.delta == 0, "status"] = "MATCH"
-    result.loc[joined.snapshot_cents.isna(), "status"] = "NO_SNAPSHOT"
+    result.loc[lines.snapshot_cents.isna(), "status"] = "NO_SNAPSHOT"
     result.loc[stale, "status"] = "STALE"
     # A withdrawal competes in both timelines. Its null price is intentional.
     # No old quote can reappear when the 30s price lifetime elapses.
@@ -91,13 +138,17 @@ def _lookup(lines, quotes, *, at_order):
     return result
 
 
-def reconcile(orders, prices, reviewed_at, *, require_action=False):
+def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellations=None):
     """Compare at order and review. SET publishes cents, WITHDRAW suspends
     pricing for this warehouse/SKU until a higher-priority SET is visible.
     Use require_action=True for withdrawal-aware feeds to reject a missing
     column mapping. Only legacy SET-only feeds should omit the action column.
+    For targeted voids, supply a separate cancellations table with VERSION
+    and cancelled_at (the first instant the void was known to the system).
     """
-    if require_action and "action" not in prices.columns:
+    if "cancelled_at" in prices.columns:
+        raise ValueError("pass a separate cancellations table")
+    if (require_action or cancellations is not None) and "action" not in prices.columns:
         raise ValueError("missing action column")
     cut = _instant(reviewed_at)
     lines = _table(orders, LINE + SCOPE, "ordered_at", ["snapshot_cents"])
@@ -112,8 +163,19 @@ def reconcile(orders, prices, reviewed_at, *, require_action=False):
     quotes = quotes.sort_values(["effective_at", "revision"]).reset_index(drop=True)
     quotes["rank"] = quotes.index
     lines = lines.sort_values(["ordered_at", *LINE]).reset_index(drop=True)
-    then = _lookup(lines, quotes, at_order=True)
-    audit = _lookup(lines, quotes, at_order=False)
+    cancelled = {} if cancellations is None else _cancellation_times(cancellations, quotes, cut)
+    if cancelled:
+        selected = _at_order_after_cancellations(lines, quotes, cancelled)
+    else:
+        selected = _lookup(lines, quotes, at_order=True)
+    if cancellations is not None:
+        # Evidence at review, not information the buyer had at checkout.
+        lines["order_quote_cancelled_at"] = pd.array(
+            [cancelled.get(rank, pd.NaT) for rank in selected["rank"]], dtype="datetime64[ns, UTC]")
+    then = _compare(lines, selected)
+    # All orders in this view share one review cut. Exclude only versions
+    # cancelled by that cut and still match on each order's effective time.
+    audit = _compare(lines, _lookup(lines, quotes.drop(index=list(cancelled)), at_order=False))
     lines["snapshot_missing"] = lines.snapshot_cents.isna()
     lines["reviewed_at"] = cut
     return pd.concat([lines, then.add_prefix("then_"), audit.add_prefix("audit_")], axis=1)

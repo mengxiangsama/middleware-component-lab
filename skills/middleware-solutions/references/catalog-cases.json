@@ -2357,6 +2357,34 @@
     ]
   },
   {
+    "question": "成交时用的是第二版单价，后来供应商只作废了这一版，订单行核价要把下单当时的差额也改掉吗？",
+    "index_cues": [
+      "订单核价作废指定报价修订"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/reconcile.py",
+      "labs/pandas-effective-price-at-order/verify_cancellation.py"
+    ]
+  },
+  {
+    "question": "订单报价有一条修订被作废，上一版是暂停，再往前的报价还没过期，能跨过暂停算差额吗？",
+    "index_cues": [
+      "报价回退遇到暂停或过期"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/reconcile.py",
+      "labs/pandas-effective-price-at-order/verify_cancellation.py"
+    ]
+  },
+  {
     "question": "第 4 秒成交，第 7 秒收到从第 3 秒起撤价的通知，原来的报价还没过期，订单行对账能沿用吗？",
     "index_cues": [
       "下单后收到追溯撤价"
