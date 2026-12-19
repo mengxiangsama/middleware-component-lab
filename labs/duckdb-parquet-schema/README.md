@@ -36,3 +36,26 @@
 2026-12-03 在 macOS 26.5 ARM64、Python 3.13.7 和 DuckDB 2.0.1 上实测通过。
 
 [DuckDB 2.0.1](https://github.com/duckdb/duckdb/releases/tag/v2.0.1) · [实验脚本](verify.py)
+
+<a id="fee-unit-contract"></a>
+
+## 月度运费 Parquet 列名没变，金额从分换成元怎么办？
+
+**解决什么业务问题？** 两版都叫 `fee_amount`。旧版一票是 2500 分，新版一票是 25.00 元。DuckDB 可以把它们拼成同一列，但直接相加得 2525.00，误当分只剩 25.25 元。正确的已知运费为 50.00 元，另有一票免邮和一票待确认。
+
+**怎么使用？** 在批任务读取前，为每个不可变文件提供经过批准的版本清单。DuckDB 核对列的类型，再按版本分开读取：v1 的 `BIGINT` 已是分；v2 的 `DECIMAL(12,2)` 先精确乘 100 再转整数。返回归一后的文本运单和整数分，之后再汇总；保留空和真实零，报告已知数。**列的物理类型只能拒绝与契约不符的文件，不能自己决定单位。** 如果来源单位变化但类型没变，也必须靠可信的版本记录，不能靠文件名、路径或样本猜。
+
+1. 实际接入由上游在发布后固定承运账户、账期、文件版本和不可变对象标识，报告只从这批文件读。这个本地例程信任外部批准的清单、文件内容稳定和单账户每票一行；不执行写库或发布。
+2. Python 使用 [approved_detail](fee_units.py) 传 `[(old_path, "cents-v1"), (new_path, "yuan-v2")]`。版本未知、文件缺失、类型不符、路径重复或运单冲突时，不返回部分结果，让报告保留上次版本。需要多明细时，先明确账单行身份，不随意按运单去重。
+3. 归一后核对行数、运单、整数分及覆盖率。已知 3 / 全部 4，已知费用 5000 分；不能把未知当 0，也不能把部分合计标成最终总账。若同名列确实只有可兼容的新增/换序，才使用上方 `union_by_name` 示例。
+
+在隔离 Python 环境中运行：
+
+```sh
+python3 -m pip install duckdb==1.5.0
+python3 -B labs/duckdb-parquet-schema/test_fee_units.py
+```
+
+2026-12-19 北京时间 11:00，OpenAI 托管 Debian 13 x86_64、Python 3.12.16、DuckDB 1.5.0，用真实 Parquet 连续验两次。换序清单得到相同的 4 行：2500、2500、0、NULL；错误版本、重复文件、重复运单和缺文件均拒绝。仅验证本地不可变文件的类型和金额汇总，未验对象存储、同名同类型但上游错报单位、分摊、完整性清单来源或真实账单。
+
+上游：[DuckDB Parquet 合并示例](https://duckdb.org/docs/1.5/data/parquet/tips) · [DuckDB UNION ALL BY NAME 官方示例](https://duckdb.org/2025/01/10/union-by-name) · [DuckDB 源仓库](https://github.com/duckdb/duckdb/tree/v1.5.0)。

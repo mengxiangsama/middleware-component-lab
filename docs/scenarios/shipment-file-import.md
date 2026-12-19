@@ -226,3 +226,11 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 **不要把原样重放和坏值都交给 IGNORE。** MySQL 8.0 严格模式下，坏运费仍可能在 IGNORE 时以警告落成零。仅对批准的账单行，先校验文本运单和整数分，再用同一个 InnoDB 事务普通 INSERT。遇到 1062 锁定读原行，金额相同算重放，改变金额就整组回滚；缺省和真实 0 不是一回事。
 
 [固定依赖与核账](../../labs/mysql-freight-replay-strict/README.md) · [最小表](../../labs/mysql-freight-replay-strict/schema.sql) · [事务](../../labs/mysql-freight-replay-strict/import_bill.py) · [真实 InnoDB 实测](../../labs/mysql-freight-replay-strict/check.py)。修正后 3 票共 2,050 分，同账单重放不新增。不适用于改写已确认金额、真实承运商联调或全账单结算。
+
+<a id="parquet-fee-unit"></a>
+
+## 运费 Parquet 的列名相同，旧版是分、新版是元，能直接求和吗？
+
+**不能只按列名合并。** 用独立批准的文件版本清单锁定单位：DuckDB 校验字段类型，旧版直接取整数分，新版定点金额乘 100。再按原文本运单核对明细、已知数和总行数；空不是零。类型和文件名不能代替版本依据。
+
+[依赖、调用和运行](../../labs/duckdb-parquet-schema/README.md#fee-unit-contract) · [版本映射](../../labs/duckdb-parquet-schema/fee_units.py) · [真实 Parquet 与合计对照](../../labs/duckdb-parquet-schema/test_fee_units.py)。直接相加得混用单位的 2525.00；分版归一后应为 5000 分、已知 3/4，另含真实零和未知。未联调运费账单或发布。

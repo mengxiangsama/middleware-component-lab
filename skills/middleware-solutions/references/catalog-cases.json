@@ -9351,5 +9351,20 @@
         "paid-order-reward"
       ]
     }
+  },
+  {
+    "question": "Parquet 同名运费一个是元一个是分，如何防止 DuckDB 合并后少算？",
+    "index_cues": [
+      "Parquet同名运费一个元一个分",
+      "运费文件版次错报不能汇总"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-schema/README.md",
+      "labs/duckdb-parquet-schema/fee_units.py",
+      "labs/duckdb-parquet-schema/test_fee_units.py"
+    ]
   }
 ]
