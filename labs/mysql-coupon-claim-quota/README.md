@@ -4,7 +4,9 @@
 
 **怎么使用？** 在领券/发券服务共享同一套发券事务：用活动行保护总供应、用成员行记录领用次数、用请求唯一键还原原始领取结果。发券成功才同时增加两种计数并写一张发券凭据，拒绝不耗用任何额度。这里的总量是**发行张数**，不是当前可用数或已经核销数。
 
-1. 在 MySQL 8.0/InnoDB 创建[三张发券表和一张定向资格表](schema.sql)。主键包含租户和活动，成员额度再加成员 ID，成功请求键作用域内唯一。示例的两个限额都必须大于 0；接到旧 `per_limit` 前确认 0 的真实约定、有效期、运营补发、注销、不同入口是否共用同一限额，不照搬。
+授权消息会乱序时，先看[缺号、冲突与补交](#consent-events)。
+
+1. 在 MySQL 8.0/InnoDB 创建[发券、资格和批次相关表](schema.sql)。主键包含租户和活动，成员额度再加成员 ID，成功请求键作用域内唯一。示例的两个限额都必须大于 0；接到旧 `per_limit` 前确认 0 的真实约定、有效期、运营补发、注销、不同入口是否共用同一限额，不照搬。
 2. [领券写入过程](check.py)在短事务内按「活动 → 原请求 → 定向活动的资格 → 成员」取当前锁。先看成功回执，同活动、同请求、同成员返回原 ID；请求冲突时不对其他成员返回原 ID。没有回执才检查成员配额和活动余量。多入口使用同一锁顺序；仅修改 MySQL 当前活动和成员，不在持锁期间调用外部发券接口。
 3. 只有券、成员计数和活动计数都写完并提交后，才回复发券成功。锁等待超时、断开或未知提交不要当成「没券」；回滚不完整事务，恢复时先使用原请求号查询已提交回执，再按同键重试。本例把真正的业务拒绝返回给本次请求，不为拒绝存终态回执；若接口承诺重复拒绝必须得到固定结果，需要另行定义。不要根据自增主键是否连续推断已发数量。
 4. 订单超时返还的是[同一张已发券的使用权](../../docs/scenarios/order-unpaid-timeout.md#timeout-coupon-return)，不是发一张新券。除非另有明确业务规则和审计事件，不因此减少已领人数或增加未发行库存。
@@ -99,7 +101,7 @@ PASS refreshed candidates (99, 18446744073709551615) issued members (92233720368
 
 ### 接入顺序
 
-1. [空库建表](schema.sql)时固定活动策略 `targeted`。0 为普通，1 只看当前资格，2 还要同一授权版本。所有修改资格的入口按活动、会员行的顺序加锁。以同库有效事实为准，`consented` 每次切换由触发器推进 `consent_version`，重复写同一值不推进。所有模式下资格行都禁止改主键或删除重建，撤回写 0。不能靠删除数据重置版本。
+1. [空库建表](schema.sql)时固定活动策略 `targeted`。0 为普通，1 只看当前资格，2 还要同一本地授权版本。3 用[按序号保存的授权事件](#consent-events)。所有修改资格的入口按活动、会员行的顺序加锁。以同库有效事实为准，`consented` 每次切换由触发器推进 `consent_version`，重复写同一值不推进。所有模式下资格行都禁止改主键或删除重建。本地授权撤回写 0。不能靠删除数据重置版本。
 2. [freeze](verify_consent.py) 在写事务开始前，用自动提交连接的[同一次查询](verify_audience.py)取五个标志和版本，再将会员号及标志交给 [RoaringBitmap](../roaring-bitmap-coupon-audience/README.md#targeted-audience)。只按返回的 ID 从原快照取版本。批次头和明细同事务写入，空名单也保留头。批号由可信任务分配，租户和活动内唯一。提交后按只读名单使用。触发器拒绝修改活动策略以及改写或删除已入选的明细。仍要限制写入权限，只有建批流程可插入明细，不能另向旧批次追加成员。重复建批会冲突，应按原批号查库续跑，禁止用新快照覆盖。未成功持久化的名单不可投递。
 3. 在[统一发券事务](check.py)传入批号。锁定活动后先按原请求查回执。对同一会员，`return:<会员号>` 跨批次保持不变，已成功时返回原券，`source_batch` 仍指首次成功批次。换人返回冲突。首次发放锁读当前资格，核对租户、活动、批号、会员及同意版本。缺批号、未入选、版本过期分别返回 `batch_required`、`not_selected`、`stale_consent`，均不扣额度。只有全部通过才更新个人和活动计数并发券。
 4. 旧版本失效后不能替旧任务改绑新版本。重新圈人并分配新批号，未领者才可新发。断连后先按原请求查回执，若未提交则重试时再次判断资格。原请求查回不表示该批次又获准发券。撤回不自动作废已发券。实测会员 12 用批次 10 的原请求重放，查回批次 13 发出的券，不能计入批次 10 的发放量。
@@ -135,6 +137,65 @@ PASS rollback kept v5; batch 10 replay found the original coupon from batch 13
 PASS concurrent batches 10/14: uint64 max issued once; sources 12=13 max=10; 2/2
 ```
 
-单活动锁会串行，名单全量读取占用内存。仅覆盖同库、活动策略固定、名单不可变、资格按顺序写入的前提。未验证历史迁移、外部撤回延迟或乱序、灾备回退、数据清退与提交响应丢失。若事实源在外部，先确认变更是否已同步，不能凭本地版本承诺立即停发。
+单活动锁会串行，名单全量读取占用内存。仅覆盖同库、活动策略固定、名单不可变、资格按顺序写入的前提。这组测试未验证历史迁移、外部撤回延迟或乱序、灾备回退、数据清退与提交响应丢失。合成乱序输入另见[授权事件回放](#consent-events)。若事实源在外部，先确认变更是否已同步，不能凭本地版本承诺立即停发。
 
 [一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [触发器](https://dev.mysql.com/doc/refman/8.0/en/trigger-syntax.html)
+
+<a id="consent-events"></a>
+
+## 第 3 条同意先于第 2 条撤回到达，昨晚圈的回流券还能发吗？
+
+**解决什么业务问题？** 会员 12 第 1 条消息同意，进入批次 21。第 3 条也是同意，先到了。若只保存序号最大的状态，发券时看不出中间有过退出。另一个会员 13 已撤回，再收到第 1 条的重投。按到达顺序覆盖会把他重新选中。把两种输入直接写入旧的本地同意字段，回环对照中各误发了一张。
+
+**建议怎么使用？** 只在有明确顺序契约、退出即终止本次报名时使用本节。先保留每条已收到的事实，发现缺号或同号异值就暂停该会员的新发。补齐后从最近一次退出重新判断名单。若同意直接在本库按顺序修改，选[冻结本地同意版本](#consent-generation)更简单。若业务允许按发券时的当前状态决定，见[当前资格](#targeted-audience)。
+
+### 接入条件和流程
+
+假设每个租户、活动、会员只有一个权威来源。事件序号从 1 连续递增，不重置、不跨会员共享，`1` 表示同意，`0` 表示撤回。源端必须支持按原序号补交。只收到第 1 条时，看不出第 2 条是否还在路上。若要求外部一撤回就绝对不能发，需要能与发券协调的权威确认。本例不能提供这个保证。
+
+1. 在[空库建表](schema.sql)时固定 `targeted=3`，按活动登记会员，`campaign_audience.consented` 固定为 0。仅以事件判断同意。升级所有发券和授权写入端，关闭老写入权限。示例固定租户 7。接入时租户、活动和会员必须来自可信上下文。
+2. 消费端在显式事务内调用 [receive](consent_events.py)。先锁活动，再锁会员和该会员的事件。表里保存序号和授权值，原始报文需由来源留档。相同序号、同一值重投只读回现状。同号不同值分别保存，触发器阻止改写和删除。**缺号或冲突也应提交记录，提交后才确认收件。** 事务失败先回滚，提交结果未知时重放原事件，不另编新号。
+3. [freeze](verify_consent.py) 传 `policy=3`。一次一致性读拿到资格和事件，按会员判断能否新发，再交给 [RoaringBitmap](../roaring-bitmap-coupon-audience/README.md#targeted-audience) 筛选。候选表的 `consent_version` 存当前连续同意的起始序号，即最后一次撤回的下一号。没有撤回时从 1 开始。不要拿本地状态触发器的版本与它比较。
+4. [claim](check.py) 在显式事务内先锁活动并查原回执。新发再锁读当前资格、事件和冻结候选，核对同意版本、退款等条件，最后更新活动、会员计数并写券。即使圈人时符合条件，等锁期间提交的撤回或缺号也能拦住新发。成功后重试原请求仍返回原券，已发券是否撤销由另一项业务决定。
+
+| 状态 | 处理办法 |
+| --- | --- |
+| `consent_missing` 或 `consent_gap` | 无记录或内部缺号。按原号补齐再查。若中间只是重复同意，原报名仍有效。 |
+| `consent_conflict` | 同号异值。隔离该会员，保留两份记录交给来源核对。后续更高序号不能抹掉冲突。本例不自动解封。 |
+| `ineligible` | 已退出或命中当前排除条件。重放更早的同意不会恢复资格。 |
+| `stale_consent` 或 `not_selected` | 原批次属于过去的报名或未选中。按新批次重新圈人，不向原批追加会员。 |
+
+### 运行与核账
+
+从仓库根目录运行，普通用户，macOS arm64 或 Linux x86_64，准备 Python 3.9+、pip、curl、JDK 17+，Mac 需要 tar 与 shasum，Linux 需要 dpkg-deb。[脚本](verify.sh)下载 MySQL 和 RoaringBitmap、核对摘要，临时安装 PyMySQL，启动隔离实例，结束后清理。
+
+```sh
+sh labs/mysql-coupon-claim-quota/verify.sh --events
+```
+
+[测试入口](verify_events.py)的 `exercise` 在临时实例结束前核对以下结果。可在同一观察连接中查看原发券批次和当时冻结的报名。
+
+```sql
+SELECT e.member_id,e.source_batch,c.consent_version
+FROM entitlement e JOIN audience_candidate c
+  ON (c.tenant,c.campaign_id,c.member_id,c.batch_id)=
+     (e.tenant,e.campaign_id,e.member_id,e.source_batch)
+WHERE e.tenant=7 AND e.campaign_id=4 ORDER BY e.member_id;
+```
+
+**2026-12-20 实测**　macOS 26.5 arm64、OpenJDK 25（编译目标 17）、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB REPEATABLE READ（本机回环 TLS）、RoaringBitmap 1.6.29。独立实例重复运行得到相同结果。通过 `performance_schema.data_lock_waits` 观察争锁。
+
+```text
+PASS missing consent, legacy writes, no batch, mixed consent and autocommit blocked
+PASS events 1,3: old snapshot waited, gap blocked claim and shortlist; disconnect kept gap
+PASS late withdrawal 2: epoch 1 -> 3, batch 21 stale, batch 22 excluded; replay 1 cannot reopen
+PASS conflicting applied/pending values retained; fill, UPDATE and DELETE cannot clear them
+PASS issue before revoke kept receipt; no transition or rolled-back withdrawal kept epoch 1
+PASS member/batch/epoch ((12, 23, 3), (16, 21, 1), (17, 21, 1)) issued=3 coupons=3; replay survived new gap and conflict
+```
+
+会员 12 在缺号期间未入选批次 22。补第 2 条时提交前断连，缺号仍在。原号重试成功后，第 3 条成为新报名起点。两次并发发放只从批次 23 发出一张。会员 13 的旧同意重投无效。14 和 15 在已连续和有缺号两种情况下遇到冲突，均未发券。16 先领券再撤回同意，原券仍能查到。17 连续同意且后续撤回回滚，仍从批次 21 领券。最终活动已发 3 张、三名会员各 1 张、券记录 3 条。
+
+只适用于可全量读取的小规模历史。圈人读取整个活动，发券锁读会员的全部事件，单活动写入串行。未接真实授权中心或消息队列，未验证上游漏发尾部事件、序号重置、自动修复冲突、归档清退、灾备回退或线上吞吐。
+
+参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)与 [RoaringBitmap 1.6.29](https://github.com/RoaringBitmap/RoaringBitmap/tree/1.6.29)。

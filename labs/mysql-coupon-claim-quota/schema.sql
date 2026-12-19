@@ -4,7 +4,7 @@ CREATE TABLE campaign (
   issue_limit INT UNSIGNED NOT NULL,
   member_limit INT UNSIGNED NOT NULL,
   issued_count INT UNSIGNED NOT NULL DEFAULT 0,
-  targeted TINYINT NOT NULL CHECK (targeted IN (0, 1, 2)),
+  targeted TINYINT NOT NULL CHECK (targeted IN (0, 1, 2, 3)),
   PRIMARY KEY (tenant, campaign_id),
   CHECK (issue_limit>0 AND member_limit>0 AND issued_count<=issue_limit)
 ) ENGINE=InnoDB;
@@ -45,7 +45,7 @@ CREATE TABLE campaign_audience (
   FOREIGN KEY (tenant,campaign_id) REFERENCES campaign(tenant,campaign_id)
 ) ENGINE=InnoDB;
 
--- 0 = ordinary, 1 = current eligibility, 2 = current eligibility and same consent.
+-- 0 = ordinary, 1 = current, 2 = local consent epoch, 3 = external event epoch.
 CREATE TRIGGER consent_transition BEFORE UPDATE ON campaign_audience
 FOR EACH ROW SET NEW.consent_version =
   IF(NEW.tenant=OLD.tenant AND NEW.campaign_id=OLD.campaign_id AND NEW.member_id=OLD.member_id,
@@ -53,6 +53,25 @@ FOR EACH ROW SET NEW.consent_version =
 
 CREATE TRIGGER retain_consent BEFORE DELETE ON campaign_audience
 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Withdraw consent instead of deleting the row';
+
+-- One authority, contiguous positive sequence numbers per campaign member.
+-- Include the value in the key: conflicting deliveries must both survive.
+CREATE TABLE consent_event (
+  tenant BIGINT UNSIGNED NOT NULL,
+  campaign_id BIGINT UNSIGNED NOT NULL,
+  member_id BIGINT UNSIGNED NOT NULL,
+  event_seq BIGINT UNSIGNED NOT NULL CHECK (event_seq>0),
+  allowed TINYINT NOT NULL CHECK (allowed IN (0,1)),
+  PRIMARY KEY (tenant,campaign_id,member_id,event_seq,allowed),
+  FOREIGN KEY (tenant,campaign_id,member_id)
+    REFERENCES campaign_audience(tenant,campaign_id,member_id)
+) ENGINE=InnoDB;
+
+CREATE TRIGGER fixed_consent_event BEFORE UPDATE ON consent_event
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Consent events are immutable';
+
+CREATE TRIGGER retain_consent_event BEFORE DELETE ON consent_event
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Retain all consent events';
 
 CREATE TABLE audience_batch (
   tenant BIGINT UNSIGNED NOT NULL,

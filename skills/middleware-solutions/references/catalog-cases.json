@@ -5014,6 +5014,24 @@
     "nearby": {"index_cues": ["商品标题供应商版本不能跨源比大小"], "scenarios": ["product-title-search"]}
   },
   {
+    "question": "定向回流券第 1 条同意已经圈人，第 3 条再次同意先到，第 2 条撤回后到，能继续发昨天那批吗？",
+    "index_cues": ["回流券同意先到撤回后到"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/consent_events.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_events.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "发券前发现授权通知缺号，补交时连接又断了，重放原来的同意会不会重新给已退出的用户发券？",
+    "index_cues": ["定向发券授权消息缺号"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/consent_events.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_events.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
+    "question": "同一个报名序号既收到同意又收到退出，应该怎么处理？已经发出去的回流券用原请求还能查吗？",
+    "index_cues": ["授权同号异值停发与原券重放"],
+    "scenarios": ["coupon-claim-quota"],
+    "evidence": ["labs/mysql-coupon-claim-quota/README.md", "labs/mysql-coupon-claim-quota/schema.sql", "labs/mysql-coupon-claim-quota/consent_events.py", "labs/mysql-coupon-claim-quota/verify_consent.py", "labs/mysql-coupon-claim-quota/check.py", "labs/mysql-coupon-claim-quota/verify_events.py", "labs/mysql-coupon-claim-quota/verify.sh"]
+  },
+  {
     "question": "回流用户撤回后又勾选同意，昨晚导出的旧名单还能继续发券吗？",
     "index_cues": ["回流发券撤回又同意后旧名单失效"],
     "scenarios": ["coupon-claim-quota"],

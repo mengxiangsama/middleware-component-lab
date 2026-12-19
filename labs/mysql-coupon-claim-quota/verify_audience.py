@@ -48,7 +48,8 @@ def request(member):
 
 
 def withdraw(cur, campaign, member):
-    cur.execute("SELECT 1 FROM campaign WHERE tenant=7 AND campaign_id=%s FOR UPDATE", (campaign,))
+    cur.execute("""SELECT 1 FROM campaign WHERE tenant=7 AND campaign_id=%s
+                   AND targeted IN (1,2) FOR UPDATE""", (campaign,))
     if not cur.fetchone():
         raise ValueError("unknown campaign")
     cur.execute("""UPDATE campaign_audience SET consented=0

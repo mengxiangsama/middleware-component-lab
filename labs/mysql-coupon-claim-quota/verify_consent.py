@@ -7,16 +7,19 @@ import sys
 import pymysql
 
 from check import balances, claim, race
+from consent_events import event_snapshot
 from verify import interrupt, main, tx
 from verify_audience import MAX_ID, dispatch, request, seed, select_members, snapshot
 
 
-def freeze(conn, campaign, batch, *, after_read=None):
+def freeze(conn, campaign, batch, *, after_read=None, policy=2):
+    if type(policy) is not int or policy not in (2, 3):
+        raise ValueError("consent-pinned campaign required")
     if type(batch) is not int or not 0 < batch < 2**64:
         raise ValueError("positive integer batch ID required")
     # One SELECT binds all flags and versions before sending the flags to Java.
     with conn.cursor() as cur:
-        rows = snapshot(cur, campaign, 2)
+        rows = event_snapshot(cur, campaign) if policy == 3 else snapshot(cur, campaign, 2)
     if after_read:
         after_read()
     ids = select_members(rows)
@@ -24,7 +27,7 @@ def freeze(conn, campaign, batch, *, after_read=None):
     with tx(conn), conn.cursor() as cur:
         cur.execute("SELECT targeted FROM campaign WHERE tenant=7 AND campaign_id=%s FOR UPDATE",
                     (campaign,))
-        if cur.fetchone() != (2,):
+        if cur.fetchone() != (policy,):
             raise ValueError("consent-pinned campaign required")
         # Reserve even an empty batch. Reusing its ID cannot refresh its candidates.
         cur.execute("INSERT INTO audience_batch VALUES(7,%s,%s)", (campaign, batch))
@@ -35,7 +38,8 @@ def freeze(conn, campaign, batch, *, after_read=None):
 
 
 def consent(cur, campaign, member, enabled):
-    cur.execute("SELECT 1 FROM campaign WHERE tenant=7 AND campaign_id=%s FOR UPDATE", (campaign,))
+    cur.execute("""SELECT 1 FROM campaign WHERE tenant=7 AND campaign_id=%s
+                   AND targeted IN (1,2) FOR UPDATE""", (campaign,))
     if not cur.fetchone():
         raise ValueError("unknown campaign")
     cur.execute("""UPDATE campaign_audience SET consented=%s

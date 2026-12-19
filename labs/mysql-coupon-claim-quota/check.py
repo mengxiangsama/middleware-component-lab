@@ -9,12 +9,14 @@ import time
 
 import pymysql
 
+from consent_events import locked_history, require_transaction, resolve
 from verify import interrupt, main
 
 HERE = Path(__file__).resolve().parent
 
 
 def claim(cur, campaign, member, request, *, require_targeted=False, batch=None):
+    require_transaction(cur)
     scope = (7, campaign)
     # Common lock order for all issuance sources sharing this campaign.
     cur.execute("""SELECT issue_limit, member_limit, issued_count, targeted FROM campaign
@@ -25,7 +27,7 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
     supply, cap, issued, targeted = policy
     if batch is not None and (type(batch) is not int or not 0 < batch < 2**64):
         raise ValueError("positive integer batch ID required")
-    if batch is not None and targeted != 2:
+    if batch is not None and targeted not in (2, 3):
         return "wrong_policy", None
     if require_targeted and not targeted:
         return "not_targeted", None
@@ -43,9 +45,19 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
                        FROM campaign_audience
                        WHERE tenant=%s AND campaign_id=%s AND member_id=%s FOR UPDATE""", (*scope, member))
         current = cur.fetchone()
-        if not current or current[:5] != (1, 1, 0, 0, 0):
+        if not current or current[0] != 1 or current[2:5] != (0, 0, 0):
             return "ineligible", None
-        if targeted == 2:
+        if targeted == 3:
+            if current[1]:
+                raise ValueError("mixed sources of consent")
+            state, epoch = resolve(locked_history(cur, campaign, member))
+            if state != "eligible":
+                return state, None
+        else:
+            if not current[1]:
+                return "ineligible", None
+            epoch = current[5]
+        if targeted in (2, 3):
             if batch is None:
                 return "batch_required", None
             cur.execute("""SELECT consent_version FROM audience_candidate
@@ -54,7 +66,7 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
             candidate = cur.fetchone()
             if candidate is None:
                 return "not_selected", None
-            if candidate[0] != current[5]:
+            if candidate[0] != epoch:
                 return "stale_consent", None
 
     cur.execute("""SELECT claimed_count FROM member_claims

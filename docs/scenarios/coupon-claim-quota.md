@@ -8,6 +8,7 @@
 | --- | --- |
 | MySQL 单活动锁 + 三个账目 | 推荐先实现。易查原请求且在一库提交，热活动吞吐需评估。 |
 | 定向回流发券 | [名单与撤回](#targeted-audience)在发券前锁读当前资格，已领原券仍可查回。 |
+| 定向授权消息有乱序和重投 | [按会员核对连续序号](#consent-events)，缺号或同号冲突先停该会员的新发。 |
 | 预分配额度或异步排队 | 作大活动候选；要额外处理公平、回放和恢复，未验证。 |
 | 注册自动发券、订单退券 | [CDC 重投](signup-coupon-cdc.md)和[原占用退还](order-unpaid-timeout.md#timeout-coupon-return)是不同路径；两个发券入口若共享额度，需要统一写入契约。 |
 
@@ -35,8 +36,20 @@
 <a id="consent-generation"></a>
 ## 回流用户撤回又重新同意，旧名单还能发券吗？
 
-**先看授权范围。** 若只要求发放时符合资格，原方案允许再次同意后按旧名单发券。若退出即终止原报名，建议在圈人时冻结同意版本。多一份批次存储，换来可查的发放来源。普通抢券无需引入这条流程。
+**先看授权范围。** 授权由异步消息同步时，先检查[顺序和缺号](#consent-events)。若只要求发放时符合资格，原方案允许再次同意后按旧名单发券。若退出即终止原报名，建议在圈人时冻结同意版本。多一份批次存储，换来可查的发放来源。普通抢券无需引入这条流程。
 
 1. [建表](../../labs/mysql-coupon-claim-quota/schema.sql)时固定 `targeted=2`，同意状态每次切换都推进版本。[同一次查询](../../labs/mysql-coupon-claim-quota/verify_audience.py)读取标志与版本，RoaringBitmap 只计算候选人。用 [freeze](../../labs/mysql-coupon-claim-quota/verify_consent.py) 保存原版本，不能等位图算完再补读。批号重复时查原批次，不重建。只允许建批流程写入候选，防止事后追加成员。
 2. [发券事务](../../labs/mysql-coupon-claim-quota/check.py)先按原请求找回执。新发必须锁读当前资格，并匹配同活动、同批次的会员和版本。发放前已撤回又同意则返回 `stale_consent`，不扣额度，重新圈人后用新批次继续。重试保留原请求号，已成功只查回原券，可从券记录核对首发批号，不再次占用。已发券的作废另行处理。
 3. 普通用户、Python 3.9+、curl、JDK 17+，从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --consent`。[2026-12-18 实测与查账](../../labs/mysql-coupon-claim-quota/README.md#consent-generation)中 MySQL 8.0.46 和 RoaringBitmap 1.6.29 真实联调。旧版本 1 与当前 3 不符时为 0 张，变更回滚后原批仍有效，跨批并发后两名会员共 2 张。批次 10 查回批次 13 发出的券，实际发放来源仍记 13。同意版本只跟踪同意状态，退款等条件按当前值判断。仅验证同库合成数据，未覆盖外部授权中心同步延迟。
+
+<a id="consent-events"></a>
+
+## 授权消息乱序，回流券旧名单该停发还是继续？
+
+**先看消息能否排出完整顺序。** 同一个会员第 1 条同意、第 2 条退出、第 3 条又同意。如果第 3 条先于第 2 条到达，只看最后一次同意会让旧报名继续发券。建议先停该会员的新发，补齐后重新圈人。原请求若已成功，仍可查回原券。
+
+- 只有同库顺序写入时，沿用[本地同意版本](#consent-generation)。只有在权威来源按租户、活动、会员从 1 连续编号，且可按原号补交时，才用下述事件方案。没有缺号也无法证明最后一次撤回已经送达。要求立即生效时需另行协调权威确认和发券。
+- 在[授权消息接收端](../../labs/mysql-coupon-claim-quota/consent_events.py)按原序号保存。缺号暂停，同号异值保留该序号的两种授权值并停发，事务提交后才确认收件。重放旧同意不会覆盖已收到的退出。补齐后找到最近一次退出，后面连续同意的起始序号就是本次报名版本。
+- [建批](../../labs/mysql-coupon-claim-quota/verify_consent.py)时用 `policy=3` 冻结版本，RoaringBitmap 只筛候选。[发券事务](../../labs/mysql-coupon-claim-quota/check.py)先查回执，再锁读事件和当前资格。缺号时不扣额度，补齐后若版本变化，原批返回 `stale_consent`，新报名必须重新入选。
+
+从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --events`。见[依赖、接入与查账](../../labs/mysql-coupon-claim-quota/README.md#consent-events)及[争锁和断连测试](../../labs/mysql-coupon-claim-quota/verify_events.py)。2026-12-20 在 macOS arm64、MySQL 8.0.46 与 RoaringBitmap 1.6.29 真实联调。会员 12 的批次 21 失效，缺号期间未入选 22，批次 23 并发只发一张。仅用合成事件和小规模全量历史，未连接真实授权中心或消息队列。
