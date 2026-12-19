@@ -6636,3 +6636,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - 隔离写入被跳过、提交失败均未确认。另一组持续拉取下两次写失败后收到上限告警，待确认与隔离都为零，下一单仍入账 20 分。按告警序号从原流补读两次只留一份，首次补读前原文已删则报告缺失。未验告警漏收、跨代复用、真实支付及冲正。
 - 原事件号示例、整模块测试、模块校验、go vet 与两次竞态检测通过，macOS 链接器有 LC_DYSYMTAB 警告。Skill 元数据、链接与锚点通过，60 场景、1078 个标注用例。独立检索区分单条重复字段、两条合法消息冲突和发布去重，抽查未付关单告警、支付回调与券包翻页。未安装或调用客户端。
 - 已关闭回环实例、清理临时库及独立 Go 目录和下载包。Docker 只做清点，网络 ID 清单变化未干预。远端核验和后续清理记入本机活动日志。
+
+## 2026-12-19 11:00（北京时间）· DuckDB 按版本统一 Parquet 运费单位
+
+- **选题：** 既有 DuckDB 例程支持列换序和增列；金额列同名但换单位时，不能延用按名合并。离线对账里保留真实零和未确认运费。查阅 [DuckDB 源仓库](https://github.com/duckdb/duckdb/tree/v1.5.0)、[Parquet 官方说明](https://duckdb.org/docs/1.5/data/parquet/tips)与[按名合并示例](https://duckdb.org/2025/01/10/union-by-name)。
+- **实测：** OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、DuckDB 1.5.0。两次运行 `python3 -B labs/duckdb-parquet-schema/test_fee_units.py`，另复跑原 `verify.py`。真实 Parquet 直接按名加得 2525.00（单位混用）；按可信版次和类型归一，2500/2500/0/NULL，共 4 行、已知 3 行 5,000 分，换序一致。拒绝缺文件、错版本、重复文件及运单。未验对象存储、实际账单和发布；没有可信版本不能从类型推断业务单位。
+- **检索与清理：** Skill 60 场景、1079 案例和项目发现两态通过，未执行模型调用。临时文件、DuckDB 依赖和测试目录已删除；无新增 JAR 或镜像，无 Docker，不动共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dc0a6a99a077fcda2a6cf7093886a7ee2d8b53e7)。
