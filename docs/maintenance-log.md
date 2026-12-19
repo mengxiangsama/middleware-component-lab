@@ -6658,3 +6658,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、tmpfs。`java -Djava.io.tmpdir="$TMPDIR" labs/jdk-nio-report-snapshot/Verify.java` 两次通过，真实回环 HTTP。等长切换后负例 HTTP 200、长度对、v1 头，却发 v2 的 8,500 分。固定同一文件句柄后，换版中旧请求仍得 v1 的 1,200 分，新请求完整得到 v2 的 8,500 和 0 分。未测试异地挂载、范围下载、网络代理或断电持久化。
 - **检索与清理：** Skill 60 场景、1084 案例，静态及项目发现两态通过，无模型调用。两个试验目录、CSV、临时发布件及发现链接均清。JAR 基线不变，云端无 Docker 或镜像下载；未动共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eb3040e7027500349379c27310a9e9cd482f8efa)。
+
+## 2026-12-19 13:00（北京时间）· 限品券范围截断与逐行匹配
+
+- **选题：** 已有同库关系范围报价与核销，欠缺 GROUP_CONCAT 截成另一合法 SPU 导致错报的实测。保持原报价 SQL，仅扩案例与目录，区分空限品和全场。查阅 [MySQL 聚合说明与示例](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_group-concat)及 [MySQL 8.0.46 官方源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.cc)。
+- **实测：** OpenAI 托管 Debian 13 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 回环 TLS。`sh labs/mysql-coupon-scope/verify.sh --scope-concat` 两次通过，原报价验收一次。隔离会话限制 5 字节，实际触发 1260，范围 7/12345 截成 7/123；错误接受 123、拒绝 12345。关系匹配只接受 7 与 12345，各减 ¥15，空限品全拒，显式全场全收，在会话上限恢复后结果一致。未验真实券数据、核销、并发或旧数据恢复。
+- **检索与清理：** 60 场景、1085 个目录案例与项目发现两态通过，不代表模型调用。三次隔离进程、库和临时依赖都已清；JAR 基线不变，无 Docker 或镜像下载，未动共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68e360e910593fde8514823dea8bfb9ecb57abba)。
