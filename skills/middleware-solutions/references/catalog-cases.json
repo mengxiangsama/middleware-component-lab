@@ -10058,5 +10058,19 @@
       "labs/sqlite-shipment-export-revision/schema.sql",
       "labs/sqlite-shipment-export-revision/verify.py"
     ]
+  },
+  {
+    "question": "Java 月台改约传了地区时区和偏移，ZonedDateTime 解析成功却改成另一个当地时间，怎么拒绝？",
+    "index_cues": [
+      "Java月台改约地区时区与偏移冲突",
+      "ZonedDateTime解析成功但当地时间变化"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/jdk-zoned-dock-booking/README.md",
+      "labs/jdk-zoned-dock-booking/Verify.java"
+    ]
   }
 ]

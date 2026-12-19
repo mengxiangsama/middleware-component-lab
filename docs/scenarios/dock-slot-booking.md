@@ -7,6 +7,7 @@
 | 预约方式 | 方案与取舍 | 覆盖范围 |
 | --- | --- | --- |
 | 当地时间输入先转换 | [Python zoneinfo 建约前校验](#dock-local-time) | 回拨要求选择偏移、跳时拒绝；不代替数据库冲突检查 |
+| Java 收到当地时间、地区和偏移 | [在改约写入前校验三者一致](#jdk-dock-zone-offset) | 拒绝自动归一化，两个回拨小时分别转 UTC；未联调数据库 |
 | 整段固定单车位或相邻两位 | [按核准布局选位](#fixed-bays)，同月台串行复查，只使用事先登记的组合 | [实测跨时段缺连续位置、过道、抢位和回执](../../labs/postgres-dock-slot-exclusion/README.md#fixed-bays) |
 | 多车共享固定容量，起止时间可变 | [锁月台后查区间峰值](#shared-capacity)，位置可互换。同一月台的容量复核需串行 | [实测争抢最后一个名额、跨台改约、超时重试](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity) |
 | 检修时暂时停用部分名额 | [提前排定检修窗口](#maintenance-window)，同一月台内车辆和检修共享一个容量上限，需审批和维护计划 | [实测跨段申请、边界交接、调容竞争与恢复](../../labs/postgres-dock-slot-exclusion/README.md#maintenance-window) |
@@ -120,3 +121,11 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 从可信仓库配置取 IANA 时区，在进入月台占位检查前先尝试 UTC 往返。洛杉矶 2026-03-08 02:30 不存在，不能移成 03:30；11-01 01:30 的两种偏移对应不同的 UTC 时段，必须选择。按实际经过 30 分钟计算 UTC 结束点，保留原偏移用于展示。纯 Python 已实测时间解析，未联调容量或写入。
 
 [接入和复现](../../labs/zoneinfo-dock-local-time/README.md) · [转换函数](../../labs/zoneinfo-dock-local-time/booking_time.py) · [测试](../../labs/zoneinfo-dock-local-time/test_booking_time.py)
+
+<a id="jdk-dock-zone-offset"></a>
+
+## Java 接到了地区和偏移，解析成功就能改约吗？
+
+不能。客户端填洛杉矶冬季 10:00，却传 −07:00；直接解析可成功并显示当地 09:00。先从已解析字段保留请求的墙钟和偏移，再用月台配置的地区做 `ZonedDateTime.ofStrict`。起止均合法后才提交占位，回拨时相同当地钟点仍可对应相隔一小时的两端。
+
+[JDK 接入、命令与输出](../../labs/jdk-zoned-dock-booking/README.md) · [运行断言](../../labs/jdk-zoned-dock-booking/Verify.java)。这是 Java 请求转换独立例程，不把内存变更当成预约事务。Python 入口见[当地时间预约](#dock-local-time)。
