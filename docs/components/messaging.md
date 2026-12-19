@@ -293,7 +293,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [告警归档同名重建](../scenarios/order-unpaid-timeout.md#archive-generation)时，复用消费者名可能让旧确认跳过新消息。见[按代绑定及迟到确认对照](../../labs/nats-mysql-order-timeout/README.md#archive-generation)。
 
-[到期唤醒 + 独立补扫](../scenarios/order-unpaid-timeout.md)：JetStream 单次排程负责发唤醒，MySQL 事务决定是否关单。见 [真实 Broker + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)。
+[到期唤醒 + 独立补扫](../scenarios/order-unpaid-timeout.md)：JetStream 单次排程负责发唤醒，MySQL 事务决定是否关单。见 [真实 Broker + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)。[关单提醒目标与正文不符](../scenarios/order-unpaid-timeout.md#wakeup-identity)时，拒绝这条提醒，由订单表独立补扫。
 
 [下架补投与库存显示](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)：单 Broker 停机时保留 MySQL 待发，恢复后发布下架；Redis 按业务版本挡重投与旧事件。
 

@@ -67,6 +67,7 @@
 | 关单告警缺少 ID 或无法解析，重投挡住后续工单 | [按归档位置留证](../../../docs/scenarios/order-unpaid-timeout.md#unidentified-alert) | 仅在来源可信、归档流名永不复用且允许稍后复核时启用。写入失败或原文不符仍不确认。不能按正文去重或自动绑定订单。 |
 | 关单告警的归档流沿用原名、新坏消息已显示处理完或旧消费者迟到确认 | [同名归档换代与消费者隔离](../../../docs/scenarios/order-unpaid-timeout.md#archive-generation) | 核对预登记来源、归档标签及创建时间，分代绑定消费者。无原始登记或同身份克隆不能自动区分。若重建的是原到期流，回到[工单关联边界](../../../docs/scenarios/order-unpaid-timeout.md#incident-ticket)。 |
 | 关单告警同号异文、隔离写入失败，第一条挡住后面的工单 | [冲突留证与恢复投递](../../../docs/scenarios/order-unpaid-timeout.md#ticket-conflict) | 仅当来源可信、事件可识别且允许稍后裁决时启用。原文都已保存并核实再确认。无 ID 的坏消息不能套用，也不能据此关单。 |
+| 订单到期提醒指向甲单，正文却写乙单或带前导零 | [关单提醒的订单号核对](../../../docs/scenarios/order-unpaid-timeout.md#wakeup-identity) | 先分清唤醒消息和耗尽告警。拒绝用歧义提醒选择订单，独立查到期且仍待付的订单。 |
 | JetStream 重投耗尽、待确认归零，订单还是未付款 | [消费者上限与订单补扫](../../../docs/scenarios/order-unpaid-timeout.md#max-deliver-scan) | 不是 Redis 裁剪、自动死信或支付终态；补扫以 MySQL 为准，恢复后仍走原条件关单。 |
 | 未付核查入队后确认付款、改绑交易，旧分类仍显示未付 | [关闭通知核查失效](../../../docs/scenarios/payment-notify-idempotency.md#order-review-change) | 识别的是对账表旧结论。同库更新可将它转交人工，旧 WAL 快照需重读。未验证跨库撤回已领取的任务。 |
 | 新事务重查已付仍显示未付、订单整行覆盖、同步抢走另一单交易号 | [订单同步覆盖](../../../docs/scenarios/payment-notify-idempotency.md#order-sync-replace) | 先区分旧读快照与 REPLACE 绕过更新。核对两张订单及其交易号。不能靠现存交易号还原已丢订单，也不能据此退款。 |

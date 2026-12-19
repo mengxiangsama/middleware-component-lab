@@ -2,7 +2,7 @@
 
 **解决什么问题？** 订单到期想尽快检查，但发布漏掉、Broker 临时停机、数据库回滚或消费确认丢失都不能漏关或重复归还。待付款订单最终以 MySQL 的到期时间和本地状态为准。
 
-**怎么使用？** 已有 NATS 的项目用 JetStream 一次性 `@at` 到期发一条唤醒，保留 MySQL 周期扫描。消息消费者和扫描器调用同一个 [InnoDB 条件关单](../mysql-order-timeout/README.md)，数据库提交后才 ACK；扫描永远重新检查到期及订单状态。只有这条真实 NATS 路径经过联调，不能把结果套到 RocketMQ 的接口或确认语义。
+**怎么使用？** 已有 NATS 的项目用 JetStream 一次性 `@at` 到期发一条唤醒，保留 MySQL 周期扫描。消息消费者和扫描器调用同一个 [InnoDB 条件关单](../mysql-order-timeout/README.md)，数据库提交后才 ACK；扫描永远重新检查到期及订单状态。目标和正文不一致时，见[到期提醒错单](#wakeup-identity)。NATS 验证范围仅限对应的接口和确认语义。
 
 | 部件 | 职责和接入点 |
 | --- | --- |
@@ -10,7 +10,7 @@
 | JetStream | Stream 覆盖 `orders.schedule.*.*` 和 `orders.expiry.*`，开启 `allow_msg_schedules`。把订单 ID 发给排程 subject（如 `orders.schedule.11.original`），头 `Nats-Schedule: @at <RFC3339时间>` 和 `Nats-Schedule-Target: orders.expiry.11`，两者不能相同。生产为同一排程身份保留稳定的排程 subject；示例刻意发两个独立排程来测试重复。 |
 | 消费与扫描 | 持久订阅只收目标 subject，显式 ACK。收到后用当前可信时间重新做状态迁移；已支付、已关单或未到期都不改库存。事务失败回滚并 NAK；确定已提交或安全无变化才 ACK。周期扫描每轮重置游标，独立于 Broker 可用性。 |
 
-用 [MySQL schema.sql](../mysql-order-timeout/schema.sql)、[scan.sql](../mysql-order-timeout/scan.sql)、[close.sql](../mysql-order-timeout/close.sql) 和 [联调程序](integration.py)查看完整调用顺序。Python 客户端 2.13.0 的 StreamConfig 不暴露排程字段，例程用原生 JetStream create API 显式传配置；其他 SDK 可以检查等价配置，不能照搬 API 名称。Broker 的发布确认只表示保存了排程，不能证明订单已关闭。延迟触发与数据库不在同一事务里，必须保留补扫。
+用 [MySQL schema.sql](../mysql-order-timeout/schema.sql)、[scan.sql](../mysql-order-timeout/scan.sql)、[close.sql](../mysql-order-timeout/close.sql) 和 [联调程序](integration.py)查看完整调用顺序。nats-py 2.13.0 已提供 [`StreamConfig(allow_msg_schedules=True)`](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/api.py)。在 `setup` 里调用 [`js.add_stream`](https://github.com/nats-io/nats.py/blob/v2.13.0/nats/src/nats/js/manager.py) 后，检查服务端返回的排程开关、文件存储和保留策略。Broker 的发布确认只表示保存了排程，不能证明订单已关闭。延迟触发与数据库不在同一事务里，必须保留补扫。
 
 ## 运行与验收
 
@@ -32,6 +32,42 @@ sh labs/nats-mysql-order-timeout/verify.sh
 2026-12-08 在 OpenAI 托管 Linux x86_64、CPython 3.12.16、真实单节点 JetStream 2.15.3（文件存储）和真实 MySQL 8.0.46 / InnoDB（TCP/TLS）联调。扫描循环在实验中以短间隔分批跑两轮，停机案例在 Broker 不可用时显式触发扫描；未验证外部调度平台集群、Broker 非正常断电或多副本、生产 ACL/TLS 与重试限额、真实支付回调/退款、订单写入+可靠发事件、RocketMQ 或生产延迟指标。
 
 参考：[JetStream 排程消息头](https://docs.nats.io/reference/jetstream/api/headers/) · [NATS 2.15.3 官方发布](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [消费确认](https://docs.nats.io/learn/jetstream/delivery-and-acknowledgment) · [业务场景](../../docs/scenarios/order-unpaid-timeout.md)。
+
+<a id="wakeup-identity"></a>
+
+## 到期提醒写的是 11 号单，正文却是 13，应该关哪一笔？
+
+**解决什么业务问题？** 两笔订单都到期，库存各自独立。收到 `orders.expiry.11`，正文却是 `13`，按任一字段直接关单都会把歧义提醒当成正常业务触发。另一种错写是正文 `011`，直接转整数会把它归到 11。
+
+**建议怎么使用？** 这条消息不选单。已有 JetStream 时，在消费者进入事务之前按约定校验编号，异常消息有限重投并报警。独立按 MySQL 的到期时间和付款状态补扫，扫描不读取可疑消息里的任何订单号。能接受扫描延迟时，可以只用[定时扫描](../mysql-order-timeout/README.md)，无需为这个问题引入消息系统。
+
+### 接入与恢复
+
+1. 本例只接受 1 至 9223372036854775807 的正整数主键，正文是无前导零的 ASCII 十进制字节。[wakeup_order 与 apply_wakeup](integration.py) 比对整个目标 subject 和正文。合法值形如 `orders.expiry.11` 与 `b"11"`。文本主键、前导零有业务含义或多租户共用编号时，先重新定义身份协议。两处相等仍需核实来源和发布权限。
+2. 合法提醒在[同库事务](../mysql-order-timeout/run_lab.py)中执行[到期且仍待付的条件更新](../mysql-order-timeout/close.sql)。只有抢到状态迁移的一方归还库存，提交成功或确认无需变更后再 `ack_sync`。事务失败回滚，提交结果不明时丢弃连接，等待重投或补扫重查状态。若外部扣款未明，先[核对支付](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)。
+3. [拒绝路径](verify_wakeup.py)捕获 `InvalidWakeup` 后执行延迟 NAK，实验配置显式确认、`MaxDeliver=2`。错误字节不会随重投自愈。用流、消费者和投递消息序号核查[耗尽告警](#max-deliver-scan)，排查和修正发布方。告警只用于定位。若需断线后保留证据，事先配置[告警存储](#advisory-store)。[分页扫描](../mysql-order-timeout/scan.sql)按订单表独立推进，坏消息不会成为选单依据。
+
+### 运行和核对
+
+从仓库根运行。准备 Python 3.11+、本机 Unix socket 的 Docker、已有 `mysql:8.4` 镜像和 PATH 中的 [NATS Server 2.15.3](https://github.com/nats-io/nats-server/releases/tag/v2.15.3)。在独立 Python 环境中准备 `nats-py==2.13.0` 和 `PyMySQL==1.1.2`。本次通过临时目录加载这两个 wheel，并把已校验的 ARM64 可执行文件路径传给 `LAB_NATS_SERVER`。
+
+```sh
+LAB_NATS_SERVER="$(command -v nats-server)" python3 -B labs/nats-mysql-order-timeout/verify_docker.py
+```
+
+[运行器](verify_docker.py)用正常模式启动，由它再启动优化子进程。两次使用不同的 [MySQL 临时容器](../../scripts/lab_mysql_docker.py)，仅绑定回环地址，MySQL 数据盘为 tmpfs，单节点 JetStream 使用临时文件存储。要求退出码为 0，在 `mode=0` 和 `mode=1` 下各核对以下结果。序号以实际流为准。
+
+```text
+IDENTITY target=11 body=13 seq=2 deliveries=2 advisory=1 pending_acks=0 orders=11,13:PENDING/7/11
+IDENTITY target=11 body=011 seq=3 deliveries=2 advisory=1 pending_acks=0 orders=11,13:PENDING/7/11
+IDENTITY valid=14 scans=[11,13],[] late=11,13:no-op closed=10/15 paid=12 future=15,16 untouched=7/11
+```
+
+**2026-12-19 实测**　macOS 26.5 arm64、CPython 3.13.7、JetStream 2.15.3、nats-py 2.13.0、Docker Desktop Linux arm64 的 MySQL 8.4.13 InnoDB/TLS、PyMySQL 1.1.2。第一条由真实 `@at` 排程产生，第二条直投目标 subject。每条两次投递的流序号相同，均收到对应告警，未见第三次投递。独立连接查到两笔仍待付，后续合法单 14 正常关闭。每页一单补扫关闭 11、13，二扫为空，迟到合法提醒不再释放。三笔已关单的两项预留都标记已归还，可售量各为 10/15。已付 12 和未到期 15、16 保持 7/11。符号、下划线、换行、空正文、非 ASCII 和越界等另做函数级检查。
+
+**回归与范围**　原 `verify.sh` 已禁止优化模式。绕过该入口直接在 `-O` 下复用旧主联调函数，付款准备和漏发补扫曾被 [Python 跳过](https://docs.python.org/3.13/reference/simple_stmts.html#the-assert-statement)，输出成功却读到 12 已关、13 仍待付。现已显式执行，并在两种模式复测重复排程、已付款、漏发、提交后未 ACK、首个 SKU 后回滚重投、正常停机期间补扫、同存储重启与[重投上限](verify_max_deliver.py)。只覆盖上述路径。未测试生产发布鉴权、恶意同号伪造、真实支付、Broker 集群、自动死信处理或其他告警工单脚本的优化运行。原 8.0.46 记录保留原日期。
+
+参考 [排程头](https://docs.nats.io/reference/jetstream/api/headers)、[消费者与重投上限](https://docs.nats.io/nats-concepts/jetstream/consumers)、[Python 客户端示例](https://github.com/nats-io/nats.py/tree/v2.13.0) 和[场景选型](../../docs/scenarios/order-unpaid-timeout.md#wakeup-identity)。
 
 <a id="max-deliver-scan"></a>
 

@@ -82,6 +82,16 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 [运行命令与实测结果](../../labs/mysql-timeout-coupon-return/README.md) · [事务源码](../../labs/mysql-timeout-coupon-return/lifecycle.py)。2026-12-11 MySQL 8.0.46 实测 B 等 A 的券行锁，A 重投仍由 B 占券；回滚、已付/未知状态、原到期时间和同模板别的券均检查过。未联调外部支付、Broker、跨库或已付退款。只问券能否用、如何计算价格，走[限品优惠券门槛](coupon-scoped-threshold.md)。
 
+<a id="wakeup-identity"></a>
+
+## 关单提醒的目标订单与正文不一致，该信哪一个？
+
+**不要用这条提醒选单。** 消费者在进入关单事务前核对目标与规范订单号，冲突或非规范编号走有限重投和告警。已到期订单由独立扫描从 MySQL 选出，按仍未付款的条件关单并归还库存。合法迟到提醒再查状态，不重复释放。能接受扫描延迟时可单用扫描，已有 JetStream 且希望更及时触发时再加消息。若问题出在告警工单的事件内容，见[同号异文](#ticket-conflict)。
+
+2026-12-19，JetStream 2.15.3 与 MySQL 8.4.13 联调。目标 11、正文 13 的真实排程和正文 011 的直投各两次被拒绝。待确认归零时两单仍待付，后续 14 正常关闭，分页补扫才关闭 11、13，库存各从 7/11 到 10/15 一次。两处编号一致不能证明发布者身份，未联调外部支付。
+
+[依赖、运行命令和双模式证据](../../labs/nats-mysql-order-timeout/README.md#wakeup-identity) · [接入与补扫](../../labs/nats-mysql-order-timeout/integration.py) · [异常与恢复](../../labs/nats-mysql-order-timeout/verify_wakeup.py) · [本地入口](../../labs/nats-mysql-order-timeout/verify_docker.py)
+
 <a id="max-deliver-scan"></a>
 
 ## JetStream 重投耗尽，已无待确认，但订单没关
