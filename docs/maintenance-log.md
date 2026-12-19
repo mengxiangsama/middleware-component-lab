@@ -6762,3 +6762,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **验证**　macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12。[运行命令与核对](../labs/redisson-shared-rate/README.md#rolling-quota)包含单独运行的真实 60 秒边界。固定窗对照已放行，滑动窗 A 和 C 仍收到 429，分别等待 44 秒、19 秒。B 的请求到达合成供应商后返回 503，仍占用一次。B 到期后 C 先通过，A 仍受限。另测 16 次并发转发 5 次，每店至多 2 次，损坏历史、混版和停服均停止转发。最终模块 19 项通过，无跳过。双入口同 JVM，单节点 Valkey，未覆盖供应商收包间隔、真实计费、门店保底、集群切换与整库回退。
 
 **检索与清理**　独立检索区分连续限次、保底缺口与每日限购。合入同期佣金改动后复核 Skill 格式、链接、60 个场景及 1099 条标注用例，未安装或调用客户端。56 个临时实例已退出，测试数据、JAR、源码包及编译目录已清理。本轮未创建 Docker 资源，复检时网络集合有变化，未干预。
+
+## 2026-12-19 20:00（北京时间）· 同 SKU 多行扣库与原明细保留
+
+**选题**　先前结算示例建议按 SKU 合计，补足直接 UPDATE JOIN 漏扣的真实反例、不同单价原行以及缺货后整批回滚。
+
+**实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46、Python 3.12.16 / PyMySQL 1.1.2。正常及 PYTHONOPTIMIZE=1 运行 `sh labs/mysql-grouped-checkout-lines/verify.sh` 均通过。原始 JOIN 对照实际 A 剩 3 而非应剩 2，不依赖来源行选择；合计事务后 A=2/B=2，原号重试不再扣，B 不足及 X 缺失时整单回滚且不改 NEW。两行 A 的价格和行号保持。Skill 结构、发现正反、60 场景/1100 用例通过，无模型调用。未联调订单 API、跨仓库存和生产并发。
+
+**清理**　已退出 MySQL，临时数据、下载的 MySQL/libaio 与驱动均删，JAR 和镜像基线未变化，环境无 Docker，未改共享缓存。[教程](../labs/mysql-grouped-checkout-lines/README.md) · [MySQL UPDATE](https://dev.mysql.com/doc/refman/8.0/en/update.html) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/48f490ba5acbb49e0d505dd1d4eedfab30c51644)。
