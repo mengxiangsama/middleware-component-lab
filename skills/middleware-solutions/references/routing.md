@@ -215,6 +215,7 @@
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测；区分运营改券 SPU 和改全单活动，两项验证独立，不含跨库。 |
 | 历史订单单价不符、报价后来才收到或追溯修订 | [按订单行核对两个时点的价格](../../../docs/scenarios/order-price-reconciliation.md) | 保留成交快照，问清报价生效和接收时间。[整段暂停](../../../docs/scenarios/order-price-reconciliation.md#withdrawal)不能沿用旧价。只作废指定修订且允许回退时，查[作废原件与接收时点](../../../docs/scenarios/order-price-reconciliation.md#cancel-revision)。当前列表查[商城价格发布](../../../docs/scenarios/catalog-sku-price-publication.md)，提交下单的优惠复算看[限品券结算](../../../docs/scenarios/coupon-scoped-threshold.md)。 |
 | 当天没新报价，想查看日末卡价；或补录后历史价变了 | [卡价日末估值](../../../docs/scenarios/card-price-as-of-day.md) | 区分估值沿用、当日成交与原来报出的版本；若已存四位小数丢失，先查[定点精度](../../../docs/scenarios/card-price-precision.md)，不是换日界。 |
+| 卡价缩位、回填中断、变价总额对得上但事件错位 | [卡价回填核账](../../../docs/scenarios/card-price-precision.md#checked-backfill) | 区分源值已损失和目标转换有损。先查事件与逐列值，变动额单独保存。按某日找最后一条报价查日末估值，订单成交价与报价差异查订单核价。 |
 | 补录卡价影响后面几天，日末估值保留上次发布 | [估值快照与受影响日期](../../../docs/scenarios/card-price-as-of-day.md#late-quote-snapshot) | 下一笔有效报价截断沿用；同价换时点也有差异。小范围重算，不是涨跌榜、扩列或实时成交。 |
 | 两页行情重叠，同号改价、挂牌与成交分类变化，写库报 1062 或提交结果未知 | [跨页去重与回执核对](../../../docs/scenarios/card-grade-return.md#page-replay) | 先问编号是否标识不可变事件，再核对原始编号、规范事实、成交与已提交页。只验证合成回环 HTTP 经 Go、PyMySQL 到 MySQL 排行，未验证来源修订历史榜单。 |
 | 卡价回包同一行有两个价格，挂牌状态被覆盖，或重复 Items 让整页变空 | [行情字段冲突](../../../docs/scenarios/card-grade-return.md#duplicate-fields) | 先在原始 JSON 中检查同一对象的字段。冲突页暂停交付，更正后再拉。另行处理跨行重复成交号、跨页去重和落库幂等。 |

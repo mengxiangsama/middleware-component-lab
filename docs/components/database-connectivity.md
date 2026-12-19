@@ -262,6 +262,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[卡价回填](../scenarios/card-price-precision.md#checked-backfill)从 MySQL 读取原始定点值，分别核对 ClickHouse 中的前价、后价和独立变动额。
+
 [发货单明细 JSON](../../labs/mysql-shipment-json-details/README.md)：当页主单先确定，按稳定原始行号用完整窗口聚合，空单回 []，不合并同 SKU。
 
 [退款同毫秒逐行累计](../../labs/mysql-refund-running-window/README.md)：显式 ROWS、稳定序号及先开窗口后分页，避免同值并算或丢页前金额。

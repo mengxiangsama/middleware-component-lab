@@ -19,6 +19,7 @@ def scale(db, table):
 
 
 def write(db, table, source, endpoint_precision, endpoint_scale, delta_scale):
+    # Lossy control only. Real candidates use guard.load_once.
     for key, old, new, delta in source:
         # These identifiers/types are fixture-controlled; bind all source data as parameters.
         db.query(f"""INSERT INTO {table} SELECT {{id:UInt32}},
@@ -74,10 +75,15 @@ def ch_results(db, exact, mixed):
     print("backfilled from exact source:", shadow, "(wide endpoints preserve eight integer digits)")
 
 
-def run(mysql_cfg, _data, ch22, work):
+def mysql_rows(mysql_cfg, expected_version):
     with closing(pymysql.connect(**mysql_cfg)) as conn, conn.cursor() as cur:
         cur.execute("SELECT VERSION()")
-        assert cur.fetchone() == ("8.0.46",)
+        version = cur.fetchone()[0]
+        if expected_version.endswith("."):
+            assert version.startswith(expected_version), version
+        else:
+            assert version == expected_version, version
+        print("MySQL", version)
         cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
         assert cur.fetchone()[1]
         cur.execute("CREATE DATABASE card_price_lab")
@@ -95,10 +101,17 @@ def run(mysql_cfg, _data, ch22, work):
         cur.execute("SELECT * FROM mixed_price ORDER BY event_id")
         mixed = cur.fetchall()
     assert mixed[0] == (1, Decimal("12.34"), Decimal("12.35"), Decimal("0.0098")), mixed
+    return exact, mixed
+
+
+def run(mysql_cfg, _data, ch22, work):
+    exact, mixed = mysql_rows(mysql_cfg, "8.0.46")
     with_clickhouse(ch22, work, exercise=lambda db: ch_results(db, exact, mixed))
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("run without -O to keep verification enabled")
     signal.signal(signal.SIGTERM, interrupt)
     server, base, lib, ch22, work = map(lambda s: Path(s).resolve(), sys.argv[1:])
     with_mysql(server, base, lib, exercise=lambda cfg, data: run(cfg, data, ch22, work))

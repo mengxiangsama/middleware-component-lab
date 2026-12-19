@@ -1640,6 +1640,30 @@
     ]
   },
   {
+    "question": "MySQL 卡价是五位小数，回填四位表后 12.34019 写成功却变成了 12.3401。哪些尾零能直接缩位？",
+    "index_cues": ["卡价回填第五位被截断", "卡价尾零无损缩位"],
+    "scenarios": ["card-price-precision"],
+    "evidence": ["labs/mysql-clickhouse-card-price/README.md", "labs/mysql-clickhouse-card-price/guard.py", "labs/mysql-clickhouse-card-price/check_docker.py"]
+  },
+  {
+    "question": "卡价前后价要保留八位整数，变动额还会是负数。ClickHouse 没报错能证明数值在列范围内吗？",
+    "index_cues": ["卡价写入成功却超过声明范围", "卡价负变动额边界"],
+    "scenarios": ["card-price-precision"],
+    "evidence": ["labs/mysql-clickhouse-card-price/README.md", "labs/mysql-clickhouse-card-price/guard.py", "labs/mysql-clickhouse-card-price/check_docker.py"]
+  },
+  {
+    "question": "给 ClickHouse 回填卡价，第二条失败，重试能直接往原表再写一次吗？",
+    "index_cues": ["卡价回填中断后重跑", "卡价候选表只写了一行"],
+    "scenarios": ["card-price-precision"],
+    "evidence": ["labs/mysql-clickhouse-card-price/README.md", "labs/mysql-clickhouse-card-price/guard.py", "labs/mysql-clickhouse-card-price/check_docker.py"]
+  },
+  {
+    "question": "卡价回填行数和总额完全相同，怎么发现两条变价互换、还有重复事件挤掉漏行？",
+    "index_cues": ["卡价回填总额相同却错位", "卡价回填重复和漏行"],
+    "scenarios": ["card-price-precision"],
+    "evidence": ["labs/mysql-clickhouse-card-price/README.md", "labs/mysql-clickhouse-card-price/guard.py", "labs/mysql-clickhouse-card-price/check_docker.py"]
+  },
+  {
     "question": "MySQL 到 ClickHouse 后卡价四位小数丢了，扩列能不能恢复，旧价新价和独立变动额怎么核对？",
     "index_cues": [
       "卡价四位小数",
