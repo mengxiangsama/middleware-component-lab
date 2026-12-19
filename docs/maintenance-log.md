@@ -6818,3 +6818,11 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 **实测**　OpenAI 托管 Debian 13 x86_64、MySQL 8.0.46 / CPython 3.12.16 / PyMySQL 1.1.2；`sh labs/mysql-visit-tenant-member-key/verify.sh` 正常、优化各一次，原 `sh labs/mysql-visit-pv-uv/verify.sh` 回归通过。两天首页 8 次：未登录 2、登录 6，登录中 2 次身份不全。完整店铺和会员键精确 3，裸号/直接拼接 2，日 UV 加总 4。结束边界与其他页未混入。Skill 结构、发现正反、60 场景/1109 用例通过，无模型调用；未联调 Quick BI、真实身份映射与采集覆盖。
 
 **清理**　测试进程退出，临时数据、下载包、驱动及临时目录已清；未新增 JAR/镜像或改共享缓存，托管环境无 Docker。[运行教程](../labs/mysql-visit-tenant-member-key/README.md) · [MySQL 官方聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_count-distinct) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f52bd5229a9e33ec2acdc4ba5cd2b08ef07eab4e)。
+
+## 2026-12-19 23:30（北京时间）· 旧档覆盖快递主单后还能自动交运吗？
+
+**选题**　[承运方结果未知](scenarios/carrier-create-unknown.md#intent-recovery)已有冲突核查，但旧版恢复只看已创建状态。单独回退业务表后，实测主单 B 与收件记录 A 不符仍被放行。退回待创建后第二次发送，退回未知后还可把 A、B 都记成匹配。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e16d1db7c6b12df4eb0408fc63fc82d91cd42c64)让恢复读取、首次发送和回执处理复用同一核对逻辑。
+
+**实测**　[命令和输出](../labs/python-carrier-create-unknown/README.md#intent-recovery) · [局部覆盖](../labs/python-carrier-create-unknown/verify_evidence.py) · [消息已确认后改号](../labs/python-carrier-create-unknown/verify_delivery.py)。macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4/WAL，回环 HTTP 两票各创建一次，旧快照矛盾时不再发请求。恢复 A 后若有 B，按冲突保留。另用 JetStream 2.15.3 和 nats-py 2.13.0 联调，消息已确认、无待投递仍暂停错号票。原查询和强停回归、七组消息例程均通过。未验真实承运商、整库共同回退、人工解锁或 HTTP 到消息流的完整交付。
+
+**检索与清理**　Skill 格式、相关链接、60 个场景及 1111 条标注用例通过。独立按业务问题检索区分退回待创建、已确认却错号、真正下单超时和商城未付关单，未安装或调用客户端。已清理本轮进程、数据库、临时消息存储和依赖。未使用 Docker 实例，未处理其他网络变化。
