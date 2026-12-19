@@ -11,6 +11,7 @@
 | 同一条 SQL 先分页再展开 | 需要列表、总数、费用来自同一次读取。只部署 MySQL；SQL 输出可超过一页的单数，服务按发货单 ID 组装。下方示例已实测。 |
 | 查当页单据后批量查运单 | 现有 Mapper 更适合拆查时可用，一页一次批查，避免 N+1；计算总数也用同一筛选，若要求同视图，在同一连接上以 REPEATABLE READ 事务做非锁定一致性读。[拆查一致性已实测](../../labs/mysql-shipment-header-page/README.md#split-snapshot)，未验证实际 Mapper 接入。 |
 | 从运单页分页 | 若页面或导出合同本来就是一行一个包裹，可以按包裹分页；不能沿用发货单数量和费用的口径。 |
+| 小单接口要求每张发货单返回一个 JSON 明细数组 | [完整窗口聚合](#ordered-json-details)按原始行号返回，保留空单与同 SKU 原行。大单用明细续查，不用此法。 |
 
 接入列表接口/Mapper：参数化仓区、日期、状态、运单号和页大小，权限谓词落在发货单候选集；返回发货单列表和全筛选范围的总数、费用。不要让分页插件重新给外层 SQL 加 LIMIT，也不要直接把重复出现的总费用逐行相加。排序相同创建时间时用唯一 ID 保证单次查询的顺序；跨请求的 OFFSET 仍会因新增、删除而漂移，深页或实时变化时对比游标或快照，不能把本例当成跨页冻结方案。
 
@@ -159,3 +160,11 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 **从同一最新修订读取整行。** 对完整快照，用 `argMax(tuple(状态, 运单号), revision)`，保留 Tuple 内的 NULL；不能从旧版本向当前字段补值。先核对同版内容，最新修订冲突时不给具体单号。[局部更新](#tracking-patches)里的字段省略不等于撤销，不能直接交给这条全量快照 SQL。
 
 2026-12-19 在 ClickHouse 22.8.5.29 实测：标量聚合把已撤销的 000042 带回；整行聚合返回 NULL，门店 8 的 000099 不变。冲突保持未知，新核准版才显示 000088。[接入与运行](../../labs/clickhouse-versioned-shipments/README.md#tracking-clear) · [SQL](../../labs/clickhouse-versioned-shipments/current-tracking.sql) · [断言](../../labs/clickhouse-versioned-shipments/verify_tracking.py)。
+
+<a id="ordered-json-details"></a>
+
+## 一张单只回一行，但明细 JSON 为什么只剩首条或出现 [null]？
+
+如果小单明细要由 MySQL 组装，先取当页主单，再按租户与主单取真实有效明细。按原行号设置有序全帧，取一份完整数组，以主单左连接结果。缺明细才补 `[]`。默认排序帧取得第一条时只会看见首件；直接聚合空单的补位行则会多出 JSON null。
+
+[运行与边界](../../labs/mysql-shipment-json-details/README.md) · [分页与聚合 SQL](../../labs/mysql-shipment-json-details/page.sql) · [真实 MySQL 断言](../../labs/mysql-shipment-json-details/check.py) · [启动脚本](../../labs/mysql-shipment-json-details/verify.sh)。101 的 3 行合计 1000 分、102 空但保留单据；没有对生产大单和驱动映射做容量验证。

@@ -10152,5 +10152,21 @@
       "labs/jdk-quote-flight-ownership/README.md",
       "labs/jdk-quote-flight-ownership/Verify.java"
     ]
+  },
+  {
+    "question": "MySQL 发货单 JSON 明细只剩首条，或无明细变成 [null]，怎样按原行输出完整的小单数组？",
+    "index_cues": [
+      "MySQL发货单JSON明细只剩第一条",
+      "JSON_ARRAYAGG按原行有序且空单为数组"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-json-details/README.md",
+      "labs/mysql-shipment-json-details/page.sql",
+      "labs/mysql-shipment-json-details/check.py",
+      "labs/mysql-shipment-json-details/verify.sh"
+    ]
   }
 ]
