@@ -30,7 +30,20 @@ tests:
         values: '0 0 0 0 0 0'
       - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="retired",result="error"}'
         values: '0 500 1000 1500 2000 2500'
+      - series: 'shipment_result_gap{job="shipment",warehouse="west",instance="idle"}'
+        values: '0+0x5'
     promql_expr_test:
+      # No gap exported in the east. The west is balanced but has no traffic.
+      - expr: warehouse:shipping:balanced_coverage2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:balanced_coverage2m{warehouse="east"}'
+            value: 0
+          - labels: 'warehouse:shipping:balanced_coverage2m{warehouse="west"}'
+            value: 1
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 2m
+        exp_samples: []
       - expr: warehouse:shipping:covered_success_ratio2m
         eval_time: 2m
         exp_samples:
@@ -206,6 +219,10 @@ tests:
         values: '0+1x2'
       - series: 'shipment_requests_total{job="shipment",warehouse="duplicate",instance="e",result="error",replica="other"}'
         values: '0+1x2'
+      - series: 'shipment_result_gap{job="shipment",warehouse="failed",instance="a"}'
+        values: '0+0x2'
+      - series: 'shipment_result_gap{job="shipment",warehouse="reset",instance="b"}'
+        values: '0+0x2'
     promql_expr_test:
       - expr: warehouse:shipping:coverage
         eval_time: 2m
@@ -229,3 +246,106 @@ tests:
             value: 0
           - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="reset"}'
             value: 0.9
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:verified_success_ratio2m{warehouse="failed"}'
+            value: 0
+          - labels: 'warehouse:shipping:verified_success_ratio2m{warehouse="reset"}'
+            value: 0.9
+  # Both results arrive on every scrape. The error value stalls, then jumps.
+  - interval: 30s
+    input_series:
+      - series: 'shipment_expected_worker{warehouse="east",instance="a"}'
+        values: '1+0x24'
+      - series: 'up{job="shipment",warehouse="east",instance="a"}'
+        values: '1+0x24'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="a",result="success"}'
+        values: '0+9x24'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="a",result="error"}'
+        values: '0 0 0 0 4+1x20'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",instance="a"}'
+        # t=0..4m, then four distinct two-minute windows.
+        values: '0 1 2 3 0 0 0 0 0   1 -1 0 0   0 _ 0 0   0 NaN 0 0   0 0 0 0'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",instance="a",extra="copy"}'
+        values: '_x21 0 0 0 0'
+      - series: 'shipment_expected_worker{warehouse="east",instance="idle"}'
+        values: '1+0x24'
+      - series: 'up{job="shipment",warehouse="east",instance="idle"}'
+        values: '1+0x24'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="idle",result="success"}'
+        values: '0+0x24'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",instance="idle",result="error"}'
+        values: '0+0x24'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",instance="idle"}'
+        values: '0+0x24'
+    promql_expr_test:
+      - expr: warehouse:shipping:covered_success_ratio2m
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse:shipping:covered_success_ratio2m{warehouse="east"}'
+            value: 1
+      # List the expected worker whose gap has just returned to zero.
+      - expr: '(shipment_expected_worker{warehouse="east"} == 1) unless on (warehouse, instance) warehouse_instance:shipping:balanced2m'
+        eval_time: 3m
+        exp_samples:
+          - labels: 'shipment_expected_worker{warehouse="east",instance="a"}'
+            value: 1
+      - expr: '(shipment_expected_worker{warehouse="east"} == 1) unless on (warehouse, instance) warehouse_instance:shipping:balanced2m'
+        eval_time: 4m
+        exp_samples: []
+      - expr: warehouse:shipping:balanced_coverage2m
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse:shipping:balanced_coverage2m{warehouse="east"}'
+            value: 0.5
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 1m
+        exp_samples: []
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 3m
+        exp_samples: []
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:verified_success_ratio2m{warehouse="east"}'
+            value: 0.9
+      # Opposite signs in one window cannot cancel one another.
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 6m
+        exp_samples: []
+      # One missing sample, then one NaN, then an extra series.
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 8m
+        exp_samples: []
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 10m
+        exp_samples: []
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 12m
+        exp_samples: []
+  # No stale marker after a label change. An old error=0 can still be
+  # selected at t=3m, although there are only success and failure in (1m,3m].
+  - interval: 1m
+    input_series:
+      - series: 'shipment_expected_worker{warehouse="rename",instance="a"}'
+        values: '1+0x3'
+      - series: 'up{job="shipment",warehouse="rename",instance="a"}'
+        values: '1+0x3'
+      - series: 'shipment_requests_total{job="shipment",warehouse="rename",instance="a",result="success"}'
+        values: '0+9x3'
+      - series: 'shipment_requests_total{job="shipment",warehouse="rename",instance="a",result="error"}'
+        values: '0 _ _ _'
+      - series: 'shipment_requests_total{job="shipment",warehouse="rename",instance="a",result="failure"}'
+        values: '_ 1 2 3'
+      - series: 'shipment_result_gap{job="shipment",warehouse="rename",instance="a"}'
+        values: '0+0x3'
+    promql_expr_test:
+      - expr: warehouse:shipping:coverage
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:coverage{warehouse="rename"}'
+            value: 0
+      - expr: warehouse:shipping:verified_success_ratio2m
+        eval_time: 3m
+        exp_samples: []

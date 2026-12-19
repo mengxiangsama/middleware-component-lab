@@ -8627,6 +8627,12 @@
     ]
   },
   {
+    "question": "仓库每十次发货有一次报错，监控每次都能抓到失败数，但它一直为零。为什么成功率还是 100%，补记后什么时候能恢复？",
+    "index_cues": ["发货失败计数冻结", "仓库有失败但失败数一直是零", "发货完成数与分类数不符"],
+    "scenarios": ["shipment-success-ratio"],
+    "evidence": ["labs/prometheus-shipment-ratio-coverage/README.md", "labs/prometheus-shipment-ratio-coverage/rules.yml", "labs/prometheus-shipment-ratio-coverage/rules.test.yml", "labs/prometheus-shipment-ratio-coverage/verify_frozen.py"]
+  },
+  {
     "question": "发货看板从 99% 突然变 100%，两台进程的 up 都是 1，失败计数没了还能展示吗？",
     "index_cues": [
       "发货成功率突然100%"
