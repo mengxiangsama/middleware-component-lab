@@ -7,6 +7,7 @@
 | 瓶颈和选择条件 | 已有方案 | 代价和边界 |
 | --- | --- | --- |
 | 拆单两仓都发货，缺一笔就不能报价 | [Go errgroup 两仓合计](#required-quotes) | 缺价拒收，显式零元可用。任一仓失败会放弃本次合计 |
+| 调用端放弃后两仓仍在跑，或代理和上游都记 504 | [经 NGINX 取消与超时判别](#proxy-abort) | 检查每一跳的取消和截止时间。代理断开无法撤回计费 |
 | 结算只需首个符合条件的报价 | [JDK CompletableFuture 首个有效](#first-valid-quote) | 先失败不拦其他路线；不比较最低价，不保证取消在途 |
 | 已有调用线程，不希望等空位 | [Resilience4j 信号量](../../labs/resilience4j-shipping-bulkheads/README.md)，满了当场拒绝 | 占用调用线程，按进程计数，不负责控制整页时长 |
 | 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
@@ -47,6 +48,16 @@
 在 Go 结算服务的 [HTTP 入口](../../labs/go-errgroup-warehouse-cancel/checkout.go)用调用方上下文派生本次预算。[并行查仓与金额校验](../../labs/go-errgroup-warehouse-cancel/quotes.go)等完整正文，任一路无效都取消同组其余请求。缺价返回 502，预算耗尽返回 504。仅对可重复的只读操作重新询价，旧请求取消无法撤销已经发生的计费。
 
 2026-12-20，macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。[回环 HTTP 测试](../../labs/go-errgroup-warehouse-cancel/checkout_test.go)验证调用方直连 TCP 断开后，两仓都观察到取消。并发询价及后续重查各得 10100 分。未验证浏览器经代理断开、跨机超时或收费。见[依赖、运行命令与逐项证据](../../labs/go-errgroup-warehouse-cancel/README.md#required-quotes)。
+
+<a id="proxy-abort"></a>
+
+## 顾客取消运费询价后，NGINX 后面的两仓为什么还在查？
+
+如果旧报价没有继续计算的价值，在只读询价路径保留 `proxy_ignore_client_abort off`，把结算请求的 context 传给两仓。即使启用了断开传播，也要设总预算。代理忽略断开时，客户端已经看到 `AbortError`，结算服务仍可能等满预算。需要可靠执行的业务要单独设计任务持久化和恢复。
+
+[Node.js 调用方](../../labs/go-errgroup-warehouse-cancel/testdata/buyer.mjs)经[单层 NGINX](../../labs/go-errgroup-warehouse-cancel/testdata/quote.conf)请求 [Go 结算服务](../../labs/go-errgroup-warehouse-cancel/checkout.go)。[联调测试](../../labs/go-errgroup-warehouse-cancel/proxy_test.go)中，off 时主动取消传到两仓，on 时等到 2 秒预算用尽。另两组让顾客保持连接，代理读超时与结算预算先到时都记录 `504 504`。前者结算入站已取消，后者由结算主动写出 504。应联合查看调用方结果、入站取消和结算写出的状态。
+
+2026-12-20，macOS 26.5 arm64、Node.js 22.16.0、NGINX 1.28.0、Go 1.26.11、x/sync v0.25.0。四组经代理重新询价均得到 10100 分。[配置、命令与四组证据](../../labs/go-errgroup-warehouse-cancel/README.md#proxy-abort)只覆盖真实回环 HTTP/1.1，未测浏览器关页、HTTP/2、跨机器或收费。
 
 <a id="first-valid-quote"></a>
 

@@ -8932,6 +8932,36 @@
     }
   },
   {
+    "question": "结算页换了地址，原来的运费请求已经 AbortError 了，为什么经过 NGINX 后两个仓还在查？",
+    "index_cues": [
+      "运费询价经代理取消后仓库仍在跑"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/testdata/buyer.mjs",
+      "labs/go-errgroup-warehouse-cancel/testdata/quote.conf"
+    ]
+  },
+  {
+    "question": "结算查两仓运费，代理日志里状态和上游状态都是 504，如何判断是网关读超时还是结算服务先超时？",
+    "index_cues": [
+      "结算询价代理和上游都记录504"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/testdata/buyer.mjs",
+      "labs/go-errgroup-warehouse-cancel/testdata/quote.conf"
+    ]
+  },
+  {
     "question": "拆单要从两个仓发货，西仓接口 200 却没有金额，结算怎么把它当免运费了？",
     "index_cues": [
       "拆单两仓运费缺金额误算免运费"

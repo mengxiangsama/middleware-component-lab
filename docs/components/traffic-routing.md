@@ -4,6 +4,10 @@
 
 ## NGINX
 
+### 结算页放弃询价时停止两仓查询
+
+[两仓运费与代理取消](../scenarios/carrier-quote-deadline.md#proxy-abort)对照客户端主动放弃、代理先超时和业务先到期。用[真实 NGINX、Node.js 和 Go 联调](../../labs/go-errgroup-warehouse-cancel/README.md#proxy-abort)检查代理如何处理断开，以及为何两种超时都能写出相同的 504 日志。
+
 ### 给只读库存查询设置有界的备用尝试
 
 明确允许切换的上游失败及总尝试次数，主备都失败时保留错误。[实测：HTTP 503 回退和终止条件](../../labs/nginx-stock-read-fallback/README.md)。
