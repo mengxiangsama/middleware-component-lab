@@ -9496,5 +9496,20 @@
       "labs/jq-shipment-manifest-keys/gate.jq",
       "labs/jq-shipment-manifest-keys/verify.sh"
     ]
+  },
+  {
+    "question": "MySQL 首付日报用 TRUNCATE 重算后回滚为什么旧数据仍空，怎样保住上一版？",
+    "index_cues": [
+      "首付日报TRUNCATE回滚后数据仍空",
+      "MySQL首付日报重算失败保留旧版"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/mysql-first-payment-truncate-boundary/README.md",
+      "labs/mysql-first-payment-truncate-boundary/verify.sh",
+      "labs/mysql-first-payment-truncate-boundary/check.py"
+    ]
   }
 ]

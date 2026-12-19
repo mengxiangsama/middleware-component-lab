@@ -256,6 +256,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[首付日报重算的隐式提交边界](../../labs/mysql-first-payment-truncate-boundary/README.md)：TRUNCATE 不能随事务回滚。小范围同事务按日 DELETE、重插和回执，失败后旧报表仍可读。
+
 [限品券范围聚合截断](../scenarios/coupon-scoped-threshold.md#scope-concat)会把部分 SPU 截成另一个合法号。先用关系表 EXISTS 判资格，再合计。[真实 MySQL 对照](../../labs/mysql-coupon-scope/README.md#scope-concat)。
 
 [运费补录严格判重](../scenarios/shipment-file-import.md#strict-freight-replay)对照 IGNORE 警告及错额变零，使用普通 INSERT、复合键、锁定读和整组回滚。[MySQL 8.0 实测](../../labs/mysql-freight-replay-strict/README.md)。

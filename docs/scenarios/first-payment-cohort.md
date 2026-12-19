@@ -7,6 +7,7 @@
 | 方案 | 适合哪些情况 | 证据 |
 | --- | --- | --- |
 | MySQL 8.0 读历史 + 带接收时点的日汇总 | 业务库同源、使用统一会员键，历史规模可承受；读到补录后需要重建受影响日期 | [MySQL 重算示例](../../labs/mysql-first-payment-backfill/README.md)，实测历史日移位、旧截止重放、零值覆盖 |
+| MySQL 小范围按日事务替换 | 单发布者、已核对目标日；重算失败须保留上一版 | [TRUNCATE 与 DML 事务对照](#truncate-rebuild) |
 | DuckDB 全历史查询 | 离线导出已包含所需历史，适合核对指标定义，不必修改业务库 | [DuckDB 首付指标](../../labs/duckdb-first-payment-scopes/README.md)，独立验证月界与注册日差异；不验证增量补录 |
 | [DuckDB 按批次重算](#void-as-of) | 付款、永久撤销、[注册日更正](#signup-history)和[账号合并与拆回](#identity-history)按批保留，需要复核不同版本 | [三版核对](../../labs/duckdb-first-payment-scopes/README.md#void-as-of)，含跨月补录、批次回滚与零值。核对作废的原单看[错撤与重建](#void-keys)。另验[注册日补录](../../labs/duckdb-first-payment-scopes/README.md#signup-history) |
 | 维护首付事实和增量校正队列 | 线上历史查询太重，需记录每个会员在各口径的新旧首付及对应受影响日期，按版本发布 | [MySQL 影响日期登记](../../labs/mysql-first-payment-backfill/README.md#incremental-impact)实测同会员锁竞争与回滚；另有[同库发布实测](#publish-generation)，不等同实际报表作业或跨库恢复 |
@@ -98,3 +99,11 @@
 - 新库用[归属表和按批查询](../../labs/duckdb-first-payment-scopes/history.sql)。在 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传 `identities=[("A", "B")]` 合并，后批用 `[("A", "A")]` 拆回。不传沿用原归属。未知账号、链式或循环归属会回滚整批。重试核对原批完整变更，纠错另开新批。
 - Python 3.12 或 3.13 加 pip，仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。2026-12-18，macOS arm64、DuckDB 1.4.4，[六批实测](../../labs/duckdb-first-payment-scopes/verify_identity.py)中前三版同一天全站首付 1 → 0 → 1，商城首付始终为 1。[可复制示例与读回结果](../../labs/duckdb-first-payment-scopes/README.md#identity-history)另列同批撤销与注册日缺失的结果。
 - 只验本地离线重算。没有原号、没有历史归属，无法仅靠今天的主号还原。未验证自动认人、同号按订单拆分、按付款发生时归属统计或真实 BI。两处记录的是同一笔收款时，先做[付款去重](daily-sales-day-boundary.md#payment-source-reconciliation)。
+
+<a id="truncate-rebuild"></a>
+
+## 首付日报重算失败，为什么回滚后旧数据仍为空？
+
+MySQL 8.0 的 TRUNCATE 隐式提交了已有运行回执并清空整张表，后续遇到重复键回滚无法恢复。单发布者重算已确认的一天，删除目标日、插入完整行和成功回执要放在同一个 InnoDB 事务里。实测失败保留旧版商城 1、抽赏 2；正确提交后商城 0、抽赏 3，相邻日商城仍 9。并发发布和固定旧版阅读见[按代次](../../labs/mysql-first-payment-backfill/README.md#publish-generation)。
+
+[教程](../../labs/mysql-first-payment-truncate-boundary/README.md) · [运行命令](../../labs/mysql-first-payment-truncate-boundary/verify.sh) · [独立连接校验](../../labs/mysql-first-payment-truncate-boundary/check.py)
