@@ -6583,3 +6583,10 @@ Skill 格式、链接及 43 场景/292 例通过，临时发现开关核对，�
 - **实测：** OpenAI 托管 Debian 13 x86_64、JDK 21.0.13.1、Spring 6.2.19、Connector/J 8.4.0、MySQL 8.0.46/InnoDB，回环 TLS。执行 `sh labs/spring-mysql-checkout-lock-return/verify.sh` 两次，最终版校验 6 个 JAR。三分支都由真实行锁引发 1205。仅捕获正常返回会提交已用券和 BUILDING，库存仍 5；标记回滚或异常出模板后再转换，都保持未用/5/无回执。两种修法原号重试再重放都是已用/4/单份 RESERVED。仅编程式事务，未验代理、连接池、实际支付和提交断线。
 - **发现与清理：** 60 场景、1045 目录案例、Skill 有无项目发现检查通过，不代表模型调用。两个隔离实例和依赖临时目录均已移除；未留本轮 JAR、MySQL 进程或镜像，Docker 不存在，未动共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be8660a0dc63167b378bbe3783d456710af6d25b)。
+
+## 2026-12-19 08:00 北京时间 · 选了 45 码，同一 SKU 换成 46 后能重发加购吗？
+
+- [规格与普通加购](scenarios/catalog-sku-spec-resolution.md#cart-add)原来只验证选规格和可售性。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8b3a24db985b3da74da14cf2420f8814b590d9c4)把规格版本、所选轴值和购买意向保存在同一行，成功回执随行提交。复现了复用旧事务时锁定读看到新版、普通读仍读到旧映射的误判。
+- [命令与结果](../labs/mysql-sku-spec-resolution/README.md#cart-add)来自 macOS 26.5 arm64、MySQL 8.4.13/InnoDB、Python 3.13.7、PyMySQL 1.1.2。最终两次全新实例均通过[并发与恢复测试](../labs/mysql-sku-spec-resolution/check_cart.py)。实际观察到商品、购物车和 SKU 行的锁等待。发布先完成时旧请求零写入。加购先完成时同号三次分别新增、回放、冲突。换版后 45 需重选，46 单列。库存等锁后为零则拒绝。
+- 回执写失败时明细回滚。提交后丢弃结果再重试，原回执 2 件，当前 3 件，库存仍为 4。没有预留库存，未测真实提交断线、前端、跨库或支付。原规格回归通过，根项目 11 项通过、3 项跳过。
+- 保留并发新增的 Spring 结算测试与检索记录。Skill 元数据和链接检查通过，60 个场景、1054 个标注用例。只读检索区分普通加购、限时改量、结算抢库存和跨库原子扣款缺口。未安装或调用客户端。5 个临时容器均已删除，Docker 资源与基线相同，原镜像保留。测试进程已退出，临时依赖和构建产物已清理。
