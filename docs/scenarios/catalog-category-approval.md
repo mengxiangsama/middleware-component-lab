@@ -33,6 +33,17 @@
 - 2026-12-18，macOS arm64、scikit-learn 1.8.0，合成对照中全角大写与半角小写同名从满分误放变为拟合前拒绝。原留出仍为 1 正确、1 错推、2 人工，保持人工复核。近似标题加“礼装”仍可满分，不能据此证明自动识别同款或生产准确率。
 - 同日单独运行 `sh labs/mysql-catalog-category-approval/verify.sh`，用同一排序器联调 MySQL 8.0.46 和 PyMySQL 1.1.2，[确认旧预览阻断、回滚与回执重放](../../labs/mysql-catalog-category-approval/README.md#mac-approval)。离线检查不需要数据库，评估结果也不授权写库。
 
+<a id="ancestor-release"></a>
+## 上层移到另一个同名目录，怎样拦住旧预览又保留无关分支？
+
+**解决什么业务问题？** 球星卡直属父级没变，两个「收藏」显示同名，但目录归属已变。只比直接父级或路径文字会让旧商品建议通过。
+
+**建议怎么使用？** 固定小目录有完整输入和稳定编号时，先用 SQLite 检查目录，再由 MySQL 一次提交整版及祖先 ID 链有变的叶子规则版本。scikit-learn 预览沿用读取时的规则版本，确认等锁后校验。这样要锁小目录的所有规则行，但无关分支仍能按旧预览确认。若任何调整都要全部重选，核对目录总版本更简单。只查空号、孤儿和环看[独立审计](../../labs/sqlite-category-path-audit/README.md)。
+
+- [暂存约束](../../labs/sqlite-category-path-audit/staging.sql)和[路径检查](../../labs/sqlite-category-path-audit/audit.sql)拒绝空号自动补根及无效路径。[目录头](../../labs/mysql-catalog-category-approval/tree.sql)和[发布事务](../../labs/mysql-catalog-category-approval/tree_release.py)按权威源版本串行，当前版同内容重放不递增，同版冲突与迟到旧版拒绝。改回原路径也要推进版本。过期后重新预览，已确认的历史回执保留。
+- Python 3.11 以上、本机 Docker 与已有 MySQL 8.4 镜像，按[依赖和接入步骤](../../labs/mysql-catalog-category-approval/README.md#ancestor-release)准备后，从仓库根运行 `python3 -B labs/mysql-catalog-category-approval/verify_tree.py`。见[并发与回滚断言](../../labs/mysql-catalog-category-approval/verify_tree.py)。
+- 2026-12-20，macOS arm64、SQLite 3.50.4、scikit-learn 1.8.0、MySQL 8.4.13 联调。球星卡规则 8→9→10，确认实际等待主键锁后旧预览失效，玩具预览可用。另一分支变更同时推进两个叶子版本。未验真实权限、大目录、动态增删、规则继承或历史迁移。
+
 <a id="immutable-preview-fields"></a>
 
 ## 类目草稿未发布，为什么同版本预览的必填字段变了？

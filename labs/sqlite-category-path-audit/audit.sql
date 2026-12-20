@@ -15,7 +15,7 @@ WITH RECURSIVE walk AS (
     SELECT w.*, row_number() OVER (PARTITION BY origin_id ORDER BY depth DESC) AS pos
       FROM walk AS w
 ), classification AS (
-    SELECT t.origin_id AS category_id, t.breadcrumb, t.depth,
+    SELECT t.origin_id AS category_id, t.breadcrumb, t.depth, t.seen,
            CASE WHEN t.cycle THEN 'cycle'
                 WHEN t.parent_id IS NULL THEN 'valid'
                 WHEN p.category_id IS NULL THEN 'orphan'
@@ -24,6 +24,7 @@ WITH RECURSIVE walk AS (
       LEFT JOIN staging_category AS p ON p.category_id = t.parent_id
      WHERE t.pos = 1
 )
-SELECT category_id, outcome, CASE WHEN outcome = 'valid' THEN breadcrumb END AS public_path, depth
+SELECT category_id, outcome, CASE WHEN outcome = 'valid' THEN breadcrumb END AS public_path, depth,
+       CASE WHEN outcome = 'valid' THEN seen END AS leaf_to_root_ids
   FROM classification
  ORDER BY category_id;

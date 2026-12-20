@@ -7,6 +7,7 @@
 | 订单采集告警落库后返回 500，旧恢复晚到或故障复发 | [订单告警重投与工单](../../../docs/scenarios/order-service-monitoring.md#ticket-retry) | 先区分合并提醒、每次故障开单和支付回调。固定名单规则已联调本地接收端。外部值班平台、短信送达和人工确认无直接证据。 |
 | 订单服务少一台、重回名单仍然 503，或抓取正常但就绪探针失败 | [订单服务监控](../../../docs/scenarios/order-service-monitoring.md) | 先确认关注的是实例采集、接口就绪还是合并通知。若伸缩名单一直返回 200 却已过期，或空表不知是否可信，查[名单快照核验](../../../docs/scenarios/order-service-monitoring.md#roster-snapshot)。已验合成名单与真实抓取，未接实际 Pod 控制面。订单超过付款期限查[未付款关单](../../../docs/scenarios/order-unpaid-timeout.md)。 |
 | 订单服务生产和预发同名，一边缺实例或名单源失联 | [按环境核对订单采集](../../../docs/scenarios/order-service-monitoring.md#roster-environment) | 先问同一环境内 ID 是否唯一。区分该环境名单未知和已知实例未成功抓取。仅验证合成双环境，不支持在同环境内自动区分跨集群同名实例。 |
+| 类目同名祖先换挂、空编号冒充父节点、移回后旧预览仍可确认 | [目录审计及叶子版本](../../../docs/scenarios/catalog-category-approval.md#ancestor-release) | 核对完整目录、祖先编号链和确认时的目标版本。单独检查草稿快照无法判断已经发布的目录变更。 |
 | 商品类目建议测试全对，标题只换大小写，或加了礼装还是满分 | [类目样本跨组同名](../../../docs/scenarios/catalog-category-approval.md#title-leakage) | 先确认要测新品还是回购老款。按族号和归一化标题排查，近似同款另核实。若问改名后能否确认旧建议，查[预览版本](../../../docs/scenarios/catalog-category-approval.md)。 |
 | 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
 | 同一类目第二批别名覆盖第一批、普通装和旅行装串搜、只撤一组 | [多组完整问法分开召回](../../../docs/scenarios/product-title-search.md#grouped-aliases) | 确认每组内部等价且组间不共用货号。整版发布，只撤一组时保留其他组。别把不同商品放进一张等价清单。共享货号要先核清归属。 |

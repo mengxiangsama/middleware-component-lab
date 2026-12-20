@@ -26,3 +26,9 @@ python3 -B labs/sqlite-category-path-audit/verify.py
 实际 SQLite 对 11 个合成类目发现 1 个孤儿和 4 个指向环的结果，其中包括下游节点，并把无效路径设为 NULL。减小检查深度后，返回深度受限而不误报根路径。第一次发布失败时原目录仍是“上次发布”。修复父级且深度允许后，真实写入 11 个类目，其中系列路径为“商城 / 潮玩 / 盲盒 / 系列”。
 
 实验使用内存数据库，不测试生产商品表、并发导入、外部搜索索引更新或大型目录性能。 [SQLite WITH](https://sqlite.org/lang_with.html) · [窗口函数](https://sqlite.org/windowfunctions.html) · [内置字符串函数](https://sqlite.org/lang_corefunc.html)
+
+<a id="staging-id"></a>
+
+## 空编号会让缺失的父节点重新出现吗？
+
+2026-12-20 在 macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 内存库运行上面的命令，验证空 ID 和空批均遭拒绝。另运行[联调脚本中的 null_control](../mysql-catalog-category-approval/verify_tree.py)对比新旧表。即使有 STRICT 和 CHECK(category_id>0)，INTEGER PRIMARY KEY 仍给首行的空 ID 分配 1，让本应找不到父级 1 的球星卡误连到错误的根。采用[暂存表](staging.sql)的 STRICT, WITHOUT ROWID 后，空 ID 直接违反非空约束。仍可无损转换的文本数字要在入口另行检查。空批拒绝发布并保留旧库。审计保留原有四列，第五列 leaf_to_root_ids 只为有效路径返回带分隔符的叶到根编号链。见[真实联调](../mysql-catalog-category-approval/README.md#ancestor-release)与[业务选型](../../docs/scenarios/catalog-category-approval.md#ancestor-release)。

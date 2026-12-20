@@ -6699,6 +6699,74 @@
     ]
   },
   {
+    "question": "球星卡直属父级没换，运营把上层挪到另一个同名收藏目录，面包屑都一样，怎样让旧商品预览失效？",
+    "index_cues": [
+      "类目同名祖先换挂旧预览"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/mysql-catalog-category-approval/README.md",
+      "labs/mysql-catalog-category-approval/tree.sql",
+      "labs/mysql-catalog-category-approval/tree_release.py",
+      "labs/mysql-catalog-category-approval/verify_tree.py",
+      "labs/sqlite-category-path-audit/audit.sql",
+      "labs/sqlite-category-path-audit/staging.sql"
+    ]
+  },
+  {
+    "question": "商品类目树上级移走又移回，之前的预览还能确认吗，没动的玩具分支也要重选吗？",
+    "index_cues": [
+      "类目祖先移回旧建议仍过期"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/mysql-catalog-category-approval/README.md",
+      "labs/mysql-catalog-category-approval/tree.sql",
+      "labs/mysql-catalog-category-approval/tree_release.py",
+      "labs/mysql-catalog-category-approval/verify_tree.py",
+      "labs/sqlite-category-path-audit/audit.sql",
+      "labs/sqlite-category-path-audit/staging.sql"
+    ]
+  },
+  {
+    "question": "同步商品分类时根节点 ID 漏填，SQLite 为什么替它生成编号，子类目反而都能查到根？",
+    "index_cues": [
+      "类目空ID自动补号误连父级"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/mysql-catalog-category-approval/README.md",
+      "labs/mysql-catalog-category-approval/tree.sql",
+      "labs/mysql-catalog-category-approval/tree_release.py",
+      "labs/mysql-catalog-category-approval/verify_tree.py",
+      "labs/sqlite-category-path-audit/audit.sql",
+      "labs/sqlite-category-path-audit/staging.sql"
+    ]
+  },
+  {
+    "question": "商品目录两个版本同时发布，旧批等新批提交后还能覆盖吗，原版重试会反复让类目预览过期吗？",
+    "index_cues": [
+      "类目目录发布争锁旧版重送"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/mysql-catalog-category-approval/README.md",
+      "labs/mysql-catalog-category-approval/tree.sql",
+      "labs/mysql-catalog-category-approval/tree_release.py",
+      "labs/mysql-catalog-category-approval/verify_tree.py",
+      "labs/sqlite-category-path-audit/audit.sql",
+      "labs/sqlite-category-path-audit/staging.sql"
+    ]
+  },
+  {
     "question": "类目仍启用但换了父类，人工确认老预览如何避免误归类，确认重试会再写吗？",
     "index_cues": [
       "类目移父级后旧预览",

@@ -17,7 +17,24 @@ HERE = Path(__file__).resolve().parent
 STALE = ("STALE_PREVIEW", None)
 
 
-def exercise(cfg, _):
+def await_lock(db, pending, waiter, owner, table="category_rule"):
+    end = time.monotonic() + 4
+    while not query(db, """
+        SELECT 1 FROM performance_schema.data_lock_waits w
+        JOIN performance_schema.threads r ON r.THREAD_ID=w.REQUESTING_THREAD_ID
+        JOIN performance_schema.threads b ON b.THREAD_ID=w.BLOCKING_THREAD_ID
+        JOIN performance_schema.data_locks l ON l.ENGINE=w.ENGINE
+          AND l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID
+        WHERE r.PROCESSLIST_ID=%s AND b.PROCESSLIST_ID=%s
+          AND l.OBJECT_SCHEMA='catalog_review' AND l.OBJECT_NAME=%s
+          AND l.INDEX_NAME='PRIMARY' AND l.LOCK_TYPE='RECORD'
+    """, (waiter, owner, table)):
+        if pending.done() or time.monotonic() >= end:
+            raise AssertionError("expected a real category row lock wait")
+        time.sleep(0.025)
+
+
+def exercise(cfg, _, *, expected_version="8.0.46"):
     def connect():
         return closing(pymysql.connect(**cfg, database="catalog_review"))
 
@@ -29,7 +46,7 @@ def exercise(cfg, _):
     with connect() as db:
         assert sklearn.__version__ == "1.8.0"
         version = query(db, "SELECT VERSION()")[0][0]
-        assert version == "8.0.46"
+        assert version == expected_version
         assert query(db, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
         assert confirm(db, 999) == ("UNKNOWN_PREVIEW", None)
 
@@ -71,20 +88,7 @@ def exercise(cfg, _):
                 owner = query(editor, "SELECT CONNECTION_ID()")[0][0]
                 pending = pool.submit(approve)
                 waiter = ids.get(timeout=3)
-                end = time.monotonic() + 4
-                while not query(db, """
-                    SELECT 1 FROM performance_schema.data_lock_waits w
-                    JOIN performance_schema.threads r ON r.THREAD_ID=w.REQUESTING_THREAD_ID
-                    JOIN performance_schema.threads b ON b.THREAD_ID=w.BLOCKING_THREAD_ID
-                    JOIN performance_schema.data_locks l ON l.ENGINE=w.ENGINE
-                      AND l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID
-                    WHERE r.PROCESSLIST_ID=%s AND b.PROCESSLIST_ID=%s
-                      AND l.OBJECT_SCHEMA='catalog_review' AND l.OBJECT_NAME='category_rule'
-                      AND l.INDEX_NAME='PRIMARY' AND l.LOCK_TYPE='RECORD'
-                """, (waiter, owner)):
-                    if pending.done() or time.monotonic() >= end:
-                        raise AssertionError("expected a real category row lock wait")
-                    time.sleep(0.025)
+                await_lock(db, pending, waiter, owner)
                 assert query(db, "SELECT rev,category FROM product") == ((5, None),)
                 editor.commit()
             finally:

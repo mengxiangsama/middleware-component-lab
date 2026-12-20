@@ -214,7 +214,7 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 ### 审计商品类目父级与循环
 
-SQLite 递归 CTE 可以在同步商品目录后沿父节点检查面包屑。暂存孤儿与循环，限定父边数，审计不过不替换对外路径。运行 [SQLite 类目路径审计](../../labs/sqlite-category-path-audit/README.md)，核对旧目录保留和修复后的完整路径。[SQLite WITH](https://sqlite.org/lang_with.html)
+SQLite 递归 CTE 可以在同步商品目录后沿父节点检查面包屑。暂存孤儿与循环，限定父边数，审计不过不替换对外路径。运行 [SQLite 类目路径审计](../../labs/sqlite-category-path-audit/README.md)，核对旧目录保留和修复后的完整路径。[SQLite WITH](https://sqlite.org/lang_with.html) 上级目录换挂时，见[按祖先链推进叶子版本](../scenarios/catalog-category-approval.md#ancestor-release)及[SQLite、MySQL 和 scikit-learn 联调](../../labs/mysql-catalog-category-approval/README.md#ancestor-release)。
 
 ### 按有效状态限制唯一运单
 

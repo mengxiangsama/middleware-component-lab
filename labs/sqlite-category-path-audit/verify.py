@@ -3,14 +3,13 @@ from contextlib import closing
 from pathlib import Path
 import sqlite3
 
+if not __debug__:
+    raise SystemExit("enable assertions")
+
 audit_sql = Path(__file__).with_name("audit.sql").read_text(encoding="utf-8")
 with closing(sqlite3.connect(":memory:")) as db, db:
+    db.execute(Path(__file__).with_name("staging.sql").read_text(encoding="utf-8"))
     db.executescript("""
-        CREATE TABLE staging_category (
-            category_id INTEGER PRIMARY KEY CHECK(category_id > 0),
-            parent_id INTEGER CHECK(parent_id > 0),
-            name TEXT NOT NULL CHECK(length(name) > 0)
-        ) STRICT;
         CREATE TABLE public_category(category_id INTEGER PRIMARY KEY, path TEXT NOT NULL) STRICT;
         INSERT INTO public_category VALUES (1, '上次发布');
     """)
@@ -24,10 +23,12 @@ with closing(sqlite3.connect(":memory:")) as db, db:
     def audit(limit):
         if not 1 <= limit <= 64:
             raise ValueError("max_depth must be between 1 and 64")
-        return db.execute(audit_sql, {"max_depth": limit}).fetchall()
+        return [row[:4] for row in db.execute(audit_sql, {"max_depth": limit})]
 
     def publish(limit):
         rows = audit(limit)
+        if not rows:
+            raise ValueError("empty catalog")
         failures = [row for row in rows if row[1] != "valid"]
         if failures:
             return failures
@@ -35,6 +36,25 @@ with closing(sqlite3.connect(":memory:")) as db, db:
         db.executemany("INSERT INTO public_category VALUES (?, ?)",
                        [(category_id, path) for category_id, _, path, _ in rows])
         return []
+
+    try:
+        db.execute("INSERT INTO staging_category VALUES (NULL, NULL, '未编号')")
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("a missing category ID was synthesized")
+
+    db.execute("SAVEPOINT empty_import")
+    db.execute("DELETE FROM staging_category")
+    try:
+        publish(3)
+    except ValueError as exc:
+        assert str(exc) == "empty catalog"
+    else:
+        raise AssertionError("empty import replaced the public catalog")
+    assert db.execute("SELECT * FROM public_category").fetchall() == [(1, "上次发布")]
+    db.execute("ROLLBACK TO empty_import")
+    db.execute("RELEASE empty_import")
 
     actual = audit(3)
     assert actual == [
