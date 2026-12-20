@@ -71,3 +71,11 @@ python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py
 - 2026-12-19，macOS arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。前两组均运行，原回放以逐行枚举核对 1056 次。撤价示例另核对 832 次。仅合成输入、真实 pandas 离线计算。未接线上报价、支付、优惠分摊、自动退款或并发发布。
 
 要核对每天收盘时的估值看[日末卡价](card-price-as-of-day.md)。若要在提交订单时拦截失效优惠，查[限品券结算](coupon-scoped-threshold.md)。当前列表的最低价看[商城价格发布](catalog-sku-price-publication.md)。
+
+<a id="integer-cent-audit"></a>
+
+## 为什么行账差 1 分，Decimal 对账却显示相符？
+
+创建 Decimal 不丢精度不等于加法也不丢。对于上游已确定到分的同币种金额，将已验的文本直接转整数分，再核对「行账合计减整单回执」。坏金额或资料缺失不出核对结果。差额为零仍不能替代逐行核对。
+
+[接入说明](../../labs/python-order-audit-integer-cents/README.md) · [真实 CPython 对照](../../labs/python-order-audit-integer-cents/verify.py)。低精度下 ¥10,000.00 加 ¥0.01 抹掉 1 分；整数分保留差额，正确回执才归零。未联调真实账或数据库。

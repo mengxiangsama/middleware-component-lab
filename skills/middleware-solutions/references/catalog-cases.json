@@ -10946,5 +10946,19 @@
       "labs/jdk-category-preview-snapshot/README.md",
       "labs/jdk-category-preview-snapshot/Verify.java"
     ]
+  },
+  {
+    "question": "Python Decimal 字符串构造明明精确，行账多 1 分却被算成与订单回执相同，怎么避开当前上下文？",
+    "index_cues": [
+      "Python Decimal求和吞掉订单对账一分钱",
+      "已定稿行账用整数分核对独立回执"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-order-audit-integer-cents/README.md",
+      "labs/python-order-audit-integer-cents/verify.py"
+    ]
   }
 ]
