@@ -1,6 +1,7 @@
 """Publish a small retention matrix and its file inventory as one local commit."""
 from typing import NamedTuple
 
+from accounts import mapping_for
 from load import report, validate_report
 from snapshots import check_version, snapshot_rows
 
@@ -70,6 +71,7 @@ def publish(db, release_id, edition, start, end, today, n=30, signup_version=Non
     try:
         existing = _parameters(db, release_id)
         if existing is None:
+            mapping_for(db, edition, today)  # No retroactive mapping in an earlier release.
             if signup_version is None:
                 db.execute("""
                     INSERT INTO publication

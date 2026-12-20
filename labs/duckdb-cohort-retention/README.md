@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 11 月 9 日注册的会员在 12 月 9 日用 App 回来过，网页明细还没到。此时展示最终 D30 会把半批当成全天。两端都到后，如果同一个人又在网页访问，分别去重再相加还会多算一人。
 
-**建议怎么使用？** 两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。若来源会变，先看[小程序上线与网页停采](#source-calendar)。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
+**建议怎么使用？** 如果只有端内账号，先看[按来源映射会员](#account-map)。两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。若来源会变，先看[小程序上线与网页停采](#source-calendar)。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
 
 ## 从仓库根目录复现
 
@@ -12,7 +12,7 @@
 sh labs/duckdb-cohort-retention/verify.sh
 ```
 
-[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)、[来源切换](#source-calendar)与[注册快照换版](#signup-version)的实测输出。
+[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)、[来源切换](#source-calendar)、[注册快照换版](#signup-version)和[跨端账号归属](#account-map)的实测输出。
 
 ## 在导入任务与报表中接入
 
@@ -252,7 +252,7 @@ PASS temporary DuckDB and Parquet files removed
 
 **解决什么业务问题？** 每日新增人数没变，回访文件也没换，修正了会员所属的注册日却可能改变每个人的 D30。需要区分名单更正与同日补交，并能查回更正前的分母。
 
-**建议怎么使用？** 能交付可信的注册全量时，保存每版名单，发布时明确选版。只用固定名单的项目沿用原调用即可。跨端 ID 不统一或手里只有增量时，先在上游完成映射和全量重建。见[选型与反例](../../docs/scenarios/signup-cohort-retention.md#signup-version)。
+**建议怎么使用？** 能交付可信的注册全量时，保存每版名单，发布时明确选版。只用固定名单的项目沿用原调用即可。若只有端内号且有可信对照表，见[按来源映射会员](#account-map)。手里只有增量时，先在上游重建全量。见[选型与反例](../../docs/scenarios/signup-cohort-retention.md#signup-version)。
 
 ### 接在注册导出和报表发布之间
 
@@ -311,3 +311,77 @@ PASS signup source lost a row: fresh release refused, saved report unchanged
 另用变更前的表和代码建库，再用新版读旧报表、原号重试和发布第二份固定名单报表，均通过。未做迁移。并发限同进程多连接，子进程退出后重新打开库单独验恢复。假定受控写入，行数不能识别等量篡改，摘要不能证明源头没有漏人。未接真实上游、跨进程并发写入或 BI 推送。
 
 官方参考见 [Parquet](https://duckdb.org/docs/1.4/data/parquet/overview.html)、[事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)和 [WITH](https://duckdb.org/docs/1.4/sql/query_syntax/with.html)。
+
+<a id="account-map"></a>
+
+## App 和网页各有自己的账号，D30 应该按谁去重？
+
+**解决什么业务问题？** 11 月 7 日注册了三名会员 `007`、`7`、`M`。第 30 天，两端交了五条访问。直接把端内账号当会员号，只能命中前两人。实际上网页的 `007` 是 `M`，而 App 的 `007` 和网页的 `w` 属于同一人。
+
+| 来源 | 本地账号 | 访问次数 | 会员归属 v1 | 更正后 v2 |
+| --- | --- | ---: | --- | --- |
+| App | 007 | 2 | 007 | 007 |
+| App | 7 | 1 | 7 | 7 |
+| 网页 | 007 | 1 | M | 7 |
+| 网页 | w | 1 | 007 | 007 |
+
+**建议怎么使用？** 已有统一会员键时用[原收件流程](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。只有端内号且有可信的完整归属表时，把每一版访问绑定到一份核准映射，先按来源和原始账号逐条查会员，再按观察日和会员去重。只有号码相似、没有归属依据时先停算。匿名访问在上游分流，不能靠猜测合并会员。
+
+### 在批次导入前绑定归属
+
+在仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`，依赖与原脚本一致。手工接入使用 Python 3.11+、DuckDB 1.4.4、单进程专用空闲写连接 `db`，把本实验目录放入 Python 导入路径。
+
+1. 在新的本地文件库依次执行 [schema.sql](schema.sql) 和 [publication.sql](publication.sql)，按[注册快照](#signup-version)导入版本 20。注册名单只用统一会员号。固定名单也可使用，改为填充 `signup` 并省略发布时的 `signup_version`。
+2. 调用 [enable_accounts](accounts.py) 一次，在任何收件或发布之前启用。禁止混用旧写入端、同库两种账号格式或直接改表。每个访问版与一个映射号一一对应。可信小批量对照表提供 `(origin, local_id, member_id)` 三列文本。每个来源的本地号只能出现一次，允许多个号归属同一会员。整个访问版内归属必须稳定。
+3. 访问文件保留原列顺序和类型，仅把最后一列改为 `local_id VARCHAR`。不能先转整数再补零。下例 `deliveries` 是 App、网页各一对独立的 [Manifest 与 Parquet 路径](load.py)，访问版 1，观察日 12 月 7 日。代码中的日期是业务日，生产应来自可信接收记录。[可运行夹具](verify_accounts.py)包含建库、生成文件和重新打开核对的步骤。
+
+```python
+from datetime import date
+from accounts import enable_accounts, bind_accounts
+from load import load_batch
+from publication import publish
+
+enable_accounts(db)
+links = [("app", "007", "007"), ("app", "7", "7"),
+         ("web", "007", "M"), ("web", "w", "007")]
+bind_accounts(db, 1, "v1", links, received_on=date(2026, 12, 10))
+for manifest, path in deliveries:
+    load_batch(db, manifest, path, received_on=date(2026, 12, 12), map_id="v1")
+result = publish(db, "full", 1, date(2026, 11, 7), date(2026, 11, 8),
+                 date(2026, 12, 12), 30, signup_version=20)
+print(result.cells[0])
+```
+
+[导入事务](load.py)在检查文件是否重放前校验映射号及到件日。同一访问版、同一来源和本地号组成映射主键。先用 `ANTI JOIN` 找出没有归属的访问，存在一条就回滚整件，包括回执。再用相同三列连接，写入等量的统一会员明细。五条明细保留为三条 `007`、一条 `7`、一条 `M`，由[留存查询](report.sql)去重。上例输出 `READY`，注册 3 人，可观察 3 人，回访 3 人，留存 100%。
+
+### 缺号、补交与更正
+
+- 网页文件交了 `w` 和 `7`，但只有 App 登记过 `7`。不能丢掉无法关联的一行，也不能拿 App 的归属代替。网页明细与回执均为 0 行，早报是 `MISSING_WEB`，分子、分母与百分比均为空。若是文件写错，核实原件后重交正确文件和清单。只有尚未接受的那一件能这样补交。已封存的早报仍为待统计。
+- 若归属表本身有误，另开访问版与映射号，重新交付相关日期的**全部应交来源**，换发布号。示例把网页 `007` 从 `M` 更正到 `7`，访问次数、业务日期和注册版本不变，文件中的访问版本改为 2。新结果为 `007` 三次、`7` 两次，去重后 2/3，旧版仍为 3/3。注册日更正走[注册版本](#signup-version)，来源增减走[观察日排期](#source-calendar)。
+- 同版同号、映射内容一致时乱序重投保留首次接收日。同版换号、同号换版、同号改内容或同端重号都拒绝。账号表未收到时，新发布不能倒填历史。提交结果不明时重连，按原参数重投绑定或收件，发布按[原发布号查询](publication.py)。同一文件库只安排一个导入者，不依赖多进程抢写。
+- 按下列查询核对发布与映射。结果按 `release_id` 归档，映射由访问版关联。必须同时保留原映射、访问清单和 Parquet 文件，规范化后的 `visits` 没有本地账号。映射明细少行时停止新发布，先核对上游并恢复完整副本。已发布结果可按原号读取。
+
+```sql
+SELECT p.release_id, p.edition, m.map_id, p.signup_version,
+       c.observed_signups, c.retained, c.pct
+FROM publication p JOIN account_snapshot m USING (edition)
+JOIN published_cell c USING (release_id)
+WHERE c.status='TOTAL' ORDER BY p.release_id;
+```
+
+### 2026-12-20 实测
+
+macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4，合成会员、真实 Parquet 及本地 DuckDB 文件。两次完整运行，在[脚本](verify.sh)末尾核对以下输出。另在独立临时库执行上面片段及查询，得到 `full / 1 / v1 / 20 / 3 / 3 / 100.0`。
+
+```text
+PASS unscoped local numbers counted 2/3; mixed-mode replay refused
+PASS duplicate/ambiguous links and wrong mode blocked; future map not used
+PASS missing web mapping: 0 web receipts, 0 web visits, MISSING_WEB, no denominator
+PASS 5 visits -> 007 x3, 7 x1, M x1; v1=3/3, v2=2/3, sealed empty=0/3
+PASS reopened releases: morning pending, full v1=3, revised v2=2, zero=0
+PASS v2 missing a link: fresh release blocked, saved report unchanged
+```
+
+原 D1、D3、D7、D14、D30 回归也通过。新增映射路径实测 App 和网页 D30。主键与行数不能证明上游归属正确，也无法发现同数改绑。账号回收复用、版本内换绑需要按访问时刻另做身份判定。未接真实身份服务、上游封存或 BI，未验证旧库迁移、大批量性能或盘中切换。
+
+参考 DuckDB 1.4 的[反连接示例](https://duckdb.org/docs/1.4/sql/query_syntax/from.html)、[主键与唯一约束](https://duckdb.org/docs/1.4/sql/constraints.html)、[事务回滚](https://duckdb.org/docs/1.4/sql/statements/transactions.html)和[读取 Parquet](https://duckdb.org/docs/1.4/data/parquet/overview.html)。

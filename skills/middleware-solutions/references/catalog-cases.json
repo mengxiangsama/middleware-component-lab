@@ -7761,6 +7761,74 @@
     "nearby": {"index_cues": ["查单回执缺主单堵住下一票"], "scenarios": ["carrier-create-unknown"]}
   },
   {
+    "question": "App 和网页都有一个叫 007 的用户，可能是两个人，D30 能直接按账号去重吗？",
+    "index_cues": [
+      "D30跨端本地账号重号"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/README.md",
+      "labs/duckdb-cohort-retention/accounts.py",
+      "labs/duckdb-cohort-retention/load.py",
+      "labs/duckdb-cohort-retention/publication.py",
+      "labs/duckdb-cohort-retention/verify_accounts.py",
+      "labs/duckdb-cohort-retention/verify.sh"
+    ]
+  },
+  {
+    "question": "同一会员 App 和网页账号不同，注册留存怎样把多次访问只算一次，又不把 007 和 7 合并？",
+    "index_cues": [
+      "注册留存同人多号与前导零"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/README.md",
+      "labs/duckdb-cohort-retention/accounts.py",
+      "labs/duckdb-cohort-retention/load.py",
+      "labs/duckdb-cohort-retention/publication.py",
+      "labs/duckdb-cohort-retention/verify_accounts.py",
+      "labs/duckdb-cohort-retention/verify.sh"
+    ]
+  },
+  {
+    "question": "网页的回访文件交齐了，有一个账号没查到会员归属，可以只算能匹配的那部分 D30 吗？",
+    "index_cues": [
+      "回访账号缺映射整件待统计"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/README.md",
+      "labs/duckdb-cohort-retention/accounts.py",
+      "labs/duckdb-cohort-retention/load.py",
+      "labs/duckdb-cohort-retention/publication.py",
+      "labs/duckdb-cohort-retention/verify_accounts.py",
+      "labs/duckdb-cohort-retention/verify.sh"
+    ]
+  },
+  {
+    "question": "修了网页账号归属，注册日和访问次数没动，为什么 D30 少了一个人，旧版还能查吗？",
+    "index_cues": [
+      "更正跨端账号归属后复核旧留存"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/README.md",
+      "labs/duckdb-cohort-retention/accounts.py",
+      "labs/duckdb-cohort-retention/load.py",
+      "labs/duckdb-cohort-retention/publication.py",
+      "labs/duckdb-cohort-retention/verify_accounts.py",
+      "labs/duckdb-cohort-retention/verify.sh"
+    ]
+  },
+  {
     "question": "11 月注册的会员算 D30，12 月小程序刚上线。App 和网页都交了，缺小程序还能算吗？",
     "index_cues": ["留存按观察日切换来源"],
     "scenarios": ["signup-cohort-retention"],

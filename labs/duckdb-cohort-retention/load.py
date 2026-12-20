@@ -6,6 +6,8 @@ from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from accounts import insert_mapped, mapping_for
+
 HERE = Path(__file__).parent
 REPORT = (HERE / "report.sql").read_text(encoding="utf-8")
 COLUMNS = [("edition", "INTEGER"), ("visit_day", "DATE"),
@@ -50,7 +52,7 @@ def initialize_calendar(db, spans):
     db.execute("COMMIT")
 
 
-def load_batch(db, manifest, path, *, received_on):
+def load_batch(db, manifest, path, *, received_on, map_id=None):
     """Use an idle, dedicated writer. Trust the manifest, not the arriving file."""
     m = manifest
     if (type(m.edition) is not int or m.edition < 1 or type(m.visit_day) is not date
@@ -75,6 +77,9 @@ def load_batch(db, manifest, path, *, received_on):
                 WHERE origin=? AND active_from<=? AND inactive_from>?
             """, [m.origin, m.visit_day, m.visit_day]).fetchone():
                 raise ValueError("source not scheduled for visit day")
+            # Check the edition and input mode even for an exact file retry.
+            if mapping_for(db, m.edition, received_on) != map_id:
+                raise ValueError("wrong account map")
             old = db.execute("""
                 SELECT row_count, digest, sealed_on FROM receipt
                 WHERE edition=? AND visit_day=? AND origin=?
@@ -91,7 +96,8 @@ def load_batch(db, manifest, path, *, received_on):
                 CREATE TEMP TABLE incoming AS
                 SELECT * FROM read_parquet(?, hive_partitioning=false)
             """, [str(snapshot)])
-            if [row[:2] for row in db.execute("DESCRIBE incoming").fetchall()] != COLUMNS:
+            expected = COLUMNS if map_id is None else COLUMNS[:-1] + [("local_id", "VARCHAR")]
+            if [row[:2] for row in db.execute("DESCRIBE incoming").fetchall()] != expected:
                 raise ValueError("wrong columns")
             counts = db.execute("""
                 SELECT count(*), count(*) FILTER (
@@ -101,7 +107,10 @@ def load_batch(db, manifest, path, *, received_on):
             """, key).fetchone()
             if counts != (m.row_count, 0):
                 raise ValueError("wrong count or partition")
-            db.execute("INSERT INTO visits BY NAME SELECT * FROM incoming")
+            if map_id is None:
+                db.execute("INSERT INTO visits BY NAME SELECT * FROM incoming")
+            else:
+                insert_mapped(db)
             db.execute("DROP TABLE incoming")
             db.execute("COMMIT")
             return "LOADED"

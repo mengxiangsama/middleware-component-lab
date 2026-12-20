@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | MySQL 按日完成标记 + 注册队列 | 可在同一数据库发布访问事实和当日的完成标记；允许早日数据断档后独立补齐 | [MySQL 实测](../../labs/mysql-cohort-retention/README.md) · [长表 SQL](../../labs/mysql-cohort-retention/retention.sql) |
 | DuckDB + 两端 Parquet | 访问明细分开交付，需要按版本检查缺交与跨端去重。需要可信清单和本地空间。 | [两端到齐再出数](#two-source-retention) · [核对命令与证据](../../labs/duckdb-cohort-retention/README.md) |
+| DuckDB 按来源映射本地账号 | 每端独立编号且有核准对照表。防止跨端重号、同人多号造成错算。需要保留映射版本和原件。 | [按归属核算 D30](#account-map) |
 | DuckDB 按观察日选择来源 | 小程序上线或网页停采，按预先确认的有效期确定应交端。需要固定排期和统一会员键。 | [上线、停采与来源断档](#source-calendar) |
 | DuckDB 按发布号保存留存 | 需要复核同日补交前的报表。要维护发布号并保存每期结果和回执。 | [早报与晚报](#published-retention) |
 | DuckDB + 全量注册快照 | 注册日期会更正或名单会撤人。保留各版文件及清单，按发布号复核。固定名单不需要多存副本。 | [注册换版实测](#signup-version) |
@@ -64,6 +65,16 @@ sh labs/duckdb-cohort-retention/verify.sh
 3. 用 [publish](../../labs/duckdb-cohort-retention/publication.py) 保存结果和有效回执。补交后要刷新，另用新号发布。[原号回看](#published-retention)仍取早报。来源排期变更需另建库核对，未验证旧库迁移或在线切换。
 
 在仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-17，macOS arm64、CPython 3.13.7、DuckDB 1.4.4 与真实 Parquet 文件，实测 D1、D3、D7、D14、D30。停采端残留访问若不筛选会算成 2/2，按排期得到 1/2。补交前后早晚报分别为 2/5 和 4/8。[最小示例、命令与输出](../../labs/duckdb-cohort-retention/README.md#source-calendar) · [切换和失败断言](../../labs/duckdb-cohort-retention/verify_calendar.py)。合成会员，未接真实采集或 BI。
+
+<a id="account-map"></a>
+
+## 两端都有账号 007，同一人又有多个号，D30 到底算几人？
+
+**先按来源和本地账号找到会员，再按会员去重。** 如果各端已经统一会员号，直接走[跨端文件核对](#two-source-retention)。只有端内号时，需要已确认的归属表。账号在同一版内会被回收或换绑时，先按访问时点核准归属，不能用今天的对照表回填历史。
+
+- 在批次导入前用 [DuckDB 绑定映射](../../labs/duckdb-cohort-retention/accounts.py)。每个访问版固定一份映射，保留文本前导零。[收件时](../../labs/duckdb-cohort-retention/load.py)按版本、来源和本地账号匹配。映射重号拒绝绑定，漏号整件回滚，缺端的队列仍是待统计。
+- 若文件写错，在核准后重交尚未入库的文件。若归属有误，换映射号和访问版，重新交齐各端，再用[新发布号](../../labs/duckdb-cohort-retention/publication.py)出报。旧报按原号复核。仅注册日变动时用[注册快照更正](#signup-version)。
+- 在仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-20，macOS arm64、DuckDB 1.4.4、真实 Parquet 文件。[五条访问的断言](../../labs/duckdb-cohort-retention/verify_accounts.py)表明直接比本地号只算到 2/3，按来源映射得到 3/3。修正一条归属后新版为 2/3，旧版仍为 3/3。见[接入、查账 SQL 和完整输出](../../labs/duckdb-cohort-retention/README.md#account-map)。合成数据，未验证真实账号归属或身份推断。
 
 <a id="signup-version"></a>
 ## 注册日期改了，访问明细没变，D30 为什么从 100% 变成 0%？
