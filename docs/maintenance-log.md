@@ -7058,3 +7058,11 @@ OpenAI 云电脑 Debian 13 x86_64、Python 3.12.16、SQLite 3.55.0。运行 `pyt
 **验证**　macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB、PyMySQL 1.1.2。运行 `sh labs/mysql-repeatable-reward-claim/verify.sh --before-send`，预解包两次和全新下载一次均通过。[实测与核对方法](../labs/mysql-repeatable-reward-claim/README.md#before-send-crash)记录发送子进程被 SIGKILL 后零 POST、零流水、仍为 110/10，撤回、换号和错误审批均未放行。两个恢复线程同号 POST 两次，余额和进度各观察到两个会话等待，最终一条流水、余额 5、进度 110/20。默认模式、`--void`、`--external`、`--external-void` 回归通过。仅验同一实例分库分账号、合成积分回环 HTTP 和测试审批。未接真实钱包、审批及跨主机调度。
 
 **检索与清理**　Skill 格式和链接、61 个场景及 1182 条标注用例通过。独立检索区分首发前退出和到账丢回包，另抽查报价拒绝不扣额度。未安装或调用客户端。本轮测试进程已退出，临时实例、数据、下载包和驱动已清理。未创建 Docker 资源，复核时一项网络 ID 变化，未干预。
+
+## 2026-12-20 11:00（北京时间）· CSV 运单增量区分不改和清空
+
+同步 main、根 README、Skill、组件入口、已有 CSV 字段校验与 JSON/ClickHouse 运单全量增量方案、近期提交。补供应商 CSV 的空值歧义及 Python 读端版本行为，参考 CPython 官方 csv 3.12、3.13 文档及 GitHub 上的标准库测试。
+
+OpenAI 云端 Debian 13 x86_64。运行 `python3 -B labs/python-csv-tracking-actions/verify.py -v`（CPython 3.12.16）、同版本 `PYTHONOPTIMIZE=1`，再 `python3.13 -B`（3.13.5）；各 2 项。QUOTE_NOTNULL 在 3.12.16 读取两种空为同一空串；3.13.5 配相同模式恢复 None 与空串，默认方式两版无差别。显式动作保留 000042、清掉旧号、换 000007，两版一致；坏动作、重复、缺列或未知包裹保留旧状态。仅真实 CSV 与内存候选，无 DB、Excel、生产承运商或并发交付。
+
+`git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1183 用例通过，无模型调用。临时 CSV、发现链接和空目录已清，无保留 PYC、JAR 增量或共享缓存改动；无 Docker/镜像/容器。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/387e09964a22e9b753e66b5a1c915ecc851b4da5)。
