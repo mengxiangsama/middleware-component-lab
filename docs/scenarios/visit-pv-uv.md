@@ -109,3 +109,11 @@ sh labs/mysql-visit-pv-uv/verify.sh
 先选口径：店铺会员用 `(shop_id, member_id)` 精确去重；跨店自然人需要可信统一 ID。直接拼接会把 (1,23) 与 (12,3) 合为一个。MySQL 8.0 实测两天共 8 次（未登录 2、登录 6）；登录中 2 次缺完整身份，已识别去重人数 3，不等于日 UV 相加的 4。不要把缺身份登录改成游客。
 
 [接入与运行](../../labs/mysql-visit-tenant-member-key/README.md) · [统计 SQL](../../labs/mysql-visit-tenant-member-key/report.sql) · [逐身份验证](../../labs/mysql-visit-tenant-member-key/check.py)
+
+<a id="mysql-channel-rollup"></a>
+
+## 首页分渠道统计，为什么未知渠道和总计都成了空？
+
+MySQL 的真实 NULL 渠道和 ROLLUP 总行都可产出 NULL，使用 `GROUPING(channel_code)` 单独标记。明细只展示渠道行，顶部取真实汇总行重新去重，不把 App 和 Web 的登录人数相加。未登录单列次数，不参与人数；加渠道条件后顶部也变成筛选范围内的汇总。
+
+[接入与运行实测](../../labs/mysql-visit-channel-rollup/README.md) · [按店和时间绑定的 SQL](../../labs/mysql-visit-channel-rollup/report.sql) · [核对断言](../../labs/mysql-visit-channel-rollup/check.py) · [隔离脚本](../../labs/mysql-visit-channel-rollup/verify.sh)。真实 MySQL 验证未知 2 次 1 人、全部 7 次 2 人；未接 Quick BI 或实际埋点。

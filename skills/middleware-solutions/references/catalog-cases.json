@@ -10286,5 +10286,21 @@
       "labs/duckdb-freight-positional-join/verify.py",
       "labs/duckdb-freight-positional-join/requirements.txt"
     ]
+  },
+  {
+    "question": "MySQL 首页按渠道统计时未知渠道和总计都是 NULL，如何区分并重算跨渠道登录人数？",
+    "index_cues": [
+      "MySQL首页渠道未知和总计都为空",
+      "ROLLUP按渠道展示总人数重新去重"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/mysql-visit-channel-rollup/README.md",
+      "labs/mysql-visit-channel-rollup/report.sql",
+      "labs/mysql-visit-channel-rollup/check.py",
+      "labs/mysql-visit-channel-rollup/verify.sh"
+    ]
   }
 ]
