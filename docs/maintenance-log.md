@@ -7315,3 +7315,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46；`sh labs/mysql-home-visit-day/verify.sh` 与 `PYTHONOPTIMIZE=1 sh labs/mysql-home-visit-day/verify.sh`。UTC 会话旧报表为 2/2/0，+09 为 5/3/1；固定北京时间整数范围后均为 4 次 / 2 位登录用户 / 1 次游客。零点含、次日零点排除，默认实例名字时区缺规则得 NULL。
 - 范围：本地合成埋点和真实 MySQL，不包含采集完成度、Quick BI、ClickHouse 或历史时区规则。Skill 结构、原生发现正反例和检索回归通过（61 个索引场景、1270 条检查），未调用模型。
 - 清理：两次回环实例均退出，数据目录及本次发行包与依赖已删除。JAR 基线不变，无 Docker 和镜像，没有动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3386ec6d6bf9e920c424b5a445fea246c7d29945)。
+
+## 2026-12-21 02:30（北京时间）· 原流已清空，两笔支付积分没到账该从哪查？
+
+**选题**　[支付积分核对](scenarios/paid-order-reward.md#reward-archive)的在线版本在原流缺号时必须停止。本轮接续待办的独立留档。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4678ed928ed5fa2f42b8011b1d436818b5c09639)在过期前封存连续区间，在独立 SQLite 库登记回执。原文过期后比对当时的支付清单与当前账本，保留争议和清单外订单。
+
+**联调**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。按[命令与输出](../labs/nats-jetstream-sqlite/README.md#reward-archive)运行。测试流把保留期和去重窗口同时缩短到一秒。实际等到两条原文均查不到，待处理归零，在线核查和迟到封存都失败。重开独立回执库，查到 B 在原区间缺席，C 已发布但未入账。C 单独修复重发两次只加 100 分，账本共 200 分。当前匹配无法证明原序号 2 被消费。仅用合成订单和同机单节点，未验真实审批、混批、异地灾备或断电。
+
+**回归与检索**　归档三项各跑三次，全包及竞态检测各 20 项顶层测试通过，`go vet` 和模块校验通过。分别移除文件回执核对、清单绑定、序号核对或改为覆盖旧件的四份错误副本均被测试拦截。Skill 格式、链接、61 个场景及 1273 条标注通过。按流程区分已付积分、未付到期提醒和人工补发，未安装或调用客户端。服务已退出，临时流、账本、归档副本和专用 Go 目录已清理，未创建 Docker 资源或 JAR。
