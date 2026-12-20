@@ -7066,3 +7066,11 @@ OpenAI 云电脑 Debian 13 x86_64、Python 3.12.16、SQLite 3.55.0。运行 `pyt
 OpenAI 云端 Debian 13 x86_64。运行 `python3 -B labs/python-csv-tracking-actions/verify.py -v`（CPython 3.12.16）、同版本 `PYTHONOPTIMIZE=1`，再 `python3.13 -B`（3.13.5）；各 2 项。QUOTE_NOTNULL 在 3.12.16 读取两种空为同一空串；3.13.5 配相同模式恢复 None 与空串，默认方式两版无差别。显式动作保留 000042、清掉旧号、换 000007，两版一致；坏动作、重复、缺列或未知包裹保留旧状态。仅真实 CSV 与内存候选，无 DB、Excel、生产承运商或并发交付。
 
 `git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1183 用例通过，无模型调用。临时 CSV、发现链接和空目录已清，无保留 PYC、JAR 增量或共享缓存改动；无 Docker/镜像/容器。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/387e09964a22e9b753e66b5a1c915ecc851b4da5)。
+
+## 2026-12-20 12:00（北京时间）· Bash 清单进程替换与失败退出
+
+同步 main、根 README、组件入口、Skill、近期提交及已有 findutils/zstd 管道、清单核对教程。补不是管道成员的进程替换：完整字节一致也会掩盖生成命令非零退出。参考 Debian 收录的 GNU Bash 手册及 GNU cmp 退出状态说明。
+
+OpenAI 云端 Debian 13 x86_64，Bash 5.2.37、GNU diffutils 3.10、coreutils 9.7。运行 `timeout 12 bash labs/bash-shipment-process-substitution/verify.sh` 连续 3 次。开 pipefail 的反例中 cmp 为 0、生成方为 17；显式等待并暂存后，17、内容错配 1、输入读取错 2 均保留旧一票。生成成功且比对一致时才发布恰好两票。真实本机进程和文件，合成来源，无实际封账、并发发布或断电验证。
+
+`git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1184 用例通过，无模型调用。候选目录、夹具与项目发现链接均清理；无 JAR 增量、Docker/镜像/容器或共享缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fa8efa276b50edc324823fa3275417458261eec2)。
