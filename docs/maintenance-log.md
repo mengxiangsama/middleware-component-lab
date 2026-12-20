@@ -7250,3 +7250,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　OpenAI 管理 Linux x86_64，Go 1.27.5。样例目录中 `go test -count=3 -timeout 12s -v` 与 `go test -race -count=1 -timeout 12s -v` 均通过。真实 Ticker.Stop 不向通道发停止通知；改用 context 后，检查中取消会退出 Worker 并保留已发布 v1，未验候选 v2 不发布；首次 tick 前取消不执行检查。未联调真实数据库、容器关停、持久发布或多 Worker。
 
 **检查与清理**　Skill 格式、项目发现正反例、同步并发更新后，实验文件校验值不变，复跑 61 场景 / 1250 条目录通过，不调用模型。校验后的 Go 工具链和本轮独立缓存、运行目录、临时入口已移除；无 Docker、镜像或新 JAR，与基线一致，不触碰用户设备和共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/14e18c00f5b26d811898fed8ff90bba7b9b28559)。
+
+## 2026-12-20 21:30（北京时间）· 同名上级换挂后，哪些商品预览还能确认？
+
+**选题**　[类目确认](scenarios/catalog-category-approval.md#ancestor-release)已有版本校验，仍缺目录发布时的联动。只比直属父级的临时对照会错误确认球星卡。另复现 SQLite 给缺编号根分配 1，使子节点误连。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e97e10fbe11ad86bfb49f00a03edf096c856fc6)改为[拒绝缺失编号](../labs/sqlite-category-path-audit/README.md#staging-id)，沿用递归查询并在原四列后返回有效 ID 链。首次发布建立版本基线，之后仅推进路径变化的叶子。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、scikit-learn 1.8.0、PyMySQL 1.1.2 和 MySQL 8.4.13。按[复现步骤](../labs/mysql-catalog-category-approval/README.md#ancestor-release)两次运行 `python3 -B labs/mysql-catalog-category-approval/verify_tree.py`。球星卡规则 8→9→10，确认等锁后被拒，移回仍需重做，玩具旧预览可用。新预览重送只写一次。另验整版回滚、同版冲突、两个叶子同步变更及迟到发布等锁后拒绝。SQLite 原审计与 MySQL 原确认回归通过。范围限固定小目录和合成商品，未验增删、规则继承、生产授权及分类质量。
+
+**检索与清理**　Skill 格式、链接、61 个场景和 1254 条标注用例通过。独立按流程检索，区分目录换挂、空号误连、Java 草稿和标题搜索。未安装或调用客户端。进程均退出，五个隔离 MySQL 容器、临时依赖与对照副本已清理，已有镜像保留。
