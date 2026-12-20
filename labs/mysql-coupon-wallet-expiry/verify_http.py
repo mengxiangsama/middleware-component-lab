@@ -11,7 +11,7 @@ import time
 import pymysql
 
 from verify_live import issue, revision
-from wallet_http import WalletAPI, WalletView
+from wallet_http import BoundedWalletView, WalletAPI, WalletView
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -21,7 +21,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         # Synthetic identities for this fixture only. No account in the query string.
         session = self.headers.get("X-Lab-Session")
-        account = {"a": 210, "b": 220, "other-login": 210}.get(session)
+        account = {"a": 210, "b": 220, "other-login": 210, "busy": 230}.get(session)
         if account is None:
             status, body = 401, {"error": "LOGIN_REQUIRED"}
         else:
@@ -196,3 +196,86 @@ def exercise_http(cfg):
         apply(view.first("b", "history"))
         assert view.items == [[85, "EXPIRED"], [83, "USED"]] and view.totals == (1, 4)
         print("PASS HTTP switch ignored old first; no write at expiry -> history 409 -> [85,83], 1/4")
+
+        exercise_churn(writer, w, issued, server)
+
+
+def exercise_churn(writer, w, issued, server):
+    w.execute("INSERT INTO wallet_revision(account_id) VALUES (230)")
+    for number in range(51, 56):
+        issue(w, 230, number, issued)
+    view = BoundedWalletView()
+    statuses = []
+
+    def swap(used, new):
+        before = revision(w, 230)
+        writer.begin()
+        w.execute("""UPDATE coupon_issue SET status=1
+                     WHERE account_id=230 AND issue_id=%s AND status=0""", (used,))
+        assert w.rowcount == 1
+        issue(w, 230, new, issued)
+        writer.commit()
+        assert revision(w, 230) == before + 2
+
+    def deliver(request, expected):
+        status, body = send(server, request)
+        statuses.append(status)
+        outcome = view.receive(request, status, body)
+        assert outcome == expected, (outcome, expected)
+        if outcome == "reloading":
+            assert not view.items and view.cursor is view.totals is None
+            restart = view.pending
+            assert restart is not None and restart.cursor is None
+            assert view.receive(request, status, body) == "ignored" and view.pending is restart
+            deliver(restart, "applied")
+
+    deliver(view.first("busy", "available"), "applied")
+    assert ids(view.items) == [55, 54] and view.totals == (5, 0)
+    swap(51, 56)
+    deliver(view.more(), "reloading")
+    assert ids(view.items) == [56, 55] and view.totals == (5, 1)
+    deliver(view.more(), "applied")
+    assert ids(view.items) == [56, 55, 54, 53]
+
+    # The original tail is already on its way when the user retries the same cursor.
+    slow = view.more()
+    with delayed(server, slow) as late:
+        swap(52, 57)
+        deliver(view.more(), "paused")
+        assert view.pending is view.scope is view.cursor is view.totals is None and not view.items
+    status, body = late.result()
+    assert status == 200 and body["items"] == [[52, "AVAILABLE"]]
+    assert view.receive(slow, status, body) == "ignored"
+    assert view.pending is view.cursor is view.totals is None and not view.items
+    assert view.notice == "券包发生变化，请稍后手动刷新"
+    try:
+        view.more()
+    except ValueError as exc:
+        assert str(exc) == "no next page"
+    else:
+        raise AssertionError("automatic pagination must stop")
+    assert statuses == [200, 409, 200, 200, 409]
+    print("PASS busy wallet 200/409/200/200/409 -> one auto first, paused; late 200 [52] ignored")
+
+    deliver(view.first("busy", "available"), "applied")
+    assert view.notice is None
+    for _ in range(2):
+        deliver(view.more(), "applied")
+    w.execute("""SELECT issue_id FROM coupon_issue WHERE account_id=230 AND status=0
+                 ORDER BY issued_at DESC, issue_id DESC""")
+    assert ids(view.items) == [row[0] for row in w.fetchall()] == [57, 56, 55, 54, 53]
+    assert view.totals == (5, 2) and view.pending is view.cursor is None
+    print("PASS manual refresh -> [57,56,55,54,53], 5/2; matches MySQL")
+
+    # A new visit gets one restart. Switch tabs before that automatic first page lands.
+    deliver(view.first("busy", "available"), "applied")
+    swap(53, 58)
+    current = view.more()
+    assert view.receive(current, *send(server, current)) == "reloading"
+    auto = view.pending
+    with delayed(server, auto) as late:
+        deliver(view.first("busy", "history"), "applied")
+    assert late.result()[0] == 200 and view.receive(auto, *late.result()) == "ignored"
+    deliver(view.more(), "applied")
+    assert ids(view.items) == [53, 52, 51] and view.totals == (5, 3) and view.cursor is None
+    print("PASS new visit can restart; tab switch ignores late auto first, history=[53,52,51]")

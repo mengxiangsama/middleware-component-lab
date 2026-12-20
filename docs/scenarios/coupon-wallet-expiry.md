@@ -20,7 +20,7 @@
 | 展示承诺 | 选择和代价 |
 | --- | --- |
 | 本次列表和两个角标一致 | 用 [单条分类查询](../../labs/mysql-coupon-wallet-expiry/wallet.sql)和 [read_slice](../../labs/mysql-coupon-wallet-expiry/live_page.py) 一次返回。无需版本表，空页也保留总数。若需分开查，可在同一短事务里复用一致性读和查询时点。 |
-| 连续翻页遇变化就刷新 | 允许放弃旧列表时，增加[账户版本和触发器](../../labs/mysql-coupon-wallet-expiry/revision.sql)。每次续页同时检查版本与上次读取的最近到期时间。多一次版本维护，热门账户写入会竞争，持续变更时可能反复刷新。 |
+| 连续翻页遇变化就刷新 | 允许放弃旧列表时，增加[账户版本和触发器](../../labs/mysql-coupon-wallet-expiry/revision.sql)。每次续页同时检查版本与上次读取的最近到期时间。多一次版本维护，热门账户写入会竞争，持续变更时可[限制自动重读](#bounded-refresh)。 |
 | 要求多次请求始终看到同一份历史结果 | 另做冻结明细或可重建版本的快照。当前版本号只能识别变化，不能读回旧内容，未验证此方案。 |
 
 在券包查询服务调用 `live_page`。从认证上下文取账户，服务端保存续页状态。遇 `RefreshRequired` 丢弃两页签旧内容和计数，重新取首页，禁止把新结果接到旧列表尾部。只要有一张可用券到期，即使没有数据库写入，也要刷新历史页。下单另查[限品金额与锁后有效期](coupon-scoped-threshold.md)。
@@ -37,3 +37,13 @@
 - 查询服务从认证上下文取会话和账户。[WalletAPI](../../labs/mysql-coupon-wallet-expiry/wallet_http.py) 用不透明句柄查回续页位置，交给 [MySQL 查询层](../../labs/mysql-coupon-wallet-expiry/live_page.py)检查版本与到期时间。进程丢失状态后需要重读首页。多实例若频繁切换节点，先评估能否接受这种刷新成本。
 - 页面在刷新、切换账户或页签时撤销旧请求的显示资格。当前续页收到 `409 REFRESH_REQUIRED` 才清旧列表、两个计数和游标，重新取首页。晚到的成功不能追加，晚到的失效也不能清屏。重试同一游标只接收最后一次请求的结果。下单资格仍需[重新校验](coupon-scoped-threshold.md)。
 - [复现命令与实测记录](../../labs/mysql-coupon-wallet-expiry/README.md#http-cursor) · [HTTP 时序断言](../../labs/mysql-coupon-wallet-expiry/verify_http.py) · [启动入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py)。2026-12-19 在本机回环 HTTP 和 MySQL 8.4.13 实测，旧尾页 `[41]` 未混入新列表，最终为 `[44,43,42]`。单进程、单活动页签，未测真实移动端、身份认证或多节点游标共享。
+
+<a id="bounded-refresh"></a>
+## 领券和用券接连发生，券包一翻页就自动跳回首页
+
+**解决什么业务问题？** 续页发现列表变化就重读首页，写入频繁时，用户看到的可用总数没变，却一直翻不到底。
+
+**建议怎么使用？** 如果接受重新浏览最新券包，限制为每次打开、切换或手动刷新后最多自动回首页一次。只看一屏用[一次查询](#live-pages)。不接受自动跳回时用[普通页面](#http-cursor)在首次失效后等用户刷新。如果必须读完打开时的原清单，需另存快照，库内没有这个验证。
+
+- MySQL [账户版本与到期检查](../../labs/mysql-coupon-wallet-expiry/live_page.py)决定能否续查。页面保留 [BoundedWalletView](../../labs/mysql-coupon-wallet-expiry/wallet_http.py)，只有当前请求的 `409 REFRESH_REQUIRED` 才走刷新流程。首次 `reloading` 只发送已生成的 `pending`。首页和后续页成功都不重置次数。再次失效返回 `paused`，清空列表、角标与游标，提示稍后手动刷新。迟到响应不能改回旧列表。
+- [运行入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py) · [两次换券、暂停和恢复断言](../../labs/mysql-coupon-wallet-expiry/verify_http.py) · [接入步骤和证据](../../labs/mysql-coupon-wallet-expiry/README.md#bounded-refresh)。2026-12-20 在 macOS arm64、Python 3.13.7 回环 HTTP 和 MySQL 8.4.13 验证。自动重读一次后再次失效，迟到的 #52 没有显示。写入停止后手动刷新，三页得到 `[57,56,55,54,53]`，可用/历史为 5/2。仅覆盖页面状态和真实查询，未测真实手机界面或多端限流。只读刷新无需反向核销，活动余量看[领券配额](coupon-claim-quota.md)，下单用券看[结算资格](coupon-scoped-threshold.md)。

@@ -4770,6 +4770,66 @@
     "evidence": ["labs/mysql-poi-shipment-detail-export/README.md", "labs/mysql-poi-shipment-detail-export/Export.java"]
   },
   {
+    "question": "领券用券太频繁，券包一翻页就自动跳到开头，怎样限制重读次数？",
+    "index_cues": [
+      "券包翻页反复跳回首页"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_docker.py"
+    ]
+  },
+  {
+    "question": "券包自动刷新成功又翻了一页，再失效时怎么停住，让用户主动重试？",
+    "index_cues": [
+      "券包连续失效暂停自动加载"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_docker.py"
+    ]
+  },
+  {
+    "question": "券包停止加载后，慢请求又带回一张已用券，怎样保持提示并在写入稳定后看全？",
+    "index_cues": [
+      "券包暂停后手动刷新看全"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_docker.py"
+    ]
+  },
+  {
+    "question": "可用券正在自动重读首页，此时换到历史列表，怎样避免新页签被覆盖？",
+    "index_cues": [
+      "券包自动刷新时切换页签"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_http.py",
+      "labs/mysql-coupon-wallet-expiry/verify_docker.py"
+    ]
+  },
+  {
     "question": "券包服务丢了续页位置，下拉时接口又返回第一页，怎样避免重复拼接并重新取回角标？",
     "index_cues": [
       "券包续页游标丢失"

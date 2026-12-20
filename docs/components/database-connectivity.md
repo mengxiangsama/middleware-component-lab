@@ -319,7 +319,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [发货对账班次回执](../../labs/mysql-shipment-shift-coverage/README.md)：以独立计划为左表，真实区分到期缺回执、已报为零和待完成，补跑回原班次。联动告警见[发货对账按班次独立采集](../scenarios/shipment-reconciliation-freshness.md#shift-monitor)，按仓核对开班时间、宽限截止和输入版本。需要[按已到期班次显示差异](../scenarios/shipment-reconciliation-freshness.md#latest-due)时，先选计划再看回执，缺报留空。动态改班见[按开班时间切换版本](../scenarios/shipment-reconciliation-freshness.md#schedule-cutover)和[清单与监控交接](../scenarios/shipment-reconciliation-freshness.md#schedule-handover)。 另见[补报后的截止审计](../scenarios/shipment-reconciliation-freshness.md#deadline-observation)。
 
-[券包计数、到期与翻页刷新](../scenarios/coupon-wallet-expiry.md#live-pages)按统一 UTC 时间分类。[MySQL 实测](../../labs/mysql-coupon-wallet-expiry/README.md#live-pages)覆盖列表和角标一次读出、同量换券及无写入到期。[券包 HTTP 续页](../scenarios/coupon-wallet-expiry.md#http-cursor)还要处理游标丢失与响应乱序，见[回环请求与检查结果](../../labs/mysql-coupon-wallet-expiry/README.md#http-cursor)。
+[券包计数、到期与翻页刷新](../scenarios/coupon-wallet-expiry.md#live-pages)按统一 UTC 时间分类。[MySQL 实测](../../labs/mysql-coupon-wallet-expiry/README.md#live-pages)覆盖列表和角标一次读出、同量换券及无写入到期。[券包 HTTP 续页](../scenarios/coupon-wallet-expiry.md#http-cursor)还要处理游标丢失与响应乱序，见[回环请求与检查结果](../../labs/mysql-coupon-wallet-expiry/README.md#http-cursor)。[领券、用券频繁导致反复跳回首页](../scenarios/coupon-wallet-expiry.md#bounded-refresh)时，见[一次自动刷新与手动恢复实测](../../labs/mysql-coupon-wallet-expiry/README.md#bounded-refresh)。
 
 [发货主单全量导出](../scenarios/shipment-header-pagination.md#xlsx-parent-pages)逐页查单，每单重置明细游标。[发货 XLSX 大单明细分块](../../labs/mysql-poi-shipment-detail-export/README.md)：在同一个只读快照内，用账户、父单和唯一明细 ID 的索引续查，再交给 POI，区分明细查询上限与写入窗口。只按运单对账时，见[同一账户百万运单分表实测](../scenarios/shipment-header-pagination.md#waybill-snapshot)，独立扫描源数据后对比文件有序摘要。
 

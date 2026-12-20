@@ -105,3 +105,27 @@ class WalletView:
         self.totals = (body["available"], body["history"])
         self.cursor = body["cursor"]
         return "applied"
+
+
+class BoundedWalletView(WalletView):
+    """Allow one automatic restart per visit, even across successful page loads."""
+
+    def clear(self):
+        super().clear()
+        self.notice = None
+
+    def first(self, session, tab):
+        # Only an explicit open, switch or manual refresh gets a fresh allowance.
+        self._can_restart = True
+        return super().first(session, tab)
+
+    def receive(self, request, status, body):
+        outcome = super().receive(request, status, body)
+        if outcome != "refresh":
+            return outcome  # Includes stale and already consumed responses.
+        if request.cursor is None or not self._can_restart:
+            self.notice = "券包发生变化，请稍后手动刷新"
+            return "paused"
+        self._can_restart = False
+        super().first(request.session, request.tab)  # Do not reset on automatic reload.
+        return "reloading"  # Dispatch the new pending request once.

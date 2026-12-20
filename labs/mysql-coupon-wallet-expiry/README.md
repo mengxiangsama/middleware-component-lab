@@ -93,7 +93,7 @@ PASS no write, #65 expired: both cursors refresh, totals 2/2 -> 1/3, stored=0
 python3 -B labs/mysql-coupon-wallet-expiry/verify_docker.py
 ```
 
-[入口](verify_docker.py)先回归原查询，再运行 [HTTP 用例](verify_http.py)。用两个合成账户，在回环随机端口发真实 GET 请求，查询本轮隔离的 InnoDB。用事件在 SQL 连接关闭后、HTTP 发送前暂停指定响应，无需猜测网络延迟。2026-12-19 在 macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13（镜像 ID 前缀 `eafc133d1af3`）用两个全新实例复测通过。核对上文五项回归、以下三行、`Removed` 和退出码 0。
+[入口](verify_docker.py)先回归原查询，再运行 [HTTP 用例](verify_http.py)。本节用两个合成账户，在回环随机端口发真实 GET 请求，查询本轮隔离的 InnoDB。用事件在 SQL 连接关闭后、HTTP 发送前暂停指定响应，无需猜测网络延迟。2026-12-19 在 macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13（镜像 ID 前缀 `eafc133d1af3`）用两个全新实例复测通过。核对上文五项回归、以下三行、`Removed` 和退出码 0。
 
 ```text
 PASS HTTP missing/unknown/wrong scope -> 409; store loss -> clear + first; late 409 ignored
@@ -107,9 +107,56 @@ PASS HTTP switch ignored old first; no write at expiry -> history 409 -> [85,83]
 | #41 被用掉并在同一事务发 #44，旧尾页晚到 | 旧位置续读返回 409。若直接追加旧结果会得到 `[44,43,41]`。实测新首页和 3/2 计数保持不变，续读只补 #42。同参数旧回调先到、后到及重复交付均未多加一张。 |
 | 切到账户 B 历史页后账户 A 首页才返回。随后 #85 自然到期 | 历史页保持 `[83,82]`。从设定到期时间后到续读之间版本不变，续页仍返回 409。刷新后首张为 `[85,"EXPIRED"]`，可用/历史从 2/3 变成 1/4。 |
 
-HTTP 使用标准库测试服务器和合成登录映射。未验证生产认证、移动客户端、网络断连、数据库故障、多节点共享、进程重启或高频变更下的刷新次数。替换游标表只验证状态丢失。不要将测试服务器对外开放。
+HTTP 使用标准库测试服务器和合成登录映射。未验证生产认证、移动客户端、网络断连、数据库故障、多节点共享、进程重启或高频变更下的刷新次数。替换游标表只验证状态丢失。后续[连续失效与手动恢复](#bounded-refresh)单独记录。不要将测试服务器对外开放。
 
 参考 [Python HTTP 服务](https://docs.python.org/3.13/library/http.server.html)、[HTTP 客户端](https://docs.python.org/3.13/library/http.client.html)、[CPython 3.13.7 HTTP 测试](https://github.com/python/cpython/blob/v3.13.7/Lib/test/test_httpservers.py)和 [RFC 9110 的 409 语义](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.10)。
+
+<a id="bounded-refresh"></a>
+## 券包翻页总跳回第一屏，怎样限制自动刷新
+
+**解决什么业务问题？** 用户一边用券一边领券，每次可用总数都是五张。第二页的游标失效，程序自动重读首页。首页成功后若把自动重试次数归零，再翻页又会回到开头。即使中间成功追加了一页，也可能一直读不到尾页。
+
+**建议怎么使用？** 在[允许重新开始的实时券包](../../docs/scenarios/coupon-wallet-expiry.md#bounded-refresh)里，把一次自动重读机会留给偶发冲突。同一次浏览再次失效时清掉不完整结果，提示用户稍后手动刷新。若产品不接受自动跳回，直接用 [WalletView](wallet_http.py) 在首次 `refresh` 后等用户操作。一屏能放下全部券时用[单条查询](#live-pages)即可。
+
+### 接到现有列表页
+
+沿用[回环示例的接口](#http-cursor)和[版本表](revision.sql)。发券和用券都要在各自的事务里更新账户版本。[查询层](live_page.py)在同一条 SQL 读版本、列表、计数和到期信息。新请求发现不能续读时，API 返回 `409 REFRESH_REQUIRED`。成功返回的首页只说明该次读取成功。
+
+在页面的串行事件循环中保留一个 [BoundedWalletView](wallet_http.py) 实例，退出登录时调用 `clear()`。请求回调带回创建时的原对象。以下动作由[可执行用例里的 exercise_churn](verify_http.py)演示。
+
+| 页面事件 | 接入动作 |
+| --- | --- |
+| 用户打开、主动刷新或切换页签 | 用当前登录上下文发送 `view.first(session, tab)` 返回的请求。此时才重新允许一次自动重读。继续下拉仅在有游标时调用 `view.more()`。 |
+| 回调调用 `view.receive(request, status, body)`，返回 `applied` 或 `ignored` | 前者展示新数据，后者不更新画面也不发请求。相同参数的旧请求、重复回调和切换前的回包都要先做这一步。 |
+| 返回 `reloading` | 旧明细、角标和游标已经清空。在本次回调中只派发一次准备好的 `view.pending`。不要再调用 `first()`，也不要在成功时重建页面对象。 |
+| 返回 `paused` | 停止自动加载，显示 `view.notice` 的“券包发生变化，请稍后手动刷新”。无待发请求，直接调 `more()` 会被拒绝。用户主动刷新才重新取首页。 |
+| 其他错误 | `503` 的 `retry` 表示读失败，可交给用户重试。不要把它或任意其他 409 接到自动重读分支。超时重试若启用，需另设总耗时和次数上限。 |
+
+这是只读恢复，不应补发优惠券或撤销已用记录。自动重读限制只在当前页面实例内生效，无法控制用户连续手动刷新、多设备或代理重发。要求写入不停时也能翻完打开时那份清单，需要额外保存快照，本例未实现。
+
+### 从仓库根目录复现
+
+按[本机复现与核对](#live-pages)准备 Python 3.10+、PyMySQL 1.1.2、本机 Docker 和已有 `mysql:8.4`。已具备依赖时运行下列命令，无须连接业务库。Linux 的 `verify.sh` 不包含 HTTP 断言。
+
+```sh
+python3 -B labs/mysql-coupon-wallet-expiry/verify_docker.py
+```
+
+2026-12-20，macOS 26.5 arm64、Docker Desktop 引擎 27.3.1、MySQL 8.4.13/InnoDB（镜像 ID 前缀 `eafc133d1af3`）、CPython 3.13.7、PyMySQL 1.1.2。在两个全新实例上执行最终代码，原查询与 HTTP 用例均通过。核对以下三行、对应容器的 `Removed` 和退出码 0。
+
+```text
+PASS busy wallet 200/409/200/200/409 -> one auto first, paused; late 200 [52] ignored
+PASS manual refresh -> [57,56,55,54,53], 5/2; matches MySQL
+PASS new visit can restart; tab switch ignores late auto first, history=[53,52,51]
+```
+
+1. 账户 230 每页两张，首页 `[55,54]`，可用/历史为 5/0。另一连接把 #51 标为已用并发放 #56，续页失效。自动首页变为 `[56,55]` 和 5/1，继续读到 `[54,53]`。重复交付第一次 409 没有再次派发。
+2. 暂扣已查出 #52 的尾页响应。用掉 #52 并发放 #57，重试原位置再次收到 409。两次换券各让版本增加 2。上面的五个状态对应当前请求，另有一条迟到的 200。它没有恢复 #52，也没有清掉暂停提示。在临时副本中让自动刷新也调用公开的 `self.first(...)`，第二次冲突又返回 `reloading`，暂停断言如期失败。
+3. 停止写入后手动刷新，提示清除。三页拼接与独立查询 `SELECT issue_id FROM coupon_issue WHERE account_id=230 AND status=0 ORDER BY issued_at DESC, issue_id DESC` 逐项相同。该夹具没有到期日，实际分类仍须检查到期时间。另一次打开后用 #53 换 #58，在自动首页返回前切到历史，迟到首页未覆盖历史三张。
+
+运行的是单进程 Python 页面状态与回环 HTTP、真实 MySQL 事务。写入按指定顺序交错，没有做持续压测。未验证移动端渲染、生产登录、实际核销或跨节点状态共享。
+
+参考 [MySQL 8.4 一致性读](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)、[触发器示例](https://dev.mysql.com/doc/refman/8.4/en/trigger-syntax.html)、[8.4.13 版本文件](https://github.com/mysql/mysql-server/blob/mysql-8.4.13/MYSQL_VERSION)和 [Python HTTP 客户端示例](https://docs.python.org/3.13/library/http.client.html#examples)。
 
 ## Linux 入口与原分类验证
 
