@@ -117,3 +117,11 @@ sh labs/mysql-visit-pv-uv/verify.sh
 MySQL 的真实 NULL 渠道和 ROLLUP 总行都可产出 NULL，使用 `GROUPING(channel_code)` 单独标记。明细只展示渠道行，顶部取真实汇总行重新去重，不把 App 和 Web 的登录人数相加。未登录单列次数，不参与人数；加渠道条件后顶部也变成筛选范围内的汇总。
 
 [接入与运行实测](../../labs/mysql-visit-channel-rollup/README.md) · [按店和时间绑定的 SQL](../../labs/mysql-visit-channel-rollup/report.sql) · [核对断言](../../labs/mysql-visit-channel-rollup/check.py) · [隔离脚本](../../labs/mysql-visit-channel-rollup/verify.sh)。真实 MySQL 验证未知 2 次 1 人、全部 7 次 2 人；未接 Quick BI 或实际埋点。
+
+<a id="epoch-home-day"></a>
+
+## 同一批首页明细换个 MySQL 连接，凌晨访问为什么少算？
+
+埋点列已是 Unix 秒时，不把 `DATE(FROM_UNIXTIME(...))` 的会话日期当作报表日期。由看板入口按北京时间换算本日和次日零点为整数，查询原始秒列的 `[起始, 结束)`。区别于上面的 UTC DATETIME 明细查询；列类型不同不要混接。已按 IANA 名称计算但 MySQL 时区表不可用时，NULL 不等于没有访问。
+
+[接入与验收](../../labs/mysql-home-visit-day/README.md) · [统计 SQL](../../labs/mysql-home-visit-day/report.sql) · [启动](../../labs/mysql-home-visit-day/verify.sh) · [边界和真实双会话断言](../../labs/mysql-home-visit-day/check.py)。2026-12-21，MySQL 8.0.46 隔离数据：旧 SQL 在 UTC/+09 会话分别为 2/2/0 和 5/3/1，两处正确值都是总访问 4、登录人数 2、游客访问 1。未连接 Quick BI 或真实采集；报表空日是否可显示零，另看[采集完成](#coverage-gate)。

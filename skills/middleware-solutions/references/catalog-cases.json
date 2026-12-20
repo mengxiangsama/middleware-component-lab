@@ -11678,5 +11678,21 @@
       "labs/prometheus-rules/verify_authority.py",
       "labs/prometheus-rules/roster-authority.test.yml"
     ]
+  },
+  {
+    "question": "MySQL 首页埋点是 Unix 秒，FROM_UNIXTIME 换连接后凌晨统计不一致，如何固定北京时间边界？",
+    "index_cues": [
+      "MySQL首页访问用FROM_UNIXTIME换连接时区少算",
+      "首页Unix秒用北京时间零点整数范围"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/mysql-home-visit-day/README.md",
+      "labs/mysql-home-visit-day/check.py",
+      "labs/mysql-home-visit-day/report.sql",
+      "labs/mysql-home-visit-day/verify.sh"
+    ]
   }
 ]
