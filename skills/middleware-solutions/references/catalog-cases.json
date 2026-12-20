@@ -8255,6 +8255,30 @@
     ]
   },
   {
+    "question": "循环领奖的发送进程刚拿到资格就挂了，积分请求还没发出去，查原号 404 能改成待发吗？",
+    "index_cues": ["领奖首发前进程被杀", "积分查无记录能否重置待发"],
+    "scenarios": ["repeatable-reward-claim"],
+    "evidence": ["labs/mysql-repeatable-reward-claim/README.md", "labs/mysql-repeatable-reward-claim/verify_before_send.py"]
+  },
+  {
+    "question": "领奖一直卡在 110/10，两个恢复 Worker 都拿到了同一份补发批准，会给会员加两次分吗？",
+    "index_cues": ["积分双Worker并发补发"],
+    "scenarios": ["repeatable-reward-claim"],
+    "evidence": ["labs/mysql-repeatable-reward-claim/README.md", "labs/mysql-repeatable-reward-claim/verify_before_send.py"]
+  },
+  {
+    "question": "循环任务的积分补发批了 5 分，有人想重试 6 分或者换发放号，哪里拦？",
+    "index_cues": ["领奖补发审批与原积分不符"],
+    "scenarios": ["repeatable-reward-claim"],
+    "evidence": ["labs/mysql-repeatable-reward-claim/README.md", "labs/mysql-repeatable-reward-claim/verify_before_send.py"]
+  },
+  {
+    "question": "两个积分确认都成功，怎样避免同一笔领奖连跳两轮？",
+    "index_cues": ["领奖重复确认只推进一轮"],
+    "scenarios": ["repeatable-reward-claim"],
+    "evidence": ["labs/mysql-repeatable-reward-claim/README.md", "labs/mysql-repeatable-reward-claim/verify_before_send.py"]
+  },
+  {
     "question": "积分运营撤回后Worker又来抢发送资格，查询原号404能不能算撤回成功？",
     "index_cues": [
       "积分撤回和Worker抢发送资格",

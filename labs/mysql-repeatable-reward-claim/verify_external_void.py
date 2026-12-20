@@ -19,7 +19,7 @@ from verify_external import DDL, call, complete, make_handler, reject_cross_read
 HERE = Path(__file__).resolve().parent
 
 
-def exercise(cfg, _data):
+def prepare(cfg):
     claim_cfg = dict(cfg, user="lab_claim", password=secrets.token_hex(18))
     wallet_cfg = dict(cfg, user="lab_points", password=secrets.token_hex(18))
     with closing(pymysql.connect(**cfg)) as db:
@@ -38,6 +38,11 @@ def exercise(cfg, _data):
     with closing(pymysql.connect(**wallet_cfg)) as service:
         reject_cross_read(service, "claim_side.intent")
 
+    return claim_cfg, wallet_cfg
+
+
+def exercise(cfg, _data):
+    claim_cfg, wallet_cfg = prepare(cfg)
     trace = []
     with (HTTPServer(("127.0.0.1", 0), make_handler(wallet_cfg, trace)) as server,
           closing(pymysql.connect(**claim_cfg)) as owner,

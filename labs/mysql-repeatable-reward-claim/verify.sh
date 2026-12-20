@@ -5,8 +5,9 @@ case "${1:-}" in
     "") checker=verify_claim.py ;;
     --external) checker=verify_external.py ;;
     --external-void) checker=verify_external_void.py ;;
+    --before-send) checker=verify_before_send.py ;;
     --void) checker=verify_void.py ;;
-    *) echo "Usage: $0 [--void|--external|--external-void]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--void|--external|--external-void|--before-send]" >&2; exit 2 ;;
 esac
 test "$#" -le 1
 test "$(id -u)" -ne 0

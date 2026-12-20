@@ -94,7 +94,7 @@ sh labs/mysql-repeatable-reward-claim/verify.sh --external
 | 查到正确 5 分并提交，之后重复确认旧回执 | 只推进至 `110/20`，余额 5、流水 1 |
 | 用户明确用新操作领第 2 轮 | 另记 10 分，余额 15、流水 2，显示 `110/30`；原号整条链路只有一次 POST |
 
-**边界（2026-12-13）**：Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。合成服务明确模拟「首次查询尚不可见」和错误的回执，不代表其他供应商的 404 语义。未验证真实服务、批量 Outbox、多个 Worker 并发、分实例数据库、发请求前进程强停或授权扣回。若在发请求前就停了，这种状态也会是 `IN_DOUBT`：仍保留原号，不能盲目推进。只有供应商明确支持足够久的同号幂等，且业务允许，才考虑按明确策略同号补发；本节的丢回包用例不补发。后续[余额异常用例](#missing-points-account)单独验证核清后按原号重提。没有权威查询结果时保留待核对，不改号重发。示例不含生产鉴权和网络加固。
+**边界（2026-12-13）**：Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。合成服务明确模拟「首次查询尚不可见」和错误的回执，不代表其他供应商的 404 语义。未验证真实服务、批量 Outbox、多个 Worker 并发、分实例数据库、发请求前进程强停或授权扣回。若在发请求前就停了，这种状态也会是 `IN_DOUBT`：仍保留原号，不能盲目推进。只有供应商明确支持足够久的同号幂等，且业务允许，才考虑按明确策略同号补发；本节的丢回包用例不补发。进程强停后经授权重提见[首发前强停与并发恢复](#before-send-crash)。后续[余额异常用例](#missing-points-account)单独验证核清后按原号重提。没有权威查询结果时保留待核对，不改号重发。示例不含生产鉴权和网络加固。
 
 参考 [MySQL InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[CPython HTTP 响应前断开测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_httplib.py)和 [Python RemoteDisconnected](https://docs.python.org/3.12/library/http.client.html#http.client.RemoteDisconnected)。
 
@@ -142,7 +142,7 @@ PASS legacy: no balance evidence, GET=409 POST=409, balance=30, IN_DOUBT, 110/40
 
 1. 在[原外部发放表](verify_external.py)基础上加[取消状态与回执](external-void.sql)。审批侧先核对会员、任务、轮次、授权和操作号。入参以原操作为范围，传可信决策引用，不从前端假定权限。示例只接收合成审批，不判断真实角色。
 2. 调用 [cancel](cancel_external.py)。同操作、同取消决策返回原回执，同操作换决策不覆盖。撤回凭证和 `CANCELLED` 一笔提交，不推进轮次、不清理被作废的原身份；换点击号仍不能绕过。失败回滚可重试。实际业务如要重开轮次，应设计另一次明确核准，不能删掉原记录自动重领。
-3. 所有 Worker 必须通过 [take_for_send](verify_external.py)：锁同一意图，将 `READY` 改成 `IN_DOUBT`，提交之后才能带原号发 HTTP。若状态已成 `CANCELLED` 则不给发送资格。状态为 `IN_DOUBT` 仍走[查原号](#external-result-unknown)，保留同一轮，避免将 404 当终态；要停止对方的已受理操作或扣回积分，需要实际外部能力、权限与补偿业务证据。此例没有发送取消请求。
+3. 所有首发 Worker 必须通过 [take_for_send](verify_external.py)。锁同一意图，将 `READY` 改成 `IN_DOUBT`，提交之后才能带原号发 HTTP。若状态已成 `CANCELLED` 则不给发送资格。状态为 `IN_DOUBT` 仍走[查原号](#external-result-unknown)，保留同一轮，避免将 404 当终态；要停止对方的已受理操作或扣回积分，需要实际外部能力、权限与补偿业务证据。此例没有发送取消请求。
 4. 对照本地 `intent`、`authorization_void`、进度，以及外部服务按原号给出的确认。发送和撤回各用独立事务，数据库事务中不发网络请求。
 
 沿用原 MySQL/HTTP 依赖。仓库根运行：
@@ -155,3 +155,44 @@ sh labs/mysql-repeatable-reward-claim/verify.sh --external
 **2026-12-18 云端实测**：Debian 13.7 x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46、回环 HTTP。[断言](verify_external_void.py)观察到两种锁等待：发送资格先提交，查询仍真实返回 404，撤回被拒；原操作后续只加 5 分。第二轮撤回先提交，Worker 得不到发送资格，HTTP 没有该操作的 POST，原轮次保留。撤回回滚无记录，随后只留一条回执，换决策或换点击号不生效。没有真实账号、发放、扣回、审批或多进程调度。
 
 官方资料：[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [HTTP 404 语义](https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found)。
+
+<a id="before-send-crash"></a>
+
+## 发送资格已提交，首个积分请求还没发就崩溃了怎么办？
+
+**先按原号查账，保留这一轮。** 发奖进程把操作改成 `IN_DOUBT` 后可能在发请求前退出。即使 GET 返回 404，现场也可能是[积分已经到账、查询暂时不可见](#external-result-unknown)，或原 Worker 仍会发送。不能用查询结果单独授权补发。积分在同一数据库时直接用[同库事务](#事务顺序)，少一次跨服务核对。
+
+| 现场证据 | 领奖侧的处理 |
+| --- | --- |
+| 原号已确认，会员、任务实例、轮次、分值全部吻合 | 调用 [complete](verify_external.py) 确认原轮，丢回包无需再发 |
+| 只有 404、确认内容不符、[历史流水缺少入账凭证](#missing-points-account)或幂等期已过 | 保持待核对。按原号有界退避查询，超限转人工，不切回 `READY`、不换号、[不撤回](#external-authorization-void) |
+| 核实未入账，已获同号重提授权，积分端承诺在整个重试窗口内并发去重 | 只重提冻结的那笔。即使两个 Worker 同时发，积分和进度也各生效一次 |
+
+### 接入与并发控制
+
+1. 领奖接口用 [start](verify_external.py) 固定操作与轮次。首发 Worker 的 `take_for_send` 在本地提交后才返回。提交之后禁止靠重新抢首发资格恢复。
+2. 把 [recover](verify_before_send.py) 放在核对任务的受控重试分支。示例注入可信的测试决定 `(BEFORE-SEND, 7, 42, 1, 5)`。它代表原号、会员、任务实例、轮次和积分。接入方要先查权威账本并核对审批权限、有效期和幂等期限，不能从客户端或 404 构造决定。恢复连接一次读取当前轮待核对的意图，缺审批、号码或任一字段不符均不发。请求取自库内冻结值，不根据新规则重算。
+3. 不持本地事务发 HTTP。读完可能已有其他 Worker 完成，必须允许重复到达。[积分端](verify_external.py)在自己的事务里锁余额、按原号核对流水，重复且内容相同就返回原确认。领奖端收到匹配确认后，先锁进度再锁意图，首笔一并写 `DONE` 和下一轮，第二笔只回 `REPLAY_DONE`。请求超时或本地事务失败仍回到查原号流程。
+
+### 怎么复现
+
+非 root 的 macOS arm64 上准备 Python 3.13、pip、curl、tar 和 shasum，沿用[临时实例与预解包选项](#missing-points-account)。从仓库根运行，脚本只向本轮派生的发送子进程发 SIGKILL。
+
+```sh
+sh labs/mysql-repeatable-reward-claim/verify.sh --before-send
+sh labs/mysql-repeatable-reward-claim/verify.sh --external
+sh labs/mysql-repeatable-reward-claim/verify.sh --external-void
+```
+
+第一条命令的[断言](verify_before_send.py)用管道让子进程停在首个 POST 之前。另一连接读到已提交状态后，父进程强停子进程并核对退出码。此时审计连接可证明没有流水。两条独立测试连接再分别锁住余额和进度，以 [data_lock_waits](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html) 确认每处都有两个不同会话等待，依次放开。中途余额已是 5，领奖仍未确认。最后核对唯一流水、余额、原意图和下一轮。
+
+```text
+PASS before send: GET=404 POST=0 credits=0 balance=0 IN_DOUBT 110/10
+PASS concurrent retry: balance waiters=2 progress waiters=2 POST=2 DONE+REPLAY_DONE
+PASS final: credits=1 balance=5 next_round=2 110/20
+temporary instance removed
+```
+
+**2026-12-20 实测**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。全新下载与预解包两条路径均通过。另两条命令分别覆盖已入账丢回包和[撤回与发送争锁](#external-authorization-void)。发送者是独立进程，恢复者是双线程、独立连接。回环 HTTP 使用合成服务，同一 MySQL 实例分库分账号。未接实际积分服务、审批或调度系统，未验跨主机故障、幂等记录过期后补发和自动退避。
+
+[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [Python 子进程终止](https://docs.python.org/3.13/library/multiprocessing.html#multiprocessing.Process.kill) · [返回循环领奖场景](../../docs/scenarios/repeatable-reward-claim.md#before-send-crash)

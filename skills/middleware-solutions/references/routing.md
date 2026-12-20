@@ -38,6 +38,7 @@
 | 积分上限通知漏收、同单换号未登记、在途消息缺账、同名流重建后重用旧序号 | [按发布区间核账](../../../docs/scenarios/paid-order-reward.md#reward-audit) | 有可信范围和同代原文才对照订单。待确认归零或未见入账不能作为补发授权。单条坏消息已知序号查隔离恢复，关单提醒归档不等于奖励证据。 |
 | 订单已付，送积分重发换号、换人或提交失败 | [订单支付送积分](../../../docs/scenarios/paid-order-reward.md) | 区分同应用登记和跨服务消费。核对一单应奖几次与原始会员、分值。渠道通知入账、人工补发、循环领奖按各自业务身份处理。 |
 | 手工补发积分却只有余额、没有流水 | [补发资格和钱包入账](../../../docs/scenarios/loyalty-grant-reconciliation.md) | 查同一资格来源是否同时驱动流水和钱包；不是换领下一轮，也不是按原扣账返还。 |
+| 循环领奖卡在待核对、积分请求发出前宕机、两个 Worker 同时补发 | [首发前强停与原号重提](../../../docs/scenarios/repeatable-reward-claim.md#before-send-crash) | 先查原号。404 不能授权重发或[确认撤回](../../../docs/scenarios/repeatable-reward-claim.md#external-authorization-void)。核清未到账、有明确授权和覆盖重试窗口的并发幂等保证后，才重提原意图。 |
 | 外部积分已到账但回包丢失，领奖轮次能不能推进 | [先查原发放号再推进](../../../docs/scenarios/repeatable-reward-claim.md#external-result-unknown) | 区分权威确认与暂不可见；不是原轮已作废的补发，也不是进度重复计数。 |
 | 循环领奖有流水却没加分、少加积分、历史流水缺入账凭证 | [余额异常与原号恢复](../../../docs/scenarios/repeatable-reward-claim.md#missing-points-account) | 先核实原号和实际增量。未核清不推进、不补发。区分到账丢回包、手工补发批次对账和已作废轮次。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |

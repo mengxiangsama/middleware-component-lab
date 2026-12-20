@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 只锁进度并给每轮每项奖励加唯一键 | 能串行发放，但执行时总取最新轮次，网络重试会被当成下一轮的新操作；不适用于本场景 | [旧做法对照](../../labs/mysql-repeatable-reward-claim/README.md#实测结果)，实际写了两轮 |
 | 固定目标轮次 + 请求回执 + 同库三表事务 | 一点击一轮，客户端可保留请求标识；需要保存回执，热点会员/任务会串行 | [MySQL 8.0.46 实测](../../labs/mysql-repeatable-reward-claim/README.md)，含等待、重放和回滚 |
-| 外部积分或券服务：本地记意图与 Outbox，消费端按操作幂等 | 无法用同一数据库事务提交奖励；需要待发、已发、结果未知及对账状态。只有外部服务确认后才按业务约定显示成功 | [回环 HTTP＋MySQL 实测](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)：已到账但回包丢失时查原号，不重发不跨轮。若[有流水但没加分](#missing-points-account)，核对入账证据。仅验合成积分服务 |
+| 外部积分或券服务：本地记意图与 Outbox，消费端按操作幂等 | 无法用同一数据库事务提交奖励；需要待发、已发、结果未知及对账状态。只有外部服务确认后才按业务约定显示成功 | [回环 HTTP＋MySQL 实测](../../labs/mysql-repeatable-reward-claim/README.md#external-result-unknown)：已到账但回包丢失时查原号，不重发不跨轮。若[有流水但没加分](#missing-points-account)，核对入账证据。若[发请求前进程退出](#before-send-crash)，先核对再决定能否同号重提。仅验合成积分服务 |
 
 ## 接入项目
 
@@ -56,3 +56,13 @@
 **两条路径争同一个原意图。** 发送资格未提交时可原子撤回并保留原轮；已经进入结果未知后，即便查原号是 404，也不能宣布撤回。只控制单库奖励时无需引入外部发送边界；外部已发则走[核对原操作](#external-result-unknown)，不要换号或自动扣回。
 
 [用法和命令](../../labs/mysql-repeatable-reward-claim/README.md#external-authorization-void) · [撤回表](../../labs/mysql-repeatable-reward-claim/external-void.sql) · [撤回事务](../../labs/mysql-repeatable-reward-claim/cancel_external.py) · [并发与 HTTP 断言](../../labs/mysql-repeatable-reward-claim/verify_external_void.py)。MySQL 8.0.46＋回环 HTTP 实测发送先胜只发 5 分；撤回先胜时该操作零 POST，轮次未推进。仅合成授权，未验真实撤回或实际钱包。
+
+<a id="before-send-crash"></a>
+
+## 领奖进程在首发前被杀，积分查不到，两个 Worker 能一起补发吗？
+
+**先保留原号、原轮和待核对状态。** 查到可信的到账回执就[按原号收尾](#external-result-unknown)。查不到也不能重置成待发、[确认撤回](#external-authorization-void)或换号。一旦首发资格提交，单看 404 无法区分没发出、仍在途和已入账但暂不可见。
+
+只有核清未到账、业务明确批准重提，且积分端在整个重试窗口内能按原号和冻结内容幂等入账时，才让恢复 Worker 重读同一意图。缺少这些保证就留待对账。两份匹配的确认只推进一轮。奖励与进度同库时优先用[单事务回执](../../labs/mysql-repeatable-reward-claim/README.md#事务顺序)。
+
+运行 `sh labs/mysql-repeatable-reward-claim/verify.sh --before-send`。[强停、授权范围和并发断言](../../labs/mysql-repeatable-reward-claim/verify_before_send.py) · [接入与实测证据](../../labs/mysql-repeatable-reward-claim/README.md#before-send-crash)。2026-12-20 在 macOS arm64 用 MySQL 8.0.46 和回环 HTTP 验证。强停后零 POST、零流水，仍为 `110/10`。两个恢复线程同号提交两次，只有一笔 5 分，进度到 `110/20`。仅使用合成积分服务和测试审批。
