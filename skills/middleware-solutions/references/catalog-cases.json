@@ -11360,5 +11360,20 @@
       "labs/redis-promotion-cache-absttl/restore.lua",
       "labs/redis-promotion-cache-absttl/verify.py"
     ]
+  },
+  {
+    "question": "Go 发货对账调用 Ticker.Stop 后线程仍等不到退出，怎样关停并保留之前的报告？",
+    "index_cues": [
+      "Go发货对账Ticker.Stop后Worker不退出",
+      "Go停止Ticker不会关闭轮询通道"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/go-shipment-ticker-stop/README.md",
+      "labs/go-shipment-ticker-stop/poll.go",
+      "labs/go-shipment-ticker-stop/poll_test.go"
+    ]
   }
 ]

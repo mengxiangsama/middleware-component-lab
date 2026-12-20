@@ -50,6 +50,10 @@
 
 仓库排程后台可以在保存前按目标调度器的 cron 方言校验表达式，再按仓库的 IANA 时区预览后续运转时间。运行 [cron-utils 仓库日报预览](../../labs/cron-utils-warehouse-schedule-preview/README.md)，核对两种方言等价表达式、当地 09:00、UTC 和夏令时。 [cron-utils](https://github.com/jmrozanec/cron-utils/tree/9.2.1)
 
+## Go time.Ticker
+
+[发货对账轮询](../scenarios/shipment-reconciliation-freshness.md#go-ticker-shutdown)使用 context 取消和等待退出，而不是等待 Stop 关闭通道。[可运行示例](../../labs/go-shipment-ticker-stop/README.md)。
+
 ## gocron
 
 库存快照只需要最新结果时，可以用 gocron 的单实例重排策略跳过上次任务尚未结束时的触发点。运行 [gocron 库存快照](../../labs/gocron-inventory-snapshot-singleton/README.md)，通过调度状态观察跳过，并核对任务空闲后按正常计划恢复。 [gocron 单实例选项](https://pkg.go.dev/github.com/go-co-op/gocron/v2#WithSingletonMode)

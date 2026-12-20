@@ -155,3 +155,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 导出程序可能写完正文才发现封账或校验失败。Bash 中 `cmp expected <(producer)` 返回的是比对程序的状态，即便 `pipefail` 打开也不核对导出方。先让导出方以前台命令写私有暂存文件，退出 0 后再比对完整文件；比对失败或输入读不到都保留旧版，本批不报成功。
 
 [运行与限制](../../labs/bash-shipment-process-substitution/README.md) · [单发布者脚本](../../labs/bash-shipment-process-substitution/publish.sh) · [受控退出的导出夹具](../../labs/bash-shipment-process-substitution/producer-fixture.sh) · [实测断言](../../labs/bash-shipment-process-substitution/verify.sh)。同字节的失败导出与成功导出分别验证，不接真实数据库。
+
+<a id="go-ticker-shutdown"></a>
+
+## 发货对账轮询关停后仍卡住，为什么 Stop 不能结束 Worker？
+
+Go 的 `Ticker.Stop` 不会关闭通道。把停机事件传给可取消的 context，轮询同时监听 tick 和取消，调用方再等待退出。核对进行中也要使用 context，未验完候选不得发布；已提交版本不能靠取消回滚。
+
+[接入](../../labs/go-shipment-ticker-stop/README.md) · [轮询代码](../../labs/go-shipment-ticker-stop/poll.go) · [真实 Go Ticker 与停机断言](../../labs/go-shipment-ticker-stop/poll_test.go)。合成运行中关停只保留原报表 v1；不含实际数据库、容器停机或持久化发布。
