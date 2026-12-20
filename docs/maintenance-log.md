@@ -7042,3 +7042,11 @@ OpenAI 云电脑 Debian 13 x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.4
 OpenAI 云电脑 Debian 13 x86_64、Python 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-shipment-targeted-replay/verify.py -v` 和 `PYTHONOPTIMIZE=1` 复跑，各 2 项通过。通用 IGNORE 无异常提交 1/2；目标唯一键及内容核对让坏件数批 0、修好 2、原样新增 0。同号改件数和第二唯一键冲突回滚本次合法新增，另一账户独立。合成文件库两连接独立读验证，不含竞争、HTTP、承运商或 MySQL。
 
 `git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1174 用例通过，无模型调用。连接关闭，SQLite 文件及临时目录、发现链接清理；JAR 与基线相同，无 Docker/镜像/容器、未改共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/55751f99dc94dbf4b4c86ad28e3ff4efcc132253)。
+
+## 2026-12-20 10:00（北京时间）· 蓝集群漏采时不能借用绿集群的成功
+
+**选题**　[发货成功率](scenarios/shipment-success-ratio.md#cluster-ratio)原规则面向单集群。在多集群下，名单只有蓝侧、抓取只有绿侧同名进程，原查询实抓复现 100%。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f69ca3b9925656ef6fdff8dc11a4e8672dc86d6)把集群保留到每一仓的结果，身份不清时拒绝显示。无集群标签的单集群仍可沿用旧查询。已有集群标签的看板应复核选择器和图例。
+
+**验证**　macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。[规则样本、回环抓取和命令](../labs/prometheus-shipment-ratio-coverage/README.md#cluster-ratio)验证 16 条规则。身份错配时两侧均无值，补齐后蓝侧全失败为 0%，绿侧 100%。蓝侧名单过期只隐藏蓝侧。未标集群时同仓两侧暂停，普通和优化模式分别在第 154、151 秒观察到恢复，西仓各阶段 80%。另验原分类漏报、计数冻结和缩容三条抓取路径。仅测一份共享名单、本机合成端点和请求尝试，未接生产集群或验证最终妥投率。
+
+**检索与清理**　Skill 格式、链接、61 场景和 1178 条标注用例通过。独立检索区分同名订单实例告警、发货成功率和 P95。未安装或调用客户端。6 个测试实例和回环端点已退出，已清理临时 TSDB、配置、发行包及对照文件。未创建 Docker 资源，发现一项网络 ID 更替，未操作。
