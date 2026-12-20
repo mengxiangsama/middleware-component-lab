@@ -9,6 +9,7 @@
 | 订单服务生产和预发同名，一边缺实例或名单源失联 | [按环境核对订单采集](../../../docs/scenarios/order-service-monitoring.md#roster-environment) | 先问同一环境内 ID 是否唯一。区分该环境名单未知和已知实例未成功抓取。仅验证合成双环境，不支持在同环境内自动区分跨集群同名实例。 |
 | 商品类目建议测试全对，标题只换大小写，或加了礼装还是满分 | [类目样本跨组同名](../../../docs/scenarios/catalog-category-approval.md#title-leakage) | 先确认要测新品还是回购老款。按族号和归一化标题排查，近似同款另核实。若问改名后能否确认旧建议，查[预览版本](../../../docs/scenarios/catalog-category-approval.md)。 |
 | 商品换了标题，旧关键词仍能搜到，或中文片段搜不到 | [商品标题搜索](../../../docs/scenarios/product-title-search.md) | 前者核对导入与外部索引，后者先比较分词和子串。若是下架仍可售，查[库存展示](../../../docs/scenarios/stock-display-out-of-order.md)。主表也变旧时看[来源版本](../../../docs/scenarios/product-title-search.md#source-revision)。 |
+| 同一类目第二批别名覆盖第一批、普通装和旅行装串搜、只撤一组 | [多组完整问法分开召回](../../../docs/scenarios/product-title-search.md#grouped-aliases) | 确认每组内部等价且组间不共用货号。整版发布，只撤一组时保留其他组。别把不同商品放进一张等价清单。共享货号要先核清归属。 |
 | 商品包装只批准部分搭配、搜到同样件数却货号不对、换索引后混入保护套 | [完整问法清单与换索引重验](../../../docs/scenarios/product-title-search.md#selected-aliases) | 先核对类目、原始输入和每句预期货号。未列输入仍可按原词命中。全部搭配均等价才看下一行。未验跨机同步与重启恢复。 |
 | 商品名和包装都有别名、充电器误中 Kit、连写与分词差异、只撤回包装别名 | [按商品限定包装别名](../../../docs/scenarios/product-title-search.md#product-package-aliases) | 确认商品与包装相邻且所有组合确实等价。按真实输入验收，连写不自动拆分。只需商品名时看下一行。未验多机重启恢复。 |
 | 搜充电宝还要找到移动电源、别名带出保护套、撤回错误同义词 | [按类目展开商品别名](../../../docs/scenarios/product-title-search.md#category-aliases) | 先确认标题分词、类目与 SKU 字段。查原词项位置和整组命中，区分查询别名和索引端换分词。仅单进程内存规则。 |

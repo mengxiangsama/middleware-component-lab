@@ -30,11 +30,12 @@ import java.util.Set;
 
 /** Approved query aliases for one category on a caller-owned, fixed catalog reader. */
 public final class TitleAliases {
-    private record Selection(Map<String, Set<String>> phrases, Map<String, Set<String>> controls) {}
+    private record Selection(Map<String, Map<String, Set<String>>> groups,
+                             Map<String, Set<String>> controls) {}
     private record Rules(long version, List<String> lines, SynonymMap map,
-                         Selection selection, Query selectedQuery) {
+                         Selection selection, Map<String, Query> selectedQueries) {
         Rules(long version, List<String> lines, SynonymMap map) {
-            this(version, lines, map, null, null);
+            this(version, lines, map, null, Map.of());
         }
     }
     public record Plan(long version, Query query) {}
@@ -73,9 +74,9 @@ public final class TitleAliases {
 
     private Plan plan(Rules rules, String selected, String text) throws IOException {
         // Only exact, previously validated input strings opt in. No name-only fallback.
-        if (category.equals(selected) && rules.selection() != null
-                && rules.selection().phrases().containsKey(text)) {
-            return new Plan(rules.version(), rules.selectedQuery());
+        if (category.equals(selected)) {
+            Query approved = rules.selectedQueries().get(text);
+            if (approved != null) return new Plan(rules.version(), approved);
         }
         try (var plain = new SmartChineseAnalyzer()) {
             checkTerms(plain, text);
@@ -235,12 +236,30 @@ public final class TitleAliases {
     }
 
     /**
-     * One category, one group of literal input strings. The supplied SKUs are acceptance
+     * Replace with a single group named "default". The supplied SKUs are acceptance
      * evidence, never a substitute for searching the title index.
      */
-    public synchronized void publishSelection(long version, Map<String, Set<String>> phrases,
+    public void publishSelection(long version, Map<String, Set<String>> phrases,
                                               Map<String, Set<String>> controls) throws IOException {
-        var selection = new Selection(freeze(phrases), freeze(controls));
+        publishSelections(version, Collections.singletonMap("default", phrases), controls);
+    }
+
+    /**
+     * Replace all independent groups for the category in one version. Group IDs, phrase
+     * boundaries and controls are part of the approval. Remove a group by omitting it
+     * from the next full snapshot. Use disable to remove the last group.
+     */
+    public synchronized void publishSelections(long version,
+                                               Map<String, Map<String, Set<String>>> groups,
+                                               Map<String, Set<String>> controls) throws IOException {
+        if (groups == null || groups.isEmpty()) throw new IllegalArgumentException("missing groups");
+        var snapshot = new HashMap<String, Map<String, Set<String>>>();
+        for (var group : groups.entrySet()) {
+            String id = group.getKey();
+            if (id == null || id.isBlank()) throw new IllegalArgumentException("missing group ID");
+            snapshot.put(id, freeze(group.getValue()));
+        }
+        var selection = new Selection(Map.copyOf(snapshot), freeze(controls));
         if (next(version, List.of(), selection)) installSelection(version, selection);
     }
 
@@ -254,31 +273,42 @@ public final class TitleAliases {
     }
 
     private void installSelection(long version, Selection selection) throws IOException {
-        if (selection.phrases().size() < 2 || selection.phrases().size() > 9
-                || selection.controls().isEmpty()
-                || !Collections.disjoint(selection.phrases().keySet(), selection.controls().keySet())) {
-            throw new IllegalArgumentException("require 2-9 approved inputs and separate controls");
-        }
-
-        var alternatives = new BooleanQuery.Builder().setMinimumNumberShouldMatch(1);
-        var union = new HashSet<String>();
+        if (selection.controls().isEmpty()) throw new IllegalArgumentException("missing controls");
+        var checks = new HashMap<>(selection.controls());
+        var queries = new HashMap<String, Query>();
+        var usedSkus = new HashSet<String>();
         try (var plain = new SmartChineseAnalyzer()) {
             var builder = new QueryBuilder(plain);
-            for (var entry : selection.phrases().entrySet()) {
-                if (entry.getValue().isEmpty()) throw new IllegalArgumentException("missing original SKUs");
-                // Check each mapping first. Swapping two SKUs leaves the union unchanged.
-                checkTerms(plain, entry.getKey());
-                var phrase = builder.createPhraseQuery("title", entry.getKey(), 0);
-                verify(inCategory(category, phrase), entry.getValue());
-                alternatives.add(phrase, BooleanClause.Occur.SHOULD);
-                union.addAll(entry.getValue());
+            for (var phrases : selection.groups().values()) {
+                if (phrases.size() < 2 || phrases.size() > 9
+                        || !Collections.disjoint(phrases.keySet(), checks.keySet())) {
+                    throw new IllegalArgumentException("require 2-9 inputs disjoint from other groups and controls");
+                }
+                var alternatives = new BooleanQuery.Builder().setMinimumNumberShouldMatch(1);
+                var union = new HashSet<String>();
+                for (var entry : phrases.entrySet()) {
+                    if (entry.getValue().isEmpty()) throw new IllegalArgumentException("missing original SKUs");
+                    // Swapping two original SKUs would leave the group union unchanged.
+                    checkTerms(plain, entry.getKey());
+                    var phrase = builder.createPhraseQuery("title", entry.getKey(), 0);
+                    verify(inCategory(category, phrase), entry.getValue());
+                    alternatives.add(phrase, BooleanClause.Occur.SHOULD);
+                    union.addAll(entry.getValue());
+                }
+                // Different literal inputs can analyze to the same title or hit the same SKU.
+                if (!Collections.disjoint(usedSkus, union)) {
+                    throw new IllegalArgumentException("SKU shared by independent groups");
+                }
+                usedSkus.addAll(union);
+                var query = inCategory(category, alternatives.build());
+                for (var text : phrases.keySet()) {
+                    queries.put(text, query);
+                    checks.put(text, union);
+                }
             }
         }
-
-        var candidate = new Rules(version, List.of(), null, selection,
-                inCategory(category, alternatives.build()));
-        for (var text : selection.phrases().keySet()) verify(candidate, text, union);
-        activate(candidate, selection.controls());
+        // Verify each input through the actual routing path before the single volatile write.
+        activate(new Rules(version, List.of(), null, selection, Map.copyOf(queries)), checks);
     }
 
     private static Map<String, Set<String>> freeze(Map<String, Set<String>> input) {

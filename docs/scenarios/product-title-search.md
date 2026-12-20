@@ -13,6 +13,7 @@
 | 同一类目的一件商品有不同叫法 | Lucene 在查询时展开等价短语。需有一致分词和可靠类目，另行验收别名 | [中文别名、误命中与撤回](#category-aliases) |
 | 商品与包装同时有不同叫法 | Lucene 在已选类目内展开指定商品和紧邻包装。前提是所有组合都等价，其他商品仍按原包装词查询。 | [双组查询与局部撤回](#product-package-aliases) |
 | 九种商品和包装搭配里只批准三种互认 | 在选定类目内，仅对清单中的完整问法展开。换索引前逐条重验。 | [部分组合与误召回](#selected-aliases) |
+| 普通装、旅行装、充电器各有独立等价问法 | Lucene 按组展开，整版切换，需逐组维护并核对货号。 | [多组清单与局部撤回](#grouped-aliases) |
 | Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
@@ -115,13 +116,25 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 
 **解决什么业务问题？** 搜「快充充电宝套装」要同时找到「快充移动电源组合装」和「快充PowerBank Kit」。只替换商品名同样返回三件，却多出 B1、C1，漏掉 B2、C3。若把两组别名两两组合，全部九件都会出现。
 
-**建议怎么使用？** 如果运营能列清一个类目下的等价问法和各自应命中的原始 SKU，就在查询入口使用 [TitleAliases.publishSelection](../../labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java)。先核对每句，再核对合并结果和不应扩大的问法。清单外仍走普通短语搜索。若所有搭配等价，选[两组展开](#product-package-aliases)。若无法确定等价范围，先保留原词查询。
+**建议怎么使用？** 如果运营能列清一个类目下的等价问法和各自应命中的原始 SKU，就在查询入口使用 [TitleAliases.publishSelection](../../labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java)。先核对每句，再核对合并结果和不应扩大的问法。清单外仍走普通短语搜索。同一类目有多个互不相通的清单时，改用[分组发布](#grouped-aliases)。若所有搭配等价，选[两组展开](#product-package-aliases)。若无法确定等价范围，先保留原词查询。
 
 1. 在已有 SmartCN 标题索引上按类目绑定查询服务。三个原始问法各自命中 0007、B2、C3，发布后搜其中任一个都应命中这三件。「快充充电宝组合装」仍只命中 7。验收比较完整货号，保留前导零。
 2. 在仓库根用 JDK 21 按[依赖](../../labs/lucene-query-synonyms/pom.xml)运行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml -Dtest=SelectedAliasesTest clean test`。查看[五项测试](../../labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/SelectedAliasesTest.java)和[接入代码、输出、官方资料](../../labs/lucene-query-synonyms/README.md#selected-aliases)。
 3. 同版同内容可重试，撤一条用下一版完整清单。换索引先用 `recheckSelection` 核对候选目录。若混入保护套，保留旧服务，修正归类后重验。完整问法限制的是触发展开，标题仍可包含其他词。
 
 2026-12-18，macOS arm64、JDK 21.0.5、Lucene 10.6.0，实测单 JVM 内存索引 20 件及增加一件后的切换、版本竞争和撤回。未验多组并存、跨机发布、重启恢复或线上相关性。
+
+<a id="grouped-aliases"></a>
+
+## 旅行装上了新别名，为什么普通装搜不到了，合在一起又搜错款？
+
+**同一类目有多组互不相通的问法时，按组构造短语查询，整版发布。** 先后提交两份[单组清单](#selected-aliases)，后一份会替换前一份。把两组并成一组，普通装与旅行装都会命中五件。只有商品名和包装的任意搭配都成立，才选[组合展开](#product-package-aliases)。若同一货号真的要同时属于两组，先明确商品关系和检索规则，本例会拒绝。
+
+1. 在已有 SmartCN 标题和精确类目、货号字段的查询服务中，调用 [TitleAliases.publishSelections](../../labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java)。提供组名、每句原始输入与原词应命中的完整 SKU 集合，另给不应扩大的对照。清单外保留普通短语搜索。
+2. 只撤旅行装就用下一版提交其余两组。已生成的旧查询仍用旧规则。换索引先用 `recheckSelection` 核对全部组，哪怕只少了一个旅行装货号也要停下核对。商品能否展示或下单仍须单独校验。
+3. 用 JDK 21 从仓库根执行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml -Dtest=GroupedAliasesTest clean test`。见[接入和实际输出](../../labs/lucene-query-synonyms/README.md#grouped-aliases)及[六项断言](../../labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java)。
+
+2026-12-20 在 macOS arm64 用 Lucene 10.6.0 实测。普通装、旅行装、充电器分别命中 3、2、2 件，撤回旅行装后分别是 3、1、2 件。仅验单 JVM 内存索引与显式切换。未验跨机同步、重启恢复或线上相关性。
 
 <a id="analyzer-cutover"></a>
 

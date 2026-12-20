@@ -207,7 +207,7 @@ PASS paired: invalid releases kept v1; name-only v2=3, disabled v3=1, saved v1=9
 | [两组展开](#product-package-aliases) | 全部九件 | 商品与紧邻包装的每种组合均等价时使用 |
 | 完整问法清单 | 0007、B2、C3 | 只有指定搭配互认，代价是维护每个问法和验收样本 |
 
-**建议怎么使用？** 在请求进入 Lucene 查询服务时，先确定类目，再用原始输入查清单。每个服务只保留一套当前规则，清单发布会替换旧规则。清单外的短语仍可按原词搜到。若业务要限制哪些商品可见，应另行做权限或商品过滤。
+**建议怎么使用？** 在请求进入 Lucene 查询服务时，先确定类目，再用原始输入查清单。每个服务只保留一套当前规则，清单发布会替换旧规则。同一类目要同时保留多组时见[分组发布](#grouped-aliases)。清单外的短语仍可按原词搜到。若业务要限制哪些商品可见，应另行做权限或商品过滤。
 
 ### 最小接入与验收
 
@@ -261,3 +261,76 @@ PASS selection: old query leaked sleeve on 21 docs; switch blocked; fixed 21 kep
 独立副本分别去掉逐句核验、换索引重验、类目判断、同版内容比较或集合复制，测试均失败。仅覆盖单 JVM 的固定内存索引和显式换读者。未验证自动刷新、多套清单并存、重启恢复、跨机同步和真实商品排序。
 
 官方资料见 [QueryBuilder 短语查询](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/util/QueryBuilder.java)、[BooleanQuery 最少匹配数](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/search/BooleanQuery.Builder.html)、[布尔查询示例](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/search/TestBooleanQuery.java)和 [SmartCN 分词测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/analysis/smartcn/src/test/org/apache/lucene/analysis/cn/smart/TestSmartChineseAnalyzer.java)。
+
+<a id="grouped-aliases"></a>
+
+## 同一类目的普通装、旅行装和充电器怎样各搜各的别名？
+
+**解决什么问题？** 普通装有三种问法，旅行装有两种。运营批准各组内部互认。连续调用两次 `publishSelection`，普通装从三件退回一件。把五句当成等价词，搜普通装又会带出两件旅行装。
+
+**建议怎么使用？** 如果已有精确类目、稳定且唯一的 SKU 和 SmartCN 标题位置索引，用 `publishSelections` 一次提交这个类目的所有独立组。每组对应一个短语查询，整版一起验证和切换。仅一组时沿用[单组接口](#selected-aliases)。商品和包装可以任意搭配时可选[两组词组合展开](#product-package-aliases)，无需逐句维护。不能确认哪些搭配等价时保留原词。
+
+### 在服务哪里接入
+
+使用 JDK 21、[Lucene 10.6.0 依赖](pom.xml)，在同一固定读者上为 `power` 类目创建 [TitleAliases](src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java)。商品字段与[原有索引](src/test/java/io/github/middlewarelab/lucenesynonyms/PairedAliasesTest.java)一致。下段可放进 [GroupedAliasesTest](src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java) 的新测试方法中，复用其 20 件商品和 `aliases`。
+
+```java
+var standard = Map.of("快充充电宝套装", Set.of("0007"),
+        "快充移动电源组合装", Set.of("B2"), "快充PowerBank Kit", Set.of("C3"));
+var travel = Map.of("快充充电宝旅行套装", Set.of("travel"),
+        "快充移动电源旅行Kit", Set.of("travel-kit"));
+var charger = Map.of("快充充电器套装", Set.of("charger"),
+        "快充充电器Kit", Set.of("charger-kit"));
+var controls = Map.of("快充充电宝组合装", Set.of("7"), "快充PowerBankKit", Set.of("joined"));
+aliases.publishSelections(1, Map.of("standard", standard, "travel", travel, "charger", charger), controls);
+for (var text : List.of("快充充电宝套装", "快充充电宝旅行套装", "快充充电器套装")) {
+    var hits = aliases.searchTitle("power", text, 10);
+    System.out.println("v" + hits.version() + " " + hits.skus().stream().sorted().toList());
+}
+aliases.publishSelections(2, Map.of("standard", standard, "charger", charger), controls);
+System.out.println("v2 " + aliases.searchTitle("power", "快充充电宝旅行套装", 10).skus());
+```
+
+| 发布与查询 | 规则和代价 |
+| --- | --- |
+| 组织清单 | 外层是组名，内层是完整输入到原词应命中 SKU 集合的映射。每组 2 至 9 句，每句按 SmartCN 分词最多 6 个连续词项。另提供至少一条对照。组名、问法应在构建 Map 之前检查重复，已被覆盖的条目无法由服务恢复。 |
+| 校验与生效 | 在当前读者上逐句核对原词，再为每组构造至少命中一条短语的布尔查询，加精确类目过滤。按每句入口验证整组命中及对照，最后一次替换生效版本。SKU 只用于验收，查询实际访问索引。组越多，发布期间要运行的查询越多。 |
+| 冲突处理 | 同一句不能在两组出现，也不能同时作为对照。即使输入不同，例如 `快充PowerBank Kit` 与 `快充PowerBank kit`，若两组都命中 C3 也拒绝整版。先核清归属，失败后仍用旧版。 |
+| 日常检索 | 只对指定类目的原始完整输入启用组内扩展。小写或多空格的未列输入仍可能按原词命中一件。标题可以比短语更长。精确 SKU 继续用 `sku`，保留 0007 和 7 的区别。 |
+
+### 同号重试、撤回与换索引
+
+- 单实例串行发布。组名、分组、问法、货号及对照相同可重放。把同一句从一组移到另一组，即使七句和对应货号都没变，也不能沿用同版号。输入会被复制，调用期间不要并发修改。
+- 下一版提交仍要保留的所有组。空清单不生效，全部撤回要调 `disable`。旧接口 `publishSelection` 会以单组 `default` 替换整版，不追加。撤回后原词仍能查到，已生成的查询在旧读者上仍按原规则执行。
+- 调用方串行处理规则发布和读者交接。候选索引删掉 travel-kit 后，即使普通装检查通过，`recheckSelection` 也拒绝交接。确认删除符合业务意图后，示例先在旧服务发布去掉旅行组的第 2 版，再重验候选并切换。两个步骤分开生效。若删除涉及禁售，必须另外拦截旧目录的展示与下单。关闭旧读者前等在途查询完成。
+
+### 复跑与结果
+
+从仓库根运行。首次需要下载 Maven 与依赖。
+
+```sh
+./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml -Dtest=GroupedAliasesTest clean test
+./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test
+```
+
+2026-12-20 在 macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Lucene 10.6.0 上实测。上面的接入片段在独立副本输出如下，排序仅为核对集合。
+
+```text
+v1 [0007, B2, C3]
+v1 [travel, travel-kit]
+v1 [charger, charger-kit]
+v2 [travel]
+```
+
+分组测试 6 项、模块全套 21 项通过，已缓存依赖后用 `-o` 复跑全套也通过。关键输出如下。
+
+```text
+PASS control: replacing 3 -> 1, flattened standard and travel [0007, B2, C3, travel, travel-kit]
+PASS independent: standard [0007, B2, C3], travel [travel, travel-kit], charger [charger, charger-kit]
+PASS withdraw: travel 2 -> 1, standard 3, charger 2, old plan 2; disable reset all
+PASS reader: travel-kit deleted, v1 rejected on 19 docs, approved withdrawal let v2 pass
+```
+
+两个发布线程竞争同一版时，只有一份完整清单生效。独立副本中分别去掉跨组 SKU 检查、同版清单比较、换读者重验，相关断言各失败一次。只覆盖单 JVM、内存索引和合成商品。未验重启恢复、多机发布、自动刷新、共享货号的消歧、排序效果或大词典吞吐。
+
+[Lucene 短语查询](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/util/QueryBuilder.html) · [布尔查询](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/search/BooleanQuery.Builder.html) · [读者刷新](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/DirectoryReader.html) · [返回商品场景](../../docs/scenarios/product-title-search.md#grouped-aliases)

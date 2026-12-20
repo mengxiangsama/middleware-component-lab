@@ -4440,6 +4440,36 @@
     "evidence": ["labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/QuerySynonymsTest.java", "labs/lucene-query-synonyms/pom.xml", "labs/lucene-query-synonyms/README.md"]
   },
   {
+    "question": "同一类目给旅行装上了第二批搜索别名，普通套装原来能搜三件怎么只剩一件？",
+    "index_cues": ["第二批商品别名覆盖第一批", "同类目多组问法并存"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java"]
+  },
+  {
+    "question": "普通款和旅行款的搜索词合在一张清单后两边都搜到五件，怎样分开召回？",
+    "index_cues": ["普通装和旅行装别名串搜"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java"]
+  },
+  {
+    "question": "两个商品别名组的字面不同，却都命中 C3，能让后发布的直接接管这个货号吗？",
+    "index_cues": ["不同问法跨组命中同一个SKU"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java"]
+  },
+  {
+    "question": "怎样只撤旅行装别名，保留同类目的普通装和充电器两组，正在搜索的人会看到什么？",
+    "index_cues": ["只撤一组商品别名"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java"]
+  },
+  {
+    "question": "新索引只删了一个旅行装货号，普通装结果没变，要把所有别名组都重新验吗？",
+    "index_cues": ["换索引少一个货号要重验全部组"],
+    "scenarios": ["product-title-search"],
+    "evidence": ["labs/lucene-query-synonyms/README.md", "labs/lucene-query-synonyms/src/main/java/io/github/middlewarelab/lucenesynonyms/TitleAliases.java", "labs/lucene-query-synonyms/src/test/java/io/github/middlewarelab/lucenesynonyms/GroupedAliasesTest.java"]
+  },
+  {
     "question": "充电宝、移动电源和 PowerBank 配三种包装，九种搭配里只批了三种互认，怎么搜？",
     "index_cues": ["商品包装只批准部分组合"],
     "scenarios": ["product-title-search"],
