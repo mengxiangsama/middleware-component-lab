@@ -7166,3 +7166,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　OpenAI 管理 Linux x86_64、OpenJDK 21.0.13.1，运行 `java labs/jdk-category-preview-snapshot/Verify.java` 和 `java -ea labs/jdk-category-preview-snapshot/Verify.java`。只复制 Map 的版本 1 在未发布时从缺「评级」变成缺「语言」；逐层冻结后旧版始终要求「评级」，坏候选和旧版本不能切换，发布版本 2 才要求「语言」。已发布结构内层、外层不可改，后续修改草稿无影响。仅单进程合成测试，未联调 Nacos、MySQL、并发发布或生产商品。
 
 **检查与清理**　Skill 格式、项目发现正反例、61 场景及 1218 条目录检查通过，未调用模型。无 Docker、无下载镜像和依赖、无新增 JAR，临时入口与运行目录已移除，未触碰用户设备或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f8bd449463baed58d6dc1c5fa85268f364752d22)。
+
+## 2026-12-20 17:00（北京时间）· 支付应奖和实发都是三笔 300 分，仍有两单没到账
+
+**选题**　[支付送积分](scenarios/paid-order-reward.md#reward-manifest)原有核账只能看到已经进入流的记录。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/64312b95d8aa93dc9943af83690fbd137448f508)从独立的应奖明细出发，比对原流和同一份积分账本快照，分别列出发布状态、账本状态和清单外的发布。
+
+**验证**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。[命令、断言和证据](../labs/nats-jetstream-sqlite/README.md#reward-manifest)中，B 误用 A 的发布号，C 未发送，X 和 Y 额外入账。流内三条全部匹配且待确认归零，清单仍查出这四单。单独修复 B 并重投，只加 100 分，旧区间没有 B 但当前账本已有。未补 C 或扣回 X、Y。另验别名、换人、改分、借用他单事件号和输入缺失。三项新测试复跑、八项竞态检测、全包 17 项和 `go vet` 通过。仅合成清单、单节点和非空区间，未验生产封账、混批识别、真实支付或自动冲正。
+
+**检索与清理**　Skill 格式与链接、61 个场景和 1222 条标注用例通过。独立检索区分应奖清单、已发布区间、坏消息和人工补发，未安装或调用客户端。测试进程已退出，临时文件流、SQLite、独立 Go 缓存和对照副本已清理。没有创建 Docker 资源，网络 ID 一增一减，未操作。
