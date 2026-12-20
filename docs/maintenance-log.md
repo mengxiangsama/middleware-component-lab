@@ -7050,3 +7050,11 @@ OpenAI 云电脑 Debian 13 x86_64、Python 3.12.16、SQLite 3.55.0。运行 `pyt
 **验证**　macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。[规则样本、回环抓取和命令](../labs/prometheus-shipment-ratio-coverage/README.md#cluster-ratio)验证 16 条规则。身份错配时两侧均无值，补齐后蓝侧全失败为 0%，绿侧 100%。蓝侧名单过期只隐藏蓝侧。未标集群时同仓两侧暂停，普通和优化模式分别在第 154、151 秒观察到恢复，西仓各阶段 80%。另验原分类漏报、计数冻结和缩容三条抓取路径。仅测一份共享名单、本机合成端点和请求尝试，未接生产集群或验证最终妥投率。
 
 **检索与清理**　Skill 格式、链接、61 场景和 1178 条标注用例通过。独立检索区分同名订单实例告警、发货成功率和 P95。未安装或调用客户端。6 个测试实例和回环端点已退出，已清理临时 TSDB、配置、发行包及对照文件。未创建 Docker 资源，发现一项网络 ID 更替，未操作。
+
+## 2026-12-20 10:30（北京时间）· 领奖进程首发前退出，两个 Worker 能否同号恢复
+
+**选题**　[循环领奖](scenarios/repeatable-reward-claim.md#before-send-crash)已验证到账丢回包。进程提交发送资格后、发请求前被终止，也可能查到 404。两者的账务状态不同。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ed4fa810b74b73d38ede5570bb18613edfe55ec)补齐这个待办，要求核清未入账、已批准同号重提且服务端能在整个窗口内幂等处理。只有 404 就保留原轮继续核对。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB、PyMySQL 1.1.2。运行 `sh labs/mysql-repeatable-reward-claim/verify.sh --before-send`，预解包两次和全新下载一次均通过。[实测与核对方法](../labs/mysql-repeatable-reward-claim/README.md#before-send-crash)记录发送子进程被 SIGKILL 后零 POST、零流水、仍为 110/10，撤回、换号和错误审批均未放行。两个恢复线程同号 POST 两次，余额和进度各观察到两个会话等待，最终一条流水、余额 5、进度 110/20。默认模式、`--void`、`--external`、`--external-void` 回归通过。仅验同一实例分库分账号、合成积分回环 HTTP 和测试审批。未接真实钱包、审批及跨主机调度。
+
+**检索与清理**　Skill 格式和链接、61 个场景及 1182 条标注用例通过。独立检索区分首发前退出和到账丢回包，另抽查报价拒绝不扣额度。未安装或调用客户端。本轮测试进程已退出，临时实例、数据、下载包和驱动已清理。未创建 Docker 资源，复核时一项网络 ID 变化，未干预。
