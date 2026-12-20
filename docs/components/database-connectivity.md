@@ -493,6 +493,8 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 [指定卸货位检修](../scenarios/dock-slot-booking.md#bay-maintenance)时，PostgreSQL 让工单与车共用位置和时间的排他约束。见[宽车避让、检修延长失败和旧取消误放位置](../../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance)。
 
+[已约宽车原时段改去另一月台](../scenarios/dock-slot-booking.md#bay-transfer)时，同序锁两台并复查占位。见[目标检修保位、改派回滚和反向等待](../../labs/postgres-dock-slot-exclusion/README.md#bay-transfer)。
+
 [批量复制 SKU 的身份与冲突](../scenarios/catalog-sku-copy-identity.md)：Node 计划用精确大整数；MySQL 同事务写目标行和回执，冲突不覆盖。
 
 [复制前有人改价](../scenarios/catalog-sku-copy-identity.md#reviewed-copy)时，区分按写入时价格复制和按已确认的预览复制。后者由 MySQL 保存整批版本并锁后核对，见[同号重建、双击确认和超时重试](../../labs/mysql-sku-copy/README.md#reviewed-copy)。

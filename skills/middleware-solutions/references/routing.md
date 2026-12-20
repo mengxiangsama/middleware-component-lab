@@ -211,7 +211,8 @@
 | 装箱补缺后件数不对、同一条有两份数量，或待确认清零仍未累计 | [装箱增量争议](../../../docs/scenarios/shipment-outbox-event.md#delta-review) | 只缺序号先等补齐，已知冲突停在前一条。已入账的异量另查。只关心签收状态时查[完整快照](../../../docs/scenarios/shipment-outbox-event.md#status-snapshot-revision)。 |
 | 货车抢卸货时段、改约撞期、旧取消释放新时段 | [月台预约](../../../docs/scenarios/dock-slot-booking.md#booking-changes) | 先确认容量和时长。单车位固定一个整点小时可用唯一索引，任意时长看区间排他。多辆车共用且无需指定车位，查[共享容量峰值](../../../docs/scenarios/dock-slot-booking.md#shared-capacity)。整段不能挪车、宽车需要相邻两位，查[固定车位分配](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)，核对是否有登记可用的组合。未验候补排队和在线改布局。保留最后一个接单月台是跨行约束。 |
 | 月台中午停用若干名额、跨段预约或检修与调容竞争 | [共享名额分时检修](../../../docs/scenarios/dock-slot-booking.md#maintenance-window) | 位置可互换时检查峰值，长期改变总容量看[即时调容](../../../docs/scenarios/dock-slot-booking.md#capacity-resize)。 |
-| 指定卸货位检修、宽车找不到相邻位、司机误撤检修单 | [工单和车辆按物理位置互斥](../../../docs/scenarios/dock-slot-booking.md#bay-maintenance) | 固定编号和可用组合看[布局](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)。只有整段位置可用才能接车，未联动真实门禁或跨台改派。 |
+| 指定卸货位检修、宽车找不到相邻位、司机误撤检修单 | [工单和车辆按物理位置互斥](../../../docs/scenarios/dock-slot-booking.md#bay-maintenance) | 固定编号和可用组合看[布局](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)。只有整段位置可用才能接车，未联动真实门禁。 |
+| 宽车跨台改派、换不成保原位、调回后旧取消 | [固定车位换到指定月台](../../../docs/scenarios/dock-slot-booking.md#bay-transfer) | 同库、原时段、原宽度。回执只证明当时结果。两车换时间看[同台互换](../../../docs/scenarios/dock-slot-booking.md#atomic-swap)，不指定物理位置看[共享容量](../../../docs/scenarios/dock-slot-booking.md#shared-capacity)。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |
 | 已投递的发货提醒被 Redis 裁剪，pending 归零却未发货 | [任务表补扫](../../../docs/scenarios/shipment-task-lease-recovery.md) | 清理悬空 ID 不是业务确认；补扫到期 READY 用原任务号，执行中的任务走租约，外部结果不明走原引用查单。 |
 | 能否拉取某个商家平台的待发货订单、回写运单或订阅回调 | 先找该平台、对应 API 动作和授权范围的直接证据 | 若只有承运商合成例程、Outbox 等通用模式，明确平台集成无证据；不要列猜测的接口、权限或已测回调。 |

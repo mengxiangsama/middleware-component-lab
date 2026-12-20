@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 当地时间输入先转换 | [Python zoneinfo 建约前校验](#dock-local-time) | 回拨要求选择偏移、跳时拒绝；不代替数据库冲突检查 |
 | Java 收到当地时间、地区和偏移 | [在改约写入前校验三者一致](#jdk-dock-zone-offset) | 拒绝自动归一化，两个回拨小时分别转 UTC；未联调数据库 |
+| 已约的车换到指定月台，时段和车宽不变 | [保留原单跨台改派](#bay-transfer)，锁两台后检查目标台整段位置 | [撞检修保位、调回后拦旧取消](../../labs/postgres-dock-slot-exclusion/README.md#bay-transfer) |
 | 整段固定单车位或相邻两位 | [按核准布局选位](#fixed-bays)，同月台串行复查，只使用事先登记的组合 | [实测跨时段缺连续位置、过道、抢位和回执](../../labs/postgres-dock-slot-exclusion/README.md#fixed-bays) |
 | 多车共享固定容量，起止时间可变 | [锁月台后查区间峰值](#shared-capacity)，位置可互换。同一月台的容量复核需串行 | [实测争抢最后一个名额、跨台改约、超时重试](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity) |
 | 检修时暂时停用部分名额 | [提前排定检修窗口](#maintenance-window)，同一月台内车辆和检修共享一个容量上限，需审批和维护计划 | [实测跨段申请、边界交接、调容竞争与恢复](../../labs/postgres-dock-slot-exclusion/README.md#maintenance-window) |
@@ -103,6 +104,16 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 3. 从仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。见[依赖、调用和核账 SQL](../../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance)、[启动脚本](../../labs/postgres-dock-slot-exclusion/verify.sh)、[检修测试](../../labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py)和[锁等待观测](../../labs/postgres-dock-slot-exclusion/verify_commands.py)。
 
 2026-12-19，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。2 号检修时跨段宽车得到 3+4，11 点的车得到 1+2。延长一分钟被拒。实测五次阻塞、先占者回滚、锁超时重试和改期后的迟到取消。限单库固定布局，未验证整排工单原子撤销、自动挪车、旧系统在线升级或门禁联动。
+
+<a id="bay-transfer"></a>
+
+## 宽车临时换月台，换不过去能保住原来两个车位吗？
+
+**建议保留原预约，目标台检查通过后直接改这笔预约。** 适用于同一数据库、时段和车宽不变、已指定新月台的调度。A 台的宽车原占 1+2，B 台的唯一组合 3+4 有一位在中间检修一分钟，整段都不能接这辆车。先撤 A 再订 B 会有两边都没位置的风险。只计车辆数的[共享月台](#shared-capacity)无法保证相邻位置；只在原台改时间用[固定车位改约](#fixed-bays)。
+
+1. 调度服务确认车辆允许改派后，带请求号、预约号、当前版本、原台和目标台调用 [transfer](../../labs/postgres-dock-slot-exclusion/bays.py)。PostgreSQL 按固定顺序锁两台，等锁后复查预约，用[核准布局](../../labs/postgres-dock-slot-exclusion/fixed-bays.sql)避开其他车和检修。成功只改原行并升版，事务提交后才释放原位。
+2. 目标没有核准组合或已占用都保留原位。回包丢失按原号原参重试，已拒绝后重新申请须换新号。两人同时改向不同目标，旧版本返回 `STALE`。就算又调回原台，最初的取消也不能释放新版本。司机按当前预约找车位，回执只能证明当次结果。
+3. 在仓库根执行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。[接入、查询和输出](../../labs/postgres-dock-slot-exclusion/README.md#bay-transfer)与[并发断言](../../labs/postgres-dock-slot-exclusion/verify_transfer.py)覆盖原台再利用、改派回滚、检修抢位、同号重试及反向等锁。2026-12-20，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。实测撞检修时保留 A 台版本 1，撤销检修后新号转入 B 台 3+4、版本 2。仅限合成预约，未联动门禁、自动选台或跨库迁移。
 
 <a id="atomic-swap"></a>
 

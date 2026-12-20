@@ -8071,6 +8071,70 @@
     "evidence": ["labs/postgres-dock-slot-exclusion/README.md", "labs/postgres-dock-slot-exclusion/shared.sql", "labs/postgres-dock-slot-exclusion/maintenance.sql", "labs/postgres-dock-slot-exclusion/maintenance.py", "labs/postgres-dock-slot-exclusion/verify_maintenance.py"]
   },
   {
+    "question": "宽车已经约了东月台，想原时段换到西月台，西边只检修一分钟，换不过去能保住东边两个位吗？",
+    "index_cues": [
+      "宽车转月台遇检修保留原位"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/fixed-bays.sql",
+      "labs/postgres-dock-slot-exclusion/bays.py",
+      "labs/postgres-dock-slot-exclusion/verify_transfer.py",
+      "labs/postgres-dock-slot-exclusion/verify.sh"
+    ]
+  },
+  {
+    "question": "调度员把同一辆车同时从一号月台改去二号和三号，怎样防止两边都占上？",
+    "index_cues": [
+      "同一预约并发改派两个目标月台"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/fixed-bays.sql",
+      "labs/postgres-dock-slot-exclusion/bays.py",
+      "labs/postgres-dock-slot-exclusion/verify_transfer.py",
+      "labs/postgres-dock-slot-exclusion/verify.sh"
+    ]
+  },
+  {
+    "question": "跨月台改派回包丢了，再试显示之前的车位，怎样确认现在该去哪卸货？",
+    "index_cues": [
+      "跨台调度回执与当前卸货位"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/fixed-bays.sql",
+      "labs/postgres-dock-slot-exclusion/bays.py",
+      "labs/postgres-dock-slot-exclusion/verify_transfer.py",
+      "labs/postgres-dock-slot-exclusion/verify.sh"
+    ]
+  },
+  {
+    "question": "车从 B 调到 A 后又回 B 了，旧的 B 站取消请求还会把新安排撤了吗？",
+    "index_cues": [
+      "换月台再返回原台后旧取消"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/fixed-bays.sql",
+      "labs/postgres-dock-slot-exclusion/bays.py",
+      "labs/postgres-dock-slot-exclusion/verify_transfer.py",
+      "labs/postgres-dock-slot-exclusion/verify.sh"
+    ]
+  },
+  {
     "question": "同一月台两张不同的检修单在同一小时各停一个位，会不会只算一份？",
     "index_cues": ["两张检修单同时占位"],
     "scenarios": ["dock-slot-booking"],

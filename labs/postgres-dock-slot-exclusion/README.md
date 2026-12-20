@@ -2,7 +2,7 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 ## 运行方法
 
@@ -426,3 +426,75 @@ PASS 5 waits: work first, truck first, rollback, changed target, stale cancel; 5
 七个隔离反例分别去掉目标位筛选、回执中的位置、入口类型、原位校验、排位时的检修记录、单位置限制或检修侧月台锁，均未通过。同一月台的不同位置也要串行复核，吞吐需另测。仅限单库、冻结布局、一单停用一个登记位置。未验真实设备、整排原子停用、跨台派车和在途工单迁移。
 
 [PostgreSQL 排他约束示例](https://www.postgresql.org/docs/17/rangetypes.html#RANGETYPES-CONSTRAINT) · [17.8 上游用例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql) · [行锁](https://www.postgresql.org/docs/17/explicit-locking.html) · [语句快照](https://www.postgresql.org/docs/17/transaction-iso.html) · [psycopg 事务](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
+
+<a id="bay-transfer"></a>
+
+## 宽车从 A 改派到 B，目标台突发检修，原位还能保住吗？
+
+**解决什么业务问题？** 一辆宽车已约好 10:00–11:00 的 A 台 1+2。B 台只核准 3+4，4 号位在 10:30–10:31 停用。若先取消 A 再订 B，第二步会被拒，司机可能两边都没位置。目标台确认有位前要保留原预约，成功后也只能有一笔有效占位。
+
+**建议怎么使用？** 对尚未入场、允许改派的同库预约，调用 [transfer](bays.py)，指定原台、目标台和当前版本。时段和占用宽度沿用原单，目标台按已核准的布局重新选位。只改同台时间用 [assign 的 move](#fixed-bays)。车辆位置可互换时选[共享容量](#shared-capacity)，无需配置相邻组合。两车交换时段另看[同台单车位交换](#atomic-swap)。已入场车辆的安全调度、现场许可和门禁需另行校验。
+
+### 接入调度操作
+
+按[运行方法](#运行方法)执行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。下面片段用于**独立的空测试库**，先运行 [schema.sql](schema.sql) 和 [fixed-bays.sql](fixed-bays.sql)。把本实验目录放在 Python 导入路径，使用 psycopg 3 的独立连接 `db`，设 `autocommit=True` 和 `READ COMMITTED`。每个事务只提交一个调度命令，业务层在数据库提交后再通知司机。示例为 UTC，区间左闭右开。
+
+```python
+from datetime import datetime, timezone
+from bays import assign, maintain, transfer
+
+def at(minute):
+    return datetime(2026, 12, 20, 10, minute, tzinfo=timezone.utc)
+
+end = datetime(2026, 12, 20, 11, tzinfo=timezone.utc)
+db.execute("INSERT INTO fixed.dock VALUES ('A'),('B')")
+db.execute("""
+    INSERT INTO fixed.layout VALUES
+    ('A','[1,2)'),('A','[2,3)'),('A','[1,3)'),
+    ('B','[3,4)'),('B','[4,5)'),('B','[3,5)')
+""")
+print(assign(db, "reserve", "book", "truck", 0, "A", at(0), end, width=2))
+print(maintain(db, "close", "schedule", "job", 0, "B", 4, at(30), at(31)))
+print(transfer(db, "try-1", "truck", 1, "A", "B"))
+print(maintain(db, "open", "cancel", "job", 1, "B", 4))
+print(transfer(db, "try-1", "truck", 1, "A", "B"))
+print(transfer(db, "try-2", "truck", 1, "A", "B"))
+print(assign(db, "late", "cancel", "truck", 1, "A"))
+```
+
+第一次 `try-1` 返回 `OCCUPIED`，车还在 A 台 1+2，版本 1。撤销检修后，原号重投仍返回原拒绝。用新号 `try-2` 得到 `('TRANSFERRED', 2, (3, 4))`，迟到的旧取消返回 `STALE`。按下面两条查询分别看当前有效预约和历史决策。
+
+```sql
+SELECT id, dock, bays, lower(slot), upper(slot), revision
+FROM fixed.reservation WHERE id='truck' AND NOT cancelled;
+
+SELECT request_id, payload->>'source', payload->>'target',
+       outcome, applied_revision, assigned
+FROM fixed.receipt WHERE payload->>'action'='transfer' ORDER BY request_id;
+```
+
+车辆行应只有 B 台的 `[3,5)`，即 3+4，时段仍为 10:00–11:00 UTC，版本 2。回执应有两行，`try-1` 没有分配位置，`try-2` 是版本 2 的成功记录。后续改派到 C 时，重试 `try-2` 仍说明当时在 B 成功过。司机查询应读第一条 SQL 的现状。
+
+### 竞争与恢复
+
+- 先在 `fixed.receipt` 认领请求号。操作、预约号、原版本、原台和目标台共同决定是否同一次申请。同号改参返回 `KEY_CONFLICT`。回包丢失后用原号原参重试，不能拿当前月台重拼历史参数。
+- 正反向都按 `dock COLLATE "C"` 顺序对两个月台行取 `FOR NO KEY UPDATE` 锁。等锁后另发语句，锁定原台未取消且版本匹配的车辆预约。不能用这个入口迁移检修单。原台不符、已取消或版本过期返回 `STALE`，回到原台也不会恢复旧版本。
+- 目标台没有同宽核准组合返回 `NO_LAYOUT`，有组合但找不到可用满整个时段的位置返回 `OCCUPIED`。两者都保留原预约。检查布局时同时排除[检修和车辆占位](#bay-maintenance)。通过后只更新原行的月台、位置和版本，排他约束再检查冲突。新位置、旧位释放和回执一起提交或回滚。
+- 未配置月台或参数不合法会报错。等锁超时 `55P03` 回滚后没有新回执，按原号限次退避重试。遇死锁也应回滚整笔再试，本文未注入死锁。若已收到明确拒绝，要在条件变化后重查并用新请求号。已成功但后来又要改回时，按当前版本重新申请，原位可能已有其他车。
+- 只适用于单库、冻结布局、唯一预约号。所有写入端须采用同一套锁与版本规则，回执至少保留到重试窗口结束。按台串行会让同台不同车位的请求相互等待。没有校验同一实车使用两个不同预约号，也未覆盖自动择台、在线换布局、跨库、现场设备或生产负载。
+
+### 2026-12-20 实测
+
+macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。两次完整运行[预约和检修回归](verify.py)与[跨台用例](verify_transfer.py)。另在隔离库跑通本节调用和两条查询。可在脚本输出末尾查到以下结果。
+
+```text
+PASS cancel first: no live truck (rolled back); 1 min closure: OCCUPIED, kept A 1+2 v1
+PASS old refusal stable; new request B 3+4 v2; replay B v2 while current C v3
+PASS 5 waits: source reuse BOOKED/rollback OCCUPIED, repair OCCUPIED, rival STALE, retry v2
+PASS B->A: 55P03 no receipt; same key waited on A with B lockable, then A 1+2 v2; back at B v3 rejected v1
+PASS active bay collisions after transfers=0
+```
+
+先撤再订的反例只在强制回滚的事务内观察到两头无位。正式路径用[第三个连接](verify_commands.py)观察阻塞。改派提交后等在原台的新车才占到原位，改派回滚则新车被拒。另验检修先提交、两名调度员争改同一版本、同号并发重试。反向请求等 A 时第三连接仍能立即锁 B。六份隔离反例分别漏记目标台、反序加锁、把宽车当单车、忽略版本、忽略检修或移除月台锁，都被断言或数据库拒绝。
+
+参考 [PostgreSQL 17 显式锁与锁顺序](https://www.postgresql.org/docs/17/explicit-locking.html)、[读已提交的语句快照](https://www.postgresql.org/docs/17/transaction-iso.html)、[区间排他示例](https://www.postgresql.org/docs/17/rangetypes.html)、[阻塞会话查询](https://www.postgresql.org/docs/17/functions-info.html)。
