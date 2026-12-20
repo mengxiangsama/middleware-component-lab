@@ -7152,3 +7152,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、Maven 3.9.11、Resilience4j 2.4.0、HttpClient 5.6.5。OpenJDK 17.0.16 与 21.0.5 各通过 12 项，另复测[原路由连接池](../labs/httpclient5-carrier-route-pool/README.md)。[命令与关键输出](../labs/resilience4j-thread-pool-shipments/README.md#apache-transport)记录对照组只给调用方副本 200 毫秒，A 返回 503 后同号再到。显式关重试和跳转，A 只到一次，B 仍报 2200 分。两笔等待过期均未送达 A，响应持续分段写出时按原截止取消，下一笔仍取到 1850 分。临时副本恢复默认重试或推迟取消分别触发预期失败。仅合成报价和回环 HTTP，未验真实承运商、外部计费、业务补发或在途撤销。
 
 **检索与清理**　Skill 格式与链接、61 个场景和 1216 条标注用例通过。独立检索区分自动重试、合并询价、跨店额度和创建运单超时，未安装或调用客户端。测试进程均已退出，构建产物、临时依赖与对照副本已清理。未创建 Docker 资源，复核网络 ID 一增一减，未操作。
+
+## 2026-12-20 16:00（北京时间）· MySQL 下单重试查回原单
+**选题理由**　已有同库扣库存与提交断线按原键确认；补复用连接下零行写入仍可读到上一次自增号的情形。[运行与接入](../labs/mysql-order-receipt-session-id/README.md)。
+
+**实测**　OpenAI 管理 Linux x86_64，MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2，运行 `sh labs/mysql-order-receipt-session-id/verify.sh` 与 `PYTHONOPTIMIZE=1 sh labs/mysql-order-receipt-session-id/verify.sh`。连接先替 A 写入编号 1，另一连接为 B 写入编号 2。用第一条连接重试 B，错误实现插入 0 行却返回 1；正确实现以真实会员和请求键读取 2。B 改为 2401 分被拒绝；跨会员同键是第三笔，另一连接核对 3 笔归属及原金额。未测试 Hikari/JDBC 实际连接池、并发、支付或扣库存。
+
+**检查与清理**　格式、项目发现正反例、61 个场景及 1217 条目录检查通过，无模型调用。临时 MySQL 实例、数据目录及本轮下载的服务端、libaio、PyMySQL 已移除；无 Docker/镜像、无新增 JAR，与基线一致，未改共享缓存或用户设备。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a2e4a244eebbc8afd70a922def739314659997e5)。
