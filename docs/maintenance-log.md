@@ -7344,3 +7344,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64 / CPython 3.12.16 / DuckDB 1.5.0；`python3 -B labs/duckdb-parquet-schema/test_required_fee.py` 及 `PYTHONOPTIMIZE=1`。按名合并错例 2 行但仅合计 1200 分，空坏分片也无法靠数据 NULL 检出；逐份检查拒绝缺列、空分片缺列和实值 NULL，旧报表保持 1400 分，修复后 2100 分。已有 `test_fee_units.py` 回归通过。
 - 范围：真实本地 Parquet 和文件 DuckDB，未验证单位来源、对象存储、竞争发布或真实账单。Skill 结构、发现正反例和检索回归通过（61 个索引场景、1276 条检查），未调用模型。
 - 清理：测试 Parquet/数据库目录和私有依赖已移除；JAR 基线不变，云端无 Docker、无下载镜像、未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c83600a9ddb035831bf0813423356787084594f2)。
+
+## 2026-12-21 06:00（北京时间）· 价格部分编辑的缺字段、撤价和零价
+
+- 选题：同步主分支，检查价格场景、组件、待办、最近提交。已有 JDBC/Jackson 输出空价和零价的对照，不重复。本轮从运营写入补缺少字段不会误清价格、撤价及零价显式区分，且旧版本不能清掉新版价。参考 [JSON 路径](https://dev.mysql.com/doc/refman/8.0/en/json-search-functions.html) · [JSON_TYPE](https://dev.mysql.com/doc/refman/8.0/en/json-attribute-functions.html)。
+- 实测：托管 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46，`sh labs/mysql-sku-price-edit/verify.sh` 两种模式（普通及 `PYTHONOPTIMIZE=1`）。简单 JSON_VALUE 把缺字段和 JSON null 都读为 SQL NULL；正确路径只改备注保 1299 分，撤回成为 NULL，正式零价成为 0；旧版本、字符串、小数、负数及重名键均保留第 4 版。
+- 范围：真实 MySQL JSON、单 SKU 事务与独立读连接，没接 HTTP、权限、缓存或并发写。Skill 结构、原生发现正反例及检索回归通过（61 个索引场景、1277 条检查），未调用模型。
+- 清理：两次临时 MySQL 实例停止并移除，发行包及依赖删除，JAR 基线不变；无 Docker、无镜像，不动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4aae2e835d42346167f574050e9b6504a57bfe48)。
