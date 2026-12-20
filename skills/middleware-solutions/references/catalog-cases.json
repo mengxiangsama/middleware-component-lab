@@ -11768,5 +11768,19 @@
       "labs/mysql-order-timeout/parallel_retry.py",
       "labs/mysql-order-timeout/verify.sh"
     ]
+  },
+  {
+    "question": "DuckDB 合并分仓 Parquet 时少一份应有的运费列，连空分片也会漏检，怎样挡住错误封账？",
+    "index_cues": [
+      "DuckDB运费缺必填金额列却汇总出部分总账",
+      "空Parquet分片缺列逐文件拒绝封账"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-schema/README.md",
+      "labs/duckdb-parquet-schema/test_required_fee.py"
+    ]
   }
 ]

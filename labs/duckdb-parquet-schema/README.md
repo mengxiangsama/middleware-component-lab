@@ -59,3 +59,23 @@ python3 -B labs/duckdb-parquet-schema/test_fee_units.py
 2026-12-19 北京时间 11:00，OpenAI 托管 Debian 13 x86_64、Python 3.12.16、DuckDB 1.5.0，用真实 Parquet 连续验两次。换序清单得到相同的 4 行：2500、2500、0、NULL；错误版本、重复文件、重复运单和缺文件均拒绝。仅验证本地不可变文件的类型和金额汇总，未验对象存储、同名同类型但上游错报单位、分摊、完整性清单来源或真实账单。
 
 上游：[DuckDB Parquet 合并示例](https://duckdb.org/docs/1.5/data/parquet/tips) · [DuckDB UNION ALL BY NAME 官方示例](https://duckdb.org/2025/01/10/union-by-name) · [DuckDB 源仓库](https://github.com/duckdb/duckdb/tree/v1.5.0)。
+
+<a id="required-freight-column"></a>
+
+## 分仓运费封账：逐份核对必填字段，再按名称合并
+
+**解决什么问题？** 兼容可选字段缺失不等于能忽略必填字段。月度对账收到东仓 1200 分，西仓的元数据版本错了，没有应有的整数分列。按名称并表后行数仍对，SUM 只加出 1200 分。西仓如果提交了零行且缺列，检查合并后的 NULL 数甚至完全看不出来。
+
+**怎么用？** 上游封存已批准的账期、承运账户、货币及文件版本。DuckDB 在[封账入口](test_required_fee.py)逐个读取 Parquet 的本地 schema 视图，核对 `tracking VARCHAR` 和 `fee_cents BIGINT`，允许非业务元数据和字段换序。然后按名称合并再检查金额 NULL，全部满足才短事务替换发布结果。即使有效空分片也须有契约字段。只允许读取不可变的候选文件：先验结构再重读数据时不能允许换文件。
+
+依赖 Python 3.12 和 DuckDB 1.5.0，在隔离环境运行：
+
+```sh
+python3 -m pip install duckdb==1.5.0
+python3 -B labs/duckdb-parquet-schema/test_required_fee.py
+PYTHONOPTIMIZE=1 python3 -B labs/duckdb-parquet-schema/test_required_fee.py
+```
+
+2026-12-21，托管 Debian 13 x86_64、Python 3.12.16。真实文件实测保留旧报 1400 分，直到逐份核对后才发布 2100 分；不覆盖源对象清单可信性、货币或单位身份、重复运单、行级授权和并发发布。需要这些保证先在上游明确，不从物理类型猜单位。若必填列的单位不同见上节。
+
+参考：[DuckDB 官方按名称合并说明](https://duckdb.org/2025/01/10/union-by-name) · [Parquet 读取](https://duckdb.org/docs/1.5/data/parquet/tips) · [DuckDB 1.5.0 源仓库](https://github.com/duckdb/duckdb/tree/v1.5.0)。

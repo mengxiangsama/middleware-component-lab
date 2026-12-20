@@ -285,3 +285,11 @@ JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信�
 交付格式确实是本地日历日时，保存原始文本，要求日期格式固定且规范化前后完全一致。SQLite 的 `CHECK` 接受 NULL 表达式，因此用 `date(原文, '+0 days') IS 原文` 配合 NOT NULL、格式与年份约束。坏行报错并回滚整批；不能自动把无效日期改到下月。带时间和时区的输入另用明确的转换规则。
 
 [接入和运行](../../labs/sqlite-shipment-calendar-date/README.md) · [DDL](../../labs/sqlite-shipment-calendar-date/schema.sql) · [真实 SQLite 小批回滚](../../labs/sqlite-shipment-calendar-date/verify.py)。宽松检查把 2026-02-30 归到 2026-03-02；严格约束拒绝错日和解析异常，修正后闰日与平年末日数量正确。未验证供应商原件或 MySQL。
+
+<a id="parquet-required-fees"></a>
+
+## 运费 Parquet 缺必填列，为什么行数正常、总账却少了一仓？
+
+`union_by_name` 为缺列补 NULL，金额的 SUM 会忽略它；空分片缺列甚至没有 NULL 行可数。封账前按已冻结的文件清单逐个核对运单和整分列，再读合并结果拦 NULL。可选优惠按覆盖率显示是另一口径，不能用于此必填费用；单位真的更改则先[按来源版本转换](#parquet-fee-unit)。
+
+[接入与命令](../../labs/duckdb-parquet-schema/README.md#required-freight-column) · [DuckDB 本地断言](../../labs/duckdb-parquet-schema/test_required_fee.py)：旧路径得到部分合计 1200 分；缺列分片（包括空文件）或 NULL 金额保留上版 1400 分；修复成两票后提交 2100 分。未接真实账单、对象存储或并发发布。
