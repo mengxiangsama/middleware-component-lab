@@ -11443,5 +11443,19 @@
       "labs/go-shipment-ticker-stop/poll.go",
       "labs/go-shipment-ticker-stop/poll_test.go"
     ]
+  },
+  {
+    "question": "SQLite 发货对账同一票有两条费率只取一条，缺费率又显示免费，如何拦下整批？",
+    "index_cues": [
+      "SQLite发货对账标量子查询多费率只取第一条",
+      "承运费率缺行不能算免费自提"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/README.md",
+      "labs/sqlite-freight-rate-cardinality/verify.py"
+    ]
   }
 ]

@@ -163,3 +163,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 Go 的 `Ticker.Stop` 不会关闭通道。把停机事件传给可取消的 context，轮询同时监听 tick 和取消，调用方再等待退出。核对进行中也要使用 context，未验完候选不得发布；已提交版本不能靠取消回滚。
 
 [接入](../../labs/go-shipment-ticker-stop/README.md) · [轮询代码](../../labs/go-shipment-ticker-stop/poll.go) · [真实 Go Ticker 与停机断言](../../labs/go-shipment-ticker-stop/poll_test.go)。合成运行中关停只保留原报表 v1；不含实际数据库、容器停机或持久化发布。
+
+<a id="sqlite-freight-rate-cardinality"></a>
+
+## SQLite 运费一票匹配两条却没报错，缺费率也显示免费，怎么封账？
+
+SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESCE 把缺价当免运费。对已固定账期、币种和来源版本的费率，按承运账户与服务档位逐票数右表主键，必须恰好匹配一条才发布。同一写事务换版，任一写入失败保留旧报表。若两份文件本来按票对接，另见[按运单关联承运账单](#fee-positional-join)，不要用费率键替代运单身份。
+
+[接入与验证范围](../../labs/sqlite-freight-rate-cardinality/README.md) · [实际断言](../../labs/sqlite-freight-rate-cardinality/verify.py)。SQLite 3.55.0 实测：一票两价、另一票缺价均拦截，写到第三票失败整批回滚；修正后按票发布 900/0/400 分，自提零价不受影响。仅在本地隔离库测试。
