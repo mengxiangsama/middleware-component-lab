@@ -7293,3 +7293,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　2026-12-21，macOS 26.5 arm64、CPython 3.13.7、ClickHouse Server 22.8.21.38。按[命令及结果](../labs/clickhouse-card-closing-price/README.md#checked-publication)两次运行 `python3 -B labs/clickhouse-card-closing-price/verify_container.py --snapshot`。第 4、6 版均有 30 行、合计 275.3996，日期和卡号组合却为 30 和 29，无报价为 9 和 8 条。第 4 版真实写入后由适配器丢弃回执，复核两次没有追加。第 5、6 版拒绝使用，另号重建通过。还验证同额换价、卡表与候选同时漏卡、日界前 1 毫秒拒绝，复跑单日、迟到更正和主备取价。仅单节点、固定范围和串行写入，未验真实断网、并发发布、审批或 BI 切换。
 
 **检索与清理**　Skill 格式、链接、61 个场景与 1265 条标注用例通过。保留并发的 Java 发货 ZIP 验收改动后重验共享索引与标注。独立检索区分估值快照、精度回填和同评级涨跌。未安装或调用客户端。8 个无网络的临时 ClickHouse 容器均已移除，测试进程已退出，临时脚本已清理，原镜像保留。
+
+## 2026-12-21 01:00（北京时间）· 改价时区分首次下单和已受理重试
+
+- 选题：同步 main 并检查价格、购物车、库存、回执案例及近期提交。既有实验分别核对新旧价格拼版、购物车变更、锁等待过期和原订单号，补充 Java/MySQL 在真实 SKU 调价之后的同库扣库存与同键回原单，增加结算与价发布双向入口。采用 [InnoDB 锁读及固定顺序](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+- 实测：OpenAI 云端 Debian 13 x86_64 / Java 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46，运行 `sh labs/mysql-checkout-price-replay/verify.sh` 和 `LAB_JAVA_ASSERT=1 sh labs/mysql-checkout-price-replay/verify.sh`。¥12 旧请求不扣库存；¥15 受理一次；价变 ¥17 后在新 JDBC 连接拿原 ID 和 ¥15，库存 2 不变。换数量或报价拒绝；另一会员同键得独立 ¥17 订单，最终库存 1、两张回执。
+- 范围：真实 MySQL 和 JDBC、受控不交付响应；非断网实测，不含并发、生产登录、Spring/MyBatis、促销或支付。Skill 结构和原生发现正反例通过，目录检索回归通过（61 个索引场景、1266 条检查），未调用模型。
+- 清理：两个隔离 MySQL 正常退出，临时实例与 Connector/J JAR、发行包及依赖已删除，JAR 基线不变。无 Docker、无镜像；未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7effc53976a805072eaa9bc7a5764e63a00b163e)。
