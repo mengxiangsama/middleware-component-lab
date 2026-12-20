@@ -10872,5 +10872,19 @@
       "labs/mysql-order-receipt-session-id/check.py",
       "labs/mysql-order-receipt-session-id/verify.sh"
     ]
+  },
+  {
+    "question": "Java 用 Map.copyOf 保存类目版本，运营改未发草稿却改了旧预览的必填字段，如何冻结完整快照？",
+    "index_cues": [
+      "类目未发布草稿改掉旧预览必填字段",
+      "Java Map.copyOf内部列表仍可变"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/jdk-category-preview-snapshot/README.md",
+      "labs/jdk-category-preview-snapshot/Verify.java"
+    ]
   }
 ]

@@ -32,3 +32,11 @@
 - [离线评估入口](../../labs/sklearn-catalog-category-review/verify_eval.py)先固定三组输入，再检查族号及 NFKC、空白、小写归一后的标题。任意两组重合就拒绝本批，不给分。运行 `python3 -B -m unittest discover -s labs/sklearn-catalog-category-review -v` 和 `python3 -B labs/sklearn-catalog-category-review/verify_eval.py`。参见[最小依赖、对照命令和输出](../../labs/sklearn-catalog-category-review/README.md#title-leakage)及[回归样本](../../labs/sklearn-catalog-category-review/test_eval.py)。
 - 2026-12-18，macOS arm64、scikit-learn 1.8.0，合成对照中全角大写与半角小写同名从满分误放变为拟合前拒绝。原留出仍为 1 正确、1 错推、2 人工，保持人工复核。近似标题加“礼装”仍可满分，不能据此证明自动识别同款或生产准确率。
 - 同日单独运行 `sh labs/mysql-catalog-category-approval/verify.sh`，用同一排序器联调 MySQL 8.0.46 和 PyMySQL 1.1.2，[确认旧预览阻断、回滚与回执重放](../../labs/mysql-catalog-category-approval/README.md#mac-approval)。离线检查不需要数据库，评估结果也不授权写库。
+
+<a id="immutable-preview-fields"></a>
+
+## 类目草稿未发布，为什么同版本预览的必填字段变了？
+
+`Map.copyOf` 不会复制映射中的可变列表。Java 接到完整候选后，把每个字段列表复制为不可变数据，再冻结外层并整版切换。一笔预览只读一次快照；审批仍按数据库中的当前版本裁决。若列表内不是字符串等不可变元素，应先转换元素。
+
+[运行与接入](../../labs/jdk-category-preview-snapshot/README.md) · [真实 JDK 验证](../../labs/jdk-category-preview-snapshot/Verify.java)。合成评级卡的版本 1 一直缺「评级」，草稿未发布时不会改成缺「语言」；新版本发布后才改变。只验证本地快照，没有联调数据库或审批接口。
