@@ -126,6 +126,7 @@
 | 补录又撤销，如何按当时资料重算首付日报 | [首付按批次复核](../../../docs/scenarios/first-payment-cohort.md#void-as-of) | 同批号限制付款和撤销，再求全历史首付。先确认资料是否封存、维表是否固定。要证明当时看板显示值还需发布和展示记录。 |
 | 作废后首付人数对但品类反了，付款号 007 错撤成 7，或更正字典改值仍重放 | [首付作废明细与审批配对](../../../docs/scenarios/first-payment-cohort.md#void-keys) | 检查原付款号、会员和批次，外键通过也可能撤错。这里只更正报表事实，实际退钱另看[部分退款](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 注册日补录或改早，如何按当时资料重算首付日报中的当日注册付费人数 | [注册日按批复核](../../../docs/scenarios/first-payment-cohort.md#signup-history) | 核对人数时先确认初始快照与更正是否保留。人均金额查[新客 LTV](../../../docs/scenarios/signup-payment-ltv.md)，回访比例查[留存](../../../docs/scenarios/signup-cohort-retention.md)。归属变更看下一行。 |
+| 只有一笔付款挂错会员，更正后首付少算、改回原号后旧指令又到、合并时转单后拆回 | [按批更正单笔归属](../../../docs/scenarios/first-payment-cohort.md#payment-owner) | 先问付款是否有效、变更涉及哪几笔。有效的单笔按原付款号和归属修订号核对。整号合并见下行，无效事实查[作废](../../../docs/scenarios/first-payment-cohort.md#void-keys)。 |
 | 老账号上月付过、新号本月首买商城，会员合并或拆回后重算新增 | [首付按当时归属复核](../../../docs/scenarios/first-payment-cohort.md#identity-history) | 先区分账号与人。需原始账号和已确认的直接归属。按整号追溯重算，不推断同一人，也不能从合并后的总数还原原单。 |
 | 首付日报旧任务覆盖补录后的新版，或旧日归零后重新冒出来 | [首付日报发布](../../../docs/scenarios/first-payment-cohort.md#publish-generation) | 同库一致快照与发布代次校验，输出可固定旧版；不是佣金分页或实际 BI 认证。 |
 | 收款日报少一天、缺日能否补零、换表恢复时清单变了 | [逐日封账与缺日拒发](../../../docs/scenarios/daily-sales-day-boundary.md#payment-coverage) | 先核对独立预定日期和修订内容。已确认零笔才补零。缺修订、跨来源重复、时区切日和退款分属不同问题。 |

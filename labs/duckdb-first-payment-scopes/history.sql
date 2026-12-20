@@ -25,14 +25,38 @@ CREATE TABLE fact_void (
     batch_no BIGINT NOT NULL REFERENCES sealed_batch(batch_no)
 );
 
--- Both inputs must see the same batch. Rank only the surviving full history.
-CREATE MACRO valid_payments_at(version_no) AS TABLE
-    SELECT p.event_id, p.member_id, p.product, p.paid_at, 'PAID' AS status
+-- A correction links one surviving payment to a different raw account.
+-- Revision zero is the source payment. Later revisions are the batch numbers
+-- of the accepted changes, independent of person merges and signup corrections.
+CREATE TABLE payment_owner_change (
+    event_id VARCHAR NOT NULL REFERENCES payment_fact(event_id),
+    expected_member VARCHAR NOT NULL CHECK (length(trim(expected_member)) > 0),
+    expected_revision BIGINT NOT NULL,
+    new_member VARCHAR NOT NULL CHECK (length(trim(new_member)) > 0),
+    batch_no BIGINT NOT NULL REFERENCES sealed_batch(batch_no),
+    PRIMARY KEY (batch_no, event_id),
+    CHECK (expected_member <> new_member),
+    CHECK (expected_revision >= 0 AND expected_revision < batch_no)
+);
+
+-- Pick the last correction known at this cutoff, then remove invalid events
+-- by their original keys. Never mutate the source or join on a merged person.
+CREATE MACRO payment_owners_at(version_no) AS TABLE
+    WITH latest_owner AS (
+        SELECT event_id, new_member, batch_no
+        FROM payment_owner_change WHERE batch_no <= version_no
+        QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY batch_no DESC) = 1
+    )
+    SELECT p.event_id, coalesce(o.new_member, p.member_id) AS member_id,
+           coalesce(o.batch_no, 0) AS owner_revision, p.product, p.paid_at
     FROM payment_fact AS p
-    ANTI JOIN (
-        SELECT event_id FROM fact_void WHERE batch_no <= version_no
-    ) AS v USING (event_id)
+    LEFT JOIN latest_owner AS o ON o.event_id = p.event_id
+    ANTI JOIN fact_void AS v ON v.event_id = p.event_id AND v.batch_no <= version_no
     WHERE p.batch_no <= version_no;
+
+CREATE MACRO valid_payments_at(version_no) AS TABLE
+    SELECT event_id, member_id, product, paid_at, 'PAID' AS status
+    FROM payment_owners_at(version_no);
 
 -- Append corrections; never edit the baseline members table after the first seal.
 CREATE TABLE signup_change (

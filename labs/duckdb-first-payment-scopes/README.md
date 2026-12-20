@@ -10,7 +10,7 @@
 sh labs/duckdb-first-payment-scopes/verify.sh
 ```
 
-脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)、[会员合并与拆回](#identity-history)和[作废目标核对](#void-keys)，五组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
+脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)、[会员合并与拆回](#identity-history)、[作废目标核对](#void-keys)和[逐笔更正付款归属](#payment-owner)，六组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
 
 ## 在哪里接入
 
@@ -222,7 +222,7 @@ PASS negative control: batch 1 payments + batch 3 signups gives 1 instead of 0
 1. 在独立新库执行 [history.sql](history.sql)。保存第一批可见的初始注册快照。后续付款和注册日更正始终写原账号，撤销引用原付款键。上游统一账号命名空间和支付资格，基线与付款使用稳定非空文本账号，跨来源同笔收款先[去重](../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)。本例不判断两个账号是否同一人。旧库缺少归属表时，保留旧库，另用初始资料和封存的原批重建。
 2. 单写入者调用 [load_batch](replay.py)。可选的 `identities` 是本批**变更**，每行是两个非空文本组成的元组或列表，依次为原账号和主账号。缺省沿用上批，首次出现默认归自己。传 `("A", "B")` 把 A 全部归给 B，传 `("A", "A")` 拆回 A。不能把单个字符串当成一对账号。拆回多个账号须逐个给出变更。
 3. 两端都须在本批或更早的注册资料或付款明细里出现，包含后来作废的付款。主账号必须直接归自己。已有 A → B，若要全组再并到 D，要同批把 A、B 及其余成员分别指向 D。只传 B → D 会留下 A → B → D。[check_identities](replay.py) 校验变更后的全部归属，拒绝间接指向、循环和未知账号。批内同号重复由主键拦截。首次接收时若上游漏报整组归属变更，库内无法发现，仍须核对上游封存清单。
-4. [identities_at](history.sql) 按原账号取截止本批的最后归属和注册日。[report](replay.py) 用同一批的付款及撤销，把有效原付款映射到主账号，才交给 [report.sql](report.sql) 计算全站和各品类最早日。同一天的多笔付款按主账号去重。全站与各品类可以分别有不同的首付日。
+4. [identities_at](history.sql) 按原账号取截止本批的最后归属和注册日。[report](replay.py) 用同一批的付款及撤销，先应用当批可见的[单笔归属更正](#payment-owner)，再把有效付款映射到主账号，才交给 [report.sql](report.sql) 计算全站和各品类最早日。同一天的多笔付款按主账号去重。全站与各品类可以分别有不同的首付日。
 5. **本例约定**同一人的注册日取全组最早的注册日，包含尚未付款的账号。只要一号缺注册资料，整组仍计付费和首付，但暂不计入注册日付费，补齐后另批重算。这个人数只统计能确认的会员。若业务用主号注册日或要求资料齐全才能出报表，需调整规则并单独留版。
 
 ### 最小复现
@@ -292,3 +292,81 @@ PASS DuckDB 1.4.4 identity history
 - 代价是保留原始资料和全历史重扫。仅验证同进程单写者与独立读连接，未验真实身份判定、单账号按订单拆人、删除、迁移、多写者、崩溃恢复、MySQL 联调或 BI 发布。复算输入不能证明看板当时已经发布。
 
 [DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [QUALIFY 示例](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [聚合及空值](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [表宏](https://duckdb.org/docs/1.4/sql/statements/create_macro.html) · [事务与回滚](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [官方事务用例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/transactions/test_basic_transactions.test) · [场景与备选方案](../../docs/scenarios/first-payment-cohort.md#identity-history)
+
+<a id="payment-owner"></a>
+## 只有一笔付款挂错会员，首付日报怎么改？
+
+**解决什么业务问题？** A 上月已付过抽赏。12 月 1 日商城付款 `007` 和抽赏付款 `7` 都记在 A 名下，其实 `007` 属于当天注册的 B。整号合并会把上月历史一起带过去，B 的首次付费就消失了。需要只改这笔付款对应的账号，还能复核更正前的日报。
+
+**建议怎么使用？** 有完整付款历史、稳定的文本付款号和已核准的逐笔更正时，在单写入者的离线库追加归属变更。原付款、付款日和产品保持原样。代价是保留原批并重算历史。两号确属同一人时用[整号合并](#identity-history)，收款事实无效时用[按原付款号作废](#void-keys)。本例只影响报表，不能用来转账或处理退款。
+
+### 在首付窗口之前改归属
+
+1. 用 [history.sql](history.sql) 建独立新库。旧库缺表或仍用旧版宏时，保留旧库，另库从完整原始批次重建。缺失的归属历史不能从人数推回。付款号须在这条流内跨来源唯一，保留前导零。
+2. 在 [load_batch](replay.py) 的 `owner_changes` 传四列，依次为付款号、预期原账号、预期归属修订号和目标账号。预期原账号是上一批该付款的实际账号，合并后的主号不能替代。修订号初始为整数 0，此后取该笔上次更正的批号。审批时固定四列，重试不能临时换成最新值。
+3. [事务校验](replay.py)要求上批已有有效付款，目标账号在本批或更早的注册或原付款资料中存在。每笔每批最多一次，拒绝同批新付款立即改号、同批作废、旧修订、原号不符和无变化的指令。失败会回滚该批的付款、作废、注册、整号归属及逐笔更正。核实后再试。已提交的批次用原号、原时间和完整内容重放，允许换序。已封批的错误归属通过新批纠回。
+4. [payment_owners_at](history.sql) 按批号取每笔最近一次更正，排除截至该批已作废的原付款号。再按同批整号归属映射到人，沿用[全历史首付窗口](report.sql)和注册日规则，最后截取北京时间日期。纠正旧付款可能让原会员的首付后移，也可能让新会员的首付提前，两侧都要重算。
+
+### 最小接入与核对
+
+在本实验目录用 Python 3.12 或 3.13、DuckDB 1.4.4 运行以下片段。结果依次为当日付费、全站首付、抽赏首付、商城首付、注册日付费人数。另查每笔的账号和修订号。
+
+```python
+from datetime import date, datetime
+from pathlib import Path
+
+import duckdb
+from replay import load_batch, report
+
+start, end = date(2026, 12, 1), date(2026, 12, 2)
+def ts(s):
+    return datetime.fromisoformat("2026-" + s + "+08:00")
+
+with duckdb.connect() as db:
+    db.execute(Path("history.sql").read_text(encoding="utf-8"))
+    events = [("old", "A", "draw", ts("11-30T23:59:59")),
+              ("007", "A", "mall", ts("12-01T00:00:00")),
+              ("7", "A", "draw", ts("12-01T00:01:00"))]
+    load_batch(db, 1, ts("12-02T09:00:00"), events, [],
+               signups=[("A", date(2026, 11, 30)), ("B", start)])
+    load_batch(db, 2, ts("12-03T09:00:00"), [], [],
+               owner_changes=[("007", "A", 0, "B")])
+    for n in (1, 2):
+        print(n, report(db, n, start, end)[0][1:])
+        print(db.execute("""
+            SELECT event_id, member_id, owner_revision FROM payment_owners_at(?)
+            WHERE event_id IN ('007','7') ORDER BY event_id
+        """, [n]).fetchall())
+```
+
+```text
+1 (1, 0, 0, 1, 0)
+[('007', 'A', 0), ('7', 'A', 0)]
+2 (2, 1, 0, 1, 1)
+[('007', 'B', 2), ('7', 'A', 0)]
+```
+
+从仓库根复跑[八批文件库断言](verify_owner.py)和原有回归。需要 pip 和对应平台的 wheel，[入口](verify.sh)在临时目录安装并清理。
+
+```sh
+sh labs/duckdb-first-payment-scopes/verify.sh
+```
+
+2026-12-20，北京时间，macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。上方片段和完整脚本均实跑。在线安装和用本轮核对过摘要的本地 wheel 复跑结果一致，退出码 0。
+
+```text
+CONTROL whole-account merge: Dec 1 (1, 0, 0, 1, 0)
+CONTROL upstream sent 7 instead of 007: Dec 1 (2, 1, 1, 1, 1)
+PASS old snapshot excludes batch 2; 007 to B, 7 stays A: Dec 1 (2, 1, 0, 1, 1)
+PASS person rejected as source; correction during merge survives split: 007 A revision 4
+PASS A-B-A stale revision 0 rejected; rollback batches/payments/voids/signups/links/moves (5, 3, 0, 3, 2, 2)
+PASS batch 6 reordered REPLAY; omitted, stale or changed conflicts; void 007 keeps 7; no revival
+PASS reopen 8 batches: Dec 1 first overall [0, 1, 0, 0, 0, 2, 1, 0]
+PASS DuckDB 1.4.4 payment owner history, temporary database removed
+```
+
+- 第 2 批只改 `007`，旧读事务结束后才可见。第 3 批将 B 合入 A。第 4 批把这笔付款从 B 改回 A，第 5 批拆号，付款仍归 A。此时旧指令虽然原号仍匹配 A，修订号 0 已过期，单独送和夹在混合批次里都被拒绝。
+- 第 6 批按修订号 4 将 `007` 改给 B，另将 `7` 改给 C。第 7 批作废 `007` 后只剩 C 在当天首次付费。第 8 批将 `7` 还给老客 A，当天新增归零。只读重开仍可查到各版，源表三笔都保留 A。
+- **审批边界**　两个号原来同属 A 且都是修订号 0。上游若把文本 `007` 错写成同样存在的 `7`，校验仍可能通过。对照中全站新增同为 1，抽赏首付却从应有的 0 变成 1。须用独立审批原件核对付款号及变更内容，本例没有验证真实审批、完整交付、多写入者、MySQL 联调或 BI 展示。
+
+[DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [窗口筛选](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [上游表宏用例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/catalog/function/test_table_macro.test) · [反连接](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)

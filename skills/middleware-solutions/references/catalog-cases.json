@@ -7510,6 +7510,70 @@
     ]
   },
   {
+    "question": "同一账号三笔付款里只有商城那笔挂错会员，怎样只改这一笔，重算首付日报又能查上周的旧版？",
+    "index_cues": [
+      "首付只改一笔付款归属"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/history.sql",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_owner.py",
+      "labs/duckdb-first-payment-scopes/verify.sh"
+    ]
+  },
+  {
+    "question": "一笔实收从 A 改到 B 又改回 A，第一张更正单迟到重送，怎样防止首付又算到 B？",
+    "index_cues": [
+      "首付付款归属改回原号后旧指令迟到"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/history.sql",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_owner.py",
+      "labs/duckdb-first-payment-scopes/verify.sh"
+    ]
+  },
+  {
+    "question": "合并期间把一笔商城付款转回原账号，后来两号拆开，首付日报究竟算谁的？",
+    "index_cues": [
+      "合并时转单拆回后首付算谁"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/history.sql",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_owner.py",
+      "labs/duckdb-first-payment-scopes/verify.sh"
+    ]
+  },
+  {
+    "question": "一笔付款改过会员又被判无效，按原付款号作废后，迟到的归属更正还能把首付加回来吗？",
+    "index_cues": [
+      "首付单笔换会员后作废防复活"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/history.sql",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_owner.py",
+      "labs/duckdb-first-payment-scopes/verify.sh"
+    ]
+  },
+  {
     "question": "老账号上月抽赏，新账号本月首次买商城，合并会员后为什么全站新增少了一个，商城首付没少？",
     "index_cues": ["会员合并后全站首付减少商城首付不变"],
     "scenarios": ["first-payment-cohort"],

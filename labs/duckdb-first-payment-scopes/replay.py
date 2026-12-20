@@ -117,8 +117,28 @@ def check_identities(db, number):
         raise ValueError("unknown account or indirect identity")
 
 
+def check_owner_changes(db, number):
+    # Compare with the immediately preceding seal, not with the original
+    # account or the latest person. Reject a void in this same transaction.
+    invalid = db.execute("""
+        SELECT 1
+        FROM payment_owner_change c
+        LEFT JOIN payment_owners_at(?) p ON p.event_id = c.event_id
+        LEFT JOIN identities_at(?) a ON a.member_id = c.new_member
+        LEFT JOIN fact_void v ON v.event_id = c.event_id AND v.batch_no = c.batch_no
+        WHERE c.batch_no = ? AND (
+            p.event_id IS NULL OR p.member_id <> c.expected_member
+            OR p.owner_revision <> c.expected_revision
+            OR a.member_id IS NULL OR v.event_id IS NOT NULL
+        )
+        LIMIT 1
+    """, [number - 1, number, number]).fetchone()
+    if invalid:
+        raise ValueError("invalid or stale payment owner change")
+
+
 def load_batch(db, number, available_at, payments, voids, *, signups=(), identities=(),
-               void_manifest=None):
+               void_manifest=None, owner_changes=()):
     """Import an ordered batch on an idle writer. Omitting the manifest trusts the input pairs."""
     require_batch(number)
     require_instant(available_at)
@@ -132,6 +152,11 @@ def load_batch(db, number, available_at, payments, voids, *, signups=(), identit
     assignments = list(_rows(identities, 2, "identity"))
     if any(not _key(member) or not _key(person) for member, person in assignments):
         raise ValueError("invalid identity assignment")
+    changes = list(_rows(owner_changes, 4, "payment owner change"))
+    for event, previous, revision, target in changes:
+        if (not all(_key(key) for key in (event, previous, target)) or previous == target
+                or type(revision) is not int or not 0 <= revision < number):
+            raise ValueError("invalid payment owner change")
     available_day = available_at.astimezone(timezone(timedelta(hours=8))).date()
     for member, day in signups:
         if not _key(member) or type(day) is not date or day > available_day:
@@ -164,13 +189,18 @@ def load_batch(db, number, available_at, payments, voids, *, signups=(), identit
             old_identities = db.execute(
                 "SELECT member_id, person_id FROM identity_change WHERE batch_no = ?", [number]
             ).fetchall()
+            old_changes = db.execute(
+                "SELECT event_id, expected_member, expected_revision, new_member "
+                "FROM payment_owner_change WHERE batch_no = ?", [number],
+            ).fetchall()
             # Read plain UTC timestamps, avoiding Python timezone-provider dependencies.
             expected = [(event, member, product, paid.astimezone(timezone.utc).replace(tzinfo=None))
                         for event, member, product, paid in payments]
             if (not existing[0] or sorted(old_payments) != sorted(expected)
                     or sorted(old_voids) != sorted(voids)
                     or sorted(old_signups) != sorted(signups)
-                    or sorted(old_identities) != sorted(assignments)):
+                    or sorted(old_identities) != sorted(assignments)
+                    or sorted(old_changes) != sorted(changes)):
                 raise ValueError("batch payload conflict")
             result = "REPLAY"
         else:
@@ -191,6 +221,10 @@ def load_batch(db, number, available_at, payments, voids, *, signups=(), identit
                 db.execute("INSERT INTO identity_change VALUES (?, ?, ?)", [member, person, number])
             if assignments:
                 check_identities(db, number)
+            for row in changes:
+                db.execute("INSERT INTO payment_owner_change VALUES (?, ?, ?, ?, ?)", [*row, number])
+            if changes:
+                check_owner_changes(db, number)
             result = "SEALED"
     except BaseException:
         db.rollback()

@@ -98,7 +98,18 @@
 
 - 新库用[归属表和按批查询](../../labs/duckdb-first-payment-scopes/history.sql)。在 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传 `identities=[("A", "B")]` 合并，后批用 `[("A", "A")]` 拆回。不传沿用原归属。未知账号、链式或循环归属会回滚整批。重试核对原批完整变更，纠错另开新批。
 - Python 3.12 或 3.13 加 pip，仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。2026-12-18，macOS arm64、DuckDB 1.4.4，[六批实测](../../labs/duckdb-first-payment-scopes/verify_identity.py)中前三版同一天全站首付 1 → 0 → 1，商城首付始终为 1。[可复制示例与读回结果](../../labs/duckdb-first-payment-scopes/README.md#identity-history)另列同批撤销与注册日缺失的结果。
-- 只验本地离线重算。没有原号、没有历史归属，无法仅靠今天的主号还原。未验证自动认人、同号按订单拆分、按付款发生时归属统计或真实 BI。两处记录的是同一笔收款时，先做[付款去重](daily-sales-day-boundary.md#payment-source-reconciliation)。
+- 只验本地离线重算。没有原号、没有历史归属，无法仅靠今天的主号还原。该组未验证自动认人、同号按订单拆分、按付款发生时归属统计或真实 BI。仅个别付款挂错账号另看[逐笔更正](#payment-owner)。两处记录的是同一笔收款时，先做[付款去重](daily-sales-day-boundary.md#payment-source-reconciliation)。
+
+<a id="payment-owner"></a>
+## 只有一笔商城付款挂错会员，怎么纠正首付又保留旧日报？
+
+**解决什么业务问题？** 老客 A 当天有两笔实收，只有商城那笔属于新客 B。把两个账号合并会把 A 的旧付款一起带过去，漏掉 B 的全站首付。
+
+**建议怎么使用？** 有完整批次、稳定付款号和独立核准的更正时，选 DuckDB 离线逐笔复核。保留原付款，在计算首付前按所查批次更正这一笔的账号，再映射到人、重算双方全部有效历史。需留存并重扫明细。两号是同一人用[整号合并](#identity-history)，付款本身无效用[按原号作废](#void-keys)。本方案不转移资金，也不能证明当时看板显示值。
+
+- 新库装[归属变更表和查询](../../labs/duckdb-first-payment-scopes/history.sql)。给 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传 `owner_changes=[("007", "A", 0, "B")]`。后续指令引用上次改号的批号。旧指令、同批作废或目标未知时整批回滚，已封批纠错另开新批。同一批重试核对完整内容。若上游已把 `007` 写成另一个有效号 `7`，需要独立证据才能发现。
+- Python 3.12 或 3.13 加 pip，在仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。见[接入片段与结果](../../labs/duckdb-first-payment-scopes/README.md#payment-owner)、[八批断言](../../labs/duckdb-first-payment-scopes/verify_owner.py)和[运行入口](../../labs/duckdb-first-payment-scopes/verify.sh)。
+- 2026-12-20，macOS arm64、DuckDB 1.4.4。12 月 1 日付费人数由 1 变 2，全站首付由 0 变 1，商城首付仍为 1。已验读快照、合并时改号、拆回、迟到旧指令、重放、作废和只读重开。未验审批真实性、多写入者和线上 BI。
 
 <a id="truncate-rebuild"></a>
 
