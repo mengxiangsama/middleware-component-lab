@@ -7098,3 +7098,11 @@ OpenAI 云端 Debian 13 x86_64，Bash 5.2.37、GNU diffutils 3.10、coreutils 9.
 OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2；本轮固定依赖下载到隔离目录。运行 `sh labs/mysql-order-timeout-millisecond/verify.sh` 及 `PYTHONOPTIMIZE=1` 复跑。未到期 1ms 与 500ms 秒差均为零，错误能更新并回滚；直接比较前者提前 0 行、恰到期 1 行，重试不再变化，已付与跨店同号保持原状。仅真实数据库内合成条件，未测试并发、库存、支付渠道或调度。
 
 `git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1194 用例通过，未调用模型。停止并清理临时 MySQL、数据及本轮下载包与驱动；无残留进程、JAR 增量、Docker/镜像/容器或共享依赖缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5ea7eb02c1ff2f025e3b399fa873633ae65b7b5a)。
+
+## 2026-12-20 13:00（北京时间）· 用券后总额对得上，怎样查出一行少记、另一行多记？
+
+**选题**　[历史订单核价](scenarios/order-price-reconciliation.md#discount-audit)能解释晚到报价，但只看单价无法判断折后商品行入账是否正确。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a5de4f2331ecaee9426af82a6eb7e43c5d8c135f)复用限品券和整单满减的原行定稿，用订单号与行号连接独立行账，分别计算每件的报价差和每行的入账差。只有整单回执时，行间差异未知。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB TLS、PyMySQL 1.1.2、pandas 2.2.3、NumPy 2.2.6。[联调命令和输出](../labs/mysql-order-discount-allocation/README.md#discount-audit)在预解包环境两次、全新下载一次通过。两件各 49 分减 1 分，整行应付 97 分。入账从 50/50/97 改为 49/51/97，总额仍为 197 分，逐行差额为 −1、+1、0 分。晚到改价只改变复核单价差。另验撤价、缺行重行、表头不平和修正后乱序重放。原分摊、按生效时间取价、双时点回放、撤价及单版作废均回归。合成订单和账表，未接支付或退款，三份输入同时漏行仍需独立清单。
+
+**检索与清理**　Skill 格式、相关本地链接、61 个场景与 1198 条标注用例通过。按问题查到[逐行核对](../labs/pandas-effective-price-at-order/discount_audit.py)及[联调断言](../labs/mysql-order-discount-allocation/verify_discount_audit.py)。另抽查限品券门槛和提前一毫秒关单，分别命中结算与超时场景。未安装或调用客户端。保留并发提交的毫秒关单示例和记录。四个本机临时 MySQL 实例已退出，数据、下载包和隔离依赖已清理。未创建 Docker 资源，清点发现网络 ID 有变化，未操作。
