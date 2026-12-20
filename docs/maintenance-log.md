@@ -7082,3 +7082,11 @@ OpenAI 云端 Debian 13 x86_64，Bash 5.2.37、GNU diffutils 3.10、coreutils 9.
 **验证**　macOS 26.5 arm64、CPython 3.13.7、etcd 3.6.8 单节点、SQLite 3.50.4。指定 `ETCD_BIN` 后运行 `python3 -B labs/etcd-packing-station-lease/verify.py --handover` 三次。[命令与断言](../labs/etcd-packing-station-lease/README.md#station-handover)核对 P1 先占写锁，换班遇忙重试后暂停两班。真实 etcd 条件事务成功后注入超时，重开库确认 B。无保护表接受 A 的 P2，受保护表只留 B 的一条，提交前回滚、同号重扫与改订单冲突均符合预期。迟到的确认未启用下一代，P3 只接受新 A。原修订变化、租约不符和键缺失都保持暂停，未写 P4。回归租约自然到期与路由删除重建。仅验同机共享库与合成包裹，未验真实掉线、失联自动停写或物理出库。
 
 **检索与清理**　合入并发的 Bash 发货清单对账提交后，复核 Skill 格式、链接、61 个场景和 1188 条标注用例均通过。独立检索区分旧地址仍在线、旧班次迟到登记与发货任务心跳过期，未安装或调用客户端。临时节点、SQLite 文件、下载包和解出的可执行文件已清理。本轮未创建 Docker 资源，复核发现一项网络 ID 变化，未干预。
+
+## 2026-12-20 12:30（北京时间）· 旅行装的搜索别名如何与普通装同时生效？
+
+**选题**　[商品标题搜索](scenarios/product-title-search.md#grouped-aliases)缺少多组独立问法。用原接口连续发两组，普通装从三件退到一件。把五句合成一组，普通装和旅行装又都命中五件。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c5d9146fdb0629ecd38c78f2c3c706d46c0a9215)按组构造短语查询，逐句验原始货号、分组结果和对照，整版切换。
+
+**验证**　macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Lucene 10.6.0 SmartCN。执行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test`，分组 6 项、全套 21 项通过，备好依赖后离线复跑全套也通过。[接入与证据](../labs/lucene-query-synonyms/README.md#grouped-aliases)中普通装、旅行装、充电器命中 3、2、2 件。撤旅行组后为 3、1、2 件，原查询仍命中两件。候选索引只删旅行装一件仍被拒，确认撤组后才通过重验。独立副本运行接入片段，另三个副本分别去掉跨组货号核对、同版内容比较和换索引重验，对应断言均失败。仅验单 JVM 内存索引和合成目录，未验重启、多机同步、跨组共用货号或线上相关性。
+
+**检索与清理**　Skill 格式、链接、61 个场景及 1193 条标注用例通过。独立检索区分多组清单与九种搭配只批三种，另抽查门店报价被拒时的计次边界。未安装或调用客户端。本轮测试进程已退出，临时副本、独立 Maven 目录与构建产物均已清理。未创建 Docker 资源，复核时一项网络 ID 变化，未干预。
