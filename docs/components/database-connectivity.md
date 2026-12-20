@@ -184,7 +184,7 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 SQLite 将关系数据存入本地文件。适合单机工具、门店应用和本机任务。Java 通过 Xerial SQLite JDBC 打开文件，多个连接共享同一数据库。启用 WAL 后，读事务可以保留自己的快照，同时一个写事务仍能提交。[Xerial JDBC](https://github.com/xerial/sqlite-jdbc) · [SQLite WAL](https://www.sqlite.org/wal.html)
 
-运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。
+运行 [SQLite + JDBC 发货报表快照](../../labs/sqlite-wal-snapshot/README.md)，核对写入前后的两套读结果，以及第二个写事务和旧快照升级写事务时的错误码。导出给仓库时若不允许[主单跨两个页签](../scenarios/shipment-header-pagination.md#xlsx-whole-shipment)，另见[同一快照内计数、换表和读回](../../labs/apache-poi-shipment-export/README.md#xlsx-whole-shipment)。
 
 ### 用保存点隔离导入坏行
 

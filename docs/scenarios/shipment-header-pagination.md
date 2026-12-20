@@ -62,7 +62,7 @@ sh labs/mysql-poi-shipment-detail-export/verify.sh
 先确认导出端已查全、下游会遍历所有工作表。若需要一个 XLSX，推荐在导出 Worker 把顺序读取的运单逐行交给 POI SXSSF。每张表留一行表头，写满 1,048,575 条后**有下一条才换表**。只重置表内行号，保留上游游标，运单号从头到尾传文本。窗口控制可访问的行数，无法增加表容量。
 
 - 只查出前十张单，先修[主单和明细分页](#xlsx-parent-pages)。确定不会超限可以用[单表写出](../../labs/apache-poi-shipment-export/README.md)。下游只读首表时先协商分文件与清单，库内尚无该交付实测。
-- 输入是一行一条运单，不能据此逐行累加主单运费。若要求同一主单绝不跨表，需要提前按组计数，单组超过一表时还需调整交付要求。本例没有验证整组换表。
+- 输入是一行一条运单，不能据此逐行累加主单运费。若要求同一主单绝不跨表，看[按整单提前换表](#xlsx-whole-shipment)。
 - 使用支持硬链接的本机目录，先写临时文件，全部成功并关闭后才创建最终文件名。第二张表失败则从同一数据版本整份重做。两个写者竞争同名路径时仅一份成功，冲突后核对任务和摘要。要原样重下需保留成品，另见[小批冻结](#frozen-xlsx-retry)。
 
 [依赖](../../labs/apache-poi-shipment-export/pom.xml) · [写入和发布](../../labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/ShipmentSheet.java) · [逐格读回与竞争测试](../../labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/ShipmentRolloverTest.java) · [命令、关键输出和官方资料](../../labs/apache-poi-shipment-export/README.md#xlsx-rollover)
@@ -72,6 +72,19 @@ sh labs/mysql-poi-shipment-detail-export/verify.sh
 ```
 
 2026-12-18，macOS arm64、JDK 21.0.5、POI 6.0.0。恰好满表时只有一张，多两条时读回 1,048,575 + 2 条，逐行核对 20 位运单号、仓库和包裹数。小样本另验第二张表中断后重试、两个线程竞争和重复发布不覆盖。本节只测本机 POI 文件读写，未测对象存储或桌面 Excel。接入数据库见[百万运单同一快照](#waybill-snapshot)。
+
+<a id="xlsx-whole-shipment"></a>
+
+## 页尾只剩一行，下一张发货单有两票，怎么让两票始终在同一张表？
+
+**解决什么业务问题？** 仓库按页签分派复核。把第一票塞进上一页，另一票放在下一页，两组人会各自以为这单只有一票。验收要按主单核对页签和明细，光看总行数发现不了拆单。
+
+**建议怎么使用？** 本机门店以一个 SQLite 文件为准、能接受页尾留空时，选择 [SQLite WAL + POI 整组写出](../../labs/apache-poi-shipment-export/README.md#xlsx-whole-shipment)。导出 Worker 在同一读事务、同一账户内统计每单票数，再按主单和明细 ID 递增写出。没有运单的主单占一行。放不下整单就提前换表，**一单超过 1,048,575 条时整份拒发**，需先协商拆单或其他交付格式。
+
+- 允许拆单时用[逐行换表](#xlsx-rollover)，不用预先统计。来源是 MySQL 且按票对账时看[同一快照与文件摘要](#waybill-snapshot)，它不保证整单同表。跨库冻结与整组交付的组合仍未验证。
+- 写到半途发现错票或孤立运单就丢弃本次临时文件。重新生成会取新快照。并发同名只保留先发布的文件，无法据此判定哪个业务版本更新。需要原样重下时看[保留原件](#frozen-xlsx-retry)。
+
+[依赖](../../labs/apache-poi-shipment-export/pom.xml) · [分组查询和发布](../../labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/GroupedShipmentExport.java) · [造数、换号与读回断言](../../labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/GroupedShipmentExportTest.java)。2026-12-20 在 macOS arm64、JDK 21.0.5、SQLite 3.53.4、Xerial JDBC 3.53.4.0 和 POI 6.0.0 联调。真实 XLSX 第一表 1,048,574 行明细，第二表是另一主单的完整 2 行。两张各有表头。单组超限时没有第二份成品。只测本机文件和合成数据。
 
 <a id="waybill-snapshot"></a>
 

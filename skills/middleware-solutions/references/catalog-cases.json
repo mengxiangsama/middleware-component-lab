@@ -6669,6 +6669,36 @@
     ]
   },
   {
+    "question": "发货 Excel 第一张表还剩一行，下一张发货单有两票，怎么让这两票出现在同一页签？",
+    "index_cues": ["发货主单整组换表", "页尾只剩一行放不下两票"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/GroupedShipmentExport.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/GroupedShipmentExportTest.java"]
+  },
+  {
+    "question": "仓库要求同一单的运单不能跨工作表，一张发货单自己就有 1048576 条，还能出一个完整的页签吗？",
+    "index_cues": ["一张发货单超过单表容量"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/GroupedShipmentExport.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/GroupedShipmentExportTest.java"]
+  },
+  {
+    "question": "门店把 SQLite 的发货单导给仓库，没运单的要占一行，怎样区分空单、空报表和找不到主单的票？",
+    "index_cues": ["发货空单占一行", "无主单运单拒绝导出"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/GroupedShipmentExport.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/GroupedShipmentExportTest.java"]
+  },
+  {
+    "question": "已按主单算好行数，另一连接把最后一票的单号改了，导出时总行数没变怎么避免新旧号混在一起？",
+    "index_cues": ["同单换号后整组导出旧快照", "发货分表前统计与写出一致"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/GroupedShipmentExport.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/GroupedShipmentExportTest.java"]
+  },
+  {
+    "question": "上一轮按主单分表的发货任务跑得慢，新的工作簿已经交付，旧任务能把同名文件覆盖吗？",
+    "index_cues": ["旧快照迟到不能覆盖新发货表"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/apache-poi-shipment-export/README.md", "labs/apache-poi-shipment-export/pom.xml", "labs/apache-poi-shipment-export/src/main/java/io/github/middlewarelab/poishipment/GroupedShipmentExport.java", "labs/apache-poi-shipment-export/src/test/java/io/github/middlewarelab/poishipment/GroupedShipmentExportTest.java"]
+  },
+  {
     "question": "全量发货有 110 万条运单，Excel 写到第 1048577 行报错，加大 SXSSF 窗口能解决吗？",
     "index_cues": ["发货Excel超过单表行数上限"],
     "scenarios": ["shipment-header-pagination"],
