@@ -17,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
@@ -36,21 +37,30 @@ public final class CarrierQuoteClient {
             endNanos = System.nanoTime() + budget.toNanos();
         }
 
-        private long remaining() {
+        long remaining() {
             return endNanos - System.nanoTime();
         }
     }
 
     private final ThreadPoolBulkhead workers;
-    private final HttpClient http;
+    private final Transport transport;
     private final URI endpoint;
 
+    @FunctionalInterface
+    interface Transport {
+        String get(URI uri, Deadline deadline, BooleanSupplier done) throws Exception;
+    }
+
     public CarrierQuoteClient(ThreadPoolBulkhead workers, HttpClient http, URI endpoint) {
+        this(workers, (uri, deadline, done) -> jdkGet(http, uri, deadline, done), endpoint);
+    }
+
+    CarrierQuoteClient(ThreadPoolBulkhead workers, Transport transport, URI endpoint) {
         if (endpoint.getRawQuery() != null || endpoint.getRawFragment() != null) {
             throw new IllegalArgumentException("Expected a fixed quote endpoint without query or fragment");
         }
         this.workers = workers;
-        this.http = http;
+        this.transport = transport;
         this.endpoint = endpoint;
     }
 
@@ -76,22 +86,7 @@ public final class CarrierQuoteClient {
         var reply = new CompletableFuture<Quote>();
         workers.executeCallable(() -> {
             URI uri = URI.create(endpoint + "?shipment=" + URLEncoder.encode(shipment, UTF_8));
-            var request = HttpRequest.newBuilder(uri).GET();
-            // Recheck on the worker. The timeout timer might not have fired yet.
-            long left = deadline.remaining();
-            if (left <= 0) {
-                throw new TimeoutException("Expired while queued");
-            }
-            if (reply.isDone()) {
-                throw new CancellationException("Checkout no longer waiting");
-            }
-            var exchange = http.sendAsync(request.timeout(Duration.ofNanos(left)).build(),
-                    HttpResponse.BodyHandlers.ofString(UTF_8));
-            HttpResponse<String> response = awaitBody(exchange, deadline);
-            if (response.statusCode() != 200) {
-                throw new IOException("Quote HTTP " + response.statusCode());
-            }
-            long cents = Long.parseLong(response.body());
+            long cents = Long.parseLong(transport.get(uri, deadline, reply::isDone));
             if (cents < 0) {
                 throw new IOException("Negative freight price");
             }
@@ -106,6 +101,25 @@ public final class CarrierQuoteClient {
             }
         });
         return reply.orTimeout(Math.max(0L, deadline.remaining()), NANOSECONDS);
+    }
+
+    private static String jdkGet(HttpClient http, URI uri, Deadline deadline, BooleanSupplier done)
+            throws IOException, InterruptedException, TimeoutException {
+        var request = HttpRequest.newBuilder(uri).GET();
+        long left = deadline.remaining();
+        if (left <= 0) {
+            throw new TimeoutException("Expired while queued");
+        }
+        if (done.getAsBoolean()) {
+            throw new CancellationException("Checkout no longer waiting");
+        }
+        var exchange = http.sendAsync(request.timeout(Duration.ofNanos(left)).build(),
+                HttpResponse.BodyHandlers.ofString(UTF_8));
+        HttpResponse<String> response = awaitBody(exchange, deadline);
+        if (response.statusCode() != 200) {
+            throw new IOException("Quote HTTP " + response.statusCode());
+        }
+        return response.body();
     }
 
     // Bound the worker's wait for the entire body, including a stall after headers.

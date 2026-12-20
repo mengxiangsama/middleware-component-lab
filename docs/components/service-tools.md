@@ -195,7 +195,7 @@ resilience4j:
 - **运行边界**。熔断关注统计与阻断，限制并发要单独使用 Bulkhead。Retry 的 `maxAttempts` 包含首次调用。核对 HTTP 客户端是否也会重试，超时后还要观察实际 I/O 或异步任务是否停止。
 - **验证**。让测试调用连续抛出被计入失败率的异常，记录实际下游请求数、熔断是否打开和后续请求是否被拒绝。恢复接口后等待开路窗口，再发请求验证半开试探和恢复。若启用重试，单独记录每次业务调用到达下游的次数。 [事件与指标](https://resilience4j.readme.io/docs/getting-started-3)
 
-[结算页同时向多家承运商询运费](../scenarios/carrier-quote-deadline.md)时，先确认是工作线程、HTTP 连接还是重试等待耗尽了时间。允许短暂排队时，运行[有界池与截止时间实验](../../labs/resilience4j-thread-pool-shipments/README.md)，按实际收到的请求核对排队过期、满载拒绝和响应体卡住后的恢复。
+[结算页同时向多家承运商询运费](../scenarios/carrier-quote-deadline.md)时，先确认是工作线程、HTTP 连接还是重试等待耗尽了时间。允许短暂排队时，运行[有界池与截止时间实验](../../labs/resilience4j-thread-pool-shipments/README.md)，按实际收到的请求核对排队过期、满载拒绝和响应体卡住后的恢复。若有额外重发或连接等待，见[一次询价两次抵达](../scenarios/carrier-quote-deadline.md#pooled-quote)与[Apache 连接池联调](../../labs/resilience4j-thread-pool-shipments/README.md#apache-transport)。
 
 需要同时处理短暂 503 和持续故障时，运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。Retry 在外层决定是否安排下一次尝试，CircuitBreaker 在内层决定是否允许发送 HTTP 请求。实验直接在库存 HTTP 服务端核对请求次数。
 

@@ -9735,6 +9735,66 @@
     ]
   },
   {
+    "question": "结算只调了一次查运费，承运商先回 503，为什么页面超时后又收到一次同号请求？",
+    "index_cues": [
+      "询价一次提交503后自动重发"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransportTest.java"
+    ]
+  },
+  {
+    "question": "查运费排队后又要等连接，页面超时了如何避免腾出连接后才发出？",
+    "index_cues": [
+      "询运费排队再等连接耗尽预算"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransportTest.java"
+    ]
+  },
+  {
+    "question": "A 家承运商占着路由连接，怎样让 B 家先报价，A 的过期单不要补发？",
+    "index_cues": [
+      "承运商独占连接另一家仍报价"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransportTest.java"
+    ]
+  },
+  {
+    "question": "报价正文每隔一点时间就来一个字节，读超时一直没报，下一笔运费怎么拿回线程和连接？",
+    "index_cues": [
+      "运费正文滴流占住连接和工作线程"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransportTest.java"
+    ]
+  },
+  {
     "question": "共用连接池时，东仓运费接口占着连接，西仓怎样先返回？",
     "index_cues": [
       "承运商路由连接池"

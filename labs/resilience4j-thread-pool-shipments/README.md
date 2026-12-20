@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 结算页同时查 A、B 两家运费。A 的工作线程正在等上一个请求，当前询价排在队尾。即使页面已收到超时结果，A 仍可能在稍后收到这次过期询价。还要防止 A 只返回响应头和一小段正文，长期占住唯一的工作线程。
 
-**建议怎么使用？** 能接受短暂排队时，在承运商客户端前放独立的有界线程池。入队、出队、等完整响应都用同一个截止时间。无需排队时更适合信号量，参阅[结算页多家询价的方案比较](../../docs/scenarios/carrier-quote-deadline.md)。
+**建议怎么使用？** 能接受短暂排队时，在承运商客户端前放独立的有界线程池。入队、出队、等完整响应都用同一个截止时间。无需排队时更适合信号量，参阅[结算页多家询价的方案比较](../../docs/scenarios/carrier-quote-deadline.md)。如果已有 Apache 连接池、同号在 503 后又到一次或出队还在等连接，见[按原截止时间申请连接和读完响应](#apache-transport)。
 
 ## 最小接入
 
@@ -61,3 +61,45 @@ replies.forEach((carrier, result) -> result.whenComplete((quote, error) -> {
 **2026-12-19 本机验证。** macOS 26.5 arm64、Maven 3.9.11、Resilience4j 2.4.0。在 OpenJDK 17.0.16 上先用同步 `send` 配合请求超时复现正文未收完时的阻塞。调用方 2 秒超时后，下一笔再等 5 秒仍拿不到工作线程。改为按剩余时间等完整正文后，在 OpenJDK 17.0.16 和 21.0.5 上各通过 8 项。场景使用合成运费和本机 HTTP 服务，未测真实承运商、外网故障、多机共享额度、页面渲染和实际收费。
 
 [官方隔离配置](https://resilience4j.readme.io/docs/bulkhead) · [2.4.0 提交任务的实现](https://github.com/resilience4j/resilience4j/blob/v2.4.0/resilience4j-bulkhead/src/main/java/io/github/resilience4j/bulkhead/internal/FixedThreadPoolBulkhead.java) · [JDK 17 CompletableFuture](https://github.com/openjdk/jdk17u/blob/jdk-17.0.16%2B8/src/java.base/share/classes/java/util/concurrent/CompletableFuture.java) · [JDK HTTP 取消语义](https://github.com/openjdk/jdk17u/blob/jdk-17.0.16%2B8/src/java.net.http/share/classes/java/net/http/HttpClient.java)
+
+<a id="apache-transport"></a>
+
+## 只提交一次询价，为什么页面超时后承运商还收到第二次？
+
+**解决什么业务问题？** 结算服务查一笔运费，A 第一次返回 503。即使应用只入队一次，HTTP 客户端也可能再发。反过来，一笔迟到请求可能是第一次发送，因为它排完线程队列还在等连接。先按同一询价号核对任务提交数、路由等待数和上游到达记录。
+
+**建议怎么使用？** 已用 Apache HttpClient 5 且每次请求可能占配额时，先关闭自动重试和重定向，明确由谁决定下一次尝试。让各承运商的有界工作队列、共享连接池和完整响应都服从同一次结算的截止时间。代价是本可在第二次成功的 A 会显示暂不可用。只有 B 可以独立承运时才展示 B 的报价，不能把失败当包邮。无需路由连接数控制时可沿用上面的 JDK 实现。
+
+### 接在报价服务的出站客户端
+
+- [POM](pom.xml) 使用 JDK 17 或 21、Resilience4j Bulkhead 2.4.0，Apache 路径另需 `org.apache.httpcomponents.client5:httpclient5:5.6.5`。这里声明为 optional，依赖本模块的应用若使用这一路径需直接引入。仅用原 JDK 构造器的调用方式不变。
+- 在应用启动时构建一个 `PoolingHttpClientConnectionManager`，实验用 `setMaxConnTotal(2)`、`setMaxConnPerRoute(1)`。把它传给 [ApacheQuoteTransport](src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java)，用 `transport.carrier(poolA, endpointA)` 和 `transport.carrier(poolB, endpointB)` 建两个客户端。端点来自可信配置。两台回环服务端口不同，同一主机端口仅改路径通常还会共用路由。多个慢路由加起来也能占满全局容量。
+- 每次结算创建一个 [Deadline，调用 requestAll](src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java)。与上面的 JDK 版本共用提交、拒绝处理、金额校验和迟到结果检查。成功响应须为非负整数分。每路单独处理结果，保留可选报价。
+- 出队后用剩余时间设置申请连接和响应超时，向上取整到正毫秒。两段等待可能叠加，正文持续少量到达也可能一直读不完。另按原截止时间安排一次 `HttpGet.cancel()`，覆盖等连接和收正文，完成后撤销定时器。停机时先停止接单、排空并关闭工作池，再关闭传输对象，最后关闭共享连接池。
+
+### 运行与核对
+
+从仓库根目录运行，完整测试包含原 8 项与 [4 项真实 HTTP 联调](src/test/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransportTest.java)。第二条单独复核[原路由连接池](../httpclient5-carrier-route-pool/README.md)，该例已经关闭自动重试。
+
+```sh
+./mvnw -B -ntp -f labs/resilience4j-thread-pool-shipments/pom.xml clean verify
+./mvnw -B -ntp -f labs/httpclient5-carrier-route-pool/pom.xml clean test
+```
+
+2026-12-20，macOS 26.5 arm64、Maven 3.9.11、Apache HttpClient 5.6.5、HttpCore 5.4.4、Resilience4j 2.4.0。OpenJDK 17.0.16、21.0.5 各通过 12 项，17 另复跑。原路由测试在 17 通过。关键输出按场景排列。
+
+```text
+CONTROL page=timeout A=[retry, retry] status=503,200 submissions=1
+APACHE 503=unavailable hits=1 B=2200 redirect=not-followed next=1850
+APACHE queued=1 leaseWait=1 expired=[ahead, queued] A=[hold, next] B=2200 idle=true
+APACHE trickle=timeout partial=true next=1850 leased=0 pending=0
+```
+
+1. **确认谁在重发**。对照组保留默认重试，底层响应超时 5 秒。A 收到首个 GET 后，才给调用方的 future 副本设 200 毫秒等待并放行 503。副本超时时 A 只收到一次，之后同号再到，底层拿到 200，副本仍超时。此次响应没有 `Retry-After`。该版本默认最多重试一次，默认间隔 1 秒，响应超时短于默认间隔时策略会跳过这类状态码重试。
+2. **验证主动关闭重试**。留足 12 秒预算，A 的 503 只到一次，B 给出 2200 分。另发的 302 没有跳转，下一笔 A 返回 1850 分。在临时副本移除 `disableAutomaticRetries()`，本应失败的 A 反而成功，断言如预期失败。
+3. **区分排队与等连接**。A 有两个工作线程和一个排队位。`hold` 独占该路由连接，`ahead` 用 1.4 秒预算等连接，`queued` 用 3 秒预算先排队再等连接。B 先报 2200 分。放开 `hold` 前，两笔等待都结束，路由仍租用 1 条、等待已清零。放开后 A 只收到 `hold` 和新单 `next`，最终租用和等待均为零。
+4. **核对真正释放**。单工作线程，A 每隔 250 毫秒发一个字节。1.6 秒预算耗尽后核对服务端已写出至少三个字节，下一笔在旧正文未发完时就拿到 1850 分。临时把取消推迟到 20 秒，下一笔等 2 秒仍失败。
+
+只覆盖本机 HTTP/1.1 和合成报价。调用方提前取消在发出前会复核，检查与执行之间有竞争。已经等连接或在途的操作仍依靠原截止定时器，取消尽力而为，无法撤回已经执行或计费的请求。未测 DNS、TLS、代理额外重试、跨机故障、真实配额或收费。确要在业务层重试时，先确认只读、允许重试、还有时间和[共享额度](../../docs/scenarios/quote-request-quota.md)，复用原截止时间。此例不自动做业务补发。[创建运单结果未知](../../docs/scenarios/carrier-create-unknown.md)需要按原号查单。
+
+官方参考：[默认重试条件](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.5/httpclient5/src/main/java/org/apache/hc/client5/http/impl/DefaultHttpRequestRetryStrategy.java) · [客户端开关](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/impl/classic/HttpClientBuilder.html) · [请求超时](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/config/RequestConfig.Builder.html) · [定时取消示例](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.5/httpclient5/src/test/java/org/apache/hc/client5/http/examples/ClientAbortMethod.java) · [Resilience4j 有界池](https://resilience4j.readme.io/docs/bulkhead)。

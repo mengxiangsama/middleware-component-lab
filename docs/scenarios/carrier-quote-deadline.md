@@ -12,6 +12,7 @@
 | 同一只读询价合并后允许新一轮 | [旧回包按登记对象清理](#retired-quote-callback) | 单进程实测，避免旧回包把第 2 次从在途表删掉；不等同上游撤单 |
 | 已有调用线程，不希望等空位 | [Resilience4j 信号量](../../labs/resilience4j-shipping-bulkheads/README.md)，满了当场拒绝 | 占用调用线程，按进程计数，不负责控制整页时长 |
 | 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
+| 同号 503 后多发、排完队又等连接或响应持续滴流 | [Apache 连接池与 Resilience4j 有界池联调](#pooled-quote) | 关闭自动重试，按原截止时间取消。单条线路可能少一次恢复机会 |
 | 各家共用 HTTP 客户端，等的是可用连接 | [Apache HttpClient 5 路由连接池](../../labs/httpclient5-carrier-route-pool/README.md) | 每路由和全局同时设上限，同一主机端口下不同路径可能共享路由。单靠它无法跳过过期任务 |
 | 需要限制重试的总耗时 | [Failsafe 策略顺序](../../labs/failsafe-carrier-time-budget/README.md) | 外层超时覆盖重试和等待，内层超时会给下一次尝试重新计时。没有验证与上述线程池组合 |
 
@@ -39,6 +40,16 @@
 - **Failsafe 3.3.2**。[可中断夹具](../../labs/failsafe-carrier-time-budget/src/test/java/io/github/middlewarelab/failsafe/CarrierQuoteTimeBudgetTest.java)验证 400 毫秒总预算仅尝试一次，单次预算模式下等待 700 毫秒后第二次成功。该项没有 HTTP 请求。
 
 上述 HTTP 端点使用合成数据。未验证真实承运商、页面渲染、跨机故障或收费。详见[维护记录](../maintenance-log.md)和[上游隔离配置](https://resilience4j.readme.io/docs/bulkhead)。
+
+<a id="pooled-quote"></a>
+
+## 结算只提交一次询价，为什么承运商在页面超时后又收到一次？
+
+**解决什么问题？** 先按询价号数上游请求。第一次返回 503，随后同号再到，可能是 HTTP 客户端自动重试。若一直没到过，先看工作队列与路由等待数。排完工作队列仍可能等不到连接。只给页面的 future 设超时，底层操作仍能继续。
+
+**建议怎么使用？** 已有 Apache HttpClient 5、允许短队列且重复请求会占额度时，在承运商客户端关闭自动重试和重定向。每家独立有界线程池，连接池同时限制总数和每路由数量。沿用一次结算的截止时间，出队后按剩余时间租连接，另定时取消该请求，防止连续小块正文长期占住工作线程。代价是放弃部分可恢复的瞬时失败。B 能独立承运才可直接用 B 的报价，拆单则看[缺一不可](#required-quotes)。
+
+[入口和截止时间](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java) · [Apache 适配器](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java) · [回环测试](../../labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransportTest.java) · [配置、命令和证据](../../labs/resilience4j-thread-pool-shipments/README.md#apache-transport)。2026-12-20，macOS arm64、JDK 17.0.16 与 21.0.5、Resilience4j 2.4.0 和 Apache HttpClient 5.6.5。默认重试对照中 A 先回 503 再回 200。关闭后 A 只收到一次，B 报 2200 分。另验 A 两笔等连接超时均未送达，持续小块响应超时后新单得到 1850 分。仅本机 HTTP 合成报价，取消不保证撤回在途请求，未验外部收费或业务退避重试。
 
 <a id="required-quotes"></a>
 
