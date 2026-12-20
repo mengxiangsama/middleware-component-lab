@@ -517,7 +517,7 @@ Micrometer 在 Java 应用内记录指标，通过 `MeterRegistry` 将计数、�
 
 ## Prometheus
 
-[发货 P95 与 250 毫秒目标](../scenarios/shipment-latency-slo.md)比较按桶汇总和共同阈值。[经典桶示例](../../labs/prometheus-shipment-p95-bucket-merge/README.md)含分仓百分位和缺桶时暂停显示达标率的真实抓取。
+[发货 P95 与 250 毫秒目标](../scenarios/shipment-latency-slo.md)比较按桶汇总和共同阈值。[经典桶示例](../../labs/prometheus-shipment-p95-bucket-merge/README.md)含分仓百分位和缺桶时暂停显示达标率的真实抓取。遇到[东仓换机但在线数没变](../scenarios/shipment-latency-slo.md#roster-handoff)，先读[独立名单、旧样本退出与恢复实测](../../labs/prometheus-shipment-p95-bucket-merge/README.md#roster-handoff)。
 
 采集 Spring Boot 应用的 JVM 指标，见 [Actuator 搭配 Prometheus](release-tools.md#搭配-prometheus-采集应用指标)。下方告警规则实验使用官方镜像 `prom/prometheus:v3.16.0` 中的 `promtool` 直接注入样本，无需启动应用或 Prometheus 服务端。[3.16.0 发布记录](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
 

@@ -9526,6 +9526,66 @@
     ]
   },
   {
+    "question": "发货东仓换了一台机器，在线总数没变，为什么 250 毫秒达标率还亮绿灯？",
+    "index_cues": [
+      "发货换机数量没变却仍显示达标"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-p95-bucket-merge/README.md",
+      "labs/prometheus-shipment-p95-bucket-merge/threshold.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/handoff.test.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py"
+    ]
+  },
+  {
+    "question": "发货耗时监控显示两个进程都在，新进程其实还没抓到，如何核对该采哪两台？",
+    "index_cues": [
+      "发货耗时按独立名单核对实例"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-p95-bucket-merge/README.md",
+      "labs/prometheus-shipment-p95-bucket-merge/threshold.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/handoff.test.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py"
+    ]
+  },
+  {
+    "question": "发货滚动发布后新旧进程在同一分钟都有样本，什么时候才能恢复限时达标比例？",
+    "index_cues": [
+      "发货旧实例退出后耗时比例留空"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-p95-bucket-merge/README.md",
+      "labs/prometheus-shipment-p95-bucket-merge/threshold.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/handoff.test.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py"
+    ]
+  },
+  {
+    "question": "独立发货名单接口一直返回 200，但控制面已停止更新，能照常显示两百五十毫秒达标率吗？",
+    "index_cues": [
+      "发货耗时名单确认过期"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-p95-bucket-merge/README.md",
+      "labs/prometheus-shipment-p95-bucket-merge/threshold.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/handoff.test.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py"
+    ]
+  },
+  {
     "question": "两个仓的发货请求量相差百倍，平均 P95 报 998 毫秒，全队真的超过 250 毫秒了吗？",
     "index_cues": ["发货P95不能平均", "发货全队和分仓耗时"],
     "scenarios": ["shipment-latency-slo"],

@@ -1,0 +1,227 @@
+rule_files: [threshold.yml]
+evaluation_interval: 10s
+tests:
+  - name: three declared workers including two in one warehouse
+    interval: 10s
+    input_series:
+      - &source
+        series: 'up{job="shipment-roster",instance="control"}'
+        values: '1x6'
+      - &confirmed
+        series: 'shipment_latency_roster_confirmed_seconds{job="shipment-roster",instance="control"}'
+        values: '0+10x6'
+      - series: 'shipment_latency_roster_size{job="shipment-roster",instance="control"}'
+        values: '3x6'
+      - &west
+        series: 'shipment_latency_member{job="shipment-roster",instance="control",warehouse="west",worker="a"}'
+        values: '1x6'
+      - &east
+        series: 'shipment_latency_member{job="shipment-roster",instance="control",warehouse="east",worker="b"}'
+        values: '1x6'
+      - &replacement
+        series: 'shipment_latency_member{job="shipment-roster",instance="control",warehouse="east",worker="c"}'
+        values: '1x6'
+      - &up_a
+        series: 'up{job="shipment",warehouse="west",instance="a"}'
+        values: '1x6'
+      - &fast_a
+        series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="0.25"}'
+        values: '0+99x6'
+      - &all_a
+        series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="west",instance="a",le="+Inf"}'
+        values: '0+100x6'
+      - &up_b
+        series: 'up{job="shipment",warehouse="east",instance="b"}'
+        values: '1x6'
+      - &fast_b
+        series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25"}'
+        values: '0+10x6'
+      - &all_b
+        series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="+Inf"}'
+        values: '0+10x6'
+      - series: 'up{job="shipment",warehouse="east",instance="c"}'
+        values: '1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="c",le="0.25"}'
+        values: '0+1x6'
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="c",le="+Inf"}'
+        values: '0+10x6'
+    promql_expr_test:
+      - expr: rotating:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'rotating:shipment_latency:complete1m{}', value: 1}]
+      - expr: round(10000 * rotating:shipment_latency:within250ms_ratio1m)
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 9167}]
+      - expr: fleet:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+
+  - name: roster expects c but b has been scraped instead for the entire minute
+    interval: 10s
+    input_series:
+      - *source
+      - *confirmed
+      - &size
+        series: 'shipment_latency_roster_size{job="shipment-roster",instance="control"}'
+        values: '2x6'
+      - *west
+      - *replacement
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+    promql_expr_test:
+      - expr: round(10000 * fleet:shipment_latency:within250ms_ratio1m)
+        eval_time: 60s
+        exp_samples: [{labels: '{}', value: 9909}]
+      - &incomplete
+        expr: rotating:shipment_latency:complete1m
+        eval_time: 60s
+        exp_samples: [{labels: 'rotating:shipment_latency:complete1m{}', value: 0}]
+      - &no_total
+        expr: rotating:shipment_latency:attempts_per_second1m
+        eval_time: 60s
+        exp_samples: []
+      - &no_ratio
+        expr: rotating:shipment_latency:within250ms_ratio1m
+        eval_time: 60s
+        exp_samples: []
+
+  - name: declared size two but roster omits east
+    interval: 10s
+    input_series: [*source, *confirmed, *size, *west, *up_a, *fast_a, *all_a, *up_b, *fast_b, *all_b]
+    promql_expr_test: &hidden [*incomplete, *no_total, *no_ratio]
+
+  - name: one worker omitted from an intermediate roster response
+    interval: 10s
+    input_series:
+      - *source
+      - *confirmed
+      - *size
+      - *west
+      - series: 'shipment_latency_member{job="shipment-roster",instance="control",warehouse="east",worker="b"}'
+        values: '1x2 _ 1x2'
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+    promql_expr_test: *hidden
+
+  - name: same worker name but unapproved warehouse
+    interval: 10s
+    input_series:
+      - *source
+      - *confirmed
+      - *size
+      - *west
+      - series: 'shipment_latency_member{job="shipment-roster",instance="control",warehouse="west",worker="b"}'
+        values: '1x6'
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+    promql_expr_test: *hidden
+
+  - name: confirmed timestamp in the future
+    interval: 10s
+    input_series:
+      - *source
+      - series: 'shipment_latency_roster_confirmed_seconds{job="shipment-roster",instance="control"}'
+        values: '1+10x6'
+      - *size
+      - *west
+      - *east
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+    promql_expr_test: *hidden
+
+  - name: frozen confirmation older than twenty seconds
+    interval: 10s
+    input_series:
+      - *source
+      - series: 'shipment_latency_roster_confirmed_seconds{job="shipment-roster",instance="control"}'
+        values: '0 10 20 30 39x2'
+      - *size
+      - *west
+      - *east
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+    promql_expr_test: *hidden
+
+  - name: roster source missing despite healthy fixed pair
+    interval: 10s
+    input_series: [*up_a, *fast_a, *all_a, *up_b, *fast_b, *all_b]
+    promql_expr_test: *hidden
+
+  - name: two control sources must not be silently combined
+    interval: 10s
+    input_series:
+      - *source
+      - series: 'up{job="shipment-roster",instance="other"}'
+        values: '1x6'
+      - *confirmed
+      - *size
+      - *west
+      - *east
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+    promql_expr_test: *hidden
+
+  - name: correct roster but east threshold bucket missing
+    interval: 10s
+    input_series: [*source, *confirmed, *size, *west, *east, *up_a, *fast_a, *all_a, *up_b, *all_b]
+    promql_expr_test: *hidden
+
+  - name: roster current but an old worker was scraped earlier in the window
+    interval: 10s
+    input_series:
+      - *source
+      - *confirmed
+      - *size
+      - *west
+      - *east
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+      - series: 'up{job="shipment",warehouse="east",instance="old"}'
+        values: '1 1 stale _ _ _ _'
+    promql_expr_test: *hidden
+
+  - name: workers have both buckets but east has a duplicate threshold
+    interval: 10s
+    input_series:
+      - *source
+      - *confirmed
+      - *size
+      - *west
+      - *east
+      - *up_a
+      - *fast_a
+      - *all_a
+      - *up_b
+      - *fast_b
+      - *all_b
+      - series: 'shipment_duration_seconds_bucket{job="shipment",warehouse="east",instance="b",le="0.25",replica="copy"}'
+        values: '0x6'
+    promql_expr_test: *hidden

@@ -204,6 +204,7 @@
 | Canal 空目录启动漏掉停机发货，有旧位点备份能不能补回 | [先对账再从备份恢复](../../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta) | 限同源、同 destination、日志仍可读；队列从未收到该 ID 时不要重置消费组。 |
 | Canal 位点备份截断，准备拿旧备份重启 | [先验备份与源、再决定是否启动](../../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta) | 不等于空目录对照或队列位点回退；没有独立可信清单不称已可安全恢复。 |
 | 对账改班只换版本，旧零还在，监控怎么认新版欠报 | [改班清单与监控交接](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover) | 先区分网关读数、当前有效计划与历史截止审计。清单和账本不一致时查计划告警，对齐后看欠报数及到期回执。只查库可用[排班切换](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-cutover)。跨日自动切窗和双端一起回退未验。 |
+| 发货换机后在线数未变，旧进程仍在抓取，250 毫秒达标率能信吗 | [耗时名单交接](../../../docs/scenarios/shipment-latency-slo.md#roster-handoff) | 对照接单名单和采集窗口。关心成功、失败占比则查[发货成功率](../../../docs/scenarios/shipment-success-ratio.md)。 |
 | 发货 P95 取平均、两个仓桶边界不同、250 毫秒达标率消失 | [发货调用耗时](../../../docs/scenarios/shipment-latency-slo.md) | 算 P95 要可合并的分布。只核对期限可看共同阈值。成功与失败分类查发货成功率，限制结算页等待时长查承运商询价。 |
 | 发货看板跨集群同名、一个集群替另一个报满分、漏标后两个比例一起消失 | [共享名单下逐集群核对发货成功率](../../../docs/scenarios/shipment-success-ratio.md#cluster-ratio) | 先问名单源和集群标签。单侧过期只影响本侧，同仓漏标会影响多侧。区别于[订单目标消失告警](../../../docs/scenarios/order-service-monitoring.md#roster-cluster)和发货耗时，不推断跨集群总比例。 |
 | 发货成功率变成 100%、失败分类不见或数值冻结，或各仓进程流量不均 | [发货请求成功率](../../../docs/scenarios/shipment-success-ratio.md) | 先区分请求尝试和去重后的订单。只需加权查 5 分钟规则，怕单项漏采先确认独立名单和结果标签。失败数仍上报但不动，查[独立完成数](../../../docs/scenarios/shipment-success-ratio.md#counter-freeze)。漏登、名单过期或刚缩容查[最近两分钟的名单外进程](../../../docs/scenarios/shipment-success-ratio.md#roster-window)。按班次缺报查发货对账，最终妥投率没有直接证据。 |

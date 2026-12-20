@@ -6,6 +6,7 @@
 
 | 已具备的条件 | 方案与接入点 | 能回答什么 |
 | --- | --- | --- |
+| 接单进程会替换，另有可信名单，仍保留两个共同桶 | [按名单核对发货进程](#roster-handoff)，把接单分配与抓取发现分开 | 新旧进程交接期间暂停显示，名单和采集稳定后再判 250 毫秒达标率 |
 | 两个固定发货进程，均有 0.25 秒和正无穷桶 | [核对两个桶和采集覆盖](../../labs/prometheus-shipment-p95-bucket-merge/README.md#threshold)。在调用结束时记录一次，Prometheus 核对每个实例再汇总 | 近一分钟内的达标比例。缺桶时留空，不能还原完整 P95 |
 | 经典直方图所有边界、单位和范围相同，另有机制核实采集完整 | [按桶算 P95](../../labs/prometheus-shipment-p95-bucket-merge/rules.yml)。每条序列先取速率，按 `le` 汇总，再算分位 | 近五分钟全队和分仓 P95 的插值估计。边界不一致时暂停这张图或按版本分开 |
 | 能在 JVM 内采集并传递相同窗口的分布，想在离线批次合并 | [HdrHistogram 压缩与合并](../../labs/hdrhistogram-replica-percentile/README.md)。收齐每个实例的一份分布再求分位 | 不依赖抓取。需要自己保证窗口、单位、精度、传输和去重，示例仅验证本地编码与合并 |
@@ -16,7 +17,7 @@
 
 在承运商客户端从发起请求计时到结果返回或本地判定超时。成功、失败、超时都按尝试记录耗时，重试另算。向 Prometheus 暴露秒为单位的经典直方图 `shipment_duration_seconds`，目标标签、抓取和查询见[示例配置](../../labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py)。
 
-查询[阈值规则](../../labs/prometheus-shipment-p95-bucket-merge/threshold.yml)的 `fleet:shipment_latency:complete1m`。为 0 或无值时先查采集。为 1 且总速率为 0 才显示无流量。有流量时将 `fleet:shipment_latency:within250ms_ratio1m` 与 0.95 比较，使用未四舍五入的值。临界结果需考虑抓取和速率外推误差。
+固定两台时查询[阈值规则](../../labs/prometheus-shipment-p95-bucket-merge/threshold.yml)的 `fleet:shipment_latency:complete1m`。为 0 或无值时先查采集。为 1 且总速率为 0 才显示无流量。有流量时将 `fleet:shipment_latency:within250ms_ratio1m` 与 0.95 比较，使用未四舍五入的值。临界结果需考虑抓取和速率外推误差。
 
 [阈值抓取示例](../../labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py)另用两仓流量相差十倍的数据。西仓 99/100，东仓 1/10，后者有一笔刚好 250 毫秒。全队约 90.91%，未达到目标。东仓丢失阈值桶时，若只保留完整的西仓，会误报 99%。补回桶后要等缺样离开窗口。重复桶、实例换名、重置和倒挂见[规则用例](../../labs/prometheus-shipment-p95-bucket-merge/threshold.test.yml)。
 
@@ -36,3 +37,13 @@ sh labs/hdrhistogram-replica-percentile/verify.sh
 - HdrHistogram 2.2.1 [合并代码](../../labs/hdrhistogram-replica-percentile/Verify.java)在 2026-12-05 用 Debian 13、OpenJDK 21 验证，2026-12-20 用同台 Mac、OpenJDK 25 复跑。1010 笔合成报价合并后 P95 为 10 毫秒，P99.9 为 500 毫秒。它是同类分布计算的参考，未联调发货服务或 Prometheus。
 
 耗时达标不代表发货成功。[发货成功率](shipment-success-ratio.md)检查成功与失败分类。下单页希望超时就停止询价，查[承运商询价截止时间](carrier-quote-deadline.md)。[维护记录](../maintenance-log.md)
+
+<a id="roster-handoff"></a>
+## 两台发货进程都在线，换机后仍然达标吗？
+
+**解决什么业务问题？** 东仓已经让新进程 c 接单，监控还在抓旧进程 b。总数没变，b 和西仓 a 都在响应，旧组合算出的达标率仍有 99.09%。它能说明 a 和 b 的表现，却不能证明 a 和 c 达标。
+
+**建议怎么使用？** 若同一集群会换员，而且有独立确认谁在接单的名单，在[共同阈值规则](../../labs/prometheus-shipment-p95-bucket-merge/threshold.yml)中使用 `rotating:shipment_latency:*`。核对名单的新鲜度、仓和进程身份、采集窗口及共同桶。任何一项不完整就留空。确认始终只有固定 a、b 时，原 `fleet:*` 更简单。没有独立名单时，不能仅凭在线数证明完整。要看 P95 仍需统一全部桶。
+
+- 名单来源与抓取发现分开配置。变更时按实际接单进程发布名单，修复发现配置后等旧样本离开一分钟窗口。不要回退到旧的固定组合，也不用重发业务请求。若新旧进程同时接单，名单应同时包含两者。
+- [接入、命令与阶段结果](../../labs/prometheus-shipment-p95-bucket-merge/README.md#roster-handoff) · [回环抓取和发现切换](../../labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py) · [同数错人及缺报断言](../../labs/prometheus-shipment-p95-bucket-merge/handoff.test.yml)。2026-12-20 在 macOS arm64、Prometheus 及 promtool 3.16.0、Python 3.13.7 验证。名单过期、同数错人和旧数据残留期间均暂停发布，稳定后 a 和 c 约 90.91%，低于 95%。抓取与文件发现为真实运行，名单和耗时来自合成输入，未接真实伸缩控制面。

@@ -58,3 +58,71 @@ groups:
         expr: |
           sum(worker:shipment_latency:within250ms_rate1m)
           / (fleet:shipment_latency:attempts_per_second1m > 0)
+      # Optional, independent output for a changing fleet. Never infer the
+      # expected set from file_sd. Require a single successful roster source.
+      - record: roster:shipment_latency:scrapes1m
+        expr: |
+          max(
+            (count_over_time(up{job="shipment-roster"}[1m]) >= 6)
+            and present_over_time(up{job="shipment-roster"}[10s] offset 50s)
+            and present_over_time(up{job="shipment-roster"}[10s])
+            and (min_over_time(up{job="shipment-roster"}[1m]) == 1)
+            and (up{job="shipment-roster"} == 1)
+          )
+          and (count(count_over_time(up{job="shipment-roster"}[1m])) == 1)
+      # The confirmation time comes from the controller, not the scrape.
+      # Unlabelled size is present only for a complete, fresh declaration.
+      - record: roster:shipment_latency:size1m
+        expr: |
+          max(
+            (shipment_latency_roster_size{job="shipment-roster"} > 0)
+            and (changes(shipment_latency_roster_size{job="shipment-roster"}[1m]) == 0)
+            and (count_over_time(shipment_latency_roster_size{job="shipment-roster"}[1m])
+              == scalar(roster:shipment_latency:scrapes1m))
+          )
+          and (count(count_over_time(shipment_latency_roster_size{job="shipment-roster"}[1m])) == 1)
+          and (count(count_over_time(shipment_latency_roster_confirmed_seconds{job="shipment-roster"}[1m])) == 1)
+          and group(
+            (shipment_latency_roster_confirmed_seconds{job="shipment-roster"} >= time() - 20)
+            and (shipment_latency_roster_confirmed_seconds{job="shipment-roster"} <= time())
+            and (count_over_time(shipment_latency_roster_confirmed_seconds{job="shipment-roster"}[1m])
+              == scalar(roster:shipment_latency:scrapes1m))
+          )
+      # Preserve the target's own instance on raw roster metrics. Translate
+      # worker into the shipment identity only for this recording rule.
+      - record: worker:shipment_latency:expected1m
+        expr: |
+          group by (warehouse, instance) (
+            label_replace(
+              (shipment_latency_member{job="shipment-roster",warehouse!="",worker!=""} == 1)
+              and (changes(shipment_latency_member{job="shipment-roster"}[1m]) == 0)
+              and (count_over_time(shipment_latency_member{job="shipment-roster"}[1m])
+                == scalar(roster:shipment_latency:scrapes1m)),
+              "instance", "$1", "worker", "(.+)"
+            )
+          )
+      # N distinct expected identities must be usable, with exactly N raw
+      # members, N scrape series and 2N selected buckets over the whole window.
+      - record: rotating:shipment_latency:complete1m
+        expr: |
+          (
+            group(roster:shipment_latency:size1m)
+            and (count(
+              worker:shipment_latency:expected1m
+              and on (warehouse, instance) worker:shipment_latency:within250ms_rate1m
+            ) == roster:shipment_latency:size1m)
+            and (count(count_over_time(shipment_latency_member{job="shipment-roster"}[1m]))
+              == roster:shipment_latency:size1m)
+            and (count(count_over_time(up{job="shipment"}[1m])) == roster:shipment_latency:size1m)
+            and (count(count_over_time(
+              shipment_duration_seconds_bucket{job="shipment",le=~"0[.]25|[+]Inf"}[1m]
+            )) == 2 * roster:shipment_latency:size1m)
+          ) or vector(0)
+      - record: rotating:shipment_latency:attempts_per_second1m
+        expr: |
+          sum(worker:shipment_latency:bucket_rate1m{le="+Inf"})
+          and (rotating:shipment_latency:complete1m == 1)
+      - record: rotating:shipment_latency:within250ms_ratio1m
+        expr: |
+          sum(worker:shipment_latency:within250ms_rate1m)
+          / (rotating:shipment_latency:attempts_per_second1m > 0)
