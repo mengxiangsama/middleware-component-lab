@@ -9051,6 +9051,66 @@
     ]
   },
   {
+    "question": "支付应送积分和已入账都是三笔 300 分，流里逐条匹配，为什么还有两个买家没收到？",
+    "index_cues": [
+      "订单积分笔数总额相同仍漏发"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/manifest.go",
+      "labs/nats-jetstream-sqlite/audit.go",
+      "labs/nats-jetstream-sqlite/manifest_test.go"
+    ]
+  },
+  {
+    "question": "两笔不同的支付订单共用了发布号，第二笔收到重复确认，怎样从应奖清单找出漏掉的订单？",
+    "index_cues": [
+      "两笔支付奖励共用发布号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/manifest.go",
+      "labs/nats-jetstream-sqlite/audit.go",
+      "labs/nats-jetstream-sqlite/manifest_test.go"
+    ]
+  },
+  {
+    "question": "核对旧批次没找到这笔送积分消息，可是后面已经到账，还能重发吗？",
+    "index_cues": [
+      "积分旧区间未见但后来到账"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/manifest.go",
+      "labs/nats-jetstream-sqlite/audit.go",
+      "labs/nats-jetstream-sqlite/manifest_test.go"
+    ]
+  },
+  {
+    "question": "订单和积分都对，消息却用了另一笔应奖订单的事件号，能当普通换号发分吗？",
+    "index_cues": [
+      "送积分借用他单事件号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/manifest.go",
+      "labs/nats-jetstream-sqlite/audit.go",
+      "labs/nats-jetstream-sqlite/manifest_test.go"
+    ]
+  },
+  {
     "question": "积分服务离线时错过了 JetStream 最大投递次数通知，待确认已经为零，怎么查哪些支付订单没送分？",
     "index_cues": ["订单积分上限通知漏收", "送积分按发布范围查漏"],
     "scenarios": ["paid-order-reward"],

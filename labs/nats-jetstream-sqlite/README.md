@@ -1,6 +1,6 @@
 # NATS JetStream + SQLite 防止订单积分重复入账
 
-先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。收到重复会员号或积分重试耗尽时，见[隔离和找回](#reward-quarantine)。漏收通知且不知道具体序号时，见[按发布范围只读核查](#reward-audit)。下方原例只覆盖事件号和内容都不变的重投。
+先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。收到重复会员号或积分重试耗尽时，见[隔离和找回](#reward-quarantine)。漏收通知且不知道具体序号时，见[按发布范围只读核查](#reward-audit)。若所有已发记录都匹配却仍有人没到账，见[按独立应奖订单清单查漏](#reward-manifest)。下方原例只覆盖事件号和内容都不变的重投。
 
 ## 适用场景
 
@@ -204,3 +204,60 @@ same window after separate repair: QUARANTINED MATCHED MATCHED MATCHED; awards=2
 **验证边界**　输入为合成订单与测试中事先保存的范围。核查没有重放告警，也无法判断究竟哪次达到上限。流读取和账本快照不构成跨系统事务，重查时结论可能改变。创建时间只能发现时间改变的重建，无法识别保留原时间的克隆、错误配置或双端一起回退。该检查只保护本次读取，旧消费和补隔离入口仍要求同一代流。未验证生产发布清单的完整性、告警持久归档、跨机账本、余额总账、真实支付或自动追补。
 
 参考 [JetStream 消费者与投递上限](https://docs.nats.io/nats-concepts/jetstream/consumers) · [流信息](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/stream_config.go) · [GetMsg 用例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go) · [SQLite 读事务](https://www.sqlite.org/lang_transaction.html) · [只读 URI](https://www.sqlite.org/uri.html)。
+
+<a id="reward-manifest"></a>
+
+## 支付订单和积分账本总数相同，哪两单还是漏了？
+
+**解决什么业务问题？** [按发布范围只读核查](#reward-audit)能说明每条已发布消息是否入账。但如果生产者根本没发最后一单，或两笔订单误用同一个 `Nats-Msg-Id`，从流里看不到缺席的订单。多发给另外两个人后，连总笔数和总分都可能相同。
+
+**建议怎么使用？** 支付侧能独立列出本批每笔应奖订单时，使用 [auditManifest](manifest.go) 做只读核对。不需要让消费者重放消息。没有这份清单，先查权威订单来源，不能宣称流内全部匹配就已发齐。只需要挽回一条已知序号的坏消息时，见[隔离恢复](#reward-quarantine)。
+
+### 在支付批次核账处接入
+
+1. 支付侧按本批有效的奖励规则封存明细。每单一次奖励，包含预期业务事件号、订单号、会员和分值。[paymentPlan 与 exportPlan](manifest_test.go) 在发送前创建独立 SQLite 文件，表为 `expected_rewards(batch_id, position, event_id, order_id, member_id, points)`。另从封账记录取批号和应奖笔数。不要从收到的文件行数、消息数或成功回执反推。每批 1 至 100 单，行号从 1 连续递增，订单号、事件号分别唯一。
+2. 在可信的单商户环境预先记录流 `ORDERS` 的创建时间。发布方另行提供该批的闭合序号区间，要求这一段只处理这批 `orders.paid`，使用 `LimitsPolicy` 保留原文。支付明细和区间**按外部记录配对**，消息本身没有批号。沿用[原区间读取](audit.go)的 1 至 100 条、正文累计不超过 8 MiB 限制。允许同一订单有多条发布。
+3. 以 `mode=ro&_query_only=1` 分别打开清单和积分账本。按 [TestRewardManifestHiddenGap](manifest_test.go) 调用 `auditManifest(ctx, payments, reader, q.js, m)`。先读清单，再用 `GetMsg` 取同代流的原文，最后在**同一账本读事务**内分别核对观察到的消息和预期奖励。清单无效、消息无法识别、序号缺失或查询出错时不返回部分报告。先排除范围和数据问题再重跑。
+4. 先读 `Orders`，再按 `Sequences` 查 `Publications` 的实发记录，同时检查 `Unexpected` 列出的清单外序号。不能只看后一份流水的 `Disputed`，它只检查流内矛盾。核查只按序号读取，不通过消费者拉取或确认消息，也不写核查表或改余额。
+
+| 预期订单的 Publication | 怎样核对 |
+| --- | --- |
+| `EXACT` | 同事件、同订单、同会员、同分值。对照 `Ledger`，若为 `NO_POSTING`，消息可能仍在途。 |
+| `ALIAS_ONLY` | 窗口里只有同单同人同分的其他事件号。若 `Ledger=ORDER_ONLY`，已有奖励，预期事件号未绑定，不能再加一次。 |
+| `NOT_IN_RANGE` | 区间内未见这一订单或事件。若 `Ledger=MATCHED`，即使旧区间没有这条消息，预期奖励也已入账。 |
+| `DISPUTED` | 发现换人、改分、同号换单或流内冲突。占用另一应奖订单的事件号会同时标记两单。后续正确版本不能消掉旧争议。 |
+
+`Ledger` 使用[原状态表](#reward-audit)，依据预期业务事件查询当前账本快照。发布状态与账本状态要分开判断。碰到冲突、残缺账本或清单外的单，先冻结相关处置，查支付底单和原流水。若两处都缺，仍需核对其他批次、发布回执、在途消息和最新账本，不能自动补发。
+
+### 复现与证据
+
+需要 Go 1.24+、C 编译器、[模块依赖](go.mod)。从仓库根目录运行。测试用真实嵌入式 NATS Server，随机回环端口，JetStream 文件流和两份临时 SQLite 文件随测试清理。
+
+```sh
+(
+  set -e
+  cd labs/nats-jetstream-sqlite
+  export CGO_ENABLED=1
+  go test -count=1 -v -run '^TestRewardManifest' .
+  go test -race -count=1 -v -run '^TestReward(Manifest|Audit)' .
+  go test -count=1 -v .
+  go vet .
+)
+```
+
+2026-12-20，macOS 26.5 arm64、Go 1.24.2、Apple clang 21.0.0、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。3 项新测试另以 `-count=3` 复跑，竞态检测 8 项、全包 17 项顶层测试和 `go vet` 通过。关键输出如下。
+
+```text
+expected=3/300 actual=3/300 MATCHED=3 pending=0 B duplicate=true seq=1; absent=B,C unexpected=X,Y
+B seq=4 in flight EXACT/NO_POSTING; after separate repair old=NOT_IN_RANGE/MATCHED new=EXACT/MATCHED B=100 C=0 rows
+alias=A disputed=B,C,D,E; expected event borrowed by D marks both orders; later exact copy cannot clear it
+bad counts, gap 1/3, repeated event/order, invalid points, wrong batch, ambiguous input and stream deletion: no partial report
+```
+
+- **原批次**。应奖 A、B、C 各 100 分。B 和 A 是不同业务事件，误用同一发布号，B 的发布确认返回 `Duplicate=true` 和 A 的序号 1。C 完全没发送。实际投递 A、X、Y，三笔共 300 分且全都与对应流水相符。核对发现 B、C 缺席，额外的序号 2、3 对应 X、Y。两类漏发原因只有结合发布端证据才能区分。
+- **单独修复 B**。模拟已获授权，保留 B 原订单和业务事件号，用独立发布号得到序号 4。同版本用这个发布号重试仍是 4。消费前查到 `EXACT/NO_POSTING`，队列仍有一条。消费后再换发布号投递同一事件得到 5，账本仅加一次。复查原区间 1 至 3，B 为 `NOT_IN_RANGE/MATCHED`。扩大到 1 至 5 后为 `EXACT/MATCHED`。C 没有余额行，X、Y 仍在账上，余额合计 400 分，整批尚未修正。
+- **冲突与拒绝**。另一组 A 仅换号，B 换人、C 改分、D 占用 E 的事件号。即使流内四条都匹配，清单核对仍标出四单争议。测试还检查条数不符、行号 1 跳到 3、重复事件或订单、零分、错误批号、坏报文和原流删消息时均不给部分结果。
+
+**边界**　这三份数据没有跨系统原子快照。只测同机单商户、小批次和非空发布区间。没有验证生产清单的完整性、封账后同数量替换、混批、保留创建时间的克隆、原流过期后的独立归档、真实支付或自动冲正。完整性无法确认时保留证据并人工核查。
+
+官方资料：[消息去重头](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/headers.md) · [PubAck 字段](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/publish.go) · [重复发布用例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/publish_test.go) · [按序号读取](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/stream.go) · [SQLite 读事务](https://www.sqlite.org/lang_transaction.html) · [只读连接](https://www.sqlite.org/uri.html)。

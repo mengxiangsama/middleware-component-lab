@@ -37,9 +37,49 @@ const (
 	checkLedger   = "CHECK_LEDGER"
 )
 
+type publication struct {
+	raw      *jetstream.RawStreamMsg
+	a        award
+	reason   string
+	disputed bool
+}
+
 // Audit publications, not delivery attempts. No pull, ACK, republish or grant.
 // Fetch first so that a network stall cannot hold the SQLite snapshot open.
 func auditRewards(ctx context.Context, db *sql.DB, js jetstream.JetStream, w rewardWindow) ([]rewardFinding, error) {
+	batch, err := readRewardWindow(ctx, js, w)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	findings, err := inspectWindow(ctx, tx, batch)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return findings, nil
+}
+
+func inspectWindow(ctx context.Context, tx *sql.Tx, batch []publication) ([]rewardFinding, error) {
+	var findings []rewardFinding
+	for _, entry := range batch {
+		f, err := inspectReward(ctx, tx, entry.raw, entry.a, entry.reason)
+		if err != nil {
+			return nil, fmt.Errorf("inspect reward %d: %w", entry.raw.Sequence, err)
+		}
+		f.Disputed = entry.disputed
+		findings = append(findings, f)
+	}
+	return findings, nil
+}
+
+func readRewardWindow(ctx context.Context, js jetstream.JetStream, w rewardWindow) ([]publication, error) {
 	if w.Created.IsZero() || w.First == 0 || w.Last < w.First || w.Last > math.MaxInt64 || w.Last-w.First >= 100 {
 		return nil, errors.New("invalid reward range")
 	}
@@ -60,11 +100,6 @@ func auditRewards(ctx context.Context, db *sql.DB, js jetstream.JetStream, w rew
 	}
 	if err := checkSource(); err != nil {
 		return nil, err
-	}
-	type publication struct {
-		raw    *jetstream.RawStreamMsg
-		a      award
-		reason string
 	}
 	var batch []publication
 	// The ledger alone cannot expose two conflicting publications that
@@ -93,30 +128,16 @@ func auditRewards(ctx context.Context, db *sql.DB, js jetstream.JetStream, w rew
 			}
 			byEvent[a.Event], byOrder[a.Order] = a, a
 		}
-		batch = append(batch, publication{raw, a, reason})
+		batch = append(batch, publication{raw: raw, a: a, reason: reason})
 	}
 	if err := checkSource(); err != nil {
 		return nil, err
 	}
 
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return nil, err
+	for i := range batch {
+		batch[i].disputed = disputed[batch[i].a.Order]
 	}
-	defer tx.Rollback()
-	var findings []rewardFinding
-	for _, entry := range batch {
-		f, err := inspectReward(ctx, tx, entry.raw, entry.a, entry.reason)
-		if err != nil {
-			return nil, fmt.Errorf("inspect reward %d: %w", entry.raw.Sequence, err)
-		}
-		f.Disputed = disputed[f.OrderID]
-		findings = append(findings, f)
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return findings, nil
+	return batch, nil
 }
 
 func inspectReward(ctx context.Context, tx *sql.Tx, raw *jetstream.RawStreamMsg, a award, reason string) (rewardFinding, error) {
@@ -139,12 +160,18 @@ func inspectReward(ctx context.Context, tx *sql.Tx, raw *jetstream.RawStreamMsg,
 		return f, nil
 	}
 
+	return inspectAward(ctx, tx, a, f)
+}
+
+// Expected orders can have a ledger entry even when the selected stream
+// window contains no corresponding publication. No sequence is invented.
+func inspectAward(ctx context.Context, tx *sql.Tx, a award, f rewardFinding) (rewardFinding, error) {
 	// Three identities matter: this event, this order and the first event
 	// that actually funded the order. A later event can be a valid alias.
 	f.EventID, f.OrderID = a.Event, a.Order
 	var seen, sameEvent, paid, sameOrder, linked, orphan, hasReview bool
 	var review string
-	err = tx.QueryRowContext(ctx, `
+	err := tx.QueryRowContext(ctx, `
 		SELECT e.event_id IS NOT NULL,
 		       COALESCE((e.order_id,e.member_id,e.points)=(?2,?3,?4),0),
 		       a.order_id IS NOT NULL,
