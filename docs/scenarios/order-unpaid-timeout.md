@@ -237,3 +237,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 **建议**：订单和库存同在 MySQL 时，多个 Worker 可用到期索引和 `SKIP LOCKED` 每次领一单，领取、条件关单、还库存同事务。领取为空不是已扫完；下次从最早未关的到期单重查。库存锁仍可能阻塞，失败整体回滚。单扫吞吐足够时维持有界分页，不必为并发引入 Broker。
 
 [运行和证据](../../labs/mysql-order-timeout/README.md#parallel-close) · [领取 SQL](../../labs/mysql-order-timeout/parallel-claim.sql) · [业务事务](../../labs/mysql-order-timeout/parallel_close.py)。真实 MySQL 8.0.46 验证支付锁暂跳过、多个 Worker 分开处理、单个 SKU 超时后全部回滚、下一轮补关但不误关已付订单。未验实际调度、支付渠道或跨库。
+
+<a id="mysql-millisecond-deadline"></a>
+
+## 还剩不到 1 秒，为什么扫描已经把未付款订单关了？
+
+MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变为 0，不适合作到期判定。使用同精度的可信 UTC 时间直接比较，候选和写入都核对截止，且仍需重查付款。
+
+[运行与证据](../../labs/mysql-order-timeout-millisecond/README.md) · [条件 SQL](../../labs/mysql-order-timeout-millisecond/close.sql) · [临界断言](../../labs/mysql-order-timeout-millisecond/check.py) · [隔离启动](../../labs/mysql-order-timeout-millisecond/verify.sh)。实测早 1 毫秒不能关，恰好到期才关；仅验证毫秒条件，不替代上文的库存和并发事务。

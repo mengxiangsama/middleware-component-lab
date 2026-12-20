@@ -10503,5 +10503,21 @@
       "labs/bash-shipment-process-substitution/producer-fixture.sh",
       "labs/bash-shipment-process-substitution/verify.sh"
     ]
+  },
+  {
+    "question": "未付订单还剩 1 毫秒 MySQL 却关闭了，TIMESTAMPDIFF 整数秒如何改成按真实截止判断？",
+    "index_cues": [
+      "MySQL整数秒差关单提前一毫秒",
+      "订单用DATETIME毫秒直接比较截止"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/mysql-order-timeout-millisecond/README.md",
+      "labs/mysql-order-timeout-millisecond/close.sql",
+      "labs/mysql-order-timeout-millisecond/check.py",
+      "labs/mysql-order-timeout-millisecond/verify.sh"
+    ]
   }
 ]
