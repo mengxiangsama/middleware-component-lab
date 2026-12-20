@@ -7010,3 +7010,11 @@ OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、DuckDB 1.5.0，用本轮�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/postgres-order-timeout-close/verify.sh --deadlock`，完整下载与两次预取复验一致。见[接入和核对结果](../labs/postgres-order-timeout-close/README.md#deadlock-retry)。观察到双向等待和关单方收到 40P01。D1 整单重试只还一次，D2 在两次尝试间付款，库存保持 12/23。D3 连续两次死锁，D4、D5 仍能关单，重扫 D3 后库存 16/28/33。D6 锁超时直接延后，缺行仍抛错。另验文档调用、原单 SKU、分页和多 SKU 回归。只在隔离实例控制检测时机，未测真实扣款、跨库、调度和高并发吞吐。
 
 **检索与清理**　Skill 文件格式、链接、61 个场景和 1163 条标注用例通过。独立检索区分扣库存、关单死锁、锁超时和关单后扣款，未安装或调用客户端。首次下载测试的本机进程记录中断，该次未计入结果，核对退出后重新下载实测。回环实例均退出，数据、发行包、解包目录、驱动和临时副本已清理。未创建 Docker 资源，其他网络 ID 一增一减，未干预。
+
+## 2026-12-20 09:00（北京时间）· MySQL 首页未知渠道和总计
+
+同步 main，读 README、Skill、组件入口、MySQL 首页访问和多店口径、ClickHouse 旧版聚合及近期提交。补 MySQL 的真 NULL 维度与 ROLLUP 汇总 NULL 区分，避免给 ClickHouse 版本直接套 MySQL 写法。参考 MySQL 8.0 GROUP BY 修饰及 8.0.46 官方 olap.test。
+
+OpenAI 云电脑 Debian 13 x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46。运行 `sh labs/mysql-visit-channel-rollup/verify.sh` 及 `PYTHONOPTIMIZE=1` 复跑，均通过；使用本轮隔离下载的固定 MySQL、libaio 与驱动。GROUPING=0 的真未知 2 次/1 人/1 次未登录，GROUPING=1 的总计 7 次/2 人/2 次未登录。直接加渠道 UV 错为 4；只筛未知时总计覆盖筛选范围，另一店隔离、半开窗右端排除、无数据无行。不含采集端、Quick BI、跨店身份或生产压测。
+
+`git diff --check`、Skill 格式、空目录与项目发现、61 场景 1164 用例通过，无模型调用。临时 mysqld、数据目录、下载包和驱动、发现链接和空目录清理，无残留进程；JAR 与基线相同，无 Docker/镜像/容器或共享缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c8bf327a7ac097efd9c06cabafd459202c4c5035)。
