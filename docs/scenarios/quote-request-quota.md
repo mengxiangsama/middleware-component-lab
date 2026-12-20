@@ -7,6 +7,7 @@
 | 已有条件 | 选型与取舍 |
 | --- | --- |
 | 多个入口共用供应商账号，要求固定窗口内同时检查总量和单店上限 | [Redisson + Valkey 双层限流](../../labs/redisson-shared-rate/README.md#account-and-shop)。拒绝时两边都不扣，需要共享存储、准确时钟和统一策略。门店上限不能保证每家都有保底份额。 |
+| 准入没有超限，供应商却多收到一次请求 | [授权后的单次发送](#outbound-attempt)。限制底层 HTTP 重发。应用要重试时重新申请，断连可能拿不到报价。 |
 | 一个账号要让指定门店晚到时也有机会查价 | [固定窗为一家店保底](#reserved-shop)。只保留它尚未使用的次数。未用的份额会闲置，不能保证成功报价。 |
 | 账号和门店均按本方任意连续 60 秒限次 | [共享滑动窗口](#rolling-quota)逐次到期，不会在跨分钟时清空用量。适合每个账号配额较小的情况，需保存并遍历最近的授权。 |
 | 只需要各实例共用一个总量 | [同名 RRateLimiter](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/SharedRateTest.java) 使用 `OVERALL`，初始化后共享许可。无需自己维护两级计数，未证明按供应商整分钟重置。 |
@@ -77,3 +78,14 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 已有账号从旧规则切换到 `v2:60:3:2` 时只更新 `rule`，保留 `through` 和计数键。新脚本会拒绝旧规则，切换后旧脚本也不能领额度。先协调所有入口和发布方，避免整窗不可用。[运行、换版和现场核对](../../labs/redisson-shared-rate/README.md#counter-integrity) · [HTTP 联调断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)。
 
 2026-12-19 在 macOS arm64、Redisson 4.8.0 和单节点 Valkey 8.1.12 实测。删字段后供应商只收到 A 的两次请求。单独调低总量后供应商仍只收到三次。双入口使用同 JVM 的独立客户端，供应商是本机回环 HTTP 服务。未覆盖计数与校验值一起回退、集群切换或真实供应商账单。
+
+<a id="outbound-attempt"></a>
+## 额度只扣两次，为什么供应商收到了三次询价？
+
+**解决什么业务问题？** 店 A 发出两次 GET。第二次供应商收到请求就断开，客户端自动补发，应用最后拿到 200。此时入口请求数和共享授权数都为 2，供应商实收却为 3。再收紧门店限额也挡不住许可之后的重发。
+
+**建议怎么使用？** 若按上游收到的每次尝试计费，把领额与单次发送放到[同一个出站方法](../../labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java)里。这里用 Apache HttpClient 5 关闭自动重试、重定向和认证挑战重发，代价是断连时可能少拿一次报价。只做入口保护、没有外部调用时仍可单用上方限流器。若关心的是排队到超时，另看[结算询价截止时间](carrier-quote-deadline.md#pooled-quote)。
+
+- 先选固定窗、滑动窗或保底策略。将策略对象交给 `SupplierQuotes`，每次调用 `quote(verifiedShopId)` 内部申请一次，外面不要再领。只有放行才访问供应商。门店身份取自已验证上下文。
+- 断连返回 502，保留已用次数。允许再试且还有时间时，再调用一次走完整准入流程。换入口仍用同一账号。额度用完返回 429，额度存储异常返回 503 并停止转发。供应商本身返回 503 则已经占用一次。
+- [依赖](../../labs/redisson-shared-rate/pom.xml) · [断连、跨入口重试与重定向断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java) · [复现命令和三处计数](../../labs/redisson-shared-rate/README.md#outbound-attempt)。2026-12-20，macOS arm64、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5。JDK 17.0.16 复现原路径多发，修复后在 JDK 17.0.16 和 21.0.5 都只收到两次。合成供应商与两个入口同机直连，未验代理重试、真实账单或按请求号去重。

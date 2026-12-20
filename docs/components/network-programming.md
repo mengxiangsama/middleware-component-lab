@@ -246,6 +246,8 @@ Go HTTP/1.1 探针在确认支持 HEAD 后可只读头部；GET 则在业务和�
 
 报价服务共用一个客户端时，可以用 `PoolingHttpClientConnectionManager` 设置全局连接额度和每个承运商路由的上限。运行 [HttpClient 5 承运商路由连接池](../../labs/httpclient5-carrier-route-pool/README.md)，核对东仓占用与等待、西仓先响应、东仓恢复后继续处理。[Apache HttpClient 连接管理](https://hc.apache.org/httpcomponents-client-5.6.x/connection-management.html)。同号在 503 后重发或排队后还要等连接时，查[结算运费询价](../scenarios/carrier-quote-deadline.md#pooled-quote)和[有界线程池与路由连接池联调](../../labs/resilience4j-thread-pool-shipments/README.md#apache-transport)。
 
+[按次付费的查价接口](../scenarios/quote-request-quota.md#outbound-attempt)还要检查领额后的 HTTP 重试与跳转。见 [Redisson、Valkey 和 HttpClient 5 实收次数对照](../../labs/redisson-shared-rate/README.md#outbound-attempt)。
+
 如果等的是应用的工作队列，查[结算页运费询价](../scenarios/carrier-quote-deadline.md)。其中按承运商隔离任务，出队时复核截止时间。
 
 ## Retrofit

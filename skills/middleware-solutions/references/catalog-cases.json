@@ -9337,6 +9337,66 @@
     }
   },
   {
+    "question": "报价入口和额度计数都只有两次，供应商说收到了三次 GET，怎么找出多的一次？",
+    "index_cues": [
+      "报价扣两次供应商收到三次"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/pom.xml",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "查价请求已经到对方，响应头没回来连接就断了，如何阻止客户端在同一次许可里重发？",
+    "index_cues": [
+      "询价断连自动重发"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/pom.xml",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "供应商可能已收到查价请求，换另一个入口重试还能沿用刚才的许可吗？",
+    "index_cues": [
+      "查价丢回包跨入口重新领额"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/pom.xml",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
+    "question": "签约的报价接口返回 307 让我们跳到另一个门店，怎么避免跟跳又花一次钱？",
+    "index_cues": [
+      "供应商报价重定向重复计费"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/pom.xml",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"
+    ]
+  },
+  {
     "question": "同一个供应商账号里每店连续 60 秒最多查两次，怎样防止在 59 秒和下一分钟各报两次？",
     "index_cues": [
       "报价跨整分钟突发"

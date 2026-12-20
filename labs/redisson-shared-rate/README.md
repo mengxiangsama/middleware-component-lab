@@ -1,6 +1,6 @@
 # Redisson + Valkey 跨实例共享报价接口额度
 
-只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。
+只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。若[额度扣两次但供应商收到三次](#outbound-attempt)，还要核对 HTTP 自动重试。
 
 ## 适用场景
 
@@ -75,7 +75,7 @@ var quota = new QuoteQuota(client, "vendor", 60, 3, 2);
 var decision = quota.acquire(verifiedShopId);
 ```
 
-只有 `ALLOW` 可以发出请求。`SHOP_LIMIT` 和 `ACCOUNT_LIMIT` 返回 429，用 `retryAfterSeconds()` 填写 `Retry-After`。两者都超限时先报门店。额度服务异常停止转发，示例返回 503。[回环 HTTP 接入和逐项断言](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)展示了三种路径。
+只有 `ALLOW` 可以发出请求。`SHOP_LIMIT` 和 `ACCOUNT_LIMIT` 返回 429，用 `retryAfterSeconds()` 填写 `Retry-After`。两者都超限时先报门店。额度服务异常停止转发，示例返回 503。[回环 HTTP 接入和逐项断言](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)展示了三种路径。使用[带出站控制的入口](#outbound-attempt)时，由它内部完成申请，跳过上面独立的 `acquire` 调用。
 
 | Valkey 键 | 内容与作用 |
 | --- | --- |
@@ -266,3 +266,66 @@ export VALKEY_SERVER=/absolute/path/to/valkey-server
 保底 5 项、完整模块 24 项均通过，无跳过。完整模块包含普通固定窗、单限流器和滑动窗回归，滑动窗跨界用例沿用默认 5 秒。仅保证同一健康存储上按本方申请时刻留出机会。未验证真实供应商收包或成功率、跨机切换、多店同时保底、提前外借或计数与校验值一起回退。
 
 [Redisson 脚本示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [Valkey 脚本执行](https://valkey.io/topics/eval-intro/) · [TIME](https://valkey.io/commands/time/) · [HMGET](https://valkey.io/commands/hmget/) · [PEXPIRETIME](https://valkey.io/commands/pexpiretime/)
+
+<a id="outbound-attempt"></a>
+## 供应商收到了请求，回包前断连，一次许可怎么会发出两笔？
+
+**解决什么业务问题？** 某供应商按每次查价尝试计费。A 店先查一次建立连接，第二次请求到达供应商后，连接在响应头发出前关闭。检查网关和 Valkey 都只有两次记录，供应商却有三次，而且页面看到的是 200。只盯着 429 或脚本计数会漏掉许可后发生的第二次发送。
+
+**建议怎么使用？** 在最后一个能控制 HTTP 发送的服务里，把申请和发送包成一次调用。针对按次收费的 GET，禁用客户端自动重试和自动跟随跳转。应用在有剩余时间且业务允许时显式重试，每次重新申请。代价是瞬时故障也可能对用户显示失败。没有出站计费约束时，可以只复用[准入逻辑](#account-and-shop)。[按业务问题比较](../../docs/scenarios/quote-request-quota.md#outbound-attempt)
+
+### 如何接入
+
+1. 在原 [Redisson 4.8.0 模块](pom.xml)加入 `org.apache.httpcomponents.client5:httpclient5:5.6.5`。JDK 17+，接入 [QuoteQuota](src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java)、所选窗口的 Lua 资源和 [SupplierQuotes](src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java)。Redisson 的 [setRetryAttempts(0)](src/test/java/io/github/middlewarelab/redisson/ValkeyFixture.java) 只管访问额度存储，不能关闭后续 HTTP 请求的重发。
+2. 以下用新建隔离账号演示。由配置方初始化 `HSET quote:policy:{vendor} rule v2:60:2:2 through 0`，自然分钟内账号和每店各最多 2 次。已有账号按[换版流程](#counter-integrity)保留原计数和截止时间。滑动窗和保底仍须各自匹配已发布策略。
+3. 每个网关按供应商账号复用一个出站对象。在缓存未命中且需要查价时调用。基址来自可信配置并以 `/` 结尾。合成服务用一段门店 ID 作为相对路径。真实项目按自己的路径和响应格式适配，不要允许客户端传入供应商地址。
+
+```java
+// 初始化时创建，关闭服务时调用 quotes.close()。client 由应用另行管理。
+var quota = new QuoteQuota(client, "vendor", 60, 2, 2);
+var quotes = new SupplierQuotes(quota, supplierBaseUri);
+
+// 每次需要向外询价时调用。此处不再额外调用 quota.acquire。
+var reply = quotes.quote(verifiedShopId);
+```
+
+| 出现的情况 | 示例动作 | 如何处理额度 |
+| --- | --- | --- |
+| 本地限额用完 | 429，网关把正的 `retryAfterSeconds()` 写入 `Retry-After` | 不扣、不转发，稍后再竞争 |
+| Redisson 报错 | 503，`quota unavailable` | 停止转发。存储超时时可能已经扣过，不要切到本地另开额度 |
+| 已发出但响应前断连 | 502，`supplier outcome unknown` | 不退还。重新调用 `quote` 才能再发，即使切换入口也要重新申请 |
+| 供应商回 307 或正文超过示例上限 | 502，不跟随跳转，不把超长正文当报价 | 保留本次用量，不复用本次许可 |
+| 供应商明确回 503 | 回传该状态 | 已花一次。结合源站记录和接入点区分两种 503 |
+
+示例关闭自动重试、重定向、认证挑战处理和 Cookie 共享。申请连接、建连、等待响应分别限 2 秒。它们不能替代[整次询价的截止时间](../../docs/scenarios/carrier-quote-deadline.md#pooled-quote)。仅处理小型 UTF-8 合成正文，最多接受 8192 字节，返回前客户端仍可能排空剩余数据。未透传上游的 `Retry-After`。示例未集成真实签名或身份凭据。
+
+### 复现与核对
+
+按[本机构建步骤](../valkey-client-cache/README.md#验证方法)准备 Valkey 8.1.12。仓库根目录执行以下命令，替换二进制路径。测试自动启动仅监听回环地址的临时实例和合成 HTTP 服务，无须连接现有库。
+
+```sh
+export VALKEY_SERVER=/absolute/path/to/valkey-server
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml '-Dtest=QuoteQuotaTest#wire*' clean verify
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
+```
+
+2026-12-20，macOS 26.5 arm64、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12、Apache HttpClient 5.6.5。依赖已缓存，实测命令加 `-o`。JDK 17.0.16 和 21.0.5 各跑四项 [wire 用例](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)，JDK 17.0.16 跑完整模块 28 项，均通过，无跳过。两个入口在同一个 JVM 内各持一个 Redisson 客户端，供应商先累计实收次数，再选择是否发出响应头。
+
+| 同一断连时序 | 网关收到 | Valkey 总量 / A 店 | 供应商实收 | 第二次返回 |
+| --- | ---: | ---: | ---: | --- |
+| 旧出站路径，JDK 17.0.16 HTTP/1.1 GET | 2 | 2 / 2 | 3 | 200 |
+| 临时副本恢复 Apache 客户端默认重试，JDK 17.0.16 | 2 | 2 / 2 | 3 | 200 |
+| 修复后关闭自动重试 | 2 | 2 / 2 | 2 | 502 |
+
+前两行是失败对照，断言期望 2 次、实际为 3 次。不能推断所有 JDK 或每次断连都会重发。另在隔离副本仅恢复自动跳转，307 之后拿到了 200，拒绝跳转断言失败。正确版本应出现以下关键行，顺序不限。
+
+```text
+WIRE loss: response=502 granted=2 supplier=2
+WIRE retry: 200,502 -> explicit 200 on second gateway; B=429 granted=3 supplier=3
+WIRE redirect: 307 not followed; B first reached supplier after its own grant
+WIRE reply: oversized=502 then supplier=503; C=429 granted=2 supplier=2
+```
+
+在两次额度用尽的用例里，A 换入口再试被拒，供应商实收保持 2。三次额度的独立用例允许 A 显式重试一次，随后 B 被拒。在进程退出前，断言分别核对网关 `entries`、等价于 `HMGET quote:fixed:{vendor} total shop:A copy:A` 的计数和源站 `hits`。现场排查还要按账号、同一窗口和尝试号对照代理及供应商日志。授权后进程退出会少发，反向代理或请求方重试也可能再发。单跳测试未证明真实收包窗口、计费结果或跨系统恰好一次。
+
+参考 [OpenJDK 17.0.16 的 MultiExchange](https://github.com/openjdk/jdk17u/blob/jdk-17.0.16%2B8/src/java.net.http/share/classes/jdk/internal/net/http/MultiExchange.java)、[Apache HttpClientBuilder](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/impl/classic/HttpClientBuilder.html)、[经典客户端示例](https://hc.apache.org/httpcomponents-client-5.6.x/examples.html)和 [Valkey EVAL](https://valkey.io/commands/eval/)。

@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Timeout;
 import org.redisson.api.RScript;
 import org.redisson.api.RateType;
 import org.redisson.api.RedissonClient;
-import org.redisson.client.RedisException;
 import org.redisson.client.codec.StringCodec;
 
 import java.io.IOException;
@@ -27,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -41,6 +41,11 @@ class QuoteQuotaTest extends ValkeyFixture {
             .connectTimeout(Duration.ofSeconds(2)).build();
     private final Map<String, Integer> hits = new ConcurrentHashMap<>();
     private final AtomicBoolean failNext = new AtomicBoolean();
+    private final AtomicBoolean dropNext = new AtomicBoolean();
+    private final AtomicBoolean redirectNext = new AtomicBoolean();
+    private final AtomicBoolean oversizedNext = new AtomicBoolean();
+    private final AtomicInteger entries = new AtomicInteger();
+    private final List<SupplierQuotes> suppliers = new ArrayList<>();
     private RedissonClient a, b;
     private URI supplier;
 
@@ -52,6 +57,19 @@ class QuoteQuotaTest extends ValkeyFixture {
         var server = localServer();
         server.createContext("/", exchange -> {
             hits.merge(exchange.getRequestURI().getPath().substring(1), 1, Integer::sum);
+            if (dropNext.getAndSet(false)) {
+                exchange.close(); // Count the request but send no response headers.
+                return;
+            }
+            if (redirectNext.getAndSet(false)) {
+                exchange.getResponseHeaders().set("Location", "/B");
+                reply(exchange, 307, "redirect");
+                return;
+            }
+            if (oversizedNext.getAndSet(false)) {
+                reply(exchange, 200, "x".repeat(8193));
+                return;
+            }
             reply(exchange, failNext.getAndSet(false) ? 503 : 200, "supplier");
         });
         server.start();
@@ -59,11 +77,12 @@ class QuoteQuotaTest extends ValkeyFixture {
     }
 
     @AfterEach
-    void closeClients() {
+    void closeClients() throws IOException {
         servers.forEach(server -> server.stop(0));
         workers.shutdownNow();
         if (a != null) a.shutdown();
         if (b != null) b.shutdown();
+        for (var outbound : suppliers) outbound.close();
     }
 
     private HttpServer localServer() throws IOException {
@@ -100,6 +119,8 @@ class QuoteQuotaTest extends ValkeyFixture {
     private URI gateway(QuoteQuota quota) throws IOException {
         var server = localServer();
         server.setExecutor(workers);
+        var outbound = new SupplierQuotes(quota, supplier);
+        suppliers.add(outbound);
         server.createContext("/", exchange -> {
             // Fixed test routes stand in for already verified shop identities.
             String shop = exchange.getRequestURI().getPath().substring(1);
@@ -107,25 +128,12 @@ class QuoteQuotaTest extends ValkeyFixture {
                 reply(exchange, 404, "unknown");
                 return;
             }
-            QuoteQuota.Decision d;
-            try {
-                d = quota.acquire(shop);
-            } catch (RedisException unavailable) {
-                reply(exchange, 503, "quota unavailable");
-                return;
+            entries.incrementAndGet();
+            var result = outbound.quote(shop);
+            if (result.retryAfterSeconds() > 0) {
+                exchange.getResponseHeaders().set("Retry-After", Long.toString(result.retryAfterSeconds()));
             }
-            if (d.result() != QuoteQuota.Result.ALLOW) {
-                exchange.getResponseHeaders().set("Retry-After", Long.toString(d.retryAfterSeconds()));
-                reply(exchange, 429, d.result().name());
-                return;
-            }
-            try {
-                var result = http.send(request(supplier, shop), HttpResponse.BodyHandlers.ofString());
-                reply(exchange, result.statusCode(), result.body());
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                exchange.close();
-            }
+            reply(exchange, result.status(), result.body());
         });
         server.start();
         return base(server);
@@ -163,6 +171,86 @@ class QuoteQuotaTest extends ValkeyFixture {
             Thread.sleep(left + 15);
         }
         throw new AssertionError("could not enter a fresh window");
+    }
+
+    @Test
+    void wireLossMustNotSpendOneGrantTwice() throws Exception {
+        publish("vendor", "v2:60:2:2");
+        URI left = gateway(a, 60, 2, 2);
+        URI right = gateway(b, 60, 2, 2);
+        window(60, 15000);
+        call(left, "A", 200, "supplier");
+        assertEquals("1", counters().get("total"));
+        assertEquals(Map.of("A", 1), hits);
+        dropNext.set(true);
+        var lost = http.send(request(left, "A"), HttpResponse.BodyHandlers.ofString());
+        System.out.printf("WIRE loss: response=%d granted=%s supplier=%d%n",
+                lost.statusCode(), counters().get("total"), hits.get("A"));
+        assertEquals("2", counters().get("total"));
+        assertEquals("2", counters().get("shop:A"));
+        assertEquals("2", counters().get("copy:A"));
+        assertFalse(dropNext.get());
+        assertEquals(2, entries.get());
+        assertEquals(2, hits.get("A"));
+        assertEquals(502, lost.statusCode());
+        assertEquals("supplier outcome unknown", lost.body());
+        var before = counters();
+        call(right, "A", 429, "SHOP_LIMIT");
+        assertEquals(before, counters());
+        assertEquals(Map.of("A", 2), hits);
+    }
+
+    @Test
+    void wireExplicitRetryAtAnotherGatewayRequiresANewPermit() throws Exception {
+        publish("vendor", "v2:60:3:3");
+        URI left = gateway(a, 60, 3, 3);
+        URI right = gateway(b, 60, 3, 3);
+        window(60, 15000);
+        call(left, "A", 200, "supplier");
+        dropNext.set(true);
+        call(left, "A", 502, "supplier outcome unknown");
+        assertEquals(2, entries.get());
+        assertEquals(Map.of("A", 2), hits);
+        assertEquals("2", counters().get("total"));
+        call(right, "A", 200, "supplier");
+        call(left, "B", 429, "ACCOUNT_LIMIT");
+        assertEquals(4, entries.get());
+        assertEquals(Map.of("A", 3), hits);
+        assertEquals("3", counters().get("total"));
+        assertEquals("3", counters().get("shop:A"));
+        assertFalse(counters().containsKey("shop:B"));
+        System.out.println("WIRE retry: 200,502 -> explicit 200 on second gateway; B=429 granted=3 supplier=3");
+    }
+
+    @Test
+    void wireRedirectCannotSpendAnotherShopsGrant() throws Exception {
+        publish("vendor", "v2:60:2:2");
+        URI endpoint = gateway(a, 60, 2, 2);
+        window(60, 12000);
+        redirectNext.set(true);
+        call(endpoint, "A", 502, "supplier redirect blocked");
+        assertEquals(1, entries.get());
+        assertEquals(Map.of("A", 1), hits);
+        assertEquals("1", counters().get("total"));
+        call(endpoint, "B", 200, "supplier");
+        assertEquals(Map.of("A", 1, "B", 1), hits);
+        assertEquals("2", counters().get("total"));
+        System.out.println("WIRE redirect: 307 not followed; B first reached supplier after its own grant");
+    }
+
+    @Test
+    void wireBadReplyDoesNotReopenTheWindow() throws Exception {
+        publish("vendor", "v2:60:2:2");
+        URI endpoint = gateway(a, 60, 2, 2);
+        window(60, 12000);
+        oversizedNext.set(true);
+        call(endpoint, "A", 502, "supplier response too large");
+        failNext.set(true);
+        call(endpoint, "B", 503, "supplier");
+        call(endpoint, "C", 429, "ACCOUNT_LIMIT");
+        assertEquals(Map.of("A", 1, "B", 1), hits);
+        assertEquals("2", counters().get("total"));
+        System.out.println("WIRE reply: oversized=502 then supplier=503; C=429 granted=2 supplier=2");
     }
 
     @Test
