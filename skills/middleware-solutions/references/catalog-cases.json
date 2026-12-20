@@ -8641,6 +8641,62 @@
     "nearby": {"index_cues": ["商品新价命中后又回旧价"], "scenarios": ["box-list-price-view"]}
   },
   {
+    "question": "商品链接不变，为什么两台网关都命中缓存，刷新看到 219 后又变回 199？",
+    "index_cues": [
+      "两台网关命中不同公开价"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/README.md",
+      "labs/nginx-product-cache-lock/edge.conf.template",
+      "labs/nginx-product-cache-lock/verify_pool.py"
+    ]
+  },
+  {
+    "question": "商品改价前 B 节点能命中新价，为什么还要逐台查源站有没有这一版？",
+    "index_cues": [
+      "公开价热缓存掩盖缺版"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/README.md",
+      "labs/nginx-product-cache-lock/edge.conf.template",
+      "labs/nginx-product-cache-lock/verify_pool.py"
+    ]
+  },
+  {
+    "question": "商品候选报价返回 200 版本也对，金额却错了，怎么拦住发布又不写坏热缓存？",
+    "index_cues": [
+      "报价探测同版错价不写缓存"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/README.md",
+      "labs/nginx-product-cache-lock/edge.conf.template",
+      "labs/nginx-product-cache-lock/verify_pool.py"
+    ]
+  },
+  {
+    "question": "公开商品改价从 219 撤回 199，怎么确认两台网关读到的是回滚版而非原有的旧缓存？",
+    "index_cues": [
+      "双网关回滚公开价用新版本"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/README.md",
+      "labs/nginx-product-cache-lock/edge.conf.template",
+      "labs/nginx-product-cache-lock/verify_pool.py"
+    ]
+  },
+  {
     "question": "商品公开价缓存锁等待超时，NGINX超时回源不填缓存是怎么回事？",
     "index_cues": [
       "商品公开价缓存锁等待超时",

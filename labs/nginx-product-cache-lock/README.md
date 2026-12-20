@@ -115,3 +115,48 @@ PASS versioned: MISS 21900, HIT 21900, late MISS 19900, final HIT 21900, origin=
 仍在途的旧请求拿到旧价。实验只核对新版键的最终值，未回查旧键。未测实际报价发布系统、缺版与回滚、多网关或 CDN、会员价及吞吐。下单仍应在业务端核定成交价。
 
 参考 [锁龄](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_lock_age) · [缓存键](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_key) · [回源头](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header) · [map](https://nginx.org/en/docs/http/ngx_http_map_module.html) · [平滑重载](https://nginx.org/en/docs/control.html) · [上游用例](https://github.com/nginx/nginx-tests/blob/master/proxy_cache_lock_age.t) · [1.28.0 文件缓存实现](https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_file_cache.c)。
+
+<a id="price-pool"></a>
+
+## 同一商品在两台网关都 HIT，价格为什么来回跳？
+
+**解决什么业务问题？** 同一访客连续刷新 `GET /public/catalog/SKU-100`，A 报 ¥219，B 报 ¥199。两边的缓存都没过期，键里也都有版本。只换 A 的配置就能复现，原因是两台网关选了不同的报价版。先按请求顺序比对网关、选版、源站快照号和金额。只有同一台、同一个键发生回退时，才优先检查[慢回源晚写](#lock-age)。
+
+**建议怎么使用？** 对允许共享的单币种公开价，若有一个可信入口和可按版本读取的不可变报价，让入口决定版本，缓存节点按这个版本读写。发布前分别检查每条回源路径，再预热并切入口。代价是多一层控制、暂存多版，且一条路径缺版就要推迟切换。允许短时混价可以保留逐台更新。源站只能查当前价且不允许读旧时，直接核对权威报价，不能只给缓存键加编号。[按访客定价与结算边界](../../docs/scenarios/box-list-price-view.md#public-cache-pool)。
+
+### 接入和失败处理
+
+1. 在商品列表公开 GET 前放[入口配置](edge.conf.template)。入口不缓存，按默认轮询分发，覆盖外部 `X-Catalog-Revision`，清掉 `X-Release-Probe`。实验关闭上游切换，避免另一台的成功掩盖故障。每次请求都用新连接，测试会伪造 999 或旧版 17，并要求普通读仍能 HIT。
+2. 两台缓存各自使用[基础配置](nginx.conf.template)。[verify_pool.py](verify_pool.py) 的 `cache_config` 从同一个 `map` 取版本，写进缓存键和回源头。仅接受实验清单 17、18、19，其他值映射为 invalid，合成源拒绝未知版本。每个实例单 worker、独立端口、PID 文件、缓存目录，200 响应缓存 30 秒。实验只监听回环。实际部署要限制内层端口仅向入口与受控发布端开放，诊断头和就绪探针留在内网。
+3. 发布程序调用 `publish`。先用 `preflight` 直连每台缓存，带探测头读候选版。`proxy_cache_bypass` 让探测跳过已有副本，`proxy_no_cache` 阻止探测响应污染副本。逐台核对状态、节点、选版、快照号和完整报价，预期值来自固定清单。任一缺版或错价就保留原入口。修好回源后按同一候选版重新验所有节点，不能把错误内容正式发布后再原号改价。
+4. 去掉探测头逐台预热，再读必须 HIT 且内容正确。随后 `switch` 用 `nginx -t` 验候选文件，在同目录替换配置，向本实验 master 发 HUP，等旧 worker 退出并核对新进程与版本。新读核对两台均命中，无新增回源。要撤回 18，用**新版本 19** 发布经确认的旧价，重复上述步骤。核对的是 19 的快照和回源计数，仅见 ¥199 无法区分回滚与残留的 17。
+
+线上发布应串行，重复指令先核对线上版本及内容，已生效且一致可直接返回。重载结果不明时暂停发布，逐项比对磁盘配置、在线 worker 与业务读，再决定恢复或重试。这里的脚本按固定顺序演示，没有实现多发布者仲裁、重载失败自动恢复或撤回在途响应。
+
+### 运行与核对
+
+从仓库根运行。用本页开头的构建命令得到 NGINX，或指定现有二进制。需要 Python 3.10+ 标准库和支持 HUP 的系统，无需安装服务。脚本复用[进程管理](verify.py)、[进程退出检查](verify_age.py)和[报价样本](verify_timeout.py)，每次临时启动两个独立缓存、一个入口和一个按节点注入故障的 HTTP 源站，退出时关闭并移除临时目录。
+
+```sh
+NGINX=/tmp/nginx-cache-lock-source/objs/nginx
+python3 -B labs/nginx-product-cache-lock/verify_pool.py --nginx "$NGINX"
+python3 -B -O labs/nginx-product-cache-lock/verify_pool.py --nginx "$NGINX"
+```
+
+2026-12-20，macOS 26.5 arm64、Python 3.13.7、Apple clang 21.0.0、[NGINX 1.28.0 源码](https://github.com/nginx/nginx/tree/481d28cb4e04c8096b9b6134856891dc52ecc68f)，构建参数同页首。普通模式两次与优化模式一次输出一致，金额单位为分。
+
+```text
+nginx version: nginx/1.28.0
+PASS independent rollout: A HIT 21900 -> B HIT 19900, both versioned
+PASS candidate 18: B HIT 21900 but BYPASS 503; entry kept 17, A/B HIT 19900
+PASS candidate 18: B BYPASS 200 tagged 18 but 19900; entry kept 17, B still HIT 21900 on 18
+PASS entry 18: A/B HIT 21900, forged headers ignored, 4 reads, 0 new fills
+PASS entry 19: A/B HIT 19900, forged headers ignored, 4 reads, 0 new fills
+PASS origin: 17=2, 18=7+one 503, rollback 19=4; fresh keys on both gateways
+```
+
+第一行 PASS 来自分别选版的对照组。其余行是全新的一组实例。两次拒绝发布都核对入口配置、worker 和公开读仍保持原状。18 的 7 次 200 含一次**版本号正确但内容错误**的探测，另有一次 503。19 的 4 次回源是 A、B 各探测一次、填充一次。独立副本中分别删除 `proxy_no_cache`、`proxy_cache_bypass` 或键中的版本，脚本均按预期失败，分别发现错误覆盖、误读缓存和旧键复用。
+
+仅实测同机单入口、两台真实 NGINX 缓存和一个 SKU 的合成 HTTP 报价。没有测真实报价库发布、跨机多入口切换、全量商品、探测后源站再失效或 CDN。不能从四次新读推断所有并发流量原子换版。
+
+官方参考：[轮询](https://nginx.org/en/docs/http/ngx_http_upstream_module.html) · [重试控制](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream) · [覆盖请求头](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header) · [绕过读取](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_bypass) · [禁止写入](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_no_cache) · [官方测试](https://github.com/nginx/nginx-tests/blob/master/proxy_cache_bypass.t) · [重载](https://nginx.org/en/docs/control.html)。

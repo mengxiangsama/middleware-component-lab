@@ -1,0 +1,27 @@
+worker_processes 1;
+daemon off;
+pid nginx.pid;
+error_log stderr warn;
+events { worker_connections 128; }
+http {
+    access_log off;
+    upstream catalog_gateways {
+        server 127.0.0.1:__A__;
+        server 127.0.0.1:__B__;
+    }
+    server {
+        listen 127.0.0.1:__PROXY__;
+        location = /ready {
+            root html;
+            add_header X-Lab-Config __RELEASE__;
+            add_header X-Lab-Worker $pid;
+        }
+        location /public/catalog/ {
+            proxy_cache off;
+            proxy_next_upstream off;
+            proxy_set_header X-Catalog-Revision __RELEASE__;
+            proxy_set_header X-Release-Probe "";
+            proxy_pass http://catalog_gateways;
+        }
+    }
+}
