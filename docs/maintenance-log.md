@@ -6986,3 +6986,11 @@ OpenAI 云电脑 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 / PyMySQL 1.1
 **联调与回归**　macOS 26.5 arm64、CPython 3.13.7、Memcached 1.6.46、SQLite 3.50.4。运行 `bash labs/memcached-coupon-expiry/verify.sh` 及两次独立执行最终验证程序，见[命令、结果与核账](../labs/memcached-coupon-expiry/README.md#campaign-cache)。45 天相对秒写成功立即未命中，绝对截止可读回。运营持锁停领时新领遇忙，停领提交后无版本键被慢查询写回，重试仍拒发。原请求查回券 1。重开后第 1 版旧页被拒，改用第 3 版取得券 2。另验漏升版、停领回滚、命中时缩短截止、自然到期、重开文件核账，以及错误摘要和优化模式拒绝。仅单文件、双连接合成时序与每人一张，未覆盖 MySQL 总量、多发布者、真实网络丢包或终端。
 
 **检索与清理**　Skill 文件格式、链接、61 个场景与 1154 条标注用例通过。独立检索区分活动停领与已领券到期，未安装或调用客户端。五次临时 Memcached 确认退出，数据库、构建产物与下载归档已移除。本轮未创建 Docker 资源，基线对比发现网络 ID 一增一减，未干预。
+
+## 2026-12-20 08:00（北京时间）· DuckDB 运费文件换序与逐票挂账
+
+同步 main，查根 README、Skill、组件入口、发货 CSV 逐票与费用核对例程和近期提交。既有同结构出库清单核对不示范将不同字段的两份文件关联；补 POSITIONAL JOIN 在独立排序下金额不变却错归仓。参考 DuckDB 官方连接说明、v1.5.0 positional join 实现与用法。
+
+OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、DuckDB 1.5.0，用本轮独立 pip 目标。运行 `python3 -B labs/duckdb-freight-positional-join/verify.py -v`，另 `PYTHONOPTIMIZE=1` 复跑，均 2 个测试通过。真实临时 CSV：按位置东 2100、西 300，按账户和文本运单键核对得东 1500、西 900，总额均 2400 分。同票跨账户、前导零保留；等量换成重复票或未知票、空金额均拒绝。仅合成账单与读侧，无真实来源、并发发布或落账。
+
+`git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1155 用例通过，无模型调用。DuckDB 连接和临时 CSV 已关闭清理，本轮安装目录已删，临时发现链接和空目录已删；JAR 与基线一致，无 Docker/镜像/容器及共享缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b876684b485d11cae5c2e616a3ce071afc37fe0d)。
