@@ -9917,6 +9917,30 @@
     ]
   },
   {
+    "question": "几个门店共用一个供应商，每分钟只有五次询价，怎么给晚来的签约店留两次？",
+    "index_cues": ["签约店查价保底", "晚到门店预留两次报价"],
+    "scenarios": ["quote-request-quota"],
+    "evidence": ["labs/redisson-shared-rate/README.md", "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java", "labs/redisson-shared-rate/src/main/resources/quote-quota.lua", "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"]
+  },
+  {
+    "question": "签约店的第一次查价到供应商后返回 503，其他店还能用几次，它重试还能用保底吗？",
+    "index_cues": ["保底店查价失败占额", "供应商报价失败重试计次"],
+    "scenarios": ["quote-request-quota"],
+    "evidence": ["labs/redisson-shared-rate/README.md", "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java", "labs/redisson-shared-rate/src/main/resources/quote-quota.lua", "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"]
+  },
+  {
+    "question": "给一家门店保留两次查价，它先来能不能抢第三次，没用完能让别家借吗？",
+    "index_cues": ["门店保底之外抢公共额度", "报价预留闲置能否借用"],
+    "scenarios": ["quote-request-quota"],
+    "evidence": ["labs/redisson-shared-rate/README.md", "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java", "labs/redisson-shared-rate/src/main/resources/quote-quota.lua", "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"]
+  },
+  {
+    "question": "普通门店查价明明还有一次总额度却收到 429，改了签约门店用量后为什么所有入口都变成 503？",
+    "index_cues": ["报价余量只留给签约店", "查价保底店计数不一致"],
+    "scenarios": ["quote-request-quota"],
+    "evidence": ["labs/redisson-shared-rate/README.md", "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java", "labs/redisson-shared-rate/src/main/resources/quote-quota.lua", "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java"]
+  },
+  {
     "question": "门店只能查两次，为什么换个报价入口还能发出第三次，少了一个字段还能当首单吗",
     "index_cues": [
       "报价门店计数丢了又放行"

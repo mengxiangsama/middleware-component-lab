@@ -402,7 +402,7 @@ class QuoteQuotaTest extends ValkeyFixture {
         publish("vendor", "v2:60:5:2");
         URI[] endpoints = {gateway(a, 60, 5, 2), gateway(b, 60, 5, 2)};
         window(60, 10000);
-        concurrentCalls(endpoints);
+        concurrentCalls(endpoints, List.of("A", "B", "C", "D"), 5);
         var stored = counters();
         assertEquals("5", stored.get("total"));
         for (String shop : List.of("A", "B", "C", "D")) {
@@ -461,10 +461,121 @@ class QuoteQuotaTest extends ValkeyFixture {
         System.out.println("QUOTA reset: Retry-After=" + wait + ", stale first=503, A recovered; Valkey down=503; supplier=2");
     }
 
-    private void concurrentCalls(URI[] endpoints) throws Exception {
+    @Test
+    void reservedLateShopGetsTheLastTwoAfterOrdinaryShopsRace() throws Exception {
+        publish("vendor", "v3:60:5:3:A:2");
+        URI left = gateway(QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A", 2));
+        URI right = gateway(QuoteQuota.reserved(b, "vendor", 60, 5, 3, "A", 2));
+        long reset = window(60, 15000);
+        concurrentCalls(new URI[]{left, right}, List.of("B", "C", "D"), 3);
+        var before = counters();
+        assertEquals("3", before.get("total"));
+        assertFalse(before.containsKey("shop:A"));
+        for (String shop : List.of("B", "C", "D")) {
+            int sent = hits.getOrDefault(shop, 0);
+            assertEquals(sent, Integer.parseInt(before.getOrDefault("shop:" + shop, "0")));
+            if (sent < 3) call(left, shop, 429, "RESERVED_FOR_SHOP");
+        }
+        assertEquals(before, counters());
+        assertEquals(reset, number("return redis.call('PEXPIRETIME', KEYS[1])"));
+        call(right, "A", 200, "supplier");
+        call(left, "A", 200, "supplier");
+        call(right, "A", 429, "ACCOUNT_LIMIT");
+        assertEquals("5", counters().get("total"));
+        assertEquals("2", counters().get("shop:A"));
+        assertEquals(2, hits.get("A"));
+        assertEquals(5, hits.values().stream().mapToInt(Integer::intValue).sum());
+        System.out.println("RESERVED race: ordinary 3/12, late A 2/2, next ACCOUNT_LIMIT; supplier=" + hits);
+    }
+
+    @Test
+    void reservedSupplierErrorSpendsOneWithoutHoldingItTwice() throws Exception {
+        publish("vendor", "v3:60:5:3:A:2");
+        URI left = gateway(QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A", 2));
+        URI right = gateway(QuoteQuota.reserved(b, "vendor", 60, 5, 3, "A", 2));
+        window(60, 10000);
+        failNext.set(true);
+        call(left, "A", 503, "supplier");
+        for (String shop : List.of("B", "C", "D")) call(right, shop, 200, "supplier");
+        call(left, "C", 429, "RESERVED_FOR_SHOP");
+        assertEquals("4", counters().get("total"));
+        call(right, "A", 200, "supplier");
+        call(left, "A", 429, "ACCOUNT_LIMIT");
+        assertEquals(Map.of("A", 2, "B", 1, "C", 1, "D", 1), hits);
+        assertEquals("5", counters().get("total"));
+        System.out.println("RESERVED supplier: A=503 B,C,D=200 C=429 A=200,429; total=5");
+    }
+
+    @Test
+    void reservedShopCanCompeteAboveItsMinimumButNotAboveItsCap() throws Exception {
+        publish("vendor", "v3:60:5:3:A:2");
+        URI left = gateway(QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A", 2));
+        URI right = gateway(QuoteQuota.reserved(b, "vendor", 60, 5, 3, "A", 2));
+        window(60, 10000);
+        for (int i = 0; i < 3; i++) call(left, "A", 200, "supplier");
+        call(right, "A", 429, "SHOP_LIMIT");
+        call(right, "B", 200, "supplier");
+        call(left, "C", 200, "supplier");
+        call(right, "D", 429, "ACCOUNT_LIMIT");
+        assertEquals(Map.of("A", 3, "B", 1, "C", 1), hits);
+        assertEquals("5", counters().get("total"));
+        System.out.println("RESERVED early: A=3 then SHOP_LIMIT, B=C=1, D=ACCOUNT_LIMIT");
+    }
+
+    @Test
+    void reservedCutoverKeepsOldDeadlineAndRejectsDamagedOwnerCount() throws Exception {
+        URI ordinary = gateway(a, 5, 5, 3);
+        URI current = gateway(QuoteQuota.reserved(b, "vendor", 5, 5, 3, "A", 2));
+        URI stale = gateway(QuoteQuota.reserved(a, "vendor", 5, 5, 3, "B", 2));
+        URI wrongSize = gateway(QuoteQuota.reserved(a, "vendor", 5, 5, 3, "A", 1));
+        publish("vendor", "v2:5:5:3");
+        long reset = window(5, 3500);
+        call(ordinary, "B", 200, "supplier");
+        publish("vendor", "v3:5:5:3:A:2");
+        assertUnavailable(ordinary, "C");
+        assertUnavailable(current, "A");
+        assertEquals(Long.toString(reset), metadata().get("through"));
+        waitUntilReset(reset);
+        assertUnavailable(stale, "B");
+        assertUnavailable(wrongSize, "D");
+        call(current, "A", 200, "supplier");
+        for (int i = 0; i < 3; i++) call(current, "C", 200, "supplier");
+        call(current, "D", 429, "RESERVED_FOR_SHOP");
+        // A=2 looks plausible given total=4 and two shops, but contradicts the mirror.
+        // Trusting it would let D steal the final permit.
+        assertEquals(0, number("return redis.call('HSET', KEYS[1], 'shop:A', '2')"));
+        assertUnavailable(current, "D");
+        assertUnavailable(current, "A");
+        assertEquals(Map.of("A", 1, "B", 1, "C", 3), hits);
+        waitUntilReset(Long.parseLong(metadata().get("through")));
+        call(current, "D", 200, "supplier");
+        assertEquals("1", counters().get("total"));
+        assertEquals(1, hits.get("D"));
+        System.out.println("RESERVED cutover: mixed rules=503, D=429 then damaged A makes D,A=503; next D=200");
+    }
+
+    @Test
+    void reservedEntireWindowCannotBeOpenedByAnotherShop() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A", 4));
+        assertThrows(IllegalArgumentException.class, () -> QuoteQuota.reserved(a, "vendor", 60, 2, 3, "A", 3));
+        assertThrows(IllegalArgumentException.class, () -> QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A", 0));
+        assertThrows(IllegalArgumentException.class, () -> QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A:2", 1));
+        publish("vendor", "v3:60:2:2:A:2");
+        URI endpoint = gateway(QuoteQuota.reserved(a, "vendor", 60, 2, 2, "A", 2));
+        window(60, 10000);
+        call(endpoint, "B", 429, "RESERVED_FOR_SHOP");
+        assertTrue(counters().isEmpty());
+        assertEquals("0", metadata().get("through"));
+        call(endpoint, "A", 200, "supplier");
+        call(endpoint, "B", 429, "RESERVED_FOR_SHOP");
+        assertEquals(Map.of("A", 1), hits);
+        System.out.println("RESERVED all: first ordinary denied without opening window; A=1, one held idle");
+    }
+
+    private void concurrentCalls(URI[] endpoints, List<String> shops, int expected) throws Exception {
         var calls = new ArrayList<CompletableFuture<HttpResponse<String>>>();
         for (int round = 0; round < 4; round++) {
-            for (String shop : List.of("A", "B", "C", "D")) {
+            for (String shop : shops) {
                 calls.add(http.sendAsync(request(endpoints[round % 2], shop), HttpResponse.BodyHandlers.ofString()));
             }
         }
@@ -477,8 +588,8 @@ class QuoteQuotaTest extends ValkeyFixture {
                 assertTrue(retry(reply) > 0 && retry(reply) <= 60);
             }
         }
-        assertEquals(5, accepted);
-        assertEquals(5, hits.values().stream().mapToInt(Integer::intValue).sum());
+        assertEquals(expected, accepted);
+        assertEquals(expected, hits.values().stream().mapToInt(Integer::intValue).sum());
     }
 
     // Only the independent test publisher may initialize a confirmed unused account.
@@ -564,7 +675,7 @@ class QuoteQuotaTest extends ValkeyFixture {
         assertTrue(provisionRolling(60, 5, 2));
         URI[] endpoints = {gateway(QuoteQuota.rolling(a, "vendor", 60, 5, 2)),
                            gateway(QuoteQuota.rolling(b, "vendor", 60, 5, 2))};
-        concurrentCalls(endpoints);
+        concurrentCalls(endpoints, List.of("A", "B", "C", "D"), 5);
         Map<String, Integer> accounted = new java.util.HashMap<>();
         for (String owner : owners()) accounted.merge(owner, 1, Integer::sum);
         assertEquals(hits, accounted);

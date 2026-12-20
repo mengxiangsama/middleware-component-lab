@@ -1,6 +1,6 @@
 # Redisson + Valkey 跨实例共享报价接口额度
 
-只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。
+只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。
 
 ## 适用场景
 
@@ -109,7 +109,7 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 
 - 统计授权发出的尝试。拿到许可后如果进程退出，可能少用一次。供应商报错或超时时不自动返还。若业务允许重试，每次重新申请。配额请求本身超时也可能已经扣减，停止本次转发。
 - 脚本执行期间其他命令无法穿插，脚本报错可能留下此前写入。新窗先记截止时间，计数未写成时保守拒绝。计数缺失与过期时间被破坏是不同故障，后者应先隔离并核账，不能盲删重建。
-- 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。本方按任意连续 60 秒准入可改用[滑动窗口](#rolling-quota)，门店保底仍需额外策略。
+- 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。本方按任意连续 60 秒准入可改用[滑动窗口](#rolling-quota)，需要保底时先确认可否采用[固定窗单店保底](#reserved-shop)。
 - 所有入口必须共用状态并使用专用键。未验证集群切换、时钟回拨、元数据和计数共同回档、热点账号负载或真实供应商接口。状态不可信时暂停流量，核对供应商账单与窗口后再恢复。
 
 [业务选型](../../docs/scenarios/quote-request-quota.md) · [Redisson 脚本接口](https://redisson.pro/docs/server-side-scripting/) · [Redisson 4.8.0 示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [Valkey 脚本执行](https://valkey.io/topics/eval-intro/) · [TIME](https://valkey.io/commands/time/) · [PEXPIRETIME](https://valkey.io/commands/pexpiretime/) · [PEXPIREAT](https://valkey.io/commands/pexpireat/) · [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
@@ -221,3 +221,48 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 日志核对 `ROLLING boundary`、`ROLLING race` 以及完整模块 `Tests run: 19, Failures: 0, Errors: 0, Skipped: 0`。仅单限流器旧用例跨两个 JVM。滑动窗按本方许可时间计算，不保证供应商实际收包间隔或门店保底份额。未验证真实计费、系统时钟前跳、全库回档、集群切换和高并发容量。
 
 参考 [Valkey TIME](https://valkey.io/commands/time/)、[脚本执行与阻塞](https://valkey.io/topics/programmability/)、[HSET](https://valkey.io/commands/hset/) 和 [Redisson 脚本示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java)。
+
+<a id="reserved-shop"></a>
+## 普通门店先来查价时，为指定门店保留两次机会
+
+**解决什么业务问题？** 账号按自然分钟允许 5 次尝试，每店至多 3 次。普通门店先查，签约店 A 仍要能从任一入口取得两次许可。A 先来可争取第 3 次，所有店加起来不能超过 5 次。
+
+**建议怎么使用？** 适用于一个账号只给一家店保底、且能接受闲置的情况。只限制某家店最多用几次时选[普通双层计数](#account-and-shop)。若要求任意连续 60 秒限流，先看[滑动窗口](#rolling-quota)，该实现没有保底。比较[按店令牌桶、账号总限额和代理限流](../../docs/scenarios/quote-request-quota.md)。
+
+### 接入与恢复
+
+1. 准备 JDK 17+、[Redisson 4.8.0](pom.xml) 和所有入口共用的 Valkey 库。沿用[客户端超时和重试设置](src/test/java/io/github/middlewarelab/redisson/ValkeyFixture.java)。仅由配置发布方为**确认从未使用的隔离账号**执行 `HSET quote:policy:{vendor} rule v3:60:5:3:A:2 through 0`。规则依次给出版本、窗口秒数、账号上限、单店上限、保底店 ID 和保底次数。保底至少 1，不能超过任一上限。策略键不设过期。
+2. 将 [QuoteQuota.java](src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java) 和 [quote-quota.lua](src/main/resources/quote-quota.lua) 一起打包。在报价服务复用客户端和下方策略对象。缓存未命中、确实要向外发出请求时，从认证结果取门店 ID，不能由请求方选择保底身份。
+
+```java
+var quota = QuoteQuota.reserved(client, "vendor", 60, 5, 3, "A", 2);
+var decision = quota.acquire(verifiedShopId);
+```
+
+3. 仅 `ALLOW` 才转发一次。脚本以 Valkey 时间对齐窗口，核对当前店和 A 的计数及副本，并计算 `尚需保留 = max(2 - A 已用, 0)`。普通店申请时，若剩余全部属于 A，返回 `RESERVED_FOR_SHOP`。它和 `SHOP_LIMIT`、`ACCOUNT_LIMIT` 都返回 429，等待 `retryAfterSeconds()` 秒后重新竞争。拒绝不写入，不延长截止时间。A 的到来只会消耗已保留的机会或公共余量，不会重复预扣。
+4. 许可按尝试计，供应商返回 503、客户端超时或领完许可后退出都不自动返还。再次尝试需再领一次。若脚本失败、规则不一致或 A 的正副本冲突，在入口返回 503，停止转发。用 `HMGET quote:policy:{vendor} rule through` 和 `HMGET quote:fixed:{vendor} policy total check shop:A copy:A` 对照 `PEXPIRETIME quote:fixed:{vendor}`。若规则与原到期时间可信且只有本窗计数损坏，等待原键过期后再试。若怀疑整库回档，停发并用独立用量记录核账。
+5. 已有普通固定窗账号升级时先协调入口停发，核对策略与原截止时间，保留同一对键和 `through`。保持窗口和两级上限不变，仅由发布方更改 `rule`。旧计数仍在时新版拒绝放行，等旧窗自然结束后再开新入口。保底店或次数配置不一致也会拒绝。若调用方使用穷举分支，升级时补齐新的拒绝原因。不要删键、双写两套计数或从滑动窗直接改规则。
+
+### 复现与核对
+
+按[本机构建步骤](../valkey-client-cache/README.md#验证方法)准备 Valkey 8.1.12，在仓库根替换二进制路径。第一条仅跑保底，第二条跑完整模块，使用本机回环地址、临时数据目录和独立进程。两个 HTTP 入口在同一 JVM 中各用一个客户端，另有合成供应商按门店记录实收次数。测试用固定路由代表已认证身份。
+
+```sh
+export VALKEY_SERVER=/absolute/path/to/valkey-server
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml '-Dtest=QuoteQuotaTest#reserved*' clean verify
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
+```
+
+**2026-12-20 实测**　macOS 26.5 arm64、JDK 17.0.16、Maven 3.9.11、Redisson 4.8.0、单节点 Valkey 8.1.12。依赖已缓存，两条均加 `-o`。核对 [QuoteQuotaTest](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java) 的断言和以下 `RESERVED` 日志。普通店之间的获准顺序不固定。
+
+| 日志与条件 | 观察到的业务结果 |
+| --- | --- |
+| `race`，60 秒，B/C/D 从两个入口并发 12 次 | 3 次转发、9 次 429。再查被保留的余量时计数和过期点不变。晚到 A 连续获准 2 次，再查账号用尽。供应商共收 5 次。 |
+| `supplier`，60 秒，A 首次到达供应商后收到 503 | B/C/D 各用 1 次，C 再查被拒，此时总量已用 4。A 重试成功，再查被拒。共 5 次尝试。 |
+| `early`，60 秒，A 最先来 | A 用 3 次后遇到单店上限，B、C 各一次，D 遇到账号上限。 |
+| `all`，60 秒，单独将总量和保底都设为 2 | B 首次被拒，没有创建计数或改写截止时间。A 用 1 次后，B 仍不能借用剩下的 1 次。 |
+| `cutover`，5 秒，v2 切换 v3 | 旧窗内两种配置都停发。换窗后错误门店、错误保底数仍被拒。正确配置下 A 用 1 次，C 用 3 次，D 得 429。仅把 `shop:A` 改成 2 后 D、A 均得 503，供应商未多收。再换窗 D 得 200，总量从 1 开始。 |
+
+保底 5 项、完整模块 24 项均通过，无跳过。完整模块包含普通固定窗、单限流器和滑动窗回归，滑动窗跨界用例沿用默认 5 秒。仅保证同一健康存储上按本方申请时刻留出机会。未验证真实供应商收包或成功率、跨机切换、多店同时保底、提前外借或计数与校验值一起回退。
+
+[Redisson 脚本示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [Valkey 脚本执行](https://valkey.io/topics/eval-intro/) · [TIME](https://valkey.io/commands/time/) · [HMGET](https://valkey.io/commands/hmget/) · [PEXPIRETIME](https://valkey.io/commands/pexpiretime/)

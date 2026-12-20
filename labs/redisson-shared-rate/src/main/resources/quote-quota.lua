@@ -1,10 +1,19 @@
 -- KEYS[1] is the expiring hash for one account, KEYS[2] its durable policy.
--- ARGV = trusted shop ID, window seconds, total limit, per-shop limit.
+-- ARGV = trusted shop ID, window seconds, total limit, per-shop limit,
+-- optionally a designated shop and its minimum allocation (fixed window only).
 local key = KEYS[1]
 local shop, copy = 'shop:' .. ARGV[1], 'copy:' .. ARGV[1]
 local seconds, totalCap, shopCap = tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
--- Require an explicit cutover. An older script cannot open a v2 window.
+-- Bind the reservation to the published rule. Never open a second budget.
+local owner, minimum = ARGV[5], tonumber(ARGV[6])
 local policy = 'v2:' .. table.concat(ARGV, ':', 2, 4)
+if owner then
+    if #ARGV ~= 6 or not owner:match('^[A-Za-z0-9_-]+$') or #owner > 64
+       or not minimum or minimum % 1 ~= 0 or minimum < 1 or minimum > math.min(totalCap, shopCap) then
+        return redis.error_reply('invalid shop reservation')
+    end
+    policy = 'v3:' .. table.concat(ARGV, ':', 2, 6)
+end
 local meta = redis.call('HMGET', KEYS[2], 'rule', 'through')
 local through = tonumber(meta[2])
 if meta[1] ~= policy or not through or through < 0 or through % 1000 ~= 0 then
@@ -23,7 +32,7 @@ local stamp = redis.call('TIME')
 local now = tonumber(stamp[1])
 local reset = (now - now % seconds + seconds) * 1000
 local expires = redis.call('PEXPIRETIME', key)
-local total, used, shops = 0, 0, 0
+local total, used, shops, held = 0, 0, 0, minimum or 0
 
 if expires == -2 then
     if through > now * 1000 then
@@ -42,17 +51,25 @@ else
        or total > shops * shopCap or row[3] ~= total .. ':' .. shops then
         return redis.error_reply('quota total or shop count mismatch')
     end
-    -- Both fields are absent for a new shop. A single lowered value on
-    -- another shop will be detected when that shop next tries to spend.
-    if row[4] ~= row[5] then
-        return redis.error_reply('quota shop counters disagree')
-    end
-    if row[4] then
-        used = counter(row[4], shopCap)
+    local function usage(value, mirror)
+        if value ~= mirror then return nil end
+        if not value then return 0 end
+        local n = counter(value, shopCap)
         -- Each other active shop has spent at least one and at most shopCap.
-        if not used or used + shops - 1 > total or used + (shops - 1) * shopCap < total then
-            return redis.error_reply('invalid shop counter')
+        if n and n + shops - 1 <= total and n + (shops - 1) * shopCap >= total then return n end
+    end
+    used = usage(row[4], row[5])
+    if not used then return redis.error_reply('invalid shop counter') end
+    if owner then
+        local spent = used
+        if owner ~= ARGV[1] then
+            local pair = redis.call('HMGET', key, 'shop:' .. owner, 'copy:' .. owner)
+            spent = usage(pair[1], pair[2])
+            if not spent then return redis.error_reply('invalid reserved shop counter') end
         end
+        -- A grant to the owner consumes its reservation first, never twice.
+        held = math.max(minimum - spent, 0)
+        if total + held > totalCap then return redis.error_reply('reservation no longer covered') end
     end
 end
 
@@ -60,6 +77,7 @@ end
 local wait = reset / 1000 - now
 if used >= shopCap then return {1, wait} end
 if total >= totalCap then return {2, wait} end
+if owner and owner ~= ARGV[1] and total + held >= totalCap then return {3, wait} end
 
 -- Record the deadline first. A script error after this point does not
 -- roll back earlier writes. Missing counters then block until reset.
