@@ -7113,3 +7113,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **环境与结果**　OpenAI 管理的 Linux x86_64 云电脑、OpenJDK 21.0.13.1，运行 `java labs/jdk-promotion-tier-conflict/Verify.java` 与 `java -ea labs/jdk-promotion-tier-conflict/Verify.java`。输入先后互换，错误实现对 ¥100 报 ¥82 或 ¥88；统一分位并拒绝同门槛后，两种冲突顺序、同减额重复和超分位候选均不能替换现行版，¥100 仍应付 ¥90，修正发布后才变 ¥85。实测门槛上下界及旧版本拒绝。仅单进程合成样本，未联调 MySQL、优惠券核销或生产运行。
 
 **检查与清理**　Skill 格式校验、项目发现正反例、61 个场景和 1199 条目录检查通过，未调用模型。无 Docker，未下载镜像或依赖，无新增 JAR，与基线一致；发现检查临时入口和空运行目录已移除。未接触用户设备、共享缓存或旧镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d438d427d28bf1323512e6520b7e226be3807ee)。
+
+## 2026-12-20 14:00（北京时间）· 宽车要换月台，目标台检修一分钟怎么办？
+
+**选题**　[卸货月台](scenarios/dock-slot-booking.md#bay-transfer)的共享名额可跨台改约，但无法保证相邻两位。固定车位原先只支持同台改期。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83a344feed72df9e9b6223deda269d8a7b4201dd)新增按原时段、原宽度改到指定月台的入口。调度服务按统一顺序锁两台，检查整段可用的核准组合，更新原预约和回执。司机看当前有效预约，重试回执保留原决策。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[接入、查询与输出](../labs/postgres-dock-slot-exclusion/README.md#bay-transfer)及[并发断言](../labs/postgres-dock-slot-exclusion/verify_transfer.py)两次完整运行结果一致，原回归通过。目标台中途检修一分钟时仍保 A 台 1+2。解除后原号重试仍拒绝，新号成功转 B 台 3+4。实测六次阻塞，覆盖原位复用、回滚、检修竞争、两人改派、同号重试和反向等锁。锁超时无回执，返回原台后拒绝过期取消。另在隔离库核对教程片段和两条 SQL，六种错误改法均被检测。仅同库合成预约，未接门禁或自动择台。
+
+**检索与清理**　Skill 格式、相关链接、61 个场景和 1203 条标注用例通过。按问题定位跨台改派，另查同台互换、共享容量、满减同价门槛。未安装或调用客户端。快进保留并发的 Java 满减门槛提交。五个隔离实例均已退出，已清理临时数据库、JAR、驱动及对照副本。未创建 Docker 资源，清点发现网络 ID 有变化，未操作。
