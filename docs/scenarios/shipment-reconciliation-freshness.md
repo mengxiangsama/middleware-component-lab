@@ -147,3 +147,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 两份来源可独立排序时，不按 CSV 行位置交接。以承运账户和文本运单为键，先查两侧缺票、多票与重复，同批唯一性通过后才关联费用。仅适用同账期、同币种、按账户每票一条费用的输入。和[出库文件逐票核对](shipment-file-import.md#csv-manifest)不同：这里两边的行字段不同，目标是把运费正确归给出库仓，而不是比对同结构的两份明细。
 
 [实测和命令](../../labs/duckdb-freight-positional-join/README.md) · [缺票与重复核对 SQL](../../labs/duckdb-freight-positional-join/reconcile.sql) · [运行断言](../../labs/duckdb-freight-positional-join/verify.py) · [依赖](../../labs/duckdb-freight-positional-join/requirements.txt)。DuckDB 两种连接方式总额同为 2400 分，但仓归属不同；没有接真实账单或封账发布。
+
+<a id="process-substitution-exit"></a>
+
+## 两份清单内容完全一致，为什么这次对账仍不能发布？
+
+导出程序可能写完正文才发现封账或校验失败。Bash 中 `cmp expected <(producer)` 返回的是比对程序的状态，即便 `pipefail` 打开也不核对导出方。先让导出方以前台命令写私有暂存文件，退出 0 后再比对完整文件；比对失败或输入读不到都保留旧版，本批不报成功。
+
+[运行与限制](../../labs/bash-shipment-process-substitution/README.md) · [单发布者脚本](../../labs/bash-shipment-process-substitution/publish.sh) · [受控退出的导出夹具](../../labs/bash-shipment-process-substitution/producer-fixture.sh) · [实测断言](../../labs/bash-shipment-process-substitution/verify.sh)。同字节的失败导出与成功导出分别验证，不接真实数据库。

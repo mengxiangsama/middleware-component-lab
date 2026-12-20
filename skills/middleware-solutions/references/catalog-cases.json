@@ -10433,5 +10433,21 @@
       "labs/python-csv-tracking-actions/README.md",
       "labs/python-csv-tracking-actions/verify.py"
     ]
+  },
+  {
+    "question": "Bash 用 cmp 加进程替换做发货对账，pipefail 已开但导出失败仍发布，怎样保留旧版？",
+    "index_cues": [
+      "Bash进程替换掩盖清单导出非零退出",
+      "cmp一致也要检查发货清单生成结果"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/bash-shipment-process-substitution/README.md",
+      "labs/bash-shipment-process-substitution/publish.sh",
+      "labs/bash-shipment-process-substitution/producer-fixture.sh",
+      "labs/bash-shipment-process-substitution/verify.sh"
+    ]
   }
 ]

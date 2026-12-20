@@ -12,6 +12,10 @@ Java 对账管理命令可用 Picocli 组合日期检查与互斥参数组，让
 
 [报表下载跨换版](../scenarios/shipment-export-filter.md#single-download-version)把版本、长度与正文绑定同一 FileChannel。[JDK HTTP 对照](../../labs/jdk-nio-report-snapshot/README.md)。
 
+## GNU Bash
+
+[带退出状态的发货清单比对](../../labs/bash-shipment-process-substitution/README.md)：输出一致也要单独检查进程替换里的导出方；前台暂存后再比对发布。
+
 ## JDK ProcessBuilder
 
 阻塞等待之前须安排子进程两路输出的读取或独立重定向。运行 [JDK 发货导出管道](../../labs/jdk-shipment-process-pipes/README.md)，对照不消费、分开重定向和错误合并。
