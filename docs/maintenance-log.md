@@ -7279,3 +7279,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：同步 main，核对项目入口、组件、相关教程与近期提交。已有共享报价副本、首个有效报价及回环取消；本轮补独立 Future 也可能由共享超时线程完成，阻塞回调拖住另一张结算单。查阅 [JDK 21 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html) 和 [OpenJDK Delayer 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/util/concurrent/CompletableFuture.java)。
 - 实测：OpenAI 云端 Debian 13 x86_64 / OpenJDK 21.0.13.1。运行 `timeout 20 java labs/jdk-quote-timeout-callback/Verify.java` 两次、`timeout 20 java -ea labs/jdk-quote-timeout-callback/Verify.java` 一次。同步回调进入后，独立 B 的 25 ms 超时在额外观察 350 ms 后仍等待；放开后报超时。专用执行器对照中，B 在 A 的审计停住期间已报超时。真实定时器、锁存器模拟慢审计，无 HTTP、池满或生产负载。
 - Skill 结构、原生发现正反例和目录回归通过（61 个索引场景，1260 条检查），未调用模型。基线 JAR 不变，云端没有 Docker，未下载镜像；Java 源文件运行无落盘产物，临时发现入口已移除，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d49174a2a13ea21689eed61037cc994e8aa01f8b)。
+
+## 2026-12-21 00:00（北京时间）· JDK 发货 ZIP 文件尾部验收
+
+- 选题：同步 main，核对首页、组件、场景、待办与近期提交。已有 Go 按成品校验续传、Python ZIP 同名成员，补 Java 导出交付中 2 张表都能流式读取、归档尾部仍缺失的验证。参考 [JDK ZipInputStream](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/zip/ZipInputStream.html) 和 [OpenJDK ZipFile](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/util/zip/ZipFile.java)。
+- 实测：OpenAI 云端 Debian 13 x86_64 / OpenJDK 21.0.13.1，`java labs/jdk-shipment-zip-directory/Verify.java <独立空目录>` 与 `java -ea` 同样通过。截断时两表能流读但 ZipFile 拒绝；多出第三表和东仓金额不符同样保留旧件；合格归档替换后东仓 900/西仓 400 分。只覆盖本机合成 ZIP，不含真实网络、签收来源或并发、掉电。用 Python 3.12.16 重跑已有成员核对，仍只接受两条运单 7 件，不能代替本轮 Java 对照。
+- Skill 结构与原生发现正反例通过；61 个索引场景、1261 条目录检查，未调用模型。JAR 基线不变，无 Docker 或下载镜像；测试写的 ZIP、暂存目录和临时发现入口已删除，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0e168db1509f4463b720a5a612429461903fdca5)。
