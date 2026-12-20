@@ -10222,5 +10222,21 @@
       "labs/mysql-shipment-json-details/check.py",
       "labs/mysql-shipment-json-details/verify.sh"
     ]
+  },
+  {
+    "question": "DuckDB 仓库运费合计没变、分仓错了，如何发现账单 CSV 换序后按位置串单？",
+    "index_cues": [
+      "DuckDB运费账单换序位置关联串仓",
+      "承运账户和文本运单逐票挂费"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/reconcile.sql",
+      "labs/duckdb-freight-positional-join/verify.py",
+      "labs/duckdb-freight-positional-join/requirements.txt"
+    ]
   }
 ]

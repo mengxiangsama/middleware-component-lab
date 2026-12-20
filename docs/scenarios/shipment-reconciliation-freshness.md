@@ -139,3 +139,11 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 **用当地业务日期做账，触发只是唤醒。** 能改时间就避开切换小时；必须按原 02:30，明确重叠取哪一次、缺失何时到期，再独立扫描应封却没封的日期。Spring 按当地时区计算触发点，MySQL 以仓库＋当地封账日唯一写入；没有已核对的来源则不生成结果。单纯选 cron 方言或预览时刻不解决业务防重。
 
 2026-12-18，用 Spring 5.3.31 和真实 MySQL 8.0.46 实测：柏林秋季两个 02:30，按 UTC 触发点入了 ¥26.90，正确只入 ¥13.45；春季 02:30 不存在，明确当地 03:00 起由补扫入 ¥11.20 一次。仅验证真实 CronExpression 和数据库，未运行注解调度器。[依赖与运行命令](../../labs/spring-mysql-daily-close-dst/README.md) · [触发计算及 JDBC](../../labs/spring-mysql-daily-close-dst/Verify.java) · [隔离 Python 启动](../../labs/spring-mysql-daily-close-dst/verify.py) · [可运行脚本](../../labs/spring-mysql-daily-close-dst/verify.sh)。
+
+<a id="fee-positional-join"></a>
+
+## 运费总额没变，为什么东仓多了、西仓少了？
+
+两份来源可独立排序时，不按 CSV 行位置交接。以承运账户和文本运单为键，先查两侧缺票、多票与重复，同批唯一性通过后才关联费用。仅适用同账期、同币种、按账户每票一条费用的输入。和[出库文件逐票核对](shipment-file-import.md#csv-manifest)不同：这里两边的行字段不同，目标是把运费正确归给出库仓，而不是比对同结构的两份明细。
+
+[实测和命令](../../labs/duckdb-freight-positional-join/README.md) · [缺票与重复核对 SQL](../../labs/duckdb-freight-positional-join/reconcile.sql) · [运行断言](../../labs/duckdb-freight-positional-join/verify.py) · [依赖](../../labs/duckdb-freight-positional-join/requirements.txt)。DuckDB 两种连接方式总额同为 2400 分，但仓归属不同；没有接真实账单或封账发布。
