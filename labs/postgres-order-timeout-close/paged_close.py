@@ -6,6 +6,7 @@ import random
 import time
 from typing import Callable
 
+from psycopg import DatabaseError
 from psycopg.errors import DeadlockDetected, LockNotAvailable
 from psycopg.pq import TransactionStatus
 
@@ -26,6 +27,7 @@ class Batch:
     unchanged: tuple[str, ...]
     deferred: tuple[str, ...]
     resume: Cursor | None
+    review: tuple[str, ...] = ()
 
 
 def require_idle(con):
@@ -95,12 +97,19 @@ def scan_page(con, cursor, *, page_size=100, lock_ms=100, close_sql=CLOSE, deadl
     after_time, after_id = cursor.after if cursor.after is not None else (None, None)
     rows = con.execute(PAGE, dict(as_of=cursor.as_of, after_time=after_time,
                                   after_id=after_id, page_size=page_size)).fetchall()
-    groups = {"closed": [], "unchanged": [], "deferred": []}
+    groups = {"closed": [], "unchanged": [], "deferred": [], "review": []}
     for _, order_id in rows:
-        result = _close_candidate(con, order_id, cursor.as_of, lock_ms, close_sql, deadlock_retry)
+        try:
+            result = _close_candidate(con, order_id, cursor.as_of, lock_ms, close_sql, deadlock_retry)
+        except DatabaseError as exc:
+            # Reserved by receipt.sql. Never retry a business mismatch as a deadlock.
+            if exc.sqlstate != "P7501":
+                raise
+            require_idle(con)
+            result = "review"
         groups[result].append(order_id)
 
     # Even an entirely deferred page must move forward. None ends only this pass.
     resume = Cursor(cursor.as_of, rows[-1]) if len(rows) == page_size else None
     return Batch(tuple(groups["closed"]), tuple(groups["unchanged"]),
-                 tuple(groups["deferred"]), resume)
+                 tuple(groups["deferred"]), resume, tuple(groups["review"]))

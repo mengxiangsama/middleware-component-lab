@@ -104,7 +104,7 @@ temp_removed=True
 
 ### 接入顺序
 
-1. 下单服务在一个事务中扣减可售库存并写入订单、到期时间、预期明细行数和逐行预留。成功后冻结明细，订单状态决定是否还能归还。示例从预留完成后的快照开始，未实现扣库存。应用必须限制明细改写及订单重新打开，行数校验能发现少行，无法鉴别同样行数的错货、错量。
+1. 下单服务在一个事务中扣减可售库存并写入订单、到期时间、预期明细行数和逐行预留。成功后冻结明细，订单状态决定是否还能归还。示例从预留完成后的快照开始，未实现扣库存。应用必须限制明细改写及订单重新打开，行数校验能发现少行，无法鉴别同样行数的错货、错量。有可信原始凭据时见[逐行核对和补缺](#hold-receipt)。
 2. 扫描器沿用[候选分页](scan_page.sql)。每个候选独立事务，先按订单号、待付款及截止点更新订单，未命中就退出。支付也只能从待付款条件更新。对本单明细按 SKU 求和，再按列的 `C` 排序逐行累加。多条明细直接参与一次 `UPDATE ... FROM` 可能只取其中一条。其他同时修改这些对象的写入方也要遵守先订单、后库存及同一 SKU 顺序。
 3. 在专用空 schema 中执行建表脚本，建表和运行连接的搜索路径都只指向该可信 schema。将[多商品语句](multi_close.sql)交给[原分页器](paged_close.py)。下面代码放在示例同目录，`conn` 为专用空闲的 autocommit 连接，隔离级别 READ COMMITTED，`cutoff` 带时区。只使用项目内固定 SQL。
 
@@ -119,7 +119,7 @@ print(page.closed, page.unchanged, page.deferred, page.resume)
 
 有续页时传入 `page.resume`，保留同一语句和截止点。锁等待超时（55P03）整单回滚后才返回 `deferred`，继续处理其他订单，下轮从头补扫。100 毫秒只限制单次取锁。该顺序减少交叉等待，不能消除其他写入方引入的死锁。若出现 40P01，默认向上抛出。可由调用方处理，或在分页器[启用有限重试](#deadlock-retry)，不要在两层叠加重试。提交回执丢失时用新连接回查，不单独补加库存。
 
-明细缺行会抛错并中止本页，前面已提交的订单保留。告警后核对下单原始凭证，确认仍待付款并受控修复，再从头重扫。无法核实就转人工。示例未自动隔离坏单，反复撞上坏单可能阻塞后续处理。若渠道可能已扣款，先做[支付核查](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)。
+仅安装基础多行表结构时，明细缺行会抛错并中止本页，前面已提交的订单保留。告警后核对下单原始凭证，确认仍待付款并受控修复，再从头重扫。无法核实就转人工。示例未自动隔离坏单，反复撞上坏单可能阻塞后续处理。若渠道可能已扣款，先做[支付核查](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)。
 
 ### 运行与证据
 
@@ -211,3 +211,43 @@ temp_removed=True
 为复现方向，只有隔离测试会话调整了 `deadlock_timeout`，关单方 500 毫秒，对手 5 秒。死锁用例的单次取锁上限为 6 秒，语句上限为 9 秒。业务上无法指定哪方被中止。分页器默认的 100 毫秒取锁上限可能先触发锁超时。不要为了触发重试而延长线上等待。未测真实扣款、跨库释放、生产调度和高并发容量。
 
 [PostgreSQL 死锁与锁顺序](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-DEADLOCKS) · [完整事务重试](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html) · [死锁检测时机](https://www.postgresql.org/docs/17/runtime-config-locks.html) · [psycopg 事务上下文](https://www.psycopg.org/psycopg3/docs/basic/transactions.html) · [关单选型](../../docs/scenarios/order-unpaid-timeout.md#pg-deadlock)
+
+<a id="hold-receipt"></a>
+## 行数和总件数都对，超时关单为什么还会退错库存？
+
+**解决什么业务问题？** 未付款订单实际占住 A 两件、B 三件，历史预留表却写着 A 四件、B 一件。两行五件都对，照表关单会让 A 多卖两件、B 少卖两件。缺行时直接补库存，下一次关单还可能再还一次。
+
+**建议怎么使用？** 预留明细可信且冻结时，保留[按 SKU 合并归还](#multi-sku)即可。历史明细可能损坏，又有独立、完整、能证明实际占用的逐行凭据时，给同库关单加一道核对。代价是保存第二份证据，并在持有订单锁时多读该单的行。若手里只有商品购买清单、已经部分释放、凭据也可能损坏，或渠道有扣款疑点，停止自动补偿，先对账。
+
+### 在哪里核对和补缺
+
+1. 在专用可信 schema 内先装 [multi_schema.sql](multi_schema.sql)，再装 [receipt.sql](receipt.sql)。保持建表与运行连接只搜索该 schema。预留成功时按订单号、稳定行号、SKU 和实际件数写入独立的 `hold_receipt`，与可信的 `orders.expected_lines` 一起冻结。不能从待校验表反填凭据。扩展覆盖该表的所有待付转关闭操作，历史单没有凭据也会被拦，切换前清点存量并先接好复核入口。
+2. 扫描仍用 [multi_close.sql](multi_close.sql) 和 [分页器](paged_close.py)。通过订单行锁竞争关单，状态更新触发逐单核对。两侧行号各自唯一，行数都等于预期，再用 `EXCEPT` 确认每条原记录都在，才能继续按 SKU 归还。所有写入都须先锁订单。禁止绕过关单函数直接改状态，触发器自身只核对明细。
+3. 分页器仅把约定的 `P7501` 在事务回滚后放入 `page.review`。即使整页需要复核也要按 `page.resume` 继续。调用方按订单去重登记复核并告警，登记失败从安全游标重读。示例只返回名单，未实现持久工单。未装扩展的基础例缺行仍抛 `P0001`。锁超时仍为 `deferred`，死锁另按[整单重试策略](#deadlock-retry)处理。
+4. 核准原占用完整、仍未释放且只缺行后，使用[独立修复入口](verify_receipt.py)的 `restore(conn, order_id)` 模式，将测试常量 `DUE` 换成业务截止点。专用空闲 autocommit 连接、READ COMMITTED。传给 `close_one` 的语句是 `SELECT 1 WHERE restore_and_close(%(order_id)s, %(as_of)s)`，未命中时要返回零行。订单锁后重查待付和到期，只插入缺失行，保留已有行，再走同一关单函数。修复入口遇到 `P7501` 直接抛错，整单回滚，禁止覆盖冲突或单独加库存。锁超时回滚后重新核准再试，提交结果未知先用新连接查订单、预留和库存流水。
+
+函数按调用者权限运行，已撤销公共角色对修复函数的执行权。实际接入要分离扫描、凭据写入与人工修复权限，保护原始证据和状态迁移。示例用合成的独立明细模拟已完成预留，未验证原始扣库、证据来源、权限隔离、审批、跨库或外部支付。
+
+### 复现与业务核对
+
+在仓库根以非 root 用户运行。需 Python 3.12 或 3.13、pip、curl、unzip 和支持 xz 的 tar。[脚本](verify.sh)校验 PostgreSQL 发行包摘要，安装[驱动](requirements.txt)并用 [verify.py](verify.py) 启动一次性回环实例。不要启用 Python 优化模式。
+
+```sh
+sh labs/postgres-order-timeout-close/verify.sh --receipt
+```
+
+2026-12-20 北京时间，macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。[断言](verify_receipt.py)通过独立连接核对状态、逐行预留、库存和实际锁等待。两次复跑输出一致，退出码 0，关键行如下。
+
+```text
+CONTROL 2 lines / 5 units: wrong A=14 B=21 instead of 12/23; rolled back
+PASS review=7, no deadlock retries, next page valid split CLOSED once A=13 B=21
+PASS 6 refused repairs, including conflicting first line + missing second; no insert left
+PASS timeout undid insert and release; repair vs scanner CLOSED once A=15 B=24
+PASS timeout then payment won retry, future order untouched A=15 B=24
+PASS wrong SKU committed while waiting: review late-edit, neighbor CLOSED A=15 B=25
+temp_removed=True
+```
+
+对照在安装触发器前运行，强制回滚到 A/B 为 10/20。七单分别为错量、多行、缺行、错量兼缺行、无凭据、凭据缺行和行号错配。下一页正常拆行单归还 3/1。七单中只有纯缺行单可补，第一次等 B 超时后仍缺第二行，再次修复与扫描竞争只归还 2/3。另一笔缺行单第一次修复同样超时，重试时等到了付款提交，此后再次扫描也不补不还。还差一微秒到期的订单保持待付。最后一组在等锁时把 B 改成 A，错单仍待付，同页正常单归还 B 一件。
+
+[锁后重查](https://www.postgresql.org/docs/17/transaction-iso.html) · [逐条语句的可见性](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [集合差](https://www.postgresql.org/docs/17/queries-union.html) · [上游 EXCEPT 示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/union.sql) · [自定义错误码](https://www.postgresql.org/docs/17/plpgsql-errors-and-messages.html)

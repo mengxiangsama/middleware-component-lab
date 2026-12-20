@@ -1,0 +1,165 @@
+"""Synthetic outstanding holds, separate from the damaged working rows."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+
+import psycopg
+
+from paged_close import Batch, Cursor, DeadlockRetry, close_one, require_idle, scan_page
+from verify_multi import DUE, HERE, MULTI, add, close, lock_b
+from verify_paging import observe_wait, states, stock
+
+ORIGINAL = [("A", 2), ("B", 3)]
+RESTORE = "SELECT 1 WHERE restore_and_close(%(order_id)s, %(as_of)s)"
+
+
+def restore(con, name, ms=6000):
+    return close_one(con, name, DUE, ms, close_sql=RESTORE)
+
+
+def rows(con, name):
+    return con.execute("SELECT line_no, sku, units FROM reservation "
+                       "WHERE order_id=%s ORDER BY line_no", (name,)).fetchall()
+
+
+def receipt(con, name, lines):
+    for number, (sku, units) in enumerate(lines, 1):
+        con.execute("INSERT INTO hold_receipt VALUES (%s,%s,%s,%s)",
+                    (name, number, sku, units))
+
+
+def missing(con, name, *, due=DUE):
+    add(con, name, ORIGINAL, due=due)
+    receipt(con, name, ORIGINAL)
+    con.execute("DELETE FROM reservation WHERE order_id=%s AND line_no=2", (name,))
+
+
+def demonstrate_gap(con):
+    add(con, "bad", [("A", 4), ("B", 1)])
+    with con.transaction(force_rollback=True):
+        assert con.execute("SELECT close_expired('bad', %s)", (DUE,)).fetchone() == (True,)
+        assert stock(con) == {"A": 14, "B": 21}
+    assert states(con)["bad"] == "PENDING" and stock(con) == {"A": 10, "B": 20}
+    print("CONTROL 2 lines / 5 units: wrong A=14 B=21 instead of 12/23; rolled back")
+
+
+def quarantine(worker, observer):
+    receipt(observer, "bad", ORIGINAL)
+    missing(observer, "gap")
+    missing(observer, "mixed")
+    observer.execute("UPDATE reservation SET units=7 WHERE order_id='mixed'")
+    add(observer, "none", ORIGINAL)
+    add(observer, "partial", ORIGINAL)
+    receipt(observer, "partial", ORIGINAL[:1])
+    add(observer, "swapped", [("B", 3), ("A", 2)])
+    receipt(observer, "swapped", ORIGINAL)
+    add(observer, "extra", ORIGINAL)
+    receipt(observer, "extra", ORIGINAL)
+    observer.execute("INSERT INTO reservation VALUES ('extra',3,'B',1)")
+    split = [("B", 1), ("A", 2), ("A", 1)]
+    add(observer, "valid", split)
+    receipt(observer, "valid", split)
+
+    invalid = ("bad", "extra", "gap", "mixed", "none", "partial", "swapped")
+    events = []
+    policy = DeadlockRetry(observe=lambda *event: events.append(event))
+    page = scan_page(worker, Cursor(DUE), page_size=7, close_sql=MULTI, deadlock_retry=policy)
+    assert page == Batch((), (), (), Cursor(DUE, (DUE, "swapped")), invalid)
+    assert not events and stock(observer) == {"A": 10, "B": 20}
+    assert scan_page(worker, page.resume, close_sql=MULTI) == Batch(("valid",), (), (), None)
+    assert close(worker, "valid") == "unchanged"
+    assert stock(observer) == {"A": 13, "B": 21}
+    print("PASS review=7, no deadlock retries, next page valid split CLOSED once A=13 B=21")
+
+    for name in invalid:
+        if name == "gap":
+            continue
+        before = rows(observer, name)
+        try:
+            restore(worker, name)
+        except psycopg.DatabaseError as exc:
+            assert exc.sqlstate == "P7501"
+        else:
+            raise AssertionError(f"untrusted repair for {name}")
+        require_idle(worker)
+        assert rows(observer, name) == before and states(observer)[name] == "PENDING"
+        assert stock(observer) == {"A": 13, "B": 21}
+    print("PASS 6 refused repairs, including conflicting first line + missing second; no insert left")
+
+
+def retry_and_race(gate, worker, replay, observer, pool):
+    with gate.transaction():
+        lock_b(gate)
+        assert restore(worker, "gap", 100) == "deferred"
+        assert rows(observer, "gap") == [(1, "A", 2)]
+        assert states(observer)["gap"] == "PENDING" and stock(observer) == {"A": 13, "B": 21}
+        observer.execute("SELECT * FROM inventory WHERE sku='A' FOR UPDATE NOWAIT")
+        first = pool.submit(restore, worker, "gap")
+        observe_wait(observer, first, worker.info.backend_pid, gate.info.backend_pid)
+        second = pool.submit(close, replay, "gap")
+        observe_wait(observer, second, replay.info.backend_pid, worker.info.backend_pid)
+        assert rows(observer, "gap") == [(1, "A", 2)]
+    assert first.result(timeout=7) == "closed" and second.result(timeout=7) == "unchanged"
+    assert restore(worker, "gap") == "unchanged"
+    assert rows(observer, "gap") == [(1, "A", 2), (2, "B", 3)]
+    assert states(observer)["gap"] == "CLOSED" and stock(observer) == {"A": 15, "B": 24}
+    print("PASS timeout undid insert and release; repair vs scanner CLOSED once A=15 B=24")
+
+    missing(observer, "paid")
+    with gate.transaction():
+        lock_b(gate)
+        assert restore(worker, "paid", 100) == "deferred"
+        assert states(observer)["paid"] == "PENDING" and rows(observer, "paid") == [(1, "A", 2)]
+        assert stock(observer) == {"A": 15, "B": 24}
+    with gate.transaction():
+        assert gate.execute("UPDATE orders SET status='PAID' "
+                            "WHERE id='paid' AND status='PENDING'").rowcount == 1
+        waiting = pool.submit(restore, worker, "paid")
+        observe_wait(observer, waiting, worker.info.backend_pid, gate.info.backend_pid)
+    assert waiting.result(timeout=7) == "unchanged" and states(observer)["paid"] == "PAID"
+    assert close(replay, "paid") == "unchanged"
+    missing(observer, "later", due=DUE + timedelta(microseconds=1))
+    assert restore(worker, "later") == "unchanged" and states(observer)["later"] == "PENDING"
+    assert rows(observer, "paid") == rows(observer, "later") == [(1, "A", 2)]
+    assert stock(observer) == {"A": 15, "B": 24}
+    print("PASS timeout then payment won retry, future order untouched A=15 B=24")
+
+
+def change_while_waiting(gate, worker, observer, pool):
+    # A legacy writer obeys the order lock but commits a wrong SKU. The
+    # candidate read was valid, so a check only at scan time would miss it.
+    add(observer, "late-edit", ORIGINAL)
+    receipt(observer, "late-edit", ORIGINAL)
+    add(observer, "neighbor", [("B", 1)])
+    receipt(observer, "neighbor", [("B", 1)])
+    cursor = Cursor(DUE, (DUE, "gap"))
+    with gate.transaction():
+        gate.execute("SELECT id FROM orders WHERE id='late-edit' FOR UPDATE")
+        gate.execute("UPDATE reservation SET sku='A' WHERE order_id='late-edit' AND line_no=2")
+        assert rows(observer, "late-edit") == [(1, "A", 2), (2, "B", 3)]
+        waiting = pool.submit(scan_page, worker, cursor, page_size=3, lock_ms=6000, close_sql=MULTI)
+        observe_wait(observer, waiting, worker.info.backend_pid, gate.info.backend_pid)
+    result = waiting.result(timeout=7)
+    assert result == Batch(("neighbor",), (), (), Cursor(DUE, (DUE, "neighbor")), ("late-edit", "mixed"))
+    assert rows(observer, "late-edit") == [(1, "A", 2), (2, "A", 3)]
+    assert states(observer)["late-edit"] == "PENDING" and states(observer)["neighbor"] == "CLOSED"
+    assert stock(observer) == {"A": 15, "B": 25}
+    print("PASS wrong SKU committed while waiting: review late-edit, neighbor CLOSED A=15 B=25")
+
+
+def check_receipt(config):
+    with psycopg.connect(**config, autocommit=True) as setup:
+        setup.execute("CREATE SCHEMA receipts")
+        setup.execute("SET search_path TO receipts")
+        setup.execute((HERE / "multi_schema.sql").read_text())
+        setup.execute("INSERT INTO inventory VALUES ('A',10),('B',20)")
+        demonstrate_gap(setup)
+        setup.execute((HERE / "receipt.sql").read_text())
+
+    opts = dict(config, autocommit=True, options="-c search_path=receipts -c statement_timeout=9000")
+    with (psycopg.connect(**opts) as gate, psycopg.connect(**opts) as worker,
+          psycopg.connect(**opts) as replay, psycopg.connect(**opts) as observer,
+          ThreadPoolExecutor(max_workers=2) as pool):
+        assert worker.execute("SHOW transaction_isolation").fetchone() == ("read committed",)
+        quarantine(worker, observer)
+        retry_and_race(gate, worker, replay, observer, pool)
+        change_while_waiting(gate, worker, observer, pool)

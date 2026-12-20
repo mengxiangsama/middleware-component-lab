@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 定时扫描 + MySQL / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：8.0.46 真实行锁、多 SKU 回滚及 [8.4.13 已关但未释放的核查](#mysql-closed-holds)；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
 | Quartz JDBC 集群 + MySQL 条件关单 | 已有共享调度库，希望执行者退出时由在线节点接手。仍需独立补扫和幂等事务 | [双 JVM 接管与未请求恢复的对照](#quartz-peer-recovery)，含提交边界和接管前付款 |
-| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)、[多商品整单回滚](#pg-multi-sku)和[逆序死锁后有限重试](#pg-deadlock)。未接调度器 |
+| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)、[多商品整单回滚](#pg-multi-sku)、[逆序死锁后有限重试](#pg-deadlock)和[原预留凭据核对与补缺](#pg-hold-receipt)。未接调度器 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
 | RocketMQ DELAY + MySQL 扫描兜底 | 已有 RocketMQ；消费者负责及时唤醒，未发送的订单由扫描补扫。先复用同一幂等关单事务 | [真实 RocketMQ + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)：到期、重投、重复、漏发；非云 ONS 或 Broker 宕机测试 |
@@ -200,11 +200,22 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 **解决什么业务问题？** 未付款订单的同一 SKU 可能拆成多行。两单以相反顺序预留相同商品，扫描与重复触发并发，第二件库存还可能锁超时。
 
-**建议怎么使用？** 订单和库存同在 PostgreSQL、预留明细冻结且整单付款或关闭时，先按状态和截止时间尝试关单，再按 SKU 汇总本单数量，统一顺序更新库存并校验明细行数。整单提交后才算成功。锁超时回滚并补扫，付款先赢不释放，缺行报错后先核实原预留。单商品积压看[翻页续扫](#pg-shared-stock)，MySQL 多进程看[跳锁领取](#mysql-parallel-close)，已扣款先查[支付对账](payment-notify-idempotency.md#closed-reconciliation)。
+**建议怎么使用？** 订单和库存同在 PostgreSQL、预留明细冻结且整单付款或关闭时，先按状态和截止时间尝试关单，再按 SKU 汇总本单数量，统一顺序更新库存并校验明细行数。整单提交后才算成功。锁超时回滚并补扫，付款先赢不释放，缺行报错后先核实原预留。总件数相同也可能错退，见[按原凭据逐行核对](#pg-hold-receipt)。单商品积压看[翻页续扫](#pg-shared-stock)，MySQL 多进程看[跳锁领取](#mysql-parallel-close)，已扣款先查[支付对账](payment-notify-idempotency.md#closed-reconciliation)。
 
 [表和事务函数](../../labs/postgres-order-timeout-close/multi_schema.sql) · [调用 SQL](../../labs/postgres-order-timeout-close/multi_close.sql) · [逐单分页器](../../labs/postgres-order-timeout-close/paged_close.py) · [并发断言](../../labs/postgres-order-timeout-close/verify_multi.py) · [启动脚本](../../labs/postgres-order-timeout-close/verify.sh) · [依赖、接入、输出及恢复边界](../../labs/postgres-order-timeout-close/README.md#multi-sku)
 
 运行 `sh labs/postgres-order-timeout-close/verify.sh --multi`。2026-12-18，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。两单并发和重复触发后 A/B 从 10/20 变成 18/25。另一单第二件超时仍是 18/25，重扫后为 20/28。已验证真实行锁、同库支付竞争和缺行回滚。本组未验证跨库、真实扣款、自动死锁重试或高并发吞吐。死锁重试另见下节。
+
+<a id="pg-hold-receipt"></a>
+## 到期未付款，但预留明细可能损坏，怎样避免退错货或重复补库存？
+
+**解决什么业务问题？** 两行五件的总数没变，实际预留 A 两件、B 三件却被记成 A 四件、B 一件。另一单丢了一行，人工补缺还会和扫描或付款竞争。
+
+**建议怎么使用？** PostgreSQL 同库整单关闭，有独立且冻结的实际占用凭据时，在订单锁内按行号、SKU、件数核对。错单回滚进复核名单，扫描继续。核准只缺行且原占用仍完整时，在一个事务里补缺并调用原关单函数。超时整单回滚，付款先提交则不补不还。明细可信时用[基础多商品方案](#pg-multi-sku)可省去凭据存储和比对。缺可信凭据、可能已部分归还或[支付结果存疑](payment-notify-idempotency.md#closed-reconciliation)时先对账。
+
+[核对触发器与修复函数](../../labs/postgres-order-timeout-close/receipt.sql) · [分页与复核名单](../../labs/postgres-order-timeout-close/paged_close.py) · [恢复调用与并发断言](../../labs/postgres-order-timeout-close/verify_receipt.py) · [启动脚本](../../labs/postgres-order-timeout-close/verify.sh) · [依赖、接入与结果核对](../../labs/postgres-order-timeout-close/README.md#hold-receipt)
+
+仓库根执行 `sh labs/postgres-order-timeout-close/verify.sh --receipt`。2026-12-20，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。首批七单待复核，下一页正常拆行单关闭。缺行补写遇库存锁超时仍保留原缺口，重试与扫描竞争仅将 A/B 从 13/21 加到 15/24。另一单超时后重试时付款先提交，预留仍缺一行，库存不变。等锁时被改错 SKU 的订单仍待付，同页好单正常关闭。未验证凭据来源、人工审批、真实支付和跨库释放。
 
 <a id="pg-deadlock"></a>
 

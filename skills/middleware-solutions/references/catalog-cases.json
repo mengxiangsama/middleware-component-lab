@@ -54,6 +54,70 @@
     "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_deadlock.py"]
   },
   {
+    "question": "未付款订单超时关单，预留还是两行五件，但 A 从两件变四件、B 从三件变一件，怎么避免退错库存？",
+    "index_cues": [
+      "关单预留行数总件数相同但错量"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py",
+      "labs/postgres-order-timeout-close/paged_close.py",
+      "labs/postgres-order-timeout-close/verify.sh"
+    ]
+  },
+  {
+    "question": "未支付订单到期，预留少了一行，手里有原扣库凭据，怎样只补缺的那行并保证重扫不会多还？",
+    "index_cues": [
+      "到期关单凭原扣库凭据补缺行"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py",
+      "labs/postgres-order-timeout-close/paged_close.py",
+      "labs/postgres-order-timeout-close/verify.sh"
+    ]
+  },
+  {
+    "question": "一批过期没付款的单子预留凭证都对不上，能否留下给人工查且让下一页正常关单？",
+    "index_cues": [
+      "整页预留凭据冲突仍需续扫关单"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py",
+      "labs/postgres-order-timeout-close/paged_close.py",
+      "labs/postgres-order-timeout-close/verify.sh"
+    ]
+  },
+  {
+    "question": "超时关单扫描在等这笔订单的锁，期间预留被改成另一款，怎样拦住错退又不挡同页订单？",
+    "index_cues": [
+      "关单等锁期间预留换错SKU"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py",
+      "labs/postgres-order-timeout-close/paged_close.py",
+      "labs/postgres-order-timeout-close/verify.sh"
+    ]
+  },
+  {
     "question": "两笔没付款的订单都占了 A 和 B，一笔先买 A、一笔先买 B，PostgreSQL 并发超时关单怎么避免交叉等待？",
     "index_cues": ["多商品关单明细顺序相反"],
     "scenarios": ["order-unpaid-timeout"],
