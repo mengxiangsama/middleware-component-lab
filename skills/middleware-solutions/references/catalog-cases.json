@@ -10419,5 +10419,19 @@
       "labs/sqlite-shipment-targeted-replay/schema.sql",
       "labs/sqlite-shipment-targeted-replay/verify.py"
     ]
+  },
+  {
+    "question": "运单增量 CSV 空单元格到底是保留还是清空，Python QUOTE_NOTNULL 版本不同时怎样避免误撤？",
+    "index_cues": [
+      "运单增量CSV空单元格不改还是撤销",
+      "Python QUOTE_NOTNULL读法与显式运单动作"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/python-csv-tracking-actions/README.md",
+      "labs/python-csv-tracking-actions/verify.py"
+    ]
   }
 ]

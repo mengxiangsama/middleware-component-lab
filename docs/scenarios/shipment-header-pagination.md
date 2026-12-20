@@ -181,3 +181,11 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 如果小单明细要由 MySQL 组装，先取当页主单，再按租户与主单取真实有效明细。按原行号设置有序全帧，取一份完整数组，以主单左连接结果。缺明细才补 `[]`。默认排序帧取得第一条时只会看见首件；直接聚合空单的补位行则会多出 JSON null。
 
 [运行与边界](../../labs/mysql-shipment-json-details/README.md) · [分页与聚合 SQL](../../labs/mysql-shipment-json-details/page.sql) · [真实 MySQL 断言](../../labs/mysql-shipment-json-details/check.py) · [启动脚本](../../labs/mysql-shipment-json-details/verify.sh)。101 的 3 行合计 1000 分、102 空但保留单据；没有对生产大单和驱动映射做容量验证。
+
+<a id="csv-tracking-actions"></a>
+
+## 运单增量 CSV 里的空格子，是不改还是清空？
+
+不要把动作藏在是否给空字符串加引号里。CSV 明确传 KEEP、CLEAR、SET，全部检查后才应用；空动作、重复包裹及 CLEAR 还带号码都不能发布。JSON 增量的字段存在性规则仍见[改动和全量的区别](#tracking-patches)，不能直接套进 CSV 空字段。
+
+[两版 CPython 实测与命令](../../labs/python-csv-tracking-actions/README.md) · [程序断言](../../labs/python-csv-tracking-actions/verify.py)：3.12.16 和 3.13.5 的 QUOTE_NOTNULL 读法不同，明确动作两版结果一致。仅本地合成文件与候选状态，不接生产更新。

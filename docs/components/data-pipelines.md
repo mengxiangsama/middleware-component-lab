@@ -277,6 +277,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Python csv
 
+[CSV 运单修改的显式动作](../../labs/python-csv-tracking-actions/README.md)：不同读端会合并空值与空串，KEEP、CLEAR、SET 不依赖引号。
+
 字典列映射前校验唯一表头，每行核对列数及业务关系。[发货批次模板](../../labs/python-csv-shipment-schema-gate/README.md)对照同名覆盖、拒绝半批与保留两条明细。
 
 ## Python gzip
