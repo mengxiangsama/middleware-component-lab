@@ -189,6 +189,7 @@
 | 恢复整套拣货配置后额度变大、审批刚调低、计划创建丢回复 | [独立批准记录与计划登记](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission) | YAML 只证明本地内容。etcd 中按批准键修订和原尝试号登记，已提交只重放。只验文件回退。etcd 也回退时看上行，另区分 MySQL 引用回收及真实派单终态。 |
 | 结算运费请求经代理，前端已取消或日志里两个 504 | [NGINX 断开与超时对照](../../../docs/scenarios/carrier-quote-deadline.md#proxy-abort) | 查调用端是否主动中断，再核对结算入站取消和实际写出的状态。没有代理时看直连。已创建运单的结果要按原号核对。 |
 | 两仓拆单缺了运费却显示免运费，或顾客直连断开后两仓还在查 | [两仓合计与直连取消](../../../docs/scenarios/carrier-quote-deadline.md#required-quotes) | 先问两仓是否都要发货。都要发货就校验完整金额再合计，缺价不能补零。同一包裹任选一家时看[首个有效](../../../docs/scenarios/carrier-quote-deadline.md#first-valid-quote)。 |
+| 结算运费询价 503 后允许再问，退避时额度被抢或等连接时取消 | [原截止时间下的单次补查](../../../docs/scenarios/carrier-quote-deadline.md#budgeted-retry) | 先确认只读、是否允许再次计费、是否单 JVM 独占额度。多实例共享另查[报价限流](../../../docs/scenarios/quote-request-quota.md)，创建运单结果未知应先查单。 |
 | 结算询运费只提交一次，503 后同号又到、排完队还等连接或响应持续滴流 | [连接池、隐式重试和原截止时间](../../../docs/scenarios/carrier-quote-deadline.md#pooled-quote) | 按询价号核对真实到达数和路由等待数。旧回包误删在途登记看[合并询价](../../../docs/scenarios/carrier-quote-deadline.md#retired-quote-callback)，写运单结果未知应[查原单](../../../docs/scenarios/carrier-create-unknown.md)。 |
 | 结算查运费，一家卡住、页面超时仍发出、正文停顿或重试耗时 | [多家承运商询价](../../../docs/scenarios/carrier-quote-deadline.md) | 先区分排队、已发、等连接和重试。按账号或门店限制调用次数查报价限流。快递已下单且结果未知应查原单，不能靠取消 future 撤销。 |
 | 查价只扣两次却收到三笔，响应前断连、307 跟跳或换入口重试 | [许可与单次发送](../../../docs/scenarios/quote-request-quota.md#outbound-attempt) | 对照入口、额度和供应商实收次数。若是排队超时或连接争用，查[结算询价截止](../../../docs/scenarios/carrier-quote-deadline.md#pooled-quote)。 |

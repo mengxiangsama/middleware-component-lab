@@ -10171,6 +10171,74 @@
     ]
   },
   {
+    "question": "承运商查运费回 503 让等 3 秒，结算还剩 4 秒，第二次最少要留 1.5 秒，应该补发吗？",
+    "index_cues": [
+      "结算询价Retry-After放得下却来不及报价"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/pom.xml",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetry.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetryTest.java"
+    ]
+  },
+  {
+    "question": "承运商运费报价退避期间，另一单用掉最后一次机会，还能拿第一次许可再发吗？",
+    "index_cues": [
+      "运费询价退避中余量被抢"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/pom.xml",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetry.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetryTest.java"
+    ]
+  },
+  {
+    "question": "顾客取消结算时运费补查已经开始等连接了，如何避免拿到连接后再扣额度发一次？",
+    "index_cues": [
+      "询运费重试租连接中取消"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/pom.xml",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetry.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetryTest.java"
+    ]
+  },
+  {
+    "question": "等一秒重查运费时能否先给下一位顾客查价？承运商再回 503 还会继续吗？",
+    "index_cues": [
+      "运费询价退避释放线程最多补查一次"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/resilience4j-thread-pool-shipments/README.md",
+      "labs/resilience4j-thread-pool-shipments/pom.xml",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetry.java",
+      "labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java",
+      "labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetryTest.java"
+    ]
+  },
+  {
     "question": "结算只调了一次查运费，承运商先回 503，为什么页面超时后又收到一次同号请求？",
     "index_cues": [
       "询价一次提交503后自动重发"

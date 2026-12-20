@@ -11,6 +11,7 @@
 | 一个账号要让指定门店晚到时也有机会查价 | [固定窗为一家店保底](#reserved-shop)。只保留它尚未使用的次数。未用的份额会闲置，不能保证成功报价。 |
 | 账号和门店均按本方任意连续 60 秒限次 | [共享滑动窗口](#rolling-quota)逐次到期，不会在跨分钟时清空用量。适合每个账号配额较小的情况，需保存并遍历最近的授权。 |
 | 只需要各实例共用一个总量 | [同名 RRateLimiter](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/SharedRateTest.java) 使用 `OVERALL`，初始化后共享许可。无需自己维护两级计数，未证明按供应商整分钟重置。 |
+| 结算只读询价收到 503，担心退避时名额被抢 | [按原截止时间重新领额](carrier-quote-deadline.md#budgeted-retry) | 单 JVM 独占账号，在连接可用后再扣 Bucket4j 令牌。跨入口共享计数的方案仍见上方。 |
 | 单个 Java 进程按店限流，需要随时间补充令牌 | [Bucket4j](../../labs/bucket4j-http-quota/README.md) 可返回 429 和等待秒数。每个进程各有余额，扩容会增加合计可用量。 |
 | 商户共用出口 IP，需要在代理层隔离流量 | [HAProxy 商户限流](../../labs/haproxy-merchant-rate/README.md) 按认证所得商户统计请求速率。单网关实验未验证多网关合计或供应商总量。 |
 

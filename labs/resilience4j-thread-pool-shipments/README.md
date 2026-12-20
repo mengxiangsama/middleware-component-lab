@@ -38,7 +38,7 @@ replies.forEach((carrier, result) -> result.whenComplete((quote, error) -> {
 2. **发送前**。工作线程重新核对剩余时间和调用方是否仍在等待。检查时已超时或已取消则跳过 HTTP。超时不会把排队元素立即删除，它仍占一个槽，出队后才释放。最后一次检查和发包之间存在竞争。
 3. **等正文和交付**。把剩余时间传给 `HttpRequest.timeout`。用 `sendAsync` 发起请求，工作线程在 `awaitBody` 里按剩余时间等完整正文。超时或中断后尝试取消 HTTP，返回价格前再检查截止时间。已经发出的 GET 仍可能到达、执行或计费。调用方提前取消只放弃本次结果，不能立即中断正在进行的网络操作。
 
-页面只采用有效的报价，失败不能当作零元包邮。示例没有业务层自动重试。需要重试时先确认只读、仍有剩余时间和额度，沿用原截止时间。收银台提交运单有副作用，应另做查单与幂等。
+页面只采用有效的报价，失败不能当作零元包邮。默认不开业务层重试。供应商明确允许时可选[只补查一次](#budgeted-retry)。需要重试时先确认只读、仍有剩余时间和额度，沿用原截止时间。收银台提交运单有副作用，应另做查单与幂等。
 
 ## 从仓库根目录复现
 
@@ -100,6 +100,67 @@ APACHE trickle=timeout partial=true next=1850 leased=0 pending=0
 3. **区分排队与等连接**。A 有两个工作线程和一个排队位。`hold` 独占该路由连接，`ahead` 用 1.4 秒预算等连接，`queued` 用 3 秒预算先排队再等连接。B 先报 2200 分。放开 `hold` 前，两笔等待都结束，路由仍租用 1 条、等待已清零。放开后 A 只收到 `hold` 和新单 `next`，最终租用和等待均为零。
 4. **核对真正释放**。单工作线程，A 每隔 250 毫秒发一个字节。1.6 秒预算耗尽后核对服务端已写出至少三个字节，下一笔在旧正文未发完时就拿到 1850 分。临时把取消推迟到 20 秒，下一笔等 2 秒仍失败。
 
-只覆盖本机 HTTP/1.1 和合成报价。调用方提前取消在发出前会复核，检查与执行之间有竞争。已经等连接或在途的操作仍依靠原截止定时器，取消尽力而为，无法撤回已经执行或计费的请求。未测 DNS、TLS、代理额外重试、跨机故障、真实配额或收费。确要在业务层重试时，先确认只读、允许重试、还有时间和[共享额度](../../docs/scenarios/quote-request-quota.md)，复用原截止时间。此例不自动做业务补发。[创建运单结果未知](../../docs/scenarios/carrier-create-unknown.md)需要按原号查单。
+只覆盖本机 HTTP/1.1 和合成报价。调用方提前取消在发出前会复核，检查与执行之间有竞争。已经等连接或在途的操作仍依靠原截止定时器，取消尽力而为，无法撤回已经执行或计费的请求。未测 DNS、TLS、代理额外重试、跨机故障、真实配额或收费。确要在业务层重试时，先确认只读、允许重试、还有时间和[共享额度](../../docs/scenarios/quote-request-quota.md)，复用原截止时间。上面的默认客户端不主动补查。已获许可的单 JVM 账号可另选[带额度的补查](#budgeted-retry)。[创建运单结果未知](../../docs/scenarios/carrier-create-unknown.md)需要按原号查单。
 
 官方参考：[默认重试条件](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.5/httpclient5/src/main/java/org/apache/hc/client5/http/impl/DefaultHttpRequestRetryStrategy.java) · [客户端开关](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/impl/classic/HttpClientBuilder.html) · [请求超时](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/config/RequestConfig.Builder.html) · [定时取消示例](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.5/httpclient5/src/test/java/org/apache/hc/client5/http/examples/ClientAbortMethod.java) · [Resilience4j 有界池](https://resilience4j.readme.io/docs/bulkhead)。
+
+<a id="budgeted-retry"></a>
+
+## 503 后要不要再问一次运费？
+
+**解决什么业务问题？** 承运商让一秒后重查。第一位顾客等这一秒，第二位顾客应当能先查价。如果第二位用掉最后一个名额，第一位不能凭已扣过的那次再发请求。即使还有额度，顾客离开或剩余时间不够，也应停止。
+
+**建议怎么使用？** 只在供应商允许对同一只读 GET 再试、接受两次计费、一个 JVM 独占该账号令牌桶时启用。默认 [Apache 客户端](#apache-transport)只发一次，适合严格省次数或没有重试约定的接口。跨实例或按整分钟计次看[共享额度](../../docs/scenarios/quote-request-quota.md)。下单、撤单和扣款不走这条路径。
+
+### 从结算入口接入
+
+复用上节的连接管理器、`ApacheQuoteTransport transport` 和每家独立的有界工作池。按 [POM](pom.xml) 引入 Resilience4j Bulkhead 2.4.0、Apache HttpClient 5.6.5 与 `com.bucket4j:bucket4j_jdk17-core:8.23.0`。完整配置、服务器和断言见 [BudgetedQuoteRetryTest](src/test/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetryTest.java)。
+
+```java
+// 初始化一次。按可信账号复用桶和策略，示例故意把补充周期拉长。
+var timer = new ScheduledThreadPoolExecutor(1);
+timer.setRemoveOnCancelPolicy(true);
+var account = Bucket.builder().addLimit(limit ->
+        limit.capacity(3).refillGreedy(3, Duration.ofHours(1))).build();
+var gate = new BudgetedQuoteRetry(transport, account, timer, 1, Duration.ofMillis(1500));
+var carrier = gate.carrier(workers, endpoint);
+
+// 每次结算创建一个截止时间，其他承运商也用这一个。
+var deadline = new CarrierQuoteClient.Deadline(Duration.ofSeconds(4));
+var reply = carrier.quote("S102", deadline);
+```
+
+1. [CarrierQuoteClient](src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java) 让两次尝试共享同一结果和单调时钟截止时间。原 `requestAll` 也能使用这个客户端。顾客退出时调用 `reply.cancel(false)`。停机先停止接单、取消或等完结果，再关闭定时器、工作池、传输和连接管理器。
+2. [BudgetedQuoteRetry](src/main/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetry.java) 只对第一次 503 且只有一个 `Retry-After` 的情况考虑补查。本例只认 1–9 位十进制数字且值大于零。HTTP 日期和零秒也可能合法，本策略放弃。缺失、重复、畸形、429、断连和第二次 503 都不再试。剩 4 秒，要求等 3 秒，还要为下一次尝试留 1.5 秒，立即放弃。这个下限按业务设置，不保证 1.5 秒能拿到结果。
+3. 退避期间不占工作线程和连接，也不预扣下次额度。示例只允许一笔未结束的补查，新的补查没有空位就保留原失败。唤醒后仍要重新进有界池，队满失败。出队、拿到连接时都复查时间和取消状态。
+4. [ApacheQuoteTransport](src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java) 关闭自动重试、重定向与认证挑战重发。两个入口都在租到连接后、提交请求前再检查一次。启用策略时，每次放行用同一桶的 `tryConsume(1)`。额度不足可能已经占用过连接，但不发 GET。退避中令牌能被别人拿走，也能重新补足。
+5. 失败不退额。最后一次检查与网络写入仍有竞争，扣额后断线也可能没有送达。取消不保证立即释放排队位、终止租用等待或撤回已发请求。页面只采用有效报价，不能把失败算成免运费。多家任选和两仓缺一不可的处理见[场景](../../docs/scenarios/carrier-quote-deadline.md#budgeted-retry)。
+
+### 从仓库根复现
+
+```sh
+./mvnw -B -ntp -f labs/resilience4j-thread-pool-shipments/pom.xml clean verify
+./mvnw -B -ntp -f labs/bucket4j-http-quota/pom.xml clean test
+```
+
+2026-12-20，macOS 26.5 arm64、Maven 3.9.11、OpenJDK 17.0.16 与 21.0.5、HttpCore 5.4.4，其余版本同上。隔离仓库预热后加 `-o`，两个 JDK 各通过 22 项，17 再跑一次。原门店限流 3 项在 17 通过。新增 10 项只用回环 HTTP/1.1 合成报价，服务端按实际收到的询价号记次。核对下列输出，顺序可变。
+
+```text
+RETRY recovered=1850 next=1750 hits=[retry, next, retry] wait>=1s permits=0
+RETRY lost-race hits=[retry, next] permits=0 second-get=denied
+RETRY refill=1/s during-wait=0 recovered=1850 hits=[retry, retry] permits=0
+RETRY insufficient=skipped unsupported=7 hits=8 permits=1
+RETRY repeated-503 hits=[down, down] permits=1
+RETRY backoff-slot=1 overflow=refused cancel=reusable permits=1
+RETRY queued=1 time-left<minimum hits=[retry, hold] permits=2
+RETRY full-queue=refused hits=[retry, hold, next] permits=1
+RETRY lease-wait=1 time-left<minimum hits=[retry, hold] permits=1
+RETRY lease-wait=1 cancelled hits=[retry, hold, next] final-permit=next
+```
+
+- 一个线程、一条连接，初始 3 个令牌时，等待中另一单先拿到 1750 分，原单至少一秒后补查得 1850 分。改成 2 个令牌，供应商只收到两笔。另设 1 个令牌、每秒补 1 个，退避中余额从零恢复，补查成功。
+- 先让 `hold` 独占连接，观察池中已有 1 笔租用等待，再取消补查。放开连接后最后一个令牌可给 `next`。独立临时副本中只撤掉租到连接后的取消检查，实际收到 `[retry, hold, retry]`，新单反被拒。另一个副本忽略扣额失败，2 个令牌发出了 3 笔。对照改动未纳入正式代码。
+
+不覆盖账号跨 JVM、进程重启恢复、真实计费、TLS、多级代理、浏览器断开信号传递或大规模同时重试。升级 HttpClient 时复核拦截器的实际调用位置。
+
+[Retry-After 规范](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) · [Bucket4j 8.23.0](https://github.com/bucket4j/bucket4j/tree/8.23.0) · [连接取得](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.5/httpclient5/src/main/java/org/apache/hc/client5/http/impl/classic/ConnectExec.java) · [发送前拦截顺序](https://github.com/apache/httpcomponents-client/blob/rel/v5.6.5/httpclient5/src/main/java/org/apache/hc/client5/http/impl/classic/MainClientExec.java) · [Resilience4j 有界池](https://resilience4j.readme.io/docs/bulkhead)

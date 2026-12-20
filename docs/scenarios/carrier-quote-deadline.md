@@ -14,13 +14,14 @@
 | 需要专用线程，允许等一个位置 | [Resilience4j 有界线程池与询价截止时间](../../labs/resilience4j-thread-pool-shipments/README.md) | 每家维护独立池。过期任务出队前仍占槽，已发送的请求可能被处理 |
 | 同号 503 后多发、排完队又等连接或响应持续滴流 | [Apache 连接池与 Resilience4j 有界池联调](#pooled-quote) | 关闭自动重试，按原截止时间取消。单条线路可能少一次恢复机会 |
 | 各家共用 HTTP 客户端，等的是可用连接 | [Apache HttpClient 5 路由连接池](../../labs/httpclient5-carrier-route-pool/README.md) | 每路由和全局同时设上限，同一主机端口下不同路径可能共享路由。单靠它无法跳过过期任务 |
+| 503 明确允许等待后再问，可接受两次计费 | [按剩余时间与账号令牌补查一次](#budgeted-retry) | 退避释放线程和连接，唤醒仍需竞争。只适用于单 JVM 独占本地额度 |
 | 需要限制重试的总耗时 | [Failsafe 策略顺序](../../labs/failsafe-carrier-time-budget/README.md) | 外层超时覆盖重试和等待，内层超时会给下一次尝试重新计时。没有验证与上述线程池组合 |
 
 ## 可替代线路的排队控制接在哪里
 
 1. 在结算服务的运费查询入口创建一次 `Deadline`。用可信的承运商配置复用各自客户端、线程池和 HTTP 连接。最小依赖见 [POM](../../labs/resilience4j-thread-pool-shipments/pom.xml)。
 2. [CarrierQuoteClient.requestAll](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java) 先提交所有线路，单路拒绝不会打断剩余提交。按承运商分别接收结果。A 失败时仍可选 B 的 2200 分。两路都失败应提示暂时无法估算，禁止把错误折算为免运费。
-3. 出队时复核剩余时间和调用方取消状态。发出后等待完整正文也消耗同一预算，到期尝试取消，在途请求可能已送达。超时后不要把旧结果填给下一次结算。仅对仍在预算内、允许重试的只读请求考虑有限重试，并确认对方如何计费。示例不自动重试。
+3. 出队时复核剩余时间和调用方取消状态。发出后等待完整正文也消耗同一预算，到期尝试取消，在途请求可能已送达。超时后不要把旧结果填给下一次结算。仅对仍在预算内、允许重试的只读请求考虑有限重试，并确认对方如何计费。默认客户端不自动重试。显式补查见[退避后重新准入](#budgeted-retry)。
 4. 需要按供应商账号和门店跨实例限制次数，另查[共享额度](quote-request-quota.md)。已经创建运单却没收到应答，转到[快递下单结果未知](carrier-create-unknown.md)按原号查单。不要用重新询价的策略重建运单。
 
 ## 排队、连接池与重试的复现和证据
@@ -40,6 +41,18 @@
 - **Failsafe 3.3.2**。[可中断夹具](../../labs/failsafe-carrier-time-budget/src/test/java/io/github/middlewarelab/failsafe/CarrierQuoteTimeBudgetTest.java)验证 400 毫秒总预算仅尝试一次，单次预算模式下等待 700 毫秒后第二次成功。该项没有 HTTP 请求。
 
 上述 HTTP 端点使用合成数据。未验证真实承运商、页面渲染、跨机故障或收费。详见[维护记录](../maintenance-log.md)和[上游隔离配置](https://resilience4j.readme.io/docs/bulkhead)。
+
+<a id="budgeted-retry"></a>
+
+## 承运商说一秒后再问，这次结算还能补查一次吗？
+
+**解决什么业务问题？** 首次只读询价收到 503。等完 `Retry-After`，下一位顾客可能已用掉最后一次额度。补查还要重新排队、等连接、读完整报价，顾客也可能已离开。
+
+**建议怎么使用？** 默认沿用[只发一次](#pooled-quote)。若同一账号由一个 JVM 独占、供应商明确允许再查且业务接受两次计费，可选[限一次补查](../../labs/resilience4j-thread-pool-shipments/README.md#budgeted-retry)。假设最少要留 1.5 秒，剩 4 秒而对方要求等 3 秒，直接放弃该路。可替代线路用另一家有效价，拆仓缺价则[拒绝合计](#required-quotes)。下单收不到回执要[按原号查单](carrier-create-unknown.md)。
+
+- [结算入口](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/CarrierQuoteClient.java)沿用第一次的截止时间。[重试策略](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetry.java)只接受一次明确的正整秒等待提示。退避时不占用 Resilience4j 的工作线程或 HTTP 连接。再入队也可能被拒。
+- [Apache 发送检查](../../labs/resilience4j-thread-pool-shipments/src/main/java/io/github/middlewarelab/threadbulkhead/ApacheQuoteTransport.java)在租到连接后复核取消和时间，再从同一 Bucket4j 桶扣一次。失败不退，已发请求不能撤回。按账号跨实例限次另看[共享额度](quote-request-quota.md)，本例未与该路径联调。
+- 按[依赖](../../labs/resilience4j-thread-pool-shipments/pom.xml)在仓库根执行 `./mvnw -B -ntp -f labs/resilience4j-thread-pool-shipments/pom.xml clean verify`。[回环断言](../../labs/resilience4j-thread-pool-shipments/src/test/java/io/github/middlewarelab/threadbulkhead/BudgetedQuoteRetryTest.java)实测 3 个令牌时新单先得 1750 分，原单补查得 1850 分。2 个令牌时只到达两笔，原单没有再发。2026-12-20，macOS arm64、JDK 17 和 21、Resilience4j 2.4.0、HttpClient 5.6.5、Bucket4j 8.23.0。未测真实承运商、计费或浏览器断开。
 
 <a id="pooled-quote"></a>
 

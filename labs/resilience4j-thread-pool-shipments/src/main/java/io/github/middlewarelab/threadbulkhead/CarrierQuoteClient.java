@@ -49,6 +49,11 @@ public final class CarrierQuoteClient {
     @FunctionalInterface
     interface Transport {
         String get(URI uri, Deadline deadline, BooleanSupplier done) throws Exception;
+
+        default boolean reschedule(Throwable failure, Deadline deadline, CompletableFuture<Quote> reply,
+                                   Runnable retry) {
+            return false;
+        }
     }
 
     public CarrierQuoteClient(ThreadPoolBulkhead workers, HttpClient http, URI endpoint) {
@@ -84,6 +89,11 @@ public final class CarrierQuoteClient {
             return CompletableFuture.failedFuture(new TimeoutException("Expired before admission"));
         }
         var reply = new CompletableFuture<Quote>();
+        submit(shipment, deadline, reply, true);
+        return reply.orTimeout(Math.max(0L, deadline.remaining()), NANOSECONDS);
+    }
+
+    private void submit(String shipment, Deadline deadline, CompletableFuture<Quote> reply, boolean first) {
         workers.executeCallable(() -> {
             URI uri = URI.create(endpoint + "?shipment=" + URLEncoder.encode(shipment, UTF_8));
             long cents = Long.parseLong(transport.get(uri, deadline, reply::isDone));
@@ -92,7 +102,20 @@ public final class CarrierQuoteClient {
             }
             return new Quote(shipment, cents);
         }).whenComplete((price, error) -> {
+            if (reply.isDone()) {
+                return;
+            }
             if (error != null) {
+                Throwable cause = error instanceof CompletionException ? error.getCause() : error;
+                try {
+                    if (first && transport.reschedule(cause, deadline, reply,
+                            () -> retry(shipment, deadline, reply))) {
+                        return;
+                    }
+                } catch (RuntimeException rejected) {
+                    reply.completeExceptionally(rejected);
+                    return;
+                }
                 reply.completeExceptionally(error);
             } else if (deadline.remaining() <= 0) {
                 reply.completeExceptionally(new TimeoutException("Late quote"));
@@ -100,7 +123,14 @@ public final class CarrierQuoteClient {
                 reply.complete(price);
             }
         });
-        return reply.orTimeout(Math.max(0L, deadline.remaining()), NANOSECONDS);
+    }
+
+    private void retry(String shipment, Deadline deadline, CompletableFuture<Quote> reply) {
+        try {
+            submit(shipment, deadline, reply, false);
+        } catch (RuntimeException rejected) {
+            reply.completeExceptionally(rejected);
+        }
     }
 
     private static String jdkGet(HttpClient http, URI uri, Deadline deadline, BooleanSupplier done)

@@ -134,7 +134,7 @@ sku-featured BLOCK
 
 ## Bucket4j
 
-应用可以用 Bucket4j 为各门店维护独立的令牌桶。报价请求消耗一个令牌，桶耗尽后返回 HTTP 429。用 `tryConsumeAndReturnRemaining` 得到接受结果和等待下一令牌的时间，再换算成 `Retry-After` 秒数。运行 [Bucket4j + Java HTTP 门店限流](../../labs/bucket4j-http-quota/README.md)，对照两家门店的额度和补发边界。[Bucket4j 接入示例](https://github.com/bucket4j/bucket4j/tree/8.23.0)
+应用可以用 Bucket4j 为各门店维护独立的令牌桶。报价请求消耗一个令牌，桶耗尽后返回 HTTP 429。用 `tryConsumeAndReturnRemaining` 得到接受结果和等待下一令牌的时间，再换算成 `Retry-After` 秒数。运行 [Bucket4j + Java HTTP 门店限流](../../labs/bucket4j-http-quota/README.md)，对照两家门店的额度和补发边界。[Bucket4j 接入示例](https://github.com/bucket4j/bucket4j/tree/8.23.0) 单 JVM 独占承运商账号时，按每次出站尝试重新扣额。见[503 后补查](../scenarios/carrier-quote-deadline.md#budgeted-retry)和[Bucket4j、Resilience4j 与 Apache 联调](../../labs/resilience4j-thread-pool-shipments/README.md#budgeted-retry)。
 
 需要跨实例共享一个上游账号时，先确认按固定窗口计次还是逐步补充令牌。见[报价限流方案比较](../scenarios/quote-request-quota.md)。
 
