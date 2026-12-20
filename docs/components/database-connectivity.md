@@ -270,6 +270,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[确认商品价](../scenarios/catalog-sku-price-publication.md#checkout-price-read-view)时不把当前版本与快照旧价拼在一起。[双连接实测](../../labs/mysql-sku-price-read-view/README.md)。
+
 [下单重试](../scenarios/checkout-stock-reservation.md#order-receipt-session-id)按会员与请求号找原单，不使用复用连接的旧自增号。[MySQL 实测](../../labs/mysql-order-receipt-session-id/README.md)。
 
 [关单毫秒边界](../../labs/mysql-order-timeout-millisecond/README.md)：避免整数秒差将未到期变成 0，直接比较同精度 UTC 截止。

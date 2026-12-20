@@ -73,3 +73,11 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 **只缓存明确的缺价结论，别缓存上游故障。** 对已有 JVM 本地缓存的公开价格查询，成功金额包括 0，专用报价接口确认无价才用短期限缓存，503/超时保持暂不可用。读取缺价不续期。发布后若不能容忍短暂无价，使用[版本隔离](#price-cache)或不缓存缺价。
 
 2026-12-19 真实 Caffeine 3.3.1 与回环 HTTP 两次对照：把 503 误记为空会挡住随后真实 ¥0.00；正确路径下次回源回到零元；确认 404 期满后回源 ¥17.49。未验生产接口、跨节点或并发发布。[依赖、接入、运行](../../labs/caffeine-public-price-negative-cache/README.md) · [回环 HTTP 与缓存断言](../../labs/caffeine-public-price-negative-cache/Verify.java)。
+
+<a id="checkout-price-read-view"></a>
+
+## 下单锁到了新价格版本，金额为什么还是旧的？
+
+MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的却是最新状态。一张报价不能用新版本号配旧价。原地更新价时，发布端先锁版本根行，同一事务切换；确认端也先锁该根行并锁读必要明细，核对已确认的版本和金额。不一致就重新报价。
+
+[接入](../../labs/mysql-sku-price-read-view/README.md) · [DDL](../../labs/mysql-sku-price-read-view/schema.sql) · [真实 MySQL 双连接断言](../../labs/mysql-sku-price-read-view/check.py) · [运行](../../labs/mysql-sku-price-read-view/verify.sh)。反例把版本 2 标成 ¥12；旧版与拼版均不落确认，正确版本 2 为 ¥15。本实验不含实际结算或锁超时。

@@ -11020,5 +11020,21 @@
       "labs/python-order-audit-integer-cents/README.md",
       "labs/python-order-audit-integer-cents/verify.py"
     ]
+  },
+  {
+    "question": "MySQL 事务锁读到商品价格版本 2，普通 SELECT 还是版本 1 的旧金额，下单怎样核对？",
+    "index_cues": [
+      "MySQL锁到新SKU价格版本却读到旧价格",
+      "下单混用当前读和普通快照导致错价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/mysql-sku-price-read-view/README.md",
+      "labs/mysql-sku-price-read-view/schema.sql",
+      "labs/mysql-sku-price-read-view/check.py",
+      "labs/mysql-sku-price-read-view/verify.sh"
+    ]
   }
 ]
