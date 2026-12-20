@@ -7174,3 +7174,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。[命令、断言和证据](../labs/nats-jetstream-sqlite/README.md#reward-manifest)中，B 误用 A 的发布号，C 未发送，X 和 Y 额外入账。流内三条全部匹配且待确认归零，清单仍查出这四单。单独修复 B 并重投，只加 100 分，旧区间没有 B 但当前账本已有。未补 C 或扣回 X、Y。另验别名、换人、改分、借用他单事件号和输入缺失。三项新测试复跑、八项竞态检测、全包 17 项和 `go vet` 通过。仅合成清单、单节点和非空区间，未验生产封账、混批识别、真实支付或自动冲正。
 
 **检索与清理**　Skill 格式与链接、61 个场景和 1222 条标注用例通过。独立检索区分应奖清单、已发布区间、坏消息和人工补发，未安装或调用客户端。测试进程已退出，临时文件流、SQLite、独立 Go 缓存和对照副本已清理。没有创建 Docker 资源，网络 ID 一增一减，未操作。
+
+## 2026-12-20 18:00（北京时间）· Python 订单对账保住一分钱
+**选题理由**　已有 MySQL、pandas 的价格修订及按行分摊对账；补 Python 复核已定稿行账时精确文本在加法环节受上下文舍入的情形。[例程](../labs/python-order-audit-integer-cents/README.md)。
+
+**实测**　OpenAI 管理 Linux x86_64 / CPython 3.12.16，运行 `python3 -B labs/python-order-audit-integer-cents/verify.py` 及 `PYTHONOPTIMIZE=1 python3 -B labs/python-order-audit-integer-cents/verify.py`。精度 6 的 Decimal 合计误将 ¥10,000.01 算为与 ¥10,000.00 回执相符；预校验文本、转换整数分后发现 +1 分，回执修正才归零。有符号大额抵消不受输入顺序影响；坏金额和缺资料拒绝。仅算术合成夹具，不证明真实订单、行身份、数据库或支付接入。
+
+**检查与清理**　Skill 格式、项目发现正反例、61 个场景与 1223 条目录检查通过，未调用模型。无 Docker/镜像、无额外依赖、无新增 JAR；清除临时项目入口与运行目录，未改本地设备或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec6aeca0c02b1068d27937a1e5e4b04cd7e6335b)。
