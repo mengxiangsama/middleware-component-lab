@@ -11798,5 +11798,22 @@
       "labs/mysql-sku-price-edit/decode.sql",
       "labs/mysql-sku-price-edit/verify.sh"
     ]
+  },
+  {
+    "question": "MySQL 恢复发货包裹后已开启外键，为何还存在只有别的承运账户拥有的同号运单？",
+    "index_cues": [
+      "MySQL恢复后重新开外键旧孤儿仍在",
+      "发货跨账户同号恢复逐票核对复合键"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-restore-foreign-key/README.md",
+      "labs/mysql-shipment-restore-foreign-key/check.py",
+      "labs/mysql-shipment-restore-foreign-key/schema.sql",
+      "labs/mysql-shipment-restore-foreign-key/orphans.sql",
+      "labs/mysql-shipment-restore-foreign-key/verify.sh"
+    ]
   }
 ]

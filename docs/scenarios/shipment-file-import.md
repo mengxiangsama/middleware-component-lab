@@ -293,3 +293,11 @@ JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信�
 `union_by_name` 为缺列补 NULL，金额的 SUM 会忽略它；空分片缺列甚至没有 NULL 行可数。封账前按已冻结的文件清单逐个核对运单和整分列，再读合并结果拦 NULL。可选优惠按覆盖率显示是另一口径，不能用于此必填费用；单位真的更改则先[按来源版本转换](#parquet-fee-unit)。
 
 [接入与命令](../../labs/duckdb-parquet-schema/README.md#required-freight-column) · [DuckDB 本地断言](../../labs/duckdb-parquet-schema/test_required_fee.py)：旧路径得到部分合计 1200 分；缺列分片（包括空文件）或 NULL 金额保留上版 1400 分；修复成两票后提交 2100 分。未接真实账单、对象存储或并发发布。
+
+<a id="mysql-restored-shipment-orphans"></a>
+
+## 备份恢复后开启了外键，为什么仍有包裹指向不存在的本账户运单？
+
+MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本运单核查，不要只查同号；导入批次先暂存并整批查孤儿，不通过保留已发布数据。获准补齐原账户父单后重核，正式写连接始终保持外键启用。
+
+[接入和命令](../../labs/mysql-shipment-restore-foreign-key/README.md) · [复合外键表](../../labs/mysql-shipment-restore-foreign-key/schema.sql) · [核对 SQL](../../labs/mysql-shipment-restore-foreign-key/orphans.sql) · [真实 MySQL 反例与修复](../../labs/mysql-shipment-restore-foreign-key/check.py) · [隔离启动](../../labs/mysql-shipment-restore-foreign-key/verify.sh)。2026-12-21 实测旧孤儿没有自动消失，新错行报 1452；正确入口拒绝整批，补父单后发布 3 条。非实际备份系统或生产数据。

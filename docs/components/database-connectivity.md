@@ -274,6 +274,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[恢复发货关联后查历史孤儿](../scenarios/shipment-file-import.md#mysql-restored-shipment-orphans)：重开外键不补验旧行，按承运账户和文本运单逐票核对。
+
 [部分编辑别误撤商品价格](../scenarios/catalog-sku-price-publication.md#sku-price-edit-intent)：先辨别 JSON 缺字段、null 和整数零，再锁定版本写入。
 
 [到期扫描跳锁配合坏单退避](../scenarios/order-unpaid-timeout.md#mysql-parallel-retry)：不把其他事务持锁记成业务失败，正常订单继续关。
