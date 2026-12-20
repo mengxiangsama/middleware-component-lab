@@ -7159,3 +7159,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　OpenAI 管理 Linux x86_64，MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2，运行 `sh labs/mysql-order-receipt-session-id/verify.sh` 与 `PYTHONOPTIMIZE=1 sh labs/mysql-order-receipt-session-id/verify.sh`。连接先替 A 写入编号 1，另一连接为 B 写入编号 2。用第一条连接重试 B，错误实现插入 0 行却返回 1；正确实现以真实会员和请求键读取 2。B 改为 2401 分被拒绝；跨会员同键是第三笔，另一连接核对 3 笔归属及原金额。未测试 Hikari/JDBC 实际连接池、并发、支付或扣库存。
 
 **检查与清理**　格式、项目发现正反例、61 个场景及 1217 条目录检查通过，无模型调用。临时 MySQL 实例、数据目录及本轮下载的服务端、libaio、PyMySQL 已移除；无 Docker/镜像、无新增 JAR，与基线一致，未改共享缓存或用户设备。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a2e4a244eebbc8afd70a922def739314659997e5)。
+
+## 2026-12-20 17:00（北京时间）· Java 类目预览隔离未发布草稿
+**选题理由**　现有方案处理排序、可信版本和 MySQL 审批；本轮补同一 JVM 已发布规则仍引用运营可变草稿的边界，避免同一版本提示变化。[例程与接入](../labs/jdk-category-preview-snapshot/README.md)。
+
+**实测**　OpenAI 管理 Linux x86_64、OpenJDK 21.0.13.1，运行 `java labs/jdk-category-preview-snapshot/Verify.java` 和 `java -ea labs/jdk-category-preview-snapshot/Verify.java`。只复制 Map 的版本 1 在未发布时从缺「评级」变成缺「语言」；逐层冻结后旧版始终要求「评级」，坏候选和旧版本不能切换，发布版本 2 才要求「语言」。已发布结构内层、外层不可改，后续修改草稿无影响。仅单进程合成测试，未联调 Nacos、MySQL、并发发布或生产商品。
+
+**检查与清理**　Skill 格式、项目发现正反例、61 场景及 1218 条目录检查通过，未调用模型。无 Docker、无下载镜像和依赖、无新增 JAR，临时入口与运行目录已移除，未触碰用户设备或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f8bd449463baed58d6dc1c5fa85268f364752d22)。
