@@ -7285,3 +7285,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：同步 main，核对首页、组件、场景、待办与近期提交。已有 Go 按成品校验续传、Python ZIP 同名成员，补 Java 导出交付中 2 张表都能流式读取、归档尾部仍缺失的验证。参考 [JDK ZipInputStream](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/zip/ZipInputStream.html) 和 [OpenJDK ZipFile](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/util/zip/ZipFile.java)。
 - 实测：OpenAI 云端 Debian 13 x86_64 / OpenJDK 21.0.13.1，`java labs/jdk-shipment-zip-directory/Verify.java <独立空目录>` 与 `java -ea` 同样通过。截断时两表能流读但 ZipFile 拒绝；多出第三表和东仓金额不符同样保留旧件；合格归档替换后东仓 900/西仓 400 分。只覆盖本机合成 ZIP，不含真实网络、签收来源或并发、掉电。用 Python 3.12.16 重跑已有成员核对，仍只接受两条运单 7 件，不能代替本轮 Java 对照。
 - Skill 结构与原生发现正反例通过；61 个索引场景、1261 条目录检查，未调用模型。JAR 基线不变，无 Docker 或下载镜像；测试写的 ZIP、暂存目录和临时发现入口已删除，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0e168db1509f4463b720a5a612429461903fdca5)。
+
+## 2026-12-21 00:00（北京时间）· 日末卡价总额一致，怎么仍少了一张卡？
+
+**选题**　[日末估值](scenarios/card-price-as-of-day.md#checked-publication)已有胜出报价冲突检查，旧发布入口仍能写入缺末日的 25 行，或重复零元卡挤掉无报价卡的 30 行。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/044fd1e4ff5d65247636431c7278a18987c275ad)把版号、首末日、UTC 接收截止和卡号清单独立传入。写前以封存输入核对审核稿，写后逐行读回。应答不明只读复核，残版不得按原号追加。
+
+**验证**　2026-12-21，macOS 26.5 arm64、CPython 3.13.7、ClickHouse Server 22.8.21.38。按[命令及结果](../labs/clickhouse-card-closing-price/README.md#checked-publication)两次运行 `python3 -B labs/clickhouse-card-closing-price/verify_container.py --snapshot`。第 4、6 版均有 30 行、合计 275.3996，日期和卡号组合却为 30 和 29，无报价为 9 和 8 条。第 4 版真实写入后由适配器丢弃回执，复核两次没有追加。第 5、6 版拒绝使用，另号重建通过。还验证同额换价、卡表与候选同时漏卡、日界前 1 毫秒拒绝，复跑单日、迟到更正和主备取价。仅单节点、固定范围和串行写入，未验真实断网、并发发布、审批或 BI 切换。
+
+**检索与清理**　Skill 格式、链接、61 个场景与 1265 条标注用例通过。保留并发的 Java 发货 ZIP 验收改动后重验共享索引与标注。独立检索区分估值快照、精度回填和同评级涨跌。未安装或调用客户端。8 个无网络的临时 ClickHouse 容器均已移除，测试进程已退出，临时脚本已清理，原镜像保留。
