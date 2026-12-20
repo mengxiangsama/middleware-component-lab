@@ -258,6 +258,73 @@ bad counts, gap 1/3, repeated event/order, invalid points, wrong batch, ambiguou
 - **单独修复 B**。模拟已获授权，保留 B 原订单和业务事件号，用独立发布号得到序号 4。同版本用这个发布号重试仍是 4。消费前查到 `EXACT/NO_POSTING`，队列仍有一条。消费后再换发布号投递同一事件得到 5，账本仅加一次。复查原区间 1 至 3，B 为 `NOT_IN_RANGE/MATCHED`。扩大到 1 至 5 后为 `EXACT/MATCHED`。C 没有余额行，X、Y 仍在账上，余额合计 400 分，整批尚未修正。
 - **冲突与拒绝**。另一组 A 仅换号，B 换人、C 改分、D 占用 E 的事件号。即使流内四条都匹配，清单核对仍标出四单争议。测试还检查条数不符、行号 1 跳到 3、重复事件或订单、零分、错误批号、坏报文和原流删消息时均不给部分结果。
 
-**边界**　这三份数据没有跨系统原子快照。只测同机单商户、小批次和非空发布区间。没有验证生产清单的完整性、封账后同数量替换、混批、保留创建时间的克隆、原流过期后的独立归档、真实支付或自动冲正。完整性无法确认时保留证据并人工核查。
+**边界**　这三份数据没有跨系统原子快照。只测同机单商户、小批次和非空发布区间。没有验证生产清单的完整性、封账后同数量替换、混批、保留创建时间的克隆、真实支付或自动冲正。完整性无法确认时保留证据并人工核查。上面的在线版本要求原文仍可用，后续的[独立归档与过期核对](#reward-archive)单独验证了原文过期和封存后等量换人。
 
 官方资料：[消息去重头](https://github.com/nats-io/nats.docs/blob/master/nats-concepts/jetstream/headers.md) · [PubAck 字段](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/publish.go) · [重复发布用例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/publish_test.go) · [按序号读取](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/stream.go) · [SQLite 读事务](https://www.sqlite.org/lang_transaction.html) · [只读连接](https://www.sqlite.org/uri.html)。
+
+<a id="reward-archive"></a>
+## 支付积分消息已经过期，怎么区分没进过这批流和发了却没到账？
+
+**解决什么业务问题？** 支付侧批准 A、B、C 各得 100 分。A 已到账，B 在本批发布范围里没有记录，C 发到 JetStream 却一直没被拉取。保留期一过，流里零条，消费者待处理也归零。此时 B 和 C 都没入账，调查方向却不同。
+
+**建议怎么使用？** 对账周期长于消息保留期，且能独立保存支付清单、原文和封账回执时，在发布批次关闭后、最早一条消息过期前[封存完整区间](archive.go)。对账时从原文重算发布情况，再查当前积分账本。如果原流一直可读，优先[在线核对](#reward-manifest)，少一份原文和保管成本。等原文丢失后才来做首次封存，无法补出证据。不要从剩余最小序号重新划范围。
+
+### 在哪里接入
+
+1. **支付封账**　沿用[应奖明细](manifest.go)与独立发布区间。批号在本商户的回执库中只对应一次封账。固定 `ORDERS`、`orders.paid`、建流时间及首尾序号，采用 `LimitsPolicy`。清单 1 至 100 单，连续发布 1 至 100 条，原始正文合计不超过 8 MiB。两者条数可以不同。先核实该区间只属于本批，处理不了的坏消息先查[隔离记录](#reward-quarantine)。
+2. **发布方归档**　调用 `sealManifest(ctx, payments, js, m, path)`。按序号读取同代原文，绑定批号、版本、范围、按位置排序的应奖明细摘要。保存主题、序号、正文，不复制发布头、ACK 或账本结论。JSON 文件上限 12 MiB。使用有权限限制的私有目录，要求同一文件系统支持硬链接。临时文件写完同步并关闭，随后以硬链接创建目标并读回比对。相同字节重试成功，不同内容不能覆盖原文件。
+3. **独立登记**　用 `receiptSchema` 在单独管理的 SQLite 库建表。将上一步成功返回的 SHA-256 交给 `registerReceipt(ctx, book, m.ID, digest)`。同批同值重试复用原记录，异值报错。把回执放在与原文不同的信任边界。收到登记超时先用原批号查询，发现冲突就暂停处理。若只剩文件且无可信回执，原流可读时重新核实，不能事后对可疑文件现算摘要充当批准依据。
+4. **核账任务**　以 `mode=ro&_query_only=1` 读取原支付清单、回执库和当前积分账本。用 `lookupReceipt` 查独立回执，交给 `auditArchivedManifest`。它不连接 Broker。先核对文件、批次、清单和连续序号，复用[原文检查](audit.go)和[清单比对](manifest.go)，在同一个账本快照内核对。错误时不输出部分结论。损坏时可以从可信备份恢复原字节并用旧回执再验。
+
+[可运行接入顺序](archive_test.go)的核心调用如下，调用方须在每步报错时停止。前两步只允许可信发布方执行。
+
+```go
+digest, err := sealManifest(ctx, payments, js, m, path)
+if err != nil { return err }
+if err := registerReceipt(ctx, book, m.ID, digest); err != nil { return err }
+
+// 之后由核账任务独立打开只读连接。
+pin, err := lookupReceipt(ctx, closed, m.ID)
+if err != nil { return err }
+report, err := auditArchivedManifest(ctx, payments, reader, m, path, pin)
+if err != nil { return err }
+// 核对 report.Orders、report.Publications 和 report.Unexpected。
+```
+
+### 运行与业务核对
+
+Go 1.24+、CGO、C 编译器及[模块依赖](go.mod)。在仓库根执行。测试启动回环随机端口上的内嵌单节点 JetStream 和临时文件库。**只在测试实例**把 `MaxAge` 和 `Duplicates` 同时设为一秒来触发到期。保持默认去重窗口再单独缩短保留期会收到服务端错误 10052。不要在业务流上做这个操作。
+
+```sh
+(
+  set -e
+  cd labs/nats-jetstream-sqlite
+  export CGO_ENABLED=1
+  go test -count=3 -v -run '^TestRewardArchive' .
+  go test -count=1 -v .
+  go test -race -count=1 -v .
+  go vet .
+)
+```
+
+2026-12-21，macOS 26.5 arm64、Go 1.24.2、Apple clang 21.0.0、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。下面是实测输出节选。
+
+```text
+receipt reopened read-only; conflicting receipt refused
+MaxAge=1s messages=0 pending=0 live=missing archive=A EXACT/MATCHED, B NOT_IN_RANGE/NO_POSTING, C EXACT/NO_POSTING
+C repair seq=3,4 applied once; old sequence=2 now EXACT/MATCHED C=100 B=0 rows total=200
+2..4 disputes=A unexpected=4; missing/truncated/substituted, repeated sequence, changed plan/range/generation refused; pending=4
+two ranges one path: one winner, same-range retry stable, no temporary file
+```
+
+| 时间点 | 应核对的证据 | 处理方式 |
+| --- | --- | --- |
+| 封存时 | 流序号 1 是 A，2 是 C，剩一条待拉取。账本合计 100 分 | 保留批次清单、独立回执及归档 |
+| 到期后 | 两条 `GetMsg` 均返回 `ErrMsgNotFound`，在线核查和迟到封存均失败。归档与到期前报告相同 | B 查发布回执、去重和其他区间。C 查投递、消费及当前流水。两单都不能直接补分 |
+| 单独授权修复 C | 测试恢复原保留配置。C 沿用原事件和订单，换发布号产生 3、4。第一条在途时余额未变，消费两次只增加 100 分 | 旧归档仍指向 2，当前 C 已匹配，B 无流水。匹配只说明当前已入账，不能反推序号 2 曾被消费 |
+
+另一组只封存 2 至 4，识别 A 换人争议和清单外序号 4。归档核对不动四条待拉取消息。同批同额更换一名会员、正文等长替换、截断、错代、错区间和重复序号均拒绝。恢复原字节后争议还在。两组区间并发抢同一路径只允许一份落地。
+
+**边界**　这是合成订单和同机文件联调。支付清单、原文和账本没有跨库原子快照。回执只能比对已登记的内容，不能证明首次登记可信、来源没混批或两份存储没被同时替换。示例分库验证回执重开，没有验证回执并发登记、生产权限隔离、断电持久性、异地灾备、大批量、真实支付或自动审批。原文含会员标识，须控制访问和保存期限。原流清除后丢了文件或回执，保留缺口并查支付侧底单。
+
+官方资料：[保留与去重窗口](https://github.com/nats-io/nats-server/blob/v2.12.2/server/stream.go) · [JetStream 流配置](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/stream_config.go) · [按序号读取示例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go) · [SQLite 快照](https://www.sqlite.org/lang_transaction.html) · [Go 硬链接](https://github.com/golang/go/blob/go1.24.2/src/os/file_unix.go)。

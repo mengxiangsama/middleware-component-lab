@@ -11694,5 +11694,49 @@
       "labs/mysql-home-visit-day/report.sql",
       "labs/mysql-home-visit-day/verify.sh"
     ]
+  },
+  {
+    "question": "订单都付了，JetStream 保留期已过，流和待处理都是零。怎么区分这批没发和消息发了却没有积分？",
+    "index_cues": [
+      "支付积分原流过期查漏",
+      "送积分待处理归零区分未见发布和未入账"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/archive.go",
+      "labs/nats-jetstream-sqlite/archive_test.go"
+    ]
+  },
+  {
+    "question": "积分核账的原文归档被替换成同样大小。应奖清单也换了会员，金额没变，独立回执能拦住吗？",
+    "index_cues": [
+      "订单奖励归档等长替换",
+      "支付积分封存后同额换会员",
+      "支付积分归档抢同一路径"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/archive.go",
+      "labs/nats-jetstream-sqlite/archive_test.go"
+    ]
+  },
+  {
+    "question": "单独修复了支付积分，旧归档序号还是 2，但后来重发的两条都已消费。现在匹配能证明原来的消息也消费过吗？",
+    "index_cues": [
+      "支付奖励旧归档与重发后当前账本",
+      "积分核账匹配不等于原消息被消费"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/manifest.go",
+      "labs/nats-jetstream-sqlite/archive_test.go"
+    ]
   }
 ]

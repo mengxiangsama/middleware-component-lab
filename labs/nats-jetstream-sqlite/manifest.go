@@ -83,6 +83,10 @@ func auditManifest(ctx context.Context, payments, ledger *sql.DB, js jetstream.J
 	if err != nil {
 		return nil, err
 	}
+	return compareRewards(ctx, ledger, plan, batch)
+}
+
+func compareRewards(ctx context.Context, ledger *sql.DB, plan []award, batch []publication) (*coverageReport, error) {
 	orders := make(map[string]bool)
 	eventOwner := make(map[string]string)
 	for _, a := range plan {

@@ -80,8 +80,8 @@ func inspectWindow(ctx context.Context, tx *sql.Tx, batch []publication) ([]rewa
 }
 
 func readRewardWindow(ctx context.Context, js jetstream.JetStream, w rewardWindow) ([]publication, error) {
-	if w.Created.IsZero() || w.First == 0 || w.Last < w.First || w.Last > math.MaxInt64 || w.Last-w.First >= 100 {
-		return nil, errors.New("invalid reward range")
+	if err := validRewardWindow(w); err != nil {
+		return nil, err
 	}
 	stream, err := js.Stream(ctx, streamName)
 	if err != nil {
@@ -101,6 +101,29 @@ func readRewardWindow(ctx context.Context, js jetstream.JetStream, w rewardWindo
 	if err := checkSource(); err != nil {
 		return nil, err
 	}
+	batch, err := collectRewards(w, func(seq uint64) (*jetstream.RawStreamMsg, error) {
+		return stream.GetMsg(ctx, seq)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := checkSource(); err != nil {
+		return nil, err
+	}
+
+	return batch, nil
+}
+
+func validRewardWindow(w rewardWindow) error {
+	if w.Created.IsZero() || w.First == 0 || w.Last < w.First || w.Last > math.MaxInt64 || w.Last-w.First >= 100 {
+		return errors.New("invalid reward range")
+	}
+	return nil
+}
+
+// Both the live and archived readers require a complete, validated window.
+// Recompute disputes from the original bodies, never from a saved verdict.
+func collectRewards(w rewardWindow, load func(uint64) (*jetstream.RawStreamMsg, error)) ([]publication, error) {
 	var batch []publication
 	// The ledger alone cannot expose two conflicting publications that
 	// both failed before the receipt was written. Flag their orders,
@@ -110,7 +133,7 @@ func readRewardWindow(ctx context.Context, js jetstream.JetStream, w rewardWindo
 	disputed := make(map[string]bool)
 	remaining := 8 << 20
 	for seq := w.First; seq <= w.Last; seq++ {
-		raw, err := stream.GetMsg(ctx, seq)
+		raw, err := load(seq)
 		if err != nil {
 			return nil, fmt.Errorf("reward sequence %d: %w", seq, err)
 		}
@@ -130,10 +153,6 @@ func readRewardWindow(ctx context.Context, js jetstream.JetStream, w rewardWindo
 		}
 		batch = append(batch, publication{raw: raw, a: a, reason: reason})
 	}
-	if err := checkSource(); err != nil {
-		return nil, err
-	}
-
 	for i := range batch {
 		batch[i].disputed = disputed[batch[i].a.Order]
 	}
