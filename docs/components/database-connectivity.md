@@ -433,7 +433,7 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 [发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)比较数据库租约代数与 Redis 消息确认，防止迟到回执覆写新结果。
 
-[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：使用 [PostgreSQL 条件更新与库存归还](../../labs/postgres-order-timeout-close/README.md) 区分扫描候选、竞争获胜者与幂等释放。热门库存行导致首批订单反复超时时，见[到期订单分页补扫](../scenarios/order-unpaid-timeout.md#pg-shared-stock)及[第 101 单和并发库存核对](../../labs/postgres-order-timeout-close/README.md#shared-stock-page)。一单多行预留时，见[多 SKU 统一顺序和整单回滚](../scenarios/order-unpaid-timeout.md#pg-multi-sku)。
+[未付款订单到期关单](../scenarios/order-unpaid-timeout.md)：使用 [PostgreSQL 条件更新与库存归还](../../labs/postgres-order-timeout-close/README.md) 区分扫描候选、竞争获胜者与幂等释放。热门库存行导致首批订单反复超时时，见[到期订单分页补扫](../scenarios/order-unpaid-timeout.md#pg-shared-stock)及[第 101 单和并发库存核对](../../labs/postgres-order-timeout-close/README.md#shared-stock-page)。一单多行预留时，见[多 SKU 统一顺序和整单回滚](../scenarios/order-unpaid-timeout.md#pg-multi-sku)。遇其他写入方逆序取锁，见[死锁后重查付款状态与有限重试](../scenarios/order-unpaid-timeout.md#pg-deadlock)。
 
 [发货事务整体时限](../../labs/postgres-shipment-transaction-budget/README.md)实测 statement_timeout 与 PostgreSQL 17 transaction_timeout 的不同边界，以及超时后已提交状态。
 

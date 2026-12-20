@@ -8,7 +8,7 @@ trap 'exit 143' TERM HUP
 test "$(id -u)" -ne 0
 test "$#" -le 1 || exit 2
 mode=${1:-}
-case "$mode" in ""|--paging|--multi) ;; *) echo 'Usage: verify.sh [--paging|--multi]' >&2; exit 2 ;; esac
+case "$mode" in ""|--paging|--multi|--deadlock) ;; *) echo 'Usage: verify.sh [--paging|--multi|--deadlock]' >&2; exit 2 ;; esac
 python3 -c 'import sys; sys.exit(0 if __debug__ else "Tests require Python assertions")'
 case "$(uname -s):$(uname -m)" in
     Darwin:arm64)

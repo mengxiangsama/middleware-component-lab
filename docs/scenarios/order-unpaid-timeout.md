@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 定时扫描 + MySQL / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：8.0.46 真实行锁、多 SKU 回滚及 [8.4.13 已关但未释放的核查](#mysql-closed-holds)；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
 | Quartz JDBC 集群 + MySQL 条件关单 | 已有共享调度库，希望执行者退出时由在线节点接手。仍需独立补扫和幂等事务 | [双 JVM 接管与未请求恢复的对照](#quartz-peer-recovery)，含提交边界和接管前付款 |
-| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)与[多商品整单回滚](#pg-multi-sku)。未接调度器 |
+| 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)、[多商品整单回滚](#pg-multi-sku)和[逆序死锁后有限重试](#pg-deadlock)。未接调度器 |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
 | RocketMQ DELAY + MySQL 扫描兜底 | 已有 RocketMQ；消费者负责及时唤醒，未发送的订单由扫描补扫。先复用同一幂等关单事务 | [真实 RocketMQ + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)：到期、重投、重复、漏发；非云 ONS 或 Broker 宕机测试 |
@@ -204,7 +204,17 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 [表和事务函数](../../labs/postgres-order-timeout-close/multi_schema.sql) · [调用 SQL](../../labs/postgres-order-timeout-close/multi_close.sql) · [逐单分页器](../../labs/postgres-order-timeout-close/paged_close.py) · [并发断言](../../labs/postgres-order-timeout-close/verify_multi.py) · [启动脚本](../../labs/postgres-order-timeout-close/verify.sh) · [依赖、接入、输出及恢复边界](../../labs/postgres-order-timeout-close/README.md#multi-sku)
 
-运行 `sh labs/postgres-order-timeout-close/verify.sh --multi`。2026-12-18，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。两单并发和重复触发后 A/B 从 10/20 变成 18/25。另一单第二件超时仍是 18/25，重扫后为 20/28。已验证真实行锁、同库支付竞争和缺行回滚。未验证跨库、真实扣款、自动死锁重试或高并发吞吐。
+运行 `sh labs/postgres-order-timeout-close/verify.sh --multi`。2026-12-18，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。两单并发和重复触发后 A/B 从 10/20 变成 18/25。另一单第二件超时仍是 18/25，重扫后为 20/28。已验证真实行锁、同库支付竞争和缺行回滚。本组未验证跨库、真实扣款、自动死锁重试或高并发吞吐。死锁重试另见下节。
+
+<a id="pg-deadlock"></a>
+
+## 多商品关单死锁回滚，准备重试时用户付了款怎么办？
+
+**建议怎么使用？** 优先让所有写入方统一锁顺序。若另一条库存路径仍可能反向取锁，允许等下一轮时，可保留原来的异常上抛并从安全位置补扫。需要本页继续处理时，在 PostgreSQL [多商品关单](#pg-multi-sku)的[分页器](../../labs/postgres-order-timeout-close/paged_close.py)上显式传入 `deadlock_retry=DeadlockRetry(max_retries=1)`。只适合同库、整单原子提交且没有外部副作用的关单事务。
+
+1. 收到 `40P01` 后确认整笔回滚并退出事务，退避再开新事务。仍用本次扫描原截止点重做[条件关单和库存归还](../../labs/postgres-order-timeout-close/multi_schema.sql)。本地付款已先提交时，订单不再待付，两种库存都不应增加。不可只重试第二件库存。
+2. 一次额外尝试仍死锁则把该单列入 `deferred`，继续同页和后续页，下轮从头补扫。锁等待超时 `55P03` 直接延后。可通过策略的 `observe` 回调识别死锁次数和是否耗尽。持续延后须告警。预留缺行仍中止本页。提交结果未知先用新连接查订单和预留。已经关单后才收到扣款证据时，另查[MySQL 迟到收款登记](../../labs/mysql-checkout-reservation/README.md#late-payment)，不能直接重开。
+3. 从仓库根运行 `sh labs/postgres-order-timeout-close/verify.sh --deadlock`。见[依赖、接入与逐单结果](../../labs/postgres-order-timeout-close/README.md#deadlock-retry)和[双向等待断言](../../labs/postgres-order-timeout-close/verify_deadlock.py)。2026-12-20，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。实测付款抢先后库存保持 12/23，连续两次死锁时 D4、D5 继续关闭，D3 后补一次。仅在临时会话控制检测时机，未验证真实扣款、跨库和持续负载。
 
 <a id="pg-shared-stock"></a>
 

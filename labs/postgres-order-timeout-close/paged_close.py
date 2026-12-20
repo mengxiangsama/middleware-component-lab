@@ -2,8 +2,11 @@
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+import random
+import time
+from typing import Callable
 
-from psycopg.errors import LockNotAvailable
+from psycopg.errors import DeadlockDetected, LockNotAvailable
 from psycopg.pq import TransactionStatus
 
 HERE = Path(__file__).resolve().parent
@@ -48,7 +51,44 @@ def close_one(con, order_id, as_of, lock_ms, *, close_sql=CLOSE):
     return "closed" if released is not None else "unchanged"
 
 
-def scan_page(con, cursor, *, page_size=100, lock_ms=100, close_sql=CLOSE):
+@dataclass(frozen=True)
+class DeadlockRetry:
+    """Opt in only for a complete, replayable, database-only close transaction."""
+
+    max_retries: int = 1
+    observe: Callable[[str, str, int, bool], None] | None = None
+
+    def __post_init__(self):
+        if type(self.max_retries) is not int or not 1 <= self.max_retries <= 3:
+            raise ValueError("choose 1..3 additional attempts or omit the policy")
+        if self.observe is not None and not callable(self.observe):
+            raise ValueError("expected a deadlock observer")
+
+
+def _close_candidate(con, order_id, as_of, lock_ms, close_sql, policy):
+    """Retry only a server-confirmed deadlock, preserving the candidate and cutoff."""
+    failures = 0
+    while True:
+        try:
+            return close_one(con, order_id, as_of, lock_ms, close_sql=close_sql)
+        except DeadlockDetected as exc:
+            if policy is None:
+                raise
+            # The entire transaction has exited. Never retry just the second SKU.
+            require_idle(con)
+            failures += 1
+            again = failures <= policy.max_retries
+            if policy.observe is not None:
+                policy.observe(order_id, exc.sqlstate, failures, again)
+            if not again:
+                return "deferred"
+        # No locks held by the failed attempt while waiting.
+        time.sleep(random.uniform(0.010, 0.020) * 2 ** (failures - 1))
+
+
+def scan_page(con, cursor, *, page_size=100, lock_ms=100, close_sql=CLOSE, deadlock_retry=None):
+    if deadlock_retry is not None and not isinstance(deadlock_retry, DeadlockRetry):
+        raise ValueError("expected DeadlockRetry or None")
     require_idle(con)
     if cursor.as_of.utcoffset() is None or type(page_size) is not int or not 1 <= page_size <= 1000:
         raise ValueError("aware cutoff and page size 1..1000 required")
@@ -57,7 +97,7 @@ def scan_page(con, cursor, *, page_size=100, lock_ms=100, close_sql=CLOSE):
                                   after_id=after_id, page_size=page_size)).fetchall()
     groups = {"closed": [], "unchanged": [], "deferred": []}
     for _, order_id in rows:
-        result = close_one(con, order_id, cursor.as_of, lock_ms, close_sql=close_sql)
+        result = _close_candidate(con, order_id, cursor.as_of, lock_ms, close_sql, deadlock_retry)
         groups[result].append(order_id)
 
     # Even an entirely deferred page must move forward. None ends only this pass.

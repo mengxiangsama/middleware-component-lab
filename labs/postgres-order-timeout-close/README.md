@@ -117,7 +117,7 @@ page = scan_page(conn, Cursor(cutoff), lock_ms=100, close_sql=multi)
 print(page.closed, page.unchanged, page.deferred, page.resume)
 ```
 
-有续页时传入 `page.resume`，保留同一语句和截止点。锁等待超时（55P03）整单回滚后才返回 `deferred`，继续处理其他订单，下轮从头补扫。100 毫秒只限制单次取锁。该顺序减少交叉等待，不能消除其他写入方引入的死锁。若出现 40P01，异常向上抛出，由调用方限制重试次数、退避并重做整笔事务。提交回执丢失时用新连接回查，不单独补加库存。
+有续页时传入 `page.resume`，保留同一语句和截止点。锁等待超时（55P03）整单回滚后才返回 `deferred`，继续处理其他订单，下轮从头补扫。100 毫秒只限制单次取锁。该顺序减少交叉等待，不能消除其他写入方引入的死锁。若出现 40P01，默认向上抛出。可由调用方处理，或在分页器[启用有限重试](#deadlock-retry)，不要在两层叠加重试。提交回执丢失时用新连接回查，不单独补加库存。
 
 明细缺行会抛错并中止本页，前面已提交的订单保留。告警后核对下单原始凭证，确认仍待付款并受控修复，再从头重扫。无法核实就转人工。示例未自动隔离坏单，反复撞上坏单可能阻塞后续处理。若渠道可能已扣款，先做[支付核查](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)。
 
@@ -141,6 +141,73 @@ temp_removed=True
 
 - 先锁 B。观察连接用 `pg_blocking_pids` 确认 X 正在等 B，用 `FOR UPDATE NOWAIT` 确认 A 已锁。Y 和重复的 X 都在等待第一个 X。此时外部仍读到两单待付、A=10、B=20。解锁后仅两次关单成功。
 - 另用一笔 B×3、A×2 的订单让 B 超时，确认 A 可立即加锁且数量未变。重扫才归还，晚 1 微秒到期的订单不关。再用独立订单让付款在扫描后先提交，两种库存均不动。
-- 最后故意删去 B 的预留行。函数已尝试归还 A，发现行数不符抛错，A 仍为 20。按已知夹具补回 B，重扫才得到 24、33。未实测死锁重试、真实支付、消息投递、生产调度、跨库和高负载。
+- 最后故意删去 B 的预留行。函数已尝试归还 A，发现行数不符抛错，A 仍为 20。按已知夹具补回 B，重扫才得到 24、33。本组未实测死锁重试、真实支付、消息投递、生产调度、跨库和高负载。
 
 [统一锁顺序](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-DEADLOCKS) · [多行连接更新](https://www.postgresql.org/docs/17/sql-update.html) · [上游隔离测试示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/isolation/specs/deadlock-simple.spec) · [回到关单选型](../../docs/scenarios/order-unpaid-timeout.md#pg-multi-sku)
+
+<a id="deadlock-retry"></a>
+
+## 到期关单遇到死锁，重试前用户刚好付款怎么办？
+
+**解决什么业务问题？** 关单服务已按 A、B 顺序归还两种商品，另一条库存写入路径却先锁 B 再取 A。若 PostgreSQL 中止关单，订单变更和已执行的 A 库存增加都要撤销。重试间隙，支付可能已经提交。连续冲突也不应让其他到期单一直等在同一页。
+
+**建议怎么使用？** 首先让各写入方按相同顺序锁订单和库存。能等下一轮时可保留默认异常处理，回到上次安全游标重扫。若希望在本页再试一次，且关单和全部释放只涉及同一数据库事务，在[分页器](paged_close.py)显式启用 `DeadlockRetry`。它只处理数据库已明确中止的死锁事务。不要把发消息、调用支付或跨库写入放进这个重试范围。
+
+### 接入到期扫描
+
+沿用[多 SKU 表和事务函数](multi_schema.sql)、[候选 SQL](scan_page.sql)和[关单 SQL](multi_close.sql)。下单后预留明细不可改，订单不能重新打开。在示例同目录的扫描任务中使用专用的空闲 psycopg 连接，`autocommit=True`、READ COMMITTED、默认元组行，搜索路径只指向安装函数的可信 schema。一次遍历固定带时区的截止点。
+
+```python
+from pathlib import Path
+from paged_close import Cursor, DeadlockRetry, scan_page
+
+multi = Path(__file__).with_name("multi_close.sql").read_text()
+
+def process_page(conn, cutoff, lock_ms, record, resume=None):
+    cursor = resume if resume is not None else Cursor(cutoff)
+    return scan_page(conn, cursor, page_size=100, lock_ms=lock_ms, close_sql=multi,
+                     deadlock_retry=DeadlockRetry(max_retries=1, observe=record))
+```
+
+1. 每个候选调用一次 `close_one`，事务中先用订单号、`PENDING` 和原截止点做条件更新。成功才按 SKU 汇总归还，整笔提交后才记为 `closed`。直接调用 `close_one` 仍是单次尝试。
+2. 收到 `40P01` 时，事务上下文先退出并回滚。确认连接空闲后才记录失败并退避。第一次等待随机 10 到 20 毫秒，再次等待区间翻倍。可选 1 到 3 次**额外**尝试，每次开新事务从条件关单开始。若付款已先提交，条件不再命中，返回 `unchanged`，库存不动。不能仅从 `unchanged` 推断已付款。
+3. `record(order_id, sqlstate, failures, again)` 接收本单本次处理的死锁次数和是否计划重试。只做轻量观测，不能改用另一条路径补库存。回调可省略，回调抛错会中止本页。默认不传整个策略时，死锁仍向调用方抛出。
+4. 耗尽后将订单记入 `deferred`，继续同页其他订单。保存 `page.resume` 续扫，回到头部的新一轮才能覆盖已越过的订单。监测反复延后的订单、死锁次数和最老到期时间。每轮还需独立限制总耗时，限制重试次数不会限制整页耗时。
+
+| 信号 | 处理边界 |
+| --- | --- |
+| `55P03` 锁等待超时 | 原样回滚并延后，不消耗死锁重试次数。与耗尽的死锁同在 `deferred`，可用上述回调区分 |
+| 预留缺行等数据异常 | 报错中止本页。先核实原预留，人工修复后重扫，不能把错误当作库存已还 |
+| 提交结果未知 | 新连接回查订单和预留，不猜测提交结果，不单独重放库存加法 |
+| 释放库存后收到扣款证据 | 另查[MySQL 待对账登记](../mysql-checkout-reservation/README.md#late-payment)。该例不重开旧单，未与本轮 PostgreSQL 联调 |
+
+### 运行与业务核对
+
+按本页顶部依赖，在仓库根运行。启动脚本先回归单 SKU 基础用例，再在独立 schema 运行[死锁、付款与翻页断言](verify_deadlock.py)。
+
+```sh
+sh labs/postgres-order-timeout-close/verify.sh --deadlock
+```
+
+[并发用例](verify_deadlock.py)先让对手锁 B，再让关单持有 A 等 B，随后对手反向请求 A。第三个连接用 `pg_blocking_pids` 分别看见两个等待方向。对手用保存点释放新取得的 A，同时保留 B，能在下一次尝试制造第二个环。测试的观测回调只在真实错误后同步执行顺序，未伪造 SQLSTATE。
+
+| 场景 | 独立连接核对结果 |
+| --- | --- |
+| D1 未传策略，首次形成等待环 | 关单收到 `40P01`，D1 仍待付，A/B 为 10/20 |
+| D1 启用一次额外尝试，再次遇到死锁 | 回滚后释放竞争锁，整单重试关闭。A/B 变成 12/23，重复扫描为空 |
+| D2 回滚后付款提交 | 重试返回 `unchanged`，D2 为 `PAID`，A/B 仍为 12/23 |
+| D3 连续两次死锁 | D3 待付且延后，B 仍锁住时同页 D4 已关闭，C 从 30 到 31。下一页 D5 关闭后 C 为 33。从头重扫才关 D3，最终 A/B/C 为 16/28/33，再扫为空 |
+| D6 先等待超时，再移去一行预留重扫 | 先延后，后抛 `P0001`，无死锁重试事件。D6 仍待付，三项库存不动 |
+
+2026-12-20，北京时间，macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。用以下关键行确认命中的是死锁分支，另单独回归无参数、`--paging` 和 `--multi`。
+
+```text
+PASS default: both wait edges observed; 40P01 propagated; D1 PENDING A=10 B=20
+PASS payment between attempts: D2 PAID, retry unchanged A=12 B=23
+PASS 40P01 twice: D3 deferred; D4 closed in same page; D5 next; restart closed D3 once A=16 B=28 C=33
+temp_removed=True
+```
+
+为复现方向，只有隔离测试会话调整了 `deadlock_timeout`，关单方 500 毫秒，对手 5 秒。死锁用例的单次取锁上限为 6 秒，语句上限为 9 秒。业务上无法指定哪方被中止。分页器默认的 100 毫秒取锁上限可能先触发锁超时。不要为了触发重试而延长线上等待。未测真实扣款、跨库释放、生产调度和高并发容量。
+
+[PostgreSQL 死锁与锁顺序](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-DEADLOCKS) · [完整事务重试](https://www.postgresql.org/docs/17/mvcc-serialization-failure-handling.html) · [死锁检测时机](https://www.postgresql.org/docs/17/runtime-config-locks.html) · [psycopg 事务上下文](https://www.psycopg.org/psycopg3/docs/basic/transactions.html) · [关单选型](../../docs/scenarios/order-unpaid-timeout.md#pg-deadlock)

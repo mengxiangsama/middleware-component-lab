@@ -140,6 +140,9 @@ def main(bin_root, mode=None):
                 elif mode == "--multi":
                     from verify_multi import check_multi
                     check_multi(config)
+                elif mode == "--deadlock":
+                    from verify_deadlock import check_deadlock
+                    check_deadlock(config)
             except Exception:
                 log.seek(0)
                 print(log.read()[-3000:], file=sys.stderr)
@@ -159,6 +162,6 @@ def stop(*_):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, stop)
-    if not __debug__ or sys.argv[2:] not in ([], ["--paging"], ["--multi"]):
-        raise SystemExit("enable assertions, then use verify.py SERVER [--paging|--multi]")
+    if not __debug__ or sys.argv[2:] not in ([], ["--paging"], ["--multi"], ["--deadlock"]):
+        raise SystemExit("enable assertions, then use verify.py SERVER [--paging|--multi|--deadlock]")
     main(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) == 3 else None)

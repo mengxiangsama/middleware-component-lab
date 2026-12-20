@@ -30,6 +30,30 @@
     "evidence": ["labs/mysql-order-timeout/bounded_scan.py"]
   },
   {
+    "question": "未付单超时归还两种库存，另一条库存更新反向拿锁导致 PostgreSQL 40P01，能只补第二个 SKU 吗？",
+    "index_cues": ["关单库存逆序取锁", "关单40P01整单重试"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_deadlock.py"]
+  },
+  {
+    "question": "关单已经因为死锁回滚，退避这段时间付款成功，重新执行时会把货又加回去吗？",
+    "index_cues": ["关单死锁重试前已付款", "付款抢在关单重试之前"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_deadlock.py"]
+  },
+  {
+    "question": "同一笔待付款单连续死锁，定时关单重试次数耗完了，后面的到期单和这一笔分别怎么补？",
+    "index_cues": ["关单连续死锁耗尽", "死锁订单延后不挡续页"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_deadlock.py"]
+  },
+  {
+    "question": "PostgreSQL 到期关单中 55P03 和 40P01 都是锁冲突，为什么打开重试后锁超时直接延后，预留少一行却中止整页？",
+    "index_cues": ["关单锁超时与死锁区分", "关单缺行不做死锁重试"],
+    "scenarios": ["order-unpaid-timeout"],
+    "evidence": ["labs/postgres-order-timeout-close/README.md", "labs/postgres-order-timeout-close/paged_close.py", "labs/postgres-order-timeout-close/verify_deadlock.py"]
+  },
+  {
     "question": "两笔没付款的订单都占了 A 和 B，一笔先买 A、一笔先买 B，PostgreSQL 并发超时关单怎么避免交叉等待？",
     "index_cues": ["多商品关单明细顺序相反"],
     "scenarios": ["order-unpaid-timeout"],
