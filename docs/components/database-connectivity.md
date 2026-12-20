@@ -272,6 +272,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[商品调价与已受理重试](../scenarios/checkout-stock-reservation.md#sku-reprice-replay)：Java/JDBC 先查原回执，首次提交锁读报价和库存；调价后按原键回原订单、原价。
+
 [确认商品价](../scenarios/catalog-sku-price-publication.md#checkout-price-read-view)时不把当前版本与快照旧价拼在一起。[双连接实测](../../labs/mysql-sku-price-read-view/README.md)。
 
 [下单重试](../scenarios/checkout-stock-reservation.md#order-receipt-session-id)按会员与请求号找原单，不使用复用连接的旧自增号。[MySQL 实测](../../labs/mysql-order-receipt-session-id/README.md)。

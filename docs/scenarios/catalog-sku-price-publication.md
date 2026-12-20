@@ -81,3 +81,5 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的却是最新状态。一张报价不能用新版本号配旧价。原地更新价时，发布端先锁版本根行，同一事务切换；确认端也先锁该根行并锁读必要明细，核对已确认的版本和金额。不一致就重新报价。
 
 [接入](../../labs/mysql-sku-price-read-view/README.md) · [DDL](../../labs/mysql-sku-price-read-view/schema.sql) · [真实 MySQL 双连接断言](../../labs/mysql-sku-price-read-view/check.py) · [运行](../../labs/mysql-sku-price-read-view/verify.sh)。反例把版本 2 标成 ¥12；旧版与拼版均不落确认，正确版本 2 为 ¥15。本实验不含实际结算或锁超时。
+
+若顾客已受理但回包丢失，再下单前先区分原请求重试：[Java + MySQL 调价与原单回执](checkout-stock-reservation.md#sku-reprice-replay)核对同键只扣一次库存。

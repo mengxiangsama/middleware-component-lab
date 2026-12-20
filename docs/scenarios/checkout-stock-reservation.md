@@ -135,3 +135,11 @@ MySQL 的多表 UPDATE 对每个匹配目标行只写一次。两条 A 分别 2 
 复用 MySQL 连接时，`INSERT IGNORE` 插入 0 行不代表 `LAST_INSERT_ID()` 清空。按登录会员和原请求键查已保存订单并核对原内容；不要用连接状态作回执。存在更多唯一键或更新触发器时，不要照搬空更新。扣库存和外发仍需要各自的事务保证。
 
 [接入说明](../../labs/mysql-order-receipt-session-id/README.md) · [唯一键 DDL](../../labs/mysql-order-receipt-session-id/schema.sql) · [两条实际 MySQL 连接验证](../../labs/mysql-order-receipt-session-id/check.py) · [运行脚本](../../labs/mysql-order-receipt-session-id/verify.sh)。实测反例返回 A，按键后返回 B，换金额拒绝、跨会员独立；没有测 Hikari、扣库存或支付。
+
+<a id="sku-reprice-replay"></a>
+
+## 商品改价后第一次下单要重报价，已下单但丢回包怎么办？
+
+先按认证会员和原请求号读取已提交回执。相同内容回原订单与原价，改量或改报价拒绝；没有回执才[复核当前同版价格](catalog-sku-price-publication.md#checkout-price-read-view)及库存。标价为 ¥12 的旧请求先拒绝；顾客确认 ¥15 后可下单。涨到 ¥17 时，已受理请求回原单 ¥15，库存不再扣。新顾客带相同客户端键不会拿到他人的订单。
+
+[接入与命令](../../labs/mysql-checkout-price-replay/README.md) · [Java 与真实 JDBC 断言](../../labs/mysql-checkout-price-replay/Verify.java) · [表结构](../../labs/mysql-checkout-price-replay/schema.sql) · [启动脚本](../../labs/mysql-checkout-price-replay/verify.sh) · [隔离数据库](../../labs/mysql-checkout-price-replay/check.py)。2026-12-21，实测单 SKU、独立重连查原单和库存前后状态；不含真实断网、并发或支付。

@@ -11617,5 +11617,22 @@
       "labs/jdk-shipment-zip-directory/README.md",
       "labs/jdk-shipment-zip-directory/Verify.java"
     ]
+  },
+  {
+    "question": "Java/MySQL 结算时商品改价，未下单的旧报价和已下单但丢回包的请求分别怎么处理？",
+    "index_cues": [
+      "SKU从12涨到15后首次下单与已受理重试区别",
+      "MySQL改价后丢回复按原键不再扣库存"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-checkout-price-replay/README.md",
+      "labs/mysql-checkout-price-replay/Verify.java",
+      "labs/mysql-checkout-price-replay/schema.sql",
+      "labs/mysql-checkout-price-replay/verify.sh",
+      "labs/mysql-checkout-price-replay/check.py"
+    ]
   }
 ]
