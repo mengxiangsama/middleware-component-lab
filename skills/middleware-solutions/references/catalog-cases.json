@@ -11156,5 +11156,21 @@
       "labs/mysql-sku-price-read-view/check.py",
       "labs/mysql-sku-price-read-view/verify.sh"
     ]
+  },
+  {
+    "question": "切换 Redis 后活动缓存用 DUMP 和 RESTORE 0 恢复，到期还显示可领，怎样保留原截止？",
+    "index_cues": [
+      "Redis恢复活动展示缓存后到期仍提示可领",
+      "DUMP不含过期时间RESTORE保留绝对截止"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-promotion-cache-absttl/README.md",
+      "labs/redis-promotion-cache-absttl/capture.lua",
+      "labs/redis-promotion-cache-absttl/restore.lua",
+      "labs/redis-promotion-cache-absttl/verify.py"
+    ]
   }
 ]

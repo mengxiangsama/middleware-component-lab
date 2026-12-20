@@ -74,6 +74,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ## Redis
 
+[活动展示缓存](../scenarios/coupon-claim-quota.md#promotion-cache-absttl)恢复时保留绝对毫秒截止，不让旧展示在截止后仍显示可领。[双 Redis 实测](../../labs/redis-promotion-cache-absttl/README.md)。
+
 [奖励榜按资格取交集](../../labs/redis-award-eligibility-intersection/README.md)：Set 只过滤不加分，同版已封的空名单与缺键分别处理。人数没变也可能换人，确认席位前查[独立明细与 SQLite 唯一回执](../scenarios/leaderboard-award-cutoff.md#filtered-release)。需要继续发积分时查[名册封存、缓存重建和 PostgreSQL 逐人入账](../scenarios/leaderboard-award-cutoff.md#filtered-wallet)。
 
 业务问题入口：[Redis 挂了要重新登录吗](../scenarios/login-session-availability.md)，区分暂时不可用、会话丢失、恢复与退出重试。连接仍在却收不到回复时，见[鉴权读取超时与会话查空](../scenarios/login-session-availability.md#read-timeout)。退出后若 Redis 从旧 RDB 恢复，见[只保留仍有效的登录](../scenarios/login-session-availability.md#stale-rdb)和[同机 SQLite 核对实测](../../labs/redis-session-outage/README.md#stale-rdb)。

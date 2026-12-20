@@ -65,3 +65,11 @@
 - **展示。** 发布端每次变更都推进活动版本。[查询端](../../labs/memcached-coupon-expiry/campaign.py)从 SQLite 读取当前版本、启停和截止，按版本取文案。回填或命中后再次核对，期间变化就丢弃结果。旧键尚在也不能重开活动。代价是每次展示仍要读权威库，无法撤回已经返回的页面。
 - **领取。** 按账户与活动在同一写事务中先查回执。新领才查当前启停、截止和页面版本。写忙后原参数重试，停领拒绝新发，重开遇旧页需刷新确认。原成功请求仍可查回，已领券是否到期另查[券包展示](coupon-wallet-expiry.md)。多会员争最后一张按本页 MySQL 总量方案处理，活动复核需并入同一事务。
 - **复现。** 普通用户、Python 3.11+、SQLite 3.38+ 和编译工具，从仓库根运行 `bash labs/memcached-coupon-expiry/verify.sh`。[命令、输出与核账](../../labs/memcached-coupon-expiry/README.md#campaign-cache) · [时序断言](../../labs/memcached-coupon-expiry/verify_campaign.py)。2026-12-20 在 macOS arm64、Memcached 1.6.46、SQLite 3.50.4 实测。无版本键被写回后，停领重试仍只一张。第 3 版重开拒绝第 1 版页面，重读新规则后发第二张。另验自然截止与重开文件后重放。仅单机单文件、每人一张，未联调 MySQL 总量、真实客户端或跨机发布。
+
+<a id="promotion-cache-absttl"></a>
+
+## 活动展示缓存切换 Redis 后，到期了还提示能领？
+
+`DUMP` 不带截止时间，`RESTORE 0` 会变成长存键。恢复只对原本有期限的展示缓存，原子取原值与绝对毫秒截止，目标拒绝迟到包，并在不覆盖目标新缓存的前提下用 `ABSTTL` 保留原截止。提前撤券仍回权威版本；展示不能放行领券。
+
+[接入](../../labs/redis-promotion-cache-absttl/README.md) · [取值](../../labs/redis-promotion-cache-absttl/capture.lua) · [恢复](../../labs/redis-promotion-cache-absttl/restore.lua) · [双 Redis 断言](../../labs/redis-promotion-cache-absttl/verify.py)。同机两个真实进程核对到期、迟到和目标已有新值；未验集群或真实领券。
