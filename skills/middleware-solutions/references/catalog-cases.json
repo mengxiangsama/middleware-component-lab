@@ -10579,5 +10579,19 @@
       "labs/mysql-order-timeout-millisecond/check.py",
       "labs/mysql-order-timeout-millisecond/verify.sh"
     ]
+  },
+  {
+    "question": "Java 满减活动同时配置满 100.0 减 12 和满 100.00 减 18，怎么避免 TreeMap 按导入顺序改价？",
+    "index_cues": [
+      "Java满减100.0和100.00同门槛",
+      "TreeMap满减重复门槛拒绝整版"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/jdk-promotion-tier-conflict/README.md",
+      "labs/jdk-promotion-tier-conflict/Verify.java"
+    ]
   }
 ]

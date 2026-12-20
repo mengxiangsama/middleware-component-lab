@@ -49,3 +49,11 @@
 聚合结果有长度上限。真实 MySQL 8.0 把 `7,12345` 截成 `7,123` 时，后面仍是合法数字，按该串报价会错发给 123、漏掉 12345。范围应保存在关系表，用 `EXISTS` 按 SPU 逐行匹配后再合计；显式全场与空限品必须分开。怀疑旧串已截断时，需要可信原始范围，不用推测补齐。
 
 [依赖与 MySQL 命令](../../labs/mysql-coupon-scope/README.md#scope-concat) · [真实 SQL 对照](../../labs/mysql-coupon-scope/scope_concat_lab.py) · [关系报价](../../labs/mysql-coupon-scope/quote.sql)。本例只做报价，不覆盖核销、旧数据回填或线上配置。
+
+<a id="promotion-tier-conflict"></a>
+
+## 满减同一门槛写成 100.0 和 100.00，怎么避免改导入顺序就改价？
+
+同一活动、同一版本且按“只取最高已达门槛”计价时，先校验整版配置再替换。原始 BigDecimal 做哈希去重看数值和小数位，TreeMap 按数值排序却只保留一个键；不要用后到的行覆盖前一行。发布前统一人民币分位并拒绝重复，保留旧规则。不同活动、允许叠加或按最大减额的政策不是这种冲突。
+
+[接入与实测](../../labs/jdk-promotion-tier-conflict/README.md) · [可运行 Java](../../labs/jdk-promotion-tier-conflict/Verify.java)。真实 JDK 21 查看错误报价 ¥82/¥88，修正前旧版维持 ¥90，修正后同一 ¥100 报 ¥85；没有运行数据库或实际订单。

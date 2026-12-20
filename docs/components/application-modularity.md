@@ -16,6 +16,8 @@ Python 仓库服务可用 Wasmtime 加载一份 WebAssembly 报价规则，再�
 
 盲盒列表同时有公开活动价和会员券时，用一次请求生成的有效金额同时显示和排序，不拿零表示没查到券。[场景](../scenarios/box-list-price-view.md) · [Java 21 例程](../../labs/jdk-box-list-pricing/README.md) · [同路径 HTTP 响应](../../labs/jdk-box-list-pricing/README.md#http-personalized-response)
 
+整单满减发布前统一人民币分位，拒绝同版本重复定义同一门槛，错误配置不影响现行报价。[满减门槛冲突实测](../../labs/jdk-promotion-tier-conflict/README.md)。
+
 ## ArchUnit
 
 发货模块按 Web、应用、领域和存储分层时，可让应用只依赖领域端口，由存储适配器实现端口。在 JUnit 中用 ArchUnit 读取已编译的类、检查各层允许的访问。运行 [ArchUnit 发货模块分层](../../labs/archunit-shipment-layering/README.md)，核对正常查询返回 `READY`，以及绕过端口的调用被定位到实际方法。[ArchUnit 用户指南](https://www.archunit.org/userguide/html/000_Index.html)
