@@ -7308,3 +7308,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、Python 3.13.7、Prometheus 3.16.0、Alertmanager 0.35.0、SQLite 3.50.4。运行 `python3 -B labs/alertmanager-webhook/verify_roster_tickets.py` 完成[回环联调](../labs/alertmanager-webhook/README.md#approved-handover)。最终用例先等旧址的 503 实际可见，再加入新址。两地址一好一坏或两个都好时，各阶段告警起点不变，工单分别保持打开、待复核。批准源失效时收到恢复仍留单，最后仅余新址才用原始成功样本结单一次。七组规则、双源抓取、缺地址对照及 11 项接收和复核测试通过。合成名单和指标，未验真实伸缩、首次抓取错峰、合法多副本或外部值班系统。
 
 **检索与清理**　保留同期 JDBC 改价回执变更后复查 Skill 格式、链接、61 个场景和 1269 条标注。按流程区分换址工单、跨集群同名及发货计数冻结。未安装或调用客户端。测试进程已退出，专用发行包、工单库和临时目录已清理，未创建 Docker 资源或 JAR。
+
+## 2026-12-21 02:00（北京时间）· 首页 Unix 秒日报与连接时区
+
+- 选题：检查首页、组件、用户场景、近期提交与待办；访问教程主路径用 UTC DATETIME，销售日报另验金额。本轮补已有首页埋点以 Unix 秒存储时的迁移入口，直接对照原 FROM_UNIXTIME 会话依赖和名字时区缺失，保留登录去重及游客次数口径。[MySQL 日期时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [时区配置](https://dev.mysql.com/doc/refman/8.0/en/time-zone-support.html)。
+- 实测：OpenAI 云端 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46；`sh labs/mysql-home-visit-day/verify.sh` 与 `PYTHONOPTIMIZE=1 sh labs/mysql-home-visit-day/verify.sh`。UTC 会话旧报表为 2/2/0，+09 为 5/3/1；固定北京时间整数范围后均为 4 次 / 2 位登录用户 / 1 次游客。零点含、次日零点排除，默认实例名字时区缺规则得 NULL。
+- 范围：本地合成埋点和真实 MySQL，不包含采集完成度、Quick BI、ClickHouse 或历史时区规则。Skill 结构、原生发现正反例和检索回归通过（61 个索引场景、1270 条检查），未调用模型。
+- 清理：两次回环实例均退出，数据目录及本次发行包与依赖已删除。JAR 基线不变，无 Docker 和镜像，没有动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3386ec6d6bf9e920c424b5a445fea246c7d29945)。
