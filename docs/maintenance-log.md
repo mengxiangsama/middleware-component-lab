@@ -7300,3 +7300,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64 / Java 21.0.13.1 / Connector/J 8.4.0 / MySQL 8.0.46，运行 `sh labs/mysql-checkout-price-replay/verify.sh` 和 `LAB_JAVA_ASSERT=1 sh labs/mysql-checkout-price-replay/verify.sh`。¥12 旧请求不扣库存；¥15 受理一次；价变 ¥17 后在新 JDBC 连接拿原 ID 和 ¥15，库存 2 不变。换数量或报价拒绝；另一会员同键得独立 ¥17 订单，最终库存 1、两张回执。
 - 范围：真实 MySQL 和 JDBC、受控不交付响应；非断网实测，不含并发、生产登录、Spring/MyBatis、促销或支付。Skill 结构和原生发现正反例通过，目录检索回归通过（61 个索引场景、1266 条检查），未调用模型。
 - 清理：两个隔离 MySQL 正常退出，临时实例与 Connector/J JAR、发行包及依赖已删除，JAR 基线不变。无 Docker、无镜像；未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7effc53976a805072eaa9bc7a5764e63a00b163e)。
+
+## 2026-12-21 01:00（北京时间）· 订单实例换址后，告警消失却关不了工单
+
+**选题**　[独立批准名单](scenarios/order-service-monitoring.md#approved-handover)要求 B 在场，旧规则见任一目标成功便清警，工单却要唯一目标。回环复现旧址失败、新址成功以及两址均成功时告警和凭据同时为空。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4acb5a38f30be36c17716620fad61226bc4b3054)让告警复用当次的唯一抓取凭据。升级时[先保留地址标签](../labs/prometheus-rules/README.md#approved-handover)，否则单址成功也会保持未确认。
+
+**验证**　macOS 26.5 arm64、Python 3.13.7、Prometheus 3.16.0、Alertmanager 0.35.0、SQLite 3.50.4。运行 `python3 -B labs/alertmanager-webhook/verify_roster_tickets.py` 完成[回环联调](../labs/alertmanager-webhook/README.md#approved-handover)。最终用例先等旧址的 503 实际可见，再加入新址。两地址一好一坏或两个都好时，各阶段告警起点不变，工单分别保持打开、待复核。批准源失效时收到恢复仍留单，最后仅余新址才用原始成功样本结单一次。七组规则、双源抓取、缺地址对照及 11 项接收和复核测试通过。合成名单和指标，未验真实伸缩、首次抓取错峰、合法多副本或外部值班系统。
+
+**检索与清理**　保留同期 JDBC 改价回执变更后复查 Skill 格式、链接、61 个场景和 1269 条标注。按流程区分换址工单、跨集群同名及发货计数冻结。未安装或调用客户端。测试进程已退出，专用发行包、工单库和临时目录已清理，未创建 Docker 资源或 JAR。
