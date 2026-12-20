@@ -10356,5 +10356,20 @@
       "labs/mysql-visit-channel-rollup/check.py",
       "labs/mysql-visit-channel-rollup/verify.sh"
     ]
+  },
+  {
+    "question": "SQLite 发货批量登记 INSERT OR IGNORE 不报错却只存一半，怎样只允许原请求重试并拒绝坏件数？",
+    "index_cues": [
+      "SQLite发货INSERT OR IGNORE吞掉坏件数",
+      "SQLite发货整批指定请求键判重"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-targeted-replay/README.md",
+      "labs/sqlite-shipment-targeted-replay/schema.sql",
+      "labs/sqlite-shipment-targeted-replay/verify.py"
+    ]
   }
 ]

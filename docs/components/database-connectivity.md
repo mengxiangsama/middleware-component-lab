@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[发货整批登记定向判重](../../labs/sqlite-shipment-targeted-replay/README.md)：只针对原请求键忽略冲突并核对内容，坏件数或第二唯一键错误整批退回。
+
 [提前停领与旧页面重试](../scenarios/coupon-claim-quota.md#campaign-cache)在同一文件中串行处理活动变更和领取，保留原请求回执。Memcached 只缓存版本对应的展示文案。
 
 [积分消费者离线后的核账](../scenarios/paid-order-reward.md#reward-audit)先按 JetStream 原发布范围读取，再用 SQLite 只读快照检查事件、订单、核查与隔离记录。另一个连接入账后，需要开启新快照复核。

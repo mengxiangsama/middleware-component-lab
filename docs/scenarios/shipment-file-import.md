@@ -269,3 +269,11 @@ JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信�
 底层文件指针可能预读到文件尾，不能当最后已登记位置。Go `csv.Reader.InputOffset()` 表示当前解析器读完一条记录的相对字节末端；重开后要加上初始绝对偏移。与密封文件版本和模板绑定，只有业务提交成功才采纳候选位置。真实 CRLF、多行中文备注，逐票重开得到 3 票 7 件；坏行不出新进度，同长度换原件拒绝。未联调数据库提交。
 
 [接入及运行](../../labs/go-csv-shipment-offset/README.md) · [解析和候选位置](../../labs/go-csv-shipment-offset/checkpoint.go) · [本地续读检验](../../labs/go-csv-shipment-offset/checkpoint_test.go)
+
+<a id="sqlite-targeted-replay"></a>
+
+## 重试没报错但发货批只存了一半，怎样拦下？
+
+要求本批全成全退时，不用 `INSERT OR IGNORE` 代表重试。SQLite 指定原请求键处理冲突，再核对原内容；坏件数、同键改内容和其他唯一键冲突都回滚本次新增。此前的合法记录不被覆盖。
+
+[接入与运行](../../labs/sqlite-shipment-targeted-replay/README.md) · [表定义](../../labs/sqlite-shipment-targeted-replay/schema.sql) · [两连接实测](../../labs/sqlite-shipment-targeted-replay/verify.py)：错误路径只存 1 票，正确路径坏批 0、修好 2、原样重投 0。本例仅验证本地 SQLite 登记，与上面的真实 XLSX 到 MySQL 不是一个入口。
