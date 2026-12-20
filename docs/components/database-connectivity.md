@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[发货文件日期](../scenarios/shipment-file-import.md#sqlite-calendar-date)按原始日历日验格式与日期往返，拒绝跨月归一和 CHECK 表达式为 NULL 的坏数据。[实测与回滚](../../labs/sqlite-shipment-calendar-date/README.md)。
+
 [打包台计划换班](../scenarios/warehouse-quota-reload.md#station-handover)在包裹写事务内核对班次，暂停期间双方均不能登记。[etcd 与 SQLite 联调](../../labs/etcd-packing-station-lease/README.md#station-handover)核对已提交包裹保留和旧任务拒写。
 
 [发货整批登记定向判重](../../labs/sqlite-shipment-targeted-replay/README.md)：只针对原请求键忽略冲突并核对内容，坏件数或第二唯一键错误整批退回。

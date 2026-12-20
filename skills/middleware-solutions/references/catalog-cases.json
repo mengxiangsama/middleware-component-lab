@@ -10725,5 +10725,20 @@
       "labs/jdk-promotion-tier-conflict/README.md",
       "labs/jdk-promotion-tier-conflict/Verify.java"
     ]
+  },
+  {
+    "question": "SQLite 导入发货文件后，2 月 30 日被记到 3 月，日期 CHECK 为 NULL 又放行，如何拦截并回滚整批？",
+    "index_cues": [
+      "SQLite发货二月三十日被转成三月",
+      "SQLite日期CHECK为NULL仍通过"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-calendar-date/README.md",
+      "labs/sqlite-shipment-calendar-date/schema.sql",
+      "labs/sqlite-shipment-calendar-date/verify.py"
+    ]
   }
 ]

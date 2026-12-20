@@ -277,3 +277,11 @@ JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信�
 要求本批全成全退时，不用 `INSERT OR IGNORE` 代表重试。SQLite 指定原请求键处理冲突，再核对原内容；坏件数、同键改内容和其他唯一键冲突都回滚本次新增。此前的合法记录不被覆盖。
 
 [接入与运行](../../labs/sqlite-shipment-targeted-replay/README.md) · [表定义](../../labs/sqlite-shipment-targeted-replay/schema.sql) · [两连接实测](../../labs/sqlite-shipment-targeted-replay/verify.py)：错误路径只存 1 票，正确路径坏批 0、修好 2、原样重投 0。本例仅验证本地 SQLite 登记，与上面的真实 XLSX 到 MySQL 不是一个入口。
+
+<a id="sqlite-calendar-date"></a>
+
+## 发货表写了 2 月 30 日，怎样拦截串到 3 月？
+
+交付格式确实是本地日历日时，保存原始文本，要求日期格式固定且规范化前后完全一致。SQLite 的 `CHECK` 接受 NULL 表达式，因此用 `date(原文, '+0 days') IS 原文` 配合 NOT NULL、格式与年份约束。坏行报错并回滚整批；不能自动把无效日期改到下月。带时间和时区的输入另用明确的转换规则。
+
+[接入和运行](../../labs/sqlite-shipment-calendar-date/README.md) · [DDL](../../labs/sqlite-shipment-calendar-date/schema.sql) · [真实 SQLite 小批回滚](../../labs/sqlite-shipment-calendar-date/verify.py)。宽松检查把 2026-02-30 归到 2026-03-02；严格约束拒绝错日和解析异常，修正后闰日与平年末日数量正确。未验证供应商原件或 MySQL。
