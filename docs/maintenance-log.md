@@ -7090,3 +7090,11 @@ OpenAI 云端 Debian 13 x86_64，Bash 5.2.37、GNU diffutils 3.10、coreutils 9.
 **验证**　macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Lucene 10.6.0 SmartCN。执行 `./mvnw -B -ntp -f labs/lucene-query-synonyms/pom.xml clean test`，分组 6 项、全套 21 项通过，备好依赖后离线复跑全套也通过。[接入与证据](../labs/lucene-query-synonyms/README.md#grouped-aliases)中普通装、旅行装、充电器命中 3、2、2 件。撤旅行组后为 3、1、2 件，原查询仍命中两件。候选索引只删旅行装一件仍被拒，确认撤组后才通过重验。独立副本运行接入片段，另三个副本分别去掉跨组货号核对、同版内容比较和换索引重验，对应断言均失败。仅验单 JVM 内存索引和合成目录，未验重启、多机同步、跨组共用货号或线上相关性。
 
 **检索与清理**　Skill 格式、链接、61 个场景及 1193 条标注用例通过。独立检索区分多组清单与九种搭配只批三种，另抽查门店报价被拒时的计次边界。未安装或调用客户端。本轮测试进程已退出，临时副本、独立 Maven 目录与构建产物均已清理。未创建 Docker 资源，复核时一项网络 ID 变化，未干预。
+
+## 2026-12-20 13:00（北京时间）· MySQL 未付款关单毫秒截止
+
+同步 main，读根 README、组件入口、Skill、近期提交与同库库存、定时扫描和 Broker 唤醒方案。选取整数秒差把未来 1ms 误作到期的未覆盖条件。参考 MySQL 8.0 日期时间函数及 8.0.46 官方实现。
+
+OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2；本轮固定依赖下载到隔离目录。运行 `sh labs/mysql-order-timeout-millisecond/verify.sh` 及 `PYTHONOPTIMIZE=1` 复跑。未到期 1ms 与 500ms 秒差均为零，错误能更新并回滚；直接比较前者提前 0 行、恰到期 1 行，重试不再变化，已付与跨店同号保持原状。仅真实数据库内合成条件，未测试并发、库存、支付渠道或调度。
+
+`git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1194 用例通过，未调用模型。停止并清理临时 MySQL、数据及本轮下载包与驱动；无残留进程、JAR 增量、Docker/镜像/容器或共享依赖缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5ea7eb02c1ff2f025e3b399fa873633ae65b7b5a)。
