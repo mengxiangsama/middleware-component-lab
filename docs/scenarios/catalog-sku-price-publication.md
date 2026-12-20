@@ -83,3 +83,11 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 [接入](../../labs/mysql-sku-price-read-view/README.md) · [DDL](../../labs/mysql-sku-price-read-view/schema.sql) · [真实 MySQL 双连接断言](../../labs/mysql-sku-price-read-view/check.py) · [运行](../../labs/mysql-sku-price-read-view/verify.sh)。反例把版本 2 标成 ¥12；旧版与拼版均不落确认，正确版本 2 为 ¥15。本实验不含实际结算或锁超时。
 
 若顾客已受理但回包丢失，再下单前先区分原请求重试：[Java + MySQL 调价与原单回执](checkout-stock-reservation.md#sku-reprice-replay)核对同键只扣一次库存。
+
+<a id="sku-price-edit-intent"></a>
+
+## 运营只改备注，不传价格为什么会把已发布价清空？
+
+如果这条编辑接口支持撤价，未传表示保留、JSON null 表示撤价、合法整数 0 表示明确零价；先查路径是否存在，再看原类型，不能用一个可空数字兼任。按 SKU 锁定读并核对预期版本，旧请求不会覆盖新版。撤价后读端仍[区分未定价与零](#nullable-price-dto)。
+
+[接入及命令](../../labs/mysql-sku-price-edit/README.md) · [JSON 路径及类型 SQL](../../labs/mysql-sku-price-edit/decode.sql) · [MySQL 事务和断言](../../labs/mysql-sku-price-edit/check.py) · [启动](../../labs/mysql-sku-price-edit/verify.sh)。2026-12-21 实测备注保留 1299 分，随后撤价为 NULL，设置后为 0；旧版本及坏值不能覆盖。未接运营 HTTP、缓存或权限系统。

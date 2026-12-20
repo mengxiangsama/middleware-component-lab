@@ -11782,5 +11782,21 @@
       "labs/duckdb-parquet-schema/README.md",
       "labs/duckdb-parquet-schema/test_required_fee.py"
     ]
+  },
+  {
+    "question": "商城运营只改备注却清空价格，MySQL 如何区分价格字段未传、明确撤价和 0 元？",
+    "index_cues": [
+      "改商品备注没传价格却清空已发布价",
+      "商品价格补丁区分缺字段显式null和零分"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/mysql-sku-price-edit/README.md",
+      "labs/mysql-sku-price-edit/check.py",
+      "labs/mysql-sku-price-edit/decode.sql",
+      "labs/mysql-sku-price-edit/verify.sh"
+    ]
   }
 ]
