@@ -7235,3 +7235,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。在线安装及本地 wheel 各完整运行一次 `sh labs/duckdb-first-payment-scopes/verify.sh`，另跑[最小接入片段](../labs/duckdb-first-payment-scopes/README.md#payment-owner)。只改商城付款 007 后，当天付费人数从 1 变 2，全站首付从 0 变 1，商城首付仍是 1。两连接核对旧快照，八批只读重开可复算。改回原号后迟到指令整批回滚，原号作废不复活。临时副本分别去掉修订号和同批作废检查，对应断言均失败。上游把 007 写成同账号同修订的 7 仍可能通过，须独立审批核对。仅单写合成输入，未验真实审批、MySQL 联调或 BI。
 
 **检索与清理**　Skill 格式、链接、锚点、61 个场景和 1245 条标注用例通过。独立检索区分单笔改号、整号合并、作废、实际退款和两端账号回访。未安装或调用客户端。测试进程均已退出，临时数据库、依赖、wheel 与对照副本均已清理。未创建 Docker 资源，核对时发现一个网络 ID 变化，未操作。
+
+## 2026-12-20 21:00（北京时间）· 续传返回 206，发货对账仍多出 800 分
+
+**选题**　Go 例原先只检查响应头，默认本机前缀完好。把首票的 120 分改成等长的 920 分，206 的版本、偏移和总长依然匹配。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9b2b4941efea34445ca226cebe7629f502825fe5)为[指定原件下载](scenarios/shipment-export-filter.md#pinned-download)补上整份内容核验、失败保留前缀和同名发布冲突处理。
+
+**验证**　macOS 26.5 arm64、APFS、Go 1.24.2。运行 `go -C labs/go-http-range-report-download test -count=1 -v`，另跑竞态检测十轮和 vet。[回环 HTTP 和文件核对](../labs/go-http-range-report-download/README.md#pinned-download)复现 55 字节错成 1,010 分，完好前缀 39 字节加尾段 16 字节恢复 210 分。另验短读、旧头新正文、换版 200、416 和重复下载。同进程两协程同版复用，异版一胜一冲突。临时副本只比长度会放行坏前缀，改用覆盖式改名会让成功者读到另一版。独立复跑 [Java NIO 单句柄](../labs/jdk-nio-report-snapshot/README.md)，Corretto 21.0.5 旧请求 1,200 分，新请求 8,500 分与 0 分。两例分开运行，未联调鉴权、对象存储、跨机发布或掉电恢复。
+
+**检索与清理**　Skill 格式、链接与锚点、61 个场景和 1249 条标注用例通过。独立检索能区分客户端续传、服务端换版、撤权、上传和原 Excel 重下。未安装或调用客户端。回环服务与测试进程均已退出，临时文件、对照副本和专用 Go 编译缓存已清理。未创建 Docker 资源，复核发现一个网络 ID 变化，未操作。
