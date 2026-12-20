@@ -7181,3 +7181,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　OpenAI 管理 Linux x86_64 / CPython 3.12.16，运行 `python3 -B labs/python-order-audit-integer-cents/verify.py` 及 `PYTHONOPTIMIZE=1 python3 -B labs/python-order-audit-integer-cents/verify.py`。精度 6 的 Decimal 合计误将 ¥10,000.01 算为与 ¥10,000.00 回执相符；预校验文本、转换整数分后发现 +1 分，回执修正才归零。有符号大额抵消不受输入顺序影响；坏金额和缺资料拒绝。仅算术合成夹具，不证明真实订单、行身份、数据库或支付接入。
 
 **检查与清理**　Skill 格式、项目发现正反例、61 个场景与 1223 条目录检查通过，未调用模型。无 Docker/镜像、无额外依赖、无新增 JAR；清除临时项目入口与运行目录，未改本地设备或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec6aeca0c02b1068d27937a1e5e4b04cd7e6335b)。
+
+## 2026-12-20 18:30（北京时间）· 券包一翻页就回到开头
+
+**选题**　[券包翻页](scenarios/coupon-wallet-expiry.md#bounded-refresh)已能识别失效的游标，但连续领券、用券会让页面反复重读首页。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cdb7b57641465e48180f44ec6ecf57d549693c05)将自动重读限制为每次主动打开、切换或手动刷新后一次。中途成功翻页不恢复次数。再次失效时清除旧结果，提示稍后手动刷新。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13/InnoDB。两次运行 `python3 -B labs/mysql-coupon-wallet-expiry/verify_docker.py` 验证最终代码。[回环 HTTP 证据](../labs/mysql-coupon-wallet-expiry/README.md#bounded-refresh)显示，第二次换券后页面暂停，迟到的 #52 未恢复。手动刷新三页得到 `[57,56,55,54,53]`，与主库逐项一致。切换历史后旧首页未覆盖 `[53,52,51]`。原到期、游标丢失和乱序回归通过。隔离副本误用手动刷新入口后，第二次冲突仍会自动刷新，断言捕获了这个错误。未验证手机界面、真实核销、跨节点或持续写入下的冻结快照。
+
+**检索与清理**　Skill 格式、链接与锚点检查通过，61 个场景、1227 条标注用例。按业务问题独立检索到暂停与恢复示例，另区分活动余量、结算过期与未付漏关。未安装或调用客户端。含原例、开发验证和对照在内的五个临时容器均已移除，镜像、容器、卷和网络与基线一致。测试进程已退出，临时依赖与副本已删除。
