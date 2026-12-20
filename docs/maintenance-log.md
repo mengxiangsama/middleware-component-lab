@@ -7323,3 +7323,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **联调**　macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。按[命令与输出](../labs/nats-jetstream-sqlite/README.md#reward-archive)运行。测试流把保留期和去重窗口同时缩短到一秒。实际等到两条原文均查不到，待处理归零，在线核查和迟到封存都失败。重开独立回执库，查到 B 在原区间缺席，C 已发布但未入账。C 单独修复重发两次只加 100 分，账本共 200 分。当前匹配无法证明原序号 2 被消费。仅用合成订单和同机单节点，未验真实审批、混批、异地灾备或断电。
 
 **回归与检索**　归档三项各跑三次，全包及竞态检测各 20 项顶层测试通过，`go vet` 和模块校验通过。分别移除文件回执核对、清单绑定、序号核对或改为覆盖旧件的四份错误副本均被测试拦截。Skill 格式、链接、61 个场景及 1273 条标注通过。按流程区分已付积分、未付到期提醒和人工补发，未安装或调用客户端。服务已退出，临时流、账本、归档副本和专用 Go 目录已清理，未创建 Docker 资源或 JAR。
+
+## 2026-12-21 03:00（北京时间）· SQLite 运单复查先定批再写
+
+- 选题：同步 main 并检查首页、SQLite 组件、快递查单、待办与近期提交。已有按原单查回执和防止换号重下；本轮核对离线待复查列表生成时，在同连接边扫边更新排序导致同票重复，属于实际查单之前的计划步骤。参考 [SQLite 隔离](https://sqlite.org/isolation.html)、[事务](https://sqlite.org/lang_transaction.html)和[官方 UPDATE 测试](https://github.com/sqlite/sqlite/blob/master/test/update.test)。
+- 实测：OpenAI 云端 Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.55.0，`python3 -B labs/sqlite-carrier-plan-scan/verify.py` 与 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-carrier-plan-scan/verify.py`。反例见 7、8、7；先固定列表与同库提交后只见 7、8；注入写入失败后优先级及回执皆未变。新连接重放原列表，新票 6 只进入次批。
+- 范围：真实 SQLite 临时文件，单写者、重连读取及事务回滚；没有真实承运商、HTTP、多写者或断电实测。Skill 结构、原生发现正反例和检索回归通过（61 个索引场景、1274 条检查），未调用模型。
+- 清理：两次运行的私有 SQLite 文件及目录均清理；JAR 基线不变，云端无 Docker，无镜像或共享缓存变动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd8d380c92fc1f08cefbdf6f1874da86ecfbba10)。
