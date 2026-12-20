@@ -7002,3 +7002,11 @@ OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、DuckDB 1.5.0，用本轮�
 **联调与回归**　macOS 26.5 arm64、OpenJDK 17.0.16、Python 3.13.7、curl 8.7.1、Wrapper 3.3.4、Maven 3.9.11。按[复现命令与报告](../labs/maven-wrapper-bootstrap/README.md#approved-zip)运行 verify.py、verify_ci.py 和 verify_preloaded.py。回环 403 一次即停，429、503、冷热缓存和坏 POM 回归通过。预置包无 curl 调用，改摘要和五种错误输入均拒绝，修复后新目录安装。空依赖库离线缺 clean 插件，未执行测试。联网准备后换独立安装、用户目录与工程，离线重跑 jsoup 1.24.1 供应商目录用例，Surefire 报告两项通过、零跳过。核对 CRATE-42 价格 29.90、PAD-08 价格 8.05、侧栏排除与描述清洗。仅同机 Maven 离线模式和合成 HTML，未测物理断网、跨机恢复或全仓离线构建。
 
 **检索与清理**　快进保留并发的 DuckDB 运费核账与索引后复测。Skill 格式、链接、61 个场景和 1159 条标注用例通过，独立检索区分 403、持续 429 和插件缺失。未安装或调用客户端。临时服务已退出，原包副本、解包目录、工程和私有依赖已清理。未创建 Docker 资源，观察到其他网络 ID 一增一减，未干预。
+
+## 2026-12-20 08:30（北京时间）· 到期关单死锁回滚后付款，还能归还库存吗？
+
+**选题**　[多商品关单](scenarios/order-unpaid-timeout.md#pg-deadlock)已经按 SKU 排序，待办仍缺另一条写入路径逆序取锁时的恢复。原分页器会把死锁抛给调用方。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3a29471d0f937f83cf20085974bfd9f604d9bc2e)保留默认行为，允许显式启用有限重试。只在整单回滚后退避，再按原截止点检查是否仍然待付。次数耗尽先处理其余候选，下轮从头补扫。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。运行 `sh labs/postgres-order-timeout-close/verify.sh --deadlock`，完整下载与两次预取复验一致。见[接入和核对结果](../labs/postgres-order-timeout-close/README.md#deadlock-retry)。观察到双向等待和关单方收到 40P01。D1 整单重试只还一次，D2 在两次尝试间付款，库存保持 12/23。D3 连续两次死锁，D4、D5 仍能关单，重扫 D3 后库存 16/28/33。D6 锁超时直接延后，缺行仍抛错。另验文档调用、原单 SKU、分页和多 SKU 回归。只在隔离实例控制检测时机，未测真实扣款、跨库、调度和高并发吞吐。
+
+**检索与清理**　Skill 文件格式、链接、61 个场景和 1163 条标注用例通过。独立检索区分扣库存、关单死锁、锁超时和关单后扣款，未安装或调用客户端。首次下载测试的本机进程记录中断，该次未计入结果，核对退出后重新下载实测。回环实例均退出，数据、发行包、解包目录、驱动和临时副本已清理。未创建 Docker 资源，其他网络 ID 一增一减，未干预。
