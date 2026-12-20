@@ -7189,3 +7189,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13/InnoDB。两次运行 `python3 -B labs/mysql-coupon-wallet-expiry/verify_docker.py` 验证最终代码。[回环 HTTP 证据](../labs/mysql-coupon-wallet-expiry/README.md#bounded-refresh)显示，第二次换券后页面暂停，迟到的 #52 未恢复。手动刷新三页得到 `[57,56,55,54,53]`，与主库逐项一致。切换历史后旧首页未覆盖 `[53,52,51]`。原到期、游标丢失和乱序回归通过。隔离副本误用手动刷新入口后，第二次冲突仍会自动刷新，断言捕获了这个错误。未验证手机界面、真实核销、跨节点或持续写入下的冻结快照。
 
 **检索与清理**　Skill 格式、链接与锚点检查通过，61 个场景、1227 条标注用例。按业务问题独立检索到暂停与恢复示例，另区分活动余量、结算过期与未付漏关。未安装或调用客户端。含原例、开发验证和对照在内的五个临时容器均已移除，镜像、容器、卷和网络与基线一致。测试进程已退出，临时依赖与副本已删除。
+
+## 2026-12-20 19:00（北京时间）· MySQL 验价格不混读快照
+**选题理由**　已有商品价整版发布与只读分页；补下单确认同时使用锁读与旧快照，拼出从未发布的版本与价格组合。[接入与例程](../labs/mysql-sku-price-read-view/README.md)。
+
+**实测**　OpenAI 管理 Linux x86_64，MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2。运行 `sh labs/mysql-sku-price-read-view/verify.sh` 与 `PYTHONOPTIMIZE=1 sh labs/mysql-sku-price-read-view/verify.sh`。两真实连接中，显式 RR 的旧事务先读 v1/1200；另一连接原子发布 v2/1500。旧事务锁读根行并普通查价得到错误 v2/1200；同一确认中锁读根及明细后，旧版和拼版均拒绝，最终只有 v2/1500 写回执。未测锁超时、真实连接池、库存或线上订单。
+
+**检查与清理**　Skill 格式、项目发现正反例、61 场景和 1228 条目录检查通过，未调用模型。临时数据库实例和数据、该轮下载的服务端/libaio/PyMySQL 已移除；无 Docker/镜像、无新 JAR，与基线一致，未触碰用户电脑或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/508dab2063c89f54b5dc7653b4ae52ae849dc26d)。
