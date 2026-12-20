@@ -7196,3 +7196,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　OpenAI 管理 Linux x86_64，MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2。运行 `sh labs/mysql-sku-price-read-view/verify.sh` 与 `PYTHONOPTIMIZE=1 sh labs/mysql-sku-price-read-view/verify.sh`。两真实连接中，显式 RR 的旧事务先读 v1/1200；另一连接原子发布 v2/1500。旧事务锁读根行并普通查价得到错误 v2/1200；同一确认中锁读根及明细后，旧版和拼版均拒绝，最终只有 v2/1500 写回执。未测锁超时、真实连接池、库存或线上订单。
 
 **检查与清理**　Skill 格式、项目发现正反例、61 场景和 1228 条目录检查通过，未调用模型。临时数据库实例和数据、该轮下载的服务端/libaio/PyMySQL 已移除；无 Docker/镜像、无新 JAR，与基线一致，未触碰用户电脑或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/508dab2063c89f54b5dc7653b4ae52ae849dc26d)。
+
+## 2026-12-20 19:00（北京时间）· 发货换机后两台都在线，250 毫秒目标仍然达标吗？
+
+**选题**　[发货调用耗时](scenarios/shipment-latency-slo.md#roster-handoff)原先只验固定两台。东仓换机后，发现配置可能仍指向旧进程，在线数和共同桶均正常。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e942d510f84081680e7cb13525ff8fcc3011b8f)为动态看板增加独立接单名单，按仓和实例核对，保留原有固定名单查询。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、Prometheus 与 promtool 3.16.0。两次运行 `python3 -B -u labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py`。[六阶段实测](../labs/prometheus-shipment-p95-bucket-merge/README.md#roster-handoff)中，名单接口返回 200 但停止确认、应采 c 却仍采 b 时，固定结果约 99.09%，动态比例留空。文件发现改为 c 后，等旧样本离开一分钟窗口，两次都在第 161 秒恢复到约 90.91%，低于 95%。十二组动态规则用例、固定目标缺桶与恢复、原 P95 通过。四项临时放宽校验的对照均误报达标。名单与耗时为合成输入，未接真实伸缩系统、发货服务或看板。
+
+**检索与清理**　快进保留并发的 SKU 价格读视图改动。Skill 格式、链接与锚点检查通过，61 个场景、1232 条标注用例。独立检索能区分耗时达标、发货成功率、全队 P95 与订单实例消失。未安装或调用客户端。含调试在内的四个 Prometheus 实例及回环端点均已退出，临时库、配置、工具与对照副本已移除。未创建 Docker 资源，复核发现一项网络 ID 变化，未操作。
