@@ -7330,3 +7330,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64 / CPython 3.12.16 / SQLite 3.55.0，`python3 -B labs/sqlite-carrier-plan-scan/verify.py` 与 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-carrier-plan-scan/verify.py`。反例见 7、8、7；先固定列表与同库提交后只见 7、8；注入写入失败后优先级及回执皆未变。新连接重放原列表，新票 6 只进入次批。
 - 范围：真实 SQLite 临时文件，单写者、重连读取及事务回滚；没有真实承运商、HTTP、多写者或断电实测。Skill 结构、原生发现正反例和检索回归通过（61 个索引场景、1274 条检查），未调用模型。
 - 清理：两次运行的私有 SQLite 文件及目录均清理；JAR 基线不变，云端无 Docker，无镜像或共享缓存变动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd8d380c92fc1f08cefbdf6f1874da86ecfbba10)。
+
+## 2026-12-21 04:00（北京时间）· 并行关单跳锁加坏单退避
+
+- 选题：检查首页、组件、近期提交、关单场景与待办。跳锁和持久化退避已有各自例程，不重做。补缺口：将两种失败在同一关单任务区分，真实验证临时跳过的支付锁不误计坏单，预留异常不会拖住正常单。参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+- 实测：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46。运行 `sh labs/mysql-order-timeout/verify.sh --parallel-retry` 正常及 `PYTHONOPTIMIZE=1`，并回归原 `--parallel` 和 `--backoff`。源连接实际锁住 1，第一轮跳过 1、坏单 2 退避到 1030、正常 3 还库存。解锁后补 1，不写失败记录；2 三次失败进人工，明确修复后同事务只归还一次。
+- 范围：真实 MySQL 行锁、保存点和事务，单机合成订单，无生产调度、支付渠道或高吞吐压测。Skill 结构、原生发现正反例及检索回归通过（61 个索引场景、1275 条检查），未调用模型。
+- 清理：所有隔离回环实例停止并删除，发行包和依赖删除，JAR 基线不变；云端无 Docker、无下载镜像，未清全局缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dab58256c9588b8acb5801832c1cf953ab3020f2)。
