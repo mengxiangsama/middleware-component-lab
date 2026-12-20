@@ -7258,3 +7258,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、scikit-learn 1.8.0、PyMySQL 1.1.2 和 MySQL 8.4.13。按[复现步骤](../labs/mysql-catalog-category-approval/README.md#ancestor-release)两次运行 `python3 -B labs/mysql-catalog-category-approval/verify_tree.py`。球星卡规则 8→9→10，确认等锁后被拒，移回仍需重做，玩具旧预览可用。新预览重送只写一次。另验整版回滚、同版冲突、两个叶子同步变更及迟到发布等锁后拒绝。SQLite 原审计与 MySQL 原确认回归通过。范围限固定小目录和合成商品，未验增删、规则继承、生产授权及分类质量。
 
 **检索与清理**　Skill 格式、链接、61 个场景和 1254 条标注用例通过。独立按流程检索，区分目录换挂、空号误连、Java 草稿和标题搜索。未安装或调用客户端。进程均退出，五个隔离 MySQL 容器、临时依赖与对照副本已清理，已有镜像保留。
+
+## 2026-12-20 22:00（北京时间）· SQLite 逐票费率匹配
+
+- 选题：已同步主分支并检查目录、场景和近期提交。库存触发器错列已有覆盖；发货对账已有按运单关联账单的示例，本轮补 SQLite 分别吞掉多匹配与缺价的本地费率封账问题。参考 [SQLite 表达式文档](https://sqlite.org/lang_expr.html#subquery_expressions)和[官方测试](https://github.com/sqlite/sqlite/blob/master/test/subquery.test)。
+- 实测：OpenAI 云端 Debian 13 x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-freight-rate-cardinality/verify.py` 和 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-freight-rate-cardinality/verify.py`。旧查询得 600/0/0 分，显式匹配核对拦截两价与缺价，原报表 1200/0/300 分保留；修正后模拟第三票写失败整批回滚，最终 900/0/400 分，真实零价与重复执行通过。
+- 验证范围：内存 SQLite 单连接发布事务，不含真实承运商、费率导入、多连接或生产封账。Skill 结构、发现正反例与目录回归通过（61 个索引场景，1255 条检查），未调用模型。
+- 清理：开跑记录 JAR 基线，未生成 JAR；云端无 Docker，未下载镜像。运行验证只用内存库，临时发现入口已移除；未动全局或共享缓存。详见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/eeed25877fcde8a4c530e9b17ede37c49ef02592)。
