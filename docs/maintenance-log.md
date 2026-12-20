@@ -7136,3 +7136,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **运行结果**　OpenAI 管理的 Linux x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-shipment-calendar-date/verify.py` 和 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-shipment-calendar-date/verify.py`。宽松检查将 2026-02-30 记为 2026-03-02，普通等式 CHECK 放过函数返回 NULL 的坏月份。固定格式、NOT NULL、日期往返检查阻止 10 种坏输入并整批回滚，旧票不受影响。修正后闰日 1 票、平年二月底 2 票，重复提交不增加数据。不含实际承运商文件、MySQL、并发和生产日报。
 
 **检查与清理**　Skill 格式校验、项目发现正反例、61 场景及 1208 条目录检查通过，无模型调用。内存库已关闭，临时项目入口和运行目录已清理；无 Docker、无下载镜像或依赖、无新增 JAR，和基线一致，未接触用户设备或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83e246ea9a559e78216d5ed4a26e74698c91c2c9)。
+
+## 2026-12-20 15:00（北京时间）· 同一商品两个缓存都命中，刷新后价格却回退
+
+**选题**　[公开价切换](scenarios/box-list-price-view.md#public-cache-pool)已有单网关慢回源晚写的对照，仍缺两台网关各选一版的证据。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2dfbf4d9831994bbe3ebe83d2b560952a3f710bf)复现 A 命中 ¥219 后 B 命中 ¥199，再由一个入口统一选版。发布前逐台绕过缓存核对报价，探测结果不写入缓存。
+
+**验证**　macOS 26.5 arm64、NGINX 1.28.0 三实例与 Python 3.13.7 回环 HTTP 报价源。[命令和输出](../labs/nginx-product-cache-lock/README.md#price-pool)记录普通模式两遍及优化模式一遍。B 仍能命中新价，回源却先缺版、再返回同版错价，两次均保留 17。修复后切到 18，再以 19 恢复旧价，每次跨两台读四次全部命中，未新增回源。分别移除禁止写入、绕过读取和键中版本的对照均暴露对应错误。复测原缓存锁开关、等待超时、锁龄晚写和推荐页版本键。只测同机单入口、一个合成商品和旧 worker 退出后的新读，未验证真实报价库发布、多入口或在途撤回。
+
+**检索与清理**　Skill 格式和链接、61 个场景和 1212 条标注用例通过。独立检索区分跨节点混价、同节点晚写、等锁超时和会员排序，未安装或调用客户端。实验进程已退出，临时配置、缓存、反例副本、源码包和编译目录已清理。未创建 Docker 资源，清点时网络 ID 一增一减，未操作。
