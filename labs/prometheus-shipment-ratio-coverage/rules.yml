@@ -1,119 +1,121 @@
 groups:
   - name: covered-shipment-ratio
     interval: 1m
+    # One shared roster target. All per-worker joins and warehouse totals
+    # retain cluster when supplied. Missing cluster keeps the legacy label set.
     rules:
       - record: warehouse:shipping:expected
-        expr: count by (warehouse) (shipment_expected_worker == 1)
+        expr: count by (cluster, warehouse) (shipment_expected_worker == 1)
       # One scrape stream per worker. Preserve the sample count, not a boolean.
       - record: warehouse_instance:shipping:scrapes2m
         expr: |
-          max by (warehouse, instance) (count_over_time(up{job="shipment"}[2m]) >= 2)
-          and on (warehouse, instance)
-            (count by (warehouse, instance) (count_over_time(up{job="shipment"}[2m])) == 1)
-          and on (warehouse, instance) (up{job="shipment"} == 1)
-          and on (warehouse, instance) (min_over_time(up{job="shipment"}[2m]) == 1)
+          max by (cluster, warehouse, instance) (count_over_time(up{job="shipment"}[2m]) >= 2)
+          and on (cluster, warehouse, instance)
+            (count by (cluster, warehouse, instance) (count_over_time(up{job="shipment"}[2m])) == 1)
+          and on (cluster, warehouse, instance) (up{job="shipment"} == 1)
+          and on (cluster, warehouse, instance) (min_over_time(up{job="shipment"}[2m]) == 1)
       # Exactly one success and one error stream, both present now and on every scrape.
       - record: warehouse_instance:shipping:paired2m
         expr: |
-          (count by (warehouse, instance) (
+          (count by (cluster, warehouse, instance) (
             count_over_time(shipment_requests_total{job="shipment"}[2m])
           ) == 2)
           # Instant lookback alone can match old labels outside this window.
-          and on (warehouse, instance) count_over_time(shipment_requests_total{job="shipment",result="success"}[2m])
-          and on (warehouse, instance) count_over_time(shipment_requests_total{job="shipment",result="error"}[2m])
-          and on (warehouse, instance) (shipment_requests_total{job="shipment",result="success"} >= 0)
-          and on (warehouse, instance) (shipment_requests_total{job="shipment",result="error"} >= 0)
-          and on (warehouse, instance) (
-            count by (warehouse, instance) (
+          and on (cluster, warehouse, instance) count_over_time(shipment_requests_total{job="shipment",result="success"}[2m])
+          and on (cluster, warehouse, instance) count_over_time(shipment_requests_total{job="shipment",result="error"}[2m])
+          and on (cluster, warehouse, instance) (shipment_requests_total{job="shipment",result="success"} >= 0)
+          and on (cluster, warehouse, instance) (shipment_requests_total{job="shipment",result="error"} >= 0)
+          and on (cluster, warehouse, instance) (
+            count by (cluster, warehouse, instance) (
               count_over_time(shipment_requests_total{job="shipment"}[2m])
-              == on (warehouse, instance) group_left warehouse_instance:shipping:scrapes2m
+              == on (cluster, warehouse, instance) group_left warehouse_instance:shipping:scrapes2m
             ) == 2
           )
       - record: warehouse:shipping:usable
         expr: |
-          count by (warehouse) (
+          count by (cluster, warehouse) (
             (shipment_expected_worker == 1)
-            and on (warehouse, instance) warehouse_instance:shipping:paired2m
+            and on (cluster, warehouse, instance) warehouse_instance:shipping:paired2m
           )
-          or on (warehouse) (0 * warehouse:shipping:expected)
+          or on (cluster, warehouse) (0 * warehouse:shipping:expected)
       - record: warehouse:shipping:coverage
         expr: warehouse:shipping:usable / warehouse:shipping:expected
       - record: warehouse:shipping:raw_success_ratio2m
         expr: |
           (
-            sum by (warehouse) (
+            sum by (cluster, warehouse) (
               rate(shipment_requests_total{job="shipment",result="success"}[2m])
-              and on (warehouse, instance) (shipment_expected_worker == 1)
+              and on (cluster, warehouse, instance) (shipment_expected_worker == 1)
             )
-            / sum by (warehouse) (rate(shipment_requests_total{job="shipment"}[2m])
-              and on (warehouse, instance) (shipment_expected_worker == 1))
+            / sum by (cluster, warehouse) (rate(shipment_requests_total{job="shipment"}[2m])
+              and on (cluster, warehouse, instance) (shipment_expected_worker == 1))
           )
-          and on (warehouse)
-            (sum by (warehouse) (rate(shipment_requests_total{job="shipment"}[2m])
-              and on (warehouse, instance) (shipment_expected_worker == 1)) > 0)
+          and on (cluster, warehouse)
+            (sum by (cluster, warehouse) (rate(shipment_requests_total{job="shipment"}[2m])
+              and on (cluster, warehouse, instance) (shipment_expected_worker == 1)) > 0)
       - record: warehouse:shipping:covered_success_ratio2m
-        expr: warehouse:shipping:raw_success_ratio2m and on (warehouse) (warehouse:shipping:coverage == 1)
+        expr: warehouse:shipping:raw_success_ratio2m and on (cluster, warehouse) (warehouse:shipping:coverage == 1)
       # Optional stricter view. The exporter subtracts classified outcomes from
       # independent completions in the same snapshot. Keep signed errors separate.
       - record: warehouse_instance:shipping:balanced2m
         expr: |
-          (count by (warehouse, instance) (
+          (count by (cluster, warehouse, instance) (
             count_over_time(shipment_result_gap{job="shipment"}[2m])
           ) == 1)
-          and on (warehouse, instance) warehouse_instance:shipping:paired2m
-          and on (warehouse, instance) (
-            max by (warehouse, instance) (count_over_time(shipment_result_gap{job="shipment"}[2m]))
+          and on (cluster, warehouse, instance) warehouse_instance:shipping:paired2m
+          and on (cluster, warehouse, instance) (
+            max by (cluster, warehouse, instance) (count_over_time(shipment_result_gap{job="shipment"}[2m]))
             == warehouse_instance:shipping:scrapes2m
           )
-          and on (warehouse, instance) (shipment_result_gap{job="shipment"} == 0)
-          and on (warehouse, instance) (min_over_time(shipment_result_gap{job="shipment"}[2m]) == 0)
-          and on (warehouse, instance) (max_over_time(shipment_result_gap{job="shipment"}[2m]) == 0)
+          and on (cluster, warehouse, instance) (shipment_result_gap{job="shipment"} == 0)
+          and on (cluster, warehouse, instance) (min_over_time(shipment_result_gap{job="shipment"}[2m]) == 0)
+          and on (cluster, warehouse, instance) (max_over_time(shipment_result_gap{job="shipment"}[2m]) == 0)
           # The extrema alone can ignore a NaN between valid samples.
-          and on (warehouse, instance) (sum_over_time(shipment_result_gap{job="shipment"}[2m]) == 0)
+          and on (cluster, warehouse, instance) (sum_over_time(shipment_result_gap{job="shipment"}[2m]) == 0)
       - record: warehouse:shipping:balanced_coverage2m
         expr: |
           (
-            count by (warehouse) (
+            count by (cluster, warehouse) (
               (shipment_expected_worker == 1)
-              and on (warehouse, instance) warehouse_instance:shipping:balanced2m
+              and on (cluster, warehouse, instance) warehouse_instance:shipping:balanced2m
             )
-            or on (warehouse) (0 * warehouse:shipping:expected)
+            or on (cluster, warehouse) (0 * warehouse:shipping:expected)
           ) / warehouse:shipping:expected
       - record: warehouse:shipping:verified_success_ratio2m
         expr: |
           warehouse:shipping:covered_success_ratio2m
-          and on (warehouse) (warehouse:shipping:balanced_coverage2m == 1)
+          and on (cluster, warehouse) (warehouse:shipping:balanced_coverage2m == 1)
       # Optional: one independent roster scrape, with a confirmation time and
       # declared size for each warehouse. Base rules match all expected workers,
       # so reject duplicates, invalid members and any other job writing them.
       - record: warehouse:shipping:roster_members
         expr: |
-          count by (warehouse) (
-            group by (warehouse, instance) (
+          count by (cluster, warehouse) (
+            group by (cluster, warehouse, instance) (
               shipment_expected_worker{job="roster",warehouse!="",instance!=""} == 1
             )
           )
-          == count by (warehouse) (shipment_expected_worker)
-          == max by (warehouse) (shipment_roster_declared_workers{job="roster"})
-          and on (warehouse) (count by (warehouse) (shipment_roster_declared_workers{job="roster"}) == 1)
-          and on (warehouse) (count by (warehouse) (shipment_roster_confirmed_timestamp_seconds{job="roster"}) == 1)
-          and on (warehouse) (
-            ((time() - max by (warehouse) (
+          == count by (cluster, warehouse) (shipment_expected_worker)
+          == max by (cluster, warehouse) (shipment_roster_declared_workers{job="roster"})
+          and on (cluster, warehouse) (count by (cluster, warehouse) (shipment_roster_declared_workers{job="roster"}) == 1)
+          and on (cluster, warehouse) (count by (cluster, warehouse) (shipment_roster_confirmed_timestamp_seconds{job="roster"}) == 1)
+          and on (cluster, warehouse) (
+            ((time() - max by (cluster, warehouse) (
               shipment_roster_confirmed_timestamp_seconds{job="roster"}
             )) >= 0) <= 90
           )
           # Require the same scrape as the sole roster target. Without stale
           # markers an instant selector could otherwise reuse old fields.
-          and on (warehouse) (
-            min by (warehouse) (timestamp(shipment_expected_worker{job="roster"}))
+          and on (cluster, warehouse) (
+            min by (cluster, warehouse) (timestamp(shipment_expected_worker{job="roster"}))
             == scalar(timestamp(up{job="roster"}))
           )
-          and on (warehouse) (
-            max by (warehouse) (timestamp(shipment_roster_declared_workers{job="roster"}))
+          and on (cluster, warehouse) (
+            max by (cluster, warehouse) (timestamp(shipment_roster_declared_workers{job="roster"}))
             == scalar(timestamp(up{job="roster"}))
           )
-          and on (warehouse) (
-            max by (warehouse) (timestamp(shipment_roster_confirmed_timestamp_seconds{job="roster"}))
+          and on (cluster, warehouse) (
+            max by (cluster, warehouse) (timestamp(shipment_roster_confirmed_timestamp_seconds{job="roster"}))
             == scalar(timestamp(up{job="roster"}))
           )
           and on () (count(up{job="roster"}) == 1)
@@ -122,22 +124,38 @@ groups:
       # errors. Even a failed scrape (up=0) is evidence of an extra identity.
       - record: warehouse_instance:shipping:unlisted2m
         expr: |
-          group by (warehouse, instance) (
+          group by (cluster, warehouse, instance) (
             present_over_time(up{job="shipment"}[2m])
             or present_over_time(shipment_requests_total{job="shipment"}[2m])
             or present_over_time(shipment_result_gap{job="shipment"}[2m])
             or present_over_time(shipment_expected_worker[2m])
           )
-          unless on (warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
+          unless on (cluster, warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
       - record: warehouse:shipping:roster_ready2m
         expr: |
           (
             (warehouse:shipping:roster_members > bool 0)
-            unless on (warehouse) warehouse_instance:shipping:unlisted2m
+            unless on (cluster, warehouse) warehouse_instance:shipping:unlisted2m
           )
-          or on (warehouse) (0 * warehouse:shipping:expected)
-          or on (warehouse) (0 * count by (warehouse) (warehouse_instance:shipping:unlisted2m))
+          or on (cluster, warehouse) (0 * warehouse:shipping:expected)
+          or on (cluster, warehouse) (0 * count by (cluster, warehouse) (warehouse_instance:shipping:unlisted2m))
       - record: warehouse:shipping:audited_success_ratio2m
         expr: |
           warehouse:shipping:verified_success_ratio2m
-          and on (warehouse) (warehouse:shipping:roster_ready2m == 1)
+          and on (cluster, warehouse) (warehouse:shipping:roster_ready2m == 1)
+      # The strict query only accepts an explicit cluster. An unassigned
+      # stream can belong to any cluster in that warehouse, even after retirement.
+      - record: warehouse:shipping:missing_cluster2m
+        expr: |
+          group by (warehouse) (
+            present_over_time(up{job="shipment",cluster=""}[2m])
+            or present_over_time(shipment_requests_total{job="shipment",cluster=""}[2m])
+            or present_over_time(shipment_result_gap{job="shipment",cluster=""}[2m])
+            or present_over_time(shipment_expected_worker{cluster=""}[2m])
+            or present_over_time(shipment_roster_declared_workers{job="roster",cluster=""}[2m])
+            or present_over_time(shipment_roster_confirmed_timestamp_seconds{job="roster",cluster=""}[2m])
+          )
+      - record: cluster_warehouse:shipping:success_ratio2m
+        expr: |
+          warehouse:shipping:audited_success_ratio2m{cluster!="",warehouse!=""}
+          unless on (warehouse) warehouse:shipping:missing_cluster2m

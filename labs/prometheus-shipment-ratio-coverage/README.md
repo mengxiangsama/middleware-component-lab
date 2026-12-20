@@ -2,11 +2,11 @@
 
 **解决什么业务问题？** 东仓两个进程分别成功 98/98 和 1/2，按请求量算是 99%。如果第二个进程还在运行，却漏报失败计数，抓取成功也可能算出 100%。需要让值班人员看到「采集不全」，同时保留其他仓的正常结果。
 
-**建议怎么使用？** 若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
+**建议怎么使用？** 多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
 
 ## 最小接入
 
-- 单一环境、单一集群。独立配置源为每个预期实例提供唯一的 `shipment_expected_worker{warehouse="east",instance="a"} 1`。名单抓取要保留成员的 `instance`，示例在可信名单任务上使用 `honor_labels: true`。不能从当前可达的目标反推名单。
+- 以下配置仅用于单一环境、单一集群。独立配置源为每个预期实例提供唯一的 `shipment_expected_worker{warehouse="east",instance="a"} 1`。名单抓取要保留成员的 `instance`，示例在可信名单任务上使用 `honor_labels: true`。不能从当前可达的目标反推名单。
 - 每个成员只有一条 `up{job="shipment",warehouse="east",instance="a"}`。在同一次抓取中，每次都暴露且只暴露以下两条标准浮点 Counter，无显式时间戳，无额外拆分维度。计数器从零开始，即使没有失败也要报零。仓和实例由抓取配置附加。
 
 ```text
@@ -201,3 +201,60 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_roster.py
 西仓各核对点均为 80%。另跑[漏报与补报](verify_live.py)及[冻结与补记](verify_frozen.py)，两条旧路径均在窗口恢复后显示 90%。单环境、单集群、身份不复用。若名单与发现共同漏掉从未采到的进程，或业务端和完成数一起冻结，仍可能漏判。未验证真实控制面、跨集群合并、通知和订单去重。
 
 参考 [PromQL 集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md)、[窗口和时间函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md)与[范围选择器](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md)。
+
+<a id="cluster-ratio"></a>
+## 发货进程跨集群重名，如何避免另一边替漏采的仓报满分？
+
+**解决什么业务问题？** 同一个采集服务看到蓝、绿两个集群。名单只要求 `blue/east/a`，只有 `green/east/a` 上报且每次都成功。[原单集群规则](https://github.com/mengxiangsama/middleware-component-lab/blob/cf640d26b66612e015e05817ca20967dcd40948a/labs/prometheus-shipment-ratio-coverage/rules.yml)按仓和进程匹配。把它用于以上输入，即便检查了名单时效和完成数，也会给东仓报出 100%。
+
+**建议怎么使用？** 一份独立名单服务覆盖所有集群时，在 [rules.yml](rules.yml) 里用集群、仓和实例三个标签核对身份，分别展示各集群的仓级比例。若完全没有集群维度，按[单集群名单方案](#roster-window)查询。仅需按流量加权时，先确认有其他采集完整性保障。参阅[场景选型](../../docs/scenarios/shipment-success-ratio.md#cluster-ratio)。
+
+### 在抓取配置和看板接入
+
+1. 给每个 `job_name: shipment` 目标配置来自可信发现源的 `cluster`、`warehouse`、`instance`。三个标签合起来唯一标识一个进程，窗口内不能复用身份。抓取所得的 `up`、两个结果 Counter 和差额 Gauge 必须使用相同的三元组。不要只给看板加集群变量。用上文[独立完成数](#counter-freeze)生成差额。每个实例仍要同时报告成功和失败，没有失败也报零。
+2. 共享的 `job_name: roster` 只抓一个可信名单端点，设置 `honor_labels: true` 保留成员的实例标签。按集群和仓分别提供成员、声明人数和确认时间。以下是蓝集群东仓一人的示意，最后的占位符必须替换成源端核实时间的 Unix 秒值。绿集群使用自己的标签和确认时间。
+
+```text
+shipment_expected_worker{cluster="blue",warehouse="east",instance="a"} 1
+shipment_roster_declared_workers{cluster="blue",warehouse="east"} 1
+shipment_roster_confirmed_timestamp_seconds{cluster="blue",warehouse="east"} <确认秒值>
+```
+
+3. 在 `rule_files` 中加载完整规则组，保留顺序。先对每条序列算 `rate`，再按集群和仓分别汇总。抓取次数、分类、完成差额和名单外进程的检查都保留集群。只有名单源自身的 `up` 仍在全局核对，因为这里只有一个共享端点。确认时间允许的年龄为 0 到 90 秒。
+4. 看板查询 `cluster_warehouse:shipping:success_ratio2m{cluster="blue",warehouse="east"}`，按集群和仓分图例。取值范围为 0 到 1。缺数据不补零也不连线。若要区分无流量和未知，先确认下表全部检查通过，再查该集群仓内总速率是否为零。
+
+| 观察 | 处理 |
+| --- | --- |
+| `warehouse:shipping:missing_cluster2m{warehouse="east"} == 1` | 在同仓最近两分钟出现过未标集群的目标、请求、差额、成员、人数或确认时间。无法归属，所有集群的东仓都停显。核对源标签并等旧样本离开，西仓独立计算。 |
+| `warehouse:shipping:coverage{cluster="blue",warehouse="east"} == 0`，绿侧出现 `warehouse_instance:shipping:unlisted2m` | 核对抓取与成员的完整三元组，不能借用另一个集群的同名样本。 |
+| `warehouse:shipping:roster_ready2m` 或 `warehouse:shipping:balanced_coverage2m` 不为 1 或缺失 | 分集群、仓确认名单时间、人数和分类差额。只在确认源和数据齐全后恢复。计数器重置由每条序列的速率函数处理。业务重试另算一次，修看板不能重发请求。 |
+
+**升级注意。** 原来的十四条规则仍用原指标名。输入带 `cluster` 时，输出会多出这一维，旧看板若仅按仓筛选，可能返回多条。核对告警及图例，不要将比例再相加或取平均。没有集群标签的旧部署仍可查 `warehouse:shipping:audited_success_ratio2m`。它不会阻止同仓混入无集群标签的其他进程，所以多集群选上面的严格查询。切换时先补全标签，保留空档直到旧样本离开窗口。
+
+### 复现及判断
+
+在仓库根运行，需要 Python 3.10+ 标准库和官方 [Prometheus 与 promtool 3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)，将两个可执行文件置于当前进程的 PATH。最后一条运行约两分半。脚本启动临时 TSDB、回环名单和业务端点，通过文件发现添加或移除目标。抓取及求值为一秒，保留两分钟窗口和 90 秒期限。默认规则文件仍每分钟求值。
+
+```sh
+promtool check rules labs/prometheus-shipment-ratio-coverage/rules.yml
+promtool test rules labs/prometheus-shipment-ratio-coverage/rules.test.yml labs/prometheus-shipment-ratio-coverage/roster.test.yml labs/prometheus-shipment-ratio-coverage/cluster.test.yml labs/prometheus-shipment-success-recording/rules.test.yml
+python3 -B labs/prometheus-shipment-ratio-coverage/verify_clusters.py
+```
+
+**2026-12-20 实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。旧版 14 条规则用同一错配输入单独求值并回环抓取，两次连续 HTTP 查询都得到东仓 1。新版 16 条规则检查通过。[固定序列](cluster.test.yml)另验蓝侧 297 次成功、3 次失败，结果 99%，绿侧 100%。补齐标签前、单侧确认过期、完成差额异常、不带集群的旧部署各有断言。
+
+[回环抓取与查询](verify_clusters.py)要求连续两次读到预期结果。下表是一次运行从轮询开始计算的时间，用来比对先后顺序。实际时间受调度影响。西仓在各观察点均为 80%。
+
+| 阶段 | 秒 | 蓝集群东仓 | 绿集群东仓 | 业务条件 |
+| --- | ---: | ---: | ---: | --- |
+| `mismatch` | 9 | 无 | 无 | 蓝有名单无抓取，绿有抓取无名单 |
+| `separate` | 18 | 0% | 100% | 两侧名单和目标齐全，分别全失败和全成功 |
+| `expired` | 20 | 无 | 100% | 只有蓝侧确认时间过期 |
+| `restored` | 22 | 0% | 100% | 蓝侧重新确认 |
+| `ambiguous` | 30 | 无 | 无 | 增加一个无集群标签的东仓目标，普通名单查询仍分别给出 0% 和 100% |
+| `retired` | 36 | 无 | 无 | 未标目标的当前抓取已消失，窗口中仍有样本 |
+| `clear` | 154 | 0% | 100% | 旧样本移出窗口 |
+
+复跑 [分类漏报](verify_live.py)、[计数冻结](verify_frozen.py)和[名单缩容](verify_roster.py)。前两项分别在第 129、131 秒恢复到 90%，第三项在第 152 秒确认离场样本已清空。以上均为真实 Prometheus 抓取合成 HTTP 端点。依赖正确的仓库标签、可信集群归属和唯一的名单源。未验证生产服务发现、多个独立名单源、跨集群总比例、所有来源同时漏登、实际看板或最终订单去重。
+
+[PromQL 匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [标签和范围选择](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md) · [抓取配置](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md) · [规则测试示例](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md)

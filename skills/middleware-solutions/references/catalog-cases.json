@@ -9104,6 +9104,30 @@
     "evidence": ["labs/hdrhistogram-replica-percentile/README.md", "labs/hdrhistogram-replica-percentile/Verify.java"]
   },
   {
+    "question": "东仓蓝集群的发货进程没被抓到，绿集群有一个同名进程全成功，为什么看板还能给蓝集群算出满分？",
+    "index_cues": ["发货跨集群同名进程", "另一集群替发货漏采报满分"],
+    "scenarios": ["shipment-success-ratio"],
+    "evidence": ["labs/prometheus-shipment-ratio-coverage/README.md", "labs/prometheus-shipment-ratio-coverage/cluster.test.yml", "labs/prometheus-shipment-ratio-coverage/rules.yml", "labs/prometheus-shipment-ratio-coverage/verify_clusters.py"]
+  },
+  {
+    "question": "两个集群都有东仓的 a 进程，一个全失败另一个全成功，仓库合看的时候怎样分别显示 0% 和 100%？",
+    "index_cues": ["发货成功率按集群和仓拆开"],
+    "scenarios": ["shipment-success-ratio"],
+    "evidence": ["labs/prometheus-shipment-ratio-coverage/README.md", "labs/prometheus-shipment-ratio-coverage/cluster.test.yml", "labs/prometheus-shipment-ratio-coverage/rules.yml", "labs/prometheus-shipment-ratio-coverage/verify_clusters.py"]
+  },
+  {
+    "question": "发货名单蓝集群的确认时间过期了，会把绿集群的成功率也清空吗？",
+    "index_cues": ["发货单个集群名单过期"],
+    "scenarios": ["shipment-success-ratio"],
+    "evidence": ["labs/prometheus-shipment-ratio-coverage/README.md", "labs/prometheus-shipment-ratio-coverage/cluster.test.yml", "labs/prometheus-shipment-ratio-coverage/rules.yml", "labs/prometheus-shipment-ratio-coverage/verify_clusters.py"]
+  },
+  {
+    "question": "发货监控有一台进程没带 cluster，移除目标后同仓两个集群的比例为什么还空着，西仓却没事？",
+    "index_cues": ["发货漏标集群后等待两分钟", "发货集群标签缺失按仓停显"],
+    "scenarios": ["shipment-success-ratio"],
+    "evidence": ["labs/prometheus-shipment-ratio-coverage/README.md", "labs/prometheus-shipment-ratio-coverage/cluster.test.yml", "labs/prometheus-shipment-ratio-coverage/rules.yml", "labs/prometheus-shipment-ratio-coverage/verify_clusters.py"]
+  },
+  {
     "question": "东仓失败进程缩容后从监控里消失，最近两分钟发货成功率立即显示 100%，要等多久才能信？",
     "index_cues": [
       "失败进程下线后发货成功率满分"
