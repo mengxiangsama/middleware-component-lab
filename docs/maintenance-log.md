@@ -7219,3 +7219,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　OpenAI 管理 Linux x86_64，两 Redis 7.4.12 实例从校验发行包编译、redis-py 5.2.1，使用回环 TCP。按例程运行 `python3 -B labs/redis-promotion-cache-absttl/verify.py <本轮 redis-server>`，另以 `PYTHONOPTIMIZE=1` 重跑。坏恢复 RESTORE 0 返回无截止 -1；正常恢复保留和源完全相同的绝对毫秒截止，到期后两边都返回 -2。在同机实际时钟下迟到快照拒绝，存在新值不覆盖，缺截止不回填。未验证真实活动、领券、集群或跨机时钟。
 
 **检查与清理**　Skill 格式、项目发现正反例、61 场景 / 1237 条目录通过，不调用模型。两个进程及本轮实例目录、Redis 源码与编译产物、单独下载的 redis-py 均移除；无 Docker、无新镜像或 JAR，与基线一致，不触碰用户电脑或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a5257bf81b19fa76a818e101ba96b8712b33cab8)。
+
+## 2026-12-20 20:00（北京时间）· 预留行数和总件数都对，超时关单也会退错库存
+
+**选题**　[多商品关单](scenarios/order-unpaid-timeout.md#pg-multi-sku)原来要求明细冻结。历史单可能缺行，也可能两行五件不变却把 A、B 的数量记错。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/41aa4e0fd8bd02dc985312365e39d97e3813b877)在 PostgreSQL 的[到期关单](scenarios/order-unpaid-timeout.md#pg-hold-receipt)中增加可选的逐行核对。冲突进入复核名单，核准仍完整占用且只缺行时才补回并复用原关单事务。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。两次运行 `sh labs/postgres-order-timeout-close/verify.sh --receipt`。[对照和输出](../labs/postgres-order-timeout-close/README.md#hold-receipt)显示基础例会把 A/B 还到 14/21，正确应为 12/23。对照回滚后，扩展拦下七单并续扫正常单，六次冲突修复均回滚。纯缺行单遇锁超时后重试，与扫描竞争仅归还一次。另一单超时重试时付款先提交，库存保持 15/24。等锁期间换错 SKU 的单仍待付，同页好单已关。另跑 `--paging`、`--multi`、`--deadlock` 及基础回归。凭据为合成数据，未验真实扣库、权限审批、支付渠道和跨库库存。
+
+**检索与清理**　Skill 格式、链接、锚点、61 个场景及 1241 条标注用例通过。独立检索能区分到期归还、下单争库存、已付款关闭和购物车改量。未安装或调用客户端。11 个回环数据库实例与测试进程均已退出，临时数据、驱动、解包目录和发行包 JAR 已清理。未创建 Docker 资源，复核发现一个网络 ID 变化，未操作。
