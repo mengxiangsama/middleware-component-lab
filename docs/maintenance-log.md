@@ -7337,3 +7337,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46。运行 `sh labs/mysql-order-timeout/verify.sh --parallel-retry` 正常及 `PYTHONOPTIMIZE=1`，并回归原 `--parallel` 和 `--backoff`。源连接实际锁住 1，第一轮跳过 1、坏单 2 退避到 1030、正常 3 还库存。解锁后补 1，不写失败记录；2 三次失败进人工，明确修复后同事务只归还一次。
 - 范围：真实 MySQL 行锁、保存点和事务，单机合成订单，无生产调度、支付渠道或高吞吐压测。Skill 结构、原生发现正反例及检索回归通过（61 个索引场景、1275 条检查），未调用模型。
 - 清理：所有隔离回环实例停止并删除，发行包和依赖删除，JAR 基线不变；云端无 Docker、无下载镜像，未清全局缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dab58256c9588b8acb5801832c1cf953ab3020f2)。
+
+## 2026-12-21 05:00（北京时间）· DuckDB 分仓运费缺必填列
+
+- 选题：同步 main 并核对实用场景、入口及近期提交。现有按名合并保留可选优惠、另有费率版次换单位；补每份运费必填列校验及空分片漏检，避免部分汇总替代已封账结果。[DuckDB 按名称合并](https://duckdb.org/2025/01/10/union-by-name) · [Parquet](https://duckdb.org/docs/1.5/data/parquet/tips) · [源仓库](https://github.com/duckdb/duckdb/tree/v1.5.0)。
+- 实测：OpenAI 云端 Debian 13 x86_64 / CPython 3.12.16 / DuckDB 1.5.0；`python3 -B labs/duckdb-parquet-schema/test_required_fee.py` 及 `PYTHONOPTIMIZE=1`。按名合并错例 2 行但仅合计 1200 分，空坏分片也无法靠数据 NULL 检出；逐份检查拒绝缺列、空分片缺列和实值 NULL，旧报表保持 1400 分，修复后 2100 分。已有 `test_fee_units.py` 回归通过。
+- 范围：真实本地 Parquet 和文件 DuckDB，未验证单位来源、对象存储、竞争发布或真实账单。Skill 结构、发现正反例和检索回归通过（61 个索引场景、1276 条检查），未调用模型。
+- 清理：测试 Parquet/数据库目录和私有依赖已移除；JAR 基线不变，云端无 Docker、无下载镜像、未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c83600a9ddb035831bf0813423356787084594f2)。
