@@ -7129,3 +7129,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4、真实 Parquet 与本地文件库。两次完整运行[收件与发布用例](../labs/duckdb-cohort-retention/verify_accounts.py)，并在独立库执行[调用片段和查询](../labs/duckdb-cohort-retention/README.md#account-map)。五条访问直接拿端内号对注册表只能匹配 2/3，核准后为 3/3。更正一条网页归属并换版后为 2/3，重开库仍能复核旧报的 3/3。另验同号冲突、漏映射、封空、少行拒发。原五个观察窗口、来源排期、注册换版、发布竞争与恢复均回归。映射用例只覆盖合成账号的 App 和网页 D30，未接真实身份服务、盘中换绑或 BI。
 
 **检索与清理**　Skill 格式、相关链接、61 个场景与 1207 条标注用例通过。按业务问题定位[账号映射](../labs/duckdb-cohort-retention/accounts.py)，另查注册日更正、缺网页和账号合并后的首付统计。未安装或调用客户端。临时库、Parquet、驱动与对照脚本均已清理。未创建 Docker 资源，清点发现网络 ID 有变化，未操作。
+
+## 2026-12-20 15:00（北京时间）· SQLite 发货日期拒绝串月
+**选题理由**　发货导入已有 Excel 文本编号、跨时区和整批回滚；补 SQLite 暂存中本地日历日的空值与非法日滚动。[可运行示例](../labs/sqlite-shipment-calendar-date/README.md)。
+
+**运行结果**　OpenAI 管理的 Linux x86_64，CPython 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-shipment-calendar-date/verify.py` 和 `PYTHONOPTIMIZE=1 python3 -B labs/sqlite-shipment-calendar-date/verify.py`。宽松检查将 2026-02-30 记为 2026-03-02，普通等式 CHECK 放过函数返回 NULL 的坏月份。固定格式、NOT NULL、日期往返检查阻止 10 种坏输入并整批回滚，旧票不受影响。修正后闰日 1 票、平年二月底 2 票，重复提交不增加数据。不含实际承运商文件、MySQL、并发和生产日报。
+
+**检查与清理**　Skill 格式校验、项目发现正反例、61 场景及 1208 条目录检查通过，无模型调用。内存库已关闭，临时项目入口和运行目录已清理；无 Docker、无下载镜像或依赖、无新增 JAR，和基线一致，未接触用户设备或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83e246ea9a559e78216d5ed4a26e74698c91c2c9)。
