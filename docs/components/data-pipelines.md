@@ -301,6 +301,10 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 承运商 XML 的纯文本运单元素可能含多个文本事件，用 `getElementText()` 完整读取并核对命名空间。运行 [StAX 运单字段](../../labs/jdk-stax-shipment-tracking/README.md)。
 
+## JDK ZIP
+
+[发货 ZIP 中央目录和逐表核对](../../labs/jdk-shipment-zip-directory/README.md)对照流式读全成员但尾部缺失，只在归档内容通过后替换旧报表。
+
 ## Python zipfile
 
 接收归档报表时先核对成员清单和唯一性，再用已核准成员读取。运行 [ZIP 发货报表成员验收](../../labs/python-zip-shipment-members/README.md)，看同名报表和多缺成员的拒绝。

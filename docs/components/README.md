@@ -277,6 +277,7 @@
 | [JDK Properties](data-pipelines.md#jdk-properties) | 按明确字符集读取配置并处理文件头。**本机实测** · [中文面单配置](../../labs/jdk-properties-shipment-charset/README.md)。 |
 | [Python ElementTree](data-pipelines.md#python-elementtree) | XML 流式事件、移除完成节点。**本机实测** · [发货 XML 整批验收](../../labs/python-elementtree-shipment-detach/README.md)。 |
 | [Java StAX](data-pipelines.md#java-stax) | XML 流式读取、文本节点和命名空间。**本机实测** · [运单文本完整性](../../labs/jdk-stax-shipment-tracking/README.md)。 |
+| [JDK ZIP](data-pipelines.md#jdk-zip) | 归档结构及逐表业务核对。**本机实测** · [发货 ZIP 尾部截断](../../labs/jdk-shipment-zip-directory/README.md)。 |
 | [Python zipfile](data-pipelines.md#python-zipfile) | 归档成员清单和同名冲突。**本机实测** · [发货 ZIP 入口验收](../../labs/python-zip-shipment-members/README.md)。 |
 | [Go bufio.Scanner](data-pipelines.md#go-bufioscanner) | 逐行读取、行大小上限与整份验收。**本机实测** · [发货文件拒绝部分结果](../../labs/go-scanner-shipment-report/README.md)。 |
 | [Go CSV](data-pipelines.md#go-encodingcsv) | 延迟消费的记录所有权。**本机实测** · [批量保留发货明细](../../labs/go-csv-shipment-row-reuse/README.md)。 |

@@ -11539,5 +11539,19 @@
       "labs/jdk-quote-timeout-callback/README.md",
       "labs/jdk-quote-timeout-callback/Verify.java"
     ]
+  },
+  {
+    "question": "Java 流式读取发货 ZIP 已拿到全部 CSV，但下载尾段断线，怎么在覆盖旧报表前验收？",
+    "index_cues": [
+      "Java发货ZIP读完所有CSV却缺中央目录",
+      "发货对账压缩包尾部截断不能覆盖旧报表"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/jdk-shipment-zip-directory/README.md",
+      "labs/jdk-shipment-zip-directory/Verify.java"
+    ]
   }
 ]

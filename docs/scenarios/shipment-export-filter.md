@@ -56,3 +56,11 @@
 离线 SQLite 缓存允许同包裹同毫秒有多个修订时，不用 MAX 时间配未聚合状态。按账户和业务截止取候选，每个包裹用「有效时间、来源修订」取最新**状态**后再筛可交接。没有可信修订次序的冲突不应自动放行。
 
 [SQLite 实测与命令](../../labs/sqlite-shipment-export-revision/README.md) · [导出 SQL](../../labs/sqlite-shipment-export-revision/export.sql) · [表定义](../../labs/sqlite-shipment-export-revision/schema.sql) · [运行断言](../../labs/sqlite-shipment-export-revision/verify.py)。实测 P1 作废后不再输出、P2 使用新文本号；与上文 MySQL 渠道和权限问题独立，不是实际承运商交接或历史快照。
+
+<a id="shipment-zip-directory"></a>
+
+## ZIP 里的发货表都读到了，为什么还不能发布？
+
+Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完整。先在目标目录暂存，用 ZipFile 再打开，并按独立清单核对成员清单和内容，通过才原子换版。已有 Python 链路可复用[成员核对](../../labs/python-zip-shipment-members/README.md)；需要端到端确认下载的是原成品时还应按[原对象整份核对](#pinned-download)比对可信摘要。
+
+[接入与命令](../../labs/jdk-shipment-zip-directory/README.md) · [Java 校验断言](../../labs/jdk-shipment-zip-directory/Verify.java)。2026-12-21 OpenJDK 21 Linux 实测：两张 CSV 可流式读取但 ZIP 缺中央目录，另测多交和金额更改均保留旧版；仅合格归档换到 900/400 分。无实际 HTTP、掉电或并发发布验证。
