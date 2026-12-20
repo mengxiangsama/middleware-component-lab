@@ -15,6 +15,8 @@
 | [同机多进程发布 YAML](#concurrent-publishers) | 共享本地目录，两个发布者可能同时基于同一版改动 | 独立候选目录，etcd 条件切换。落选或中断的候选不自动生效。 |
 | [etcd 发布回执](#publication-receipt) | 多位发布者或频繁换版，需要查某次编辑是否成功 | 生效键和回执同事务，压缩旧历史后仍可核对保留的回执。按[业务许可回收明细](#receipt-retirement)后仅保留编号标记。 |
 
+若配额正确，问题出在换班时接错包裹，按[在线注册](#etcd-packing-station-lease)和[在途登记](#station-handover)分别排查。
+
 使用 MySQL 管理跨连接的在途计划时，另看[旧版回收](#retention)和[进程异常退出后核对原尝试](#dispatch-recovery)。
 
 ## 在项目中接入
@@ -135,6 +137,16 @@ sh labs/pyyaml-warehouse-quota/verify-macos.sh
 
 ## 打包台下线仍能接单，换班后怎么防止旧进程删掉新注册？
 
-**如果配额没有错、但调度还找到旧进程，先检查在线键有没有丢租约。** 已有 etcd 时，把固定配额和带租约的在线键分开。首次登记检查键不存在；更新和换班用同一事务核对修改修订与原租约，再显式绑定正确租约。旧进程只能撤销自己的租约，不直接按台号删键。若旧进程还能写订单库，业务库也需自己的校验；这里不解决在途请求。
+**如果配额没有错、但调度还找到旧进程，先检查在线键有没有丢租约。** 已有 etcd 时，把固定配额和带租约的在线键分开。首次登记检查键不存在；更新和换班用同一事务核对修改修订与原租约，再显式绑定正确租约。旧进程只能撤销自己的租约，不直接按台号删键。若旧进程已拿到待办包裹，另看[业务库写入校验](#station-handover)。
 
 2026-12-18 用真实 etcd 3.6.8 单节点验证：普通 PUT 让 A 下线后仍可查；正确换班后，撤销 A 不影响 B，A 读到 B 的新修订也不能删。撤销 B 或等待 D 到期后看不到在线键，固定配额仍为 12。[最小接入和运行命令](../../labs/etcd-packing-station-lease/README.md) · [实际事务和断言](../../labs/etcd-packing-station-lease/verify.py)。
+
+<a id="station-handover"></a>
+
+## 打包台已换班，旧进程还拿着在途包裹，谁能写登记表？
+
+**让包裹库决定本次登记能否提交。** 只需停止向旧地址派新单时，用[在线键与租约](#etcd-packing-station-lease)。若进程已经拿到包裹，它可能在换班前查到自己在线，换班后才插入一个从未出现的包裹号。唯一键也挡不住这次写入。
+
+已有 etcd，且所有登记入口共用同一台机器的 SQLite 文件时，可以用[计划换班流程](../../labs/etcd-packing-station-lease/README.md#station-handover)。控制端先在 SQLite 暂停登记并保存下一代，再按原修订和租约切换在线键。核对目标后只启用这一代。打包端在同一写事务中核对派单时的代次、进程和租约，再登记包裹。先提交的保留，暂停后旧任务不能写。代价是切换期间两班都要等，证据不符要人工核查。若派单和登记只用一个业务库，可直接在该库串行交接，无需专门引入 etcd。
+
+[业务事务](../../labs/etcd-packing-station-lease/handover.py) · [启动与网关](../../labs/etcd-packing-station-lease/verify.py) · [并发和恢复断言](../../labs/etcd-packing-station-lease/verify_handover.py)。指定 `ETCD_BIN` 后执行 `python3 -B labs/etcd-packing-station-lease/verify.py --handover`。2026-12-20 在 macOS arm64 联调 etcd 3.6.8 与 SQLite 3.50.4。P1 属早班，P2 由晚班登记一次，P3 只接受重新上岗的 A，交接异常时 P4 未写入。只验计划交接。租约自然失效不会自动撤销库内权限，未验跨机接管、打印面单或实物出库。

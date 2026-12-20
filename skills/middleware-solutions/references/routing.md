@@ -172,6 +172,7 @@
 | 活动还差 0.004，为什么印尼语显示还差零，重发配置有用吗 | [请求金额和两位小数](../../../docs/scenarios/localized-promotion-template.md#request-amount) | 先看剩余金额原值和合法精度。区别于所有用户都漏了占位符、卡价入库时丢精度。不能据此判定发奖资格。 |
 | 活动文案在服务重启后退回旧版，或配置文件替换时进程中断 | [正式快照和跨 JVM 恢复](../../../docs/scenarios/localized-promotion-template.md#nacos-restart) | 先问本机正式文件能否保留。远端重发旧版和本地恢复旧备份的结果不同。单机文件锁不能协调跨机写入。 |
 | Nacos 活动提示已发布，横幅和详情仍是旧版，重订阅会回退吗 | [语言包整体验证与本地版本](../../../docs/scenarios/localized-promotion-template.md#nacos-listener) | 核对剩余金额和两个键。新订阅没有历史时不能靠本地序号防倒退。若问的是拣货中的仓区额度，查[配额版本](../../../docs/scenarios/warehouse-quota-reload.md)。 |
+| 打包台交班后早班还能写包裹、晚班重扫、交接丢回复 | [计划换班与登记事务](../../../docs/scenarios/warehouse-quota-reload.md#station-handover) | 区分[旧地址仍在线](../../../docs/scenarios/warehouse-quota-reload.md#etcd-packing-station-lease)与已接单后迟到写入。后者在包裹库核对代次。未覆盖失联自动停写。 |
 | 两仓文件只到一半、旧线程晚切换或一批多拣少拣 | [YAML 配额清单与请求快照](../../../docs/scenarios/warehouse-quota-reload.md#yaml-file-release) | 核对必填仓、各文件摘要和版本。进程内能拒绝迟到的旧版，新进程无法仅凭还原后的目录识别回退。区分 MySQL 引用回收和 Nacos 活动文案。 |
 | 两名发布者抢同版、配额候选已落盘、发布中断或获批文件损坏 | [同机发布与批准竞争](../../../docs/scenarios/warehouse-quota-reload.md#concurrent-publishers) | 发布者按业务版本和摘要隔离目录，比较编辑时的批准键修订。区分重载线程、拣货尝试号竞争和 MySQL 旧版引用回收。未验证跨机挂载。 |
 | 旧配额发布回执能否删除，回收许可撤销后重签还要防迟到任务吗 | [发布回执明细回收](../../../docs/scenarios/warehouse-quota-reload.md#receipt-retirement) | 先问审计与重试是否结束。etcd 压缩历史仍保留当前回执，回收明细只留标记。若要删的是在途拣货依赖的版本，查[MySQL 旧版引用](../../../docs/scenarios/warehouse-quota-reload.md#retention)。 |

@@ -55,7 +55,7 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 派单副本错过的 Watch 修订号已被压缩时，读取当前前缀快照并整体替换本地列表，再从快照修订号加一重建 Watch。运行 [etcd Watch 压缩恢复](../../labs/etcd-watch-compaction/README.md)，核对已经删除的 Worker 消失，以及读快照与开始 Watch 之间的写入仍能收到。
 
-[打包台在线注册换班](../scenarios/warehouse-quota-reload.md#etcd-packing-station-lease)：把配额和租约键分开，防止普通 PUT 脱离租约、旧进程把新班次删掉。见[运行示例](../../labs/etcd-packing-station-lease/README.md)。
+[打包台在线注册换班](../scenarios/warehouse-quota-reload.md#etcd-packing-station-lease)：把配额和租约键分开，防止普通 PUT 脱离租约、旧进程把新班次删掉。见[运行示例](../../labs/etcd-packing-station-lease/README.md)。若[旧进程已经拿到包裹](../scenarios/warehouse-quota-reload.md#station-handover)，用[SQLite 写事务](../../labs/etcd-packing-station-lease/handover.py)核对班次。
 
 ### 用 ModRevision 挡住迟到的打包路由更新
 

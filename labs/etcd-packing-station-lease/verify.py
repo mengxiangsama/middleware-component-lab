@@ -14,7 +14,7 @@ def encode(data):
     return b64encode(data.encode()).decode()
 
 
-def exercise(endpoint, member):
+def exercise(endpoint, member, *, handover=False):
     http = build_opener(ProxyHandler({}))
 
     def post(path, data):
@@ -70,6 +70,10 @@ def exercise(endpoint, member):
         row = record(key)
         return b64decode(row["value"]).decode() if row else None
 
+    if handover:
+        from verify_handover import verify
+        return verify(grant, revoke, put, record, change)
+
     config = "/packing/config/station-7"
     broken = "/packing/control/station-7"
     live = "/packing/live/station-7"
@@ -124,4 +128,6 @@ def exercise(endpoint, member):
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to execute verification assertions.")
-    main(exercise)
+    if sys.argv[1:] not in ([], ["--handover"]):
+        raise SystemExit("Usage: verify.py [--handover]")
+    main(lambda endpoint, member: exercise(endpoint, member, handover=bool(sys.argv[1:])))

@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[打包台计划换班](../scenarios/warehouse-quota-reload.md#station-handover)在包裹写事务内核对班次，暂停期间双方均不能登记。[etcd 与 SQLite 联调](../../labs/etcd-packing-station-lease/README.md#station-handover)核对已提交包裹保留和旧任务拒写。
+
 [发货整批登记定向判重](../../labs/sqlite-shipment-targeted-replay/README.md)：只针对原请求键忽略冲突并核对内容，坏件数或第二唯一键错误整批退回。
 
 [提前停领与旧页面重试](../scenarios/coupon-claim-quota.md#campaign-cache)在同一文件中串行处理活动变更和领取，保留原请求回执。Memcached 只缓存版本对应的展示文案。

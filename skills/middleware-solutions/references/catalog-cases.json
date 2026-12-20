@@ -8492,6 +8492,30 @@
     ]
   },
   {
+    "question": "打包台已经交给晚班，旧进程明明提前查了自己在线，为什么还能把一个新包裹写进去？",
+    "index_cues": ["打包台换班后旧进程仍能落库", "打包登记前先查在线仍接错单"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/etcd-packing-station-lease/README.md", "labs/etcd-packing-station-lease/handover.py", "labs/etcd-packing-station-lease/verify.py", "labs/etcd-packing-station-lease/verify_handover.py"]
+  },
+  {
+    "question": "早班最后一个包裹和换班抢写，哪些要保留，晚班再扫一次会不会重复登记？",
+    "index_cues": ["换班前已提交的包裹", "接班重扫同一包裹"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/etcd-packing-station-lease/README.md", "labs/etcd-packing-station-lease/handover.py", "labs/etcd-packing-station-lease/verify.py", "labs/etcd-packing-station-lease/verify_handover.py"]
+  },
+  {
+    "question": "打包台已经显示 B，换班请求却超时，怎样找回原计划，避免再次切换？",
+    "index_cues": ["打包台换班丢回包", "打包台暂停后恢复登记"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/etcd-packing-station-lease/README.md", "labs/etcd-packing-station-lease/handover.py", "labs/etcd-packing-station-lease/verify.py", "labs/etcd-packing-station-lease/verify_handover.py"]
+  },
+  {
+    "question": "打包台从 A 换到 B 又换回 A，上次 A 的迟到任务还能落库吗？",
+    "index_cues": ["打包台同名进程换代"],
+    "scenarios": ["warehouse-quota-reload"],
+    "evidence": ["labs/etcd-packing-station-lease/README.md", "labs/etcd-packing-station-lease/handover.py", "labs/etcd-packing-station-lease/verify.py", "labs/etcd-packing-station-lease/verify_handover.py"]
+  },
+  {
     "question": "打包台下线仍能接单，打包台租约换班旧进程删新注册怎么处理？",
     "index_cues": [
       "打包台下线仍能接单",
