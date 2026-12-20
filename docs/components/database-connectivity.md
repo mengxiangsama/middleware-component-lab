@@ -274,6 +274,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[到期扫描跳锁配合坏单退避](../scenarios/order-unpaid-timeout.md#mysql-parallel-retry)：不把其他事务持锁记成业务失败，正常订单继续关。
+
 [首页访问 Unix 秒的业务日边界](../scenarios/visit-pv-uv.md#epoch-home-day)：会话时区不参与日期筛选，零点附近的访客口径保持一致。
 
 [商品调价与已受理重试](../scenarios/checkout-stock-reservation.md#sku-reprice-replay)：Java/JDBC 先查原回执，首次提交锁读报价和库存；调价后按原键回原订单、原价。

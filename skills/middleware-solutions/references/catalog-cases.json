@@ -11752,5 +11752,21 @@
       "labs/sqlite-carrier-plan-scan/README.md",
       "labs/sqlite-carrier-plan-scan/verify.py"
     ]
+  },
+  {
+    "question": "MySQL 订单补扫遇到第一单被锁、第二单少预留，怎么不阻塞第三单，也不把占锁误当坏单？",
+    "index_cues": [
+      "MySQL关单锁住第一单坏单第二单仍能关第三单",
+      "到期补扫跳锁与库存异常持久退避一起用"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/mysql-order-timeout/README.md",
+      "labs/mysql-order-timeout/retry_scan.py",
+      "labs/mysql-order-timeout/parallel_retry.py",
+      "labs/mysql-order-timeout/verify.sh"
+    ]
   }
 ]

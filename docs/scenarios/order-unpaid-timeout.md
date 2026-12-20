@@ -256,3 +256,11 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变为 0，不适合作到期判定。使用同精度的可信 UTC 时间直接比较，候选和写入都核对截止，且仍需重查付款。
 
 [运行与证据](../../labs/mysql-order-timeout-millisecond/README.md) · [条件 SQL](../../labs/mysql-order-timeout-millisecond/close.sql) · [临界断言](../../labs/mysql-order-timeout-millisecond/check.py) · [隔离启动](../../labs/mysql-order-timeout-millisecond/verify.sh)。实测早 1 毫秒不能关，恰好到期才关；仅验证毫秒条件，不替代上文的库存和并发事务。
+
+<a id="mysql-parallel-retry"></a>
+
+## 到期第一单被锁、第二单预留缺失，怎么让第三单继续关？
+
+两个失败原因要分开。补扫先读有上限的候选；在每个短事务里按订单主键跳过已有行锁，并复核到期和退避。被跳过的单不记失败，下轮再找；已确认预留缺行的单回退业务写入并持久化退避，正常单继续完成。单 worker 可用[单独退避](#一张坏单反复失败按批扫描总卡在开头)；只想绕过占锁且数据可信，使用[快速领取](#mysql-parallel-close)。
+
+[接入与命令](../../labs/mysql-order-timeout/README.md#parallel-retry) · [组合断言](../../labs/mysql-order-timeout/parallel_retry.py) · [事务](../../labs/mysql-order-timeout/retry_scan.py) · [启动](../../labs/mysql-order-timeout/verify.sh)。真实 MySQL 8.0.46：锁住的 1 没失败标，异常 2 进入退避，3 关单还库存；锁释放后 1 可关，核准修复后 2 只还一次。未接外部支付和调度服务。

@@ -17,12 +17,16 @@ def candidates(conn, cutoff, now, limit):
         ORDER BY o.expires_at,o.id LIMIT %s""", (cutoff, now, limit))]
 
 
-def attempt(conn, oid, cutoff, now, closer=attempt_close):
+def attempt(conn, oid, cutoff, now, closer=attempt_close, *, skip_locked=False):
     conn.begin()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT status,expires_at FROM shop_order WHERE id=%s FOR UPDATE", (oid,))
+            lock = "FOR UPDATE SKIP LOCKED" if skip_locked else "FOR UPDATE"
+            cur.execute("SELECT status,expires_at FROM shop_order WHERE id=%s " + lock, (oid,))
             row = cur.fetchone()
+            if row is None and skip_locked:
+                conn.rollback()
+                return "skipped_or_missing"
             if row is None or row[0] != "PENDING" or row[1] > cutoff:
                 conn.rollback()
                 return "not_due"

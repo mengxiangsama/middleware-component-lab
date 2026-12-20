@@ -126,3 +126,15 @@ python3 -B labs/mysql-order-timeout/verify_docker.py
 | 旧单已关闭但两条预留都未释放 | 重试没有增加库存，核查清单仍能找到 |
 
 本轮未复跑 Linux 8.0.46 下载启动流程、消息代理或真实支付。8.0.46 的原始记录保留在前文。参考 [PyMySQL execute](https://github.com/PyMySQL/PyMySQL/blob/v1.1.2/pymysql/cursors.py)、[InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.4/en/innodb-error-handling.html)和[触发器行为](https://dev.mysql.com/doc/refman/8.4/en/trigger-syntax.html)。
+
+<a id="parallel-retry"></a>
+
+## 跳过付款锁时，也要把坏单退避记到库里
+
+**解决什么问题？** 订单 1 正被另一事务锁住，订单 2 缺原预留，订单 3 正常。旧的并行领取和坏单退避分别验证过；组合时不能把锁跳过记成坏单，也不能让坏单把正常订单挡在批首。
+
+**怎么使用？** 一轮先读有界未完成候选，按 [`attempt(..., skip_locked=True)`](retry_scan.py) 逐笔开短事务，锁目标订单后重查状态和重试记录。锁未取得或行不存在只表示本次没接手，不修改订单、库存或失败记录。预留不完整才回退业务写入再写退避；数据库未知异常整体回滚并向上抛出。恢复时仍按原始预留，不猜库存。MySQL 负责读锁、状态、库存和退避事务；应用任务负责再次调度、超时以及人工核对。
+
+仓库根运行 `sh labs/mysql-order-timeout/verify.sh --parallel-retry`，依赖 Linux x86_64 非 root、Python 3、curl 与 dpkg-deb，启动校验过的隔离 MySQL 8.0.46。2026-12-21 云端用三个操作连接与独立观察连接验证：第一轮跳 1、退避 2、成功关闭 3；解除锁后 1 只加一次库存，2 三次失败人工处理，经修复恢复后也只加一次。两张正常单及修复单库存各从 7 到 10。
+
+本例候选上限按扫描的行数，不是保证处理数。若整页都锁住，增加一轮内有界翻页或分片，下一轮重新覆盖旧边界，不能保存永久游标。另设总轮次时限和最老待关单监控；未验多 SKU 主链之外的锁等待、分布式调度、外部支付或吞吐。参考 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
