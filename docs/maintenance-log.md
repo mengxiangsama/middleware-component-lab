@@ -7018,3 +7018,11 @@ OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、DuckDB 1.5.0，用本轮�
 OpenAI 云电脑 Debian 13 x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46。运行 `sh labs/mysql-visit-channel-rollup/verify.sh` 及 `PYTHONOPTIMIZE=1` 复跑，均通过；使用本轮隔离下载的固定 MySQL、libaio 与驱动。GROUPING=0 的真未知 2 次/1 人/1 次未登录，GROUPING=1 的总计 7 次/2 人/2 次未登录。直接加渠道 UV 错为 4；只筛未知时总计覆盖筛选范围，另一店隔离、半开窗右端排除、无数据无行。不含采集端、Quick BI、跨店身份或生产压测。
 
 `git diff --check`、Skill 格式、空目录与项目发现、61 场景 1164 用例通过，无模型调用。临时 mysqld、数据目录、下载包和驱动、发现链接和空目录清理，无残留进程；JAR 与基线相同，无 Docker/镜像/容器或共享缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c8bf327a7ac097efd9c06cabafd459202c4c5035)。
+
+## 2026-12-20 09:00（北京时间）· 为晚来的签约店留下两次询价机会
+
+**选题**　[多入口报价](scenarios/quote-request-quota.md#reserved-shop)原有单店上限，仍可能被几家店合用完账号总量。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6c3661fc0401cc98ce6cee14f068639770f7a4e5)在同一固定窗口核对指定门店尚未使用的保底，允许它竞争公共部分。若不愿留空额度，继续用普通双层计数。
+
+**验证**　macOS 26.5 arm64、JDK 17.0.16、Maven 3.9.11、Redisson 4.8.0 与 Valkey 8.1.12。[命令与断言](../labs/redisson-shared-rate/README.md#reserved-shop)覆盖保底 5 项和模块共 24 项，均通过。60 秒窗内三个普通店经两入口并发 12 次，3 次到达合成供应商，晚来的 A 再获 2 次。A 先来最多用 3 次，供应商返回 503 也算一次。5 秒换版场景中，调高 A 的单份计数后，D 从 429 变为 503，换窗后恢复到 200。只测单节点、同一 JVM 两个 HTTP 入口的出站许可，未测真实计费、成功率保证、多店或滑动窗保底。
+
+**检索与清理**　Skill 格式、链接和 61 个场景的 1168 条标注用例通过。独立检索区分供应商失败、保底拒绝和滚动限流，另查仓区拣货配额与结算询价超时。未安装或调用客户端。本轮测试进程均已退出，已清理临时 Valkey、源码包、编译目录与 JAR。未创建 Docker 资源，复核时发现一项网络 ID 更替，未操作。
