@@ -99,3 +99,11 @@
 合并的是同授权、同报价输入的只读请求。上游到期退役第 1 次后，第 2 次已登记。旧回包按业务键直接删除，会让第三个等待者误以为没有在途查询。用 `ConcurrentHashMap.putIfAbsent` 登记，用 `remove(key, owner)` 只退役或完成自己的 Future；等待者的一次局部超时只改自己的副本。
 
 [实测、接入与命令](../../labs/jdk-quote-flight-ownership/README.md) · [Java 断言](../../labs/jdk-quote-flight-ownership/Verify.java)。合成报价下对照发起分支 3 次与 2 次，修订 2 保持 1200 分。未发出实际 HTTP；单请求取消和传输预算仍需看[代理联调](#proxy-abort)。
+
+<a id="quote-timeout-callback"></a>
+
+## 一笔运费超时后写审计，其他结算也收不到超时怎么办？
+
+**把慢审计移出 Future 的同步完成回调。** 结果只代表本次报价，接口回复不等慢审计；用显式的专用执行器处理审计阶段，定义队满和失败处理。即使查询没有合并，超时的执行线程仍可能共享。已有共享查询则同时保留各调用方自己的等待副本；传输和执行器另有独立预算。
+
+[接入、运行和边界](../../labs/jdk-quote-timeout-callback/README.md) · [真实 JDK 计时及对照断言](../../labs/jdk-quote-timeout-callback/Verify.java)。OpenJDK 21.0.13.1 实测，同步审计卡住后另一笔 25 ms 定时在观察 350 ms 后仍未完成；隔离后审计未释放，另一笔已报超时。无 HTTP 或审计服务联调。

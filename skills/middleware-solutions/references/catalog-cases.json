@@ -11525,5 +11525,19 @@
       "labs/sqlite-freight-rate-cardinality/README.md",
       "labs/sqlite-freight-rate-cardinality/verify.py"
     ]
+  },
+  {
+    "question": "Java 结算运费超时后同步写审计，另一订单的 orTimeout 也不触发，如何隔离？",
+    "index_cues": [
+      "Java运费超时回调阻塞其他请求计时",
+      "CompletableFuture超时审计别占定时线程"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/jdk-quote-timeout-callback/README.md",
+      "labs/jdk-quote-timeout-callback/Verify.java"
+    ]
   }
 ]

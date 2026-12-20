@@ -609,6 +609,8 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 ## JDK CompletableFuture
 
+[隔离结算询价的慢超时回调](../../labs/jdk-quote-timeout-callback/README.md)：不在定时线程同步写审计，保护其他独立请求的预算。
+
 [搭配 ConcurrentHashMap 清理在途询价](../../labs/jdk-quote-flight-ownership/README.md)：上游截止后另起一轮，旧回包须按原 Future 条件删除，不能删新一轮。
 
 [首个有效承运商报价](../../labs/jdk-first-valid-carrier-quote/README.md)：区分 anyOf 的首个完成和首个已校验成功；失败的线路不拦备用报价。
