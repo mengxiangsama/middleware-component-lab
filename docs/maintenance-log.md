@@ -7273,3 +7273,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、Maven 3.9.11、Resilience4j 2.4.0、HttpClient 5.6.5、Bucket4j 8.23.0。[运行命令和回环记录](../labs/resilience4j-thread-pool-shipments/README.md#budgeted-retry)涵盖 OpenJDK 17.0.16 与 21.0.5 各 22 项，17 另复跑，原门店限流 3 项通过。退避中新单先得 1750 分，有额度时原单补查得 1850 分。另验令牌耗尽与补足、队满、取消、等待后时间不足、第二次 503 停止。临时副本忽略扣额失败时 2 个令牌发出 3 次，去掉租连接后的取消检查会让已取消的请求挤掉新单。只测单 JVM 和合成报价，未接真实供应商、账单、浏览器或跨实例配额，不能撤回已发送的请求。
 
 **检索与清理**　Skill 格式、链接、61 个场景和 1259 条标注用例通过。独立检索区分主动补查、默认重发、共享额度和创建运单结果未知。未安装或调用客户端。进程已退出，本轮构建目录、JAR、私有 Maven 依赖、Wrapper、对照副本及临时源码已清理。未创建 Docker 资源，清点发现网络 ID 一增一减，均未触碰。
+
+## 2026-12-20 23:00（北京时间）· JDK 结算询价的超时回调
+
+- 选题：同步 main，核对项目入口、组件、相关教程与近期提交。已有共享报价副本、首个有效报价及回环取消；本轮补独立 Future 也可能由共享超时线程完成，阻塞回调拖住另一张结算单。查阅 [JDK 21 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CompletableFuture.html) 和 [OpenJDK Delayer 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/util/concurrent/CompletableFuture.java)。
+- 实测：OpenAI 云端 Debian 13 x86_64 / OpenJDK 21.0.13.1。运行 `timeout 20 java labs/jdk-quote-timeout-callback/Verify.java` 两次、`timeout 20 java -ea labs/jdk-quote-timeout-callback/Verify.java` 一次。同步回调进入后，独立 B 的 25 ms 超时在额外观察 350 ms 后仍等待；放开后报超时。专用执行器对照中，B 在 A 的审计停住期间已报超时。真实定时器、锁存器模拟慢审计，无 HTTP、池满或生产负载。
+- Skill 结构、原生发现正反例和目录回归通过（61 个索引场景，1260 条检查），未调用模型。基线 JAR 不变，云端没有 Docker，未下载镜像；Java 源文件运行无落盘产物，临时发现入口已移除，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d49174a2a13ea21689eed61037cc994e8aa01f8b)。
