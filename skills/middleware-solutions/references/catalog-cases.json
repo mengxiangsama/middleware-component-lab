@@ -11634,5 +11634,49 @@
       "labs/mysql-checkout-price-replay/verify.sh",
       "labs/mysql-checkout-price-replay/check.py"
     ]
+  },
+  {
+    "question": "独立审批和采集名单都需要订单 B。旧址 503、新址 200，为什么告警已经消失，工单却查不到恢复证据？",
+    "index_cues": [
+      "订单批准名单未变换址后告警提前消失",
+      "订单实例新址成功旧址失败却无恢复凭据"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/README.md",
+      "labs/prometheus-rules/roster-authority.yml",
+      "labs/prometheus-rules/roster-authority.test.yml",
+      "labs/alertmanager-webhook/verify_roster_tickets.py"
+    ]
+  },
+  {
+    "question": "订单服务批准名单恢复后，同一实例两个地址都能抓到，待复核工单能否关闭？等只剩新地址后怎么核对？",
+    "index_cues": [
+      "双源核准订单实例两址全绿仍待复核",
+      "订单工单只剩新址后核对抓取时间"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/roster_tickets.py",
+      "labs/alertmanager-webhook/verify_roster_tickets.py"
+    ]
+  },
+  {
+    "question": "订单服务升级批准名单规则后仅一个地址且 up 为 1，但一直待确认。少了抓取地址标签有影响吗？",
+    "index_cues": [
+      "订单批准名单升级后缺抓取地址标签"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/prometheus-rules/verify_authority.py",
+      "labs/prometheus-rules/roster-authority.test.yml"
+    ]
   }
 ]

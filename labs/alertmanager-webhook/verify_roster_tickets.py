@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 from roster_tickets import TARGET, UNKNOWN, confirmed, reconcile, record
 from verify_tickets import HOST, QuietHandler, manager, opener, require, wait_up
 from verify_coverage import A, B, endpoint, prometheus, publish
-from verify_authority import frame
+from verify_authority import TARGET_RELABEL, frame
 
 
 SOURCE = "orders-authority-local"
@@ -84,6 +84,53 @@ def observe(url, valid, expected, alerts, differences=0, check_c=False):
     raise TimeoutError((actual, valid, expected, alerts))
 
 
+def overlap(root, url, db, a, b, replacement, phase):
+    """Keep the episode and ticket unchanged until a single target succeeds."""
+    def active_since():
+        with opener.open(url + "alerts", timeout=3) as response:
+            alert, = json.load(response)["data"]["alerts"]
+        labels = alert["labels"]
+        require((labels["alertname"], labels["instance"], alert["state"]) == (TARGET, B, phase),
+                labels)
+        require("scrape_target" not in labels, labels)
+        return alert["activeAt"]
+
+    since, before = active_since(), state(db)
+    old, new = [f"{HOST}:{server.server_port}" for server in (b, replacement)]
+    groups = [
+        {"labels": {"instance": A}, "targets": [f"{HOST}:{a.server_port}"]},
+        {"labels": {"instance": B}, "targets": [old, new]},
+    ]
+    draft = root / "targets.tmp"
+    draft.write_text(json.dumps(groups), encoding="utf-8")
+    draft.replace(root / "targets.json")
+
+    pairs = [("0", "1"), ("1", "1")]
+    if phase == "firing":
+        # Retire both addresses only after both fail. Staleness is per series.
+        pairs.append(("0", "0"))
+    for old_status, new_status in pairs:
+        for server, value in ((b, old_status), (replacement, new_status)):
+            if value == "1":
+                server.failing.clear()
+            else:
+                server.failing.set()
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            rows = result(url, 'up{job="orders",instance="orders-b"}')
+            values = {x["metric"]["scrape_target"]: x["value"][1] for x in rows}
+            if len(rows) == 2 and values == {old: old_status, new: new_status}:
+                break
+            time.sleep(.3)
+        else:
+            raise TimeoutError(values)
+        observe(url, 1, {A}, {(TARGET, phase)})
+        require(active_since() == since, "episode restarted")
+        require(reconcile(db, SOURCE, url) == 0 and state(db) == before, "ambiguous recovery")
+        print(f"PASS B up={old_status}/{new_status}, same {phase}, no B proof, ticket {before[-1][1]}",
+              flush=True)
+
+
 def main():
     events = Queue()
     roster, approved = [8, A, B], [8, A, B]
@@ -91,12 +138,13 @@ def main():
         root = Path(tmp)
         db = root / "tickets.sqlite"
         a, b = stack.enter_context(endpoint()), stack.enter_context(endpoint())
+        replacement = stack.enter_context(endpoint())
         live = stack.enter_context(endpoint(lambda: frame(*roster)))
         authority = stack.enter_context(endpoint(lambda: frame(*approved)))
         port = stack.enter_context(receiver(db, events))
         alerting = stack.enter_context(manager(root, port))
         publish(root, {A: a, B: b})
-        config = f"""
+        config = f"""{TARGET_RELABEL}
   - job_name: orders-roster
     static_configs:
       - targets: ["{HOST}:{live.server_port}"]
@@ -115,6 +163,16 @@ def main():
         require(state(db) == [(B, "open", None, None)], state(db))
         print("PASS B firing via Alertmanager, one open ticket", flush=True)
 
+        # The two scrapes are independent. Make the failed target visible first.
+        b.failing.set()
+        publish(root, {A: a, B: b})
+        wait_up(url, {A: 1, B: 0})
+        observe(url, 1, {A}, {(TARGET, "firing")})
+        overlap(root, url, db, a, b, replacement, "firing")
+        publish(root, {A: a})
+        wait_up(url, {A: 1})
+        observe(url, 1, {A}, {(TARGET, "firing")})
+        require(events.empty(), "unexpected delivery before approval failure")
         authority.failing.set()
         end = expect(events, TARGET, "resolved")
         require(first["alerts"][0]["startsAt"] == end["alerts"][0]["startsAt"], "episode")
@@ -125,6 +183,8 @@ def main():
         require(reconcile(db, SOURCE, url) == 0, "closed on resolved")
         print("PASS approval HTTP 503, B still absent, B resolved, unknown pending, review held",
               flush=True)
+        b.failing.clear()
+        replacement.failing.clear()
         publish(root, {A: a, B: b})
         wait_up(url, {A: 1, B: 1})
         observe(url, 0, set(), {(UNKNOWN, "pending")}, differences=2)
@@ -155,14 +215,16 @@ def main():
         observe(url, 1, {A}, {(TARGET, "pending")})
         require(reconcile(db, SOURCE, url) == 0 and state(db)[1] == pending, "closed on roster")
         print("PASS wrong member rejected; roster recovered but B HTTP 503, review held", flush=True)
-        b.failing.clear()
+        overlap(root, url, db, a, b, replacement, "pending")
+        publish(root, {A: a, B: replacement})
         wait_up(url, {A: 1, B: 1})
         observe(url, 1, {A, B}, set())
         require(reconcile(db, SOURCE, url) == 1, "missing positive evidence")
         final = state(db)
         require([row[:2] for row in final] == [(None, "ended"), (B, "closed")], final)
         require(final[1][3] > final[1][2] == pending[2], "old scrape")
-        raw, = result(url, 'up{job="orders",instance="orders-b"}[20s]')
+        address = f"{HOST}:{replacement.server_port}"
+        raw, = result(url, 'up{job="orders",instance="orders-b",scrape_target="' + address + '"}[20s]')
         success = [stamp for stamp, value in raw["values"] if value == "1"]
         require(final[1][3] in success, "proof does not match a real successful scrape")
         print("PASS ticket evidence matched a raw up=1 scrape timestamp", flush=True)

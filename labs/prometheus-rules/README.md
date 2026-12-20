@@ -232,7 +232,7 @@ PASS prod retired: valid zero, stage still expects A, alerts=0
 **同样数量不证明是同一份名单。** 单场景中，采集作业可能把已批准的 A/B 读成 A/C，核验时间又很新。建议从独立审批面取得当前版号和精确成员，用双向集合差找多报、漏报；两边都健康且范围一致才判断目标抓取覆盖。两份必须独立，不能用同一缓存生成两个接口。固定实例且不动态调整时，用[固定名单](#orders-coverage)更简单。
 
 1. 给同一环境分别抓 `orders-roster` 与 `orders-authority`，后者应读真正已批准的发布记录。均用[原快照指标格式](#roster-snapshot)，再加 `orders_roster_revision 8`。每个 job 只允许一个源，revision 是可精确表示的正整数（最多 2^53）；指标时钟必须可信。滚动更新时能短暂不一致，不发虚假的实例缺报。
-2. 只装 [roster-authority.yml](roster-authority.yml) 的覆盖告警，别并载旧的同作用域覆盖告警。规则先对两侧健康、新鲜、唯一及数量分别校验，再比较版号和精确成员。按指标 `order_instance` 做双向 `unless`；相同数量但身份不同仍无效。已审批与实报共同报空才是已知空，单边抓取失败仍是未知。
+2. 先给业务目标[添加抓取地址标签](#approved-handover)，再只装 [roster-authority.yml](roster-authority.yml) 的覆盖告警，别并载旧的同作用域覆盖告警。规则先对两侧健康、新鲜、唯一及数量分别校验，再比较版号和精确成员。按指标 `order_instance` 做双向 `unless`；相同数量但身份不同仍无效。已审批与实报共同报空才是已知空，单边抓取失败仍是未知。
 3. 查 `orders:roster_authority_valid`（0/1）、`orders:roster_members_mismatch:count`、两侧 `up` 和 revision。不一致的来源告警持续两分钟后触发；名单恢复才对确实缺少的业务实例单独计时。差集为零只代表可见样本身份没有差集，不代替健康或版本。此规则不能发现两端共同回退且时间也被错更新；实际要结合可信的审批版本存储及独立回档防护。
 4. [运行配置与断言](verify_authority.py)给出三个抓取作业。多环境仍用[分环境核对](#roster-environment)，如需合并语义要按各环境分别校验，本例不直接组合。
 
@@ -248,6 +248,31 @@ python3 -B labs/prometheus-rules/verify_authority.py
 官方资料：[PromQL 集合运算](https://prometheus.io/docs/prometheus/latest/querying/operators/#logical-set-binary-operators) · [规则单测](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)。
 
 **订单工单的恢复凭据。** [动态名单告警投递和复核](../../docs/scenarios/order-service-monitoring.md#roster-ticket)使用同组新增的 `orders:approved_target_success_seconds`。核准名单有效、该实例仍在名单且只有一个目标并采集成功时，记录原始抓取时间。2026-12-18 在 macOS arm64 上用 Prometheus/promtool 3.16.0 验证旧样本时间不会随规则求值更新。见[规则样本](roster-authority.test.yml)和[工单实测](../alertmanager-webhook/README.md#roster-ticket)。
+
+<a id="approved-handover"></a>
+## B 换地址，告警为什么先于工单恢复？
+
+**解决什么业务问题？** 两个名单源都批准 A、B，每个逻辑实例只应有一个抓取地址。B 旧址报 503，新址返回 200。旧规则从应到集合里扣掉任意成功的 B，工单却要求只有一个 B。于是值班页看不到 B 的告警，也查不到可用的恢复凭据。
+
+**建议怎么使用？** 在一个环境、一个集群内，按逻辑实例保持告警，用当前这次求值产生的[抓取凭据](roster-authority.yml)判定能否解除实例告警。若允许同号多副本并存，应先定义副本标识和应到数。多个集群集中求值见[分集群规则](#roster-cluster)，那份规则没有双源审批与工单联调。
+
+### 先改抓取配置，再切换规则
+
+将下面的地址映射加到 `orders` 作业的 `relabel_configs`，放在地址改写之后。保留发现层提供的稳定 `instance`，从实际抓取地址另取 `scrape_target`。参见[完整测试配置](verify_authority.py)和[官方重标记配置](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md)。
+
+```yaml
+relabel_configs:
+  - source_labels: [__address__]
+    target_label: scrape_target
+```
+
+1. 先查 `up{job="orders",scrape_target=""}` 应为空，再逐台比对 `up{job="orders"}` 与发现层的地址。缺少地址标签时，即便只有一条成功序列，新规则也不确认。迁移时等旧标签序列退出，评估新增时序和地址可见范围，再换用上节同一个规则文件。
+2. 两名单一致有效且 B 仍须在场时，先数 B 的**全部**可见 `up` 序列。仅有一条、有地址且值为 1 时，记录原始采样时间。按顺序在同一组内求值，实例告警只扣除当次写出的记录。地址只用于区分序列，不进告警标签，避免换址重置两分钟计时。
+3. 查 `orders:roster_authority_valid`、`up{job="orders",instance="orders-b"}`、`ALERTS{alertname="OrdersApprovedTargetUnconfirmed",instance="orders-b"}` 及 `orders:approved_target_success_seconds{instance="orders-b"}`。重叠时对照发布单核实要保留的地址，修正发现配置后再等抓取。若名单失效，转[未知告警和复核流程](../alertmanager-webhook/README.md#roster-ticket)，不能据实例告警消失关工单。
+
+**2026-12-21 规则验证**　macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。按[上节命令](#roster-authority)检查七组规则并执行双源回环抓取。旧版在相同名单下实抓到 B 从单个 0 变成 0/1 再到 1/1，后两步告警和凭据皆空。[规则样本](roster-authority.test.yml)验证第 5 分钟一好一坏仍待确认，第 9 分钟双好仍告警，第 10 分钟单条成功但缺地址也不解除。改成只数成功序列或取消地址要求，测试均失败。另用单址回环对照，B 抓取为 1 但缺少地址标签时仍有告警且无凭据，在发现配置中为同址补回标签、旧序列退出后告警清除并取得一条凭据。实际 Webhook 和 SQLite 结果见[换址联调](../alertmanager-webhook/README.md#approved-handover)。
+
+**限制**　只核对查询时可见的序列。尚未采样的地址、相同标签被合并的目标和地址背后的实例复用都可能漏判。双地址同时出现前若只有新址可见，不能保证计时连续。规则记录的生成时间和记录值所指的原始采样时间不同，后者还要通过工单的时间检查。
 
 <a id="roster-cluster"></a>
 ## 同环境两个集群重名，换址期间如何认定恢复？

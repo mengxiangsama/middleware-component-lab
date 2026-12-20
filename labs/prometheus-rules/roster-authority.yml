@@ -49,6 +49,20 @@ groups:
           severity: page
         annotations:
           summary: "订单名单与批准版本不符或来源不可核实"
+      # Keep the original scrape time as the value, not the rule evaluation time.
+      - record: orders:approved_target_success_seconds
+        expr: |
+          min by (instance) (
+            timestamp(up{job="orders"}) and (up{job="orders",scrape_target!=""} == 1)
+          )
+          and on (instance) (count by (instance) (up{job="orders"}) == 1)
+          and on (instance) label_replace(
+            orders_expected_instance{job="orders-authority",order_instance!=""} == 1,
+            "instance", "$1", "order_instance", "(.+)"
+          )
+          and on () (orders:roster_authority_valid == 1)
+          and on () (timestamp(orders:roster_authority_valid) == time())
+      # Only this evaluation’s evidence can clear the alert. Keep addresses out of its identity.
       - alert: OrdersApprovedTargetUnconfirmed
         expr: |
           (
@@ -58,22 +72,9 @@ groups:
             ))
             and on () (orders:roster_authority_valid == 1)
           )
-          unless on (instance) (up{job="orders"} == 1)
+          unless on (instance) (timestamp(orders:approved_target_success_seconds) == time())
         for: 2m
         labels:
           severity: page
         annotations:
-          summary: "批准的订单实例 {{ $labels.instance }} 持续未成功抓取"
-      # Keep the original scrape time as the value, not the rule evaluation time.
-      - record: orders:approved_target_success_seconds
-        expr: |
-          min by (instance) (
-            timestamp(up{job="orders"}) and (up{job="orders"} == 1)
-          )
-          and on (instance) (count by (instance) (up{job="orders"}) == 1)
-          and on (instance) label_replace(
-            orders_expected_instance{job="orders-authority",order_instance!=""} == 1,
-            "instance", "$1", "order_instance", "(.+)"
-          )
-          and on () (orders:roster_authority_valid == 1)
-          and on () (timestamp(orders:roster_authority_valid) == time())
+          summary: "批准的订单实例 {{ $labels.instance }} 持续未确认唯一成功抓取"

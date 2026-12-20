@@ -103,7 +103,7 @@ PASS Alertmanager serverError attempts=1 then success attempts=2
 
 ### 接入位置与恢复条件
 
-1. Prometheus 加载[双源名单规则](../prometheus-rules/roster-authority.yml)。`orders-roster` 和 `orders-authority` 各一个端点，分别给出核验时间、版本、应有人数及成员，格式见[指标约定](../prometheus-rules/README.md#roster-authority)。业务目标通过 `orders` 任务发现，`instance` 对应名单的 `order_instance`。
+1. Prometheus 加载[双源名单规则](../prometheus-rules/roster-authority.yml)。`orders-roster` 和 `orders-authority` 各一个端点，分别给出核验时间、版本、应有人数及成员，格式见[指标约定](../prometheus-rules/README.md#roster-authority)。业务目标通过 `orders` 任务发现，`instance` 对应名单的 `order_instance`。加载当前规则前还须[保留抓取地址](../prometheus-rules/README.md#approved-handover)，否则成功的目标也无法生成复核凭据。
 2. [本地联调程序](verify_roster_tickets.py)每秒抓取和求值，实例缺失和名单未知均保持原有两分钟等待。复用 [Alertmanager 配置](alertmanager.yml)，首等 6 秒、组间隔 4 秒、发送恢复。按每条告警的状态处理。动态规则按实例聚合，标签不要求含 `job`。
 3. 在受信 Webhook 内调用 [record(path, source, message)](roster_tickets.py)，以来源、完整标签和 `startsAt` 为主键。SQLite 在 `BEGIN IMMEDIATE` 下整批提交，提交后才给 204。实例由 `open` 转 `review`，先收到恢复也保留待核对记录。重复通知不推迟首次复核起点。名单未知的 `unknown → ended` 单独记账，不影响实例状态。
 4. 在应用已有的工单复核流程调用 `reconcile(path, source, url)`。使用与来源绑定的 Prometheus API 根地址，形如 `http://127.0.0.1:<动态端口>/api/v1/`。查询 `orders:approved_target_success_seconds` 时，取 `value[1]` 中的原始抓取时间。先在写锁外查询，再在锁内核对年龄。需样本晚于收到恢复的时间，且年龄在 0 至 5 秒内。示例的 5 秒只适用于本机一秒周期，跨机需另评估时钟偏差和延迟。
@@ -148,3 +148,26 @@ PASS approved B with a newer successful scrape closed once; replay unchanged
 **边界。** 合成的 HTTP 名单与实例由 Python 提供，Prometheus 实际抓取，Alertmanager 实际投递，工单只写本机 SQLite。最后的旧消息重放为直接调用接收函数。这里只证明采集曾在复核窗口内成功，不能推断仍在持续成功或订单可成交。未验外部工单、短信送达、真实伸缩控制面、来源鉴权、永久丢报、身份复用或长期自动调度。名单源同时回退仍可能误判。
 
 [同组记录规则](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/) · [时间戳函数](https://prometheus.io/docs/prometheus/latest/querying/functions/#timestamp) · [即时查询响应](https://prometheus.io/docs/prometheus/latest/querying/api/#instant-queries) · [Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [告警退出逻辑](https://github.com/prometheus/prometheus/blob/v3.16.0/rules/alerting.go)
+
+<a id="approved-handover"></a>
+## 同一订单实例同时有两个抓取地址，能撤销告警吗？
+
+**解决什么业务问题？** 批准名单中的 B 缺报已开单。换址过程中先看到一好一坏，随后两边都能抓到。如果此时退出告警，接收端却拿不到唯一目标的采集时间，值班人员很难判断应该等哪个地址。
+
+**建议怎么使用？** 单集群且每个实例只应有一个目标时，按[配置顺序](../prometheus-rules/README.md#approved-handover)保留抓取地址并更新规则。原有[工单接收和复核逻辑](#roster-ticket)不变。名单可核实时，重叠本身不解除实例告警。名单失效时仍可能收到恢复，照常保留待复核单。其他场景见[选型与限制](../../docs/scenarios/order-service-monitoring.md#approved-handover)。
+
+**2026-12-21 联调**　macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4，使用官方 [Prometheus 3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0) 和 [Alertmanager 0.35.0](https://github.com/prometheus/alertmanager/releases/tag/v0.35.0) 的 Darwin arm64 发行包。按上节运行 [verify_roster_tickets.py](verify_roster_tickets.py)。两次等待均保留两分钟，实际抓取两个名单源和业务目标，实际发送 Webhook。可核对以下关键输出。
+
+```text
+PASS B up=0/1, same firing, no B proof, ticket open
+PASS B up=1/1, same firing, no B proof, ticket open
+PASS B up=0/0, same firing, no B proof, ticket open
+PASS B up=0/1, same pending, no B proof, ticket review
+PASS B up=1/1, same pending, no B proof, ticket review
+PASS ticket evidence matched a raw up=1 scrape timestamp
+PASS approved B with a newer successful scrape closed once; replay unchanged
+```
+
+- 第一次重叠前先等旧址的 503 被看见。核对两个地址各自的 `up`、原告警的 `activeAt` 与 SQLite 开单行。地址变化没有重置告警。移除两址后，批准源失效才收到 B 的恢复通知并转入复核。
+- 名单恢复并重新要求 B 后，新一段等待中再次换址。旧单持续待复核。仅余新址且成功后，凭据时间与新址的原始成功样本匹配，旧消息重放不重复结单。
+- 这里验证的是同号应有一个目标、两个地址均已实际抓取的阶段。不同地址首次抓取可能错开，规则无法识别尚无样本的目标。允许并行多副本或要求核准某个具体地址时，另需可信的副本或地址清单。

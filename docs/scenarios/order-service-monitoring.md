@@ -13,6 +13,7 @@
 | 同一环境多集群重名，或同号换址短暂重叠 | [按集群和唯一抓取地址核对](#roster-cluster)，各集群独立维护名单，地址重叠期间保留未确认状态 | Prometheus 3.16.0，2026-12-18 [同名隔离与换址](../../labs/prometheus-rules/README.md#roster-cluster) |
 | 只追踪仍在抓取的目标，实例允许随时退出 | [已有失败规则](../../labs/prometheus-rules/alerts.yml)只看 `up == 0`，免维护名单，目标消失后可能解除 | promtool 3.16.0，2026-12-17 [样本回归](../../labs/prometheus-rules/alerts.test.yml)，含短故障与等待重置 |
 | 指标能抓到，但发布后订单接口能否接流量 | [Blackbox Exporter 探测就绪地址](../../labs/prometheus-blackbox-http/README.md)，额外部署探测器。用 `probe_success` 判断该端点 | 2026-11-24，Prometheus 3.16.0 + Blackbox Exporter 0.29.1，[模拟就绪端点](../../labs/prometheus-blackbox-http/verify.py)返回 503 时抓取仍成功 |
+| 单集群内一个实例有两个抓取地址，批准名单仍然有效 | [按唯一目标核对告警与工单](#approved-handover)，要额外保留抓取地址标签 | 2026-12-21，[双址重叠和新址恢复](../../labs/alertmanager-webhook/README.md#approved-handover) |
 | 实例仍缺失却收到恢复，或名单不可核实 | [动态名单工单复核](#roster-ticket)，增加一次抓取证据查询 | 2026-12-18，[Prometheus、Alertmanager 与本地工单](../../labs/alertmanager-webhook/README.md#roster-ticket) |
 | 告警写工单后返回 500，恢复又复发 | [按每次故障记工单](#ticket-retry)，接收端需保存状态 | 2026-12-18，固定名单规则经 Prometheus 3.16.0、Alertmanager 0.35.0 [投递至本地 SQLite](../../labs/alertmanager-webhook/README.md#ticket-retry) |
 | 两台同时报错只想收一条通知 | [Alertmanager 分组](../../labs/alertmanager-webhook/README.md)会增加等待，需保留每条实例标签 | 2026-11-24，Prometheus 3.16.0 + Alertmanager 0.35.0，[本地 Webhook](../../labs/alertmanager-webhook/verify.py)收到合并触发与恢复。使用的是该实验自己的规则 |
@@ -128,9 +129,18 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 
 ## 名单两边都是两台，但 B 被换成 C，为什么不能当作有效？
 
-**比较批准版号与精确实例集合，不只比数量和核验时间。** 独立批准源指定 A/B，发现层名单给 A/C 时，覆盖未知；版本回退但成员没变也不能通过。两边核实后才对缺少的 B 单独告警。固定名单更简单；多环境要按环境分别做同样核对。
+**比较批准版号与精确实例集合，不只比数量和核验时间。** 独立批准源指定 A/B，发现层名单给 A/C 时，覆盖未知；版本回退但成员没变也不能通过。两边核实后才对未确认唯一抓取的 B 单独告警。当前规则需先给业务作业[保留抓取地址](#approved-handover)。固定名单更简单；多环境要按环境分别做同样核对。
 
 [配置与运行](../../labs/prometheus-rules/README.md#roster-authority) · [PromQL](../../labs/prometheus-rules/roster-authority.yml) · [规则单测](../../labs/prometheus-rules/roster-authority.test.yml) · [真实抓取断言](../../labs/prometheus-rules/verify_authority.py)。Prometheus 3.16.0 实测等量错人、旧版、独立源掉线和真实空名单。原实验未接线上控制面或通知。通知投递与本地工单另见[复核流程](#roster-ticket)。
+
+<a id="approved-handover"></a>
+## 订单实例换址时一好一坏，批准名单没变，为什么告警消失却关不了工单？
+
+**建议先确认同号能否同时有多个地址。** 如果两个独立名单都要求 B 在场，且 B 应只有一个地址，告警和工单都应核对唯一成功抓取。旧址 503 加新址 200，或者两个都返回 200，都要等地址歧义消除。若只是固定双机缺报，用[固定名单](#orders-coverage)更省事。跨集群重名用[分集群规则](#roster-cluster)，不能把该规则直接当作独立批准名单下的工单证据。
+
+1. 给 `orders` 抓取作业[保留实际地址标签](../../labs/prometheus-rules/README.md#approved-handover)，再加载[双源规则](../../labs/prometheus-rules/roster-authority.yml)。确认审批、采集两份名单的版本和成员一致。只有一个可见且带地址的成功目标才能生成 B 的抓取凭据。
+2. 地址重叠期间先查发现配置和发布记录，按批准结果撤去多余目标。保持告警按逻辑实例计时，避免两个地址生成两张单。名单故障另走[待复核流程](#roster-ticket)，即使收到恢复通知也要等足够新且晚于通知的样本。通知和复核可以重试。
+3. 在下节相同环境运行 `python3 -B labs/alertmanager-webhook/verify_roster_tickets.py`。对照[抓取、告警和工单输出](../../labs/alertmanager-webhook/README.md#approved-handover)核查 `0/1`、`1/1` 均无 B 凭据，最后仅余新址且抓取成功才关闭待复核单。2026-12-21，Prometheus 3.16.0、Alertmanager 0.35.0、SQLite 3.50.4 本机联调。只覆盖已有样本的地址，不证明发现源完整、订单可下单或外部值班系统已收件。
 
 <a id="roster-ticket"></a>
 
@@ -140,7 +150,7 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 
 - 固定两台且只需记录一次告警的开始和结束，可沿用[固定名单的工单](#ticket-retry)。只需合并提醒时用[分组通知](../../labs/alertmanager-webhook/README.md)，无需增加复核状态。
 - 动态名单下要以实际采集成功结单，建议加一次独立查询。需要稳定且不可复用的实例 ID、两个可信名单源、可用的 Prometheus 查询接口和持久状态。确认业务接口可用还要查就绪探测或实际请求。
-- [规则](../../labs/prometheus-rules/roster-authority.yml)只对名单一致、仍须在场且只有一条目标序列的实例保留最近成功抓取的原始时间。[接收端](../../labs/alertmanager-webhook/roster_tickets.py)按来源、完整标签和 `startsAt` 记录故障。实例告警退出时转 `review`，名单未知单独记录。复核任务向同一来源查询，仅在成功样本晚于收到恢复通知且足够新时关闭对应待复核项。
+- [规则](../../labs/prometheus-rules/roster-authority.yml)只对名单一致、仍须在场且只有一条带地址的目标序列的实例保留最近成功抓取的原始时间。[接收端](../../labs/alertmanager-webhook/roster_tickets.py)按来源、完整标签和 `startsAt` 记录故障。实例告警退出时转 `review`，名单未知单独记录。复核任务向同一来源查询，仅在成功样本晚于收到恢复通知且足够新时关闭对应待复核项。
 - 查询失败、名单不一致、实例仍报 503 时保留原单，限次退避再查。已批准移除的实例由值班人核对变更后另行处置。不要把缩容记成恢复。新故障有独立起点，旧消息重放不会关闭仍在告警的新单。
 
 准备 Python 3.11+ 和以下两个项目的服务端及检查工具，放在 PATH。从仓库根运行 `python3 -B labs/alertmanager-webhook/verify_roster_tickets.py`，约五分钟。[真实联调](../../labs/alertmanager-webhook/verify_roster_tickets.py)核对 B 缺失时收到恢复仍留单，双源核准且 B 新抓取成功后只关一次。另查[规则样本](../../labs/prometheus-rules/roster-authority.test.yml)、[并发与乱序测试](../../labs/alertmanager-webhook/test_roster_tickets.py)和[配置、查账及输出](../../labs/alertmanager-webhook/README.md#roster-ticket)。

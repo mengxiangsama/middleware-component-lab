@@ -8,9 +8,9 @@ tests:
         values: '1x8'
       - series: 'up{job="orders-authority",instance="approved"}'
         values: '1x8'
-      - series: 'up{job="orders",instance="orders-a"}'
+      - series: 'up{job="orders",instance="orders-a",scrape_target="host-a:9090"}'
         values: '1x8'
-      - series: 'up{job="orders",instance="orders-b"}'
+      - series: 'up{job="orders",instance="orders-b",scrape_target="host-b:9090"}'
         values: '_ _ _ _ _ 1x3'
       - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
         values: '2x8'
@@ -84,31 +84,33 @@ tests:
     interval: 1m
     input_series:
       - series: 'up{job="orders-roster",instance="source"}'
-        values: '1x7'
+        values: '1x11'
       - series: 'up{job="orders-authority",instance="approved"}'
-        values: '1x7'
+        values: '1x11'
+      - series: 'up{job="orders",instance="orders-b",scrape_target="host-b:9090"}'
+        values: '_ _ _ 1 _ 1 1 1 1 1 stale _'
+      - series: 'up{job="orders",instance="orders-b",scrape_target="alt-b:9090"}'
+        values: '_ _ _ _ _ 0 stale 0 1 1 stale _'
       - series: 'up{job="orders",instance="orders-b"}'
-        values: '_ _ _ 1 _ 1 1 1'
-      - series: 'up{job="orders",instance="orders-b",copy="duplicate"}'
-        values: '_ _ _ _ _ 0 stale _'
-      - series: 'up{job="orders",instance="orders-c"}'
-        values: '1x7'
+        values: '_ _ _ _ _ _ _ _ _ _ 1 stale'
+      - series: 'up{job="orders",instance="orders-c",scrape_target="host-c:9090"}'
+        values: '1x11'
       - series: 'orders_roster_expected_count{job="orders-roster",instance="source"}'
-        values: '1x7'
+        values: '1x11'
       - series: 'orders_roster_expected_count{job="orders-authority",instance="approved"}'
-        values: '1x7'
+        values: '1x11'
       - series: 'orders_roster_verified_timestamp_seconds{job="orders-roster",instance="source"}'
-        values: '0+60x7'
+        values: '0+60x11'
       - series: 'orders_roster_verified_timestamp_seconds{job="orders-authority",instance="approved"}'
-        values: '0+60x7'
+        values: '0+60x11'
       - series: 'orders_roster_revision{job="orders-roster",instance="source"}'
-        values: '9x7'
+        values: '9x11'
       - series: 'orders_roster_revision{job="orders-authority",instance="approved"}'
-        values: '9x7'
+        values: '9x11'
       - series: 'orders_expected_instance{job="orders-roster",instance="source",order_instance="orders-b"}'
-        values: '1x7'
+        values: '1x11'
       - series: 'orders_expected_instance{job="orders-authority",instance="approved",order_instance="orders-b"}'
-        values: '1x7'
+        values: '1x11'
     promql_expr_test:
       - expr: orders:approved_target_success_seconds
         eval_time: 4m
@@ -123,15 +125,35 @@ tests:
         exp_samples:
           - labels: 'orders:approved_target_success_seconds{instance="orders-b"}'
             value: 360
+      - expr: orders:approved_target_success_seconds
+        eval_time: 9m
+        exp_samples: []
+      - expr: orders:approved_target_success_seconds
+        eval_time: 10m
+        exp_samples: []
+      - expr: ALERTS{alertname="OrdersApprovedTargetUnconfirmed",alertstate="pending"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'ALERTS{alertname="OrdersApprovedTargetUnconfirmed",alertstate="pending",instance="orders-b",severity="page"}'
+            value: 1
     alert_rule_test:
       - alertname: OrdersApprovedTargetUnconfirmed
         eval_time: 1m
         exp_alerts: []
       - alertname: OrdersApprovedTargetUnconfirmed
         eval_time: 2m
-        exp_alerts:
+        exp_alerts: &unconfirmed
           - exp_labels: {instance: orders-b, severity: page}
-            exp_annotations: {summary: "批准的订单实例 orders-b 持续未成功抓取"}
+            exp_annotations: {summary: "批准的订单实例 orders-b 持续未确认唯一成功抓取"}
       - alertname: OrdersApprovedTargetUnconfirmed
         eval_time: 3m
         exp_alerts: []
+      - alertname: OrdersApprovedTargetUnconfirmed
+        eval_time: 9m
+        exp_alerts: *unconfirmed
+      - alertname: OrdersApprovedTargetUnconfirmed
+        eval_time: 10m
+        exp_alerts: *unconfirmed
+      - alertname: OrdersApprovedTargetUnconfirmed
+        eval_time: 11m
+        exp_alerts: *unconfirmed

@@ -12,6 +12,12 @@ from verify_snapshot import snapshot
 
 C = "orders-c"
 
+# Extend the orders job before adding the two independent roster jobs.
+TARGET_RELABEL = """
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: scrape_target"""
+
 
 def frame(n, *members):
     return snapshot(int(time.time()), len(members), *members) + f"orders_roster_revision {n}\n".encode()
@@ -75,7 +81,7 @@ def main():
           endpoint(lambda: live[0]) as roster, endpoint(lambda: approved[0]) as authority):
         directory = Path(tmp)
         publish(directory, {A: a})
-        config = f"""
+        config = f"""{TARGET_RELABEL}
   - job_name: orders-roster
     static_configs:
       - targets: ["{HOST}:{roster.server_port}"]

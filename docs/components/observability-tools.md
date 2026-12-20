@@ -52,6 +52,8 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 [订单名单等量错人或回退](../scenarios/order-service-monitoring.md#roster-authority)：用独立批准版本和两侧精确成员来核对覆盖。
 
+[同一批准实例换址后告警提前消失](../scenarios/order-service-monitoring.md#approved-handover)时，先保留地址标签，再用[唯一目标的抓取凭据](../../labs/prometheus-rules/README.md#approved-handover)复核告警与工单。
+
 ## Blackbox Exporter
 
 Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 将要探测的 URL 作为 `target` 传给 Exporter 的 `/probe`。用 `up` 判断指标抓取，用 `probe_success` 与 `probe_http_status_code` 判断 HTTP 端点的表现。[多目标 Exporter](https://prometheus.io/docs/guides/multi-target-exporter/) · [HTTP 探测模块](https://github.com/prometheus/blackbox_exporter/blob/v0.29.1/CONFIGURATION.md#http_probe)
