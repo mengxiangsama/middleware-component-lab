@@ -7204,3 +7204,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、Prometheus 与 promtool 3.16.0。两次运行 `python3 -B -u labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py`。[六阶段实测](../labs/prometheus-shipment-p95-bucket-merge/README.md#roster-handoff)中，名单接口返回 200 但停止确认、应采 c 却仍采 b 时，固定结果约 99.09%，动态比例留空。文件发现改为 c 后，等旧样本离开一分钟窗口，两次都在第 161 秒恢复到约 90.91%，低于 95%。十二组动态规则用例、固定目标缺桶与恢复、原 P95 通过。四项临时放宽校验的对照均误报达标。名单与耗时为合成输入，未接真实伸缩系统、发货服务或看板。
 
 **检索与清理**　快进保留并发的 SKU 价格读视图改动。Skill 格式、链接与锚点检查通过，61 个场景、1232 条标注用例。独立检索能区分耗时达标、发货成功率、全队 P95 与订单实例消失。未安装或调用客户端。含调试在内的四个 Prometheus 实例及回环端点均已退出，临时库、配置、工具与对照副本已移除。未创建 Docker 资源，复核发现一项网络 ID 变化，未操作。
+
+## 2026-12-20 19:30（北京时间）· 查价只扣两次，供应商为何收到三次
+
+**选题**　[多入口报价限流](scenarios/quote-request-quota.md#outbound-attempt)把申请许可和发送请求分开处理。用旧网关查价两次，第二次供应商收到后断开。入口与 Valkey 均记两次，供应商却实收三次，应用仍拿到 200。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a2bd88938b281448c12922e4cccbd17d477d6ffc)将申请和出站收在同一方法里，关闭 HTTP 自动重试与跳转。断连保留计数，应用显式重试需要重新申请。
+
+**验证**　macOS 26.5 arm64、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12、Apache HttpClient 5.6.5。[命令和三处计数](../labs/redisson-shared-rate/README.md#outbound-attempt)覆盖 JDK 17.0.16 和 21.0.5 各四项。修复后第二次返回 502，供应商共收到两次。额度用完跨入口返回 429，三次额度则可显式重试一次。307 未跟随，超长正文及供应商 503 均占用额度。JDK 17 上旧出站与恢复默认重试均复现多发，恢复跳转也触发断言。完整模块 28 项通过。另跑真实 60 秒滑动窗，A 和 C 等待 44 秒与 19 秒，按许可逐笔恢复。仅同机直连合成服务，未验代理、真实账单或跨机切换。
+
+**检索与清理**　Skill 格式、链接和锚点通过，61 个场景、1236 条标注用例。独立检索能区分许可后重发、等连接超时、签约店保底与未付款关单。未安装或调用客户端。41 个回环 Valkey 实例和本轮进程均已退出，临时编译树、对照副本、测试目录和 JAR 已清理。未创建 Docker 资源，核对发现一项网络 ID 变化，未操作。
