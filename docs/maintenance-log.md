@@ -7243,3 +7243,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、APFS、Go 1.24.2。运行 `go -C labs/go-http-range-report-download test -count=1 -v`，另跑竞态检测十轮和 vet。[回环 HTTP 和文件核对](../labs/go-http-range-report-download/README.md#pinned-download)复现 55 字节错成 1,010 分，完好前缀 39 字节加尾段 16 字节恢复 210 分。另验短读、旧头新正文、换版 200、416 和重复下载。同进程两协程同版复用，异版一胜一冲突。临时副本只比长度会放行坏前缀，改用覆盖式改名会让成功者读到另一版。独立复跑 [Java NIO 单句柄](../labs/jdk-nio-report-snapshot/README.md)，Corretto 21.0.5 旧请求 1,200 分，新请求 8,500 分与 0 分。两例分开运行，未联调鉴权、对象存储、跨机发布或掉电恢复。
 
 **检索与清理**　Skill 格式、链接与锚点、61 个场景和 1249 条标注用例通过。独立检索能区分客户端续传、服务端换版、撤权、上传和原 Excel 重下。未安装或调用客户端。回环服务与测试进程均已退出，临时文件、对照副本和专用 Go 编译缓存已清理。未创建 Docker 资源，复核发现一个网络 ID 变化，未操作。
+
+## 2026-12-20 21:00（北京时间）· Go 发货对账轮询可关停
+**选题理由**　已有发货清单匹配和发布校验，也有 JDK 调度；补 Go 本地轮询停止 ticker 却没给 Worker 退出通知的边界。[接入与例程](../labs/go-shipment-ticker-stop/README.md)。
+
+**实测**　OpenAI 管理 Linux x86_64，Go 1.27.5。样例目录中 `go test -count=3 -timeout 12s -v` 与 `go test -race -count=1 -timeout 12s -v` 均通过。真实 Ticker.Stop 不向通道发停止通知；改用 context 后，检查中取消会退出 Worker 并保留已发布 v1，未验候选 v2 不发布；首次 tick 前取消不执行检查。未联调真实数据库、容器关停、持久发布或多 Worker。
+
+**检查与清理**　Skill 格式、项目发现正反例、同步并发更新后，实验文件校验值不变，复跑 61 场景 / 1250 条目录通过，不调用模型。校验后的 Go 工具链和本轮独立缓存、运行目录、临时入口已移除；无 Docker、镜像或新 JAR，与基线一致，不触碰用户设备和共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/14e18c00f5b26d811898fed8ff90bba7b9b28559)。
