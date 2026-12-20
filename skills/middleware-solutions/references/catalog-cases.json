@@ -3534,6 +3534,70 @@
     ]
   },
   {
+    "question": "日末卡价表有 30 行，合计也一样，为什么没报价的卡少了一张，怎样拦住一张零元卡被算两次？",
+    "index_cues": [
+      "日末卡价同数同额却重卡漏卡"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/README.md",
+      "labs/clickhouse-card-closing-price/snapshot.py",
+      "labs/clickhouse-card-closing-price/verify_container.py",
+      "labs/clickhouse-card-closing-price/verify_snapshot.py",
+      "labs/clickhouse-card-closing-price/snapshot.sql"
+    ]
+  },
+  {
+    "question": "每天每张卡都在，估值总额没变，两张卡的价格填反了，发布前怎么逐项发现？",
+    "index_cues": [
+      "日末估值两张卡金额互换"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/README.md",
+      "labs/clickhouse-card-closing-price/snapshot.py",
+      "labs/clickhouse-card-closing-price/verify_container.py",
+      "labs/clickhouse-card-closing-price/verify_snapshot.py",
+      "labs/clickhouse-card-closing-price/snapshot.sql"
+    ]
+  },
+  {
+    "question": "写日末卡价快照后客户端超时，怎样确认这个版本已写全，能不能直接把整批再发一遍？",
+    "index_cues": [
+      "日末卡价写入回执丢失按原版核对"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/README.md",
+      "labs/clickhouse-card-closing-price/snapshot.py",
+      "labs/clickhouse-card-closing-price/verify_container.py",
+      "labs/clickhouse-card-closing-price/verify_snapshot.py",
+      "labs/clickhouse-card-closing-price/snapshot.sql"
+    ]
+  },
+  {
+    "question": "估值草稿和卡片清单一起少了同一张卡，或者最后一天还差一毫秒才过完，能把它当成整版日末价吗？",
+    "index_cues": [
+      "日末卡价独立清单与末日未结束"
+    ],
+    "scenarios": [
+      "card-price-as-of-day"
+    ],
+    "evidence": [
+      "labs/clickhouse-card-closing-price/README.md",
+      "labs/clickhouse-card-closing-price/snapshot.py",
+      "labs/clickhouse-card-closing-price/verify_container.py",
+      "labs/clickhouse-card-closing-price/verify_snapshot.py",
+      "labs/clickhouse-card-closing-price/snapshot.sql"
+    ]
+  },
+  {
     "question": "补录卡价影响后面几天，日末估值保留上次发布的数据怎样对照？",
     "index_cues": [
       "补录卡价影响后面几天",

@@ -59,5 +59,7 @@ def exercise(db):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("run without -O to keep checks enabled")
     signal.signal(signal.SIGTERM, terminate)
     main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), exercise=exercise)
