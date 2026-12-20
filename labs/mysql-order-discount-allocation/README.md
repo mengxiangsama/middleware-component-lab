@@ -6,7 +6,7 @@
 
 ## 建议怎么使用？
 
-仅当业务允许两种优惠叠加、并且明确约定「先券、再按券后金额分整单优惠」时，采用以下顺序。排序、门槛和券资格由[结算报价](../mysql-coupon-scope/README.md)先判定；本例接收服务端已经认可的优惠总分，不重新判活动。若订单只有总额且不支持逐行退款，可只保存订单合计；以后需要逐行退款时不要拿当前目录反推历史分摊。
+仅当业务允许两种优惠叠加、并且明确约定「先券、再按券后金额分整单优惠」时，采用以下顺序。排序、门槛和券资格由[结算报价](../mysql-coupon-scope/README.md)先判定；本例接收服务端已经认可的优惠总分，不重新判活动。若订单只有总额且不支持逐行退款，可只保存订单合计；以后需要逐行退款时不要拿当前目录反推历史分摊。本例原表的“实付”均指定稿分摊后的应付额。核对独立入账明细请看[用券后逐行对账](#discount-audit)。
 
 1. 订单准备阶段保留稳定的订单行 ID、各行原分和是否适用限品券。用 MySQL 窗口函数算每行的比例整数部分，剩余分按余数从大到小逐分分配，余数同分按行 ID；第一遍只在可用券的金额中分。不要按相同金额把两行去重。
 2. 整单优惠以各行券后余额做比例基数，复用同一算法。0 分基数不分优惠；全部为 0 时允许总优惠为 0，非 0 优惠超过可分余额直接拒绝。全程用整数分；样例限制总额不超过 10 亿分，避免乘法放大溢出。生产额限要结合列类型、币种和实际最大单额。
@@ -31,3 +31,45 @@ sh labs/mysql-order-discount-allocation/verify.sh
 两条金额相同的可用券行按行号拆 1 分尾差；销售规则变化后，原行 1 的分摊仍为实付 50 分。定稿提交前注入失败留下 0 行，重试按原顺序分配；全免、没有适用券基数但券额为正，以及仅整单优惠也测过。只验证 SQL、同库原快照与重演，不验证并发压测、真实券、订单服务、Redis、退款入账或渠道。
 
 参考：[MySQL 窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)、[整数除法与余数](https://dev.mysql.com/doc/refman/8.0/en/arithmetic-functions.html)、[MySQL 8.0.46 窗口相关源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.cc)。
+
+<a id="discount-audit"></a>
+
+## 整单金额正确，怎样查出一行少记一分、另一行多记一分？
+
+建议在[订单核价](../../docs/scenarios/order-price-reconciliation.md#discount-audit)批次分别检查单价与整行入账。这里的 `frozen_line.paid` 是按定稿规则**应付**的商品行净额。要判断实际入账是否相符，必须另取按同一口径记账的 `posted_cents`。用分摊结果复制一份当入账明细，或把整单回款再按同一规则拆一次，都无法发现行间错记。
+
+### 接入对账任务
+
+1. 订单服务在同一事务定稿原行和优惠预算，定稿后禁止修改。对账侧按已封存的订单集合，用 [read_frozen](verify_discount_audit.py) 中的单条 SQL 在同一个 InnoDB 快照中读取已定稿表头与原行。示例限定订单 1、2、3，第 3 单未定稿，不能把它当作零元成交。第 1 单草稿首行已改到 333 分，定稿仍取 51 分。
+2. 准备独立封存的订单行和商品入账表。都用字符串 `order_id`、`line_id`，数据库整数 ID 直接转文本。订单还需仓、原始 SKU、带时区的下单时点、优惠前单价 `snapshot_cents` 和正整数数量 `quantity`。入账表每行提供一笔非负整数分，不含运费、退款或其他独立费用。先确认币种、含税规则和优惠范围一致。多笔扣款需先按业务流水去重、确认最终结果并归到原行。只有订单总额时，逐行实收未知。
+3. 调用 [audit_discounted](../pandas-effective-price-at-order/discount_audit.py)，传订单行、[含动作和接收时刻的历史报价](../pandas-effective-price-at-order/README.md#withdrawal)、复核截止、定稿分摊和独立入账表。截止只限定报价可见性。核对每批的行清单后按订单号、行号一对一外连接，不能依赖行序、相同 SKU 或等额匹配。单价与数量各限 10 亿以内，单笔订单原价合计不超过 10 亿分。检查单价乘数量等于行原价、再减两类优惠等于行应付、各类优惠合计等于表头。输入需保留整数类型。
+4. 同批重跑只返回 DataFrame。报价和入账分别看下表，不能把三个差额相加。缺报价、暂停或过期时相应单价差额留空，仍可独立检查行账。该联调要求有原始单价，若连原始快照也缺失，停止整批核验，单独分析报价时可用[保留未知的原回放](../pandas-effective-price-at-order/README.md#receipt-cut)。
+
+| 输出 | 左项减右项 | 单位 |
+| --- | --- | --- |
+| `then_delta` | 优惠前单价减下单时可见报价 | 分/件 |
+| `audit_delta` | 同一单价减按复核截止所知、下单时已生效的报价 | 分/件 |
+| `paid_delta` | 商品行实际入账减定稿应付 | 分/行 |
+
+### 复现与结果
+
+2026-12-20，macOS 26.5 arm64，非 root，CPython 3.13.7、MySQL Community 8.0.46/InnoDB TLS、PyMySQL 1.1.2、pandas 2.2.3、NumPy 2.2.6。仓库根目录运行，需 Python 3.13、pip、curl、tar、shasum 和网络。脚本复用[官方包下载与校验](../mysql-commission-settlement/mysql-macos-env.sh)、[隔离启动器](../mysql-commission-settlement/verify.py)和[固定依赖](../pandas-effective-price-at-order/requirements.txt)。临时数据目录、回环随机端口，不使用已有数据库。默认命令只测分摊，`--audit` 先执行原用例再联调。Linux x86_64 复用上面的准备条件，新增联调本次只在 Mac 运行。
+
+```sh
+sh labs/mysql-order-discount-allocation/verify.sh --audit
+```
+
+[联调断言](verify_discount_audit.py)中，第 1 单第 4 秒成交。两行同款各 51 分，第 7 秒才收到追溯到第 0 秒的 61 分报价。第 3 行两件各 49 分，减 1 分后整行应付 97 分。第 6 秒三行的两种单价差额都为 0。第 7 秒只有复核价差改变。正常入账 50/50/97，再改成 49/51/97，两次整单都为 197 分。第 8 秒第 3 行收到追溯撤价，复核单价差额为空，正常入账差额仍为 0。
+
+```text
+pandas 2.2.3: 2 x 49 -> 97 net; then [0,0,0], review [-10,-10,0], net [0,0,0]
+merchandise posted 197 = due 197; line deltas [-1,+1,0]; withdrawn quote unknown
+invalid evidence blocked; corrected replay stable; zero and free lines preserved
+temporary instance removed
+```
+
+另验下单时单价确实相差 1 分、缺报价、跨仓同款、第 2 单全免和真实零价。少行、孤行、重行、空键、浮点金额、超限数量、分摊或表头不平时拒绝出结果。保留原批次，回查缺失凭据并重新封存，乱序重跑得到相同结果。发现实收差异后按原凭证核查，涉及退款先查[可退余额和预占](../../docs/scenarios/partial-refund-budget.md)。
+
+全量行清单及输入版本需由接入方保存。若三份输入同时漏掉一整单或同一无优惠行，连接本身发现不了。并发写入时应先固定各来源的已结算批次，避免混读。真实数据库与 pandas 联调，订单、报价和入账使用合成数据。未验证跨系统一致快照、支付渠道、发起退款、并发发布或大批量性能。
+
+参考 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[pandas 2.2.3 连接的空键行为和唯一性校验](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge.html)、[可空整数](https://pandas.pydata.org/pandas-docs/version/2.2.3/user_guide/integer_na.html)。

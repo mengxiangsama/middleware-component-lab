@@ -2491,6 +2491,66 @@
     "evidence": ["labs/pandas-effective-price-at-order/README.md", "labs/pandas-effective-price-at-order/verify.py", "labs/pandas-effective-price-at-order/requirements.txt", "labs/pandas-effective-price-at-order/reconcile.py", "labs/pandas-effective-price-at-order/verify_replay.py"]
   },
   {
+    "question": "订单叠了限品券和满减，实付比当时的报价低，究竟是优惠还是卖错价？",
+    "index_cues": [
+      "用券后实付比报价低"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/README.md",
+      "labs/pandas-effective-price-at-order/discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify_discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify.sh"
+    ]
+  },
+  {
+    "question": "订单总共收了 197 分没错，怎么查两行同款一行少记一分、一行多记一分？",
+    "index_cues": [
+      "订单总额相符但逐行入账有差异"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/README.md",
+      "labs/pandas-effective-price-at-order/discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify_discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify.sh"
+    ]
+  },
+  {
+    "question": "下单后供应商补了新价，已用券订单的原价差和已入账差额要一起重算吗？",
+    "index_cues": [
+      "用券订单晚到改价与入账差额"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/README.md",
+      "labs/pandas-effective-price-at-order/discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify_discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify.sh"
+    ]
+  },
+  {
+    "question": "一行买两件各 49 分，优惠后总共 97 分，核价能把实付除以件数吗？",
+    "index_cues": [
+      "多件行优惠尾差能否反推单价"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/README.md",
+      "labs/pandas-effective-price-at-order/discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify_discount_audit.py",
+      "labs/mysql-order-discount-allocation/verify.sh"
+    ]
+  },
+  {
     "question": "同一订单两行相同 SKU 实际单价不同，复核时能逐行保留差价，并区分缺成交快照吗？",
     "index_cues": ["同单同款逐行核价差额"],
     "scenarios": ["order-price-reconciliation"],

@@ -38,7 +38,7 @@
 
 只有在允许叠加并且明确先券后整单分摊时，用限品券范围内的原价做第一层基数，再用各行券后余额做第二层基数。比例取整数后按余数、原行号分完尾差。建单同事务保存两类分摊，日后按原行实际可退额，而不是重新套当下活动。无法确定历史金额时别拿现价补造。
 
-[运行与边界](../../labs/mysql-order-discount-allocation/README.md) · [MySQL 分摊 SQL](../../labs/mysql-order-discount-allocation/allocation.sql) · [定稿原行与回滚实测](../../labs/mysql-order-discount-allocation/verify_allocation.py)。2026-12-17，MySQL 8.0.46：200－1－2＝197 分，三个原行实付 50/50/97，限品券没落到不适用行；商品报价变更后重放仍还原原行。退款执行另见[原付款退预算](partial-refund-budget.md)。
+[运行与边界](../../labs/mysql-order-discount-allocation/README.md) · [MySQL 分摊 SQL](../../labs/mysql-order-discount-allocation/allocation.sql) · [定稿原行与回滚实测](../../labs/mysql-order-discount-allocation/verify_allocation.py)。2026-12-17，MySQL 8.0.46：200－1－2＝197 分，三个原行应付 50/50/97，限品券没落到不适用行。商品报价变更后重放仍还原原行。已有定稿分摊，要判断原单价或实收是否有误，查[优惠前核价与折后逐行对账](order-price-reconciliation.md#discount-audit)。退款执行另见[原付款退预算](partial-refund-budget.md)。
 
 已付款订单如约定「全件退回＋全退实付才返原券」，见[实付全退但商品未退齐](partial-refund-budget.md#paid-coupon-return)。这不是未付超时退占用，也不决定结算是否可用券。
 
