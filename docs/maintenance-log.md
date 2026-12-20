@@ -7106,3 +7106,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB TLS、PyMySQL 1.1.2、pandas 2.2.3、NumPy 2.2.6。[联调命令和输出](../labs/mysql-order-discount-allocation/README.md#discount-audit)在预解包环境两次、全新下载一次通过。两件各 49 分减 1 分，整行应付 97 分。入账从 50/50/97 改为 49/51/97，总额仍为 197 分，逐行差额为 −1、+1、0 分。晚到改价只改变复核单价差。另验撤价、缺行重行、表头不平和修正后乱序重放。原分摊、按生效时间取价、双时点回放、撤价及单版作废均回归。合成订单和账表，未接支付或退款，三份输入同时漏行仍需独立清单。
 
 **检索与清理**　Skill 格式、相关本地链接、61 个场景与 1198 条标注用例通过。按问题查到[逐行核对](../labs/pandas-effective-price-at-order/discount_audit.py)及[联调断言](../labs/mysql-order-discount-allocation/verify_discount_audit.py)。另抽查限品券门槛和提前一毫秒关单，分别命中结算与超时场景。未安装或调用客户端。保留并发提交的毫秒关单示例和记录。四个本机临时 MySQL 实例已退出，数据、下载包和隔离依赖已清理。未创建 Docker 资源，清点发现网络 ID 有变化，未操作。
+
+## 2026-12-20 14:00（北京时间）· Java 满减同价门槛冲突
+**选题理由**　已有 MySQL 适用范围、满减叠加和下单版本案例；Java 配置加载到报价之间，尚无同一活动版本的数值同门槛按导入顺序覆盖的实测。新增[可运行示例](../labs/jdk-promotion-tier-conflict/README.md)。
+
+**环境与结果**　OpenAI 管理的 Linux x86_64 云电脑、OpenJDK 21.0.13.1，运行 `java labs/jdk-promotion-tier-conflict/Verify.java` 与 `java -ea labs/jdk-promotion-tier-conflict/Verify.java`。输入先后互换，错误实现对 ¥100 报 ¥82 或 ¥88；统一分位并拒绝同门槛后，两种冲突顺序、同减额重复和超分位候选均不能替换现行版，¥100 仍应付 ¥90，修正发布后才变 ¥85。实测门槛上下界及旧版本拒绝。仅单进程合成样本，未联调 MySQL、优惠券核销或生产运行。
+
+**检查与清理**　Skill 格式校验、项目发现正反例、61 个场景和 1199 条目录检查通过，未调用模型。无 Docker，未下载镜像或依赖，无新增 JAR，与基线一致；发现检查临时入口和空运行目录已移除。未接触用户设备、共享缓存或旧镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d438d427d28bf1323512e6520b7e226be3807ee)。
