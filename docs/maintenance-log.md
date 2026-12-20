@@ -7351,3 +7351,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：托管 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46，`sh labs/mysql-sku-price-edit/verify.sh` 两种模式（普通及 `PYTHONOPTIMIZE=1`）。简单 JSON_VALUE 把缺字段和 JSON null 都读为 SQL NULL；正确路径只改备注保 1299 分，撤回成为 NULL，正式零价成为 0；旧版本、字符串、小数、负数及重名键均保留第 4 版。
 - 范围：真实 MySQL JSON、单 SKU 事务与独立读连接，没接 HTTP、权限、缓存或并发写。Skill 结构、原生发现正反例及检索回归通过（61 个索引场景、1277 条检查），未调用模型。
 - 清理：两次临时 MySQL 实例停止并移除，发行包及依赖删除，JAR 基线不变；无 Docker、无镜像，不动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4aae2e835d42346167f574050e9b6504a57bfe48)。
+
+## 2026-12-21 07:00（北京时间）· 运单恢复后核对历史孤儿
+
+- 选题：同步 main，查看首页、组件、发货导入、待办和近期提交。已有同号跨账户验证和 SQLite 延迟外键；本轮补 MySQL 恢复后重新开启外键并不回扫旧行，逐票按复合键核查再发布。参考 [MySQL 外键说明](https://dev.mysql.com/doc/refman/8.0/en/create-table-foreign-keys.html)。
+- 实测：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46，运行 `sh labs/mysql-shipment-restore-foreign-key/verify.sh` 和 `PYTHONOPTIMIZE=1 sh labs/mysql-shipment-restore-foreign-key/verify.sh`。隔离反例旧孤儿仍存在，新写错票报 1452；仅运单号误判无异常，复合键读到账户 2。失败保留正式原 1 条，补正确父行后正式共 3 条，保留前导零。
+- 范围：真实 MySQL 隔离数据库、读连接核验，不含真实恢复工具、外部承运商、并发或生产。Skill 结构、原生发现正反例、检索回归通过（61 个索引场景、1278 条检查），未调用模型。
+- 清理：两个临时实例停止并移除，发行包与依赖清除，未生成 JAR 或镜像；无 Docker，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e505b15ac53381fd92b2e180a51b2e92b39985e)。
