@@ -10808,6 +10808,66 @@
     }
   },
   {
+    "question": "发货对账 CSV 断网后续传拿到 206，长度、ETag 都对，为什么仓库看到的运费还是错的？",
+    "index_cues": [
+      "对账CSV续传206成功但运费错"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/go-http-range-report-download/README.md",
+      "labs/go-http-range-report-download/report.go",
+      "labs/go-http-range-report-download/pinned.go",
+      "labs/go-http-range-report-download/pinned_test.go"
+    ]
+  },
+  {
+    "question": "原发货报表下载了一半，地址已经换版，Range 请求返回 200，能覆盖原任务的文件吗？",
+    "index_cues": [
+      "发货报表续传200换版拒收"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/go-http-range-report-download/README.md",
+      "labs/go-http-range-report-download/report.go",
+      "labs/go-http-range-report-download/pinned.go",
+      "labs/go-http-range-report-download/pinned_test.go"
+    ]
+  },
+  {
+    "question": "下载发货对账文件时尾段又断了，旧的半截还能用吗，收到 416 可以算下载完吗？",
+    "index_cues": [
+      "仓库对账下载尾段截断或416"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/go-http-range-report-download/README.md",
+      "labs/go-http-range-report-download/report.go",
+      "labs/go-http-range-report-download/pinned.go",
+      "labs/go-http-range-report-download/pinned_test.go"
+    ]
+  },
+  {
+    "question": "两个下载任务都拿到了完整的发货 CSV，如何避免不同版互相覆盖，同一版再下载能否直接复用？",
+    "index_cues": [
+      "发货对账原件并发下载不覆盖"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/go-http-range-report-download/README.md",
+      "labs/go-http-range-report-download/report.go",
+      "labs/go-http-range-report-download/pinned.go",
+      "labs/go-http-range-report-download/pinned_test.go"
+    ]
+  },
+  {
     "question": "对账 CSV 下载时版本还写旧的，长度也正确但内容已经换版，如何固定一次读取？",
     "index_cues": [
       "报表旧响应头新正文",

@@ -26,18 +26,25 @@ func (e *RangeStatusError) Error() string {
 	return fmt.Sprintf("report download returned HTTP %d", e.Code)
 }
 
-// FetchTail returns a validated 206 whose body can be appended, or a 200
-// whose body replaces the partial report. The caller closes a successful body.
+// FetchTail checks HTTP range headers, not the saved prefix or the body.
+// The caller reads and closes a successful response. A 200 can be a new
+// version. Use DownloadPinned for delivery of a specific frozen report.
 func FetchTail(ctx context.Context, client *http.Client, url, savedETag string, savedBytes int64) (*http.Response, error) {
 	if savedBytes <= 0 || len(savedETag) < 2 || !strings.HasPrefix(savedETag, `"`) || !strings.HasSuffix(savedETag, `"`) {
 		return nil, fmt.Errorf("resume requires a positive byte offset and strong ETag")
 	}
+	return fetch(ctx, client, url, savedETag, savedBytes)
+}
+
+func fetch(ctx context.Context, client *http.Client, url, savedETag string, savedBytes int64) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("Range", fmt.Sprintf("bytes=%d-", savedBytes))
-	request.Header.Set("If-Range", savedETag)
+	if savedBytes > 0 {
+		request.Header.Set("Range", fmt.Sprintf("bytes=%d-", savedBytes))
+		request.Header.Set("If-Range", savedETag)
+	}
 	request.Header.Set("Accept-Encoding", "identity")
 
 	response, err := client.Do(request)
@@ -47,15 +54,16 @@ func FetchTail(ctx context.Context, client *http.Client, url, savedETag string, 
 
 	switch response.StatusCode {
 	case http.StatusOK:
-		if response.Header.Get("Content-Range") != "" {
+		if len(response.Header.Values("Content-Range")) != 0 {
 			err = fmt.Errorf("unexpected Content-Range on full report")
 		}
 	case http.StatusPartialContent:
 		total := savedBytes + response.ContentLength
 		wantRange := fmt.Sprintf("bytes %d-%d/%d", savedBytes, total-1, total)
-		if response.ContentLength <= 0 || total <= savedBytes || response.Header.Get("Content-Range") != wantRange {
+		if response.ContentLength <= 0 || total <= savedBytes ||
+			len(response.Header.Values("Content-Range")) != 1 || response.Header.Get("Content-Range") != wantRange {
 			err = fmt.Errorf("unexpected Content-Range for report at byte %d", savedBytes)
-		} else if response.Header.Get("ETag") != savedETag {
+		} else if len(response.Header.Values("ETag")) != 1 || response.Header.Get("ETag") != savedETag {
 			err = fmt.Errorf("partial report ETag does not match the saved ETag")
 		}
 	default:
@@ -63,7 +71,7 @@ func FetchTail(ctx context.Context, client *http.Client, url, savedETag string, 
 	}
 	if err == nil {
 		encoding := response.Header.Get("Content-Encoding")
-		if encoding != "" && !strings.EqualFold(encoding, "identity") {
+		if len(response.Header.Values("Content-Encoding")) > 1 || (encoding != "" && !strings.EqualFold(encoding, "identity")) {
 			err = fmt.Errorf("unexpected report content encoding %q", encoding)
 		}
 	}

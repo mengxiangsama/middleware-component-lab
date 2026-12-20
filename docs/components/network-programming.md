@@ -232,7 +232,7 @@ Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的
 
 ## Go net/http
 
-服务端可用 `http.ServeContent` 交付按版本固定的报表。客户端将已保存字节数和原响应的强 ETag 分别放进 `Range` 和 `If-Range`，再根据响应续传或重新下载。运行 [Go 对账报表续传](../../labs/go-http-range-report-download/README.md)，核对 206、200、416，以及 206 返回错误起点时的处理。 [Go ServeContent](https://pkg.go.dev/net/http#ServeContent)
+服务端可用 `http.ServeContent` 交付按版本固定的报表。客户端将已保存字节数和原响应的强 ETag 分别放进 `Range` 和 `If-Range`，再根据响应续传或重新下载。运行 [Go 对账报表续传](../../labs/go-http-range-report-download/README.md)，核对 206、200、416，以及 206 返回错误起点时的处理。 [Go ServeContent](https://pkg.go.dev/net/http#ServeContent)。仓库要保留[指定版本的对账原件](../scenarios/shipment-export-filter.md#pinned-download)时，还需[核对完整字节再发布](../../labs/go-http-range-report-download/README.md#pinned-download)。
 
 ## Go errgroup
 

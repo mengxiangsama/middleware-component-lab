@@ -2,6 +2,8 @@
 
 **解决什么业务问题？** 仓库确认有发货单，导出非主播且排除指定渠道却是空表。先区分 SQL 成功但返回 0 行，与 SQL/参数绑定失败；不能用同一个结论处理两种症状。
 
+已有对账文件，问题出在下载时，区分[服务端单次读取遇换版](#single-download-version)和[客户端断线续传](#pinned-download)。
+
 **建议怎么使用？** 成功但 0 条时，在同一批有权限的发货单上分三段数：基础条件 → 非主播 → 渠道。用同租户的 `NOT EXISTS` 排除已知主播，同时明确会员为空不属于已知普通会员。商品缺失和渠道为空应显示各自的待识别原因；只有经过业务和权限明确允许时，才把未知渠道送进普通导出。
 
 | 方案 | 适用条件和取舍 |
@@ -35,6 +37,17 @@
 **不能。** 即使两版字节一样多，第二次打开可能读到新文件而响应头还写旧版。生成端写新文件完成后才切换别名，读取端把版本、长度和正文固定在同一个已打开的 Java NIO 通道。不能改写已发布的原文件。如果挂载无法保证原子切换，使用不可变版本地址，不退回删除再复制。
 
 [接入、运行与 JDK 回环结果](../../labs/jdk-nio-report-snapshot/README.md) · [实测源码](../../labs/jdk-nio-report-snapshot/Verify.java)。旧头配新正文时仍可能 HTTP 200；单句柄旧请求读 1,200 分，新请求读新版 8,500 与 0 分。未验代理、对象存储和重启持久化。
+
+<a id="pinned-download"></a>
+## 发货对账 CSV 下载中断，怎样确保续传拿到原件？
+
+**解决什么业务问题？** 运费从 120 分变成 920 分仍占三个字节。续传的 206 即使起点、长度和版本都对，也无法证明本机留下的第一票没变。同一地址还可能已重算，直接返回另一版 200。
+
+**建议怎么使用？** 要交付指定版本时，按授权任务留存成品长度和整份摘要。Go 下载端只往临时候选拼接，完整核对后在支持硬链接的本机目录发布。同名同内容可重用，异版冲突保留胜者。省带宽的代价是额外的本地复制与核验。小文件可用空前缀整份下载。服务端跨换版的单次读取见[单句柄交付](#single-download-version)，原任务如何生成见[冻结导出](shipment-header-pagination.md#frozen-xlsx-retry)。
+
+- 在[重新核对下载授权](#export-grant-epoch)后接入。用[HTTP 范围请求](../../labs/go-http-range-report-download/report.go)传输，[DownloadPinned](../../labs/go-http-range-report-download/pinned.go)核对可信任务清单。尾段截断时保留原前缀，整份不符可从零重下。换版 200 或 416 先查原件，不能视作成功。
+- 仓库根运行 `go -C labs/go-http-range-report-download test -count=1 -v`。见[接入及关键输出](../../labs/go-http-range-report-download/README.md#pinned-download)和[金额、重试及并发断言](../../labs/go-http-range-report-download/pinned_test.go)。
+- 2026-12-20，macOS arm64、APFS、Go 1.24.2。只看头部会拼成 1,010 分。核对原件后，39 字节前缀加 16 字节尾段交付 210 分。另验短读、同版 200、旧头新正文、并发和重复请求。只测回环 HTTP 和本机文件，未接对象存储、真实鉴权或跨机发布。Java 服务端和 MySQL 授权各自独立验证。
 
 <a id="sqlite-same-time-revision"></a>
 
