@@ -7034,3 +7034,11 @@ OpenAI 云电脑 Debian 13 x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.4
 **验证**　macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11、POI 6.0.0、SQLite 3.53.4、Xerial 3.53.4.0。[命令与读回结果](../labs/apache-poi-shipment-export/README.md#xlsx-whole-shipment)覆盖分组 6 项，全模块 11 项通过，无跳过。第一表 1,048,574 条，第二表两票均属下一单，逐行核对五列。单组 1,048,576 条拒发。另验并发换号、旧任务迟到、空单、孤立票和第二表错误后重试。独立 Worker 排除误混的插件依赖后，另用 ZIP 和 XML 核对成品。读回是测试步骤，仅验本机单库和合成数据，未验跨库冻结、MySQL 整组交付、生产授权或对象存储。
 
 **检索与清理**　Skill 格式、链接和 61 场景的 1173 条标注用例通过。独立检索区分按票换表、整单交付和原件重下，保留跨库恢复缺口，另查上传漏尾行与授权筛选。未安装或调用客户端。进程均已退出，临时库、工作簿、POI 临时文件、专用 Maven 目录及构建产物已清理。未创建 Docker 资源，清点发现一项网络 ID 更替，未操作。
+
+## 2026-12-20 10:00（北京时间）· SQLite 发货整批登记的定向判重
+
+同步 main，查根 README、Skill、组件入口、发货导入（MySQL、SQLite 保存点及已有 UPSERT）和近期提交。补齐要求整批提交时通用 IGNORE 把坏件数吞掉的对照。参考 SQLite ON CONFLICT、UPSERT 与官方 UPSERT 测试。
+
+OpenAI 云电脑 Debian 13 x86_64、Python 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-shipment-targeted-replay/verify.py -v` 和 `PYTHONOPTIMIZE=1` 复跑，各 2 项通过。通用 IGNORE 无异常提交 1/2；目标唯一键及内容核对让坏件数批 0、修好 2、原样新增 0。同号改件数和第二唯一键冲突回滚本次合法新增，另一账户独立。合成文件库两连接独立读验证，不含竞争、HTTP、承运商或 MySQL。
+
+`git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1174 用例通过，无模型调用。连接关闭，SQLite 文件及临时目录、发现链接清理；JAR 与基线相同，无 Docker/镜像/容器、未改共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/55751f99dc94dbf4b4c86ad28e3ff4efcc132253)。
