@@ -11738,5 +11738,19 @@
       "labs/nats-jetstream-sqlite/manifest.go",
       "labs/nats-jetstream-sqlite/archive_test.go"
     ]
+  },
+  {
+    "question": "离线 SQLite 按上次复查时间挑运单，边读边移到队尾重复选了同票，同批重试怎么固定？",
+    "index_cues": [
+      "SQLite快递复查边扫边改优先级同票读两次",
+      "固定本地查单计划批次重试不取新运单"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/sqlite-carrier-plan-scan/README.md",
+      "labs/sqlite-carrier-plan-scan/verify.py"
+    ]
   }
 ]

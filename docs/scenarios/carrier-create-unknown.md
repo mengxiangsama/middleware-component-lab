@@ -197,3 +197,11 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 可空复合外键有一列 NULL 即不要求匹配。未知状态保持正式回执两列都空，CREATED 要两列都存在、账号与意图一致，并且外键对上正式运单。旧数据不能只用外键检查，另核对状态与半空键。真实 SQLite 验证无效更新保持 UNKNOWN，正确回执提交后才可见。仍须在业务层核对原请求身份。
 
 [接入与命令](../../labs/sqlite-carrier-composite-reference/README.md) · [建表](../../labs/sqlite-carrier-composite-reference/schema.sql) · [真实文件实测](../../labs/sqlite-carrier-composite-reference/check.py)
+
+<a id="sealed-local-review-batch"></a>
+
+## 本地复查扫一票就改排序，为什么同一批又看到了它？
+
+SQLite 同连接在遍历期间改索引排序，后续游标结果不固定。按批次号在短事务内先读完有上限的候选，再合写优先级和逐票计划。新来票在新批次进入，同号重试只读原计划。这里只生成本地查单计划，出网复核继续用[原创建意图和引用](#intent-recovery)，不能把计划当已查或已创建。
+
+[接入、限制和命令](../../labs/sqlite-carrier-plan-scan/README.md) · [真实 SQLite 文件断言](../../labs/sqlite-carrier-plan-scan/verify.py)。2026-12-21，反例先后 7、8、7；方案只安排 7、8，失败无计划，重连同号仍回原两票，新来的 6 下一批才取。未联调承运商或多进程调度。
