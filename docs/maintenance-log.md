@@ -7212,3 +7212,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12、Apache HttpClient 5.6.5。[命令和三处计数](../labs/redisson-shared-rate/README.md#outbound-attempt)覆盖 JDK 17.0.16 和 21.0.5 各四项。修复后第二次返回 502，供应商共收到两次。额度用完跨入口返回 429，三次额度则可显式重试一次。307 未跟随，超长正文及供应商 503 均占用额度。JDK 17 上旧出站与恢复默认重试均复现多发，恢复跳转也触发断言。完整模块 28 项通过。另跑真实 60 秒滑动窗，A 和 C 等待 44 秒与 19 秒，按许可逐笔恢复。仅同机直连合成服务，未验代理、真实账单或跨机切换。
 
 **检索与清理**　Skill 格式、链接和锚点通过，61 个场景、1236 条标注用例。独立检索能区分许可后重发、等连接超时、签约店保底与未付款关单。未安装或调用客户端。41 个回环 Valkey 实例和本轮进程均已退出，临时编译树、对照副本、测试目录和 JAR 已清理。未创建 Docker 资源，核对发现一项网络 ID 变化，未操作。
+
+## 2026-12-20 20:00（北京时间）· Redis 恢复展示缓存保留原截止
+**选题理由**　活动缓存已有自然到期与重开控制；补复制单键时 DUMP 不含过期信息，恢复后旧活动展示还存留。[接入与例程](../labs/redis-promotion-cache-absttl/README.md)。
+
+**实测**　OpenAI 管理 Linux x86_64，两 Redis 7.4.12 实例从校验发行包编译、redis-py 5.2.1，使用回环 TCP。按例程运行 `python3 -B labs/redis-promotion-cache-absttl/verify.py <本轮 redis-server>`，另以 `PYTHONOPTIMIZE=1` 重跑。坏恢复 RESTORE 0 返回无截止 -1；正常恢复保留和源完全相同的绝对毫秒截止，到期后两边都返回 -2。在同机实际时钟下迟到快照拒绝，存在新值不覆盖，缺截止不回填。未验证真实活动、领券、集群或跨机时钟。
+
+**检查与清理**　Skill 格式、项目发现正反例、61 场景 / 1237 条目录通过，不调用模型。两个进程及本轮实例目录、Redis 源码与编译产物、单独下载的 redis-py 均移除；无 Docker、无新镜像或 JAR，与基线一致，不触碰用户电脑或共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a5257bf81b19fa76a818e101ba96b8712b33cab8)。
