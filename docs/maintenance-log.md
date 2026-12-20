@@ -7074,3 +7074,11 @@ OpenAI 云端 Debian 13 x86_64。运行 `python3 -B labs/python-csv-tracking-act
 OpenAI 云端 Debian 13 x86_64，Bash 5.2.37、GNU diffutils 3.10、coreutils 9.7。运行 `timeout 12 bash labs/bash-shipment-process-substitution/verify.sh` 连续 3 次。开 pipefail 的反例中 cmp 为 0、生成方为 17；显式等待并暂存后，17、内容错配 1、输入读取错 2 均保留旧一票。生成成功且比对一致时才发布恰好两票。真实本机进程和文件，合成来源，无实际封账、并发发布或断电验证。
 
 `git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1184 用例通过，无模型调用。候选目录、夹具与项目发现链接均清理；无 JAR 增量、Docker/镜像/容器或共享缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fa8efa276b50edc324823fa3275417458261eec2)。
+
+## 2026-12-20 12:00（北京时间）· 打包台换班时，旧进程手里的包裹还能登记吗？
+
+**选题**　[打包台在线注册](scenarios/warehouse-quota-reload.md#etcd-packing-station-lease)能保护新班次的在线键，旧任务仍可能拿着先前的查询结果写入包裹库。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ecfc855dc284afad550b52cf4d25aa83b6d558fd)在[计划换班](scenarios/warehouse-quota-reload.md#station-handover)时先暂停登记，再切换在线键。登记事务核对派单时的代次、进程和租约。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、etcd 3.6.8 单节点、SQLite 3.50.4。指定 `ETCD_BIN` 后运行 `python3 -B labs/etcd-packing-station-lease/verify.py --handover` 三次。[命令与断言](../labs/etcd-packing-station-lease/README.md#station-handover)核对 P1 先占写锁，换班遇忙重试后暂停两班。真实 etcd 条件事务成功后注入超时，重开库确认 B。无保护表接受 A 的 P2，受保护表只留 B 的一条，提交前回滚、同号重扫与改订单冲突均符合预期。迟到的确认未启用下一代，P3 只接受新 A。原修订变化、租约不符和键缺失都保持暂停，未写 P4。回归租约自然到期与路由删除重建。仅验同机共享库与合成包裹，未验真实掉线、失联自动停写或物理出库。
+
+**检索与清理**　合入并发的 Bash 发货清单对账提交后，复核 Skill 格式、链接、61 个场景和 1188 条标注用例均通过。独立检索区分旧地址仍在线、旧班次迟到登记与发货任务心跳过期，未安装或调用客户端。临时节点、SQLite 文件、下载包和解出的可执行文件已清理。本轮未创建 Docker 资源，复核发现一项网络 ID 变化，未干预。
