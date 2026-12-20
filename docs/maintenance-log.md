@@ -6994,3 +6994,11 @@ OpenAI 云电脑 Debian 13 x86_64 / CPython 3.12.16 / MySQL 8.0.46 / PyMySQL 1.1
 OpenAI 云电脑 Debian 13 x86_64，CPython 3.12.16、DuckDB 1.5.0，用本轮独立 pip 目标。运行 `python3 -B labs/duckdb-freight-positional-join/verify.py -v`，另 `PYTHONOPTIMIZE=1` 复跑，均 2 个测试通过。真实临时 CSV：按位置东 2100、西 300，按账户和文本运单键核对得东 1500、西 900，总额均 2400 分。同票跨账户、前导零保留；等量换成重复票或未知票、空金额均拒绝。仅合成账单与读侧，无真实来源、并发发布或落账。
 
 `git diff --check`、Skill 元数据、空目录与项目发现、61 场景 1155 用例通过，无模型调用。DuckDB 连接和临时 CSV 已关闭清理，本轮安装目录已删，临时发现链接和空目录已删；JAR 与基线一致，无 Docker/镜像/容器及共享缓存改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b876684b485d11cae5c2e616a3ce071afc37fe0d)。
+
+## 2026-12-20 08:00（北京时间）· Maven 发行包下载 403，预置 ZIP 能让商品导入测试跑起来吗？
+
+**选题**　上次推送[首轮下载返回 403](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/50554766764/job/155991594751)，Verify 跳过，重跑成功。现有安装器只支持在线取包。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/88c48f8f8b9409e4ad85019aee2025da3b7f5a9c)提供[显式指定已批准原包](scenarios/java-ci-maven-bootstrap.md#approved-zip)的入口，仍按 Wrapper 固定摘要验证私有副本。默认下载方式和 Actions 工作流保留，403 不会自动转归档。
+
+**联调与回归**　macOS 26.5 arm64、OpenJDK 17.0.16、Python 3.13.7、curl 8.7.1、Wrapper 3.3.4、Maven 3.9.11。按[复现命令与报告](../labs/maven-wrapper-bootstrap/README.md#approved-zip)运行 verify.py、verify_ci.py 和 verify_preloaded.py。回环 403 一次即停，429、503、冷热缓存和坏 POM 回归通过。预置包无 curl 调用，改摘要和五种错误输入均拒绝，修复后新目录安装。空依赖库离线缺 clean 插件，未执行测试。联网准备后换独立安装、用户目录与工程，离线重跑 jsoup 1.24.1 供应商目录用例，Surefire 报告两项通过、零跳过。核对 CRATE-42 价格 29.90、PAD-08 价格 8.05、侧栏排除与描述清洗。仅同机 Maven 离线模式和合成 HTML，未测物理断网、跨机恢复或全仓离线构建。
+
+**检索与清理**　快进保留并发的 DuckDB 运费核账与索引后复测。Skill 格式、链接、61 个场景和 1159 条标注用例通过，独立检索区分 403、持续 429 和插件缺失。未安装或调用客户端。临时服务已退出，原包副本、解包目录、工程和私有依赖已清理。未创建 Docker 资源，观察到其他网络 ID 一增一减，未干预。
