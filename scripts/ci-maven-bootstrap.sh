@@ -2,7 +2,10 @@
 # Start only the pinned Maven in CI. Maven goals run in a separate step.
 set -eu
 fail() { printf 'Maven bootstrap: %s\n' "$*" >&2; exit 1; }
-[ "$#" -eq 2 ] || fail "usage: $0 WRAPPER_PROPERTIES ABSOLUTE_RUNNER_TEMP"
+case "$#" in
+    2|3) ;;
+    *) fail "usage: $0 WRAPPER_PROPERTIES ABSOLUTE_RUNNER_TEMP [ABSOLUTE_APPROVED_ZIP]" ;;
+esac
 properties=$1
 parent=$2
 case "$parent" in /*) ;; *) fail "runner temp must be absolute" ;; esac
@@ -37,7 +40,13 @@ fetch_zip() {
 version=${name#apache-maven-}
 version=${version%-bin.zip}
 central="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$version/$name"
-if status=$(fetch_zip "$url" 2 50); then
+if [ "$#" -eq 3 ]; then
+    # Explicit input only. Never fetch a replacement if the supplied ZIP is unusable.
+    case "$3" in /*) ;; *) fail "approved ZIP path must be absolute" ;; esac
+    [ -f "$3" ] && [ -r "$3" ] || fail "approved ZIP must be a readable file"
+    # Check and unpack the same private copy, even if the source is replaced.
+    cp "$3" "$work/distribution.zip" || fail "cannot copy approved ZIP"
+elif status=$(fetch_zip "$url" 2 50); then
     :
 else
     # Never substitute an operator-configured mirror, a non-release URL or a corrupt ZIP.

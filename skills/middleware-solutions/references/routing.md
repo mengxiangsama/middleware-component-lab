@@ -105,6 +105,7 @@
 | 上线前要查完多层镜像索引、两个 amd64 路径是否同一份，或另一分支清理后 404 | [固定根摘要逐层核对](../../../docs/scenarios/registry-image-platform.md#tree-audit) | 比较匹配路径数和不同 manifest 数。有分支丢失就暂停，恢复后按原根摘要重查。元数据唯一仍需验证节点实际拉取与启动。 |
 | 镜像外层没写 amd64，内层查得到，或直接匹配旁边还有没标平台的分支 | [嵌套索引与缺平台字段](../../../docs/scenarios/registry-image-platform.md#unresolved-platform) | 未解析分支不能推断平台缺失或唯一匹配。先按摘要核对。叶子可读也不保证运行时能从原 tag 选中。 |
 | Mac 拉到 arm64，但 ACK 要 amd64；问目标仓库架构或镜像 TAR | [目标仓库镜像架构](../../../docs/scenarios/registry-image-platform.md) | 节点与目标 registry 分别验；EOF 不是缺架构；OSS 归档不是 registry，更不是 OpenSearch 索引快照。 |
+| Java 构建下载 Maven 403、已预置 ZIP，或离线验收缺插件和测试报告 | [构建机使用批准的原包](../../../docs/scenarios/java-ci-maven-bootstrap.md#approved-zip) | 区分拒绝访问、插件缺失和测试已执行。403 不自动转归档，原包不含全部项目依赖。 |
 | Java CI 缓存命中但 Maven Central 一直 429 | [发行包限流的同版本归档回退](../../../docs/scenarios/java-ci-maven-bootstrap.md#central-429-archive) | 只适用标准 Maven 3 发行包下载；不替代项目依赖镜像，也不绕过摘要。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 更正注册日、补录或撤人后重算第 N 天留存，想复核旧版 | [注册快照换版](../../../docs/scenarios/signup-cohort-retention.md#signup-version) | 对齐注册名单版本、访问版本和发布号。按首付人数统计另查首付日报。跨端身份必须已打通。 |

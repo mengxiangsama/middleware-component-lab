@@ -3458,6 +3458,30 @@
     ]
   },
   {
+    "question": "Java 发布任务在 Bootstrap pinned Maven 返回 403，Verify 是跳过的，和一直 429 一样自动换归档站吗？",
+    "index_cues": ["Maven发行包下载403", "Bootstrap失败Verify跳过"],
+    "scenarios": ["java-ci-maven-bootstrap"],
+    "evidence": ["labs/maven-wrapper-bootstrap/README.md", "labs/maven-wrapper-bootstrap/verify_ci.py"]
+  },
+  {
+    "question": "受限构建机有审批过的 Maven ZIP，怎么不下载就启动？原文件被换坏后能继续用上一次解包的目录吗？",
+    "index_cues": ["构建机预置Maven原包", "预置ZIP损坏拒绝安装"],
+    "scenarios": ["java-ci-maven-bootstrap"],
+    "evidence": ["labs/maven-wrapper-bootstrap/README.md", "labs/maven-wrapper-bootstrap/verify_ci.py"]
+  },
+  {
+    "question": "供应商目录导入发布前，Maven 版本能打印，离线 clean test 却说缺插件，商品测试跑过了吗？",
+    "index_cues": ["离线构建缺clean插件", "有Maven但没有测试报告"],
+    "scenarios": ["java-ci-maven-bootstrap"],
+    "evidence": ["labs/maven-wrapper-bootstrap/README.md", "labs/maven-wrapper-bootstrap/verify_preloaded.py"]
+  },
+  {
+    "question": "准备过依赖又换了干净工作区，怎样核实离线构建重新跑了供应商商品导入的价格和描述测试？",
+    "index_cues": ["供应商目录离线构建验收", "离线重跑核对Surefire报告"],
+    "scenarios": ["java-ci-maven-bootstrap"],
+    "evidence": ["labs/maven-wrapper-bootstrap/verify_preloaded.py", "labs/jsoup-supplier-catalog/src/test/java/io/github/middlewarelab/jsoup/SupplierCatalogTest.java"]
+  },
+  {
     "question": "Java CI 依赖缓存已命中但 Bootstrap 里的 Maven Central 一直 429，能否走 Apache 归档同摘要？",
     "index_cues": [
       "Maven Central 一直 429",

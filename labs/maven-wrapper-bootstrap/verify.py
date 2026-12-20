@@ -31,7 +31,9 @@ def env_for(home):
               "MAVEN_ARGS", "MAVEN_OPTS", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS",
               "JDK_JAVA_OPTIONS", *[v for v in env if v.lower().endswith("_proxy")]):
         env.pop(k, None)
-    env.update(MAVEN_USER_HOME=str(home), NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
+    home.mkdir(parents=True, exist_ok=True)
+    env.update(HOME=str(home), MAVEN_SKIP_RC="1", MAVEN_USER_HOME=str(home),
+               JDK_JAVA_OPTIONS=f'-Duser.home="{home}"', NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
                LC_ALL="C", MVNW_VERBOSE="true")
     return env
 
@@ -133,7 +135,9 @@ def main(work):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2 or sys.platform != "linux":
-        raise SystemExit("Linux: python3 -B verify.py [existing official Maven zip]")
+    if not __debug__:
+        raise SystemExit("run verification without -O or PYTHONOPTIMIZE")
+    if len(sys.argv) > 2 or sys.platform not in {"linux", "darwin"}:
+        raise SystemExit("Linux/macOS: python3 -B verify.py [existing official Maven zip]")
     with TemporaryDirectory(prefix="maven-wrapper-bootstrap-") as tmp:
         main(Path(tmp).resolve())

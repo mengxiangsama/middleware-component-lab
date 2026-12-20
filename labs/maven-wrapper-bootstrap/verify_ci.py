@@ -37,6 +37,9 @@ def exercise(root, zip_path):
             if name != ARCHIVE or mode in {"missing", "primary-missing"}:
                 self.send_error(404)
                 return
+            if mode == "primary-denied":
+                self.send_error(403)
+                return
             if mode in {"primary-limited", "archive-limited", "custom-limited"}:
                 self.send_error(429)
                 return
@@ -62,12 +65,15 @@ def exercise(root, zip_path):
         try:
             base = f"http://127.0.0.1:{server.server_port}"
 
-            def bootstrap(mode, expected_pin=pin, *, url=None, run_env=None):
+            def bootstrap(mode, expected_pin=pin, *, url=None, run_env=None, supplied=None):
                 props.write_text(f"distributionUrl={url or f'{base}/{mode}/{ARCHIVE}'}\n"
                                  f"distributionSha256Sum={expected_pin}\n")
                 # stdout is reserved for the validated bin path exported to GITHUB_PATH.
-                return subprocess.run(["sh", str(INSTALL), str(props), str(store)],
-                                      cwd=root, env=run_env or env, timeout=18, text=True, capture_output=True)
+                args = ["sh", str(INSTALL), str(props), str(store)]
+                if supplied is not None:
+                    args.append(str(supplied))
+                return subprocess.run(args, cwd=root, env=run_env or env, timeout=18,
+                                      text=True, capture_output=True)
 
             for mode, expected_pin, calls, why in (
                 ("always", pin, 3, "distribution fetch failed"),
@@ -141,6 +147,9 @@ def exercise(root, zip_path):
             check_route("primary-limited", "archive-limited", [*limited, "archive-limited", "archive-limited"],
                         fail_reason="Apache archive fetch failed (HTTP 429)")
             print("corrupt fallback rejected; fallback 429 x2 stops; no installed binaries left by failures")
+            check_route("primary-denied", "archive-ok", ["primary-denied"],
+                        fail_reason="distribution fetch failed (HTTP 403)")
+            print("Central 403: one request, no fallback, no executable path")
             check_route("primary-missing", "archive-ok", ["primary-missing"],
                         fail_reason="distribution fetch failed (HTTP 404)")
             check_route("primary-ok", "archive-ok", ["primary-ok"], expected_pin="0" * 64,
@@ -148,6 +157,48 @@ def exercise(root, zip_path):
             check_route("primary-limited", "archive-ok", ["custom-limited"] * 3, requested=custom,
                         fail_reason="distribution fetch failed (HTTP 429)")
             print("no fallback for Central 404, Central bad SHA-256, or custom mirror 429")
+
+            # Local input is selected up front. Detect a curl invocation even
+            # if it fails before reaching the HTTP server.
+            marker = root / "unexpected-download"
+            shim.write_text("#!/bin/sh\n: > unexpected-download\nexit 1\n")
+            local_env = dict(env, PATH=str(shim.parent) + ":" + env["PATH"])
+            before = list(requests)
+            supplied = root / "approved releases" / ARCHIVE
+            supplied.parent.mkdir()
+            shutil.copyfile(zip_path, supplied)
+            r = bootstrap("primary-denied", supplied=supplied, run_env=local_env)
+            assert r.returncode == 0 and len(r.stdout.splitlines()) == 1, r.stderr
+            approved = Path(r.stdout.strip()) / "mvn"
+            assert store in approved.parents and approved.is_file()
+            assert not list(store.rglob("distribution.zip"))
+            with supplied.open("rb") as original:
+                assert hashlib.file_digest(original, "sha256").hexdigest() == pin
+            installed = set(store.iterdir())
+            changed = bootstrap("primary-denied", "0" * 64, supplied=supplied, run_env=local_env)
+            assert changed.returncode != 0 and not changed.stdout and "SHA-256 mismatch" in changed.stderr
+            assert set(store.iterdir()) == installed
+            supplied.write_bytes(b"incomplete replacement")
+            for path, reason in (
+                (supplied, "SHA-256 mismatch"),
+                (root / "absent.zip", "readable file"),
+                (supplied.parent, "readable file"),
+                (ARCHIVE, "must be absolute"),
+                ("", "must be absolute"),
+            ):
+                r = bootstrap("primary-denied", supplied=path, run_env=local_env)
+                assert r.returncode != 0 and not r.stdout and reason in r.stderr, r
+                assert set(store.iterdir()) == installed
+            version = capture([str(approved), "--version"], cwd=root, env=env)
+            assert version.returncode == 0 and f"Apache Maven {TAG}" in version.stdout
+            shutil.copyfile(zip_path, supplied)
+            recovered = bootstrap("primary-denied", supplied=supplied, run_env=local_env)
+            assert recovered.returncode == 0
+            fresh = Path(recovered.stdout.strip()) / "mvn"
+            assert fresh.is_file() and store in fresh.parents and fresh != approved
+            assert requests == before and not marker.exists()
+            print("approved ZIP: Maven 3.9.11 ready; changed pin and 5 invalid inputs refused; "
+                  "fresh install after repair; zero curl calls")
         finally:
             server.shutdown()
             thread.join(3)
@@ -155,6 +206,8 @@ def exercise(root, zip_path):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("run verification without -O or PYTHONOPTIMIZE")
     if len(sys.argv) != 2:
         raise SystemExit(f"Usage: {sys.argv[0]} PATH_TO_OFFICIAL_ZIP ({OFFICIAL})")
     with TemporaryDirectory(prefix="maven-ci-test-") as tmp:
