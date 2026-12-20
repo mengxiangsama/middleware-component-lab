@@ -7227,3 +7227,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **验证**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。两次运行 `sh labs/postgres-order-timeout-close/verify.sh --receipt`。[对照和输出](../labs/postgres-order-timeout-close/README.md#hold-receipt)显示基础例会把 A/B 还到 14/21，正确应为 12/23。对照回滚后，扩展拦下七单并续扫正常单，六次冲突修复均回滚。纯缺行单遇锁超时后重试，与扫描竞争仅归还一次。另一单超时重试时付款先提交，库存保持 15/24。等锁期间换错 SKU 的单仍待付，同页好单已关。另跑 `--paging`、`--multi`、`--deadlock` 及基础回归。凭据为合成数据，未验真实扣库、权限审批、支付渠道和跨库库存。
 
 **检索与清理**　Skill 格式、链接、锚点、61 个场景及 1241 条标注用例通过。独立检索能区分到期归还、下单争库存、已付款关闭和购物车改量。未安装或调用客户端。11 个回环数据库实例与测试进程均已退出，临时数据、驱动、解包目录和发行包 JAR 已清理。未创建 Docker 资源，复核发现一个网络 ID 变化，未操作。
+
+## 2026-12-20 20:30（北京时间）· 只有一笔付款挂错会员，首付日报怎样重算
+
+**选题**　[会员合并](scenarios/first-payment-cohort.md#identity-history)会带走老客的全部历史。待办中还有同一账号逐笔拆分的缺口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/68e365218f3cb5285a51deee57c24ad057ea72be)给[首付日报](scenarios/first-payment-cohort.md#payment-owner)增加按原付款号更正账号的入口。按批保留原事实和归属修订，再映射到人并重新计算首付。
+
+**验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。在线安装及本地 wheel 各完整运行一次 `sh labs/duckdb-first-payment-scopes/verify.sh`，另跑[最小接入片段](../labs/duckdb-first-payment-scopes/README.md#payment-owner)。只改商城付款 007 后，当天付费人数从 1 变 2，全站首付从 0 变 1，商城首付仍是 1。两连接核对旧快照，八批只读重开可复算。改回原号后迟到指令整批回滚，原号作废不复活。临时副本分别去掉修订号和同批作废检查，对应断言均失败。上游把 007 写成同账号同修订的 7 仍可能通过，须独立审批核对。仅单写合成输入，未验真实审批、MySQL 联调或 BI。
+
+**检索与清理**　Skill 格式、链接、锚点、61 个场景和 1245 条标注用例通过。独立检索区分单笔改号、整号合并、作废、实际退款和两端账号回访。未安装或调用客户端。测试进程均已退出，临时数据库、依赖、wheel 与对照副本均已清理。未创建 Docker 资源，核对时发现一个网络 ID 变化，未操作。
