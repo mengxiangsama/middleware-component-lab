@@ -270,6 +270,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[下单重试](../scenarios/checkout-stock-reservation.md#order-receipt-session-id)按会员与请求号找原单，不使用复用连接的旧自增号。[MySQL 实测](../../labs/mysql-order-receipt-session-id/README.md)。
+
 [关单毫秒边界](../../labs/mysql-order-timeout-millisecond/README.md)：避免整数秒差将未到期变成 0，直接比较同精度 UTC 截止。
 
 [首页渠道汇总与未知渠道](../../labs/mysql-visit-channel-rollup/README.md)：GROUPING 区分真空渠道与总计，同一会员跨渠道由汇总重新去重。

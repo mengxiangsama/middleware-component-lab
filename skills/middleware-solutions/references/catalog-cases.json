@@ -10856,5 +10856,21 @@
       "labs/sqlite-shipment-calendar-date/schema.sql",
       "labs/sqlite-shipment-calendar-date/verify.py"
     ]
+  },
+  {
+    "question": "MySQL 复用连接，结算重试 INSERT IGNORE 插入零行却取到上一个会员的订单号，怎么查原单？",
+    "index_cues": [
+      "连接复用下单重试返回上一笔订单号",
+      "MySQL插入零行仍有LAST_INSERT_ID"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-order-receipt-session-id/README.md",
+      "labs/mysql-order-receipt-session-id/schema.sql",
+      "labs/mysql-order-receipt-session-id/check.py",
+      "labs/mysql-order-receipt-session-id/verify.sh"
+    ]
   }
 ]

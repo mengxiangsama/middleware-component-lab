@@ -127,3 +127,11 @@
 MySQL 的多表 UPDATE 对每个匹配目标行只写一次。两条 A 分别 2 件、1 件时，不能把原始订单行直接 JOIN 库存后就期待扣 3。先锁已确认订单，对库存键 `SUM(qty)` 并固定顺序做条件更新，最后同一事务登记成功；只在扣减侧合计，履约明细和原价不能合。真实 MySQL 中 A=2/B=2，重试不再扣，库存不足或缺 SKU 则全单回滚。
 
 [接入与运行](../../labs/mysql-grouped-checkout-lines/README.md) · [运行脚本](../../labs/mysql-grouped-checkout-lines/verify.sh) · [真实 MySQL 核账](../../labs/mysql-grouped-checkout-lines/check.py)
+
+<a id="order-receipt-session-id"></a>
+
+## 下单重试没插入新行，为什么返回别人上一次的订单号？
+
+复用 MySQL 连接时，`INSERT IGNORE` 插入 0 行不代表 `LAST_INSERT_ID()` 清空。按登录会员和原请求键查已保存订单并核对原内容；不要用连接状态作回执。存在更多唯一键或更新触发器时，不要照搬空更新。扣库存和外发仍需要各自的事务保证。
+
+[接入说明](../../labs/mysql-order-receipt-session-id/README.md) · [唯一键 DDL](../../labs/mysql-order-receipt-session-id/schema.sql) · [两条实际 MySQL 连接验证](../../labs/mysql-order-receipt-session-id/check.py) · [运行脚本](../../labs/mysql-order-receipt-session-id/verify.sh)。实测反例返回 A，按键后返回 B，换金额拒绝、跨会员独立；没有测 Hikari、扣库存或支付。
