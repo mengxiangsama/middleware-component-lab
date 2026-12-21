@@ -30,3 +30,28 @@ sh labs/zookeeper-order-limit-watch/verify.sh
 只验证已连接、单节点、顺序写入下的 Watch 语义，不执行真实接单、不覆盖连接故障、认证、集群切换或审计。
 
 [ZooKeeper 3.9.7 Watch 文档](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#ch_zkWatches) · [官方版本与下载](https://zookeeper.apache.org/releases/) · [ZooKeeper 3.9.7 源码](https://github.com/apache/zookeeper/tree/release-3.9.7)
+
+<a id="recreated-limit"></a>
+
+## 配置删除后同名重建，不能沿用旧上限
+
+**解决什么？** 一个门店原本允许一次接 4 单。删配置时应该暂停，重建后只允许接 1 单；新节点的 `version=0` 不是迟到的旧值。
+
+**怎么用？** 让唯一的刷新循环掌握门店的当前快照，业务线程每次判定只读一份。安装 Watch 时顺便读数据。不存在时转为暂停，调用 `exists(path, watcher)` 安装创建 Watch；若此时已经存在，立即重读正文，不能再等一次创建通知。多次删建就有界重读，无法确认时暂停并靠补扫恢复。非法值不沿用旧值，但是保持数据 Watch，修正后可以恢复。示例只接受 0 到 999，合法 0 表示主动停接；生产应将合法 0 和异常暂停分别记指标。
+
+同一服务数据历史中，以 `Stat.czxid` 区分创建身份，`Stat.version` 仅是当前节点内的修改次数；也不要把 `czxid` 直接当成跨集群、从备份回档或下游写入的防护凭据。Watcher 收到删除后即便下一次读已经变成另一代，也使用最新且合法的快照。若需要逐次审计或作出不可逆业务操作，另用持久版本及业务事务核查。
+
+```sh
+sh labs/zookeeper-order-limit-watch/verify.sh --recreate
+sh labs/zookeeper-order-limit-watch/verify.sh
+```
+
+依赖和安装方式同上。[回环服务、读回和判定代码](Verify.java) · [官方 Stat 与 Watch](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#sc_zkStatStructure) · [Watch 语义](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#ch_zkWatches)。
+
+| 2026-12-21 Debian 13 x86_64 / JDK 21.0.13.1 / ZooKeeper 3.9.7 | 实测 |
+| --- | --- |
+| 先删，Worker 读到缺失，然后重建 | 4/v2 可接 3；缺失不可接 1；同路径 1/v0 且创建 zxid 不同，只可接 1 |
+| 删建都完成后才刷新 | 读到新一代坏值，拒接；修改成 2/v1 后接 2、拒 3 |
+| 原单节点逻辑回归 | 一次性 Watch 丢失中间修改不丢当前值，读到 0/v3 后还能收到 4/v4 的新通知 |
+
+只验证两个回环会话的串行读写和进程内决策，不是实际落单、会话过期、重连、跨集群或 SLA 验证。删建编排中的 `getData` 到 `exists` 瞬时竞争已在代码中处理，但未单独注入来证明。

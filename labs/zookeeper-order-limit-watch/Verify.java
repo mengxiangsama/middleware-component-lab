@@ -42,6 +42,87 @@ class Verify {
     static void set(ZooKeeper z,String s,int version) throws Exception {
         equal(z.setData(NODE,bytes(s),version).getVersion(),version+1);
     }
+    record Limit(int max, long generation, int version) {
+        boolean accepts(int requested) { return requested > 0 && requested <= max; }
+    }
+    static final Limit PAUSED = new Limit(0, 0, -1);
+
+    // A single refresh loop owns updates; watch callbacks only wake that loop.
+    static Limit refresh(ZooKeeper zk, Watcher wake) throws Exception {
+        for (int attempt=0; attempt<4; attempt++) {
+            var stat=new Stat();
+            byte[] body;
+            try {
+                body=zk.getData(NODE,wake,stat);
+            } catch (KeeperException.NoNodeException gone) {
+                // The node may have appeared between getData and exists.
+                if (zk.exists(NODE,wake)==null) return PAUSED;
+                continue;
+            }
+            String value=new String(body,StandardCharsets.UTF_8);
+            if (!value.matches("[0-9]{1,3}")) return new Limit(0,stat.getCzxid(),stat.getVersion());
+            return new Limit(Integer.parseInt(value),stat.getCzxid(),stat.getVersion());
+        }
+        // Busy create/delete cycle: stay paused and retry by the periodic safety sweep.
+        return PAUSED;
+    }
+
+    static void event(BlockingQueue<WatchedEvent> q, Event.EventType type) throws Exception {
+        var got=q.poll(5,TimeUnit.SECONDS);
+        if(got==null) throw new AssertionError("missing "+type);
+        equal(got.getPath(),NODE);
+        equal(got.getType(),type);
+    }
+
+    static void recreate(ZooKeeper operator,ZooKeeper worker) throws Exception {
+        operator.create(NODE,bytes("5"),ZooDefs.Ids.OPEN_ACL_UNSAFE,CreateMode.PERSISTENT);
+        set(operator,"8",0);
+        set(operator,"4",1);
+        var calls=new LinkedBlockingQueue<WatchedEvent>();
+        Watcher wake=e -> { if(NODE.equals(e.getPath())) calls.add(e); };
+        var prior=refresh(worker,wake);
+        equal(prior.max(),4);
+        equal(prior.version(),2);
+        equal(prior.accepts(3),true);
+
+        operator.delete(NODE,2);
+        event(calls,Event.EventType.NodeDeleted);
+        var missing=refresh(worker,wake);
+        equal(missing,PAUSED);
+        equal(missing.accepts(1),false);
+
+        operator.create(NODE,bytes("1"),ZooDefs.Ids.OPEN_ACL_UNSAFE,CreateMode.PERSISTENT);
+        event(calls,Event.EventType.NodeCreated);
+        var fresh=refresh(worker,wake);
+        equal(fresh.version(),0);
+        equal(fresh.max(),1);
+        if(fresh.generation()==prior.generation())
+            throw new AssertionError("same-path recreation did not change creation zxid");
+        equal(fresh.accepts(3),false);
+        equal(fresh.accepts(1),true);
+        System.out.println("old 4/v2 accepted 3; absent rejected 1; recreated 1/v0 accepts 1, rejects 3");
+
+        // No refresh between delete and recreate: the old watch only needs to wake us once.
+        operator.delete(NODE,0);
+        operator.create(NODE,bytes("invalid"),ZooDefs.Ids.OPEN_ACL_UNSAFE,CreateMode.PERSISTENT);
+        event(calls,Event.EventType.NodeDeleted);
+        var invalid=refresh(worker,wake);
+        equal(invalid.max(),0);
+        equal(invalid.version(),0);
+        equal(invalid.accepts(1),false);
+        if(invalid.generation()==fresh.generation())
+            throw new AssertionError("second recreation reused creation zxid");
+
+        set(operator,"2",0);
+        event(calls,Event.EventType.NodeDataChanged);
+        var repaired=refresh(worker,wake);
+        equal(repaired.generation(),invalid.generation());
+        equal(repaired.version(),1);
+        equal(repaired.accepts(2),true);
+        equal(repaired.accepts(3),false);
+        System.out.println("delete+recreate before refresh: invalid new config paused; repair 2/v1 resumed");
+    }
+
     public static void main(String[] args) throws Exception {
         var path=Path.of(args[0]);
         var snapshots=Files.createDirectory(path.resolve("snapshots")).toFile();
@@ -52,6 +133,10 @@ class Verify {
         try {
             factory.startup(server);
             try(var operator=connect(factory.getLocalPort()); var worker=connect(factory.getLocalPort())) {
+                if (args.length==2 && args[1].equals("--recreate")) {
+                    recreate(operator,worker);
+                    return;
+                }
                 operator.create(NODE,bytes("5"),ZooDefs.Ids.OPEN_ACL_UNSAFE,CreateMode.PERSISTENT);
                 var first=new LinkedBlockingQueue<WatchedEvent>();
                 equal(read(worker,first),new Snapshot("5",0));

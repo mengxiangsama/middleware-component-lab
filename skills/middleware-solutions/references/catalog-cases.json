@@ -12647,5 +12647,19 @@
     "evidence": [
       "labs/redis-session-outage/verify_quorum.py"
     ]
+  },
+  {
+    "question": "ZooKeeper 门店接单上限节点被删除后同名重建，版本归零，怎么不沿用旧的上限 4？坏配置修好后怎么办？",
+    "index_cues": [
+      "门店接单上限ZooKeeper节点重建版本归零",
+      "门店配置坏值停接修正恢复"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/Verify.java",
+      "labs/zookeeper-order-limit-watch/README.md"
+    ]
   }
 ]
