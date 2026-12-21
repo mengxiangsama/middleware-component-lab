@@ -7728,3 +7728,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 云端 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2，MySQL 8.0.46/InnoDB、READ COMMITTED、环回 TLS。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`。管理员先持锁则 v1 过期拒绝；相同 v2 但旧金额也不写。明确选 15 元券付 89 元，不默换应付 75 元的 10 元券；不选券的 109.99 元按最高档减 25。标券后注入失败无占券或订单。建单先持 v2 时管理员等；切 v3 后重放仍为 v2 的 75 元。前后状态及两方向 PRIMARY 等待已核对。去掉规则共享锁的错误副本未观察到规定等待，断言失败。原多档预览和单档建单两项回归通过。
 - Skill 格式、项目发现、索引与链接检查通过（63 场景、1416 标注用例）。通过「多档、下单、选券确认」定位同库建单而非预览或退款；未装用户客户端或执行模型。
 - 不含真实支付、支付后退券、真实规约变更、库存预留、多活动或跨库。停止并清理本轮实例、临时驱动、发行包和对照文件；未生成 JAR，云端无 Docker，不动共享缓存，独立检出推送核实后清理。
+
+## 2026-12-22 06:00（北京时间）· 两车已交换时段，重发不能换回去
+
+- 基础交换只返回状态，原响应未知时误把过期当失败可能引发再次换车。本轮在同一 PostgreSQL 事务保存请求、两张新时段和版本。[场景和接入](scenarios/dock-slot-booking.md#swap-receipt) · [命令与证据](../labs/postgres-dock-slot-exclusion/README.md#swap-receipt) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7fef80b275c4a396f04e30bb00b743f2552160d7)。
+- 云端 Linux x86_64、CPython 3.12.16、PostgreSQL 17.8、psycopg 3.3.2、btree_gist 1.7。执行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，全套既有回归通过。真实三连接观察同号反序重投等待：首次 A10/B11 → A11/B10，两个提交结果均是 v2/v2 和相同时段；后续再交换到 v3/v3 后重连回查仍是旧回执。同号改版本冲突、新号旧版本拒绝；注入回执写错时两行及请求号回滚，重试成功。去掉请求对规范化的错误副本触发同号结果不一致断言。
+- Skill 格式、项目发现、索引和链接检查通过（63 场景、1417 标注用例）；按「两车交换、回执未知、反向参数」定位交换回执，区分单车改约和重新交换。未执行用户客户端模型。
+- 模拟响应未拿到后的同号回查，未验真实断网、跨台、门禁/通知、迁移或归档。本轮 PostgreSQL 实例、包 JAR、临时驱动及对照均清理，云端无 Docker，不动共享缓存；独立检出推送核对后清理。
