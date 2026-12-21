@@ -13008,5 +13008,105 @@
       "labs/mysql-coupon-scope/promotion-tiers-quote.sql",
       "labs/mysql-coupon-scope/promotion_tiers_lab.py"
     ]
+  },
+  {
+    "question": "商品页查了两个不存在的 SKU，为什么连有货商品也查不了了？",
+    "index_cues": [
+      "查两个不存在的商品后正常库存也熔断"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/InventoryReader.java"
+    ]
+  },
+  {
+    "question": "库存服务还健康，为什么一个慢查询占满本地名额，后面全报错？",
+    "index_cues": [
+      "库存查询本地并发满误开熔断"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/InventoryProtectionDemo.java"
+    ]
+  },
+  {
+    "question": "商品页库存接口一直 503，为什么第三次重试没有到源站？",
+    "index_cues": [
+      "库存持续503第三次尝试未到源站"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/verify.sh"
+    ]
+  },
+  {
+    "question": "库存接口半开时只来了一次查货，怎么已经恢复了？",
+    "index_cues": [
+      "库存半开一次查询用完两次探测"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/InventoryProtectionDemo.java"
+    ]
+  },
+  {
+    "question": "库存查到负数或者路由 404，能在商品页写售罄吗？",
+    "index_cues": [
+      "查货报错不能展示售罄"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/README.md"
+    ]
+  },
+  {
+    "question": "查库存收到 429 建议等 30 秒，页面剩 6 秒能缩短等待吗？",
+    "index_cues": [
+      "库存读取限流建议超出等待预算"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/jdk-http-retry-after-budget/Verify.java"
+    ]
+  },
+  {
+    "question": "商品页库存主读 503，备用也挂了会试第三台吗？",
+    "index_cues": [
+      "库存只读主备都503停止切换"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nginx-stock-read-fallback/verify.sh"
+    ]
+  },
+  {
+    "question": "只在每个 Java 进程内保护库存读取，能让所有副本合计最多发 20 个并发请求吗？",
+    "index_cues": [
+      "库存接口跨副本共享全局并发硬上限"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "库存读取故障隔离"
+      ],
+      "scenarios": [
+        "inventory-read-availability"
+      ]
+    }
   }
 ]

@@ -197,7 +197,7 @@ resilience4j:
 
 [结算页同时向多家承运商询运费](../scenarios/carrier-quote-deadline.md)时，先确认是工作线程、HTTP 连接还是重试等待耗尽了时间。允许短暂排队时，运行[有界池与截止时间实验](../../labs/resilience4j-thread-pool-shipments/README.md)，按实际收到的请求核对排队过期、满载拒绝和响应体卡住后的恢复。若有额外重发或连接等待，见[一次询价两次抵达](../scenarios/carrier-quote-deadline.md#pooled-quote)与[Apache 连接池联调](../../labs/resilience4j-thread-pool-shipments/README.md#apache-transport)。
 
-需要同时处理短暂 503 和持续故障时，运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。Retry 在外层决定是否安排下一次尝试，CircuitBreaker 在内层决定是否允许发送 HTTP 请求。实验直接在库存 HTTP 服务端核对请求次数。
+商品页[查不到库存](../scenarios/inventory-read-availability.md#read-isolation)时，先区分调用端繁忙、约定的商品不存在与读源故障。运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。每次 Retry 尝试先获取 Bulkhead 并发许可，再由 CircuitBreaker 决定是否访问下游。对照调换顺序后的误熔断，检查服务端请求数和半开探测结果。
 
 ### 按承运商隔离报价并发
 
@@ -413,7 +413,7 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 配置含基础路径时，运行 [JDK URI 承运查询](../../labs/jdk-uri-shipment-endpoint/README.md)，区分目录末尾斜杠和相对路由开头斜杠，并核对业务响应。
 
-库存查询收到 429 或 503 时，应同时尊重 Retry-After 和应用剩余预算。[只读库存重试](../../labs/jdk-http-retry-after-budget/README.md)对照服务端建议、预算不足及实际请求次数。
+库存查询收到 429 或 503 时，应同时尊重 Retry-After 和应用剩余预算。[只读库存重试](../../labs/jdk-http-retry-after-budget/README.md)对照服务端建议、预算不足及实际请求次数。需要同时保护并发时先比较[库存读取方案](../scenarios/inventory-read-availability.md#read-budget)。
 
 ### 用 If-Match 防止库存旧版本覆盖
 

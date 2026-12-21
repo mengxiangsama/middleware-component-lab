@@ -643,7 +643,7 @@ $middleware-solutions 订单过了 30 分钟还没付款，怎样关单并避免
 | 异步生成面单时怎样在测试里识别就绪和明确拒绝 | [Awaitility + JUnit 面单状态](labs/awaitility-shipment-eventually/README.md)，运行 `./mvnw -B -ntp -f labs/awaitility-shipment-eventually/pom.xml clean test`，核对有界轮询与提前失败。 |
 | Go 承运商询价取消后怎样归还限流预约 | [Go x/time/rate](labs/go-rate-carrier-reservations/README.md)，运行 `go -C labs/go-rate-carrier-reservations test -count=1 -v`，核对超期归还和后续等待。 |
 | 承运商报价怎样区分整笔超时和单次超时 | [Failsafe Timeout + RetryPolicy](labs/failsafe-carrier-time-budget/README.md)，用 JDK 17 运行 `./mvnw -B -ntp -f labs/failsafe-carrier-time-budget/pom.xml clean test`，核对超时中断、尝试次数及报价结果。 |
-| 库存接口持续返回 503 时怎样限制重试并恢复 | [Resilience4j + Java HttpClient](labs/resilience4j-inventory/README.md)，检查熔断后下游请求数和半开恢复。 |
+| 商品页查不到库存，怎样防止误报售罄和持续重试 | [按故障选方案](docs/scenarios/inventory-read-availability.md)，比较应用内隔离、等待预算与主备切换。[运行 Java 示例](labs/resilience4j-inventory/README.md)。 |
 | 库存接口全返回 200，为什么仍会熔断 | [Resilience4j 慢成功](labs/resilience4j-slow-success-breaker/README.md)，实测慢调用率与失败率分开，以及快探测恢复。 |
 | 结算页已超时，排队的运费查询怎样避免继续发出 | [多家承运商询价](docs/scenarios/carrier-quote-deadline.md)，比较信号量、专用线程池、连接等待和重试预算。 |
 | 一家承运商报价变慢时怎样让其他承运商继续响应 | [Resilience4j + HTTP 承运商隔离](labs/resilience4j-shipping-bulkheads/README.md)，运行 `./mvnw -B -ntp -f labs/resilience4j-shipping-bulkheads/pom.xml clean test`，核对独立许可证和后端请求数。 |

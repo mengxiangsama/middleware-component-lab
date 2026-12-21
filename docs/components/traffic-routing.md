@@ -14,7 +14,7 @@
 
 ### 给只读库存查询设置有界的备用尝试
 
-明确允许切换的上游失败及总尝试次数，主备都失败时保留错误。[实测：HTTP 503 回退和终止条件](../../labs/nginx-stock-read-fallback/README.md)。
+明确允许切换的上游失败及总尝试次数，主备都失败时保留错误。[实测：HTTP 503 回退和终止条件](../../labs/nginx-stock-read-fallback/README.md)。另见[库存主备切换和应用重试的边界](../scenarios/inventory-read-availability.md#read-backup)。
 
 NGINX 可按路径代理 HTTP 服务。通过 `location` 选择请求，再用 `proxy_pass` 指定上游。对 SSE 路径单独设置 `proxy_buffering off`，让上游逐条写出的事件经代理转递给浏览器。 [反向代理模块](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) · [响应缓冲](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering)
 
