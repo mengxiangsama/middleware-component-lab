@@ -123,3 +123,13 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 **把通知当叫醒信号，待发表才是权威。** PostgreSQL 同一事务的同频道同载荷通知可合并，不能拿一次通知对应一票。注册监听后查待发，收到通知继续按有上限的批次扫描，同时留定期补扫。被锁记录不能算结清；实际跨服务交付仍应有持久身份和确认。
 
 2026-12-19 PostgreSQL 17.8：一条通知对应三票，按通知只处理一票会剩两票；补扫全入本库回执。跳过被锁的 104 后，即便无新通知，下一次扫也能补齐。[依赖与接入](../../labs/postgres-shipment-notify-batch/README.md) · [批次 SQL](../../labs/postgres-shipment-notify-batch/drain.sql) · [断言](../../labs/postgres-shipment-notify-batch/verify.py)。
+
+<a id="retire-split-billing"></a>
+
+## 计费在另一个库已入账，回执没回来还要重发吗？
+
+**解决什么业务问题？** MySQL 已确认发送，看板也记了件数。独立计费库入账后未向源端登记回执，JetStream 的旧消息还可能被淘汰。盲目归档会失去核查依据，换号重发会多计。
+
+**建议怎么使用？** 计费库把入账和原事件回执同事务写入。源仍保留待归档正文，按发货时的名单补查可信计费库，核对身份、原事件、票号和数量再镜像。在原回执查不到时继续保留或人工对账；真正未处理才考虑原号补发。两种下游本来同库时优先用[同库方案](#retire-all-projections)。
+
+运行 `sh labs/nats-mysql-shipment-outbox/verify.sh --retire-split`。2026-12-21 在托管 Linux 用 MySQL 8.0.46、JetStream 2.15.3 和独立 SQLite 3.55.0 实测回滚、重投、Broker 淘汰后补查、错库与错件数拦截，归档再重投仍计 6 件。已归档但本地回执缺失时停止自动计费。[命令和接入](../../labs/nats-mysql-shipment-outbox/README.md#retire-split-billing) · [三组件验证代码](../../labs/nats-mysql-shipment-outbox/verify_retire_split.py)。未接生产计费、真实跨机服务身份或灾备恢复。

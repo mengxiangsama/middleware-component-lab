@@ -285,7 +285,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [装箱增量收到两份件数](../scenarios/shipment-outbox-event.md#delta-review)时，JetStream 待确认数为零仍可能有争议。先查收件与核定记录，再推进累计。
 
-[发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。 另见[两个必达下游分别入账后归档](../scenarios/shipment-outbox-event.md#retire-all-projections)。 [改址后的提醒](../scenarios/shipment-address-snapshot.md#destination-jetstream-wakeup)只带发货号和版本，由 MySQL 核对当前地址。
+[发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。 另见[两个必达下游分别入账后归档](../scenarios/shipment-outbox-event.md#retire-all-projections)。 计费分库见[按原回执补登记](../scenarios/shipment-outbox-event.md#retire-split-billing)。 [改址后的提醒](../scenarios/shipment-address-snapshot.md#destination-jetstream-wakeup)只带发货号和版本，由 MySQL 核对当前地址。
 
 [发布后被保留上限淘汰](../scenarios/shipment-outbox-event.md#receipt-retirement)时，从保留的 SQL 正文补发，核对业务 Inbox 才归档。
 

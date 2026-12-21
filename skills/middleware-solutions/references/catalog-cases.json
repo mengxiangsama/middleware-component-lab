@@ -11892,5 +11892,19 @@
       "labs/postgres-dock-slot-exclusion/booking.py",
       "labs/postgres-dock-slot-exclusion/verify_local.py"
     ]
+  },
+  {
+    "question": "发货看板和计费用不同数据库，计费已入账但源没收到回执，JetStream 原消息又被淘汰，怎样补查并归档？",
+    "index_cues": [
+      "独立计费库原回执",
+      "消息淘汰后跨库归档"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/README.md",
+      "labs/nats-mysql-shipment-outbox/verify_retire_split.py"
+    ]
   }
 ]

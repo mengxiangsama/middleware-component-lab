@@ -185,3 +185,25 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --retire
 适用于同一 InnoDB 实例中可用单事务证明的投影、单节点 Broker、合成发货件数。不同服务的数据库不能用此 SQL 直接实现原子证明；跨库回执身份、持久重试、自动调度、回执保留期、索引吞吐、真实计费和生产鉴权均未验证。例程不删除回执，也不发送外部动作。
 
 官方资料：[JetStream Consumers](https://docs.nats.io/learn/jetstream/pull-consumers) · [保留策略](https://docs.nats.io/learn/jetstream/retention-policies) · [NATS 发行包](https://github.com/nats-io/nats-server/releases/tag/v2.15.3) · [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="retire-split-billing"></a>
+
+## 看板、计费各用一套库，后者入账没回执怎么办？
+
+**解决什么业务问题？** 发货源在 MySQL，计费有独立交易库。计费已经入账，原端在镜像回执前停了这一处理路径；随后 JetStream 又因保留上限淘汰该消息。不能把「消息发过」或「看板已显示」当成计费完成，也不能换事件号重计。
+
+**建议怎么使用？** 计费业务和接收回执放在同一笔计费库事务；源库归档只认该库的可重查持久回执。继续保留原事件及其必达下游名单。下游本来就同库时，用[同库方案](#retire-all-projections)更简单；不同库不要假设有一笔共享事务。
+
+- **MySQL 源库**：沿用发货与 Outbox 同事务及冻结名单。只登记匹配该事件、原始票号、数量以及预期计费库身份的计费回执镜像，再运行现有归档检查。
+- **JetStream**：消息供处理器领取，不作归档凭据。计费在自己库提交后才具有可查回执；ACK 应与业务决定分开，重复消费查原事件。Broker 已无原消息时，仍可按源端未归档清单查询计费侧原回执，未提交才考虑原号重投。
+- **SQLite 计费库**：`BEGIN IMMEDIATE`，在同一事务写明细和唯一事件回执。检查相同事件内容，不凭票号或接收到的消息选择库。生产服务需要从可信注册配置选计费端，通过有认证授权的查询取回执；本例是同机隔离文件的只读连接，不是远端服务认证。归档后发现本地回执缺失，保留证据并转对账，不能自动重新记账。
+- **补扫任务**：源端按出库时的必达名单找缺项；账已入但镜像未写时重读原回执。不同库的提交不原子，镜像前始终保留源正文。未知、冲突、对端不可达都不视作已完成；不得随意改写既有镜像。真有数据库回退时，需要对投递、业务账和回执的共同保留策略做单独恢复验收。
+
+```sh
+sh labs/nats-mysql-shipment-outbox/verify.sh --retire-split
+sh labs/nats-mysql-shipment-outbox/verify.sh --retire-all
+```
+
+2026-12-21，OpenAI 托管 Linux x86_64；Python 3.12.16、MySQL 8.0.46（PyMySQL 1.1.2）、NATS Server 2.15.3（nats-py 2.13.0）、SQLite 3.55.0。[独立库演练](verify_retire_split.py)实测：计费事务在写回执前失败，账为 0；JetStream 重投后只记原票 6 件。故意略过 ACK 和回执镜像，发下一票使原消息被淘汰，源仍保留原件。即使错库提供原字节、或同身份测试库提供 60 件回执，都拒绝归档。重开正确计费库取得原回执后归档，迟到的重复消息仍只计 6 件；已归档但计费库缺凭据时不重新计费。仅证明两套隔离数据库与真实 Broker 的流程；未测进程强停、真实跨机鉴权、灾备回滚、保留期或调度。
+
+官方参考：[SQLite 事务](https://www.sqlite.org/lang_transaction.html)、[JetStream Stream 保留规则](https://docs.nats.io/nats-concepts/jetstream/streams)。
