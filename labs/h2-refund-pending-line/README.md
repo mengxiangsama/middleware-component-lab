@@ -6,7 +6,7 @@
 
 **建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住本行下一笔，并继续占用原付款额度。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
 
-若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。整单受理后按渠道结果选择[统一结算](#batch-refund)或[分笔确认](#split-refund)。
+若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。整单受理后按渠道结果选择[统一结算](#batch-refund)或[分笔确认](#split-refund)。若分笔入账时进程退出，见[按付款和批号找回待查子号](#split-crash)。
 
 准备 JDK 21、curl、sha256sum 或 shasum 和 Maven Central 网络。从仓库根目录运行：
 
@@ -482,3 +482,51 @@ PASS final reopen: original S paid 800, separate C2 paid 200, pending=0, 1+1000=
 - H2 事务、锁等待、约束失败与重开均实测。分笔结果是合成输入，未验证实际渠道通知、支付到账、分笔流程强停或旧库迁移。
 
 参考 [H2 2.3.232 锁与唯一约束](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv) · [隔离级别](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/advanced.html) · [事务测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [JDBC 连接](https://github.com/openjdk/jdk21u/blob/jdk-21.0.5-ga/src/java.sql/share/classes/java/sql/Connection.java)。
+
+<a id="split-crash"></a>
+## 分笔退款入账时进程被杀，重启只剩付款号和售后单号
+
+**解决什么业务问题？** 同一张售后单 S 中，甲已退 600 分，丙明确失败后另获批准申请 C2，乙的 200 分在记账时进程退出。内存里的子号表没了。运维要找出该查哪一笔，不能把同额的丙当成乙，或把整单再发一次。
+
+**建议怎么使用？** [分笔退款](#split-refund)已在本地整单冻结、子号与原行永久绑定时，从原文件库按原付款和批号读取**全部**明细，再筛待查项。只读核账不走可能新建冻结的 `reserveSplit`。如果渠道只给整单终态，走[统一结算](#batch-refund)。单行强停另见[默认写入延迟的丢失反例](#crash-recovery)。
+
+### 接入和处置
+
+1. 在重启后的对账任务或人工查单入口，用已确认的原库地址、`IFEXISTS=TRUE` 和独立自动提交的 `READ_COMMITTED` 连接。先核对文件、商户和币种归属。使用[现有表](schema.sql)，本例假设新库、冻结时一起保存的明细完整且没有被清理。批号只在同一付款下标识该批，子号在本库唯一。
+2. 以 [BatchRefund.inspectSplit](BatchRefund.java) 的一次联表查询读出行、子号、件数、分和状态。只对 `PENDING` 查原渠道子号，未知持续占额。调用方事务、查无此批、统一结算批、少于两行或本批未决状态与行占用不符时停止自动处理。若历史行可能被删，还须拿原申请清单核对完整性，三行丢一行仅凭剩余两行无法证明齐全。
+3. [SplitRecovery.pending 和 recover](SplitRecovery.java) 分开检查原始明细和待查子号。下列调用中 `db` 为上述连接。查单时不持数据库锁，不能拿这份快照证明渠道成功。
+
+```java
+var snapshot = BatchRefund.inspectSplit(db, "pay", "S");
+var refs = snapshot.stream().filter(row -> row.status().equals("PENDING"))
+        .map(BatchRefund.Child::ref).toList();
+```
+
+4. 查单期间可能已有回执入账。验真并核对渠道、商户、币种，使用独立证据中的付款号、批号、行、子号、件数、金额与结果调用 `BatchRefund.settlePart`。该方法锁行再锁付款，重读原明细。同一终态重放不写，终态冲突停止并人工核查。已核实成功但本地未记账，只补本地账。明确失败后另行批准的新申请有自己的状态，不能由旧回执解冻。
+
+### 从仓库根目录复现
+
+准备 JDK 21 及以上、POSIX shell、curl、sha256sum 或 shasum，以及 Maven Central 访问。用支持强停退出码 137 的环境运行。脚本校验 H2 2.3.232 JAR 的 SHA-256，创建两个临时文件库，退出清理。仅对本次创建的子 JVM 强停。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --split-crash
+```
+
+[子进程](SplitRecovery.java)在同一事务内先确认乙的状态和累计金额已被更新。测试代理只拦截 JDBC 提交边界，分别在真正提交前、提交返回后且业务方法尚未收到结果时发信号。[父进程](CrashRecovery.java)强停子进程并等待其退出，重开原库，用[独立断言](VerifySplit.java)核对申请、行和付款。配置为 `WRITE_DELAY=0;DB_CLOSE_ON_EXIT=FALSE;LOCK_TIMEOUT=8000`。
+
+| 强停点 | 刚重开时 S 的明细 | 要查的子号 | 收到同一可信成功结果后 |
+| --- | --- | --- | --- |
+| 提交前 | 甲成功、乙未决、丙失败 | 仅乙 r2，未知仍冻结 200 分 | 只补一次 |
+| 提交返回后 | 甲乙成功、丙失败 | 空，丙仍是失败 | 不再写入 |
+
+2026-12-21，macOS 26.5 arm64、OpenJDK 25、H2 2.3.232。两次子进程均以 137 退出。核对以下输出，最后一行在两组各出现一次。
+
+```text
+PASS BEFORE query=[r2] writes=1 replay=0 conflict=rejected
+PASS AFTER query=[] writes=0 replay=0 conflict=rejected
+PASS reopen S=800 r3=FAILED C2=200-held history=1 extra=denied other=[x1, x2]
+```
+
+再开库，S 确认 800 分，丙的新申请 C2 仍冻结 200 分，加历史 1 分恰好占满实付 1001 分，再申请 1 分被拒。另一笔付款的同号 S 仍有 x1、x2，不混入本单。另验拒绝调用方事务、未决槽缺失、未知批号和统一结算批。只验证文件库、进程强停和本地补账。回执和审批是合成输入，未测实际查单、支付到账、跨库补偿、提交内部中断、掉电或写盘故障。
+
+参考 [H2 写入延迟](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv)、[数据库设置](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/engine/Database.java)、[事务测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java)、[文件连接参数](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/features.html) 与 [JDK 25 进程强制终止和等待](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/classes/java/lang/Process.java)。

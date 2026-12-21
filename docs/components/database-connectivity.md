@@ -126,6 +126,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 整单先受理、渠道分行给结果时，见[一张售后单部分成功](../scenarios/partial-refund-budget.md#h2-split)。用子号核实同额明细，未知行继续占原付款额度。见[重复确认与旧回执对照](../../labs/h2-refund-pending-line/README.md#split-refund)。
 
+分笔入账时进程退出，只剩付款号和批号，见[强停后找回待查子号](../scenarios/partial-refund-budget.md#h2-split-crash)。[两次重开核账](../../labs/h2-refund-pending-line/README.md#split-crash)分别验证何时要补一笔、何时无需再补。
+
 [H2 多行退款与零分验收](../scenarios/partial-refund-budget.md#h2-shared-payment)在商品行之外锁原付款，按明细重算可用额。见[付款锁等待、超时后重试和文件重开](../../labs/h2-refund-pending-line/README.md#shared-payment)。
 
 ## SQLite

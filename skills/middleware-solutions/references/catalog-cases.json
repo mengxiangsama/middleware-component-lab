@@ -12425,5 +12425,44 @@
       "labs/mysql-cart-switch-sku/README.md",
       "labs/mysql-cart-switch-sku/Verify.java"
     ]
+  },
+  {
+    "question": "分笔退款补账时进程被杀，只记得付款号和售后单号，怎么找回要查的子退款号？",
+    "index_cues": [
+      "分笔退款强停丢失子号清单"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/SplitRecovery.java",
+      "labs/h2-refund-pending-line/BatchRefund.java"
+    ]
+  },
+  {
+    "question": "乙退款入账时应用崩了，提交有没有成功，恢复时怎么防止重复记账？",
+    "index_cues": [
+      "子退款提交返回后进程退出"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/SplitRecovery.java",
+      "labs/h2-refund-pending-line/BatchRefund.java"
+    ]
+  },
+  {
+    "question": "同一批三笔退款重启后待查列表已经空了，能标成全部退款成功吗？",
+    "index_cues": [
+      "分笔退款待查为空仍有失败"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/SplitRecovery.java",
+      "labs/h2-refund-pending-line/BatchRefund.java"
+    ]
   }
 ]

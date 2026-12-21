@@ -9,7 +9,7 @@
 | MySQL 已确认退款展示 | 同毫秒累计和跨页期初；只读，不做预算裁决 | [逐笔窗口实测](#refund-running-window) |
 | MySQL InnoDB 锁原付款 + 退款申请台账 | 多条商品行共享一笔付款，需要统一上限；同一付款的额度操作串行，不同付款不必共锁。依赖所有写路径遵守同一把原付款锁。 | [可运行示例与证据](../../labs/mysql-partial-refund-budget/README.md) |
 | MySQL 商品行实付快照 + 原付款预算 | 限品券叠整单活动后，按结算行实付分次按件退；先防同一行未决和超件数，再防原付款超额。 | [商品部分退款联调](../../labs/mysql-partial-refund-budget/README.md#line-allocation)：三行实付守恒、退款分次尾差、真实行锁与非渠道状态验证。 |
-| 单机 H2 同一张售后单分笔确认 | 受理须整单冻结，每行有独立退款号和结果。要保存各行映射与状态 | [子单核账与失败处理](#h2-split)，真实台账、合成回执。 |
+| 单机 H2 同一张售后单分笔确认 | 受理须整单冻结，每行有独立退款号和结果。要保存各行映射与状态 | [子单核账与失败处理](#h2-split)、[强停后找回待查子号](#h2-split-crash)，真实台账、合成回执。 |
 | 单机 H2 同一张售后单合并多行 | 同一付款下各行都是正额，要求在本地整单受理，统一确认终态 | [整单冻结和结算](#h2-batch)，多行锁定，不处理渠道部分成功。 |
 | MySQL 同库零分退件 | 允许先收货后按累计件数退尾差。要有稳定的单笔验收凭证，所有写入口共用原付款锁。 | [零分与现金分账核对](#mysql-zero-return) |
 | 单机 H2 付款锁 + 零分退件 | 两个商品行同用一笔付款，需要按验收记零分件数，并让未知现金退款继续占额 | [锁竞争、历史退款与重开对账](#h2-shared-payment)，逐行申请，未接真实支付渠道。 |
@@ -88,6 +88,16 @@
 - JDK 21、curl、sha256sum 或 shasum，能访问 Maven Central。运行 `sh labs/h2-refund-pending-line/verify.sh --split`。见[调用、核账 SQL 与输出](../../labs/h2-refund-pending-line/README.md#split-refund)、[脚本](../../labs/h2-refund-pending-line/verify.sh)及[跨连接与重开断言](../../labs/h2-refund-pending-line/VerifySplit.java)。
 
 2026-12-18，macOS arm64、OpenJDK 21.0.5、H2 2.3.232 文件库。实付 1001 分，另有 1 分历史退款。混合结果后剩 200 分可用。乙确认成功，丙新申请单独成功，原单共退 800 分，新申请退 200 分，再退 1 分被拒。只测本地账本，回执和另行批准均为合成输入。未接真实支付、跨库补偿或外部冲正。
+
+<a id="h2-split-crash"></a>
+## 分笔退款补账进程被杀，子号清单丢了，哪些款还要查？
+
+**解决什么业务问题？** 同一张售后单有成功、未知和失败三种结果。乙的 200 分入账时进程退出，只剩原付款号和售后单号。丙也是 200 分，失败后另有一张新申请。怎样避免查错子号或重复入账？
+
+**建议怎么使用？** 单机 H2 已按[分笔模式](#h2-split)完整保存行与子号时，重启查单入口先用 [inspectSplit](../../labs/h2-refund-pending-line/BatchRefund.java) 按原付款和批号只读全部明细。只查未决子号，未知保留冻结，核实结果后复用同文件的 `settlePart`。同结果重放不写，冲突停下核查。空待查清单仍可能包含失败。查不到原批或怀疑明细缺失时先核对原申请，不能重建或重发。若是首发时不确定渠道是否收到，另看[首发断点](#dispatch-crash)。只给整单结果时选[统一结算](#h2-batch)。
+
+- JDK 21 及以上、curl、SHA-256 校验工具与 Maven Central 网络。在仓库根运行 `sh labs/h2-refund-pending-line/verify.sh --split-crash`。见[接入和核对输出](../../labs/h2-refund-pending-line/README.md#split-crash)、[强停与重开断言](../../labs/h2-refund-pending-line/SplitRecovery.java)。
+- 2026-12-21，macOS 26.5 arm64、OpenJDK 25、H2 2.3.232 文件库，`WRITE_DELAY=0`。提交前强停只查 r2，补账一次。提交返回后强停无需再补。两组再次开库，原单成功 800 分，丙的另单仍冻结 200 分，历史 1 分，再退 1 分被拒。只测本地恢复，查单结果为合成输入，未验证支付渠道、掉电或写盘故障。
 
 <a id="h2-transaction"></a>
 ## 退款冻结报错却占了额度，或结算只改了申请状态，怎么重试？

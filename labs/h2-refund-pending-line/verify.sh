@@ -15,8 +15,10 @@ elif [ "$#" -eq 1 ] && [ "$1" = --batch ]; then
     mode=batch
 elif [ "$#" -eq 1 ] && [ "$1" = --split ]; then
     mode=split
+elif [ "$#" -eq 1 ] && [ "$1" = --split-crash ]; then
+    mode=split-crash
 elif [ "$#" -ne 0 ]; then
-    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment | --batch | --split]' >&2
+    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment | --batch | --split | --split-crash]' >&2
     exit 2
 fi
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -36,8 +38,10 @@ fi
 mkdir "$tmp/classes"
 javac --class-path "$tmp/h2.jar" -d "$tmp/classes" \
     "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" \
-    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java"
-if [ "$mode" = split ]; then
+    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java"
+if [ "$mode" = split-crash ]; then
+    java --class-path "$tmp/classes:$tmp/h2.jar" SplitRecovery "$here/schema.sql" "$tmp"
+elif [ "$mode" = split ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" VerifySplit "$here/schema.sql" "$tmp/split"
 elif [ "$mode" = batch ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" VerifyBatch "$here/schema.sql" "$tmp/batch"

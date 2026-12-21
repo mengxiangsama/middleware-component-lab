@@ -23,7 +23,7 @@ final class CrashRecovery extends Verify {
         boolean freeze() { return this==DEFAULT_RESERVE_AFTER || this==RESERVE_BEFORE || this==RESERVE_AFTER; }
     }
 
-    private static String database(Path file,boolean useDefault) {
+    static String database(Path file,boolean useDefault) {
         return "jdbc:h2:file:"+file.toAbsolutePath()+";DB_CLOSE_ON_EXIT=FALSE;LOCK_TIMEOUT=8000"
             +(useDefault?"":";WRITE_DELAY=0");
     }
@@ -34,7 +34,7 @@ final class CrashRecovery extends Verify {
         equal(attempt(c,KEY,"B"),null);
     }
 
-    private static void pause(Point point) throws Exception {
+    private static void pause(Enum<?> point) throws Exception {
         System.out.println("READY "+point);
         System.out.flush();
         // The controller never writes. A closed pipe means it disappeared.
@@ -42,13 +42,16 @@ final class CrashRecovery extends Verify {
         throw new IllegalStateException("controller disconnected");
     }
 
-    private static Connection atCommit(Connection target,Point point) {
+    @FunctionalInterface
+    interface CommitCheck { void run() throws SQLException; }
+
+    static Connection atCommit(Connection target, Enum<?> point, boolean before, CommitCheck inspect) {
         return (Connection) Proxy.newProxyInstance(CrashRecovery.class.getClassLoader(),
             new Class<?>[]{Connection.class}, (proxy,method,args)->{
                 if(method.getName().equals("commit")) {
                     equal(target.getAutoCommit(),false);
-                    check(target,point.freeze()?PENDING:SUCCESS,point.freeze()?HELD:POSTED);
-                    if(point==Point.RESERVE_BEFORE || point==Point.SETTLE_BEFORE) pause(point);
+                    inspect.run();
+                    if(before) pause(point);
                     target.commit();
                     pause(point);
                     throw new AssertionError("unexpected return");
@@ -64,7 +67,8 @@ final class CrashRecovery extends Verify {
             verifyDelay(c,point.useDefault());
             boolean freeze=point.freeze();
             check(c,freeze?null:PENDING,freeze?EMPTY:HELD);
-            var intercepted=atCommit(c,point);
+            var intercepted=atCommit(c,point,point==Point.RESERVE_BEFORE || point==Point.SETTLE_BEFORE,
+                    () -> check(c,freeze?PENDING:SUCCESS,freeze?HELD:POSTED));
             if(freeze) reserve(intercepted,KEY,"A",1);
             else settle(intercepted,KEY,"A",Result.SUCCESS);
             throw new AssertionError("operation returned to caller");
@@ -72,9 +76,13 @@ final class CrashRecovery extends Verify {
     }
 
     private static void killAt(Path file,Point point) throws Exception {
+        killAt(file, point, CrashRecovery.class);
+    }
+
+    static void killAt(Path file, Enum<?> point, Class<?> worker) throws Exception {
         var java=Path.of(System.getProperty("java.home"),"bin","java").toString();
         var child=new ProcessBuilder(java,"--class-path",System.getProperty("java.class.path"),
-            "CrashRecovery","--worker",file.toString(),point.name())
+            worker.getName(),"--worker",file.toString(),point.name())
             .redirectError(ProcessBuilder.Redirect.INHERIT).start();
         activeChild=child;
         try(var signals=Executors.newVirtualThreadPerTaskExecutor()) {
@@ -92,7 +100,7 @@ final class CrashRecovery extends Verify {
         }
     }
 
-    private static void prepare(Path schema,Path file,boolean useDefault) throws Exception {
+    static void prepare(Path schema,Path file,boolean useDefault) throws Exception {
         if(Files.exists(Path.of(file+".mv.db"))) throw new IllegalArgumentException("expected a fresh database");
         url=database(file,useDefault);
         try(var c=connect();var s=c.createStatement()) {
@@ -103,7 +111,7 @@ final class CrashRecovery extends Verify {
         url+=";IFEXISTS=TRUE";
     }
 
-    private static void verifyDelay(Connection c,boolean useDefault) throws SQLException {
+    static void verifyDelay(Connection c,boolean useDefault) throws SQLException {
         try(var s=c.createStatement();var settings=s.executeQuery(
                 "SELECT SETTING_VALUE FROM INFORMATION_SCHEMA.SETTINGS WHERE SETTING_NAME='WRITE_DELAY'")) {
             equal(settings.next(),true);

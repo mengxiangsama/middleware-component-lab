@@ -141,6 +141,40 @@ final class BatchRefund extends Verify {
         });
     }
 
+    record Child(String lineId, String ref, int units, int cents, String status) {}
+
+    // Rebuild a reconciliation list, never reserve or send. One committed statement
+    // keeps the attempt and the owning slot in the same H2 snapshot.
+    static List<Child> inspectSplit(Connection c, String payment, String id) throws SQLException {
+        if (payment == null || payment.isBlank() || id == null || id.isBlank())
+            throw new IllegalArgumentException("missing batch identity");
+        if (!c.getAutoCommit() || c.getTransactionIsolation() != Connection.TRANSACTION_READ_COMMITTED)
+            throw new IllegalStateException("inspect on a fresh READ_COMMITTED connection");
+        var children = new ArrayList<Child>();
+        try (var q = c.prepareStatement("""
+                SELECT a.line_id,a.part_ref,a.units,a.cents,a.status,l.pending_id
+                FROM refund_attempt a JOIN order_line l ON l.id=a.line_id
+                WHERE l.payment_id=? AND a.id=? AND a.is_batch ORDER BY a.line_id
+                """)) {
+            q.setString(1, payment);
+            q.setString(2, id);
+            try (var rows = q.executeQuery()) {
+                while (rows.next()) {
+                    String ref = rows.getString(2);
+                    if (ref == null) throw new IllegalArgumentException("not a split refund");
+                    String state = rows.getString(5);
+                    if (state.equals("PENDING") != id.equals(rows.getString(6)))
+                        throw new IllegalStateException("inconsistent pending slot");
+                    children.add(new Child(rows.getString(1), ref, rows.getInt(3),
+                            rows.getInt(4), state));
+                }
+            }
+        }
+        if (children.isEmpty()) throw new IllegalArgumentException("unknown batch");
+        if (children.size() < 2) throw new IllegalStateException("incomplete split refund");
+        return List.copyOf(children);
+    }
+
     static boolean settlePart(Connection c, PartResult evidence) throws SQLException {
         Objects.requireNonNull(evidence.outcome());
         if (evidence.payment() == null || evidence.payment().isBlank()
