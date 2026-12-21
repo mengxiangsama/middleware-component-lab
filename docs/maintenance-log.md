@@ -7481,3 +7481,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　托管 Linux x86_64，MySQL 8.0.46、Python 3.12.16、PyMySQL 1.1.2。`sh labs/mysql-sku-spec-resolution/verify.sh --receipt-archive` 连同选规格、加购锁及换代回归。插历史后回滚仍查回热表；实际竞争等待后命中历史原 2 件，新车还是 1 件，库存 4；同号异内容及双表异常重复拒绝。未验证生产保留、批量吞吐、跨库或历史格式线上迁移。
 
 **Skill、清理与推送**　格式、正反发现、61 场景与 1310 条检索案例通过，未调用模型。MySQL 已退出，临时库、下载、私有依赖与解包已清；无 Docker 或新增 JAR，未碰共享缓存。为验证通过内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5aa3e961821844bff63d3bb82e77bf48c05fbe61)。
+
+## 2026-12-21 15:30（北京时间，Mac）· 发货 CSV 只有表头，如何区分漏传与确认零票？
+
+**选题与价值**　[逐票清单](scenarios/shipment-file-import.md#csv-manifest)原先拒绝空批，直接放开会让只查明细的报表仍显示昨天的运单。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3529dc5dfdd1936aa3bc1b86ba602c15876c2ab8)为[独立封账的零票报表](scenarios/shipment-file-import.md#csv-zero-release)保留每版回执，未发布和零票分别可查。默认仍拒绝空清单。
+
+**实际验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.5.0。[命令与关键输出](../labs/duckdb-shipment-csv-rejects/README.md#zero-release) · [发布逻辑](../labs/duckdb-shipment-csv-rejects/manifest.py) · [退出恢复断言](../labs/duckdb-shipment-csv-rejects/verify_zero.py)。合成 CSV 与封账输入，真实文件库。提交前退出仍见第 1 版 1 票。提交后直接退出，按明细仍会读到旧版，按回执正确读到第 2 版 0 票。原证重试不增行，复用审批号被拒。第 3 版 4 票 11 件不受迟到零票影响。只测单发布者新库，未验审批来源、旧库迁移、并发写入、掉电或实际交运。
+
+**回归、检索与清理**　最小调用、总量检查、逐票核对和零票测试通过，脚本均回归普通与优化模式。Skill 格式和链接检查通过，61 个场景、1314 条检索标注通过。按流程抽查 10 个问题，另确认仅有总件数不能证明逐票归属。未安装或调用客户端 Skill。进程已退出，CSV、文件库、对照副本、虚拟环境和安装包已清理，未创建 Docker 资源或 JAR。
