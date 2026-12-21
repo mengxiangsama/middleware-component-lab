@@ -41,7 +41,7 @@ def install(db):
     for statement in Path(__file__).with_name("cart.sql").read_text().split(";"):
         if statement.strip():
             sql(db, statement)
-    sql(db, "INSERT INTO cart_owner VALUES (7,1),(7,2),(8,1)")
+    sql(db, "INSERT INTO cart_owner (tenant,buyer) VALUES (7,1),(7,2),(8,1)")
     for product in range(201, 207):
         sql(db, "INSERT INTO product VALUES (7,%s,1)", (product,))
         for axis in (COLOR, SIZE):

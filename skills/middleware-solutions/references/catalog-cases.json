@@ -12206,5 +12206,19 @@
       "labs/nginx-product-cache-lock/verify_shared.py",
       "labs/nginx-product-cache-lock/verify_pool.py"
     ]
+  },
+  {
+    "question": "清空换新购物车后，旧加购首到和已成功原请求分别怎么处理，能不能别写到新车？",
+    "index_cues": [
+      "清空换新购物车与旧加购",
+      "旧回执不写新车"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/verify_rollover.py"
+    ]
   }
 ]

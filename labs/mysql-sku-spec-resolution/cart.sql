@@ -1,6 +1,7 @@
 -- One active, non-reserving cart per account in this fixture.
 CREATE TABLE cart_owner (
     tenant BIGINT UNSIGNED, buyer BIGINT UNSIGNED,
+    generation BIGINT UNSIGNED NOT NULL DEFAULT 1 CHECK (generation>0),
     PRIMARY KEY (tenant, buyer)
 ) ENGINE=InnoDB;
 

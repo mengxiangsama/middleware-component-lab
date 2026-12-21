@@ -35,3 +35,13 @@ python3 -B -u labs/mysql-sku-spec-resolution/verify_docker.py
 ```
 
 **验证范围**　2026-12-19 在 macOS arm64、MySQL 8.4.13、PyMySQL 1.1.2 上用[本机容器](../../labs/mysql-sku-spec-resolution/verify_docker.py)两次跑通[并发与恢复断言](../../labs/mysql-sku-spec-resolution/check_cart.py)。发布先完成，旧请求没有新增行。加购先完成，同号并发得到 `added + replay + conflict`，换版后 45 和 46 各一件，原 45 需重选。回执写失败时明细回滚，重发回执数量 2、当前数量 3、库存仍为 4。另复现旧事务混读新版本和旧映射的误判，见 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)。丢响应是提交后忽略结果，未测真实网络中断、前端、跨库预留或扣款。历史和本轮验证见[维护记录](../maintenance-log.md)。
+
+<a id="cart-generation"></a>
+
+## 清空开了新购物车，旧加购还会加进来吗？
+
+**解决什么业务问题？** 买家刚清空普通购物车，旧的成功重试和首次迟到的新请求同时进来。只比较商品规格版本，不能判断它们是不是针对新车。
+
+**建议怎么使用？** 另传购物车代次。清空明细与代次递增同事务；已成功的请求回原历史数量，不写新车；旧代尚无回执则拒绝刷新。商品版本仍负责确认尺码，新车代次不替代规格校验，也不代表预占库存。
+
+运行 `sh labs/mysql-sku-spec-resolution/verify.sh --rollover`。2026-12-21 托管 Linux、MySQL 8.0.46 实测清空回滚保留旧件数、实际等锁后旧请求拒绝、历史回执仍为 2 件而新车只有 1 件，库存未变。见[依赖、流程和运行](../../labs/mysql-sku-spec-resolution/README.md#cart-generation)与[验证代码](../../labs/mysql-sku-spec-resolution/verify_rollover.py)。仅合成普通购物车，未验既有回执迁移、实际结算和网络断线。

@@ -88,3 +88,21 @@ rows = view(db, 7, 1)
 响应丢失采用提交后丢弃返回值并换连接重试。没有注入 COMMIT 传输中断。遇到死锁或锁等待超时，先回滚整个事务，按原号有界重试。提交结果不明时丢弃坏连接，回到主库用原参数和原号核对，不另起一个请求号。实际 API、自动重试调度、回执归档、跨库库存与支付未验证。
 
 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html) · [锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) · [锁等待](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-data-lock-waits-table.html) · [死锁处理](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks-handling.html) · [PyMySQL 示例](https://pymysql.readthedocs.io/en/latest/user/examples.html)
+
+<a id="cart-generation"></a>
+
+## 清空后开新购物车，旧加购请求又来了怎么办？
+
+**解决什么业务问题？** 用户确认清空普通购物车。旧加购有的已经成功但没收到结果，有的第一次才到。如果只按同一个买家和 SKU 写，两种请求可能被误加进新购物车。
+
+**建议怎么使用？** 把商品规格版本和购物车代次分开。活动购物车根行保留，同一事务清明细并递增代次；原成功加购回执不要随之删除。只清一件或改件数不是整车换代，不必用这条路径。需要保留历史明细或优惠/预占账时，要分开设计，不按本例直接清。
+
+1. 页面用 [`snapshot`](cart.py) 在同一条 SQL 拿购物车代次和明细，新加购携带看到的代次。服务端用登录身份选择租户和买家，不能信任客户端传归属。实验默认首代为 1，项目接口应要求显式传代次。
+2. [`add` 和 `reset`](cart.py) 都先锁 `cart_owner`。先按原号比对完整请求（包括购物车代次），匹配成功回执只返回历史结果；原号改代次视为冲突。首次到的旧代请求返回刷新，提示用户重新确认。新代请求仍要验商品规格版本与可售状态。
+3. 清空时仅删除当前明细，同事务递增代次。旧代次的再次清空不能删除新车数据。清空返回不确定时，先读当前代次与明细；本例不保存独立清空回执。初始 [DDL](cart.sql) 和回执编码已变，既有系统要迁移历史回执，隔离没传代次的老客户端并防止旧写入口绕过。
+
+```sh
+sh labs/mysql-sku-spec-resolution/verify.sh --rollover
+```
+
+2026-12-21 在托管 Linux x86_64、MySQL 8.0.46、Python 3.12.16、PyMySQL 1.1.2 测试。无需 Docker，脚本下载已固定的独立 MySQL 发行包和驱动。真实锁等待中，首次到达的旧代请求被新代拒绝；旧成功回执返回历史 2 件，但当前新车只留新加的 1 件。清空中途回滚保留旧 2 件，再试旧清空不会清掉新车，实库库存仍 4。该入口也回归原规格选取、发布争锁和回执失败。[断言代码](verify_rollover.py) · [MySQL 锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。未验证真实客户端、历史编码迁移、提交断线、跨库预留及结算。
