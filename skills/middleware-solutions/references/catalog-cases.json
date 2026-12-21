@@ -12077,5 +12077,63 @@
     "evidence": [
       "labs/prometheus-shipment-ratio-coverage/verify_rollup.py"
     ]
+  },
+  {
+    "question": "手机退出接口已经回了 204，Redis 切到副本后原令牌又能查到用户，怎样避免影响同账号的电脑？",
+    "index_cues": [
+      "退出204后切主又能登录",
+      "Sentinel切换丢失退出"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_sentinel.py",
+      "labs/redis-session-outage/app.py",
+      "labs/redis-session-outage/active_sessions.py",
+      "labs/redis-session-outage/README.md"
+    ]
+  },
+  {
+    "question": "Redis 还没选出新主时退出返回 503，切换后却是 401，要不要再用原令牌退出？",
+    "index_cues": [
+      "切主时退出503重试",
+      "切主前退出只撤销了会话表"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_sentinel.py",
+      "labs/redis-session-outage/active_sessions.py"
+    ]
+  },
+  {
+    "question": "断开复制后登录成功，哨兵切主后只剩 SQLite 记录，能否直接把登录态补回 Redis？",
+    "index_cues": [
+      "切主丢失刚创建的登录"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_sentinel.py",
+      "labs/redis-session-outage/app.py"
+    ]
+  },
+  {
+    "question": "三台哨兵停了一台，余下两台确认切换后会话表文件找不到了，可以暂时只看新主吗？",
+    "index_cues": [
+      "哨兵切换后会话表不可读",
+      "三个Sentinel停一个后登录恢复"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/README.md",
+      "labs/redis-session-outage/verify_sentinel.py",
+      "labs/redis-session-outage/verify.sh"
+    ]
   }
 ]

@@ -28,7 +28,7 @@ def session_key(token, *, guarded=False):
     return prefix + hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_server(redis_port, username, password, ttl=120, http_port=0, *, ledger=None):
+def create_server(redis_port, username, password, ttl=120, http_port=0, *, ledger=None, store=None):
     def key_for(token):
         return session_key(token, guarded=ledger is not None)
 
@@ -112,7 +112,7 @@ def create_server(redis_port, username, password, ttl=120, http_port=0, *, ledge
     if ttl <= 0:
         raise ValueError("ttl must be positive")
     server = ThreadingHTTPServer(("127.0.0.1", http_port), Handler)
-    server.store = client(redis_port)
+    server.store = client(redis_port) if store is None else store
     return server
 
 

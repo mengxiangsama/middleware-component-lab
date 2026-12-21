@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 用户已经登录，Redis 暂时停机时应提示服务不可用，还是清除登录态、让用户重新登录？退出请求失败后能否声称已经退出？
 
-**建议怎么使用？** 已经采用 Redis 保存不透明会话令牌时，在认证适配器区分「Redis 成功读到空值」与「Redis 命令失败」。前者返回 401；后者返回 503，客户端保留令牌并提示稍后再试。重新登录本身也依赖 Redis 写入，停机时不能用反复登录解决故障。单 Redis 的可用性要求更高时再评估高可用拓扑，本实验不提供故障转移结论。若恢复的快照早于退出，见[保持已退出会话失效](#stale-rdb)的两库对照。
+**建议怎么使用？** 已经采用 Redis 保存不透明会话令牌时，在认证适配器区分「Redis 成功读到空值」与「Redis 命令失败」。前者返回 401；后者返回 503，客户端保留令牌并提示稍后再试。重新登录本身也依赖 Redis 写入，停机时不能用反复登录解决故障。需要自动切主时，先核对[副本是否收到退出删除](#sentinel-failover)。若恢复的快照早于退出，见[保持已退出会话失效](#stale-rdb)的两库对照。
 
 ## 组件分工与接入位置
 
@@ -152,7 +152,7 @@ PASS ledger checks: missing=503, restored=200, wrong user=401, expired=401, swee
 - `SET` 已执行但响应丢失时，客户端不能确认登录结果，本例返回 503；服务端可能留下无人持有、到期删除的会话。上面的增量验证实际覆盖该窗口。用户再次登录会创建新会话，不提供单设备或唯一会话约束。
 - `DEL` 可能已执行但响应未知；因此故障时不声称退出成功。恢复后重试同一个 `DEL` 能完成幂等撤销。分别实测停机时未执行和已执行但应答丢失两种路径。
 - 客户端若要求立即隐藏个人信息，可以清除本机令牌，但应提示服务端撤销未确认；仅清本机不能证明令牌在其他设备失效。不要在 Redis 故障时启用未经设计的本地鉴权缓存。
-- 本例未测 Sentinel/Cluster、主从切换、复制丢写、磁盘故障、网络黑洞、并发压测、Spring Session 或 JWT。Spring 项目请另查[正常跨实例共享与退出](../spring-session-redis/README.md)及[Servlet 过滤器遇到 Redis 停机](../spring-session-redis-filter-outage/README.md)。这两项都没有验证这里的读取超时路径。
+- 以上单节点实验未测主从切换或复制丢写，另见 [Sentinel 切主对照](#sentinel-failover)。未测 Redis Cluster、磁盘故障、网络黑洞、并发压测、Spring Session 或 JWT。Spring 项目请另查[正常跨实例共享与退出](../spring-session-redis/README.md)及[Servlet 过滤器遇到 Redis 停机](../spring-session-redis-filter-outage/README.md)。这两项都没有验证这里的读取超时路径。
 
 成功与断言失败均经 `finally` 停止本实验 HTTP 线程与 Redis 进程，删除本轮临时数据目录及测试台账；中继退出时关闭所有活跃的客户端和上游 socket，并等待接收与转发线程结束。另用真实 Redis PING 建立中继连接，确认两个 socket 仍活跃后注入上下文异常；在客户端主动关闭前核对中继线程和连接均已关闭。包装脚本退出时删除自己的 venv、下载、源码和构建目录。没有生成 JAR、容器或镜像，不清理共享缓存。强制 `SIGKILL` 无法运行进程内清理逻辑，需要按保留的任务归属记录人工核对，不能声称已清理。
 
@@ -181,3 +181,61 @@ sh labs/redis-session-outage/verify.sh --touch --redis-server /absolute/path/to/
 **2026-12-17 实测**：OpenAI 托管 Linux x86_64、Redis 7.4.12、redis-py 5.2.1。空闲过期点真正延长，但不超过绝对上限。分别用独立连接按「续期→退出」和「退出→迟到续期」执行，目标键保持不存在，另一设备同账号仍有效。真实空闲过期及 TTL 仍正但绝对截止已到均拒绝，过期后不重建。[断言](verify_touch.py)未验证请求压测/取消、Redis Sentinel、故障回档或线上鉴权。
 
 [Redis 脚本原子性](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [PEXPIREAT](https://redis.io/docs/latest/commands/pexpireat/) · [Redis 7.4.12 上游过期测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/expire.tcl)。
+
+<a id="sentinel-failover"></a>
+
+## 退出已经成功，为什么切主后又能访问？
+
+**解决什么业务问题？** 手机退出收到 204，随即访问返回 401。Redis 主节点故障，Sentinel 把尚未收到删除命令的副本提升为新主。仅从新主查会话，原来的手机可能又能访问。另一台设备仍在使用，不能靠重新写入旧会话或清空全库解决。
+
+**建议怎么使用？** 有自动切主需求时让客户端发现当前主节点。若业务还要求单独撤销某台设备的登录，并且所有入口能使用同一份可信的当前记录，再加[活跃会话核对](#stale-rdb)。切主解决的是可用性，异步复制可能漏掉已经确认的写入，包括创建和删除。如果无法确认记录是否回退，先暂停受影响的授权，按业务策略重新认证。
+
+### 接入位置与取舍
+
+1. 在认证服务启动时构建 [redis-py Sentinel 客户端](verify_sentinel.py)，见 `attach`。配置全部哨兵的地址和同一服务名 `lab-sessions`，用 `master_for` 提供连接池。将它传入 [HTTP 适配器](app.py)的 `create_server(..., store=...)`，鉴权和退出均使用主库。示例连接和读超时各 0.3 秒，单次命令不自动重试。切换后仍用原客户端，连接失败时上层区分 503 与 401。
+2. 需要逐会话复核时，在部署阶段单独创建 [SQLite 活跃会话表](active_sessions.py)。运行时打开已有文件传给 `ledger`，禁止缺文件时自动新建。每次登录生成新令牌，Redis 创建成功后再登记用户和固定截止时间。两边都确认才签发。两步之间没有分布式事务，孤立 Redis 键由 TTL 清理，缺少 Redis 键也不能靠 SQLite 单边续登。
+3. 在受保护业务前，只有 Redis 命中且当前表中同一会话、用户和有效期都匹配才放行。退出先移除表中该会话，再删除 Redis 键。后一步失败返回 503，保留待重试状态，用原令牌重试删除。表中授权已移除时，即使切主后发现旧键也不能通过。其他设备有自己的会话号。已通过鉴权的在途请求不自动撤回。
+4. 表丢失或不可读时，需要查表的请求返回 503。修复后先核实表的时效，不能用退出前的备份直接放行。两份数据一起回退的反例见[旧快照实验](#stale-rdb)。同机额外读写和可用性依赖是这条路线的代价。多台应用主机各存一份 SQLite 无法据此保证撤销同步。
+
+### 复现与核对
+
+需要支持 POSIX 信号的本机环境、Python 3.10+（含 sqlite3、venv 和 pip）、C 编译器、GNU Make、curl、tar 和下载网络。仓库根执行以下命令。[包装脚本](verify.sh)为本分支校验并编译 Redis 7.4.12，临时环境安装 redis-py 5.2.1。也可指定同版本的本机测试二进制，仍会创建独立实例。
+
+```sh
+sh labs/redis-session-outage/verify.sh --sentinel
+# 已有测试二进制时可改用
+sh labs/redis-session-outage/verify.sh --sentinel --redis-server /absolute/path/to/redis-server
+```
+
+[实测脚本](verify_sentinel.py)只绑定回环动态端口，使用临时目录、随机测试账号和固定 120 秒会话。启动一主一副本、三个 Sentinel 和两个 HTTP 入口。哨兵分别配置 `sentinel monitor lab-sessions 127.0.0.1 <主端口> 2`，故障检测阈值为 3000 毫秒。仅用本机模拟故障，不能抵御整机停机。不要对共享实例执行脚本中的信号或断链操作。
+
+- 先确认三个 Sentinel 已发现同伴和副本。对照组确认登录键已复制，退出后再确认副本已删除。另四个会话均等到副本可读。停掉第一台 Sentinel，检查剩余两台各自的 `CKQUORUM` 回复。
+- 暂停已核实 PID 的副本，主库断开唯一复制连接。确认没有已连接副本后，分别从两个入口退出，在旧主上核对 204 后再访问为 401。此时再创建一个只有旧主和当前表知道的登录。终止本次旧主，恢复副本进程。实验没有手工指定提升。
+- 等副本角色变为主、两台哨兵都返回新地址。核对新主上的原键及正 TTL，使用原来的两个 HTTP 服务重查，确认它们实际连接到了新主进程。模拟当前表文件不可用时只移动本次合成文件，随后原样放回。
+
+**2026-12-21 实测**　macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、redis-py 5.2.1、SQLite 3.50.4。以下为关键输出，故障检测和切换耗时随调度变化。
+
+```text
+Topology: 3 Sentinels, quorum 2, one primary and one replica
+First Sentinel stopped; both survivors report OK 2 usable Sentinels
+Before crash: both logouts=204 then 401; new login=200 on disconnected primary
+No primary: /me=503, logout=503, local approval already removed
+Promoted: replicated-delete=401 Redis-only=200 guarded=401 other-device=200
+Lost-login=401 pending-logout=401
+Missing ledger: both=503; restored: revoked=401 other-device=200
+Same-token retry=204,204 Redis key absent; other device and fresh login=200
+```
+
+| 核对点 | 业务解释 |
+| --- | --- |
+| `replicated-delete=401`，`Redis-only=200` | 删除已复制时保持退出。未复制时，即使旧主已确认退出，切主后原令牌也可能被接受。这里的 200 是故障对照。 |
+| `guarded=401`，`other-device=200` | 同样留有旧键，独立记录拒绝已退出会话，保留同账号其他有效登录。 |
+| `lost-login=401` | 断链后新建的登录虽收到 200，新主没有该键，需重新认证。 |
+| `pending-logout=401` | 切换窗口退出收到 503，表中已撤销。恢复后按原令牌重试两次均为 204，并核对新主该键已删除。 |
+| `Missing ledger` | 当前表不可读时命中旧键和有效键都返回 503。恢复当前表后分别为 401 和 200。 |
+
+另在隔离副本中去掉鉴权时的表检查，已撤销会话返回 200，脚本按预期失败。原脚本在 Python 优化模式也通过。这里没有测跨主机网络分区、哨兵失去多数、旧主重新入网、客户端 TLS、真实身份源或 Spring Session 切主。
+
+**复现细节**　该版本 Redis 的 `CKQUORUM` 成功回复包含可用哨兵数。redis-py 5.2.1 的专用方法用 `bool_ok` 比较完整的 `OK`，本次对成功长回复得到假值。脚本拆开发送命令和子命令，检查原回复及提升后的真实主节点。见 [Redis 回复实现](https://github.com/redis/redis/blob/7.4.12/src/sentinel.c)和[客户端响应解析](https://github.com/redis/redis-py/blob/v5.2.1/redis/_parsers/helpers.py)。
+
+[Sentinel 官方说明](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) · [异步复制](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/) · [断开指定连接](https://redis.io/docs/latest/commands/client-kill/) · [示例配置](https://github.com/redis/redis/blob/7.4.12/sentinel.conf) · [上游切换测试](https://github.com/redis/redis/blob/7.4.12/tests/sentinel/tests/00-base.tcl) · [客户端主节点发现](https://github.com/redis/redis-py/blob/v5.2.1/redis/sentinel.py) · [官方发行包摘要](https://github.com/redis/redis-hashes/blob/master/README)

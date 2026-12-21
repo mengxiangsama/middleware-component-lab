@@ -163,9 +163,9 @@ def run(binary):
 
 
 @contextmanager
-def endpoint(redis_port, credentials, ledger=None):
+def endpoint(redis_port, credentials, ledger=None, *, store=None):
     server = app.create_server(redis_port, credentials["username"], credentials["password"],
-                               ttl=120, ledger=ledger)
+                               ttl=120, ledger=ledger, store=store)
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
     thread.start()
     try:

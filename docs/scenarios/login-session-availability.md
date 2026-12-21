@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 用户已经登录，保存登录态的 Redis 暂时不可用时，是否应该跳回登录页；恢复后原会话还能否继续使用；退出失败能否宣称已退出；命令成功但响应丢失时怎样核对和重试。
 
-**建议怎么使用？** 已有 Redis 会话的应用，先在鉴权边界区分「会话不存在」和「会话存储不可用」。前者要求重新登录，后者暂时拒绝需要鉴权的操作并提示重试，保留客户端凭据。恢复后重查会话和有效期。若可能恢复了退出之前的快照，还需[独立核对撤销状态](#stale-rdb)，无法核实时不要放行旧会话。Redis 尚未恢复时，重新登录通常也依赖同一存储，不能把重登当作故障恢复办法。
+**建议怎么使用？** 已有 Redis 会话的应用，先在鉴权边界区分「会话不存在」和「会话存储不可用」。前者要求重新登录，后者暂时拒绝需要鉴权的操作并提示重试，保留客户端凭据。恢复后重查会话和有效期。若可能恢复了退出之前的快照，还需[独立核对撤销状态](#stale-rdb)，无法核实时不要放行旧会话。如果是[自动切主后旧登录再次生效](#sentinel-failover)，先核对撤销是否已复制。Redis 尚未恢复时，重新登录通常也依赖同一存储，不能把重登当作故障恢复办法。
 
 ## 方案与选型
 
@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | Redis 保存不透明会话，HTTP 层区分故障与失效 | 已有 Redis 登录态且恢复时能排除旧撤销记录丢失，或允许恢复时全员重登。区分查空和超时可避免故障时批量清凭据 | [Redis 故障例程](../../labs/redis-session-outage/README.md)用 Python HTTP 适配器和真实 Redis 验证停机、原数据恢复、空库恢复、退出重试、断连和[读取超时](#read-timeout)。 |
 | Redis + 同机 SQLite 活跃会话表 | 必须保留其他会话且有独立、可信的当前记录时，按会话核对用户和截止时间 | [两库联调与回退反例](#stale-rdb)。多一次查询，任一必需存储报错均不放行。 |
+| Redis Sentinel 自动发现新主，按需叠加独立会话核对 | 主节点停机后仍需恢复登录服务，且能区分短暂不可用与会话失效 | [实测切主丢失已确认的退出和新登录](#sentinel-failover)。自动发现新主不能保证已确认写入都存在。 |
 | Spring Session + Spring Security + Redis | Servlet 项目需要跨实例共享 `HttpSession`，可从已有集成起步 | [跨实例会话例程](../../labs/spring-session-redis/README.md)已有登录轮换、草稿共享和退出证据；仍依赖 Redis。历史实验未覆盖存储故障，不能据此声称默认就会返回 503 或保留 Cookie。 |
 
 JWT 本地验签配合独立的刷新、撤销机制，是降低访问令牌对 Redis 依赖的候选，尚未在本场景联调。仓库[密钥轮换实验](../../labs/pyjwt-warehouse-key-rotation/README.md)只证明签名验证的对应范围，不能替代登录、踢人或故障恢复证据。若每次请求仍强制查询 Redis 黑名单，依赖依然存在；候选接续见[待办](backlog.md)。不因一次 Redis 故障就默认要求改用 JWT。
@@ -31,7 +32,7 @@ JWT 本地验签配合独立的刷新、撤销机制，是降低访问令牌对 
 sh labs/redis-session-outage/verify.sh
 ```
 
-使用回环地址、独立 Redis 数据目录和随机端口，不连接现有 Redis。核对正常访问为 200；停止该测试进程后，鉴权、合法新登录和退出为 503；未丢失撤销记录的原数据恢复且会话仍有效时旧凭据再次为 200；空库恢复后旧凭据为 401，重新登录后为 200。没有回退到旧快照时，已退出或过期的凭据为 401。不能将客户端保留一个字符串当作服务端仍认可会话。
+使用回环地址、独立 Redis 数据目录和随机端口，不连接现有 Redis。核对正常访问为 200；停止该测试进程后，鉴权、合法新登录和退出为 503；未丢失撤销记录的原数据恢复且会话仍有效时旧凭据再次为 200；空库恢复后旧凭据为 401，重新登录后为 200。单实例未回退、撤销记录完整时，已退出或过期的凭据为 401。不能将客户端保留一个字符串当作服务端仍认可会话。
 
 ## 失败、竞争与恢复边界
 
@@ -39,7 +40,7 @@ sh labs/redis-session-outage/verify.sh
 - **登录写入结果未知。** `SET` 超时不能证明没有写入。本例不签发未确认的令牌，也不自动重试写入。可能留下的不可达会话由固定 TTL 回收。已分别验证真实 SET 成功后[连接被关闭](#response-loss)和[连接保持但读取超时](#read-timeout)。
 - **退出可以按同一令牌重试。** `DEL` 已执行但响应丢失时结果未知，重试删除同一个会话具有幂等性；不能生成新会话来补偿退出。已通过鉴权并正在执行的请求，不会被一次删除追溯取消，高风险操作应另设计提交前校验和业务幂等。
 - **故障恢复后仍要查状态。** 保留数据不等于永远有效，停机期间可能已过期；空库、淘汰或恢复缺少会话时需要重登。本例没有验证 maxmemory 淘汰、高并发登录/退出竞争或真实账号禁用。
-- **高可用与持久化另行验收。** Redis Sentinel 可以故障切换，但异步复制可能丢失已确认写入，包括新会话或撤销；本例的单实例保留/空库恢复不等于 Sentinel 联调、崩溃持久性或零丢失保证。[官方边界](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/)
+- **分别核实切主和会话状态。** [Sentinel 实验](#sentinel-failover)覆盖异步复制丢写。单实例恢复和自动切主都不能保证已经确认的写入永不丢失。[官方边界](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/)
 
 <a id="response-loss"></a>
 ## 命令已执行，但成功响应没有到客户端
@@ -77,12 +78,30 @@ sh labs/redis-session-outage/verify.sh
 
 从仓库根运行 `sh labs/redis-session-outage/verify.sh`，需 Python 3.10+（含 sqlite3、venv、pip）、编译工具和下载网络。2026-12-14 在单机 Redis 7.4.2、redis-py 5.2.1、SQLite 3.50.4 上实测。退出返回 204 后，恢复旧 RDB 使单库对照从 401 变回 200。保留当前表时，已退出的 A 仍为 401，未退出的 B 为 200。快照以后才建立的会话没有 Redis 键，需重登。
 
-**若两边都回到退出前，A 也会恢复成 200。** 这套做法要求独立记录可信。文件缺失或锁超时不能改成只查 Redis。未验证多主机共用撤销记录、自动切换或已通过鉴权的在途请求。见[实测步骤](../../labs/redis-session-outage/verify.py)、[具体配置、失效条件和输出](../../labs/redis-session-outage/README.md#stale-rdb)。
+**若两边都回到退出前，A 也会恢复成 200。** 这套做法要求独立记录可信。文件缺失或锁超时不能改成只查 Redis。这次快照实验未覆盖多主机共用撤销记录、自动切换或已通过鉴权的在途请求。见[实测步骤](../../labs/redis-session-outage/verify.py)、[具体配置、失效条件和输出](../../labs/redis-session-outage/README.md#stale-rdb)。
+
+<a id="sentinel-failover"></a>
+
+## 退出收到 204，Sentinel 切主后旧登录又能用，怎么办？
+
+**建议怎么使用？** 先分清登录是否丢失和退出是否丢失。已收到成功响应的删除若还没复制，副本提升后可能保留旧会话。要自动发现新主，可以用 Sentinel。要让退出继续生效并保留另一台设备，还需能独立核对当前授权。只有各入口共用同一份可信当前表时，才采用下面的单机方案。
+
+1. 认证服务通过 [redis-py 的主节点发现](../../labs/redis-session-outage/verify_sentinel.py)连接 Redis。[HTTP 适配器](../../labs/redis-session-outage/app.py)同时检查 [SQLite 会话表](../../labs/redis-session-outage/active_sessions.py)。登录两边确认后才签发，鉴权要求同一会话、用户和有效期都匹配。切主后新登录若缺少 Redis 键，即使表中有记录也要重登。
+2. 退出先从当前表撤销该令牌，再删 Redis 键。只影响本次登录。切主窗口无法确认删除就返回 503，按原令牌重试，不重新创建会话。存储不可用时不清登录凭据，也不继续放行。已完成鉴权的业务需另行控制并发和撤销。
+3. 切换后核实两台存活哨兵返回的新主地址、客户端实际连接和会话 TTL，再用原令牌核对 `GET /me`。当前表不可读取时，不能退回仅查 Redis。两边数据同时回退见[旧快照反例](#stale-rdb)。
+
+从仓库根运行，需 Python 3.10+、sqlite3、venv、pip、GNU Make、C 编译器、curl、tar 和下载网络。
+
+```sh
+sh labs/redis-session-outage/verify.sh --sentinel
+```
+
+[配置、故障步骤和结果](../../labs/redis-session-outage/README.md#sentinel-failover) · [运行入口](../../labs/redis-session-outage/verify.sh)。2026-12-21 在 macOS arm64 上用 Redis 7.4.12、redis-py 5.2.1、SQLite 3.50.4 联调。三个 Sentinel 停一个，剩余两个确认副本自动晋升。删除已复制时保持 401。删除未复制时，只查 Redis 从 401 回到 200，核对当前表仍为 401，另一台设备保持 200。退出遇到 503 后重试两次均为 204。仅同机进程和合成账号，未验证多主机撤销同步、整个机房故障或 Spring 客户端切换。
 
 ## 版本、日期与证据
 
 - 2026-12-14 在 macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2 实测[保持连接读取超时与断连对照](../../labs/redis-session-outage/README.md#read-timeout)，同时回归停机、恢复、退出和过期。验证范围为 Python HTTP 适配器与单 Redis。
-- Redis 故障例程：2026-12-09，macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2；真实单实例进程与 HTTP 验证停机拒绝、RDB 原数据恢复、空库重登、退出重试和 TTL 过期。详见[命令及关键输出](../../labs/redis-session-outage/README.md)与[维护记录](../maintenance-log.md)。另以真实 RESP 转发验证 SET/GET/DEL 成功响应被丢弃后断连；未验证故障转移、网络黑洞或 Spring 故障映射。
+- Redis 故障例程：2026-12-09，macOS 26.5 ARM64、CPython 3.13.7、redis-py 5.2.1、Redis 7.4.2；真实单实例进程与 HTTP 验证停机拒绝、RDB 原数据恢复、空库重登、退出重试和 TTL 过期。详见[命令及关键输出](../../labs/redis-session-outage/README.md)与[维护记录](../maintenance-log.md)。另以真实 RESP 转发验证 SET/GET/DEL 成功响应被丢弃后断连；当时未验证故障转移、网络黑洞或 Spring 故障映射。
 - Spring Session 例程：2026-12-03，macOS 26.5 ARM64、JDK 17.0.16、Python 3.13.7、Docker 27.3.1、Spring Boot / Session 4.2.0、Spring Security 7.2.0、Redis 8.12.0；只复用原日期及[原验证范围](../../labs/spring-session-redis/README.md)，本轮没有重跑。
 - [Redis 会话存储](https://redis.io/docs/latest/develop/use-cases/session-store/) · [SET 与 TTL](https://redis.io/docs/latest/commands/set/) · [Redis 持久化](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/) · [Spring Session Redis](https://docs.spring.io/spring-session/reference/configuration/redis.html)
 
