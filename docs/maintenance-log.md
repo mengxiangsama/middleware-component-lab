@@ -7679,3 +7679,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [复现命令与证据](../labs/clickhouse-distributed-product-final/README.md#report-limits) · [两片断言](../labs/clickhouse-distributed-product-final/verify_limits.py)。在本机隔离的两个 ClickHouse 22.8.21.38 实例上两次复现旧查询成功但只返回 17/65 个 SKU，合计 23 件，无待核对项。具体漏项随处理顺序变化。新查询在原始表和替换表两条路径分别触发分组、读取、叶节点读取、排序、结果五类限制，均保留上批 64 件。恢复足够的分组预算后，同批重读和重试都得到 71 件。另核对真零放行、同版冲突拦截，默认和物化视图修复回归通过。
 - 测试用合成封账清单和内存接收表。未验证生产同步水位、持久化发布和超时触发。另做 Python 校验器合成输入检查。Skill 格式与链接、63 个场景及 1394 条目录用例通过。按检索流程演练 6 个新问题，回查逐片修复、库存主备重试和门店配置重建，未安装或调用客户端。
 - 本轮 7 个临时容器均已移除，测试进程和临时文件已清理。复用本机原有镜像，镜像、容器、网络、卷清单与基线一致。
+
+## 2026-12-22 02:00（北京时间）· 备用库存已回 200，但正文只读到一半
+
+- 接续同期主备与熔断联调，补齐未覆盖的正文预算，不重复切换次数用例。[场景和接入](scenarios/inventory-read-availability.md#body-budget) · [运行命令和对照](../labs/nginx-stock-read-fallback/README.md#body-budget) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3a8eb1e05d3d79de195921e8b133cbe0c5daba0f)。
+- 云端 Linux x86_64，NGINX 1.28.0、Resilience4j 2.3.0、OpenJDK 21.0.13.1、Python 3.12.16。执行 `sh labs/resilience4j-inventory/verify.sh --proxy`，保留直连及切备回归。云端仅有模块编译器，用临时包装器展开依赖通配符并以 Java 17 源码/字节码级别在 JDK 21 编译；不作 JDK 17 新验证。主 503、备用先发 7 再发 2，完整读到库存 72。暂停备用在正文中间，450 ms 的 Java 预算到期，返回暂不可查且无数量，主备各一次，无应用重试；应用观测 486 ms（包含取消及返回开销）。将等待改成无预算的对照副本耗时 1597 ms，被时间断言拒绝。整套日志 17 次代理请求，主/备 17/11，独立代理的四组 503 回归通过。Python 验证 Java 返回时备用处理器仍在闸门等待；不证明生产服务会撤销工作。示例读超时计作一笔失败样本，不适用于库存写入，也未验整页 SLA 或跨多个代理。
+- Skill 格式、项目发现和目录索引通过（63 个场景、1395 条标注用例）；按库存对象、正文截断与等待结果找到本场景、Java 实现和源站断言。合并远端 ClickHouse 并发更新后再次核对索引、格式、链接，库存测试文件补丁与实测版逐字节一致。没有实际客户端模型调用。
+- 无运行前 Docker 或 JAR 操作，已删除本轮依赖 JAR、编译类、NGINX 解包与二进制，验证进程正常退出。独立检出推送核实后清理，不清理共享缓存。
