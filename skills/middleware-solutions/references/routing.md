@@ -144,6 +144,7 @@
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
 | 新客净 LTV 偏高、退款早于付款、净额待核查但明细变了 | [原付款和退款明细](../../../docs/scenarios/signup-payment-ltv.md#refund-time) | 先分清确认时间和接收时间。按同一截止和快照核对时序与累计超退。查实际退款日看[资金日报](../../../docs/scenarios/daily-sales-day-boundary.md)，申请退款能否放行看[额度预占](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 用户改默认地址，旧发货会不会寄错、这单单独改址是否能挡旧任务 | [发货快照](../../../docs/scenarios/shipment-address-snapshot.md) | 默认不覆盖旧单；单独编辑用版本；结果未知查原引用，不推断平台能力。 |
+| 改址锁住首单，发货补扫超时或一直有新单扫不回去 | [发货补扫跳锁与回扫](../../../docs/scenarios/shipment-address-snapshot.md#bounded-sweep) | 未建意图可跳过忙单再核对当前地址版本。已领取任务超时查[租约接管](../../../docs/scenarios/shipment-task-lease-recovery.md)，已交接结果不明查[原承运引用](../../../docs/scenarios/carrier-create-unknown.md)。 |
 | 想用现有发货表当商城订单、同 SKU 不同价拆包或最后一件分配 | [订单行与包裹分配](../../../docs/scenarios/shipment-order-line-allocation.md) | 区分原订单行、包裹分配、付款和发货分页；不要用 SKU、包裹头或假背包 ID 当订单行。取消前看[包裹分配释放](../../../docs/scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)，不要把承运商未知当未交运；[MySQL＋合成承运查原号](../../../docs/scenarios/shipment-order-line-allocation.md#handoff-original-reference)核对原行占用。 |
 | 已撤运单在列表重现、只改备注却丢号或一条消息有两个 tracking | [当前运单号的全量与增量](../../../docs/scenarios/shipment-header-pagination.md#tracking-patches) | 问清缺键含义和修订范围。增量只取最近一次字段更新，重复键先停用。创建请求无应答要按原承运引用查结果。 |
 | 百万运单导出期间改仓、等量换单，总数未变却对不上账 | [数据库快照与成品核对](../../../docs/scenarios/shipment-header-pagination.md#waybill-snapshot) | 一行一票，核对同一版本的有序字段。只解决行数上限看分表，需要空主单查两层游标，要求重下原件看冻结下载。 |

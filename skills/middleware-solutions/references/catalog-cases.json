@@ -13386,5 +13386,86 @@
       "labs/resilience4j-inventory/ProxyReadDemo.java",
       "labs/nginx-stock-read-fallback/verify_reader.py"
     ]
+  },
+  {
+    "question": "发货补扫第一张单正在改址，MySQL 等锁超时 1205，能先处理下一单吗？",
+    "index_cues": [
+      "改址锁住首单补扫1205"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/check.py"
+    ]
+  },
+  {
+    "question": "发货单一直进来，每次都能扫满一页，早先漏提醒的改址单怎么再扫到？",
+    "index_cues": [
+      "改址补扫一直满页回不到旧单"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/bounded_sweep.py"
+    ]
+  },
+  {
+    "question": "发货时跳过了正在改地址的单，改址如果回滚，下次还用旧地址吗？",
+    "index_cues": [
+      "发货改址回滚后重新补扫"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/verify_bounded.py"
+    ]
+  },
+  {
+    "question": "发货补扫的页尾已被另一个 Worker 处理，重跑旧游标会把刚来的新单也处理了吗？",
+    "index_cues": [
+      "发货补扫末单被抢先处理"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/verify_bounded.py"
+    ]
+  },
+  {
+    "question": "改址补扫跳过整页就能确认都寄出了吗？怎么在本机复现？",
+    "index_cues": [
+      "改址补扫整页跳过"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-address-snapshot/README.md",
+      "labs/mysql-shipment-address-snapshot/verify_docker.py"
+    ]
+  },
+  {
+    "question": "一张单的改址事务始终没提交，单靠跳锁补扫可以保证它两秒内交给承运商吗？",
+    "index_cues": [
+      "改址单永久持锁保证两秒内交接"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "改址锁住首单补扫1205"
+      ],
+      "scenarios": [
+        "shipment-address-snapshot"
+      ]
+    }
   }
 ]

@@ -45,13 +45,16 @@ def replace_destination(db, shipment, member, expected, address, *, before=None,
     return "EDITED"
 
 
-def prepare(db, shipment, queued_revision, operation, *, before=None, staged=None):
+def prepare(db, shipment, queued_revision, operation, *, before=None, staged=None, skip_locked=False):
     with tx(db):
         if before:
             before(sql(db, "SELECT CONNECTION_ID()")[0][0])
-        rows = sql(db, "SELECT revision,state FROM shipment WHERE shipment_id=%s FOR UPDATE", (shipment,))
+        # Only the background sweep may defer a busy shipment. Never skip intent locks.
+        lock = "SELECT revision,state FROM shipment WHERE shipment_id=%s FOR UPDATE"
+        rows = sql(db, lock + (" SKIP LOCKED" if skip_locked else ""), (shipment,))
         if not rows:
-            return "NOT_FOUND"
+            # SKIP LOCKED cannot distinguish an absent row from a busy one.
+            return "DEFERRED" if skip_locked else "NOT_FOUND"
         revision, state = rows[0]
         intent = sql(db, """SELECT i.operation_id,i.revision,s.address_ref
                             FROM handoff_intent i JOIN shipment_destination s USING (shipment_id,revision)
@@ -119,9 +122,9 @@ def race(cfg, a, observer, winner, loser):
         return first, tasks[0].result(timeout=5)
 
 
-def exercise(cfg, _data):
+def exercise(cfg, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**cfg)) as admin:
-        assert sql(admin, "SELECT VERSION()") == (("8.0.46",),)
+        assert sql(admin, "SELECT VERSION()") == ((expected_version,),)
         assert sql(admin, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
         sql(admin, "CREATE DATABASE ship_address")
     cfg = dict(cfg, database="ship_address")

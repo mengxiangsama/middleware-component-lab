@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 固定发货快照 | 业务无需编辑已确认旧单；最简单，默认地址只影响随后确认 | [MySQL 默认地址独立验证](../../labs/mysql-shipment-address-snapshot/README.md) |
 | 发货单可显式编辑 + 版本 | 业务允许交接前改单；要维护版本、旧任务和对账 | [同一 MySQL 例程](../../labs/mysql-shipment-address-snapshot/README.md)独立验两种争锁顺序 |
+| 改址阻塞发货补扫 | 可先处理其他单，允许繁忙单下轮再查 | [跳锁和固定终点](#bounded-sweep) |
 | 已交接或结果未知 | 不在本地盲改或重发；先按 [原引用查单](carrier-create-unknown.md)，渠道改址/撤单另核实 | 本地门禁已验证，不代表真实渠道支持 |
 
 Java 接入：授权确认时复制不可变快照 → 任务携带发货号与版本 → 本地事务核对并保存唯一承运意图 → 提交后才能交接。保存意图不等于已发货。同 ID 重放只返回原地址版本和状态；改默认信息不用改旧任务。若发货与订单分库，真实发货和重新派发需要另外设计可靠的状态同步。
@@ -29,3 +30,13 @@ Java 接入：授权确认时复制不可变快照 → 任务携带发货号与�
 **Broker 只唤醒，地址以 MySQL 的订单快照和版本为准。** 改址和待发提醒同事务；消息只带发货号和版本。旧 A 被拒，新 B 只有一笔本地意图，收到重复提醒按原号查。低延迟可用 JetStream，不需要实时的用[纯 MySQL 补扫](#destination-sweep)。寄件结果未知只查原引用，不能把重复消息变成一次新发货。
 
 [接入和运行](../../labs/mysql-shipment-address-snapshot/README.md#destination-jetstream-wakeup) · [待发提醒 DDL](../../labs/mysql-shipment-address-snapshot/destination-wakeup.sql) · [事务和投递](../../labs/mysql-shipment-address-snapshot/destination_wakeup.py) · [实测](../../labs/mysql-shipment-address-snapshot/verify_wakeup.py)。MySQL 8.0.46＋JetStream 2.15.3 实测改址回滚、PubAck 后标记失败和消费实际重投；唯一 B 意图。未接真实承运商。
+
+<a id="bounded-sweep"></a>
+
+## 第一单正在改址，发货补扫怎样先做后面的单，再回头查它？
+
+**建议**在允许跨单先后顺序变化时，用 MySQL 固定每轮的最大待发号，逐页扫描到该上限。只在锁发货主键时用 `SKIP LOCKED`。跳过后继续处理其他单，到头重新扫描。能等锁时可用[简单补扫](#destination-sweep)，需要及时触发时加[提醒](#destination-jetstream-wakeup)。严格有序的队列不能越过前单，这两个例程都未验证跨入口有序。已领取任务的超时接管另查[租约与代数](shipment-task-lease-recovery.md)。
+
+- 调度端传入上次的 `(after, ceiling)`，无位置就从头开始。即使整页繁忙也按检查过的单号前进。跳过不授权发货，不代表任务完成。单笔事务重新核对版本和稳定操作号，改址提交选 B，回滚仍选 A。超时重试原页，已有意图按原引用核对。
+- 运行 [MySQL 8.4.13 双连接实验](../../labs/mysql-shipment-address-snapshot/README.md#bounded-sweep)，见[分页代码](../../labs/mysql-shipment-address-snapshot/bounded_sweep.py)、[意图事务](../../labs/mysql-shipment-address-snapshot/check.py)、[Docker 入口](../../labs/mysql-shipment-address-snapshot/verify_docker.py)和[核对断言](../../labs/mysql-shipment-address-snapshot/verify_bounded.py)。2026-12-22 本机复现 201 等锁报 1205 导致 202 未处理。跳锁后 202 先成功，持续进单时仍在 203 回头，201 只建一笔 B/v2 意图。
+- 还需监控最老待发时长和反复跳过。长期持锁没有交接时限保证。仅验证数据库和本地消费逻辑，不含持续调度、消息传输或实际寄件。

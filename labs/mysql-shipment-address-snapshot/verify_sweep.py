@@ -29,9 +29,9 @@ def recover(db, *, page_size, max_pages, after=0):
     return outcomes, after
 
 
-def exercise(cfg, _data):
+def exercise(cfg, _data, *, expected_version="8.0.46"):
     with closing(pymysql.connect(**cfg)) as a, closing(pymysql.connect(**cfg)) as worker:
-        assert sql(a, "SELECT VERSION()") == (("8.0.46",),)
+        assert sql(a, "SELECT VERSION()") == ((expected_version,),)
         assert sql(a, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
         sql(a, "CREATE DATABASE shipment_sweep")
         for db in (a,worker):

@@ -409,7 +409,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [前 N 天 LTV 对应 D(N−1)](../../labs/mysql-cohort-payment-ltv/README.md#dashboard-window-labels)：总额、人均和完整性共享自然日截止线。
 
-[默认地址与发货快照](../scenarios/shipment-address-snapshot.md)：同一 MySQL 行锁决定改址或建立承运意图；旧消息不覆盖新版本；[独立补扫](../scenarios/shipment-address-snapshot.md#destination-sweep)可恢复漏提醒的当前版本。
+[默认地址与发货快照](../scenarios/shipment-address-snapshot.md)：同一 MySQL 行锁决定改址或建立承运意图；旧消息不覆盖新版本；[独立补扫](../scenarios/shipment-address-snapshot.md#destination-sweep)可恢复漏提醒的当前版本。 首单改址阻塞时用[跳过忙单、限制本轮范围并回头补查](../scenarios/shipment-address-snapshot.md#bounded-sweep)。
 
 [商城拆包与原订单行分配](../scenarios/shipment-order-line-allocation.md)：MySQL 订单行余量门禁、复合外键和事务回滚，复用仓库发货但不把 SKU 当行键；[取消未交运包裹](../scenarios/shipment-order-line-allocation.md#cancel-unhanded-parcel)按原行退分配且保留明细；[外部回包丢失](../scenarios/shipment-order-line-allocation.md#handoff-original-reference)只查原承运引用并维持占用；[部分签收](../scenarios/shipment-order-line-allocation.md#child-waybill-signoff)按物理包裹的原订单行计数。
 
