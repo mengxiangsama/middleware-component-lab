@@ -12337,6 +12337,20 @@
     ]
   },
   {
+    "question": "同机两个补算进程一起发支付日报，写计划或换表后进程退出，怎样恢复又不把撤销后的旧账换回来？",
+    "index_cues": [
+      "同机两个支付日报发布者",
+      "支付撤销后旧批不能换回"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/clickhouse-payment-rollup/README.md",
+      "labs/clickhouse-payment-rollup/verify_publishers.py"
+    ]
+  },
+  {
     "question": "同一条 HTTP/2 连接上有两笔拆单运费询价，换地址取消旧报价，会把另一笔也停掉吗？",
     "index_cues": [
       "HTTP/2同连接取消一笔运费询价",

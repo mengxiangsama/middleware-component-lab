@@ -2,8 +2,6 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import chdb
-from chdb.session import Session
 
 
 # Identifiers and SQL fragments come only from the two labs, never from user input.
@@ -55,6 +53,8 @@ def expect(session, sql, expected):
 
 
 def verify(session):
+    import chdb
+
     engine = str(session.query("SELECT version()", "TSV")).strip()
     print(f"chDB {chdb.__version__}, ClickHouse {engine}")
     session.query("""
@@ -103,6 +103,8 @@ def verify(session):
 
 
 if __name__ == "__main__":
+    from chdb.session import Session
+
     with TemporaryDirectory(prefix="clickhouse-payment-") as directory:
         with closing(Session(str(Path(directory) / "data"))) as session:
             verify(session)
