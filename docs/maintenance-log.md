@@ -7538,3 +7538,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[命令和核对查询](../labs/postgres-dock-slot-exclusion/README.md#preferred-docks) · [并发断言](../labs/postgres-dock-slot-exclusion/verify_preferred.py)。B 检修一分钟则选 A，后续改派 B，重试原号仍回 A。两车争 B，先占者提交则第二辆选 A，回滚则第二辆选 B。同号换序拒绝，55P03 不留回执，23514 结果写入失败整笔回滚。只验单库合成预约，未接门禁、候补或已约车辆自动迁移。
 
 **回归、检索与清理**　首次下载超过 60 秒，调整超时后联网跑通。另验指定本地包、错误包拒绝、默认及当地时间全套、文档 Python 与 SQL。倒序加锁、排序后判重和按当前台重放三个错误副本均被检出。合入远端跨日限购取消记录后检查 Skill 格式、链接、61 个场景和 1328 条标注，演练 8 问并确认候补迁移无匹配。未安装或调用客户端 Skill。隔离实例已停，临时库、JAR、驱动和副本已清，无本轮 Docker 资源。
+
+## 2026-12-21 18:30（北京时间，Mac）· 分仓发货表扫到超期但清单缺失，回拨后还能交吗？
+
+**选题与价值**　原[固定期限](scenarios/shipment-file-import.md#expire-workbooks)按实时钟判定。取不到原清单时，回拨后迟到的末表仍可能入账。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/58c3a76c81cd9ad3c538ebc3f8d2609bc8379ff3)增加[按页提交到期标记](scenarios/shipment-file-import.md#clock-rollback)，再到锁外取清单。需完整迁移并显式传 `remember_due=True`，仅覆盖已成功标记的批次。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、Werkzeug 3.1.9、openpyxl 3.1.5。[命令与核账](../labs/openpyxl-shipment-text-ids/README.md#clock-rollback) · [回环上传与故障断言](../labs/openpyxl-shipment-text-ids/verify_clock_rollback.py)。实际上传 XLSX，在隔离库注入时钟回退。旧路径与只迁移均返回 201，标记后迟交返回 409。清理失败 503 保留暂存和标记，取清单时子进程退出后重扫可恢复。后页未标记的第三家仍可提交。未改主机时间，未验时钟前跳、生产调度、掉电或跨机恢复。
+
+**回归、检索与清理**　新增 9 项各跑三次，原 68 项通过，另验文档 Python 片段与 SQL。三个错误副本分别重读时钟、忽略标记、逐行提交，均被发现。Skill 格式、链接、61 个场景及 1332 条标注检查通过，演练 8 问并核对原号复用仍无匹配。未安装或调用客户端 Skill。测试进程已退出，回环端口已释放，临时库、文件、虚拟环境和副本已清理，无本轮 Docker 资源或 JAR。
