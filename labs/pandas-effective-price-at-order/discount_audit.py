@@ -37,7 +37,8 @@ def _attach(left, right):
     return merged.drop(columns="_merge")
 
 
-def audit_discounted(orders, prices, reviewed_at, frozen, postings, *, cancellations=None):
+def audit_discounted(orders, prices, reviewed_at, frozen, postings, *, cancellations=None,
+                     require_price_book=False):
     """Require complete batches of sealed orders, frozen allocations and independently
     posted merchandise amounts. Compare unit snapshots to quotes and line totals
     to obligations. The review cut controls quote visibility, not settlement time.
@@ -61,6 +62,7 @@ def audit_discounted(orders, prices, reviewed_at, frozen, postings, *, cancellat
                 raise ValueError("allocation differs from header")
 
     # A missing/withdrawn quote cannot overwrite the independently known net.
-    quotes = reconcile(orders, prices, reviewed_at, require_action=True, cancellations=cancellations)
+    quotes = reconcile(orders, prices, reviewed_at, require_action=True, cancellations=cancellations,
+                       require_price_book=require_price_book)
     checks["paid_delta"] = checks.posted_cents - checks.paid
     return _attach(quotes, checks.drop(columns=["extended", "snapshot_cents"]))

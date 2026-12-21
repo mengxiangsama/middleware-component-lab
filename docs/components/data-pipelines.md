@@ -415,6 +415,8 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 [订单行历史核价](../scenarios/order-price-reconciliation.md)按仓和 SKU 匹配，区分下单时所知、之后补录和成交快照。见 [pandas 生效时间与接收时间回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。暂停报价时先确认[撤价的生效范围](../scenarios/order-price-reconciliation.md#withdrawal)，按[动作列与可空金额的示例](../../labs/pandas-effective-price-at-order/README.md#withdrawal)区分撤价和真实零元。仅作废某一版时，[按原版本和作废接收时点复核订单](../scenarios/order-price-reconciliation.md#cancel-revision)。用券后若总额对得上却怀疑行间错记，按[优惠前单价和折后商品行分开对账](../scenarios/order-price-reconciliation.md#discount-audit)。
 
+[同款零售价和会员价一起核对](../scenarios/order-price-reconciliation.md#price-book)时，在仓和 SKU 之外还要按原行价目表区分首次接收、撤价和作废范围。[pandas 混批回放](../../labs/pandas-effective-price-at-order/README.md#price-book)对照逐册结果。
+
 核对多承运商发货明细时，按承运商和订单号关联订单头，校验多对一并拒绝空键，避免重复头扩大件数。运行 [pandas 发货关联校验](../../labs/pandas-shipment-join-guard/README.md)，对照正常 4 件和未校验的 7 件。
 
 按日计算新用户消费时，先固定注册批次人口，再在完整观察窗口计算分日金额和累计 LTV。运行 [pandas 首日消费与累计 LTV](../../labs/pandas-cohort-day-window/README.md)，对照首日 9 分与累计 207 分的不同含义。

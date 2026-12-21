@@ -2,6 +2,7 @@
 from collections import defaultdict
 from heapq import heappop, heappush
 from numbers import Integral
+from operator import attrgetter
 
 import pandas as pd
 
@@ -64,18 +65,18 @@ def _table(frame, ids, clock, amounts, *, received_by=None):
     return result
 
 
-def _cancellation_times(log, quotes, cut):
+def _cancellation_times(log, quotes, cut, scope, version):
     # This feed only voids an exact version, permanently. An unknown target
     # cannot safely be interpreted as a suspension or a request to drop a SKU.
-    if not log.columns.is_unique or set(log.columns) != set(VERSION + ["cancelled_at"]):
+    if not log.columns.is_unique or set(log.columns) != set(version + ["cancelled_at"]):
         raise ValueError("expected a version key and cancelled_at")
     voids = log.copy().reset_index(drop=True)
     voids["cancelled_at"] = _timestamps(voids["cancelled_at"])
     voids = voids.loc[voids.cancelled_at <= cut].reset_index(drop=True)
-    keys = _table(voids, SCOPE, "effective_at", ["revision"])
+    keys = _table(voids, scope, "effective_at", ["revision"])
     keys["cancelled_at"] = voids.cancelled_at
-    first = keys.sort_values("cancelled_at").drop_duplicates(VERSION)
-    matched = first.merge(quotes[VERSION + ["received_at", "rank"]], on=VERSION,
+    first = keys.sort_values("cancelled_at").drop_duplicates(version)
+    matched = first.merge(quotes[version + ["received_at", "rank"]], on=version,
                           how="left", validate="one_to_one", indicator=True)
     if not (matched["_merge"] == "both").all():
         raise ValueError("unknown cancellation target")
@@ -84,20 +85,21 @@ def _cancellation_times(log, quotes, cut):
     return dict(zip(matched["rank"], matched.cancelled_at))
 
 
-def _at_order_after_cancellations(lines, quotes, cancelled):
+def _at_order_after_cancellations(lines, quotes, cancelled, scope):
     # A running maximum cannot decrease. Sweep orders in time order instead.
     # Each version enters once and is discarded when it reaches the top
     # and its cancellation is known. An empty heap really means no quote.
     arrivals = quotes.assign(start=quotes[["effective_at", "received_at"]].max(axis=1))
     pending = arrivals.sort_values("start").itertuples(index=False)
     event = next(pending, None)
+    identity = attrgetter(*scope)
     heaps = defaultdict(list)
     picks = []
     for line in lines.itertuples(index=False):
         while event is not None and event.start <= line.ordered_at:
-            heappush(heaps[event.warehouse, event.sku], -event.rank)
+            heappush(heaps[identity(event)], -event.rank)
             event = next(pending, None)
-        heap = heaps[line.warehouse, line.sku]
+        heap = heaps[identity(line)]
         while heap and -heap[0] in cancelled and cancelled[-heap[0]] <= line.ordered_at:
             heappop(heap)
         picks.append(-heap[0] if heap else -1)
@@ -106,7 +108,7 @@ def _at_order_after_cancellations(lines, quotes, cancelled):
     return quotes.reindex(picks).reset_index(drop=True)
 
 
-def _lookup(lines, quotes, *, at_order):
+def _lookup(lines, quotes, scope, *, at_order):
     # Rank already orders (effective_at, revision). Visibility can arrive out of order.
     events = quotes.copy()
     events["visible_at"] = events["effective_at"]
@@ -114,11 +116,11 @@ def _lookup(lines, quotes, *, at_order):
         later = events.received_at > events.effective_at
         events.loc[later, "visible_at"] = events.loc[later, "received_at"]
     events = events.sort_values(["visible_at", "rank"])
-    best = events.groupby(SCOPE)["rank"].cummax()
+    best = events.groupby(scope)["rank"].cummax()
     # An older event received late must not displace a newer effective quote.
-    timeline = events.loc[events["rank"] == best].drop_duplicates(SCOPE + ["visible_at"], keep="last")
+    timeline = events.loc[events["rank"] == best].drop_duplicates(scope + ["visible_at"], keep="last")
     return pd.merge_asof(lines, timeline, left_on="ordered_at", right_on="visible_at",
-                         by=SCOPE, direction="backward")
+                         by=scope, direction="backward")
 
 
 def _compare(lines, joined):
@@ -138,36 +140,46 @@ def _compare(lines, joined):
     return result
 
 
-def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellations=None):
+def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellations=None,
+              require_price_book=False):
     """Compare at order and review. SET publishes cents, WITHDRAW suspends
     pricing for this warehouse/SKU until a higher-priority SET is visible.
     Use require_action=True for withdrawal-aware feeds to reject a missing
     column mapping. Only legacy SET-only feeds should omit the action column.
-    For targeted voids, supply a separate cancellations table with VERSION
+    Multi-book feeds must set require_price_book=True so dropping the column
+    from every input cannot silently enable legacy warehouse/SKU matching.
+    For targeted voids, supply a separate cancellations table with the version key
     and cancelled_at (the first instant the void was known to the system).
     """
     if "cancelled_at" in prices.columns:
         raise ValueError("pass a separate cancellations table")
     if (require_action or cancellations is not None) and "action" not in prices.columns:
         raise ValueError("missing action column")
+    # Never silently discard a book column, including one supplied only on voids.
+    frames = [orders, prices] if cancellations is None else [orders, prices, cancellations]
+    scoped = require_price_book or any("price_book" in f for f in frames)
+    if scoped and not all("price_book" in f for f in frames):
+        raise ValueError("missing price_book column")
+    scope = SCOPE + ["price_book"] if scoped else SCOPE
+    version = VERSION + ["price_book"] if scoped else VERSION
     cut = _instant(reviewed_at)
-    lines = _table(orders, LINE + SCOPE, "ordered_at", ["snapshot_cents"])
-    quotes = _table(prices, SCOPE, "effective_at", ["revision", "cents"], received_by=cut)
+    lines = _table(orders, LINE + scope, "ordered_at", ["snapshot_cents"])
+    quotes = _table(prices, scope, "effective_at", ["revision", "cents"], received_by=cut)
     if lines.duplicated(LINE).any() or (lines.ordered_at > cut).any():
         raise ValueError("duplicate order line or order later than review")
     # Collapse identical re-deliveries to their first receipt *inside* this audit cut.
     quotes = quotes.sort_values("received_at")
-    quotes = quotes.drop_duplicates(VERSION + ["action", "cents"], keep="first")
-    if quotes.duplicated(VERSION).any():
+    quotes = quotes.drop_duplicates(version + ["action", "cents"], keep="first")
+    if quotes.duplicated(version).any():
         raise ValueError("conflicting amounts or actions for one price revision")
     quotes = quotes.sort_values(["effective_at", "revision"]).reset_index(drop=True)
     quotes["rank"] = quotes.index
     lines = lines.sort_values(["ordered_at", *LINE]).reset_index(drop=True)
-    cancelled = {} if cancellations is None else _cancellation_times(cancellations, quotes, cut)
+    cancelled = {} if cancellations is None else _cancellation_times(cancellations, quotes, cut, scope, version)
     if cancelled:
-        selected = _at_order_after_cancellations(lines, quotes, cancelled)
+        selected = _at_order_after_cancellations(lines, quotes, cancelled, scope)
     else:
-        selected = _lookup(lines, quotes, at_order=True)
+        selected = _lookup(lines, quotes, scope, at_order=True)
     if cancellations is not None:
         # Evidence at review, not information the buyer had at checkout.
         lines["order_quote_cancelled_at"] = pd.array(
@@ -175,7 +187,7 @@ def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellation
     then = _compare(lines, selected)
     # All orders in this view share one review cut. Exclude only versions
     # cancelled by that cut and still match on each order's effective time.
-    audit = _compare(lines, _lookup(lines, quotes.drop(index=list(cancelled)), at_order=False))
+    audit = _compare(lines, _lookup(lines, quotes.drop(index=list(cancelled)), scope, at_order=False))
     lines["snapshot_missing"] = lines.snapshot_cents.isna()
     lines["reviewed_at"] = cut
     return pd.concat([lines, then.add_prefix("then_"), audit.add_prefix("audit_")], axis=1)

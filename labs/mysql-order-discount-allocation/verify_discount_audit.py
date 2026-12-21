@@ -64,6 +64,25 @@ def run(cfg, data):
         return audit_discounted(sale, history, at(cut), allocation, ledger).set_index(
             ["order_id", "line_id"]).sort_index()
 
+    # Same order, warehouse and SKU. Only the second line used the member book.
+    scoped = orders.assign(price_book="retail")
+    scoped.loc[(scoped.order_id == "1") & (scoped.line_id == "2"), "price_book"] = "member"
+    catalog = pd.concat([prices.assign(price_book="retail"),
+                         prices.iloc[[0]].assign(price_book="member", cents=49)])
+    mixed = audit_discounted(scoped, catalog, at(7), frozen, postings, require_price_book=True)
+    first = mixed.loc[mixed.order_id == "1"].sort_values("line_id")
+    assert first.price_book.tolist() == ["retail", "member", "retail"]
+    assert first.then_delta.tolist() == [0, 2, 0]
+    assert first.audit_delta.tolist() == [-10, 2, 0]
+    assert first.paid_delta.tolist() == [0, 0, 0] and first.paid.sum() == 197
+    try:
+        audit_discounted(orders, prices, at(7), frozen, postings, require_price_book=True)
+    except ValueError as exc:
+        assert "missing price_book" in str(exc)
+    else:
+        raise AssertionError("missing book mapping silently ignored")
+    print("retail/member: then [0,2,0], review [-10,2,0], net [0,0,0], due 197")
+
     clean = audit()
     assert clean.then_delta.tolist() == clean.audit_delta.tolist() == [0] * 5
     assert clean.paid_delta.tolist() == [0] * 5

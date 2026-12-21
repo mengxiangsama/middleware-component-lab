@@ -2,7 +2,7 @@
 
 **解决什么问题：** 报价每隔几秒变化。订单在 10:00:04 提交，上一报价是 1190 分，10:00:05 有新价 1490 分。按“时间最近”连接会把尚未生效的新价补给历史订单。
 
-**建议怎么使用？** 若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
+**建议怎么使用？** 同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
 
 下列命令在仓库根目录执行，使用 Python 3.13 和新虚拟环境。已有同名环境时请另选目录。
 
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ### 输入和算法
 
-在离线对账服务使用 [reconcile.py](reconcile.py)。入口接收两个 pandas DataFrame 和一个带时区的复核时点。以单一来源、币种、商品单价口径和已封存批次为前提，测试数据构造见 [example](verify_replay.py)。
+在离线对账服务使用 [reconcile.py](reconcile.py)。入口接收两个 pandas DataFrame 和一个带时区的复核时点。本节以单一来源、单一价目表、币种、商品单价口径和已封存批次为前提，测试数据构造见 [example](verify_replay.py)。
 
 | 输入 | 字段与约定 |
 | --- | --- |
@@ -151,7 +151,7 @@ PY
 
 ### 在对账批次接入
 
-沿用[订单行和报价输入](#receipt-cut)，每条报价必须有 `action`。在 [reconcile](reconcile.py) 传 `cancellations=voids`，即使本批没有作废也传带列名的空表。这张表只含以下五列。
+沿用[订单行和报价输入](#receipt-cut)，每条报价必须有 `action`。在 [reconcile](reconcile.py) 传 `cancellations=voids`，即使本批没有作废也传带列名的空表。本节单一价目表只含以下五列。[多张价目表](#price-book)另加 `price_book`，它也是版本键的一部分。
 
 | 字段 | 约定 |
 | --- | --- |
@@ -194,3 +194,53 @@ PY
 C1 仍按 1290 分成交，复核参考价变为 1190 分。第 7 秒的 C2 两边都用 1190 分。西仓 C4 的同号修订仍为 990 分。东仓从第 9 秒起的新价 1490 分只匹配 C3。另验回退到暂停、零价、30 秒再过 1 纳秒、全部作废、乱序与重投。三个截止点、两个视角共 1368 次逐行核对，普通和 `-O` 运行输出一致。
 
 缺作废接收时间就无法划分批次。截止内目标不明、通知早于原接收、同版冲突都会中止整批，不能靠作废掩盖冲突。十组错误输入均被拒绝，恢复干净输入后结果一致。并发补录时先固定订单、报价和作废日志的共同批次，核实原件后另出新批，保留旧结果。只验合成输入和真实 pandas 离线计算，不自动退差。未验上游日志完整性、撤回作废通知、并发发布或大表内存。
+
+<a id="price-book"></a>
+
+## 同仓同款分零售和会员两种价格，怎样避免核价时串价？
+
+**解决什么业务问题？** 东仓商品 `001` 的零售价从第 0 秒起为 1190 分。第 2 秒起会员价为 990 分，第 4 秒零售单 P/1 却以 990 分成交。若忽略价目表，后生效的会员报价会让这行显示相符。修复前将两张表直接交给旧接口，实际得到 `MATCH`、差额 0。单独保留零售报价才得到 −200 分。
+
+**建议怎么使用？** 把下单时采用的价目表标识保存在原行上。报价导入、撤价与作废通知也要保留同一套标识。在离线任务中按同一个复核截止重放各册。价格本来就只按仓和 SKU 区分时，保留[单一范围的接收时间回放](#receipt-cut)即可。
+
+### 接入和失败处理
+
+1. 在[原输入](#receipt-cut)上增加 `price_book` 列。订单行、报价，以及传入的[作废表](#cancel-revision)都要有，包括带表头的空表。标识使用非空字符串，原样匹配，`01` 与 `1` 分开。列结构整批检查，报价和作废行的标识值只校验截止内记录。无法确定接收时点的行仍会阻止复核。
+2. 调用 [reconcile](reconcile.py) 时固定传 `require_price_book=True`。只要任一输入带该列就会自动按册隔离，部分漏列直接报错。若所有映射一起遗漏且没有传开关，仍走旧的单一范围路径，可能误判。含撤价的输入同时启用 `require_action=True`。连接、分组、版本去重和按单选择未作废报价都使用同一范围。
+3. 同一仓、SKU、价目表、生效时点和修订号下，动作与金额都相同的重投取最早接收。跨册允许同号异价，同价也不能共用接收时间。作废仅指向该册的具体版本，无法定位就停批。回退不重算 30 秒有效期，也不跳过暂停记录。
+4. 保持订单号和行号全批唯一。若上游按册拆批，先在全量清单检查唯一性，否则同一订单行可能在两批分别通过。并发补录时固定各输入版本，保留已核结果和原件，修正来源后另出新批。函数仅返回结果表。缺失价目表证据时不要以当前账号等级或其他册报价补齐。
+
+### 运行与逐行核对
+
+在仓库根使用本页开头的独立虚拟环境运行[混合价目表核价示例](verify_price_book.py)。带时区的样例时点沿用 [at](verify_replay.py)。差额单位为分，按成交快照减参考单价计算。
+
+```sh
+.venv/bin/python -B labs/pandas-effective-price-at-order/verify_price_book.py
+.venv/bin/python -B - <<'PY'
+import sys
+sys.path.insert(0, "labs/pandas-effective-price-at-order")
+from verify_price_book import at, example
+from reconcile import reconcile
+
+orders, prices = example()
+out = reconcile(orders, prices, at(8), require_action=True, require_price_book=True)
+print(out[["order_id", "line_id", "price_book", "then_delta", "audit_delta"]].to_string(index=False))
+PY
+```
+
+2026-12-21 在 macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6 实测。第二条命令的 P/1 行应为 `retail`、`-200`、`-200`。第一条命令含故意丢弃两侧标识、不启用严格模式的反例。
+
+```text
+P/1 discarded books: MATCH 0; retail: snapshot=990 then=1190 audit=1190 delta=-200/-200
+same version and amount: retail received at 6, unavailable at order time 4
+cut=7 retail v2 MATCH; member v2 void -> WITHDRAWN; partner NO_QUOTE
+cut=10 retail delta=0/-100; member still WITHDRAWN; retry identical
+PASS 11 invalid batches rejected
+PASS 756 rows match separate books across two cuts, with and without voids
+```
+
+- 两册同版同价时，会员第 1 秒已收到，零售第 6 秒才收到。零售第 4 秒下单没有可见价，到第 6 秒复核才相符。
+- 作废用另一组输入。零售和会员第 2 版各为 1290 和 990 分。第 7 秒收到会员版作废，回退到暂停，零售第 2 版保留。第 10 秒补到零售第 3 版 1390 分，零售下单差额仍为 0，复核差额为 −100 分。
+- 两个截止、分别带或不带作废表，混批结果逐字段等于按册分跑的 756 行结果。普通与 Python `-O` 运行一致。只验合成输入和真实 pandas 运算。未接会员资格、渠道定价规则、跨册回退或自动退款。折后商品行另见 [MySQL 联调](../mysql-order-discount-allocation/README.md#price-book)。
+
+[pandas 分组](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.groupby.html) · [按多列匹配时点](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge_asof.html) · [一对一合并检查](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge.html) · [2.2.3 合并实现](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/core/reshape/merge.py) · [上游多列匹配用例](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py) · [返回订单核价场景](../../docs/scenarios/order-price-reconciliation.md#price-book)

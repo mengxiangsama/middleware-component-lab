@@ -6,6 +6,7 @@
 
 | 已有条件 | 选法与取舍 |
 | --- | --- |
+| 同仓同款有零售价、会员价，或不同渠道使用不同价目表 | [按原行价目表核价](#price-book)。需要保留原标识，不能从成交金额猜所属价目表。 |
 | 优惠后金额低于报价，或整单实收正确却怀疑行间错记 | [分开核对单价与商品行入账](#discount-audit)。要有定稿分摊和独立的行级账，只有整单回执时不能判断行间差异。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
 | 某仓某款收到暂停报价通知，之后可能重新定价 | [按撤价和恢复事件回放](#withdrawal)。需要明确的动作、接收日志和修订顺序。撤价期间不再用旧报价计算差额。 |
@@ -15,9 +16,32 @@
 
 ## 在项目哪里接入
 
-1. 在订单对账批次读取已封存的订单行与报价。先确认比较的是同币种、同税费和折扣口径的单位价格。订单号加行号唯一，仓库加 SKU 决定报价范围。若按会员、渠道或价目表分价，先按真实范围隔离。
-2. 含撤价的来源必须保留动作列并启用下文的严格检查。调用 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)。pandas 先排除复核截止以后才收到的资料，再按仓库和 SKU 向后匹配。生效时间优先，同一生效时间取最高可见修订。普通定价从生效起算，恰好 30 秒仍有效，超过 30 秒即过期。晚收不会续期，暂停报价也不会因超过 30 秒而失效。
+1. 在订单对账批次读取已封存的订单行与报价。先确认比较的是同币种、同税费和折扣口径的单位价格。订单号加行号唯一，单一价目表按仓库加 SKU 匹配。分价时还需加入[原行价目表](#price-book)，其他定价维度需另行隔离。
+2. 含撤价的来源必须保留动作列并启用下文的严格检查。调用 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)。pandas 先排除复核截止以后才收到的资料，再在对应的报价范围内向后匹配。生效时间优先，同一生效时间取最高可见修订。普通定价从生效起算，恰好 30 秒仍有效，超过 30 秒即过期。晚收不会续期，暂停报价也不会因超过 30 秒而失效。
 3. 分别查看 `then_delta`、`audit_delta`，均为成交快照减参考单价。按订单行检查记录数。未知金额留空，真实零价可参与对比。同版同内容重投保留首次接收时点。金额或动作冲突时停止本批，保留原始凭据，核实后用纠正并重新封存的批次复核。并发导入需先封存一致的输入，脚本不负责锁定源库。
+
+<a id="price-book"></a>
+
+## 零售订单误用会员价，为什么少了 200 分却显示相符？
+
+**解决什么业务问题？** 东仓同一 SKU 同时卖给普通顾客和会员。零售报价 1190 分，稍后会员报价 990 分。一笔零售单按 990 分成交。只按仓和 SKU 取最近一次报价会得到 990 分，漏掉 200 分差异。
+
+**建议怎么使用？** 在下单时保存该行实际采用的价目表标识。离线核价按仓、SKU 和价目表一起匹配。这个例子下单时和复核时的差额均为 −200 分，表示成交单价低于该册参考价。差异交给业务核查，不能据此自动补收或退款。
+
+- **只有一个定价范围**时沿用原回放。上游已经可靠分批也可以按册分别跑，但要在合并前检查全批的订单行唯一性。缺历史身份时不能根据今天的会员等级倒推。
+- **同批多张价目表**时，订单行、报价和可选的作废表都传非空字符串 `price_book`。在 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py) 显式传 `require_price_book=True`。任何一表带该列都会启用隔离，显式开关还能拦住所有表一起漏列。参数与[撤价检查](#withdrawal)可同时启用。
+- **修订与重投**按各册自己的首次接收时间回放。会员第 2 版被作废时只回退会员报价。上一条是暂停就保持 `WITHDRAWN`，无本册报价则为 `NO_QUOTE`。同册同版冲突、作废目标不明或同一订单行改册重投均停批。固定原始批次，核实冲突后另封一批重跑。
+- **用券或多件行**用 [audit_discounted](../../labs/pandas-effective-price-at-order/discount_audit.py) 透传相同开关。价目表只限定参考单价。用原订单号、行号连接 MySQL 定稿应付与独立入账，见[折后行账](#discount-audit)。
+
+在独立 Python 3.13 环境从仓库根运行。第三条另需支持的平台和 MySQL 下载条件，见[联调说明](../../labs/mysql-order-discount-allocation/README.md#price-book)。
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_price_book.py
+sh labs/mysql-order-discount-allocation/verify.sh --audit
+```
+
+2026-12-21，macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。[离线回放](../../labs/pandas-effective-price-at-order/verify_price_book.py)与[结果核对](../../labs/pandas-effective-price-at-order/README.md#price-book)覆盖相同价格不同接收时点、停报、作废及缺列。[MySQL 8.0.46 联调](../../labs/mysql-order-discount-allocation/verify_discount_audit.py)中，会员行原单价高 2 分，三行入账差额仍全为 0。订单、价目表和入账为合成输入，未验证会员资格来源、跨册兜底、真实收款或自动退款。
 
 <a id="discount-audit"></a>
 
@@ -49,7 +73,7 @@
 
 **先看下单时的可见价，再查作废回执。** 如果明确允许按版本回退，保留成交快照和全部报价。第 4 秒按 1290 分下单，第 7 秒收到第二版作废通知。下单时差额仍为 0，复核回到第一版 1190 分，差额为 +100 分。这个结果提示需要核查后来的作废，不能单凭它认定当时错收或自动退款。若是整段停报，改走[暂停报价](#withdrawal)。
 
-在对账任务把同批次的订单、含动作的报价和独立作废表交给 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)，用 `cancellations=voids` 传入按仓库、SKU、原生效时间和修订号定位的通知。作废时间取实际接收时点。查看 `then_revision`、`audit_revision`、两列差额和 `order_quote_cancelled_at`。重复通知取首次，回退不能延长报价寿命，也不能越过仍有效的暂停记录。目标不明或同版冲突时停批，核实后重新封存输入。
+在对账任务把同批次的订单、含动作的报价和独立作废表交给 [reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)，用 `cancellations=voids` 传入按仓库、SKU、原生效时间和修订号定位的通知。多册报价还要传原价目表标识。作废时间取实际接收时点。查看 `then_revision`、`audit_revision`、两列差额和 `order_quote_cancelled_at`。重复通知取首次，回退不能延长报价寿命，也不能越过仍有效的暂停记录。目标不明或同版冲突时停批，核实后重新封存输入。
 
 见[最小输入、命令和核账输出](../../labs/pandas-effective-price-at-order/README.md#cancel-revision)与[逐行核对](../../labs/pandas-effective-price-at-order/verify_cancellation.py)。2026-12-20 在 macOS arm64、pandas 2.2.3 实测合成数据，覆盖通知恰在下单时收到、重复投递、跨仓同号、回退到暂停或零价、全部作废。未验真实供应商接入、撤回作废通知或退款。
 

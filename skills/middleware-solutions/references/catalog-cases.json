@@ -12661,5 +12661,70 @@
       "labs/zookeeper-order-limit-watch/Verify.java",
       "labs/zookeeper-order-limit-watch/README.md"
     ]
+  },
+  {
+    "question": "同仓同款零售单卖了 990 分，零售价 1190，会员价 990，为什么历史核价显示相符？",
+    "index_cues": [
+      "零售订单误用会员价核对"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/verify_price_book.py",
+      "labs/pandas-effective-price-at-order/reconcile.py"
+    ]
+  },
+  {
+    "question": "同一 SKU 在两张价目表同版同价，会员那份先收到，能否算零售下单时已有报价？",
+    "index_cues": [
+      "两张价目表同价接收时间不同"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/verify_price_book.py",
+      "labs/pandas-effective-price-at-order/reconcile.py"
+    ]
+  },
+  {
+    "question": "只作废会员价第二版，零售同号也要回退吗？会员上一版已经停报怎么办？",
+    "index_cues": [
+      "会员价作废保留零售同号"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/verify_price_book.py",
+      "labs/pandas-effective-price-at-order/reconcile.py"
+    ]
+  },
+  {
+    "question": "订单和报价导出都漏了价目表列，怎样防止不报错却混用会员价？",
+    "index_cues": [
+      "订单核价全漏价目表列"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/verify_price_book.py",
+      "labs/pandas-effective-price-at-order/reconcile.py"
+    ]
+  },
+  {
+    "question": "同一单两行同款分别用零售价和会员价，券后应付与入账都相符，是否仍有单价差？",
+    "index_cues": [
+      "混合价目表券后行账相符"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/verify_discount_audit.py",
+      "labs/pandas-effective-price-at-order/discount_audit.py"
+    ]
   }
 ]

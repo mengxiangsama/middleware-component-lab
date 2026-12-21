@@ -36,7 +36,7 @@ sh labs/mysql-order-discount-allocation/verify.sh
 
 ## 整单金额正确，怎样查出一行少记一分、另一行多记一分？
 
-建议在[订单核价](../../docs/scenarios/order-price-reconciliation.md#discount-audit)批次分别检查单价与整行入账。这里的 `frozen_line.paid` 是按定稿规则**应付**的商品行净额。要判断实际入账是否相符，必须另取按同一口径记账的 `posted_cents`。用分摊结果复制一份当入账明细，或把整单回款再按同一规则拆一次，都无法发现行间错记。
+同款按会员和零售分价时，先看[用下单时的价目表核价](#price-book)。建议在[订单核价](../../docs/scenarios/order-price-reconciliation.md#discount-audit)批次分别检查单价与整行入账。这里的 `frozen_line.paid` 是按定稿规则**应付**的商品行净额。要判断实际入账是否相符，必须另取按同一口径记账的 `posted_cents`。用分摊结果复制一份当入账明细，或把整单回款再按同一规则拆一次，都无法发现行间错记。
 
 ### 接入对账任务
 
@@ -73,3 +73,19 @@ temporary instance removed
 全量行清单及输入版本需由接入方保存。若三份输入同时漏掉一整单或同一无优惠行，连接本身发现不了。并发写入时应先固定各来源的已结算批次，避免混读。真实数据库与 pandas 联调，订单、报价和入账使用合成数据。未验证跨系统一致快照、支付渠道、发起退款、并发发布或大批量性能。
 
 参考 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[pandas 2.2.3 连接的空键行为和唯一性校验](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge.html)、[可空整数](https://pandas.pydata.org/pandas-docs/version/2.2.3/user_guide/integer_na.html)。
+
+<a id="price-book"></a>
+
+## 同单同款来自两张价目表，行账对得上还需要查报价吗？
+
+**解决什么业务问题？** 同一单两行同款都以 51 分成交，第一行用零售价，第二行用会员价。券后两行各应付 50 分，实收也各为 50 分。即使整单和逐行金额都对得上，第二行的成交单价仍可能偏高。
+
+**建议怎么使用？** 在[上面的对账任务](#discount-audit)保留每行成交时的 `price_book`。调用 [audit_discounted](../pandas-effective-price-at-order/discount_audit.py) 时加 `require_price_book=True`。订单、历史报价和可选作废表的标识约定见[按价目表复核](../pandas-effective-price-at-order/README.md#price-book)。定稿分摊和入账仍按订单号、行号连接。缺列或重复原行时停批补证，避免用另一张价目表代替缺价，也不要重写定稿金额。
+
+复用本页联调依赖，在根目录运行 `sh labs/mysql-order-discount-allocation/verify.sh --audit`。2026-12-21，macOS 26.5 arm64、CPython 3.13.7、MySQL 8.0.46 InnoDB/TLS、PyMySQL 1.1.2、pandas 2.2.3、NumPy 2.2.6。[联调断言](verify_discount_audit.py)复用真实定稿表。两行分别对照零售 51 分、会员 49 分，只有零售后来收到 61 分修订。第 3 行是另一商品。按原行号查看输出。
+
+```text
+retail/member: then [0,2,0], review [-10,2,0], net [0,0,0], due 197
+```
+
+第 2 行两次都比会员参考单价高 2 分。三行应付为 50、50、97 分，与独立输入的入账明细一致。另验同时遗漏订单与报价的价目表列会被拒绝。订单、价目表与入账明细为合成数据，未验证身份判定或支付渠道。不要由差价直接发起退款。[返回场景](../../docs/scenarios/order-price-reconciliation.md#price-book)
