@@ -1,0 +1,108 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="roster"}'
+        values: '1+0x19'
+      - series: 'up{job="scope"}'
+        values: '1+0x19'
+      - series: 'shipment_scope_clusters{job="scope",warehouse="east"}'
+        values: '2+0x19'
+      - series: 'shipment_scope_confirmed_timestamp_seconds{job="scope",warehouse="east"}'
+        values: '0+60x11 721 780+60x6'
+      - series: 'shipment_required_cluster{job="scope",cluster="blue",warehouse="east"}'
+        values: '1+0x19'
+      - series: 'shipment_required_cluster{job="scope",cluster="green",warehouse="east"}'
+        values: '1+0x9 _ 1 1 stale 1+0x5'
+      - series: 'shipment_required_cluster{job="scope",cluster="green",warehouse="east",copy="duplicate"}'
+        values: '_x11 1 stale'
+      - series: 'shipment_required_cluster{job="scope",warehouse="east"}'
+        values: '_x13 1 stale'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",cluster="blue",warehouse="east"}'
+        values: '0+60x6 300 480+60x11'
+      - series: 'shipment_roster_declared_workers{job="roster",cluster="blue",warehouse="east"}'
+        values: '1+0x19'
+      - series: 'shipment_expected_worker{job="roster",cluster="blue",warehouse="east",instance="a"}'
+        values: '1+0x19'
+      - series: 'up{job="shipment",cluster="blue",warehouse="east",instance="a"}'
+        values: '1+0x19'
+      - series: 'shipment_result_gap{job="shipment",cluster="blue",warehouse="east",instance="a"}'
+        values: '0+0x19'
+      - series: 'shipment_requests_total{job="shipment",cluster="blue",warehouse="east",instance="a",result="success"}'
+        values: '0 98 196 196 196 294+98x14'
+      - series: 'shipment_requests_total{job="shipment",cluster="blue",warehouse="east",instance="a",result="error"}'
+        values: '0 0 0 0 1+0x15'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",cluster="green",warehouse="east"}'
+        values: '0+60x19'
+      - series: 'shipment_roster_declared_workers{job="roster",cluster="green",warehouse="east"}'
+        values: '1+0x19'
+      - series: 'shipment_expected_worker{job="roster",cluster="green",warehouse="east",instance="a"}'
+        values: '1+0x19'
+      - series: 'up{job="shipment",cluster="green",warehouse="east",instance="a"}'
+        values: '1+0x19'
+      - series: 'shipment_result_gap{job="shipment",cluster="green",warehouse="east",instance="a"}'
+        values: '0+0x4 1 0+0x13'
+      - series: 'shipment_requests_total{job="shipment",cluster="green",warehouse="east",instance="a",result="success"}'
+        values: '0 1 2 2 2 3+1x14'
+      - series: 'shipment_requests_total{job="shipment",cluster="green",warehouse="east",instance="a",result="error"}'
+        values: '0 1 2 2 3+1x15'
+      - series: 'up{job="shipment",cluster="red",warehouse="east",instance="a"}'
+        values: '_x8 0 stale'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east"}'
+        values: '_x14 1 stale'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",cluster="red",warehouse="east"}'
+        values: '_x17 1020 stale'
+
+    promql_expr_test:
+      # 98/98 and 1/2. The arithmetic mean of percentages would be 75%.
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse:shipping:rollup_ready2m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_ready2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 3m
+        exp_samples: []
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_success_ratio2m{warehouse="east"}'
+            value: 0
+      # Every evaluation from minute 5 through 15 must withhold the rollup.
+      # 5-6 accounting gap, 7 old roster, 8-9 unlisted red (even up=0),
+      # 10 lookback from prior scrape, 11 duplicate, 12 future confirmation,
+      # 13 unnamed scope member, 14-15 unassigned roster declaration.
+      - expr: count_over_time(warehouse:shipping:rollup_ready2m[11m])
+        eval_time: 15m
+        exp_samples:
+          - labels: '{warehouse="east"}'
+            value: 11
+      - expr: sum_over_time(warehouse:shipping:rollup_ready2m[11m])
+        eval_time: 15m
+        exp_samples:
+          - labels: '{warehouse="east"}'
+            value: 0
+      - expr: present_over_time(warehouse:shipping:rollup_success_ratio2m[11m])
+        eval_time: 15m
+        exp_samples: []
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 16m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      # Red only has a roster timestamp, no worker or target.
+      - expr: present_over_time(warehouse:shipping:rollup_success_ratio2m[2m])
+        eval_time: 18m
+        exp_samples: []
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 19m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_success_ratio2m{warehouse="east"}'
+            value: 0.99

@@ -159,3 +159,70 @@ groups:
         expr: |
           warehouse:shipping:audited_success_ratio2m{cluster!="",warehouse!=""}
           unless on (warehouse) warehouse:shipping:missing_cluster2m
+      # Optional warehouse rollup. A separate routing inventory enumerates
+      # required clusters even when both discovery and worker roster omit one.
+      - record: warehouse:shipping:scope_size
+        expr: |
+          count by (warehouse) (
+            group by (cluster, warehouse) (
+              shipment_required_cluster{job="scope",warehouse!="",cluster!=""} == 1
+            )
+          )
+          == count by (warehouse) (shipment_required_cluster{job="scope"})
+          == max by (warehouse) (shipment_scope_clusters{job="scope"})
+          and on (warehouse) (count by (warehouse) (shipment_scope_clusters{job="scope"}) == 1)
+          and on (warehouse) (count by (warehouse) (shipment_scope_confirmed_timestamp_seconds{job="scope"}) == 1)
+          and on (warehouse) (
+            ((time() - max by (warehouse) (shipment_scope_confirmed_timestamp_seconds{job="scope"})) >= 0) <= 90
+          )
+          and on (warehouse) (
+            min by (warehouse) (timestamp(shipment_required_cluster{job="scope"}))
+            == scalar(timestamp(up{job="scope"}))
+          )
+          and on (warehouse) (
+            max by (warehouse) (timestamp(shipment_scope_clusters{job="scope"}))
+            == scalar(timestamp(up{job="scope"}))
+          )
+          and on (warehouse) (
+            max by (warehouse) (timestamp(shipment_scope_confirmed_timestamp_seconds{job="scope"}))
+            == scalar(timestamp(up{job="scope"}))
+          )
+          and on () (count(up{job="scope"}) == 1)
+          and on () (up{job="scope"} == 1)
+      # Match identities in both directions. An idle cluster can be ready
+      # without a ratio. Even an unlisted cluster with readiness 0 is extra.
+      - record: warehouse:shipping:rollup_ready2m
+        expr: |
+          (
+            (warehouse:shipping:scope_size > bool 0)
+            unless on (warehouse) (
+              shipment_required_cluster{job="scope"}
+              unless on (cluster, warehouse) (
+                (warehouse:shipping:roster_ready2m == 1)
+                and on (cluster, warehouse) (warehouse:shipping:coverage == 1)
+                and on (cluster, warehouse) (warehouse:shipping:balanced_coverage2m == 1)
+              )
+            )
+            unless on (warehouse) (
+              (
+                warehouse:shipping:roster_ready2m
+                or present_over_time(shipment_roster_declared_workers{job="roster"}[2m])
+                or present_over_time(shipment_roster_confirmed_timestamp_seconds{job="roster"}[2m])
+              )
+              unless on (cluster, warehouse) shipment_required_cluster{job="scope"}
+            )
+            unless on (warehouse) warehouse:shipping:missing_cluster2m
+          )
+          or on (warehouse) (0 * count by (warehouse) (shipment_scope_clusters{job="scope"}))
+      # Preserve counter resets per stream. Sum rates, never average ratios.
+      - record: warehouse:shipping:rollup_rate2m
+        expr: |
+          sum by (warehouse, result) (
+            rate(shipment_requests_total{job="shipment",result=~"success|error"}[2m])
+            and on (cluster, warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
+          )
+          and on (warehouse) (warehouse:shipping:rollup_ready2m == 1)
+      - record: warehouse:shipping:rollup_success_ratio2m
+        expr: |
+          sum by (warehouse) (warehouse:shipping:rollup_rate2m{result="success"})
+          / ((sum by (warehouse) (warehouse:shipping:rollup_rate2m) > 0) < +Inf)

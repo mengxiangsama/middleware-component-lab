@@ -12023,5 +12023,59 @@
       "labs/mysql-coupon-claim-quota/README.md",
       "labs/mysql-coupon-claim-quota/verify_lifecycle.py"
     ]
+  },
+  {
+    "question": "同一仓两个集群各有 98/98 和 1/2 的发货成功记录，要的是整仓结果，应该报 75% 还是 99%？",
+    "index_cues": [
+      "跨集群汇总发货成功率",
+      "整仓发货成功率按尝试量合计"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/rollup.test.yml"
+    ]
+  },
+  {
+    "question": "发货绿集群没有比例，怎么区分空闲和整个集群同时漏出发现与名单？蓝集群全成功能代表整仓吗？",
+    "index_cues": [
+      "发货一个集群空闲能否合计",
+      "发货整侧名单和目标都漏登"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/verify_rollup.py"
+    ]
+  },
+  {
+    "question": "发货路由范围换错集群但数量没变，恢复后又多出一条红集群的名单时间，何时能恢复仓的总比例？",
+    "index_cues": [
+      "发货路由同数错集群",
+      "发货范围外只剩名单时间"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/rollup.test.yml",
+      "labs/prometheus-shipment-ratio-coverage/verify_rollup.py"
+    ]
+  },
+  {
+    "question": "发货范围配置服务返回 503，为什么分集群仍有值，全仓比例消失？",
+    "index_cues": [
+      "发货汇总范围源失联"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/verify_rollup.py"
+    ]
   }
 ]

@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 东仓两个进程分别成功 98/98 和 1/2，按请求量算是 99%。如果第二个进程还在运行，却漏报失败计数，抓取成功也可能算出 100%。需要让值班人员看到「采集不全」，同时保留其他仓的正常结果。
 
-**建议怎么使用？** 多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
+**建议怎么使用？** 多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。需要整仓读数时再查[跨集群汇总](#rollup)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
 
 ## 最小接入
 
@@ -198,7 +198,7 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_roster.py
 | `departed` | 38 | 1 | 无 | 服务发现文件移除失败进程，当前已无该实例的抓取和请求序列，窗口仍保留旧身份 |
 | `drained` | 157 | 1 | 1 | 两分钟窗口内仅有全成功的实例 |
 
-西仓各核对点均为 80%。另跑[漏报与补报](verify_live.py)及[冻结与补记](verify_frozen.py)，两条旧路径均在窗口恢复后显示 90%。单环境、单集群、身份不复用。若名单与发现共同漏掉从未采到的进程，或业务端和完成数一起冻结，仍可能漏判。未验证真实控制面、跨集群合并、通知和订单去重。
+西仓各核对点均为 80%。另跑[漏报与补报](verify_live.py)及[冻结与补记](verify_frozen.py)，两条旧路径均在窗口恢复后显示 90%。单环境、单集群、身份不复用。若名单与发现共同漏掉从未采到的进程，或业务端和完成数一起冻结，仍可能漏判。这次单集群实验未验证真实控制面、跨集群合并、通知和订单去重。
 
 参考 [PromQL 集合运算](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md)、[窗口和时间函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md)与[范围选择器](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md)。
 
@@ -255,6 +255,81 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_clusters.py
 | `retired` | 36 | 无 | 无 | 未标目标的当前抓取已消失，窗口中仍有样本 |
 | `clear` | 154 | 0% | 100% | 旧样本移出窗口 |
 
-复跑 [分类漏报](verify_live.py)、[计数冻结](verify_frozen.py)和[名单缩容](verify_roster.py)。前两项分别在第 129、131 秒恢复到 90%，第三项在第 152 秒确认离场样本已清空。以上均为真实 Prometheus 抓取合成 HTTP 端点。依赖正确的仓库标签、可信集群归属和唯一的名单源。未验证生产服务发现、多个独立名单源、跨集群总比例、所有来源同时漏登、实际看板或最终订单去重。
+复跑 [分类漏报](verify_live.py)、[计数冻结](verify_frozen.py)和[名单缩容](verify_roster.py)。前两项分别在第 129、131 秒恢复到 90%，第三项在第 152 秒确认离场样本已清空。以上均为真实 Prometheus 抓取合成 HTTP 端点。依赖正确的仓库标签、可信集群归属和唯一的名单源。这次分集群实验未验证生产服务发现、多个独立名单源、跨集群总比例、所有来源同时漏登、实际看板或最终订单去重。
 
 [PromQL 匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [标签和范围选择](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md) · [抓取配置](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md) · [规则测试示例](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md)
+
+<a id="rollup"></a>
+
+## 两个集群共用一个仓，怎样算仓的总成功率？
+
+**解决什么业务问题？** 蓝侧 98 次全成功，绿侧 2 次中成功 1 次。平均两个百分比会显示 75%，漏掉绿侧会显示 100%，按尝试量合计应该是 99%。还要分清绿侧确实空闲，还是它的目标和进程名单一起漏了。
+
+**建议怎么使用？** 先满足[分集群采集条件](#cluster-ratio)。只有另一份独立的路由配置能确认每个仓应该由哪些集群承接时，才启用以下合计。否则保留分集群读数，向业务流水求证全仓结果。这里使用一台 Prometheus、一份共享进程名单和一个独立的范围端点。集群标签代表同一业务环境内不重叠的尝试来源。
+
+### 接入和排查
+
+1. 在路由配置的发布端按仓导出下列 Gauge。示例的 `<unix_seconds>` 换成上游最后一次核实路由的 Unix 秒。声明数量来自批准的配置，不用本次成功导出的行数代替。成员、数量和时间由同一快照生成，不写样本时间戳，也不在每次被抓取时给旧配置续期。
+
+```text
+shipment_required_cluster{warehouse="east",cluster="blue"} 1
+shipment_required_cluster{warehouse="east",cluster="green"} 1
+shipment_scope_clusters{warehouse="east"} 2
+shipment_scope_confirmed_timestamp_seconds{warehouse="east"} <unix_seconds>
+```
+
+2. 在 `roster` 和 `shipment` 之外增加一个 `job_name: scope`，只配一个目标。下例地址替换为实际测试端点。[完整脚本](verify_rollup.py)在回环地址自动分配端口。保持 [rules.yml](rules.yml) 同组顺序，加入 `rule_files`。逻辑确认时间距求值时间必须在 0 到 90 秒内，抓取及更新周期需留出抖动余量。
+
+```yaml
+# 追加到 scrape_configs 下
+- job_name: scope
+  scrape_interval: 15s
+  static_configs:
+    - targets: ["127.0.0.1:9710"]
+```
+
+3. 在查询界面按顺序检查。合计对名单内每条计数先求两分钟 `rate`，再按仓和结果相加，成功速率除以全部尝试速率。先求速率能按各自进程处理重置。不要对同一请求的多份监控副本重复计数。
+
+| 查询 | 怎么读 |
+| --- | --- |
+| `warehouse:shipping:scope_size{warehouse="east"}` | 应为 2。缺失时检查 `up{job="scope"}`、确认时间、成员重名和数量。本次抓取必须同时收到三类指标。 |
+| `warehouse:shipping:rollup_ready2m{warehouse="east"}` | 1 表示必需集群都有可信名单，采集、分类和完成数均通过，同时没有额外集群或漏标。0 或无样本都应停显。按集群查 `roster_ready2m`、`coverage`、`balanced_coverage2m`，再对照路由。 |
+| `warehouse:shipping:rollup_rate2m{warehouse="east"}` | 按 `result` 返回两类速率。仅在就绪、两项都有值且都为零时标「暂无请求」。任一项异常或缺失都要排查。 |
+| `warehouse:shipping:rollup_success_ratio2m{warehouse="east"}` | 看板按百分比显示。合计分母为正且有限才输出。全失败为 0，全空闲无值。不要沿用上一次成功结果。 |
+
+**恢复**　对照已批准路由核实名单和服务发现，修复缺员、错误标签或旧快照。即使范围外集群只留下名单时间，也要等其最后一条记录移出窗口。恢复后再查就绪状态和速率。重复求值不会触发发货。并发重试按实际尝试次数统计，单笔超时、撤销或补偿查承运商流水。
+
+### 复现与证据
+
+在仓库根准备 Python 3.10+ 和 PATH 中的 Prometheus、promtool 3.16.0。最后一条命令约三分钟，创建临时 TSDB，退出时回收。为尽快观察切换，脚本每秒抓取和求值，两分钟窗口及 90 秒期限不变。
+
+```sh
+lab=labs/prometheus-shipment-ratio-coverage
+promtool check rules "$lab/rules.yml"
+promtool test rules "$lab/rollup.test.yml" "$lab/cluster.test.yml" "$lab/roster.test.yml" "$lab/rules.test.yml" labs/prometheus-shipment-success-recording/rules.test.yml
+python3 -B "$lab/verify_rollup.py"
+```
+
+**2026-12-21，macOS 26.5 arm64、Python 3.13.7、Prometheus 和 promtool 3.16.0。** [固定序列](rollup.test.yml)断言 99%、全空闲无比例、全失败为 0，随后连续 11 次因完成差额、旧名单、额外目标、沿用上次抓取的成员、重复成员、未来时间或漏标而停显。第 16 分钟恢复。第 17 分钟额外集群只有一条名单时间，第 19 分钟才恢复。
+
+[实抓](verify_rollup.py)使用合成 HTTP 计数、名单和范围，连续两次查询符合条件才进入下一步。每行三元组依次为范围数量、是否就绪、成功率，`None` 表示无样本。不同目标的抓取时间有偏移，窗口未满时东仓允许与 99% 相差小于 0.2 个百分点。
+
+| 观察点 | 预期结果 |
+| --- | --- |
+| `normal` | 东仓蓝、绿分别为 100%、50%，合计约 99%。西仓绿侧空闲，仍能汇总为 80%。全空闲仓 `quiet` 就绪但无比例。 |
+| `lost` 仓 | 绿侧从未出现在目标和名单里。蓝侧真实读数为 100%，全仓返回 `(2, 0, None)`。 |
+| `wrong`、`extra`、`partial`、`expired` | 同数换错集群、范围缩小但绿侧仍在、少传一项或确认过期，东仓停显，西仓保持 80%。 |
+| `offline` | 范围源返回 503，所有仓的合计和就绪状态都消失，分集群比例仍可查询。恢复后重现正常值。 |
+| `orphan`、`retired`、`normal` | 范围外的红集群只报东仓名单时间，合计消失。撤掉后当前时间样本已无，窗口内仍有记录，继续留空。旧样本离场后自动恢复。 |
+
+本次最后三个观察点的实际输出如下。
+
+```text
+orphan east=(2.0, 0.0, None) west=(2.0, 1.0, 0.8) quiet=(2.0, 1.0, None) lost=(2.0, 0.0, None)
+retired east=(2.0, 0.0, None) west=(2.0, 1.0, 0.8) quiet=(2.0, 1.0, None) lost=(2.0, 0.0, None)
+normal east=(2.0, 1.0, 0.989999835294173) west=(2.0, 1.0, 0.7999999999999999) quiet=(2.0, 1.0, None) lost=(2.0, 0.0, None)
+```
+
+仍依赖独立范围准确、进程身份稳定、正常规则求值和各来源正确分类。若范围、名单与发现一起漏掉同一集群，或少掉的是集群内从未留下痕迹的进程，不能识别。这里没有验证独立 Prometheus 之间的联邦汇总、真实路由服务或按订单去重。
+
+[速率函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [同组求值](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [官方速率测试](https://github.com/prometheus/prometheus/blob/v3.16.0/promql/promqltest/testdata/functions.test) · [抓取配置示例](https://github.com/prometheus/prometheus/blob/v3.16.0/documentation/examples/prometheus.yml)
