@@ -7563,3 +7563,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、redis-py 5.2.1、SQLite 3.50.4。[命令与输出](../labs/redis-session-outage/README.md#sentinel-quorum) · [故障断言](../labs/redis-session-outage/verify_quorum.py)。只剩一票时新建客户端，登录和鉴权均为 200。停主后登录、鉴权、退出均为 503。门槛为 2 时观察 6 秒仅主观下线，独立配置为 1 时达到客观下线但选举中止。恢复原身份的第二台哨兵后两组均自动切主。新主仍有两个键，当前表已撤销的手机为 401，电脑为 200。手机两次补退均为 204，电脑仍能访问。仅同机进程和合成账号，未测网络分区、旧主重新加入、多主机同步或 Spring 切换。
 
 **回归、检索与清理**　从源码构建、指定二进制、直接运行和 Python 优化模式四次结果一致。漏掉本地撤销的隔离副本按预期失败。原切主、单库故障和滑动续期均用 7.4.12 回归。Skill 格式和链接检查通过，索引 61 个场景、1337 条标注。检索演练 7 问，另确认多主机撤销同步仍无匹配。未安装或调用客户端 Skill。回环测试进程已退出，临时数据、构建目录、虚拟环境与故障副本已清理，无本轮 Docker 资源或 JAR。
+
+## 2026-12-21 20:00（北京时间）· 门店接单配置删建后的暂停与恢复
+
+- 选题：原一次性 Watch 示例只覆盖连接正常时同一节点的更新。补齐同名节点版本归零、缺失及坏值的行为，并从场景索引、Skill 与 ZooKeeper 组件入口检索。对照定期读取和 MySQL 事务门禁的边界：[场景](scenarios/store-order-limit-reload.md)。
+- 环境：OpenAI 托管 Debian 13 Linux x86_64、OpenJDK 21.0.13.1、ZooKeeper 3.9.7 官方发行包，真实回环单节点与两个独立会话。运行 `sh labs/zookeeper-order-limit-watch/verify.sh --recreate`，并运行不带参数的原 Watch 回归。
+- 结果：旧上限 4/v2 允许接 3；节点不存在时连 1 都拒绝；同路径重建上限 1/v0，创建 zxid 不同，只接 1、拒 3。删建完成后才读到非法新值时暂停，修成 2/v1 则可接 2。原回归仍读到 0/v3、随后收到 4/v4。只测进程内接单判定，未测实际订单、会话过期、缺失读取到注册之间的专门竞态、跨集群或旧写入隔离。[官方 Stat/Watch](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#sc_zkStatStructure)。
+- Skill 格式、受控发现及目录问法和证据检查通过，不是客户端模型调用。并发更新后基于新 main 整合，逐字节确认实验补丁未变，重新运行 Skill 检查。
+- 清理：实例已结束，校验过的临时 ZooKeeper 发行包、JAR 和数据目录已随脚本清除；检出内 JAR 基线未变。无 Docker、无下载镜像，不触碰共享缓存。独立检出留到远端确认后删除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/369bc1a0d26e42b872c7a7e0fb6b4226314ca4cf)。
