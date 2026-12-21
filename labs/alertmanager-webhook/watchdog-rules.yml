@@ -1,0 +1,9 @@
+groups:
+  - name: orders-watchdog
+    rules:
+      - alert: OrdersPipelineHeartbeat
+        expr: vector(1)
+        labels:
+          job: orders-monitoring
+      - alert: OrdersMetricsUnreachable
+        expr: up{job="orders"} == 0

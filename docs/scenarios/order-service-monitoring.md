@@ -32,7 +32,7 @@ python3 labs/prometheus-rules/verify_coverage.py
 3. 对照 `up{job="orders"}` 和 `ALERTS{alertname="OrdersScrapeUnconfirmed"}`。A 消失后只剩 B 为 1，A 从 pending 进入 firing。A 回来但抓取失败时为 0，告警的 `activeAt` 不变。两台都为 1 后告警清空。见[关键输出与排查](../../labs/prometheus-rules/README.md#orders-coverage)和[双实例同时消失的样本](../../labs/prometheus-rules/coverage.test.yml)。
 4. 发现配置重复发布同一名单时，预期 ID 不变。缺目标先核对发布配置和标签，再恢复发现。抓取失败则排查指标端，交给下一次抓取重试。告警不执行订单补偿，无法据此判断[订单是否应关闭](order-unpaid-timeout.md)。
 
-固定名单示例仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性伸缩见[动态名单](#dynamic-roster)，生产与预发同名见[分环境核对](#roster-environment)。同环境跨集群重名见[逐集群核对](#roster-cluster)。监控自身停机及新规则到值班平台的投递仍在[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
+固定名单示例仅覆盖一个环境，每个 ID 对应一台。两个目标并发复用同一 ID 时，任一个成功就可能掩盖故障。弹性伸缩见[动态名单](#dynamic-roster)，生产与预发同名见[分环境核对](#roster-environment)。同环境跨集群重名见[逐集群核对](#roster-cluster)。本机 Prometheus 停机见[监控链路心跳](#watchdog-outage)；整机故障和实际值班平台仍在[待办](backlog.md)。判断能否实际下单还需要业务请求证据。
 
 <a id="ticket-retry"></a>
 ## 订单采集告警已开单却回了 500，怎样防止重复处置？
@@ -156,3 +156,13 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 准备 Python 3.11+ 和以下两个项目的服务端及检查工具，放在 PATH。从仓库根运行 `python3 -B labs/alertmanager-webhook/verify_roster_tickets.py`，约五分钟。[真实联调](../../labs/alertmanager-webhook/verify_roster_tickets.py)核对 B 缺失时收到恢复仍留单，双源核准且 B 新抓取成功后只关一次。另查[规则样本](../../labs/prometheus-rules/roster-authority.test.yml)、[并发与乱序测试](../../labs/alertmanager-webhook/test_roster_tickets.py)和[配置、查账及输出](../../labs/alertmanager-webhook/README.md#roster-ticket)。
 
 2026-12-18，macOS 26.5 arm64，Python 3.13.7、SQLite 3.50.4、Prometheus 3.16.0、Alertmanager 0.35.0 本机联调。名单与指标端为合成输入，工单为本地 SQLite 状态行。未验证真实控制面、跨环境重名、外部值班平台、短信送达或订单交易成功。
+
+<a id="watchdog-outage"></a>
+
+## Prometheus 停机后收到恢复，订单监控真的恢复了吗？
+
+**解决什么？** 订单指标仍失败，旧告警因 Prometheus 停机不再续期，Alertmanager 也可能发 `resolved`。不能据此判断订单服务正常或自动关单。
+
+**怎么用？** 用一直触发的心跳走完整的 Prometheus → Alertmanager → Webhook；在接收端独立计算上次收到指定范围的 `firing` 已过多久。心跳断了标记监控未知；心跳有效后，仍用目标的最新采集或业务证据确认恢复。单点探针用于定位，不代替整条链路的送达证据。
+
+[部署与运行说明](../../labs/alertmanager-webhook/README.md#watchdog-outage) · [心跳规则](../../labs/alertmanager-webhook/watchdog-rules.yml) · [真实链路故障演练](../../labs/alertmanager-webhook/verify_watchdog.py)。Prometheus 3.16.0 与 Alertmanager 0.35.0 同机实测：强停时旧订单告警退出、HTTP 仍 503、心跳过期；重启后重新报故障，指标切到 200 才有真实恢复证据。不等于外部值班或自动关工单已经验证。

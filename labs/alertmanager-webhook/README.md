@@ -171,3 +171,30 @@ PASS approved B with a newer successful scrape closed once; replay unchanged
 - 第一次重叠前先等旧址的 503 被看见。核对两个地址各自的 `up`、原告警的 `activeAt` 与 SQLite 开单行。地址变化没有重置告警。移除两址后，批准源失效才收到 B 的恢复通知并转入复核。
 - 名单恢复并重新要求 B 后，新一段等待中再次换址。旧单持续待复核。仅余新址且成功后，凭据时间与新址的原始成功样本匹配，旧消息重放不重复结单。
 - 这里验证的是同号应有一个目标、两个地址均已实际抓取的阶段。不同地址首次抓取可能错开，规则无法识别尚无样本的目标。允许并行多副本或要求核准某个具体地址时，另需可信的副本或地址清单。
+
+<a id="watchdog-outage"></a>
+
+## Prometheus 停了却收到订单告警恢复，怎样知道监控链路掉线？
+
+**解决什么？** 订单指标仍返回 503，Prometheus 进程停止。之前发送给 Alertmanager 的告警到了结束时间，值班端可能收到 `resolved`。这说明旧告警退出，不代表订单实例变健康。
+
+**怎么用？** 额外设置一个常开告警作为传输心跳。把它送过同一条求值、Alertmanager 和 Webhook 路径，在独立于这条链路的接收端记录最后一次有效 `firing` 的到达时间。超过预算没收到，标记“监控链路不明”，不把业务 `resolved` 当作恢复证明；也不要要求接收端通过故障链路发送失联告警。需要定位单点时再分别探测 Prometheus 和 Alertmanager；这些探测不能替代经过真实 Webhook 的心跳。
+
+1. 加载 [watchdog-rules.yml](watchdog-rules.yml)，每个监控范围带稳定身份，例如 `monitor: orders-lab`。心跳不是业务指标，不纳入正常订单告警工单，也不应该被业务静默或抑制。
+2. 在相同链路单独分组要求重复投递。演练每 1 秒求值，重发配置 2 秒，分组检查 1 秒；接收端以 7 秒未更新为过期。生产预算按实测的抓取/求值及投递抖动、分组、重试和恢复时间定；未收到首条心跳前显示未知，不默认健康。
+3. 接收端只用对应范围的 `firing` 刷新时钟，不用 `resolved` 刷新。生产前验证受信来源、迟到/重放、独立持久化与接收端重启，避免回放旧包掩盖新故障。若要关单，另外核对该业务实例的最新抓取或业务证据；心跳正常也不是所有目标都健康。
+
+使用同上固定版本的 `prometheus`、`promtool`、`alertmanager` 和 `amtool` 加入 PATH。脚本生成动态回环端口的隔离配置，先用两个校验程序检查，再开始真链路测试。
+
+```sh
+python3 -B labs/alertmanager-webhook/verify_watchdog.py
+```
+
+| 2026-12-21 OpenAI 托管 Linux x86_64，Prometheus 3.16.0／Alertmanager 0.35.0／CPython 3.12.16 | 实测 |
+| --- | --- |
+| 订单指标返回 503，监控运行 | 收到订单 firing，至少两次独立心跳投递 |
+| 实际 SIGKILL Prometheus，Alertmanager 继续运行 | 收到该订单告警 resolved，但直接探测仍是 HTTP 503；心跳过期 |
+| 新进程启动，指标仍 503 | 心跳刷新、同类订单故障重新触发 |
+| 指标切回 200 | 再收到真实恢复对应的 resolved，心跳仍有效 |
+
+[完整联调](verify_watchdog.py) · [Prometheus 元监控建议](https://prometheus.io/docs/practices/alerting/#meta-monitoring) · [Alertmanager 分组与 Webhook](https://prometheus.io/docs/alerting/latest/configuration/)。只覆盖同一云主机的真实进程与合成订单指标、接收端；未验整机故障、独立外部值班平台、跨区域、HA、重放或实际关工单。

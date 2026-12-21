@@ -12841,5 +12841,19 @@
     "evidence": [
       "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java"
     ]
+  },
+  {
+    "question": "Prometheus 挂了，Alertmanager 却发订单服务恢复通知，怎么监测到链路失联而不是误关工单？",
+    "index_cues": [
+      "Prometheus停机订单告警却发resolved",
+      "监控心跳过期不能当业务恢复"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/verify_watchdog.py",
+      "labs/alertmanager-webhook/watchdog-rules.yml"
+    ]
   }
 ]
