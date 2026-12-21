@@ -7631,3 +7631,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - Skill 格式、发现和目录问法/证据检查通过；无用户客户端或模型调用。
 - 清理：两个服务、临时工单/TSDB 和下载发行包均已清理；无新增 JAR、无 Docker 镜像，未动共享缓存。检出留到远端核对后清除。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bda9ad4cff30335c68e74f459c749bf53f753267)。
+
+## 2026-12-21 23:00（北京时间，Mac）· 球星卡标题过线只有一张，为什么还要暂停挂价？
+
+**选题与价值**　原样例只在过线候选中判重。同一图像版 PSA 10 的另一个内部 ID 因标题异名仅得 8.511 或 30.769 分时，旧函数都自动挂到了高分 ID。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0497270fbf92f4e7cf53521ac8db6be1b03f8314)改为[在完整同组目录查验唯一性](scenarios/card-grade-return.md#catalog-identity)，该 ID 自己还须过线，不能借用裸卡分数。同步补上场景与组件反查。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、RapidFuzz 3.14.7、Go 1.24.2。[运行命令及输出](../labs/rapidfuzz-card-catalog-gate/README.md#catalog-identity) · [身份断言](../labs/rapidfuzz-card-catalog-gate/verify_identity.py) · [整页联调](../labs/rapidfuzz-card-catalog-gate/verify_page.py)。4 种异名与 120 种顺序均保持歧义待核。Go 经回环 HTTP 取两笔成交及一笔挂牌，Python 按原文事件号关联独立标签。单笔冲突或缺标签时交付 0 笔，更正目录后重拉，007 和 7 分别保留 12345、98765 个万分之一单位。未知状态整页拒绝。仅合成目录至内存明细，未验真实鉴定、跨版并发、MySQL 或线上行情。
+
+**回归、检索与清理**　原三满分、前导零和标签断言、新 6 项与联调均通过普通及优化模式，Go 入口回归和文档示例通过。4 个错误副本均被拦下。合并同期监控更新后再验 Skill 格式、链接、62 个场景和 1364 条标注，演练 8 问并核对照片鉴真仍是缺口。未安装或调用客户端 Skill。测试进程、回环服务已退出，临时依赖、构建物及错误副本已清理，无本轮 Docker 资源或 JAR。
