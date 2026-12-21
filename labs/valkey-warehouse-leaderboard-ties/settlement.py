@@ -28,6 +28,28 @@ return 'same'
 """
 
 
+# Ignore neither conflicts nor identical direct reimports. The service APIs handle
+# exact retries before INSERT. REPLACE can delete a conflicting row without firing
+# its DELETE trigger when recursive_triggers is off, even on another connection.
+HISTORY_GUARDS = {
+    "keep_score_event": """CREATE TRIGGER keep_score_event BEFORE INSERT ON score_event
+        WHEN EXISTS (SELECT 1 FROM score_event
+                     WHERE tenant=NEW.tenant AND activity=NEW.activity
+                       AND period=NEW.period AND seq=NEW.seq)
+        BEGIN SELECT RAISE(ABORT,'existing score sequence'); END""",
+    "keep_sealed": """CREATE TRIGGER keep_sealed BEFORE INSERT ON sealed
+        WHEN EXISTS (SELECT 1 FROM sealed
+                     WHERE tenant=NEW.tenant AND activity=NEW.activity AND period=NEW.period)
+        BEGIN SELECT RAISE(ABORT,'existing closure'); END""",
+    "keep_decision": """CREATE TRIGGER keep_decision BEFORE INSERT ON decision
+        WHEN EXISTS (SELECT 1 FROM decision
+                     WHERE tenant=NEW.tenant AND activity=NEW.activity AND period=NEW.period)
+          OR EXISTS (SELECT 1 FROM decision
+                     WHERE tenant=NEW.tenant AND request=NEW.request)
+        BEGIN SELECT RAISE(ABORT,'existing approval or request'); END""",
+}
+
+
 def setup(path):
     initialize(path)
     with closing(sqlite3.connect(path)) as db:
@@ -64,7 +86,17 @@ def setup(path):
             for op in ("UPDATE", "DELETE"):
                 db.execute(f"""CREATE TRIGGER fixed_{table}_{op} BEFORE {op} ON {table}
                                BEGIN SELECT RAISE(ABORT,'immutable'); END""")
+        for ddl in HISTORY_GUARDS.values():
+            db.execute(ddl)
         db.commit()
+
+
+def require_history_guards(db):
+    """Older databases must be reconciled before processing resumes."""
+    rows = db.execute("""SELECT name,sql FROM sqlite_master WHERE type='trigger'
+                         AND name IN ('keep_score_event','keep_sealed','keep_decision')""")
+    if dict(rows) != HISTORY_GUARDS:
+        raise Rejected("history upgrade required")
 
 
 @contextmanager
@@ -74,6 +106,7 @@ def write(path, timeout=2):
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
         with db:
+            require_history_guards(db)
             yield db
 
 
@@ -157,6 +190,7 @@ def _seal(db, rule, through, policy):
 
 
 def frozen(db, scope):
+    require_history_guards(db)
     row = closed(db, scope)
     if not row:
         raise Rejected("not sealed")

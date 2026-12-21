@@ -110,7 +110,7 @@ PASS SQLite 3.50.4, integrity ok, temporary ledger removed
 1. **积分接收。** 在 `with write(path) as db` 内调用 `score(db, scope, seq, member, points)`。每期一个从 1 开始的连续序号空间，可乱序到达。每个序号对应一次正整数加分，完全一致的重投返回 `replay`，不累加，换人或改分拒绝。会员号以十进制文本保留无符号大整数。
 2. **结榜。** 在同样的写事务中调用 `seal(db, rule, through)`。上游给出独立的最终序号和应到人数。确认序号恰好为 1 到终点、人数吻合、总分小于 2 的 53 次方，再保存完整分数、版本、名额、规则及预算。缺号时补齐真实流水，越界或冲突时先查来源。落分先提交则进入核对，封榜先提交则拒绝新流水，重投原事件仍可识别。换版不能重封同一期。
 3. **运营复核。** `prepare(path, cmd, scope)` 用一段 Lua 在缺榜时一次建榜，已有榜则逐人逐分比较。发现差异立即停止，不能直接覆盖。正常时用 [cutoff.lua](cutoff.lua) 取全分界组，再与 SQLite 冻结结果比较。即使两次脚本间发生换榜，也不能用改变后的入围者替换审批内容。排查并隔离坏缓存后才能按原记录恢复。
-4. **持久审批。** 审批接口拿到用户实际复核的提案后调用 `approve(path, reviewed, request, reviewer)`。核对完整候选、规则和预算，记录审核者与请求号。每期只接受一份决议，请求号在租户内唯一。相同请求、审核者和内容可以重试，冲突停止。六人同获资格但预算仅五份时不会留下审批，需另行裁决，示例不自动放宽预算或改规则。
+4. **持久审批。** 审批接口拿到用户实际复核的提案后调用 `approve(path, reviewed, request, reviewer)`。核对完整候选、规则和预算，记录审核者与请求号。每期只接受一份决议，请求号在租户内唯一。相同请求、审核者和内容可以重试，冲突停止。六人同获资格但预算仅五份时不会留下审批，需另行裁决，示例不自动放宽预算或改规则。 使用旧库或批量导入时先读[审批号冲突与升级前核对](#history-guard)。
 5. **发布资格。** 队列只需携带期次标识和原审批请求号。调用 `publish(path, cmd, scope, request)`，从 SQLite 重建决议，无审批时拒绝。缓存缺失时先按冻结版恢复，再复用 [confirm](award.py) 写资格。提交后即使无缓存也能按原请求查回执。出现 `SQLITE_BUSY` 或响应不明时按原键限次退避重试。下游逐人幂等和对账参见[独立积分库](#points-wallet)。
 
 应用内最小调用顺序如下。这里假定 `path` 是已经完成初始化的数据库，`cmd` 是返回解码结果的命令接口，实验使用 [query](verify.py) 绑定临时客户端和端口。线上要把审批和发布分到各自的授权入口。
@@ -272,3 +272,75 @@ SELECT member,balance FROM prize_account WHERE tenant=8 ORDER BY member;
 ```
 
 本轮只用合成名册和零起始、只进不出的独立奖励账户。未验证外部审批、历史表迁移、Valkey 过滤发分、跨机宕机、两库同时回档或第三方积分冲正。SQLite 写入串行，发分仍需核对本租户历史流水。可参考 [Redis 脚本原子执行](https://redis.io/docs/latest/develop/programmability/eval-intro/)、[SQLite 事务](https://www.sqlite.org/lang_transaction.html)和 [PostgreSQL 冲突处理](https://www.postgresql.org/docs/17/sql-insert.html)。
+
+<a id="history-guard"></a>
+
+## 重导排行榜审批后，为什么两期只剩一条审批？
+
+**解决什么业务问题？** 第一期的审批号是 `review7`，第二期是 `review8`。补录脚本误把第一期内容和第二期请求号拼在一起。SQLite 的替换写入可能先移除两个唯一键各自对应的旧行，再插入一条新行。榜单分数没动，但两个原请求都无法按原期次发布。
+
+**建议怎么使用？** 重试走[计分、封榜和审批接口](settlement.py)，不要用整行替换重放。已有完整审批库先停写、核查副本和独立审批记录，再安装保护。只有唯一席位回执、没有原审批的库不能靠补建触发器恢复审核依据。若只有展示需求，仍用上面的有序集合查询。
+
+### 冲突在哪里被拦住
+
+[旧版实现](https://github.com/mengxiangsama/middleware-component-lab/blob/cecc775ece886234286223ff625251599c6b43c1/labs/valkey-warehouse-leaderboard-ties/settlement.py)的服务接口会先查重放。问题出在直接写表的同步程序。显式 UPDATE 和 DELETE 有保护，但在写连接的 `recursive_triggers=OFF` 时，SQLite 对 `REPLACE` 冲突行的隐式删除不触发删除保护。仅在某个连接打开该开关不能约束其他导入连接。
+
+新库用 `setup(path)` 初始化一次。原有保护继续生效，三个 `BEFORE INSERT` 触发器在发生替换前拒绝已存在的业务键。
+
+| 表 | 已有记录如何识别 | 同一业务操作重试 |
+| --- | --- | --- |
+| score_event | 租户、活动、期次、流水序号 | `score` 核对会员与分值 |
+| sealed | 租户、活动、期次 | `seal` 或 `seal_filtered` 核对规则及截止序号 |
+| decision | 同一期次，或同租户已用过的审批请求号 | `approve` 核对期次、请求号、审核者和完整内容 |
+
+同租户跨期不能借号，不同租户可以使用相同请求号。业务接口允许完全相同的重放，直接重插相同主键仍会被拦。用 `with write(path) as db` 包住整批计分，让异常离开事务后再隔离错批。触发器的 `RAISE(ABORT,...)` 只撤销当前语句，在事务内吞掉异常可能提交前面的写入。校验失败须查原依据，不能自动换号。
+
+### 旧库怎样恢复处理
+
+1. 暂停写入、发布和发分，保留原文件和已提交的日志，在一致的离线副本上操作。独立核对计分流水、冻结榜、已发布资格和积分账。若名册或决议已丢失，先从可信归档复原，不能从当前排名猜回原审批。
+2. 从独立审批归档按 `tenant, activity, period` 升序提供全库每一份审批。每行六个字段，前三项为整数，其余为字符串。最后一项是运营实际批准时保存的 `reviewed.payload()` 原文，须逐字相同。不要从待核对的 decision 表生成归档。示例中用合成审批输入留存的副本。
+3. 在示例目录调用[离线升级](upgrade_guards.py)。需要 SQLite 本机文件的读写权限。只接受本示例原结构或已完整升级的结构，表或触发器定义有差异就停止。取不到写锁时先结束其他写入，确认副本正确再限次重试。
+
+```python
+from upgrade_guards import install
+
+# archived_rows 每行是 (tenant, activity, period, request, reviewer, approved)
+status = install(offline_copy, archive=archived_rows)
+# 首次 installed，原样重试 already protected
+```
+
+升级用 `mode=rw` 打开已有文件，取得 `BEGIN IMMEDIATE` 写锁，做结构、完整性和外键检查，逐行对照独立审批后在同一事务内加入三个触发器。它不修复旧数据，也不核验归档来源。以下查询可在副本上复核两期的审批与发布人数，尚未发布时人数为 0。
+
+```sql
+SELECT d.period, d.request, d.reviewer, r.id, count(e.member) AS seats
+FROM decision d LEFT JOIN release r USING (tenant, activity, period)
+LEFT JOIN eligibility e ON e.release_id = r.id
+WHERE d.tenant = 7 AND d.activity = 21 AND d.period IN (1, 2)
+GROUP BY d.period, d.request, d.reviewer, r.id ORDER BY d.period;
+```
+
+确认无误后，按原号调用 `publish`。只有缓存缺失才按[冻结榜重建](#durable-closure)。已发一部分的任务用[逐人积分账](#points-wallet)对账续发。新版本的结榜写事务、冻结记录读取和积分任务遇到缺失或不匹配的三条新保护会停止，旧进程和外部写入方须一并管控。保护范围不含任意新增伪造记录、表结构修改、整库回退、真实审批权限或已发积分冲正。
+
+### 复现和证据
+
+在仓库根运行。前两条任选其一，第三条另验发分中断后续发。需要 Python 3.11+ 含 sqlite3、curl、tar、make、C 编译器和联网下载。钱包路径另需非 root、pip、unzip、tar/xz，支持平台见[运行脚本](verify.sh)。全部使用临时数据库和回环服务。
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet
+```
+
+2026-12-22，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4，Redis 7.4.12 与 Valkey 8.1.12 分别联调。改动前用旧代码复现两份决议被替换成一份，原号均失效，第一期用错号仍能发布六席。[回归用例](verify_history.py)在独立测试库复现旧结构，完整性和外键检查均通过，但独立审批核对失败，新发布入口也拒绝处理。新库和正常升级库分别验证错批整体回滚、跨期撞号、删除缓存后的原号重放。另验升级时写锁竞争。另以旧提交直接生成一期已发布、一期待发布的副本，升级后保持原回执，合计两份表头、11 席。
+
+[钱包测试](verify_wallet.py)另用 Redis、PostgreSQL 17.8 和 psycopg 3.3.2。第三笔积分提交后退出，旧结构暂停续发，核对升级后拦住跨期写入。原 300 分保持不变，两个任务只补三人，第一期最终 600 分，第二期 500 分。没有连接第三方钱包。核对退出码 0 和以下输出节选。
+
+```text
+PASS damaged legacy copy: archive mismatch, no guards installed
+CONTROL decisions 2 -> 1 despite integrity ok; guarded publisher refused misbound review8
+PASS cache loss: review7 -> 6, review8 -> 5; deleted-cache replay still 2 releases / 11 seats
+PASS old schema paused, upgrade and cross-period conflict check left 3 credits / 300 unchanged
+PASS observed PostgreSQL lock wait; two workers added 3, replay added 0
+```
+
+官方参考：[SQLite 冲突处理](https://www.sqlite.org/lang_conflict.html) · [触发器与 RAISE](https://www.sqlite.org/lang_createtrigger.html) · [SQLite 3.50.4 官方触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/triggerC.test) · [PostgreSQL 冲突处理与 RETURNING](https://www.postgresql.org/docs/17/sql-insert.html)。

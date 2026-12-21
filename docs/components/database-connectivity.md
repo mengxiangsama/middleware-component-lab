@@ -535,4 +535,4 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 - **钱包流水分类**：[稳定业务码与历史备注](../scenarios/wallet-event-codes.md)：Java 枚举显式映射、MySQL 按代码和币种汇总；上层文案不回写账本。
 
-- **PostgreSQL 排行榜奖励积分**　[发放进程中断后续发](../scenarios/leaderboard-award-cutoff.md#points-wallet)从 SQLite 读取已发布资格，按人和席位拦截重复，每笔流水与余额一起提交。若全榜第一没有参赛资格，见[按封存名册发分与恢复](../scenarios/leaderboard-award-cutoff.md#filtered-wallet)。
+- **PostgreSQL 排行榜奖励积分**　[发放进程中断后续发](../scenarios/leaderboard-award-cutoff.md#points-wallet)从 SQLite 读取已发布资格，按人和席位拦截重复，每笔流水与余额一起提交。若全榜第一没有参赛资格，见[按封存名册发分与恢复](../scenarios/leaderboard-award-cutoff.md#filtered-wallet)。 旧库重导后先[核对 SQLite 审批号和原期次](../scenarios/leaderboard-award-cutoff.md#history-guard)。

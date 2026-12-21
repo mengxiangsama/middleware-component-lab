@@ -11,6 +11,7 @@
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
 | 只有名册中的会员才能参评 | [先核对成绩和资格，再定席位](#filtered-release)。先取全榜前几名再剔除不合格者，可能漏掉应入围者。 |
 | 结榜后要阻止迟到加分，审批后还要能恢复 | [封榜流水与审批记录](#durable-closure)锁定整期原始依据。适合人数有限、能提供独立截止序号的活动。 |
+| 批量导入改变了已批准的期次或请求号 | [阻止跨期覆盖和核对旧库](#history-guard)。审批冲突先暂停，不能靠删缓存重新发奖。 |
 | 参赛资格受限，积分发到一半 | [按封存名册逐人续发](#filtered-wallet)。需要独立名册、审批记录和已发布的席位，不能按全榜重选。 |
 | 全榜审批名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
@@ -91,3 +92,13 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 2. 发布后，[积分服务](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)从同一 SQLite 读事务核对原审批与每个席位，再向 PostgreSQL 逐人写流水和余额。即使获奖者相同，已经开始发放的计划也不接受另一份门槛。冲突时暂停并核实，已发部分不会自动冲回。
 
 从仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`。2026-12-20 在 macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2 上[真实联调](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。10 号到账后进程退出，两个任务只补了 9 号一次。两人各得 100，榜首 55 无资格、11 未达线，各为 0。[接入、运行与查账](../../labs/valkey-warehouse-leaderboard-ties/README.md#filtered-wallet)覆盖单机合成名册与专用奖励账户，未验外部审批、历史迁移或第三方冲正。
+
+<a id="history-guard"></a>
+
+## 批量补录后，两期奖励审批怎么变成了一份？
+
+**先暂停发布和续发，按原期次与审批号核对独立归档。** 计分和审批重放走原接口。替换写入可能同时撞上第一期的主键和第二期的请求号，导致两份旧决议只剩一份。缓存缺失可以按[封榜记录重建](#durable-closure)，审批被覆盖不能靠重新排序恢复。
+
+- 新库用[结榜服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)初始化。重复流水序号、重复封榜、同一期次或同租户占用审批号均不允许直接覆盖。合规重试由服务先核对原内容。错批要整体回滚。
+- 旧库先在一致副本上[比对独立审批并升级](../../labs/valkey-warehouse-leaderboard-ties/upgrade_guards.py)。审批有差异、只有资格回执或结构不匹配时停止。已发一部分时，核对原资格及[逐人流水](#points-wallet)再补缺，不能按席位下标接着发。
+- [运行、核对 SQL 与输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#history-guard) · [旧库对照](../../labs/valkey-warehouse-leaderboard-ties/verify_history.py) · [中断续发](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。2026-12-22 本机 SQLite 3.50.4 分别联调 Redis 7.4.12 和 Valkey 8.1.12，原号重放仍为两期 6 席和 5 席。Redis 路径另接 PostgreSQL 17.8，三人入账后拦住错号，随后只补三人。使用合成归档，未接真实审批系统或第三方钱包。

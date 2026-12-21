@@ -13480,5 +13480,86 @@
       "labs/sqlite-freight-rate-cardinality/release.py",
       "labs/sqlite-freight-rate-cardinality/verify_release.py"
     ]
+  },
+  {
+    "question": "重导排行榜审批，为什么第一期用第二期的请求号也能发奖，两份审批还少了一份？",
+    "index_cues": [
+      "重导排行榜审批跨期串号"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/verify_history.py"
+    ]
+  },
+  {
+    "question": "积分榜计分补录第二行把原序号 1 改成 999 分，前面已经写入的行怎么办？",
+    "index_cues": [
+      "排行榜补录同序号改分整批回滚"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py"
+    ]
+  },
+  {
+    "question": "结榜库 integrity_check 显示 ok，但审核人变了，直接升级就能恢复发奖吗？",
+    "index_cues": [
+      "结榜旧库完整性正常审批人却变了"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/upgrade_guards.py"
+    ]
+  },
+  {
+    "question": "排行榜奖励发完三人重启时提示 history upgrade required，还能从第四人继续吗？",
+    "index_cues": [
+      "排行榜已发三人升级后续发"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
+  },
+  {
+    "question": "同租户另一期已经用了这个审批号，换个租户也不能用吗？",
+    "index_cues": [
+      "结榜审批号跨租户复用"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/verify_history.py"
+    ]
+  },
+  {
+    "question": "没有独立审批记录，能不能只用当前 Redis 的排名还原被覆盖的真实审核人和原请求号？",
+    "index_cues": [
+      "只凭榜单重建被覆盖的外部审批"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "结榜旧库完整性正常审批人却变了"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]

@@ -22,6 +22,8 @@ from verify import interrupt, isolated_server
 from verify_award import BASE, FIXED, TIED, members
 from verify_filtered import ELIGIBLE, RULE, SCORES, checked_client
 from verify_settlement import FINAL, feed
+from verify_history import reject_import, remove_guards_for_test
+from upgrade_guards import install
 from wallet import SCHEMA, pay_round
 
 
@@ -277,12 +279,15 @@ def verify(port, data, password):
         assert db.execute("SHOW server_version_num").fetchone()[0] == "170008"
         assert psycopg.__version__ == "3.3.2"
         db.execute(SCHEMA)
+        archive = []
         with isolated_server(*sys.argv[3:]) as cmd:
             for rule, key, ids in [(BASE, "review7", TIED), (SECOND, "review8", FIXED)]:
                 with write(path) as source:
                     feed(source, rule.scope)
                     seal(source, rule, FINAL)
-                approve(path, prepare(path, cmd, rule.scope), key, "ops1")
+                reviewed = prepare(path, cmd, rule.scope)
+                archive.append((*rule.scope, key, "ops1", reviewed.payload()))
+                assert approve(path, reviewed, key, "ops1") == "approved"
                 with refused("not published"):
                     pay_round(path, db, rule.scope, key)
                 _, rows = publish(path, cmd, rule.scope, key)
@@ -322,6 +327,17 @@ def verify(port, data, password):
         crash(path, opts, "committed", "20")
         amounts(db, TIED[:3])
         print("PASS missing account and two pre-commit exits: 0; after third commit: 3 credits / 300")
+        # Simulate resuming a partial payout from an offline copy in the previous format.
+        remove_guards_for_test(path)
+        with refused("history upgrade required"):
+            pay_round(path, db, BASE.scope, "review7")
+        amounts(db, TIED[:3])
+        assert install(path, archive=archive) == "installed"
+        reject_import(path, 1, "review8")
+        with refused("approval required"):
+            pay_round(path, db, BASE.scope, "review8")
+        amounts(db, TIED[:3])
+        print("PASS old schema paused, upgrade and cross-period conflict check left 3 credits / 300 unchanged")
         corrupt(path, db)
         print("PASS same count and total but wrong recipient, wrong points, lost ledger and plan drift blocked")
         late_collision(path, db, opts)
