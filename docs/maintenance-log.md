@@ -7656,3 +7656,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - JDK 17 另验接入片段和非法 SKU。五个错误副本均触发断言。JDK 21 复跑[等待预算](../labs/jdk-http-retry-after-budget/README.md)，核对等待决策与实际请求次数。主备切换沿用 2026-12-07 独立证据，未验代理叠加、跨副本并发、生产库存或写入。
 - Skill 格式和相对链接通过。同步并保留同期的优惠券改动，合并后 63 个场景、1373 条目录用例通过。按流程演练七个库存问题，额外复核漏自提票和询价主备重发，集群共享上限按缺口处理。未安装或调用客户端。
 - 测试服务均退出。已清理本轮依赖、编译产物及临时对照，未操作 Docker 资源。发布核对和独立检出清理另记本轮活动。
+
+## 2026-12-22 01:00（北京时间，Mac）· 库存主备各收两次，怎样只保留一次切备？
+
+- [场景与选型](scenarios/inventory-read-availability.md#proxy-budget) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8b3091f76dac932e8dab06ae1f38422d6fa0740e)。接续库存待办。此前应用隔离和代理切备分别验证，无法从单层配置推断实际访问次数。新增 [代理专用读取方式](../labs/resilience4j-inventory/InventoryReader.java)，保留并发与熔断，应用只尝试一次，由代理按条件切备。
+- [构建、命令及输出](../labs/nginx-stock-read-fallback/README.md#proxy-budget)。macOS 26.5 arm64，JDK 17.0.16 和 21.0.5、Resilience4j 2.3.0、NGINX 1.28.0、Python 3.13.7 回环联调。[Java 状态断言](../labs/resilience4j-inventory/ProxyReadDemo.java)与[代理日志及源站实收](../labs/nginx-stock-read-fallback/verify_reader.py)逐笔核对。双重重试使一次读取访问主备共四次。调整后三笔故障读取分别命中 2、2、0 次。实等 5.2 秒后，主站仍 503，备用两次返回真零，应用熔断器关闭。
+- 对照约 700 ms 后发出的 503。250 ms 切换窗口不再切备，1300 ms 窗口下读到 7。另验切备会掩盖主站的等待建议，关闭切备后保留 503 和 30 秒等待头。每套联调 14 条代理访问，主站收 14 次，备用收 9 次。未验跨层硬截止、慢响应体、生产摘除及数据同步。
+- 直连和独立代理回归通过。四个错误副本均被拦截。Skill 格式、相对链接、63 个场景和 1380 条目录用例通过。沿 Skill 流程演练六个新问题，回查原库存缺失、运费漏票和询价主备重发。端到端硬截止按缺口处理。未安装或调用客户端。
+- 本轮服务和构建进程已退出。已清理独立源码、临时二进制、JAR、测试目录和对照副本。未操作 Docker 资源。远端核对与独立检出清理另记本轮活动。
