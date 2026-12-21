@@ -12411,5 +12411,19 @@
       "labs/go-errgroup-warehouse-cancel/quotes.go",
       "labs/go-errgroup-warehouse-cancel/README.md"
     ]
+  },
+  {
+    "question": "普通购物车 A 缺货两件，换成已有三件的同款 B，怎么避免重试多加或删除重建后换错行？",
+    "index_cues": [
+      "缺货行换到已有规格合并数量",
+      "同SKU购物车行重建拒绝旧换规格"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-cart-switch-sku/README.md",
+      "labs/mysql-cart-switch-sku/Verify.java"
+    ]
   }
 ]
