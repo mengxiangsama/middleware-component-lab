@@ -7700,3 +7700,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64，CPython 3.12.16、SQLite 3.55.0。执行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py`，文件库 WAL 多连接 6 项通过：合计同为 1300 分，候选 840/0/460 对批准 850/0/450 不符时保留 v2；更正后才切 v3。旧 v2 在新版提交前遇锁、提交后即使完整重导旧费率也拒绝；v3 同内容重放不写，同版本异内容拒绝。版号写入失败时整批回滚，旧/新读者各见完整快照。分别去掉逐票金额检查、旧版拒绝的对照副本均被测试拦截。原 `verify.py` 和 12 个清单回归通过。
 - Skill 格式、项目发现、目录与链接通过（63 场景、1402 标注用例）。沿「运费、同额错票、旧批覆盖」核对对应该场景与文件库断言，区分已收录的漏免费票方案，没有实际客户端调用。
 - 仅合成批准与出库记录，不连接承运平台、生产财务、外部审核或真实账单；旧库迁移、旧备份回滚、历史版归档待验。已删除独立 SQLite 数据库和对照临时目录，未生成 JAR，云端无 Docker，不清理共享缓存；独立检出推送核实后清理。
+
+## 2026-12-22 03:00（北京时间，Mac）· 重导榜单审批，为什么两期只剩一份决议？
+
+- [业务场景](scenarios/leaderboard-award-cutoff.md#history-guard) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bd3b7bc2d76de4d2a45235ae6a1ef7e0481cc5a7)。旧代码能阻止显式更新和删除，批量替换却会在同一行同时撞上两期的唯一键。本机复现两份决议变一份，两个原请求均失效，错号仍能发布第一期六席。现在[插入时保护计分、封榜和审批](../labs/valkey-warehouse-leaderboard-ties/settlement.py)，旧库须先[比对独立审批并在离线副本升级](../labs/valkey-warehouse-leaderboard-ties/upgrade_guards.py)。
+- [运行与核对](../labs/valkey-warehouse-leaderboard-ties/README.md#history-guard) · [新旧库断言](../labs/valkey-warehouse-leaderboard-ties/verify_history.py) · [积分回归](../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。SQLite 3.50.4 分别与 Redis 7.4.12、Valkey 8.1.12 联调。删缓存后两期原号重放仍为 6 席和 5 席。另用原提交生成的库复核一期已发布、一期待发布的升级。Redis 路径另接 PostgreSQL 17.8，发到 300 分时遇旧结构暂停，升级并拒绝错号后只补三人，最终两期 600/500 分。归档输入为合成数据，未接真实审批、第三方钱包或冲正。
+- 保留远端并发更新的运费修订和维护记录，实测代码逐文件核对未变。Skill 格式、链接、63 个场景和 1408 条标注用例通过。按流程演练五个新问题，回查缓存恢复、人工补发、发货改址和运费重跑，另标明仅凭排名无法恢复外部审批。未安装或调用客户端。
+- 测试服务均已退出。已移除本轮临时库、构建目录、源码包、JAR 和 Python 依赖。Docker 仅核对清单，网络清单各增减一项，未操作这些资源。
