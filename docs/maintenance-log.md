@@ -7614,3 +7614,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - Skill 格式、受控发现和目录问法与证据检查通过；未做模型调用或用户客户端安装。
 - 清理：两个服务的测试进程、下载的二进制、专用 TSDB 与接收端临时资源已清理；无新增 JAR、无镜像，未动共享缓存。独立检出留到远端核对后删除。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/042fa0cf730299ea4ae84179535a22375c463c8c)。
+
+## 2026-12-21 22:30（北京时间，Mac）· 每票都有费率，为什么免单仍记错运单？
+
+**选题与价值**　原[费率唯一性检查](scenarios/shipment-reconciliation-freshness.md#sqlite-freight-rate-cardinality)只遍历实际收到的票。修正费率后在旧版复现三种误发，漏自提票或互换两档都仍是 1300 分，整批空还清除了上版。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f24a7a47fb0d51594dd1ab5cbb7fe62aa6788cf5)在[套价前比对独立封账清单](scenarios/shipment-reconciliation-freshness.md#freight-manifest)，按账户与文本运单区分同号和前导零，逐票检查服务档位和重复，再同事务发布与回读。调用方需传清单，旧表须从原始资料重建核对。
+
+**实测与边界**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。[命令与输出](../labs/sqlite-freight-rate-cardinality/README.md#freight-manifest) · [发布函数](../labs/sqlite-freight-rate-cardinality/freight.py) · [文件库断言](../labs/sqlite-freight-rate-cardinality/verify_manifest.py)。三种坏批均被拦下，保留 1200/0/300 分，补齐后发布 900/0/400 分。双连接实测取写锁和提交两处忙，回滚后可重验。子进程在第二票写入前和提交后直接退出，重开分别见旧版和新版。仅验本机单批合成数据，未验真实账单、两端共同缺票、跨批防回退或旧库在线迁移。
+
+**回归、检索与清理**　[原费率断言](../labs/sqlite-freight-rate-cardinality/verify.py)和新增 12 项在普通与优化模式均通过，文档命令已运行。七个隔离错误副本分别省略缺票、多票、档位、重复、写后核对，或改错分组和取锁时机，均未通过相应用例。Skill 格式、链接、62 个场景及 1358 条标注通过。演练 9 问，另查真实承运冲正仍无匹配。未安装或调用客户端 Skill。测试进程已退出，临时库及隔离副本已清理，无本轮 Docker 资源或 JAR。
