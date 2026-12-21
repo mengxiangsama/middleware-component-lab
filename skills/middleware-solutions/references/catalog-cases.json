@@ -12929,5 +12929,69 @@
       "labs/alertmanager-webhook/verify_watchdog.py",
       "labs/alertmanager-webhook/watchdog_tickets.py"
     ]
+  },
+  {
+    "question": "卖家球星卡标题 100 分，另一个同变体同评级的内部编号只有 8 分，能给高分卡挂成交价吗？",
+    "index_cues": [
+      "卡价低分别名遮住同评级双ID"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/verify.py"
+    ]
+  },
+  {
+    "question": "裸卡标题满分，唯一符合 PSA10 的卡没到阈值，可以按评级直接关联吗？",
+    "index_cues": [
+      "评级卡不能借裸卡标题满分"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/verify_identity.py"
+    ]
+  },
+  {
+    "question": "两笔成交中一张评级卡目录重号，能先把前面的裸卡价格入榜吗？",
+    "index_cues": [
+      "卡价单笔歧义暂停整页挂价"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py"
+    ]
+  },
+  {
+    "question": "球星卡目录改正后再拉同一页，007 和 7 两个成交会不会挂反？",
+    "index_cues": [
+      "卡价修正目录后按原文成交号重查"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py"
+    ]
+  },
+  {
+    "question": "只有一张卖家照片，能自动鉴定实体球星卡真伪、给出 PSA 评级并写入真实市场成交榜吗？",
+    "index_cues": [
+      "凭照片自动鉴定球星卡真伪评级并写入真实成交榜"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "卡价低分别名遮住同评级双ID"
+      ],
+      "scenarios": [
+        "card-grade-return"
+      ]
+    }
   }
 ]
