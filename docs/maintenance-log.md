@@ -7693,3 +7693,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [运行命令与输出](../labs/mysql-shipment-address-snapshot/README.md#bounded-sweep) · [断言与核对 SQL](../labs/mysql-shipment-address-snapshot/verify_bounded.py)。本机隔离 MySQL 8.4.13、PyMySQL 1.1.2、InnoDB、TLS。旧补扫等 201 报 1205，202 无意图。新路径先办 202，在 203 回头，201 只建一笔 B/v2 意图。301 改址回滚仍为 A/v1。另一连接先取得 402，重放旧页未越界处理 403。最终版三次通过，含文档命令、默认地址、双向争锁及原补扫回归。临时对照副本去掉跳锁或上界均触发预期失败。
 - 只验证了本地意图和消费函数。未重跑 JetStream，未验证持续调度、永久锁定时限或真实寄件。Skill 格式、链接、63 个场景及 1401 条目录用例通过。按流程演练 5 个新问题，回查提醒重投、租约接管和库存报表，另标明永久持锁的时限缺口。未安装或调用客户端。
 - 已核对本轮 9 个临时容器均移除，测试进程、临时依赖及对照副本已清理，Docker 镜像、容器、卷和网络清单与基线一致。
+
+## 2026-12-22 03:00（北京时间）· 运费合计没变，错费率与迟到旧版仍须拦住
+
+- 接续已验证的独立出库清单，补上从财务来源独立核价及按同账期递增修订发布。[场景与选型](scenarios/shipment-reconciliation-freshness.md#freight-release-fence) · [接入和复现](../labs/sqlite-freight-rate-cardinality/README.md#release-fence) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ddff6c8a2bbba6da3ae77554de620a4a5e6bf651)。
+- OpenAI 托管 Linux x86_64，CPython 3.12.16、SQLite 3.55.0。执行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py`，文件库 WAL 多连接 6 项通过：合计同为 1300 分，候选 840/0/460 对批准 850/0/450 不符时保留 v2；更正后才切 v3。旧 v2 在新版提交前遇锁、提交后即使完整重导旧费率也拒绝；v3 同内容重放不写，同版本异内容拒绝。版号写入失败时整批回滚，旧/新读者各见完整快照。分别去掉逐票金额检查、旧版拒绝的对照副本均被测试拦截。原 `verify.py` 和 12 个清单回归通过。
+- Skill 格式、项目发现、目录与链接通过（63 场景、1402 标注用例）。沿「运费、同额错票、旧批覆盖」核对对应该场景与文件库断言，区分已收录的漏免费票方案，没有实际客户端调用。
+- 仅合成批准与出库记录，不连接承运平台、生产财务、外部审核或真实账单；旧库迁移、旧备份回滚、历史版归档待验。已删除独立 SQLite 数据库和对照临时目录，未生成 JAR，云端无 Docker，不清理共享缓存；独立检出推送核实后清理。
