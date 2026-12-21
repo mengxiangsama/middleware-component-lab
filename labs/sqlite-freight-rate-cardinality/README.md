@@ -82,3 +82,28 @@ FROM published ORDER BY account, tracking;
 历史记录保留 2026-12-20 的 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0 内存库结果。当时验证了[标量子查询](https://sqlite.org/lang_expr.html#subquery_expressions)把多价取首行、缺价经 `COALESCE` 变零，以及[逐票匹配数](https://sqlite.org/lang_aggfunc.html)与写入回滚。独立出库清单和文件库恢复属于本次新增范围。
 
 [SQLite 3.50.4](https://www.sqlite.org/releaselog/3_50_4.html) · [集合运算测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/select4.test) · [文件锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock.test) · [Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html) · [CPython 事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py)
+
+<a id="release-fence"></a>
+## 运费总额不变，怎样拦截错费率和迟到的旧批次？
+
+**解决什么问题：** 关账三票仍共 1300 分，实付票一张少 10 分、另一张多 10 分，看总额仍会放行。新版发布后，旧重试还可能用合法但已过期的规则覆盖当前结果。
+
+**怎么使用：** 每个账期和币种使用独立账表（示例一个 SQLite 文件）。封账端提供本账期的独立出库清单，财务计价端提供已经批准、严格递增的修订号和该清单实际用到的账户/档位/费用（整数分）。待验费率只用于生成候选，不能用来签发自己的批准依据。发布服务用独立连接调用：
+
+```python
+# 新库执行 freight.SCHEMA 和 release.RELEASE_SCHEMA；加载待验 shipment、staged_rate。
+state = publish_release(db, "2026-12", "CNY", 3, approved_shipments, approved_tiers)
+scope_and_revision, rows = published_release(db)
+```
+
+- [发布代码](release.py)在 `BEGIN IMMEDIATE` 内先核当前账期/币种和修订号，再用[既有清单和逐票费率检查](freight.py)对比每票金额；明细与当前版本标识同一事务提交。版号不能用到达顺序或任务结束时间代替。
+- 同版本同内容只返回原发布结果，不依赖待验区是否已换批；同版本不同内容拒绝。低版本即使当初有效也拒绝。遇到 SQLite 写锁，调用方退避，整笔重新校验；新版失败时保留旧版。
+- 查询侧用单个 `SELECT` 取版本和明细，避免跨读拼旧版本号与新数据。本例只保留当前版，历史归档和旧版冲正需要独立设计。旧无版本库不能猜版本；迁移需对账并停用旧写入口，不能清空旧数据当迁移。
+
+```sh
+python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py
+```
+
+2026-12-22，云端 Linux x86_64，CPython 3.12.16、SQLite 3.55.0，同文件多连接、真实 WAL。[验收断言](verify_release.py) 6 项通过：1300 分但 840/0/460 与批准的 850/0/450 不符时仍保留 v2；更正后 v3 生效。旧 v2 在新版写锁期间收到 `SQLITE_BUSY`，释放后重试按过期拒绝。旧读事务仍见 v2 明细，新读见 v3；新版记录写入失败时，明细与版号一起回滚。同版相同内容无写入，缺少批准、旧库未迁移和错误币种拒绝。
+
+这里只验证同一文件中使用同一发布入口的写者；未验真实出库/费率批准方、数据库恢复到旧备份、跨库同步或历史保留。[SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [隔离与 WAL](https://www.sqlite.org/isolation.html)

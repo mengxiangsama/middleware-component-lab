@@ -184,3 +184,12 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 - 导入完成后，在任务报成功前调用 [replace_report(db, manifest)](../../labs/sqlite-freight-rate-cardinality/freight.py)。按承运账户、文本运单号和档位比对双向差异，再按账户与运单查重复。两个账户各有 `0007` 时分别计费，同一账户的 `7` 和 `0007` 也保留两行。
 - SQLite 在同一写事务内核对清单和费率、替换明细并回读。缺票、多票、档位错位或写入不全都保留旧版。遇锁释放后重新核对整批。回执丢失先重开库核对同批明细，不能据此推断其他版本是否已发布。
 - [建表、运行和结果](../../labs/sqlite-freight-rate-cardinality/README.md#freight-manifest) · [文件库断言](../../labs/sqlite-freight-rate-cardinality/verify_manifest.py)。运行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_manifest.py`。2026-12-21，macOS arm64、CPython 3.13.7、SQLite 3.50.4，12 项通过。拦下少票、同数同额错档及空批，双连接验证提交遇读锁回滚，进程中断后区分旧版与已提交新版。未验证清单来源、双方共同漏票、跨批防回退及真实承运账单。
+
+<a id="freight-release-fence"></a>
+## 总额一样，怎样防止运费错批或旧版本覆盖当月账单？
+
+**推荐独立批准费率，再按修订号发布。** 出库负责给已批准的逐票清单，计价负责给独立的账期、币种及费率修订，发布器逐票核对金额。相同总额不证明每票对。若收到的是承运商逐票结算文件，先按[准确运单关系](#fee-positional-join)核明细，不把待验金额当自己的复核依据。
+
+在封账任务发布处用 [publish_release](../../labs/sqlite-freight-rate-cardinality/release.py)；SQLite 写事务同时提交逐票明细和当前修订。旧批按版本拒绝，同批内容一致时只回原结果，版本相同但内容变了要人工查审批；遇写锁按原版本退避重跑。查询服务应同一次读取版号与明细。如果只有固定版本或无法提供独立批准，使用[清单预检](#freight-manifest)保留疑点，不宣称能防旧批覆盖。
+
+运行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py`。[依赖和操作](../../labs/sqlite-freight-rate-cardinality/README.md#release-fence) · [文件库联调](../../labs/sqlite-freight-rate-cardinality/verify_release.py)。2026-12-22，SQLite 3.55.0，WAL 多连接：同为 1300 分的错价被拦；v3 发布持锁时旧 v2 先遇写锁，提交后重试按过期拒绝；旧读事务仍是完整 v2，新读是完整 v3；版号写错整批回滚。未验真实批准来源、跨机器和恢复旧备份。

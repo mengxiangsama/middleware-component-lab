@@ -1,5 +1,7 @@
 """Publish one nonempty, independently closed shipment batch at a fixed tariff version."""
 
+from contextlib import contextmanager
+
 # Preserve raw shipment duplicates for review. ANY in STRICT tables prevents
 # numeric identifiers from being silently converted into plausible text keys.
 SCHEMA = """
@@ -59,8 +61,7 @@ def report(db):
     ).fetchall()
 
 
-def replace_report(db, manifest):
-    """Use an idle connection and independent (account, tracking, service) triples."""
+def validated_manifest(manifest):
     expected = []
     seen = set()
     for pos, row in enumerate(manifest, 1):
@@ -76,31 +77,50 @@ def replace_report(db, manifest):
     if not expected:
         raise Rejected("manifest", "empty")
 
-    # Start outside the try: a failed BEGIN must not roll back the caller's transaction.
+    return sorted(expected)
+
+
+@contextmanager
+def write_transaction(db):
+    # A failed BEGIN must not roll back the caller's transaction.
     db.execute("BEGIN IMMEDIATE")
     try:
-        db.execute("""CREATE TEMP TABLE freight_manifest (
-            account TEXT, tracking TEXT, service TEXT NOT NULL,
-            PRIMARY KEY (account, tracking)
-        ) STRICT, WITHOUT ROWID""")
-        db.executemany("INSERT INTO temp.freight_manifest VALUES (?, ?, ?)", expected)
-        mismatches = db.execute(COVERAGE).fetchall()
-        if mismatches:
-            raise Rejected("coverage", mismatches)
-
-        rows = db.execute(REVIEW).fetchall()
-        defects = [(a, t, n) for a, t, _, n, _ in rows if n != 1]
-        if defects:
-            raise Rejected("rates", defects)
-
-        priced = [(a, t, service, cents) for a, t, service, _, cents in rows]
-        db.execute("DELETE FROM main.published")
-        db.executemany("INSERT INTO main.published VALUES (?, ?, ?, ?)", priced)
-        if report(db) != priced:
-            raise RuntimeError("published rows differ from reviewed rows")
-        db.execute("DROP TABLE temp.freight_manifest")
+        yield
         db.execute("COMMIT")
     except BaseException:
         if db.in_transaction:
             db.execute("ROLLBACK")
         raise
+
+
+def review_rows(db, expected):
+    db.execute("""CREATE TEMP TABLE freight_manifest (
+        account TEXT, tracking TEXT, service TEXT NOT NULL,
+        PRIMARY KEY (account, tracking)
+    ) STRICT, WITHOUT ROWID""")
+    db.executemany("INSERT INTO temp.freight_manifest VALUES (?, ?, ?)", expected)
+    mismatches = db.execute(COVERAGE).fetchall()
+    if mismatches:
+        raise Rejected("coverage", mismatches)
+
+    rows = db.execute(REVIEW).fetchall()
+    defects = [(a, t, n) for a, t, _, n, _ in rows if n != 1]
+    if defects:
+        raise Rejected("rates", defects)
+
+    db.execute("DROP TABLE temp.freight_manifest")
+    return [(a, t, service, cents) for a, t, service, _, cents in rows]
+
+
+def write_report(db, priced):
+    db.execute("DELETE FROM main.published")
+    db.executemany("INSERT INTO main.published VALUES (?, ?, ?, ?)", priced)
+    if report(db) != priced:
+        raise RuntimeError("published rows differ from reviewed rows")
+
+
+def replace_report(db, manifest):
+    """Unversioned baseline. Do not mix this writer with a versioned publisher."""
+    expected = validated_manifest(manifest)
+    with write_transaction(db):
+        write_report(db, review_rows(db, expected))

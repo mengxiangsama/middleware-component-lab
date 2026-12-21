@@ -13467,5 +13467,18 @@
         "shipment-address-snapshot"
       ]
     }
+  },
+  {
+    "question": "月结运费总额没变，两个运单费率各错了10分，补正新版后旧任务重跑又能覆盖吗？",
+    "index_cues": [
+      "运费同额错票与旧费率版本覆盖"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/release.py",
+      "labs/sqlite-freight-rate-cardinality/verify_release.py"
+    ]
   }
 ]
