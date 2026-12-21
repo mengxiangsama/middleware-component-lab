@@ -7358,3 +7358,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、MySQL 8.0.46，运行 `sh labs/mysql-shipment-restore-foreign-key/verify.sh` 和 `PYTHONOPTIMIZE=1 sh labs/mysql-shipment-restore-foreign-key/verify.sh`。隔离反例旧孤儿仍存在，新写错票报 1452；仅运单号误判无异常，复合键读到账户 2。失败保留正式原 1 条，补正确父行后正式共 3 条，保留前导零。
 - 范围：真实 MySQL 隔离数据库、读连接核验，不含真实恢复工具、外部承运商、并发或生产。Skill 结构、原生发现正反例、检索回归通过（61 个索引场景、1278 条检查），未调用模型。
 - 清理：两个临时实例停止并移除，发行包与依赖清除，未生成 JAR 或镜像；无 Docker，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e505b15ac53381fd92b2e180a51b2e92b39985e)。
+
+## 2026-12-21 08:00（北京时间）· Redis 临时限额与回执的部分执行
+
+- 选题：同步 main，核对场景、组件和近期提交。已有 WATCH 竞争、Hash 字段 TTL 和 MySQL 持久库存，不重做；补 Redis 的 EXEC 执行期错误不会撤销已扣限额，以及如何单写保存临时配额和回执。参考 [Redis 事务](https://redis.io/docs/latest/develop/using-commands/transactions/)及[官方源码](https://github.com/redis/redis/blob/7.4/src/multi.c)。
+- 实测：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、Redis 7.4.12 和 redis-py 7.4.0。校验官方 7.4.12 源包后用 `make -C redis-7.4.12/src -j6 MALLOC=libc BUILD_TLS=no OPTIMIZATION=-O1 redis-server redis-cli`，再按例程 README 运行 `test_exec.py`，普通和 `PYTHONOPTIMIZE=1` 均通过。EXEC 返回余量 3 加回执类型错误；Lua 先验再单写后限额 5→3→0，重试不再变化，换量冲突，限额不足不写。
+- 范围：真实 Redis 私有回环实例、合成单 SKU 未验持久性、跨库库存、集群或生产。Skill 结构、发现正反例和检索回归通过（61 个索引场景、1279 条检查），未调用模型。
+- 清理：本轮 Redis 测试进程、临时库、源码、编译产物和依赖均删除，JAR 基线不变。无 Docker、无镜像，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e6112f096429e0319f6a497c9d0bed28acd740d8)。
