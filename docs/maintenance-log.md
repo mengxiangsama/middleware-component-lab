@@ -7441,3 +7441,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **真实联调**　macOS 26.5 arm64、Python 3.13.7、redis-py 5.2.1、Redis 7.4.12、SQLite 3.50.4。[运行与证据](../labs/redis-session-outage/README.md#sentinel-failover)及[断言](../labs/redis-session-outage/verify_sentinel.py)。同机一主一副本，三个哨兵停一，余下两个确认副本自动晋升。已复制删除保持 401。未复制删除虽已返回 204，切主后仅查 Redis 从 401 变成 200，核对当前表仍为 401，另一设备为 200。新登录未复制为 401。表缺失时返回 503，恢复后区分状态。切主期间退出 503，按原令牌重试两次为 204。未测多主机撤销同步、失去多数或真实身份系统。
 
 **回归与检索**　完整编译入口、指定二进制和 Python 优化模式通过。去掉表检查的隔离副本因已退出会话返回 200 而失败。另核实客户端的 `CKQUORUM` 布尔转换未识别含可用数量的成功回复，改为检查原回复。回归 7.4.2 单实例停机、旧 RDB、断连与超时，以及 7.4.12 滑动续期。Skill 格式、链接、61 个场景和 1300 条标注通过，演练 10 个问题并保留多主机同步缺口。未安装或调用客户端 Skill。实例已退出，专用数据、编译目录、虚拟环境、下载与对照副本已清理。未创建 Docker 资源或 JAR。
+
+## 2026-12-21 13:00（北京时间）· 旧活动页回填与 MySQL 额度联调
+
+**选题与新增价值**　接续 12:00 同库启停、额度和原回执，将此前分别验证的展示层与同库额度组合。Memcached 只缓存对应版本的文案，MySQL 负责当前启停与新发审批；先核对原成功请求，旧页不按新版本直接领券。组件与场景入口已更新。
+
+**实际验证**　托管 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46、Memcached 1.6.46 与 libevent 2.1.13。运行 `bash labs/memcached-coupon-expiry/verify.sh --mysql-lifecycle`，同命令回归原 Memcached TTL 与 SQLite 3.55.0 场景。停领后迟到的 v1 文案仍真实缓存，但页面丢弃，新请求不发；重开 v3 使用新文案，两人真实等锁争末券，已发 2 后只再发 1，旧成功回执可查。未测真实客户端、整套组合的自然截止、缓存失联、主从切换及压力。
+
+**Skill、清理和推送**　格式、项目发现正反检查及 61 场景 / 1301 案例通过，无模型调用。MySQL、Memcached 临时进程已退出，本轮下载、构建、数据库和私有依赖已清；无 Docker、无新增 JAR，未动共享缓存。为已验证内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b036f09d6b90101c6f6cfe521fbac7118394eeb2)。
