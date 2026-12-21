@@ -7714,3 +7714,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian Linux x86_64，CPython 3.12.16／tzdata 2026c，PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 隔离回环 TLS。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --zoned`：洛杉矶春季 D0 200 分、D1 累计 230；秋季 200／300，两笔 01:30 都计入，最后 1 毫秒与次日零点分别归正确窗；上海同一秋季事实 D0 140。每队列原注册分母 2。提前结算、错或缺日历及邻日重叠、缺双流不出数。改会话 UTC+8 不改观测。另验原 `--dashboard` 自然日标签回归。固定 24 小时付款窗口的错误对照被春季边界断言拦截。
 - Skill 格式、项目发现和目录检查（63 场景、1409 标注用例）通过。通过「注册首日、夏令时、两笔本地同刻」演练场景检索，未实际安装或调用用户客户端。
 - 合成数据，未验生产支付、退款、真实采集封账或 Quick BI、多时区汇总。已清理本轮 SQL 实例、发行包、隔离依赖和对照目录；未生成 JAR、云端无 Docker，不动共享缓存。独立检出推送核对后清理。
+
+## 2026-12-22 04:00（北京时间，Mac）· 商品卡片已改名，为什么旧词还能搜到？
+
+- [场景](scenarios/product-title-search.md#postings-check) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9fe00afada50a754f0ddcc6620aabe4519d71c08)。旧版可发布并重开一份错误目录，按 SKU 查到「旅行背包」，抽查「苹果手机」也通过，搜「蓝牙耳机」却返回已改名的 007。现在按商品快照逐段校对有效文档、货号、词项、次数和位置，保留独立的业务短语检查。
+- [实测与命令](../labs/lucene-smartcn-catalog-title/README.md#postings-check) · macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。在线与预取两次运行 `--postings`，九类错误均未切换热视图或 CURRENT。旧指针指向坏目录时拒绝重启加载和同号重放，重建后新进程确认「旅行背包」仅 007、「蓝牙耳机」仅 009。另跑默认示例、分词切换、重启和多发布者回归。全量核对限单机小目录，未验大目录性能和跨机发布。
+- [检索入口](../skills/middleware-solutions/references/routing.md) · Skill 文件头、相关本地链接和新增锚点通过，63 个场景、1415 条目录用例通过。演练改名、串货、短语间隔、货号、坏指针，抽查重启选版、积分补发和发货改址，跨机一致性保留为缺口。未安装或调用客户端。
+- 已清理本轮临时索引、依赖 JAR、编译产物及对照目录，测试进程均退出。Docker 仅核对资源清单。
