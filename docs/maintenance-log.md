@@ -7580,3 +7580,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。[离线命令和结果](../labs/pandas-effective-price-at-order/README.md#price-book) · [混批断言](../labs/pandas-effective-price-at-order/verify_price_book.py)。同价不同接收时间分开，会员版作废回到暂停，零售同号保留。两个截止、有无作废表合计 756 行与分册结果一致，拒绝 11 组错误输入。[MySQL 联调](../labs/mysql-order-discount-allocation/README.md#price-book)使用 8.0.46 InnoDB/TLS、PyMySQL 1.1.2 和真实定稿表。会员行高 2 分，整单应付 197 分，三行入账差均为 0。合成订单、报价和入账，未接会员资格、支付或自动退款。
 
 **回归、检索与清理**　原四个回放脚本及优惠分摊联调通过，新增脚本在普通与优化模式结果一致。五个故意遗漏分册条件的隔离副本均失败。Skill 格式、链接、62 个场景和 1343 条标注检查通过。检索演练 8 问，另确认不能仅凭当前商品价还原实收并退款。未安装或调用客户端 Skill。临时 MySQL 和 Python 进程已退出，测试库、安装包、虚拟环境与隔离副本已清理，无本轮 Docker 资源或 JAR。
+
+## 2026-12-21 21:00（北京时间）· 积分兑换分次返还
+
+- 选题：原方案只允许一次全额返还，按子单简单防重不能防多子单累计超过实扣。新增独立部分返还设计，按钱包、原扣账和子单核对批准，在原扣账锁下守住累计；不复用有独立额度的旧全退入口。[业务场景](scenarios/wallet-redemption-reversal.md#approved-partial)连接 MySQL 组件与 Skill。
+- 环境：仅 OpenAI 托管 Linux x86_64、MySQL 8.0.46 回环 TLS、PyMySQL 1.1.2、CPython 3.12.16；运行 `sh labs/mysql-wallet-reversal-write/verify.sh --partial` 与不带参数的全额回归。
+- 结果：原扣 8000，初余额 1000，A 返 5000，已批准 B 返 4000 真实等待原扣账行后超限不入账；C 返 3000 在三处写入后故障全部回滚，原号重试准确补满 8000，余额 9000。已入账重放不多加，改额、无合法审批或错钱包不写。核对子单合计、累计和余额以及其他钱包。[官方锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)和[表级 CHECK](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)。未验真实审批、生产、旧账迁移、提交断线或分库。
+- Skill 格式、受控发现及目录问法和证据检查通过；不含模型或用户客户端调用。
+- 清理：本轮 MySQL 测试进程、一次性库、下载发行包和驱动已清除；无新增 JAR、无镜像，不动共享缓存。独立检出留到远端核对后删除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8ffc9b6035a542a36062f713a546311f75f9b85)。
