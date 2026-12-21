@@ -7449,3 +7449,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　托管 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46、Memcached 1.6.46 与 libevent 2.1.13。运行 `bash labs/memcached-coupon-expiry/verify.sh --mysql-lifecycle`，同命令回归原 Memcached TTL 与 SQLite 3.55.0 场景。停领后迟到的 v1 文案仍真实缓存，但页面丢弃，新请求不发；重开 v3 使用新文案，两人真实等锁争末券，已发 2 后只再发 1，旧成功回执可查。未测真实客户端、整套组合的自然截止、缓存失联、主从切换及压力。
 
 **Skill、清理和推送**　格式、项目发现正反检查及 61 场景 / 1301 案例通过，无模型调用。MySQL、Memcached 临时进程已退出，本轮下载、构建、数据库和私有依赖已清；无 Docker、无新增 JAR，未动共享缓存。为已验证内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b036f09d6b90101c6f6cfe521fbac7118394eeb2)。
+
+## 2026-12-21 13:00（北京时间，Mac）· 两个入口共用同一组缓存，为什么仍会交替命中新旧公开价？
+
+**选题与新增价值**　原[单入口方案](scenarios/box-list-price-view.md#public-cache-pool)可以统一两台缓存的选版，但不同入口各自指定版本时，左侧命中 219 元后右侧仍能命中 199 元。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6565d4da977d357c7c4c56564de0de4a075e86c2)让[双入口逐请求选版](scenarios/box-list-price-view.md#public-cache-entries)，两个读端点共用 SQLite 当前行。条件更新同时核对基线和版本方向，热读也要付出查版开销。
+
+**实测**　macOS 26.5 arm64、NGINX 1.28.0、Python 3.13.7、SQLite 3.50.4。[构建命令与输出](../labs/nginx-product-cache-lock/README.md#shared-selection)及[脚本](../labs/nginx-product-cache-lock/verify_shared.py)。同机六个 NGINX 实例含两个对照入口。两个发布者从 17 竞争切到 18，只有一次生效。已读 17 的旧请求仍可晚到，切换后新读经两入口和两缓存均为 219 元。共用库被锁时两侧返回 503，解锁后恢复。读端点停机只影响本侧。旧基线不能发布更高版本，按 18 发布 19 恢复 199 元。仅合成公开商品，不含跨机一致读、实际报价库发布或全局单次回源。
+
+**回归、检索与清理**　文档命令、普通和优化模式、原缓存锁开关、等待超时、锁龄晚写与单入口双缓存均通过。五个错误副本分别触发预期失败。快进保留并发领券缓存更新后，核对 Skill 格式、链接、61 个场景和 1305 条标注，按流程演练 10 个问题，另核对跨缓存全局一次回源仍为缺口。未安装或调用客户端 Skill。进程均退出，缓存、测试数据库、源码构建目录与错误副本已清理，未创建 Docker 资源或 JAR。
