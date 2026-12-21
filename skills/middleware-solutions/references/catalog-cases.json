@@ -13695,5 +13695,111 @@
       "labs/nats-mysql-shipment-outbox/retry-schedule.sql",
       "labs/nats-mysql-shipment-outbox/verify_retry_schedule.py"
     ]
+  },
+  {
+    "question": "两张同额订单收到不同通知，渠道交易号相同，PostgreSQL 怎么防止都发货？",
+    "index_cues": [
+      "同笔收款换通知号指向两张同额订单"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/postgres-payment-notify-idempotency/README.md",
+      "labs/postgres-payment-notify-idempotency/capture.py",
+      "labs/postgres-payment-notify-idempotency/trade.sql",
+      "labs/postgres-payment-notify-idempotency/verify_trade.py"
+    ]
+  },
+  {
+    "question": "PostgreSQL 支付回调换通知号，怎么让同单第二笔登记一次待对账，重投仍返回原判定？",
+    "index_cues": [
+      "同单第二笔换通知只核查一次"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/postgres-payment-notify-idempotency/README.md",
+      "labs/postgres-payment-notify-idempotency/capture.py",
+      "labs/postgres-payment-notify-idempotency/trade.sql",
+      "labs/postgres-payment-notify-idempotency/verify_trade.py"
+    ]
+  },
+  {
+    "question": "支付通知撞号时另一单已先写交易，为什么必须回滚先登记的收款？",
+    "index_cues": [
+      "通知冲突回滚临时占用的交易号"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/postgres-payment-notify-idempotency/README.md",
+      "labs/postgres-payment-notify-idempotency/capture.py",
+      "labs/postgres-payment-notify-idempotency/trade.sql",
+      "labs/postgres-payment-notify-idempotency/verify_trade.py"
+    ]
+  },
+  {
+    "question": "支付回调等渠道交易号报 55P03，原号还能重试吗？",
+    "index_cues": [
+      "支付登记交易号等锁超时55P03"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/postgres-payment-notify-idempotency/README.md",
+      "labs/postgres-payment-notify-idempotency/capture.py",
+      "labs/postgres-payment-notify-idempotency/trade.sql",
+      "labs/postgres-payment-notify-idempotency/verify_trade.py"
+    ]
+  },
+  {
+    "question": "一笔交易同时绑定两单，先登记的那单撤销事务，PostgreSQL 中另一单能接手吗？",
+    "index_cues": [
+      "收款交易先占者回滚另一单接手"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/postgres-payment-notify-idempotency/README.md",
+      "labs/postgres-payment-notify-idempotency/capture.py",
+      "labs/postgres-payment-notify-idempotency/trade.sql",
+      "labs/postgres-payment-notify-idempotency/verify_trade.py"
+    ]
+  },
+  {
+    "question": "同一个支付渠道的两个商户复用通知号和交易号，会误拦吗？",
+    "index_cues": [
+      "支付通知和交易号跨商户同号"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/postgres-payment-notify-idempotency/README.md",
+      "labs/postgres-payment-notify-idempotency/capture.py",
+      "labs/postgres-payment-notify-idempotency/trade.sql",
+      "labs/postgres-payment-notify-idempotency/verify_trade.py"
+    ]
+  },
+  {
+    "question": "一次合并付款要按金额拆给多张订单并分别自动履约，库里有 PostgreSQL 渠道实测吗？",
+    "index_cues": [
+      "一笔合并收款按多张订单分摊自动履约"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "同笔收款换通知号指向两张同额订单"
+      ],
+      "scenarios": [
+        "payment-notify-idempotency"
+      ]
+    }
   }
 ]

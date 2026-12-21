@@ -6,32 +6,51 @@
 
 ## 建议怎么使用？
 
-有单一权威订单库时，推荐**先严格归一化金额，再由数据库事务做通知和订单两层判断**。通知 ID 用于判定推送重投，渠道交易号用于判定是不是同一笔收款，订单状态用于限定是否能触发第一次履约。已付订单收到同交易的新通知不等于多扣一笔；拿到另一笔合格交易则记录待对账，不自动发货或退款。关闭订单另按下方专门路径处理。
+有单一权威订单库时，推荐**先精确归一化金额，再在同一事务里核对通知、可用的交易号和订单状态**。通知 ID 用于判定推送重投，渠道交易号用于判定是不是同一笔收款，订单状态用于限定是否能触发第一次履约。已付订单收到同交易的新通知不等于多扣一笔；拿到另一笔合格交易则记录待对账，不自动发货或退款。关闭订单另按下方专门路径处理。
 
 | 方案 | 适用条件与取舍 | 已验证范围 |
 | --- | --- | --- |
 | JDK BigDecimal 精确分币 | 用于已验签的文本金额输入，不接受自动四舍五入；不替代持久化幂等 | [JDK 金额与回调](../../labs/jdk-decimal-callback-replay/README.md)：本机内存，19.9 和 19.9000 归一相同，19.901 不接受 |
 | MySQL 通知键 + 交易键 + 同库 Outbox | 已有 MySQL；要区分同交易换通知 ID 与同一订单的另一笔成功交易 | [真实 MySQL 8.0.46 实测](../../labs/mysql-payment-notify-idempotency/README.md)：实际并发、原消息冲突、额外收款待对账及回滚，不接真实渠道 |
 | MySQL 订单键与渠道交易键分别撞不同记录 | 两键指向同一记录才可比原金额、认定重投 | [双唯一键交叉冲突实测](#dual-unique-conflict) |
-| PostgreSQL 通知唯一键 + 条件迁移 + 履约 Outbox | 订单和待发事件同库；处理并发回调、回滚和重投，热点订单需限制锁等待 | [PostgreSQL 实测](../../labs/postgres-payment-notify-idempotency/README.md)：真实行锁与持久化结果，不连支付宝等真实渠道或 Broker |
+| PostgreSQL 通知唯一键 + 条件迁移 + 履约 Outbox | 只有通知 ID，按单限制履约。无法跨单认出换号重投的收款 | [PostgreSQL 实测](../../labs/postgres-payment-notify-idempotency/README.md)：真实行锁与持久化结果，不连支付宝等真实渠道或 Broker |
+| PostgreSQL 交易号和通知号分别去重 | 有可信收款身份，一笔只付一单。按交易保留首次判定，遇锁要有重试预算 | [两单竞争和撞号回滚](#pg-trade) |
 | MySQL 8.0 + Java：释库后登记迟到付款 | 订单、预留、待对账记录同库；只受理匹配的渠道证据，待对账不是发货或退款命令 | [MySQL 同库实测](../../labs/mysql-checkout-reservation/README.md#late-payment)：真实库存从旧单转给新单，旧付款重投只留一条待核查 |
 | Redis 快速过滤重复请求 | 可缓解流量，但只靠临时缓存不能证明订单已入账，也不能覆盖同订单不同事件 ID | 候选，当前场景未验 Redis 与订单库联合 |
 
 ## 接入与核对
 
 1. **回调入口**：先验签、检查渠道商户和币种，并以渠道合同定义的唯一范围定位事件。用精确十进制转换检查金额；不要把金额作为幂等键，也不要从 double 取支付金额。
-2. **业务事务**：按订单锁定并核对状态、金额与币种。在 inbox 唯一写入后验证重投字段是否相同；同 ID 改字段保留旧记录并告警。只让 PENDING 迁移为 PAID，把待履约事件一起提交。已付收到另一有效通知时，MySQL 路径先比较同一范围内的交易号：同笔重投无新增副作用，另一笔匹配成功交易记录待对账；若渠道缺少可信交易号，不猜是否同一笔。已关闭的记录走[关闭状态核查](#closed-reconciliation)，不重开或重复履约。
+2. **业务事务**：按订单锁定并核对状态、金额与币种。在 inbox 唯一写入后验证重投字段是否相同；同 ID 改字段保留旧记录并告警。只让 PENDING 迁移为 PAID，把待履约事件一起提交。已付收到另一有效通知时，MySQL 与 [PostgreSQL 交易号方案](#pg-trade)先比较同一范围内的交易号：同笔重投无新增副作用，另一笔匹配成功交易记录待对账；若渠道缺少可信交易号，不猜是否同一笔。已关闭的记录走[关闭状态核查](#closed-reconciliation)，不重开或重复履约。
 3. **履约投递和对账**：以稳定事件 ID 给下游去重，不因为数据库 outbox 只有一行就宣称外部恰好一次。异常扣款和是否退款走渠道查单及授权后的核查，不能由本地状态独立决定。[订单到期竞争](order-unpaid-timeout.md) 与 [待发事件边界](shipment-outbox-event.md) 是分开的实测。
 
 ```sh
 java labs/jdk-decimal-callback-replay/Verify.java
 sh labs/mysql-payment-notify-idempotency/verify.sh
-sh labs/postgres-payment-notify-idempotency/verify.sh
+sh labs/postgres-payment-notify-idempotency/verify.sh           # 仅通知号
+sh labs/postgres-payment-notify-idempotency/verify.sh --trade   # 同时核对交易号，含默认回归
 ```
 
 **2026-12-09 MySQL**：8.0.46 / PyMySQL 1.1.2，托管 Linux x86_64。19.90 两个不同交易并行，第一笔落订单和一条待履约，第二笔只待对账；重投换通知 ID 也不多记交易，错金额/币种或交易换绑被拒；初次强制回滚无残留。不含真实渠道、业务扣款或履约。
 
 **2026-12-08 自有云分别运行，不是联调**：JDK21.0.13.1 的金额例程规范19.90并拒异额和非法小数位；PostgreSQL17.8 / psycopg3.3.2 同 ID 重投只记一条履约、不同 ID 命中已付转待核查；强制回滚后重试才落一次待发记录，CLOSED 不被回调打开。未测试真实支付平台、退款、消息生产者或消费者。缺口见 [待办](backlog.md)。佣金计提与结算的去重是独立的账本边界，见 [佣金结算重放](commission-settlement-replay.md)。
+
+<a id="pg-trade"></a>
+## PostgreSQL 收到同一笔收款的两条通知，却指向两张同额订单，怎样避免两单都发货？
+
+**建议怎么使用？** 确认渠道能给出稳定的交易号，且一笔收款只应归属一张订单时，在订单库同时约束交易号和通知号。例中 A、B 都应付 19.90 元。仅锁订单时，两次回调锁的是不同行。若又换了通知号，两个请求都能通过通知去重。按同一商户的收款交易 T1 再做一次唯一检查，第二张订单就无法拿同笔钱进履约。
+
+**先核对归属。** 入库前要从可信渠道证据核对商户订单参考。数据库能阻止两单占用同一笔钱，无法判断先来的绑定是否正确。遇到证据冲突，暂停有争议的履约并查单，不自动改绑、退款或补发。合并付款、分笔凑足和多次捕获需要独立的金额分摊与收款身份，本例不适用。
+
+| 情况 | 怎么选 |
+| --- | --- |
+| PostgreSQL 仅有通知 ID | 用[原例](../../labs/postgres-payment-notify-idempotency/verify.py)限制每单一次履约，已付后新通知转人工。无法跨订单识别同一收款 |
+| PostgreSQL 有可信交易号 | 用[新表](../../labs/postgres-payment-notify-idempotency/trade.sql)与 [record](../../labs/postgres-payment-notify-idempotency/capture.py)。同笔换号追加通知，已付单另一笔收款只记一次待核查。代价是多一次唯一键竞争，须保留两种身份 |
+| 已有 MySQL 订单库 | 沿用[同库双键路径](../../labs/mysql-payment-notify-idempotency/README.md)。需要区分大小写时核对[编号等价规则](#opaque-payment-keys)。两种数据库分别验证 |
+
+回调适配层交给 `record` 已核验的成功证据。短事务锁订单、比对商户与应付金额，先登记交易，再登记通知。只有新交易对应待付单时才更新订单并写同库待履约记录。通知撞号必须回滚刚插入的交易。遇到锁超时则回滚后按原号有限重试，提交结果不明时重查原交易和通知。下游仍需按稳定业务键去重。
+
+从仓库根目录用非 root 用户和 Python 3.13 运行 `sh labs/postgres-payment-notify-idempotency/verify.sh --trade`。[脚本](../../labs/postgres-payment-notify-idempotency/verify.sh)准备独立回环实例。[并发用例](../../labs/postgres-payment-notify-idempotency/verify_trade.py)应显示 A 已付、B 待付，H 等锁超时后按原号恢复。2026-12-22，macOS arm64、PostgreSQL 17.8、psycopg 3.3.2。见[依赖、业务核对及原始输出摘录](../../labs/postgres-payment-notify-idempotency/README.md#pg-trade)。输入为合成数据，未接真实支付渠道、发货或退款。
 
 <a id="alipay-app-orderstring"></a>
 

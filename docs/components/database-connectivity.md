@@ -467,7 +467,7 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 [佣金实发固定清单](../../labs/mysql-commission-export-fence/README.md)：同账户原子发布序号；最大自增 ID 反例、锁等待和回滚实测。
 
-[支付回调重复与冲突](../scenarios/payment-notify-idempotency.md)：以 PostgreSQL 通知唯一键、条件状态和同库 Outbox 保护履约记录。 另有 [MySQL 交易号按字节判重](../../labs/mysql-payment-notify-idempotency/README.md#opaque-payment-keys)，验证需区分大小写的号不被字符规则合并。
+[支付回调重复与冲突](../scenarios/payment-notify-idempotency.md)：PostgreSQL 仅按通知去重时，订单锁能保护单张订单。若一笔收款可能换通知号指向另一单，见[按交易号拦截跨单履约](../scenarios/payment-notify-idempotency.md#pg-trade)和[抢占、回滚与重试实测](../../labs/postgres-payment-notify-idempotency/README.md#pg-trade)。另有 [MySQL 交易号按字节判重](../../labs/mysql-payment-notify-idempotency/README.md#opaque-payment-keys)，验证需区分大小写的号不被字符规则合并。
 
 [发货任务超时重领](../scenarios/shipment-task-lease-recovery.md)比较数据库租约代数与 Redis 消息确认，防止迟到回执覆写新结果。
 

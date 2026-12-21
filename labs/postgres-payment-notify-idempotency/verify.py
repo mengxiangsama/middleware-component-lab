@@ -137,7 +137,7 @@ def run(config, data):
           "different event on paid order -> review, no second outbox; altered ID payload rejected; "
           "wrong amount/currency rejected; CLOSED intact; rollback kept PENDING/no inbox, retry emitted once")
 
-def main(bin_root):
+def main(bin_root, mode=''):
     with TemporaryDirectory(prefix="postgres-payment-notify-") as tmp:
         root = Path(tmp)
         data = root / "data"
@@ -169,12 +169,12 @@ def main(bin_root):
                         time.sleep(0.07)
                 else:
                     raise RuntimeError("local isolated PostgreSQL did not start")
-                run(dict(host="127.0.0.1", port=port, dbname="postgres", user="lab",
-                         password=password, connect_timeout=3), data)
-            except Exception:
-                log.seek(0)
-                print(log.read()[-3000:], file=sys.stderr)
-                raise
+                config = dict(host="127.0.0.1", hostaddr="127.0.0.1", port=port,
+                              dbname="postgres", user="lab", password=password, connect_timeout=3)
+                run(config, data)
+                if mode == "--trade":
+                    from verify_trade import verify
+                    verify(config, apply_callback)
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -190,4 +190,4 @@ def stop(*_):
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, stop)
-    main(Path(sys.argv[1]).resolve())
+    main(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) > 2 else '')
