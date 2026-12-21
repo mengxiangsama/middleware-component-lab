@@ -12530,5 +12530,61 @@
       "labs/postgres-dock-slot-exclusion/preferred.py",
       "labs/postgres-dock-slot-exclusion/verify_preferred.py"
     ]
+  },
+  {
+    "question": "分仓发货 Excel 已经扫到超期，但原清单没拿到，系统时间回拨后为什么末表又能提交成功？",
+    "index_cues": [
+      "发货表已扫超期时钟回拨又能交"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-text-ids/expiry-seen.sql",
+      "labs/openpyxl-shipment-text-ids/verify_clock_rollback.py",
+      "labs/openpyxl-shipment-text-ids/expire_uploads.py"
+    ]
+  },
+  {
+    "question": "补扫已判到期，清理暂存时出错，时钟又回退，怎样避免西仓迟交入账？",
+    "index_cues": [
+      "分仓超期回拨清理回滚仍拒收"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-text-ids/expiry-seen.sql",
+      "labs/openpyxl-shipment-text-ids/verify_clock_rollback.py",
+      "labs/openpyxl-shipment-text-ids/expire_uploads.py"
+    ]
+  },
+  {
+    "question": "已迁移发货表超期字段，没有给定时作业传新参数，回拨会不会重新放行？",
+    "index_cues": [
+      "发货超期只迁移不标记"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-text-ids/expiry-seen.sql",
+      "labs/openpyxl-shipment-text-ids/verify_clock_rollback.py",
+      "labs/openpyxl-shipment-text-ids/expire_uploads.py"
+    ]
+  },
+  {
+    "question": "发货表补扫到一半作业退出，当前页和下一页在时间回退后都能拒绝补传吗？",
+    "index_cues": [
+      "发货补扫回拨只保护已提交页"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-text-ids/expiry-seen.sql",
+      "labs/openpyxl-shipment-text-ids/verify_clock_rollback.py",
+      "labs/openpyxl-shipment-text-ids/expire_uploads.py"
+    ]
   }
 ]

@@ -439,7 +439,7 @@ INSERT INTO shipment_expiry_policy(supplier, window_ms) VALUES ('vendor-A', 1800
 ### 请求和补扫共用一条关闭路径
 
 1. 通过验单的 POST 获得 [SQLite 写锁](register_batch.py)后重读暂存。达到截止时间时，[同一事务写取消记录并删除暂存](cancel_upload.py)，提交后返回 409。自动关闭由供应商策略控制，无需授予上传者 DELETE 权限。预检后若恰好跨过期限，分片或回执的插入触发器会拒绝写入，整笔事务回滚，留给下次补扫。这里按**写入检查时刻**裁决，不能保证磁盘提交或 HTTP 回包在截止前完成。
-2. 已有作业调用 [sweep_once](expire_uploads.py)。`database` 为库文件的 `Path`，`resolve_manifest(supplier, batch_id, plan_digest)` 从可信来源取原来的分仓清单，格式同 [PLAN](verify_http.py)。先只读查询候选，在锁外取清单，再逐批取得写锁复核摘要、已收内容、终态和当前期限。成功登记或手动取消都在各自事务中移除计时行。
+2. 已有作业调用 [sweep_once](expire_uploads.py)。`database` 为库文件的 `Path`，`resolve_manifest(supplier, batch_id, plan_digest)` 从可信来源取原来的分仓清单，格式同 [PLAN](verify_http.py)。默认只读查询候选（需要记住已扫到期的批次时改用[回拨保护](#clock-rollback)），在锁外取清单，再逐批取得写锁复核摘要、已收内容、终态和当前期限。成功登记或手动取消都在各自事务中移除计时行。
 3. 调用 `page = sweep_once(database, resolve_manifest, limit=50, after=cursor)`，首次 `cursor=None`。检查 `page.results`，把 `page.next_cursor` 传给下一页。游标按截止毫秒、供应商、批次号排序，同一毫秒的异常批次也不会挡住后页。到 `None` 为止，整轮完成后下次从头复查。单次预算不够时保留游标续扫。示例未部署常驻调度器。
 
 | 结果 | 如何恢复 |
@@ -481,6 +481,76 @@ PASS lock: last XLSX staged before deadline, writer released after deadline, no 
 等待写锁用例采用 1 秒窗口，测试线程在截止前观察到末份文件已经落到暂存目录，等 SQLite 时钟到期后才让独立连接释放写锁。清理失败用例实际等待 250 毫秒窗口到期，并在删除时用触发器注入错误。多仓冻结、旧写端和同截止时间翻页用例在隔离库把截止值设为 0。未实际等待半小时，未测主机时钟回拨、生产调度、真实供应商鉴权、取消记录归档复用或 MySQL 多文件事务。
 
 [SQLite 时间函数](https://www.sqlite.org/lang_datefunc.html) · [3.50.4 时间测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/date.test) · [写事务](https://www.sqlite.org/lang_transaction.html) · [触发器回滚范围](https://www.sqlite.org/lang_createtrigger.html) · [多列游标](https://www.sqlite.org/rowvalue.html) · [Werkzeug 多值文件字段](https://werkzeug.palletsprojects.com/en/stable/datastructures/) · [openpyxl 只读模式](https://openpyxl.readthedocs.io/en/3.1/optimized.html) · [业务选型](../../docs/scenarios/shipment-file-import.md#expire-workbooks)
+
+<a id="clock-rollback"></a>
+## 分仓交表已经扫到超期，清单暂缺，时钟回拨后还能补交吗？
+
+**解决什么业务问题？** 东仓已交表，西仓迟到。补扫发现收件期限已过，但取不到原清单，只能暂缓清理。若此时系统时间回到截止前，[原只读补扫](#expire-workbooks)没有留下到期记录，西仓仍可能拿到 201，整批入账。
+
+**建议怎么使用？** 如果业务约定一经补扫确认超期就不能恢复收件，在当前 SQLite 库为每页记录到期事实。**先提交到期标记，再到锁外取清单。** 这样即便清单暂缺，已标记的批次也不会因时钟回拨重新接受末表。仍须核对原清单和暂存内容才能取消，不能凭时间直接删除。允许协商延长的批次宜保留[人工撤回](#cancel-workbooks)，不要启用不可逆的自动关闭。
+
+### 接入现有作业
+
+1. 先按[固定期限](#expire-workbooks)建立分仓库并配置供应商。停写、备份并核对原结构后，一次性完整执行 [expiry-seen.sql](expiry-seen.sql)。它在原截止表末尾加 `due_seen`，替换到期视图，保留原四列和截止值。原有计时行初值为 0，不追认此前扫过的历史。没有可靠首收时间的旧批次仍需人工处理。
+2. **只迁移不会自动启用。** 所有负责记录到期的作业都要给 [sweep_once](expire_uploads.py) 传 `remember_due=True`。默认仍是只读选页。新模式要求可写连接，缺少新列时即使候选为空也会报错。部署时还要核对视图和原触发器，不能只手工加列。
+3. `database` 是库文件的 `Path`。沿用[独立清单](verify_http.py)和原来的 `resolve_manifest(supplier, batch_id, plan_digest)`。首次 `cursor=None`，每次处理一页，成功返回后再保存下一页游标。按截止时间、供应商和批次号依次翻页，每轮从头重查上次失败的批次。
+
+```python
+from expire_uploads import sweep_once
+
+page = sweep_once(database, resolve_manifest, limit=50, after=cursor, remember_due=True)
+print(list(page.results.values()), page.next_cursor)
+```
+
+4. 页内在同一个 `BEGIN IMMEDIATE` 事务中查到期行，按查询时的原键、截止值和摘要逐行标记。标记时不再用第二个时刻筛选。任何一行失败就回滚整页，不查清单，保留原游标退避重试。每页多一次短写事务，会与上传争写锁，建议按允许的等待时间调整页大小。
+5. 释放锁后逐批取清单，[关闭事务](cancel_upload.py)再核对终态、原计划和暂存。查不到计划返回 `CHECK_PLAN`，计划冲突或关闭失败可见 `CHECK_PLAN_OR_STORAGE`。暂存和到期标记都保留，排障后从头重扫。若[分仓 POST](resume_http.py)已经按可信清单取消，补扫只读回 `CANCELLED`。断线后先查进度和回执，不能单独删除标记、取消记录或复用原号。
+
+### 复现与核账
+
+在独立 Python 3.11+ 环境，从仓库根运行。测试需要本机回环端口和可写临时目录。
+
+```sh
+lab=labs/openpyxl-shipment-text-ids
+python3 -m pip install -r "$lab/requirements-http.txt"
+python3 -B "$lab/verify_clock_rollback.py"
+python3 -B "$lab/verify_expiry.py"
+```
+
+[新断言](verify_clock_rollback.py)应显示 `Ran 9 tests` 和 `OK`，[原期限回归](verify_expiry.py)为 7 项。在测试中看到 `CHECK_PLAN` 后、恢复清单前，可在同一测试库执行下列查询。示例每次结束都会清理临时库。
+
+```sql
+SELECT d.supplier, d.batch_id, d.expires_ms, d.due_seen,
+       (q.batch_id IS NOT NULL) AS due
+FROM shipment_expiry_deadline AS d
+LEFT JOIN shipment_expiry_due AS q USING(supplier, batch_id)
+WHERE d.supplier='vendor-A' AND d.batch_id='out-17';
+```
+
+回拨到截止前，受保护批次的最后两列仍为 `1,1`，GET 仍显示原截止值和 `expired=true`。关闭后计时行消失，须再查[四项核账](#cancel-workbooks)。下表依次列出暂存、取消、正式回执和发货明细行数。
+
+| 观察时点 | 业务结果 | 四项计数 |
+| --- | --- | --- |
+| 默认只读补扫，或只迁移未启用，超期后回拨 | 迟到末表仍可返回 201，错误登记 4 行 8 件 | `0/0/1/4` |
+| 已标记，末表到达且入口能核实原清单 | 分仓返回 409，整批重传也返回 409 | `0/1/0/0` |
+| 已标记，删除暂存故障 | 末表返回 503，错误清单也不能清理 | `1/0/0/0` |
+| 恢复原清单和存储后重扫 | `EXPIRED` 一次，再扫为空 | `0/1/0/0` |
+
+### 2026-12-21 实测边界
+
+macOS 26.5 arm64、CPython 3.13.7、Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4。实际上传 XLSX、读取进度、写文件库并核账。单批用例等待真实的 250 毫秒窗口到期，再在**隔离测试库**将时间视图固定到截止前 100 毫秒。未改主机时钟。关键输出如下。
+
+```text
+CONTROL read-only sweep: CHECK_PLAN, clock < deadline, late POST=201, counts=0/0/1/4
+PASS CHECK_PLAN + rewind: expired=true, both legacy writes refused, late/full=409/409, counts=0/1/0/0
+PASS cleanup aborted + rewind: POST=503, counts=1/0/0/0, changed plan held, original=EXPIRED once
+PASS worker exit=72 on lookup, rewind, fresh sweep=EXPIRED, counts=0/1/0/0
+```
+
+另验清单查询暂停时上传能关闭批次，恢复查询后无第二次取消。隔离库把两行截止设为同一时刻，在写第一行时回拨，两行都被标记。三家供应商同一截止、每页两行，第二行故障时全部未标，重试后只标前两行。回拨后第三家仍可交齐，说明保护仅覆盖**已提交标记**的批次。
+
+只读 GET、未扫页、标记事务提交前退出和未提交的写入拒绝都不能证明到期已持久化。时钟错误前跳可能造成提前关闭，应先核实时间来源，异常时暂停自动处理并人工对账。未验证主机调时、数据库整体回档、掉电、实际调度或跨机时钟一致性。
+
+参考 [SQLite 时间语义](https://www.sqlite.org/lang_datefunc.html)、[3.50.4 时钟实现](https://github.com/sqlite/sqlite/blob/version-3.50.4/src/date.c)、[事务](https://www.sqlite.org/lang_transaction.html)、[加列规则](https://www.sqlite.org/lang_altertable.html)与[加列测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/alter3.test)、[Python sqlite3](https://github.com/python/cpython/blob/v3.13.7/Doc/library/sqlite3.rst)、[Werkzeug 回环测试服务器](https://github.com/pallets/werkzeug/blob/3.1.9/src/werkzeug/serving.py)、[openpyxl 工作簿示例](https://openpyxl.readthedocs.io/en/3.1/tutorial.html)。
 
 <a id="cancel-archive"></a>
 

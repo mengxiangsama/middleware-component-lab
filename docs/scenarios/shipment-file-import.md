@@ -15,7 +15,7 @@
 | Spring multipart ＋ POI ＋ MySQL 单文件请求 | 应用约定每次只导入一份 XLSX；按实际文件数校验后才读表，避免两份只导入第一份。 | [HTTP 上传与落库实测](../../labs/poi-shipment-literal-id/README.md#multipart-single-workbook)：同名、异名双文件均 400 且不写库；有效单文件可重放。这个接口未验证多文件导入。 |
 | openpyxl ＋ SQLite 多文件整批登记 | 已暂存多份两列运单表，有独立分片清单，需要同批一次提交或全部撤销 | [本机真实文件与事务](#multi-file-batch)，可独立用于已暂存文件。 |
 | Werkzeug ＋ openpyxl ＋ SQLite | 单张工作簿传输中断，能固定原件和独立清单，内存能验完整表 | [按整块接续并单独登记](#byte-resume)，收齐后仍须验单。 |
-| Werkzeug ＋ openpyxl ＋ SQLite | 每个请求一份完整工作簿，跨重启保留收件进度 | [查缺仓与整批提交](#resume-workbooks)，要求稳定的分仓清单。放弃整批见[撤回未齐上传](#cancel-workbooks)。有收件期限见[自动关闭](#expire-workbooks)。 |
+| Werkzeug ＋ openpyxl ＋ SQLite | 每个请求一份完整工作簿，跨重启保留收件进度 | [查缺仓与整批提交](#resume-workbooks)，要求稳定的分仓清单。放弃整批见[撤回未齐上传](#cancel-workbooks)。有收件期限见[自动关闭](#expire-workbooks)，补扫发现到期后遇到时钟回拨见[到期标记](#clock-rollback)。 |
 | Werkzeug ＋ openpyxl ＋ SQLite | 同一次请求交齐两份小表，保留重复字段并在整批入库后返回回执 | [回环 HTTP 多表实测](#multipart-batch)，未联调 MySQL 多文件导入。 |
 | 先校验文件，不直接写生产数据 | 人工审批或格式不稳定；只确认能读到哪些字面值 | [POI 文本校验](../../labs/poi-shipment-literal-id/README.md)、[openpyxl 类型对照](../../labs/openpyxl-shipment-text-ids/README.md)，未写业务库 |
 | Go 逐票持久化 CSV 进度 | 不可变原件、确定模板，按解析器记录边界记字节进度 | [真实 CSV 重开续读](#go-csv-offset) |
@@ -158,6 +158,17 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 从仓库根在已装 [HTTP 依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt) 的 Python 3.11+ 环境执行 `python3 -B labs/openpyxl-shipment-text-ids/verify_expiry.py`。见[测试](../../labs/openpyxl-shipment-text-ids/verify_expiry.py)和[配置、核账与实测输出](../../labs/openpyxl-shipment-text-ids/README.md#expire-workbooks)。
 
 2026-12-16，macOS arm64，Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4 联调。末份等待写锁跨过期限，无需先补扫，分仓和整批请求均返回 409，最终一条取消记录、零暂存、零正式回执与明细。按时交齐则一张回执、四行八件。已验单次补扫和翻页，未验生产调度、时钟回拨或原号复用。
+
+<a id="clock-rollback"></a>
+## 分仓表补扫已经发现超期，回拨后怎么避免迟交入账？
+
+**解决什么业务问题？** 东仓交表后一直缺西仓。后台扫到超期却取不到原清单，时钟又退回截止前。只依赖当前时钟，西仓迟到的表仍可能完成整批登记。
+
+**建议怎么使用？** 业务认定补扫确认超期后不得重开时，在[固定期限](#expire-workbooks)上增加每批到期标记。锁内提交整页标记，锁外逐个取清单，复核通过才取消。这样会多一次写锁等待。若允许人工延期，改用[人工撤回](#cancel-workbooks)。一次能交齐则可用[单请求多表](#multipart-batch)。
+
+- SQLite 应用[可选迁移](../../labs/openpyxl-shipment-text-ids/expiry-seen.sql)后，现有[补扫入口](../../labs/openpyxl-shipment-text-ids/expire_uploads.py)还要传 `remember_due=True`。只迁移或只读 GET 都不会记录到期。缺清单或清理失败时保留暂存，恢复后按原清单重扫，不能清空进度复用原号。
+- Python 3.11+ 安装[HTTP 依赖](../../labs/openpyxl-shipment-text-ids/requirements-http.txt)，从仓库根运行 `python3 -B labs/openpyxl-shipment-text-ids/verify_clock_rollback.py`。见[接入与核账 SQL](../../labs/openpyxl-shipment-text-ids/README.md#clock-rollback)及[实际上传和故障断言](../../labs/openpyxl-shipment-text-ids/verify_clock_rollback.py)。
+- 2026-12-21，macOS arm64、Werkzeug 3.1.9、openpyxl 3.1.5、SQLite 3.50.4。真实回环 XLSX，隔离库注入时间回退。默认路径迟交返回 201，标记提交后同样迟交返回 409，零正式回执和明细。取清单时子进程退出，重扫仍能关闭。未标记的后页仍可能重新收件，未测主机调时、时钟前跳保护或生产调度。
 
 <a id="multipart-stream-owner"></a>
 

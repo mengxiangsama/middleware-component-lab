@@ -14,7 +14,7 @@ class SweepPage:
     next_cursor: tuple | None
 
 
-def _due_page(database, limit, after):
+def _due_page(database, limit, after, remember_due):
     """No write lock while looking up the original plans. Include ties in the cursor."""
     if type(limit) is not int or limit < 1:
         raise ValueError("positive limit required")
@@ -25,10 +25,26 @@ def _due_page(database, limit, after):
     if after is not None:
         sql += " WHERE (expires_ms,supplier,batch_id) > (?,?,?)"
     sql += " ORDER BY expires_ms,supplier,batch_id LIMIT ?"
-    with closing(sqlite3.connect(database.absolute().as_uri() + "?mode=ro", uri=True)) as db:
+    access = (write_transaction(database) if remember_due else
+              closing(sqlite3.connect(database.absolute().as_uri() + "?mode=ro", uri=True)))
+    with access as db:
+        if remember_due:
+            # Fail even on an empty page when the optional migration is missing.
+            db.execute("SELECT due_seen FROM shipment_expiry_deadline LIMIT 0")
         if db.execute("SELECT now_ms FROM shipment_expiry_time").fetchone()[0] is None:
             raise sqlite3.DatabaseError("expiry clock unavailable")
-        return db.execute(sql, (after or ()) + (limit,)).fetchall()
+        rows = db.execute(sql, (after or ()) + (limit,)).fetchall()
+        if remember_due:
+            # No second comparison to 'now': time may move backwards between statements.
+            # The write lock covers selection and marking, never the manifest lookup.
+            for row in rows:
+                changed = db.execute("""
+                    UPDATE shipment_expiry_deadline SET due_seen=1
+                    WHERE expires_ms=? AND supplier=? AND batch_id=? AND plan_digest=?
+                """, row).rowcount
+                if changed != 1:
+                    raise sqlite3.DatabaseError("failed to persist the entire expiry page")
+        return rows
 
 
 def expire_one(database, candidate, manifest):
@@ -45,8 +61,11 @@ def expire_one(database, candidate, manifest):
         return "EXPIRED" if close_if_due(db, target, received) else "NOT_DUE"
 
 
-def sweep_once(database, resolve_manifest, limit=50, *, after=None):
-    rows = _due_page(database, limit, after)
+def sweep_once(database, resolve_manifest, limit=50, *, after=None, remember_due=False):
+    """With expiry-seen.sql and remember_due=True, commit the page before resolving any plan."""
+    if type(remember_due) is not bool:
+        raise ValueError("boolean remember_due required")
+    rows = _due_page(database, limit, after, remember_due)
     results = {}
     for row in rows:
         key = row[1:]

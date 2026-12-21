@@ -335,7 +335,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 [单份发货表断点续传](../scenarios/shipment-file-import.md#byte-resume)按已验完整块重取偏移，SQLite 保留进度。见[第 51 块强停、补交和登记](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。
 
-[分仓表迟交与补扫](../scenarios/shipment-file-import.md#expire-workbooks)从首份有效表入库计时，重传不续期。原清单异常先保留，继续处理其余批次。见[回环 HTTP 与 SQLite 联调](../../labs/openpyxl-shipment-text-ids/README.md#expire-workbooks)。
+[分仓表迟交与补扫](../scenarios/shipment-file-import.md#expire-workbooks)从首份有效表入库计时，重传不续期。原清单异常先保留，继续处理其余批次。见[回环 HTTP 与 SQLite 联调](../../labs/openpyxl-shipment-text-ids/README.md#expire-workbooks)。 若时钟回拨后迟交仍被受理，查[哪些批次已提交到期标记](../scenarios/shipment-file-import.md#clock-rollback)。
 
 [两仓分次交发货表](../scenarios/shipment-file-import.md#resume-workbooks)时每次验一份，重启后查缺仓，收齐才登记。见[并发补交与提交失败恢复](../../labs/openpyxl-shipment-text-ids/README.md#resume-workbooks)。若决定[撤回未齐批次](../scenarios/shipment-file-import.md#cancel-workbooks)，按已确认的进度取消，保留原号以阻止两个入口重开。
 
