@@ -207,3 +207,24 @@ sh labs/nats-mysql-shipment-outbox/verify.sh --retire-all
 2026-12-21，OpenAI 托管 Linux x86_64；Python 3.12.16、MySQL 8.0.46（PyMySQL 1.1.2）、NATS Server 2.15.3（nats-py 2.13.0）、SQLite 3.55.0。[独立库演练](verify_retire_split.py)实测：计费事务在写回执前失败，账为 0；JetStream 重投后只记原票 6 件。故意略过 ACK 和回执镜像，发下一票使原消息被淘汰，源仍保留原件。即使错库提供原字节、或同身份测试库提供 60 件回执，都拒绝归档。重开正确计费库取得原回执后归档，迟到的重复消息仍只计 6 件；已归档但计费库缺凭据时不重新计费。仅证明两套隔离数据库与真实 Broker 的流程；未测进程强停、真实跨机鉴权、灾备回滚、保留期或调度。
 
 官方参考：[SQLite 事务](https://www.sqlite.org/lang_transaction.html)、[JetStream Stream 保留规则](https://docs.nats.io/nats-concepts/jetstream/streams)。
+
+## 发货发布失败后按票退避，不挡住其他仓
+
+**解决什么问题？** A 仓已经落库，但 JetStream 没有接收 A 仓主题的流；继续立刻重发只会让健康的 B 仓排队。让 A 仓这票单独退避，B 仓照常入账；反复失败的票保留原正文，修好路由后按原号补发。
+
+**怎么用？** 在现有待发表加 [重试字段和索引](retry-schedule.sql)，从 `未发送、未挂起、到达重试时间且未被有效租用` 的集合短事务领取。MySQL 保存原事件、租约代数和重试时间，JetStream 保证入流确认，消费侧 MySQL 用原事件号和事务 Inbox 去重。不把网络 I/O 放进领取事务。收到真实发布结果后，用票据里的事件号、发送者及租约代数更新；旧 Worker 不得推迟新一代或清掉新租约。延迟、租约和任何重试上限根据业务调整，不把挂起当成功。
+
+```bash
+# Linux x86_64 / macOS arm64，普通用户；需要 Python 3、curl 和依赖下载权限。
+bash labs/nats-mysql-shipment-outbox/verify.sh --retry-schedule
+```
+
+脚本启动独立 MySQL 8.0.46/InnoDB 和 NATS Server 2.15.3，依赖 PyMySQL 1.1.2、nats-py 2.13.0；用两个仓主题和各自的流，MySQL 写入库与投影库为同一实例内的两个 schema。代码见 [领取、记失败和原号补发](verify_retry_schedule.py)。
+
+1. A 仓发货 201（3×4 件）原事件入待发表；首次发布因无流返回 `NoStreamResponseError`。接手后旧一代的迟到失败更新 0 行。新一代确认同类失败，单独把 201 推迟至逻辑时刻 115。
+2. 115 之前补扫不会重领 201，B 仓 202 独立发布、消费并入账 12 件。到 115 时 201 再失败，挂起但不标已发送。
+3. 修复 A 仓流后，带原事件号和当前代数解挂；旧代数与重复解挂都不生效。发回原正文，最终 201、202 各入账 12 件；窗口内重发 201 返回原流序号。长窗口外的防重见本实验原入口。
+
+这里的“失败次数”只计当前租约成功记下的此类失败，不计进程崩溃或未收到确认的次数。生产要同时监控未发最老时间、已挂起票和长期只换代不结案的票。用统一数据库时钟给租期和重试定点；例子用逻辑钟只验证状态和边界，未验证真实调度、集群切主、生产流配置、流程审批或 MySQL 在线改表。网络超时或断线并不证明未入流，重发仍须使用原事件号和原正文，不能拿失败分类代替查账。
+
+官方资料：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[nats.py JetStream 示例](https://github.com/nats-io/nats.py/tree/main/examples)、[nats.py 缺失流的发布行为](https://github.com/nats-io/nats.py/issues/678)。

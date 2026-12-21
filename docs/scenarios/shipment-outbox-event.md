@@ -133,3 +133,13 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 **建议怎么使用？** 计费库把入账和原事件回执同事务写入。源仍保留待归档正文，按发货时的名单补查可信计费库，核对身份、原事件、票号和数量再镜像。在原回执查不到时继续保留或人工对账；真正未处理才考虑原号补发。两种下游本来同库时优先用[同库方案](#retire-all-projections)。
 
 运行 `sh labs/nats-mysql-shipment-outbox/verify.sh --retire-split`。2026-12-21 在托管 Linux 用 MySQL 8.0.46、JetStream 2.15.3 和独立 SQLite 3.55.0 实测回滚、重投、Broker 淘汰后补查、错库与错件数拦截，归档再重投仍计 6 件。已归档但本地回执缺失时停止自动计费。[命令和接入](../../labs/nats-mysql-shipment-outbox/README.md#retire-split-billing) · [三组件验证代码](../../labs/nats-mysql-shipment-outbox/verify_retire_split.py)。未接生产计费、真实跨机服务身份或灾备恢复。
+
+<a id="publisher-retry-schedule"></a>
+
+## A 仓流不可用时让 B 仓继续发货入账
+
+**推荐：MySQL 给失败票单独排重试时间，JetStream 负责发布和投递。** 把退避放进待发表，而不是让整个发送循环休眠或在网络调用期间持锁。用事件号、租约代数和发送者核对迟到失败；达到上限保留原件、挂起待处理。已使用 CDC 的项目应保留源位点和交付证据，不在同一链路另起一份独立发送计划。
+
+接在发货交易后的发送器：短事务领票 → 原事件号发布 → 按代数确认或延迟 → 事务 Inbox 入账 → ACK。路由恢复后按当前代数解挂，再发原号原正文。先检查 A 仓 `sent=0` 且挂起、B 仓已独立入账，再检查解挂后两票各 12 件并复查重投。不要以 PubAck 代替实际入账。
+
+运行 `bash labs/nats-mysql-shipment-outbox/verify.sh --retry-schedule`。2026-12-22 OpenAI 云端 Linux x86_64 联调 MySQL 8.0.46 和 JetStream 2.15.3，实际制造无匹配流、后建流恢复，并核对旧失败拒绝和两票入账；租期与退避用逻辑钟。见[运行与边界](../../labs/nats-mysql-shipment-outbox/README.md#发货发布失败后按票退避不挡住其他仓)、[重试字段](../../labs/nats-mysql-shipment-outbox/retry-schedule.sql)、[可运行验收](../../labs/nats-mysql-shipment-outbox/verify_retry_schedule.py)。未接实际仓、定时器、跨主机或线上集群。

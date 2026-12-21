@@ -287,6 +287,8 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 [发货 Outbox 与消费 Inbox](../scenarios/shipment-outbox-event.md)：MySQL 短租约发送与事务判重，核对 PubAck 未更新时重发及 Broker 去重窗口外的消息。见 [联调示例](../../labs/nats-mysql-shipment-outbox/README.md)。 另见[两个必达下游分别入账后归档](../scenarios/shipment-outbox-event.md#retire-all-projections)。 计费分库见[按原回执补登记](../scenarios/shipment-outbox-event.md#retire-split-billing)。 [改址后的提醒](../scenarios/shipment-address-snapshot.md#destination-jetstream-wakeup)只带发货号和版本，由 MySQL 核对当前地址。
 
+[发货待发事件按票退避](../scenarios/shipment-outbox-event.md#publisher-retry-schedule)：某仓主题无流时，只推迟这一票；其他仓继续投递，修好后以原事件号补发。
+
 [发布后被保留上限淘汰](../scenarios/shipment-outbox-event.md#receipt-retirement)时，从保留的 SQL 正文补发，核对业务 Inbox 才归档。
 
 [关单告警处理器离线](../scenarios/order-unpaid-timeout.md#advisory-store)时，预建文件流留存耗尽事件。确认仍是原流才能按序号查证。需要保留处理进度时，[在 MySQL 写工单后再确认](../scenarios/order-unpaid-timeout.md#incident-ticket)。同号异文阻塞消费时可选[保留冲突原文后继续投递](../scenarios/order-unpaid-timeout.md#ticket-conflict)。[缺少事件 ID 或正文损坏](../scenarios/order-unpaid-timeout.md#unidentified-alert)时，流名不复用可按归档位置留证，见[重投与积压恢复实测](../../labs/nats-mysql-order-timeout/README.md#unidentified-alert)。[原消息缺失与独立补扫实测](../../labs/nats-mysql-order-timeout/README.md#advisory-store)。

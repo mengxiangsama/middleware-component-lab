@@ -13682,5 +13682,18 @@
       "labs/postgres-dock-slot-exclusion/swap.py",
       "labs/postgres-dock-slot-exclusion/verify_swap_receipt.py"
     ]
+  },
+  {
+    "question": "A 仓 JetStream 没有匹配的流，怎么单独退避而让 B 仓照常发货入账，修好后按原号补发？",
+    "index_cues": [
+      "A仓流不存在时B仓继续发货入账"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-mysql-shipment-outbox/retry-schedule.sql",
+      "labs/nats-mysql-shipment-outbox/verify_retry_schedule.py"
+    ]
   }
 ]
