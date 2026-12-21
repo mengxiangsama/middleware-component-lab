@@ -7489,3 +7489,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.5.0。[命令与关键输出](../labs/duckdb-shipment-csv-rejects/README.md#zero-release) · [发布逻辑](../labs/duckdb-shipment-csv-rejects/manifest.py) · [退出恢复断言](../labs/duckdb-shipment-csv-rejects/verify_zero.py)。合成 CSV 与封账输入，真实文件库。提交前退出仍见第 1 版 1 票。提交后直接退出，按明细仍会读到旧版，按回执正确读到第 2 版 0 票。原证重试不增行，复用审批号被拒。第 3 版 4 票 11 件不受迟到零票影响。只测单发布者新库，未验审批来源、旧库迁移、并发写入、掉电或实际交运。
 
 **回归、检索与清理**　最小调用、总量检查、逐票核对和零票测试通过，脚本均回归普通与优化模式。Skill 格式和链接检查通过，61 个场景、1314 条检索标注通过。按流程抽查 10 个问题，另确认仅有总件数不能证明逐票归属。未安装或调用客户端 Skill。进程已退出，CSV、文件库、对照副本、虚拟环境和安装包已清理，未创建 Docker 资源或 JAR。
+
+## 2026-12-21 16:00（北京时间）· 支付日报双进程与发布恢复
+
+**选题与方案**　已有单发布者及封账验证，需补定时和人工补算并发。一个 Linux 主机的所有发布入口共用稳定文件锁；在锁内使用原清单和表 UUID 判断是否继续，不把 EXCHANGE 原子当成整套流程互斥。场景、组件及待办已更新。
+
+**实际验证**　托管 Linux x86_64、Python 3.12.16、ClickHouse Server 22.8.5.29。运行 `sh labs/clickhouse-payment-rollup/verify-publishers.sh`；原 `verify.py` 以 chDB 4.0.2（引擎 25.8.2.1）回归通过。旧版保持 1200 分；批 2 计划后强停，竞争作业先忙再因原计划未完成暂停，原批继续到 1500。批 3 撤销、EXCHANGE 返回后强停，复跑识别在用 UUID，晚到旧批均拒绝；保留 0 分。未验跨机、服务端掉电、HTTP 在途失败、生产上游和性能。
+
+**Skill、清理与发布**　格式、项目发现正反检查、61 场景 / 1315 条检索案例通过，未调用模型。ClickHouse 和发布子进程退出，本轮下载、解包、私有 chDB 依赖和临时库已清；无 Docker 或新增 JAR，未动共享缓存。为验证通过内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/83deaecd2e2c295cb5c75c805cda6b722237d2fc)。
