@@ -7622,3 +7622,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测与边界**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。[命令与输出](../labs/sqlite-freight-rate-cardinality/README.md#freight-manifest) · [发布函数](../labs/sqlite-freight-rate-cardinality/freight.py) · [文件库断言](../labs/sqlite-freight-rate-cardinality/verify_manifest.py)。三种坏批均被拦下，保留 1200/0/300 分，补齐后发布 900/0/400 分。双连接实测取写锁和提交两处忙，回滚后可重验。子进程在第二票写入前和提交后直接退出，重开分别见旧版和新版。仅验本机单批合成数据，未验真实账单、两端共同缺票、跨批防回退或旧库在线迁移。
 
 **回归、检索与清理**　[原费率断言](../labs/sqlite-freight-rate-cardinality/verify.py)和新增 12 项在普通与优化模式均通过，文档命令已运行。七个隔离错误副本分别省略缺票、多票、档位、重复、写后核对，或改错分组和取锁时机，均未通过相应用例。Skill 格式、链接、62 个场景及 1358 条标注通过。演练 9 问，另查真实承运冲正仍无匹配。未安装或调用客户端 Skill。测试进程已退出，临时库及隔离副本已清理，无本轮 Docker 资源或 JAR。
+
+## 2026-12-21 23:00（北京时间）· 心跳仍在宽限内的误关单回归
+
+- 选题：22 点例程等待旧告警退出和心跳过期，但不判两者顺序，也不关工单。补齐“先收到恢复且上一条心跳仍有效”的窗口和证据校验。[场景与入口](scenarios/order-service-monitoring.md#watchdog-closure-grace)。
+- 环境：OpenAI 托管 Linux amd64，Prometheus 3.16.0、Alertmanager 0.35.0、SQLite 3.55.0、CPython 3.12.16。执行 `python3 -B labs/alertmanager-webhook/verify_watchdog.py --closure` 及默认回归；真实回环通知和只读指标探测，SQLite 作本地工单。
+- 结果：强停后真实 resolved 在最后心跳后 2.88 秒到达，早于 12 秒宽限，目标仍 503、工单未关。心跳过期和重启后依旧保持原单，错误目标的 200 不算；目标实际 200 后匹配新探测只关一次，复发工单仍不受旧通知/旧探测影响。默认回归通过。未验证生产探测、多目标身份重用、接收端重启与真实工单平台。[官方分组和 Webhook](https://prometheus.io/docs/alerting/latest/configuration/)。
+- Skill 格式、发现和目录问法/证据检查通过；无用户客户端或模型调用。
+- 清理：两个服务、临时工单/TSDB 和下载发行包均已清理；无新增 JAR、无 Docker 镜像，未动共享缓存。检出留到远端核对后清除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bda9ad4cff30335c68e74f459c749bf53f753267)。
