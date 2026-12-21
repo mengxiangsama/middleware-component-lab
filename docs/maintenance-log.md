@@ -7672,3 +7672,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [命令与输出](../labs/zookeeper-order-limit-watch/README.md#stale-edit) · [三会话断言](../labs/zookeeper-order-limit-watch/GuardedEdits.java)。macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7 真实单节点。原 Watch 与删建回归通过。下载超时调整后默认下载和本地发行包均通过。错误包和四组错误代码均触发检查。方案要求管理节点不被重置、所有写者遵守协议。仅在进程内判定接单，未验线上 ACL、集群、会话故障或真实订单。
 - Skill 格式与链接通过。63 个场景、1387 条目录用例通过。演练六个新问题，回查旧配置重建、库存主备重发和运费漏票，跨机累计占用按缺口处理。未安装或调用客户端。
 - Java 进程和回环服务已退出。已清理发行包、临时 JAR、编译输出、快照、事务日志和对照目录。未操作 Docker 资源。推送核对和独立检出清理另记本轮活动。
+
+## 2026-12-22 02:00（北京时间，Mac）· 分片都在线，为什么库存报表还能漏掉 48 个 SKU？
+
+- [场景与选型](scenarios/clickhouse-product-current-version.md#report-limits) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca771032b68d1130c21f5f244e20c88d03442143)。原查询能防止跳过不可用分片，却无法阻止账号允许的部分聚合。现在[全局查询](../labs/clickhouse-distributed-product-final/reconcile.sql)保留数值上限，超限抛错。[发布入口](../labs/clickhouse-distributed-product-final/publication.py)再按独立、同一时点的清单核对商品和最高版本，默认读取留存历史。
+- [复现命令与证据](../labs/clickhouse-distributed-product-final/README.md#report-limits) · [两片断言](../labs/clickhouse-distributed-product-final/verify_limits.py)。在本机隔离的两个 ClickHouse 22.8.21.38 实例上两次复现旧查询成功但只返回 17/65 个 SKU，合计 23 件，无待核对项。具体漏项随处理顺序变化。新查询在原始表和替换表两条路径分别触发分组、读取、叶节点读取、排序、结果五类限制，均保留上批 64 件。恢复足够的分组预算后，同批重读和重试都得到 71 件。另核对真零放行、同版冲突拦截，默认和物化视图修复回归通过。
+- 测试用合成封账清单和内存接收表。未验证生产同步水位、持久化发布和超时触发。另做 Python 校验器合成输入检查。Skill 格式与链接、63 个场景及 1394 条目录用例通过。按检索流程演练 6 个新问题，回查逐片修复、库存主备重试和门店配置重建，未安装或调用客户端。
+- 本轮 7 个临时容器均已移除，测试进程和临时文件已清理。复用本机原有镜像，镜像、容器、网络、卷清单与基线一致。
