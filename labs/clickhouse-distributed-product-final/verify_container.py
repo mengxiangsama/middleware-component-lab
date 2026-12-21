@@ -13,12 +13,14 @@ from verify_shards import run, server_config
 
 
 class Coordinator:
-    def __init__(self, container):
+    def __init__(self, container, *, threads=2, options=()):
         self.container = container
+        self.threads = threads
+        self.options = options
 
     def query(self, sql, format=None, params=None):
         args = ["exec", self.container, "clickhouse-client", "--host=127.0.0.1", "--port=19000",
-                "--max_threads=2", "--output_format_json_quote_64bit_integers=0"]
+                f"--max_threads={self.threads}", "--output_format_json_quote_64bit_integers=0", *self.options]
         if format:
             args.append(f"--format={format}")
         args.extend(f"--param_{key}={value}" for key, value in (params or {}).items())
@@ -52,11 +54,14 @@ def exercise(right):
     if sys.argv[1:] == ["--repair"]:
         from verify_repair import check_repair
         check_repair(left, right)
+    elif sys.argv[1:] == ["--limits"]:
+        from verify_limits import check_limits
+        check_limits(left, right)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in ([], ["--repair"]):
-        raise SystemExit("usage: verify_container.py [--repair]")
+    if sys.argv[1:] not in ([], ["--repair"], ["--limits"]):
+        raise SystemExit("usage: verify_container.py [--repair|--limits]")
     if not __debug__:
         raise SystemExit("run without -O to keep checks enabled")
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):

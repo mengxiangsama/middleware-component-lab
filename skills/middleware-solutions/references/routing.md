@@ -73,6 +73,7 @@
 | 商品库存写入报错，原始表已有行而物化视图目标表没变，或补了一片后总数相等 | [逐片查漏与库存补写](../../../docs/scenarios/clickhouse-product-current-version.md#projection-repair) | 先确认两片原始输入齐全、同一截止点、已停写且只有一个修复者。全局总数和本地逐项一致性分开查。未验证在线跨片原子修复。 |
 | 库存同版在售和删除矛盾，合并后不再报冲突，或标记异常却显示在售 | [保留事件复核同版冲突](../../../docs/scenarios/clickhouse-product-current-version.md#retained-stock-evidence) | 核对原始事件是否仍可读。待核的 SKU 阻止发布完整总数。缺少全部原始来源时不能还原被替换的行。 |
 | ClickHouse FINAL 报错，或仍看到旧库存和删除前商品 | [跨分片商品当前版本](../../../docs/scenarios/clickhouse-product-current-version.md) | 先核本地引擎、ORDER BY、实际分片路由；与箱子历史分类和 Redis 读侧缓存分开。 |
+| 库存表换账号后少算，分片都在线且没有冲突，或者报表遇 158、396 | [全量报表与查询限额](../../../docs/scenarios/clickhouse-product-current-version.md#report-limits) | 核对超限策略、独立 SKU 版本清单和同一水位。原始表与目标表本身不一致时先看[逐片修复](../../../docs/scenarios/clickhouse-product-current-version.md#projection-repair)。 |
 | Redis 挂了要不要重新登录、连接正常但鉴权超时、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) · [超时与查空](../../../docs/scenarios/login-session-availability.md#read-timeout) | 按登录、鉴权、退出区分处理。发货 Worker 的 Redis Streams 超时另查[任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。Spring 停库与 Python 读取超时各有独立的验证范围。 |
 | 退出成功后恢复旧快照，能否让另一台设备继续登录 | [已退出会话与旧 RDB](../../../docs/scenarios/login-session-availability.md#stale-rdb) | 核对快照和撤销时间。单机当前表能逐会话核对，两库一起回退仍会放行。区分查空、存储异常与页面缓存。 |
 | 登录退出收到 204，切主后旧凭据又能登录，或切换后新登录消失 | [Sentinel 切主与会话撤销](../../../docs/scenarios/login-session-availability.md#sentinel-failover) | 先核实是新主缺少删除还是缺少创建。查同机当前表、客户端实际连接和旧键有效期。未测多主机各自持表时的撤销同步。单连接响应丢失则查[响应丢失](../../../docs/scenarios/login-session-availability.md#response-loss)。 |

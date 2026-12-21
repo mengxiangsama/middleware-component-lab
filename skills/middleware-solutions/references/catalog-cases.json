@@ -13284,5 +13284,93 @@
         "store-order-limit-reload"
       ]
     }
+  },
+  {
+    "question": "库存两片都正常，也没有冲突，为什么 ClickHouse 报表只算出 23 件？",
+    "index_cues": [
+      "两片在线库存只算出23件"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/verify_limits.py"
+    ]
+  },
+  {
+    "question": "同一批库存，换报表账号 GROUP BY 就少了商品，如何让超限停发？",
+    "index_cues": [
+      "库存分组超限仍成功"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/reconcile.sql"
+    ]
+  },
+  {
+    "question": "库存总数没变，清单漏了库存为零的商品或删除行也要拦吗？",
+    "index_cues": [
+      "库存清单少真零或删除行"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/publication.py"
+    ]
+  },
+  {
+    "question": "SKU 个数和上次一样，但该下架的商品版本还停在昨天，怎么防止发错库存？",
+    "index_cues": [
+      "库存清单同样65项但版本落后"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/publication.py"
+    ]
+  },
+  {
+    "question": "库存看板报 ClickHouse 158 或 396 后怎么恢复，能把前半段接着算吗？",
+    "index_cues": [
+      "库存报表158或396整批重读"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/verify_container.py"
+    ]
+  },
+  {
+    "question": "库存清单版本都对上了，同版有一条删除一条在售，能发总数吗？",
+    "index_cues": [
+      "库存版本清单相同仍有删除冲突"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/README.md"
+    ]
+  },
+  {
+    "question": "没有源库回执，只从这次受限查询再抄一份清单，能证明所有 DTS 事件都已到齐吗？",
+    "index_cues": [
+      "从同次受限库存查询自行证明来源水位"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "库存分组超限仍成功"
+      ],
+      "scenarios": [
+        "clickhouse-product-current-version"
+      ]
+    }
   }
 ]

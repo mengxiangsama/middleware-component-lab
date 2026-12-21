@@ -22,4 +22,7 @@ SELECT shop_id, sku_id, chosen_version,
 FROM latest
 ORDER BY shop_id, sku_id
 SETTINGS skip_unavailable_shards = 0, optimize_skip_unused_shards = 0,
-         distributed_group_by_no_merge = 0
+         distributed_group_by_no_merge = 0,
+         read_overflow_mode = 'throw', read_overflow_mode_leaf = 'throw',
+         group_by_overflow_mode = 'throw', sort_overflow_mode = 'throw',
+         result_overflow_mode = 'throw', timeout_overflow_mode = 'throw'

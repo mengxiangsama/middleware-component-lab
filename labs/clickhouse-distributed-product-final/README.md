@@ -10,7 +10,7 @@
 2. **让同一行认同一个键。** [本地表 DDL](local.sql) 使用 `ReplacingMergeTree(event_version) ORDER BY (shop_id,sku_id)`，库存、名称、价格、版本、删除标记都不要放进稳定标识；实际业务如果按仓库分别存库存，仓库号应纳入完整身份。本例的删除记录是独立字段 `deleted=1`，由应用在选完最新版本后检查，不假定是实际 DTS 某个字段，也不依赖新版引擎的删除参数。
 3. **让未来写入落到固定分片。** 两个权重相同的实验分片用 `Distributed('fixture','default','product_local',sku_id)`；正式系统可对完整稳定身份做稳定映射或哈希，且要核实采集端真的走它。确认相同 SKU 的后续版本同片，再用分片本地查询检查；分片数量或权重变化、历史版本迁移都是独立工作。例程用显式本地写入构造已散片的历史，不靠随机路由碰运气。
 4. **历史尚有完整来源时先做全局对账。** [对账 SQL](reconcile.sql) 默认读取两片替换表中仍可见的版本。原例暂停了合并，同片同版冲突需要[保留输入再对账](#retained-stock-evidence)。不要预先筛掉删除行，在 `(shop_id,sku_id,event_version)` 先核对行内容，再按稳定键取最大源版本。只用确认是同一行的库存和删除状态；来源版本并列且内容不同标 `CONFLICT`（待核对），不能靠 `argMax` 随意取一个。相同版本相同字段的重复件不再计数。本例只用库存和删除两列，正式对账纳入所有决定业务结果的字段。不要把跨片聚合改回各片先求和，不要跳过不可达分片。
-5. **把已知合计与待核对分开。** 最后按状态只合计 LIVE；有冲突、删除标记非法或读取范围不完整时，不对外标成准确完整库存。若本地合并或清理已删掉必要的版本/删除记录，对账 SQL 找不回；用权威 MySQL 源或完整回放来源按同一水位重对。不要用报表结果替代交易库存扣减。
+5. **把已知合计与待核对分开。** 最后按状态只合计 LIVE；有冲突、删除标记非法或读取范围不完整时，不对外标成准确完整库存。若本地合并或清理已删掉必要的版本/删除记录，对账 SQL 找不回；用权威 MySQL 源或完整回放来源按同一水位重对。不要用报表结果替代交易库存扣减。分片在线且没有争议时也要检查[查询超限与清单是否完整](#report-limits)。
 
 ## 运行与核对
 
@@ -127,3 +127,56 @@ PASS after physical merge: rows 5/5 -> 3/3, retry=0/0, stock=17, deletion preser
 - 仅验证上述单写者、受控输入与错误类型。未验证实时采集、复制、在线并发补写、业务权限或跨片事务。若输入水位或拓扑不可信，先停止发布并核对源数据。
 
 [物化视图写入机制](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/create/view.md) · [约束语法](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/statements/alter/constraint.md) · [写入链实现](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/src/Processors/Transforms/buildPushingToViewsChain.cpp) · [返回业务场景](../../docs/scenarios/clickhouse-product-current-version.md#projection-repair)
+
+<a id="report-limits"></a>
+## 两片都在线，库存从 71 件少算成 23 件，为什么没报错？
+
+**解决什么业务问题？** 报表账号为控制资源给分组数设了上限，还允许超限后只聚合一部分键。两片数据都齐全，查询返回成功，没有任何冲突行，仍可能漏掉商品。下游只对返回的行求和，看不到根本没返回的 SKU。
+
+**建议怎么用？** 对外发布准确库存时，在[全局对账 SQL](reconcile.sql)中指定超限抛错，并在发布前与独立、同一截止时点的 SKU 版本清单比对。查错或试算可以看部分数据，不能把试算当作完整报表。若问题出在物化视图漏写，先查[逐片修复](#projection-repair)。若同版冲突已被合并掩盖，先查[原始事件](#retained-stock-evidence)。
+
+### 从配置到发布
+
+1. 冻结店铺本批输入。由权威来源给出 `(shop_id, sku_id, highest_event_version)` 列表，包含售罄商品和删除记录。同一 SKU 只能有一项。不能从本次受限查询再生成一份清单自证完整。仅有件数或行数同样不够。
+2. 原始事件经本地 `MergeTree` 留存，物化视图派生 `ReplacingMergeTree`。协调端用 `Distributed` 跨片选版本。[查询封装](verify_shards.py)默认的替换表适合能保证同版同内容的场合。[发布入口](publication.py)则默认 `history=True`，从原始记录检查同版争议。清单只核对身份和版本，不能发现同版本被改了内容。
+3. 查询保留账号原有数值上限，显式把读取、叶节点读取、分组、排序、结果和超时的溢出策略设为 `throw`。避免 `group_by_overflow_mode=any` 丢弃后续新键，或 `break` 提前结束。若用户配置禁止覆盖设置或服务器拒绝执行，应暂停发布并核对配置。
+4. 在报表作业完成查询和校验后再调用发布接口。需要支持 `query(sql, format, params)` 的客户端，按[双实例入口](verify_container.py)关闭 JSON 的 64 位整数引号。下面代码从实验目录导入，`left` 是协调端，`sealed_rows` 来自独立封账清单。
+
+```python
+from publication import stock_for_publication
+
+total = stock_for_publication(left, shop_id=73, manifest=sealed_rows)
+# 正常返回后才能交付。total 可以为 0。
+```
+
+清单错店、重复、空白、缺键、多键、版本不符、同版冲突或非法状态均阻止发布。无商品的空批次必须另有完整性证据，本入口拒绝直接当零。非空清单中确认在售的数量为零、其余均删除时，可返回 0。
+
+调用方要处理查询失败、传输异常以及输入和清单校验错误。禁止将失败转为 0、使用已收到的前半段或覆盖上一版。保留上一版时要标注旧时点和本次失败。核实分片、水位、报错设置和资源预算后，从头读同一批。若已切换到新水位，重新取配套清单。读操作可以重试，外部发布的幂等和并发控制另行实现。
+
+### 复现命令与证据
+
+使用 Python 3.9+、本机 Docker Unix socket 和已有 `clickhouse/clickhouse-server:22.8` 镜像。从仓库根目录执行。每条命令独立创建随机名称的隔离容器，内有两个真实服务实例，各一片单副本，仅用容器内回环，无宿主端口。`--limits` 先跑原来的版本和合并用例，再用独立的店铺数据验证限额。第二条回归物化视图修复。故障设置只随实验客户端进程传入。
+
+```sh
+python3 -B labs/clickhouse-distributed-product-final/verify_container.py --limits
+python3 -B labs/clickhouse-distributed-product-final/verify_container.py --repair
+```
+
+2026-12-22，macOS 26.5 arm64、Docker Desktop 27.3.1、Linux arm64 容器、ClickHouse 22.8.21.38、Python 3.13.7。[数据、两片断言与接收表](verify_limits.py)的第一批包含 64 个各有 1 件的商品及一个真零商品。第二批把 SKU 1 改为 7，删除 SKU 2，把 SKU 3 改为 3，总数应为 `64 + 6 - 1 + 2 = 71`。核对 `--limits` 退出码为 0，并查看以下输出节选。
+
+```text
+PASS baseline: 65 SKUs, batch 1=64, batch 2=71 including a deletion and a live zero
+CONTROL any: query succeeded, SKUs=17/65, total=23, pending=0
+PASS manifest: partial, stale, missing zero/delete, empty, duplicate and wrong shop blocked
+PASS projection: group/read/leaf=158 sort/result=396, only batch 1 retained
+PASS history: group/read/leaf=158 sort/result=396, only batch 1 retained
+PASS recovery: SKU 2 deleted, SKU 65 live zero, full reread=71, receipts=1:64,2:71
+PASS same-version deletion conflict blocked, confirmed live zero + deleted=0
+```
+
+- 反例用旧 SQL、`max_rows_to_group_by=2` 和 `group_by_overflow_mode=any`。本次得到 17 个 SKU、23 件，`pending=0`。ClickHouse 按块检查，实际截断位置会变化。用例要求旧查询确实漏行且总数错误，不要求每次恰好 17 行。
+- 同样的小额度下，原始表与替换表的分布式入口都拒绝近似结果。分组、读取、叶节点读取各报 158，排序和结果行数各报 396。错误码只对应本次版本和设置，排查要看具体错误信息。超时策略同样已设为抛错，本次未注入超时。
+- 在本例把分组数预算设为 200 后，逐 SKU 核对两条路径，确认删除和真零，重读仍为 71。再追加同版删除冲突，即使版本清单匹配，也没有交付第三批。`Memory` 接收表只证明本次成功交付的批次和件数，未验证持久发布、故障切换或外部看板。
+- 只使用受控输入。清单由测试数据独立给定，未接真实 DTS 或生成上游水位证明。逐项比较需要相应内存，大店铺分段与并发更新尚未验证。
+
+官方资料见 [22.8 限额定义](https://raw.githubusercontent.com/ClickHouse/ClickHouse/v22.8.21.38-lts/docs/en/operations/settings/query-complexity.md)、[聚合超限处理](https://raw.githubusercontent.com/ClickHouse/ClickHouse/v22.8.21.38-lts/src/Interpreters/Aggregator.cpp)和[分布式聚合对照用例](https://raw.githubusercontent.com/ClickHouse/ClickHouse/v22.8.21.38-lts/tests/queries/0_stateless/00224_shard_distributed_aggregation_memory_efficient_and_overflows.sql)。

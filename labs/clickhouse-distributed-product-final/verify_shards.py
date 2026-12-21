@@ -100,7 +100,8 @@ def reconcile(db, *, shop_id=1, history=False):
         sql = sql.replace("FROM products_stable", "FROM products_history")
     records = rows(db, sql, shop_id=shop_id)
     result = {r["sku_id"]: (r["chosen_version"], r["live_stock"], r["state"]) for r in records}
-    assert len(result) == len(records), "duplicate SKU in reconciled shop"
+    if len(result) != len(records) or any(r["shop_id"] != shop_id for r in records):
+        raise ValueError("duplicate SKU or unexpected shop in reconciliation")
     return result
 
 
