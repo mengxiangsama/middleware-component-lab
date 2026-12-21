@@ -7530,3 +7530,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - Skill：格式、受控发现及目录问法与证据引用检查通过；不是模型实际调用或用户客户端安装。
 - 清理：Docker 不存在、未下载镜像，JAR 基线无新增。测试 MySQL 进程及一次性实例已退出并清除，专用发行包和 Python 驱动已删除；未触碰任何共享缓存。独立检出留到远端核对后移除。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ba43e3441443ed0ca7a83f8efae8488c3fd8808b)。
+
+## 2026-12-21 18:00（北京时间，Mac）· 宽车首次预约，首选月台中途检修能自动选备选吗？
+
+**选题与价值**　[单台选位](scenarios/dock-slot-booking.md#fixed-bays)和[按原单改派](scenarios/dock-slot-booking.md#bay-transfer)都要求指定月台。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/db9b9deb85718ec2345e686b1044245b2aec9dce)补上[一个请求内按偏好选择月台](scenarios/dock-slot-booking.md#preferred-docks)。统一顺序锁全部候选，按司机顺序检查整段位置，分别保存原回执和当前占位。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[命令和核对查询](../labs/postgres-dock-slot-exclusion/README.md#preferred-docks) · [并发断言](../labs/postgres-dock-slot-exclusion/verify_preferred.py)。B 检修一分钟则选 A，后续改派 B，重试原号仍回 A。两车争 B，先占者提交则第二辆选 A，回滚则第二辆选 B。同号换序拒绝，55P03 不留回执，23514 结果写入失败整笔回滚。只验单库合成预约，未接门禁、候补或已约车辆自动迁移。
+
+**回归、检索与清理**　首次下载超过 60 秒，调整超时后联网跑通。另验指定本地包、错误包拒绝、默认及当地时间全套、文档 Python 与 SQL。倒序加锁、排序后判重和按当前台重放三个错误副本均被检出。合入远端跨日限购取消记录后检查 Skill 格式、链接、61 个场景和 1328 条标注，演练 8 问并确认候补迁移无匹配。未安装或调用客户端 Skill。隔离实例已停，临时库、JAR、驱动和副本已清，无本轮 Docker 资源。
