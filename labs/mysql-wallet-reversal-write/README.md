@@ -79,3 +79,35 @@ sh labs/mysql-wallet-reversal-write/verify.sh --shared-balance
 3. x86_64 Linux、Python 3/PyMySQL 1.1.2，运行 `sh labs/mysql-wallet-reversal-write/verify.sh --receipt`。脚本起真实隔离 MySQL 8.0.46/InnoDB/TLS 及本机 HTTP。
 
 2026-12-15 实测：A 在 1000 时收到拒绝。返还 8000 后重发 A，仍拒绝并保留 9000。样例的新确认 B 两次遇到真实 HTTP 断开：第一次写入前断开且没有回执，第二次用原 B、提交后未回包，权威查询显示成功；重放原 B 保持 2000，只扣一次。另验改额冲突和其他钱包无记录。断开点是夹具人为控制；未测试生产网关、真实权限、数据库提交断线、回执回收或多机部署。参见 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="approved-partial"></a>
+
+## 同一笔积分兑换分次撤销，累计不能超过原扣账
+
+**解决什么？** 一笔兑换实扣 8000 积分，可以按获批子单分次退。A 获批 5000、B 获批 4000，即使两人分别批准，也不能最终返 9000，更不能因为重试再返一次。
+
+**怎么用？** 仅在业务明确允许部分返还时采用[独立表结构](partial.sql)。MySQL 同时保留原扣账与已返累计、批准子单，以及已入账子单。子单以「钱包＋原扣账＋子单号」唯一，金额只取可信批准，调用方提供的金额只能用于一致性核对。多个子单共享同一原扣账锁，而不是靠每个子单自己的防重标记守住总额。只有一次全退的业务继续用上面的全额方案。
+
+1. 经授权的返还服务先按钱包和原扣账锁行；已有子单回执，同额原样返回，改额拒绝。没有回执时才核对同钱包、同原扣账的批准单。样例的审批先存在且不可变；实际审批可撤销时，需要定义与入账的同锁裁决。
+2. 条件更新累计、添加子单入账流水、按增量更新可用余额，一次提交：
+   ```sql
+   UPDATE partial_debit SET returned = returned + ?
+   WHERE wallet_id = ? AND debit_id = ? AND units - returned >= ?;
+   ```
+   条件不满足不写回执或余额。任一步失败回滚整条事务。不要把全额旧入口接在另一套额度上继续写同一数据：旧账迁移前应核清原流水、每个已入账子单及累计，并停用绕过共同额度的写入。
+3. 调用结果不确定时，按原子单查回执或同号重试，不另创子单。排查时按原扣账核对子单 sum、累计和钱包增量；禁止用当前商品价推断应返。一样的原扣账号在不同钱包可以存在，不跨钱包采信审批。
+
+```sh
+sh labs/mysql-wallet-reversal-write/verify.sh --partial
+sh labs/mysql-wallet-reversal-write/verify.sh
+```
+
+依赖与包同上。[代码与断言](verify_partial.py) · [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [CHECK 约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)。
+
+| 2026-12-21 OpenAI 托管 Linux x86_64 / MySQL 8.0.46 / Python 3.12.16 / PyMySQL 1.1.2 | 实测 |
+| --- | --- |
+| 原扣 8000，余额 1000；A 返 5000，B 同一原单返 4000 | B 真实等待 A 的原扣账行，随后因只剩 3000 拒绝；累计 5000，余额 6000 |
+| C 返 3000，三处写入后提交前故障 | 累计、流水、余额全回滚；同号重试成功后累计及流水合计 8000，余额 9000 |
+| 满额后重放 A/C；A 改额、无批准或其他钱包错额 | 已入账原额不再增加；其他不入账。另一钱包余额仍 2000 |
+
+这里是合成审批和同库 InnoDB 写入，未验证生产或旧数据迁移、真实审批系统、数据库提交断线、跨库对账、实际扣分 API。

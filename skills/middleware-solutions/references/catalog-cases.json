@@ -12726,5 +12726,20 @@
       "labs/mysql-order-discount-allocation/verify_discount_audit.py",
       "labs/pandas-effective-price-at-order/discount_audit.py"
     ]
+  },
+  {
+    "question": "兑换扣了8000积分，业务允许两个子单分开返还，5000和4000同时提交怎么保证不超退？原号重试呢？",
+    "index_cues": [
+      "积分分次撤销子单防重",
+      "部分返还累计不能超过原扣账",
+      "两张批准子单并发超退"
+    ],
+    "scenarios": [
+      "wallet-redemption-reversal"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-reversal-write/verify_partial.py",
+      "labs/mysql-wallet-reversal-write/partial.sql"
+    ]
   }
 ]
