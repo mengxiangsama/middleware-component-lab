@@ -7546,3 +7546,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、Werkzeug 3.1.9、openpyxl 3.1.5。[命令与核账](../labs/openpyxl-shipment-text-ids/README.md#clock-rollback) · [回环上传与故障断言](../labs/openpyxl-shipment-text-ids/verify_clock_rollback.py)。实际上传 XLSX，在隔离库注入时钟回退。旧路径与只迁移均返回 201，标记后迟交返回 409。清理失败 503 保留暂存和标记，取清单时子进程退出后重扫可恢复。后页未标记的第三家仍可提交。未改主机时间，未验时钟前跳、生产调度、掉电或跨机恢复。
 
 **回归、检索与清理**　新增 9 项各跑三次，原 68 项通过，另验文档 Python 片段与 SQL。三个错误副本分别重读时钟、忽略标记、逐行提交，均被发现。Skill 格式、链接、61 个场景及 1332 条标注检查通过，演练 8 问并核对原号复用仍无匹配。未安装或调用客户端 Skill。测试进程已退出，回环端口已释放，临时库、文件、虚拟环境和副本已清理，无本轮 Docker 资源或 JAR。
+
+## 2026-12-21 19:00（北京时间）· 搜索索引已写、发布进程强停后的补扫
+
+- 选题：此前只注入任务失败或写进度前异常，补齐真实发布进程强停和已确认不重发的边界。[标题搜索场景](scenarios/product-title-search.md#mysql-title-worker-crash)、Meilisearch 组件目录及 Skill 互相可达。
+- 环境：OpenAI 托管 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46（回环 TLS）、Meilisearch 1.58.0（回环 HTTP）；均为一次性实例。运行 `sh labs/meilisearch-storefront/verify-mysql-projection.sh --worker-crash` 和不带参数的原真库搜索、过滤、排序及补扫回归。
+- 结果：v2 任务成功而进度仍 v1，实发 SIGKILL 后恢复为同一 SKU 一条 v2，进度到 v2；v3 已可见而 MySQL 新增 v4 删除，强停重启只发一个删除任务，另一商品不受影响；v5 进度提交后强停，重启无新增任务。按源版本、进度与实际搜索结果三方核对。[官方任务状态](https://www.meilisearch.com/docs/reference/api/async-task-management/get-task)及[任务清单](https://www.meilisearch.com/docs/reference/api/async-task-management/list-tasks)。未验索引/数据库本体停机、未知在途 HTTP、跨机、多发布者、CDC 或生产。
+- Skill 格式、受控发现、目录问法与证据检查通过；未做实际模型调用或用户客户端安装。
+- 清理：MySQL/Meilisearch 实例及子发布进程结束，专用发行包、Meilisearch 二进制和测试数据已清理；无新增 JAR，无 Docker 镜像，未动共享缓存。独立检出留到远端核对后移除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8adab8b6ee6211700a46526b9af553bc97262795)。
