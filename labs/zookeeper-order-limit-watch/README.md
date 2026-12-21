@@ -10,7 +10,7 @@
 sh labs/zookeeper-order-limit-watch/verify.sh
 ```
 
-脚本下载并比对 ZooKeeper 3.9.7 官方 SHA-512；用真实 ZooKeeper 单节点服务器及两个本机回环会话，不依赖 Docker。
+脚本按 ZooKeeper 3.9.7 官方 SHA-512 校验发行包。基础 Watch 和删建用例启动真实单节点与两个本机回环会话，不依赖 Docker。防旧页面覆盖使用[三会话模式](#stale-edit)。
 
 ## 在哪里接入
 
@@ -54,4 +54,65 @@ sh labs/zookeeper-order-limit-watch/verify.sh
 | 删建都完成后才刷新 | 读到新一代坏值，拒接；修改成 2/v1 后接 2、拒 3 |
 | 原单节点逻辑回归 | 一次性 Watch 丢失中间修改不丢当前值，读到 0/v3 后还能收到 4/v4 的新通知 |
 
-只验证两个回环会话的串行读写和进程内决策，不是实际落单、会话过期、重连、跨集群或 SLA 验证。删建编排中的 `getData` 到 `exists` 瞬时竞争已在代码中处理，但未单独注入来证明。
+本节删建用例只验证两个回环会话的串行读写和进程内决策，不是实际落单、会话过期、重连、跨集群或 SLA 验证。删建编排中的 `getData` 到 `exists` 瞬时竞争已在代码中处理，但未单独注入来证明。
+
+<a id="stale-edit"></a>
+## 门店上限重建后，旧编辑页还能把 1 改成 8 吗？
+
+**解决什么业务问题？** 甲打开上限 4 的页面，乙删除配置并以 1 重建。同名节点的版本都是 0。甲迟到的 `setData(..., 0)` 仍会成功，Worker 可能一次放行 3 单。读侧重新安装 Watch 可以看到这个错误值，无法阻止写入。
+
+**建议怎么用？** 能原地改值就避免删建。如果管理端必须支持重建，保留一个**不随配置删除的管理节点**。用一笔 ZooKeeper `multi` 同时推进管理版本和修改配置。提交时使用编辑开始时留存的两份版本。若还需要逐条审计或全店累计限额，先看[场景与替代方案](../../docs/scenarios/store-order-limit-reload.md#stale-edit)。
+
+### 管理端和 Worker 怎样接入
+
+使用 JDK 21 和 `org.apache.zookeeper:zookeeper:3.9.7`。[LimitEditor](LimitEditor.java) 用 `/store-42-order-limit` 存每次接单上限，`/store-42-order-limit-revision` 存固定格式标记。后者每次成功写入都用 `setData` 更新，正文不变，数据版本仍会加一。下文用 `r` 表示管理版本，用 `v` 表示配置版本。
+
+1. **新店初始化**时由受信任的管理服务调用一次 `provision(4)`，两节点同事务创建。现有门店先停旧写入、核准当前值并迁移，两边须有同一次写入记录。缺一个节点时禁止自动补建。示例不包含线上迁移。
+2. **打开编辑页**时调用 `open()`。读取管理标记和配置，只有两边 `Stat.mzxid` 相等才接受。这是对两次读取结果的复核，不能把两次普通读取视为原子快照。若读取跨越发布，重新读整组。持续不一致要核查绕行写入和恢复历史。
+3. **保存**时由服务端取回绑定门店、操作者和原确认内容的 `Base`。页面只引用那次编辑。禁止信任客户端任填的版本、用 `-1` 跳过校验或在冲突后自动换成新版本。`change` 的第二项按旧 `v` 修改值。`replace` 则按旧 `v` 删除、再创建，配置回到 v0。两条路径的首项都按旧 `r` 写管理节点，任一条件不符则整笔不生效。
+4. **接单前**，由单一刷新循环用 `LimitEditor.observe(zk, path, wake)` 校验两份数据并安装一次性 Watch，按已验证的完整快照判定。监视两条路径，回调只唤醒刷新。主动停接 0 与缺失、错配、非法值都拒绝请求，生产应分别记录。遇到读取异常或无法确认连接状态也应暂停，恢复后重新读取核验。夹具手动驱动刷新，未验证生产刷新调度。
+
+```java
+// zk 是管理服务会话，acl 由受控策略提供。示例路径已初始化。
+LimitEditor editor = new LimitEditor(zk, "/store-42-order-limit", acl);
+LimitEditor.View page = editor.open();
+// 在后续提交请求中取回服务端保存的这次编辑基线。
+editor.change(page.base(), 2);
+// 仅当操作意图是重建时，改用 editor.replace(page.base(), 2)。
+```
+
+同一次编辑只执行一个操作。收到明确的 `BadVersion` 时重新展示当前限制，让运营重新确认。连接中断或超时可能发生在提交后。不得因重试得到版本冲突就断言首笔失败。用持久操作回执核实，证据不足时暂停并转人工。示例没有为每条操作保留独立回执，也不执行盲目补偿。
+
+### 复现与核对
+
+在仓库根目录执行。脚本使用 curl 下载并核对固定的[官方发行包校验值](https://downloads.apache.org/zookeeper/zookeeper-3.9.7/apache-zookeeper-3.9.7-bin.tar.gz.sha512)。若已持有 `apache-zookeeper-3.9.7-bin.tar.gz`，可将 `ZOOKEEPER_ARCHIVE` 设为文件路径，使用同一 SHA-512 校验。需要 tar、sha512sum 或 shasum，以及路径中的 java 和 javac。无需安装 ZooKeeper。
+
+```sh
+sh labs/zookeeper-order-limit-watch/verify.sh --stale-edit
+sh labs/zookeeper-order-limit-watch/verify.sh --recreate
+sh labs/zookeeper-order-limit-watch/verify.sh
+```
+
+2026-12-22 在 macOS 26.5 arm64，Corretto 21.0.5，ZooKeeper 3.9.7 上运行。[三会话验收](GuardedEdits.java)复用[单节点和读侧判定](Verify.java)，两个管理端会话与一个 Worker 会话都走回环 TCP。首条命令关键输出节选如下。
+
+```text
+control: 4/v0 -> 1/v0 -> stale 8/v1, accepts(3)=true
+guard: r0/v0 -> r1/v0, stale change+replace rejected, accepts(3)=false
+rollback: r1/v0 unchanged, confirmed 2/r2/v1
+race: committed=1 conflict=1 revision=3 winner=change
+unpaired 8: plain accepts(3)=true, guarded paused
+null paused, missing revision not recreated
+```
+
+- 对照组只核对 v0，旧页面保存成功。受保护组重建后 `czxid` 改变，管理版本从 0 变 1，旧页面修改和重建均失败。复读仍为上限 1，只接 1、拒 3。
+- 用正确的 r1 搭配错误的 v7 提交修改与重建，两次都回滚，复读两节点不变。重新确认上限 2 后得到 r2/v1。
+- 同一基线并发修改为 3 和重建为 0，只有一笔成功。`winner=change` 对应 3/r3/v2，`winner=replace` 对应 0/r3/v0。两会话和 Worker 核对同一个胜出结果，输出不要求固定赢家。
+- 单独写合法的 8 时，原单节点读取会放行 3，成对核验会暂停。另验 null 正文不再使旧读取逻辑抛空指针，缺管理节点时不能继续写或自动初始化。原一次性 Watch 和删除重建回归均通过。
+
+### 必须成立的前提
+
+管理节点仅在同一份连续数据历史内有效。要限制父路径的创建、删除权限和节点写权限，只允许受控管理服务写入，重建时按正确策略设置 ACL。示例开放 ACL 只限本机夹具。旧进程若仍可单独删建配置并复用同号版本，或能删除管理节点，协议就不能保证拦住旧请求。`mzxid` 只用于发现读到的错配，写入条件仍然是两份版本。版本接近整数上限应提前冻结并迁移，禁止删掉管理节点归零。
+
+单节点测试验证真实配置提交和进程内判定。未覆盖集群故障、ACL 部署、会话过期、整库回退、跨实例累计限额或真实订单事务。
+
+[官方 Stat 与 Watch](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#sc_zkStatStructure) · [Java multi](https://zookeeper.apache.org/doc/r3.9.7/apidocs/zookeeper-server/org/apache/zookeeper/ZooKeeper.html) · [版本检查实现](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-server/src/main/java/org/apache/zookeeper/server/PrepRequestProcessor.java) · [官方多操作回滚与冲突测试](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-server/src/test/java/org/apache/zookeeper/test/MultiOperationTest.java)

@@ -13196,5 +13196,93 @@
         "inventory-read-availability"
       ]
     }
+  },
+  {
+    "question": "门店接单上限删了又建，两个页面都显示版本 0，老页面还能把 1 写成 8 吗？",
+    "index_cues": [
+      "门店上限旧页面同号覆盖"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/GuardedEdits.java"
+    ]
+  },
+  {
+    "question": "门店改接单上限时先推进管理版本，第二步发现业务版本过期，怎么退回？",
+    "index_cues": [
+      "门店接单上限多步修改回滚"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/LimitEditor.java"
+    ]
+  },
+  {
+    "question": "两个运营同时操作，一个改门店接单上限，另一个重建成停接，谁能成功？",
+    "index_cues": [
+      "门店上限并发修改和重建"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/GuardedEdits.java"
+    ]
+  },
+  {
+    "question": "接单配置被脚本单独改成合法的 8，原来只接一单的门店为什么也放行了？",
+    "index_cues": [
+      "门店上限单写合法值也暂停"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/LimitEditor.java"
+    ]
+  },
+  {
+    "question": "门店接单的管理节点丢了，能自动补成初始版本吗？",
+    "index_cues": [
+      "接单上限管理版本丢失"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md"
+    ]
+  },
+  {
+    "question": "门店上限写进了 null，刷新线程异常后会继续接单吗？",
+    "index_cues": [
+      "门店接单空正文停接"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/Verify.java"
+    ]
+  },
+  {
+    "question": "只给每台 Worker 加载门店接单上限，能保证跨机器每天累计只能接 100 单吗？",
+    "index_cues": [
+      "接单配置多副本累计占用绝不超卖"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "门店上限旧页面同号覆盖"
+      ],
+      "scenarios": [
+        "store-order-limit-reload"
+      ]
+    }
   }
 ]

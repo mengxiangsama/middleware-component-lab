@@ -59,7 +59,7 @@ class Verify {
                 if (zk.exists(NODE,wake)==null) return PAUSED;
                 continue;
             }
-            String value=new String(body,StandardCharsets.UTF_8);
+            String value=body==null ? "" : new String(body,StandardCharsets.UTF_8);
             if (!value.matches("[0-9]{1,3}")) return new Limit(0,stat.getCzxid(),stat.getVersion());
             return new Limit(Integer.parseInt(value),stat.getCzxid(),stat.getVersion());
         }
@@ -133,6 +133,12 @@ class Verify {
         try {
             factory.startup(server);
             try(var operator=connect(factory.getLocalPort()); var worker=connect(factory.getLocalPort())) {
+                if (args.length==2 && args[1].equals("--stale-edit")) {
+                    try (var other=connect(factory.getLocalPort())) {
+                        GuardedEdits.run(operator,other,worker);
+                    }
+                    return;
+                }
                 if (args.length==2 && args[1].equals("--recreate")) {
                     recreate(operator,worker);
                     return;
