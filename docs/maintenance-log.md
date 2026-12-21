@@ -7597,3 +7597,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。[命令与结果](../labs/prometheus-shipment-ratio-coverage/README.md#counter-values) · [固定序列](../labs/prometheus-shipment-ratio-coverage/counter-values.test.yml) · [回环实抓](../labs/prometheus-shipment-ratio-coverage/verify_counter_values.py)。旧版在 38 次抓取成功、失败序列窗口总和为 NaN 时仍给出整仓约 99%。修复后原始比例仍为 100%，正式蓝侧与整仓合计均留空，东仓绿侧 50%、西仓 80%。异常样本退出后东仓合计恢复至 99%。负值、正负无穷与合法归零另用固定序列核对。仅实抓合成端点，未接生产看板或承运商，未验按单去重。
 
 **回归、检索与清理**　20 条规则、6 份序列测试与原 5 条抓取路径通过，新增实抓在普通和优化模式均通过。旧规则和分别去掉两项检查的副本均未通过新用例。保留并发新增的积分部分退还工作，合并后复查 Skill 格式、链接、62 个场景、1348 条标注和 8 问检索，另确认跨承运商去重妥投率仍为缺口。未安装或调用客户端 Skill。回环服务和测试进程已退出，临时 TSDB、二进制、归档及副本已清理，无本轮 Docker 资源或 JAR。
+
+## 2026-12-21 21:30（北京时间，Mac）· 询价只领一次额度，为什么主备各收一笔？
+
+**选题与价值**　原[单次发送](scenarios/quote-request-quota.md#outbound-attempt)实测止于直连，客户端关闭重试后代理仍可能切备。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/178bae01c77a64152303348701e6b4ae9a091a09)补上[按次收费的主备询价](scenarios/quote-request-quota.md#proxy-attempt)。仅在每次尝试都要领额的出站路径[关闭透明切备](../labs/redisson-shared-rate/src/test/resources/supplier-attempt.conf)，接受断连直接失败，允许补查时再走共享准入。
+
+**实测**　macOS 26.5 arm64，Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5、NGINX 1.28.0。[命令与关键输出](../labs/redisson-shared-rate/README.md#proxy-attempt) · [主备接收、日志和计数断言](../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java)。JDK 17.0.16 和 21.0.5 各通过 2 项。合成主站收包后断开，默认一次授权对应主备各一次，代理一行记录两个状态，最终仍返回 200。关闭切备后首次 502 不退额，另一客户端重新领额得到 200。门店及账号各一次 429、策略缺失 503 均未再访问代理。只验同 JVM 两个客户端和一跳回环主备，未验多级代理、真实账单或严格收包窗口。
+
+**回归、检索与清理**　核对 Valkey 子进程归属并隔离 NGINX 临时目录后，重跑上述联调及 JDK 17 原 28 项回归均通过。Skill 格式、链接、62 个场景与 1352 条标注通过。按流程演练 7 问，另核对按供应商实收时间严格限额并保证每店份额仍无匹配。未安装或调用客户端 Skill。测试进程均已退出，本轮 JAR、构建目录、临时数据及下载包已清理，未改动 Docker 资源。
