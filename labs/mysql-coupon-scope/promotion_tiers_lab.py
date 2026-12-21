@@ -10,11 +10,15 @@ from verify import execute as sql, interrupt, main
 HERE = Path(__file__).resolve().parent
 
 
-def exercise(cfg, _):
+def tier_quote_sql():
     marker = "/* INSERT_FIXED_COUPON_QUERY */"
     template = (HERE / "promotion-tiers-quote.sql").read_text()
     assert template.count(marker) == 1
-    query = template.replace(marker, (HERE / "quote.sql").read_text().strip().removesuffix(";"))
+    return template.replace(marker, (HERE / "quote.sql").read_text().strip().removesuffix(";"))
+
+
+def exercise(cfg, _):
+    query = tier_quote_sql()
     with closing(pymysql.connect(**cfg)) as writer:
         assert sql(writer, "SELECT VERSION()") == (("8.0.46",),)
         assert sql(writer, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]

@@ -13656,5 +13656,18 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "券后满减有多档，预览后档位改价了，怎么让下单锁住多档规则并继续用客人确认的券，不叠档或重复核销？",
+    "index_cues": [
+      "多档满减提交锁版本不换券"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/promotion_tier_checkout_lab.py",
+      "labs/mysql-coupon-scope/promotion-tier-order.sql"
+    ]
   }
 ]

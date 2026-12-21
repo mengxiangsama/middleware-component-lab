@@ -318,7 +318,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 订单用券后需核查实收时，按[定稿应付与逐行入账](../scenarios/order-price-reconciliation.md#discount-audit)区分原价和商品行净额。见 [MySQL 分摊与 pandas 核价联调](../../labs/mysql-order-discount-allocation/README.md#discount-audit)。同款分价时见[原行价目表和折后入账](../../labs/mysql-order-discount-allocation/README.md#price-book)，按册匹配单价，按行号核对定稿。
 
-[限品券范围聚合截断](../scenarios/coupon-scoped-threshold.md#scope-concat)会把部分 SPU 截成另一个合法号。先用关系表 EXISTS 判资格，再合计。[真实 MySQL 对照](../../labs/mysql-coupon-scope/README.md#scope-concat)。 [同活动多档报价](../scenarios/coupon-scoped-threshold.md#promotion-tiers)逐券判档并比较实付。
+[限品券范围聚合截断](../scenarios/coupon-scoped-threshold.md#scope-concat)会把部分 SPU 截成另一个合法号。先用关系表 EXISTS 判资格，再合计。[真实 MySQL 对照](../../labs/mysql-coupon-scope/README.md#scope-concat)。 [同活动多档报价](../scenarios/coupon-scoped-threshold.md#promotion-tiers)逐券判档并比较实付。 提交另查[多档核销与规则争锁](../scenarios/coupon-scoped-threshold.md#promotion-tier-checkout)。
 
 [运费补录严格判重](../scenarios/shipment-file-import.md#strict-freight-replay)对照 IGNORE 警告及错额变零，使用普通 INSERT、复合键、锁定读和整组回滚。[MySQL 8.0 实测](../../labs/mysql-freight-replay-strict/README.md)。
 

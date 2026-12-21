@@ -6,12 +6,13 @@ case "${1:-}" in
     --redeem) program=redeem_lab.py ;;
     --promotion) program=promotion_lab.py ;;
     --promotion-tiers) program=promotion_tiers_lab.py ;;
+    --promotion-tier-checkout) program=promotion_tier_checkout_lab.py ;;
     --promotion-checkout) program=promotion_checkout_lab.py ;;
     --promotion-bundle) program=promotion_bundle_lab.py ;;
     --coupon-lists) program=coupon_lists_lab.py ;;
     --coupon-expiry) program=expiry_lab.py ;;
     --scope-concat) program=scope_concat_lab.py ;;
-    *) printf 'usage: %s [--redeem|--promotion|--promotion-tiers|--promotion-checkout|--promotion-bundle|--coupon-lists|--coupon-expiry|--scope-concat]\n' "$0" >&2; exit 2 ;;
+    *) printf 'usage: %s [--redeem|--promotion|--promotion-tiers|--promotion-tier-checkout|--promotion-checkout|--promotion-bundle|--coupon-lists|--coupon-expiry|--scope-concat]\n' "$0" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

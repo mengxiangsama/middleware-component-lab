@@ -64,6 +64,16 @@
 
 **解决什么？** 购物车 110 元，券后满 95 减 5、满 100 减 25。15 元券把门槛金额降到 95 元，反不如只减 10 元后再减 25 元。
 
-**怎么用？** 把各张可用券和“不选券”视为独立报价，按同一发布版本计算每项达成的最高一档，再比最终应付。这是同一个活动不叠档，不能用于多个活动同时累加。提交仍要锁规则版本、复算、核销；这里只验预览。
+**怎么用？** 把各张可用券和“不选券”视为独立报价，按同一发布版本计算每项达成的最高一档，再比最终应付。这是同一个活动不叠档，不能用于多个活动同时累加。该查询只供预览；提交要走下文的锁版本、复算与原子核销。
 
 [接入与命令](../../labs/mysql-coupon-scope/README.md#promotion-tiers) · [MySQL 查询](../../labs/mysql-coupon-scope/promotion-tiers-quote.sql) · [规则版本表](../../labs/mysql-coupon-scope/promotion-tiers-schema.sql) · [真库对照](../../labs/mysql-coupon-scope/promotion_tiers_lab.py)。MySQL 8.0.46 实测 110 元选 10 元券付 75，少一分不选反而最省，规则切换时老快照和新读保持各自完整。
+
+
+<a id="promotion-tier-checkout"></a>
+## 券后跨档，下单时怎样确保不换券、不叠档、不用旧价？
+
+**建议锁发布版本并复用预览算法，但只核销用户明确选的那张券。** 购物车服务负责版本，活动根记录负责挡并发发布，同库事务负责占券和保存订单快照。若没有多档要求，原[单档核销](../../labs/mysql-coupon-scope/README.md#promotion-checkout)更简单；多活动叠加或各规则分库不是本例。
+
+结算接入 [多档 place](../../labs/mysql-coupon-scope/promotion_tier_checkout_lab.py) 和 [成交快照表](../../labs/mysql-coupon-scope/promotion-tier-order.sql)。提交携确认金额及车、活动版本；过期或金额不同不占券，重新报价确认。选券保持不变，保存最高达到的一档；事务失败回滚；同车同确认重放读原记录。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`，见[参数、顺序与实测](../../labs/mysql-coupon-scope/README.md#promotion-tier-checkout)。
+
+2026-12-22 MySQL 8.0.46 实测：110 元用户明确选 15 元券时只减 95 元档，v2 应付 89 元；选 10 元券才达到 100 元档、应付 75 元。版本争锁两个方向、旧确认价、标券后失败回滚及换版后同确认重放均核对。未验真实结算渠道或支付后退券。
