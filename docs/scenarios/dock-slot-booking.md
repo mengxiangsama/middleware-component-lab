@@ -9,6 +9,7 @@
 | 当地时间输入先转换 | [Python zoneinfo 建约前校验](#dock-local-time) | 回拨要求选择偏移、跳时拒绝；不代替数据库冲突检查 |
 | 司机分别选当地起点和终点，单车位实际建约或改约 | [Python 逐端校验与 PostgreSQL 事务](#local-booking)，重复时刻分别选偏移 | [实测两个 01:30、跨回拨撞期与改约回滚](../../labs/postgres-dock-slot-exclusion/README.md#local-booking) |
 | Java 收到当地时间、地区和偏移 | [在改约写入前校验三者一致](#jdk-dock-zone-offset) | 拒绝自动归一化，两个回拨小时分别转 UTC；未联调数据库 |
+| 新预约可接受多台，首选满了再看备选 | [按司机偏好选台](#preferred-docks)，锁定顺序与选择顺序分开 | [检修、并发和初次选台回执](../../labs/postgres-dock-slot-exclusion/README.md#preferred-docks) |
 | 已约的车换到指定月台，时段和车宽不变 | [保留原单跨台改派](#bay-transfer)，锁两台后检查目标台整段位置 | [撞检修保位、调回后拦旧取消](../../labs/postgres-dock-slot-exclusion/README.md#bay-transfer) |
 | 整段固定单车位或相邻两位 | [按核准布局选位](#fixed-bays)，同月台串行复查，只使用事先登记的组合 | [实测跨时段缺连续位置、过道、抢位和回执](../../labs/postgres-dock-slot-exclusion/README.md#fixed-bays) |
 | 多车共享固定容量，起止时间可变 | [锁月台后查区间峰值](#shared-capacity)，位置可互换。同一月台的容量复核需串行 | [实测争抢最后一个名额、跨台改约、超时重试](../../labs/postgres-dock-slot-exclusion/README.md#shared-capacity) |
@@ -105,6 +106,17 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 3. 从仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。见[依赖、调用和核账 SQL](../../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance)、[启动脚本](../../labs/postgres-dock-slot-exclusion/verify.sh)、[检修测试](../../labs/postgres-dock-slot-exclusion/verify_bay_maintenance.py)和[锁等待观测](../../labs/postgres-dock-slot-exclusion/verify_commands.py)。
 
 2026-12-19，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。2 号检修时跨段宽车得到 3+4，11 点的车得到 1+2。延长一分钟被拒。实测五次阻塞、先占者回滚、锁超时重试和改期后的迟到取消。限单库固定布局，未验证整排工单原子撤销、自动挪车、旧系统在线升级或门禁联动。
+
+<a id="preferred-docks"></a>
+## 宽车首次预约，首选 B 满位时怎样自动选 A？
+
+**解决什么业务问题？** 司机认可 B、A 两座月台，希望优先 B。宽车必须整段占同一对核准位置。两辆车同时抢 B，或者 B 中途只检修一分钟，也不能重复占位或让司机中途挪车。
+
+**建议怎么使用？** 同库固定布局且备选很少时，首次预约一次提交有序名单。所有请求统一按月台编号顺序锁定，再按司机偏好查整段空位。这样能在同一事务里确定唯一结果，代价是备选忙时首选也可能等待。只接受一台用[单台选位](#fixed-bays)。已有预约要保住原位再换到指定台，走[跨台改派](#bay-transfer)。
+
+- 预约入口在[固定布局](../../labs/postgres-dock-slot-exclusion/fixed-bays.sql)上增加[选台记录](../../labs/postgres-dock-slot-exclusion/choice.sql)，调用 [book_first](../../labs/postgres-dock-slot-exclusion/preferred.py)。占位、原请求回执和所选台同事务提交。同号换序拒绝，超时回滚后原参重试。已收到满位回执时，新申请另用请求号。重放查原台，现场查最新有效预约。
+- 非 root、Python 3.10+、pip、curl、unzip、支持 xz 的 tar，仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。见[接入、查询和输出](../../labs/postgres-dock-slot-exclusion/README.md#preferred-docks)与[多连接验证](../../labs/postgres-dock-slot-exclusion/verify_preferred.py)。
+- 2026-12-21，macOS arm64、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。B 检修一分钟则选 A，竞争者先占 B 后提交则等待者得 A，先占者回滚则等待者得 B。结果写入失败整笔回滚。未验证已约车辆批量迁移、候补补位或跨库调度。
 
 <a id="bay-transfer"></a>
 

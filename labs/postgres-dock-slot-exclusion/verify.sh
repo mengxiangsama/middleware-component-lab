@@ -30,7 +30,11 @@ trap 'exit 143' TERM HUP
 artifact=embedded-postgres-binaries-$platform
 base=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/$artifact/17.8.0
 name=$artifact-17.8.0.jar
-curl -fLsS --connect-timeout 12 --max-time 60 "$base/$name" -o "$tmp/$name"
+if [ -n "${DOCK_POSTGRES_JAR:-}" ]; then
+    cp -- "$DOCK_POSTGRES_JAR" "$tmp/$name"
+else
+    curl -qfLsS --connect-timeout 12 --max-time 180 "$base/$name" -o "$tmp/$name"
+fi
 python3 - "$tmp/$name" "$checksum" <<'PY'
 import hashlib
 from pathlib import Path

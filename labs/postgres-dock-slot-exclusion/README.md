@@ -2,7 +2,7 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量、时长和能否挪车。司机分别填写当地起止时间时，先看[回拨、跳时和实际占位](#local-booking)。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。司机分别填写当地起止时间时，先看[回拨、跳时和实际占位](#local-booking)。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。首次预约接受多个台，看[按偏好选台](#preferred-docks)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 <a id="dock-run"></a>
 ## 运行方法
@@ -566,3 +566,70 @@ TZ=Asia/Tokyo sh labs/postgres-dock-slot-exclusion/verify.sh --local-time
 仅联调合成输入与真实单车位数据库。测试采用原参数重试，未模拟网络丢包。未联调浏览器、真实派车、时区规则升级后的历史迁移、多车容量、跨库调度或 Java 请求写入。
 
 官方资料见 [Python 回拨示例](https://docs.python.org/3.13/library/zoneinfo.html)、[PostgreSQL 对不明确时间的处理](https://www.postgresql.org/docs/17/datetime-invalid-input.html)、[范围排他约束](https://www.postgresql.org/docs/17/rangetypes.html)、[时区存储](https://www.postgresql.org/docs/17/datatype-datetime.html)和 [psycopg 时间适配](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/adapt.rst)。
+
+<a id="preferred-docks"></a>
+## 宽车第一次预约，首选 B 放不下，能自动改选 A 吗？
+
+**解决什么业务问题？** 一辆宽车要从 10:00 停到 11:00，司机优先选 B，也接受 A。B 的 4 号位只在 10:30 检修一分钟，3+4 这对位置就不能整段交付。把 B 和 A 分成两次独立建约，若第一次其实已提交、调用方却没收到结果，第二次可能又占一份。
+
+**建议怎么使用？** 对同库、布局固定、司机认可少量备选月台的**新预约**，用一个请求提交按偏好排列的列表，在同一事务中选第一座能整段停下的月台。每次只建一份预约。若已明确月台，用[单台选位](#fixed-bays)减少等待。若车辆已经约好，要保留原时段和车宽并指定新台，走[原单改派](#bay-transfer)。位置可互换、只看同时在场数时用[共享容量](#shared-capacity)。
+
+### 接入和核对
+
+按[运行方法](#dock-run)准备非 root 用户、Python 3.10+、pip、curl、unzip 和支持 xz 的 tar。从仓库根目录运行。脚本自动启动并清理隔离的回环数据库，保留 Python 断言。
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+默认从 Maven Central 下载对应架构的 PostgreSQL 包，下载上限调至 180 秒。重复运行也可把 `DOCK_POSTGRES_JAR` 设为同版本同架构的本地 JAR 文件路径，脚本复制后执行相同的 SHA-256 校验。驱动仍由 pip 安装到临时目录。
+
+1. 在新库依次执行 [schema.sql](schema.sql)、[fixed-bays.sql](fixed-bays.sql) 和 [choice.sql](choice.sql)。需要能创建 `btree_gist` 扩展。按[建数脚本](verify_preferred.py)登记月台和获准的单、双车位组合。连续编号可能隔着过道，不能自行拼成一对。
+2. 预约服务确认允许使用的月台和车宽后调用 [book_first](preferred.py)。使用独立的 psycopg 自动提交连接 `db`，隔离级别 `READ COMMITTED`。把装卸和必要的清场时间计入带偏移的左闭右开区间。下面的片段可放在 `verify_preferred` 末尾，示例库此时两台都空闲，返回 `('BOOKED', 1, 'pref-B', (3, 4))`。
+
+```python
+from datetime import datetime, timezone
+from preferred import book_first
+
+start = datetime(2026, 12, 21, 17, tzinfo=timezone.utc)
+end = datetime(2026, 12, 21, 18, tzinfo=timezone.utc)
+result = book_first(db, "demo-request", "demo-truck", ["pref-B", "pref-A"],
+                    start, end, width=2)
+print(result)
+```
+
+3. 原请求回执在 `fixed.receipt`，申请成功才在 `fixed.choice` 保存当次选中的台。当前站位以 `fixed.reservation` 的版本、取消标志和位置为准。仍在测试函数内用 `db.execute(...).fetchone()` 核对下列查询。这里查的是 10:00 的首约，之后已改派。
+
+```sql
+SELECT r.outcome, c.dock, r.assigned, r.applied_revision,
+       s.dock AS current_dock, s.bays, s.revision, s.cancelled
+FROM fixed.receipt r
+LEFT JOIN fixed.choice c USING (request_id)
+LEFT JOIN fixed.reservation s ON s.id = r.payload->>'booking'
+WHERE r.request_id = 'pref-first';
+```
+
+原回执应为 `BOOKED / pref-A / [1,3) / 1`，当前应为 `pref-B / [3,5) / 2 / false`。重放历史回执不能作为门禁放行依据。
+
+### 等锁、失败与重试
+
+- 调用[原回执和分配逻辑](bays.py)，先占请求号。按 `COLLATE "C"` 的固定顺序对全部候选月台取 `FOR NO KEY UPDATE` 行锁，与改派次序一致。等齐后用新语句按**司机顺序**逐台复核车位与时间两个维度的重叠，包含检修。选中第一台就停止。GiST 排他约束拦住重叠写入。所有写端必须遵守相同的月台锁规则。
+- 只有 `NO_LAYOUT` 和 `OCCUPIED` 才继续往后看。所有候选都没有核准组合返回前者，至少一台有组合但整段放不下返回后者。预约号已用则返回 `ID_USED`。空名单、重复项或未配置月台拒绝整次新申请，不擅自忽略错误的备选。
+- 原号同参重试读取原结果，包括拒绝。候选顺序、车宽、预约号和归一到 UTC 的起止都参与比对。换序或混用单台入口返回 `KEY_CONFLICT`。收到满位回执后再申请要换请求号。提交结果不明先用原号原参核对，缺失成功回执对应的月台记录要停下核账。
+- 等锁超时 `55P03` 不代表没有车位。回滚后有限次重试原请求。写入选中台失败时预约和回执一起回滚。若调用方套了外层事务，必须等外层提交成功才能回应司机。锁全部候选会让空闲首选也受繁忙备选影响，名单很长或吞吐要求高时要先实测等待成本。
+
+### 2026-12-21 验证记录
+
+macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。[真实多连接断言](verify_preferred.py)通过 `pg_blocking_pids` 确认等待，另用 `NOWAIT` 确认偏好 B 的请求等 A 时还没锁 B。脚本输出包含下列五行。
+
+```text
+PASS B closed 1 minute -> A 1+2; moved to B 3+4 v2, replay A v1; reorder refused; busy replay fixed
+PASS result write 23514 rolled back booking and receipt; same request chose B
+PASS 4 waits: B committed -> A, B rolled back -> B, same key -> B once, reordered key -> conflict
+PASS 55P03 no receipt; prefers B, waits for A with B lockable, retry booked B
+PASS missing/unexpected choices=0; active bay collisions=0
+```
+
+合成预约，单库实测。未接现场门禁、外部权限或生产调度，不保证全局最优分配，未验证既有预约自动迁移、候补排队、动态换布局、跨库或回执归档。这里传入已确定的时刻，当地钟点跨回拨的单车位实测见[当地时间入口](#local-booking)。
+
+参考 [PostgreSQL 17.8 事务可见性](https://github.com/postgres/postgres/blob/REL_17_8/doc/src/sgml/mvcc.sgml)、[区间与排他](https://github.com/postgres/postgres/blob/REL_17_8/doc/src/sgml/rangetypes.sgml)、[查询加锁](https://github.com/postgres/postgres/blob/REL_17_8/doc/src/sgml/ref/select.sgml)、[官方区间测试](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql)、[psycopg 3.3.2 事务](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/transactions.rst)、[Zonky 测试发行包](https://github.com/zonkyio/embedded-postgres-binaries/blob/master/README.md)。

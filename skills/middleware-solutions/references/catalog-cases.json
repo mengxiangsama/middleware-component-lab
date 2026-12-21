@@ -12478,5 +12478,57 @@
       "labs/mysql-spu-daily-limit/verify_cancel.py",
       "labs/mysql-spu-daily-limit/schema.sql"
     ]
+  },
+  {
+    "question": "宽车首次约卸货，优先 B 月台，B 中途检修一分钟就选 A，怎么避免同时占两台？",
+    "index_cues": [
+      "宽车首次预约优先B检修改选A"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/preferred.py",
+      "labs/postgres-dock-slot-exclusion/verify_preferred.py"
+    ]
+  },
+  {
+    "question": "两个司机第一次约车都想先用 B，先抢到的人回滚，第二辆该去哪个台？",
+    "index_cues": [
+      "两车首选同一月台先占回滚"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/preferred.py",
+      "labs/postgres-dock-slot-exclusion/verify_preferred.py"
+    ]
+  },
+  {
+    "question": "预约后已经换台，重新发起按原偏好选台的请求，回原台还是当前台？同号交换优先级呢？",
+    "index_cues": [
+      "首次选台回执与改派后位置不同"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/preferred.py",
+      "labs/postgres-dock-slot-exclusion/verify_preferred.py"
+    ]
+  },
+  {
+    "question": "备选 A 被锁住，首选 B 明明能停，为什么整次预约还超时？",
+    "index_cues": [
+      "月台首约备选被锁超时"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/preferred.py",
+      "labs/postgres-dock-slot-exclusion/verify_preferred.py"
+    ]
   }
 ]
