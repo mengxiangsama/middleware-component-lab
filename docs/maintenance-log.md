@@ -7433,3 +7433,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。[固定序列](../labs/prometheus-shipment-ratio-coverage/rollup.test.yml)核对 98/98 和 1/2 合计 99%、全空闲无比例、全失败 0。只检查成员会漏掉额外集群单独留下的名单时间，修复后第 17、18 分钟停显，第 19 分钟恢复。[回环实抓](../labs/prometheus-shipment-ratio-coverage/README.md#rollup)最后东仓约 99%，西仓一侧空闲仍为 80%。整侧漏登、同数错配或范围过期时该仓留空，范围源返回 503 时所有合计消失，修复后恢复。仅一台 Prometheus 抓取合成端点，未测真实控制面、三个来源共同漏登或按单去重。
 
 **回归、检索与清理**　20 条规则检查、5 份发货规则样例、7 份订单规则样例通过。复跑分类漏报、计数冻结、名单和跨集群隔离实抓。保留并发领券活动更新，合并后核对 Skill 格式、链接、61 个场景和 1296 条标注。按检索流程演练 9 个问题，另核对跨监控实例按单去重仍为缺口。未安装或调用客户端 Skill。本轮实例已退出，临时 TSDB、下载包和二进制已清理，未创建 Docker 资源或 JAR。
+
+## 2026-12-21 12:30（北京时间，Mac）· 登录退出返回成功，切主后旧令牌为什么又能访问？
+
+**选题与新增价值**　既有[旧快照对照](scenarios/login-session-availability.md#stale-rdb)没有覆盖异步复制丢写。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b23b4550b0e519d841da46d965b0ca4eb93fefa5)在[登录会话场景](scenarios/login-session-availability.md#sentinel-failover)复用同机独立活跃表。用原 HTTP 服务和 Redis 客户端核对新主上的创建、撤销和另一设备的会话，区分 503、401 与错误放行。
+
+**真实联调**　macOS 26.5 arm64、Python 3.13.7、redis-py 5.2.1、Redis 7.4.12、SQLite 3.50.4。[运行与证据](../labs/redis-session-outage/README.md#sentinel-failover)及[断言](../labs/redis-session-outage/verify_sentinel.py)。同机一主一副本，三个哨兵停一，余下两个确认副本自动晋升。已复制删除保持 401。未复制删除虽已返回 204，切主后仅查 Redis 从 401 变成 200，核对当前表仍为 401，另一设备为 200。新登录未复制为 401。表缺失时返回 503，恢复后区分状态。切主期间退出 503，按原令牌重试两次为 204。未测多主机撤销同步、失去多数或真实身份系统。
+
+**回归与检索**　完整编译入口、指定二进制和 Python 优化模式通过。去掉表检查的隔离副本因已退出会话返回 200 而失败。另核实客户端的 `CKQUORUM` 布尔转换未识别含可用数量的成功回复，改为检查原回复。回归 7.4.2 单实例停机、旧 RDB、断连与超时，以及 7.4.12 滑动续期。Skill 格式、链接、61 个场景和 1300 条标注通过，演练 10 个问题并保留多主机同步缺口。未安装或调用客户端 Skill。实例已退出，专用数据、编译目录、虚拟环境、下载与对照副本已清理。未创建 Docker 资源或 JAR。
