@@ -11830,5 +11830,20 @@
       "labs/redis-stock-receipt-exec/test_exec.py",
       "labs/redis-stock-receipt-exec/reserve.lua"
     ]
+  },
+  {
+    "question": "卡价迁移回填期间源端还在写，晚到的小事件号、旧卡价更正和撤回怎么追平再切版？",
+    "index_cues": [
+      "卡价回填期间源端仍写入",
+      "晚到小事件号和撤回"
+    ],
+    "scenarios": [
+      "card-price-precision"
+    ],
+    "evidence": [
+      "labs/mysql-clickhouse-card-price/README.md",
+      "labs/mysql-clickhouse-card-price/check_catchup.py",
+      "labs/mysql-clickhouse-card-price/verify-catchup.sh"
+    ]
   }
 ]

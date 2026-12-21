@@ -83,3 +83,30 @@ print(db.query(f"SELECT event_id,old_price,new_price,price_change FROM {checked}
 脚本用数据库约束制造中途失败，未注入真实断网。未测试生产 CDC、持续写入下的水位、分片、并发发布、自动回收或 BI 切换。数据量过大时不能直接沿用全量内存比较和逐行请求。
 
 参考 [ClickHouse 22.8.21.38 Decimal](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/data-types/decimal.md) · [类型转换](https://github.com/ClickHouse/ClickHouse/blob/v22.8.21.38-lts/docs/en/sql-reference/functions/type-conversion-functions.md) · [MySQL 定点测试](https://github.com/mysql/mysql-server/blob/mysql-8.4.13/mysql-test/t/type_decimal.test) · [PyMySQL 转换](https://github.com/PyMySQL/PyMySQL/blob/v1.1.2/pymysql/converters.py) · [Python 定点校验](https://docs.python.org/3.13/library/decimal.html#decimal.Decimal.quantize)。
+
+<a id="online-catchup"></a>
+
+## 回填卡价时 MySQL 还在写，怎样补上新变化？
+
+**解决什么业务问题？** 从旧版复制数据时，新到报价的事件号可能比已复制的还小；源端也可能撤回或更正已有事件。按最大事件号续传，会漏掉这些变化。
+
+**建议怎么使用？** 已有不可变、按提交顺序可连续读取的变更记录时，先固定一版基线，再按提交修订号分批复制变化。读方在切换前继续查询旧表。没有可信的源变更日志时，选择一致快照加维护窗口，或先建立并验证 CDC 位点和保留期；不能把事件主键当提交游标。
+
+### 最小接入
+
+1. **MySQL 写入端**：在同一事务里用 `SELECT head ... FOR UPDATE` 锁住这份报表的计数行，追加一条有独立修订号的定点金额记录，再更新头号。撤回也追加记录，不删历史。普通业务事件号只用于标识对象。所有写入端都遵守此协议，不能绕过；一次事务一条修订是本例的简化。
+2. **同步任务**：获取头号 `hi`，从只读的上一版复制到专属候选表，通过 `WHERE rev > ? AND rev <= ? ORDER BY rev LIMIT ?` 分页读取。每页应连续，源值检查沿用 [guard.py](guard.py)，读回比较逐修订内容。这里源历史不删不改，因此分多个短读也能按固定边界得到相同结果。
+3. **ClickHouse 查询端**：按事件使用 `argMax(tuple(前价, 后价, 变动额, 撤回标记), rev)` 取整行，再过滤撤回；先过滤撤回会把旧版本显示回来。候选独占写入，校验通过就不再修改，避免同一修订号多行造成聚合结果不确定。
+4. **发布端**：在 MySQL 短事务内锁头号和当前发布指针，同时检查 `head = hi` 且基线未换，然后只更新指针。ClickHouse 写入、核对不能放进这段锁。源提前推进或其他发布已换版时，继续读旧表，用原基线重新取固定范围另建候选。读者按指针固定表名，旧版要保留到在途读者完成。
+
+### 运行与核对
+
+```sh
+sh labs/mysql-clickhouse-card-price/verify-catchup.sh
+```
+
+入口在 Linux x86_64、非 root 环境下下载校验过的 **MySQL 8.0.46、ClickHouse 22.8.5.29** 与 PyMySQL 1.1.2，使用独立临时目录，各起一个回环实例，无需 Docker。见[代码](check_catchup.py)和[运行入口](verify-catchup.sh)。
+
+2026-12-21，Python 3.12.16：初始版 2 只有事件 90 和 91；建版期间源头从 3 到 5，版 3 不发布，版 2 不变。版 5 含晚到的事件 7（差 0.0001）、更正后的事件 90（差 0.0100），撤回的 91 不再显示。回滚事件 99 不留记录也不占用修订号，旧基线不能重复切换。普通及 Python 优化模式均实测。每页一条是为了核对分批边界，不是寻优结果。
+
+本例是小批和单节点，验证了两个 MySQL 连接交错提交和 ClickHouse 实表读回，未验 CDC、强停、主从切换、分片或高并发发布延迟。持续写入时要求 `head = hi` 可能一直无法切换；有允许滞后的业务应明确公布快照的修订号和时效，有零滞后硬要求的应另行设计短暂写入交接和超时回退。旧表清理、批量性能和全量迁移不在此例。官方参考：[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[ClickHouse argMax](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax)。
