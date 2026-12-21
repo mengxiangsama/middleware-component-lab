@@ -7521,3 +7521,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、OpenJDK 25、H2 2.3.232 文件库，`WRITE_DELAY=0`。[命令和输出](../labs/h2-refund-pending-line/README.md#split-crash) · [重开断言](../labs/h2-refund-pending-line/SplitRecovery.java)。子 JVM 在乙提交前和提交返回后分别强停退出 137。前者仅 r2 待查，核实成功后补一次，后者无需再写。均保留 r3 失败和另单 C2 冻结 200 分，原单成功 800 分，加历史 1 分恰好占满 1001 分，异付款同批号未混入。合成回执和审批，未接真实支付，未验跨库补偿、提交内部中断、掉电或写盘故障。
 
 **回归、检索与清理**　原八种模式、新模式、文档提取的 Java 片段及命令通过。去掉付款过滤、仅读未决、跳过提交三个错误副本均被发现。Skill 格式与链接、61 个场景和 1323 条标注检查通过，演练 7 个问题，另查跨库自动补偿仍无匹配。未安装或调用客户端 Skill。测试进程均已退出，临时库、H2 JAR、类文件与对照目录已清理，无本轮 Docker 资源。
+
+## 2026-12-21 18:00（北京时间）· 同款限购订单跨天取消
+
+- 选题：原 SPU 方案只验证下单、跨天重试与缺货回滚，单 SKU 取消例不能直接覆盖同款多规格。新增原 SPU 占用快照，关联[结算场景](scenarios/checkout-stock-reservation.md#spu-cancel-original-hold)及数据库组件入口；不增加外部依赖。
+- 版本与环境：仅 OpenAI 托管 Linux x86_64，独立回环 MySQL 8.0.46 / PyMySQL 1.1.2 / CPython 3.12.16，合成订单与支付状态。运行 `sh labs/mysql-spu-daily-limit/verify.sh --cancel`、原 SPU 回归 `sh labs/mysql-spu-daily-limit/verify.sh`、原单 SKU 回归 `sh labs/mysql-daily-purchase-limit/verify.sh`。
+- 结果：取消先提交时旧日用量 2/1→0/0，今日仍 2，库存 9/7/9→10/8/10；换归属仍按原桶，重复取消与原下单重试不改账。支付先提交时取消等锁后读到已付，额度和库存不变。两边均用 performance_schema 核对真实阻塞关系；第二个原桶异常时前一个回补回滚、待付款与库存保留。未验真实支付渠道、生产、跨库、旧表迁移或压测。[官方锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)与[锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)。
+- Skill：格式、受控发现及目录问法与证据引用检查通过；不是模型实际调用或用户客户端安装。
+- 清理：Docker 不存在、未下载镜像，JAR 基线无新增。测试 MySQL 进程及一次性实例已退出并清除，专用发行包和 Python 驱动已删除；未触碰任何共享缓存。独立检出留到远端核对后移除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ba43e3441443ed0ca7a83f8efae8488c3fd8808b)。
