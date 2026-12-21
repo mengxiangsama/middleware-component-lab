@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+case "${1:-}" in ""|--mysql-lifecycle) test "$#" -le 1 ;; *) exit 2 ;; esac
 
 lab_dir=$(cd "$(dirname "$0")" && pwd)
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/memcached-coupon-build.XXXXXX")
@@ -51,3 +52,8 @@ echo "Building pkgconf 3.0.11, libevent 2.1.13 and Memcached 1.6.46"
 rm build.log
 
 python3 -B -u "$lab_dir/verify.py" --binary "$build_dir/memcached-1.6.46/memcached"
+
+if [[ ${1:-} == --mysql-lifecycle ]]; then
+    MEMCACHED_LAB_BIN="$build_dir/memcached-1.6.46/memcached" \
+        sh "$lab_dir/../mysql-coupon-claim-quota/verify.sh" --cached-lifecycle
+fi

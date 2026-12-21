@@ -1253,7 +1253,7 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 
 ### 核对活动缓存的 30 天边界
 
-Memcached 过期参数超过 30 天按 Unix 秒解释。运行 [活动缓存过期实验](../../labs/memcached-coupon-expiry/README.md)，实测 45 天相对秒写入后立即未命中，以及绝对截止的剩余 TTL。[停领时旧回填写回](../scenarios/coupon-claim-quota.md#campaign-cache)另用活动版本隔离文案，领取事务复核当前状态。
+Memcached 过期参数超过 30 天按 Unix 秒解释。运行 [活动缓存过期实验](../../labs/memcached-coupon-expiry/README.md)，实测 45 天相对秒写入后立即未命中，以及绝对截止的剩余 TTL。[停领时旧回填写回](../scenarios/coupon-claim-quota.md#campaign-cache)另用活动版本隔离文案，领取事务复核当前状态。 [Memcached 与 MySQL 联调](../scenarios/coupon-claim-quota.md#cached-lifecycle)另验重开保留总量和旧文案隔离。
 
 ### 区分回填占位与真实售罄
 

@@ -83,3 +83,13 @@
 **建议怎么使用？** 用同一活动根行锁住启停版本和总额度。不动原发放与会员计数；先查同一会员的成功请求，才用当前版本校验新请求。总额仍是三张就只留一张。若业务想独立再发一批，建新活动。如果只有缓存界面恢复问题，见[版本化展示](#campaign-cache)，它不能代替发券校验。
 
 运行 `sh labs/mysql-coupon-claim-quota/verify.sh --lifecycle`，见[依赖、运行和查账](../../labs/mysql-coupon-claim-quota/README.md#lifecycle-global-quota)与[真实争锁](../../labs/mysql-coupon-claim-quota/verify_lifecycle.py)。2026-12-21 在托管 Linux 用 MySQL 8.0.46 实测：停领提交拦新发、回滚允许新发，旧页面拒绝，重开只剩一张，争领后共三张且原请求回执未变。仅验证同库普通活动，未联调缓存、管理权限和实际调度。
+
+<a id="cached-lifecycle"></a>
+
+## Memcached 还留着旧活动页，重开会多发券吗？
+
+**解决什么业务问题？** 停领时有旧页面请求在途，它晚到的缓存回填可能成功。重开后必须展示新文案，也只发剩余总量。
+
+**建议怎么使用？** 版本缓存只提供文案，详情根据 MySQL 当前启停和版本选择对应键，读取后复核；领取在 MySQL 事务内先查原成功请求，再校验当前版本和余额。没有明确缓存收益，可直接用[同库活动方案](#lifecycle-global-quota)。
+
+运行 `bash labs/memcached-coupon-expiry/verify.sh --mysql-lifecycle`。[依赖、流程与对账](../../labs/mysql-coupon-claim-quota/README.md#cached-lifecycle) · [联调代码](../../labs/mysql-coupon-claim-quota/verify_cached_lifecycle.py)。2026-12-21 用 Memcached 1.6.46、MySQL 8.0.46 真实联调：旧 v1 文案仍在，但停领不出页面，重开只用 v3；已发 2 张，两个会员争最后一张只发 1 张，原成功回执不变。不包括自然截止、真实客户端、缓存失联或主从切换。

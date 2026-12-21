@@ -12135,5 +12135,19 @@
       "labs/redis-session-outage/verify_sentinel.py",
       "labs/redis-session-outage/verify.sh"
     ]
+  },
+  {
+    "question": "运营停领又重开，Memcached 仍有旧规则。能否用旧活动页抢最后一张，怎样核对 MySQL 总量？",
+    "index_cues": [
+      "旧Memcached页回填与MySQL发券总量",
+      "重开旧缓存不能占额度"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/verify_cached_lifecycle.py"
+    ]
   }
 ]
