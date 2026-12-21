@@ -89,3 +89,12 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --cumulative-net
 **建议怎么使用？** 汇总与核查明细在一次 InnoDB 一致读中冻结，按发布版保存，两者一同更新指针。表格、下钻、导出都带原版；只需要实时查询时，用[一次一致读](#refund-time)即可。仅有历史输出不能从原始流水独立重算。
 
 2026-12-21 在托管 Linux 真实 MySQL 8.0.46 验证：同一截止，版 1 净值为空且保留原退款异常；版 2 的 D0–D2 净累计变为 99 / 299 / 799 分，旧版可精确查看。回滚不露一半结果，同号异内容及旧基线拒绝。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --published`，见[依赖、接入与范围](../../labs/mysql-cohort-payment-ltv/README.md#published-net)及[验证代码](../../labs/mysql-cohort-payment-ltv/verify_published_ltv.py)。未接 Quick BI、生产审核或历史完整源数据。
+
+<a id="zoned-days"></a>
+## 夏令时当天怎么按当地注册日算新客首日消费？
+
+**推荐先生成带时区和版本的自然日边界，再由 MySQL 按 UTC 事实查询。** 固定北京时间用[原方案](#dashboard-window-labels)即可；洛杉矶购物报表不能截固定 24 小时，也不能按重复的本地时刻判重。队列日期、支付日窗和封账都用同一个当地日历版本，UTC 付款下界不早于注册时刻、上界不含次日零点。
+
+报表配置选 IANA 时区，数据准备调用[日历生成器](../../labs/mysql-cohort-payment-ltv/business_days.py)；数据集调用 [MySQL 窗口与封账查询](../../labs/mysql-cohort-payment-ltv/zoned-day-ltv.sql)。拿不到连续、双流且已到截止的边界，就显示待统计。按[建表与用法](../../labs/mysql-cohort-payment-ltv/README.md#zoned-days)运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --zoned`。
+
+2026-12-22 [MySQL 8.0.46 实测](../../labs/mysql-cohort-payment-ltv/verify_zoned_ltv.py)：洛杉矶春季 23 小时和秋季 25 小时，D0 都是 200 分；秋季两笔本地 01:30 均不丢，同一事实上海 D0 只有 140 分。未验证实际 Quick BI、历史重算、退款或跨时区总览，不跨时区相加 D0。

@@ -13561,5 +13561,19 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "洛杉矶切夏令时，新注册用户首日不是24小时，回拨还有两笔本地01:30，LTV0如何按自然日复核？",
+    "index_cues": [
+      "新客首日夏令时23和25小时"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/business_days.py",
+      "labs/mysql-cohort-payment-ltv/zoned-day-ltv.sql",
+      "labs/mysql-cohort-payment-ltv/verify_zoned_ltv.py"
+    ]
   }
 ]

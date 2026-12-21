@@ -407,7 +407,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [首日实收和按原付款归属的净额](../scenarios/signup-payment-ltv.md#first-day-net)分别展示，退款缺源或冲突不补零。[多日累计净 LTV](../scenarios/signup-payment-ltv.md#cumulative-net)补充中间缺日阻断和按付款归回跨日退款。净额待核查时，按[时间异常与累计超退](../scenarios/signup-payment-ltv.md#refund-time)在同一快照核对原单和退款明细。 若要复核已发数值，用[固定发布版](../scenarios/signup-payment-ltv.md#published-net)，不要用当前表重算旧报。
 
-[前 N 天 LTV 对应 D(N−1)](../../labs/mysql-cohort-payment-ltv/README.md#dashboard-window-labels)：总额、人均和完整性共享自然日截止线。
+[前 N 天 LTV 对应 D(N−1)](../../labs/mysql-cohort-payment-ltv/README.md#dashboard-window-labels)：总额、人均和完整性共享自然日截止线。不同业务时区另查[23/25 小时的首日 LTV](../scenarios/signup-payment-ltv.md#zoned-days)，核对 UTC 边界和双流封账。
 
 [默认地址与发货快照](../scenarios/shipment-address-snapshot.md)：同一 MySQL 行锁决定改址或建立承运意图；旧消息不覆盖新版本；[独立补扫](../scenarios/shipment-address-snapshot.md#destination-sweep)可恢复漏提醒的当前版本。 首单改址阻塞时用[跳过忙单、限制本轮范围并回头补查](../scenarios/shipment-address-snapshot.md#bounded-sweep)。
 
