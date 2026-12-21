@@ -14,7 +14,7 @@
 | 商品与包装同时有不同叫法 | Lucene 在已选类目内展开指定商品和紧邻包装。前提是所有组合都等价，其他商品仍按原包装词查询。 | [双组查询与局部撤回](#product-package-aliases) |
 | 九种商品和包装搭配里只批准三种互认 | 在选定类目内，仅对清单中的完整问法展开。换索引前逐条重验。 | [部分组合与误召回](#selected-aliases) |
 | 普通装、旅行装、充电器各有独立等价问法 | Lucene 按组展开，整版切换，需逐组维护并核对货号。 | [多组清单与局部撤回](#grouped-aliases) |
-| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
+| Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[卡片正确但误召回](#postings-check)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
 **先区分症状。** 同样的商品有多种写法，先看[按类目展开别名](#category-aliases)。旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
@@ -142,7 +142,7 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 
 **先检查写入和查询是否用同一套规则。** 标题相同，只给新商品改用 SmartCN，按单字和按词查询可能各漏一部分。Java 单机服务若能拿到完整商品快照，且能同时保留两个目录，建议在新目录全量重建，验收后一起切换读者和查询分析器。代价是额外空间与验收时间。只查完整 SKU 直接用精确字段；想找任意字符片段，优先比较上方的主表子串方案。主表本身被旧批次覆盖时先查[来源版本](#source-revision)。
 
-1. **同步与发布**　在 [TitleCatalog](../../labs/lucene-smartcn-catalog-title/TitleCatalog.java) 中接收权威目录版本和每件商品的完整标题。`build` 把 SKU 原样保存，标题按目标规则索引。`install` 对照提交元数据、每个 SKU、标题和已知短语命中集，切换前再核对源快照和发布代次。单看文档数会漏掉重复 SKU 顶替其他商品的问题。
+1. **同步与发布**　在 [TitleCatalog](../../labs/lucene-smartcn-catalog-title/TitleCatalog.java) 中接收权威目录版本和每件商品的完整标题。`build` 把 SKU 原样保存，标题按目标规则索引。`install` 对照提交元数据、每个 SKU、展示标题、[倒排词项与位置](#postings-check)和已知短语命中集，切换前再核对源快照和发布代次。单看文档数会漏掉重复 SKU 顶替其他商品的问题。
 2. **查询与恢复**　在一次 `read` 内做短语和精确查询。规则切换时，在途请求可用旧视图完成。源数据推进后拒绝让新请求读过时目录，期间应提示暂不可用。旧计划不能重复切换，结果不明时先核对 `serving`。要回退规则，必须用最新数据上的旧规则目录。
 3. **验收**　仓库根运行[验证入口](../../labs/lucene-smartcn-catalog-title/verify.sh)。见[依赖和接入代码](../../labs/lucene-smartcn-catalog-title/README.md#analyzer-cutover)、[分词与 SKU 对照](../../labs/lucene-smartcn-catalog-title/Verify.java)、[磁盘切换与回退](../../labs/lucene-smartcn-catalog-title/VerifyCutover.java)。
 
@@ -151,6 +151,17 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --cutover
 ```
 
 2026-12-17 在 macOS arm64、JDK 21.0.5、Lucene 10.6.0 实测。混写时标准分词只找到老 SKU，SmartCN 只找到新 SKU。全量重建后 14 件商品中「苹果手机」命中 12 件，「三星手机」只命中改名的 `000123-3`。精确 SKU 保留前导零，回退规则后已删的 `000123-2` 仍然查不到。这组测试限单 JVM 和合成目录，未测多机追平和生产分词效果。
+
+<a id="postings-check"></a>
+## 商品改名后卡片和 SKU 都对，抽查也通过，为什么旧词还能搜到它？
+
+**建议怎么使用？** 单机 Lucene 小目录在切换和重启时，用可信商品快照逐件核对真正可搜的词和位置。比如 `007` 改名为「旅行背包」，`009` 仍叫「蓝牙耳机」。验收应当分别只命中 `007`、`009`，不能要求旧词全站零命中。两件商品搜反时，两个结果数甚至都正确。
+
+- 如果所有老款都在换词典后漏搜，先查[索引和查询规则是否一致](#analyzer-cutover)。此处针对展示字段已更新、少数商品写入的检索内容却有误。抽查业务短语成本低，能发现规则不合预期，无法排除未抽到的商品串词。SQLite FTS5 的[替换与重建](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)走另一条修复路径。
+- 在 [TitleCatalog.View.validate](../../labs/lucene-smartcn-catalog-title/TitleCatalog.java) 里先按完整货号定位唯一商品，校对展示编号与标题，再用目标分词器重算快照标题。逐段排除已删文档，按商品核对 SKU、词项、次数和位置。保留业务短语抽查，避免写入与验收共用同一条错误规则时一起通过。
+- 热切换和 [CatalogRelease](../../labs/lucene-smartcn-catalog-title/CatalogRelease.java) 发布都在替换前拒绝异常。只有源快照仍一致，旧的健康视图才可继续服务。若 [CURRENT](#restart-selection) 已经指向坏目录，重启和同号重放均拒绝。固定最新快照和获批分词规则，在全新目录重建，按[同机发布锁](#local-publishers)发布下一版。竞争失败先重读指针和源版本，不能覆盖赢家。
+
+从仓库根目录用 JDK 21、curl 和 SHA-256 工具运行 `sh labs/lucene-smartcn-catalog-title/verify.sh --postings`。[脚本](../../labs/lucene-smartcn-catalog-title/verify.sh)拉取并校验 Lucene 10.6.0。[故障样例](../../labs/lucene-smartcn-catalog-title/VerifyPostings.java)应输出九次 `PASS blocked`，新进程确认 `旅行背包=[007], 蓝牙耳机=[009], 7=0, gone=0`。见 [2026-12-22 本机实测、配置和开销](../../labs/lucene-smartcn-catalog-title/README.md#postings-check)。全量校验占用内存并延长启动与发布耗时，未验证大目录时延或跨机一致性。
 
 <a id="restart-selection"></a>
 

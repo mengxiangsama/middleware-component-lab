@@ -38,7 +38,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ### 在搜索时展开商品同义短语
 
-中文商品标题可用 SmartCN 按词索引，并确保查询端用兼容分词；SKU 则按完整字符串匹配。运行 [Lucene 中文标题和 SKU](../../labs/lucene-smartcn-catalog-title/README.md)，核对分析规则一致与误用时的命中差异。若老款或新款漏搜，按[商品快照重建并切换分词](../scenarios/product-title-search.md#analyzer-cutover)，回退规则仍保留最新目录的删除和改名。切换时进程退出，按[单机重启选版](../scenarios/product-title-search.md#restart-selection)核对已发布目录，见[替换指针前后的查询结果](../../labs/lucene-smartcn-catalog-title/README.md#restart-selection)。定时重建与人工重试可能同时写同一指针时，按[同机多个发布进程](../scenarios/product-title-search.md#local-publishers)核对同号冲突、持锁退出及重试。
+中文商品标题可用 SmartCN 按词索引，并确保查询端用兼容分词；SKU 则按完整字符串匹配。运行 [Lucene 中文标题和 SKU](../../labs/lucene-smartcn-catalog-title/README.md)，核对分析规则一致与误用时的命中差异。若老款或新款漏搜，按[商品快照重建并切换分词](../scenarios/product-title-search.md#analyzer-cutover)，回退规则仍保留最新目录的删除和改名。切换时进程退出，按[单机重启选版](../scenarios/product-title-search.md#restart-selection)核对已发布目录，见[替换指针前后的查询结果](../../labs/lucene-smartcn-catalog-title/README.md#restart-selection)。定时重建与人工重试可能同时写同一指针时，按[同机多个发布进程](../scenarios/product-title-search.md#local-publishers)核对同号冲突、持锁退出及重试。 若卡片已改名、抽查通过却仍搜到旧词，见[逐件核对词项与位置](../scenarios/product-title-search.md#postings-check)和[发布及重启实测](../../labs/lucene-smartcn-catalog-title/README.md#postings-check)。
 
 中文商品同类目有多种叫法时，先看[查询别名与撤回](../scenarios/product-title-search.md#category-aliases)。[充电宝和移动电源对照](../../labs/lucene-query-synonyms/README.md#category-aliases)还验证了分词间隔、保护套误命中和同版冲突。
 

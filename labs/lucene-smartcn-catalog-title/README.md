@@ -85,6 +85,46 @@ PASS disk reopen and rollback: old directory would restore 000123-2; source 2 ke
 
 [SmartCN](https://lucene.apache.org/core/10_6_0/analysis/smartcn/org/apache/lucene/analysis/cn/smart/SmartChineseAnalyzer.html) · [IndexWriter 提交元数据](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/IndexWriter.html) · [DirectoryReader](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/DirectoryReader.html) · [Lucene 提交测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/index/TestIndexWriterCommit.java)
 
+<a id="postings-check"></a>
+## 改名商品的展示和搜索结果不一致，发布前如何发现？
+
+**建议怎么使用？** 对有可信全量快照、能负担逐件检查的单机小目录，在热切换、落盘发布和重启时都验收实际倒排。商品卡片读的是存储字段，搜索读的是词项和位置。即使 `sku=007` 返回的标题是「旅行背包」，写索引时仍可能把「蓝牙耳机」分给它。参见[业务选型与恢复](../../docs/scenarios/product-title-search.md#postings-check)。
+
+### 复现与核对
+
+从仓库根目录运行。需要 JDK 21 含 javac、curl、shasum 或 sha256sum。脚本按[依赖清单](artifacts.txt)校验 core、analysis-common、analysis-smartcn，也可指定 `LAB_LUCENE_JARS` 指向预取目录。
+
+```sh
+sh labs/lucene-smartcn-catalog-title/verify.sh --postings
+```
+
+[VerifyPostings](VerifyPostings.java) 使用真实 FSDirectory，把展示字段与可搜索字段分开写入来构造错误。快照版本 5 含四件在售商品。两个段另有一条已删的 `gone`。每个候选的文档数、按完整 SKU 查出的标题、抽查「苹果手机」命中 `phone` 均正确。先查询候选并断言错误表现，再分别尝试热切换和发布第 2 版。
+
+| 故障 | 可观察到的后果 |
+| --- | --- |
+| STALE、SWAP | 旧词带出两件而新词为空，或两个词各命中一件却完全对调 |
+| REVERSED、GAP | `010` 的 `usb usb cable` 写成倒序或 `usb usb，cable`。词频没变，原短语搜不到 |
+| REPEATED、TRUNCATED、EMPTY_STREAM | 多一个 usb、缺 cable、改名商品只有展示标题却没有检索词 |
+| EXTRA_SKU、DISPLAY_SKU | 搜 `7` 意外命中 `007`，或标题命中后卡片返回编号 `7` |
+
+**2026-12-22，北京时间**，macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。在线下载、预取各跑一次[完整脚本](verify.sh)，均退出 0。原有分词切换、进程中断、重启和发布竞争回归通过。以下摘录九种拦截中的首尾两条和后续两个 JVM 的结果。
+
+```text
+CONTROL stored 007=旅行背包, probe=phone, 蓝牙耳机=[007, 009], 旅行背包=[]
+PASS blocked STALE, hot view and CURRENT unchanged
+PASS blocked DISPLAY_SKU, hot view and CURRENT unchanged
+PASS restart and replay refused stale terms; rebuilt release 2, replay unchanged
+PASS fresh JVM: 旅行背包=[007], 蓝牙耳机=[009], 7=0, gone=0
+```
+
+### 接入与恢复
+
+1. [TitleCatalog.View.validate](TitleCatalog.java) 通过精确查询将文档号映射到快照 SKU，检查唯一展示字段并拒绝额外可搜索货号。对每件快照标题用该版分词规则重新分析，复制词项字节，从 -1 累加[位置增量](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/analysis/tokenattributes/PositionIncrementAttribute.html)，保留重复词的每个位置。
+2. 逐个 [LeafReader](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/LeafReader.html) 过滤已删文档，段内编号加 `docBase` 才能和精确查询结果对应。读取 [PostingsEnum](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/PostingsEnum.html) 的词频和每个位置，匹配一项移除一项，末尾检查有无缺词。对照 [Lucene 官方测试](https://github.com/apache/lucene/blob/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/index/TestDocsAndPositions.java)。
+3. [CatalogRelease](CatalogRelease.java) 和内存切换共用校验。失败时原指针不动，若源已变化则暂停接新查询。另在隔离目录预置一份指向错误版本的旧指针，第二个 JVM 拒绝恢复及重放，再从快照重建到新目录，发布下一号，同号同内容重试不改指针。第三个 JVM 重开验证结果。实际处置不要手改指针或原地补文件。
+
+额外内存随目录中的商品数和分词总次数增长。内存热切换在进入同步块前校验，落盘发布在持有文件锁时校验。全量读取会延长发布占锁时间和重启耗时。仍需独立核验源数据与业务短语。未测大目录吞吐、多节点、打分顺序、偏移量或自定义词图。
+
 <a id="restart-selection"></a>
 
 ## 商品搜索发布中断，重启后到底该打开哪个目录？

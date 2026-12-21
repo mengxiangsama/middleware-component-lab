@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 test "$#" -le 1 || exit 2
-case "${1:-}" in ""|--cutover|--restart|--publishers) ;; *) echo 'Usage: verify.sh [--cutover|--restart|--publishers]' >&2; exit 2 ;; esac
+case "${1:-}" in ""|--cutover|--restart|--publishers|--postings) ;; *) echo 'Usage: verify.sh [--cutover|--restart|--publishers|--postings]' >&2; exit 2 ;; esac
 lab=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/lucene-smartcn.XXXXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
@@ -27,7 +27,7 @@ if test -n "${1:-}"; then
         "$lab/TitleCatalog.java" "$lab/VerifyCutover.java"
     java -cp "$temp/*:$temp/classes" VerifyCutover "$temp"
 fi
-if test "${1:-}" = --restart || test "${1:-}" = --publishers; then
+if test "${1:-}" = --restart || test "${1:-}" = --publishers || test "${1:-}" = --postings; then
     javac -encoding UTF-8 -cp "$temp/*:$temp/classes" -d "$temp/classes" "$lab/VerifyRestart.java" "$lab/CatalogRelease.java"
     mkdir "$temp/restart"
     phase() {
@@ -48,9 +48,16 @@ if test "${1:-}" = --restart || test "${1:-}" = --publishers; then
     phase repair
     phase final
 fi
-if test "${1:-}" = --publishers; then
+if test "${1:-}" = --publishers || test "${1:-}" = --postings; then
     javac -encoding UTF-8 -cp "$temp/*:$temp/classes" -d "$temp/classes" "$lab/VerifyPublishers.java"
     mkdir "$temp/publishers"
     java -cp "$temp/*:$temp/classes" VerifyPublishers "$temp/publishers"
     java -cp "$temp/*:$temp/classes" VerifyPublishers "$temp/publishers" reopen
+fi
+if test "${1:-}" = --postings; then
+    javac -encoding UTF-8 -cp "$temp/*:$temp/classes" -d "$temp/classes" "$lab/VerifyPostings.java"
+    mkdir "$temp/postings"
+    for step in publish repair reopen; do
+        java -cp "$temp/*:$temp/classes" VerifyPostings "$temp/postings" "$step"
+    done
 fi

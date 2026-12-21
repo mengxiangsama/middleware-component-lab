@@ -13575,5 +13575,86 @@
       "labs/mysql-cohort-payment-ltv/zoned-day-ltv.sql",
       "labs/mysql-cohort-payment-ltv/verify_zoned_ltv.py"
     ]
+  },
+  {
+    "question": "Lucene 商品改名后，卡片标题和 SKU 都对，抽查也过了，旧词却还能搜到它？",
+    "index_cues": [
+      "商品卡片正确抽查通过旧词仍命中"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-smartcn-catalog-title/README.md",
+      "labs/lucene-smartcn-catalog-title/VerifyPostings.java"
+    ]
+  },
+  {
+    "question": "换商品索引后两个关键词结果数都没变，怎么防止两件商品搜反了？",
+    "index_cues": [
+      "商品搜索命中数相同却串货"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-smartcn-catalog-title/README.md",
+      "labs/lucene-smartcn-catalog-title/VerifyPostings.java"
+    ]
+  },
+  {
+    "question": "商品标题每个词都在，为什么连续短语搜不到，如何在发布时发现标点间隔？",
+    "index_cues": [
+      "商品短语词齐全但词位有间隔"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-smartcn-catalog-title/README.md",
+      "labs/lucene-smartcn-catalog-title/VerifyPostings.java"
+    ]
+  },
+  {
+    "question": "商品精确检索 007 正常，为什么查 7 也返回这件商品？",
+    "index_cues": [
+      "精确货号多出无前导零别名"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-smartcn-catalog-title/README.md",
+      "labs/lucene-smartcn-catalog-title/VerifyPostings.java"
+    ]
+  },
+  {
+    "question": "Lucene 商品目录 CURRENT 已指向旧词残留的索引，重启和同号重试能否直接用？",
+    "index_cues": [
+      "商品重启指针指向残留旧词"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-smartcn-catalog-title/README.md",
+      "labs/lucene-smartcn-catalog-title/VerifyPostings.java"
+    ]
+  },
+  {
+    "question": "已有实测能保证 Lucene 商品搜索跨机副本同时切到新目录吗？",
+    "index_cues": [
+      "多机商品搜索副本同时切换一致性证明"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品卡片正确抽查通过旧词仍命中"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]

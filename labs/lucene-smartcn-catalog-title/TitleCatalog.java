@@ -3,12 +3,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.tokenattributes.PositionIncrementAttribute;
+import org.apache.lucene.analysis.tokenattributes.TermToBytesRefAttribute;
 import org.apache.lucene.analysis.cn.smart.SmartChineseAnalyzer;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.*;
 import org.apache.lucene.index.*;
 import org.apache.lucene.search.*;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.util.BytesRef;
 import org.apache.lucene.util.QueryBuilder;
 
 /** A local, single-process catalog. Only the small test catalog is enumerated in full. */
@@ -105,16 +108,92 @@ final class TitleCatalog implements AutoCloseable {
             var titles = plan.source().titles();
             if (reader.numDocs() != titles.size()) throw new IllegalArgumentException("wrong size");
             var stored = reader.storedFields();
+            var skuByDoc = new HashMap<Integer, String>();
             for (var row : titles.entrySet()) {
                 var query = new TermQuery(new Term("sku", row.getKey()));
                 var hits = search.search(query, 2).scoreDocs;
-                if (hits.length != 1 || !row.getValue().equals(stored.document(hits[0].doc).get("title")))
+                if (hits.length != 1) throw new IllegalArgumentException("wrong SKU or title");
+                int id = hits[0].doc;
+                var doc = stored.document(id);
+                if (doc.getFields("sku").length != 1 || !row.getKey().equals(doc.get("sku"))
+                        || doc.getFields("title").length != 1 || !row.getValue().equals(doc.get("title")))
                     throw new IllegalArgumentException("wrong SKU or title");
+                skuByDoc.put(id, row.getKey());
             }
             for (var probe : probes.entrySet()) {
                 if (!phrase(probe.getKey()).equals(probe.getValue()))
                     throw new IllegalArgumentException("phrase mismatch");
             }
+            verifyPostings(skuByDoc);
+        }
+
+        // Re-analyze each title from the trusted snapshot for this small catalog.
+        // Token streams reuse their term buffers, so keep a copy for comparison.
+        private Map<BytesRef, List<Integer>> positions(String title) throws IOException {
+            var expected = new HashMap<BytesRef, List<Integer>>();
+            try (var tokens = analyzer.tokenStream("title", title)) {
+                var term = tokens.addAttribute(TermToBytesRefAttribute.class);
+                var step = tokens.addAttribute(PositionIncrementAttribute.class);
+                int position = -1;
+                tokens.reset();
+                while (tokens.incrementToken()) {
+                    position += step.getPositionIncrement();
+                    expected.computeIfAbsent(BytesRef.deepCopyOf(term.getBytesRef()),
+                                             ignored -> new ArrayList<>()).add(position);
+                }
+                tokens.end();
+            }
+            return expected;
+        }
+
+        @FunctionalInterface
+        private interface PostingConsumer {
+            void accept(int doc, BytesRef term, PostingsEnum docs) throws IOException;
+        }
+
+        // Local document numbers repeat in every segment. Only the current reader's
+        // live global IDs correspond to the SKU lookups in validate().
+        private void scan(String field, int flags, PostingConsumer consumer) throws IOException {
+            for (var leaf : reader.leaves()) {
+                var dictionary = leaf.reader().terms(field);
+                if (dictionary == null) continue;
+                if (flags == PostingsEnum.POSITIONS && !dictionary.hasPositions())
+                    throw new IllegalArgumentException("missing title positions");
+                var live = leaf.reader().getLiveDocs();
+                var terms = dictionary.iterator();
+                PostingsEnum docs = null;
+                for (var term = terms.next(); term != null; term = terms.next()) {
+                    docs = terms.postings(docs, flags);
+                    for (int id = docs.nextDoc(); id != PostingsEnum.NO_MORE_DOCS; id = docs.nextDoc()) {
+                        if (live == null || live.get(id)) consumer.accept(leaf.docBase + id, term, docs);
+                    }
+                }
+            }
+        }
+
+        private void verifyPostings(Map<Integer, String> skuByDoc) throws IOException {
+            // Exact SKU queries must not have extra aliases, e.g. "7" for "007".
+            scan("sku", PostingsEnum.NONE, (id, term, docs) -> {
+                String sku = skuByDoc.get(id);
+                if (sku == null || !term.equals(new BytesRef(sku)))
+                    throw new IllegalArgumentException("unexpected SKU term");
+            });
+
+            var titles = new HashMap<Integer, Map<BytesRef, List<Integer>>>();
+            for (var row : skuByDoc.entrySet())
+                titles.put(row.getKey(), positions(plan.source().titles().get(row.getValue())));
+            scan("title", PostingsEnum.POSITIONS, (id, term, docs) -> {
+                var words = titles.get(id);
+                var expected = words == null ? null : words.remove(term);
+                if (expected == null || expected.size() != docs.freq())
+                    throw new IllegalArgumentException("wrong title terms");
+                for (int position : expected)
+                    if (position != docs.nextPosition())
+                        throw new IllegalArgumentException("wrong title positions");
+            });
+            // Any expected word left over was missing from the searchable index.
+            if (titles.values().stream().anyMatch(words -> !words.isEmpty()))
+                throw new IllegalArgumentException("missing title terms");
         }
 
         public void close() throws IOException {
