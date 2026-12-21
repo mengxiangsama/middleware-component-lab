@@ -45,3 +45,13 @@ python3 -B -u labs/mysql-sku-spec-resolution/verify_docker.py
 **建议怎么使用？** 另传购物车代次。清空明细与代次递增同事务；已成功的请求回原历史数量，不写新车；旧代尚无回执则拒绝刷新。商品版本仍负责确认尺码，新车代次不替代规格校验，也不代表预占库存。
 
 运行 `sh labs/mysql-sku-spec-resolution/verify.sh --rollover`。2026-12-21 托管 Linux、MySQL 8.0.46 实测清空回滚保留旧件数、实际等锁后旧请求拒绝、历史回执仍为 2 件而新车只有 1 件，库存未变。见[依赖、流程和运行](../../labs/mysql-sku-spec-resolution/README.md#cart-generation)与[验证代码](../../labs/mysql-sku-spec-resolution/verify_rollover.py)。仅合成普通购物车，未验既有回执迁移、实际结算和网络断线。
+
+<a id="cart-receipt-archive"></a>
+
+## 清掉热表里的旧加购回执，重试如何拿回当时的数量？
+
+**解决什么业务问题？** 普通购物车已换代，旧回执需要移出热表。如果重试只查当前明细或热表，就无法确认旧操作成功。
+
+**建议怎么使用？** 若热表和历史表同在 MySQL，保留同一原请求键和内容，两表共同提供查回。归档和加购都锁买家根行，移回执用单事务；用新购物车代次拒绝首次迟到请求，不替代原回执。没有必要拆表时先用一张，跨库和永久清除不套用本例。
+
+运行 `sh labs/mysql-sku-spec-resolution/verify.sh --receipt-archive`。[依赖、流程、核对](../../labs/mysql-sku-spec-resolution/README.md#cart-receipt-archive) · [验证代码](../../labs/mysql-sku-spec-resolution/verify_receipt_archive.py)。2026-12-21 MySQL 8.0.46 托管 Linux 实测：归档回滚不丢原回执；并发重试真正等锁，迁移后返回旧 2 件，新车仍 1 件，双表异常重复停写。未验证跨库、真实保留策略或发货/下单。

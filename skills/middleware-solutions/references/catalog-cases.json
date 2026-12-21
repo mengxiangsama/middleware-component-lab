@@ -12262,5 +12262,19 @@
       "labs/nginx-product-cache-lock/verify_refill.py",
       "labs/nginx-product-cache-lock/README.md"
     ]
+  },
+  {
+    "question": "换新购物车后把旧加购回执归档，归档时用户又重试，怎么查回当时数量而不碰新购物车？",
+    "index_cues": [
+      "旧加购回执归档热表与历史",
+      "归档期间同号重试"
+    ],
+    "scenarios": [
+      "catalog-sku-spec-resolution"
+    ],
+    "evidence": [
+      "labs/mysql-sku-spec-resolution/README.md",
+      "labs/mysql-sku-spec-resolution/verify_receipt_archive.py"
+    ]
   }
 ]

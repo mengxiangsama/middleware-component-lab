@@ -61,9 +61,16 @@ def _apply(cur, tenant, buyer, key, payload, product, revision, pairs, chosen, d
     active = cur.fetchone()
     if active is None:
         return Result("no_cart")
+    scope = (tenant, buyer, key)
     cur.execute("""SELECT payload, sku_id, quantity_after FROM cart_add_receipt
-                   WHERE tenant=%s AND buyer=%s AND request_id=%s""", (tenant, buyer, key))
-    previous = cur.fetchone()
+                   WHERE tenant=%s AND buyer=%s AND request_id=%s
+                   UNION ALL
+                   SELECT payload, sku_id, quantity_after FROM cart_add_receipt_archive
+                   WHERE tenant=%s AND buyer=%s AND request_id=%s""", (*scope, *scope))
+    rows = cur.fetchall()
+    if len(rows) > 1:
+        return Result("receipt_conflict")
+    previous = rows[0] if rows else None
     if previous:
         if previous[0] != payload:
             return Result("conflict")

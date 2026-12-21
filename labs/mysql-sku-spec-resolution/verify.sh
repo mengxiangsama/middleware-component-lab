@@ -3,6 +3,7 @@ set -eu
 case "${1:-}" in
     "") test "$#" -eq 0; entry=check.py ;;
     --rollover) test "$#" -eq 1; entry=verify_rollover.py ;;
+    --receipt-archive) test "$#" -eq 1; entry=verify_receipt_archive.py ;;
     *) exit 2 ;;
 esac
 test "$(id -u)" -ne 0

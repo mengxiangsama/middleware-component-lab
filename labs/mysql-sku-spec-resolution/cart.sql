@@ -22,3 +22,7 @@ CREATE TABLE cart_add_receipt (
     PRIMARY KEY (tenant, buyer, request_id),
     FOREIGN KEY (tenant, buyer) REFERENCES cart_owner (tenant, buyer)
 ) ENGINE=InnoDB;
+
+-- Same key and payload in the archive. MySQL LIKE does not copy foreign keys.
+CREATE TABLE cart_add_receipt_archive LIKE cart_add_receipt;
+ALTER TABLE cart_add_receipt_archive ADD FOREIGN KEY (tenant,buyer) REFERENCES cart_owner (tenant,buyer);
