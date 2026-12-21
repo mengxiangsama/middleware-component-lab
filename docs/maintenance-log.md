@@ -7465,3 +7465,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　OpenAI 托管 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。运行 `sh labs/mysql-sku-spec-resolution/verify.sh --rollover`，亦回归原 SKU 精确选择与购物车争锁。清空中途回滚保留旧 2 件，确认真实锁等待后首次迟到旧请求拒绝。旧成功请求仍回 2，代次异值同号冲突；新车只有 1，旧清空不能删新车，库存保持 4。仅普通购物车，未验历史编码迁移、真实客户端、网络断线或结算。
 
 **Skill、清理和推送**　格式、项目发现正反检查及 61 场景 / 1306 检索案例通过，无实际模型调用。MySQL 进程退出，数据库、下载、解包和私有依赖已清。无 Docker、无新增 JAR，未动共享缓存。为验证通过的内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/afcd9fb691b2e636dd16b76aa3f44549b5a3260a)。
+
+## 2026-12-21 14:30（北京时间，Mac）· 预检两台缓存都正确，换空缓存后为什么填入同版错价？
+
+**选题与新增价值**　[发布前预检](scenarios/box-list-price-view.md#public-cache-pool)只能证明当时的报价。后续冷读时，源站可能仍返回快照 18，金额却由 219 元变成 199 元。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d2eb890c4aa2ad3bdfb5f93237da2dc0fc0fe871)在[公开价回源时核对独立清单](scenarios/box-list-price-view.md#public-cache-refill)。有不可变快照保证时可优先沿用预检，额外核验适用于能接受临时缺价的小响应。
+
+**实测**　macOS 26.5 arm64、NGINX 1.28.0、Python 3.13.7。[运行与输出](../labs/nginx-product-cache-lock/README.md#checked-refill) · [业务断言](../labs/nginx-product-cache-lock/verify_refill.py)。一个入口、两个独立缓存，合成 HTTP 报价源。原端口替换 B 后，直接回源时即使源站修复仍命中 199 元。核验路径上，连续两次错价、重复快照头和私有响应返回 502，缺版返回 503，五次都未填缓存。修复后同键先 MISS 再 HIT 219 元，A 一直命中 219 元。未测清退历史错价、真实发布、跨机和双入口版本库串联。
+
+**回归、检索与清理**　文档普通与优化命令通过，五个独立错误副本均触发预期失败。回归缓存锁开关、超时、锁龄、单入口预检及双入口选版。Skill 格式、链接、61 个场景和 1309 条检索标注通过，按流程演练 10 个问题，另核对跨网关全局单次回源仍为缺口。未安装或调用客户端 Skill。测试进程已退出，临时缓存、回归数据库、构建目录和对照副本已清，无新增 Docker 资源或 JAR。
