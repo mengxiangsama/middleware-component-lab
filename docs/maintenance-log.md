@@ -7648,3 +7648,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - Skill 格式、受控发现及问法和证据检查通过；不是用户客户端调用。
 - 清理：MySQL 测试进程与临时库、独立发行包和驱动已清理；无新增 JAR、无镜像，未动共享缓存。独立检出留到远端核对后清除。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/341b59cd918042d22e022d5f0c74486a4ebf9983)。
+
+## 2026-12-22 00:00（北京时间，Mac）· 商品不存在和调用端满载为何连累正常库存查询？
+
+- [场景与选型](scenarios/inventory-read-availability.md) · [接入和命令](../labs/resilience4j-inventory/README.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b7790e119b0e5135c4447f7074a5d6047b63cc7c)。原示例只演示 503，换成两次商品缺失 404 后，健康查询也被拒绝。商品页需要区分查无商品、暂不可用和真实库存 0。
+- [InventoryReader](../labs/resilience4j-inventory/InventoryReader.java) 在每次重试时先获取进程内并发许可，再进入熔断器。macOS 26.5 arm64，JDK 17.0.16、21.0.5，Resilience4j 2.3.0。[回环 HTTP 断言](../labs/resilience4j-inventory/InventoryProtectionDemo.java)核对两次本地繁忙没有新增流量，调换顺序的对照误开。两次约定缺失不计样本，后续得到 42 和 0。另验路由错误、非法数量、短暂和持续 503、半开重开及恢复。只推进熔断时钟。一次读取收到 503 再 200，也能用完两次探测并在示例阈值下关闭。
+- JDK 17 另验接入片段和非法 SKU。五个错误副本均触发断言。JDK 21 复跑[等待预算](../labs/jdk-http-retry-after-budget/README.md)，核对等待决策与实际请求次数。主备切换沿用 2026-12-07 独立证据，未验代理叠加、跨副本并发、生产库存或写入。
+- Skill 格式和相对链接通过。同步并保留同期的优惠券改动，合并后 63 个场景、1373 条目录用例通过。按流程演练七个库存问题，额外复核漏自提票和询价主备重发，集群共享上限按缺口处理。未安装或调用客户端。
+- 测试服务均退出。已清理本轮依赖、编译产物及临时对照，未操作 Docker 资源。发布核对和独立检出清理另记本轮活动。
