@@ -1,5 +1,6 @@
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.net.URI;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.github.resilience4j.circuitbreaker.CircuitBreaker.State.CLOSED;
@@ -70,6 +71,18 @@ public final class ProxyReadDemo {
         InventoryReader respect = new InventoryReader(edge.resolve("respect/"), 1);
         watch(respect, retries);
         check(respect, "wait", InventoryReader.Status.UNAVAILABLE, null, CLOSED, 1);
+        // An already-started 200 is not a complete stock value.
+        URI body = edge.resolve("body/");
+        InventoryReader complete = InventoryReader.viaFailoverProxy(body, 1, Duration.ofMillis(1600));
+        check(complete, "drip-ok", InventoryReader.Status.QUANTITY, 72, CLOSED, 0);
+        InventoryReader deadline = InventoryReader.viaFailoverProxy(body, 1, Duration.ofMillis(450));
+        watch(deadline, retries);
+        check(deadline, "primary", InventoryReader.Status.QUANTITY, 42, CLOSED, 0);
+        long started = System.nanoTime();
+        check(deadline, "drip-timeout", InventoryReader.Status.UNAVAILABLE, null, CLOSED, 1);
+        long elapsed = Duration.ofNanos(System.nanoTime() - started).toMillis();
+        if (elapsed < 350 || elapsed >= 1300) throw new AssertionError("Unexpected deadline: " + elapsed);
+        System.out.println("body: complete=72; partial=UNAVAILABLE elapsed_ms=" + elapsed);
         if (retries.get() != 0) throw new AssertionError("Unexpected retry at the application");
         System.out.println("proxy: first=UNAVAILABLE second=UNAVAILABLE third=CIRCUIT_OPEN retry_events=0");
         System.out.println("stock: primary=42 backup=0 gone=NOT_FOUND slow=UNAVAILABLE healthy=42 wide=7");

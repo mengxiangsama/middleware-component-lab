@@ -13372,5 +13372,19 @@
         "clickhouse-product-current-version"
       ]
     }
+  },
+  {
+    "question": "商品页查库存，主站 503、备用返回 200 但只读到 72 的第一个字节，怎么在整次预算用完后退出而不是显示库存 7？",
+    "index_cues": [
+      "库存备用回200正文只读到一半"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/InventoryReader.java",
+      "labs/resilience4j-inventory/ProxyReadDemo.java",
+      "labs/nginx-stock-read-fallback/verify_reader.py"
+    ]
   }
 ]

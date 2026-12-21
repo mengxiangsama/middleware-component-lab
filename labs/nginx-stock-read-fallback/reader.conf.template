@@ -34,6 +34,11 @@ http {
             proxy_pass http://stock_origins;
             proxy_next_upstream_timeout 1300ms;
         }
+        location /body/ {
+            proxy_pass http://stock_origins;
+            proxy_next_upstream_timeout 250ms;
+            proxy_buffering off;
+        }
         # Use when a primary may request backoff across both replicas.
         location /respect/ {
             proxy_pass http://stock_origins;

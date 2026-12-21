@@ -48,6 +48,13 @@
 
 按[构建步骤和结果表](../../labs/nginx-stock-read-fallback/README.md#proxy-budget)指定独立的 `NGINX_BIN`，从仓库根运行 [sh labs/resilience4j-inventory/verify.sh --proxy](../../labs/resilience4j-inventory/verify.sh)。核对 [Java 读取与熔断](../../labs/resilience4j-inventory/ProxyReadDemo.java)和[代理日志与主备实收](../../labs/nginx-stock-read-fallback/verify_reader.py)。2026-12-22 在 macOS 26.5 arm64 上联调 NGINX 1.28.0、Resilience4j 2.3.0、JDK 17.0.16 和 21.0.5、Python 3.13.7。整套对照共 14 条代理访问，主站收 14 次，备用收 9 次。
 
+<a id="body-budget"></a>
+## 备用已经回 200，正文卡在一半，商品页要继续等吗？
+
+**建议不要等到代理读超时，也不把半截数字当库存。** Java 调用端使用[完整正文截止](../../labs/resilience4j-inventory/InventoryReader.java)，在商品详情的库存适配器接入代理专用读取，把等待时限留给整笔只读查询。NGINX 负责主 503 时切到备用；Java 只发一次，超时回暂不可查。若没有可信备用，可跳过主备设计，在直连适配器照样限制完整正文等待；本实验只验证单层代理方案。
+
+按[依赖、配置和结果](../../labs/nginx-stock-read-fallback/README.md#body-budget)运行 `sh labs/resilience4j-inventory/verify.sh --proxy`。2026-12-22 云端实测 NGINX 1.28.0、Resilience4j 2.3.0、JDK 21.0.13.1。备用分段返回完整 `72` 时成功；只发 `7` 后暂停时，450 ms 预算到期返回暂不可查，主备各只收到一次，源站处理器仍未退出。核对[Java 业务断言](../../labs/resilience4j-inventory/ProxyReadDemo.java)、[源站与代理证据](../../labs/nginx-stock-read-fallback/verify_reader.py)。未验证浏览器整页等待、生产源站取消或真实库存。
+
 ## 接入边界
 
 - 只重发无副作用的库存读取，无写入需要补偿。展示结果不能保证下单成功。对预留、取消或扣减，另查[下单库存预留](checkout-stock-reservation.md)。若是下架后旧值又可见，查[库存事件与缓存版本](stock-display-out-of-order.md)。

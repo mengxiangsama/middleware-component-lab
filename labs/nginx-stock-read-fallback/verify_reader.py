@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from threading import Event
 
 from verify import Stock, local_origin, proxy
 
@@ -17,6 +18,8 @@ class Inventory(Stock):
             status, data = 200, b"42"
         elif sku == "gone":
             status, data = 404, b"SKU_NOT_FOUND"
+        elif not primary and sku in ("drip-ok", "drip-timeout"):
+            status, data = 200, b"72"
         elif not primary and sku in ("slow", "empty", "wait", "probe"):
             status, data = 200, b"0" if sku in ("empty", "probe") else b"7"
         else:
@@ -27,7 +30,22 @@ class Inventory(Stock):
             self.send_header("Retry-After", "30")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        if status == 200 and sku in ("drip-ok", "drip-timeout"):
+            self.wfile.write(data[:1])
+            self.wfile.flush()
+            if sku == "drip-timeout":
+                self.server.partial.set()
+                self.server.release.wait(timeout=5)
+            else:
+                time.sleep(0.65)
+            try:
+                self.wfile.write(data[1:])
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            if sku == "drip-timeout":
+                self.server.finished.set()
+        else:
+            self.wfile.write(data)
 
 
 def require(condition, message):
@@ -51,6 +69,9 @@ def verify(root, primary, backup):
         ("/stock/wait", [503, 200]),
         ("/wide/slow", [503, 200]),
         ("/respect/wait", [503]),
+        ("/body/drip-ok", [503, 200]),
+        ("/body/primary", [200]),
+        ("/body/drip-timeout", [503, 200]),
     ]
     for index, origin in enumerate((primary, backup)):
         wanted = [(uri, seq[index]) for uri, seq in expected if len(seq) > index]
@@ -61,7 +82,8 @@ def verify(root, primary, backup):
     peers = [f"127.0.0.1:{origin.server_port}" for origin in (primary, backup)]
     for row, (uri, seq) in zip(rows, expected):
         path, final, codes, addresses, seconds, retry_after = row.split("|")
-        require(path == uri and int(final) == seq[-1], row)
+        accepted = (200, 499) if uri == "/body/drip-timeout" else (seq[-1],)
+        require(path == uri and int(final) in accepted, row)
         require(codes == ", ".join(map(str, seq)), row)
         require(addresses == ", ".join(peers[:len(seq)]), row)
         require(retry_after == ("30" if uri == "/respect/wait" else "-"), row)
@@ -78,9 +100,17 @@ def verify(root, primary, backup):
 def run(binary, root, java, classpath):
     with local_origin("primary", Inventory) as primary, local_origin("backup", Inventory) as backup:
         primary.records, backup.records = [], []
+        backup.partial, backup.release, backup.finished = Event(), Event(), Event()
         with proxy(binary, root, primary.server_port, backup.server_port, "reader.conf.template") as port:
-            subprocess.run([java, "-cp", classpath, "ProxyReadDemo", str(port)],
-                           check=True, timeout=30)
+            try:
+                subprocess.run([java, "-cp", classpath, "ProxyReadDemo", str(port)],
+                               check=True, timeout=35)
+                require(backup.partial.is_set(), "Backup did not write initial body bytes")
+                require(not backup.finished.is_set(), "Backup work must still be paused when Java returns")
+            finally:
+                backup.release.set()
+            require(backup.finished.wait(timeout=3), "Backup handler did not leave after release")
+            print("body: Java returned before backup handler was released")
         # The foreground proxy has exited. No in-flight writes to its access log remain.
         verify(root, primary, backup)
 

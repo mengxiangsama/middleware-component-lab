@@ -16,6 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /** Reuse one instance per trusted inventory endpoint. This example only issues read-only GETs. */
@@ -38,6 +41,7 @@ public final class InventoryReader {
     private static final Duration TIMEOUT = Duration.ofSeconds(2);
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
     private final URI base;
+    private final Duration readBudget;
     final Bulkhead bulkhead;
     final CircuitBreaker breaker;
     final Retry retry;
@@ -48,14 +52,23 @@ public final class InventoryReader {
 
     /** For a read route where the proxy alone is allowed to retry on another origin. */
     public static InventoryReader viaFailoverProxy(URI base, int concurrency) {
-        return new InventoryReader(base, concurrency, Clock.systemUTC(), 1);
+        return new InventoryReader(base, concurrency, Clock.systemUTC(), 1, null);
+    }
+
+    /** One proxy request with a shared deadline through consumption of its short response body. */
+    public static InventoryReader viaFailoverProxy(URI base, int concurrency, Duration readBudget) {
+        if (readBudget == null || readBudget.isZero() || readBudget.isNegative()
+                || readBudget.compareTo(TIMEOUT) > 0) {
+            throw new IllegalArgumentException("Read budget must be positive and at most two seconds");
+        }
+        return new InventoryReader(base, concurrency, Clock.systemUTC(), 1, readBudget);
     }
 
     InventoryReader(URI base, int concurrency, Clock clock) {
-        this(base, concurrency, clock, 3);
+        this(base, concurrency, clock, 3, null);
     }
 
-    private InventoryReader(URI base, int concurrency, Clock clock, int maxAttempts) {
+    private InventoryReader(URI base, int concurrency, Clock clock, int maxAttempts, Duration readBudget) {
         if (base.getHost() == null || base.getRawUserInfo() != null
                 || !("http".equals(base.getScheme()) || "https".equals(base.getScheme()))
                 || base.getRawQuery() != null || base.getRawFragment() != null
@@ -63,6 +76,7 @@ public final class InventoryReader {
             throw new IllegalArgumentException("Expected a trusted HTTP(S) base ending in / and a positive limit");
         }
         this.base = base;
+        this.readBudget = readBudget;
         bulkhead = Bulkhead.of("inventory", BulkheadConfig.custom()
                 .maxConcurrentCalls(concurrency).maxWaitDuration(Duration.ZERO).build());
         breaker = CircuitBreaker.of("inventory", CircuitBreakerConfig.custom()
@@ -79,7 +93,8 @@ public final class InventoryReader {
     public Result read(String sku) {
         if (!sku.matches("[A-Za-z0-9_-]{1,64}")) throw new IllegalArgumentException("Invalid SKU");
         HttpRequest request = HttpRequest.newBuilder(base.resolve(sku)).timeout(TIMEOUT).GET().build();
-        Supplier<Integer> measured = CircuitBreaker.decorateSupplier(breaker, () -> fetch(request));
+        long deadline = readBudget == null ? 0 : System.nanoTime() + readBudget.toNanos();
+        Supplier<Integer> measured = CircuitBreaker.decorateSupplier(breaker, () -> fetch(request, deadline));
         Supplier<Integer> admitted = Bulkhead.decorateSupplier(bulkhead, measured);
         try {
             return new Result(Status.QUANTITY, Retry.decorateSupplier(retry, admitted).get());
@@ -94,10 +109,31 @@ public final class InventoryReader {
         }
     }
 
-    private int fetch(HttpRequest request) {
+    private HttpResponse<String> sendWithinBudget(HttpRequest request, long deadline)
+            throws IOException, InterruptedException {
+        var handler = HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8);
+        if (readBudget == null) return client.send(request, handler);
+        if (deadline - System.nanoTime() <= 0) throw new Unavailable();
+        var pending = client.sendAsync(request, handler);
+        try {
+            var response = pending.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            if (deadline - System.nanoTime() <= 0) throw new TimeoutException();
+            return response;
+        } catch (TimeoutException expired) {
+            pending.cancel(true);
+            throw new Unavailable();
+        } catch (InterruptedException interrupted) {
+            pending.cancel(true);
+            throw interrupted;
+        } catch (ExecutionException failed) {
+            throw new IOException("Inventory response failed", failed.getCause());
+        }
+    }
+
+    private int fetch(HttpRequest request, long deadline) {
         HttpResponse<String> response;
         try {
-            response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = sendWithinBudget(request, deadline);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new CancellationException("Stock lookup interrupted");

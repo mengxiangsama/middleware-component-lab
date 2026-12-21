@@ -102,3 +102,27 @@ verified proxy=14 primary=14 backup=9
 为稳定复现，测试用 `max_fails=0` 避免一次故障影响后续路由。没有验证生产摘除策略、连接中断后的底层重发、跨多层代理的绝对次数上限、库存同步或页面端到端截止。只读操作没有写入补偿。监控应分别检查主备命中和最终结果，不能只统计 200。
 
 官方资料见 [NGINX 切换条件与时限](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream_timeout)、[上游状态与耗时](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#var_upstream_status)、[1.28.0 切换判断](https://raw.githubusercontent.com/nginx/nginx/release-1.28.0/src/http/ngx_http_upstream.c)、[Retry 尝试次数](https://resilience4j.readme.io/docs/retry)和 [HTTP Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)。
+
+<a id="body-budget"></a>
+## 备用已回 200，但库存正文还没读完
+
+**解决什么问题：** 商品页拿到成功响应头、甚至只读到数字 `72` 的首字节 `7` 时，不知道完整库存是多少。继续无界等待会让页面卡住，把半截内容解析成库存则会误导买家。
+
+**怎么使用：** 有可信备用时，只让 NGINX 切备，Java 使用 `InventoryReader.viaFailoverProxy(base, concurrency, remainingBudget)` 等完整的小响应。预算由商品详情请求剩余时间决定；示例在调用内用 `System.nanoTime()` 建立截止点，用剩余时间等待 `sendAsync` 的完整正文。到期映射为 `UNAVAILABLE`，关闭应用重试，尽力取消已发 HTTP，不把错误或半截正文返回为 0。示例将读超时计入该代理路径的熔断样本，并提前拒绝非法预算。选例采用 450 ms，不是生产推荐值。示例假定可信小正文，生产应另限正文大小、量度预算过短造成的误熔断。
+
+```java
+var reader = InventoryReader.viaFailoverProxy(
+        URI.create("http://stock-proxy/stock/"), 8, Duration.ofMillis(450));
+var stock = reader.read("sku123"); // 只有 QUANTITY 才可读 quantity
+```
+
+生产按预算档位复用读者和连接，而不是每笔建连接；上层有动态截止时间时，将剩余预算传进每笔读取，不要把固定的 450 ms 当成页面端到端 SLA。NGINX 的切换时间窗口只限制能否再试备用，读超时限制两次读取之间的空档，这两者都不是 Java 等完整结果的预算。试验路径关闭响应缓冲，使正文前缀可以先下发，不要求生产为此关缓冲。
+
+沿用上节构建与 `NGINX_BIN`，运行 `sh labs/resilience4j-inventory/verify.sh --proxy`。2026-12-22 OpenAI 托管 Linux x86_64，NGINX 1.28.0、Resilience4j 2.3.0、OpenJDK 21.0.13.1、Python 3.12.16：
+
+| 输入 | Java 结果 | 代理和源站 |
+| --- | --- | --- |
+| 主 503，备用先发 7，约 650 ms 后发 2，预算 1600 ms | 库存 72 | 主备各 1 次 |
+| 主 503，备用先发 7 后暂停，预算 450 ms | 暂不可查，无库存值、不重发 | 主备各 1 次；Java 已结束，备用处理器仍在等待测试闸门 |
+
+[Java 业务断言](../resilience4j-inventory/ProxyReadDemo.java) · [代理日志与备用闸门断言](verify_reader.py)。代理记录 200 可能只是头已发送，不能据此认定库存已交付。源站闸门证明 Java 返回不等于源站处理结束；未验真实库存服务取消传播、生产浏览器整页时间或跨多层代理。参考 [JDK HTTP 异步响应和取消](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html) 与 [NGINX 代理超时](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_read_timeout)。
