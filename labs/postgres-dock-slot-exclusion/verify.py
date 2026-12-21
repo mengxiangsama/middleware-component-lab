@@ -110,6 +110,10 @@ def verify(port, data, password):
         verify_maintenance(options, conn)
         verify_bay_maintenance(options, conn)
         verify_transfer(options, conn)
+        if sys.argv[3:] == ["--local-time"]:
+            from verify_local import verify_local
+
+            verify_local(options, conn)
 
 
 if __name__ == "__main__":

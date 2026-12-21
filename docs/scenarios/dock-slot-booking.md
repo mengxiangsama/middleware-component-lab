@@ -7,6 +7,7 @@
 | 预约方式 | 方案与取舍 | 覆盖范围 |
 | --- | --- | --- |
 | 当地时间输入先转换 | [Python zoneinfo 建约前校验](#dock-local-time) | 回拨要求选择偏移、跳时拒绝；不代替数据库冲突检查 |
+| 司机分别选当地起点和终点，单车位实际建约或改约 | [Python 逐端校验与 PostgreSQL 事务](#local-booking)，重复时刻分别选偏移 | [实测两个 01:30、跨回拨撞期与改约回滚](../../labs/postgres-dock-slot-exclusion/README.md#local-booking) |
 | Java 收到当地时间、地区和偏移 | [在改约写入前校验三者一致](#jdk-dock-zone-offset) | 拒绝自动归一化，两个回拨小时分别转 UTC；未联调数据库 |
 | 已约的车换到指定月台，时段和车宽不变 | [保留原单跨台改派](#bay-transfer)，锁两台后检查目标台整段位置 | [撞检修保位、调回后拦旧取消](../../labs/postgres-dock-slot-exclusion/README.md#bay-transfer) |
 | 整段固定单车位或相邻两位 | [按核准布局选位](#fixed-bays)，同月台串行复查，只使用事先登记的组合 | [实测跨时段缺连续位置、过道、抢位和回执](../../labs/postgres-dock-slot-exclusion/README.md#fixed-bays) |
@@ -129,9 +130,19 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 ## 司机填当地 02:30，但夏令时跳过了，能不能直接登记？
 
-从可信仓库配置取 IANA 时区，在进入月台占位检查前先尝试 UTC 往返。洛杉矶 2026-03-08 02:30 不存在，不能移成 03:30；11-01 01:30 的两种偏移对应不同的 UTC 时段，必须选择。按实际经过 30 分钟计算 UTC 结束点，保留原偏移用于展示。纯 Python 已实测时间解析，未联调容量或写入。
+从可信仓库配置取 IANA 时区，在进入月台占位检查前先尝试 UTC 往返。洛杉矶 2026-03-08 02:30 不存在，不能移成 03:30；11-01 01:30 的两种偏移对应不同的 UTC 时段，必须选择。按实际经过 30 分钟计算 UTC 结束点，保留原偏移用于展示。这份 Python 示例只验证时间解析。起止分别输入并写入单车位时，见[数据库联调](#local-booking)。
 
 [接入和复现](../../labs/zoneinfo-dock-local-time/README.md) · [转换函数](../../labs/zoneinfo-dock-local-time/booking_time.py) · [测试](../../labs/zoneinfo-dock-local-time/test_booking_time.py)
+
+<a id="local-booking"></a>
+## 司机预约从第一个 01:30 到第二个 01:30，能给另一个司机同时排车吗？
+
+**先问起止是否分别选择、月台是不是单车位。** 洛杉矶仓在 2026-11-01 回拨。01:30−07:00 至 01:30−08:00 实际占用 08:30–09:30 UTC。中途另一辆车不能进入，09:30 UTC 正好交接可以。若只填起点和固定分钟数，用[固定时长解析](#dock-local-time)。位置可互换且容量大于一时，另看[峰值判定](#shared-capacity)。
+
+- **接入**　用受信月台配置确定地区。Python 的 [resolve](../../labs/zoneinfo-dock-local-time/booking_time.py) 分别核对起点和终点。跳过的时刻拒绝，重复时刻要选偏移。[apply_local](../../labs/postgres-dock-slot-exclusion/booking.py) 按 UTC 比先后，用 PostgreSQL [排他约束](../../labs/postgres-dock-slot-exclusion/schema.sql) 防止撞期。回执同时保存两端的当地时刻和偏移。
+- **恢复**　时间无效时没有占位或回执。撞期会保留原位与拒绝回执。响应不明时按原入口、原参数重试，或[查历史申请和当前时段](../../labs/postgres-dock-slot-exclusion/local_receipt.sql)。换偏移不能复用已经受理的请求号。改约后迟到的旧版取消不能释放新位。
+- **复现**　需要 Python 3.11+、IANA 数据和[临时数据库脚本依赖](../../labs/postgres-dock-slot-exclusion/README.md#local-booking)。仓库根运行 `TZ=UTC sh labs/postgres-dock-slot-exclusion/verify.sh --local-time`。核对[真实写入与抢位断言](../../labs/postgres-dock-slot-exclusion/verify_local.py)中 `tz-a` 最初申请 08:15 UTC，后来改到 09:15 UTC，旧位由 C 接手。
+- **证据**　2026-12-21，macOS arm64、Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。两个进程时区下实测单车位预约，最终 6 张有效单合计 200 分钟。未验证真实派车、多车位或 Java 入库。
 
 <a id="jdk-dock-zone-offset"></a>
 

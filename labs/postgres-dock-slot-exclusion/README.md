@@ -2,8 +2,9 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量、时长和能否挪车。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。司机分别填写当地起止时间时，先看[回拨、跳时和实际占位](#local-booking)。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
+<a id="dock-run"></a>
 ## 运行方法
 
 非 root 用户，macOS arm64 或 Linux x86_64，Python 3.10+、pip、curl、unzip、支持 xz 的 tar。保留 Python 断言。从仓库根目录运行以下命令。
@@ -498,3 +499,70 @@ PASS active bay collisions after transfers=0
 先撤再订的反例只在强制回滚的事务内观察到两头无位。正式路径用[第三个连接](verify_commands.py)观察阻塞。改派提交后等在原台的新车才占到原位，改派回滚则新车被拒。另验检修先提交、两名调度员争改同一版本、同号并发重试。反向请求等 A 时第三连接仍能立即锁 B。六份隔离反例分别漏记目标台、反序加锁、把宽车当单车、忽略版本、忽略检修或移除月台锁，都被断言或数据库拒绝。
 
 参考 [PostgreSQL 17 显式锁与锁顺序](https://www.postgresql.org/docs/17/explicit-locking.html)、[读已提交的语句快照](https://www.postgresql.org/docs/17/transaction-iso.html)、[区间排他示例](https://www.postgresql.org/docs/17/rangetypes.html)、[阻塞会话查询](https://www.postgresql.org/docs/17/functions-info.html)。
+
+<a id="local-booking"></a>
+## 司机填了两个 01:30，月台到底被占了多久？
+
+**解决什么业务问题？** 洛杉矶仓 2026-11-01 有两个 01:30。司机选第一个到第二个，实际占用一小时。只比较表单上的数字会错误地拒绝这次预约。没有显式选择偏移时，Python 与 PostgreSQL 对这个钟点的默认解释相差一小时。春天跳过的 02:30 则可能误占本来空着的 03:30。
+
+**建议怎么使用？** 单车位、司机分别选起止时刻时，在服务端分别验证两端，再交给[区间排他与改约事务](#booking-changes)。若只选起点、固定卸货 30 分钟，改用 [occupancy](../zoneinfo-dock-local-time/booking_time.py) 在 UTC 上加时长。若业务只提供 UTC 整点的一小时班次，可以直接选[固定时段](#fixed-hour)。
+
+### 请求怎样进入数据库
+
+1. 以仓库配置绑定月台与 IANA 地区。前端分别传起止日期、时刻和选中的 UTC 偏移。对回拨重叠的时刻展示两个带偏移的候选。遇到跳时空档提示改选，不自动平移。不要让客户端指定月台的时区规则。
+2. 在预约服务中使用 [apply_local](booking.py)，让 `labs/postgres-dock-slot-exclusion` 与 `labs/zoneinfo-dock-local-time` 这两个目录在应用的模块搜索路径内。它复用 [resolve](../zoneinfo-dock-local-time/booking_time.py) 做 UTC 往返验证。哪一端有歧义，哪一端就要选偏移。普通时刻可不传偏移，传了也要核对。两端转换完成才判断结束是否晚于开始。
+3. 先按[单车位表结构](schema.sql)建库。用独立的 psycopg 连接，`autocommit=True`、`READ COMMITTED`。实际占位使用 `tstzrange` 的左闭右开区间。PostgreSQL 不保留输入的地区名，故在回执 `payload.local` 另存地区和带偏移的起止时间，连同 UTC 区间和处理结果在同一事务中提交。以下示例假定已取得连接 `conn`。
+
+```python
+from datetime import datetime, timedelta
+from booking import apply_local
+
+wall = datetime(2026, 11, 1, 1, 30)
+decision = apply_local(
+    conn, "req-17", "book", "truck-17", 0, "la-2", wall, wall,
+    timedelta(hours=-7), timedelta(hours=-8),
+    dock_zones={"la-2": "America/Los_Angeles"},
+)
+# 空台首次返回 ("BOOKED", 1)，占用 08:30–09:30 UTC
+```
+
+改约传 `move` 和当前的预约版本号。取消沿用 `apply(conn, request_id, "cancel", booking_id, revision)`，无需重算时区。在仓库根目录运行以下代码，给 [local_receipt.sql](local_receipt.sql) 传入一个请求号，同时查那次申请和预约现状。返回的 `active_start_utc`、`active_end_utc` 是按 UTC 显示的时间。取消后两列为空。查询只返回当地时间入口的建约、改约回执。取消和纯 UTC 请求要直接按请求号查 `dock_request`。查不到时还要确认原事务是否仍在执行。
+
+```python
+from pathlib import Path
+
+query = Path("labs/postgres-dock-slot-exclusion/local_receipt.sql").read_text(encoding="utf-8")
+print(conn.execute(query, ("req-17",)).fetchone())
+```
+
+先核对请求和预约归属，再向司机展示。前两列 `outcome` 和 `applied_revision` 表示当时的处理结果。改约曾被拒绝，即使现在的时段与申请相同，也要看是哪次操作成功。新约被拒时，查询不会返回同一预约号下别的车的时段。改约会关联该编号的当前记录，必须由业务端验证调用者是否有权查看。
+
+### 撞期、重试和改约
+
+- 时间输入无效时不进事务，没有占位或回执。更正输入可用原号再提交。改约收到 `OCCUPIED` 后，旧位和版本保留，即使后来空出，原请求仍返回历史拒绝。重新申请要换新请求号。
+- 提交结果不明时先查回执，或在同一入口按原请求号与原参数重试。死锁、锁超时等数据库错误回滚后再有限重试。有效请求在相同请求号下改偏移、换地区或换成纯 UTC 入口会返回 `KEY_CONFLICT`。时区配置或数据变更后，旧输入还可能在重新解析时就被拒绝，应按原号核实，避免改号重订。
+- 原预约回执不跟着改约更新。改约后旧版本取消返回 `STALE`。区间冲突时等持锁事务结束，再看实际占用。规则只防止同一月台重叠，不验证同一司机在别的月台是否另有预约。
+
+### 运行和核对
+
+除[原脚本依赖](#dock-run)外，启用该选项需 Python 3.11+ 和系统 IANA 数据。脚本只给本次子进程补充模块路径，启动临时回环数据库。保留 Python 断言，从仓库根运行。默认入口不带 `--local-time`，只跑原有用例。
+
+```sh
+TZ=UTC sh labs/postgres-dock-slot-exclusion/verify.sh --local-time
+TZ=Asia/Tokyo sh labs/postgres-dock-slot-exclusion/verify.sh --local-time
+```
+
+**2026-12-21 实测**　macOS 26.5 arm64、Python 3.13.7、系统时区数据 2026f、psycopg 3.3.2、PostgreSQL 17.8、btree_gist 1.7。在 UTC 和 Asia/Tokyo 进程时区下分别执行原有回归和[当地时间联调](verify_local.py)。写连接使用洛杉矶时区，独立观察连接使用 UTC。[争锁检查](verify_commands.py)通过 `pg_blocking_pids` 验证实际等待。可核对以下结果。
+
+| 操作 | 预期结果 |
+| --- | --- |
+| 对照组不选偏移，直接解释 01:30 | Python 默认得到 08:30 UTC，PostgreSQL 选择 09:30 UTC。把时区直接附给春季 02:30 会阻挡真正的 03:30，已回滚对照数据 |
+| A、B 同填 01:15 至 01:45，选不同偏移 | 两车可分别占用 08:15 和 09:15 开始的半小时。同一请求号并发改偏移返回 `KEY_CONFLICT` |
+| A 想移到第二段，另有 C 等第一段 | 七个无效改约均没有回执。B 还在时 A 撞期保位。B 取消后重新改约，事务回滚时 C 仍订不到，提交时 A 升至版本 2，C 才能占第一段 |
+| 第一个 01:30 到第二个 01:30 | 跨回拨占 60 分钟。和后半段重叠的车被拒，09:30 UTC 正好交接可订 |
+| 回拨 01:50 至 01:10，跳时 01:45 至 03:15 | 实际分别占 20 和 30 分钟。这个用例最终有 6 张有效预约，共 200 分钟 |
+| 用原请求号核对 | `tz-a` 申请时是 −07:00 的版本 1，现占 09:15 UTC 的版本 2。`tz-b` 当时成功，现已取消。另用新请求号尝试占用 A 的预约号，返回 `ID_USED`，查不到 A 的现占时段 |
+
+仅联调合成输入与真实单车位数据库。测试采用原参数重试，未模拟网络丢包。未联调浏览器、真实派车、时区规则升级后的历史迁移、多车容量、跨库调度或 Java 请求写入。
+
+官方资料见 [Python 回拨示例](https://docs.python.org/3.13/library/zoneinfo.html)、[PostgreSQL 对不明确时间的处理](https://www.postgresql.org/docs/17/datetime-invalid-input.html)、[范围排他约束](https://www.postgresql.org/docs/17/rangetypes.html)、[时区存储](https://www.postgresql.org/docs/17/datatype-datetime.html)和 [psycopg 时间适配](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/adapt.rst)。

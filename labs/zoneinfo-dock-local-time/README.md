@@ -32,6 +32,6 @@ TZ=Asia/Tokyo python3 -B labs/zoneinfo-dock-local-time/test_booking_time.py
 - 11-01 01:30 不给偏移就要求选择；-07:00 登记 08:30–09:00 UTC，-08:00 登记 09:30–10:00 UTC；-06:00 无效。第一笔当地结束显示 01:00−08:00，不能按显示的小时数字推断发生倒序。
 - 上海 09:00 转 01:00 UTC，相邻半小时可在同一 UTC 时点交接。
 
-本例只验证输入和 UTC 区间，不写预约库、不接真实仓库，不验证锁、自动调度、未来时区政策变化或修改已有记录。并发容量使用[月台冲突方案](../../docs/scenarios/dock-slot-booking.md)。
+本例只验证输入和 UTC 区间，不写预约库、不接真实仓库，不验证锁、自动调度、未来时区政策变化或修改已有记录。另有 [Python 与 PostgreSQL 单车位联调](../postgres-dock-slot-exclusion/README.md#local-booking)，起止分别输入时复用这里的 `resolve`，按 UTC 检查先后和改约冲突。多车容量见[月台冲突方案](../../docs/scenarios/dock-slot-booking.md)。
 
 [Python zoneinfo 官方示例](https://docs.python.org/3.12/library/zoneinfo.html#using-zoneinfo) · [PEP 495 的跳时定义](https://peps.python.org/pep-0495/#mind-the-gap) · [CPython zoneinfo 测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_zoneinfo/test_zoneinfo.py)

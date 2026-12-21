@@ -11845,5 +11845,52 @@
       "labs/mysql-clickhouse-card-price/check_catchup.py",
       "labs/mysql-clickhouse-card-price/verify-catchup.sh"
     ]
+  },
+  {
+    "question": "洛杉矶月台卸货从回拨前的 01:30 约到回拨后的 01:30，是空区间吗？第二辆车能在这期间进来吗？",
+    "index_cues": [
+      "单车月台从第一个01:30到第二个01:30",
+      "月台结束钟点更早仍占20分钟"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/booking.py",
+      "labs/postgres-dock-slot-exclusion/schema.sql",
+      "labs/postgres-dock-slot-exclusion/verify_local.py"
+    ]
+  },
+  {
+    "question": "司机填不存在的 02:30，为什么把 03:30 的车挡住了？起点合法但终点在跳时里，改约会丢掉原位吗？",
+    "index_cues": [
+      "跳时月台02:30误占03:30",
+      "月台改约终点不存在不写回执"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/booking_time.py",
+      "labs/postgres-dock-slot-exclusion/booking.py",
+      "labs/postgres-dock-slot-exclusion/verify_local.py"
+    ]
+  },
+  {
+    "question": "卸货位从第一个 01:15 改到第二个 01:15，司机只看到旧回执。同号换偏移可以吗，怎样核实现在占哪一段？",
+    "index_cues": [
+      "月台同一请求号换偏移",
+      "月台回拨改约后当地时间没变",
+      "月台历史偏移与当前UTC时段"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/local_receipt.sql",
+      "labs/postgres-dock-slot-exclusion/booking.py",
+      "labs/postgres-dock-slot-exclusion/verify_local.py"
+    ]
   }
 ]

@@ -1,6 +1,15 @@
 #!/bin/sh
 set -eu
 test "$(id -u)" != 0
+if [ "$#" -gt 0 ]; then
+    if [ "$#" -ne 1 ] || [ "$1" != "--local-time" ]; then
+        echo 'Usage: verify.sh [--local-time]' >&2
+        exit 2
+    fi
+    python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Local time checks require Python 3.11+")'
+    PYTHONNOUSERSITE=1 python3 -c 'from zoneinfo import ZoneInfo; ZoneInfo("America/Los_Angeles"); ZoneInfo("America/Phoenix")'
+fi
+mode=${1:-}
 python3 -c 'import sys; sys.exit(0 if __debug__ else "Tests require Python assertions")'
 case "$(uname -s):$(uname -m)" in
     Darwin:arm64)
@@ -37,4 +46,9 @@ test -f "$1"
 mkdir "$tmp/server"
 tar -xJf "$1" -C "$tmp/server"
 python3 -m pip --disable-pip-version-check install --only-binary=:all: --no-cache-dir --retries 1 --timeout 15 --target "$tmp/deps" -r "$here/../postgres-shipment-check-not-valid/requirements.txt"
-PYTHONPATH="$tmp/deps" PYTHONNOUSERSITE=1 python3 -B "$here/verify.py" "$tmp/server" "$tmp"
+if [ "$mode" = "--local-time" ]; then
+    PYTHONPATH="$tmp/deps:$here/../zoneinfo-dock-local-time" PYTHONNOUSERSITE=1 \
+        python3 -B "$here/verify.py" "$tmp/server" "$tmp" "$mode"
+else
+    PYTHONPATH="$tmp/deps" PYTHONNOUSERSITE=1 python3 -B "$here/verify.py" "$tmp/server" "$tmp"
+fi

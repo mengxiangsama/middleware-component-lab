@@ -36,6 +36,37 @@ def apply(conn, request_id, action, booking_id, revision, dock=None, start=None,
                           lambda: _change(conn, action, booking_id, revision, dock, start, end))
 
 
+def apply_local(conn, request_id, action, booking_id, revision, dock, start, end,
+                start_offset=None, end_offset=None, *, dock_zones):
+    """Book or move by two wall times. The service supplies the trusted dock-to-zone map."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from booking_time import resolve
+
+    if action not in ("book", "move"):
+        raise ValueError("cancel by identity and revision, without local times")
+    if not isinstance(dock, str) or dock not in dock_zones:
+        raise ValueError("unknown dock")
+    if not all(isinstance(t, datetime) for t in (start, end)):
+        raise ValueError("expected two local datetimes")
+    if any(x is not None and not isinstance(x, timedelta) for x in (start_offset, end_offset)):
+        raise ValueError("expected UTC offsets as timedeltas")
+
+    zone = dock_zones[dock]
+    first = resolve(start, zone, start_offset)
+    last = resolve(end, zone, end_offset)
+    # Compare instants, not the two clock displays. Preserve both resolved
+    # offsets in the same receipt because timestamptz stores only the instant.
+    payload, first, last = command_payload(request_id, action, booking_id, revision,
+                                           dock, first, last)
+    local = ZoneInfo(zone)
+    payload["local"] = {"zone": zone, "start": first.astimezone(local).isoformat(),
+                        "end": last.astimezone(local).isoformat()}
+    return record_request(conn, request_id, payload,
+                          lambda: _change(conn, action, booking_id, revision, dock, first, last))
+
+
 def record_request(conn, request_id, payload, change):
     """Persist only final decisions. Unexpected database errors roll the claim back too."""
     with conn.transaction():
