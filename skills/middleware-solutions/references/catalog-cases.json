@@ -11906,5 +11906,49 @@
       "labs/nats-mysql-shipment-outbox/README.md",
       "labs/nats-mysql-shipment-outbox/verify_retire_split.py"
     ]
+  },
+  {
+    "question": "发货导出 CSV 分段完成请求超时，查上传 ID 返回 NoSuchUpload，能认定取消了吗？",
+    "index_cues": [
+      "发货报表分段完成回包丢失",
+      "发货导出NoSuchUpload也可能已完成"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/seaweedfs-s3-multipart/README.md",
+      "labs/seaweedfs-s3-multipart/multipart_test.go",
+      "labs/seaweedfs-s3-multipart/verify_export.go",
+      "labs/seaweedfs-s3-multipart/verify_export_test.go"
+    ]
+  },
+  {
+    "question": "发货报表对象和原件长度一样，运费合计也没变，两票费用对调怎么发现？刚核对完同名文件被换掉还能读到原件吗？",
+    "index_cues": [
+      "发货对象等长错票总额不变",
+      "发货对象核对后同键换版"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/seaweedfs-s3-multipart/verify_export.go",
+      "labs/seaweedfs-s3-multipart/verify_export_test.go"
+    ]
+  },
+  {
+    "question": "导出的原始文件已经生成，恢复任务读对象时中途断开，另一次尝试写了相同的字节，可以把任务直接置成功吗？",
+    "index_cues": [
+      "发货导出对象读取中断",
+      "发货CSV同内容不同上传尝试"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/seaweedfs-s3-multipart/verify_export_test.go",
+      "labs/seaweedfs-s3-multipart/README.md"
+    ]
   }
 ]

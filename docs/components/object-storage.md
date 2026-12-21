@@ -28,5 +28,6 @@ SeaweedFS 的 S3 网关按 bucket 和对象键管理文件，可用 S3 SDK 上�
 - **搭配 AWS SDK for Go v2**。服务端为特定对象生成短时预签名 URL，浏览器或普通 HTTP 客户端持 URL 直传。应用用 `HeadObject` 核对大小和元数据，再记录上传完成。该 URL 在有效期内可重复使用，完成状态可由业务记录去重。
 - **验证**。运行 [SeaweedFS + AWS SDK 直传报表](../../labs/seaweedfs-s3-presign/README.md)，核对预签名上传、下载、内容摘要和对象键约束。
 - 报表文件体积较大时，用 AWS SDK 发起 S3 分段上传，为每段保存分段号和 ETag，再按序完成。运行 [SeaweedFS + AWS SDK 分段上传](../../labs/seaweedfs-s3-multipart/README.md)，核对完成对象的字节数、摘要，以及取消后上传 ID 与对象的可见性。[S3 分段上传概览](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html)
+- [发货导出完成回包丢失](../scenarios/shipment-header-pagination.md#multipart-completion)时，按任务与上传尝试核对原件，再从已核对的句柄交付。见[响应丢失、短读和等长错票实测](../../labs/seaweedfs-s3-multipart/README.md#multipart-completion)。
 
 [SeaweedFS S3 API](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API) · [AWS SDK for Go v2 S3 示例](https://docs.aws.amazon.com/sdk-for-go/v2/developer-guide/go_s3_code_examples.html#s3_Scenario_PresignedUrl_go_topic)

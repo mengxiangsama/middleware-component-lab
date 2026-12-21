@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 仓库列表一行代表一张发货单，一单可以没有运单，也可以有多条运单。先连明细再分页，会让同一张单占掉多个名额，甚至把一单的运单拆到两页；费用也可能重复累计。
 
-只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
+成品已分段上传但不确定能否交付，先看[完成响应丢失](#multipart-completion)。只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
 
 **建议怎么使用？** MySQL 8.0/InnoDB 先选满足仓区、权限和查询条件的发货单，再按创建时间和发货单 ID 分页，最后只为当页补齐运单。总数与费用从同一批符合条件的发货单计算；按某个运单号找单但仍要看完整明细时，用 `EXISTS` 筛单，不要在展开运单的连接上过滤。
 
@@ -106,7 +106,7 @@ sh labs/mysql-poi-shipment-detail-export/verify.sh --snapshot
 
 ## 导出 Worker 重启或重复执行，怎样让原任务下载同一份 Excel？
 
-**建议：** 小批且需要原样复核时，接单先在短事务冻结**发货单和明细值**，不只留 ID；成功发布后按原任务读取已交付文件的字节，不重新查询或生成。只想下载最新数据则提交新任务。无需跨任务复核时，同连接的一次性快照更简单；大文件另用冻结版本和带摘要的对象存储，不能把这个小文件方案直接放大。已生成的对账 CSV 在传输时中断，另看[按原件清单恢复下载](shipment-export-filter.md#pinned-download)。
+**建议：** 小批且需要原样复核时，接单先在短事务冻结**发货单和明细值**，不只留 ID；成功发布后按原任务读取已交付文件的字节，不重新查询或生成。只想下载最新数据则提交新任务。无需跨任务复核时，同连接的一次性快照更简单；大文件另用冻结版本和[带摘要的对象存储](#multipart-completion)，不能把这个小文件方案直接放大。已生成的对账 CSV 在传输时中断，另看[按原件清单恢复下载](shipment-export-filter.md#pinned-download)。
 
 1. 下载业务授权通过后，服务端以唯一导出编号登记完整范围和过滤条件。同号同条件查旧任务，同号换条件拒绝。示例条件只有仓区；生产还应冻结租户、筛选和模板版本，但下载时仍要重新查当前权限。
 2. MySQL 在同一事务短读主单和明细并固化成行，包含没有明细的单。事务提交后才让 Worker 按原号读行，不能重新连回实时单据。示例用 openpyxl 写 XLSX，ID 按文本保存；限制 5,000 行和 1 MiB。超限不截断、不留半份快照。
@@ -118,6 +118,17 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 ```
 
 [建表](../../labs/mysql-shipment-header-page/frozen-export.sql) · [冻结、发布与并发核对](../../labs/mysql-shipment-header-page/verify_frozen_export.py) · [实测环境和业务结果](../../labs/mysql-shipment-header-page/README.md#frozen-xlsx-retry)。这是同库小报表，未测试线上下载接口与鉴权、对象存储、多库、存档期限或分页大报表吞吐。
+
+<a id="multipart-completion"></a>
+
+## 发货报表分段传完，完成请求超时，该重传还是交付？
+
+**建议先查原件。** 当 CSV 已经生成、允许整份重读且临时盘足够时，把任务号、尝试号、唯一对象键、长度和原件 SHA-256 先保存在业务端。SeaweedFS 保存分段和成品，Go 服务用 AWS SDK 查询并交付。小文件可用[同库冻结](#frozen-xlsx-retry)，省掉对象存储与单独核对。源数据还在变化时，先处理[导出快照](#waybill-snapshot)。
+
+- 在 Worker 调用 [Export.Begin](../../labs/seaweedfs-s3-multipart/verify_export.go) 后保存上传 ID 和分段回执。完成回包丢失时，用同一清单调用 `OpenVerified`。完成和取消后都可能查不到上传 ID，不能据此重建或判成失败。
+- 404、短读或长度未知时不交付，原键有限重查。任务、尝试或原件内容不符时隔离核查。通过后只从已核对的句柄交付，避免同名换版。业务库仍要校验当前尝试和[下载权限](shipment-export-filter.md#export-grant-epoch)。客户已下载一半见[原件续传](shipment-export-filter.md#pinned-download)。
+- Go 1.24+，在 `labs/seaweedfs-s3-multipart` 目录指定 `WEED_BINARY`，运行 `go test -run '^TestExportCompletionUnknown$' -count=1 -v -timeout=65s ./...`。见[依赖与输出](../../labs/seaweedfs-s3-multipart/README.md#multipart-completion)、[恢复断言](../../labs/seaweedfs-s3-multipart/verify_export_test.go)和[正常完成与取消](../../labs/seaweedfs-s3-multipart/multipart_test.go)。
+- 2026-12-21，macOS arm64、Go 1.24.2、SeaweedFS 4.56 和 AWS SDK S3 1.95.0 实测。客户端丢弃真实完成响应，仍可核对 50 万票、5,500,015 字节。交换两票运费后总额不变，新读被拒，已核验的句柄仍读到原版。只测单节点合成 CSV 与客户端故障注入，未验跨区断电、XLSX 按行续写、业务发布事务或下载授权联调。
 
 <a id="sqlite-handoff-snapshot"></a>
 
