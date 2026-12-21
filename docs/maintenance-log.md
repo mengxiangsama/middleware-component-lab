@@ -7686,3 +7686,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 云端 Linux x86_64，NGINX 1.28.0、Resilience4j 2.3.0、OpenJDK 21.0.13.1、Python 3.12.16。执行 `sh labs/resilience4j-inventory/verify.sh --proxy`，保留直连及切备回归。云端仅有模块编译器，用临时包装器展开依赖通配符并以 Java 17 源码/字节码级别在 JDK 21 编译；不作 JDK 17 新验证。主 503、备用先发 7 再发 2，完整读到库存 72。暂停备用在正文中间，450 ms 的 Java 预算到期，返回暂不可查且无数量，主备各一次，无应用重试；应用观测 486 ms（包含取消及返回开销）。将等待改成无预算的对照副本耗时 1597 ms，被时间断言拒绝。整套日志 17 次代理请求，主/备 17/11，独立代理的四组 503 回归通过。Python 验证 Java 返回时备用处理器仍在闸门等待；不证明生产服务会撤销工作。示例读超时计作一笔失败样本，不适用于库存写入，也未验整页 SLA 或跨多个代理。
 - Skill 格式、项目发现和目录索引通过（63 个场景、1395 条标注用例）；按库存对象、正文截断与等待结果找到本场景、Java 实现和源站断言。合并远端 ClickHouse 并发更新后再次核对索引、格式、链接，库存测试文件补丁与实测版逐字节一致。没有实际客户端模型调用。
 - 无运行前 Docker 或 JAR 操作，已删除本轮依赖 JAR、编译类、NGINX 解包与二进制，验证进程正常退出。独立检出推送核实后清理，不清理共享缓存。
+
+## 2026-12-22 02:30（北京时间，Mac）· 首单正在改址，后面的发货单能否先处理？
+
+- [场景与取舍](scenarios/shipment-address-snapshot.md#bounded-sweep) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6ba1cfdb72f3634e9e296ae6f373844af5dfc7da)。已有补扫遇首单锁等待会整页中断，持续满页又可能回不到跳过的旧单。允许跨单推进时，[分页入口](../labs/mysql-shipment-address-snapshot/bounded_sweep.py)固定本轮最大待发号，只在[发货主键锁](../labs/mysql-shipment-address-snapshot/check.py)跳过繁忙行，到头重扫并复核当前地址版本。严格有序的业务不能直接使用。
+- [运行命令与输出](../labs/mysql-shipment-address-snapshot/README.md#bounded-sweep) · [断言与核对 SQL](../labs/mysql-shipment-address-snapshot/verify_bounded.py)。本机隔离 MySQL 8.4.13、PyMySQL 1.1.2、InnoDB、TLS。旧补扫等 201 报 1205，202 无意图。新路径先办 202，在 203 回头，201 只建一笔 B/v2 意图。301 改址回滚仍为 A/v1。另一连接先取得 402，重放旧页未越界处理 403。最终版三次通过，含文档命令、默认地址、双向争锁及原补扫回归。临时对照副本去掉跳锁或上界均触发预期失败。
+- 只验证了本地意图和消费函数。未重跑 JetStream，未验证持续调度、永久锁定时限或真实寄件。Skill 格式、链接、63 个场景及 1401 条目录用例通过。按流程演练 5 个新问题，回查提醒重投、租约接管和库存报表，另标明永久持锁的时限缺口。未安装或调用客户端。
+- 已核对本轮 9 个临时容器均移除，测试进程、临时依赖及对照副本已清理，Docker 镜像、容器、卷和网络清单与基线一致。
