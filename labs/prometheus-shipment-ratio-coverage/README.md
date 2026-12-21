@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 东仓两个进程分别成功 98/98 和 1/2，按请求量算是 99%。如果第二个进程还在运行，却漏报失败计数，抓取成功也可能算出 100%。需要让值班人员看到「采集不全」，同时保留其他仓的正常结果。
 
-**建议怎么使用？** 多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。需要整仓读数时再查[跨集群汇总](#rollup)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
+**建议怎么使用？** 最新计数正常却怀疑窗口内出现过 NaN 或负数，先查[异常样本与恢复](#counter-values)。多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。需要整仓读数时再查[跨集群汇总](#rollup)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
 
 ## 最小接入
 
@@ -22,7 +22,7 @@ shipment_requests_total{result="error"} 1
 | 顺序 | 查什么 | 判断依据 |
 | --- | --- | --- |
 | 1 | `warehouse_instance:shipping:scrapes2m` | 同一成员仅有一个抓取流，当前成功，最近两分钟至少抓到两次且没有失败。保留实际次数 |
-| 2 | `warehouse_instance:shipping:paired2m` | 当前和窗口内都要有成功和失败，窗口恰有两条计数序列，每条样本数都和抓取次数相等。只用此指标的存在性 |
+| 2 | `warehouse_instance:shipping:paired2m` | 当前和窗口内都要有成功和失败，窗口恰有两条计数序列，每条样本数都和抓取次数相等，[逐序列核对数值](#counter-values)。只用此指标的存在性 |
 | 3 | `warehouse:shipping:coverage` | 名单内合格数除以预期数。全不合格的仓保留零。无可信名单不能判定完整 |
 | 4 | `warehouse:shipping:covered_success_ratio2m` | 逐序列先取速率，再按名单过滤、按仓汇总成功速率除以总速率。只在覆盖为 1 且有流量时展示 |
 
@@ -85,7 +85,7 @@ shipment_requests_total{result="error"} 0
 shipment_result_gap 1
 ```
 
-3. 载入同一份 [rules.yml](rules.yml)，保留规则顺序。先部署新指标，再切换看板。旧的 `covered_success_ratio2m` 仍只检查采集完整性。新增检查沿用名单、抓取和分类覆盖，按实例要求窗口内只有一条差额序列，样本数与抓取次数相等，当前值、最小值、最大值和总和都为零。只看总和会让正负差额抵消，只看极值可能漏掉夹在正常样本里的 NaN。
+3. 载入同一份 [rules.yml](rules.yml)，保留规则顺序。先部署新指标，再切换看板。`covered_success_ratio2m` 检查抓取、分类和数值，不能识别合法的零值冻结。新增检查沿用名单、抓取和分类覆盖，按实例要求窗口内只有一条差额序列，样本数与抓取次数相等，当前值、最小值、最大值和总和都为零。只看总和会让正负差额抵消，只看极值可能漏掉夹在正常样本里的 NaN。
 4. 一起查以下三项。第一项是当前差额，第二项是通过检查的实例占比，第三项是可展示的成功率。覆盖不足显示「计数待核对」，缺名单显示「未知」。覆盖为 1 但无流量时仍无成功率。不要用旧比例填补新比例的空档。
 
 ```promql
@@ -333,3 +333,56 @@ normal east=(2.0, 1.0, 0.989999835294173) west=(2.0, 1.0, 0.7999999999999999) qu
 仍依赖独立范围准确、进程身份稳定、正常规则求值和各来源正确分类。若范围、名单与发现一起漏掉同一集群，或少掉的是集群内从未留下痕迹的进程，不能识别。这里没有验证独立 Prometheus 之间的联邦汇总、真实路由服务或按订单去重。
 
 [速率函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [集合匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [同组求值](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [官方速率测试](https://github.com/prometheus/prometheus/blob/v3.16.0/promql/promqltest/testdata/functions.test) · [抓取配置示例](https://github.com/prometheus/prometheus/blob/v3.16.0/documentation/examples/prometheus.yml)
+
+<a id="counter-values"></a>
+
+## 发货失败计数短暂报错，最新值正常，为什么还要等？
+
+**解决什么业务问题？** 一个发货实例每次都能抓到成功和失败两条序列。某次失败值为普通 `NaN`，前后都是 0。抓取成功、样本个数和最新值都符合预期，直接取速率仍可能报 100%。计数不可用期间，值班人员需要知道受影响的是哪一侧、能否合计以及何时恢复。
+
+**建议怎么使用？** 在[覆盖规则](rules.yml)的 `warehouse_instance:shipping:paired2m` 里逐条验证成功和失败分类。任何一条不合格，整个实例都不能算完整。保留原始比例用于排查。不要丢掉这一条后用其余实例计算正式比例，也不要补零或沿用上一次的值。
+
+### 接入与定位
+
+保留本页的独立名单、标准浮点计数和完整规则组，查询名不变，无需新增导出指标。单仓查 `warehouse:shipping:covered_success_ratio2m`，有完成差额和名单确认的可用更严格的结果。共用采集器时另按[集群](#cluster-ratio)保留身份，整仓按[独立路由范围](#rollup)核对。
+
+- 对窗口内每条序列要求样本数与正常抓取次数相等。再按原标签匹配两个条件，保留 `result`，避免有效的成功序列替失败序列通过。
+- 最小值必须非负。求和单独使用会被正数抵消负值。总和还须小于 `+Inf`，用来排除正无穷和被最小值忽略的普通 NaN。这里用比较运算过滤序列，不能加 `bool` 再数序列。总和只验证数值，不能作为请求量。极大计数累加溢出时也会保守留空。
+- 诊断时在 Prometheus 查询页按发生时点运行下式。返回异常序列及其窗口**样本个数**，用标签定位集群、仓、实例与分类。没有返回也要另外查缺失序列、`up`、名单和规则求值。过期标记与导出器主动写入的普通 NaN 要分开查。
+
+```promql
+count_over_time(shipment_requests_total{job="shipment",warehouse="east"}[2m])
+unless (
+  (min_over_time(shipment_requests_total{job="shipment",warehouse="east"}[2m]) >= 0)
+  and (sum_over_time(shipment_requests_total{job="shipment",warehouse="east"}[2m]) < +Inf)
+)
+```
+
+修复导出后检查最近两分钟的每次采集。范围是左开右闭，最后一个坏点离开且其他条件通过后，在规则求值时自动恢复。同一故障重复求值不改运单。多次坏点以最后一个为准。非负计数下降仍由各自的 `rate` 处理，误写成较小正数和真实重启仅靠读数无法区分。若失败数量看似合法但不增长，另查[独立完成差额](#counter-freeze)。
+
+### 命令与证据
+
+在仓库根运行，需 Python 3.10+ 标准库及当前命令 PATH 中的 [Prometheus 和 promtool 3.16.0](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)。最后一条约两分多钟。脚本复用[集群与名单配置](verify_rollup.py)，仅使用回环随机端口和临时 TSDB。实抓将抓取与求值间隔缩短至 1 秒，保留完整两分钟窗口。
+
+```sh
+lab=labs/prometheus-shipment-ratio-coverage
+promtool check rules "$lab/rules.yml"
+promtool test rules "$lab/counter-values.test.yml"
+python3 -B "$lab/verify_counter_values.py"
+```
+
+2026-12-21，macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。20 条规则检查通过。
+
+**固定序列求值**　[输入和断言](counter-values.test.yml)每 30 秒一个样本，每分钟求值一次。第 90 秒失败值为 NaN，第 2 分钟诊断查到蓝侧实例 a 的失败序列共 4 个样本。旧规则下覆盖率和正式比例均为 1。更新后原始值仍为 1，覆盖率为 0，分组与整仓正式比例均缺失。第 3 分钟仍未就绪，第 4 分钟恢复。去掉最小值检查会在第 5 分钟放过夹在正数间的 −1，去掉总和检查会放过 NaN 和正无穷。第 7 分钟的正无穷恰在第 9 分钟离开窗口。第 10 分钟能拦截负无穷，第 12 分钟的窗口内含正常重启归零，允许显示 100%。
+
+**真实采集**　[HTTP 脚本](verify_counter_values.py)只改写蓝侧一次失败分类的导出文本，完成差额仍为 0。用相同脚本加载[旧规则](https://github.com/mengxiangsama/middleware-component-lab/blob/f2ddebc52a5168d0704a5afbe9b62150164798ba/labs/prometheus-shipment-ratio-coverage/rules.yml)时，观察到窗口总和为 NaN、38 次抓取均成功，蓝侧仍报 100%，东仓合计约 99%，未通过停显断言。更新后每阶段要求连续两次查询符合预期。
+
+| 阶段 | 蓝侧最新失败计数 / 窗口总和 | 蓝侧原始比例 / 覆盖率 / 正式比例 | 东仓就绪 / 合计 | 绿侧 / 西仓合计 |
+| --- | --- | --- | --- | --- |
+| `initial` | 0 / 0 | 100% / 1 / 100% | 1 / 约 99% | 50% / 80% |
+| `inside` | 0 / NaN | 100% / 0 / 无值 | 0 / 无值 | 50% / 80% |
+| `recovered` | 0 / 0 | 100% / 1 / 100% | 1 / 约 99% | 50% / 80% |
+
+回环端点提供合成尝试数。没有接承运商、实际发货流水或生产看板。该检查无法证明两个计数都在增长、分类正确或已按运单去重。
+
+[窗口函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [集合与比较](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [速率实现](https://github.com/prometheus/prometheus/blob/v3.16.0/promql/functions.go) · [上游样例](https://github.com/prometheus/prometheus/blob/v3.16.0/promql/promqltest/testdata/functions.test) · [规则测试](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md) · [范围边界](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md) · [返回业务场景](../../docs/scenarios/shipment-success-ratio.md#counter-values)

@@ -4,7 +4,7 @@ import math
 import tempfile
 import threading
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -136,7 +136,9 @@ def exercise(url, inventory, source):
     wait("normal", timeout=155)
 
 
-def main():
+@contextmanager
+def topology(overrides=None):
+    """Share the independent roster, scope and two-cluster HTTP workers."""
     inventory = Inventory()
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         directory = Path(tmp)
@@ -147,7 +149,10 @@ def main():
         for warehouse, clusters in WORKERS.items():
             for cluster, (successes, failures) in clusters.items():
                 outcomes = [True] * successes + [False] * failures
-                server = stack.enter_context(endpoint(worker(outcomes, threading.Event())))
+                metrics = (overrides or {}).get((warehouse, cluster))
+                if metrics is None:
+                    metrics = worker(outcomes, threading.Event())
+                server = stack.enter_context(endpoint(metrics))
                 servers[warehouse, cluster] = server
                 targets.append({"targets": [f"{HOST}:{server.server_port}"],
                                 "labels": {"warehouse": warehouse, "cluster": cluster, "instance": "a"}})
@@ -159,7 +164,12 @@ def main():
         jobs.append({"job_name": "scope", "static_configs": [{"targets": [f"{HOST}:{source.server_port}"]}]})
         path.write_text(json.dumps(config), encoding="utf-8")
         with serve(directory) as url:
-            exercise(url, inventory, source)
+            yield url, inventory, source
+
+
+def main():
+    with topology() as (url, inventory, source):
+        exercise(url, inventory, source)
 
 
 if __name__ == "__main__":

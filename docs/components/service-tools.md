@@ -538,6 +538,8 @@ Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原�
 
 发货看板从 99% 升到 100% 时，先查[按请求量加权与采集完整性](../scenarios/shipment-success-ratio.md)。即使抓取返回 200，也可能漏了失败分类。[本地抓取实验](../../labs/prometheus-shipment-ratio-coverage/README.md)核对单仓漏报、补报后等待和再次漏报。失败值仍在上报却没有增长时，参阅[发货完成数与结果分类核对](../scenarios/shipment-success-ratio.md#counter-freeze)。多个集群都有同名进程时，按[集群和仓隔离发货比例](../scenarios/shipment-success-ratio.md#cluster-ratio)，对照[漏标集群的停显与恢复](../../labs/prometheus-shipment-ratio-coverage/README.md#cluster-ratio)。漏登或缩容时，先查[窗口内名单外的进程](../scenarios/shipment-success-ratio.md#roster-window)，再按[名单抓取和恢复步骤](../../labs/prometheus-shipment-ratio-coverage/README.md#roster-window)判断能否展示。需要同仓合计时，先核实[独立路由范围](../scenarios/shipment-success-ratio.md#rollup)，用[合计实验](../../labs/prometheus-shipment-ratio-coverage/README.md#rollup)区分一侧空闲和整侧漏登。
 
+[发货分类曾出现非法值](../scenarios/shipment-success-ratio.md#counter-values)时，即使抓取成功也要核对整个窗口。[诊断查询与实抓](../../labs/prometheus-shipment-ratio-coverage/README.md#counter-values)区分计数坏值、合法归零与恢复。
+
 先按每条 Counter 取速率，再按仓汇总分子与分母，避免用 Pod 比率平均值。[发货成功率记录规则](../../labs/prometheus-shipment-success-recording/README.md)用真实 promtool 核对 99%、全失败和无流量。
 
 ### 区分仓库积压为零和未上报

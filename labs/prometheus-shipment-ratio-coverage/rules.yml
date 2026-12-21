@@ -27,8 +27,14 @@ groups:
           and on (cluster, warehouse, instance) (shipment_requests_total{job="shipment",result="error"} >= 0)
           and on (cluster, warehouse, instance) (
             count by (cluster, warehouse, instance) (
-              count_over_time(shipment_requests_total{job="shipment"}[2m])
-              == on (cluster, warehouse, instance) group_left warehouse_instance:shipping:scrapes2m
+              (
+                count_over_time(shipment_requests_total{job="shipment"}[2m])
+                  == on (cluster, warehouse, instance) group_left warehouse_instance:shipping:scrapes2m
+              )
+              # Match the full series, including result. A negative sample can
+              # mimic a reset. The minimum alone can skip an interior NaN.
+              and (min_over_time(shipment_requests_total{job="shipment"}[2m]) >= 0)
+              and (sum_over_time(shipment_requests_total{job="shipment"}[2m]) < +Inf)
             ) == 2
           )
       - record: warehouse:shipping:usable

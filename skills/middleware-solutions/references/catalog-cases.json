@@ -12741,5 +12741,57 @@
       "labs/mysql-wallet-reversal-write/verify_partial.py",
       "labs/mysql-wallet-reversal-write/partial.sql"
     ]
+  },
+  {
+    "question": "发货抓取一直成功，失败计数中间有一次 NaN，后来又是零，蓝集群能报 100% 吗？",
+    "index_cues": [
+      "发货失败计数中途NaN仍报满分"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/verify_counter_values.py",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml"
+    ]
+  },
+  {
+    "question": "发货成功计数短暂变成负数，是进程重启正常归零吗？",
+    "index_cues": [
+      "发货分类计数负值与合法归零"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/counter-values.test.yml",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml"
+    ]
+  },
+  {
+    "question": "发货看板失败数曾报正无穷，现在已经正常，什么时候能再出整仓比例？",
+    "index_cues": [
+      "发货计数无穷大等窗口恢复"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/counter-values.test.yml",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml"
+    ]
+  },
+  {
+    "question": "东仓蓝集群报过坏数，能只看绿集群的发货成功率吗，西仓也要停吗？",
+    "index_cues": [
+      "发货坏值只停一侧和本仓合计"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/verify_counter_values.py",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml"
+    ]
   }
 ]

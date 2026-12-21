@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 两个发货进程分别成功 98/98、1/2。看板显示 75% 说明把进程等权平均了。昨天显示 99%，今天跳到 100%，还得确认报错的那个进程和它的失败计数都在。即使抓取一直返回 200，也可能只剩成功计数。
 
-**建议怎么使用？** 先确认要算的是发货请求成功率还是最终发货成功的订单占比。下表都按尝试次数统计。值班看板有可信实例名单时先检查采集覆盖。若失败计数仍有样本却不再增长，且能单独统计完成次数，使用第三种方案。若可能漏登或刚缩容，优先查第四种方案。若同一台 Prometheus 抓多个集群，先检查[同名进程是否被混用](#cluster-ratio)。需要整仓合计时还要[核实应参与的集群](#rollup)。没有独立名单依据时只作趋势参考，单独核对发货流水。
+**建议怎么使用？** 先确认要算的是发货请求成功率还是最终发货成功的订单占比。下表都按尝试次数统计。值班看板有可信实例名单时先检查采集覆盖。出现过 NaN、无穷大或负数时，先[核对窗口内的计数值](#counter-values)。若失败计数仍有样本却不再增长，且能单独统计完成次数，使用第三种方案。若可能漏登或刚缩容，优先查第四种方案。若同一台 Prometheus 抓多个集群，先检查[同名进程是否被混用](#cluster-ratio)。需要整仓合计时还要[核实应参与的集群](#rollup)。没有独立名单依据时只作趋势参考，单独核对发货流水。
 
 | 条件 | 推荐与取舍 | 验收信号 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@
 1. 在每次调用承运商的结果出口只计一次，启动时把成功和失败都初始化为零。Prometheus 的 `shipment` 抓取任务添加仓和实例标签。跨集群时还要在目标和名单同时标出集群。基础示例的失败标签是 `failure`，覆盖检查要求 `error`，切换前统一导出契约。避免把同一失败同时记到两类。
 2. 将选定的[加权规则](../../labs/prometheus-shipment-success-recording/rules.yml)或[带覆盖检查的规则](../../labs/prometheus-shipment-ratio-coverage/rules.yml)加入 `rule_files`。前者查询 `warehouse:shipment_requests_success:ratio5m`。后者还要抓取独立的 `shipment_expected_worker`，把 `warehouse:shipping:coverage` 和 `warehouse:shipping:covered_success_ratio2m` 放在一起读。窗口不同，不直接比较数值。
 3. 先核实名单、采集和规则评估正常。基础覆盖小于 1 显示「采集不全」，覆盖缺失显示「未知」。覆盖为 1 时，确认总请求速率为零才显示「暂无请求」。有请求且成功数为零才显示 0%。关闭跨空值连线和沿用上一值，原始比例只用于排障。
-4. 故障时逐个检查应在名单的实例、`up` 和两种结果的样本数，再修复导出或发现配置。让缺失的抓取点移出窗口后重新核对。同一规则重复求值无需重发业务请求。计数器重置交给每条序列的 `rate` 处理。并发重试会增加尝试数，超时后承运商实际受理、订单去重、撤销与补偿应按业务流水核对，监控无法还原缺失的单笔结果。
+4. 故障时逐个检查应在名单的实例、`up` 和两种结果的样本数和数值，再修复导出或发现配置。让缺失的抓取点移出窗口后重新核对。同一规则重复求值无需重发业务请求。计数器重置交给每条序列的 `rate` 处理。并发重试会增加尝试数，超时后承运商实际受理、订单去重、撤销与补偿应按业务流水核对，监控无法还原缺失的单笔结果。
 
 从仓库根目录运行，准备官方 Prometheus 和 promtool 3.16.0、Python 3 标准库。前两条命令核对[加权样本](../../labs/prometheus-shipment-success-recording/rules.test.yml)和[异常样本](../../labs/prometheus-shipment-ratio-coverage/rules.test.yml)。最后一条启动[本地抓取与查询](../../labs/prometheus-shipment-ratio-coverage/verify_live.py)，约两分半，输出依次为 `missing`、`warming`、`recovered`、`lost-again`，仅第三阶段允许显示东仓 90%。
 
@@ -27,6 +27,27 @@ promtool test rules labs/prometheus-shipment-success-recording/rules.test.yml
 promtool test rules labs/prometheus-shipment-ratio-coverage/rules.test.yml
 python3 -B labs/prometheus-shipment-ratio-coverage/verify_live.py
 ```
+
+<a id="counter-values"></a>
+
+## 发货抓取一直成功，失败计数中间报过一次 NaN，还能显示 100% 吗？
+
+**解决什么业务问题？** 蓝集群最新失败数是 0，抓取也成功，但两次正常读数之间有一个非法值。该值仍占一个样本，按次数检查发现不了。即便与完成数的差额显示正常，也不能证明本次导出的分类值可用。
+
+**建议怎么使用？** 先暂停受影响分组的正式比例，修复导出，再等异常样本退出统计窗口。健康分组可继续看。整仓跨集群合计必须等所有应有分组恢复，不能只拿健康侧代替全仓。看见非法值不能推断某张运单一定失败。
+
+1. 在 Prometheus 的 `rule_files` 载入[完整覆盖规则](../../labs/prometheus-shipment-ratio-coverage/rules.yml)。保留独立名单和每个实例的成功、失败两条计数。沿用 `warehouse_instance:shipping:paired2m`，按每条序列核对两分钟内所有抓取的样本数和数值，先检查再汇总。
+2. [用查询定位异常实例和分类](../../labs/prometheus-shipment-ratio-coverage/README.md#counter-values)。有流量时也要先看 `warehouse:shipping:coverage`。低于 1 则留空，缺失则未知。`raw_success_ratio2m` 只用于排障。多集群按[各侧结果](#cluster-ratio)和[整仓就绪状态](#rollup)分别判断。
+3. 真正重新从零计数且样本都合法时保留逐序列 `rate`。负数和无穷大要修复指标来源。若失败计数一直合法却不增长，改查[完成数与分类数](#counter-freeze)。仅需加权的 5 分钟规则没有本项检查。修复采集无需重发运单，按单重试及赔付仍需查业务流水。
+
+在仓库根目录运行，需 PATH 内的 Prometheus、promtool 3.16.0 和 Python 3.10+ 标准库。
+
+```sh
+promtool test rules labs/prometheus-shipment-ratio-coverage/counter-values.test.yml
+python3 -B labs/prometheus-shipment-ratio-coverage/verify_counter_values.py
+```
+
+2026-12-21 在 macOS arm64 使用 Prometheus 和 promtool 3.16.0、Python 3.13.7。[固定序列](../../labs/prometheus-shipment-ratio-coverage/counter-values.test.yml)核对 NaN、负值、正负无穷和正常归零。[回环实抓](../../labs/prometheus-shipment-ratio-coverage/verify_counter_values.py)只注入一次失败分类 NaN。最新值恢复后，蓝侧原始比例仍为 100%，正式比例和东仓合计留空，绿侧 50%，西仓 80%。窗口恢复后东仓约为 99%。合成端点，未验证真实承运商或跨承运商去重妥投率。
 
 <a id="counter-freeze"></a>
 
