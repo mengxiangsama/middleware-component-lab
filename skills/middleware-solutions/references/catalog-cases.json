@@ -12335,5 +12335,19 @@
       "labs/duckdb-shipment-csv-rejects/verify_zero.py",
       "labs/duckdb-shipment-csv-rejects/README.md"
     ]
+  },
+  {
+    "question": "同机两个补算进程一起发支付日报，写计划或换表后进程退出，怎样恢复又不把撤销后的旧账换回来？",
+    "index_cues": [
+      "同机两个支付日报发布者",
+      "支付撤销后旧批不能换回"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/clickhouse-payment-rollup/README.md",
+      "labs/clickhouse-payment-rollup/verify_publishers.py"
+    ]
   }
 ]

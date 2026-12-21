@@ -81,3 +81,13 @@
 ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。不能用 `YYYY-MM-dd` 拼日账键；统一用北京时间 LocalDate、日历年和文件内日期复核。真实本地文件对照：旧键碰撞，修正后 2026-01-01 的 1200 分与 2027-01-01 的 2400 分分别保留。未连支付库及对象存储。
 
 [接入和命令](../../labs/jdk-strict-settlement-date/README.md#archive-date) · [真实 CSV 验证](../../labs/jdk-strict-settlement-date/VerifyArchive.java)
+
+<a id="host-publishers"></a>
+
+## 两个补算进程争发支付日报，怎样阻止旧批换回旧账？
+
+**解决什么业务问题？** 定时任务写了发布计划还没换表，人工重算就到了。如果两方只看表名，晚到的旧批会覆盖已纠错或撤销的金额。
+
+**建议怎么使用？** 同机运行时用同一个稳定文件锁，覆盖读取计划、校验、换表和验 UUID。未完成的原批先带原清单恢复；新批等待，已发布的批重试不交换。换表只保证名字切换原子，不替代发布者互斥。不同主机另验协调方案。
+
+`sh labs/clickhouse-payment-rollup/verify-publishers.sh` 在 2026-12-21 用 ClickHouse Server 22.8.5.29 实测：计划后强停保留 1200 分，恢复原批为 1500；撤销后换表强停保持 0，旧批不换回。[依赖、流程、验证范围](../../labs/clickhouse-payment-rollup/README.md#host-publishers) · [独立进程断言](../../labs/clickhouse-payment-rollup/verify_publishers.py)。未验跨机互斥、服务端崩溃和真实支付渠道。

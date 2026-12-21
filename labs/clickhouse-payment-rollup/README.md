@@ -156,3 +156,23 @@ FROM pay.plans ORDER BY batch DESC LIMIT 1;
 **边界。** 本机使用真实 ClickHouse 引擎和合成账本，未对接真实支付系统或验证清单签名。若权威账本与交付同时漏记同一笔，或两者都错误地宣称某天零笔，下游无法凭摘要找回。排序和精确核对需要额外扫描和内存，只适合单日修订量可控的固定范围小报表。未测滚动窗口、并发发布者、分片集群与停电恢复。
 
 [按时区取日](https://clickhouse.com/docs/sql-reference/functions/date-time-functions) · [groupArray 顺序](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/grouparray) · [arraySort](https://clickhouse.com/docs/sql-reference/functions/array-functions) · [SHA256](https://clickhouse.com/docs/sql-reference/functions/hash-functions) · [表 UUID 与原子交换](https://clickhouse.com/docs/sql-reference/statements/exchange)
+
+<a id="host-publishers"></a>
+
+## 两个日报补算进程撞在一起，旧批会把已撤销付款换回来吗？
+
+**解决什么业务问题？** 计划任务与人工补算可能同时重建同一张支付日报。即使 ClickHouse 单次换表原子，也不会串行保护前面的读取、准备计划、校验和后面的恢复。如果中断，两批都不能把当前表名当作是否完成的凭据。
+
+**建议怎么使用？** 所有作业确实在同一台 Linux 机器运行时，为同一个发布范围使用一个稳定锁文件，在读取当前版之前就加独占锁，直到核对换表结束。继续用[已封账清单](#payment-coverage)验输入，用表 UUID 验当前版。不是同机时不能套文件锁；用有明确所有权的单发布服务，或另验可阻断旧持有人的跨机协调。若读量不大，也可按原明细取最高版，无需换表。
+
+1. [同机入口](publish_lock.py)使用非阻塞 `fcntl.flock`，没拿到就返回 `busy`。定时、人工和重试都要经过同一入口；不同进程必须指向同一文件且不能中途删除、重建它。同路径的不同 inode 不是同一把锁。
+2. [发布事务外流程](rebuild.py)仍先冻结并核对业务日期、买家和金额，记录旧表及候选 UUID，再 `EXCHANGE TABLES`。前一计划仍未完成时，后批要停，先带原封账清单接续原批，不自动跳过。异常时先查当前 UUID 是原表还是候选，不能盲目再交换一次。
+3. 读端继续读 `pay.live`：原表没交换时仍保留旧值；交换后应读候选值。旧作业迟到要返回旧批拒绝，不重新打开已撤销的收款。
+
+```sh
+sh labs/clickhouse-payment-rollup/verify-publishers.sh
+```
+
+2026-12-21，托管 Linux x86_64、Python 3.12.16、ClickHouse Server 22.8.5.29。脚本下载并校验独立 Server，走回环 HTTP；无需 Docker 或 chDB。第一批 1200 分。第二批写计划后在测试中强停，竞争进程先返回忙，之后见未完成计划仍拒绝，旧报保持 1200；按原批恢复为 1500。第三批撤销，在换表返回后强停，读端为 0；同批重试识别已发布 UUID，旧批均被拒绝，不换回 1500。[运行断言](verify_publishers.py)。只测同机独立进程和明确检查点，未验 HTTP 请求在途被杀、ClickHouse 服务崩溃、跨机锁或真实上游。
+
+官方参考：[ClickHouse EXCHANGE](https://clickhouse.com/docs/sql-reference/statements/exchange)、[Python fcntl.flock](https://docs.python.org/3/library/fcntl.html#fcntl.flock)。
