@@ -7373,3 +7373,13 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 与 ClickHouse 22.8.5.29。运行 `sh labs/mysql-clickhouse-card-price/verify-catchup.sh`（普通与 `PYTHONOPTIMIZE=1`）及旧入口 `sh labs/mysql-clickhouse-card-price/verify.sh` 回归。固定上界 3 的候选在源推进到 5 后拒发；补入小号 7（0.0001），更正 90（0.0100），终止展示撤回的 91；回滚 99 不进入修订，旧版保持原值，旧基线不得再次切换。验证两连接交错提交与小批真实单节点双库，不含实际 CDC、持续高写入、分片和生产切换。
 
 **Skill 与清理**　格式、临时项目发现正反检查和 61 个场景 / 1280 条检索案例通过；没有客户端模型调用。两类临时进程已退出，本轮下载和解包、数据库文件、依赖均已删除。无 Docker、无新增 JAR，未动共享缓存。为已验证内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6548f02487ca73cd2f05a83eab23264402c0120f)。
+
+## 2026-12-21 09:30（北京时间，Mac）· 从第一个 01:30 到第二个 01:30，月台空着吗？
+
+**选题与入口**　[月台预约](scenarios/dock-slot-booking.md#local-booking)原先分别验证了当地时间解析和数据库防重。司机独立选择起止时刻时，还要确认两端选对了小时、改约失败能保位。接续上轮草稿，在最新 main 上复核并重测。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/499c625bec3a6b53622d44da5cc11f7c9e1b3bb4)复用 Python zoneinfo 和 PostgreSQL 单车位事务，增加[历史请求与当前时段查询](../labs/postgres-dock-slot-exclusion/local_receipt.sql)。
+
+**真实联调**　macOS 26.5 arm64、Python 3.13.7、系统时区数据 2026f、psycopg 3.3.2、PostgreSQL 17.8、btree_gist 1.7。在 UTC、Asia/Tokyo 两个进程时区运行[联调脚本和断言](../labs/postgres-dock-slot-exclusion/README.md#local-booking)。洛杉矶两次 01:30 相隔 60 分钟，中间抢位失败，到点交接成功。七种无效改约均未写回执。改约回滚后另一辆车仍订不到原位，提交后才可接手。同号换偏移返回 `KEY_CONFLICT`。新约误用他车预约号返回 `ID_USED`，查询未带出他车时段。该组最终 6 张有效预约共 200 分钟。仅用合成数据，未联调多车容量下的当地时间写入、Java 入库或实际派车。
+
+**回归与检索**　原默认入口、两次纯 Python 时间回归和启动参数反例通过。首次摘录教程时临时脚本的局部导入遮蔽了 `Path`，修正脚本作用域后，原样运行两段教程得到 `BOOKED` 版本 1 和 08:30–09:30 UTC。Skill 格式、链接及 61 个场景、1283 条标注检查通过。按流程复核 8 个问题，包括固定时长、共享名额、Java 转换、发货封账和未付款关单。没有安装或调用客户端 Skill。
+
+**清理**　测试进程均已退出，临时 PostgreSQL 实例、下载的 JAR、依赖和摘录副本已清理。未使用 Docker 跑测试，未改动已有资源。
