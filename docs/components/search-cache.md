@@ -74,6 +74,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ## Redis
 
+[单 SKU Redis 限额与回执](../scenarios/checkout-stock-reservation.md#redis-quota-exec-errors)：处理 EXEC 部分成功，用单条 HSET 同写两项。
+
 [活动展示缓存](../scenarios/coupon-claim-quota.md#promotion-cache-absttl)恢复时保留绝对毫秒截止，不让旧展示在截止后仍显示可领。[双 Redis 实测](../../labs/redis-promotion-cache-absttl/README.md)。
 
 [奖励榜按资格取交集](../../labs/redis-award-eligibility-intersection/README.md)：Set 只过滤不加分，同版已封的空名单与缺键分别处理。人数没变也可能换人，确认席位前查[独立明细与 SQLite 唯一回执](../scenarios/leaderboard-award-cutoff.md#filtered-release)。需要继续发积分时查[名册封存、缓存重建和 PostgreSQL 逐人入账](../scenarios/leaderboard-award-cutoff.md#filtered-wallet)。

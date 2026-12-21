@@ -11815,5 +11815,20 @@
       "labs/mysql-shipment-restore-foreign-key/orphans.sql",
       "labs/mysql-shipment-restore-foreign-key/verify.sh"
     ]
+  },
+  {
+    "question": "Redis 秒杀临时限额 EXEC 写回执报错却扣了数量，怎样避免同请求重复扣？",
+    "index_cues": [
+      "Redis事务EXEC回执命令报错但限额已减",
+      "Redis单SKU临时限额扣量与回执一次HSET"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/redis-stock-receipt-exec/README.md",
+      "labs/redis-stock-receipt-exec/test_exec.py",
+      "labs/redis-stock-receipt-exec/reserve.lua"
+    ]
   }
 ]

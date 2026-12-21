@@ -143,3 +143,11 @@ MySQL 的多表 UPDATE 对每个匹配目标行只写一次。两条 A 分别 2 
 先按认证会员和原请求号读取已提交回执。相同内容回原订单与原价，改量或改报价拒绝；没有回执才[复核当前同版价格](catalog-sku-price-publication.md#checkout-price-read-view)及库存。标价为 ¥12 的旧请求先拒绝；顾客确认 ¥15 后可下单。涨到 ¥17 时，已受理请求回原单 ¥15，库存不再扣。新顾客带相同客户端键不会拿到他人的订单。
 
 [接入与命令](../../labs/mysql-checkout-price-replay/README.md) · [Java 与真实 JDBC 断言](../../labs/mysql-checkout-price-replay/Verify.java) · [表结构](../../labs/mysql-checkout-price-replay/schema.sql) · [启动脚本](../../labs/mysql-checkout-price-replay/verify.sh) · [隔离数据库](../../labs/mysql-checkout-price-replay/check.py)。2026-12-21，实测单 SKU、独立重连查原单和库存前后状态；不含真实断网、并发或支付。
+
+<a id="redis-quota-exec-errors"></a>
+
+## Redis 临时限额写回执报错，为什么余量还是变了？
+
+EXEC 的执行期错误不会撤销成功的其他命令。仅限独立的单 SKU 临时配额时，可将余量和本次请求放一起，先校验旧回执、数量和余额，最后执行一次 HSET。真实订单扣库存应复用同库可回滚的方案；Redis 临时回执不能替代订单回执。
+
+[接入与命令](../../labs/redis-stock-receipt-exec/README.md) · [预检及单次写](../../labs/redis-stock-receipt-exec/reserve.lua) · [真实 Redis 回环断言](../../labs/redis-stock-receipt-exec/test_exec.py)。EXEC 部分成功导致余量 3 没回执；修正版正常提交并保留回执，重试不重复扣。未验持久性、故障切换或集群。
