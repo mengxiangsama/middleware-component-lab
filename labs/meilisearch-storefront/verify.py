@@ -92,18 +92,7 @@ def verify(api):
            [("kb-pro", 14900)])
 
 
-def main(*, exercise=verify, argv=None):
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--meilisearch", default="meilisearch", help="path to the Meilisearch executable")
-    args = parser.parse_args(argv)
-    binary = shutil.which(args.meilisearch)
-    if binary is None:
-        parser.error("Meilisearch executable not found; pass --meilisearch or add it to PATH")
-
-    host = f"127.0.0.1:{free_local_port()}"
-    key = secrets.token_hex(24)
-    env = {name: value for name, value in os.environ.items() if not name.startswith("MEILI_")}
-    env["MEILI_MASTER_KEY"] = key
+def local_api(host, key):
     opener = build_opener(ProxyHandler({}))
 
     def api(method, path, body=None, expected_status=200):
@@ -119,6 +108,22 @@ def main(*, exercise=verify, argv=None):
                 return json.load(response)
         except HTTPError as error:
             raise RuntimeError(f"{method} {path}: {error.code} {error.read().decode()}") from error
+    return api
+
+
+def main(*, exercise=verify, argv=None, with_endpoint=False):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--meilisearch", default="meilisearch", help="path to the Meilisearch executable")
+    args = parser.parse_args(argv)
+    binary = shutil.which(args.meilisearch)
+    if binary is None:
+        parser.error("Meilisearch executable not found; pass --meilisearch or add it to PATH")
+
+    host = f"127.0.0.1:{free_local_port()}"
+    key = secrets.token_hex(24)
+    env = {name: value for name, value in os.environ.items() if not name.startswith("MEILI_")}
+    env["MEILI_MASTER_KEY"] = key
+    api = local_api(host, key)
 
     with tempfile.TemporaryDirectory(prefix="meilisearch-lab-") as directory:
         log_path = Path(directory) / "server.log"
@@ -130,7 +135,10 @@ def main(*, exercise=verify, argv=None):
             )
             try:
                 wait_for_health(api, server)
-                exercise(api)
+                if with_endpoint:
+                    exercise(api, host, key)
+                else:
+                    exercise(api)
             except Exception:
                 print(log_path.read_text(errors="replace")[-3000:].replace(key, "[lab key]"))
                 raise

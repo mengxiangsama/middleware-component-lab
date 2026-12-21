@@ -67,3 +67,29 @@ sh labs/meilisearch-storefront/verify-mysql-projection.sh
 运行要求：非 root Linux x86_64、Python 3/pip、curl 与 dpkg-deb，首次下载固定版 Meilisearch 大约 341 MiB。[运行脚本](verify-mysql-projection.sh) · [Meilisearch 1.58.0 发行页](https://github.com/meilisearch/meilisearch/releases/tag/v1.58.0) · [原搜索、过滤、排序回归](verify.py)。
 
 2026-12-16，北京时间，OpenAI 托管 Debian 13，CPython 3.12.16/PyMySQL 1.1.2；MySQL 8.0.46（回环 TLS）与 Meilisearch 1.58.0（回环 HTTP）。真实缺主键任务入队后失败，进度不动。另一次改名任务成功后，在写进度前注入失败且删除已提交；新连接按差额补扫执行最新删除，`adapter=[]`、`charger=[sku102]`。旧改名不复活，显式升版后 `lamp=[sku101]`。未验证实际服务进程崩溃、HTTP 回包丢失、未知任务还在执行时的乱序、多发布者、CDC、生产索引、全量重建及性能；本例不是跨组件原子提交，索引有短暂滞后。
+
+<a id="mysql-title-worker-crash"></a>
+
+## 索引发布进程被强停，怎么接着更新商品搜索？
+
+**解决什么问题？** Meilisearch 已把改名写入索引，但发布进程还没把应用进度写进 MySQL 就退出。重启不能只靠内存队列，也不能把已经被删除的商品用旧标题再写回来。
+
+**怎么用？** 保持一个串行索引发布入口。商品写入服务提交 SKU 当前版本或带版本的删除标记；新进程扫描 MySQL 源版本大于已应用版本的差额，重新读当前事实再发任务。确认该任务 `succeeded` 后，才记录实际提交的版本。已确认的 SKU 不发新任务。源索引若都在同一 SQLite 库，可以考虑本地事务内维护 FTS，不需远端写入进度。
+
+- 使用上节表结构和现有 [reconcile](verify_mysql_projection.py)。固定 SKU 主键，全量替换同一文档；已被删除就按主键删，不重发旧消息正文。搜索页允许这段短暂滞后，下单仍应向权威库存和商品接口核对。切换进程前确认旧写入者已经退出；可能还有结果未知的旧 HTTP 请求时，**不能仅凭进程退出就断定旧任务已完成**。本例注入点限定任务成功后，未覆盖结果未知、并行写入或无隔离接管。
+- [强停验收脚本](verify_projection_crash.py) 用独立进程只执行一个 SKU；测试父进程通过真实搜索和 MySQL 校验状态后送 SIGKILL，再启动新进程走同一事务。测试凭据只通过一次性进程管道传递，不用命令行参数。
+
+```sh
+sh labs/meilisearch-storefront/verify-mysql-projection.sh --worker-crash
+sh labs/meilisearch-storefront/verify-mysql-projection.sh
+```
+
+依赖与固定包见上节。[任务状态](https://www.meilisearch.com/docs/reference/api/async-task-management/get-task) · [任务清单](https://www.meilisearch.com/docs/reference/api/async-task-management/list-tasks)。
+
+| 2026-12-21 OpenAI 托管 Linux x86_64，Meilisearch 1.58.0 + MySQL 8.0.46，CPython 3.12.16/PyMySQL 1.1.2 | 可复核结果 |
+| --- | --- |
+| v2 改名任务已成功、进度仍 v1 时强停 | 新进程重读并替换同一个 SKU，搜索仍仅一条 v2，进度推进到 v2 |
+| v3 任务成功后，源端写入 v4 删除，进度未写时强停 | 新进程只增加一个删除任务，进度到 v4；旧标题不再命中，另一个商品仍可搜到 |
+| v5 任务和进度均成功后强停 | 新进程判定无需更新，Meilisearch 任务总数不变，搜索仍为 v5 |
+
+未停止数据库或搜索服务，不是断电、跨机器接管、真实 HTTP 回包遗失或生产 CDC 验证。

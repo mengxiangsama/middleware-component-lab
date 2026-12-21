@@ -194,6 +194,16 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 
 [运行与效果](../../labs/meilisearch-storefront/README.md#mysql-title-projection) · [表结构](../../labs/meilisearch-storefront/mysql-projection.sql) · [事务、索引补扫和实测](../../labs/meilisearch-storefront/verify_mysql_projection.py) · [运行脚本](../../labs/meilisearch-storefront/verify-mysql-projection.sh) · [搜索任务和原回归](../../labs/meilisearch-storefront/verify.py)。两套真实引擎验证任务失败及进度未写时恢复，不等同于外部消息、真实断网与多发布者联调。
 
+<a id="mysql-title-worker-crash"></a>
+
+### 单个索引发布进程被强停，重启按源库当前版本补齐
+
+**解决什么？** 改名已经可搜索，发布进程却来不及保存进度。如果重启照抄旧文档，会覆盖之后的删除或更正。
+
+**怎么用？** MySQL 保留源版本与应用进度，Meilisearch 按固定 SKU 主键替换或删除。单发布者确认任务成功才推进实际提交的版本；重启从差额重读，不从旧消息复制标题或删除操作。
+
+[运行与边界](../../labs/meilisearch-storefront/README.md#mysql-title-worker-crash) · [真实双引擎与强停验收](../../labs/meilisearch-storefront/verify_projection_crash.py)。已验应用进度提交前/后强停：同版只留一个商品、旧改名不盖新版删除、已确认不多发任务。不含结果未知的在途请求与多发布者。
+
 <a id="bounded-search-export"></a>
 
 ## 搜索结果导出时商品还在改名，怎么保证不重不漏？

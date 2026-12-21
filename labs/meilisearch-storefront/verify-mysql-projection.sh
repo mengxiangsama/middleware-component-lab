@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
-test "$#" -eq 0
+case "${1-}" in
+    "") entry=verify_mysql_projection.py ;;
+    --worker-crash) entry=verify_projection_crash.py ;;
+    *) exit 2 ;;
+esac
+test "$#" -le 1
 test "$(id -u)" -ne 0
 test "$(uname -s):$(uname -m)" = Linux:x86_64
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -17,5 +22,5 @@ if [ -z "${LAB_MEILI_BINARY:-}" ]; then
     chmod 700 "$binary"
 fi
 printf '%s  %s\n' 5e217e1694450455dc557c3719a00472e567957e4fbc3bd82de2762ded2155b7 "$binary" | sha256sum -c -
-PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$lab/verify_mysql_projection.py" \
+PYTHONNOUSERSITE=1 PYTHONPATH="$driver" python3 -B "$lab/$entry" \
     "$server/usr/sbin/mysqld" "$server/usr" "$aio" "$binary"

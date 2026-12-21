@@ -12586,5 +12586,18 @@
       "labs/openpyxl-shipment-text-ids/verify_clock_rollback.py",
       "labs/openpyxl-shipment-text-ids/expire_uploads.py"
     ]
+  },
+  {
+    "question": "Meilisearch 已成功改名，发布进程随即被强停，重启如何避免用旧标题复活已删除商品？进度已提交还需要重发吗？",
+    "index_cues": [
+      "Meilisearch任务成功后索引发布进程强停",
+      "MySQL进度已提交重启不再发索引任务"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/meilisearch-storefront/verify_projection_crash.py"
+    ]
   }
 ]
