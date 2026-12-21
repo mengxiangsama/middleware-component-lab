@@ -7605,3 +7605,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64，Maven 3.9.11、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5、NGINX 1.28.0。[命令与关键输出](../labs/redisson-shared-rate/README.md#proxy-attempt) · [主备接收、日志和计数断言](../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java)。JDK 17.0.16 和 21.0.5 各通过 2 项。合成主站收包后断开，默认一次授权对应主备各一次，代理一行记录两个状态，最终仍返回 200。关闭切备后首次 502 不退额，另一客户端重新领额得到 200。门店及账号各一次 429、策略缺失 503 均未再访问代理。只验同 JVM 两个客户端和一跳回环主备，未验多级代理、真实账单或严格收包窗口。
 
 **回归、检索与清理**　核对 Valkey 子进程归属并隔离 NGINX 临时目录后，重跑上述联调及 JDK 17 原 28 项回归均通过。Skill 格式、链接、62 个场景与 1352 条标注通过。按流程演练 7 问，另核对按供应商实收时间严格限额并保证每店份额仍无匹配。未安装或调用客户端 Skill。测试进程均已退出，本轮 JAR、构建目录、临时数据及下载包已清理，未改动 Docker 资源。
+
+## 2026-12-21 22:00（北京时间）· 监控停机与订单恢复通知区分
+
+- 选题：已覆盖服务发现或名单故障，未覆盖求值进程停止后旧告警自然退出。用同链路持续心跳与接收方独立时钟标记信号过期，避免把业务恢复通知当作健康证据。[场景](scenarios/order-service-monitoring.md#watchdog-outage)连接 Alertmanager 组件和 Skill。
+- 环境：仅 OpenAI 托管 Linux amd64、CPython 3.12.16、Prometheus 3.16.0、Alertmanager 0.35.0 官方原生包，合成指标与本地 Webhook。运行 `python3 -B labs/alertmanager-webhook/verify_watchdog.py` 和原 `verify.py`，`promtool`、`amtool` 均校验新配置通过。
+- 结果：至少收到两次始终触发的心跳；真实强停 Prometheus 后订单告警收到 resolved，但 HTTP 仍 503，独立接收端识别心跳逾期；启动新的进程，心跳刷新且同一故障重新报出；改回 200 后收到真正恢复对应的 resolved。原双实例分组回归通过。未验整机、独立外部值班、自动关单或生产。[Prometheus 元监控](https://prometheus.io/docs/practices/alerting/#meta-monitoring)。
+- Skill 格式、受控发现和目录问法与证据检查通过；未做模型调用或用户客户端安装。
+- 清理：两个服务的测试进程、下载的二进制、专用 TSDB 与接收端临时资源已清理；无新增 JAR、无镜像，未动共享缓存。独立检出留到远端核对后删除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/042fa0cf730299ea4ae84179535a22375c463c8c)。
