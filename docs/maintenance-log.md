@@ -7707,3 +7707,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [运行与核对](../labs/valkey-warehouse-leaderboard-ties/README.md#history-guard) · [新旧库断言](../labs/valkey-warehouse-leaderboard-ties/verify_history.py) · [积分回归](../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。SQLite 3.50.4 分别与 Redis 7.4.12、Valkey 8.1.12 联调。删缓存后两期原号重放仍为 6 席和 5 席。另用原提交生成的库复核一期已发布、一期待发布的升级。Redis 路径另接 PostgreSQL 17.8，发到 300 分时遇旧结构暂停，升级并拒绝错号后只补三人，最终两期 600/500 分。归档输入为合成数据，未接真实审批、第三方钱包或冲正。
 - 保留远端并发更新的运费修订和维护记录，实测代码逐文件核对未变。Skill 格式、链接、63 个场景和 1408 条标注用例通过。按流程演练五个新问题，回查缓存恢复、人工补发、发货改址和运费重跑，另标明仅凭排名无法恢复外部审批。未安装或调用客户端。
 - 测试服务均已退出。已移除本轮临时库、构建目录、源码包、JAR 和 Python 依赖。Docker 仅核对清单，网络清单各增减一项，未操作这些资源。
+
+## 2026-12-22 04:00（北京时间）· 夏令时把新客首日变成 23 或 25 小时
+
+- 原北京时间 SQL 不替换。补齐跨业务时区报表按当地自然日归属的缺口：用版本化 IANA 日历落 UTC 两端，MySQL 关联注册、付款和双源封账。[场景](scenarios/signup-payment-ltv.md#zoned-days) · [运行与边界](../labs/mysql-cohort-payment-ltv/README.md#zoned-days) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d7f88a8f9705a58ce329cce246ef85a91b17009)。
+- OpenAI 托管 Debian Linux x86_64，CPython 3.12.16／tzdata 2026c，PyMySQL 1.1.2、MySQL 8.0.46/InnoDB 隔离回环 TLS。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --zoned`：洛杉矶春季 D0 200 分、D1 累计 230；秋季 200／300，两笔 01:30 都计入，最后 1 毫秒与次日零点分别归正确窗；上海同一秋季事实 D0 140。每队列原注册分母 2。提前结算、错或缺日历及邻日重叠、缺双流不出数。改会话 UTC+8 不改观测。另验原 `--dashboard` 自然日标签回归。固定 24 小时付款窗口的错误对照被春季边界断言拦截。
+- Skill 格式、项目发现和目录检查（63 场景、1409 标注用例）通过。通过「注册首日、夏令时、两笔本地同刻」演练场景检索，未实际安装或调用用户客户端。
+- 合成数据，未验生产支付、退款、真实采集封账或 Quick BI、多时区汇总。已清理本轮 SQL 实例、发行包、隔离依赖和对照目录；未生成 JAR、云端无 Docker，不动共享缓存。独立检出推送核对后清理。
