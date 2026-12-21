@@ -7743,3 +7743,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 使用逻辑钟，未验生产调度、集群、真实授权或在线表迁移。Skill 结构、项目发现有/无及 63 场景/1418 条检索样例静态通过，未调用客户端或模型。
 - 实际清理：临时 MySQL、JetStream 与本轮下载依赖均已移除，无对应进程；JAR 与基线一致，云端无 Docker、无新增镜像；共享缓存未动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7f96c526b5ab1b89c619a9f965d22ba8b0bd88a3)。
+
+## 2026-12-22 07:30（北京时间，Mac）· 一笔收款换了通知号，两张同额订单能否都发货？
+
+- [场景](scenarios/payment-notify-idempotency.md#pg-trade) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81dce7d97929fb129514921976851c77a8529937)。原 PostgreSQL 入口只处理通知号，丢掉交易号后，两个不同通知能让两张同额单都进入履约。新增按渠道和商户分别约束交易与通知的方案，一笔只付一单时使用。跨单撞号拒绝，已付或已关单的新交易仅待核查。
+- [命令和证据](../labs/postgres-payment-notify-idempotency/README.md#pg-trade) · macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。原入口回归及 `--trade` 在线一次、预取三次通过。观察到实际阻塞，先占者提交则另一单被拒，回滚则等待者接手。通知冲突回滚释放交易，等锁报 55P03 的 H 按原号重试成功。重连核对 12 条通知、9 笔交易、6 条待履约和 3 笔待核查。合成支付证据，未验实际扣款、签名、发货、退款或合并付款。
+- [检索](../skills/middleware-solutions/references/routing.md) · Skill 文件头、相关链接、63 个场景和 1425 条目录用例通过。演练跨单、同单第二笔、冲突回滚、锁超时、等待接手和商户隔离，另查 MySQL 编号、补发积分及发货改址。合并付款分摊保留缺口。未安装或调用客户端。
+- 临时数据库与测试进程已退出，已清理本轮 JAR、解包、驱动及对照目录。Docker 仅查清单。
