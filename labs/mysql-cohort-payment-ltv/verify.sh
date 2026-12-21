@@ -8,7 +8,8 @@ case "${1:-}" in
   --net) example=verify_net.py ;;
   --cumulative-net) example=verify_cumulative_net.py ;;
   --refund-time) example=verify_refund_time.py ;;
-  *) echo "usage: verify.sh [--channels|--dashboard|--net|--cumulative-net|--refund-time]" >&2; exit 2 ;;
+  --published) example=verify_published_ltv.py ;;
+  *) echo "usage: verify.sh [--channels|--dashboard|--net|--cumulative-net|--refund-time|--published]" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

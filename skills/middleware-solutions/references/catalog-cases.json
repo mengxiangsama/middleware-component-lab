@@ -11950,5 +11950,19 @@
       "labs/seaweedfs-s3-multipart/verify_export_test.go",
       "labs/seaweedfs-s3-multipart/README.md"
     ]
+  },
+  {
+    "question": "退款时间修正后，同一截止点重新算出来不一样，怎样看昨天发布的净LTV旧值和旧退款异常？",
+    "index_cues": [
+      "净LTV旧版原异常",
+      "同截止点退款修正与发布版"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/mysql-cohort-payment-ltv/README.md",
+      "labs/mysql-cohort-payment-ltv/verify_published_ltv.py"
+    ]
   }
 ]

@@ -79,3 +79,13 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --cumulative-net
 **先生成选中的渠道和日期，再拼数据。** 某天 APP 为零时，输出仍标为 APP，不能取右侧 NULL 当渠道；真实无来源会员可看未归因。应到注册没齐时人数待统计；已齐但零新增时 LTV 不适用；已有新增但支付未齐时金额待统计；确认完整且未消费才是 LTV 0。全部范围按总金额除以总新客人数。
 
 2026-12-18 MySQL 8.0.46 开启 ONLY_FULL_GROUP_BY 实测 1–7、14、30、60、90、120 天输出。其中两位 APP 新客的首日金额为 ¥9.00、人均 ¥4.50；两天 ¥10.00、人均 ¥5.00。未连真实 Quick BI。[接入、命令和范围](../../labs/mysql-cohort-payment-ltv/README.md#channel-calendar) · [SQL](../../labs/mysql-cohort-payment-ltv/channel-ltv.sql) · [结果断言](../../labs/mysql-cohort-payment-ltv/verify_channel_ltv.py) · [运行器](../../labs/mysql-cohort-payment-ltv/verify.sh)。
+
+<a id="published-net"></a>
+
+## 退款时间修正后，怎么复核昨天发布的净 LTV？
+
+**解决什么业务问题？** 同一注册队列和截止点，昨天是退款待核查，今天已修正；按当前表重算会把昨日的核查原因抹掉。
+
+**建议怎么使用？** 汇总与核查明细在一次 InnoDB 一致读中冻结，按发布版保存，两者一同更新指针。表格、下钻、导出都带原版；只需要实时查询时，用[一次一致读](#refund-time)即可。仅有历史输出不能从原始流水独立重算。
+
+2026-12-21 在托管 Linux 真实 MySQL 8.0.46 验证：同一截止，版 1 净值为空且保留原退款异常；版 2 的 D0–D2 净累计变为 99 / 299 / 799 分，旧版可精确查看。回滚不露一半结果，同号异内容及旧基线拒绝。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --published`，见[依赖、接入与范围](../../labs/mysql-cohort-payment-ltv/README.md#published-net)及[验证代码](../../labs/mysql-cohort-payment-ltv/verify_published_ltv.py)。未接 Quick BI、生产审核或历史完整源数据。

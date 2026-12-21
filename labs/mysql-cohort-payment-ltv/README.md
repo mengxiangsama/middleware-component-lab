@@ -150,3 +150,22 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --channels
 未改 Quick BI，也未验证实际占位符或图表渲染。接看板时先确认「全部」是合计还是分渠道展示、未归因如何绑定，再显示「待统计」和「不适用」；不要依赖图表默认空值规则。另未验证生产支付、撤销、跨源覆盖生成或大样本性能。
 
 参考：[MySQL LEFT JOIN](https://dev.mysql.com/doc/refman/8.0/en/join.html) · [MySQL GROUP BY](https://dev.mysql.com/doc/refman/8.0/en/group-by-handling.html) · [Quick BI 占位符](https://help.aliyun.com/zh/quick-bi/user-guide/placeholder)。
+
+<a id="published-net"></a>
+
+## 退款修正后，同一个截止点还能复核原净 LTV 吗？
+
+**解决什么业务问题？** 上午报表把退款标成待核查，下午财务更正了时间。两版业务截止时间可以相同，但拿现在的退款表重算，不能解释上午为什么没显示净额。
+
+**建议怎么使用？** 在同一 MySQL 一致快照读取曲线与核查明细，保存为不可变的发布版。报表默认读当前版，历史链接和点进明细都使用同一个版本；保存参数和指标口径版本。只查实时变化且无需复核时，用[同快照查询](#refund-time)，不用维护发布历史。需要从原始行独立再算时还要另外保存受控的源数据及更正历史，本例只保存报告结果和异常明细。
+
+1. **计算**：报表 Worker 用 InnoDB `REPEATABLE READ` 和 `START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY` 读取当前发布基线、D0–D2 汇总和异常。原款与退款仍按来源、原付款号相连。待封账、需核查、真实零保留不同状态，不把空值换成零。看[MySQL 一致非锁定读取](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+2. **发布**：用另一短事务锁住此报表范围的发布指针，保存完整、不可变的版本，再切换指针，一次提交。旧基线不得推进，新请求用新版本号；同版本同内容只返回原结果、同版本异内容拒绝。示例中的报表范围和规则版本是固定常量；实际项目需为注册日、时区、渠道及窗口定义稳定范围并控制访问。
+3. **查询与核对**：新打开页面一次拿发布版及其汇总；打开异常明细和导出时传原版，从历史表读取，而不是重新查当前业务表。暂不可显示的净额如实保留 `CHECK_REFUND`；除报表确需外，不持久保存更多个人明细。只在授权审计范围内保留，按合规保留期设计清理。
+
+```sh
+sh labs/mysql-cohort-payment-ltv/verify.sh --published
+sh labs/mysql-cohort-payment-ltv/verify.sh --refund-time
+```
+
+2026-12-21，托管 Linux x86_64、MySQL 8.0.46、Python 3.12.16、PyMySQL 1.1.2。两名注册用户，D0–D2 实收累计 100 / 300 / 800 分。汇总和明细之间提交对退款的合成更正，版 1 仍显示原异常、净额留空。版 2 使用同一个业务截止点，异常为空，净累计 99 / 299 / 799 分。插入历史后故意回滚时外部仍读版 1；版 2 发布后，重查版 1 仍有原异常。同号异内容、旧基线拒绝。发布版只代表一次捕获的输入快照，不承诺是指针切换时的源最新值；需强一致时要另验源修订水位。仅验证 MySQL、合成数据与应用查询，不含审批、Quick BI、权限和大规模归档。[验证代码](verify_published_ltv.py)
