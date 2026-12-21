@@ -166,3 +166,13 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 **怎么用？** 用一直触发的心跳走完整的 Prometheus → Alertmanager → Webhook；在接收端独立计算上次收到指定范围的 `firing` 已过多久。心跳断了标记监控未知；心跳有效后，仍用目标的最新采集或业务证据确认恢复。单点探针用于定位，不代替整条链路的送达证据。
 
 [部署与运行说明](../../labs/alertmanager-webhook/README.md#watchdog-outage) · [心跳规则](../../labs/alertmanager-webhook/watchdog-rules.yml) · [真实链路故障演练](../../labs/alertmanager-webhook/verify_watchdog.py)。Prometheus 3.16.0 与 Alertmanager 0.35.0 同机实测：强停时旧订单告警退出、HTTP 仍 503、心跳过期；重启后重新报故障，指标切到 200 才有真实恢复证据。不等于外部值班或自动关工单已经验证。
+
+<a id="watchdog-closure-grace"></a>
+
+### 上一次心跳还新鲜，提前收到恢复也不能关单
+
+**解决什么？** 进程刚停，旧告警先过期，值班端收到 `resolved` 时心跳仍在宽限内，但目标仍是 503。
+
+**怎么用？** 把 Webhook 通知和恢复凭证分开。按固定监控范围和受信目标保留待复核工单；只有本次工单打开后、同一目标的最近成功探测才允许幂等关单，接收旧通知或之前的探测都不行。心跳只负责链路健康，探测只证明被检查的端点。
+
+[接入与运行](../../labs/alertmanager-webhook/README.md#watchdog-closure-grace) · [真实通知顺序](../../labs/alertmanager-webhook/verify_watchdog.py) · [SQLite 关单约束](../../labs/alertmanager-webhook/watchdog_tickets.py)。已验宽限内收到旧 resolved、心跳过期和重启、真实 200 只关一次及复发重放，未接生产或外部工单。

@@ -198,3 +198,21 @@ python3 -B labs/alertmanager-webhook/verify_watchdog.py
 | 指标切回 200 | 再收到真实恢复对应的 resolved，心跳仍有效 |
 
 [完整联调](verify_watchdog.py) · [Prometheus 元监控建议](https://prometheus.io/docs/practices/alerting/#meta-monitoring) · [Alertmanager 分组与 Webhook](https://prometheus.io/docs/alerting/latest/configuration/)。只覆盖同一云主机的真实进程与合成订单指标、接收端；未验整机故障、独立外部值班平台、跨区域、HA、重放或实际关工单。
+
+<a id="watchdog-closure-grace"></a>
+
+### 心跳尚未超时，先来的 resolved 也不能关闭工单
+
+**问题。** 监控停机后，上一次心跳可能还在有效期内，但 Alertmanager 已因旧告警过期发出 `resolved`。如果用“心跳新鲜＋收到 resolved”直接关单，目标仍是 503 也会被误关。
+
+**接入。** 将告警通知作为待核查信号，不作为关单凭证。对同一受信监控范围和固定目标，在 SQLite 保留一张未关闭工单，关联本次工单 ID。用单独的只读探测核查这个目标，探测开始必须晚于本次工单打开；结果按工单 ID、实际目标、成功状态和最大年龄核对。关单更新带未关闭条件，重试不会重复变更。心跳只显示链路可用性，不能当探测结果。
+
+- [联合演练](verify_watchdog.py) 给该模式设置 12 秒宽限并记录真实 Webhook 到达时的心跳年龄，用实际 HTTP 503/200 交叉核对。[本地工单](watchdog_tickets.py) 仅用受信固定范围，一张开放工单，不把 Prometheus 重启拆成业务恢复和新故障。没有验证生产通知认证、探测调度、值班平台事务、跨主机时间可比性、地址被重新分配/多副本同号；不把本机单调时间带过接收端重启。
+- 要让“恢复”表示可下单，应改为网关到业务端口的无副作用业务检查；本实验只有固定指标端点，不证明实际下单。Alertmanager 的 [repeat_interval 与 group_interval](https://prometheus.io/docs/alerting/latest/configuration/#route) 应按有效分组节奏核算超时预算，不直接照搬这里的 12 秒。
+
+```sh
+python3 -B labs/alertmanager-webhook/verify_watchdog.py --closure
+python3 -B labs/alertmanager-webhook/verify_watchdog.py
+```
+
+2026-12-21，OpenAI 托管 Linux x86_64，Prometheus 3.16.0／Alertmanager 0.35.0／SQLite 3.55.0／CPython 3.12.16。真实停止进程后，旧 resolved 在心跳宽限内先到，端点仍 503，工单保持打开。心跳过期和重启后的新心跳都未关单，错目标成功也不关。目标真正切回 HTTP 200 后，属于原工单的新探测只关闭一次；后来再次 503 开新单，旧通知和旧探测都没关新单。默认心跳回归另跑通过。

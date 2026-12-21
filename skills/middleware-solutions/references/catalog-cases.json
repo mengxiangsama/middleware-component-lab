@@ -12915,5 +12915,19 @@
     "evidence": [
       "labs/sqlite-freight-rate-cardinality/verify_manifest.py"
     ]
+  },
+  {
+    "question": "订单告警的 resolved 先来了，监控心跳还没超时，可目标还是 503，怎么避免误关工单和新故障被旧通知关闭？",
+    "index_cues": [
+      "订单resolved先到心跳仍新鲜",
+      "旧恢复通知不能关闭新一轮订单工单"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/verify_watchdog.py",
+      "labs/alertmanager-webhook/watchdog_tickets.py"
+    ]
   }
 ]

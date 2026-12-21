@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import shutil
 import socket
+import sys
 import subprocess
 import tempfile
 import threading
@@ -14,6 +15,7 @@ from urllib.error import HTTPError
 from urllib.request import ProxyHandler, build_opener
 
 from verify import HOST, LAB_DIR, QuietHandler, run_service
+from watchdog_tickets import Tickets
 
 
 @contextmanager
@@ -44,11 +46,14 @@ def until(predicate, why, seconds=35):
 
 
 class Receiver:
-    def __init__(self):
+    def __init__(self, grace):
         self.lock = threading.Lock()
         self.firing = []
         self.order_events = []
         self.last = None
+        self.grace = grace
+        self.tickets = None
+        self.resolved = []
 
     def receive(self, message, now):
         assert message["receiver"] == "watchdog-lab" and not message.get("truncatedAlerts")
@@ -62,15 +67,20 @@ class Receiver:
                         self.firing.append(now)
                 elif name == "OrdersMetricsUnreachable":
                     self.order_events.append(status)
+                    if self.tickets is not None:
+                        self.tickets.receipt(row, now)
+                        if status == "resolved":
+                            age = None if self.last is None else now - self.last
+                            self.resolved.append((row, age))
 
     def snapshot(self):
         with self.lock:
             return (tuple(self.firing), tuple(self.order_events),
-                    self.last is not None and time.monotonic() - self.last <= 7)
+                    self.last is not None and time.monotonic() - self.last <= self.grace)
 
 
-def verify(work):
-    receiver = Receiver()
+def verify(work, closure=False):
+    receiver = Receiver(grace=12 if closure else 7)
     bad = threading.Event()
     bad.set()
 
@@ -101,6 +111,8 @@ def verify(work):
     with ExitStack() as stack:
         orders = stack.enter_context(endpoint(Orders))
         hook = stack.enter_context(endpoint(Webhook))
+        if closure:
+            receiver.tickets = Tickets(work / 'tickets.sqlite', orders)
         opener = build_opener(ProxyHandler({}))
 
         def scrape_status():
@@ -162,9 +174,19 @@ receivers:
         print("initial: at least two heartbeat deliveries; order scrape failing; monitoring receiver fresh", flush=True)
         first.kill()
         assert first.wait(timeout=5) == -9
+        if closure:
+            until(lambda: receiver.resolved, "old resolved did not reach webhook")
+            with receiver.lock:
+                old, age = receiver.resolved[0]
+            assert age is not None and 0 <= age < receiver.grace, age
+            assert scrape_status() == 503 and receiver.tickets.rows() == [(1,0)]
+            assert not receiver.tickets.accept_probe(1, orders, 503, time.monotonic())
+            print(f"resolved arrived {age:.2f}s after heartbeat, inside {receiver.grace}s grace; ticket 1 stays open", flush=True)
         until(lambda: "resolved" in receiver.snapshot()[1] and not receiver.snapshot()[2],
               "expected expired order alert and lost heartbeat after killing Prometheus")
         assert sink.poll() is None and scrape_status() == 503
+        if closure:
+            assert receiver.tickets.rows() == [(1,0)]
         last_count = len(receiver.snapshot()[0])
         old_orders = len(receiver.snapshot()[1])
         print("Prometheus killed: order alert resolved, scrape endpoint still 503, heartbeat overdue", flush=True)
@@ -175,6 +197,10 @@ receivers:
               "monitoring did not resume while orders still failing")
         assert second.poll() is None and sink.poll() is None and bad.is_set()
         print("monitoring restarted: heartbeat fresh again, order failure reported again", flush=True)
+        if closure:
+            assert scrape_status() == 503 and receiver.tickets.rows() == [(1,0)]
+            assert not receiver.tickets.accept_probe(1, "wrong-target", 200, time.monotonic())
+            print("restarted heartbeat and wrong-target success did not close ticket 1", flush=True)
         prior_recovery = len(receiver.snapshot()[1])
         bad.clear()
         assert scrape_status() == 200
@@ -182,18 +208,33 @@ receivers:
               "missing recovery while monitoring remains fresh")
         assert second.poll() is None and sink.poll() is None
         print("actual endpoint recovery: resolved with heartbeat still fresh", flush=True)
+        if closure:
+            assert receiver.tickets.rows() == [(1,0)]  # even new resolved is not evidence
+            started = time.monotonic()
+            status = scrape_status()
+            assert status == 200 and receiver.tickets.accept_probe(1, orders, status, started)
+            assert not receiver.tickets.accept_probe(1, orders, status, started)
+            bad.set()
+            until(lambda: receiver.tickets.rows() == [(1,1),(2,0)], "refailure did not open ticket 2")
+            receiver.tickets.receipt(old, time.monotonic())
+            assert not receiver.tickets.accept_probe(2, orders, status, started)
+            assert receiver.tickets.rows() == [(1,1),(2,0)]
+            print("fresh matching probe closed ticket 1 once; old resolved and old probe left ticket 2 open",
+                  flush=True)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without optimization; assertions required")
+    if sys.argv[1:] not in ([], ["--closure"]):
+        raise SystemExit("usage: verify_watchdog.py [--closure]")
     for binary in ("prometheus", "promtool", "alertmanager", "amtool"):
         if shutil.which(binary) is None:
             raise SystemExit(f"missing {binary} in PATH")
     with tempfile.TemporaryDirectory(prefix="orders-watchdog-") as root:
         directory = Path(root)
         try:
-            verify(directory)
+            verify(directory, closure=bool(sys.argv[1:]))
         except Exception:
             for log in sorted(directory.glob("*.log")):
                 print(log.name, log.read_text(errors="replace")[-2400:])
