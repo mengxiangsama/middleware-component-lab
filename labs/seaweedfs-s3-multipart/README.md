@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 发货对账文件分段上传时，服务要区分仍在暂存、已完成和已取消，防止把错版报表发给仓库。
 
-**建议怎么使用？** 大文件需要分段重试时，先按下文记录每段回执。完成响应不明时，查[原件核对与交付](#multipart-completion)。
+**建议怎么使用？** 大文件需要分段重试时，先按下文记录每段回执。完成响应不明时，查[原件核对与交付](#multipart-completion)。读取期间换了权限或上传尝试，查[SQLite 条件发布与下载复核](#private-export)。
 
 ## 在项目中解决什么问题
 
@@ -46,7 +46,7 @@ WEED_BINARY=/absolute/path/to/weed go test -count=1 -v -timeout=60s ./...
 1. **生成端**在创建上传前保存 [Export 清单](verify_export.go)。用服务端生成的任务号、尝试号、私有 bucket 和本次独占的 key，另存非空原文件的字节数与完整 SHA-256。使用简短的 ASCII 标识。清单保存在可信业务记录里，从原件计算，不从待核对的对象反推。限制单文件大小和并发数。这里从一份已生成的 CSV 开始，假定行内容在导出时已经核对。
 2. **上传端**用 `Export.Begin` 创建分段上传，在元数据中带上 `export-job` 与 `export-attempt`。保存上传 ID、各段编号与 ETag，按上文的顺序完成。每次新尝试分配新 key，不让晚到的旧尝试覆盖新文件。正常走 SDK 的完成结果，HTTP 200 头也可能跟着错误正文。段 ETag 用于组装，整件另核摘要。
 3. **恢复端**从任务记录读取原清单，给单次核对设超时，调用 `file, err := job.OpenVerified(ctx, sdk, privateDir)`。函数只发起一次 GET 操作，使用该响应的元数据、长度和正文。在私有目录创建临时文件，打开后立即移除文件名，按流写入，最多读预期长度加一字节。核对通过才从头返回句柄。适用于允许删除已打开文件的本机文件系统。应用要在使用后调用 `file.Close()`。不要先向用户写响应正文，也不要核对完再按 key 发起第二次 GET。
-4. **交付端**在业务库中按任务、当前尝试和待核状态条件更新，旧尝试不得修改新版本。下载前[复查访问权限](../../docs/scenarios/shipment-export-filter.md#export-grant-epoch)，以后重新下载仍要从可信清单复核。示例允许并发核对，返回两个独立句柄。发布记录去重、通知和授权属于应用集成步骤，本次没有联调这些步骤。
+4. **交付端**在业务库中按任务、当前尝试和待核状态条件更新，旧尝试不得修改新版本。下载前[复查访问权限](../../docs/scenarios/shipment-export-filter.md#export-grant-epoch)，以后重新下载仍要从可信清单复核。示例允许并发核对，返回两个独立句柄。这项测试只核对对象。单机发布去重和授权另见[SQLite 与 SeaweedFS 联调](#private-export)，通知仍需应用处理。
 
 | 核对结果 | 接下来怎么做 |
 | --- | --- |
@@ -78,3 +78,52 @@ WEED_BINARY=/absolute/path/to/weed go test -count=1 -v -timeout=60s ./...
 核对日志中的 `500000 rows, 5500015 bytes` 与摘要 `35b648a79abfb39e5629fa6ef88e1789e100ad853da974f3ff6f9e92b3127fbb`。示例使用合成 CSV，未联调上游 MySQL 或 XLSX 生成、跨区域恢复、对象锁、实际断电、下载网关或 Amazon S3 服务。
 
 官方资料见 [SeaweedFS S3 操作表](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API)、[完成请求的响应语义](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CompleteMultipartUpload.html)、[GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html) 和 [AWS SDK for Go 示例](https://docs.aws.amazon.com/sdk-for-go/v2/developer-guide/go_s3_code_examples.html)。
+
+<a id="private-export"></a>
+
+## 大报表还在读取，店铺权限撤回又重授，能把旧文件发给同一个人吗？
+
+**解决什么业务问题？** 仓库员工申请导出发货明细。报表分段上传后，后台要读回整件才能确认发布。若这期间员工已调离店铺，旧任务就不能发布。已发布的文件也要在交付前再查一次权限。即便员工后来调回原店，也只允许用新授权申请新任务。
+
+**建议怎么使用？** 单机服务已有私有对象存储、能整件重读且有足够临时盘时，用 SQLite 记录授权代号和任务清单，用 SeaweedFS 保存分段上传的 CSV。应用在读取对象前和交付前分别查库。小报表可直接在 [MySQL 保存私有文件](../mysql-shipment-header-page/README.md#export-grant-epoch)，省掉跨存储核对。只关心上传有没有成功时，见[完成响应丢失](#multipart-completion)。
+
+### 从申请到下载
+
+1. **任务登记**　按 [delivery.sql](delivery.sql) 初始化本机 SQLite 文件。通过 go-sqlite3 打开，每个连接启用 `_foreign_keys=on`，测试另设 `_busy_timeout=3000`。授权服务在 `shop_access` 保存租户、账号、店铺、授权代号和有效状态。所有影响访问范围的变更都必须同时推进代号。保留授权行，禁止以旧代号重建。示例的 `SetActive` 用期望代号处理停用或恢复，初始授权和其他角色变更由应用负责。
+2. **冻结原件**　从可信会话确定 `Scope`，在生成前读取有效代号。以全局唯一任务号、这个代号、固定的 bucket、原件长度与 SHA-256 调用 [Gate.Register](delivery.go)。任务号只允许 1 到 100 个英文字母、数字、下划线或连字符。相同任务与清单重试不重置进度。换范围、换摘要、换代号均不能复用同号。使用只允许服务端写入的专用对象前缀。
+3. **分段上传**　用 `Pending` 取得指定尝试的清单。对象键为 `exports/任务号/尝试号.csv`。复用 [Begin 与 OpenVerified](verify_export.go)，按[上传示例](delivery_test.go)上传。应用另存上传 ID 和每段回执。只有业务决定废弃未发布的旧尝试时才用 `Supersede` 推进编号，重复推进旧编号不会再加一。原件变动需新任务。
+4. **发布**　`Publish` 在数据库事务外读回并核对整件。随后一条条件更新同时核对授权、原清单、尝试和待发布状态。只有 `true, nil` 表示本次改变了发布状态，`false, nil` 表示同一尝试已发布。提交回包不明时可按原任务和尝试重查或重试。发布记录不赋予下载权限。
+5. **下载**　服务只接收任务标识，从认证上下文重新取得范围。调用 `OpenForDelivery`，第一次查询通过后再取对象。完整核对后用新的 SQLite 语句确认授权与清单仍匹配，成功才返回句柄。调用方读完关闭。不可将读事务跨越 GET，也不要绕过服务发放静态直链。
+
+### 失败和恢复
+
+| 现象 | 服务端动作 |
+| --- | --- |
+| `ErrUnavailable` | 不交付。检查是否已撤权、换代、尝试过期或任务尚未发布。重新授权后新建任务，不把旧任务迁到新代号 |
+| 锁等待超时、数据库或对象读取失败 | 暂停交付，按原标识有限退避重试，从头核对权限。数据库故障不能回退到上次允许结果 |
+| `ErrConflict` | 记录和隔离不符的原件，核查权威清单。发布行保留，下载依然拒绝。不要用新文件的摘要反写旧任务 |
+| 撤权后对象仍在 | 业务入口立即按代号判定。清理要另查对象归属、在用状态和保留期，不能把删除对象作为撤权机制 |
+
+**保障止于最后一次数据库复核。** 已经交出的句柄仍能读，最后一次查询与发送首字节之间也有窗口。每次发布核验与下载都要整件读取、落到私有临时目录，需限制文件大小和并发。单库授权更新和发布写入按 SQLite 写事务串行，上传和业务库之间没有分布式事务。数据库回档、外部撤权尚未同步和存量签名链接都需要另行处理。
+
+### 运行与结果
+
+按上文准备官方 SeaweedFS 4.56 和 Go 1.24+，另需启用 cgo 和可用的 C 编译器。依赖版本见 [go.mod](go.mod)。在仓库根目录运行，替换为实际二进制路径。默认不带 `exportgate` 的测试只覆盖原有分段生命周期及原件核对。
+
+```sh
+cd labs/seaweedfs-s3-multipart
+WEED_BINARY=/absolute/path/to/weed go test -tags exportgate -run '^TestPrivateExportGate$' -count=1 -v -timeout=90s ./...
+WEED_BINARY=/absolute/path/to/weed go test -race -tags exportgate -count=1 -v -timeout=150s ./...
+```
+
+**2026-12-21 实测**　macOS 26.5 arm64、Go 1.24.2、SeaweedFS 4.56、AWS SDK for Go v2 S3 1.95.0、go-sqlite3 1.14.33、SQLite 3.51.1。[真实联调断言](delivery_test.go)暂停客户端读取真实 GET 的第一批字节，在另一连接提交变更，再继续读。每份合成报表有 50 万票，共 5,500,015 字节。
+
+| 检查 | 结果 |
+| --- | --- |
+| `report` 尝试 1 读取中换成尝试 2 | 旧尝试不能发布。两个发布者同时读完尝试 2，仅一个更新状态。换连接池重试仍是尝试 2、已发布 |
+| 错租户、错账号、错店铺或直接请求对象 | 三种其他范围均有自身授权，仍拿不到这份文件。匿名 GET 返回 403 |
+| 下载中关闭该请求使用的数据库连接池 | 返回数据库错误，没有交付句柄 |
+| `late` 正在核验发布，同时读取已发布的 `report`，此时从代号 1 撤权到 2，再恢复到 3 | `late` 仍未发布，`report` 留有历史发布记录，两条在途操作都被拒绝。之前已交出的句柄仍读到原内容 |
+| 在代号 3 申请 `fresh`，之后把对象等长替换 | 新任务先正常交付，旧任务仍被拒绝。替换后重新下载报内容冲突，历史发布记录不变 |
+
+仅联调本机 SQLite、单节点 S3 接口和服务端文件句柄。未接真实用户身份、线上 HTTP 下载网关、跨机共享库、XLSX 生成、通知或对象回收。官方资料见 [SQLite 隔离](https://www.sqlite.org/isolation.html)、[条件更新](https://www.sqlite.org/lang_update.html)、[UPSERT](https://www.sqlite.org/lang_upsert.html)、[go-sqlite3 连接参数](https://github.com/mattn/go-sqlite3/blob/v1.14.33/README.md) 和 [SeaweedFS S3 操作](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API)。

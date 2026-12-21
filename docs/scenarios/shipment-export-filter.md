@@ -26,9 +26,20 @@
 
 ### 异步发货导出排队时被撤权，先查当前授权再发布和交付
 
-如果业务要求撤权提交后不能用旧链接下载，推荐把授权代号记到导出任务：生成只取经过认证的租户和店铺，发布持授权行锁核对当前代号，下载再核对发起人、租户、店铺和代号，不公开产物。重新授权只让新任务可交付；空但有权限的文件和无权查看要区分。小文件可先用同库私有产物；大文件候选是私有对象存储＋受控下载，未实测。不是改排除名单、MyBatis 绑定或导入回执；也不能收回已经发出去的字节。
+如果业务要求撤权提交后不能用旧链接下载，推荐把授权代号记到导出任务：生成只取经过认证的租户和店铺，发布持授权行锁核对当前代号，下载再核对发起人、租户、店铺和代号，不公开产物。重新授权只让新任务可交付；空但有权限的文件和无权查看要区分。小文件可先用同库私有产物。若文件已写入私有对象存储，另看[单机 SQLite 授权与读取后复核](#private-export)。已经发出去的字节无法收回。
 
 [MySQL＋回环 HTTP 实测、最小命令和边界](../../labs/mysql-shipment-header-page/README.md#export-grant-epoch) · [建表](../../labs/mysql-shipment-header-page/export-grant.sql) · [完整断言](../../labs/mysql-shipment-header-page/verify_export_grant.py)。
+
+<a id="private-export"></a>
+
+### 私有对象已经上传，读取中撤权又恢复，旧发货报表还能发吗？
+
+**旧任务保持不可交付。** 认证通过的同一账号也可能已换过授权代号。小文件用[同库 MySQL 和 HTTP 检查](#export-grant-epoch)。已有私有对象存储、可接受单机 SQLite 及整件核对时，把报表存入 SeaweedFS，业务库只记授权与任务清单。若只问分段完成是否成功，见[原件核对](shipment-header-pagination.md#multipart-completion)。
+
+- 在生成前取得租户、账号、店铺和授权代号。按[表结构](../../labs/seaweedfs-s3-multipart/delivery.sql)保存范围，用 [Gate](../../labs/seaweedfs-s3-multipart/delivery.go) 登记原件。每次尝试使用独立对象键。发布端核对整件后在同一条更新中检查当前授权与尝试，重复发布只一次改变状态。
+- 下载时查授权、[读取并核对私有对象](../../labs/seaweedfs-s3-multipart/verify_export.go)、再查授权，复核后只交付刚读到的句柄。撤权和重授各推进一次代号，数据库故障或原件不符都不交付。最后核验之后仍有发送窗口，无法收回已给出的句柄或字节。
+- 在 `labs/seaweedfs-s3-multipart` 指定 `WEED_BINARY`，启用 cgo，运行 `go test -tags exportgate -run '^TestPrivateExportGate$' -count=1 -v -timeout=90s ./...`。见[依赖、接入和输出](../../labs/seaweedfs-s3-multipart/README.md#private-export)与[真实竞争断言](../../labs/seaweedfs-s3-multipart/delivery_test.go)。
+- 2026-12-21，macOS arm64、Go 1.24.2、SeaweedFS 4.56、AWS SDK S3 1.95.0、go-sqlite3 1.14.33、SQLite 3.51.1。实测 50 万票合成 CSV。两次读取过程中撤权再重授，旧任务发布和下载均被拦截，重新申请后可交付。仅验证本机服务端入口，未联调身份平台、实际用户下载或跨机容灾。
 
 <a id="single-download-version"></a>
 

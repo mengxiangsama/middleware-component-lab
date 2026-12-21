@@ -128,7 +128,7 @@ sh labs/mysql-shipment-header-page/verify.sh --frozen-export
 - 在 Worker 调用 [Export.Begin](../../labs/seaweedfs-s3-multipart/verify_export.go) 后保存上传 ID 和分段回执。完成回包丢失时，用同一清单调用 `OpenVerified`。完成和取消后都可能查不到上传 ID，不能据此重建或判成失败。
 - 404、短读或长度未知时不交付，原键有限重查。任务、尝试或原件内容不符时隔离核查。通过后只从已核对的句柄交付，避免同名换版。业务库仍要校验当前尝试和[下载权限](shipment-export-filter.md#export-grant-epoch)。客户已下载一半见[原件续传](shipment-export-filter.md#pinned-download)。
 - Go 1.24+，在 `labs/seaweedfs-s3-multipart` 目录指定 `WEED_BINARY`，运行 `go test -run '^TestExportCompletionUnknown$' -count=1 -v -timeout=65s ./...`。见[依赖与输出](../../labs/seaweedfs-s3-multipart/README.md#multipart-completion)、[恢复断言](../../labs/seaweedfs-s3-multipart/verify_export_test.go)和[正常完成与取消](../../labs/seaweedfs-s3-multipart/multipart_test.go)。
-- 2026-12-21，macOS arm64、Go 1.24.2、SeaweedFS 4.56 和 AWS SDK S3 1.95.0 实测。客户端丢弃真实完成响应，仍可核对 50 万票、5,500,015 字节。交换两票运费后总额不变，新读被拒，已核验的句柄仍读到原版。只测单节点合成 CSV 与客户端故障注入，未验跨区断电、XLSX 按行续写、业务发布事务或下载授权联调。
+- 2026-12-21，macOS arm64、Go 1.24.2、SeaweedFS 4.56 和 AWS SDK S3 1.95.0 实测。客户端丢弃真实完成响应，仍可核对 50 万票、5,500,015 字节。交换两票运费后总额不变，新读被拒，已核验的句柄仍读到原版。这项测试仅覆盖单节点合成 CSV 与客户端故障注入，未验跨区断电或 XLSX 按行续写。另验[单机条件发布、撤权与交付](shipment-export-filter.md#private-export)。
 
 <a id="sqlite-handoff-snapshot"></a>
 

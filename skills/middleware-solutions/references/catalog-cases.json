@@ -11964,5 +11964,50 @@
       "labs/mysql-cohort-payment-ltv/README.md",
       "labs/mysql-cohort-payment-ltv/verify_published_ltv.py"
     ]
+  },
+  {
+    "question": "门店大报表已分段写入对象存储，后台还在读文件时撤权又重授，旧发布和旧下载要怎么拦？",
+    "index_cues": [
+      "发货对象读取期间撤权重授",
+      "发货报表重授不复活旧发布"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/seaweedfs-s3-multipart/delivery.go",
+      "labs/seaweedfs-s3-multipart/delivery.sql",
+      "labs/seaweedfs-s3-multipart/delivery_test.go",
+      "labs/seaweedfs-s3-multipart/README.md"
+    ]
+  },
+  {
+    "question": "发货 CSV 第一次上传的结果迟到，第二次两个发布者又同时完成，怎样保证仅当前尝试改变状态一次？",
+    "index_cues": [
+      "发货旧上传迟到不能发布",
+      "发货对象两次并发核验只发布一次"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/seaweedfs-s3-multipart/delivery.go",
+      "labs/seaweedfs-s3-multipart/delivery_test.go"
+    ]
+  },
+  {
+    "question": "员工下载发货单时授权库断开，能沿用读对象前的结果吗？已交出的文件句柄还能收回吗？",
+    "index_cues": [
+      "读取发货对象时授权库断开",
+      "发货撤权后旧句柄仍可读"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/seaweedfs-s3-multipart/delivery.go",
+      "labs/seaweedfs-s3-multipart/verify_export.go",
+      "labs/seaweedfs-s3-multipart/delivery_test.go"
+    ]
   }
 ]

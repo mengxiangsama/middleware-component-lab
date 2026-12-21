@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[发货大报表条件发布](../scenarios/shipment-export-filter.md#private-export)用授权代号和当前尝试约束同一条更新。下载在对象核对前后分两次查询。见[任务表](../../labs/seaweedfs-s3-multipart/delivery.sql)与[并发实测](../../labs/seaweedfs-s3-multipart/delivery_test.go)。
+
 [本地运单复查先定批再写优先级](../scenarios/carrier-create-unknown.md#sealed-local-review-batch)：避免同连接未读完就改索引，重连按原批次回读。
 
 [SQLite 运费费率匹配核对](../../labs/sqlite-freight-rate-cardinality/README.md)：一票两价或缺价时不换版，保留真实 0 分与旧报表，验证事务失败不会发布半批。
