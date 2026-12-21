@@ -7589,3 +7589,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - Skill 格式、受控发现及目录问法和证据检查通过；不含模型或用户客户端调用。
 - 清理：本轮 MySQL 测试进程、一次性库、下载发行包和驱动已清除；无新增 JAR、无镜像，不动共享缓存。独立检出留到远端核对后删除。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8ffc9b6035a542a36062f713a546311f75f9b85)。
+
+## 2026-12-21 21:00（北京时间，Mac）· 发货失败计数出现 NaN，为什么仍报 100%？
+
+**选题与价值**　旧规则只检查分类计数的当前值和样本数。即使失败序列曾返回 NaN，最新值恢复后蓝集群仍报 100%。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c421b4e12edaf66e6e08d6c1888fbeb0eb7a257)为[发货成功率](scenarios/shipment-success-ratio.md#counter-values)补上逐条序列的两分钟窗口检查，保留健康分组读数并提供故障定位查询。
+
+**实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。[命令与结果](../labs/prometheus-shipment-ratio-coverage/README.md#counter-values) · [固定序列](../labs/prometheus-shipment-ratio-coverage/counter-values.test.yml) · [回环实抓](../labs/prometheus-shipment-ratio-coverage/verify_counter_values.py)。旧版在 38 次抓取成功、失败序列窗口总和为 NaN 时仍给出整仓约 99%。修复后原始比例仍为 100%，正式蓝侧与整仓合计均留空，东仓绿侧 50%、西仓 80%。异常样本退出后东仓合计恢复至 99%。负值、正负无穷与合法归零另用固定序列核对。仅实抓合成端点，未接生产看板或承运商，未验按单去重。
+
+**回归、检索与清理**　20 条规则、6 份序列测试与原 5 条抓取路径通过，新增实抓在普通和优化模式均通过。旧规则和分别去掉两项检查的副本均未通过新用例。保留并发新增的积分部分退还工作，合并后复查 Skill 格式、链接、62 个场景、1348 条标注和 8 问检索，另确认跨承运商去重妥投率仍为缺口。未安装或调用客户端 Skill。回环服务和测试进程已退出，临时 TSDB、二进制、归档及副本已清理，无本轮 Docker 资源或 JAR。
