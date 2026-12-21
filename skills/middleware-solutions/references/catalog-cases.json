@@ -12276,5 +12276,64 @@
       "labs/mysql-sku-spec-resolution/README.md",
       "labs/mysql-sku-spec-resolution/verify_receipt_archive.py"
     ]
+  },
+  {
+    "question": "今天确实没发货，承运商 CSV 只有表头。怎么避免报表继续展示昨天的一票？",
+    "index_cues": [
+      "发货CSV确认零票仍显示昨天",
+      "发货报表仅表头发布零票"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-shipment-csv-rejects/manifest.py",
+      "labs/duckdb-shipment-csv-rejects/verify_zero.py",
+      "labs/duckdb-shipment-csv-rejects/README.md"
+    ]
+  },
+  {
+    "question": "承运商没有传全文件，和已经封账的零票报表，系统怎么区分？",
+    "index_cues": [
+      "发货CSV漏传与零票封账",
+      "发货未发布和零票区分"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-shipment-csv-rejects/manifest.py",
+      "labs/duckdb-shipment-csv-rejects/verify_zero.py",
+      "labs/duckdb-shipment-csv-rejects/README.md"
+    ]
+  },
+  {
+    "question": "零票发货日报写完就断了，再导一次会覆盖下一版有货的报表吗？",
+    "index_cues": [
+      "发货零票提交丢回执",
+      "发货旧空批迟到不能清新版"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-shipment-csv-rejects/manifest.py",
+      "labs/duckdb-shipment-csv-rejects/verify_zero.py",
+      "labs/duckdb-shipment-csv-rejects/README.md"
+    ]
+  },
+  {
+    "question": "承运商上次的零票封账单可以换个版本号再把报表清空吗？",
+    "index_cues": [
+      "发货零票审批号跨版复用"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-shipment-csv-rejects/manifest.py",
+      "labs/duckdb-shipment-csv-rejects/verify_zero.py",
+      "labs/duckdb-shipment-csv-rejects/README.md"
+    ]
   }
 ]

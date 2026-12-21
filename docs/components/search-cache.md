@@ -1484,6 +1484,8 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 [实测：CSV 拒绝表与批次清单](../../labs/duckdb-shipment-csv-rejects/README.md)：容错读到部分数据不等于业务通过，要同时验证坏行、字段规则和批次计数。若总数正确却换单或错仓，查[发货 CSV 逐票核对](../scenarios/shipment-file-import.md#csv-manifest)及[同版换序和回滚实测](../../labs/duckdb-shipment-csv-rejects/README.md#csv-manifest)。
 
+[发货报表只有表头](../scenarios/shipment-file-import.md#csv-zero-release)时，用独立封账依据区分漏传和零票。见[按版本回执取数及进程退出恢复](../../labs/duckdb-shipment-csv-rejects/README.md#zero-release)。
+
 DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件。Python 项目安装 `duckdb` 后调用 `duckdb.connect()`，将文件路径作为 `read_parquet` 的参数。使用分区目录时按同一列筛选，并在查询计划中观察读取了多少文件。[DuckDB Parquet 文档](https://duckdb.org/docs/stable/data/parquet/overview.html)
 
 [DuckDB + Parquet 订单实验](../../labs/duckdb-parquet-report/README.md)写出两个日期的文件，验证指定日期的订单汇总和分区筛选。

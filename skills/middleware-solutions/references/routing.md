@@ -152,6 +152,7 @@
 | 发货大报表已进私有对象存储，读取期间撤权重授、旧尝试迟到或授权库中断 | [按当前尝试发布和交付前复核](../../../docs/scenarios/shipment-export-filter.md#private-export) | 先问变化发生在发布前、读取中还是句柄交出后。已交出的句柄仍可读。单查分段完成结果看[原件核对](../../../docs/scenarios/shipment-header-pagination.md#multipart-completion)。 |
 | 非主播导出返回 0 行或 MyBatis 报参数下标越界 | [发货导出绑定和权限](../../../docs/scenarios/shipment-export-filter.md#mybatis-export-binding) | 先分成功零行和绑定错；权限为空不能忽略范围，两者都不是上传回执。 |
 | 发货 CSV 解析零错误，票数件数都对却换单、调仓或错分件数 | [DuckDB 逐票核对](../../../docs/scenarios/shipment-file-import.md#csv-manifest) | 先确认有独立的运单号、件数和仓库明细。仅有总数无法验单。单个文件库更新报表，实际交运登记另查。 |
+| 发货 CSV 只有表头，今天确实零票却仍显示昨天运单，或空批提交丢响应 | [独立零票封账与发布回执](../../../docs/scenarios/shipment-file-import.md#csv-zero-release) | 先确认完整快照、独立封账和单发布者。空文件本身不能证明零票。非空错单查逐票清单，交运登记另查归属。 |
 | 发货 Excel 首条正确但末行消失，或行数件数都对却换了一张运单 | [工作表范围与出库清单](../../../docs/scenarios/shipment-file-import.md#short-sheet-range) | 单表先查实际行，再按独立清单核对编号、件数与重复次数。若单文件接口收到多份，查 multipart 校验。多读其他页查页签选择。 |
 | 发货表与清单吻合但右侧多一票、隐藏第二列数量、重传被拒 | [两列模板额外内容](../../../docs/scenarios/shipment-file-import.md#strict-columns) | 先确认是否只允许两列，再查指定页各行的实际内容。区别于漏读末行、隐藏页或 HTTP 重复字段。含义不明先核对模板。 |
 | 更换发货批次号重复登记同一运单，或两批争用一票 | [按供应商限制跨批运单](../../../docs/scenarios/shipment-file-import.md#waybill-ownership) | 只适用于保留全量明细且一票只归一批的供应商。同批可多行，跨账户回收重发未验。按包裹签收另查子母单。 |

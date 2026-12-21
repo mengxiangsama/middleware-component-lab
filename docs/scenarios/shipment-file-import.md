@@ -7,6 +7,7 @@
 | 方案 | 适用条件与取舍 | 本库证据 |
 | --- | --- | --- |
 | DuckDB 核对 CSV 与独立出库清单 | 单个承运账户、每票一行、单发布者。适合完整快照报表，不能代替交运登记 | [等量换单、错仓和回滚](#csv-manifest) |
+| DuckDB 按发布回执区分零票和未发布 | 有独立封账凭据，能串行发布完整快照 | [仅表头验收、提交前后退出和迟到重试](#csv-zero-release) |
 | JDK 严格校验本地化运费 | 已知模板语言和币种；先校验完整格式再转分 | [JDK 导入货币格式](#localized-freight-decimal) |
 | jq 核对 JSON 与独立出库清单 | 小批量、同一承运账户、每票一行；数字或丢零编号不放行 | [文本运单逐票校验](#json-waybill-manifest) |
 | Java POI ＋ MySQL 原子导入 | Java 后端、MySQL，小表需要一次导入全成或全退 | [真实 XLSX 到 MySQL](../../labs/poi-shipment-literal-id/README.md#mysql-import)，保留长号、后缀和零，验证重放、冲突和回滚 |
@@ -200,11 +201,29 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 **建议怎么使用？** 已有可信出库清单、每票一行、一个承运账户、每版为非空完整报表时，在导入任务接收完文件后、更新报表前，用 DuckDB 比对文本运单号、件数、仓库和出现次数。两边分别做 `EXCEPT ALL`，有缺失或多余就保留旧版。若是 XLSX，先查[工作表漏行](#short-sheet-range)。需要防止同一运单跨批登记时，查[交运归属](#waybill-ownership)。
 
-单发布者调用 [publish](../../labs/duckdb-shipment-csv-rejects/manifest.py)。同版同内容换序可重放，同版换清单或迟到旧版拒绝。中断后重开核对 `current_shipments`，已提交就核账，未提交再用原清单重试。修正已发布内容需审批新版本。
+单发布者调用 [publish](../../labs/duckdb-shipment-csv-rejects/manifest.py)。同版同内容换序可重放，同版换清单或迟到旧版拒绝。中断后重开核对 `current_report` 的版本及 `current_shipments` 的明细。已提交就核账，未提交再用原清单重试。修正已发布内容需审批新版本。允许零票时另见[封账回执](#csv-zero-release)。
 
 在独立 Python 环境安装[固定依赖](../../labs/duckdb-shipment-csv-rejects/requirements.txt)，运行 `python3 -B labs/duckdb-shipment-csv-rejects/verify_manifest.py`。见[最小调用和关键输出](../../labs/duckdb-shipment-csv-rejects/README.md#csv-manifest)、[总量对照](../../labs/duckdb-shipment-csv-rejects/verify.py)及[文件库验收](../../labs/duckdb-shipment-csv-rejects/verify_manifest.py)。
 
 2026-12-18，macOS arm64、CPython 3.13.7、DuckDB 1.5.0。合成 CSV 等量换单、互换仓库和错分件数均被拦截。两个连接实测未提交及回滚后仍读到旧版 1 票 1 件。修正后新版 4 票 11 件，重放不增行。未验证真实供应商清单、并发发布或仓储交运。
+
+<a id="csv-zero-release"></a>
+
+## 发货 CSV 只有表头，怎么区分零票和漏传？
+
+**解决什么业务问题？** 昨日一票，今日确实无货。按运单明细找最大版本仍显示昨天的一票。若仅凭文件没有明细就把报表归零，漏传和坏行又会被当成已封账。
+
+**建议怎么使用？** 默认继续[逐票核对](#csv-manifest)，拒绝空清单。只有一个承运账户、单个发布者、每版都是完整快照，且出库系统能独立确认该范围和版本已封账、合计 0 票 0 件时，才允许仅表头 CSV 发布。代价是保存每版回执并让报表端按回执选版。实际交运去重另查[运单归属](#waybill-ownership)。
+
+在新 DuckDB 文件上按固定范围建库。接收端传不可变原件和已核验封账信息给 [publish](../../labs/duckdb-shipment-csv-rejects/manifest.py)。普通明细与发布回执同事务提交，零票只写回执。查 `current_report`，没有行表示尚未发布，旧版表示本期未到，目标版有零票凭据且计数为零才可显示零票。提交后丢响应可同证重试。旧版迟到、同版换证、跨版复用审批号均拒绝。修正要另发新版。
+
+按[依赖、调用与结果核对](../../labs/duckdb-shipment-csv-rejects/README.md#zero-release)准备虚拟环境，从仓库根运行[文件库验收](../../labs/duckdb-shipment-csv-rejects/verify_zero.py)。
+
+```sh
+.venv/bin/python -B labs/duckdb-shipment-csv-rejects/verify_zero.py
+```
+
+2026-12-21，macOS arm64、CPython 3.13.7、DuckDB 1.5.0。合成封账记录与 CSV。提交前退出保留第 1 版 1 票，提交后退出可查第 2 版零票，后续第 3 版 4 票 11 件不被迟到零票覆盖。未接真实审批，未验旧库迁移、多发布者或掉电。
 
 <a id="sqlite-nested-import-receipt"></a>
 
