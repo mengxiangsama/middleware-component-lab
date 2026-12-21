@@ -12149,5 +12149,62 @@
       "labs/mysql-coupon-claim-quota/README.md",
       "labs/mysql-coupon-claim-quota/verify_cached_lifecycle.py"
     ]
+  },
+  {
+    "question": "商品在两个独立入口刷出 219 元和 199 元，底下明明共用同一对缓存，怎样让后续请求用同一版？",
+    "index_cues": [
+      "公开价双入口选版不一致",
+      "两个入口共用缓存却显示不同价"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/shared-edge.conf.template",
+      "labs/nginx-product-cache-lock/verify_shared.py",
+      "labs/nginx-product-cache-lock/README.md"
+    ]
+  },
+  {
+    "question": "右侧已经命中新公开价，左侧一次刷新却稍后才显示旧价，是版本回滚了吗？",
+    "index_cues": [
+      "公开价选版后旧请求晚到"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/verify_shared.py",
+      "labs/nginx-product-cache-lock/shared-edge.conf.template"
+    ]
+  },
+  {
+    "question": "公开商品的选版接口返回 204 却没给版本，或被数据库锁挡住，能先用热缓存吗？",
+    "index_cues": [
+      "公开价选版204缺版本",
+      "公开价版本库被锁双入口503",
+      "公开价停一个读端点"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/shared-edge.conf.template",
+      "labs/nginx-product-cache-lock/verify_shared.py"
+    ]
+  },
+  {
+    "question": "两个人同时把商品公开价从 17 切到 18，另一个还拿着 17 的审批发 19，怎样防止覆盖并安全回滚？",
+    "index_cues": [
+      "公开价两个发布者同时切版",
+      "公开价新版本号却带旧基线"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/verify_shared.py",
+      "labs/nginx-product-cache-lock/verify_pool.py"
+    ]
   }
 ]

@@ -130,6 +130,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[公开商品双入口选版](../scenarios/box-list-price-view.md#public-cache-entries)用同机 SQLite 保存当前版本，在预检完成后按旧版条件更新。[联调](../../labs/nginx-product-cache-lock/README.md#shared-selection)核对重复发布、迟到更新和锁住版本库时的公开响应。
+
 [发货大报表条件发布](../scenarios/shipment-export-filter.md#private-export)用授权代号和当前尝试约束同一条更新。下载在对象核对前后分两次查询。见[任务表](../../labs/seaweedfs-s3-multipart/delivery.sql)与[并发实测](../../labs/seaweedfs-s3-multipart/delivery_test.go)。
 
 [本地运单复查先定批再写优先级](../scenarios/carrier-create-unknown.md#sealed-local-review-batch)：避免同连接未读完就改索引，重连按原批次回读。

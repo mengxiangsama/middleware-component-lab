@@ -8,7 +8,7 @@
 
 1. 在 NGINX 的 `http` 内用 `proxy_cache_path` 配缓存目录和共享键区，给商品服务的公开 GET 路由启用 `proxy_cache` 和合理的缓存期限。可复制[配置模板](nginx.conf.template)并替换两个端口、开关和两项锁时限。
 2. 对该路由配置 `proxy_cache_lock on`。实验的缓存键包含上游和原始 URI，8 个客户端访问同一 URI。不同 SKU 或不同查询参数不会被合并。锁作用于一个 NGINX 实例的共享缓存，并非跨多个网关实例的全局锁。
-3. 商品服务只返回公开目录数据，NGINX 存储并复用这份响应，客户端按正常方式读取。实验记录 `$upstream_cache_status`，并用源站计数核对实际回源次数。会员价、购物车、付费内容、带用户身份的数据不能直接套此配置。
+3. 商品服务只返回公开目录数据，NGINX 存储并复用这份响应，客户端按正常方式读取。实验记录 `$upstream_cache_status`，并用源站计数核对实际回源次数。会员价、购物车、付费内容、带用户身份的数据不能直接套此配置。多入口分别指定版本时，先查[公开价如何共同选版](#shared-selection)。
 
 从仓库根目录运行，需要 NGINX 与 Python 3。给 `--nginx` 传本机二进制路径，默认找 PATH 中的 nginx；脚本不读取系统 NGINX 配置。
 
@@ -157,6 +157,71 @@ PASS origin: 17=2, 18=7+one 503, rollback 19=4; fresh keys on both gateways
 
 第一行 PASS 来自分别选版的对照组。其余行是全新的一组实例。两次拒绝发布都核对入口配置、worker 和公开读仍保持原状。18 的 7 次 200 含一次**版本号正确但内容错误**的探测，另有一次 503。19 的 4 次回源是 A、B 各探测一次、填充一次。独立副本中分别删除 `proxy_no_cache`、`proxy_cache_bypass` 或键中的版本，脚本均按预期失败，分别发现错误覆盖、误读缓存和旧键复用。
 
-仅实测同机单入口、两台真实 NGINX 缓存和一个 SKU 的合成 HTTP 报价。没有测真实报价库发布、跨机多入口切换、全量商品、探测后源站再失效或 CDN。不能从四次新读推断所有并发流量原子换版。
+这组实验仅实测同机单入口、两台真实 NGINX 缓存和一个 SKU 的合成 HTTP 报价。没有测真实报价库发布、跨机多入口切换、全量商品、探测后源站再失效或 CDN。不能从四次新读推断所有并发流量原子换版。
 
 官方参考：[轮询](https://nginx.org/en/docs/http/ngx_http_upstream_module.html) · [重试控制](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream) · [覆盖请求头](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header) · [绕过读取](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_bypass) · [禁止写入](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_no_cache) · [官方测试](https://github.com/nginx/nginx-tests/blob/master/proxy_cache_bypass.t) · [重载](https://nginx.org/en/docs/control.html)。
+
+<a id="shared-selection"></a>
+
+## 两个入口各有一份配置，怎样让新请求读到同一版公开价？
+
+**解决什么业务问题？** 两个入口都能访问缓存 A 和 B。左入口已把公开价切到 219 元，右入口还在用 199 元。两个缓存都按版本分键，四条访问路径也都能命中。逐台清缓存解决不了入口选版不一致。
+
+**建议怎么使用？** 如果已有[单一可信入口](#price-pool)，只需在那里验价、选版和切换。必须保留多个入口、又不能容忍发布后新请求在不同入口混价时，让各入口在每次读取时查询同一份已提交版本。代价是每个请求都增加一次选版调用，选版不可用时即使还能命中内层缓存，也暂停展示价格。能容忍更新延迟时可以继续逐台切换。
+
+### 接到哪里
+
+```text
+公开 GET → 左 / 右入口 → 各自的内部选版端点 → 同一 SQLite 活动版本行
+                    ↓ 本次请求选中的版本
+                 缓存 A / B → 按指定版本读不可变报价
+```
+
+1. 发布端先准备不可变报价和可信的预期内容。本例的 [PRICES 与 preflight](verify_pool.py) 只覆盖一个 SKU、一个币种。每台缓存先绕过已有副本验源，确认快照号、金额和完整正文，再预热并复查 HIT。探测失败不动当前版本。缓存节点不能直接暴露给外部访客。
+2. [publish](verify_shared.py) 在网络检查结束后才写 SQLite。用一条条件更新检查当前版等于发布者的基线且候选版更高。提交后再确认结果。并发重复操作只有一条更新能改变状态。更新零行会再读当前版，目标已是当前版则返回 `already-current`，否则返回 `stale`。后者要核对新基线，不能直接改大版号重发。预检成功但条件更新失败时，可能留下未启用的热副本。
+3. [入口配置](shared-edge.conf.template)的 `auth_request` 发出内部子请求，在进入缓存池之前取得版本。这是公开报价的选版步骤，不承担会员身份验证。两个入口各调用自己的读端点，读端点每次打开同一文件的只读连接，取完一行即关闭。不要让读端点返回与当前版本无关的成功响应。实验共用一台 Mac 的文件，跨机部署要另行验证能提供一致读的权威来源。
+4. `auth_request_set` 取出选版响应头，`map` 只允许已准备的 17、18、19 进入真实缓存池。新增可用版本前要同步入口允许的版本和内层缓存规则。空值或未知版本指向没有可用节点的上游，拒绝请求。外部自带的选版和探测头不传给读端点或内层缓存。缓存键与回源头使用同一版本。入口对外返回 `Cache-Control: no-store`，防止下游另存未分版的同一链接。
+5. 这里发布动作的生效点是 SQLite 提交，单个请求的选版点是它读取活动行的时刻。读取 17 后暂停的请求即使在 18 发布后才到达缓存，仍会取 17。同一链接的响应到达顺序可以倒转。若界面同时发出多次刷新，需另行防止迟到结果覆盖新展示。换版和回滚均保留旧快照供在途请求使用，退役策略需结合实际最长请求时间。
+
+### 复现与结果
+
+需要 Python 3.10+ 标准库含 sqlite3、Git、C 编译器和 make。这里另启用 NGINX 的 `http_auth_request` 模块。下面在仓库根执行，编译到新建的临时目录，不安装系统服务。已有同模块二进制时可直接传给脚本。
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  git clone --depth 1 --branch release-1.28.0 https://github.com/nginx/nginx.git "$work/nginx"
+  (cd "$work/nginx" && auto/configure --without-http_rewrite_module --without-http_gzip_module --with-http_auth_request_module && make -j3)
+  python3 -B labs/nginx-product-cache-lock/verify_shared.py --nginx "$work/nginx/objs/nginx"
+  python3 -B -O labs/nginx-product-cache-lock/verify_shared.py --nginx "$work/nginx/objs/nginx"
+)
+```
+
+**2026-12-21 实测**　macOS 26.5 arm64、Apple clang 21.0.0、NGINX 1.28.0、Python 3.13.7、SQLite 3.50.4。六个独立 NGINX 实例包括两个固定入口作为对照、两个逐请求选版入口和两个共享使用的缓存节点。另有两个 Python 读端点和一个合成报价源。只在回环地址监听。以下金额单位为分。
+
+```text
+nginx version: nginx/1.28.0
+SQLite 3.50.4
+Independent: left A/B HIT 21900 -> right A/B HIT 19900
+Preflight: missing and wrong 18 rejected, both entries kept 17
+Race: one switch, one replay; right HIT 21900, delayed left HIT 19900, all new reads 21900
+Selection: missing/unknown header 503 on left; DB locked 503 on both, restored HIT 21900
+Rollback: stale 17->19 rejected, both entries A/B HIT 19=19900, late 17->18 rejected
+Left selector offline: left 503, right HIT 19, no extra price reads; 200/503 no-store
+```
+
+| 观察点 | 核对方法和恢复动作 |
+| --- | --- |
+| 左右入口各自配置 | 同一链接在左侧经 A、B 都命中 219 元，右侧经 A、B 都命中 199 元。先查入口使用的版本，再查缓存节点。 |
+| 预检失败 | B 已有 18 的热副本，但源站缺版或同版金额错误，两个入口仍走 17。修复报价源后重新验两台。 |
+| 两个发布者同时从 17 切 18 | 两个连接各自完成预检，同步开始写。一方切换，另一方读到目标已生效。右侧已返回 219 元，左侧先前读到 17 的请求仍返回 199 元。随后两入口各读 A、B 均命中 219 元。 |
+| 选版异常 | 左读端点返回 204 却缺少版本头或填入 999 时，左入口返回 503，右入口仍命中 18。SQLite 独占锁使两端都返回 503，释放后都读到 18。仅左读端点停机时，左侧返回 503，右侧仍可读。恢复读端后要重新核对当前版，不降级到旧价。 |
+| 回滚 | 17 为基线的 19 发布被拒，核对当前 18 后用新号 19 恢复 199 元。迟到的 17 → 18 无法覆盖 19。两个入口各自命中 A、B 的 19。 |
+
+[业务断言](verify_shared.py)还核对每次成对热读都实际选版两次、没有新增报价回源，选版路径禁止外部直接访问。独立对照副本分别去掉基线检查、让未知版本进入缓存池、固定发旧版、透传访客选版头或移除 503 的禁止缓存策略，均触发断言失败。
+
+**适用边界**　只测一台机器上的公开商品 GET。只读端使用真实 SQLite，锁故障由独占事务制造。没有联调真实报价库、跨机复制、CDN、会员专属定价或下单扣款。已获准但过时的合法版本无法靠允许列表识别。报价源若在预检后修改同版内容，或版本库整体回档，这套实验没有提供保护。两台缓存仍各自填充，不保证全局一次回源。
+
+[构建参数](https://nginx.org/en/docs/configure.html) · [子请求与示例](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html) · [版本映射](https://nginx.org/en/docs/http/ngx_http_map_module.html) · [请求头与代理](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) · [选版变量的处理源码](https://github.com/nginx/nginx/blob/481d28cb4e04c8096b9b6134856891dc52ecc68f/src/http/modules/ngx_http_auth_request_module.c) · [上游子请求测试](https://github.com/nginx/nginx-tests/blob/master/auth_request.t) · [SQLite 条件更新](https://www.sqlite.org/lang_update.html) · [读写隔离](https://www.sqlite.org/isolation.html) · [更新测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/update.test) · [SQLite 3.50.4 更新实现](https://github.com/sqlite/sqlite/blob/version-3.50.4/src/update.c)

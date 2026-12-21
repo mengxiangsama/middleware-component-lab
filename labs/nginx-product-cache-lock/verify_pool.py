@@ -133,11 +133,7 @@ def publish(master, root, edge, nodes, revision):
     return ok, checks
 
 
-def exercise(binary, independent):
-    missing = set()
-    wrong = set()
-    calls = Counter()
-
+def origin_handler(missing, wrong, calls):
     class Origin(BaseHTTPRequestHandler):
         def do_GET(self):
             node = self.headers.get("X-Lab-Node")
@@ -163,6 +159,15 @@ def exercise(binary, independent):
         def log_message(self, *_):
             pass
 
+    return Origin
+
+
+def exercise(binary, independent):
+    missing = set()
+    wrong = set()
+    calls = Counter()
+
+    Origin = origin_handler(missing, wrong, calls)
     with (TemporaryDirectory(prefix="price-pool-") as tmp,
           ThreadingHTTPServer(("127.0.0.1", 0), Origin) as origin, ExitStack() as stack):
         home = Path(tmp)
