@@ -12335,5 +12335,67 @@
       "labs/duckdb-shipment-csv-rejects/verify_zero.py",
       "labs/duckdb-shipment-csv-rejects/README.md"
     ]
+  },
+  {
+    "question": "同一条 HTTP/2 连接上有两笔拆单运费询价，换地址取消旧报价，会把另一笔也停掉吗？",
+    "index_cues": [
+      "HTTP/2同连接取消一笔运费询价",
+      "换地址只停旧询价两仓"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/http2_test.go",
+      "labs/go-errgroup-warehouse-cancel/checkout.go",
+      "labs/go-errgroup-warehouse-cancel/quotes.go",
+      "labs/go-errgroup-warehouse-cancel/README.md"
+    ]
+  },
+  {
+    "question": "东仓已返回完整 JSON 却没结束正文，西仓还没响应，取消旧询价时怎么确认两个仓都真的停了？",
+    "index_cues": [
+      "运费HTTP2两仓正文和响应头分别取消"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/http2_test.go",
+      "labs/go-errgroup-warehouse-cancel/checkout.go",
+      "labs/go-errgroup-warehouse-cancel/quotes.go",
+      "labs/go-errgroup-warehouse-cancel/README.md"
+    ]
+  },
+  {
+    "question": "仓库网关共用一个 h2 连接，旧单西仓漏了金额，如何只放弃旧单的东仓并保住另一笔合计？",
+    "index_cues": [
+      "运费同连接缺价只取消同单另一仓",
+      "仓库网关h2缺价隔离"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/http2_test.go",
+      "labs/go-errgroup-warehouse-cancel/checkout.go",
+      "labs/go-errgroup-warehouse-cancel/quotes.go",
+      "labs/go-errgroup-warehouse-cancel/README.md"
+    ]
+  },
+  {
+    "question": "取消运费请求后重新询价成功，怎么确认没有偷偷重连或降级到 HTTP/1.1？",
+    "index_cues": [
+      "运费取消重查证明HTTP/2连接复用"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/http2_test.go",
+      "labs/go-errgroup-warehouse-cancel/checkout.go",
+      "labs/go-errgroup-warehouse-cancel/quotes.go",
+      "labs/go-errgroup-warehouse-cancel/README.md"
+    ]
   }
 ]

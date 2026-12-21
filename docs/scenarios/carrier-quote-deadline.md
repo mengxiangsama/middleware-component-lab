@@ -7,6 +7,7 @@
 | 瓶颈和选择条件 | 已有方案 | 代价和边界 |
 | --- | --- | --- |
 | 拆单两仓都发货，缺一笔就不能报价 | [Go errgroup 两仓合计](#required-quotes) | 缺价拒收，显式零元可用。任一仓失败会放弃本次合计 |
+| 两笔运费复用同一连接，只想取消旧询价 | [HTTP/2 两跳并发取消](#http2-isolation) | 两仓按询价分组，实测直连，经过代理需另核对 |
 | 调用端放弃后两仓仍在跑，或代理和上游都记 504 | [经 NGINX 取消与超时判别](#proxy-abort) | 检查每一跳的取消和截止时间。代理断开无法撤回计费 |
 | 结算只需首个符合条件的报价 | [JDK CompletableFuture 首个有效](#first-valid-quote) | 先失败不拦其他路线；不比较最低价，不保证取消在途 |
 | 同一只读询价合并后允许新一轮 | [旧回包按登记对象清理](#retired-quote-callback) | 单进程实测，避免旧回包把第 2 次从在途表删掉；不等同上游撤单 |
@@ -73,6 +74,24 @@
 在 Go 结算服务的 [HTTP 入口](../../labs/go-errgroup-warehouse-cancel/checkout.go)用调用方上下文派生本次预算。[并行查仓与金额校验](../../labs/go-errgroup-warehouse-cancel/quotes.go)等完整正文，任一路无效都取消同组其余请求。缺价返回 502，预算耗尽返回 504。仅对可重复的只读操作重新询价，旧请求取消无法撤销已经发生的计费。
 
 2026-12-20，macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。[回环 HTTP 测试](../../labs/go-errgroup-warehouse-cancel/checkout_test.go)验证调用方直连 TCP 断开后，两仓都观察到取消。并发询价及后续重查各得 10100 分。未验证浏览器经代理断开、跨机超时或收费。见[依赖、运行命令与逐项证据](../../labs/go-errgroup-warehouse-cancel/README.md#required-quotes)。
+
+<a id="http2-isolation"></a>
+
+## 共用 HTTP/2 连接，取消旧的两仓询价会影响另一笔结算吗？
+
+**解决什么业务问题？** 顾客换了收货地址，旧询价还占着东西两仓。另一笔有效询价也在同一连接上等待。直接关闭连接可能中断其他请求，单看重查成功又不能排除客户端已经重连。
+
+**建议怎么使用？** 当两个仓都必须报价、同一服务通过 HTTP/2 并发处理多笔结算时，复用客户端，每笔询价单独派生取消信号和截止时间。调用端只取消过期请求。[结算入口](../../labs/go-errgroup-warehouse-cancel/checkout.go)从入站请求取上下文，[并查两仓](../../labs/go-errgroup-warehouse-cancel/quotes.go)只在本次询价内共享取消。缺价就返回 502，拒绝部分金额。一次询价结束后，其他询价仍可继续。
+
+若只是普通直连缺价或超时，先查[两仓必齐](#required-quotes)，无需为此强制升级协议。经过反向代理时逐跳验证，另见[NGINX 的 HTTP/1.1 对照](#proxy-abort)。任选一家即可时优先比较[首个有效报价](#first-valid-quote)。新询价要按最新履约计划发起，旧响应应按请求版本丢弃。取消不能保证免计费。
+
+从仓库根用 Go 1.26 和 x/sync v0.25.0 运行[同连接验收](../../labs/go-errgroup-warehouse-cancel/http2_test.go)。
+
+```sh
+go -C labs/go-errgroup-warehouse-cancel test -count=1 -v -run '^TestHTTP2QuoteIsolation$' .
+```
+
+[调用步骤、输出与重连对照](../../labs/go-errgroup-warehouse-cancel/README.md#http2-isolation)。2026-12-21，macOS arm64、Go 1.26.11。真实 TLS 回环，调用端到结算、结算到同一仓库网关各一条 HTTP/2 连接。旧询价主动取消或西仓缺价，另一笔都返回 10100 分，重查 5300 分。未验证浏览器、HTTP/2 代理或实际承运商。
 
 <a id="proxy-abort"></a>
 

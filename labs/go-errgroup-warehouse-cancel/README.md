@@ -48,7 +48,7 @@ go -C labs/go-errgroup-warehouse-cancel test -race -count=25 -run 'TestCallerDis
 | 顾客断开，东仓已刷新完整 JSON 却未结束正文，西仓还没发响应头 | `TestCallerDisconnect` 等两路在途，另一笔并发询价正常返回 10100 分。确认两路尚未取消后关闭首笔调用方 TCP，两个仓库都观察到取消，下一笔仍得 10100。 |
 | 顾客仍在等，东仓一直不结束正文 | `TestIncompleteBodyDeadline` 在 800 毫秒预算到期后返回 504，东仓观察到取消。使用同一入口重查得到 10100 分。 |
 
-以上是直连实测。经单层 NGINX 的情况见下节。未覆盖实际浏览器、HTTP/2、真实计费、跨机截止时间、购物车版本绑定和下单锁价。
+以上是 HTTP/1.1 直连实测。经单层 NGINX 的情况见下节。共享连接时另查[HTTP/2 取消隔离](#http2-isolation)。未覆盖实际浏览器、真实计费、跨机截止时间、购物车版本绑定和下单锁价。
 
 <a id="proxy-abort"></a>
 
@@ -100,6 +100,61 @@ make -j3
 日志中的 `checkoutStatus=0` 表示结算处理器没有写状态码。第二行的调用方早已放弃，无法据代理日志推断它收到了 504。最后两行要结合入站取消状态和应用写出记录判断谁先到期。这里只测单层代理、无缓存、HTTP/1.1 回环与合成运费。未验证真实浏览器关闭页面、HTTP/2、多级网关、跨机故障或实际收费。
 
 [NGINX 客户端断开处理](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_ignore_client_abort) · [代理读超时](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_read_timeout) · [Node.js AbortController](https://nodejs.org/docs/latest-v22.x/api/globals.html#class-abortcontroller) · [Go 入站请求取消](https://pkg.go.dev/net/http#Request.Context)
+
+<a id="http2-isolation"></a>
+
+## 同一条 HTTP/2 连接上的两笔运费，怎样只取消旧询价？
+
+**解决什么业务问题？** 旧地址的运费已经没用，东仓发出了金额却还没结束正文，西仓还没发响应头。另一笔结算共用连接，两个仓也都在等。要让旧任务停止，同时让有效询价拿到完整金额。即使随后重查成功，也要核对期间是否重连。
+
+**建议怎么使用？** 复用 HTTP 客户端，给每次结算独立的取消范围。需要两仓都给出运费时，继续使用[两仓并查](#required-quotes)。HTTP/2 允许同一连接同时处理多个请求，业务代码仍须决定哪些请求一起取消。若本来只有 HTTP/1.1，原有按请求传递取消和总预算的做法仍有用。经过代理时先核对[代理是否传递断开](#proxy-abort)。
+
+### 在项目中接入
+
+```text
+调用端  ── 1 条 TLS / HTTP/2 ──  结算服务  ── 1 条 TLS / HTTP/2 ──  仓库网关
+          旧询价、并发询价、重查              每笔向东仓和西仓各发一次
+```
+
+1. **调用端**参照 [askH2](http2_test.go)，由一次查询的上下文创建 `http.NewRequestWithContext` 请求。换地址时只调用旧请求的取消函数。并发请求从各自的父上下文派生，不能沿用旧询价的取消信号，也不要为放弃一笔询价关闭共享 TCP 连接。
+2. **结算服务**沿用 [CheckoutHandler](checkout.go)，从 `r.Context()` 设置本次总预算。[FetchQuotes](quotes.go) 每次新建 `errgroup.WithContext`，只把这一组的上下文传给两仓。必须读完并校验两份正文再相加。缺价时停止等待同组另一仓，返回 502。不能把缺价解释为 0 分。
+3. **仓库网关**在请求处理器返回之前观察 `r.Context().Done()`，并把信号继续传给能取消的工作。处理器正常返回也会取消入站上下文，因此不能在返回之后才统计业务取消。示例用同一受信网关的两条仓库路径，按预设履约计划选择，禁止让调用方传任意上游地址。
+4. **恢复**按最新地址重新发起只读询价，分别校验期限和金额。调用方还需用购物车版本或询价号过滤迟到结果。这里未接真实购物车，也未实现收费补偿。发送过的请求可能已经计费，只有明确允许重试才考虑[按预算补查](../../docs/scenarios/carrier-quote-deadline.md#budgeted-retry)。运单已提交却不知是否成功时要[按原单号对账](../../docs/scenarios/carrier-create-unknown.md)。
+
+### 运行和业务核对
+
+Go 1.26 及以上、[x/sync v0.25.0](go.mod)，无需外部网关、证书或账号。竞态检测需要本机编译器和 cgo。从仓库根执行下列命令。
+
+```sh
+go -C labs/go-errgroup-warehouse-cancel test -count=1 -v -run '^TestHTTP2QuoteIsolation$' .
+go -C labs/go-errgroup-warehouse-cancel test -race -count=25 -run '^TestHTTP2QuoteIsolation$' .
+```
+
+[测试](http2_test.go)在两端分别启用 `httptest.Server.EnableHTTP2` 和 `StartTLS`。每一跳都让测试客户端最多建立一个到该主机的连接，并逐个检查请求的 HTTP 版本和 TLS 协商协议 `h2`。这个连接数上限用于验证，生产容量需另行评估。上限本身挡不住先断再连，所以还在 `ConnContext` 统计实际接受的连接总数。每组先等旧、新两笔共四个仓库请求同时在途，再触发故障。待取消范围核对完毕才放行另一笔。
+
+| 触发动作 | 旧询价的结果 | 另一笔与后续重查 |
+| --- | --- | --- |
+| 调用方只取消旧请求 | 客户端得到 `context.Canceled`，没有 HTTP 状态。结算入口和旧单两仓都在各自处理器返回前观察到取消 | 另一笔仍在等，放行后 4900 + 5200 = 10100 分。重查 5300 + 显式 0 = 5300 分 |
+| 旧单西仓返回 200 和 `{}` | 调用方保持连接，结算返回 502 和 `incomplete shipping quote`，只有旧单的东仓观察到取消 | 两次仍为 10100 分、5300 分。测试同时检查 200 和 502 都带 `Cache-Control: no-store` |
+
+2026-12-21，macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。以下为两组实际日志，省略测试文件行号。每组都要看到 3 次入口请求和 6 次仓库请求，各自只接受一个连接，且整组测试通过。
+
+```text
+buyer canceled old quote, checkout and both old warehouse requests canceled
+live 4900+5200=10100; fresh 5300+0=5300
+TLS h2: requests=3, accepted connections=1
+TLS h2: requests=6, accepted connections=1
+old west 200 {} -> checkout 502, only old east canceled
+live 4900+5200=10100; fresh 5300+0=5300
+TLS h2: requests=3, accepted connections=1
+TLS h2: requests=6, accepted connections=1
+```
+
+独立对照中，误把并发请求绑定到旧上下文，另一笔的仓库也被取消。强制在重查前关闭入口空闲连接，金额仍正确，入口计数却变成 2，断言失败。去掉入站取消传递、退回 HTTP/1.1 或把缺价错误改成 200 也都被捕获。
+
+两组在竞态检测下各重复 25 次通过。另回归原直连及 Node.js 22.16.0 经 NGINX 1.28.0 的 HTTP/1.1 用例。HTTP/2 测试使用同机 Go 客户端、结算服务、模拟两仓的真实 HTTP 服务和合成金额，未经过 NGINX。未抓取协议帧，未证明调用端已读完东仓发送的字节，也未测浏览器关页、跨机网络、真实计费或撤单。
+
+[请求上下文源码](https://github.com/golang/go/blob/go1.26.11/src/net/http/request.go) · [连接回调](https://github.com/golang/go/blob/go1.26.11/src/net/http/server.go) · [测试服务实现](https://github.com/golang/go/blob/go1.26.11/src/net/http/httptest/server.go) · [上游 HTTP/2 示例](https://github.com/golang/go/blob/go1.26.11/src/net/http/httptest/example_test.go) · [连接池实现](https://github.com/golang/go/blob/go1.26.11/src/net/http/transport.go) · [errgroup 实现](https://github.com/golang/sync/blob/v0.25.0/errgroup/errgroup.go) · [Go HTTP 文档](https://pkg.go.dev/net/http@go1.26.11) · [errgroup 文档](https://pkg.go.dev/golang.org/x/sync@v0.25.0/errgroup) · [HTTP/2 规范第 6.4 节](https://www.rfc-editor.org/rfc/rfc9113.html)
 
 ## 官方资料
 
