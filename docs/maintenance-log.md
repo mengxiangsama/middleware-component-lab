@@ -7639,3 +7639,12 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　macOS 26.5 arm64、CPython 3.13.7、RapidFuzz 3.14.7、Go 1.24.2。[运行命令及输出](../labs/rapidfuzz-card-catalog-gate/README.md#catalog-identity) · [身份断言](../labs/rapidfuzz-card-catalog-gate/verify_identity.py) · [整页联调](../labs/rapidfuzz-card-catalog-gate/verify_page.py)。4 种异名与 120 种顺序均保持歧义待核。Go 经回环 HTTP 取两笔成交及一笔挂牌，Python 按原文事件号关联独立标签。单笔冲突或缺标签时交付 0 笔，更正目录后重拉，007 和 7 分别保留 12345、98765 个万分之一单位。未知状态整页拒绝。仅合成目录至内存明细，未验真实鉴定、跨版并发、MySQL 或线上行情。
 
 **回归、检索与清理**　原三满分、前导零和标签断言、新 6 项与联调均通过普通及优化模式，Go 入口回归和文档示例通过。4 个错误副本均被拦下。合并同期监控更新后再验 Skill 格式、链接、62 个场景和 1364 条标注，演练 8 问并核对照片鉴真仍是缺口。未安装或调用客户端 Skill。测试进程、回环服务已退出，临时依赖、构建物及错误副本已清理，无本轮 Docker 资源或 JAR。
+
+## 2026-12-22 00:00（北京时间）· 单券叠同一活动多档满减
+
+- 选题：已有一券一档报价和独立查重例程，尚不能计算同活动从高档掉低档的选择。新增逐候选、含不选券的比较，以及固定版本的最高门槛选一档。[场景](scenarios/coupon-scoped-threshold.md#promotion-tiers)连接组件及 Skill。
+- 环境：OpenAI 托管 Linux x86_64、MySQL 8.0.46 回环 TLS、CPython 3.12.16、PyMySQL 1.1.2。执行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tiers` 与原单档 `--promotion` 回归。
+- 结果：110 元券后判档，10 元券应付 75，小于不选 85 或 15 元券的 90；金额降一分则不选 84.99 最省。不适用及已核销券未进候选。规则指针切换后旧 RR 快照仍见旧版，下一读新版券前取档、15 元券应付 55；无新订单或核销。[MySQL 窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html)与[一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。未测实际下单、多活动叠加、发布审批或性能。
+- Skill 格式、受控发现及问法和证据检查通过；不是用户客户端调用。
+- 清理：MySQL 测试进程与临时库、独立发行包和驱动已清理；无新增 JAR、无镜像，未动共享缓存。独立检出留到远端核对后清除。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/341b59cd918042d22e022d5f0c74486a4ebf9983)。
