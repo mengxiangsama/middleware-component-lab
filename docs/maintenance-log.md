@@ -7365,3 +7365,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 实测：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、Redis 7.4.12 和 redis-py 7.4.0。校验官方 7.4.12 源包后用 `make -C redis-7.4.12/src -j6 MALLOC=libc BUILD_TLS=no OPTIMIZATION=-O1 redis-server redis-cli`，再按例程 README 运行 `test_exec.py`，普通和 `PYTHONOPTIMIZE=1` 均通过。EXEC 返回余量 3 加回执类型错误；Lua 先验再单写后限额 5→3→0，重试不再变化，换量冲突，限额不足不写。
 - 范围：真实 Redis 私有回环实例、合成单 SKU 未验持久性、跨库库存、集群或生产。Skill 结构、发现正反例和检索回归通过（61 个索引场景、1279 条检查），未调用模型。
 - 清理：本轮 Redis 测试进程、临时库、源码、编译产物和依赖均删除，JAR 基线不变。无 Docker、无镜像，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e6112f096429e0319f6a497c9d0bed28acd740d8)。
+
+## 2026-12-21 09:00（北京时间）· 卡价迁移期间分批追平
+
+**选题与新增价值**　复用[定点卡价回填](../labs/mysql-clickhouse-card-price/README.md#online-catchup)，补上原方案冻结小批、不处理同时补录和撤回的缺口。按事务内连续修订号补增量、候选逐修订核对、短事务切指针；普通事件号不作游标。入口已从场景、组件目录及待办串联。
+
+**实际验证**　OpenAI 托管 Linux x86_64、Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 与 ClickHouse 22.8.5.29。运行 `sh labs/mysql-clickhouse-card-price/verify-catchup.sh`（普通与 `PYTHONOPTIMIZE=1`）及旧入口 `sh labs/mysql-clickhouse-card-price/verify.sh` 回归。固定上界 3 的候选在源推进到 5 后拒发；补入小号 7（0.0001），更正 90（0.0100），终止展示撤回的 91；回滚 99 不进入修订，旧版保持原值，旧基线不得再次切换。验证两连接交错提交与小批真实单节点双库，不含实际 CDC、持续高写入、分片和生产切换。
+
+**Skill 与清理**　格式、临时项目发现正反检查和 61 个场景 / 1280 条检索案例通过；没有客户端模型调用。两类临时进程已退出，本轮下载和解包、数据库文件、依赖均已删除。无 Docker、无新增 JAR，未动共享缓存。为已验证内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6548f02487ca73cd2f05a83eab23264402c0120f)。
