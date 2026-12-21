@@ -32,7 +32,7 @@ def submit(conn, buyer, key, cart, now, acquired=None):
     try:
         with conn.cursor() as cur:
             try:
-                cur.execute("INSERT INTO checkout VALUES (%s,%s,%s,%s)",
+                cur.execute("INSERT INTO checkout (buyer,req,biz_day,cart_lines) VALUES (%s,%s,%s,%s)",
                             (buyer, key, day, json.dumps(lines)))
             except pymysql.err.IntegrityError as err:
                 if err.args[0] != 1062:
@@ -65,6 +65,8 @@ def submit(conn, buyer, key, cart, now, acquired=None):
                 if cur.rowcount != 1:
                     conn.rollback()
                     return ("limit", day)
+                cur.execute("INSERT INTO checkout_spu_hold VALUES (%s,%s,%s,%s)",
+                            (buyer, key, spu, qty))
             for sku, qty in lines:
                 cur.execute("UPDATE variant SET remaining=remaining-%s "
                             "WHERE sku=%s AND remaining>=%s", (qty, sku, qty))

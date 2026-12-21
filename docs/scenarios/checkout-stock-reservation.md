@@ -39,7 +39,17 @@
 
 若政策是「买家对一个 SPU 当天最多两件」，红 1＋蓝 2 在同一购物车就应拒绝，两个独立请求也必须争同一行。**按 SPU 合计占每日额度，按 SKU 扣库存**：按请求键插单，固定顺序占 SPU 桶、扣 SKU 库存，任一失败全部回滚。仅限制本单与累计每日是两种业务规则；前者只需在本单按 SPU 合计，后者才需要持久化额度。
 
-[接入、运行与核对](../../labs/mysql-spu-daily-limit/README.md) · [启动脚本](../../labs/mysql-spu-daily-limit/verify.sh) · [表结构](../../labs/mysql-spu-daily-limit/schema.sql) · [事务及实测断言](../../labs/mysql-spu-daily-limit/verify_spu.py)。MySQL 8.0.46 实测同车拒绝、不同规格真实争锁、后续缺货整单回滚及次日原键重放。没验证真实活动、规则改版、取消和支付。
+[接入、运行与核对](../../labs/mysql-spu-daily-limit/README.md) · [启动脚本](../../labs/mysql-spu-daily-limit/verify.sh) · [表结构](../../labs/mysql-spu-daily-limit/schema.sql) · [事务及实测断言](../../labs/mysql-spu-daily-limit/verify_spu.py)。MySQL 8.0.46 实测同车拒绝、不同规格真实争锁、后续缺货整单回滚及次日原键重放。该轮没验证真实活动、规则改版、取消和支付；取消边界见下节。
+
+<a id="spu-cancel-original-hold"></a>
+
+### 昨天的同款限购单今天取消，只返昨天的占用
+
+**解决什么？** 红、蓝色共用一个限购桶；昨日订单今天取消，不能把今日额度放宽，SKU 换归属也不能改写原单用量。
+
+**怎么用？** MySQL 同库采用原订单业务日和 SPU 占用快照，取消和支付抢同一订单行；取消赢才按原 SPU 返额、按原 SKU 回库存。若业务不允许取消返额，不能照搬；按 SKU 而非同款计数时，键与明细改用 SKU。
+
+[接入和运行](../../labs/mysql-spu-daily-limit/README.md#cancel-original-hold) · [取消及两连接验收](../../labs/mysql-spu-daily-limit/verify_cancel.py) · [原占用快照 DDL](../../labs/mysql-spu-daily-limit/schema.sql)。MySQL 8.0.46 实测跨日取消、换归属后的原桶归还、两种付款与取消争锁、重复和账异常回滚。只验本库状态，不是支付渠道实测。
 
 ## 购物车改数量，旧结算报价不要悄悄变更
 

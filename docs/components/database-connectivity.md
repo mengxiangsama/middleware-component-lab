@@ -365,7 +365,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [合成活动首屏丢回包](../scenarios/activity-candidate-filter.md#activity-first-page-receipt)时，MySQL 同事务保存快照与回执。同键排队后需锁住快照再取时。见[并发重试、回滚、超时和跨期对照](../../labs/mysql-activity-snapshot-receipt/README.md#receipt-waits)。
 
-[按 SPU 限购、按 SKU 扣库存](../../labs/mysql-spu-daily-limit/README.md)：同车和并发订单共享每日用量；缺货回滚额度与库存。
+[按 SPU 限购、按 SKU 扣库存](../../labs/mysql-spu-daily-limit/README.md)：同车和并发订单共享每日用量；缺货回滚额度与库存。 [跨天取消返原 SPU 占用](../scenarios/checkout-stock-reservation.md#spu-cancel-original-hold)：当前用量不减，付款和取消只允许一个状态转换。
 
 [每日限购与跨天取消](../../labs/mysql-daily-purchase-limit/README.md)：额度与库存同事务，取消只释放原业务日。
 

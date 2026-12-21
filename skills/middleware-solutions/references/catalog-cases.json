@@ -12464,5 +12464,19 @@
       "labs/h2-refund-pending-line/SplitRecovery.java",
       "labs/h2-refund-pending-line/BatchRefund.java"
     ]
+  },
+  {
+    "question": "昨天买了同款红蓝两个规格，今天取消时怎么只返昨天的 SPU 限购额度？如果付款同时到呢？",
+    "index_cues": [
+      "昨日同款SPU限购单今天取消按原桶返额",
+      "同款限购支付与取消争锁"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/mysql-spu-daily-limit/verify_cancel.py",
+      "labs/mysql-spu-daily-limit/schema.sql"
+    ]
   }
 ]
