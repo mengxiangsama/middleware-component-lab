@@ -34,8 +34,8 @@ class Stock(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def local_origin(name):
-    with ThreadingHTTPServer(("127.0.0.1", 0), Stock) as server:
+def local_origin(name, handler=Stock):
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         server.name, server.code, server.hits = name, 200, 0
         worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
         worker.start()
@@ -58,14 +58,14 @@ def get(port, path):
 
 
 @contextmanager
-def proxy(binary, root, first, backup):
+def proxy(binary, root, first, backup, template="nginx.conf.template"):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     (root / "logs").mkdir()
     (root / "html").mkdir()
     (root / "html" / "ready").write_text("read-retry-ready")
-    cfg = Path(__file__).with_name("nginx.conf.template").read_text()
+    cfg = Path(__file__).with_name(template).read_text()
     for name, value in [("EDGE", port), ("PRIMARY", first), ("BACKUP", backup)]:
         cfg = cfg.replace(f"__{name}__", str(value))
     (root / "nginx.conf").write_text(cfg)

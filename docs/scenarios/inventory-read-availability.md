@@ -9,6 +9,7 @@
 | 商品详情批量访问，慢请求挤占名额或持续 503 | [应用内隔离](#read-isolation)能区分本地繁忙和远端故障。每个进程各自统计，同一读源的 SKU 共用故障窗口。 |
 | 主要问题是 429 或 503 明确要求等待，且只需一次重试 | [JDK 等待预算](#read-budget)无需额外库。需要调用方执行等待、核算剩余时间，单独使用没有并发隔离和熔断。 |
 | 已有 NGINX 和可信备用实例，需要在主读 503 时继续查询 | [主备有界切换](#read-backup)在代理层生效。增加备用负载，代理本身无法证明库存够新。 |
+| Java 客户端和 NGINX 都会重试，或主站慢到切备时已超时 | [统一控制重发](#proxy-budget)，应用只尝试一次，代理负责切备。要单独监控主站，避免备用长期掩盖故障。 |
 
 <a id="read-isolation"></a>
 ## Java 调用方怎样区分繁忙、缺货与服务故障？
@@ -34,10 +35,21 @@
 <a id="read-backup"></a>
 ## 已有主备读源，怎样限制切换次数？
 
-仅给只读路径设置 `proxy_next_upstream http_503` 等允许切换的条件及 `proxy_next_upstream_tries 2`，后者包含首访。按[依赖及配置](../../labs/nginx-stock-read-fallback/README.md)在 Linux 运行 [sh labs/nginx-stock-read-fallback/verify.sh](../../labs/nginx-stock-read-fallback/verify.sh)。2026-12-07 历史记录中 NGINX 1.30.8 回环主备返回 503、200 时读到 7，两边都 503 时保留错误且没有第三次访问。本轮没有复跑该项。
+仅给只读路径设置 `proxy_next_upstream http_503` 等允许切换的条件及 `proxy_next_upstream_tries 2`，后者包含首访。按[依赖及配置](../../labs/nginx-stock-read-fallback/README.md)在 Linux 运行 [sh labs/nginx-stock-read-fallback/verify.sh](../../labs/nginx-stock-read-fallback/verify.sh)。2026-12-07 历史记录中 NGINX 1.30.8 回环主备返回 503、200 时读到 7，两边都 503 时保留错误且没有第三次访问。2026-12-22 在 Mac 用 NGINX 1.28.0 另跑同一 Python 验证，四组结果一致。未重跑 Linux 1.30.8 构建流程。
+
+<a id="proxy-budget"></a>
+## 库存只查一次，为什么主备各收到两次？
+
+若 503 只代表单个读实例故障、备用满足库存时效，建议让代理保留一次切备机会，应用不再重发。在库存适配器创建并复用 [InventoryReader.viaFailoverProxy](../../labs/resilience4j-inventory/InventoryReader.java)，基础地址指向代理的 `/stock/`。在[只读代理配置](../../labs/nginx-stock-read-fallback/reader.conf.template)里设 `http_503`、总尝试次数 2 和切换时间窗口。保留本地并发保护和熔断，代价是主备都失败后本次查询直接结束。
+
+- **按两端实收核对。** 默认直连策略遇到代理最终 503 会重发，同一次读取产生两条 `503, 503`，加起来四次源站访问。改用专用构造方法后，连续三笔都遇到故障，主备合计分别命中 2、2、0 次。前两笔暂不可查，第三笔已熔断。
+- **单独看主站是否恢复。** 等待期后，两次探测各自都是主站 503、备用 200，应用熔断器就能关闭。备用按约定返回数量 0 时才可展示零库存。主站仍需排查。
+- **慢响应和等待建议分开处理。** 主站约 700 ms 后才回 503。切换窗口 250 ms 时不切备，1300 ms 时切备得到 7。窗口只限制能否再试。若等待指示适用于所有实例，显式关闭代理切备，让调用方看到 `Retry-After`。否则代理可能先从备用拿到 200，调用端看不到等待头。
+
+按[构建步骤和结果表](../../labs/nginx-stock-read-fallback/README.md#proxy-budget)指定独立的 `NGINX_BIN`，从仓库根运行 [sh labs/resilience4j-inventory/verify.sh --proxy](../../labs/resilience4j-inventory/verify.sh)。核对 [Java 读取与熔断](../../labs/resilience4j-inventory/ProxyReadDemo.java)和[代理日志与主备实收](../../labs/nginx-stock-read-fallback/verify_reader.py)。2026-12-22 在 macOS 26.5 arm64 上联调 NGINX 1.28.0、Resilience4j 2.3.0、JDK 17.0.16 和 21.0.5、Python 3.13.7。整套对照共 14 条代理访问，主站收 14 次，备用收 9 次。
 
 ## 接入边界
 
 - 只重发无副作用的库存读取，无写入需要补偿。展示结果不能保证下单成功。对预留、取消或扣减，另查[下单库存预留](checkout-stock-reservation.md)。若是下架后旧值又可见，查[库存事件与缓存版本](stock-display-out-of-order.md)。
-- 应用重试和代理切换叠加会放大源站请求。先选一层负责重发，再核算总调用时间和实际访问次数。三条方案分别验证，尚未验证跨层组合、跨副本总并发上限或真实库存数据一致性。
+- 应用重试和代理切换叠加会放大源站请求。先选一层负责重发，再核算总调用时间和实际访问次数。已联调 Java 读取与单层 NGINX。等待预算算法单独验证。多层代理的端到端上限、跨副本总并发上限和真实库存数据一致性仍待验证。
 - [维护记录](../maintenance-log.md)可按日期和“库存”查证版本及范围。组件入口见[服务治理](../components/service-tools.md)和[流量路由](../components/traffic-routing.md)。

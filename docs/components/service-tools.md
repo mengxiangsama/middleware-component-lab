@@ -197,7 +197,7 @@ resilience4j:
 
 [结算页同时向多家承运商询运费](../scenarios/carrier-quote-deadline.md)时，先确认是工作线程、HTTP 连接还是重试等待耗尽了时间。允许短暂排队时，运行[有界池与截止时间实验](../../labs/resilience4j-thread-pool-shipments/README.md)，按实际收到的请求核对排队过期、满载拒绝和响应体卡住后的恢复。若有额外重发或连接等待，见[一次询价两次抵达](../scenarios/carrier-quote-deadline.md#pooled-quote)与[Apache 连接池联调](../../labs/resilience4j-thread-pool-shipments/README.md#apache-transport)。
 
-商品页[查不到库存](../scenarios/inventory-read-availability.md#read-isolation)时，先区分调用端繁忙、约定的商品不存在与读源故障。运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。每次 Retry 尝试先获取 Bulkhead 并发许可，再由 CircuitBreaker 决定是否访问下游。对照调换顺序后的误熔断，检查服务端请求数和半开探测结果。
+商品页[查不到库存](../scenarios/inventory-read-availability.md#read-isolation)时，先区分调用端繁忙、约定的商品不存在与读源故障。运行 [Resilience4j + Java HttpClient 库存实验](../../labs/resilience4j-inventory/README.md)。每次 Retry 尝试先获取 Bulkhead 并发许可，再由 CircuitBreaker 决定是否访问下游。对照调换顺序后的误熔断，检查服务端请求数和半开探测结果。前面已有主备代理时，[让应用仅尝试一次](../scenarios/inventory-read-availability.md#proxy-budget)，分别观察代理结果和主站健康。
 
 ### 按承运商隔离报价并发
 

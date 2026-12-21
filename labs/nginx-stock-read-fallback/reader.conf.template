@@ -1,0 +1,43 @@
+daemon off;
+master_process off;
+pid logs/nginx.pid;
+error_log stderr notice;
+events { worker_connections 32; }
+
+http {
+    client_body_temp_path client_body_temp;
+    proxy_temp_path proxy_temp;
+    fastcgi_temp_path fastcgi_temp;
+    uwsgi_temp_path uwsgi_temp;
+    scgi_temp_path scgi_temp;
+    log_format attempts '$uri|$status|$upstream_status|$upstream_addr|$upstream_response_time|$sent_http_retry_after';
+    access_log logs/attempts.log attempts;
+    upstream stock_origins {
+        # Keep each fixture independent of the previous failed request.
+        server 127.0.0.1:__PRIMARY__ max_fails=0;
+        server 127.0.0.1:__BACKUP__ backup max_fails=0;
+    }
+    server {
+        listen 127.0.0.1:__EDGE__;
+        location = /ready { root html; access_log off; }
+        proxy_connect_timeout 500ms;
+        proxy_read_timeout 1500ms;
+        proxy_next_upstream http_503;
+        proxy_next_upstream_tries 2;
+
+        location /stock/ {
+            proxy_pass http://stock_origins;
+            proxy_next_upstream_timeout 250ms;
+        }
+        # Same delayed primary, more time to start another attempt.
+        location /wide/ {
+            proxy_pass http://stock_origins;
+            proxy_next_upstream_timeout 1300ms;
+        }
+        # Use when a primary may request backoff across both replicas.
+        location /respect/ {
+            proxy_pass http://stock_origins;
+            proxy_next_upstream off;
+        }
+    }
+}

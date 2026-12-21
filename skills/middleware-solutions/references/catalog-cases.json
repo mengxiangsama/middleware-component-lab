@@ -13108,5 +13108,93 @@
         "inventory-read-availability"
       ]
     }
+  },
+  {
+    "question": "商品详情只查了一次库存，为什么主读和备用各收到两次？",
+    "index_cues": [
+      "一次库存查询主备各收两次"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/ProxyReadDemo.java"
+    ]
+  },
+  {
+    "question": "NGINX 已有两个库存读源，Java 怎么保留切备又避免再次重试？",
+    "index_cues": [
+      "库存切备保留一次但应用不重发"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/InventoryReader.java"
+    ]
+  },
+  {
+    "question": "库存主读 700 毫秒才回 503，为什么配置 250 毫秒没有提前结束，也没访问备用？",
+    "index_cues": [
+      "库存慢503超过切换窗口"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nginx-stock-read-fallback/reader.conf.template"
+    ]
+  },
+  {
+    "question": "商品库存熔断器恢复了，但主读一直 503，怎么查证？",
+    "index_cues": [
+      "库存熔断恢复但主读仍503"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nginx-stock-read-fallback/verify_reader.py"
+    ]
+  },
+  {
+    "question": "为什么主库存服务要求等 30 秒，代理却立即访问了备用？",
+    "index_cues": [
+      "库存切备绕过Retry-After"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nginx-stock-read-fallback/README.md"
+    ]
+  },
+  {
+    "question": "查库存主站 503，备站返回 0，能当零库存展示吗？",
+    "index_cues": [
+      "查库存备用返回真零"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/resilience4j-inventory/verify.sh"
+    ]
+  },
+  {
+    "question": "仅设库存切换窗口，能保证所有代理和客户端都在 250 毫秒内结束并停止源站工作吗？",
+    "index_cues": [
+      "库存跨代理全程250毫秒硬截止"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "库存慢503超过切换窗口"
+      ],
+      "scenarios": [
+        "inventory-read-availability"
+      ]
+    }
   }
 ]

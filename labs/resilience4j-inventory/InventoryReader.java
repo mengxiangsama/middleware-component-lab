@@ -46,7 +46,16 @@ public final class InventoryReader {
         this(base, concurrency, Clock.systemUTC());
     }
 
+    /** For a read route where the proxy alone is allowed to retry on another origin. */
+    public static InventoryReader viaFailoverProxy(URI base, int concurrency) {
+        return new InventoryReader(base, concurrency, Clock.systemUTC(), 1);
+    }
+
     InventoryReader(URI base, int concurrency, Clock clock) {
+        this(base, concurrency, clock, 3);
+    }
+
+    private InventoryReader(URI base, int concurrency, Clock clock, int maxAttempts) {
         if (base.getHost() == null || base.getRawUserInfo() != null
                 || !("http".equals(base.getScheme()) || "https".equals(base.getScheme()))
                 || base.getRawQuery() != null || base.getRawFragment() != null
@@ -63,7 +72,7 @@ public final class InventoryReader {
                 .ignoreExceptions(MissingSku.class, CancellationException.class)
                 .clock(clock).build());
         retry = Retry.of("inventory", RetryConfig.custom()
-                .maxAttempts(3).waitDuration(Duration.ofMillis(10))
+                .maxAttempts(maxAttempts).waitDuration(Duration.ofMillis(10))
                 .retryExceptions(Retryable503.class).build());
     }
 
