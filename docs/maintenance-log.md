@@ -7721,3 +7721,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [实测与命令](../labs/lucene-smartcn-catalog-title/README.md#postings-check) · macOS 26.5 arm64、OpenJDK 21.0.5、Lucene 10.6.0。在线与预取两次运行 `--postings`，九类错误均未切换热视图或 CURRENT。旧指针指向坏目录时拒绝重启加载和同号重放，重建后新进程确认「旅行背包」仅 007、「蓝牙耳机」仅 009。另跑默认示例、分词切换、重启和多发布者回归。全量核对限单机小目录，未验大目录性能和跨机发布。
 - [检索入口](../skills/middleware-solutions/references/routing.md) · Skill 文件头、相关本地链接和新增锚点通过，63 个场景、1415 条目录用例通过。演练改名、串货、短语间隔、货号、坏指针，抽查重启选版、积分补发和发货改址，跨机一致性保留为缺口。未安装或调用客户端。
 - 已清理本轮临时索引、依赖 JAR、编译产物及对照目录，测试进程均退出。Docker 仅核对资源清单。
+
+## 2026-12-22 05:00（北京时间）· 多档满减从报价接到核销
+
+- 已有“最高达到档”预览和独立单档建单；本轮复用最高档查询核销用户明确确认的选项。[场景和接入](scenarios/coupon-scoped-threshold.md#promotion-tier-checkout) · [命令与证据](../labs/mysql-coupon-scope/README.md#promotion-tier-checkout) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c29ba0d8059667d900a1793f264730fe5036875d)。
+- 云端 Linux x86_64、CPython 3.12.16、PyMySQL 1.1.2，MySQL 8.0.46/InnoDB、READ COMMITTED、环回 TLS。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`。管理员先持锁则 v1 过期拒绝；相同 v2 但旧金额也不写。明确选 15 元券付 89 元，不默换应付 75 元的 10 元券；不选券的 109.99 元按最高档减 25。标券后注入失败无占券或订单。建单先持 v2 时管理员等；切 v3 后重放仍为 v2 的 75 元。前后状态及两方向 PRIMARY 等待已核对。去掉规则共享锁的错误副本未观察到规定等待，断言失败。原多档预览和单档建单两项回归通过。
+- Skill 格式、项目发现、索引与链接检查通过（63 场景、1416 标注用例）。通过「多档、下单、选券确认」定位同库建单而非预览或退款；未装用户客户端或执行模型。
+- 不含真实支付、支付后退券、真实规约变更、库存预留、多活动或跨库。停止并清理本轮实例、临时驱动、发行包和对照文件；未生成 JAR，云端无 Docker，不动共享缓存，独立检出推送核实后清理。
