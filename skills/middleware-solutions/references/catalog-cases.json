@@ -12993,5 +12993,20 @@
         "card-grade-return"
       ]
     }
+  },
+  {
+    "question": "满95减5、满100减25可以叠一张限品券，怎么判最高档而不默认面额最大的券？不选券也比较吗？",
+    "index_cues": [
+      "一张限品券叠多档满减取最高档",
+      "面额最大券掉到低档",
+      "多档满减不选券更省"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/promotion-tiers-quote.sql",
+      "labs/mysql-coupon-scope/promotion_tiers_lab.py"
+    ]
   }
 ]

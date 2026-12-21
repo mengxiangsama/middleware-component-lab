@@ -226,3 +226,30 @@ sh labs/mysql-coupon-scope/verify.sh --scope-concat
 2026-12-19，北京时间 13:00，Debian 13 x86_64 云端，Python 3.12.16，真实 MySQL 8.0.46/InnoDB 回环 TLS。用很小的会话上限 5 模拟截断，读取实际 1260 警告。每车都是 ¥100，范围 7/12345 下，错误路径接受装 123 的购物车却漏掉 12345；关系查询只接受 7、12345，各减 ¥15。空限品不接受任何车，全场券接受三个车。恢复会话上限 1024 后正确路径结果不变。未验证生产数据、连接池、核销/并发、历史券修复。见[可运行对照](scope_concat_lab.py)。
 
 参考 [MySQL GROUP_CONCAT 文档和示例](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html#function_group-concat)与 [MySQL 8.0.46 聚合实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_sum.cc)。
+
+<a id="promotion-tiers"></a>
+
+## 一张限品券叠多档满减：每种选券方式单独判档
+
+**解决什么？** 同一笔 110 元购物车，活动按券后金额判门槛：满 95 减 5，满 100 减 25。用 15 元券只到 95 档，用 10 元券却能到 100 档；不能按券面额最大直接选。
+
+**怎么用？** 本例政策是一个整单活动、只取最高已达门槛、不叠档，可再用一张券或不选券。复用 [限品报价](quote.sql) 先算每张券实际可减额。每个候选（含不选）独立计算门槛金额，在同一已发布版本内按门槛倒序取一档，最后比较实际应付。最高门槛取档不是“最大减额”政策，允许多个独立活动叠加时别照搬。
+
+1. [规则表](promotion-tiers-schema.sql) 按活动、版本、整数分门槛唯一，版本携带券前/券后口径。运营先确认草稿完整、不可变，再切换发布指针。样例只验证已完整版本的切换和旧快照；生产还需校验空草稿、审批和历史留存。
+2. [查询](promotion-tiers-quote.sql) 在一个一致读语句中读候选券、购物车和规则。用 `LEFT JOIN` 保留未达任何档的候选，`ROW_NUMBER()` 对每张券取一档，不把同一活动的多档相加。优惠不超过券后的余额；同价先不消耗券，再按券 ID 稳定排序。没有已发布规则指针时不返回报价，不能把空结果当零元。
+3. 预览返回报价版本、实际命中门槛、整单减额和应付，不核销。下单端另需在事务内校验活动版本、购物车版本和用户券状态，并按 **相同多档公式** 复算；已有[一档下单例程](#promotion-checkout)只能参考锁顺序，不是多档下单实测。
+
+```sh
+sh labs/mysql-coupon-scope/verify.sh --promotion-tiers
+sh labs/mysql-coupon-scope/verify.sh --promotion
+```
+
+依赖同上。[隔离真库测试](promotion_tiers_lab.py) · [MySQL 窗口函数](https://dev.mysql.com/doc/refman/8.0/en/window-function-descriptions.html) · [一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+| 2026-12-22 OpenAI 托管 Linux x86_64 / MySQL 8.0.46 / Python 3.12.16 / PyMySQL 1.1.2 | 实测 |
+| --- | --- |
+| 110 元，券后判档 | 10 元券命中 100 档，应付 75；不选 85；15 元券只命中 95 档，应付 90 |
+| 109.99 元，差 1 分 | 不选券应付 84.99 最低；15 元券未命中任何档；不适用与已使用券不出现 |
+| 发布新版，把口径改成券前且换档减额 | 已开的 RR 快照保持旧版应付 75；新读只见新版，首选 15 元券应付 55；全程未写订单或占券 |
+
+同库、单活动和合成数据。没有实测不同活动叠加、促销后台发布争锁、真实下单/退款/持久报价或大数据量查询。

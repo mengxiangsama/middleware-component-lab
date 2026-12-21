@@ -57,3 +57,13 @@
 同一活动、同一版本且按“只取最高已达门槛”计价时，先校验整版配置再替换。原始 BigDecimal 做哈希去重看数值和小数位，TreeMap 按数值排序却只保留一个键；不要用后到的行覆盖前一行。发布前统一人民币分位并拒绝重复，保留旧规则。不同活动、允许叠加或按最大减额的政策不是这种冲突。
 
 [接入与实测](../../labs/jdk-promotion-tier-conflict/README.md) · [可运行 Java](../../labs/jdk-promotion-tier-conflict/Verify.java)。真实 JDK 21 查看错误报价 ¥82/¥88，修正前旧版维持 ¥90，修正后同一 ¥100 报 ¥85；没有运行数据库或实际订单。
+
+<a id="promotion-tiers"></a>
+
+## 一张券叠一个多档满减，面额最大的券反而不省钱
+
+**解决什么？** 购物车 110 元，券后满 95 减 5、满 100 减 25。15 元券把门槛金额降到 95 元，反不如只减 10 元后再减 25 元。
+
+**怎么用？** 把各张可用券和“不选券”视为独立报价，按同一发布版本计算每项达成的最高一档，再比最终应付。这是同一个活动不叠档，不能用于多个活动同时累加。提交仍要锁规则版本、复算、核销；这里只验预览。
+
+[接入与命令](../../labs/mysql-coupon-scope/README.md#promotion-tiers) · [MySQL 查询](../../labs/mysql-coupon-scope/promotion-tiers-quote.sql) · [规则版本表](../../labs/mysql-coupon-scope/promotion-tiers-schema.sql) · [真库对照](../../labs/mysql-coupon-scope/promotion_tiers_lab.py)。MySQL 8.0.46 实测 110 元选 10 元券付 75，少一分不选反而最省，规则切换时老快照和新读保持各自完整。
