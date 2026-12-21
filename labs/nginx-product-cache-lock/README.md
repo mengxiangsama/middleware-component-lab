@@ -8,7 +8,7 @@
 
 1. 在 NGINX 的 `http` 内用 `proxy_cache_path` 配缓存目录和共享键区，给商品服务的公开 GET 路由启用 `proxy_cache` 和合理的缓存期限。可复制[配置模板](nginx.conf.template)并替换两个端口、开关和两项锁时限。
 2. 对该路由配置 `proxy_cache_lock on`。实验的缓存键包含上游和原始 URI，8 个客户端访问同一 URI。不同 SKU 或不同查询参数不会被合并。锁作用于一个 NGINX 实例的共享缓存，并非跨多个网关实例的全局锁。
-3. 商品服务只返回公开目录数据，NGINX 存储并复用这份响应，客户端按正常方式读取。实验记录 `$upstream_cache_status`，并用源站计数核对实际回源次数。会员价、购物车、付费内容、带用户身份的数据不能直接套此配置。多入口分别指定版本时，先查[公开价如何共同选版](#shared-selection)。
+3. 商品服务只返回公开目录数据，NGINX 存储并复用这份响应，客户端按正常方式读取。实验记录 `$upstream_cache_status`，并用源站计数核对实际回源次数。会员价、购物车、付费内容、带用户身份的数据不能直接套此配置。多入口分别指定版本时，先查[公开价如何共同选版](#shared-selection)。版本相同但冷读金额不对时，查[逐次回源核验](#checked-refill)。
 
 从仓库根目录运行，需要 NGINX 与 Python 3。给 `--nginx` 传本机二进制路径，默认找 PATH 中的 nginx；脚本不读取系统 NGINX 配置。
 
@@ -225,3 +225,46 @@ Left selector offline: left 503, right HIT 19, no extra price reads; 200/503 no-
 **适用边界**　只测一台机器上的公开商品 GET。只读端使用真实 SQLite，锁故障由独占事务制造。没有联调真实报价库、跨机复制、CDN、会员专属定价或下单扣款。已获准但过时的合法版本无法靠允许列表识别。报价源若在预检后修改同版内容，或版本库整体回档，这套实验没有提供保护。两台缓存仍各自填充，不保证全局一次回源。
 
 [构建参数](https://nginx.org/en/docs/configure.html) · [子请求与示例](https://nginx.org/en/docs/http/ngx_http_auth_request_module.html) · [版本映射](https://nginx.org/en/docs/http/ngx_http_map_module.html) · [请求头与代理](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) · [选版变量的处理源码](https://github.com/nginx/nginx/blob/481d28cb4e04c8096b9b6134856891dc52ecc68f/src/http/modules/ngx_http_auth_request_module.c) · [上游子请求测试](https://github.com/nginx/nginx-tests/blob/master/auth_request.t) · [SQLite 条件更新](https://www.sqlite.org/lang_update.html) · [读写隔离](https://www.sqlite.org/isolation.html) · [更新测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/update.test) · [SQLite 3.50.4 更新实现](https://github.com/sqlite/sqlite/blob/version-3.50.4/src/update.c)
+
+<a id="checked-refill"></a>
+
+## 预检时是 219 元，换了一台空缓存后怎么又变成 199 元？
+
+**解决什么业务问题？** 发布时两台缓存绕过旧副本验源、预热并复查都成功。之后，报价源对 B 仍声称提供第 18 版，却把 219 元改成了 199 元。A 继续命中 219 元，换过磁盘的 B 把 199 元当成第 18 版写进缓存。此时修复报价源，B 仍会返回 199 元。
+
+**建议怎么使用？** 如果能保证快照不可变，优先把版本与内容在发布端绑定，沿用[发布前逐台预检](#price-pool)。无法保证这一点、且宁可临时缺价也不能显示错价时，每次回源都要在发出成功响应前核对完整内容。代价是独立维护可信清单、增加一次读取和缓冲整个小响应。缓存锁可以减少重复回源，不能判断报价是否正确。
+
+### 接入与恢复
+
+1. **发布端**独立确认商品、版本和内容。[APPROVED](verify_refill.py) 固定了 SKU-100 第 18 版的公开价原文，金额单位为分。禁止从正在检查的响应生成清单。这个例子只允许单一币种和一种序列化，空白、字段顺序改变也拒绝。多币种、多市场必须把所有区分报价的维度同时纳入清单和缓存键。
+2. **入口与缓存**复用[单入口配置](edge.conf.template)和[按版本分键、预检与预热](verify_pool.py)。入口覆盖访客的版本和探测标记。把 A、B 的 `proxy_pass` 都指向内部核验服务，禁止外部直连缓存和核验服务。只给 200 配置 30 秒缓存，入口不重试另一台。本例从预检前就接入核验，故障期间未切换上游地址或版本。
+3. **核验服务**在 [guard_handler 和 validated_read](verify_refill.py) 中按路径和单个版本头查清单。找不到则拒绝，不查源。找到后只向预置的回环地址请求，不转发身份。仅接受 200、唯一匹配的快照号、与批准原文等长的单个长度头以及逐字节一致的正文。响应头只允许日期、服务器、快照号和长度。源站缺版的 503 保留，其余不合约响应返回 502，错误使用 `no-store` 且不携带金额。调用方应显示暂不可报价，不能把异常当零元。
+4. **修复**先隔离错价来源，再按独立凭据恢复原版。同键重试只读，没有补写订单或库存的副作用。故障持续期间每次失败仍可能回源，调用方应限制重试。若错误此前已经写进缓存，命中时不会经过核验。先停止使用受污染的键，核对真实报价后按[新版本切换](#price-pool)恢复，不能指望修复源站立即清除旧值。
+
+### 运行和核对
+
+依赖 Python 3.10+ 标准库（复用的测试模块会导入 sqlite3）和带 HTTP 代理与缓存功能的 NGINX。可以使用[上一节的源码构建](#shared-selection)并在临时目录清理前执行以下命令。本例本身无需选版数据库或额外的认证子请求模块。也可从仓库根直接指定现有二进制。
+
+```sh
+python3 -B labs/nginx-product-cache-lock/verify_refill.py --nginx /path/to/nginx
+python3 -B -O labs/nginx-product-cache-lock/verify_refill.py --nginx /path/to/nginx
+```
+
+2026-12-21，macOS 26.5 arm64，Python 3.13.7，NGINX 1.28.0。两组各自启动一个真实入口和两台独立缓存。先确认 A、B 均已预热，再保留 A 和入口，在原端口用空目录替换 B。下列结果来自[业务断言](verify_refill.py)，普通与优化模式相同。
+
+```text
+nginx version: nginx/1.28.0
+Direct: preflight OK, A HIT 21900, B 18/18 MISS 19900, repaired origin still HIT 19900
+Checked: A HIT 21900, cold B wrong price twice 502, duplicate snapshot 502, private 502, missing 503
+Repaired B: same key MISS 21900 then HIT 21900, unapproved 17 rejected before origin
+```
+
+| 核对项 | 通过条件 |
+| --- | --- |
+| 不核验回源 | B 选版与响应头都为 18，第一次 MISS 返回 19900，修复源站后仍 HIT 19900。B 只新增一次回源。 |
+| 核验回源 | B 连续两次错价、重复快照头、正确正文带私有缓存指令分别返回 502，缺版返回 503。五次均为 MISS，各回源一次，A 每次都 HIT 21900。 |
+| 恢复与越界 | B 同键下一次 MISS 21900，随后 HIT 21900。内部直接请求未获批准的 17 返回 502，源站无 17 请求，18 仍命中。 |
+
+独立副本分别去掉正文比对、只读第一个快照头、放行私有响应、用清单替代故障源、忽略请求的版本查清单，五种改动均被断言发现。实验使用同机合成 HTTP 报价源，Python 服务仅用于展示校验次序。未验证真实报价库、清单审批与分发、热缓存清退、多入口共享选版与核验串联、并发重试负载、CDN 或结算。清单本身错误或与版本库一起回档时，这个检查无法识别。
+
+[NGINX 代理缓存配置](https://nginx.org/en/docs/http/ngx_http_proxy_module.html) · [NGINX 1.28.0 上游响应处理](https://github.com/nginx/nginx/blob/481d28cb4e04c8096b9b6134856891dc52ecc68f/src/http/ngx_http_upstream.c) · [官方缓存测试](https://github.com/nginx/nginx-tests/blob/master/proxy_cache.t) · [Python HTTP 客户端](https://docs.python.org/3.13/library/http.client.html) · [Python 3.13.7 读取实现](https://github.com/python/cpython/blob/v3.13.7/Lib/http/client.py) · [测试 HTTP 服务的适用限制](https://docs.python.org/3.13/library/http.server.html)

@@ -49,6 +49,7 @@
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 同一商品刷新两台网关都 HIT 却交替报新旧价，怎样拦住缺版、同版错价并回滚 | [双网关公开价预检与切换](../../../docs/scenarios/box-list-price-view.md#public-cache-pool) | 先比对节点和选版。不同节点各自定版，查入口与逐台回源。若是同一节点同键已命中新价后回退，查[锁龄与晚写](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-age)。 |
 | 两个公开价入口各自发版、已切版却有旧请求晚到，或版本库被锁能否读热缓存 | [公开价双入口逐请求选版](../../../docs/scenarios/box-list-price-view.md#public-cache-entries) | 先按入口区分已定版的在途请求和提交后的新读。同机读同一份 SQLite，每次命中也要取当前版。跨入口选版不能保证全局只回源一次。 |
+| 预检已通过，空缓存填入同一版的错误公开价，源站修好仍命中错价 | [公开价冷读核验](../../../docs/scenarios/box-list-price-view.md#public-cache-refill) | 对齐入口选版与快照号，再比商品及金额。逐次核验只拦截新回源，不能修已命中的错价。会员折扣与结算不走此路径。 |
 | 商品已经命中新价，慢请求返回又命中旧价，重载网关也没用 | [公开价锁龄与换版](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-age) | 确认同一网关和键有过新价 HIT。只有 MISS 先查[等锁超时](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-timeout)。版本同时控制键与源站，会员价另分范围。 |
 | 改价后旧游标还在用，刚查过版本又为什么读到新版价格 | [JDBC 续页代号与行同快照](../../../docs/scenarios/box-list-price-view.md#versioned-price-cursor) | 同库原子更新，短事务读同一快照，旧游标请重刷；不是固定旧清单或真实 HTTP 的游标签名。 |
 | 复制 SKU 为礼品、预览后改价又改回、重复确认或复制中途等锁 | [按预览核对并整批复制](../../../docs/scenarios/catalog-sku-copy-identity.md#reviewed-copy) | 先确认是否接受写入时的最新价。复制按租户和原编号选择，只有预览仍有效才写入。推荐页价格回退见下一行，商品分类复核见[类目审批](../../../docs/scenarios/catalog-category-approval.md)。 |

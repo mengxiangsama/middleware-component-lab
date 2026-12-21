@@ -12220,5 +12220,47 @@
       "labs/mysql-sku-spec-resolution/README.md",
       "labs/mysql-sku-spec-resolution/verify_rollover.py"
     ]
+  },
+  {
+    "question": "两台网关预检都通过了，公开价都是第 18 版，换了空缓存怎么从 219 元变成 199 元？",
+    "index_cues": [
+      "公开价预检后同版错价",
+      "换空缓存填错金额"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/verify_refill.py",
+      "labs/nginx-product-cache-lock/README.md"
+    ]
+  },
+  {
+    "question": "商品源站已修好，为什么这台缓存还是命中错误价格？失败后同一个键能否恢复？",
+    "index_cues": [
+      "公开价修复源站仍命中错价",
+      "公开价同键重试恢复"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/verify_refill.py",
+      "labs/nginx-product-cache-lock/README.md"
+    ]
+  },
+  {
+    "question": "商品公开价回源金额正确，但快照头有两个或带 private，还能写入共享缓存吗？",
+    "index_cues": [
+      "公开价回源重复快照头",
+      "公开价回源带private"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/nginx-product-cache-lock/verify_refill.py",
+      "labs/nginx-product-cache-lock/README.md"
+    ]
   }
 ]
