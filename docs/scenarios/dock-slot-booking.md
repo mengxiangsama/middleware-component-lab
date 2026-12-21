@@ -136,7 +136,7 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 **建议怎么使用？** 同月台、单车位、两车都允许互换时，PostgreSQL 支持在一个事务中暂时推迟区间排他检查，提交前复核最终状态。先固定顺序锁两张预约、校验双方版本、换时段并加版本，然后立即检查。普通单车改期仍用[原方案](#booking-changes)，不需要延迟检查。
 
-[运行命令与业务核对](../../labs/postgres-dock-slot-exclusion/README.md#atomic-swap) · [约束](../../labs/postgres-dock-slot-exclusion/swap.sql) · [调用](../../labs/postgres-dock-slot-exclusion/swap.py) · [真实并发验证](../../labs/postgres-dock-slot-exclusion/verify_swap.py)。实测 A 改 11 点、B 改 10 点，两张版本各加一；同时交换只成一次，最终仍撞期则全回滚。未验证在线迁移或提交回执，不要把旧版本拒绝当作交换成功的凭证。
+[运行命令与业务核对](../../labs/postgres-dock-slot-exclusion/README.md#atomic-swap) · [约束](../../labs/postgres-dock-slot-exclusion/swap.sql) · [调用](../../labs/postgres-dock-slot-exclusion/swap.py) · [真实并发验证](../../labs/postgres-dock-slot-exclusion/verify_swap.py)。实测 A 改 11 点、B 改 10 点，两张版本各加一；同时交换只成一次，最终仍撞期则全回滚。基础交换不返回可重放回执；需回查时用[带回执交换](#swap-receipt)。在线迁移未验证。
 
 <a id="dock-local-time"></a>
 
@@ -163,3 +163,12 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 不能。客户端填洛杉矶冬季 10:00，却传 −07:00；直接解析可成功并显示当地 09:00。先从已解析字段保留请求的墙钟和偏移，再用月台配置的地区做 `ZonedDateTime.ofStrict`。起止均合法后才提交占位，回拨时相同当地钟点仍可对应相隔一小时的两端。
 
 [JDK 接入、命令与输出](../../labs/jdk-zoned-dock-booking/README.md) · [运行断言](../../labs/jdk-zoned-dock-booking/Verify.java)。这是 Java 请求转换独立例程，不把内存变更当成预约事务。Python 入口见[当地时间预约](#dock-local-time)。
+
+<a id="swap-receipt"></a>
+## 两车已经换了时段，但原请求没拿到回执，重发会不会再换一次？
+
+**建议把同一请求号和两张预约的最终结果一起提交。** [直接交换](#atomic-swap)适合只需要同步执行结果的场合，但第一次响应丢失时不能把过期错误当成失败。调度适配器保存原请求号，重试使用原来的两个版本，不重新读当前版本再发一次交换。
+
+接入 [swap_with_receipt](../../labs/postgres-dock-slot-exclusion/swap.py)，使用 [排他约束与回执表](../../labs/postgres-dock-slot-exclusion/swap.sql)。PostgreSQL 先锁请求号，再顺序锁两张预约；同内容等待后读原回执，同号改内容拒绝。回执写不成时两张预约都还在原位置。独立的通知或门禁仍需另外核验。
+
+运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，见[依赖和结果](../../labs/postgres-dock-slot-exclusion/README.md#swap-receipt)与[真实多连接验证](../../labs/postgres-dock-slot-exclusion/verify_swap_receipt.py)。2026-12-22 PostgreSQL 17.8 验证反序重放只交换一次，之后再换到 v3 时首单回查仍得 v2 两张预约的时段。未验证真实外部派车、跨台、旧库迁移或回执归档。

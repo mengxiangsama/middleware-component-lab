@@ -268,7 +268,7 @@ PASS timeout 55P03: no booking or receipt; retry took 1+2 once; active collision
 
 1. 按预约号顺序锁两行，然后重查双方都未取消、版本匹配且属于同一月台。旧页面发出的命令返回 `STALE`，跨月台返回 `DIFFERENT_DOCK`。
 2. 平时排他约束按语句立即检查。仅在交换事务里把命名约束暂时延后，交换两段并各加一次版本，再切回立即检查，让数据库复核最终没有重叠。整笔提交之后才返回 `SWAPPED`；约束冲突为 `OCCUPIED`。不删原记录，也不提前释放车位。
-3. 提交成功后再展示和通知。连接中断不能从 `STALE` 推断原请求成功；这份示例未存交换回执，生产要将请求号、参数与结果同事务落库。锁超时或死锁应回滚，由调用端有限重试和复核，不对旧版本自动换新。
+3. 提交成功后再展示和通知。连接中断不能从 `STALE` 推断原请求成功；基础交换未存回执，需要重试时使用[带回执交换](#swap-receipt)。锁超时或死锁应回滚，由调用端有限重试和复核，不对旧版本自动换新。
 
 在仓库根运行：
 
@@ -633,3 +633,26 @@ PASS missing/unexpected choices=0; active bay collisions=0
 合成预约，单库实测。未接现场门禁、外部权限或生产调度，不保证全局最优分配，未验证既有预约自动迁移、候补排队、动态换布局、跨库或回执归档。这里传入已确定的时刻，当地钟点跨回拨的单车位实测见[当地时间入口](#local-booking)。
 
 参考 [PostgreSQL 17.8 事务可见性](https://github.com/postgres/postgres/blob/REL_17_8/doc/src/sgml/mvcc.sgml)、[区间与排他](https://github.com/postgres/postgres/blob/REL_17_8/doc/src/sgml/rangetypes.sgml)、[查询加锁](https://github.com/postgres/postgres/blob/REL_17_8/doc/src/sgml/ref/select.sgml)、[官方区间测试](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/rangetypes.sql)、[psycopg 3.3.2 事务](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/transactions.rst)、[Zonky 测试发行包](https://github.com/zonkyio/embedded-postgres-binaries/blob/master/README.md)。
+
+<a id="swap-receipt"></a>
+## 两车交换已经提交但司机没拿到回执，重试怎么办？
+
+**解决什么问题：** 第一次交换可能已提交，队列或接口重投会带原预约版本。直接把 `STALE` 当成失败会误导司机；直接按最新版本再交换则可能换回去。要让同一请求拿回当时两个车位分配，而不是拼出当前时刻表。
+
+**怎么使用：** 在调度服务把稳定请求号和两张预约各自的版本传给 [swap_with_receipt](swap.py)。两边是对称操作，先按预约 ID 规范化请求对。生产在认证和授权后为调用者及操作域隔离请求号；本例是单调度范围。读已占用时段可独立查询，不用它补写历史回执。
+
+```python
+outcome = swap_with_receipt(conn, "dispatch-818", ("booking-A", 4), ("booking-B", 7))
+```
+
+需要 PostgreSQL、psycopg 和 `btree_gist`，运行 [建表示例](swap.sql) 或沿用下列完整验证。调度端提供空闲的 READ COMMITTED、autocommit 连接；函数自管事务。
+
+- PostgreSQL 先在 `dock_swap_request` 争取唯一请求号，再按稳定 ID 锁定两张预约。命名排他约束只在交换的 savepoint 内延迟，写完两行再检查。保存实际落库的两个时段、月台与版本，不用读取请求时正在变化的视图。
+- 同请求号同内容读原回执（A/B 顺序颠倒仍相同）；同号改任一版本返回冲突。新号带老版本还是过期，不替调用方升级期望。失锁、断线或意外写错不写正式回执，回滚后再用原号查或重试。其他旧写端与回执保留期另行设计，不在本例迁移现网。
+- 回执与两行改约同一提交；即使后续再次改约，旧回执仍保留原有结果。通知/派车有独立消费确认，不能由交换回执推断已送达。
+
+```sh
+sh labs/postgres-dock-slot-exclusion/verify.sh
+```
+
+2026-12-22，OpenAI 托管 Linux x86_64、PostgreSQL 17.8、psycopg 3.3.2、btree_gist 1.7。[多连接断言](verify_swap_receipt.py)：阻塞第一个交换时，反序重投在原事务等待；放行后都收到 11:00/10:00、v2/v2，只交换一次。写回执时注入异常，两预约及请求号均回滚；同号恢复的第二次交换到 v3/v3，重新连接回查首单仍是 v2/v2。模拟未拿到响应后按原号重读，未制造真实断网或派车。仅同一月台、两张单车位预约、一个数据库。[PostgreSQL 延迟约束](https://www.postgresql.org/docs/17/sql-set-constraints.html) · [READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html)

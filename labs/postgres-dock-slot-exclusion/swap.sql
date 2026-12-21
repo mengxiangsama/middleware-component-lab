@@ -12,3 +12,10 @@ CREATE TABLE dock_swap_slot (
   CONSTRAINT swap_no_overlap EXCLUDE USING gist (dock WITH =, slot WITH &&)
     WHERE (NOT cancelled) DEFERRABLE INITIALLY IMMEDIATE
 );
+
+-- The claim and immutable decision are private to the swap writer.
+CREATE TABLE dock_swap_request (
+  request_id text PRIMARY KEY,
+  pair jsonb NOT NULL,
+  decision jsonb
+);

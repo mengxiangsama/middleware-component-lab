@@ -9,6 +9,7 @@ from verify_bay_maintenance import verify_bay_maintenance
 from verify_maintenance import verify_maintenance
 from verify_commands import verify_commands
 from verify_swap import verify_swap
+from verify_swap_receipt import verify_swap_receipt
 from verify_transfer import verify_transfer
 from verify_preferred import verify_preferred
 from verify_shared import verify_shared
@@ -108,6 +109,7 @@ def verify(port, data, password):
         verify_capacity_change(options, conn)
         verify_bays(options, conn)
         verify_swap(options, conn)
+        verify_swap_receipt(options, conn)
         verify_maintenance(options, conn)
         verify_bay_maintenance(options, conn)
         verify_transfer(options, conn)

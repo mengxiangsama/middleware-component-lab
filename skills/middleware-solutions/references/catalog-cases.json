@@ -13669,5 +13669,18 @@
       "labs/mysql-coupon-scope/promotion_tier_checkout_lab.py",
       "labs/mysql-coupon-scope/promotion-tier-order.sql"
     ]
+  },
+  {
+    "question": "两个卸货预约互换后没收到回执，重试请求参数顺序反过来，会交换回来吗？怎样查第一次换完的时段？",
+    "index_cues": [
+      "两车交换时段回执丢失原号重放"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/swap.py",
+      "labs/postgres-dock-slot-exclusion/verify_swap_receipt.py"
+    ]
   }
 ]
