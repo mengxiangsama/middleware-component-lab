@@ -7391,3 +7391,13 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实测**　托管 Linux x86_64，Python 3.12.16、MySQL 8.0.46、JetStream 2.15.3、SQLite 3.55.0（驱动 PyMySQL 1.1.2、nats-py 2.13.0）。运行 `sh labs/nats-mysql-shipment-outbox/verify.sh --retire-split`，并以 `--retire-all` 回归。计费回滚 0；真实重投后计 6；略过 ACK 和镜像后 Broker 淘汰原消息，源不归档；错库与 60 件错回执拒绝。正确计费库重开后补镜像并归档，迟到重投仍是 6；归档后计费缺原回执则不自动重计。未接真实跨机认证、强停、备份回滚、保留期及生产计费调度。
 
 **Skill、清理和推送**　格式、正反发现、61 场景 / 1284 检索案例通过，未调用客户端模型。临时 MySQL 与 NATS 已退出，独立 SQLite、解包、依赖等本轮资源已清；无 Docker、无新增 JAR，未动共享缓存。为已验证内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c8e36591c1fa08e3c9233bed262424d1f1c36dc1)。
+
+## 2026-12-21 10:00（北京时间，Mac）· 发货导出分段上传完成，回包丢了该不该重传？
+
+**选题与入口**　[发货导出](scenarios/shipment-header-pagination.md#multipart-completion)已有小批同库原件。大文件走对象存储时，旧例只验证正常完成和主动取消。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bf4b9504b4647c476590cad8afb65108deac3057)补充[按任务与尝试核对原件](../labs/seaweedfs-s3-multipart/verify_export.go)。核对通过后直接读已校验的临时句柄，避免再次按同名对象取到另一版。
+
+**真实联调**　macOS 26.5 arm64、Go 1.24.2、SeaweedFS 4.56、AWS SDK for Go v2 核心 1.41.0 和 S3 1.95.0。[命令与结果](../labs/seaweedfs-s3-multipart/README.md#multipart-completion)覆盖真实单节点分段上传、完成、读取与替换。测试客户端丢弃完成回包后，原上传 ID 返回 `NoSuchUpload`，两个读者仍可核验原件。另在客户端截断 GET 或隐藏长度，均未交付。50 万票共 5,500,015 字节，交换两票费用后仍为 500,208 分。新读拒绝错件，已验句柄仍返回原文。未联调真实网络中断、业务库发布、鉴权、跨区容灾或 XLSX 续写。
+
+**回归与检索**　[恢复用例](../labs/seaweedfs-s3-multipart/verify_export_test.go)、正常完成和取消回归、全包竞态检测、`go vet` 和模块验证通过。分别去掉摘要、尝试号和短读判断的三份副本均触发预期失败。整合并发更新后，Skill 格式、链接、61 个场景和 1287 条标注通过。按流程复核 8 个问题，区分导入续传、成品上传、客户续传和撤权，跨区断电续写保留未命中。未安装或调用客户端 Skill。
+
+**清理**　测试实例和进程已退出，临时数据、改错副本、专用 Go 缓存和 SeaweedFS 下载包、二进制均已清理。未创建 Docker 资源或 JAR。
