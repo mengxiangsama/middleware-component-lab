@@ -73,3 +73,13 @@
 `DUMP` 不带截止时间，`RESTORE 0` 会变成长存键。恢复只对原本有期限的展示缓存，原子取原值与绝对毫秒截止，目标拒绝迟到包，并在不覆盖目标新缓存的前提下用 `ABSTTL` 保留原截止。提前撤券仍回权威版本；展示不能放行领券。
 
 [接入](../../labs/redis-promotion-cache-absttl/README.md) · [取值](../../labs/redis-promotion-cache-absttl/capture.lua) · [恢复](../../labs/redis-promotion-cache-absttl/restore.lua) · [双 Redis 断言](../../labs/redis-promotion-cache-absttl/verify.py)。同机两个真实进程核对到期、迟到和目标已有新值；未验集群或真实领券。
+
+<a id="lifecycle-global-quota"></a>
+
+## 同一活动停领重开，已发两张还能剩几张？
+
+**解决什么业务问题？** 三张券的活动已发两张，临时停领再重开。旧页面和旧后台指令可能晚到，不能把重开当重新发三张。
+
+**建议怎么使用？** 用同一活动根行锁住启停版本和总额度。不动原发放与会员计数；先查同一会员的成功请求，才用当前版本校验新请求。总额仍是三张就只留一张。若业务想独立再发一批，建新活动。如果只有缓存界面恢复问题，见[版本化展示](#campaign-cache)，它不能代替发券校验。
+
+运行 `sh labs/mysql-coupon-claim-quota/verify.sh --lifecycle`，见[依赖、运行和查账](../../labs/mysql-coupon-claim-quota/README.md#lifecycle-global-quota)与[真实争锁](../../labs/mysql-coupon-claim-quota/verify_lifecycle.py)。2026-12-21 在托管 Linux 用 MySQL 8.0.46 实测：停领提交拦新发、回滚允许新发，旧页面拒绝，重开只剩一张，争领后共三张且原请求回执未变。仅验证同库普通活动，未联调缓存、管理权限和实际调度。

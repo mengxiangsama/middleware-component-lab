@@ -3,6 +3,7 @@ set -eu
 case "${1:-}" in
     "") test "$#" -eq 0; entry=check.py ;;
     --validity) test "$#" -eq 1; entry=verify_validity.py ;;
+    --lifecycle) test "$#" -eq 1; entry=verify_lifecycle.py ;;
     --events) test "$#" -eq 1; entry=verify_events.py ;;
     --consent) test "$#" -eq 1; entry=verify_consent.py ;;
     --audience) test "$#" -eq 1; entry=verify_audience.py ;;

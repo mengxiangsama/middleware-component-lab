@@ -12009,5 +12009,19 @@
       "labs/seaweedfs-s3-multipart/verify_export.go",
       "labs/seaweedfs-s3-multipart/delivery_test.go"
     ]
+  },
+  {
+    "question": "同一发券活动已发两张、总量三张，暂停以后重开，旧页面和两个会员怎么争最后一张？",
+    "index_cues": [
+      "活动重开已发总量不清零",
+      "停领重开后争最后一张"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/verify_lifecycle.py"
+    ]
   }
 ]

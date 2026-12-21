@@ -199,3 +199,22 @@ PASS member/batch/epoch ((12, 23, 3), (16, 21, 1), (17, 21, 1)) issued=3 coupons
 只适用于可全量读取的小规模历史。圈人读取整个活动，发券锁读会员的全部事件，单活动写入串行。未接真实授权中心或消息队列，未验证上游漏发尾部事件、序号重置、自动修复冲突、归档清退、灾备回退或线上吞吐。
 
 参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)与 [RoaringBitmap 1.6.29](https://github.com/RoaringBitmap/RoaringBitmap/tree/1.6.29)。
+
+<a id="lifecycle-global-quota"></a>
+
+## 活动停领再重开，活动总额度应怎么续？
+
+**解决什么业务问题？** 一场活动总共发三张，停领前已发两张。重开时旧页面可能还在，请求和后台变更都可能晚到。把已发数清零会多发两张；用新版上限挡掉已成功的旧请求会让用户找不回自己的券。
+
+**建议怎么使用？** 如果只是同一活动临时停领，保留同一活动 ID、会员累计次数和原券台账，只推进活动版本。若业务要独立开新一轮、重新发一批额度，应创建不同活动，不覆盖原账。展示缓存只能减少读取，不决定能否发券。
+
+1. 使用原 [MySQL 表结构](schema.sql)，在活动根行加 `revision` 与 `accepting`（见[例程](verify_lifecycle.py)）。后台暂停与重开、新领请求都先锁该行。后台提交预期版本，旧操作拒绝；重开即便改额度也不能低于已发数，更不能重置已发和会员账。
+2. 领取先核对原请求与当前登录会员。原请求成功过就只读回原券；同请求换会员拒绝。新请求必须同时匹配当前版本和可领状态，再走原事务的每人限领与总量账。状态、额度、会员计数和回执的提交顺序以数据库锁为准；任何绕开这条流程的旧发券入口都必须先迁移。
+3. 回滚后允许按原号重试。收到过期版本时刷新活动规则并由用户确认，不替用户自动接受变更。已发券的可用性、有效期和撤销另管。后台版本是并发门槛，不代替操作权限与审批。
+
+```sh
+sh labs/mysql-coupon-claim-quota/verify.sh --lifecycle
+sh labs/mysql-coupon-claim-quota/verify.sh
+```
+
+2026-12-21，托管 Linux x86_64、MySQL 8.0.46、Python 3.12.16、PyMySQL 1.1.2。由独立连接在 `performance_schema.data_lock_waits` 确认真实等锁：停领先提交，等待中的新请求被拒；停领回滚，仍发原号。旧页面、过时的后台指令及把上限改到低于两张都被拒。重开后两个会员争最后一张，只有一人成券，活动、会员与原券台账一致，最终共 3 张。已成功请求停领及售罄后均查回原券。未接实际缓存、自然定时停领、跨库、管理权限或压测。[MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
