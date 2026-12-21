@@ -7425,3 +7425,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　托管 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。运行 `sh labs/mysql-coupon-claim-quota/verify.sh --lifecycle` 及原入口回归。独立观察连接确认真实 InnoDB 等锁。停领提交拦新发，回滚后等待请求可领；旧页面和后台旧版拒绝，重开后两名会员争最后一张，最终三张，原券重放不再扣配额。另拒绝缩总量到低于已发数。仅测试普通活动、单库合成数据，未接 Redis/Memcached、真实管理权限或实际调度。
 
 **Skill、清理与发布**　格式、项目发现正反检查、61 场景与 1292 条检索案例通过，无客户端模型调用。临时 MySQL 已退出，数据库、解包、依赖与本轮下载删除；无 Docker、无新增 JAR，未动共享缓存。为验证通过内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/efe65d5a8e7355d3567c217935db2ceef480d289)。
+
+## 2026-12-21 12:00（北京时间，Mac）· 发货成功率能否跨集群合计？
+
+**选题与新增价值**　已有[逐集群读数](scenarios/shipment-success-ratio.md#cluster-ratio)能排查同名进程，却无法区分整侧漏登和空闲。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab2f0b573f8ac8d96be1e4545803b964a22cf0e2)按独立路由配置核对[同仓汇总范围](scenarios/shipment-success-ratio.md#rollup)，保留各集群读数。每条计数先取速率，再按仓汇总尝试量。没有独立范围时只建议看分集群结果。
+
+**实测**　macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。[固定序列](../labs/prometheus-shipment-ratio-coverage/rollup.test.yml)核对 98/98 和 1/2 合计 99%、全空闲无比例、全失败 0。只检查成员会漏掉额外集群单独留下的名单时间，修复后第 17、18 分钟停显，第 19 分钟恢复。[回环实抓](../labs/prometheus-shipment-ratio-coverage/README.md#rollup)最后东仓约 99%，西仓一侧空闲仍为 80%。整侧漏登、同数错配或范围过期时该仓留空，范围源返回 503 时所有合计消失，修复后恢复。仅一台 Prometheus 抓取合成端点，未测真实控制面、三个来源共同漏登或按单去重。
+
+**回归、检索与清理**　20 条规则检查、5 份发货规则样例、7 份订单规则样例通过。复跑分类漏报、计数冻结、名单和跨集群隔离实抓。保留并发领券活动更新，合并后核对 Skill 格式、链接、61 个场景和 1296 条标注。按检索流程演练 9 个问题，另核对跨监控实例按单去重仍为缺口。未安装或调用客户端 Skill。本轮实例已退出，临时 TSDB、下载包和二进制已清理，未创建 Docker 资源或 JAR。
