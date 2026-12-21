@@ -75,16 +75,24 @@ abstract class ValkeyFixture {
             try (var socket = new Socket()) {
                 socket.connect(new InetSocketAddress(HOST, port), 400);
                 socket.setSoTimeout(400);
-                socket.getOutputStream().write("PING\r\n".getBytes(US_ASCII));
+                // The port was released before spawn. Check ownership before writing any test policy.
+                socket.getOutputStream().write("INFO server\r\n".getBytes(US_ASCII));
                 var reply = new BufferedReader(new InputStreamReader(socket.getInputStream(), US_ASCII));
-                if ("+PONG".equals(reply.readLine())) {
-                    return;
+                var header = reply.readLine();
+                if (header != null && header.startsWith("$")) {
+                    for (String line; (line = reply.readLine()) != null && !line.isEmpty();) {
+                        if (line.startsWith("process_id:")) {
+                            if (server.isAlive() && line.equals("process_id:" + server.pid())) return;
+                            throw new IllegalStateException("Unexpected process on the test port");
+                        }
+                    }
                 }
+                throw new IllegalStateException("Cannot verify Valkey process on the test port");
             } catch (IOException notReady) {
                 Thread.sleep(100);
             }
         }
-        throw new IllegalStateException("Valkey did not answer PING\n" + Files.readString(log));
+        throw new IllegalStateException("Valkey did not become ready\n" + Files.readString(log));
     }
 
     static void stop(Process process) throws InterruptedException {

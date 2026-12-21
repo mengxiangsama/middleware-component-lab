@@ -4,6 +4,10 @@
 
 ## NGINX
 
+### 按次收费的查价请求避免主备各收一笔
+
+[一次授权与主备切换](../scenarios/quote-request-quota.md#proxy-attempt)对比一条访问中的两次尝试和两次独立授权。若备站接收也收费，在计费路径关闭透明切备，应用重试时再申请。[NGINX、HttpClient、Redisson 与 Valkey 联调](../../labs/redisson-shared-rate/README.md#proxy-attempt)
+
 ### 结算页放弃询价时停止两仓查询
 
 [两仓运费与代理取消](../scenarios/carrier-quote-deadline.md#proxy-abort)对照客户端主动放弃、代理先超时和业务先到期。用[真实 NGINX、Node.js 和 Go 联调](../../labs/go-errgroup-warehouse-cancel/README.md#proxy-abort)检查代理如何处理断开，以及为何两种超时都能写出相同的 504 日志。

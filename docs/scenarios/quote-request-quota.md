@@ -8,6 +8,7 @@
 | --- | --- |
 | 多个入口共用供应商账号，要求固定窗口内同时检查总量和单店上限 | [Redisson + Valkey 双层限流](../../labs/redisson-shared-rate/README.md#account-and-shop)。拒绝时两边都不扣，需要共享存储、准确时钟和统一策略。门店上限不能保证每家都有保底份额。 |
 | 准入没有超限，供应商却多收到一次请求 | [授权后的单次发送](#outbound-attempt)。限制底层 HTTP 重发。应用要重试时重新申请，断连可能拿不到报价。 |
+| 客户端已关重试，代理只记一次成功，主备却分别计次 | [核对 NGINX 切备](#proxy-attempt)。按尝试收费时关闭该路径的透明切换，显式重试再申请。 |
 | 一个账号要让指定门店晚到时也有机会查价 | [固定窗为一家店保底](#reserved-shop)。只保留它尚未使用的次数。未用的份额会闲置，不能保证成功报价。 |
 | 账号和门店均按本方任意连续 60 秒限次 | [共享滑动窗口](#rolling-quota)逐次到期，不会在跨分钟时清空用量。适合每个账号配额较小的情况，需保存并遍历最近的授权。 |
 | 只需要各实例共用一个总量 | [同名 RRateLimiter](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/SharedRateTest.java) 使用 `OVERALL`，初始化后共享许可。无需自己维护两级计数，未证明按供应商整分钟重置。 |
@@ -90,3 +91,14 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 - 先选固定窗、滑动窗或保底策略。将策略对象交给 `SupplierQuotes`，每次调用 `quote(verifiedShopId)` 内部申请一次，外面不要再领。只有放行才访问供应商。门店身份取自已验证上下文。
 - 断连返回 502，保留已用次数。允许再试且还有时间时，再调用一次走完整准入流程。换入口仍用同一账号。额度用完返回 429，额度存储异常返回 503 并停止转发。供应商本身返回 503 则已经占用一次。
 - [依赖](../../labs/redisson-shared-rate/pom.xml) · [断连、跨入口重试与重定向断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java) · [复现命令和三处计数](../../labs/redisson-shared-rate/README.md#outbound-attempt)。2026-12-20，macOS arm64、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5。JDK 17.0.16 复现原路径多发，修复后在 JDK 17.0.16 和 21.0.5 都只收到两次。合成供应商与两个入口同机直连，未验代理重试、真实账单或按请求号去重。
+
+<a id="proxy-attempt"></a>
+## 客户端已关重试，为什么询价主备各收到一笔？
+
+**解决什么业务问题？** 门店只占用一次共享额度，代理也只记了一条 200，供应商主站和备站却都收到了询价。主站收到后在响应头之前断开，NGINX 默认可能把同一个 GET 再交给备站。先把一条访问中的上游地址、状态序列和供应商实收记录对齐。
+
+**建议怎么使用？** 按每次尝试收费且出站经过 NGINX 主备时，在[客户端限制重发](#outbound-attempt)的基础上，仅在计费路径的 `location` 加入[关闭切备的配置](../../labs/redisson-shared-rate/src/test/resources/supplier-attempt.conf)。代价是这次断连会直接失败。直连只需查客户端。若允许额外尝试、优先拿到结果，可考虑[有界只读回退](../../labs/nginx-stock-read-fallback/README.md)，库存实验不验证询价扣次。
+
+- [SupplierQuotes](../../labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java) 指向代理。两个入口共用账号和固定窗策略，Redisson 调 Valkey 脚本同时核对总量与单店额度。502 后不退额，允许再试且有剩余时间时，换入口也要重新调用 `quote`。429 等待额度恢复，策略缺失的 503 须核对配置后再开放。
+- [依赖、命令、日志与证据](../../labs/redisson-shared-rate/README.md#proxy-attempt) · [主备接收与共享计数断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java)。仓库根目录设置 `NGINX_BIN` 和 `VALKEY_SERVER` 后运行 `./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml -Dtest=ProxyQuotaIT clean verify`。
+- 2026-12-21，macOS arm64，JDK 17.0.16 / 21.0.5、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5、NGINX 1.28.0。默认一次授权得到一条 `502, 200` 上游序列，主备各收一次。关闭切备后，两次授权对应两条独立访问，先 502 再 200。随后两次 429 及一次缺策略 503 均未进入代理。仅验同 JVM 两个客户端、一跳代理和回环合成主备，未验证真实账单、多级重试或按收包时刻严格限额。

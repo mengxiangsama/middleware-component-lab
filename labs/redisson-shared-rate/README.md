@@ -1,6 +1,6 @@
 # Redisson + Valkey 跨实例共享报价接口额度
 
-只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。若[额度扣两次但供应商收到三次](#outbound-attempt)，还要核对 HTTP 自动重试。
+只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。若[额度扣两次但供应商收到三次](#outbound-attempt)，还要核对 HTTP 自动重试。经代理后[主备各收一笔](#proxy-attempt)时，再检查同一请求的上游尝试次数。
 
 ## 适用场景
 
@@ -329,3 +329,50 @@ WIRE reply: oversized=502 then supplier=503; C=429 granted=2 supplier=2
 在两次额度用尽的用例里，A 换入口再试被拒，供应商实收保持 2。三次额度的独立用例允许 A 显式重试一次，随后 B 被拒。在进程退出前，断言分别核对网关 `entries`、等价于 `HMGET quote:fixed:{vendor} total shop:A copy:A` 的计数和源站 `hits`。现场排查还要按账号、同一窗口和尝试号对照代理及供应商日志。授权后进程退出会少发，反向代理或请求方重试也可能再发。单跳测试未证明真实收包窗口、计费结果或跨系统恰好一次。
 
 参考 [OpenJDK 17.0.16 的 MultiExchange](https://github.com/openjdk/jdk17u/blob/jdk-17.0.16%2B8/src/java.net.http/share/classes/jdk/internal/net/http/MultiExchange.java)、[Apache HttpClientBuilder](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/impl/classic/HttpClientBuilder.html)、[经典客户端示例](https://hc.apache.org/httpcomponents-client-5.6.x/examples.html)和 [Valkey EVAL](https://valkey.io/commands/eval/)。
+
+<a id="proxy-attempt"></a>
+## 客户端只发一次，为什么主备供应商都记了一笔？
+
+**解决什么业务问题？** 供应商按收到的询价 GET 计次。主站收到请求后在返回响应头前断开，备站却返回成功。一次授权、一次代理访问和最终的 200 都可能掩盖第二次上游尝试。
+
+**建议怎么使用？** 先确认真实链路和计费方式。直连时按[客户端单次发送](#outbound-attempt)处理。若出站还经过有主备节点的 NGINX，且第二次尝试也要领额，在该计费路径的 `location` 内加入[配置片段](src/test/resources/supplier-attempt.conf)。保留应用的重试和跳转限制。允许透明切备、无需逐次授权的只读请求可以保留回退能力。
+
+```nginx
+# 放在现有的供应商代理 location 中，替换该处原有的同名指令
+proxy_next_upstream off;
+```
+
+[默认条件](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream)含 `error timeout`。此处触发切备的是读响应头时的连接错误。日志里首个 502 由代理记录，主站没有发出 HTTP 502。显式关闭后，这次请求可能直接失败。该指令只约束这一跳处理同一请求时换上游的行为，后续独立请求仍可选择其他健康节点。
+
+### 接入与失败处理
+
+1. 按[出站接入](#outbound-attempt)配置 [Redisson 4.8.0 和 Apache HttpClient 5.6.5](pom.xml)。仅对新建的隔离账号初始化 `HSET quote:policy:{vendor} rule v2:60:2:2 through 0`，自然分钟内账号和单店各限两次。既有账号保留账本，不能重置用量。
+2. 把 [SupplierQuotes](src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java) 的可信基址指向代理。各入口传入已认证的门店，每次 `quote` 内只申请一次。[Lua 脚本](src/main/resources/quote-quota.lua)在 Valkey 里同时核对账号和店铺。切换应用实例或并发抢最后一份时仍共用该账号，不能绕过准入直试备站。
+3. 收到代理 502 时保留原扣次，不能凭错误页认定主站没收到。只有业务允许重复计费且仍有时间时才再次调用 `quote`。限额用完按 429 的等待时间再竞争，策略缺失则停止转发并核对持久策略和现有计数，勿自行补发。涉及扣款等有副作用的操作另需上游幂等或查单。
+4. 对照[上游地址和状态序列](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#var_upstream_addr)、授权记录和供应商独立接收凭证。仅有代理日志时无法证明对方入账多少。排查时还要检查其他代理、内部跳转和应用外层重试。
+
+### 复现与核对
+
+在仓库根目录使用 JDK 17 或 21，指定两个本机二进制文件的绝对路径。[联调用例](src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java)分别启动临时单节点、一个前台 NGINX 进程和两个合成 HTTP 服务，均监听回环地址。临时前缀隔离配置、日志和[临时文件](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_body_temp_path)，使用包含默认代理、FastCGI、uWSGI 和 SCGI 模块的构建。[Valkey 测试夹具](src/test/java/io/github/middlewarelab/redisson/ValkeyFixture.java)在写策略前核对 [INFO server](https://valkey.io/commands/info/) 的进程号。无需配置已有实例。
+
+```sh
+export VALKEY_SERVER=/absolute/path/to/valkey-server
+export NGINX_BIN=/absolute/path/to/nginx
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml -Dtest=ProxyQuotaIT clean verify
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
+```
+
+第一条 Maven 命令显式选择代理联调。第二条仅跑原模块的常规测试。依赖已缓存时两条均可加 `-o`。本次从 Valkey 8.1.12 源码目录执行 `make -C src -j3 MALLOC=libc BUILD_TLS=no OPT=-O1 valkey-server`，从 NGINX `release-1.28.0` 源码目录执行 `auto/configure --without-http_rewrite_module --without-http_gzip_module && make -j3`，分别使用 `src/valkey-server` 和 `objs/nginx`，无需全局安装。
+
+2026-12-21，macOS 26.5 arm64、Maven 3.9.11、Valkey 8.1.12、NGINX 1.28.0，JDK 17.0.16 和 21.0.5 各通过两个联调用例。JDK 17.0.16 常规回归 28 项通过。按下列两行核对输出，顺序不限。
+
+```text
+PROXY default grants=1 proxy=1 primary=1 backup=1 status=200
+PROXY off grants=2 proxy=2 primary=2 backup=0 status=502,200,429,429,503
+```
+
+- 默认组只有一条访问，`$upstream_status` 为 `502, 200`，两个地址依次对应主、备，各收到一次 `/A`。Valkey 的 `total`、`shop:A` 与 `copy:A` 都是 1。
+- 关闭切备组第一次只到主站，返回 502 时三项仍为 1。另一客户端重新领额后成功，三项变为 2。A 店和 B 店分别被门店、账号上限拒绝，再移除测试策略得到 503。后三次完整计数哈希保持不变，日志总共两条，每条只有一个地址。
+- 为便于核对，夹具用 `max_fails=0` 让下一次独立请求仍选主站。两个客户端在同一 JVM，未验跨机故障切换、多层代理、真实计费、供应商按请求号去重或按实际收包时间严格限额。
+
+[NGINX 上游处理源码](https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_upstream.c) · [官方切备测试](https://github.com/nginx/nginx-tests/blob/master/proxy_next_upstream.t) · [Valkey 版本](https://github.com/valkey-io/valkey/blob/8.1.12/src/version.h) · [EVAL](https://valkey.io/commands/eval/) · [Redisson 脚本测试](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [HttpClientBuilder](https://hc.apache.org/httpcomponents-client-5.6.x/current/httpclient5/apidocs/org/apache/hc/client5/http/impl/classic/HttpClientBuilder.html)

@@ -12793,5 +12793,53 @@
       "labs/prometheus-shipment-ratio-coverage/verify_counter_values.py",
       "labs/prometheus-shipment-ratio-coverage/rules.yml"
     ]
+  },
+  {
+    "question": "门店查价的 Java 客户端已经关了重试，为什么只用一份额度，主站和备站却各收一笔？",
+    "index_cues": [
+      "查价关了客户端重试主备各收一笔"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java"
+    ]
+  },
+  {
+    "question": "按次收费的供应商询价，主站接收后断开，怎样避免网关偷偷再问备站？",
+    "index_cues": [
+      "按次收费询价关闭代理切备"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/src/test/resources/supplier-attempt.conf"
+    ]
+  },
+  {
+    "question": "询价经代理返回 502，换服务实例补查还要再用一份额度吗？",
+    "index_cues": [
+      "询价代理502换实例补查重新扣额"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java"
+    ]
+  },
+  {
+    "question": "共享报价次数耗尽或策略丢失时，怎样确认被拒绝的查询没有继续发到代理？",
+    "index_cues": [
+      "查价额度拒绝不进代理"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java"
+    ]
   }
 ]
