@@ -7489,3 +7489,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.5.0。[命令与关键输出](../labs/duckdb-shipment-csv-rejects/README.md#zero-release) · [发布逻辑](../labs/duckdb-shipment-csv-rejects/manifest.py) · [退出恢复断言](../labs/duckdb-shipment-csv-rejects/verify_zero.py)。合成 CSV 与封账输入，真实文件库。提交前退出仍见第 1 版 1 票。提交后直接退出，按明细仍会读到旧版，按回执正确读到第 2 版 0 票。原证重试不增行，复用审批号被拒。第 3 版 4 票 11 件不受迟到零票影响。只测单发布者新库，未验审批来源、旧库迁移、并发写入、掉电或实际交运。
 
 **回归、检索与清理**　最小调用、总量检查、逐票核对和零票测试通过，脚本均回归普通与优化模式。Skill 格式和链接检查通过，61 个场景、1314 条检索标注通过。按流程抽查 10 个问题，另确认仅有总件数不能证明逐票归属。未安装或调用客户端 Skill。进程已退出，CSV、文件库、对照副本、虚拟环境和安装包已清理，未创建 Docker 资源或 JAR。
+
+## 2026-12-21 16:00（北京时间，Mac）· 换地址取消旧询价，同连接的另一笔运费还能拿到吗？
+
+**选题与价值**　原有[断开直连](scenarios/carrier-quote-deadline.md#required-quotes)只证明关闭 TCP 后两仓可收到取消。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f82d345db9b174ddfab210965630a469fea67c06)沿用结算入口和 errgroup，补验[同一 HTTP/2 连接上两笔并发结算的取消范围](scenarios/carrier-quote-deadline.md#http2-isolation)，并用真实连接数排除靠重连恢复的情况。
+
+**实测**　macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。[命令与输出](../labs/go-errgroup-warehouse-cancel/README.md#http2-isolation) · [请求与连接断言](../labs/go-errgroup-warehouse-cancel/http2_test.go)。两跳 TLS 各一条连接，分别承载 3、6 次请求。两笔共四个仓库请求都在途，调用方取消旧询价只停旧单两仓。另一组旧单西仓缺价，结算返回 502，只有旧东仓观察到取消。两组的并发询价均得 10100 分，重查 5300 分。合成报价，未测 HTTP/2 代理、浏览器、跨机或实际计费。
+
+**回归、检索与清理**　两组各做 25 次竞态检测。直连全套、独立的 Node.js 22.16.0 经 NGINX 1.28.0 的 HTTP/1.1 回归、两套 vet 和竞态检测通过。五个独立错误副本均被断言捕获。Skill 格式与链接、61 个场景和 1318 条标注通过，演练 10 个问题，另核对取消不能保证免计费。未安装或调用客户端 Skill。进程均已退出，临时工具链、私有依赖与构建缓存、对照副本及测试目录已清，未新增 Docker 资源或 JAR。
