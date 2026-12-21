@@ -7409,3 +7409,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　托管 Linux x86_64，Python 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46。运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --published`（普通及 Python 优化模式）和 `--refund-time` 回归。更正在汇总和明细之间提交，版 1 保留原 `CHECK_REFUND` 和一条异常；同截止版 2 的净累计 99 / 299 / 799 分、旧版不变。写版本后失败的事务整体回滚，同号异内容和旧基线拒绝。未验真实渠道、审批、BI 或归档容量及访问权限。
 
 **Skill、清理与发布**　格式、项目正反发现和 61 场景 / 1288 检索案例通过，未调用客户端模型。MySQL 进程退出，临时库、解包、依赖和本轮下载已清理；无 Docker 或新增 JAR，未动共享缓存。为已验证内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0e6ea4c8c28e00f3ae909a18b2c6e02f1f5e802a)。
+
+## 2026-12-21 11:00（北京时间，Mac）· 读取私有报表期间撤权又重授，能否发布或交付旧文件？
+
+**选题与新增价值**　[同库小报表](scenarios/shipment-export-filter.md#export-grant-epoch)已验证授权变化，[分段上传](scenarios/shipment-header-pagination.md#multipart-completion)已验证原件。两者之间缺少对象读取时权限或上传尝试改变的验证。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8a53ccea15f3e6f5d9dd60f74271bf9407a432f3)加入[单机条件发布与交付复核](scenarios/shipment-export-filter.md#private-export)，复用服务端原件检查，避免长时间读对象占住授权事务。
+
+**真实联调**　macOS 26.5 arm64、Go 1.24.2、SeaweedFS 4.56、AWS SDK S3 1.95.0、go-sqlite3 1.14.33 和 SQLite 3.51.1。按[运行命令](../labs/seaweedfs-s3-multipart/README.md#private-export)启用 `exportgate`。两个发布者同时复核第二次上传，只有一次改变状态。[测试](../labs/seaweedfs-s3-multipart/delivery_test.go)在真实 GET 读取中让另一连接撤权并重授，代号从 1 变为 3。旧任务不能发布或重新下载，新任务能交付 50 万票、5,500,015 字节。匿名读取返回 403，错范围、授权库关闭、等长换件均未交付。先前已交出的句柄仍能读。仅用本机合成账号与 CSV，未验证真实身份源、下载网关或跨机回档。
+
+**回归、检索与清理**　单项和连续两次运行、默认入口、带标签全包竞态检测、模块验证及 `go vet` 通过。分别去掉授权代号、发布授权条件、尝试号和交付前复核的四份副本均触发预期失败。整合并发的净 LTV 更新后，Skill 格式、链接、61 个场景与 1291 条标注通过。按流程复核 8 个问题，覆盖小文件、对象核对、下载续传和历史净 LTV。未安装或调用客户端 Skill。实例已退出，临时数据库、对象、下载包、改错副本和专用 Go 缓存已清理。未创建 Docker 资源或 JAR。
