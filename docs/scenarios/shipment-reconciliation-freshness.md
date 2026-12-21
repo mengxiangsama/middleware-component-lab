@@ -15,6 +15,7 @@
 | 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
 | 同一班只换版本，旧结果仍显示零单 | [排班换版与采集清单交接](#schedule-handover) | 同一窗口内逐仓核对版本，清单与账本不一致时隐藏该仓班次结果 |
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
+| 按档位算运费，总额相符仍可能漏票或免错单 | [独立出库清单与费率核对](#freight-manifest) | SQLite 单库、固定计价版本、非空清单，另有[已计价账单的逐票关联](#fee-positional-join) |
 
 ## 只看最近一次结果时的接入和验收
 
@@ -168,6 +169,18 @@ Go 的 `Ticker.Stop` 不会关闭通道。把停机事件传给可取消的 cont
 
 ## SQLite 运费一票匹配两条却没报错，缺费率也显示免费，怎么封账？
 
-SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESCE 把缺价当免运费。对已固定账期、币种和来源版本的费率，按承运账户与服务档位逐票数右表主键，必须恰好匹配一条才发布。同一写事务换版，任一写入失败保留旧报表。若两份文件本来按票对接，另见[按运单关联承运账单](#fee-positional-join)，不要用费率键替代运单身份。
+SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESCE 把缺价当免运费。对已固定账期、币种和来源版本的费率，先[确认运单齐全、档位正确](#freight-manifest)，再按承运账户与服务档位逐票统计右表主键，必须恰好匹配一条才发布。同一写事务换版，任一写入失败保留旧报表。若两份文件本来按票对接，另见[按运单关联承运账单](#fee-positional-join)，不要用费率键替代运单身份。
 
-[接入与验证范围](../../labs/sqlite-freight-rate-cardinality/README.md) · [实际断言](../../labs/sqlite-freight-rate-cardinality/verify.py)。SQLite 3.55.0 实测：一票两价、另一票缺价均拦截，写到第三票失败整批回滚；修正后按票发布 900/0/400 分，自提零价不受影响。仅在本地隔离库测试。
+[接入与验证范围](../../labs/sqlite-freight-rate-cardinality/README.md) · [实际断言](../../labs/sqlite-freight-rate-cardinality/verify.py)。2026-12-20，SQLite 3.55.0 实测，一票两价、另一票缺价均拦截，写到第三票失败整批回滚；修正后按票发布 900/0/400 分，自提零价不受影响。仅在本地隔离库测试。
+
+<a id="freight-manifest"></a>
+
+## 每票只匹配一条费率，为什么免单仍会记到别的运单？
+
+**解决什么业务问题？** 三票分别为 900、0、400 分。出库端漏传免费自提票或互换后两票的档位，总额仍是 1300 分。若只在收到的票上查费率，两种情况都会通过，整批漏传还可能清空上版。
+
+**建议怎么使用？** 按账户和服务档位套价时，在[逐票费率检查](#sqlite-freight-rate-cardinality)前增加独立出库清单。固定一个账期、币种和费率版本，从出库方取得已核准的非空清单。只拿到待验表时无法判断漏票，应暂缓发布。已有逐票金额时按[账单关联](#fee-positional-join)核对。只有表头且确需发布零票的 CSV 另查[独立封账回执](shipment-file-import.md#csv-zero-release)。
+
+- 导入完成后，在任务报成功前调用 [replace_report(db, manifest)](../../labs/sqlite-freight-rate-cardinality/freight.py)。按承运账户、文本运单号和档位比对双向差异，再按账户与运单查重复。两个账户各有 `0007` 时分别计费，同一账户的 `7` 和 `0007` 也保留两行。
+- SQLite 在同一写事务内核对清单和费率、替换明细并回读。缺票、多票、档位错位或写入不全都保留旧版。遇锁释放后重新核对整批。回执丢失先重开库核对同批明细，不能据此推断其他版本是否已发布。
+- [建表、运行和结果](../../labs/sqlite-freight-rate-cardinality/README.md#freight-manifest) · [文件库断言](../../labs/sqlite-freight-rate-cardinality/verify_manifest.py)。运行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_manifest.py`。2026-12-21，macOS arm64、CPython 3.13.7、SQLite 3.50.4，12 项通过。拦下少票、同数同额错档及空批，双连接验证提交遇读锁回滚，进程中断后区分旧版与已提交新版。未验证清单来源、双方共同漏票、跨批防回退及真实承运账单。

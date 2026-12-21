@@ -222,6 +222,7 @@
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | Canal 空目录启动漏掉停机发货，有旧位点备份能不能补回 | [先对账再从备份恢复](../../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta) | 限同源、同 destination、日志仍可读；队列从未收到该 ID 时不要重置消费组。 |
 | Canal 位点备份截断，准备拿旧备份重启 | [先验备份与源、再决定是否启动](../../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta) | 不等于空目录对照或队列位点回退；没有独立可信清单不称已可安全恢复。 |
+| 运费合计对了仍漏自提票、免单记错运单、跨账户同号或空批清表 | [出库清单与套价](../../../docs/scenarios/shipment-reconciliation-freshness.md#freight-manifest) | 先看来源是按档位套价，还是[承运账单已给逐票金额](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-positional-join)。套价前核对清单和档位。双方共同漏票、费率版本真实性、真实扣费或冲正均未验。 |
 | 对账改班只换版本，旧零还在，监控怎么认新版欠报 | [改班清单与监控交接](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover) | 先区分网关读数、当前有效计划与历史截止审计。清单和账本不一致时查计划告警，对齐后看欠报数及到期回执。只查库可用[排班切换](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-cutover)。跨日自动切窗和双端一起回退未验。 |
 | 发货换机后在线数未变，旧进程仍在抓取，250 毫秒达标率能信吗 | [耗时名单交接](../../../docs/scenarios/shipment-latency-slo.md#roster-handoff) | 对照接单名单和采集窗口。关心成功、失败占比则查[发货成功率](../../../docs/scenarios/shipment-success-ratio.md)。 |
 | 发货 P95 取平均、两个仓桶边界不同、250 毫秒达标率消失 | [发货调用耗时](../../../docs/scenarios/shipment-latency-slo.md) | 算 P95 要可合并的分布。只核对期限可看共同阈值。成功与失败分类查发货成功率，限制结算页等待时长查承运商询价。 |

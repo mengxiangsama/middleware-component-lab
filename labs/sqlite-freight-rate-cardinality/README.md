@@ -1,35 +1,84 @@
-# SQLite 运费费率：一个包裹必须匹配一条费率
+# SQLite 运费封账，先核对出库清单，再逐票套价
 
-**解决什么问题：** 仓库离线对账按承运账户和服务档位取整分费率。费率 CSV 多一行时，SQLite 的标量子查询直接取第一行；缺行时返回 NULL，外层一旦转成 0 就和真实免运费混在一起。封账前要能指出哪票缺价、哪票有多个价格。
+**解决什么业务问题？** 三票运费 900、0、400 分。漏掉免费自提的一票，总额仍是 1300 分。即使票数也对，互换后两票的服务档位仍会让免单落到错误的运单。单看费率是否唯一，甚至可能把整批漏传当作没有异常，清空上一版。
 
-**怎么用：** 将当前账期、币种和来源版本的费率先入暂存表。逐票按承运账户和服务档位左连接，数右表非空主键。匹配数不是 1 时整批拒绝并保留旧报表；没有异常时，才在同一写事务替换报表。
+**建议怎么使用？** 仓库按承运账户和服务档位计价时，先用独立封账清单核对每个账户的文本运单及其服务档位，再要求每票恰好命中一条费率。两步都通过才在同一事务换版。如果承运商已按票给出费用，改用[逐票挂账](../duckdb-freight-positional-join/README.md)。[比较对账方案](../../docs/scenarios/shipment-reconciliation-freshness.md#freight-manifest)
 
-## 最小接入
+<a id="freight-manifest"></a>
 
-依赖 Python 3 自带的 SQLite 驱动（脚本使用 SQLite 3.37+ 的 STRICT 表），无需服务或配置文件。将源快照先写入暂存，运单号按字符串绑定，`cents` 使用非空整数。查询的关键部分：
+## 哪些输入可以发布
+
+适合能在内存里核对的小批次。一个本地库只处理同一账期、币种、计价规则版本的一批非空运单。上游先核准范围并完成入库。用 Python 3.11+ 和 SQLite 3.37+，无需额外包。
+
+1. 在新库按 [freight.py 的 SCHEMA](freight.py) 建表。出库方单独提供 `(account, tracking, service)` 三元组清单，不能从待验的 `shipment` 反查生成。独立清单必须非空，每个账户内运单号唯一，三列都用非空文本。两个账户可各有 `0007`，同账户的 `0007` 与 `7` 分开记。
+2. 在导入端完整提交 `shipment` 和 `staged_rate`。出库暂存保留重复行，不做覆盖或预去重。[STRICT 表的 ANY](https://www.sqlite.org/stricttables.html) 保留输入类型。传入数字运单不会和文本运单相等。费率表按账户和档位接收文本键，费用是非负整数分。某票有两条相同零价也要拒绝。费率应用条件更复杂时先按合同筛出本批有效的行。
+3. 在生成报表、标记本班成功之前，用独占的空闲连接调用 `replace_report(db, manifest)`。采用 `isolation_level=None` 和显式 SQL 事务。成功返回后，读 `published` 核对账户、运单、档位和分值。失败时保留上版，不刷新成功时间。
+
+旧示例只用 `tracking` 作主键。升级时调用方须传清单，并按 `(account, tracking)` 读取。旧报表只有运单号和金额，无法推回账户与档位。先用原始资料在新库重建并核对，保留旧版待确认，不能把新表定义直接套在旧库上。本例没有执行在线迁移。
+
+### 事务内的核对顺序
+
+| 检查点 | 拦截条件与处理 |
+| --- | --- |
+| `manifest` | 独立清单为空、错类型、空白或重复键时，先找出库方核实。双方都空也拒绝。确需发布零票时，另见 [DuckDB 零票回执](../../docs/scenarios/shipment-file-import.md#csv-zero-release)，其验证范围是 CSV 发布。 |
+| `coverage` | [BEGIN IMMEDIATE](https://www.sqlite.org/lang_transaction.html) 后，把清单装入连接私有临时表。用[双向 EXCEPT](https://www.sqlite.org/lang_select.html) 核对三列。档位错位同时报告缺少和多出的三元组。集合比较会去重，另按账户与运单检查重复。 |
+| `rates` | 在同一事务内用账户和档位左连接，用 `COUNT(r.line_id)` 逐票统计右表非空主键。只在恰好一条时取金额。零条是缺价，命中一条 0 分才是免费。 |
+| 写入与提交 | 整批换版，提交前逐行回读，拦截静默漏写。异常回滚。库内读者在本例的写入间隙仍读到旧版。 |
+
+`Rejected.stage` 和 `details` 给出核查位置。修正后整批重跑。遇到 `SQLITE_BUSY`，本例立即返回数据库异常，调用端应限次退避，重新确认输入仍是同一已封批次后再从头核对。不要复用等待前算出的金额。提交回执丢失时先重连查 `published`，同一输入重跑结果相同。这里没有持久版本回执，不能靠现有明细证明哪个批次成功，也不能让过期批次自动重试覆盖新版本。
+
+## 运行与核对
+
+在仓库根目录运行。[费率回归](verify.py)用内存库，[清单、读写竞争和进程中断验证](verify_manifest.py)每项新建临时文件库，结束后移除。
+
+```sh
+python3 -B labs/sqlite-freight-rate-cardinality/verify.py
+python3 -B labs/sqlite-freight-rate-cardinality/verify_manifest.py
+python3 -B -O labs/sqlite-freight-rate-cardinality/verify.py
+python3 -B -O labs/sqlite-freight-rate-cardinality/verify_manifest.py
+```
+
+复用示例的合成出库清单与修正后费率，观察漏票、保留旧版和补齐后发布。
+
+```sh
+(
+  cd labs/sqlite-freight-rate-cardinality || exit 1
+  python3 -B - <<'DEMO'
+import sqlite3
+from contextlib import closing
+from freight import SCHEMA, Rejected, report, replace_report
+from verify import SEED, CORRECT, MANIFEST
+
+with closing(sqlite3.connect(":memory:", isolation_level=None)) as db:
+    db.executescript(SCHEMA + SEED + CORRECT)
+    db.execute("DELETE FROM shipment WHERE tracking='0008'")
+    try:
+        replace_report(db, MANIFEST)
+    except Rejected as err:
+        print(err.stage, err.details)
+    print("kept", report(db))
+    db.execute("INSERT INTO shipment VALUES ('west','0008','pickup')")
+    replace_report(db, MANIFEST)
+    print("released", report(db))
+DEMO
+)
+```
+
+应输出 `coverage [('missing', 'west', '0008', 'pickup')]`。`kept` 的三笔金额为 1200、0、300 分。`released` 为 900、0、400 分，其中 `west/0008` 仍为自提 0 分。文件库可在新连接上核对以下结果。
 
 ```sql
-SELECT s.tracking, COUNT(r.line_id) AS matches,
-       CASE WHEN COUNT(r.line_id) = 1 THEN MIN(r.cents) END AS cents
-FROM shipment AS s
-LEFT JOIN staged_rate AS r
-  ON r.account = s.account AND r.service = s.service
-GROUP BY s.tracking;
+SELECT account, tracking, service, cents
+FROM published ORDER BY account, tracking;
 ```
 
-不要用 `COUNT(*)`，它会数到左连接为未匹配运单生成的空行。这里的 `MIN` 只在已证实恰好一条时取值，不是多价择低。同金额重复输入仍算待核查。若来源允许同键多条明细，先定义该账期的有效行或聚合规则，再做唯一性核对。
+## 验证证据
 
-SQLite 负责读同一份本地输入和原子换版；发布器先检查匹配数，再删除旧明细并写新明细，失败回滚。调用方必须在事务外调用本例的发布方法，验收的是提交后的 `published`，不是 SQL 成功或待发布小计。
+2026-12-21，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。用[原脚本](https://raw.githubusercontent.com/mengxiangsama/middleware-component-lab/eeed25877fcde8a4c530e9b17ede37c49ef02592/labs/sqlite-freight-rate-cardinality/verify.py)修正费率后分别删除自提票、对调西区账户的两票档位、删除全部运单。三批均被旧函数接受，金额依次为 `900/400`、`900/400/0` 和空表。本版均拒绝，保留原三票。
 
-```bash
-python3 -B labs/sqlite-freight-rate-cardinality/verify.py
-PYTHONOPTIMIZE=1 python3 -B labs/sqlite-freight-rate-cardinality/verify.py
-```
+- 费率回归通过。两价和缺价同时报告，第三票写失败回滚，修正后重跑仍是三票。
+- 新增文件库 12 项在普通与 `-O` 模式均为 `OK`。覆盖跨账户同号、前导零、两侧重复、同价多行、输入类型和静默漏写。双连接实测开始写入时遇锁、检查与换版期间阻止并发改票，以及 DELETE 日志模式下读锁导致提交失败并回滚，释放锁后可重试。
+- 子进程在写第二票前退出，重开仍是旧版。提交后立即退出，重开为新版，完整性检查均为 `ok`。使用本机合成数据，未验断电、跨机、真实承运商、来源真实性、双方共同漏票、费率版本误配或正式零票封账。
 
-## 业务核对
+历史记录保留 2026-12-20 的 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0 内存库结果。当时验证了[标量子查询](https://sqlite.org/lang_expr.html#subquery_expressions)把多价取首行、缺价经 `COALESCE` 变零，以及[逐票匹配数](https://sqlite.org/lang_aggfunc.html)与写入回滚。独立出库清单和文件库恢复属于本次新增范围。
 
-旧查询把 0007 的两条费率选成 600 分，把缺价的 0009 当 0 分。正确路径同时指出两条及零条，旧报表 1200/0/300 分不变。修正来源后模拟第三票写失败，旧报表仍完整；再重跑得到 900/0/400 分，真实自提零价仍为 0，重跑不增加行。
-
-实测环境：OpenAI 云端 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0，用内存数据库验证查询与发布事务。没有连接真实承运商、处理并发上传、检查输入文件或实现费率生效时间筛选。只适合已固定账期、币种、费率文件版本的本地对账。
-
-参考：[SQLite 标量子查询](https://sqlite.org/lang_expr.html#subquery_expressions)、[COUNT 规则](https://sqlite.org/lang_aggfunc.html)、[官方子查询测试](https://github.com/sqlite/sqlite/blob/master/test/subquery.test)。
+[SQLite 3.50.4](https://www.sqlite.org/releaselog/3_50_4.html) · [集合运算测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/select4.test) · [文件锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock.test) · [Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html) · [CPython 事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py)

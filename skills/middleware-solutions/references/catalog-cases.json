@@ -12855,5 +12855,65 @@
       "labs/alertmanager-webhook/verify_watchdog.py",
       "labs/alertmanager-webhook/watchdog-rules.yml"
     ]
+  },
+  {
+    "question": "仓库套运费时丢了免费自提票，总额没变，为什么也要停发报表？",
+    "index_cues": [
+      "运费总额没变却漏了免费自提票"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/freight.py"
+    ]
+  },
+  {
+    "question": "每票都只有一个费率，发货票数和应付运费合计都对，为什么免单给错了人？",
+    "index_cues": [
+      "运费同数同额自提和标准配送档位互换"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/verify_manifest.py"
+    ]
+  },
+  {
+    "question": "两个承运账户都有 0007，同一账户还存在 7，套价后会合并吗？",
+    "index_cues": [
+      "运费跨承运账户同号和前导零分别套价"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/freight.py"
+    ]
+  },
+  {
+    "question": "出库文件意外变成空表，运费封账怎么避免把上一版也清空？",
+    "index_cues": [
+      "空出库批次清空已发布运费"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/verify_manifest.py"
+    ]
+  },
+  {
+    "question": "仓库查账占着读锁导致运费写到提交才忙，解除后能直接再写吗？",
+    "index_cues": [
+      "运费换版提交遇读锁回滚重验"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/verify_manifest.py"
+    ]
   }
 ]
