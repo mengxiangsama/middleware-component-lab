@@ -7572,3 +7572,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - Skill 格式、受控发现及目录问法和证据检查通过，不是客户端模型调用。并发更新后基于新 main 整合，逐字节确认实验补丁未变，重新运行 Skill 检查。
 - 清理：实例已结束，校验过的临时 ZooKeeper 发行包、JAR 和数据目录已随脚本清除；检出内 JAR 基线未变。无 Docker、无下载镜像，不触碰共享缓存。独立检出留到远端确认后删除。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/369bc1a0d26e42b872c7a7e0fb6b4226314ca4cf)。
+
+## 2026-12-21 20:30（北京时间，Mac）· 零售单少了 200 分，为什么核价显示相符？
+
+**选题与价值**　原接口只按仓和 SKU 匹配，传入两张价目表会忽略标识。修复前复现零售成交 990 分误用会员报价 990 分，差额为 0。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f674a7b383ef274d1c6b4690842e0e61e845702e)让[同仓同款按原行价目表核价](scenarios/order-price-reconciliation.md#price-book)，修复后同一输入取零售报价 1190 分，差额 −200 分。多册来源需显式设置 `require_price_book=True`，避免全部输入同时漏列时回到旧口径。
+
+**实测**　macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。[离线命令和结果](../labs/pandas-effective-price-at-order/README.md#price-book) · [混批断言](../labs/pandas-effective-price-at-order/verify_price_book.py)。同价不同接收时间分开，会员版作废回到暂停，零售同号保留。两个截止、有无作废表合计 756 行与分册结果一致，拒绝 11 组错误输入。[MySQL 联调](../labs/mysql-order-discount-allocation/README.md#price-book)使用 8.0.46 InnoDB/TLS、PyMySQL 1.1.2 和真实定稿表。会员行高 2 分，整单应付 197 分，三行入账差均为 0。合成订单、报价和入账，未接会员资格、支付或自动退款。
+
+**回归、检索与清理**　原四个回放脚本及优惠分摊联调通过，新增脚本在普通与优化模式结果一致。五个故意遗漏分册条件的隔离副本均失败。Skill 格式、链接、62 个场景和 1343 条标注检查通过。检索演练 8 问，另确认不能仅凭当前商品价还原实收并退款。未安装或调用客户端 Skill。临时 MySQL 和 Python 进程已退出，测试库、安装包、虚拟环境与隔离副本已清理，无本轮 Docker 资源或 JAR。
