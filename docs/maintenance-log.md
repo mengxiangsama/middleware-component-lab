@@ -7513,3 +7513,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 **实际验证**　OpenAI 托管 Linux x86_64、JDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46。`sh labs/mysql-cart-switch-sku/verify.sh`：A2＋B3 在目标库存不足、源下架和回执故障时均保留，两者允许合并时只成 B5；同号回 5，异目标拒绝。删除并重建同 SKU 后，首次迟到旧行不写新行。换入空目标另验，库存仍 A0/B6。未接真实客户端、商品版本发布、并发压测、计价与结算。
 
 **Skill、清理与推送**　格式、正反发现、61 场景及 1320 检索案例通过，无实际模型调用。MySQL 退出，临时库、发行包、驱动 JAR、依赖与解包已清；无 Docker 或生成 JAR，未动共享缓存。为验证通过内容更新 `main`，[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8bb5709ab5f361eb01d112c7a87dc2445e6d601e)。
+
+## 2026-12-21 17:30（北京时间，Mac）· 分笔退款入账时进程退出，丢了子号清单怎么办？
+
+**选题与价值**　原[分笔确认](scenarios/partial-refund-budget.md#h2-split)重开时仍有完整申请和子号，原强停只验单行。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3910e4549b8e36ce96bd3f99368b4b3bbed979a2)补上[只凭原付款和批号找回待查子号](scenarios/partial-refund-budget.md#h2-split-crash)。先读全部明细，保留明确失败的记录。待查为空仍可能有退款失败。
+
+**实测**　macOS 26.5 arm64、OpenJDK 25、H2 2.3.232 文件库，`WRITE_DELAY=0`。[命令和输出](../labs/h2-refund-pending-line/README.md#split-crash) · [重开断言](../labs/h2-refund-pending-line/SplitRecovery.java)。子 JVM 在乙提交前和提交返回后分别强停退出 137。前者仅 r2 待查，核实成功后补一次，后者无需再写。均保留 r3 失败和另单 C2 冻结 200 分，原单成功 800 分，加历史 1 分恰好占满 1001 分，异付款同批号未混入。合成回执和审批，未接真实支付，未验跨库补偿、提交内部中断、掉电或写盘故障。
+
+**回归、检索与清理**　原八种模式、新模式、文档提取的 Java 片段及命令通过。去掉付款过滤、仅读未决、跳过提交三个错误副本均被发现。Skill 格式与链接、61 个场景和 1323 条标注检查通过，演练 7 个问题，另查跨库自动补偿仍无匹配。未安装或调用客户端 Skill。测试进程均已退出，临时库、H2 JAR、类文件与对照目录已清理，无本轮 Docker 资源。
