@@ -75,6 +75,7 @@
 | Redis 挂了要不要重新登录、连接正常但鉴权超时、退出失败怎么办 | [登录会话故障与恢复](../../../docs/scenarios/login-session-availability.md) · [超时与查空](../../../docs/scenarios/login-session-availability.md#read-timeout) | 按登录、鉴权、退出区分处理。发货 Worker 的 Redis Streams 超时另查[任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。Spring 停库与 Python 读取超时各有独立的验证范围。 |
 | 退出成功后恢复旧快照，能否让另一台设备继续登录 | [已退出会话与旧 RDB](../../../docs/scenarios/login-session-availability.md#stale-rdb) | 核对快照和撤销时间。单机当前表能逐会话核对，两库一起回退仍会放行。区分查空、存储异常与页面缓存。 |
 | 登录退出收到 204，切主后旧凭据又能登录，或切换后新登录消失 | [Sentinel 切主与会话撤销](../../../docs/scenarios/login-session-availability.md#sentinel-failover) | 先核实是新主缺少删除还是缺少创建。查同机当前表、客户端实际连接和旧键有效期。未测多主机各自持表时的撤销同步。单连接响应丢失则查[响应丢失](../../../docs/scenarios/login-session-availability.md#response-loss)。 |
+| 三个哨兵只剩一个还能登录，停主后却一直 503，降低 quorum 有用吗 | [丢失多数与恢复第二票](../../../docs/scenarios/login-session-availability.md#sentinel-quorum) | 先分清主库可写、客观下线、选举授权和应用恢复。三台只剩一票，门槛设 1 仍不能自动切主。恢复后按原令牌补偿退出。未验证多主机撤销同步。 |
 | Spring Session 读 Redis 失败，怎么不误退出或清登录 Cookie | [会话存储故障边界](../../../docs/scenarios/login-session-availability.md) | 看 Servlet 过滤器的顺序和是否已提交响应；实测 Tomcat，不宣称是 Boot/Security 的默认行为。 |
 | 关单告警处理器离线、事后建流、读取告警找不到原消息 | [关单告警留存与核查](../../../docs/scenarios/order-unpaid-timeout.md#advisory-store) | 只查已留存的事件。正文缺失不能推断订单号，按订单表补扫。独立的工单方案见下行。未测自动死信重投或集群掉电。 |
 | 关单告警建工单时退出、处理进度被重投覆盖或同名流重建串单 | [工单落库后确认](../../../docs/scenarios/order-unpaid-timeout.md#incident-ticket) | 按可信来源与事件 ID 去重，核对原始字节。流身份未知不关联订单，工单不触发关单或归还库存。 |

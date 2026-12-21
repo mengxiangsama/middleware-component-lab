@@ -12599,5 +12599,53 @@
     "evidence": [
       "labs/meilisearch-storefront/verify_projection_crash.py"
     ]
+  },
+  {
+    "question": "登录服务三个哨兵只剩一个，CKQUORUM 报错，但主库还在，新请求要让用户重新登录吗？",
+    "index_cues": [
+      "登录哨兵只剩一个主库正常"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_quorum.py"
+    ]
+  },
+  {
+    "question": "主库停了，副本还有会话，为什么三个哨兵只剩一个时登录一直报 503？",
+    "index_cues": [
+      "哨兵失去多数主停登录503"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_quorum.py"
+    ]
+  },
+  {
+    "question": "三个 Sentinel 只剩一票，把 quorum 改成 1 就能自动切主恢复登录吗？",
+    "index_cues": [
+      "登录quorum降到1仍未切主"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_quorum.py"
+    ]
+  },
+  {
+    "question": "哨兵失去多数时手机退出报错，恢复第二个哨兵后怎样补删且保留电脑登录？",
+    "index_cues": [
+      "恢复第二个哨兵后重试退出"
+    ],
+    "scenarios": [
+      "login-session-availability"
+    ],
+    "evidence": [
+      "labs/redis-session-outage/verify_quorum.py"
+    ]
   }
 ]

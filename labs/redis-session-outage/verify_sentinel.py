@@ -36,7 +36,7 @@ def wait_for(description, predicate, timeout=25):
 
 
 @contextmanager
-def node(binary, root, name, *, primary=None, sentinel=False):
+def node(binary, root, name, *, primary=None, sentinel=False, quorum=2):
     directory = root / name
     directory.mkdir()
     with socket.socket() as reservation:
@@ -44,7 +44,7 @@ def node(binary, root, name, *, primary=None, sentinel=False):
         port = reservation.getsockname()[1]
     config = [f"bind {HOST}", f"port {port}", "protected-mode yes", "dir .", "daemonize no"]
     if sentinel:
-        config.extend([f"sentinel monitor {SERVICE} {HOST} {primary} 2",
+        config.extend([f"sentinel monitor {SERVICE} {HOST} {primary} {quorum}",
                        f"sentinel down-after-milliseconds {SERVICE} 3000",
                        f"sentinel failover-timeout {SERVICE} 15000"])
     else:
@@ -52,8 +52,15 @@ def node(binary, root, name, *, primary=None, sentinel=False):
         if primary:
             config.append(f"replicaof {HOST} {primary}")
     (directory / "server.conf").write_text("\n".join(config) + "\n", encoding="utf-8")
+    with configured_node(binary, directory, name, port, sentinel=sentinel) as running:
+        yield running
+
+
+@contextmanager
+def configured_node(binary, directory, name, port, *, sentinel):
+    """Start from the existing configuration, including the saved Sentinel ID and peers."""
     cmd = [str(binary), "server.conf"] + (["--sentinel"] if sentinel else [])
-    with closing(app.client(port)) as client, (directory / "node.log").open("w") as log:
+    with closing(app.client(port)) as client, (directory / "node.log").open("a") as log:
         child = subprocess.Popen(cmd, cwd=directory, stdout=log, stderr=subprocess.STDOUT)
         try:
             def owned():

@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Redis 保存不透明会话，HTTP 层区分故障与失效 | 已有 Redis 登录态且恢复时能排除旧撤销记录丢失，或允许恢复时全员重登。区分查空和超时可避免故障时批量清凭据 | [Redis 故障例程](../../labs/redis-session-outage/README.md)用 Python HTTP 适配器和真实 Redis 验证停机、原数据恢复、空库恢复、退出重试、断连和[读取超时](#read-timeout)。 |
 | Redis + 同机 SQLite 活跃会话表 | 必须保留其他会话且有独立、可信的当前记录时，按会话核对用户和截止时间 | [两库联调与回退反例](#stale-rdb)。多一次查询，任一必需存储报错均不放行。 |
-| Redis Sentinel 自动发现新主，按需叠加独立会话核对 | 主节点停机后仍需恢复登录服务，且能区分短暂不可用与会话失效 | [实测切主丢失已确认的退出和新登录](#sentinel-failover)。自动发现新主不能保证已确认写入都存在。 |
+| Redis Sentinel 自动发现新主，按需叠加独立会话核对 | 主节点停机后仍需恢复登录服务，且能区分短暂不可用与会话失效 | [实测切主丢失已确认的退出和新登录](#sentinel-failover)。自动发现新主不能保证已确认写入都存在。[只剩一票时先恢复多数](#sentinel-quorum)。 |
 | Spring Session + Spring Security + Redis | Servlet 项目需要跨实例共享 `HttpSession`，可从已有集成起步 | [跨实例会话例程](../../labs/spring-session-redis/README.md)已有登录轮换、草稿共享和退出证据；仍依赖 Redis。历史实验未覆盖存储故障，不能据此声称默认就会返回 503 或保留 Cookie。 |
 
 JWT 本地验签配合独立的刷新、撤销机制，是降低访问令牌对 Redis 依赖的候选，尚未在本场景联调。仓库[密钥轮换实验](../../labs/pyjwt-warehouse-key-rotation/README.md)只证明签名验证的对应范围，不能替代登录、踢人或故障恢复证据。若每次请求仍强制查询 Redis 黑名单，依赖依然存在；候选接续见[待办](backlog.md)。不因一次 Redis 故障就默认要求改用 JWT。
@@ -97,6 +97,31 @@ sh labs/redis-session-outage/verify.sh --sentinel
 ```
 
 [配置、故障步骤和结果](../../labs/redis-session-outage/README.md#sentinel-failover) · [运行入口](../../labs/redis-session-outage/verify.sh)。2026-12-21 在 macOS arm64 上用 Redis 7.4.12、redis-py 5.2.1、SQLite 3.50.4 联调。三个 Sentinel 停一个，剩余两个确认副本自动晋升。删除已复制时保持 401。删除未复制时，只查 Redis 从 401 回到 200，核对当前表仍为 401，另一台设备保持 200。退出遇到 503 后重试两次均为 204。仅同机进程和合成账号，未验证多主机撤销同步、整个机房故障或 Spring 客户端切换。
+
+<a id="sentinel-quorum"></a>
+
+## 三个哨兵只剩一个，主库停机后为什么登录一直报 503？
+
+**解决什么业务问题？** 主库可用时新用户还能登录，但停主后副本迟迟不接管。手机在此时退出，能否让电脑继续使用原会话？
+
+**建议怎么使用？** 分开查自动切换能力和实际鉴权。先核对已知哨兵数、`SENTINEL CKQUORUM lab-sessions` 和主库读写，再查副本角色、客户端实际连接和会话授权。缺票时优先恢复哨兵多数。不要把 503 当作登录过期，也不要直接改读副本放行。
+
+| 现象 | 处理 |
+| --- | --- |
+| 只剩一票，主库仍在 | 本例新的 redis-py 客户端仍能登录和鉴权。告警并恢复冗余，无需让全部用户重登。 |
+| 只剩一票，主库也停 | 三台中一票达不到 2 票的客观下线门槛。即使从启动就设为 1，也会因选举缺少多数而中止。登录、鉴权、退出均返回 503。 |
+| 已恢复第二票 | 核对两台哨兵所指的新主、连接和原会话。仅在各入口共用同一份可靠当前表时，才能用本例区分撤销和仍有效的登录。 |
+| 仍有两票，切主成功却恢复了已退出的登录 | 查[已确认删除未复制](#sentinel-failover)。没有自动切换需求时，可先看[单库恢复与撤销](#stale-rdb)。 |
+
+认证服务使用 [Sentinel 主连接池](../../labs/redis-session-outage/verify_sentinel.py)，在 [HTTP 入口](../../labs/redis-session-outage/app.py)同时核对 Redis 和同机 SQLite。退出先撤销该令牌的本地授权，再删 Redis 键。删除未确认时保留凭据，恢复后按原令牌有限重试。不要按账号删除其他设备的键。已通过鉴权的并发操作需另行保护。
+
+在仓库根运行，依赖与上面的切主实验相同。
+
+```sh
+sh labs/redis-session-outage/verify.sh --quorum
+```
+
+[故障脚本](../../labs/redis-session-outage/verify_quorum.py) · [配置、判据与实测输出](../../labs/redis-session-outage/README.md#sentinel-quorum)。2026-12-21，macOS arm64、Redis 7.4.12、redis-py 5.2.1、SQLite 3.50.4。两组都在恢复原身份的第二台哨兵后自动切主。手机和电脑的键均在新主上，手机鉴权 401、电脑 200。手机重试退出两次都是 204，电脑仍为 200。仅同机进程停机，未验证多主机撤销同步、网络分区、旧主重新加入或 Spring 客户端。
 
 ## 版本、日期与证据
 

@@ -234,8 +234,57 @@ Same-token retry=204,204 Redis key absent; other device and fresh login=200
 | `pending-logout=401` | 切换窗口退出收到 503，表中已撤销。恢复后按原令牌重试两次均为 204，并核对新主该键已删除。 |
 | `Missing ledger` | 当前表不可读时命中旧键和有效键都返回 503。恢复当前表后分别为 401 和 200。 |
 
-另在隔离副本中去掉鉴权时的表检查，已撤销会话返回 200，脚本按预期失败。原脚本在 Python 优化模式也通过。这里没有测跨主机网络分区、哨兵失去多数、旧主重新入网、客户端 TLS、真实身份源或 Spring Session 切主。
+另在隔离副本中去掉鉴权时的表检查，已撤销会话返回 200，脚本按预期失败。原脚本在 Python 优化模式也通过。本组保留两票。[失去多数时的登录与退出](#sentinel-quorum)另测。这里没有测跨主机网络分区、旧主重新入网、客户端 TLS、真实身份源或 Spring Session 切主。
 
 **复现细节**　该版本 Redis 的 `CKQUORUM` 成功回复包含可用哨兵数。redis-py 5.2.1 的专用方法用 `bool_ok` 比较完整的 `OK`，本次对成功长回复得到假值。脚本拆开发送命令和子命令，检查原回复及提升后的真实主节点。见 [Redis 回复实现](https://github.com/redis/redis/blob/7.4.12/src/sentinel.c)和[客户端响应解析](https://github.com/redis/redis-py/blob/v5.2.1/redis/_parsers/helpers.py)。
 
 [Sentinel 官方说明](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) · [异步复制](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/) · [断开指定连接](https://redis.io/docs/latest/commands/client-kill/) · [示例配置](https://github.com/redis/redis/blob/7.4.12/sentinel.conf) · [上游切换测试](https://github.com/redis/redis/blob/7.4.12/tests/sentinel/tests/00-base.tcl) · [客户端主节点发现](https://github.com/redis/redis-py/blob/v5.2.1/redis/sentinel.py) · [官方发行包摘要](https://github.com/redis/redis-hashes/blob/master/README)
+
+<a id="sentinel-quorum"></a>
+
+## 三个哨兵只剩一个，要让用户重新登录吗？
+
+**解决什么业务问题？** 值班人员看到 `CKQUORUM` 报错，登录却还成功。随后主库也停了，副本上能看到会话，用户请求却一直收到 503。怎样判断哪一步出了问题？手机在这期间点了退出，恢复后还能用原凭据吗？
+
+**建议怎么使用？** 分别监测能否自动切主和用户能否完成请求。前者失败时尽快恢复哨兵，后者要查应用实际接到的主库、请求结果和当前授权。无法确认授权时暂停放行，保留凭据供重试。不要让应用直接读副本放行，也不要把调低 `quorum` 当作补票办法。若已经切主且丢失的是之前确认过的退出，改看[复制丢写对照](#sentinel-failover)。
+
+### 复现与接入
+
+在仓库根运行。需要 Python 3.10+（含 sqlite3、venv、pip）、curl、tar、GNU Make、C 编译器和下载网络。[启动脚本](verify.sh)创建独立环境，安装 redis-py 5.2.1，校验 Redis 7.4.12 发行包摘要后编译。已有同版本二进制可在命令末尾追加 `--redis-server /absolute/path/to/redis-server` 跳过源码构建，仍需安装 Python 依赖。
+
+```sh
+sh labs/redis-session-outage/verify.sh --quorum
+```
+
+[故障与断言](verify_quorum.py)依次创建两套拓扑，每套一主一副本、三个 Sentinel 和一个 HTTP 服务。全部绑定 127.0.0.1 的动态端口，使用临时目录和随机测试账号。脚本只启停自己创建的进程，端口归属、Redis 模式或哨兵身份不符会中止。不要把故障步骤移到共享实例。
+
+1. 在[节点配置](verify_sentinel.py)中设置 `sentinel monitor lab-sessions 127.0.0.1 <主端口> 2`，检测阈值 3000 ms，`failover-timeout` 为 15000 ms。第二组从启动起就配置 1。先确认每个哨兵发现另外两个和同一副本，复制链路正常，三方都报 3 票可用。保存第二台的配置和 `MYID`，再停第二、三台。
+2. 只剩一票后才创建应用客户端，排除应用复用旧连接的影响。认证服务在 [attach](verify_sentinel.py) 传入三个地址，使用 redis-py 的默认 `min_other_sentinels=0`，连接和读取各限 0.3 秒，命令不自动重试。把 `master_for("lab-sessions")` 的结果交给 [create_server](app.py) 的 `store`，将同一份 [ActiveSessions](active_sessions.py) 作为 `ledger`。本例会话有效期 120 秒。
+3. 同一账号登录两次。先确认两个键都已复制，再停主库。等待主观下线，依次请求登录、电脑鉴权、手机退出。检查失败类型和当前表，不通过写副本补偿。手机退出先撤销表中对应授权，再向 Redis 删除，第二步未确认时返回 `logout_unconfirmed`。
+4. 仅按原配置重启第二台 Sentinel，核实新 PID 和原 `MYID`。等两个哨兵均确认 2 票可用、指向同一新主，并核实副本角色已变。随后检查原应用连接池实际命中的服务器 PID、两个会话的有效期和 HTTP 结果。无需重启应用或手工提升副本。
+
+### 实测结果与判断
+
+2026-12-21，macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、redis-py 5.2.1、SQLite 3.50.4。运行后确认退出码为 0，并核对下列输出。
+
+```text
+PASS q=2 NOQUORUM usable=1; fresh client login=200 /me=200; both sessions copied
+PASS q=2 SDOWN only; replica=slave; login/me/logout=503/503/503
+PASS q=2 same Sentinel ID restored, usable=2; promoted; revoked=401 other=200 retry=204,204 fresh=200
+PASS q=1 NOQUORUM usable=1; fresh client login=200 /me=200; both sessions copied
+PASS q=1 ODOWN, election aborted; replica=slave; login/me/logout=503/503/503
+PASS q=1 same Sentinel ID restored, usable=2; promoted; revoked=401 other=200 retry=204,204 fresh=200
+```
+
+| 观察点 | 业务解释 |
+| --- | --- |
+| 主库仍健康，`CKQUORUM` 回复 `NOQUORUM` | 两组都能新建连接、登录和鉴权。此时应告警切换能力受损，不能据此判所有登录过期。 |
+| 主库也停机，`quorum=2` | 主观下线（SDOWN）后连续观察 6 秒，未达客观下线（ODOWN）。查询仍得到旧主地址，不能据此认定主库可用。 |
+| 主库也停机，`quorum=1` | 单票能达 ODOWN，但三台已知哨兵中只有一台可用。日志出现 `-failover-abort-not-elected`，仍未取得选举所需的两票。两组的副本都保有键，均未晋升。 |
+| 恢复第二票后 | 新主仍有两个未过期的键。核对当前表后，手机为 401，电脑为 200。原手机令牌重试退出两次都是 204，只删除手机键。电脑仍为 200，新登录也能鉴权。 |
+
+仅对可重试的 503 做有上限的退避，避免循环重放登录。退出补偿按原令牌执行，不按用户批量删键。已通过鉴权的并发业务不会被追溯撤回。删除当前表撤销步骤的隔离副本在 `wrong local revocation` 失败。原脚本在 Python 优化模式下也通过。
+
+本次在同一台机器停进程，未测网络分区、旧主重新加入、多主机撤销同步、真实身份服务或 Spring 客户端。不承诺切换耗时，也不保证主库在任何少数派网络中都能安全写入。生产部署需分散故障域，另行评估写入限制及数据丢失风险。
+
+[官方切换规则](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) · [示例配置](https://github.com/redis/redis/blob/7.4.12/sentinel.conf) · [投票和选举实现](https://github.com/redis/redis/blob/7.4.12/src/sentinel.c) · [上游测试](https://github.com/redis/redis/blob/7.4.12/tests/sentinel/tests/00-base.tcl) · [redis-py 发现逻辑](https://github.com/redis/redis-py/blob/v5.2.1/redis/sentinel.py)与[测试](https://github.com/redis/redis-py/blob/v5.2.1/tests/test_sentinel.py) · [发行包摘要](https://github.com/redis/redis-hashes/blob/master/README) · [返回登录会话场景](../../docs/scenarios/login-session-availability.md#sentinel-quorum)

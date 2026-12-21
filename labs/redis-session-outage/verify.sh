@@ -12,8 +12,11 @@ expected=4ddebbf09061cbb589011786febdb34f29767dd7f89dbe712d2b68e808af6a1f
 if [ "${1:-}" = --touch ]; then
     runner=verify_touch.py
     shift
-elif [ "${1:-}" = --sentinel ]; then
+elif [ "${1:-}" = --sentinel ] || [ "${1:-}" = --quorum ]; then
     runner=verify_sentinel.py
+    if [ "$1" = --quorum ]; then
+        runner=verify_quorum.py
+    fi
     version=7.4.12
     expected=56588ee1648539556f2b6cf4e873e3734afbbe40fa952fec2fcd6b6d7dae2924
     shift
@@ -41,7 +44,7 @@ PY
     }
     REDIS="$RUN/redis-$version/src/redis-server"
 else
-    echo 'usage: verify.sh [--touch|--sentinel] [--redis-server /absolute/path/to/redis-server]' >&2
+    echo 'usage: verify.sh [--touch|--sentinel|--quorum] [--redis-server /absolute/path/to/redis-server]' >&2
     exit 2
 fi
 PYTHONDONTWRITEBYTECODE=1 "$RUN/venv/bin/python" "$LAB/$runner" --redis-server "$REDIS"

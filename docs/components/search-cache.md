@@ -82,6 +82,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 业务问题入口：[Redis 挂了要重新登录吗](../scenarios/login-session-availability.md)，区分暂时不可用、会话丢失、恢复与退出重试。连接仍在却收不到回复时，见[鉴权读取超时与会话查空](../scenarios/login-session-availability.md#read-timeout)。退出后若 Redis 从旧 RDB 恢复，见[只保留仍有效的登录](../scenarios/login-session-availability.md#stale-rdb)和[同机 SQLite 核对实测](../../labs/redis-session-outage/README.md#stale-rdb)。退出已经成功却在切主后重新生效时，先看[异步复制漏掉删除](../scenarios/login-session-availability.md#sentinel-failover)及[三哨兵与 HTTP 联调](../../labs/redis-session-outage/README.md#sentinel-failover)。
 
+[三个哨兵只剩一个，登录还能用吗](../scenarios/login-session-availability.md#sentinel-quorum)区分故障判定和选举多数。[停主、恢复第二票与退出重试](../../labs/redis-session-outage/README.md#sentinel-quorum)同时核对客户端连接和两个设备的会话。
+
 [登录活动滑动续期](../scenarios/login-session-availability.md#sliding-session)在同一 Redis 命令内校验并延长存在的会话，不迟到重建。
 
 [商品库存展示防乱序](../scenarios/stock-display-out-of-order.md)：MySQL 完整状态事件、Redis Lua 单键版本检查，未命中走主库；[热键到期后回源](../../labs/mysql-redis-stock-view/README.md#missed-delist)可处理漏掉下架消息的读侧恢复，区分展示和下单扣减。[JetStream 停机后补投下架](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)另验热键和冷键都不被旧事件回建；[发布确认没到时复投](../../labs/mysql-redis-stock-view/README.md#jetstream-lost-puback)验证 Broker 去重窗口内外仍由 Redis 核对业务版本。[下架发布断线与撞号](../scenarios/stock-display-out-of-order.md#stock-publish-tcp)演示同号异内容先入缓存时如何升版纠正；[恢复旧 RDB 后的代号切换](../../labs/mysql-redis-stock-view/README.md#rdb-old-stock-recovery)验证持久化回退时不能只信旧键版本；[同库跨仓调拨](../../labs/mysql-redis-stock-view/README.md#warehouse-transfer)对照分仓消息和整版发布。
