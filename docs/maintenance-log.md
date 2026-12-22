@@ -7780,3 +7780,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 21.0.5、HdrHistogram 2.2.1。执行 `sh labs/hdrhistogram-replica-percentile/verify.sh --threshold`。两批 P95 同为 250111 微秒，按桶都算 95 笔，原值分别是 94/100 未达标与 95/100 达标。验证双线程重报、迟报补齐、冲突撤回与重建、空窗和超量程封窗保护。另跑默认入口回归 1010 笔报价。六组独立改坏计数、去重和校验的对照均触发预期断言。
 - 合成耗时，真实 JVM 内压缩与合并。未联调网络传输、跨机重启、生产发货、看板或 Prometheus。Skill 文件头和本地链接检查通过，63 个场景、1438 条目录用例通过。按流程演练五个发货问题，另查发货成功率、在线换机、发货改址，持久去重保留为缺口。未安装或调用客户端。
 - 本轮测试进程已退出，临时 JAR、编译文件和对照副本已清理。Docker 仅查清单。推送核对与检出清理另记在本机活动记录。
+
+## 2026-12-22 10:00（北京时间）· Redis 临时限额的取消与换轮
+
+- 选题：已有 EXEC 命令失败及一次扣量回执，但未实测取消后旧申请和跨轮同号。优先补临时单 SKU 的终态和轮次校验，不把配额当持久库存。参考 [Redis Lua](https://redis.io/docs/latest/interact/programmability/eval-intro/)及 [HSET](https://redis.io/docs/latest/commands/hset/)。
+- OpenAI 云端 Linux x86_64，真实 Redis 7.4.12、redis-py 7.4.0。按示例在临时回环运行 `test_quota_lifecycle.py` 与原 `test_exec.py`。两连接同时取消只退一次，5→3→5；第二单占 4 后为 1，旧申请与取消重放不突破终态。新轮用同请求号 6→3；旧轮取消和申请不动新余量；当前轮取消回 6。坏余量拒绝部分更新。
+- 未验 TTL、网络分区、真实订单、复制或多 SKU。Skill 结构/两种项目发现及 63 场景、1439 条静态检索用例通过，未启动客户端或模型。
+- Redis 实例与数据、构建产物、源码、下载、私有 Python 依赖均移除；JAR 基线无差异；Docker 不存在，没有本轮镜像或共享缓存清理。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d5ce65b0f4ec35e8521d4fb4b8fde4d7c9fa12a4)。
