@@ -103,3 +103,11 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 - **日内按渠道拆分**可用 [DuckDB 渠道与总计 SQL](../../labs/duckdb-distinct-buyer-rollup/report.sql) 和[原例断言](../../labs/duckdb-distinct-buyer-rollup/verify.py)。未知渠道和全站总计用分组标识区分。原例 2026-12-05 在 Debian 13 x86_64、Python 3.12.16、DuckDB 1.4.4 验证，渠道小计人数之和 4，全站 3。原例不校验封账。
 - **连续七个业务日**用[表结构](../../labs/duckdb-distinct-buyer-rollup/rolling-schema.sql)、[逐窗查询](../../labs/duckdb-distinct-buyer-rollup/rolling.sql)和[覆盖与更正断言](../../labs/duckdb-distinct-buyer-rollup/verify_rolling.py)。独立封账与逐单核对通过才显示数字。缺报时受影响窗口返回待核日期，补齐后重算。先处理[重投与更正](#payment-rebuild)，不要把修订明细直接计作新订单。
 - 仓库根目录运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling`。[依赖、接入与核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#rolling-buyers) · [脚本](../../labs/duckdb-distinct-buyer-rollup/verify.sh)。2026-12-22 在 macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 复跑原例并实测另一组滚动数据。12 月 7 日截止有 3 位买家，2 位至少两单，1 位跨日复购。等额改买家获批后分别为 4、1、0。未验退款净额、真实封账或跨库联调。
+
+<a id="parquet-split-timestamp"></a>
+
+## 新旧 Parquet 列名一致，为什么支付日报还是串天？
+
+**解决什么问题？** 一批导出是北京时间本地墙钟，另一批是 UTC 时刻。合并不报错，全期 2,200 分没变，指定日却把 1,700 分算成了 700 分。
+
+**怎么使用？** 先核对每组文件的来源声明和列类型，分别把时区明确成真正的时刻，再由同一业务时区取日期。无时区不能猜，错配不发布。 [PyArrow 写入与 DuckDB 实测](../../labs/arrow-duckdb-payment-day/README.md) · [运行和断言](../../labs/arrow-duckdb-payment-day/check.py)。两路无重叠的合成数据，不是生产日报或渠道集成。

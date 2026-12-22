@@ -15975,5 +15975,18 @@
         "store-order-limit-reload"
       ]
     }
+  },
+  {
+    "question": "旧 Parquet 的支付时间没时区，新版是 UTC，DuckDB 按列名合并后总额没少但日报串天怎么修？",
+    "index_cues": [
+      "Parquet新旧支付时间混用时区导致日报串天"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py"
+    ]
   }
 ]
