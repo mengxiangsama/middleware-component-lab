@@ -125,10 +125,19 @@ class Verify {
 
     public static void main(String[] args) throws Exception {
         var path=Path.of(args[0]);
-        var snapshots=Files.createDirectory(path.resolve("snapshots")).toFile();
-        var logs=Files.createDirectory(path.resolve("txnlog")).toFile();
+        boolean restart = args.length == 2 && args[1].equals("--after-restart");
+        var snapshots = path.resolve("snapshots").toFile();
+        var logs = path.resolve("txnlog").toFile();
+        if (!restart) {
+            Files.createDirectory(snapshots.toPath());
+            Files.createDirectory(logs.toPath());
+        } else if (!snapshots.isDirectory() || !logs.isDirectory()) {
+            throw new IllegalStateException("Expected the previous test server's database");
+        }
         System.setProperty("zookeeper.admin.enableServer","false");
-        var server=new ZooKeeperServer(snapshots,logs,500);
+        boolean receipt = args.length == 2 && args[1].equals("--write-receipt");
+        var server = receipt ? new WriteReceipt.TestServer(snapshots, logs)
+                : new ZooKeeperServer(snapshots, logs, 500);
         var factory=ServerCnxnFactory.createFactory(new InetSocketAddress("127.0.0.1",0),16);
         try {
             factory.startup(server);
@@ -137,6 +146,14 @@ class Verify {
                 return;
             }
             try(var operator=connect(factory.getLocalPort()); var worker=connect(factory.getLocalPort())) {
+                if (restart) {
+                    WriteReceipt.afterRestart(operator, worker);
+                    return;
+                }
+                if (server instanceof WriteReceipt.TestServer test) {
+                    WriteReceipt.run(test, factory.getLocalPort(), operator, worker);
+                    return;
+                }
                 if (args.length==2 && args[1].equals("--stale-edit")) {
                     try (var other=connect(factory.getLocalPort())) {
                         GuardedEdits.run(operator,other,worker);

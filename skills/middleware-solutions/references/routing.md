@@ -216,6 +216,7 @@
 | 仓区配额发布没收到回复，已经再换版，或两人提交内容相同 | [按发布请求号查回执](../../../docs/scenarios/warehouse-quota-reload.md#publication-receipt) | 要查哪次编辑获批，按原发布号核对基线、目标版和两仓摘要。只看当前内容相同无法归因。若查哪批货按什么配额拣，走[拣货尝试号](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission)。 |
 | etcd 和仓区配额文件一起还原，批次回执消失或修订号重复 | [独立批准和拣货尝试记录](../../../docs/scenarios/warehouse-quota-reload.md#snapshot-recovery) | 先确认 SQLite 账是否事先建立并独立保留。新号核对批准内容，旧号缺回执暂停核查。三份同退已复现重复登记。不能靠旧快照证明后来审批成功或设备已执行。 |
 | 门店接单上限同名重建，两个页面都是 v0，旧保存把 1 改回 8 | [管理版本与原子写入](../../../docs/scenarios/store-order-limit-reload.md#stale-edit) | 先分清是旧页面覆盖还是 Worker 未读新值。前者校验两份版本，后者查[读回与重新监听](../../../docs/scenarios/store-order-limit-reload.md)。每次上限不能当作全店当日累计额度。 |
+| 门店上限保存时断线，现值相同或已被别人修改，需确认当时是否提交 | [按原请求查持久回执](../../../docs/scenarios/store-order-limit-reload.md#write-receipt) | 当前值不能证明哪次编辑生效。写入前须有独立操作号和完整原参数。接单端断线后的放行判断看[重新核验配置](../../../docs/scenarios/store-order-limit-reload.md#worker-session)。 |
 | 门店接单上限在断线时被调低，连上就能接吗，新店没通知如何补读 | [会话恢复与接单判定](../../../docs/scenarios/store-order-limit-reload.md#worker-session) | 核对会话状态、双节点和迟到读结果。旧页面保存看管理版本，累计限额看业务事务。 |
 | 恢复整套拣货配置后额度变大、审批刚调低、计划创建丢回复 | [独立批准记录与计划登记](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission) | YAML 只证明本地内容。etcd 中按批准键修订和原尝试号登记，已提交只重放。只验文件回退。etcd 也回退时看上行，另区分 MySQL 引用回收及真实派单终态。 |
 | 结算运费请求经代理，前端已取消或日志里两个 504 | [NGINX 断开与超时对照](../../../docs/scenarios/carrier-quote-deadline.md#proxy-abort) | 查调用端是否主动中断，再核对结算入站取消和实际写出的状态。没有代理时看直连。已创建运单的结果要按原号核对。 |

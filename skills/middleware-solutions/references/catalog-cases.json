@@ -15889,5 +15889,91 @@
         "dock-slot-booking"
       ]
     }
+  },
+  {
+    "question": "门店把每次接单上限从 4 改成 1 时断线，后来同事又改到 8，怎么知道第一笔成功过？",
+    "index_cues": [
+      "门店上限保存丢响应后又被别人改了"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/WriteReceipt.java",
+      "labs/zookeeper-order-limit-watch/LimitEditor.java"
+    ]
+  },
+  {
+    "question": "页面超时后恰好显示我要的上限，能算我这次保存成功吗？",
+    "index_cues": [
+      "接单上限当前同值却查不到原回执"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitEditor.java",
+      "labs/zookeeper-order-limit-watch/WriteReceipt.java"
+    ]
+  },
+  {
+    "question": "两个运营窗口拿同一保存号提交不同的上限，门店会被改几次？",
+    "index_cues": [
+      "门店上限同一保存号并发改成不同值"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/WriteReceipt.java",
+      "labs/zookeeper-order-limit-watch/LimitEditor.java"
+    ]
+  },
+  {
+    "question": "门店管理版本正确但上限节点版本已经变了，先写的回执会留下来吗？",
+    "index_cues": [
+      "门店接单版本冲突回执一起回滚"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/WriteReceipt.java",
+      "labs/zookeeper-order-limit-watch/LimitEditor.java"
+    ]
+  },
+  {
+    "question": "把门店设为停接时没收到回复，管理进程跟着重启，还能核对吗？",
+    "index_cues": [
+      "门店停接写响应丢失重启后查原请求"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/WriteReceipt.java",
+      "labs/zookeeper-order-limit-watch/LimitEditor.java"
+    ]
+  },
+  {
+    "question": "历史门店上限没有操作号和回执，仅凭当前配置能证明是谁在断线前保存的吗？",
+    "index_cues": [
+      "仅凭门店上限现值证明历史编辑人"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "门店上限保存丢响应后又被别人改了"
+      ],
+      "scenarios": [
+        "store-order-limit-reload"
+      ]
+    }
   }
 ]

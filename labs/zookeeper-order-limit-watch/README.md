@@ -10,7 +10,7 @@
 sh labs/zookeeper-order-limit-watch/verify.sh
 ```
 
-脚本按 ZooKeeper 3.9.7 官方 SHA-512 校验发行包。基础 Watch 和删建用例启动真实单节点与两个本机回环会话，不依赖 Docker。防旧页面覆盖使用[三会话模式](#stale-edit)。
+脚本按 ZooKeeper 3.9.7 官方 SHA-512 校验发行包。基础 Watch 和删建用例启动真实单节点与两个本机回环会话，不依赖 Docker。防旧页面覆盖使用[三会话模式](#stale-edit)。管理端保存时断线，见[写回执与重启核对](#write-receipt)。
 
 ## 在哪里接入
 
@@ -81,7 +81,7 @@ editor.change(page.base(), 2);
 // 仅当操作意图是重建时，改用 editor.replace(page.base(), 2)。
 ```
 
-同一次编辑只执行一个操作。收到明确的 `BadVersion` 时重新展示当前限制，让运营重新确认。连接中断或超时可能发生在提交后。不得因重试得到版本冲突就断言首笔失败。用持久操作回执核实，证据不足时暂停并转人工。示例没有为每条操作保留独立回执，也不执行盲目补偿。
+同一次编辑只执行一个操作。收到明确的 `BadVersion` 时重新展示当前限制，让运营重新确认。连接中断或超时可能发生在提交后。不得因重试得到版本冲突就断言首笔失败。用持久操作回执核实，证据不足时暂停并转人工。本节的旧入口没有逐笔回执。需要追查原请求时看[带回执的写入](#write-receipt)。
 
 ### 复现与核对
 
@@ -153,3 +153,64 @@ sh labs/zookeeper-order-limit-watch/verify.sh --reconnect
 2026-12-22 在 macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7 实测。请求会话超时 8000 毫秒，依据临时节点与客户端事件判定结果。补读间隔 150 毫秒仅用于小型夹具。已复跑默认、`--recreate`、`--stale-edit`。真实会话与配置操作，进程内接单判定。未测试集群切主、生产权限、无人值守长跑、写响应丢失或实际订单提交。
 
 [官方会话与 Watch](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html) · [连接事件](https://zookeeper.apache.org/doc/r3.9.7/apidocs/zookeeper-server/org/apache/zookeeper/Watcher.Event.KeeperState.html) · [3.9.7 监听端口实现](https://github.com/apache/zookeeper/blob/release-3.9.7/zookeeper-server/src/main/java/org/apache/zookeeper/server/NIOServerCnxnFactory.java) · [官方会话用例](https://github.com/apache/zookeeper/blob/release-3.9.7/zookeeper-server/src/test/java/org/apache/zookeeper/test/SessionTest.java)
+
+<a id="write-receipt"></a>
+
+## 上限保存后断线，怎样查清这笔有没有改成？
+
+**解决什么业务问题？** 门店原来每次接 4 单。甲重建为 1 时连接断开，乙随后改到 8。恢复时看到 8 无法判断甲有没有成功。同样，哪怕当前恰好是 1，也可能是另一人写的。
+
+**建议怎么使用？** 对需要按操作号追溯的管理命令，把持久回执、管理节点和业务节点放进同一个 ZooKeeper `multi`。历史提交查回执，当前上限用 `open()` 或 [Worker 的成对读取](#worker-session)。只要防止旧页面误改且无需逐笔查询时，[双版本写入](#stale-edit)成本更低。见[场景选型](../../docs/scenarios/store-order-limit-reload.md#write-receipt)。
+
+### 管理端接入
+
+1. 使用 JDK 21 和 `org.apache.zookeeper:zookeeper:3.9.7`。已有双节点保护的门店沿用原配置，首次建店才调用 `provision`。另在门店树外**一次性**创建持久目录 `/order-limit-receipts`。只有可信管理服务能新建回执。禁止修改、删除、重建回执与重置管理版本。脚本的开放 ACL 仅限回环测试。
+2. 鉴权后为一次确认分配跨门店唯一的请求号（1–64 位字母、数字、下划线或短横线）。发送前持久保存请求号、原门店路径、原管理版本、原业务版本、动作和目标上限。样例通过固定输入还原原请求，没接实际的操作单数据库。
+3. 调用 [LimitEditor.submit](LimitEditor.java)。第一项创建 `/order-limit-receipts/<请求号>`，内容绑定原始意图。随后核对并推进管理版本，对业务节点按原版本执行 `CHANGE` 或 `REPLACE`。后者在同一事务内删除并同名重建。任一版本冲突都回滚本次全部操作。**先认领请求号**，已提交的重试才能在检查过时版本前找到原回执。
+
+```java
+// 管理服务持有已连接的 zk、受限的 acl 和打开编辑页时的 base。
+var editor = new LimitEditor(zk, "/store-42-order-limit", acl);
+var command = new LimitEditor.Write("edit-A", base, LimitEditor.Action.REPLACE, 1);
+var result = editor.submit(command);  // 仅发起已授权的保存
+```
+
+若连接中断，待会话可用后，在原门店用保存的参数重建同一 `command`。调用 `editor.lookup(command)` 只查回执，再用 `editor.open()` 查询现状。不要取新的版本来补发旧请求。
+
+| 结果 | 如何处理 |
+| --- | --- |
+| `APPLIED` / `CONFIRMED` | 本次事务成功，或完整原请求与已有回执相符。都只说明曾经生效。展示现在的上限需另读，不能把历史数值推给 Worker。 |
+| `KEY_CONFLICT` | 这个请求号已对应不同内容，拒绝覆盖，检查来源。 |
+| `UNKNOWN` | 回执缺失、非持久或有改写痕迹。保留原请求，限次重查，仍不明时人工核对。不能推断失败。 |
+| `BadVersion` | 这次提交遇到版本冲突。独立的新编辑需重新确认并使用新号，先前不明的尝试仍要查证。 |
+| 断连、超时、会话过期、读取失败 | 保持结果待查。恢复连接后再查，不能以当前值或 Watch 次数认定提交。 |
+
+`lookup` 不会补写。只有原意图仍有效、回执保留与写入规则可靠且业务仍授权执行时，才可用原号原参重试 `submit`。第一次根本没送达时，重试可能成为首次执行。不能用重试代替查询，更不能为了查证而回写旧值。
+
+### 复现和结果核对
+
+依赖同本页开头。仓库根运行以下命令，另可设 `ZOOKEEPER_ARCHIVE` 指向脚本认可的官方压缩包。
+
+```sh
+sh labs/zookeeper-order-limit-watch/verify.sh --write-receipt
+```
+
+[两次启动入口](Verify.java)和[故障注入及业务断言](WriteReceipt.java)使用真实本机单节点与独立客户端。仅测试服务器在应用指定事务、回复客户端之前主动断开写连接。客户端实际收到 `ConnectionLossException`。另一会话在后续修改前确认回执的 `czxid` 与两个节点的 `mzxid` 相同。下面的 r 是管理版本，v 是业务版本。
+
+```text
+replace 4 -> 1: CONNECTIONLOSS; receipt and both nodes share one transaction r1/v0
+fresh session: edit-A CONFIRMED 1; replay kept current 8/r2/v1
+same value, no receipt: UNKNOWN; two stale writes rolled back; 5 key conflicts
+same ID races: applied+confirmed, applied+conflict; advanced twice to r5/v4
+change to 0: CONNECTIONLOSS; stopping before reconciliation
+new JVM: pause and edit-A CONFIRMED, current 0/r6/v5, four receipts
+rewritten receipt UNKNOWN; current unchanged
+```
+
+- 甲的回执确认原值曾改为 1，重放没有覆盖乙写的 8。另一条未发出的请求即使目标和现值相同也不能确认。分别用错误管理版本和错误业务版本提交，均未留下新回执。
+- 同号并发两轮，每轮只有一笔变更。同号换门店、动作、任一版本或上限被拒。故意把回执和配置拆开提交，会被事务号核对拦住。
+- 再把上限改为 0，提交后断连。第一个 JVM 正常关闭，第二个 JVM 从同一临时快照与事务日志目录启动，仍能确认两条历史请求。共四条回执，另两次普通修改没有使用回执入口。故意将一份回执原样写回后，其版本改变，返回 `UNKNOWN`。
+
+**2026-12-22 实测**　macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7。使用官方发行包，命令结束清理临时目录。单节点有序重启，未验证掉电、集群切主、跨机回档、真实权限和订单写入。受信回执与配置须属于同一数据历史。删除后伪造同内容节点或整库回退无法由版本检查排除。每次成功提交会增加一个节点，适合低频管理变更。生产需先定义保留期、归档和过期请求处置，不能直接用作无限增长的审计库。
+
+官方参考包括 [ZooKeeper 原子性和版本](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html)、[multi 与 getData](https://zookeeper.apache.org/doc/r3.9.7/apidocs/zookeeper-server/org/apache/zookeeper/ZooKeeper.html)、[连接丢失后的请求识别](https://zookeeper.apache.org/doc/r3.9.7/recipes.html)及[快照与事务日志](https://zookeeper.apache.org/doc/r3.9.7/zookeeperAdmin.html)。

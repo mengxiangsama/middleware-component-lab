@@ -69,6 +69,8 @@ ZooKeeper 让分布式应用用带路径的 znode 保存小型协调数据。节
 
 [门店断线期间调低接单上限](../scenarios/store-order-limit-reload.md#worker-session)时，恢复连接仍需核对当前值。见[短断、会话过期与无通知补读](../../labs/zookeeper-order-limit-watch/README.md#worker-session)。
 
+运营保存配置后断线，用[门店上限写回执](../scenarios/store-order-limit-reload.md#write-receipt)查原请求，另读当前值。见[原子写入、丢响应与重启实测](../../labs/zookeeper-order-limit-watch/README.md#write-receipt)。
+
 ## Apache Curator
 
 Apache Curator 是 [ZooKeeper](#zookeeper) 的 Java 客户端，提供连接管理和缓存等常用用法。使用 `curator-recipes` 创建 `CuratorFramework` 并连接集群，再用 `CuratorCache` 观察节点。在 [门店配置实验](../../labs/curator-zookeeper-cache/README.md) 中，后台修改和删除节点后，应用核对本地值和删除事件。[官方接入示例](https://curator.apache.org/docs/getting-started/) · [CuratorCache](https://curator.apache.org/docs/recipes-curator-cache/)

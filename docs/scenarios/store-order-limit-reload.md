@@ -8,6 +8,7 @@
 | --- | --- |
 | 原生 Watch＋读回，建议配合补扫 | 适合已有 ZooKeeper、需要低延迟，允许健康检查窗口内短暂滞后。采用双节点协议时见[短断、会话过期和无通知补读](#worker-session)。单次刷新见 [接入与实测](../../labs/zookeeper-order-limit-watch/README.md#recreated-limit) 和 [JDK／ZooKeeper 代码](../../labs/zookeeper-order-limit-watch/Verify.java)。 |
 | 多人编辑且配置会被重建 | 用[独立管理版本和原子写入](#stale-edit)拦截旧编辑页。需要多维护一个持久节点并约束全部写入方。 |
+| 管理端保存后超时，需查证某笔写入 | 用[同事务持久回执](#write-receipt)。能区分原提交与后来修改，需要保留原请求和独立回执。 |
 | 只定期读取权威配置 | 允许刷新周期内的延迟、想减少 Watch 管理时可选。需要为读取失败、无有效配置和过期配置定义暂停条件；本例未验证实际调度。 |
 | 业务事务内核对规则 | 要求多个 Worker 共同限制累计接单量，或切换与落单必须有明确事务先后时，不能靠各实例的内存上限。[MySQL 结算限购](checkout-stock-reservation.md#spu-daily-limit)提供同库条件占用的独立参考，不是与这里的 ZooKeeper 联调。 |
 
@@ -30,7 +31,23 @@
 
 使用 JDK 21，运行 [sh labs/zookeeper-order-limit-watch/verify.sh --stale-edit](../../labs/zookeeper-order-limit-watch/verify.sh)。按[接入示例、输出与官方资料](../../labs/zookeeper-order-limit-watch/README.md#stale-edit)核对 `stale change+replace rejected`、`committed=1 conflict=1` 和 `guarded paused`。2026-12-22 在 macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7 单节点实测三条独立会话，另跑原 Watch 和删建回归。接单结果是进程内判定，未写订单。
 
-保护依赖管理节点永不重建、同一数据历史、所有写者遵循协议。越权删建、整体回档、管理端写响应丢失和跨机累计接单上限均未验证。若要限制多个 Worker 共同消耗的额度，应在业务事务中核对和占用。
+保护依赖管理节点永不重建、同一数据历史、所有写者遵循协议。该模式未验越权删建、整体回档或跨机累计接单上限。保存后丢响应另见[按请求查证](#write-receipt)。若要限制多个 Worker 共同消耗的额度，应在业务事务中核对和占用。
+
+<a id="write-receipt"></a>
+
+## 保存门店上限时断线，同事后来又改了，怎么查我那次成功没有？
+
+**解决什么业务问题？** 甲把门店上限从 4 改成 1 时丢了响应，乙后来又改到 8。甲要知道原来的请求有没有提交，同时保留乙的新设置。当前值和通知都无法证明某一次写入。
+
+**建议怎么使用？** 需要按请求追溯的管理服务，用同一次 ZooKeeper `multi` 创建持久回执、推进管理版本并按原业务版本写入或重建。想防旧页面覆盖时可只用[双版本校验](#stale-edit)，但事后无法按请求查证。接单端断线后能否恢复要看[当前配置的重新核验](#worker-session)。
+
+1. 在编辑确认时保存跨店唯一请求号、原门店路径、双版本、动作和目标上限，调用 [LimitEditor.submit](../../labs/zookeeper-order-limit-watch/LimitEditor.java)。同号并发仅提交一次，换值、换门店、换动作或换任一版本返回 `KEY_CONFLICT`。
+2. 响应丢失后用原参数调用只读的 `lookup`。回执相符只证明原操作提交过。查不到、回执有改写痕迹或读取失败时保持待查，有限重查后交人工。不能换成新版本覆盖，也不能把现值相同当成功。
+3. 要展示当前值，另读 `open()`。此法要求所有相关写入遵守版本规则、回执受保护且持续保留，存储成本随成功请求增加。旧操作没有回执时无法追补证据。
+
+JDK 21，仓库根运行 `sh labs/zookeeper-order-limit-watch/verify.sh --write-receipt`。见[配置、调用与核对输出](../../labs/zookeeper-order-limit-watch/README.md#write-receipt)、[真实断连与并发断言](../../labs/zookeeper-order-limit-watch/WriteReceipt.java)及[重启入口](../../labs/zookeeper-order-limit-watch/Verify.java)。
+
+2026-12-22，macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7。独立会话核对回执和两节点的写入事务一致。甲的原请求确认成功，重放后乙的 8 保持不变。另一次写入 0 后丢响应，单节点有序重启后仍可查证。合成配置，未验集群切主、回执归档、生产权限或真实落单。
 
 <a id="worker-session"></a>
 ## 断线时门店把上限从 4 改成 1，重连后能直接恢复吗？
