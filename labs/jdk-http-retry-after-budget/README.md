@@ -26,3 +26,17 @@ java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/Verify.java
 Debian 13 x86_64、OpenJDK 21.0.13.1。实测 HTTP 响应和请求次数；本机夹具用固定时钟与捕捉等待计划来加速验证，没有实际等待相应秒数、登记生产库存或模拟跨主机时钟。与 [Bucket4j 服务端给出头部](../bucket4j-http-quota/README.md)互补，本篇处理客户端决策。
 
 参考：[RFC 9110 Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) · [JDK HttpResponse 官方 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpResponse.html) · [OpenJDK 上游接口](https://github.com/openjdk/jdk21u/blob/master/src/java.net.http/share/classes/java/net/http/HttpResponse.java)
+
+<a id="origin-clock"></a>
+
+## 询价收到日期格式的 Retry-After，本机快 90 秒也别提前重发
+
+**解决什么问题？** 只读运费询价返回 429，服务端让稍后再查。它用 HTTP 日期而非秒数。本机快 90 秒时，用「目标日期减本机时钟」会把仍需等待的请求当成可以立即发。
+
+**怎么用？** 不允许补查的承运商仍只发一次。若合同允许、响应未经过会缓存或改写日期的代理、且已确认同一可信源生成 `Date` 与 `Retry-After`，应用可用两个服务端日期相减，收到响应后从头按这段时长等待。这可能比必要时间更长，但不因本机时钟快而提前。无可信日期就不自动补查；整秒格式不依赖 `Date`。两份头、非法值、负差值不自行猜。继续使用同一个单调时钟总截止，先留出末次调用预算，等待超预算时直接返回暂不可查，而不是缩短等待。真实出站还要重领额度、核对报价内容及换线路规则；造成下单的请求不走这个入口。
+
+```sh
+java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/VerifyClockSkew.java
+```
+
+[最小代码和回环测例](VerifyClockSkew.java) 只需 Java 21，使用标准库 HttpClient 与真实回环源站。2026-12-23 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1：给对照组注入本机快 90 秒，直减为负；按同源日期仍等待 1–2 秒，第二次拿到 SKU-42 的 1850 分。500 毫秒预算或不信任日期时都只发一次；原等待预算例程也通过。未测真实代理、系统时钟校准、供应商、生产额度系统或慢响应体。 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) · [JDK HttpClient](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html)。

@@ -140,3 +140,11 @@ go -C labs/go-errgroup-warehouse-cancel test -count=1 -v -run '^TestHTTP2QuoteIs
 **把慢审计移出 Future 的同步完成回调。** 结果只代表本次报价，接口回复不等慢审计；用显式的专用执行器处理审计阶段，定义队满和失败处理。即使查询没有合并，超时的执行线程仍可能共享。已有共享查询则同时保留各调用方自己的等待副本；传输和执行器另有独立预算。
 
 [接入、运行和边界](../../labs/jdk-quote-timeout-callback/README.md) · [真实 JDK 计时及对照断言](../../labs/jdk-quote-timeout-callback/Verify.java)。OpenJDK 21.0.13.1 实测，同步审计卡住后另一笔 25 ms 定时在观察 350 ms 后仍未完成；隔离后审计未释放，另一笔已报超时。无 HTTP 或审计服务联调。
+
+<a id="retry-origin-clock"></a>
+
+## Retry-After 写的是日期，本机快了 90 秒怎么办？
+
+有明确的补查许可，且确认两份日期来自同一个未被代理改写的可信源时，用原响应的 `Retry-After` 减去 `Date`，收到后按这个间隔等，不能用偏快的本机时钟把等待砍成零。日期不可信或剩余预算不足，就不再发。整秒格式不需要用 Date 换算。
+
+[接入与命令](../../labs/jdk-http-retry-after-budget/README.md#origin-clock) · [真实 HTTP 实验](../../labs/jdk-http-retry-after-budget/VerifyClockSkew.java)。Java 21 回环验证按同源日期等待后得到 1850 分；预算只有 500 毫秒时只发一次。未调真实承运商或扣减额度。

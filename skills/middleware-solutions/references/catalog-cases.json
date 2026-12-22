@@ -16713,5 +16713,18 @@
         "shipment-latency-slo"
       ]
     }
+  },
+  {
+    "question": "询价 429 给了日期型 Retry-After，本机时间快了怎么拒绝过早重发？",
+    "index_cues": [
+      "询价Retry-After日期本机时钟偏快按可信Date换算"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/jdk-http-retry-after-budget/README.md",
+      "labs/jdk-http-retry-after-budget/VerifyClockSkew.java"
+    ]
   }
 ]
