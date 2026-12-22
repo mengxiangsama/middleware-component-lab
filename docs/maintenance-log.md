@@ -8100,3 +8100,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：托管 Debian 13 x86_64、CPython 3.12.16、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46 / InnoDB、回环 TLS；`sh labs/mysql-commission-settlement/verify.sh --tracking-jdbc` 以及原 `--jdbc`。参考 [MySQL 行数语义](https://dev.mysql.com/doc/refman/8.0/en/information-functions.html#function_row-count) 和 [Connector/J 属性](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_useAffectedRows)。
 - 结果：两种 useAffectedRows 设置下，错误的 <> NULL 都清不掉旧号，无变化更新分别为 1/0；明确清空到修订 8 生成 1 条待发，重放相同值不再写，换内容冲突；修订 9 仍为空则只推进版本，旧号迟到不恢复。独立连接验证最终修订 9/空号、待发仅修订 8。原 JDBC 佣金回归、67 场景/1617 个 Skill 用例通过。未验证实际 MQ 投递或并发回调。
 - 清理：两个 MySQL 进程均已停止，删除临时数据库、下载包、Python 依赖、JDBC JAR 和临时 CA；仓库 JAR 基线无变化，未安装 Docker、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/91ee72cca3d07e61330a2d78ba62578c15365cfb)。
+
+## 2026-12-23 04:00（北京时间，Mac）· 第二单分两次退清，历史七日复购何时消失？
+
+- [销售看板](scenarios/daily-sales-day-boundary.md#net-rolling-buyers)原有七日窗口统计付款行为，无法回答全退后还剩多少有效购买。新增[按原单核对部分退款和全退](../labs/duckdb-distinct-buyer-rollup/README.md#net-rolling-buyers)，分开付款范围与退款截止，见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/be0e3833364b50c728a75d7894303fdddefc9c36)。
+- 2026-12-23 在 macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 上两次运行 [文件库验证](../labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py)。固定 1 至 7 日的六单，毛实付 850 分。7 日日末净 830 分，3 人购买、1 人跨日。8 日部分退款仍有 1 人跨日。复核到 9 日剩 380 分、2 人购买、0 人跨日。退款缺报保留已核实的毛实付，净指标暂不展示。
+- 12 组异常回滚后恢复。更正退款日期时旧快照保持不变，提交后重新查询和重开库均得 500 分、1 人跨日。跨年两种截止共 88 个窗口逐行与 Python 对照，渠道及毛实付回归通过。九份错误查询副本均被断言检出。使用合成输入，未接真实支付和封账，未验同日先后、按到达版本复原历史屏幕或跨库一致性。
+- 保留并行的运单通知更新，重新检查 Skill 格式、相对链接、67 个场景和 1622 条标注。将原未命中问题转为可检索案例，演练五种净复购问题，抽查退款发生日、新客净 LTV 和退款额度，排除毫秒级历史还原。未安装或调用客户端。
+- 已清理本轮临时文件库、依赖、错误副本和合并临时文件。未创建 Docker 资源，独立检出待确认远端后清理。
