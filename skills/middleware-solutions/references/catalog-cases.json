@@ -14473,5 +14473,105 @@
         "shipment-export-filter"
       ]
     }
+  },
+  {
+    "question": "客户取消自提或者已经取走了，队列里的延时提醒还要弹出来吗？",
+    "index_cues": [
+      "取消或已取货仍收到提醒"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java"
+    ]
+  },
+  {
+    "question": "门店提货时间改了又改回原时段，旧消息是不是又有效了？",
+    "index_cues": [
+      "自提改回原时间旧消息失效"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java"
+    ]
+  },
+  {
+    "question": "一笔自提预约没发消息，另一条提前来了，怎么保证窗口内有提醒？",
+    "index_cues": [
+      "提货提醒漏发和提前到达"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java"
+    ]
+  },
+  {
+    "question": "提货提醒已经入库，提交 JMS 接收前失败，队列重投会重复提醒吗？",
+    "index_cues": [
+      "提货站内信入库后消息重投"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java"
+    ]
+  },
+  {
+    "question": "自提提醒补扫和延迟消息同时到，如何避免出现两条站内信？",
+    "index_cues": [
+      "延时提货提醒和扫描撞车"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java"
+    ]
+  },
+  {
+    "question": "提货通知等锁跨过截止时间，还应补提醒吗？别的订单要跟着等吗？",
+    "index_cues": [
+      "提货提醒等锁过期跳过忙单"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java"
+    ]
+  },
+  {
+    "question": "自提短信服务商回包丢失，是否已经实测供应商查单且手机只收到一次？",
+    "index_cues": [
+      "门店取货短信渠道超时查单保证客户只收一次"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "提货站内信入库后消息重投"
+      ],
+      "scenarios": [
+        "pickup-reminder"
+      ]
+    }
   }
 ]

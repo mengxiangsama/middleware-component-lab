@@ -54,6 +54,8 @@ Jakarta Messaging（JMS）是 Java 消息客户端规范。应用由 Broker 提�
 
 提货提醒到期才需要交付时，用 Jakarta JMS `setDeliveryDelay` 设置延迟，再将生产者延迟恢复为零发送即时任务。运行 [Artemis + Jakarta JMS 延时投递](../../labs/artemis-scheduled-shipment-delivery/README.md)，对照 Broker 调度记录、到期前查询和实际接收顺序。[Artemis 调度消息](https://artemis.apache.org/components/artemis/documentation/latest/scheduled-messages.html)
 
+若客户已改约或取走商品，延时消息到达时还要查预约当前版本。[门店提货提醒](../scenarios/pickup-reminder.md)比较单库扫描与延时触发加补扫。见[Artemis 与 H2 联调](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-inbox)。
+
 ## Apache RocketMQ
 
 [订单到期延时检查、MySQL 扫描补漏](../scenarios/order-unpaid-timeout.md)：RocketMQ 5.3.4 DELAY Topic 只做唤醒，MySQL 决定是否关单。[真实联调](../../labs/rocketmq-mysql-order-timeout/README.md)核对重复投递、503 回滚后重试与完全缺失消息。
