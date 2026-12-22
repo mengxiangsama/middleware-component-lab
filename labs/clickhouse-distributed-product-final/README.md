@@ -180,3 +180,26 @@ PASS same-version deletion conflict blocked, confirmed live zero + deleted=0
 - 只使用受控输入。清单由测试数据独立给定，未接真实 DTS 或生成上游水位证明。逐项比较需要相应内存，大店铺分段与并发更新尚未验证。
 
 官方资料见 [22.8 限额定义](https://raw.githubusercontent.com/ClickHouse/ClickHouse/v22.8.21.38-lts/docs/en/operations/settings/query-complexity.md)、[聚合超限处理](https://raw.githubusercontent.com/ClickHouse/ClickHouse/v22.8.21.38-lts/src/Interpreters/Aggregator.cpp)和[分布式聚合对照用例](https://raw.githubusercontent.com/ClickHouse/ClickHouse/v22.8.21.38-lts/tests/queries/0_stateless/00224_shard_distributed_aggregation_memory_efficient_and_overflows.sql)。
+
+<a id="segmented-watermark"></a>
+
+## 分段读库存时源批次推进，怎样避免拼出从未存在过的总数？
+
+**解决什么问题？** 店铺按 SKU 范围分两段核对库存。第一段读到旧批次，第二段读到新批次，两个 SQL 都正常却拼出 16 件。实际旧批次是 12 件，新批次是 11 件。
+
+**怎么使用？** 如果一个查询在资源预算内，优先用单次全局查询，同样按批准水位核对。需要分段时，从独立来源冻结发布批次和全量逐 SKU 清单，把同一个批次参数传给每段 SQL；全部通过后才换报表，任一段失败保留上一版。不要把任一片的最大序号当成到齐凭证。
+
+1. 原始表保留来源批准的批次号 `batch_seq`、稳定店铺/SKU、业务版本、库存及删除标记。例程每片使用普通 MergeTree 留存，Distributed 每段仍扫所有片，同一 SKU 的两个版本可分属不同片。生产来源若是每个分区独立偏移，需保存各来源的截止向量，不能把局部序号直接当作本例全局批次。
+2. 每段只添加两个条件：`batch_seq <= {seq:UInt64}` 和 SKU 半开范围。它们必须加在[全局取最高版本](reconcile.sql)之前。批次号是可见输入边界，业务版本决定同一 SKU 的先后；删标先参与最高版本比较。不能用只保留当前行的替换表复算旧批次。
+3. 调用 [验证例程中的 candidate](verify_watermark.py)：按同一已批准清单核对每段键、版本、数量和状态。重复相同输入不加件数；同版冲突、漏行、查询超限或不可用均不发布。真实系统需确认 <= 水位的数据已持久可读且不会再变，清单与数据库查询不能同源复制；本例的清单是独立合成的固定预期，未接入审批或 CDC。若迟到数据违反封账承诺，暂停该批次并重对，不改历史版本。
+4. 把所有通过的段作为一份草稿。在生产端用单次切换发布指针，不逐段对外显示；例程以进程内变量保留旧版，不提供持久化或多发布者保证。
+
+从仓库根目录在 Linux x86_64 上运行，需 Python 3、curl、tar、sha512sum：
+
+```sh
+sh labs/clickhouse-distributed-product-final/verify-watermark.sh
+```
+
+2026-12-22，OpenAI 云端 Linux x86_64、ClickHouse 22.8.5.29、两个回环进程/分片。旧批次 10：7+5=12；批次 11 分段间写入，实时混读 7+9=16；固定批次 10 仍为 12。批次 11 只到一笔时拒发，补齐并重复投递一条后为 2+9=11。之后人为制造同版冲突，拒出候选，保留先前通过的 11。未测试真实 DTS、跨片原子快照、复制、持久化发布、保留期或生产性能。
+
+[Distributed 官方文档](https://clickhouse.com/docs/engines/table-engines/special/distributed) · [MergeTree 官方文档](https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree) · [22.8.5.29 发行版](https://github.com/ClickHouse/ClickHouse/releases/tag/v22.8.5.29-lts)

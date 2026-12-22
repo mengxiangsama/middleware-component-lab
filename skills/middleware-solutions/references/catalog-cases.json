@@ -15141,5 +15141,18 @@
         "shipment-label-download"
       ]
     }
+  },
+  {
+    "question": "ClickHouse 跨分片库存拆成两段后，批次中途更新，怎么避免旧版新版加起来变成一个从未存在的总数？",
+    "index_cues": [
+      "ClickHouse分段库存水位推进混出不存在总数"
+    ],
+    "scenarios": [
+      "clickhouse-product-current-version"
+    ],
+    "evidence": [
+      "labs/clickhouse-distributed-product-final/verify_watermark.py",
+      "labs/clickhouse-distributed-product-final/verify-watermark.sh"
+    ]
   }
 ]

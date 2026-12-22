@@ -55,3 +55,11 @@ Linux x86_64 原生两片例程运行 `sh labs/clickhouse-distributed-product-fi
 在仓库根目录运行 `python3 -B labs/clickhouse-distributed-product-final/verify_container.py --limits`。需 Python 3.9+、本机 Docker 和已有 22.8 镜像。[运行入口](../../labs/clickhouse-distributed-product-final/verify_container.py) · [逐项断言](../../labs/clickhouse-distributed-product-final/verify_limits.py) · [配置、输出与官方资料](../../labs/clickhouse-distributed-product-final/README.md#report-limits)。
 
 2026-12-22，macOS 26.5 arm64、Python 3.13.7、本机 Docker Desktop 27.3.1，两个 ClickHouse 22.8.21.38 实例。原始表与替换表各验五种超限。反例所漏行数随块和处理顺序变化。清单为独立合成输入，接收表为实验用 Memory 表。未验证真实 DTS 到齐、线上并发发布、超时触发或持久回执。
+
+<a id="segmented-watermark"></a>
+
+## 全量对账拆成多段后，为什么出现旧报表和新报表都没有的库存数？
+
+**解决什么业务问题？** 每段都成功但查询时点不同，两段相加会拼出一份不存在的已发布库存。本例旧版 12 件、新版 11 件，按实时当前值分段却算出 16 件。
+
+**建议怎么使用？** 先固定上游批准的批次和独立清单，每段从原始历史读取同一个截止点，再跨片比较各 SKU 的最高版本，最后一次性发布。未到齐、同版内容冲突或任一段失败时保留旧版。不把运行中看见的最大序号当已封账，也不从只留最新行的表回算旧版。 [接入与运行](../../labs/clickhouse-distributed-product-final/README.md#segmented-watermark) · [真实两片验证](../../labs/clickhouse-distributed-product-final/verify_watermark.py) · [运行入口](../../labs/clickhouse-distributed-product-final/verify-watermark.sh)。未验证实际 DTS、跨片原子快照或持久发布。

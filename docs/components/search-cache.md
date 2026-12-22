@@ -1434,6 +1434,8 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## ClickHouse
 
+[跨片库存分段时固定来源水位](../../labs/clickhouse-distributed-product-final/README.md#segmented-watermark)：在段间推进批次时仍核对同一历史范围，不拼接不同版本。
+
 [当前运单号显式清空](../../labs/clickhouse-versioned-shipments/README.md#tracking-clear)：用整条最新修订防止 argMax 跳过 NULL 后带回旧号。
 
 [受影响桶精确 UV 重建](../../labs/clickhouse-visit-pv-uv/README.md#uv-bucket-rebuild)：纠错后保留无变化的状态、替换旧新作用域，再合并同版本区间集合。
