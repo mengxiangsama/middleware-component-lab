@@ -331,3 +331,11 @@ JDK DecimalFormat 可只读前半，也能完全接受错误分组。按可信�
 MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本运单核查，不要只查同号；导入批次先暂存并整批查孤儿，不通过保留已发布数据。获准补齐原账户父单后重核，正式写连接始终保持外键启用。
 
 [接入和命令](../../labs/mysql-shipment-restore-foreign-key/README.md) · [复合外键表](../../labs/mysql-shipment-restore-foreign-key/schema.sql) · [核对 SQL](../../labs/mysql-shipment-restore-foreign-key/orphans.sql) · [真实 MySQL 反例与修复](../../labs/mysql-shipment-restore-foreign-key/check.py) · [隔离启动](../../labs/mysql-shipment-restore-foreign-key/verify.sh)。2026-12-21 实测旧孤儿没有自动消失，新错行报 1452；正确入口拒绝整批，补父单后发布 3 条。非实际备份系统或生产数据。
+
+<a id="approved-parquet-bytes"></a>
+
+## 运费附件核对完列结构后，同名文件又被换掉
+
+**推荐：固定批准版字节，再让 DuckDB 验列和出账。** 一次打开源文件复制到私有目录，核对批准清单的长度与摘要，后续两次查询都用副本。DuckDB 管 schema、运单及金额核对和事务提交，报告只从已提交明细算合计。外部对象库能固定不可变版本时，直接读批准版本会更省存储；不要在验列后重读可覆盖的共享路径。
+
+依赖 DuckDB 1.5.0；运行 `python3 -B labs/duckdb-parquet-schema/test_approved_files.py`。2026-12-22 云端本地 Parquet 实测：同长度、同结构换件让原路径读出 3100 分，固定副本后仍发布批准的 2100 分；错件、截断、预算不足与提交前失败都保留旧报 1400 分。见[接入和限制](../../labs/duckdb-parquet-schema/README.md#approved-file-bytes)、[固定并发布](../../labs/duckdb-parquet-schema/approved_files.py)、[换件实测](../../labs/duckdb-parquet-schema/test_approved_files.py)。未接真实审批、远端对象存储或多进程发布。

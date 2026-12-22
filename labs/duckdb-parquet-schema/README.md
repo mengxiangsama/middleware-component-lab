@@ -79,3 +79,24 @@ PYTHONOPTIMIZE=1 python3 -B labs/duckdb-parquet-schema/test_required_fee.py
 2026-12-21，托管 Debian 13 x86_64、Python 3.12.16。真实文件实测保留旧报 1400 分，直到逐份核对后才发布 2100 分；不覆盖源对象清单可信性、货币或单位身份、重复运单、行级授权和并发发布。需要这些保证先在上游明确，不从物理类型猜单位。若必填列的单位不同见上节。
 
 参考：[DuckDB 官方按名称合并说明](https://duckdb.org/2025/01/10/union-by-name) · [Parquet 读取](https://duckdb.org/docs/1.5/data/parquet/tips) · [DuckDB 1.5.0 源仓库](https://github.com/duckdb/duckdb/tree/v1.5.0)。
+
+<a id="approved-file-bytes"></a>
+
+## 供应商改传同名运费文件时，只使用已批准的字节
+
+**解决什么问题？** 东仓 1200 分，西仓审批的是 900 分。若验列之后同名西仓文件被替换成 1900 分，行数、运单号、类型甚至文件长度都可以不变。按原路径再读会发布 3100 分，而已批准的是 2100 分。
+
+**怎么使用？** 上游批准时固定账期、承运账户、货币、分片和文件精确长度及 SHA-256 摘要。报表进程通过可信清单取得这些值，不能拿现场待验文件重新计算批准值。应用分块复制并同遍复核，把通过的副本放在报表进程独占的临时目录；DuckDB 只对副本验列、查重复与空金额，然后一次事务换下当前报表明细。查询总额从发布明细计算。遇到清单内文件缺失、摘要不符、截断或超过本地预算的批次时，保留旧报和错误原因。
+
+接到现有封账任务的[调用入口](approved_files.py)是 `publish(db, members, private_parent, byte_budget=...)`。每个 `Member(part, path, size, digest)` 对应一份批准原件。共享目录只用来接收，不作为通过检查后的再次读取位置。已有对象存储不可变版本时可直接固定版本或快照，避免复制；不能固定版本时按本例隔离。示例只处理一个账期和一个承运账户；生产要另外核对必达分片集合及审批来源，明确报表发布者和版本顺序。
+
+```sh
+# 在隔离 Python 环境运行；仓库根目录
+python3 -m pip install duckdb==1.5.0
+python3 -B labs/duckdb-parquet-schema/test_approved_files.py
+PYTHONOPTIMIZE=1 python3 -B labs/duckdb-parquet-schema/test_approved_files.py
+```
+
+2026-12-22 OpenAI 云端 Debian 13 x86_64，Python 3.12.16、DuckDB 1.5.0，读写真实 Parquet。未固定副本时同名换件把两票加到 3100 分。换件先于复制则拒绝；换件发生在副本结构检查后，发布的仍是批准的 1200 和 900 分。截断、超预算、事务提交前注入异常均保留旧报 1400 分；副本目录用后移除。未验真实审批、全量分片覆盖、多发布者、远端对象版本、强停残留或大文件吞吐。预算限制的是暂存文件字节，不是 DuckDB 内存或扫描耗时。
+
+官方参考：[DuckDB 源仓库](https://github.com/duckdb/duckdb)、[按名称合并示例](https://duckdb.org/2025/01/10/union-by-name)、[事务边界](https://duckdb.org/docs/current/sql/statements/transactions)。

@@ -13801,5 +13801,18 @@
         "payment-notify-idempotency"
       ]
     }
+  },
+  {
+    "question": "西仓运费 Parquet 核对列以后同名文件被换掉，行数和类型都一样，怎样只发布批准的旧字节？",
+    "index_cues": [
+      "运费Parquet列核对后同名文件换件"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-schema/approved_files.py",
+      "labs/duckdb-parquet-schema/test_approved_files.py"
+    ]
   }
 ]
