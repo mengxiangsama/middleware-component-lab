@@ -15047,5 +15047,99 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "运单已开好，面单接口秒回 200，怎么还一直卡着没法打？",
+    "index_cues": [
+      "面单下载收到200却只到首字节"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/Verify.java"
+    ]
+  },
+  {
+    "question": "承运商分块发面单，没给长度，文件少一截或超限能直接送打印吗？",
+    "index_cues": [
+      "分块面单没长度且超限或短包"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java"
+    ]
+  },
+  {
+    "question": "仓库拿到另一票的面单，大小和申请的一样，怎样拦住错贴？",
+    "index_cues": [
+      "面单等长错票不入队"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/VerifyQueue.java"
+    ]
+  },
+  {
+    "question": "补换了面单，运单号没变，旧文件还在下载，回来后会把新面单盖掉吗？",
+    "index_cues": [
+      "面单换版同号旧下载迟到"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java"
+    ]
+  },
+  {
+    "question": "两个工位同时下载同一份面单，如何只留一个待打印任务？",
+    "index_cues": [
+      "两工位面单下载重复入打印队列"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/schema.sql"
+    ]
+  },
+  {
+    "question": "面单入队后没收到成功消息，重启时要不要重新下载？",
+    "index_cues": [
+      "面单入队回执丢失重启核对"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/VerifyQueue.java"
+    ]
+  },
+  {
+    "question": "打印机接收面单后断电没回执，能保证补打也只出纸一次吗，做过真机测试吗？",
+    "index_cues": [
+      "打印机已接单断电后物理只出纸一次实测"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "面单入队回执丢失重启核对"
+      ],
+      "scenarios": [
+        "shipment-label-download"
+      ]
+    }
   }
 ]

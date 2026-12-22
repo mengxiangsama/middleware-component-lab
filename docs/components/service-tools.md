@@ -428,7 +428,7 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 ### 把业务时限覆盖到读完整份面单
 
-收到响应头后，流式响应可能长期未结束。运行 [JDK HttpClient 面单下载](../../labs/jdk-http-label-body-budget/README.md)，核对读取预算、取消和正确运单。
+收到响应头后，流式响应可能长期未结束。运行 [JDK HttpClient 面单下载](../../labs/jdk-http-label-body-budget/README.md)，核对读取预算、取消和正确运单。 两工位下载、同号换版或回执丢失时，查[面单下载与待打印入队](../scenarios/shipment-label-download.md#queue)和[分块限量、H2 复核与重开实测](../../labs/jdk-http-label-body-budget/README.md#queue)。
 
 ## Awaitility
 

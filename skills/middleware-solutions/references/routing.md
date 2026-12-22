@@ -101,6 +101,7 @@
 | 未付款订单商品顺序相反、同品多行或第二件被锁，会不会只还一件 | [PostgreSQL 多商品整单关单](../../../docs/scenarios/order-unpaid-timeout.md#pg-multi-sku) | 同库、预留冻结才按本单汇总并统一顺序归还。已经部分释放先核对账实，不能照例重加。已付款退货查[部分退款](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 扫描到期未付款订单，前百单都在等库存锁、整页没关掉一单或多单同时还同一 SKU | [PostgreSQL 逐单回滚和翻页补扫](../../../docs/scenarios/order-unpaid-timeout.md#pg-shared-stock) | PostgreSQL 每单一个 SKU，同库按最后候选续读。MySQL 多工作进程见[跳过订单锁](../../../docs/scenarios/order-unpaid-timeout.md#mysql-parallel-close)。不涵盖跨库或渠道退款。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
+| 已开单，下载面单卡在 200、同号换版或两个工位重复点下载 | [面单下载与待打印入队](../../../docs/scenarios/shipment-label-download.md) | 先查是否已签发。只查小文件收齐看 JDK。要拦旧版并去重，先问能否取得可信签发清单。创建无回包查原引用，已送打印机无回执需查设备，库内未验出纸。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |
 | 快递复查回执已在 SQLite，发消息前退出、两个进程同时接手或绑定写库失败 | [按原位置恢复发布](../../../docs/scenarios/carrier-create-unknown.md#saved-before-send) | 先确认原始字节和计划已提交，物理流与主题从不复用。未发时才按原条件争取同一个位置。消息被删、别票占位或原文未保存时先暂停。创建运单请求本身中断要查原单。 |
 | 快递复查已入流，发布端没收到 PubAck，能拿最新一条补绑吗 | [按发布计划核对原位置](../../../docs/scenarios/carrier-create-unknown.md#lost-puback) | 先问发送前是否固定预期末序号、编号与原文。原位置被抢或证据不全时暂停。已有绑定但收件未确认走重投。库存下架另查[商品版本](../../../docs/scenarios/stock-display-out-of-order.md#jetstream-lost-puback)。 |
