@@ -11,8 +11,9 @@
 | 客户端已关重试，代理只记一次成功，主备却分别计次 | [核对 NGINX 切备](#proxy-attempt)。按尝试收费时关闭该路径的透明切换，显式重试再申请。 |
 | 一个账号要让指定门店晚到时也有机会查价 | [固定窗为一家店保底](#reserved-shop)。只保留它尚未使用的次数。未用的份额会闲置，不能保证成功报价。 |
 | 账号和门店均按本方任意连续 60 秒限次 | [共享滑动窗口](#rolling-quota)逐次到期，不会在跨分钟时清空用量。适合每个账号配额较小的情况，需保存并遍历最近的授权。 |
+| 本方连续窗口内要给多家签约店分别留出询价次数 | [滑动窗多店保底](#rolling-reserved)按每家尚未使用的次数预留，放弃提前出借。 |
 | 只需要各实例共用一个总量 | [同名 RRateLimiter](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/SharedRateTest.java) 使用 `OVERALL`，初始化后共享许可。无需自己维护两级计数，未证明按供应商整分钟重置。 |
-| 结算只读询价收到 503，担心退避时名额被抢 | [按原截止时间重新领额](carrier-quote-deadline.md#budgeted-retry) | 单 JVM 独占账号，在连接可用后再扣 Bucket4j 令牌。跨入口共享计数的方案仍见上方。 |
+| 结算只读询价收到 503，担心退避时名额被抢 | [按原截止时间重新领额](carrier-quote-deadline.md#budgeted-retry)。单 JVM 独占账号，在连接可用后再扣 Bucket4j 令牌。跨入口共享计数的方案仍见上方。 |
 | 单个 Java 进程按店限流，需要随时间补充令牌 | [Bucket4j](../../labs/bucket4j-http-quota/README.md) 可返回 429 和等待秒数。每个进程各有余额，扩容会增加合计可用量。 |
 | 商户共用出口 IP，需要在代理层隔离流量 | [HAProxy 商户限流](../../labs/haproxy-merchant-rate/README.md) 按认证所得商户统计请求速率。单网关实验未验证多网关合计或供应商总量。 |
 
@@ -25,14 +26,25 @@
 
 - A 没来时，其他店合计最多用 3 次。用完公共部分后，即使账号还有余量，它们也会收到 429。A 用掉 1 次，只需再留 1 次。A 先到时还可以竞争第 3 次。
 - A 的请求到达供应商后返回 503 仍花掉一次，重试重新申请。额度服务自己返回 503 时停止转发，先查规则和计数。不要给其他入口另开一份预算。
-- 多家店各有保底、未用份额提前出借和[任意连续 60 秒](#rolling-quota)内的保底尚无实测。先确认时间口径、指定门店、允许空置的次数和失败计费规则。
+- 多店按连续窗口保底见[独立的滑动窗方案](#rolling-reserved)。固定窗多店保底和未用份额提前出借尚无实测。先确认时间口径、指定门店、允许空置的次数和失败计费规则。
 
 [依赖、初始化、换版和实测命令](../../labs/redisson-shared-rate/README.md#reserved-shop) · [双入口 HTTP 断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)。2026-12-20，Redisson 4.8.0 和单节点 Valkey 8.1.12 实测，60 秒窗内普通门店并发 12 次放行 3 次，晚到的 A 再获 2 次。另用 5 秒窗实测换版和保底店计数损坏后的恢复。使用本机合成供应商，未接真实账单。
+
+<a id="rolling-reserved"></a>
+## 任意连续 60 秒，怎样同时给两个签约店保留询价机会？
+
+**只有合同按本方出站许可计时，并允许未用份额闲置时，才建议预留。** 例如账号限 5 次、每店限 3 次，A 店保 2 次，B 店保 1 次。只用[滑动窗上限](#rolling-quota)，C 和 D 可能先拿完 5 次。若按自然分钟且只保一家，选[固定窗单店保底](#reserved-shop)。按供应商实际收包或成功报价计费时，还需对方的独立记录。
+
+- 所有入口共用一个账号策略，按可信门店身份调用 [QuoteQuota.rollingReserved](../../labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java)。Redisson 把整套分配交给 [Valkey 脚本](../../labs/redisson-shared-rate/src/main/resources/quote-rolling.lua)。每次核对单店上限、有效尝试和两店还没用的保底。A、B 都没来时，普通店合计只能先用 2 次。
+- 若 A 已用 2 次，最早那笔过期只恢复 A 的机会。若 A 已用 3 次，最早那笔过期能腾出公共余额。被拒时按本店的 `Retry-After` 再竞争。每次实际重试都要重新领额，供应商返回 503 仍计一次。策略分配错版或存储异常时停止转发，不能删历史重开。
+- 从仓库根指定 `VALKEY_SERVER` 后，运行 `./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml -Dquote.rolling.realMinute=true '-Dtest=QuoteQuotaTest#protected*' clean verify`。见[依赖、发布与实测记录](../../labs/redisson-shared-rate/README.md#rolling-reserved)、[双入口 HTTP 断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)与[可行顺序枚举](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java)。
+
+2026-12-23 在 macOS arm64、JDK 21.0.5、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5 上实测。两个入口同一 JVM，合成供应商共收到 5 次，普通店先抢 8 次只通过 2 次，晚到的 A 用 2 次、B 用 1 次。另一组真实 60 秒窗口内，A 和 D 分别收到等待 30 秒和 60 秒的提示。未接真实供应商账单，未验跨机切换、提前出借或成功率保证。
 
 <a id="rolling-quota"></a>
 ## 供应商按任意连续 60 秒限次，怎么避免跨整分钟连发两轮？
 
-**先确认计时点。** 若约束的是本方出站准入，且账号额度很小，可按供应商账号保留最近 60 秒的每次许可，在一次脚本里同时核对总量和门店用量。每次许可独立到期。若按自然分钟刷新，用下方固定窗口更省空间。若按供应商实际收包时刻结算，网络在途和重试会改变间距，库内没有严格收包保障、滑动窗保底或按账单自动退额的实测。
+**先确认计时点。** 若约束的是本方出站准入，且账号额度很小，可按供应商账号保留最近 60 秒的每次许可，在一次脚本里同时核对总量和门店用量。每次许可独立到期。若按自然分钟刷新，用下方固定窗口更省空间。若按供应商实际收包时刻结算，网络在途和重试会改变间距，库内没有严格收包保障或按账单自动退额的实测。若按本方许可时间给指定店保底，见[滑动窗多店保底](#rolling-reserved)。
 
 以任意 60 秒内账号 3 次、单店 2 次为例。先 B 一次、再 A 两次。跨整分钟后两店的次数仍在，A 和新店 C 都会收到 429。B 那次先满 60 秒，C 可以申请，A 仍然需要等自己的用量到期。A 的 `Retry-After` 要等到两级都有空位，返回值向上取整，重试仍需竞争。拒绝不增加用量，策略或历史异常返回 503 并停止转发。
 

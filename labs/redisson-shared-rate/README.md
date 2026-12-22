@@ -1,6 +1,6 @@
 # Redisson + Valkey 跨实例共享报价接口额度
 
-只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。若[额度扣两次但供应商收到三次](#outbound-attempt)，还要核对 HTTP 自动重试。经代理后[主备各收一笔](#proxy-attempt)时，再检查同一请求的上游尝试次数。
+只有账号总额时用下面的单限流器。需要同时限制每店和总量时，按[整分钟](#account-and-shop)或[任意连续 60 秒](#rolling-quota)选择。固定窗内要求签约门店晚到仍有次数时，选[指定门店保底](#reserved-shop)。按连续窗口给多个店保留次数，见[滑动窗多店保底](#rolling-reserved)。[按报价场景比较方案](../../docs/scenarios/quote-request-quota.md)。若[额度扣两次但供应商收到三次](#outbound-attempt)，还要核对 HTTP 自动重试。经代理后[主备各收一笔](#proxy-attempt)时，再检查同一请求的上游尝试次数。
 
 ## 适用场景
 
@@ -109,7 +109,7 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 
 - 统计授权发出的尝试。拿到许可后如果进程退出，可能少用一次。供应商报错或超时时不自动返还。若业务允许重试，每次重新申请。配额请求本身超时也可能已经扣减，停止本次转发。
 - 脚本执行期间其他命令无法穿插，脚本报错可能留下此前写入。新窗先记截止时间，计数未写成时保守拒绝。计数缺失与过期时间被破坏是不同故障，后者应先隔离并核账，不能盲删重建。
-- 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。本方按任意连续 60 秒准入可改用[滑动窗口](#rolling-quota)，需要保底时先确认可否采用[固定窗单店保底](#reserved-shop)。
+- 固定窗口两侧可以连续突发。服务端时钟偏差、网络在途或底层自动重传都可能让供应商实际接收次数与准入窗口不同。本方按任意连续 60 秒准入可改用[滑动窗口](#rolling-quota)，需要保底时按时间口径选[固定窗单店保底](#reserved-shop)或[滑动窗多店保底](#rolling-reserved)。
 - 所有入口必须共用状态并使用专用键。未验证集群切换、时钟回拨、元数据和计数共同回档、热点账号负载或真实供应商接口。状态不可信时暂停流量，核对供应商账单与窗口后再恢复。
 
 [业务选型](../../docs/scenarios/quote-request-quota.md) · [Redisson 脚本接口](https://redisson.pro/docs/server-side-scripting/) · [Redisson 4.8.0 示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java) · [Valkey 脚本执行](https://valkey.io/topics/eval-intro/) · [TIME](https://valkey.io/commands/time/) · [PEXPIRETIME](https://valkey.io/commands/pexpiretime/) · [PEXPIREAT](https://valkey.io/commands/pexpireat/) · [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
@@ -218,16 +218,80 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 | 错误配置与存储故障 | 历史缺失、镜像不一致、乱序、未来时间、异常长度、混用规则、残留固定窗、设置 TTL 或停服时均停止转发。 |
 | 同时授权与容量上界 | 注入同一微秒两条 A 记录，B 用最后一次，C 被拒。另预置 255 条，接受第 256 条后再拒绝。这里是构造历史后真实执行脚本。 |
 
-日志核对 `ROLLING boundary`、`ROLLING race` 以及完整模块 `Tests run: 19, Failures: 0, Errors: 0, Skipped: 0`。仅单限流器旧用例跨两个 JVM。滑动窗按本方许可时间计算，不保证供应商实际收包间隔或门店保底份额。未验证真实计费、系统时钟前跳、全库回档、集群切换和高并发容量。
+日志核对 `ROLLING boundary`、`ROLLING race` 以及完整模块 `Tests run: 19, Failures: 0, Errors: 0, Skipped: 0`。仅单限流器旧用例跨两个 JVM。普通滑动窗按本方许可时间计算，不保证供应商实际收包间隔或门店保底份额。未验证真实计费、系统时钟前跳、全库回档、集群切换和高并发容量。
 
 参考 [Valkey TIME](https://valkey.io/commands/time/)、[脚本执行与阻塞](https://valkey.io/topics/programmability/)、[HSET](https://valkey.io/commands/hset/) 和 [Redisson 脚本示例](https://github.com/redisson/redisson/blob/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java)。
+
+<a id="rolling-reserved"></a>
+## 任意连续 60 秒内，两个签约店都要留出查价次数
+
+**解决什么业务问题？** 假设一个供应商账号最多允许 5 次出站尝试，每店最多 3 次。A 店要保留 2 次，B 店要保留 1 次。普通店 C、D 如果先用掉 5 次，即使没有一家超出单店上限，两个合同也都无法兑现。验收时让普通店先并发询价，再让 A 和 B 从两个入口发请求，核对真实转发次数和每笔到期后谁能再查。
+
+**建议怎么使用？** 当计时点是本方取得出站许可、单账号预算较小且可以接受空置时，用一个账号、一份带保底表的滑动窗口历史。若没有保底要求，用[普通滑动窗](#rolling-quota)可以充分使用余额。若按自然分钟计费且只保一家，用[固定窗单店保底](#reserved-shop)。先核实供应商如何计时、失败是否计费和保底对象。这里保留的是申请机会，不能保证报价成功。
+
+### 接入步骤
+
+1. 复用 [Maven 依赖](pom.xml)和[本机 Valkey 配置](src/test/java/io/github/middlewarelab/redisson/ValkeyFixture.java)。同一供应商账号的所有入口共用一个 Valkey 库。由配置发布端确认这是无历史和在途请求的**新账号**，再按 [provisionRule](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java) 检查固定窗键和策略键均不存在，一次写入无 TTL 的哈希 `quote:policy:{vendor}`。字段 `rule`、`through` 均为 `rolling2:60:5:3:A:2:B:1`，`grants`、`mirror` 均为 `0|`。空库不能作为新账号的证明。
+2. 规则依次为版本、窗口秒数、总上限、单店上限、按 ASCII 店号排序的店号与保底次数对。店号区分大小写，沿用 1 至 64 位字母、数字、下划线或短横线。窗口 1 至 3600 秒，每店上限不超过总量，总量最多 256。每项保底为正整数，不超过单店上限，合计必须小于总量，至少留下一个共享名额。配置解析阶段先拒绝重复店号，已覆盖同名键的 Map 无法还原原始冲突。
+3. 每个出站入口复用 [QuoteQuota](src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java) 与 [SupplierQuotes](src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java)。下面的 `client` 是 Redisson 客户端，`baseUri` 是配置好的供应商根地址，路径以斜杠结尾。示例将门店作为路径段。服务关闭时关闭 `outbound`，按应用生命周期释放客户端。
+
+```java
+var quota = QuoteQuota.rollingReserved(client, "vendor", 60, 5, 3,
+        java.util.Map.of("A", 2, "B", 1));
+var outbound = new SupplierQuotes(quota, baseUri);
+var reply = outbound.quote(verifiedShopId);
+```
+
+门店从已验证的业务上下文取得。`quote` 内部只领一次，外层不要再调 `acquire`。供应商收到后返回 503 仍计一次，丢回包也不自动退额。仅当业务允许重试且剩余时间足够时重新领额。另需排查[代理透明切备](#proxy-attempt)。
+
+### 为什么最早过期的那笔不一定能让另一家店重试？
+
+[脚本](src/main/resources/quote-rolling.lua)在 Valkey 中读取 `TIME` 和同一份历史。对区间 `(当前时间 − 窗口长度, 当前时间]` 内的尝试，计算**已经用掉的次数，加上各签约店仍未使用的保底**。先检查单店上限。未达上限时，如果本店还有未用的保底或公共余额足够，就放行。写入时一次更新两份历史。保底按当前用量计算，不给某一条记录永久贴上“专用”标记。
+
+| 最近的有效尝试，按先后排列 | 申请结果 |
+| --- | --- |
+| C、D | 普通店再来会收到 `RESERVED_FOR_SHOP`。剩下 3 次分属 A、B。 |
+| A、A、B、C、C | 此时账号已满。第一笔 A 到期，恢复的是 A 自己的机会。D 仍要等第一笔 C 到期。 |
+| A、A、A、C、B | A 多用了一次公共份额。最早那笔 A 到期后即可释放一次公共额度。 |
+| C、A、A、A、B | 即使 C 先到期，A 仍触及单店上限。A 要等自己的第一笔到期。 |
+
+拒绝时返回 429，策略哈希保持原样。脚本只在内存中按时间顺序移除记录，每次重新判断申请店，取最早可用时刻，向上取整得到 `Retry-After` 秒数。假设此间无人新领，重试仍要重新竞争。没有排队承诺，也不会把未用份额临时借出去。
+
+**失败和换版。** 缺策略、分配表错版、历史单侧损坏、保底加用量已超预算、服务不可用或许可结果未知时停止转发。入口的 `quota unavailable` 与供应商的 503 要分开查。核对原策略和用量，勿直接补空历史。旧版 `rolling1`、固定窗与新版配置不能共用不同的计数键并行放行。切换前需协调全部入口停发、处理在途请求、核对旧用量并等待新旧窗口都不再覆盖旧尝试，再按受控流程发布一致规则。这里仅测混版拒绝，未验在线迁移。
+
+### 实测与查账
+
+普通用户准备 JDK 17+ 和 [Valkey 8.1.12 本机二进制](../valkey-client-cache/README.md#验证方法)，从仓库根运行。将路径指向自己的 `valkey-server`，无需安装常驻服务。第一条用 8 秒窗口快速验逐笔到期。第二条对同一用例使用真实 60 秒，约需 90 秒。第三条运行模块常规回归。
+
+```sh
+export VALKEY_SERVER=/absolute/path/to/valkey-server
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml '-Dtest=QuoteQuotaTest#protected*,RollingReservationTest' clean verify
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml -Dquote.rolling.realMinute=true '-Dtest=QuoteQuotaTest#protected*' clean verify
+./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml clean verify
+```
+
+2026-12-23，macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11（本次用已缓存的同版 Maven 离线运行）、Redisson 4.8.0、Valkey 8.1.12、Apache HttpClient 5.6.5。[双入口 HTTP 测试](src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)通过两个独立 Redisson 客户端访问同一临时实例。对照策略记录、响应头和合成供应商实际收到的请求。等待秒数随调度变化，断言用调用前后两次服务端取时限定范围。
+
+```text
+PROTECTED expiry 60s: A wait=30 D wait=60; first A aged -> D=429 A=200; both C aged -> D=200 B=200; active=A,D,B
+PROTECTED seeded: C aged cannot bypass A cap; oldest of A3 releases shared; supplier=0
+PROTECTED mixed rules, impossible C3 history, marker mismatch and outage=503; A=3 B=1 C=1
+PROTECTED race: ordinary 2/8, A=503,200 B=200,429; supplier=5 grants=5
+PROTECTED exhaustive: histories=459 decisions=1836
+```
+
+并发组普通店 8 次先放行 2 次，A 的第一次 503 和第二次 200 都计入，B 成功一次，额外一次被拒。真实 60 秒组起初按 A、A、B、C、C 排列。第一笔 A 过期后 D 仍被拒，A 可以补上。两笔 C 都过期后 D 和 B 依次成功。全程供应商收到 A 三次、B 两次、C 两次、D 一次，最终窗口内只剩 A、D、B。
+
+[枚举对照](src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java)另用合成时间记录直接初始化测试库，分别对四家店的 459 种可行顺序核对下一次申请，共 1836 次。它检查准入、拒绝原因、等待时间及拒绝时历史不变，未向供应商发送这 1836 个请求。常规回归 33 项全部通过。未验真实收包计费、按账单退款、保证成功、提前出借、双份历史同时回退、跨机切换或大账号吞吐。
+
+参考 [Valkey EVAL](https://valkey.io/commands/eval/)、[TIME](https://valkey.io/commands/time/)、[HSET](https://valkey.io/commands/hset/)、[8.1.12 脚本测试](https://raw.githubusercontent.com/valkey-io/valkey/8.1.12/tests/unit/scripting.tcl)、[Redisson 脚本说明](https://redisson.pro/docs/server-side-scripting/)和 [4.8.0 测试](https://raw.githubusercontent.com/redisson/redisson/redisson-4.8.0/redisson/src/test/java/org/redisson/RedissonScriptTest.java)。
 
 <a id="reserved-shop"></a>
 ## 普通门店先来查价时，为指定门店保留两次机会
 
 **解决什么业务问题？** 账号按自然分钟允许 5 次尝试，每店至多 3 次。普通门店先查，签约店 A 仍要能从任一入口取得两次许可。A 先来可争取第 3 次，所有店加起来不能超过 5 次。
 
-**建议怎么使用？** 适用于一个账号只给一家店保底、且能接受闲置的情况。只限制某家店最多用几次时选[普通双层计数](#account-and-shop)。若要求任意连续 60 秒限流，先看[滑动窗口](#rolling-quota)，该实现没有保底。比较[按店令牌桶、账号总限额和代理限流](../../docs/scenarios/quote-request-quota.md)。
+**建议怎么使用？** 适用于一个账号只给一家店保底、且能接受闲置的情况。只限制某家店最多用几次时选[普通双层计数](#account-and-shop)。若要求任意连续 60 秒限流，根据合同选[普通滑动窗口](#rolling-quota)或[滑动窗多店保底](#rolling-reserved)。比较[按店令牌桶、账号总限额和代理限流](../../docs/scenarios/quote-request-quota.md)。
 
 ### 接入与恢复
 

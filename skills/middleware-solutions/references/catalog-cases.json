@@ -16410,5 +16410,101 @@
       "labs/valkey-warehouse-leaderboard-ties/README.md",
       "labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py"
     ]
+  },
+  {
+    "question": "两个签约店共用询价账号，任意连续 60 秒只有 5 次，怎么给晚来的 A 留两次、B 留一次？",
+    "index_cues": [
+      "连续60秒查价同时给两家店保底"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java"
+    ]
+  },
+  {
+    "question": "报价账号第一笔许可过期了，为什么普通门店还要等，签约店却能立即查？",
+    "index_cues": [
+      "查价首笔过期只恢复原店保底"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java"
+    ]
+  },
+  {
+    "question": "A 保两次却已查了三次，第一笔到期会腾出共享的询价额度吗？",
+    "index_cues": [
+      "签约店超保底用量到期释放公共查价次数"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java"
+    ]
+  },
+  {
+    "question": "两个询价入口给 A、B 的保底分配颠倒了，总数没变还能继续发请求吗？",
+    "index_cues": [
+      "询价保底合计相同但门店分配错版"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java"
+    ]
+  },
+  {
+    "question": "签约店第一次查价上游返回 503，改走另一个入口再查会挤掉另一家的保底吗？",
+    "index_cues": [
+      "滑动窗查价失败跨入口重试不能借另一店保底"
+    ],
+    "scenarios": [
+      "quote-request-quota"
+    ],
+    "evidence": [
+      "labs/redisson-shared-rate/README.md",
+      "labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/QuoteQuota.java",
+      "labs/redisson-shared-rate/src/main/resources/quote-rolling.lua",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java",
+      "labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java"
+    ]
+  },
+  {
+    "question": "普通店能先借走签约店没用的查价次数，临近窗口结束时再收回且保证两店查价成功吗？",
+    "index_cues": [
+      "滑动窗查价保底临时出借再收回"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "连续60秒查价同时给两家店保底"
+      ],
+      "scenarios": [
+        "quote-request-quota"
+      ]
+    }
   }
 ]

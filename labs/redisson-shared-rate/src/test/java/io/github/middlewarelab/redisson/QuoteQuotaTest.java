@@ -684,6 +684,10 @@ class QuoteQuotaTest extends ValkeyFixture {
     // An empty store after an outage does not establish that an account is unused.
     private boolean provisionRolling(int seconds, int total, int perShop) {
         String rule = "rolling1:" + seconds + ":" + total + ":" + perShop;
+        return provisionRule(rule);
+    }
+
+    private boolean provisionRule(String rule) {
         Long added = a.getScript(StringCodec.INSTANCE).eval(RScript.Mode.READ_WRITE, """
                 if redis.call('EXISTS', KEYS[1], KEYS[2]) ~= 0 then return 0 end
                 redis.call('HSET', KEYS[2], 'rule', ARGV[1], 'through', ARGV[1],
@@ -691,6 +695,154 @@ class QuoteQuotaTest extends ValkeyFixture {
                 return 1
                 """, RScript.ReturnType.LONG, List.of(KEY, POLICY), rule);
         return added == 1;
+    }
+
+    private static final Map<String, Integer> MINIMUMS = Map.of("A", 2, "B", 1);
+
+    private URI[] protectedGateways(int seconds) throws IOException {
+        // Independent publisher fixture. The serving code must match it, even for reverse input order.
+        assertTrue(provisionRule("rolling2:" + seconds + ":5:3:A:2:B:1"));
+        var reversed = new java.util.LinkedHashMap<String, Integer>();
+        reversed.put("B", 1);
+        reversed.put("A", 2);
+        var first = QuoteQuota.rollingReserved(a, "vendor", seconds, 5, 3, reversed);
+        reversed.clear();
+        return new URI[]{gateway(first),
+                gateway(QuoteQuota.rollingReserved(b, "vendor", seconds, 5, 3, MINIMUMS))};
+    }
+
+    @Test
+    void protectedLateShopsDoNotLoseTheirAttemptsToOrdinaryTraffic() throws Exception {
+        var endpoints = protectedGateways(60);
+        concurrentCalls(endpoints, List.of("C", "D"), 2);
+        var sharedFull = metadata();
+        call(endpoints[1], "C", 429, "RESERVED_FOR_SHOP");
+        assertEquals(sharedFull, metadata());
+        failNext.set(true);
+        call(endpoints[0], "A", 503, "supplier");
+        call(endpoints[1], "B", 200, "supplier");
+        call(endpoints[0], "B", 429, "RESERVED_FOR_SHOP");
+        call(endpoints[1], "A", 200, "supplier");
+        call(endpoints[0], "D", 429, "ACCOUNT_LIMIT");
+        assertEquals(2, hits.get("A"));
+        assertEquals(1, hits.get("B"));
+        assertEquals(5, grants().length);
+        Map<String, Integer> paid = new java.util.HashMap<>();
+        for (String owner : owners()) paid.merge(owner, 1, Integer::sum);
+        assertEquals(hits, paid);
+        System.out.println("PROTECTED race: ordinary 2/8, A=503,200 B=200,429; supplier=5 grants=5");
+    }
+
+    private long micros() {
+        return number("local t=redis.call('TIME'); return t[1]*1000000+t[2]");
+    }
+
+    // Bound the true decision time by two server TIME calls, without using the JVM clock.
+    private long expectRetry(URI endpoint, String shop, String reason, String releases, int seconds)
+            throws Exception {
+        long expiry = Long.parseLong(releases.split(":")[0]) + seconds * 1_000_000L;
+        long before = micros();
+        long actual = retry(call(endpoint, shop, 429, reason));
+        long after = micros();
+        long lower = (expiry - after + 999_999L) / 1_000_000L;
+        long upper = (expiry - before + 999_999L) / 1_000_000L;
+        assertTrue(lower <= actual && actual <= upper, shop + " retry " + actual + " outside " + lower + ".." + upper);
+        return actual;
+    }
+
+    @Test
+    @Timeout(140)
+    void protectedExpiryRestoresTheOwnerBeforeSharedCapacity() throws Exception {
+        int seconds = Boolean.getBoolean("quote.rolling.realMinute") ? 60 : 8;
+        long width = seconds * 1000L;
+        var endpoints = protectedGateways(seconds);
+        call(endpoints[0], "A", 200, "supplier");
+        long first = grantMillis(grants()[0]);
+        waitUntilReset(first + width / 4);
+        call(endpoints[1], "A", 200, "supplier");
+        call(endpoints[0], "B", 200, "supplier");
+        waitUntilReset(first + width / 2);
+        call(endpoints[1], "C", 200, "supplier");
+        call(endpoints[0], "C", 200, "supplier");
+        String[] full = grants();
+        assertArrayEquals(new String[]{"A", "A", "B", "C", "C"}, owners());
+        var saved = metadata();
+        long own = expectRetry(endpoints[1], "A", "ACCOUNT_LIMIT", full[0], seconds);
+        long shared = expectRetry(endpoints[0], "D", "ACCOUNT_LIMIT", full[3], seconds);
+        assertTrue(shared > own);
+        assertEquals(saved, metadata());
+
+        waitUntilReset(first + width);
+        expectRetry(endpoints[1], "D", "RESERVED_FOR_SHOP", full[3], seconds);
+        assertEquals(saved, metadata()); // rejecting does not even prune expired grants
+        call(endpoints[0], "A", 200, "supplier");
+        assertArrayEquals(new String[]{"A", "B", "C", "C", "A"}, owners());
+        waitUntilReset(grantMillis(full[4]) + width);
+        call(endpoints[1], "D", 200, "supplier");
+        call(endpoints[0], "B", 200, "supplier");
+        assertArrayEquals(new String[]{"A", "D", "B"}, owners());
+        assertEquals(Map.of("A", 3, "B", 2, "C", 2, "D", 1), hits);
+        System.out.println("PROTECTED expiry " + seconds + "s: A wait=" + own + " D wait=" + shared
+                + "; first A aged -> D=429 A=200; both C aged -> D=200 B=200; active=A,D,B");
+    }
+
+    @Test
+    void protectedExcessAndShopLimitUseDifferentExpiries() throws Exception {
+        var endpoints = protectedGateways(60);
+        var map = a.<String, String>getMap(POLICY, StringCodec.INSTANCE);
+        long t = micros();
+        // Seed two legal histories in a fresh fixture. No supplier requests generated by seeding.
+        String first = (t - 40_000_000L) + ":C;";
+        String other = (t - 20_000_000L) + ":A;";
+        String last = t + ":B;";
+        String full = "5|" + first + other.repeat(3) + last;
+        map.putAll(Map.of("grants", full, "mirror", full));
+        String[] entries = grants();
+        expectRetry(endpoints[0], "D", "ACCOUNT_LIMIT", entries[0], 60);
+        expectRetry(endpoints[1], "A", "SHOP_LIMIT", entries[1], 60);
+        // A's third grant uses shared capacity. Even the oldest A expiry now frees it.
+        full = "5|" + (t - 40_000_000L) + ":A;" + other.repeat(2) + t + ":C;" + last;
+        map.putAll(Map.of("grants", full, "mirror", full));
+        expectRetry(endpoints[1], "D", "ACCOUNT_LIMIT", grants()[0], 60);
+        assertTrue(hits.isEmpty());
+        assertEquals(full, metadata().get("grants"));
+        System.out.println("PROTECTED seeded: C aged cannot bypass A cap; oldest of A3 releases shared; supplier=0");
+    }
+
+    @Test
+    void protectedRuleMismatchAndImpossibleHistoryStopBothGateways() throws Exception {
+        for (var invalid : List.of(Map.<String, Integer>of(), Map.of("A", 0), Map.of("A", 4),
+                Map.of("A", 3, "B", 2), Map.of("A", 3, "B", 3), Map.of("bad:id", 1))) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> QuoteQuota.rollingReserved(a, "vendor", 60, 5, 3, invalid));
+        }
+        var plain = gateway(QuoteQuota.rolling(b, "vendor", 60, 5, 3));
+        var endpoints = protectedGateways(60);
+        assertFalse(provisionRolling(60, 5, 3));
+        assertUnavailable(plain, "C");
+        assertUnavailable(gateway(QuoteQuota.reserved(a, "vendor", 60, 5, 3, "A", 2)), "A");
+        assertUnavailable(gateway(QuoteQuota.rollingReserved(b, "vendor", 60, 5, 3,
+                Map.of("A", 1, "B", 2))), "B");
+        assertUnavailable(gateway(QuoteQuota.rollingReserved(b, "vendor", 60, 5, 3,
+                Map.of("A", 2, "D", 1))), "D");
+        for (int i = 0; i < 3; i++) call(endpoints[i % 2], "A", 200, "supplier");
+        call(endpoints[1], "C", 200, "supplier");
+        call(endpoints[0], "D", 429, "RESERVED_FOR_SHOP");
+        var map = a.<String, String>getMap(POLICY, StringCodec.INSTANCE);
+        var intact = metadata();
+        String impossible = "3|" + (micros() + ":C;").repeat(3);
+        map.putAll(Map.of("grants", impossible, "mirror", impossible));
+        assertUnavailable(endpoints[0], "A");
+        assertUnavailable(endpoints[1], "B");
+        map.putAll(intact);
+        map.put("through", "rolling2:60:5:3:A:1:B:2");
+        assertUnavailable(endpoints[0], "A");
+        map.putAll(intact);
+        call(endpoints[1], "B", 200, "supplier");
+        stopValkey();
+        call(endpoints[0], "B", 503, "quota unavailable");
+        assertEquals(Map.of("A", 3, "B", 1, "C", 1), hits);
+        System.out.println("PROTECTED mixed rules, impossible C3 history, marker mismatch and outage=503; A=3 B=1 C=1");
     }
 
     private String[] grants() {

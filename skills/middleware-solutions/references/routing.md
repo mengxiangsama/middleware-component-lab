@@ -230,8 +230,9 @@
 | 结算查运费，一家卡住、页面超时仍发出、正文停顿或重试耗时 | [多家承运商询价](../../../docs/scenarios/carrier-quote-deadline.md) | 先区分排队、已发、等连接和重试。按账号或门店限制调用次数查报价限流。快递已下单且结果未知应查原单，不能靠取消 future 撤销。 |
 | 付费询价关了客户端重试，代理一次 200 主备各收一次，或代理 502 后换实例补查 | [代理切备与查价授权](../../../docs/scenarios/quote-request-quota.md#proxy-attempt) | 看一条访问内的上游地址与状态序列。按次收费时禁用该跳切备，补查重新领额。真实账单、多层代理和严格收包限额未验证。 |
 | 查价只扣两次却收到三笔，响应前断连、307 跟跳或换入口重试 | [许可与单次发送](../../../docs/scenarios/quote-request-quota.md#outbound-attempt) | 对照入口、额度和供应商实收次数。若是排队超时或连接争用，查[结算询价截止](../../../docs/scenarios/carrier-quote-deadline.md#pooled-quote)。 |
-| 给晚到的签约店留查价次数、预留没用完能否借用、明明还有总量却 429 | [共享账号固定窗单店保底](../../../docs/scenarios/quote-request-quota.md#reserved-shop) | 先问按自然分钟还是连续窗口、保尝试还是保成功。只给一家店保留未用次数。多店分别保底、提前出借和保证成功报价均无实测。 |
-| 报价跨整分钟突发、任意连续 60 秒或两级一起超限 | [共享滑动窗口](../../../docs/scenarios/quote-request-quota.md#rolling-quota) | 先问本方许可还是对方收包。前者按许可逐次到期，实际收包、滑动窗保底或退款没有实测。 |
+| 给晚到的签约店留查价次数、预留没用完能否借用、明明还有总量却 429 | [共享账号固定窗单店保底](../../../docs/scenarios/quote-request-quota.md#reserved-shop) | 先问按自然分钟还是连续窗口、保尝试还是保成功。只给一家店保留未用次数。固定窗多店保底、提前出借和保证成功报价均无实测。 |
+| 询价连续 60 秒给多家签约店分别保底，最早一笔过期后别家仍收到 429 | [滑动窗逐店保底](../../../docs/scenarios/quote-request-quota.md#rolling-reserved) | 按本方许可计时，核对过期前该店用量是否高于保底。先区分实际收包和本方准入。重试仍需领额。 |
+| 报价跨整分钟突发、任意连续 60 秒或两级一起超限 | [共享滑动窗口](../../../docs/scenarios/quote-request-quota.md#rolling-quota) | 先问本方许可还是对方收包。前者按许可逐次到期，有保底再查上行。实际收包限额或退款没有实测。 |
 | 门店查满后换入口又放行、报价次数少了一格、换版后旧脚本抢先 | [查价计数缺失和换版](../../../docs/scenarios/quote-request-quota.md#counter-integrity) | 看供应商实际收到几次。额度用尽返回 429，计数不可信则停止转发。确认是固定窗，另辨供应商自己返回的 503 和仓区拣货配额。 |
 | 查价超额、门店被其他门店挤占、供应商账号总量或换窗重发 | [报价限流](../../../docs/scenarios/quote-request-quota.md) | 先问是按入站商户还是按出站账号计数，固定窗口或逐步补发。区分买家限购、拣货配额和下载依赖遇到 429。 |
 | 拣货进程异常退出，旧配额引用要不要按时清理 | [查原尝试终态再释放](../../../docs/scenarios/warehouse-quota-reload.md#dispatch-recovery) | 进程死亡或 TTL 不推导派单结果；只有原版本同库完成的证据才释放，不替代真实 WMS/承运商查单。 |

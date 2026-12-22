@@ -1,4 +1,4 @@
--- Exact rolling window for small accounts. Same keys and arguments as quote-quota.lua.
+-- Exact rolling window. ARGV: shop, seconds, total, per-shop cap, optional sorted shop/minimum pairs.
 -- Keep one occurrence per grant, including simultaneous requests from the same shop.
 local policy = KEYS[2]
 local shop = ARGV[1]
@@ -16,7 +16,20 @@ end
 
 -- A fixed-window client expects a numeric through. Tie our nonnumeric marker
 -- to the complete rule so that changing only the rule cannot reset usage.
-local rule = 'rolling1:' .. table.concat(ARGV, ':', 2, 4)
+local minimum, reserved, lastShop = {}, 0, nil
+if #ARGV % 2 ~= 0 or #ARGV > 4 + 2 * (total - 1) then
+    return redis.error_reply('invalid rolling reservation list')
+end
+for i = 5, #ARGV, 2 do
+    local id, amount = ARGV[i], tonumber(ARGV[i + 1])
+    if not validShop(id) or (lastShop and id <= lastShop) or not positive(amount, perShop)
+       or tostring(amount) ~= ARGV[i + 1] or reserved + amount >= total then
+        return redis.error_reply('invalid rolling reservation')
+    end
+    minimum[id], reserved, lastShop = amount, reserved + amount, id
+end
+local version = reserved > 0 and 'rolling2:' or 'rolling1:'
+local rule = version .. table.concat(ARGV, ':', 2)
 if redis.call('EXISTS', KEYS[1]) ~= 0 or redis.call('PTTL', policy) ~= -1
    or redis.call('HLEN', policy) ~= 4 then
     return redis.error_reply('missing, expiring or mixed rolling quota')
@@ -43,8 +56,10 @@ if not count or #count > 3 or tonumber(count) > total or tostring(tonumber(count
     return redis.error_reply('invalid rolling grant count')
 end
 
-local active, counts = {}, {}
-local first, shopFirst, used, previous = nil, nil, 0, 0
+-- A grant within a minimum consumes its owner's protected share. Only excess
+-- grants compete for shared capacity. Validate the entire last write as well.
+local active, counts, stored = {}, {}, {}
+local load, storedLoad, previous = reserved, reserved, 0
 for i = 1, tonumber(count) do
     local last = history:find(';', start, true)
     if not last then return redis.error_reply('truncated rolling grants') end
@@ -54,8 +69,10 @@ for i = 1, tonumber(count) do
         return redis.error_reply('invalid rolling grant')
     end
     local granted = tonumber(raw)
-    counts[owner] = (counts[owner] or 0) + 1
-    if granted < previous or granted > now or counts[owner] > perShop then
+    local floor = minimum[owner] or 0
+    stored[owner] = (stored[owner] or 0) + 1
+    if stored[owner] > floor then storedLoad = storedLoad + 1 end
+    if granted < previous or granted > now or stored[owner] > perShop or storedLoad > total then
         return redis.error_reply('unexpected rolling grant order, time or usage')
     end
     previous = granted
@@ -63,19 +80,31 @@ for i = 1, tonumber(count) do
     -- The active interval is (now - width, now]. Drop each grant separately.
     if granted > now - width then
         active[#active + 1] = entry
-        first = first or granted
-        if owner == shop then
-            shopFirst = shopFirst or granted
-            used = used + 1
-        end
+        counts[owner] = (counts[owner] or 0) + 1
+        if counts[owner] > floor then load = load + 1 end
     end
 end
 if start ~= #history + 1 then return redis.error_reply('extra rolling grants') end
 
-if used >= perShop or #active >= total then
-    -- Both quotas must have room. There is no reservation for a retry.
-    local oldest = math.max(used >= perShop and shopFirst or 0, #active >= total and first or 0)
-    return {used >= perShop and 1 or 2, math.ceil((width - (now - oldest)) / 1000000)}
+local function allowed()
+    local used = counts[shop] or 0
+    return used < perShop and (used < (minimum[shop] or 0) or load < total)
+end
+
+if not allowed() then
+    local reason = (counts[shop] or 0) >= perShop and 1 or (#active >= total and 2 or 3)
+    -- Simulate expiry without writing. An expiry below the owner's minimum
+    -- restores only that owner's opportunity, not a shared one.
+    for _, entry in ipairs(active) do
+        local raw, owner = entry:match('^(%d+):([^;]+);$')
+        if counts[owner] > (minimum[owner] or 0) then load = load - 1 end
+        counts[owner] = counts[owner] - 1
+        if allowed() then
+            local left = width - (now - tonumber(raw))
+            return {reason, math.ceil(left / 1000000)}
+        end
+    end
+    return redis.error_reply('no shared capacity after expiry')
 end
 
 active[#active + 1] = string.format('%.0f', now) .. ':' .. shop .. ';'

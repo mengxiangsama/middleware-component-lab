@@ -144,7 +144,7 @@ Tag Router 按每次 RPC 的 `dubbo.tag` 从候选 Provider 地址中筛选实�
 
 多个商户通过同一出口 IP 请求报价时，可以让 HAProxy 使用认证得到的商户 ID 作为 stick table 键，超限请求在代理层返回 `429`。运行 [HAProxy + HTTP 商户限流](../../labs/haproxy-merchant-rate/README.md)，核对共享 IP 的两个商户各有额度、外部同名头不会改变计数归属，以及统计窗口过后请求恢复。[HAProxy 流量限制](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/security/traffic-policing/)
 
-若还需在出站时核对供应商总量与单店上限，参见[多入口报价限流](../scenarios/quote-request-quota.md)。
+若还需在出站时核对供应商总量与单店上限，参见[多入口报价限流](../scenarios/quote-request-quota.md)。任意连续 60 秒内分别给两家店留出机会，见[按店预留与重试](../scenarios/quote-request-quota.md#rolling-reserved)。
 
 只读库存可让 HAProxy 依据应用的就绪状态切到备节点，拒绝把滞后状态当成一致库存。[备节点只读切换](../../labs/haproxy-stock-read-failover/README.md)对照主备可用、落后、接管和回切。
 
