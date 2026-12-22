@@ -9,7 +9,7 @@
 | 接单进程会替换，另有可信名单，仍保留两个共同桶 | [按名单核对发货进程](#roster-handoff)，把接单分配与抓取发现分开 | 新旧进程交接期间暂停显示，名单和采集稳定后再判 250 毫秒达标率 |
 | 两个固定发货进程，均有 0.25 秒和正无穷桶 | [核对两个桶和采集覆盖](../../labs/prometheus-shipment-p95-bucket-merge/README.md#threshold)。在调用结束时记录一次，Prometheus 核对每个实例再汇总 | 近一分钟内的达标比例。缺桶时留空，不能还原完整 P95 |
 | 经典直方图所有边界、单位和范围相同，另有机制核实采集完整 | [按桶算 P95](../../labs/prometheus-shipment-p95-bucket-merge/rules.yml)。每条序列先取速率，按 `le` 汇总，再算分位 | 近五分钟全队和分仓 P95 的插值估计。边界不一致时暂停这张图或按版本分开 |
-| 能在 JVM 内采集并传递相同窗口的分布，想在离线批次合并 | [HdrHistogram 压缩与合并](../../labs/hdrhistogram-replica-percentile/README.md)。收齐每个实例的一份分布再求分位 | 不依赖抓取。需要自己保证窗口、单位、精度、传输和去重，示例仅验证本地编码与合并 |
+| 能在 JVM 内按固定名单汇总同一发货渠道的分钟批次 | [按原值统计达标数](#hdr-threshold)，需要 P95 时一并合并直方图 | 同一组分桶可对应不同达标数。缺报或冲突时停显，重试可复用同一批次，需自行保证名单与传输可靠 |
 
 只有几个 P95 数字时，即使知道各仓单量也无法重建全队分布。若缺少共同的 250 毫秒桶，先补埋点，不能用相邻桶猜达标单数。需要逐单结算时，从有唯一尝试号的明细核账。
 
@@ -23,7 +23,7 @@
 
 ## 复现与证据
 
-仓库根目录运行。准备 Prometheus 与 promtool 3.16.0、Python 3.9+。最后一条仅用于 JVM 方案，需要 JDK 21+、curl 和 Maven Central 网络。
+仓库根目录运行。准备 Prometheus 与 promtool 3.16.0、Python 3.9+。最后一条回归 JVM 分位合并，需要 JDK 21、curl、`sha256sum` 或 `shasum` 及 Maven Central 网络。发货临界值另见[分钟批次](#hdr-threshold)。
 
 ```sh
 promtool test rules labs/prometheus-shipment-p95-bucket-merge/tests.yml
@@ -47,3 +47,15 @@ sh labs/hdrhistogram-replica-percentile/verify.sh
 
 - 名单来源与抓取发现分开配置。变更时按实际接单进程发布名单，修复发现配置后等旧样本离开一分钟窗口。不要回退到旧的固定组合，也不用重发业务请求。若新旧进程同时接单，名单应同时包含两者。
 - [接入、命令与阶段结果](../../labs/prometheus-shipment-p95-bucket-merge/README.md#roster-handoff) · [回环抓取和发现切换](../../labs/prometheus-shipment-p95-bucket-merge/verify_handoff.py) · [同数错人及缺报断言](../../labs/prometheus-shipment-p95-bucket-merge/handoff.test.yml)。2026-12-20 在 macOS arm64、Prometheus 及 promtool 3.16.0、Python 3.13.7 验证。名单过期、同数错人和旧数据残留期间均暂停发布，稳定后 a 和 c 约 90.91%，低于 95%。抓取与文件发现为真实运行，名单和耗时来自合成输入，未接真实伸缩控制面。
+
+<a id="hdr-threshold"></a>
+## 发货 P95 超过 250 毫秒，仍可能刚好达标吗？
+
+**解决什么业务问题？** 合并后的 P95 都是 250111 微秒，按桶数出来也都是 95 笔。只把一次调用从 250001 微秒改成 250000 微秒，真实达标数就从 94 变成 95。两次结论应当不同。
+
+**建议怎么使用？** 在 JVM 内按分钟汇总时，采集端对每次发货尝试的原始耗时判断是否不超过 250 毫秒，直方图单独用于分位。若只关心固定阈值，用两个计数器就够了。要看在线趋势且已有共同边界时，优先用上面的 Prometheus 方案。不要将一次抓取的速率估计当成离线批次的逐笔核账。
+
+- [采集、封窗与接收](../../labs/hdrhistogram-replica-percentile/ShipmentWindow.java)按固定名单核对同一分钟的报告。快仓重报只计一次，慢仓迟报前留空，全员上报零笔才显示无流量。负耗时或超过 60 秒会阻止本例封窗。
+- 同一进程同窗报告的计数或压缩内容冲突时，停显并核查来源。用完整可信批次另建汇总器恢复。若已对外发布，接入方还要处理更正。没有原始计数或明细时，无法从分布恢复精确比例。
+- [运行与结果表](../../labs/hdrhistogram-replica-percentile/README.md#hdr-threshold) · [断言](../../labs/hdrhistogram-replica-percentile/VerifyThreshold.java) · [脚本](../../labs/hdrhistogram-replica-percentile/verify.sh)。仓库根目录执行 `sh labs/hdrhistogram-replica-percentile/verify.sh --threshold`。先看到 `MISSING`，收齐后是 94/100 未达标，冲突后用校正批次重建为 95/100 达标。
+- 2026-12-22 在 macOS 26.5 arm64、OpenJDK 21.0.5、HdrHistogram 2.2.1 实测合成耗时、并发重报和内存重建。未验证网络传输、跨机重启后去重、外部更正或与 Prometheus 联调。

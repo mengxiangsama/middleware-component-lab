@@ -13899,5 +13899,91 @@
         "wallet-event-codes"
       ]
     }
+  },
+  {
+    "question": "发货 250 毫秒内要达到 95%，为什么合并直方图数出 95 笔，按实际耗时却只有 94 笔？",
+    "index_cues": [
+      "发货250毫秒边界同桶误判"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/VerifyThreshold.java"
+    ]
+  },
+  {
+    "question": "发货快仓重复上报同一分钟，慢仓还没报，能先显示 100% 吗？",
+    "index_cues": [
+      "发货快仓重报慢仓迟报"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/VerifyThreshold.java"
+    ]
+  },
+  {
+    "question": "发货 P95 超过 250 毫秒就一定没达标吗？两套数据都显示 250111 微秒。",
+    "index_cues": [
+      "发货P95超线但原值刚好达标"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/VerifyThreshold.java"
+    ]
+  },
+  {
+    "question": "发货同一分钟的两份报告分布一样，过线笔数却不同，该覆盖旧值吗？",
+    "index_cues": [
+      "发货同窗计数冲突撤回达标"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/VerifyThreshold.java"
+    ]
+  },
+  {
+    "question": "发货有一笔超过 60 秒，跳过它还可以算达标率吗？",
+    "index_cues": [
+      "发货超出直方图量程拒绝封窗"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/VerifyThreshold.java"
+    ]
+  },
+  {
+    "question": "发货直方图在异机重启后还能依靠持久化记录去重吗，有联调证据吗？",
+    "index_cues": [
+      "发货直方图跨机重启后持久去重"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货快仓重报慢仓迟报"
+      ],
+      "scenarios": [
+        "shipment-latency-slo"
+      ]
+    }
   }
 ]
