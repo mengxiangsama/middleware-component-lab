@@ -8063,3 +8063,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 带 nginx 标签的 vet 和全模块竞态回归通过，含直连和 Node.js 22.16.0、NGINX 1.28.0 的 HTTP/1.1 对照。六种错误副本均触发预期断言。只用了单机回环和合成运费，未测 NGINX HTTP/2、浏览器关页、多级代理或计费。
 - Skill 格式、链接、67 个场景和 1602 条标注用例通过。演练五个代理询价问题，抽查直连取消、面单下载与运单查原单，排除取消后必定免计费的误判。未安装或调用客户端。
 - 测试与代理进程已退出，工具链、隔离缓存、源码包、构建产物和错误对照已清理。系统曾占用临时目录，空目录复核结果记入本机活动记录。未创建 Docker 资源。独立检出待远端核实后清理。
+
+## 2026-12-23 02:00（北京时间）· SQLite：批量包裹入库按原行返回回执
+
+- 选题：既有外键与保存点实测未覆盖 Python 批量写后给每个原文件行回执。补齐批量执行结果、明细回查和真正提交之间的区别。
+- 环境与命令：托管 Debian 13 x86_64；CPython 3.12.16／SQLite 3.55.0 与发行版 CPython 3.13.5／SQLite 3.46.1 均运行 `python3 -B labs/sqlite-shipment-foreign-keys/batch_receipts.py`（后者用 /usr/bin/python3）。原外键目录的 `python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 5 项通过。参考 [Python executemany](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.Cursor.executemany) 和 [SQLite RETURNING](https://sqlite.org/lang_returning.html)。
+- 结果：两套环境的批量 RETURNING 都在本事务已有首行时抛 InterfaceError，独立连接不可见，回滚归零。普通批量写加原行回查，提交后第 2/9 行返回 ID 1/2、原样重试相同、修改原批被拒；缺运单拿到暂定 ID 3 仍提交失败，整批零落库，补运单后才有两条真实回执。未接生产、并发上传或网络回执。Skill 格式、发现和目录验证通过，67 个场景、1603 个用例。
+- 清理：两次临时 SQLite 和原回归临时文件均已清理，未生成或下载 JAR，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34957cb836f070b08b019982aad0e987e84402d2)。
