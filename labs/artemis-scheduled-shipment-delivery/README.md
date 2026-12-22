@@ -43,7 +43,7 @@
 
 1. **预约写入。** [PickupReminder.initialize](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java) 在新 H2 文件建表。预约号不复用，所属会员固定。用 UTC 毫秒表示提醒起点和截止点，窗口左闭右开。按[测试中的 ready 与 change](src/test/java/io/github/middlewarelab/artemis/PickupFixture.java)新增和修改，改约、取消、取货都用旧版本和 READY 作条件并递增版本。更新零行要重查，不能按旧意图覆盖。示例不负责预订车位或计算当地时区。
 2. **预约提交后。** 需要快速触发时，调用 `schedule`，向专用 ANYCAST 队列 `pickup.reminders` 发送消息。生产者每次新建，延迟按剩余毫秒计算。预约提交与发消息分开，漏发由扫描处理。重复发送即便消息 ID 不同，也按同一预约版本判断。
-3. **消费和补扫。** 每个 Worker 独占一个 `SESSION_TRANSACTED` 上下文，每次只接收一条再调用 `consume`。不要把多条已接收消息放进同一事务。另由应用定期调用 `sweepOne`，每次最多一条，按到期时间和编号排序，跳过已锁行。给每轮设置次数或时间上限，返回 IDLE 时结束当轮，下一轮继续。忙行不代表已经办完。
+3. **消费和补扫。** 每个 Worker 独占一个 `SESSION_TRANSACTED` 上下文，每次只接收一条再调用 `consume`。不要把多条已接收消息放进同一事务。另由应用定期调用 `sweepOne`，每次最多一条，按提醒开始时间和编号排序，跳过已锁行。返回一行仍可能锁住多笔，窗口长短不一时改用[临期优先补扫](#pickup-backlog)。给每轮设置次数或时间上限，返回 IDLE 时结束当轮，下一轮继续。忙行不代表已经办完。
 4. **站内信读取。** 用认证过程确定的会员编号调用 `visible`，关联预约当前版本、READY 状态与时间窗口。取货、取消、再次改约或过期后，历史行仍在，但后续查询不再展示。不要把历史表直接作为收件箱。已读内容和外部推送无法靠此查询撤回。
 
 ### 两条触发路径怎样协调
@@ -130,3 +130,54 @@ scan=503/v2 visible=4 other member=0 reopened queue=0
 **边界。** 这里只验证单节点进程异常退出和少量积压。中断前 H2 已正常关闭最后一个连接。未验证数据库进程写入时崩溃、断电、磁盘损坏、集群切换、持续调度容量、跨机时钟或短信送达。长时间暂停可能错过所有有效窗口。测试用真实时钟，若机器在子进程退出前已错过计划时间，应复核测试前提。
 
 [Artemis 2.57.0 持久化](https://github.com/apache/artemis/blob/2.57.0/docs/user-manual/persistence.adoc) · [调度消息恢复示例](https://github.com/apache/artemis/blob/2.57.0/tests/integration-tests/src/test/java/org/apache/activemq/artemis/tests/integration/scheduling/ScheduledMessageTest.java) · [崩溃后的投递次数](https://github.com/apache/artemis/blob/2.57.0/docs/user-manual/undelivered-messages.adoc) · [Jakarta Messaging 3.1](https://jakarta.ee/specifications/messaging/3.1/jakarta-messaging-spec-3.1.html) · [H2 文件库关闭](https://h2database.com/html/features.html)
+
+<a id="pickup-backlog"></a>
+
+## 站内信只能分批补，先提醒谁？
+
+**解决什么业务问题？** 门店恢复补扫时有 258 笔有效预约。1 至 256 早已可以提醒，但离截止还有两分钟。901 和 902 刚进入窗口，三秒后就截止。假设本轮只能写两封，下轮才恢复容量。优先照顾最早开始的，还是最早结束的？
+
+**建议怎么使用？** 窗口差异大时，优先补最早结束的，限定候选数和成功写入数。窗口相近、并发少且重视先来先服务时，保留原来的 `sweepOne`。只需补漏可单用 H2。若已有队列，仍用 [Artemis 到点触发](#pickup-inbox)分摊正常流量。补扫从预约库取候选，不依赖队列里一定有消息。参见[场景选择](../../docs/scenarios/pickup-reminder.md#pickup-backlog)。
+
+### 接到现有任务
+
+复用 [H2 表、写信与消费逻辑](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java)及[文件库配置和预约样例](src/test/java/io/github/middlewarelab/artemis/PickupFixture.java)。不增加表、游标或外部服务。单库新库初始化一次，已有库直接复用。预约号不重复使用，业务写入要锁定同一行并在变更时推进版本。
+
+```java
+// 已有同包的门店补扫任务，每次触发只取一页。两个正整数由任务配置给出。
+var result = service.sweepExpiring(4, 2);
+int stillUntried = result.selected() - result.attempted(); // 仅限这一页
+```
+
+1. `expiring` 普通读取当前 READY、已到提醒起点、尚未截止、当前版本无信的预约。按 `end_ms, remind_ms, id` 升序，至多带回四个编号和版本。关闭这个连接再尝试写入。查询可能扫描、排序更多数据。
+2. `tryCandidate` 每次只按一个主键做 `FOR UPDATE SKIP LOCKED`。获取锁后在 `issue` 重查版本、状态、当前时间及是否已写信。候选过期、被改约、取消或被消息先写入时不占成功名额。没锁到行返回 SKIPPED，可能是忙行，也可能已不存在。处理到两次新写或页末就停。消息消费入口仍使用原等待锁的路径。
+3. 对照 `selected / attempted / skipped / written`。两条忙行排最前时，页长 2、写入上限 1 得到 `2 / 2 / 2 / 0`，页长 4 则为 `4 / 3 / 2 / 1`。尝试数也包括旧版、重复等结果。写零封不能说明已扫完，下一轮从当前缺信集合重选，勿在一次触发中无限拉取。
+4. 每笔独立事务。数据库异常时本次调用抛错，前面提交的保留，后续本轮未尝试。修复后再扫，提交结果不明时按预约号与版本查 `notice`。同版重复由行锁、锁后查重及主键共同约束。读取端依旧用 `visible` 按当前会员和版本过滤。
+
+### 复现与结果
+
+使用 [pom.xml](pom.xml) 的 JDK 17 或 21、Maven、H2 2.5.252、Artemis 2.57.0 与 Jakarta Messaging API 3.1.0。从仓库根运行，首次需准备依赖。前四个业务用例只开临时 H2 文件，消息用例另启 [JVM 内嵌 Artemis](src/test/java/io/github/middlewarelab/artemis/TestBroker.java)。均使用合成预约，无需外部地址。
+
+```sh
+./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Dtest=PickupBacklogTest clean test
+./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test
+```
+
+2026-12-23，macOS 26.5 arm64、Maven 3.9.11，本机依赖的独立副本离线运行。JDK 17.0.16 与 21.0.5 全模块各 11 项通过。以下是[五项断言](src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java)的关键输出，顺序可以不同。
+
+```text
+overlapping pages: both read 801/v1, one insert, retry empty
+H2 failed on 702: 701 committed, Artemis 701 duplicate, retry added 702 and 703
+budget=2 backlog=258 oldest=[1,2] expiring=[902,901] visible urgent=2 vs 0
+after cutoff: oldest missed both; urgent history=2 hidden, long windows resumed=[1,2]
+H2 2.5.252 other connection lockable: ordered FOR UPDATE=0/256 point=255/256 rollback=256/256
+busy first two: page=2 wrote 0, page=4 wrote 603; retry 601/v2 and 604, 602 cancelled
+```
+
+- 两份库各有 258 个有效候选，另有一笔未到时间、一笔已截止。以真实时钟核实截止前同一会员能看到 901、902，另一会员均不可见。截止后前两封在历史表保留但不展示，下一轮补 1、2。旧顺序当时写了 1、2，之后只能接着写 3、4，不能补过期信。
+- 另建 256 笔库。旧查询排序、加锁且只返回一行，在提交前用第二连接尝试锁定所有可锁行，实际取到 0 行。用新路径的主键语句取 256 号时，第二连接可取 255 行。回滚后恢复到 256。这里只报告此版本、数据和语句的观察值。
+- 两个执行者同步读到 801 同版，允许一个忙跳过或查重，最终一封。另一次 701 先入队、后由补扫写入，临时检查约束令 702 写入失败（SQLState 23513）。消费 701 判重并确认，解除约束再扫只增 702、703。这里验证晚消费，真正的进程中断见[持久队列恢复](#pickup-restart)。
+
+预算只限制候选尝试次数与成功写入数，不能限制整轮耗时、扫描行数或其他 Worker 的总写入。持续涌入更早截止的预约会推迟长窗口。若整页长期被锁或首个坏数据持续报错，需告警和处置。未测生产积压、持续调度、跨机切主、断电或外部短信。
+
+官方参考见 [H2 SELECT、FETCH 和行锁](https://h2database.com/html/commands.html)、[H2 2.5.252 查询实现](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/main/org/h2/command/query/Select.java)、[同版查询用例](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/test/org/h2/test/scripts/queries/select.sql)和 [Artemis 2.57.0 调度投递示例](https://raw.githubusercontent.com/apache/artemis/2.57.0/tests/integration-tests/src/test/java/org/apache/activemq/artemis/tests/integration/scheduling/ScheduledMessageTest.java)。

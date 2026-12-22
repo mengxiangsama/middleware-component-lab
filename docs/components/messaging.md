@@ -54,7 +54,7 @@ Jakarta Messaging（JMS）是 Java 消息客户端规范。应用由 Broker 提�
 
 提货提醒到期才需要交付时，用 Jakarta JMS `setDeliveryDelay` 设置延迟，再将生产者延迟恢复为零发送即时任务。运行 [Artemis + Jakarta JMS 延时投递](../../labs/artemis-scheduled-shipment-delivery/README.md)，对照 Broker 调度记录、到期前查询和实际接收顺序。[Artemis 调度消息](https://artemis.apache.org/components/artemis/documentation/latest/scheduled-messages.html)
 
-若客户已改约或取走商品，延时消息到达时还要查预约当前版本。[门店提货提醒](../scenarios/pickup-reminder.md)比较单库扫描与延时触发加补扫。见[Artemis 与 H2 联调](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-inbox)。 若停机跨过提醒时间，见[持久队列重启与补扫后去重](../scenarios/pickup-reminder.md#pickup-restart)。
+若客户已改约或取走商品，延时消息到达时还要查预约当前版本。[门店提货提醒](../scenarios/pickup-reminder.md)比较单库扫描与延时触发加补扫。见[Artemis 与 H2 联调](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-inbox)。 若停机跨过提醒时间，见[持久队列重启与补扫后去重](../scenarios/pickup-reminder.md#pickup-restart)。漏发积压时，按[提醒截止时间分批补信](../scenarios/pickup-reminder.md#pickup-backlog)，消息晚到再按预约版本查重。
 
 ## Apache RocketMQ
 

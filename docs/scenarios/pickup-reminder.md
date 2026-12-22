@@ -8,7 +8,7 @@
 
 | 已验证的路径 | 适用条件和取舍 |
 | --- | --- |
-| H2 单库扫描 | 少一个消息依赖。按到期时间找当前版本缺信的预约，跳过忙行。扫描频率影响延迟和数据库负载。 |
+| H2 单库扫描 | 少一个消息依赖。原扫描按提醒起点排序。积压时可[优先补临期预约](#pickup-backlog)，按主键跳过忙行。扫描频率影响延迟和数据库负载。 |
 | Artemis 延时触发与 H2 补扫 | 延时消息减少等下一轮扫描的时间，扫描能找回提前到达或没发出的提醒。需要维护队列、重投和补扫。要恢复已提交的消息，另看[停机积压](#pickup-restart)。 |
 | [仅验证队列投递顺序](../../labs/artemis-scheduled-shipment-delivery/README.md) | 能确认最早投递时间与即时任务先后。无法单独判断客户是否还需要提醒。 |
 
@@ -43,3 +43,15 @@ JDK 17 或 21，使用[独立模块依赖](../../labs/artemis-scheduled-shipment
 - 停机时能访问预约库就继续有限补扫。恢复后逐条锁定预约，先查版本和有效期，再按预约号与版本查重。站内信先提交，接收后确认。不要靠重投标志猜测是否已入库。
 - [命令、配置及逐笔结果](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-restart) · [中断与重启测试](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java)。2026-12-22，macOS 26.5 arm64、JDK 17.0.16 和 21.0.5、Artemis 2.57.0、Jakarta Messaging API 3.1.0、H2 2.5.252。子 JVM 异常退出后，同一节点恢复 5 条原消息。两条命中既有信，一条旧版和一条过期被拦，一条有效提醒靠队列写入。再扫补建改约新版，最终可见四条，重开队列为空。
 - 只验证单机文件完好、数据库已提交且正常关闭的情况。没有验证断电、主备切换、海量积压处理时长或外部短信回执。
+
+<a id="pickup-backlog"></a>
+
+## 自提提醒积压，每轮只能写几封，怎样少漏掉快到截止时间的客户？
+
+**解决什么业务问题？** 两笔预约只剩三秒可以提醒。另有 256 笔更早开始、仍有两分钟才截止。按开始时间先补两笔，真正紧迫的两人可能直到截止都没看到信。
+
+**建议怎么使用？** 窗口长短不同、补扫次数有限时，用 [sweepExpiring](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java) 先补最早截止的。窗口相近、积压很小时，原来的 `sweepOne` 可按开始时间先后处理。在 H2 2.5.252 本例中，旧查询虽只返回一行，提交前会锁住多行。并发改约多时更适合先读候选、再按主键锁定。希望及时触发可叠加 [Artemis 延时提醒](#pickup-inbox)，要找回队列已提交的消息看[队列重启](#pickup-restart)。
+
+- 周期任务每轮调用一次 `sweepExpiring(4, 2)`，最多取四个当前仍缺信的候选，最多新写两封。每笔单独提交，锁后重查版本、状态、时间和已有信。遇忙跳过本笔，下一轮重新选。整页忙时写零封也可能仍有积压。个别写失败后先修复原因，已提交的不用重发。
+- 在仓库根运行 `./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Dtest=PickupBacklogTest clean test`。见[五项业务断言](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java)和[依赖、配置、输出与验收](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-backlog)。
+- 2026-12-23，Mac arm64、JDK 17.0.16 和 21.0.5、H2 2.5.252。相同两次写入机会，旧顺序在截止前提醒两位临期客户中的 0 位，新顺序提醒 2 位。另验两个执行者读到同一候选只写一次。Artemis 2.57.0 与 H2 联调中，第 2 笔数据库写失败，第 1 笔重到判重，重扫只补剩下两笔。未验证生产吞吐、持续调度公平性或短信送达，不保证所有客户都能及时收到。

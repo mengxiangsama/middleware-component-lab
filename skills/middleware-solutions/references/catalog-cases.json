@@ -16102,5 +16102,91 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "门店积压两百多封自提站内信，本轮只能写两封，先提醒快过期的还是排队最久的？",
+    "index_cues": [
+      "自提积压先补临近截止的提醒"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java"
+    ]
+  },
+  {
+    "question": "提货提醒的第一批预约都在改约，补扫写零条就说明处理完了吗？",
+    "index_cues": [
+      "提货补扫候选整页被锁写零封"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java"
+    ]
+  },
+  {
+    "question": "自提通知只查一笔，为什么别的预约改期也会等锁？",
+    "index_cues": [
+      "自提补扫只返回一行却锁住多笔预约"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java"
+    ]
+  },
+  {
+    "question": "两个任务同时看见同一条待补自提提醒，客户会收到两封站内信吗？",
+    "index_cues": [
+      "两名执行者读到同一提货提醒候选"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java"
+    ]
+  },
+  {
+    "question": "自提补信到第二笔数据库报错，第一笔消息又来了，还能从哪儿继续？",
+    "index_cues": [
+      "提货提醒第二笔写失败首笔消息迟到"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java"
+    ]
+  },
+  {
+    "question": "自提预约持续积压又一直有人改约，能保证每位客户都在截止前收到手机短信吗？",
+    "index_cues": [
+      "保证持续积压时每位自提客户短信准时送达"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "自提积压先补临近截止的提醒"
+      ],
+      "scenarios": [
+        "pickup-reminder"
+      ]
+    }
   }
 ]
