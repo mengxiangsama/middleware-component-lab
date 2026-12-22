@@ -8032,3 +8032,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境：托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0；发布包按官方校验值核对。参考 [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) 与 [SQLite 建表](https://sqlite.org/lang_createtable.html)。
 - 验证：`python3 -B labs/alertmanager-webhook/verify_watchdog.py --receiver-restart` 及 `--closure`。真实 Prometheus 抓取、Alertmanager Webhook 与 SQLite 读写；在同一监听服务替换工单处理器模拟接收端重启，重开后旧 resolved 及年龄未满 4 秒的旧 200 不关单，目标实际失败时工单仍开；新 200 只关一次，回执已入库的旧 firing 不再开单，真实复发新开工单。未验接收进程硬停、持久卷、多进程、实际业务接口和外部平台。Skill 格式、发现与目录检查通过，67 个场景、1583 个用例。
 - 清理：两个演练的进程退出，TSDB、通知状态、SQLite、下载包和解包目录全部删除；JAR 基线无变化，未装 Docker、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/029fffaaf273a436c5aac5619bf9e2100c10882a)。
+
+## 2026-12-23 00:00（北京时间，Mac）· 商品换了供稿方，旧任务还能改回搜索标题吗？
+
+- [多源商品搜索](scenarios/product-title-search.md#supplier-guards)原来能处理供应商版本和审批，但旧连接改动商品表后主表、索引可能一起错。接续待办，新增[可信快照核对、离线升级和四个持久触发器](../labs/sqlite-fts5-product-index/README.md#supplier-guards)。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/50521e2de1239b826d7d4040303c826b85514843)。
+- 2026-12-23，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 FTS5。运行 [python3 -B labs/sqlite-fts5-product-index/verify_supplier_guards.py](../labs/sqlite-fts5-product-index/verify_supplier_guards.py)。旧库能复现外部内容检查通过却搜错商品。新库和升级库在递归开、关时各拦下 10 种旧写，保留乙的 adapter=[101] 和 charger=[102]。当前供稿仍可删除和恢复。升级前已打开的连接也受约束，提交繁忙回滚后从零条保护重试为四条，重复升级不推进代次。
+- 首轮错误复用已刻意破坏规则的测试库，将破坏对照独立后最终脚本重复通过。基础检索、批量修复、单源版本和升级、多源切换回归通过，另有六种故意削弱校验的副本均触发断言。仅同机合成数据和回滚日志模式，跳过 WAL 分支，未验在线迁移、外部鉴权、掉电或跨机。
+- Skill 格式、链接、67 个场景和 1589 条标注用例通过。演练五种旧写与升级问题，抽查正常供稿切换、每日限购和 Nacos 启动门禁，排除依靠触发器鉴别文件写入者身份的误选。未安装或调用客户端。
+- 已清理临时库、对照副本、测试目录和第一次中断的空检出。未创建 Docker 资源。独立检出待核实远端后清理。
