@@ -8018,3 +8018,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有 Parquet 按列名合并未验同名时间语义不同。对照 Arrow timestamp、Parquet LogicalTypes 和 DuckDB 时间类型/时区函数。
 - 实测：云端 Linux x86_64、Python 3.12.16、PyArrow 26.0.1 + DuckDB 1.5.0，`sh labs/arrow-duckdb-payment-day/verify.sh` 冷启动通过。UTC 会话直接合并后日报错成 300/700/1200 分；显式解释旧版北京时间再合并后为 500/1700 分，全期均 2200 分。改 DuckDB 会话到洛杉矶结果不变，错契约和未知标签拒绝。未接真实来源、夏令时旧数据、对象存储或文件替换。Skill 格式、发现、67 场景和 1581 用例通过，无模型调用。
 - 清理：两次独立测试进程退出，删除本轮 Parquet、私有 wheel 安装目录及临时资产；无 JAR 变化。Docker 不可用、无镜像下载，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ab55a416b82822be6591fd7c9e5944a634efebd)。
+
+## 2026-12-22 23:00（北京时间）· MySQL：埋点动作号不是访问发生号
+
+- 选题：现有点击排行区分动作，写入示例假定已有可信唯一事件号；补上旧列名易混淆、两端发生号重用和同刻两次访问的接入例程。
+- 环境：托管 Debian 13.7 x86_64、CPython 3.12.16、真实 MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2；官方 [计数示例](https://dev.mysql.com/doc/refman/8.0/en/counting-rows.html)、[CTE 文档](https://dev.mysql.com/doc/refman/8.0/en/with.html)。
+- 验证：`sh labs/mysql-visit-pv-uv/verify-occurrence.sh` 与原 `verify.sh` 均用本轮隔离下载件运行。订单原始行 4，单动作键 1、全局发生号 2、时间戳 1；按来源和发生号为 PV 3（游客 2、登录 PV/UV 各 1），背包 1 次。同键跨动作、换会员、缺发生号均阻止新版发布；回滚恢复原结果。原首页区间回归 8 次、登录人数 3。Skill 格式、发现和目录检查通过，67 个场景、1582 个用例。未连接实际客户端、采集服务或 Quick BI，不核定生产列含义、跨端会员映射或数据完整性。
+- 清理：两个隔离 MySQL 实例均退出，私有数据库、下载包、解包目录和临时依赖均删除；JAR 基线无变化，Docker 未安装、无镜像下载，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce37de61932be59cfb69d322f001e7475f0813be)。
