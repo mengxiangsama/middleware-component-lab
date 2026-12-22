@@ -15,6 +15,7 @@
 | 九种商品和包装搭配里只批准三种互认 | 在选定类目内，仅对清单中的完整问法展开。换索引前逐条重验。 | [部分组合与误召回](#selected-aliases) |
 | 普通装、旅行装、充电器各有独立等价问法 | Lucene 按组展开，整版切换，需逐组维护并核对货号。 | [多组清单与局部撤回](#grouped-aliases) |
 | 按价格继续浏览首次命中的所有商品 | 单机 Lucene 固定读者，以价格和唯一 SKU 续页。新搜索才看到新价格 | [命中数、改价翻页和游标过期](#lucene-pages) |
+| 商品搜索进程退出，仍要续看首屏时的价格 | 同机保留已提交的 Lucene 目录和服务端游标。需要额外磁盘，不适合强制实时撤价 | [重启与重投第二页](#lucene-restart-pages) |
 | Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[卡片正确但误召回](#postings-check)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
@@ -237,6 +238,18 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 - 老会话可重发原游标。换条件或到期时从头搜，及时释放旧读者。必须即时展示改价或下架时，提示刷新并重查，结算另验价格和库存。
 - 命中数下限只能显示「至少」。需要确数时用同一查询、同一读者计数。若只需继续翻，不必每页做精确统计。小份固定文件另见 [SQLite 搜索导出](#bounded-search-export)。
 - JDK 21，在仓库根运行 `sh labs/lucene-match-count-threshold/verify.sh`。[接入、输出和边界](../../labs/lucene-match-count-threshold/README.md#lucene-pages) · [计数](../../labs/lucene-match-count-threshold/Verify.java) · [固定读者和错误对照](../../labs/lucene-match-count-threshold/SearchPages.java)。2026-12-22 用 Lucene 10.6.0 实测命中下限 1001、精确数 2205，另验改价、同价 45 页、满末页、重试、过期与回收。只覆盖单进程，未验跨机故障转移。
+
+<a id="lucene-restart-pages"></a>
+## 搜索服务刚重启，顾客能从第二屏继续看改价前的商品吗？
+
+**解决什么业务问题？** 买家已看 A、B。C 降价后排到了 B 前面，A 涨价后移到了末尾。原搜索进程已经退出，内存里保留的读者也丢了。直接拿上次位置去查最新索引会漏掉 C。
+
+**建议怎么使用？** 如果业务允许短时旧价，且同机新进程还能读取私有磁盘，发布时复制一份已提交的索引。第一屏就查副本，返回前保存下一页边界。读者始终在同一个进程时用[内存会话](#lucene-pages)更省磁盘。必须即时撤价或下架时从头刷新。下单另查当前价格和库存。小份固定导出可[一次冻结结果](#bounded-search-export)。
+
+- [发布副本与保存游标](../../labs/lucene-match-count-threshold/SavedPages.java)按版本共享只读目录，按会话保存查询、用户、权限版本、截止时间和排序位置。[查询与排序](../../labs/lucene-match-count-threshold/SearchPages.java)仍按价格、唯一 SKU 续读。回复丢失可重试原页，不延长截止时间。
+- 目录缺失、提交 ID 不符、权限版本变化或达到期限时要求重搜。即使都叫 `segments_1` 而且都命中六件，也不能据此认定是同一版。并发重试写出的页边界必须一致。文件冲突时保留原件并核查。
+- 运行 `sh labs/lucene-match-count-threshold/verify.sh --restart`。见[依赖、接入与结果表](../../labs/lucene-match-count-threshold/README.md#lucene-restart-pages)、[进程退出与错误目录断言](../../labs/lucene-match-count-threshold/VerifyRestart.java)和[启动脚本](../../labs/lucene-match-count-threshold/verify.sh)。2026-12-23 在 macOS arm64、JDK 21.0.5、Lucene 10.6.0 实测。三个 JVM 先后读到 A、B → C、D → E、F，第二页响应丢失后重查仍是 C、D。原索引已合段并回收旧提交。
+- 仅验同机进程重启和本地文件副本。未验证跨机接管、磁盘丢失、断电或真实鉴权。没有保存副本时，只有原游标无法重建已回收的结果。
 
 <a id="bounded-search-export"></a>
 

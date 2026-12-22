@@ -35,6 +35,27 @@ class SearchPages {
         boolean hasNext() { return next != null; }
     }
 
+    static Query query(String token, String category) {
+        return new BooleanQuery.Builder()
+            .add(new TermQuery(new Term("title", token)), BooleanClause.Occur.MUST)
+            .add(new TermQuery(new Term("category", category)), BooleanClause.Occur.FILTER)
+            .build();
+    }
+
+    record Slice(List<Item> items, FieldDoc next) {}
+
+    static Slice slice(IndexSearcher snapshot, Query query, int size, FieldDoc last) throws IOException {
+        var hits = snapshot.searchAfter(last,
+            query, size + 1, ORDER).scoreDocs;
+        var fields = snapshot.storedFields();
+        var items = new ArrayList<Item>();
+        for (int i = 0; i < Math.min(size, hits.length); i++) {
+            var d = fields.document(hits[i].doc);
+            items.add(new Item(d.get("sku"), d.getField("cents").numericValue().longValue()));
+        }
+        return new Slice(List.copyOf(items), hits.length > size ? (FieldDoc) hits[size - 1] : null);
+    }
+
     // Internal handle, never accept doc IDs or sort values supplied by a client.
     static final class Cursor {
         private final Object owner;
@@ -63,10 +84,7 @@ class SearchPages {
             this.manager = manager;
             this.size = size;
             this.nanos = nanos;
-            query = new BooleanQuery.Builder()
-                .add(new TermQuery(new Term("title", token)), BooleanClause.Occur.MUST)
-                .add(new TermQuery(new Term("category", category)), BooleanClause.Occur.FILTER)
-                .build();
+            query = SearchPages.query(token, category);
             start = nanos.getAsLong();
             searcher = manager.acquire();
         }
@@ -80,16 +98,9 @@ class SearchPages {
         }
 
         private Page read(IndexSearcher snapshot, Cursor cursor) throws IOException {
-            var hits = snapshot.searchAfter(cursor == null ? null : cursor.last,
-                query, size + 1, ORDER).scoreDocs;
-            var fields = snapshot.storedFields();
-            var items = new ArrayList<Item>();
-            for (int i = 0; i < Math.min(size, hits.length); i++) {
-                var d = fields.document(hits[i].doc);
-                items.add(new Item(d.get("sku"), d.getField("cents").numericValue().longValue()));
-            }
-            Cursor next = hits.length > size ? new Cursor(owner, (FieldDoc) hits[size - 1]) : null;
-            return new Page(List.copyOf(items), next);
+            var result = slice(snapshot, query, size, cursor == null ? null : cursor.last);
+            Cursor next = result.next() == null ? null : new Cursor(owner, result.next());
+            return new Page(result.items(), next);
         }
 
         // Call from the owning service's eviction pass too, even when the visitor has left.

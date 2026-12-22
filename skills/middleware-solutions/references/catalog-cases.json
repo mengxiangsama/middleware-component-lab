@@ -16741,5 +16741,101 @@
       "labs/mysql-shipment-header-page/VerifyMapper.java",
       "labs/mysql-shipment-header-page/README.md"
     ]
+  },
+  {
+    "question": "按价翻完第一页服务就重启了，A 涨价、C 降价以后，怎么接着看原来的商品？",
+    "index_cues": [
+      "商品搜索第一页后同机重启接续旧价"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/VerifyRestart.java",
+      "labs/lucene-match-count-threshold/SearchPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "第二页查完还没回包就退出了，重试会跳过两个同价 SKU 吗？",
+    "index_cues": [
+      "商品搜索次页回包丢失重放同一游标"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/VerifyRestart.java",
+      "labs/lucene-match-count-threshold/SearchPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "搜索副本换过，提交文件也叫 segments_1，件数一样，还能用昨天那份分页位置吗？",
+    "index_cues": [
+      "搜索副本同代数同件数换版拒绝续页"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/VerifyRestart.java",
+      "labs/lucene-match-count-threshold/SearchPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "商品列表翻页快结束时会员可见范围变了，还能看旧目录里下一屏吗？",
+    "index_cues": [
+      "商品搜索恢复时权限版本已变化"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/VerifyRestart.java",
+      "labs/lucene-match-count-threshold/SearchPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "重发搜索请求会把旧价格的保留时间从头再算一分钟吗？",
+    "index_cues": [
+      "商品续页重试不续期读完恰好过期"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/VerifyRestart.java",
+      "labs/lucene-match-count-threshold/SearchPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "搜索服务器的旧索引、会话文件和所有备份都丢了，能从浏览器里一个原游标还原已回收的商品列表吗？",
+    "index_cues": [
+      "商品只剩客户端句柄恢复已丢失的历史搜索结果"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品搜索第一页后同机重启接续旧价"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]

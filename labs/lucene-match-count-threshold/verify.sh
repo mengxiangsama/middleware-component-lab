@@ -1,8 +1,12 @@
 #!/bin/sh
 set -eu
+case "$#:${1:-}" in
+    0:|1:--restart) ;;
+    *) echo "usage: verify.sh [--restart]" >&2; exit 2 ;;
+esac
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/lucene-stock-count.XXXXXXXX")
-trap 'rm -f -- "$tmp/lucene-core.jar" "$tmp/lucene-analysis-common.jar"; rmdir -- "$tmp"' EXIT
+trap 'rm -rf -- "$tmp/run"; rm -f -- "$tmp/lucene-core.jar" "$tmp/lucene-analysis-common.jar"; rmdir -- "$tmp"' EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 base=https://repo.maven.apache.org/maven2/org/apache/lucene
@@ -30,3 +34,23 @@ fetch lucene-core 211424f423ff1afeb891095c2142a20a572e545906251f28b8faaa408d01f9
 fetch lucene-analysis-common 7e7fc5bcb7e2fd702701cfa7f5c209f28bdaf89cb8ef0ba379255c9d7c687430
 java --class-path "$tmp/*" "$lab/Verify.java"
 java --class-path "$tmp/*" "$lab/SearchPages.java"
+
+if [ "${1:-}" = --restart ]; then
+    mkdir "$tmp/run"
+    javac --class-path "$tmp/*" -d "$tmp/run" \
+        "$lab/SearchPages.java" "$lab/SavedPages.java" "$lab/VerifyRestart.java"
+    cp_path="$tmp/run:$tmp/*"
+    status=0
+    java --class-path "$cp_path" VerifyRestart prepare "$tmp/run" || status=$?
+    if [ "$status" -ne 73 ]; then
+        echo "Expected the first JVM to halt with 73, got $status" >&2
+        exit 1
+    fi
+    status=0
+    java --class-path "$cp_path" VerifyRestart resume "$tmp/run" || status=$?
+    if [ "$status" -ne 74 ]; then
+        echo "Expected the second JVM to halt with 74, got $status" >&2
+        exit 1
+    fi
+    java --class-path "$cp_path" VerifyRestart finish "$tmp/run"
+fi
