@@ -7,7 +7,8 @@
 | 瓶颈和选择条件 | 已有方案 | 代价和边界 |
 | --- | --- | --- |
 | 拆单两仓都发货，缺一笔就不能报价 | [Go errgroup 两仓合计](#required-quotes) | 缺价拒收，显式零元可用。任一仓失败会放弃本次合计 |
-| 两笔运费复用同一连接，只想取消旧询价 | [HTTP/2 两跳并发取消](#http2-isolation) | 两仓按询价分组，实测直连，经过代理需另核对 |
+| 两笔运费复用同一连接，只想取消旧询价 | [HTTP/2 两跳并发取消](#http2-isolation) | 两仓按询价分组，适用于直连 |
+| 两笔询价经过 Go 代理，或已读到金额却断流 | [三跳 HTTP/2 询价](#http2-proxy) | 保留另一笔，区分代理和结算的 504 与 502，读失败即拒收 |
 | 调用端放弃后两仓仍在跑，或代理和上游都记 504 | [经 NGINX 取消与超时判别](#proxy-abort) | 检查每一跳的取消和截止时间。代理断开无法撤回计费 |
 | 结算只需首个符合条件的报价 | [JDK CompletableFuture 首个有效](#first-valid-quote) | 先失败不拦其他路线；不比较最低价，不保证取消在途 |
 | 同一只读询价合并后允许新一轮 | [旧回包按登记对象清理](#retired-quote-callback) | 单进程实测，避免旧回包把第 2 次从在途表删掉；不等同上游撤单 |
@@ -83,7 +84,7 @@
 
 **建议怎么使用？** 当两个仓都必须报价、同一服务通过 HTTP/2 并发处理多笔结算时，复用客户端，每笔询价单独派生取消信号和截止时间。调用端只取消过期请求。[结算入口](../../labs/go-errgroup-warehouse-cancel/checkout.go)从入站请求取上下文，[并查两仓](../../labs/go-errgroup-warehouse-cancel/quotes.go)只在本次询价内共享取消。缺价就返回 502，拒绝部分金额。一次询价结束后，其他询价仍可继续。
 
-若只是普通直连缺价或超时，先查[两仓必齐](#required-quotes)，无需为此强制升级协议。经过反向代理时逐跳验证，另见[NGINX 的 HTTP/1.1 对照](#proxy-abort)。任选一家即可时优先比较[首个有效报价](#first-valid-quote)。新询价要按最新履约计划发起，旧响应应按请求版本丢弃。取消不能保证免计费。
+若只是普通直连缺价或超时，先查[两仓必齐](#required-quotes)，无需为此强制升级协议。经过反向代理时逐跳验证，见[Go 三跳 HTTP/2](#http2-proxy)和[NGINX 的 HTTP/1.1 对照](#proxy-abort)。任选一家即可时优先比较[首个有效报价](#first-valid-quote)。新询价要按最新履约计划发起，旧响应应按请求版本丢弃。取消不能保证免计费。
 
 从仓库根用 Go 1.26 和 x/sync v0.25.0 运行[同连接验收](../../labs/go-errgroup-warehouse-cancel/http2_test.go)。
 
@@ -92,6 +93,19 @@ go -C labs/go-errgroup-warehouse-cancel test -count=1 -v -run '^TestHTTP2QuoteIs
 ```
 
 [调用步骤、输出与重连对照](../../labs/go-errgroup-warehouse-cancel/README.md#http2-isolation)。2026-12-21，macOS arm64、Go 1.26.11。真实 TLS 回环，调用端到结算、结算到同一仓库网关各一条 HTTP/2 连接。旧询价主动取消或西仓缺价，另一笔都返回 10100 分，重查 5300 分。未验证浏览器、HTTP/2 代理或实际承运商。
+
+<a id="http2-proxy"></a>
+
+## 换地址取消旧运费，经过 HTTP/2 反向代理会不会中断另一笔结算？
+
+**解决什么业务问题？** 两笔结算复用连接，四个仓库请求都在途。旧询价取消后，另一笔仍须拿到两仓合计。出现 504、502 或 200 后读失败时，还要判断错误发生在哪一跳。
+
+**建议怎么使用？** 已有 Go 代理时，在固定的只读路由使用 [QuoteProxy](../../labs/go-errgroup-warehouse-cancel/quote_proxy.go)，共享连接池，每次转发从入站请求单独派生时限。由[结算入口](../../labs/go-errgroup-warehouse-cancel/checkout.go)为本次询价创建独立预算，[两仓并查](../../labs/go-errgroup-warehouse-cancel/quotes.go)在一仓缺价时取消另一仓。没有代理看[直连隔离](#http2-isolation)。已有 NGINX 时看[HTTP/1.1 断开处理](#proxy-abort)，需按实际协议复验。
+
+- 代理或其外层处理器先到期，结算入站取消。结算自己先超时，代理收到上游的 504 响应头。502 也要区分上游拒绝缺价和代理没有拿到响应。结合代理事件、结算入站状态和调用方正文结果判断。
+- 若代理已转发 200 后才超时，即便正文中的金额能解析，也应在读失败时拒收。只用当前地址版本的完整结果。新询价可能再次计费。已创建运单时另看[原单核对](carrier-create-unknown.md)。
+- 从仓库根运行 `go -C labs/go-errgroup-warehouse-cancel test -count=1 -v -run '^TestHTTP2QuoteProxy' .`。见[配置、命令与七组结果](../../labs/go-errgroup-warehouse-cancel/README.md#http2-proxy)、[三跳断言](../../labs/go-errgroup-warehouse-cancel/http2_proxy_test.go)及[连接计数](../../labs/go-errgroup-warehouse-cancel/http2_test.go)。
+- 2026-12-23，macOS arm64、Go 1.26.11、x/sync v0.25.0，真实 TLS 回环。六组并发对照均为每跳一条连接，另一笔得到 10100 分，重查 5300 分。另验 200 后断流拒收。未验证浏览器、NGINX HTTP/2、多级代理或真实计费。
 
 <a id="proxy-abort"></a>
 

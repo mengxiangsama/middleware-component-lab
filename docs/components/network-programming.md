@@ -238,7 +238,7 @@ Python 运单接口可以通过 FastAPI 的 lifespan 管理每个服务进程的
 
 Go 报价服务并行访问多个仓库时，可以用 `errgroup.WithContext` 将同一业务请求的 HTTP 调用绑定到派生上下文。运行 [Go errgroup 并查仓库报价](../../labs/go-errgroup-warehouse-cancel/README.md)，实测第一处失败后另一端观察到连接上的请求取消，以及两端都成功的返回结果。拆单结算时还要区分缺价和合法零元，见[两仓运费必须齐全与调用端断开](../scenarios/carrier-quote-deadline.md#required-quotes)。有反向代理时，再看[Node.js fetch 取消能否经 NGINX 传到两仓](../scenarios/carrier-quote-deadline.md#proxy-abort)。[errgroup 文档](https://pkg.go.dev/golang.org/x/sync/errgroup)
 
-同一条 HTTP/2 连接同时跑两笔结算时，看[按询价取消并保留另一笔合计](../scenarios/carrier-quote-deadline.md#http2-isolation)和[两跳 TLS 连接数及金额断言](../../labs/go-errgroup-warehouse-cancel/README.md#http2-isolation)。
+同一条 HTTP/2 连接同时跑两笔结算时，看[按询价取消并保留另一笔合计](../scenarios/carrier-quote-deadline.md#http2-isolation)和[两跳 TLS 连接数及金额断言](../../labs/go-errgroup-warehouse-cancel/README.md#http2-isolation)。中间还有 Go 网关时，见[代理取消与超时归因](../scenarios/carrier-quote-deadline.md#http2-proxy)和[三跳 TLS 接入与断流结果](../../labs/go-errgroup-warehouse-cancel/README.md#http2-proxy)。
 
 ### 让只读库存探针复用 HTTP 连接
 

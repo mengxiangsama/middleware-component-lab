@@ -16202,5 +16202,96 @@
       "labs/commons-csv-shipment-import/src/main/java/io/github/middlewarelab/shipmentcsv/ShipmentImport.java",
       "labs/commons-csv-shipment-import/src/test/java/io/github/middlewarelab/shipmentcsv/ShipmentImportTest.java"
     ]
+  },
+  {
+    "question": "顾客换地址取消旧的两仓报价，走 Go 反向代理还会连累同一条 HTTP/2 连接上的另一笔结算吗？",
+    "index_cues": [
+      "换地址经Go代理仅取消旧询价"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quote_proxy.go",
+      "labs/go-errgroup-warehouse-cancel/http2_proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/http2_test.go"
+    ]
+  },
+  {
+    "question": "运费经过 HTTP/2 网关返回 504，是代理、外层请求还是结算先超时？",
+    "index_cues": [
+      "HTTP/2运费504区分外层代理和结算截止"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quote_proxy.go",
+      "labs/go-errgroup-warehouse-cancel/http2_proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/http2_test.go"
+    ]
+  },
+  {
+    "question": "两仓运费从 HTTP/2 代理拿到 502，怎么区分西仓缺金额和上游没回响应头？",
+    "index_cues": [
+      "两仓询价502区分缺价和代理转发失败"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quote_proxy.go",
+      "labs/go-errgroup-warehouse-cancel/http2_proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/http2_test.go"
+    ]
+  },
+  {
+    "question": "代理返回 200，运费 JSON 里已经有 10100 分，最后读取时连接报错能用吗？",
+    "index_cues": [
+      "HTTP/2运费已见完整金额但响应流没结束"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quote_proxy.go",
+      "labs/go-errgroup-warehouse-cancel/http2_proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/http2_test.go"
+    ]
+  },
+  {
+    "question": "另一笔运费能算出来，怎么证明不是网关偷偷换了一条连接才成功？",
+    "index_cues": [
+      "三跳询价代理重查核对实际连接数"
+    ],
+    "scenarios": [
+      "carrier-quote-deadline"
+    ],
+    "evidence": [
+      "labs/go-errgroup-warehouse-cancel/README.md",
+      "labs/go-errgroup-warehouse-cancel/quote_proxy.go",
+      "labs/go-errgroup-warehouse-cancel/http2_proxy_test.go",
+      "labs/go-errgroup-warehouse-cancel/http2_test.go"
+    ]
+  },
+  {
+    "question": "能用这份结果证明浏览器关页后，多层 NGINX 的 HTTP/2 询价一定停止计费吗？",
+    "index_cues": [
+      "多层NGINX关页后保证两仓询价不计费"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "换地址经Go代理仅取消旧询价"
+      ],
+      "scenarios": [
+        "carrier-quote-deadline"
+      ]
+    }
   }
 ]

@@ -10,7 +10,7 @@
 
 ### 结算页放弃询价时停止两仓查询
 
-[两仓运费与代理取消](../scenarios/carrier-quote-deadline.md#proxy-abort)对照客户端主动放弃、代理先超时和业务先到期。用[真实 NGINX、Node.js 和 Go 联调](../../labs/go-errgroup-warehouse-cancel/README.md#proxy-abort)检查代理如何处理断开，以及为何两种超时都能写出相同的 504 日志。
+[两仓运费与代理取消](../scenarios/carrier-quote-deadline.md#proxy-abort)对照客户端主动放弃、代理先超时和业务先到期。用[真实 NGINX、Node.js 和 Go 联调](../../labs/go-errgroup-warehouse-cancel/README.md#proxy-abort)检查代理如何处理断开，以及为何两种超时都能写出相同的 504 日志。若使用 Go 反向代理，见[三跳 HTTP/2 询价与 200 后断流](../scenarios/carrier-quote-deadline.md#http2-proxy)。
 
 ### 给只读库存查询设置有界的备用尝试
 

@@ -67,7 +67,7 @@ go -C labs/go-errgroup-warehouse-cancel test -race -count=25 -run 'TestCallerDis
 
 ### 运行代理联调
 
-使用 Go 1.26、[x/sync v0.25.0](go.mod)、Node.js 22 和独立 NGINX 可执行文件。普通 `go test` 只跑直连用例。先在已构建的 NGINX 源码目录执行 `export NGINX_BIN="$PWD/objs/nginx"`，再回到仓库根目录运行下列命令。测试自行创建回环端口、独立前缀和日志，退出时停止子进程并删除临时目录。不要重载已有服务。
+使用 Go 1.26、[x/sync v0.25.0](go.mod)、Node.js 22 和独立 NGINX 可执行文件。普通 `go test` 覆盖直连和[Go HTTP/2 反向代理](#http2-proxy)，NGINX 另需构建和标签。先在已构建的 NGINX 源码目录执行 `export NGINX_BIN="$PWD/objs/nginx"`，再回到仓库根目录运行下列命令。测试自行创建回环端口、独立前缀和日志，退出时停止子进程并删除临时目录。不要重载已有服务。
 
 ```sh
 "$NGINX_BIN" -v
@@ -161,3 +161,68 @@ TLS h2: requests=6, accepted connections=1
 - [errgroup.WithContext](https://pkg.go.dev/golang.org/x/sync/errgroup#WithContext)
 - [入站连接取消与出站 HTTP 请求](https://pkg.go.dev/net/http#Request.Context)
 - [encoding/json 解码行为](https://pkg.go.dev/encoding/json#Unmarshal) · [errgroup 并行示例](https://github.com/golang/sync/blob/v0.25.0/errgroup/errgroup_example_md5all_test.go)
+
+<a id="http2-proxy"></a>
+
+## 换地址取消旧运费，经过 HTTP/2 代理还能保住另一笔结算吗？
+
+**解决什么业务问题？** 两位顾客复用连接，东西两仓的四个请求同时在途。甲换地址后要停掉旧询价，乙仍要拿到完整运费。排查时还要知道 504 是谁等不及了，502 是否真是结算拒绝缺价，以及 200 已经能读出金额时能否使用。
+
+**建议怎么使用？** 已有 Go 反向代理时，在只读运费入口按请求传递取消，分别记录代理决定、结算入站状态和两仓停止情况。客户端等到正文正常结束再采用金额。若直连，沿用[两跳测试](#http2-isolation)。若用 NGINX，先看[HTTP/1.1 断开配置](#proxy-abort)，还需独立验证自己的协议和拓扑。若可任选一家承运商，转到[首个有效报价](../../docs/scenarios/carrier-quote-deadline.md#first-valid-quote)。
+
+### 接入方式
+
+```text
+调用方 ── TLS h2 ── Go 反向代理 ── TLS h2 ── 结算入口 ── TLS h2 ── 仓库网关
+                                                          ├─ 东仓
+                                                          └─ 西仓
+```
+
+1. 在代理的固定只读路由装入 [QuoteProxy](quote_proxy.go)。`origin` 是来自受信配置的结算服务 HTTPS 源站地址，示例中只有协议和主机端口。结算端接受相同路径。复用与上游匹配的 `http.Transport`，保留证书校验。用 `Rewrite` 设置目标，保留入站上下文派生出的取消信号。每条询价独立设置转发预算。以下是同包接入片段，完整可运行配置见[联调代码](http2_proxy_test.go)。
+
+```go
+// mux、origin、transport、budget 由应用创建并复用，生产预算按业务配置。
+mux.Handle("GET /quote", QuoteProxy(origin, transport, budget, observe))
+```
+
+2. `observe` 接受一个 `ProxyEvent`，也可以传 nil。回调要并发安全并快速返回。它只能观察这次转发的响应头或转发错误，另由调用方记录最终读完、失败或取消。取消时以 `http.ErrAbortHandler` 结束当前响应。日志中的 0 表示没有返回业务状态码。
+3. [CheckoutHandler](checkout.go)从自己的入站请求派生结算时限，[FetchQuotes](quotes.go)为同一询价内的两个仓库共享 errgroup 上下文。跨网络传达的是请求结束，不能假定另一台机器继承了原来的绝对截止时间。每一跳仍要设置预算。
+4. 只采用当前购物车版本对应的完整结果。HTTP 200 后仍需像 [readQuote](quotes.go) 一样限制正文长度、检查读错误、校验唯一的非负整数金额。读失败就丢弃整笔运费。示例手动发起新询价，不在业务层盲目补发。没有实现购物车版本存储、锁价、退款或撤单。若已提交运单，按[原引用核对](../../docs/scenarios/carrier-create-unknown.md)。
+
+### 谁产生了错误
+
+| 调用方看到什么 | 代理观测与结算信号 | 处理 |
+| --- | --- | --- |
+| 主动放弃，得到取消错误 | `request-canceled`，结算入站取消，两仓均停止 | 保留另一笔，不关共享连接 |
+| 504 | `proxy-deadline` 或 `parent-deadline`，结算入站取消 | 分别检查代理的转发预算、同进程外层处理器的期限 |
+| 504 | `checkout-headers`，结算在入站仍有效时返回 504 | 检查结算总时限和两仓等待 |
+| 502 | `checkout-headers`，西仓 200 却没有金额，东仓取消 | 整笔拒绝，不能算作免运费 |
+| 502 | `forward-error`，结算回复在代理收到头之前中断 | 查转发失败，光看 502 无法归因给某个仓 |
+| 200 和可解析的 JSON，但读取报错 | 已转发 `checkout-headers`，之后代理预算到期 | 状态头已经发出，不能指望再收到 504，禁止采用这笔金额 |
+
+### 命令和证据
+
+[模块依赖](go.mod)为 Go 1.26 和 x/sync v0.25.0。使用标准库 TLS 测试服务和回环动态端口，无需外部证书、NGINX 或账号。竞态检测需要 cgo 和编译器。从仓库根运行。
+
+```sh
+go -C labs/go-errgroup-warehouse-cancel test -count=1 -v -run '^TestHTTP2QuoteProxy' .
+go -C labs/go-errgroup-warehouse-cancel test -race -count=6 -timeout=50s -run '^TestHTTP2QuoteProxy' .
+```
+
+2026-12-23，macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。以下取自[三跳测试](http2_proxy_test.go)，去掉文件名及行号。
+
+```text
+buyer-cancel: status=0 source=request-canceled checkoutCanceled=true stopped=2 live=10100 retry=5300
+proxy-deadline: status=504 source=proxy-deadline checkoutCanceled=true stopped=2 live=10100 retry=5300
+parent-deadline: status=504 source=parent-deadline checkoutCanceled=true stopped=2 live=10100 retry=5300
+checkout-deadline: status=504 source=checkout-headers checkoutCanceled=false stopped=2 live=10100 retry=5300
+west-missing: status=502 source=checkout-headers checkoutCanceled=false stopped=1 live=10100 retry=5300
+response-aborted: status=502 source=forward-error checkoutCanceled=false stopped=1 live=10100 retry=5300
+body cutoff: status=200 JSON=10100 rejected on read error; checkout canceled; retry=5300
+```
+
+- 前六组用[连接计数和仓库响应控制](http2_test.go)核对每一跳实际协商 TLS h2。每组各跳只接受一条连接，依次承载 3、3、6 次请求。旧询价东仓已写入但正文未结束，西仓尚未返回。四个仓库请求都到达后，验证旧询价结束，乙仍在等待。随后放行乙得到 4900 + 5200 分，重查得到 5300 + 0 分。三种时限对照分别让一个期限为 800 毫秒，其他为 15 秒。转发失败对照在测试端截住结算生成的 502，未写入实际响应就中止该流。
+- 最后一组单独验证响应头已到的情形，三跳分别为 2、2、4 次请求，仍各一条连接。结算返回 10100 分的完整 JSON 字节并刷新，故意不结束响应。代理 800 毫秒预算到期，调用方 5 秒期限尚未触发。代理的复制超时日志是预期现象，断言检查实际读取错误、拒收金额和成功重查。
+- 七组在竞态检测下各重复六次通过。另跑带 `nginx` 标签的全模块竞态检测和 vet，回归 Node.js 22.16.0 与临时构建的 NGINX 1.28.0 的 HTTP/1.1 对照。限单机 Go 代理、合成运费和真实回环 HTTP 服务，未验证 NGINX HTTP/2、浏览器关页、多级代理、实际承运商收费或传输层所有重试情形。取消不保证免计费。
+
+参阅 [Go ReverseProxy](https://pkg.go.dev/net/http/httputil@go1.26.11)、[同版代理源码](https://raw.githubusercontent.com/golang/go/go1.26.11/src/net/http/httputil/reverseproxy.go)、[同版测试](https://raw.githubusercontent.com/golang/go/go1.26.11/src/net/http/httputil/reverseproxy_test.go)、[context 期限与原因](https://pkg.go.dev/context@go1.26.11)和 [errgroup](https://pkg.go.dev/golang.org/x/sync@v0.25.0/errgroup)。

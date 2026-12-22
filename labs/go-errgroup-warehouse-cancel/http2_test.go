@@ -125,6 +125,18 @@ func warehouseH2(t *testing.T, started, stopped chan<- string, failWest, release
 	}), 6)
 }
 
+func expectPair(t *testing.T, events <-chan string, prefix string) {
+	t.Helper()
+	a := awaitH2(t, events, prefix)
+	b := awaitH2(t, events, prefix)
+	if a > b {
+		a, b = b, a
+	}
+	if a != prefix+"/east" || b != prefix+"/west" {
+		t.Fatalf("unexpected pair: %s, %s", a, b)
+	}
+}
+
 func TestHTTP2QuoteIsolation(t *testing.T) {
 	for _, cause := range []string{"buyer-cancel", "west-missing"} {
 		t.Run(cause, func(t *testing.T) {
@@ -148,20 +160,9 @@ func TestHTTP2QuoteIsolation(t *testing.T) {
 			oldCtx, cancelOld := context.WithCancel(t.Context())
 			defer cancelOld()
 			old := askH2(t, oldCtx, entry, "/old")
-			expectPair := func(events <-chan string, prefix string) {
-				t.Helper()
-				a := awaitH2(t, events, prefix)
-				b := awaitH2(t, events, prefix)
-				if a > b {
-					a, b = b, a
-				}
-				if a != prefix+"/east" || b != prefix+"/west" {
-					t.Fatalf("unexpected pair: %s, %s", a, b)
-				}
-			}
-			expectPair(started, "/old")
+			expectPair(t, started, "/old")
 			live := askH2(t, t.Context(), entry, "/live")
-			expectPair(started, "/live")
+			expectPair(t, started, "/live")
 			select {
 			case path := <-stopped:
 				t.Fatalf("early cancellation: %s", path)
@@ -176,7 +177,7 @@ func TestHTTP2QuoteIsolation(t *testing.T) {
 				if !errors.Is(awaitH2(t, oldDone, "old request canceled"), context.Canceled) {
 					t.Fatal("old checkout lost the cancellation")
 				}
-				expectPair(stopped, "/old")
+				expectPair(t, stopped, "/old")
 				t.Log("buyer canceled old quote, checkout and both old warehouse requests canceled")
 			} else {
 				close(failWest)
