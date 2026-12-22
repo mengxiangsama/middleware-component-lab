@@ -8108,3 +8108,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 12 组异常回滚后恢复。更正退款日期时旧快照保持不变，提交后重新查询和重开库均得 500 分、1 人跨日。跨年两种截止共 88 个窗口逐行与 Python 对照，渠道及毛实付回归通过。九份错误查询副本均被断言检出。使用合成输入，未接真实支付和封账，未验同日先后、按到达版本复原历史屏幕或跨库一致性。
 - 保留并行的运单通知更新，重新检查 Skill 格式、相对链接、67 个场景和 1622 条标注。将原未命中问题转为可检索案例，演练五种净复购问题，抽查退款发生日、新客净 LTV 和退款额度，排除毫秒级历史还原。未安装或调用客户端。
 - 已清理本轮临时文件库、依赖、错误副本和合并临时文件。未创建 Docker 资源，独立检出待确认远端后清理。
+
+## 2026-12-23 05:00（北京时间）· PostgreSQL：并发发货回执与语句快照
+
+- 选题：既有发货回执覆盖 SQLite 提交与 PostgreSQL 的通知合并，未覆盖 PostgreSQL READ COMMITTED 在同语句内等待唯一键后回查仍空的情况。
+- 环境与命令：托管 Debian 13 x86_64、CPython 3.12.16、PostgreSQL 17.8／psycopg 3.3.2；`sh labs/postgres-shipment-receipt-snapshot/verify.sh`。参考 [隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED) 和 [INSERT](https://www.postgresql.org/docs/17/sql-insert.html)。
+- 结果：第三连接确证实际阻塞。原事务提交后，同 CTE 返回空而下一条 SELECT 返回 ID 1／3 包；新入口在另一场真实竞争返回旧 ID，改包数被拒；原写方回滚时等待方生成唯一回执。最终三请求各一行。Skill 格式、发现及目录检查通过，67 场景／1623 用例。未验高隔离、消息投递或实际承运商。
+- 清理：临时 PostgreSQL 已退出，数据库、校验过的二进制 JAR、解包目录和驱动已删除；仓库 JAR 基线无变化，Docker 未安装、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0b1912496d0b60389a47d5ccf67d87df52630d68)。
