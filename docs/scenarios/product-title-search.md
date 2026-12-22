@@ -14,6 +14,7 @@
 | 商品与包装同时有不同叫法 | Lucene 在已选类目内展开指定商品和紧邻包装。前提是所有组合都等价，其他商品仍按原包装词查询。 | [双组查询与局部撤回](#product-package-aliases) |
 | 九种商品和包装搭配里只批准三种互认 | 在选定类目内，仅对清单中的完整问法展开。换索引前逐条重验。 | [部分组合与误召回](#selected-aliases) |
 | 普通装、旅行装、充电器各有独立等价问法 | Lucene 按组展开，整版切换，需逐组维护并核对货号。 | [多组清单与局部撤回](#grouped-aliases) |
+| 按价格继续浏览首次命中的所有商品 | 单机 Lucene 固定读者，以价格和唯一 SKU 续页。新搜索才看到新价格 | [命中数、改价翻页和游标过期](#lucene-pages) |
 | Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[卡片正确但误召回](#postings-check)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
 | 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
@@ -214,6 +215,18 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 **怎么用？** MySQL 保留源版本与应用进度，Meilisearch 按固定 SKU 主键替换或删除。单发布者确认任务成功才推进实际提交的版本；重启从差额重读，不从旧消息复制标题或删除操作。
 
 [运行与边界](../../labs/meilisearch-storefront/README.md#mysql-title-worker-crash) · [真实双引擎与强停验收](../../labs/meilisearch-storefront/verify_projection_crash.py)。已验应用进度提交前/后强停：同版只留一个商品、旧改名不盖新版删除、已确认不多发任务。不含结果未知的在途请求与多发布者。
+
+<a id="lucene-pages"></a>
+
+## 商品按价格翻页，为什么涨价的重复、降价的漏掉？
+
+**解决什么业务问题？** 买家想看完首次搜索的所有结果。第一屏 A、B，翻页前 A 涨价、C 降价，旧游标加新索引却返回 D、A。总数一直是四件，仍漏了 C。
+
+**建议怎么使用？** 已用单机 Lucene 且能短时保留旧价格时，在列表接口按会话持有同一个搜索器。固定查询、类目和每页条数，按价格（分）升序、唯一 SKU 升序排列。每页多取一件，只有多出时才以最后一件**已展示商品**的完整排序结果继续。旧会话第二页仍是 C、D。新搜索才按 C、B、D、A 返回。
+
+- 老会话可重发原游标。换条件或到期时从头搜，及时释放旧读者。必须即时展示改价或下架时，提示刷新并重查，结算另验价格和库存。
+- 命中数下限只能显示「至少」。需要确数时用同一查询、同一读者计数。若只需继续翻，不必每页做精确统计。小份固定文件另见 [SQLite 搜索导出](#bounded-search-export)。
+- JDK 21，在仓库根运行 `sh labs/lucene-match-count-threshold/verify.sh`。[接入、输出和边界](../../labs/lucene-match-count-threshold/README.md#lucene-pages) · [计数](../../labs/lucene-match-count-threshold/Verify.java) · [固定读者和错误对照](../../labs/lucene-match-count-threshold/SearchPages.java)。2026-12-22 用 Lucene 10.6.0 实测命中下限 1001、精确数 2205，另验改价、同价 45 页、满末页、重试、过期与回收。只覆盖单进程，未验跨机故障转移。
 
 <a id="bounded-search-export"></a>
 

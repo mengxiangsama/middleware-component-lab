@@ -14966,5 +14966,86 @@
       "labs/hikaricp-mysql-report-time-zone/README.md",
       "labs/hikaricp-mysql-report-time-zone/Verify.java"
     ]
+  },
+  {
+    "question": "商品搜索只显示 1001 件，明明有 2205 件，怎么报总数？",
+    "index_cues": [
+      "商品搜索至少1001件与精确总数"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/Verify.java"
+    ]
+  },
+  {
+    "question": "按价格从低到高翻商品，涨价的反复出现、降价的漏掉了，怎么继续看完？",
+    "index_cues": [
+      "商品搜索翻页涨价重复降价漏货"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SearchPages.java"
+    ]
+  },
+  {
+    "question": "商品同价跨页，如何判断恰好装满的这一页是不是最后一页？",
+    "index_cues": [
+      "同价商品满末页仍有下一页"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SearchPages.java"
+    ]
+  },
+  {
+    "question": "搜索第二页没收到响应，重新点会不会跳过商品？改类目还能继续用上次游标吗？",
+    "index_cues": [
+      "商品搜索第二页重试或更换类目"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SearchPages.java"
+    ]
+  },
+  {
+    "question": "访客没有再翻页，商品搜索还一直占住旧索引，过期后怎么恢复？",
+    "index_cues": [
+      "商品搜索游标过期释放旧读者"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/SearchPages.java"
+    ]
+  },
+  {
+    "question": "商品搜索节点彻底宕机，另一节点能拿原游标继续翻同一份旧结果吗，有联调证据吗？",
+    "index_cues": [
+      "商品搜索游标跨节点故障转移后续读原快照实测"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品搜索游标过期释放旧读者"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]
