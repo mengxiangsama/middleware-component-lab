@@ -2,7 +2,7 @@
 
 **解决什么问题：** 报价每隔几秒变化。订单在 10:00:04 提交，上一报价是 1190 分，10:00:05 有新价 1490 分。按“时间最近”连接会把尚未生效的新价补给历史订单。
 
-**建议怎么使用？** 同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
+**建议怎么使用？** 组合支付还要查[每笔收款分到了哪一行](#payment-lines)。同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
 
 下列命令在仓库根目录执行，使用 Python 3.13 和新虚拟环境。已有同名环境时请另选目录。
 
@@ -244,3 +244,38 @@ PASS 756 rows match separate books across two cuts, with and without voids
 - 两个截止、分别带或不带作废表，混批结果逐字段等于按册分跑的 756 行结果。普通与 Python `-O` 运行一致。只验合成输入和真实 pandas 运算。未接会员资格、渠道定价规则、跨册回退或自动退款。折后商品行另见 [MySQL 联调](../mysql-order-discount-allocation/README.md#price-book)。
 
 [pandas 分组](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.groupby.html) · [按多列匹配时点](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge_asof.html) · [一对一合并检查](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge.html) · [2.2.3 合并实现](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/core/reshape/merge.py) · [上游多列匹配用例](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py) · [返回订单核价场景](../../docs/scenarios/order-price-reconciliation.md#price-book)
+
+<a id="payment-lines"></a>
+
+## 一行收到两笔钱，怎样识别渠道间相抵的差额？
+
+**解决什么业务问题？** [组合支付案例](../../docs/scenarios/order-price-reconciliation.md#payment-lines)中，逐行实收都正确，卡和钱包却在两行互相抵消了差额。
+
+**建议怎么使用？** 在对账任务中将下单快照、报价历史、已定稿行和同一批独立凭据交给 [audit_payments](payment_lines.py)。沿用 [audit_discounted](discount_audit.py) 核对原单价、数量、优惠和整行应付。预期归行金额来自结算约定，实际分录来自独立账务流水。不要从一份复制生成另一份。
+
+### 接入时保留哪些信息
+
+在 [evidence() 和 verify()](verify_payment_lines.py) 中可查看完整字段和调用。传入 `Seal(batch_id, "SEALED", payments, cells, entries)`，后三项是来源声明的去重后收款数、计划项数和分录数。三张表均需 `batch_id, currency, channel, merchant, payment_id, order_id`，另加下列字段。标识按原始字符串读取并保留前导零，金额用非负整数分，限同一批 CNY 商品款。
+
+| 表 | 另加字段 | 约束 |
+| --- | --- | --- |
+| payments | status, received_cents | 渠道、商户、支付号唯一确定一笔正额 SUCCESS 收款，只属一单 |
+| plan | line_id, planned_cents | 每笔收款在每个约定订单行一项，逐笔合计等于回执，逐行合计等于定稿应付 |
+| entries | line_id, entry_id, entry_cents | 渠道、商户、分录号唯一。按支付及订单行汇总，逐笔合计等于回执，归行范围与计划一致 |
+
+同键同载荷重投只计一次。同号异值、跨单、混批、待付款、缺行或声明数不符均抛出 `ValueError`。约定为零的项也要明确记零。卡和钱包的支付号同为 `007` 可并存。卡的第 3 行有两条不同的 25 分分录，第一条重送一次，8 条原始记录去重后共 7 条，这一行卡付 50 分。
+
+保存批次和两张结果表。按订单行看 `paid_delta`（实际入账减定稿应付），再按支付和订单行看 `assignment_delta`（实际分配减计划）。上游封账有误先保留原件，核实后另封新批。计数与键匹配无法证明来源本身完整可信。无独立凭据时保留未知。本例不处理运费、撤销、退款、负数冲正和跨单合付。
+
+### 复核结果
+
+按本页开头准备独立环境，从仓库根运行 `python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py`。2026-12-22 在 macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6 用合成输入实测，普通模式与 `-O` 均通过。
+
+```text
+B1 receipts=100/97 lines=50/50/97 delta=0/0/0; card=-1/+1/0 wallet=+1/-1/0
+B2 corrected; shuffled replays stable; missing, conflicting and unsealed evidence rejected
+```
+
+另验报价晚到时 `audit_delta` 变为 −10、−10、0，分配差不变。调换输入顺序或重复导出不改变报告。删去零额分录，即使相应减少声明数仍会失败。并发更正见 [MySQL 快照实测](../mysql-order-discount-allocation/README.md#payment-snapshot)。
+
+官方参考包括 [整行去重](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.drop_duplicates.html)和[外连接的键唯一性检查与来源标记](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.merge.html)。先拒绝空键，再合并核对。

@@ -15707,5 +15707,91 @@
       "labs/valkey-tracking-reconnect-price/README.md",
       "labs/valkey-tracking-reconnect-price/check.py"
     ]
+  },
+  {
+    "question": "卡和钱包一起付，整单和每行都对，为什么还会把一分钱记错渠道？",
+    "index_cues": [
+      "组合支付各行相符但两笔收款归行相抵"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
+  },
+  {
+    "question": "同一行两条 25 分，外加一次重送，应该算 25、50 还是 75 分？",
+    "index_cues": [
+      "多笔收款归行同额明细和重投去重"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
+  },
+  {
+    "question": "财务改了一版归行明细，正在读旧回执的对账任务会混到新版吗？",
+    "index_cues": [
+      "归行更正提交时按封账批次一致读取"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/mysql-order-discount-allocation/verify_payment_snapshot.py"
+    ]
+  },
+  {
+    "question": "归行更正写了一半回滚，怎样重试并复核旧批？",
+    "index_cues": [
+      "多笔收款更正回滚和旧批复核"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/mysql-order-discount-allocation/verify_payment_snapshot.py"
+    ]
+  },
+  {
+    "question": "钱包有个商品分到零分，导出时漏了那条，要当零分吗？",
+    "index_cues": [
+      "多笔付款归行缺记录和明确零分"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
+  },
+  {
+    "question": "只有两笔支付总额和三行应付，能唯一还原每笔原来分给每行多少钱吗？",
+    "index_cues": [
+      "只凭收款和各行合计唯一还原原始分配"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "组合支付各行相符但两笔收款归行相抵"
+      ],
+      "scenarios": [
+        "order-price-reconciliation"
+      ]
+    }
   }
 ]

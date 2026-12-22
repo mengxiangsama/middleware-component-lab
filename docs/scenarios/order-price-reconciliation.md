@@ -8,6 +8,7 @@
 | --- | --- |
 | 同仓同款有零售价、会员价，或不同渠道使用不同价目表 | [按原行价目表核价](#price-book)。需要保留原标识，不能从成交金额猜所属价目表。 |
 | 优惠后金额低于报价，或整单实收正确却怀疑行间错记 | [分开核对单价与商品行入账](#discount-audit)。要有定稿分摊和独立的行级账，只有整单回执时不能判断行间差异。 |
+| 组合支付，逐行总额正确仍怀疑渠道记错 | [把每笔收款对到原行](#payment-lines)。保留独立分配计划和实际分录，才能查出渠道间相抵。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
 | 某仓某款收到暂停报价通知，之后可能重新定价 | [按撤价和恢复事件回放](#withdrawal)。需要明确的动作、接收日志和修订顺序。撤价期间不再用旧报价计算差额。 |
 | 只有定价，且有逐条报价的生效、接收时间和修订号 | 推荐[按两个时点回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。可以区分晚到修订与原有差异，需要可靠的接收历史和可复现的输入批次。 |
@@ -54,6 +55,34 @@ sh labs/mysql-order-discount-allocation/verify.sh --audit
 3. [联调示例](../../labs/mysql-order-discount-allocation/verify_discount_audit.py)用[启动脚本](../../labs/mysql-order-discount-allocation/verify.sh)建隔离实例。在仓库根目录执行 `sh labs/mysql-order-discount-allocation/verify.sh --audit`。缺行、重行或定稿金额不平就停批，补齐来源后重新封存再跑。差异只供对账，人工核实前不自动补收或退款。
 
 2026-12-20，macOS arm64，MySQL 8.0.46 与 pandas 2.2.3 [联调记录、依赖和命令](../../labs/mysql-order-discount-allocation/README.md#discount-audit)。迟到改价仅让前两行复核单价各差 −10 分。独立明细从 50/50/97 变为 49/51/97，两次总额都是 197 分，后一次逐行入账差额是 −1、+1、0 分。合成明细，未接支付渠道。
+
+<a id="payment-lines"></a>
+
+## 银行卡和钱包一起付，整单、每笔、每行都对，还能查出记错渠道吗？
+
+**解决什么业务问题？** 商品应付 197 分。卡付 100，钱包付 97。三行应付和入账都为 50、50、97，但前两行各有一分钱记到了另一种支付方式。只查任一方向的合计都会漏掉。
+
+**建议怎么使用？** 若结算时已约定每笔钱应付到哪一行，在财务复核任务里将这份计划和账务系统的实际分录逐笔逐行比较。两份资料须独立保存。核对结果用于查账，不能自动改价、补扣或退款。
+
+| B1，单位为分 | 行 1 | 行 2 | 行 3 | 收款合计 |
+| --- | ---: | ---: | ---: | ---: |
+| 卡，计划 → 实际 | 30 → 29 | 20 → 21 | 50 → 50 | 100 |
+| 钱包，计划 → 实际 | 20 → 21 | 30 → 29 | 47 → 47 | 97 |
+| 各行合计，计划 → 实际 | 50 → 50 | 50 → 50 | 97 → 97 | 197 |
+
+- 只有行汇总时用[折后行账](#discount-audit)。缺独立计划时，即使有两张支付成功回执也无法唯一还原应分金额。不要按比例倒推。支付事件去重见[支付回调](payment-notify-idempotency.md)，售后占额见[部分退款](partial-refund-budget.md)。
+- 已有同批封存文件时，按[输入与核对方法](../../labs/pandas-effective-price-at-order/README.md#payment-lines)调用 [audit_payments](../../labs/pandas-effective-price-at-order/payment_lines.py)。pandas 同时给出商品行入账差和每笔收款在各行的分配差。价格修订只影响参考价。
+- 导出时可能并发更正，且各表在同一 MySQL 实例时，用[只读一致性快照](../../labs/mysql-order-discount-allocation/README.md#payment-snapshot)。[联调入口](../../labs/mysql-order-discount-allocation/verify_discount_audit.py)读取定稿行并运行[双连接示例](../../labs/mysql-order-discount-allocation/verify_payment_snapshot.py)。有缺失、冲突或混批先停批查源。更正另封一批，再对照原批重跑。
+
+在仓库根目录的独立 Python 3.13 环境运行。前两条可单独核对[合成分录](../../labs/pandas-effective-price-at-order/verify_payment_lines.py)，最后一条另启临时 MySQL。
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py
+sh labs/mysql-order-discount-allocation/verify.sh --audit
+```
+
+2026-12-22，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。离线查出 B1 四处一分钱错配。另用 MySQL 8.0.46 和 PyMySQL 1.1.2 联调，B2 回滚后无残留，提交后新读者看到零差异，B1 可复核。订单、报价和收款均为合成数据，未接支付渠道，未验证跨库快照或退款。
 
 <a id="withdrawal"></a>
 

@@ -6,7 +6,7 @@
 
 ## 建议怎么使用？
 
-仅当业务允许两种优惠叠加、并且明确约定「先券、再按券后金额分整单优惠」时，采用以下顺序。排序、门槛和券资格由[结算报价](../mysql-coupon-scope/README.md)先判定；本例接收服务端已经认可的优惠总分，不重新判活动。若订单只有总额且不支持逐行退款，可只保存订单合计；以后需要逐行退款时不要拿当前目录反推历史分摊。本例原表的“实付”均指定稿分摊后的应付额。核对独立入账明细请看[用券后逐行对账](#discount-audit)。
+仅当业务允许两种优惠叠加、并且明确约定「先券、再按券后金额分整单优惠」时，采用以下顺序。排序、门槛和券资格由[结算报价](../mysql-coupon-scope/README.md)先判定；本例接收服务端已经认可的优惠总分，不重新判活动。若订单只有总额且不支持逐行退款，可只保存订单合计；以后需要逐行退款时不要拿当前目录反推历史分摊。本例原表的“实付”均指定稿分摊后的应付额。核对独立入账明细请看[用券后逐行对账](#discount-audit)。组合支付需要核对每笔收款的去向时，见[封账批次和并发更正](#payment-snapshot)。
 
 1. 订单准备阶段保留稳定的订单行 ID、各行原分和是否适用限品券。用 MySQL 窗口函数算每行的比例整数部分，剩余分按余数从大到小逐分分配，余数同分按行 ID；第一遍只在可用券的金额中分。不要按相同金额把两行去重。
 2. 整单优惠以各行券后余额做比例基数，复用同一算法。0 分基数不分优惠；全部为 0 时允许总优惠为 0，非 0 优惠超过可分余额直接拒绝。全程用整数分；样例限制总额不超过 10 亿分，避免乘法放大溢出。生产额限要结合列类型、币种和实际最大单额。
@@ -93,3 +93,25 @@ retail/member: then [0,2,0], review [-10,2,0], net [0,0,0], due 197
 ```
 
 第 2 行两次都比会员参考单价高 2 分。三行应付为 50、50、97 分，与独立输入的入账明细一致。另验同时遗漏订单与报价的价目表列会被拒绝。订单、价目表与入账明细为合成数据，未验证身份判定或支付渠道。不要由差价直接发起退款。[返回场景](../../docs/scenarios/order-price-reconciliation.md#price-book)
+
+<a id="payment-snapshot"></a>
+
+## 正在核对组合支付时，财务又提交了一版更正怎么办？
+
+**解决什么业务问题？** [逐笔归行](../../docs/scenarios/order-price-reconciliation.md#payment-lines)的两版账合计相同。若导出过程中切换批次，用旧回执和新分录复核会掩盖旧批差异。
+
+**建议怎么使用？** 若定稿行和封账资料均在同一个 InnoDB 实例，使用专用空闲连接、一个短只读事务和明确的批次号。已有可靠的不可变文件时，可直接用 [pandas 离线核对](../pandas-effective-price-at-order/README.md#payment-lines)。
+
+1. [双连接示例](verify_payment_snapshot.py)用单个发布者把封账声明、回执、分配计划、实际分录和当前批次指针放在同一事务。发布 B2 回滚后四张表没有 B2，指针仍在 B1。确认回滚后重试。提交结果未知时先按批次核实内容和指针，不能盲目重发或覆盖旧批。
+2. 读取端用 `REPEATABLE READ` 和 `START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY`。读取当前批次一次，后续取数显式绑定该批次。测试中额外重读一次指针，确认另一连接提交 B2 后原读者仍见 B1。读完立即释放快照，再计算报告。
+3. [联调入口](verify_discount_audit.py)复用定稿行和订单头。本例只取订单 1，订单原单价及报价历史是固定的内存样本。新事务读 B2 归零，混用 B1 声明和 B2 分录被拒绝。指定 B1 重放，两张结果表与原报告逐项一致。需在源端保留历史，样例未实现防篡改、多发布者仲裁或跨库一致性。
+
+按本页依赖要求，在仓库根用普通用户运行 `sh labs/mysql-order-discount-allocation/verify.sh --audit`。2026-12-22 实测 macOS 26.5 arm64、MySQL 8.0.46 回环 TLS、PyMySQL 1.1.2、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两次独立临时实例均输出以下结果。使用本轮预备的 `LAB_MYSQL_MAC_ROOT`、`LAB_PYMYSQL_DIR`、`LAB_PANDAS_DIR`，没有连接真实支付渠道。
+
+```text
+B1 card=29/21/50 wallet=21/29/47: 197 posted, 0 line errors, 4 assignment errors
+InnoDB: rollback kept B1; reader B1 while writer B2; next B2 errors=0; mixed rejected; B1 replayed
+temporary instance removed
+```
+
+MySQL 官方参考包括 [InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和[事务与一致性快照](https://dev.mysql.com/doc/refman/8.0/en/commit.html)。

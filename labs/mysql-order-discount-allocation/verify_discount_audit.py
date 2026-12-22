@@ -11,6 +11,7 @@ import pymysql
 from discount_audit import audit_discounted
 from verify import interrupt, main
 from verify_allocation import run as allocate, sql
+from verify_payment_snapshot import verify_split
 
 
 def at(seconds):
@@ -137,6 +138,7 @@ def run(cfg, data):
     pd.testing.assert_frame_equal(clean, audit(sale=orders[::-1], allocation=frozen[::-1],
                                                ledger=postings[::-1]))
     print("invalid evidence blocked; corrected replay stable; zero and free lines preserved")
+    verify_split(cfg, read_frozen, orders, prices, at(7))
 
 
 if __name__ == "__main__":

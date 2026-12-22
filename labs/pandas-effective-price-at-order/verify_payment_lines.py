@@ -1,0 +1,115 @@
+"""Verify the two independent axes of a split-payment audit, including with -O."""
+from dataclasses import replace
+
+import pandas as pd
+
+from payment_lines import CELL, PAYMENT, Seal, audit_payments
+from verify_replay import at, orders
+from verify_withdrawal import check, history
+
+
+def evidence(batch="B1", *, corrected=False):
+    def table(fields, records):
+        return pd.DataFrame(records, columns=fields, dtype=object).assign(batch_id=batch, currency="CNY")
+
+    # The same literal payment ID is valid in two channel namespaces.
+    card, wallet = ("card", "shop", "007", "1"), ("wallet", "shop", "007", "1")
+    receipts = table(PAYMENT + ["order_id", "status", "received_cents"],
+                     [(*card, "SUCCESS", 100), (*wallet, "SUCCESS", 97)])
+    plan = table(CELL + ["planned_cents"], [
+        (*card, "1", 30), (*card, "2", 20), (*card, "3", 50),
+        (*wallet, "1", 20), (*wallet, "2", 30), (*wallet, "3", 47),
+    ])
+    # Two distinct 25-cent records for one cell. Only the first entry is replayed.
+    entries = table(CELL + ["entry_id", "entry_cents"], [
+        (*card, "1", "c1", 30 if corrected else 29),
+        (*card, "2", "c2", 20 if corrected else 21),
+        (*card, "3", "c3", 25), (*card, "3", "c4", 25), (*card, "3", "c3", 25),
+        (*wallet, "1", "w1", 20 if corrected else 21),
+        (*wallet, "2", "w2", 30 if corrected else 29), (*wallet, "3", "w3", 47),
+    ])
+    return dict(seal=Seal(batch, "SEALED", 2, 6, 7), payments=receipts, plan=plan, entries=entries)
+
+
+def verify():
+    sale = orders([("1", str(i), "E", sku, at(4), price)
+                   for i, sku, price in [(1, "001", 51), (2, "001", 51), (3, "002", 49)]])
+    sale["quantity"] = [1, 1, 2]
+    prices = history([
+        ("E", "001", at(0), at(0), 1, 51, "SET"),
+        ("E", "001", at(0), at(7), 2, 61, "SET"),
+        ("E", "002", at(0), at(0), 1, 49, "SET"),
+    ])
+    frozen = pd.DataFrame([
+        ("1", "1", 51, 1, 0, 50), ("1", "2", 51, 0, 1, 50), ("1", "3", 98, 0, 1, 97),
+    ], columns=["order_id", "line_id", "gross", "coupon_part", "promo_part", "paid"])
+    frozen = frozen.assign(coupon=1, promo=2)
+    original = evidence()
+    seal, payments, plan, entries = original.values()
+
+    def run(cut=6, **changes):
+        return audit_payments(sale, prices, at(cut), frozen, **(original | changes))
+
+    lines, cells = run()
+    check(lines.paid_delta.tolist() == [0, 0, 0], "line amounts")
+    check(lines.posted_cents.tolist() == [50, 50, 97], "posted totals")
+    check(cells.assignment_delta.tolist() == [-1, 1, 0, 1, -1, 0], "crossed payments")
+    check(cells.payment_id.tolist() == ["007"] * 6, "payment identity")
+    print("B1 receipts=100/97 lines=50/50/97 delta=0/0/0; card=-1/+1/0 wallet=+1/-1/0")
+    late, same = run(cut=7)
+    check(late.audit_delta.tolist() == [-10, -10, 0], "quote revision")
+    pd.testing.assert_frame_equal(cells, same)
+    for replay, expected in zip(run(payments=pd.concat([payments, payments]).iloc[::-1],
+                                    plan=plan.iloc[::-1], entries=entries.iloc[::-1]), (lines, cells)):
+        pd.testing.assert_frame_equal(replay, expected)
+    fixed, corrected = run(**evidence("B2", corrected=True))
+    check(fixed.batch_id.eq("B2").all() and corrected.assignment_delta.eq(0).all(), "correction")
+
+    def reject(reason, **changes):
+        try:
+            run(**changes)
+        except ValueError as exc:
+            check(str(exc) == reason, (str(exc), reason))
+            return
+        raise AssertionError(reason)
+
+    def change(frame, field, value, row=0):
+        copy = frame.astype(object)
+        copy.iloc[row, copy.columns.get_loc(field)] = value
+        return copy
+
+    closed = evidence("B0", corrected=True)
+    closed["plan"]["planned_cents"] = [50, 0, 50, 0, 50, 47]
+    closed["entries"]["entry_cents"] = [50, 0, 25, 25, 25, 0, 50, 47]
+    _, explicit = run(**closed)
+    check(explicit.posted_cents.tolist() == [50, 0, 50, 0, 50, 47], "explicit zeroes")
+    reject("different payment or line sets", **(closed | dict(
+        seal=replace(closed["seal"], entries=6), entries=closed["entries"].drop(index=1))))
+    reject("unsealed batch", seal=None)
+    reject("invalid columns for planned_cents", plan=None)
+    reject("unsealed batch", seal=replace(seal, state="OPEN"))
+    reject("wrong batch or currency", entries=entries.assign(batch_id="B2"))
+    reject("wrong batch or currency", payments=payments.assign(currency="USD"))
+    reject("positive settled payments required", payments=change(payments, "status", "PENDING"))
+    reject("invalid payment_id", payments=change(payments, "payment_id", ""))
+    reject("invalid entry_cents", entries=change(entries, "entry_cents", True))
+    reject("invalid entry_cents", entries=change(entries, "entry_cents", 29.0))
+    reject("invalid planned_cents", plan=change(plan, "planned_cents", None))
+    reject("conflicting entry_cents", entries=change(entries, "line_id", "1", 4))
+    reject("conflicting received_cents", payments=pd.concat([payments, payments[:1].assign(order_id="2")]))
+    reject("conflicting planned_cents", plan=pd.concat([plan, plan[:1].assign(planned_cents=31)]))
+    reject("incomplete entry_cents", entries=entries.iloc[:-1])
+    reject("incomplete planned_cents", plan=plan.iloc[1:])
+    reject("different payment or line sets", entries=change(entries, "line_id", "01"))
+    reject("different payment or line sets", payments=change(payments, "order_id", "2"))
+    reject("receipt differs from planned_cents", plan=change(plan, "planned_cents", 31))
+    reject("receipt differs from posted_cents", entries=change(entries, "entry_cents", 30))
+    reject("plan differs from frozen lines", plan=change(change(plan, "planned_cents", 31),
+                                                         "planned_cents", 19, 1))
+    shifted, _ = run(entries=change(change(entries, "entry_cents", 28), "entry_cents", 22, 1))
+    check(shifted.paid_delta.tolist() == [-1, 1, 0], "real line error")
+    print("B2 corrected; shuffled replays stable; missing, conflicting and unsealed evidence rejected")
+
+
+if __name__ == "__main__":
+    verify()
