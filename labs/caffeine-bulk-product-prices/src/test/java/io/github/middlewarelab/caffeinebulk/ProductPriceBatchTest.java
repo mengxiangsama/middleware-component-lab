@@ -50,7 +50,7 @@ class ProductPriceBatchTest {
         }
     }
 
-    private static final class PriceLoader implements CacheLoader<String, Integer> {
+    static final class PriceLoader implements CacheLoader<String, Integer> {
         private final DataSource dataSource;
         private final List<Set<String>> executedQueries = new ArrayList<>();
 

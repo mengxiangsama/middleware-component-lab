@@ -112,6 +112,8 @@ ShardingSphere-JDBC 把逻辑表 SQL 路由到数据节点，并合并返回结�
 
 ## H2
 
+[商城批量查价](../scenarios/catalog-sku-price-publication.md#bulk-price-version)用 H2 会话表确认补查正在等待发布事务，核对[提交和回滚后的整页价格](../../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。
+
 [跨仓扫码时间](../../labs/h2-warehouse-scan-offset/README.md)实测 OffsetDateTime 的绑定、独立会话读取和 UTC 范围查询。
 
 测试连接先初始化再重连时，运行 [H2 夹具生命周期](../../labs/h2-shipment-fixture-lifetime/README.md)核对命名内存库、最后连接关闭及显式清理。

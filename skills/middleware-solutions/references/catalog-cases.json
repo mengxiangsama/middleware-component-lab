@@ -13998,5 +13998,91 @@
       "labs/redis-stock-receipt-exec/quota-lifecycle.lua",
       "labs/redis-stock-receipt-exec/test_quota_lifecycle.py"
     ]
+  },
+  {
+    "question": "商品列表批量查价只发一条明细 SQL，为什么 A 还是旧价而 B 已是新价？",
+    "index_cues": [
+      "商品批量查价一次SQL却混新旧价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "商品列表按版号缓存了，补查缺失 SKU 时恰好又发布，已经命中的价格还能拼回去吗？",
+    "index_cues": [
+      "批量补价锁版本后整页重读"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "商城列表批量查价期间连续两次切版，是否一直重查直到成功？",
+    "index_cues": [
+      "列表价连续改版只重试一次"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "商品列表批查时，撤价、明确免费和查不到 SKU 能都显示零元吗？",
+    "index_cues": [
+      "批量查价撤价免费和缺行"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "商品列表已命中一部分价格，明细库出错还能返回半页吗？",
+    "index_cues": [
+      "商品批量回源失败不交付半页"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "公开价分布在多个分片，已有跨库原子发布并批量查同一版的联调吗？",
+    "index_cues": [
+      "跨分片商品批量查价原子切版"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品批量查价一次SQL却混新旧价"
+      ],
+      "scenarios": [
+        "catalog-sku-price-publication"
+      ]
+    }
   }
 ]

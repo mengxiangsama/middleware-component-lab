@@ -1,6 +1,8 @@
 # Caffeine + JDBC 批量加载商品价格
 
-商品列表接口一次需要读取多个 SKU。若在循环里逐个查缓存，每个未命中都可能发起一条 SQL。改用 Caffeine `LoadingCache.getAll`，让缓存先找出本次缺失的键，再把缺失项合在同一次数据库查询。
+**解决什么业务问题？** 商品列表接口一次需要读取多个 SKU。若在循环里逐个查缓存，每个未命中都可能发起一条 SQL。
+
+**建议怎么使用？** 价格不变时可改用 Caffeine `LoadingCache.getAll`，让缓存先找出本次缺失的键，再把缺失项合在同一次数据库查询。若多个 SKU 同批改价后不能混显，转到[按版本批量读取](#bulk-price-version)。
 
 | 组件 | 在项目中的职责 |
 | --- | --- |
@@ -35,3 +37,46 @@ JUnit 在 JDBC 查询成功返回时记录参数集合，并断言本次总共�
 
 - [Caffeine Loading 策略与 `getAll`](https://github.com/ben-manes/caffeine/wiki/Population#loading)
 - [Caffeine 3.3.1 发行说明](https://github.com/ben-manes/caffeine/releases/tag/v3.3.1)
+
+<a id="bulk-price-version"></a>
+## 明细只查一次，为什么一页出现两版商品价？
+
+**解决什么业务问题？** 公开价第 1 版为 A=4900、B=5200 分。先缓存 A，再把两件商品同时涨价 1000 分。列表查询 A、B 时只有 B 回源，于是得到从未发布的 A=4900、B=6200。原例的 SQL 次数断言依然可以成立。
+
+**建议怎么使用？** 单个公开目录、任意 SKU 组合反复出现、同一批必须同版时，按版本和 SKU 复用缓存。只偶尔读取或改价频繁时，优先直接在一致视图内整批查库，省去每次检查版本与争锁的开销。经常重复同一份 SPU 最低价列表时，可改用[整页聚合缓存](../../docs/scenarios/catalog-sku-price-publication.md#price-cache)。
+
+### 在哪里接入
+
+- **发布端**维护一条 `price_head(id=1, revision)` 和按 SKU 唯一的 `product_price(sku, cents)`。先更新版本行拿锁，再改价格，两者同一事务提交或回滚。所有会影响公开结果的写入都走这个入口。示例用[测试夹具的 open 和 stage](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java)建表与发布。测试的固定加价只用于制造两版数据，重复提交会再次加价，不能用作业务幂等发布接口。
+- **列表服务**每个公开目录复用一个 [PublishedPricePage](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java)。传入返回新连接的工厂，连接默认读已提交数据。单页最多输入 100 项，返回映射按 SKU 去重。列表按自己的原顺序取回结果，重复 SKU 共用价格。价格键还需隔离不同店铺、币种、渠道和访问范围，本例都固定。
+- **读请求**先读当前已提交版本，即使缓存全部命中也检查。Caffeine 的 `getAll` 复用该版已有结果。缺项由 `loadAll` 用新 JDBC 事务在 READ COMMITTED 下 `SELECT ... FOR UPDATE` 锁定版本行，确认没切版，再用一条带参数的 `IN` 查缺项，提交后返回给缓存。只给缓存键加版本而不复核回源版本，仍可能把新价填到旧键。
+- **切版与失败**若锁到新版本，丢弃本次整页，连命中的 SKU 一起重读一次。再变则抛 `RevisionChanged`，让页面稍后刷新。版本行丢失或 SQL 失败时不返回部分价格，不把故障记作撤价。应先恢复可信数据，回档后不能复用缓存里旧的版号。已读到完整旧版的在途请求可以结束，跨页快照和结算另作处理。
+
+```java
+// 服务初始化时创建一次。请求中只调用 read。
+var prices = new PublishedPricePage(dataSource::getConnection);
+var page = prices.read(List.of("A", "B", "C", "FREE", "UNKNOWN"));
+```
+
+本例把撤价存为 SQL NULL，读取时保留可空整数。返回的 `bySku()` 中，C 为 `OptionalInt.empty()`，FREE 为 `OptionalInt.of(0)`，UNKNOWN 没有键。无行不做负缓存，下次仍会查询。原例的 `getInt` 针对非空列，直接套在可空列上会把撤价当成免费。
+
+### 复现和核对
+
+JDK 17 或 21，仓库 Maven Wrapper 3.9.11，首次运行需要下载网络。[依赖](pom.xml)为 Caffeine 3.3.1、H2 2.5.252 和 JUnit Jupiter 5.12.2。代码放在同一测试包中，从仓库根执行。
+
+```sh
+./mvnw -B -ntp -f labs/caffeine-bulk-product-prices/pom.xml clean test
+```
+
+| [断言](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java) | 2026-12-22 实测结果 |
+| --- | --- |
+| 只按 SKU 缓存的对照 | `SKU only: A=4900 B=6200`，原本是两件同时改价 |
+| 先查 A、A、C，再提交涨价并撤 C，接着查五个 SKU | 第 2 版 A=5900、B=6200，撤价、免费、无行三种结果分开 |
+| 再查四个已有行，随后追加 UNKNOWN | 四次请求累计明细 SQL 次数为 1、2、2、3。全命中仍读版本，次数不含版本读取和加锁 |
+| 只缓存 A，发布者改价未提交，读者要补 B | 从 H2 会话表观察到读者被该写连接阻塞。提交后整页为第 2 版 5900、6200，回滚后整页为第 1 版 4900、5200 |
+| 两次都在读版后、补查前提交涨价 | 一次重试后停止，未执行明细查询。新请求读到第 3 版 6900、7200 |
+| 暂时改名明细表，随后恢复 | 查询失败不交半页，恢复后拿到 4900、5200。另删版本行，即使 A、B 已缓存也拒绝返回 |
+
+macOS 26.5 arm64、OpenJDK 17.0.16 和 21.0.5，含原例共 8 个测试通过。原例初验于 2026-12-03。真实 Caffeine 与 H2 内存库多连接联调，使用合成公开价。等待用 H2 会话表的 `BLOCKER_ID` 确认，连续两次改价由测试指定写事务提交时机。锁定同一版本行会让未命中的批次相互等待，示例没有测吞吐量、跨 JVM 或分片切换、灾备回档及 MySQL 的等价行为。
+
+[Caffeine 3.3.1 的批量读取约定](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/LoadingCache.java) · [H2 2.5.252 查询与锁文档源](https://github.com/h2database/h2database/blob/version-2.5.252/h2/src/main/org/h2/res/help.csv) · [事务示例](https://github.com/h2database/h2database/blob/version-2.5.252/h2/src/test/org/h2/test/db/TestTransaction.java)
