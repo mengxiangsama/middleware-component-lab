@@ -1224,6 +1224,8 @@ test ! -e "$lab_dir"
 
 ## Valkey
 
+[Valkey 有序集合的精确流水游标](../scenarios/commission-settlement-replay.md#valkey-exact-posting-cursor)：分数不能无损存放所有长整数，需要时改用等分数的成员字典序范围。
+
 [价格追踪失联与重新预热](../../labs/valkey-tracking-reconnect-price/README.md)：失效推送不补发，重连先清缓存再开启追踪。
 
 - Valkey 提供共享内存键值服务。用支持目标拓扑的客户端或 `valkey-cli` 连到测试实例，从 `PING`、`SET`、`GET` 和 `TTL` 验证基本读写和过期，再测试应用实际使用的脚本、数据类型和命令。[命令参考](https://valkey.io/commands/)

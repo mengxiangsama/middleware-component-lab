@@ -92,3 +92,11 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 同一 MySQL 连接里，`SELECT INTO @rate` 查无行会留旧值并报 1329 警告。A 已有 200 基点，B 未配置，旧做法误记 B 200 分。首笔按普通结果集判断确实存在费率，缺失就不计提、转对账；C 显式 0 基点保留零决定。回放按原决定不重新读比例；多个写者仍需账户锁与原号判重。
 
 [实测教程](../../labs/mysql-commission-missing-rate/README.md) · [运行命令](../../labs/mysql-commission-missing-rate/verify.sh) · [真实 MySQL 断言](../../labs/mysql-commission-missing-rate/check.py)
+
+<a id="valkey-exact-posting-cursor"></a>
+
+## 佣金缓存用大整数当分数，第二页怎么少了一条？
+
+MySQL 已有合适索引就直接按数据库游标查。若已有 Valkey 实发投影，发放序号是长整数时，不要塞进双精度 score；用固定宽度的序号加引用作为成员，全体 score 为 0，以同一账户和索引版本的完整成员做排他续查。刷新看新发放；固定对账清单仍用上面的权威数据库方案。
+
+[依赖、命令和验证](../../labs/valkey-warehouse-leaderboard-ties/README.md#exact-posting-cursor) · [Valkey 前后对照](../../labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py)。三笔实发合成数据，旧查询漏 1，修正分两页共返回 3；未连 MySQL 或现网。

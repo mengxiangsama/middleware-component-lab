@@ -344,3 +344,24 @@ PASS observed PostgreSQL lock wait; two workers added 3, replay added 0
 ```
 
 官方参考：[SQLite 冲突处理](https://www.sqlite.org/lang_conflict.html) · [触发器与 RAISE](https://www.sqlite.org/lang_createtrigger.html) · [SQLite 3.50.4 官方触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/triggerC.test) · [PostgreSQL 冲突处理与 RETURNING](https://www.postgresql.org/docs/17/sql-insert.html)。
+
+<a id="exact-posting-cursor"></a>
+
+## 佣金流水序号超过双精度整数范围，按页查会漏一条
+
+**解决什么问题？** 佣金展示已有 Valkey 索引，按精确的已发布序号倒序翻页。如果把大整数直接塞进 ZSET 分数，9007199254740992 与 9007199254740993 会存成同一个分数。默认同分按成员字符串打破平局，按分数排他续查仍会跳过同分的未读项。
+
+**怎么用？** 只在已有可重建缓存且权威序号不可变、在账户内唯一时采用。MySQL 权威表决定已发放状态和发布顺序；示例输入是合成的已发布序号。投影写入端用整数或原始十进制字符串转为固定 20 位 ASCII 数字，再拼接展示引用；不要经浮点、JavaScript Number 或 Lua `tonumber`。在独立的版本键把每条的 score 固定为 0，查询端用 `ZRANGE … BYLEX REV`；首屏上界为 `+`，下一页用上一页末尾整个成员的排他上界。原样重发相同成员不重复。索引和游标须绑定账户、索引版本、筛选和方向；旧索引换版要求客户端重查。账面余额、实发总额和严格对账仍以 MySQL 为准。
+
+```text
+ZADD posted:account7:v1 NX 0 00009007199254740993:A-middle
+ZRANGE posted:account7:v1 + - BYLEX REV LIMIT 0 2
+ZRANGE posted:account7:v1 (00009007199254740993:A-middle - BYLEX REV LIMIT 0 2
+```
+
+```sh
+python3 -B labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py \
+  /path/to/valkey-server /path/to/valkey-cli
+```
+
+[实测](verify_lex_cursor.py)使用 Python 标准库与 Valkey 8.1.12，在自己的临时实例中运行。2026-12-23 托管 Debian 13 x86_64、Python 3.12.16：三个相邻序号中两条分数相等，错误首屏为 C、Z 并漏掉 A；字符串范围正确取得 C、A，再取 Z。首屏后追加 D 不挤进续页，刷新看到 D。这不是冻结快照；补录较小序号、删除或投影尚未追平都可能改变可见清单。未接 MySQL、客户端框架、分片或实际佣金。数据库能直接按索引翻页时优先用 [MySQL 实时清单与固定对账](../../docs/scenarios/commission-settlement-replay.md)。[ZADD](https://valkey.io/commands/zadd/) · [ZRANGE](https://valkey.io/commands/zrange/) · [Valkey 8.1.12](https://github.com/valkey-io/valkey/tree/8.1.12)。

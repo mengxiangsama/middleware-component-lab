@@ -16397,5 +16397,18 @@
         "coupon-claim-quota"
       ]
     }
+  },
+  {
+    "question": "佣金 Valkey 索引把大整数序号当 score，翻到第二页为什么漏掉一笔？",
+    "index_cues": [
+      "Valkey佣金大整数发放序号当分数翻页漏一条"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py"
+    ]
   }
 ]
