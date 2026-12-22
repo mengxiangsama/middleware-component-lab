@@ -10,6 +10,7 @@
 | 发布标志 + 版本化回填 + 已发布集合取最低价 | 对已有零价默认的表，不用先区分零的来源就能让未完成的行不参加展示；须安排旧价确认和读写切换 | [MySQL 实测与命令](../../labs/mysql-sku-price-publication/README.md) · [测试代码与查询](../../labs/mysql-sku-price-publication/verify_price.py) |
 | 列表发布版本 + Caffeine 本地缓存 | 多次读同一份公开列表，所有写入都能推进版本。减少重复聚合，写者会争用版本行 | [迟到回填、版本丢失与并发改价](#price-cache) |
 | 按 SKU 批量缓存，补价时复核版本 | 每页商品组合多变，仍要整页同版。命中项能复用，缺项批量查，需额外读版本并在缺失时争锁 | [Caffeine + H2 切版与回滚](#bulk-price-version) |
+| 限时公开价按来源截止缓存 | 截止前承诺不变，展示单项即可。回源完成和交付时均须验证，过期时暂不展示 | [Caffeine 与回环 HTTP](#timed-price) |
 | 使用可空的新商城价，并发布时联合校验上架 | 新表或能改读写契约时可避免用 0 作占位符；仍要定义草稿、版本与权威价格 | 本例未验证可空字段迁移，不能假定旧客户端能读空 |
 
 接入位置：发布服务把 SPU 关联、商城价、上架状态和版本一笔写入；回填仅填「仍待确认且版本未变」的 SKU；推荐列表从已发布集合取价。排队回填影响 0 行就重新读版本，不能盲换版本强写。商品报价与库存结算是不同检查；会员券排序见[列表按当前访客报价](box-list-price-view.md)。
@@ -74,6 +75,16 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 **只缓存明确的缺价结论，别缓存上游故障。** 对已有 JVM 本地缓存的公开价格查询，成功金额包括 0，专用报价接口确认无价才用短期限缓存，503/超时保持暂不可用。读取缺价不续期。发布后若不能容忍短暂无价，使用[版本隔离](#price-cache)或不缓存缺价。
 
 2026-12-19 真实 Caffeine 3.3.1 与回环 HTTP 两次对照：把 503 误记为空会挡住随后真实 ¥0.00；正确路径下次回源回到零元；确认 404 期满后回源 ¥17.49。未验生产接口、跨节点或并发发布。[依赖、接入、运行](../../labs/caffeine-public-price-negative-cache/README.md) · [回环 HTTP 与缓存断言](../../labs/caffeine-public-price-negative-cache/Verify.java)。
+
+<a id="timed-price"></a>
+## 限时商品价已经过期，为什么缓存查不到，列表却刚拿到了旧价？
+
+**解决什么业务问题？** 公开促销价在 HTTP 回源期间到期，或选中缓存值后在组装列表时到期。即使过期条目已不可查，也要阻止这次请求展示旧金额。价格到期表示需要重新确认，不能据此宣布未定价或免费。
+
+**建议怎么使用？** 只要报价端承诺截止前有效，商品服务可以按 SKU 缓存。加载完成时拒绝迟到结果，交付列表项时再次核对绝对截止和本地剩余寿命。任一到期就报暂不可用。旧请求只条件删除自己读到的值，新请求可正常回源。明确缺价也受来源截止约束，普通 404 不算缺价。若允许提前撤价，需[按发布版本读取](#price-cache)。若只是覆盖写后沿用旧寿命，查[单条报价更新](../../labs/caffeine-quote-validity/README.md)。[结算重新核价](#checkout-price-read-view)另行处理。
+
+- 运行 `sh labs/caffeine-public-price-negative-cache/verify.sh`。[依赖、接入与逐步核对](../../labs/caffeine-public-price-negative-cache/README.md#timed-price) · [加载和交付检查](../../labs/caffeine-public-price-negative-cache/TimedPrice.java) · [运行脚本](../../labs/caffeine-public-price-negative-cache/verify.sh)。
+- 2026-12-22，macOS arm64、JDK 21.0.5、Caffeine 3.3.1 与回环 HTTP 实测。对照首次返回 1290 分，随即查缓存却未命中。双重检查拦住迟到价，下次查到有效 0 分。旧线程恢复时拒交过期的 0 分，保留并发装入的 1749 分。只验单 JVM 服务端交付前的检查，未验浏览器展示和多节点同步。
 
 <a id="checkout-price-read-view"></a>
 

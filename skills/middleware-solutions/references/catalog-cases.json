@@ -14692,5 +14692,91 @@
         "draw-window-candidates"
       ]
     }
+  },
+  {
+    "question": "商品闪促已经结束，缓存里查不到，为什么第一次加载还显示 12.90 元？",
+    "index_cues": [
+      "限时商品价首次回源跨过截止点"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "商品列表查到有效零元，拼完其他字段刚好过期，还能展示吗？",
+    "index_cues": [
+      "商品列表缓存命中后组装时过期"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "旧的促销价读取超时，新公开价已经入缓存，怎么防止旧请求清掉新价？",
+    "index_cues": [
+      "过期商品报价旧读者误删新价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "网关报 404 要把商品缓存为未定价吗？报价端说两秒后开卖，还能缓存半分钟吗？",
+    "index_cues": [
+      "商品缺价早于三十秒到期"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "商品限时价已经缓存，服务器时钟往回拨两秒，会把三秒的价格延长吗？",
+    "index_cues": [
+      "公开报价入缓存后墙钟回拨"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "限时商品价截止后，能保证已断网的手机上之前打开的页面也立刻撤价吗？",
+    "index_cues": [
+      "商品限时促销结束后离线手机强制撤价"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品列表缓存命中后组装时过期"
+      ],
+      "scenarios": [
+        "catalog-sku-price-publication"
+      ]
+    }
   }
 ]
