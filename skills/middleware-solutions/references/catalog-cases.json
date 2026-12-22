@@ -14382,5 +14382,96 @@
       "labs/sqlite-strict-any-shipment-identity/recover.py",
       "labs/sqlite-strict-any-shipment-identity/test_recover.py"
     ]
+  },
+  {
+    "question": "发货对账 CSV 下载返回 200，打开后却少了一票，怎样避免覆盖旧表？",
+    "index_cues": [
+      "发货日账HTTP成功却少票"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/curl-shipment-report-safe-refresh/README.md",
+      "labs/curl-shipment-report-safe-refresh/refresh.py",
+      "labs/curl-shipment-report-safe-refresh/daily.py",
+      "labs/curl-shipment-report-safe-refresh/verify_daily.py"
+    ]
+  },
+  {
+    "question": "仓库日报运费加起来没变，但两票的钱写反了怎么办？",
+    "index_cues": [
+      "仓库日账总额相同运费串票"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/curl-shipment-report-safe-refresh/README.md",
+      "labs/curl-shipment-report-safe-refresh/refresh.py",
+      "labs/curl-shipment-report-safe-refresh/daily.py",
+      "labs/curl-shipment-report-safe-refresh/verify_daily.py"
+    ]
+  },
+  {
+    "question": "某仓今天没有发货，只有表头的文件能直接当零票吗？",
+    "index_cues": [
+      "零票发货表头必须核对封账"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/curl-shipment-report-safe-refresh/README.md",
+      "labs/curl-shipment-report-safe-refresh/refresh.py",
+      "labs/curl-shipment-report-safe-refresh/daily.py",
+      "labs/curl-shipment-report-safe-refresh/verify_daily.py"
+    ]
+  },
+  {
+    "question": "第十版对账表先到，第二版的慢下载会不会把它覆盖？",
+    "index_cues": [
+      "发货日报慢下载覆盖新修订"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/curl-shipment-report-safe-refresh/README.md",
+      "labs/curl-shipment-report-safe-refresh/refresh.py",
+      "labs/curl-shipment-report-safe-refresh/daily.py",
+      "labs/curl-shipment-report-safe-refresh/verify_daily.py"
+    ]
+  },
+  {
+    "question": "发货日账已经下载，进程在最后一步退出，重跑要不要再下载？",
+    "index_cues": [
+      "发货日账发布中断重跑"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/curl-shipment-report-safe-refresh/README.md",
+      "labs/curl-shipment-report-safe-refresh/refresh.py",
+      "labs/curl-shipment-report-safe-refresh/daily.py",
+      "labs/curl-shipment-report-safe-refresh/verify_daily.py"
+    ]
+  },
+  {
+    "question": "两个机房同时往共享文件系统发布同仓同日日账，实测过跨主机仲裁吗？",
+    "index_cues": [
+      "两台机器交付同仓日账到共享盘并跨机抢占"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货日报慢下载覆盖新修订"
+      ],
+      "scenarios": [
+        "shipment-export-filter"
+      ]
+    }
   }
 ]

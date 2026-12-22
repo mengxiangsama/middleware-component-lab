@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 仓库确认有发货单，导出非主播且排除指定渠道却是空表。先区分 SQL 成功但返回 0 行，与 SQL/参数绑定失败；不能用同一个结论处理两种症状。
 
-已有对账文件，问题出在下载时，区分[服务端单次读取遇换版](#single-download-version)和[客户端断线续传](#pinned-download)。
+已有对账文件，下载时要区分[服务端单次读取遇换版](#single-download-version)、[客户端断线续传](#pinned-download)和[仓库日账少票、串票或旧版迟到](#daily-statement)。
 
 **建议怎么使用？** 成功但 0 条时，在同一批有权限的发货单上分三段数：基础条件 → 非主播 → 渠道。用同租户的 `NOT EXISTS` 排除已知主播，同时明确会员为空不属于已知普通会员。商品缺失和渠道为空应显示各自的待识别原因；只有经过业务和权限明确允许时，才把未知渠道送进普通导出。
 
@@ -59,6 +59,18 @@
 - 在[重新核对下载授权](#export-grant-epoch)后接入。用[HTTP 范围请求](../../labs/go-http-range-report-download/report.go)传输，[DownloadPinned](../../labs/go-http-range-report-download/pinned.go)核对可信任务清单。尾段截断时保留原前缀，整份不符可从零重下。换版 200 或 416 先查原件，不能视作成功。
 - 仓库根运行 `go -C labs/go-http-range-report-download test -count=1 -v`。见[接入及关键输出](../../labs/go-http-range-report-download/README.md#pinned-download)和[金额、重试及并发断言](../../labs/go-http-range-report-download/pinned_test.go)。
 - 2026-12-20，macOS arm64、APFS、Go 1.24.2。只看头部会拼成 1,010 分。核对原件后，39 字节前缀加 16 字节尾段交付 210 分。另验短读、同版 200、旧头新正文、并发和重复请求。只测回环 HTTP 和本机文件，未接对象存储、真实鉴权或跨机发布。Java 服务端和 MySQL 授权各自独立验证。
+
+<a id="daily-statement"></a>
+## 发货日账下载成功却少了一票，重算后的旧文件还会覆盖新版吗？
+
+**解决什么业务问题？** HTTP 200、表头正确，仍可能少票。两票运费互换，连行数和总额都对。对账表重算后还要防止慢下载把账退回旧版。
+
+**建议怎么使用？** 已有独立封账清单，单机收取不超过 1 MiB 的日账时，用 curl 全量下载并核对仓库、业务日与修订号，Python 按单号逐笔核对整数分。同仓同日在本机锁内比较版本，用硬链接一次创建新版本文件。所有写者都必须遵守发布后不再改写的约定。代价是整表核对和保留历史版本。要交付字节完全相同的大文件，选[指定原件续传](#pinned-download)。看板长期零差异要另查[任务时效和缺报](shipment-reconciliation-freshness.md)。
+
+- 任务端在上游封账后调用 [receive](../../labs/curl-shipment-report-safe-refresh/daily.py)，读取端带批准版本调用同文件的 `current`。只有明确批准零票才能接收仅含表头的文件。单用[传输和格式检查](../../labs/curl-shipment-report-safe-refresh/refresh.py)不能保证业务齐全。
+- 网络下载不持锁。落地前复查，迟到旧版拒绝，同版内容一致才复用。锁忙限次退避，冲突需核账。进程退出后，正式链接未建就重下，已建则核对成品，旧账不得冒充新账。
+- Python 3.11+、curl 8.4.0+、支持进程锁与硬链接的本地目录。从仓库根运行 `python3 -B labs/curl-shipment-report-safe-refresh/verify_daily.py`。见[接入、输出及官方资料](../../labs/curl-shipment-report-safe-refresh/README.md#daily-statement)与[回环 HTTP、文件及进程断言](../../labs/curl-shipment-report-safe-refresh/verify_daily.py)。
+- 2026-12-22，macOS 26.5 arm64、APFS、Python 3.13.7、curl 8.7.1。实测两票互换仍合计 210 分但被拒收，迟到第 2 版未覆盖第 10 版，发布前后中断重试分别下载 1 次、0 次。未验证真实授权与封账来源、断电或跨机共享存储。
 
 <a id="sqlite-same-time-revision"></a>
 

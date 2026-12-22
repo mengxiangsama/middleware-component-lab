@@ -262,7 +262,7 @@ Go HTTP/1.1 探针在确认支持 HEAD 后可只读头部；GET 则在业务和�
 
 ## curl
 
-批处理下载发货报表时，分别核对 curl 退出码、HTTP 状态和报表内容，再原子替换旧文件。[安全更新发货报表](../../labs/curl-shipment-report-safe-refresh/README.md)用真实 HTTP 复现失败但不覆盖旧文件。
+批处理用 curl 下载发货报表，先查退出码、HTTP 状态和 CSV 格式。[传输错误保留旧表](../../labs/curl-shipment-report-safe-refresh/README.md)仍可能接受少票的 200。若是每日运费对账，再按[仓库日账与重算版本](../scenarios/shipment-export-filter.md#daily-statement)逐票验收，见[回环 HTTP 与多进程发布](../../labs/curl-shipment-report-safe-refresh/README.md#daily-statement)。
 
 ## Spring HTTP Service Client
 

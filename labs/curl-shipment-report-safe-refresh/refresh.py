@@ -1,13 +1,45 @@
 """Download, check, and atomically replace one known-shape shipment CSV."""
 import csv
+import json
 import os
 import subprocess
 import tempfile
 from pathlib import Path
 
 
+DAILY_BYTES = 1_048_576
+
+
 class Rejected(RuntimeError):
     pass
+
+
+def download(url: str, pending: Path, *, daily=False) -> dict:
+    """Download one configured URL. Daily statements also require response metadata."""
+    flags = ["--max-filesize", str(DAILY_BYTES)] if daily else []
+    summary = "%{http_code}\\n%{header_json}" if daily else "%{http_code}"
+    transfer = subprocess.run(
+        [
+            "curl", "--disable", "--noproxy", "*", "--silent", "--show-error",
+            "--globoff", "--proto", "=http,https", "--fail-with-body",
+            "--connect-timeout", "2", "--max-time", "4", *flags,
+            "--output", str(pending), "--write-out", summary, "--url", url,
+        ],
+        capture_output=True, timeout=6, check=False,
+    )
+    status, _, metadata = transfer.stdout.partition(b"\n")
+    if transfer.returncode or status != b"200":
+        code = status.decode("ascii") if len(status) == 3 and status.isdigit() else "unknown"
+        raise Rejected(f"HTTP {code}, curl {transfer.returncode}")
+    if not daily:
+        return {}
+    try:
+        headers = json.loads(metadata)
+    except ValueError as exc:
+        raise Rejected("missing or malformed response metadata") from exc
+    if not isinstance(headers, dict):
+        raise Rejected("invalid response metadata")
+    return headers
 
 
 def refresh(url: str, destination: Path) -> None:
@@ -15,16 +47,7 @@ def refresh(url: str, destination: Path) -> None:
     os.close(fd)
     pending = Path(name)
     try:
-        transfer = subprocess.run(
-            [
-                "curl", "--disable", "--noproxy", "*", "--silent", "--show-error",
-                "--fail-with-body", "--connect-timeout", "2", "--max-time", "4",
-                "--output", str(pending), "--write-out", "%{http_code}", url,
-            ],
-            capture_output=True, text=True, timeout=6, check=False,
-        )
-        if transfer.returncode or transfer.stdout != "200":
-            raise Rejected(f"HTTP {transfer.stdout}, curl {transfer.returncode}")
+        download(url, pending)
         with pending.open(encoding="utf-8", newline="") as source:
             rows = csv.reader(source, strict=True)
             if next(rows, None) != ["shipment_id", "freight_cents"]:
