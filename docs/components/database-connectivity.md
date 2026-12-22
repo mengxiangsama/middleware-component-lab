@@ -451,7 +451,7 @@ InnoDB 支持行级加锁。任务表可以用 `SELECT ... FOR UPDATE SKIP LOCKE
 
 ## MySQL JSON_TABLE
 
-物流服务将回调保存到 MySQL JSON 列，SQL 可用 `JSON_TABLE` 拆出费用行，以 `FOR ORDINALITY` 保留原数组中的位置，并把金额转为 `DECIMAL`。运行 [MySQL 发货费用对账](../../labs/mysql-json-table-shipment-fees/README.md)，核对完整单据的合计，以及金额字段缺失、显式 JSON `null` 和类型不符的处理。[MySQL 8.4 JSON_TABLE](https://dev.mysql.com/doc/refman/8.4/en/json-table-functions.html) [费用转两位前先校验](../../labs/mysql-json-table-shipment-fees/README.md#exact-cents)，避免次分金额被直接舍入。
+物流服务将回调保存到 MySQL JSON 列，SQL 可用 `JSON_TABLE` 拆出费用行，以 `FOR ORDINALITY` 保留原数组中的位置，并把金额转为 `DECIMAL`。运行 [MySQL 发货费用对账](../../labs/mysql-json-table-shipment-fees/README.md)，核对完整单据的合计，以及金额字段缺失、显式 JSON `null` 和类型不符的处理。[MySQL 8.4 JSON_TABLE](https://dev.mysql.com/doc/refman/8.4/en/json-table-functions.html) [费用转两位前先校验](../../labs/mysql-json-table-shipment-fees/README.md#exact-cents)，避免次分金额被直接舍入。 若关心原文重复字段或入库后看不见的精度，先走[原字节门禁与事务回执](../scenarios/shipment-reconciliation-freshness.md#raw-fee-bytes)。
 
 ## Apache Cassandra
 

@@ -68,3 +68,24 @@ sh labs/mysql-json-table-shipment-fees/verify-exact.sh
 [验证](verify_exact.py)在 MySQL 8.0.46 中用严格 SQL 模式实测。对照转换仍给 12.10 与警告，门禁拒绝 12.345，正常 12.30 − 0.25 得 12.05。10 组账单同时核对超范围、空数组、缺数组、零元、缺值、显式 null、错误类型和接近十位金额上限的 1 分差。未验证真实承运商、原始报文字面格式、其他币种或跨版本接入。
 
 参考 [MySQL 8.0 JSON_TABLE](https://dev.mysql.com/doc/refman/8.0/en/json-table-functions.html) · [JSON 类型函数](https://dev.mysql.com/doc/refman/8.0/en/json-attribute-functions.html)。
+
+<a id="raw-fee-bytes"></a>
+
+## 物流原报文出现重复金额字段或隐藏的次分，先验原文再入库
+
+**解决什么问题？** 老入口只查 MySQL JSON 列。原回调同一费用同时写了 12.30 和 19.30，入库后只剩后者；另一个原文 12.30000000000000001 入库后可显示为 12.30。存后再写 SQL，两笔都可能是 `READY`，却无法证明原回调符合到分合同。
+
+**怎么用？** 在 HTTP 回调读取原始字节、完成身份及合同选择后，把原字节交给 [accept(db, batch_id, raw)](raw_fees.py)，不要把框架解析后的 Map 重新序列化后再验。Python 以对象键值对检测重复，金额保留 JSON 数字 token，验证只接受普通十进制、最多两位小数且数值类型正确，再用整数运算转分。合同只接 CNY；允许负折扣，显式空数组表示确认无费用。入口用示例的 64 KiB 与 1000 项限制，生产要在读请求体前限制输入。MySQL [同一张事务回执](raw-receipt.sql)保存原件、规范化整数分数组和已核对总额；报表用 `JSON_TABLE` 展开分值和原序号。不让未经核对的回调直接写报表。
+
+1. 调用者先在承运账户内分配稳定批次标识。本例用一个已隔离命名空间内的整数主键。校验失败不写账；提交失败原号可重试。
+2. 同号且逐字节一致返回原总额；同号不同正文（包括只改空白）记冲突，不覆盖。合法更正走新修订，不在回执上直接改原文。本例未实现拒收件留档；如需保留，要放业务隔离审计区，不能让它成为入账事实。
+3. 若上游可以直接签发整数分，优先改合同并限制范围；若只能拿到已规范化的 JSON，就只能做[存后金额门禁](#exact-cents)，不能倒推已丢失的原文。
+
+```sh
+# Linux x86_64 普通用户、Python 3 / pip、curl、dpkg-deb、sha256sum
+sh labs/mysql-json-table-shipment-fees/verify-exact.sh --raw
+```
+
+2026-12-22 OpenAI 云端 Debian 13 x86_64、MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。真实 MySQL 的存后门禁读出 19.30 和 12.30；原件门禁拒绝两笔以及指数、字符串、null 和其他币种；异常提交前另一连接看不到记录且事后仍零。更正后明细 1230 与 −25 分，合计 1205，重放不改账、同号换件拒绝。仅验证单库小批合成请求，不含 HTTP 签名、承运商 API、空数组的实际协议来源、长批性能、并行生产者或跨库。
+
+参考 [MySQL JSON 常规化](https://dev.mysql.com/doc/refman/8.0/en/json.html)、[JSON_TABLE](https://dev.mysql.com/doc/refman/8.0/en/json-table-functions.html)、[Python JSON 解码入口](https://docs.python.org/3/library/json.html#json.loads)。

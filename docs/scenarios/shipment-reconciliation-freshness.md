@@ -125,6 +125,14 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 
 [表结构、接入和命令](../../labs/mysql-json-table-shipment-fees/README.md#exact-cents) · [SQL](../../labs/mysql-json-table-shipment-fees/exact-fees.sql) · [MySQL 8.0 实测](../../labs/mysql-json-table-shipment-fees/verify_exact.py)。原转换给 12.10 和警告，门禁拒绝；正常账单得 12.05。
 
+<a id="raw-fee-bytes"></a>
+
+## 运费回调原文有两个金额，为什么 MySQL 看起来只上报了一项？
+
+**推荐：在写入 MySQL JSON 之前校验原始字节。** 回调入口检查重复字段与原数字的精度，而不是把解析后已经丢掉信息的对象再次序列化。MySQL 用同一事务保存已通过的原件、整分明细与回执，报表从这些明细汇总。同号同原件重查旧回执；换原文走更正，不能覆盖原账。能换协议时直接发整数分更简单，但仍要确认字段不重复。
+
+运行 `sh labs/mysql-json-table-shipment-fees/verify-exact.sh --raw`。2026-12-22 云端 MySQL 8.0.46 实测存后只能看见 ¥19.30 或 ¥12.30，原文门禁拒绝重复和次分；正确两项 ¥12.30−¥0.25 合计 ¥12.05，失败和同号换件不改账。[接入说明](../../labs/mysql-json-table-shipment-fees/README.md#raw-fee-bytes) · [原文入口](../../labs/mysql-json-table-shipment-fees/raw_fees.py) · [联调断言](../../labs/mysql-json-table-shipment-fees/verify_raw.py)。未验真实 HTTP、承运协议或生产迁移。
+
 <a id="restic-freight-close"></a>
 
 ## 月结备份有快照没回执，能用 latest 对账吗？

@@ -13814,5 +13814,18 @@
       "labs/duckdb-parquet-schema/approved_files.py",
       "labs/duckdb-parquet-schema/test_approved_files.py"
     ]
+  },
+  {
+    "question": "运费回调原文同一个费用出现两个金额，写 MySQL JSON 后只剩一个，怎么在入账前拒绝并保留正确原件？",
+    "index_cues": [
+      "运费回调原文两个金额入JSON只剩一个"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/mysql-json-table-shipment-fees/raw_fees.py",
+      "labs/mysql-json-table-shipment-fees/verify_raw.py"
+    ]
   }
 ]
