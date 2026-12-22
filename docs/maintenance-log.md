@@ -7758,3 +7758,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 仅本地合成文件、单发布者；未验证真实审批、分片覆盖、远端对象、断电、多进程竞争或大表性能。结构、项目发现有/无、63 场景及 1426 条检索样例静态通过，未调用模型或客户端。
 - 副本、临时报表库与本轮依赖均移除；JAR 与基线一致；Docker 不存在，无镜像变化或全局清理，未触碰共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/64272fd267f1f9924fb59f9f514f5259511f9497)。
+
+## 2026-12-22 09:00（北京时间）· 运费 JSON 原文门禁
+
+- 选题：原 JSON_TABLE 示例只核对 MySQL 保存后的金额，补上无法从存后字段判断的重复键和次分。查阅 [MySQL JSON 常规化](https://dev.mysql.com/doc/refman/8.0/en/json.html)及官方 JSON_TABLE、Python JSON 解码文档。
+- 云端 Debian 13 x86_64，MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。运行 `sh labs/mysql-json-table-shipment-fees/verify-exact.sh --raw` 和同脚本默认回归。存后查询把含重复字段和原文有次分的两笔判为 READY，金额 19.30 与 12.30；原件门禁拒绝两笔。提交前注入异常、另一连接及事后均见零；正常原件的投影读得 1230/−25 分，回执 1205 分；同号原样重放、换件被拒。
+- 合成单库、单币种，未接真实 HTTP、承运商接口、线上迁移或高并发。Skill 格式与项目发现有/无通过，63 场景、1427 条静态检索用例，不是客户端或模型实测。
+- 临时数据库、测试进程及本轮下载已移除；无 JAR 新增，Docker 不存在，无镜像或共享缓存清理。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3e99bb19fb69597e36e9e636dae270a5aee2292)。
