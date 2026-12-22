@@ -8123,3 +8123,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 在线下载一次、预取依赖两次结果一致，原分位与阈值回归通过。另在独立副本执行教程 Java 重投与 SQL，核对 12 行、2 处冲突。六份错误副本均被拒绝或使断言失败。仅实测同机多进程连接同一运行中的主库，输入为合成耗时。未验异机重启、主库故障、逐笔完整性或外部看板撤回。
 - 保留并行更新的 PostgreSQL 发货回执示例。检查 Skill 格式和链接、67 个场景和 1629 条目录用例。演练五种重投及冲突问题，区分内存阈值、派工缺报和业务任务接管，保留跨机重启与丢失原件的缺口。未安装或调用客户端。
 - 本轮测试进程已退出，已清理隔离数据库、JAR、编译输出和对照副本，未创建 Docker 资源。独立检出待确认远端后清理。
+
+## 2026-12-23 06:00（北京时间）· JDK HttpClient：日期型 Retry-After 与时钟偏差
+
+- 选题：库存例程已有等待预算，承运商折返已有整秒续查；补可信同源 HTTP 日期的时钟偏差与不可信时拒绝重试。
+- 环境与命令：托管 Debian 13 x86_64／OpenJDK 21.0.13.1；`java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/VerifyClockSkew.java`，并以相同命令运行原 `Verify.java`。[RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) · [JDK HttpClient](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html)。
+- 结果：真实回环 429 响应，合成本机快 90 秒使绝对日期对照为负；按同源 Date 等待至少 1 秒后才重试，SKU-42 报 1850 分。500 毫秒预算和日期不可信分别仅到达一笔。重复头、非法和超长整数拒绝；秒数不依赖 Date。原等待测试、Skill 格式、发现与目录回归通过（67 场景、1630 用例）。未验真实供应商、代理缓存、分布式额度或慢响应体。
+- 清理：回环源站和 Java 客户端已退出，临时目录已删；未生成 class/JAR、未下载依赖，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45ee5c8f58e5b657f9e5d2fe675bcf8673b6d470)。
