@@ -8,6 +8,7 @@ import sys
 
 import pymysql
 from promotion_tiers_lab import tier_quote_sql
+from expiry_lab import wait_until_cutoff
 from redeem_lab import InjectedFailure, cart_lock, observed_wait, transaction
 from verify import execute, interrupt, main
 
@@ -57,10 +58,12 @@ def place(cfg, buyer, cart, coupon, cart_rev, promo, promo_rev, confirmed_pay, *
         coupon_cent = gross - promo_cent - pay
         if coupon is not None:
             cur.execute("""UPDATE buyer_coupon SET used_cart_id=%s
-                           WHERE buyer_id=%s AND coupon_id=%s AND used_cart_id IS NULL""",
+                           WHERE buyer_id=%s AND coupon_id=%s AND used_cart_id IS NULL
+                             AND (validity='NO_EXPIRY' OR
+                                  (validity='AT_TIME' AND UTC_TIMESTAMP(6) < expires_utc))""",
                         (cart, buyer, coupon))
             if cur.rowcount != 1:
-                raise RuntimeError("coupon claim invariant broken")
+                return ("coupon_not_valid_now",)
         if before_save:
             before_save()
         cur.execute("""INSERT INTO tier_checkout_order VALUES
@@ -69,21 +72,22 @@ def place(cfg, buyer, cart, coupon, cart_rev, promo, promo_rev, confirmed_pay, *
         return ("created", threshold, int(promo_cent), int(pay))
 
 
-def exercise(config, _):
+def seed(config, database):
     with closing(pymysql.connect(**config)) as db:
         assert execute(db, "SELECT VERSION(), @@default_storage_engine") == (("8.0.46", "InnoDB"),)
         assert execute(db, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
-        execute(db, "CREATE DATABASE tier_checkout_lab")
-        db.select_db("tier_checkout_lab")
+        execute(db, f"CREATE DATABASE {database}")
+        db.select_db(database)
         for filename in ("schema.sql", "redeem-schema.sql", "promotion-tiers-schema.sql",
-                         "promotion-tier-order.sql"):
+                         "promotion-tier-order.sql", "promotion-tier-validity.sql"):
             for stmt in (HERE / filename).read_text().split(";"):
                 if stmt.strip():
                     execute(db, stmt)
         execute(db, """INSERT INTO coupon_policy VALUES
                        (101,'SPU',5000,1500),(102,'SPU',5000,1000)""")
         execute(db, "INSERT INTO coupon_spu VALUES (101,11),(102,11)")
-        execute(db, "INSERT INTO buyer_coupon VALUES (7,101,NULL),(7,102,NULL)")
+        execute(db, """INSERT INTO buyer_coupon (buyer_id,coupon_id,validity)
+                       VALUES (7,101,'NO_EXPIRY'),(7,102,'NO_EXPIRY')""")
         execute(db, "INSERT INTO checkout_cart (buyer_id,cart_id) VALUES (7,10),(7,11),(7,12)")
         execute(db, """INSERT INTO checkout_line VALUES
                        (7,10,1,11,6000,1,1),(7,10,2,99,5000,1,1),
@@ -96,7 +100,11 @@ def exercise(config, _):
                        (1,2,9500,600),(1,2,10000,2500),
                        (1,3,9500,1000),(1,3,10000,4000)""")
         execute(db, "INSERT INTO promotion_active VALUES (1,1)")
-    cfg = config | {"database": "tier_checkout_lab"}
+    return config | {"database": database}
+
+
+def exercise(config, _):
+    cfg = seed(config, "tier_checkout_lab")
 
     def state():
         with closing(pymysql.connect(**cfg)) as db:
@@ -161,6 +169,65 @@ def exercise(config, _):
     print("v1 rejected after admin switch; v2 old confirmed price rejected without writes")
     print("chosen 101 -> tier 9500/pay 8900; chosen 102 -> tier 10000/pay 7500; no coupon -> 8499")
     print("failure rolls back coupon and order; admin waits for checkout; v3 does not reprice replay")
+    exercise_expiry(config)
+
+
+def exercise_expiry(config):
+    cfg = seed(config, "tier_expiry_lab")
+    with transaction(cfg) as cur:
+        cur.execute("UPDATE promotion_active SET revision=2 WHERE promotion_id=1")
+        cur.execute("""INSERT INTO coupon_policy VALUES
+                       (103,'SPU',5000,1000),(104,'SPU',5000,1000)""")
+        cur.execute("INSERT INTO coupon_spu VALUES (103,11),(104,11)")
+        cur.execute("""INSERT INTO buyer_coupon (buyer_id,coupon_id,validity,expires_utc)
+                       VALUES (7,103,'AT_TIME',UTC_TIMESTAMP(6)+INTERVAL 10 MINUTE),
+                              (7,104,'UNKNOWN',NULL)""")
+        cur.execute(QUOTE, (7,10,7,7,7,10,1))
+        options = {row[0]: int(row[-1]) for row in cur.fetchall()}
+        assert options[103] == options[102] == 7500 and options[None] == 8500
+
+    def state():
+        with closing(pymysql.connect(**cfg)) as db:
+            return (execute(db, "SELECT coupon_id,used_cart_id FROM buyer_coupon ORDER BY coupon_id"),
+                    execute(db, """SELECT cart_id,coupon_id,promotion_revision,pay_cent
+                                   FROM tier_checkout_order ORDER BY cart_id"""))
+
+    empty = (((101,None),(102,None),(103,None),(104,None)), ())
+    with transaction(cfg) as cur:
+        cur.execute("""UPDATE buyer_coupon SET expires_utc=UTC_TIMESTAMP(6)+INTERVAL 3 SECOND
+                       WHERE buyer_id=7 AND coupon_id=103""")
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction(cfg) as holder:
+            holder.execute("SELECT coupon_id FROM buyer_coupon "
+                           "WHERE buyer_id=7 AND coupon_id=103 FOR UPDATE")
+            assert holder.fetchone() == (103,)
+            pending = pool.submit(place, cfg, 7, 10, 103, 1, 1, 2, 7500)
+            observed_wait(cfg, "buyer_coupon")
+            wait_until_cutoff(cfg, 103, require_future=True)
+            wait_until_cutoff(cfg, 103)
+            assert state() == empty
+        assert pending.result(timeout=8) == ("coupon_not_valid_now",)
+    assert state() == empty  # No order, no fallback to the equally priced coupon 102.
+    assert place(cfg, 7, 10, 104, 1, 1, 2, 7500) == ("coupon_not_valid_now",)
+    assert state() == empty
+    # Positive control: a new, explicitly confirmed no-expiry coupon works.
+    assert place(cfg, 7, 10, 102, 1, 1, 2, 7500) == ("created", 10000, 2500, 7500)
+
+    # Separate timed entitlement for pre-deadline success and real post-deadline replay.
+    with transaction(cfg) as cur:
+        cur.execute("INSERT INTO coupon_policy VALUES (105,'SPU',5000,1000)")
+        cur.execute("INSERT INTO coupon_spu VALUES (105,11)")
+        cur.execute("""INSERT INTO buyer_coupon (buyer_id,coupon_id,validity,expires_utc)
+                       VALUES (7,105,'AT_TIME',UTC_TIMESTAMP(6)+INTERVAL 2 SECOND)""")
+    assert place(cfg, 7, 11, 105, 1, 1, 2, 7500) == ("created",10000,2500,7500)
+    wait_until_cutoff(cfg, 105)
+    with transaction(cfg) as cur:
+        cur.execute("UPDATE promotion_active SET revision=3 WHERE promotion_id=1")
+    assert place(cfg, 7, 11, 105, 1, 1, 2, 7500) == ("replay",10000,2500,7500)
+    assert state() == (((101,None),(102,10),(103,None),(104,None),(105,11)),
+                       ((10,102,2,7500),(11,105,2,7500)))
+    print("PASS actual lock waits across expiry: ¥75 selected coupon rejected, no order, no equal-price fallback")
+    print("PASS unknown/null rejected, explicit no-expiry accepted; committed ¥75 replay survives expiry and reprice")
 
 
 if __name__ == "__main__":

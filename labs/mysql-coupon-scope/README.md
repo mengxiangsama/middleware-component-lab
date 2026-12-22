@@ -280,3 +280,15 @@ sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout
 | 提交先持 v2 锁，活动改 v3 等待 | ￥10 券确认只扣一档，应付 ￥75；已切到 v3 后同确认重放仍为 v2 的 ￥75 |
 
 按 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)区分普通快照与当前读；热点等待仍要设超时、只在回滚后重试。这里只验同库一张券、同一多档活动、不叠档，不包括真实支付、退券、库存预留、活动可变券规则或跨库原子性。
+
+<a id="promotion-tier-expiry"></a>
+
+### 两张券都报 ¥75，但选中的那张等锁时到期
+
+**解决什么问题？** ¥110 的购物车选任意一张 ¥10 券，都达到券后 ¥100 的满减档，实付 ¥75。不选券是 ¥85。确认 A 之后如果 A 等锁到期，就不能继续建单，也不应把价格相同的 B 视为等价确认。
+
+**怎么用？** 在[多档结算的演示表](promotion-tier-validity.sql)显式区分定时到期 `AT_TIME`、确认无期限 `NO_EXPIRY` 和未知 `UNKNOWN`。旧库的 NULL 不直接映射为无期限：先确认发券合同和历史数据。展示接口可按确切策略筛选可用券，但不能替代提交判定。结算只锁用户指定的券，重新计算原选项金额，再单独执行包含 `UTC_TIMESTAMP(6) < expires_utc` 的占用更新。不要把取时表达式放到可能阻塞的首次抢锁语句里；占用失败就不建单、不换券，让用户重新确认。已提交的完全相同请求先按原车原确认查回执，不因当下到期或活动换版改价。
+
+运行上一节 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`。2026-12-22 在云端 MySQL 8.0.46 / InnoDB 上，以第三连接先确认实际行锁等待时 A 尚未到期，再等数据库时钟越过截止才解锁。提交拒绝，订单和两张券均无改动；显式无期限的 B 随后经新确认才成功，未知期限券拒绝。另一张券在期限内建单 ¥75，实际到期并切换活动后仍返回原 ¥75。另跑单券截止回归（含等于截止、早一微秒及回滚）。只承诺实际占券决定时有效，不是付款时有效；未接真实支付、真实发券策略或在线迁移。
+
+参考 [MySQL 时间函数的语句时点](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。

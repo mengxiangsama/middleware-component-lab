@@ -77,3 +77,11 @@
 结算接入 [多档 place](../../labs/mysql-coupon-scope/promotion_tier_checkout_lab.py) 和 [成交快照表](../../labs/mysql-coupon-scope/promotion-tier-order.sql)。提交携确认金额及车、活动版本；过期或金额不同不占券，重新报价确认。选券保持不变，保存最高达到的一档；事务失败回滚；同车同确认重放读原记录。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`，见[参数、顺序与实测](../../labs/mysql-coupon-scope/README.md#promotion-tier-checkout)。
 
 2026-12-22 MySQL 8.0.46 实测：110 元用户明确选 15 元券时只减 95 元档，v2 应付 89 元；选 10 元券才达到 100 元档、应付 75 元。版本争锁两个方向、旧确认价、标券后失败回滚及换版后同确认重放均核对。未验真实结算渠道或支付后退券。
+
+<a id="promotion-tier-expiry"></a>
+
+## 已选券等锁到期，另一张券同价也不要自动替换
+
+推荐在 MySQL 中先锁已选券，复核仅该选项，再用新语句取数据库 UTC 时间决定是否占用。到期拒绝建单，另一张券即使实付相同也不占用；已经提交的原请求则先查原回执。把无期限和有效期未知分开，不能从 NULL 猜。纯报价可以提前筛选，不能替代提交锁后核对。
+
+运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`。2026-12-22 云端 MySQL 8.0.46 实测排队跨截止：同价 ¥75 的券不替换，0 订单、0 占用；已提交的 ¥75 订单在券到期和活动改版后仍回旧结果。[接入与证据](../../labs/mysql-coupon-scope/README.md#promotion-tier-expiry) · [显式期限状态](../../labs/mysql-coupon-scope/promotion-tier-validity.sql) · [结算及锁等待验证](../../labs/mysql-coupon-scope/promotion_tier_checkout_lab.py)。未验线上发券合同或实际支付。
