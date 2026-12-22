@@ -13985,5 +13985,18 @@
         "shipment-latency-slo"
       ]
     }
+  },
+  {
+    "question": "Redis 单 SKU 临时限额取消重发会多退，换轮用了同一个请求号，如何不返给新活动？",
+    "index_cues": [
+      "Redis临时配额取消只退一次换轮同号不串"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/redis-stock-receipt-exec/quota-lifecycle.lua",
+      "labs/redis-stock-receipt-exec/test_quota_lifecycle.py"
+    ]
   }
 ]

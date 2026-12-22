@@ -161,3 +161,11 @@ MySQL 的多表 UPDATE 对每个匹配目标行只写一次。两条 A 分别 2 
 EXEC 的执行期错误不会撤销成功的其他命令。仅限独立的单 SKU 临时配额时，可将余量和本次请求放一起，先校验旧回执、数量和余额，最后执行一次 HSET。真实订单扣库存应复用同库可回滚的方案；Redis 临时回执不能替代订单回执。
 
 [接入与命令](../../labs/redis-stock-receipt-exec/README.md) · [预检及单次写](../../labs/redis-stock-receipt-exec/reserve.lua) · [真实 Redis 回环断言](../../labs/redis-stock-receipt-exec/test_exec.py)。EXEC 部分成功导致余量 3 没回执；修正版正常提交并保留回执，重试不重复扣。未验持久性、故障切换或集群。
+
+<a id="redis-quota-cancel-round"></a>
+
+## 临时限额取消后旧请求又来了，怎样避免多退和重新扣量？
+
+**推荐：只做临时单 SKU 配额时，用 Redis 同一 Hash 记余量、轮次、原预留与取消终态。** 接在活动配额入口，应用校验请求归属，Lua 按原占用数归还并一次 HSET 改余量和状态；到新轮次必须验代号，不因请求号碰巧相同就归还。已取消的原号不重新占用。未知原号不是取消成功；正式订单仍用可回滚的 MySQL 库存事务。
+
+2026-12-22 真实 Redis 7.4.12 实测，两客户端取消只将 3 恢复到 5 一次，随后另单占用留下 1，旧重放不动。新轮同号后的余量 3 不被旧取消改变；仅当前轮号能归还。[接入和隔离运行命令](../../labs/redis-stock-receipt-exec/README.md#cancel-round) · [领取与取消 Lua](../../labs/redis-stock-receipt-exec/quota-lifecycle.lua) · [双连接实测](../../labs/redis-stock-receipt-exec/test_quota_lifecycle.py)。未验实际库存、TTL、切主或多 SKU。

@@ -18,3 +18,29 @@ PYTHONPATH="$PWD/labs/redis-promotion-cache-absttl" python3 -B labs/redis-stock-
 2026-12-21 云端 Linux x86_64，真实 Redis 回环：EXEC 第 2 项错，余量仍变 3、无回执；新入口先拒绝非法输入和不足，随后 5→3→0，每个已批准请求有对应回执；同键重试或异量冲突不扣第二次。未验生产秒杀、多 SKU、活动淘汰策略、持久化或集群。
 
 参考：[Redis 事务中的错误](https://redis.io/docs/latest/develop/using-commands/transactions/) · [Redis HSET](https://redis.io/docs/latest/commands/hset/) · [Redis 7.4 事务实现](https://github.com/redis/redis/blob/7.4/src/multi.c)。
+
+<a id="cancel-round"></a>
+
+## 单 SKU 临时限额取消重发，怎样只退一次并拦住跨轮旧请求？
+
+**解决什么问题？** 临时名额 5，R1 占 2。取消成功但页面没拿到回执，两个客户端再次取消。只做增量加法会退两次；如果取消时删掉原记录，迟到的占用又可能重新扣掉 2。活动换轮时，同号旧取消还可能串到新占用。
+
+**怎么用？** Redis 的同一 Hash 同时保存 `round`、`capacity`、`available` 及每个请求的状态。应用先确定已授权的 SKU、当前活动代号和该用户的原请求号。调用[同一个脚本](quota-lifecycle.lua)，取消只传原号，不传归还量；按原件数归还，并把状态从占用改为已取消，两项用一次 HSET。重复取消和原占用重放均不改变余量。活动代号不可复用，不能按客户端随意改写；轮内保留终态。新版状态格式不兼容前一个小节，只在新轮次使用，不混用两版脚本。
+
+```text
+HSET preview-quota:sku:7 round week-1 capacity 5 available 5
+EVALSHA <脚本SHA> 1 preview-quota:sku:7 week-1 R1 reserve 2
+EVALSHA <脚本SHA> 1 preview-quota:sku:7 week-1 R1 cancel
+```
+
+首用 `SCRIPT LOAD` 或客户端脚本注册；示例验收使用 redis-py 自动加载。第二次取消回 `CANCEL_REPLAY`。从未占用返回 `UNKNOWN_REQUEST`，不把它当已经取消；若要支持先取消后登记，需要另有持久的请求状态和按序裁决。占用已取消后想重新申请，用新的业务请求号。不要在新轮初始化同一个 Hash 时残留上一轮的回执；生产宜每轮独立键并校验当前代号。
+
+```sh
+# 隔离 Python 环境；本地需有 Redis 7.4.12 redis-server 可执行文件
+python3 -m pip install redis==7.4.0
+PYTHONPATH="$PWD/labs/redis-promotion-cache-absttl" python3 -B labs/redis-stock-receipt-exec/test_quota_lifecycle.py "$(command -v redis-server)"
+```
+
+2026-12-22 OpenAI 云端 Linux x86_64，真实 Redis 7.4.12 单节点、redis-py 7.4.0。两个连接并发取消，5→3→5，只退一次；第二单占 4 后余 1，迟到重放仍为 1。新轮复用 R1 时 6→3，旧轮两种请求都不改变 3，新轮合法取消才回 6。异常余量会拒绝而非超退。未验证 TTL、网络断开、缓存淘汰、复制切主或多 SKU。需要正式库存、真实订单或跨库恢复时，用 [MySQL 原预留事务](../mysql-checkout-reservation/README.md)，不要把临时限额当库存凭证。
+
+参考 [Redis Lua 执行语义](https://redis.io/docs/latest/interact/programmability/eval-intro/)、[HSET](https://redis.io/docs/latest/commands/hset/)、[Redis 7.4.12 源码脚本测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/scripting.tcl)。
