@@ -8093,3 +8093,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [独立枚举](../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java)用合成记录核对 459 种可行顺序、1836 次脚本决策。错误外借、提前释放、超保底历史损坏和绕过单店上限的对照均触发断言。常规 33 项通过。初次代理回归因裁剪掉 FastCGI 模块未启动，保留所需模块重编 NGINX 1.28.0 后两项通过。两个入口同一 JVM，使用回环合成供应商，未验实际收包计费、提前出借、成功保证和跨机切换。
 - 保留并行的佣金游标更新，重新核对 Skill 格式、链接、67 个场景与 1616 条标注用例。按流程演练五种保底问题，抽查固定窗、运费退避与拣货配置，排除提前出借再收回的误选。未安装或调用客户端。
 - 已清理临时服务、源码包、构建目录、JAR 和测试副本，未创建 Docker 资源。独立检出待确认远端后清理。
+
+## 2026-12-23 04:00（北京时间）· MySQL＋Connector/J：清空运单号与待发通知
+
+- 选题：已有文件导入和 ClickHouse 区分缺字段与清空，佣金实测 JDBC 行数，但缺少 MySQL 写运单时分别处理修订和通知的可运行方案。
+- 环境与命令：托管 Debian 13 x86_64、CPython 3.12.16、OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46 / InnoDB、回环 TLS；`sh labs/mysql-commission-settlement/verify.sh --tracking-jdbc` 以及原 `--jdbc`。参考 [MySQL 行数语义](https://dev.mysql.com/doc/refman/8.0/en/information-functions.html#function_row-count) 和 [Connector/J 属性](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_useAffectedRows)。
+- 结果：两种 useAffectedRows 设置下，错误的 <> NULL 都清不掉旧号，无变化更新分别为 1/0；明确清空到修订 8 生成 1 条待发，重放相同值不再写，换内容冲突；修订 9 仍为空则只推进版本，旧号迟到不恢复。独立连接验证最终修订 9/空号、待发仅修订 8。原 JDBC 佣金回归、67 场景/1617 个 Skill 用例通过。未验证实际 MQ 投递或并发回调。
+- 清理：两个 MySQL 进程均已停止，删除临时数据库、下载包、Python 依赖、JDBC JAR 和临时 CA；仓库 JAR 基线无变化，未安装 Docker、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/91ee72cca3d07e61330a2d78ba62578c15365cfb)。
