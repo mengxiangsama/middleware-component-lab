@@ -7750,3 +7750,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [命令和证据](../labs/postgres-payment-notify-idempotency/README.md#pg-trade) · macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。原入口回归及 `--trade` 在线一次、预取三次通过。观察到实际阻塞，先占者提交则另一单被拒，回滚则等待者接手。通知冲突回滚释放交易，等锁报 55P03 的 H 按原号重试成功。重连核对 12 条通知、9 笔交易、6 条待履约和 3 笔待核查。合成支付证据，未验实际扣款、签名、发货、退款或合并付款。
 - [检索](../skills/middleware-solutions/references/routing.md) · Skill 文件头、相关链接、63 个场景和 1425 条目录用例通过。演练跨单、同单第二笔、冲突回滚、锁超时、等待接手和商户隔离，另查 MySQL 编号、补发积分及发货改址。合并付款分摊保留缺口。未安装或调用客户端。
 - 临时数据库与测试进程已退出，已清理本轮 JAR、解包、驱动及对照目录。Docker 仅查清单。
+
+## 2026-12-22 08:00（北京时间）· 运费 Parquet 验列后同名换件
+
+- 选题：原运费示例覆盖必填列和空分片，但假定文件不可覆盖。补上共享收件路径被同名替换时固定已批准字节，并用真实报表明细验收。核对 [DuckDB 官方按名称合并](https://duckdb.org/2025/01/10/union-by-name)与[事务文档](https://duckdb.org/docs/current/sql/statements/transactions)。
+- OpenAI 云端 Debian 13 x86_64、Python 3.12.16、DuckDB 1.5.0。运行 `python3 -B labs/duckdb-parquet-schema/test_approved_files.py`（默认及 `PYTHONOPTIMIZE=1`），另跑 `test_required_fee.py` 回归。同运单、列和长度的替换使未固定路径读出两票 3100 分；先换、缺件、截断、超预算及提交前中断均保留旧账 1400 分；先固定后换仍按批准的 1200+900 分发布 2100 分。
+- 仅本地合成文件、单发布者；未验证真实审批、分片覆盖、远端对象、断电、多进程竞争或大表性能。结构、项目发现有/无、63 场景及 1426 条检索样例静态通过，未调用模型或客户端。
+- 副本、临时报表库与本轮依赖均移除；JAR 与基线一致；Docker 不存在，无镜像变化或全局清理，未触碰共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/64272fd267f1f9924fb59f9f514f5259511f9497)。
