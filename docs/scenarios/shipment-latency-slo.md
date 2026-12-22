@@ -10,6 +10,7 @@
 | 两个固定发货进程，均有 0.25 秒和正无穷桶 | [核对两个桶和采集覆盖](../../labs/prometheus-shipment-p95-bucket-merge/README.md#threshold)。在调用结束时记录一次，Prometheus 核对每个实例再汇总 | 近一分钟内的达标比例。缺桶时留空，不能还原完整 P95 |
 | 经典直方图所有边界、单位和范围相同，另有机制核实采集完整 | [按桶算 P95](../../labs/prometheus-shipment-p95-bucket-merge/rules.yml)。每条序列先取速率，按 `le` 汇总，再算分位 | 近五分钟全队和分仓 P95 的插值估计。边界不一致时暂停这张图或按版本分开 |
 | 能在 JVM 内按固定名单汇总同一发货渠道的分钟批次 | [按原值统计达标数](#hdr-threshold)，需要 P95 时一并合并直方图 | 同一组分桶可对应不同达标数。缺报或冲突时停显，重试可复用同一批次，需自行保证名单与传输可靠 |
+| 同机多个接收进程接力，报告需跨进程重投 | [PostgreSQL 保存原件，HdrHistogram 重建](#durable-inbox) | 区分提交前退出、已提交丢回执和同键异值，冲突停显。需独立名单和原始封窗内容 |
 
 只有几个 P95 数字时，即使知道各仓单量也无法重建全队分布。若缺少共同的 250 毫秒桶，先补埋点，不能用相邻桶猜达标单数。需要逐单结算时，从有唯一尝试号的明细核账。
 
@@ -59,6 +60,16 @@ sh labs/hdrhistogram-replica-percentile/verify.sh
 - 同一进程同窗报告的计数或压缩内容冲突时，停显并核查来源。用完整可信批次另建汇总器恢复。若已对外发布，接入方还要处理更正。没有原始计数或明细时，无法从分布恢复精确比例。
 - [运行与结果表](../../labs/hdrhistogram-replica-percentile/README.md#hdr-threshold) · [断言](../../labs/hdrhistogram-replica-percentile/VerifyThreshold.java) · [脚本](../../labs/hdrhistogram-replica-percentile/verify.sh)。仓库根目录执行 `sh labs/hdrhistogram-replica-percentile/verify.sh --threshold`。先看到 `MISSING`，收齐后是 94/100 未达标，冲突后用校正批次重建为 95/100 达标。
 - 2026-12-22 在 macOS 26.5 arm64、OpenJDK 21.0.5、HdrHistogram 2.2.1 实测合成耗时、并发重报和内存重建。未验证网络传输、跨机重启后去重、外部更正或与 Prometheus 联调。
+
+<a id="durable-inbox"></a>
+## 发货耗时报表写入后接收进程退出，换个进程重收会多算吗？
+
+**先看重投的是什么。** 如果是同一份已封窗的耗时报告，建议在同一 PostgreSQL 主库按渠道、UTC 分钟、上报进程代次保存原件。接收者重启后可从库中重建结果。若是实际发货任务没收到确认，另查[发货任务接管](shipment-task-lease-recovery.md#worker-exit)，不能用耗时报告决定要不要再交运。
+
+- 只需单 JVM 计算且能从完整原件重建，可用[内存汇总](#hdr-threshold)。线上趋势看[抓取与名单交接](#roster-handoff)。需要多个接收进程共同判重、保留异值证据时再引入数据库，代价是保存完整压缩内容和同键等待。
+- 先由接单方用[两张表](../../labs/hdrhistogram-replica-percentile/inbox.sql)登记独立名单。采集端保留[原值计数及封窗字节](../../labs/hdrhistogram-replica-percentile/ShipmentWindow.java)。[接收端](../../labs/hdrhistogram-replica-percentile/ShipmentInbox.java)提交后才给回执，回执丢失时重投原件。已收成员不重复加总，缺员一直停显。原始达标数或压缩分布任一不同，提交冲突证据并撤回本窗判定。后到的原件不能解除冲突。
+- 从仓库根执行 `sh labs/hdrhistogram-replica-percentile/verify.sh --inbox`。[依赖与结果](../../labs/hdrhistogram-replica-percentile/README.md#durable-inbox) · [多 JVM 断言](../../labs/hdrhistogram-replica-percentile/VerifyInbox.java) · [隔离启动](../../labs/hdrhistogram-replica-percentile/run_inbox.py)。提交前退出后补交成功，提交后退出再投仍为 94/100 未达标。另一渠道先达标，冲突提交后换进程读取为 `CONFLICT`。
+- 2026-12-23 在 macOS arm64、JDK 21.0.5、HdrHistogram 2.2.1、pgJDBC 42.7.14、PostgreSQL 17.8 实测。同机多个 JVM 连接一个回环主库，使用合成耗时。未验证跨机重启、主库切换、外部看板撤回或逐笔发货对账。
 
 <a id="mixed-histogram-threshold"></a>
 

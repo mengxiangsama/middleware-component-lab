@@ -90,6 +90,6 @@ Blackbox Exporter 从监控节点访问目标并暴露探测指标。Prometheus 
 
 实例汇总时先合并同窗口、同单位的延迟分布，再求百分位。运行 [HdrHistogram 多实例耗时](../../labs/hdrhistogram-replica-percentile/README.md)，核对真实编码、合并和请求数量。与在线抓取比较见[发货调用的 P95 和限时达标率](../scenarios/shipment-latency-slo.md)。
 
-核对[发货 250 毫秒达标率](../scenarios/shipment-latency-slo.md#hdr-threshold)时，阈值两侧可能落进同一桶。看[按原值计数、缺报停显与批次重放](../../labs/hdrhistogram-replica-percentile/README.md#hdr-threshold)。
+核对[发货 250 毫秒达标率](../scenarios/shipment-latency-slo.md#hdr-threshold)时，阈值两侧可能落进同一桶。看[按原值计数、缺报停显与批次重放](../../labs/hdrhistogram-replica-percentile/README.md#hdr-threshold)。同机换接收进程时，用[PostgreSQL 保存封窗批次](../scenarios/shipment-latency-slo.md#durable-inbox)，核对[提交前后退出与冲突](../../labs/hdrhistogram-replica-percentile/README.md#durable-inbox)。
 
 [动态订单名单下的工单复核](../scenarios/order-service-monitoring.md#roster-ticket)由 Alertmanager 投递状态。名单失效导致告警退出时，先等 Prometheus 确认新抓取再关单。

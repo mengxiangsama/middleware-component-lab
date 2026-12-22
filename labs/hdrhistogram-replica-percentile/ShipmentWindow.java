@@ -12,7 +12,7 @@ final class ShipmentWindow {
         return new Histogram(1, MAX_US, 3);
     }
 
-    // Only this sampler can create a report. Retain the sealed bytes for exact retries.
+    // New reports come from the sampler. Persist the original sealed bytes for exact retries.
     static final class Batch {
         private final long minute;
         private final String source;
@@ -25,6 +25,26 @@ final class ShipmentWindow {
             this.compressed = Verify.send(data);
             this.within = within;
         }
+
+        // Persistence adapter for trusted sealed reports, never re-encode on retry.
+        private Batch(long minute, String source, byte[] compressed, long within) {
+            this.minute = minute;
+            this.source = source;
+            this.compressed = compressed.clone();
+            this.within = within;
+        }
+
+        static Batch restore(long minute, String source, byte[] payload, long within) throws Exception {
+            var saved = new Batch(minute, source, payload, within);
+            if (within < 0 || within > Verify.receive(saved.compressed).getTotalCount())
+                throw new IllegalArgumentException("invalid threshold count");
+            return saved;
+        }
+
+        long minute() { return minute; }
+        String source() { return source; }
+        long within() { return within; }
+        byte[] payload() { return compressed.clone(); }
 
         private boolean sameData(Batch other) {
             return within == other.within && Arrays.equals(compressed, other.compressed);

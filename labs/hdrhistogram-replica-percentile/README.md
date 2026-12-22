@@ -4,7 +4,7 @@
 
 报价服务一个实例处理 1000 笔 10 ms 的请求，另一个只处理 10 笔 500 ms。平均两个实例的 P95 得 255 ms，既不代表整站请求，也掩盖少量慢请求的分布。把同一时间窗、同一单位的直方图合并，再求全量百分位。
 
-发货要求 95% 的调用不超过 250 毫秒时，另看[阈值同桶、分仓重报和补报](#hdr-threshold)。
+发货要求 95% 的调用不超过 250 毫秒时，另看[阈值同桶、分仓重报和补报](#hdr-threshold)。接收进程可能中途退出时，见[按原件持久去重](#durable-inbox)。
 
 准备 JDK 21、curl、`sha256sum` 或 `shasum` 及 Maven Central 网络。在仓库根目录运行。
 
@@ -69,3 +69,90 @@ sh labs/hdrhistogram-replica-percentile/verify.sh --threshold
 2026-12-22 在 macOS 26.5 arm64、OpenJDK 21.0.5、HdrHistogram 2.2.1 实测。两个线程同时提交西仓，东仓迟报后重复提交，总数仍为 100。还验证了同桶计数冲突、重建后分布改变导致撤回、空窗、错代次、错分钟、非法耗时和封窗后写入。在线下载和本地 JAR 均通过。
 
 同一 JVM 内用合成耗时和真实直方图完成压缩、合并与判定。只接收本例生成的可信对象。没有验证跨机传输、进程重启后持久去重、名单来源、逐笔完整性、外部看板撤回或生产发货。没有原值计数和明细时，历史分布不能还原这个临界答案。
+
+<a id="durable-inbox"></a>
+## 接收者提交后就退出了，同一分钟的发货耗时还能再投吗？
+
+**解决什么业务问题？** 西仓交了 94 次调用的报告。东仓另有 6 次，全都超过 250 毫秒。东仓没等到汇总端回执就重投，如果又加一遍，全队分母就从 100 变成 106。如果怕重复而不再投，提交前退出时就会永远缺报。
+
+**建议怎么使用？** 让所有接收进程共享一个 PostgreSQL 主库。发送端按原批次重试，接收者提交后才确认，看板从已提交的报告重建分布。只需一个 JVM 且原件齐全、随时可以重放时，前面的[内存方案](#hdr-threshold)更简单。只看滚动趋势可用 [Prometheus 的共同计数器](../../docs/scenarios/shipment-latency-slo.md#mixed-histogram-threshold)。有重复接收和事后核查要求时，才值得为每个成员保留压缩分布。
+
+### 哪些内容必须保持不变
+
+1. 接单系统先在[分钟名单表](inbox.sql)用 `register` 登记渠道、UTC 分钟编号和所有应报进程的代次。单独提交。名单相同可以重试，换掉一个名字即使人数不变也拒绝。禁止从第一份收到的报告推导应报成员。示例名单为 `west-7` 和 `east-4`，空闲也要报一份空分布。
+2. 按[原采样逻辑](ShipmentWindow.java)在客户端计时。保留渠道、分钟、进程代次、原始耗时不超过 250000000 纳秒的次数，以及封窗时生成的压缩字节。渠道由接收入口选定，须另行核实渠道归属。`Batch` 中没有渠道，不能从直方图推断。只恢复本协议产生的可信数据。使用相同范围、单位、精度和编码版本，重试要发原件，重新压缩得到的另一串字节会被视作冲突。
+3. 在[接收事务](ShipmentInbox.java)中调用 `append`。报告表的主键是渠道、分钟和来源代次。接收端进程号、重试序号都不参与。下面假设 `db` 是新借出的主库连接，`sealed` 是原封窗批次。
+
+```java
+var inbox = new ShipmentInbox("carrier", 30_000_000L);
+db.setTransactionIsolation(java.sql.Connection.TRANSACTION_READ_COMMITTED);
+db.setAutoCommit(false);
+ShipmentInbox.Receipt receipt;
+try {
+    receipt = inbox.append(db, sealed);
+    db.commit();
+} catch (java.sql.SQLException | RuntimeException ex) {
+    try { db.rollback(); } catch (java.sql.SQLException cause) { ex.addSuppressed(cause); }
+    throw ex;
+}
+// 提交成功后再把 receipt 交给上游。CONFLICT 要触发核查。
+```
+
+| 接收结果 | 要做什么 |
+| --- | --- |
+| `STORED` | 原件首次落库。只确认这一个来源，不能据此发布全队指标 |
+| `DUPLICATE` | 此键已有完全相同的达标数和压缩字节，复用原结果 |
+| `CONFLICT` | 保存首份异值与原件，**提交**再隔离。后续同键报告仍返回冲突，不覆盖首份证据。若回滚了这次写入，另一连接仍可读到旧结论 |
+| 连接中断或提交结果未知 | 弃用故障连接，用新连接重投同一报告。拒收的名单、分钟和来源错误要先排查。不要重发实际交运请求 |
+
+并发写同一键时，用 `INSERT … ON CONFLICT DO NOTHING` 等待在先事务。若对方回滚，等待者可以插入。若影响行数为零，另发一条 `SELECT … FOR UPDATE` 检查原件和冲突。读已提交下，第二条语句能取得等待结束后的新快照。不要在插入那条语句里假设一定能读到竞争者的记录。批量接入需另定锁顺序、等待上限和整笔事务重试策略。
+
+### 怎样读回和核查
+
+看板用独立连接调用 `inbox.read(db)`。一次左连接读取名单和报告，重新交给原来的 `ShipmentWindow`，避免在两个查询之间拼出不同时间的结果。未知窗口报错。名单缺员为 `MISSING`，全员零笔为 `NO_TRAFFIC`，发现异值为 `CONFLICT`。这些状态下不要展示占位零。只有 `MET` 或 `MISSED` 展示分子、分母和 P95。单个来源的回执不代表整个窗口的状态。
+
+在自己的测试库可用下面的语句查缺报来源和首份冲突。脚本使用一次性数据库，由[断言](VerifyInbox.java)在退出前核对实际行数、两个版本的计数和字节关系。
+
+```sql
+SELECT m.channel, m.minute_id, x.source_id, r.within_limit, r.other_within,
+       CASE WHEN r.source_id IS NULL THEN 'MISSING'
+            WHEN r.other_payload IS NOT NULL THEN 'CONFLICT'
+            ELSE 'RECEIVED' END AS receipt
+FROM shipment_minute m CROSS JOIN LATERAL unnest(m.sources) x(source_id)
+LEFT JOIN shipment_report r
+  ON r.channel = m.channel AND r.minute_id = m.minute_id AND r.source_id = x.source_id
+ORDER BY 1, 2, 3;
+```
+
+补交只补缺失的原件。已冲突的分钟保留两份证据，核对原始明细后再用独立修订版重建，另行撤回已外发的错误结果。示例没有自动仲裁、解锁或外部通知。不要删除冲突行来重试。保留期必须覆盖可能重投和更正的时间，不能清除后又用同一身份接收旧请求。
+
+### 运行与证据
+
+在仓库根目录运行。准备非 root 账号、JDK 21、Python 3.11+、curl、unzip、能解 xz 的 tar 和 sha256sum 或 shasum。[脚本](verify.sh)从 Maven Central 获取并校验 HdrHistogram 2.2.1、pgJDBC 42.7.14、Zonky PostgreSQL 17.8.0 平台包。也可以同时设置 `LAB_HDR_JAR`、`LAB_JDBC_JAR`、`LAB_PG_JAR` 指向这三个原始 JAR。无需已有数据库。
+
+```sh
+sh labs/hdrhistogram-replica-percentile/verify.sh --inbox
+```
+
+[启动脚本](run_inbox.py)使用新目录、随机回环端口和独立临时数据库。先回归分位合并和内存阈值判定，再分别启动接收 JVM。三个断点用 `Runtime.halt` 在提交前、提交后尚未回复、冲突证据已提交时退出，对应退出码 71、72、73。并发组先观察到 PostgreSQL 中的真实阻塞，才决定提交或回滚在先事务。
+
+**2026-12-23 实测**　macOS 26.5 arm64、OpenJDK 21.0.5、Python 3.13.7。在线下载与使用预取包运行均通过。以下为省略临时端口和进程号的关键输出。
+
+```text
+INBOX PostgreSQL 17.8 pgJDBC 42.7.14
+INBOX rejected wrong roster, generation, minute and unregistered channel
+INBOX exit before commit -> STORED on retry, east MISSING
+INBOX exit after commit before reply -> DUPLICATE, MISSED 94/100
+INBOX rolled-back conflict leaves other channel MET 95/100, next minute NO_TRAFFIC
+INBOX commit conflict then exit -> MET withdrawn on reopen
+INBOX identical blocked, commit -> DUPLICATE, MISSED
+INBOX aborted blocked, rollback -> STORED, MISSED
+INBOX same-bucket blocked, commit -> CONFLICT, CONFLICT
+INBOX restart: 12 source rows, 2 conflicts retained, original MISSED 94/100
+```
+
+最终六个渠道与分钟组合各两行，共 12 行。两行各保存一份冲突。一个是东仓原值达标数从 0 变 1，压缩字节相同。另一个是达标数都为 1，分布不同。原渠道仍为 94/100，下一分钟全员报空。接收者退出期间数据库始终在线，重启后验证的是应用进程重新连接同一主库。
+
+只使用合成耗时和本机真实 JVM、数据库进程。未验证跨机接管、数据库宕机或回档、生产名单、发送端磁盘恢复、真实消息系统、对外看板更正与高负载。按报告去重无法识别两份不同来源重复记录的同一次发货尝试。涉及履约的重复写入请看[发货任务恢复](../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit)。
+
+参考 [HdrHistogram 2.2.1 源码](https://raw.githubusercontent.com/HdrHistogram/HdrHistogram/HdrHistogram-2.2.1/src/main/java/org/HdrHistogram/AbstractHistogram.java)、[PostgreSQL 17 插入冲突处理](https://www.postgresql.org/docs/17/sql-insert.html)、[读已提交的快照](https://www.postgresql.org/docs/17/transaction-iso.html)、[PostgreSQL 17 并发插入测试](https://raw.githubusercontent.com/postgres/postgres/REL_17_STABLE/src/test/isolation/specs/insert-conflict-do-nothing.spec)、[pgJDBC 二进制示例](https://jdbc.postgresql.org/documentation/binary-data/)、[pgJDBC 42.7.14](https://raw.githubusercontent.com/pgjdbc/pgjdbc/REL42.7.14/pgjdbc/src/main/java/org/postgresql/jdbc/PgPreparedStatement.java)、[测试发行包](https://github.com/zonkyio/embedded-postgres-binaries)。

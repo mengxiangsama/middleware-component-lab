@@ -16612,5 +16612,106 @@
       "labs/postgres-shipment-receipt-snapshot/README.md",
       "labs/postgres-shipment-receipt-snapshot/verify.py"
     ]
+  },
+  {
+    "question": "发货耗时汇总写完库就退出了，没拿到回执，原批次换一个 JVM 重放会把 100 笔翻倍吗？",
+    "index_cues": [
+      "发货耗时提交后无回执换进程重投"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentInbox.java",
+      "labs/hdrhistogram-replica-percentile/VerifyInbox.java",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/inbox.sql",
+      "labs/hdrhistogram-replica-percentile/run_inbox.py"
+    ]
+  },
+  {
+    "question": "西仓的耗时报表进库还没提交，汇总进程就退了，下一次能补上吗？",
+    "index_cues": [
+      "发货直方图提交前退出补交原批次"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentInbox.java",
+      "labs/hdrhistogram-replica-percentile/VerifyInbox.java",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/inbox.sql",
+      "labs/hdrhistogram-replica-percentile/run_inbox.py"
+    ]
+  },
+  {
+    "question": "两个汇总进程抢着收同一份发货分钟报表，先写的回滚怎么办？",
+    "index_cues": [
+      "多个发货耗时接收进程争同一批次"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentInbox.java",
+      "labs/hdrhistogram-replica-percentile/VerifyInbox.java",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/inbox.sql",
+      "labs/hdrhistogram-replica-percentile/run_inbox.py"
+    ]
+  },
+  {
+    "question": "东仓报了两份直方图，压缩内容完全一样，250 毫秒内完成的却差一笔，能任选一份吗？",
+    "index_cues": [
+      "发货耗时同桶异数重启后仍停显"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentInbox.java",
+      "labs/hdrhistogram-replica-percentile/VerifyInbox.java",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/inbox.sql",
+      "labs/hdrhistogram-replica-percentile/run_inbox.py"
+    ]
+  },
+  {
+    "question": "看板已显示发货延迟达标，晚到一份计数相同但分布不同的修订，接收端当场退出，旧结果怎么办？",
+    "index_cues": [
+      "发货耗时新分布冲突已提交后撤回达标"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/hdrhistogram-replica-percentile/README.md",
+      "labs/hdrhistogram-replica-percentile/ShipmentInbox.java",
+      "labs/hdrhistogram-replica-percentile/VerifyInbox.java",
+      "labs/hdrhistogram-replica-percentile/ShipmentWindow.java",
+      "labs/hdrhistogram-replica-percentile/inbox.sql",
+      "labs/hdrhistogram-replica-percentile/run_inbox.py"
+    ]
+  },
+  {
+    "question": "发货耗时主库和发送端一起丢了最近一分钟的原件，能只凭昨天的 P95 还原每个进程的达标数吗？",
+    "index_cues": [
+      "仅凭旧P95恢复丢失的发货批次原件"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货耗时提交后无回执换进程重投"
+      ],
+      "scenarios": [
+        "shipment-latency-slo"
+      ]
+    }
   }
 ]

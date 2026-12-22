@@ -505,6 +505,8 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 [PostgreSQL 发货租约](../../labs/postgres-shipment-lease-claim/README.md)使用多连接对照 SKIP LOCKED、事务回滚与到期重领。发货回执在等锁时过期或报 55P03，查[单库锁后判断及重试](../scenarios/shipment-task-lease-recovery.md#pg-lease-wait)。[与 Redis 联调](../../labs/redis-postgres-shipment-lease/README.md#stream-db-lock)验证 55P03、回执插入失败与重试，事务回滚后保留待确认消息。另见[发货 Worker 强停后查提交结果](../scenarios/shipment-task-lease-recovery.md#worker-exit)与[进程中断实测](../../labs/redis-postgres-shipment-lease/README.md#worker-exit)。若写入端还活着却等不到回包，见[发货提交断流后查库再确认](../scenarios/shipment-task-lease-recovery.md#commit-link)。
 
+若重投的是[发货耗时报告](../scenarios/shipment-latency-slo.md#durable-inbox)，按渠道、分钟和上报进程代次核对原始达标数和压缩分布，见[pgJDBC 与 HdrHistogram 多进程验证](../../labs/hdrhistogram-replica-percentile/README.md#durable-inbox)。
+
 ### 按仓库时区计算发货 SLA
 
 自然日与精确小时用不同算法，显式写出仓库时区而不是继承连接设置。[实测：跨夏令时的发货截止](../../labs/postgres-shipment-sla-clock/README.md)。

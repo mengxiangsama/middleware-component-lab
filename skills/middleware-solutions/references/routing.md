@@ -252,7 +252,8 @@
 | 对账改班只换版本，旧零还在，监控怎么认新版欠报 | [改班清单与监控交接](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-handover) | 先区分网关读数、当前有效计划与历史截止审计。清单和账本不一致时查计划告警，对齐后看欠报数及到期回执。只查库可用[排班切换](../../../docs/scenarios/shipment-reconciliation-freshness.md#schedule-cutover)。跨日自动切窗和双端一起回退未验。 |
 | 发货换机后在线数未变，旧进程仍在抓取，250 毫秒达标率能信吗 | [耗时名单交接](../../../docs/scenarios/shipment-latency-slo.md#roster-handoff) | 对照接单名单和采集窗口。关心成功、失败占比则查[发货成功率](../../../docs/scenarios/shipment-success-ratio.md)。 |
 | 发货 P95 取平均、两个仓桶边界不同、250 毫秒达标率消失 | [发货调用耗时](../../../docs/scenarios/shipment-latency-slo.md) | 算 P95 要可合并的分布。只核对期限可看共同阈值。成功与失败分类查发货成功率，限制结算页等待时长查承运商询价。 |
-| 发货耗时刚过 250 毫秒却算达标，快仓重报、慢仓未报 | [按原始耗时计数](../../../docs/scenarios/shipment-latency-slo.md#hdr-threshold) | 固定名单的 JVM 分钟批次要收齐、去重，再看原值达标数。在线抓取换机看接单名单。跨机重启后去重尚未验证。 |
+| 发货耗时刚过 250 毫秒却算达标，快仓重报、慢仓未报 | [按原始耗时计数](../../../docs/scenarios/shipment-latency-slo.md#hdr-threshold) | 固定名单的 JVM 分钟批次要收齐、去重，再看原值达标数。在线抓取换机看接单名单。 |
+| 发货耗时报表提交后没收到确认、换接收进程重投、同一份压缩分布达标数冲突 | [保存分钟报告](../../../docs/scenarios/shipment-latency-slo.md#durable-inbox) | 同机多个 JVM 连接同一 PostgreSQL 主库。跨机重启尚未验证。实际交运重复写入查[任务接管](../../../docs/scenarios/shipment-task-lease-recovery.md#worker-exit)。 |
 | 发货看板跨集群同名、一个集群替另一个报满分、漏标后两个比例一起消失 | [共享名单下逐集群核对发货成功率](../../../docs/scenarios/shipment-success-ratio.md#cluster-ratio) | 先问名单源和集群标签。单侧过期只影响本侧，同仓漏标会影响多侧。区别于[订单目标消失告警](../../../docs/scenarios/order-service-monitoring.md#roster-cluster)和发货耗时，不推断跨集群总比例。 |
 | 同一仓的多个集群需要合计、一侧无比例、整侧名单和目标一起消失 | [按尝试量汇总整仓发货成功率](../../../docs/scenarios/shipment-success-ratio.md#rollup) | 先问是否由同一台 Prometheus 抓取、是否有独立路由范围和共享进程名单。缺少范围时保留分集群结果。空闲要有完整计数证据。按订单去重和跨监控实例合并仍缺验证。 |
 | 同仓漏采且名单漏登、发货进程同数错人、补登后成功率仍为空 | [独立派工与整仓成功率](../../../docs/scenarios/shipment-success-ratio.md#duty) | 核对集群、仓和进程身份。区分漏掉整个集群、同仓缺员和发货耗时。缺乏独立在岗记录时不推断全仓结果。 |
