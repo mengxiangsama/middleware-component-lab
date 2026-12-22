@@ -8085,3 +8085,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：托管 Debian 13 x86_64、CPython 3.12.16、Valkey 8.1.12 官方 tag，校验源码后 `make -C valkey-8.1.12/src -j6 MALLOC=libc BUILD_TLS=no OPT=-O1 valkey-server valkey-cli`。用自建的二进制在回环运行 `python3 -B labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py <server> <cli>` 和原 `verify.py`。[ZADD](https://valkey.io/commands/zadd/) · [ZRANGE](https://valkey.io/commands/zrange/)。
 - 结果：原始分数 2^53 与 2^53+1 合并成一个分数，首页 C/Z，按分数继续漏 A；固定 20 位十进制写入同分成员后首页 C/A、下一页 Z，重发不增，追加 D 只在刷新看到。原仓库并列例程、Skill 格式、发现和目录验证通过（67 场景、1610 用例）；未接 MySQL、生产或分片，不是冻结快照。
 - 清理：两个回环进程已退出，下载源码、编译文件、临时目录已清理；JAR 基线无变化，Docker 未安装、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c28faeedf7eefa0d66d89f457cc01d5f3bf5c9f4)。
+
+## 2026-12-23 03:00（北京时间，Mac）· 询价最早一笔到期，哪家门店能先重试？
+
+- [多入口报价限流](scenarios/quote-request-quota.md#rolling-reserved)已有固定窗单店保底和普通滑动窗。多个店共享按连续 60 秒计次的账号时，只有单店上限仍可能挤掉签约店。新增[按未用份额预留、按申请店计算等待时间](../labs/redisson-shared-rate/README.md#rolling-reserved)，见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/813177356f82b99d3a2222806bd2f20a8770cd51)。
+- 2026-12-23 在 macOS 26.5 arm64、JDK 21.0.5、Maven 3.9.11 离线、Redisson 4.8.0、Valkey 8.1.12 和 HttpClient 5.6.5 上跑[双入口 HTTP 断言](../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/QuoteQuotaTest.java)。普通店并发 8 次放行 2 次，A 获 2 次含一次上游 503，B 获 1 次，供应商收到 5 次。真实 60 秒组中 A 等 30 秒、D 等 60 秒。首笔 A 到期后，D 仍得 429，A 可以再次申请。
+- [独立枚举](../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/RollingReservationTest.java)用合成记录核对 459 种可行顺序、1836 次脚本决策。错误外借、提前释放、超保底历史损坏和绕过单店上限的对照均触发断言。常规 33 项通过。初次代理回归因裁剪掉 FastCGI 模块未启动，保留所需模块重编 NGINX 1.28.0 后两项通过。两个入口同一 JVM，使用回环合成供应商，未验实际收包计费、提前出借、成功保证和跨机切换。
+- 保留并行的佣金游标更新，重新核对 Skill 格式、链接、67 个场景与 1616 条标注用例。按流程演练五种保底问题，抽查固定窗、运费退避与拣货配置，排除提前出借再收回的误选。未安装或调用客户端。
+- 已清理临时服务、源码包、构建目录、JAR 和测试副本，未创建 Docker 资源。独立检出待确认远端后清理。
