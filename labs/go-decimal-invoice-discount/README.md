@@ -12,7 +12,7 @@
 
 1. 调用 [AllocateDiscount](discount.go)，传入唯一、稳定的商品行 ID。金额和整单优惠用非负十进制文本，最多两位小数。折扣上限为订单明细小计，可覆盖等于小计的整单减免。
 2. 计算每行金额乘以整单优惠，再除以订单小计。用 `QuoRem(小计, 2)` 拿到精确到分的初始金额和余数。同一订单的分母相同，可以直接比较余数。
-3. 将尚未分配的分币按余数从大到小补给各行。余数相同，按行 ID 从小到大决定顺序。返回列表也按 ID 排序。
+3. 将尚未分配的分币按余数从大到小补给各行。余数相同，按行 ID 的字符串顺序补分并返回。数字行号与两层优惠见[报价和下单差一分](#numeric-line-ties)。
 4. 核对所有明细的优惠合计等于整单优惠。每行的实际支付金额可以用 `Gross.Sub(Discount)` 计算，输出金额时用 `StringFixed(2)`。
 
 ## 运行与验证
@@ -31,6 +31,62 @@ go -C labs/go-decimal-invoice-discount test -count=1 -v
 | 0.00 | 0.00 | 零金额订单得到零优惠。 |
 
 测试反转商品行输入顺序，复核每行金额和合计相同。超过小计、超过两位小数的金额、负金额、空账单和重复行 ID 都返回校验错误。测试还验证三条明细单独舍入得到的优惠合计为 0.99。
+
+<a id="numeric-line-ties"></a>
+
+## 预览和下单总额一样，为什么单退第 2 行会差一分？
+
+**问题出在并列时给谁补一分。** [单层接口](discount.go)按字符串比较，`"10"` 排在 `"2"` 前面。[MySQL 定稿](../mysql-order-discount-allocation/allocation.sql)用有符号 BIGINT 排，2 在 10 前面。两种顺序各有适用条件。把文本规则直接用到数字行号的订单上，即使两边都分完了所有优惠，也可能把钱分到不同行。
+
+**建议按结算链路选择。** 只有一种优惠、行号本来就是文本时，可以保留上面的接口和字符串顺序。报价和下单都在同库时，可以共用 [MySQL 两层分摊](../mysql-order-discount-allocation/README.md)，减少两份实现长期偏离的风险。已有 Go 报价服务且需要在内存里试算时，用 [AllocateStacked](stacked.go) 预览，在发布规则前用下方命令和 MySQL 做逐行比对。定稿只认订单事务保存的原行。见[限品券场景](../../docs/scenarios/coupon-scoped-threshold.md#numeric-line-ties)。
+
+### 接到报价服务
+
+券资格、门槛、能否叠加和优惠总额由服务端先算好。下面是同包调用片段，金额单位为分，`Gross` 是整行原价，`Eligible` 是该行是否参与限品券分摊。
+
+```go
+rows, err := AllocateStacked([]OrderLine{
+    {ID: "10", Gross: 51, Eligible: true},
+    {ID: "11", Gross: 98},
+    {ID: "2", Gross: 51, Eligible: true},
+}, 1, 1)
+```
+
+1. 出错就中止本次报价。要求非空订单、非负整数分、合计最多 10 亿分。行号须为唯一的 1 至 9223372036854775807 的十进制文本，拒绝前导零、符号、空白和重复值。通过 JSON 传行号时保留字符串，避免大整数先被转成浮点数。原 SQL 表允许非正行号，接入层也要执行上述约束。
+2. Go 内部把行号左补零到 19 位，复用两次 `AllocateDiscount`。先按可用券的各行原价分券，再按**所有行的券后余额**分满减。每层都按余数降序、同余按数字行号升序补分，超出该层基数的预算直接拒绝。返回原行号和两种优惠，按数字行号排序。例中 `rows[0]` 为行 2，原价 51、券 1、满减 0、应付 50 分。
+3. 预览无写入。提交时锁报价主行，复核版本、原行和预算，所有改价路径须遵守相同锁协议。若复算与用户确认的逐行结果不同，停止提交并重新确认。示例中的 [freeze](../mysql-order-discount-allocation/verify_allocation.py) 同事务保存原行和定稿标记，失败回滚。提交回执不明时按原订单号查定稿，已冻结就读原结果。不能因报价算法更新覆盖历史订单。跨服务版本校验和重新确认流程需自行接入。
+
+### 复现与核对
+
+Go 模块要求 Go 1.24+，固定 decimal v1.6.0。第一条只跑 Go。第二条还需非 root 环境、Python 3、pip 和 [MySQL 实例脚本依赖](../mysql-order-discount-allocation/README.md)，会编译[夹具程序](cmd/verifyshares/main.go)并启动回环地址上的临时 MySQL。从仓库根执行。
+
+```sh
+go -C labs/go-decimal-invoice-discount test -count=1 -v ./...
+sh labs/mysql-order-discount-allocation/verify.sh --go
+```
+
+[Go 对照测试](stacked_test.go)中，依次看行 2、10、11，原价 51、51、98 分。前两行用券，共分 1 分券。表中三元组均按该行号顺序列出。
+
+| 满减 | 同余时的行号顺序 | 各行券额 | 各行满减 | 各行应付 | 合计应付 |
+| ---: | --- | --- | --- | --- | ---: |
+| 1 | 文本 | 0/1/0 | 0/0/1 | 51/50/97 | 198 |
+| 1 | 数字 | 1/0/0 | 0/0/1 | 50/51/97 | 198 |
+| 2 | 文本 | 0/1/0 | 1/0/1 | 50/50/97 | 197 |
+| 2 | 数字 | 1/0/0 | 0/1/1 | 50/50/97 | 197 |
+
+满减 2 分时，每行应付都相同，券与满减却互换了归属。只核对应付会漏掉这类错误。[联调脚本](../mysql-order-discount-allocation/verify_go.py)把同一批合成报价分别交给 Go 程序和 MySQL，读取定稿表，逐行比较行号、原分、券、满减、应付。输出应包含以下三行。
+
+```text
+promo=1 (id,gross,coupon,promo,due)=(('2', 51, 1, 0, 50), ('10', 51, 0, 0, 51), ('11', 98, 0, 1, 97))
+promo=2 (id,gross,coupon,promo,due)=(('2', 51, 1, 0, 50), ('10', 51, 0, 1, 50), ('11', 98, 0, 1, 97))
+Go vs MySQL: 37 matched including replay and reversed preview, 5 rejected on both sides with no snapshot
+```
+
+2026-12-22 在 macOS 26.5 arm64、Go 1.24.2、shopspring/decimal v1.6.0、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB/TLS 实测。7 组固定样本覆盖两层并列、零基数、全免、相邻大行号及金额上限，另有固定种子生成的 30 组。Go 反序输入、MySQL 首次定稿与重放结果一致。无适用行却用券、满减超额、负券额、原价合计超限、空单均被双方拒绝且没有定稿行。格式异常行号由 Go 单测覆盖。
+
+这是两端对同一批报价的比对。未部署报价服务，未测并发压测或跨库事务。`Due` 和表中 `paid` 都表示应付。实收需要[独立账目](../../docs/scenarios/order-price-reconciliation.md#discount-audit)，按件退款、预占和渠道恢复另见[部分退款](../../docs/scenarios/partial-refund-budget.md)。
+
+参考 [Go 字符串比较](https://go.dev/ref/spec#Comparison_operators)、[decimal v1.6.0 源码](https://github.com/shopspring/decimal/blob/v1.6.0/decimal.go)、[MySQL 整数范围](https://dev.mysql.com/doc/refman/8.0/en/integer-types.html)和[锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
 
 ## 官方资料
 

@@ -13,7 +13,11 @@
 3. 在创建订单的事务、最终报价复算和已确认回执范围内，保存行原价、两类优惠和实付；至少先核对三类加总。示例锁报价主行，约定其他写路径也遵守同一锁；实际建单时不要把分摊与订单金额拆开提交。
 4. 同一已定稿订单只返回原快照，不根据现在 SKU、范围或活动重算；按行退读原实付分，仍需[部分退款总额及预占约束](../../docs/scenarios/partial-refund-budget.md)。多件同一行仍需另定件级分摊和末件尾差；本例不发起退款。
 
-[参数 SQL](allocation.sql)与[事务/夹具](verify_allocation.py)。Linux x86_64 非 root，Python 3、pip、curl、dpkg-deb、sha256sum。脚本下载核验 MySQL 8.0.46、libaio 并装 PyMySQL 1.1.2 到隔离目录。
+[参数 SQL](allocation.sql)与[事务/夹具](verify_allocation.py)。使用非 root 用户，需 Python 3、pip、curl。Linux x86_64 另需 dpkg-deb、sha256sum，macOS arm64 需 shasum、tar。脚本下载核验 MySQL 8.0.46（Linux 另取 libaio），并将 PyMySQL 1.1.2 装到隔离目录。
+
+若 Go 预览按文本行号分摊，数字 10 会排在 2 前面。用同一批合成报价做对照时运行 `sh labs/mysql-order-discount-allocation/verify.sh --go`，另需 Go 1.24+。[比对程序](verify_go.py)逐行检查两类优惠和应付。见[接入、两种反例及 2026-12-22 实测](../go-decimal-invoice-discount/README.md#numeric-line-ties)。下面的默认命令只跑数据库示例。
+
+2026-12-22 的 macOS arm64 联调使用已校验的本地依赖。若下载慢，可先按[官方包地址和 SHA-256](../mysql-commission-settlement/mysql-macos-env.sh)核验、解包，再把环境变量 `LAB_MYSQL_MAC_ROOT` 指向含 `bin/mysqld` 的解包目录，`LAB_PYMYSQL_DIR` 指向含 PyMySQL 1.1.2 的隔离安装目录。设置这些变量会跳过对应下载，实例和数据目录仍由脚本临时创建。
 
 ```sh
 sh labs/mysql-order-discount-allocation/verify.sh

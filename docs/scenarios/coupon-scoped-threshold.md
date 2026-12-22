@@ -4,6 +4,8 @@
 
 **怎么使用？** 优先让 MySQL 按券范围匹配勾选行，再对行金额求和。服务端用最新报价计算建议券，创建订单时在同库事务内校验报价版本、重新计价、条件核销并建单。只有单券时可按实际可减排序。若还可叠加全单满减，先确定按券前还是券后判门槛，再把不选券也加入候选，比较最终应付。券和满减必须一起生效时，用同一组合版本发布，避免把分次查询的旧活动和新券拼成未发布过的价格。
 
+如果券额已经算好，查[建单保存各行分摊](#discount-line-snapshot)。报价和定稿把一分钱分给不同行时，查[行号排序和分层核对](#numeric-line-ties)。
+
 | 方案 | 适合什么情况、有哪些取舍 | 证据 |
 | --- | --- | --- |
 | MySQL 8.0 / InnoDB：独立范围表 + `EXISTS` | 购物车报价和候选券同库；按券连接到必要行。空限品范围不变成全场，等价明细仍逐行加。大量候选券需实测查询计划，不承诺规模性能。 | [建表、SQL、命令和结果](../../labs/mysql-coupon-scope/README.md) |
@@ -41,6 +43,16 @@
 [运行与边界](../../labs/mysql-order-discount-allocation/README.md) · [MySQL 分摊 SQL](../../labs/mysql-order-discount-allocation/allocation.sql) · [定稿原行与回滚实测](../../labs/mysql-order-discount-allocation/verify_allocation.py)。2026-12-17，MySQL 8.0.46：200－1－2＝197 分，三个原行应付 50/50/97，限品券没落到不适用行。商品报价变更后重放仍还原原行。已有定稿分摊，要判断原单价或实收是否有误，查[优惠前核价与折后逐行对账](order-price-reconciliation.md#discount-audit)。退款执行另见[原付款退预算](partial-refund-budget.md)。
 
 已付款订单如约定「全件退回＋全退实付才返原券」，见[实付全退但商品未退齐](partial-refund-budget.md#paid-coupon-return)。这不是未付超时退占用，也不决定结算是否可用券。
+
+<a id="numeric-line-ties"></a>
+
+## 报价和下单总额相同，为什么券的一分钱给了不同行？
+
+先查两个阶段的**行号类型和并列顺序**。例如第 2、10 行都能用券且各 51 分，另有不适用的第 11 行 98 分。分 1 分券时，字符串顺序先给 10，数字顺序先给 2。再分 1 分满减，整单都是 198 分，第 2 行应付却分别是 51 和 50 分。改成满减 2 分，连逐行应付都一样，此时要分别比较两类优惠。
+
+- 预览和建单都能共用数据库计算时，优先复用[定稿分摊](#discount-line-snapshot)。只有单层优惠且业务约定文本行号时，可用 [Go 单层分摊](../../labs/go-decimal-invoice-discount/discount.go)。
+- 已有 Go 报价服务、MySQL 用数字行号时，用 [AllocateStacked](../../labs/go-decimal-invoice-discount/stacked.go) 先分限品券，再按券后余额分满减。两层都按数字行号处理同余。提交前核对报价版本和各层金额，差异需重新确认。锁主行定稿，失败回滚，重试先读原定稿。已付款单沿用原快照。
+- [运行命令、依赖及输出](../../labs/go-decimal-invoice-discount/README.md#numeric-line-ties) · [两种排序对照](../../labs/go-decimal-invoice-discount/stacked_test.go) · [Go 与 MySQL 逐行比对](../../labs/mysql-order-discount-allocation/verify_go.py)。2026-12-22，Go 1.24.2、decimal v1.6.0 与 MySQL 8.0.46 在同批 37 组报价上逐行吻合，另 5 组共同拒绝。未验证线上报价、实收、退款执行或历史账目更正。
 
 <a id="scope-concat"></a>
 

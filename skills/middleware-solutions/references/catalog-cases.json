@@ -15248,5 +15248,73 @@
         "shipment-label-download"
       ]
     }
+  },
+  {
+    "question": "结算页和订单总额一样，为什么限品券那一分一个给第 2 行，一个给第 10 行？",
+    "index_cues": [
+      "结算预览和下单优惠尾差给了不同行"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/stacked_test.go",
+      "labs/mysql-order-discount-allocation/verify_go.py"
+    ]
+  },
+  {
+    "question": "各行应付都对，如何查出限品券和满减在两行之间分反了？",
+    "index_cues": [
+      "每行应付一样但券和满减归属相反"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-order-discount-allocation/verify_go.py",
+      "labs/go-decimal-invoice-discount/README.md"
+    ]
+  },
+  {
+    "question": "Go 报价和 MySQL 定稿怎样按相同数字行号先分券再分满减？",
+    "index_cues": [
+      "Go报价与MySQL按数字行号分两层优惠"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/stacked.go",
+      "labs/go-decimal-invoice-discount/stacked_test.go"
+    ]
+  },
+  {
+    "question": "订单行号超过 2 的 53 次方，预览怎么避免分摊尾差给错行？",
+    "index_cues": [
+      "超大订单行号参与优惠分摊"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/stacked.go"
+    ]
+  },
+  {
+    "question": "历史订单的券和满减摊错了，能自动改账并跨支付渠道追补已退的钱吗？",
+    "index_cues": [
+      "历史优惠错分自动改账并跨渠道追补退款"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "每行应付一样但券和满减归属相反"
+      ],
+      "scenarios": [
+        "coupon-scoped-threshold"
+      ]
+    }
   }
 ]

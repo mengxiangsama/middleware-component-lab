@@ -328,7 +328,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [首付日报重算的隐式提交边界](../../labs/mysql-first-payment-truncate-boundary/README.md)：TRUNCATE 不能随事务回滚。小范围同事务按日 DELETE、重插和回执，失败后旧报表仍可读。
 
-订单用券后需核查实收时，按[定稿应付与逐行入账](../scenarios/order-price-reconciliation.md#discount-audit)区分原价和商品行净额。见 [MySQL 分摊与 pandas 核价联调](../../labs/mysql-order-discount-allocation/README.md#discount-audit)。同款分价时见[原行价目表和折后入账](../../labs/mysql-order-discount-allocation/README.md#price-book)，按册匹配单价，按行号核对定稿。
+订单用券后需核查实收时，按[定稿应付与逐行入账](../scenarios/order-price-reconciliation.md#discount-audit)区分原价和商品行净额。见 [MySQL 分摊与 pandas 核价联调](../../labs/mysql-order-discount-allocation/README.md#discount-audit)。同款分价时见[原行价目表和折后入账](../../labs/mysql-order-discount-allocation/README.md#price-book)，按册匹配单价，按行号核对定稿。 如果差异来自预览和下单，先查[数字行号与分币顺序](../scenarios/coupon-scoped-threshold.md#numeric-line-ties)。
 
 [限品券范围聚合截断](../scenarios/coupon-scoped-threshold.md#scope-concat)会把部分 SPU 截成另一个合法号。先用关系表 EXISTS 判资格，再合计。[真实 MySQL 对照](../../labs/mysql-coupon-scope/README.md#scope-concat)。 [同活动多档报价](../scenarios/coupon-scoped-threshold.md#promotion-tiers)逐券判档并比较实付。 提交另查[多档核销与规则争锁](../scenarios/coupon-scoped-threshold.md#promotion-tier-checkout)。 [已选券等锁过期不给同价券替换](../scenarios/coupon-scoped-threshold.md#promotion-tier-expiry)。
 

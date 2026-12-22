@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-if test "$#" -gt 1 || { test "$#" -eq 1 && test "$1" != --audit; }; then
-    echo "usage: sh verify.sh [--audit]" >&2
+if test "$#" -gt 1 || { test "$#" -eq 1 && test "$1" != --audit && test "$1" != --go; }; then
+    echo "usage: sh verify.sh [--audit|--go]" >&2
     exit 2
 fi
 python3 -B -c 'import sys; sys.exit(0 if __debug__ else "enable Python assertions")'
@@ -23,7 +23,11 @@ esac
 export PYTHONNOUSERSITE=1
 export PYTHONPATH="$driver:$here"
 script=verify_allocation.py
-if test "$#" -eq 1; then
+if test "${1:-}" = --go; then
+    go -C "$lab/../go-decimal-invoice-discount" build -mod=readonly -o "$tmp/verifyshares" ./cmd/verifyshares
+    export LAB_SHARE_CHECK="$tmp/verifyshares"
+    script=verify_go.py
+elif test "$#" -eq 1; then
     pan=$lab/../pandas-effective-price-at-order
     deps=${LAB_PANDAS_DIR:-$tmp/audit}
     if test -z "${LAB_PANDAS_DIR:-}"; then
