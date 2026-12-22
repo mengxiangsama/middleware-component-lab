@@ -1,4 +1,4 @@
-"""Readonly candidate calculation over a sealed round; does not select winners."""
+"""Ingest, close and calculate candidate windows. Does not select winners."""
 from contextlib import closing, contextmanager
 from pathlib import Path
 import signal
@@ -12,7 +12,7 @@ LAB = Path(__file__).resolve().parent
 
 @contextmanager
 def tx(cfg):
-    with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
+    with closing(pymysql.connect(**dict(cfg, binary_prefix=True))) as db, db.cursor() as cur:
         db.begin()
         try:
             yield cur
@@ -27,6 +27,35 @@ def sql(cur, query, args=()):
     return cur.fetchall()
 
 
+def identifier(value):
+    """IDs on this feed are positive signed BIGINTs, optionally canonical decimal text."""
+    if (type(value) is str and 1 <= len(value) <= 19 and value.isascii()
+            and value.isdecimal() and value[0] != "0"):
+        value = int(value)
+    if type(value) is not int or not 1 <= value <= 9_223_372_036_854_775_807:
+        raise ValueError("invalid identity")
+    return value
+
+
+def row_identity(seq, event, member):
+    if type(seq) is not int or not 1 <= seq <= 2_147_483_647:
+        raise ValueError("invalid sequence")
+    if type(event) is not bytes or not 1 <= len(event) <= 40:
+        raise ValueError("invalid event ID")
+    return seq, event, identifier(member)
+
+
+def checked_row(row):
+    if type(row) not in (tuple, list) or len(row) != 3:
+        raise ValueError("expected sequence, event ID and member ID")
+    return row_identity(*row)
+
+
+def boundary(value):
+    if type(value) is not int or not 0 <= value <= 2_147_483_647:
+        raise ValueError("invalid final sequence")
+
+
 def round_lock(cur, round_id):
     row = sql(cur, "SELECT final_seq FROM draw_round WHERE round_id=%s FOR UPDATE", (round_id,))
     if not row:
@@ -35,6 +64,8 @@ def round_lock(cur, round_id):
 
 
 def record(cfg, round_id, seq, event, member):
+    round_id = identifier(round_id)
+    seq, event, member = row_identity(seq, event, member)
     with tx(cfg) as cur:
         final = round_lock(cur, round_id)
         found = sql(cur, """SELECT draw_seq,event_id,member_id FROM draw_event
@@ -55,15 +86,14 @@ def seal(cfg, round_id, from_source, *, cancelled):
 
 def seal_in_tx(cur, round_id, from_source, *, cancelled):
     # Call at the start of a fresh transaction. Every writer takes this same parent lock first.
-    if type(from_source) is not int or not 0 <= from_source <= 2_147_483_647:
-        raise ValueError("invalid final sequence")
+    round_id = identifier(round_id)
+    boundary(from_source)
     if not isinstance(cancelled, (tuple, list)):
         raise ValueError("explicit cancellation list required")
     requested = {}
-    for seq, event, member in cancelled:
-        if (type(seq) is not int or not 1 <= seq <= from_source or seq in requested
-                or not isinstance(event, bytes) or not 1 <= len(event) <= 40
-                or type(member) is not int):
+    for row in cancelled:
+        seq, event, member = checked_row(row)
+        if seq > from_source or seq in requested:
             raise ValueError("invalid or duplicate cancellation")
         requested[seq] = (event, member)
 
@@ -74,6 +104,10 @@ def seal_in_tx(cur, round_id, from_source, *, cancelled):
             WHERE c.round_id=%s""", (round_id,))
         same = {seq: (event, member) for seq, event, member in prior} == requested
         return "replay" if final == from_source and same else "conflict"
+
+    # Cancellations are written only by the closing transaction. Never inherit stray rows.
+    if sql(cur, "SELECT 1 FROM draw_cancelled WHERE round_id=%s LIMIT 1 FOR UPDATE", (round_id,)):
+        return "conflict"
 
     # A cancelled event must still be present. Positive, unique raw positions must cover 1..final.
     count, high = sql(cur, """SELECT COUNT(*), COALESCE(MAX(draw_seq),0)
@@ -92,34 +126,71 @@ def seal_in_tx(cur, round_id, from_source, *, cancelled):
 
 
 def candidates(cfg, round_id, edge, n):
+    """Basic reader only. Use verified_window with the independent manifest for imported rounds."""
+    round_id = identifier(round_id)
+    with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
+        return _window(cur, round_id, edge, n)
+
+
+def _window(cur, round_id, edge, n):
     if edge not in ("first", "last") or type(n) is not int or not 1 <= n <= 500:
         raise ValueError("invalid window")
     direction = "ASC" if edge == "first" else "DESC"
-    with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
-        # Same statement and read view for seal presence, window, and grouping.
-        result = sql(cur, f"""WITH sealed AS (
-            SELECT round_id, final_seq FROM draw_round WHERE round_id=%s AND final_seq IS NOT NULL
-        ), windowed AS (
-            SELECT d.draw_seq,d.member_id FROM draw_event d JOIN sealed s USING (round_id)
-            WHERE d.draw_seq <= s.final_seq
-              AND NOT EXISTS (SELECT 1 FROM draw_cancelled c
-                              WHERE c.round_id=d.round_id AND c.draw_seq=d.draw_seq)
-            ORDER BY d.draw_seq {direction} LIMIT %s
-        ), people AS (
-            SELECT member_id, COUNT(*) AS audit_draws, MIN(draw_seq) AS lo, MAX(draw_seq) AS hi
-            FROM windowed GROUP BY member_id
-        )
-        SELECT s.final_seq,p.member_id,p.audit_draws,p.lo,p.hi
-        FROM sealed s LEFT JOIN people p ON TRUE ORDER BY p.member_id""", (round_id, n))
+    # Same statement and read view for seal presence, window, and grouping.
+    result = sql(cur, f"""WITH sealed AS (
+        SELECT round_id, final_seq FROM draw_round WHERE round_id=%s AND final_seq IS NOT NULL
+    ), windowed AS (
+        SELECT d.draw_seq,d.member_id FROM draw_event d JOIN sealed s USING (round_id)
+        WHERE d.draw_seq <= s.final_seq
+          AND NOT EXISTS (SELECT 1 FROM draw_cancelled c
+                          WHERE c.round_id=d.round_id AND c.draw_seq=d.draw_seq)
+        ORDER BY d.draw_seq {direction} LIMIT %s
+    ), people AS (
+        SELECT member_id, COUNT(*) AS audit_draws, MIN(draw_seq) AS lo, MAX(draw_seq) AS hi
+        FROM windowed GROUP BY member_id
+    )
+    SELECT s.final_seq,p.member_id,p.audit_draws,p.lo,p.hi
+    FROM sealed s LEFT JOIN people p ON TRUE ORDER BY p.member_id""", (round_id, n))
     if not result:
         return None
     # One row per member; audit_draws is evidence, NEVER a selection weight.
     return tuple(r[1:] for r in result if r[1] is not None)
 
 
+def verified_window(cfg, round_id, from_source, *, events, cancelled, edge, n):
+    """Close (or verify an existing close) and only return a window matching the approved source."""
+    round_id = identifier(round_id)
+    boundary(from_source)
+    if not isinstance(events, (tuple, list)) or len(events) != from_source:
+        raise ValueError("complete original manifest required")
+    approved = tuple(sorted(checked_row(row) for row in events))
+    if (any(row[0] != pos for pos, row in enumerate(approved, 1))
+            or len({row[1] for row in approved}) != from_source):
+        raise ValueError("invalid manifest positions or event IDs")
+
+    with tx(cfg) as cur:
+        # Take the same parent lock as record() BEFORE the first consistent read.
+        round_lock(cur, round_id)
+        stored = sql(cur, """SELECT draw_seq,event_id,member_id FROM draw_event
+                            WHERE round_id=%s ORDER BY draw_seq FOR UPDATE""", (round_id,))
+        if len(stored) < from_source:
+            return "incomplete", None
+        if stored != approved:
+            return "conflict", None
+        status = seal_in_tx(cur, round_id, from_source, cancelled=cancelled)
+        if status not in ("sealed", "replay"):
+            return status, None
+        return status, _window(cur, round_id, edge, n)
+
+
 def run(cfg, _data):
     with closing(pymysql.connect(**cfg)) as db, db.cursor() as cur:
-        assert sql(cur, "SELECT VERSION()") == (("8.0.46",),)
+        version = sql(cur, "SELECT VERSION()")[0][0]
+        if _data is None:  # disposable Docker runner
+            assert version.startswith("8.4.")
+        else:
+            assert version == "8.0.46"
+        print("MySQL", version)
         assert sql(cur, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")[0][1]
         cur.execute("CREATE DATABASE candidate_fixture")
         cur.execute("USE candidate_fixture")

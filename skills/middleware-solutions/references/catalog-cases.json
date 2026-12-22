@@ -14586,5 +14586,111 @@
       "labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.yml",
       "labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.test.yml"
     ]
+  },
+  {
+    "question": "两个会员的大编号只差一，活动后 N 次候选怎么合成一个人了？",
+    "index_cues": [
+      "活动大会员号取整候选合并"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py",
+      "labs/mysql-draw-window-candidates/verify_docker.py",
+      "labs/mysql-draw-window-candidates/verify_identity.py"
+    ]
+  },
+  {
+    "question": "参与流水序号齐、成员集合也一样，但两次参与人对调，能封版吗？",
+    "index_cues": [
+      "活动次数齐全但参与人串位"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py",
+      "labs/mysql-draw-window-candidates/verify_docker.py",
+      "labs/mysql-draw-window-candidates/verify_identity.py"
+    ]
+  },
+  {
+    "question": "活动编号从前端传过来变成浮点数，查询最后三次会读到另一轮吗？",
+    "index_cues": [
+      "活动轮次浮点串到相邻轮"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py",
+      "labs/mysql-draw-window-candidates/verify_docker.py",
+      "labs/mysql-draw-window-candidates/verify_identity.py"
+    ]
+  },
+  {
+    "question": "旧活动名单已经封好，才发现有个事件归错会员，还能继续用原名单吗？",
+    "index_cues": [
+      "已封候选名单成员归属冲突"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py",
+      "labs/mysql-draw-window-candidates/verify_docker.py",
+      "labs/mysql-draw-window-candidates/verify_identity.py"
+    ]
+  },
+  {
+    "question": "最后一笔参与还没提交，闭轮核对会漏掉这次吗？",
+    "index_cues": [
+      "闭轮核对等待最后一笔参与"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py",
+      "labs/mysql-draw-window-candidates/verify_docker.py",
+      "labs/mysql-draw-window-candidates/verify_identity.py"
+    ]
+  },
+  {
+    "question": "活动旧库还没闭轮，却提前有了一行撤销，空撤销通知能覆盖吗？",
+    "index_cues": [
+      "活动未闭轮遗留撤销记录"
+    ],
+    "scenarios": [
+      "draw-window-candidates"
+    ],
+    "evidence": [
+      "labs/mysql-draw-window-candidates/README.md",
+      "labs/mysql-draw-window-candidates/verify_candidates.py",
+      "labs/mysql-draw-window-candidates/verify_docker.py",
+      "labs/mysql-draw-window-candidates/verify_identity.py"
+    ]
+  },
+  {
+    "question": "活动名单成员归错后，已发出的奖金能自动跨渠道追回吗，有实际验证吗？",
+    "index_cues": [
+      "活动历史错发候选奖金自动跨渠道追回"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "已封候选名单成员归属冲突"
+      ],
+      "scenarios": [
+        "draw-window-candidates"
+      ]
+    }
   }
 ]

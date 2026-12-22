@@ -4,6 +4,8 @@
 
 **怎么用？** MySQL 按轮次保存权威业务序号、事件 ID 和成员 ID。消费端只收原样重投，同号异人、同序不同事件交给核对，不覆盖；闭轮时从权威来源拿最终原始序号和完整撤销清单，确认 `1..final_seq` 完整后封版。生成清单先 `ORDER BY draw_seq LIMIT N` 取有效事件，再按成员分组，每人一条。流水出现次数只用于解释，不作为权重。若规则是「最后一条直接发固定礼物」，那是另一种按事件的规则，不用本清单替代。
 
+**有历史导入或参与人归属争议时，先看[逐笔核对大编号和原始清单](#verified-window)。** 仅靠序号齐全和撤销清单无法证明每笔归属。
+
 - [建表](schema.sql)：`(round_id, draw_seq)` 定顺序、`(round_id, event_id)` 去重；不拿入库时间或自增 ID 冒充源业务顺序。
 - [代码与断言](verify_candidates.py)：写入和封版先锁同一轮次行，已封版输入不可变，原样重投可返回成功。闭轮通知和最终序号须来自已授权、可信的源；遇到缺序不发布，先补齐。闭轮截点与资格策略在服务端固定，不由来路不明的请求决定。
 - 查询在同一条语句读取封版状态、窗口及分组。未封版不返回清单，已封但空轮返回真正空清单；本例不足 N 次时取已有事件，实际活动可另行规定门槛。生产查询需另行验证授权和数据留存。
@@ -117,3 +119,76 @@ temporary instance removed
     LAB_MYSQL_MAC_ROOT="$server" sh labs/mysql-draw-window-candidates/verify.sh --cancelled
 )
 ```
+
+<a id="verified-window"></a>
+
+## 参与次数齐全，为什么两个人只剩一份资格？
+
+**解决什么业务问题？** 两次参与本来属于两个会员。一条消息把会员号传成了小数，直接写入整数列后却与另一人的编号相同。还有一种更难发现的情况，原始序号、总数和参加过的人都对，但两笔对应的会员互换。取最后一次时就会把资格给错人。
+
+**建议怎么使用？** 在写入前拒收有损编号。旧数据可能被转换过、同一事件曾报过冲突或来源不止一个时，发布端用独立的全轮原始清单核对每一笔，再生成窗口。调用 [verified_window](verify_candidates.py) 会尝试封版，已经封版则复核后读取。仅供有闭轮权限的后台调用。返回值中没有通过核对的名单时，不能退回基础读取接口。
+
+### 两种核对路径
+
+| 来源条件 | 接入和取舍 |
+| --- | --- |
+| 所有写入端均保留精确身份，归属已经在上游逐笔核实 | 用 `record` 登记，`seal` 检查序号齐全、原始边界和撤销项，`candidates` 查窗口。基础路径不比对未撤销项的外部归属。 |
+| 旧库导入、编号精度不明，或需要独立复核 | 提供同一轮的最终原始序号、全量原始明细和完整撤销清单。用 `verified_window` 在一个事务内逐项比较，连已封版重试也要重新核对。会占用整轮锁、传输和内存，适合可控的小轮次。 |
+| 缺原始清单、发生同号异人，或不能确定哪份清单可信 | 暂停发布，保留冲突，向源端补取凭据。不能用待核对表本身反推批准名单。 |
+
+### 接入与核对
+
+1. **编号先验。** 在消息解码和名单接口处保留精确值。轮次、会员号按本例约定取 1 到 9223372036854775807 的整数，或不带正号、空格和前导零的 ASCII 十进制文本。可能经过 JavaScript 等浮点链路时，源端从一开始就用字符串。禁止把已经舍入的浮点数再转整数或文本。布尔值、浮点数、小数文本均拒绝。原始序号为 1 到 2147483647 的整数，事件号为 1 到 40 字节，按原始字节比较。
+2. **入库防重。** [新表约束](schema.sql)保留轮内序号与事件号两组唯一键，拒绝零或负编号和空事件号。PyMySQL 写入设置 `binary_prefix=True`。整数列约束不能还原转换前的小数，写入前校验仍不可少。相同内容重投返回 `replay`，同号换成员返回 `conflict`，不改原记录。
+3. **闭轮核对。** 上游冻结同一轮、同一截止点的原始记录与撤销依据。先锁 `draw_round` 行，按序逐笔核对 `(draw_seq, event_id, member_id)`。包含被撤销的原事件。未封版却已有撤销行时，保留异常供复核。所有写者须遵循同样的父行加锁顺序。
+4. **读取。** 在这个事务里完成封版及查询。按有效次数递补时，先排除撤销，再取前或后 N 次，最后按会员去重。成功返回 `sealed` 或 `replay` 及候选元组。已核准的空轮返回 `()`。缺原始流水返回 `incomplete`，归属、内容或已封撤销清单不符返回 `conflict`，两者都不给名单。格式错误可能抛出 `ValueError`。异常回滚，不把失败当空轮。
+
+在已登记下列三笔原始事件的隔离库上调用，`cfg` 为 PyMySQL 配置。完整建库和断言见[身份核对测试](verify_identity.py)。
+
+```python
+from verify_candidates import verified_window
+
+events = [(1, b"A", "9007199254740992"),
+          (2, b"B", "9007199254740993"),
+          (3, b"C", "30")]
+status, people = verified_window(cfg, 12, 3, events=events, cancelled=[events[2]],
+                                 edge="last", n=2)
+if status not in ("sealed", "replay"):
+    raise RuntimeError(status)
+print(people)
+```
+
+预期为 `((9007199254740992, 1, 1, 1), (9007199254740993, 1, 2, 2))`。跨端输出大编号时同样按十进制文本序列化。可以用以下只读 SQL 对照两张表与原始凭据。
+
+```sql
+SELECT r.final_seq, e.draw_seq, HEX(e.event_id) AS event_hex, e.member_id,
+       c.draw_seq IS NOT NULL AS cancelled
+FROM draw_round r
+LEFT JOIN draw_event e ON e.round_id = r.round_id
+LEFT JOIN draw_cancelled c ON c.round_id = e.round_id AND c.draw_seq = e.draw_seq
+WHERE r.round_id = 12 ORDER BY e.draw_seq;
+```
+
+若提交结果不明，用同一轮的原始批准内容重试。缺失的原事件可按原身份补送后重试。已入库错账、封版冲突和已发权益均需另行裁决。本例不改写历史，不自动补发或追回，不核验清单提供者的权限与真实性。已有数据库需要单独审计和迁移，不能直接重建表覆盖旧数据。
+
+### 复现与证据
+
+本机 Docker Unix socket、已有 `mysql:8.4` 镜像、非 root 用户、Python 3.12 或 3.13 和 pip。仓库根运行下列命令。[Docker 入口](verify_docker.py)调用[公用隔离工具](../../scripts/lab_mysql_docker.py)，只使用本机已有镜像、随机回环端口、临时内存数据目录与 TLS。默认安装固定版本驱动到临时目录，已准备 PyMySQL 1.1.2 时也可设置 `LAB_PYMYSQL_DIR` 指向驱动的上层目录。
+
+```sh
+sh labs/mysql-draw-window-candidates/verify.sh --docker
+```
+
+2026-12-22，macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 / InnoDB。预取驱动和临时安装驱动各运行一次，均含[原窗口](verify_candidates.py)、[撤销竞争回归](verify_cancelled.py)及[新增核对](verify_identity.py)。关键输出如下。
+
+```text
+CONTROL raw 1.6 and 2 -> one member; float(9007199254740993) -> 9007199254740992
+PASS wrong owner blocked before close and on legacy sealed replay; no automatic repair
+PASS invalid identities rejected; adjacent BIGINT rounds, signed max and 40-byte event exact
+PASS equal counts and same member set but swapped positions rejected; replay exact; stale cancellation blocked
+PASS close waited on draw_round; no early list; committed event visible; retry stable
+```
+
+对照用直接 SQL 重现旧绑定行为。1.6 入库后成为 2，与另一条 2 合并。大编号则在到达 MySQL 前就因浮点转换失真。新入口拒收这两种输入，两个相邻大编号分别保留。观察 `performance_schema.data_lock_waits` 与 `data_locks` 确认闭轮确实等在轮次行上，最后一笔提交后才读到完整明细。非法窗口触发回滚，未留下封版或撤销行。本次未重跑历史 MySQL 8.0.46 原生包，也未验证真实活动服务、超大轮次或跨库并发。
+
+[MySQL 类型转换](https://dev.mysql.com/doc/refman/8.4/en/type-conversion.html) · [整数列舍入](https://dev.mysql.com/doc/refman/8.4/en/precision-math-rounding.html) · [锁定读](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html) · [锁等待表](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-data-lock-waits-table.html) · [PyMySQL 1.1.2 参数转换](https://raw.githubusercontent.com/PyMySQL/PyMySQL/v1.1.2/pymysql/converters.py)

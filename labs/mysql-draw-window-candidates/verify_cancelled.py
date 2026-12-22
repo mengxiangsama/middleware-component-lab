@@ -78,7 +78,11 @@ def exercise(cfg, data):
     run(cfg, data)  # original regression and schema creation in the private instance
     cfg = dict(cfg, database="candidate_fixture")
     with tx(cfg) as cur:
-        assert Path(sql(cur, "SELECT @@datadir")[0][0]).resolve() == data.resolve()
+        datadir = sql(cur, "SELECT @@datadir")[0][0]
+        if data is None:
+            assert datadir == "/var/lib/mysql/"
+        else:
+            assert Path(datadir).resolve() == data.resolve()
         cur.executemany("INSERT INTO draw_round (round_id) VALUES (%s)", [(i,) for i in range(4, 10)])
     for rid in range(4, 10):
         for item in reversed(EVENTS):

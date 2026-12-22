@@ -33,6 +33,7 @@
 | 重导积分榜覆盖计分或审批号，跨期错发，旧库升级后能否续发 | [排名审批冲突与旧库](../../../docs/scenarios/leaderboard-award-cutoff.md#history-guard) | 先分清缓存缺榜和独立决议缺失。后者先停发、按归档核对。人工补发另查[资格和流水](../../../docs/scenarios/loyalty-grant-reconciliation.md)。 |
 | 活动积分榜末位同分、固定名额、并列全选、结榜确认重跑 | [排行榜奖励名单](../../../docs/scenarios/leaderboard-award-cutoff.md) | 按分数决定入围，区分按参与先后截窗、月榜翻页和已实际发奖。只确认资格时查本节，积分到账另看逐人发放。 |
 | 前后 N 次活动参与有人撤销，是否递补、重复参与怎么算、两份闭轮清单不一致 | [活动参与窗口与撤销清单](../../../docs/scenarios/draw-window-candidates.md#cancelled-window) | 按有效次数才递补，固定位置不递补。只算候选，不推断获奖或自动追回。 |
+| 活动参与编号取整、序号全齐但成员归错、旧候选名单复核 | [逐笔核对原始参与](../../../docs/scenarios/draw-window-candidates.md#verified-window) | 对照独立原始事件和撤销清单，再截取有效次数。与排行榜同分、商城活动列表过滤和发奖追回分开。 |
 | 上游活动候选查空，Wrapper 却返回全部 | [合成活动候选与浏览](../../../docs/scenarios/activity-candidate-filter.md) | 明确区分无筛选、空候选和上游失败；不是发货导出权限或 NULL 排除名单。 |
 | 邀请月消费榜新首页从已消费退回待统计，或两个发布任务争锁 | [发布前核对期望版](../../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) | 新连接取数，锁住现行指针检查原版。固定旧页不更新是正常行为。提交断线的归属问题另查任务回执。 |
 | 邀请消费榜提交未收到应答，重试会不会重复发布，旧榜回收后如何核对 | [断线后按任务号查发布回执](../../../docs/scenarios/invite-contribution-ranking.md#publication-receipt) | 同一请求查主库已提交回执。看到新版或旧任务被拒绝都不能证明谁发布的。旧版号仍可核实，已删页面无法靠回执恢复。 |
