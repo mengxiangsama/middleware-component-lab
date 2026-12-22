@@ -7824,3 +7824,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 上两次运行 `python3 -B labs/sqlite-category-path-audit/verify_release.py`。退役 12 后外套迁到 14，11 变父级后鞋迁到 15，腰带留在 20。双向争写均观察到锁忙，新增挂入须补批。子进程在提交前或提交后退出，重新打开分别见第 1、2 版，重送不再迁移。原 11 类目路径审计回归通过。未验物理断电、生产授权、MySQL 动态增删或外部索引切换。
 - Skill 文件头、链接、63 个场景和 1465 条标注用例通过。按检索流程演练漏传、下线、拆分、审批后挂入和断线重送，另查同名祖先换挂、同款限购和 Nacos 启动。跨库原子切换列为缺口。未安装或调用客户端。
 - 测试进程已退出，专用数据库及临时文件、反例脚本和八份变体已清理。Docker 仅查清单。推送核对和独立检出清理另记本机活动记录。
+
+## 2026-12-22 12:00（北京时间）· 旧 SQLite 运单身份恢复
+
+- 选题：已有 STRICT ANY 防止新运单丢前导零，补上已经被转换为整数时按独立原始行恢复文本号和包裹关联。核对 [SQLite 类型亲和性](https://sqlite.org/datatype3.html#type_affinity)及[严格表](https://sqlite.org/stricttables.html)。
+- OpenAI 云端 Linux x86_64，Python 3.12.16、SQLite 3.55.0。运行 `python3 -B labs/sqlite-strict-any-shipment-identity/test_recover.py`（默认与 `PYTHONOPTIMIZE=1`）及旧 `verify.py`。旧两个整数 42，恢复 000042/42 和 3 个原行包裹，费用 2100 分。缺行、同号、金额对调、写锁及事务失败不改旧 1400；旧读快照保持旧版，重开读完整新版。
+- 小批单账户，未接实际原件、已吞行历史恢复或在线迁移。Skill 结构和发现有/无与 63 场景、1466 条静态检索例通过，未调用模型或客户端。
+- SQLite、WAL 和验证目录移除，JAR 无变化；Docker 不存在，无新镜像、未触碰共享缓存。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8f146874df148068dc772daeb40c491cd72f8037)。
