@@ -7916,3 +7916,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：待办已覆盖查询超限和独立清单，但缺少分段期间写入推进批次的实证。查阅 ClickHouse Distributed、MergeTree 官方文档及 22.8.5.29 发行信息，沿用先跨片选最高业务版本的 SQL。
 - 实测：云端 Linux x86_64、Python 3.12.16、ClickHouse 22.8.5.29 两个回环分片。用 SHA-512 校验的本轮官方包运行 `sh labs/clickhouse-distributed-product-final/verify-watermark.sh` 和原 `verify.sh` 回归。现查分段 7+9=16；固定批次 10 仍为 7+5=12；批次 11 不完整拒出，补齐并重投后为 2+9=11。再写同版冲突拒出，先前结果保留。未验证 DTS、跨片原子快照、复制、真实封账或多发布者；发布保留只在进程内测试。Skill 格式、发现、65 场景和 1521 条目录校验通过，未调用模型。
 - 清理：本轮两次运行各两个 ClickHouse 进程均退出，独立实例目录、官方包和解包文件已删除；未生成 JAR，Docker 不可用、无镜像下载，未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a15baa249ebbe1e977c79181efeab89a5bdc1a0a)。
+
+## 2026-12-22 16:00（北京时间，Mac）· 两个工位领取面单时客服又换版
+
+- 前一轮只约束一份待打印任务。两个工位仍可能各读一份，旧版文件也无法靠改状态收回。[领取与换版取舍](scenarios/shipment-label-download.md#claim) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/324625348a78fd6ff7e5bff8a7be358ae7bf40ca) · [命令、输出与边界](../labs/jdk-http-label-body-budget/README.md#claim)。从 `bb44c61` 同步，快进至 `16a435c`，保留并发提交的 ClickHouse 实验和记录后复跑。
+- 用 macOS 26.5 arm64、Corretto 21.0.5、H2 2.4.240 和回环 HTTP/1.1。独立会话确认工位争抢及领取与换版双向等锁。先换版则旧领取无正文，先领取则挡住换版，重复申请、重新下载均未再交付。另验错账号和等长错票。测试 JVM 提交前强停后可首领 4096 字节，提交后强停则保留原工位，重试不再返回正文。可能一次也未出纸，未测设备、补打审批、跨机或断电。
+- 原下载期限与默认入队回归通过。`--claim` 四次通过，含联网和指定 JAR。七种错误变体均被识别。Skill 入口 YAML、链接与锚点、65 个场景和 1528 条标注通过。演练六个领取问题，另查重复入队、普通发货租约及开单超时。真机查作业后补打列为缺口，未安装或调用客户端。
+- 测试进程和回环源站已退出，已清理临时 H2 库及副本、类文件、JAR 副本和错误样本。未创建 Docker 资源。推送核实后再清理独立检出。
