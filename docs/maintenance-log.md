@@ -7876,3 +7876,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 仅校验 Camel Direct、H2 同机文件、提交前后进程退出，未验 Broker ACK、真实支付、数据库掉电、MySQL 或外部副作用。Skill 结构与发现、64 场景及 1494 条静态检索用例通过，未调用模型或客户端。
 - 本轮全部私有 Maven 下载/缓存、JAR、class、H2 文件、测试目录和 JVM 已清理，仓库 JAR 基线不变；Docker 不存在，无镜像/全局清理或共享依赖缓存变更。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/96ebf9c268528e8f7fbcebac93eb5b6fb65842a9)。
+
+## 2026-12-22 14:00（北京时间，Mac）· 周六补班未对账，周二零差异能否销账？
+
+- [补班与原班次回执](scenarios/shipment-reconciliation-freshness.md#makeup-shift) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c1b55c437dcf38ea7e0e312bec0e3d9acd59a8a) · [运行与证据](../labs/quartz-holiday-calendar/README.md#makeup-shift)。工作日 Cron 加排除日历无法增加周六，旧例只计算计划。补充逐日批准的有界日历，复用 MySQL 排班、回执和覆盖查询查缺，按原班次执行补做。
+- macOS 26.5 arm64、JDK 17.0.16 与 21.0.5、Maven 3.9.11、Quartz 2.5.2、Connector/J 8.4.0、MySQL 8.4.13、Python 3.13.7 和 PyMySQL 1.1.2。用 `python3 -B labs/quartz-holiday-calendar/verify_mysql.py` 分别在 UTC 和洛杉矶 JVM 时区联调，均为 3 项通过、0 跳过。周六缺回执变为未扫 1 票，周二仍为 0。实测截止前一微秒、错误排班、旧版本、缺输入、冲突、回滚和并发重放。固定窗口计算计划，真实启动即时 Job，未验跨日等待、进程重启、生产仓历与监控。
+- 单独运行 Maven 模块的两个计划测试通过，数据库测试按设计跳过。两份故障副本分别漏补班和接受未知日期，断言均能识别。Skill 文件头、链接、64 个场景与 1500 条标注用例通过。推送前保留并发的 Camel 更新，重验合并后的目录、链接和检索，联调代码与依赖文件未变。演练五个补班问题、逐班回执、到期关单和发货租约，未安装或调用客户端。
+- 已核对三个隔离 MySQL 容器移除，清理驱动、构建输出、故障副本和独立依赖目录。复用原镜像，未动共享缓存。推送、CI 与检出清理另记本机活动记录。
