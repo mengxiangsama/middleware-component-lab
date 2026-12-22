@@ -198,7 +198,7 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ### 区分普通 ANY、严格 ANY 与文本身份
 
-业务 ID 在应用入口先验证文本，再绑定入库；不要把列亲和性当作接收类型校验。[实测：SQLite 文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。
+业务 ID 在应用入口先验证文本，再绑定入库；不要把列亲和性当作接收类型校验。[实测：SQLite 文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。 旧库已丢前导零时，见[依据原件恢复文本身份和包裹归属](../scenarios/shipment-file-import.md#legacy-tracking-text-recovery)。
 
 库存读缓存可用固定连接的 `data_version` 感知外部提交。运行 [SQLite 库存缓存](../../labs/sqlite-inventory-cache-data-version/README.md)，确认标记取值顺序及本连接写入需要单独刷新。
 

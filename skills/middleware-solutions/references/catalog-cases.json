@@ -14369,5 +14369,18 @@
         "catalog-category-approval"
       ]
     }
+  },
+  {
+    "question": "旧 SQLite 把 000042 和 42 都保存成整数 42，如何凭原件恢复文本运单号和三个包裹，而不是直接补零？",
+    "index_cues": [
+      "旧库运单前导零丢失按原件恢复包裹"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/sqlite-strict-any-shipment-identity/recover.py",
+      "labs/sqlite-strict-any-shipment-identity/test_recover.py"
+    ]
   }
 ]

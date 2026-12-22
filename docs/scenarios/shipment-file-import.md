@@ -339,3 +339,11 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 **推荐：固定批准版字节，再让 DuckDB 验列和出账。** 一次打开源文件复制到私有目录，核对批准清单的长度与摘要，后续两次查询都用副本。DuckDB 管 schema、运单及金额核对和事务提交，报告只从已提交明细算合计。外部对象库能固定不可变版本时，直接读批准版本会更省存储；不要在验列后重读可覆盖的共享路径。
 
 依赖 DuckDB 1.5.0；运行 `python3 -B labs/duckdb-parquet-schema/test_approved_files.py`。2026-12-22 云端本地 Parquet 实测：同长度、同结构换件让原路径读出 3100 分，固定副本后仍发布批准的 2100 分；错件、截断、预算不足与提交前失败都保留旧报 1400 分。见[接入和限制](../../labs/duckdb-parquet-schema/README.md#approved-file-bytes)、[固定并发布](../../labs/duckdb-parquet-schema/approved_files.py)、[换件实测](../../labs/duckdb-parquet-schema/test_approved_files.py)。未接真实审批、远端对象存储或多进程发布。
+
+<a id="legacy-tracking-text-recovery"></a>
+
+## 两张运单的前导零在旧库丢了，别直接补零
+
+**推荐：用已审核原件的稳定来源行号恢复运单身份。** SQLite 的旧整数 42 无法区分原来的 `000042` 和 `42`。有独立旧行与包裹引用时，在应用读原件并核对完整行号和金额，再在一个 SQLite 事务里切换明细和包裹关联。若旧库已吞掉原行或没有独立原件，先查业务回执，不猜号发布。
+
+运行 `python3 -B labs/sqlite-strict-any-shipment-identity/test_recover.py`。2026-12-22 SQLite 3.55.0 真实 WAL 验证，两票 2100 分按原号关联 3 包，缺行、错误清单、写锁忙和提交前失败保留旧报 1400 分。详见[接入与限制](../../labs/sqlite-strict-any-shipment-identity/README.md#recover-text-id)、[发布实现](../../labs/sqlite-strict-any-shipment-identity/recover.py)、[双连接断言](../../labs/sqlite-strict-any-shipment-identity/test_recover.py)。仅本地合成数据。
