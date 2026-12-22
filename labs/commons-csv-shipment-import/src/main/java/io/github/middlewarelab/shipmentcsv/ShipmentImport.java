@@ -7,8 +7,10 @@ import org.apache.commons.io.input.BOMInputStream;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.nio.charset.CodingErrorAction;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,7 +31,9 @@ public class ShipmentImport {
                 .setPath(file)
                 .setByteOrderMarks(ByteOrderMark.UTF_8)
                 .setInclude(false)
-                .get(), UTF_8);
+                .get(), UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT));
              var parser = FORMAT.parse(reader)) {
             var headers = parser.getHeaderMap();
             for (String required : REQUIRED_HEADERS) {
@@ -48,6 +52,9 @@ public class ShipmentImport {
                         new BigDecimal(row.get("fee_cny")), row.get("note")));
             }
             return List.copyOf(charges);
+        } catch (UncheckedIOException failure) {
+            // Commons CSV wraps I/O failures while the iterator is advancing.
+            throw failure.getCause();
         }
     }
 }

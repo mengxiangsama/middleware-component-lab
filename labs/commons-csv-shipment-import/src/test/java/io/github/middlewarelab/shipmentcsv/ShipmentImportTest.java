@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 class ShipmentImportTest {
     @TempDir
@@ -60,5 +62,27 @@ class ShipmentImportTest {
 
         assertEquals("Missing required CSV header: fee_cny", failure.getMessage());
         System.out.println("Rejected header: " + failure.getMessage());
+    }
+
+    @Test
+    void rejectsMalformedUtf8InLateNoteInsteadOfPublishingAReplacedCharacter() throws IOException {
+        var file = temp.resolve("late-invalid.csv");
+        var prefix = "\uFEFFshipment_id,fee_cny,note\n"
+                + "SHP-42,0.10,合法长备注" + "仓".repeat(12_000) + "\nSHP-43,0.20,";
+        try (var out = Files.newOutputStream(file)) {
+            out.write(prefix.getBytes(UTF_8));
+            out.write(new byte[]{(byte) 0xC3, 0x28});
+            out.write('\n');
+        }
+        assertThrows(CharacterCodingException.class, () -> shipmentImport.read(file));
+        System.out.println("Late invalid UTF-8 rejected after a valid 36 KB record; no fee batch returned");
+    }
+
+    @Test
+    void acceptsAnActuallyEncodedReplacementCharacter() throws IOException {
+        var file = Files.writeString(temp.resolve("valid-symbol.csv"),
+                "shipment_id,fee_cny,note\nSHP-42,0.10,原文\uFFFD符号\n", UTF_8);
+        assertEquals(List.of(new ShipmentImport.ShipmentCharge(
+                "SHP-42", new BigDecimal("0.10"), "原文\uFFFD符号")), shipmentImport.read(file));
     }
 }

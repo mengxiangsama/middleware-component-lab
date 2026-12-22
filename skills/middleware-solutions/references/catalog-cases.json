@@ -16188,5 +16188,19 @@
         "pickup-reminder"
       ]
     }
+  },
+  {
+    "question": "供应商运费 CSV 的备注里出了乱码，金额能解析，如何确认是坏 UTF-8 并拒绝整批？",
+    "index_cues": [
+      "运费CSV坏UTF8字节不能替换乱码后入账"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/commons-csv-shipment-import/README.md",
+      "labs/commons-csv-shipment-import/src/main/java/io/github/middlewarelab/shipmentcsv/ShipmentImport.java",
+      "labs/commons-csv-shipment-import/src/test/java/io/github/middlewarelab/shipmentcsv/ShipmentImportTest.java"
+    ]
   }
 ]

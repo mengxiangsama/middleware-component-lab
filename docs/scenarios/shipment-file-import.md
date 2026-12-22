@@ -347,3 +347,11 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 **推荐：用已审核原件的稳定来源行号恢复运单身份。** SQLite 的旧整数 42 无法区分原来的 `000042` 和 `42`。有独立旧行与包裹引用时，在应用读原件并核对完整行号和金额，再在一个 SQLite 事务里切换明细和包裹关联。若旧库已吞掉原行或没有独立原件，先查业务回执，不猜号发布。
 
 运行 `python3 -B labs/sqlite-strict-any-shipment-identity/test_recover.py`。2026-12-22 SQLite 3.55.0 真实 WAL 验证，两票 2100 分按原号关联 3 包，缺行、错误清单、写锁忙和提交前失败保留旧报 1400 分。详见[接入与限制](../../labs/sqlite-strict-any-shipment-identity/README.md#recover-text-id)、[发布实现](../../labs/sqlite-strict-any-shipment-identity/recover.py)、[双连接断言](../../labs/sqlite-strict-any-shipment-identity/test_recover.py)。仅本地合成数据。
+
+<a id="shipment-csv-strict-utf8"></a>
+
+## 运费金额正确，备注变成 �，还能入账吗？
+
+如果约定 UTF-8，先区分输入是不是坏字节。Commons IO 去 BOM，Java 严格解码，Commons CSV 再验表头、记录与金额。读到坏字节整批拒绝，不留半份账；合法输入里原本就有的 `�` 保持原样。只有完整读取和核对成功才发给下一步。
+
+[接入和运行](../../labs/commons-csv-shipment-import/README.md#strict-utf8) · [导入代码](../../labs/commons-csv-shipment-import/src/main/java/io/github/middlewarelab/shipmentcsv/ShipmentImport.java) · [实测](../../labs/commons-csv-shipment-import/src/test/java/io/github/middlewarelab/shipmentcsv/ShipmentImportTest.java)。Java 21 实测文件后段坏字节被拒，旧读法却返回两条费用；仅合成 CSV，未接业务库。

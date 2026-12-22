@@ -247,7 +247,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Apache Commons CSV
 
-发货费用 CSV 可能有 UTF-8 BOM、乱序列或带逗号和换行的备注。用 Commons IO 去掉 BOM，交给 Commons CSV 按表头名称读取，校验重复及缺失列，再将费用解析成 `BigDecimal`。运行 [Commons CSV + Commons IO 导入实验](../../labs/commons-csv-shipment-import/README.md)，核对两条记录和分币精度。[Apache Commons CSV 指南](https://commons.apache.org/proper/commons-csv/apidocs/index.html)
+发货费用 CSV 可能有 UTF-8 BOM、乱序列或带逗号和换行的备注。用 Commons IO 去掉 BOM，交给 Commons CSV 按表头名称读取，校验重复及缺失列，再将费用解析成 `BigDecimal`。运行 [Commons CSV + Commons IO 导入实验](../../labs/commons-csv-shipment-import/README.md)，核对两条记录和分币精度。[Apache Commons CSV 指南](https://commons.apache.org/proper/commons-csv/apidocs/index.html)。约定 UTF-8 时还应[拒绝坏字节，保留合法原文](../../labs/commons-csv-shipment-import/README.md#strict-utf8)。
 
 ## jsoup
 
