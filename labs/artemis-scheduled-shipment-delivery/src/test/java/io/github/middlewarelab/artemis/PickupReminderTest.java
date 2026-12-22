@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.Set;
@@ -17,6 +16,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static io.github.middlewarelab.artemis.PickupFixture.*;
 import static io.github.middlewarelab.artemis.PickupReminder.*;
 import static io.github.middlewarelab.artemis.PickupReminder.Result.*;
 import static java.lang.System.currentTimeMillis;
@@ -24,45 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Timeout(35)
 class PickupReminderTest {
-    private static final String QUEUE = "pickup.reminders";
-    private static final long MEMBER = 71;
     @TempDir Path data;
-
-    private PickupReminder store() {
-        return new PickupReminder("jdbc:h2:file:" + data.resolve("bookings").toAbsolutePath()
-                + ";DB_CLOSE_ON_EXIT=FALSE;LOCK_TIMEOUT=5000");
-    }
-
-    private static void ready(Connection db, long id, long due, long end) throws SQLException {
-        try (var s = db.prepareStatement("INSERT INTO pickup VALUES(?,?,1,'READY',?,?)")) {
-            s.setLong(1, id);
-            s.setLong(2, MEMBER);
-            s.setLong(3, due);
-            s.setLong(4, end);
-            assertEquals(1, s.executeUpdate());
-        }
-    }
-
-    private static int change(Connection db, Key key, String phase, long due) throws SQLException {
-        try (var s = db.prepareStatement("""
-                UPDATE pickup SET rev=rev+1, phase=?, remind_ms=?
-                WHERE id=? AND rev=? AND phase='READY'
-                """)) {
-            s.setString(1, phase);
-            s.setLong(2, due);
-            s.setLong(3, key.booking());
-            s.setLong(4, key.revision());
-            return s.executeUpdate();
-        }
-    }
-
-    private static Set<Key> notices(Connection db) throws SQLException {
-        var result = new HashSet<Key>();
-        try (var s = db.createStatement(); var rows = s.executeQuery("SELECT booking_id, rev FROM notice")) {
-            while (rows.next()) assertTrue(result.add(new Key(rows.getLong(1), rows.getLong(2))));
-        }
-        return result;
-    }
 
     private static Message next(JMSConsumer consumer) throws Exception {
         var message = consumer.receive(6000);
@@ -72,7 +34,7 @@ class PickupReminderTest {
 
     @Test
     void scheduledMessagesRecheckCurrentVersionAndMembership() throws Exception {
-        var service = store();
+        var service = store(data);
         service.initialize();
         var broker = TestBroker.create(data, "vm://31", QUEUE);
         try {
@@ -128,7 +90,7 @@ class PickupReminderTest {
 
     @Test
     void retryBothSidesOfDatabaseCommitAndRaceTheSweeper() throws Exception {
-        var service = store();
+        var service = store(data);
         service.initialize();
         var broker = TestBroker.create(data, "vm://32", QUEUE);
         try {
@@ -198,7 +160,7 @@ class PickupReminderTest {
 
     @Test
     void suppressedEarlyMessageAndNoMessageRecoverFromFile() throws Exception {
-        var service = store();
+        var service = store(data);
         service.initialize();
         var broker = TestBroker.create(data, "vm://33", QUEUE);
         try {
@@ -223,7 +185,7 @@ class PickupReminderTest {
         }
 
         // All connections closed. Reopen the same H2 file without any broker.
-        var reopened = store();
+        var reopened = store(data);
         try (var db = reopened.open()) {
             assertEquals(WRITTEN, reopened.sweepOne());
             assertEquals(Set.of(new Key(302, 1)), notices(db));
@@ -239,7 +201,7 @@ class PickupReminderTest {
 
     @Test
     void skipLockedAndCheckExpiryAfterWaiting() throws Exception {
-        var service = store();
+        var service = store(data);
         service.initialize();
         try (var db = service.open(); var s = db.createStatement()) {
             long now = currentTimeMillis();

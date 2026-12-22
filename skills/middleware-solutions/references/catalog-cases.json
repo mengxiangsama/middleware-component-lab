@@ -15504,5 +15504,96 @@
         "signup-cohort-retention"
       ]
     }
+  },
+  {
+    "question": "门店自提的延时消息排队时进程退出，重开后怎么证明取货提醒都找回来了？",
+    "index_cues": [
+      "自提延时消息停机后核对原消息"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
+  },
+  {
+    "question": "站内提货提醒已经写好，确认接收前消费者和队列一起崩了，再投会多一封吗？",
+    "index_cues": [
+      "提货信入库未确认时进程退出"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
+  },
+  {
+    "question": "提货提醒停机积压，恢复时有的已经过期，有的改到别的时段，还能全部补发吗？",
+    "index_cues": [
+      "自提提醒积压跨过截止或改期"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
+  },
+  {
+    "question": "提货时队列停了，门店先扫出一条站内信，怎么确认恢复后另一条真是靠队列送到的？",
+    "index_cues": [
+      "提货停机补扫后验证队列独立恢复"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
+  },
+  {
+    "question": "只把提货消息设为持久，队列还是内存的，重启靠什么把有效预约补出来？",
+    "index_cues": [
+      "自提消息持久但队列在内存"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
+  },
+  {
+    "question": "机房断电丢了提货队列的磁盘，能保证主备自动恢复并证明短信已送达吗？",
+    "index_cues": [
+      "提货队列磁盘丢失后切主并证明短信送达"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "自提延时消息停机后核对原消息"
+      ],
+      "scenarios": [
+        "pickup-reminder"
+      ]
+    }
   }
 ]

@@ -2,7 +2,7 @@
 
 订单服务要安排稍后发送提货预约提醒，同时继续处理已经可以发货的任务。Java 生产者用 Jakarta JMS 指定消息的最早投递时间，Artemis 把提醒暂存在调度区。消费者在同一个队列里可以先收到后来发送的即时发货任务，到期后再收到提醒。
 
-要在改期、取消或已取货后阻止旧提醒，直接看[站内提醒与漏发补扫](#pickup-inbox)。下方先验证队列投递顺序。
+要在改期、取消或已取货后阻止旧提醒，直接看[站内提醒与漏发补扫](#pickup-inbox)。队列中断后要区分旧消息和有效积压，见[持久化与重启](#pickup-restart)。下方先验证队列投递顺序。
 
 ## 怎样接入
 
@@ -12,7 +12,7 @@
 
 ## 运行验证
 
-在仓库根目录使用 JDK 17 运行。测试启动 Artemis 2.57.0 内存 Broker，经进程内连接收发真实 JMS 消息。首次运行需要下载 Maven 依赖。
+在仓库根目录使用 JDK 17 运行。原顺序测试启动 Artemis 2.57.0 内存 Broker，经进程内连接收发真实 JMS 消息。全模块另含 H2 与持久队列测试，会启动一个独立子 JVM 并让它在指定位置异常退出。首次运行需要下载 Maven 依赖。
 
 ```bash
 ./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test
@@ -41,7 +41,7 @@
 
 ### 接入四处
 
-1. **预约写入。** [PickupReminder.initialize](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java) 在新 H2 文件建表。预约号不复用，所属会员固定。用 UTC 毫秒表示提醒起点和截止点，窗口左闭右开。按[测试中的 ready 与 change](src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java)新增和修改，改约、取消、取货都用旧版本和 READY 作条件并递增版本。更新零行要重查，不能按旧意图覆盖。示例不负责预订车位或计算当地时区。
+1. **预约写入。** [PickupReminder.initialize](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java) 在新 H2 文件建表。预约号不复用，所属会员固定。用 UTC 毫秒表示提醒起点和截止点，窗口左闭右开。按[测试中的 ready 与 change](src/test/java/io/github/middlewarelab/artemis/PickupFixture.java)新增和修改，改约、取消、取货都用旧版本和 READY 作条件并递增版本。更新零行要重查，不能按旧意图覆盖。示例不负责预订车位或计算当地时区。
 2. **预约提交后。** 需要快速触发时，调用 `schedule`，向专用 ANYCAST 队列 `pickup.reminders` 发送消息。生产者每次新建，延迟按剩余毫秒计算。预约提交与发消息分开，漏发由扫描处理。重复发送即便消息 ID 不同，也按同一预约版本判断。
 3. **消费和补扫。** 每个 Worker 独占一个 `SESSION_TRANSACTED` 上下文，每次只接收一条再调用 `consume`。不要把多条已接收消息放进同一事务。另由应用定期调用 `sweepOne`，每次最多一条，按到期时间和编号排序，跳过已锁行。给每轮设置次数或时间上限，返回 IDLE 时结束当轮，下一轮继续。忙行不代表已经办完。
 4. **站内信读取。** 用认证过程确定的会员编号调用 `visible`，关联预约当前版本、READY 状态与时间窗口。取货、取消、再次改约或过期后，历史行仍在，但后续查询不再展示。不要把历史表直接作为收件箱。已读内容和外部推送无法靠此查询撤回。
@@ -66,7 +66,7 @@
 ./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test
 ```
 
-2026-12-22，macOS 26.5 arm64。用已有 Maven 3.9.11 和隔离依赖目录执行同一模块的 `clean test`，JDK 17.0.16 两次、21.0.5 一次，每次 5 个测试全部通过。未将 Wrapper 在线下载计为本轮实测。[四项业务测试](src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java)直接查询落库记录、会员可见性和消息投递次数。输出顺序可能不同。
+2026-12-22，macOS 26.5 arm64。用已有 Maven 3.9.11 和隔离依赖目录执行同一模块的 `clean test`，JDK 17.0.16 两次、21.0.5 一次，当时每次 5 个测试全部通过。加入下方的重启测试后全模块共 6 项。未将 Wrapper 在线下载计为本轮实测。[四项业务测试](src/test/java/io/github/middlewarelab/artemis/PickupReminderTest.java)直接查询落库记录、会员可见性和消息投递次数。输出顺序可能不同。
 
 ```text
 scheduled=4 stale=3 visible=103/v3; rebook hides v3; pickup hides v4
@@ -79,6 +79,54 @@ locked 401 skipped then expired; 402 written; 403 history retained but hidden
 - 201 用临时 CHECK 约束制造数据库写失败，第二次投递在 H2 提交后显式回滚 JMS 接收，第三次投递按重复处理。三次消息 ID 相同。202 并发执行补扫与消息消费，又重发一条，最终只有一行。
 - 301 提前收到、302 没有发消息、303 已过期。关闭 Broker 及全部连接后重开 H2 文件，只扫描补建 302 和 301。401 的锁等待由 H2 会话表核实，402 未被拖住，403 到期后仍有历史且不再可见。
 
-**验证边界。** 真实单机内存 Broker 和文件库。显式回滚制造重投，未实测断网丢回包、进程崩溃、持久 Broker 恢复、集群、外部短信、真实认证或长期定时器。客户端和扫描共用本机时钟，需评估时钟偏差与锁等待。若业务要求过期仍送达，应另定补偿规则。
+**上述五项的验证边界。** 真实单机内存 Broker 和文件库。显式回滚制造重投，未实测断网丢回包、进程崩溃、持久 Broker 恢复、集群、外部短信、真实认证或长期定时器。客户端和扫描共用本机时钟，需评估时钟偏差与锁等待。若业务要求过期仍送达，应另定补偿规则。
 
 [定时投递](https://artemis.apache.org/components/artemis/documentation/latest/scheduled-messages.html) · [Artemis 2.57.0 测试](https://raw.githubusercontent.com/apache/artemis/2.57.0/tests/integration-tests/src/test/java/org/apache/activemq/artemis/tests/integration/scheduling/ScheduledMessageTest.java) · [重投与死信](https://artemis.apache.org/components/artemis/documentation/latest/undelivered-messages.html) · [Jakarta Messaging 3.1](https://jakarta.ee/specifications/messaging/3.1/jakarta-messaging-spec-3.1.html) · [H2 行锁](https://h2database.com/html/commands.html#select) · [H2 文件库](https://h2database.com/html/features.html)
+
+<a id="pickup-restart"></a>
+
+## 门店自提提醒积压到重启后，哪些还能发？
+
+**解决什么业务问题？** 501 的站内信已入库，消费者还没确认消息就和 Broker 一起退出。另有四条提醒停在调度队列。恢复时有的已过期，有的已改约，有的被门店补扫写过。怎样证明该提醒的人收到了，也没人多收一条？
+
+**建议怎么使用？** 能等下一轮扫描时，直接用[预约库补扫](#pickup-inbox)。已有 Artemis 且需要恢复已提交的唤醒消息时，保留队列和日志目录，同时继续扫预约库。先核对停机时间和剩余有效窗口。预约提交后从未发出的消息只能从业务记录找回。过期后是否另行联系客户要由业务决定。
+
+### 接入与恢复
+
+1. [TestBroker.persistent](src/test/java/io/github/middlewarelab/artemis/TestBroker.java) 打开持久化，使用持久 ANYCAST 队列、NIO 日志及事务和非事务同步写。重启复用原节点的 bindings、journal、paging 和 large-messages 目录，只允许一个实例打开。示例只用进程内连接 `vm://34`，不监听网络。不要把测试的无鉴权配置用于对外服务。
+2. [PickupReminder.schedule](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java) 使用 `PERSISTENT` 和剩余延迟。预约先提交，事务发送方还要调用 `sender.commit()`。只给消息设持久标志无法弥补内存队列或丢失的数据卷。延迟决定何时最早可以收取，业务截止由预约库判定。
+3. 停机期间库仍可用时，继续有上限地调用 `sweepOne`。恢复后每次事务只取一条，调用 `consume`。锁住预约，核对版本、状态、当前时间和已有信件。先提交 H2 再确认接收。数据库写失败回滚重投，确认结果不明仍按预约号与版本查重。即使投递次数没有反映中断前那次接收，也不能多写一条。
+4. [中断与恢复测试](src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java)在独立子 JVM 运行真实 Broker 和消费者。刻意把首条接收拆到 `deliver` 提交后，用新连接核实 501 已存在。确认其余四条仍在调度区后，子进程调用 `halt(73)`，不提交接收，不执行关机清理。父进程在到期前核实退出码并改约，等所有计划时间及 504 截止点过去，再补扫一条。恢复时不重新发送。测试保存的节点号和消息 ID 只作比对，决定是否写信时只读业务库。
+
+### 复现与验收
+
+使用同一 [pom.xml](pom.xml)，JDK 17 或 21，Maven 3.9.11。首次需要取得依赖。仓库根运行，单独检查恢复过程后再回归整个模块。未安装 Maven 可用仓库的 `./mvnw` 代替 `mvn`。
+
+```sh
+module=labs/artemis-scheduled-shipment-delivery
+mvn -B -ntp -f "$module/pom.xml" -Dtest=PickupRestartTest clean test
+grep 'Tests run:' "$module/target/surefire-reports/io.github.middlewarelab.artemis.PickupRestartTest.txt"
+mvn -B -ntp -f "$module/pom.xml" clean test
+```
+
+先看单测报告中 1 项成功、无失败或跳过，再核对以下三行。全模块应为 6 项成功。
+
+```text
+worker halt=73 unacked=501 scheduled=4; offline scan=502; moved=503/v2 expired=504
+original IDs=5 duplicate=501,502 stale=503/v1 expired=504 written=505
+scan=503/v2 visible=4 other member=0 reopened queue=0
+```
+
+| 预约 | 恢复前 | 用原消息恢复后的断言 |
+| --- | --- | --- |
+| 501 | 站内信已提交，接收未提交 | 同一消息再到，命中已有信 |
+| 502 | 停机时优先补扫一条，已写入 | 命中补扫结果，不再新增 |
+| 503 | 从第 1 版改到第 2 版，未发新版消息 | 旧版被拒，补扫前查不到信，再扫只建第 2 版 |
+| 504 | 等待期间窗口结束 | 已过期，历史表也没有这条信 |
+| 505 | 在窗口内，未被补扫 | 仅靠日志恢复的延时消息写入 |
+
+**2026-12-22 实测。** macOS 26.5 arm64，Apache Artemis 2.57.0、Jakarta Messaging API 3.1.0、H2 2.5.252。Maven 使用本机已有依赖的隔离副本离线执行。JDK 17.0.16 和 21.0.5 均通过全模块测试。先后核对同一节点、5 个原始消息 ID、每个预约版本的处理结果和 `notice` 的完整集合，不依赖出队顺序。最终会员 71 可见四条，另一会员可见零条。确认后正常停机再开，同一节点队列消息和待调度数均为零。
+
+**边界。** 这里只验证单节点进程异常退出和少量积压。中断前 H2 已正常关闭最后一个连接。未验证数据库进程写入时崩溃、断电、磁盘损坏、集群切换、持续调度容量、跨机时钟或短信送达。长时间暂停可能错过所有有效窗口。测试用真实时钟，若机器在子进程退出前已错过计划时间，应复核测试前提。
+
+[Artemis 2.57.0 持久化](https://github.com/apache/artemis/blob/2.57.0/docs/user-manual/persistence.adoc) · [调度消息恢复示例](https://github.com/apache/artemis/blob/2.57.0/tests/integration-tests/src/test/java/org/apache/activemq/artemis/tests/integration/scheduling/ScheduledMessageTest.java) · [崩溃后的投递次数](https://github.com/apache/artemis/blob/2.57.0/docs/user-manual/undelivered-messages.adoc) · [Jakarta Messaging 3.1](https://jakarta.ee/specifications/messaging/3.1/jakarta-messaging-spec-3.1.html) · [H2 文件库关闭](https://h2database.com/html/features.html)

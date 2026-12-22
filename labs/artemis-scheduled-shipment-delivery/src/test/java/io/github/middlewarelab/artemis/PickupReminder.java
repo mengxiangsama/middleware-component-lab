@@ -1,5 +1,6 @@
 package io.github.middlewarelab.artemis;
 
+import jakarta.jms.DeliveryMode;
 import jakarta.jms.JMSContext;
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
@@ -45,13 +46,15 @@ final class PickupReminder {
         }
     }
 
-    // Only call after the booking change commits. The message is a hint, not the source of truth.
-    static void schedule(JMSContext sender, Queue queue, Key key, long due) throws JMSException {
+    // Call after booking commit. With a transacted sender the caller must also commit the send.
+    static Message schedule(JMSContext sender, Queue queue, Key key, long due) throws JMSException {
         var message = sender.createMessage();
         message.setLongProperty("booking", key.booking());
         message.setLongProperty("revision", key.revision());
-        sender.createProducer().setDeliveryDelay(Math.max(0, due - System.currentTimeMillis()))
+        sender.createProducer().setDeliveryMode(DeliveryMode.PERSISTENT)
+                .setDeliveryDelay(Math.max(0, due - System.currentTimeMillis()))
                 .send(queue, message);
+        return message;
     }
 
     static Key key(Message message) throws JMSException {

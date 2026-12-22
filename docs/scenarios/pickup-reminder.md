@@ -9,7 +9,7 @@
 | 已验证的路径 | 适用条件和取舍 |
 | --- | --- |
 | H2 单库扫描 | 少一个消息依赖。按到期时间找当前版本缺信的预约，跳过忙行。扫描频率影响延迟和数据库负载。 |
-| Artemis 延时触发与 H2 补扫 | 延时消息减少等下一轮扫描的时间，扫描能找回提前到达或没发出的提醒。需要维护队列、重投和补扫。 |
+| Artemis 延时触发与 H2 补扫 | 延时消息减少等下一轮扫描的时间，扫描能找回提前到达或没发出的提醒。需要维护队列、重投和补扫。要恢复已提交的消息，另看[停机积压](#pickup-restart)。 |
 | [仅验证队列投递顺序](../../labs/artemis-scheduled-shipment-delivery/README.md) | 能确认最早投递时间与即时任务先后。无法单独判断客户是否还需要提醒。 |
 
 ## 预约、消费和查询怎样接入
@@ -30,4 +30,16 @@ JDK 17 或 21，使用[独立模块依赖](../../labs/artemis-scheduled-shipment
 
 2026-12-22，macOS 26.5 arm64、Maven 3.9.11、JDK 17.0.16 和 21.0.5。H2 2.5.252 文件库单独重开后，提前到达和未发送的两笔都能补建，过期的一笔不补。Apache Artemis 2.57.0、Jakarta Messaging 3.1.0 与同版 H2 联调，四条延时消息只写一笔当前提醒。同一消息投递三次仍只有一条记录。并发补扫、重发和更换版本后查询也已验证。
 
-重投通过数据库约束失败和显式 JMS 回滚触发。未验证真实短信回执、生产授权、断电、持久队列恢复或长期调度。若要处理预约资源竞争，另看[卸货月台改约](dock-slot-booking.md#booking-changes)。未付到期释放库存则看[订单关单](order-unpaid-timeout.md)。
+上述内存队列测试通过数据库约束失败和显式 JMS 回滚触发重投。持久队列的中断实测见下节。未验证真实短信回执、生产授权、断电或长期调度。若要处理预约资源竞争，另看[卸货月台改约](dock-slot-booking.md#booking-changes)。未付到期释放库存则看[订单关单](order-unpaid-timeout.md)。
+
+<a id="pickup-restart"></a>
+
+## 提货提醒停机积压，重启后怎么补？
+
+**解决什么业务问题？** 队列停机跨过了提醒时间，站内信有的已写入但消息未确认，有的已被补扫，还有人已改期或过期。
+
+**建议怎么使用？** 先确认预约库还在、停机是否跨过截止点。能接受扫描延迟时，只扫有效预约。已有 Artemis 且还要恢复已提交的延时消息时，用[持久队列和同步日志](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java)，保留原数据目录。发消息的事务要提交，恢复时避免整批重新发送。队列找不回从未发布的新版，补扫仍有必要。
+
+- 停机时能访问预约库就继续有限补扫。恢复后逐条锁定预约，先查版本和有效期，再按预约号与版本查重。站内信先提交，接收后确认。不要靠重投标志猜测是否已入库。
+- [命令、配置及逐笔结果](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-restart) · [中断与重启测试](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java)。2026-12-22，macOS 26.5 arm64、JDK 17.0.16 和 21.0.5、Artemis 2.57.0、Jakarta Messaging API 3.1.0、H2 2.5.252。子 JVM 异常退出后，同一节点恢复 5 条原消息。两条命中既有信，一条旧版和一条过期被拦，一条有效提醒靠队列写入。再扫补建改约新版，最终可见四条，重开队列为空。
+- 只验证单机文件完好、数据库已提交且正常关闭的情况。没有验证断电、主备切换、海量积压处理时长或外部短信回执。
