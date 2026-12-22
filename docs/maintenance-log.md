@@ -7810,3 +7810,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 只测合成的占用决定时点，未接实际支付、历史 NULL 规则或线上迁移。Skill 结构与发现有/无通过，63 场景、1453 条检索用例静态通过，未调用真实客户端或模型。
 - 实际清理临时 MySQL、进程及本轮私有下载；JAR 基线无变化，未安装 Docker 或下载镜像，共享缓存未动。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/931a605ad4b340088b88344c5bfdb4bfe2c696c6)。
+
+## 2026-12-22 11:00（北京时间，Mac）· 门店接单上限在断线期间被调低
+
+- [场景与取舍](scenarios/store-order-limit-reload.md#worker-session) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fee4e84693d1e0d0c7e6cb4f37f49f5d0978754d) · [运行与断言](../labs/zookeeper-order-limit-watch/README.md#worker-session)。原例核验删建和并发编辑，未覆盖恢复连接到读回配置之间的接单风险。补上事件停接、迟到读取失效、过期换会话及无通知定时补读。
+- macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7，执行 `sh labs/zookeeper-order-limit-watch/verify.sh --reconnect`。移动独立单节点的回环监听端口，短断重连后仍停接，核验后接 1、拒 3。长断至临时节点消失，原会话收到 Expired，新会话核验后接 2、拒 3。另验单写 8 被拒和新门店定时读回。最终版本本地包两次、在线包一次，原三种入口均回归通过。
+- 实测真实 ZooKeeper 会话和进程内判定。断开到回调仍有延迟，未测真实订单、集群切主、生产授权和跨实例累计限额。Skill 文件头与链接、63 个场景及 1459 条目录用例通过，演练五个门店问题，另查旧页面、同款限购和 Nacos 启动。未安装或调用客户端。
+- 已保留并发更新的优惠券过期方案。测试进程已退出，发行包、快照、事务日志、编译文件、三份反例和临时目录已清理。Docker 仅查清单，远端核验和检出清理另记本机活动记录。
