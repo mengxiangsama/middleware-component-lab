@@ -7773,3 +7773,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [命令及证据](../labs/mysql-wallet-event-codes/README.md#statement-snapshot) · macOS 26.5 arm64、JDK 21.0.5、MySQL 8.0.46、Connector/J 8.4.0、PyMySQL 1.1.2。真实双连接对照，强转得到 500，完整编号得到 810。并发入账时自动提交读到 810/850，READ COMMITTED 读到 850/900，REPEATABLE READ 返回 900/900，下一次读到 960/960。越界拒绝、带符号账目再读、原分类及币种回归通过。仅合成单库数据，未测生产授权或大账单跨库导出。
 - [检索](../skills/middleware-solutions/references/routing.md) · 保留远端运费更新，重新验证 Skill 文件头、链接、63 个场景与 1432 条目录用例。演练大编号、并发小计、事务隔离和汇总越界，抽查同名流水、积分补发与发货改址。跨分片快照保留缺口，未安装或调用客户端。
 - 本轮测试进程已退出，已清理临时实例、驱动、JAR、证书和解包目录。Docker 仅核对资源清单。
+
+## 2026-12-22 09:30（北京时间，Mac）· 发货 P95 相同，250 毫秒达标率为何不同
+
+- [发货耗时场景](scenarios/shipment-latency-slo.md#hdr-threshold) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6873b2069c671fc76372d982298c341ca2a0e3db) · [命令与核对表](../labs/hdrhistogram-replica-percentile/README.md#hdr-threshold)。原例能合并分位，却无法从压缩分布还原临界笔数。本轮在采集端保留原值达标数，汇总端核对名单、分钟和重复报告。
+- macOS 26.5 arm64、OpenJDK 21.0.5、HdrHistogram 2.2.1。执行 `sh labs/hdrhistogram-replica-percentile/verify.sh --threshold`。两批 P95 同为 250111 微秒，按桶都算 95 笔，原值分别是 94/100 未达标与 95/100 达标。验证双线程重报、迟报补齐、冲突撤回与重建、空窗和超量程封窗保护。另跑默认入口回归 1010 笔报价。六组独立改坏计数、去重和校验的对照均触发预期断言。
+- 合成耗时，真实 JVM 内压缩与合并。未联调网络传输、跨机重启、生产发货、看板或 Prometheus。Skill 文件头和本地链接检查通过，63 个场景、1438 条目录用例通过。按流程演练五个发货问题，另查发货成功率、在线换机、发货改址，持久去重保留为缺口。未安装或调用客户端。
+- 本轮测试进程已退出，临时 JAR、编译文件和对照副本已清理。Docker 仅查清单。推送核对与检出清理另记在本机活动记录。
