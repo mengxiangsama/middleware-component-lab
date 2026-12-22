@@ -7868,3 +7868,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5。执行 `sh labs/caffeine-public-price-negative-cache/verify.sh`，Caffeine 3.3.1 与回环 HTTP 在线下载和离线两种方式均通过。晚到价不交付，下次回源收到零元。旧读者恢复后未误删新价 1749 分。验证缺价、普通 404、503 和可控时钟变化，六个故障对照均触发断言。未验真实网关、跨节点、浏览器撤价或下单锁价。3.2.3 单条报价回归下载两次超时，调整脚本后已通过。
 - Skill 文件头、链接、64 个场景和 1493 条标注用例通过。演练五个限时价问题及同版补价、双网关、承运商询价，未安装或调用客户端。
 - 已核对进程退出，清理 JAR 副本和测试临时目录。Docker 只查清单。推送和检出清理另记本机活动记录。
+
+## 2026-12-22 14:00（北京时间）· Camel 去重登记后业务未入账的恢复
+
+- 选题：已有 Camel JDBC 仓库正常重启与去重记录/业务分事务风险说明，缺实际进程退出证据。查 [Idempotent Consumer](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html) 和 [JDBC 仓库](https://camel.apache.org/components/4.22.x/sql-component.html#_using_the_jdbc_based_idempotent_repository)；验证同库唯一收件键和发货历史一起提交。
+- 云端 Debian 13 x86_64、JDK 21.0.13.1、Camel 4.22.3、H2 2.5.252、JUnit Platform 1.12.2。Maven Wrapper 已下载，但 Maven Java 进程解析 Central 域名失败且未开始编译。改用官方 JAR 的固定版本和 SHA-256，`bash labs/camel-jdbc-event-dedup/verify-direct.sh` 完整下载及独立已下载复跑均 2/2 通过。中间一次子进程启动/退出等待超时未计作通过，扩大有限等待后冷、热两次成功。真实子 JVM 退出：单独 JDBC 去重键 1、业务历史 0，原路由重投仍跳过；同事务提交前退出 0/0，提交后退出重投 1/1，仍 12 件，同号 99 件冲突而不覆盖。
+- 仅校验 Camel Direct、H2 同机文件、提交前后进程退出，未验 Broker ACK、真实支付、数据库掉电、MySQL 或外部副作用。Skill 结构与发现、64 场景及 1494 条静态检索用例通过，未调用模型或客户端。
+- 本轮全部私有 Maven 下载/缓存、JAR、class、H2 文件、测试目录和 JVM 已清理，仓库 JAR 基线不变；Docker 不存在，无镜像/全局清理或共享依赖缓存变更。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/96ebf9c268528e8f7fbcebac93eb5b6fb65842a9)。
