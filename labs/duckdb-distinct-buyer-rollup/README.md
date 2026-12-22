@@ -39,7 +39,7 @@ sh labs/duckdb-distinct-buyer-rollup/verify.sh
 
 **解决什么业务问题？** A 在 1 日和 7 日各付一单，B 在 2 日分两次付款，C 在 4 日买了一次。另有一笔游客付款。每天的登录买家数相加得 4，按渠道分别去重后相加得 5，全站这七天实际只有 3 位登录买家。按订单数判断有 2 人买过至少两单，按付款日期判断只有 A 在不同日回来买过。
 
-**建议怎么使用？** 先确认“复购”按订单还是按自然日计算。离线看板需要每天一行时，用[滚动查询](rolling.sql)分别返回两个指标。每个截止日 D 含当天和前六个业务日。在报表层筛选输出日期，不要先把明细截成屏幕上那几天。只需要某一天各渠道的小计时，用上面的 [report.sql](report.sql)，不用展开七天。
+**建议怎么使用？** 先确认“复购”按订单还是按自然日计算。离线看板需要每天一行时，用[滚动查询](rolling.sql)分别返回两个指标。每个截止日 D 含当天和前六个业务日。在报表层筛选输出日期，不要先把明细截成屏幕上那几天。只需要某一天各渠道的小计时，用上面的 [report.sql](report.sql)，不用展开七天。若要排除退清的订单，见[逐单扣回退款](#net-rolling-buyers)。
 
 ### 接入报表
 
@@ -83,3 +83,73 @@ sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling
 合成资料，真实内存库。没有验证上游封账可信度、两侧与封账笔数同时出错、跨进程发布、退款后净额重算、生产性能或持久化恢复。本例不判断历史首购。
 
 [DuckDB 1.4 日期序列](https://duckdb.org/docs/1.4/sql/functions/list.html) · [聚合、去重与 FILTER](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)
+
+<a id="net-rolling-buyers"></a>
+## 第二次购买分两次退清，七日复购在哪一天消失？
+
+**解决什么业务问题？** A 在 1 日和 7 日付款。第二单 200 分，8 日退 80 分，9 日再退 120 分。看 1 至 7 日的购买记录，8 日复核时 A 仍有两天购买，9 日复核时只剩一天。若直接按会员把所有退款从所有付款里减掉，无法判断哪一个付款日应当退出复购统计。
+
+**建议怎么使用？** 先把购买范围和退款截止分开。展示日 D 始终取 D−6 到 D 的付款，按每张原订单保留净额大于零的部分。按日末观察就只扣到 D 日，回看一批历史窗口就指定统一复核日。若只看发生过的购买，继续用[毛实付七日窗口](#rolling-buyers)。若问当天的退款支出，看[资金发生日](../mysql-daily-sales-range/README.md#movement-clock)。处理退款申请要另查[未决额度](../../docs/scenarios/partial-refund-budget.md)，本报表不做审批。
+
+### 最小接入
+
+1. 在同一 DuckDB 数据库复用[支付事实和封账](rolling-schema.sql)。单一币种、金额为整数分，日期已经按北京时间归好。保留原成功支付及原始金额，后续全退也保留 `PAID` 事实。若业务库只剩当前订单状态，先取得可还原原付款的台账。跨源的订单号、退款号、会员键要先统一身份。
+2. 创建[三张退款表](refund-schema.sql)。`refund_fact` 为按退款号整理好的当前事实，只有 `SUCCESS` 计入。每个成功退款有原订单、生效日和正金额。同单多次部分退款保留各自的退款号。主键会拒绝重复号，包括原样重投。接入方先核对已保存的内容，完全一致才按原结果确认，异值交上游裁决，不能忽略冲突。
+3. 对账方独立提供成功清单 `approved_refund` 和按退款生效日的 `refund_day_seal`。清单按退款号、原单、日期、金额逐条核对，封账另验笔数。没有退款也需显式零笔封账。需要保留窗口外旧订单和对应批准资料，以便核实今天退的是哪一单。
+4. 在报表查询层调用 [report](net_rolling.py)。参数是日期，首尾均含。统一复核日不得早于最后展示日。函数把原 [rolling.sql](rolling.sql) 的结果作为 `paid_windows`，与[净额 SQL](net-rolling.sql)合成一条只读语句，三项日期均绑定传入。下面假设已在本实验目录打开并填好上述表的连接 `db`。
+
+```python
+from datetime import date
+from net_rolling import report
+
+d7, d9 = date(2026, 12, 7), date(2026, 12, 9)
+daily = report(db, d7, d9)       # 三个七日窗口，各自截至本行日末
+review = report(db, d7, d9, d9)  # 同样三个付款窗口，退款都核对到 9 日
+print(daily[0], review[0])
+```
+
+返回的前四列为展示日、实际退款截止日、支付待核日期和退款待核日期。接着五列是毛实付，最后五列是扣回退款后的结果。两组的顺序相同，依次为订单数、金额分、登录买家数、至少两单的买家数、至少两个付款日的买家数。游客正余额计入订单和金额，不能合成一名登录买家。多次退款先按原单汇总，防止一笔付款被复制多遍。
+
+### 什么时候必须停算
+
+- 每行支付封账覆盖 D−6 至 D，退款封账覆盖 D−6 至退款截止日。支付缺报时两组数字全部为 `NULL`。仅退款缺报时保留已核对的毛实付，净额五列全部为 `NULL`。两类待核日期都为空且没有正余额订单时才显示净指标全零。
+- 按 `pending_refund_days` 中的日期排查，先核对是否漏交零笔日，再核对成功清单与原付款。即使总笔数、总金额都相同，两笔等额退款换了订单也应挡住。未知原单、退款早于付款或累计超退都要查，禁止把负值截成零。若原单在窗口内，窗口开始前的异常退款日期也会返回。
+- 退款按日统一核对。旧订单的正常退款不会抵掉本周新单，但旧订单的异常会让覆盖该退款日的窗口一起待核。统一复核跨度越长，需要的完整日历越长。若只缺 8 日退款封账，7 日日末仍可看，复核至 9 日的 7 日窗口则须等待。
+- 修订前先确认上游批准结果，同库事务内一并更新事实、批准清单及变动前后日期的封账，失败回滚。重跑按原订单重新计算，不累计扣减。改动生效日时复核新旧两侧，另检查曾按共同截止日导出的历史报表。
+
+### 复现与结果
+
+从仓库根目录运行以下命令。需要 Python 3.11+、pip 和 [DuckDB 1.4.4](requirements.txt) 对应平台的 wheel。[脚本](verify.sh)临时安装依赖，先运行原渠道和毛实付窗口回归，再执行[净额验证](verify_net_rolling.py)。无需启动外部服务。
+
+```sh
+sh labs/duckdb-distinct-buyer-rollup/verify.sh --net
+```
+
+**2026-12-23 实测**　macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两次独立运行的关键输出一致。固定 12 月 1 至 7 日的六单，毛实付始终为 850 分、3 位买家、2 人多单、1 人跨日。下表只改变退款截止日。
+
+| 截至 | 正余额订单 | 净额分 | 登录买家 | 至少两单 | 至少两天 | 当日变化 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 7 日 | 6 | 830 | 3 | 2 | 1 | B 已部分退 20 分。上月订单退的 99 分不抵本周付款 |
+| 8 日 | 6 | 750 | 3 | 2 | 1 | A 第二单退 80 分，仍有余额 |
+| 9 日 | 4 | 380 | 2 | 1 | 0 | A 第二单退清，C 唯一订单全退。9 日新付款 400 分不进入旧窗口 |
+| 10 日 | 3 | 250 | 2 | 0 | 0 | B 第一单退清，游客部分退 |
+| 11 日 | 1 | 20 | 0 | 0 | 0 | 只剩游客余额 |
+| 12 日 | 0 | 0 | 0 | 0 | 0 | 全退且覆盖齐全 |
+
+若改看 8 日自身的七日窗口，1 日已移出，因此 8 日行是 5 单、650 分、3 位买家、1 人多单、0 人跨日。它与固定 7 日窗口复核至 8 日的 750 分回答不同问题。
+
+```text
+NET Dec 7 gross (6, 850, 3, 2, 1) review through Dec 7..12 [(6, 830, 3, 2, 1), (6, 750, 3, 2, 1), (4, 380, 2, 1, 0), (3, 250, 2, 0, 0), (1, 20, 0, 0, 0), (0, 0, 0, 0, 0)]
+NET daily Dec 8 (5, 650, 3, 1, 0) Dec 9 (2, 450, 1, 0, 0) duplicate IDs rejected
+NET rollback: 12 refund faults; gross retained, affected net withheld
+NET missing Dec 8: Dec 7 day-end valid; Dec 9 review held; pre-window refund detected
+NET committed correction Dec 9 -> 10: old snapshot held, reopen (5, 500, 2, 2, 1)
+NET DuckDB 1.4.4: 164 orders, 179 refunds, 44 day-end + 44 restated windows match Python
+NET two same-day refunds leave one cent; total 18446744073709551615 buyers 3
+```
+
+十二组异常注入后回滚均恢复原结果。另把 A 最后一笔退款从 9 日改到 10 日，已开启快照的读连接在写方提交后仍看到原值，结束读事务后重新查，7 日窗口复核至 9 日变为 5 单、500 分、2 位买家、2 人多单、1 人跨日。关闭文件再只读打开结果一致。另用合成资料对照 Python 逐单计算，44 个跨年窗口分别按两种截止逐行核对。大数样本核实同日两次部分退款后只剩一分钱，合计超过有符号 64 位仍为精确整数。
+
+**边界。** 这是基于当前可见事实、按生效日期计算的统计。无法判断同一天内的支付与退款先后，也无法还原历史某一时刻已经收到的消息。重现原屏需另存输入版本及到达时间。未验真实上游封账、清单和笔数共同回退、跨库快照、跨进程发布或大表性能。查询会读取历史退款并展开核对日历，先评估历史规模。
+
+参考 [DuckDB 1.4.4 发布记录](https://api.github.com/repos/duckdb/duckdb/releases/tags/v1.4.4)、[日期序列](https://duckdb.org/docs/1.4/sql/functions/list)、[聚合与去重](https://duckdb.org/docs/1.4/sql/functions/aggregates)、[窗口函数](https://duckdb.org/docs/1.4/sql/functions/window_functions)、[事务与快照](https://duckdb.org/docs/1.4/sql/statements/transactions)和[官方求和测试](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/aggregate/aggregates/test_sum.test)。

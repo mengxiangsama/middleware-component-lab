@@ -12,6 +12,7 @@
 | ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；适合每笔只进一次、不会更正且回填边界明确的场景 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
 | ClickHouse 可更正支付日报 | 有权威版本、数据量允许整批重算且看板读得多 | [按支付身份重建](#payment-rebuild) · [漏日时保留上版](#payment-coverage)，单发布者 |
 | DuckDB 按渠道或滚动七日统计买家 | 订单已归日，离线核对重复购买。滚动查询需要前六天资料和独立封账，不能加各日去重人数 | [同日多单、跨日复购与缺报](#rolling-buyers) |
+| DuckDB 七日净买家 | 区分付款窗口与退款截止日。按原单核对，缺退款封账时只展示已核实的毛实付 | [退清后重算有效买家和复购](#net-rolling-buyers) |
 
 ## 接入顺序
 
@@ -102,7 +103,25 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 
 - **日内按渠道拆分**可用 [DuckDB 渠道与总计 SQL](../../labs/duckdb-distinct-buyer-rollup/report.sql) 和[原例断言](../../labs/duckdb-distinct-buyer-rollup/verify.py)。未知渠道和全站总计用分组标识区分。原例 2026-12-05 在 Debian 13 x86_64、Python 3.12.16、DuckDB 1.4.4 验证，渠道小计人数之和 4，全站 3。原例不校验封账。
 - **连续七个业务日**用[表结构](../../labs/duckdb-distinct-buyer-rollup/rolling-schema.sql)、[逐窗查询](../../labs/duckdb-distinct-buyer-rollup/rolling.sql)和[覆盖与更正断言](../../labs/duckdb-distinct-buyer-rollup/verify_rolling.py)。独立封账与逐单核对通过才显示数字。缺报时受影响窗口返回待核日期，补齐后重算。先处理[重投与更正](#payment-rebuild)，不要把修订明细直接计作新订单。
-- 仓库根目录运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling`。[依赖、接入与核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#rolling-buyers) · [脚本](../../labs/duckdb-distinct-buyer-rollup/verify.sh)。2026-12-22 在 macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 复跑原例并实测另一组滚动数据。12 月 7 日截止有 3 位买家，2 位至少两单，1 位跨日复购。等额改买家获批后分别为 4、1、0。未验退款净额、真实封账或跨库联调。
+- 仓库根目录运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling`。[依赖、接入与核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#rolling-buyers) · [脚本](../../labs/duckdb-distinct-buyer-rollup/verify.sh)。2026-12-22 在 macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 复跑原例并实测另一组滚动数据。12 月 7 日截止有 3 位买家，2 位至少两单，1 位跨日复购。等额改买家获批后分别为 4、1、0。本次只验证毛实付。扣回退款另见[七日净额](#net-rolling-buyers)，未验真实封账或跨库联调。
+
+<a id="net-rolling-buyers"></a>
+## 一周买了两天，第二单后来全退，还算复购吗？
+
+**先问报表要回答哪一天的问题。** 若看实际付款行为，保留[毛实付买家](#rolling-buyers)。若看退款后还留下几笔有效购买，建议按原订单扣除截至指定日期已成功的退款。只剩一分钱仍算一单，全退只去掉这笔。会员在窗口里没有其他正余额订单时才退出买家数。
+
+| 要回答的问题 | 计算方式 |
+| --- | --- |
+| 每天结束时，过去七天有多少人还保留有效购买？ | 每一行用自己的展示日作退款截止，不用后一天的成功退款去改前一天的行。 |
+| 统一复核到 9 日，1 至 7 日的购买还剩多少？ | 只延长退款核对到 9 日。8 日、9 日新付款仍排除。分次退款按原单累加，其他订单的退款不抵这笔。 |
+| 今天实际退了多少钱，或者还可以再申请退多少？ | 资金流出看[退款发生日](../../labs/mysql-daily-sales-range/movement.sql)。申请时查[未决额度](partial-refund-budget.md)。新客人均指标另查[净 LTV](signup-payment-ltv.md#first-day-net)。 |
+
+在离线看板查询层复用[支付窗口](../../labs/duckdb-distinct-buyer-rollup/rolling.sql)，加入[退款事实和封账](../../labs/duckdb-distinct-buyer-rollup/refund-schema.sql)。用 [report](../../labs/duckdb-distinct-buyer-rollup/net_rolling.py) 传展示首尾日和可选复核日。[DuckDB 查询](../../labs/duckdb-distinct-buyer-rollup/net-rolling.sql)按原单核对，再统计正余额订单和登录会员。同日两单可以算多单，跨日复购需要两个不同付款日。游客只计金额与订单。
+
+缺退款封账、同额换原单、累计超退或退款早于付款时，受影响窗口的五个净指标为 `NULL`，仍可展示核对通过的毛实付。先查待核日期并按批准结果更正，再重查。按日归集无法判定同一天内的先后顺序，也无法按数据到达时间还原当时的屏幕。
+
+从仓库根运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --net`。见[接入、命令和核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#net-rolling-buyers)与[断言](../../labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py)。2026-12-23 在 macOS arm64、Python 3.13.7、DuckDB 1.4.4 上实测。固定 1 至 7 日，毛实付 850 分。7 日日末净 830 分、3 位买家、1 位跨日复购。复核到 9 日变为 380 分、2 位买家、0 位跨日复购。使用合成输入和真实文件库，未接真实支付渠道、跨库封账或 BI。
+
 
 <a id="parquet-split-timestamp"></a>
 

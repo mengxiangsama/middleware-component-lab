@@ -14174,16 +14174,16 @@
     "index_cues": [
       "退款净额转零后滚动七日买家剔除"
     ],
-    "scenarios": [],
-    "evidence": [],
-    "nearby": {
-      "index_cues": [
-        "七日同日多单和跨日复购"
-      ],
-      "scenarios": [
-        "daily-sales-day-boundary"
-      ]
-    }
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/net-rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/refund-schema.sql"
+    ]
   },
   {
     "question": "多档满减确认 ¥75 后，已选优惠券等锁跨过到期点，另一张也报 ¥75，能否替换？老订单重试还返回原价吗？",
@@ -16519,5 +16519,85 @@
       "labs/mysql-callback-upsert/README.md",
       "labs/mysql-callback-upsert/VerifyTrackingJdbc.java"
     ]
+  },
+  {
+    "question": "7 日买了第二单，8 日只退一部分，9 日才退清，历史七日复购按哪天重算？",
+    "index_cues": [
+      "七日复购逐日日末与统一退款截止"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/net-rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/refund-schema.sql"
+    ]
+  },
+  {
+    "question": "退款报表当天没传数据，近七日买家还能补零吗？",
+    "index_cues": [
+      "七日退款缺封账只保留毛实付"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/net-rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/refund-schema.sql"
+    ]
+  },
+  {
+    "question": "两笔退款都是一元，对调了原单，七日人数还能信吗？",
+    "index_cues": [
+      "退款同额换原单拦截净买家统计"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/net-rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/refund-schema.sql"
+    ]
+  },
+  {
+    "question": "两张同日订单都剩一分钱，算跨日复购吗？游客的正余额算买家吗？",
+    "index_cues": [
+      "七日退款后同日多单和游客正余额"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/net-rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/net_rolling.py",
+      "labs/duckdb-distinct-buyer-rollup/refund-schema.sql"
+    ]
+  },
+  {
+    "question": "要精确到毫秒还原当时看板实际已收到的退款并复原净复购，能用这个日期报表吗？",
+    "index_cues": [
+      "七日净复购按毫秒还原当时已收到的退款"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "退款净额转零后滚动七日买家剔除"
+      ],
+      "scenarios": [
+        "daily-sales-day-boundary"
+      ]
+    }
   }
 ]

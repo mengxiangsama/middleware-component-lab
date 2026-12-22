@@ -1516,7 +1516,7 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 **同一会员跨渠道付款时的总人数**：运行 [DuckDB 渠道去重汇总](../../labs/duckdb-distinct-buyer-rollup/README.md)，用 `GROUPING SETS` 分别按渠道和全站去重，用 `GROUPING_ID` 区分未知渠道及总计。
 
-[销售看板的七日买家与复购](../scenarios/daily-sales-day-boundary.md#rolling-buyers)还要向前读取六天。同日多单与跨日购买分开统计，见[缺报、补交与改付款人实测](../../labs/duckdb-distinct-buyer-rollup/README.md#rolling-buyers)。
+[销售看板的七日买家与复购](../scenarios/daily-sales-day-boundary.md#rolling-buyers)还要向前读取六天。同日多单与跨日购买分开统计，见[缺报、补交与改付款人实测](../../labs/duckdb-distinct-buyer-rollup/README.md#rolling-buyers)。退清的订单是否还算复购，见[按退款截止日核对](../scenarios/daily-sales-day-boundary.md#net-rolling-buyers)。
 
 **历史补录后首付日期变化**：见[首次付费统计与补录场景](../scenarios/first-payment-cohort.md)；其中 MySQL 补录重算与 DuckDB 口径示例分别实测。
 
