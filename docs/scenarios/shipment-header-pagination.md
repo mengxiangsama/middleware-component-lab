@@ -200,3 +200,11 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 不要把动作藏在是否给空字符串加引号里。CSV 明确传 KEEP、CLEAR、SET，全部检查后才应用；空动作、重复包裹及 CLEAR 还带号码都不能发布。JSON 增量的字段存在性规则仍见[改动和全量的区别](#tracking-patches)，不能直接套进 CSV 空字段。
 
 [两版 CPython 实测与命令](../../labs/python-csv-tracking-actions/README.md) · [程序断言](../../labs/python-csv-tracking-actions/verify.py)：3.12.16 和 3.13.5 的 QUOTE_NOTNULL 读法不同，明确动作两版结果一致。仅本地合成文件与候选状态，不接生产更新。
+
+<a id="tracking-null-jdbc"></a>
+
+## 运单号明确清空两次，为什么只应发一次变更通知？
+
+调用端先区分缺字段和显式清空。MySQL 锁定同一发货单，分别处理修订顺序和内容变化：新修订即使仍为空也要推进，只有从旧号变成空时才同事务写待发记录。不要用 `<> NULL` 判断清空，也不要按驱动返回的更新行数决定是否通知。
+
+[接入及命令](../../labs/mysql-callback-upsert/README.md#tracking-null-jdbc) · [MySQL＋Connector/J 实测](../../labs/mysql-callback-upsert/VerifyTrackingJdbc.java)。先清空的修订 8 留一条待发，第二次清空推进到 9 不再发，迟到旧号没有恢复。未发送外部消息。

@@ -16506,5 +16506,18 @@
         "quote-request-quota"
       ]
     }
+  },
+  {
+    "question": "MySQL 的运单号清空两次只有第一次有变化，如何推进修订而不重复发通知？",
+    "index_cues": [
+      "MySQL清空运单号推进修订但不重复写待发"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-callback-upsert/README.md",
+      "labs/mysql-callback-upsert/VerifyTrackingJdbc.java"
+    ]
   }
 ]

@@ -33,3 +33,19 @@ sh labs/mysql-callback-upsert/verify.sh
 本例用单一外部编号冲突和一套测试触发器观察两种写法。实际外键动作取决于约束定义，采用 `RESTRICT` 时，已有子记录会拒绝父行删除。核对业务字段时，也要检查关联记录和依赖审计事件的下游。
 
 2026-12-03 在 macOS 26.5 ARM64、Docker Engine 27.3.1 和 MySQL 8.4.13 上实测。两笔均写为 1,200 分。对比结果与表中一致，审计记录中的主键也与各自对应的新旧记录匹配。
+
+<a id="tracking-null-jdbc"></a>
+
+## 清空运单号：修订推进与通知不能共用一个更新行数
+
+**解决什么问题？** 修订 8 明确撤销运单号，修订 9 仍然为空，迟到的 7 不应复活旧号。用 SQL `tracking <> NULL` 会使第一次清空就漏掉；把 Connector/J 的更新行数当作通知信号，连接参数不同甚至会对写回原值给出不同判断。
+
+**怎么用？** 导入端先区分没带字段（不进这个更新入口）与明确清空（传 SQL NULL）。MySQL 按店铺和发货单锁定当前状态。老修订忽略，同版同值是重放，同版不同值是冲突。接受新修订时即使值相同也推进版本，防止旧值后来覆盖；只有实际发生变化才在同一事务写待发记录。这段 Java 用 `Objects.equals` 比较含 NULL 的新旧值。提交成功前不发通知；由另一个投递端读取已提交 Outbox。缺字段需要推动独立水位、分字段版本或补丁合并时，要先订业务协议，不照搬整字段修订。
+
+```sh
+sh labs/mysql-commission-settlement/verify.sh --tracking-jdbc
+```
+
+[Java 源码与数据核对](VerifyTrackingJdbc.java)；依赖 Java 21（含单文件编译模块及 keytool）、Linux x86_64 非 root、Python 3、网络，复用隔离 MySQL 启动器和 TLS。2026-12-23 托管 Debian 13 x86_64，OpenJDK 21.0.13.1／Connector/J 8.4.0／MySQL 8.0.46。两个连接设置下，错误的 NULL 比较都更新零行，写回旧号分别返回 1 和 0；正确路径均停在修订 9 且运单号为空，独立连接只读到修订 8 的一条待发记录。只验证数据库，不包含生产回调联调、实际投递、并发重试或业务签收。
+
+官方参考：[MySQL 比较运算符](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html) · [Connector/J 更新行数属性](https://dev.mysql.com/doc/connector-j/en/connector-j-connp-props-connection.html#cj-conn-prop_useAffectedRows)。
