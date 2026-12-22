@@ -7817,3 +7817,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7，执行 `sh labs/zookeeper-order-limit-watch/verify.sh --reconnect`。移动独立单节点的回环监听端口，短断重连后仍停接，核验后接 1、拒 3。长断至临时节点消失，原会话收到 Expired，新会话核验后接 2、拒 3。另验单写 8 被拒和新门店定时读回。最终版本本地包两次、在线包一次，原三种入口均回归通过。
 - 实测真实 ZooKeeper 会话和进程内判定。断开到回调仍有延迟，未测真实订单、集群切主、生产授权和跨实例累计限额。Skill 文件头与链接、63 个场景及 1459 条目录用例通过，演练五个门店问题，另查旧页面、同款限购和 Nacos 启动。未安装或调用客户端。
 - 已保留并发更新的优惠券过期方案。测试进程已退出，发行包、快照、事务日志、编译文件、三份反例和临时目录已清理。Docker 仅查清单，远端核验和检出清理另记本机活动记录。
+
+## 2026-12-22 11:30（北京时间，Mac）· 商品类目下线或拆分时，怎样迁走原商品
+
+- [场景与取舍](scenarios/catalog-category-approval.md#category-retirement) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d7fbd505e0a708c5a202a1e4ae1194778cd5cda9) · [运行与证据](../labs/sqlite-category-path-audit/README.md#category-retirement)。漏传整个服饰类目后，剩下四条路径依然全部有效。原有固定目录联调不允许动态增删。为目录和商品共用一个 SQLite 文件的场景增加独立审批清单比对、退役登记及同一事务内的商品迁移。
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 上两次运行 `python3 -B labs/sqlite-category-path-audit/verify_release.py`。退役 12 后外套迁到 14，11 变父级后鞋迁到 15，腰带留在 20。双向争写均观察到锁忙，新增挂入须补批。子进程在提交前或提交后退出，重新打开分别见第 1、2 版，重送不再迁移。原 11 类目路径审计回归通过。未验物理断电、生产授权、MySQL 动态增删或外部索引切换。
+- Skill 文件头、链接、63 个场景和 1465 条标注用例通过。按检索流程演练漏传、下线、拆分、审批后挂入和断线重送，另查同名祖先换挂、同款限购和 Nacos 启动。跨库原子切换列为缺口。未安装或调用客户端。
+- 测试进程已退出，专用数据库及临时文件、反例脚本和八份变体已清理。Docker 仅查清单。推送核对和独立检出清理另记本机活动记录。
