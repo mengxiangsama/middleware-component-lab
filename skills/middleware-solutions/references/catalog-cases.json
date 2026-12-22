@@ -15410,5 +15410,18 @@
         "paid-order-reward"
       ]
     }
+  },
+  {
+    "question": "MySQL 给订单加发货状态用了 ALGORITHM=INSTANT，为什么普通查询还被卡住，能先让迁移超时吗？",
+    "index_cues": [
+      "MySQL INSTANT加列元数据锁后续普通查询排队"
+    ],
+    "scenarios": [
+      "order-schema-online-migration"
+    ],
+    "evidence": [
+      "labs/mysql-instant-ddl-metadata-lock/README.md",
+      "labs/mysql-instant-ddl-metadata-lock/check.py"
+    ]
   }
 ]
