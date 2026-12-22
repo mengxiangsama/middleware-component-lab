@@ -9,10 +9,22 @@
 | MySQL 注册队列＋日金额＋完成标记 | 已有 MySQL 事实数据、可提供每个来源的完成标记；输出首日总额、累计额、人数、人均，方便看板使用 | [真库运行例程](../../labs/mysql-cohort-payment-ltv/README.md) · [参数化 SQL](../../labs/mysql-cohort-payment-ltv/ltv.sql) |
 | MySQL 实收、净额和退款核查 | 已有原付款关联和退款封账，要区分跨日退款、时间异常和超退 | [首日净额](#first-day-net) · [多日净额](#cumulative-net) · [核查明细](#refund-time) |
 | pandas 小样离线核对 | 适合对账时审计会员和成功支付记录；不是线上 MySQL 查询和 BI 等价替代 | [独立 pandas 例程](../../labs/pandas-cohort-day-window/README.md) |
+| MySQL 与 pandas 同批复核 | 离线人均差 0.01 分或抽取期间有补封账。需要同库一致快照和独立渠道识别 | [核对人均舍入、观察人数和封账变更](#same-snapshot) |
 
-例如 7 人首日共消费 9 分，即首日总额 **9 分**、LTV0 **1.29 分/人**。次日再消费 198 分，累计到次日 207 分、LTV1 **29.57 分/人**。累计分母包含 6 个没有花钱的人；合并不同大小的注册队列时按各队列人数加权。报表集成要显式标明“分/元、总额/人均、当日/累计”和覆盖人数，不能用默认填零代替完成标记。
+MySQL 样本中 7 人首日共消费 9 分，即首日总额 **9 分**、LTV0 **1.29 分/人**。次日再消费 198 分，累计到次日 207 分、LTV1 **29.57 分/人**。其中 1 人付款，6 人未付款。原 pandas 样本是 3 人付款，人数与总额相同不保证明细相同。合并不同大小的注册队列时按各队列人数加权。报表集成要显式标明“分/元、总额/人均、当日/累计”和覆盖人数，不能用默认填零代替完成标记。
 
 运行 `sh labs/mysql-cohort-payment-ltv/verify.sh`。2026-12-11 的隔离 MySQL 8.0.46 测试包含同额不同事件、双源完成缺口、跨日毫秒边界、注册前消费和真零；没有连接 Quick BI、实际商城或退款。只要统计精确日活跃的，请看[留存](signup-cohort-retention.md)；只要统计全站历史首次付款人数，请看[首付](first-payment-cohort.md)。
+
+<a id="same-snapshot"></a>
+
+## 新客人均首日消费，离线 3.62 分，数据库 3.63 分，差在哪里？
+
+**解决什么业务问题？** 运营怀疑漏了订单，但两边可能只是舍入规则不同，也可能读取了不同时间的封账状态，参与汇总的人已经变了。
+
+**建议怎么使用？** 小样复核时，先用同一个 MySQL 只读一致快照取报表、注册、实收和双源完成标记。按队列日期和 D 序核对人数、首日与累计整数分，最后才检查人均。29 分除以 8 人得 3.625 分，逢半取偶显示 3.62，按本例 SQL 的正数逢半向上显示 3.63。只在整数分和对应分母相同时才用舍入解释差异。若整条曲线的分母变化，先查[固定队列](#same-cohort-curve)。
+
+- [运行、核对表与恢复](../../labs/pandas-cohort-day-window/README.md#same-snapshot) · [MySQL 双连接实测](../../labs/pandas-cohort-day-window/verify_mysql.py) · [独立复算与逐行比对](../../labs/pandas-cohort-day-window/audit.py) · [支付归日与舍入](../../labs/pandas-cohort-day-window/cohort.py)。准备临时依赖和本机镜像后运行 `python3 -B labs/pandas-cohort-day-window/verify_mysql.py`。
+- 2026-12-22，macOS arm64、pandas 2.2.3 和 MySQL 8.4.13 真实联调两次。补封账前固定 8 人，补封账后新快照固定 9 人，混读两版被拦截。未覆盖跨库、逐笔归属证明或真实 BI。
 
 <a id="same-cohort-curve"></a>
 

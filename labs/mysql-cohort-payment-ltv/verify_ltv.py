@@ -11,10 +11,14 @@ from verify import interrupt, main
 SQL = Path(__file__).with_name("ltv.sql").read_text()
 
 
-def exercise(cfg, _data):
+def exercise(cfg, _data, *, docker_84=False):
     with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as cur:
         cur.execute("SELECT VERSION()")
-        assert cur.fetchone() == ("8.0.46",)
+        version = cur.fetchone()[0]
+        if docker_84:
+            assert version.startswith("8.4."), version
+        else:
+            assert version == "8.0.46", version
         cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
         assert cur.fetchone()[1]
         cur.execute("CREATE DATABASE cohort_ltv_fixture")

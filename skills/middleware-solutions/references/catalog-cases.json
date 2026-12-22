@@ -14872,5 +14872,86 @@
         "shipment-reconciliation-freshness"
       ]
     }
+  },
+  {
+    "question": "首日实收 29 分、8 个注册人，为什么 pandas 显示 3.62 分，MySQL 显示 3.63 分？",
+    "index_cues": [
+      "新客人均首日3.62与3.63舍入差异"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/cohort.py"
+    ]
+  },
+  {
+    "question": "新客 LTV 对账读完数据库，抽赏刚补封账，离线多出一个注册人怎么办？",
+    "index_cues": [
+      "新客报表查完才补封账混读"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/verify_mysql.py"
+    ]
+  },
+  {
+    "question": "商城与抽赏两笔实收都是 4 分、事件号都是 2，算新客首日要去掉一笔吗？",
+    "index_cues": [
+      "首日实收两渠道同号同额"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/cohort.py"
+    ]
+  },
+  {
+    "question": "新客付款只给了 23:59:59 没有时区，怎么从注册日跑到了第二天？",
+    "index_cues": [
+      "新客付款漏时区首日错到次日"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/cohort.py"
+    ]
+  },
+  {
+    "question": "同一批注册用户两张表人均都显示 0.00，为什么还报首日实收不同？",
+    "index_cues": [
+      "新客人均相同但实收差一分"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/audit.py"
+    ]
+  },
+  {
+    "question": "两个不同主库上的实收 LTV，已经实测跨机原子快照和生产 BI 同版了吗？",
+    "index_cues": [
+      "实收LTV双数据库跨机一致快照生产验证"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "新客报表查完才补封账混读"
+      ],
+      "scenarios": [
+        "signup-payment-ltv"
+      ]
+    }
   }
 ]

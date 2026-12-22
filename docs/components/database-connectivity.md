@@ -409,7 +409,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [注册队列留存真零与待统计](../scenarios/signup-cohort-retention.md)：按完整观察日统计精确第 N 天回访，汇总分母随留存窗口变化。见 [MySQL 实测](../../labs/mysql-cohort-retention/README.md)。两端独立交文件时另见[离线比对方案](../scenarios/signup-cohort-retention.md#two-source-retention)。小程序上线或网页停采时，按[观察日的有效来源](../scenarios/signup-cohort-retention.md#source-calendar)判断应交端。
 
-[新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖；[累计曲线固定同一批人](../scenarios/signup-payment-ltv.md#same-cohort-curve)。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。
+[新客首日消费与累计 LTV](../scenarios/signup-payment-ltv.md)：原注册人数作分母、双支付源覆盖；[累计曲线固定同一批人](../scenarios/signup-payment-ltv.md#same-cohort-curve)。见 [MySQL 实测](../../labs/mysql-cohort-payment-ltv/README.md)。 离线表和 SQL 数值不同，查[同一快照核对](../scenarios/signup-payment-ltv.md#same-snapshot)。
 
 [首日实收和按原付款归属的净额](../scenarios/signup-payment-ltv.md#first-day-net)分别展示，退款缺源或冲突不补零。[多日累计净 LTV](../scenarios/signup-payment-ltv.md#cumulative-net)补充中间缺日阻断和按付款归回跨日退款。净额待核查时，按[时间异常与累计超退](../scenarios/signup-payment-ltv.md#refund-time)在同一快照核对原单和退款明细。 若要复核已发数值，用[固定发布版](../scenarios/signup-payment-ltv.md#published-net)，不要用当前表重算旧报。
 

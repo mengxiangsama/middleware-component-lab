@@ -149,6 +149,7 @@
 | 收款日报少一天、缺日能否补零、换表恢复时清单变了 | [逐日封账与缺日拒发](../../../docs/scenarios/daily-sales-day-boundary.md#payment-coverage) | 先核对独立预定日期和修订内容。已确认零笔才补零。缺修订、跨来源重复、时区切日和退款分属不同问题。 |
 | 已识别同一笔实付，重投后总额多了、改付款人后人数错了，或更正日报换表时退出 | [支付日报重建与恢复](../../../docs/scenarios/daily-sales-day-boundary.md#payment-rebuild) | 先核权威版本，再算日期、渠道和买家集合。区分跨源配对、实际退款和回调履约。 |
 | 商城和收银台都记了一笔收款，日报多算 | [跨来源对账后再分日](../../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation) | 明确权威支付身份；不按金额去重。渠道真实扣款重复、退款和首付历史属于不同口径。 |
+| 新客首日人均差 0.01 分、商城和抽赏事件号重复，或复算时新补封账 | [实收 LTV 同批复核](../../../docs/scenarios/signup-payment-ltv.md#same-snapshot) | 先比业务日、完成标记、实际观察人数和总整数分。相同再查舍入。若含退款转查净额，若只看首次支付人数转查首付。 |
 | 新客净 LTV 偏高、退款早于付款、净额待核查但明细变了 | [原付款和退款明细](../../../docs/scenarios/signup-payment-ltv.md#refund-time) | 先分清确认时间和接收时间。按同一截止和快照核对时序与累计超退。查实际退款日看[资金日报](../../../docs/scenarios/daily-sales-day-boundary.md)，申请退款能否放行看[额度预占](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 用户改默认地址，旧发货会不会寄错、这单单独改址是否能挡旧任务 | [发货快照](../../../docs/scenarios/shipment-address-snapshot.md) | 默认不覆盖旧单；单独编辑用版本；结果未知查原引用，不推断平台能力。 |
 | 改址锁住首单，发货补扫超时或一直有新单扫不回去 | [发货补扫跳锁与回扫](../../../docs/scenarios/shipment-address-snapshot.md#bounded-sweep) | 未建意图可跳过忙单再核对当前地址版本。已领取任务超时查[租约接管](../../../docs/scenarios/shipment-task-lease-recovery.md)，已交接结果不明查[原承运引用](../../../docs/scenarios/carrier-create-unknown.md)。 |
