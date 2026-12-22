@@ -1269,6 +1269,8 @@ Meta get 返回 W/Z 与空占位；只有有效值才能用于展示。运行 [�
 
 ## Caffeine
 
+[报价刷新拒绝落后副本](../../labs/caffeine-quote-refresh-version/README.md)：比较报价版，旧版或同版冲突不刷新缓存寿命，冷读走权威端。
+
 [报价缺失短缓存](../../labs/caffeine-public-price-negative-cache/README.md)：确认无价与 HTTP 503 分开，有效 0 分不当缺价。 对[限时公开价](../scenarios/catalog-sku-price-publication.md#timed-price)，先查首次回源或已命中请求是否跨过截止点。
 
 推荐页清缓存后又显示旧价时，先查[列表发布版本和慢查询回填](../scenarios/catalog-sku-price-publication.md#price-cache)。[MySQL 与 Caffeine 联调](../../labs/mysql-sku-price-publication/README.md#price-cache)按同一快照的版本保存聚合，缓存命中仍需读主库的版本行。

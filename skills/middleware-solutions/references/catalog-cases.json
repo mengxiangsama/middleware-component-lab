@@ -15595,5 +15595,18 @@
         "pickup-reminder"
       ]
     }
+  },
+  {
+    "question": "Caffeine 已经读到新版商品价，后台刷新命中慢副本后变回旧价，怎么避免还顺便把旧价续期？",
+    "index_cues": [
+      "Caffeine刷新读慢副本报价倒退且不延长旧值"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-quote-refresh-version/README.md",
+      "labs/caffeine-quote-refresh-version/Verify.java"
+    ]
   }
 ]

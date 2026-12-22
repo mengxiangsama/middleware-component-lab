@@ -114,3 +114,11 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 - [列表入口与批量加载](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) · [建表、改价、竞争与恢复](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java) · [依赖与结果表](../../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。从仓库根执行 `./mvnw -B -ntp -f labs/caffeine-bulk-product-prices/pom.xml clean test`。
 - 2026-12-22 在 macOS 26.5 arm64 用 OpenJDK 17.0.16、21.0.5，Caffeine 3.3.1 和 H2 2.5.252 实测。读者等待发布事务，提交后为 5900、6200，回滚后为 4900、5200。连续两次切版时停显，新请求恢复。撤价、合法零分和缺行可区分。版本丢失或明细查询失败不交付半页。
 - 每次都需读版本，批量补价会争同一行锁。仅验单目录、单 JVM、多连接与合成数据，未验跨分片、多个应用进程或生产列表。访客权益不同要另看[会员价与排序](box-list-price-view.md)。
+
+<a id="refresh-source-version"></a>
+
+## 最新报价已读到，下一次缓存刷新为什么降回旧价？
+
+**解决什么问题？** 刷新读到落后副本，正常返回的 ¥149 覆盖已知新版 ¥219。用返回是否成功做门禁还不够。
+
+**建议怎么使用？** 对同一范围验证发布代次：低版或同版内容冲突拒绝刷新，不延长旧值的缓存期限；过期冷读必须走权威端或验证可信的版本下限。业务绝对截止还要独立校验。 [Caffeine 实测](../../labs/caffeine-quote-refresh-version/README.md) · [最小 loader](../../labs/caffeine-quote-refresh-version/Verify.java)。只测单 JVM 和模拟来源，不代表复制、并发发布或锁价。
