@@ -8055,3 +8055,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，Commons CSV 1.14.1、Commons IO 2.22.0、Commons Codec 1.19.0。从 Maven Central 下载到本轮目录。用 `java -jar ecj-3.39.0.jar -source 17 -target 17 -proc:none -encoding UTF-8 -cp <本轮JAR> -d <输出目录> <主类和测试源码>` 编译、复制测试资源，再用 `org.junit.platform.console.ConsoleLauncher execute --select-class io.github.middlewarelab.shipmentcsv.ShipmentImportTest`（JUnit Platform 1.12.2、同一 classpath）分别跑旧实现和修正实现。此轮未启动 Maven。参考 [Apache Commons CSV](https://commons.apache.org/proper/commons-csv/apidocs/index.html)、[Java 官方 CharsetDecoder](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/charset/CharsetDecoder.html)。
 - 结果：旧实现 4/5 通过，未识别后段坏字节；严格解码后 5/5 通过，拒绝整批，保留合法编码的替代字符，正常两单仍合计 0.30。未连接实际账单和数据库。Skill 格式、发现和目录验证通过（67 个场景、1596 个用例）。
 - 清理：删除本轮 5 个依赖 JAR、编译结果及测试文件；未新增仓库 JAR，未安装 Docker、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7a8ea2c9f0116b9c2d78955c75ef85a0be1fa712)。
+
+## 2026-12-23 01:30（北京时间，Mac）· 两笔结算共用 HTTP/2，代理怎样只停旧询价？
+
+- 原有直连 HTTP/2 和 NGINX HTTP/1.1 分别验证了取消，缺少共享连接经代理后的证据。补齐[结算运费三跳方案](scenarios/carrier-quote-deadline.md#http2-proxy)，在 [Go 反向代理](../labs/go-errgroup-warehouse-cancel/quote_proxy.go)按请求派生期限，区分转发错误和上游响应。见[接入及完整日志](../labs/go-errgroup-warehouse-cancel/README.md#http2-proxy)与[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1a017efa9f38c6d006a3bce2e049130651403d4d)。
+- 2026-12-23，macOS 26.5 arm64、Go 1.26.11、x/sync v0.25.0。运行 `go -C labs/go-errgroup-warehouse-cancel test -race -count=6 -timeout=50s -run '^TestHTTP2QuoteProxy' .`。[七组断言](../labs/go-errgroup-warehouse-cancel/http2_proxy_test.go)各重复六次通过。买家取消、三种 504 和两种 502 下，代理、结算、仓库三端各接收 3、3、6 次请求且各一条 TLS h2 连接，另一笔 10100 分、重查 5300 分。另验 200 后正文复制超时，已收到完整 JSON 字节仍因读失败拒收，重查成功。
+- 带 nginx 标签的 vet 和全模块竞态回归通过，含直连和 Node.js 22.16.0、NGINX 1.28.0 的 HTTP/1.1 对照。六种错误副本均触发预期断言。只用了单机回环和合成运费，未测 NGINX HTTP/2、浏览器关页、多级代理或计费。
+- Skill 格式、链接、67 个场景和 1602 条标注用例通过。演练五个代理询价问题，抽查直连取消、面单下载与运单查原单，排除取消后必定免计费的误判。未安装或调用客户端。
+- 测试与代理进程已退出，工具链、隔离缓存、源码包、构建产物和错误对照已清理。系统曾占用临时目录，空目录复核结果记入本机活动记录。未创建 Docker 资源。独立检出待远端核实后清理。
