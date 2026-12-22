@@ -14084,5 +14084,105 @@
         "catalog-sku-price-publication"
       ]
     }
+  },
+  {
+    "question": "一位买家在 App 和网页各付款一次，销售日报全站人数能加渠道小计吗？",
+    "index_cues": [
+      "支付日报分渠道买家不能相加"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/report.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify.py"
+    ]
+  },
+  {
+    "question": "看板只选今天一行，为什么近七日付款人数只剩今天的买家？",
+    "index_cues": [
+      "销售看板只选一天仍需回看六天"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_rolling.py"
+    ]
+  },
+  {
+    "question": "同一人一天买两单，近七天复购买家该算几人？",
+    "index_cues": [
+      "七日同日多单和跨日复购"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_rolling.py"
+    ]
+  },
+  {
+    "question": "没有交易的那天没交封账单，近七日买家数能直接补零吗？",
+    "index_cues": [
+      "七日买家缺报只停受影响窗口"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_rolling.py"
+    ]
+  },
+  {
+    "question": "支付笔数和金额都没变，改了付款会员为什么过去七日复购少了？",
+    "index_cues": [
+      "付款人更正七日买家人数变化"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_rolling.py"
+    ]
+  },
+  {
+    "question": "近七天游客付款和未知渠道的订单算不算买家？",
+    "index_cues": [
+      "滚动买家游客金额和未知渠道"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/rolling.sql",
+      "labs/duckdb-distinct-buyer-rollup/verify_rolling.py"
+    ]
+  },
+  {
+    "question": "已实测全额退款后回溯剔除净额归零会员并重算七日复购吗？",
+    "index_cues": [
+      "退款净额转零后滚动七日买家剔除"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "七日同日多单和跨日复购"
+      ],
+      "scenarios": [
+        "daily-sales-day-boundary"
+      ]
+    }
   }
 ]

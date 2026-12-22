@@ -11,6 +11,7 @@
 | MySQL 毫秒资金事实：按收款与退款各自的生效日 | 已能取得可信生效时间，且要区分毛收款、退款和下单金额；缺时间需对账 | [收款与退款发生日实测](../../labs/mysql-daily-sales-range/README.md#movement-clock) · [资金日报 SQL](../../labs/mysql-daily-sales-range/movement.sql) |
 | ClickHouse：增量聚合＋合并状态 | 看板重复聚合大量明细；适合每笔只进一次、不会更正且回填边界明确的场景 | [ClickHouse/chDB 支付汇总](../../labs/clickhouse-payment-rollup/README.md)，独立实测，不是 MySQL→ClickHouse 联调 |
 | ClickHouse 可更正支付日报 | 有权威版本、数据量允许整批重算且看板读得多 | [按支付身份重建](#payment-rebuild) · [漏日时保留上版](#payment-coverage)，单发布者 |
+| DuckDB 按渠道或滚动七日统计买家 | 订单已归日，离线核对重复购买。滚动查询需要前六天资料和独立封账，不能加各日去重人数 | [同日多单、跨日复购与缺报](#rolling-buyers) |
 
 ## 接入顺序
 
@@ -91,3 +92,14 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 **建议怎么使用？** 同机运行时用同一个稳定文件锁，覆盖读取计划、校验、换表和验 UUID。未完成的原批先带原清单恢复；新批等待，已发布的批重试不交换。换表只保证名字切换原子，不替代发布者互斥。不同主机另验协调方案。
 
 `sh labs/clickhouse-payment-rollup/verify-publishers.sh` 在 2026-12-21 用 ClickHouse Server 22.8.5.29 实测：计划后强停保留 1200 分，恢复原批为 1500；撤销后换表强停保持 0，旧批不换回。[依赖、流程、验证范围](../../labs/clickhouse-payment-rollup/README.md#host-publishers) · [独立进程断言](../../labs/clickhouse-payment-rollup/verify_publishers.py)。未验跨机互斥、服务端崩溃和真实支付渠道。
+
+<a id="rolling-buyers"></a>
+## 今天往前七天，买过的人有多少，回来再买的有多少？
+
+**解决什么业务问题？** 会员跨日、跨渠道付款，各日人数和各渠道人数相加都会重复。同日两单算多次购买，但只贡献一个付款日。若只提取今天的明细，又会漏掉前六天的购买记录。
+
+**建议怎么使用？** 在已有唯一订单、会员身份和北京付款日的离线报表中，把展示日作为窗口截止日。先向前取足六天，按每个截止日和会员分别数订单数、不同付款日数。业务要求隔日再买时看至少两天，允许同日多单时看至少两单。游客可贡献金额和订单，不能当成已知会员。要找历史上首次付款的会员，另查[首次付费](first-payment-cohort.md)。
+
+- **日内按渠道拆分**可用 [DuckDB 渠道与总计 SQL](../../labs/duckdb-distinct-buyer-rollup/report.sql) 和[原例断言](../../labs/duckdb-distinct-buyer-rollup/verify.py)。未知渠道和全站总计用分组标识区分。原例 2026-12-05 在 Debian 13 x86_64、Python 3.12.16、DuckDB 1.4.4 验证，渠道小计人数之和 4，全站 3。原例不校验封账。
+- **连续七个业务日**用[表结构](../../labs/duckdb-distinct-buyer-rollup/rolling-schema.sql)、[逐窗查询](../../labs/duckdb-distinct-buyer-rollup/rolling.sql)和[覆盖与更正断言](../../labs/duckdb-distinct-buyer-rollup/verify_rolling.py)。独立封账与逐单核对通过才显示数字。缺报时受影响窗口返回待核日期，补齐后重算。先处理[重投与更正](#payment-rebuild)，不要把修订明细直接计作新订单。
+- 仓库根目录运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling`。[依赖、接入与核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#rolling-buyers) · [脚本](../../labs/duckdb-distinct-buyer-rollup/verify.sh)。2026-12-22 在 macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 复跑原例并实测另一组滚动数据。12 月 7 日截止有 3 位买家，2 位至少两单，1 位跨日复购。等额改买家获批后分别为 4、1、0。未验退款净额、真实封账或跨库联调。

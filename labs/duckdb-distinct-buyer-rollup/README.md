@@ -2,6 +2,8 @@
 
 ## 解决什么问题，怎么使用
 
+若要查询近七天买家和复购，见[跨日去重与封账](#rolling-buyers)。
+
 同一会员一天里在 App 和网页各完成一笔付款，单渠道都应算一人，但全站只算一人。直接将渠道人数相加会把该会员算两次。用 DuckDB 的 `GROUPING SETS ((channel), ())` 让渠道行与总计行分别从原始订单去重，再用 `GROUPING_ID(channel)` 区分真实未知渠道和总计行。
 
 准备 Python 3.11+、pip 和可下载 DuckDB 1.4.4 wheel 的网络，从仓库根目录执行：
@@ -31,3 +33,53 @@ sh labs/duckdb-distinct-buyer-rollup/verify.sh
 渠道会员数之和 4，全站真实 3；订单和金额则可加。测试排除待支付、限制日期，并对空日期断言。只测本机合成数据，未连接实际支付、看板或文件存储，不保证生产性能或采集完整性。
 
 [DuckDB GROUPING SETS 官方示例](https://duckdb.org/docs/lts/sql/query_syntax/grouping_sets) · [DuckDB 1.4.4 官方仓库](https://github.com/duckdb/duckdb/tree/v1.4.4)
+
+<a id="rolling-buyers"></a>
+## 看板只选 12 月 7 日，过去七天有几位买家、几位复购？
+
+**解决什么业务问题？** A 在 1 日和 7 日各付一单，B 在 2 日分两次付款，C 在 4 日买了一次。另有一笔游客付款。每天的登录买家数相加得 4，按渠道分别去重后相加得 5，全站这七天实际只有 3 位登录买家。按订单数判断有 2 人买过至少两单，按付款日期判断只有 A 在不同日回来买过。
+
+**建议怎么使用？** 先确认“复购”按订单还是按自然日计算。离线看板需要每天一行时，用[滚动查询](rolling.sql)分别返回两个指标。每个截止日 D 含当天和前六个业务日。在报表层筛选输出日期，不要先把明细截成屏幕上那几天。只需要某一天各渠道的小计时，用上面的 [report.sql](report.sql)，不用展开七天。
+
+### 接入报表
+
+1. 在支付事实完成[身份核对与修订处理](../../docs/scenarios/daily-sales-day-boundary.md#payment-source-reconciliation)后接入。[表结构](rolling-schema.sql)假定一个业务范围、一种币种、一单一行，`order_id` 全局唯一。只统计状态为 `PAID`、实付整数分为正的订单。`paid_day` 已按付款生效时刻归为北京时间日期。会员编号用已统一的文本键，未登录传 SQL NULL。游客只贡献订单和金额，未知渠道的登录会员仍计入全站。
+2. 独立对账方提供逐日封账单 `day_seal` 和批准的逐单清单 `approved_paid`。零笔日也要交一条笔数为 0 的封账单。按订单号与付款日双向核对，比较会员、渠道、实付分和批准笔数。不能从待检表反查一份清单充当独立证据。
+3. 将首尾两个展示日按顺序绑定到 SQL，两端均包含。若展示 7 至 17 日，输入需覆盖 1 至 17 日。先读 `pending_days`。列表非空时，该行五个指标全部为 NULL，展示待核日期。列表为空且七天确无支付才显示全零。
+4. 按截止日和会员归组。每单计入 `paid_orders` 和 `paid_cents`。每个非空会员计一次 `buyers`，至少两单计一次 `multi_order_buyers`，至少两个付款日计一次 `repeat_day_buyers`。跨渠道也只认同一个会员键。
+
+```python
+# db 已接入上述三张表，工作目录为本实验目录。
+from datetime import date
+from pathlib import Path
+
+sql = Path("rolling.sql").read_text(encoding="utf-8")
+rows = db.execute(sql, [date(2026, 12, 7), date(2026, 12, 17)]).fetchall()
+```
+
+### 更正、补交与恢复
+
+- 某日缺报或不一致，只有包含那天的窗口待核。补齐后可重跑相同查询。修改 D 日的一笔付款时，复核 D 至 D+6 各行。付款跨天移动时，旧日和新日各自影响的范围取并集。
+- 先拿到批准更正，再用同库事务更新相关事实和核对资料。写入失败先回滚，重试前核对已提交内容。查询只读，重跑不会累加。主键会拒绝重复订单，不能把同号不同内容盲目当作成功。
+- 每笔付款最多参与七个输出日，核对还需保留逐单清单。只看一天时成本高于直接查当日。大表、多发布者或需要保存历史版本时另评估[重建与发布](../../docs/scenarios/daily-sales-day-boundary.md#payment-rebuild)。
+
+### 复现和核对
+
+仓库根目录使用 Python 3.11+、pip 和可下载 [DuckDB 1.4.4](requirements.txt) 的网络。下列命令会先回归原渠道日汇总，再跑独立的滚动样本。
+
+```sh
+sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling
+```
+
+| 截止日或变更 | 订单 | 实付分 | 登录买家 | 至少两单 | 至少两天 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12 月 7 日 | 6 | 850 | 3 | 2 | 1 |
+| 12 月 8 日，1 日移出窗口 | 5 | 750 | 3 | 1 | 0 |
+| 12 月 14 日，七天均封账且无付款 | 0 | 0 | 0 | 0 | 0 |
+| 7 日的 A 改为 D，核准后再查 7 日 | 6 | 850 | 4 | 1 | 0 |
+
+**2026-12-22 实测**　macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。[验证代码](verify_rolling.py)只展示 7 至 17 日。删除 5 日零笔封账单后，7 至 11 日全部待核，12 日不受影响，补交即恢复。另验错人、跨日移动、事实与批准清单同时少一单等 9 组异常与回滚。更正事务提交前，第二个连接两次读到原结果，提交后读到新结果。固定种子生成的 179 单按 44 个跨年窗口逐行与 Python 直接扫描结果比对通过。
+
+合成资料，真实内存库。没有验证上游封账可信度、两侧与封账笔数同时出错、跨进程发布、退款后净额重算、生产性能或持久化恢复。本例不判断历史首购。
+
+[DuckDB 1.4 日期序列](https://duckdb.org/docs/1.4/sql/functions/list.html) · [聚合、去重与 FILTER](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)
