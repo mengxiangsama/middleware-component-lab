@@ -7883,3 +7883,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、JDK 17.0.16 与 21.0.5、Maven 3.9.11、Quartz 2.5.2、Connector/J 8.4.0、MySQL 8.4.13、Python 3.13.7 和 PyMySQL 1.1.2。用 `python3 -B labs/quartz-holiday-calendar/verify_mysql.py` 分别在 UTC 和洛杉矶 JVM 时区联调，均为 3 项通过、0 跳过。周六缺回执变为未扫 1 票，周二仍为 0。实测截止前一微秒、错误排班、旧版本、缺输入、冲突、回滚和并发重放。固定窗口计算计划，真实启动即时 Job，未验跨日等待、进程重启、生产仓历与监控。
 - 单独运行 Maven 模块的两个计划测试通过，数据库测试按设计跳过。两份故障副本分别漏补班和接受未知日期，断言均能识别。Skill 文件头、链接、64 个场景与 1500 条标注用例通过。推送前保留并发的 Camel 更新，重验合并后的目录、链接和检索，联调代码与依赖文件未变。演练五个补班问题、逐班回执、到期关单和发货租约，未安装或调用客户端。
 - 已核对三个隔离 MySQL 容器移除，清理驱动、构建输出、故障副本和独立依赖目录。复用原镜像，未动共享缓存。推送、CI 与检出清理另记本机活动记录。
+
+## 2026-12-22 14:30（北京时间，Mac）· 新客首日人均，离线 3.62 分和 MySQL 3.63 分差在哪里？
+
+- [场景选择](scenarios/signup-payment-ltv.md#same-snapshot) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d7758a26ed1ba552b69f592155d68976b3c17705) · [运行与证据](../labs/pandas-cohort-day-window/README.md#same-snapshot)。两份旧样本均为 7 人 9 分，付款人数却不同。本轮用同一快照复核注册、两路实收与封账，先比原始金额和分母，再用整数商余数明确展示取舍。
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6、PyMySQL 1.1.2、MySQL 8.4.13。执行 `python3 -B labs/pandas-cohort-day-window/verify_mysql.py`，两次新实例均通过。29/8 按取偶显示 3.62，按本例 SQL 显示 3.63。另一连接补封账时拦截两个版本混读，原快照保持 8 人，新快照 9 人。涵盖两路同号、缺报与完整零值。未验证逐笔归属、跨库和真实 BI，未重跑原生 8.0.46。
+- 离线 9 项单测通过。五份故障副本分别错在舍入、时间偏移、累计溢出、只比人均、当天提前出数，均被检出。Skill 文件头、链接、64 个场景与 1506 条标注用例通过。演练五个实收问题，复查净额、首付和留存，未安装或调用客户端。
+- 三个本轮 MySQL 容器和临时依赖均已清理，复用本机镜像。推送、CI 和独立检出清理另记本机活动记录。
