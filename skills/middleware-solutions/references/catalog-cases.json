@@ -15694,5 +15694,18 @@
         "shipment-success-ratio"
       ]
     }
+  },
+  {
+    "question": "Valkey 跟踪连接断过后重连，商品价格为何还是旧的，失效通知会补发吗？",
+    "index_cues": [
+      "Valkey客户端价格追踪断线重连仍旧价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/valkey-tracking-reconnect-price/README.md",
+      "labs/valkey-tracking-reconnect-price/check.py"
+    ]
   }
 ]

@@ -122,3 +122,11 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 **解决什么问题？** 刷新读到落后副本，正常返回的 ¥149 覆盖已知新版 ¥219。用返回是否成功做门禁还不够。
 
 **建议怎么使用？** 对同一范围验证发布代次：低版或同版内容冲突拒绝刷新，不延长旧值的缓存期限；过期冷读必须走权威端或验证可信的版本下限。业务绝对截止还要独立校验。 [Caffeine 实测](../../labs/caffeine-quote-refresh-version/README.md) · [最小 loader](../../labs/caffeine-quote-refresh-version/Verify.java)。只测单 JVM 和模拟来源，不代表复制、并发发布或锁价。
+
+<a id="tracking-reconnect"></a>
+
+## Valkey 已改价，追踪连接断过以后为什么还命中旧价？
+
+**解决什么问题？** 断线期间没有失效推送，重连也不补过去的通知。若本地值留存，Valkey 为 ¥219 时应用仍可能命中 ¥199。
+
+**建议怎么使用？** 发现失效通道断开就停止本地命中并清空关联缓存，重新启用追踪后再回填；恢复前按业务要求直读或标不可用。 [Valkey RESP3 实测](../../labs/valkey-tracking-reconnect-price/README.md) · [实际断线及 push 断言](../../labs/valkey-tracking-reconnect-price/check.py)。只测单节点、明确断线和顺序恢复；不保证网络静默失联检测、并发回填或生产驱动。

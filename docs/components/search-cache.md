@@ -1224,6 +1224,8 @@ test ! -e "$lab_dir"
 
 ## Valkey
 
+[价格追踪失联与重新预热](../../labs/valkey-tracking-reconnect-price/README.md)：失效推送不补发，重连先清缓存再开启追踪。
+
 - Valkey 提供共享内存键值服务。用支持目标拓扑的客户端或 `valkey-cli` 连到测试实例，从 `PING`、`SET`、`GET` 和 `TTL` 验证基本读写和过期，再测试应用实际使用的脚本、数据类型和命令。[命令参考](https://valkey.io/commands/)
 - Redis 迁移到 Valkey 前按版本核对 RESP、命令、脚本、模块及 RDB/AOF 格式。异步复制切换时有数据丢失窗口，验证存量键值、TTL、持久化恢复和故障转移后的读写。[Valkey 迁移指南](https://valkey.io/topics/migration/) · [Valkey 复制](https://valkey.io/topics/replication/)
 
