@@ -262,7 +262,7 @@ assert search_titles(db, "charger") == [(102, "desk charger")]
 assert search_titles(db, "lamp") == []
 ```
 
-4. 导入任务给 [import_supplier](supplier_titles.py) 传入**同一来源**的一批完整状态。复用[批内校验](versioned_titles.py)和[写事务、UPSERT、搜索](product_titles.py)。每个商品取这一来源批内最高版，低版返回 `STALE`，同版同文返回 `REPLAY`。当前供稿方的新版本返回 `OWNER`，同时更新主表和触发器维护的索引。其他来源返回 `CANDIDATE`，只更新候选。没有登记的组合、同批或与当前版本同号异文、主表与供稿不符均拒绝整批。只留各家最新状态，无法比对所有历史异文。
+4. 导入任务给 [import_supplier](supplier_titles.py) 传入**同一来源**的一批完整状态。复用[批内校验](versioned_titles.py)和[写事务与搜索](product_titles.py)。每个商品取这一来源批内最高版，低版返回 `STALE`，同版同文返回 `REPLAY`。当前供稿方的新版本返回 `OWNER`，同时更新主表和触发器维护的索引。其他来源返回 `CANDIDATE`，只更新候选。没有登记的组合、同批或与当前版本同号异文、主表与供稿不符均拒绝整批。只留各家最新状态，无法比对所有历史异文。
 5. 切换时把 [preview](supplier_titles.py) 返回的商品、当前归属代次、双方 ID、版本和标题作为一份审核记录。业务服务核实权限并保留原记录。通过后交给 `transfer`，在 `BEGIN IMMEDIATE` 内重读核对，再一起切换归属和搜索标题。即使新旧标题一样，代次也要增加。示例没有实现审批系统。
 
 ### 故障处理与验收
@@ -273,7 +273,7 @@ assert search_titles(db, "lamp") == []
 | 两方任一版本变化、候选已删或切走再切回 | 拒绝旧审核记录。核对当前状态，确实还要切换时重新审批。不要在重试时悄悄重新生成审核记录 |
 | 写入或提交报 `SQLITE_BUSY` | 结束冲突事务。确认当前操作已回滚后，原批次或原审核记录做有界重试，由入口重新比较 |
 | 提交结果未知、重复请求 | 新连接核对归属、代次、来源行与实际搜索。重复切换会被拒绝，不会再推进代次。没有任务回执，不能仅凭现状判断具体由谁操作 |
-| 旧路径或绕过入口的 SQL | 已启用多源归属的库拒绝本版普通和单源入口。多源库的历史程序和直接 SQL 仍可能绕过约束，须停用或限制文件写权限。出现差异时暂停写入，核对来源后恢复主表，再核对 FTS5 |
+| 旧路径或绕过入口的 SQL | 已启用多源归属的库拒绝本版普通和单源入口。旧多源库先[离线升级并拦截旧写入](#supplier-guards)，限制文件写权限。出现差异时暂停写入，核对来源后恢复主表，再核对 FTS5 |
 
 在同一个读快照核对归属和实际标题，再核对关键词的命中 ID。完整性检查在空闲写连接执行。只检查词项不能证明供稿选择正确。
 
@@ -307,6 +307,59 @@ PASS busy COMMIT: owner, generation and index rolled back; retry adapter=[101], 
 ```
 
 合成商品和审核记录，未接生产写入、真实鉴权、自动选源、跨设备复制或供稿源重新编号。未验证多源 WAL 竞争与在线迁移。官方说明与示例见 [事务与提交繁忙](https://www.sqlite.org/lang_transaction.html) · [外键](https://www.sqlite.org/foreignkeys.html) · [UPSERT](https://www.sqlite.org/lang_upsert.html) · [FTS5 外部内容与完整性检查](https://www.sqlite.org/fts5.html) · [3.51.3 外部表测试](https://github.com/sqlite/sqlite/blob/version-3.51.3/ext/fts5/test/fts5content.test) · [锁竞争测试](https://github.com/sqlite/sqlite/blob/version-3.51.3/test/lock.test) · [3.51.3 发行说明与源码摘要](https://www.sqlite.org/releaselog/3_51_3.html) · [Python 事务控制](https://docs.python.org/3.13/library/sqlite3.html)。返回[商品标题搜索](../../docs/scenarios/product-title-search.md#supplier-authority)。
+
+<a id="supplier-guards"></a>
+
+## 切换了供稿方，旧导入任务却把搜索标题改回去了
+
+**解决什么业务问题？** 商品 101 已从甲交给乙，搜索应命中乙的 `compact adapter`。旧连接仍能直接把 `products` 改成甲的 `USB charger`。索引跟着改，连 `rank=1` 校验也能通过。这个检查只比对主表和索引，无法证明标题来自获批的供稿方。
+
+**建议怎么使用？** 先停用旧任务并限制目录文件的写权限。若多源目录还有漏掉的旧客户端，在同一个 SQLite 文件中安装持久触发器，拒绝与当前供稿不一致的商品变更。多家正常投稿仍走[审核和供稿切换](#supplier-authority)。只有一套全局版本时用[单源保护](#version-guards)。若主表本来就对、只有索引错，先按[外部内容核对与重建](#fts-import-repair)处理。
+
+### 接入与恢复
+
+1. 限上节的 [products 和索引结构](index.sql)及[多源表](supplier_titles.sql)。新库在 `initialize_suppliers` 事务内自动安装。旧多源库先停写，备份并在副本上核实表结构、原有 FTS5 触发器及独立的供稿和审批导出。需要所有已登记来源的最新完整状态，含未采用的候选和删除版本，还需要每件商品的当前供稿方及审批代次。不能从待修库反推可信输入，不能在旧库重跑初始化把代次归一。
+2. 维护入口调用 [upgrade_suppliers](supplier_titles.py)。下例对应[测试](verify_supplier_guards.py)中已经切到乙的旧文件，`db` 是空闲的 `sqlite3` 连接，`isolation_level=None`。示例只展示导出格式。实际接入应使用同一截止点的可信数据。
+
+```python
+from supplier_titles import upgrade_suppliers
+
+db.execute("PRAGMA foreign_keys=ON")
+snapshot = [
+    (101, 10, 900, "PUT", "USB charger"), (101, 20, 1, "PUT", "compact adapter"),
+    (102, 10, 2, "PUT", "desk charger"),
+    (103, 20, 4, "DELETE", None), (103, 10, 99, "PUT", "unused camera"),
+]
+upgrade_suppliers(db, snapshot, [(101, 20, 2), (102, 10, 1), (103, 20, 1)])
+```
+
+3. 在 `BEGIN IMMEDIATE` 内比对全部来源、归属、外键、可见行与外部内容索引，随后补装缺失的保护。重复执行相同核对不会增加规则或推进代次。同名定义改变时停止，导入和交接也会检查定义。若缺快照、代次不符或主表已错，保持停写，按可信导出和备份恢复，在副本上重新对账。仅索引错时才能直接用 [rebuild_index](product_titles.py) 后重试。提交遇到 `SQLITE_BUSY` 时写入封装回滚，等读事务释放后有限重试。提交结果未知先重开核查。
+4. 线上写入端只给 [import_supplier 和 transfer](supplier_titles.py) 传入已鉴权的供稿或审批。它们持写锁先更新来源或归属，再按商品是否存在选择更新或插入。旧程序往已有 ID 插入时提前拒绝，含同值替换和 UPSERT，防止替换隐式删除旧行。插入完成后按实际 ID 核对，未指定 ID 时不能依赖插入前的行号。更新禁止换 ID，标题按二进制比较。删除要求当前供稿有明确删除状态。候选不能代替已删除的供稿。合法的同值更新仍可通过。
+5. 旧连接收到 `SQLITE_CONSTRAINT_TRIGGER` 应撤销整批，隔离旧任务并追查来源。`RAISE(ABORT)` 只撤销当前语句，测试也核实了显式事务仍打开。不能靠重试旧 SQL 或关闭递归触发器解决。外部审批、供应商鉴权、直接改供稿表或索引、禁用触发器、改结构和文件写权限需要另行控制。
+
+### 复现与核对
+
+在仓库根目录运行，使用支持 FTS5 的 Python 3.11+ 自带 sqlite3，无需外部服务。先核对[交接与删除回归](verify_suppliers.py)，再运行[旧写入与升级测试](verify_supplier_guards.py)。
+
+```sh
+python3 -B labs/sqlite-fts5-product-index/verify_suppliers.py
+python3 -B labs/sqlite-fts5-product-index/verify_supplier_guards.py
+```
+
+旧库反例中 `adapter` 为空。恢复后对照上节查询，应看到 101 归 20、代次 2、版本 1，`adapter=[101]`、`charger=[102]`。测试核对每次拒绝后的供稿、归属、主表、六组搜索和外部内容完整性。乙第 2 版删除后 101 消失，第 3 版明确恢复后只有 101 命中 `speaker`。
+
+2026-12-23，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4，临时文件、DELETE 日志模式。两次运行得到相同结果。
+
+```text
+SQLite supplier guards 3.50.4
+PASS fresh: 10 legacy statements x recursive OFF/ON blocked; owner delete, restore speaker=[101]
+PASS unguarded: rank=1 OK but charger=[101,102], adapter=[]; refused upgrade
+PASS upgrade: verified snapshot and index; busy COMMIT 0 guards, retry 4; old connection blocked
+PASS upgraded: 10 legacy statements x recursive OFF/ON blocked; owner delete, restore speaker=[101]
+PASS altered trigger: transfer and upgrade refused, generation=2
+```
+
+仅用合成数据和同机独立连接，包含升级前打开的写连接。未接实际供应商，未验证在线迁移、WAL、掉电、跨机或大库性能。参阅 SQLite [触发器和 RAISE](https://www.sqlite.org/lang_createtrigger.html)、[替换和冲突处理](https://www.sqlite.org/lang_conflict.html)、[事务](https://www.sqlite.org/lang_transaction.html)及 [FTS5 外部内容检查](https://www.sqlite.org/fts5.html)。
 
 <a id="bounded-search-export"></a>
 

@@ -100,8 +100,23 @@ def cutover(path):
         assert state(db) == before
         assert not db.execute("SELECT name FROM sqlite_schema WHERE name='product_title_versions'").fetchall()
         print("PASS mode: plain and single-source imports refused, both initialization orders fenced")
-        db.execute(UPSERT, LATEST)  # Bypass all entry points. An FTS check alone cannot detect this.
+        with expect_sql_error("SQLITE_CONSTRAINT_TRIGGER"):
+            db.execute(UPSERT, LATEST)
+        assert state(db) == before
+        # Inject drift only in this test file. Restore the rules before testing
+        # the application checks so a missing rule cannot mask a bad title.
+        rules = db.execute(
+            "SELECT name,sql FROM sqlite_schema WHERE type='trigger' AND name GLOB 'supplier_guard_*'"
+        ).fetchall()
+        assert len(rules) == 4
+        for name, _ in rules:
+            db.execute("DROP TRIGGER " + name)
+        db.execute(UPSERT, LATEST)
+        for _, sql in rules:
+            db.execute(sql)
         db.execute(CHECK)
+        with rejects(BaselineMismatch):
+            preview(db, 101, B)
         with rejects(BaselineMismatch):
             transfer(db, review)
         with rejects(BaselineMismatch):

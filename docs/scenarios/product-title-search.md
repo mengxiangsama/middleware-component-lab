@@ -77,6 +77,16 @@ python3 -B labs/sqlite-fts5-product-index/verify_import.py
 
 2026-12-16，Mac ARM64、SQLite 3.50.4 和 3.51.3。切换后 `adapter=[101]`、`charger=[102]`，甲的第 901 版不能覆盖乙。验证了删除后重建、同名升版、切走再切回、整批回滚和提交繁忙。限本地文件库和合成数据，未实测供应商接口、审批系统或跨机同步。
 
+<a id="supplier-guards"></a>
+
+## 已经切换供应商，旧程序还能把商品标题写回去怎么办？
+
+**解决什么业务问题？** 商品归乙供稿后，旧连接直接改回甲的标题，主表与搜索结果一起错，索引检查却能通过。若只是甲继续正常投稿，先核对[供稿归属和审批代次](#supplier-authority)。若只有一套来源编号，选择[单源保护](#version-guards)。
+
+**建议怎么使用？** 共用 SQLite 文件的多源目录应先停旧写入、备份，用各家最新完整状态和审批记录离线核对，再用[升级入口与四个触发器](../../labs/sqlite-fts5-product-index/supplier_titles.py)约束商品表。新库初始化自动安装。已有 ID 的替换写、错供稿改名、改号、无删除依据的下架或旧标题复活会被拒绝。正常导入和交接先维护供稿状态，再同步主表和 FTS5。没有可信快照时暂停升级，仅重建索引无法纠正供稿归属。不能据此鉴别供应商身份。
+
+运行 `python3 -B labs/sqlite-fts5-product-index/verify_supplier_guards.py`，见[独立连接断言](../../labs/sqlite-fts5-product-index/verify_supplier_guards.py)和[输入、失败处理与实测输出](../../labs/sqlite-fts5-product-index/README.md#supplier-guards)。2026-12-23，Mac arm64、SQLite 3.50.4。新库和旧库升级后，递归触发器开、关各拦截 10 种旧写，`adapter=[101]`、`charger=[102]`。升级提交繁忙回滚到 0 条保护，重试为 4 条。当前供稿方仍可删除并重新上架。限同机合成数据，未测在线迁移、改表权限或外部审批服务。
+
 <a id="category-aliases"></a>
 
 ## 搜「充电宝」怎样同时找到「移动电源」，又不把保护套一起带出来？

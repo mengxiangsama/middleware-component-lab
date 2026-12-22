@@ -24,6 +24,7 @@
 | 版本表保留了新标题或删除记录，老工具却能改回去，升级商品库还遇到写锁 | [单源目录阻止旧程序写回](../../../docs/scenarios/product-title-search.md#version-guards) | 比较版本表、主表、搜索命中。主表也被写错时先核实来源。限离线切换，不能保证有权限的程序无法关掉触发器。 |
 | 商品旧改名覆盖新标题、删除后又被旧批次搜出、同版改名冲突 | [商品标题按来源版本导入](../../../docs/scenarios/product-title-search.md#source-revision) | 核对来源、主表与搜索结果。单一来源的完整状态按商品比较版本，删除仍保留版本。不同供应商的编号没有统一顺序时无法直接比较。 |
 | 多个供应商各自编号，换供稿方后旧标题又被搜到，或想确认删除会否回退 | [按商品选择供稿方](../../../docs/scenarios/product-title-search.md#supplier-authority) | 版本只在同一商品同一家内比较。按原审批核对供稿方、代次和双方版本。未指定归属时无法靠编号推断全局新旧。 |
+| 换供稿后旧工具直接改回商品标题，或旧连接重新插入下架商品 | [多源目录旧写入保护](../../../docs/scenarios/product-title-search.md#supplier-guards) | 比对供稿与审批导出、主表和索引。核实旧库已升级，检查提交繁忙回滚。单源版本库另走单源保护。 |
 | 合成活动分三次翻页，候选更换、下架或清理过期版本 | [首屏有序 ID 与跨请求读取](../../../docs/scenarios/activity-candidate-filter.md#activity-snapshot) | 需要同一版总数和顺序时按版本读。仅冻结 ID，参与前重新核对。普通创建每次生成新版本。 |
 | 合成活动首次 POST 未拿到版本号、重复点击、同键等锁过期 | [首次创建回执](../../../docs/scenarios/activity-candidate-filter.md#activity-first-page-receipt) | 先问首次创建是否已带键并写回执。已提交且仍有效才复用，空列表也能重放。首笔回滚可按新候选创建。锁超时沿用原键，已过期提示刷新。回执清退后拒绝迟到旧键未验。 |
 | 合成活动分页返回全部、总数不符或计数后下架 | [分页插件和读取快照](../../../docs/scenarios/activity-candidate-filter.md#consistent-page) | 区分漏装插件、空候选、无交集、页码越界和两次查询之间下架。可重复读需同一非自动提交事务，不能保证多次请求不变。 |

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from product_titles import CHECK, UPSERT, validate_id, write_batch
+from product_titles import CHECK, validate_id, write_batch
 from versioned_titles import BaselineMismatch, VersionConflict, group_events
 
 
@@ -37,19 +37,90 @@ def initialize_suppliers(db, snapshot, owners):
             db.execute("INSERT INTO title_owners VALUES (?,?,1)", (pid, supplier))
         if db.execute("SELECT product_id FROM supplier_titles EXCEPT SELECT product_id FROM title_owners").fetchone():
             raise BaselineMismatch("missing owner")
-        visible = db.execute("""SELECT s.product_id,s.title FROM supplier_titles s
-                                JOIN title_owners o USING(product_id,supplier)
-                                WHERE s.title IS NOT NULL ORDER BY s.product_id""").fetchall()
-        if visible != db.execute("SELECT id,title FROM products ORDER BY id").fetchall():
-            raise BaselineMismatch("check the source mapping and active titles")
-        db.execute(CHECK)
+        _check_visible(db)
+        _guards(db, install=True)
+
+
+# A supplier can publish only through the product's current owner. Check the
+# final row after INSERT (including automatic rowids), and reject replacement
+# before SQLite can implicitly delete a live row without updating FTS5.
+_LIVE = """EXISTS (
+    SELECT 1 FROM title_owners o JOIN supplier_titles s USING(product_id,supplier)
+    WHERE o.product_id=NEW.id AND s.title IS NOT NULL AND s.title=NEW.title COLLATE BINARY
+)"""
+_REMOVED = """EXISTS (
+    SELECT 1 FROM title_owners o JOIN supplier_titles s USING(product_id,supplier)
+    WHERE o.product_id=OLD.id AND s.title IS NULL
+)"""
+_RULES = {
+    "replacement": ("BEFORE INSERT", "NOT EXISTS (SELECT 1 FROM products WHERE id=NEW.id)"),
+    "insert": ("AFTER INSERT", _LIVE),
+    "update": ("AFTER UPDATE", "OLD.id=NEW.id AND " + _LIVE),
+    "delete": ("AFTER DELETE", _REMOVED),
+}
+
+
+def _guards(db, *, install=False):
+    for label, (event, allowed) in _RULES.items():
+        name = "supplier_guard_" + label
+        sql = f"""CREATE TRIGGER {name} {event} ON products
+WHEN NOT ({allowed})
+BEGIN
+    SELECT RAISE(ABORT, 'product differs from supplier authority');
+END"""
+        stored = db.execute(
+            "SELECT sql FROM main.sqlite_schema WHERE type='trigger' AND name=? COLLATE NOCASE",
+            (name,),
+        ).fetchone()
+        if stored is None and install:
+            db.execute(sql)
+        elif stored != (sql,):
+            raise BaselineMismatch(f"missing or altered supplier trigger: {name}")
+
+
+def upgrade_suppliers(db, snapshot, assignments):
+    """Offline, with a trusted complete source snapshot and (product, owner, generation) triples."""
+    require_fk(db)
+    with write_batch(db):
+        expected = []
+        for pid, supplier, revision, action, title in snapshot:
+            validate_id(supplier)
+            group_events([(pid, revision, action, title)])
+            expected.append((pid, supplier, revision, title))
+        owners = []
+        for pid, supplier, generation in assignments:
+            for value in (pid, supplier, generation):
+                validate_id(value)
+            owners.append((pid, supplier, generation))
+
+        sources = db.execute("""SELECT product_id,supplier,revision,title FROM supplier_titles
+                                ORDER BY product_id,supplier""").fetchall()
+        current = db.execute("""SELECT product_id,supplier,generation FROM title_owners
+                                ORDER BY product_id""").fetchall()
+        if (sources != sorted(expected, key=lambda row: row[:2]) or current != sorted(owners)
+                or {s[0] for s in sources} != {o[0] for o in current}
+                or db.execute("PRAGMA foreign_key_check").fetchone()):
+            raise BaselineMismatch("verify all supplier states, deletions and owner generations")
+        _check_visible(db)
+        _guards(db, install=True)
+
+
+def _check_visible(db):
+    visible = db.execute("""SELECT s.product_id,s.title FROM supplier_titles s
+                            JOIN title_owners o USING(product_id,supplier)
+                            WHERE s.title IS NOT NULL ORDER BY s.product_id""").fetchall()
+    if visible != db.execute("SELECT id,title FROM products ORDER BY id").fetchall():
+        raise BaselineMismatch("check the source mapping and active titles")
+    db.execute(CHECK)
 
 
 def _project(db, pid, title):
     if title is None:
         db.execute("DELETE FROM products WHERE id=?", (pid,))
+    elif db.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
+        db.execute("UPDATE products SET title=? WHERE id=? AND title IS NOT ?", (title, pid, title))
     else:
-        db.execute(UPSERT, (pid, title))
+        db.execute("INSERT INTO products(id,title) VALUES (?,?)", (pid, title))
 
 
 def _pair(db, pid, supplier):
@@ -76,6 +147,7 @@ def import_supplier(db, supplier, events):
     grouped = group_events(events)
     results = {}
     with write_batch(db):
+        _guards(db)
         for pid, states in grouped.items():
             _, owner, _, _, current, title = _pair(db, pid, supplier)
             if current in states and states[current] != title:
@@ -121,6 +193,7 @@ def preview(db, pid, candidate):
 def transfer(db, approved):
     """Called after authorization with a trusted review. A repeated approval is stale."""
     with write_batch(db):
+        _guards(db)
         pid, candidate = approved.product_id, approved.candidate
         actual = preview(db, pid, candidate)
         if actual != approved:

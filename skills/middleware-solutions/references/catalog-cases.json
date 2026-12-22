@@ -16016,5 +16016,91 @@
       "labs/alertmanager-webhook/watchdog_tickets.py",
       "labs/alertmanager-webhook/verify_watchdog.py"
     ]
+  },
+  {
+    "question": "商品交给乙供货了，漏关的甲方旧导入脚本又把标题改了，怎么挡？",
+    "index_cues": [
+      "商品切换供稿后旧程序写回标题"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/verify_supplier_guards.py",
+      "labs/sqlite-fts5-product-index/supplier_titles.py"
+    ]
+  },
+  {
+    "question": "多供应商的商品搜到了旧标题，但全文索引校验通过了，该重建吗？",
+    "index_cues": [
+      "多供应商标题搜错但索引检查通过"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/verify_supplier_guards.py",
+      "labs/sqlite-fts5-product-index/supplier_titles.py"
+    ]
+  },
+  {
+    "question": "多家供货的目录升级时还有读事务，怎么知道保护规则装了一半没有？",
+    "index_cues": [
+      "多源商品库升级提交繁忙回滚"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/verify_supplier_guards.py",
+      "labs/sqlite-fts5-product-index/supplier_titles.py"
+    ]
+  },
+  {
+    "question": "当前供稿方已下架，旧程序用备用供应商的标题直接插回去会怎样？",
+    "index_cues": [
+      "旧程序用候选标题复活已下架商品"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/verify_supplier_guards.py",
+      "labs/sqlite-fts5-product-index/supplier_titles.py"
+    ]
+  },
+  {
+    "question": "商品换过供稿方，老工具用替换写同名标题，关掉递归触发器会放过去吗？",
+    "index_cues": [
+      "多源商品同值替换写关闭递归触发器"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/verify_supplier_guards.py",
+      "labs/sqlite-fts5-product-index/supplier_titles.py"
+    ]
+  },
+  {
+    "question": "没有可信的供稿来源和审批记录，能靠商品表上的触发器识别文件写入者是哪家供应商吗？",
+    "index_cues": [
+      "用商品表触发器鉴别文件写入者身份"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品切换供稿后旧程序写回标题"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]
