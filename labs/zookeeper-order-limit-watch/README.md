@@ -17,7 +17,7 @@ sh labs/zookeeper-order-limit-watch/verify.sh
 1. Java 使用 `org.apache.zookeeper:zookeeper:3.9.7`。管理端维护专用 znode、配置值和数据版本；样例用 `setData(path, value, expectedVersion)` 依序写入。生产应配置鉴权和 ACL，本例开放 ACL 只用于隔离的回环夹具。
 2. 订阅端用一次 `getData(path, watcher, stat)` 覆盖当前读取和安装 Watch，不先做无 Watch 的读取再分一次另行订阅。校验配置后以完整快照更新 Worker。回调只发刷新信号，耗时逻辑交给业务线程。
 3. 标准 Watch 是一次性的。收到通知后重新执行有 Watch 的读取。间隔中可能漏掉逐次变化；本例版本从 1 到 3，但当前可直接恢复到 0，按业务暂停接单。恢复后再次收到新通知并读版本 4。需要逐条审计时另存持久化变更记录，不从 Watch 推导历史。
-4. 删除、断连和会话过期需要单独定义安全状态与重建过程。不要把本机保存的旧上限当成始终实时。
+4. 断线期间配置可能变化，见[暂停接单、过期重连与定时补读](#worker-session)。
 
 ## 如何核对
 
@@ -113,6 +113,43 @@ null paused, missing revision not recreated
 
 管理节点仅在同一份连续数据历史内有效。要限制父路径的创建、删除权限和节点写权限，只允许受控管理服务写入，重建时按正确策略设置 ACL。示例开放 ACL 只限本机夹具。旧进程若仍可单独删建配置并复用同号版本，或能删除管理节点，协议就不能保证拦住旧请求。`mzxid` 只用于发现读到的错配，写入条件仍然是两份版本。版本接近整数上限应提前冻结并迁移，禁止删掉管理节点归零。
 
-单节点测试验证真实配置提交和进程内判定。未覆盖集群故障、ACL 部署、会话过期、整库回退、跨实例累计限额或真实订单事务。
+本节只验证单节点配置提交和进程内判定。会话过期见[断线回读](#worker-session)。未覆盖集群故障、ACL 部署、整库回退、跨实例累计限额或真实订单事务。
 
 [官方 Stat 与 Watch](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html#sc_zkStatStructure) · [Java multi](https://zookeeper.apache.org/doc/r3.9.7/apidocs/zookeeper-server/org/apache/zookeeper/ZooKeeper.html) · [版本检查实现](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-server/src/main/java/org/apache/zookeeper/server/PrepRequestProcessor.java) · [官方多操作回滚与冲突测试](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-server/src/test/java/org/apache/zookeeper/test/MultiOperationTest.java)
+
+<a id="worker-session"></a>
+## 门店断线期间从每次 4 单改为 1 单，连上后能直接接 3 单吗？
+
+**解决什么业务问题？** Worker 断线前已读到 4，运营期间重建为 1。即使连接已经恢复，沿用旧上限或发布断线前在途的读结果都会多接单。
+
+**建议怎么使用？** 已有[管理版本与成对提交](#stale-edit)的门店，在接单入口使用 [LimitWorker](LimitWorker.java)。处理断线事件就停接。连接恢复后仍等待读回两份有效数据。仅控制单个请求的正整数数量，跨实例累计扣减要另做[事务占用](../../docs/scenarios/checkout-stock-reservation.md#spu-daily-limit)。
+
+### 接入步骤
+
+1. 每家门店一份判定状态。由生命周期管理代码调用 `connect` 并负责关闭返回的客户端。首次连接、`Disconnected` 和 `SyncConnected` 都不直接放行。短时断连留给原客户端重连。确认 `Expired` 后丢弃旧客户端，建新会话。鉴权失败先核查权限。
+2. Watch 回调只清空上限、作废旧读并唤醒刷新线程。由一个刷新循环用 `awaitChangeOrSweep` 等通知或超时，只有正常连接时才调用 `read().publish()`。读取沿用 [LimitEditor.observe](LimitEditor.java)，同时检查两节点的内容、最后修改事务并重新安装 Watch。网络读取不持有判定锁。
+3. 每次读取领取本地序号。配置通知、会话变化、新读取或成功发布都会使旧序号失效。晚到结果返回 `false`，即使重新连上也不能复活旧值。旧客户端回调还要匹配本地会话代次。这里的序号只在本进程有效。
+4. 每次接单前调用 `accepts(quantity)`。无配置、错配、值非法、读异常和合法上限 0 都不放行。遇到旧结果或暂时缺失时有界重试并保留定时补读，持续错配需要核查写入口。只有确认是全新门店才由管理端初始化。已经存在的店缺少管理节点，禁止自动重建。
+5. 若接单判定与落单之间不允许规则变化，必须在业务写入端再次校验。网络物理断开到客户端处理事件存在间隔，本例不撤销已获准的在途请求。需要限定最长陈旧时间时还须另设新鲜度检查。
+
+### 复现与验收
+
+准备 JDK 21、curl、tar 和 `sha512sum` 或 `shasum`。从仓库根执行。可通过 `ZOOKEEPER_ARCHIVE` 指定 Apache ZooKeeper 3.9.7 的原始二进制压缩包，[脚本](verify.sh)与在线下载使用同一校验值。
+
+```sh
+sh labs/zookeeper-order-limit-watch/verify.sh --reconnect
+```
+
+[回环验证](Reconnect.java)使用 [Verify](Verify.java) 启动的独立单节点。测试只移动该节点在回环地址上的监听端口并关闭测试连接，保留服务端和数据。管理端通过临时端口修改接单上限，Worker 只认识原端口。恢复原监听后，按客户端真实事件断言。
+
+| 故障或操作 | 核对结果 |
+| --- | --- |
+| 断线期间重建为 1，原临时节点还在 | `short outage`。断开和刚连回都拒绝 1 单。旧的 4 不能发布，核验后接 1、拒 3 |
+| 上限调到 3，随后再断开，期间改为 2 | 先观察 Watch 使旧结果失效并读回 3。第二次等待服务端清除该会话临时节点，恢复监听后观察 `Expired`，仍停接 |
+| 新会话重新读取 | `new session: verified 2`。接 2、拒 3，旧会话未发布的 3 不能覆盖 |
+| 只写业务节点为合法 8 | `unpaired 8 blocked`。核查后由测试管理端成对修正到 1，接 1、拒 2 |
+| 新门店首次读时两个节点都不存在 | `missing on timed read`。先确认一次超时补读仍缺失，管理端初始化后另一次超时读回 2，未靠创建通知唤醒 |
+
+2026-12-22 在 macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7 实测。请求会话超时 8000 毫秒，依据临时节点与客户端事件判定结果。补读间隔 150 毫秒仅用于小型夹具。已复跑默认、`--recreate`、`--stale-edit`。真实会话与配置操作，进程内接单判定。未测试集群切主、生产权限、无人值守长跑、写响应丢失或实际订单提交。
+
+[官方会话与 Watch](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html) · [连接事件](https://zookeeper.apache.org/doc/r3.9.7/apidocs/zookeeper-server/org/apache/zookeeper/Watcher.Event.KeeperState.html) · [3.9.7 监听端口实现](https://github.com/apache/zookeeper/blob/release-3.9.7/zookeeper-server/src/main/java/org/apache/zookeeper/server/NIOServerCnxnFactory.java) · [官方会话用例](https://github.com/apache/zookeeper/blob/release-3.9.7/zookeeper-server/src/test/java/org/apache/zookeeper/test/SessionTest.java)

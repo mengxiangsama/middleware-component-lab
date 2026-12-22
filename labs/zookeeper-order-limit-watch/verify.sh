@@ -2,7 +2,7 @@
 set -eu
 case "${1-}" in
     "") ;;
-    --recreate|--stale-edit) ;;
+    --recreate|--stale-edit|--reconnect) ;;
     *) exit 2 ;;
 esac
 test "$#" -le 1
@@ -36,6 +36,9 @@ tar -xf "$archive" -C "$tmp"
 lib="$tmp/$name/lib/*"
 mkdir "$tmp/classes"
 javac --release 21 -encoding UTF-8 -cp "$lib" -d "$tmp/classes" \
-    "$here/Verify.java" "$here/LimitEditor.java" "$here/GuardedEdits.java"
-java -Dzookeeper.admin.enableServer=false -Dlogback.configurationFile="$here/logback.xml" \
+    "$here/Verify.java" "$here/LimitEditor.java" "$here/GuardedEdits.java" "$here/LimitWorker.java" "$here/Reconnect.java"
+# Keep expected disconnect logs (including session identifiers) out of the fixture output.
+client_level=WARN
+if [ "${1-}" = "--reconnect" ]; then client_level=ERROR; fi
+java -Dlab.client.level="$client_level" -Dzookeeper.admin.enableServer=false -Dlogback.configurationFile="$here/logback.xml" \
     --class-path "$tmp/classes:$lib" Verify "$tmp" "$@"

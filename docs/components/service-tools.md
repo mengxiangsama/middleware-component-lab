@@ -67,6 +67,8 @@ ZooKeeper 让分布式应用用带路径的 znode 保存小型协调数据。节
 
 **原生一次性 Watch**：运行 [ZooKeeper 门店接单上限](../../labs/zookeeper-order-limit-watch/README.md)，观察重新注册前的多次修改，以及用当前节点快照恢复。 [配置被删除后同名重建](../scenarios/store-order-limit-reload.md) 时，缺失或非法暂停，验证新值后恢复。若两个版本 0 导致旧页面覆盖新值，对照[管理版本与 multi 写入](../scenarios/store-order-limit-reload.md#stale-edit)。
 
+[门店断线期间调低接单上限](../scenarios/store-order-limit-reload.md#worker-session)时，恢复连接仍需核对当前值。见[短断、会话过期与无通知补读](../../labs/zookeeper-order-limit-watch/README.md#worker-session)。
+
 ## Apache Curator
 
 Apache Curator 是 [ZooKeeper](#zookeeper) 的 Java 客户端，提供连接管理和缓存等常用用法。使用 `curator-recipes` 创建 `CuratorFramework` 并连接集群，再用 `CuratorCache` 观察节点。在 [门店配置实验](../../labs/curator-zookeeper-cache/README.md) 中，后台修改和删除节点后，应用核对本地值和删除事件。[官方接入示例](https://curator.apache.org/docs/getting-started/) · [CuratorCache](https://curator.apache.org/docs/recipes-curator-cache/)

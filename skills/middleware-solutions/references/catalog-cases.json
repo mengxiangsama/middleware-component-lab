@@ -14197,5 +14197,91 @@
       "labs/mysql-coupon-scope/promotion_tier_checkout_lab.py",
       "labs/mysql-coupon-scope/promotion-tier-validity.sql"
     ]
+  },
+  {
+    "question": "门店接单服务跟 ZooKeeper 断开了，上次说最多接四单，还能继续接三单吗？",
+    "index_cues": [
+      "门店接单断线暂停使用旧上限"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
+  },
+  {
+    "question": "门店接单上限从 4 改成了 1，Worker 收到 SyncConnected 就能按原值接单吗？",
+    "index_cues": [
+      "门店恢复连接仍须重新核对上限"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
+  },
+  {
+    "question": "门店配置会话已经过期，网通了为什么还要重新建客户端？",
+    "index_cues": [
+      "接单上限会话过期新会话重读"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
+  },
+  {
+    "question": "接单 Worker 重新加载了新上限，断线前那次读取现在才回来怎么办？",
+    "index_cues": [
+      "旧会话上限迟到不能恢复放行"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
+  },
+  {
+    "question": "新门店第一次读配置时节点还不存在，一直没收到通知怎样恢复接单？",
+    "index_cues": [
+      "新店接单配置缺失无通知定期补读"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
+  },
+  {
+    "question": "门店断连之前已通过本地判断的在途订单能在所有实例上原子撤回吗，有真实落单测试吗？",
+    "index_cues": [
+      "门店断连瞬间跨实例已在途订单原子撤回"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "门店接单断线暂停使用旧上限"
+      ],
+      "scenarios": [
+        "store-order-limit-reload"
+      ]
+    }
   }
 ]

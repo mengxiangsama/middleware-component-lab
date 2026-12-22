@@ -132,6 +132,10 @@ class Verify {
         var factory=ServerCnxnFactory.createFactory(new InetSocketAddress("127.0.0.1",0),16);
         try {
             factory.startup(server);
+            if (args.length == 2 && args[1].equals("--reconnect")) {
+                Reconnect.run(factory);
+                return;
+            }
             try(var operator=connect(factory.getLocalPort()); var worker=connect(factory.getLocalPort())) {
                 if (args.length==2 && args[1].equals("--stale-edit")) {
                     try (var other=connect(factory.getLocalPort())) {
