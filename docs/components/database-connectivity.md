@@ -24,6 +24,10 @@ HikariCP 是 JVM 内的 JDBC 连接池。应用向同一个 `DataSource` 借取�
 
 库存连接需要退役时，软驱逐保留已借用者直到归还，不会提前释放活跃事务。运行 [HikariCP 软驱逐库存连接](../../labs/hikaricp-soft-evict-stock/README.md)，核对事务提交和新物理连接。
 
+### MySQL 报表时区与旧导出隔离
+
+事务回滚不还原 SQL 修改的会话时区。用[报表连接池时区实测](../../labs/hikaricp-mysql-report-time-zone/README.md)核对同一会话归还后的时间窗口，再用固定 UTC 报表池及独立旧导出池隔离。
+
 ## Druid
 
 Druid 在 Java 应用内管理 JDBC 连接。安装 `StatFilter` 后，可以按 SQL 模板查看执行次数、错误和耗时。运行 [Druid + MySQL 发货查询](../../labs/druid-mysql-stat/README.md)，核对同一模板下的两个查询结果、达到慢查询阈值的回调，以及连接归还后的连接池状态。[StatFilter](https://github.com/alibaba/druid/blob/1.2.28/core/src/main/java/com/alibaba/druid/filter/stat/StatFilter.java)

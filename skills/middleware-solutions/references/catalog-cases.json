@@ -14953,5 +14953,18 @@
         "signup-payment-ltv"
       ]
     }
+  },
+  {
+    "question": "新客实收报表和旧导出共用 Java 连接池，回滚后为什么同样两笔订单金额仍然变了？",
+    "index_cues": [
+      "旧导出改会话时区后新客实收少算"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/hikaricp-mysql-report-time-zone/README.md",
+      "labs/hikaricp-mysql-report-time-zone/Verify.java"
+    ]
   }
 ]

@@ -110,3 +110,11 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --cumulative-net
 报表配置选 IANA 时区，数据准备调用[日历生成器](../../labs/mysql-cohort-payment-ltv/business_days.py)；数据集调用 [MySQL 窗口与封账查询](../../labs/mysql-cohort-payment-ltv/zoned-day-ltv.sql)。拿不到连续、双流且已到截止的边界，就显示待统计。按[建表与用法](../../labs/mysql-cohort-payment-ltv/README.md#zoned-days)运行 `sh labs/mysql-cohort-payment-ltv/verify.sh --zoned`。
 
 2026-12-22 [MySQL 8.0.46 实测](../../labs/mysql-cohort-payment-ltv/verify_zoned_ltv.py)：洛杉矶春季 23 小时和秋季 25 小时，D0 都是 200 分；秋季两笔本地 01:30 均不丢，同一事实上海 D0 只有 140 分。未验证实际 Quick BI、历史重算、退款或跨时区总览，不跨时区相加 D0。
+
+<a id="jdbc-report-time-zone"></a>
+
+## JDBC 报表归日偶尔少收，旧导出一跑更明显
+
+**解决什么问题？** MySQL `TIMESTAMP` 的比较边界跟随会话时区。旧导出在共享池改时区后即使回滚并归还，下一次借用同一物理连接也可能在错误时区查询；付款笔数甚至相同。
+
+**建议怎么使用？** 用固定 UTC 的报表数据源，按注册业务日计算半开窗口再转 UTC，并在同一借用连接发现会话漂移时拒出报表。不能改旧导出时用独立池；能改就把显示时区转换移出 JDBC 会话。 [HikariCP + MySQL 实测](../../labs/hikaricp-mysql-report-time-zone/README.md)（[Java 例程](../../labs/hikaricp-mysql-report-time-zone/Verify.java)）中两笔 130 分误变成两笔 100 分，双池隔离恢复。此证据只覆盖实收归日，不代替注册队列和双源封账验证。
