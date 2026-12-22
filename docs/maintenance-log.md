@@ -8025,3 +8025,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境：托管 Debian 13.7 x86_64、CPython 3.12.16、真实 MySQL 8.0.46 / InnoDB、PyMySQL 1.1.2；官方 [计数示例](https://dev.mysql.com/doc/refman/8.0/en/counting-rows.html)、[CTE 文档](https://dev.mysql.com/doc/refman/8.0/en/with.html)。
 - 验证：`sh labs/mysql-visit-pv-uv/verify-occurrence.sh` 与原 `verify.sh` 均用本轮隔离下载件运行。订单原始行 4，单动作键 1、全局发生号 2、时间戳 1；按来源和发生号为 PV 3（游客 2、登录 PV/UV 各 1），背包 1 次。同键跨动作、换会员、缺发生号均阻止新版发布；回滚恢复原结果。原首页区间回归 8 次、登录人数 3。Skill 格式、发现和目录检查通过，67 个场景、1582 个用例。未连接实际客户端、采集服务或 Quick BI，不核定生产列含义、跨端会员映射或数据完整性。
 - 清理：两个隔离 MySQL 实例均退出，私有数据库、下载包、解包目录和临时依赖均删除；JAR 基线无变化，Docker 未安装、无镜像下载，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce37de61932be59cfb69d322f001e7475f0813be)。
+
+## 2026-12-23 00:00（北京时间）· Alertmanager：接收端重启后不继承旧探测
+
+- 选题：上轮监控心跳宽限已覆盖旧 resolved，但未覆盖接收端重新加载工单时，短龄旧 200 仍试图关闭同一张单，或旧 firing 重新开单。
+- 环境：托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0；发布包按官方校验值核对。参考 [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) 与 [SQLite 建表](https://sqlite.org/lang_createtable.html)。
+- 验证：`python3 -B labs/alertmanager-webhook/verify_watchdog.py --receiver-restart` 及 `--closure`。真实 Prometheus 抓取、Alertmanager Webhook 与 SQLite 读写；在同一监听服务替换工单处理器模拟接收端重启，重开后旧 resolved 及年龄未满 4 秒的旧 200 不关单，目标实际失败时工单仍开；新 200 只关一次，回执已入库的旧 firing 不再开单，真实复发新开工单。未验接收进程硬停、持久卷、多进程、实际业务接口和外部平台。Skill 格式、发现与目录检查通过，67 个场景、1583 个用例。
+- 清理：两个演练的进程退出，TSDB、通知状态、SQLite、下载包和解包目录全部删除；JAR 基线无变化，未装 Docker、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/029fffaaf273a436c5aac5619bf9e2100c10882a)。
