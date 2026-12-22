@@ -7846,3 +7846,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Maven 3.9.11、Apache Artemis 2.57.0、Jakarta Messaging 3.1.0 与 H2 2.5.252 文件库。运行 `mvn -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test`，使用隔离的本机依赖副本。JDK 17.0.16 两次、21.0.5 一次，每次含原回归的 5 项测试均通过。四条延时消息中三条失效。同一消息投递三次只入一条，消费与补扫竞争后重发也未重复。文件库重开补建提前和漏发两笔，跳过忙行，等锁过期不再写入。
 - 单机内存 Broker 实际收发，数据库拒写和显式回滚 JMS 接收触发重投。未验证真实短信、断网丢回包、持久队列恢复、生产授权或长期定时器。Skill 文件头与链接、64 个场景和 1479 条标注用例通过，演练六个提货问题，另查月台改约和订单关单。未安装或调用客户端。
 - 测试进程均已退出，临时文件库、编译输出、五份对照和隔离依赖副本已清理。未清理共享缓存，Docker 仅查清单。推送核对与独立检出清理另记本机活动记录。
+
+## 2026-12-22 13:00（北京时间）· 经典和原生直方图混跑的发货达标率
+
+- 选题：原经典阈值证据要求共同桶，既有 Go 原生实验只验两种导出。补混跑漏仓和双发不应重复累加，用独立普通计数器保留达标口径。参考 [原生直方图](https://prometheus.io/docs/specs/native_histograms/)及[官方测试示例](https://github.com/prometheus/prometheus/blob/main/docs/configuration/unit_testing_rules.md)。
+- OpenAI 云端 Linux x86_64，promtool 3.16.0 实际求值，运行 `promtool test rules labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.test.yml labs/prometheus-shipment-p95-bucket-merge/threshold.test.yml`。旧经典桶只给 99%，原生总率与经典总率相除 1.1；统一计数得到 100/110≈90.91%。名单内缺计数或重复序列时报未知，名单齐全且无流量时不出比例。
+- 只有合成序列和真实 PromQL 引擎，不含 HTTP 采集协商、生产名单、远程写入或大规模性能。Skill 结构与发现、64 场景及 1480 条静态检索用例通过；未调用真实客户端或模型。
+- 本轮下载和解出的 promtool、临时 TSDB 工件移除；未启动 Prometheus 服务器。无 JAR 差异，Docker 不存在，无共享缓存或镜像清理。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/06bca5dfff8b434945af24577722eb39fa613847)。
