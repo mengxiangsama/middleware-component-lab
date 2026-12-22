@@ -37,13 +37,13 @@ class WalletCodes {
         if (!pass) throw new AssertionError(what);
     }
 
-    static List<Entry> history(Connection c, int tenant, int account) throws Exception {
+    static List<Entry> history(Connection c, long tenant, long account) throws Exception {
         try (var p = c.prepareStatement("""
                 SELECT event_code,currency,amount_minor,booked_remark
                   FROM wallet_entry WHERE tenant_id=? AND account_id=? ORDER BY id
                 """)) {
-            p.setInt(1, tenant);
-            p.setInt(2, account);
+            p.setLong(1, tenant);
+            p.setLong(2, account);
             var out = new ArrayList<Entry>();
             try (var rs = p.executeQuery()) {
                 while (rs.next()) {
@@ -55,14 +55,14 @@ class WalletCodes {
         }
     }
 
-    static Map<Bucket, Long> grouped(Connection c, int tenant, int account) throws Exception {
+    static Map<Bucket, Long> grouped(Connection c, long tenant, long account) throws Exception {
         try (var p = c.prepareStatement("""
                 SELECT event_code,currency,SUM(amount_minor)
                   FROM wallet_entry WHERE tenant_id=? AND account_id=?
                  GROUP BY event_code,currency
                 """)) {
-            p.setInt(1, tenant);
-            p.setInt(2, account);
+            p.setLong(1, tenant);
+            p.setLong(2, account);
             var out = new LinkedHashMap<Bucket, Long>();
             try (var rs = p.executeQuery()) {
                 while (rs.next()) {
@@ -74,10 +74,39 @@ class WalletCodes {
         }
     }
 
-    public static void main(String[] args) throws Exception {
+    record Report(List<Entry> rows, Map<Bucket, Long> totals) {}
+
+    static Report report(String url, long tenant, long account) throws Exception {
+        return report(url, tenant, account, () -> {});
+    }
+
+    // Test seam for a committed insert from a separate connection.
+    interface BetweenReads { void run() throws Exception; }
+
+    static Report report(String url, long tenant, long account, BetweenReads between) throws Exception {
+        // Own a short-lived connection. Do not commit a caller's existing transaction.
+        try (var c = connect(url, "wallet_reader", "LAB_DB_PASS")) {
+            c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            c.setReadOnly(true);
+            c.setAutoCommit(false);
+            try {
+                var rows = history(c, tenant, account); // first consistent read fixes the snapshot
+                between.run();
+                var totals = grouped(c, tenant, account);
+                var result = new Report(List.copyOf(rows), Map.copyOf(totals));
+                c.commit();
+                return result;
+            } catch (Exception failure) {
+                try { c.rollback(); } catch (Exception rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            }
+        }
+    }
+
+    static Connection connect(String url, String user, String passwordEnv) throws Exception {
         var props = new Properties();
-        props.setProperty("user", "wallet_reader");
-        props.setProperty("password", System.getenv("LAB_DB_PASS"));
+        props.setProperty("user", user);
+        props.setProperty("password", System.getenv(passwordEnv));
         props.setProperty("sslMode", "VERIFY_CA");
         props.setProperty("trustCertificateKeyStoreUrl", System.getenv("LAB_CA_STORE"));
         props.setProperty("trustCertificateKeyStoreType", "PKCS12");
@@ -85,7 +114,11 @@ class WalletCodes {
         props.setProperty("fallbackToSystemTrustStore", "false");
         props.setProperty("connectTimeout", "3000");
         props.setProperty("socketTimeout", "5000");
-        try (var c = DriverManager.getConnection(args[0], props)) {
+        return DriverManager.getConnection(url, props);
+    }
+
+    public static void main(String[] args) throws Exception {
+        try (var c = connect(args[0], "wallet_reader", "LAB_DB_PASS")) {
             require(c.getMetaData().getDatabaseProductVersion().startsWith("8.0.46"), "unexpected MySQL");
             try (var st = c.createStatement(); ResultSet rs = st.executeQuery("SHOW STATUS LIKE 'Ssl_cipher'")) {
                 require(rs.next() && !rs.getString(2).isEmpty(), "TLS is not active");

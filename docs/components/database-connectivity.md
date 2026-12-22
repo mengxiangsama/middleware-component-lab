@@ -533,6 +533,6 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 - **结算限送**：[按提交时规则复核配送省份](../scenarios/checkout-stock-reservation.md#限送商品预览通过提交时规则或地址已变)：MySQL 同库锁定规则版本与地址，保护新订单，并保留已受理订单的原请求回执。
 
-- **钱包流水分类**：[稳定业务码与历史备注](../scenarios/wallet-event-codes.md)：Java 枚举显式映射、MySQL 按代码和币种汇总；上层文案不回写账本。
+- **钱包流水分类**：[稳定业务码与历史备注](../scenarios/wallet-event-codes.md)：Java 枚举显式映射、MySQL 按代码和币种汇总；上层文案不回写账本。 大编号查错账户或充值期间小计不符时，见[账户范围与一致读](../scenarios/wallet-event-codes.md#statement-snapshot)和[双连接实测](../../labs/mysql-wallet-event-codes/README.md#statement-snapshot)。
 
 - **PostgreSQL 排行榜奖励积分**　[发放进程中断后续发](../scenarios/leaderboard-award-cutoff.md#points-wallet)从 SQLite 读取已发布资格，按人和席位拦截重复，每笔流水与余额一起提交。若全榜第一没有参赛资格，见[按封存名册发分与恢复](../scenarios/leaderboard-award-cutoff.md#filtered-wallet)。 旧库重导后先[核对 SQLite 审批号和原期次](../scenarios/leaderboard-award-cutoff.md#history-guard)。

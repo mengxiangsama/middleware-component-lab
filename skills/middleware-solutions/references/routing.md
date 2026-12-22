@@ -255,6 +255,7 @@
 | 已付款后分多笔退款、超时后能否再退 | [部分退款额度](../../../docs/scenarios/partial-refund-budget.md) | 付款级预算和单行尾差不同；未知保留额度，单纯支付回调幂等不能挡住不同退款申请。 |
 | EasySDK 退款接口显示累计总额，如何确认第二笔部分退款 | [支付宝退款查单与台账](../../../docs/scenarios/partial-refund-budget.md#dispatch-alipay) | 同步累计额不是单笔金额，按原退款号验签查单。真实 SDK 与 MySQL 同链路实测，但支付网关为合成回环，不代表真实渠道或到账。 |
 | 积分/魔鱼石兑换撤销按现价多返、返了两次、原扣账缺失 | [积分钱包按原扣账对账](../../../docs/scenarios/wallet-redemption-reversal.md) | 不要误入真实付款渠道的占额或查单；只读对账结果不能直接触发补返或扣回；若问如何在新流程只返一次，看同一场景的同库写入例程。 |
+| 钱包流水查成小号、充值期间明细和分币种小计对不上 | [核对授权编号和一致读](../../../docs/scenarios/wallet-event-codes.md#statement-snapshot) | 先看两处编号是否完整、两个查询是否同一快照。仅限单库对账单。余额加背包的人群筛选另查下一条。 |
 | 余额加可兑换背包总值超过 5000，兑换时人群跳变 | [钱包和背包价值筛选](../../../docs/scenarios/wallet-bag-segment.md) | 先问两边是否原子提交；快照不能修复已提交的中间态；不原子时看[成对发布](../../../docs/scenarios/wallet-bag-segment.md#paired-publication)，不是撤销退款问题。 |
 | 提交下单排队时优惠券到期，为什么还是按券后价建了单 | [拿锁后再判有效期](../../../docs/scenarios/coupon-scoped-threshold.md)（表中「券行锁后复核截止点」） | 区分受理、占券、提交和付款时间；原单回放不重新判断有效期。这不是关单后的退券，也不是运营改报价。 |
 | 券包一翻页就自动跳回第一屏，连续失效后想等用户手动刷新 | [限制自动重读](../../../docs/scenarios/coupon-wallet-expiry.md#bounded-refresh) | 看列表能否放弃旧结果，何时恢复刷新次数。区分页面重读、领券重放与下单用券。 |

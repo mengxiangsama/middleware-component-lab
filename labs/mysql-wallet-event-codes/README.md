@@ -11,8 +11,44 @@
 
 ## 运行及核对
 
-从仓库根执行 `sh labs/mysql-wallet-event-codes/verify.sh`。需非 root、Linux x86_64、JDK 21（java、keytool）、Python 3/pip、curl、dpkg-deb 与 sha256sum。下载校验固定 Connector/J 8.4.0 与隔离 MySQL 发行物；例程用仅可读数据库账号、回环端口和隔离 CA，不需 Docker。应用最小依赖是 `com.mysql:mysql-connector-j:8.4.0`；不需要 Maven 运行实验。生产连接应验证证书和主机身份，例程用本地临时 CA 的 `VERIFY_CA`，不意味着生产可省略主机校验。
+从仓库根执行 `sh labs/mysql-wallet-event-codes/verify.sh`。需非 root、JDK 21（java、javac、keytool）、Python 3/pip 和 curl。Linux x86_64 另需 dpkg-deb 与 sha256sum，macOS arm64 见[本机运行](#statement-snapshot)。下载校验固定 Connector/J 8.4.0 与隔离 MySQL 发行物；例程用仅可读数据库账号、回环端口和隔离 CA，不需 Docker。应用最小依赖是 `com.mysql:mysql-connector-j:8.4.0`；不需要 Maven 运行实验。生产连接应验证证书和主机身份，例程用本地临时 CA 的 `VERIFY_CA`，不意味着生产可省略主机校验。
 
 [表结构与合成流水](fixture.sql) · [实际 JDBC 查询与断言](WalletCodes.java) · [隔离测试入口](check.py)。2026-12-15 OpenAI 托管 Debian 13 x86_64、JDK 21.0.13.1、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46、Connector/J 8.4.0。CNY 代码 4、11、99 分别为 500、100、30；USD 代码 4 的 20 单独保留。同名错误汇总 600；自助充值按显式规则得 500。重排枚举及改显示名后历史字段不变，其他租户及账户不入结果。未接真实账本、命令写入、历史数据迁移、语言包更新服务、导出或 BI。
 
 官方资料：[Java Enum](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Enum.html) · [Connector/J 语句](https://dev.mysql.com/doc/connector-j/en/connector-j-usagenotes-statements.html) · [MySQL 8.0.46 源码](https://github.com/mysql/mysql-server/tree/mysql-8.0.46)。
+
+<a id="statement-snapshot"></a>
+## 充值入账时，怎样让同一张账单的明细与小计吻合？
+
+**建议怎么用？** 先确保授权范围没有缩窄，再给整张账单一个读取时点。需要同时展示明细和 SQL 分组结果时，调用 [WalletCodes.report](WalletCodes.java)，返回一份不可变的明细与汇总。只需一种结果可直接查一次。见[按业务问题选型](../../docs/scenarios/wallet-event-codes.md#statement-snapshot)。
+
+### 接入和运行
+
+1. [表结构](fixture.sql)的租户和账户是有符号 BIGINT。原 Java 示例参数为 int，不能表示大编号。强转发生在错误对照的调用方。新入口两个参数都用 long，并以 JDBC `setLong` 绑定。仍要先核实授权，不能直接信任客户端发来的范围。
+2. 给本次读取单独的连接。开始事务前选择 REPEATABLE READ、设置只读并关闭自动提交。普通明细查询先建立读视图，再按相同范围和业务码、币种求和。提交后才返回两部分。失败回滚并关闭连接，重试重新读取全部结果。不要在事务里等待导出上传。
+3. MySQL 对整数求 SUM 返回精确值。用 `getBigDecimal().longValueExact()` 检查目标范围。对照测试用 BigInteger 汇总明细，避免正负流水相抵前的中间值溢出。若业务允许合计超过 long，应扩展输出类型，不能截断或无限重试。
+
+使用上面的 JDK 21、Python 和命令行工具。macOS arm64 复用[本机发行包脚本](../mysql-commission-settlement/mysql-macos-env.sh)，使用 shasum 或 sha256sum，无需 dpkg-deb。也可通过 `LAB_MYSQL_MAC_ROOT`、`LAB_PYMYSQL_DIR`、`LAB_CONNECTOR_J_JAR` 指定已核验的 MySQL 8.0.46 解包目录、PyMySQL 1.1.2 目录和 Connector/J 8.4.0 文件。从仓库根目录执行：
+
+```sh
+sh labs/mysql-wallet-event-codes/verify.sh --snapshot
+```
+
+[隔离入口](check.py)先跑原有分类回归。报表账号仅有 SELECT；[并发对照](VerifySnapshot.java)另用仅有 INSERT 的连接，在两次查询之间完成独立提交。插入动作只用于控制测试顺序，业务接入用三个参数的 `report`。无需部署外部库。
+
+### 2026-12-22 实测
+
+macOS 26.5 arm64、OpenJDK 21.0.5、Python 3.13.7、MySQL 8.0.46 InnoDB、Connector/J 8.4.0、PyMySQL 1.1.2。预取依赖，默认命令和两次完整快照测试通过。下列金额均为 CNY 代码 4 的最小单位。
+
+```text
+PASS narrowed=500, exact scopes=500/610/710/810
+CONTROL autocommit=810/850, READ COMMITTED=850/900
+PASS REPEATABLE READ=900/900, next=960/960
+PASS overflow rejected, retry=960, signed entries retained
+```
+
+- 租户 7 和 4294967303、账户 10 和 4294967306 组成四种范围。大号都强转后误取 500，完整绑定得到 810。代码 11、未知 99 与 USD 都单独核对。
+- 在读完明细后依次插入 40、50、60。自动提交与 READ COMMITTED 各自看到了新小计。第三次两条查询都读到 900，下一次才包含 60。
+- 另插入一条 Long.MAX_VALUE，令合计越界，整张单读取失败。测试数据再追加等额负流水，重新读取九条明细，合计回到 960。两笔都保留，不构成自动冲账授权。
+
+限单个 InnoDB 实例的短事务和合成数据。未测线上授权、超大账单、跨库或历史封账。参考 [JLS 窄化转换](https://docs.oracle.com/javase/specs/jls/se21/html/jls-5.html)、[Connector/J 类型](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-type-conversions.html)、[InnoDB 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和 [MySQL 聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)。

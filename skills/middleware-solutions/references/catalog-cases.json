@@ -13827,5 +13827,77 @@
       "labs/mysql-json-table-shipment-fees/raw_fees.py",
       "labs/mysql-json-table-shipment-fees/verify_raw.py"
     ]
+  },
+  {
+    "question": "钱包租户号和账户号都是 BIGINT，为什么报表查到了另一个小号的充值？",
+    "index_cues": [
+      "大编号钱包查到小号充值"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/WalletCodes.java",
+      "labs/mysql-wallet-event-codes/VerifySnapshot.java"
+    ]
+  },
+  {
+    "question": "钱包流水刚读完又充值，明细和按币种的小计为何差了一笔？",
+    "index_cues": [
+      "钱包明细和小计差一笔"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/WalletCodes.java",
+      "labs/mysql-wallet-event-codes/VerifySnapshot.java"
+    ]
+  },
+  {
+    "question": "已经开了事务，为什么 READ COMMITTED 仍能让充值明细与汇总对不上？",
+    "index_cues": [
+      "充值对账开了事务仍读到两版"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/WalletCodes.java",
+      "labs/mysql-wallet-event-codes/VerifySnapshot.java"
+    ]
+  },
+  {
+    "question": "钱包每笔都能放进 long，合计超范围时还能返回半张账单吗？",
+    "index_cues": [
+      "钱包流水汇总超过long"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/WalletCodes.java",
+      "labs/mysql-wallet-event-codes/VerifySnapshot.java"
+    ]
+  },
+  {
+    "question": "有实测能把不同分片上的钱包流水和小计固定在同一快照吗？",
+    "index_cues": [
+      "跨分片钱包流水统一对账快照"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "钱包明细和小计差一笔"
+      ],
+      "scenarios": [
+        "wallet-event-codes"
+      ]
+    }
   }
 ]

@@ -2,7 +2,7 @@
 
 **解决什么？** 两种来源都显示「充值」，报表却需要分开，且新版改名或调整枚举顺序后历史备注不能变。
 
-**怎么用？** Java 使用显式稳定代码，MySQL 按代码和币种分别统计。历史备注保留原值，当前标签在读取层渲染。读到未知码保留原值待核对，不计入未经批准的充值指标。
+**怎么用？** Java 使用显式稳定代码，MySQL 按代码和币种分别统计。历史备注保留原值，当前标签在读取层渲染。读到未知码保留原值待核对，不计入未经批准的充值指标。若明细和小计对不上，先查[账户编号与读取时点](#statement-snapshot)。
 
 | 方案 | 适用情况与取舍 |
 | --- | --- |
@@ -11,3 +11,14 @@
 | 按展示名或枚举顺序 | 不采用，改文案或重排会让旧记录含义漂移，且同名会把不同来源混算。 |
 
 [带租户与账户范围的查询和断言](../../labs/mysql-wallet-event-codes/WalletCodes.java) · [表结构及数据](../../labs/mysql-wallet-event-codes/fixture.sql)。合成代码 4 和 11 保持 500 与 100，同名合并的错误对照为 600；未知码保留 30，不加入自助充值。旧数据有缺码时先核对来源，不用当前标签猜。此处不改余额或撤销原交易；原账返还见[兑换撤销](wallet-redemption-reversal.md)。
+
+<a id="statement-snapshot"></a>
+## 钱包明细和充值小计差一笔，或大编号查成了小号，怎么出一张对得上的账单？
+
+**建议怎么用？** 先核对账户范围，再核对读取时点。单个 InnoDB 库、明细量可控、页面同时要明细和分组小计时，用 [WalletCodes.report](../../labs/mysql-wallet-event-codes/WalletCodes.java) 在同一连接的短只读 REPEATABLE READ 事务里完成两次普通查询。第一次一致读决定这张单的范围，期间提交的充值留到下一次整单读取。
+
+- 从授权上下文取得租户和账户。两列都是有符号 `BIGINT`，Java 全程用 `long`，分别 `setLong`。如调用方把 4294967303 和 4294967306 强转成 int，会查成 7 和 10。快照无法纠正已被截断的参数。
+- 只查小计时直接用 `grouped`。明细已全部在内存时，也可以按业务码和币种精确累加，避免第二次查库。[对照例程](../../labs/mysql-wallet-event-codes/VerifySnapshot.java)用完整自助充值明细复核 CNY 小计。分页结果不能代表整单。
+- SQL 汇总超出 long 范围时回滚，丢弃本次结果。核实金额范围或账本后重新读整张单，不能拼接前次明细。独立提交的多笔业务不会因快照自动成为一笔事务。跨库汇总、跨请求固定历史版本未验。
+
+从根目录运行 `sh labs/mysql-wallet-event-codes/verify.sh --snapshot`。2026-12-22 在 macOS arm64、JDK 21、MySQL 8.0.46、Connector/J 8.4.0 联调。自动提交读到 810/850，READ COMMITTED 事务读到 850/900，短只读可重复读得到 900/900，下一张为 960/960。见[依赖和实测](../../labs/mysql-wallet-event-codes/README.md#statement-snapshot)与[运行脚本](../../labs/mysql-wallet-event-codes/verify.sh)。
