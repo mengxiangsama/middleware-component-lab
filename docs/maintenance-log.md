@@ -7788,3 +7788,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 未验 TTL、网络分区、真实订单、复制或多 SKU。Skill 结构/两种项目发现及 63 场景、1439 条静态检索用例通过，未启动客户端或模型。
 - Redis 实例与数据、构建产物、源码、下载、私有 Python 依赖均移除；JAR 基线无差异；Docker 不存在，没有本轮镜像或共享缓存清理。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d5ce65b0f4ec35e8521d4fb4b8fde4d7c9fa12a4)。
+
+## 2026-12-22 10:00（北京时间，Mac）· 商品批量查价时避免同页混用两版价格
+
+- [商城 SKU 价格发布](scenarios/catalog-sku-price-publication.md#bulk-price-version) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5b59e5228cce55432d5fe267848556fdfcc55035) · [接入、命令与结果](../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。原有批量加载只核对静态查询次数。现在用同一个加载器复现 A 命中旧价 4900 分、B 补到新价 6200 分，再验证按公开版号缓存并在补查前锁定复核。
+- macOS 26.5 arm64、OpenJDK 17.0.16 和 21.0.5、Maven 3.9.11、Caffeine 3.3.1、H2 2.5.252。执行 `./mvnw -B -ntp -f labs/caffeine-bulk-product-prices/pom.xml clean test`，含原用例共 8 项通过。会话表确认读者等待，发布提交后返回 5900、6200，回滚后返回 4900、5200。连续切版只重试一次，新请求恢复。另验撤价、免费、缺行及查询故障。四个独立反例均被断言捕获。
+- 合成公开价格，真实单 JVM 多连接联调。未验多应用、跨分片、灾备回档或生产写入口。Skill 文件头与链接检查通过，63 个场景、1445 个目录用例通过。按流程演练五个批量查价问题，另查会员排序、整页缓存、结算核价，跨库原子发布保留为缺口。未安装或调用客户端。
+- 已保留并行更新的库存配额场景。本轮进程已退出，专用 Maven、依赖、编译产物及反例副本已清理。Docker 仅核对清单。远端核验和检出清理另记本机活动记录。
