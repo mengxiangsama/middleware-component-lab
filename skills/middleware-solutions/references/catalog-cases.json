@@ -14778,5 +14778,18 @@
         "catalog-sku-price-publication"
       ]
     }
+  },
+  {
+    "question": "Camel JDBC 去重已记录事件号，业务发货历史还没落库进程就退出了，为什么重送仍不到账，怎样让本库收件和业务原子提交？",
+    "index_cues": [
+      "Camel去重键已写业务历史未提交强停"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/camel-jdbc-event-dedup/verify-direct.sh",
+      "labs/camel-jdbc-event-dedup/src/test/java/io/github/middlewarelab/cameljdbcdedup/CrashRecoveryTest.java"
+    ]
   }
 ]

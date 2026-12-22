@@ -143,3 +143,11 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 接在发货交易后的发送器：短事务领票 → 原事件号发布 → 按代数确认或延迟 → 事务 Inbox 入账 → ACK。路由恢复后按当前代数解挂，再发原号原正文。先检查 A 仓 `sent=0` 且挂起、B 仓已独立入账，再检查解挂后两票各 12 件并复查重投。不要以 PubAck 代替实际入账。
 
 运行 `bash labs/nats-mysql-shipment-outbox/verify.sh --retry-schedule`。2026-12-22 OpenAI 云端 Linux x86_64 联调 MySQL 8.0.46 和 JetStream 2.15.3，实际制造无匹配流、后建流恢复，并核对旧失败拒绝和两票入账；租期与退避用逻辑钟。见[运行与边界](../../labs/nats-mysql-shipment-outbox/README.md#发货发布失败后按票退避不挡住其他仓)、[重试字段](../../labs/nats-mysql-shipment-outbox/retry-schedule.sql)、[可运行验收](../../labs/nats-mysql-shipment-outbox/verify_retry_schedule.py)。未接实际仓、定时器、跨主机或线上集群。
+
+<a id="camel-dedup-crash"></a>
+
+## Camel 去重键存在，但业务历史一条都没有
+
+**推荐：本库收件记录和业务历史同事务提交，成功后才完成业务消费。** Camel 路由独立 JDBC 仓库适合过滤重复，但若提前登记去重、进程在业务写入前退出，就可能漏账；不能只看仓库键。使用同事件号的业务唯一收件键和事务 Processor，重送时核对原内容；同号不同内容返回冲突。跨库或外部效果另需对账和补偿。
+
+2026-12-22 真实 Camel 4.22.3 + H2 2.5.252：独立子 JVM 在去重登记后退出，重启直接重投仍留 0 历史；同库事务提交前退出时 0/0，提交后退出重放时 1/1，原 12 件不变。[接入、依赖和复现实验](../../labs/camel-jdbc-event-dedup/README.md#transactional-receipt-crash) · [运行入口](../../labs/camel-jdbc-event-dedup/verify-direct.sh) · [Processor 与强停测试](../../labs/camel-jdbc-event-dedup/src/test/java/io/github/middlewarelab/cameljdbcdedup/CrashRecoveryTest.java)。仅本库与 Direct 路由，未接真正 Broker 或 MySQL。

@@ -466,7 +466,7 @@ Camel 用路由连接文件、消息队列和 HTTP 等输入输出。配置 `fro
 
 运行 [Camel 文件到 HTTP 导入实验](../../labs/camel-file-http-import/README.md)，检查 503 后的请求正文以及接口确认前后的文件位置。
 
-订单事件在路由重启后可能再次到达。让 Camel Idempotent Consumer 用稳定事件 ID 和持久 JDBC 仓库判断重复，再写业务历史。运行 [Camel JDBC 去重实验](../../labs/camel-jdbc-event-dedup/README.md)，用不同 Context 复读 H2 文件，核对业务写入与仓库键。[Camel Idempotent Consumer](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html)
+订单事件在路由重启后可能再次到达。让 Camel Idempotent Consumer 用稳定事件 ID 和持久 JDBC 仓库判断重复，再写业务历史。运行 [Camel JDBC 去重实验](../../labs/camel-jdbc-event-dedup/README.md)，用不同 Context 复读 H2 文件，核对业务写入与仓库键。[Camel Idempotent Consumer](https://camel.apache.org/components/4.22.x/eips/idempotentConsumer-eip.html)。 [去重记录后、业务入账前强停](../scenarios/shipment-outbox-event.md#camel-dedup-crash)另验漏账边界及本库事务收件。
 
 ## Apache MINA SSHD 与 SFTP
 
