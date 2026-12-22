@@ -8078,3 +8078,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 三个故意省去尾部比较、提前读时钟或跳过版本校验的独立副本均触发对应断言。基础领券、定向圈人、同意版本、乱序事件、有效期和活动停开回归通过。授权输入为合成数据，未接真实授权中心或队列。观测与事件同时延迟时仍可能发券，60 秒为示例有效期。
 - 快进保留并发的 SQLite 发货回执改动，重查 Skill 格式、链接、67 个场景和 1609 条标注用例。演练五种末号与重试问题，抽查中段缺号、面单下载和快递下单，排除即时撤回保证。未安装或调用客户端。
 - 本轮实例、发行包、私有依赖、JAR、编译文件和对照副本已清理。未创建 Docker 资源。独立检出待核实远端后清理。
+
+## 2026-12-23 03:00（北京时间）· Valkey：佣金长序号不能直接当 ZSET 分数
+
+- 选题：MySQL 已有实发翻页与冻结清单，有序集合既有例程覆盖并列，但未核对分数本身舍入造成续页漏流水。
+- 环境与命令：托管 Debian 13 x86_64、CPython 3.12.16、Valkey 8.1.12 官方 tag，校验源码后 `make -C valkey-8.1.12/src -j6 MALLOC=libc BUILD_TLS=no OPT=-O1 valkey-server valkey-cli`。用自建的二进制在回环运行 `python3 -B labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py <server> <cli>` 和原 `verify.py`。[ZADD](https://valkey.io/commands/zadd/) · [ZRANGE](https://valkey.io/commands/zrange/)。
+- 结果：原始分数 2^53 与 2^53+1 合并成一个分数，首页 C/Z，按分数继续漏 A；固定 20 位十进制写入同分成员后首页 C/A、下一页 Z，重发不增，追加 D 只在刷新看到。原仓库并列例程、Skill 格式、发现和目录验证通过（67 场景、1610 用例）；未接 MySQL、生产或分片，不是冻结快照。
+- 清理：两个回环进程已退出，下载源码、编译文件、临时目录已清理；JAR 基线无变化，Docker 未安装、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c28faeedf7eefa0d66d89f457cc01d5f3bf5c9f4)。
