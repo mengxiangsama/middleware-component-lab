@@ -75,12 +75,12 @@ Quartz 是嵌入 Java 应用的调度库。应用用 `JobDetail` 描述执行内
 | 作业参数更新 `@PersistJobDataAfterExecution` | 联调实测 · [重启后继续处理下一批](../../labs/quartz-jdbc/README.md#重启后继续处理下一批)。 |
 | 执行失败处理和监听器 | 待补。 |
 | 一次性触发器的 misfire 策略 | 联调实测 · [FireNow 重启补跑](#搭配-spring-boot-用-jdbc-恢复错过的触发)。Cron、时区和日历排除另见 [CronScheduleBuilder](https://www.quartz-scheduler.org/api/2.5.x/org/quartz/CronScheduleBuilder.html)。 |
-| Cron 时区和日历排除 | 联调实测 · [工作日对账跳过仓库停业日](#工作日对账跳过仓库停业日)。 |
+| Cron 时区和日历排除 | [工作日规则](#工作日对账跳过仓库停业日)已验注册和计划计算。[补班对账](../scenarios/shipment-reconciliation-freshness.md#makeup-shift)另验即时 Job 与 MySQL 回执。 |
 | JDBC JobStore 持久化 | 联调实测 · [同库重启恢复触发器](#搭配-spring-boot-用-jdbc-恢复错过的触发)。另验[关单双节点接管](../scenarios/order-unpaid-timeout.md#quartz-peer-recovery)和[未请求恢复时补扫](../../labs/quartz-mysql-order-timeout/README.md#jdbc-cluster-takeover)。参见 [Quartz 集群文档](https://www.quartz-scheduler.org/documentation/quartz-2.5.x/configuration/ConfigJDBCJobStoreClustering.html)。 |
 
 ### 工作日对账跳过仓库停业日
 
-仓库每天按当地时间对账时，用 `CronTrigger` 定义周一到周五及北京时间 10:00，再按同一时区设置 `HolidayCalendar`，加入具体的仓库停业日期。将日历注册到调度器，并按名称挂到这个触发器。运行 [Quartz 仓库对账日历](../../labs/quartz-holiday-calendar/README.md)，在固定日期区间核对周末和停业日被跳过，以及 JVM 默认时区改变后结果仍一致。[Quartz 触发器与日历](https://www.quartz-scheduler.org/documentation/quartz-2.5.x/tutorials/tutorial-lesson-04.html)
+仓库每天按当地时间对账时，用 `CronTrigger` 定义周一到周五及北京时间 10:00，再按同一时区设置 `HolidayCalendar`，加入具体的仓库停业日期。将日历注册到调度器，并按名称挂到这个触发器。运行 [Quartz 仓库对账日历](../../labs/quartz-holiday-calendar/README.md)，在固定日期区间核对周末和停业日被跳过，以及 JVM 默认时区改变后结果仍一致。[Quartz 触发器与日历](https://www.quartz-scheduler.org/documentation/quartz-2.5.x/tutorials/tutorial-lesson-04.html) 周六补班无法用排除日历新增，需先提供每日候选。
 
 ### 按 JobKey 串行执行对账任务
 

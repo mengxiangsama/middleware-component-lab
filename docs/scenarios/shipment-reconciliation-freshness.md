@@ -15,6 +15,7 @@
 | 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
 | 同一班只换版本，旧结果仍显示零单 | [排班换版与采集清单交接](#schedule-handover) | 同一窗口内逐仓核对版本，清单与账本不一致时隐藏该仓班次结果 |
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
+| 周末临时开仓，之后还要补做漏掉的对账 | [补班计划与原班次回执](#makeup-shift) | 固定区间核对开仓日，Quartz 即时补做与 MySQL 联调。需独立排班和冻结输入 |
 | 按档位算运费，总额相符仍可能漏票或免错单 | [独立出库清单与费率核对](#freight-manifest) | SQLite 单库、固定计价版本、非空清单，另有[已计价账单的逐票关联](#fee-positional-join) |
 
 ## 只看最近一次结果时的接入和验收
@@ -33,6 +34,17 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh
 
 仅限单网关、每仓单写者和可信成功时钟。旧任务晚到仍可覆盖新结果，需要在发布端按业务顺序串行。监控异常时先查业务回执，避免直接重做发货。涉及发货执行权与旧回执时查[发货任务超时重领](shipment-task-lease-recovery.md)。未接生产调度、实际对账账本、看板或 Alertmanager。
 
+
+<a id="makeup-shift"></a>
+
+## 仓库周六补班漏对账，周一休仓，周二已报零差异，还要补哪天？
+
+**解决什么业务问题？** 周一到周五的规则加休仓清单，无法增加周六的开班时刻。即使周二对账成功，周六仍可能缺报。
+
+**建议怎么使用？** 仓库只会额外停工时，保留[工作日规则](../../labs/quartz-holiday-calendar/README.md)。周末可能补班时，使用限定日期范围的每日 Cron，逐日批准，明确排除所有休仓日。若每班都要有结果，用独立 MySQL 排班逐项核对，已到宽限截止才按原班补做。原输入版本已变、来源缺失或结果冲突时保留现场。只想看最近结果查上报时效，已有账本只需查缺时直接看[逐班核对](#shift-coverage)。
+
+- [运行与核对](../../labs/quartz-holiday-calendar/README.md#makeup-shift) · [排班窗口](../../labs/quartz-holiday-calendar/src/test/java/io/github/middlewarelab/quartz/WarehousePlan.java) · [查缺、调度、补做事务](../../labs/quartz-holiday-calendar/src/test/java/io/github/middlewarelab/quartz/WarehouseShiftTest.java) · [隔离实例和结果验收](../../labs/quartz-holiday-calendar/verify_mysql.py)。
+- 2026-12-22，Quartz 2.5.2、MySQL 8.4.13、Connector/J 8.4.0，JDK 17 和 21 各通过一次。固定仓历核对周六补班和周一休仓。真实启动调度器即时补做周六，事务回滚后仍可查缺，并发重投只留一份未扫 1 票的回执，周二仍是 0。未实测跨日等待、断机重启或生产调度。
 
 <a id="shift-coverage"></a>
 

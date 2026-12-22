@@ -14791,5 +14791,86 @@
       "labs/camel-jdbc-event-dedup/verify-direct.sh",
       "labs/camel-jdbc-event-dedup/src/test/java/io/github/middlewarelab/cameljdbcdedup/CrashRecoveryTest.java"
     ]
+  },
+  {
+    "question": "东仓这周六补班、周一停工，发货对账仍用周一到周五加节假日排除行吗？",
+    "index_cues": [
+      "发货对账周六补班周一休仓"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/quartz-holiday-calendar/README.md",
+      "labs/quartz-holiday-calendar/src/test/java/io/github/middlewarelab/quartz/WarehousePlan.java"
+    ]
+  },
+  {
+    "question": "仓库的对账日历有一天没填，或者少填周日多填下周三，可以默认营业吗？",
+    "index_cues": [
+      "仓库对账日历缺日拒绝发布"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/quartz-holiday-calendar/README.md",
+      "labs/quartz-holiday-calendar/src/test/java/io/github/middlewarelab/quartz/WarehousePlan.java"
+    ]
+  },
+  {
+    "question": "仓库周二未匹配零票，怎样知道上周补班的对账还欠一份？",
+    "index_cues": [
+      "发货补班欠报被周二零差异掩盖"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/quartz-holiday-calendar/README.md",
+      "labs/quartz-holiday-calendar/verify_mysql.py"
+    ]
+  },
+  {
+    "question": "发货对账周六十点开班，宽限到十点二十，提前一微秒能发起补做吗？",
+    "index_cues": [
+      "仓库补做宽限截止前一微秒"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/quartz-holiday-calendar/README.md",
+      "labs/quartz-holiday-calendar/src/test/java/io/github/middlewarelab/quartz/WarehouseShiftTest.java"
+    ]
+  },
+  {
+    "question": "周六漏掉的发货对账刚补到一半回滚，人工和补扫同时重跑会多一份结果吗？",
+    "index_cues": [
+      "漏班对账回滚后并发补做"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/quartz-holiday-calendar/README.md",
+      "labs/quartz-holiday-calendar/src/test/java/io/github/middlewarelab/quartz/WarehouseShiftTest.java"
+    ]
+  },
+  {
+    "question": "能自动从各地政府网站取得法定调休安排并替各仓审批对账班次吗？",
+    "index_cues": [
+      "仓库城市调休自动拉取官方日历并代审批"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货对账周六补班周一休仓"
+      ],
+      "scenarios": [
+        "shipment-reconciliation-freshness"
+      ]
+    }
   }
 ]
