@@ -7976,3 +7976,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 2026-12-22 macOS 26.5 arm64、Prometheus 与 promtool 3.16.0、Python 3.13.7。[回环实抓](../labs/prometheus-shipment-ratio-coverage/verify_duty.py)时东仓漏登 b，旧合计 100%，在岗核对后留空。补齐目标与名单后一度显示约 99.61%，严格查询仍留空。最后一次差异离开两分钟窗口后恢复约 99.01%，西仓保持 80%。共享在岗源失联后各仓停显，恢复后两仓分别为 99% 与 80%。只用合成端点，未接实际派工与承运商，无法从全部来源共同缺失的数据还原运单。
 - [固定序列](../labs/prometheus-shipment-ratio-coverage/duty.test.yml)另验等数错人、两次求值之间短时出现的成员、无效字段、无请求与全部失败。本目录 6 组、订单 7 组及旧跨集群实抓回归通过，最终 11 份错误规则对照均被识别。
 - Skill 格式、链接、66 个场景与 1560 条标注用例通过。按流程演练 5 个在岗问题，回查跨集群合计、发货耗时及订单告警，区分共同遗漏的证据缺口。未安装或调用客户端。已退出测试进程并清理临时数据库、配置、对照和发行包。未创建 Docker 资源，独立检出在远端核实后清理。
+
+## 2026-12-22 20:00（北京时间）· Valkey 追踪断线后的旧售价
+
+- 选题：已有 Valkey + Lettuce 例只证明已连接时正常失效，缺少失效通道断开期间改价与重连。查阅官方客户端缓存、CLIENT TRACKING 和 8.1.12 发布说明。
+- 实测：云端 Linux x86_64、Python 3.12.16、Valkey 8.1.12，官方源包摘要校验，`sh labs/valkey-tracking-reconnect-price/verify.sh` 冷编译和二进制入口均通过。真实 RESP3 推送后主动断开追踪连接并观测 EOF；坏对照保留 ¥199/¥55，清空后直读 ¥219；重连重新追踪再预热得到 ¥219/¥59，之后新推送只将首件更新为 ¥239。初次夹具漏处理 INFO 的 RESP3 verbatim 类型，补齐后通过。未验证 Lettuce、网络黑洞、主从、并发失效或多 JVM。Skill 格式、发现、66 场景/1561 目录检查通过，无模型调用。
+- 清理：验证服务均退出，删除本轮两个私有编译目录、归档和日志。无 JAR 变化，Docker 不可用、无镜像下载，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/950d6d5560fe9ccdceaafa49e505be9eafc8ca93)。
