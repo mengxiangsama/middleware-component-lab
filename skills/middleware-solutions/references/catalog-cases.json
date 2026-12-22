@@ -16293,5 +16293,18 @@
         "carrier-quote-deadline"
       ]
     }
+  },
+  {
+    "question": "Python executemany RETURNING 怎么给包裹导入的每个原文件行返回 ID？",
+    "index_cues": [
+      "SQLite批量包裹executemany返回回执提交后按原行查"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-foreign-keys/README.md",
+      "labs/sqlite-shipment-foreign-keys/batch_receipts.py"
+    ]
   }
 ]

@@ -355,3 +355,11 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 如果约定 UTF-8，先区分输入是不是坏字节。Commons IO 去 BOM，Java 严格解码，Commons CSV 再验表头、记录与金额。读到坏字节整批拒绝，不留半份账；合法输入里原本就有的 `�` 保持原样。只有完整读取和核对成功才发给下一步。
 
 [接入和运行](../../labs/commons-csv-shipment-import/README.md#strict-utf8) · [导入代码](../../labs/commons-csv-shipment-import/src/main/java/io/github/middlewarelab/shipmentcsv/ShipmentImport.java) · [实测](../../labs/commons-csv-shipment-import/src/test/java/io/github/middlewarelab/shipmentcsv/ShipmentImportTest.java)。Java 21 实测文件后段坏字节被拒，旧读法却返回两条费用；仅合成 CSV，未接业务库。
+
+<a id="batch-returning-receipts"></a>
+
+## Python 批量入库没有包裹回执，能按行号查吗？
+
+可以。保存原文件行号，以「批号＋行号」做唯一键，普通批量写入后同事务按原行查 ID，等提交成功才回。不要依赖 `executemany RETURNING`；实测它报错时第一行还可能留在本事务，必须回滚。即使单条 `RETURNING` 拿到了 ID，外键也可能在提交时才失败。
+
+[接入与运行](../../labs/sqlite-shipment-foreign-keys/README.md#batch-returning-receipts) · [双连接验证](../../labs/sqlite-shipment-foreign-keys/batch_receipts.py)。SQLite 实测第 2、9 行分别拿到 ID 1、2，重发不增行；缺运单提交失败时独立连接仍看不到任何包裹。
