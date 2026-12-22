@@ -27,6 +27,14 @@ class VerifyMapper {
         values.put("includeUnknown",unknown);
         return values;
     }
+    static Map<String,Object> export(Integer channel, boolean selected,
+                                     List<Integer> rows, boolean unknown) {
+        var values = args(3,1,List.of(108,201,202,203,204),unknown);
+        values.put("channelType",channel);
+        values.put("selectedOnly",selected);
+        values.put("selectedIds",rows);
+        return values;
+    }
     static void run(Path xml,boolean serverPrep) throws Exception {
         var jdbc = new Properties();
         jdbc.setProperty("user","root"); // Only for the isolated fixture.
@@ -51,6 +59,11 @@ class VerifyMapper {
         expect(bound.getParameterMappings().size(),10);
         expect(config.getMappedStatement(NS+"brokenComment").getBoundSql(known)
                .getParameterMappings().size(),2);
+        var selected = config.getMappedStatement(NS+"list")
+                             .getBoundSql(export(3,true,List.of(201,202),true));
+        expect(selected.getSql().contains("g.channel = ?"),true);
+        expect(selected.getParameterMappings().size(),10);
+        expect(selected.getParameterMappings().get(7).getProperty(),"channelType");
         try (var s=new SqlSessionFactoryBuilder().build(config).openSession()) {
             expect(s.selectList(NS+"list",known),List.of(101));
             expect(s.selectList(NS+"list",args(1,1,all,true)),List.of(101,103,106));
@@ -60,6 +73,22 @@ class VerifyMapper {
             expect(s.selectList(NS+"list",args(1,1,null,false)),List.of());
             expect(s.selectList(NS+"list",args(1,2,all,false)),List.of(107));
             expect(s.selectList(NS+"list",args(2,1,all,false)),List.of(108));
+            expect(s.selectList(NS+"list",export(null,false,null,false)),List.of(201,202));
+            expect(s.selectList(NS+"list",export(null,false,null,true)),List.of(201,202,204));
+            expect(s.selectList(NS+"list",export(3,false,null,true)),List.of(201));
+            expect(s.selectList(NS+"list",export(4,false,null,false)),List.of(202));
+            expect(s.selectList(NS+"list",export(9,false,null,false)),List.of());
+            expect(s.selectList(NS+"list",export(null,true,List.of(202),false)),List.of(202));
+            expect(s.selectList(NS+"list",export(3,true,List.of(201,202,204,205,108),true)),
+                   List.of(201));
+            expect(s.selectList(NS+"list",export(3,true,List.of(202),true)),List.of());
+            expect(s.selectList(NS+"list",export(3,true,List.of(205),true)),List.of());
+            expect(s.selectList(NS+"list",export(3,true,List.of(108),true)),List.of());
+            expect(s.selectList(NS+"list",export(null,true,List.of(),false)),List.of());
+            expect(s.selectList(NS+"list",export(null,true,null,false)),List.of());
+            System.out.printf("serverPrep=%s: omitted [201,202]; omitted+unknown [201,202,204]; "
+                              +"exact 3 [201], 4 [202], blocked 9 []; selected+exact [201]; "
+                              +"wrong-channel/unauthorized/cross-tenant/empty/null selections []%n",serverPrep);
             try {
                 s.selectList(NS+"brokenComment",known);
                 throw new AssertionError("comment marker must not be treated as a real JDBC parameter");

@@ -16726,5 +16726,20 @@
       "labs/jdk-http-retry-after-budget/README.md",
       "labs/jdk-http-retry-after-budget/VerifyClockSkew.java"
     ]
+  },
+  {
+    "question": "发货导出选了渠道 3 并勾选几票，怎么只导出当前有权限且仍属于渠道 3 的发货单？只导勾选但没有选择时不能导出全部。",
+    "index_cues": [
+      "发货导出精确渠道与勾选交集",
+      "空勾选不导出全部"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/ShipmentExportMapper.xml",
+      "labs/mysql-shipment-header-page/VerifyMapper.java",
+      "labs/mysql-shipment-header-page/README.md"
+    ]
   }
 ]

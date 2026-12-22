@@ -171,3 +171,22 @@ sh labs/mysql-shipment-header-page/verify.sh --export-grant
 | 超过示例行数 | 5,001 行拒绝，任务行与冻结明细一并回滚 |
 
 [官方 InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [openpyxl 读取与写出说明](https://openpyxl.readthedocs.io/en/3.1.3/optimized.html)。这里的冻结行与文件不得在发布后原地更改；未做对象存储签名、权限或到期清理策略。
+
+<a id="exact-channel-selected-export"></a>
+
+## 发货导出指定精确渠道和勾选范围
+
+**要解决什么问题？** 同时选择渠道 3 和「仅导出勾选」，文件应只包含当前有权限、仍匹配渠道 3 的勾选发货单。不能因为同时有禁用名单，就把精确渠道条件拿掉：渠道 3 不在禁用名单 8、9 中，两者同时成立。
+
+**怎么接入？** 沿用本节的 MyBatis 3.5.19 和 Connector/J 8.4.0。导出请求先区分「按筛选导出」和「仅导出勾选」，校验渠道是业务允许的精确编号。服务端构造租户、可导出 ID、配送方式和未知渠道策略，不能把客户端传的勾选 ID 当授权。调用 [Mapper 的 list](ShipmentExportMapper.xml)，渠道未指定时才略去等值条件，仅勾选模式追加另一个 ID 条件。空或缺失的勾选列表用 AND 1 = 0 兜底；不影响原来的授权列表检查。拿到结果后再进入文件生成。面向大量授权 ID 时可改用服务端授权关系表做连接或 EXISTS，这里未验证其计划与性能。
+
+从仓库根目录运行：
+
+```
+sh labs/mysql-shipment-header-page/verify.sh --export-mapper
+sh labs/mysql-shipment-header-page/verify.sh --export-scope
+```
+
+2026-12-23，OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、真实 MySQL 8.0.46，分别启用和禁用 Connector/J 服务端预处理。合成租户的默认已知渠道结果是 [201,202]；显式含未知则是 [201,202,204]。精确选择 3 即使允许未知也只返回 [201]，精确 4 返回 [202]，精确 9 被禁用并返回空。精确 3 加混合勾选仍只导 201；只选错渠道、未授权、其他租户，或勾选为空、缺失时均为零行。原有 SQL 空行和注释绑定失败继续分别核对。
+
+只验证 XML、JDBC 与隔离库返回的发货单 ID，未接生产数据、身份服务、页面、Excel 写入或并发快照。依据：[动态 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html)、[MyBatis 3.5.19 上游 foreach 示例](https://github.com/mybatis/mybatis-3/blob/mybatis-3.5.19/src/test/resources/org/apache/ibatis/submitted/foreach/Mapper.xml)、[MySQL 比较、IN 与 NULL](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html)。

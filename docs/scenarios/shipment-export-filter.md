@@ -22,6 +22,14 @@
 
 [真实 MySQL 运行与结果](../../labs/mysql-shipment-header-page/README.md#发货导出为空时核对排除条件) · [按原因分类的参数化 SQL](../../labs/mysql-shipment-header-page/export-scope.sql)。隔离样本，不是生产 Mapper 的故障结论。
 
+<a id="exact-channel-selected-export"></a>
+
+### 发货导出指定渠道又勾选部分发货单，为什么不能只按勾选 ID 查？
+
+**推荐取交集，不替换条件。** 在导出服务单独校验精确渠道和导出模式，服务端从身份建立租户和可导出范围；MyBatis 把精确渠道等值条件与勾选 ID 分别追加到查询，MySQL 同时应用原有渠道排除、租户和权限条件。选择「仅导出勾选」却没勾选时，界面提示选择，查询兜底返回空；不要回退为全部。选择「按筛选结果导出」才省略勾选条件。
+
+若界面选择的是业务分组，不要把分组编号当渠道编号。先确认分组映射，再用服务端维护的渠道集合取交集；这里未验证分组模式。[真实输出、接入步骤和运行命令](../../labs/mysql-shipment-header-page/README.md#exact-channel-selected-export) · [MyBatis Mapper](../../labs/mysql-shipment-header-page/ShipmentExportMapper.xml) · [双模式回归断言](../../labs/mysql-shipment-header-page/VerifyMapper.java)。
+
 <a id="export-grant-epoch"></a>
 
 ### 异步发货导出排队时被撤权，先查当前授权再发布和交付

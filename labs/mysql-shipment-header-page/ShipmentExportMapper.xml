@@ -27,6 +27,22 @@
         g.channel NOT IN (8,9)
         <if test="includeUnknown">OR g.channel IS NULL</if>
       )
+      <!-- Exact channel intersects the allowed-channel policy. -->
+      <if test="channelType != null">
+        AND g.channel = #{channelType,jdbcType=INTEGER}
+      </if>
+      <!-- Selected rows never replace the verified server-side scope above. -->
+      <if test="selectedOnly">
+        <choose>
+          <when test="selectedIds != null and !selectedIds.isEmpty()">
+            AND s.id IN
+            <foreach collection="selectedIds" item="id" open="(" close=")" separator=",">
+              #{id,jdbcType=INTEGER}
+            </foreach>
+          </when>
+          <otherwise>AND 1 = 0</otherwise>
+        </choose>
+      </if>
     ORDER BY s.id
   </select>
 

@@ -72,6 +72,11 @@ def exercise(cfg, data, followup=None):
                      "AND a.member_id IS NOT NULL)")
         assert run(base + sanitized + sorted_by) == ((101,), (103,), (105,), (106,))
         if followup is not None:
+            # Isolated tenant for exact channel and selected-only intersections.
+            run("INSERT INTO gift VALUES (3,21,3),(3,22,4),(3,23,9),(3,24,NULL)")
+            run("""INSERT INTO shipment VALUES
+                   (201,3,1,21,1),(202,3,2,22,1),(203,3,3,23,1),
+                   (204,3,4,24,1),(205,3,5,21,1)""")
             followup(cfg, data)
         run("DELETE FROM anchor_member WHERE tenant_id=1 AND member_id IS NULL")
         assert run(base + old_member + exclude_channel) == ((101,),)
