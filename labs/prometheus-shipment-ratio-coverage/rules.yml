@@ -232,3 +232,83 @@ groups:
         expr: |
           sum by (warehouse) (warehouse:shipping:rollup_rate2m{result="success"})
           / ((sum by (warehouse) (warehouse:shipping:rollup_rate2m) > 0) < +Inf)
+      # Optional independent staffing snapshot. The scrape target owns
+      # "instance"; map worker_id only after removing exporter labels.
+      - record: warehouse_instance:shipping:on_duty
+        expr: |
+          group by (cluster, warehouse, instance) (
+            label_replace(
+              group by (cluster, warehouse, worker_id) (
+                shipment_duty_worker{job="duty",cluster!="",warehouse!="",worker_id!=""} == 1
+              ), "instance", "$1", "worker_id", "(.+)"
+            )
+          )
+      # One target, one declaration per warehouse across all its clusters.
+      # Check both timestamps so a lookback value cannot fill in a missing row.
+      - record: warehouse:shipping:duty_size
+        expr: |
+          count by (warehouse) (warehouse_instance:shipping:on_duty)
+          == count by (warehouse) (shipment_duty_worker{job="duty"})
+          == max by (warehouse) (shipment_duty_workers{job="duty"})
+          and on (warehouse) (count by (warehouse) (shipment_duty_workers{job="duty"}) == 1)
+          and on (warehouse) (count by (warehouse) (shipment_duty_confirmed_timestamp_seconds{job="duty"}) == 1)
+          and on (warehouse) (
+            ((time() - max by (warehouse) (shipment_duty_confirmed_timestamp_seconds{job="duty"})) >= 0) <= 90
+          )
+          and on (warehouse) (
+            min by (warehouse) (timestamp(shipment_duty_worker{job="duty"}))
+            == scalar(timestamp(up{job="duty"}))
+          )
+          and on (warehouse) (
+            max by (warehouse) (timestamp(shipment_duty_workers{job="duty"}))
+            == scalar(timestamp(up{job="duty"}))
+          )
+          and on (warehouse) (
+            max by (warehouse) (timestamp(shipment_duty_confirmed_timestamp_seconds{job="duty"}))
+            == scalar(timestamp(up{job="duty"}))
+          )
+          and on () (count(up{job="duty"}) == 1)
+          and on () (up{job="duty"} == 1)
+          # Range functions remove metric names. Keep these selectors separate:
+          # two malformed fields can share exactly the same remaining labels.
+          unless on () present_over_time(shipment_duty_worker{job="duty",warehouse=""}[2m])
+          unless on () present_over_time(shipment_duty_workers{job="duty",warehouse=""}[2m])
+          unless on () present_over_time(shipment_duty_confirmed_timestamp_seconds{job="duty",warehouse=""}[2m])
+      # A worker known only to staffing may have disappeared before the
+      # roster and scrape targets were repaired. Keep that identity for 2m.
+      - record: warehouse_instance:shipping:duty_unlisted2m
+        expr: |
+          group by (cluster, warehouse, instance) (
+            label_replace(
+              group by (cluster, warehouse, worker_id) (
+                present_over_time(shipment_duty_worker{job="duty"}[2m])
+              ), "instance", "$1", "worker_id", "(.*)"
+            )
+          )
+          unless on (cluster, warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
+      # Compare both sets now. After a repair the register can match before
+      # enough history has accumulated for the previously invisible worker.
+      - record: warehouse_instance:shipping:duty_mismatch
+        expr: |
+          (
+            warehouse_instance:shipping:on_duty
+            unless on (cluster, warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
+          )
+          or on (cluster, warehouse, instance) (
+            (group by (cluster, warehouse, instance) (shipment_expected_worker{job="roster"} == 1)
+              and on (warehouse) warehouse:shipping:duty_size)
+            unless on (cluster, warehouse, instance) warehouse_instance:shipping:on_duty
+          )
+      - record: warehouse:shipping:duty_ready2m
+        expr: |
+          (
+            (warehouse:shipping:rollup_ready2m == 1)
+            and on (warehouse) warehouse:shipping:duty_size
+            unless on (warehouse) warehouse_instance:shipping:duty_unlisted2m
+            unless on (warehouse) present_over_time(warehouse_instance:shipping:duty_mismatch[2m])
+          )
+          or on (warehouse) (0 * warehouse:shipping:rollup_ready2m)
+      - record: warehouse:shipping:duty_success_ratio2m
+        expr: |
+          warehouse:shipping:rollup_success_ratio2m
+          and on (warehouse) (warehouse:shipping:duty_ready2m == 1)

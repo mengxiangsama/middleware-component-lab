@@ -1,0 +1,249 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  - name: independent workers in two clusters
+    interval: 1m
+    input_series:
+      - series: 'up{job="roster"}'
+        values: '1+0x27'
+      - series: 'up{job="scope"}'
+        values: '1+0x27'
+      - series: 'shipment_scope_clusters{job="scope",warehouse="east"}'
+        values: '2+0x27'
+      - series: 'shipment_scope_confirmed_timestamp_seconds{job="scope",warehouse="east"}'
+        values: '0+60x27'
+      - series: 'shipment_required_cluster{job="scope",warehouse="east",cluster="blue"}'
+        values: '1+0x27'
+      - series: 'shipment_required_cluster{job="scope",warehouse="east",cluster="green"}'
+        values: '1+0x27'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east",cluster="blue"}'
+        values: '0+60x27'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east",cluster="blue"}'
+        values: '1+0x27'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",cluster="blue",instance="a"}'
+        values: '1+0x27'
+      - series: 'up{job="shipment",warehouse="east",cluster="blue",instance="a"}'
+        values: '1+0x27'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",cluster="blue",instance="a"}'
+        values: '0+0x27'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",cluster="blue",instance="a",result="success"}'
+        values: '0+98x27'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",cluster="blue",instance="a",result="error"}'
+        values: '0+0x27'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east",cluster="green"}'
+        values: '0+60x27'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east",cluster="green"}'
+        values: '1+0x27'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",cluster="green",instance="b"}'
+        values: '1+0x27'
+      - series: 'up{job="shipment",warehouse="east",cluster="green",instance="b"}'
+        values: '1+0x27'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",cluster="green",instance="b"}'
+        values: '0+0x27'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",cluster="green",instance="b",result="success"}'
+        values: '0+1x27'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",cluster="green",instance="b",result="error"}'
+        values: '0+1x27'
+
+      # Only duty knows c at 0-1. Omit b at 4. Swap the two worker IDs at 7.
+      - series: 'up{job="duty",instance="exporter"}'
+        values: '1+0x17 0 1+0x8'
+      - series: 'up{job="duty",instance="second"}'
+        values: '_x19 1 stale'
+      - series: 'shipment_duty_workers{job="duty",warehouse="east"}'
+        values: '3 3 2 2 1 2+0x7 _ 1 2 2 2 2 2 stale 2+0x6'
+      - series: 'shipment_duty_confirmed_timestamp_seconds{job="duty",warehouse="east"}'
+        values: '0+60x9 509 661 630 780+60x6 stale 1260+60x6'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue",worker_id="c"}'
+        values: '1 1 stale'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue",worker_id="a"}'
+        values: '1+0x6 stale 1+0x6 _ 1 NaN 1 1 stale 1+0x6'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="green",worker_id="b"}'
+        values: '1+0x3 stale 1 1 stale 1+0x11 stale 1+0x6'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue",worker_id="b"}'
+        values: '_x7 1 stale'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="green",worker_id="a"}'
+        values: '_x7 1 stale'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue",worker_id="a",copy="duplicate"}'
+        values: '_x16 1 stale'
+      # Two unrelated fields without a warehouse cannot be safely attributed.
+      - series: 'shipment_duty_workers{job="duty"}'
+        values: '_x22 1 stale'
+      - series: 'shipment_duty_confirmed_timestamp_seconds{job="duty"}'
+        values: '_x22 1320 stale'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue"}'
+        values: '_x25 1 stale'
+    promql_expr_test:
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse_instance:shipping:duty_unlisted2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse_instance:shipping:duty_unlisted2m{cluster="blue",warehouse="east",instance="c"}'
+            value: 1
+      # The last sample of c is at 1m. It no longer belongs to (1m,3m].
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: warehouse_instance:shipping:duty_mismatch
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse_instance:shipping:duty_mismatch{cluster="green",warehouse="east",instance="b"}'
+            value: 1
+      - expr: warehouse:shipping:duty_ready2m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:duty_ready2m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_ready2m{warehouse="east"}'
+            value: 1
+      - expr: count(warehouse_instance:shipping:duty_mismatch)
+        eval_time: 7m
+        exp_samples:
+          - labels: '{}'
+            value: 4
+      - expr: present_over_time(warehouse:shipping:duty_success_ratio2m[2m])
+        eval_time: 8m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 9m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      # 10m: 91s old, 11m: future, 12m: exactly 90s old.
+      - expr: present_over_time(warehouse:shipping:duty_success_ratio2m[2m])
+        eval_time: 11m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 12m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      # 13-20: old size, bad size, old member, duplicate, NaN, failed,
+      # multiple sources, entire warehouse gone. No ratio even for one tick.
+      - expr: sum_over_time(warehouse:shipping:duty_ready2m[8m])
+        eval_time: 20m
+        exp_samples:
+          - labels: '{warehouse="east"}'
+            value: 0
+      - expr: count_over_time(warehouse:shipping:duty_ready2m[8m])
+        eval_time: 20m
+        exp_samples:
+          - labels: '{warehouse="east"}'
+            value: 8
+      - expr: present_over_time(warehouse:shipping:duty_success_ratio2m[8m])
+        eval_time: 20m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 21m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: present_over_time(warehouse:shipping:duty_success_ratio2m[2m])
+        eval_time: 23m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 24m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0.99
+      - expr: present_over_time(warehouse:shipping:duty_success_ratio2m[2m])
+        eval_time: 26m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 27m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0.99
+
+  - name: a worker seen only by staffing between two evaluations
+    interval: 30s
+    input_series:
+      - series: 'up{job="roster"}'
+        values: '1+0x16'
+      - series: 'up{job="scope"}'
+        values: '1+0x16'
+      - series: 'shipment_scope_clusters{job="scope",warehouse="east"}'
+        values: '1+0x16'
+      - series: 'shipment_scope_confirmed_timestamp_seconds{job="scope",warehouse="east"}'
+        values: '0+30x16'
+      - series: 'shipment_required_cluster{job="scope",warehouse="east",cluster="blue"}'
+        values: '1+0x16'
+      - series: 'shipment_roster_confirmed_timestamp_seconds{job="roster",warehouse="east",cluster="blue"}'
+        values: '0+30x16'
+      - series: 'shipment_roster_declared_workers{job="roster",warehouse="east",cluster="blue"}'
+        values: '1+0x16'
+      - series: 'shipment_expected_worker{job="roster",warehouse="east",cluster="blue",instance="a"}'
+        values: '1+0x16'
+      - series: 'up{job="shipment",warehouse="east",cluster="blue",instance="a"}'
+        values: '1+0x16'
+      - series: 'shipment_result_gap{job="shipment",warehouse="east",cluster="blue",instance="a"}'
+        values: '0+0x13 1 0 0'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",cluster="blue",instance="a",result="success"}'
+        values: '0+1x7 7+0x9'
+      - series: 'shipment_requests_total{job="shipment",warehouse="east",cluster="blue",instance="a",result="error"}'
+        values: '0+0x10 1+1x5'
+      - series: 'up{job="duty",instance="exporter"}'
+        values: '1+0x16'
+      - series: 'shipment_duty_workers{job="duty",warehouse="east"}'
+        values: '1 1 1 2 1+0x12'
+      - series: 'shipment_duty_confirmed_timestamp_seconds{job="duty",warehouse="east"}'
+        values: '0+30x16'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue",worker_id="a"}'
+        values: '1+0x16'
+      - series: 'shipment_duty_worker{job="duty",warehouse="east",cluster="blue",worker_id="brief"}'
+        values: '_x3 1 stale'
+    promql_expr_test:
+      - expr: warehouse:shipping:rollup_success_ratio2m
+        eval_time: 2m
+        exp_samples:
+          - labels: 'warehouse:shipping:rollup_success_ratio2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse_instance:shipping:duty_mismatch
+        eval_time: 2m
+        exp_samples: []
+      - expr: warehouse_instance:shipping:duty_unlisted2m
+        eval_time: 3m
+        exp_samples:
+          - labels: 'warehouse_instance:shipping:duty_unlisted2m{warehouse="east",cluster="blue",instance="brief"}'
+            value: 1
+      - expr: present_over_time(warehouse:shipping:duty_success_ratio2m[2m])
+        eval_time: 3m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 4m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 1
+      # An idle warehouse has no ratio. An all-failure warehouse has a real zero.
+      - expr: warehouse:shipping:duty_ready2m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_ready2m{warehouse="east"}'
+            value: 1
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 5m
+        exp_samples: []
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 6m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_success_ratio2m{warehouse="east"}'
+            value: 0
+      # Staffing is correct, but the independent completion ledger disagrees.
+      - expr: warehouse:shipping:duty_ready2m
+        eval_time: 7m
+        exp_samples:
+          - labels: 'warehouse:shipping:duty_ready2m{warehouse="east"}'
+            value: 0
+      - expr: warehouse:shipping:duty_success_ratio2m
+        eval_time: 7m
+        exp_samples: []

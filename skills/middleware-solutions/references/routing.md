@@ -249,6 +249,7 @@
 | 发货耗时刚过 250 毫秒却算达标，快仓重报、慢仓未报 | [按原始耗时计数](../../../docs/scenarios/shipment-latency-slo.md#hdr-threshold) | 固定名单的 JVM 分钟批次要收齐、去重，再看原值达标数。在线抓取换机看接单名单。跨机重启后去重尚未验证。 |
 | 发货看板跨集群同名、一个集群替另一个报满分、漏标后两个比例一起消失 | [共享名单下逐集群核对发货成功率](../../../docs/scenarios/shipment-success-ratio.md#cluster-ratio) | 先问名单源和集群标签。单侧过期只影响本侧，同仓漏标会影响多侧。区别于[订单目标消失告警](../../../docs/scenarios/order-service-monitoring.md#roster-cluster)和发货耗时，不推断跨集群总比例。 |
 | 同一仓的多个集群需要合计、一侧无比例、整侧名单和目标一起消失 | [按尝试量汇总整仓发货成功率](../../../docs/scenarios/shipment-success-ratio.md#rollup) | 先问是否由同一台 Prometheus 抓取、是否有独立路由范围和共享进程名单。缺少范围时保留分集群结果。空闲要有完整计数证据。按订单去重和跨监控实例合并仍缺验证。 |
+| 同仓漏采且名单漏登、发货进程同数错人、补登后成功率仍为空 | [独立派工与整仓成功率](../../../docs/scenarios/shipment-success-ratio.md#duty) | 核对集群、仓和进程身份。区分漏掉整个集群、同仓缺员和发货耗时。缺乏独立在岗记录时不推断全仓结果。 |
 | 发货失败计数中间有 NaN、无穷大或负数，最新值恢复后仍无成功率 | [按分类查窗口内坏值](../../../docs/scenarios/shipment-success-ratio.md#counter-values) | 抓取成功也要看分类数值。受影响的一侧和整仓合计留空。合法零值冻结查独立完成数，跨承运商去重妥投率未验证。 |
 | 发货成功率变成 100%、失败分类不见或数值冻结，或各仓进程流量不均 | [发货请求成功率](../../../docs/scenarios/shipment-success-ratio.md) | 先区分请求尝试和去重后的订单。只需加权查 5 分钟规则，怕单项漏采先确认独立名单和结果标签。失败数仍上报但不动，查[独立完成数](../../../docs/scenarios/shipment-success-ratio.md#counter-freeze)。漏登、名单过期或刚缩容查[最近两分钟的名单外进程](../../../docs/scenarios/shipment-success-ratio.md#roster-window)。按班次缺报查发货对账，最终妥投率没有直接证据。 |
 | 仓库周末补班、临时休仓、漏班补做或人工与补扫并发 | [排班和原班次回执](../../../docs/scenarios/shipment-reconciliation-freshness.md#makeup-shift) | 先核对批准的开仓日、截止和输入版本。需要监控查班次缺报，实际发货任务失联查[租约重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |

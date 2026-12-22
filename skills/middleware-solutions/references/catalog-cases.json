@@ -15608,5 +15608,91 @@
       "labs/caffeine-quote-refresh-version/README.md",
       "labs/caffeine-quote-refresh-version/Verify.java"
     ]
+  },
+  {
+    "question": "一个发货进程从监控名单和服务发现一起消失，集群数没变，整仓 100% 能信吗？",
+    "index_cues": [
+      "同仓发货进程漏登又漏采仍报满分"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/verify_duty.py"
+    ]
+  },
+  {
+    "question": "蓝绿两个发货集群的进程编号对调了，人数没少，为什么不能合计成功率？",
+    "index_cues": [
+      "发货在岗人数不变但集群错人"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/duty.test.yml"
+    ]
+  },
+  {
+    "question": "漏采的发货进程已经补上了，为什么成功率还不能马上展示？",
+    "index_cues": [
+      "发货补登后等两分钟错配移出"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/verify_duty.py"
+    ]
+  },
+  {
+    "question": "发货派工里有个进程只在两次规则求值中间出现过，怎么找它？",
+    "index_cues": [
+      "发货在岗短时缺员只抓到一次"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/duty.test.yml"
+    ]
+  },
+  {
+    "question": "共享派工名单暂时抓不到了，为什么各仓发货成功率一起空了？",
+    "index_cues": [
+      "共享发货在岗源失联后恢复"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-ratio-coverage/README.md",
+      "labs/prometheus-shipment-ratio-coverage/rules.yml",
+      "labs/prometheus-shipment-ratio-coverage/verify_duty.py"
+    ]
+  },
+  {
+    "question": "派工、监控名单、采集端都没有那台机器，能靠成功率还原丢了几笔真实运单吗？",
+    "index_cues": [
+      "发货所有来源共同遗漏后还原丢失运单"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "同仓发货进程漏登又漏采仍报满分"
+      ],
+      "scenarios": [
+        "shipment-success-ratio"
+      ]
+    }
   }
 ]

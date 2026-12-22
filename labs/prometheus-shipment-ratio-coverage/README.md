@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 东仓两个进程分别成功 98/98 和 1/2，按请求量算是 99%。如果第二个进程还在运行，却漏报失败计数，抓取成功也可能算出 100%。需要让值班人员看到「采集不全」，同时保留其他仓的正常结果。
 
-**建议怎么使用？** 最新计数正常却怀疑窗口内出现过 NaN 或负数，先查[异常样本与恢复](#counter-values)。多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。需要整仓读数时再查[跨集群汇总](#rollup)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
+**建议怎么使用？** 最新计数正常却怀疑窗口内出现过 NaN 或负数，先查[异常样本与恢复](#counter-values)。多个集群存在同名进程时先按[集群和仓分别核对](#cluster-ratio)。需要整仓读数时再查[跨集群汇总](#rollup)。名单和采集可能同时漏掉同仓某个进程时，查[独立在岗记录](#duty)。若名单可能过期或漏登，先看[核对窗口内的实例](#roster-window)。若失败序列一直有值却疑似停止计数，先看[按独立完成数核对](#counter-freeze)。有独立实例名单时，用 [rules.yml](rules.yml) 同时核对目标和业务分类，再展示成功率。只想纠正不同流量的实例等权平均，参阅[发货成功率方案比较](../../docs/scenarios/shipment-success-ratio.md)。
 
 ## 最小接入
 
@@ -386,3 +386,71 @@ python3 -B "$lab/verify_counter_values.py"
 回环端点提供合成尝试数。没有接承运商、实际发货流水或生产看板。该检查无法证明两个计数都在增长、分类正确或已按运单去重。
 
 [窗口函数](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/functions.md) · [集合与比较](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [速率实现](https://github.com/prometheus/prometheus/blob/v3.16.0/promql/functions.go) · [上游样例](https://github.com/prometheus/prometheus/blob/v3.16.0/promql/promqltest/testdata/functions.test) · [规则测试](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md) · [范围边界](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md) · [返回业务场景](../../docs/scenarios/shipment-success-ratio.md#counter-values)
+
+<a id="duty"></a>
+
+## 同一仓漏了一名发货进程，集群数没少，为什么整仓报 100%？
+
+**解决什么业务问题？** 蓝集群仍在发货。进程 a 每批 98 次都成功，进程 b 每批两次只成功一次。若服务发现和监控名单都漏了 b，路由范围仍然正确，已有的整仓查询只看见 a。需要发现缺员，避免把残缺的满分当作全仓结果。
+
+**建议怎么使用？** 如果已有独立的派工记录能确认哪些进程实际接单，给[整仓合计](#rollup)逐个核对接单进程。先确认派工源是否独立、进程标识是否稳定、更新周期能否满足时限。若只能复制监控名单，就保留原查询作已知范围的趋势，另查发货流水。不要把缺失的进程当成空闲。
+
+### 从派工端接入看板
+
+1. 沿用 `shipment`、`roster`、`scope` 和同一组 [rules.yml](rules.yml)。另从接单分配端导出三种 Gauge。每仓的声明的进程数覆盖全部集群，来自核准的派工批次。行、数量和确认时间取自同一快照。下例把 `<unix_seconds>` 换成上游最后核准的 Unix 秒。不要以成功导出的行数反推人数，也不要在抓取时给旧快照续期。
+
+```text
+shipment_duty_worker{warehouse="east",cluster="blue",worker_id="a"} 1
+shipment_duty_worker{warehouse="east",cluster="blue",worker_id="b"} 1
+shipment_duty_workers{warehouse="east"} 2
+shipment_duty_confirmed_timestamp_seconds{warehouse="east"} <unix_seconds>
+```
+
+2. 在 `scrape_configs` 追加唯一的在岗源，替换测试地址。保留抓取目标自己的 `instance`，用 `worker_id` 表示接单进程，值与名单的业务 `instance` 对齐。规则先去掉导出端标签，再按集群、仓、进程三项双向比较。只核对总数或进程号会漏掉跨集群错配。
+
+```yaml
+- job_name: duty
+  scrape_interval: 15s
+  honor_timestamps: false
+  static_configs:
+    - targets: ["127.0.0.1:9711"]
+```
+
+3. 下面这些查询分别回答证据是否可用、差在哪、何时能展示。原整仓查询保留，严格看板只展示最后一项。不要用原查询或上次成功值补空档。
+
+| 查询 | 诊断和处理 |
+| --- | --- |
+| `warehouse:shipping:duty_size{warehouse="east"}` | 本例应为 2。缺失先查 `up{job="duty"}`。要求单源成功、确认距求值 0 到 90 秒、各字段来自同一次抓取、有效且唯一的身份数等于原始行数和声明数。 |
+| `warehouse_instance:shipping:duty_mismatch{warehouse="east"}` | 当前两边不一致的身份。查 `warehouse_instance:shipping:on_duty` 与 `shipment_expected_worker{job="roster"}` 判断哪边多报。先核派工，再修正名单与发现配置。 |
+| `warehouse_instance:shipping:duty_unlisted2m{warehouse="east"}` | 最近两分钟在派工端出现、当前名单里没有的进程。只在两次求值之间出现过一次也能发现，前提是被抓到过。 |
+| `warehouse:shipping:duty_ready2m{warehouse="east"}` | 必须为 1。原合计也要就绪。已经观测到身份错配时，补齐后还要等最后一条错配记录离开两分钟窗口。可查 `present_over_time(warehouse_instance:shipping:duty_mismatch{warehouse="east"}[2m])`。 |
+| `warehouse:shipping:duty_success_ratio2m{warehouse="east"}` | 只筛选按尝试量加权的原合计。全部失败显示 0%，就绪且零尝试没有比例。未就绪时标为待核。 |
+
+单仓缺员只影响该仓。共享源失联时所有仓都待核，恢复后重新检查。若在岗源给了没有仓标识的字段，无法定位范围，所有仓等这些样本移出窗口。修复监控无需重发运单或重置业务计数器。
+
+### 运行和核对
+
+将[官方 3.16.0 发行包](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)中的 `prometheus`、`promtool` 放到当前命令的 PATH，另需 Python 3 标准库。从仓库根运行。脚本只绑定回环随机端口，临时数据目录随测试退出清理。完整恢复过程需两分多钟。
+
+```sh
+lab=labs/prometheus-shipment-ratio-coverage
+promtool check rules "$lab/rules.yml"
+promtool test rules "$lab"/*.test.yml
+python3 -B "$lab/verify_duty.py"
+```
+
+2026-12-22，macOS 26.5 arm64、Prometheus 和 promtool 3.16.0、Python 3.13.7。26 条规则通过语法检查，本目录 6 个测试文件通过。[固定序列](duty.test.yml)验证蓝、绿两个集群在岗人数不变但互换进程时有四个身份差异，合计停显。仅在第 90 秒抓到一次的未登记进程，能挡住第 2 和第 3 分钟的 100%，第 4 分钟恢复。另验重复身份、漏字段、过期或未来确认时间、额外来源、缺仓、零流量和全部失败。
+
+[真实抓取脚本](verify_duty.py)启动本机 Prometheus，临时副本改成每秒抓取和求值，保留两分钟窗口。每阶段连续两次核对查询，并检查目标和规则状态。下表为一次运行，时刻与过渡比率随抓取相位变化。
+
+| 阶段 | 东仓原合计 | 在岗核对后东仓 | 在岗核对后西仓 |
+| --- | --- | --- | --- |
+| `missing` 8.1 秒，b 两处都缺 | 100% | 留空 | 80% |
+| `warming` 13.1 秒，b 已补齐 | 约 99.61% | 等错配移出 | 80% |
+| `recovered` 129.2 秒 | 约 99.01% | 约 99.01% | 80% |
+| `offline` 132.2 秒，在岗源返回 503 | 99% | 留空 | 留空 |
+| `restored` 135.2 秒 | 99% | 99% | 80% |
+
+静默仓在源正常时就绪但始终没有比例。脚本用合成派工、路由和进程端点，只有在发现文件加入 b 后才开始抓它。两分钟等待针对已观测到的身份差异，冷启动、监控停采或从未留下任何信号的进程不能据此证明完整。未接生产派工、真实发货流水或看板。各来源共同遗漏、标识复用、同一尝试被重复计数和订单最终妥投率都需另查。
+
+[记录规则执行顺序](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/recording_rules.md) · [抓取标签](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/configuration.md) · [向量匹配](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/operators.md) · [时间窗口](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/querying/basics.md) · [规则测试](https://github.com/prometheus/prometheus/blob/v3.16.0/docs/configuration/unit_testing_rules.md) · [选型与场景](../../docs/scenarios/shipment-success-ratio.md#duty)
