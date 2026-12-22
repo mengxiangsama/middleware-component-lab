@@ -7766,3 +7766,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 合成单库、单币种，未接真实 HTTP、承运商接口、线上迁移或高并发。Skill 格式与项目发现有/无通过，63 场景、1427 条静态检索用例，不是客户端或模型实测。
 - 临时数据库、测试进程及本轮下载已移除；无 JAR 新增，Docker 不存在，无镜像或共享缓存清理。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3e99bb19fb69597e36e9e636dae270a5aee2292)。
+
+## 2026-12-22 09:00（北京时间，Mac）· 钱包明细和小计为什么差了一笔？
+
+- [场景](scenarios/wallet-event-codes.md#statement-snapshot) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f5ae4ad7aaf27e8c140704ade59d8e9fef136dee)。接续上轮核查。原表租户和账户为 BIGINT，调用方为传给 int 接口而强转会把大号查成小号。改为两处 long 绑定，让同张单的明细与分组查询共用一个短只读事务。
+- [命令及证据](../labs/mysql-wallet-event-codes/README.md#statement-snapshot) · macOS 26.5 arm64、JDK 21.0.5、MySQL 8.0.46、Connector/J 8.4.0、PyMySQL 1.1.2。真实双连接对照，强转得到 500，完整编号得到 810。并发入账时自动提交读到 810/850，READ COMMITTED 读到 850/900，REPEATABLE READ 返回 900/900，下一次读到 960/960。越界拒绝、带符号账目再读、原分类及币种回归通过。仅合成单库数据，未测生产授权或大账单跨库导出。
+- [检索](../skills/middleware-solutions/references/routing.md) · 保留远端运费更新，重新验证 Skill 文件头、链接、63 个场景与 1432 条目录用例。演练大编号、并发小计、事务隔离和汇总越界，抽查同名流水、积分补发与发货改址。跨分片快照保留缺口，未安装或调用客户端。
+- 本轮测试进程已退出，已清理临时实例、驱动、JAR、证书和解包目录。Docker 仅核对资源清单。
