@@ -13,13 +13,13 @@ from verify_audience import MAX_ID, dispatch, request, seed, select_members, sna
 
 
 def freeze(conn, campaign, batch, *, after_read=None, policy=2):
-    if type(policy) is not int or policy not in (2, 3):
+    if type(policy) is not int or policy not in (2, 3, 4):
         raise ValueError("consent-pinned campaign required")
     if type(batch) is not int or not 0 < batch < 2**64:
         raise ValueError("positive integer batch ID required")
     # One SELECT binds all flags and versions before sending the flags to Java.
     with conn.cursor() as cur:
-        rows = event_snapshot(cur, campaign) if policy == 3 else snapshot(cur, campaign, 2)
+        rows = event_snapshot(cur, campaign, policy) if policy in (3, 4) else snapshot(cur, campaign, 2)
     if after_read:
         after_read()
     ids = select_members(rows)

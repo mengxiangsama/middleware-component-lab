@@ -16306,5 +16306,96 @@
       "labs/sqlite-shipment-foreign-keys/README.md",
       "labs/sqlite-shipment-foreign-keys/batch_receipts.py"
     ]
+  },
+  {
+    "question": "回流券只收到同意 1，最后一条退出没送达，序号连续也可能误发吗？",
+    "index_cues": [
+      "回流券授权连续却漏了最后一次退出"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/consent_events.py",
+      "labs/mysql-coupon-claim-quota/verify_tail.py",
+      "labs/mysql-coupon-claim-quota/check.py"
+    ]
+  },
+  {
+    "question": "定向发券等名单行锁时授权核对过期，原样重送确认能续期吗？",
+    "index_cues": [
+      "回流券发放等锁后授权确认过期"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/consent_events.py",
+      "labs/mysql-coupon-claim-quota/verify_tail.py",
+      "labs/mysql-coupon-claim-quota/check.py"
+    ]
+  },
+  {
+    "question": "补到退订又同意后，回流活动旧批次能直接补发吗？",
+    "index_cues": [
+      "补齐尾部撤回并重新同意后重圈回流券"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/consent_events.py",
+      "labs/mysql-coupon-claim-quota/verify_tail.py",
+      "labs/mysql-coupon-claim-quota/check.py"
+    ]
+  },
+  {
+    "question": "发券已成功，授权末号前进了，响应丢了用原请求查会再扣额度吗？",
+    "index_cues": [
+      "定向发券末号前进后查原券"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/consent_events.py",
+      "labs/mysql-coupon-claim-quota/verify_tail.py",
+      "labs/mysql-coupon-claim-quota/check.py"
+    ]
+  },
+  {
+    "question": "回流券授权中心两次通报相同采样时间、不同末号，发券可以挑大的用吗？",
+    "index_cues": [
+      "回流券同一观测时间有两个授权末号"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/consent_events.py",
+      "labs/mysql-coupon-claim-quota/verify_tail.py",
+      "labs/mysql-coupon-claim-quota/check.py"
+    ]
+  },
+  {
+    "question": "两路都延迟时，能保证授权中心撤回那一刻起就绝不新发回流券吗？",
+    "index_cues": [
+      "保证授权中心撤回瞬间绝不发券"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "回流券授权连续却漏了最后一次退出"
+      ],
+      "scenarios": [
+        "coupon-claim-quota"
+      ]
+    }
   }
 ]

@@ -4,7 +4,7 @@ CREATE TABLE campaign (
   issue_limit INT UNSIGNED NOT NULL,
   member_limit INT UNSIGNED NOT NULL,
   issued_count INT UNSIGNED NOT NULL DEFAULT 0,
-  targeted TINYINT NOT NULL CHECK (targeted IN (0, 1, 2, 3)),
+  targeted TINYINT NOT NULL CHECK (targeted IN (0, 1, 2, 3, 4)),
   PRIMARY KEY (tenant, campaign_id),
   CHECK (issue_limit>0 AND member_limit>0 AND issued_count<=issue_limit)
 ) ENGINE=InnoDB;
@@ -27,6 +27,7 @@ CREATE TABLE entitlement (
   member_id BIGINT UNSIGNED NOT NULL,
   source_batch BIGINT UNSIGNED NULL,
   UNIQUE KEY original_request (tenant, campaign_id, request_id),
+  UNIQUE KEY coupon_owner (coupon_id, tenant, campaign_id, member_id),
   FOREIGN KEY (tenant,campaign_id) REFERENCES campaign(tenant,campaign_id)
 ) ENGINE=InnoDB;
 
@@ -45,7 +46,7 @@ CREATE TABLE campaign_audience (
   FOREIGN KEY (tenant,campaign_id) REFERENCES campaign(tenant,campaign_id)
 ) ENGINE=InnoDB;
 
--- 0 = ordinary, 1 = current, 2 = local consent epoch, 3 = external event epoch.
+-- 0 = ordinary, 1 = current, 2 = local consent epoch, 3 = external event epoch, 4 = epoch with a confirmed head.
 CREATE TRIGGER consent_transition BEFORE UPDATE ON campaign_audience
 FOR EACH ROW SET NEW.consent_version =
   IF(NEW.tenant=OLD.tenant AND NEW.campaign_id=OLD.campaign_id AND NEW.member_id=OLD.member_id,
@@ -72,6 +73,46 @@ FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Consent events are immuta
 
 CREATE TRIGGER retain_consent_event BEFORE DELETE ON consent_event
 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Retain all consent events';
+
+-- Independent source observations. Late arrivals keep the original observation time.
+CREATE TABLE consent_head (
+  tenant BIGINT UNSIGNED NOT NULL,
+  campaign_id BIGINT UNSIGNED NOT NULL,
+  member_id BIGINT UNSIGNED NOT NULL,
+  observed_ms BIGINT UNSIGNED NOT NULL CHECK (observed_ms BETWEEN 1 AND 253402300799999),
+  head_seq BIGINT UNSIGNED NOT NULL CHECK (head_seq>0),
+  PRIMARY KEY (tenant,campaign_id,member_id,observed_ms,head_seq),
+  FOREIGN KEY (tenant,campaign_id,member_id)
+    REFERENCES campaign_audience(tenant,campaign_id,member_id)
+) ENGINE=InnoDB;
+
+CREATE TRIGGER fixed_consent_head BEFORE UPDATE ON consent_head
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Consent observations are immutable';
+
+CREATE TRIGGER retain_consent_head BEFORE DELETE ON consent_head
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Retain all consent observations';
+
+-- One decision per new policy-4 coupon. Replays never refresh its evidence.
+CREATE TABLE consent_grant_check (
+  coupon_id BIGINT UNSIGNED PRIMARY KEY,
+  tenant BIGINT UNSIGNED NOT NULL,
+  campaign_id BIGINT UNSIGNED NOT NULL,
+  member_id BIGINT UNSIGNED NOT NULL,
+  observed_ms BIGINT UNSIGNED NOT NULL,
+  head_seq BIGINT UNSIGNED NOT NULL,
+  checked_ms BIGINT UNSIGNED NOT NULL,
+  CHECK (checked_ms>=observed_ms AND checked_ms<observed_ms+60000),
+  FOREIGN KEY (coupon_id,tenant,campaign_id,member_id)
+    REFERENCES entitlement(coupon_id,tenant,campaign_id,member_id),
+  FOREIGN KEY (tenant,campaign_id,member_id,observed_ms,head_seq)
+    REFERENCES consent_head(tenant,campaign_id,member_id,observed_ms,head_seq)
+) ENGINE=InnoDB;
+
+CREATE TRIGGER fixed_grant_check BEFORE UPDATE ON consent_grant_check
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Do not rewrite a coupon decision';
+
+CREATE TRIGGER retain_grant_check BEFORE DELETE ON consent_grant_check
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Keep coupon decisions';
 
 CREATE TABLE audience_batch (
   tenant BIGINT UNSIGNED NOT NULL,

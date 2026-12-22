@@ -5,6 +5,7 @@ case "${1:-}" in
     --validity) test "$#" -eq 1; entry=verify_validity.py ;;
     --lifecycle) test "$#" -eq 1; entry=verify_lifecycle.py ;;
     --cached-lifecycle) test "$#" -eq 1; entry=verify_cached_lifecycle.py ;;
+    --tail) test "$#" -eq 1; entry=verify_tail.py ;;
     --events) test "$#" -eq 1; entry=verify_events.py ;;
     --consent) test "$#" -eq 1; entry=verify_consent.py ;;
     --audience) test "$#" -eq 1; entry=verify_audience.py ;;
@@ -27,7 +28,8 @@ case "$(uname -s):$(uname -m)" in
     Darwin:arm64) . "$here/mysql-macos-env.sh" ;;
     *) echo "Requires Linux x86_64 or macOS arm64" >&2; exit 2 ;;
 esac
-if test "$entry" = verify_audience.py || test "$entry" = verify_consent.py || test "$entry" = verify_events.py; then
+if test "$entry" = verify_audience.py || test "$entry" = verify_consent.py ||
+   test "$entry" = verify_events.py || test "$entry" = verify_tail.py; then
     dep=RoaringBitmap-1.6.29.jar
     if test -n "${LAB_ROARING_JAR:-}"; then
         cp "$LAB_ROARING_JAR" "$tmp/$dep"

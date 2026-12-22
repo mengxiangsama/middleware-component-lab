@@ -9,7 +9,7 @@ import time
 
 import pymysql
 
-from consent_events import locked_history, require_transaction, resolve
+from consent_events import checked_state, db_ms, locked_heads, locked_history, require_transaction, resolve
 from verify import interrupt, main
 
 HERE = Path(__file__).resolve().parent
@@ -27,7 +27,7 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
     supply, cap, issued, targeted = policy
     if batch is not None and (type(batch) is not int or not 0 < batch < 2**64):
         raise ValueError("positive integer batch ID required")
-    if batch is not None and targeted not in (2, 3):
+    if batch is not None and targeted not in (2, 3, 4):
         return "wrong_policy", None
     if require_targeted and not targeted:
         return "not_targeted", None
@@ -47,17 +47,21 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
         current = cur.fetchone()
         if not current or current[0] != 1 or current[2:5] != (0, 0, 0):
             return "ineligible", None
-        if targeted == 3:
+        if targeted in (3, 4):
             if current[1]:
                 raise ValueError("mixed sources of consent")
-            state, epoch = resolve(locked_history(cur, campaign, member))
-            if state != "eligible":
-                return state, None
+            events = locked_history(cur, campaign, member)
+            if targeted == 4:
+                heads = locked_heads(cur, campaign, member)
+            else:
+                state, epoch = resolve(events)
+                if state != "eligible":
+                    return state, None
         else:
             if not current[1]:
                 return "ineligible", None
             epoch = current[5]
-        if targeted in (2, 3):
+        if targeted in (2, 3, 4):
             if batch is None:
                 return "batch_required", None
             cur.execute("""SELECT consent_version FROM audience_candidate
@@ -66,12 +70,20 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
             candidate = cur.fetchone()
             if candidate is None:
                 return "not_selected", None
-            if candidate[0] != epoch:
+            if targeted != 4 and candidate[0] != epoch:
                 return "stale_consent", None
 
     cur.execute("""SELECT claimed_count FROM member_claims
                   WHERE tenant=%s AND campaign_id=%s AND member_id=%s FOR UPDATE""", (*scope, member))
     member_row = cur.fetchone()
+    if targeted == 4:
+        # The candidate and counter locks may also have taken time.
+        checked_ms = db_ms(cur)
+        state, epoch = checked_state(events, heads, checked_ms)
+        if state != "eligible":
+            return state, None
+        if candidate[0] != epoch:
+            return "stale_consent", None
     if member_row and member_row[0] >= cap:
         return "member_limit", None
     if issued >= supply:
@@ -86,7 +98,14 @@ def claim(cur, campaign, member, request, *, require_targeted=False, batch=None)
         cur.execute("INSERT INTO member_claims VALUES (%s,%s,%s,1)", (*scope, member))
     cur.execute("""INSERT INTO entitlement(tenant,campaign_id,request_id,member_id,source_batch)
                    VALUES (%s,%s,%s,%s,%s)""", (*scope, request, member, batch))
-    return "issued", cur.lastrowid
+    coupon_id = cur.lastrowid
+    if targeted == 4:
+        observed, head = max(heads)
+        cur.execute("""INSERT INTO consent_grant_check
+                       (coupon_id,tenant,campaign_id,member_id,observed_ms,head_seq,checked_ms)
+                       VALUES (%s,7,%s,%s,%s,%s,%s)""",
+                    (coupon_id, campaign, member, observed, head, checked_ms))
+    return "issued", coupon_id
 
 
 def balances(cur, campaign):
@@ -106,7 +125,7 @@ def contend(cfg, observer, opener, challenger):
     return first, second
 
 
-def race(cfg, observer, opener, challenger, *, rollback=False):
+def race(cfg, observer, opener, challenger, *, rollback=False, after_wait=None):
     """Hold the first transaction until a third connection observes the second one waiting."""
     ready, result = Queue(), Queue()
     with closing(pymysql.connect(**cfg)) as winner, winner.cursor() as w:
@@ -142,6 +161,8 @@ def race(cfg, observer, opener, challenger, *, rollback=False):
                 time.sleep(.02)
             else:
                 raise AssertionError("did not observe a real row-lock wait")
+            if after_wait:
+                after_wait()
             if rollback:
                 winner.rollback()
             else:

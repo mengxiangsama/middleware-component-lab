@@ -55,6 +55,18 @@
 
 从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --events`。见[依赖、接入与查账](../../labs/mysql-coupon-claim-quota/README.md#consent-events)及[争锁和断连测试](../../labs/mysql-coupon-claim-quota/verify_events.py)。2026-12-20 在 macOS arm64、MySQL 8.0.46 与 RoaringBitmap 1.6.29 真实联调。会员 12 的批次 21 失效，缺号期间未入选 22，批次 23 并发只发一张。仅用合成事件和小规模全量历史，未连接真实授权中心或消息队列。
 
+<a id="consent-tail"></a>
+
+## 本地授权连续，但最后一次退出没送到，怎样挡住旧名单？
+
+**先确认能否独立取得授权中心的末号和原观测时间。** 同意 1 后退出 2，只到 1 时，[单路缺号检查](#consent-events)看不到遗漏。能独立读取末号并允许一定延迟的活动，可在建批和实际发券时都对账。若授权和发券在同库按顺序变更，优先用[本地版本](#consent-generation)，省去第二路观测与时钟依赖。
+
+- [接收端](../../labs/mysql-coupon-claim-quota/consent_events.py)按租户、活动和会员保存授权事件与独立末号。缺观测、末号不一致、冲突、未来时间或观测已满 60 秒都暂停新发。按原号补交或重新向源端读取，重送旧观测不续期。冲突需权威裁决。
+- [建批](../../labs/mysql-coupon-claim-quota/verify_consent.py)用 `policy=4`，RoaringBitmap 筛人，MySQL 保存报名版本。[实际发券](../../labs/mysql-coupon-claim-quota/check.py)先查已发回执，再锁读并在等锁后检查时效。退出后重新同意须新批次。相同请求查原券，新增核对记录与券和计数一同提交。
+- **两路都迟到时仍可能先发。** 60 秒只是示例观测有效期。撤回要立即生效时，需权威端协调撤回和发券顺序，库内未验证这种保证。
+
+从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --tail`。见[依赖与逐项证据](../../labs/mysql-coupon-claim-quota/README.md#consent-tail)和[争锁、断连及查账](../../labs/mysql-coupon-claim-quota/verify_tail.py)。2026-12-23 在 macOS arm64 联调 MySQL 8.0.46 和 RoaringBitmap 1.6.29。末号 2 先提交时旧批被阻止，补齐后会员 12 只从批次 23 发一张。会员 13 先发后收到新末号，原券保留。会员 17 等锁过期被拒，刷新后提交前断连未扣额。活动 6 最终两张券和两条核对记录。使用合成授权输入，未接真实授权中心。
+
 <a id="campaign-cache"></a>
 ## 活动缓存写成功却读不到，提前停领后旧页面还能领吗？
 

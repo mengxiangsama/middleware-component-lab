@@ -4,7 +4,7 @@
 
 **怎么使用？** 在领券/发券服务共享同一套发券事务：用活动行保护总供应、用成员行记录领用次数、用请求唯一键还原原始领取结果。发券成功才同时增加两种计数并写一张发券凭据，拒绝不耗用任何额度。这里的总量是**发行张数**，不是当前可用数或已经核销数。
 
-授权消息会乱序时，先看[缺号、冲突与补交](#consent-events)。
+授权消息会乱序时，先看[缺号、冲突与补交](#consent-events)。只有最后一条退出没到时，见[独立末号核对](#consent-tail)。
 
 1. 在 MySQL 8.0/InnoDB 创建[发券、资格和批次相关表](schema.sql)。主键包含租户和活动，成员额度再加成员 ID，成功请求键作用域内唯一。示例的两个限额都必须大于 0；接到旧 `per_limit` 前确认 0 的真实约定、有效期、运营补发、注销、不同入口是否共用同一限额，不照搬。
 2. [领券写入过程](check.py)在短事务内按「活动 → 原请求 → 定向活动的资格 → 成员」取当前锁。先看成功回执，同活动、同请求、同成员返回原 ID；请求冲突时不对其他成员返回原 ID。没有回执才检查成员配额和活动余量。多入口使用同一锁顺序；仅修改 MySQL 当前活动和成员，不在持锁期间调用外部发券接口。
@@ -199,6 +199,57 @@ PASS member/batch/epoch ((12, 23, 3), (16, 21, 1), (17, 21, 1)) issued=3 coupons
 只适用于可全量读取的小规模历史。圈人读取整个活动，发券锁读会员的全部事件，单活动写入串行。未接真实授权中心或消息队列，未验证上游漏发尾部事件、序号重置、自动修复冲突、归档清退、灾备回退或线上吞吐。
 
 参考 [InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[锁等待](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)与 [RoaringBitmap 1.6.29](https://github.com/RoaringBitmap/RoaringBitmap/tree/1.6.29)。
+
+<a id="consent-tail"></a>
+
+## 最后一条退出没到，回流券还能按原名单发吗？
+
+**解决什么问题？** 会员先同意（1），再退出（2）。发券库只收到 1，因而看不到任何缺号。若授权中心能独立确认该会员已到 2，旧批次必须停止向他新发，其他会员仍可按各自条件领取。已提交的券要能查回。
+
+**建议怎么使用？** 能从权威来源额外取得每位会员的最新事件序号（下称末号）和观测时间、允许短暂观测延迟时，再考虑本节。只有同库事务就用[本地版本](#consent-generation)。只有单路消息就用[缺号保护](#consent-events)，它能发现 1、3 中间少了 2，但看不到末尾还缺几条。拿消费进度、位图生成时间或本地最大号充当独立末号会失去这层保护。
+
+### 两处接入，一次发券决策
+
+1. **授权同步。** 在[新建表](schema.sql)的活动固定 `targeted=4`，示例租户 7，按活动和会员区分授权流。沿用从 1 递增、可补交、不会重置的事件号。会员先入资格表，本地 `consented=0`。在显式事务中分别调用 [receive 和 confirm_head](consent_events.py)，前者保存原序号与同意值，后者写入独立读取的 `observed_ms`（UTC Unix 毫秒）和 `head_seq`（正整数）。外部读取在事务外完成。即使发现缺号或冲突也要提交事实，提交成功才确认收到。重试携带原始时间。
+2. **圈选。** [freeze(conn, 6, batch, policy=4)](verify_consent.py) 在一个一致性读里同时读取资格、事件与末号。满足下表条件的会员才把同意标记送入 [RoaringBitmap 筛选](../roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java)。退出之后第一次同意的序号作为报名版本随候选保存。即使圈出空名单也占用批号。名单可能在落盘前过时。
+3. **新发。** [claim](check.py) 在显式事务中先锁活动、核对请求与会员，已成功的相同请求直接返回原券。其余走会员资格、授权事件、末号、批次候选和领取计数的锁定读。获取这些锁之后单独执行 `UTC_TIMESTAMP(3)` 取数据库时间，避免用开始等锁时的旧时间。在当前报名版本匹配、额度允许时，同事务写发券凭据、两种计数和 `consent_grant_check`。这条记录通过外键关联同一会员的券与实际采用的观测。请求响应丢失按原键重试，不重写证据。
+
+| 看到的信号 | 新发处理与恢复 |
+| --- | --- |
+| 没有观测、时间在未来或年龄达到 60 秒 | 暂停。检查时钟或获取新观测。旧记录重送不续期。未来时间在数据库时钟追上前不可用。 |
+| 同一观测时间有不同末号，或按观测时间排序后序号曾回退 | `head_conflict`。保留矛盾，后来更大的号也不能抹平，交权威端核查，示例没有自动裁决。 |
+| 事件有内部缺号或同号异值 | 按原号补齐或停发查冲突。即使最大号相等，也不能跳过检查。 |
+| 本地最大号小于新鲜末号，或反过来 | 前者 `consent_tail`，从授权源补缺失的尾部。后者 `head_behind`，等独立观测追上。两者均不扣额度。 |
+| 序号相等、事件完整、当前同意 | 仍要核对资格和报名版本。连续同意不换报名版本，退出后再同意须重新圈人。 |
+
+**时间边界。** 60 秒为示例选择，检查时满足 `0 <= checked_ms - observed_ms < 60000`。这仅约束决策时所见观测的年龄。两路一起延迟时，旧观测若仍新鲜，发券仍可能先提交。会员 13 就演示了这个顺序。若要求撤回即刻阻止发券，需要让撤回和授权发放在权威端有共同的先后顺序，不能靠缩短时间窗承诺。这里没有撤销已发券或外部补偿。
+
+### 运行与核对
+
+仓库根目录，普通用户，Python 3.9+、pip、curl、JDK 17+，macOS arm64 需 tar 和 shasum，Linux x86_64 需 dpkg-deb。[启动脚本](verify.sh)默认临时下载依赖并校验 MySQL 和位图库。已准备发行包时可指定 `LAB_MYSQL_MAC_ROOT`（解包根目录）、`LAB_PYMYSQL_DIR` 和 `LAB_ROARING_JAR`。脚本使用独立回环实例，不需要现有库或账号。
+
+```sh
+sh labs/mysql-coupon-claim-quota/verify.sh --tail
+sh labs/mysql-coupon-claim-quota/verify.sh --events
+```
+
+2026-12-23 在 macOS 26.5 arm64、Python 3.13.7、PyMySQL 1.1.2、JDK 17.0.16、RoaringBitmap 1.6.29、MySQL 8.0.46 InnoDB（回环 TLS，REPEATABLE READ）运行。[断言与查账 SQL](verify_tail.py)通过 `performance_schema.data_lock_waits` 按连接确认实际等待。两次独立运行第一条命令得到相同结果。
+
+```text
+PASS contiguous event 1 alone issued under policy 3; policy 4 required its own head
+PASS head 2 blocked stale reader and batch 22; revoke 2 then grant 3 invalidated batch 21
+PASS concurrent retry returned one coupon; grant before head advance kept its receipt
+PASS mismatched coupon evidence and edits blocked
+PASS late regression, same-time conflict, future head, gap and conflicting events excluded
+PASS candidate lock crossed expiry; replay did not renew; fresh observation allowed retry
+PASS member/batch/epoch/head ((12, 23, 3, 3), (13, 24, 1, 2)) issued=2 coupons=2 checks=2 after disconnect
+```
+
+活动 4 作对照，只收到事件 1 也能发。活动 6 起始为零，会员 12 的旧读视图仍入选，等末号 2 提交后锁读拒发。补退出 2 和同意 3，再确认末号 3，原批 21 已失效、22 未入选，此时仍为零。批次 23 两次争抢返回同一张券。会员 13 连续同意保留版本 1，发放时采信末号 2。会员 17 等候选行锁跨过到期点后被拒，取得新观测再试，提交前断连。最后一行按会员、实际批次、报名版本、采用末号核对，活动 6 只留下两张券、两人各一次、两条核对记录。若刻意去掉尾部比较、改用等锁前的时钟或省略版本核对，三个独立副本分别在上述断言失败。
+
+两路输入均为合成数据，未接真实授权中心或消息队列。只适用于可全量读取的小规模历史，活动行会串行化写入。未测生产吞吐、时钟回拨、旧表迁移、权限隔离或跨库发券。
+
+参考 [锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)、[一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)、[MySQL 时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)、[锁等待表](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-data-lock-waits-table.html)和 [RoaringBitmap 1.6.29 示例](https://raw.githubusercontent.com/RoaringBitmap/RoaringBitmap/1.6.29/README.md)。
 
 <a id="lifecycle-global-quota"></a>
 
