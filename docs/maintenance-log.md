@@ -8048,3 +8048,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 验证了整页繁忙、改约和取消、两个执行者同选 801 只写一封。H2 在 702 写入失败，701 保持已提交。Artemis 晚消费 701 判重，解除故障后重扫只新增 702 和 703。原延时、重投及持久队列重启回归通过。六种错误对照触发预期断言。仅本机合成数据，未测长期调度公平性、生产吞吐或外部短信。
 - Skill 格式、链接、67 个场景和 1595 条标注用例通过。演练五个积压问题，抽查队列重启、月台改约和未付关单，明确无法保证持续积压下的短信时效。未安装或调用客户端。
 - 测试进程已退出，临时库、队列日志、编译输出、错误对照和隔离依赖副本已清理。未创建 Docker 资源。独立检出待远端核实后清理。
+
+## 2026-12-23 01:00（北京时间）· Commons CSV：运费文件坏字节不静默替换
+
+- 选题：既有发货 CSV 实验覆盖 BOM、乱序表头、跨行备注和分币，未限制 Java 解码器的默认替换行为。补一份能解析金额但文本损坏的迟发失败用例。
+- 环境与命令：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，Commons CSV 1.14.1、Commons IO 2.22.0、Commons Codec 1.19.0。从 Maven Central 下载到本轮目录。用 `java -jar ecj-3.39.0.jar -source 17 -target 17 -proc:none -encoding UTF-8 -cp <本轮JAR> -d <输出目录> <主类和测试源码>` 编译、复制测试资源，再用 `org.junit.platform.console.ConsoleLauncher execute --select-class io.github.middlewarelab.shipmentcsv.ShipmentImportTest`（JUnit Platform 1.12.2、同一 classpath）分别跑旧实现和修正实现。此轮未启动 Maven。参考 [Apache Commons CSV](https://commons.apache.org/proper/commons-csv/apidocs/index.html)、[Java 官方 CharsetDecoder](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/charset/CharsetDecoder.html)。
+- 结果：旧实现 4/5 通过，未识别后段坏字节；严格解码后 5/5 通过，拒绝整批，保留合法编码的替代字符，正常两单仍合计 0.30。未连接实际账单和数据库。Skill 格式、发现和目录验证通过（67 个场景、1596 个用例）。
+- 清理：删除本轮 5 个依赖 JAR、编译结果及测试文件；未新增仓库 JAR，未安装 Docker、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7a8ea2c9f0116b9c2d78955c75ef85a0be1fa712)。
