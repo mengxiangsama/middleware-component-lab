@@ -7996,3 +7996,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：原 ICU4J 仓库示例只验固定拼音和同名边界，补验切到笔画后拿旧边界续页。查阅 ICU Collation、排序键架构与 79.1 发行资料。
 - 实测：OpenAI 云端 Debian 13 x86_64、JDK 21.0.13.1、ICU4J 79.1。预下载和 `sh labs/icu4j-warehouse-cursor-revision/verify.sh` 冷跑通过。拼音页 1 是 AQ、BJ1，拿旧锚点套笔画后全链漏 GZ、SH 并重复 AQ；规则或目录不符拒旧游标，按笔画重开六仓各一次。同名由 ID 排。真实 ICU4J、合成单目录；未实测 ICU 实际升级、数据库索引、生产 API 或旧版留存。Skill 格式、发现及 67 场景/1568 目录通过，无模型调用。
 - 清理：脚本临时和预下载的两个 ICU4J JAR 均删除，存量 JAR 未变。Docker 不可用、未下载镜像，不清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ef3370999b94799c6a90490a4dd53dccb30559c)。
+
+## 2026-12-22 21:00（北京时间，Mac）· 月台空出两小时，怎样让候补车先补位？
+
+- [卸货月台预约](scenarios/dock-slot-booking.md#waitlist)已有撞期拒绝方案，仍缺主动候补。补充[单车位候补和取消事务](../labs/postgres-dock-slot-exclusion/README.md#waitlist)。司机同意自动转正时，取消和补位一起提交。只跳过整段仍放不下的申请，长单可能长期等待。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e3decc1995975982589c55e7e95b575c0c7f23d3)。
+- 2026-12-22，macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。运行 `sh labs/postgres-dock-slot-exclusion/verify.sh` 与 `--local-time`。[多连接验证](../labs/postgres-dock-slot-exclusion/verify_waitlist.py)观察到新车等锁。回滚后原车 A 保位，提交后队首仍撞期，B、D 先于新车获位。B 的原候补回执为 v1，转正为 v2，取消后为 v3。
+- 另验 24 种登记顺序、跨起点等锁、退出与转正竞争、锁超时、回执拒写和重放。五份错误对照均被识别。最终有效预约重叠和未完成回执均为零。只用合成预约，未接短信、门禁、实际派车或多车位候补。
+- 快进保留并发提交的仓库中文名翻页场景，重新检查 Skill 格式、链接、67 个场景和 1574 条标注用例。演练五个候补问题，回查普通改约、自提提醒和领券，核实通知与门禁证据缺口。未安装或调用客户端。
+- 测试进程已退出，已清理临时实例、下载的 JAR、驱动和错误对照。Docker 只查询清单。独立检出与整合前副本待远端核实后清理。
