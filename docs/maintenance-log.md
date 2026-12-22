@@ -7969,3 +7969,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有 Caffeine 硬过期、失败与缓存读取例程，缺少回源成功却拿到低版本或同版错价的实证。对照 Caffeine 官方刷新说明、3.3.1 LoadingCache 与发行版。
 - 实测：云端 Debian 13 x86_64、JDK 21.0.13.1 和 Caffeine 3.3.1。预下载直跑及 `sh labs/caffeine-quote-refresh-version/verify.sh` 摘要校验冷跑通过。无门禁 v2 ¥219 降为 v1 ¥149；有门禁拒 v1 及同版 ¥199，在原第 10 秒到期。权威冷读 ¥239，来源追到新版后刷新 ¥249。只测单 JVM、真实缓存、可控时钟和合成来源，未测 HTTP、数据库复制、真实竞态、绝对业务截止或锁价。Skill 格式、发现、66 场景和 1554 用例校验通过，无模型调用。
 - 清理：测试脚本删除下载的临时 JAR，另清理预下载 JAR 及验证输出；无存量 JAR 变化。Docker 不可用、无镜像下载，未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ea5d02bbcf9e584cf05c02918301753c09eef8d0)。
+
+## 2026-12-22 19:30（北京时间，Mac）· 同仓发货进程从名单和采集同时消失
+
+- [发货成功率](scenarios/shipment-success-ratio.md#duty)已有路由范围核对，仍可能漏掉同一集群的一台进程。新增[独立派工记录与整仓合计](../labs/prometheus-shipment-ratio-coverage/README.md#duty)，按集群、仓和进程双向核对，复用按尝试量加权的结果。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3523b21cd64b86b7da01d2d8ec204ccf7346053)。
+- 2026-12-22 macOS 26.5 arm64、Prometheus 与 promtool 3.16.0、Python 3.13.7。[回环实抓](../labs/prometheus-shipment-ratio-coverage/verify_duty.py)时东仓漏登 b，旧合计 100%，在岗核对后留空。补齐目标与名单后一度显示约 99.61%，严格查询仍留空。最后一次差异离开两分钟窗口后恢复约 99.01%，西仓保持 80%。共享在岗源失联后各仓停显，恢复后两仓分别为 99% 与 80%。只用合成端点，未接实际派工与承运商，无法从全部来源共同缺失的数据还原运单。
+- [固定序列](../labs/prometheus-shipment-ratio-coverage/duty.test.yml)另验等数错人、两次求值之间短时出现的成员、无效字段、无请求与全部失败。本目录 6 组、订单 7 组及旧跨集群实抓回归通过，最终 11 份错误规则对照均被识别。
+- Skill 格式、链接、66 个场景与 1560 条标注用例通过。按流程演练 5 个在岗问题，回查跨集群合计、发货耗时及订单告警，区分共同遗漏的证据缺口。未安装或调用客户端。已退出测试进程并清理临时数据库、配置、对照和发行包。未创建 Docker 资源，独立检出在远端核实后清理。
