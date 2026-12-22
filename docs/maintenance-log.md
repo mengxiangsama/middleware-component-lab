@@ -7854,3 +7854,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 只有合成序列和真实 PromQL 引擎，不含 HTTP 采集协商、生产名单、远程写入或大规模性能。Skill 结构与发现、64 场景及 1480 条静态检索用例通过；未调用真实客户端或模型。
 - 本轮下载和解出的 promtool、临时 TSDB 工件移除；未启动 Prometheus 服务器。无 JAR 差异，Docker 不存在，无共享缓存或镜像清理。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/06bca5dfff8b434945af24577722eb39fa613847)。
+
+## 2026-12-22 13:00（北京时间，Mac）· 活动参与次数齐全，候选名单却少人或归错会员
+
+- [场景与取舍](scenarios/draw-window-candidates.md#verified-window) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cdeef3427f2612ad8eeff107c9e21dc8e9b70180) · [接入和实测](../labs/mysql-draw-window-candidates/README.md#verified-window)。原入口把 1.6 和 2 都写成会员 2，9007199254740993 经浮点传递后也会落到相邻号，纠正重投报冲突仍可封版。现在写入时拒绝有损编号，有独立可信明细时可在轮次锁内逐笔核对全轮参与归属，再交付候选名单。
+- macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 InnoDB 回环 TLS。执行 `sh labs/mysql-draw-window-candidates/verify.sh --docker`，预取驱动和临时在线安装两次通过。核对相邻大编号、上限、重复写入、撤销递补、锁等待与回滚。人数和会员集合相同但归属互换、旧封版不符、孤立撤销均不给名单。四个故障对照均命中预期断言。未接真实活动源，未验证清单真实性、历史修复或发奖，未重跑 8.0.46 原生包。
+- Skill 文件头、本地链接、64 个场景和 1487 条标注用例通过。按检索流程演练六个新问法，复查撤销递补、榜单截止和候选为空，未安装或调用客户端。
+- 快进保留远端发货耗时门槛更新。10 个临时 MySQL 容器、驱动和对照目录已清理，复用本机镜像。推送核对和检出清理另记本机活动记录。
