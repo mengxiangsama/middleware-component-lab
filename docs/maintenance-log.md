@@ -7839,3 +7839,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、APFS、CPython 3.13.7、curl 8.7.1，执行 `python3 -B labs/curl-shipment-report-safe-refresh/verify_daily.py`。两次均拦下明细、批次和大小异常，按批准接受零票。真实回环 HTTP 和独立进程验证迟到第 2 版不能覆盖第 10 版，正式链接创建前后退出重试分别下载 1 次和 0 次。原传输与格式回归通过。未验证真实封账、授权、断电或跨机共享存储。
 - Skill 文件头与链接通过，63 个场景、1472 条标注用例通过。演练少票、串票、空日、迟到和中断恢复，另查原件续传、MyBatis 绑定和对账缺报。未安装或调用客户端。
 - 快进保留远端 SQLite 运单文字编号恢复及记录。回环服务和测试进程已退出，合成 CSV、临时链接、反例副本及临时目录已清理。Docker 仅查清单。远端核对和独立检出清理另记本机活动记录。
+
+## 2026-12-22 12:30（北京时间，Mac）· 门店改约、取消或取货后，旧提醒还会出现吗
+
+- [提货提醒选型](scenarios/pickup-reminder.md) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd6f449b2586b7d193b2b9e70c689d6adf63f1ff) · [接入与实测](../labs/artemis-scheduled-shipment-delivery/README.md#pickup-inbox)。原实验验证即时与延时消息先后，未处理客户改期或消息漏发。补充单库扫描和延时消息加扫描两条路径，共用按预约版本写入、读取时核对当前状态的站内信逻辑。
+- macOS 26.5 arm64、Maven 3.9.11、Apache Artemis 2.57.0、Jakarta Messaging 3.1.0 与 H2 2.5.252 文件库。运行 `mvn -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test`，使用隔离的本机依赖副本。JDK 17.0.16 两次、21.0.5 一次，每次含原回归的 5 项测试均通过。四条延时消息中三条失效。同一消息投递三次只入一条，消费与补扫竞争后重发也未重复。文件库重开补建提前和漏发两笔，跳过忙行，等锁过期不再写入。
+- 单机内存 Broker 实际收发，数据库拒写和显式回滚 JMS 接收触发重投。未验证真实短信、断网丢回包、持久队列恢复、生产授权或长期定时器。Skill 文件头与链接、64 个场景和 1479 条标注用例通过，演练六个提货问题，另查月台改约和订单关单。未安装或调用客户端。
+- 测试进程均已退出，临时文件库、编译输出、五份对照和隔离依赖副本已清理。未清理共享缓存，Docker 仅查清单。推送核对与独立检出清理另记本机活动记录。
