@@ -7832,3 +7832,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 小批单账户，未接实际原件、已吞行历史恢复或在线迁移。Skill 结构和发现有/无与 63 场景、1466 条静态检索例通过，未调用模型或客户端。
 - SQLite、WAL 和验证目录移除，JAR 无变化；Docker 不存在，无新镜像、未触碰共享缓存。
 - [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8f146874df148068dc772daeb40c491cd72f8037)。
+
+## 2026-12-22 12:00（北京时间，Mac）· 发货日账下载成功却少票或运费串票
+
+- [场景与取舍](scenarios/shipment-export-filter.md#daily-statement) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1b4b8e54b27a39455995451a30eae8dec9796d12) · [接入和实测](../labs/curl-shipment-report-safe-refresh/README.md#daily-statement)。原 curl 示例能拦截网络截断，但源站完整传来少票 CSV，或两票互换仍合计 210 分，都会替换旧表。为有独立封账清单的小型日账增加按仓、日和修订号逐票核对的入口。
+- macOS 26.5 arm64、APFS、CPython 3.13.7、curl 8.7.1，执行 `python3 -B labs/curl-shipment-report-safe-refresh/verify_daily.py`。两次均拦下明细、批次和大小异常，按批准接受零票。真实回环 HTTP 和独立进程验证迟到第 2 版不能覆盖第 10 版，正式链接创建前后退出重试分别下载 1 次和 0 次。原传输与格式回归通过。未验证真实封账、授权、断电或跨机共享存储。
+- Skill 文件头与链接通过，63 个场景、1472 条标注用例通过。演练少票、串票、空日、迟到和中断恢复，另查原件续传、MyBatis 绑定和对账缺报。未安装或调用客户端。
+- 快进保留远端 SQLite 运单文字编号恢复及记录。回环服务和测试进程已退出，合成 CSV、临时链接、反例副本及临时目录已清理。Docker 仅查清单。远端核对和独立检出清理另记本机活动记录。
