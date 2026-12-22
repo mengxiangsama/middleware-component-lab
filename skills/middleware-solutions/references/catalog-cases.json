@@ -15329,5 +15329,86 @@
       "labs/mysql-first-payment-attribution/README.md",
       "labs/mysql-first-payment-attribution/report.sql"
     ]
+  },
+  {
+    "question": "这单积分已经到账，怎么查发布确认里的旧序号是不是上个批次的？",
+    "index_cues": [
+      "支付积分重复确认返回上批序号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/batch.go",
+      "labs/nats-jetstream-sqlite/README.md"
+    ]
+  },
+  {
+    "question": "每个订单和分值都匹配，为什么还不能确定是本批发布的积分？",
+    "index_cues": [
+      "支付送积分逐单匹配却混批"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/batch_test.go",
+      "labs/nats-jetstream-sqlite/README.md"
+    ]
+  },
+  {
+    "question": "支付送积分时夹了一条清单外的消息，带了两个一样的批号，可以跳过它封账吗？",
+    "index_cues": [
+      "积分清单外消息带重复批号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/batch.go",
+      "labs/nats-jetstream-sqlite/README.md"
+    ]
+  },
+  {
+    "question": "订单积分的流已经删除，旧版归档能证明每条消息原来的批号吗？",
+    "index_cues": [
+      "送积分旧归档缺少逐条批号"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/archive.go",
+      "labs/nats-jetstream-sqlite/README.md"
+    ]
+  },
+  {
+    "question": "上批送积分的旧序号被误用，另行确认的纠正发布要怎样避免再加一次？",
+    "index_cues": [
+      "支付奖励纠正批次重发仍只入账一次"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/batch_test.go",
+      "labs/nats-jetstream-sqlite/README.md"
+    ]
+  },
+  {
+    "question": "两批积分在同一条流里交替发布，能自动拆出每批完整名单并验证发布者身份吗？",
+    "index_cues": [
+      "订单送积分多批合法交错自动拆批并验证发布者身份"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "支付送积分逐单匹配却混批"
+      ],
+      "scenarios": [
+        "paid-order-reward"
+      ]
+    }
   }
 ]

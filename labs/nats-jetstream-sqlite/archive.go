@@ -31,6 +31,7 @@ type archivedBody struct {
 	Sequence uint64
 	Subject  string
 	Data     []byte
+	Batch    string `json:",omitempty"` // omitted to preserve the original V1 bytes
 }
 
 type rewardArchive struct {
@@ -66,21 +67,30 @@ func archivePlan(ctx context.Context, payments *sql.DB, m rewardManifest) ([]awa
 // Run before retention evicts any publications. Persist a successful receipt
 // separately in the trusted close record, never alongside an editable copy.
 func sealManifest(ctx context.Context, payments *sql.DB, js jetstream.JetStream, m rewardManifest, path string) ([32]byte, error) {
+	return bodyOnly.sealManifest(ctx, payments, js, m, path)
+}
+
+func (mode rewardEvidence) sealManifest(ctx context.Context, payments *sql.DB, js jetstream.JetStream, m rewardManifest, path string) ([32]byte, error) {
 	var zero [32]byte
 	_, scope, err := archivePlan(ctx, payments, m)
 	if err != nil {
 		return zero, err
 	}
-	batch, err := readRewardWindow(ctx, js, m.Window)
+	batch, err := mode.read(ctx, js, m)
 	if err != nil {
 		return zero, err
 	}
+	scope.Version = int(mode)
 	file := rewardArchive{Scope: scope}
 	for _, p := range batch {
 		if p.reason != "" {
 			return zero, fmt.Errorf("unidentified reward at %d: inspect quarantine first", p.raw.Sequence)
 		}
-		file.Entries = append(file.Entries, archivedBody{p.raw.Sequence, p.raw.Subject, p.raw.Data})
+		e := archivedBody{Sequence: p.raw.Sequence, Subject: p.raw.Subject, Data: p.raw.Data}
+		if mode == requireBatch {
+			e.Batch = p.raw.Header.Get(rewardBatchHeader) // already checked for uniqueness
+		}
+		file.Entries = append(file.Entries, e)
 	}
 	body, err := json.Marshal(file)
 	if err != nil {
@@ -142,10 +152,18 @@ func verifiedBytes(path string, receipt [32]byte) ([]byte, error) {
 // No broker argument: an unavailable archive must not silently switch to a
 // recreated stream or to a different range. The ledger is read as of now.
 func auditArchivedManifest(ctx context.Context, payments, ledger *sql.DB, m rewardManifest, path string, receipt [32]byte) (*coverageReport, error) {
+	return bodyOnly.auditArchivedManifest(ctx, payments, ledger, m, path, receipt)
+}
+
+func (mode rewardEvidence) auditArchivedManifest(ctx context.Context, payments, ledger *sql.DB, m rewardManifest, path string, receipt [32]byte) (*coverageReport, error) {
 	plan, scope, err := archivePlan(ctx, payments, m)
 	if err != nil {
 		return nil, err
 	}
+	if err := mode.validate(m.ID); err != nil {
+		return nil, err
+	}
+	scope.Version = int(mode)
 	data, err := verifiedBytes(path, receipt)
 	if err != nil {
 		return nil, err
@@ -159,6 +177,9 @@ func auditArchivedManifest(ctx context.Context, payments, ledger *sql.DB, m rewa
 	}
 	batch, err := collectRewards(m.Window, func(seq uint64) (*jetstream.RawStreamMsg, error) {
 		e := file.Entries[seq-scope.First]
+		if (mode == requireBatch && e.Batch != m.ID) || (mode == bodyOnly && e.Batch != "") {
+			return nil, errBatchEvidence
+		}
 		return &jetstream.RawStreamMsg{Sequence: e.Sequence, Subject: e.Subject, Data: e.Data}, nil
 	})
 	if err != nil {

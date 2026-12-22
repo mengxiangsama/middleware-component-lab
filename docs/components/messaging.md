@@ -323,7 +323,7 @@ Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含�
 
 订单支付事件可能在积分事务已提交、ACK 未发出时被重投。[原联调实验](../../labs/nats-jetstream-sqlite/README.md)按事件号去重。生产者重发换号时，改用[按订单入账](../scenarios/paid-order-reward.md)，在 SQLite 同一事务核对原奖励，写余额或保留冲突记录，提交后再确认。若一条消息写了两个会员号，先[隔离坏消息并按原流序号恢复](../scenarios/paid-order-reward.md#reward-quarantine)。[更正发布实测](../../labs/nats-jetstream-sqlite/README.md#reward-quarantine)区分发布去重号和业务事件号。错过投递上限通知时，可用[已确认的发布范围核查积分账本](../scenarios/paid-order-reward.md#reward-audit)，区分已有流水、换号未绑定和快照中未见入账。确认状态须另查。若[流与账本全匹配仍有人没收到](../scenarios/paid-order-reward.md#reward-manifest)，对照[独立应奖清单与发布号冲突实测](../../labs/nats-jetstream-sqlite/README.md#reward-manifest)。
 
-[积分消息过期后查漏](../scenarios/paid-order-reward.md#reward-archive)要在淘汰前封存原文。用[独立回执复查](../../labs/nats-jetstream-sqlite/README.md#reward-archive)，区分本批没看到和发过但尚未入账。
+[积分消息过期后查漏](../scenarios/paid-order-reward.md#reward-archive)要在淘汰前封存原文。用[独立回执复查](../../labs/nats-jetstream-sqlite/README.md#reward-archive)，区分本批没看到和发过但尚未入账。 确认重复发布是否指向上批，查[逐条批号与积分混批](../scenarios/paid-order-reward.md#reward-batch)。同号的发布确认可能返回旧序号。
 
 ### 搭配 Go 条件更新批次进度
 

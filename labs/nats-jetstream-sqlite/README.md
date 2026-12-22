@@ -1,6 +1,6 @@
 # NATS JetStream + SQLite 防止订单积分重复入账
 
-先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。收到重复会员号或积分重试耗尽时，见[隔离和找回](#reward-quarantine)。漏收通知且不知道具体序号时，见[按发布范围只读核查](#reward-audit)。若所有已发记录都匹配却仍有人没到账，见[按独立应奖订单清单查漏](#reward-manifest)。下方原例只覆盖事件号和内容都不变的重投。
+先看[订单奖励选型](../../docs/scenarios/paid-order-reward.md)。如果生产者可能换事件号，直接看[按订单入账与冲突核查](#order-reward)。收到重复会员号或积分重试耗尽时，见[隔离和找回](#reward-quarantine)。漏收通知且不知道具体序号时，见[按发布范围只读核查](#reward-audit)。若所有已发记录都匹配却仍有人没到账，见[按独立应奖订单清单查漏](#reward-manifest)。若本批重复确认指向上批，查[逐条批号与混批拒绝](#reward-batch)。下方原例只覆盖事件号和内容都不变的重投。
 
 ## 适用场景
 
@@ -256,7 +256,7 @@ bad counts, gap 1/3, repeated event/order, invalid points, wrong batch, ambiguou
 
 - **原批次**。应奖 A、B、C 各 100 分。B 和 A 是不同业务事件，误用同一发布号，B 的发布确认返回 `Duplicate=true` 和 A 的序号 1。C 完全没发送。实际投递 A、X、Y，三笔共 300 分且全都与对应流水相符。核对发现 B、C 缺席，额外的序号 2、3 对应 X、Y。两类漏发原因只有结合发布端证据才能区分。
 - **单独修复 B**。模拟已获授权，保留 B 原订单和业务事件号，用独立发布号得到序号 4。同版本用这个发布号重试仍是 4。消费前查到 `EXACT/NO_POSTING`，队列仍有一条。消费后再换发布号投递同一事件得到 5，账本仅加一次。复查原区间 1 至 3，B 为 `NOT_IN_RANGE/MATCHED`。扩大到 1 至 5 后为 `EXACT/MATCHED`。C 没有余额行，X、Y 仍在账上，余额合计 400 分，整批尚未修正。
-- **冲突与拒绝**。另一组 A 仅换号，B 换人、C 改分、D 占用 E 的事件号。即使流内四条都匹配，清单核对仍标出四单争议。测试还检查条数不符、行号 1 跳到 3、重复事件或订单、零分、错误批号、坏报文和原流删消息时均不给部分结果。
+- **冲突与拒绝**。另一组 A 仅换号，B 换人、C 改分、D 占用 E 的事件号。即使流内四条都匹配，清单核对仍标出四单争议。测试还检查条数不符、行号 1 跳到 3、重复事件或订单、零分、清单查错批号、坏报文和原流删消息时均不给部分结果。
 
 **边界**　这三份数据没有跨系统原子快照。只测同机单商户、小批次和非空发布区间。没有验证生产清单的完整性、封账后同数量替换、混批、保留创建时间的克隆、真实支付或自动冲正。完整性无法确认时保留证据并人工核查。上面的在线版本要求原文仍可用，后续的[独立归档与过期核对](#reward-archive)单独验证了原文过期和封存后等量换人。
 
@@ -271,7 +271,7 @@ bad counts, gap 1/3, repeated event/order, invalid points, wrong batch, ambiguou
 
 ### 在哪里接入
 
-1. **支付封账**　沿用[应奖明细](manifest.go)与独立发布区间。批号在本商户的回执库中只对应一次封账。固定 `ORDERS`、`orders.paid`、建流时间及首尾序号，采用 `LimitsPolicy`。清单 1 至 100 单，连续发布 1 至 100 条，原始正文合计不超过 8 MiB。两者条数可以不同。先核实该区间只属于本批，处理不了的坏消息先查[隔离记录](#reward-quarantine)。
+1. **支付封账**　沿用[应奖明细](manifest.go)与独立发布区间。批号在本商户的回执库中只对应一次封账。固定 `ORDERS`、`orders.paid`、建流时间及首尾序号，采用 `LimitsPolicy`。清单 1 至 100 单，连续发布 1 至 100 条，原始正文合计不超过 8 MiB。两者条数可以不同。V1 需要在外部核实该区间只属于本批。需要逐条核对发布声明时用 [V2 批号检查](#reward-batch)。处理不了的坏消息先查[隔离记录](#reward-quarantine)。
 2. **发布方归档**　调用 `sealManifest(ctx, payments, js, m, path)`。按序号读取同代原文，绑定批号、版本、范围、按位置排序的应奖明细摘要。保存主题、序号、正文，不复制发布头、ACK 或账本结论。JSON 文件上限 12 MiB。使用有权限限制的私有目录，要求同一文件系统支持硬链接。临时文件写完同步并关闭，随后以硬链接创建目标并读回比对。相同字节重试成功，不同内容不能覆盖原文件。
 3. **独立登记**　用 `receiptSchema` 在单独管理的 SQLite 库建表。将上一步成功返回的 SHA-256 交给 `registerReceipt(ctx, book, m.ID, digest)`。同批同值重试复用原记录，异值报错。把回执放在与原文不同的信任边界。收到登记超时先用原批号查询，发现冲突就暂停处理。若只剩文件且无可信回执，原流可读时重新核实，不能事后对可疑文件现算摘要充当批准依据。
 4. **核账任务**　以 `mode=ro&_query_only=1` 读取原支付清单、回执库和当前积分账本。用 `lookupReceipt` 查独立回执，交给 `auditArchivedManifest`。它不连接 Broker。先核对文件、批次、清单和连续序号，复用[原文检查](audit.go)和[清单比对](manifest.go)，在同一个账本快照内核对。错误时不输出部分结论。损坏时可以从可信备份恢复原字节并用旧回执再验。
@@ -328,3 +328,78 @@ two ranges one path: one winner, same-range retry stable, no temporary file
 **边界**　这是合成订单和同机文件联调。支付清单、原文和账本没有跨库原子快照。回执只能比对已登记的内容，不能证明首次登记可信、来源没混批或两份存储没被同时替换。示例分库验证回执重开，没有验证回执并发登记、生产权限隔离、断电持久性、异地灾备、大批量、真实支付或自动审批。原文含会员标识，须控制访问和保存期限。原流清除后丢了文件或回执，保留缺口并查支付侧底单。
 
 官方资料：[保留与去重窗口](https://github.com/nats-io/nats-server/blob/v2.12.2/server/stream.go) · [JetStream 流配置](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/stream_config.go) · [按序号读取示例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go) · [SQLite 快照](https://www.sqlite.org/lang_transaction.html) · [Go 硬链接](https://github.com/golang/go/blob/go1.24.2/src/os/file_unix.go)。
+
+<a id="reward-batch"></a>
+
+## 每笔积分和账本都对得上，为什么还不能确认是这一批发的？
+
+**解决什么业务问题？** 上批 `close-0` 给会员 42 的订单 A 发了 100 分。这批 `close-1` 再提交相同的事件、订单、会员和分值，却误用上批的发布号。JetStream 在去重窗口内返回上批的序号 1，`Duplicate=true`。按正文核对得到 `EXACT/MATCHED`，也确实有 100 分。前一批的发布就这样被算成了本批的证据。
+
+**建议怎么使用？** 问题若是「这单是否已经到账」，先查[按订单入账的流水](#order-reward)。若要证明**这批**有哪些订单进入了流，先确认支付方有独立的应奖清单、可信的发布范围，并约定一个连续区间只属于一批。要核对每条消息声明的批号时用下面的 V2。它增加了发布头和封存成本，换来错批时可定位的原始序号。
+
+| 已有证据 | 选择与限制 |
+| --- | --- |
+| 单批范围已有独立保证，只查业务字段 | [原在线清单](#reward-manifest)或 [V1 归档](#reward-archive)可复用。V1 的批号来自调用者提供的清单，没有保留每条消息的批次声明。 |
+| 单批区间需要逐条核实，原文仍在 | 选 `requireBatch.auditManifest`。先检查整段发布声明，再用同一个 SQLite 只读快照核账。 |
+| 原流可能先于核账被清理 | 预先选定 V2，封存每条声明，另库登记回执。之后可离线核对。不能用清单批号给旧文件补填来源。 |
+| 多批次合法交错，或没有可信首尾序号 | 当前例子无法证明单批完整性。需另取可信的逐条发布明细核对，不能任意过滤外批或缩小范围。 |
+
+### 发布、核账与恢复
+
+1. **支付侧**固定商户、批号和[独立应奖清单](manifest.go)。另在可信记录中固定证据版本、建流时间和封闭区间。沿用 `ORDERS`、`orders.paid`、文件存储和 `LimitsPolicy`，清单和发布范围分别为 1 至 100 条，原文合计最多 8 MiB。多个发布者要先协调独占区间，示例只检测混入，不负责分配区间。
+2. **投递器**调用 [publishClosedReward](batch.go)。批号和批内发布号分别用 1 至 64 个 ASCII 字母、数字、点、下划线或连字符，首字符为字母或数字。业务事件号和订单号保留在原正文中。消息头 `Reward-Batch` 填批号，`Nats-Msg-Id` 为 `批号:批内发布号`。同一发布超时重试时必须复用原号、批号和正文。保存 PubAck，遇到重复确认要查原序号。新发布号不能作为重复加分的理由。
+3. **核账任务**用 [GetMsg 逐条读回](audit.go)。同一次读取中的消息头和正文一起检查。每条都要有唯一、拼写准确、值与清单完全一致的 `Reward-Batch`。即使清单外的订单也不能跳过。缺头、空值、重复值、大小写变体或外批会返回带序号的 `errBatchEvidence`，不给部分报告，也不生成新归档。检查的是 nats.go 解码后的声明，不验证发布者身份、发布号前缀或上游是否把整批都标错。
+4. **封存和复核**在淘汰前调用 [V2 封存](archive.go)，最多 12 MiB。每条记录保留已核实的批号、序号、主题和正文。沿用[独立回执流程](#reward-archive)，仅在封存成功后登记。相同内容重试复用，冲突时不覆盖。核账按事先选定的版本读取，V1 和 V2 不互相替代。回执、清单、范围或任一行不符都中止。只剩 V1 或缺少可信回执时，保留缺口并找独立原件。
+5. **纠正时**先保留原区间和错误序号，查原发布记录、在途状态和账本。只在另有授权及独立确认的纠正范围时再投。保持业务事件和订单身份，由[消费事务](reward.go)判重并在提交后 ACK。核账本身不拉取消费、不确认、不补发、不撤销已入账的积分。若两次发布是不同奖励，此处的一单一次约束不适用。
+
+[可运行的调用与错误处理](batch_test.go)中，`requireBatch` 同时约束在线检查、封存和归档读取。下面是同包核账步骤，`reader` 是只读积分账本，`closed` 是独立只读回执库。在线检查与离线复核可分次执行。
+
+```go
+live, err := requireBatch.auditManifest(ctx, payments, reader, js, m)
+if err != nil { return err }
+// 在流淘汰前由可信封存任务执行
+pin, err := requireBatch.sealManifest(ctx, payments, js, m, path)
+if err != nil { return err }
+if err := registerReceipt(ctx, book, m.ID, pin); err != nil { return err }
+// 稍后从登记库取回执，离线复核
+saved, err := lookupReceipt(ctx, closed, m.ID)
+if err != nil { return err }
+report, err := requireBatch.auditArchivedManifest(ctx, payments, reader, m, path, saved)
+if err != nil { return err }
+// 分别查看 live 和 report 的 Orders、Publications、Unexpected。
+// 账本快照时间可能不同，不能要求前后到账状态永远一致。
+```
+
+### 本机复现和判断标准
+
+需要 Go 1.24+、CGO 和 C 编译器。[go.mod](go.mod) 固定依赖。仓库根目录执行以下命令。测试只启动本机回环随机端口的独立 JetStream，使用临时 SQLite 文件和合成订单，删除流仅发生在测试实例。
+
+```sh
+(
+  set -e
+  cd labs/nats-jetstream-sqlite
+  export CGO_ENABLED=1
+  go test -count=3 -v -run '^TestRewardBatch' .
+  go test -count=1 -v .
+  go test -race -count=1 -v .
+  go vet .
+)
+```
+
+2026-12-22 在 macOS 26.5 arm64、Go 1.24.2、Apple clang 21.0.0、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1 实测。完整测试、竞态检测和 vet 通过。竞态检测链接时出现 Apple ld 的 `LC_DYSYMTAB` 警告，测试进程正常结束。以下是三组独立用例的输出节选。
+
+```text
+duplicate=true seq=1 stored=close-0 requested=close-1 body=EXACT/MATCHED strict=refused balance=100
+mixed=1..2 refused; separate close range=2 EXACT/MATCHED before delivery; REPLAY awards=1 balance=100
+8 invalid second headers: no partial report or archive; not_fetched=16 ack_pending=0 awards=0
+stream removed; receipt reopened read-only; V2 A=EXACT/MATCHED B=NOT_IN_RANGE/NO_POSTING C=EXACT/NO_POSTING
+archive missing/foreign second batch refused; receipt unchanged; balance=100
+```
+
+- **重复发布**。错误重试返回 1。用批内稳定发布号另行纠正后得到 2，再重试仍为 2。混合区间 1 至 2 被拒绝。单独核对已确认的纠正范围 2 时，消息还没拉取，账本已经匹配。实际消费后为 `REPLAY`，仍只有一条 100 分奖励。
+- **清单外消息**。8 组均为首条正确、第二条批号异常，全部被拒绝。16 条仍待拉取，已投未确认 0 条，账本 0 笔。
+- **原流已删除**。关闭回执写连接，删除临时流，再以 `mode=ro&_query_only=1` 重开回执库。A 已入账，B 本区间未见，C 已发布却未见入账。另验第二条声明被移除或换批都失败，原回执和 100 分余额不变。V2 测的是主动删流，[V1 的自然到期实验](#reward-archive)另列。
+
+本例限同机单节点、单商户、小批次。它没有验证真实支付封账、跨机接管、生产权限、断电恢复或自动追缴。业务接入与其他选型见[订单送积分](../../docs/scenarios/paid-order-reward.md#reward-batch)。
+
+官方资料见 [JetStream 消息头与去重](https://docs.nats.io/nats-concepts/jetstream/headers)、[服务端按消息号查重](https://github.com/nats-io/nats-server/blob/v2.12.2/server/stream.go)、[nats.go 消息头](https://github.com/nats-io/nats.go/blob/v1.47.0/nats.go)、[GetMsg 示例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go)和 [SQLite 读事务](https://www.sqlite.org/lang_transaction.html)。

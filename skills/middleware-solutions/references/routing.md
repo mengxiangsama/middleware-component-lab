@@ -44,6 +44,7 @@
 | 佣金对账翻页，补录旧日期后既要清单不变又要总数固定 | [固定佣金清单](../../../docs/scenarios/commission-settlement-replay.md) | 区分实时滚动与对账，最大自增 ID 不是提交顺序；不把待发卡算进实发。 |
 | 领奖作废仍占唯一键、只查已领取后插入重复 | [已作废的领奖轮](../../../docs/scenarios/repeatable-reward-claim.md#voided-round) | 旧轮保留身份，查询所有状态，不自动补发或换到下一轮；独立发放须另对账。 |
 | 支付送积分一条消息有两个会员号、更正成功却没有新消息、待确认为零仍没到账 | [订单积分消息隔离与耗尽恢复](../../../docs/scenarios/paid-order-reward.md#reward-quarantine) | 看原始字段、发布去重号和原流序号。可解析但与账本冲突时查奖励核查表。未付订单到期告警、渠道支付回调和人工补发分别检索。 |
+| 送积分逐单都对却疑似混批、重复发布确认指向上批、旧归档没有逐条批号 | [支付奖励核对批号](../../../docs/scenarios/paid-order-reward.md#reward-batch) | 先确认是否单批独占整个区间，再核对原序号上的批次声明。账本匹配不能证明本批已发。合法交错和发布者身份未验证。只查已发未到账转[应奖清单](../../../docs/scenarios/paid-order-reward.md#reward-manifest)。 |
 | 已付订单送积分笔数和总额都对却漏人、两单共用发布号、旧区间未见但后来到账 | [独立应奖清单核对](../../../docs/scenarios/paid-order-reward.md#reward-manifest) | 比较预期订单、发布和账本。仅查已发消息看[区间核账](../../../docs/scenarios/paid-order-reward.md#reward-audit)，人工审批补发走[补发对账](../../../docs/scenarios/loyalty-grant-reconciliation.md)。 |
 | 支付奖励消息过了保留期，原流和待处理都为零，怎么区别漏发与漏记账 | [积分发布原文归档](../../../docs/scenarios/paid-order-reward.md#reward-archive) | 先问过期前是否有封存区间、独立回执和原应奖明细。没有证据时不能从现有队列倒推，也不据此补分。未付订单的到期提醒归档另查关单场景。 |
 | 积分上限通知漏收、同单换号未登记、在途消息缺账、同名流重建后重用旧序号 | [按发布区间核账](../../../docs/scenarios/paid-order-reward.md#reward-audit) | 有可信范围和同代原文才对照订单。待确认归零或未见入账不能作为补发授权。单条坏消息已知序号查隔离恢复，关单提醒归档不等于奖励证据。 |

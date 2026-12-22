@@ -75,11 +75,15 @@ func plannedAwards(ctx context.Context, payments *sql.DB, m rewardManifest) ([]a
 
 // Read-only. A publication gap is a reason to investigate, never permission to issue points.
 func auditManifest(ctx context.Context, payments, ledger *sql.DB, js jetstream.JetStream, m rewardManifest) (*coverageReport, error) {
+	return bodyOnly.auditManifest(ctx, payments, ledger, js, m)
+}
+
+func (mode rewardEvidence) auditManifest(ctx context.Context, payments, ledger *sql.DB, js jetstream.JetStream, m rewardManifest) (*coverageReport, error) {
 	plan, err := plannedAwards(ctx, payments, m)
 	if err != nil {
 		return nil, err
 	}
-	batch, err := readRewardWindow(ctx, js, m.Window)
+	batch, err := mode.read(ctx, js, m)
 	if err != nil {
 		return nil, err
 	}
