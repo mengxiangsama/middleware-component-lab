@@ -7890,3 +7890,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6、PyMySQL 1.1.2、MySQL 8.4.13。执行 `python3 -B labs/pandas-cohort-day-window/verify_mysql.py`，两次新实例均通过。29/8 按取偶显示 3.62，按本例 SQL 显示 3.63。另一连接补封账时拦截两个版本混读，原快照保持 8 人，新快照 9 人。涵盖两路同号、缺报与完整零值。未验证逐笔归属、跨库和真实 BI，未重跑原生 8.0.46。
 - 离线 9 项单测通过。五份故障副本分别错在舍入、时间偏移、累计溢出、只比人均、当天提前出数，均被检出。Skill 文件头、链接、64 个场景与 1506 条标注用例通过。演练五个实收问题，复查净额、首付和留存，未安装或调用客户端。
 - 三个本轮 MySQL 容器和临时依赖均已清理，复用本机镜像。推送、CI 和独立检出清理另记本机活动记录。
+
+## 2026-12-22 15:00（北京时间）· 旧导出改会话时区后报表少算
+
+- 选题：现有 HikariCP 归还示例只验 H2 事务清理，新客实收例程侧重口径、快照和封账，缺少 MySQL 会话在 Java 连接池复用后误算窗口的证据。核对 HikariCP 7.1.0 官方初始化、归还源码及 MySQL 时区文档。
+- 实测：云端 Linux x86_64、JDK 21.0.13.1、HikariCP 7.1.0、Connector/J 8.4.0、MySQL 8.0.46。运行 `sh labs/hikaricp-mysql-report-time-zone/verify.sh`；两笔 130 分在旧导出改 SQL 会话时区、插入回滚并归还后错成另两笔 100 分。应用在同一借用连接检查时区后拒出；独立 UTC 报表池在旧导出前后均为 130 分。只测固定北京时间归日窗口与合成支付数据，未实测 Spring、生产 BI、索引计划或双源封账。Skill 格式、发现与 64 场景/1507 用例目录检查通过，未调用模型。
+- 清理：已停并删除本轮两套先后启动的临时 MySQL 和数据目录；本轮下载的 MySQL 资产、驱动及 JAR 已删除，无存量 JAR 变化。Docker 不可用，未下载镜像、未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c672797530e632f3e8cddc12bacc2897bcd36c3)。
