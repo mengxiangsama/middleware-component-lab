@@ -7949,3 +7949,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：Flyway + H2 已验启动和校验，但缺少 MySQL INSTANT 加列仍排队、超时后旧查询恢复的证据。对照 MySQL 元数据锁、在线 DDL、等待参数和 8.0.46 源码入口。
 - 实测：云端 Linux x86_64、MySQL 8.0.46/InnoDB、PyMySQL 1.1.2，`sh labs/mysql-instant-ddl-metadata-lock/verify.sh` 预下载和冷启动均通过。先观察迁移等表元数据锁，再观察后到普通读排队；迁移返回 1205 后列未创建，旧事务未结束时读取已恢复到 101/1990 分。释放后重试成功，旧式显式列写 102/590 分，新旧订单状态均 PENDING，另一会话读到订单金额合计 2580 分。未验证 Flyway、复制、目标库锁预算或线上发布。Skill 格式、发现及 66 场景/1541 用例校验通过，无模型调用。
 - 清理：两个顺序运行的临时 MySQL 及数据均移除，删除私有下载。无新增 JAR；Docker 不可用、未下载镜像，不清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3a1d69a514e5206251d63a0ba6f9669710564cc6)。
+
+## 2026-12-22 18:00（北京时间，Mac）· 同日账号换绑后的 D30 留存
+
+- [场景与取舍](scenarios/signup-cohort-retention.md#visit-time-owner) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5ad50705e84986e4def6b79beac51c1fed8cf254) · [接入和证据](../labs/duckdb-cohort-retention/README.md#visit-time-owner)。旧映射要求整版归属不变。新增按访问时刻匹配会员的路径，核对每行有且只有一个归属，再按会员跨端去重。
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4、真实 Parquet 和本地文件库。[四次访问](../labs/duckdb-cohort-retention/verify_transfers.py)的独立访客数都是 2。错用日末绑定只命中 1/2，按访问时刻命中 2/2。换绑时刻更正 1 微秒后新报 1/2，旧报仍 2/2。空档和双命中整件回滚。写入进程在提交前退出无残留，提交后退出重传仍为 4 条。
+- 全量脚本两次通过，回归 D1、D3、D7、D14、D30。复核旧版统一会员号和固定映射库重开、文档片段和查询。仅用合成身份，未接真实身份服务、BI 或跨机写入。保留了并行更新的订单表迁移场景。
+- Skill 格式、链接、66 个场景和 1547 条目录用例通过。按流程演练 5 个换绑问题，另查固定映射、会员合并后首付和首页 UV。缺历史归属与访问时间时不推断。未安装或调用客户端。测试进程已退出，已清理临时库、Parquet、依赖和对照副本。未创建 Docker 资源，独立检出待远端核实后清理。
