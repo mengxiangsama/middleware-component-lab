@@ -8130,3 +8130,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：托管 Debian 13 x86_64／OpenJDK 21.0.13.1；`java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/VerifyClockSkew.java`，并以相同命令运行原 `Verify.java`。[RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) · [JDK HttpClient](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html)。
 - 结果：真实回环 429 响应，合成本机快 90 秒使绝对日期对照为负；按同源 Date 等待至少 1 秒后才重试，SKU-42 报 1850 分。500 毫秒预算和日期不可信分别仅到达一笔。重复头、非法和超长整数拒绝；秒数不依赖 Date。原等待测试、Skill 格式、发现与目录回归通过（67 场景、1630 用例）。未验真实供应商、代理缓存、分布式额度或慢响应体。
 - 清理：回环源站和 Java 客户端已退出，临时目录已删；未生成 class/JAR、未下载依赖，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/45ee5c8f58e5b657f9e5d2fe675bcf8673b6d470)。
+
+## 2026-12-23 07:00（北京时间）· MyBatis 发货导出的精确渠道与勾选范围
+
+- 选题：既有发货导出已覆盖未知渠道、授权为空和绑定异常；补精确渠道、勾选项和服务端授权同时生效的缺口。复用[发货导出筛选](scenarios/shipment-export-filter.md#exact-channel-selected-export)和 MyBatis 组件入口，不另建场景。
+- 环境和命令：OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、MyBatis 3.5.19、Connector/J 8.4.0、MySQL 8.0.46 与 PyMySQL 1.1.2；运行 `sh labs/mysql-shipment-header-page/verify.sh --export-mapper` 和 `--export-scope`（同脚本）。[运行、输入与预期](../labs/mysql-shipment-header-page/README.md#exact-channel-selected-export)。
+- 结果：实际 MyBatis XML 在客户端和服务端预处理模式下结果一致。默认已知渠道 [201,202]；精确 3 加混合勾选只返回有权的 [201]，精确 4 得 [202]，禁用渠道、仅选错渠道、仅选无权记录、跨租户、空或缺失勾选均为零行。原 NULL 排除与 JDBC 绑定异常分别通过回归。只验隔离数据的 Mapper 结果，不含生产鉴权、页面、文件生成、渠道分组或性能。Skill 格式、链接、项目发现和检索演练通过：67 场景、1631 用例；未调用客户端模型。
+- 清理：测试实例和临时包目录已删除，两种 JAR 均由运行器回收，仓库 JAR 基线不变；Docker 不在环境、未拉镜像；未触碰共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/db5d95577e9053058c20ff2f1c9e24d1538e5537)。
