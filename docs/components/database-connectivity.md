@@ -533,6 +533,8 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 
 [月台预约与改期](../scenarios/dock-slot-booking.md)比较单车位整点唯一索引与 GiST 区间排他。多辆车共用、位置可互换时，按[共享容量与区间峰值](../scenarios/dock-slot-booking.md#shared-capacity)复核，避免把交接时的两张预约算成同时在场。任意时段只约束有效预约，保留取消记录。见[改约撞期、旧版取消和并发等待实测](../../labs/postgres-dock-slot-exclusion/README.md#dock-evidence)。需要整段固定位置或宽车占相邻两位时，按[核准布局选位](../scenarios/dock-slot-booking.md#fixed-bays)。另见[在线调低一个月台的容量](../scenarios/dock-slot-booking.md#capacity-resize)及[同月台两车原子交换时段](../scenarios/dock-slot-booking.md#atomic-swap)。 接口回包不确定时走[两车交换与原回执](../scenarios/dock-slot-booking.md#swap-receipt)。
 
+单车位允许自动候补时，用[取消后按登记顺序补位](../scenarios/dock-slot-booking.md#waitlist)。同一月台持锁检查整个时段，区分历史回执与当前版本。见[并发验证及核对查询](../../labs/postgres-dock-slot-exclusion/README.md#waitlist)。
+
 司机选择两个当地时刻时，先[校验两个偏移再写入 PostgreSQL](../scenarios/dock-slot-booking.md#local-booking)，按[申请回执与当前时段查询](../../labs/postgres-dock-slot-exclusion/local_receipt.sql)核对改约前后。
 
 [卸货月台分时检修](../scenarios/dock-slot-booking.md#maintenance-window)用同一行锁核对车辆和检修的加权峰值，防止午间停用名额被跨段预约占走。见[PostgreSQL 接线与核账 SQL](../../labs/postgres-dock-slot-exclusion/README.md#maintenance-window)。

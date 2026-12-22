@@ -15806,5 +15806,88 @@
       "labs/icu4j-warehouse-cursor-revision/README.md",
       "labs/icu4j-warehouse-cursor-revision/Verify.java"
     ]
+  },
+  {
+    "question": "卸货月台满了，司机愿意等，原车刚取消又来一辆，怎样不让新来的抢走空位？",
+    "index_cues": [
+      "单车月台取消后候补先于新车补位"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py"
+    ]
+  },
+  {
+    "question": "候补第一辆需要跨到别人已约的时段，后两辆各卸一小时能先排进去吗？",
+    "index_cues": [
+      "月台候补队首仍撞期两辆短车接力"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/waitlist.py",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py"
+    ]
+  },
+  {
+    "question": "司机点退出候补时刚好转正，迟到的退出请求会取消新预约吗？",
+    "index_cues": [
+      "月台撤候补和转正同时发生"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py"
+    ]
+  },
+  {
+    "question": "月台排队重试还显示等待，其实已经有位了，应该查哪里？",
+    "index_cues": [
+      "月台原候补回执与转正后当前预约"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/waitlist.sql",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py"
+    ]
+  },
+  {
+    "question": "原车取消时等锁跨过候补起点，能不能把位给下一辆还没到点的车？",
+    "index_cues": [
+      "月台取消等锁跨过候补起点"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py"
+    ]
+  },
+  {
+    "question": "候补转正后能保证司机短信已收到且门禁自动放行吗？",
+    "index_cues": [
+      "月台候补转正确认短信送达并联动门禁"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "单车月台取消后候补先于新车补位"
+      ],
+      "scenarios": [
+        "dock-slot-booking"
+      ]
+    }
   }
 ]

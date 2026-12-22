@@ -2,7 +2,7 @@
 
 **解决什么问题？** 10:00 到 11:00 已有一辆车。另一辆车想约 10:45 到 11:15。开始时间不同，两车仍会同时占用月台。单车位应拒绝另一辆，能接多辆时要核对余量。调度员改约、取消或断线重试时，也不能把原位丢掉或把新预约取消。
 
-**建议怎么使用？** 先确认容量、时长和能否挪车。司机分别填写当地起止时间时，先看[回拨、跳时和实际占位](#local-booking)。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。首次预约接受多个台，看[按偏好选台](#preferred-docks)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
+**建议怎么使用？** 先确认容量、时长和能否挪车。单车位满约且司机愿意等，看[取消后按登记顺序补位](#waitlist)。司机分别填写当地起止时间时，先看[回拨、跳时和实际占位](#local-booking)。需要全程同位或宽车占相邻两位，看[固定车位自动分配](#fixed-bays)。首次预约接受多个台，看[按偏好选台](#preferred-docks)。已约车要换月台并保住原时段，查[同库跨台改派](#bay-transfer)。多车共享固定容量看[最高同时占用](#shared-capacity)。检修指定位置看[按编号停用](#bay-maintenance)，只占特定时段的几个名额看[分时停用](#maintenance-window)。单车位固定一小时且只能整点开始，用[整点唯一索引](#fixed-hour)。单车位允许任意起止时间，用[区间排他约束](#booking-changes)，配合预约版本和请求回执。见[场景与选型](../../docs/scenarios/dock-slot-booking.md)。
 
 <a id="dock-run"></a>
 ## 运行方法
@@ -656,3 +656,68 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 ```
 
 2026-12-22，OpenAI 托管 Linux x86_64、PostgreSQL 17.8、psycopg 3.3.2、btree_gist 1.7。[多连接断言](verify_swap_receipt.py)：阻塞第一个交换时，反序重投在原事务等待；放行后都收到 11:00/10:00、v2/v2，只交换一次。写回执时注入异常，两预约及请求号均回滚；同号恢复的第二次交换到 v3/v3，重新连接回查首单仍是 v2/v2。模拟未拿到响应后按原号重读，未制造真实断网或派车。仅同一月台、两张单车位预约、一个数据库。[PostgreSQL 延迟约束](https://www.postgresql.org/docs/17/sql-set-constraints.html) · [READ COMMITTED](https://www.postgresql.org/docs/17/transaction-iso.html)
+
+<a id="waitlist"></a>
+
+## 原车取消，怎样让已经在等的车先补位？
+
+**解决什么业务问题？** 单车位月台原有 A 占 10:00–12:00，R 占 12:00–13:00。四辆车按下表顺序登记候补。A 取消时，新车也在申请。若先提交取消、稍后再通知候补来抢，空位就可能被新车占走。
+
+**建议怎么使用？** 对明确同意自动转正的司机，在取消占位的事务中按登记顺序检查整个时段。冲突者留队，继续看下一位。每确定一辆就立刻计入占用，再判断下一辆。时段均为左闭右开。
+
+| 登记顺序 | 申请时段（UTC） | A 取消提交后 | 原因 |
+| --- | --- | --- | --- |
+| long | 11:30–12:30 | 继续等 | 后半小时与 R 重叠 |
+| B | 10:00–11:00 | 转正 | 完整时段空闲 |
+| C | 10:00–11:00 | 继续等 | B 先登记 |
+| D | 11:00–12:00 | 转正 | 与 B、R 恰好交接 |
+
+这种顺序允许跳过暂时排不下的申请。长单可能长期等待。若整段两小时的车先到，哪怕两个短单能多接一辆，也应先给这辆长车。严格禁止越过队首、追求最多车辆或需要司机二次确认的业务不能直接套用。无需自动补位时选[普通预约](#booking-changes)，见[场景选型](../../docs/scenarios/dock-slot-booking.md#waitlist)。
+
+### 接入与恢复
+
+1. 在空测试库执行 [schema.sql](schema.sql)，再执行 [waitlist.sql](waitlist.sql)。后者单独建立 `standby` 表并复用原回执表结构，需预置月台，例如 `INSERT INTO standby.dock VALUES ('east');`。它与普通预约、交换和多车位样例各自独立。一个实际月台只能由一套入口管理，已有预约需要单独迁移。禁止绕过服务直接写表。
+2. 调度服务在鉴权后用空闲的 psycopg 连接调用 [apply_waitlist](waitlist.py)。每次一个命令，使用 `READ COMMITTED`。沿用 [record_request](booking.py) 的幂等回执。先认领请求号，再锁月台行，后续语句读取刚提交的占用。登记号在拿到月台锁后分配，按登记号排序，不能按预约号或客户端时间排序。
+3. `join` 要求业务预约号全局唯一、版本 0、带偏移的两个未来时刻。能放下就 `BOOKED`，否则 `WAITING`，均为版本 1。只有已确认预约参与 GiST 区间排他。候补转正沿用原号并升版。撤候补用 `withdraw`，取消已确认预约用 `cancel`，两者都要传当前版本及原月台。状态、版本或可操作时限不符返回 `STALE`。
+4. 每个新命令锁定月台后用 `clock_timestamp()` 取一次决策时刻。起点已到的新申请返回 `TOO_LATE`，已有候补变成 `EXPIRED`，已开始的预约不能再取消。无新命令时过期标记可能尚未落库，读取时还要对照起点。此规则只保证决策时尚未到点，需到场准备期时应另设提前截止。
+5. 请求重放返回历史结果。同号换动作、时段或月台返回 `KEY_CONFLICT`，新请求复用已登记的预约号返回 `ID_USED`。超时或死锁回滚后用原号原参有限重试，提交结果不明也用原号查询或重放。确定收到业务拒绝后若要另提申请，改用新请求号。回执写入失败时取消和所有转正一并回滚。
+
+下列调用展示[验证脚本](verify_waitlist.py)中 B 的状态变化。假设 A、R 和长单已经登记，`start` 是未来某日的 10:00 UTC，`db` 是上述专用连接。不要对同一笔预约误把退出候补改成取消。
+
+```python
+from datetime import timedelta
+from waitlist import apply_waitlist
+
+join_b = ("join-B", "join", "B", 0, "east", start, start + timedelta(hours=1))
+apply_waitlist(db, *join_b)                              # WAITING, 1
+apply_waitlist(db, "cancel-A", "cancel", "A", 1, "east")  # CANCELLED, 2
+apply_waitlist(db, *join_b)                              # WAITING, 1（历史回执）
+apply_waitlist(db, "leave-B", "withdraw", "B", 1, "east")  # STALE, None
+```
+
+在 A 取消提交后、B 取消之前，用同一条查询同时看回执和现状。应得 `WAITING, 1, BOOKED, 2`。完整测试稍后又取消了 B，此时最后两列为 `CANCELLED, 3`。放行还需核实司机身份、预约仍有效及到场时间。
+
+```sql
+SELECT q.outcome, q.applied_revision, b.state, b.revision
+FROM standby.dock_request q
+JOIN standby.reservation b ON b.id = (q.payload->>'booking')
+WHERE q.request_id = 'join-B';
+```
+
+### 运行与证据
+
+按[运行方法](#dock-run)在仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。2026-12-22，macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。使用独立回环实例和合成预约，通过[第三连接观察阻塞](verify_commands.py)及[候补并发实测](verify_waitlist.py)核对事务提交后的状态。
+
+```text
+PASS waitlist: rollback kept A; commit booked B+D before newcomer; C then long promoted
+PASS join-B replay WAITING v1, current BOOKED v2; cancelled v3; other dock independent
+PASS withdrawal first -> next booked; promotion first -> withdrawal STALE, booking retained
+PASS 55P03 and receipt 23514: X retained, Y waiting, no receipt; same key twice -> Y v2
+PASS 24 queue orders: first full or middle -> 1 truck; first short -> 2 adjacent trucks
+PASS cancellation waited across start: early EXPIRED, later BOOKED; past join TOO_LATE
+PASS standby_no_overlap=23P01; active overlaps=0; incomplete receipts=0
+```
+
+锁超时和故意拒写回执后原车仍在，原号并发重试只转正一次。另验 24 种登记顺序和锁等待跨过申请起点。将队列改成只查队首、按预约号排序、去掉版本判断、改用事务开始时间、去掉月台锁的五份独立副本，分别触发相应的测试失败。此实现取消时持锁遍历本台候补，适合短队列。未验证高负载、通知送达、跨台排队、候补改期、多车共享容量、真实门禁和旧库迁移。
+
+PostgreSQL 官方参考包括[行锁](https://www.postgresql.org/docs/17/explicit-locking.html)、[读已提交](https://www.postgresql.org/docs/17/transaction-iso.html)、[区间排他示例](https://www.postgresql.org/docs/17/rangetypes.html)与[事务时间和实时时钟](https://www.postgresql.org/docs/17/functions-datetime.html)。

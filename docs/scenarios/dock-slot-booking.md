@@ -16,6 +16,7 @@
 | 检修时暂时停用部分名额 | [提前排定检修窗口](#maintenance-window)，同一月台内车辆和检修共享一个容量上限，需审批和维护计划 | [实测跨段申请、边界交接、调容竞争与恢复](../../labs/postgres-dock-slot-exclusion/README.md#maintenance-window) |
 | 指定编号检修，车辆必须全程固定位置 | [工单占用指定位置](#bay-maintenance)，检修和车辆按同一布局检查。需停用旧写入端 | [实测宽车避让、检修改期和并发撤销](../../labs/postgres-dock-slot-exclusion/README.md#bay-maintenance) |
 | 单车位，起止时间可变或清场时长不同 | [区间排他约束](../../labs/postgres-dock-slot-exclusion/schema.sql)按月台与时段共同判断。需要 `btree_gist`。清场时间要提前算入结束时间 | [并发预约与改约](../../labs/postgres-dock-slot-exclusion/verify_commands.py)，包含取消、回滚和同号重试 |
+| 单车位满约后愿意候补 | [取消时按登记顺序自动补位](#waitlist)，跳过整段放不下的车 | [新车争位、撤候补和等锁过期](../../labs/postgres-dock-slot-exclusion/README.md#waitlist) |
 | 同月台两辆已预约车辆都要换给对方 | [一个事务交换两笔](#atomic-swap)，只在交换时延后检查 | [先改一辆会撞期、两辆原子交换](../../labs/postgres-dock-slot-exclusion/README.md#atomic-swap) |
 | 单车位，每车只占一个 UTC 整点开始的小时 | [整点校验和部分唯一索引](../../labs/postgres-dock-slot-exclusion/fixed_hour.sql)，无需扩展。限制更强，不能覆盖任意时长 | [顺序写入对照](../../labs/postgres-dock-slot-exclusion/verify.py)，含跨时区重复和取消复用。未验证并发改约 |
 
@@ -37,12 +38,26 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 两个班组同时停运，要求至少留一座月台接单时，约束跨越多行，另看 [Serializable 全事务重试](../../labs/postgres-last-dock-serializable/README.md)和[并发对照](../../labs/postgres-last-dock-serializable/verify.py)。2026-12-17 在同版本隔离实例单独复跑，Repeatable Read 下两次停运均提交，Serializable 下一个事务收到 `40001`，重读后保留一座。未与预约接口联调。
 
+<a id="waitlist"></a>
+
+## 月台满了，原车取消后怎样优先安排候补车？
+
+**解决什么业务问题？** 东月台只有一个卸货位。10:00–12:00 的预约取消了，12:00–13:00 仍有车。候补第一辆要用 11:30–12:30，仍然撞期。后面两辆分别要 10:00–11:00、11:00–12:00，正好能接力卸货。新来的整段申请不能抢在它们前面。
+
+**建议怎么使用？** 司机明确同意自动转正、允许跳过当下放不下的车时，在取消事务里按登记顺序逐笔补位。刚转正的车立即占位，后面车辆按剩余空档判断。若不接受自动转正，沿用[满位即拒绝](#booking-changes)，让司机再选时段。可以立刻换台的看[首次预约按偏好选台](#preferred-docks)。两张已生效预约对调时间看[同台交换](#swap-receipt)。
+
+1. 在支持候补的预约入口使用[独立表与区间排他约束](../../labs/postgres-dock-slot-exclusion/waitlist.sql)和 [apply_waitlist](../../labs/postgres-dock-slot-exclusion/waitlist.py)。服务负责核实司机、月台和授权，PostgreSQL 锁定该月台后再检查时段。只允许一个入口管理同一资源。
+2. 取消、自动补位、请求回执一起提交。先撤候补则跳过该车，先转正则旧退出请求返回 `STALE`。等锁跨过起点的候补失效。锁超时或回执写失败都不释放原位，原号原参数重试。重放返回历史结果，放行前另查当前状态和版本。
+3. 整个队列在月台锁内逐项核对，适合短队列。优先保证较早登记且能放下的申请，长单可能长期等待。仅适用于单车位，不保证安排最多车辆。二次确认、通知、改期保留顺位、跨台候补或多车共享需另外设计。
+
+在仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，见[依赖、调用、回执和现状核对 SQL](../../labs/postgres-dock-slot-exclusion/README.md#waitlist)及[并发测试](../../labs/postgres-dock-slot-exclusion/verify_waitlist.py)。2026-12-22，macOS 26.5 arm64，Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。真实多连接验证取消回滚保住原位、提交后 B 和 D 先于新车获位、24 种登记顺序、退出竞争和到期跨锁。原申请回执仍是 `WAITING v1`，B 转正后为 `BOOKED v2`，再取消为 `CANCELLED v3`。合成预约，未接真实门禁。
+
 <a id="shared-capacity"></a>
 ## 月台能同时卸几辆车，跨两个时段还能约吗？
 
 **解决什么业务问题？** 东月台能同时接两辆。A 用 10:00–11:00，B 用 11:00–12:00。C 想约 10:30–11:30，虽然碰到两张预约，但任一时刻最多两车，应该接单。此时再来一张 10:15–11:45，首尾都有空，唯独中间会到三车，必须拒绝。
 
-**建议怎么使用？** 如果每车占一份、位置可互换、容量固定，用[共享月台规则](../../labs/postgres-dock-slot-exclusion/shared.sql)按同一时刻的最高占用验收。同一月台的预约要依次复核，即使时段不同也可能等锁。若必须指定固定车位，可把车位号当作单容量资源，沿用[区间排他](#booking-changes)。需要自动选位时看[按布局分配](#fixed-bays)。候补排队另需实现。
+**建议怎么使用？** 如果每车占一份、位置可互换、容量固定，用[共享月台规则](../../labs/postgres-dock-slot-exclusion/shared.sql)按同一时刻的最高占用验收。同一月台的预约要依次复核，即使时段不同也可能等锁。若必须指定固定车位，可把车位号当作单容量资源，沿用[区间排他](#booking-changes)。需要自动选位时看[按布局分配](#fixed-bays)。共享容量的候补仍需实现，单车位看[取消后补位](#waitlist)。
 
 1. 在新测试库依次执行 [schema.sql](../../labs/postgres-dock-slot-exclusion/schema.sql) 和 [shared.sql](../../labs/postgres-dock-slot-exclusion/shared.sql)。先初始化各月台的容量。预约服务只用 `search_path=shared`、`READ COMMITTED` 的专用连接调用 [apply](../../labs/postgres-dock-slot-exclusion/booking.py)。两套表的占用和回执彼此独立，同一业务范围只能选一套。
 2. PostgreSQL 写完预约行，在提交前按编号依次锁住涉及的月台容量行。等锁结束后另查与新时段相交的有效预约，截取相交部分，在同一时刻合并进出车辆，再计算峰值。超限则退回保存点，原位和版本不变，外层只提交 `OCCUPIED` 回执。

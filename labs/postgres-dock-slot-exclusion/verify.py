@@ -13,6 +13,7 @@ from verify_swap_receipt import verify_swap_receipt
 from verify_transfer import verify_transfer
 from verify_preferred import verify_preferred
 from verify_shared import verify_shared
+from verify_waitlist import verify_waitlist
 from verify_capacity_change import verify_capacity_change
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
@@ -114,6 +115,7 @@ def verify(port, data, password):
         verify_bay_maintenance(options, conn)
         verify_transfer(options, conn)
         verify_preferred(options, conn)
+        verify_waitlist(options, conn)
         if sys.argv[3:] == ["--local-time"]:
             from verify_local import verify_local
 
