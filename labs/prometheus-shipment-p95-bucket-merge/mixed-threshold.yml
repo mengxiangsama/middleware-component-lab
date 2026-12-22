@@ -1,0 +1,36 @@
+groups:
+  - name: shipment-histogram-migration
+    interval: 1m
+    rules:
+      - record: instance:shipment_attempt:rate2m
+        expr: rate(shipment_attempt_total[2m]) and shipment_attempt_total
+      - record: instance:shipment_within250:rate2m
+        expr: rate(shipment_within250_total[2m]) and shipment_within250_total
+      # Independent expected roster: exactly one counter of each kind per active process.
+      - record: instance:shipment_threshold:covered
+        expr: |
+          (shipment_threshold_expected == 1)
+          and on (warehouse, instance)
+            (count by (warehouse, instance) (instance:shipment_attempt:rate2m) == 1)
+          and on (warehouse, instance)
+            (count by (warehouse, instance) (instance:shipment_within250:rate2m) == 1)
+          and on (warehouse, instance)
+            (sum by (warehouse, instance) (instance:shipment_within250:rate2m)
+             <= sum by (warehouse, instance) (instance:shipment_attempt:rate2m))
+      - record: fleet:shipment_threshold:complete
+        expr: |
+          (count(shipment_threshold_expected == 1) > bool 0)
+          unless on ()
+            ((shipment_threshold_expected == 1)
+             unless on (warehouse, instance) instance:shipment_threshold:covered)
+      - record: fleet:shipment_threshold:attempt_rate2m
+        expr: |
+          sum(instance:shipment_attempt:rate2m
+              and on (warehouse, instance) instance:shipment_threshold:covered)
+          and on () (fleet:shipment_threshold:complete == 1)
+      - record: fleet:shipment_threshold:within250_ratio2m
+        expr: |
+          (sum(instance:shipment_within250:rate2m
+               and on (warehouse, instance) instance:shipment_threshold:covered)
+           / fleet:shipment_threshold:attempt_rate2m)
+          and on () (fleet:shipment_threshold:attempt_rate2m > 0)

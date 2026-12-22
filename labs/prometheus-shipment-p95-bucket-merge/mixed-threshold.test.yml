@@ -1,0 +1,122 @@
+rule_files:
+  - mixed-threshold.yml
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+  - name: dual export west and native-only east
+    interval: 1m
+    input_series:
+      - series: 'shipment_threshold_expected{warehouse="west",instance="a"}'
+        values: '1 1 1'
+      - series: 'shipment_threshold_expected{warehouse="east",instance="b"}'
+        values: '1 1 1'
+      - series: 'shipment_attempt_total{warehouse="west",instance="a"}'
+        values: '0 100 200'
+      - series: 'shipment_within250_total{warehouse="west",instance="a"}'
+        values: '0 99 198'
+      - series: 'shipment_attempt_total{warehouse="east",instance="b"}'
+        values: '0 10 20'
+      - series: 'shipment_within250_total{warehouse="east",instance="b"}'
+        values: '0 1 2'
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",instance="a",le="0.25"}'
+        values: '0 99 198'
+      - series: 'shipment_duration_seconds_bucket{warehouse="west",instance="a",le="+Inf"}'
+        values: '0 100 200'
+      - series: 'shipment_duration_seconds{warehouse="west",instance="a"}'
+        values: '{{schema:0 count:0}} {{schema:0 count:100 sum:10 buckets:[100] offset:-2}} {{schema:0 count:200 sum:20 buckets:[200] offset:-2}}'
+      - series: 'shipment_duration_seconds{warehouse="east",instance="b"}'
+        values: '{{schema:0 count:0}} {{schema:0 count:10 sum:5 buckets:[10] offset:-1}} {{schema:0 count:20 sum:10 buckets:[20] offset:-1}}'
+    promql_expr_test:
+      - expr: 'fleet:shipment_threshold:complete'
+        eval_time: 2m
+        exp_samples:
+          - labels: 'fleet:shipment_threshold:complete{}'
+            value: 1
+      - expr: 'fleet:shipment_threshold:within250_ratio2m'
+        eval_time: 2m
+        exp_samples:
+          - labels: 'fleet:shipment_threshold:within250_ratio2m{}'
+            value: 0.9090909090909091
+      - expr: 'sum(rate(shipment_duration_seconds_bucket{le="0.25"}[2m])) / sum(rate(shipment_duration_seconds_bucket{le="+Inf"}[2m]))'
+        eval_time: 2m
+        exp_samples:
+          - labels: '{}'
+            value: 0.99
+      - expr: 'sum(histogram_count(rate(shipment_duration_seconds[2m]))) / sum(rate(shipment_duration_seconds_bucket{le="+Inf"}[2m]))'
+        eval_time: 2m
+        exp_samples:
+          - labels: '{}'
+            value: 1.1
+  - name: missing east threshold means unknown
+    interval: 1m
+    input_series:
+      - series: 'shipment_threshold_expected{warehouse="west",instance="a"}'
+        values: '1 1 1'
+      - series: 'shipment_threshold_expected{warehouse="east",instance="b"}'
+        values: '1 1 1'
+      - series: 'shipment_attempt_total{warehouse="west",instance="a"}'
+        values: '0 100 200'
+      - series: 'shipment_within250_total{warehouse="west",instance="a"}'
+        values: '0 99 198'
+      - series: 'shipment_attempt_total{warehouse="east",instance="b"}'
+        values: '0 10 20'
+    promql_expr_test:
+      - expr: 'fleet:shipment_threshold:complete'
+        eval_time: 2m
+        exp_samples: []
+      - expr: 'fleet:shipment_threshold:within250_ratio2m'
+        eval_time: 2m
+        exp_samples: []
+  - name: duplicate east threshold means unknown
+    interval: 1m
+    input_series:
+      - series: 'shipment_threshold_expected{warehouse="west",instance="a"}'
+        values: '1 1 1'
+      - series: 'shipment_threshold_expected{warehouse="east",instance="b"}'
+        values: '1 1 1'
+      - series: 'shipment_attempt_total{warehouse="west",instance="a"}'
+        values: '0 100 200'
+      - series: 'shipment_within250_total{warehouse="west",instance="a"}'
+        values: '0 99 198'
+      - series: 'shipment_attempt_total{warehouse="east",instance="b"}'
+        values: '0 10 20'
+      - series: 'shipment_within250_total{warehouse="east",instance="b"}'
+        values: '0 1 2'
+      - series: 'shipment_within250_total{warehouse="east",instance="b",replica="shadow"}'
+        values: '0 1 2'
+    promql_expr_test:
+      - expr: 'fleet:shipment_threshold:complete'
+        eval_time: 2m
+        exp_samples: []
+      - expr: 'fleet:shipment_threshold:within250_ratio2m'
+        eval_time: 2m
+        exp_samples: []
+  - name: all covered but idle is not failure
+    interval: 1m
+    input_series:
+      - series: 'shipment_threshold_expected{warehouse="west",instance="a"}'
+        values: '1 1 1'
+      - series: 'shipment_threshold_expected{warehouse="east",instance="b"}'
+        values: '1 1 1'
+      - series: 'shipment_attempt_total{warehouse="west",instance="a"}'
+        values: '0 0 0'
+      - series: 'shipment_within250_total{warehouse="west",instance="a"}'
+        values: '0 0 0'
+      - series: 'shipment_attempt_total{warehouse="east",instance="b"}'
+        values: '0 0 0'
+      - series: 'shipment_within250_total{warehouse="east",instance="b"}'
+        values: '0 0 0'
+    promql_expr_test:
+      - expr: 'fleet:shipment_threshold:complete'
+        eval_time: 2m
+        exp_samples:
+          - labels: 'fleet:shipment_threshold:complete{}'
+            value: 1
+      - expr: 'fleet:shipment_threshold:within250_ratio2m'
+        eval_time: 2m
+        exp_samples: []
+      - expr: 'fleet:shipment_threshold:attempt_rate2m'
+        eval_time: 2m
+        exp_samples:
+          - labels: 'fleet:shipment_threshold:attempt_rate2m{}'
+            value: 0

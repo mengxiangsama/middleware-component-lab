@@ -14573,5 +14573,18 @@
         "pickup-reminder"
       ]
     }
+  },
+  {
+    "question": "西仓同时暴露经典和原生直方图，东仓改成仅原生，旧 250 毫秒达标率显示 99%，怎样避免漏仓和重复计数？",
+    "index_cues": [
+      "经典原生直方图混跑漏东仓达标率"
+    ],
+    "scenarios": [
+      "shipment-latency-slo"
+    ],
+    "evidence": [
+      "labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.yml",
+      "labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.test.yml"
+    ]
   }
 ]

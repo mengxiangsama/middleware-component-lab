@@ -59,3 +59,11 @@ sh labs/hdrhistogram-replica-percentile/verify.sh
 - 同一进程同窗报告的计数或压缩内容冲突时，停显并核查来源。用完整可信批次另建汇总器恢复。若已对外发布，接入方还要处理更正。没有原始计数或明细时，无法从分布恢复精确比例。
 - [运行与结果表](../../labs/hdrhistogram-replica-percentile/README.md#hdr-threshold) · [断言](../../labs/hdrhistogram-replica-percentile/VerifyThreshold.java) · [脚本](../../labs/hdrhistogram-replica-percentile/verify.sh)。仓库根目录执行 `sh labs/hdrhistogram-replica-percentile/verify.sh --threshold`。先看到 `MISSING`，收齐后是 94/100 未达标，冲突后用校正批次重建为 95/100 达标。
 - 2026-12-22 在 macOS 26.5 arm64、OpenJDK 21.0.5、HdrHistogram 2.2.1 实测合成耗时、并发重报和内存重建。未验证网络传输、跨机重启后去重、外部更正或与 Prometheus 联调。
+
+<a id="mixed-histogram-threshold"></a>
+
+## 滚动升级到原生直方图后，旧达标率为什么突然变好？
+
+**推荐：迁移期间保留统一的两个 250 毫秒 SLO 计数器。** 按原始耗时判断边界，通过独立名单核对每个接单进程的两个速率，再用合计达标除以合计尝试。经典、原生直方图继续提供各自的分位视图。不要把两套直方图混加，也不能把只看经典桶的子集当全队。
+
+2026-12-22 用 promtool 3.16.0 验证合成双发和原生独发：旧桶显示 99%，用完整计数是 100/110≈90.91%；缺一个进程达标计数或重复输出时留空，零流量另区分。[接入与运行](../../labs/prometheus-shipment-p95-bucket-merge/README.md#mixed-histogram-threshold) · [规则](../../labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.yml) · [样本断言](../../labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.test.yml)。只验 PromQL，未验实际生产滚动升级或采集协商。

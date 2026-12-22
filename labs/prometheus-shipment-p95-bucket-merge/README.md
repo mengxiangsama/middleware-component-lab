@@ -134,3 +134,21 @@ python3 -B -u labs/prometheus-shipment-p95-bucket-merge/verify_threshold.py
 **未覆盖**　耗时和分配为合成数据，未接真实伸缩系统、发货服务、看板或告警。规则无法判断名单与服务发现共同遗漏同一进程、两桶同时冻结或监控自身停机。若需要逐笔准确结算，按尝试号另做明细核对。
 
 参考 [文件服务发现示例](https://prometheus.io/docs/guides/file-sd/)、[同组规则求值顺序](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/)、[向量匹配](https://prometheus.io/docs/prometheus/latest/querying/operators/) 和 [3.16.0 文件发现实现](https://github.com/prometheus/prometheus/blob/v3.16.0/discovery/file/file.go)。
+
+<a id="mixed-histogram-threshold"></a>
+
+## 经典与原生直方图混跑时，怎样继续核对 250 毫秒达标率？
+
+**解决什么问题？** 西仓同时暴露经典和原生直方图，100 次发货有 99 次达标；东仓已经只暴露原生直方图，10 次中仅 1 次达标。旧的共同经典桶查询仍会显示西仓的 99%，漏掉东仓。把经典和原生的总数直接相加又会重复计算双发进程。
+
+**怎么用？** 在改造直方图之前，让每个发货进程对同一次已结束尝试额外更新两个普通 Counter：`shipment_attempt_total` 每次加 1，`shipment_within250_total` 只在原始耗时 ≤250 ms 时加 1。用秒或纳秒比较时要固定单位，不能对四舍五入后的展示值判定；初始化无流量也导出 0，不用直方图生造第二份计数。旧、新版本都保留相同的 SLO 计数契约。Prometheus 对每条序列先求 rate，再按独立在岗名单核对进程后聚合。直方图继续供各版本看分位，不把分位或桶插值当作精确达标计数。
+
+- 将 [规则](mixed-threshold.yml) 加进 `rule_files`，另提供 `shipment_threshold_expected{warehouse,instance}=1`，每个实际接单进程只一条。本例要求每进程恰有一条两类计数的可计算速率且达标不超过总量；缺报或重复时合计留空。看板先看 `fleet:shipment_threshold:complete`，无值表示未知；完整而总速率为零才是无流量。比率来自 `fleet:shipment_threshold:within250_ratio2m`。
+- 已有每实例共同经典桶时，可沿用[窗口覆盖规则](#threshold)。需要整队 P95 时等全队分布结构和采集覆盖一致；迁移期分组标明范围，不把两组 P95 求平均。真实上线还须接入名单时效、逐次抓取覆盖、路由交接及重复来源检查。本例过滤名单外输入，但不证明名单本身完整。
+- 切换期保留单独的达标率查询，确认所有旧、新实例都出 Counter 后再移除旧桶规则。任一必需序列未齐时不能退回“只看在线部分”的高比例。对严格离线核账仍用原业务尝试记录，不用 rate 外推替代逐单计数。
+
+```sh
+promtool test rules labs/prometheus-shipment-p95-bucket-merge/mixed-threshold.test.yml
+```
+
+2026-12-22 OpenAI 云端 Linux x86_64，真实 promtool 3.16.0 的 PromQL 引擎用合成经典、原生和两个普通 Counter 验四组序列。经典桶显示约 99%，原生总率与经典总率比为 1.1，说明二者有重复覆盖；独立 Counter 算 100/110≈90.91%。东仓缺字段或重复上报先留空；全员零流量不出百分比。另验原经典阈值规则。未启真实 HTTP 抓取或验证采集协商、生产名单、远程写入与大规模表现。[PromQL rate](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate) · [原生直方图抓取](https://prometheus.io/docs/specs/native_histograms/#scrape-configuration) · [上游 promtool 测试示例](https://github.com/prometheus/prometheus/blob/main/docs/configuration/unit_testing_rules.md)。
