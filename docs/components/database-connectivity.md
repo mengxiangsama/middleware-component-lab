@@ -230,6 +230,8 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 SQLite 递归 CTE 可以在同步商品目录后沿父节点检查面包屑。暂存孤儿与循环，限定父边数，审计不过不替换对外路径。运行 [SQLite 类目路径审计](../../labs/sqlite-category-path-audit/README.md)，核对旧目录保留和修复后的完整路径。[SQLite WITH](https://sqlite.org/lang_with.html) 上级目录换挂时，见[按祖先链推进叶子版本](../scenarios/catalog-category-approval.md#ancestor-release)及[SQLite、MySQL 和 scikit-learn 联调](../../labs/mysql-catalog-category-approval/README.md#ancestor-release)。
 
+整片叶子漏传仍可通过路径检查。商品已经挂好、旧叶子要下线或拆成父级时，见[类目发布与在售商品迁移](../scenarios/catalog-category-approval.md#category-retirement)。[SQLite 本地文件实测](../../labs/sqlite-category-path-audit/README.md#category-retirement)核对全量审批清单、绑定版本、并发写与提交前后退出。
+
 ### 按有效状态限制唯一运单
 
 通过带谓词的唯一索引保留已取消历史，同时只允许一个有效运单。运行 [有效运单唯一实验](../../labs/sqlite-shipment-active-unique/README.md)，核对两个连接竞争、取消重建与冲突目标。

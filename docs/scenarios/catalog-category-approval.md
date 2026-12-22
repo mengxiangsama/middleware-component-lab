@@ -51,3 +51,14 @@
 `Map.copyOf` 不会复制映射中的可变列表。Java 接到完整候选后，把每个字段列表复制为不可变数据，再冻结外层并整版切换。一笔预览只读一次快照；审批仍按数据库中的当前版本裁决。若列表内不是字符串等不可变元素，应先转换元素。
 
 [运行与接入](../../labs/jdk-category-preview-snapshot/README.md) · [真实 JDK 验证](../../labs/jdk-category-preview-snapshot/Verify.java)。合成评级卡的版本 1 一直缺「评级」，草稿未发布时不会改成缺「语言」；新版本发布后才改变。只验证本地快照，没有联调数据库或审批接口。
+
+<a id="category-retirement"></a>
+## 类目漏传、下线或拆分，怎样保住已经挂好的商品？
+
+**解决什么业务问题？** 整片服饰漏传时，其余路径都有效。鞋拆出跑鞋后，原编号仍存在，挂在鞋上的商品却不再属于叶子。两者都能绕过单纯的路径检查。
+
+**建议怎么使用？** 小型单机目录和 SKU 共用一个 SQLite 文件时，用独立审批清单核对整版、退役编号和每个受影响的商品，在一个写事务里切换目录与归类。它会串行写入、扫描全部绑定。只查父级缺失和循环，用[路径审计](../../labs/sqlite-category-path-audit/README.md)即可。固定编号目录若要保留无关分支的预览，选[祖先链与 MySQL 规则版本](#ancestor-release)，该联调没有验证动态增删。
+
+- 发布接口按[表结构](../../labs/sqlite-category-path-audit/release.sql)接入 [publish 与 bind](../../labs/sqlite-category-path-audit/release.py)。审批后新商品挂入、旧商品移走又移回，都要重查并补批。商品写入也要检查当前目录版本和叶子资格。写锁忙可限次重试，已提交的发布按同一请求键和内容取回原回执。
+- Python 3.11+、SQLite 3.37+，从仓库根运行 `python3 -B labs/sqlite-category-path-audit/verify_release.py`。见[检查脚本](../../labs/sqlite-category-path-audit/verify_release.py)及[接入、输出与官方依据](../../labs/sqlite-category-path-audit/README.md#category-retirement)。
+- 2026-12-22，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 本地 WAL 文件实测。四条路径全对仍拦下漏传，获批后外套 12→14、鞋 11→15，腰带 20 不变。双向争写及提交前后进程退出均核对通过。未验证权限、断电、外部搜索索引或跨库原子切换。

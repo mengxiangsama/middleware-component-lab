@@ -14283,5 +14283,91 @@
         "store-order-limit-reload"
       ]
     }
+  },
+  {
+    "question": "整版商品类目少了服饰，剩下的面包屑全对，怎么拦住误发布？",
+    "index_cues": [
+      "类目漏传整片叶子路径全对"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
+  },
+  {
+    "question": "要下线服饰类目，怎样确保在售商品一起迁到新类目？",
+    "index_cues": [
+      "下线类目迁移在售商品"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
+  },
+  {
+    "question": "鞋类编号没变，现在拆出跑鞋子类，挂在鞋上的 SKU 怎么办？",
+    "index_cues": [
+      "叶子拆成父级原商品重挂"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
+  },
+  {
+    "question": "拆分类目审批完，又有商品挂进来了，原审批还能用吗？",
+    "index_cues": [
+      "目录审批后又挂入商品"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
+  },
+  {
+    "question": "发布目录时进程退出，重试会把商品再迁一次吗？",
+    "index_cues": [
+      "类目迁移提交后断线重送"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
+  },
+  {
+    "question": "在售商品改挂新类目时，库里实测过数据库与外部搜索索引同时原子切换吗？",
+    "index_cues": [
+      "商品类目迁移与外部搜索索引跨库原子切换"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "类目漏传整片叶子路径全对"
+      ],
+      "scenarios": [
+        "catalog-category-approval"
+      ]
+    }
   }
 ]
