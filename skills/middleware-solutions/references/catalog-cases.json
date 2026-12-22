@@ -15793,5 +15793,18 @@
         "order-price-reconciliation"
       ]
     }
+  },
+  {
+    "question": "仓库列表第一页按拼音，后来切换成笔画排序，旧游标续页为什么又看到安庆还漏了上海？",
+    "index_cues": [
+      "ICU4J中文仓库拼音换笔画旧游标重复漏仓"
+    ],
+    "scenarios": [
+      "warehouse-name-pagination"
+    ],
+    "evidence": [
+      "labs/icu4j-warehouse-cursor-revision/README.md",
+      "labs/icu4j-warehouse-cursor-revision/Verify.java"
+    ]
   }
 ]
