@@ -8040,3 +8040,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 首轮错误复用已刻意破坏规则的测试库，将破坏对照独立后最终脚本重复通过。基础检索、批量修复、单源版本和升级、多源切换回归通过，另有六种故意削弱校验的副本均触发断言。仅同机合成数据和回滚日志模式，跳过 WAL 分支，未验在线迁移、外部鉴权、掉电或跨机。
 - Skill 格式、链接、67 个场景和 1589 条标注用例通过。演练五种旧写与升级问题，抽查正常供稿切换、每日限购和 Nacos 启动门禁，排除依靠触发器鉴别文件写入者身份的误选。未安装或调用客户端。
 - 已清理临时库、对照副本、测试目录和第一次中断的空检出。未创建 Docker 资源。独立检出待核实远端后清理。
+
+## 2026-12-23 00:30（北京时间，Mac）· 门店自提提醒积压，有限的补信机会先给谁？
+
+- 接续[自提补扫待办](scenarios/pickup-reminder.md#pickup-backlog)。原查询按提醒起点排序，长窗口预约可能挤掉快截止的客户。新增[临期优先补扫](../labs/artemis-scheduled-shipment-delivery/README.md#pickup-backlog)，先取有限候选再按主键逐笔锁定，分别限制尝试次数与成功写入数。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f4b69c608befe9e64ef9ba83af4c3b0d88888547)。
+- 2026-12-23，macOS 26.5 arm64、Maven 3.9.11、H2 2.5.252、Artemis 2.57.0、Jakarta Messaging 3.1.0。运行 `./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test`，本机使用隔离依赖副本离线运行，JDK 17.0.16 和 21.0.5 各通过 11 项。[五项新增断言](../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java)中，258 笔有效预约、两次写入，临期客户截止前看到信的从 0 人变成 2 人，过期后隐藏。另测 256 笔，旧排序加锁只返回一行时，第二连接可锁 0 行，按主键加锁时可锁 255 行。
+- 验证了整页繁忙、改约和取消、两个执行者同选 801 只写一封。H2 在 702 写入失败，701 保持已提交。Artemis 晚消费 701 判重，解除故障后重扫只新增 702 和 703。原延时、重投及持久队列重启回归通过。六种错误对照触发预期断言。仅本机合成数据，未测长期调度公平性、生产吞吐或外部短信。
+- Skill 格式、链接、67 个场景和 1595 条标注用例通过。演练五个积压问题，抽查队列重启、月台改约和未付关单，明确无法保证持续积压下的短信时效。未安装或调用客户端。
+- 测试进程已退出，临时库、队列日志、编译输出、错误对照和隔离依赖副本已清理。未创建 Docker 资源。独立检出待远端核实后清理。
