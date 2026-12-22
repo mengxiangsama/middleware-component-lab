@@ -8115,3 +8115,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：托管 Debian 13 x86_64、CPython 3.12.16、PostgreSQL 17.8／psycopg 3.3.2；`sh labs/postgres-shipment-receipt-snapshot/verify.sh`。参考 [隔离级别](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED) 和 [INSERT](https://www.postgresql.org/docs/17/sql-insert.html)。
 - 结果：第三连接确证实际阻塞。原事务提交后，同 CTE 返回空而下一条 SELECT 返回 ID 1／3 包；新入口在另一场真实竞争返回旧 ID，改包数被拒；原写方回滚时等待方生成唯一回执。最终三请求各一行。Skill 格式、发现及目录检查通过，67 场景／1623 用例。未验高隔离、消息投递或实际承运商。
 - 清理：临时 PostgreSQL 已退出，数据库、校验过的二进制 JAR、解包目录和驱动已删除；仓库 JAR 基线无变化，Docker 未安装、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0b1912496d0b60389a47d5ccf67d87df52630d68)。
+
+## 2026-12-23 05:00（北京时间，Mac）· 发货耗时报告写库后没等到回执，换个接收进程还能重投吗？
+
+- [发货耗时](scenarios/shipment-latency-slo.md#durable-inbox)原先在单 JVM 内合并，进程退出会丢掉接收记录。新增[按渠道、分钟和上报代次保存封窗原件](../labs/hdrhistogram-replica-percentile/README.md#durable-inbox)，接收端换进程后可核对同一份报告。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ad56eb4ad0b01b9fe8c93106a60eb5c699e0a5e4)。
+- 2026-12-23 在 macOS 26.5 arm64、OpenJDK 21.0.5、Python 3.13.7、HdrHistogram 2.2.1、pgJDBC 42.7.14、PostgreSQL 17.8 上跑[多 JVM 断言](../labs/hdrhistogram-replica-percentile/VerifyInbox.java)。提交前退出后补交成功，提交后退出再投仍为 94/100。另一渠道的冲突回滚后仍为达标，提交冲突再退出，新进程重读即停显。三组真实等待分别核对重复、回滚后接手与同桶异数。
+- 在线下载一次、预取依赖两次结果一致，原分位与阈值回归通过。另在独立副本执行教程 Java 重投与 SQL，核对 12 行、2 处冲突。六份错误副本均被拒绝或使断言失败。仅实测同机多进程连接同一运行中的主库，输入为合成耗时。未验异机重启、主库故障、逐笔完整性或外部看板撤回。
+- 保留并行更新的 PostgreSQL 发货回执示例。检查 Skill 格式和链接、67 个场景和 1629 条目录用例。演练五种重投及冲突问题，区分内存阈值、派工缺报和业务任务接管，保留跨机重启与丢失原件的缺口。未安装或调用客户端。
+- 本轮测试进程已退出，已清理隔离数据库、JAR、编译输出和对照副本，未创建 Docker 资源。独立检出待确认远端后清理。
