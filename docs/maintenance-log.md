@@ -7956,3 +7956,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4、真实 Parquet 和本地文件库。[四次访问](../labs/duckdb-cohort-retention/verify_transfers.py)的独立访客数都是 2。错用日末绑定只命中 1/2，按访问时刻命中 2/2。换绑时刻更正 1 微秒后新报 1/2，旧报仍 2/2。空档和双命中整件回滚。写入进程在提交前退出无残留，提交后退出重传仍为 4 条。
 - 全量脚本两次通过，回归 D1、D3、D7、D14、D30。复核旧版统一会员号和固定映射库重开、文档片段和查询。仅用合成身份，未接真实身份服务、BI 或跨机写入。保留了并行更新的订单表迁移场景。
 - Skill 格式、链接、66 个场景和 1547 条目录用例通过。按流程演练 5 个换绑问题，另查固定映射、会员合并后首付和首页 UV。缺历史归属与访问时间时不推断。未安装或调用客户端。测试进程已退出，已清理临时库、Parquet、依赖和对照副本。未创建 Docker 资源，独立检出待远端核实后清理。
+
+## 2026-12-22 18:30（北京时间，Mac）· 提货提醒积压跨过改约和截止点
+
+- [门店自提提醒](scenarios/pickup-reminder.md#pickup-restart)此前用内存队列和显式回滚验证重投，无法判断进程退出后能否找回原消息。新增[持久队列恢复与补扫](../labs/artemis-scheduled-shipment-delivery/README.md#pickup-restart)和[中断测试](../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2971f41328ee54da67013c68abc5308e9bee320f)。
+- macOS 26.5 arm64、Maven 3.9.11、Apache Artemis 2.57.0、Jakarta Messaging API 3.1.0、H2 2.5.252。子 JVM 在 501 已写信、接收未确认、另四条仍待调度时异常退出。停机补扫 502。重开同一节点收齐五个原消息号，501 和 502 未重写，503 旧版与 504 过期未写，505 靠队列建信。补扫 503 新版后本人可见四条，另一会员零条，再开队列为空。
+- 独立模块 `clean test` 用已有依赖副本离线执行，JDK 17.0.16 两次、21.0.5 一次均 6 项通过，单跑中断测试也通过。六份对照分别改动持久化、接收确认、版本、截止、重复结果或会员范围，均触发预期断言。中断前文件库已正常关闭。未验断电、集群切换、大量积压或短信回执。
+- Skill 格式、链接、66 个场景和 1553 条标注用例通过。按流程复核五个恢复问题及改回原时段、月台改约和未付关单。单机证据不支持丢盘后切主或短信送达。未安装或调用客户端。测试进程均已退出，已清理临时库、日志目录、编译输出、对照副本和隔离依赖。未创建 Docker 资源，独立检出待远端核实后清理。
