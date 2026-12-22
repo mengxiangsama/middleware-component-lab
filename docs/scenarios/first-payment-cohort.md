@@ -118,3 +118,11 @@
 MySQL 8.0 的 TRUNCATE 隐式提交了已有运行回执并清空整张表，后续遇到重复键回滚无法恢复。单发布者重算已确认的一天，删除目标日、插入完整行和成功回执要放在同一个 InnoDB 事务里。实测失败保留旧版商城 1、抽赏 2；正确提交后商城 0、抽赏 3，相邻日商城仍 9。并发发布和固定旧版阅读见[按代次](../../labs/mysql-first-payment-backfill/README.md#publish-generation)。
 
 [教程](../../labs/mysql-first-payment-truncate-boundary/README.md) · [运行命令](../../labs/mysql-first-payment-truncate-boundary/verify.sh) · [独立连接校验](../../labs/mysql-first-payment-truncate-boundary/check.py)
+
+<a id="draw-payment-attribution"></a>
+
+## 付款成功但查不到会员，抽赏实收和首日实收怎么统计？
+
+**解决什么问题？** 渠道维表未同步，会丢掉真实实收；先过滤维表再左连又会把已知站外渠道和未归因合并成一类。首单为 ¥7、当天还有 ¥3 时，若指标定义为首次抽赏当日实收，不能只算第一笔。
+
+**建议怎么使用？** 先用全量有效抽赏历史定品类首付日，按报表日取付款事实并连接完整维表。分开目标渠道、待归因和明确排除，待归因不算未付款也不算新增。MySQL 实测总实收 ¥26；核准一笔 ¥7 属于 APP 的复购买家后，APP ¥15 → ¥22，已确认首日仍为 ¥10。 [接入与运行](../../labs/mysql-first-payment-attribution/README.md) · [统计 SQL](../../labs/mysql-first-payment-attribution/report.sql)。不代表实际 Quick BI 的口径或线上数据。

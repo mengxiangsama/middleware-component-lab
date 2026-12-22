@@ -15316,5 +15316,18 @@
         "coupon-scoped-threshold"
       ]
     }
+  },
+  {
+    "question": "抽赏确实付了但会员表没有这人，按获客渠道统计实收和首次抽赏当天金额会漏吗？",
+    "index_cues": [
+      "抽赏实收缺会员待归因与排除渠道首付日金额"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/mysql-first-payment-attribution/README.md",
+      "labs/mysql-first-payment-attribution/report.sql"
+    ]
   }
 ]
