@@ -7861,3 +7861,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、PyMySQL 1.1.2、MySQL 8.4.13 InnoDB 回环 TLS。执行 `sh labs/mysql-draw-window-candidates/verify.sh --docker`，预取驱动和临时在线安装两次通过。核对相邻大编号、上限、重复写入、撤销递补、锁等待与回滚。人数和会员集合相同但归属互换、旧封版不符、孤立撤销均不给名单。四个故障对照均命中预期断言。未接真实活动源，未验证清单真实性、历史修复或发奖，未重跑 8.0.46 原生包。
 - Skill 文件头、本地链接、64 个场景和 1487 条标注用例通过。按检索流程演练六个新问法，复查撤销递补、榜单截止和候选为空，未安装或调用客户端。
 - 快进保留远端发货耗时门槛更新。10 个临时 MySQL 容器、驱动和对照目录已清理，复用本机镜像。推送核对和检出清理另记本机活动记录。
+
+## 2026-12-22 13:30（北京时间，Mac）· 限时价已过期，为什么这次请求仍拿到旧价？
+
+- [场景与取舍](scenarios/catalog-sku-price-publication.md#timed-price) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/822c9c81d3af033c693e1423e8378e67e8be28bc) · [接入与核对](../labs/caffeine-public-price-negative-cache/README.md#timed-price)。原例只验写入后再读。本次复现首次加载已过期的 1290 分，紧接着查询却未命中。改为加载和交付都检查有效期。
+- macOS 26.5 arm64、Corretto 21.0.5。执行 `sh labs/caffeine-public-price-negative-cache/verify.sh`，Caffeine 3.3.1 与回环 HTTP 在线下载和离线两种方式均通过。晚到价不交付，下次回源收到零元。旧读者恢复后未误删新价 1749 分。验证缺价、普通 404、503 和可控时钟变化，六个故障对照均触发断言。未验真实网关、跨节点、浏览器撤价或下单锁价。3.2.3 单条报价回归下载两次超时，调整脚本后已通过。
+- Skill 文件头、链接、64 个场景和 1493 条标注用例通过。演练五个限时价问题及同版补价、双网关、承运商询价，未安装或调用客户端。
+- 已核对进程退出，清理 JAR 副本和测试临时目录。Docker 只查清单。推送和检出清理另记本机活动记录。
