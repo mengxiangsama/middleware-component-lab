@@ -7982,3 +7982,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有 Valkey + Lettuce 例只证明已连接时正常失效，缺少失效通道断开期间改价与重连。查阅官方客户端缓存、CLIENT TRACKING 和 8.1.12 发布说明。
 - 实测：云端 Linux x86_64、Python 3.12.16、Valkey 8.1.12，官方源包摘要校验，`sh labs/valkey-tracking-reconnect-price/verify.sh` 冷编译和二进制入口均通过。真实 RESP3 推送后主动断开追踪连接并观测 EOF；坏对照保留 ¥199/¥55，清空后直读 ¥219；重连重新追踪再预热得到 ¥219/¥59，之后新推送只将首件更新为 ¥239。初次夹具漏处理 INFO 的 RESP3 verbatim 类型，补齐后通过。未验证 Lettuce、网络黑洞、主从、并发失效或多 JVM。Skill 格式、发现、66 场景/1561 目录检查通过，无模型调用。
 - 清理：验证服务均退出，删除本轮两个私有编译目录、归档和日志。无 JAR 变化，Docker 不可用、无镜像下载，未动共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/950d6d5560fe9ccdceaafa49e505be9eafc8ca93)。
+
+## 2026-12-22 20:30（北京时间，Mac）· 组合支付的收款金额和商品行合计都对，仍有四处错配
+
+- [订单行历史核价](scenarios/order-price-reconciliation.md#payment-lines)原先只能看到每行总入账。补齐待办中的多笔收款核对，用独立计划和实际分录查每笔款在每行的分配差。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e876d8eca0001e85fb2267956ca5361651e1caa1)。
+- 2026-12-22，macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。[离线示例](../labs/pandas-effective-price-at-order/verify_payment_lines.py)中，两笔收款 100、97 分，三行实收 50、50、97 分，都与预期相符。卡前两行分别少一分、多一分，钱包相反。[核对方法](../labs/pandas-effective-price-at-order/README.md#payment-lines)区分同额分录和重投、明确零分和缺记录。普通模式与 `-O`、原有五个核价脚本通过，八个错误对照均被识别。
+- 两次运行 `sh labs/mysql-order-discount-allocation/verify.sh --audit`，MySQL 8.0.46 与 PyMySQL 1.1.2 通过回环 TLS 完成[双连接验证](../labs/mysql-order-discount-allocation/README.md#payment-snapshot)。回滚后 B2 无残留，重新提交时原读者仍见 B1，新读 B2 差异归零。混批被拒，指定 B1 可复核。合成订单、报价、收款和分录，未接支付渠道，未验证跨库一致性或退款。
+- Skill 格式和链接检查通过，66 个场景、1567 条标注用例。按流程演练五个归行问题，抽查原价目表、支付回调和部分退款，确认仅凭合计无法还原原始分配。未安装或调用客户端。
+- 临时 MySQL 实例已退出。已清理私有数据、发行包、隔离依赖和错误对照。Docker 只查清单。独立检出待推送核实后清理。
