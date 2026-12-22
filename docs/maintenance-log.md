@@ -7896,3 +7896,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：现有 HikariCP 归还示例只验 H2 事务清理，新客实收例程侧重口径、快照和封账，缺少 MySQL 会话在 Java 连接池复用后误算窗口的证据。核对 HikariCP 7.1.0 官方初始化、归还源码及 MySQL 时区文档。
 - 实测：云端 Linux x86_64、JDK 21.0.13.1、HikariCP 7.1.0、Connector/J 8.4.0、MySQL 8.0.46。运行 `sh labs/hikaricp-mysql-report-time-zone/verify.sh`；两笔 130 分在旧导出改 SQL 会话时区、插入回滚并归还后错成另两笔 100 分。应用在同一借用连接检查时区后拒出；独立 UTC 报表池在旧导出前后均为 130 分。只测固定北京时间归日窗口与合成支付数据，未实测 Spring、生产 BI、索引计划或双源封账。Skill 格式、发现与 64 场景/1507 用例目录检查通过，未调用模型。
 - 清理：已停并删除本轮两套先后启动的临时 MySQL 和数据目录；本轮下载的 MySQL 资产、驱动及 JAR 已删除，无存量 JAR 变化。Docker 不可用，未下载镜像、未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c672797530e632f3e8cddc12bacc2897bcd36c3)。
+
+## 2026-12-22 15:00（北京时间，Mac）· 商品改价后的搜索续页
+
+- [商品搜索与方案取舍](scenarios/product-title-search.md#lucene-pages)补齐了原计数和小批导出示例未覆盖的按价翻页。即使始终命中四件，跨页仍会漏货。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f5ca4ace29a386bba725513dc2607a52c9360815) · [运行命令与核对结果](../labs/lucene-match-count-threshold/README.md#lucene-pages)。从 `97cb2d8` 同步，保留并发更新至 `eaaca04`，合并索引和案例后复跑。
+- macOS 26.5 arm64、Corretto 21.0.5、Lucene 10.6.0。混用新读者后重复 A、漏 C，固定读者从 A/B 续到 C/D，重新搜索为 C/B/D/A。另验 2205 件同价商品连续 45 页、满末页、两个线程重试、类目隔离、到期及遗弃会话释放。原计数下限 1001、确数 2205 回归通过。合成数据、单进程内存索引，未验远程会话、跨机恢复或结算。
+- 在线下载和本地 JAR 均通过，错误依赖和八个故意引入错误的副本均被拦截。Skill 入口 YAML、相关链接及新增锚点检查通过，目录检查覆盖 64 个场景、1513 条标注。按流程演练五个商品搜索问题，另查 SQLite 导出、盲盒价格和发货批查。跨节点续读列为缺口，未安装或调用客户端。
+- 进程已退出，清理本轮 JAR 副本、临时目录和错误样本。未创建 Docker 资源。两个独立检出待核对远端收录后清理。
