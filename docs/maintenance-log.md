@@ -8137,3 +8137,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境和命令：OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、MyBatis 3.5.19、Connector/J 8.4.0、MySQL 8.0.46 与 PyMySQL 1.1.2；运行 `sh labs/mysql-shipment-header-page/verify.sh --export-mapper` 和 `--export-scope`（同脚本）。[运行、输入与预期](../labs/mysql-shipment-header-page/README.md#exact-channel-selected-export)。
 - 结果：实际 MyBatis XML 在客户端和服务端预处理模式下结果一致。默认已知渠道 [201,202]；精确 3 加混合勾选只返回有权的 [201]，精确 4 得 [202]，禁用渠道、仅选错渠道、仅选无权记录、跨租户、空或缺失勾选均为零行。原 NULL 排除与 JDBC 绑定异常分别通过回归。只验隔离数据的 Mapper 结果，不含生产鉴权、页面、文件生成、渠道分组或性能。Skill 格式、链接、项目发现和检索演练通过：67 场景、1631 用例；未调用客户端模型。
 - 清理：测试实例和临时包目录已删除，两种 JAR 均由运行器回收，仓库 JAR 基线不变；Docker 不在环境、未拉镜像；未触碰共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/db5d95577e9053058c20ff2f1c9e24d1538e5537)。
+
+## 2026-12-23 07:30（北京时间，Mac）· 商品搜索进程退出，能从旧价格的第二屏接着看吗？
+
+- [商品标题搜索](scenarios/product-title-search.md#lucene-restart-pages)原有内存会话随进程退出而丢失。新增[保留提交副本与服务端页边界](../labs/lucene-match-count-threshold/README.md#lucene-restart-pages)，适合允许短时旧价且能保留原磁盘的场景。强制即时撤价时仍需刷新。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ee3a3cda39c878a50d495fc1a46f5a87895de460)。
+- 2026-12-23 在 macOS 26.5 arm64、Amazon Corretto 21.0.5、Lucene 10.6.0 上运行[三个 JVM 的接续断言](../labs/lucene-match-count-threshold/VerifyRestart.java)。第一屏 A、B，原库改价、合段并回收旧提交后进程退出。新 JVM 两次并发得到 C、D，回包前退出。第三个 JVM 重试仍为 C、D，末页 E、F 后停止。
+- 同样六件、同名 segments_1 的另一目录被拒。增加尚未读取第二页的独立会话，验证即使没有下一页边界可对照，也能发现错版。另验期限、权限版本、损坏、异值与六组错误实现。联网一次和预取两次一致，教程代码单独运行，原计数与 2205 件同价商品 45 页回归通过。合成商品，真实本地文件索引。未验跨机接管、掉电、真实鉴权或批量回收。
+- 检查 Skill 格式、链接、67 个场景和 1637 条标注用例。按流程演练五种重启续读与冲突问题，抽查内存分页、SQLite 导出和券包失效。保留跨机与原件丢失缺口。未安装或调用客户端。
+- 已清理测试进程、临时索引、游标、编译输出、测试 JAR 和对照副本，未创建 Docker 资源。独立检出待远端核实后清理。
