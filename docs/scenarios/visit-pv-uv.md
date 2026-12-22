@@ -125,3 +125,11 @@ MySQL 的真实 NULL 渠道和 ROLLUP 总行都可产出 NULL，使用 `GROUPING
 埋点列已是 Unix 秒时，不把 `DATE(FROM_UNIXTIME(...))` 的会话日期当作报表日期。由看板入口按北京时间换算本日和次日零点为整数，查询原始秒列的 `[起始, 结束)`。区别于上面的 UTC DATETIME 明细查询；列类型不同不要混接。已按 IANA 名称计算但 MySQL 时区表不可用时，NULL 不等于没有访问。
 
 [接入与验收](../../labs/mysql-home-visit-day/README.md) · [统计 SQL](../../labs/mysql-home-visit-day/report.sql) · [启动](../../labs/mysql-home-visit-day/verify.sh) · [边界和真实双会话断言](../../labs/mysql-home-visit-day/check.py)。2026-12-21，MySQL 8.0.46 隔离数据：旧 SQL 在 UTC/+09 会话分别为 2/2/0 和 5/3/1，两处正确值都是总访问 4、登录人数 2、游客访问 1。未连接 Quick BI 或真实采集；报表空日是否可显示零，另看[采集完成](#coverage-gate)。
+
+<a id="occurrence-identity"></a>
+
+## 事件列是动作编号，订单访问如何去掉重发？
+
+先确认字段的含义。假如 907/1 标记「打开订单」，它能筛选订单访问，却不能识别一次访问；每次落库分配的新主键也不一定能防重。采集端为每次真实访问分配发生号，重发复用，并携带编号的来源。MySQL 用「来源＋发生号」判同一次访问、按动作算次数，再按统一会员号算登录人数。没可信发生号的历史数据只报记录次数，不猜重投。
+
+[接入与运行](../../labs/mysql-visit-pv-uv/README.md#occurrence-identity) · [统计 SQL](../../labs/mysql-visit-pv-uv/occurrence-report.sql) · [合成输入与断言](../../labs/mysql-visit-pv-uv/check-occurrence.py) · [隔离脚本](../../labs/mysql-visit-pv-uv/verify-occurrence.sh)。MySQL 8.0.46 实测 4 条订单记录是 3 次访问（游客 2、登录 1）；背包另算 1 次。相同发生号内容冲突时不发新版；未核实现网采集字段。

@@ -15988,5 +15988,19 @@
       "labs/arrow-duckdb-payment-day/README.md",
       "labs/arrow-duckdb-payment-day/check.py"
     ]
+  },
+  {
+    "question": "订单按钮的 event_id 都是 1，网络重试又生成新行，怎么只算真实访问？",
+    "index_cues": [
+      "埋点动作编号不是一次访问发生号"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/mysql-visit-pv-uv/README.md",
+      "labs/mysql-visit-pv-uv/occurrence-report.sql",
+      "labs/mysql-visit-pv-uv/check-occurrence.py"
+    ]
   }
 ]
