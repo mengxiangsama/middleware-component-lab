@@ -2,17 +2,17 @@
 
 **解决什么业务问题？** 11 月 9 日注册的会员在 12 月 9 日用 App 回来过，网页明细还没到。此时展示最终 D30 会把半批当成全天。两端都到后，如果同一个人又在网页访问，分别去重再相加还会多算一人。
 
-**建议怎么使用？** 如果只有端内账号，先看[按来源映射会员](#account-map)。两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。若来源会变，先看[小程序上线与网页停采](#source-calendar)。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
+**建议怎么使用？** 只有端内账号时，归属稳定看[按来源映射会员](#account-map)，会换绑看[访问当时的归属](#visit-time-owner)。两端可以按相同业务日交付封存的 Parquet 全量文件，且会员键已打通时，在导出与报表之间加一道本地核对。先确认指定版本下当天 App 和网页都已交付，再按会员计算精确第 N 天的回访。若访问事实和完成标记已经在同一 MySQL 库，优先沿用[同库查询](../mysql-cohort-retention/README.md)，省去文件交接和本地副本。若来源会变，先看[小程序上线与网页停采](#source-calendar)。见[留存场景选型](../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。
 
 ## 从仓库根目录复现
 
-需要 Python 3.11 以上、pip、兼容的 DuckDB 1.4.4 wheel 和下载网络。以下命令把依赖装进临时目录，用合成会员生成真实 Parquet 文件，写入本地 DuckDB 文件并重新打开核对，无需数据库服务。
+需要 Python 3.11 以上、pip、兼容的 DuckDB 1.4.4 wheel 和下载网络。换绑测试另需本地 IANA 时区数据（Asia/Shanghai）。以下命令把依赖装进临时目录，用合成会员生成真实 Parquet 文件，写入本地 DuckDB 文件并重新打开核对，无需数据库服务。
 
 ```sh
 sh labs/duckdb-cohort-retention/verify.sh
 ```
 
-[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)、[来源切换](#source-calendar)、[注册快照换版](#signup-version)和[跨端账号归属](#account-map)的实测输出。
+[运行入口](verify.sh)和[验收脚本](verify.py)退出后清理临时文件。退出码为 0 时，对照[两端交付](#evidence)、[同日多次发布](#published-retention)、[来源切换](#source-calendar)、[注册快照换版](#signup-version)、[跨端账号归属](#account-map)和[当日换绑](#visit-time-owner)的实测输出。
 
 ## 在导入任务与报表中接入
 
@@ -382,6 +382,87 @@ PASS reopened releases: morning pending, full v1=3, revised v2=2, zero=0
 PASS v2 missing a link: fresh release blocked, saved report unchanged
 ```
 
-原 D1、D3、D7、D14、D30 回归也通过。新增映射路径实测 App 和网页 D30。主键与行数不能证明上游归属正确，也无法发现同数改绑。账号回收复用、版本内换绑需要按访问时刻另做身份判定。未接真实身份服务、上游封存或 BI，未验证旧库迁移、大批量性能或盘中切换。
+原 D1、D3、D7、D14、D30 回归也通过。新增映射路径实测 App 和网页 D30。主键与行数不能证明上游归属正确，也无法发现同数改绑。此处的固定映射不适合账号回收复用、版本内换绑。另见[按访问时刻核准归属](#visit-time-owner)。未接真实身份服务、上游封存或 BI，未验证旧库迁移、大批量性能或盘中切换。
 
 参考 DuckDB 1.4 的[反连接示例](https://duckdb.org/docs/1.4/sql/query_syntax/from.html)、[主键与唯一约束](https://duckdb.org/docs/1.4/sql/constraints.html)、[事务回滚](https://duckdb.org/docs/1.4/sql/statements/transactions.html)和[读取 Parquet](https://duckdb.org/docs/1.4/data/parquet/overview.html)。
+
+<a id="visit-time-owner"></a>
+
+## 账号中午换了人，为什么访客人数没变，D30 却少算一半？
+
+**解决什么业务问题？** 11 月 7 日注册的是 A、B，X 到 11 月 8 日才注册。12 月 7 日有四次访问。当天中午，App 的 `007` 从 A 换绑给 B，`7` 从 B 换给 X。网页的 `007` 一直属于 B。
+
+| 北京时间 | 来源与账号 | 访问当时的会员 | 错用日末归属 |
+| --- | --- | --- | --- |
+| 00:00:00 | App 7 | B | X |
+| 11:59:59.999999 | App 007 | A | B |
+| 12:00:00 | App 007 | B | B |
+| 23:59:59.999999 | 网页 007 | B | B |
+
+两种算法都是 4 次访问、2 名访客。按日末归属得到 B、X，只有 B 在目标注册队列，D30 为 50%。按访问时刻得到 A、B，D30 为 100%。因此要核对**谁回来了**，仅比较日活总数发现不了差异。
+
+**建议怎么使用？** 采集时已有可信的统一会员号，直接用[分端收件](#evidence)。端内账号在整个访问版内始终属于同一人，可用[固定映射](#account-map)，只需要三列对照表。若会回收或换绑，增加访问时刻和有效期明细，在导入时确定会员，再复用[原留存查询](report.sql)。只有日期或当前绑定关系时，先找历史归属和原始访问。无法还原的日期保留为待核实，不能把未知访问当作无人回访。
+
+### 在导入任务中接入
+
+1. 用 [schema.sql](schema.sql) 和 [publication.sql](publication.sql) 初始化专用新库。收件和发布前调用 [enable_accounts(db, timed=True)](accounts.py)。一个库只用一种输入格式。保留单进程、单写入者和固定版注册名单或[注册快照](#signup-version)的前提。不要在有历史数据的库直接切模式。
+2. 每个访问版绑定一个核准的 `map_id`。向 `bind_accounts` 交付 `(origin, local_id, member_id, start_us, end_us)` 列表。来源、本地账号和会员号均用文本，例如 `007` 与 `7` 分开。两个时间均为从 UTC 1970-01-01 零点起的整数微秒，按 `[start_us, end_us)` 生效。同一来源、同一账号可首尾相接，重叠就拒绝整版。允许有未绑定的空档，访问一旦落在空档就拒收。只找最近的开始时间会把已解绑账号算给旧会员。
+3. 访问 Parquet 依次含 `edition INTEGER, visit_day DATE, origin VARCHAR, local_id VARCHAR, occurred_us BIGINT`。最后一列同样用 UTC 整数微秒。[收件入口](load.py)核对原清单、映射号和接收日。[时点归属](history.py)用北京时间的两个当地零点限定当天，保留前一微秒与换绑瞬间的区别。空时间或不属于所报日期的记录会让整件回滚。
+4. 文件中每一行先编号，再按访问版、来源、原始账号和时段左连接。每个行号必须命中恰好一个会员。一个漏匹配和一个双匹配能抵消行数，不能只验总行数。两条相同访问仍存两条。写入的 `visits` 同时保留本地账号、访问时刻和命中时段起点，用于复核。最后按观察日与会员跨端去重。
+5. 访问明细和收件回执同事务提交。换绑时间有误时，换访问版和映射号，重新交齐两端并用新发布号[发布](publication.py)。不要更新旧版。若只是未接收的文件有误，核准原单后重交该文件。提交结果未知时，重开数据库重传原清单、原文件和原映射号，已有相同回执返回 `REPLAY`。同版换表、同号换文件或换发布参数会被拒绝。
+
+### 运行和核对
+
+Python 3.11+、pip、DuckDB 1.4.4 及能读取 `Asia/Shanghai` 的 IANA 时区数据。从仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。脚本把依赖装进临时目录。最后一项是[换绑与进程退出测试](verify_transfers.py)。
+
+以下片段可在已有 DuckDB 1.4.4 的 Python 环境中从实验目录执行。夹具 `setup` 启用时点模式并导入注册版 20。`delivery` 为本地演示生成 Parquet 和清单，生产接入要独立取得已封存的清单。
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import duckdb
+from accounts import bind_accounts
+from load import load_batch
+from publication import publish
+from verify_transfers import APP, WEB, TODAY, WINDOW, dec, delivery, history, setup
+
+with TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    with duckdb.connect(str(folder / "demo.duckdb")) as db:
+        setup(db, folder, timed=True)
+        bind_accounts(db, 1, "map1", history(), received_on=dec(10))
+        for source, rows in [("app", APP), ("web", WEB)]:
+            manifest, path = delivery(db, folder, 1, source, rows)
+            load_batch(db, manifest, path, received_on=TODAY, map_id="map1")
+        result = publish(db, "first", 1, *WINDOW, signup_version=20)
+        print(result.cells[0][2:])
+        print(db.execute("""
+            SELECT origin, local_id, member_id, occurred_us - start_us AS since_binding_us
+            FROM visits WHERE edition=1 ORDER BY occurred_us
+        """).fetchall())
+```
+
+第一行应为 `('READY', 2, 2, 2, 100.0)`。第二行的会员依次为 B、A、B、B。App 的 `007` 第二次访问距新绑定起点恰好 0 微秒。
+
+### 2026-12-22 实测
+
+macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。合成账号，真实 Parquet 和本地 DuckDB 文件。完整脚本输出节选如下。
+
+```text
+CONTROL day-end: 4 visits, 2 distinct (B,X), D30=1/2
+PASS invalid day/unit or unknown account: app receipts=0 visits=0 MISSING_APP
+PASS app 007 noon-1us=A noon=B; 4 visits, 2 distinct (A,B), D30=2/2
+PASS duplicate visits preserved; sealed empty web, 2 rows for A, D30=1/2
+PASS two inputs, two inner matches, one overlap + one gap: entire file rolled back
+PASS reopened: pending=MISSING_APP, first=2/2, revised=1/2; replay stable
+PASS exit before commit: no app receipt or visits; after commit: REPLAY, 4 visits, D30=2/2
+```
+
+- 网页已交时，App 有一条错日、毫秒误作微秒、空时间或未知账号，另一连接看到 App 回执和明细都是 0。早报 `MISSING_APP` 的观察分母、回访人数和百分比都为空。补齐后新报才是 2/2。
+- 将 App 的 `007` 换绑时刻提前 1 微秒，四次访问全部属于 B。新发布为 1/2，原号重开仍是 2/2。另在隔离库人为制造双命中与空档，普通内连接恰好输出两行，逐行核验拦住了错误。
+- 子进程在写明细后、提交前退出，重开时没有 App 的明细和回执。再在提交后、回复前退出，原件重试没有重复写入。另把测试进程的时区设为洛杉矶，换绑用例仍通过。
+
+本例要求上游提供可信且不可改写的归属版与时间精度。入库核验不能发现所有同条数的库外换人，也不能纠正设备时钟。没有实测真实身份平台、跨机并发写入、断电、旧库迁移、大批量性能或 BI 展示。
+
+参考 [DuckDB 1.4 连接语义](https://duckdb.org/docs/1.4/sql/query_syntax/from.html)、[窗口编号](https://duckdb.org/docs/1.4/sql/functions/window_functions.html)、[非空计数](https://duckdb.org/docs/1.4/sql/functions/aggregates.html)、[事务回滚](https://duckdb.org/docs/1.4/sql/statements/transactions.html)和 [Python 时区数据](https://docs.python.org/3.13/library/zoneinfo.html)。返回[注册留存方案](../../docs/scenarios/signup-cohort-retention.md#visit-time-owner)。

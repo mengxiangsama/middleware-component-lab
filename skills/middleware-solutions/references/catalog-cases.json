@@ -15423,5 +15423,86 @@
       "labs/mysql-instant-ddl-metadata-lock/README.md",
       "labs/mysql-instant-ddl-metadata-lock/check.py"
     ]
+  },
+  {
+    "question": "同一天 App 账号 007 中午换绑，D30 的回访该算给谁？",
+    "index_cues": [
+      "D30账号当天换绑按访问时点算会员"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/history.py",
+      "labs/duckdb-cohort-retention/README.md"
+    ]
+  },
+  {
+    "question": "回访的访客总数没变，为什么注册第 30 天的留存只剩一半？",
+    "index_cues": [
+      "访客人数一样但D30名单换人"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/verify_transfers.py",
+      "labs/duckdb-cohort-retention/README.md"
+    ]
+  },
+  {
+    "question": "账号已解绑，下一任还没接手，空档里的访问能沿用上个会员算留存吗？",
+    "index_cues": [
+      "换绑空档回访归属不明整件回滚"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/history.py",
+      "labs/duckdb-cohort-retention/README.md"
+    ]
+  },
+  {
+    "question": "导入注册留存时总行数能对上，一条访问同时归了两个人怎么查？",
+    "index_cues": [
+      "留存一条双命中一条漏匹配"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/verify_transfers.py",
+      "labs/duckdb-cohort-retention/README.md"
+    ]
+  },
+  {
+    "question": "更正账号换绑时间后如何复核旧版 D30，上传成功但没拿到回复还能重传吗？",
+    "index_cues": [
+      "更正换绑时间复核留存旧版与重传"
+    ],
+    "scenarios": [
+      "signup-cohort-retention"
+    ],
+    "evidence": [
+      "labs/duckdb-cohort-retention/load.py",
+      "labs/duckdb-cohort-retention/README.md"
+    ]
+  },
+  {
+    "question": "只留了到访日期和今天的账号表，能自动还原换绑当日每个真实会员的 D30 吗？",
+    "index_cues": [
+      "缺少访问时间和历史归属自动还原换绑日留存"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "D30账号当天换绑按访问时点算会员"
+      ],
+      "scenarios": [
+        "signup-cohort-retention"
+      ]
+    }
   }
 ]

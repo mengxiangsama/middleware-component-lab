@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | MySQL 按日完成标记 + 注册队列 | 可在同一数据库发布访问事实和当日的完成标记；允许早日数据断档后独立补齐 | [MySQL 实测](../../labs/mysql-cohort-retention/README.md) · [长表 SQL](../../labs/mysql-cohort-retention/retention.sql) |
 | DuckDB + 两端 Parquet | 访问明细分开交付，需要按版本检查缺交与跨端去重。需要可信清单和本地空间。 | [两端到齐再出数](#two-source-retention) · [核对命令与证据](../../labs/duckdb-cohort-retention/README.md) |
-| DuckDB 按来源映射本地账号 | 每端独立编号且有核准对照表。防止跨端重号、同人多号造成错算。需要保留映射版本和原件。 | [按归属核算 D30](#account-map) |
+| DuckDB 按来源映射本地账号 | 每端独立编号且有整版不变的核准对照表。防止跨端重号、同人多号造成错算。需要保留映射版本和原件。 | [按归属核算 D30](#account-map) |
+| DuckDB 按访问时刻核对账号归属 | 同一天内账号换绑，需原始访问时间和核准的历史区间。空档或多重归属时暂停整份文件。 | [按时点计算留存](#visit-time-owner) |
 | DuckDB 按观察日选择来源 | 小程序上线或网页停采，按预先确认的有效期确定应交端。需要固定排期和统一会员键。 | [上线、停采与来源断档](#source-calendar) |
 | DuckDB 按发布号保存留存 | 需要复核同日补交前的报表。要维护发布号并保存每期结果和回执。 | [早报与晚报](#published-retention) |
 | DuckDB + 全量注册快照 | 注册日期会更正或名单会撤人。保留各版文件及清单，按发布号复核。固定名单不需要多存副本。 | [注册换版实测](#signup-version) |
@@ -70,11 +71,21 @@ sh labs/duckdb-cohort-retention/verify.sh
 
 ## 两端都有账号 007，同一人又有多个号，D30 到底算几人？
 
-**先按来源和本地账号找到会员，再按会员去重。** 如果各端已经统一会员号，直接走[跨端文件核对](#two-source-retention)。只有端内号时，需要已确认的归属表。账号在同一版内会被回收或换绑时，先按访问时点核准归属，不能用今天的对照表回填历史。
+**先按来源和本地账号找到会员，再按会员去重。** 如果各端已经统一会员号，直接走[跨端文件核对](#two-source-retention)。只有端内号时，需要已确认的归属表。账号在同一版内会被回收或换绑时，先[按访问时点核准归属](#visit-time-owner)，不能用今天的对照表回填历史。
 
 - 在批次导入前用 [DuckDB 绑定映射](../../labs/duckdb-cohort-retention/accounts.py)。每个访问版固定一份映射，保留文本前导零。[收件时](../../labs/duckdb-cohort-retention/load.py)按版本、来源和本地账号匹配。映射重号拒绝绑定，漏号整件回滚，缺端的队列仍是待统计。
 - 若文件写错，在核准后重交尚未入库的文件。若归属有误，换映射号和访问版，重新交齐各端，再用[新发布号](../../labs/duckdb-cohort-retention/publication.py)出报。旧报按原号复核。仅注册日变动时用[注册快照更正](#signup-version)。
 - 在仓库根运行 `sh labs/duckdb-cohort-retention/verify.sh`。2026-12-20，macOS arm64、DuckDB 1.4.4、真实 Parquet 文件。[五条访问的断言](../../labs/duckdb-cohort-retention/verify_accounts.py)表明直接比本地号只算到 2/3，按来源映射得到 3/3。修正一条归属后新版为 2/3，旧版仍为 3/3。见[接入、查账 SQL 和完整输出](../../labs/duckdb-cohort-retention/README.md#account-map)。合成数据，未验证真实账号归属或身份推断。
+
+<a id="visit-time-owner"></a>
+
+## 同一天账号换绑，访客总人数一样，为什么 D30 从 100% 变成 50%？
+
+**先核对访问当时的会员。** 11 月 7 日注册 A、B，X 在次日注册。12 月 7 日实际回来的是 A、B。拿日末绑定关系回填，名单变成 B、X。两边都是 2 名访客，目标队列只剩 B 被算作回访。
+
+- 已有访问时的统一会员号，用[分端去重](#two-source-retention)。一个访问版内归属不变，用[固定映射](#account-map)。确有换绑时，额外保留可信的访问时刻和归属区间。只有当前关系或日期，无法确定换绑当天是谁回来。
+- 在[收件事务](../../labs/duckdb-cohort-retention/load.py)中，按访问版、来源、账号和[左闭右开时段](../../labs/duckdb-cohort-retention/history.py)逐行核对。中午换绑，正午这一条归新会员。未命中或同时命中多人，整份文件和回执一起回滚。不得以零留存代替缺交。归属更正需要新访问版、新映射号和新发布号，保留旧报。
+- 运行 `sh labs/duckdb-cohort-retention/verify.sh`。[依赖、接入及核对](../../labs/duckdb-cohort-retention/README.md#visit-time-owner) · [文件、回滚与重开断言](../../labs/duckdb-cohort-retention/verify_transfers.py)。2026-12-22，macOS arm64、CPython 3.13.7、DuckDB 1.4.4 与 Parquet 实测。提交后丢回复，原件重试共 4 条访问、D30 为 2/2。换绑时间更正后，新版 1/2、旧版 2/2。未接真实身份服务，未验证上游归属准确性。
 
 <a id="signup-version"></a>
 ## 注册日期改了，访问明细没变，D30 为什么从 100% 变成 0%？

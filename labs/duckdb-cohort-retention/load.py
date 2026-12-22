@@ -6,7 +6,8 @@ from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from accounts import insert_mapped, mapping_for
+from accounts import account_table, insert_mapped, mapping_for
+from history import insert_at_visit
 
 HERE = Path(__file__).parent
 REPORT = (HERE / "report.sql").read_text(encoding="utf-8")
@@ -97,6 +98,9 @@ def load_batch(db, manifest, path, *, received_on, map_id=None):
                 SELECT * FROM read_parquet(?, hive_partitioning=false)
             """, [str(snapshot)])
             expected = COLUMNS if map_id is None else COLUMNS[:-1] + [("local_id", "VARCHAR")]
+            timed = map_id is not None and account_table(db) == "account_span"
+            if timed:
+                expected += [("occurred_us", "BIGINT")]
             if [row[:2] for row in db.execute("DESCRIBE incoming").fetchall()] != expected:
                 raise ValueError("wrong columns")
             counts = db.execute("""
@@ -109,6 +113,8 @@ def load_batch(db, manifest, path, *, received_on, map_id=None):
                 raise ValueError("wrong count or partition")
             if map_id is None:
                 db.execute("INSERT INTO visits BY NAME SELECT * FROM incoming")
+            elif timed:
+                insert_at_visit(db, m.visit_day)
             else:
                 insert_mapped(db)
             db.execute("DROP TABLE incoming")
