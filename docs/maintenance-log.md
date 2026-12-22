@@ -8070,3 +8070,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：托管 Debian 13 x86_64；CPython 3.12.16／SQLite 3.55.0 与发行版 CPython 3.13.5／SQLite 3.46.1 均运行 `python3 -B labs/sqlite-shipment-foreign-keys/batch_receipts.py`（后者用 /usr/bin/python3）。原外键目录的 `python3 -B -m unittest discover -s labs/sqlite-shipment-foreign-keys -v` 5 项通过。参考 [Python executemany](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.Cursor.executemany) 和 [SQLite RETURNING](https://sqlite.org/lang_returning.html)。
 - 结果：两套环境的批量 RETURNING 都在本事务已有首行时抛 InterfaceError，独立连接不可见，回滚归零。普通批量写加原行回查，提交后第 2/9 行返回 ID 1/2、原样重试相同、修改原批被拒；缺运单拿到暂定 ID 3 仍提交失败，整批零落库，补运单后才有两条真实回执。未接生产、并发上传或网络回执。Skill 格式、发现和目录验证通过，67 个场景、1603 个用例。
 - 清理：两次临时 SQLite 和原回归临时文件均已清理，未生成或下载 JAR，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34957cb836f070b08b019982aad0e987e84402d2)。
+
+## 2026-12-23 02:00（北京时间，Mac）· 只收到同意，漏掉最后一次退出，旧名单还能发券吗？
+
+- [回流券发放](scenarios/coupon-claim-quota.md#consent-tail)原有缺号检查无法发现最后一条退出未送达。新增[独立核对末号、等锁后验时效与逐券查账](../labs/mysql-coupon-claim-quota/README.md#consent-tail)，见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4b49dc47725a93dfec36432f7794876a8e278c3d)。
+- 2026-12-23 在 macOS 26.5 arm64、JDK 17.0.16、Python 3.13.7、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB 回环 TLS 和 RoaringBitmap 1.6.29 上两次运行 `sh labs/mysql-coupon-claim-quota/verify.sh --tail`。[争锁与断连断言](../labs/mysql-coupon-claim-quota/verify_tail.py)核实旧读视图等到末号 2 提交后拒发，补退出 2 和同意 3 后批次 23 并发只发一张。另一会员先发后获知新末号，保留原券。等锁过期拒发，刷新后提交前断开未扣额，活动 6 最后两张券、两条核对记录。
+- 三个故意省去尾部比较、提前读时钟或跳过版本校验的独立副本均触发对应断言。基础领券、定向圈人、同意版本、乱序事件、有效期和活动停开回归通过。授权输入为合成数据，未接真实授权中心或队列。观测与事件同时延迟时仍可能发券，60 秒为示例有效期。
+- 快进保留并发的 SQLite 发货回执改动，重查 Skill 格式、链接、67 个场景和 1609 条标注用例。演练五种末号与重试问题，抽查中段缺号、面单下载和快递下单，排除即时撤回保证。未安装或调用客户端。
+- 本轮实例、发行包、私有依赖、JAR、编译文件和对照副本已清理。未创建 Docker 资源。独立检出待核实远端后清理。
