@@ -7802,3 +7802,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --rolling`。原渠道例回归通过。另一组七日样本按天加为 4、按渠道加为 5，实际 3 位买家，其中 2 位至少买两单、1 位跨日复购。等额换买家获批后变为 4、1、0。另验双连接提交可见性、补报恢复、9 组异常回滚，179 单的 44 个跨年窗口与 Python 逐窗扫描一致。
 - 合成数据与真实内存库，未验真实封账、退款净额、跨机发布或生产性能。Skill 文件头、本地链接、63 个场景与 1452 条目录用例检查通过。按流程演练六个买家问题，抽查首付、首页访问、支付更正。退款后剔除净额归零买家仍为缺口。未安装或调用客户端。
 - 本轮进程已退出，专用依赖、七份反例副本及临时目录均已清理。Docker 仅查清单，推送和检出清理另记本机活动记录。
+
+## 2026-12-22 11:00（北京时间）· 多档下单选券等锁到期
+
+- 选题：同步主线，对照多档选券、限品券及单券到期旧例。多档原提交锁选定券但不复核到期，为它补期限状态和不替换的证据。核对 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)及[数据库时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)。
+- OpenAI 托管 Debian 13 x86_64，MySQL 8.0.46/InnoDB、Python 3.12.16、PyMySQL 1.1.2。运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout` 与 `--coupon-expiry`。两券都 ¥75、不选 ¥85；实际观察 InnoDB 主键锁等待跨截止，选中券被拒且零订单、零占用、同价券不替换。未知期限拒绝；明确无期限才接受。期限内的 ¥75 原订单在实际过期、活动改版后仍重放；原多档争锁/回滚和单券截止等值对照通过。
+- 只测合成的占用决定时点，未接实际支付、历史 NULL 规则或线上迁移。Skill 结构与发现有/无通过，63 场景、1453 条检索用例静态通过，未调用真实客户端或模型。
+- 实际清理临时 MySQL、进程及本轮私有下载；JAR 基线无变化，未安装 Docker 或下载镜像，共享缓存未动。
+- [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/931a605ad4b340088b88344c5bfdb4bfe2c696c6)。
