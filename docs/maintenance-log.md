@@ -7936,3 +7936,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：原首付教程覆盖日期与人数补录，尚未验证按渠道过滤时缺归属的实收，以及首单与首日金额不同。查 MySQL 官方 JOIN、CTE 文档和 8.0.46 发行源码入口。
 - 实测：云端 Debian 13 Linux x86_64、MySQL 8.0.46、PyMySQL 1.1.2；`sh labs/mysql-first-payment-attribution/verify.sh` 冷启动通过。预筛维表把已知排除与缺会员混为无匹配；保留五笔 ¥26 = APP ¥15 + 待归因 ¥7 + 排除 ¥4。核准待归因是 APP 老买家后 APP ¥22，首日已确认始终 ¥10（不是首笔 ¥7）。核验无渠道、边界、失败交易及事务回滚。一次初测回滚反例因夹具默认自动提交，显式开始事务后冷测通过。维表与付款为合成数据，未测试生产 BI、真实获客归属及历史数据重建；Skill 格式、发现、65 场景/1534 目录用例通过，无模型调用。
 - 清理：已停止初测与冷测临时 MySQL、移除各自数据和私有下载资产。无新增 JAR，Docker 不可用、无镜像下载；未清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/119f14791efd8caef0d27d2e45f28e1c23b799d4)。
+
+## 2026-12-22 17:30（北京时间，Mac）· 送积分逐单匹配，发布确认却来自上批
+
+- [场景与取舍](scenarios/paid-order-reward.md#reward-batch) · [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/22bb2c02e8b94cad2863d3e05791b6829b8ca4d2) · [命令与输出](../labs/nats-jetstream-sqlite/README.md#reward-batch)。按清单核对正文时，错误复用上一批的发布号也能得到 `EXACT/MATCHED`。这次为单批独占区间补充逐条批号检查和 V2 归档。V1 继续只核对原有证据，不能倒推消息批号。
+- [联调断言](../labs/nats-jetstream-sqlite/batch_test.go)在 macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33 和 SQLite 3.51.1 上实测。重复确认指向旧序号 1。混合区间核账和封存均拒绝，独立纠正发布重放后仍为 1 笔 100 分。8 组异常头无部分报告。删除临时流、只读重开独立回执后，仍可区分本批未见和已发未入账。
+- 三组新测试各跑三次。该 Go 模块 23 项测试、竞态检测、vet 和原主程序通过。竞态检测链接时有 Apple ld `LC_DYSYMTAB` 警告。7 个故障副本均触发业务断言。未验证真实支付授权、发布者身份、合法多批交错拆分或跨机恢复。
+- Skill 文件格式、链接、65 个场景和 1540 条目录用例通过。按流程核对五个批次问题，回查手工补发、循环领奖和旧版归档。未安装或调用客户端。测试进程已退出，临时流、文件库、归档、故障副本及私有构建缓存已清理。未创建 Docker 资源。独立检出留待远端核实后清理。
