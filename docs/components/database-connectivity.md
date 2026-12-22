@@ -483,6 +483,8 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 ## PostgreSQL
 
+[并发发货登记回执](../scenarios/shipment-outbox-event.md#pg-receipt-statement-snapshot)：READ COMMITTED 下冲突判定和同语句读取可能看到不同状态，回查应另起语句。
+
 [佣金结算重放](../scenarios/commission-settlement-replay.md)：操作主键挡重放，流水方向保留两条合法变动。
 
 [佣金实发固定清单](../../labs/mysql-commission-export-fence/README.md)：同账户原子发布序号；最大自增 ID 反例、锁等待和回滚实测。

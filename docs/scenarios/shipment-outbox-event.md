@@ -151,3 +151,11 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 **推荐：本库收件记录和业务历史同事务提交，成功后才完成业务消费。** Camel 路由独立 JDBC 仓库适合过滤重复，但若提前登记去重、进程在业务写入前退出，就可能漏账；不能只看仓库键。使用同事件号的业务唯一收件键和事务 Processor，重送时核对原内容；同号不同内容返回冲突。跨库或外部效果另需对账和补偿。
 
 2026-12-22 真实 Camel 4.22.3 + H2 2.5.252：独立子 JVM 在去重登记后退出，重启直接重投仍留 0 历史；同库事务提交前退出时 0/0，提交后退出重放时 1/1，原 12 件不变。[接入、依赖和复现实验](../../labs/camel-jdbc-event-dedup/README.md#transactional-receipt-crash) · [运行入口](../../labs/camel-jdbc-event-dedup/verify-direct.sh) · [Processor 与强停测试](../../labs/camel-jdbc-event-dedup/src/test/java/io/github/middlewarelab/cameljdbcdedup/CrashRecoveryTest.java)。仅本库与 Direct 路由，未接真正 Broker 或 MySQL。
+
+<a id="pg-receipt-statement-snapshot"></a>
+
+## PostgreSQL 同号重发：为什么唯一键没插进去、同一条 SQL 又查不到回执？
+
+在 READ COMMITTED 下，唯一键判断可以等到另一笔提交，但同一条 CTE 的读取仍用语句起始时的快照。将变更和重放核对拆成两条 SQL：先按店铺＋请求号尝试登记，无返回时用下一条查询找旧回执并核对包数。只有提交后才回复；同号异内容拒绝。这个结果只证明本地受理，不代表承运商接单。
+
+[接入步骤和命令](../../labs/postgres-shipment-receipt-snapshot/README.md) · [三个真实连接的断言](../../labs/postgres-shipment-receipt-snapshot/verify.py)。首次提交后，旧写法空回执，新查询能取原 ID；首次回滚则由等待者写唯一回执。未发消息。

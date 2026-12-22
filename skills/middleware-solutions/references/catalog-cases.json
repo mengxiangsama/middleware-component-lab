@@ -16599,5 +16599,18 @@
         "daily-sales-day-boundary"
       ]
     }
+  },
+  {
+    "question": "PostgreSQL 发货请求并发重送，ON CONFLICT 不插入但同一条 CTE 没查到原回执怎么办？",
+    "index_cues": [
+      "PostgreSQL发货ON CONFLICT同一CTE空回执下一条查询原记录"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-receipt-snapshot/README.md",
+      "labs/postgres-shipment-receipt-snapshot/verify.py"
+    ]
   }
 ]
