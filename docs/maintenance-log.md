@@ -7990,3 +7990,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 两次运行 `sh labs/mysql-order-discount-allocation/verify.sh --audit`，MySQL 8.0.46 与 PyMySQL 1.1.2 通过回环 TLS 完成[双连接验证](../labs/mysql-order-discount-allocation/README.md#payment-snapshot)。回滚后 B2 无残留，重新提交时原读者仍见 B1，新读 B2 差异归零。混批被拒，指定 B1 可复核。合成订单、报价、收款和分录，未接支付渠道，未验证跨库一致性或退款。
 - Skill 格式和链接检查通过，66 个场景、1567 条标注用例。按流程演练五个归行问题，抽查原价目表、支付回调和部分退款，确认仅凭合计无法还原原始分配。未安装或调用客户端。
 - 临时 MySQL 实例已退出。已清理私有数据、发行包、隔离依赖和错误对照。Docker 只查清单。独立检出待推送核实后清理。
+
+## 2026-12-22 21:00（北京时间）· 中文仓库排序切换与旧游标
+
+- 选题：原 ICU4J 仓库示例只验固定拼音和同名边界，补验切到笔画后拿旧边界续页。查阅 ICU Collation、排序键架构与 79.1 发行资料。
+- 实测：OpenAI 云端 Debian 13 x86_64、JDK 21.0.13.1、ICU4J 79.1。预下载和 `sh labs/icu4j-warehouse-cursor-revision/verify.sh` 冷跑通过。拼音页 1 是 AQ、BJ1，拿旧锚点套笔画后全链漏 GZ、SH 并重复 AQ；规则或目录不符拒旧游标，按笔画重开六仓各一次。同名由 ID 排。真实 ICU4J、合成单目录；未实测 ICU 实际升级、数据库索引、生产 API 或旧版留存。Skill 格式、发现及 67 场景/1568 目录通过，无模型调用。
+- 清理：脚本临时和预下载的两个 ICU4J JAR 均删除，存量 JAR 未变。Docker 不可用、未下载镜像，不清理共享缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ef3370999b94799c6a90490a4dd53dccb30559c)。
