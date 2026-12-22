@@ -176,3 +176,11 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 **怎么用？** 把 Webhook 通知和恢复凭证分开。按固定监控范围和受信目标保留待复核工单；只有本次工单打开后、同一目标的最近成功探测才允许幂等关单，接收旧通知或之前的探测都不行。心跳只负责链路健康，探测只证明被检查的端点。
 
 [接入与运行](../../labs/alertmanager-webhook/README.md#watchdog-closure-grace) · [真实通知顺序](../../labs/alertmanager-webhook/verify_watchdog.py) · [SQLite 关单约束](../../labs/alertmanager-webhook/watchdog_tickets.py)。已验宽限内收到旧 resolved、心跳过期和重启、真实 200 只关一次及复发重放，未接生产或外部工单。
+
+<a id="watchdog-receiver-boot"></a>
+
+## 值班接收端重启，旧探测 200 能不能关单？
+
+不能。数据库保留工单和告警回执，重启后的探测要重新发。启动标识不同就先拒绝旧结果，即使工单没变、看起来也没超时。新探测仍需同一工单、同一目标、最新成功，且只关一次。旧 `firing` 已记账则不重复开单，真正复发照常开新单。
+
+[接入与运行](../../labs/alertmanager-webhook/README.md#watchdog-receiver-boot) · [探测与 SQLite 回执](../../labs/alertmanager-webhook/watchdog_tickets.py) · [演练](../../labs/alertmanager-webhook/verify_watchdog.py)。真实监控抓取及通知，替换工单处理器模拟重启；不等同于接收端硬停恢复或生产工单平台验证。

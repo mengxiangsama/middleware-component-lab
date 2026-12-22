@@ -54,6 +54,7 @@ class Receiver:
         self.grace = grace
         self.tickets = None
         self.resolved = []
+        self.firing_orders = []
 
     def receive(self, message, now):
         assert message["receiver"] == "watchdog-lab" and not message.get("truncatedAlerts")
@@ -69,6 +70,8 @@ class Receiver:
                     self.order_events.append(status)
                     if self.tickets is not None:
                         self.tickets.receipt(row, now)
+                        if status == "firing":
+                            self.firing_orders.append(row)
                         if status == "resolved":
                             age = None if self.last is None else now - self.last
                             self.resolved.append((row, age))
@@ -79,7 +82,7 @@ class Receiver:
                     self.last is not None and time.monotonic() - self.last <= self.grace)
 
 
-def verify(work, closure=False):
+def verify(work, closure=False, restart=False):
     receiver = Receiver(grace=12 if closure else 7)
     bad = threading.Event()
     bad.set()
@@ -180,7 +183,7 @@ receivers:
                 old, age = receiver.resolved[0]
             assert age is not None and 0 <= age < receiver.grace, age
             assert scrape_status() == 503 and receiver.tickets.rows() == [(1,0)]
-            assert not receiver.tickets.accept_probe(1, orders, 503, time.monotonic())
+            assert not receiver.tickets.accept_probe(receiver.tickets.begin_probe(1), orders, 503)
             print(f"resolved arrived {age:.2f}s after heartbeat, inside {receiver.grace}s grace; ticket 1 stays open", flush=True)
         until(lambda: "resolved" in receiver.snapshot()[1] and not receiver.snapshot()[2],
               "expected expired order alert and lost heartbeat after killing Prometheus")
@@ -199,7 +202,7 @@ receivers:
         print("monitoring restarted: heartbeat fresh again, order failure reported again", flush=True)
         if closure:
             assert scrape_status() == 503 and receiver.tickets.rows() == [(1,0)]
-            assert not receiver.tickets.accept_probe(1, "wrong-target", 200, time.monotonic())
+            assert not receiver.tickets.accept_probe(receiver.tickets.begin_probe(1), "wrong-target", 200)
             print("restarted heartbeat and wrong-target success did not close ticket 1", flush=True)
         prior_recovery = len(receiver.snapshot()[1])
         bad.clear()
@@ -210,14 +213,40 @@ receivers:
         print("actual endpoint recovery: resolved with heartbeat still fresh", flush=True)
         if closure:
             assert receiver.tickets.rows() == [(1,0)]  # even new resolved is not evidence
-            started = time.monotonic()
+            probe = receiver.tickets.begin_probe(1)
             status = scrape_status()
-            assert status == 200 and receiver.tickets.accept_probe(1, orders, status, started)
-            assert not receiver.tickets.accept_probe(1, orders, status, started)
+            assert status == 200
+            if restart:
+                # A successful response obtained before restart has not been committed.
+                # A re-failure and handler restart occur while that result is still fresh.
+                bad.set()
+                assert scrape_status() == 503
+                with receiver.lock:
+                    receiver.tickets = Tickets(work / "tickets.sqlite", orders)
+                    assert receiver.tickets.rows() == [(1,0)]
+                    original_firing = receiver.firing_orders[0]
+                    receiver.tickets.receipt(old, time.monotonic())
+                assert time.monotonic() - probe.started < 4
+                assert not receiver.tickets.accept_probe(probe, orders, status)
+                assert receiver.tickets.rows() == [(1,0)]
+                print("reopened SQLite: still-fresh pre-restart 200 and old resolved leave ticket 1 open",
+                      flush=True)
+                bad.clear()
+                probe = receiver.tickets.begin_probe(1)
+                status = scrape_status()
+                assert status == 200
+            assert receiver.tickets.accept_probe(probe, orders, status)
+            assert not receiver.tickets.accept_probe(probe, orders, status)
+            if restart:
+                receiver.tickets.receipt(original_firing, time.monotonic())
+                assert receiver.tickets.rows() == [(1,1)], "persisted firing receipt should suppress reopen"
+                print("fresh post-restart 200 closed once; replayed firing did not open another ticket",
+                      flush=True)
+            # Make sure Prometheus has observed recovery before arranging another real firing.
             bad.set()
             until(lambda: receiver.tickets.rows() == [(1,1),(2,0)], "refailure did not open ticket 2")
             receiver.tickets.receipt(old, time.monotonic())
-            assert not receiver.tickets.accept_probe(2, orders, status, started)
+            assert not receiver.tickets.accept_probe(probe, orders, status)
             assert receiver.tickets.rows() == [(1,1),(2,0)]
             print("fresh matching probe closed ticket 1 once; old resolved and old probe left ticket 2 open",
                   flush=True)
@@ -226,15 +255,15 @@ receivers:
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without optimization; assertions required")
-    if sys.argv[1:] not in ([], ["--closure"]):
-        raise SystemExit("usage: verify_watchdog.py [--closure]")
+    if sys.argv[1:] not in ([], ["--closure"], ["--receiver-restart"]):
+        raise SystemExit("usage: verify_watchdog.py [--closure | --receiver-restart]")
     for binary in ("prometheus", "promtool", "alertmanager", "amtool"):
         if shutil.which(binary) is None:
             raise SystemExit(f"missing {binary} in PATH")
     with tempfile.TemporaryDirectory(prefix="orders-watchdog-") as root:
         directory = Path(root)
         try:
-            verify(directory, closure=bool(sys.argv[1:]))
+            verify(directory, closure=bool(sys.argv[1:]), restart=sys.argv[1:] == ["--receiver-restart"])
         except Exception:
             for log in sorted(directory.glob("*.log")):
                 print(log.name, log.read_text(errors="replace")[-2400:])

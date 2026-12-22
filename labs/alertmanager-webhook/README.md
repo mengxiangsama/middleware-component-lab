@@ -216,3 +216,21 @@ python3 -B labs/alertmanager-webhook/verify_watchdog.py
 ```
 
 2026-12-21，OpenAI 托管 Linux x86_64，Prometheus 3.16.0／Alertmanager 0.35.0／SQLite 3.55.0／CPython 3.12.16。真实停止进程后，旧 resolved 在心跳宽限内先到，端点仍 503，工单保持打开。心跳过期和重启后的新心跳都未关单，错目标成功也不关。目标真正切回 HTTP 200 后，属于原工单的新探测只关闭一次；后来再次 503 开新单，旧通知和旧探测都没关新单。默认心跳回归另跑通过。
+
+<a id="watchdog-receiver-boot"></a>
+
+### 接收端重启后，保留工单，不继承旧探测
+
+**解决什么问题？** 订单目标短暂返回 200，探测结果尚未写入，接收端便重启，目标又返回 503。复用进程前的成功结果，即便只过了不到 4 秒，也会误关同一张工单。反过来，重启时清空回执又可能让同一条旧 `firing` 重复开单。
+
+**怎么用？** Prometheus 抓取订单指标，Alertmanager 的 Webhook 唤起复核，SQLite 保存开放工单和已接收通知，不把运行中的探测也当成持久化状态。启动时重新打开同一个数据库。探测员先取仍开放的工单，绑定当前工单 ID、固定目标和本次启动标识，再发无副作用的请求。接收结果时先校验启动标识和实际探测目标，再用当次进程的单调时钟检查年龄；只对仍开放的同一张工单做条件更新。重启或换目标后重新发探测，不把持久化的时间值拿到新进程计算。Webhook 的 `resolved` 不走关单路径。
+
+```sh
+# Linux x86_64；把同版本发布包的四个工具放到 PATH
+# prometheus 与 promtool 3.16.0，alertmanager 与 amtool 0.35.0
+python3 -B labs/alertmanager-webhook/verify_watchdog.py --receiver-restart
+```
+
+[探测与保留回执](watchdog_tickets.py) · [演练配置/流程](verify_watchdog.py) · [Alertmanager Webhook 配置](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [SQLite 建表](https://sqlite.org/lang_createtable.html)。生产接入要保留数据库及其回执，并确保只有当前负责的接收端能结单；本例不处理两个进程同时写、旧实例继续运行或多台机器时钟，启动标识也不是对外认证凭证。
+
+2026-12-23，托管 Debian 13 x86_64、CPython 3.12.16／SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。真实抓取和 Webhook；在同一 HTTP 服务内替换工单处理器、重新打开 SQLite 来模拟接收端重启。重开后未过期的旧 200 与旧 `resolved` 都不能关单；新探测 200 只关一次；重放已记账的 `firing` 不再开单，后续真实故障仍开新单。未验证接收进程硬停、持久卷、生产接入或实际下单。

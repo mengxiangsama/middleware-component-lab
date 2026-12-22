@@ -16002,5 +16002,19 @@
       "labs/mysql-visit-pv-uv/occurrence-report.sql",
       "labs/mysql-visit-pv-uv/check-occurrence.py"
     ]
+  },
+  {
+    "question": "值班接收端重启但工单没变，刚刚拿到的 200 还能自动关单吗？",
+    "index_cues": [
+      "订单告警接收端重启旧探测200不能关单"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/watchdog_tickets.py",
+      "labs/alertmanager-webhook/verify_watchdog.py"
+    ]
   }
 ]
