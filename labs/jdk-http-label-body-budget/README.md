@@ -48,7 +48,7 @@ java --add-modules jdk.httpserver labs/jdk-http-label-body-budget/Verify.java
 
 **解决什么问题？** 包裹 P7 已签发，换版前后运单号都是 `000031`。仅比较号码会接收迟到的旧面单。即使下载的内容正确，两个工位同时保存也可能留下两份待打印任务。
 
-**建议怎么用？** 对能取得可信签发清单的固定小文件，按[场景取舍](../../docs/scenarios/shipment-label-download.md#queue)把 HTTP 下载放在事务外，把最后的签发复核、去重、保存正文放在同一数据库事务里。这里的队列是 H2 表。示例到待打印为止。
+**建议怎么用？** 对能取得可信签发清单的固定小文件，按[场景取舍](../../docs/scenarios/shipment-label-download.md#queue)把 HTTP 下载放在事务外，把最后的签发复核、去重、保存正文放在同一数据库事务里。这里的队列是 H2 表。默认命令验证到待打印。要处理工位争抢，继续看[领取与换版](#claim)。
 
 ### 接入点
 
@@ -56,9 +56,9 @@ java --add-modules jdk.httpserver labs/jdk-http-label-body-budget/Verify.java
 | --- | --- |
 | 签发服务 | 首次签发建立 [current_issue](schema.sql)。包裹 ID 全局唯一，后续版本严格递增。保存承运商、签约账号、原签发引用、完整运单号、预期长度与 SHA-256。长度和摘要来自独立可信清单，不能从待验下载反推。 |
 | 文件下载 | 按原签发引用从可信配置解析 GET 地址，将清单、地址、共享客户端和时限交给 [LabelQueue.fetch](LabelQueue.java)。`Limited` 在交给内存缓冲前累计每批字节，即使没有 Content-Length 也限制为 4096 字节。只接受 200、无 Content-Encoding、长度与摘要均匹配的正文。 |
-| 入队 | `withIssue` 按包裹 `SELECT ... FOR UPDATE`，逐项复核签发清单。与当前版不符返回 `STALE`。首次写入完整正文返回 `QUEUED`，主键为包裹和版本。同版已有任务先核对状态和正文，完全一致返回 `REPLAY`，不覆盖冲突行。 |
-| 换版 | `publish` 使用相同包裹锁。旧版和同版异文拒绝，同版同内容重放无副作用。高版本先使原待打印行变成 `VOID`，再更新当前签发。两步一同提交或回滚。 |
-| 恢复 | 提交结果不明，带原清单调用 `lookup`。若为 `REPLAY` 就读回原结果。若为 `STALE` 则丢弃旧工作，重新获取当前清单。只有当前版 `EMPTY` 才需要重新下载。 |
+| 入队 | `withIssue` 按包裹 `SELECT ... FOR UPDATE`，逐项复核签发清单。与当前版不符返回 `STALE`。首次写入完整正文返回 `QUEUED`，主键为包裹和版本。同版已有任务先核对状态和正文，待领且完全一致返回 `REPLAY`，已领取且一致返回 `CLAIMED`，不覆盖冲突行。 |
+| 换版 | `publish` 使用相同包裹锁。旧版和同版异文拒绝，同版同内容重放无副作用。若已领取则拒绝换版。未领取时，高版本先使原待打印行变成 `VOID`，再更新当前签发。两步一同提交或回滚。 |
+| 恢复 | 提交结果不明，带原清单调用 `lookup`。若为 `REPLAY` 就读回原结果。若为 `CLAIMED` 则核对原工位作业。若为 `STALE` 则丢弃旧工作，重新获取当前清单。只有当前版 `EMPTY` 才需要重新下载。 |
 
 网络时限使用单调时钟，从构建请求到获取完整响应。去重和入库另有开销，测试的 H2 锁等待上限为 3000 ms。超时或中断会尝试取消原请求。短包、错票和超额都不留半条任务。临时不可用时可在业务预算内退避重试原 GET，重复错票、签发矛盾、库中正文不符则暂停核查。不能因下载失败重建运单。
 
@@ -90,6 +90,58 @@ new JVM without HTTP -> v2 rejected v3 REPLAY bytes=4096 ready=1
 
 限单进程嵌入式文件库、可信且不回退的版本来源、合成小文本。示例不解析 PDF、条码或打印版式。大文件需要另做分段存储和清理。此处字节上限只针对单份响应正文，生产还需限制并发和累计存储。
 
-`READY` 表示可供后续核对的任务。真正领取时仍需在同一并发规则下再次检查当前版，协调换版与领取。设备已接收但回执未知时先查打印作业，按审批处理补打或作废。未验证领取、物理出纸次数、真实承运商、跨机锁或数据库灾备。
+`READY` 仅表示可申请领取。已有工位领取后，不能只凭队列还在就重印。下方单独验证领取，设备回执、物理出纸和补打审批仍待核查。
 
 [OpenJDK 21.0.5 客户端](https://github.com/openjdk/jdk21u/blob/jdk-21.0.5%2B11/src/java.net.http/share/classes/java/net/http/HttpClient.java) · [JDK 21 BodySubscriber](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpResponse.BodySubscriber.html) · [H2 行锁与查询](https://h2database.com/html/commands.html#select) · [H2 2.4.240 文件连接示例](https://github.com/h2database/h2database/blob/version-2.4.240/h2/src/docsrc/html/features.html)
+
+<a id="claim"></a>
+
+## 只有一行待打印任务，两个工位怎么还可能各拿一份？
+
+**解决什么问题？** 入队时的主键能拦住重复插入。两个工位若都先查 `READY` 再打印，仍可能各自读到正文。客服此时换版，还可能让旧正文留在工位、新版重新入队。
+
+**建议怎么用？** 如果错贴、重复贴单的代价大于停下来核查的代价，让领取和换版锁同一条包裹签发记录。只在首次领取提交成功后向调用方返回正文。此后保留工位和请求号，冻结后续换版。这个选择可能导致**一次也没有打印**，适合能人工查作业的流程。参见[场景选择和恢复边界](../../docs/scenarios/shipment-label-download.md#claim)。
+
+### 接到出库工位
+
+复用上方的签发清单与 [H2 表](schema.sql)。`spool` 只在 `CLAIMED` 时保存工位和请求号。示例从空库建表，未提供旧库在线迁移。旧版写入代码不检查领取状态，部署时须让所有入口遵循同一规则。不要允许工位绕过服务读正文。
+
+1. 工位服务验证权限，使用原签发清单和本次操作的稳定请求号调用 [LabelQueue.claim](LabelQueue.java)。工位身份取自可信上下文。任务按包裹和签发版本唯一，不能靠换请求号再领。
+2. `withIssue` 先锁 `current_issue`。锁到后复核完整清单，不能只比运单号。再读库内正文，核对长度和摘要。等长错票也拒绝，先查签发和存储，不能自动修成可领。
+3. `READY` 条件更新必须恰好改一行，工位和请求号一起提交。只允许 `GRANTED` 分支消费这一次返回的字节。事务里没有设备调用。不得把带字节的首次响应缓存成可重放的领取回执。
+
+| 调用结果 | 工位拿到什么 | 如何处理 |
+| --- | --- | --- |
+| `GRANTED` | 当前版正文和首次领取凭据 | 只有这个返回值可进入后续设备流程。样例只核对字节 |
+| `TAKEN` | 原工位和请求号，正文为空 | 同工位重试、其他工位接手都先核查原作业 |
+| `STALE` | 无正文 | 清单不匹配，重新核对当前签发与账号 |
+| `EMPTY` | 无正文 | 当前版尚未入队，回到原签发的下载步骤 |
+
+**换版与恢复。** 换版先提交，旧版领取会在拿到锁后发现签发已变。领取先提交，`publish` 对新版本抛出 `ClaimInProgress`，原签发保持不变。重新下载同一版也只返回 `CLAIMED`。领取请求结果未知时，用原清单查 `lookup`，确认仍是当前可领行才重试。重试仍须走同一个领取入口。若已领取，先核对工位、请求号和外部作业记录，不能根据失联时长清空领取者。查看不到权威状态时暂停。
+
+### 验证两种提交顺序和两次进程中断
+
+沿用 JDK 21、H2 2.4.240 和[运行脚本](verify.sh)。在仓库根执行。可沿用 `H2_JAR` 指向本地依赖。
+
+```sh
+sh labs/jdk-http-label-body-budget/verify.sh --claim
+```
+
+先执行原有回环 HTTP 下载和重开测试。数据库正常关闭后，每个领取用例使用独立副本，初始都是 v2 已作废、v3 待领，运单号 `000031`。以下设置和触发器仅作用于临时副本。
+
+- [VerifyClaim.java](VerifyClaim.java) 的测试触发器让第一个写入者在提交前停住。独立观察连接从 `INFORMATION_SCHEMA.SESSIONS` 读到第二个会话的 `BLOCKER_ID` 与首个会话匹配，并确认它正在等签发行的 `FOR UPDATE`，才放行。所有竞争均使用不同 JDBC 连接。
+- 强停用例显式设置 `WRITE_DELAY 0`，保持观察连接打开。测试专用 JVM 分别在更新后未提交、提交并核对返回值但尚未调用设备时执行 `Runtime.halt`。脚本检查退出码分别为 71 和 72，再启动新 JVM 重开原副本。未模拟机器断电或存储丢写。
+- 2026-12-22，macOS 26.5 arm64、Amazon Corretto 21.0.5、H2 2.4.240，联网下载和本地 JAR 均通过。命令退出 0，除原有结果外核对以下输出。
+
+```text
+replace-first wait=observed v3=STALE v4=EMPTY bytes=0
+claim-first wait=observed grants=1 owner=desk-A replayBytes=0 replacement=blocked
+two-desks wait=observed grants=1 owner=desk-A replayBytes=0 replacement=blocked
+wrong-account=STALE equal-size-corruption=rejected owner=none
+halt-before-commit -> READY -> first grant=4096
+halt-after-commit -> CLAIMED owner=desk-A replayBytes=0 review-required
+```
+
+提交前中断后仍能首领完整 4096 字节。提交后中断即使设备从未收到正文，也不会自动交付第二份。已领取的合成任务停在待核查状态。未验证打印机、补打审批、已领取任务解锁、历史数据丢失或跨机接管。
+
+[H2 行锁](https://h2database.com/html/commands.html#select) · [写入延迟](https://h2database.com/html/commands.html#set_write_delay) · [H2 2.4.240 会话表](https://github.com/h2database/h2database/blob/version-2.4.240/h2/src/main/org/h2/table/InformationSchemaTable.java) · [官方触发器示例](https://github.com/h2database/h2database/blob/version-2.4.240/h2/src/test/org/h2/samples/TriggerSample.java) · [OpenJDK 21.0.5 Runtime](https://github.com/openjdk/jdk21u/blob/jdk-21.0.5%2B11/src/java.base/share/classes/java/lang/Runtime.java)

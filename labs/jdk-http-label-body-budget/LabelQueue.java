@@ -15,7 +15,20 @@ import java.util.concurrent.*;
 /** One database, one current issue per parcel. No printer calls here. */
 final class LabelQueue {
     static final int LIMIT = 4096;  // Small, uncompressed text labels in this contract.
-    enum Result { QUEUED, REPLAY, STALE, EMPTY }
+    enum Result { QUEUED, REPLAY, STALE, EMPTY, CLAIMED }
+    enum Decision { GRANTED, TAKEN, STALE, EMPTY }
+    record Ticket(String station, String request) {
+        Ticket {
+            if (station.isBlank() || request.isBlank())
+                throw new IllegalArgumentException("missing claim identity");
+        }
+    }
+    record Handoff(Decision decision, Ticket owner, byte[] payload) {}
+    private record Entry(Ticket owner, byte[] payload) {}
+
+    static final class ClaimInProgress extends SQLException {
+        ClaimInProgress() { super("check the existing print job before reissuing"); }
+    }
 
     // Trusted issuance data, independent of the download response.
     record Issue(String parcel, long revision, String carrier, String account,
@@ -108,6 +121,28 @@ final class LabelQueue {
         });
     }
 
+    // Only the first successful commit returns bytes. Replays return the recorded owner only.
+    Handoff claim(Issue expected, Ticket ticket) throws SQLException {
+        Objects.requireNonNull(ticket);
+        return withIssue(expected.parcel(), (c, current) -> {
+            if (!expected.equals(current)) return new Handoff(Decision.STALE, null, null);
+            Entry row = readEntry(c, current);
+            if (row == null) return new Handoff(Decision.EMPTY, null, null);
+            if (row.owner() != null) return new Handoff(Decision.TAKEN, row.owner(), null);
+            try (var st = c.prepareStatement("""
+                    UPDATE spool SET state='CLAIMED', station=?, request_id=?
+                    WHERE parcel=? AND rev=? AND state='READY'
+                    """)) {
+                st.setString(1, ticket.station());
+                st.setString(2, ticket.request());
+                st.setString(3, current.parcel());
+                st.setLong(4, current.revision());
+                if (st.executeUpdate() != 1) throw new SQLException("claim conflict");
+            }
+            return new Handoff(Decision.GRANTED, ticket, row.payload());
+        });
+    }
+
     @FunctionalInterface
     private interface Locked<T> {
         T run(Connection c, Issue current) throws SQLException;
@@ -145,6 +180,13 @@ final class LabelQueue {
     private static void replace(Connection c, Issue old, Issue next) throws SQLException {
         if (old.equals(next)) return;
         if (next.revision() <= old.revision()) throw new SQLException("conflicting issue");
+        // A worker may already hold the bytes. Invalidating the row cannot recall them.
+        try (var held = c.prepareStatement("SELECT 1 FROM spool WHERE parcel=? AND state='CLAIMED'")) {
+            held.setString(1, old.parcel());
+            try (var rs = held.executeQuery()) {
+                if (rs.next()) throw new ClaimInProgress();
+            }
+        }
         try (var cancel = c.prepareStatement(
                 "UPDATE spool SET state='VOID' WHERE parcel=? AND state='READY'");
              var update = c.prepareStatement("""
@@ -165,19 +207,30 @@ final class LabelQueue {
         }
     }
 
-    private static Result checkOrInsert(Connection c, Issue issue, byte[] bytes) throws SQLException {
-        try (var read = c.prepareStatement("SELECT state, payload FROM spool WHERE parcel=? AND rev=?")) {
+    private static Entry readEntry(Connection c, Issue issue) throws SQLException {
+        try (var read = c.prepareStatement("""
+                SELECT state, payload, station, request_id FROM spool WHERE parcel=? AND rev=?
+                """)) {
             read.setString(1, issue.parcel());
             read.setLong(2, issue.revision());
             try (var rs = read.executeQuery()) {
-                if (rs.next()) {
-                    byte[] stored = rs.getBytes(2);
-                    if (!"READY".equals(rs.getString(1)) || !issue.matches(stored)
-                            || (bytes != null && !Arrays.equals(bytes, stored)))
-                        throw new SQLException("queue conflict");
-                    return Result.REPLAY;
-                }
+                if (!rs.next()) return null;
+                byte[] stored = rs.getBytes(2);
+                if (!issue.matches(stored)) throw new SQLException("queue conflict");
+                return switch (rs.getString(1)) {
+                    case "READY" -> new Entry(null, stored);
+                    case "CLAIMED" -> new Entry(new Ticket(rs.getString(3), rs.getString(4)), stored);
+                    default -> throw new SQLException("unexpected state for current issue");
+                };
             }
+        }
+    }
+
+    private static Result checkOrInsert(Connection c, Issue issue, byte[] bytes) throws SQLException {
+        Entry row = readEntry(c, issue);
+        if (row != null) {
+            if (bytes != null && !Arrays.equals(bytes, row.payload())) throw new SQLException("queue conflict");
+            return row.owner() == null ? Result.REPLAY : Result.CLAIMED;
         }
         if (bytes == null) return Result.EMPTY;
         try (var insert = c.prepareStatement(

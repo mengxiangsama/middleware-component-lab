@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --claim ]; }; then
+    echo "usage: sh verify.sh [--claim]" >&2
+    exit 2
+fi
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/label-queue.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
@@ -27,4 +31,28 @@ fi
 javac --release 21 --add-modules jdk.httpserver -d "$tmp" "$lab/LabelQueue.java" "$lab/VerifyQueue.java"
 for mode in exercise reopen; do
     java --add-modules jdk.httpserver -cp "$tmp:$tmp/h2.jar" VerifyQueue "$mode" "$tmp/db" "$lab/schema.sql"
+done
+
+if [ "$#" -eq 0 ]; then exit 0; fi
+cp_path="$tmp:$tmp/h2.jar"
+javac --release 21 --add-modules jdk.httpserver -cp "$cp_path" -d "$tmp" "$lab/VerifyClaim.java"
+run_claim() {
+    java --add-modules jdk.httpserver -cp "$cp_path" VerifyClaim "$1" "$tmp/$2"
+}
+# Each fixture starts with a copy of the same fully closed database from the HTTP test.
+for mode in replace-first claim-first two-desks corrupt before after; do
+    cp -- "$tmp/db.mv.db" "$tmp/$mode.mv.db"
+    case "$mode" in
+        before|after)
+            if [ "$mode" = before ]; then expected=71; else expected=72; fi
+            status=0
+            run_claim "$mode" "$mode" || status=$?
+            if [ "$status" -ne "$expected" ]; then
+                echo "unexpected $mode exit $status" >&2
+                exit 1
+            fi
+            run_claim "recover-$mode" "$mode"
+            ;;
+        *) run_claim "$mode" "$mode" ;;
+    esac
 done

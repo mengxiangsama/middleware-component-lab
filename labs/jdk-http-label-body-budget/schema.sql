@@ -12,7 +12,12 @@ CREATE TABLE current_issue (
 CREATE TABLE spool (
     parcel VARCHAR NOT NULL REFERENCES current_issue(parcel),
     rev BIGINT NOT NULL,
-    state VARCHAR NOT NULL CHECK (state IN ('READY', 'VOID')),
+    state VARCHAR NOT NULL CHECK (state IN ('READY', 'VOID', 'CLAIMED')),
     payload VARBINARY(4096) NOT NULL,
+    station VARCHAR,
+    request_id VARCHAR,
+    CHECK ((state = 'CLAIMED' AND station IS NOT NULL AND TRIM(station) <> ''
+              AND request_id IS NOT NULL AND TRIM(request_id) <> '')
+        OR (state IN ('READY', 'VOID') AND station IS NULL AND request_id IS NULL)),
     PRIMARY KEY (parcel, rev)
 );

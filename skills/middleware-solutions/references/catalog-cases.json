@@ -15154,5 +15154,99 @@
       "labs/clickhouse-distributed-product-final/verify_watermark.py",
       "labs/clickhouse-distributed-product-final/verify-watermark.sh"
     ]
+  },
+  {
+    "question": "面单已在待打印队列，两个工位同时点领取，能不能各拿一份文件？",
+    "index_cues": [
+      "两个工位抢同一张待打印面单"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java"
+    ]
+  },
+  {
+    "question": "客服已经换了面单，旧工位等锁后继续领，号码没变能打吗？",
+    "index_cues": [
+      "同号面单换版后旧工位等锁领取"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/VerifyClaim.java"
+    ]
+  },
+  {
+    "question": "仓库刚领到面单，客服想换新版本，作废那条队列记录就够了吗？",
+    "index_cues": [
+      "面单先领取再换版"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java"
+    ]
+  },
+  {
+    "question": "领取面单后工位断开了，重复请求或重新下载会再给一次正文吗？",
+    "index_cues": [
+      "面单领取回执丢失重新下载"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/VerifyClaim.java"
+    ]
+  },
+  {
+    "question": "工位领取面单时进程突然退出，重开以后哪种情况可以重新领？",
+    "index_cues": [
+      "面单领取提交前后强停恢复"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/VerifyClaim.java"
+    ]
+  },
+  {
+    "question": "面单入队时核过了，领取前被换成同样大小的错票，怎么发现？",
+    "index_cues": [
+      "待印正文等长错票领取核查"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java"
+    ]
+  },
+  {
+    "question": "面单已领后设备无应答，能用真实打印机自动查作业、审批并换工位补打吗？",
+    "index_cues": [
+      "打印设备自动查作业后跨工位补打审批联调"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "面单领取回执丢失重新下载"
+      ],
+      "scenarios": [
+        "shipment-label-download"
+      ]
+    }
   }
 ]
