@@ -1,4 +1,5 @@
 """Join the Go grade-page output to independently verified, event-keyed card tags."""
+from collections.abc import Mapping
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -26,6 +27,25 @@ def stage_sales(rows, verified, catalog):
             continue
         facts.append((event, key, grading, row["Price"]["Units4"], row["SaleUTC"]))
     return (issues, []) if issues else ([], facts)
+
+
+def stage_tag_rows(rows, tag_rows, catalog):
+    """Accept a page-local sequence before any event-keyed dict can discard conflicts."""
+    if isinstance(tag_rows, Mapping):
+        raise ValueError("original tag rows required")
+    rows = tuple(rows)
+    sales = {r["ID"] for r in rows if r["Disposition"] == "SALE"}
+    if len({r["ID"] for r in rows}) != len(rows):
+        raise ValueError("duplicate page event")
+    verified = {}
+    for event, family, title, variant, grading in tag_rows:
+        if not isinstance(event, str) or event not in sales:
+            raise ValueError("tag outside page sales")
+        value = (family, title, variant, grading)
+        if event in verified and verified[event] != value:
+            return [(event, "tag_conflict")], []
+        verified[event] = value
+    return stage_sales(rows, verified, catalog)
 
 
 class Page(BaseHTTPRequestHandler):

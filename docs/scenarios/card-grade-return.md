@@ -28,6 +28,14 @@
 - [依赖、接入和证据](../../labs/rapidfuzz-card-catalog-gate/README.md#catalog-identity) · [低分冲突与借分断言](../../labs/rapidfuzz-card-catalog-gate/verify_identity.py) · [真实回环行情页](../../labs/rapidfuzz-card-catalog-gate/verify_page.py) · [运行脚本](../../labs/rapidfuzz-card-catalog-gate/verify.sh)。仓库根运行 `sh labs/rapidfuzz-card-catalog-gate/verify.sh --page`。
 - 2026-12-21，macOS arm64、Go 1.24.2、CPython 3.13.7、RapidFuzz 3.14.7。480 组别名和排列均保留歧义。Go 经回环 HTTP 拉取两笔成交和一笔挂牌，Python 遇一笔冲突时交付 0 笔，更正目录后重拉得到相同两笔。实测到内存明细，未接真实市场或 MySQL。
 
+<a id="tag-conflict"></a>
+
+## 同一笔成交既标裸卡又标 PSA10，哪条能进榜？
+
+**先暂停整页挂价。** 若来源在同一版本为成交号 `7` 交了两套评级，先转字典会让最后一行决定 9.8765 归哪张卡，两种身份都可能通过标题检查。要求同来源、同页同版的标签原行，在[目录匹配](#catalog-identity)前逐笔核对。完全相同的标签重投可折叠，冲突退回核实。跨页事件的重投另看[数据库回执](#page-replay)。
+
+[接入和输出](../../labs/rapidfuzz-card-catalog-gate/README.md#tag-conflict) · [标签核对](../../labs/rapidfuzz-card-catalog-gate/verify_page.py) · [回环示例](../../labs/rapidfuzz-card-catalog-gate/verify_tags.py)。2026-12-23，macOS arm64，Go 1.24.2、Python 3.13.7、RapidFuzz 3.14.7。运行 `sh labs/rapidfuzz-card-catalog-gate/verify.sh --page`，冲突两种顺序均为 `facts=0`，纠正后两笔归属稳定。未联调生产源或写库。
+
 <a id="intake-contract"></a>
 
 ## 卡价 JSON 是挂牌还是成交？先过入榜门禁

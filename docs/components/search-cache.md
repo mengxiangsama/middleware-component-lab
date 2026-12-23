@@ -1536,7 +1536,7 @@ DuckDB 是嵌入式分析数据库，可用 SQL 直接读取 Parquet 等文件�
 
 ## RapidFuzz
 
-文本相似度适合整理候选，不能替代目录身份。运行 [RapidFuzz 球星卡候选](../../labs/rapidfuzz-card-catalog-gate/README.md)，核对三个满分命中、精确版本和评级先决条件，以及未确认不挂成交价。 另查[同评级低分别名与整页挂价](../scenarios/card-grade-return.md#catalog-identity)，同身份双 ID 不能靠分数裁决。
+文本相似度适合整理候选，不能替代目录身份。运行 [RapidFuzz 球星卡候选](../../labs/rapidfuzz-card-catalog-gate/README.md)，核对三个满分命中、精确版本和评级先决条件，以及未确认不挂成交价。 另查[同评级低分别名与整页挂价](../scenarios/card-grade-return.md#catalog-identity)，同身份双 ID 不能靠分数裁决。关联前先检查[同一成交号的评级标签冲突](../scenarios/card-grade-return.md#tag-conflict)。
 
 ### 日末卡价与报价缺口
 

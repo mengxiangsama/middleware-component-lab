@@ -11,4 +11,5 @@ PYTHONPATH="$tmp" PYTHONNOUSERSITE=1 python3 -B "$here/verify_identity.py"
 if [ "${1:-}" = "--page" ]; then
     (cd "$here/../go-card-feed-intake" && GOTOOLCHAIN=local GOPROXY=off go build -o "$tmp/grade-page" ./cmd/grade-page)
     PYTHONPATH="$tmp" PYTHONNOUSERSITE=1 python3 -B "$here/verify_page.py" "$tmp/grade-page"
+    PYTHONPATH="$tmp" PYTHONNOUSERSITE=1 python3 -B "$here/verify_tags.py" "$tmp/grade-page"
 fi

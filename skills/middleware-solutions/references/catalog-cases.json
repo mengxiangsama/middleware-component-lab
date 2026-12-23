@@ -17693,5 +17693,91 @@
     "index_cues": ["发货XLSX长备注尾字被截断"],
     "scenarios": ["shipment-header-pagination"],
     "evidence": ["labs/openpyxl-shipment-note-handoff/README.md", "labs/openpyxl-shipment-note-handoff/verify.py"]
+  },
+  {
+    "question": "同一笔成交同时收到裸卡和 PSA10 标签，能按最后一行挂价吗？",
+    "index_cues": [
+      "同一成交号裸卡和评级标签冲突"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
+  },
+  {
+    "question": "标签导出只有字典了，能证明评级唯一吗？",
+    "index_cues": [
+      "成交评级标签转字典丢失冲突"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
+  },
+  {
+    "question": "同一条成交评级记录发两遍，会重复挂价吗？",
+    "index_cues": [
+      "同号同内容评级标签重传"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
+  },
+  {
+    "question": "标签号 007 和 7 都是同一张球星卡吗？",
+    "index_cues": [
+      "成交评级标签前导零不能合并"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
+  },
+  {
+    "question": "评级没变但卖家标题变了，还能把两份标签当重试吗？",
+    "index_cues": [
+      "成交评级相同标题变更整页拒绝"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
+  },
+  {
+    "question": "同一张卡两家评级机构给分不同，能从标题照片鉴定哪个评级真实吗？",
+    "index_cues": [
+      "仅用照片判定两家评级机构的真伪"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "同一成交号裸卡和评级标签冲突"
+      ],
+      "scenarios": [
+        "card-grade-return"
+      ]
+    }
   }
 ]
