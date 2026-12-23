@@ -15,6 +15,7 @@
 | 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
 | 同一班只换版本，旧结果仍显示零单 | [排班换版与采集清单交接](#schedule-handover) | 同一窗口内逐仓核对版本，清单与账本不一致时隐藏该仓班次结果 |
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
+| 单机对账跨日停机，重启要按班次追补 | [APScheduler 与 SQLite](#shift-recovery) | 冻结输入后按班查缺，未封账保留未知 |
 | 周末临时开仓，之后还要补做漏掉的对账 | [补班计划与原班次回执](#makeup-shift) | 固定区间核对开仓日，Quartz 即时补做与 MySQL 联调。需独立排班和冻结输入 |
 | 按档位算运费，总额相符仍可能漏票或免错单 | [独立出库清单与费率核对](#freight-manifest) | SQLite 单库、固定计价版本、非空清单，另有[已计价账单的逐票关联](#fee-positional-join) |
 | 同票多笔同额运费、重传与部分冲销 | [按原收费行核对](#billing-lines) | DuckDB 同账期逐票复核，不能单靠票级合计证明每个行号真实 |
@@ -35,6 +36,13 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh
 
 仅限单网关、每仓单写者和可信成功时钟。旧任务晚到仍可覆盖新结果，需要在发布端按业务顺序串行。监控异常时先查业务回执，避免直接重做发货。涉及发货执行权与旧回执时查[发货任务超时重领](shipment-task-lease-recovery.md)。未接生产调度、实际对账账本、看板或 Alertmanager。
 
+
+<a id="shift-recovery"></a>
+## Python 对账服务跨日停机，怎么补齐漏班？
+
+若只刷新当前快照，可以合并迟到计划。若每班都要回执，使用独立排班和冻结的票号集合，重启后由 APScheduler 唤醒 SQLite 查缺。没有封账的班次保留欠报，写失败整批回滚，修好再扫。已有 Quartz 和 MySQL 且需要审批补班时，参见[仓历方案](#makeup-shift)。监控识别缺报与补做本身分别验收。
+
+[接入与命令](../../labs/apscheduler-reconciliation-coalescing/README.md#shift-recovery) · [按班对账](../../labs/apscheduler-reconciliation-coalescing/periods.py) · [跨进程核对](../../labs/apscheduler-reconciliation-coalescing/verify_periods.py) · [原调度次数实验](../../labs/apscheduler-reconciliation-coalescing/test_reconciliation_schedule.py)。安装依赖后执行 `python3 -B labs/apscheduler-reconciliation-coalescing/verify_periods.py`。2026-12-24，APScheduler 3.11.3 和 SQLite 3.50.4 单机联调，固定跨日班表，一次唤醒写入三班，补封后双进程合计新增一班，再重启新增零班。未联调生产仓历或告警。
 
 <a id="makeup-shift"></a>
 

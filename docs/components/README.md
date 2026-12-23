@@ -163,7 +163,7 @@
 | [cron-utils](scheduling.md#cron-utils) | Java cron 方言校验和指定时区下的触发预览。**本机实测** · [预览仓库日报跨夏令时的运行时间](../../labs/cron-utils-warehouse-schedule-preview/README.md)。 |
 | [Go time.Ticker](scheduling.md#go-timeticker) | Go 本地定时轮询及取消。**本机实测** · [发货对账关停不发半成品](../../labs/go-shipment-ticker-stop/README.md)。 |
 | [gocron](scheduling.md#gocron) | Go 周期任务、单实例模式与调度状态。**本机实测** · [库存快照忙时跳过重叠触发](../../labs/gocron-inventory-snapshot-singleton/README.md)。 |
-| [APScheduler](scheduling.md#apscheduler) | Python 任务调度、迟到宽限与积压合并。**本机实测** · [一次或逐期补跑仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)。 |
+| [APScheduler](scheduling.md#apscheduler) | Python 任务调度、迟到宽限与积压合并。**本机实测** · [一次或逐期补跑仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)。[按班查缺](../scenarios/shipment-reconciliation-freshness.md#shift-recovery) |
 | [Quartz](scheduling.md#quartz) | Job 与 Trigger、持久化和 misfire。**可运行** · [按 JobKey 串行执行对账任务](scheduling.md#按-jobkey-串行执行对账任务)。**联调实测** · [恢复错过的触发](scheduling.md#搭配-spring-boot-用-jdbc-恢复错过的触发) · [用 JDBC 保存和恢复任务游标](../../labs/quartz-jdbc/README.md#重启后继续处理下一批) · [按仓库时区排除停业日](../../labs/quartz-holiday-calendar/README.md) · [MySQL JDBCJobStore 关单强停后恢复](../scenarios/order-unpaid-timeout.md#quartz-jdbc-close-recovery)。 |
 | [JobRunr](scheduling.md#jobrunr) | 持久化后台方法调用，由独立 Worker 领取并更新状态。**联调实测** · [搭配 H2 接手待执行发货任务](../../labs/jobrunr-persistent-shipment-job/README.md)。 |
 | [Temporal](scheduling.md#temporal) | Workflow、Activity、重试、Signal 和 Query。**联调实测** · [搭配 Go 和 HTTP 库存服务验证重试](../../labs/temporal-activity-retry/README.md) · [通过 Signal 放行指定发货单](../../labs/temporal-shipment-approval-signal/README.md)。 |

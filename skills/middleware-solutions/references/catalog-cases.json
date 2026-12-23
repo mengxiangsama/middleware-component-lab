@@ -18299,5 +18299,91 @@
       "labs/mysql-shipment-replica/README.md",
       "labs/mysql-shipment-replica/run.py"
     ]
+  },
+  {
+    "question": "仓库对账服务停了两天，重启后怎么把漏班补齐？",
+    "index_cues": [
+      "仓库对账跨日停机补扫"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_periods.py"
+    ]
+  },
+  {
+    "question": "定时对账合成一次执行还能出三班的账吗？",
+    "index_cues": [
+      "合并对账触发仍逐班出账"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_periods.py"
+    ]
+  },
+  {
+    "question": "发货清单晚封账，昨天的对账怎么补？",
+    "index_cues": [
+      "对账晚封账保留欠班"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_periods.py"
+    ]
+  },
+  {
+    "question": "仓库对账第二班写失败，第一班会留半份结果吗？",
+    "index_cues": [
+      "对账批内写入失败整批回滚"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_periods.py"
+    ]
+  },
+  {
+    "question": "两个本机进程一起补同一班对账会重复吗？",
+    "index_cues": [
+      "本机双进程补班回执去重"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_periods.py"
+    ]
+  },
+  {
+    "question": "能从四次调度回调还原丢失的历史扫描票号吗？",
+    "index_cues": [
+      "从调度次数还原已丢失票号"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "仓库对账跨日停机补扫"
+      ],
+      "scenarios": [
+        "shipment-reconciliation-freshness"
+      ]
+    }
   }
 ]
