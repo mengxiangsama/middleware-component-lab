@@ -17206,5 +17206,96 @@
     "index_cues": ["同地址换实例200不能关旧单"],
     "scenarios": ["order-service-monitoring"],
     "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/verify_watchdog.py", "labs/alertmanager-webhook/watchdog_tickets.py"]
+  },
+  {
+    "question": "一票两笔 100 分燃油费，文件又重传一行，为什么直接加和跟按金额去重都错？",
+    "index_cues": [
+      "同一运单两笔同额燃油费又重传"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/billing_lines.sql",
+      "labs/duckdb-freight-positional-join/verify_lines.py",
+      "labs/duckdb-freight-positional-join/requirements.txt"
+    ]
+  },
+  {
+    "question": "承运账单的冲销行排在原收费前面，另一承运账户也有同号运单，怎么防止冲错？",
+    "index_cues": [
+      "运费冲销先到且跨承运账户同号"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/billing_lines.sql",
+      "labs/duckdb-freight-positional-join/verify_lines.py",
+      "labs/duckdb-freight-positional-join/requirements.txt"
+    ]
+  },
+  {
+    "question": "原运费 500 分，分两次冲了 300 和 201，整票还有余额，报表能发吗？",
+    "index_cues": [
+      "运费分次冲销超原费但整票仍有余额"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/billing_lines.sql",
+      "labs/duckdb-freight-positional-join/verify_lines.py",
+      "labs/duckdb-freight-positional-join/requirements.txt"
+    ]
+  },
+  {
+    "question": "仓库账单净额没变，漏掉一项收费或者把收费和冲销都少报一分，怎样验出来？",
+    "index_cues": [
+      "运费账单只看净额会漏掉收费和冲销"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/billing_lines.sql",
+      "labs/duckdb-freight-positional-join/verify_lines.py",
+      "labs/duckdb-freight-positional-join/requirements.txt"
+    ]
+  },
+  {
+    "question": "同一费用行号重传时换了运单，能先出没问题的仓，再重试另外一仓吗？",
+    "index_cues": [
+      "运费行号重传换票整批拒绝后重跑"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/billing_lines.sql",
+      "labs/duckdb-freight-positional-join/verify_lines.py",
+      "labs/duckdb-freight-positional-join/requirements.txt"
+    ]
+  },
+  {
+    "question": "承运商把漏掉的收费换成另一个未用的同额行号，能仅凭逐票行数和收费冲销合计证明每一行都是真的吗？",
+    "index_cues": [
+      "只靠逐票汇总查出等额替换的新收费行号"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "同一运单两笔同额燃油费又重传"
+      ],
+      "scenarios": [
+        "shipment-reconciliation-freshness"
+      ]
+    }
   }
 ]

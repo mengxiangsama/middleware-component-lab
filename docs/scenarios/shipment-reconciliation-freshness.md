@@ -17,6 +17,7 @@
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
 | 周末临时开仓，之后还要补做漏掉的对账 | [补班计划与原班次回执](#makeup-shift) | 固定区间核对开仓日，Quartz 即时补做与 MySQL 联调。需独立排班和冻结输入 |
 | 按档位算运费，总额相符仍可能漏票或免错单 | [独立出库清单与费率核对](#freight-manifest) | SQLite 单库、固定计价版本、非空清单，另有[已计价账单的逐票关联](#fee-positional-join) |
+| 同票多笔同额运费、重传与部分冲销 | [按原收费行核对](#billing-lines) | DuckDB 同账期逐票复核，不能单靠票级合计证明每个行号真实 |
 
 ## 只看最近一次结果时的接入和验收
 
@@ -168,6 +169,20 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 两份来源可独立排序时，不按 CSV 行位置交接。以承运账户和文本运单为键，先查两侧缺票、多票与重复，同批唯一性通过后才关联费用。仅适用同账期、同币种、按账户每票一条费用的输入。和[出库文件逐票核对](shipment-file-import.md#csv-manifest)不同：这里两边的行字段不同，目标是把运费正确归给出库仓，而不是比对同结构的两份明细。
 
 [实测和命令](../../labs/duckdb-freight-positional-join/README.md) · [缺票与重复核对 SQL](../../labs/duckdb-freight-positional-join/reconcile.sql) · [运行断言](../../labs/duckdb-freight-positional-join/verify.py) · [依赖](../../labs/duckdb-freight-positional-join/requirements.txt)。DuckDB 两种连接方式总额同为 2400 分，但仓归属不同；没有接真实账单或封账发布。
+
+<a id="billing-lines"></a>
+
+## 同票燃油费出现两次，还冲了两笔，月底到底付多少？
+
+**建议** 在承运商按费用行结算且有独立逐票汇总时，先在报表导入端用 DuckDB 核对冻结的两份 CSV。以账户内不可变的费用行号识别重传，同额不同号各计一次。同号改票或改金额要整批退回。原费和冲销可乱序，按账户、原收费行号、文本运单和费种找到原收费，再按原行限制累计冲销。最后逐票比对行数、收费和冲销，按仓汇总净额。失败保留旧报表，拿到修正全批再重跑。
+
+| 手上有什么 | 选择和限制 |
+| --- | --- |
+| 每票只有一笔结算金额 | 用[逐票唯一关联](#fee-positional-join)，不接受同票多项 |
+| 要按配送档位算钱，还有免费自提 | 用[出库清单套费率](#freight-manifest)，保留零收费票。拆行方案要求先有正收费，可以全额冲销 |
+| 一票多项，有行号、同账期原收费及独立汇总 | 用[拆行核对](../../labs/duckdb-freight-positional-join/README.md#billing-lines)。只有净额不能识别等量少报的收费和冲销。换成全新等额行号仍可能通过，需要更细的独立凭据 |
+
+在报表生成前调用 [reconcile](../../labs/duckdb-freight-positional-join/verify_lines.py)，由 [SQL](../../labs/duckdb-freight-positional-join/billing_lines.sql) 控制整批结果。按[固定依赖](../../labs/duckdb-freight-positional-join/requirements.txt)安装后运行 `python3 -B labs/duckdb-freight-positional-join/verify_lines.py -q`。2026-12-23 在 macOS arm64、DuckDB 1.5.0 上用合成 CSV 实测，重复收费与冲销混入时直接求和 900 分，逐票按金额去重 1000 分，正确净额 1100 分。原费 500 分累计冲销 501 分被拦下。未接真实承运商、跨期冲销、并发发布或资金系统。
 
 <a id="process-substitution-exit"></a>
 
