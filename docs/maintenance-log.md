@@ -8174,3 +8174,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB，运行 `sh labs/mysql-coupon-claim-quota/verify.sh --validity` 和原配额模式（无参数）。
 - 结果：第三连接观察真实行锁等待；在新截止前开始的锁读，同语句时钟仍旧，新的独立时钟已到期。对照旧时间会发券（保存点回滚）、正确路径拒发，活动、成员、券凭据均无新增。既有成功固定券即使在截止重放仍返回原回执，原配额回归通过。仅验同一隔离主库，不含生产流量或分布式时钟。仓库 Skill 格式、发现与检索演练通过，67 场景／1646 用例，不代表已调用用户客户端。
 - 清理：临时 MySQL、发行包与驱动已回收，未产生 JAR 或 Docker 镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9947344b55bc86b3e14ab818fe386686690d5dff)。
+
+## 2026-12-23 10:30（北京时间，Mac）· 第一票发货已有回执，为什么下一票也补不上？
+
+- [原通知批次](scenarios/shipment-outbox-event.md#postgres-notify-batch)在旧待办重新入队时可能整批主键冲突。本轮补齐[逐票补扫与隔离](scenarios/shipment-outbox-event.md#postgres-batch-review)，适用于允许独立处理的同库发货待办。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/489cfdb1e7efcc2fca4743b00ea3273272e238f2)。
+- 2026-12-23 在 macOS 26.5 arm64、CPython 3.13.7、PostgreSQL 17.12、Psycopg 3.3.2 上运行[五连接断言](../labs/postgres-shipment-notify-batch/verify_receipts.py)。原批次连续两次 23505。逐票核对后 201 的 2 对 9 留待核查，202 复用，203 补入。两个连接确认同一批准号只修正一次。204 等锁时另一工作者完成 205。核查 SQL 得到 7 份回执，6 票完成，204 仍有差异。
+- [完整脚本与接入步骤](../labs/postgres-shipment-notify-batch/README.md#postgres-batch-review)用预取依赖运行三次一致，包含原通知合并、跳锁补扫与新事务回滚。另跑教程入口和结果 SQL。六种错误实现均检出。旧版包下载超时，Mac 改用核对过的 17.12 包。并行启动两个额外对照库时初始化超过 23 秒，改为串行重跑。未验证 Linux 新流程、真实审批或外部接单。
+- Skill 格式、相关链接、67 个场景和 1652 条标注用例通过。按流程演练五个补扫问题，复查通知合并、单条语句可见性和工作者租约，排除真实审批与承运商冲正的误选。未安装或调用客户端。
+- 已清理本轮临时数据库、JAR、下载残片、驱动及对照副本。进程均已退出，未创建 Docker 资源。确认远端后清理一次性检出。
