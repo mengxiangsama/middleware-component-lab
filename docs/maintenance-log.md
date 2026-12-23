@@ -8425,3 +8425,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64，MySQL 8.0.46、Connector/J 8.4.0、OpenJDK 21.0.13.1。客户端模拟、服务端预处理两种模式对照，实际服务端执行计数已查。setLong 42 同时返回 000042 与 42，相邻长号也同时命中；setString 精确返回一票，另一账户同号隔离，不存在的号不返回。仅合成只读查询，未接 MyBatis 或实际发货接口。
 - [接入、命令、输出](../labs/mysql-tracking-bind/README.md) · [发货导入场景](scenarios/shipment-file-import.md#mysql-tracking-text-binding)。Skill 格式、发现正反和 67 场景／1768 用例通过，无客户端调用。
 - 私有 MySQL、JDBC 客户端和临时认证、数据库、依赖及每次下载的 JAR 均清理；原 JAR 基线未变，Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab6ca718d503b4745f51d4f047bdc2d9b5a5843f)。
+
+## 2026-12-24 05:00（北京时间，Mac）· 排行榜按不同分值选前三档
+
+- [奖励名单](scenarios/leaderboard-award-cutoff.md#score-tiers)原来按第 K 人扩并列会漏掉分数档。新增[按全榜核对分值并确认资格](../labs/valkey-warehouse-leaderboard-ties/README.md#score-tiers)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b86ae8329be442ed90a22d4039a9864260162381)
+- macOS 26.5 arm64、Python 3.13.7、Valkey 8.1.12 和 SQLite 3.50.4。本机联调前三个位置选三人，前三档选六人。预算五份、重复会员、未入围者改分或首席写入中断均未落账。双线程确认只留一份六席名单，删榜后用原审批仍可查回执。原资格与恢复回归通过。限全员参评小榜，未验外部发放。
+- Skill 格式、链接、67 场景和 1774 条标注用例通过。演练五个分档问题，抽查运费重算和同日退款。分档外部钱包冲正无实证。未安装或调用客户端。
+- 已回收服务、临时数据库、源码和构建目录，未创建 Docker 资源或 JAR。一次性检出待远端确认后清理。
