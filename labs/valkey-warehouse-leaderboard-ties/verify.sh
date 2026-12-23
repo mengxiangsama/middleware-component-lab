@@ -77,6 +77,7 @@ python3 -B "$lab/verify_history.py" "$1" "$2"
 if [ "$engine" = redis ]; then
     python3 -B "$lab/../redis-award-eligibility-intersection/verify.py" "$1" "$2"
     python3 -B "$lab/verify_filtered.py" "$1" "$2"
+    python3 -B "$lab/verify_arrival.py" "$1" "$2"
 fi
 
 [ "$wallet" = yes ] || exit 0

@@ -19,6 +19,7 @@ from award import Rejected
 from filtered import keys
 from settlement import approve, prepare, publish, score, seal, seal_filtered, setup, write
 from verify import interrupt, isolated_server
+from verify_arrival import EVENTS, RULE as ARRIVAL_RULE, WON, alternate
 from verify_award import BASE, FIXED, TIED, members
 from verify_filtered import ELIGIBLE, RULE, SCORES, checked_client
 from verify_settlement import FINAL, feed
@@ -269,6 +270,61 @@ def filtered_payout(root, opts, db):
     print("PASS filtered balances", balances)
 
 
+def arrival_payout(root, opts, db):
+    """A competing reconstruction with the same final scores must not redirect seat five."""
+    path = root / "arrival.sqlite"
+    changed = root / "different-order.sqlite"
+    rule = replace(ARRIVAL_RULE, tenant=9)
+    request = "first-five"
+    db.execute("""INSERT INTO prize_account(tenant,member)
+                  VALUES (9,'31'),(9,'22'),(9,'20'),(9,'18'),(9,'8'),(9,'9'),(9,'10')""")
+    with isolated_server(*sys.argv[3:]) as cmd:
+        swapped = EVENTS[:5] + (EVENTS[6], EVENTS[5], EVENTS[7])
+        for ledger, events, fifth in ((path, EVENTS, "8"), (changed, swapped, "10")):
+            proposal = alternate(ledger, cmd, events, rule)
+            if ledger == path:
+                accepted = proposal.payload().encode()
+            assert approve(ledger, proposal, request, "operator") == "approved"
+            with refused("not published"):
+                pay_round(ledger, db, rule.scope, request)
+            _, rows = publish(ledger, cmd, rule.scope, request)
+            assert members(rows)[-1] == fifth
+        assert cmd("DEL", rule.key) == 1
+
+    credits = """SELECT member,seat,competition_rank,points FROM prize_credit
+                 WHERE tenant=9 AND activity=41 AND period=1 ORDER BY seat"""
+    crash(path, opts, "committed", "18", rule, request)
+    before = db.execute(credits).fetchall()
+    assert before == [(member, i, i, 100) for i, member in enumerate(WON[:4], 1)]
+    manifest, = db.execute("SELECT manifest FROM prize_round WHERE tenant=9").fetchone()
+    label, identity, points = json.loads(manifest)
+    assert (label, points) == (request, 100)
+    assert identity == "first-to-final-score-v1:" + sha256(accepted).hexdigest()
+    with refused("different payout plan"):
+        pay_round(changed, db, rule.scope, request)
+    assert db.execute(credits).fetchall() == before
+
+    ready = Barrier(2, timeout=6)
+
+    def retry():
+        def both_pending(stage, member):
+            if stage == "before":
+                assert member == "8"
+                ready.wait()
+        with psycopg.connect(**opts) as worker:
+            return pay_round(path, worker, rule.scope, request, checkpoint=both_pending)
+
+    with ThreadPoolExecutor(2) as pool:
+        workers = [pool.submit(retry) for _ in range(2)]
+        assert sorted(f.result() for f in workers) == [(0, 5), (1, 5)]
+    assert pay_round(path, db, rule.scope, request) == (0, 5)
+    assert db.execute(credits).fetchall() == before + [("8", 5, 5, 100)]
+    balances = db.execute("SELECT member,balance FROM prize_account WHERE tenant=9 ORDER BY member").fetchall()
+    assert balances == sorted([(member, 100) for member in WON] + [("9", 0), ("10", 0)])
+    print("CHECK arrival exit74=4/400 changed_fifth=blocked two_workers_added=1 replay=0")
+    print("CHECK arrival balances", balances)
+
+
 def verify(port, data, password):
     opts = dict(host="127.0.0.1", port=port, user="lab", password=password, dbname="postgres",
                 connect_timeout=3, autocommit=True, options="-c statement_timeout=9000")
@@ -357,6 +413,7 @@ def verify(port, data, password):
         print("PASS credits", totals)
         print("PASS balances", balances)
         filtered_payout(data.parent, opts, db)
+        arrival_payout(data.parent, opts, db)
 
 
 if __name__ == "__main__":

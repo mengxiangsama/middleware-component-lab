@@ -1,6 +1,6 @@
 # Valkey Sorted Set 按业务规则处理仓库排行榜并列
 
-仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。逐人发积分可按[全榜审批](#points-wallet)或[先筛资格再发分](#filtered-wallet)选择接入方式。
+仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。逐人发积分可按[全榜审批](#points-wallet)或[先筛资格再发分](#filtered-wallet)选择接入方式。固定席位按[先达到最终积分](#first-to-score)裁决时需要权威计分顺序。
 
 ## 这个组件在项目中解决什么问题
 
@@ -172,6 +172,72 @@ PASS integrity ok, temporary settlement removed
 **适用边界。** 本例每期限 1000 条流水、100 名参与者，限制的是整榜人数。只核对候选的原方案限制 100 名入围候选。SQLite 单写者会串行，Lua 检查整榜时也会占用引擎。示例假定写入口受控，审批身份、独立截止消息和计分输入均为合成数据，不能识别上游把流水及截止序号一起漏报。未验证外部审批鉴权、重开结榜、扣分、实际发奖、数据库回档、集群或断电。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [触发器](https://www.sqlite.org/lang_createtrigger.html) · [Redis 有序集合精度](https://redis.io/docs/latest/commands/zadd/) · [Valkey 计分](https://valkey.io/commands/zadd/) · [官方 Redis 测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/zset.tcl) · [官方 Valkey 测试](https://github.com/valkey-io/valkey/blob/8.1.12/tests/unit/type/zset.tcl)
+
+<a id="first-to-score"></a>
+
+## 第五名同分，怎样把奖励发给最先达到最终积分的人？
+
+**解决什么业务问题？** 前四人依次得 150、140、130、120 分。剩下三人同为 100 分，只剩一个名额。活动事先公布同分先达者优先。9 最早参赛，但只拿到 20 分，后来才补齐。消息倒序投递时也要把第五席给 8。
+
+| 权威流水号 | 会员 | 本次加分 | 累计 |
+| --- | --- | --- | --- |
+| 5 | 9 | 20 | 20 |
+| 6 | 8 | 100 | 100 |
+| 7 | 10 | 100 | 100 |
+| 8 | 9 | 80 | 100 |
+
+**建议怎么使用？** 只适用于全员参评、每次严格加正整数分、有全期唯一且代表业务先后的连续序号的活动。每人最后一次加分正好是首次达到其最终分数的时刻。先按总分降序，同分才按该序号升序。推荐保留全组一起核对。若承诺并列全发或按数字编号决胜，沿用[原确认规则](#award-confirmation)。有扣分、撤销、并列时刻或跨分区无统一先后时，先明确裁决依据，不能直接套用最后一次加分。仅有 Redis 最终分数无法推回达分时刻。
+
+### 接入和重试
+
+1. 沿用[封榜服务](settlement.py)的 `setup`、`write` 和 `score`。每期不超过 100 人、1000 条正整数加分，个人累计小于 2 的 53 次方。以租户、活动、期次和序号识别重放，同号改值拒绝。计分服务独立给出截止序号和应到人数。真实业务必须事先固定政策，不能看到结果后选规则。
+2. 在 `write(path)` 事务内，用 `seal_arrival(db, rule, through)` 替代普通的 `seal`。例如 `Rule(tenant=7, activity=41, period=1, version=3, expected=7, k=5, mode="fixed", budget=5)`，截止为 8。缺号、多号或人数不符先停。原来已封的普通榜不能改用先达分规则。
+3. 运营预览调用 `prepare(path, cmd, rule.scope)`。Redis [只读脚本](cutoff.lua)取齐分界组，再由 [arrival.py](arrival.py) 根据 SQLite 封存的流水复算总分和达分序号。两边核对后才截固定席位。不要直接把 [award.preview](award.py) 的数字 ID 顺序交给运营。六席时 8 和 10 占第五、第六席，比赛名次同为第五。
+4. 审核通过后调用 `approve(path, reviewed, request, reviewer)`。审批绑定规则、截止、候选及每人总分与达分序号。按原审批号 `publish(path, cmd, rule.scope, request)`，资格在同一 SQLite 事务中提交。未提交时缺榜可重建，同版本异分先隔离。已经提交时按原决定查回执。遇写锁忙先回退再查原号。
+5. 需要逐人入账时接[积分任务](wallet.py)的 `pay_round`，连接和余额前提沿用[全榜钱包](#points-wallet)。PostgreSQL 保存审批号、决定摘要和奖励分值。不同名单不可接手原计划。每位入围者各有一笔 100 分的奖励流水与余额更新，和比赛得分分开。中断后按原号重查，流水与余额不符先人工核对。
+
+### 复现与结果核对
+
+从仓库根目录运行。第一条运行到资格，第二条包含资格并另起本机 PostgreSQL。依赖 Python 3.11 以上（含 SQLite）、POSIX shell、curl、tar、make 和 C 工具链。第二条另需非 root 用户、pip、unzip、支持 xz 的 tar 及[积分库运行条件](#points-wallet)。
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet
+```
+
+本轮使用[脚本](verify.sh)的预置程序入口。下列环境变量分别指向 Redis 的两个可执行文件、内含 `bin/initdb` 和 `bin/postgres` 的 PostgreSQL 目录、装有 psycopg 的隔离目录。脚本只连接自建的回环实例。
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis "$SERVER" "$CLI"
+LAB_AWARD_PG="$PG_ROOT" LAB_AWARD_DRIVER="$DRIVER" \
+  sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet "$SERVER" "$CLI"
+```
+
+2026-12-23 在 macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8 和 psycopg 3.3.2 上联调。[资格断言](verify_arrival.py)连续三次一致，[发分断言](verify_wallet.py)使用租户 9 的独立样本。关键输出如下。
+
+```text
+CHECK gap/conflict/late/policy_change=blocked replay=once
+CHECK raw=9 numeric=10 first=8 reached=8@6,10@7,9@8
+CHECK same_scores_changed_winner=10 same_seats_changed_history=blocked
+CHECK cache_conflict=blocked exit73=0/0 concurrent=1/5 replay_without_cache=1/5
+CHECK seats [(1, '31', 150, 1), (2, '22', 140, 2), (3, '20', 130, 3), (4, '18', 120, 4), (5, '8', 100, 5)]
+CHECK six_seats=8,10 ranks=5,5
+CHECK arrival exit74=4/400 changed_fifth=blocked two_workers_added=1 replay=0
+CHECK arrival balances [('10', 0), ('18', 100), ('20', 100), ('22', 100), ('31', 100), ('8', 100), ('9', 0)]
+```
+
+- SQLite 在写第一行资格时子进程退出 73，重开后发布和席位均为零。并发重试后是一份回执和五席。互换第 6、7 号的独立样本最终分数完全相同，却会选中 10。它不能替换原审批。
+- PostgreSQL 在第四人到账后子进程退出 74，余额共 400 分。此时 Redis 已停。把另一份同号异名单送来被拒，两个任务按原名单只补一人，重跑新增零笔。下面的查询可在隔离实例清理前核对，第五条应为会员 8、席位 5、名次 5、奖励 100 分。
+
+```sql
+SELECT member, seat, competition_rank, points FROM prize_credit
+WHERE tenant=9 AND activity=41 AND period=1 ORDER BY seat;
+SELECT member, balance FROM prize_account WHERE tenant=9 ORDER BY member;
+```
+
+仅实测合成流水、审批和专用零余额积分账户。未验证权威序号本身是否真实、负向调整、先筛资格再按先达分排序、Valkey 的先达分路径、跨库同时回档或第三方发放。仅凭序号连续不能识别在入库前就被整体换序的来源。
+
+参考 [Redis 同分顺序](https://redis.io/docs/latest/commands/zrange/)、[7.4.12 官方测试](https://raw.githubusercontent.com/redis/redis/7.4.12/tests/unit/type/zset.tcl)、[只读脚本](https://redis.io/docs/latest/commands/eval_ro/)、[SQLite 写事务](https://www.sqlite.org/lang_transaction.html)、[PostgreSQL 冲突处理](https://www.postgresql.org/docs/17/sql-insert.html)、[17.8 官方回归](https://raw.githubusercontent.com/postgres/postgres/REL_17_8/src/test/regress/sql/insert_conflict.sql)与[驱动事务](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)。
 
 <a id="points-wallet"></a>
 ## 已发布的排行榜怎样逐人发积分，宕机后怎样补齐？

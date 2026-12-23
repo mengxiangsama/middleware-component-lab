@@ -17406,5 +17406,102 @@
     "index_cues": ["首页时间戳秒毫秒改版混算"],
     "scenarios": ["visit-pv-uv"],
     "evidence": ["labs/mysql-visit-epoch-units/README.md", "labs/mysql-visit-epoch-units/normalize.sql", "labs/mysql-visit-epoch-units/verify.py"]
+  },
+  {
+    "question": "榜单固定五席，最后三个人都是 100 分。规则是先达到最终积分者优先，为什么把最先参赛的 9 选进去了？",
+    "index_cues": [
+      "排行榜同分先达到最终积分拿第五席"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify.sh"
+    ]
+  },
+  {
+    "question": "八条积分通知齐了，却缺第六号、第七号重复，消息还是倒序到的。能按到达顺序封榜吗？",
+    "index_cues": [
+      "先达分封榜通知乱序缺号被重放凑齐"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify.sh"
+    ]
+  },
+  {
+    "question": "同分前三人分数没动，只把两条加分流水调换了顺序，之前审核的第五名还能照发吗？",
+    "index_cues": [
+      "排行榜最终分数相同却调换达分先后"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify.sh"
+    ]
+  },
+  {
+    "question": "活动奖项写完第一个席位就退出了，Redis 榜也可能丢失，两个任务重发会多一份资格吗？",
+    "index_cues": [
+      "先达分名单首行退出并发补发资格"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify.sh"
+    ]
+  },
+  {
+    "question": "按达分先后定第五席，前四个人已领到积分。两个任务补最后一人时，有一份同分榜却换了人怎么办？",
+    "index_cues": [
+      "同分先达者发奖到第四人后换人补发"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/arrival.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify.sh",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py"
+    ]
+  },
+  {
+    "question": "排行榜有扣分和重新达标，只有最后的 Redis 分数，可以还原第一次和最后一次达标时间并直接发奖吗？",
+    "index_cues": [
+      "仅靠最终积分还原扣分前后两次达分时间并发奖"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "排行榜同分先达到最终积分拿第五席"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]

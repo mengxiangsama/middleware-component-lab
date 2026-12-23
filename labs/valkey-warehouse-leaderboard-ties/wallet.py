@@ -7,6 +7,7 @@ import sqlite3
 
 from psycopg.pq import TransactionStatus
 
+from arrival import ArrivalApproval, POLICY as ARRIVAL
 from award import Rejected, receipt
 from filtered import FilteredApproval
 from settlement import frozen
@@ -50,6 +51,9 @@ def released(path, scope, request):
         if isinstance(approved, FilteredApproval):
             # Pin the whole decision without copying non-winners into the wallet.
             identity = "roster-v1:" + sha256(identity.encode()).hexdigest()
+        elif isinstance(approved, ArrivalApproval):
+            # Retain the decision identity without copying the full roster into the wallet.
+            identity = ARRIVAL + ":" + sha256(identity.encode()).hexdigest()
         manifest = json.dumps([request, identity, POINTS], separators=(",", ":"))
         return manifest, prizes
 

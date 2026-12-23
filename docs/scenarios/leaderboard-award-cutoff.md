@@ -8,6 +8,7 @@
 | --- | --- |
 | 第五名并列都入围 | 名次等于严格高分人数加一，9 和 10 都是第五。六人需要六个名额，只有五个就停止确认，交运营处理。 |
 | 必须固定五席 | 示例按分数降序，同分时按数值 ID 降序，10 获得第五席。只在活动已约定这种规则时使用，其他规则需要对应的排序数据。 |
+| 同分时先达到最终分数的人优先 | 用[权威流水定先后](#first-to-score)。适合只有正加分的全员榜，不能只看首次参与或消息到达时间。 |
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
 | 只有名册中的会员才能参评 | [先核对成绩和资格，再定席位](#filtered-release)。先取全榜前几名再剔除不合格者，可能漏掉应入围者。 |
 | 结榜后要阻止迟到加分，审批后还要能恢复 | [封榜流水与审批记录](#durable-closure)锁定整期原始依据。适合人数有限、能提供独立截止序号的活动。 |
@@ -43,6 +44,16 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 3. 资格任务按租户、活动、期次和审批请求号重试。审批后缓存丢失，从原冻结版恢复。资格已提交则直接查回执。[中断与竞争测试](../../labs/valkey-warehouse-leaderboard-ties/verify_settlement.py)覆盖审批后退出、写首行退出、提交后退出和并发审批。
 
 从仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis` 或将最后一个参数换成 `valkey`，依赖见上文。[2026-12-18 查账 SQL 和输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#durable-closure)分别联调 Redis 7.4.12 或 Valkey 8.1.12 与 SQLite 3.50.4，第一期审批后为 0 条资格，发布成功为 6 条，固定席位的第二期为 5 条。封榜输入与审核者为合成数据，未接外部审批、鉴权和实际发奖，不能证明上游没有同时漏报流水与截止序号。
+
+<a id="first-to-score"></a>
+
+## 最先参赛的人和最先到 100 分的人不同，最后一席给谁？
+
+**看活动承诺。** 前四人都超过 100 分。9 先拿 20 分，8 和 10 相继到 100 分，最后 9 才补足。Redis 原始逆序会选 9，按数字编号会选 10，按先达分规则应选 8。若承诺并列都发就要七个名额。不能为省预算临时改规则。
+
+**固定名额、全员参评且只有正加分时**，用[封榜服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)的 `seal_arrival` 核对权威连续序号与截止。Redis 一次取全分界组，[先达分规则](../../labs/valkey-warehouse-leaderboard-ties/arrival.py)按总分降序、同分按最后一次加分的业务序号升序。SQLite 保存审批与唯一席位，PostgreSQL [逐人入账](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)。消息先到不代表先达分。有扣分或只有最终分数时缺少裁决依据，不能这样推断。
+
+[运行、SQL 与实测结果](../../labs/valkey-warehouse-leaderboard-ties/README.md#first-to-score) · [资格重试](../../labs/valkey-warehouse-leaderboard-ties/verify_arrival.py) · [发到第四人后恢复](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。从仓库根执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet`。2026-12-23 在 macOS arm64 联调 Redis 7.4.12、SQLite 3.50.4 与 PostgreSQL 17.8，原始积分相同但换了获奖者的计划被拒。两个执行者只补 8 的 100 分，9 和 10 的余额仍为零。仅验合成输入和本地专户，未接实际积分平台或负向调整。
 
 <a id="points-wallet"></a>
 ## 排行榜的奖励积分发到一半，重跑怎样避免漏发或重复入账？

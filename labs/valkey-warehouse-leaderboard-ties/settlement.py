@@ -9,8 +9,9 @@ import json
 import re
 import sqlite3
 
-from award import Approval, MAX_CANDIDATES, Rejected, Rule, confirm, initialize, preview, receipt
+from award import Approval, MAX_CANDIDATES, Rejected, Rule, confirm, initialize, receipt
 from filtered import FilteredApproval, from_manifests, prepare_filtered, roster
+from arrival import POLICY as ARRIVAL, encode_arrival, from_journal
 
 
 MAX_EVENTS = 1000
@@ -145,6 +146,11 @@ def seal(db, rule, through):
     return _seal(db, rule, through, encode(rule))
 
 
+def seal_arrival(db, rule, through):
+    """All members compete. The trusted scoring sequence breaks ties for fixed seats."""
+    return _seal(db, rule, through, encode_arrival(rule))
+
+
 def encode_filtered(rule, minimum, eligible):
     return json.dumps({"type": "roster-v1", "rule": astuple(rule), "minimum": minimum,
                        "eligible": roster(minimum, eligible)}, separators=(",", ":"))
@@ -197,6 +203,13 @@ def frozen(db, scope):
     policy = json.loads(row[0])
     scores = tuple(tuple(pair) for pair in json.loads(row[2]))
     if isinstance(policy, dict):
+        if policy.get("type") == ARRIVAL:
+            if set(policy) != {"type", "rule"} or not 1 <= row[1] <= MAX_EVENTS:
+                raise Rejected("invalid arrival policy")
+            events = db.execute("""SELECT seq,member,points FROM score_event
+                                   WHERE tenant=? AND activity=? AND period=? ORDER BY seq LIMIT ?""",
+                                (*scope, MAX_EVENTS + 1)).fetchall()
+            return from_journal(scope, policy, row[0], row[1], scores, events), scores
         if (set(policy) != {"type", "rule", "minimum", "eligible"}
                 or policy["type"] != "roster-v1"):
             raise Rejected("invalid roster policy")
@@ -224,7 +237,7 @@ def prepare(path, cmd, scope):
     state = cmd("EVAL", MATERIALIZE, "1", expected.rule.key, *args)
     if state not in ("same", "built"):
         raise Rejected("cache differs")
-    actual = preview(cmd, expected.rule)
+    actual = expected.refresh(cmd)
     if actual.payload() != expected.payload():
         raise Rejected("cutoff differs")
     return actual
