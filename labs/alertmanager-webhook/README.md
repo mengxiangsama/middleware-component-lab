@@ -234,3 +234,19 @@ python3 -B labs/alertmanager-webhook/verify_watchdog.py --receiver-restart
 [探测与保留回执](watchdog_tickets.py) · [演练配置/流程](verify_watchdog.py) · [Alertmanager Webhook 配置](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [SQLite 建表](https://sqlite.org/lang_createtable.html)。生产接入要保留数据库及其回执，并确保只有当前负责的接收端能结单；本例不处理两个进程同时写、旧实例继续运行或多台机器时钟，启动标识也不是对外认证凭证。
 
 2026-12-23，托管 Debian 13 x86_64、CPython 3.12.16／SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。真实抓取和 Webhook；在同一 HTTP 服务内替换工单处理器、重新打开 SQLite 来模拟接收端重启。重开后未过期的旧 200 与旧 `resolved` 都不能关单；新探测 200 只关一次；重放已记账的 `firing` 不再开单，后续真实故障仍开新单。未验证接收进程硬停、持久卷、生产接入或实际下单。
+
+<a id="watchdog-worker-hard-stop"></a>
+
+### 工单 Worker 强停，必须重新探测还是可以继续关单？
+
+**如果关单记录没提交，就重新探测。** 有效期未过也不能让已退出进程的 200 决定新进程里的工单。若关闭状态已经提交到 SQLite，新进程直接读到关闭，不需要重关、不因已记账的触发通知重开。
+
+沿用上节的规则与工单表。测试把 [Tickets](watchdog_tickets.py) 放在独立 Python 进程，回环 Webhook 保持运行，收到 Prometheus → Alertmanager 通知时等 Worker 写入回执后才返回。关单探测只走内部 Worker 接口，不允许在 Webhook 正文里提供。进程退出后重开原库、用新的启动标识发探测，只处理仍开放且目标匹配的工单。不要把进程重启与数据库恢复旧备份混为一谈；后者需要另行对账。
+
+```sh
+python3 -B labs/alertmanager-webhook/verify_watchdog.py --worker-hard-stop
+```
+
+2026-12-23，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16／SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。第一次 SIGKILL 发生在真实回环 HTTP 200 已收到但尚未调用关单写入时；目标重新变成 503，工单 1 仍开着，旧 200 与旧 resolved 均不能关闭。新探测返回 200 后关单一次；提交后第二次 SIGKILL，重开库仍是已关闭。重放已记账的 firing 不重开；真实复发产生工单 2，旧 resolved 和旧探测不能关闭它。
+
+只强停工单 Worker，不强停 HTTP Webhook、不在 SQLite 写事务中途注入掉电，也没有打开两个写 Worker。未验真实工单平台、存储损毁、跨机时钟、主备重叠或故障期间外部通知送达。[SQLite 事务提交](https://www.sqlite.org/atomiccommit.html) · [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [Python 独立进程启动](https://docs.python.org/3/library/multiprocessing.html#the-spawn-and-forkserver-start-methods)。

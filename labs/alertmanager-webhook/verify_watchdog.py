@@ -3,6 +3,7 @@
 from contextlib import contextmanager, ExitStack
 from http.server import ThreadingHTTPServer
 import json
+import multiprocessing
 from pathlib import Path
 import shutil
 import socket
@@ -82,7 +83,66 @@ class Receiver:
                     self.last is not None and time.monotonic() - self.last <= self.grace)
 
 
-def verify(work, closure=False, restart=False):
+def ticket_worker(pipe, path, target):
+    with pipe:
+        tickets = Tickets(path, target)
+        pipe.send(True)
+        while True:
+            try:
+                method, args = pipe.recv()
+            except EOFError:
+                return
+            if method not in {"receipt", "begin_probe", "accept_probe", "rows"}:
+                raise ValueError(method)
+            pipe.send(getattr(tickets, method)(*args))
+
+
+class TicketProcess:
+    """Only the ticket worker is replaced; the loopback webhook stays up."""
+    def __init__(self, stack, path, target):
+        ctx = multiprocessing.get_context("spawn")
+        self.rpc_lock = threading.Lock()
+        self.pipe, child = ctx.Pipe()
+        self.process = ctx.Process(target=ticket_worker, args=(child, path, target))
+        self.process.start()
+        child.close()
+        stack.callback(self.stop)
+        assert self.reply() is True
+
+    def reply(self):
+        if not self.pipe.poll(3):
+            raise TimeoutError("ticket worker did not reply")
+        return self.pipe.recv()
+
+    def __getattr__(self, method):
+        if method not in {"receipt", "begin_probe", "accept_probe", "rows"}:
+            raise AttributeError(method)
+
+        def call(*args):
+            with self.rpc_lock:
+                self.pipe.send((method, args))
+                return self.reply()
+
+        return call
+
+    def stop(self):
+        if self.pipe.closed:
+            return
+        self.pipe.close()
+        if self.process.is_alive():
+            self.process.kill()
+        self.process.join(3)
+        assert not self.process.is_alive()
+        self.process.close()
+
+    def hard_stop(self):
+        self.process.kill()
+        self.process.join(3)
+        assert self.process.exitcode == -9
+        self.stop()
+
+
+def verify(work, closure=False, restart=False, hard_stop=False):
     receiver = Receiver(grace=12 if closure else 7)
     bad = threading.Event()
     bad.set()
@@ -114,8 +174,12 @@ def verify(work, closure=False, restart=False):
     with ExitStack() as stack:
         orders = stack.enter_context(endpoint(Orders))
         hook = stack.enter_context(endpoint(Webhook))
+        def open_tickets():
+            path = work / "tickets.sqlite"
+            return TicketProcess(stack, path, orders) if hard_stop else Tickets(path, orders)
+
         if closure:
-            receiver.tickets = Tickets(work / 'tickets.sqlite', orders)
+            receiver.tickets = open_tickets()
         opener = build_opener(ProxyHandler({}))
 
         def scrape_status():
@@ -222,7 +286,10 @@ receivers:
                 bad.set()
                 assert scrape_status() == 503
                 with receiver.lock:
-                    receiver.tickets = Tickets(work / "tickets.sqlite", orders)
+                    if hard_stop:
+                        receiver.tickets.hard_stop()
+                        print("old ticket worker exited with SIGKILL before proof commit", flush=True)
+                    receiver.tickets = open_tickets()
                     assert receiver.tickets.rows() == [(1,0)]
                     original_firing = receiver.firing_orders[0]
                     receiver.tickets.receipt(old, time.monotonic())
@@ -237,6 +304,13 @@ receivers:
                 assert status == 200
             assert receiver.tickets.accept_probe(probe, orders, status)
             assert not receiver.tickets.accept_probe(probe, orders, status)
+            if hard_stop:
+                with receiver.lock:
+                    receiver.tickets.hard_stop()
+                    receiver.tickets = open_tickets()
+                    assert receiver.tickets.rows() == [(1,1)]
+                    assert not receiver.tickets.accept_probe(probe, orders, status)
+                print("second SIGKILL after proof commit: ticket 1 remains closed", flush=True)
             if restart:
                 receiver.tickets.receipt(original_firing, time.monotonic())
                 assert receiver.tickets.rows() == [(1,1)], "persisted firing receipt should suppress reopen"
@@ -255,15 +329,17 @@ receivers:
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without optimization; assertions required")
-    if sys.argv[1:] not in ([], ["--closure"], ["--receiver-restart"]):
-        raise SystemExit("usage: verify_watchdog.py [--closure | --receiver-restart]")
+    if sys.argv[1:] not in ([], ["--closure"], ["--receiver-restart"], ["--worker-hard-stop"]):
+        raise SystemExit("usage: verify_watchdog.py [--closure | --receiver-restart | --worker-hard-stop]")
     for binary in ("prometheus", "promtool", "alertmanager", "amtool"):
         if shutil.which(binary) is None:
             raise SystemExit(f"missing {binary} in PATH")
     with tempfile.TemporaryDirectory(prefix="orders-watchdog-") as root:
         directory = Path(root)
         try:
-            verify(directory, closure=bool(sys.argv[1:]), restart=sys.argv[1:] == ["--receiver-restart"])
+            hard_stop = sys.argv[1:] == ["--worker-hard-stop"]
+            verify(directory, closure=bool(sys.argv[1:]),
+                   restart=hard_stop or sys.argv[1:] == ["--receiver-restart"], hard_stop=hard_stop)
         except Exception:
             for log in sorted(directory.glob("*.log")):
                 print(log.name, log.read_text(errors="replace")[-2400:])

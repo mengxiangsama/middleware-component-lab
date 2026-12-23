@@ -184,3 +184,5 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 不能。数据库保留工单和告警回执，重启后的探测要重新发。启动标识不同就先拒绝旧结果，即使工单没变、看起来也没超时。新探测仍需同一工单、同一目标、最新成功，且只关一次。旧 `firing` 已记账则不重复开单，真正复发照常开新单。
 
 [接入与运行](../../labs/alertmanager-webhook/README.md#watchdog-receiver-boot) · [探测与 SQLite 回执](../../labs/alertmanager-webhook/watchdog_tickets.py) · [演练](../../labs/alertmanager-webhook/verify_watchdog.py)。真实监控抓取及通知，替换工单处理器模拟重启；不等同于接收端硬停恢复或生产工单平台验证。
+
+若 Webhook 与写工单的 Worker 分开部署，保持接收端在运行，也要验证只重启 Worker 的情况。[真正强停 Worker 后重开同一个 SQLite 库](../../labs/alertmanager-webhook/README.md#watchdog-worker-hard-stop)：探测返回后、结果写库前被强停，旧 200 不能关单；在新 Worker 完成关单后再强停，已提交的关闭状态保留。只验证同机进程故障，不是整条接收服务掉电或跨机容灾。

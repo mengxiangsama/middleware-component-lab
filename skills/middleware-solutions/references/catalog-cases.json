@@ -16837,5 +16837,20 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "订单告警的工单 Worker 强停重开后，旧探测 200 能关单吗？已提交的关单在第二次重启后还有效吗？",
+    "index_cues": [
+      "工单Worker强停后旧200不能关单",
+      "关单提交后Worker强停保持关闭"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/verify_watchdog.py",
+      "labs/alertmanager-webhook/watchdog_tickets.py"
+    ]
   }
 ]
