@@ -93,3 +93,9 @@
 - 只问一单是否已入账，查[奖励流水](../../labs/nats-jetstream-sqlite/reward.go)。有可信的单批独占区间，只核对业务字段，可沿用[应奖清单](#reward-manifest)。必须核实每条发布的批号时，用[带批号的发布与校验](../../labs/nats-jetstream-sqlite/batch.go)，代价是约束发布头和批次范围。多批合法交错不能套用。
 - 发布端把批号和批内发布号组合去重，重试保持不变。核账端从完整区间读回每条 `Reward-Batch`，缺失、重复或混批就停止。要跨保留期复核，用 [V2 归档与独立回执](../../labs/nats-jetstream-sqlite/archive.go)逐条保留批号，旧 V1 无法补证。先查支付底单和原回执，不能靠缩小范围、自动补发或冲正消除差异。
 - [命令与实测](../../labs/nats-jetstream-sqlite/README.md#reward-batch) · [混批、重试和删流断言](../../labs/nats-jetstream-sqlite/batch_test.go)。2026-12-22，macOS arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、SQLite 3.51.1。混合区间被拒绝，另行纠正并重放后仍只有 100 分。删除临时流后仍能区分本批未见与已发未入账。只验证发布者声明，未验证其身份、真实封账或跨机恢复。
+
+<a id="rocketmq-first-offset"></a>
+
+## 新 RocketMQ 组配了 LAST，为什么还是收到旧的支付单？
+
+在本机 RocketMQ 5.3.4 Remoting 下，新组可能拿到 Broker 返回的 0，LAST 也读到队列中的旧支付单。在线发放先核对服务允许的开始范围，补历史用隔离的对账组；已有组改 FIRST 不会覆盖已存位点。[实测、接入和可用边界](../../labs/rocketmq-consumer-start/README.md) · [客户端与 Broker 位点核对](../../labs/rocketmq-consumer-start/StartOffsets.java)。未连接真实支付、积分落库或云版 RocketMQ。

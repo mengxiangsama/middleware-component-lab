@@ -18656,5 +18656,18 @@
         "inventory-read-availability"
       ]
     }
+  },
+  {
+    "question": "RocketMQ 同一 Topic 新消费组配 LAST 为什么还读旧支付单，现有组改 FIRST 会不会补历史？",
+    "index_cues": [
+      "RocketMQ新消费组LAST仍读旧支付消息已有组FIRST不重放"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/rocketmq-consumer-start/README.md",
+      "labs/rocketmq-consumer-start/StartOffsets.java"
+    ]
   }
 ]

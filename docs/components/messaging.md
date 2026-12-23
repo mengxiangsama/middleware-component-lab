@@ -346,3 +346,5 @@ Mosquitto 提供 MQTT 发布订阅。设备端通过 Paho 用固定 Client ID �
 索引 Worker 共用共享订阅组，监控保留普通订阅。[共享发货事件](../../labs/mosquitto-shared-shipment-indexers/README.md)对照两种接收与成员退出后的真实 MQTT 投递。
 
 [Redis Stream 多消费组确认和清理](../scenarios/shipment-outbox-event.md#redis-all-groups-ack)：仓库确认后计费仍能消费，按组落库才确认。
+
+[RocketMQ 新组和既有组的消费起点](../scenarios/paid-order-reward.md#rocketmq-first-offset)：LAST 不能保证不读历史，FIRST 不等于重置已提交的位点。
