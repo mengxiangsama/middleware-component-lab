@@ -17907,5 +17907,86 @@
       "labs/canal-shipment-row-image/InspectShipment.java",
       "labs/canal-shipment-row-image/verification.md"
     ]
+  },
+  {
+    "question": "印尼语活动文案试渲染正常，用户怎么会看到 hingga null？",
+    "index_cues": [
+      "活动截止时间缺失显示null"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
+  },
+  {
+    "question": "活动开始时间粘贴了不换行空格，isBlank 明明是 false，能展示吗？",
+    "index_cues": [
+      "活动开始时间只有不换行空格"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
+  },
+  {
+    "question": "活动截止参数只有零宽字符，详情和横幅要一起撤吗？",
+    "index_cues": [
+      "活动时窗只剩方向标记或零宽空格"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
+  },
+  {
+    "question": "本地化时间里有窄空格，活动还差零元时会被隐藏吗？",
+    "index_cues": [
+      "活动时间含窄空格且真实剩余零元"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
+  },
+  {
+    "question": "同一个用户请求补回活动时间，文案换过参数顺序，要重新发布吗？",
+    "index_cues": [
+      "活动文案重排后补齐时窗恢复展示"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java"
+    ]
+  },
+  {
+    "question": "空映射返回后真机已撤掉上个活动横幅，且能保证迟到响应不会盖回去吗？",
+    "index_cues": [
+      "活动提示真机跨页清空与过期响应隔离"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "活动截止时间缺失显示null"
+      ],
+      "scenarios": [
+        "localized-promotion-template"
+      ]
+    }
   }
 ]

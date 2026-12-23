@@ -15,6 +15,14 @@
 
 运行 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`。2026-12-14 用 JDK 17.0.16、21.0.5 实测八类坏更新保留旧版、合法重排和 US 与 id-ID 格式差异。此命令仅验证本地渲染。
 
+<a id="request-window"></a>
+
+## 活动模板验过了，为什么有人的截止时间显示 null？
+
+**先查实际请求的开始和结束文本。** 对必须展示完整时窗的活动，模板里的槽位齐全，仍可能收到空参数。页面组装时使用 [Templates.render](../../labs/jdk-localized-template-reload/Verify.java)，缺任何一端就返回空映射，调用方应同时清掉横幅和详情。补齐后按当前模板重试。只影响这次请求，无需重发配置。若业务允许长期有效，请另设已审核的无截止文案。
+
+[复现与核对](../../labs/jdk-localized-template-reload/README.md#request-window)用 `java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java`。2026-12-23，macOS arm64，OpenJDK 17.0.16、21.0.5 均实测原顺序和重排后各 14 种缺失输入，检查 `notices=0 retry=0 recovered=2`。仅验 Java 返回值，未验页面清除或 Nacos 联调。
+
 <a id="request-amount"></a>
 
 ## 剩余消费金额只有 0.004，活动提示却显示还差零

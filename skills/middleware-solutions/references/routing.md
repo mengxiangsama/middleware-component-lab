@@ -215,6 +215,7 @@
 | 下架发布断线，重复确认却仍在售，或库存消息同号异内容 | [发布断线与下架纠正](../../../docs/scenarios/stock-display-out-of-order.md#stock-publish-tcp) | 核对流中原文和待发记录。冲突先暂停，重验主库后升版，原冲突需另行裁决。 |
 | 商品总库存还在但一仓字段丢失、合计不符、回源反复落后，缺行算不算零 | [固定两仓校验和并发修复](../../../docs/scenarios/stock-display-out-of-order.md#warehouse-repair) | 只校验已知两仓的展示量。区分[跨仓调拨](../../../docs/scenarios/stock-display-out-of-order.md#warehouse-transfer)、旧快照回档与结算扣减。动态仓集合切换无实测。 |
 | 商品下架后，迟到的库存消息又显示可售 | [库存展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md) | 商品展示缓存不能代替 MySQL 结算；若是两个买家抢最后一件，改查下单事务。 |
+| 活动时间显示 null、起止字段只有不换行空格 | [活动请求时窗](../../../docs/scenarios/localized-promotion-template.md#request-window) | 先查实际请求。若每次都漏槽位再查语言包。 |
 | 活动还差 0.004，为什么印尼语显示还差零，重发配置有用吗 | [请求金额和两位小数](../../../docs/scenarios/localized-promotion-template.md#request-amount) | 先看剩余金额原值和合法精度。区别于所有用户都漏了占位符、卡价入库时丢精度。不能据此判定发奖资格。 |
 | 活动文案在服务重启后退回旧版，或配置文件替换时进程中断 | [正式快照和跨 JVM 恢复](../../../docs/scenarios/localized-promotion-template.md#nacos-restart) | 先问本机正式文件能否保留。远端重发旧版和本地恢复旧备份的结果不同。单机文件锁不能协调跨机写入。 |
 | Nacos 活动提示已发布，横幅和详情仍是旧版，重订阅会回退吗 | [语言包整体验证与本地版本](../../../docs/scenarios/localized-promotion-template.md#nacos-listener) | 核对剩余金额和两个键。新订阅没有历史时不能靠本地序号防倒退。若问的是拣货中的仓区额度，查[配额版本](../../../docs/scenarios/warehouse-quota-reload.md)。 |

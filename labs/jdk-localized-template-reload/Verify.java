@@ -52,10 +52,18 @@ public final class Verify {
             return amount != null && (amount.scale() <= 2 || amount.stripTrailingZeros().scale() <= 2);
         }
 
+        // Standalone spaces and directional marks are not a time. Preserve them inside labels.
+        private static boolean hasTimeText(String text) {
+            return text != null && text.codePoints().anyMatch(c ->
+                    !Character.isWhitespace(c) && !Character.isSpaceChar(c)
+                            && Character.getType(c) != Character.FORMAT);
+        }
+
         Map<String, String> render(Notice notice) {
             var version = active.get();
             if (version == null) throw new IllegalStateException("no validated templates");
-            if (!fitsDisplay(notice.minimum()) || !fitsDisplay(notice.remaining())) {
+            if (notice == null || !hasTimeText(notice.start()) || !hasTimeText(notice.end())
+                    || !fitsDisplay(notice.minimum()) || !fitsDisplay(notice.remaining())) {
                 return Map.of(); // Withhold both notices for this request only.
             }
             return Map.of("banner", renderOne(version.get("banner"), notice), "detail", renderOne(version.get("detail"), notice));
@@ -127,6 +135,31 @@ public final class Verify {
         }
     }
 
+    private static void checkRequestWindow(Templates templates, Map<String, String> before) {
+        var absent = new Notice(PROBE.start(), null, PROBE.minimum(), PROBE.remaining());
+        check(renderOne(GOOD, absent).contains("hingga null"), "null end control");
+        check(!"\u00a0".isBlank(), "no-break space control");
+        int rejected = 0;
+        for (String missing : new String[]{null, "", " \t", "\u00a0", "\u202f", "\u200b", " \u200e\u00a0"}) {
+            var noStart = new Notice(missing, PROBE.end(), PROBE.minimum(), PROBE.remaining());
+            var noEnd = new Notice(PROBE.start(), missing, PROBE.minimum(), PROBE.remaining());
+            for (Notice request : List.of(noStart, noEnd)) {
+                check(templates.render(request).isEmpty(), "incomplete time window exposed");
+                check(templates.render(request).isEmpty(), "retry exposed incomplete window");
+                check(templates.render(PROBE).equals(before), "valid request did not recover");
+                rejected++;
+            }
+        }
+        check(templates.render(null).isEmpty(), "absent notice");
+        var localized = new Notice("09:00\u202fAM", "06:00\u202fPM", PROBE.minimum(), BigDecimal.ZERO);
+        var pair = templates.render(localized);
+        check(pair.size() == 2 && pair.values().stream().allMatch(text ->
+                text.contains(localized.start()) && text.contains(localized.end()) && text.contains("0,00")),
+                "valid localized time or actual zero lost");
+        System.out.println("CHECK raw_end=null incomplete=" + rejected
+                + " notices=0 retry=0 recovered=" + pair.size());
+    }
+
     private static void checkRequestAmounts(Templates templates, Map<String, String> before) {
         for (String raw : List.of("0.004", "0.006")) {
             var order = new Notice("09:00", "18:00", PROBE.minimum(), new BigDecimal(raw));
@@ -162,6 +195,7 @@ public final class Verify {
             check(usingDefault.contains("1,234.50") && usingDefault.contains("12.34"), "default locale control");
 
             checkRequestAmounts(templates, active);
+            checkRequestWindow(templates, active);
             reject(templates, bundle(REORDERED, "Minimum {}"), active);
             String missing = "Dari {0} hingga {1}; minimum {2" + N + "}";
             check(new MessageFormat(missing, ID).format(PROBE.arguments()).endsWith("1.234,50"), "valid missing control");
@@ -175,6 +209,7 @@ public final class Verify {
             reject(templates, bundle(GOOD, GOOD) + "revision=7", active);
             templates.apply(bundle(REORDERED, GOOD));
             var reordered = templates.render(PROBE);
+            checkRequestWindow(templates, reordered);
             check(reordered.equals(Map.of("banner",
                     "Sisa 12,34; minimum 1.234,50; 14/12 18:00 akhir, 14/12 09:00 awal",
                     "detail", goodMessage)), "legitimate reorder");

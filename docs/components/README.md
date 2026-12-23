@@ -277,7 +277,7 @@
 | [Python Counter](data-pipelines.md#python-counter) | 保留分组统计的正负差。**本机实测** · [仓库盘盈盘亏](../../labs/python-counter-inventory-balance/README.md)。 |
 | [Python csv](data-pipelines.md#python-csv) | CSV 表头、行宽和父子明细合同。**本机实测** · [发货批次校验](../../labs/python-csv-shipment-schema-gate/README.md)。 |
 | [Python gzip](data-pipelines.md#python-gzip) | 流式压缩、可控头和 CRC 校验。**本机实测** · [复现发货 CSV 压缩摘要](../../labs/python-reproducible-gzip-export/README.md)。 |
-| [JDK Properties](data-pipelines.md#jdk-properties) | 按明确字符集读取配置并处理文件头。**本机实测** · [中文面单配置](../../labs/jdk-properties-shipment-charset/README.md)。 |
+| [JDK Properties](data-pipelines.md#jdk-properties) | 按明确字符集读取配置并处理文件头。**本机实测** · [中文面单配置](../../labs/jdk-properties-shipment-charset/README.md) · [活动模板与请求时窗](../scenarios/localized-promotion-template.md#request-window) |
 | [Python ElementTree](data-pipelines.md#python-elementtree) | XML 流式事件、移除完成节点。**本机实测** · [发货 XML 整批验收](../../labs/python-elementtree-shipment-detach/README.md)。 |
 | [Java StAX](data-pipelines.md#java-stax) | XML 流式读取、文本节点和命名空间。**本机实测** · [运单文本完整性](../../labs/jdk-stax-shipment-tracking/README.md)。 |
 | [JDK ZIP](data-pipelines.md#jdk-zip) | 归档结构及逐表业务核对。**本机实测** · [发货 ZIP 尾部截断](../../labs/jdk-shipment-zip-directory/README.md)。 |

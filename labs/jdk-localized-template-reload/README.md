@@ -2,7 +2,7 @@
 
 **解决什么问题？** 活动文案改完后，印尼语提示出现 `{}`，漏掉“还差多少”，或者金额被按服务器的英文习惯显示。配置能被 Java 读成 Properties，不代表它能正确渲染。
 
-**怎么用？** 先区分坏模板和坏金额。模板缺参就拒绝整包，只有某个请求的金额不能精确展示时，[仅隐藏这次提示](#request-amount)。
+**怎么用？** 先区分坏模板和坏金额。模板缺参就拒绝整包，只有某个请求的金额不能精确展示时，[仅隐藏这次提示](#request-amount)。时间缺失时见[活动起止参数检查](#request-window)。
 
 配置监听回调收到一组文本，先用 Reader 解析，按请求语言和约定的字段做试渲染，两条文案全过才替换该语言的不可变快照。请求取一次快照，并创建独立的 `MessageFormat(pattern, locale)`，不要共享可变格式化器。坏版本记录配置标识和拒绝原因、仍用上一版；冷启动没有旧版时用经过同样验证的内置模板，或暂停展示。金额和时间沿用业务计算结果，不由文案反推。
 
@@ -45,3 +45,31 @@ PASS same templates, both notices: Dari 09:00 hingga 18:00; minimum 12,34; sisa 
 还断言了门槛 `100.001`、任一金额缺失、真零、重复调用、八种坏包保留上版和合法重排。这里只测 Java 请求输出，未渲染实际客户端页面。
 
 [业务选型](../../docs/scenarios/localized-promotion-template.md#request-amount) · [MessageFormat 子格式](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/MessageFormat.html) · [DecimalFormat 舍入](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/DecimalFormat.html) · [BigDecimal 去尾零](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html#stripTrailingZeros%28%29)
+
+<a id="request-window"></a>
+
+## 活动时间在模板里，为什么实际提示写着 hingga null？
+
+**解决什么业务问题？** 活动门槛、剩余金额和语言包都正确，但某次请求没有结束时间。直接格式化会显示 `hingga null`。开始时间只有不换行空格时，单用 `String.isBlank()` 也会漏掉。用户无法据此判断活动何时有效。
+
+**建议怎么使用？** 仅在两个时间都必填的活动使用。业务层先按活动时区和语言生成可信的起止文本，缺值保留 Java 的 null，不要提前转成字符串。组装页面时调用 [Verify.java](Verify.java) 的 `Templates.render`。配置审核处理坏模板，逐次请求检查处理空值，两者分开。
+
+1. 已有有效快照时，整个通知对象缺失或任一时间仅由空白、空格字符和 Unicode 格式控制符组成，返回空映射。内部窄空格不删除。金额另按[原精度规则](#request-amount)校验。
+2. 调用方应把返回值整体替换到当前页面，空映射清掉两处，不能合并到上一单的旧文案。异步页面还需核对请求归属以免旧结果覆盖。重试无需修改共享模板，修复输入后使用那次调用取到的已验快照。
+3. 这里只检查文本是否缺失，不解析日期、不验证先后或活动资格，也不会识别已转为普通字符串的 `"null"`。长期有效等没有截止的活动需要不同模板契约。没有任何已验配置时仍按原冷启动策略处理。
+
+仓库根执行，无额外依赖。
+
+```sh
+java -Dfile.encoding=UTF-8 labs/jdk-localized-template-reload/Verify.java
+```
+
+2026-12-23，macOS 26.5 arm64，OpenJDK 17.0.16、21.0.5。修复前同一测试在缺起点时失败。修复后普通与重排模板各输出以下一行。
+
+```text
+CHECK raw_end=null incomplete=14 notices=0 retry=0 recovered=2
+```
+
+每种顺序均验起止两端分别缺值、空串、空白、不换行空格、窄不换行空格、零宽空格和混合方向标记。缺失请求重试仍为空，下一次有效请求两处恢复。含窄空格的上午和下午文本及真实零金额保留。原金额、八类坏包和重排断言通过。未验证真实页面、配置中心或并发响应顺序。
+
+[MessageFormat](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/MessageFormat.html) · [OpenJDK 实现](https://raw.githubusercontent.com/openjdk/jdk21u/master/src/java.base/share/classes/java/text/MessageFormat.java) · [空白字符](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Character.html) · [官方示例](https://docs.oracle.com/javase/tutorial/i18n/format/messageFormat.html)
