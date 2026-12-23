@@ -17297,5 +17297,11 @@
         "shipment-reconciliation-freshness"
       ]
     }
+  },
+  {
+    "question": "SQLite 支付核查库只拷主文件，integrity_check 是 ok，但刚付的订单还是未付，能用昨日清单验迁移吗？",
+    "index_cues": ["SQLite只拷主文件漏已付订单"],
+    "scenarios": ["payment-notify-idempotency"],
+    "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py"]
   }
 ]

@@ -99,7 +99,7 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 
 **建议怎么使用？** 单商户、小型 SQLite 核查库能停写且有同一截止批次的独立全量清单时，在候选副本上把原单核对和升级放入同一写事务。没有可信清单时先保留现场核查。已确认原单齐全、只想阻止新覆盖时看[同步写入约束](#order-sync-replace)。在线回调重投另看[通知和交易去重](#pg-trade)。
 
-- 停旧导入和消费，保留备份。[清单入口](../../labs/sqlite-closed-payment-reconciliation/order_manifest.py)先核对商户、截止批次、文件摘要和行数。取写锁后按原文订单号双向找缺单、多单及交易号、币种、分币金额、付款状态和预留量差异。对齐才调用[安装保护与清查](../../labs/sqlite-closed-payment-reconciliation/verify.py)，提交前再核对。
+- 停旧导入和消费，保留备份。 WAL 库不要只拷主文件，先看[迁移候选漏了最后付款](#sqlite-wal-handoff)。[清单入口](../../labs/sqlite-closed-payment-reconciliation/order_manifest.py)先核对商户、截止批次、文件摘要和行数。取写锁后按原文订单号双向找缺单、多单及交易号、币种、分币金额、付款状态和预留量差异。对齐才调用[安装保护与清查](../../labs/sqlite-closed-payment-reconciliation/verify.py)，提交前再核对。
 - 任何差异都阻断切换，不自动补单。锁忙或进程退出时，确认写入已冻结，重新打开候选库完整复核。之后发生付款要对齐新批次，不能照旧快照退回状态。原库、清单一起回退时本方法无法发现。
 - 仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_manifest.py`。见[依赖、接入、SQL 和输出](../../labs/sqlite-closed-payment-reconciliation/README.md#order-manifest-upgrade)及[对照与进程退出断言](../../labs/sqlite-closed-payment-reconciliation/verify_manifest.py)。
 - 2026-12-23 在 macOS arm64、CPython 3.13.7、SQLite 3.50.4 实测。两边都是 5 单、9950 分，仍识别出缺少 `other`、多出 `extra`。独立备份升级在提交前退出后可重试，两条旧结论转人工，重复升级保留新核查。只验合成清单和本机数据库，未接真实支付、库存、上游封账或自动补单。
@@ -136,3 +136,14 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 不能。MySQL 多唯一键的 upsert 可能只选一条错误记录并改状态。真实对照 O1/T2 让某一笔错误推进；改用普通 INSERT，1062 后锁读两个唯一键，交叉或单边匹配直接拒绝。原两单保持 AUTHORIZED；独立正常 O3/T3 才写一次履约待办，原样重投不增加，改额拒绝。未接真实支付渠道。
 
 [接入和命令](../../labs/mysql-payment-dual-unique/README.md) · [运行脚本](../../labs/mysql-payment-dual-unique/verify.sh) · [实际 MySQL 状态对照](../../labs/mysql-payment-dual-unique/check.py)
+
+
+<a id="sqlite-wal-handoff"></a>
+
+## 对账库复制后能打开，最后一笔付款怎么没了？
+
+**解决什么问题？** SQLite WAL 中已有提交但还没写回主文件。只复制主文件可能让候选库回到旧状态；结构检查不报错也不能证明截止批次完整。
+
+**建议怎么使用？** 切换前暂停旧写入和核查消费，使用 SQLite Online Backup 生成独立候选，再按计划的商户和截止批次用[独立权威清单](#order-manifest-upgrade)逐单验收。旧备份和旧清单互相对得上也不能覆盖新状态。失败留原库，不自动补款或释放库存。
+
+[接入与复现](../../labs/sqlite-closed-payment-reconciliation/README.md#wal-handoff) · [实测代码](../../labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py)。SQLite 3.55.0 实测主文件漏已提交订单且结构检查通过；备份保留已付与新单、不含未提交记录，通过核对后只升级候选。只验单机合成数据。

@@ -209,3 +209,23 @@ PASS SQLite 3.50.4 order manifest
 清单、批准记录和订单均为合成数据。真实运行了 SQLite 文件库、备份、并发连接及进程退出。未接上游封账系统、真实支付、履约、库存服务或跨库任务，未验证掉电恢复。
 
 参考 [SQLite 3.50.4](https://sqlite.org/releaselog/3_50_4.html)、[事务与写入竞争](https://sqlite.org/lang_transaction.html)、[严格表](https://sqlite.org/stricttables.html)、[外键范围](https://sqlite.org/pragma.html)、[冲突测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/conflict.test)、[事务测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test)、[多列比较](https://sqlite.org/rowvalue.html)、[SQLite 在线备份](https://sqlite.org/backup.html)、[触发器中断](https://sqlite.org/lang_createtrigger.html)。
+
+<a id="wal-handoff"></a>
+
+## 交接前刚确认付款，只复制 SQLite 主文件会怎样？
+
+**解决什么问题？** 本地对账库使用 WAL。迁移前一单刚确认付款，另一单刚入库；两笔已经提交但还没写回主文件。只拿主文件可以正常打开、`integrity_check` 也能通过，却少一笔并把已付显示成待付。
+
+**建议怎么使用？** 使用 SQLite Online Backup 读取逻辑快照，不手工拼接正在使用的主库和日志。在批准的同一截止批次上，用独立权威清单核对候选原单，再受控升级。已有旧备份和同批旧清单都能互相对上，不能据此覆盖更新的业务状态。
+
+1. 暂停导入和旧核查消费者，确认源库归属与权威截止批次。在可信私有目录使用不存在的候选路径。用独立连接打开既有源（生产使用只读模式、防止缺失源变成空库），通过 `source.backup(destination)` 制作副本，关闭连接后重新打开候选。可复用[拒绝覆盖与缺源检查入口](../sqlite-online-shipment-backup/backup_shipments.py)。在线备份允许写入不等于自动固定到业务截止；如果不能冻结写入，需要独立版本对齐和切换协议，不能直接把副本设为主库。
+2. 对候选检查 `PRAGMA integrity_check`，调用[同一批次清单核对与升级](#order-manifest-upgrade)。先确认本次计划的商户及截止标识由外部交接记录指定，而不是从收到的文件反推。订单少、多、交易或付款状态等字段不同，都停止切换。旧截止文件不为新计划补位。
+3. 备份超时、缺日志或候选不符时保留原库及原始记录，重新拍同批候选并核对。不要删除活库的 WAL 或强行改付款状态。生产停写、交付切换、保留期和恢复演练另做。
+
+```sh
+python3 -B labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py
+```
+
+2026-12-23 在 OpenAI 托管 Linux x86_64、Python 3.12.16、SQLite 3.55.0 实测。主文件反例结构检查通过，却漏 `late` 并把 `one` 显示为未付，本次批准批次拒绝。旧计划配旧清单能通过，仍漏后来付款；该旧清单不能用于当前计划。真实 Online Backup 保留 `late` 和 `one` 的已付状态，不包含另一连接未提交的订单。候选迁移一条历史核查，重跑零条；原库未改。不接真实支付、库存、网络源或实际发布。
+
+参考 [SQLite WAL 与持久状态](https://sqlite.org/wal.html) · [Online Backup API](https://sqlite.org/backup.html) · [Python sqlite3 backup](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.Connection.backup)。
