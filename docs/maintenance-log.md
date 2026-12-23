@@ -8167,3 +8167,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [命令和五行断言输出](../labs/lucene-match-count-threshold/README.md#lucene-shared-expiry)在线一次、预取两次一致。另跑接入片段、计数、内存翻页和三个 JVM 重启回归。提前删除、放宽期限、锁名不一致、跳过清单检查、忽略未知文件、跟随链接的六个错误版本均被断言检出。合成数据、可控时钟，未验删除中强停、跨机共享盘、掉电或实际调度。
 - Skill 格式与相关链接检查通过，目录核对 67 个场景、1645 条用例。按流程演练五个到期回收问题，复查同机重启、SQLite 小批导出和实时券包，排除网络盘回收实测误选。未安装或调用客户端。
 - 已清理本轮临时索引、JAR、编译产物和测试副本，相关进程均已退出。未创建 Docker 资源。一次性检出待确认远端后清理。
+
+## 2026-12-23 10:00（北京时间）· 领券等锁跨过新规则固定截止
+
+- 选题：已有固定和滚动有效期，以及顺序编辑的回执回归，尚无争活动锁期间跨截止的实测。[接入与证据](scenarios/coupon-claim-quota.md#validity-lock-clock)。
+- 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB，运行 `sh labs/mysql-coupon-claim-quota/verify.sh --validity` 和原配额模式（无参数）。
+- 结果：第三连接观察真实行锁等待；在新截止前开始的锁读，同语句时钟仍旧，新的独立时钟已到期。对照旧时间会发券（保存点回滚）、正确路径拒发，活动、成员、券凭据均无新增。既有成功固定券即使在截止重放仍返回原回执，原配额回归通过。仅验同一隔离主库，不含生产流量或分布式时钟。仓库 Skill 格式、发现与检索演练通过，67 场景／1646 用例，不代表已调用用户客户端。
+- 清理：临时 MySQL、发行包与驱动已回收，未产生 JAR 或 Docker 镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9947344b55bc86b3e14ab818fe386686690d5dff)。
