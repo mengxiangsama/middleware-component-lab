@@ -8292,3 +8292,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：现有发货 XLSX 核对行数、长号和分表，但每单仍可能因单元格上限丢备注尾部。增加主表保留、分段和候选回读对照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0912e09382223c9deea825c01c09f2e1f73262b8)。
 - 实测 OpenAI 托管 Linux x86_64、Python 3.12.16、openpyxl 3.1.5、et-xmlfile 2.0.0。`python3 -B labs/openpyxl-shipment-note-handoff/verify.py`：直接写 32,768 个中文字符丢尾字；拆段后可重拼，表情不拆开，短备注及文本运单号不变。注入漏段阻止发布且旧文件逐字节不变。只验合成小表、openpyxl 回读和本地单发布者替换，不验 Excel GUI、业务交接或并发发布。
 - Skill 格式、发现正反、67 场景/1698 案例检查通过，未调用客户端模型。删除私有 Python 依赖和临时工作簿；JAR 基线无变化，无镜像或共享缓存修改；检出在远端核对后回收。
+
+## 2026-12-23 20:30（北京时间，Mac）· 同笔成交既标裸卡又标 PSA10
+
+- [原目录匹配](scenarios/card-grade-return.md#catalog-identity)能发现同身份多号，但评级标签先转字典会丢失冲突。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fadf26db04e5752c81c6f49be7dbae0ea667132b)为[逐行交付的评级标签](scenarios/card-grade-return.md#tag-conflict)增加整页核对。
+- macOS 26.5 arm64、Go 1.24.2、CPython 3.13.7、RapidFuzz 3.14.7。[回环实测](../labs/rapidfuzz-card-catalog-gate/verify_tags.py)两种顺序让旧字典分别把 98765 挂到裸卡和 PSA10。新入口均返回零条。纠正后 007 裸卡 12345，7 PSA10 98765，同内容重发和重读稳定。三次含优化模式一致，原六项和行情页回归通过。[命令和范围](../labs/rapidfuzz-card-catalog-gate/README.md#tag-conflict)。输入为合成数据，未验真实评级、生产源或写库。
+- Skill 格式、相关链接、67 个场景及 1704 条标注用例通过。演练五个标签问题并抽查目录别名、整款撤价和抽奖记录。照片鉴真无对应方案，未安装或调用客户端。
+- 测试进程及回环服务均退出，已清理隔离依赖、临时构建缓存和程序，未创建 Docker 资源。一次性检出待远端确认后清理。
