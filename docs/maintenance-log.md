@@ -8203,3 +8203,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 改动：保留 Central 有限重试和固定 SHA-256，归档改为单次最多 65 秒。场景与 Skill 能检索区分 HTTP 200/ZIP 完整/测试开始。发布 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/88d4eb9095179293113303d59bbf42159c3af73e)。
 - 实测：OpenAI 托管云电脑 Debian 13.7 x86_64、JDK 21.0.13.1、Python 3.12.16、curl 8.14.1。官方 Maven 3.9.11 ZIP 匹配固定摘要，`python3 -B labs/maven-wrapper-bootstrap/verify_ci.py "$ZIP"` 通过：回环发半个包后停 32 秒仍下载完成，真实 Maven 启动；截断 HTTP 200、坏包、单次归档 429 都不输出安装路径。`verify.py "$ZIP"` 的 Wrapper 冷热启动与小 POM 对照通过；未跑全仓 Java Verify，未测 GitHub 到归档的实际网络。
 - Skill：格式校验、原生发现正反对照、67 场景/1655 案例索引通过；本轮没有客户端模型调用。测试目录和下载 ZIP 已移除，JAR 基线无变化；云电脑没有 Docker，未拉取镜像或清共享 Maven 缓存。此次检出在远端核对后回收。
+
+## 2026-12-23 13:30（北京时间，Mac）· 支付核查库总额没变，原单怎么少了一张？
+
+- [旧同步路径](scenarios/payment-notify-idempotency.md#order-sync-replace)已能阻止新覆盖，但升级返回两条转人工不能证明原单齐全。新增[按独立清单核对与升级](scenarios/payment-notify-idempotency.md#order-manifest-upgrade)，适合能停写并取得同批全量原件的单商户小库。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a058b8e8ff7f22ea71ee0c339eff3542f70f5633)。
+- 2026-12-23 在 macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 上执行[缺单对照和恢复断言](../labs/sqlite-closed-payment-reconciliation/verify_manifest.py)。同为 5 单、9950 分，外键无异常，仍查出缺少 other、多出 extra。交易号互换、错商户、错批、截断、重复键、清查时漏更新或改动预留均被拦截。
+- [清单校验和升级](../labs/sqlite-closed-payment-reconciliation/order_manifest.py)在写锁下逐单双向核对。用独立备份验证提交前退出 73 后回到旧结构，重试转人工 2 条，再跑为 0，后续付款保留。终版三次一致，另跑[教程函数与核对 SQL](../labs/sqlite-closed-payment-reconciliation/README.md#order-manifest-upgrade)、三个原脚本和八个错误版本对照。真实文件库与连接，订单及批准记录为合成数据。未接上游封账、真实支付或库存，不自动补单。
+- Skill 格式和相关链接通过，目录校验 67 个场景和 1661 条标注用例。按流程演练五种缺单与切换问题，抽查同步占号、在线交易防重和关单预留凭据。库与清单共同回退时不能承诺恢复。未安装或调用客户端。
+- 已清理本轮临时数据库、清单和测试副本，测试进程已退出，未创建 Docker 资源。一次性检出待确认远端后清理。
