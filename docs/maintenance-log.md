@@ -8334,3 +8334,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 云端回环环境 MySQL 8.0.46、Canal 1.1.8、RocketMQ 5.3.4、OpenJDK 21.0.13.1。两种模式各核对六条已提交 UPDATE 和独立结束标记；MINIMAL 省略运单，Flat JSON 样本连主键值也缺，二进制前镜像仍带主键；显式清空两者均为 NULL。FULL 两种模式均还原历史事件 `2:12:881234`，最新表已清空。原 `--source` 路径回归通过，真实 SQLite 到账 12 件，回滚 99 不见。新场景未接入业务写库、消息重投、ONS 等。
 - [命令、字段逐笔证据和接入](../labs/canal-rocketmq-shipment-replay/README.md#shipment-mq-row-images) · [场景](scenarios/shipment-outbox-event.md#cdc-row-image)。Skill 格式、发现正反与 67 场景／1720 用例通过，未调用客户端 Skill。
 - 测试实例均退出，各次独立目录自动删除，另删除本轮私有制品目录及剩余 166 个 JAR；启动前 JAR 基线未变，Docker 不存在、无镜像。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d2c08e282bf642168b8bd43e4f089f8eedc61b9)。
+
+## 2026-12-24 00:00（北京时间）· 退款成功后拒绝迟到的提交超时
+
+- 现有部分退款包含额度、未知补查及分笔重试，增加成功终态与原请求回执争锁的接入方案：固定顺序锁支付／退款，原请求超时只允许更新发送中，成功转额度与唯一效果同事务。
+- OpenAI 托管 Linux x86_64 上实测 MySQL 8.0.46 / PyMySQL 1.1.2，两种顺序均观察到 InnoDB 等锁。最后只退 600 分、可用 400 分、效果记录 1 条。先超时保留占用；错号、错金额、重复原回执不发生重复入账；另一申请复用渠道号后，已做的额度更新也因冲突回滚。信号是已验证语义的合成输入，未接支付厂商、真实查单或消息代理。
+- [运行、接入与输出](../labs/mysql-refund-submit-reply/README.md) · [退款方案](scenarios/partial-refund-budget.md#late-submit-reply)。Skill 格式、发现正反和 67 场景／1721 用例验证通过，无客户端调用。
+- 短暂下载超时后重取同摘要发行包，最终验证通过；实例退出，删除本轮临时数据库、发行包与 Python 依赖。Docker 不存在、无镜像；JAR 基线不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d28c3131bfb715c5ef319f76ba6ea4528dbee94a)。
