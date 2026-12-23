@@ -8237,3 +8237,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：队列补扫已验，补上非法预约版本反复重投与暂时数据库失败的分流。明确死信修复不是放行旧版本。接入自提场景与 Skill。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fb6097381dfa51289ab077e16fce6107137d5284)。
 - OpenAI 托管 Linux x86_64、Corretto JDK 21.0.13.1、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。Maven `test-compile` 成功；Surefire 依赖解析失败，使用 JUnit Platform Console 1.12.2 的 `execute --scan-class-path` 和 Maven 输出的实际测试 classpath 执行模块，XML 核对 12 项通过、失败/跳过 0。坏 201 真实投递两次、死信一条、站内信零条；暂时失败的 202 第二次写一条，不进死信；旧 201/v1 仍拒绝，补扫写当前 v2。未接真实短信或生产，未验证死信自身跨重启交付。
 - Skill 格式、发现正反、67 场景/1670 案例索引通过，未调用客户端模型。独占工作区内 131 个下载或测试工具 JAR 随临时目录移除，同步前后仓库 JAR 无变化；无镜像、未动共享依赖。检出在远端核对后移除。
+
+## 2026-12-23 16:30（北京时间，Mac）· 盘点首屏之后换序、改名又删仓，还能看完原清单吗？
+
+- [原游标](../labs/icu4j-warehouse-cursor-revision/Verify.java)只校验排序和目录版本，修正了授权范围的表述。允许短时历史展示、不能从头开始的盘点可选[保留有序清单](scenarios/warehouse-name-pagination.md#retained-directory)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/32696bb9c3e6e881194e91899071831387eb2940)。
+- 2026-12-23 在 macOS 26.5 arm64、Corretto 21.0.5、ICU4J 79.1、H2 2.5.252 上跑[两个 JVM 和多连接断言](../labs/icu4j-warehouse-cursor-revision/VerifySnapshot.java)。首屏为 AQ、BJ1，服务重开后新版五仓，旧版仍按原名读到 BJ2、GZ 和 HZ、SH。两个请求重查同一页结果相同。重复编号回滚，撤权争锁、重授、等到截止、缺行均拒绝续读，过期清理重复运行分别删 1、0 份。
+- [文件库实现](../labs/icu4j-warehouse-cursor-revision/Snapshot.java)与[复现命令](../labs/icu4j-warehouse-cursor-revision/README.md#retained-directory)。首次依赖下载中断，改用 HTTP/1.1 并限定重试后直接下载和三次预置依赖运行一致。错误 JAR 和九类错误实现均识别。另跑原重开脚本和固定拼音 JUnit 用例。合成授权、目录及可控时钟，未验生产鉴权、按仓授权、跨机接管或实际 ICU 升级。
+- Skill 格式与链接、67 个场景和 1676 条标注用例通过。按流程演练五个续页问题，另查重开、商品搜索和会员价重刷，明确仅有游标无法恢复丢失的快照。未安装或调用客户端。
+- 两个 JVM 和测试进程均已退出，本轮 JAR、编译产物、临时 H2 文件和对照副本已清理。未创建 Docker 资源，一次性检出在远端核对后清理。
