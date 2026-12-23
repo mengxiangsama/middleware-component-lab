@@ -8313,3 +8313,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、tzdata 2024.2 和 2025.1。[真实 IANA 2024b 与 2025a 回放](../labs/zoneinfo-dock-local-time/verify_upgrade.py)使用合成亚松森仓回执。UTC 13 点原位无冲突，当地九点变十点，重算九点却与上一辆车重叠。另验仅结束变化、回滚后零或双候选、四类错误回执、只读重跑。三种进程时区结果一致，原三项分别通过。[教程命令](../labs/zoneinfo-dock-local-time/README.md#zone-upgrade)已实跑。未联调数据库改约和司机通知。
 - Skill 格式、相关链接及 67 个场景、1712 条标注用例通过。演练五个预约换版问题，抽查回拨新约、报价暂停与抽奖记录。截图自动确认无实测依据。未安装或调用客户端。
 - 测试进程已退出，两个隔离数据包和临时目录已清理，未改系统时区或创建 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-23 22:00（北京时间）· Canal TCP 保留运单缺列与空值
+
+- 接续 21:00 的 MySQL binlog 对照：补验真实连接器是否在 Java 客户端仍保留缺列和 SQL NULL，不能只看 `mysqlbinlog` 推断消息内容。
+- OpenAI 托管 Linux x86_64 上联调 MySQL 8.0.46、Canal deployer/client 1.1.8 和 OpenJDK 21.0.13.1。TCP Protobuf 的 MINIMAL 修订 2 无运单字段、修订 3 有运单字段且 `getIsNull()`；FULL 修订 2 客户端得原运单 881234，最新行已经没有运单。每份三条 UPDATE，回滚修订 5 不到达。没有联调 RocketMQ、Flat JSON、写库或重投。
+- [接入和命令](../labs/canal-shipment-row-image/README.md)、[实测输出](../labs/canal-shipment-row-image/verification.md)、[发货场景](scenarios/shipment-outbox-event.md#cdc-row-image)；Skill 格式、发现正反与 67 场景／1713 用例通过，未安装调用客户端 Skill。
+- 本轮 MySQL、Canal 测试进程已退出，删除独立发行业务测试目录和其中 77 个 JAR；原有 JAR 基线未改，Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/568e29d9a145b13a4de8ba403d83332e73302aec)。
