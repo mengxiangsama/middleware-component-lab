@@ -27,6 +27,8 @@ Python 应用可以直接维护 Tantivy 商品索引，并在查询时给标题�
 
 [商品涨价后翻页重复、降价漏货](../scenarios/product-title-search.md#lucene-pages)时，固定 Lucene 读者和价格、SKU 排序，多查一件判断是否继续。运行[计数与续页对照](../../labs/lucene-match-count-threshold/README.md#lucene-pages)，区分命中下限与确数，核对改价前后货号和过期释放。若进程退出后仍要继续，见[同机恢复原结果](../scenarios/product-title-search.md#lucene-restart-pages)与[旧提交回收后的副本验证](../../labs/lucene-match-count-threshold/README.md#lucene-restart-pages)。
 
+[多人共用旧价搜索副本](../scenarios/product-title-search.md#lucene-shared-expiry)时，区分会话截止、版本下线和实际释放磁盘。见[同机 JVM 竞争与清理重试](../../labs/lucene-match-count-threshold/README.md#lucene-shared-expiry)。
+
 Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜索视图，适合把查询嵌入同一个进程。SKU 用 `StringField` 保存完整标识，用同一个精确词项查询和替换文档。用 `SearcherManager` 管理搜索器引用与刷新，用 `commit()` 建立新的提交点。[SearcherManager](https://lucene.apache.org/core/9_12_3/core/org/apache/lucene/search/SearcherManager.html)
 
 运行 [Lucene + Java 库存索引实验](../../labs/lucene-nrt-stock/README.md)，同时对照旧搜索器、刷新后的新搜索器和按目录打开的读者。需要检查搜索服务的导出快照时，可继续看 [OpenSearch PIT](#opensearch)。

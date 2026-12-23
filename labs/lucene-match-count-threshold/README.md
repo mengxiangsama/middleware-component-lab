@@ -131,6 +131,71 @@ RESTART changedScope=5 wrongPage=refused damaged=refused writeConflict=kept expi
 
 另验交换同条件的两个会话文件、换页、截断、内容改变、下一页边界冲突、用户与权限版本变化、换词、换类目和换页大小。用可控时钟模拟 60 秒期限，最后 1 毫秒仍可恢复，读完恰好到期也拒绝。该策略依赖可信时间，时钟回拨未验证。
 
-**运行边界。** 使用合成商品、同一台机器上的独立 JVM 和真实文件索引。进程退出后本地盘可读。未验证跨机接管、断电持久性、分片、真实权限服务或生产流量。CRC32C 用于发现意外损坏，不能证明文件来源。只能读取服务控制的私有文件。样例由脚本统一清理，线上应限制保留版本和会话数量，标记过期后等待在途读取结束，再回收不再被其他会话使用的目录与未发布临时文件，不能按单个用户的到期时间直接删共享副本。
+**运行边界。** 使用合成商品、同一台机器上的独立 JVM 和真实文件索引。进程退出后本地盘可读。未验证跨机接管、断电持久性、分片、真实权限服务或生产流量。CRC32C 用于发现意外损坏，不能证明文件来源。只能读取服务控制的私有文件。样例由脚本统一清理，线上应限制保留版本和会话数量，标记过期后等待在途读取结束，再回收不再被其他会话使用的目录与未发布临时文件，不能按单个用户的到期时间直接删共享副本。另见[同机共用副本的期限和回收](#lucene-shared-expiry)。
 
 参考 [保留提交](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/SnapshotDeletionPolicy.html)、[提交文件清单](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/IndexCommit.html)、[提交身份](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/SegmentInfos.html)、[按排序继续](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/search/IndexSearcher.html)、[官方复制测试](https://raw.githubusercontent.com/apache/lucene/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/index/TestSnapshotDeletionPolicy.java)、[官方分页测试](https://raw.githubusercontent.com/apache/lucene/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/search/TestSearchAfter.java)、[目录复制](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/store/Directory.html)。
+
+<a id="lucene-shared-expiry"></a>
+## 两个顾客共用旧版商品目录，何时能删？
+
+**解决什么业务问题？** 甲和乙同时看到 A、B。乙还想看 C、D，甲的会话已到期。若按甲的期限删除副本，乙无法继续。若每个新访客都能延长旧版寿命，促销结束后仍可能展示旧价。
+
+**建议怎么使用？** 允许在固定窗口展示旧价、私有目录在同一台机器且读量较低时，给发布版本设一个统一的最迟可读时间。每个会话只可缩短这个期限。过期即停止交付该页，待在途读者退出后再收回磁盘。这样不用逐条计算还剩几个会话，代价是即便无人使用也会保留到版本到期，且同锁上的请求串行。
+
+- 同一 JVM 的短会话可直接用[内存读者](#lucene-pages)。需要进程退出后续页，先看[副本与服务端游标](#lucene-restart-pages)。此处给这类副本增加共同期限和回收步骤。
+- 需要即时下架、随时撤价、网络上已经发出的结果也要失效时，刷新列表并由展示端检查版本。下单时查当前价和库存。此处只检查服务端读完时刻，无法撤回已经发出的页面，也未验证跨机共享盘回收。
+
+### 接到发布、翻页与回收任务
+
+[RetainedCatalog](RetainedCatalog.java) 包装 [SavedPages](SavedPages.java)。所有读、发布和清理进程都要用同一私有根目录和包装接口。不可绕开它直接打开活动副本。服务端保存可信的 `Edition` 发布记录，内含随机 ID、提交身份、副本路径标识、文件名和绝对截止时间。客户端只拿分页句柄。由服务端把句柄映射回原版，每次重新核对用户权限。
+
+下面的 `policy` 已绑定写入器并有一次已提交的商品数据。`privateRoot` 是已存在的专用本地目录，`clock` 是提供可信毫秒时间的 `LongSupplier`。本例刻意让会话请求 90 秒而发布窗口只有 60 秒。
+
+```java
+var catalog = new RetainedCatalog(privateRoot, clock);
+long start = clock.getAsLong();
+RetainedCatalog.Edition edition;
+var pin = policy.snapshot();
+try {
+    edition = catalog.publish(pin, Math.addExact(start, 60_000L));
+} finally {
+    policy.release(pin);
+}
+var scope = new SavedPages.Scope("buyer", 7, "scanner", "tools", 2);
+var first = catalog.first(edition, scope, Math.addExact(start, 90_000L));
+// 模拟后续请求，权限未变且第一页还有下一页
+var second = catalog.resume(edition, first.next(), scope);
+```
+
+1. **发布**。每版复制一次固定提交，核对提交和文件，把清单与索引一起原子改名。保留发布记录到确认回收完成。新请求通常分配新版。旧版首次搜索时取两种期限中较早者，后续页沿用原值。
+2. **翻页**。从核对活动目录到关闭 Lucene 读者均持有同一把本机排他锁。锁文件放在稳定父目录，按 ID 选择 64 把锁之一，不随副本删除。撞到同一把锁的不同版本也会互斥。`LockObtainFailedException` 时稍后在原期限内有限重试，持续失败需查权限和文件系统。超时、版本不可用或权限改变时重新搜索，避免把旧位置套给新目录。回复丢失可用原句柄重读。
+3. **回收**。已有清理任务按可信发布记录调用 `catalog.collect(edition)`。返回 `KEEP` 时保留整版，锁忙时稍后重试。到期取到锁后原子移到退役目录，返回 `RETIRED`。再次调用会核对清单，检查剩余的索引文件和游标文件，再逐项删除。返回 `PURGED` 后重复调用得到 `ABSENT`。未见退役记录就发现目录消失应调查，不能据此证明已按流程清理。
+4. **异常**。两份目录同时存在、清单损坏、未知索引文件或链接时停止并保留现场。中途删除了部分已知文件可按原记录重试。发布未完成的临时目录、崩溃留下的临时游标文件要另行核对归属，不能扩大扫描删除范围。根目录必须仅由遵守同一约定的服务写入。
+
+### 从仓库根复现
+
+准备 JDK 21、sh、Lucene 10.6.0 core 和 analysis-common。在线需 curl 和 sha256sum 或 shasum。可按上文设置 `LUCENE_JARS` 预取。临时目录要支持原子改名、文件锁、硬链接及测试用的符号链接。
+
+```sh
+sh labs/lucene-match-count-threshold/verify.sh --retention
+```
+
+[脚本](verify.sh)先运行计数和单进程翻页回归，再运行[回收验证](VerifyRetention.java)。成功退出且下面五行都出现才通过。想单独复现重启流程仍用 `--restart`。
+
+```text
+RETAIN t=10s firstSession=expired shared=KEEP secondSession=[C@200, D@200]
+RETAIN changedDeadline=refused remaining=1ms last=[E@200, F@400]
+RETAIN t=60s otherJVM=BUSY slowReply=refused resume=refused first=refused
+RETAIN released=RETIRED oldHandle=unavailable bothDirs=refused badManifest=refused unlisted=kept symlink=kept
+RETAIN partialRetry=PURGED again=ABSENT newEdition=[C@50, A@100] pins=0
+```
+
+2026-12-23 在 macOS 26.5 arm64、Amazon Corretto 21.0.5、Lucene 10.6.0 上验证。合成商品，真实文件索引和本机 JVM。时钟由测试推进，未实际等待一分钟。
+
+- 第 10 秒甲不能续页，乙仍能看到原价 C、D。到期前 1 毫秒仍可读到 E、F。尝试提前改掉发布期限会被拒绝。
+- 在乙查到结果但读者尚未关闭时，把时间推进到第 60 秒并启动另一个 JVM 争用锁。回收进程拿不到锁，乙的旧价页也不再返回。新会话和原句柄都被拒。
+- 释放后由新 JVM 退役旧版并退出。另测冲突目录、损坏清单、未知文件和指向新版清单的链接。排除冲突后手动删一份已知游标模拟部分清理，再由新 JVM 收尾。重复回收没有影响新版，第一屏变为 C、A。未在删除系统调用中强杀进程。
+
+生产接入还要持久化发布记录与会话映射，限制目录数量、清理积压和读请求时长，处理异常时钟。未验证自动调度、时钟回拨、掉电、真实鉴权、分片和高并发性能。
+
+参考 [本机锁](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/store/NativeFSLockFactory.html)、[取得锁](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/store/Directory.html)、[锁工厂源码](https://raw.githubusercontent.com/apache/lucene/releases/lucene/10.6.0/lucene/core/src/java/org/apache/lucene/store/NativeFSLockFactory.java)、[官方锁测试](https://raw.githubusercontent.com/apache/lucene/releases/lucene/10.6.0/lucene/core/src/test/org/apache/lucene/store/TestNativeFSLockFactory.java)、[原子改名](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/nio/file/Files.html)、[提交文件](https://lucene.apache.org/core/10_6_0/core/org/apache/lucene/index/IndexCommit.html)。

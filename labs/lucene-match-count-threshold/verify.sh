@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 case "$#:${1:-}" in
-    0:|1:--restart) ;;
-    *) echo "usage: verify.sh [--restart]" >&2; exit 2 ;;
+    0:|1:--restart|1:--retention) ;;
+    *) echo "usage: verify.sh [--restart|--retention]" >&2; exit 2 ;;
 esac
 lab=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/lucene-stock-count.XXXXXXXX")
@@ -35,11 +35,16 @@ fetch lucene-analysis-common 7e7fc5bcb7e2fd702701cfa7f5c209f28bdaf89cb8ef0ba3792
 java --class-path "$tmp/*" "$lab/Verify.java"
 java --class-path "$tmp/*" "$lab/SearchPages.java"
 
-if [ "${1:-}" = --restart ]; then
+if [ "$#" = 1 ]; then
     mkdir "$tmp/run"
     javac --class-path "$tmp/*" -d "$tmp/run" \
         "$lab/SearchPages.java" "$lab/SavedPages.java" "$lab/VerifyRestart.java"
     cp_path="$tmp/run:$tmp/*"
+    if [ "$1" = --retention ]; then
+        javac --class-path "$cp_path" -d "$tmp/run" "$lab/RetainedCatalog.java" "$lab/VerifyRetention.java"
+        java --class-path "$cp_path" VerifyRetention "$tmp/run"
+        exit 0
+    fi
     status=0
     java --class-path "$cp_path" VerifyRestart prepare "$tmp/run" || status=$?
     if [ "$status" -ne 73 ]; then

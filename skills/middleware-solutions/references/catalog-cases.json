@@ -16867,5 +16867,101 @@
       "labs/mysql-shipment-header-page/frozen-export.sql",
       "labs/mysql-shipment-header-page/verify_frozen_export.py"
     ]
+  },
+  {
+    "question": "两个买家共用旧价搜索副本，甲的翻页时间先到了，可以把那份索引删掉吗？",
+    "index_cues": [
+      "商品搜索共用副本首个会话到期"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/RetainedCatalog.java",
+      "labs/lucene-match-count-threshold/VerifyRetention.java",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "促销目录只再保留一分钟，顾客申请九十秒的翻页窗口能继续用到九十秒吗？",
+    "index_cues": [
+      "商品旧价翻页会话超过版本期限"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/RetainedCatalog.java",
+      "labs/lucene-match-count-threshold/VerifyRetention.java",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "顾客还在读第二屏，另一进程到了回收时间，会删掉在读的商品索引吗？",
+    "index_cues": [
+      "商品搜索在途慢读与回收进程竞争"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/RetainedCatalog.java",
+      "labs/lucene-match-count-threshold/VerifyRetention.java",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "旧商品目录已经移走，清了一部分分页文件就中断了，怎么继续而不碰新版？",
+    "index_cues": [
+      "旧商品搜索副本退役后清理中断"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/RetainedCatalog.java",
+      "labs/lucene-match-count-threshold/VerifyRetention.java",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "清理旧商品检索副本遇到清单外文件、链接或两份同号目录，可以强删吗？",
+    "index_cues": [
+      "商品搜索退役目录出现清单外文件"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-match-count-threshold/README.md",
+      "labs/lucene-match-count-threshold/RetainedCatalog.java",
+      "labs/lucene-match-count-threshold/VerifyRetention.java",
+      "labs/lucene-match-count-threshold/SavedPages.java",
+      "labs/lucene-match-count-threshold/verify.sh"
+    ]
+  },
+  {
+    "question": "多个物理节点挂同一块网络盘，能否保证其他机器在读商品副本时不会被本机回收？",
+    "index_cues": [
+      "多机网络盘商品搜索共享副本回收互斥实测"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品搜索共用副本首个会话到期"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]
