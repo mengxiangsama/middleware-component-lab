@@ -17073,5 +17073,20 @@
         "shipment-outbox-event"
       ]
     }
+  },
+  {
+    "question": "首页晚上 23:58 打开，零点后才刷到第 7 屏。按当天打开的访问做深度看板，怎么算登录人数和访问次数？",
+    "index_cues": [
+      "首页访问零点后达到第7屏按入口日",
+      "首页达到深度的访问次数与登录人数"
+    ],
+    "scenarios": [
+      "visit-pv-uv"
+    ],
+    "evidence": [
+      "labs/mysql-visit-depth-cohort/README.md",
+      "labs/mysql-visit-depth-cohort/report.sql",
+      "labs/mysql-visit-depth-cohort/check.py"
+    ]
   }
 ]

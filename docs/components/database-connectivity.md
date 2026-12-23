@@ -320,6 +320,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 [首页渠道汇总与未知渠道](../../labs/mysql-visit-channel-rollup/README.md)：GROUPING 区分真空渠道与总计，同一会员跨渠道由汇总重新去重。
 
+[首页滑屏跨午夜](../scenarios/visit-pv-uv.md#mysql-entry-cohort-depth)：用 MySQL 按访问入口归日，分别核对到达次数和登录人数。
+
 [卡价回填](../scenarios/card-price-precision.md#checked-backfill)从 MySQL 读取原始定点值，分别核对 ClickHouse 中的前价、后价和独立变动额。
 
 [发货单明细 JSON](../../labs/mysql-shipment-json-details/README.md)：当页主单先确定，按稳定原始行号用完整窗口聚合，空单回 []，不合并同 SKU。

@@ -133,3 +133,11 @@ MySQL 的真实 NULL 渠道和 ROLLUP 总行都可产出 NULL，使用 `GROUPING
 先确认字段的含义。假如 907/1 标记「打开订单」，它能筛选订单访问，却不能识别一次访问；每次落库分配的新主键也不一定能防重。采集端为每次真实访问分配发生号，重发复用，并携带编号的来源。MySQL 用「来源＋发生号」判同一次访问、按动作算次数，再按统一会员号算登录人数。没可信发生号的历史数据只报记录次数，不猜重投。
 
 [接入与运行](../../labs/mysql-visit-pv-uv/README.md#occurrence-identity) · [统计 SQL](../../labs/mysql-visit-pv-uv/occurrence-report.sql) · [合成输入与断言](../../labs/mysql-visit-pv-uv/check-occurrence.py) · [隔离脚本](../../labs/mysql-visit-pv-uv/verify-occurrence.sh)。MySQL 8.0.46 实测 4 条订单记录是 3 次访问（游客 2、登录 1）；背包另算 1 次。相同发生号内容冲突时不发新版；未核实现网采集字段。
+
+<a id="mysql-entry-cohort-depth"></a>
+
+## 首页跨过北京时间零点才刷到第 7 屏，算前一天还是后一天？
+
+**看分母是谁。** 如果分母是当天进入首页的访问，就按进入时间归日，并把随后观测窗内的滑屏归到这次访问，即使已经跨日。按同一租户和访问号关联，先求每次访问最大屏号，再计算「达到次数」和「达到的登录人数」。游客只算次数，不把次日再次进入误算在昨天。若要看哪一天发生了曝光，则以屏幕事件日统计，不用入口日口径。
+
+[MySQL 接入、命令和实测](../../labs/mysql-visit-depth-cohort/README.md) · [查询](../../labs/mysql-visit-depth-cohort/report.sql) · [夹具和断言](../../labs/mysql-visit-depth-cohort/check.py)。合成当日 6 次入口，正确达到 7 屏 3 次，按采样日期裁掉跨日则 2 次，只按访问号不验时间窗口则 5 次。不是采集封账或 Quick BI 联调。
