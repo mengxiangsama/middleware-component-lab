@@ -199,3 +199,9 @@ H2 的 `mem:` 示例仅在原 JVM 生存期保留数据；上述 `--restart` 仅
 MySQL 默认按时间窗口会把同毫秒两条都计入第一行；先翻页再求累计又丢期初。按业务时间与持久序号排序，显式 ROWS 并先求累计再分页。实测 1000/6000/9999 分，第二页末笔保留前 6000；未知申请不计入已确认总额，却仍可能占写侧预算。仅验证固定合成账本。
 
 [接入与运行](../../labs/mysql-refund-running-window/README.md) · [窗口及翻页 SQL](../../labs/mysql-refund-running-window/report.sql) · [真实 MySQL 验证](../../labs/mysql-refund-running-window/check.py)
+
+<a id="late-submit-reply"></a>
+
+## 部分退款已经成功，原请求随后超时，为什么又变成待查？
+
+发渠道前落退款号并占额。提交受理或超时不是终态，只允许更新还在发送中的申请；退款成功回调和查单共用同一个结算入口，同库一次转已退并记录效果。超时先到就保留原占用，继续查原退款号；成功先到就不能被迟到回执覆盖。[接入与复现](../../labs/mysql-refund-submit-reply/README.md) · [并发实测代码](../../labs/mysql-refund-submit-reply/run.py)。已验真实 InnoDB 两种争锁顺序、原回执重发和错金额拒绝；渠道输入是合成，不代表支付厂商联调。

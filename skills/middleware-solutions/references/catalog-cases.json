@@ -18002,5 +18002,18 @@
       "labs/canal-rocketmq-shipment-replay/ShipmentImages.java",
       "labs/canal-rocketmq-shipment-replay/source_run.py"
     ]
+  },
+  {
+    "question": "部分退款成功回调先到了，原提交接口后来才报超时，怎么避免改回待查或重复退？",
+    "index_cues": [
+      "退款成功回调先到迟到提交超时不能覆盖"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/mysql-refund-submit-reply/README.md",
+      "labs/mysql-refund-submit-reply/run.py"
+    ]
   }
 ]
