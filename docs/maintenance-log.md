@@ -8182,3 +8182,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [完整脚本与接入步骤](../labs/postgres-shipment-notify-batch/README.md#postgres-batch-review)用预取依赖运行三次一致，包含原通知合并、跳锁补扫与新事务回滚。另跑教程入口和结果 SQL。六种错误实现均检出。旧版包下载超时，Mac 改用核对过的 17.12 包。并行启动两个额外对照库时初始化超过 23 秒，改为串行重跑。未验证 Linux 新流程、真实审批或外部接单。
 - Skill 格式、相关链接、67 个场景和 1652 条标注用例通过。按流程演练五个补扫问题，复查通知合并、单条语句可见性和工作者租约，排除真实审批与承运商冲正的误选。未安装或调用客户端。
 - 已清理本轮临时数据库、JAR、下载残片、驱动及对照副本。进程均已退出，未创建 Docker 资源。确认远端后清理一次性检出。
+
+## 2026-12-23 11:00（北京时间）· 首页滑屏深度归入入口日
+
+- 选题：既有 ClickHouse 实验区分某屏曝光和达到深度；补 MySQL 按**入口日**计算访问转化，明确跨午夜、一次访问、多次访问的口径。[场景](scenarios/visit-pv-uv.md#mysql-entry-cohort-depth)。
+- 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB；执行 `sh labs/mysql-visit-depth-cohort/verify.sh` 及既有 `sh labs/mysql-visit-channel-rollup/verify.sh`。[接入和核对](../labs/mysql-visit-depth-cohort/README.md)。
+- 结果：6 次入口、登录 UV 4、游客 1 次；达到第 6 屏 3 次，登录 UV 1、游客 1 次；有第 6 屏记录仅 1 次。正确达到第 7 屏 3 次，按采样日期裁掉跨午夜只剩 2 次，不限时间则误计 5 次。旁路检查次日入口、跨店、缺入口与恰好 30 分钟。仅验真实数据库与合成数据，不含 Quick BI、观测窗封账或线上采集。Skill 格式、发现与 67 场景／1653 用例通过，未调用客户端模型。
+- 清理：临时 MySQL、发行包与驱动已回收，仓库 JAR 基线不变，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f1978031f2aeb1467d7f4dd7b38e395e8b593b79)。
