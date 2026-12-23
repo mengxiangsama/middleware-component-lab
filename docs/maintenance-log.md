@@ -8145,3 +8145,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 同样六件、同名 segments_1 的另一目录被拒。增加尚未读取第二页的独立会话，验证即使没有下一页边界可对照，也能发现错版。另验期限、权限版本、损坏、异值与六组错误实现。联网一次和预取两次一致，教程代码单独运行，原计数与 2205 件同价商品 45 页回归通过。合成商品，真实本地文件索引。未验跨机接管、掉电、真实鉴权或批量回收。
 - 检查 Skill 格式、链接、67 个场景和 1637 条标注用例。按流程演练五种重启续读与冲突问题，抽查内存分页、SQLite 导出和券包失效。保留跨机与原件丢失缺口。未安装或调用客户端。
 - 已清理测试进程、临时索引、游标、编译输出、测试 JAR 和对照副本，未创建 Docker 资源。独立检出待远端核实后清理。
+
+## 2026-12-23 08:00（北京时间）· 工单 Worker 强停前后的恢复凭据
+
+- 选题：此前用同一个 HTTP 进程替换处理器模拟重启；这次在复用 Prometheus → Alertmanager 真实回环通知的同时，独立启动、强停并重开写工单的 Worker，验证关单前后状态。[场景与接入](scenarios/order-service-monitoring.md#watchdog-receiver-boot)。
+- 环境与命令：OpenAI 托管 Debian 13 x86_64，CPython 3.12.16／SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0；校验官方发行包后运行 `python3 -B labs/alertmanager-webhook/verify_watchdog.py --worker-hard-stop`，原 `--receiver-restart` 通过回归。两种模式都校验监控配置。
+- 结果：两次 Worker 确认以 SIGKILL 退出。首次在探测 HTTP 200 返回后、关单写入前，目标回到 503，旧证据不改变仍开放的工单 1；新探测成功才关单。提交后第二次强停，已关闭状态和已记账 firing 保留。真实复发开工单 2，旧凭证不能关闭。仅测 Worker 和回环链路，未验证 Webhook 进程硬停、写事务中途掉电、双写 Worker 或生产值班。Skill 格式、项目发现、链接和检索演练通过（67 场景、1638 用例），未执行客户端模型。
+- 清理：测试 Worker、Prometheus 和 Alertmanager 已退出，临时 SQLite、两个发行包和解包目录已删；未创建镜像或 JAR，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/46a2c5c6b8c86acce93adebba5f34bb8d415ab6f)。
