@@ -8383,3 +8383,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、APScheduler 3.11.3 与 SQLite 3.50.4。用固定班表模拟跨日积压，实际启动调度进程。第二条写失败后零残留，合并唤醒一次补三班，迟封后两个进程合计补一班，重启不重复。原两项调度回归通过。未验生产班表、断电和告警联调。
 - Skill 格式、链接、67 场景及 1747 条标注用例通过。演练五个补扫问题，另查运费重算和同日退款。单凭调度次数不能还原丢失的票号。未安装或调用客户端。
 - 测试进程组均已退出，临时库和依赖已清理，无 Docker 资源或 JAR 创建。一次性检出待推送核实后清理。
+
+## 2026-12-24 03:00（北京时间）· 多消费组发货消息清理
+
+- 现有租约案例覆盖单组消费者退役及裁剪补扫，补充同一事件由仓库和计费两组独立处理时的正文留存、确认和迁移。只在消费组事务提交后执行 ACKED，不能用一组 ACK 推断另组完成。
+- OpenAI 托管 Linux x86_64，由官方源码构建 Redis 8.2.2，与 SQLite 3.55.0 实测：XACK+XDEL 使仓库 12 件、计费无消息；ACKED 首组返回 2 保留，计费提交后重领不再写，末组返回 1 后双方各 12 件。迟建组不会补得已删正文。未测试生产仓、Redis 持久化、集群或强停进程。
+- [步骤、输出及替代方案](../labs/redis-stream-multi-group-cleanup/README.md) · [发货方案](scenarios/shipment-outbox-event.md#redis-all-groups-ack)。Skill 格式、发现正反和 67 场景／1748 用例通过，无客户端调用。
+- 本轮 Redis 已退出，私有数据库、源码、构建文件和测试日志已清理。Docker 不存在、无镜像；JAR 基线不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/08876970112376bad2c6930ecfb35d5f6440e757)。
