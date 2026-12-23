@@ -8439,3 +8439,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46 / InnoDB、CPython 3.12.16 / PyMySQL 1.1.2，TLS 回环；执行 `sh labs/mysql-shipment-jdbc-batch/verify.sh`，MySQL 包和 JDBC JAR 校验通过。
 - B 命中已有主键。默认自动提交：第二组 `[-3, 1]`，独立连接看到 A、原 B、C；停止后续语句 `[]`、重写批处理 `[-3, -3]` 都留有先前提交的 A。单事务两种写法回滚后仅原 B，修正文件 A/D/C 提交后才一起对外可见。仅合成、已解析小表；未验证 POI、MyBatis、提交回包丢失或真实交运。
 - `git diff --cached --check`、Skill 格式、项目发现有/无、67 场景和 1775 条目录模拟通过；未调用真实 Skill 客户端。两次运行的临时实例、TLS 与各一份 JAR 已由脚本清除，预下载一份 JAR 及安装临时目录另已删除，仓库 JAR 基线不变。Docker 不可用，无容器、镜像或全局清理，未触碰共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a8a834ac51659c0e0176b7417a9c22327b8a8d2d)。
+
+## 2026-12-24 07:00（北京时间）· 发货异步日志状态快照
+
+- 选题：近期主要是数据库与批导入，已有 Logback 队列丢弃和 MDC 嵌套实验，未实测同一条正文与结构化状态在异步输出时互相矛盾。
+- OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、SLF4J 2.0.17、Logback 1.5.38。`sh labs/logback-async-key-values/verify.sh` 核验三个依赖后执行 Java。第一遍发现 LoggerContext 不是 AutoCloseable，改用 finally 停止；第二遍真实 AsyncAppender 与 PatternLayout 断言通过。
+- 下游确定暂停后再改变对象和 MDC：反例正文 PENDING / 键值 SHIPPED；记录点取不可变值后两处均 PENDING，两条订单号都为 O42。仅本机内存输出，无交易、JSON 编码、生产收集、文件或交运实测。
+- Skill 格式、发现正反和 68 场景 / 1776 目录模拟通过，未调用真实 Skill 客户端。两个尝试各自的三个 JAR 均由 trap 清除，未生成仓库 class/JAR，临时目录移除；Docker 不可用，无新镜像或容器，未操作共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/15fbf0d63094a3faef9334f5b7758aae575681ff)。
