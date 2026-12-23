@@ -17303,5 +17303,11 @@
     "index_cues": ["SQLite只拷主文件漏已付订单"],
     "scenarios": ["payment-notify-idempotency"],
     "evidence": ["labs/sqlite-closed-payment-reconciliation/README.md", "labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py"]
+  },
+  {
+    "question": "自提队列的预约版本字段无效一直重投，怎么隔离又不把偶发写库失败当永久错误？",
+    "index_cues": ["自提坏消息反复重投进死信"],
+    "scenarios": ["pickup-reminder"],
+    "evidence": ["labs/artemis-scheduled-shipment-delivery/README.md", "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java"]
   }
 ]

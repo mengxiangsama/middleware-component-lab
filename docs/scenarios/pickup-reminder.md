@@ -55,3 +55,13 @@ JDK 17 或 21，使用[独立模块依赖](../../labs/artemis-scheduled-shipment
 - 周期任务每轮调用一次 `sweepExpiring(4, 2)`，最多取四个当前仍缺信的候选，最多新写两封。每笔单独提交，锁后重查版本、状态、时间和已有信。遇忙跳过本笔，下一轮重新选。整页忙时写零封也可能仍有积压。个别写失败后先修复原因，已提交的不用重发。
 - 在仓库根运行 `./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Dtest=PickupBacklogTest clean test`。见[五项业务断言](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupBacklogTest.java)和[依赖、配置、输出与验收](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-backlog)。
 - 2026-12-23，Mac arm64、JDK 17.0.16 和 21.0.5、H2 2.5.252。相同两次写入机会，旧顺序在截止前提醒两位临期客户中的 0 位，新顺序提醒 2 位。另验两个执行者读到同一候选只写一次。Artemis 2.57.0 与 H2 联调中，第 2 笔数据库写失败，第 1 笔重到判重，重扫只补剩下两笔。未验证生产吞吐、持续调度公平性或短信送达，不保证所有客户都能及时收到。
+
+<a id="pickup-dead-letter"></a>
+
+## 自提队列反复重投坏消息，怎么让后续提醒继续？
+
+**解决什么问题？** 旧消息的预约版本字段无法解析，消费事务反复回滚，数据库却没有任何提醒。另一类故障是预约有效、数据库暂时写不了；不能看到回滚就丢掉所有消息。
+
+**建议怎么使用？** 在 Artemis 为提醒地址设置有限重投和独立死信队列。H2 写失败回滚，预算内允许恢复；耗尽后保留消息供排查。修复后要按预约当前版本和截止重新判定，不批量回灌原消息。只用数据库补扫时，不需要死信队列，但要保留逐笔失败与补扫机制。
+
+[最小依赖、配置和核对](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-dead-letter) · [Artemis / H2 联调](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java)。实测非法版本进入死信、短暂数据库失败第二次写成、修复的旧版本被拦、新版本由补扫补建；不涉及真实短信。

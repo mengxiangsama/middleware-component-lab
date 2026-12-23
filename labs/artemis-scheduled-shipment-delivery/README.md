@@ -181,3 +181,27 @@ busy first two: page=2 wrote 0, page=4 wrote 603; retry 601/v2 and 604, 602 canc
 预算只限制候选尝试次数与成功写入数，不能限制整轮耗时、扫描行数或其他 Worker 的总写入。持续涌入更早截止的预约会推迟长窗口。若整页长期被锁或首个坏数据持续报错，需告警和处置。未测生产积压、持续调度、跨机切主、断电或外部短信。
 
 官方参考见 [H2 SELECT、FETCH 和行锁](https://h2database.com/html/commands.html)、[H2 2.5.252 查询实现](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/main/org/h2/command/query/Select.java)、[同版查询用例](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/test/org/h2/test/scripts/queries/select.sql)和 [Artemis 2.57.0 调度投递示例](https://raw.githubusercontent.com/apache/artemis/2.57.0/tests/integration-tests/src/test/java/org/apache/activemq/artemis/tests/integration/scheduling/ScheduledMessageTest.java)。
+
+<a id="pickup-dead-letter"></a>
+
+## 坏唤醒消息进入死信，短暂写库失败继续重投
+
+**解决什么问题？** 自提通知消费收到无法解析的预约版本，不能一直重投，更不能为了继续就确认所有失败。有效预约也会因为数据库暂时不可写遇到回滚。
+
+**建议怎么使用？** 预约库继续作为事实来源。Artemis 为这个提醒地址设置重投上限、退避及专用死信地址，显式绑定耐久队列并监控其积压。消费者一次只收一条，用事务接收；异常回滚，站内信写入并提交后才确认。生产重试预算要结合提醒截止和数据库恢复时间；本例的两次总投递与 100 ms 延时只为复现，不是生产默认值。
+
+从[依赖 POM](pom.xml)运行，JDK 17+、Maven，独立 Artemis 2.57.0（嵌入 in-vm）和 H2 2.5.252 文件库：
+
+```sh
+./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Dtest=PickupDeadLetterTest test
+```
+
+最小配置见 [TestBroker.withDeadLetter](src/test/java/io/github/middlewarelab/artemis/TestBroker.java)。地址设置等价于：给提醒地址设 `dead-letter-address` 为独立地址，并设 `max-delivery-attempts=2`、`redelivery-delay=100`；先在该地址声明耐久 ANYCAST 队列，不让生产回退到未绑定死信的配置。运维从死信的原消息与异常记录区分格式错误和暂时失败。只对照审核确认的预约号与版本补发，或者让补扫读当前有效预约。旧版本、取消、取货和逾期不重新写给客户。排查应使用只读浏览或受控导出，不能把清空死信当作恢复。
+
+| 对照 | 要核对的结果 |
+| --- | --- |
+| 201 的版本是非法字符串 | 真正投递两次，只有一条进入死信，H2 无站内信；原队列不再有该消息 |
+| 202 第一次被数据库约束挡住 | 事务回滚，去掉临时故障后同消息投递第二次，写入一次，不进死信 |
+| 201 已改约后重建旧版消息 | 消费判过时，不可见；当前 v2 由补扫建一条 |
+
+2026-12-23，OpenAI 托管 Linux x86_64、Corretto JDK 21.0.13.1、Maven 3.9.11。该云环境拉取 Surefire 依赖失败，实际用 Maven `test-compile` 编译、用 JUnit Platform Console 1.12.2 和 Maven 输出的测试 classpath 执行断言，不把 Surefire 启动前失败当成业务测试失败。只验证单节点死信路由、事务重投及本地站内信，没有验证死信跨重启持久性、真实短信、告警系统或自动重放工具。参考 [Artemis Redelivery / Dead Letter](https://artemis.apache.org/components/artemis/documentation/latest/undelivered-messages.html) 和 [Jakarta JMSContext](https://jakarta.ee/specifications/messaging/3.1/apidocs/jakarta.messaging/jakarta/jms/jmscontext)。
