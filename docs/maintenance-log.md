@@ -8432,3 +8432,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Valkey 8.1.12 和 SQLite 3.50.4。本机联调前三个位置选三人，前三档选六人。预算五份、重复会员、未入围者改分或首席写入中断均未落账。双线程确认只留一份六席名单，删榜后用原审批仍可查回执。原资格与恢复回归通过。限全员参评小榜，未验外部发放。
 - Skill 格式、链接、67 场景和 1774 条标注用例通过。演练五个分档问题，抽查运费重算和同日退款。分档外部钱包冲正无实证。未安装或调用客户端。
 - 已回收服务、临时数据库、源码和构建目录，未创建 Docker 资源或 JAR。一次性检出待远端确认后清理。
+
+## 2026-12-24 06:00（北京时间）· Connector/J 发货文件分批写入整份回滚
+
+- 选题：已有 POI + MySQL 小表校验及 MyBatis-Plus + H2 分组刷新，本轮补 MySQL 驱动失败后实际留哪些票，区别批处理与事务提交。
+- OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1、Connector/J 8.4.0、MySQL 8.0.46 / InnoDB、CPython 3.12.16 / PyMySQL 1.1.2，TLS 回环；执行 `sh labs/mysql-shipment-jdbc-batch/verify.sh`，MySQL 包和 JDBC JAR 校验通过。
+- B 命中已有主键。默认自动提交：第二组 `[-3, 1]`，独立连接看到 A、原 B、C；停止后续语句 `[]`、重写批处理 `[-3, -3]` 都留有先前提交的 A。单事务两种写法回滚后仅原 B，修正文件 A/D/C 提交后才一起对外可见。仅合成、已解析小表；未验证 POI、MyBatis、提交回包丢失或真实交运。
+- `git diff --cached --check`、Skill 格式、项目发现有/无、67 场景和 1775 条目录模拟通过；未调用真实 Skill 客户端。两次运行的临时实例、TLS 与各一份 JAR 已由脚本清除，预下载一份 JAR 及安装临时目录另已删除，仓库 JAR 基线不变。Docker 不可用，无容器、镜像或全局清理，未触碰共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a8a834ac51659c0e0176b7417a9c22327b8a8d2d)。
