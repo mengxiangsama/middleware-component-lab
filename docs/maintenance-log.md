@@ -8418,3 +8418,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64，RocketMQ 5.3.4 NameServer/Broker、Java 21.0.13.1 Remoting；实测单 Topic、单队列、合成订单和业务候选列表，没有真实积分入库、阿里云 ONS、gRPC 或生产重置。前两次验收暴露假设和测试 JVM 退出问题，最终脚本退出 0。
 - [命令、代码和输出](../labs/rocketmq-consumer-start/README.md) · [支付后积分场景](scenarios/paid-order-reward.md#rocketmq-first-offset)。保留并发上游 NATS 更改；Skill 格式、发现正反和 67 场景／1767 用例通过，无客户端调用。
 - NameServer、Broker 与客户端结束；专用运行目录和发行包、其中 161 个 JAR 已清理，启动前 JAR 基线不变；Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/462d9b4d30b89ed631bd8062d5c47adee3dafab0)。
+
+## 2026-12-24 05:00（北京时间）· 文本运单的 JDBC 参数类型
+
+- 发货导入已能保存完整的文本编号，补充查询端把文本当数字仍会串票的缺口。建议用 String/setString 与承运账户组合匹配，发现多行停止处理，不取第一条。
+- OpenAI 托管 Linux x86_64，MySQL 8.0.46、Connector/J 8.4.0、OpenJDK 21.0.13.1。客户端模拟、服务端预处理两种模式对照，实际服务端执行计数已查。setLong 42 同时返回 000042 与 42，相邻长号也同时命中；setString 精确返回一票，另一账户同号隔离，不存在的号不返回。仅合成只读查询，未接 MyBatis 或实际发货接口。
+- [接入、命令、输出](../labs/mysql-tracking-bind/README.md) · [发货导入场景](scenarios/shipment-file-import.md#mysql-tracking-text-binding)。Skill 格式、发现正反和 67 场景／1768 用例通过，无客户端调用。
+- 私有 MySQL、JDBC 客户端和临时认证、数据库、依赖及每次下载的 JAR 均清理；原 JAR 基线未变，Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ab6ca718d503b4745f51d4f047bdc2d9b5a5843f)。
