@@ -17589,5 +17589,11 @@
         "order-price-reconciliation"
       ]
     }
+  },
+  {
+    "question": "元旦把周一开始的周报拆成两周，日付费人数相加还重复，有一渠道缺空日报怎么办？",
+    "index_cues": ["元旦跨年周报ISO周年去重"],
+    "scenarios": ["daily-sales-day-boundary"],
+    "evidence": ["labs/mysql-sales-iso-week/README.md", "labs/mysql-sales-iso-week/weekly.sql", "labs/mysql-sales-iso-week/verify.py"]
   }
 ]

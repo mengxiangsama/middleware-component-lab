@@ -324,3 +324,5 @@
 自提坏消息不断重投、正常预约暂时写失败时，看[自提死信和重试](../../../docs/scenarios/pickup-reminder.md#pickup-dead-letter)；队列整机重启积压另查同页的停机补扫。
 
 首页访问旧格式秒、新格式毫秒，先按[来源和格式版本验单位](../../../docs/scenarios/visit-pv-uv.md#epoch-unit-contract)。同一单位但会话时区不同，或滚屏跨日要求按入口归属时，读该场景对应的其他小节。
+
+元旦把同一周报拆成两周、或日付费人数相加重复时，查[北京时间 ISO 自然周](../../../docs/scenarios/daily-sales-day-boundary.md#iso-week-report)。最近七天滚动及日归档跨年覆盖分别读同页专节。
