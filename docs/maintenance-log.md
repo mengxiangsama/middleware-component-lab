@@ -8251,3 +8251,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有日界例子假设单位一致；补齐采集格式改版混批的检查、转换和拒绝部分发布。MySQL 组件、首页场景和 Skill 都提供入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34cc0bb9da563be1e6b10eec5c8b1e9a75521eb0)。
 - OpenAI 托管 Linux x86_64、MySQL 8.0.46、Python 3.12.16。用官方最小发行包和隔离 TCP 回环运行 `python3 -B labs/mysql-visit-epoch-units/verify.py "$MYSQL" "$PORT"`；UTC、东京会话均取 3、4、5，次日零点不纳入；五条异常拒绝发布，按合成来源修正后 8 条验收。未联接实际采集、Quick BI 或正式切换。
 - Skill 格式、发现正反、67 场景/1677 案例索引验证通过，未调用客户端模型。MySQL 正常关闭，独占二进制、库文件与临时目录已清理，JAR 基线无变化、未拉镜像或动共享缓存。本次检出在远端核对后删除。
+
+## 2026-12-23 17:00（北京时间，Mac）· 第五名同分，谁先达到最终分数？
+
+- 原固定席位按数字编号处理同分，不能履行先达分优先的承诺。补齐[全员正加分规则](scenarios/leaderboard-award-cutoff.md#first-to-score)，按业务流水而非消息先后确认资格并补发积分。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/99230a8394929dcd924d76431b793f8d3847ad03)。
+- 2026-12-23 在 macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2 上联调。[资格断言](../labs/valkey-warehouse-leaderboard-ties/verify_arrival.py)对比 Redis 原序选 9、数值编号选 10、先达分选 8。核对缺号、冲突、乱序重放、规则变更、首行退出和删榜重试。两个发布者最终只有一份五席回执。
+- [发放断言](../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)在第四人到账后退出。拒绝同分换人的替代计划，两个补发者只给 8 追加 100 分。9、10 均为零。见[运行、查账与关键输出](../labs/valkey-warehouse-leaderboard-ties/README.md#first-to-score)。三次资格及三次发放结果一致，七个错误版本均被识别。Redis 原路径和 Valkey 8.1.12 原榜回归通过。合成样本，未接实际审批、第三方积分、扣分重达或名册过滤后的先达分。
+- 快进保留并发的访问时间单位修正。Skill 格式、相关链接及 67 场景、1683 条标注用例通过。演练五个先达分问题，另查数值编号、按名册发分、按次数截窗与仅凭终值无法判定先后。未安装或调用客户端。
+- 本轮实例、测试进程均已退出，已清理隔离构建、归档、JAR、驱动、数据库和对照副本。未创建 Docker 资源，一次性检出在远端核对后回收。
