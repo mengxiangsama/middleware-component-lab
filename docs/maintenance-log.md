@@ -8348,3 +8348,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64、MySQL 8.0.46 / PyMySQL 1.1.2。坏对照 0 空值但有 1 单错误。正确路径真实等锁后，慢批次更新 0 行，订单 10 保持自提；插入游标之前的订单也同步。验证未知、回滚、重做及 4 行逐单核对，0 未填、0 错值。不含生产切读、真实历史数据、主从或删列。
 - [命令、接入与输出](../labs/mysql-order-mode-backfill/README.md) · [订单扩列场景](scenarios/order-schema-online-migration.md#legacy-writer-backfill)。Skill 格式、发现正反和 67 场景／1722 用例通过，无客户端调用。
 - 测试 MySQL 已退出；本轮独立数据、制品和 Python 依赖已清理，JAR 基线不变，Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2072472fd49b7d651508673001587fc11b2412a4)。
+
+## 2026-12-24 01:00（北京时间，Mac）· 盘点导出时看板仍显示旧库存
+
+- [库存展示](scenarios/stock-display-out-of-order.md#sqlite-reader)之前未区分本机游标与跨机事件乱序。原例只检查显式事务，导出未读完仍可能保留快照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5f76d2f7677cc811a23a8376b8cf62e75b6792c5) · [接入及输出](../labs/sqlite-inventory-cache-data-version/README.md#sqlite-reader)。
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 WAL。共用连接仍读 4，专用连接读 8，关闭导出游标后两者一致。另验回滚、删除、补零和重连。重复运行和优化模式一致，原示例回归通过。未测多线程、文件替换或跨设备同步。
+- Skill 格式和链接检查通过，67 场景、1728 条用例通过。按流程查找五个看板问题，另查合并运单号、报价暂停和抽奖记录。离线门店盘亏分摊仍无匹配。未安装或调用客户端。
+- 测试进程已退出，临时数据库和测试目录已清理，未创建 Docker 资源。一次性检出待远端核实后清理。
