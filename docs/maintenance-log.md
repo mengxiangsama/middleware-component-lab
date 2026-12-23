@@ -8159,3 +8159,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB、openpyxl 3.1.5。隔离安装后执行 `sh labs/mysql-shipment-header-page/verify.sh --frozen-export`。[接入和输出](../labs/mysql-shipment-header-page/README.md#frozen-xlsx-selection)。
 - 结果：第三连接观察同一任务主键等待；不同勾选集合被拒，排序去重后同一集合复用原件。回读原 XLSX 含 101 两行共 550 分，不含别仓 103；空选只出表头；更新后新任务为 1,000 分、旧字节不变。原全量、5,001 行拒绝、竞争发布及失败回滚通过。Skill 格式、发现、链接及检索演练 67 场景／1639 用例通过，未调用客户端。仓区是示例的授权范围，未接 MyBatis 渠道、实际鉴权、旧表迁移或生产调度。
 - 清理：本轮 MySQL 已停止，临时数据库、发行包、Python 环境及生成字节已清理；仓库 JAR 基线不变，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3db84b02eea105f3468c965aa14faef70f3659e1)。
+
+## 2026-12-23 09:30（北京时间，Mac）· 两个顾客共用旧价搜索副本，谁到期才能删？
+
+- [同机续页](scenarios/product-title-search.md#lucene-restart-pages)解决了进程退出后从哪里读，多个访客共用一份旧目录时仍可能误删。本轮补齐[版本期限、在途读取和回收](scenarios/product-title-search.md#lucene-shared-expiry)。低并发、可接受短时旧价时，版本设统一期限，会话只能缩短它。需即时撤价时刷新。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c4bf22426ada695f77a978aa5ff5cb22835d5941)。
+- 2026-12-23 在 macOS 26.5 arm64、Amazon Corretto 21.0.5、Lucene 10.6.0 上执行[回收竞争与重试](../labs/lucene-match-count-threshold/VerifyRetention.java)。甲到期时乙仍可读 C、D。乙读完恰逢版本到期，另一个 JVM 争锁失败，过期页也未交付。释放后旧版退役，模拟部分游标已删，再次清除并重跑，新版仍读 C、A。
+- [命令和五行断言输出](../labs/lucene-match-count-threshold/README.md#lucene-shared-expiry)在线一次、预取两次一致。另跑接入片段、计数、内存翻页和三个 JVM 重启回归。提前删除、放宽期限、锁名不一致、跳过清单检查、忽略未知文件、跟随链接的六个错误版本均被断言检出。合成数据、可控时钟，未验删除中强停、跨机共享盘、掉电或实际调度。
+- Skill 格式与相关链接检查通过，目录核对 67 个场景、1645 条用例。按流程演练五个到期回收问题，复查同机重启、SQLite 小批导出和实时券包，排除网络盘回收实测误选。未安装或调用客户端。
+- 已清理本轮临时索引、JAR、编译产物和测试副本，相关进程均已退出。未创建 Docker 资源。一次性检出待确认远端后清理。
