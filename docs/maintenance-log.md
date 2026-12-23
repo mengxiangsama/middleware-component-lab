@@ -8327,3 +8327,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 17.0.16 与 21.0.5。[Java 实测](../labs/jdk-localized-template-reload/Verify.java)普通和重排模板各验 14 种缺失输入，重试仍空，补齐后返回两条。保留时间内窄空格和真实零。原金额、八类坏包、重排回归一致。[复现与边界](../labs/jdk-localized-template-reload/README.md#request-window)仅验证 Java 返回值，未验真实客户端清空、响应排序或 Nacos。
 - Skill 格式、相关链接、67 个场景及 1719 条标注用例通过。演练五种活动时窗问题，抽查金额精度、整款撤价与抽奖记录。未安装或调用客户端。
 - 测试进程已退出，临时目录已清理，未创建 JAR 或 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-23 23:00（北京时间）· 发货 CDC 接到 RocketMQ
+
+- 接续 21:00 的 MySQL 对照和 22:00 的 Canal TCP，补齐真实 RocketMQ 消息模式的差异，不能把 TCP Protobuf 结果外推到 Flat JSON。
+- 云端回环环境 MySQL 8.0.46、Canal 1.1.8、RocketMQ 5.3.4、OpenJDK 21.0.13.1。两种模式各核对六条已提交 UPDATE 和独立结束标记；MINIMAL 省略运单，Flat JSON 样本连主键值也缺，二进制前镜像仍带主键；显式清空两者均为 NULL。FULL 两种模式均还原历史事件 `2:12:881234`，最新表已清空。原 `--source` 路径回归通过，真实 SQLite 到账 12 件，回滚 99 不见。新场景未接入业务写库、消息重投、ONS 等。
+- [命令、字段逐笔证据和接入](../labs/canal-rocketmq-shipment-replay/README.md#shipment-mq-row-images) · [场景](scenarios/shipment-outbox-event.md#cdc-row-image)。Skill 格式、发现正反与 67 场景／1720 用例通过，未调用客户端 Skill。
+- 测试实例均退出，各次独立目录自动删除，另删除本轮私有制品目录及剩余 166 个 JAR；启动前 JAR 基线未变，Docker 不存在、无镜像。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6d2c08e282bf642168b8bd43e4f089f8eedc61b9)。
