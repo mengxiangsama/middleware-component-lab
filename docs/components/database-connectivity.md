@@ -116,6 +116,8 @@ ShardingSphere-JDBC 把逻辑表 SQL 路由到数据节点，并合并返回结�
 
 ## H2
 
+[仓库盘点原清单续页](../scenarios/warehouse-name-pagination.md#retained-directory)由 ICU4J 排序，H2 文件库存原名和位置。另验[服务重开、撤权争锁和到期回收](../../labs/icu4j-warehouse-cursor-revision/README.md#retained-directory)。
+
 [面单下载与待打印入队](../scenarios/shipment-label-download.md#queue)用 H2 文件库锁定当前签发，核对[旧版迟到、并发重复、换版回滚和新 JVM 重开](../../labs/jdk-http-label-body-budget/README.md#queue)。 两个工位同时领取时，查[领取和换版冲突](../scenarios/shipment-label-download.md#claim)及[行锁等待和强停验收](../../labs/jdk-http-label-body-budget/README.md#claim)。
 
 [商城批量查价](../scenarios/catalog-sku-price-publication.md#bulk-price-version)用 H2 会话表确认补查正在等待发布事务，核对[提交和回滚后的整页价格](../../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。

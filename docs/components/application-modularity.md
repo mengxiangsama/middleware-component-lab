@@ -38,7 +38,7 @@ Python 仓库服务可用 Wasmtime 加载一份 WebAssembly 报价规则，再�
 
 Java 仓库后台可以用 ICU4J 的中文拼音 Collator 排列仓库名称，再以稳定仓库 ID 决定同名项顺序。运行 [ICU4J 中文仓库分页](../../labs/icu4j-warehouse-pinyin/README.md)，核对反转输入后的三页结果和两个同名仓库的页边界。 [ICU 排序规则](https://unicode-org.github.io/icu/userguide/collation/)
 
-中文仓库排序规则发生切换时，[绑定规则和目录版本的续页](../../labs/icu4j-warehouse-cursor-revision/README.md)阻止旧游标混页。
+中文仓库排序规则发生切换时，[绑定规则和目录版本的续页](../../labs/icu4j-warehouse-cursor-revision/README.md)阻止旧游标混页。盘点须看完原名单时，用[ICU4J 联合 H2 保留原名称和位置](../scenarios/warehouse-name-pagination.md#retained-directory)。
 
 ### 显示标题的 UTF-8 字节上限
 

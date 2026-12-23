@@ -17309,5 +17309,96 @@
     "index_cues": ["自提坏消息反复重投进死信"],
     "scenarios": ["pickup-reminder"],
     "evidence": ["labs/artemis-scheduled-shipment-delivery/README.md", "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java"]
+  },
+  {
+    "question": "仓库盘点看了第一页，后台换了排序，又把北京二仓改名、广州仓删除，能不能把原清单看完？",
+    "index_cues": [
+      "仓库盘点改名删仓后按首屏旧清单翻完"
+    ],
+    "scenarios": [
+      "warehouse-name-pagination"
+    ],
+    "evidence": [
+      "labs/icu4j-warehouse-cursor-revision/README.md",
+      "labs/icu4j-warehouse-cursor-revision/Snapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/VerifySnapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/verify_snapshot.sh"
+    ]
+  },
+  {
+    "question": "盘点服务重启后，第二页回包丢了，两个请求同时拿同一个位置重试会跳到下一页吗？",
+    "index_cues": [
+      "仓库清单重启后并发重试同一页"
+    ],
+    "scenarios": [
+      "warehouse-name-pagination"
+    ],
+    "evidence": [
+      "labs/icu4j-warehouse-cursor-revision/README.md",
+      "labs/icu4j-warehouse-cursor-revision/Snapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/VerifySnapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/verify_snapshot.sh"
+    ]
+  },
+  {
+    "question": "仓库目录翻到一半管理员先撤权又恢复，能不能沿用撤权前的页码？",
+    "index_cues": [
+      "仓库续页等锁遇撤权再授权"
+    ],
+    "scenarios": [
+      "warehouse-name-pagination"
+    ],
+    "evidence": [
+      "labs/icu4j-warehouse-cursor-revision/README.md",
+      "labs/icu4j-warehouse-cursor-revision/Snapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/VerifySnapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/verify_snapshot.sh"
+    ]
+  },
+  {
+    "question": "仓库列表在截止前一毫秒开始翻页，等锁期间到期，后台清理还没跑，可以继续吗？",
+    "index_cues": [
+      "仓库旧页等锁跨截止且过期清理未跑"
+    ],
+    "scenarios": [
+      "warehouse-name-pagination"
+    ],
+    "evidence": [
+      "labs/icu4j-warehouse-cursor-revision/README.md",
+      "labs/icu4j-warehouse-cursor-revision/Snapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/VerifySnapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/verify_snapshot.sh"
+    ]
+  },
+  {
+    "question": "新仓库目录有重复编号，生成时写到一半失败，会覆盖老清单吗？接着查又遇到缺行怎么办？",
+    "index_cues": [
+      "仓库快照重复编号回滚和缺行重开"
+    ],
+    "scenarios": [
+      "warehouse-name-pagination"
+    ],
+    "evidence": [
+      "labs/icu4j-warehouse-cursor-revision/README.md",
+      "labs/icu4j-warehouse-cursor-revision/Snapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/VerifySnapshot.java",
+      "labs/icu4j-warehouse-cursor-revision/verify_snapshot.sh"
+    ]
+  },
+  {
+    "question": "仓库清单所在的磁盘已坏，只剩首屏的游标，能在另一台机器恢复旧名称、旧顺序和全部已删仓吗？",
+    "index_cues": [
+      "仓库快照丢失后只靠位置跨机还原旧名单"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "仓库盘点改名删仓后按首屏旧清单翻完"
+      ],
+      "scenarios": [
+        "warehouse-name-pagination"
+      ]
+    }
   }
 ]
