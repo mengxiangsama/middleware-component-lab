@@ -8280,3 +8280,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5。[实跑合成 XLSX](../labs/openpyxl-shipment-merged-waybill/verify_visibility.py)，六种隐藏情况拒收，纠正后两次相同，篡改件数仍被拦截。[命令和结果](../labs/openpyxl-shipment-merged-waybill/README.md#visible-detail)。原六项回归通过。未验 Excel 动态显示、人工审批或写库。
 - 快进保留并发周报改动并重测。Skill 格式、相关链接及 67 个场景、1696 条标注用例通过。按流程检索五个隐藏问题，抽查合并错票、整款撤价和抽奖记录。无法仅凭表格证明签字。未安装或调用客户端。
 - 测试进程已退出，隔离依赖和临时目录已清理，未创建 Docker 资源。一次性检出待核实远端后清理。
+
+## 2026-12-23 19:00（北京时间）· 发货 Worker 退役先接管后移除
+
+- 选题：已有流裁剪与补扫，但正文完好时误删消费者也能丢待确认引用。补齐正常退役顺序、误删可查证的业务差异和检索入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3b7d4b625d7d83f44ca1179a343406c156f8347a)。
+- 实测 OpenAI 托管 Linux x86_64、Redis 8.0.2、SQLite 3.55.0、Python 3.12.16。`python3 -B labs/redis-stream-consumer-retirement/verify.py "$SERVER" "$CLI"`：先删移除 2 个待确认引用，3 条正文仍在，lag/pending 双零、B 无回执、累计 40 件；先接管有 A/B 两条，清理旧消费者返回 0，A 去重、B 补入，累计 60 件。仅单组和合成本地库，不验生产、外部承运商或在线并发退役。
+- Skill 格式、发现正反、67 场景/1697 案例通过，无客户端模型调用。临时 Redis 停止，发行包、SQLite 及临时文件清理，JAR 基线不变，无镜像或共享缓存修改；检出远端确认后回收。
