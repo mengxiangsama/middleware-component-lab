@@ -70,6 +70,9 @@ esac
 "$1" --version | grep -F "v=$version "
 "$2" --version | grep -Fx "$engine-cli $version"
 python3 -B "$baseline" "$1" "$2"
+if [ "$engine" = valkey ]; then
+    python3 -B "$lab/verify_tiers.py" "$1" "$2"
+fi
 python3 -B "$lab/verify_award.py" "$1" "$2"
 python3 -B "$lab/verify_settlement.py" "$1" "$2"
 python3 -B "$lab/verify_history.py" "$1" "$2"

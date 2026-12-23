@@ -18682,5 +18682,91 @@
       "labs/mysql-tracking-bind/README.md",
       "labs/mysql-tracking-bind/TrackingLookup.java"
     ]
+  },
+  {
+    "question": "活动前三档积分都发，第一档有两个人，第三档怎么不漏？",
+    "index_cues": [
+      "前三个不同分数档全员入围"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "同分第一后面是第三名，按三个分值奖励还能选第四名吗？",
+    "index_cues": [
+      "分数档与比赛名次不同"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "前三个分值有六人，只批五份能裁掉末位吗？",
+    "index_cues": [
+      "分档奖励预算少于并列人数"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "入围人没变，分数档外的分数被改过还能确认吗？",
+    "index_cues": [
+      "分档名单未入围成绩变更"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "按积分档确认后缓存没了，重试会多发一批资格吗？",
+    "index_cues": [
+      "分档资格确认丢回执后重试"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "能直接把三档奖励按不同积分打到外部钱包并自动冲正吗？",
+    "index_cues": [
+      "三档奖励外部钱包直接入账与冲正"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "前三个不同分数档全员入围"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]

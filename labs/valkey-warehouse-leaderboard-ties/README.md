@@ -1,6 +1,6 @@
 # Valkey Sorted Set 按业务规则处理仓库排行榜并列
 
-仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。逐人发积分可按[全榜审批](#points-wallet)或[先筛资格再发分](#filtered-wallet)选择接入方式。固定席位按[先达到最终积分](#first-to-score)裁决时需要权威计分顺序。
+若奖励按前三个不同分数发放，先看[按分值分档](#score-tiers)。仅查名次可直接看下面的例子。需要结榜时核对预算和保存唯一名单，见[入围资格确认](#award-confirmation)。有独立资格名册时，先看[核对两份明细再选席位](../redis-award-eligibility-intersection/README.md#filtered-release)。逐人发积分可按[全榜审批](#points-wallet)或[先筛资格再发分](#filtered-wallet)选择接入方式。固定席位按[先达到最终积分](#first-to-score)裁决时需要权威计分顺序。
 
 ## 这个组件在项目中解决什么问题
 
@@ -431,3 +431,61 @@ python3 -B labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py \
 ```
 
 [实测](verify_lex_cursor.py)使用 Python 标准库与 Valkey 8.1.12，在自己的临时实例中运行。2026-12-23 托管 Debian 13 x86_64、Python 3.12.16：三个相邻序号中两条分数相等，错误首屏为 C、Z 并漏掉 A；字符串范围正确取得 C、A，再取 Z。首屏后追加 D 不挤进续页，刷新看到 D。这不是冻结快照；补录较小序号、删除或投影尚未追平都可能改变可见清单。未接 MySQL、客户端框架、分片或实际佣金。数据库能直接按索引翻页时优先用 [MySQL 实时清单与固定对账](../../docs/scenarios/commission-settlement-replay.md)。[ZADD](https://valkey.io/commands/zadd/) · [ZRANGE](https://valkey.io/commands/zrange/) · [Valkey 8.1.12](https://github.com/valkey-io/valkey/tree/8.1.12)。
+
+<a id="score-tiers"></a>
+## 活动奖励前三个分数档，第一名有两人怎么算？
+
+**同一个分值只占一档。** 先核对活动文案。假设七人成绩为 100、100、90、80、80、80、70，第一名并列时，三种承诺的结果如下。
+
+| 承诺 | 选择办法 | 本例 |
+| --- | --- | --- |
+| 只给前三人 | 用已公布的同分规则打破平局 | 3 人 |
+| 取前三个位置并包含末位同分 | 取第三人的 90 分作边界 | 3 人 |
+| 奖前三个不同分值 | 取 100、90、80 三档，整档入围 | 6 人 |
+
+第三档的比赛名次是第四，不能用比赛名次小于等于三过滤。只有活动明确按不同分值奖励，才用下面的接口。限额不足时不自动改成固定席位。其他规则见[排行榜奖励选型](../../docs/scenarios/leaderboard-award-cutoff.md#score-tiers)。
+
+### 接在封榜之后、确认资格之前
+
+1. 结榜方提供独立冻结明细 `manifest`，每人一对会员号和积分。仅限全员参评且有 1 至 100 人的榜，会员号是无前导零的正整数文本，积分为 0 至 2^53−1 的整数。写入前校验，禁止从待核对的有序集合反生成清单。
+2. 按 [TierRule](score_tiers.py) 创建规则。示例租户 7、活动 21、期次 1、版本 3，已封榜键为 `closed:7:21:1:v3`。由 [preview](award.py) 调用 [cutoff.lua](cutoff.lua) 一次核实人数并取回**整榜**，按积分与数值 ID 降序排列。Python 比对全部会员和分数，连未入围者也要一致。档数多于实际分值数时只选现有分档。
+3. 每人消耗一个名额。审批前调用 `places()` 核对预算，席位序号唯一，比赛名次保留跳号。同档次序只影响展示。获批后把可信审批对象原样交给 [confirm](award.py)，用本机 SQLite 的期次唯一约束和单次事务确认名单。新库先调用一次 `initialize(path)`。
+
+```python
+from award import confirm
+from score_tiers import TierRule, review
+
+rule = TierRule(7, 21, 1, 3, expected=7, tiers=3, budget=6)
+approved = review(cmd, rule, manifest)
+places = approved.places()
+# 仅在审核通过后调用，path 指向已初始化的名单库
+receipt_id, rows = confirm(path, cmd, approved)
+```
+
+`cmd` 是本例对本机服务的命令适配器，见[完整调用](verify_tiers.py)和[隔离服务](verify.py)。组合使用的是同一实验目录的模块。生产接入需自行持久保存已批准的完整输入和规则，不能从客户端接收随意构造的批准对象。
+
+### 失败和恢复
+
+- 首次确认要求冻结版本不再变动。Valkey 查询与 SQLite 写入之间没有跨库事务。缺键、人数不符或明细不符时先恢复原冻结版，不得按实时成绩重选。这里没有验证封榜来源的真实性。
+- 预算不足时整批停止，需重新安排预算和审批。写入首席后失败会整批回滚。重试使用同一批准对象，若 SQLite 已提交则逐席核对回执，无需再读缓存。同一期换规则即使成员重叠也不能覆盖。
+- 这是资格确认。未接入分档积分入账、外部发奖、已有审批恢复服务或冲正。不适用于大榜，不能截前 100 人冒充全量。
+
+### 运行与结果
+
+在仓库根执行。需要 Python 3.9+（含 sqlite3）、curl、tar、make 和 C 工具链。[脚本](verify.sh)下载并校验 Valkey 8.1.12 源码，在临时目录构建，使用回环地址上的独立实例。已有对应二进制时可用第二条命令单跑新例。
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
+# 或替换以下两个路径
+python3 -B labs/valkey-warehouse-leaderboard-ties/verify_tiers.py /path/to/valkey-server /path/to/valkey-cli
+```
+
+2026-12-24，macOS 26.5 arm64、Apple clang 21.0.0、Valkey 8.1.12、Python 3.13.7、SQLite 3.50.4。实测两个线程同时通过确认前检查，最终共用一份回执，席位依次是 2、1、3、11、10、9。删除榜单后再用原审批重试仍返回六席。
+
+```text
+top 3 positions with ties: 3; top 3 scores: 6; ranks=1,1,3,4,4,4
+budget=5, duplicate ID, changed non-winner, first insert failure: 0 releases
+two confirmations: 1 release, 6 seats; rule switch blocked; cache-free retry OK
+```
+
+参考 [有序集合](https://valkey.io/commands/zrange/)、[分数精度](https://valkey.io/commands/zadd/)、[官方测试](https://raw.githubusercontent.com/valkey-io/valkey/8.1.12/tests/unit/type/zset.tcl)、[版本](https://api.github.com/repos/valkey-io/valkey/releases/tags/8.1.12)。

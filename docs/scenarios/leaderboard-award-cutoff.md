@@ -7,6 +7,7 @@
 | 条件 | 选择与取舍 |
 | --- | --- |
 | 第五名并列都入围 | 名次等于严格高分人数加一，9 和 10 都是第五。六人需要六个名额，只有五个就停止确认，交运营处理。 |
+| 前三个不同分值全部入围 | [按分值分档](#score-tiers)，每档可有多名会员，预算按人数核对。 |
 | 必须固定五席 | 示例按分数降序，同分时按数值 ID 降序，10 获得第五席。只在活动已约定这种规则时使用，其他规则需要对应的排序数据。 |
 | 同分时先达到最终分数的人优先 | 用[权威流水定先后](#first-to-score)。适合只有正加分的全员榜，不能只看首次参与或消息到达时间。 |
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
@@ -33,6 +34,15 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 ```
 
 2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。Redis 7.4.12 与 SQLite、Valkey 8.1.12 与 SQLite 分别实测通过。[Redis 原例](../../labs/redis-award-cutoff-ties/verify.py)与 Valkey 原例均回归。[联调断言](../../labs/valkey-warehouse-leaderboard-ties/verify_award.py)核对固定五席和并列六人，首行后退出为 0 份表头、0 条资格，提交后退出重放仍为 1 份表头、6 条资格。见[查账命令、关键输出和限制](../../labs/valkey-warehouse-leaderboard-ties/README.md#award-confirmation)。本段依赖外部给定的冻结版本和批准内容，未验证实际发奖、多机写入或集群故障。
+
+<a id="score-tiers"></a>
+## 第一名并列，前三个分数档都奖励，谁能入围？
+
+先确认是按人数、比赛名次还是不同分值。成绩 100、100、90、80、80、80、70，按第三人扩同分只取到 90，若奖励前三档则 80 分的三人也都入围。保留原比赛名次 1、1、3、4、4、4，预算仅五份时停止整批确认。
+
+全员参评且不超过 100 人时，可用 Valkey 一次读冻结榜，对照独立成绩明细后，按分值选择，再用 SQLite 确认唯一名单。若只想按第 K 人扩同分，沿用[原预览](../../labs/valkey-warehouse-leaderboard-ties/verify.py)。[分档选人](../../labs/valkey-warehouse-leaderboard-ties/score_tiers.py) · [联调示例](../../labs/valkey-warehouse-leaderboard-ties/verify_tiers.py) · [接入与证据](../../labs/valkey-warehouse-leaderboard-ties/README.md#score-tiers)。
+
+执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey`。2026-12-24，Valkey 8.1.12 与 SQLite 3.50.4 实测预算不足和首席写入失败均无残留，两线程确认只留六席，缓存删除后可用原审批查回执。仅验证分档资格，未验证积分到账。
 
 <a id="durable-closure"></a>
 ## 运营审批后宕机，缓存也没了，怎样按原榜继续？
