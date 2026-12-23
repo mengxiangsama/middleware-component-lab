@@ -576,3 +576,5 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 [MySQL 订单扩列后的活跃写入与回填](../scenarios/order-schema-online-migration.md#legacy-writer-backfill)：旧实例还在写时，用逐行核对拦住填满却填错。
 
 [Connector/J 文本运单参数](../scenarios/shipment-file-import.md#mysql-tracking-text-binding)：保留前导零与相邻长号，不把 VARCHAR 标识绑成 Long。
+
+[Connector/J 发货文件分批写入](../scenarios/shipment-file-import.md#jdbc-batch-rollback)：驱动批处理报错不等于整份文件回滚；用同一 InnoDB 事务控制可见性。

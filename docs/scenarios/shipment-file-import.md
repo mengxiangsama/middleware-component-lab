@@ -379,3 +379,11 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 文本列和数字参数比较时，MySQL 可能把值转成数字再比较。承运账户与运单文本一起匹配；Java 属性用 String、JDBC 用 setString。不要把已经丢掉的位数或前导零从数值猜回来。多条匹配先停止导出或改单，不取第一条。
 
 [真实 JDBC 查询与输出](../../labs/mysql-tracking-bind/README.md) · [预处理与绑定实测代码](../../labs/mysql-tracking-bind/TrackingLookup.java)。核对前导零、相邻大号、另一账户及未命中；未接 MyBatis 或业务接口。
+
+<a id="jdbc-batch-rollback"></a>
+
+## 发货文件导入失败，为什么前后两票仍然进了 MySQL？
+
+**每次 flush 不是一次完整导入。** 一份小文件若必须全成或全退，将同一个 JDBC 连接上的所有批写和最终批准放进同一个 InnoDB 事务。异常回滚后用另一连接查原单和新单；不要靠停止后续语句、批写重写或更新计数保证整批原子性。大文件分事务时需另有暂存区及发布边界。
+
+[依赖、配置与前后对照](../../labs/mysql-shipment-jdbc-batch/README.md) · [JDBC 批写与核对](../../labs/mysql-shipment-jdbc-batch/ShipmentBatch.java) · [运行脚本](../../labs/mysql-shipment-jdbc-batch/verify.sh)。MySQL 8.0.46 与 Connector/J 8.4.0 实测：默认自动提交下 B 冲突，A、C 仍进库；停在第一处异常或开启批写重写都留有 A；整笔回滚只剩原 B。未验证 XLSX 解析、提交结果未知或真实交运。

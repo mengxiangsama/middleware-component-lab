@@ -18768,5 +18768,20 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "发货文件分批写入 MySQL 时，为什么批处理报错不等于整份文件回滚？关闭继续执行够不够？",
+    "index_cues": [
+      "发货文件分批写入",
+      "批处理报错不等于整份文件回滚"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-jdbc-batch/README.md",
+      "labs/mysql-shipment-jdbc-batch/ShipmentBatch.java",
+      "labs/mysql-shipment-jdbc-batch/verify.sh"
+    ]
   }
 ]
