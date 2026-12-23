@@ -8231,3 +8231,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：复用已有 Online Backup 和付款清单核对，补测迁移候选因只拷主库遗漏已提交付款，及旧备份配旧清单会互相通过的问题。接入付款场景与 Skill。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fff13d09da382316fad3c762ea2c2ef715c12238)。
 - Linux x86_64 OpenAI 托管云电脑，Python 3.12.16、SQLite 3.55.0。`python3 -B labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py`：主文件反例结构检查通过，已付单显示待付且缺一单，正确截止拒绝；旧计划配旧清单的错误对照通过却遗漏后续付款。Online Backup 保留两项已提交变化、不含未提交单，候选升级 1、重跑 0，原库不变。`verify_manifest.py` 全部回归通过。未接支付渠道、真实备份交付或库存。
 - Skill 格式、原生发现正反及索引（67 场景/1669 案例）通过，无客户端调用。独占 SQLite 文件和临时目录已清理，无新增 JAR、镜像或共享缓存变化；检出在远端核对后回收。
+
+## 2026-12-23 16:00（北京时间）· 自提坏消息死信与写库重试
+
+- 选题：队列补扫已验，补上非法预约版本反复重投与暂时数据库失败的分流。明确死信修复不是放行旧版本。接入自提场景与 Skill。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fb6097381dfa51289ab077e16fce6107137d5284)。
+- OpenAI 托管 Linux x86_64、Corretto JDK 21.0.13.1、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。Maven `test-compile` 成功；Surefire 依赖解析失败，使用 JUnit Platform Console 1.12.2 的 `execute --scan-class-path` 和 Maven 输出的实际测试 classpath 执行模块，XML 核对 12 项通过、失败/跳过 0。坏 201 真实投递两次、死信一条、站内信零条；暂时失败的 202 第二次写一条，不进死信；旧 201/v1 仍拒绝，补扫写当前 v2。未接真实短信或生产，未验证死信自身跨重启交付。
+- Skill 格式、发现正反、67 场景/1670 案例索引通过，未调用客户端模型。独占工作区内 131 个下载或测试工具 JAR 随临时目录移除，同步前后仓库 JAR 无变化；无镜像、未动共享依赖。检出在远端核对后移除。
