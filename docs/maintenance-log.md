@@ -8411,3 +8411,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、nats.go 1.47.0、NATS Server 2.15.3。本机单节点实测 11 种异常应答均无数量。首个请求超时，第二个请求到达后先返回旧零，再回 7，调用端只取新 7。三次竞态检测、vet、原队列组及教程通过。库存为固定数据，未接真实库存库或前端。
 - Skill 格式、链接、67 场景和 1766 条标注用例通过。演练五个库存问题，抽查运费重算和同日退款。应答地址不能保证跨区读到最新版本。未安装或调用客户端。
 - 本轮服务和测试进程退出，发行包、编译产物及私有缓存已清理，无 Docker 资源或 JAR 创建。检出待远端确认后清理。
+
+## 2026-12-24 04:00（北京时间）· RocketMQ 新组起点及既有位点
+
+- 支付后通知或核账接入前检查实际首条事件，避免照 LAST／FIRST 名字误判。已知新 Topic 的队列末尾为 2，默认 Broker 下新 LAST 组仍看到 A、B、C，实验的在线范围只放行 C；新 FIRST 对账组读到 A、B、C。旧在线组保存位点 3 后改 FIRST，只续读 D，在线组位点到 4、对账组仍 3。
+- OpenAI 托管 Linux x86_64，RocketMQ 5.3.4 NameServer/Broker、Java 21.0.13.1 Remoting；实测单 Topic、单队列、合成订单和业务候选列表，没有真实积分入库、阿里云 ONS、gRPC 或生产重置。前两次验收暴露假设和测试 JVM 退出问题，最终脚本退出 0。
+- [命令、代码和输出](../labs/rocketmq-consumer-start/README.md) · [支付后积分场景](scenarios/paid-order-reward.md#rocketmq-first-offset)。保留并发上游 NATS 更改；Skill 格式、发现正反和 67 场景／1767 用例通过，无客户端调用。
+- NameServer、Broker 与客户端结束；专用运行目录和发行包、其中 161 个 JAR 已清理，启动前 JAR 基线不变；Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/462d9b4d30b89ed631bd8062d5c47adee3dafab0)。
