@@ -8,6 +8,7 @@ CREATE TABLE shipment_line (
 ) ENGINE=InnoDB;
 CREATE TABLE export_job (
   job_id BIGINT PRIMARY KEY, warehouse_id BIGINT NOT NULL,
+  selection_key BLOB NOT NULL,
   byte_sha BINARY(32), artifact MEDIUMBLOB
 ) ENGINE=InnoDB;
 CREATE TABLE export_row (

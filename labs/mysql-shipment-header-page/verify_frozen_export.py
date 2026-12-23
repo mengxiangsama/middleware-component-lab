@@ -25,26 +25,44 @@ class InjectedFailure(Exception):
     pass
 
 
-def freeze(config, job, warehouse):
-    """Call after authorization. Here warehouse ID is the entire export filter."""
+def freeze(config, job, warehouse, selected=None, *, opened=None, after_freeze=None):
+    """Call after authorization. None means all; an empty selection means no rows."""
+    if selected is None:
+        ids, key = None, b"v1:all"
+    else:
+        if len(selected) > 500:
+            raise ValueError("at most 500 selected IDs")
+        if any(type(value) is not int or not 0 < value < 2**63 for value in selected):
+            raise ValueError("selection must contain positive signed BIGINT IDs")
+        ids = sorted(set(selected))
+        key = ("v1:selected:" + ",".join(map(str, ids))).encode("ascii")
     with closing(pymysql.connect(**config)) as db, db.cursor() as cur:
+        if opened is not None:
+            opened.put(db.thread_id())
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
         db.begin()
         try:
             # A competing creator waits; a replay must not reread the live source.
             try:
-                cur.execute("INSERT INTO export_job (job_id,warehouse_id) VALUES (%s,%s)",
-                            (job,warehouse))
+                cur.execute("INSERT INTO export_job (job_id,warehouse_id,selection_key) VALUES (%s,%s,%s)",
+                            (job,warehouse,key))
             except pymysql.err.IntegrityError as exc:
                 if exc.args[0] != 1062:
                     raise
-                (original,), = sql(db, LOCK_JOB, (job,))
+                original, = sql(db, "SELECT warehouse_id, selection_key FROM export_job "
+                                       "WHERE job_id=%s FOR SHARE", (job,))
                 db.rollback()
-                return "EXISTING" if original == warehouse else "FILTER_CONFLICT"
-            cur.execute("""SELECT s.shipment_id,COALESCE(l.line_no,0),l.cent
+                return "EXISTING" if original == (warehouse,key) else "FILTER_CONFLICT"
+            statement = """SELECT s.shipment_id,COALESCE(l.line_no,0),l.cent
                            FROM shipment s LEFT JOIN shipment_line l USING (shipment_id)
-                           WHERE s.warehouse_id=%s ORDER BY s.shipment_id,l.line_no
-                           LIMIT %s""", (warehouse,MAX_ROWS+1))
+                           WHERE s.warehouse_id=%s"""
+            params = (warehouse,)
+            if ids:
+                statement += " AND s.shipment_id IN (" + ",".join(["%s"] * len(ids)) + ")"
+                params += tuple(ids)
+            elif ids == []:
+                statement += " AND 1=0"
+            cur.execute(statement + " ORDER BY s.shipment_id,l.line_no LIMIT %s", (*params,MAX_ROWS+1))
             rows = cur.fetchall()
             if len(rows)>MAX_ROWS:
                 db.rollback()
@@ -52,6 +70,8 @@ def freeze(config, job, warehouse):
             if rows:
                 cur.executemany("INSERT INTO export_row VALUES (%s,%s,%s,%s)",
                                 [(job,*row) for row in rows])
+            if after_freeze is not None:
+                after_freeze()
             db.commit()
             return "FROZEN"
         except BaseException:
@@ -192,6 +212,37 @@ def exercise(cfg, _):
         assert not sql(db,"SELECT 1 FROM export_job WHERE job_id=12")
         assert not sql(db,"SELECT 1 FROM export_row WHERE job_id=12")
         print("PASS 5001 rows exceed bounded admission; neither job nor partial snapshot remains")
+        # The second creator really waits on the first job ID with a different selection.
+        held.clear()
+        release.clear()
+        first=pool.submit(freeze,cfg,13,4,[103,101,101],opened=ids_a,after_freeze=hold)
+        try:
+            assert held.wait(5)
+            second=pool.submit(freeze,cfg,13,4,[102],opened=ids_b)
+            wait_on_primary(db,ids_b.get(timeout=5),ids_a.get(timeout=5),"export_job",second)
+        finally:
+            release.set()
+        assert first.result(timeout=5)=="FROZEN"
+        assert second.result(timeout=5)=="FILTER_CONFLICT"
+        # Live data changes between attempts; normalized set identifies the original job.
+        sql(db,"UPDATE shipment_line SET cent=900 WHERE shipment_id=101 AND line_no=2")
+        assert freeze(cfg,13,4,[101,103])=="EXISTING"
+        assert freeze(cfg,13,4,[101])=="FILTER_CONFLICT"
+        assert freeze(cfg,13,4)=="FILTER_CONFLICT"
+        frozen = build(cfg,13,"selected export")
+        assert read_rows(frozen)==(("shipment","line","cent"),("101","1",100),("101","2",450))
+        assert publish(cfg,13,frozen)=="PUBLISHED" and download(cfg,13)==frozen
+        assert freeze(cfg,14,4,[])=="FROZEN"
+        empty = build(cfg,14,"empty selection")
+        assert read_rows(empty)==(("shipment","line","cent"),)
+        assert freeze(cfg,14,4,None)=="FILTER_CONFLICT"
+        assert freeze(cfg,15,4,[101])=="FROZEN"
+        assert read_rows(build(cfg,15,"new selection"))==(("shipment","line","cent"),
+               ("101","1",100),("101","2",900))
+        assert download(cfg,13)==frozen
+        print("PASS selected XLSX retains 550 cents on [101]; cross-warehouse 103 excluded; "
+              "different concurrent set conflicts; reordered duplicate set replays; "
+              "explicit empty gives headers only; new selection reads 1000 cents")
         print("MySQL",sql(db,"SELECT VERSION()")[0][0])
 
 

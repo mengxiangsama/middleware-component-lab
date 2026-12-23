@@ -190,3 +190,20 @@ sh labs/mysql-shipment-header-page/verify.sh --export-scope
 2026-12-23，OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、真实 MySQL 8.0.46，分别启用和禁用 Connector/J 服务端预处理。合成租户的默认已知渠道结果是 [201,202]；显式含未知则是 [201,202,204]。精确选择 3 即使允许未知也只返回 [201]，精确 4 返回 [202]，精确 9 被禁用并返回空。精确 3 加混合勾选仍只导 201；只选错渠道、未授权、其他租户，或勾选为空、缺失时均为零行。原有 SQL 空行和注释绑定失败继续分别核对。
 
 只验证 XML、JDBC 与隔离库返回的发货单 ID，未接生产数据、身份服务、页面、Excel 写入或并发快照。依据：[动态 SQL](https://mybatis.org/mybatis-3/dynamic-sql.html)、[MyBatis 3.5.19 上游 foreach 示例](https://github.com/mybatis/mybatis-3/blob/mybatis-3.5.19/src/test/resources/org/apache/ibatis/submitted/foreach/Mapper.xml)、[MySQL 比较、IN 与 NULL](https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html)。
+
+<a id="frozen-xlsx-selection"></a>
+
+## 仅导出勾选：超时重试后怎样保留原来的发货行？
+
+**用任务号绑定规范化的请求范围。** 在服务入口校验仓区和导出模式，把未指定选择（全部）与显式空选择分开。本例把最多 500 个正的 BIGINT ID 排序去重，以版本化的字节串记录请求。若只勾选且未选单，查询匹配零行，示例生成仅含表头的文件；产品也可以在入队前提示用户选择。MySQL 先登记任务，在同一事务按仓区和勾选 ID 冻结明细；遇到同号等待后，读取已有仓区和请求串，匹配则返回已有任务，不重新读业务表。冲突时要求不同任务号，不能把两组选择合并。
+
+openpyxl 仅从冻结行生成文件；写出后发布一次，下载取已核对的原字节。选中但不属于已授权仓区的 ID 不进入成品。示例只支持小文件与单仓区；多租户要明确把发起人、完整过滤条件和租户纳入请求身份。对于大量 ID，可采用有界暂存关系而不是放大 SQL；需另测吞吐。已上线旧表应先设计兼容迁移，不能把历史未知选择批量标为「全部」。
+
+```sh
+# 在独立 Python 环境中先安装 openpyxl==3.1.5
+sh labs/mysql-shipment-header-page/verify.sh --frozen-export
+```
+
+2026-12-23，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB、openpyxl 3.1.5。[建表](frozen-export.sql) · [断言](verify_frozen_export.py)。以第三连接确认另一组勾选真的等待同一任务主键，提交后不同组返回冲突。同一组调换顺序、去掉重复再试返回原任务。XLSX 回读只含 101 的两行，共 550 分；另一仓的 103 不在文件。原价更新后，新任务为 1,000 分，原文件不变；空勾选只有表头。原全量冻结、发布竞争、回滚、跨进程读取和 5,001 行拒绝测试保留。
+
+不接真实权限系统、下载网关、渠道 Mapper 或生产数据。参考 [MySQL 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html) · [openpyxl 读写模式](https://openpyxl.readthedocs.io/en/3.1.3/optimized.html)。

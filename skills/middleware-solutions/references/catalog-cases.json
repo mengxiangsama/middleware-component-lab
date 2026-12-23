@@ -16852,5 +16852,20 @@
       "labs/alertmanager-webhook/verify_watchdog.py",
       "labs/alertmanager-webhook/watchdog_tickets.py"
     ]
+  },
+  {
+    "question": "只导出勾选的发货单，超时后重试同一个任务号，改了勾选能复用吗？顺序变了但选的是同一组呢？",
+    "index_cues": [
+      "发货勾选范围不同不能复用任务",
+      "调换勾选顺序重试保留原XLSX"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-header-page/README.md",
+      "labs/mysql-shipment-header-page/frozen-export.sql",
+      "labs/mysql-shipment-header-page/verify_frozen_export.py"
+    ]
   }
 ]

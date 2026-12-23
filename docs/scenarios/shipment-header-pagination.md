@@ -102,6 +102,14 @@ sh labs/mysql-poi-shipment-detail-export/verify.sh --snapshot
 
 2026-12-18，macOS arm64、JDK 21.0.5、MySQL 8.0.46、Connector/J 8.4.0、POI 6.0.0 联调。1,048,577 票、2,621,442 件。另一连接更正首票仓库并等量替换末尾一票，`READ COMMITTED` 保留旧首票却读到新尾部，校验阻止交付。同一快照读出 1,048,575 + 2 票，保留原来两条尾记录。更正后在第二表首行写完时中断，没有新成品或暂存目录。从头重试读到新版本，旧成品摘要不变。未验证多库、对象存储、生产权限或按主单整组换表。
 
+<a id="frozen-xlsx-selection"></a>
+
+## 同一个发货导出任务重试，但勾选的单变了，能复用旧任务吗？
+
+**只在请求范围相同才复用。** 请求入口先校验仓区权限，把「全部」和「仅勾选」区别保存，勾选 ID 排序去重。用任务号在同一个 MySQL 事务登记仓区和规范化后的请求，冻结有权限仓区内命中的发货行。若同号请求只是顺序不同或重复勾选，返回原任务；换了集合或改成全部则返回冲突，让用户发起新任务。空勾选不能变成全量。
+
+小批量可同库保存冻结行和 XLSX 原件，导出 Worker 不回查活数据。[运行、回读及版本](../../labs/mysql-shipment-header-page/README.md#frozen-xlsx-selection) · [建表](../../labs/mysql-shipment-header-page/frozen-export.sql) · [真库等待与原件回读](../../labs/mysql-shipment-header-page/verify_frozen_export.py)。本轮仓区是唯一授权维度，不代表已联调[渠道或租户筛选](shipment-export-filter.md#exact-channel-selected-export)；真实下载仍需核对[当前授权](shipment-export-filter.md#export-grant-epoch)。
+
 <a id="frozen-xlsx-retry"></a>
 
 ## 导出 Worker 重启或重复执行，怎样让原任务下载同一份 Excel？
