@@ -8225,3 +8225,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [命令和证据](../labs/duckdb-freight-positional-join/README.md#billing-lines)含三次一致的业务输出。拆行 7 项和原单费 2 项在普通和优化模式均通过，另验教程调用及 11 类错误 SQL 对照。用等额新号替换旧行时票级汇总未发现异常。未接真实承运商、跨期余额、并发发布或资金操作。
 - 保留并发提交的监控实例核查和记录。整合后复查 Skill 格式、相关链接及 67 个场景、1668 条标注用例。演练五个拆行问题，区分单票单费、按档套价、在线收款防重及缺少独立行级凭据的情况。未安装或调用客户端。
 - 已清理本轮临时 CSV、隔离依赖和对照副本，测试进程退出，未创建 Docker 资源。一次性检出在远端核对后清理。
+
+## 2026-12-23 15:00（北京时间）· 付款核查库的 WAL 交接与截止复核
+
+- 选题：复用已有 Online Backup 和付款清单核对，补测迁移候选因只拷主库遗漏已提交付款，及旧备份配旧清单会互相通过的问题。接入付款场景与 Skill。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fff13d09da382316fad3c762ea2c2ef715c12238)。
+- Linux x86_64 OpenAI 托管云电脑，Python 3.12.16、SQLite 3.55.0。`python3 -B labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py`：主文件反例结构检查通过，已付单显示待付且缺一单，正确截止拒绝；旧计划配旧清单的错误对照通过却遗漏后续付款。Online Backup 保留两项已提交变化、不含未提交单，候选升级 1、重跑 0，原库不变。`verify_manifest.py` 全部回归通过。未接支付渠道、真实备份交付或库存。
+- Skill 格式、原生发现正反及索引（67 场景/1669 案例）通过，无客户端调用。独占 SQLite 文件和临时目录已清理，无新增 JAR、镜像或共享缓存变化；检出在远端核对后回收。
