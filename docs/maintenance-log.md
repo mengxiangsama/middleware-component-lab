@@ -8273,3 +8273,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有支付日切、跨年日归档和滚动七天，但自然周跨年不能拼自然年与 ISO 周号，周人数不能加日人数。补上来源确认空日报才放行周报。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/efbad3c09b8d132e9cdb29525405b0e8baa4547a)。
 - 实测：OpenAI 托管 Linux x86_64、MySQL Community 8.0.46、Python 3.12.16，隔离实例 `python3 -B labs/mysql-sales-iso-week/verify.py "$MYSQL" "$PORT"`。2026-12-31 与 2027-01-01 同归 202653；缺一个来源日时 13/14、指标为 NULL，明确封空后 UTC 和 +09:00 会话均为 4 笔、1000 分、3 人（日人数和为 4）。零点边界核对通过，未接真实支付、BI 或生产发布指针。
 - Skill 格式、发现正反及 67 场景/1690 案例索引通过，未调用客户端模型。MySQL 正常停机，测试库、发行包及私有依赖已删除，JAR 基线无变化、未拉镜像或清共享缓存；检出在远端核对后回收。
+
+## 2026-12-23 18:00（北京时间，Mac）· 发货复核三件，导入四件
+
+- [合并运单表](scenarios/shipment-file-import.md#visible-detail)原先只要求工作页可见。实际把合并区第 3 行隐藏时，未隐藏行只有三件，清单仍匹配，旧版仍返回全部三行四件。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e125918487de98a939a5fd17c81c843f7e02257)在[准备明细](../labs/openpyxl-shipment-merged-waybill/import_rows.py)时检查行列隐藏标记，要求提供方展开复核后重交。
+- macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5。[实跑合成 XLSX](../labs/openpyxl-shipment-merged-waybill/verify_visibility.py)，六种隐藏情况拒收，纠正后两次相同，篡改件数仍被拦截。[命令和结果](../labs/openpyxl-shipment-merged-waybill/README.md#visible-detail)。原六项回归通过。未验 Excel 动态显示、人工审批或写库。
+- 快进保留并发周报改动并重测。Skill 格式、相关链接及 67 个场景、1696 条标注用例通过。按流程检索五个隐藏问题，抽查合并错票、整款撤价和抽奖记录。无法仅凭表格证明签字。未安装或调用客户端。
+- 测试进程已退出，隔离依赖和临时目录已清理，未创建 Docker 资源。一次性检出待核实远端后清理。
