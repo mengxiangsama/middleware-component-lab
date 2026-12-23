@@ -32,6 +32,45 @@ TZ=Asia/Tokyo python3 -B labs/zoneinfo-dock-local-time/test_booking_time.py
 - 11-01 01:30 不给偏移就要求选择；-07:00 登记 08:30–09:00 UTC，-08:00 登记 09:30–10:00 UTC；-06:00 无效。第一笔当地结束显示 01:00−08:00，不能按显示的小时数字推断发生倒序。
 - 上海 09:00 转 01:00 UTC，相邻半小时可在同一 UTC 时点交接。
 
-本例只验证输入和 UTC 区间，不写预约库、不接真实仓库，不验证锁、自动调度、未来时区政策变化或修改已有记录。另有 [Python 与 PostgreSQL 单车位联调](../postgres-dock-slot-exclusion/README.md#local-booking)，起止分别输入时复用这里的 `resolve`，按 UTC 检查先后和改约冲突。多车容量见[月台冲突方案](../../docs/scenarios/dock-slot-booking.md)。
+本例只验证输入和 UTC 区间，不写预约库、不接真实仓库，不验证锁、自动调度、未来时区政策变化或修改已有记录。另有 [Python 与 PostgreSQL 单车位联调](../postgres-dock-slot-exclusion/README.md#local-booking)，起止分别输入时复用这里的 `resolve`，按 UTC 检查先后和改约冲突。多车容量见[月台冲突方案](../../docs/scenarios/dock-slot-booking.md)。已有预约换版另见[两版规则复核](#zone-upgrade)。
 
 [Python zoneinfo 官方示例](https://docs.python.org/3.12/library/zoneinfo.html#using-zoneinfo) · [PEP 495 的跳时定义](https://peps.python.org/pep-0495/#mind-the-gap) · [CPython zoneinfo 测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_zoneinfo/test_zoneinfo.py)
+
+<a id="zone-upgrade"></a>
+
+## 预约后当地取消换钟，司机还是按原来的九点来吗？
+
+**解决什么业务问题？** 已确认的预约使用旧时区规则生成。巴拉圭改用固定 UTC−03 后，2025 年 4 月 7 日亚松森仓原订 09:00 的车，按原 UTC 时间到达时当地已是 10:00。回放这次真实规则变化，区分更新显示和重新抢占时段。
+
+**建议怎么使用？** 对固定实际时长的预约，发布前先从同一批已确认记录取出仓库地区、原始当地开始时间、当时选定的偏移和两个 UTC 端点。按原记录对应的规则版本分组，传给 [audit](rule_change.py)。两个规则对象用相同地区名分别从独立 TZif 文件载入，无需改系统时区或清缓存。原版本必须来自可信的部署记录，单凭偏移吻合无法证明用的是哪版。缺原件先查档。
+
+1. 先按旧规则回读 UTC 起点核对当地时间与偏移。矛盾时拒绝推断。始末必须是带 `datetime.UTC` 的正时长区间。
+2. 按新规则显示原占用两端，再用[往返校验](booking_time.py)查原钟点的候选。零个为 `GAP`，多个为 `REVIEW_FOLD`，即使有一个恰好是旧时刻也请司机确认。唯一候选改变为 `START_SHIFT`，仅结束显示改变为 `END_SHIFT`，两端不变为 `STABLE`。状态按上述顺序取一项，始终保留两端展示值。只查端点，未检查长预约内部所有规则变化。
+3. 约定绝对时刻的保留占用并告知新钟点。约定当地时间的重新确认后再按原时长发起[改约](../../docs/scenarios/dock-slot-booking.md#booking-changes)。写前复查预约版本和最新容量，撞期保留原位，重试沿用同一改约号。只读复核本身可重跑，不释放车位，不发送通知。
+
+在仓库根用 Python 3.13 运行[历史回放](verify_upgrade.py)。用两个临时目录隔离同名数据包。
+
+```sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  for v in 2024.2 2025.1; do
+    python3 -m pip install --no-cache-dir --target "$tmp/$v" "tzdata==$v"
+  done
+  TZ=UTC python3 -B labs/zoneinfo-dock-local-time/verify_upgrade.py "$tmp/2024.2" "$tmp/2025.1"
+)
+```
+
+2026-12-23，macOS 26.5 arm64、CPython 3.13.7，tzdata 2024.2（IANA 2024b）与 2025.1（2025a）。在 UTC、Asia/Tokyo、America/Asuncion 三种进程时区下，合成回执与真实规则文件的结果一致，原三个测试分别通过。
+
+```text
+CHECK booked=13:00Z-14:00Z local=09:00->10:00 keep=clear rebook09=12:00Z:conflict
+CHECK first_23:30=END_SHIFT second_23:30=START_SHIFT same_rules=STABLE
+CHECK rollback repeated=2 gap=0
+CHECK invalid_receipts=4 rejected replay=same
+```
+
+上一车占用 UTC [12:00, 13:00)，原约相邻无冲突，按新九点改约则完全重叠。另验 3 月 22 日旧规则两个 23:30，第一辆只变结束时间，第二辆起点也变。反向切回旧版，3 月出现双候选，10 月 5 日 00:30 无候选。四份矛盾回执均拒绝。撞期仅做区间计算，未测并发迁移、数据库写入或真实车队调度。
+
+[IANA 变更](https://raw.githubusercontent.com/eggert/tz/2025a/NEWS) · [官方数据包](https://raw.githubusercontent.com/python/tzdata/master/README.rst) · [独立载入](https://docs.python.org/3.13/library/zoneinfo.html) · [上游测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_zoneinfo/test_zoneinfo.py)

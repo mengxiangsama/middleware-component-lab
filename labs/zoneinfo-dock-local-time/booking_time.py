@@ -7,9 +7,13 @@ class BookingTimeError(ValueError):
 
 
 def utc_candidates(local: datetime, warehouse_zone: str) -> tuple[datetime, ...]:
+    return candidates_in_zone(local, ZoneInfo(warehouse_zone))
+
+
+def candidates_in_zone(local: datetime, zone: ZoneInfo) -> tuple[datetime, ...]:
+    """Use the supplied rule snapshot even when another version has the same key."""
     if local.tzinfo is not None:
         raise BookingTimeError("expected a naive wall-clock time")
-    zone = ZoneInfo(warehouse_zone)
     instants = set()
     for fold in (0, 1):
         instant = local.replace(tzinfo=zone, fold=fold).astimezone(UTC)

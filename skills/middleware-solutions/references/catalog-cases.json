@@ -17807,5 +17807,91 @@
       "labs/mysql-shipment-row-image/run.sh",
       "labs/mysql-shipment-row-image/verification.md"
     ]
+  },
+  {
+    "question": "时区库升级后月台预约九点变十点，能把时间直接改回九点吗？",
+    "index_cues": [
+      "月台时区升级后九点变十点"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_upgrade.py"
+    ]
+  },
+  {
+    "question": "月台开始时间一样，升级后结束却到了第二天，算不算要复核？",
+    "index_cues": [
+      "月台时区换版后仅结束钟点改变"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_upgrade.py"
+    ]
+  },
+  {
+    "question": "旧数据里两辆车都写 23:30，换版后为什么只有一辆开始时间变了？",
+    "index_cues": [
+      "月台时区升级前两个同名时刻合为一个"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_upgrade.py"
+    ]
+  },
+  {
+    "question": "时区数据回滚后原预约时间不复存在怎么办？",
+    "index_cues": [
+      "月台时区库回滚后预约钟点消失"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_upgrade.py"
+    ]
+  },
+  {
+    "question": "月台回执里保存的偏移本来就不对，能当作时区升级吗？",
+    "index_cues": [
+      "月台旧回执偏移与原时区版本矛盾"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_upgrade.py"
+    ]
+  },
+  {
+    "question": "只凭旧预约截图自动确认司机同意新时间并完成整库迁移通知吗？",
+    "index_cues": [
+      "凭截图自动确认改约并整库迁移通知"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "月台时区升级后九点变十点"
+      ],
+      "scenarios": [
+        "dock-slot-booking"
+      ]
+    }
   }
 ]

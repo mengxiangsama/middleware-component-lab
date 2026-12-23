@@ -7,6 +7,7 @@
 | 预约方式 | 方案与取舍 | 覆盖范围 |
 | --- | --- | --- |
 | 当地时间输入先转换 | [Python zoneinfo 建约前校验](#dock-local-time) | 回拨要求选择偏移、跳时拒绝；不代替数据库冲突检查 |
+| 已确认预约遇到时区政策变化 | [两版规则复核](#zone-upgrade) | 区分显示变化与重新占位，需保存原规则版本 |
 | 司机分别选当地起点和终点，单车位实际建约或改约 | [Python 逐端校验与 PostgreSQL 事务](#local-booking)，重复时刻分别选偏移 | [实测两个 01:30、跨回拨撞期与改约回滚](../../labs/postgres-dock-slot-exclusion/README.md#local-booking) |
 | Java 收到当地时间、地区和偏移 | [在改约写入前校验三者一致](#jdk-dock-zone-offset) | 拒绝自动归一化，两个回拨小时分别转 UTC；未联调数据库 |
 | 新预约可接受多台，首选满了再看备选 | [按司机偏好选台](#preferred-docks)，锁定顺序与选择顺序分开 | [检修、并发和初次选台回执](../../labs/postgres-dock-slot-exclusion/README.md#preferred-docks) |
@@ -160,6 +161,14 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 从可信仓库配置取 IANA 时区，在进入月台占位检查前先尝试 UTC 往返。洛杉矶 2026-03-08 02:30 不存在，不能移成 03:30；11-01 01:30 的两种偏移对应不同的 UTC 时段，必须选择。按实际经过 30 分钟计算 UTC 结束点，保留原偏移用于展示。这份 Python 示例只验证时间解析。起止分别输入并写入单车位时，见[数据库联调](#local-booking)。
 
 [接入和复现](../../labs/zoneinfo-dock-local-time/README.md) · [转换函数](../../labs/zoneinfo-dock-local-time/booking_time.py) · [测试](../../labs/zoneinfo-dock-local-time/test_booking_time.py)
+
+<a id="zone-upgrade"></a>
+
+## 仓库时区规则升级，原订九点变十点，能直接挪回去吗？
+
+**保留已确认的 UTC 占用，先核对双方约定。** 亚松森仓的一辆车原订 09:00，实际占用 13:00 至 14:00 UTC。新版规则下原时段显示 10:00 到 11:00。若照抄九点重新解析，车会提前到 12:00 UTC，与上一辆车撞期。约定绝对时刻时更新展示并提醒司机，约定当地钟点时先征求确认，再走[改约事务](#booking-changes)。不能直接覆盖原预约。
+
+在切换时区数据前，用[两版规则检查回执](../../labs/zoneinfo-dock-local-time/rule_change.py)，同时核对开始和结束。新建预约仍走[当地时间校验](#dock-local-time)。[命令和判读](../../labs/zoneinfo-dock-local-time/README.md#zone-upgrade) · [可运行示例](../../labs/zoneinfo-dock-local-time/verify_upgrade.py)。2026-12-23，macOS arm64、Python 3.13.7、IANA 2024b 和 2025a，三种进程时区均复现提前撞期、仅结束变化和回滚后零或两个候选。只读复核，未联调数据库改约和通知。
 
 <a id="local-booking"></a>
 ## 司机预约从第一个 01:30 到第二个 01:30，能给另一个司机同时排车吗？

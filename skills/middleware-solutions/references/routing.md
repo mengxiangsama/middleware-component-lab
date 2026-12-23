@@ -277,6 +277,7 @@
 | 卸货位取消后排队的车能否先补上、退出候补撞上转正、历史回执仍在等 | [单车位自动补位](../../../docs/scenarios/dock-slot-booking.md#waitlist) | 确认允许自动转正、跳过仍撞期的申请。已约两车换时间看[交换回执](../../../docs/scenarios/dock-slot-booking.md#swap-receipt)。多车位候补与真实门禁仍缺验证。 |
 | 门店自提提醒、改约后旧消息、已取货仍提醒、漏发或重投 | [自提站内信](../../../docs/scenarios/pickup-reminder.md) | 复核预约版本、会员和有效窗口。队列停机或入库未确认看[单机中断恢复](../../../docs/scenarios/pickup-reminder.md#pickup-restart)。区分月台容量、订单关单、跨机切换与短信回执。 |
 | 自提提醒堆积，写入名额有限、整页忙或第二笔写失败 | [临期优先补扫](../../../docs/scenarios/pickup-reminder.md#pickup-backlog) | 按截止点取候选，再逐笔加锁。写零封仍可能有积压。原消息能否恢复看持久队列，站内信不能证明手机已收到。 |
+| 仓库换时区规则后原预约钟点变了，或回滚出现两个候选 | [已确认月台预约换版复核](../../../docs/scenarios/dock-slot-booking.md#zone-upgrade) | 保留 UTC 占用，核对旧回执与新显示，先问合同固定哪个时间。 |
 | 月台回拨时两个 01:30、跳时误订或改约后显示没变 | [当地起止与 PostgreSQL 占位](../../../docs/scenarios/dock-slot-booking.md#local-booking) | 先问是固定分钟数还是分别选起止。这里的当地起止输入只联调了 Python 和 PostgreSQL 单车位事务。Java 时区校验独立验证。按业务日对账的定时触发另查[发货对账](../../../docs/scenarios/shipment-reconciliation-freshness.md#spring-dst-close)。 |
 | 月台中午停用若干名额、跨段预约或检修与调容竞争 | [共享名额分时检修](../../../docs/scenarios/dock-slot-booking.md#maintenance-window) | 位置可互换时检查峰值，长期改变总容量看[即时调容](../../../docs/scenarios/dock-slot-booking.md#capacity-resize)。 |
 | 指定卸货位检修、宽车找不到相邻位、司机误撤检修单 | [工单和车辆按物理位置互斥](../../../docs/scenarios/dock-slot-booking.md#bay-maintenance) | 固定编号和可用组合看[布局](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)。只有整段位置可用才能接车，未联动真实门禁。 |
