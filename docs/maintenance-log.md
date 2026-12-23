@@ -8217,3 +8217,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：上轮监控证据限制到固定地址；新实例占用同地址能让抓取恢复，不能证明原实例正常。已接入订单监控场景与 Skill 检索。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ed47b5e487ee1ed7cebedaffc0b11c76d4b4a7f3)。
 - 实测：OpenAI 托管 Linux x86_64，Python 3.12.16、SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。`verify_watchdog.py --instance-identity`：真实抓取和通知，B 在原地址返回 200 且实际收到 resolved，A 的工单仍开；重开数据库且新工单改用 B 时，旧工单仍需 A 的独立成功探测。缺 UID 不通过，关闭一次，新工单绑定 B。另以本机旧库验证启用身份门槛后，无绑定的旧单保留；`--worker-hard-stop` 回归通过。未测试真实身份源、生产路由、迟到告警身份、多实例和外部工单。
 - Skill 格式、发现正反较验和 67 场景/1662 案例索引通过，未调用客户端模型。下载发行包、解包目录、SQLite、监控临时目录及测试进程均已清理，JAR 无变化，未拉镜像或清共享缓存；检出在远端核对后删除。
+
+## 2026-12-23 14:00（北京时间，Mac）· 同票两笔燃油费，怎样分清重传和两次收费？
+
+- [按票关联](scenarios/shipment-reconciliation-freshness.md#fee-positional-join)只接每票一笔最终金额。新增[按原收费核对](scenarios/shipment-reconciliation-freshness.md#billing-lines)，在生成分仓应付前分清同额多项、重复交付和部分冲销。见[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/da363f3114beca20d7776a4f2413898e54f6fb78)。
+- 2026-12-23 在 macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.5.0 上运行[拆行与恢复断言](../labs/duckdb-freight-positional-join/verify_lines.py)。实际读取合成 CSV，重传收费和冲销后直接求和得 900 分，按票去重金额得 1000 分，[按行复核](../labs/duckdb-freight-positional-join/billing_lines.sql)为东仓 200、西仓 900，共 1100 分。原费 500 累计冲销 501 即使票面仍有余额也拦截。同号改票、跨账户引用和缺项均不放出部分结果，整批修正后重试通过。
+- [命令和证据](../labs/duckdb-freight-positional-join/README.md#billing-lines)含三次一致的业务输出。拆行 7 项和原单费 2 项在普通和优化模式均通过，另验教程调用及 11 类错误 SQL 对照。用等额新号替换旧行时票级汇总未发现异常。未接真实承运商、跨期余额、并发发布或资金操作。
+- 保留并发提交的监控实例核查和记录。整合后复查 Skill 格式、相关链接及 67 个场景、1668 条标注用例。演练五个拆行问题，区分单票单费、按档套价、在线收款防重及缺少独立行级凭据的情况。未安装或调用客户端。
+- 已清理本轮临时 CSV、隔离依赖和对照副本，测试进程退出，未创建 Docker 资源。一次性检出在远端核对后清理。
