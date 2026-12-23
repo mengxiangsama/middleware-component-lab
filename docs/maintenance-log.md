@@ -8341,3 +8341,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64 上实测 MySQL 8.0.46 / PyMySQL 1.1.2，两种顺序均观察到 InnoDB 等锁。最后只退 600 分、可用 400 分、效果记录 1 条。先超时保留占用；错号、错金额、重复原回执不发生重复入账；另一申请复用渠道号后，已做的额度更新也因冲突回滚。信号是已验证语义的合成输入，未接支付厂商、真实查单或消息代理。
 - [运行、接入与输出](../labs/mysql-refund-submit-reply/README.md) · [退款方案](scenarios/partial-refund-budget.md#late-submit-reply)。Skill 格式、发现正反和 67 场景／1721 用例验证通过，无客户端调用。
 - 短暂下载超时后重取同摘要发行包，最终验证通过；实例退出，删除本轮临时数据库、发行包与 Python 依赖。Docker 不存在、无镜像；JAR 基线不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d28c3131bfb715c5ef319f76ba6ea4528dbee94a)。
+
+## 2026-12-24 01:00（北京时间）· 订单扩列后旧实例改单与安全回填
+
+- 已有加列实验处理元数据锁，本轮补上扩列后的活跃写入、分批回填及切读门槛。用 MySQL BEFORE INSERT／UPDATE 触发器与旧权威列同事务维护新列；回填只保留候选主键。
+- OpenAI 托管 Linux x86_64、MySQL 8.0.46 / PyMySQL 1.1.2。坏对照 0 空值但有 1 单错误。正确路径真实等锁后，慢批次更新 0 行，订单 10 保持自提；插入游标之前的订单也同步。验证未知、回滚、重做及 4 行逐单核对，0 未填、0 错值。不含生产切读、真实历史数据、主从或删列。
+- [命令、接入与输出](../labs/mysql-order-mode-backfill/README.md) · [订单扩列场景](scenarios/order-schema-online-migration.md#legacy-writer-backfill)。Skill 格式、发现正反和 67 场景／1722 用例通过，无客户端调用。
+- 测试 MySQL 已退出；本轮独立数据、制品和 Python 依赖已清理，JAR 基线不变，Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2072472fd49b7d651508673001587fc11b2412a4)。
