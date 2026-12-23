@@ -211,3 +211,42 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-guarded-meta
 同一命令的附加验证（2026-12-13，与上表相同版本）。完成真实 Canal 和重投的成功链路之后，直接用 RocketMQ Producer 注入两行 Flat JSON：`9007199254740994` 合法且尚未发券，第二行 `9223372036854775808` 大于有符号 Long 上限。解析发生在发券之前；首次和 Broker 唯一一次重试都被拒绝，`reconsumeTimes` 分别是 0/1。通过独立观察者从实际 `%DLQ%` 队列读取，断言原始字节相同；独立 MySQL 仍是原来两张，合法第一行没有被部分发放。
 
 仅为实验在一次性 Broker 创建可读的死信主题，不建议照搬到生产或向业务消费者开放死信。坏包不是 MySQL/Canal 输出；未验证云 ONS、Spring、告警、死信保留天数或人工修复后重放。[RocketMQ 重试与死信](https://rocketmq.apache.org/docs/featureBehavior/10consumerretrypolicy/) · [Java Long](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Long.html#parseLong(java.lang.String))。
+
+<a id="shipment-mq-row-images"></a>
+
+## RocketMQ 发货消息：没带运单不等于清空
+
+**解决什么问题？** 订单交运后，下游要发出带原运单的历史通知。只改发货状态时，MINIMAL 可能省略运单；另一次修改明确置 NULL 才应清空当前投影。回查最新发货表，得到的也可能是后一次变更。
+
+**怎么用？** 能改写入端时，优先使用[同库 Outbox](../../docs/scenarios/shipment-outbox-event.md)，一并保存交运当时的运单。只能读 CDC 且要重建交运事件时，让实际写入会话使用 ROW 与 FULL，并在 MQ 消费者里按消息模式验证字段；不要尝试用当前行、消息 ID 或固定默认值补缺失的历史数据。
+
+- `canal.mq.flatMessage=false`：Java 从 `MessageExt.getBody()` 取字节，用 `CanalMessageDeserializer.deserializer` 解码，再遍历 Entry 和 RowData。检查约定字段是否出现，用 `Column.getIsNull()` 判断显式清空。
+- `canal.mq.flatMessage=true`：解析 `data[i]` 的键是否出现，再判断其值是否为 JSON null；`old[i]` 是变更字段的旧值，不是完整原行。业务规则若要求旧状态，必须核实对应字段和源契约；不能把空的 `old` 当完整快照。
+- 发货服务负责写入，Canal 获取已提交行变化，RocketMQ 传输，Java 消费者在业务入库前做转换和校验。适用时将发货单号＋修订＋事件类型写入幂等收件记录；缺关键字段先持久留证或阻住位点，不应作为处理成功。仅维护当前投影可从可信旧值有序合并补丁；历史通知不能靠新表回填。
+
+### 复现
+
+按本页真实源链路的依赖准备 OpenJDK 21、MySQL 8.0.46、Canal 1.1.8、RocketMQ 5.3.4；仅在非 root、只启用回环网卡的隔离 Linux 环境运行。有独立依赖目录时可使用脚本已有的 `LAB_*` 覆盖项。两种模式是互相独立的回环测试，使用相同输入：
+
+```sh
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-row-image-binary
+sh labs/canal-rocketmq-shipment-replay/verify.sh --source-row-image-flat
+```
+
+源端对两张合成运单分别写三条修订，回滚第四条；由同 Topic 的标记确认队列读到末尾，再对照 MySQL 的最终值。消费者代码见 [ShipmentImages.java](ShipmentImages.java)。官方：[Canal MQ 配置与二进制解码](https://github.com/alibaba/canal/wiki/Canal-Kafka-RocketMQ-QuickStart) · [RocketMQ 5.3.4](https://rocketmq.apache.org/release-notes/2025/11/26/5.3.4/)。
+
+### 核对结果与适用范围
+
+- MINIMAL 交运修订 2：两种模式均没有运单字段。二进制在前镜像里仍给出主键 1；这个 Flat JSON 样本的 `data/old` 里都没有主键值。不能假设 `pkNames` 能找回行主键的值，更不能把修订号当运单主键。
+- MINIMAL 修订 3：字段存在且值明确为 null。该消息说明源字段清空，但 Flat JSON 携带的信息不足以安全定位本例的目标行。
+- FULL 交运修订 12：两种模式都能构造 `发货单 2 / 修订 12 / 原运单 881234`；此后的撤号修订 13 不重新发交运事件。实时表已到修订 14 且运单为空。Flat 的 `old` 仅含旧状态和旧修订，不含未变动的运单。
+- 每种模式实际收到 6 条已提交 UPDATE 与 1 个标记，未收到回滚修订 5、15。2026-12-23 北京时间 23:00，OpenAI 托管 Linux x86_64，OpenJDK 21.0.13.1、MySQL 8.0.46、Canal 1.1.8、RocketMQ 5.3.4；真实单 Broker 单队列、本地 Java 拉取。从结束标记界定样本。未验证阿里云 ONS、消息重投、消费者位点提交、业务入库或跨分区顺序。
+
+客户端输出节选（`before/old` 和 `after/data` 是两种模式的对应输出；`{}` 表示没有可用旧值）：
+
+```text
+Binary: Image rev=2 before/old={id=1} after/data={status_code=20, rev=2}
+Flat:   Image rev=2 before/old={} after/data={status_code=20, rev=2}
+Flat:   Image rev=3 before/old={} after/data={tracking_no=null, rev=3}
+Flat:   Image rev=12 before/old={status_code=10, rev=11} after/data={id=2, status_code=20, tracking_no=881234, rev=12}
+```

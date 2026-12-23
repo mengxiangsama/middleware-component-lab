@@ -23,7 +23,7 @@ def rewrite(path, settings):
     kept += [f"{key}={value}" for key,value in settings.items()]
     path.write_text("\n".join(kept)+"\n")
 
-def sql_setup(cfg, secret, routing=False, coupon_password=None):
+def sql_setup(cfg, secret, routing=False, coupon_password=None, images=False):
     with closing(pymysql.connect(**cfg)) as root, root.cursor() as cur:
         cur.execute("SELECT VERSION(),@@log_bin,@@binlog_format,@@binlog_row_image")
         actual=cur.fetchone()
@@ -41,7 +41,14 @@ def sql_setup(cfg, secret, routing=False, coupon_password=None):
             ) ENGINE=InnoDB""")
             cur.execute("CREATE USER 'coupon_lab'@'localhost' IDENTIFIED BY %s",(coupon_password,))
             cur.execute("GRANT SELECT, INSERT ON lab.signup_coupon TO 'coupon_lab'@'localhost'")
-        for table in (() if coupon_password is not None else tables):
+        if images:
+            tables = ("shipment_image",)
+            cur.execute("""CREATE TABLE lab.shipment_image (
+                id BIGINT PRIMARY KEY, status_code INT NOT NULL,
+                tracking_no BIGINT NULL, rev INT NOT NULL
+            ) ENGINE=InnoDB""")
+            cur.execute("INSERT INTO lab.shipment_image VALUES (1,10,881234,1),(2,10,881234,11)")
+        for table in (() if coupon_password is not None or images else tables):
             cur.execute(f"CREATE TABLE lab.{table}(event_id VARCHAR(40) NOT NULL PRIMARY KEY,"
                         "units INT NOT NULL) ENGINE=InnoDB")
         cur.execute("CREATE USER 'canal_lab'@'localhost' IDENTIFIED WITH mysql_native_password BY %s",(secret,))
@@ -93,6 +100,23 @@ def routing_fixture(cfg):
                 raise RuntimeError(f"wrong source rows in {table}")
         print("Routing MySQL: committed S-100=3 I-100=4 A-100=5 X-100=99; ROLLBACK-100 absent")
 
+
+def image_fixture(cfg):
+    with closing(pymysql.connect(**cfg)) as conn, conn.cursor() as cur:
+        for mode, i, base in (("MINIMAL", 1, 0), ("FULL", 2, 10)):
+            cur.execute("SET SESSION binlog_row_image=%s", (mode,))
+            cur.execute("UPDATE lab.shipment_image SET status_code=20, rev=%s WHERE id=%s", (base+2,i))
+            cur.execute("UPDATE lab.shipment_image SET tracking_no=NULL, rev=%s WHERE id=%s", (base+3,i))
+            cur.execute("UPDATE lab.shipment_image SET status_code=30, rev=%s WHERE id=%s", (base+4,i))
+            conn.begin()
+            cur.execute("UPDATE lab.shipment_image SET status_code=90, rev=%s WHERE id=%s", (base+5,i))
+            conn.rollback()
+        cur.execute("INSERT INTO lab.shipment_image VALUES (99,0,NULL,99)")
+        cur.execute("SELECT id,status_code,tracking_no,rev FROM lab.shipment_image ORDER BY id")
+        actual = cur.fetchall()
+        if actual != ((1,30,None,4),(2,30,None,14),(99,0,None,99)):
+            raise AssertionError(f"unexpected source: {actual!r}")
+        print(f"Image MySQL final: {actual!r}")
 
 def await_running(test, processes, seconds, why):
     deadline = time.monotonic()+seconds
@@ -164,6 +188,7 @@ def sink_state(path):
 
 def source(cfg, canal, work, common, cp, env, names, bp, mode):
     coupons=mode=="--source-signup-coupons"
+    images=mode in {"--source-row-image-flat", "--source-row-image-binary"}
     unflushed=mode=="--source-unflushed"
     routing=mode in {"--source-routing", "--source-routing-broad"}
     guarded_meta=mode=="--source-guarded-meta"
@@ -189,7 +214,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                         "-storepass",trust_password], check=True, timeout=12, capture_output=True)
         client_env.update(LAB_COUPON_PASSWORD=coupon_password, LAB_MYSQL_PORT=str(cfg["port"]),
                           LAB_COUPON_TRUST=trust.as_uri(), LAB_COUPON_TRUST_PASSWORD=trust_password)
-    file, position=sql_setup(cfg,secret,routing,coupon_password)
+    file, position=sql_setup(cfg,secret,routing,coupon_password,images)
     conf=canal/"conf"
     # Isolate optional management/metrics listeners as well as the broker.
     with ExitStack() as sockets:
@@ -210,7 +235,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.destinations":"example",
         "canal.instance.parser.parallel":"false",
         "canal.instance.memory.buffer.size":"512",
-        "canal.mq.flatMessage":"true" if (routing or coupons) else "false",
+        "canal.mq.flatMessage":"true" if (routing or coupons or mode=="--source-row-image-flat") else "false",
         "canal.mq.send.thread.size":2,
         "canal.mq.build.thread.size":2,
         "rocketmq.namesrv.addr":names,
@@ -226,8 +251,10 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
         "canal.instance.dbPassword":secret,
         "canal.instance.tsdb.enable":"false",
         "canal.instance.filter.regex":"lab[.](shipment_outbox|shipment_probe|stock_change|route_audit)"
-            if routing else ("lab[.]signup_member" if coupons else "lab[.]shipment_outbox"),
-        "canal.mq.topic":"lab_cdc_default" if routing else ("lab_signup_coupon" if coupons else "lab_canal_shipment_replay"),
+            if routing else ("lab[.]signup_member" if coupons else
+                ("lab[.]shipment_image" if images else "lab[.]shipment_outbox")),
+        "canal.mq.topic":"lab_cdc_default" if routing else ("lab_signup_coupon" if coupons else
+            ("lab_cdc_shipment_images" if images else "lab_canal_shipment_replay")),
         "canal.mq.dynamicTopic":",".join(route_rules) if routing else "",
         "canal.mq.partition":0,
     })
@@ -241,6 +268,8 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                 str(HERE/"Replay.java"),names,str(bp),str(sink),str(ready_file),"--source-restore-meta" if guarded_meta else mode]
             if coupons:
                 capture_args=[str(HERE/"SignupCoupons.java"),names,str(bp),str(ready_file)]
+            elif images:
+                capture_args=[str(HERE/"ShipmentImages.java"),names,str(bp),str(ready_file),mode]
             reader=subprocess.Popen(common+["-cp",cp+(":"+env["LAB_COUPON_JAR"] if coupons else "")]+capture_args,
                                     cwd=work, env=client_env, stdout=out, stderr=out)
             procs.callback(stop,reader)
@@ -274,6 +303,8 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                     cur.execute("INSERT INTO lab.signup_member VALUES (999)")
                     mysql.rollback()
                     cur.execute("INSERT INTO lab.signup_member VALUES (9007199254740992),(9007199254740993)")
+                elif images:
+                    image_fixture(cfg)
                 else:
                     (routing_fixture if routing else fixture)(cfg)
                 if restart:
@@ -460,7 +491,7 @@ def source(cfg, canal, work, common, cp, env, names, bp, mode):
                 raise RuntimeError("restored target differs from source or original cursor was overwritten")
             out.seek(0)
             for line in out:
-                if line.startswith(("Source ", "SQLite ", "Routing ", "Coupon ")):
+                if line.startswith(("Source ", "SQLite ", "Routing ", "Coupon ", "Image ")):
                     print(line.rstrip())
         except BaseException:
             candidates=[work/"canal.log",work/"source-reader.log"]

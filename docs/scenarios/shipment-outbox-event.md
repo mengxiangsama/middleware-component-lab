@@ -183,3 +183,7 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 ### Canal TCP 消费者怎样识别明确清空？
 
 [MySQL → Canal 1.1.8 → Java TCP 客户端联调](../../labs/canal-shipment-row-image/README.md)：`RowData` 中找不到运单字段是缺列；找到 `Column` 且 `getIsNull()` 为真才是显式清空。MINIMAL 的状态更新不能构造历史快照；FULL 交运更新在当前表已清空时仍可取回原运单。见[客户端代码](../../labs/canal-shipment-row-image/InspectShipment.java)和[核对输出](../../labs/canal-shipment-row-image/verification.md)。本次只验证 TCP Protobuf，未验 RocketMQ 消息、持久入库或重投。
+
+### 换成 RocketMQ，Java 还能区分缺列和 NULL 吗？
+
+[真实 MySQL → Canal → RocketMQ 的两种消息模式对照](../../labs/canal-rocketmq-shipment-replay/README.md#shipment-mq-row-images)：`flatMessage=false` 从 Protobuf 检查列；`true` 从 `data[i]` 检查键并核对 `old[i]`，后者不是完整前镜像。无法确认旧状态、身份或当时的运单时不要补造历史通知。见[消费者验收](../../labs/canal-rocketmq-shipment-replay/ShipmentImages.java)与[源端写入脚本](../../labs/canal-rocketmq-shipment-replay/source_run.py)；本机 Broker 联调不代表阿里云 ONS 或业务入库已经验证。

@@ -25,3 +25,5 @@ bash labs/canal-shipment-row-image/run.sh
 - [Canal 客户端示例](https://github.com/alibaba/canal/wiki/ClientExample)
 - [Canal 行事件转换源码](https://github.com/alibaba/canal/blob/canal-1.1.8/parse/src/main/java/com/alibaba/otter/canal/parse/inbound/mysql/dbsync/LogEventConvert.java)
 - [MySQL 行镜像配置](https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html#sysvar_binlog_row_image)
+
+后续验证：[RocketMQ Flat JSON／二进制的实际消息对照](../canal-rocketmq-shipment-replay/README.md#shipment-mq-row-images)。不改变本页 TCP 实验的验证范围。

@@ -17988,5 +17988,19 @@
         "localized-promotion-template"
       ]
     }
+  },
+  {
+    "question": "我用 RocketMQ 收 Canal 消息，flatMessage true 和 false 要怎么区分没带运单字段、清空运单和原交运事件？",
+    "index_cues": [
+      "RocketMQ发货Flat JSON和二进制区分缺列与NULL"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/canal-rocketmq-shipment-replay/README.md",
+      "labs/canal-rocketmq-shipment-replay/ShipmentImages.java",
+      "labs/canal-rocketmq-shipment-replay/source_run.py"
+    ]
   }
 ]
