@@ -8267,3 +8267,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [代码](../labs/pandas-effective-price-at-order/tier_pricing.py)和[接入示例与输出](../labs/pandas-effective-price-at-order/README.md#tier-pricing)均已运行。三次及优化模式一致，640 项逐行核对，十类无效输入拒绝，八个错误版本均触发预期失败，原有六个脚本回归通过。整版漏交仍需独立清单。未测真实报价源、并发发布、累进价和自动补扣。
 - Skill 格式、相关链接和 67 个场景、1689 条标注用例通过。按流程演练五种满件核价问题，抽查价目表、整款撤价和抽奖记录。跨单累进退货补扣保留为缺口。未安装或调用客户端。
 - 本轮测试进程已退出，临时依赖、目录和对照副本已清理。未创建 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-23 18:00（北京时间）· MySQL 跨年周报与周内独立买家
+
+- 选题：已有支付日切、跨年日归档和滚动七天，但自然周跨年不能拼自然年与 ISO 周号，周人数不能加日人数。补上来源确认空日报才放行周报。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/efbad3c09b8d132e9cdb29525405b0e8baa4547a)。
+- 实测：OpenAI 托管 Linux x86_64、MySQL Community 8.0.46、Python 3.12.16，隔离实例 `python3 -B labs/mysql-sales-iso-week/verify.py "$MYSQL" "$PORT"`。2026-12-31 与 2027-01-01 同归 202653；缺一个来源日时 13/14、指标为 NULL，明确封空后 UTC 和 +09:00 会话均为 4 笔、1000 分、3 人（日人数和为 4）。零点边界核对通过，未接真实支付、BI 或生产发布指针。
+- Skill 格式、发现正反及 67 场景/1690 案例索引通过，未调用客户端模型。MySQL 正常停机，测试库、发行包及私有依赖已删除，JAR 基线无变化、未拉镜像或清共享缓存；检出在远端核对后回收。
