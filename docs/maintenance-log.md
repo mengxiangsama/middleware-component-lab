@@ -8320,3 +8320,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64 上联调 MySQL 8.0.46、Canal deployer/client 1.1.8 和 OpenJDK 21.0.13.1。TCP Protobuf 的 MINIMAL 修订 2 无运单字段、修订 3 有运单字段且 `getIsNull()`；FULL 修订 2 客户端得原运单 881234，最新行已经没有运单。每份三条 UPDATE，回滚修订 5 不到达。没有联调 RocketMQ、Flat JSON、写库或重投。
 - [接入和命令](../labs/canal-shipment-row-image/README.md)、[实测输出](../labs/canal-shipment-row-image/verification.md)、[发货场景](scenarios/shipment-outbox-event.md#cdc-row-image)；Skill 格式、发现正反与 67 场景／1713 用例通过，未安装调用客户端 Skill。
 - 本轮 MySQL、Canal 测试进程已退出，删除独立发行业务测试目录和其中 77 个 JAR；原有 JAR 基线未改，Docker 不存在、无镜像。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/568e29d9a145b13a4de8ba403d83332e73302aec)。
+
+## 2026-12-23 22:30（北京时间，Mac）· 活动结束时间显示 null
+
+- [活动时窗](scenarios/localized-promotion-template.md#request-window)的槽位齐全，单次请求仍可能缺时间。旧版直接渲染出现 `hingga null`，新增断言在缺开始时间时失败。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/97ea22d8c3cb03c2f03262884d3574e8f87bd31e)在金额检查前拦截空时窗，保留当前有效模板。
+- macOS 26.5 arm64、OpenJDK 17.0.16 与 21.0.5。[Java 实测](../labs/jdk-localized-template-reload/Verify.java)普通和重排模板各验 14 种缺失输入，重试仍空，补齐后返回两条。保留时间内窄空格和真实零。原金额、八类坏包、重排回归一致。[复现与边界](../labs/jdk-localized-template-reload/README.md#request-window)仅验证 Java 返回值，未验真实客户端清空、响应排序或 Nacos。
+- Skill 格式、相关链接、67 个场景及 1719 条标注用例通过。演练五种活动时窗问题，抽查金额精度、整款撤价与抽奖记录。未安装或调用客户端。
+- 测试进程已退出，临时目录已清理，未创建 JAR 或 Docker 资源。一次性检出待远端确认后清理。
