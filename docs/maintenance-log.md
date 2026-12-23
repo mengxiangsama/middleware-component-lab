@@ -8245,3 +8245,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [文件库实现](../labs/icu4j-warehouse-cursor-revision/Snapshot.java)与[复现命令](../labs/icu4j-warehouse-cursor-revision/README.md#retained-directory)。首次依赖下载中断，改用 HTTP/1.1 并限定重试后直接下载和三次预置依赖运行一致。错误 JAR 和九类错误实现均识别。另跑原重开脚本和固定拼音 JUnit 用例。合成授权、目录及可控时钟，未验生产鉴权、按仓授权、跨机接管或实际 ICU 升级。
 - Skill 格式与链接、67 个场景和 1676 条标注用例通过。按流程演练五个续页问题，另查重开、商品搜索和会员价重刷，明确仅有游标无法恢复丢失的快照。未安装或调用客户端。
 - 两个 JVM 和测试进程均已退出，本轮 JAR、编译产物、临时 H2 文件和对照副本已清理。未创建 Docker 资源，一次性检出在远端核对后清理。
+
+## 2026-12-23 17:00（北京时间）· 首页埋点秒与毫秒混批
+
+- 选题：已有日界例子假设单位一致；补齐采集格式改版混批的检查、转换和拒绝部分发布。MySQL 组件、首页场景和 Skill 都提供入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34cc0bb9da563be1e6b10eec5c8b1e9a75521eb0)。
+- OpenAI 托管 Linux x86_64、MySQL 8.0.46、Python 3.12.16。用官方最小发行包和隔离 TCP 回环运行 `python3 -B labs/mysql-visit-epoch-units/verify.py "$MYSQL" "$PORT"`；UTC、东京会话均取 3、4、5，次日零点不纳入；五条异常拒绝发布，按合成来源修正后 8 条验收。未联接实际采集、Quick BI 或正式切换。
+- Skill 格式、发现正反、67 场景/1677 案例索引验证通过，未调用客户端模型。MySQL 正常关闭，独占二进制、库文件与临时目录已清理，JAR 基线无变化、未拉镜像或动共享缓存。本次检出在远端核对后删除。
