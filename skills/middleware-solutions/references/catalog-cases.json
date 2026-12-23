@@ -17779,5 +17779,33 @@
         "card-grade-return"
       ]
     }
+  },
+  {
+    "question": "发货状态有变，CDC 消息没带运单号，是不是要把下游旧运单清空？",
+    "index_cues": [
+      "发货CDC行镜像缺运单不等于清空"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-row-image/README.md",
+      "labs/mysql-shipment-row-image/run.sh",
+      "labs/mysql-shipment-row-image/verification.md"
+    ]
+  },
+  {
+    "question": "补发上周的交运消息，能用今天发货表里的运单号填吗？",
+    "index_cues": [
+      "旧发货事件不能回查最新运单补齐"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-row-image/README.md",
+      "labs/mysql-shipment-row-image/run.sh",
+      "labs/mysql-shipment-row-image/verification.md"
+    ]
   }
 ]

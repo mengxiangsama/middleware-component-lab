@@ -171,3 +171,11 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 在 READ COMMITTED 下，唯一键判断可以等到另一笔提交，但同一条 CTE 的读取仍用语句起始时的快照。将变更和重放核对拆成两条 SQL：先按店铺＋请求号尝试登记，无返回时用下一条查询找旧回执并核对包数。只有提交后才回复；同号异内容拒绝。这个结果只证明本地受理，不代表承运商接单。
 
 [接入步骤和命令](../../labs/postgres-shipment-receipt-snapshot/README.md) · [三个真实连接的断言](../../labs/postgres-shipment-receipt-snapshot/verify.py)。首次提交后，旧写法空回执，新查询能取原 ID；首次回滚则由等待者写唯一回执。未发消息。
+
+<a id="cdc-row-image"></a>
+
+## CDC 没带运单号，是没变化还是被清空了？
+
+发货状态从待交运变为已交运时，要把**当时**的运单号发给下游。能修改写入服务时优先同库 Outbox；只接 CDC 时，消费完整前后镜像并校验必需字段。缺字段不能当 NULL，更不能回查最新行去补历史。只需要维护当前状态时，才考虑基于可信旧值合并补丁。
+
+[MySQL 8.0.46 的对照复现](../../labs/mysql-shipment-row-image/README.md) · [运行入口](../../labs/mysql-shipment-row-image/run.sh) · [实测记录](../../labs/mysql-shipment-row-image/verification.md)。`MINIMAL` 丢失不变运单号及旧状态，后续显式清空仍有 NULL；`FULL` 还原原事件的运单号，当前表已清空。未验 Canal、RocketMQ 或实际下游发布。
