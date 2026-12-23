@@ -8259,3 +8259,11 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [发放断言](../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)在第四人到账后退出。拒绝同分换人的替代计划，两个补发者只给 8 追加 100 分。9、10 均为零。见[运行、查账与关键输出](../labs/valkey-warehouse-leaderboard-ties/README.md#first-to-score)。三次资格及三次发放结果一致，七个错误版本均被识别。Redis 原路径和 Valkey 8.1.12 原榜回归通过。合成样本，未接实际审批、第三方积分、扣分重达或名册过滤后的先达分。
 - 快进保留并发的访问时间单位修正。Skill 格式、相关链接及 67 场景、1683 条标注用例通过。演练五个先达分问题，另查数值编号、按名册发分、按次数截窗与仅凭终值无法判定先后。未安装或调用客户端。
 - 本轮实例、测试进程均已退出，已清理隔离构建、归档、JAR、驱动、数据库和对照副本。未创建 Docker 资源，一次性检出在远端核对后回收。
+
+## 2026-12-23 17:30（北京时间，Mac）· 满十件优惠取消后仍按八毛成交，算少收吗？
+
+- [订单行历史核价](scenarios/order-price-reconciliation.md#tier-pricing)原有固定单价回放无法表示起订量。按门槛各取末条会保留已删除的优惠。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b4b481818781d637b1541212ce2fc6dab1928554)先选整版，再按原行件数查档，适用于每行独立且整行同价的合同。
+- macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。[核对脚本](../labs/pandas-effective-price-at-order/verify_tiers.py)实跑合成订单和报价。A 当时 80 分相符，事后复核价 100 分。B 在改价已收到后下单，每件少 20 分，十件差 −200 分。两行 6 件、4 件分别取价，最低门槛提高后缺档留空。
+- [代码](../labs/pandas-effective-price-at-order/tier_pricing.py)和[接入示例与输出](../labs/pandas-effective-price-at-order/README.md#tier-pricing)均已运行。三次及优化模式一致，640 项逐行核对，十类无效输入拒绝，八个错误版本均触发预期失败，原有六个脚本回归通过。整版漏交仍需独立清单。未测真实报价源、并发发布、累进价和自动补扣。
+- Skill 格式、相关链接和 67 个场景、1689 条标注用例通过。按流程演练五种满件核价问题，抽查价目表、整款撤价和抽奖记录。跨单累进退货补扣保留为缺口。未安装或调用客户端。
+- 本轮测试进程已退出，临时依赖、目录和对照副本已清理。未创建 Docker 资源。一次性检出待远端确认后清理。
