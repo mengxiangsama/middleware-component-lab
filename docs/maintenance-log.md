@@ -8152,3 +8152,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：OpenAI 托管 Debian 13 x86_64，CPython 3.12.16／SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0；校验官方发行包后运行 `python3 -B labs/alertmanager-webhook/verify_watchdog.py --worker-hard-stop`，原 `--receiver-restart` 通过回归。两种模式都校验监控配置。
 - 结果：两次 Worker 确认以 SIGKILL 退出。首次在探测 HTTP 200 返回后、关单写入前，目标回到 503，旧证据不改变仍开放的工单 1；新探测成功才关单。提交后第二次强停，已关闭状态和已记账 firing 保留。真实复发开工单 2，旧凭证不能关闭。仅测 Worker 和回环链路，未验证 Webhook 进程硬停、写事务中途掉电、双写 Worker 或生产值班。Skill 格式、项目发现、链接和检索演练通过（67 场景、1638 用例），未执行客户端模型。
 - 清理：测试 Worker、Prometheus 和 Alertmanager 已退出，临时 SQLite、两个发行包和解包目录已删；未创建镜像或 JAR，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/46a2c5c6b8c86acce93adebba5f34bb8d415ab6f)。
+
+## 2026-12-23 09:00（北京时间）· 勾选发货单导出的任务同号冲突与原件
+
+- 选题：小批 XLSX 原方案只按仓区识别导出重试。同一仓区改了勾选可能被当成原请求；补请求范围冻结，并保留[既有渠道筛选](scenarios/shipment-export-filter.md#exact-channel-selected-export)作为单独入口。
+- 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB、openpyxl 3.1.5。隔离安装后执行 `sh labs/mysql-shipment-header-page/verify.sh --frozen-export`。[接入和输出](../labs/mysql-shipment-header-page/README.md#frozen-xlsx-selection)。
+- 结果：第三连接观察同一任务主键等待；不同勾选集合被拒，排序去重后同一集合复用原件。回读原 XLSX 含 101 两行共 550 分，不含别仓 103；空选只出表头；更新后新任务为 1,000 分、旧字节不变。原全量、5,001 行拒绝、竞争发布及失败回滚通过。Skill 格式、发现、链接及检索演练 67 场景／1639 用例通过，未调用客户端。仓区是示例的授权范围，未接 MyBatis 渠道、实际鉴权、旧表迁移或生产调度。
+- 清理：本轮 MySQL 已停止，临时数据库、发行包、Python 环境及生成字节已清理；仓库 JAR 基线不变，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3db84b02eea105f3468c965aa14faef70f3659e1)。
