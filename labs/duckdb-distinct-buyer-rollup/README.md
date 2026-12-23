@@ -153,3 +153,35 @@ NET two same-day refunds leave one cent; total 18446744073709551615 buyers 3
 **边界。** 这是基于当前可见事实、按生效日期计算的统计。无法判断同一天内的支付与退款先后，也无法还原历史某一时刻已经收到的消息。重现原屏需另存输入版本及到达时间。未验真实上游封账、清单和笔数共同回退、跨库快照、跨进程发布或大表性能。查询会读取历史退款并展开核对日历，先评估历史规模。
 
 参考 [DuckDB 1.4.4 发布记录](https://api.github.com/repos/duckdb/duckdb/releases/tags/v1.4.4)、[日期序列](https://duckdb.org/docs/1.4/sql/functions/list)、[聚合与去重](https://duckdb.org/docs/1.4/sql/functions/aggregates)、[窗口函数](https://duckdb.org/docs/1.4/sql/functions/window_functions)、[事务与快照](https://duckdb.org/docs/1.4/sql/statements/transactions)和[官方求和测试](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/aggregate/aggregates/test_sum.test)。
+
+<a id="same-day-clock"></a>
+## 同日先退款后付款，七日看板要不要扣掉这个买家？
+
+**先暂缓受影响的净指标。** 两笔成功退款合计正好等于原单，也可能有一笔时间早于付款。按日关联无法发现这种错误。如果上游已经保证因果顺序，继续用[原按日方案](#net-rolling-buyers)。需要复核原始时刻时，在[销售日报](../../docs/scenarios/daily-sales-day-boundary.md#same-day-clock)查询层把 [report](net_rolling.py) 换成 [timed_report](timed_report.py)。
+
+### 需要什么数据
+
+1. 沿用原单、成功退款、独立批准清单及每日封账。另在建库时执行一次 `timed_report.DDL`，为同日成功退款提供 `payment_clock(order_id, paid_at)` 和 `refund_clock(refund_id, refunded_at)`。每个主键一条，先消除重复投递，冲突需核实后再入库。
+2. 两列都用固定东八区业务时间，写入前统一换算，再保存为无时区的微秒 `TIMESTAMP`。用支付及退款成功时刻，不能拿消息到达时间代替。两边日期必须与原业务日一致。这里要求退款严格晚于付款，精度不足导致同刻也先待核。
+3. 调用 `timed_report(db, first, last, review_day=None)`，参数同原接口。单条 SQL 复用原结果，末尾新增 `pending_time_refunds`。核对七天付款范围内的同日成功退款，按退款号列出异常。复核日延长只增加退款观察期，不纳入新付款。跨日仍走原按日规则。
+4. 有异常时五个净指标均为 `NULL`。结合原来的付款与退款待核日排查，不能把空值写成零。上游核实后在事务内更正，提交后从新快照重查。重复读取不写账，也不会自动更改退款状态。
+
+### 怎么复现
+
+Python 3.13.7、pip 和 [DuckDB 1.4.4](requirements.txt)。在仓库根目录执行，脚本临时安装依赖并依次运行原统计、滚动、退款和[同日核对](verify_times.py)。
+
+```sh
+sh labs/duckdb-distinct-buyer-rollup/verify.sh --times
+```
+
+2026-12-24，macOS 26.5 arm64，真实 DuckDB 文件和两个连接，合成订单。12 月 1 日 A 付 100 分，两笔退 60 和 40 分。2 日 B 付 200 分，8 日退清。核对 1 至 7 日，A 第一笔退款比付款早一微秒，原按日统计只剩 B。新查询保留毛买家 2 人，净值待核。改成晚一微秒后，旧读事务仍待核，新快照剩 1 人、200 分。复核到 8 日则为零。2 至 8 日的窗口本就不含 A，不会被 A 的异常阻断。
+
+```text
+day-only buyers=1; early r1: gross buyers=2, net held; next window buyers=0
+missing payment/refund clocks, tie and both date mismatches held; rollback OK
+snapshot held; corrected +1us: buyers=1, reviewed Dec 8=0; seal guard and reopen OK
+```
+
+还验了时刻缺失、同刻、日期错位、回滚、缺封账和只读重开。未验时钟漂移、来源真实性、真实支付渠道、历史到达版本和大表性能。若上游只到秒，需另外取得可靠顺序证据，不能自行加一微秒放行。
+
+参考 [版本](https://api.github.com/repos/duckdb/duckdb/releases/tags/v1.4.4)、[事务](https://duckdb.org/docs/1.4/sql/statements/transactions)、[时间戳](https://duckdb.org/docs/1.4/sql/data_types/timestamp)、[官方聚合测试](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/aggregate/aggregates/test_sum.test)。

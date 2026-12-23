@@ -18114,5 +18114,91 @@
         "stock-display-out-of-order"
       ]
     }
+  },
+  {
+    "question": "付款十点，退款九点五十九，同日全退能从周买家中扣掉吗？",
+    "index_cues": [
+      "同日退款早于实付时七日净买家待核"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "退款和付款记成相同微秒，七天复购怎么出？",
+    "index_cues": [
+      "退款付款同刻七日复购无法排序"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "退款成功少了具体时间，还能发七日净订单数吗？",
+    "index_cues": [
+      "同日退单缺少时刻暂停净订单统计"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "退款时间换时区跨到第二天，净额报表能发吗？",
+    "index_cues": [
+      "退款时刻与业务日期不符的七日净额"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "同日早退时间修正后，为什么七日看板仍待核？",
+    "index_cues": [
+      "退款时刻更正旧事务仍看不到净买家"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "能根据设备时钟漂移自动校准退款成功时间并追溯重发原屏吗？",
+    "index_cues": [
+      "自动校准渠道时钟漂移重发历史看板"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "同日退款早于实付时七日净买家待核"
+      ],
+      "scenarios": [
+        "daily-sales-day-boundary"
+      ]
+    }
   }
 ]

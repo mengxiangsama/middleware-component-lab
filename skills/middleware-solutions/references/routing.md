@@ -157,6 +157,7 @@
 | 老账号上月付过、新号本月首买商城，会员合并或拆回后重算新增 | [首付按当时归属复核](../../../docs/scenarios/first-payment-cohort.md#identity-history) | 先区分账号与人。需原始账号和已确认的直接归属。按整号追溯重算，不推断同一人，也不能从合并后的总数还原原单。 |
 | 首付日报旧任务覆盖补录后的新版，或旧日归零后重新冒出来 | [首付日报发布](../../../docs/scenarios/first-payment-cohort.md#publish-generation) | 同库一致快照与发布代次校验，输出可固定旧版；不是佣金分页或实际 BI 认证。 |
 | 昨天和今天都付款，近七日算几人、同日多单算不算复购、缺报能否补零 | [滚动买家与跨日复购](../../../docs/scenarios/daily-sales-day-boundary.md#rolling-buyers) | 先分清订单数与付款日数。首付需完整历史，访问人数去重查首页。 |
+| 同日退款先于实付或与实付同刻，七日净买家怎么出 | [核对原单与退款时刻](../../../docs/scenarios/daily-sales-day-boundary.md#same-day-clock) | 看七日滚动窗口时查这里。按注册批次统计净收入看新客 LTV。 |
 | 第二次购买后来退清，七日复购还算吗，缺一天退款数据怎么办 | [七日净买家](../../../docs/scenarios/daily-sales-day-boundary.md#net-rolling-buyers) | 固定付款窗口，区分逐日日末与统一复核。按原单扣除成功退款。退款缺报暂停净指标，资金流出、退款申请额度及新客 LTV 另查。 |
 | 收款日报少一天、缺日能否补零、换表恢复时清单变了 | [逐日封账与缺日拒发](../../../docs/scenarios/daily-sales-day-boundary.md#payment-coverage) | 先核对独立预定日期和修订内容。已确认零笔才补零。缺修订、跨来源重复、时区切日和退款分属不同问题。 |
 | 已识别同一笔实付，重投后总额多了、改付款人后人数错了，或更正日报换表时退出 | [支付日报重建与恢复](../../../docs/scenarios/daily-sales-day-boundary.md#payment-rebuild) | 先核权威版本，再算日期、渠道和买家集合。区分跨源配对、实际退款和回调履约。 |

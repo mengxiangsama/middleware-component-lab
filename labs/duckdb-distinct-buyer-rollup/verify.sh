@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 case "$#:${1:-}" in
-  0:|1:--rolling|1:--net) ;;
-  *) echo 'usage: verify.sh [--rolling|--net]' >&2; exit 2 ;;
+  0:|1:--rolling|1:--net|1:--times) ;;
+  *) echo 'usage: verify.sh [--rolling|--net|--times]' >&2; exit 2 ;;
 esac
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/duckdb-buyer-rollup.XXXXXX")
@@ -16,6 +16,9 @@ python3 -B "$here/verify.py"
 if [ "$#" -eq 1 ]; then
     python3 -B "$here/verify_rolling.py"
 fi
-if [ "${1:-}" = "--net" ]; then
+if [ "${1:-}" = "--net" ] || [ "${1:-}" = "--times" ]; then
     python3 -B "$here/verify_net_rolling.py"
+fi
+if [ "${1:-}" = "--times" ]; then
+    python3 -B "$here/verify_times.py"
 fi

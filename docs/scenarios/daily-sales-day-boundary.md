@@ -118,10 +118,17 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 
 在离线看板查询层复用[支付窗口](../../labs/duckdb-distinct-buyer-rollup/rolling.sql)，加入[退款事实和封账](../../labs/duckdb-distinct-buyer-rollup/refund-schema.sql)。用 [report](../../labs/duckdb-distinct-buyer-rollup/net_rolling.py) 传展示首尾日和可选复核日。[DuckDB 查询](../../labs/duckdb-distinct-buyer-rollup/net-rolling.sql)按原单核对，再统计正余额订单和登录会员。同日两单可以算多单，跨日复购需要两个不同付款日。游客只计金额与订单。
 
-缺退款封账、同额换原单、累计超退或退款早于付款时，受影响窗口的五个净指标为 `NULL`，仍可展示核对通过的毛实付。先查待核日期并按批准结果更正，再重查。按日归集无法判定同一天内的先后顺序，也无法按数据到达时间还原当时的屏幕。
+缺退款封账、同额换原单、累计超退或退款早于付款时，受影响窗口的五个净指标为 `NULL`，仍可展示核对通过的毛实付。先查待核日期并按批准结果更正，再重查。按日归集无法判定同一天内的先后顺序，也无法按数据到达时间还原当时的屏幕。如能提供准确时刻，见[同日时序核对](#same-day-clock)。
 
 从仓库根运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --net`。见[接入、命令和核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#net-rolling-buyers)与[断言](../../labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py)。2026-12-23 在 macOS arm64、Python 3.13.7、DuckDB 1.4.4 上实测。固定 1 至 7 日，毛实付 850 分。7 日日末净 830 分、3 位买家、1 位跨日复购。复核到 9 日变为 380 分、2 位买家、0 位跨日复购。使用合成输入和真实文件库，未接真实支付渠道、跨库封账或 BI。
 
+
+<a id="same-day-clock"></a>
+## 同日退款早于付款，七日净买家还能发吗？
+
+先保留核对通过的毛实付，暂停受影响窗口的净指标。按日统计会把 09:59 的退款从 10:00 的同日付款中扣掉。若上游已保证顺序，只需[按日核对](#net-rolling-buyers)。需要独立复核时，给同一业务日的原单和成功退款补上可信的业务时刻。缺时刻、日期不符或先后无法确定时，查退款号并更正，结束旧读事务后再查。只有日期时不能假设当天的退款一定更晚。
+
+[原按日报表](../../labs/duckdb-distinct-buyer-rollup/net_rolling.py) · [带时间核对的报表](../../labs/duckdb-distinct-buyer-rollup/timed_report.py) · [验证用例](../../labs/duckdb-distinct-buyer-rollup/verify_times.py) · [接入与结果](../../labs/duckdb-distinct-buyer-rollup/README.md#same-day-clock)。执行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --times`。2026-12-24，DuckDB 1.4.4 实测两名买家，早退时净买家待核，更正后为 1，延长退款核对至次日为 0。未验证真实交易系统的时钟或到达版本。
 
 <a id="parquet-split-timestamp"></a>
 
