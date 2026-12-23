@@ -5,6 +5,7 @@ case "${1:-}" in
     "") test "$#" -eq 0; entry=verify.py ;;
     --cutover) test "$#" -eq 1; entry=verify_cutover.py ;;
     --cutoff-observation) test "$#" -eq 1; entry=verify_cutoff_observation.py ;;
+    --missing-runs) test "$#" -eq 1; entry=verify_missing_runs.py ;;
     *) exit 2 ;;
 esac
 test "$(id -u)" -ne 0

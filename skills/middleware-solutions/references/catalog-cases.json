@@ -17088,5 +17088,20 @@
       "labs/mysql-visit-depth-cohort/report.sql",
       "labs/mysql-visit-depth-cohort/check.py"
     ]
+  },
+  {
+    "question": "发货对账四班欠报但中间成功了一班，怎么查当前连续漏几班？最新班补回后，旧欠班还在吗？",
+    "index_cues": [
+      "仓库连续几个到期班次没回执",
+      "最新班补报后当前连漏清零但历史还欠"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-shift-coverage/README.md",
+      "labs/mysql-shipment-shift-coverage/missing-runs.sql",
+      "labs/mysql-shipment-shift-coverage/verify_missing_runs.py"
+    ]
   }
 ]

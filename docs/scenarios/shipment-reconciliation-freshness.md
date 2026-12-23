@@ -213,3 +213,9 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 在封账任务发布处用 [publish_release](../../labs/sqlite-freight-rate-cardinality/release.py)；SQLite 写事务同时提交逐票明细和当前修订。旧批按版本拒绝，同批内容一致时只回原结果，版本相同但内容变了要人工查审批；遇写锁按原版本退避重跑。查询服务应同一次读取版号与明细。如果只有固定版本或无法提供独立批准，使用[清单预检](#freight-manifest)保留疑点，不宣称能防旧批覆盖。
 
 运行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py`。[依赖和操作](../../labs/sqlite-freight-rate-cardinality/README.md#release-fence) · [文件库联调](../../labs/sqlite-freight-rate-cardinality/verify_release.py)。2026-12-22，SQLite 3.55.0，WAL 多连接：同为 1300 分的错价被拦；v3 发布持锁时旧 v2 先遇写锁，提交后重试按过期拒绝；旧读事务仍是完整 v2，新读是完整 v3；版号写错整批回滚。未验真实批准来源、跨机器和恢复旧备份。
+
+<a id="missing-shift-runs"></a>
+
+## 仓库有四班欠报，为什么不是连续漏了四班？
+
+**总欠报和连续漏报是两件事。** 用核准的计划顺序，在 MySQL 给每班标记是否到期且无回执，然后再分段。已报零差异或未到期的中间班不能连接两段缺报；真实休班没有计划，不凭空切段。最近到期班次补报后，当前连漏可以归零，但仍要补跑历史欠班。[接入与实测](../../labs/mysql-shipment-shift-coverage/README.md#missing-shift-runs) · [窗口查询](../../labs/mysql-shipment-shift-coverage/missing-runs.sql) · [实测断言](../../labs/mysql-shipment-shift-coverage/verify_missing_runs.py)。只验当前可见回执，审计截止证据仍用原有独立观测。

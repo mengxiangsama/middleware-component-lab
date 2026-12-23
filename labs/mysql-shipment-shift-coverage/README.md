@@ -73,3 +73,21 @@ sh labs/mysql-shipment-shift-coverage/verify.sh
 2026-12-17，OpenAI 托管 Debian 13.7 x86_64 / Python 3.12.16 / PyMySQL 1.1.2 / MySQL 8.0.46。[实测断言](verify_cutoff_observation.py)：数据库时钟实际跨过截止。东仓事务在截止前执行 INSERT，但超过截止仍未提交，观察缺报；提交后在线为 7，审计仍缺报。西仓截止前真零可见；已有结果但观察横跨截止、补报后才首次读和没有观察均不确定。失败观察无记录，同号重试不改写。固定排班、合成数据；未连接 Prometheus、真实调度、主从或回档。
 
 官方资料：[InnoDB 一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html) · [MySQL UTC 时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html#function_utc-timestamp)。
+
+<a id="missing-shift-runs"></a>
+
+## 几班没回执：怎样区分目前连漏几班和历史仍欠几班
+
+**解决什么问题？** 东仓四班没回执，但中间有一班明确回报 0 单不匹配。不能把四班都算成连续漏报；最近一班补回，也不能把之前的欠报清零。
+
+**怎么用？** 从核准的班次计划读一个明确窗口，不从回执倒推班次。在 MySQL 按仓库、班次和输入版本连接有效回执。到期无回执才计缺；已报 0 仍是成功回报。按班次开始时间排序，保留非缺报的班次作分界，在窗口中分别计算欠报总数、最长连漏和截至最近到期班次的连漏数。休班不在计划中，不添加假分界。中间班次仍在宽限期是未知，不能把它前后两段都当作已确认的连续漏报；最近到期班次之后的待到期班不影响当前尾段。
+
+适合从现有 MySQL 对账表做低频巡检。要每班补跑，继续按缺报班次的原键追账，不只看尾段聚合。需要保留「截止当时有没有回报」，用[独立观测回执](#deadline-observation)；这里读取当前可见结果，补报可改善当前指标，不能覆写历史证据。评估做告警时，窗口边缘可能截断更早的连续缺报，本例不验证自动通知或性能。
+
+```sh
+sh labs/mysql-shipment-shift-coverage/verify.sh --missing-runs
+```
+
+使用 Linux x86_64 普通用户、Python 3、curl、dpkg-deb；复用同一临时 MySQL 运行器。2026-12-23，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46 InnoDB。合成东仓「总欠／最长／当前」为 4／2／2，旧班补回后为 3／2／2，最新班补回后变成 2／1／0。下一班到期仍无回执，当前连漏重新为 1。休班不切段，延长宽限的中间班暂停确认连续，别仓不受影响。窗口中无到期班次时没有结果行，不写健康零。
+
+[查询 SQL](missing-runs.sql) · [独立数据库验证](verify_missing_runs.py) · [MySQL 窗口帧](https://dev.mysql.com/doc/refman/8.0/en/window-functions-frames.html)。未接实际仓历、排班版本切换、值班平台或生产数据。
