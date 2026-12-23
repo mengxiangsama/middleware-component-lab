@@ -18385,5 +18385,18 @@
         "shipment-reconciliation-freshness"
       ]
     }
+  },
+  {
+    "question": "发货 Redis Stream 仓库组已经处理，计费组还没读，XACK 之后能马上 XDEL 吗？",
+    "index_cues": [
+      "Redis发货仓库已确认计费还没读不能删消息"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/redis-stream-multi-group-cleanup/README.md",
+      "labs/redis-stream-multi-group-cleanup/verify.py"
+    ]
   }
 ]

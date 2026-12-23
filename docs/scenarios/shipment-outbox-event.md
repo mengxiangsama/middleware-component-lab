@@ -187,3 +187,11 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 ### 换成 RocketMQ，Java 还能区分缺列和 NULL 吗？
 
 [真实 MySQL → Canal → RocketMQ 的两种消息模式对照](../../labs/canal-rocketmq-shipment-replay/README.md#shipment-mq-row-images)：`flatMessage=false` 从 Protobuf 检查列；`true` 从 `data[i]` 检查键并核对 `old[i]`，后者不是完整前镜像。无法确认旧状态、身份或当时的运单时不要补造历史通知。见[消费者验收](../../labs/canal-rocketmq-shipment-replay/ShipmentImages.java)与[源端写入脚本](../../labs/canal-rocketmq-shipment-replay/source_run.py)；本机 Broker 联调不代表阿里云 ONS 或业务入库已经验证。
+
+<a id="redis-all-groups-ack"></a>
+
+## 仓库已确认，计费没读，能删除这条发货消息吗？
+
+不能拿一组的 ACK 当所有组的确认。Redis 8.2 用 `XACKDEL ... ACKED` 只在所有现有组读到并确认后删正文，且每组应在业务落库之后确认。提前登记必需组，不能拿它做历史补数或无限期保留。
+
+[Redis 8.2.2 + SQLite 的接入步骤和实测](../../labs/redis-stream-multi-group-cleanup/README.md) · [两组账与重领断言](../../labs/redis-stream-multi-group-cleanup/verify.py)。直接 XDEL 后只有仓库 12 件；ACKED 则仓库和计费各 12 件，计费重领只认原回执。后来再建计费组已找不到删掉的正文。
