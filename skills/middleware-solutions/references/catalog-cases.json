@@ -16977,5 +16977,101 @@
       "labs/mysql-coupon-claim-quota/README.md",
       "labs/mysql-coupon-claim-quota/verify_validity.py"
     ]
+  },
+  {
+    "question": "补扫发货回执总是在第一票报主键冲突，后面几票也一直没处理，怎么恢复？",
+    "index_cues": [
+      "发货补扫首票回执重复整批回滚"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-notify-batch/README.md",
+      "labs/postgres-shipment-notify-batch/receipts.py",
+      "labs/postgres-shipment-notify-batch/verify_receipts.py",
+      "labs/postgres-shipment-notify-batch/verify.py",
+      "labs/postgres-shipment-notify-batch/verify.sh"
+    ]
+  },
+  {
+    "question": "发货单已经有一条 3 件的本地回执，重新导入还是 3 件，需要再记一笔吗？",
+    "index_cues": [
+      "发货批量补扫同号同量复用本库回执"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-notify-batch/README.md",
+      "labs/postgres-shipment-notify-batch/receipts.py",
+      "labs/postgres-shipment-notify-batch/verify_receipts.py",
+      "labs/postgres-shipment-notify-batch/verify.py",
+      "labs/postgres-shipment-notify-batch/verify.sh"
+    ]
+  },
+  {
+    "question": "待办说 2 件，旧回执却写了 9 件，能直接改原回执让下一票通过吗？",
+    "index_cues": [
+      "发货同批回执件数不同保留原件待核查"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-notify-batch/README.md",
+      "labs/postgres-shipment-notify-batch/receipts.py",
+      "labs/postgres-shipment-notify-batch/verify_receipts.py",
+      "labs/postgres-shipment-notify-batch/verify.py",
+      "labs/postgres-shipment-notify-batch/verify.sh"
+    ]
+  },
+  {
+    "question": "库房已核准按原回执修正发货待办，两个人同时按确认，批准后数据又变了怎么办？",
+    "index_cues": [
+      "发货回执差异双人并发确认和旧审批"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-notify-batch/README.md",
+      "labs/postgres-shipment-notify-batch/receipts.py",
+      "labs/postgres-shipment-notify-batch/verify_receipts.py",
+      "labs/postgres-shipment-notify-batch/verify.py",
+      "labs/postgres-shipment-notify-batch/verify.sh"
+    ]
+  },
+  {
+    "question": "批量写发货回执时另一事务还没提交，这一票等锁会卡住其他工作者吗？",
+    "index_cues": [
+      "发货回执未提交另一工作者跳过忙票"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/postgres-shipment-notify-batch/README.md",
+      "labs/postgres-shipment-notify-batch/receipts.py",
+      "labs/postgres-shipment-notify-batch/verify_receipts.py",
+      "labs/postgres-shipment-notify-batch/verify.py",
+      "labs/postgres-shipment-notify-batch/verify.sh"
+    ]
+  },
+  {
+    "question": "本地发货回执的 9 件和待办的 2 件不符，有没有接入真实审批系统自动判哪方正确并直接冲正承运商订单的验证？",
+    "index_cues": [
+      "发货本库回执异量真实审批自动冲正承运商订单实测"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货同批回执件数不同保留原件待核查"
+      ],
+      "scenarios": [
+        "shipment-outbox-event"
+      ]
+    }
   }
 ]

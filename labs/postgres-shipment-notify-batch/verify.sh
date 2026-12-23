@@ -5,23 +5,29 @@ python3 -c 'import sys; sys.exit(0 if __debug__ else "Tests require Python asser
 case "$(uname -s):$(uname -m)" in
     Darwin:arm64)
         platform=darwin-arm64v8
-        checksum=19022eadefcbb09274519e88daa3cf3f5888d5fdd96beaf63922285970e6adc3
+        version=17.12.0
+        checksum=31fcf0b329fa909e050c1bc615bdb0fd6180add1043c2612f5acd5a086449c0b
         ;;
     Linux:x86_64)
         platform=linux-amd64
+        version=17.8.0
         checksum=5a57b56942ed55dcbbec750d22369655e64f9c1c92f40a7e0ff1c66597271810
         ;;
     *) echo 'Requires macOS arm64 or Linux x86_64' >&2; exit 2 ;;
 esac
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/postgres-dock-slot.XXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/postgres-shipment-batch.XXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 artifact=embedded-postgres-binaries-$platform
-base=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/$artifact/17.8.0
-name=$artifact-17.8.0.jar
-curl -fLsS --connect-timeout 12 --max-time 60 "$base/$name" -o "$tmp/$name"
+base=https://repo.maven.apache.org/maven2/io/zonky/test/postgres/$artifact/$version
+name=$artifact-$version.jar
+if [ -n "${PG_LAB_JAR:-}" ]; then
+    cp -- "$PG_LAB_JAR" "$tmp/$name"
+else
+    curl -q -fLsS --proto '=https' --connect-timeout 12 --max-time 60 "$base/$name" -o "$tmp/$name"
+fi
 python3 - "$tmp/$name" "$checksum" <<'PY'
 import hashlib
 from pathlib import Path

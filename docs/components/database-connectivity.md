@@ -517,7 +517,7 @@ Python 服务批量写入发货数据时，可用 Psycopg 的 Pipeline 将多条
 
 多个商家共用订单表时，可以用 PostgreSQL 行级安全策略按数据库角色限制可见行和可写内容。运行 [PostgreSQL 行级安全与商家订单](../../labs/postgresql-rls-store-orders/README.md)，核对两个独立登录角色的无过滤查询、无过滤更新和跨商家拒绝。[PostgreSQL 行级安全](https://www.postgresql.org/docs/19/ddl-rowsecurity.html)
 
-[发货批次 NOTIFY 合并](../../labs/postgres-shipment-notify-batch/README.md)：按待发表批次登记回执，另做周期补扫，不能按通知条数计发货。
+[发货批次 NOTIFY 合并](../../labs/postgres-shipment-notify-batch/README.md)：按待发表批次登记回执，另做周期补扫，不能按通知条数计发货。 已有回执导致整批回滚时，见[发货待办同号同量复用和异量核查](../scenarios/shipment-outbox-event.md#postgres-batch-review)及[本库恢复验证](../../labs/postgres-shipment-notify-batch/README.md#postgres-batch-review)。
 
 PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库中已用 `LISTEN` 注册的会话。Java 工作者可用独立的 pgJDBC 连接等待通知，收到待办 ID 后查业务表。启动和重新连接时先注册监听并提交，再查询待办表，以找回监听空窗期产生的记录。[LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) · [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html) · [pgJDBC 通知示例](https://jdbc.postgresql.org/documentation/server-prepare/#listen--notify)
 

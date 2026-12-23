@@ -122,7 +122,19 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 
 **把通知当叫醒信号，待发表才是权威。** PostgreSQL 同一事务的同频道同载荷通知可合并，不能拿一次通知对应一票。注册监听后查待发，收到通知继续按有上限的批次扫描，同时留定期补扫。被锁记录不能算结清；实际跨服务交付仍应有持久身份和确认。
 
-2026-12-19 PostgreSQL 17.8：一条通知对应三票，按通知只处理一票会剩两票；补扫全入本库回执。跳过被锁的 104 后，即便无新通知，下一次扫也能补齐。[依赖与接入](../../labs/postgres-shipment-notify-batch/README.md) · [批次 SQL](../../labs/postgres-shipment-notify-batch/drain.sql) · [断言](../../labs/postgres-shipment-notify-batch/verify.py)。
+2026-12-19 PostgreSQL 17.8：一条通知对应三票，按通知只处理一票会剩两票；补扫全入本库回执。跳过被锁的 104 后，即便无新通知，下一次扫也能补齐。[依赖与接入](../../labs/postgres-shipment-notify-batch/README.md) · [批次 SQL](../../labs/postgres-shipment-notify-batch/drain.sql) · [断言](../../labs/postgres-shipment-notify-batch/verify.py)。 如已有历史回执导致整批回滚，见[按票核对与差异隔离](#postgres-batch-review)。
+
+<a id="postgres-batch-review"></a>
+
+## 补扫发货待办总报主键重复，怎样让后面的正常单继续？
+
+**解决什么业务问题？** 旧待办重新导入后，队首已有本库回执。反复重试整批都会回滚，忽略冲突又可能把待办 2 件和回执 9 件当成同一笔正确履约。
+
+**建议怎么使用？** PostgreSQL 同库、每票独立、允许争议票等待核查时，有限批量领取，插入缺失回执，再逐票比较。未完成待办保证没有旧回执时，可用[简单批次](#postgres-notify-batch)。只有单票并发可见性问题时看[下一条语句查回执](#pg-receipt-statement-snapshot)。独立计费库要[核对下游真实回执](#retire-split-billing)。
+
+- 在[通知和补扫入口](../../labs/postgres-shipment-notify-batch/verify.py)改用[按票核对](../../labs/postgres-shipment-notify-batch/receipts.py)。按 ID 锁待办，缺失则登记，另起语句锁读回执。同号同量补完成标记，异量保留原件与差异，交给核查队列。只批准原回执正确的情形，修正前再比对当前值。无法读回则回滚。空批不等于争议已解决。
+- 运行 `sh labs/postgres-shipment-notify-batch/verify.sh`，见[前提、接入与结果 SQL](../../labs/postgres-shipment-notify-batch/README.md#postgres-batch-review)、[断言](../../labs/postgres-shipment-notify-batch/verify_receipts.py)和[启动脚本](../../labs/postgres-shipment-notify-batch/verify.sh)。
+- 2026-12-23 在 macOS arm64、PostgreSQL 17.12、Psycopg 3.3.2 上，原批次连续两次冲突，新流程能保留 201 的 2 对 9、复用 202、补入 203。并发确认只修正一次。另一票 204 仍待核查。实测本库回执、争锁与回滚，未验证真实审批、跨库或承运商接单。
 
 <a id="retire-split-billing"></a>
 

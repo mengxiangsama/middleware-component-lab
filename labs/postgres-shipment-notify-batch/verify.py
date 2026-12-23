@@ -5,6 +5,8 @@ import sys
 
 import psycopg
 
+from verify_receipts import verify_receipts
+
 HERE = Path(__file__).resolve().parent
 DRAIN = (HERE / "drain.sql").read_text()
 
@@ -17,7 +19,7 @@ def verify(port, data, password):
           psycopg.connect(**options) as worker):
         assert Path(writer.execute("SHOW data_directory").fetchone()[0]).resolve() == data
         version = writer.execute("SHOW server_version").fetchone()[0]
-        assert version.startswith("17.8"), version
+        assert version.split()[0] in {"17.8", "17.12"}, version
         writer.execute("""CREATE TABLE shipment_pending(
             id int PRIMARY KEY, parcels int NOT NULL, done_at timestamptz);
             CREATE INDEX pending_id ON shipment_pending(id) WHERE done_at IS NULL;
@@ -72,6 +74,9 @@ def verify(port, data, password):
             "SELECT id,parcels FROM shipment_local_receipt ORDER BY id"
         ).fetchall() == [(101, 2), (102, 3), (103, 1), (104, 4), (105, 5)]
         print("scan drains all five exact receipts; a locked row is recovered without another notification")
+
+        with psycopg.connect(**options) as other, psycopg.connect(**options) as observer:
+            verify_receipts(writer, worker, other, observer, enqueue, notices, claim)
 
 
 if __name__ == "__main__":
