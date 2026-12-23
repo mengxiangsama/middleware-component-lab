@@ -16963,5 +16963,19 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "领券请求截止前进来，但等活动锁时已经过了固定截止。用 SELECT FOR UPDATE 同一句取时间会不会错发？",
+    "index_cues": [
+      "领券等活动锁跨固定截止",
+      "取锁同语句时间不等于领券受理时间"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-claim-quota/README.md",
+      "labs/mysql-coupon-claim-quota/verify_validity.py"
+    ]
   }
 ]

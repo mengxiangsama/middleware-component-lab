@@ -287,3 +287,20 @@ bash labs/memcached-coupon-expiry/verify.sh --mysql-lifecycle
 ```
 
 2026-12-21 在托管 Linux x86_64、Python 3.12.16，用真实 Memcached 1.6.46（libevent 2.1.13）、MySQL 8.0.46 和 PyMySQL 1.1.2 联调。发行包在本轮目录校验，普通用户运行，需要 Bash、curl、编译工具、Python 和可访问的发行源；不需 Docker。该命令也跑原 Memcached TTL 和 SQLite 版本验证。结果：先发两张；停领后旧 v1 文案真实写回但本次页面被丢弃，旧请求不能新发；重开查出 v3 文案，两会员争最后一张只发一张，三份账仍为 3，原成功请求可回查。[验证代码](verify_cached_lifecycle.py)。未覆盖实际 API、自然截止或缓存中断、主从切换、多个读节点与生产性能。[Memcached 基础协议](https://docs.memcached.org/protocols/basic/)。
+
+<a id="validity-lock-clock"></a>
+
+## 固定截止与规则发布争锁：不能把取锁那条 SQL 的时间当受理时间
+
+**解决什么问题？** 领取请求在固定截止前到达，但规则发布者持着活动行锁，等到它能真正检查时活动已截止。MySQL 的 UTC_TIMESTAMP(6) 在语句开始时取值，因此放在等锁的 SELECT 里，即使返回时锁已拿到，也可能是截止前的时间。
+
+**怎么用？** 两个入口按同一锁顺序，先锁活动。领取读当前生效规则，并在获得相关锁后发独立的 SELECT UTC_TIMESTAMP(6)。按「受理时刻大于或等于固定截止就拒绝」判断并回滚；已成功的原请求先查原回执，不重新发券。若业务承诺按排队入口收到请求的时间算，需另外定义可信受理凭据和排队规则，不照搬此口径。持锁中途有数据库异常先回滚，不能当作售罄。
+
+```sh
+sh labs/mysql-coupon-claim-quota/verify.sh --validity
+sh labs/mysql-coupon-claim-quota/verify.sh
+```
+
+2026-12-23，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB。编辑者持锁把活动 6 从远期截止改为三秒后，第三连接用 performance_schema 查到领券连接真的在等锁，并保持到数据库到达截止。结果：等锁那条语句取的时间早于新截止，独立语句取的时间不早于截止。用旧时钟的反例会发券（只在保存点内运行并回滚），正确路径拒发；活动已发、会员计数与领取凭据均未变。已有成功的固定券在截止瞬间重放仍是原回执。仅通过隔离单主库，不是生产调度、跨库发券、HTTP 响应机制或吞吐验证。
+
+[验证代码](verify_validity.py) · [规则与发券快照](validity.sql) · [MySQL 日期时间函数](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [8.0.46 时间函数实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_timefunc.cc)。

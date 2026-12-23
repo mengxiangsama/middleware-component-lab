@@ -23,6 +23,12 @@
 
 [真库运行与结果](../../labs/mysql-coupon-claim-quota/README.md#grant-validity) · [事务和断言](../../labs/mysql-coupon-claim-quota/verify_validity.py) · [有效期表结构](../../labs/mysql-coupon-claim-quota/validity.sql)。原配额实验没有涉及有效期；这个追加实验只验证同库发券和简化消费 SQL。展示分页见[券包到期](coupon-wallet-expiry.md)，待付款订单取消见[同库退原占用](order-unpaid-timeout.md#timeout-coupon-return)。
 
+<a id="validity-lock-clock"></a>
+
+### 领券请求排队时跨过固定截止，还应该发券吗？
+
+**按拿到锁后的时间判断。** 如果业务定义以实际受理为准，规则编辑和发券先锁同一活动。发券读取最新版本，再用**独立 SQL**取数据库当前时刻；不要在可能等锁的那条 SQL 同时取时间。若已经到期，回滚券和两份额度。已成功的同号请求仍返回原回执，不因过期变成失败。[MySQL 真实等锁、错误对照和复现命令](../../labs/mysql-coupon-claim-quota/README.md#validity-lock-clock) · [断言](../../labs/mysql-coupon-claim-quota/verify_validity.py)。
+
 <a id="targeted-audience"></a>
 ## 回流定向券发放前后，会员撤回同意
 

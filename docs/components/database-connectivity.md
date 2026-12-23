@@ -351,7 +351,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 [定向发券与撤回](../scenarios/coupon-claim-quota.md#targeted-audience)在事务中区分已发回执与新发资格，撤回后重新同意见[冻结授权版本](../scenarios/coupon-claim-quota.md#consent-generation)。消息可能乱序时，[先保留缺号和同号冲突](../scenarios/coupon-claim-quota.md#consent-events)，按原请求查券。最后一次退出没送达时，可[独立核对末号并在等锁后检查时效](../scenarios/coupon-claim-quota.md#consent-tail)。
 
 [优惠券限领与总量](../../labs/mysql-coupon-claim-quota/README.md)：单活动锁下同时验证原请求回执、会员额度和发行总量。
-[发券时保存有效期](../../labs/mysql-coupon-claim-quota/README.md#grant-validity)：滚动与固定截止、编辑模板后的原券回执及到期边界。
+[发券时保存有效期](../../labs/mysql-coupon-claim-quota/README.md#grant-validity)：滚动与固定截止、编辑模板后的原券回执及到期边界。[领券等锁跨固定截止](../scenarios/coupon-claim-quota.md#validity-lock-clock)应独立取锁后的时间，拒发不扣额度。
 
 [推荐页改价后又出现旧价](../scenarios/catalog-sku-price-publication.md#price-cache)时，发布和推进列表版本同事务完成，读端在可重复读快照里查版本与最低价。见 [MySQL 与 Caffeine 并发实测](../../labs/mysql-sku-price-publication/README.md#price-cache)。
 
