@@ -31,10 +31,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 # Capture only the final HTTP status. Both sources must still pass the same pin.
-# With a per-attempt timeout, keep the two bounded retry windows below the CI step limit.
+# Central: at most 50s to start a retry, plus its 30s attempt.
+# Archive: one 65s attempt, leaving about 35s of the 180s CI step for local work.
 fetch_zip() {
-    curl --fail --silent --show-error --location --max-redirs 3 --proto '=https,http' --proto-redir '=https' \
-        --connect-timeout 8 --max-time 30 --retry "$2" --retry-max-time "$3" --retry-connrefused \
+    curl -q --fail --silent --show-error --location --max-redirs 3 --proto '=https,http' --proto-redir '=https' \
+        --connect-timeout 8 --max-time "$2" --retry "$3" --retry-max-time "$4" --retry-connrefused \
         --output "$work/distribution.zip" --write-out '%{http_code}' -- "$1"
 }
 version=${name#apache-maven-}
@@ -46,7 +47,7 @@ if [ "$#" -eq 3 ]; then
     [ -f "$3" ] && [ -r "$3" ] || fail "approved ZIP must be a readable file"
     # Check and unpack the same private copy, even if the source is replaced.
     cp "$3" "$work/distribution.zip" || fail "cannot copy approved ZIP"
-elif status=$(fetch_zip "$url" 2 50); then
+elif status=$(fetch_zip "$url" 30 2 50); then
     :
 else
     # Never substitute an operator-configured mirror, a non-release URL or a corrupt ZIP.
@@ -56,7 +57,7 @@ else
             rm -f -- "$work/distribution.zip"
             printf '%s\n' 'Maven bootstrap: Central still returned HTTP 429; trying the same release in the Apache archive' >&2
             alternate="https://archive.apache.org/dist/maven/maven-3/$version/binaries/$name"
-            status=$(fetch_zip "$alternate" 1 40) || fail "Apache archive fetch failed (HTTP ${status:-unknown})"
+            status=$(fetch_zip "$alternate" 65 0 0) || fail "Apache archive fetch failed (HTTP ${status:-unknown})"
             ;;
         *) fail "distribution fetch failed (HTTP ${status:-unknown})" ;;
     esac

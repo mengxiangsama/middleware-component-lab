@@ -23,7 +23,7 @@
 
 ## 依赖缓存明明命中，Maven Central 仍连续 429
 
-若失败在 `Bootstrap pinned Maven` 而非 Verify，让安装脚本对固定的标准 Maven 3 Central 发布 URL 有限重试。最后仍是 429 才切换 [Apache 官方归档中的同版本 ZIP](../../labs/maven-wrapper-bootstrap/README.md#central-429-archive)，两条路径都使用 Wrapper 中**同一个固定 SHA-256**。坏摘要不回退，404 不回退，自定义镜像不换源。真实测试日志出现 429 并不等于 Java 断言失败；独立的 Maven 依赖仓库错误不使用这条回退。
+若失败在 `Bootstrap pinned Maven` 而非 Verify，让安装脚本对固定的标准 Maven 3 Central 发布 URL 有限重试。最后仍是 429 才切换 [Apache 官方归档中的同版本 ZIP](../../labs/maven-wrapper-bootstrap/README.md#central-429-archive)，两条路径都使用 Wrapper 中**同一个固定 SHA-256**。坏摘要不回退，404 不回退，自定义镜像不换源。真实测试日志出现 429 并不等于 Java 断言失败；独立的 Maven 依赖仓库错误不使用这条回退。归档显示 HTTP 200 但未收齐 ZIP 时仍是下载失败：本仓库给归档单次 65 秒，不再重复 30 秒尝试；[回环慢传与截断对照](../../labs/maven-wrapper-bootstrap/README.md#central-429-archive)验证前者能继续启动真实 Maven，后者不会得到可执行路径。
 
 <a id="approved-zip"></a>
 

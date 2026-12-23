@@ -135,7 +135,7 @@
 | 镜像外层没写 amd64，内层查得到，或直接匹配旁边还有没标平台的分支 | [嵌套索引与缺平台字段](../../../docs/scenarios/registry-image-platform.md#unresolved-platform) | 未解析分支不能推断平台缺失或唯一匹配。先按摘要核对。叶子可读也不保证运行时能从原 tag 选中。 |
 | Mac 拉到 arm64，但 ACK 要 amd64；问目标仓库架构或镜像 TAR | [目标仓库镜像架构](../../../docs/scenarios/registry-image-platform.md) | 节点与目标 registry 分别验；EOF 不是缺架构；OSS 归档不是 registry，更不是 OpenSearch 索引快照。 |
 | Java 构建下载 Maven 403、已预置 ZIP，或离线验收缺插件和测试报告 | [构建机使用批准的原包](../../../docs/scenarios/java-ci-maven-bootstrap.md#approved-zip) | 区分拒绝访问、插件缺失和测试已执行。403 不自动转归档，原包不含全部项目依赖。 |
-| Java CI 缓存命中但 Maven Central 一直 429 | [发行包限流的同版本归档回退](../../../docs/scenarios/java-ci-maven-bootstrap.md#central-429-archive) | 只适用标准 Maven 3 发行包下载；不替代项目依赖镜像，也不绕过摘要。 |
+| Java CI 缓存命中但 Maven Central 一直 429，或归档 HTTP 200 后 ZIP 未下完 | [发行包限流的同版本归档回退](../../../docs/scenarios/java-ci-maven-bootstrap.md#central-429-archive) | 只适用标准 Maven 3 发行包下载；不替代项目依赖镜像，也不绕过摘要。 |
 | Java CI 红了，Maven Wrapper 下载或验包失败 | [分开诊断 Wrapper、Maven 和测试](../../../docs/scenarios/java-ci-maven-bootstrap.md) | 未启动 Maven 不能称为测试失败；查发行包 URL 与固定摘要，冷启动用独立目录。 |
 | 同一账号中午换绑、访客数相同但 D30 少人、回访一条双匹配一条漏匹配 | [按访问时点核准会员](../../../docs/scenarios/signup-cohort-retention.md#visit-time-owner) | 要有可信的发生时间及核准区间。不能拿日末归属补造证据。只改注册日见[注册快照](../../../docs/scenarios/signup-cohort-retention.md#signup-version)，全站首付的合并与拆回另查[首付历史](../../../docs/scenarios/first-payment-cohort.md#identity-history)。 |
 | D30 两端账号重号、同人多号、网页漏映射或更正整版稳定的账号归属 | [按来源核对会员身份](../../../docs/scenarios/signup-cohort-retention.md#account-map) | 需可信的归属表和原访问版。只改注册日走注册快照，缺交或迟交看[分端到件](../../../docs/scenarios/signup-cohort-retention.md#two-source-retention)。全站首付看[首次付费](../../../docs/scenarios/first-payment-cohort.md)。 |

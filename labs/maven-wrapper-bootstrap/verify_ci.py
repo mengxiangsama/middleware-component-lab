@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
+from time import sleep
 
 from verify import ARCHIVE, OFFICIAL, PROP, ROOT, TAG, capture, env_for
 
@@ -53,7 +54,17 @@ def exercise(root, zip_path):
             self.send_header("Content-Length", str(zip_path.stat().st_size))
             self.end_headers()
             with zip_path.open("rb") as f:
-                shutil.copyfileobj(f, self.wfile)
+                if mode in {"archive-slow", "archive-truncated"}:
+                    self.wfile.write(f.read(zip_path.stat().st_size // 2))
+                    self.wfile.flush()
+                    if mode == "archive-truncated":
+                        return
+                    sleep(32)
+                try:
+                    shutil.copyfileobj(f, self.wfile)
+                except (BrokenPipeError, ConnectionResetError):
+                    if mode != "archive-slow":
+                        raise
 
     props = root / "wrapper.properties"
     store = root / "runner-temp"
@@ -65,14 +76,14 @@ def exercise(root, zip_path):
         try:
             base = f"http://127.0.0.1:{server.server_port}"
 
-            def bootstrap(mode, expected_pin=pin, *, url=None, run_env=None, supplied=None):
+            def bootstrap(mode, expected_pin=pin, *, url=None, run_env=None, supplied=None, deadline=18):
                 props.write_text(f"distributionUrl={url or f'{base}/{mode}/{ARCHIVE}'}\n"
                                  f"distributionSha256Sum={expected_pin}\n")
                 # stdout is reserved for the validated bin path exported to GITHUB_PATH.
                 args = ["sh", str(INSTALL), str(props), str(store)]
                 if supplied is not None:
                     args.append(str(supplied))
-                return subprocess.run(args, cwd=root, env=run_env or env, timeout=18,
+                return subprocess.run(args, cwd=root, env=run_env or env, timeout=deadline,
                                       text=True, capture_output=True)
 
             for mode, expected_pin, calls, why in (
@@ -111,7 +122,7 @@ def exercise(root, zip_path):
             custom = f"https://packages.example.invalid/maven/{ARCHIVE}"
 
             def check_route(primary_mode, archive_mode, calls, requested=OFFICIAL, fail_reason=None,
-                            expected_pin=pin):
+                            expected_pin=pin, deadline=18):
                 mapped = {
                     OFFICIAL: f"{base}/{primary_mode}/{ARCHIVE}",
                     APACHE_ARCHIVE: f"{base}/{archive_mode}/{ARCHIVE}",
@@ -127,7 +138,7 @@ def exercise(root, zip_path):
                 initial = len(requests)
                 before = set(store.iterdir())
                 test_env = dict(env, PATH=str(shim.parent) + ":" + env["PATH"])
-                result = bootstrap("", expected_pin, url=requested, run_env=test_env)
+                result = bootstrap("", expected_pin, url=requested, run_env=test_env, deadline=deadline)
                 assert requests[initial:] == [f"/{mode}/{ARCHIVE}" for mode in calls], requests[initial:]
                 if fail_reason is not None:
                     assert result.returncode != 0 and not result.stdout and fail_reason in result.stderr, result
@@ -144,9 +155,14 @@ def exercise(root, zip_path):
             print("Central 429 x3 -> Apache archive 200 -> pinned Maven 3.9.11 starts")
             check_route("primary-limited", "archive-corrupt", [*limited, "archive-corrupt"],
                         fail_reason="SHA-256 mismatch")
-            check_route("primary-limited", "archive-limited", [*limited, "archive-limited", "archive-limited"],
+            check_route("primary-limited", "archive-limited", [*limited, "archive-limited"],
                         fail_reason="Apache archive fetch failed (HTTP 429)")
-            print("corrupt fallback rejected; fallback 429 x2 stops; no installed binaries left by failures")
+            print("corrupt fallback rejected; fallback 429 stops after one request; no installed binaries left by failures")
+            check_route("primary-limited", "archive-truncated", [*limited, "archive-truncated"],
+                        fail_reason="Apache archive fetch failed (HTTP 200)")
+            print("truncated fallback 200: no executable path or retained installer")
+            check_route("primary-limited", "archive-slow", [*limited, "archive-slow"], deadline=75)
+            print("fallback 200 with 32s mid-transfer pause: pinned Maven starts on one archive attempt")
             check_route("primary-denied", "archive-ok", ["primary-denied"],
                         fail_reason="distribution fetch failed (HTTP 403)")
             print("Central 403: one request, no fallback, no executable path")

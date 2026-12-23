@@ -59,8 +59,8 @@ maven_bin=$(sh scripts/ci-maven-bootstrap.sh .mvn/wrapper/maven-wrapper.properti
 
 | 下载阶段看到什么 | 安装脚本的动作 |
 | --- | --- |
-| 标准 Central 首试及两次重试都 429 | 停止尝试 Central，按固定规则转到 Apache Archive，首试加最多一次重试 |
-| Apache Archive 发来的内容摘要不符，或也一直 429 | 失败，无可执行路径；不再切换地址，不使用旧解包结果 |
+| 标准 Central 首试及两次重试都 429 | 停止尝试 Central，按固定规则转到 Apache Archive，只试一次，传输最多 65 秒 |
+| Apache Archive 发来的内容摘要不符、回 429、连接中断或传输超时 | 失败，无可执行路径；不再切换地址，不使用旧解包结果 |
 | Central 的 404／摘要错误，或自定义镜像返回 429 | 不触发归档回退，保留错误供排查 |
 | 安装已完成，随后 Verify 报错 | 发行包不重下；看 POM、依赖解析或真正的测试报告 |
 
@@ -77,6 +77,10 @@ python3 -B labs/maven-wrapper-bootstrap/verify_ci.py "$scratch/apache-maven-3.9.
 示例只清理自己的临时目录。默认本地 `./mvnw` 行为不变。企业网络若不允许归档站或只允许自建制品库，应保留原报错、修复批准的供应源，不把任意镜像加成回退。
 
 **实测（2026-12-13）**：Debian 13 x86_64、JDK 21、CPython 3.12、真实 curl 与 Maven 3.9.11。直接下载的 Central 和官方归档 ZIP 均匹配项目的同一固定 SHA-256。回环测试把两个确定的 URL 映射到测试端点，真实发出请求：三次 429 后归档 200，真实 Maven 启动；归档坏包、归档连续 429、Central 404 和坏摘要、自定义镜像 429 均不输出可执行目录。坏 POM 仍单独失败。线上 429 来自 GitHub Actions 历史日志，归档回退分支用回环复现，不宣称归档服务器可用率或真实限流必能恢复。
+
+**2026-12-23：归档返回 200 不代表 ZIP 下完了。** [这次 Actions 日志](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/51234755317/job/158256486343)显示 Central 三次 429 后，归档收到 9,151,946 / 9,278,421 字节即达到旧的 30 秒上限；重试也未完成，Verify 跳过。保留 Central 每次 30 秒、重试启动窗口 50 秒，改为给归档单独一次 65 秒，换掉归档的短超时重试。按 [curl 重试窗口语义](https://curl.se/docs/manpage.html#--retry-max-time)，下载预算约为 50 + 30 + 65 = 145 秒，给 3 分钟步骤的验包、解包和版本检查留约 35 秒；这不是 runner 耗时保证。
+
+**本轮回归：** OpenAI 托管云电脑，Linux x86_64、JDK 21.0.13.1、Python 3.12.16、curl 8.14.1，使用与项目固定摘要一致的官方 Maven 3.9.11 ZIP。上述命令将两个发行 URL 映射到回环 HTTP：Central 三次 429 后，归档发半个包并暂停 32 秒，再继续发送，真实 curl 一次下载完成，真实 Maven 打印 3.9.11。截断的 HTTP 200、摘要不符和单次归档 429 均无可执行路径、无残留安装。本轮验证的是发行包阶段及独立坏 POM 对照，不是 GitHub 出口性能、全仓 Verify 或业务测试。
 
 参考 [Apache Maven 3.9.11 官方归档](https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/)、[Maven 3.9.11 发布说明](https://maven.apache.org/docs/3.9.11/release-notes.html)、[curl 的 HTTP 重试](https://curl.se/docs/manpage.html#--retry)及 [HTTP 响应状态输出](https://curl.se/docs/manpage.html#--write-out)。
 

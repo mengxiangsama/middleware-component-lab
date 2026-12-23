@@ -3694,6 +3694,12 @@
     "evidence": ["labs/maven-wrapper-bootstrap/verify_preloaded.py", "labs/jsoup-supplier-catalog/src/test/java/io/github/middlewarelab/jsoup/SupplierCatalogTest.java"]
   },
   {
+    "question": "依赖缓存命中，Central 三次 429 后归档 HTTP 200，但 ZIP 到 30 秒只收了九成，Java 测试跑了吗？",
+    "index_cues": ["Maven Central 一直 429", "归档HTTP200但ZIP未下载完"],
+    "scenarios": ["java-ci-maven-bootstrap"],
+    "evidence": ["labs/maven-wrapper-bootstrap/README.md", "labs/maven-wrapper-bootstrap/verify_ci.py"]
+  },
+  {
     "question": "Java CI 依赖缓存已命中但 Bootstrap 里的 Maven Central 一直 429，能否走 Apache 归档同摘要？",
     "index_cues": [
       "Maven Central 一直 429",
