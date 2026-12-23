@@ -18015,5 +18015,18 @@
       "labs/mysql-refund-submit-reply/README.md",
       "labs/mysql-refund-submit-reply/run.py"
     ]
+  },
+  {
+    "question": "订单加列回填完成，没空字段却把被旧实例改过的自提单标成快递了，怎么安全切读？",
+    "index_cues": [
+      "订单加列回填完成非空却把自提改成快递"
+    ],
+    "scenarios": [
+      "order-schema-online-migration"
+    ],
+    "evidence": [
+      "labs/mysql-order-mode-backfill/README.md",
+      "labs/mysql-order-mode-backfill/run.py"
+    ]
   }
 ]

@@ -572,3 +572,5 @@ PostgreSQL 会在写入事务提交后，把 `NOTIFY` 发送给同一数据库�
 - **PostgreSQL 排行榜奖励积分**　[发放进程中断后续发](../scenarios/leaderboard-award-cutoff.md#points-wallet)从 SQLite 读取已发布资格，按人和席位拦截重复，每笔流水与余额一起提交。若全榜第一没有参赛资格，见[按封存名册发分与恢复](../scenarios/leaderboard-award-cutoff.md#filtered-wallet)。 旧库重导后先[核对 SQLite 审批号和原期次](../scenarios/leaderboard-award-cutoff.md#history-guard)。
 
 [MySQL 退款终态与提交回执竞争](../scenarios/partial-refund-budget.md#late-submit-reply)：两种写入顺序下同事务结算，不让迟到超时撤销成功。
+
+[MySQL 订单扩列后的活跃写入与回填](../scenarios/order-schema-online-migration.md#legacy-writer-backfill)：旧实例还在写时，用逐行核对拦住填满却填错。
