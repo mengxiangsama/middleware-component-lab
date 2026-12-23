@@ -194,6 +194,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 [关闭通知对账分类](../scenarios/payment-notify-idempotency.md#closed-reconciliation)：同一订单只保留一条待核查分类，区分全退与未付，不触发资金或库存操作。另见[后来付款或交易改绑](../scenarios/payment-notify-idempotency.md#order-review-change)和[SQLite 触发器、旧库升级与回滚](../../labs/sqlite-closed-payment-reconciliation/README.md#order-review-change)。若整行同步后已付仍显示未付，见[订单覆盖与跨单占号](../scenarios/payment-notify-idempotency.md#order-sync-replace)和[触发器升级及回滚实测](../../labs/sqlite-closed-payment-reconciliation/README.md#order-sync-replace)。
 
+[支付核查库总额不变却少一张订单](../scenarios/payment-notify-idempotency.md#order-manifest-upgrade)时，核对完整原单清单后再升级。见[SQLite 写锁、清查回滚与原件比对](../../labs/sqlite-closed-payment-reconciliation/README.md#order-manifest-upgrade)。
+
 [发货落库后发布事件](../scenarios/shipment-outbox-event.md)比较本地 Outbox、CDC 及事务消息，分别说明被验证的提交和交付边界。
 
 [SQLite 增量 BLOB 缓存提交](../../labs/sqlite-shipment-blob-staging/README.md)用 zeroblob 和 blobopen 分块接收，仅在长度和摘要校验后换版。

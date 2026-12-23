@@ -80,28 +80,41 @@ def install_guard(db):
     with closing(sqlite3.connect(db, isolation_level=None)) as conn, conn:
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("BEGIN IMMEDIATE")
-        if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
-            raise ValueError("orphaned reconciliation")
-        installed = dict(conn.execute("""
-            SELECT name, sql FROM sqlite_schema WHERE type='trigger'
-        """))
-        missing = []
-        for name, sql in GUARDS.items():
-            if name not in installed:
-                missing.append(sql)
-            elif installed[name] != sql:
-                raise ValueError("unexpected order guard definition")
-        if not missing:
-            return 0
+        return install_guard_in_transaction(conn)
 
-        # Even the UPDATE-only schema allowed a same-id replacement.
-        # No evidence snapshot remains to distinguish its old routes.
-        for sql in missing:
-            conn.execute(sql)
-        return conn.execute("""
-            UPDATE reconciliation SET route='CONFLICT'
-             WHERE route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND')
-        """).rowcount
+
+def install_guard_in_transaction(conn):
+    """Caller holds BEGIN IMMEDIATE through verification, DDL and route invalidation."""
+    if not conn.in_transaction:
+        raise ValueError("upgrade requires a write transaction")
+    if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+        raise ValueError("orphaned reconciliation")
+    installed = dict(conn.execute("""
+        SELECT name, sql FROM sqlite_schema WHERE type='trigger'
+    """))
+    missing = []
+    for name, sql in GUARDS.items():
+        if name not in installed:
+            missing.append(sql)
+        elif installed[name] != sql:
+            raise ValueError("unexpected order guard definition")
+    if not missing:
+        return 0
+
+    # Even the UPDATE-only schema allowed a same-id replacement.
+    # No evidence snapshot remains to distinguish its old routes.
+    for sql in missing:
+        conn.execute(sql)
+    changed = conn.execute("""
+        UPDATE reconciliation SET route='CONFLICT'
+         WHERE route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND')
+    """).rowcount
+    if conn.execute("""
+        SELECT 1 FROM reconciliation
+         WHERE route IN ('CHECK_UNPAID_CLOSE','CHECK_FULL_REFUND') LIMIT 1
+    """).fetchone() is not None:
+        raise ValueError("incomplete review sweep")
+    return changed
 
 
 @dataclass(frozen=True)

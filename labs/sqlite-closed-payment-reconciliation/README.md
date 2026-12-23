@@ -40,7 +40,7 @@ Python 3.12.16 / SQLite 3.53.1、Debian 13 x86_64、2026-12-08：分别核对未
 1. 新建实验库使用 `SCHEMA`。当前版本还限制重复插入、改号和删除，接入前先读[同步写入约束](#order-sync-replace)。通知入口把已核实的证据交给 `queue`，它在 `BEGIN IMMEDIATE` 后重读订单，按单号合并核查结果。只知道状态时传入默认的 `Fact(order_id, trade)`。旧交易号与当前订单不符会被拒绝。
 2. 订单服务按原流程记账。持久触发器 `review_changed_order` 比较每行变更前后的交易号、币种、分币金额和支付状态。任一项改变，只把该单已有的未付核查或全退核查转为人工复核。同值更新、仅改预留、证据不足或尚无记录的订单不会凭空产生冲突。触发器不写订单、不释放预留。
 3. 如果订单事务回滚，分类一起回滚。示例注入核查写入失败时，付款更新语句也失败。业务方应回滚整笔本地事务，保留上游凭证并重查再试，不能据此认定渠道未收款。争写遇到 `SQLITE_BUSY` 时，退出本次事务，限次退避后从读订单开始重试。示例用零等待制造争用，放锁后重试一次。
-4. 旧库只有单号和分类，没有当时的证据快照。对本例旧表先暂停消费，保留原始凭据，再调用 `install_guard(db)`。它在同一写事务补齐触发器，把两类旧结论全部送人工复核，即使当前值看起来吻合。中途失败则两步都撤销，排障后整体重试。重复调用返回 0，不重扫新记录。升级必须由该函数建触发器。手工预装全部相同定义会被误认作已完成升级，跳过存量清查。同名定义不符时停止，不能直接覆盖。只适用于本例两张表，未验证线上迁移。
+4. 旧库只有单号和分类，没有当时的证据快照。若怀疑丢单，先看[按独立清单核对旧库](#order-manifest-upgrade)。已独立核实原单完整时，暂停消费，保留原始凭据，再调用 `install_guard(db)`。它在同一写事务补齐触发器，把两类旧结论全部送人工复核，即使当前值看起来吻合。中途失败则两步都撤销，排障后整体重试。重复调用返回 0，不重扫新记录。两个升级入口复用相同的触发器安装和清查逻辑。手工预装全部相同定义会被误认作已完成升级，跳过存量清查。同名定义不符时停止，不能直接覆盖。只适用于本例两张表，未验证线上迁移。
 5. 已开启的 WAL 读事务可能仍见旧记录。结束旧事务后用新事务重新核对，付款、退款与预留操作还须在执行点以当前权威状态做条件校验。冲突不能靠重发通知解除，应核查商户、原支付、退款流水和本地变更记录，人工裁决流程未实现。
 
 ### 复现和核对
@@ -94,7 +94,7 @@ PASS SQLite 3.50.4 order review
 
 ### 旧库接续
 
-停写并暂停消费，核对备份和原始订单，再调用 [install_guard](verify.py)。仅支持本实验的旧两表和仅装 `review_changed_order` 的版本。先查孤立核查记录和同名触发器定义，再在一笔写事务补齐触发器，把历史未付、全退两类强结论全部转人工。清查失败整体回滚。定义齐全时返回 0，不能手工预装整套定义，否则会误认为清查已完成。孤立记录须先核对权威原单。外键检查也查不到已消失且从未入队的原单，需对照上游清单或备份另行恢复。
+停写并暂停消费，保留备份。原单可能丢失时先用[独立清单核对与升级](#order-manifest-upgrade)。已另行核实完整性时才直接调用 [install_guard](verify.py)。仅支持本实验的旧两表和仅装 `review_changed_order` 的版本。先查孤立核查记录和同名触发器定义，再在一笔写事务补齐触发器，把历史未付、全退两类强结论全部转人工。清查失败整体回滚。定义齐全时返回 0，不能手工预装整套定义，否则会误认为清查已完成。孤立记录须先核对权威原单。外键检查也查不到已消失且从未入队的原单，需对照上游清单或备份另行恢复。
 
 ### 运行和核对
 
@@ -128,3 +128,84 @@ PASS SQLite 3.50.4 order sync
 新库中 `one` 从待付、未付核查、预留 3 变为已付、人工复核、预留 3。`other` 仍待付、未入队、预留 3。`full` 仍已付、全退核查、预留 0。外键检查无行。旧库升级时两条强结论转人工，重复升级保留新核查。原分类与订单变更脚本也已回归。未测直接写隐藏行号、改表、线上迁移、跨库撤回、真实渠道、资金、库存或人工结案。
 
 [SQLite 3.50.4](https://sqlite.org/releaselog/3_50_4.html) · [冲突处理源码](https://github.com/sqlite/sqlite/blob/version-3.50.4/src/insert.c) · [冲突测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/conflict.test) · [触发器测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/trigger1.test) · [事务](https://sqlite.org/lang_transaction.html) · [外键](https://sqlite.org/foreignkeys.html) · [Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html) · [返回场景](../../docs/scenarios/payment-notify-idempotency.md#order-sync-replace)
+
+<a id="order-manifest-upgrade"></a>
+## 订单数、总额和外键检查都正常，怎么查出被覆盖的原单？
+
+**解决什么业务问题？** 旧导入用 `INSERT OR REPLACE` 写入 `extra`，占用了 `other` 的交易号。原单从未进入核查队列，删除它不会留下孤立的核查记录。替换前后都是 5 单、9950 分。即使[补装防覆盖触发器](#order-sync-replace)成功，也找不回消失的订单。
+
+**建议怎么使用？** 单商户的小型 SQLite 核查库在停写升级前，先拿到同一截止批次的独立全量订单清单。在专用候选副本上按订单号双向比对，再在同一写事务安装保护、清查旧分类和复查订单。任何差异都停止切换。没有独立清单时，保留原库与备份，向上游逐项查证。缺少核查记录不能证明订单不存在。
+
+### 选择路径
+
+| 手头的证据 | 应做什么 | 边界 |
+| --- | --- | --- |
+| 只有外键检查和笔数、金额合计 | 先排查孤立记录及明显差额 | 无法排除等额换单、交易号互换 |
+| 已独立核实原单完整，只需防止今后被覆盖 | 用[旧库升级与同步约束](#order-sync-replace) | `install_guard` 返回值是转人工的条数 |
+| 有同期全量清单，仍需判断候选库是否完整 | 用[清单核对与受控升级](order_manifest.py) | 全表核对期间占用写入机会，需停写窗口 |
+| 需要阻止在线回调重复履约 | 回到[支付通知与交易去重](../../docs/scenarios/payment-notify-idempotency.md#pg-trade) | 离线核对不能决定是否再次发货或退款 |
+
+### 在升级入口接入
+
+1. 暂停旧导入和核查消费，备份原文件。另选受信任的候选库，确认路径、商户和截止批次。旧表没有商户或批次字段，调用方必须从独立记录确认归属。只支持本实验[两表结构及升级逻辑](verify.py)，订单号按原文比较，每笔交易只归属一单。合并付款、跨商户同号或批次间仍有未入账写入时，不适合直接套用。不能手工预装全部保护触发器，否则无法判断存量分类是否已经清查。
+2. 权威订单源按同一截止点提供全量文件。独立批准记录 `Approval(merchant, cutoff, count, sha256)` 给出商户、截止批次、订单数及完整文件字节的 SHA-256 十六进制摘要。不能从收到的文件或待核库现算一份批准记录。摘要用于比对文件，来源授权仍须独立验证。
+3. 文件是 UTF-8 JSON Lines。首行如 `["orders-v1","demo-shop","batch-42"]`，随后每行如 `["001","tx-001","CNY",1990,"PENDING",3]`。依次为原文订单号、交易号、币种、正整数分、状态、非负整数预留量。只接受 `PENDING` 和 `PAID`，不把字符串金额和布尔值当整数。订单号与交易号各自唯一，`001` 和 `1` 是不同订单。示例限制文件至 8 MiB、1 至 20000 单，未做容量压测。
+4. 将实验目录作为模块目录，在升级工具中调用下列函数。传入已存在的候选库路径、清单路径、独立批准记录及本次计划的商户与批次。失败时让调用方停止切换。它不会创建缺失的候选库。
+
+```python
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+from order_manifest import checked_upgrade
+
+
+def check_candidate(candidate, export_file, approval, merchant, cutoff):
+    uri = Path(candidate).resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(uri, uri=True, isolation_level=None, timeout=2)) as conn:
+        conn.execute("PRAGMA foreign_keys=ON")
+        return checked_upgrade(conn, export_file, approval, merchant=merchant, cutoff=cutoff)
+```
+
+### 如何判定能否继续
+
+- [checked_upgrade](order_manifest.py) 对同一份字节核对摘要、表头与行数。取得 `BEGIN IMMEDIATE` 写锁后，把清单写入有两个唯一约束的临时表。分别找只在清单的 `missing`、只在本库的 `extra` 和同订单业务列不同的 `changed`。捕获 `OrderMismatch` 后可查看 `counts` 及每类至多五个示例 `examples`，只在受限核查界面展示标识。
+- 对齐后检查外键和触发器定义，补装保护并把历史未付、全退核查转为 `CONFLICT`。首次清查后若还有旧强结论，或清查触发器改了订单，整笔回滚。再次执行时仍核对清单，已完成升级的库保留新核查。返回 0 不证明可以恢复外部处理。
+- 争写遇到 `SQLITE_BUSY` 先确认停写，再有限重试整个入口。进程退出或提交结果未知时，重新打开候选库并完整复核。若后来已有新付款，先核对新的截止点，绝不把订单改回旧清单的状态。
+- 比较不通过时保留损坏库。只在独立副本上按可信备份与后续变更重新构建候选，再重新核对。示例使用与截止批次一致的导入前备份，未自动回填、删除多出的订单或回放中间变更。通过仅说明订单当前六列一致，不证明核查历史完整、实际收款、库存占用或曾经的交易归属。
+
+### 复现与证据
+
+使用 CPython 3.13 标准库和支持 STRICT 表的 SQLite。在仓库根目录运行[隔离验证](verify_manifest.py)，不要加 `-O`。临时目录由脚本创建并在结束后清理。
+
+```sh
+python3 -B labs/sqlite-closed-payment-reconciliation/verify_manifest.py
+```
+
+若另有保留的测试候选库，可以执行以下只读查询，结合独立原件查看订单、预留及核查分类。演示在备份升级后、后续新付款前，`other` 仍在，`extra` 不存在，`one` 和 `full` 均为 `CONFLICT`。
+
+```sql
+SELECT o.id, o.trade, o.currency, o.amount_minor, o.state, o.reserved, r.route
+FROM orders AS o LEFT JOIN reconciliation AS r ON r.order_id = o.id
+ORDER BY o.id;
+```
+
+2026-12-23 在 macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 上独立运行三次。退出码均为 0，输出一致。
+
+```text
+CHECK scope/header/count/reordered/truncation=blocked duplicates=blocked weakTypes=blocked
+CHECK localOnly=1 sourceOnly=late swappedTrades=001/1
+CHECK changed=trade,currency,amount_minor,state,reserved distinct=001/1
+CHECK skipReview=rollback reservationChange=rollback
+CHECK busy=retry orders=5 cents=9950 fkErrors=0 missing=other extra=extra upgrade=blocked
+CHECK unchecked=2 stillMissing=other recheck=blocked
+CHECK exit=73 recovered=old duringCompare=BUSY upgraded=2 repeat=0 freshReview=kept
+CHECK laterPayment=preserved previousExport=stale order=1
+PASS SQLite 3.50.4 order manifest
+```
+
+在损坏的测试副本上直接升级，两条旧分类转人工，缺单依旧存在。换用导入前的另一份备份，子进程在执行 COMMIT 前以 73 退出。重开看到旧触发器和旧分类，完整重试后才转人工。核对中另一连接尝试覆盖时遇忙，升级后同一写法被拒。后续付款使旧清单失效，新付款仍保留。
+
+清单、批准记录和订单均为合成数据。真实运行了 SQLite 文件库、备份、并发连接及进程退出。未接上游封账系统、真实支付、履约、库存服务或跨库任务，未验证掉电恢复。
+
+参考 [SQLite 3.50.4](https://sqlite.org/releaselog/3_50_4.html)、[事务与写入竞争](https://sqlite.org/lang_transaction.html)、[严格表](https://sqlite.org/stricttables.html)、[外键范围](https://sqlite.org/pragma.html)、[冲突测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/conflict.test)、[事务测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test)、[多列比较](https://sqlite.org/rowvalue.html)、[SQLite 在线备份](https://sqlite.org/backup.html)、[触发器中断](https://sqlite.org/lang_createtrigger.html)。

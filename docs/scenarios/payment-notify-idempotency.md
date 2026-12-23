@@ -75,7 +75,7 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 
 **让订单写入同时更新核查分类。** 如果两表同在 SQLite 文件内、订单号不变且使用普通 `UPDATE`，推荐[订单变更时转人工复核](../../labs/sqlite-closed-payment-reconciliation/README.md#order-review-change)。旧示例只在收到通知时更新分类，订单改为已付或改绑交易后，弱通知重放仍可能返回未付核查。该问题不同于[到期扫描关单](order-unpaid-timeout.md)或[释库后登记迟到收款](../../labs/mysql-checkout-reservation/README.md#late-payment)。
 
-- 新库先核对[当前同步写入限制](#order-sync-replace)，再用[示例的 SCHEMA、queue 和触发器](../../labs/sqlite-closed-payment-reconciliation/verify.py)。交易号、币种、分币金额或状态改变，已有未付或全退核查在同一事务变为 `CONFLICT`。旧库缺少原证据快照，`install_guard` 首次升级会把这两类历史结论都送人工，需评估复核量。核查写失败也会影响本地记账，保留支付凭据并经核对后重试。
+- 新库先核对[当前同步写入限制](#order-sync-replace)，再用[示例的 SCHEMA、queue 和触发器](../../labs/sqlite-closed-payment-reconciliation/verify.py)。交易号、币种、分币金额或状态改变，已有未付或全退核查在同一事务变为 `CONFLICT`。疑似缺单先[核对独立清单](#order-manifest-upgrade)。旧库缺少原证据快照，`install_guard` 首次升级会把这两类历史结论都送人工，需评估复核量。核查写失败也会影响本地记账，保留支付凭据并经核对后重试。
 - 仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_changes.py`。2026-12-16，macOS arm64、CPython 3.13.7、SQLite 3.50.4，[实测脚本](../../labs/sqlite-closed-payment-reconciliation/verify_changes.py)核对付款前后、改绑、强弱通知重放、争写重试和升级回滚。新读事务看到已付、冲突，预留仍为 3。WAL 旧读事务仍能看到旧分类，执行前须结束旧快照并重新核对。未验证撤回已领任务、跨库更新、真实渠道或人工结案。
 
 如果问题是已付款后多条售后申请会不会超过实付，而不是支付回调是否触发履约，见[同笔付款的部分退款额度](partial-refund-budget.md)。
@@ -88,8 +88,21 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 **先查同步 SQL。** 结束旧读事务后仍然不对，检查同步程序是否用 `INSERT OR REPLACE`。同号覆盖可能留下旧核查，异号占用同一交易号还可能移除没有核查记录的原单。仅看外键是否报错不能排除漏单。
 
 - 本地 SQLite 允许保留历史订单、能统一写入方式时，采用[新单检查两个键，付款按原交易条件更新](../../labs/sqlite-closed-payment-reconciliation/README.md#order-sync-replace)。[触发器和升级入口](../../labs/sqlite-closed-payment-reconciliation/verify.py)会拒绝重复插入、改订单号、物理删除和抢占别单交易号。订单同步只写业务列。碰到重复付款，用 [sync_paid](../../labs/sqlite-closed-payment-reconciliation/verify_replace.py) 重读核对，不能直接忽略重复键。须兼容原有 UPSERT 或物理清档的系统不适用。只是旧快照则先按[普通更新路径](#order-review-change)重新读取。
-- 旧库暂停写入和消费，备份后运行 `install_guard`，旧版仅有更新触发器也需重新清查。已丢订单靠权威清单或备份核对。批量失败整笔回滚，锁冲突重试时再核对订单和交易。
+- 旧库暂停写入和消费，保留备份。疑似缺单时用[独立清单核对后再升级](#order-manifest-upgrade)。已核实订单完整时才直接运行 `install_guard`。仅有更新触发器的旧版也需清查。批量失败整笔回滚，锁冲突重试时再核对订单和交易。
 - 仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_replace.py`。2026-12-18，macOS arm64、CPython 3.13.7、SQLite 3.50.4，同号和跨单覆盖均被拦截。正常确认付款后旧分类转人工，预留仍为 3，另一单仍在。实测升级回滚和争写重试，未接真实支付渠道、库存或跨库任务。
+
+<a id="order-manifest-upgrade"></a>
+
+### 支付核查库总数、总额和外键都对，怎么查出少了哪张原单？
+
+**解决什么业务问题？** 同步时另一张等额订单占了旧交易号，原单又从未进入核查队列。外键不会报错。只看升级脚本返回的转人工条数，也不知道谁丢了。
+
+**建议怎么使用？** 单商户、小型 SQLite 核查库能停写且有同一截止批次的独立全量清单时，在候选副本上把原单核对和升级放入同一写事务。没有可信清单时先保留现场核查。已确认原单齐全、只想阻止新覆盖时看[同步写入约束](#order-sync-replace)。在线回调重投另看[通知和交易去重](#pg-trade)。
+
+- 停旧导入和消费，保留备份。[清单入口](../../labs/sqlite-closed-payment-reconciliation/order_manifest.py)先核对商户、截止批次、文件摘要和行数。取写锁后按原文订单号双向找缺单、多单及交易号、币种、分币金额、付款状态和预留量差异。对齐才调用[安装保护与清查](../../labs/sqlite-closed-payment-reconciliation/verify.py)，提交前再核对。
+- 任何差异都阻断切换，不自动补单。锁忙或进程退出时，确认写入已冻结，重新打开候选库完整复核。之后发生付款要对齐新批次，不能照旧快照退回状态。原库、清单一起回退时本方法无法发现。
+- 仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_manifest.py`。见[依赖、接入、SQL 和输出](../../labs/sqlite-closed-payment-reconciliation/README.md#order-manifest-upgrade)及[对照与进程退出断言](../../labs/sqlite-closed-payment-reconciliation/verify_manifest.py)。
+- 2026-12-23 在 macOS arm64、CPython 3.13.7、SQLite 3.50.4 实测。两边都是 5 单、9950 分，仍识别出缺少 `other`、多出 `extra`。独立备份升级在提交前退出后可重试，两条旧结论转人工，重复升级保留新核查。只验合成清单和本机数据库，未接真实支付、库存、上游封账或自动补单。
 
 <a id="signed-notify-order-match"></a>
 ## 支付宝回调验签通过，仍不能直接标记已付款

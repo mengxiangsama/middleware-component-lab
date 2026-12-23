@@ -17109,5 +17109,96 @@
       "labs/mysql-shipment-shift-coverage/missing-runs.sql",
       "labs/mysql-shipment-shift-coverage/verify_missing_runs.py"
     ]
+  },
+  {
+    "question": "支付核查库升级时总笔数、总额和外键检查都对，为什么还有一张从未入队的订单找不到了？",
+    "index_cues": [
+      "支付订单总数总额和外键正常却缺单"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/order_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify.py"
+    ]
+  },
+  {
+    "question": "旧支付订单被整行替换了，升级脚本跑完返回 2，能说明消失的订单找回了吗？",
+    "index_cues": [
+      "旧支付库升级转人工不代表缺单已恢复"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/order_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify.py"
+    ]
+  },
+  {
+    "question": "支付订单清单笔数没少，但两个同额订单的渠道流水号对调了，能发现吗？",
+    "index_cues": [
+      "支付全量核对同额订单交易号互换"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/order_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify.py"
+    ]
+  },
+  {
+    "question": "支付对账清单传输时被截断，或误取另一商户上一批的文件，能先补触发器吗？",
+    "index_cues": [
+      "支付核查清单错商户错批次或截断"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/order_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify.py"
+    ]
+  },
+  {
+    "question": "支付核查升级时旧导入还在写，进程又在提交前退出，重试会把新结论也打回人工吗？",
+    "index_cues": [
+      "支付旧库核对期间争写和升级提交前退出"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/order_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_manifest.py",
+      "labs/sqlite-closed-payment-reconciliation/verify.py"
+    ]
+  },
+  {
+    "question": "原库、上游清单和批准记录一起回到了过去，能只凭这三份旧文件找出所有丢失的真实扣款并自动补单吗？",
+    "index_cues": [
+      "支付原库与清单共同回退后从旧文件恢复所有扣款实测"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "支付订单总数总额和外键正常却缺单"
+      ],
+      "scenarios": [
+        "payment-notify-idempotency"
+      ]
+    }
   }
 ]
