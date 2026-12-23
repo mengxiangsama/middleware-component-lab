@@ -17595,5 +17595,91 @@
     "index_cues": ["元旦跨年周报ISO周年去重"],
     "scenarios": ["daily-sales-day-boundary"],
     "evidence": ["labs/mysql-sales-iso-week/README.md", "labs/mysql-sales-iso-week/weekly.sql", "labs/mysql-sales-iso-week/verify.py"]
+  },
+  {
+    "question": "发货表只看见三件，导入却有四件，合并运单下藏了一行怎么办？",
+    "index_cues": [
+      "合并运单隐藏明细导致可见三件实际四件"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "发货表工作页可见，表头所在分组收起来能通过吗？",
+    "index_cues": [
+      "发货表表头行分组隐藏"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "Excel 把明细号和件数列折叠了，为什么看不到单独的 C 列设置？",
+    "index_cues": [
+      "发货明细号与件数列成组隐藏"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "默认行隐藏，清单又都对得上，能登记发货合并表吗？",
+    "index_cues": [
+      "发货表默认隐藏行但清单一致"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "取消隐藏后重交发货 Excel，如何避免偷偷改了数量？",
+    "index_cues": [
+      "发货表展开后重交修改件数"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "只靠上传的 XLSX 能证明复核人在 Excel 客户端看到并签过每一行吗？",
+    "index_cues": [
+      "仅凭工作簿证明人工逐行签字"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "合并运单隐藏明细导致可见三件实际四件"
+      ],
+      "scenarios": [
+        "shipment-file-import"
+      ]
+    }
   }
 ]

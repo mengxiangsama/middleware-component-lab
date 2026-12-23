@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import BinaryIO, Mapping
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 HEADER = ("运单号", "发货明细号", "件数")
 MAX_LINES = 1000
@@ -34,6 +35,19 @@ def prepare_xlsx(source: BinaryIO, expected: Mapping[str, Line]) -> tuple[Line, 
             raise ValueError("不是本例批准的三列小表")
         if tuple(cell.value for cell in ws[1]) != HEADER:
             raise ValueError("发货明细表头不匹配")
+
+        # Manual review covers the header and every detail, including merged followers.
+        if ws.sheet_format.zeroHeight:
+            raise ValueError("发货明细默认隐藏行")
+        for row in range(1, ws.max_row + 1):
+            dim = ws.row_dimensions.get(row)
+            if dim is not None and dim.hidden:
+                raise ValueError(f"第 {row} 行隐藏")
+        # A group is stored under its first column only.
+        for dim in ws.column_dimensions.values():
+            if dim.hidden and dim.min <= len(HEADER) and dim.max >= 1:
+                span = f"{get_column_letter(dim.min)}:{get_column_letter(dim.max)}"
+                raise ValueError(f"发货明细包含隐藏列 {span}")
 
         anchors = {}
         for span in ws.merged_cells.ranges:

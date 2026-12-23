@@ -252,6 +252,14 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 实际 XLSX 测得两票三行共 4 件；错误移动合并范围，件数仍等于 4，但第二条明细挂错票，被清单拦截。[使用方法、固定依赖与命令](../../labs/openpyxl-shipment-merged-waybill/README.md) · [整表解析门禁](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) · [验收](../../labs/openpyxl-shipment-merged-waybill/test_import_rows.py)。未联调写库或承运接口。如果能统一供应商模板，优先逐行填写文本运单号。
 
+<a id="visible-detail"></a>
+
+## 发货表复核只看到三件，导入却有四件，能跳过隐藏行吗？
+
+**建议整份退回复核。** 仅针对[合并运单三列模板](#merged-waybill)且要求人工逐行确认的批次。清单和全表一致也可能有一件藏在合并区的第二行。只导可见部分会漏发。上传后在 [prepare_xlsx](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) 检查表头、明细和 A:C 列的隐藏标记，要求展开重交并重新逐行核对。能换模板时优先逐行填票。允许隐藏辅助列的合同需另定范围。
+
+[配置、输出及恢复](../../labs/openpyxl-shipment-merged-waybill/README.md#visible-detail) · [示例](../../labs/openpyxl-shipment-merged-waybill/verify_visibility.py)。2026-12-23，macOS arm64、Python 3.13.7、openpyxl 3.1.5，安装实验目录依赖后运行 `python3 -B labs/openpyxl-shipment-merged-waybill/verify_visibility.py`。已验隐藏明细、分组和默认隐藏拒收，改正后两次均为三行四件，改量被拦截。未验证 Excel 界面和写库幂等。
+
 <a id="strict-freight-replay"></a>
 
 ## 运费补录用 INSERT IGNORE 去重，为什么这票变成了零运费？

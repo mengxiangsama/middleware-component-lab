@@ -347,7 +347,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 [仅导出勾选的发货单](../scenarios/shipment-header-pagination.md#frozen-xlsx-selection)由 MySQL 绑定请求范围并冻结行，openpyxl 从冻结行生成原件，重试不扩大导出范围。
 
-[发货合并运单列](../scenarios/shipment-file-import.md#merged-waybill)只在合法纵向合并范围内读取左上角，逐行对照批准清单，拒绝裸空白和错票。见[两票三行实测](../../labs/openpyxl-shipment-merged-waybill/README.md)。
+[发货合并运单列](../scenarios/shipment-file-import.md#merged-waybill)只在合法纵向合并范围内读取左上角，逐行对照批准清单，拒绝裸空白和错票。见[两票三行实测](../../labs/openpyxl-shipment-merged-waybill/README.md)。清单一致仍需[核查隐藏明细](../scenarios/shipment-file-import.md#visible-detail)。
 
 [单份发货 XLSX 续传后验单](../scenarios/shipment-file-import.md#byte-resume)先核对原件摘要，再逐项比对独立出库清单。见[42 万行实测与核账 SQL](../../labs/openpyxl-shipment-text-ids/README.md#byte-resume)。
 
