@@ -8189,3 +8189,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB；执行 `sh labs/mysql-visit-depth-cohort/verify.sh` 及既有 `sh labs/mysql-visit-channel-rollup/verify.sh`。[接入和核对](../labs/mysql-visit-depth-cohort/README.md)。
 - 结果：6 次入口、登录 UV 4、游客 1 次；达到第 6 屏 3 次，登录 UV 1、游客 1 次；有第 6 屏记录仅 1 次。正确达到第 7 屏 3 次，按采样日期裁掉跨午夜只剩 2 次，不限时间则误计 5 次。旁路检查次日入口、跨店、缺入口与恰好 30 分钟。仅验真实数据库与合成数据，不含 Quick BI、观测窗封账或线上采集。Skill 格式、发现与 67 场景／1653 用例通过，未调用客户端模型。
 - 清理：临时 MySQL、发行包与驱动已回收，仓库 JAR 基线不变，Docker 不在环境、无镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f1978031f2aeb1467d7f4dd7b38e395e8b593b79)。
+
+## 2026-12-23 12:00（北京时间）· 仓库欠报总量和连续漏报
+
+- 选题：发货对账有按班缺报和截止观测，但补报后容易把历史积压和当前连续漏报混为一谈。补[按真实排班分段核对](scenarios/shipment-reconciliation-freshness.md#missing-shift-runs)。
+- 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB；运行 `sh labs/mysql-shipment-shift-coverage/verify.sh --missing-runs`，无参模式回归通过。
+- 结果：同库对照的总欠／最长／当前是 4／2／2，旧班补成 3／2／2，最近一班补成 2／1／0。零值成功不算缺报，休班不切段，夹在中间的未到期班阻止确认连续，别仓与无到期窗口分别核对。只验当前可见集合、合成排班，未验真实截止账、值班通知和窗口外历史。Skill 格式、发现及 67 场景／1654 用例通过，未调用客户端模型。
+- 清理：隔离 MySQL、发行包及驱动均已回收，无新 JAR/镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/437bddf862478f9c51e4db4a50a753cfada7dde2)。
