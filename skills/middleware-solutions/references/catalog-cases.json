@@ -17400,5 +17400,11 @@
         "warehouse-name-pagination"
       ]
     }
+  },
+  {
+    "question": "首页 create_time 旧格式是 10 位秒、新格式是 13 位毫秒，北京时间凌晨的日报漏算，能否按位数猜？",
+    "index_cues": ["首页时间戳秒毫秒改版混算"],
+    "scenarios": ["visit-pv-uv"],
+    "evidence": ["labs/mysql-visit-epoch-units/README.md", "labs/mysql-visit-epoch-units/normalize.sql", "labs/mysql-visit-epoch-units/verify.py"]
   }
 ]

@@ -320,3 +320,5 @@
 支付核查库手工复制后结构正常但漏已付订单时，先查[WAL 候选和截止清单](../../../docs/scenarios/payment-notify-idempotency.md#sqlite-wal-handoff)。若原库本身已经漏单而不是复制丢数据，再用同页独立清单核查，不把任一旧副本直接升为主库。
 
 自提坏消息不断重投、正常预约暂时写失败时，看[自提死信和重试](../../../docs/scenarios/pickup-reminder.md#pickup-dead-letter)；队列整机重启积压另查同页的停机补扫。
+
+首页访问旧格式秒、新格式毫秒，先按[来源和格式版本验单位](../../../docs/scenarios/visit-pv-uv.md#epoch-unit-contract)。同一单位但会话时区不同，或滚屏跨日要求按入口归属时，读该场景对应的其他小节。
