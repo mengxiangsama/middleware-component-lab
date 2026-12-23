@@ -1,4 +1,5 @@
 import sqlite3
+from typing import Optional
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,11 +9,14 @@ SKU = "000042"
 
 
 def data_version(db):
-    return db.execute("PRAGMA main.data_version").fetchone()[0]
+    with closing(db.execute("PRAGMA main.data_version")) as cursor:
+        return cursor.fetchone()[0]
 
 
 def read_units(db):
-    return db.execute("SELECT units FROM stock WHERE sku = ?", (SKU,)).fetchone()[0]
+    with closing(db.execute("SELECT units FROM stock WHERE sku = ?", (SKU,))) as cursor:
+        row = cursor.fetchone()
+    return None if row is None else row[0]
 
 
 def set_units(db, n):
@@ -22,7 +26,7 @@ def set_units(db, n):
 @dataclass(frozen=True)
 class Cache:
     token: int
-    units: int
+    units: Optional[int]
 
 
 def refresh(db, cache=None, force=False):

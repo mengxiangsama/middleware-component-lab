@@ -18028,5 +18028,91 @@
       "labs/mysql-order-mode-backfill/README.md",
       "labs/mysql-order-mode-backfill/run.py"
     ]
+  },
+  {
+    "question": "门店盘点导出没结束，补货已入账，为什么看板还显示四件？",
+    "index_cues": [
+      "盘点导出期间看板库存不刷新"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_cursor.py"
+    ]
+  },
+  {
+    "question": "本地库存读连接没开事务，导入后仍是旧数量怎么查？",
+    "index_cues": [
+      "库存连接自动提交仍读旧数"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_cursor.py"
+    ]
+  },
+  {
+    "question": "仓库屏幕刷新时库存行删掉了能沿用上次的数吗？",
+    "index_cues": [
+      "本机库存行删除后看板残留"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_cursor.py"
+    ]
+  },
+  {
+    "question": "门店看板恢复一个零库存货号，怎样与未建档区分？",
+    "index_cues": [
+      "门店看板零库存与缺行"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_cursor.py"
+    ]
+  },
+  {
+    "question": "本地库存看板断开又连上，能复用刷新标记吗？",
+    "index_cues": [
+      "库存看板重连后旧标记"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_cursor.py"
+    ]
+  },
+  {
+    "question": "多家离线门店盘点后能自动合并冲突库存并分摊盘亏吗？",
+    "index_cues": [
+      "离线门店合并盘亏并分摊"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "盘点导出期间看板库存不刷新"
+      ],
+      "scenarios": [
+        "stock-display-out-of-order"
+      ]
+    }
   }
 ]

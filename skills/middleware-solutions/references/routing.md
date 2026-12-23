@@ -11,6 +11,7 @@
 | 类目同名祖先换挂、空编号冒充父节点、移回后旧预览仍可确认 | [目录审计及叶子版本](../../../docs/scenarios/catalog-category-approval.md#ancestor-release) | 核对完整目录、祖先编号链和确认时的目标版本。单独检查草稿快照无法判断已经发布的目录变更。 |
 | 整片类目漏传、下线或叶子变父级，商品已挂入 | [类目发布与商品迁移](../../../docs/scenarios/catalog-category-approval.md#category-retirement) | 核对独立批准的全量目录和受影响的在售商品。先问目录和商品是否同一库。SQLite 文件实测无法证明 MySQL 或外部搜索同步。 |
 | 商品类目建议测试全对，标题只换大小写，或加了礼装还是满分 | [类目样本跨组同名](../../../docs/scenarios/catalog-category-approval.md#title-leakage) | 先确认要测新品还是回购老款。按族号和归一化标题排查，近似同款另核实。若问改名后能否确认旧建议，查[预览版本](../../../docs/scenarios/catalog-category-approval.md)。 |
+| 门店导出盘点表期间，补货已提交但本机库存看板不变 | [专用读连接](../../../docs/scenarios/stock-display-out-of-order.md#sqlite-reader) | 查未读完的游标和连接复用。跨设备事件乱序另查业务版本。 |
 | 商品页实时查库存，缺失 SKU 连累其他商品，或本地繁忙、主读 503 后显示售罄 | [库存读取故障隔离](../../../docs/scenarios/inventory-read-availability.md#read-isolation) | 主备各收两次、熔断已恢复但主站仍坏，或切备后等待头消失，查[库存代理联调](../../../docs/scenarios/inventory-read-availability.md#proxy-budget)。若下架后仍显示旧库存，查[展示防乱序](../../../docs/scenarios/stock-display-out-of-order.md)。扣减和释放查[下单预留](../../../docs/scenarios/checkout-stock-reservation.md)。 |
 | 盘点过程中仓库改名、删仓或切换拼音笔画排序 | [仓库目录续页](../../../docs/scenarios/warehouse-name-pagination.md#retained-directory) | 主动换序或必须立即下线旧名称时重开。允许查看原清单才保存有序快照，授权换代或到期就停。商品搜索续看旧价格另查 Lucene。 |
 | 搜索总数只有 1001、商品调价后翻页重漏、满页误报还有下一页 | [商品搜索计数与稳定续页](../../../docs/scenarios/product-title-search.md#lucene-pages) | 先问是否接受短时旧价。核对查询、读者和排序，区分下限、确数和是否还有结果。固定导出看 [SQLite 小份导出](../../../docs/scenarios/product-title-search.md#bounded-search-export)，跨机保留同一游标未验。 |

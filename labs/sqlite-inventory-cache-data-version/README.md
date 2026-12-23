@@ -27,3 +27,43 @@ python3 -B labs/sqlite-inventory-cache-data-version/verify.py
 | 关闭旧读连接后重开 | 无条件建立新的缓存读状态，读到 9 |
 
 测试用明确的连接执行顺序重现时序，不假设版本数值或增长幅度。只验单机 SQLite/WAL 与合成库存，未验证线程池、分布式、实时通知或压力性能。参考 [SQLite PRAGMA data_version](https://www.sqlite.org/pragma.html#pragma_data_version) · [SQLite 事务隔离](https://www.sqlite.org/isolation.html) · [官方测试](https://github.com/sqlite/sqlite/blob/master/test/dataversion1.test)。
+
+<a id="sqlite-reader"></a>
+## 盘点导出很慢，补货提交后看板仍停在旧数量
+
+[返回库存展示选型](../../docs/scenarios/stock-display-out-of-order.md#sqlite-reader)。看板不能等整张盘点表读完才刷新。把导出移到单独连接，保留它读到的一致快照。看板的短查询用完立即关闭游标。`in_transaction` 为假只能说明底层处于自动提交模式，不能排除未完成的查询仍在读旧快照。
+
+### 在看板的刷新回调接入
+
+本例使用本机 WAL 文件，表为 `stock(sku TEXT PRIMARY KEY, units INTEGER NOT NULL)`，固定货号 `000042`。写入进程负责建表和提交。将 [watcher.py](watcher.py) 和 [verify.py](verify.py) 放在同一导入目录，修改后者的 SKU 以适配实际货号。在同一线程初始化一次，按现有刷新周期调用，退出时关闭。
+
+```python
+from contextlib import closing
+from watcher import StockWatcher
+
+with closing(StockWatcher("store.db")) as watcher:
+    units = watcher.poll()  # 实际看板在此作用域内重复调用
+    print("未找到记录" if units is None else units)
+```
+
+- 只读连接只做短查询，不交给导出任务。重复轮询不写库。先取标记、再查数量，中间发生提交时下轮可再查。重连新建观察器，第一次无条件读库。
+- 查不到行就清掉旧数量。零是有效数量，不能用真值判断。查询失败会抛出异常，调用方应标记数据暂不可用，短暂占用可有限退避重试，持续失败需核查文件权限、WAL 访问和表结构。示例未实现自动重试。
+- 专用连接不能缩短导出快照的寿命。长导出仍需及时关闭游标并监控 WAL。未测试多线程、文件替换、断电和压力，也不能凭看板扣库存。
+
+### 实测与复现
+
+2026-12-24，macOS 26.5 arm64，Python 3.13.7 自带 SQLite 3.50.4。[复现脚本](verify_cursor.py) 在临时 WAL 文件中保持导出游标未读完，用另一连接把 4 改成 8，再对照两条读路径。没有依赖延时或外部服务。
+
+```sh
+python3 -B labs/sqlite-inventory-cache-data-version/verify_cursor.py
+```
+
+```text
+export open: in_transaction=False, committed=8, shared=4, dedicated=8
+export closed: shared=8, uncommitted and rolled back: dedicated=8
+deleted=missing, restored=0, reopened=9 PASS
+```
+
+关闭导出游标后，共用连接也读到 8。把库存改成 99 但不提交，再回滚，独立看板两次都读到 8。删除后连续两次返回缺行，补回 0 后能读到 0。关掉看板、写入 9、重连后读到 9。
+
+参考 [版本信号](https://www.sqlite.org/pragma.html#pragma_data_version)、[隐式事务](https://www.sqlite.org/lang_transaction.html)、[Python 连接](https://docs.python.org/3.13/library/sqlite3.html)、[官方测试](https://raw.githubusercontent.com/sqlite/sqlite/master/test/dataversion1.test)。
