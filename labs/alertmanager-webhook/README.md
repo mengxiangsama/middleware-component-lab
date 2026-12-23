@@ -250,3 +250,23 @@ python3 -B labs/alertmanager-webhook/verify_watchdog.py --worker-hard-stop
 2026-12-23，OpenAI 托管 Debian 13 x86_64、CPython 3.12.16／SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。第一次 SIGKILL 发生在真实回环 HTTP 200 已收到但尚未调用关单写入时；目标重新变成 503，工单 1 仍开着，旧 200 与旧 resolved 均不能关闭。新探测返回 200 后关单一次；提交后第二次 SIGKILL，重开库仍是已关闭。重放已记账的 firing 不重开；真实复发产生工单 2，旧 resolved 和旧探测不能关闭它。
 
 只强停工单 Worker，不强停 HTTP Webhook、不在 SQLite 写事务中途注入掉电，也没有打开两个写 Worker。未验真实工单平台、存储损毁、跨机时钟、主备重叠或故障期间外部通知送达。[SQLite 事务提交](https://www.sqlite.org/atomiccommit.html) · [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config) · [Python 独立进程启动](https://docs.python.org/3/library/multiprocessing.html#the-spawn-and-forkserver-start-methods)。
+
+<a id="watchdog-instance-identity"></a>
+
+## 同地址换实例：按原工单绑定的实例验恢复
+
+**解决什么问题？** 同一地址原先指向故障实例 A，之后改指 B。Prometheus 抓取恢复、Webhook 收到 `resolved`，但原工单针对的是 A。
+
+**建议怎么使用？** 给实例工单保存不可由探测结果修改的身份。监控通知只负责开单或记录；恢复 Worker 发起探测并比对本次工单保存的身份，匹配才提交关单。配置从 A 改为 B 不会把 A 工单改成 B。若 A 确认下线，走独立的核准退役流程；不要用 B 的 200 代替证据。
+
+准备 Python 3.11+（含 SQLite）和官方 [Prometheus](https://github.com/prometheus/prometheus/releases)、[Alertmanager](https://github.com/prometheus/alertmanager/releases) 发行包，四个可执行文件 `prometheus`、`promtool`、`alertmanager`、`amtool` 放到 PATH。从仓库根运行：
+
+```sh
+python3 -B labs/alertmanager-webhook/verify_watchdog.py --instance-identity
+```
+
+1. 开单时和 SQLite 工单同事务写入 `ticket_identity`；示例从接收端已批准的固定单目标配置取值，不从报来恢复的通知取值。
+2. Worker 新取工单绑定，直连本次受信目标核对 200 和身份，再按工单 ID 与存储身份更新 `closed`；同一工单只改一次。已启用身份门槛但旧工单没有绑定时，不为它发可关单的探测。
+3. 示例的回环进程模拟同一个地址先报 503，再返回 B 的 200。核对真实 Alertmanager 发来 `resolved` 但工单仍开。重开同一 SQLite 库并把新工单配置改成 B 后，缺身份和 B 的 200 都不能关闭已绑定 A 的旧单；只有返回 A 的 200 才关闭一次。再次报 503 时，新工单绑定 B。
+
+2026-12-23，OpenAI 托管 Linux x86_64，Python 3.12.16、SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。只有合成目标和单实例闭环。示例头 `X-Lab-Instance-UID` 只用于模拟，不是身份验证，生产不能信任任意上游或代理注入的响应头。生产需从可信的实例管理系统提前绑定生命周期标识，确保按受信通道观测并处理迟到告警、同址切换、真实退役、多 Worker 与无绑定旧单；这些不在本轮实测范围。参考 [Prometheus 实例与 up](https://prometheus.io/docs/concepts/jobs_instances/) 和 [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)。

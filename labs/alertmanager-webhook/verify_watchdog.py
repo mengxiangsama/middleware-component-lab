@@ -142,10 +142,11 @@ class TicketProcess:
         self.stop()
 
 
-def verify(work, closure=False, restart=False, hard_stop=False):
+def verify(work, closure=False, restart=False, hard_stop=False, identity=False):
     receiver = Receiver(grace=12 if closure else 7)
     bad = threading.Event()
     bad.set()
+    uid = ["pod-A"]
 
     class Orders(QuietHandler):
         def do_GET(self):
@@ -158,6 +159,8 @@ def verify(work, closure=False, restart=False, hard_stop=False):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; version=0.0.4")
                 self.send_header("Content-Length", str(len(body)))
+                if identity and uid[0] is not None:
+                    self.send_header("X-Lab-Instance-UID", uid[0])
                 self.end_headers()
                 self.wfile.write(body)
 
@@ -176,7 +179,7 @@ def verify(work, closure=False, restart=False, hard_stop=False):
         hook = stack.enter_context(endpoint(Webhook))
         def open_tickets():
             path = work / "tickets.sqlite"
-            return TicketProcess(stack, path, orders) if hard_stop else Tickets(path, orders)
+            return TicketProcess(stack, path, orders) if hard_stop else Tickets(path, orders, approved_uid="pod-A" if identity else None)
 
         if closure:
             receiver.tickets = open_tickets()
@@ -268,6 +271,45 @@ receivers:
             assert scrape_status() == 503 and receiver.tickets.rows() == [(1,0)]
             assert not receiver.tickets.accept_probe(receiver.tickets.begin_probe(1), "wrong-target", 200)
             print("restarted heartbeat and wrong-target success did not close ticket 1", flush=True)
+        if identity:
+            def observe():
+                url = f"http://{orders}/metrics"
+                with opener.open(url, timeout=2) as reply:
+                    assert reply.geturl() == url
+                    ids = reply.headers.get_all("X-Lab-Instance-UID") or []
+                    return reply.status, ids[0] if len(ids) == 1 else None
+
+            # The exact same address becomes healthy, but belongs to a different instance.
+            before = len(receiver.snapshot()[1])
+            uid[0] = "pod-B"
+            bad.clear()
+            until(lambda: "resolved" in receiver.snapshot()[1][before:] and receiver.snapshot()[2],
+                  "same-address replacement never resolved the real scrape alert")
+            assert second.poll() is None and sink.poll() is None
+            probe = receiver.tickets.begin_probe(1)
+            status, seen = observe()
+            assert (status, seen) == (200, "pod-B")
+            assert not receiver.tickets.accept_probe(probe, orders, status, seen)
+            assert receiver.tickets.rows() == [(1,0)]
+            print("same address: pod-B returns 200 and real resolved arrives; pod-A ticket stays open", flush=True)
+            with receiver.lock:
+                receiver.tickets = Tickets(work / "tickets.sqlite", orders, approved_uid="pod-B")
+            assert receiver.tickets.begin_probe(1).instance_uid == "pod-A"
+            for response_uid in (None, "pod-B", "pod-A"):
+                uid[0] = response_uid
+                status, seen = observe()
+                assert (status, seen) == (200, response_uid)
+                closed = receiver.tickets.accept_probe(receiver.tickets.begin_probe(1), orders, status, seen)
+                assert closed == (response_uid == "pod-A")
+            assert receiver.tickets.rows() == [(1,1)]
+            assert receiver.tickets.begin_probe(1) is None
+            bad.set()
+            until(lambda: receiver.tickets.rows() == [(1,1),(2,0)], "expected new incident")
+            assert receiver.tickets.begin_probe(2).instance_uid == "pod-B"
+            print("reopened SQLite with B approved: missing/B proof rejected for ticket 1; A closed once; new ticket pins B",
+                  flush=True)
+            return
+
         prior_recovery = len(receiver.snapshot()[1])
         bad.clear()
         assert scrape_status() == 200
@@ -329,8 +371,8 @@ receivers:
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without optimization; assertions required")
-    if sys.argv[1:] not in ([], ["--closure"], ["--receiver-restart"], ["--worker-hard-stop"]):
-        raise SystemExit("usage: verify_watchdog.py [--closure | --receiver-restart | --worker-hard-stop]")
+    if sys.argv[1:] not in ([], ["--closure"], ["--receiver-restart"], ["--worker-hard-stop"], ["--instance-identity"]):
+        raise SystemExit("usage: verify_watchdog.py [--closure | --receiver-restart | --worker-hard-stop | --instance-identity]")
     for binary in ("prometheus", "promtool", "alertmanager", "amtool"):
         if shutil.which(binary) is None:
             raise SystemExit(f"missing {binary} in PATH")
@@ -339,7 +381,8 @@ if __name__ == "__main__":
         try:
             hard_stop = sys.argv[1:] == ["--worker-hard-stop"]
             verify(directory, closure=bool(sys.argv[1:]),
-                   restart=hard_stop or sys.argv[1:] == ["--receiver-restart"], hard_stop=hard_stop)
+                   restart=hard_stop or sys.argv[1:] == ["--receiver-restart"], hard_stop=hard_stop,
+                   identity=sys.argv[1:] == ["--instance-identity"])
         except Exception:
             for log in sorted(directory.glob("*.log")):
                 print(log.name, log.read_text(errors="replace")[-2400:])

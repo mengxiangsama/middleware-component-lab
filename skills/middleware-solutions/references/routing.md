@@ -312,3 +312,5 @@
 已知技术栈时先匹配同版本或明确兼容范围。用 MySQL 的项目先呈现已实测的 MySQL 方案；只有 PostgreSQL 证据时说明不能直接视为 MySQL 已实测。用户未提供消息设施时，先给已收录且依赖更少的起点，再按已有 Broker 列选项。每种方案各自引用验证；NATS 实测不能替代 RocketMQ，单库事务不能代表跨库或真实渠道。
 
 [问法夹具](catalog-cases.json)供检查目录到例程的链路；脚本不会调用模型，不评测生成答案。
+
+同一订单采集地址返回 200、但已经换新实例时，查[旧工单的实例身份](../../../docs/scenarios/order-service-monitoring.md#watchdog-instance-identity)。只欠心跳或接收端刚重启时，看同页的其他监控核查，不用地址推断身份。

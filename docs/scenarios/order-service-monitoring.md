@@ -186,3 +186,13 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 [接入与运行](../../labs/alertmanager-webhook/README.md#watchdog-receiver-boot) · [探测与 SQLite 回执](../../labs/alertmanager-webhook/watchdog_tickets.py) · [演练](../../labs/alertmanager-webhook/verify_watchdog.py)。真实监控抓取及通知，替换工单处理器模拟重启；不等同于接收端硬停恢复或生产工单平台验证。
 
 若 Webhook 与写工单的 Worker 分开部署，保持接收端在运行，也要验证只重启 Worker 的情况。[真正强停 Worker 后重开同一个 SQLite 库](../../labs/alertmanager-webhook/README.md#watchdog-worker-hard-stop)：探测返回后、结果写库前被强停，旧 200 不能关单；在新 Worker 完成关单后再强停，已提交的关闭状态保留。只验证同机进程故障，不是整条接收服务掉电或跨机容灾。
+
+<a id="watchdog-instance-identity"></a>
+
+## 原地址换了实例，新实例返回 200，能关掉原工单吗？
+
+**解决什么问题？** 订单实例 A 下线后，同地址的 B 通过抓取，监控发出 `resolved`。如果工单是针对 A，新地址可用或同地址返回 200 都不能证明 A 恢复。
+
+**建议怎么使用？** 工单打开时从已核定的目标配置绑定实例标识。恢复检查对受信目标重发探测，核对同一工单、地址、实例标识和响应新鲜度。更新核定配置只影响新工单；旧工单缺原身份时转人工。A 确认退役也应另记为退役处置，不写成探测恢复。如果工单的对象其实是入口服务整体，应另用服务级或有效副本覆盖检查，不套用逐实例关单策略。
+
+从仓库根运行 `python3 -B labs/alertmanager-webhook/verify_watchdog.py --instance-identity`。[依赖、接入与核对](../../labs/alertmanager-webhook/README.md#watchdog-instance-identity) · [真实抓取、通知和恢复测试](../../labs/alertmanager-webhook/verify_watchdog.py) · [SQLite 工单绑定](../../labs/alertmanager-webhook/watchdog_tickets.py)。

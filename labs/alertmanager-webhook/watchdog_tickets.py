@@ -12,16 +12,21 @@ class Probe:
     ticket_id: int
     target: str
     started: float
+    instance_uid: str | None = None
 
 
 class Tickets:
-    def __init__(self, path, target):
+    def __init__(self, path, target, approved_uid=None):
         self.path, self.target = path, target
+        self.approved_uid = approved_uid
         self.boot = uuid4().hex
         with closing(sqlite3.connect(path)) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS event (incident_start TEXT, state TEXT, PRIMARY KEY (incident_start,state));
                 CREATE TABLE IF NOT EXISTS ticket (id INTEGER PRIMARY KEY, opened REAL NOT NULL, closed REAL);
+                CREATE TABLE IF NOT EXISTS ticket_identity (
+                    ticket_id INTEGER PRIMARY KEY, instance_uid TEXT NOT NULL,
+                    FOREIGN KEY (ticket_id) REFERENCES ticket(id));
                 CREATE UNIQUE INDEX IF NOT EXISTS only_one_open ON ticket((1)) WHERE closed IS NULL;
             """)
 
@@ -35,28 +40,38 @@ class Tickets:
         with closing(sqlite3.connect(self.path)) as db, db:
             added = db.execute("INSERT OR IGNORE INTO event VALUES (?,?)", (stamp,status)).rowcount
             if added and status == "firing":
-                db.execute("""INSERT INTO ticket(opened)
+                cursor = db.execute("""INSERT INTO ticket(opened)
                            SELECT ? WHERE NOT EXISTS (SELECT 1 FROM ticket WHERE closed IS NULL)""",
                            (now,))
+                if cursor.rowcount == 1 and self.approved_uid is not None:
+                    db.execute("INSERT INTO ticket_identity VALUES (?,?)",
+                               (cursor.lastrowid, self.approved_uid))
 
     def begin_probe(self, ticket_id):
         # The owned worker asks for proof only after a durable ticket exists.
         with closing(sqlite3.connect(self.path)) as db:
-            found = db.execute("SELECT 1 FROM ticket WHERE id=? AND closed IS NULL",
+            found = db.execute("""SELECT instance_uid FROM ticket LEFT JOIN ticket_identity
+                               ON ticket.id=ticket_identity.ticket_id
+                               WHERE ticket.id=? AND ticket.closed IS NULL""",
                                (ticket_id,)).fetchone()
-        return Probe(self.boot, ticket_id, self.target, time.monotonic()) if found else None
+        if found is None or (self.approved_uid is not None and found[0] is None):
+            return None
+        return Probe(self.boot, ticket_id, self.target, time.monotonic(), found[0])
 
-    def accept_probe(self, probe, observed_target, status):
+    def accept_probe(self, probe, observed_target, status, observed_uid=None):
         # Internal worker result, not an assertion accepted from the webhook.
         # Check boot identity before interpreting the local monotonic clock.
-        if probe.boot != self.boot or observed_target != probe.target or probe.target != self.target:
+        if probe is None or probe.boot != self.boot or observed_target != probe.target or probe.target != self.target:
+            return False
+        if probe.instance_uid != observed_uid or (self.approved_uid is not None and observed_uid is None):
             return False
         now = time.monotonic()
         if status != 200 or not 0 <= now - probe.started <= 4:
             return False
         with closing(sqlite3.connect(self.path)) as db, db:
-            return db.execute("""UPDATE ticket SET closed=? WHERE id=? AND closed IS NULL""",
-                              (now, probe.ticket_id)).rowcount == 1
+            return db.execute("""UPDATE ticket SET closed=? WHERE id=? AND closed IS NULL
+                              AND (SELECT instance_uid FROM ticket_identity WHERE ticket_id=ticket.id) IS ?""",
+                              (now, probe.ticket_id, probe.instance_uid)).rowcount == 1
 
     def rows(self):
         with closing(sqlite3.connect(self.path)) as db:

@@ -17200,5 +17200,11 @@
         "payment-notify-idempotency"
       ]
     }
+  },
+  {
+    "question": "订单监控地址没变但现在是另一台实例，它返回 200，Alertmanager 也发 resolved，能关闭旧实例的工单吗？",
+    "index_cues": ["同地址换实例200不能关旧单"],
+    "scenarios": ["order-service-monitoring"],
+    "evidence": ["labs/alertmanager-webhook/README.md", "labs/alertmanager-webhook/verify_watchdog.py", "labs/alertmanager-webhook/watchdog_tickets.py"]
   }
 ]
