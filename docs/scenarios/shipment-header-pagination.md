@@ -216,3 +216,13 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 调用端先区分缺字段和显式清空。MySQL 锁定同一发货单，分别处理修订顺序和内容变化：新修订即使仍为空也要推进，只有从旧号变成空时才同事务写待发记录。不要用 `<> NULL` 判断清空，也不要按驱动返回的更新行数决定是否通知。
 
 [接入及命令](../../labs/mysql-callback-upsert/README.md#tracking-null-jdbc) · [MySQL＋Connector/J 实测](../../labs/mysql-callback-upsert/VerifyTrackingJdbc.java)。先清空的修订 8 留一条待发，第二次清空推进到 9 不再发，迟到旧号没有恢复。未发送外部消息。
+
+<a id="long-shipment-note"></a>
+
+## 发货 XLSX 行数正确，为什么少了长备注的尾字？
+
+**解决什么问题？** openpyxl 对单格超长文本可能直接截断，保存成功和行数正确不能证明原备注完整。
+
+**建议怎么使用？** 小文件必须自包含时，主表保留每单一行，把超长备注分段放到独立明细页，按原单号与段号拼回。重新打开候选逐段核对，少一段就不替换旧文件。不能改表结构时，拒绝超长或另交可核验的原文字段，不静默裁剪。
+
+[接入与实测](../../labs/openpyxl-shipment-note-handoff/README.md) · [生成、回读和失败对照](../../labs/openpyxl-shipment-note-handoff/verify.py)。openpyxl 3.1.5 实测直接写入丢尾字；分段保留中文尾字和边界表情，故障回读保住旧文件。只验单发布者和合成小表。

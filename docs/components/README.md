@@ -286,6 +286,7 @@
 | [Go CSV](data-pipelines.md#go-encodingcsv) | 延迟消费的记录所有权。**本机实测** · [批量保留发货明细](../../labs/go-csv-shipment-row-reuse/README.md)。 |
 | [Zstandard](data-pipelines.md#zstandard) | 流式压缩、解压和帧校验。**本机实测** · [用 Go 压缩并核对仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md) · [给小库存事件训练字典](../../labs/zstd-stock-event-dictionary/README.md)。 · [CLI 解压失败时保留旧表](../../labs/zstd-warehouse-frame-boundaries/README.md#cli-publication-gate) |
 | [openpyxl](data-pipelines.md#openpyxl) | Python XLSX 读写、单元格类型及只读导入。**本机实测** · [保留发货表的文本 ID](../../labs/openpyxl-shipment-text-ids/README.md) · [跨工作簿日期系统导入](../../labs/openpyxl-warehouse-date-epoch/README.md) · [重扫错误的使用范围](../../labs/openpyxl-shipment-dimension/README.md) · [按真实合并范围读运单](../../labs/openpyxl-shipment-merged-waybill/README.md) · [发货表隐藏行列](../scenarios/shipment-file-import.md#visible-detail) |
+| [openpyxl 发货长备注](../../labs/openpyxl-shipment-note-handoff/README.md) | 单格超限拆段、回读验收及保留旧文件。**openpyxl 3.1.5 实测**。 |
 | [Apache POI](data-pipelines.md#apache-poi) | Java 读写 Office 文件，SXSSF 支持按窗口流式写出 XLSX。**本机实测** · [逐行导出发货明细并读回](../../labs/apache-poi-shipment-export/README.md)。 |
 | [Delta Lake 与 delta-rs](data-pipelines.md#delta-lake-与-delta-rs) | 表事务日志、按键合并和版本读取。**联调实测** · [搭配 PyArrow 验证发货批次重放](../../labs/delta-rs-shipment-merge/README.md)。 |
 | [PyArrow Hive 分区](data-pipelines.md#按字符串保留仓库分区键) | 显式分区类型、目录筛选与缺键处理。**本机实测** · [仓库编码和对账金额](../../labs/arrow-hive-warehouse-key/README.md)。 |

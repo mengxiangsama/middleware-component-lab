@@ -17687,5 +17687,11 @@
     "index_cues": ["删除Redis消费者丢待确认发货"],
     "scenarios": ["shipment-task-lease-recovery"],
     "evidence": ["labs/redis-stream-consumer-retirement/README.md", "labs/redis-stream-consumer-retirement/verify.py"]
+  },
+  {
+    "question": "发货 XLSX 能打开且行数正确，超过单元格上限的长备注却丢尾字，怎么无损交付？",
+    "index_cues": ["发货XLSX长备注尾字被截断"],
+    "scenarios": ["shipment-header-pagination"],
+    "evidence": ["labs/openpyxl-shipment-note-handoff/README.md", "labs/openpyxl-shipment-note-handoff/verify.py"]
   }
 ]
