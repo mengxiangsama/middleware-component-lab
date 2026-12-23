@@ -18286,5 +18286,18 @@
         "shipment-export-filter"
       ]
     }
+  },
+  {
+    "question": "发货改址成功后读从库仍是旧地址，GTID 等到了怎么还是旧的？",
+    "index_cues": [
+      "发货改址成功后从库仍旧地址GTID与旧快照"
+    ],
+    "scenarios": [
+      "shipment-address-snapshot"
+    ],
+    "evidence": [
+      "labs/mysql-shipment-replica/README.md",
+      "labs/mysql-shipment-replica/run.py"
+    ]
   }
 ]

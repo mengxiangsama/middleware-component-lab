@@ -42,6 +42,8 @@ ORDER BY id;
 - **常用用法**。以带存量数据的 GTID 复制为例，确认源和副本的 `server_id` 唯一，源启用 binlog，按版本启用 GTID 并准备复制账户。在副本恢复与 GTID 集合匹配的一致性备份。通过 `CHANGE REPLICATION SOURCE TO` 设置来源和 `SOURCE_AUTO_POSITION = 1`，再执行 `START REPLICA`。采用文件位点时，从一致性快照记录的文件和位置开始。 [GTID 初始化与备份](https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/replication-gtids-failover.html) · [开始 GTID 复制](https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/replication-gtids-howto.html)
 - 在副本执行 `SHOW REPLICA STATUS`，查看 `Replica_IO_Running`、`Replica_SQL_Running`、`Last_IO_Error` 和 `Last_SQL_Error`。GTID 模式可以在测试变更提交后记录源端 `@@GLOBAL.gtid_executed`，在副本带超时调用 `WAIT_FOR_EXECUTED_GTID_SET`，返回 `0` 后用上述 SQL 核对记录。`Seconds_Behind_Source` 为 `0` 也可能存在接收端落后。再暂停并恢复测试副本，验证从原位点追平。源日志已清理时，按手册重新准备一致性基线。 [复制状态](https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/show-replica-status.html) · [GTID 等待函数](https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/gtid-functions.html) · [GTID 恢复边界](https://docs.oracle.com/cd/E17952_01/mysql-8.4-en/replication-gtids-auto-positioning.html)
 
+- [真实业务场景：改址后读副本](../scenarios/shipment-address-snapshot.md#replica-revision-floor)。验证日志收到与执行不同，且 GTID 等待成功后仍要换新的读视图。
+
 ## PostgreSQL Logical Replication
 
 - **常用用法**。发布库用 publication 选择复制的表，订阅库用 subscription 接收数据。发布端设置 `wal_level=logical` 并预留 WAL sender 和复制槽，订阅端预留逻辑复制 worker。复制账号需要连接和复制权限，首次复制需要源表的 `SELECT` 权限。目标库先建同名且兼容的表。默认复制初始存量，再追增量。下面的连接值按测试环境填写，认证信息从所在环境安全提供。 [快速设置](https://www.postgresql.org/docs/current/logical-replication-quick-setup.html) · [复制参数](https://www.postgresql.org/docs/current/logical-replication-config.html) · [账号权限](https://www.postgresql.org/docs/current/logical-replication-security.html)
