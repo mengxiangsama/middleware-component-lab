@@ -118,6 +118,7 @@
 | [Redis 预留身份](search-cache.md#同-sku-新预留拒绝旧请求) | [限时购物车改数量](../scenarios/cart-hold-quantity.md)时核对预留 ID、版本与期限。**单机实测** · [新旧预留及多端竞争](../../labs/redis-cart-hold-identity/README.md#edit-revision)。 |
 | [Redis Hash 字段过期](search-cache.md#修改限时购物车条目时保留字段期限) | 和普通货品混放时保留活动截止。**联调实测** · [购物车字段期限](../../labs/redis-cart-field-expiry/README.md)。 |
 | [Redis Streams 组积压](search-cache.md#区分未投递与待确认) | 消费组 lag、pending 和起始位点。**联调实测** · [核对订单通知积压](../../labs/redis-stream-group-lag/README.md)。 |
+| [Redis Streams 消费者退役](../../labs/redis-stream-consumer-retirement/README.md) | 先接管再移除旧消费者，核对待确认清除与实际库内发货件数。**Redis + SQLite 实测**。 |
 | [Redisson](search-cache.md#redisson) | Java 分布式集合、锁、信号量和限流。**联调实测** · [搭配 Valkey 共享报价服务额度](../../labs/redisson-shared-rate/README.md) · [拒绝过期持锁者扣库存](../../labs/redisson-fenced-inventory/README.md)。 |
 | [Lettuce](search-cache.md#lettuce) | Java 同步、异步和 Reactive Redis 命令。**联调实测** · [RESP3 价格缓存与失效](../../labs/valkey-client-cache/README.md)。 |
 | [Valkey Sorted Set 并列](search-cache.md#按分数截榜并保留并列) | 排行截止和同分业务排序。**联调实测** · [核对仓库榜单名次](../../labs/valkey-warehouse-leaderboard-ties/README.md)。 |

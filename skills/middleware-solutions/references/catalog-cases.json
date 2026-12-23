@@ -17681,5 +17681,11 @@
         "shipment-file-import"
       ]
     }
+  },
+  {
+    "question": "发货 Worker 已下线，先 DELCONSUMER 后 pending 和 lag 都是 0，但有发货没入账，正文还在，怎样安全交接？",
+    "index_cues": ["删除Redis消费者丢待确认发货"],
+    "scenarios": ["shipment-task-lease-recovery"],
+    "evidence": ["labs/redis-stream-consumer-retirement/README.md", "labs/redis-stream-consumer-retirement/verify.py"]
   }
 ]

@@ -163,3 +163,13 @@ Redis 扫描前段可以只碰到还没到期的待确认项。即使正文为�
 在 MySQL 持久化尝试次数、原因及下次到期时间，提交后才确认 Redis 的本次唤醒。重复提醒只读原退避状态。补扫直接找已到期任务再取小批，不先取最老未完单再决定能不能跑。达到上限后等待人工，保持故障证据，不把坏单标成发货成功。无需实时唤醒时可用 MySQL 单库模式；外部承运结果未知则按原编号查单，不能直接重提。
 
 [接入与实测命令](../../labs/redis-mysql-shipment-trim-recovery/README.md#due-retry) · [真实 Redis/MySQL 对照](../../labs/redis-mysql-shipment-trim-recovery/verify_retry_due.py)。2026-12-16，101 退避，0 秒 102 仍完成，60 秒 101 二试失败转人工，120 秒 103 没有提醒也可由 MySQL 补扫完成。真实重领和事务回滚，逻辑时间模拟，无承运联调。
+
+<a id="retire-consumer"></a>
+
+## 发货 Worker 下线，能不能先删掉 Redis 消费者？
+
+**解决什么问题？** 直接 `XGROUP DELCONSUMER` 会清掉这个消费者的待确认记录。消息正文虽然仍可查，但正常拉取和超时接管不再发回旧消息，导致待确认归零、业务账仍漏一笔。
+
+**建议怎么使用？** 先停旧 Worker 并防止它以原身份继续写；替换实例接管遗留待确认项，核对旧身份已无待确认再移除。处理每条消息仍须先查或提交持久回执，再确认。已经误删时用源任务与已提交回执兜底，不把重置全组位点当常规恢复。
+
+[接入、运行和两组对照](../../labs/redis-stream-consumer-retirement/README.md) · [Redis + SQLite 实测](../../labs/redis-stream-consumer-retirement/verify.py)。先删漏记 B，lag/pending 双零但累计只有 40 件；先接管再删，A 不重复加、B 补齐，总量 60 件。未接真实仓库或集群。
