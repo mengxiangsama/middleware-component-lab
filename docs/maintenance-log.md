@@ -8211,3 +8211,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - [清单校验和升级](../labs/sqlite-closed-payment-reconciliation/order_manifest.py)在写锁下逐单双向核对。用独立备份验证提交前退出 73 后回到旧结构，重试转人工 2 条，再跑为 0，后续付款保留。终版三次一致，另跑[教程函数与核对 SQL](../labs/sqlite-closed-payment-reconciliation/README.md#order-manifest-upgrade)、三个原脚本和八个错误版本对照。真实文件库与连接，订单及批准记录为合成数据。未接上游封账、真实支付或库存，不自动补单。
 - Skill 格式和相关链接通过，目录校验 67 个场景和 1661 条标注用例。按流程演练五种缺单与切换问题，抽查同步占号、在线交易防重和关单预留凭据。库与清单共同回退时不能承诺恢复。未安装或调用客户端。
 - 已清理本轮临时数据库、清单和测试副本，测试进程已退出，未创建 Docker 资源。一次性检出待确认远端后清理。
+
+## 2026-12-23 14:00（北京时间）· 订单监控同址换实例的旧工单
+
+- 选题：上轮监控证据限制到固定地址；新实例占用同地址能让抓取恢复，不能证明原实例正常。已接入订单监控场景与 Skill 检索。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ed47b5e487ee1ed7cebedaffc0b11c76d4b4a7f3)。
+- 实测：OpenAI 托管 Linux x86_64，Python 3.12.16、SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。`verify_watchdog.py --instance-identity`：真实抓取和通知，B 在原地址返回 200 且实际收到 resolved，A 的工单仍开；重开数据库且新工单改用 B 时，旧工单仍需 A 的独立成功探测。缺 UID 不通过，关闭一次，新工单绑定 B。另以本机旧库验证启用身份门槛后，无绑定的旧单保留；`--worker-hard-stop` 回归通过。未测试真实身份源、生产路由、迟到告警身份、多实例和外部工单。
+- Skill 格式、发现正反较验和 67 场景/1662 案例索引通过，未调用客户端模型。下载发行包、解包目录、SQLite、监控临时目录及测试进程均已清理，JAR 无变化，未拉镜像或清共享缓存；检出在远端核对后删除。
