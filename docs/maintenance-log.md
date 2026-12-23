@@ -8369,3 +8369,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Polars 2.2.0。真实 Parquet 重读，撤档、跨商家改名和补档后与原明细重建一致，三笔仍为 1330 分。重复档案阻断，修正重试成功。教程与三项回归通过。未验多写者发布和真实档案来源。
 - Skill 格式、链接、67 场景和 1740 条标注用例通过。演练五个档案匹配问题，抽查运单、报价和抽奖。仅凭现名无法恢复历史，未安装或调用客户端。
 - 进程已退出，临时文件和依赖已清理，未创建 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-24 02:00（北京时间）· 改址后读从库及旧事务快照
+
+- 既有发货快照解决交运时选错地址，补充改址成功后详情读到旧值。对比主库回读、可信修订下限与有界 GTID 等待；真正交运仍独立核对。
+- OpenAI 托管 Linux x86_64，同机两台真实 MySQL 8.0.46，PyMySQL 1.1.2，GTID 原生复制。I/O 收到修订 2 但应用暂停，等待返回 1，副本 A/1，主库返回 B/2；无法确认的新版本不返回旧值。恢复后等待返回 0，先前的可重复读事务仍看到 A/1；结束该事务后看到 B/2。未验真实地址、RDS 代理或故障切主。
+- [运行和实测输出](../labs/mysql-shipment-replica/README.md) · [发货改址读方案](scenarios/shipment-address-snapshot.md#replica-revision-floor)。检测到 main 推进后安全跟进上游并复跑业务；Skill 格式、发现正反与 67 场景／1741 用例通过，无客户端调用。
+- 双 MySQL 测试进程均已退出，测试数据库、发行包、认证文件和私有依赖已清理。Docker 不存在，无镜像，JAR 基线不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cea79e67a50c4c9c15abf0cc506a8af36d12ed27)。
