@@ -17503,5 +17503,91 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "新版批发价删了满十件的档，今天十件仍按八毛成交，为什么核价说没问题？",
+    "index_cues": [
+      "十件批发档撤掉后仍按旧单价核账"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/tier_pricing.py",
+      "labs/pandas-effective-price-at-order/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "下单时十件按八毛，四秒后才收到追溯删除的优惠，原单就少收了吗？",
+    "index_cues": [
+      "批发价迟到撤档区分下单和复核"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/tier_pricing.py",
+      "labs/pandas-effective-price-at-order/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "一张订单的同款拆成六件和四件，能合起来享满十件价吗？",
+    "index_cues": [
+      "订单两行六件和四件凑满批发档"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/tier_pricing.py",
+      "labs/pandas-effective-price-at-order/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "整版最低起批数从一件调成十二件，十件的历史单要套最高档、旧档还是零元？",
+    "index_cues": [
+      "起批量提高到十二件后十件无适用价"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/tier_pricing.py",
+      "labs/pandas-effective-price-at-order/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "重发的批发价档位乱序，还补了一个这单没用到的九十九件档，能忽略吗？",
+    "index_cues": [
+      "阶梯价同版重传时未命中档被改"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/tier_pricing.py",
+      "labs/pandas-effective-price-at-order/verify_tiers.py"
+    ]
+  },
+  {
+    "question": "同一合同下整月多单累计，前十件一元、超出的才八毛，发生退货能逐段回算并自动扣款吗？",
+    "index_cues": [
+      "按月跨单累计件数分段累进退货后自动补扣"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "十件批发档撤掉后仍按旧单价核账"
+      ],
+      "scenarios": [
+        "order-price-reconciliation"
+      ]
+    }
   }
 ]

@@ -7,6 +7,7 @@
 | 已有条件 | 选法与取舍 |
 | --- | --- |
 | 同仓同款有零售价、会员价，或不同渠道使用不同价目表 | [按原行价目表核价](#price-book)。需要保留原标识，不能从成交金额猜所属价目表。 |
+| 满十件后整行换价，新版撤掉批发档 | [先选完整报价版本，再按原行件数核价](#tier-pricing)。依赖整版报价和原始件数，不能用分档增量或退款后的数量代替。 |
 | 优惠后金额低于报价，或整单实收正确却怀疑行间错记 | [分开核对单价与商品行入账](#discount-audit)。要有定稿分摊和独立的行级账，只有整单回执时不能判断行间差异。 |
 | 组合支付，逐行总额正确仍怀疑渠道记错 | [把每笔收款对到原行](#payment-lines)。保留独立分配计划和实际分录，才能查出渠道间相抵。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
@@ -43,6 +44,21 @@ sh labs/mysql-order-discount-allocation/verify.sh --audit
 ```
 
 2026-12-21，macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。[离线回放](../../labs/pandas-effective-price-at-order/verify_price_book.py)与[结果核对](../../labs/pandas-effective-price-at-order/README.md#price-book)覆盖相同价格不同接收时点、停报、作废及缺列。[MySQL 8.0.46 联调](../../labs/mysql-order-discount-allocation/verify_discount_audit.py)中，会员行原单价高 2 分，三行入账差额仍全为 0。订单、价目表和入账为合成输入，未验证会员资格来源、跨册兜底、真实收款或自动退款。
+
+<a id="tier-pricing"></a>
+
+## 满十件优惠已撤，十件仍按八毛成交，怎么查是否少收？
+
+**解决什么业务问题？** 新版只留每件一元，旧版曾有十件起每件八毛。按起订量分别取最近一条报价会把已撤的优惠拼回新表。要分清成交当时已有差异，还是后来才收到改价。
+
+**建议怎么使用？** 若约定每行独立、达到门槛后整行同价，在离线批次按原仓、SKU、价目表先选当时可见的整版报价，再按原行件数查档。复核时固定另一接收截止。两次都排除下单之后才生效的价格。两行 6 件、4 件各自按一元。低于最低档时保留未知，不能回借旧档。按整单累计、分段累进、仅有增量变更或退货后重算的合同需另行处理。
+
+| 同一商品，两单都按 80 分卖出 10 件 | 下单时参考单价 | 第 8 秒复核单价 | 核对结果 |
+| --- | --- | --- | --- |
+| A 在第 4 秒下单，第 8 秒才收到追溯改价 | 80 分 | 100 分 | 当时相符，事后差异不能直接认定少收 |
+| B 在第 8 秒下单，改价已收到 | 100 分 | 100 分 | 每件少 20 分，整行差 −200 分，交业务核查 |
+
+[接入与实测输出](../../labs/pandas-effective-price-at-order/README.md#tier-pricing) · [按整版选档](../../labs/pandas-effective-price-at-order/tier_pricing.py) · [可运行示例](../../labs/pandas-effective-price-at-order/verify_tiers.py)。2026-12-23，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。安装实验目录的 `requirements.txt` 后在仓库根运行 `python3 -B labs/pandas-effective-price-at-order/verify_tiers.py`，核对 `line_delta=-200` 和 `linear comparisons=640`。输入是合成封存批次。同版重排可重跑，档数不符或同版冲突停止，先核实原件再重跑。不自动补扣。未对接真实报价或收款系统。
 
 <a id="discount-audit"></a>
 

@@ -421,6 +421,8 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 [同款零售价和会员价一起核对](../scenarios/order-price-reconciliation.md#price-book)时，在仓和 SKU 之外还要按原行价目表区分首次接收、撤价和作废范围。[pandas 混批回放](../../labs/pandas-effective-price-at-order/README.md#price-book)对照逐册结果。整单、逐笔和逐行都对仍怀疑渠道记错时，用[独立计划核对每笔归行](../scenarios/order-price-reconciliation.md#payment-lines)，见 [pandas 差异表](../../labs/pandas-effective-price-at-order/README.md#payment-lines)。
 
+[整行阶梯单价](../scenarios/order-price-reconciliation.md#tier-pricing)先按生效和接收时间选整版，再查原行件数对应的起点。见 [pandas 撤档和追溯修订核对](../../labs/pandas-effective-price-at-order/README.md#tier-pricing)。
+
 核对多承运商发货明细时，按承运商和订单号关联订单头，校验多对一并拒绝空键，避免重复头扩大件数。运行 [pandas 发货关联校验](../../labs/pandas-shipment-join-guard/README.md)，对照正常 4 件和未校验的 7 件。
 
 按日计算新用户消费时，先固定注册批次人口，再在完整观察窗口计算分日金额和累计 LTV。运行 [pandas 首日消费与累计 LTV](../../labs/pandas-cohort-day-window/README.md)，对照首日 9 分与累计 207 分的不同含义。 与 MySQL 人均不一致时按[同批 LTV 复核](../scenarios/signup-payment-ltv.md#same-snapshot)检查截点、双源完整性和舍入。

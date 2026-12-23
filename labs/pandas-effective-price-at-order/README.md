@@ -2,7 +2,7 @@
 
 **解决什么问题：** 报价每隔几秒变化。订单在 10:00:04 提交，上一报价是 1190 分，10:00:05 有新价 1490 分。按“时间最近”连接会把尚未生效的新价补给历史订单。
 
-**建议怎么使用？** 组合支付还要查[每笔收款分到了哪一行](#payment-lines)。同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
+**建议怎么使用？** 满件后整行换价时，[先选整版再按原行件数查档](#tier-pricing)。组合支付还要查[每笔收款分到了哪一行](#payment-lines)。同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
 
 下列命令在仓库根目录执行，使用 Python 3.13 和新虚拟环境。已有同名环境时请另选目录。
 
@@ -244,6 +244,66 @@ PASS 756 rows match separate books across two cuts, with and without voids
 - 两个截止、分别带或不带作废表，混批结果逐字段等于按册分跑的 756 行结果。普通与 Python `-O` 运行一致。只验合成输入和真实 pandas 运算。未接会员资格、渠道定价规则、跨册回退或自动退款。折后商品行另见 [MySQL 联调](../mysql-order-discount-allocation/README.md#price-book)。
 
 [pandas 分组](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.groupby.html) · [按多列匹配时点](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge_asof.html) · [一对一合并检查](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge.html) · [2.2.3 合并实现](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/core/reshape/merge.py) · [上游多列匹配用例](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py) · [返回订单核价场景](../../docs/scenarios/order-price-reconciliation.md#price-book)
+
+<a id="tier-pricing"></a>
+
+## 满十件的优惠取消后，核价为什么还显示相符？
+
+**解决什么业务问题？** 零售表第 1 版规定每件 100 分，单行满 10 件则每件 80 分。第 2 版只剩 1 件起 100 分。若把每个门槛的最后一条记录拼在一起，旧的 10 件档就会残留。B 单在收到第 2 版时仍以每件 80 分卖出 10 件，这种查法会漏掉整行 200 分的差异。
+
+**建议怎么使用？** 先选完整报价版本，再按原订单行数量取一个单价。适用于**每行独立、达到门槛后整行同价、每次整版替换**。若每件一个固定单价，直接用[原核价流程](#price-book)。若按订单合计件数、按区间分段累进，或按退款后保留数量重定价，需要对应合同和分摊规则。见[场景选择](../../docs/scenarios/order-price-reconciliation.md#tier-pricing)。
+
+### 在离线对账批次接入
+
+[reconcile_tiers](tier_pricing.py) 接收两张已封存的 DataFrame 和带时区的复核截止时刻。先统一币种和税费口径，比较优惠券抵扣前的成交单价。在本实验目录、依赖已装好的 Python 环境中可直接运行以下示例。
+
+```python
+import pandas as pd
+from tier_pricing import reconcile_tiers
+
+key = dict(warehouse="E", sku="001", price_book="retail")
+old = dict(**key, effective_at="2026-12-23T10:00:00+08:00", revision=1,
+           received_at="2026-12-23T10:00:00+08:00", action="SET",
+           tier_count=2, tiers=[(1, 100), (10, 80)])
+cut = "2026-12-23T10:00:08+08:00"
+new = old | dict(revision=2, received_at=cut, tier_count=1, tiers=[(1, 100)])
+line = dict(**key, order_id="B", line_id="1", ordered_at=cut, quantity=10, snapshot_cents=80)
+out = reconcile_tiers(pd.DataFrame([line], dtype=object), pd.DataFrame([old, new], dtype=object), cut)
+print(out[["order_id", "then_revision", "then_min_units", "then_cents", "then_delta"]].to_csv(index=False), end="")
+```
+
+应得到数据行 `B,2,1,100,-20`。订单号和行号联合唯一，编号保留原文。件数取下单时原行的正整数，不把同款两行合并。金额按非负整数分传入，缺成交快照传 `None` 或 `pd.NA`。含空值时显式保留整数类型，避免先转浮点再补救。
+
+1. 报价按仓、SKU、原价目表、生效时刻和正整数修订号标识。每个 `SET` 带完整非空的 `[(起订件数, 单价分), ...]`，`tier_count` 应取自原报文的声明，不能从剩余行数重算。先按接收截止过滤，再核对数量、类型和唯一正整数门槛。整款暂停用 `WITHDRAW`、0 档和空列表。只删除 10 件档时仍发 `SET`。
+2. 复用 [pandas 双时点回放](reconcile.py) 的 `merge_asof`，下单列和复核列都只看下单时已生效的版本，分别限定下单和复核时已收到。优先生效时间，再取最高修订。按已排序起点用 `searchsorted(side="right") - 1` 找不大于件数的最大起点，负下标代表无适用档。成交快照减参考价得到每件差额，整行相乘用 Python 整数。
+3. 保留 `then_`、`audit_` 两组版本、接收时间、起订量、单价、差额和状态。低于所有门槛记 `NO_TIER`，无报价、暂停、超过生效后 30 秒也都不算差额。明确的零价有效。缺成交快照时仍保留可用的参考单价和 `snapshot_missing` 标记。
+4. 同版仅重排时保留首次接收。同版内容冲突即使涉及未命中档也拒绝整批。并发导入先冻结订单和报价的同批副本。遇缺档、冲突时回查原件，核对完整版本和首次接收记录后重新封存并复跑，保留旧批结果。若声明和明细一起漏改，或整版未交，需外部交付清单证明完整性。脚本只生成差异供核查，不改订单、不补扣。
+
+### 运行和证据
+
+在仓库根目录的新 Python 3.13 虚拟环境中运行[核对脚本](verify_tiers.py)。
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_tiers.py
+```
+
+2026-12-23，macOS 26.5 arm64、CPython 3.13.7，本机隔离安装[固定依赖](requirements.txt)。以下为合成订单和报价的本机输出。
+
+```text
+CHECK A qty=10 cut7=80 cut8=80/100 delta=0/-20
+CHECK B stale-by-minimum=80 selected=100 unit_delta=-20 line_delta=-200
+CHECK C split=6+4 prices=100/100 D member=70
+CHECK raised minimum=12 qty=10 A audit=NO_TIER B then=NO_TIER
+CHECK reordered replay=identical conflicting unused tier=blocked clean retry=identical
+CHECK NO_QUOTE NO_TIER MATCH NO_SNAPSHOT MATCH STALE WITHDRAWN MATCH
+CHECK int64=exact invalid inputs=10 blocked
+PASS pandas=2.2.3 numpy=2.2.6 linear comparisons=640
+```
+
+A 单第 4 秒下单，复核到第 7 秒仍为 80 分。第 8 秒收到追溯修订，复核价变为 100 分，当时的 80 分仍相符。B 单恰在第 8 秒下单，两个视角都差 −20 分。C 单两行各自不足 10 件。另把最低门槛提至 12 件，十件单不再有参考价。边界行依次覆盖未生效、起订不足、零价、缺快照、恰好 30 秒、超 1 微秒、暂停和恢复。另用 160 行 × 2 个截止 × 2 个视角逐行扫描核对。未接真实报价源、支付系统或并发发布，未验证指定修订作废与阶梯价组合。
+
+[pandas 2.2.3 版本](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/doc/source/whatsnew/v2.2.3.rst) · [按时点查找](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.merge_asof.html) · [分档查找](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.Index.searchsorted.html) · [按时点查找测试](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py) · [右侧插入示例](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.Series.searchsorted.html)
 
 <a id="payment-lines"></a>
 
