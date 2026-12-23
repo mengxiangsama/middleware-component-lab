@@ -253,7 +253,7 @@
 | [Python zoneinfo 重复小时](data-pipelines.md#分开回拨时重复的发货小时) | UTC 聚合键、本地偏移显示。**本机实测** · [发货小时桶](../../labs/zoneinfo-shipment-repeated-hour/README.md)。 |
 | [Python zoneinfo](data-pipelines.md#python-zoneinfo) | IANA 时区、当地业务日与 UTC 查询边界。**联调实测** · [搭配 SQLite 核对跨时区发货日报](../../labs/zoneinfo-shipment-day/README.md) · [月台时区升级](../scenarios/dock-slot-booking.md#zone-upgrade) |
 | [pandas](data-pipelines.md#pandas) | 表连接、分组与时间窗口。**本机实测** · [区分首日消费和累计 LTV](../../labs/pandas-cohort-day-window/README.md) · [按下单时间核对已生效报价](../../labs/pandas-effective-price-at-order/README.md) · [订单满件价撤档](../scenarios/order-price-reconciliation.md#tier-pricing) · [订单撤价复核](../scenarios/order-price-reconciliation.md#withdrawal) · [区分仓库未上报、金额未知与真实零](../../labs/pandas-warehouse-coverage/README.md)。 |
-| [Polars](data-pipelines.md#polars) | Python LazyFrame、列式扫描、筛选下推和时区处理。**本机实测** · [按北京时间统计各仓周运费](../../labs/polars-shipment-weekly/README.md) · [校验仓库档案关联基数](../../labs/polars-shipment-join-cardinality/README.md)。 |
+| [Polars](data-pipelines.md#polars) | Python LazyFrame、列式扫描、筛选下推和时区处理。**本机实测** · [按北京时间统计各仓周运费](../../labs/polars-shipment-weekly/README.md) · [校验仓库档案关联基数](../../labs/polars-shipment-join-cardinality/README.md)。[运费对账重算](../scenarios/shipment-export-filter.md#warehouse-refresh) |
 | [dbt Core](data-pipelines.md#dbt-core) | SQL 模型、增量构建和数据测试。**联调实测** · [搭配 DuckDB 按修订号更新发货费用](../../labs/dbt-duckdb-shipment-revisions/README.md)。 |
 | [SQLGlot](data-pipelines.md#sqlglot) | Python SQL 解析、方言转换和生成。**联调实测** · [把 SQLite 发货日报迁移到 DuckDB 并比对结果](../../labs/sqlglot-shipment-report/README.md)。 |
 | [Apache Calcite](data-pipelines.md#apache-calcite) | SQL 解析、优化、适配器及过滤下推。**本机实测** · [Java 发货数据源部分下推条件](../../labs/calcite-shipment-filter-pushdown/README.md)。 |

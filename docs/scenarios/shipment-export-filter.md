@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 仓库确认有发货单，导出非主播且排除指定渠道却是空表。先区分 SQL 成功但返回 0 行，与 SQL/参数绑定失败；不能用同一个结论处理两种症状。
 
-已有对账文件，下载时要区分[服务端单次读取遇换版](#single-download-version)、[客户端断线续传](#pinned-download)和[仓库日账少票、串票或旧版迟到](#daily-statement)。
+已有对账文件，下载时要区分[服务端单次读取遇换版](#single-download-version)、[客户端断线续传](#pinned-download)和[仓库日账少票、串票或旧版迟到](#daily-statement)。票数和金额都对但仓名仍旧时，查[仓库档案重算](#warehouse-refresh)。
 
 **建议怎么使用？** 成功但 0 条时，在同一批有权限的发货单上分三段数：基础条件 → 非主播 → 渠道。用同租户的 `NOT EXISTS` 排除已知主播，同时明确会员为空不属于已知普通会员。商品缺失和渠道为空应显示各自的待识别原因；只有经过业务和权限明确允许时，才把未知渠道送进普通导出。
 
@@ -79,6 +79,13 @@
 - 网络下载不持锁。落地前复查，迟到旧版拒绝，同版内容一致才复用。锁忙限次退避，冲突需核账。进程退出后，正式链接未建就重下，已建则核对成品，旧账不得冒充新账。
 - Python 3.11+、curl 8.4.0+、支持进程锁与硬链接的本地目录。从仓库根运行 `python3 -B labs/curl-shipment-report-safe-refresh/verify_daily.py`。见[接入、输出及官方资料](../../labs/curl-shipment-report-safe-refresh/README.md#daily-statement)与[回环 HTTP、文件及进程断言](../../labs/curl-shipment-report-safe-refresh/verify_daily.py)。
 - 2026-12-22，macOS 26.5 arm64、APFS、Python 3.13.7、curl 8.7.1。实测两票互换仍合计 210 分但被拒收，迟到第 2 版未覆盖第 10 版，发布前后中断重试分别下载 1 次、0 次。未验证真实授权与封账来源、断电或跨机共享存储。
+
+<a id="warehouse-refresh"></a>
+## 运费对账表重新导出，怎么还显示已撤销的仓库？
+
+要按当前档案重算时，优先从原始费用明细重新关联。若只能复用上次导出，确认商家、仓库和费用明细仍完整，先移除原来派生的仓名和匹配标志，再按商家与仓库的联合键做多对一左关联。档案缺失仍保留运费，重复档案阻断出表。若要复原发货时的仓名，应另存当时的快照，不能拿当前名称覆盖历史。
+
+[Polars 接入与实测](../../labs/polars-shipment-join-cardinality/README.md#warehouse-refresh) · [关联函数](../../labs/polars-shipment-join-cardinality/reconciliation.py) · [重跑验证](../../labs/polars-shipment-join-cardinality/verify_refresh.py) · [单元测试](../../labs/polars-shipment-join-cardinality/test_reconciliation.py)。安装依赖后执行 `python3 -B labs/polars-shipment-join-cardinality/verify_refresh.py`。2026-12-24，Polars 2.2.0 实测撤档、改名和补档，3 笔合计仍为 1330 分。关联无法发现原费用表本身少票或重复，需另做[逐票核账](#daily-statement)。
 
 <a id="sqlite-same-time-revision"></a>
 

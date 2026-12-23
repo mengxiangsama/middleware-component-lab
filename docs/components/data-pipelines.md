@@ -433,7 +433,7 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 ### 用关联基数校验防止运费重复计入
 
-按商家与仓库的复合键做左连接时，可用 Polars `validate="m:1"` 确认档案侧每个键最多一行。运行 [Polars 运费对账](../../labs/polars-shipment-join-cardinality/README.md)，对照缺档案的费用保留、重复档案造成的金额放大，以及启用校验后的错误。 [Polars LazyFrame.join](https://docs.pola.rs/api/python/stable/reference/lazyframe/api/polars.LazyFrame.join.html)
+按商家与仓库的复合键做左连接时，可用 Polars `validate="m:1"` 确认档案侧每个键最多一行。运行 [Polars 运费对账](../../labs/polars-shipment-join-cardinality/README.md)，对照缺档案的费用保留、重复档案造成的金额放大，以及启用校验后的错误。 [Polars LazyFrame.join](https://docs.pola.rs/api/python/stable/reference/lazyframe/api/polars.LazyFrame.join.html)使用上次导出重跑时，先[清掉旧仓名和匹配标志](../scenarios/shipment-export-filter.md#warehouse-refresh)。
 
 ## dbt Core
 

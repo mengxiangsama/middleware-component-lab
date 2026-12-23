@@ -8,7 +8,13 @@ def attach_warehouse_profiles(
     charges: pl.LazyFrame,
     warehouse_profiles: pl.LazyFrame,
 ) -> pl.LazyFrame:
-    """Keep every charge and require unique warehouse profiles per merchant."""
+    """Replace derived profile fields while keeping charge data and unmatched rows.
+
+    warehouse_name and profile_found are owned by this step. Rename any
+    independent historical values before calling it.
+    """
+    # Otherwise the left-side values win the original names on a second join.
+    charges = charges.drop("warehouse_name", "profile_found", strict=False)
     profiles = warehouse_profiles.select(
         *WAREHOUSE_KEY,
         "warehouse_name",

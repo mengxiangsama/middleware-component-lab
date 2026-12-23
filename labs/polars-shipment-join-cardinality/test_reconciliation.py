@@ -36,6 +36,16 @@ class ShipmentJoinTest(unittest.TestCase):
         print("4 shipments; 4509 cents total; merchant-specific warehouse matches")
         print("shipment-104: warehouse profile missing; 700 cents preserved for reconciliation")
 
+    def test_refresh_after_partial_export(self):
+        profiles = self.profiles.filter(pl.col("merchant_id") == "merchant-b")
+        fresh = attach_warehouse_profiles(self.charges, profiles).collect().sort("shipment_id")
+        old = attach_warehouse_profiles(self.charges, self.profiles)
+        for column in ("warehouse_name", "profile_found"):
+            with self.subTest(column=column):
+                result = attach_warehouse_profiles(old.drop(column), profiles).collect()
+                self.assertTrue(result.sort("shipment_id").equals(fresh))
+        self.assertEqual(fresh["profile_found"].to_list(), [False, False, True, False])
+
     def test_duplicate_profile_rejected_at_collect(self):
         duplicate = pl.LazyFrame({
             "merchant_id": ["merchant-a"],

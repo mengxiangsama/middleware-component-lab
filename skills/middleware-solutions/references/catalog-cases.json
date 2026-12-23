@@ -18200,5 +18200,91 @@
         "daily-sales-day-boundary"
       ]
     }
+  },
+  {
+    "question": "运费对账表重导后撤掉的仓库仍然显示已匹配，怎么办？",
+    "index_cues": [
+      "运费重跑撤档后仍显示匹配"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/polars-shipment-join-cardinality/README.md",
+      "labs/polars-shipment-join-cardinality/reconciliation.py",
+      "labs/polars-shipment-join-cardinality/verify_refresh.py"
+    ]
+  },
+  {
+    "question": "两家店都叫 east，对账导出怎么避免串仓？",
+    "index_cues": [
+      "运费导出同仓码跨商家串仓"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/polars-shipment-join-cardinality/README.md",
+      "labs/polars-shipment-join-cardinality/reconciliation.py",
+      "labs/polars-shipment-join-cardinality/verify_refresh.py"
+    ]
+  },
+  {
+    "question": "上次发货运费表缺仓库，补档后再跑为何仍报缺失？",
+    "index_cues": [
+      "运费补档后重算仍报缺仓"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/polars-shipment-join-cardinality/README.md",
+      "labs/polars-shipment-join-cardinality/reconciliation.py",
+      "labs/polars-shipment-join-cardinality/verify_refresh.py"
+    ]
+  },
+  {
+    "question": "仓库一改名对账表就多出一列，原列还是旧名怎么处理？",
+    "index_cues": [
+      "运费对账仓名变更后出现两列"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/polars-shipment-join-cardinality/README.md",
+      "labs/polars-shipment-join-cardinality/reconciliation.py",
+      "labs/polars-shipment-join-cardinality/verify_refresh.py"
+    ]
+  },
+  {
+    "question": "给每票运费补仓名，怎么合计翻倍了？",
+    "index_cues": [
+      "仓库档案重复导致运费汇总放大"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/polars-shipment-join-cardinality/README.md",
+      "labs/polars-shipment-join-cardinality/reconciliation.py",
+      "labs/polars-shipment-join-cardinality/verify_refresh.py"
+    ]
+  },
+  {
+    "question": "能从最新仓名自动还原十年前每笔发货当时的仓库更名历史吗？",
+    "index_cues": [
+      "仅凭现名逆推历史仓名"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "运费重跑撤档后仍显示匹配"
+      ],
+      "scenarios": [
+        "shipment-export-filter"
+      ]
+    }
   }
 ]
