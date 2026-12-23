@@ -8390,3 +8390,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64，由官方源码构建 Redis 8.2.2，与 SQLite 3.55.0 实测：XACK+XDEL 使仓库 12 件、计费无消息；ACKED 首组返回 2 保留，计费提交后重领不再写，末组返回 1 后双方各 12 件。迟建组不会补得已删正文。未测试生产仓、Redis 持久化、集群或强停进程。
 - [步骤、输出及替代方案](../labs/redis-stream-multi-group-cleanup/README.md) · [发货方案](scenarios/shipment-outbox-event.md#redis-all-groups-ack)。Skill 格式、发现正反和 67 场景／1748 用例通过，无客户端调用。
 - 本轮 Redis 已退出，私有数据库、源码、构建文件和测试日志已清理。Docker 不存在、无镜像；JAR 基线不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/08876970112376bad2c6930ecfb35d5f6440e757)。
+
+## 2026-12-24 03:00（北京时间，Mac）· 离线仓库重连时拒绝迟到价表
+
+- [价格发布](scenarios/catalog-sku-price-publication.md#offline-release)原 LMDB 示例验证整版切换，但没有阻止旧包最后提交。新增[写事务内比较版本与同版明细](../labs/lmdb-warehouse-price-generation/README.md#offline-release)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7436b690f70282fcf61b2e3e5a3b287c02b4394b)
+- macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。两次完整执行和教程通过，另在 20 个新目录重复实测。缺件、重复、同版异价均未切换，v11 第二键冲突回滚第一键，v12 和 v13 双线程导入后重开读 v13。未验证动态目录、网络发布源、断电和整库回退。
+- Skill 格式、链接、67 场景与 1754 条标注用例通过。按流程演练五个离线查价问题，另查运费重算和同日退款。仅凭旧库无法判断最新版本，未安装或调用客户端。
+- 测试进程组已退出，临时源码、编译产物及数据库已清理，无 Docker 资源或 JAR 创建。一次性检出待远端确认后清理。
