@@ -11,3 +11,7 @@ trap 'exit 143' TERM
 mkdir "$scratch/db"
 cc -O2 -pthread -I"$lib" "$here/verify.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/verify"
 "$scratch/verify" "$scratch/db"
+
+mkdir "$scratch/release"
+cc -O2 -pthread -I"$lib" "$here/verify_release.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/release-test"
+"$scratch/release-test" "$scratch/release"

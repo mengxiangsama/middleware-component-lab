@@ -18398,5 +18398,91 @@
       "labs/redis-stream-multi-group-cleanup/README.md",
       "labs/redis-stream-multi-group-cleanup/verify.py"
     ]
+  },
+  {
+    "question": "仓库断网重连，昨天下载的价表晚到，怎么防止旧价覆盖？",
+    "index_cues": [
+      "离线仓库旧价包晚到"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "售后机收到同一版价表两次，顺序不同要重写吗？",
+    "index_cues": [
+      "售后价表同版乱序重传"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "离线价表版本相同但第二件商品金额变了怎么办？",
+    "index_cues": [
+      "离线价表同号异价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "整版价格少了一个货号或重复了一个能切换吗？",
+    "index_cues": [
+      "离线价包缺货号或重复货号"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "本机两个导入线程抢着切换计价表，重开会读到哪份？",
+    "index_cues": [
+      "双写者竞争本机价格版本"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "离线机整库恢复到上周备份后，能仅凭本地旧库识别漏掉的最新价格吗？",
+    "index_cues": [
+      "仅靠旧库推断丢失的最高价表版本"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "离线仓库旧价包晚到"
+      ],
+      "scenarios": [
+        "catalog-sku-price-publication"
+      ]
+    }
   }
 ]

@@ -1,0 +1,115 @@
+#include "publish.h"
+#include <pthread.h>
+#include <stdlib.h>
+
+#define REQUIRE(x) do { if (!(x)) { fprintf(stderr, "failed: %s\n", #x); exit(1); } } while (0)
+
+static MDB_env *env;
+static MDB_dbi db;
+
+static void open_catalog(const char *path) {
+    MDB_txn *txn;
+    REQUIRE(!mdb_env_create(&env));
+    REQUIRE(!mdb_env_open(env, path, MDB_NOTLS, 0600));
+    REQUIRE(!mdb_txn_begin(env, NULL, 0, &txn));
+    REQUIRE(!mdb_dbi_open(txn, NULL, 0, &db));
+    REQUIRE(!mdb_txn_commit(txn));
+}
+
+static void expect(MDB_txn *txn, const char *name, const char *text) {
+    MDB_val key = bytes(name), value;
+    int rc = mdb_get(txn, db, &key, &value);
+    if (!text) {
+        REQUIRE(rc == MDB_NOTFOUND);
+        return;
+    }
+    REQUIRE(!rc && value.mv_size == strlen(text));
+    REQUIRE(!memcmp(value.mv_data, text, value.mv_size));
+}
+
+static MDB_txn *reader(void) {
+    MDB_txn *txn;
+    REQUIRE(!mdb_txn_begin(env, NULL, MDB_RDONLY, &txn));
+    return txn;
+}
+
+static enum decision send_batch(uint32_t version, const struct price_row *rows, size_t n) {
+    enum decision result;
+    REQUIRE(!publish(env, db, version, rows, n, &result));
+    return result;
+}
+
+struct attempt {
+    uint32_t version;
+    const struct price_row *rows;
+    enum decision result;
+};
+
+static void *send_one(void *arg) {
+    struct attempt *a = arg;
+    a->result = send_batch(a->version, a->rows, 2);
+    return NULL;
+}
+
+int main(int argc, char **argv) {
+    REQUIRE(argc == 2);
+    open_catalog(argv[1]);
+    const struct price_row first[] = {{"SKU-A", 1299}, {"SKU-B", 2099}};
+    const struct price_row next[] = {{"SKU-B", 1899}, {"SKU-A", 1199}};
+    const struct price_row same[] = {next[1], next[0]};
+    const struct price_row duplicate[] = {first[0], first[0]};
+    const struct price_row changed[] = {next[1], first[1]};
+    REQUIRE(send_batch(9, first, 2) == ACTIVATED);
+    MDB_txn *old = reader();
+    REQUIRE(send_batch(10, next, 1) == INVALID_PACKAGE);
+    REQUIRE(send_batch(10, duplicate, 2) == INVALID_PACKAGE);
+    MDB_txn *snapshot = reader();
+    expect(snapshot, "active", "v9");
+    expect(snapshot, "v10/SKU-A", NULL);
+    mdb_txn_abort(snapshot);
+    REQUIRE(send_batch(10, next, 2) == ACTIVATED);
+    REQUIRE(send_batch(9, first, 2) == STALE);
+    REQUIRE(send_batch(10, same, 2) == REPLAY);
+    REQUIRE(send_batch(10, changed, 2) == CONFLICT);
+    expect(old, "active", "v9");
+    expect(old, "v9/SKU-A", "1299");
+    expect(old, "v9/SKU-B", "2099");
+    mdb_txn_abort(old);
+    puts("missing/duplicate blocked; v9 stale, v10 reordered replay, changed B conflict");
+
+    // Simulate a legacy importer that left a key in a future generation.
+    MDB_txn *txn;
+    REQUIRE(!mdb_txn_begin(env, NULL, 0, &txn));
+    MDB_val k = bytes("v11/SKU-B"), v = bytes("777");
+    REQUIRE(!mdb_put(txn, db, &k, &v, MDB_NOOVERWRITE));
+    REQUIRE(!mdb_txn_commit(txn));
+    enum decision result;
+    REQUIRE(publish(env, db, 11, first, 2, &result) == MDB_KEYEXIST);
+    snapshot = reader();
+    expect(snapshot, "active", "v10");
+    expect(snapshot, "v10/SKU-A", "1199");
+    expect(snapshot, "v10/SKU-B", "1899");
+    expect(snapshot, "v11/SKU-A", NULL);
+    expect(snapshot, "v11/SKU-B", "777");
+    mdb_txn_abort(snapshot);
+    puts("v11 key collision: A rolled back, B preserved; active=v10 1199,1899");
+
+    struct attempt a = {12, first, INVALID_PACKAGE}, b = {13, next, INVALID_PACKAGE};
+    pthread_t t1, t2;
+    REQUIRE(!pthread_create(&t1, NULL, send_one, &a));
+    REQUIRE(!pthread_create(&t2, NULL, send_one, &b));
+    REQUIRE(!pthread_join(t1, NULL));
+    REQUIRE(!pthread_join(t2, NULL));
+    REQUIRE((a.result == STALE || a.result == ACTIVATED) && b.result == ACTIVATED);
+    mdb_env_close(env);
+    open_catalog(argv[1]);
+    REQUIRE(send_batch(12, first, 2) == STALE);
+    snapshot = reader();
+    expect(snapshot, "active", "v13");
+    expect(snapshot, "v13/SKU-A", "1199");
+    expect(snapshot, "v13/SKU-B", "1899");
+    mdb_txn_abort(snapshot);
+    mdb_env_close(env);
+    puts("two writers v12/v13; reopened v13 1199,1899; late v12 refused");
+    return 0;
+}

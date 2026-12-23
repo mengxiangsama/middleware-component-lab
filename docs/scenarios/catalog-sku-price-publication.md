@@ -7,6 +7,7 @@
 | 方案 | 适用与取舍 | 证据 |
 | --- | --- | --- |
 | 只按上架取最低价，或过滤所有 0 | 前者会混入未定价 SKU；后者只适用于确认禁用零价的系统，但仍不能代替发布状态 | [反例实测](../../labs/mysql-sku-price-publication/README.md) |
+| 离线仓库整版计价 | 终端保留完整价表，接受离线期间无法获得新价 | [LMDB 原子切换与旧版拒绝](#offline-release) |
 | 发布标志 + 版本化回填 + 已发布集合取最低价 | 对已有零价默认的表，不用先区分零的来源就能让未完成的行不参加展示；须安排旧价确认和读写切换 | [MySQL 实测与命令](../../labs/mysql-sku-price-publication/README.md) · [测试代码与查询](../../labs/mysql-sku-price-publication/verify_price.py) |
 | 列表发布版本 + Caffeine 本地缓存 | 多次读同一份公开列表，所有写入都能推进版本。减少重复聚合，写者会争用版本行 | [迟到回填、版本丢失与并发改价](#price-cache) |
 | 按 SKU 批量缓存，补价时复核版本 | 每页商品组合多变，仍要整页同版。命中项能复用，缺项批量查，需额外读版本并在缺失时争锁 | [Caffeine + H2 切版与回滚](#bulk-price-version) |
@@ -32,6 +33,13 @@
 **建议**：MySQL 返回可空 DECIMAL，Java 用可空 BigDecimal，不将 NULL 读成基础类型零。展示 DTO 单独表达 `UNPRICED` 与 `PRICED`；若 API 约定显式 null，独立保护该字段免被全局非空过滤。已有客户端不应直接换金额字段类型。
 
 [接入、命令及验证范围](../../labs/mysql-sku-price-publication/README.md#nullable-price-dto) · [聚合 SQL](../../labs/mysql-sku-price-publication/display-price.sql) · [Java/Jackson 代码](../../labs/mysql-sku-price-publication/PriceResponse.java)。真实 MySQL 8.0.46、Connector/J 8.4.0、Jackson 3.3.0 验证 ¥19.99、免费 ¥0.00 和未定价 null；价格发布提交后才可见，下架恢复未定价。未验 HTTP、现有 MyBatis/前端映射或缓存。
+
+<a id="offline-release"></a>
+## 离线仓库重连后，旧价表晚到又把价格改回去了
+
+只有需要离线整版查价时才考虑本地 LMDB。终端导入器在写事务内先核对版本再切换，读端一次业务固定一份快照。低版拒绝，同版逐项比对，缺项、重复或同号异价保留原价。若是在线列表回填旧值，改查[版本缓存](#price-cache)。本地副本不能替中心确认成交价。
+
+[接入及输出](../../labs/lmdb-warehouse-price-generation/README.md#offline-release) · [导入器](../../labs/lmdb-warehouse-price-generation/publish.h) · [并发和重传](../../labs/lmdb-warehouse-price-generation/verify_release.c) · [原快照示例](../../labs/lmdb-warehouse-price-generation/verify.c)。获取 LMDB 0.9.36 源码后执行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。2026-12-24 本机实测 v11 残留键冲突时仍读 v10，两线程导入 v12 和 v13 后重开读 v13。仅验证两个固定货号，未联调中央发布服务。
 
 <a id="price-cache"></a>
 ## 商城刚改价，清完推荐页缓存怎么又变成了未定价？
