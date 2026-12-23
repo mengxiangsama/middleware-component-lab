@@ -18669,5 +18669,18 @@
       "labs/rocketmq-consumer-start/README.md",
       "labs/rocketmq-consumer-start/StartOffsets.java"
     ]
+  },
+  {
+    "question": "MySQL 运单是 VARCHAR，Java PreparedStatement 用 setLong 查询却匹配两张，怎么保住长号和前导零？",
+    "index_cues": [
+      "MySQL文本运单setLong隐式比较匹配两张"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/mysql-tracking-bind/README.md",
+      "labs/mysql-tracking-bind/TrackingLookup.java"
+    ]
   }
 ]

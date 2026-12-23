@@ -371,3 +371,11 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 可以。保存原文件行号，以「批号＋行号」做唯一键，普通批量写入后同事务按原行查 ID，等提交成功才回。不要依赖 `executemany RETURNING`；实测它报错时第一行还可能留在本事务，必须回滚。即使单条 `RETURNING` 拿到了 ID，外键也可能在提交时才失败。
 
 [接入与运行](../../labs/sqlite-shipment-foreign-keys/README.md#batch-returning-receipts) · [双连接验证](../../labs/sqlite-shipment-foreign-keys/batch_receipts.py)。SQLite 实测第 2、9 行分别拿到 ID 1、2，重发不增行；缺运单提交失败时独立连接仍看不到任何包裹。
+
+<a id="mysql-tracking-text-binding"></a>
+
+## 运单号按文本导入了，为什么 JDBC 查一票会返回两票？
+
+文本列和数字参数比较时，MySQL 可能把值转成数字再比较。承运账户与运单文本一起匹配；Java 属性用 String、JDBC 用 setString。不要把已经丢掉的位数或前导零从数值猜回来。多条匹配先停止导出或改单，不取第一条。
+
+[真实 JDBC 查询与输出](../../labs/mysql-tracking-bind/README.md) · [预处理与绑定实测代码](../../labs/mysql-tracking-bind/TrackingLookup.java)。核对前导零、相邻大号、另一账户及未命中；未接 MyBatis 或业务接口。
