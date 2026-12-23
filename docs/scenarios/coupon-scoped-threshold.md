@@ -4,7 +4,7 @@
 
 **怎么使用？** 优先让 MySQL 按券范围匹配勾选行，再对行金额求和。服务端用最新报价计算建议券，创建订单时在同库事务内校验报价版本、重新计价、条件核销并建单。只有单券时可按实际可减排序。若还可叠加全单满减，先确定按券前还是券后判门槛，再把不选券也加入候选，比较最终应付。券和满减必须一起生效时，用同一组合版本发布，避免把分次查询的旧活动和新券拼成未发布过的价格。
 
-如果券额已经算好，查[建单保存各行分摊](#discount-line-snapshot)。报价和定稿把一分钱分给不同行时，查[行号排序和分层核对](#numeric-line-ties)。
+若限品券改范围时突然可用，见[预览固定规则版本](#scoped-preview)。如果券额已经算好，查[建单保存各行分摊](#discount-line-snapshot)。报价和定稿把一分钱分给不同行时，查[行号排序和分层核对](#numeric-line-ties)。
 
 | 方案 | 适合什么情况、有哪些取舍 | 证据 |
 | --- | --- | --- |
@@ -25,6 +25,13 @@
 如果问题发生在**订单已经占券后**，例如未付款超时如何退券、旧关单重投会不会退掉下一单的券，先看[原占用退券方案](order-unpaid-timeout.md#timeout-coupon-return)与[独立 MySQL 8.0 实测](../../labs/mysql-timeout-coupon-return/README.md)。它不决定优惠门槛或已付款退款后的退券规则。
 
 如果不是购物车使用资格，而是[到期券从券包两个页签消失](coupon-wallet-expiry.md)，统一券包展示状态，结算仍按当前时间校验。
+
+<a id="scoped-preview"></a>
+## 限品券热更新时，两版都不达标却提示能用
+
+若单进程 Python 预览从本机 TOML 取规则，把门槛精确转成分，与适用商品集合按同一版本发布。每次只取一份规则，不能每遍历一行就重读文件。无效更新保留旧值并告警。多实例报价或真正核销时仍需上方同库方案，提交时复核服务端规则。
+
+[配置和证据](../../labs/tomllib-coupon-cent-config/README.md#scoped-preview) · [预览实现](../../labs/tomllib-coupon-cent-config/preview.py) · [并发验证](../../labs/tomllib-coupon-cent-config/verify_preview.py) · [金额回归](../../labs/tomllib-coupon-cent-config/verify.py)。执行 `python3 -B labs/tomllib-coupon-cent-config/verify_preview.py`。2026-12-24，Python 3.13.7 实测逐行读文件误算 127 分；固定快照后，旧版 28 分未满 29，新版 99 分未满 100。未连接 MySQL，也未核销。
 
 <a id="revoke-vs-checkout"></a>
 

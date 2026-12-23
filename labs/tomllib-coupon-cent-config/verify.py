@@ -1,24 +1,7 @@
-from decimal import Context, Decimal, Inexact, InvalidOperation
 import tomllib
 import sys
 
-FLOOR = Decimal("0.01")
-LIMIT = Decimal("10000")
-
-
-def threshold_cents(text):
-    config = tomllib.loads(text, parse_float=Decimal)
-    amount = config["coupon"]["minimum"]
-    if type(amount) is int:
-        amount = Decimal(amount)
-    if type(amount) is not Decimal or not amount.is_finite() or not FLOOR <= amount <= LIMIT:
-        raise ValueError("invalid coupon minimum")
-    context = Context(prec=12, traps=[Inexact, InvalidOperation])
-    try:
-        dollars = context.quantize(amount, FLOOR)
-    except (Inexact, InvalidOperation) as exc:
-        raise ValueError("minimum must be whole cents") from exc
-    return int(context.multiply(dollars, Decimal(100)))
+from preview import threshold_cents
 
 
 def config(literal):

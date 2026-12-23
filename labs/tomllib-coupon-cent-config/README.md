@@ -2,7 +2,7 @@
 
 **解决什么问题？** 优惠券门槛由 TOML 配置管理。Python 默认把 `0.29` 读成二进制浮点数，直接乘 100 再转 int，在此版本得到 28 分。线上校验会让差一分的订单也能用券。
 
-**怎么使用？** 读取 TOML 时用 `parse_float=Decimal` 接住原始数字，再校验有限数值、金额范围和整分契约。把 `0.2900` 归一为 29 分；不要悄悄舍入 `0.291`，它不符合“两位有效小数”的配置接口。校验通过才替换运行中的阈值；失败保留上一个版本。
+**怎么使用？** 读取 TOML 时用 `parse_float=Decimal` 接住原始数字，再校验有限数值、金额范围和整分契约。把 `0.2900` 归一为 29 分；不要悄悄舍入 `0.291`，它不符合“两位有效小数”的配置接口。校验通过才替换运行中的阈值；失败保留上一个版本。需要同时变更适用商品和金额时，见[一次预览只读一版](#scoped-preview)。
 
 ```toml
 [coupon]
@@ -27,3 +27,53 @@ python3 -B labs/tomllib-coupon-cent-config/verify.py
 验证默认浮点路径为 28，精确路径为 29，实际判断拒绝 28、允许 29；整数与末尾零可用，7 份坏配置都不覆盖旧门槛。这里只测试内存配置和门槛，不访问优惠券服务、生产配置或支付流程。
 
 [Python tomllib.parse_float](https://docs.python.org/3.12/library/tomllib.html) · [TOML 浮点数定义](https://toml.io/en/v1.0.0#float) · [CPython 解析测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_tomllib/test_data.py)
+
+<a id="scoped-preview"></a>
+## 改券范围时，为什么两版都差一分钱却能用券？
+
+**每次预览开始时固定一份完整规则。** 结算页有 A 28 分和 B 99 分。旧券只限 A 满 29 分，新券只限 B 满 100 分。两版都不能用。如果第一行读旧范围，第二行读新范围，就会拼出 127 分，错误通过新门槛。
+
+这个方案用于单个 Python 进程中的一张限品券预览。已有数据库规则、需要多实例统一发布或下单核销时，按[同库限品券方案](../../docs/scenarios/coupon-scoped-threshold.md)复核，不能信任客户端提交的预览结果。
+
+### 接入预览服务
+
+将 [preview.py](preview.py) 放入项目模块目录。Python 3.11+ 标准库即可。每个文件只包含这一张券，金额单位为元，使用上游分配的递增正整数版本。
+
+```toml
+[coupon]
+revision = 1
+minimum = 0.29
+spus = ["A"]
+```
+
+```python
+from preview import Preview
+
+service = Preview("coupon.toml")
+revision, eligible_cents, allowed = service.quote([("A", 28), ("B", 99)])
+# (1, 28, False)
+```
+
+- 输入由服务端提供，每个勾选行传原始 SPU 字符串和已算好的非负整数分小计。多行同一商品分别累计。先按范围过滤，再比较金额。单纯做金额校验可用 [原示例](verify.py)，它不检查范围。
+- 文件发布者在同目录写完临时文件再替换。收到变更事件后调用 `service.reload("coupon.toml")`。先读完并验证，再持短锁比较版本、替换不可变规则。一次报价只在开始时取一次引用，遍历期间不占锁。并发改版后，在途请求仍返回原版本。
+- 新版成功返回 True，同版同内容返回 False。旧版、同版异值、空范围、重复编码、漏项及非整分金额都抛出 ValueError，文件不可读抛出 OSError。调用方需要记录失败并告警，旧快照仍在。修正输入并使用更高版本重试。首次加载失败没有旧值，不开放预览。若业务不能容忍旧券继续显示，调用方应暂停展示。
+- 保留旧值只在当前进程有效。没有持久最高版本、自动文件监听、跨机同步、领券状态检查、锁券或核销。重启前要核对磁盘上的批准版本。金额限定 0.01 至 10000 元，不能用于零门槛券。
+
+### 运行与核对
+
+从仓库根执行。第二条命令运行[文件替换和并发验证](verify_preview.py)，在读完第一行后暂停旧请求，替换文件并完成新请求，再继续旧请求。
+
+```sh
+python3 -B labs/tomllib-coupon-cent-config/verify.py
+python3 -B labs/tomllib-coupon-cent-config/verify_preview.py
+```
+
+2026-12-24，macOS 26.5 arm64，Python 3.13.7。原七种无效金额回归通过。原解析函数遇到字段名拼错和非表配置分别抛出 KeyError 和 TypeError，现统一为 ValueError。以下对照在 50 个临时目录中重复通过。
+
+```text
+per-line reload: 127/100 YES (incorrect)
+cart=127; in-flight v1 eligible=28/29 NO; new v2 eligible=99/100 NO
+12 rejected reloads + missing file retained v2; replay unchanged; v3 99/99 YES
+```
+
+12 次无效更新和一次文件丢失后仍按第二版判断。同版 1 元与 1.00 元等价。第三版将 B 的门槛改为 0.9900 元，99 分恰好通过，仅 A 消费 500 分仍不可用。参考 [解析参数](https://docs.python.org/3.13/library/tomllib.html)、[金额校验](https://docs.python.org/3.13/library/decimal.html)、[锁](https://docs.python.org/3.13/library/threading.html)、[上游测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_tomllib/test_misc.py)、[文件替换](https://docs.python.org/3.13/library/os.html)。

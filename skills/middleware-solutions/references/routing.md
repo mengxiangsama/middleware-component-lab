@@ -302,6 +302,7 @@
 | 券包一翻页就自动跳回第一屏，连续失效后想等用户手动刷新 | [限制自动重读](../../../docs/scenarios/coupon-wallet-expiry.md#bounded-refresh) | 看列表能否放弃旧结果，何时恢复刷新次数。区分页面重读、领券重放与下单用券。 |
 | 券包角标比列表多、总数没变却翻页漏新券、没写状态但历史漏了刚过期的券 | [券包计数与翻页刷新](../../../docs/scenarios/coupon-wallet-expiry.md#live-pages) | 展示按发券记录查。同一响应共用读视图，续页校验版本和到期时间。[游标丢失或刷新后又出现已用券](../../../docs/scenarios/coupon-wallet-expiry.md#http-cursor)还要核对请求顺序，旧成功和旧错误都应忽略。下单可用额、抢券配额、离线推送送达另判。 |
 | 报价和建单差一分，或每行应付都对但券和满减归属不同 | [按行号核对两层分摊](../../../docs/scenarios/coupon-scoped-threshold.md#numeric-line-ties) | 先核对优惠预算、参与行和行号顺序。若已定稿要查实收，转[独立行账](../../../docs/scenarios/order-price-reconciliation.md#discount-audit)。按件退尾差另查[部分退款](../../../docs/scenarios/partial-refund-budget.md#zero-cash-return)。 |
+| 改券范围时两版都差一分却显示可用，或 0.29 元被读成 28 分 | [预览规则与整分校验](../../../docs/scenarios/coupon-scoped-threshold.md#scoped-preview) | 查门槛解析和逐行读配置。报价正确而建单分摊错误另查分摊明细。 |
 | 限品券门槛怎么判 | [限品优惠券](../../../docs/scenarios/coupon-scoped-threshold.md) | 先分清结算预览与提交下单。报价只算范围和金额；同库核销另有改价、防重复用券及回滚实测；区分运营改券 SPU 和改全单活动，两项验证独立，不含跨库。 |
 | 用券后实付低于报价，或整单收对了却疑似一行多记一行少记 | [核对原单价与折后行账](../../../docs/scenarios/order-price-reconciliation.md#discount-audit) | 区分单价差与每行入账差。需独立行账，不能用合计证明每行都对。只问优惠如何分摊，走[券与整单优惠](../../../docs/scenarios/coupon-scoped-threshold.md)。 |
 | 组合支付各行都对仍怕渠道记错、多笔收款分录重投、复核中途更正 | [按收款和原行查分配差](../../../docs/scenarios/order-price-reconciliation.md#payment-lines) | 比较独立计划和实际入账。只给总额不能反推。区分支付回调去重、退款额度和事后查账。 |

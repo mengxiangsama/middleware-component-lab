@@ -114,9 +114,10 @@ Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的�
 
 **发货参数热更新**：运行 [Commons Configuration 快照重载](../../labs/commons-configuration-dispatch-reload/README.md)，核对无变化、拒绝预算异常、恢复和在途批次保留旧值。
 
+<a id="coupon-toml"></a>
 ## Python tomllib
 
-金额阈值从配置直接读成 Decimal，校验整分后再生效，坏配置保留旧值。[实测：TOML 优惠券阈值](../../labs/tomllib-coupon-cent-config/README.md)。
+金额阈值从配置直接读成 Decimal，校验整分后再生效，坏配置保留旧值。[实测：TOML 优惠券阈值](../../labs/tomllib-coupon-cent-config/README.md)。同时变更适用商品时，见[限品券一次预览只读一版](../scenarios/coupon-scoped-threshold.md#scoped-preview)。
 
 ## PyYAML
 

@@ -18484,5 +18484,91 @@
         "catalog-sku-price-publication"
       ]
     }
+  },
+  {
+    "question": "限品券刚改适用商品，为什么两版都差一分的购物车却能用券？",
+    "index_cues": [
+      "限品券改范围时两版都差一分却可用"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
+  },
+  {
+    "question": "0.29 元券门槛只买了 28 分怎么也能用？",
+    "index_cues": [
+      "优惠券门槛浮点少算一分"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
+  },
+  {
+    "question": "券配置漏填最低消费，热加载把服务弄报错了怎么办？",
+    "index_cues": [
+      "券配置缺门槛热加载保留旧规则"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
+  },
+  {
+    "question": "活动改券时 SPU 列表变空了，可以按全场券算吗？",
+    "index_cues": [
+      "限品券空范围重载不能变全场"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
+  },
+  {
+    "question": "优惠券预览同版本改了门槛能直接覆盖吗？",
+    "index_cues": [
+      "优惠券预览同版异值拒绝"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
+  },
+  {
+    "question": "只用本地 TOML 能让多机同时改券并跨库核销吗？",
+    "index_cues": [
+      "本地文件实现多机跨库同步核销"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "限品券改范围时两版都差一分却可用"
+      ],
+      "scenarios": [
+        "coupon-scoped-threshold"
+      ]
+    }
   }
 ]
