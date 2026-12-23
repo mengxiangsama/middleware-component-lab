@@ -8306,3 +8306,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 在 OpenAI 托管 Linux x86_64 上运行 MySQL 和 mysqlbinlog 8.0.46。MINIMAL 修订 2 拒绝构造快照，修订 3 明确写 NULL；FULL 复原修订 2 运单 881234，实时查表只剩修订 4 的 NULL；两边均无回滚修订 5。没有实际 Canal、RocketMQ、RDS 或下游消费测试。
 - [发货 CDC 场景](scenarios/shipment-outbox-event.md#cdc-row-image)，组件数据管道反查，Skill 格式、发现正反例及 67 场景／1706 用例通过；无客户端调用。
 - 原有 JAR 基线未变，Docker 不存在、无镜像；单次测试进程已退出，独立发行包、数据文件和日志已清理。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f7db754cddd4cbc5e6a0fad778e39f24892e754c)。
+
+## 2026-12-23 21:00（北京时间，Mac）· 仓库时区规则升级后预约提前一小时撞车
+
+- [原建约入口](scenarios/dock-slot-booking.md#dock-local-time)能识别跳时和重叠，既有预约还需[对比两版规则](scenarios/dock-slot-booking.md#zone-upgrade)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b901fb44a4c3105e0f0038765ebadcf0b8668b2a)保留原 UTC 占用，分开核对当地显示和重新选时。
+- macOS 26.5 arm64、CPython 3.13.7、tzdata 2024.2 和 2025.1。[真实 IANA 2024b 与 2025a 回放](../labs/zoneinfo-dock-local-time/verify_upgrade.py)使用合成亚松森仓回执。UTC 13 点原位无冲突，当地九点变十点，重算九点却与上一辆车重叠。另验仅结束变化、回滚后零或双候选、四类错误回执、只读重跑。三种进程时区结果一致，原三项分别通过。[教程命令](../labs/zoneinfo-dock-local-time/README.md#zone-upgrade)已实跑。未联调数据库改约和司机通知。
+- Skill 格式、相关链接及 67 个场景、1712 条标注用例通过。演练五个预约换版问题，抽查回拨新约、报价暂停与抽奖记录。截图自动确认无实测依据。未安装或调用客户端。
+- 测试进程已退出，两个隔离数据包和临时目录已清理，未改系统时区或创建 Docker 资源。一次性检出待远端确认后清理。
