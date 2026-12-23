@@ -485,3 +485,5 @@ Java 应用通过 Apache MINA SSHD 连接 SFTP。连接时核验从可信渠道�
 记录测试使用的版本、源和目标连接器、启动模式、恢复位点及日志保留期。对全量加增量任务，用相同主键做插入、更新和删除，按同一同步水位核对源端与目标端。对支持恢复的任务，记录重启前后的位点、重复记录和目标最终状态。需要验证 exactly-once 时，指定一个目标和写入模式，在写入与位点确认之间中断任务，比较重放前后的最终结果。
 
 [发货 CDC 行镜像](../scenarios/shipment-outbox-event.md#cdc-row-image)：只改状态时区分缺列与显式清空；用 [MySQL 实验](../../labs/mysql-shipment-row-image/README.md)核对历史运单号是否仍具备。
+
+[Canal TCP 行镜像联调](../../labs/canal-shipment-row-image/README.md)：跟到 Java 客户端检查运单字段是否存在、是否显式为 NULL；不涵盖 MQ 转换。

@@ -31,3 +31,5 @@ bash labs/mysql-shipment-row-image/run.sh
 - [mysqlbinlog 行事件诊断输出](https://dev.mysql.com/doc/refman/8.0/en/mysqlbinlog-row-events.html)
 - [对应版本工具源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/client/mysqlbinlog.cc)
 - [实测记录](verification.md)
+
+后续验证：[Canal TCP 实际字段与 Java 消费检查](../canal-shipment-row-image/README.md)，覆盖 TCP Protobuf，不改变本页 MySQL 独立实验的验证范围。

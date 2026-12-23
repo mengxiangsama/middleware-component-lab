@@ -17893,5 +17893,19 @@
         "dock-slot-booking"
       ]
     }
+  },
+  {
+    "question": "Canal Java TCP 消费者收到发货更新，怎么用 Protobuf 判断运单号没带还是明确设成 NULL？",
+    "index_cues": [
+      "Canal Protobuf运单字段缺失和显式NULL"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/canal-shipment-row-image/README.md",
+      "labs/canal-shipment-row-image/InspectShipment.java",
+      "labs/canal-shipment-row-image/verification.md"
+    ]
   }
 ]

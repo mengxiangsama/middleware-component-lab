@@ -179,3 +179,7 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 发货状态从待交运变为已交运时，要把**当时**的运单号发给下游。能修改写入服务时优先同库 Outbox；只接 CDC 时，消费完整前后镜像并校验必需字段。缺字段不能当 NULL，更不能回查最新行去补历史。只需要维护当前状态时，才考虑基于可信旧值合并补丁。
 
 [MySQL 8.0.46 的对照复现](../../labs/mysql-shipment-row-image/README.md) · [运行入口](../../labs/mysql-shipment-row-image/run.sh) · [实测记录](../../labs/mysql-shipment-row-image/verification.md)。`MINIMAL` 丢失不变运单号及旧状态，后续显式清空仍有 NULL；`FULL` 还原原事件的运单号，当前表已清空。未验 Canal、RocketMQ 或实际下游发布。
+
+### Canal TCP 消费者怎样识别明确清空？
+
+[MySQL → Canal 1.1.8 → Java TCP 客户端联调](../../labs/canal-shipment-row-image/README.md)：`RowData` 中找不到运单字段是缺列；找到 `Column` 且 `getIsNull()` 为真才是显式清空。MINIMAL 的状态更新不能构造历史快照；FULL 交运更新在当前表已清空时仍可取回原运单。见[客户端代码](../../labs/canal-shipment-row-image/InspectShipment.java)和[核对输出](../../labs/canal-shipment-row-image/verification.md)。本次只验证 TCP Protobuf，未验 RocketMQ 消息、持久入库或重投。
