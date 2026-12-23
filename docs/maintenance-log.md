@@ -8286,3 +8286,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有流裁剪与补扫，但正文完好时误删消费者也能丢待确认引用。补齐正常退役顺序、误删可查证的业务差异和检索入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3b7d4b625d7d83f44ca1179a343406c156f8347a)。
 - 实测 OpenAI 托管 Linux x86_64、Redis 8.0.2、SQLite 3.55.0、Python 3.12.16。`python3 -B labs/redis-stream-consumer-retirement/verify.py "$SERVER" "$CLI"`：先删移除 2 个待确认引用，3 条正文仍在，lag/pending 双零、B 无回执、累计 40 件；先接管有 A/B 两条，清理旧消费者返回 0，A 去重、B 补入，累计 60 件。仅单组和合成本地库，不验生产、外部承运商或在线并发退役。
 - Skill 格式、发现正反、67 场景/1697 案例通过，无客户端模型调用。临时 Redis 停止，发行包、SQLite 及临时文件清理，JAR 基线不变，无镜像或共享缓存修改；检出远端确认后回收。
+
+## 2026-12-23 20:00（北京时间）· XLSX 长备注拆段和回读门槛
+
+- 选题：现有发货 XLSX 核对行数、长号和分表，但每单仍可能因单元格上限丢备注尾部。增加主表保留、分段和候选回读对照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0912e09382223c9deea825c01c09f2e1f73262b8)。
+- 实测 OpenAI 托管 Linux x86_64、Python 3.12.16、openpyxl 3.1.5、et-xmlfile 2.0.0。`python3 -B labs/openpyxl-shipment-note-handoff/verify.py`：直接写 32,768 个中文字符丢尾字；拆段后可重拼，表情不拆开，短备注及文本运单号不变。注入漏段阻止发布且旧文件逐字节不变。只验合成小表、openpyxl 回读和本地单发布者替换，不验 Excel GUI、业务交接或并发发布。
+- Skill 格式、发现正反、67 场景/1698 案例检查通过，未调用客户端模型。删除私有 Python 依赖和临时工作簿；JAR 基线无变化，无镜像或共享缓存修改；检出在远端核对后回收。
