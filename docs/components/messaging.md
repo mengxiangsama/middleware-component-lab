@@ -265,7 +265,7 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 Core NATS 在在线客户端之间按 subject 路由消息。请求应答包含一个应答地址，处理方可以将结果发到该地址。同一队列组让多个在线实例分担请求。调用端设定等待预算，并根据 `ErrNoResponders` 或 `ErrTimeout` 记录不同的故障信号。[请求应答](https://docs.nats.io/learn/core-nats/request-reply/) · [队列组](https://docs.nats.io/learn/core-nats/queue-groups/)
 
-运行 [Core NATS + Go 库存查询](../../labs/nats-core-request-reply/README.md)，核对队列组实际投递、退出订阅后的接手、无订阅和有订阅但无应答。需要保存消息、在恢复后继续消费时，可使用 [NATS JetStream](#nats-jetstream)。
+运行 [Core NATS + Go 库存查询](../../labs/nats-core-request-reply/README.md)，核对队列组实际投递、退出订阅后的接手、无订阅和有订阅但无应答。需要保存消息、在恢复后继续消费时，可使用 [NATS JetStream](#nats-jetstream)。查到零、缺货号或旧应答迟到时，见[商品页库存判断](../scenarios/inventory-read-availability.md#stock-reply)。
 
 ### 用 NKeys 验证库存 Worker 的连接身份
 

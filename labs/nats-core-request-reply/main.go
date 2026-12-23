@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -162,18 +163,17 @@ func connect(url, name string) (*nats.Conn, error) {
 }
 
 func requestStock(conn *nats.Conn, subject string) (stockReply, error) {
-	msg, err := conn.Request(subject, []byte(sku), requestTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	reply, err := lookup(ctx, conn, subject, sku)
 	if err != nil {
-		return stockReply{}, fmt.Errorf("look up %s: %w", sku, err)
+		return stockReply{}, err
 	}
-	var reply stockReply
-	if err := json.Unmarshal(msg.Data, &reply); err != nil {
-		return stockReply{}, fmt.Errorf("decode stock reply: %w", err)
-	}
-	if reply.SKU != sku || reply.Available != 7 || (reply.Worker != "inventory-a" && reply.Worker != "inventory-b") {
+	// These are fixture expectations only, not production stock limits.
+	if reply.Available != 7 || (reply.Worker != "inventory-a" && reply.Worker != "inventory-b") {
 		return stockReply{}, fmt.Errorf("unexpected stock reply: %+v", reply)
 	}
-	return reply, nil
+	return *reply, nil
 }
 
 func (w *worker) unsubscribe() error {

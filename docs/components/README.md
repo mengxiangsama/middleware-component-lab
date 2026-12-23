@@ -28,7 +28,7 @@
 | [NSQ](messaging.md#nsq) | 通过 topic/channel 投递、显式延迟重投和 TCP 确认。**联调实测** · [延迟重试一笔发货并继续处理下一笔](../../labs/nsq-shipment-requeue/README.md)。 |
 | [ZeroMQ](messaging.md#zeromq) | 套接字消息模式、发布订阅与主题前缀。**联调实测** · [用 XPUB 确认仓库前缀再通知](../../labs/zeromq-warehouse-subscription/README.md)。 |
 | [Core NATS 下线](messaging.md#下线前排空-java-订阅回调) | 客户端排空与应用任务是两步。**联调实测** · [Java Dispatcher 与线程池](../../labs/nats-dispatcher-drain/README.md)。 |
-| [Core NATS](messaging.md#core-nats) | Subject、请求应答和在线队列组。**联调实测** · [搭配 Go 区分库存服务无订阅者与应答超时](../../labs/nats-core-request-reply/README.md) · [用 NKeys 认证库存事件 Worker](../../labs/nats-nkey-stock-auth/README.md)。 |
+| [Core NATS](messaging.md#core-nats) | Subject、请求应答和在线队列组。**联调实测** · [搭配 Go 区分库存服务无订阅者与应答超时](../../labs/nats-core-request-reply/README.md) · [用 NKeys 认证库存事件 Worker](../../labs/nats-nkey-stock-auth/README.md)。[库存缺字段与晚到应答](../scenarios/inventory-read-availability.md#stock-reply) |
 | [NATS JetStream 逐条确认](messaging.md#共享拉取消费者按条业务确认) | 共享 durable pull 的 AckAll 与 AckExplicit。**联调实测** · [发货 Worker 确认范围](../../labs/nats-jetstream-pull-ack-scope/README.md)。 |
 | [NATS JetStream](messaging.md#nats-jetstream) | Subject 过滤、Stream 保留、持久 Consumer、ACK 和键值桶。**联调实测** · [搭配 SQLite 防止积分重复入账](../../labs/nats-jetstream-sqlite/README.md) · [搭配 Go 更新带版本的批次进度](../../labs/nats-kv-cas/README.md) · [重发同一发布 ID 的去重窗口](../../labs/nats-jetstream-publish-dedup/README.md) · [长任务 ACK 续期与完成](../../labs/nats-jetstream-ack-progress-export/README.md)。 |
 | [Mosquitto MQTT 5 保留状态](messaging.md#用保留消息提供当前仓库状态) | 新订阅快照、清空与过期。**联调实测** · [仓库大屏状态验证](../../labs/mosquitto-warehouse-retained-state/README.md)。 |

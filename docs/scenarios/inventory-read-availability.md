@@ -7,9 +7,17 @@
 | 选型条件 | 接入点及取舍 |
 | --- | --- |
 | 商品详情批量访问，慢请求挤占名额或持续 503 | [应用内隔离](#read-isolation)能区分本地繁忙和远端故障。每个进程各自统计，同一读源的 SKU 共用故障窗口。 |
+| 已用 Core NATS，库存应答缺字段或旧回复晚到 | [库存请求应答](#stock-reply)验证协议和迟到隔离，不处理读源过期。 |
 | 主要问题是 429 或 503 明确要求等待，且只需一次重试 | [JDK 等待预算](#read-budget)无需额外库。需要调用方执行等待、核算剩余时间，单独使用没有并发隔离和熔断。 |
 | 已有 NGINX 和可信备用实例，需要在主读 503 时继续查询 | [主备有界切换](#read-backup)在代理层生效。增加备用负载，代理本身无法证明库存够新。 |
 | Java 客户端和 NGINX 都会重试，或主站慢到切备时已超时 | [统一控制重发](#proxy-budget)，应用只尝试一次，代理负责切备。要单独监控主站，避免备用长期掩盖故障。 |
+
+<a id="stock-reply"></a>
+## 库存服务返回空数量或晚到的零，页面应该怎么办？
+
+已有 Core NATS 时，页面用带截止时间的请求查库存，服务端按请求自带地址应答。只接受对应货号的明确非负整数。缺货号单独展示，数量缺失、矛盾、超时或无订阅者均不报售罄。重查只能在剩余预算内发新请求。若现有库存服务直接提供 HTTP 接口，优先用[应用内隔离](#read-isolation)，无需为此增加 Broker。
+
+[应答契约和运行命令](../../labs/nats-core-request-reply/README.md#stock-reply) · [库存客户端](../../labs/nats-core-request-reply/stock.go) · [真实应答测试](../../labs/nats-core-request-reply/stock_test.go) · [队列组](../../labs/nats-core-request-reply/main.go)。进入实验目录后用本机独立服务运行 `STOCK_TEST_URL=nats://127.0.0.1:14222 go test -mod=readonly -count=1 -v .`。2026-12-24，NATS Server 2.15.3、nats.go 1.47.0，11 种异常应答未提供数量，第一次超时后迟到的零没有覆盖第二次的 7。未联调真实库存数据库或前端。
 
 <a id="read-isolation"></a>
 ## Java 调用方怎样区分繁忙、缺货与服务故障？

@@ -18570,5 +18570,91 @@
         "coupon-scoped-threshold"
       ]
     }
+  },
+  {
+    "question": "商品页通过 NATS 查库存，返回没有数量字段就该显示售罄吗？",
+    "index_cues": [
+      "库存应答漏数量不能当售罄"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nats-core-request-reply/README.md",
+      "labs/nats-core-request-reply/stock.go",
+      "labs/nats-core-request-reply/stock_test.go"
+    ]
+  },
+  {
+    "question": "库存服务回了商品不存在，是否等于这个 SKU 数量为零？",
+    "index_cues": [
+      "库存应答明确缺货号与零分开"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nats-core-request-reply/README.md",
+      "labs/nats-core-request-reply/stock.go",
+      "labs/nats-core-request-reply/stock_test.go"
+    ]
+  },
+  {
+    "question": "第一次库存查询超时，迟到的零会抢走第二次查询的结果吗？",
+    "index_cues": [
+      "库存重查时前次零应答迟到"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nats-core-request-reply/README.md",
+      "labs/nats-core-request-reply/stock.go",
+      "labs/nats-core-request-reply/stock_test.go"
+    ]
+  },
+  {
+    "question": "库存队列没人订阅还是处理太慢怎么查？",
+    "index_cues": [
+      "库存请求无订阅者和超时"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nats-core-request-reply/README.md",
+      "labs/nats-core-request-reply/stock.go",
+      "labs/nats-core-request-reply/stock_test.go"
+    ]
+  },
+  {
+    "question": "库存应答重复写了两个数量，能取最后一个吗？",
+    "index_cues": [
+      "库存应答重复数量字段"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/nats-core-request-reply/README.md",
+      "labs/nats-core-request-reply/stock.go",
+      "labs/nats-core-request-reply/stock_test.go"
+    ]
+  },
+  {
+    "question": "能仅靠应答地址证明跨区域多个库存副本读到全局最新库存吗？",
+    "index_cues": [
+      "应答地址证明跨区库存最新"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "库存应答漏数量不能当售罄"
+      ],
+      "scenarios": [
+        "inventory-read-availability"
+      ]
+    }
   }
 ]
