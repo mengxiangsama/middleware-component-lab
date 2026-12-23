@@ -18783,5 +18783,21 @@
       "labs/mysql-shipment-jdbc-batch/ShipmentBatch.java",
       "labs/mysql-shipment-jdbc-batch/verify.sh"
     ]
+  },
+  {
+    "question": "发货异步日志正文与字段不一致：正文说待发货，为什么用状态一搜却是已发货？",
+    "index_cues": [
+      "发货异步日志正文与字段不一致",
+      "Logback addKeyValue可变状态",
+      "日志排队后状态变更"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/Verify.java",
+      "labs/logback-async-key-values/verify.sh"
+    ]
   }
 ]
