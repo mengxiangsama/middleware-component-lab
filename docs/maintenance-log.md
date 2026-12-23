@@ -8376,3 +8376,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Linux x86_64，同机两台真实 MySQL 8.0.46，PyMySQL 1.1.2，GTID 原生复制。I/O 收到修订 2 但应用暂停，等待返回 1，副本 A/1，主库返回 B/2；无法确认的新版本不返回旧值。恢复后等待返回 0，先前的可重复读事务仍看到 A/1；结束该事务后看到 B/2。未验真实地址、RDS 代理或故障切主。
 - [运行和实测输出](../labs/mysql-shipment-replica/README.md) · [发货改址读方案](scenarios/shipment-address-snapshot.md#replica-revision-floor)。检测到 main 推进后安全跟进上游并复跑业务；Skill 格式、发现正反与 67 场景／1741 用例通过，无客户端调用。
 - 双 MySQL 测试进程均已退出，测试数据库、发行包、认证文件和私有依赖已清理。Docker 不存在，无镜像，JAR 基线不变。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cea79e67a50c4c9c15abf0cc506a8af36d12ed27)。
+
+## 2026-12-24 02:30（北京时间，Mac）· 跨日停机后补齐仓库对账
+
+- [对账时效与缺报](scenarios/shipment-reconciliation-freshness.md#shift-recovery)需要按班确认业务结果，原实验只验证调度次数。新增[按到期班表补扫与回执核对](../labs/apscheduler-reconciliation-coalescing/README.md#shift-recovery)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/09d9c608f64f7bfe854cbffbfa4e0f60d27bfd9e)
+- macOS 26.5 arm64、Python 3.13.7、APScheduler 3.11.3 与 SQLite 3.50.4。用固定班表模拟跨日积压，实际启动调度进程。第二条写失败后零残留，合并唤醒一次补三班，迟封后两个进程合计补一班，重启不重复。原两项调度回归通过。未验生产班表、断电和告警联调。
+- Skill 格式、链接、67 场景及 1747 条标注用例通过。演练五个补扫问题，另查运费重算和同日退款。单凭调度次数不能还原丢失的票号。未安装或调用客户端。
+- 测试进程组均已退出，临时库和依赖已清理，无 Docker 资源或 JAR 创建。一次性检出待推送核实后清理。
