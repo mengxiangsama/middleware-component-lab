@@ -8196,3 +8196,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 环境与命令：OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、PyMySQL 1.1.2、MySQL 8.0.46／InnoDB；运行 `sh labs/mysql-shipment-shift-coverage/verify.sh --missing-runs`，无参模式回归通过。
 - 结果：同库对照的总欠／最长／当前是 4／2／2，旧班补成 3／2／2，最近一班补成 2／1／0。零值成功不算缺报，休班不切段，夹在中间的未到期班阻止确认连续，别仓与无到期窗口分别核对。只验当前可见集合、合成排班，未验真实截止账、值班通知和窗口外历史。Skill 格式、发现及 67 场景／1654 用例通过，未调用客户端模型。
 - 清理：隔离 MySQL、发行包及驱动均已回收，无新 JAR/镜像，不动共享 Maven 缓存。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/437bddf862478f9c51e4db4a50a753cfada7dde2)。
+
+## 2026-12-23 13:00（北京时间）· Maven 归档慢传与截断
+
+- 选题：已有 [CI 运行](https://github.com/mengxiangsama/middleware-component-lab/actions/runs/51234755317/job/158256486343) 在 Central 三次 429 后，归档返回 200 但 30 秒只收到 9,151,946 / 9,278,421 字节，未运行 Java Verify。同步时最新 main 的另一次运行成功，仍需处理这个间歇失败路径。
+- 改动：保留 Central 有限重试和固定 SHA-256，归档改为单次最多 65 秒。场景与 Skill 能检索区分 HTTP 200/ZIP 完整/测试开始。发布 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/88d4eb9095179293113303d59bbf42159c3af73e)。
+- 实测：OpenAI 托管云电脑 Debian 13.7 x86_64、JDK 21.0.13.1、Python 3.12.16、curl 8.14.1。官方 Maven 3.9.11 ZIP 匹配固定摘要，`python3 -B labs/maven-wrapper-bootstrap/verify_ci.py "$ZIP"` 通过：回环发半个包后停 32 秒仍下载完成，真实 Maven 启动；截断 HTTP 200、坏包、单次归档 429 都不输出安装路径。`verify.py "$ZIP"` 的 Wrapper 冷热启动与小 POM 对照通过；未跑全仓 Java Verify，未测 GitHub 到归档的实际网络。
+- Skill：格式校验、原生发现正反对照、67 场景/1655 案例索引通过；本轮没有客户端模型调用。测试目录和下载 ZIP 已移除，JAR 基线无变化；云电脑没有 Docker，未拉取镜像或清共享 Maven 缓存。此次检出在远端核对后回收。
