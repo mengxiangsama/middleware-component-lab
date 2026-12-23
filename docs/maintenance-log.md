@@ -8299,3 +8299,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、CPython 3.13.7、RapidFuzz 3.14.7。[回环实测](../labs/rapidfuzz-card-catalog-gate/verify_tags.py)两种顺序让旧字典分别把 98765 挂到裸卡和 PSA10。新入口均返回零条。纠正后 007 裸卡 12345，7 PSA10 98765，同内容重发和重读稳定。三次含优化模式一致，原六项和行情页回归通过。[命令和范围](../labs/rapidfuzz-card-catalog-gate/README.md#tag-conflict)。输入为合成数据，未验真实评级、生产源或写库。
 - Skill 格式、相关链接、67 个场景及 1704 条标注用例通过。演练五个标签问题并抽查目录别名、整款撤价和抽奖记录。照片鉴真无对应方案，未安装或调用客户端。
 - 测试进程及回环服务均退出，已清理隔离依赖、临时构建缓存和程序，未创建 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-23 21:00（北京时间）· 发货 CDC 行镜像
+
+- 选题：现有发货 CDC 验证了事务与位点，但没有验证状态变更能否重建历史运单快照。补齐缺列与显式 NULL、写入会话配置和 Outbox 备选；连接器的输出字段仍须单独联调。
+- 在 OpenAI 托管 Linux x86_64 上运行 MySQL 和 mysqlbinlog 8.0.46。MINIMAL 修订 2 拒绝构造快照，修订 3 明确写 NULL；FULL 复原修订 2 运单 881234，实时查表只剩修订 4 的 NULL；两边均无回滚修订 5。没有实际 Canal、RocketMQ、RDS 或下游消费测试。
+- [发货 CDC 场景](scenarios/shipment-outbox-event.md#cdc-row-image)，组件数据管道反查，Skill 格式、发现正反例及 67 场景／1706 用例通过；无客户端调用。
+- 原有 JAR 基线未变，Docker 不存在、无镜像；单次测试进程已退出，独立发行包、数据文件和日志已清理。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f7db754cddd4cbc5e6a0fad778e39f24892e754c)。
