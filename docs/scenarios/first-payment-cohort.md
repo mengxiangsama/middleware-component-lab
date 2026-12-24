@@ -21,6 +21,13 @@
 
 运行 `sh labs/mysql-first-payment-backfill/verify.sh`，查看 [实测结果](../../labs/mysql-first-payment-backfill/README.md#实测结果)。未接 Quick BI、实际支付渠道或生产数据；何时把退款、改单视为更正须先确定业务规则。
 
+<a id="first-product-tie"></a>
+## 全站新增按首笔品类拆分，商城和抽赏同刻付款归谁？
+
+看各产品首次转化时，保留原有品类首付指标，允许同一人同时出现。看全站新增构成时，在封批后的 DuckDB 日报用[归属 SQL](../../labs/duckdb-first-payment-scopes/first_product.sql)。按人比较全历史的付款瞬间，同品类并列只计一次，跨品类并列单列待核。抽赏、商城、待核相加要等于全站新增。补录或作废会改变日期和归属，重新核对新旧日期及零值。
+
+[运行命令和三批证据](../../labs/duckdb-first-payment-scopes/README.md#first-product-tie) · [对账断言](../../labs/duckdb-first-payment-scopes/verify_first_product.py)。2026-12-24 DuckDB 1.4.4 实测同刻、相差一微秒、跨日补录、作废和旧批重读。源记录丢失的时间精度无法靠报表恢复。
+
 <a id="incremental-impact"></a>
 
 ## 多人并发补录，怎样知道旧哪天和新哪天要重算？

@@ -10,7 +10,31 @@
 sh labs/duckdb-first-payment-scopes/verify.sh
 ```
 
-脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)、[会员合并与拆回](#identity-history)、[作废目标核对](#void-keys)和[逐笔更正付款归属](#payment-owner)，六组共用 [report.sql](report.sql)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
+脚本在隔离目录安装 DuckDB，先执行[原口径断言](verify.py)，再执行[撤销前后按批次复核](#void-as-of)、[注册日更正](#signup-history)、[会员合并与拆回](#identity-history)、[作废目标核对](#void-keys)和[逐笔更正付款归属](#payment-owner)，六组共用 [report.sql](report.sql)。最后验证[新增付费互斥拆分](#first-product-tie)。退出时清理临时库和依赖，无需连接生产库或 Quick BI。
+
+<a id="first-product-tie"></a>
+## 商城和抽赏首付相加有五人，全站为什么只有三人？
+
+[场景与选型](../../docs/scenarios/first-payment-cohort.md#first-product-tie)。两个品类各算首次时，同一个人能贡献两次。若要解释全站新增来自哪里，按**全站第一刻**拆分，每人只占一格。只有同刻跨品类者进待核，保留在总数里。同天有先后仍归先发生的品类。
+
+在离线报表任务封批后，用同一连接、批号和北京日期区间调用 [replay.first_products](replay.py) 和原 report。沿用 [history.sql](history.sql) 的两品类约束和单写者封批规则。[归属 SQL](first_product.sql) 先按该批的有效付款和统一身份取完整历史，按人保留最早时间的全部记录，再数不同品类。只在最后裁剪日期。订单号和导入顺序不能证明支付先后。
+
+在仓库根目录执行上方 verify.sh，核对[独立断言](verify_first_product.py)末段。每组依次为全站新增、仅抽赏、仅商城、跨品类待核。每日后三项之和须等于第一项，且第一项须与原报表一致。
+
+```text
+batch=1 Nov30=(0, 0, 0, 0) Dec01=(3, 1, 1, 1)
+batch=2 Nov30=(1, 0, 1, 0) Dec01=(2, 1, 1, 0)
+batch=3 Nov30=(0, 0, 0, 0) Dec01=(3, 2, 1, 0)
+DuckDB 1.4.4 first product split and replay OK
+```
+
+- 12 月 1 日零点，A 两类并列，B 两笔商城只占一人，C 抽赏早于商城 1 微秒。原报表抽赏首付 2 人、商城首付 3 人。
+- 补入 A 早 1 微秒的商城付款后，A 移至 11 月 30 日。只查 12 月也不能把 A 算回来。
+- 经核实作废补入的付款和 A 零点的商城付款，A 回到 12 月 1 日抽赏，11 月 30 日须覆盖为零。按原批号重读第一版结果不变。
+
+2026-12-24 在 macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4 内存库实测。失败按同批重查，未知批号或空区间拒绝。修正后按新批重算受影响的新旧日期，含零行，避免累加重试。时间精度不足时保留待核，须另取渠道凭据。未验真实渠道取证、并发发布和 BI 刷新。新增品类时同步扩展约束与分桶断言。
+
+[并列排名](https://duckdb.org/docs/1.4/sql/functions/window_functions.html) · [分组示例](https://duckdb.org/docs/1.4/sql/functions/aggregates.html) · [版本源码](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/src/function/window/window_rank_function.cpp)
 
 ## 在哪里接入
 

@@ -19809,5 +19809,63 @@
         "catalog-sku-price-publication"
       ]
     }
+  },
+  {
+    "question": "同一会员同时首次支付商城和抽赏，新增归谁？",
+    "index_cues": [
+      "商城抽赏同刻首付归谁"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/first_product.sql",
+      "labs/duckdb-first-payment-scopes/verify_first_product.py"
+    ]
+  },
+  {
+    "question": "分品类新增相加比全站大，怎么拆才对账？",
+    "index_cues": [
+      "按首笔品类互斥拆分新增付费"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/first_product.sql",
+      "labs/duckdb-first-payment-scopes/verify_first_product.py"
+    ]
+  },
+  {
+    "question": "补进昨天更早一笔商城支付，今天首付并列数要改吗？",
+    "index_cues": [
+      "补录后首付并列跨日重算"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/first_product.sql",
+      "labs/duckdb-first-payment-scopes/verify_first_product.py"
+    ]
+  },
+  {
+    "question": "只有同秒时间戳没有别的记录，能查支付真实先后吗？",
+    "index_cues": [
+      "仅凭相同时间戳还原真实支付先后"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "按首笔品类互斥拆分新增付费"
+      ],
+      "scenarios": [
+        "first-payment-cohort"
+      ]
+    }
   }
 ]

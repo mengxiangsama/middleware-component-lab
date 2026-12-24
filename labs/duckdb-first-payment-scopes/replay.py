@@ -244,11 +244,24 @@ def batch_before(db, cutoff):
     return number
 
 
-def report(db, number, start, end):
-    """Use Beijing dates [start, end). Never fall back to the latest batch."""
+FIRST_PRODUCTS = Path(__file__).with_name("first_product.sql").read_text(encoding="utf-8")
+
+
+def _check_report_range(db, number, start, end):
     require_batch(number)
     if start >= end:
         raise ValueError("empty date range")
     if not db.execute("SELECT 1 FROM sealed_batch WHERE batch_no = ?", [number]).fetchone():
         raise ValueError("unknown batch")
+
+
+def report(db, number, start, end):
+    """Use Beijing dates [start, end). Never fall back to the latest batch."""
+    _check_report_range(db, number, start, end)
     return db.execute(DAILY, [number, number, start, end, start, end]).fetchall()
+
+
+def first_products(db, number, start, end):
+    """Partition first_overall by product, keeping cross-product ties pending."""
+    _check_report_range(db, number, start, end)
+    return db.execute(FIRST_PRODUCTS, [number, number, start, end]).fetchall()
