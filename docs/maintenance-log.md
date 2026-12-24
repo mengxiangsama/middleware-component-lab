@@ -8550,3 +8550,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。原脚本回归通过，两次独立联调均复现实时离线、迟到订阅仍在线。保留遗嘱后均离线，正常停机先发布维护状态后两端均为维护。关闭本地 TCP，未测硬件、网络黑洞、快速重连或 broker 重启。
 - Skill 格式及链接通过，目录校验覆盖 72 个场景、1818 条标注用例。重开监控、遗嘱与快照冲突、计划停机均命中，单份快照不能还原历史。未安装或调用客户端。
 - 临时 broker、构建产物与隔离依赖已清理，检出待核实远端后回收。
+
+## 2026-12-24 14:00（北京时间）｜发货表重发保留原件
+
+- 选题：已有 Java 库存回执、HTTP 重试预算、发货表接收和入库教程，缺按同一批次重发时，客户端请求体是不是原表的验证。对照 [JDK 21 官方 API（含示例）](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpRequest.BodyPublishers.html) 和 [OpenJDK RequestPublishers 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.net.http/share/classes/jdk/internal/net/http/RequestPublishers.java)；新增组件反向入口、场景和 Skill 检索。
+- 云端实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，仓库根两次运行 `sh labs/jdk-http-shipment-upload-replay/verify.sh`，实际本地 HTTP/1.1。登记东仓 000042 两件后故意回 503，再显式发送同一请求：共用旧流发了 0 字节，重新开同名可写文件发了同为 41 字节的西仓 000088，两组均 409 且不覆盖；对固定原件重开流、固定字节数组各返回 200 和原回执，四组分别只登记一次。校验 72 个场景、1819 个标注检索用例，Skill 发现有无路径通过，未调用模型。
+- 范围与清理：合成小 CSV、回环 HTTP、单进程内存回执；不涉及真实仓库、生产库、网络丢包、代理、JDK 自动重试、对象存储、XLSX 或并发。结束后清除本轮 CSV 和运行目录，停止本轮回环服务；JAR 清单与开始一致，Docker 不可用且未下载镜像，不碰共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b949eee856f8f913d8f8f35ff4dc098a370e1ba8)。
