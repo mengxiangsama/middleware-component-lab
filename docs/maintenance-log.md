@@ -8453,3 +8453,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64，真实 NGINX 1.28.0（使用官方源码临时编译）和 CPython 3.12.16 回环源站；`sh labs/nginx-catalog-cache-vary/verify.sh` 校验配置、运行请求和核对精确字节。
 - 直连时 gzip 与原文均正确；缺 Vary 时先 gzip 后 identity 的暖缓存把 gzip 以 HTTP 200 交给原文客户端。两种源站响应都声明 `Vary: Accept-Encoding` 后，不论先 gzip 或先原文，均各自先 MISS 后 HIT，只回源一次，准确保留 SKU 000021、000038，合计 7 件。未联调 CDN、鉴权、范围请求和生产数据。
 - Skill 格式、发现正反、69 场景与 1777 条目录模拟通过，未调用真实 Skill 客户端。停止本次 NGINX 与回环源站，删除缓存、编译源码、二进制与日志；无 JAR、Docker 或镜像改动，仓库 JAR 基线不变，未触碰共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3c20ed4944bcfe039681f2a3a382d398a49697c7)。
+
+## 2026-12-24 08:00（北京时间，Mac）· 商品标题按字面搜索与导出
+
+- [商品搜索](scenarios/product-title-search.md#literal-export)已有子串查询，但导出固定按短语匹配。同一批商品会混入 C# 教材或漏掉中文片段。现在两端能共用字面模式，默认保留原短语行为。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0f0cb9794f400eeafa82bbc3438eca63bc60b21a) · [命令和证据](../labs/sqlite-fts5-product-index/README.md#literal-export)。
+- macOS 26.5 arm64、Python 3.13.7，SQLite 3.50.4 和 3.51.3 实测 C++ 从五条缩到两条，超限拒绝整份，改名后新旧批次分开。3.51.3 原版本、供稿方、切换和 WAL 导出回归通过。未验证跨机续传或大表性能。
+- 合并远端新增场景后，Skill 格式、链接、69 场景和 1781 条标注用例通过。演练字面命中、中文漏行和超限拒绝，跨机续传无实证。另查运费重算和同日退款。未安装或调用客户端。
+- 临时库、源码、编译目录和测试进程已清理，未创建 Docker 资源或 JAR。检出待推送核实后回收。
