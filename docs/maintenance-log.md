@@ -8570,3 +8570,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。修复前回环 HTTP 实测误收会员 0 分，修复后预置档位不发请求，错档回包被拒，显式公开档返回 1050 分。竞态检测 10 次及 vet 通过，含并发合并与取消回归。未验证真实鉴权与代理。
 - Skill 格式、链接和目录检查通过，覆盖 72 个场景、1827 条标注用例。按预置会员档、旧查价接口错档和重复档位均命中，不能按报价授予资格。未安装或调用客户端。
 - 测试服务已退出，隔离的 Go 依赖与构建缓存已清理，检出待远端确认后回收。
+
+## 2026-12-24 15:00（北京时间）｜支付通知键的字节上限
+
+- 选题：已有区分大小写的字节键实测、运费 IGNORE 错额对照，缺字节键因 INSERT IGNORE 转成另一个合法通知号的业务回归。查阅 [MySQL 二进制字段](https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html)、[INSERT 语法和示例](https://dev.mysql.com/doc/refman/8.0/en/insert.html)及 [8.0.46 字段源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/field.cc)。补组件入口、场景和 Skill 用例。
+- 实测：托管 Debian 13 x86_64、CPython 3.12、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB，回环 TCP/TLS，`sh labs/mysql-notification-key-width/verify.sh`。严格会话下 INSERT IGNORE 把 9 字节键截成合法的 8 字节键（1265，插入 1 行），让后来合法通知变成 1062 警告且 0 行；库仍为 T-WRONG。普通严格 INSERT 对超宽报 1406 且空表；入口按字节拒绝，合法通知入箱 T-RIGHT，按完整键区分重投、异交易冲突和另一商户同号。72 个场景和 1828 个标注用例、两组发现控制通过，未调用模型。合入独立报价提交后重新校验目录，运行例程的三个对象哈希不变。
+- 范围与清理：合成收件表，未联调真实渠道、验签、支付处理、JDBC、并发或历史迁移。临时实例停止，数据目录、下载和运行目录已删，JAR 基线未变，Docker 不可用且没有镜像，未动共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/633cbff733bf4b657cbc49756c221bc3e0d1ef6a)。
