@@ -41,6 +41,13 @@
 
 [接入及输出](../../labs/lmdb-warehouse-price-generation/README.md#offline-release) · [导入器](../../labs/lmdb-warehouse-price-generation/publish.h) · [并发和重传](../../labs/lmdb-warehouse-price-generation/verify_release.c) · [原快照示例](../../labs/lmdb-warehouse-price-generation/verify.c)。获取 LMDB 0.9.36 源码后执行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。2026-12-24 本机实测 v11 残留键冲突时仍读 v10，两线程导入 v12 和 v13 后重开读 v13。仅验证两个固定货号，未联调中央发布服务。
 
+<a id="missing-active"></a>
+## 仓库离线价格明细仍在，为什么重启后又接受了旧包？
+
+如果当前版指针丢失，把终端当作新库会放过从未写入本机的低版本。LMDB 导入器在同一写事务中检查专用价库，缺指针且非空时停止导入。暂停新计价，按独立批准清单核对全部明细后再恢复指针。整库回档仍需外部版本依据。
+
+2026-12-24 本机实测 LMDB 0.9.36。运行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。删除指针后 v8、v14 都被拒绝，v13 明细未变。按测试清单恢复并重开后，v8 被拒、v13 重放、v14 生效。未验证真实审批或断电。[命令和验证](../../labs/lmdb-warehouse-price-generation/README.md#missing-active) · [导入器](../../labs/lmdb-warehouse-price-generation/publish.h) · [恢复断言](../../labs/lmdb-warehouse-price-generation/verify_release.c)
+
 <a id="price-cache"></a>
 ## 商城刚改价，清完推荐页缓存怎么又变成了未定价？
 

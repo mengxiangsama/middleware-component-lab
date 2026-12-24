@@ -19751,5 +19751,63 @@
         "warehouse-quota-reload"
       ]
     }
+  },
+  {
+    "question": "仓库离线价表明细都在，当前生效版号没了，旧价包会覆盖吗？",
+    "index_cues": [
+      "离线价表明细仍在生效标记丢失"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "终端重启找不到生效价表，怎样判断是首次装机还是缺指针？",
+    "index_cues": [
+      "终端价库缺指针误作新库"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "仓库补回价格版本标记后，怎样核对旧包不会再回退？",
+    "index_cues": [
+      "补回仓库生效价版后重验迟到旧包"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c"
+    ]
+  },
+  {
+    "question": "离线终端价格库和指针全部回档，外部没有记录，能仅凭本地找回上次批准的最新价格吗？",
+    "index_cues": [
+      "单凭完整旧价库推断丢失的最新批准价"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "终端价库缺指针误作新库"
+      ],
+      "scenarios": [
+        "catalog-sku-price-publication"
+      ]
+    }
   }
 ]

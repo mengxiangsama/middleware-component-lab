@@ -68,4 +68,26 @@ two writers v12/v13; reopened v13 1199,1899; late v12 refused
 
 旧读事务一直看到 v9 的 1299 和 2099 分。v10 提交后，同版交换行序不重写，只有 B 改价也会判冲突。预置 v11 的 B 为 777 分，写入 A 后遇到 B 冲突，核实 A 不存在、B 未动、当前仍是 v10。随后 v12 与 v13 各在线程中提交，允许 v12 先成功或被拒绝，重开后必须为 v13。没有要求两种线程顺序都出现。
 
-验收范围限于本地整版导入。没有验证真实下载、签发来源、断电、磁盘耗尽、历史清理或中心结算。新库没有 `active` 时按首次导入处理，无法凭本地数据识别整库回退或指针丢失。参考 [LMDB API](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h) 和[官方写入示例](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/mtest.c)。
+验收范围限于本地整版导入。没有验证真实下载、签发来源、断电、磁盘耗尽、历史清理或中心结算。原测试未覆盖丢失指针，见[非空库缺标记](#missing-active)。参考 [LMDB API](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h) 和[官方写入示例](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/mtest.c)。
+
+<a id="missing-active"></a>
+## 终端明细还在，生效价版丢了，可以按新库导入吗？
+
+[离线仓库计价](../../docs/scenarios/catalog-sku-price-publication.md#missing-active)在 v13 生效后丢失 `active`。旧逻辑把找不到指针当成版本 0，一个本机从没存过的 v8 因而可以生效。即使每条记录都禁止覆盖，也挡不住写入此前不存在的键。
+
+**建议怎么用？** 价表使用专用数据库。在[导入器](publish.h)同一写事务内，读不到 active 才调用 [mdb_stat](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/mdb.c)。只有 `ms_entries == 0` 才允许初始化。非空且缺标记时返回 `MDB_NOTFOUND` 并中止写入，不使用决策值。该返回码也可能来自同版缺少明细，排查时分别核对指针和明细。
+
+- 拒绝新增计价和自动导入，保留现场。不能以最高键、最后收到的包或任一完整旧版推断批准版本。
+- 暂停其他写入，取得独立可信的当前批次和全量价格。固定双货号的[恢复演练](verify_release.c)用已知 v13 清单，在写事务内核对指针仍缺失及两项价格，才用 `MDB_NOOVERWRITE` 写回指针。无批准依据或金额不符就停止。此处是测试夹具，不提供自动修库工具。
+- 重开后先复核同版和迟到包，再恢复正常发布。若整库清空或连同指针一起回档，只看本地条数无法识别，仍需独立的版本下限。混有其他业务键的库不能套用空库判断。
+
+### 运行与结果
+
+2026-12-24，macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36（官方标签 028f61b）。按上方步骤获取源码，从仓库根执行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。旧代码对照实测 v8 生效而 v13 明细仍在。修复后两次独立运行均输出以下结果。
+
+```text
+missing active: v8 and v14 blocked; v13 rows intact
+verified repair: reopened v13, v8 stale, v13 replay, v14 activated
+```
+
+首次空库导入、写冲突回滚、双线程发布和快照回归通过。仅在临时库主动删除一个键，未模拟掉电、磁盘损坏或真实审批服务。

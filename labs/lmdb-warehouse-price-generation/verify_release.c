@@ -111,5 +111,48 @@ int main(int argc, char **argv) {
     mdb_txn_abort(snapshot);
     mdb_env_close(env);
     puts("two writers v12/v13; reopened v13 1199,1899; late v12 refused");
+    open_catalog(argv[1]);
+    // Simulate a lost pointer in a copy that still has complete price rows.
+    MDB_val active = bytes("active");
+    REQUIRE(!mdb_txn_begin(env, NULL, 0, &txn));
+    REQUIRE(!mdb_del(txn, db, &active, NULL));
+    REQUIRE(!mdb_txn_commit(txn));
+    mdb_env_close(env);
+    open_catalog(argv[1]);
+
+    // Neither an unseen old package nor a new arrival proves the approved version.
+    REQUIRE(publish(env, db, 8, first, 2, &result) == MDB_NOTFOUND);
+    REQUIRE(publish(env, db, 14, next, 2, &result) == MDB_NOTFOUND);
+    snapshot = reader();
+    expect(snapshot, "active", NULL);
+    expect(snapshot, "v8/SKU-A", NULL);
+    expect(snapshot, "v8/SKU-B", NULL);
+    expect(snapshot, "v14/SKU-A", NULL);
+    expect(snapshot, "v14/SKU-B", NULL);
+    expect(snapshot, "v13/SKU-A", "1199");
+    expect(snapshot, "v13/SKU-B", "1899");
+    mdb_txn_abort(snapshot);
+    puts("missing active: v8 and v14 blocked; v13 rows intact");
+
+    // Lab-only offline repair: the independent fixture approves exactly these two prices.
+    REQUIRE(!mdb_txn_begin(env, NULL, 0, &txn));
+    expect(txn, "active", NULL);
+    expect(txn, "v13/SKU-A", "1199");
+    expect(txn, "v13/SKU-B", "1899");
+    MDB_val approved = bytes("v13");
+    REQUIRE(!mdb_put(txn, db, &active, &approved, MDB_NOOVERWRITE));
+    REQUIRE(!mdb_txn_commit(txn));
+    mdb_env_close(env);
+    open_catalog(argv[1]);
+    REQUIRE(send_batch(8, first, 2) == STALE);
+    REQUIRE(send_batch(13, next, 2) == REPLAY);
+    REQUIRE(send_batch(14, first, 2) == ACTIVATED);
+    snapshot = reader();
+    expect(snapshot, "active", "v14");
+    expect(snapshot, "v14/SKU-A", "1299");
+    expect(snapshot, "v14/SKU-B", "2099");
+    mdb_txn_abort(snapshot);
+    mdb_env_close(env);
+    puts("verified repair: reopened v13, v8 stale, v13 replay, v14 activated");
     return 0;
 }

@@ -23,6 +23,12 @@ static int current_version(MDB_txn *txn, MDB_dbi db, uint32_t *version) {
     MDB_val key = bytes("active"), value;
     int rc = mdb_get(txn, db, &key, &value);
     if (rc == MDB_NOTFOUND) {
+        // Only an empty dedicated catalog can bootstrap. A missing pointer
+        // with retained rows must not reset the version floor.
+        MDB_stat stat;
+        rc = mdb_stat(txn, db, &stat);
+        if (rc) return rc;
+        if (stat.ms_entries != 0) return MDB_NOTFOUND;
         *version = 0;
         return 0;
     }
