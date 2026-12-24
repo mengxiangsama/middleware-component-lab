@@ -8467,3 +8467,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1、RocketMQ 5.3.4 真 NameServer、Broker 和 Remoting，单队列。官方包 SHA512 校验通过。`python3 -B labs/rocketmq-consumer-start/verify.py <解压目录> --tag-widen` 和不带选项的原 FIRST/LAST 回归均通过。
 - 原组收到 A1/A2，Broker 进度为 3，已越过 B1 的位置 1；关闭全部旧实例再加 Tag，收到 B2/A3，进度 5。隔离只读组仍收到 B1/B2，原组不回退。全为合成事件，不写账本或发积分；未测云版 ONS/gRPC、混合订阅或多队列。
 - `git diff --cached --check`、Skill 格式、发现正反与 69 场景 / 1782 条目录模拟通过；未调用实际 Skill 客户端。本轮两个试验实例、各自数据、日志和证书均已清理；删除官方测试包及 161 个 JAR。无 Docker 镜像或全局清理，仓库 JAR 基线不变，未触及共享依赖缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca1c69572bc2c199ccf3f17a1f92f595a3f506bd)。
+
+## 2026-12-24 09:00（北京时间，Mac）· 运费整数分原文核对
+
+- [单票账单](scenarios/shipment-reconciliation-freshness.md#freight-cents)旧入口将 900.4 分读成 900，合计 2400 分照样通过。现在先查两侧表头、非空批和金额文本，再核对账户与运单。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/419cb2f376d2c81ce5c821d316ca07c317d6d8e6) · [命令和输出](../labs/duckdb-freight-positional-join/README.md#freight-cents)。
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.5.0，实际临时 CSV。拒绝七种金额、改列名、换序及双空批。更正后复算东仓 1500、西仓 900。普通与优化模式各通过新增 3 项、原逐票 2 项和费用行 7 项。未接承运商，未验证输入封存、实际金额单位和发布。
+- 保留远端 RocketMQ 更新，重新检查 Skill 格式、链接、69 场景和 1786 条标注用例通过。演练小数分、单位列和空批，抽查运费重算及同日退款。未安装或调用客户端。
+- 已清理临时 CSV、DuckDB 依赖与测试目录，未创建 Docker 资源或 JAR。一次性检出待远端确认后清理。
