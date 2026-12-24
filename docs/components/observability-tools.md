@@ -36,7 +36,7 @@ VictoriaMetrics 汇集多个实例的指标样本，可接在 Prometheus 的 `re
 
 ## Prometheus Python Client
 
-多进程应用可通过 mmap 共享指标样本，为退出的 Worker 清除 livesum Gauge，同时保留 Counter。运行 [发货 Worker 多进程抓取](../../labs/prometheus-python-multiprocess-workers/README.md)，对照退出钩子前后以及新目录没有样本时的结果。
+多进程应用可通过 mmap 共享指标样本，为退出的 Worker 清除 livesum Gauge，同时保留 Counter。运行 [发货 Worker 多进程抓取](../../labs/prometheus-python-multiprocess-workers/README.md)，对照退出钩子前后以及新目录没有样本时的结果。 [发货进程中断与未分类请求](../scenarios/shipment-success-ratio.md#worker-exit)。
 
 ## Prometheus Pushgateway
 

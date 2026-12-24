@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 两个发货进程分别成功 98/98、1/2。看板显示 75% 说明把进程等权平均了。昨天显示 99%，今天跳到 100%，还得确认报错的那个进程和它的失败计数都在。即使抓取一直返回 200，也可能只剩成功计数。
 
-**建议怎么使用？** 先确认要算的是发货请求成功率还是最终发货成功的订单占比。下表都按尝试次数统计。值班看板有可信实例名单时先检查采集覆盖。出现过 NaN、无穷大或负数时，先[核对窗口内的计数值](#counter-values)。若失败计数仍有样本却不再增长，且能单独统计完成次数，使用第三种方案。若可能漏登或刚缩容，优先查第四种方案。若同一台 Prometheus 抓多个集群，先检查[同名进程是否被混用](#cluster-ratio)。需要整仓合计时还要[核实应参与的集群](#rollup)。集群数正确但可能漏掉其中一台进程时，再查[独立在岗记录](#duty)。没有独立名单依据时只作趋势参考，单独核对发货流水。
+**建议怎么使用？** 先确认要算的是发货请求成功率还是最终发货成功的订单占比。下表都按尝试次数统计。若 Python 发货服务刚换过 Worker，先查[异常退出与未分类请求](#worker-exit)。值班看板有可信实例名单时先检查采集覆盖。出现过 NaN、无穷大或负数时，先[核对窗口内的计数值](#counter-values)。若失败计数仍有样本却不再增长，且能单独统计完成次数，使用第三种方案。若可能漏登或刚缩容，优先查第四种方案。若同一台 Prometheus 抓多个集群，先检查[同名进程是否被混用](#cluster-ratio)。需要整仓合计时还要[核实应参与的集群](#rollup)。集群数正确但可能漏掉其中一台进程时，再查[独立在岗记录](#duty)。没有独立名单依据时只作趋势参考，单独核对发货流水。
 
 | 条件 | 推荐与取舍 | 验收信号 |
 | --- | --- | --- |
@@ -123,3 +123,13 @@ python3 -B labs/prometheus-shipment-ratio-coverage/verify_rollup.py
 - 2 分钟覆盖检查使用 Prometheus 和 promtool 3.16.0。2026-12-19 同台 Mac 实测[规则与本地 HTTP 抓取](../../labs/prometheus-shipment-ratio-coverage/README.md)。漏采与冻结实验使用合成计数和固定名单。名单实验改变合成名单内容，并通过文件服务发现加入和移除抓取目标。均未接真实承运商、伸缩控制面、看板或通知。参考[官方记录规则实践](https://prometheus.io/docs/practices/rules/)和[维护记录](../maintenance-log.md)。
 
 如果要查调用耗时和 250 毫秒达标率，看[发货调用 P95](shipment-latency-slo.md)。如果要查每天的对账任务有没有漏跑，看[发货对账结果时效](shipment-reconciliation-freshness.md)。订单服务少一台却没告警，看[订单服务监控](order-service-monitoring.md)。
+
+<a id="worker-exit"></a>
+
+## Gunicorn 换了发货进程，为什么在途还有一条？
+
+单实例共用一个指标端点时，建议在[主进程退出钩子](../../labs/prometheus-python-multiprocess-workers/worker_hooks.py)中登记死亡 Worker，用 [livesum 和独立开始计数](../../labs/prometheus-python-multiprocess-workers/shipment_app.py)区分陈旧在途与中断请求。若是抓取目标本身消失，应查实例名单和覆盖。不要用汇总指标判断某笔订单能否重发。
+
+2026-12-24 在 Gunicorn 27.0.1 和 prometheus-client 0.23.1 实测，替换进程接管后在途从错误的 1 变为 0，但两次开始只有一次成功、零次明确失败。此时 100% 仅描述已分类请求。另一次明确失败后，三次尝试仍有一次待核实。限本机 HTTP 和进程生命周期，未接实际发货。
+
+[依赖与命令](../../labs/prometheus-python-multiprocess-workers/README.md#worker-exit) · [异常退出对照](../../labs/prometheus-python-multiprocess-workers/verify_restart.py) · [双进程基础验证](../../labs/prometheus-python-multiprocess-workers/verify.py)

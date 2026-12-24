@@ -19077,5 +19077,66 @@
       "labs/mysql-coupon-scope/json-scope-index.sql",
       "labs/mysql-coupon-scope/json_scope_index.py"
     ]
+  },
+  {
+    "question": "发货 Gunicorn 重启一个 Worker 后为什么在途还剩一条？",
+    "index_cues": [
+      "发货进程退出在途不降"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-python-multiprocess-workers/README.md",
+      "labs/prometheus-python-multiprocess-workers/shipment_app.py",
+      "labs/prometheus-python-multiprocess-workers/worker_hooks.py",
+      "labs/prometheus-python-multiprocess-workers/verify_restart.py"
+    ]
+  },
+  {
+    "question": "发货请求断开但成功率仍为百分之百，怎么核查？",
+    "index_cues": [
+      "发货断连后成功率仍满分"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-python-multiprocess-workers/README.md",
+      "labs/prometheus-python-multiprocess-workers/shipment_app.py",
+      "labs/prometheus-python-multiprocess-workers/worker_hooks.py",
+      "labs/prometheus-python-multiprocess-workers/verify_restart.py"
+    ]
+  },
+  {
+    "question": "发货 Worker 退出后要删掉旧进程的所有计数吗？",
+    "index_cues": [
+      "替换发货进程保留累计量"
+    ],
+    "scenarios": [
+      "shipment-success-ratio"
+    ],
+    "evidence": [
+      "labs/prometheus-python-multiprocess-workers/README.md",
+      "labs/prometheus-python-multiprocess-workers/shipment_app.py",
+      "labs/prometheus-python-multiprocess-workers/worker_hooks.py",
+      "labs/prometheus-python-multiprocess-workers/verify_restart.py"
+    ]
+  },
+  {
+    "question": "只看 Gunicorn 的在途和成功计数，能确认哪一票已被承运商受理吗？",
+    "index_cues": [
+      "仅凭进程指标认定承运商已受理"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货断连后成功率仍满分"
+      ],
+      "scenarios": [
+        "shipment-success-ratio"
+      ]
+    }
   }
 ]
