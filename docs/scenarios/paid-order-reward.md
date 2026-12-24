@@ -99,3 +99,11 @@
 ## 新 RocketMQ 组配了 LAST，为什么还是收到旧的支付单？
 
 在本机 RocketMQ 5.3.4 Remoting 下，新组可能拿到 Broker 返回的 0，LAST 也读到队列中的旧支付单。在线发放先核对服务允许的开始范围，补历史用隔离的对账组；已有组改 FIRST 不会覆盖已存位点。[实测、接入和可用边界](../../labs/rocketmq-consumer-start/README.md) · [客户端与 Broker 位点核对](../../labs/rocketmq-consumer-start/StartOffsets.java)。未连接真实支付、积分落库或云版 RocketMQ。
+
+<a id="rocketmq-tag-widen"></a>
+
+## RocketMQ 原消费组加了 Tag，为什么旧补录支付还是没有发积分？
+
+**扩大订阅不是补读历史。** 若在线组已经提交了某队列的进度，新增 Tag 只改变接下来哪些消息能被这一组看到。先查缺的是历史还是新消息；历史用独立只读组或支付账本对账，按原业务事件号核实漏发项，不把对账直接变成发奖。消除旧订阅与新订阅混跑后，核对每条队列的新事件。
+
+[配置、运行和边界](../../labs/rocketmq-consumer-start/README.md#same-group-tag-widen) · [真实 Broker 核对代码](../../labs/rocketmq-consumer-start/StartOffsets.java) · [运行脚本](../../labs/rocketmq-consumer-start/verify.py)。RocketMQ 5.3.4 Remoting 实测：原组位点越过 B1 后，扩大 Tag 只收到新 B2、A3；独立核账组仍读到 B1、B2。未连接云实例、生产账本或重置任何位点。

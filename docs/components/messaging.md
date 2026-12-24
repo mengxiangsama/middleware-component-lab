@@ -194,6 +194,10 @@ Broker 5.5.0 默认开启时间轮，粒度为 1 秒，最多可定时到 Broker
 
 使用上述版本，按 [仓库事务消息实验](../../README.md#run-locally) 启动 Java 应用和 Compose，分别发送 `COMMIT`、`ROLLBACK`、`UNKNOWN` 请求。用订单 ID 关联 HTTP 查询和日志，核对已提交订单被消费、回滚订单查询返回 404、未知结果经回查确认提交后再消费。
 
+### 扩大同组 Tag 与历史补查
+
+[RocketMQ 原组扩大 Tag 不补旧单](../scenarios/paid-order-reward.md#rocketmq-tag-widen)：原组继续接新事件，保留的旧消息由隔离核账组验证，不改在线位点。
+
 ## Apache Kafka
 
 - **适用与代价**｜适合多个独立消费者需要长时间读取同一事件流，或需要处理积压和历史回放的场景。Topic 由多个分区组成，各 Consumer Group 独立保存进度，常规消费组以分区分配并发。分区规划、热点键、重平衡和保留存储需要评估。 [Kafka 设计](https://kafka.apache.org/43/design/design/)

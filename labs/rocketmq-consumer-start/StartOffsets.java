@@ -35,6 +35,10 @@ class StartOffsets {
         final List<String> seen = new CopyOnWriteArrayList<>();
         final List<String> liveEffects = new CopyOnWriteArrayList<>();
         Receiver(String names, String group, ConsumeFromWhere mode, String instance, long floor) throws Exception {
+            this(names, group, mode, instance, floor, "PAID");
+        }
+        Receiver(String names, String group, ConsumeFromWhere mode, String instance, long floor, String tags)
+                throws Exception {
             consumer = new DefaultMQPushConsumer(group);
             consumer.setNamesrvAddr(names);
             consumer.setInstanceName(instance);
@@ -43,7 +47,7 @@ class StartOffsets {
             consumer.setConsumeThreadMin(1);
             consumer.setConsumeThreadMax(1);
             consumer.setConsumeMessageBatchMaxSize(1);
-            consumer.subscribe(TOPIC, "PAID");
+            consumer.subscribe(TOPIC, tags);
             consumer.registerMessageListener((MessageListenerOrderly) (messages, ctx) -> {
                 for (var message : messages) {
                     String id = new String(message.getBody(), StandardCharsets.UTF_8);
@@ -78,7 +82,11 @@ class StartOffsets {
     }
 
     static void send(DefaultMQProducer producer, String id, long expectedOffset) throws Exception {
-        var message = new Message(TOPIC, "PAID", id, id.getBytes(StandardCharsets.UTF_8));
+        send(producer, "PAID", id, expectedOffset);
+    }
+
+    static void send(DefaultMQProducer producer, String tag, String id, long expectedOffset) throws Exception {
+        var message = new Message(TOPIC, tag, id, id.getBytes(StandardCharsets.UTF_8));
         var sent = producer.send(message, 3500);
         require(sent.getSendStatus() == SendStatus.SEND_OK && sent.getQueueOffset() == expectedOffset,
                 "unexpected send " + sent);
@@ -107,6 +115,10 @@ class StartOffsets {
         try {
             admin.createAndUpdateTopicConfig("127.0.0.1:" + args[1], new TopicConfig(TOPIC, 1, 1, 6));
             producer.start();
+            if (args.length == 3 && args[2].equals("--tag-widen")) {
+                checkTagWiden(names, admin, producer);
+                return;
+            }
             send(producer, "ORDER-OLD-A", 0);
             send(producer, "ORDER-OLD-B", 1);
             var queues = producer.fetchPublishMessageQueues(TOPIC);
@@ -140,6 +152,38 @@ class StartOffsets {
         } finally {
             producer.shutdown();
             admin.shutdown();
+        }
+    }
+
+    static void checkTagWiden(String names, DefaultMQAdminExt admin, DefaultMQProducer producer) throws Exception {
+        var first = ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET;
+        var queues = producer.fetchPublishMessageQueues(TOPIC);
+        require(queues.size() == 1 && queues.get(0).getQueueId() == 0, "need one queue");
+        var queue = queues.getFirst();
+        // A/B represent two approved payment sources. Listeners only collect synthetic IDs.
+        try (var aOnly = new Receiver(names, LIVE, first, "tag-a", 0, "PAID")) {
+            aOnly.assigned(queue);
+            send(producer, "PAID", "A1", 0);
+            send(producer, "RECOVERED", "B1", 1);
+            send(producer, "PAID", "A2", 2);
+            aOnly.see("A2", List.of("A1", "A2"));
+            offset(admin, LIVE, queue, 3);
+            System.out.println("Offsets Tags before widening: [A1, A2]; broker next=3 passed B1 at 1");
+        }
+        try (var widened = new Receiver(names, LIVE, first, "tag-ab", 0, "PAID || RECOVERED")) {
+            widened.assigned(queue);
+            send(producer, "RECOVERED", "B2", 3);
+            send(producer, "PAID", "A3", 4);
+            widened.see("A3", List.of("B2", "A3"));
+            offset(admin, LIVE, queue, 5);
+            System.out.println("Offsets Same group widened: [B2, A3]; broker next=5; no B1");
+        }
+        // A separate, non-mutating lab listener proves B1 is still retained, not expired.
+        try (var shadow = new Receiver(names, REBUILD, first, "tag-b-check", 0, "RECOVERED")) {
+            shadow.assigned(queue);
+            shadow.see("B2", List.of("B1", "B2"));
+            offset(admin, LIVE, queue, 5);
+            System.out.println("Offsets Separate read-only group: [B1, B2]; original group still next=5");
         }
     }
 }

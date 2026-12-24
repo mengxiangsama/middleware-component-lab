@@ -18873,5 +18873,20 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "RocketMQ原组扩大Tag不补旧单？以前过滤掉的补录支付现在要补积分，怎么确认那条消息还在？",
+    "index_cues": [
+      "RocketMQ原组扩大Tag不补旧单",
+      "已有消费位点越过被过滤支付"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/rocketmq-consumer-start/README.md",
+      "labs/rocketmq-consumer-start/StartOffsets.java",
+      "labs/rocketmq-consumer-start/verify.py"
+    ]
   }
 ]

@@ -31,3 +31,27 @@ Offsets NEW LAST: [ORDER-OLD-A, ORDER-OLD-B, ORDER-LIVE-C]; live gate [ORDER-LIV
 Offsets NEW FIRST: [ORDER-OLD-A, ORDER-OLD-B, ORDER-LIVE-C]; broker next=3
 Offsets EXISTING then FIRST: [ORDER-LIVE-D]; live next=4, rebuild next=3
 ```
+
+<a id="same-group-tag-widen"></a>
+
+## 老消费组扩大 Tag 后，为什么仍没收到旧的补录订单？
+
+**解决什么问题？** 支付积分组原来只订阅 `PAID`，后来也要接 `RECOVERED`（补录成功的支付）。这只能扩大位点之后的可见范围，不会让老组补读此前被过滤、且已被提交位点跨过的订单。历史订单可能仍在队列，并未过期。
+
+**怎么使用？** 用 `org.apache.rocketmq:rocketmq-client:5.3.4` 的 Remoting 客户端时，在启动前为同一个 Topic 配 `consumer.subscribe(topic, "PAID || RECOVERED")`。更新前确认老组和每条队列的进度，切换时避免同一组里同时跑不同订阅表达式。在线组核对新订单持续进入；需要补历史时，另建无业务副作用的对账组，核对实际读取范围及保留期，再与支付和奖励账本按稳定事件号比对。不要直接重置在线组位点，也不要让对账订阅直接发积分。已经过保留期就从业务账本回查。
+
+同上依赖和隔离环境，执行：
+
+```sh
+python3 -B labs/rocketmq-consumer-start/verify.py /absolute/path/to/rocketmq-all-5.3.4-bin-release --tag-widen
+```
+
+| 阶段 | 一条合成队列上的结果 |
+| --- | --- |
+| 第一阶段发 A1(PAID)、B1(RECOVERED)、A2(PAID) | 原组只收到 A1、A2；Broker 确认其下一位点为 3，已越过 B1 的 1 |
+| 完全停止旧实例，保留原组名，改订阅再发 B2(RECOVERED)、A3(PAID) | 原组只收到 B2、A3，位点到 5，没有补读 B1 |
+| 独立只读核账组订阅 RECOVERED，验证实际起点 | 收到 B1、B2；原组位点仍为 5，证明 B1 没有消失 |
+
+[Java 示例和断言](StartOffsets.java)只把 ID 写到内存。2026-12-24 北京时间 09:00，OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、RocketMQ 5.3.4，本地单 Broker、单 Queue、Remoting 有序监听。独立组首次起点以实测为准。未测多队列、混合订阅的滚动更新、阿里云 ONS/gRPC、真实补发或账本写入。
+
+参考 [RocketMQ 消息过滤](https://rocketmq.apache.org/docs/featureBehavior/07messagefilter/)、[5.3.4 客户端拉取与位点](https://github.com/apache/rocketmq/blob/rocketmq-all-5.3.4/client/src/main/java/org/apache/rocketmq/client/impl/consumer/DefaultMQPushConsumerImpl.java)、[5.3.4 Broker 位点实现](https://github.com/apache/rocketmq/blob/rocketmq-all-5.3.4/broker/src/main/java/org/apache/rocketmq/broker/offset/ConsumerOffsetManager.java)及[阿里云订阅一致性指导](https://help.aliyun.com/zh/apsaramq-for-rocketmq/troubleshooting-of-inconsistent-subscription-relationships-in-rocketmq)。

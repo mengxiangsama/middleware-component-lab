@@ -1,4 +1,4 @@
-"""Run an isolated real RocketMQ broker with a new topic and three consumer starts."""
+"""Run an isolated real RocketMQ broker for startup-offset or tag-widening checks."""
 import importlib.util
 from pathlib import Path
 import signal
@@ -14,9 +14,12 @@ signal.signal(signal.SIGTERM, broker.interrupted)
 
 
 def exercise(root, common, cp, env, names, bp):
+    mode = sys.argv[2:]
+    if mode not in ([], ["--tag-widen"]):
+        raise ValueError("only --tag-widen is supported")
     with (root/"consumer-test.log").open("w+") as log:
         try:
-            subprocess.run(common + ["-cp", cp, str(HERE/"StartOffsets.java"), names, str(bp)],
+            subprocess.run(common + ["-cp", cp, str(HERE/"StartOffsets.java"), names, str(bp)] + mode,
                            cwd=root, env=env, check=True, timeout=75, stdout=log, stderr=log)
         except BaseException:
             log.seek(0)
