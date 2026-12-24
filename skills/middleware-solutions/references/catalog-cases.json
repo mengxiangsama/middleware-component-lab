@@ -18946,5 +18946,63 @@
         "shipment-reconciliation-freshness"
       ]
     }
+  },
+  {
+    "question": "领券活动刚停，另一位运营保存旧文案又开放了怎么办？",
+    "index_cues": [
+      "领券停领后旧稿重开"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/memcached-coupon-expiry/README.md",
+      "labs/memcached-coupon-expiry/campaign.py",
+      "labs/memcached-coupon-expiry/verify_publish.py"
+    ]
+  },
+  {
+    "question": "领券活动已重新开放，之前停领的响应丢了，再试会再停一次吗？",
+    "index_cues": [
+      "重开后重试历史停领"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/memcached-coupon-expiry/README.md",
+      "labs/memcached-coupon-expiry/campaign.py",
+      "labs/memcached-coupon-expiry/verify_publish.py"
+    ]
+  },
+  {
+    "question": "领券活动停领提交被读锁挡住，怎么确认没留半张回执？",
+    "index_cues": [
+      "停领提交繁忙回滚"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/memcached-coupon-expiry/README.md",
+      "labs/memcached-coupon-expiry/campaign.py",
+      "labs/memcached-coupon-expiry/verify_publish.py"
+    ]
+  },
+  {
+    "question": "跨机多主能保证紧急停领总赢过改稿吗？",
+    "index_cues": [
+      "多主跨机强制停领优先"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "重开后重试历史停领"
+      ],
+      "scenarios": [
+        "coupon-claim-quota"
+      ]
+    }
   }
 ]

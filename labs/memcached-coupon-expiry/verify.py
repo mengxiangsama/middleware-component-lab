@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from verify_campaign import verify_campaign
+from verify_publish import verify_publish
 
 if sys.version_info < (3, 11) or sqlite3.sqlite_version_info < (3, 38):
     raise SystemExit("use Python 3.11+ with SQLite 3.38+")
@@ -124,6 +125,8 @@ with tempfile.TemporaryDirectory(prefix="memcached-ttl-socket-") as run:
                 assert line(wire) == "rule" and line(wire) == "END"
                 print(f"PASS Memcached {info['version']}: 30-day TTL={at_boundary}; "
                       f"30d+1 and relative 45d miss after STORED; absolute 45d TTL={absolute}")
+                print(f"verified local Memcached pid={proc.pid} port={port}")
+                verify_publish(Path(run) / "publish.db", TermsCache(wire))
                 verify_campaign(Path(run) / "campaign.db", TermsCache(wire))
         finally:
             if proc.poll() is None:

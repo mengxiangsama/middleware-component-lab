@@ -73,6 +73,14 @@
 
 从仓库根运行 `sh labs/mysql-coupon-claim-quota/verify.sh --tail`。见[依赖与逐项证据](../../labs/mysql-coupon-claim-quota/README.md#consent-tail)和[争锁、断连及查账](../../labs/mysql-coupon-claim-quota/verify_tail.py)。2026-12-23 在 macOS arm64 联调 MySQL 8.0.46 和 RoaringBitmap 1.6.29。末号 2 先提交时旧批被阻止，补齐后会员 12 只从批次 23 发一张。会员 13 先发后收到新末号，原券保留。会员 17 等锁过期被拒，刷新后提交前断连未扣额。活动 6 最终两张券和两条核对记录。使用合成授权输入，未接真实授权中心。
 
+<a id="publish-review"></a>
+
+## 一人停领，另一人保存旧文案，为什么活动又开了？
+
+先查活动表。若旧稿把开放状态写回，删 Memcached 无法解决。单机 SQLite 后台建议发布时校验审批所见版本，更新与成功回执一起提交。抢写失败重新审批，提交繁忙可原请求重试，旧成功回执只证明历史结果。需要总量约束再看[配额事务](#lifecycle-global-quota)。
+
+2026-12-24，Memcached 1.6.46 与 SQLite 3.50.4 联调。停领 v2 后旧稿被拒，缓存 v1 仍在但不能领。重审开放 v3 后重试停领返回历史 v2，仍只有一张 v3 券。未验证跨机或强制停领优先。[命令与证据](../../labs/memcached-coupon-expiry/README.md#publish-review) · [发布事务](../../labs/memcached-coupon-expiry/campaign.py) · [双连接验证](../../labs/memcached-coupon-expiry/verify_publish.py)
+
 <a id="campaign-cache"></a>
 ## 活动缓存写成功却读不到，提前停领后旧页面还能领吗？
 
