@@ -8616,3 +8616,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。修复前复现回退，修复后两轮均拒绝 v8 和 v14，按固定清单核价恢复 v13 后重开，旧包拒绝、同版重放、新版生效。快照、双写者及回滚回归通过。未验证中央审批或整库回档。
 - Skill 格式与链接检查通过，72 个场景和 1846 条标注用例。明细仍在、误作新库、修复后重验均命中，无依据推断最新批准价未获支持。未安装或调用客户端。
 - 测试库、程序和依赖源码已清理。检出待远端确认后回收。
+
+## 2026-12-24 20:00（北京时间，Mac）· 全站新增按首笔品类对账
+
+- 同一人可以贡献两次品类首次，不能直接相加。为[首次付费统计](scenarios/first-payment-cohort.md#first-product-tie)增加互斥拆分，保留跨品类并列待核。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f2a4c137e85cbeacea0945f7b1b30d4566fa3efa) · [命令与输出](../labs/duckdb-first-payment-scopes/README.md#first-product-tie)
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。独立跑两次并通过完整实验脚本。抽赏首付 2 人、商城首付 3 人，全站 3 人拆为抽赏、商城、待核各 1 人。补录、作废、旧批重读均对账。未接真实渠道或 BI。
+- Skill 格式、链接、72 场景及 1850 条标注用例通过。演练同刻归属、互斥拆分与跨日补录，相同时间戳不足以证明真实先后。抽查运费与退款。未安装或调用客户端。
+- 测试进程已退出，隔离依赖与临时目录已清理，未创建 Docker 资源。一次性检出待远端确认后回收。
