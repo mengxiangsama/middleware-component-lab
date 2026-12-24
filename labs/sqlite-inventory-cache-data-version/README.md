@@ -67,3 +67,30 @@ deleted=missing, restored=0, reopened=9 PASS
 关闭导出游标后，共用连接也读到 8。把库存改成 99 但不提交，再回滚，独立看板两次都读到 8。删除后连续两次返回缺行，补回 0 后能读到 0。关掉看板、写入 9、重连后读到 9。
 
 参考 [版本信号](https://www.sqlite.org/pragma.html#pragma_data_version)、[隐式事务](https://www.sqlite.org/lang_transaction.html)、[Python 连接](https://docs.python.org/3.13/library/sqlite3.html)、[官方测试](https://raw.githubusercontent.com/sqlite/sqlite/master/test/dataversion1.test)。
+
+<a id="sqlite-stock-switch"></a>
+## 门店切换了库存快照，看板怎么仍有四件？
+
+[库存展示选型](../../docs/scenarios/stock-display-out-of-order.md#sqlite-stock-switch)。同库补货可用前面的版本信号。若门店定期收到完整库存文件，发布程序把 current 软链接从 A 指向 B，A 本身没有新提交。一直轮询 A 就会错过 B 的零库存。
+
+1. 使用受信任的本地目录和支持符号链接的文件系统。发布者先生成独立、完整、已关闭的 SQLite 文件，每版用不同路径，核对后在同目录创建临时链接，再用 os.replace 切换链接。单发布者负责切换，保留仍可能被读的旧版。不要替换打开的数据库文件，也不要只复制活动 WAL 库的主文件。
+2. 看板按逻辑路径创建 [StockWatcher](watcher.py)，例如 `StockWatcher("current")`，不要预先解析链接。单线程每轮 poll 开头解析目标，目标不变沿用原连接。目标改变就只读打开新库，首次查询成功才换连接与缓存。读完用 close 释放。解析后才发生的切换留到下一轮发现。
+3. 本例中数量 0 表示确实售罄，None 表示缺行。路径异常或 SQLite 查询失败应显示不可用并告警，不能回显旧数或补零。修正链接后再 poll。回切已知旧版也会生效，防止错误降版须由发布方另行核验版本。看板不能替代下单扣库存。
+
+在仓库根目录用带 sqlite3 的 Python 3.9+ 跑[切库断言](verify_replace.py)，无外部服务。另跑上面两个命令回归固定文件和导出游标。
+
+```sh
+python3 -B labs/sqlite-inventory-cache-data-version/verify_replace.py
+```
+
+2026-12-24，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。旧实现输出 `a=4 switched_to_b=4`，零库存断言失败。修复后两次独立执行均输出：
+
+```text
+a=4 switched_to_b=0
+missing=unavailable bad_schema=unavailable
+restored=9 rollback=4 SQLite 3.50.4 PASS
+```
+
+B 重读仍为 0。断链不创建空库，缺表抛错。原看板切到 C 读到 9，再切回 A 读到 4。仅验证临时本地文件、单发布者与单线程顺序切换。未覆盖同路径覆盖、远程文件系统、并发发布、断电恢复、数据内容验真或版本审批。
+
+[只读 URI](https://www.sqlite.org/uri.html) · [连接内版本](https://www.sqlite.org/pragma.html#pragma_data_version) · [文件名与打开连接](https://www.sqlite.org/howtocorrupt.html) · [官方用例](https://raw.githubusercontent.com/sqlite/sqlite/master/test/dataversion1.test) · [链接解析](https://docs.python.org/3.13/library/pathlib.html)

@@ -24,6 +24,13 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 **如果下架消息一直没到**：不能只防乱序，旧热键会继续显示可售。用[固定过期后回主库](../../labs/mysql-redis-stock-view/README.md#missed-delist)，Redis 命中与异步库存更新都不延期。真实 TTL 到期后，旧消息不建键，下一次回填才见到下架。此项不证明真实 Broker 无漏发或任何生产延迟上界，不能替代交易校验。
 
+<a id="sqlite-stock-switch"></a>
+## 门店库存快照已经换库，看板仍显示旧数
+
+先区分原库提交和整份文件切换。同一 SQLite 文件内补货可用下方专用读连接。若本地发布者用软链接切换到另一份完整库存，旧库的版本信号无法代表新库。把链接路径传给[看板轮询器](../../labs/sqlite-inventory-cache-data-version/watcher.py)，每轮解析目标，变化时重建只读连接和缓存。每版必须有独立文件名。断链或缺表显示不可用，修正链接再轮询。
+
+[接入与输出](../../labs/sqlite-inventory-cache-data-version/README.md#sqlite-stock-switch) · [切库和恢复断言](../../labs/sqlite-inventory-cache-data-version/verify_replace.py)。2026-12-24 SQLite 3.50.4 实测 4 件切到 0 件、断链、缺表、恢复到 9 件和回切。未验多发布者或防降版，不能代替下单时的权威库存校验。
+
 <a id="sqlite-reader"></a>
 ## 门店导出盘点表时，看板为什么一直是旧库存？
 

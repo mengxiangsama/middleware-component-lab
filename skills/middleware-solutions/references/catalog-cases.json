@@ -19925,5 +19925,63 @@
         "shipment-file-import"
       ]
     }
+  },
+  {
+    "question": "门店库存快照已切到新库，看板怎么还显示旧数量？",
+    "index_cues": [
+      "库存快照切库后看板不刷新"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_replace.py"
+    ]
+  },
+  {
+    "question": "库存看板的软链接指向不存在的文件，可以显示售罄吗？",
+    "index_cues": [
+      "库存快照断链不能当零库存"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_replace.py"
+    ]
+  },
+  {
+    "question": "离线库存库缺表，修复后需要重启看板吗？",
+    "index_cues": [
+      "库存看板切换坏库后恢复"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/watcher.py",
+      "labs/sqlite-inventory-cache-data-version/verify_replace.py"
+    ]
+  },
+  {
+    "question": "门店两个发布者并行改库存软链接，能自动拒绝旧快照覆盖新快照吗？",
+    "index_cues": [
+      "门店并发发布库存软链接自动防降版"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "库存快照断链不能当零库存"
+      ],
+      "scenarios": [
+        "stock-display-out-of-order"
+      ]
+    }
   }
 ]

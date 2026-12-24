@@ -216,7 +216,7 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 业务 ID 在应用入口先验证文本，再绑定入库；不要把列亲和性当作接收类型校验。[实测：SQLite 文本运单号](../../labs/sqlite-strict-any-shipment-identity/README.md)。 旧库已丢前导零时，见[依据原件恢复文本身份和包裹归属](../scenarios/shipment-file-import.md#legacy-tracking-text-recovery)。
 
-库存读缓存可用固定连接的 `data_version` 感知外部提交。运行 [SQLite 库存缓存](../../labs/sqlite-inventory-cache-data-version/README.md)，确认标记取值顺序及本连接写入需要单独刷新。[盘点导出时看板仍读旧数](../scenarios/stock-display-out-of-order.md#sqlite-reader)时，分离导出和轮询连接。
+库存读缓存可用固定连接的 `data_version` 感知外部提交。运行 [SQLite 库存缓存](../../labs/sqlite-inventory-cache-data-version/README.md)，确认标记取值顺序及本连接写入需要单独刷新。[盘点导出时看板仍读旧数](../scenarios/stock-display-out-of-order.md#sqlite-reader)时，分离导出和轮询连接。 若发布方更换文件，见[库存快照切库](../scenarios/stock-display-out-of-order.md#sqlite-stock-switch)。
 
 SQLite 将关系数据存入本地文件。适合单机工具、门店应用和本机任务。Java 通过 Xerial SQLite JDBC 打开文件，多个连接共享同一数据库。启用 WAL 后，读事务可以保留自己的快照，同时一个写事务仍能提交。[Xerial JDBC](https://github.com/xerial/sqlite-jdbc) · [SQLite WAL](https://www.sqlite.org/wal.html)
 
