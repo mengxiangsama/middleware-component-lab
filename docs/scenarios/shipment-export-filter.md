@@ -102,3 +102,11 @@
 Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完整。先在目标目录暂存，用 ZipFile 再打开，并按独立清单核对成员清单和内容，通过才原子换版。已有 Python 链路可复用[成员核对](../../labs/python-zip-shipment-members/README.md)；需要端到端确认下载的是原成品时还应按[原对象整份核对](#pinned-download)比对可信摘要。
 
 [接入与命令](../../labs/jdk-shipment-zip-directory/README.md) · [Java 校验断言](../../labs/jdk-shipment-zip-directory/Verify.java)。2026-12-21 OpenJDK 21 Linux 实测：两张 CSV 可流式读取但 ZIP 缺中央目录，另测多交和金额更改均保留旧版；仅合格归档换到 900/400 分。无实际 HTTP、掉电或并发发布验证。
+
+<a id="sqlite-published-read-version"></a>
+
+## 发货报表已经切到第 8 版，下载为什么还是第 7 版运单？
+
+**固定请求使用的 SQLite 快照。** 先把新报告建成单独文件并逐票校验，只切报告指针，不覆盖正在读取的数据库。每个导出请求只查一次指针，使用该版本的只读连接直到完成；不能拿最新指针给旧连接的结果贴版本。旧文件至少保留到旧请求全部结束。
+
+[接入与运行](../../labs/sqlite-shipment-snapshot-switch/README.md) · [实测代码](../../labs/sqlite-shipment-snapshot-switch/verify.py)。SQLite 3.55.0 双连接实测：旧读 7/000042，新读 8/000088，都是 200 分；等量错单的新候选被拒，8 继续可下载。仅验证单机文件与读连接，不含真实 API 或故障后持久化。

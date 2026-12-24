@@ -19138,5 +19138,19 @@
         "shipment-success-ratio"
       ]
     }
+  },
+  {
+    "question": "SQLite发货报表切版连接仍旧，为什么下载出现新版本号配旧运单？",
+    "index_cues": [
+      "SQLite发货报表切版连接仍旧",
+      "新版本号配旧运单"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-snapshot-switch/README.md",
+      "labs/sqlite-shipment-snapshot-switch/verify.py"
+    ]
   }
 ]
