@@ -147,3 +147,12 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 **建议怎么使用？** 切换前暂停旧写入和核查消费，使用 SQLite Online Backup 生成独立候选，再按计划的商户和截止批次用[独立权威清单](#order-manifest-upgrade)逐单验收。旧备份和旧清单互相对得上也不能覆盖新状态。失败留原库，不自动补款或释放库存。
 
 [接入与复现](../../labs/sqlite-closed-payment-reconciliation/README.md#wal-handoff) · [实测代码](../../labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py)。SQLite 3.55.0 实测主文件漏已提交订单且结构检查通过；备份保留已付与新单、不含未提交记录，通过核对后只升级候选。只验单机合成数据。
+
+<a id="notification-key-width"></a>
+## 通知号已经用了 VARBINARY，为什么还会把另一条当成重投？
+
+**字节比较正确，不代表入库字节就没有被改。** 合成例中 `NOTICE01X` 超过 8 字节，严格会话里的 `INSERT IGNORE` 仍把它截成 `NOTICE01` 写入，后来合法的 `NOTICE01` 反被拒为重复。不能用受影响行数判断是否入库了原号。
+
+入口按渠道合同校验编码后的长度，确保列容纳所有合法字节；使用严格会话和普通 `INSERT`。只对真实唯一键冲突按完整原键读回并比对内容，冲突不以重投回执掩盖。碰到旧库有截断历史，先对照权威原通知；扩列不会补回被吞掉的号。
+
+[MySQL 实测与命令](../../labs/mysql-notification-key-width/README.md) · [警告、原键及交易对应关系断言](../../labs/mysql-notification-key-width/check.py)。合成收件箱，不涉及生产支付或退款。

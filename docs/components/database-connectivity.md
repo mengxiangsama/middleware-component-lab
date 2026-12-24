@@ -302,6 +302,8 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## MySQL InnoDB
 
+[支付通知号超宽与原键误占](../scenarios/payment-notify-idempotency.md#notification-key-width)：严格会话下 INSERT IGNORE 仍可能写入截断键；[真实 MySQL 对照](../../labs/mysql-notification-key-width/README.md)比较普通写入与入库前字节校验。
+
 [订单即时加列遇到元数据锁](../../labs/mysql-instant-ddl-metadata-lock/README.md)：核对后到查询排队、迁移超时后恢复和旧 SQL 兼容。
 
 [抽赏实收与渠道待归因](../../labs/mysql-first-payment-attribution/README.md)：按付款事实保留已知实收，区分缺维表和明确排除，独立核对首次抽赏日金额。

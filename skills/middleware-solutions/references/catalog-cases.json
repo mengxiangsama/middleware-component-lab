@@ -19538,5 +19538,18 @@
         "box-list-price-view"
       ]
     }
+  },
+  {
+    "question": "支付通知号用 VARBINARY 还是被判重，INSERT IGNORE 会把超长原号截成另一个号吗？",
+    "index_cues": [
+      "通知号超宽被截断占用合法原键"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/mysql-notification-key-width/README.md",
+      "labs/mysql-notification-key-width/check.py"
+    ]
   }
 ]
