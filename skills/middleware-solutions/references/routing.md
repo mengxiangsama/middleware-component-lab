@@ -298,6 +298,7 @@
 | 指定卸货位检修、宽车找不到相邻位、司机误撤检修单 | [工单和车辆按物理位置互斥](../../../docs/scenarios/dock-slot-booking.md#bay-maintenance) | 固定编号和可用组合看[布局](../../../docs/scenarios/dock-slot-booking.md#fixed-bays)。只有整段位置可用才能接车，未联动真实门禁。 |
 | 司机首次预约可选多个台、首选检修转备选、同号换优先级 | [新预约按偏好择台](../../../docs/scenarios/dock-slot-booking.md#preferred-docks) | 同库固定布局，首选无合规组合或被占才看下一台，锁超时回滚。已约改派要用原单。未覆盖封排后跨台自动迁移和候补补位。 |
 | 宽车跨台改派、换不成保原位、调回后旧取消 | [固定车位换到指定月台](../../../docs/scenarios/dock-slot-booking.md#bay-transfer) | 同库、原时段、原宽度。回执只证明当时结果。两车换时间看[同台互换](../../../docs/scenarios/dock-slot-booking.md#atomic-swap)，不指定物理位置看[共享容量](../../../docs/scenarios/dock-slot-booking.md#shared-capacity)。 |
+| 撤销已获确认但流里仅有发货，两个主题共用运单号 | [跨主题发布撞号](../../../docs/scenarios/shipment-outbox-event.md#subject-collision) | 先读回确认序号。两条都在流里时改查消费过滤和入账判重。 |
 | 发货事件已发但没标记，或消费后没 ACK | [发货 Outbox](../../../docs/scenarios/shipment-outbox-event.md) | 如果问题是旧 Worker 被接管后迟到回执，查[发货租约](../../../docs/scenarios/shipment-task-lease-recovery.md)；不要把两边的确认含义混起来。 |
 | 发货批量补扫反复主键冲突、旧回执数量对不上、正常票也过不去 | [本库回执逐票核对](../../../docs/scenarios/shipment-outbox-event.md#postgres-batch-review) | 先区分回执已存在、[通知被合并](../../../docs/scenarios/shipment-outbox-event.md#postgres-notify-batch)和外部接单结果未知。本库回执不能证明快递公司已收单。 |
 | 已投递的发货提醒被 Redis 裁剪，pending 归零却未发货 | [任务表补扫](../../../docs/scenarios/shipment-task-lease-recovery.md) | 清理悬空 ID 不是业务确认；补扫到期 READY 用原任务号，执行中的任务走租约，外部结果不明走原引用查单。 |

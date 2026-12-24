@@ -126,7 +126,7 @@ func run(ctx context.Context, address string) error {
 		return err
 	}
 	fmt.Println("After window expiry, original message ID returned duplicate=false, sequence=3; actual stream contains 3 messages.")
-	return nil
+	return verifyScope(ctx, js)
 }
 
 func publishWithoutReceivingAck(address string, message event) error {

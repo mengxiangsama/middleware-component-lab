@@ -14,7 +14,7 @@
 
 1. 为 `shipments.dispatched` 创建 Stream，在 `StreamConfig.Duplicates` 配置去重窗口。实验设为 5 秒，方便观察到期。接入项目时按发布重试的最长时间和事件量评估窗口。[Stream 配置说明](https://docs.nats.io/learn/jetstream/your-first-stream)
 2. 第一次发布时保存事件 ID，例如 `shipment-dispatched:SHP-1042`。调用 `js.Publish(ctx, subject, body, jetstream.WithMsgID(eventID))`，Go 客户端设置 `Nats-Msg-Id`。确认超时后，使用刚才保存的 ID 和内容再次发布。[Go 发布接口](https://github.com/nats-io/nats.go/blob/v1.49.0/jetstream/publish.go) · [JetStream 消息头](https://docs.nats.io/reference/jetstream/api/headers/)
-3. `PubAck` 确认消息已存入 Stream。`Duplicate=true` 时，确认里带的是原来的 Stream 序号。超过窗口重发可能得到新的序号，因此下游用业务 ID 判重，并在业务事务提交后再发送消费确认。[JetStream 发布与消费确认](https://docs.nats.io/learn/jetstream/publishing#stored-versus-delivered)
+3. `PubAck` 返回写入结果。`Duplicate=true` 时，确认里带的是原来的 Stream 序号，不能据此断言新主题或新正文已保存。超过窗口重发可能得到新的序号，因此下游按独立事件 ID 判重，并在业务事务提交后再发送消费确认。[JetStream 发布与消费确认](https://docs.nats.io/learn/jetstream/publishing#stored-versus-delivered)
 
 ## 怎么运行和验证
 
@@ -34,3 +34,23 @@ NATS_SERVER=/path/to/nats-server sh labs/nats-jetstream-publish-dedup/verify.sh
 | 等窗口过后再发送原 `SHP-1042` | `Duplicate=false`，序号 `3`。Stream 内共 3 条，序号 `1` 与 `3` 是相同发货事件。 |
 
 2026-12-03 在 macOS 26.5 ARM64、Go 1.24.2、nats.go 1.49.0 和 NATS Server 2.15.3 上实测，以上结果全部通过。[nats.go 1.49.0 官方发布](https://github.com/nats-io/nats.go/releases/tag/v1.49.0)
+
+<a id="subject-collision"></a>
+## 为什么撤销拿到确认，流里却只有发货？
+
+[发货事件场景](../../docs/scenarios/shipment-outbox-event.md#subject-collision)中，两种动作共用一个 Stream。建议在写 Outbox 时为每次业务变更分配唯一且不变的事件 ID。运单号用于关联，同一动作可能发生多次时也要区分版本或使用独立行号。发布器从该行读取主题、ID 和固定正文，拒绝同 ID 改投其他内容。
+
+按上方命令运行。[入口](main.go)完成原来的窗口测试后，[跨主题核验](scope.go)在独立的文件流 `LIFECYCLE` 中使用 5 秒去重窗口。每步核对 PubAck、消息总数，并按返回序号读取主题、消息 ID 和完整正文。
+
+2026-12-24 在 macOS 26.5 arm64、Go 1.24.2、nats.go 1.49.0、NATS Server 2.15.3 上两次启动独立实例，均得到以下结果。
+
+```text
+publish=lifecycle.dispatched id=SHP-1044 duplicate=false seq=1 stored=lifecycle.dispatched count=1
+publish=lifecycle.cancelled id=SHP-1044 duplicate=true seq=1 stored=lifecycle.dispatched count=1
+publish=lifecycle.cancelled id=cancel:outbox-817 duplicate=false seq=2 stored=lifecycle.cancelled count=2
+publish=lifecycle.cancelled id=cancel:outbox-817 duplicate=true seq=2 stored=lifecycle.cancelled count=2
+```
+
+第二行是故意制造的错投。即使主题和正文都变了，序号 1 仍是发货。第三行使用预先指定的撤销事件 ID 补发，第四行同内容重试没有新增记录。这里只验证发布和读回，未接数据库或执行实际撤销。检测到冲突时先核对原单和下游记录，禁止遇到重复就随机换 ID。
+
+官方资料 · [去重](https://docs.nats.io/learn/jetstream/publishing) · [实现](https://raw.githubusercontent.com/nats-io/nats-server/v2.15.3/server/stream.go) · [发布示例](https://raw.githubusercontent.com/nats-io/nats.go/v1.49.0/jetstream/README.md)

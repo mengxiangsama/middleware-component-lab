@@ -19296,5 +19296,63 @@
       "labs/sqlite-shipment-snapshot-switch/README.md",
       "labs/sqlite-shipment-snapshot-switch/verify_retirement.py"
     ]
+  },
+  {
+    "question": "同票发货和撤销走不同主题，为什么只存了发货？",
+    "index_cues": [
+      "同票跨主题撤销没入流"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-publish-dedup/README.md",
+      "labs/nats-jetstream-publish-dedup/main.go",
+      "labs/nats-jetstream-publish-dedup/scope.go"
+    ]
+  },
+  {
+    "question": "撤销运单拿到的确认序号为什么指向发货？",
+    "index_cues": [
+      "撤销回执指向发货序号"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-publish-dedup/README.md",
+      "labs/nats-jetstream-publish-dedup/main.go",
+      "labs/nats-jetstream-publish-dedup/scope.go"
+    ]
+  },
+  {
+    "question": "发布发货和撤销都用运单号防重，怎样避免漏撤销？",
+    "index_cues": [
+      "发货撤销共用运单号去重"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-publish-dedup/README.md",
+      "labs/nats-jetstream-publish-dedup/main.go",
+      "labs/nats-jetstream-publish-dedup/scope.go"
+    ]
+  },
+  {
+    "question": "发货撤销原消息已淘汰，下游没有记录可查，能自动认定没执行并再次拦截包裹吗？",
+    "index_cues": [
+      "无凭证自动重做物流拦截"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "撤销回执指向发货序号"
+      ],
+      "scenarios": [
+        "shipment-outbox-event"
+      ]
+    }
   }
 ]

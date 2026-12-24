@@ -60,6 +60,16 @@ sh labs/canal-rocketmq-shipment-replay/verify.sh --source-routing
 
 <a id="late-commit-outbox"></a>
 
+<a id="subject-collision"></a>
+## 发货和撤销走不同主题，为什么撤销确认指向发货？
+
+同一 JetStream 流的发布去重窗口内，两个主题共用运单号作为 `Nats-Msg-Id`，撤销可能被当成发货重试。先查回执的流名和序号并读回原消息。若两条消息都在流里，再查消费者过滤条件与 Inbox。
+
+- 写 Outbox 时为发货、撤销分别保存独立事件 ID。多生产者要保证流内唯一。发布超时复用同一行的 ID、主题和正文。扩大窗口无法解决撞号，按主题拆流则要分别管理保留和消费进度。
+- 发现回执对应其他事件时，暂停标记已发送，核对原始变更与下游是否已执行。确认缺失才用持久化的撤销事件 ID 补发。原消息已淘汰且去向不明时转人工对账。窗口外重发仍需消费端事务判重，按运单号判重会再次吞掉撤销。
+
+2026-12-24 单机实测 NATS Server 2.15.3、nats.go 1.49.0。安装 Go 1.24+ 并将服务端放入 PATH，在仓库根目录运行 `sh labs/nats-jetstream-publish-dedup/verify.sh`。错用运单号只留发货，改用独立 ID 后两条都在，撤销重试仍为两条。未联调 Outbox、消费者和并发补发。[命令、输出与官方资料](../../labs/nats-jetstream-publish-dedup/README.md#subject-collision) · [脚本](../../labs/nats-jetstream-publish-dedup/verify.sh) · [入口](../../labs/nats-jetstream-publish-dedup/main.go) · [读回断言](../../labs/nats-jetstream-publish-dedup/scope.go)
+
 ## 发货 Outbox 按自增 ID 续扫，为什么少了一条晚提交记录？
 
 自增号是分配顺序，不是提交顺序。A 先拿小号、B 后拿大号却先提交时，保存大号进度会漏 A。继续从未发＋租约到期的集合短事务领取，发给 JetStream 后按代数标记；下游按原事件幂等。不要用这个补漏方案承诺发货事件严格有序。
