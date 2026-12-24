@@ -8536,3 +8536,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0。`python3 -B labs/sqlite-shipment-snapshot-switch/verify_retirement.py` 和原 `verify.py` 均通过。真 Linux flock、文件和 SQLite，独立文件描述符与线程。
 - 不预约的读者选 7 后暂停，发布 8 并回收 7 后报 SQLITE_CANTOPEN。协议允许先发布 8，7 有预约时暂不回收；旧请求读 000021/000042，新请求读 000021/000088，同为 200 分。释放后回收 7，显式指定 7 返回不可用，不偷换 8。仅验证单机且协作调用，不测 HTTP、跨进程部署、保留政策、共享文件系统或掉电。
 - Skill 格式、发现正反、71 场景 / 1810 条目录模拟通过，未调用真实客户端。临时 SQLite 文件、指针、锁文件和目录清除；未生成 JAR，没有 Docker/镜像变更或共享缓存清理。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df4d7303ff204106fe38d7559f92faadb6ce9061)。
+
+## 2026-12-24 13:30（北京时间，Mac）· 发货与撤销共用运单号导致漏发
+
+- [场景](scenarios/shipment-outbox-event.md#subject-collision)原有发布重试示例只用一个主题。新增跨主题对照，按确认序号找回实际存入的事件。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ee59666639d797d0ce4ecf04dba5f2082850ac58) · [命令和输出](../labs/nats-jetstream-publish-dedup/README.md#subject-collision)
+- macOS 26.5 arm64、Go 1.24.2、nats.go 1.49.0、NATS Server 2.15.3 两次独立实测。共用运单号时撤销返回发货序号 1，改用独立事件 ID 补发并重试均为序号 2。窗口内外回归通过。未接数据库、下游或并发修复流程。
+- Skill 格式与链接检查通过，目录校验覆盖 71 个场景、1814 条标注用例。按跨主题漏撤销、回执错序号和运单号误用检索均命中，缺凭证自动重做拦截无证据。抽查运费导出与退款统计，未安装或调用客户端。
+- 测试进程已退出，流数据、发行包和独立 Go 缓存已清理。检出待远端确认后回收。
