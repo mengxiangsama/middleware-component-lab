@@ -44,6 +44,34 @@ page=16 pages=7 winners=111 rank5=107 budget110=blocked page37=same
 missing_nonwinner=blocked restored=identical
 ```
 
-分页限制单次响应，客户端仍保留所有入围者。未测大规模性能、并发改榜或实际发奖。原 SQLite 确认流程上限 100 人，本次 111 人未接入该流程。
+分页限制单次响应，客户端仍保留所有入围者。未测大规模性能、并发改榜或实际发奖。原 SQLite 确认流程上限 100 人，111 人的[独立审批回执](#paged-approval)不进入原发放流程。
 
 [分段读取](https://redis.io/docs/latest/commands/zrange/) · [边界计数](https://redis.io/docs/latest/commands/zcount/) · [官方用例](https://raw.githubusercontent.com/redis/redis/7.4.12/tests/unit/type/zset.tcl) · [发行校验](https://raw.githubusercontent.com/redis/redis-hashes/master/README)
+
+<a id="paged-approval"></a>
+## 111 人名单确认后丢了响应，删榜后还能查到吗？
+
+[场景选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-approval)。只查看名单时用上方预览。需要留存审批决定且已有可信的全量封榜成绩时，在审批服务接入 [approval.py](approval.py)。本例只存决定，原百人以内的资格发布和钱包流程仍单独使用，不能让两条链同时批准同一期。
+
+1. 部署时用 initialize(path) 建 SQLite 文件。每期使用全局唯一的 round_id，包含租户、活动和期次，版本放在 Redis key 中。审批请求号全局唯一。审批人身份、封榜成绩 frozen、席位和预算由可信服务提供，不能从待验缓存反推。
+2. [调用示例](verify.py)的 decision 携带审核过的完整会员和名次数组。全员参评，积分为非负且小于 2 的 53 次方的整数。按积分降序、同分按文本 ID 逆序展示，同分同名次。先按原件重算并比对所审名单，再用[分页查询](cutoff.py)核验 Redis，连落选者的分数也逐页对照。缺行、换人或改分先停下查封榜原件，不能只核人数。
+3. 首次写入在 SQLite 的 BEGIN IMMEDIATE 后再查同一期。只有一个请求能提交。相同请求、审批人和内容可重放，换请求或预算则冲突。单条记录包含全部成绩与入围名单。报错先查 receipt(path, round_id)，核准请求号及内容再决定是否重试。若确认未写入但 Redis 已丢，须恢复原冻结版本后再核验，不能改用新一期。
+4. 用独立连接按期查回执，无需 Redis。下方查询应只返回一行，payload 中 winners 含 111 人。
+
+```sql
+SELECT request, reviewer, payload FROM approval WHERE round_id = 'tenant7:dec:1';
+```
+
+在仓库根目录运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`，依赖同上，Python 需 3.9+ 且带 sqlite3。也可用前面的 verify.py 命令。测试在退出前查回临时库并比对全部入围项。
+
+2026-12-25，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次回环联调均先拒绝少一席及落选者从 99 改为 98 的榜单，库内无决定。修复后两个请求同时竞争。删除 Redis 榜单后用已提交请求重试，换页大小也能重放。
+
+```text
+concurrent=1 approved, 1 conflict
+partial_review=blocked changed_loser_score=blocked before=0
+approved=111 cache_deleted=replay request_or_budget_change=blocked
+```
+
+前提是 Redis 键冻结不复用，审批时向审核人展示并绑定同一份可信原件。多页读取与 SQLite 提交之间没有跨库事务。一次完整比对需要容纳整榜。未测并发改榜、真实授权、跨主机容灾、资格下发或积分到账。
+
+[SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 示例](https://docs.python.org/3.13/library/sqlite3.html)

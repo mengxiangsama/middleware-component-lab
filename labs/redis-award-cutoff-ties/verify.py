@@ -1,6 +1,9 @@
 """Run a throwaway real Redis and compare top-N and cutoff-tie policies."""
 from cutoff import preview
+from approval import approve, initialize, receipt
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import json
 from pathlib import Path
 import signal
@@ -112,6 +115,58 @@ with TemporaryDirectory(prefix="redis-award-cutoff-") as folder:
             equal(redis("ZADD", large, "99", "Z"), 1)
             equal(read(111), winners)
             print("missing_nonwinner=blocked restored=identical")
+
+            # Independent closing record, including the member below the cutoff.
+            frozen = dict(A=140, B=130, C=120, D=110, Z=99)
+            frozen.update({f"T{i:03d}": 100 for i in range(107)})
+            path = Path(folder) / "review.sqlite"
+            initialize(path)
+            decision = dict(round_id="tenant7:dec:1", request="req1", reviewer="ops1",
+                            key=large, frozen=frozen, reviewed=winners,
+                            seats=5, budget=111, page_size=16)
+
+            def blocked(reason, **changes):
+                try:
+                    approve(path, redis, **(decision | changes))
+                except ValueError as exc:
+                    equal(str(exc), reason)
+                else:
+                    raise AssertionError("invalid approval accepted")
+
+            blocked("review mismatch", reviewed=winners[:-1])
+            equal(redis("ZADD", large, "98", "Z"), 0)
+            blocked("score mismatch")
+            equal(receipt(path, decision["round_id"]), None)
+            equal(redis("ZADD", large, "99", "Z"), 0)
+            # Both requests must reach Redis before either can write a receipt.
+            barrier = Barrier(2, timeout=10)
+
+            def compete(request):
+                def synchronized(*parts):
+                    if parts[0] == "ZCOUNT":
+                        barrier.wait()
+                    return redis(*parts)
+
+                attempt = dict(decision, request=request)
+                try:
+                    return approve(path, synchronized, **attempt)
+                except ValueError as exc:
+                    return str(exc)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(compete, ["req1", "req2"]))
+            equal(sorted(results), ["approved", "decision conflict"])
+            decision["request"] = ["req1", "req2"][results.index("approved")]
+            print("concurrent=1 approved, 1 conflict")
+            equal(redis("DEL", large), 1)
+            equal(approve(path, redis, **(decision | {"page_size": 37})), "replay")
+            blocked("decision conflict", request="req3")
+            blocked("decision conflict", budget=112)
+            request, reviewer, payload = receipt(path, decision["round_id"])
+            equal((request, reviewer), (decision["request"], "ops1"))
+            equal(json.loads(payload)["winners"], [list(pair) for pair in winners])
+            print("partial_review=blocked changed_loser_score=blocked before=0")
+            print("approved=111 cache_deleted=replay request_or_budget_change=blocked")
         finally:
             if proc.poll() is None:
                 proc.terminate()

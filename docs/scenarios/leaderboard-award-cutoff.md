@@ -16,6 +16,7 @@
 | 批量导入改变了已批准的期次或请求号 | [阻止跨期覆盖和核对旧库](#history-guard)。审批冲突先暂停，不能靠删缓存重新发奖。 |
 | 参赛资格受限，积分发到一半 | [按封存名册逐人续发](#filtered-wallet)。需要独立名册、审批记录和已发布的席位，不能按全榜重选。 |
 | 全榜审批名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
+| 超过百人只需留存审批决定 | [分页名单回执](#paged-approval)，须有独立封榜明细，不接发奖。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
 
 ## 从运营预览到资格落库
@@ -35,12 +36,19 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。Redis 7.4.12 与 SQLite、Valkey 8.1.12 与 SQLite 分别实测通过。[Redis 原例](../../labs/redis-award-cutoff-ties/verify.py)与 Valkey 原例均回归。[联调断言](../../labs/valkey-warehouse-leaderboard-ties/verify_award.py)核对固定五席和并列六人，首行后退出为 0 份表头、0 条资格，提交后退出重放仍为 1 份表头、6 条资格。见[查账命令、关键输出和限制](../../labs/valkey-warehouse-leaderboard-ties/README.md#award-confirmation)。本段依赖外部给定的冻结版本和批准内容，未验证实际发奖、多机写入或集群故障。
 
+<a id="paged-approval"></a>
+## 并列名单超过百人，确认后删榜还能查回执吗？
+
+有独立封榜原件且只需留存审批时，用 [Redis 与 SQLite 审批示例](../../labs/redis-award-cutoff-ties/approval.py)。先对照全部成绩和所审名单，再按活动期次唯一写入。响应丢失先查本地回执，重复请求核对原内容。首次确认仍需冻结榜。不能与原有百人资格发布链同时使用。
+
+[接入、查询与证据](../../labs/redis-award-cutoff-ties/README.md#paged-approval) · [竞争与重放断言](../../labs/redis-award-cutoff-ties/verify.py)。2026-12-25 Redis 7.4.12 与 SQLite 3.50.4 联调，111 人名单两请求仅一笔成功，落选者改分被拒，删榜后仍可查验。未验真实授权、资格发布与发奖。
+
 <a id="paged-cutoff"></a>
 ## 并列第五名跨了七页，预算只差一人怎么办？
 
 活动承诺同分都发且全员参评时，在不可变的 Redis 封榜上先按第 K 人的分数计算总人数，超预算整批停止，不能截掉最后一人。预算足够再[分段取名单并延续名次](../../labs/redis-award-cutoff-ties/cutoff.py)。要固定席数或取前几个分值档时另选相应规则。
 
-[运行与输出](../../labs/redis-award-cutoff-ties/README.md#paged-cutoff) · [断言](../../labs/redis-award-cutoff-ties/verify.py)。2026-12-25 Redis 7.4.12 实测 107 人并列第五，需 111 份，预算 110 被拒。改变页大小及恢复缺员后结果一致。仅预览，未突破现有 SQLite 审批上限，未验并发写榜或真实发放。
+[运行与输出](../../labs/redis-award-cutoff-ties/README.md#paged-cutoff) · [断言](../../labs/redis-award-cutoff-ties/verify.py)。2026-12-25 Redis 7.4.12 实测 107 人并列第五，需 111 份，预算 110 被拒。改变页大小及恢复缺员后结果一致。此步只预览，独立审批见上节。未验并发写榜或真实发放。
 
 <a id="score-tiers"></a>
 ## 第一名并列，前三个分数档都奖励，谁能入围？

@@ -20099,5 +20099,63 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "并列奖励名单有111人，审批响应丢了，删榜后怎样查回执？",
+    "index_cues": [
+      "超百人并列名单删榜后查审批"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "同一期两人同时确认分页奖励名单，怎样避免批准两次？",
+    "index_cues": [
+      "分页奖励审批请求并发冲突"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "名单没变，未入围的最后一人被改分，审批还能继续吗？",
+    "index_cues": [
+      "分页奖励审批核对未入围分数"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "已经审批的111人分页并列名单，能直接证明他们的钱包都已到账吗？",
+    "index_cues": [
+      "超百人审批回执证明全部钱包到账"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "分页奖励审批请求并发冲突"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]
