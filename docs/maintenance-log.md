@@ -8576,3 +8576,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有区分大小写的字节键实测、运费 IGNORE 错额对照，缺字节键因 INSERT IGNORE 转成另一个合法通知号的业务回归。查阅 [MySQL 二进制字段](https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html)、[INSERT 语法和示例](https://dev.mysql.com/doc/refman/8.0/en/insert.html)及 [8.0.46 字段源码](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/field.cc)。补组件入口、场景和 Skill 用例。
 - 实测：托管 Debian 13 x86_64、CPython 3.12、PyMySQL 1.1.2、MySQL 8.0.46/InnoDB，回环 TCP/TLS，`sh labs/mysql-notification-key-width/verify.sh`。严格会话下 INSERT IGNORE 把 9 字节键截成合法的 8 字节键（1265，插入 1 行），让后来合法通知变成 1062 警告且 0 行；库仍为 T-WRONG。普通严格 INSERT 对超宽报 1406 且空表；入口按字节拒绝，合法通知入箱 T-RIGHT，按完整键区分重投、异交易冲突和另一商户同号。72 个场景和 1828 个标注用例、两组发现控制通过，未调用模型。合入独立报价提交后重新校验目录，运行例程的三个对象哈希不变。
 - 范围与清理：合成收件表，未联调真实渠道、验签、支付处理、JDBC、并发或历史迁移。临时实例停止，数据目录、下载和运行目录已删，JAR 基线未变，Docker 不可用且没有镜像，未动共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/633cbff733bf4b657cbc49756c221bc3e0d1ef6a)。
+
+## 2026-12-24 16:00（北京时间）｜Redis 预留余量和回执一起写
+
+- 选题：已有领券同库事务和 Redis 购物车的异常警示，缺少优惠券预留 Lua 报错后读回实际余量、以及同号重试的可运行对照。查阅 [Lua 官方文档和示例](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)、[HSET](https://redis.io/docs/latest/commands/hset/) 和 [8.2.2 Lua 实现](https://github.com/redis/redis/blob/8.2.2/src/script_lua.c)。补 Redis 入口、领券场景和 Skill 检索。
+- 实测：托管 Debian 13 x86_64、CPython 3.12，从官方发行包编译 Redis 8.2.2，两次执行 `sh labs/redis-coupon-single-write/verify.sh`，用回环 Redis 做真实故障对照。旧脚本两次 WRONGTYPE，余量 5→3→1，没写回执；写前校验加一次多字段 HSET 后，5→3，原号重试仍是 3，仅 R1=2。同号异量、余量不足、错类型、坏余量和不存在的活动键均不写。72 场景、1829 个检索用例和发现控制通过，未调用模型。
+- 范围与清理：合成单节点串行预留，未测集群、持久化、切换、限领或真实发券；真实发券仍以 MySQL 同库事务为准。隔离进程停止，临时数据、Redis 下载和编译目录均已删除，JAR 基线未变，Docker 不可用且未下载镜像，未碰共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a1eeeb19e306b278e577d55c139c63cbe202e049)。
