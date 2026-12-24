@@ -8446,3 +8446,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64、OpenJDK 21.0.13.1、SLF4J 2.0.17、Logback 1.5.38。`sh labs/logback-async-key-values/verify.sh` 核验三个依赖后执行 Java。第一遍发现 LoggerContext 不是 AutoCloseable，改用 finally 停止；第二遍真实 AsyncAppender 与 PatternLayout 断言通过。
 - 下游确定暂停后再改变对象和 MDC：反例正文 PENDING / 键值 SHIPPED；记录点取不可变值后两处均 PENDING，两条订单号都为 O42。仅本机内存输出，无交易、JSON 编码、生产收集、文件或交运实测。
 - Skill 格式、发现正反和 68 场景 / 1776 目录模拟通过，未调用真实 Skill 客户端。两个尝试各自的三个 JAR 均由 trap 清除，未生成仓库 class/JAR，临时目录移除；Docker 不可用，无新镜像或容器，未操作共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/15fbf0d63094a3faef9334f5b7758aae575681ff)。
+
+## 2026-12-24 08:00（北京时间）· NGINX 公开商品 CSV 压缩缓存
+
+- 选题：已有 Caddy 预压缩内容不一致与 NGINX 缓存锁，本轮验证源站的两份表示内容一致，但共享代理缓存串编码的场景。
+- OpenAI 托管 Debian 13 x86_64，真实 NGINX 1.28.0（使用官方源码临时编译）和 CPython 3.12.16 回环源站；`sh labs/nginx-catalog-cache-vary/verify.sh` 校验配置、运行请求和核对精确字节。
+- 直连时 gzip 与原文均正确；缺 Vary 时先 gzip 后 identity 的暖缓存把 gzip 以 HTTP 200 交给原文客户端。两种源站响应都声明 `Vary: Accept-Encoding` 后，不论先 gzip 或先原文，均各自先 MISS 后 HIT，只回源一次，准确保留 SKU 000021、000038，合计 7 件。未联调 CDN、鉴权、范围请求和生产数据。
+- Skill 格式、发现正反、69 场景与 1777 条目录模拟通过，未调用真实 Skill 客户端。停止本次 NGINX 与回环源站，删除缓存、编译源码、二进制与日志；无 JAR、Docker 或镜像改动，仓库 JAR 基线不变，未触碰共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3c20ed4944bcfe039681f2a3a382d398a49697c7)。
