@@ -8508,3 +8508,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有备份与清单核对，本轮补正式切换发布指针时读连接仍拿旧版的边界，不替换正在使用的数据库文件。
 - OpenAI 托管 Debian 13 x86_64、CPython 3.12.16 / SQLite 3.55.0。`python3 -B labs/sqlite-shipment-snapshot-switch/verify.py` 两次通过，真 SQLite 文件和独立只读连接。原请求在切指针后保持 7/000021+000042，新请求读 8/000021+000088；均 2 票 200 分。等量错单候选和旧版发布都拒绝，8 不变。仅单机单发布者；无 HTTP、真实交运、掉电 fsync 或文件回收实测。
 - `git diff --cached --check`、Skill 格式、发现正反、70 场景和 1800 条目录模拟通过，未调用真实 Skill 客户端。两次合成快照、指针与临时目录均清除，无 JAR、Docker 或镜像改动，未触及共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e3f0edc1bae0876d705104b4a83e57b53fa935d4)。
+
+## 2026-12-24 11:30（北京时间，Mac）· 分笔退款恢复时核对独立清单
+
+- [分笔退款](scenarios/partial-refund-budget.md#split-identity)三行漏掉未决行时仍能返回两行，按现存明细筛选会误以为无需查单。增加独立审批核对，按行验证子号、件数和分额。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/46bd3aee9ebf16c8342a614bf7907d24fed186fa) · [命令和输出](../labs/h2-refund-pending-line/README.md#split-identity)。
+- macOS 26.5 arm64、OpenJDK 25、H2 2.3.232 文件库。两次运行均拦下缺行与同额换绑，干净副本只查 r2，重复成功不再入账，原批成功 800 分、C2 占用 200 分。统一结算、分笔和强停重开回归通过。审批与回执为合成数据，未接支付渠道或在线迁移。
+- Skill 格式、链接、70 场景与 1804 条标注用例通过。演练漏行、同额换绑与清单核对，缺原件自动补发无证据。另查运费和同日退款。未安装或调用客户端。
+- 退出进程已核对，JAR、class、临时文件库与副本已清理，无 Docker 资源创建。一次性检出待远端确认后清理。
