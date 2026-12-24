@@ -76,6 +76,8 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ## Redis
 
+[优惠券短期预留与原回执](../scenarios/coupon-claim-quota.md#redis-quota-single-write)：Lua 的后续命令报错不会撤回前一步。用[写前检查和单次多字段 HSET](../../labs/redis-coupon-single-write/README.md)避免错类型导致余量和回执只改了一半。
+
 [单 SKU Redis 限额与回执](../scenarios/checkout-stock-reservation.md#redis-quota-exec-errors)：处理 EXEC 部分成功，用单条 HSET 同写两项。
 
 [活动展示缓存](../scenarios/coupon-claim-quota.md#promotion-cache-absttl)恢复时保留绝对毫秒截止，不让旧展示在截止后仍显示可领。[双 Redis 实测](../../labs/redis-promotion-cache-absttl/README.md)。

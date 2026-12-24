@@ -19551,5 +19551,18 @@
       "labs/mysql-notification-key-width/README.md",
       "labs/mysql-notification-key-width/check.py"
     ]
+  },
+  {
+    "question": "Redis Lua领券预留报 WRONGTYPE，为什么重试两次都失败、活动余量却少了四份？",
+    "index_cues": [
+      "Redis领券预留脚本报错扣了余量没回执"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/reserve.lua"
+    ]
   }
 ]

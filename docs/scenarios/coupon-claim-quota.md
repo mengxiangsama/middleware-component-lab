@@ -119,3 +119,10 @@
 **建议怎么使用？** 版本缓存只提供文案，详情根据 MySQL 当前启停和版本选择对应键，读取后复核；领取在 MySQL 事务内先查原成功请求，再校验当前版本和余额。没有明确缓存收益，可直接用[同库活动方案](#lifecycle-global-quota)。
 
 运行 `bash labs/memcached-coupon-expiry/verify.sh --mysql-lifecycle`。[依赖、流程与对账](../../labs/mysql-coupon-claim-quota/README.md#cached-lifecycle) · [联调代码](../../labs/mysql-coupon-claim-quota/verify_cached_lifecycle.py)。2026-12-21 用 Memcached 1.6.46、MySQL 8.0.46 真实联调：旧 v1 文案仍在，但停领不出页面，重开只用 v3；已发 2 张，两个会员争最后一张只发 1 张，原成功回执不变。不包括自然截止、真实客户端、缓存失联或主从切换。
+
+<a id="redis-quota-single-write"></a>
+## Redis Lua 报错后，为什么活动余量还连续少了两次？
+
+不要把 Lua 原子执行理解为脚本报错会回滚。先扣两份再写回执时，旧格式的回执键可能导致第二步报错；同号重试仍然找不到回执，会再次扣减。Redis 做短期预留时，一代活动的余量和请求回执可放进同一个 Hash，完成格式、旧回执、余量检查后，只用一次多字段 `HSET` 一起写。发券和每人限领仍以同库事务为准。
+
+[Redis 8.2.2 实测和运行命令](../../labs/redis-coupon-single-write/README.md) · [预留脚本](../../labs/redis-coupon-single-write/reserve.lua)。错误路径余量 5→3→1，没有回执；改用单次写后同号重放仍是 3，且只留一条回执。这是进程存续期间的合成预留测试，不保证宕机持久。
