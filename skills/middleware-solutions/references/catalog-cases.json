@@ -19412,5 +19412,18 @@
         "terminal-disconnect-status"
       ]
     }
+  },
+  {
+    "question": "Java 重发同一发货批次，为什么旧流发空或同名 CSV 传成了别的仓？",
+    "index_cues": [
+      "Java发货表重发请求体变空或同名换表"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/jdk-http-shipment-upload-replay/README.md",
+      "labs/jdk-http-shipment-upload-replay/Verify.java"
+    ]
   }
 ]

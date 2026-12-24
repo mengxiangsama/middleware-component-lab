@@ -387,3 +387,12 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 **每次 flush 不是一次完整导入。** 一份小文件若必须全成或全退，将同一个 JDBC 连接上的所有批写和最终批准放进同一个 InnoDB 事务。异常回滚后用另一连接查原单和新单；不要靠停止后续语句、批写重写或更新计数保证整批原子性。大文件分事务时需另有暂存区及发布边界。
 
 [依赖、配置与前后对照](../../labs/mysql-shipment-jdbc-batch/README.md) · [JDBC 批写与核对](../../labs/mysql-shipment-jdbc-batch/ShipmentBatch.java) · [运行脚本](../../labs/mysql-shipment-jdbc-batch/verify.sh)。MySQL 8.0.46 与 Connector/J 8.4.0 实测：默认自动提交下 B 冲突，A、C 仍进库；停在第一处异常或开启批写重写都留有 A；整笔回滚只剩原 B。未验证 XLSX 解析、提交结果未知或真实交运。
+
+<a id="jdk-upload-original-bytes"></a>
+## Java 重发同一批发货表，怎样保证发出去的还是原表？
+
+**先保住原件，再谈重试。** 例如东仓两件已经登记、上传返回 503。重用旧流会发空表；同名文件被换成同为两件的西仓表，即使字节数一样也不能替换原批次。这个问题发生在出站 HTTP 请求体，和接收后 POI 的 Excel 校验、断点续传偏移不是同一层。
+
+用 JDK HttpClient 的 `ofByteArray` 发送固定的小表字节；否则用 `ofInputStream` 从同一不可变版本为每次发送打开新流。重放前确认接口约定，可先用原批次号查回执；只在明确允许重放时用同号同内容重发。接口应把同号异内容当冲突，不覆盖原结果。跨进程保存原件版本与业务回执，接口未承诺重放或原件丢失时不要换号自动重传。
+
+[回环 HTTP 实测、接入步骤及命令](../../labs/jdk-http-shipment-upload-replay/README.md) · [请求体和登记值断言](../../labs/jdk-http-shipment-upload-replay/Verify.java)。同路径换表和已耗尽旧流都被拒绝；原始字节重放返回原回执，原票累计只登记一次。该实验是单进程合成 CSV，不代表测过承运商 API 或生产落库。
