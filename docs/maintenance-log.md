@@ -8623,3 +8623,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。独立跑两次并通过完整实验脚本。抽赏首付 2 人、商城首付 3 人，全站 3 人拆为抽赏、商城、待核各 1 人。补录、作废、旧批重读均对账。未接真实渠道或 BI。
 - Skill 格式、链接、72 场景及 1850 条标注用例通过。演练同刻归属、互斥拆分与跨日补录，相同时间戳不足以证明真实先后。抽查运费与退款。未安装或调用客户端。
 - 测试进程已退出，隔离依赖与临时目录已清理，未创建 Docker 资源。一次性检出待远端确认后回收。
+
+## 2026-12-24 20:30（北京时间，Mac）· 发货表只填日期却计作零点
+
+- [发货 Excel 导入](scenarios/shipment-file-import.md#dispatch-seconds)原先只检查解码类型，日期和零点可得到相同结果。按固定整秒模板预检，拒绝隐藏时间及解码后的小数秒。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bdf57c4f5767ad037ee7cc206e3ef124a17a9be2) · [运行与证据](../labs/openpyxl-warehouse-date-epoch/README.md#dispatch-seconds)
+- macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。修复前误收 B2 至 B5，修复后两轮读回 1900 和 1904 工作簿都只接受 B6、B7。原日期系统、数字、公式及缺格回归通过。未接仓库或数据库，合规样式不能证明实际时间。
+- Skill 格式、链接、72 场景和 1854 条标注用例通过。演练误算零点、隐藏秒与相差四年，缺凭据不能推断实际秒数。抽查运费与退款。未安装或调用客户端。
+- 测试进程退出，临时工作簿及隔离依赖已清理，未创建 Docker 资源。一次性检出待远端确认后清理。
