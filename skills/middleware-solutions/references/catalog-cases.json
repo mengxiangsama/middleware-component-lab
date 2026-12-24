@@ -19152,5 +19152,63 @@
       "labs/sqlite-shipment-snapshot-switch/README.md",
       "labs/sqlite-shipment-snapshot-switch/verify.py"
     ]
+  },
+  {
+    "question": "分笔退款迁移后待查为空，怎么排除漏了一行？",
+    "index_cues": [
+      "退款迁移漏掉唯一未决行"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyIdentity.java"
+    ]
+  },
+  {
+    "question": "退款金额和子号都对，但两个同额子单绑定反了怎么办？",
+    "index_cues": [
+      "同额退款子号互换"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyIdentity.java"
+    ]
+  },
+  {
+    "question": "重新导入退款记录后，怎样对照审批核实每行件数和分额？",
+    "index_cues": [
+      "分笔退款对照独立审批清单"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyIdentity.java"
+    ]
+  },
+  {
+    "question": "没有任何独立记录，能自动还原迁移时遗失的退款子号并补发吗？",
+    "index_cues": [
+      "无原件自动还原退款子号补发"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "同额退款子号互换"
+      ],
+      "scenarios": [
+        "partial-refund-budget"
+      ]
+    }
   }
 ]

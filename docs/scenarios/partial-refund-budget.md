@@ -94,7 +94,7 @@
 
 **解决什么业务问题？** 同一张售后单有成功、未知和失败三种结果。乙的 200 分入账时进程退出，只剩原付款号和售后单号。丙也是 200 分，失败后另有一张新申请。怎样避免查错子号或重复入账？
 
-**建议怎么使用？** 单机 H2 已按[分笔模式](#h2-split)完整保存行与子号时，重启查单入口先用 [inspectSplit](../../labs/h2-refund-pending-line/BatchRefund.java) 按原付款和批号只读全部明细。只查未决子号，未知保留冻结，核实结果后复用同文件的 `settlePart`。同结果重放不写，冲突停下核查。空待查清单仍可能包含失败。查不到原批或怀疑明细缺失时先核对原申请，不能重建或重发。若是首发时不确定渠道是否收到，另看[首发断点](#dispatch-crash)。只给整单结果时选[统一结算](#h2-batch)。
+**建议怎么使用？** 单机 H2 已按[分笔模式](#h2-split)完整保存行与子号时，重启查单入口先用 [inspectSplit](../../labs/h2-refund-pending-line/BatchRefund.java) 按原付款和批号只读全部明细。只查未决子号，未知保留冻结，核实结果后复用同文件的 `settlePart`。同结果重放不写，冲突停下核查。空待查清单仍可能包含失败。查不到原批或怀疑明细缺失时先[核对原申请](#split-identity)，不能重建或重发。若是首发时不确定渠道是否收到，另看[首发断点](#dispatch-crash)。只给整单结果时选[统一结算](#h2-batch)。
 
 - JDK 21 及以上、curl、SHA-256 校验工具与 Maven Central 网络。在仓库根运行 `sh labs/h2-refund-pending-line/verify.sh --split-crash`。见[接入和核对输出](../../labs/h2-refund-pending-line/README.md#split-crash)、[强停与重开断言](../../labs/h2-refund-pending-line/SplitRecovery.java)。
 - 2026-12-21，macOS 26.5 arm64、OpenJDK 25、H2 2.3.232 文件库，`WRITE_DELAY=0`。提交前强停只查 r2，补账一次。提交返回后强停无需再补。两组再次开库，原单成功 800 分，丙的另单仍冻结 200 分，历史 1 分，再退 1 分被拒。只测本地恢复，查单结果为合成输入，未验证支付渠道、掉电或写盘故障。
@@ -205,3 +205,13 @@ MySQL 默认按时间窗口会把同毫秒两条都计入第一行；先翻页�
 ## 部分退款已经成功，原请求随后超时，为什么又变成待查？
 
 发渠道前落退款号并占额。提交受理或超时不是终态，只允许更新还在发送中的申请；退款成功回调和查单共用同一个结算入口，同库一次转已退并记录效果。超时先到就保留原占用，继续查原退款号；成功先到就不能被迟到回执覆盖。[接入与复现](../../labs/mysql-refund-submit-reply/README.md) · [并发实测代码](../../labs/mysql-refund-submit-reply/run.py)。已验真实 InnoDB 两种争锁顺序、原回执重发和错金额拒绝；渠道输入是合成，不代表支付厂商联调。
+
+<a id="split-identity"></a>
+
+## 迁移后分笔退款待查为空，怎样排除漏了一笔？
+
+有独立冻结清单时，暂停该批写入，在恢复查单前按原付款与批号对齐所有商品行、子号、件数和分额。只看总额可能把两笔同额子号对调。缺少原件就先隔离，不能自动结案或补发。若只有进程重启且原库完整，见[直接从明细找回待查项](#h2-split-crash)。
+
+2026-12-24 在 OpenJDK 25、H2 2.3.232 文件库实测。漏掉唯一未决行时旧查询返回空，等额互换后误选 r3。两份副本均被拦下。干净副本只查 r2，合成回执重复处理未多退。未对接支付渠道。
+
+从仓库根执行 `sh labs/h2-refund-pending-line/verify.sh --identity`。[接入与输出](../../labs/h2-refund-pending-line/README.md#split-identity) · [核对入口](../../labs/h2-refund-pending-line/BatchRefund.java) · [文件库断言](../../labs/h2-refund-pending-line/VerifyIdentity.java)

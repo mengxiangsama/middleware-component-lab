@@ -488,7 +488,7 @@ PASS final reopen: original S paid 800, separate C2 paid 200, pending=0, 1+1000=
 
 **解决什么业务问题？** 同一张售后单 S 中，甲已退 600 分，丙明确失败后另获批准申请 C2，乙的 200 分在记账时进程退出。内存里的子号表没了。运维要找出该查哪一笔，不能把同额的丙当成乙，或把整单再发一次。
 
-**建议怎么使用？** [分笔退款](#split-refund)已在本地整单冻结、子号与原行永久绑定时，从原文件库按原付款和批号读取**全部**明细，再筛待查项。只读核账不走可能新建冻结的 `reserveSplit`。如果渠道只给整单终态，走[统一结算](#batch-refund)。单行强停另见[默认写入延迟的丢失反例](#crash-recovery)。
+**建议怎么使用？** [分笔退款](#split-refund)已在本地整单冻结、子号与原行永久绑定时，从原文件库按原付款和批号读取**全部**明细，再筛待查项。只读核账不走可能新建冻结的 `reserveSplit`。若经过迁移或清理，先[核对原审批与子号](#split-identity)。如果渠道只给整单终态，走[统一结算](#batch-refund)。单行强停另见[默认写入延迟的丢失反例](#crash-recovery)。
 
 ### 接入和处置
 
@@ -530,3 +530,43 @@ PASS reopen S=800 r3=FAILED C2=200-held history=1 extra=denied other=[x1, x2]
 再开库，S 确认 800 分，丙的新申请 C2 仍冻结 200 分，加历史 1 分恰好占满实付 1001 分，再申请 1 分被拒。另一笔付款的同号 S 仍有 x1、x2，不混入本单。另验拒绝调用方事务、未决槽缺失、未知批号和统一结算批。只验证文件库、进程强停和本地补账。回执和审批是合成输入，未测实际查单、支付到账、跨库补偿、提交内部中断、掉电或写盘故障。
 
 参考 [H2 写入延迟](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv)、[数据库设置](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/engine/Database.java)、[事务测试](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java)、[文件连接参数](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/docsrc/html/features.html) 与 [JDK 25 进程强制终止和等待](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/classes/java/lang/Process.java)。
+
+<a id="split-identity"></a>
+
+## 迁移后没有待查子单，能直接结案吗？
+
+**解决什么业务问题？** 售后单 S 有三行。A 成功退 600 分，B 的 200 分未知，C 的 200 分失败后另开 C2。漏掉 B，现存两行都已终结。把 B 和 C 的子号互换，件数、金额、子号集合仍相同，待查对象却从 r2 变成 r3。见[部分退款场景](../../docs/scenarios/partial-refund-budget.md#split-identity)。
+
+**建议怎么使用？** 在迁移验收或离线恢复时暂停该批写入，使用独立保存的原申请和冻结子号映射，先对全批，再筛未决。若原库一直完整且只丢内存列表，直接用[原批查单](#split-crash)即可。没有独立清单时隔离并找回原件，不能从待验表复制一份充当对照。
+
+1. 核实商户、币种、原付款和批号归属。沿用[原表](schema.sql)，使用指向已存在文件的独立自动提交 READ_COMMITTED 连接。调用方提供该批的完整行号、子号、件数、冻结分额。下例在同包使用 [BatchRefund](BatchRefund.java)，其中 db 是上述连接。
+2. 从 [VerifyIdentity](VerifyIdentity.java) 的合成审批换成真实归档。逐行核对不依赖输入顺序。缺行、多行、重复号、换绑、改件数或金额就中止，不返回部分名单。先回到已核实的源库或修复迁移流程，再从头比对。不要自动插入、清空占额或重发。
+3. 通过时只查原未决子号。结果未知继续占额，明确终态按[分笔结算](#split-refund)调用 settlePart。重复相同成功只入账一次。独立清单不证明退款结果，名单也不锁住后续操作，恢复写入后必须复核当前状态。
+
+```java
+var approved = java.util.List.of(
+    new BatchRefund.ApprovedChild("A", "r1", 1, 600),
+    new BatchRefund.ApprovedChild("B", "r2", 1, 200),
+    new BatchRefund.ApprovedChild("C", "r3", 1, 200));
+var rows = BatchRefund.inspectApproved(db, "pay", "S", approved);
+var pending = rows.stream().filter(row -> row.status().equals("PENDING"))
+        .map(BatchRefund.Child::ref).toList();
+```
+
+JDK 21 以上、curl、shasum 或 sha256sum、Maven Central 网络。从仓库根执行，脚本下载并校验 H2，结束后清理临时文件。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --identity
+```
+
+2026-12-24，macOS 26.5 arm64、OpenJDK 25、H2 2.3.232，真实文件库关闭后复制三份。仅在两个一次性副本注入错误，另一个干净副本用于恢复验证。两次均输出以下结果。
+
+```text
+PASS missing raw pending=[] blocked
+PASS swapped raw pending=[r3] blocked
+PASS clean query=[r2] paid=800 C2-held=200 replay=0
+```
+
+两份坏副本只读核对前后明细一致。干净副本只查 r2，合成成功回执重复提交后重开，原批累计 800 分、C2 冻结 200 分、历史 1 分。另复跑 `--batch`、`--split`、`--split-crash`。未测试真实审批归档、在线迁移、原件与明细共同错误、真实查单或自动修复。
+
+官方参考　[H2 事务测试](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [隔离级别](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/main/org/h2/engine/IsolationLevel.java) · [文件库](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/docsrc/html/features.html)

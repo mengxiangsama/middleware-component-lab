@@ -127,6 +127,7 @@
 | 别的商品行退款未知，零分退件能否验收，最后一分钱还能不能退 | [H2 共享付款额度](../../../docs/scenarios/partial-refund-budget.md#h2-shared-payment) | 按行验收，现金占额要合并同一付款的已成功和未决明细。区分付款锁超时和渠道失败。已有 MySQL 时见[按原付款锁验收](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return)。 |
 | 一张售后单同时有已退、处理中和拒绝，两个子单金额还一样 | [H2 整单冻结后分笔核账](../../../docs/scenarios/partial-refund-budget.md#h2-split) | 仅限每行有固定子号和独立可信结果。失败只释放本行，未知继续占额。只给累计金额不能推断哪行成功，跨库自动补偿未验。 |
 | 分笔退款入账时进程强停、子号清单丢失、待查为空能否认定全退 | [按原付款和批号重读全部子单](../../../docs/scenarios/partial-refund-budget.md#h2-split-crash) | 要有完整的 H2 明细。只查未决，失败仍留在原单。区别于单行冻结丢失及首发请求去向不明。 |
+| 分笔退款迁移后没有待查、两笔同额子号对调 | [对照原审批逐行核对退款子号](../../../docs/scenarios/partial-refund-budget.md#split-identity) | 先确认有独立原始清单。缺行不能认定全退，清单匹配也不能证明渠道到账。 |
 | 一张售后单退两行，余额差一分或结算第二行出错，会只记一半吗 | [H2 多行合并申请](../../../docs/scenarios/partial-refund-budget.md#h2-batch) | 同一付款、每行都是正额、整单只有一个终态。按固定行序再锁付款，整批冻结与统一结算分别提交。真实渠道部分成功、跨库补偿留缺口。 |
 | 一分买三件，退两件算出零分，如何验收、拒收或核对最后一分钱 | [单行零分退件](../../../docs/scenarios/partial-refund-budget.md#zero-cash-return) | 试算看 JDK，单行记件看 H2。正额退款成功和零分验收分开。MySQL 有独立的[同库零分验收](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return)。 |
 | MySQL 零分拒收后重申、退件和现金撞号、末件尾差，或 Python 开 -O 后退款返回成功仍冻结 | [MySQL 退件与现金核账](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return) | 核对付款、申请、行、件数和凭证。零分不建渠道任务。若实扣结果未知，保留额度查原号。未联调真实仓储验签。 |

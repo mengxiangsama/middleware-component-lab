@@ -175,6 +175,32 @@ final class BatchRefund extends Verify {
         return List.copyOf(children);
     }
 
+    // Obtain independently at approval time. The approval is not a channel outcome.
+    record ApprovedChild(String lineId, String ref, int units, int cents) {}
+
+    static List<Child> inspectApproved(Connection c, String payment, String id,
+                                       List<ApprovedChild> approval) throws SQLException {
+        var expected = new HashMap<String, ApprovedChild>();
+        var refs = new HashSet<String>();
+        if (approval == null || approval.size() < 2)
+            throw new IllegalArgumentException("missing split approval");
+        for (var part : approval) {
+            if (part == null || part.lineId() == null || part.lineId().isBlank()
+                    || part.ref() == null || part.ref().isBlank()
+                    || part.units() <= 0 || part.cents() <= 0
+                    || !refs.add(part.ref()) || expected.put(part.lineId(), part) != null)
+                throw new IllegalArgumentException("invalid split approval");
+        }
+        var saved = inspectSplit(c, payment, id);
+        for (var child : saved) {
+            var identity = new ApprovedChild(child.lineId(), child.ref(), child.units(), child.cents());
+            if (!identity.equals(expected.remove(child.lineId())))
+                throw new IllegalStateException("unexpected split detail");
+        }
+        if (!expected.isEmpty()) throw new IllegalStateException("missing split detail");
+        return saved;
+    }
+
     static boolean settlePart(Connection c, PartResult evidence) throws SQLException {
         Objects.requireNonNull(evidence.outcome());
         if (evidence.payment() == null || evidence.payment().isBlank()
