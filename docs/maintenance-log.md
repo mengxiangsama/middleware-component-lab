@@ -8672,3 +8672,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次联调均在第 57 笔强退后查到零流水，两个连接恢复只提交一次。逐人核对 111 人各 100 分，共 11100 分。删除流水及错名次重放被拒。原封榜回归通过。未接外部钱包、真实授权或消费系统。
 - Skill 格式、链接、72 场景与 1878 条标注用例通过。演练同库发放、中断和旧资格拒发，未将本地入账当成第三方入账。抽查运费与退款。未安装或调用客户端。
 - 进程均退出，临时库、Redis 归档和构建目录已清理，无新增 Docker 资源。检出待远端确认后回收。
+
+## 2026-12-25 04:30（北京时间，Mac）· 回源期间回拨导致促销价过期仍显示
+
+- [限时公开价](scenarios/catalog-sku-price-publication.md#price-inflight-rollback)原例仅验证装入后回拨。将单调计时提前到 HTTP 请求前，限制回包后的可用寿命。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f6c8752b4a8338171bc55e0c068c306281f30b40) · [运行与证据](../labs/caffeine-public-price-negative-cache/README.md#price-inflight-rollback)
+- macOS 26.5 arm64、OpenJDK 25+36、Caffeine 3.3.1、回环 HTTP。可控时钟复现旧实现误收过期价。修复后两次拒绝迟到金额与缺价，零元第 499 毫秒可读，500 毫秒未命中，回源恢复 1590 分。原回归通过。未改变系统时钟，未验请求前时钟偏差或多节点同步。
+- Skill 格式、链接、72 场景和 1882 条标注用例通过。演练报价、缺价和零元寿命，未知起始偏差无法直接恢复。抽查运费与退款。未安装或调用客户端。
+- 回环服务退出，临时 JAR 与测试目录已清理，无新增 Docker 资源。检出待远端确认后回收。
