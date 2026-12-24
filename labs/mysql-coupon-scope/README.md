@@ -292,3 +292,28 @@ sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout
 运行上一节 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`。2026-12-22 在云端 MySQL 8.0.46 / InnoDB 上，以第三连接先确认实际行锁等待时 A 尚未到期，再等数据库时钟越过截止才解锁。提交拒绝，订单和两张券均无改动；显式无期限的 B 随后经新确认才成功，未知期限券拒绝。另一张券在期限内建单 ¥75，实际到期并切换活动后仍返回原 ¥75。另跑单券截止回归（含等于截止、早一微秒及回滚）。只承诺实际占券决定时有效，不是付款时有效；未接真实支付、真实发券策略或在线迁移。
 
 参考 [MySQL 时间函数的语句时点](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html)、[InnoDB 锁定读](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)。
+
+<a id="json-multivalue-scope"></a>
+
+## MySQL 用 JSON 多值索引按 SPU 找券，不把空范围当全场券
+
+**解决什么问题？** 老券模板把 SPU 存成逗号串，详情页每次按一个 SPU 找候选券。希望少扫无关券，但全场券须能搜到，误配置的空名单不能被当成全场。相邻两个 19 位以内的大 ID 也不能合并。
+
+**怎么使用？** 新表优先用[券与 SPU 的关系表](schema.sql)，便于外键、按商品反查和行级维护。若范围已经是简单的 MySQL JSON 数组、只是按单个 SPU 查候选，才评估多值索引。这不是把旧 `FIND_IN_SET` 换成 JSON 字符串比对。
+
+1. 用 [InnoDB 定义与约束](json-scope-index.sql)显式区分 `ALL + SQL NULL` 和 `LIMITED + JSON 数字数组`。空数组代表不覆盖任何商品；限定券的 SQL NULL、JSON null、错误形状和字符串 ID 拒绝入库。旧逗号串空值应先按历史合同核对，不能一律归全场。
+2. 服务边界保留精确 ID。外部 JSON 可传十进制文本，Java 先验证格式、正数、范围，再转 Long，不经 Double 或 JavaScript Number。数据库列存 JSON 整数。候选查询传已经验证的数值，不让 SQL CAST 替用户校验输入。
+
+```sql
+SELECT coupon_id FROM coupon_scope_catalog
+WHERE scope_kind = 'LIMITED'
+  AND CAST(? AS UNSIGNED) MEMBER OF (spu_ids)
+UNION ALL
+SELECT coupon_id FROM coupon_scope_catalog WHERE scope_kind = 'ALL';
+```
+
+两个分支互斥。JSON 字符串和 JSON 数字不会自动视为同一个值。对照真实数据看 `EXPLAIN`，不要把某一次选中索引当成延迟承诺。这里只筛**单个 SPU 的候选券**，购物车用命中商品金额校验门槛，账户、有效期及占用由服务和最终结算事务检查。
+
+执行 `sh labs/mysql-coupon-scope/verify.sh --json-scope-index`。和同目录例程相同，需非 root Linux x86_64、Python 3/pip、curl、sha256sum、dpkg-deb 和依赖下载网络。2026-12-24 托管 Debian 13 上实测 MySQL 8.0.46 / InnoDB 和 PyMySQL 1.1.2。4096 张合成背景券加 5 张样本：SPU 9007199254740993 查到 1、4、5；相邻 9007199254740992 只查到 1、3；无范围命中时只有明确全场券 1，空数组券 2 都不出现。字符串比较返回 0，数值比较返回 1；限定分支 EXPLAIN 自然选择 `by_spu`。[执行与断言](json_scope_index.py)不含历史迁移、真实数据分布、Java 驱动、性能压测、发券或核销。
+
+上线前另评估 DDL 的重建成本及锁，不把多值索引当作无阻塞扩列。见 [MySQL 多值索引](https://dev.mysql.com/doc/refman/8.0/en/create-index.html#create-index-multi-valued)、[MEMBER OF](https://dev.mysql.com/doc/refman/8.0/en/json-search-functions.html#operator_member-of)、[JSON Schema 验证](https://dev.mysql.com/doc/refman/8.0/en/json-validation-functions.html)和 [MySQL 8.0.46 的 MEMBER OF 实现](https://github.com/mysql/mysql-server/blob/mysql-8.0.46/sql/item_json_func.cc)。

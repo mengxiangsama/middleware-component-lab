@@ -12,7 +12,8 @@ case "${1:-}" in
     --coupon-lists) program=coupon_lists_lab.py ;;
     --coupon-expiry) program=expiry_lab.py ;;
     --scope-concat) program=scope_concat_lab.py ;;
-    *) printf 'usage: %s [--redeem|--promotion|--promotion-tiers|--promotion-tier-checkout|--promotion-checkout|--promotion-bundle|--coupon-lists|--coupon-expiry|--scope-concat]\n' "$0" >&2; exit 2 ;;
+    --json-scope-index) program=json_scope_index.py ;;
+    *) printf 'usage: %s [--redeem|--promotion|--promotion-tiers|--promotion-tier-checkout|--promotion-checkout|--promotion-bundle|--coupon-lists|--coupon-expiry|--scope-concat|--json-scope-index]\n' "$0" >&2; exit 2 ;;
 esac
 test "$(id -u)" -ne 0
 test "$(uname -m)" = x86_64

@@ -19062,5 +19062,20 @@
         "shipment-label-title"
       ]
     }
+  },
+  {
+    "question": "MySQL JSON优惠券SPU多值索引怎么建？空限定券不能当全场，两个很大的 SPU 也不能查错。",
+    "index_cues": [
+      "MySQL JSON优惠券SPU多值索引",
+      "空限定券不能当全场"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-scope/README.md",
+      "labs/mysql-coupon-scope/json-scope-index.sql",
+      "labs/mysql-coupon-scope/json_scope_index.py"
+    ]
   }
 ]

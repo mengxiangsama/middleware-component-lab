@@ -104,3 +104,11 @@
 推荐在 MySQL 中先锁已选券，复核仅该选项，再用新语句取数据库 UTC 时间决定是否占用。到期拒绝建单，另一张券即使实付相同也不占用；已经提交的原请求则先查原回执。把无期限和有效期未知分开，不能从 NULL 猜。纯报价可以提前筛选，不能替代提交锁后核对。
 
 运行 `sh labs/mysql-coupon-scope/verify.sh --promotion-tier-checkout`。2026-12-22 云端 MySQL 8.0.46 实测排队跨截止：同价 ¥75 的券不替换，0 订单、0 占用；已提交的 ¥75 订单在券到期和活动改版后仍回旧结果。[接入与证据](../../labs/mysql-coupon-scope/README.md#promotion-tier-expiry) · [显式期限状态](../../labs/mysql-coupon-scope/promotion-tier-validity.sql) · [结算及锁等待验证](../../labs/mysql-coupon-scope/promotion_tier_checkout_lab.py)。未验线上发券合同或实际支付。
+
+<a id="json-multivalue-scope"></a>
+
+## 按商品找可用券候选，MySQL JSON 数组能走索引吗？
+
+已经按 JSON 整数数组保存券范围、且只按单个 SPU 找候选时，可以试 InnoDB 多值索引与 `MEMBER OF`。明确分开全场、空范围和坏数据。新设计需要外键、反查或经常改成员时优先用关系表。候选结果不代表整单达门槛，结算仍复核适用商品金额和券状态。
+
+[接入、最小查询与运行](../../labs/mysql-coupon-scope/README.md#json-multivalue-scope) · [DDL](../../labs/mysql-coupon-scope/json-scope-index.sql) · [MySQL 实际匹配与 EXPLAIN](../../labs/mysql-coupon-scope/json_scope_index.py)。8.0.46 实测相邻大 ID 不混淆，空限定不放行，限定查询选择多值索引。未验线上迁移或性能。
