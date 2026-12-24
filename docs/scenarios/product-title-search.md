@@ -270,3 +270,11 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 实时浏览可以接受页面变化，运营导出则必须来自同一次查询。小份导出在 SQLite FTS5 一次读齐 ID 和标题，再退出读事务慢慢写出；超过上限就拒绝整份，不发半截，也不在下载期间占住旧 WAL 快照。需要原文件续传时应保留导出产物；超限离线方案待验证。
 
 [接入、命令及实测](../../labs/sqlite-fts5-product-index/README.md#bounded-search-export) · [取数代码](../../labs/sqlite-fts5-product-index/search_export.py) · [验证脚本](../../labs/sqlite-fts5-product-index/verify_export.py)。SQLite 3.55.0 实测改名和新增后，实时续页变成 101/103/104，固定导出保留 101/102/103 原标题。旧读事务退出后成功回收 WAL；未验实际文件或网络传输。
+
+<a id="literal-export"></a>
+
+## 商品页搜 C++ 只有两行，导出怎么有五行？
+
+小目录要求保留大小写、加号或中文片段时，列表和导出都传 `substring=True`，用主表扫描换取连续字符匹配。按词搜则两端都用默认 FTS5 短语。先核对同一批数据的命中 ID，再决定是否查索引或并发改名。不同请求没有共享快照。
+
+2026-12-24，SQLite 3.50.4 和 3.51.3 实测短语命中 1–5，字面只取 4、5，限一行时整份拒绝。改名后重查变为 1、5。只验证取数，未实现原文件续传。[接入和输出](../../labs/sqlite-fts5-product-index/README.md#literal-export) · [验证代码](../../labs/sqlite-fts5-product-index/verify_literal_export.py)

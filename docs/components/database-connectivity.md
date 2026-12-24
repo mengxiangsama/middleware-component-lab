@@ -256,7 +256,7 @@ SQLite 递归 CTE 可以在同步商品目录后沿父节点检查面包屑。�
 
 ### 为已有商品表添加 FTS5 搜索
 
-在 SQLite 内使用 FTS5 外部内容表按标题索引，用 `rebuild` 补齐历史行，再用原表触发器同步索引。运行 [SQLite FTS5 商品搜索](../../labs/sqlite-fts5-product-index/README.md)，检查独立连接读取、改名回滚、提交后的关键词和完整性核对。[SQLite FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
+在 SQLite 内使用 FTS5 外部内容表按标题索引，用 `rebuild` 补齐历史行，再用原表触发器同步索引。运行 [SQLite FTS5 商品搜索](../../labs/sqlite-fts5-product-index/README.md)，检查独立连接读取、改名回滚、提交后的关键词和完整性核对。[SQLite FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables) [搜索和导出保留相同标点](../scenarios/product-title-search.md#literal-export)。
 
 [商品改名后搜旧词仍会命中](../scenarios/product-title-search.md)时，先核对写入方式和外部内容。主表替换写可能跳过删除触发器。[导入与恢复实测](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair)区分预防、存量重建与提交繁忙时的回滚。乱序更新另看[版本仲裁、删除与 WAL 快照](../scenarios/product-title-search.md#source-revision)。单源版本表和商品主表不符时，先[核对旧写入端并升级](../scenarios/product-title-search.md#version-guards)。供应商独立编号时，见[按商品指定供稿方](../scenarios/product-title-search.md#supplier-authority)与[交接、回滚实测](../../labs/sqlite-fts5-product-index/README.md#supplier-authority)。
 

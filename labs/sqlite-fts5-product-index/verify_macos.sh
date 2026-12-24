@@ -44,6 +44,6 @@ with closing(sqlite3.connect(":memory:")) as db:
 sys.path.insert(0, sys.argv[1])
 if not __debug__:
     raise SystemExit("run without optimization to enable assertions")
-for case in ("verify_versions", "verify_suppliers", "verify_cutover", "verify_export"):
+for case in ("verify_versions", "verify_suppliers", "verify_cutover", "verify_export", "verify_literal_export"):
     runpy.run_path(str(Path(sys.argv[1]) / (case + ".py")), run_name="__main__")
 PY

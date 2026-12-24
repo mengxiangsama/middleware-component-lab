@@ -201,7 +201,7 @@
 | [SQLite 部分唯一索引](database-connectivity.md#按有效状态限制唯一运单) | 状态限定的唯一约束与 UPSERT。**本机实测** · [有效运单唯一与取消后重建](../../labs/sqlite-shipment-active-unique/README.md)。 |
 | [SQLite data_version](database-connectivity.md#sqlite) | 本地连接间变更探测。**本机实测** · [库存读缓存刷新](../../labs/sqlite-inventory-cache-data-version/README.md)。[导出期间刷新库存](../scenarios/stock-display-out-of-order.md#sqlite-reader) |
 | [SQLite Online Backup](database-connectivity.md#用-online-backup-复制写入中的数据库) | 在线快照及恢复核对。**本机实测** · [区分主文件复制与 WAL 逻辑快照](../../labs/sqlite-online-shipment-backup/README.md)。 |
-| [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务、WAL 与 FTS5。[支付库升级前查缺单](../scenarios/payment-notify-idempotency.md#order-manifest-upgrade)。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md) · [为已有商品表补齐并维护全文索引](../../labs/sqlite-fts5-product-index/README.md)。 |
+| [SQLite](database-connectivity.md#sqlite) | 本地文件库、事务、WAL 与 FTS5。[支付库升级前查缺单](../scenarios/payment-notify-idempotency.md#order-manifest-upgrade)。**联调实测** · [搭配 JDBC 在写入期间保持报表快照](../../labs/sqlite-wal-snapshot/README.md) · [为已有商品表补齐并维护全文索引](../../labs/sqlite-fts5-product-index/README.md)。 · [商品标题按字面导出](../scenarios/product-title-search.md#literal-export) |
 | [PGlite](database-connectivity.md#pglite) | 嵌入式 WebAssembly PostgreSQL、事务与查询订阅。**本机实测** · [用 Live Query 更新发货列表](../../labs/pglite-live-shipment-list/README.md)。 |
 | [SQLAlchemy](database-connectivity.md#sqlalchemy) | Python ORM、Session 和对象版本校验。**联调实测** · [搭配 SQLite 拒绝过期库存更新](../../labs/sqlalchemy-stock-version/README.md)。 |
 | [Drizzle ORM](database-connectivity.md#drizzle-orm) | TypeScript 表结构、字段投影和数据库事务。**联调实测** · [搭配 SQLite 提交库存预留与审计](../../labs/drizzle-sqlite-inventory-audit/README.md)。 |

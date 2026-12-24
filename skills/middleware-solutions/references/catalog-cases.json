@@ -18815,5 +18815,63 @@
       "labs/nginx-catalog-cache-vary/verify.sh",
       "labs/nginx-catalog-cache-vary/verify.py"
     ]
+  },
+  {
+    "question": "商品页搜 C++ 只有两行，为什么导出还有 C#？",
+    "index_cues": [
+      "商品标题导出多出井号款"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/search_export.py",
+      "labs/sqlite-fts5-product-index/verify_literal_export.py"
+    ]
+  },
+  {
+    "question": "商品标题能搜到充电器，导出怎么少了轻便充电器？",
+    "index_cues": [
+      "商品中文片段导出漏行"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/search_export.py",
+      "labs/sqlite-fts5-product-index/verify_literal_export.py"
+    ]
+  },
+  {
+    "question": "商品名导出要保留大小写和加号，超过两条就拒绝，怎么做？",
+    "index_cues": [
+      "商品标题字面导出超限拒绝"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/search_export.py",
+      "labs/sqlite-fts5-product-index/verify_literal_export.py"
+    ]
+  },
+  {
+    "question": "商品标题导出服务重启，怎么在另一台机器接着下载原来的文件？",
+    "index_cues": [
+      "商品导出跨机续传原文件"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "商品标题导出多出井号款"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]

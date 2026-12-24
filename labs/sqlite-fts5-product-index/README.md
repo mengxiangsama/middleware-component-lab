@@ -382,3 +382,39 @@ python3 -B labs/sqlite-fts5-product-index/verify_export.py
 **2026-12-17 实测**：托管 Linux x86_64、Python 3.12.16、SQLite 3.55.0/FTS5/WAL，两个运行均通过，另复跑原基本索引示例。词 cable 原始 101/102/103，同期写入后新请求 100/101/103/104，改名的 102 可搜 lamp。实时按 ID 续页拼成 101/103/104；固定导出在改名后仍按原完整 ID 与标题输出。上限 2 拒绝三条，全无匹配返回空。故意保持旧读事务时 PASSIVE 返回 `(0,4,0)`，TRUNCATE 忙；退出旧读事务后 WAL 实测为 0 字节，固定结果仍可继续发送。帧数随环境不同；不要把主动 TRUNCATE 放在每个读请求，也不要手动删除 WAL。
 
 [取数接口](search_export.py) · [完整断言](verify_export.py) · [SQLite WAL](https://sqlite.org/wal.html) · [SQLite FTS5](https://sqlite.org/fts5.html) · [SQLite WAL 上游测试](https://github.com/sqlite/sqlite/blob/master/test/wal.test)。未验证大表性能、HTTP/CSV 写出、持久导出回执、跨机复制或真实运营端。
+
+<a id="literal-export"></a>
+
+## 搜索框要求保留加号，导出为什么多了 C# 教材？
+
+**解决什么业务问题？** 商品页按连续字符搜 `C++`，运营导出却用了 FTS5 短语。默认 unicode61 会把这里的加号、井号当作分隔符，且折叠大小写。即使索引完整、输入加了双引号，导出仍可能多行。反过来，搜「充电器」时，短语也可能漏掉「轻便充电器」。先对齐[商品标题搜索](../../docs/scenarios/product-title-search.md#literal-export)口径。
+
+**建议怎么使用？** 本地小目录要保留标点和大小写时，从同一个请求传递查询文本和严格布尔开关。列表调用 [search_titles](product_titles.py)，导出接口在发送第一行之前用独立空闲连接调用 [capture_titles](search_export.py)。沿用 [商品表和索引](index.sql)，无需改表或重建。这里的连续字符匹配会扫描主表，不等于整字段相等。按词找资料则两端均保留默认短语模式。
+
+```python
+from product_titles import search_titles
+from search_export import capture_titles
+
+term, literal = "C++", True
+visible = search_titles(db, term, substring=literal)
+batch = capture_titles(export_db, term, 2, substring=literal)
+```
+
+两个查询各读自己的快照。若要复现页面当时的结果，需在展示时保留那份结果。字面模式用绑定参数的 `instr` 先筛选再取上限加一行，空格保留，百分号、下划线没有通配含义。上限 1 至 10000，超额抛出 `ExportTooLarge`，缩小范围后整次重查。只读重试不会写商品，改名提交后重查可能命中其他商品，不能拼接两份。下载失败复用内存中的同一份，进程退出后恢复原文件、大表性能和网络传输均未验证。
+
+从仓库根运行 [验证脚本](verify_literal_export.py)。需要 Python 3.11+、启用 FTS5 的 SQLite 和可写临时目录。第二条可选命令在 Mac 上需要编译器、curl 和可动态加载临时 SQLite 的 Python，脚本校验源码后编译并复跑[原导出回归](verify_export.py)。
+
+```sh
+python3 -B labs/sqlite-fts5-product-index/verify_literal_export.py
+sh labs/sqlite-fts5-product-index/verify_macos.sh
+```
+
+2026-12-24 在 macOS 26.5 arm64、Python 3.13.7 实测。SQLite 3.50.4 两次及优化模式输出一致。3.51.3 复验得到相同 ID，另通过原 WAL 导出测试。六行初始数据中，4 和 5 才包含大写 C 和两个加号。改名后 1 加入，4 退出，原批次标题保持不变。
+
+```text
+C++ phrase [1, 2, 3, 4, 5] literal [4, 5] 充电器 phrase [] literal [6]
+cap=1 rejected, retry [4, 5] after rename [1, 5]
+SQLite 3.50.4 temporary database removed
+```
+
+官方参考　[FTS5](https://www.sqlite.org/fts5.html) · [分词测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/ext/fts5/test/fts5tokenizer.test) · [instr](https://www.sqlite.org/lang_corefunc.html) · [函数实现](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/src/func.c)
