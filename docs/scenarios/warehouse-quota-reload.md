@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [MySQL InnoDB 固定版本](../../labs/mysql-warehouse-quota-revision/README.md) | 已用同一 MySQL 管理多仓配置，发布和读取需要避免混搭 | 真实写入、提交前回滚、过期编辑拒绝和跨发布固定版本；不要求引入配置中心 |
 | [ConfigParser 单独校验每个必填层](../../labs/configparser-picker-required-layer/README.md) | 已用 INI 区分全局基线和各仓必填覆盖 | 按路径打开默认层和本仓层；各自校验显式整数，无 `[DEFAULT]` 继承 |
-| [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。业务端仍需核对必填仓。 |
+| [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。用[独立清单](#single-file-capacity)核对必填仓和设备上限。 |
 | [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
 | [PyYAML ＋ etcd 拣货计划登记](#etcd-picking-admission) | 文件可能随备份回退，有独立的批准依据，能接受核查失败就暂停新增 | 核对版本和摘要，登记时再比较批准键修订及尝试号。同一 etcd 内有效。 |
 | [SQLite 独立记账与 etcd 快照恢复](#snapshot-recovery) | 文件与 etcd 可能一起回退，低频任务共用独立持久账 | 已验恢复后拦截旧额度和隔离缺回执的原号。独立账也回退则失效。 |
@@ -42,6 +42,13 @@ python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
 2026-12-08，Debian 13 x86_64，CPython 3.12.16；两个示例独立复跑。INI 的普通读法在缺文件、缺字段时取到 80，坏文件报错后解析器中已是 40；严格方案五次失败都保留 12，修正后才变 18。PyYAML 6.0.3 四项测试通过：普通解析重复东仓得 50，严格方案拒绝，保留原配额 2。当时未验证真实仓库、配置中心、挂载切换或多线程热更新。两种格式分别实测。
 
 官方资料：[Python 3.12 ConfigParser](https://docs.python.org/3.12/library/configparser.html) · [CPython 测试](https://github.com/python/cpython/blob/3.12/Lib/test/test_configparser.py) · [PyYAML 6.0.3 构造器](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/constructor.py)。[返回场景索引](README.md) · [组件目录](../components/README.md) · [维护记录](../maintenance-log.md)
+
+<a id="single-file-capacity"></a>
+## 东仓把全局 80 件写成自己的额度，怎样避免重载后超量？
+
+单份 YAML 由一个任务重载且设备上限固定时，用独立清单约束全部仓号和各自上限。格式合法也要拒绝缺仓、多仓和超限。先生成只读候选，全部通过才切换。冷启动失败停接新单，热更新失败只在旧配置仍安全时沿用它。旧请求保留原快照。如需防止旧版迟到，见下方多文件发布方案。
+
+2026-12-24，PyYAML 6.0.3 本地实测。按[依赖、接入与证据](../../labs/pyyaml-warehouse-quota/README.md#single-file-capacity)准备环境后，在仓库根目录执行 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v`。80/21 和 9/31 均保留原 12/30，修正后新请求取 9/21。未测设备联动。[加载函数](../../labs/pyyaml-warehouse-quota/quota.py) · [业务断言](../../labs/pyyaml-warehouse-quota/test_quota.py)
 
 <a id="yaml-file-release"></a>
 

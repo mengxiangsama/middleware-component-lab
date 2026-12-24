@@ -1,4 +1,6 @@
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 import re
 
 import yaml
@@ -58,3 +60,22 @@ def parse_limits(text: str) -> dict[str, int]:
     if any(type(value) is not int or value < 1 for value in warehouses.values()):
         raise ValueError("warehouse quota must be a positive integer")
     return warehouses
+
+
+def load_picking_limits(path: Path, *, capacities: Mapping[str, int]) -> Mapping[str, int]:
+    """Validate a complete single-file plan against independently fixed capacity limits."""
+    if not isinstance(capacities, Mapping) or not capacities:
+        raise ValueError("expected warehouse capacities")
+    ceilings = dict(capacities)
+    for name, maximum in ceilings.items():
+        if (type(name) is not str or not name or name != name.strip()
+                or type(maximum) is not int or maximum < 1):
+            raise ValueError("invalid warehouse capacity")
+
+    candidate = load_limits(path)
+    if candidate.keys() != ceilings.keys():
+        raise ValueError("warehouse set differs from capacity plan")
+    for name, limit in candidate.items():
+        if limit > ceilings[name]:
+            raise ValueError(f"quota exceeds capacity for {name}")
+    return MappingProxyType(candidate)

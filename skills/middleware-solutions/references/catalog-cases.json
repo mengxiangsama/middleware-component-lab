@@ -19693,5 +19693,63 @@
         "product-title-search"
       ]
     }
+  },
+  {
+    "question": "东仓一次只能拣十二件，配置误填全局八十件，能在上线前挡住吗？",
+    "index_cues": [
+      "东仓误填全局八十件超过设备上限"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_quota.py"
+    ]
+  },
+  {
+    "question": "两仓放在一份配置里，只写了西仓，重载能保留原额度吗？",
+    "index_cues": [
+      "单份拣货配置漏掉必填仓"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_quota.py"
+    ]
+  },
+  {
+    "question": "东仓调小了但西仓超限，怎样避免只生效一半？",
+    "index_cues": [
+      "一仓超限整批拣货额度不切换"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_quota.py"
+    ]
+  },
+  {
+    "question": "仓库设备临时降容，能自动下发停机指令并撤销设备上正在执行的拣货任务吗？",
+    "index_cues": [
+      "设备降容自动停机并撤销在途拣货"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "单份拣货配置漏掉必填仓"
+      ],
+      "scenarios": [
+        "warehouse-quota-reload"
+      ]
+    }
   }
 ]

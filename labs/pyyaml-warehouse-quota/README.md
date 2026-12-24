@@ -10,7 +10,7 @@
 
 1. 准备 Python 3.9+，在虚拟环境安装 `python -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt`。示例只支持 `warehouses:` 下的字符串仓库键和无前导零的正十进制整数配额。
 2. 用 [StrictConfigLoader](quota.py) 继承 `yaml.SafeLoader`，在构建映射时检查每个已解析键是否重复，再装配业务类型。不要用不受限的对象构造 Loader。这个配置子集不支持别名和合并键；若需要覆盖机制，应另行定义并测试优先级。
-3. 入口先获得完整的解析、校验结果，再替换活动配置。对 `on` 等在此版本可能被当作布尔值的仓库名，加引号；`true` 不接受为整数额度。生产可在日志里输出文件位置及错误，不把保密配置整份打印出来。
+3. 单份拣货配置先[核对必填仓和设备上限](#single-file-capacity)，再替换活动配置。对 `on` 等在此版本可能被当作布尔值的仓库名，加引号；`true` 不接受为整数额度。生产可在日志里输出文件位置及错误，不把保密配置整份打印出来。
 
 ```sh
 python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
@@ -29,6 +29,47 @@ Debian 13 x86_64 云电脑、CPython 3.12.16、PyYAML 6.0.3。用临时 YAML 文
 本例不是通用 YAML linter，也不改变其他库或 Kubernetes 的 YAML 解析策略。配置文件仍需限制来源、大小和权限。
 
 - [PyYAML 官方文档](https://pyyaml.org/wiki/PyYAMLDocumentation) · [6.0.3 官方构造器源码](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/constructor.py) · [YAML 规范映射](https://yaml.org/spec/1.2.2/#mapping)
+
+<a id="single-file-capacity"></a>
+## 一份 YAML 写全了正整数，为什么东仓仍会超量拣货？
+
+[拣货计划](../../docs/scenarios/warehouse-quota-reload.md#single-file-capacity)要求东仓每次最多 12 件，西仓最多 30 件。单看格式，`warehouses: {east: 80, west: 21}` 和只有西仓的文件都能通过 `parse_limits`。业务上一个超量，一个缺仓。
+
+**建议怎么用？** 在单文件重载入口调用 [load_picking_limits](quota.py)，从独立设备清单传入全部仓号和各自上限。不要从新文件推导必填仓或上限。示例假设清单在进程生命周期内固定，只有一个重载执行者。
+
+```python
+from pathlib import Path
+from quota import load_picking_limits
+
+capacities = {"east": 12, "west": 30}
+candidate = load_picking_limits(Path("plan.yaml"), capacities=capacities)
+active = candidate
+request_plan = active
+east_pick = min(40, request_plan["east"])
+```
+
+在示例模块目录使用以上代码。文件读取、YAML 解析或业务校验失败时，在重载任务边界记录错误并保留原值，初次启动失败则暂停接单。整份通过后才替换活动引用，每次请求只读一次引用。修正后可重复加载，内容相同不会增加额度。若设备能力已经收紧，先停用不再安全的旧计划，重新核准后再恢复。多个发布者或旧版迟到需另做版本裁决。
+
+### 运行与核对
+
+在仓库根目录使用独立 Python 环境，执行[单文件测试](test_quota.py)和多文件回归。
+
+```sh
+python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
+python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
+python3 -B -O -m unittest discover -s labs/pyyaml-warehouse-quota -v
+```
+
+2026-12-24，macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3，真实临时 YAML 文件。两次均为 `Ran 13 tests`、`OK`。在 `test_single_file_rejects_partial_or_oversized_plan_as_a_unit` 中核对两仓各待拣 40 件时的结果。
+
+| 输入 | 结果 |
+| --- | --- |
+| 冷启动只给西仓 | 抛出异常，未产生计划 |
+| 已启用 12/30 后缺仓、多仓、东仓键尾带空格 | 全部拒绝，仍取 12/30 |
+| 80/21 或 9/31 | 东仓或西仓超限，另一仓也不切换 |
+| 改为 9/21 再重发 | 新请求取 9/21，原请求持有 12/30，直接改原映射失败 |
+
+只验证本机文件和进程内快照，未联调设备、远端配置中心或进程间切换。[官方示例](https://pyyaml.org/wiki/PyYAMLDocumentation) · [解析器](https://raw.githubusercontent.com/yaml/pyyaml/6.0.3/lib/yaml/constructor.py) · [只读映射](https://docs.python.org/3/library/types.html)
 
 <a id="yaml-file-release"></a>
 

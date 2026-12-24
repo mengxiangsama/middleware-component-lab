@@ -4,7 +4,7 @@ import unittest
 
 import yaml
 
-from quota import load_limits
+from quota import load_limits, load_picking_limits
 
 
 class WarehouseQuotaTest(unittest.TestCase):
@@ -44,3 +44,43 @@ class WarehouseQuotaTest(unittest.TestCase):
         self.path.write_text("warehouses:\n  east: true\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "positive integer"):
             load_limits(self.path)
+
+    def test_single_file_rejects_partial_or_oversized_plan_as_a_unit(self):
+        capacities = {"east": 12, "west": 30}
+
+        def reload_plan(text):
+            self.path.write_text(text, encoding="utf-8")
+            return load_picking_limits(self.path, capacities=capacities)
+
+        def pick(plan):
+            return tuple(min(40, plan[name]) for name in ("east", "west"))
+
+        with self.assertRaisesRegex(ValueError, "warehouse set"):
+            reload_plan("warehouses: {west: 30}")  # No usable plan on cold start.
+        active = reload_plan("warehouses: {east: 12, west: 30}")
+        in_flight = active
+        for contents, reason in (
+            ("west: 21", "warehouse set"),
+            ("east: 9, west: 21, north: 1", "warehouse set"),
+            ('"east ": 9, west: 21', "warehouse set"),
+            ("east: 80, west: 21", "capacity for east"),
+            ("east: 9, west: 31", "capacity for west"),
+        ):
+            with self.subTest(contents=contents):
+                with self.assertRaisesRegex(ValueError, reason):
+                    active = reload_plan("warehouses: {" + contents + "}")
+                self.assertIs(active, in_flight)
+                self.assertEqual(pick(active), (12, 30))
+
+        corrected = "warehouses: {east: 9, west: 21}"
+        active = reload_plan(corrected)
+        self.assertEqual(pick(active), (9, 21))
+        self.assertEqual(pick(in_flight), (12, 30))
+        self.assertEqual(active, reload_plan(corrected))
+        with self.assertRaises(TypeError):
+            active["east"] = 80
+
+    def test_capacity_plan_rejects_invalid_names_and_limits(self):
+        for invalid in (None, {}, {"east": True}, {"east": 0}, {" ": 12}, {"east ": 12}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                load_picking_limits(self.path, capacities=invalid)

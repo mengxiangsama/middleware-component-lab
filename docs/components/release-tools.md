@@ -121,7 +121,7 @@ Go 发货 Worker 在本地运行时，可以用 fsnotify 监听配置文件的�
 
 ## PyYAML
 
-仓库配额配置可在 YAML 构建映射时拒绝重复键，再做业务类型校验。运行 [PyYAML 仓库额度检查](../../labs/pyyaml-warehouse-quota/README.md)，对照静默覆盖和拒绝后保留旧额度。
+仓库配额配置可在 YAML 构建映射时拒绝重复键，再做业务类型校验。运行 [PyYAML 仓库额度检查](../../labs/pyyaml-warehouse-quota/README.md)，对照静默覆盖和拒绝后保留旧额度。 [单份拣货配置核对设备上限](../scenarios/warehouse-quota-reload.md#single-file-capacity)。
 
 [同版配额有两份不同内容](../scenarios/warehouse-quota-reload.md#concurrent-publishers)时，把两仓文件按版本和摘要分目录，再由批准键选版。见[目录交付与竞争切换](../../labs/pyyaml-warehouse-quota/README.md#concurrent-publishers)。同一份 YAML 可能被多人提交，按[独立发布号](../scenarios/warehouse-quota-reload.md#publication-receipt)核对获批请求。
 

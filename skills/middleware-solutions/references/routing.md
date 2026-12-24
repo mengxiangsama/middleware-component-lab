@@ -238,6 +238,7 @@
 | 两名发布者抢同版、配额候选已落盘、发布中断或获批文件损坏 | [同机发布与批准竞争](../../../docs/scenarios/warehouse-quota-reload.md#concurrent-publishers) | 发布者按业务版本和摘要隔离目录，比较编辑时的批准键修订。区分重载线程、拣货尝试号竞争和 MySQL 旧版引用回收。未验证跨机挂载。 |
 | 旧配额发布回执能否删除，回收许可撤销后重签还要防迟到任务吗 | [发布回执明细回收](../../../docs/scenarios/warehouse-quota-reload.md#receipt-retirement) | 先问审计与重试是否结束。etcd 压缩历史仍保留当前回执，回收明细只留标记。若要删的是在途拣货依赖的版本，查[MySQL 旧版引用](../../../docs/scenarios/warehouse-quota-reload.md#retention)。 |
 | 仓区配额发布没收到回复，已经再换版，或两人提交内容相同 | [按发布请求号查回执](../../../docs/scenarios/warehouse-quota-reload.md#publication-receipt) | 要查哪次编辑获批，按原发布号核对基线、目标版和两仓摘要。只看当前内容相同无法归因。若查哪批货按什么配额拣，走[拣货尝试号](../../../docs/scenarios/warehouse-quota-reload.md#etcd-picking-admission)。 |
+| 单份拣货配置少一仓，或东仓误用全局 80 件 | [按设备上限核对全仓](../../../docs/scenarios/warehouse-quota-reload.md#single-file-capacity) | 先确认是否有独立且固定的设备清单。多发布者还要裁决版本。 |
 | etcd 和仓区配额文件一起还原，批次回执消失或修订号重复 | [独立批准和拣货尝试记录](../../../docs/scenarios/warehouse-quota-reload.md#snapshot-recovery) | 先确认 SQLite 账是否事先建立并独立保留。新号核对批准内容，旧号缺回执暂停核查。三份同退已复现重复登记。不能靠旧快照证明后来审批成功或设备已执行。 |
 | 门店接单上限同名重建，两个页面都是 v0，旧保存把 1 改回 8 | [管理版本与原子写入](../../../docs/scenarios/store-order-limit-reload.md#stale-edit) | 先分清是旧页面覆盖还是 Worker 未读新值。前者校验两份版本，后者查[读回与重新监听](../../../docs/scenarios/store-order-limit-reload.md)。每次上限不能当作全店当日累计额度。 |
 | 门店上限保存时断线，现值相同或已被别人修改，需确认当时是否提交 | [按原请求查持久回执](../../../docs/scenarios/store-order-limit-reload.md#write-receipt) | 当前值不能证明哪次编辑生效。写入前须有独立操作号和完整原参数。接单端断线后的放行判断看[重新核验配置](../../../docs/scenarios/store-order-limit-reload.md#worker-session)。 |
