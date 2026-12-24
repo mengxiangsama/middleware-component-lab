@@ -8556,3 +8556,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有 Java 库存回执、HTTP 重试预算、发货表接收和入库教程，缺按同一批次重发时，客户端请求体是不是原表的验证。对照 [JDK 21 官方 API（含示例）](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpRequest.BodyPublishers.html) 和 [OpenJDK RequestPublishers 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.net.http/share/classes/jdk/internal/net/http/RequestPublishers.java)；新增组件反向入口、场景和 Skill 检索。
 - 云端实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，仓库根两次运行 `sh labs/jdk-http-shipment-upload-replay/verify.sh`，实际本地 HTTP/1.1。登记东仓 000042 两件后故意回 503，再显式发送同一请求：共用旧流发了 0 字节，重新开同名可写文件发了同为 41 字节的西仓 000088，两组均 409 且不覆盖；对固定原件重开流、固定字节数组各返回 200 和原回执，四组分别只登记一次。校验 72 个场景、1819 个标注检索用例，Skill 发现有无路径通过，未调用模型。
 - 范围与清理：合成小 CSV、回环 HTTP、单进程内存回执；不涉及真实仓库、生产库、网络丢包、代理、JDK 自动重试、对象存储、XLSX 或并发。结束后清除本轮 CSV 和运行目录，停止本轮回环服务；JAR 清单与开始一致，Docker 不可用且未下载镜像，不碰共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b949eee856f8f913d8f8f35ff4dc098a370e1ba8)。
+
+## 2026-12-24 14:30（北京时间，Mac）· 月结重验混入旧物流回执
+
+- [发货对账](scenarios/shipment-reconciliation-freshness.md#restore-overlay)核验代码按标签复用恢复目录。实测缺件快照能借用上次回执通过两份摘要，修复为每次独立恢复。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/35a2dd284b1d50600e817aab04e2fa1145bdcbb0) · [命令与证据](../labs/restic-freight-close-gate/README.md#restore-overlay)
+- macOS 26.5 arm64、CPython 3.13.7、Restic 0.20.0。同步目录读取扩展属性失败，改用本机临时目录的合成数据。修复前新增用例失败，修复后重复验证缺件被拒、通过记录不变、完整重试成功。原拒读和历史恢复回归通过。未验云端或并发发布。
+- Skill 格式与链接通过，72 个场景、1823 条标注用例。按摘要相同却缺件、旧回执混入和重验误封账均能找到脚本。缺少原件时不能靠摘要恢复回执。未安装或调用客户端。
+- 临时仓库、恢复文件、发行包均已清理，检出核实远端后回收。
