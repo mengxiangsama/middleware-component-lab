@@ -8637,3 +8637,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。修复前换库仍显示 4，修复后两次均读到 0，断链与缺表报错，恢复到 9 并回切 4。原同库提交、回滚和导出游标回归通过。仅验本地独立文件名和单发布者，未验并发发布或防降版。
 - Skill 格式、链接、72 场景和 1858 条标注用例通过。演练切库不刷新、断链和坏库恢复，未把并发防降版列为已验。抽查运费与退款。未安装或调用客户端。
 - 测试进程退出，临时数据库、软链接与测试目录已清理，未创建 Docker 资源。检出待远端确认后回收。
+
+## 2026-12-25 00:30（北京时间，Mac）· 佣金汇总与冲回丢分
+
+- [佣金结算](scenarios/commission-settlement-replay.md#exact-credit-total)原例只保护逐笔计提。改为整数分汇总，整笔冲回精确取负。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a1c6c6f2c656e7e6e621a21dad5b466fb4fa0716) · [命令与输出](../labs/python-decimal-referral-credit/README.md#exact-credit-total)
+- macOS 26.5 arm64、CPython 3.13.7。精度 2 下原合计为 1.2，修复后两次均为 1.24，冲回 1.23 余 0.01。负净额、1001 笔、非法金额拒绝、接入片段与原三项回归通过。仅验合成流水算术，未接财务账或审批。
+- Skill 格式、链接、72 场景及 1862 条标注用例通过。月结、取负和负净额均命中，不能只凭月总额还原明细。抽查运费与退款。未安装或调用客户端。
+- 测试进程已退出，临时目录已清理，未创建 Docker 资源。检出待远端确认后回收。
