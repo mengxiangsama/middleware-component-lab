@@ -8502,3 +8502,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Gunicorn 27.0.1、prometheus-client 0.23.1。首次运行遇控制套接字路径过长，关闭该测试不需要的控制套接字后复验三次。真实回环 HTTP 断连，主进程替换 Worker，无钩子在途 1，有钩子 0。三次开始、一次成功、一次失败，仍有一次待查。原双进程回归通过。测试函数代替实际发货，未运行 Prometheus 服务端。
 - Skill 格式、链接、70 场景和 1799 条标注用例通过。演练在途不降、断连后满分和保留累计量，单票受理不能由指标判定。抽查运费和退款。未安装或调用客户端。
 - 进程已退出，依赖、mmap 与测试目录已回收，未创建 Docker 资源或 JAR。一次性检出待远端确认后清理。
+
+## 2026-12-24 11:00（北京时间）· SQLite 发货快照按请求固定版本
+
+- 选题：已有备份与清单核对，本轮补正式切换发布指针时读连接仍拿旧版的边界，不替换正在使用的数据库文件。
+- OpenAI 托管 Debian 13 x86_64、CPython 3.12.16 / SQLite 3.55.0。`python3 -B labs/sqlite-shipment-snapshot-switch/verify.py` 两次通过，真 SQLite 文件和独立只读连接。原请求在切指针后保持 7/000021+000042，新请求读 8/000021+000088；均 2 票 200 分。等量错单候选和旧版发布都拒绝，8 不变。仅单机单发布者；无 HTTP、真实交运、掉电 fsync 或文件回收实测。
+- `git diff --cached --check`、Skill 格式、发现正反、70 场景和 1800 条目录模拟通过，未调用真实 Skill 客户端。两次合成快照、指针与临时目录均清除，无 JAR、Docker 或镜像改动，未触及共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e3f0edc1bae0876d705104b4a83e57b53fa935d4)。
