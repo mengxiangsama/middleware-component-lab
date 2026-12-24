@@ -1,4 +1,4 @@
-"""One durable review receipt per campaign round. No reward delivery."""
+"""One durable review receipt per campaign round. Optional local points ledger."""
 from contextlib import closing
 import json
 import sqlite3
@@ -24,6 +24,23 @@ def initialize(path):
             member TEXT NOT NULL,
             rank INTEGER NOT NULL,
             PRIMARY KEY(round_id, seat), UNIQUE(round_id, member))""")
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS payout(
+                round_id TEXT PRIMARY KEY NOT NULL REFERENCES publication(round_id),
+                request TEXT NOT NULL UNIQUE);
+            CREATE TABLE IF NOT EXISTS credit(
+                round_id TEXT NOT NULL REFERENCES payout(round_id),
+                seat INTEGER NOT NULL,
+                member TEXT NOT NULL,
+                points INTEGER NOT NULL CHECK(points=100),
+                PRIMARY KEY(round_id, member), UNIQUE(round_id, seat));
+            CREATE TRIGGER IF NOT EXISTS credit_no_update BEFORE UPDATE ON credit
+            BEGIN SELECT RAISE(ABORT, 'immutable credit'); END;
+            CREATE TRIGGER IF NOT EXISTS credit_no_delete BEFORE DELETE ON credit
+            BEGIN SELECT RAISE(ABORT, 'immutable credit'); END;
+            CREATE VIEW IF NOT EXISTS earned AS
+                SELECT member, sum(points) AS total FROM credit GROUP BY member;
+        """)
 
 
 def lookup(db, round_id):
@@ -37,7 +54,7 @@ def receipt(path, round_id):
 
 
 def approve(path, redis, *, round_id, key, request, reviewer, frozen, reviewed,
-            seats, budget, page_size):
+            seats, budget, page_size, local_points=False):
     """Trusted closure supplies the complete member->points mapping and policy."""
     if not all(isinstance(x, str) and x.strip() for x in (round_id, key, request, reviewer)):
         raise ValueError("missing identity")
@@ -60,8 +77,13 @@ def approve(path, redis, *, round_id, key, request, reviewer, frozen, reviewed,
         expected.append((member, rank))
     if len(expected) > budget or expected != reviewed:
         raise ValueError("review mismatch")
-    payload = json.dumps(dict(policy="ties-v1", key=key, seats=seats, budget=budget,
-                              scores=scores, winners=expected), separators=(",", ":"))
+    if type(local_points) is not bool:
+        raise ValueError("explicit points policy required")
+    decision = dict(policy="ties-v1", key=key, seats=seats, budget=budget,
+                    scores=scores, winners=expected)
+    if local_points:
+        decision["reward"] = "local-100-v1"
+    payload = json.dumps(decision, separators=(",", ":"))
 
     def replay(db):
         prior = lookup(db, round_id)
@@ -129,3 +151,44 @@ def publish(path, round_id, request, *, after_seat=None):
             if rows() != expected:
                 raise ValueError("incomplete publication")
         return "published"
+
+
+def pay(path, round_id, request, *, after_credit=None):
+    """One local points domain per database. Earned totals derive from postings."""
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            approved = lookup(db, round_id)
+            published = db.execute("""SELECT request, reviewer, payload FROM publication
+                                      WHERE round_id=?""", (round_id,)).fetchone()
+            if not approved or approved != published or approved[0] != request:
+                raise ValueError("matching publication required")
+            data = json.loads(approved[2])
+            if data.get("reward") != "local-100-v1" or data["policy"] != "ties-v1":
+                raise ValueError("points not approved")
+            expected = [(seat, m, rank) for seat, (m, rank) in enumerate(data["winners"], 1)]
+            actual = db.execute("""SELECT seat, member, rank FROM eligibility
+                                   WHERE round_id=? ORDER BY seat""", (round_id,)).fetchall()
+            if not expected or actual != expected or len(actual) > data["budget"]:
+                raise ValueError("eligibility mismatch")
+            target = [(seat, member, 100) for seat, member, _ in expected]
+
+            def credits():
+                return db.execute("""SELECT seat, member, points FROM credit
+                                     WHERE round_id=? ORDER BY seat""", (round_id,)).fetchall()
+
+            marker = db.execute("SELECT request FROM payout WHERE round_id=?", (round_id,)).fetchone()
+            prior = credits()
+            if marker or prior:
+                if marker != (request,) or prior != target:
+                    raise ValueError("credit mismatch")
+                return "replay"
+            db.execute("INSERT INTO payout VALUES(?,?)", (round_id, request))
+            for seat, member, points in target:
+                db.execute("INSERT INTO credit VALUES(?,?,?,?)", (round_id, seat, member, points))
+                if after_credit:
+                    after_credit(seat)
+            if credits() != target:
+                raise ValueError("incomplete credits")
+        return "paid"

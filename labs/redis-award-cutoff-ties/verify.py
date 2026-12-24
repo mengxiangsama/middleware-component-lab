@@ -1,6 +1,6 @@
 """Run a throwaway real Redis and compare top-N and cutoff-tie policies."""
 from cutoff import preview
-from approval import approve, initialize, publish, receipt
+from approval import approve, initialize, pay, publish, receipt
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -125,7 +125,7 @@ with TemporaryDirectory(prefix="redis-award-cutoff-") as folder:
             initialize(path)
             decision = dict(round_id="tenant7:dec:1", request="req1", reviewer="ops1",
                             key=large, frozen=frozen, reviewed=winners,
-                            seats=5, budget=111, page_size=16)
+                            seats=5, budget=111, page_size=16, local_points=True)
 
             def blocked(reason, **changes):
                 try:
@@ -160,10 +160,24 @@ with TemporaryDirectory(prefix="redis-award-cutoff-") as folder:
             equal(sorted(results), ["approved", "decision conflict"])
             decision["request"] = ["req1", "req2"][results.index("approved")]
             print("concurrent=1 approved, 1 conflict")
+            # Existing eligibility-only approvals must never opt in implicitly.
+            legacy = Path(folder) / "eligibility-only.sqlite"
+            initialize(legacy)
+            old = dict(decision, local_points=False)
+            equal(approve(legacy, redis, **old), "approved")
+            equal(publish(legacy, old["round_id"], old["request"]), "published")
+            try:
+                pay(legacy, old["round_id"], old["request"])
+            except ValueError as exc:
+                equal(str(exc), "points not approved")
+            else:
+                raise AssertionError("legacy decision funded")
+
             equal(redis("DEL", large), 1)
             equal(approve(path, redis, **(decision | {"page_size": 37})), "replay")
             blocked("decision conflict", request="req3")
             blocked("decision conflict", budget=112)
+            blocked("decision conflict", local_points=False)
             request, reviewer, payload = receipt(path, decision["round_id"])
             equal((request, reviewer), (decision["request"], "ops1"))
             equal(json.loads(payload)["winners"], [list(pair) for pair in winners])
@@ -192,6 +206,15 @@ publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
                                    cwd=Path(__file__).resolve().parent, timeout=10)
             equal(child.returncode, 73)
 
+            def deny_pay(reason, req=request):
+                try:
+                    pay(path, round_id, req)
+                except ValueError as exc:
+                    equal(str(exc), reason)
+                else:
+                    raise AssertionError("unexpected credit")
+
+            deny_pay("matching publication required")
             def state():
                 with closing(sqlite3.connect(path)) as db:
                     return tuple(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
@@ -209,7 +232,39 @@ publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
                 equal(sorted(pool.map(resume, range(2))), ["published", "replay"])
             equal(publish(path, round_id, request), "replay")
             equal(state(), (1, 1, 111))
+            deny_pay("matching publication required", "wrong")
+            credit_crash = """
+import os, sys
+from approval import pay
+pay(*sys.argv[1:], after_credit=lambda n: os._exit(74) if n == 57 else None)
+"""
+            child = subprocess.run([sys.executable, "-B", "-c", credit_crash, str(path), round_id, request],
+                                   cwd=Path(__file__).resolve().parent, timeout=10)
+            equal(child.returncode, 74)
             with closing(sqlite3.connect(path)) as db:
+                equal(db.execute("SELECT count(*) FROM payout").fetchone(), (0,))
+                equal(db.execute("SELECT count(*) FROM credit").fetchone(), (0,))
+
+            ready = Barrier(2, timeout=10)
+
+            def retry_payment(_):
+                ready.wait()
+                return pay(path, round_id, request)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                equal(sorted(pool.map(retry_payment, range(2))), ["paid", "replay"])
+            equal(pay(path, round_id, request), "replay")
+            with closing(sqlite3.connect(path)) as db:
+                equal(db.execute("SELECT count(*) FROM payout").fetchone(), (1,))
+                equal(db.execute("SELECT count(*), sum(points) FROM credit").fetchone(), (111, 11100))
+                equal(dict(db.execute("SELECT member, total FROM earned")), {m: 100 for m, _ in winners})
+                try:
+                    with db:
+                        db.execute("DELETE FROM credit WHERE seat=1")
+                except sqlite3.IntegrityError as exc:
+                    equal(str(exc), "immutable credit")
+                else:
+                    raise AssertionError("credit deleted")
                 actual = db.execute("SELECT member, rank FROM eligibility ORDER BY seat").fetchall()
                 equal(actual, winners)
                 with db:
@@ -217,6 +272,9 @@ publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
             equal(state(), (1, 1, 111))
             refuses(round_id, request, "publication mismatch")
             print("concurrent=published+replay seats=111 rank5=107 changed_rank=blocked")
+            deny_pay("eligibility mismatch")
+            print("eligibility_only=blocked exit74 after credit 57: payout=0 credits=0")
+            print("paid+replay members=111 each=100 total=11100 delete=blocked rank_change=blocked")
         finally:
             if proc.poll() is None:
                 proc.terminate()

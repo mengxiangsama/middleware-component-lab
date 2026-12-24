@@ -574,7 +574,7 @@ docker stop "$redis_uv_lab"
 
 ### 有序集合积分排行
 
-结算奖励时如果同分并列或按数值 ID 决定席位，不能直接把 Redis 的元素序号当业务名次。见 [实测分界](../../labs/redis-award-cutoff-ties/README.md)。要核对名额上限、重复确认和删榜后查回执，见[排行榜奖励场景](../scenarios/leaderboard-award-cutoff.md)。若审批后缓存丢失，可[按封榜记录重建](../scenarios/leaderboard-award-cutoff.md#durable-closure)。已发布的资格可接[独立的 PostgreSQL 奖励积分账](../scenarios/leaderboard-award-cutoff.md#points-wallet)。 [两期审批号串用](../scenarios/leaderboard-award-cutoff.md#history-guard)要先核对结榜库，重建缓存无法修复审批。同分先达者优先时，见[按计分流水定席和断点补发](../scenarios/leaderboard-award-cutoff.md#first-to-score)。 [跨页并列与预算检查](../scenarios/leaderboard-award-cutoff.md#paged-cutoff)。 [分页名单持久审批](../scenarios/leaderboard-award-cutoff.md#paged-approval)。 删榜后可从独立审批[恢复整批资格](../scenarios/leaderboard-award-cutoff.md#paged-publication)。
+结算奖励时如果同分并列或按数值 ID 决定席位，不能直接把 Redis 的元素序号当业务名次。见 [实测分界](../../labs/redis-award-cutoff-ties/README.md)。要核对名额上限、重复确认和删榜后查回执，见[排行榜奖励场景](../scenarios/leaderboard-award-cutoff.md)。若审批后缓存丢失，可[按封榜记录重建](../scenarios/leaderboard-award-cutoff.md#durable-closure)。已发布的资格可接[独立的 PostgreSQL 奖励积分账](../scenarios/leaderboard-award-cutoff.md#points-wallet)。 [两期审批号串用](../scenarios/leaderboard-award-cutoff.md#history-guard)要先核对结榜库，重建缓存无法修复审批。同分先达者优先时，见[按计分流水定席和断点补发](../scenarios/leaderboard-award-cutoff.md#first-to-score)。 [跨页并列与预算检查](../scenarios/leaderboard-award-cutoff.md#paged-cutoff)。 [分页名单持久审批](../scenarios/leaderboard-award-cutoff.md#paged-approval)。 删榜后可从独立审批[恢复整批资格](../scenarios/leaderboard-award-cutoff.md#paged-publication)。 同库发分见[整批入账](../scenarios/leaderboard-award-cutoff.md#paged-points)。
 
 **适用场景**　活动积分榜需要按分数取前几名，也需要按用户查询名次。用用户 ID 作为有序集合的成员，积分作为分值。重复提交同一加分事件会重复累加，应用应按事件 ID 去重。如果业务规定同分时按达成时间排序，需要另外设计排序规则。
 

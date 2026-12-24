@@ -101,3 +101,30 @@ concurrent=published+replay seats=111 rank5=107 changed_rank=blocked
 仅验本地进程中断和并发重试。未验断电、跨主机故障、审批原件篡改、旧库回档或钱包到账。
 
 [外键](https://www.sqlite.org/foreignkeys.html) · [原子提交](https://www.sqlite.org/atomiccommit.html)
+
+<a id="paged-points"></a>
+## 111 人每人奖励 100 分，第 57 笔中断怎么办？
+
+[场景与选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-points)。若单机积分活动可以接受整批串行写入，且资格库就是积分账本，可把整期奖励放在一个 SQLite 事务里。一个文件只能用于一个租户和一种积分账户体系。需要独立钱包时，另看[小榜按人续发](../../docs/scenarios/leaderboard-award-cutoff.md#points-wallet)，两条路径不能同时给同一期发分。
+
+1. 用 [initialize](approval.py) 初始化专用库。审批人核准固定每人 100 分时，在上方 approve 调用中显式传 local_points=True，审批记录固定奖励规则 local-100-v1。budget 仍以人数计，111 人须准备 11100 分。默认只批资格，旧决定不能在重试时升级。
+2. Redis 核榜、SQLite 审批并完成 publish 后，调用 `pay(path, round_id, request)`。仅传期次与原审批请求号，不接受调用方改名单或传分值。事务内核对审批、发布回执及全部资格，写一份 payout 和逐人 credit。期次加会员、期次加席位分别唯一。earned 按会员汇总历期已获积分，不含消费扣减。
+3. 锁忙或响应丢失时按原号有限重试。已有记录必须和名单逐项一致才返回 replay。若资格或流水不符，先停发核账，不自动覆盖。触发器拒绝普通 UPDATE 和 DELETE，不防管理员改库或整库回档。误发冲正需要独立审批与反向流水，本例未实现。
+
+在仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis` 或上方 verify.py 命令。依赖与审批相同。[断言](verify.py)在退出清理前逐人核对。项目中可用以下查询检查本期人数、最低分、最高分与总分，示例结果为 111、100、100、11100。
+
+```sql
+SELECT count(*), min(points), max(points), sum(points)
+FROM credit WHERE round_id='tenant7:dec:1';
+```
+
+2026-12-25 在 macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4 两次联调。资格已发布但未批积分时拒发。已批积分的另一份测试库在第 57 笔写完、提交前退出，重开时回执和流水都为零。两个连接重试只入账一次，111 人各得 100 分。删除流水被拒，资格名次改动后重放也被拒。
+
+```text
+eligibility_only=blocked exit74 after credit 57: payout=0 credits=0
+paid+replay members=111 each=100 total=11100 delete=blocked rank_change=blocked
+```
+
+只验证本机合成数据的积分账本。未对接第三方钱包、真实审批、兑换消费或生产账户。
+
+[SQLite 触发器](https://www.sqlite.org/lang_createtrigger.html) · [SQLite 汇总](https://www.sqlite.org/lang_aggfunc.html)

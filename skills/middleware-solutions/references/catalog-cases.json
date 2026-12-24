@@ -20215,5 +20215,63 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "111 人并列名单每人固定发 100 分，同库如何整批到账？",
+    "index_cues": [
+      "超百人分页资格本地积分入账"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "第57笔奖励进程退出，两个本机任务同时重试会重复加分吗？",
+    "index_cues": [
+      "整批发分中断并发重试"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "旧名单只批准资格，能直接拿来给每人发100积分吗？",
+    "index_cues": [
+      "只批资格拒绝自动发分"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "本地奖励积分流水已有111人，可以证明第三方兑换平台也全都入账了吗？",
+    "index_cues": [
+      "本地积分证明第三方兑换平台到账"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "整批发分中断并发重试"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]

@@ -16,6 +16,7 @@
 | 批量导入改变了已批准的期次或请求号 | [阻止跨期覆盖和核对旧库](#history-guard)。审批冲突先暂停，不能靠删缓存重新发奖。 |
 | 参赛资格受限，积分发到一半 | [按封存名册逐人续发](#filtered-wallet)。需要独立名册、审批记录和已发布的席位，不能按全榜重选。 |
 | 全榜审批名单已发布，给每位入围者发积分 | [独立积分库按人发放与对账](#points-wallet)，适用于有原资格和专用奖励账户的小活动。 |
+| 分页名单批准固定积分，单机同库整批发放 | [本地积分账本](#paged-points)，每人 100 分，旧资格不自动发放。 |
 | 超过百人需要按会员查询已发布资格 | [整批发布与中断恢复](#paged-publication)，限同一 SQLite 文件，未接钱包。 |
 | 超过百人只需留存审批决定 | [分页名单回执](#paged-approval)，须有独立封榜明细，不接发奖。 |
 | 需要持久名单、预算检查和重试回执 | 选已有的一种引擎配合同机 SQLite。每期只接受一个决议，按原请求查结果。单机写入会串行，候选上限 100 人。 |
@@ -24,7 +25,7 @@
 
 1. 结榜服务提供租户、活动、期次、不可复用的冻结版本和独立的应到人数。预览接口调用[只读脚本](../../labs/valkey-warehouse-leaderboard-ties/cutoff.lua)，一次核对人数、找第 K 项分数、检查候选规模并读取所有不低于该分的会员。名额有限也要先取全并列组。
 2. 在[确认服务](../../labs/valkey-warehouse-leaderboard-ties/award.py)中保留规则和候选。未提交时，缺榜、候选变动或超预算都不写资格。确认时在 SQLite 写锁内再查回执，保存本期唯一表头和逐人明细。并发同请求返回同一结果，换规则或版本不能重发一批。提交前失败用原请求重试，提交后即使榜单已删也能查回执。
-3. 确认只生成入围名单。发分时区分[全榜续发](#points-wallet)和[按名册续发](#filtered-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，手工补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
+3. 确认只生成入围名单。分页名单同库发分看[整批入账](#paged-points)。独立钱包区分[全榜续发](#points-wallet)和[按名册续发](#filtered-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，手工补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
 
 ## 运行与证据
 
@@ -36,6 +37,13 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 ```
 
 2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。Redis 7.4.12 与 SQLite、Valkey 8.1.12 与 SQLite 分别实测通过。[Redis 原例](../../labs/redis-award-cutoff-ties/verify.py)与 Valkey 原例均回归。[联调断言](../../labs/valkey-warehouse-leaderboard-ties/verify_award.py)核对固定五席和并列六人，首行后退出为 0 份表头、0 条资格，提交后退出重放仍为 1 份表头、6 条资格。见[查账命令、关键输出和限制](../../labs/valkey-warehouse-leaderboard-ties/README.md#award-confirmation)。本段依赖外部给定的冻结版本和批准内容，未验证实际发奖、多机写入或集群故障。
+
+<a id="paged-points"></a>
+## 111 人名单要整批发积分，中断后如何避免重复？
+
+同一租户单机活动、固定每人 100 分、允许同库串行写时，审批时明确批准积分，发布后按期次和请求号调用 [pay](../../labs/redis-award-cutoff-ties/approval.py)。回执与逐人流水同时提交，未知结果用原号重试。资格审批不能代替积分授权。已有独立 PostgreSQL 钱包的小榜看[逐人续发](#points-wallet)。
+
+[接入、查询与证据](../../labs/redis-award-cutoff-ties/README.md#paged-points) · [进程中断与双连接断言](../../labs/redis-award-cutoff-ties/verify.py)。2026-12-25 Redis 7.4.12 核榜与 SQLite 3.50.4 本机账本联调。第 57 笔强退后无部分到账，恢复只入账 11100 分。未接外部钱包或消费系统。
 
 <a id="paged-publication"></a>
 ## 111 人审批后删榜，资格发布中途退出怎么办？
