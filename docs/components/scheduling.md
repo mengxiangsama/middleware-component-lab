@@ -169,4 +169,6 @@ Spring Batch 在 Java 里运行分批处理作业。Job 由一个或多个 Step 
 
 ## JDK YearMonth
 
+[月底账单何时可封存](../../labs/jdk-monthly-settlement-anchor/README.md#month-close-boundary)：单独计算北京自然月的排他截止点，等时钟及明细覆盖双双到位。
+
 用结算年月和原始固定日计算当期日期，短月截断但不重写规则。[实测：每月 31 日商家结算](../../labs/jdk-monthly-settlement-anchor/README.md)。

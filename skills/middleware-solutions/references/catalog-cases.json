@@ -19564,5 +19564,18 @@
       "labs/redis-coupon-single-write/README.md",
       "labs/redis-coupon-single-write/reserve.lua"
     ]
+  },
+  {
+    "question": "月底佣金任务跑了，时钟已过但来源差一点没齐，可以按北京自然月封账吗？",
+    "index_cues": [
+      "月底佣金封账先查北京月界和来源覆盖"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/jdk-monthly-settlement-anchor/README.md",
+      "labs/jdk-monthly-settlement-anchor/MonthClose.java"
+    ]
   }
 ]

@@ -100,3 +100,10 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 MySQL 已有合适索引就直接按数据库游标查。若已有 Valkey 实发投影，发放序号是长整数时，不要塞进双精度 score；用固定宽度的序号加引用作为成员，全体 score 为 0，以同一账户和索引版本的完整成员做排他续查。刷新看新发放；固定对账清单仍用上面的权威数据库方案。
 
 [依赖、命令和验证](../../labs/valkey-warehouse-leaderboard-ties/README.md#exact-posting-cursor) · [Valkey 前后对照](../../labs/valkey-warehouse-leaderboard-ties/verify_lex_cursor.py)。三笔实发合成数据，旧查询漏 1，修正分两页共返回 3；未连 MySQL 或现网。
+
+<a id="month-close-boundary"></a>
+## 月末跑佣金任务，能立即封存整月账单吗？
+
+不能只看日历或任务状态。先按保存的结算年月和业务时区取 `[本月首日零点, 下月首日零点)`。表内使用业务生效时间，不用任务执行时间；时钟到结算边界且权威来源能证明明细版本完整覆盖这个范围，才可封存。重跑仍按原月份计算，不取机器当前月份。账期已过但来源尚未收齐时标记待关账，不当作零佣金。
+
+[JDK 21 日期边界与注入覆盖凭据的实测](../../labs/jdk-monthly-settlement-anchor/README.md#month-close-boundary) · [运行代码](../../labs/jdk-monthly-settlement-anchor/MonthClose.java)。末尾前 1ms 的记录在原月，恰好截止的记录只进下月；覆盖落后 1ms 也不放行。实际 MySQL 封存与回执仍需要独立事务，本例不声称已联调。
