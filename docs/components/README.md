@@ -263,7 +263,7 @@
 | [JDK DecimalFormat](data-pipelines.md#jdk-decimalformat) | 本地化数值解析与精确金额。**本机实测** · [运费格式校验](../../labs/jdk-localized-freight-decimal/README.md)。 |
 | [JavaMoney / Moneta](data-pipelines.md#javamoney-与-moneta) | Java 币种金额、精确累加及舍入。**本机实测** · [在发货单据层汇总和舍入费用](../../labs/javamoney-shipment-invoice-rounding/README.md)。 |
 | [shopspring/decimal](data-pipelines.md#shopspringdecimal) | Go 十进制定点数、商与余数和金额舍入。**本机实测** · [整单优惠精确分摊到商品行](../../labs/go-decimal-invoice-discount/README.md)。 |
-| [Python decimal](data-pipelines.md#python-decimal) | 局部精度与按笔取整。**本机实测** · [佣金按已入账金额汇总](../../labs/python-decimal-referral-credit/README.md)。 |
+| [Python decimal](data-pipelines.md#python-decimal) | 局部精度与按笔取整。**本机实测** · [佣金按已入账金额汇总](../../labs/python-decimal-referral-credit/README.md)。 · [佣金冲回丢分](../scenarios/commission-settlement-replay.md#exact-credit-total) |
 | [Python JSON](data-pipelines.md#python-json) | 按标准 JSON 输出看板数据。**联调实测** · [零、无请求和非有限值](../../labs/python-json-warehouse-nonfinite/README.md)。 |
 | [JDK BigDecimal](data-pipelines.md#jdk-bigdecimal) | 定点精度、金额同值比较。**本机实测** · [核对付款回调重投与冲突](../../labs/jdk-decimal-callback-replay/README.md)。 |
 | [JDK BigInteger](data-pipelines.md#jdk-biginteger) | 无溢出整数运算和分币退款。**本机实测** · [商品行部分退款守住总额](../../labs/jdk-biginteger-partial-refund/README.md)。 |

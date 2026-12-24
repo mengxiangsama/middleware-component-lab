@@ -26,3 +26,37 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 实测 CPython 3.12.16 / Debian 13 x86_64：两笔各 0.01、账本 0.02；错误月汇总得到 0.03。外部精度设 2 时，直接乘积再量化会变 0.02/笔，局部上下文仍为 0.01。合成全额冲回一笔后余 0.01，超小数位、二进制浮点、负数及非有限金额不接受。没有实际支付、数据库或退款接入。
 
 参考：[Python decimal API](https://docs.python.org/3.12/library/decimal.html#decimal.ROUND_DOWN) · [CPython 3.12 标准库](https://github.com/python/cpython/blob/3.12/Lib/decimal.py)
+
+<a id="exact-credit-total"></a>
+## 逐笔计提都对，为什么汇总和全额冲回仍会少几分？
+
+[佣金结算选型](../../docs/scenarios/commission-settlement-replay.md#exact-credit-total)。即便每笔佣金已经正确截分，外层只有两位**有效数字**时，直接加总或用一元负号仍会舍入。比如 123.00 元与 1.99 元各按上例计提，账本中已有 1.23 和 0.01 元。正确合计是 1.24 元。若批准全额冲回第一笔，剩余应为 0.01 元。
+
+从固定期间的已去重流水读取同一币种、同一账户口径的有符号金额。不要把结转的借贷两边混进计提总额。若已存整数分，直接按分求和。若读到两位小数的 Decimal，使用 [booked_total](verify.py) 将每笔精确换为整数分再累加。只在输出时还原两位小数。批准整笔冲回时，用原正向金额的 copy_negate()，不要按现行费率重算。已有负向流水只汇总一次。
+
+```python
+from decimal import Decimal
+from verify import booked_total
+
+original = Decimal("1.23")
+entries = [original, Decimal("0.01"), original.copy_negate()]
+assert booked_total(entries) == Decimal("0.01")
+```
+
+以上代码在实验目录运行。在仓库根目录执行[完整对照](verify_totals.py)：
+
+```sh
+python3 -B labs/python-decimal-referral-credit/verify_totals.py
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7。旧算法在精度 2 下误差可复现。新算法开启 Inexact 异常后跑两次，原三项测试也通过。
+
+```text
+unsafe sum=1.2 reversal=-1.2
+booked=1.24 reversal=-1.23 net=0.01
+1001 postings=100099999989.99 invalid rejected PASS
+```
+
+另验净负数、空集、抵消、换序及非法金额拒绝。遇到格式不符时中止报表，核对原流水后从同一快照重跑。函数不写库，也不识别重复事件。并发结转、退款资格与冲回去重须由账本处理，本轮只验证算术，未接财务系统。
+
+[精度与加法示例](https://docs.python.org/3.13/library/decimal.html) · [无舍入取反](https://docs.python.org/3.13/library/decimal.html#decimal.Decimal.copy_negate) · [CPython 实现](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/_pydecimal.py)

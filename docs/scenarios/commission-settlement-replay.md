@@ -45,6 +45,13 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 
 [MySQL 实测](../../labs/mysql-commission-export-fence/README.md) · [固定范围和发布代码](../../labs/mysql-commission-export-fence/export.py)。`sh labs/mysql-commission-export-fence/verify.sh`：错误截点总数 4→5；固定清单仍是 4 笔/¥10，新清单 6 笔/¥21。真实锁等待和回滚，示例不发钱、不碰线上。
 
+<a id="exact-credit-total"></a>
+## 逐笔佣金正确，合计或全额冲回却丢分
+
+若账本使用整数分，固定期间和账户后直接汇总分。Python 读取两位 Decimal 时，低精度上下文会影响加法和取负。在对账任务中用[整数分汇总](../../labs/python-decimal-referral-credit/verify.py)，经批准的全额冲回沿用原入账金额精确取负。部分退款另按下方合同规则处理。
+
+[接入与输出](../../labs/python-decimal-referral-credit/README.md#exact-credit-total) · [低精度断言](../../labs/python-decimal-referral-credit/verify_totals.py)。2026-12-25 CPython 3.13.7 实测 1.23 加 0.01 得 1.24，冲回首笔后余 0.01。仅验证已去重的合成流水算术，不覆盖数据库事务或退款审批。
+
 <a id="refund-adjustment"></a>
 
 ## 部分退款怎样冲回尚未结算的佣金？

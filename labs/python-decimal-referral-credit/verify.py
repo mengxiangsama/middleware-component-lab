@@ -15,11 +15,25 @@ def earned_credit(paid_text):
         return (Decimal(paid_text) * RATE).quantize(CENT, rounding=ROUND_DOWN)
 
 
+def booked_total(entries):
+    """Sum already deduplicated, signed CNY postings without Decimal arithmetic."""
+    cents = 0
+    for entry in entries:
+        if (not isinstance(entry, Decimal) or not entry.is_finite()
+                or entry.as_tuple().exponent != -2):
+            raise ValueError("expected a signed two-place Decimal posting")
+        numerator, denominator = entry.as_integer_ratio()
+        cents += numerator * 100 // denominator
+    yuan, remainder = divmod(abs(cents), 100)
+    sign = "-" if cents < 0 else ""
+    return Decimal(f"{sign}{yuan}.{remainder:02d}")
+
+
 class CreditTest(unittest.TestCase):
     def test_book_each_payment_not_monthly_aggregate(self):
         credits = [earned_credit("1.99"), earned_credit("1.99")]
         self.assertEqual(credits, [Decimal("0.01")] * 2)
-        total = sum(credits)
+        total = booked_total(credits)
         wrong = earned_credit("3.98")
         self.assertEqual((total, wrong), (Decimal("0.02"), Decimal("0.03")))
         print("two original bookings:", *credits, "; period ledger:", total, "; wrong post-aggregation:", wrong)
@@ -41,10 +55,10 @@ class CreditTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 earned_credit(invalid)
         stored = {"P1": earned_credit("1.99"), "P2": earned_credit("1.99")}
-        reversal = -stored["P1"]
-        self.assertEqual((reversal, sum(stored.values()) + reversal),
+        reversal = stored["P1"].copy_negate()
+        self.assertEqual((reversal, booked_total([*stored.values(), reversal])),
                          (Decimal("-0.01"), Decimal("0.01")))
-        print("example full-reversal rule:", reversal, "for P1; outstanding:", sum(stored.values()) + reversal)
+        print("example full-reversal rule:", reversal, "for P1; outstanding:", booked_total([*stored.values(), reversal]))
 
 
 if __name__ == "__main__":

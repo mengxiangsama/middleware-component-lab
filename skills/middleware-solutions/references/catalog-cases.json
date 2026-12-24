@@ -19983,5 +19983,63 @@
         "stock-display-out-of-order"
       ]
     }
+  },
+  {
+    "question": "佣金逐笔都对，为什么月底合计 1.24 变成了 1.2？",
+    "index_cues": [
+      "逐笔佣金正确月结加总丢分"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/python-decimal-referral-credit/README.md",
+      "labs/python-decimal-referral-credit/verify.py",
+      "labs/python-decimal-referral-credit/verify_totals.py"
+    ]
+  },
+  {
+    "question": "原来入账 1.23 元，整笔冲回却只有负 1.2 元怎么办？",
+    "index_cues": [
+      "佣金全额冲回取负丢分"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/python-decimal-referral-credit/README.md",
+      "labs/python-decimal-referral-credit/verify.py",
+      "labs/python-decimal-referral-credit/verify_totals.py"
+    ]
+  },
+  {
+    "question": "佣金日报只有冲回没有新增，怎样保留负数和分？",
+    "index_cues": [
+      "佣金净额为负按分汇总"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/python-decimal-referral-credit/README.md",
+      "labs/python-decimal-referral-credit/verify.py",
+      "labs/python-decimal-referral-credit/verify_totals.py"
+    ]
+  },
+  {
+    "question": "只有月结总数，没有原佣金流水，可以推断每笔实际冲回额吗？",
+    "index_cues": [
+      "只凭佣金月总额反推原单冲回"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "佣金全额冲回取负丢分"
+      ],
+      "scenarios": [
+        "commission-settlement-replay"
+      ]
+    }
   }
 ]

@@ -52,6 +52,7 @@
 | 邀请月消费榜新首页从已消费退回待统计，或两个发布任务争锁 | [发布前核对期望版](../../../docs/scenarios/invite-contribution-ranking.md#concurrent-spend-publication) | 新连接取数，锁住现行指针检查原版。固定旧页不更新是正常行为。提交断线的归属问题另查任务回执。 |
 | 邀请消费榜提交未收到应答，重试会不会重复发布，旧榜回收后如何核对 | [断线后按任务号查发布回执](../../../docs/scenarios/invite-contribution-ranking.md#publication-receipt) | 同一请求查主库已提交回执。看到新版或旧任务被拒绝都不能证明谁发布的。旧版号仍可核实，已删页面无法靠回执恢复。 |
 | 被邀请人实际消费但佣金是零，月度已消费怎么筛 | [邀请列表按实付筛选](../../../docs/scenarios/invite-contribution-ranking.md#monthly-spend-filter) | 消费状态取有效实付，佣金只用于排序；跨页不重另有[固定消费页码](../../../docs/scenarios/invite-contribution-ranking.md#pinned-monthly-spend)，不要套固定实付贡献榜或佣金发放。 |
+| 逐笔佣金正确，月结合计或全额取负少几分 | [按分汇总](../../../docs/scenarios/commission-settlement-replay.md#exact-credit-total) | 先查计算精度。部分退款另查原合同与累计已退金额。 |
 | 顾客多次部分退款，待结算佣金怎样冲回 | [按原付款累积退款后重算](../../../docs/scenarios/commission-settlement-replay.md#refund-adjustment) | 和退款额度、已发佣金追缴是不同边界；未知渠道结果不冲回，已结算待核对。 |
 | 退款和佣金结转竞争，哪边先完成决定转多少 | [原付款行锁与结转顺序](../../../docs/scenarios/commission-settlement-replay.md#refund-release-race) | 同库按原付款锁住后重新计算；已结转只返回核对，不等于已经追缴。 |
 | 佣金对账翻页，补录旧日期后既要清单不变又要总数固定 | [固定佣金清单](../../../docs/scenarios/commission-settlement-replay.md) | 区分实时滚动与对账，最大自增 ID 不是提交顺序；不把待发卡算进实发。 |

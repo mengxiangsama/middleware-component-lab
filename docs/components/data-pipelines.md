@@ -219,7 +219,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 [订单对账](../scenarios/order-price-reconciliation.md#integer-cent-audit)展示 Decimal 相加依赖当前精度。已定稿到分的行账用整数分核对，不把一分钱舍成零。[实测](../../labs/python-order-audit-integer-cents/README.md)。
 
-按笔取整的费用要汇总已确定的各笔金额，并隔离精度上下文。[佣金按单入账](../../labs/python-decimal-referral-credit/README.md)对照与期间重算的结果差异；[佣金结算场景](../scenarios/commission-settlement-replay.md)另验证 PostgreSQL 的操作与流水边界。
+按笔取整的费用要汇总已确定的各笔金额，并隔离精度上下文。[佣金按单入账](../../labs/python-decimal-referral-credit/README.md)对照与期间重算的结果差异；[佣金结算场景](../scenarios/commission-settlement-replay.md)另验证 PostgreSQL 的操作与流水边界。 [低精度下精确汇总和冲回](../scenarios/commission-settlement-replay.md#exact-credit-total)。
 
 ## Python JSON
 
