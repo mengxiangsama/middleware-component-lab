@@ -32,6 +32,11 @@ def write_sheet(path, epoch):
 def utc_dispatch_time(cell, coordinate):
     if not isinstance(cell.value, datetime) or cell.data_type == "f" or not cell.is_date:
         raise ValueError(f"{coordinate}: expected a literal XLSX timestamp")
+    # A date-only serial and an explicit midnight can decode identically.
+    if cell.number_format not in ("yyyy-mm-dd h:mm:ss", "yyyy-mm-dd hh:mm:ss"):
+        raise ValueError(f"{coordinate}: expected warehouse date and time through seconds")
+    if cell.value.microsecond:
+        raise ValueError(f"{coordinate}: fractional dispatch second")
     # This import contract defines all timestamps as China warehouse local time.
     return cell.value.replace(tzinfo=ZoneInfo("Asia/Shanghai")).astimezone(timezone.utc)
 

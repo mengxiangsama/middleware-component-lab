@@ -19867,5 +19867,63 @@
         "first-payment-cohort"
       ]
     }
+  },
+  {
+    "question": "发货 Excel 只填日期，导入怎么成了凌晨零点？",
+    "index_cues": [
+      "发货表只有日期误算零点"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-warehouse-date-epoch/README.md",
+      "labs/openpyxl-warehouse-date-epoch/verify.py",
+      "labs/openpyxl-warehouse-date-epoch/verify_precision.py"
+    ]
+  },
+  {
+    "question": "仓库发货表显示到分钟，实际还藏了秒，能算时效吗？",
+    "index_cues": [
+      "发货模板隐藏秒数"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-warehouse-date-epoch/README.md",
+      "labs/openpyxl-warehouse-date-epoch/verify.py",
+      "labs/openpyxl-warehouse-date-epoch/verify_precision.py"
+    ]
+  },
+  {
+    "question": "两个仓发货表同一个时间，导入差了四年怎么办？",
+    "index_cues": [
+      "发货时间相差1462天"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-warehouse-date-epoch/README.md",
+      "labs/openpyxl-warehouse-date-epoch/verify.py",
+      "labs/openpyxl-warehouse-date-epoch/verify_precision.py"
+    ]
+  },
+  {
+    "question": "仓库把未知时间补成零点且没有任何出库凭据，能还原真实秒数吗？",
+    "index_cues": [
+      "缺失发货时刻无凭据还原秒数"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "发货模板隐藏秒数"
+      ],
+      "scenarios": [
+        "shipment-file-import"
+      ]
+    }
   }
 ]

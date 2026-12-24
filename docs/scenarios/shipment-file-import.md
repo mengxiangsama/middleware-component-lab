@@ -31,6 +31,13 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 2026-12-10 追加[重复表头实测](../../labs/poi-shipment-literal-id/README.md#duplicate-headers)：A2、B2 同名时报两个坐标，数字行号报 B4，拒绝均无写入；更正后两条带后缀的长号和前导零运单保持独立，重传仅回放。[导入器源码](../../labs/poi-shipment-literal-id/ImportMysql.java)只使用合成中文模板和 POI，不代表已验证聚米或 EasyPOI 的注解。
 
+<a id="dispatch-seconds"></a>
+## 发货时间被当成零点，或两个仓相差四年
+
+按秒考核履约时，先按各工作簿自己的日期系统解码，再按约定的仓库时区换算。仅检查 datetime 仍会把纯日期算成零点。对固定的北京时间模板，在写库前用 [openpyxl 时间校验](../../labs/openpyxl-warehouse-date-epoch/verify.py)检查显示到秒且没有解码后的小数秒。日期型日报另收日历日。缺时间退回核对，不能靠重设格式补证。
+
+[运行命令与输出](../../labs/openpyxl-warehouse-date-epoch/README.md#dispatch-seconds) · [整秒断言](../../labs/openpyxl-warehouse-date-epoch/verify_precision.py)。2026-12-24 openpyxl 3.1.5 实测 1900 和 1904 工作簿，拒绝日期样式和隐藏秒数，保留符合模板的零点。仅验证文件预检，不能据此推断实际发货时刻或数据库落库结果。
+
 <a id="multi-file-batch"></a>
 ## 同批两份发货表都叫 dispatch.xlsx，怎样防止漏收或只导入一半？
 
