@@ -8495,3 +8495,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64，MySQL 8.0.46 / InnoDB 与 CPython 3.12.16 / PyMySQL 1.1.2。`sh labs/mysql-coupon-scope/verify.sh --json-scope-index` 与不带选项的原回归通过。libaio 首次连接超时，换官方 Debian 镜像并校验相同包；畸形对象在索引转换阶段返回 1235，补断言后通过。
 - 4096 背景券 + 5 样本；相邻大 SPU 分别得到 1/4/5 与 1/3，空限定不命中，明确全场券保留；字符串不匹配数字。六种坏形状写入拒绝，自然选中 by_spu。只验候选、约束和查询计划，不是压测、生产迁移、Java 驱动或核销验证。
 - 发布前快进到 b93be14，保留上游面单标题变更；实测文件的暂存对象逐项不变，重新验证合并后的目录。`git diff --cached --check`、Skill 格式、发现正反及 70 场景 / 1795 条模拟通过；未调用真实客户端。试验实例、数据、安装件及临时文件已清理，无 JAR、Docker 或镜像改动，未操作共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ba40adcdfb10bb01c82fff30b089eb8dfb27137)。
+
+## 2026-12-24 10:30（北京时间，Mac）· 发货进程退出后在途与未分类请求
+
+- [发货成功率](scenarios/shipment-success-ratio.md#worker-exit)原客户端示例直接调用库函数，无法核实主进程是否在异常退出时清理在途。本轮加入[双组实测](../labs/prometheus-python-multiprocess-workers/README.md#worker-exit)和[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/686e21d34b8669947fdf895286dec8716eb1c9c2)。
+- macOS 26.5 arm64、CPython 3.13.7、Gunicorn 27.0.1、prometheus-client 0.23.1。首次运行遇控制套接字路径过长，关闭该测试不需要的控制套接字后复验三次。真实回环 HTTP 断连，主进程替换 Worker，无钩子在途 1，有钩子 0。三次开始、一次成功、一次失败，仍有一次待查。原双进程回归通过。测试函数代替实际发货，未运行 Prometheus 服务端。
+- Skill 格式、链接、70 场景和 1799 条标注用例通过。演练在途不降、断连后满分和保留累计量，单票受理不能由指标判定。抽查运费和退款。未安装或调用客户端。
+- 进程已退出，依赖、mmap 与测试目录已回收，未创建 Docker 资源或 JAR。一次性检出待远端确认后清理。
