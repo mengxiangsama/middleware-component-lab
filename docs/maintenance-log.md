@@ -8522,3 +8522,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.12 主副、redis-py 6.4.0。副本可读但落盘计数为 1、0，换启用 AOF 的副本后同值重试为 1、1。冲突与缺键不写。正常重启主节点后原值仍在，单机再次确认只有 1、0。原 WAIT 对照通过。合成回执，未验真实订单、掉电与切主。
 - Skill 格式、链接、71 场景和 1808 条标注用例通过。演练副本可读、确认不足与缺键，跨区切主无证据。抽查运费与同日退款。未安装或调用客户端。
 - 已回收进程、源码、编译目录、AOF、临时副本与客户端依赖，无 Docker 或 JAR 创建。一次性检出待远端确认后清理。
+
+## 2026-12-24 12:00（北京时间）· JDK 导出强停后处理未启动任务
+
+- 选题：已有有界线程池的提交拒绝例；本轮验证已受理、还在排队的导出任务在强制停机后为何仍等不到结果。
+- OpenAI 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1。`java labs/jdk-bounded-order-export/VerifyForcedStop.java` 和原 `Verify.java` 都通过，快进 89d8a26 后再次验证。
+- 真线程池：A 已开始，B 入队；强停后 B 从未启动、池已终止、Future 仍超时。显式取消 B 后调用者得到取消；A 响应中断失败，区别于未启动。正常关停两单均完成。仅模拟业务，不验已运行任务中断外部 I/O、成品交付、持久任务及真实重启。
+- 保留上游 Redis 回执改动，`git diff --cached --check`、Skill 格式、发现正反和 71 场景 / 1809 条目录模拟通过。未调用真实客户端。两个试验的线程池均终止，临时目录清除，无 class/JAR、Docker 或镜像变更，未触碰共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d1e9e1c1bcc45024ff735e7539b4cb87a94d2b4)。
