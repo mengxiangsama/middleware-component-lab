@@ -10,7 +10,7 @@
 
 ### 月结备份缺回执时不置为通过
 
-[按快照 ID 恢复核对业务清单](../../labs/restic-freight-close-gate/README.md)：部分输入故障仍可能保存快照；恢复精确 ID 并核对两份文件，再记通过。
+[按快照 ID 恢复核对业务清单](../../labs/restic-freight-close-gate/README.md)：部分输入故障仍可能保存快照；恢复精确 ID 并核对两份文件，再记通过。 [复核时隔离上轮遗留的回执](../scenarios/shipment-reconciliation-freshness.md#restore-overlay)。
 
 ### 同一路径区分日报和月结保留策略
 

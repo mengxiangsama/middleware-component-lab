@@ -19425,5 +19425,60 @@
       "labs/jdk-http-shipment-upload-replay/README.md",
       "labs/jdk-http-shipment-upload-replay/Verify.java"
     ]
+  },
+  {
+    "question": "运费月结恢复后两份文件摘要都对，为什么单独恢复这个备份却没有回执？",
+    "index_cues": [
+      "月结两份摘要都对单独恢复却缺回执"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/restic-freight-close-gate/README.md",
+      "labs/restic-freight-close-gate/verify.py"
+    ]
+  },
+  {
+    "question": "上次复核留下的物流回执会不会让这次缺件通过？",
+    "index_cues": [
+      "旧物流回执混进月结恢复目录"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/restic-freight-close-gate/README.md",
+      "labs/restic-freight-close-gate/verify.py"
+    ]
+  },
+  {
+    "question": "同一批运费反复验备份，怎样防止残留文件导致误封账？",
+    "index_cues": [
+      "运费重验沿用旧目录误封账"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/restic-freight-close-gate/README.md",
+      "labs/restic-freight-close-gate/verify.py"
+    ]
+  },
+  {
+    "question": "所有备份和原件都缺物流回执，能从运费摘要还原签收凭证吗？",
+    "index_cues": [
+      "仅凭运费摘要还原丢失签收凭证"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "旧物流回执混进月结恢复目录"
+      ],
+      "scenarios": [
+        "shipment-reconciliation-freshness"
+      ]
+    }
   }
 ]

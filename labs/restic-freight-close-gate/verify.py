@@ -57,11 +57,13 @@ def verify(executable, root):
         status, snapshot_id = candidate
         if status != 0 or not snapshot_id:
             return False
-        target = root / label
-        restore(snapshot_id, target)
-        actual = {p.name: digest(p.read_bytes()) for p in target.iterdir() if p.is_file()}
-        if set(p.name for p in target.iterdir()) != set(expected) or actual != expected:
-            return False
+        # A label identifies a check, never a directory safe to reuse.
+        with TemporaryDirectory(prefix=label + "-", dir=root) as fresh:
+            target = Path(fresh)
+            restore(snapshot_id, target)
+            actual = {p.name: digest(p.read_bytes()) for p in target.iterdir() if p.is_file()}
+            if set(p.name for p in target.iterdir()) != set(expected) or actual != expected:
+                return False
         pending = root / "approved.tmp"
         pending.write_text(json.dumps({"snapshot_id": snapshot_id, "sha256": expected}))
         pending.replace(closed)
@@ -113,6 +115,22 @@ def verify(executable, root):
     restore(original[1], old)
     assert {p.name: p.read_bytes() for p in old.iterdir()} == payload(1120)
     print("fixed retry approves 1345 with both files; exact former ID still restores 1120")
+
+    # A previous attempt restored a complete copy into this working directory.
+    # Reusing it for a second snapshot can hide the missing receipt.
+    reused = root / "month-retry"
+    restore(corrected[1], reused)
+    restore(incomplete[1], reused)
+    assert {p.name: digest(p.read_bytes()) for p in reused.iterdir()} == current
+    print("overlay: incomplete snapshot plus stale receipt matches both expected hashes")
+
+    approved = closed.read_bytes()
+    assert not promote(incomplete, current, "month-retry"), "stale receipt masked missing file"
+    assert closed.read_bytes() == approved
+    assert (reused / detail.name).read_bytes() == payload(1345)[detail.name]
+    assert promote(corrected, current, "month-retry")
+    assert closed.read_bytes() == approved
+    print("isolated retry: rejected incomplete ID; complete replay kept the same approval")
 
 
 if __name__ == "__main__":

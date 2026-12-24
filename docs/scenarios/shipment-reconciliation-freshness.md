@@ -154,6 +154,15 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 
 运行 `sh labs/mysql-json-table-shipment-fees/verify-exact.sh --raw`。2026-12-22 云端 MySQL 8.0.46 实测存后只能看见 ¥19.30 或 ¥12.30，原文门禁拒绝重复和次分；正确两项 ¥12.30−¥0.25 合计 ¥12.05，失败和同号换件不改账。[接入说明](../../labs/mysql-json-table-shipment-fees/README.md#raw-fee-bytes) · [原文入口](../../labs/mysql-json-table-shipment-fees/raw_fees.py) · [联调断言](../../labs/mysql-json-table-shipment-fees/verify_raw.py)。未验真实 HTTP、承运协议或生产迁移。
 
+<a id="restore-overlay"></a>
+## 月结恢复时两份摘要都对，为什么单独恢复却缺回执？
+
+同一批次重复核验时，完整版本的回执可能残留在旧目录里，掩盖另一个快照的缺件。单查备份退出码、仓库完整性，甚至对混合目录做摘要比对，都无法证明这一份快照能独立恢复。
+
+在运费封账前，按候选快照 ID 每次恢复到新建的空目录，逐项比对独立业务清单。失败保留原通过记录，补齐后重新备份再核对。只复查历史时用原通过 ID，勿用最新快照代替。多个发布者竞争仍需单独保护通过记录。
+
+2026-12-24 实测 Restic 0.20.0 和 Python 3.13.7。macOS 普通用户运行 `TMPDIR=/tmp python3 -B labs/restic-freight-close-gate/verify.py "$(command -v restic)"`。覆盖恢复会拼出两份匹配的文件，空目录核验拒绝缺件，完整版本重试不改变通过记录。未测多机发布。[脚本](../../labs/restic-freight-close-gate/verify.py) · [前后对照、环境和命令](../../labs/restic-freight-close-gate/README.md#restore-overlay)
+
 <a id="restic-freight-close"></a>
 
 ## 月结备份有快照没回执，能用 latest 对账吗？
