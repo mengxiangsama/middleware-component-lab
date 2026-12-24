@@ -1496,7 +1496,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 [分仓运费 Parquet 必填列](../scenarios/shipment-file-import.md#parquet-required-fees)：并表前逐个核验，即使空分片也要保留应有字段。
 
-[承运商运费表重排对账](../../labs/duckdb-freight-positional-join/README.md)：POSITIONAL JOIN 总额不变仍会错归仓，先核对账户和文本运单再拼费用。有费用行号时看[同票多项与冲销](../scenarios/shipment-reconciliation-freshness.md#billing-lines)，逐项去重并按原费限制累计冲销。
+[承运商运费表重排对账](../../labs/duckdb-freight-positional-join/README.md)：POSITIONAL JOIN 总额不变仍会错归仓，先核对账户和文本运单再拼费用。有费用行号时看[同票多项与冲销](../scenarios/shipment-reconciliation-freshness.md#billing-lines)，逐项去重并按原费限制累计冲销。 [先查金额和表头](../scenarios/shipment-reconciliation-freshness.md#freight-cents)。
 
 [实测：CSV 拒绝表与批次清单](../../labs/duckdb-shipment-csv-rejects/README.md)：容错读到部分数据不等于业务通过，要同时验证坏行、字段规则和批次计数。若总数正确却换单或错仓，查[发货 CSV 逐票核对](../scenarios/shipment-file-import.md#csv-manifest)及[同版换序和回滚实测](../../labs/duckdb-shipment-csv-rejects/README.md#csv-manifest)。
 

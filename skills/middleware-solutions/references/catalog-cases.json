@@ -18888,5 +18888,63 @@
       "labs/rocketmq-consumer-start/StartOffsets.java",
       "labs/rocketmq-consumer-start/verify.py"
     ]
+  },
+  {
+    "question": "承运账单有 900.4 分，为什么总数和逐票核对都能通过？",
+    "index_cues": [
+      "逐票运费小数分被舍入"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/verify.py",
+      "labs/duckdb-freight-positional-join/verify_contract.py"
+    ]
+  },
+  {
+    "question": "承运账单从分换成元，如何发现列名变了？",
+    "index_cues": [
+      "单票运费表头单位改变"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/verify.py",
+      "labs/duckdb-freight-positional-join/verify_contract.py"
+    ]
+  },
+  {
+    "question": "出库清单和承运费用文件都只剩表头，能出零元账单吗？",
+    "index_cues": [
+      "两份运费文件仅表头"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/duckdb-freight-positional-join/README.md",
+      "labs/duckdb-freight-positional-join/verify.py",
+      "labs/duckdb-freight-positional-join/verify_contract.py"
+    ]
+  },
+  {
+    "question": "只有一份运费表，表头没变，能自动认出供应商悄悄换了单位吗？",
+    "index_cues": [
+      "仅凭账单证明实际金额单位"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "单票运费表头单位改变"
+      ],
+      "scenarios": [
+        "shipment-reconciliation-freshness"
+      ]
+    }
   }
 ]

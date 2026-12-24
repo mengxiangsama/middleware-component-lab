@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import csv
 import unittest
 import duckdb
 
@@ -19,13 +20,23 @@ def stage(db, work, csv):
     fees = work / "fees.csv"
     manifests.write_text(MANIFEST, encoding="utf-8")
     fees.write_text(csv, encoding="utf-8")
+    stage_files(db, manifests, fees)
+
+
+def stage_files(db, manifests, fees):
+    """Use a fresh connection per frozen pair. Discard it on any staging failure."""
+    for path, expected in [(manifests, ["account", "waybill", "warehouse"]),
+                           (fees, ["account", "waybill", "cents"])]:
+        with path.open(encoding="utf-8", newline="") as stream:
+            if next(csv.reader(stream, strict=True), None) != expected:
+                raise ValueError("unexpected freight header")
     db.execute("""CREATE OR REPLACE TEMP TABLE manifest AS SELECT * FROM read_csv(
-        ?, auto_detect=false, header=true, delim=',',
+        ?, auto_detect=false, header=true, delim=',', strict_mode=true, ignore_errors=false,
         columns={'account':'VARCHAR', 'waybill':'VARCHAR', 'warehouse':'VARCHAR'})""",
         [str(manifests)])
     db.execute("""CREATE OR REPLACE TEMP TABLE fees AS SELECT * FROM read_csv(
-        ?, auto_detect=false, header=true, delim=',',
-        columns={'account':'VARCHAR', 'waybill':'VARCHAR', 'cents':'BIGINT'})""",
+        ?, auto_detect=false, header=true, delim=',', strict_mode=true, ignore_errors=false,
+        columns={'account':'VARCHAR', 'waybill':'VARCHAR', 'cents':'VARCHAR'})""",
         [str(fees)])
 
 
@@ -37,13 +48,14 @@ def reconcile(db):
                           + (SELECT count(*) FROM fees
                               WHERE account IS NULL OR trim(account)=''
                                  OR waybill IS NULL OR trim(waybill)=''
-                                 OR cents IS NULL OR cents<0)""").fetchone()[0]
-    if invalid:
+                                 OR NOT regexp_full_match(cents, '[0-9]+')
+                                 OR try_cast(cents AS BIGINT) IS NULL)""").fetchone()[0]
+    if invalid or not db.sql("SELECT EXISTS (FROM manifest)").fetchone()[0]:
         raise ValueError("invalid required field")
     differences = db.sql(AUDIT_SQL).fetchall()
     if differences:
         raise UnmatchedFees(differences)
-    return db.sql("""SELECT account, waybill, warehouse, cents
+    return db.sql("""SELECT account, waybill, warehouse, CAST(cents AS BIGINT) AS cents
                     FROM manifest JOIN fees USING(account, waybill)
                     ORDER BY account, waybill""").fetchall()
 
@@ -52,7 +64,7 @@ class PositionalTest(unittest.TestCase):
     def test_equal_counts_and_total_can_still_be_wrong(self):
         with TemporaryDirectory() as tmp, duckdb.connect(config={"threads": 1}) as db:
             stage(db, Path(tmp), FEES)
-            wrong = db.sql("""SELECT m.account, m.waybill, warehouse, cents
+            wrong = db.sql("""SELECT m.account, m.waybill, warehouse, CAST(cents AS BIGINT) AS cents
                 FROM manifest m POSITIONAL JOIN fees f ORDER BY m.account, m.waybill""").fetchall()
             right = reconcile(db)
             self.assertEqual(sum(r[3] for r in wrong), 2400)

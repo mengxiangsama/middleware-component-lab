@@ -170,6 +170,14 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh --handover
 
 2026-12-18，用 Spring 5.3.31 和真实 MySQL 8.0.46 实测：柏林秋季两个 02:30，按 UTC 触发点入了 ¥26.90，正确只入 ¥13.45；春季 02:30 不存在，明确当地 03:00 起由补扫入 ¥11.20 一次。仅验证真实 CronExpression 和数据库，未运行注解调度器。[依赖与运行命令](../../labs/spring-mysql-daily-close-dst/README.md) · [触发计算及 JDBC](../../labs/spring-mysql-daily-close-dst/Verify.java) · [隔离 Python 启动](../../labs/spring-mysql-daily-close-dst/verify.py) · [可运行脚本](../../labs/spring-mysql-daily-close-dst/verify.sh)。
 
+<a id="freight-cents"></a>
+
+## 运费账单写了 900.4 分，为什么逐票核对还通过？
+
+一票一费且约定整数分时，先核对 CSV 表头和金额原文，再按账户和文本运单关联。直接读成整数会丢失违规小数。DuckDB 1.5.0 在 2026-12-24 实测合计仍是 2400 分，新入口拒绝七类非法金额、错误表头和双空批。更正后整批重跑，东仓 1500、西仓 900。不能由列名证明真实币种或单位。多项收费另看[拆行核对](#billing-lines)。
+
+[接入与证据](../../labs/duckdb-freight-positional-join/README.md#freight-cents) · [复现与恢复](../../labs/duckdb-freight-positional-join/verify_contract.py)
+
 <a id="fee-positional-join"></a>
 
 ## 运费总额没变，为什么东仓多了、西仓少了？

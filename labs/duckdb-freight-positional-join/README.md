@@ -6,10 +6,10 @@
 
 ## 怎么使用
 
-1. 使用 Python 3 和固定的 DuckDB 1.5.0。只接同一账期、同币种、按账户每票恰好一条运费的两份独立 CSV。先确认输入批次和约定模板；样例按固定列模式读取，账户与运单从文件读为 VARCHAR，费用列已采用整数分，不依据顺序、金额或相似号补匹配。
+1. 使用 Python 3 和固定的 DuckDB 1.5.0。只接同一账期、同币种、按账户每票恰好一条运费的两份独立 CSV。先确认输入批次和约定模板；样例按固定列模式读取，账户与运单从文件读为 VARCHAR，费用先按文本读取并[校验整数分](#freight-cents)，不依据顺序、金额或相似号补匹配。
 2. 导入任务先暂存完整的两份文件。运行 [reconcile.sql](reconcile.sql) 对两侧分别按「承运账户＋文本运单」分组计数，再检查每个键两侧都恰好一次。示例也拒绝必填字段空值及负费用。错键、漏票、重复或缺值，当前批返回待核对，不进入下游发布。
 3. 核对通过后用同一批暂存表按组合键连接，再归集仓库。若账单同票有多项收费和部分冲销，改用[费用行核对](#billing-lines)。只有裸金额或文件顺序，没有权威关联键时不能证明逐票正确。
-4. `POSITIONAL JOIN` 用于两侧物理顺序本身就是有保证的对应关系；它不会核对业务键，输入不同长度还能得到补 NULL 的行。现实上游可独立排序时不能用它做账。仅有两个全空文件也不能证明账期成功，应另用独立封账回执。
+4. `POSITIONAL JOIN` 用于两侧物理顺序本身就是有保证的对应关系；它不会核对业务键，输入不同长度还能得到补 NULL 的行。现实上游可独立排序时不能用它做账。仅有两个表头时拒绝对账，若确无出库，应另用独立封账回执。
 
 在独立 Python 环境，从仓库根目录运行：
 
@@ -79,3 +79,45 @@ CHECK tickets [('A', '000042', 'east', 700, 500, 200), ('A', '42', 'east', 300, 
 **证据边界。** 实际读写的是合成 CSV。把 F2 换成另一个未用的等额行号 F3 时，票级汇总完全相同，实验确实未检出。需要证明每个行号真实时还要独立的行级凭据。同样未验证真实承运商文件、来源身份、跨账期余额、合同定价、并发换版、正式发布和资金操作。多个发布者仍需在报表层按账期和批准版本串行切换。
 
 参考 [DuckDB 1.5 的 CSV 读取](https://duckdb.org/docs/1.5/data/csv/overview.html)、[整串校验](https://duckdb.org/docs/1.5/sql/functions/regular_expressions.html)、[整行去重](https://duckdb.org/docs/1.5/sql/query_syntax/select.html)、[反连接和外连接](https://duckdb.org/docs/1.5/sql/query_syntax/from.html)、[聚合](https://duckdb.org/docs/1.5/sql/functions/aggregates.html)和 [v1.5.0 官方求和用例](https://raw.githubusercontent.com/duckdb/duckdb/v1.5.0/test/sql/aggregate/aggregates/test_sum.test)。
+
+<a id="freight-cents"></a>
+
+## 账单合计没变，为什么还要退回 900.4 分？
+
+**解决什么业务问题？** 承运商每票只给一笔整数分运费。直接按 BIGINT 读 CSV，900.4 变成 900，三票合计仍为 2400，原来的逐票核对也能通过。表头从 cents 改为 yuan 但仍按列位置读取，还可能错用金额单位。
+
+**建议怎么使用？** 在[发货对账](../../docs/scenarios/shipment-reconciliation-freshness.md#freight-cents)任务归仓前，固定同一账期、同一币种的两份非空 UTF-8 CSV，核对期间禁止替换文件。表头依次为 `account,waybill,warehouse` 和 `account,waybill,cents`。在本实验目录用 [stage_files 和 reconcile](verify.py) 处理实际文件，路径传入 pathlib.Path 对象。
+
+```python
+from pathlib import Path
+import duckdb
+from verify import stage_files, reconcile
+
+with duckdb.connect() as db:
+    stage_files(db, Path("manifest.csv"), Path("fees.csv"))
+    rows = reconcile(db)
+```
+
+Python 先比对列名和顺序。DuckDB 用 VARCHAR 暂存，要求金额整串为 ASCII 数字且可转为 BIGINT，允许零和前导零。只用 TRY_CAST 无法证明原文没有小数。通过后按[账户与运单](reconcile.sql)查重、查缺，最后才输出账户、文本运单、仓库和整数分。多项收费或冲销改走[费用行核对](#billing-lines)，不要放开负号。
+
+异常时关闭该连接，整批隔离，保留旧报表。取得更正后的完整文件对再开新连接。只读复算不累加金额。输入封存、真实单位证明、并发发布防重及财务入账不在样例内，列名未变却偷偷换单位仍需独立核对。
+
+在隔离 Python 环境从仓库根运行[反例与恢复测试](verify_contract.py)，并复跑原逐票与拆行测试。
+
+```sh
+python3 -m pip install --no-cache-dir -r labs/duckdb-freight-positional-join/requirements.txt
+python3 -B labs/duckdb-freight-positional-join/verify_contract.py
+python3 -B labs/duckdb-freight-positional-join/verify.py
+python3 -B labs/duckdb-freight-positional-join/verify_lines.py
+```
+
+2026-12-24，macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.5.0，临时 CSV 和内存库。普通及加 `-O` 各通过 3、2、7 项。旧版另复现 -0.1 分变 0。新入口整批拒绝小数、负小数、指数、前置空格、正号、空值及溢出。更正后重跑得到同一组三票。
+
+```text
+DuckDB 1.5.0
+corrected and replayed: east=1500 west=900; explicit zero accepted
+BIGINT total=2400 despite 900.4; rejected 7 invalid cents inputs
+wrong unit, changed manifest header and two header-only files rejected
+```
+
+官方参考　[CSV](https://duckdb.org/docs/1.5/data/csv/overview.html) · [regex](https://duckdb.org/docs/1.5/sql/functions/regular_expressions.html) · [cast](https://duckdb.org/docs/1.5/sql/expressions/cast.html) · [version](https://pypi.org/pypi/duckdb/1.5.0/json) · [example](https://raw.githubusercontent.com/duckdb/duckdb/v1.5.0/test/sql/copy/csv/test_read_csv.test)
