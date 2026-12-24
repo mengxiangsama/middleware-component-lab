@@ -121,6 +121,10 @@ class Verify {
     static int refundCents(Line line, int units) {
         if(line.pending!=null) throw new IllegalStateException("another refund is unresolved");
         if(units<1 || units>line.totalUnits-line.refundedUnits) throw new IllegalArgumentException("invalid units");
+        // A previous accounting discrepancy must not change the next cash or return route.
+        long expected = (long) line.paidCents * line.refundedUnits / line.totalUnits;
+        if (line.refundedCents != expected)
+            throw new IllegalStateException("reconcile cumulative refund");
         int cumulative=(int)((long)line.paidCents*(line.refundedUnits+units)/line.totalUnits);
         return cumulative-line.refundedCents;
     }
@@ -227,6 +231,36 @@ class Verify {
                 id, id, units, cents);
     }
 
+    static void verifyCumulativeBasis(Connection writer, Connection reader) throws SQLException {
+        String key = "basis";
+        singleLine(writer, key, 3, 1000);
+        equal(reserve(writer, key, "A", 1), new Attempt(1, 333, "PENDING"));
+        equal(settle(writer, key, "A", Result.SUCCESS), true);
+        String inject = "UPDATE order_line SET refunded_cents=? WHERE id='basis'";
+        for (int wrong : new int[]{332, 334, 666}) {
+            update(writer, inject, wrong);
+            try {
+                var bad = reserve(writer, key, "B", 1);
+                throw new AssertionError("accepted inconsistent basis " + wrong + ": " + bad);
+            } catch (IllegalStateException expected) {
+                equal(expected.getMessage(), "reconcile cumulative refund");
+            }
+            equal(line(reader, key, false), new Line(3, 1000, 1, wrong, null));
+            equal(attempt(reader, key, "B"), null);
+            equal(attempt(reader, key, "A"), new Attempt(1, 333, "SUCCESS"));
+        }
+        // Restore the fixture from A's known successful receipt, never auto-correct in reserve.
+        update(writer, inject, 333);
+        var next = new Attempt(1, 333, "PENDING");
+        equal(reserve(writer, key, "B", 1), next);
+        equal(reserve(writer, key, "B", 1), next);
+        equal(settle(writer, key, "B", Result.SUCCESS), true);
+        equal(reserve(writer, key, "C", 1), new Attempt(1, 334, "PENDING"));
+        equal(settle(writer, key, "C", Result.SUCCESS), true);
+        equal(line(reader, key, false), new Line(3, 1000, 3, 1000, null));
+        System.out.println("PASS basis: 332/334/666 blocked, no B; restored 333, B=333 C=334 total=1000");
+    }
+
     static void baseline(Path schema) throws Exception {
         url="jdbc:h2:mem:refund_lab;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=8000";
         try(var init=connect();var stmt=init.createStatement()) {
@@ -234,6 +268,7 @@ class Verify {
                 if(!sql.isBlank()) stmt.execute(sql);
         }
         try(var a=connect();var b=connect();var observer=connect();var pool=Executors.newFixedThreadPool(2)) {
+            verifyCumulativeBasis(a, observer);
             var started=new CountDownLatch(1);
             var tryingB=new CountDownLatch(1);
             var release=new CountDownLatch(1);

@@ -20359,5 +20359,33 @@
       "labs/sqlite-freight-rate-cardinality/release.py",
       "labs/sqlite-freight-rate-cardinality/verify_release.py"
     ]
+  },
+  {
+    "question": "第一件实际退了333分，订单行只记332分，第二件该多退一分补齐吗？",
+    "index_cues": [
+      "按件退款累计少记一分能否下笔补差"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java",
+      "labs/h2-refund-pending-line/verify.sh"
+    ]
+  },
+  {
+    "question": "明明第二件能退钱，累计退款记高了，怎么变成零分等验收？",
+    "index_cues": [
+      "累计错账把现金退款变成零分退件"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java",
+      "labs/h2-refund-pending-line/verify.sh"
+    ]
   }
 ]

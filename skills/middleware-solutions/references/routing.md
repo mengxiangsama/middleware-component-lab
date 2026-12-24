@@ -136,6 +136,7 @@
 | 查单回执已收到，记录冲突之前就崩溃，是否还得再查一次 | [承运回执收件箱](../../../docs/scenarios/carrier-create-unknown.md#receipt-inbox) | 已收件先重放本票积压。首次收件失败仍需重投或核查。别把[发货出站事件](../../../docs/scenarios/shipment-outbox-event.md)当作查单回执。 |
 | 旧备份覆盖主单、已创建运单的任务回到待创建，或消息已确认但本地业务表显示另一张运单 | [核对快递意图与原回执](../../../docs/scenarios/carrier-create-unknown.md#intent-recovery) | 收件箱已有匹配却与业务表矛盾，暂停本票。只有真正未知且无矛盾时才按原引用查单。整套凭据一起回退仍需外部对账。 |
 | 同一承运引用查出不同运单，进程重启后能否继续发货 | [冲突回执与待核查](../../../docs/scenarios/carrier-create-unknown.md#conflict-review) | 已收到两份矛盾回执时暂停核查。若冲突来自供应商表格，查[发货文件导入](../../../docs/scenarios/shipment-file-import.md)。若争议是旧 Worker 的回写资格，查[发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)。 |
+| 已退件数与累计金额不符，下笔多一分或意外变零 | [按件退款先核累计值](../../../docs/scenarios/partial-refund-budget.md#h2-refund-basis) | 仅适用于同一均摊规则。核对一致后确实分到零分的，才走退件验收。 |
 | 别的商品行退款未知，零分退件能否验收，最后一分钱还能不能退 | [H2 共享付款额度](../../../docs/scenarios/partial-refund-budget.md#h2-shared-payment) | 按行验收，现金占额要合并同一付款的已成功和未决明细。区分付款锁超时和渠道失败。已有 MySQL 时见[按原付款锁验收](../../../docs/scenarios/partial-refund-budget.md#mysql-zero-return)。 |
 | 一张售后单同时有已退、处理中和拒绝，两个子单金额还一样 | [H2 整单冻结后分笔核账](../../../docs/scenarios/partial-refund-budget.md#h2-split) | 仅限每行有固定子号和独立可信结果。失败只释放本行，未知继续占额。只给累计金额不能推断哪行成功，跨库自动补偿未验。 |
 | 分笔退款入账时进程强停、子号清单丢失、待查为空能否认定全退 | [按原付款和批号重读全部子单](../../../docs/scenarios/partial-refund-budget.md#h2-split-crash) | 要有完整的 H2 明细。只查未决，失败仍留在原单。区别于单行冻结丢失及首发请求去向不明。 |

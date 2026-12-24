@@ -99,6 +99,15 @@
 - JDK 21 及以上、curl、SHA-256 校验工具与 Maven Central 网络。在仓库根运行 `sh labs/h2-refund-pending-line/verify.sh --split-crash`。见[接入和核对输出](../../labs/h2-refund-pending-line/README.md#split-crash)、[强停与重开断言](../../labs/h2-refund-pending-line/SplitRecovery.java)。
 - 2026-12-21，macOS 26.5 arm64、OpenJDK 25、H2 2.3.232 文件库，`WRITE_DELAY=0`。提交前强停只查 r2，补账一次。提交返回后强停无需再补。两组再次开库，原单成功 800 分，丙的另单仍冻结 200 分，历史 1 分，再退 1 分被拒。只测本地恢复，查单结果为合成输入，未验证支付渠道、掉电或写盘故障。
 
+<a id="h2-refund-basis"></a>
+## 上次退款少记一分，能让下一笔自动补上吗？
+
+**先停下新申请，核对旧账。** 同价商品按累计件数向下取整时，3 件实付 1000 分，已退 1 件应记 333 分。若实际已退 333 分、订单行只记 332 分，直接相减会让第二件错退 334 分。若误记成 666 分，还会把现金退款错分到[零分退件](#zero-cash-return)。
+
+在 [H2 新申请入口](../../labs/h2-refund-pending-line/Verify.java) 锁行后、占款前核对累计值。不符时保留原账，查清成功回执和退件记录，经授权纠正后按原号重试。已有未决先[按原号核账](#h2-transaction)。若历史逐件定价不同，应核原始分摊明细，不能强套均摊规则。
+
+[运行与核对](../../labs/h2-refund-pending-line/README.md#refund-basis) · [执行脚本](../../labs/h2-refund-pending-line/verify.sh)。2026-12-25 本机 H2 2.3.232 实测三种错账均未冻结新申请，恢复后末件退 334 分。未联调渠道或自动修账。
+
 <a id="h2-transaction"></a>
 ## 退款冻结报错却占了额度，或结算只改了申请状态，怎么重试？
 
