@@ -8630,3 +8630,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。修复前误收 B2 至 B5，修复后两轮读回 1900 和 1904 工作簿都只接受 B6、B7。原日期系统、数字、公式及缺格回归通过。未接仓库或数据库，合规样式不能证明实际时间。
 - Skill 格式、链接、72 场景和 1854 条标注用例通过。演练误算零点、隐藏秒与相差四年，缺凭据不能推断实际秒数。抽查运费与退款。未安装或调用客户端。
 - 测试进程退出，临时工作簿及隔离依赖已清理，未创建 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-24 22:30（北京时间，Mac）· 门店换库后库存仍显示旧数
+
+- [库存看板](scenarios/stock-display-out-of-order.md#sqlite-stock-switch)原来仅在启动时解析链接。每轮识别目标，换库后重新只读查询，成功才切换缓存。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5376dbbd1426e4747b9a30d23f2c4acafa511f0e) · [命令与证据](../labs/sqlite-inventory-cache-data-version/README.md#sqlite-stock-switch)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。修复前换库仍显示 4，修复后两次均读到 0，断链与缺表报错，恢复到 9 并回切 4。原同库提交、回滚和导出游标回归通过。仅验本地独立文件名和单发布者，未验并发发布或防降版。
+- Skill 格式、链接、72 场景和 1858 条标注用例通过。演练切库不刷新、断链和坏库恢复，未把并发防降版列为已验。抽查运费与退款。未安装或调用客户端。
+- 测试进程退出，临时数据库、软链接与测试目录已清理，未创建 Docker 资源。检出待远端确认后回收。
