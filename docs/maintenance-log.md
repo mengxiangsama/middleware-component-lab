@@ -8529,3 +8529,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - OpenAI 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1。`java labs/jdk-bounded-order-export/VerifyForcedStop.java` 和原 `Verify.java` 都通过，快进 89d8a26 后再次验证。
 - 真线程池：A 已开始，B 入队；强停后 B 从未启动、池已终止、Future 仍超时。显式取消 B 后调用者得到取消；A 响应中断失败，区别于未启动。正常关停两单均完成。仅模拟业务，不验已运行任务中断外部 I/O、成品交付、持久任务及真实重启。
 - 保留上游 Redis 回执改动，`git diff --cached --check`、Skill 格式、发现正反和 71 场景 / 1809 条目录模拟通过。未调用真实客户端。两个试验的线程池均终止，临时目录清除，无 class/JAR、Docker 或镜像变更，未触碰共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8d1e9e1c1bcc45024ff735e7539b4cb87a94d2b4)。
+
+## 2026-12-24 13:00（北京时间）· SQLite 报表打开前的回收竞争
+
+- 选题：11:00 已验证打开的旧连接保持旧版，未覆盖选择版本到打开文件之间的窗口；本轮补回收协议和历史请求可用性。
+- OpenAI 托管 Debian 13 x86_64、CPython 3.12.16、SQLite 3.55.0。`python3 -B labs/sqlite-shipment-snapshot-switch/verify_retirement.py` 和原 `verify.py` 均通过。真 Linux flock、文件和 SQLite，独立文件描述符与线程。
+- 不预约的读者选 7 后暂停，发布 8 并回收 7 后报 SQLITE_CANTOPEN。协议允许先发布 8，7 有预约时暂不回收；旧请求读 000021/000042，新请求读 000021/000088，同为 200 分。释放后回收 7，显式指定 7 返回不可用，不偷换 8。仅验证单机且协作调用，不测 HTTP、跨进程部署、保留政策、共享文件系统或掉电。
+- Skill 格式、发现正反、71 场景 / 1810 条目录模拟通过，未调用真实客户端。临时 SQLite 文件、指针、锁文件和目录清除；未生成 JAR，没有 Docker/镜像变更或共享缓存清理。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/df4d7303ff204106fe38d7559f92faadb6ce9061)。
