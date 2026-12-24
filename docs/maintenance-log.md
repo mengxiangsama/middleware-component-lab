@@ -8582,3 +8582,9 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有领券同库事务和 Redis 购物车的异常警示，缺少优惠券预留 Lua 报错后读回实际余量、以及同号重试的可运行对照。查阅 [Lua 官方文档和示例](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)、[HSET](https://redis.io/docs/latest/commands/hset/) 和 [8.2.2 Lua 实现](https://github.com/redis/redis/blob/8.2.2/src/script_lua.c)。补 Redis 入口、领券场景和 Skill 检索。
 - 实测：托管 Debian 13 x86_64、CPython 3.12，从官方发行包编译 Redis 8.2.2，两次执行 `sh labs/redis-coupon-single-write/verify.sh`，用回环 Redis 做真实故障对照。旧脚本两次 WRONGTYPE，余量 5→3→1，没写回执；写前校验加一次多字段 HSET 后，5→3，原号重试仍是 3，仅 R1=2。同号异量、余量不足、错类型、坏余量和不存在的活动键均不写。72 场景、1829 个检索用例和发现控制通过，未调用模型。
 - 范围与清理：合成单节点串行预留，未测集群、持久化、切换、限领或真实发券；真实发券仍以 MySQL 同库事务为准。隔离进程停止，临时数据、Redis 下载和编译目录均已删除，JAR 基线未变，Docker 不可用且未下载镜像，未碰共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a1eeeb19e306b278e577d55c139c63cbe202e049)。
+
+## 2026-12-24 17:00（北京时间）｜北京时间月界和佣金来源完整性
+
+- 选题：已有 JDK 固定出账日实验，明确未覆盖时区和结算截点。补月底关账的两个独立条件，区分写账事务与日历计算。查阅 [YearMonth 文档和示例](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/YearMonth.html)、[LocalDate](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html) 及 [OpenJDK YearMonth 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/time/YearMonth.java)；补组件入口、佣金场景和 Skill 用例。
+- 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，在 TZ=UTC 和 TZ=America/Los_Angeles 分别跑 `java labs/jdk-monthly-settlement-anchor/MonthClose.java`。显式北京时间的三月含 120 分首笔和 180 分末笔，边界 1ms 后就属于新的账期（恰好截止的 500 分只在四月）；时钟差 1ms、未知覆盖、覆盖差 1ms 均不放行。原 `SettlementSchedule.java` 回归通过；72 场景、1830 个检索用例与两组发现控制通过，未调用模型。
+- 范围与清理：仅 JDK 计算、合成流水及注入的可信覆盖，不实测凭据生成、生产调度、MySQL 写库、迟到政策或发布。源码直接运行，不生成 JAR；本轮临时目录删除，JAR 基线不变，未下载镜像（Docker 不可用），不碰共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/485a79198001531328da25389a2aeab5670e1dc1)。
