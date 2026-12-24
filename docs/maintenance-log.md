@@ -8658,3 +8658,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次联调均拒绝缺席和落选者改分，两请求竞争只有一次确认。删榜后同请求可重放，更换预算被拒，读回 111 人一致。原封榜回归通过。未接真实授权、资格发布或钱包。
 - Skill 格式、链接、72 场景与 1870 条标注用例通过。演练并发确认、删榜查回执、落选者改分，审批不证明到账。抽查运费与退款。未安装或调用客户端。
 - 测试实例已退出，临时库、Redis 归档与构建目录已清理，无新增 Docker 资源。检出待远端确认后回收。
+
+## 2026-12-25 02:30（北京时间，Mac）· 资格发布中途退出后恢复
+
+- [111 人并列名单](scenarios/leaderboard-award-cutoff.md#paged-publication)原先只存审批。现在凭期次与原请求号一并提交发布回执和全部席位。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2fac2faae8c43841cca7d3ee0eb829cd0c995bc7) · [运行与核对](../labs/redis-award-cutoff-ties/README.md#paged-publication)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次核榜审批后删榜，发布进程在第 51 席退出，重开只有审批。两个连接恢复只提交一次，111 席逐一匹配。改名次不改人数也拒绝重放。原封榜回归通过。未验证整库回档或积分到账。
+- Skill 格式、链接、72 场景与 1874 条标注用例通过。中断、并发恢复和名次错位均可检索，审批无法证明回档前是否发布。抽查运费与退款。未安装或调用客户端。
+- 回环服务及子进程均退出，临时库、归档和构建目录已清理，无新增 Docker 资源。检出待远端确认后回收。
