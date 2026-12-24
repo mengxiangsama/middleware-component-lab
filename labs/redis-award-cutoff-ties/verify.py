@@ -1,9 +1,11 @@
 """Run a throwaway real Redis and compare top-N and cutoff-tie policies."""
 from cutoff import preview
-from approval import approve, initialize, receipt
+from approval import approve, initialize, publish, receipt
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from contextlib import closing
+import sqlite3
 import json
 from pathlib import Path
 import signal
@@ -167,6 +169,54 @@ with TemporaryDirectory(prefix="redis-award-cutoff-") as folder:
             equal(json.loads(payload)["winners"], [list(pair) for pair in winners])
             print("partial_review=blocked changed_loser_score=blocked before=0")
             print("approved=111 cache_deleted=replay request_or_budget_change=blocked")
+
+            # Redis has already been deleted. Resume using only the approved IDs.
+            round_id = decision["round_id"]
+
+            def refuses(rid, req, message):
+                try:
+                    publish(path, rid, req)
+                except ValueError as exc:
+                    equal(str(exc), message)
+                else:
+                    raise AssertionError("unexpected publication")
+
+            refuses(round_id, "req3", "matching approval required")
+            refuses("different", request, "matching approval required")
+            crash = """
+import os, sys
+from approval import publish
+publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
+"""
+            child = subprocess.run([sys.executable, "-B", "-c", crash, str(path), round_id, request],
+                                   cwd=Path(__file__).resolve().parent, timeout=10)
+            equal(child.returncode, 73)
+
+            def state():
+                with closing(sqlite3.connect(path)) as db:
+                    return tuple(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+                                 for table in ("approval", "publication", "eligibility"))
+
+            equal(state(), (1, 0, 0))
+            print("exit73 after seat 51: approval=1 publication=0 eligibility=0")
+            start = Barrier(2, timeout=10)
+
+            def resume(_):
+                start.wait()
+                return publish(path, round_id, request)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                equal(sorted(pool.map(resume, range(2))), ["published", "replay"])
+            equal(publish(path, round_id, request), "replay")
+            equal(state(), (1, 1, 111))
+            with closing(sqlite3.connect(path)) as db:
+                actual = db.execute("SELECT member, rank FROM eligibility ORDER BY seat").fetchall()
+                equal(actual, winners)
+                with db:
+                    db.execute("UPDATE eligibility SET rank=6 WHERE seat=51")
+            equal(state(), (1, 1, 111))
+            refuses(round_id, request, "publication mismatch")
+            print("concurrent=published+replay seats=111 rank5=107 changed_rank=blocked")
         finally:
             if proc.poll() is None:
                 proc.terminate()

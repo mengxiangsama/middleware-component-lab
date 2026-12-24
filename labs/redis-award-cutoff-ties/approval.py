@@ -13,6 +13,17 @@ def initialize(path):
             request TEXT NOT NULL UNIQUE,
             reviewer TEXT NOT NULL,
             payload TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS publication(
+            round_id TEXT PRIMARY KEY NOT NULL REFERENCES approval(round_id),
+            request TEXT NOT NULL UNIQUE,
+            reviewer TEXT NOT NULL,
+            payload TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS eligibility(
+            round_id TEXT NOT NULL REFERENCES publication(round_id),
+            seat INTEGER NOT NULL,
+            member TEXT NOT NULL,
+            rank INTEGER NOT NULL,
+            PRIMARY KEY(round_id, seat), UNIQUE(round_id, member))""")
 
 
 def lookup(db, round_id):
@@ -80,3 +91,41 @@ def approve(path, redis, *, round_id, key, request, reviewer, frozen, reviewed,
             db.execute("INSERT INTO approval VALUES(?,?,?,?)",
                        (round_id, request, reviewer, payload))
         return "approved"
+
+
+def publish(path, round_id, request, *, after_seat=None):
+    """Publish a trusted local approval atomically. The hook is for crash tests only."""
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            approved = lookup(db, round_id)
+            if approved is None or approved[0] != request:
+                raise ValueError("matching approval required")
+            data = json.loads(approved[2])
+            if (data["policy"] != "ties-v1"
+                    or not 0 < len(data["winners"]) <= data["budget"]):
+                raise ValueError("invalid decision")
+            expected = [(seat, member, rank)
+                        for seat, (member, rank) in enumerate(data["winners"], 1)]
+            saved = db.execute("""SELECT request, reviewer, payload FROM publication
+                                  WHERE round_id=?""", (round_id,)).fetchone()
+
+            def rows():
+                return db.execute("""SELECT seat, member, rank FROM eligibility
+                                     WHERE round_id=? ORDER BY seat""", (round_id,)).fetchall()
+
+            prior = rows()
+            if saved is not None or prior:
+                if saved != approved or prior != expected:
+                    raise ValueError("publication mismatch")
+                return "replay"
+            db.execute("INSERT INTO publication VALUES(?,?,?,?)", (round_id, *approved))
+            for seat, member, rank in expected:
+                db.execute("INSERT INTO eligibility VALUES(?,?,?,?)",
+                           (round_id, seat, member, rank))
+                if after_seat is not None:
+                    after_seat(seat)
+            if rows() != expected:
+                raise ValueError("incomplete publication")
+        return "published"

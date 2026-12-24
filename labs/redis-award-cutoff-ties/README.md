@@ -51,7 +51,7 @@ missing_nonwinner=blocked restored=identical
 <a id="paged-approval"></a>
 ## 111 人名单确认后丢了响应，删榜后还能查到吗？
 
-[场景选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-approval)。只查看名单时用上方预览。需要留存审批决定且已有可信的全量封榜成绩时，在审批服务接入 [approval.py](approval.py)。本例只存决定，原百人以内的资格发布和钱包流程仍单独使用，不能让两条链同时批准同一期。
+[场景选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-approval)。只查看名单时用上方预览。需要留存审批决定且已有可信的全量封榜成绩时，在审批服务接入 [approval.py](approval.py)。此步骤只存决定，随后可[发布本地资格](#paged-publication)。原百人以内的资格发布和钱包流程仍单独使用，不能让两条链同时批准同一期。
 
 1. 部署时用 initialize(path) 建 SQLite 文件。每期使用全局唯一的 round_id，包含租户、活动和期次，版本放在 Redis key 中。审批请求号全局唯一。审批人身份、封榜成绩 frozen、席位和预算由可信服务提供，不能从待验缓存反推。
 2. [调用示例](verify.py)的 decision 携带审核过的完整会员和名次数组。全员参评，积分为非负且小于 2 的 53 次方的整数。按积分降序、同分按文本 ID 逆序展示，同分同名次。先按原件重算并比对所审名单，再用[分页查询](cutoff.py)核验 Redis，连落选者的分数也逐页对照。缺行、换人或改分先停下查封榜原件，不能只核人数。
@@ -75,3 +75,29 @@ approved=111 cache_deleted=replay request_or_budget_change=blocked
 前提是 Redis 键冻结不复用，审批时向审核人展示并绑定同一份可信原件。多页读取与 SQLite 提交之间没有跨库事务。一次完整比对需要容纳整榜。未测并发改榜、真实授权、跨主机容灾、资格下发或积分到账。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 示例](https://docs.python.org/3.13/library/sqlite3.html)
+
+<a id="paged-publication"></a>
+## 第 51 席写完进程就退出，111 人资格怎样继续发布？
+
+[场景与选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-publication)。需要逐人查询获奖资格时，在上述独立审批成功后调用 [publish](approval.py)。只查看原决定可直接查 receipt。此处发布指把批准的席位写入同一 SQLite 库，后续发奖须另有到账流水。
+
+1. 先执行 initialize(path) 建表，已有上节审批库也须执行一次。审批服务是唯一可信来源，禁止在外部改写决定。发布任务只传数据库路径、全局期次和原审批请求号。用 `publish(path, round_id, request)` 读取已批准的名单，不接受外部新名单，也不需要 Redis 在线。
+2. BEGIN IMMEDIATE 串行处理同机写入。发布回执 publication 与全部 eligibility 行一次提交。每期席位唯一、会员唯一。席位表示名单次序，名次允许并列。写到一半退出时，重新打开库检查结果。遇到锁忙或响应丢失，用相同标识有限重试。
+3. 重放逐项比对回执、席位、会员和名次。发现不一致时停止下游处理，保留原库并对照可信审批记录核查，不自动补行。若回执与全部资格同时丢失，无法区分从未发布和整库回档，不能依靠它防止外部重复发奖。
+
+在仓库根目录执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`，或用上方 verify.py 命令。依赖同审批步骤。[故障与竞争断言](verify.py)在临时库注入错误前逐行比对。项目接入时可在提交后用下列查询初查，期望一份名单共 111 行，其中 107 人并列第五。
+
+```sql
+SELECT count(*), sum(rank = 5) FROM eligibility WHERE round_id = 'tenant7:dec:1';
+```
+
+2026-12-25，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次实测经 Redis 核榜、SQLite 审批后删除榜单。错期和错请求被拒。发布子进程写到第 51 席直接退出，重开后只剩审批。两个连接同时恢复，一次提交、一次重放。再把第 51 席名次改成第六，人数不变，重试被拒。
+
+```text
+exit73 after seat 51: approval=1 publication=0 eligibility=0
+concurrent=published+replay seats=111 rank5=107 changed_rank=blocked
+```
+
+仅验本地进程中断和并发重试。未验断电、跨主机故障、审批原件篡改、旧库回档或钱包到账。
+
+[外键](https://www.sqlite.org/foreignkeys.html) · [原子提交](https://www.sqlite.org/atomiccommit.html)

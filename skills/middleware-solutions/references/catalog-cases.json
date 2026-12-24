@@ -20157,5 +20157,63 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "111人并列入围已批准，写到第51席中断，会留下半份资格吗？",
+    "index_cues": [
+      "超百人资格发布半途退出"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "删榜后两个任务一起补登获奖资格会重复发布吗？",
+    "index_cues": [
+      "删榜后并发补发整份资格名单"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "资格人数正确但并列名次被改，重试能识别吗？",
+    "index_cues": [
+      "资格人数不变并列名次错位"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/approval.py"
+    ]
+  },
+  {
+    "question": "整库回档后回执和资格都没了，能仅凭原审批确定过去从未发布吗？",
+    "index_cues": [
+      "仅凭审批识别整库回档前是否发布"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "删榜后并发补发整份资格名单"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]
