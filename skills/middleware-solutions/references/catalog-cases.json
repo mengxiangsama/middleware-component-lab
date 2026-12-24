@@ -19004,5 +19004,63 @@
         "coupon-claim-quota"
       ]
     }
+  },
+  {
+    "question": "面单上两个仓名截短后一样，如何区分？",
+    "index_cues": [
+      "面单仓名截短同名"
+    ],
+    "scenarios": [
+      "shipment-label-title"
+    ],
+    "evidence": [
+      "labs/icu4j-shipment-label-byte-limit/README.md",
+      "labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java",
+      "labs/icu4j-shipment-label-byte-limit/VerifyTitle.java"
+    ]
+  },
+  {
+    "question": "快递面单标题限16字节，怎么保留仓码又不切坏组合表情？",
+    "index_cues": [
+      "面单标题按UTF-8字节保留仓码"
+    ],
+    "scenarios": [
+      "shipment-label-title"
+    ],
+    "evidence": [
+      "labs/icu4j-shipment-label-byte-limit/README.md",
+      "labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java",
+      "labs/icu4j-shipment-label-byte-limit/VerifyTitle.java"
+    ]
+  },
+  {
+    "question": "仓库名第一个表情就超长，生成面单时可以只留仓号吗？",
+    "index_cues": [
+      "制单仓名首个字素超限"
+    ],
+    "scenarios": [
+      "shipment-label-title"
+    ],
+    "evidence": [
+      "labs/icu4j-shipment-label-byte-limit/README.md",
+      "labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java",
+      "labs/icu4j-shipment-label-byte-limit/VerifyTitle.java"
+    ]
+  },
+  {
+    "question": "能保证这台热敏打印机不缺字且面单标题不折行吗？",
+    "index_cues": [
+      "保证实体打印机不缺字不折行"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "面单标题按UTF-8字节保留仓码"
+      ],
+      "scenarios": [
+        "shipment-label-title"
+      ]
+    }
   }
 ]

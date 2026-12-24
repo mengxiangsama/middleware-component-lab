@@ -112,6 +112,7 @@
 | 未付款订单商品顺序相反、同品多行或第二件被锁，会不会只还一件 | [PostgreSQL 多商品整单关单](../../../docs/scenarios/order-unpaid-timeout.md#pg-multi-sku) | 同库、预留冻结才按本单汇总并统一顺序归还。已经部分释放先核对账实，不能照例重加。已付款退货查[部分退款](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 扫描到期未付款订单，前百单都在等库存锁、整页没关掉一单或多单同时还同一 SKU | [PostgreSQL 逐单回滚和翻页补扫](../../../docs/scenarios/order-unpaid-timeout.md#pg-shared-stock) | PostgreSQL 每单一个 SKU，同库按最后候选续读。MySQL 多工作进程见[跳过订单锁](../../../docs/scenarios/order-unpaid-timeout.md#mysql-parallel-close)。不涵盖跨库或渠道退款。 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
+| 面单上的两个仓库截成同名、中文仓名超长或组合表情被切开 | [制单前按字节保留仓码与完整字素](../../../docs/scenarios/shipment-label-title.md) | 先问字段编码和仓码是否允许展示。文件长度限制与打印宽度另查。 |
 | 已开单，下载面单卡在 200、同号换版或两个工位重复点下载 | [面单下载与待打印入队](../../../docs/scenarios/shipment-label-download.md) | 先查是否已签发。只查小文件收齐看 JDK。要拦旧版并去重，先问能否取得可信签发清单。创建无回包查原引用，已送打印机无回执需查设备，库内未验出纸。 |
 | 面单已入队，工位争抢、换版时正在领取、领取工位失联想补打 | [领取和换版](../../../docs/scenarios/shipment-label-download.md#claim) | 先分清入队、领取与出纸。已领取时不再返回正文，查原作业。[普通发货任务重领](../../../docs/scenarios/shipment-task-lease-recovery.md)无法收回工位手里的文件。 |
 | 发送快递创建请求期间 Worker 被杀，重启后第一次查空 | [持久意图和原引用恢复](../../../docs/scenarios/carrier-create-unknown.md#worker-killed) | 查空不代表未创建，也不能因本地任务重新领取而换号。跨主机或真实承运渠道尚未联调。 |

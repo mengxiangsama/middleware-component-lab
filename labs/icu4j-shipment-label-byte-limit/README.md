@@ -36,3 +36,49 @@ java labs/icu4j-shipment-label-byte-limit/CompareJdk21.java
 ```
 
 OpenJDK 21.0.13.1 上，原中文、组合 emoji、重音的边界与 ICU4J 79.1 一致。但 `U+0915 U+094D U+0924` 的天城文组合在 6 字节预算下，该 JDK 返回前两个码点，ICU4J 79.1 返回空；在 9 字节时两者都保留完整组合。不同版本的规则可能变化；若业务支持这类文本且要求保留完整组合字，以使用的运行时版本和明确语料验收，而不是把原中文用例推广到所有语言。参考 [Java 21 字符边界](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/BreakIterator.html) · [Unicode 15.1 GB9c](https://www.unicode.org/reports/tr29/tr29-43.html#GB9c)。
+
+<a id="warehouse-code"></a>
+
+## 两仓截成同名时保留稳定仓码
+
+**解决什么业务问题？** 16 字节装不下「上海中心仓东」和「上海中心仓西」的最后一字。只按字素截断会得到两份「上海中心仓」。见[制单前的仓库标题选型](../../docs/scenarios/shipment-label-title.md)。
+
+**建议怎么使用？** 只在允许带仓码且要求保留部分名字的字段使用。将 [WarehouseTitle](WarehouseTitle.java) 和 [LabelPrefix](LabelPrefix.java) 放在同包，使用 ICU4J 79.1。示例用一个大写字母加三位数字的业务仓码，外加方括号和一个空格共七个 ASCII 字节。剩余预算交给 ICU，按完整字素取前缀。不要为适配示例而截断真实标识。
+
+```java
+var directory = java.util.List.of(
+    new WarehouseTitle.Warehouse("A001", "上海中心仓东"),
+    new WarehouseTitle.Warehouse("A002", "上海中心仓西"));
+var titles = WarehouseTitle.prepare(directory, 16);
+String title = titles.get("A001");
+```
+
+- 在创建面单请求前冻结目录、短名、模板预算和依赖版本。输入一仓一行，名称应是已审核的单行展示名。重复仓码、非法码、控制字符、无可用前缀或损坏 UTF-16 都会中止本批。没有自动清洗或替代字符。非空白检查不能证明字形可见。
+- 同一批交换顺序不改变按码查得的值。方法不写库，目录并发变更时由调用方校验版本。重新制单要留存首次生成结果或原输入快照。接口超时应查原单，不能把重复计算标题视为允许重复开单。
+- 只核对 UTF-8 字节与文本差异。渠道是否删掉仓码、打印机是否缺字、实际纸宽能否容纳，以及租户间仓码分配均未验。
+
+从仓库根运行。下面用 OpenJDK 25 多源文件启动、curl 和 macOS 的 shasum。临时目录只放本次下载的官方 JAR。
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -f "$work/icu4j-79.1.jar"; rmdir "$work"' EXIT
+  jar="$work/icu4j-79.1.jar"
+  curl -fsSL --proto '=https' --proto-redir '=https' 'https://github.com/unicode-org/icu/releases/download/release-79.1/icu4j-79.1.jar' -o "$jar"
+  echo "28b292e60d0d00c496bae88a15b2615f89f781be13670aeac9dc90f189570e07  $jar" | shasum -a 256 -c -
+  java --class-path "$jar" labs/icu4j-shipment-label-byte-limit/VerifyTitle.java
+  java --class-path "$jar" labs/icu4j-shipment-label-byte-limit/LabelPrefix.java
+  java labs/icu4j-shipment-label-byte-limit/CompareJdk21.java
+)
+```
+
+2026-12-24，macOS 26.5 arm64、OpenJDK 25+36、ICU4J 79.1。[仓码验证](VerifyTitle.java)两次输出一致，首簇为 15 字节的组合 emoji 时，21 字节拒绝，改用获批短名可恢复，22 字节完整保留。
+
+```text
+name only: 上海中心仓 x2; 16 bytes: [A001] 上海中 / [A002] 上海中
+21 bytes: rejected; approved short name: [B001] 东仓; 22 bytes: full emoji
+PASS reordered retry, duplicate/invalid code, newline, blank and malformed tail
+```
+
+原前缀测试通过。JDK 25 对上文天城文样例的六字节预算返回空，和历史 JDK 21 输出不同。这里只比较给定样本。[ICU4J 边界实现](https://raw.githubusercontent.com/unicode-org/icu/release-79.1/icu4j/main/core/src/main/java/com/ibm/icu/text/BreakIterator.java)
