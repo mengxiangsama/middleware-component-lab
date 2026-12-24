@@ -69,12 +69,15 @@ def _pair(left, right, keys):
 
 
 def audit_payments(orders, prices, reviewed_at, frozen, seal, payments, plan, entries, *,
-                   cancellations=None, require_price_book=False):
+                   cancellations=None, require_price_book=False, require_all_lines=False):
     """Return line and payment-by-line differences for one closed CNY batch.
 
     Each payment belongs to one order. Plan rows and observed journal entries
     must independently cover the same cells, including explicit zeroes.
+    Set require_all_lines only when each payment must cover every line of its order.
     """
+    if not isinstance(require_all_lines, bool):
+        raise ValueError("invalid coverage policy")
     if (not isinstance(seal, Seal) or not _identifier(seal.batch_id)
             or not _identifier(seal.state) or seal.state != "SEALED"):
         raise ValueError("unsealed batch")
@@ -98,6 +101,14 @@ def audit_payments(orders, prices, reviewed_at, frozen, seal, payments, plan, en
     lines = _pair(lines, _sum(cells, LINE, "planned_cents"), LINE)
     if not lines.paid.eq(lines.planned_cents).all():
         raise ValueError("plan differs from frozen lines")
+    if require_all_lines:
+        # Each cell is unique, its order matches its receipt, and every line
+        # belongs to the audited sale. Equal counts now prove full coverage
+        # without constructing a payments x lines cross join.
+        required = lines.groupby("order_id").size()
+        covered = cells.groupby(PAYMENT + ["order_id"]).size().reset_index(name="covered")
+        if not covered.covered.eq(covered.order_id.map(required)).all():
+            raise ValueError("missing payment-line assignment")
     cells["assignment_delta"] = cells.posted_cents - cells.planned_cents
     for report in (lines, cells):
         report.insert(0, "batch_id", seal.batch_id)

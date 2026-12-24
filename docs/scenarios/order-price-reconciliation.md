@@ -72,6 +72,15 @@ sh labs/mysql-order-discount-allocation/verify.sh --audit
 
 2026-12-20，macOS arm64，MySQL 8.0.46 与 pandas 2.2.3 [联调记录、依赖和命令](../../labs/mysql-order-discount-allocation/README.md#discount-audit)。迟到改价仅让前两行复核单价各差 −10 分。独立明细从 50/50/97 变为 49/51/97，两次总额都是 197 分，后一次逐行入账差额是 −1、+1、0 分。合成明细，未接支付渠道。
 
+<a id="full-payment-lines"></a>
+## 组合支付两份明细同时漏掉零额行，合计还能对上吗？
+
+可以。两笔收款分给三行，银行卡在第二行分配 0 分。计划和实际同时漏掉该项，连封存数也按缺件导出时，逐笔逐行金额都能对上。
+
+若结算要求每笔都列全本单，财务复核时用 `audit_payments(..., require_all_lines=True)`，按原订单行数逐笔核对覆盖范围。缺件停批查源，重新封存后复核。若仅需列出约定的部分行，保留下方默认模式，另用独立清单确认适用范围。不能将缺记录直接转为零。
+
+2026-12-24 离线实测 pandas 2.2.3、NumPy 2.2.6。按[依赖和输出](../../labs/pandas-effective-price-at-order/README.md#full-payment-lines)准备环境，在仓库根目录运行 `python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py`。默认模式 5 项合计相符，全行模式拒绝 5/6，恢复明确零额后通过。两单混批分别核出 6 项、1 项。未接真实支付或并发数据库。[实现](../../labs/pandas-effective-price-at-order/payment_lines.py) · [验收](../../labs/pandas-effective-price-at-order/verify_payment_lines.py)
+
 <a id="payment-lines"></a>
 
 ## 银行卡和钱包一起付，整单、每笔、每行都对，还能查出记错渠道吗？

@@ -336,6 +336,37 @@ B1 receipts=100/97 lines=50/50/97 delta=0/0/0; card=-1/+1/0 wallet=+1/-1/0
 B2 corrected; shuffled replays stable; missing, conflicting and unsealed evidence rejected
 ```
 
-另验报价晚到时 `audit_delta` 变为 −10、−10、0，分配差不变。调换输入顺序或重复导出不改变报告。删去零额分录，即使相应减少声明数仍会失败。并发更正见 [MySQL 快照实测](../mysql-order-discount-allocation/README.md#payment-snapshot)。
+另验报价晚到时 `audit_delta` 变为 −10、−10、0，分配差不变。调换输入顺序或重复导出不改变报告。仅删去实际零额分录而保留计划，即使相应减少分录声明数仍会失败。两边同时漏项另看[逐笔覆盖检查](#full-payment-lines)。并发更正见 [MySQL 快照实测](../mysql-order-discount-allocation/README.md#payment-snapshot)。
 
 官方参考包括 [整行去重](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.drop_duplicates.html)和[外连接的键唯一性检查与来源标记](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.merge.html)。先拒绝空键，再合并核对。
+
+<a id="full-payment-lines"></a>
+## 每笔收款都要列全商品行，计划和分录却一起漏了零分项
+
+[组合支付复核](../../docs/scenarios/order-price-reconciliation.md#full-payment-lines)中，卡和钱包合付 197 分。原单有三行，卡分配 50、0、50 分，钱包分配 0、50、47 分。如果两份导出都漏掉卡在第二行的 0 分，同时封存数按实际导出减少，合计与双方键集合仍然相符。
+
+**建议怎么使用？** 合同要求每笔收款列全本单所有商品行时，在财务复核任务调用 [audit_payments](payment_lines.py) 时加 `require_all_lines=True`。默认模式只要求两侧列出的分配项一致，适合按约定只列部分行的场景。若支付工具只能付指定商品，必须另查独立的适用清单，不能推断缺项应为零。
+
+1. 沿用上方同批收款、计划、分录和定稿行输入。按分录号去重后再按支付和行汇总，核对支付归属、商品行集合和金额。
+2. 在每个支付行组合已唯一且没有单外行的前提下，用 pandas 分别统计每单行数与每笔收款覆盖的行数。逐笔比较，无需构造全批交叉表。两单分别有 3 行和 1 行，对应 2 笔和 1 笔收款时应有 7 项。
+3. 缺项抛出 `ValueError: missing payment-line assignment`。暂停该批复核，保留原证据，查源后按更正批重新封存。禁止直接补零或自动扣款。核对为只读，不能保证并发导出的一致性。
+
+### 运行和核对
+
+在独立 Python 环境从仓库根目录执行[对照脚本](verify_payment_lines.py)。
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py
+python3 -B -O labs/pandas-effective-price-at-order/verify_payment_lines.py
+```
+
+2026-12-24，macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。两种模式均得到以下输出。
+
+```text
+B0 sparse: 5 cells, all totals match despite missing card line 2
+B0 full: rejected 5/6; explicit zero restored, replay stable
+full: two orders, 2x3 + 1x1 = 7 assignments
+```
+
+同一组合的多笔分录和重复导出没有增加覆盖数。只验证合成表离线计算，未接真实渠道或并发数据库。若收款本身整笔缺失且来源也没登记，仍需独立收款凭据。[分组计数](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.core.groupby.DataFrameGroupBy.size.html) · [连接校验](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.merge.html) · [分组实现](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/core/groupby/groupby.py)

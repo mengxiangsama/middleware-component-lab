@@ -419,7 +419,7 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 对账需要区分真实零、金额未知和未上报时，运行 [pandas 到账覆盖](../../labs/pandas-warehouse-coverage/README.md)，核对分组保留的源行和金额。
 
-[订单行历史核价](../scenarios/order-price-reconciliation.md)按仓和 SKU 匹配，区分下单时所知、之后补录和成交快照。见 [pandas 生效时间与接收时间回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。暂停报价时先确认[撤价的生效范围](../scenarios/order-price-reconciliation.md#withdrawal)，按[动作列与可空金额的示例](../../labs/pandas-effective-price-at-order/README.md#withdrawal)区分撤价和真实零元。仅作废某一版时，[按原版本和作废接收时点复核订单](../scenarios/order-price-reconciliation.md#cancel-revision)。用券后若总额对得上却怀疑行间错记，按[优惠前单价和折后商品行分开对账](../scenarios/order-price-reconciliation.md#discount-audit)。
+[订单行历史核价](../scenarios/order-price-reconciliation.md)按仓和 SKU 匹配，区分下单时所知、之后补录和成交快照。见 [pandas 生效时间与接收时间回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。暂停报价时先确认[撤价的生效范围](../scenarios/order-price-reconciliation.md#withdrawal)，按[动作列与可空金额的示例](../../labs/pandas-effective-price-at-order/README.md#withdrawal)区分撤价和真实零元。仅作废某一版时，[按原版本和作废接收时点复核订单](../scenarios/order-price-reconciliation.md#cancel-revision)。用券后若总额对得上却怀疑行间错记，按[优惠前单价和折后商品行分开对账](../scenarios/order-price-reconciliation.md#discount-audit)。 [每笔支付是否列全本单商品行](../scenarios/order-price-reconciliation.md#full-payment-lines)。
 
 [同款零售价和会员价一起核对](../scenarios/order-price-reconciliation.md#price-book)时，在仓和 SKU 之外还要按原行价目表区分首次接收、撤价和作废范围。[pandas 混批回放](../../labs/pandas-effective-price-at-order/README.md#price-book)对照逐册结果。整单、逐笔和逐行都对仍怀疑渠道记错时，用[独立计划核对每笔归行](../scenarios/order-price-reconciliation.md#payment-lines)，见 [pandas 差异表](../../labs/pandas-effective-price-at-order/README.md#payment-lines)。
 

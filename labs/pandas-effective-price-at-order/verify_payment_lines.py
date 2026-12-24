@@ -85,6 +85,41 @@ def verify():
     check(explicit.posted_cents.tolist() == [50, 0, 50, 0, 50, 47], "explicit zeroes")
     reject("different payment or line sets", **(closed | dict(
         seal=replace(closed["seal"], entries=6), entries=closed["entries"].drop(index=1))))
+    # Both sources and their declared counts omit the same zero-cent assignment.
+    sparse = closed | dict(seal=replace(closed["seal"], cells=5, entries=6),
+                           plan=closed["plan"].drop(index=1),
+                           entries=closed["entries"].drop(index=1))
+    balanced, five = run(**sparse)
+    check(len(five) == 5 and five.assignment_delta.eq(0).all()
+          and balanced.paid_delta.eq(0).all(), "sparse contract")
+    print("B0 sparse: 5 cells, all totals match despite missing card line 2")
+    reject("missing payment-line assignment", **sparse, require_all_lines=True)
+    reject("invalid coverage policy", **sparse, require_all_lines="false")
+    _, restored = run(**closed, require_all_lines=True)
+    pd.testing.assert_frame_equal(explicit, restored)
+    print("B0 full: rejected 5/6; explicit zero restored, replay stable")
+
+    # A second order has only one line. Never cross its lines with the first order.
+    def append_one(frame, **fields):
+        return pd.concat([frame, frame.iloc[:1].assign(order_id="2", **fields)], ignore_index=True)
+
+    extra = dict(order_id="2", payment_id="008")
+    def append_payment(frame, **fields):
+        return pd.concat([frame, frame.iloc[:1].assign(**extra, **fields)], ignore_index=True)
+
+    two_orders = dict(
+        payments=append_payment(closed["payments"], received_cents=51),
+        plan=append_payment(closed["plan"], planned_cents=51),
+        entries=append_payment(closed["entries"], entry_id="c5", entry_cents=51),
+        seal=replace(closed["seal"], payments=3, cells=7, entries=8),
+    )
+    both, seven = audit_payments(
+        append_one(sale), prices, at(6),
+        append_one(frozen, coupon_part=0, coupon=0, promo=0, paid=51),
+        **two_orders, require_all_lines=True)
+    check(len(both) == 4 and seven.groupby("order_id").size().to_dict() == {"1": 6, "2": 1}
+          and seven.assignment_delta.eq(0).all(), "per-order coverage")
+    print("full: two orders, 2x3 + 1x1 = 7 assignments")
     reject("unsealed batch", seal=None)
     reject("invalid columns for planned_cents", plan=None)
     reject("unsealed batch", seal=replace(seal, state="OPEN"))
