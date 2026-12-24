@@ -39,11 +39,11 @@ def connected(client, port, properties=None):
         client.loop_stop()
 
 
-def terminal(client_id, topic):
+def terminal(client_id, topic, *, retain=False):
     client = new_client(client_id)
     will = Properties(PacketTypes.WILLMESSAGE)
     will.WillDelayInterval = DELAY_SECONDS
-    client.will_set(topic, b"offline-unexpected", qos=1, retain=False, properties=will)
+    client.will_set(topic, b"offline-unexpected", qos=1, retain=retain, properties=will)
     session = Properties(PacketTypes.CONNECT)
     session.SessionExpiryInterval = 60
     return client, session
@@ -61,8 +61,8 @@ def expect(actual, expected, label):
         raise AssertionError(f"{label}: expected {expected!r}, got {actual!r}")
 
 
-def publish(client, topic, payload):
-    publication = client.publish(topic, payload, qos=1, retain=False)
+def publish(client, topic, payload, *, retain=False):
+    publication = client.publish(topic, payload, qos=1, retain=retain)
     publication.wait_for_publish(timeout=5)
     expect(publication.is_published(), True, f"PUBACK for {topic}")
 
@@ -126,7 +126,7 @@ def wait_for(ready, label):
     raise RuntimeError(f"Timed out waiting for {label}")
 
 
-def run(executable, directory):
+def run(executable, directory, scenario=watch):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as reservation:
         reservation.bind((HOST, 0))
         port = reservation.getsockname()[1]
@@ -151,7 +151,8 @@ def run(executable, directory):
         try:
             wait_for(lambda: "mosquitto version" in read_logs() and " running" in read_logs(),
                      "Mosquitto to start its listener")
-            watch(port, read_logs)
+            print(f"broker pid={broker.pid}")
+            scenario(port, read_logs)
         except Exception:
             print(read_logs(), file=sys.stderr)
             raise

@@ -32,7 +32,7 @@
 | [NATS JetStream 逐条确认](messaging.md#共享拉取消费者按条业务确认) | 共享 durable pull 的 AckAll 与 AckExplicit。**联调实测** · [发货 Worker 确认范围](../../labs/nats-jetstream-pull-ack-scope/README.md)。 |
 | [NATS JetStream](messaging.md#nats-jetstream) | Subject 过滤、Stream 保留、持久 Consumer、ACK 和键值桶。**联调实测** · [搭配 SQLite 防止积分重复入账](../../labs/nats-jetstream-sqlite/README.md) · [搭配 Go 更新带版本的批次进度](../../labs/nats-kv-cas/README.md) · [重发同一发布 ID 的去重窗口](../../labs/nats-jetstream-publish-dedup/README.md) · [长任务 ACK 续期与完成](../../labs/nats-jetstream-ack-progress-export/README.md)。 · [发货和撤销撞号](../scenarios/shipment-outbox-event.md#subject-collision) |
 | [Mosquitto MQTT 5 保留状态](messaging.md#用保留消息提供当前仓库状态) | 新订阅快照、清空与过期。**联调实测** · [仓库大屏状态验证](../../labs/mosquitto-warehouse-retained-state/README.md)。 |
-| [Eclipse Mosquitto](messaging.md#eclipse-mosquitto) | MQTT Broker、主题、QoS 和客户端会话。**联调实测** · [搭配 Paho 恢复离线指令](../../labs/mosquitto-offline-qos1/README.md) · [用 MQTT 5 遗嘱区分意外断开与维护](../../labs/mosquitto-warehouse-last-will/README.md) · [分配索引任务并保留全量监控](../../labs/mosquitto-shared-shipment-indexers/README.md)。 |
+| [Eclipse Mosquitto](messaging.md#eclipse-mosquitto) | MQTT Broker、主题、QoS 和客户端会话。**联调实测** · [搭配 Paho 恢复离线指令](../../labs/mosquitto-offline-qos1/README.md) · [用 MQTT 5 遗嘱区分意外断开与维护](../../labs/mosquitto-warehouse-last-will/README.md) · [分配索引任务并保留全量监控](../../labs/mosquitto-shared-shipment-indexers/README.md)。 · [终端离线后新监控仍显示在线](../scenarios/terminal-disconnect-status.md) |
 
 **可运行** · [RocketMQ 事务消息实验](../../README.md#run-locally)，包含提交、回滚、事务回查和消费去重。 [RocketMQ 延时与定时消息实验](messaging.md#订单定时消息)核对订单到期检查事件的投递时间。 [RocketMQ 顺序消息实验](messaging.md#订单顺序消息)按订单核对创建、支付和发货的事件序列。
 

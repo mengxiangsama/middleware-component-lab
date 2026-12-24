@@ -19354,5 +19354,63 @@
         "shipment-outbox-event"
       ]
     }
+  },
+  {
+    "question": "仓库终端断网后监控重启，为什么又显示在线？",
+    "index_cues": [
+      "仓库终端掉线后重开监控仍在线"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/verify.py",
+      "labs/mosquitto-warehouse-last-will/snapshot.py"
+    ]
+  },
+  {
+    "question": "现场收到断线遗嘱，新开的仓库大屏却读到上线，怎么查？",
+    "index_cues": [
+      "实时收到遗嘱新大屏却读到上线"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/verify.py",
+      "labs/mosquitto-warehouse-last-will/snapshot.py"
+    ]
+  },
+  {
+    "question": "手持机计划停机，后来上线的看板怎样看出是维护？",
+    "index_cues": [
+      "手持机计划下线保留维护状态"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/verify.py",
+      "labs/mosquitto-warehouse-last-will/snapshot.py"
+    ]
+  },
+  {
+    "question": "只有手持机最新的在线快照，能还原上周每次断线时长吗？",
+    "index_cues": [
+      "仅靠当前快照还原上周断线时长"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "实时收到遗嘱新大屏却读到上线"
+      ],
+      "scenarios": [
+        "terminal-disconnect-status"
+      ]
+    }
   }
 ]
