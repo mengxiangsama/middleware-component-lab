@@ -8460,3 +8460,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7，SQLite 3.50.4 和 3.51.3 实测 C++ 从五条缩到两条，超限拒绝整份，改名后新旧批次分开。3.51.3 原版本、供稿方、切换和 WAL 导出回归通过。未验证跨机续传或大表性能。
 - 合并远端新增场景后，Skill 格式、链接、69 场景和 1781 条标注用例通过。演练字面命中、中文漏行和超限拒绝，跨机续传无实证。另查运费重算和同日退款。未安装或调用客户端。
 - 临时库、源码、编译目录和测试进程已清理，未创建 Docker 资源或 JAR。检出待推送核实后回收。
+
+## 2026-12-24 09:00（北京时间）· RocketMQ 原消费组扩大 Tag
+
+- 选题：同 Topic 的支付与补录标签属于实际业务分流。此前 FIRST/LAST 例只验启动和续读，本轮补已提交位点跨过被过滤事件后再扩大标签。
+- OpenAI 托管 Debian 13 x86_64，OpenJDK 21.0.13.1、RocketMQ 5.3.4 真 NameServer、Broker 和 Remoting，单队列。官方包 SHA512 校验通过。`python3 -B labs/rocketmq-consumer-start/verify.py <解压目录> --tag-widen` 和不带选项的原 FIRST/LAST 回归均通过。
+- 原组收到 A1/A2，Broker 进度为 3，已越过 B1 的位置 1；关闭全部旧实例再加 Tag，收到 B2/A3，进度 5。隔离只读组仍收到 B1/B2，原组不回退。全为合成事件，不写账本或发积分；未测云版 ONS/gRPC、混合订阅或多队列。
+- `git diff --cached --check`、Skill 格式、发现正反与 69 场景 / 1782 条目录模拟通过；未调用实际 Skill 客户端。本轮两个试验实例、各自数据、日志和证书均已清理；删除官方测试包及 161 个 JAR。无 Docker 镜像或全局清理，仓库 JAR 基线不变，未触及共享依赖缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ca1c69572bc2c199ccf3f17a1f92f595a3f506bd)。
