@@ -8488,3 +8488,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25+36、ICU4J 79.1。16 字节保留不同仓码，21 字节无法放入首个组合表情时拒绝整批，批准短名后恢复。倒序、重复码和损坏输入均核对。原前缀及 JDK 对照通过。未接承运商或打印设备。
 - Skill 格式、链接、70 场景和 1794 条标注用例通过。演练同名、字节预算及首簇超限，实体打印无证据，抽查运费和退款。未安装或调用客户端。
 - 已回收本轮校验过的 JAR 和测试目录，未创建 Docker 资源。一次性检出待远端确认后清理。
+
+## 2026-12-24 10:00（北京时间）· MySQL JSON 多值索引按 SPU 查券
+
+- 选题：已有关系表及实付门槛示例，补有 JSON 范围表时如何按单个商品查候选，不把空名单误作全场券。
+- OpenAI 托管 Debian 13 x86_64，MySQL 8.0.46 / InnoDB 与 CPython 3.12.16 / PyMySQL 1.1.2。`sh labs/mysql-coupon-scope/verify.sh --json-scope-index` 与不带选项的原回归通过。libaio 首次连接超时，换官方 Debian 镜像并校验相同包；畸形对象在索引转换阶段返回 1235，补断言后通过。
+- 4096 背景券 + 5 样本；相邻大 SPU 分别得到 1/4/5 与 1/3，空限定不命中，明确全场券保留；字符串不匹配数字。六种坏形状写入拒绝，自然选中 by_spu。只验候选、约束和查询计划，不是压测、生产迁移、Java 驱动或核销验证。
+- 发布前快进到 b93be14，保留上游面单标题变更；实测文件的暂存对象逐项不变，重新验证合并后的目录。`git diff --cached --check`、Skill 格式、发现正反及 70 场景 / 1795 条模拟通过；未调用真实客户端。试验实例、数据、安装件及临时文件已清理，无 JAR、Docker 或镜像改动，未操作共享缓存。 [示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ba40adcdfb10bb01c82fff30b089eb8dfb27137)。
