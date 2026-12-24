@@ -6,6 +6,7 @@
 | 单集群批准名单没变，订单实例换址后告警消失，工单仍在复核 | [核对同一批准实例的抓取地址](../../../docs/scenarios/order-service-monitoring.md#approved-handover) | 先问每个逻辑实例是否只应有一个目标。两条可见序列即使都成功也缺少唯一抓取凭据。名单失效或授权缩容另看工单复核。 |
 | 订单实例仍缺失却收到恢复、名单未知或核准缩容，是否应关工单 | [动态订单工单复核](../../../docs/scenarios/order-service-monitoring.md#roster-ticket) | 先问是否依赖动态名单，核对来源、实例身份和新抓取。告警退出、名单重新可用、业务恢复分开判断。外部平台关单与实例身份复用未验。 |
 | 订单采集告警落库后返回 500，旧恢复晚到或故障复发 | [订单告警重投与工单](../../../docs/scenarios/order-service-monitoring.md#ticket-retry) | 先区分合并提醒、每次故障开单和支付回调。固定名单规则已联调本地接收端。外部值班平台、短信送达和人工确认无直接证据。 |
+| 订单回执副本可读但未落盘，重连后是否重写 | [订单回执主副确认](../../../docs/scenarios/order-receipt-durability.md) | 只判断已知回执的落盘条件，不能凭此认定扣款成功或重新下单。 |
 | 订单服务少一台、重回名单仍然 503，或抓取正常但就绪探针失败 | [订单服务监控](../../../docs/scenarios/order-service-monitoring.md) | 先确认关注的是实例采集、接口就绪还是合并通知。若伸缩名单一直返回 200 却已过期，或空表不知是否可信，查[名单快照核验](../../../docs/scenarios/order-service-monitoring.md#roster-snapshot)。已验合成名单与真实抓取，未接实际 Pod 控制面。订单超过付款期限查[未付款关单](../../../docs/scenarios/order-unpaid-timeout.md)。 |
 | 订单服务生产和预发同名，一边缺实例或名单源失联 | [按环境核对订单采集](../../../docs/scenarios/order-service-monitoring.md#roster-environment) | 先问同一环境内 ID 是否唯一。区分该环境名单未知和已知实例未成功抓取。仅验证合成双环境，不支持在同环境内自动区分跨集群同名实例。 |
 | 类目同名祖先换挂、空编号冒充父节点、移回后旧预览仍可确认 | [目录审计及叶子版本](../../../docs/scenarios/catalog-category-approval.md#ancestor-release) | 核对完整目录、祖先编号链和确认时的目标版本。单独检查草稿快照无法判断已经发布的目录变更。 |

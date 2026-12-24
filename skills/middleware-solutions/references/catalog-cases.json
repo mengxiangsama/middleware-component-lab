@@ -19210,5 +19210,63 @@
         "partial-refund-budget"
       ]
     }
+  },
+  {
+    "question": "订单回执在副本能读到，为什么还没确认落盘？",
+    "index_cues": [
+      "订单回执副本可读未落盘"
+    ],
+    "scenarios": [
+      "order-receipt-durability"
+    ],
+    "evidence": [
+      "labs/redis-receipt-aof-quorum/README.md",
+      "labs/redis-receipt-aof-quorum/receipt.py",
+      "labs/redis-receipt-aof-quorum/verify_restart.py"
+    ]
+  },
+  {
+    "question": "订单回执 WAITAOF 只返回 1 和 0，重连后怎么再确认？",
+    "index_cues": [
+      "订单回执主副确认不足重试"
+    ],
+    "scenarios": [
+      "order-receipt-durability"
+    ],
+    "evidence": [
+      "labs/redis-receipt-aof-quorum/README.md",
+      "labs/redis-receipt-aof-quorum/receipt.py",
+      "labs/redis-receipt-aof-quorum/verify_restart.py"
+    ]
+  },
+  {
+    "question": "订单回执重试找不到原值，可以直接补写吗？",
+    "index_cues": [
+      "订单回执重试丢键"
+    ],
+    "scenarios": [
+      "order-receipt-durability"
+    ],
+    "evidence": [
+      "labs/redis-receipt-aof-quorum/README.md",
+      "labs/redis-receipt-aof-quorum/receipt.py",
+      "labs/redis-receipt-aof-quorum/verify_restart.py"
+    ]
+  },
+  {
+    "question": "主副落盘确认后能保证跨区切主绝不丢订单吗？",
+    "index_cues": [
+      "跨区切主保证订单绝不丢失"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "订单回执主副确认不足重试"
+      ],
+      "scenarios": [
+        "order-receipt-durability"
+      ]
+    }
   }
 ]

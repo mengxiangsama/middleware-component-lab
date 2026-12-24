@@ -47,9 +47,13 @@ def until(proc, fn, seconds, msg):
 
 
 @contextmanager
-def instance(name, aof, upstream=None):
+def instance(name, aof, upstream=None, *, reopen=False):
     directory = ROOT / name
-    directory.mkdir()
+    if reopen:
+        if not (directory / "appendonlydir").is_dir():
+            raise RuntimeError("missing AOF directory")
+    else:
+        directory.mkdir()
     with socket.socket() as candidate:
         candidate.bind(("127.0.0.1", 0))
         port = candidate.getsockname()[1]
@@ -68,11 +72,8 @@ def instance(name, aof, upstream=None):
             if upstream is not None:
                 until(proc, lambda: "master_link_status:up" in raw(port, "INFO", "replication").splitlines(),
                       12, "isolated replication not ready")
+            print(f"server={name} pid={proc.pid} port={port}", flush=True)
             yield port
-        except Exception:
-            log.seek(0)
-            print(log.read(), file=sys.stderr)
-            raise
         finally:
             if proc.poll() is None:
                 proc.terminate()
@@ -83,20 +84,21 @@ def instance(name, aof, upstream=None):
                     proc.wait(timeout=3)
 
 
-with instance("primary", "yes") as primary:
-    version = next(x for x in raw(primary, "INFO", "server").splitlines()
-                   if x.startswith("redis_version:"))
-    print(version)
-    assert raw(primary, "GET", "lab:receipt:order-42").strip() == ""
-    for mode, value, expected in [("no", "rev-1", ["OK", 1, [1, 0]]),
-                                  ("yes", "rev-2", ["OK", 1, [1, 1]])]:
-        with instance("replica-" + mode, mode, primary) as replica:
-            # Check the replacement replica's baseline before attempting the business write.
-            before = raw(replica, "GET", "lab:receipt:order-42").strip()
-            assert before == ("" if mode == "no" else "rev-1"), before
-            result = receipt(primary, value)
-            assert result == expected, result
-            assert raw(primary, "GET", "lab:receipt:order-42").strip() == value
-            assert raw(replica, "GET", "lab:receipt:order-42").strip() == value
-            print(f"replica AOF={mode}: old={before or '(nil)'} value={value} WAIT={result[1]} "
-                  f"WAITAOF={result[2]} confirmation={'met' if result[2] == [1, 1] else 'not-met'}")
+if __name__ == "__main__":
+    with instance("primary", "yes") as primary:
+        version = next(x for x in raw(primary, "INFO", "server").splitlines()
+                       if x.startswith("redis_version:"))
+        print(version)
+        assert raw(primary, "GET", "lab:receipt:order-42").strip() == ""
+        for mode, value, expected in [("no", "rev-1", ["OK", 1, [1, 0]]),
+                                      ("yes", "rev-2", ["OK", 1, [1, 1]])]:
+            with instance("replica-" + mode, mode, primary) as replica:
+                # Check the replacement replica's baseline before attempting the business write.
+                before = raw(replica, "GET", "lab:receipt:order-42").strip()
+                assert before == ("" if mode == "no" else "rev-1"), before
+                result = receipt(primary, value)
+                assert result == expected, result
+                assert raw(primary, "GET", "lab:receipt:order-42").strip() == value
+                assert raw(replica, "GET", "lab:receipt:order-42").strip() == value
+                print(f"replica AOF={mode}: old={before or '(nil)'} value={value} WAIT={result[1]} "
+                      f"WAITAOF={result[2]} confirmation={'met' if result[2] == [1, 1] else 'not-met'}")
