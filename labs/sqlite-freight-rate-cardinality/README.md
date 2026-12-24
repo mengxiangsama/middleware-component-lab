@@ -107,3 +107,26 @@ python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py
 2026-12-22，云端 Linux x86_64，CPython 3.12.16、SQLite 3.55.0，同文件多连接、真实 WAL。[验收断言](verify_release.py) 6 项通过：1300 分但 840/0/460 与批准的 850/0/450 不符时仍保留 v2；更正后 v3 生效。旧 v2 在新版写锁期间收到 `SQLITE_BUSY`，释放后重试按过期拒绝。旧读事务仍见 v2 明细，新读见 v3；新版记录写入失败时，明细与版号一起回滚。同版相同内容无写入，缺少批准、旧库未迁移和错误币种拒绝。
 
 这里只验证同一文件中使用同一发布入口的写者；未验真实出库/费率批准方、数据库恢复到旧备份、跨库同步或历史保留。[SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [隔离与 WAL](https://www.sqlite.org/isolation.html)
+
+<a id="freight-final-check"></a>
+
+## 发布返回成功，为什么账单仍挂着旧版号？
+
+**建议在最后一次写入后复核。** 只在写明细后检查一次，会漏掉更新版号时触发的改动。[SQLite 触发器](https://www.sqlite.org/lang_createtrigger.html) 可用 `RAISE(IGNORE)` 跳过后续执行，先前的修改仍在事务中。[官方示例](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/trigger3.test)也覆盖了 UPDATE 的忽略行为。
+
+沿用[版本发布](#release-fence)的依赖和批准输入。在 [release.py](release.py) 的 UPSERT 之后，用同一写连接执行 `published_release(db)`，同时核对版本信息和按账户、运单排序的逐票明细。小批次多一次全表读取，代价随票数增加。只看受影响行数无法发现第二种故障。
+
+| v2 升 v3 时注入的规则 | 修复前另一连接读到的版号与金额（分） | 修复后 |
+| --- | --- | --- |
+| 更新前跳过版号写入 | v2，850 / 0 / 450 | v2，900 / 0 / 400 |
+| 更新后重新分摊两票 | v3，840 / 0 / 460 | v2，900 / 0 / 400 |
+
+两种故障都报 `Rejected.stage == "publication_mismatch"` 并[回滚事务](https://www.sqlite.org/lang_transaction.html)。暂停发布，核对触发器与审批规则，修正后重试原 v3。若已返回成功但回执丢失，重放同版同内容只返回 `replayed`。此检查不会自动修复历史错账，已经发布的错误需要独立核账后走更高批准版。
+
+从仓库根目录运行[隔离文件库测试](verify_release.py)，无需安装外部包。
+
+```sh
+python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py -v
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 WAL。修复前两个新增断言均失败。修复后两次运行均为 `Ran 8 tests`、`OK`。两项触发器测试均从第二连接核对回滚结果，移除测试用临时触发器后 v3 为 850 / 0 / 450 分，再次提交同版返回 `replayed`。另跑 `verify.py` 和 `verify_manifest.py` 通过。仅测本地事务内变化，未验真实计价系统、提交后外部改写或跨库恢复。

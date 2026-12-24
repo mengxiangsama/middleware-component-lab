@@ -280,6 +280,7 @@
 | 快递下单超时、丢应答 | [承运方结果未知](../../../docs/scenarios/carrier-create-unknown.md) | “下单超时”这里是外部调用结果未知，不是商城未付到期。先查原引用，别建议直接换单号。 |
 | Canal 空目录启动漏掉停机发货，有旧位点备份能不能补回 | [先对账再从备份恢复](../../../labs/canal-rocketmq-shipment-replay/README.md#source-restore-meta) | 限同源、同 destination、日志仍可读；队列从未收到该 ID 时不要重置消费组。 |
 | Canal 位点备份截断，准备拿旧备份重启 | [先验备份与源、再决定是否启动](../../../labs/canal-rocketmq-shipment-replay/README.md#source-guarded-meta) | 不等于空目录对照或队列位点回退；没有独立可信清单不称已可安全恢复。 |
+| 换版后运费是新的，版号没动，或写版号后费用被重新分摊 | [提交前核对最终版号和每票金额](../../../docs/scenarios/shipment-reconciliation-freshness.md#freight-final-check) | 已核准费率且发生在发布事务内。源文件漏票先核清单，提交后其他写者改账另查审计。 |
 | 运费合计对了仍漏自提票、免单记错运单、跨账户同号或空批清表 | [出库清单与套价](../../../docs/scenarios/shipment-reconciliation-freshness.md#freight-manifest) | 先看来源是按档位套价，还是[承运账单已给逐票金额](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-positional-join)。套价前核对清单和档位。双方共同漏票、费率版本真实性、真实扣费或冲正均未验。 |
 | 月结备份重验两份摘要正确，另恢复却缺物流回执 | [核对是否复用了恢复目录](../../../docs/scenarios/shipment-reconciliation-freshness.md#restore-overlay) | 先在新空目录按精确 ID 核验。金额是否正确另查原始计费行。 |
 | 同票两行燃油费、账单重传或多次冲销 | [按费用行复核](../../../docs/scenarios/shipment-reconciliation-freshness.md#billing-lines) | 先问是否有账户内唯一行号、同账期原费和独立逐票汇总。合计不能证明行号真实，跨期冲销未验。仅有每票一笔最终金额时走逐票关联。 |

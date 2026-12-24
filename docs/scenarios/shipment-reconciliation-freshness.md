@@ -254,6 +254,14 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 
 运行 `python3 -B labs/sqlite-freight-rate-cardinality/verify_release.py`。[依赖和操作](../../labs/sqlite-freight-rate-cardinality/README.md#release-fence) · [文件库联调](../../labs/sqlite-freight-rate-cardinality/verify_release.py)。2026-12-22，SQLite 3.55.0，WAL 多连接：同为 1300 分的错价被拦；v3 发布持锁时旧 v2 先遇写锁，提交后重试按过期拒绝；旧读事务仍是完整 v2，新读是完整 v3；版号写错整批回滚。未验真实批准来源、跨机器和恢复旧备份。
 
+<a id="freight-final-check"></a>
+
+### 运费明细变了，为什么仍是旧版号？
+
+更新版号的触发器可以静默跳过写入，也可能改动刚核对的费用。已有独立批准清单时，在 [publish_release](../../labs/sqlite-freight-rate-cardinality/release.py) 最后一条写语句后、提交前，回读账期、币种、版号和逐票金额。任一不符都以 `publication_mismatch` 回滚。查清触发器规则后用原批准批次重试，若已有更高版则停下核账。提交后被别的写者改账不在此检查范围。
+
+[运行步骤与前后状态](../../labs/sqlite-freight-rate-cardinality/README.md#freight-final-check) · [故障与重试断言](../../labs/sqlite-freight-rate-cardinality/verify_release.py)。2026-12-25 本机 SQLite 3.50.4 WAL 验证了跳更版号和总额不变的两票错分，均保留完整旧版。
+
 <a id="missing-shift-runs"></a>
 
 ## 仓库有四班欠报，为什么不是连续漏了四班？

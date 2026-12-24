@@ -152,7 +152,7 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 [本地运单复查先定批再写优先级](../scenarios/carrier-create-unknown.md#sealed-local-review-batch)：避免同连接未读完就改索引，重连按原批次回读。
 
-[SQLite 运费费率匹配核对](../../labs/sqlite-freight-rate-cardinality/README.md)：一票两价或缺价时不换版，保留真实 0 分与旧报表，验证事务失败不会发布半批。 先看[独立封账清单](../scenarios/shipment-reconciliation-freshness.md#freight-manifest)，核对免费票遗漏、同额错档、账户同号和提交遇锁后的恢复。 跨批另查[按批准修订发布](../scenarios/shipment-reconciliation-freshness.md#freight-release-fence)，防止同额错费率和迟到旧批覆盖。
+[SQLite 运费费率匹配核对](../../labs/sqlite-freight-rate-cardinality/README.md)：一票两价或缺价时不换版，保留真实 0 分与旧报表，验证事务失败不会发布半批。 先看[独立封账清单](../scenarios/shipment-reconciliation-freshness.md#freight-manifest)，核对免费票遗漏、同额错档、账户同号和提交遇锁后的恢复。 跨批另查[按批准修订发布](../scenarios/shipment-reconciliation-freshness.md#freight-release-fence)，防止同额错费率和迟到旧批覆盖。 版号未变或写版号后金额被改，查[提交前复核与恢复](../scenarios/shipment-reconciliation-freshness.md#freight-final-check)。
 
 [发货文件日期](../scenarios/shipment-file-import.md#sqlite-calendar-date)按原始日历日验格式与日期往返，拒绝跨月归一和 CHECK 表达式为 NULL 的坏数据。[实测与回滚](../../labs/sqlite-shipment-calendar-date/README.md)。
 

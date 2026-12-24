@@ -20331,5 +20331,33 @@
         "catalog-sku-price-publication"
       ]
     }
+  },
+  {
+    "question": "运费表已经换成新版费用，版号却还停在旧版，发布为什么没报错？",
+    "index_cues": [
+      "运费换版触发器跳过版号更新"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/README.md",
+      "labs/sqlite-freight-rate-cardinality/release.py",
+      "labs/sqlite-freight-rate-cardinality/verify_release.py"
+    ]
+  },
+  {
+    "question": "更新运费版号的触发器调整了两票金额，合计没变，怎样发现并恢复？",
+    "index_cues": [
+      "运费版号更新后同额串费"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/sqlite-freight-rate-cardinality/README.md",
+      "labs/sqlite-freight-rate-cardinality/release.py",
+      "labs/sqlite-freight-rate-cardinality/verify_release.py"
+    ]
   }
 ]

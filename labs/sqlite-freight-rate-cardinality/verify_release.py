@@ -95,6 +95,30 @@ class ReleaseTest(unittest.TestCase):
         old_reader.execute("COMMIT")
         self.assertEqual(self.current(old_reader), ((PERIOD, CURRENCY, 3), LATEST))
 
+    def check_silent_trigger(self, clause):
+        self.baseline()
+        self.stage_v3()
+        self.db.execute("CREATE TEMP TRIGGER drift " + clause)
+        self.rejected("publication_mismatch", 3, RATES_3)
+        self.assertFalse(self.db.in_transaction)
+        reader = self.connect()
+        self.assertEqual(self.current(reader), ((PERIOD, CURRENCY, 2), FIXED))
+        self.db.execute("DROP TRIGGER temp.drift")
+        self.assertEqual(self.publish(3, RATES_3), "published")
+        self.assertEqual(self.publish(3, RATES_3), "replayed")
+        self.assertEqual(self.current(reader), ((PERIOD, CURRENCY, 3), LATEST))
+
+    def test_silently_skipped_revision(self):
+        self.check_silent_trigger("""BEFORE UPDATE ON main.freight_head
+            BEGIN SELECT RAISE(IGNORE); END""")
+
+    def test_after_revision_trigger_redistributes_same_total(self):
+        self.check_silent_trigger("""AFTER UPDATE ON main.freight_head
+            BEGIN
+                UPDATE published SET cents=840 WHERE account='east';
+                UPDATE published SET cents=460 WHERE account='west' AND service='standard';
+            END""")
+
     def test_metadata_write_failure_rolls_back_rows_and_can_retry(self):
         self.baseline()
         self.stage_v3()

@@ -64,6 +64,9 @@ def publish_release(db, period, currency, revision, manifest, rates):
         db.execute("""INSERT INTO main.freight_head VALUES (1, ?, ?, ?)
                       ON CONFLICT(one) DO UPDATE SET revision = excluded.revision""",
                    (period, currency, revision))
+        # Header triggers may skip the update or change already checked rows.
+        if published_release(db) != ((period, currency, revision), approved):
+            raise Rejected("publication_mismatch", revision)
         return "published"
 
 
