@@ -118,3 +118,11 @@ Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完�
 JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自动完成对应 Future。先有限等待正常排空；不得不强停时按稳定业务号处理每个被取出的任务，同时核实已启动任务是否交付或留下副作用。若要跨进程恢复，用持久任务与租约，不把 Future 当对外回执。
 
 [接入与运行](../../labs/jdk-bounded-order-export/README.md#forced-stop-pending) · [JDK 真线程池断言](../../labs/jdk-bounded-order-export/VerifyForcedStop.java)。实测线程池终止后 B 仍卡等待，显式取消后才结束；已运行 A 是响应中断失败，正常排空则两项都完成。未验证真实重启续跑、文件交付或强停外部资源。
+
+<a id="sqlite-retirement-before-open"></a>
+
+## 请求已经选中旧版 SQLite 报表，打开前被清理怎么办？
+
+全局短锁内完成选版和该版读锁预约；再打开 SQLite 文件。清理器只移除符合保留政策且能独占的旧版。新指针仍可发布，旧请求读完释放锁后才允许删除。按原任务下载若已退休，返回原件不可用，不换成当前版。
+
+[依赖、锁顺序与结果](../../labs/sqlite-shipment-snapshot-switch/README.md#retirement-before-open) · [真实 SQLite 与 Linux flock](../../labs/sqlite-shipment-snapshot-switch/verify_retirement.py)。漏掉预约时确定性复现打开失败；修正后旧请求读 7/000042，新请求读 8/000088，保留清理互斥。单机测试，未实现 HTTP 或保留政策。

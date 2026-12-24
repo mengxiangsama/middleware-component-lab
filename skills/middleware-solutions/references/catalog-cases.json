@@ -19282,5 +19282,19 @@
       "labs/jdk-bounded-order-export/README.md",
       "labs/jdk-bounded-order-export/VerifyForcedStop.java"
     ]
+  },
+  {
+    "question": "SQLite旧报表打开前被回收，选择快照后还没锁住版本，旧下载怎么继续？",
+    "index_cues": [
+      "SQLite旧报表打开前被回收",
+      "选择快照后还没锁住版本"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-snapshot-switch/README.md",
+      "labs/sqlite-shipment-snapshot-switch/verify_retirement.py"
+    ]
   }
 ]
