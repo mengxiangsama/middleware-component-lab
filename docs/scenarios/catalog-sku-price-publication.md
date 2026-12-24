@@ -91,6 +91,13 @@ sh labs/mysql-sku-price-publication/verify.sh --cache
 
 2026-12-19 真实 Caffeine 3.3.1 与回环 HTTP 两次对照：把 503 误记为空会挡住随后真实 ¥0.00；正确路径下次回源回到零元；确认 404 期满后回源 ¥17.49。未验生产接口、跨节点或并发发布。[依赖、接入、运行](../../labs/caffeine-public-price-negative-cache/README.md) · [回环 HTTP 与缓存断言](../../labs/caffeine-public-price-negative-cache/Verify.java)。
 
+<a id="price-inflight-rollback"></a>
+## 回源期间墙钟回拨，已过期的促销价或缺价还在展示
+
+若请求前时钟可信、报价承诺截止前不变，用[请求前后两次采样](../../labs/caffeine-public-price-negative-cache/TimedPrice.java)。从发请求前算起扣除单调耗时，再与响应时墙钟算出的剩余寿命取小值。到期就暂不展示，不能当成免费或未定价。若起始时钟不可信，先核实时间来源。允许提前撤价时另查[发布版本](#price-cache)。
+
+[运行与证据](../../labs/caffeine-public-price-negative-cache/README.md#price-inflight-rollback) · [回归脚本](../../labs/caffeine-public-price-negative-cache/verify.sh)。2026-12-25 OpenJDK 25、Caffeine 3.3.1 和回环 HTTP 实测，注入请求中回拨，过期价和过期缺价均被拒，真实零元到期后可重新取价。未验跨节点时钟同步。
+
 <a id="timed-price"></a>
 ## 限时商品价已经过期，为什么缓存查不到，列表却刚拿到了旧价？
 

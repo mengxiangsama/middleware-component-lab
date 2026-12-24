@@ -82,6 +82,7 @@
 | 离线仓库重连后旧价格包晚到，同版价格冲突 | [终端整版导入](../../../docs/scenarios/catalog-sku-price-publication.md#offline-release) | 先确认是完整价表还是增量。在线页面过期回填另查版本缓存。 |
 | 离线价库重开，明细还在却找不到生效版 | [非空库缺指针](../../../docs/scenarios/catalog-sku-price-publication.md#missing-active) | 先停导入，按独立清单核价。整库回档另需可信版本下限。 |
 | 商城改价清缓存后又显示旧价、未定价，或下架后仍有价 | [推荐页版本缓存](../../../docs/scenarios/catalog-sku-price-publication.md#price-cache) | 先核对主库聚合和 Java 空值。库里正确、旧查询晚写缓存时按列表版本读。会员券价另看访客视图，提交订单要重新核价。 |
+| HTTP 报价请求期间时钟后退，过期价或缺价仍被缓存 | [请求中回拨](../../../docs/scenarios/catalog-sku-price-publication.md#price-inflight-rollback) | 先确认请求开始时墙钟可信，扣除单调耗时。 |
 | 限时商品价回源晚到、命中过期或缺价比促销开始时间更长 | [公开价交付检查](../../../docs/scenarios/catalog-sku-price-publication.md#timed-price) | 先问来源是否提供截止时刻、是否允许提前改价。无提前改价才可按截止复用。多件商品要同版查批量补价，运费询价超时查承运商。 |
 | 列表只补查缺失 SKU，A 旧 B 新、撤价显示免费或只返回半页 | [整批复核公开版号](../../../docs/scenarios/catalog-sku-price-publication.md#bulk-price-version) | 区分缓存命中与补查。连续换版停止交付，缺行不能算零价。下单确认和会员报价另查。 |
 | 数据库先捞一页，再改成会员价，低价箱子为什么不在首页 | [MySQL 有效价全局排序](../../../docs/scenarios/box-list-price-view.md#mysql-price-page) | 同价靠稳定 ID；变价可跨游标移动，短事务快照不等于跨 HTTP 固定清单。 |

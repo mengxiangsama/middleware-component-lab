@@ -54,6 +54,9 @@ class TimedPrice {
             if (!sku.matches("[A-Za-z0-9_-]{1,40}")) throw new IllegalArgumentException("SKU");
             var req = HttpRequest.newBuilder(base.resolve(sku)).timeout(Duration.ofSeconds(2)).build();
             try {
+                // Sample the ticker first so a pause between samples only shortens the budget.
+                long started = ticker.read();
+                long sentMillis = epochMillis.getAsLong();
                 var reply = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 var parts = reply.body().split("[|]", -1);
                 if (parts.length != 3 || !sku.equals(parts[0]) || !parts[2].matches("[1-9][0-9]{0,18}")) {
@@ -69,10 +72,14 @@ class TimedPrice {
                 }
                 long until = Long.parseLong(parts[2]);
                 long sampled = ticker.read();
-                long left = Math.subtractExact(until, epochMillis.getAsLong());
-                long cap = cents.isPresent() ? 60_000L : 30_000L;
+                long elapsed = sampled - started;
+                long fromSend = TimeUnit.MILLISECONDS.toNanos(Math.subtractExact(until, sentMillis));
+                long fromReply = TimeUnit.MILLISECONDS.toNanos(
+                        Math.subtractExact(until, epochMillis.getAsLong()));
+                long cap = TimeUnit.SECONDS.toNanos(cents.isPresent() ? 60 : 30);
+                long remaining = elapsed < 0 || elapsed >= fromSend ? 0 : fromSend - elapsed;
                 return new Offer(cents, until, sampled,
-                        TimeUnit.MILLISECONDS.toNanos(Math.clamp(left, 0L, cap)));
+                        Math.clamp(Math.min(remaining, fromReply), 0L, cap));
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 throw new Unavailable(interrupted);
@@ -119,6 +126,7 @@ class TimedPrice {
     static final long START = 1_800_000_000_000L;
     record Reply(int status, String body, long delayMillis) {}
     final AtomicLong wall = new AtomicLong(START);
+    final AtomicLong rollbackMillis = new AtomicLong();
     final AtomicLong ticks = new AtomicLong();
     final AtomicInteger calls = new AtomicInteger();
     final AtomicReference<Reply> reply = new AtomicReference<>();
@@ -235,6 +243,33 @@ class TimedPrice {
         respond(200, "1590", 5_000, 0);
         check(prices.display(SKU).orElseThrow() == 1590 && calls.get() == 15, "bad response cached");
         System.out.println("PASS rollback did not extend 3s quote; missing cutoff / wrong SKU / negative withheld; 1590, calls=15");
+
+        advance(5_000);
+        respond(200, "790", 500, 500);
+        rollbackMillis.set(400);
+        unavailable(() -> prices.display(SKU), "late response");
+        check(prices.cache.getIfPresent(SKU) == null && calls.get() == 16, "late price retained");
+
+        // Restore the fixture clock before starting another trusted request.
+        wall.addAndGet(400);
+        respond(404, "UNPRICED", 500, 500);
+        rollbackMillis.set(400);
+        unavailable(() -> prices.display(SKU), "late response");
+        check(prices.cache.getIfPresent(SKU) == null && calls.get() == 17, "late absence retained");
+
+        wall.addAndGet(400);
+        respond(200, "0", 500, 300);
+        rollbackMillis.set(250);
+        check(prices.display(SKU).orElseThrow() == 0, "valid zero withheld");
+        advance(199);
+        check(prices.display(SKU).orElseThrow() == 0 && calls.get() == 18, "early eviction");
+        advance(1);
+        check(prices.cache.getIfPresent(SKU) == null, "rollback renewed price");
+        wall.addAndGet(250);
+        respond(200, "1590", 1_000, 0);
+        check(prices.display(SKU).orElseThrow() == 1590 && calls.get() == 19, "reload failed");
+        System.out.println("PASS in-flight rollback: late 790 and UNPRICED withheld, neither cached");
+        System.out.println("PASS 500ms offer, 300ms elapsed: zero at 499ms, miss at 500ms, reload=1590 calls=19");
     }
 
     public static void main(String[] args) throws Exception {
@@ -245,6 +280,7 @@ class TimedPrice {
                 demo.calls.incrementAndGet();
                 var response = demo.reply.get();
                 demo.advance(response.delayMillis());
+                demo.wall.addAndGet(-demo.rollbackMillis.getAndSet(0));
                 byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(response.status(), bytes.length);
                 exchange.getResponseBody().write(bytes);

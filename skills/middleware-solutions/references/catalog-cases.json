@@ -20273,5 +20273,63 @@
         "leaderboard-award-cutoff"
       ]
     }
+  },
+  {
+    "question": "报价请求还没回来服务器时间回拨，过期秒杀价为什么还能显示？",
+    "index_cues": [
+      "促销价回源期间时钟回拨"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "缺价响应在路上过期了，时钟后退会不会挡住新价？",
+    "index_cues": [
+      "缺价回包途中回拨误缓存"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "零元价只剩500毫秒，回源已耗300毫秒，能缓存多久？",
+    "index_cues": [
+      "零元报价扣掉回源耗时"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-public-price-negative-cache/README.md",
+      "labs/caffeine-public-price-negative-cache/TimedPrice.java",
+      "labs/caffeine-public-price-negative-cache/verify.sh"
+    ]
+  },
+  {
+    "question": "请求前报价节点时间就错了，没有可信时间源，能用单调时钟还原实际截止时刻吗？",
+    "index_cues": [
+      "仅靠单调时钟纠正报价起始偏差"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "缺价回包途中回拨误缓存"
+      ],
+      "scenarios": [
+        "catalog-sku-price-publication"
+      ]
+    }
   }
 ]

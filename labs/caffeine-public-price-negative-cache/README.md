@@ -50,7 +50,7 @@ OptionalInt cents = prices.display("sku-42");
 ```
 
 1. **解码。** 本例约定 HTTP 200 正文为 `sku-42|1290|截止毫秒`，404 必须由权威报价端返回 `sku-42|UNPRICED|截止毫秒`。末字段是 Unix 毫秒整数。只接受请求的 SKU，金额用非负整数分。0 是明确免费，空值只代表确认未定价。网关普通 404、503、负数、错 SKU 或缺截止字段均报暂不可用，不写缺价。
-2. **限制寿命。** 收到完整响应后，用截止毫秒减当前墙钟毫秒，回源耗时已计入。与公开价 60 秒或缺价 30 秒上限取较小值。以纳秒记录这段预算和采样点，`Lifetime` 在创建、更新时使用剩余量，读取不续期。上游给的是绝对时刻，不能用它减 `System.nanoTime()`。
+2. **限制寿命。** 发请求前先采单调计时器，再采可信墙钟。收到完整响应后，按[请求期间回拨保护](#price-inflight-rollback)算两份剩余寿命，与公开价 60 秒或缺价 30 秒上限取最小值。以纳秒记录这段预算和采样点，`Lifetime` 在创建、更新时使用剩余量，读取不续期。上游给的是绝对时刻，不能用它减 `System.nanoTime()`。
 3. **拒绝晚到。** 截止点本身已过期。加载器在返回前检查，避免第一次加载就交付旧价。`Prices.deliver` 交付时再看墙钟和单调预算，任一到期就拒绝。旧读者只用 `remove(sku, value)` 条件删除原值，避免误删刚装入的新报价。若加载后还要排队或等待其他服务，把交付检查放在等待之后。
 4. **恢复。** 失败不写业务状态，不需要扣款补偿。该次停显，下一次读取可重新回源或使用已经装入的新价。重复读不延长期限。示例没有自动重试，上游持续故障时还需按页面预算限流退避。实际结算要[重新核价](../../docs/scenarios/catalog-sku-price-publication.md#checkout-price-read-view)。
 
@@ -76,6 +76,29 @@ CAFFEINE_JAR="$HOME/.m2/repository/com/github/ben-manes/caffeine/caffeine/3.3.1/
 | 墙钟提前到期，再取有效缺价。回拨后单调预算仍到期 | 停显旧价，缺价缓存最长 30 秒 | 10 |
 | 已装入的 3 秒短价期间回拨。后续收到缺截止、错 SKU、负金额 | 短价未延长，三次错误均未缓存，恢复 1590 分 | 15 |
 
-HTTP 与 Caffeine 在同一 JVM 真实运行。用可控时钟推进延迟和回拨，用线程闩锁控制交付顺序。没有改变系统时间。只验证服务端最后一次校验，未覆盖回源期间时钟失准、真实网关身份、跨节点同步、浏览器收到或持续显示的时间。若要求全页同一版本，另看[按批次复核](../../docs/scenarios/catalog-sku-price-publication.md#bulk-price-version)。
+HTTP 与 Caffeine 在同一 JVM 真实运行。用可控时钟推进延迟和回拨，用线程闩锁控制交付顺序。没有改变系统时间。只验证服务端最后一次校验，当次未覆盖回源期间时钟失准、真实网关身份、跨节点同步、浏览器收到或持续显示的时间。若要求全页同一版本，另看[按批次复核](../../docs/scenarios/catalog-sku-price-publication.md#bulk-price-version)。
 
 官方依据见 [LoadingCache.get](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/LoadingCache.java)、[过期策略示例](https://github.com/ben-manes/caffeine/wiki/Eviction#time-based)、[3.3.1 过期测试](https://github.com/ben-manes/caffeine/blob/v3.3.1/caffeine/src/test/java/com/github/benmanes/caffeine/cache/ExpirationTest.java)和 [JDK 21 单调计时](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/System.html#nanoTime%28%29)。
+
+<a id="price-inflight-rollback"></a>
+## HTTP 请求期间时钟回拨，促销价到期后还能显示吗？
+
+不能。若请求开始时墙钟可信，回包时只看当前时间会低估已经过的时间。比如售价 790 分，离截止还有 500 毫秒，HTTP 期间已过 500 毫秒，墙钟却回拨 400 毫秒。原算法误以为还能展示 400 毫秒。仅在入缓存后启动单调计时已经太晚。
+
+在商品服务的 [Source.request](TimedPrice.java) 中，从来源给出的排他截止时刻分别计算：
+
+- 截止减请求前墙钟，再减单调计时器测出的请求耗时。先换成同一单位。
+- 截止减收到响应后的墙钟。墙钟前跳时也不能越过截止。
+
+两者任一耗尽就拒绝交付和缓存，明确缺价也遵守此规则。两者都有效才按上方寿命上限缓存，并继续在交付时复核。时钟恢复可信后可重新回源。若请求前就已失准，本算法不能纠偏，需要上游重新确认或暂不展示。参见[场景选型](../../docs/scenarios/catalog-sku-price-publication.md#price-inflight-rollback)。
+
+从仓库根目录执行 `sh labs/caffeine-public-price-negative-cache/verify.sh`。2026-12-25，macOS 26.5 arm64、OpenJDK 25+36、Caffeine 3.3.1。真实回环 HTTP 和缓存，可控时钟注入延迟与回拨，未调整系统时钟。旧实现新增断言报 `accepted late response`。修正后两次通过，原有 503、零元、缺价、并发替换及加载后回拨用例也通过。
+
+```text
+PASS in-flight rollback: late 790 and UNPRICED withheld, neither cached
+PASS 500ms offer, 300ms elapsed: zero at 499ms, miss at 500ms, reload=1590 calls=19
+```
+
+最后一笔零元价还剩 500 毫秒，请求耗时 300 毫秒，期间回拨 250 毫秒。缓存最多再用 200 毫秒。第 499 毫秒仍为零元，第 500 毫秒未命中，校正测试时钟后回源得到 1590 分。仅验单 JVM，未验系统休眠、节点对时或浏览器撤价。
+
+[Caffeine 过期回调](https://raw.githubusercontent.com/ben-manes/caffeine/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/Expiry.java) · [过期测试](https://raw.githubusercontent.com/ben-manes/caffeine/v3.3.1/caffeine/src/test/java/com/github/benmanes/caffeine/cache/ExpirationTest.java) · [JDK 单调计时](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/System.html)
