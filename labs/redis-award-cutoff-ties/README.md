@@ -23,3 +23,27 @@ python3 -B labs/redis-award-cutoff-ties/verify.py "$(command -v redis-server)" "
 脚本启动自己的回环实例，关闭持久化、验证服务 PID，断言 Redis 返回固定五席、分界分全员及排名下标，用完关闭；没有接真实 Redis 或发奖系统。实测无门槛以下的 90 分用户；原始五席最后是 `9`，数值次序规则最后是 `10`，并列策略两者都是第 5 名。没有测试集群、构造冻结快照、发奖发送、写入并发或高并列量的性能。大量同分应分页处理冻结快照并评估奖励预算。
 
 官方：[ZRANGE](https://redis.io/docs/latest/commands/zrange/) · [ZREVRANK](https://redis.io/docs/latest/commands/zrevrank/) · [官方有序集合测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/type/zset.tcl)
+
+<a id="paged-cutoff"></a>
+## 第五名并列 107 人，分页后怎样防止少发？
+
+[场景与选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-cutoff)。活动承诺按第 5 人的分数扩到所有同分者时，先算所需人数，预算不足就停止预览。预算按人计，每人一份。若规则要求固定五席，应先定同分优先级，不能拿分页大小代替规则。
+
+将[预览函数](cutoff.py)接在冻结完成后、审批前。调用方式见[可运行样例](verify.py)的 read。输入是全员参评的只读版本键、独立封榜人数 expected、目标席位 seats、预算人数 budget 和每页大小 page_size。样例用 redis-cli 的 RESP3 JSON 输出，要求会员 ID 为文本、积分为可精确表示的小整数。空榜单独处理，非空榜不足席位时本例取全员。
+
+1. ZCARD 核对封榜人数。用 ZRANGE 逆序只取第 5 个元素，得 100 分。ZCOUNT 从 100 到正无穷，包含端点，得 111 人。预算 110 时先报错，不生成部分名单。
+2. 按逆序下标取第 0 至 15、16 至 31 项，依次读到第 110 项。分数变化才用已读人数加一更新名次。跨页保留上一分数和排名，所有 100 分均为第五名。
+3. 拒绝短页、重复会员、逆序异常和人数不符。出错时丢弃本次结果，核实冻结原件，恢复后从第一页重读。只返回完整预览，不写资格或发奖。计数相同无法排除换人改分，必须保证冻结期间不改写、不失效、不复用键。多次读取没有事务快照保证。
+
+用上方命令运行。没有现成二进制时可从仓库根执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis`，需要 Python 3、curl、tar、make、C 编译器及网络。已有二进制可在 redis 后依次传入服务端和 CLI 的绝对路径。
+
+2026-12-25 在 macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12 本机回环实例实测两次，另跑原封榜回归。112 人中 4 人高于 100 分、107 人恰好 100 分、1 人 99 分。两种页大小返回相同的 111 人与名次。移除未入围者也会因总数不符被拒，恢复原数据后名单一致。
+
+```text
+page=16 pages=7 winners=111 rank5=107 budget110=blocked page37=same
+missing_nonwinner=blocked restored=identical
+```
+
+分页限制单次响应，客户端仍保留所有入围者。未测大规模性能、并发改榜或实际发奖。原 SQLite 确认流程上限 100 人，本次 111 人未接入该流程。
+
+[分段读取](https://redis.io/docs/latest/commands/zrange/) · [边界计数](https://redis.io/docs/latest/commands/zcount/) · [官方用例](https://raw.githubusercontent.com/redis/redis/7.4.12/tests/unit/type/zset.tcl) · [发行校验](https://raw.githubusercontent.com/redis/redis-hashes/master/README)

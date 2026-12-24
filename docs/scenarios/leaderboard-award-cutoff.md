@@ -35,6 +35,13 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 2026-12-18，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。Redis 7.4.12 与 SQLite、Valkey 8.1.12 与 SQLite 分别实测通过。[Redis 原例](../../labs/redis-award-cutoff-ties/verify.py)与 Valkey 原例均回归。[联调断言](../../labs/valkey-warehouse-leaderboard-ties/verify_award.py)核对固定五席和并列六人，首行后退出为 0 份表头、0 条资格，提交后退出重放仍为 1 份表头、6 条资格。见[查账命令、关键输出和限制](../../labs/valkey-warehouse-leaderboard-ties/README.md#award-confirmation)。本段依赖外部给定的冻结版本和批准内容，未验证实际发奖、多机写入或集群故障。
 
+<a id="paged-cutoff"></a>
+## 并列第五名跨了七页，预算只差一人怎么办？
+
+活动承诺同分都发且全员参评时，在不可变的 Redis 封榜上先按第 K 人的分数计算总人数，超预算整批停止，不能截掉最后一人。预算足够再[分段取名单并延续名次](../../labs/redis-award-cutoff-ties/cutoff.py)。要固定席数或取前几个分值档时另选相应规则。
+
+[运行与输出](../../labs/redis-award-cutoff-ties/README.md#paged-cutoff) · [断言](../../labs/redis-award-cutoff-ties/verify.py)。2026-12-25 Redis 7.4.12 实测 107 人并列第五，需 111 份，预算 110 被拒。改变页大小及恢复缺员后结果一致。仅预览，未突破现有 SQLite 审批上限，未验并发写榜或真实发放。
+
 <a id="score-tiers"></a>
 ## 第一名并列，前三个分数档都奖励，谁能入围？
 

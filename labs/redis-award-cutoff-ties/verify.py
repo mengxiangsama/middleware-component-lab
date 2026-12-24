@@ -1,4 +1,6 @@
 """Run a throwaway real Redis and compare top-N and cutoff-tie policies."""
+from cutoff import preview
+
 import json
 from pathlib import Path
 import signal
@@ -78,6 +80,38 @@ with TemporaryDirectory(prefix="redis-award-cutoff-") as folder:
             print(f"raw_top5={','.join(member for member, _ in top)} cutoff={cutoff}")
             print(f"include_ties={','.join(f'{member}:{rank}' for member, rank in ranks)}")
             print(f"numeric_id_desc_top5={','.join(member for member, _ in numeric_top)}")
+
+            # 4 leaders, 107 tied at the boundary and one below it.
+            large = key + ":paged"
+            tied = {f"T{i:03d}" for i in range(107)}
+            entries = ["140", "A", "130", "B", "120", "C", "110", "D", "99", "Z"]
+            for member in sorted(tied):
+                entries.extend(["100", member])
+            equal(redis("ZADD", large, *entries), 112)
+
+            def read(budget, size=16):
+                return preview(redis, large, expected=112, seats=5, budget=budget, page_size=size)
+
+            def reject(budget, message):
+                try:
+                    read(budget)
+                except ValueError as error:
+                    equal(str(error), message)
+                else:
+                    raise AssertionError("incomplete or over-budget preview accepted")
+
+            reject(110, "need 111 awards, budget 110")
+            winners = read(111)
+            equal(winners[:4], list(zip("ABCD", range(1, 5))))
+            equal(len(winners), 111)
+            equal(set(winners[4:]), {(member, 5) for member in tied})
+            equal(read(111, 37), winners)
+            print("page=16 pages=7 winners=111 rank5=107 budget110=blocked page37=same")
+            equal(redis("ZREM", large, "Z"), 1)
+            reject(111, "snapshot count mismatch")
+            equal(redis("ZADD", large, "99", "Z"), 1)
+            equal(read(111), winners)
+            print("missing_nonwinner=blocked restored=identical")
         finally:
             if proc.poll() is None:
                 proc.terminate()

@@ -20041,5 +20041,63 @@
         "commission-settlement-replay"
       ]
     }
+  },
+  {
+    "question": "第五名并列一百多人，翻页取名单怎么不漏人？",
+    "index_cues": [
+      "排行榜第五名并列跨页不漏人"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/cutoff.py"
+    ]
+  },
+  {
+    "question": "并列都发，预算差一个人可以截到上限吗？",
+    "index_cues": [
+      "跨页并列名单超预算拦截"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/cutoff.py"
+    ]
+  },
+  {
+    "question": "榜单第二页仍有第五名，怎样延续上一页排名？",
+    "index_cues": [
+      "分页奖励名次不能从头算"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/verify.py",
+      "labs/redis-award-cutoff-ties/cutoff.py"
+    ]
+  },
+  {
+    "question": "榜单仍在写入且没有快照，分页期间只对人数能保证没人被替换吗？",
+    "index_cues": [
+      "仅凭人数保证动态榜跨页成员一致"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "跨页并列名单超预算拦截"
+      ],
+      "scenarios": [
+        "leaderboard-award-cutoff"
+      ]
+    }
   }
 ]

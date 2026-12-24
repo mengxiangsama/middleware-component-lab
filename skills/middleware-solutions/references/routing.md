@@ -43,6 +43,7 @@
 | 全员参评的排行榜名单已发布，奖励积分部分到账、重发、占错席位或流水丢失 | [排行榜按人发积分](../../../docs/scenarios/leaderboard-award-cutoff.md#points-wallet) | 先核对期次和已发布资格，再逐人查 PostgreSQL 流水和专户余额。手工补发、循环任务领奖、第三方现金发放各有不同的资格或凭据。 |
 | 计分流水缺号、封榜后迟到加分、已审批但名单未落库或缓存丢失 | [冻结榜与审批后恢复](../../../docs/scenarios/leaderboard-award-cutoff.md#durable-closure) | 先核对上游截止序号，再区分已封榜、已审批、已生成资格。外部实际到账及上游同步漏报需另查证据。 |
 | 重导积分榜覆盖计分或审批号，跨期错发，旧库升级后能否续发 | [排名审批冲突与旧库](../../../docs/scenarios/leaderboard-award-cutoff.md#history-guard) | 先分清缓存缺榜和独立决议缺失。后者先停发、按归档核对。人工补发另查[资格和流水](../../../docs/scenarios/loyalty-grant-reconciliation.md)。 |
+| 并列第五名跨页、预算差一人或翻页后名次重算 | [冻结榜分页预览](../../../docs/scenarios/leaderboard-award-cutoff.md#paged-cutoff) | 按第 K 人的分数扩同分，先核人数，超预算停止。 |
 | 第一名有两人，奖励前三个不同积分档时第四名算不算 | [分数档与比赛名次](../../../docs/scenarios/leaderboard-award-cutoff.md#score-tiers) | 明确按分值才整档选；固定三人或按第三人扩并列另查下行。 |
 | 活动积分榜末位同分、固定名额、并列全选、结榜确认重跑 | [排行榜奖励名单](../../../docs/scenarios/leaderboard-award-cutoff.md) | 按分数决定入围，区分按参与先后截窗、月榜翻页和已实际发奖。只确认资格时查本节，积分到账另看逐人发放。 |
 | 同分按先到分的会员发奖，消息乱序或已发一部分 | [按权威计分序号核对](../../../docs/scenarios/leaderboard-award-cutoff.md#first-to-score) | 全员正加分用最后一笔确定达分顺序。先参与、数字会员号和最先达分是不同规则。已发一部分时按原批准席位补齐。 |
