@@ -8609,3 +8609,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3。普通与优化模式各 13 项通过，含多文件回归。临时文件缺仓、超限时保留 12/30，修正后新请求取 9/21，旧引用不变。未测设备联动和多进程切换。
 - Skill 格式、链接、72 个场景和 1842 条标注用例通过。误用全局值、漏仓与超限三问命中，自动停机无证据。未安装或调用客户端。
 - 临时文件、隔离依赖与测试目录已清理，检出待远端确认后回收。
+
+## 2026-12-24 19:00（北京时间，Mac）· 离线价库生效指针丢失
+
+- [商品价格发布](scenarios/catalog-sku-price-publication.md#missing-active)旧导入器在 v13 明细仍在时接受了 v8。现在只在专用库为空时允许无指针初始化。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5cb50b5ecbb26a842a389da61fc268151f56a16e) · [命令和证据](../labs/lmdb-warehouse-price-generation/README.md#missing-active)
+- macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。修复前复现回退，修复后两轮均拒绝 v8 和 v14，按固定清单核价恢复 v13 后重开，旧包拒绝、同版重放、新版生效。快照、双写者及回滚回归通过。未验证中央审批或整库回档。
+- Skill 格式与链接检查通过，72 个场景和 1846 条标注用例。明细仍在、误作新库、修复后重验均命中，无依据推断最新批准价未获支持。未安装或调用客户端。
+- 测试库、程序和依赖源码已清理。检出待远端确认后回收。
