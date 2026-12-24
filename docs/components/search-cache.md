@@ -1419,7 +1419,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## Go singleflight
 
-同一 Go 进程里多个请求同时遇到商品缓存未命中时，可以用 `singleflight.Group` 按商品键合并在途查询。用 `DoChan` 等待共享结果，各调用方可以按自己的上下文停止等待，共享 HTTP 查询使用独立的超时。运行 [Go singleflight + HTTP 价格服务](../../labs/go-singleflight-price/README.md)，核对首个调用取消后其他请求仍收到结果，以及后续请求重新查询上游。[Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
+同一 Go 进程里多个请求同时遇到商品缓存未命中时，可以用 `singleflight.Group` 按商品键合并在途查询。用 `DoChan` 等待共享结果，各调用方可以按自己的上下文停止等待，共享 HTTP 查询使用独立的超时。运行 [Go singleflight + HTTP 价格服务](../../labs/go-singleflight-price/README.md)，核对首个调用取消后其他请求仍收到结果，以及后续请求重新查询上游。[Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight) · [旧查价入口拒绝会员档](../scenarios/box-list-price-view.md#legacy-quote-scope)
 
 同一商品的报价按身份或币种不同，就不能只按商品键合并。参见[游客与会员并发报价隔离](../scenarios/box-list-price-view.md#scoped-price-flight)，同报价范围仍可减少在途上游请求。
 

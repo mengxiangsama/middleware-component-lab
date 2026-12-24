@@ -106,3 +106,60 @@ func TestPriceRejectsAbsentOrMismatchedQuoteScope(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyPriceRequiresUnsegmentedContract(t *testing.T) {
+	for _, tc := range []struct {
+		name, query, body string
+		reads             int32
+		ok                bool
+	}{
+		{"member-default", "segment=member", `{"priceCents":0}`, 0, false},
+		{"duplicate-default", "segment=&segment=member", `{"priceCents":0}`, 0, false},
+		{"member-response", "", `{"segment":"member","priceCents":0}`, 1, false},
+		{"null-response", "", `{"segment":null,"priceCents":0}`, 1, false},
+		{"public-response", "", `{"segment":"public","priceCents":1050}`, 1, false},
+		{"legacy", "", `{"priceCents":1050}`, 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var reads atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				reads.Add(1)
+				fmt.Fprint(w, tc.body)
+			}))
+			defer server.Close()
+			endpoint, err := url.Parse(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			endpoint.RawQuery = tc.query
+			loader := NewPriceLoader(server.Client(), *endpoint, 2*time.Second)
+			cents, err := loader.Load(t.Context(), "SKU-101")
+			if (err == nil) != tc.ok || (tc.ok && cents != 1050) || reads.Load() != tc.reads {
+				t.Fatalf("legacy cents=%d err=%v HTTP=%d", cents, err, reads.Load())
+			}
+			t.Logf("accepted=%t HTTP=%d", err == nil, reads.Load())
+		})
+	}
+}
+
+func TestScopedPriceReplacesPresetSegments(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if len(q["segment"]) != 1 || q.Get("segment") != "public" || q.Get("sku") != "SKU-101" || q.Get("currency") != "CNY" {
+			http.Error(w, "wrong quote scope", http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(w, `{"segment":"public","priceCents":1050}`)
+	}))
+	defer server.Close()
+	endpoint, err := url.Parse(server.URL + "?segment=member&segment=&currency=CNY")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loader := NewPriceLoader(server.Client(), *endpoint, 2*time.Second)
+	cents, err := loader.LoadScoped(t.Context(), "SKU-101", "public")
+	if err != nil || cents != 1050 {
+		t.Fatalf("public cents=%d err=%v", cents, err)
+	}
+	t.Log("one public segment, currency=CNY, cents=1050")
+}

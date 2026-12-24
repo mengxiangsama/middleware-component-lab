@@ -19480,5 +19480,63 @@
         "shipment-reconciliation-freshness"
       ]
     }
+  },
+  {
+    "question": "游客读到会员零元价，报价服务地址里预设了会员档怎么办？",
+    "index_cues": [
+      "游客查价地址预置会员档"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/audience_test.go"
+    ]
+  },
+  {
+    "question": "旧查价接口突然返回会员范围，列表还要展示这个价格吗？",
+    "index_cues": [
+      "旧报价接口返回会员档"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/audience_test.go"
+    ]
+  },
+  {
+    "question": "公开查价地址带多个价格档，怎样保证只发一个游客档给上游？",
+    "index_cues": [
+      "公开查价覆盖重复报价档"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/audience_test.go"
+    ]
+  },
+  {
+    "question": "报价没有档位字段，能单凭零元报价自动认定访客拥有会员资格吗？",
+    "index_cues": [
+      "凭零元报价自动授予会员资格"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "旧报价接口返回会员档"
+      ],
+      "scenarios": [
+        "box-list-price-view"
+      ]
+    }
   }
 ]

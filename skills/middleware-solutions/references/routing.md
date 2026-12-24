@@ -66,6 +66,7 @@
 | 循环领奖有流水却没加分、少加积分、历史流水缺入账凭证 | [余额异常与原号恢复](../../../docs/scenarios/repeatable-reward-claim.md#missing-points-account) | 先核实原号和实际增量。未核清不推进、不补发。区分到账丢回包、手工补发批次对账和已作废轮次。 |
 | 还没领奖就多解锁一轮、商城和抽赏事件同编号 | [循环任务进度入口](../../../docs/scenarios/repeatable-reward-claim.md) | 区分进度消息重投和用户重复点击；按生产者和任务作用域去重，不能拿奖励轮次唯一键防止进度误算。 |
 | 同一商品刷新两台网关都 HIT 却交替报新旧价，怎样拦住缺版、同版错价并回滚 | [双网关公开价预检与切换](../../../docs/scenarios/box-list-price-view.md#public-cache-pool) | 先比对节点和选版。不同节点各自定版，查入口与逐台回源。若是同一节点同键已命中新价后回退，查[锁龄与晚写](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-age)。 |
+| 游客未传会员参数却显示会员零元价，地址带重复报价档 | [核对旧查价入口与回包](../../../docs/scenarios/box-list-price-view.md#legacy-quote-scope) | 先区分上游单价接口和分档接口，不能靠金额猜测会员资格。 |
 | 两个公开价入口各自发版、已切版却有旧请求晚到，或版本库被锁能否读热缓存 | [公开价双入口逐请求选版](../../../docs/scenarios/box-list-price-view.md#public-cache-entries) | 先按入口区分已定版的在途请求和提交后的新读。同机读同一份 SQLite，每次命中也要取当前版。跨入口选版不能保证全局只回源一次。 |
 | 预检已通过，空缓存填入同一版的错误公开价，源站修好仍命中错价 | [公开价冷读核验](../../../docs/scenarios/box-list-price-view.md#public-cache-refill) | 对齐入口选版与快照号，再比商品及金额。逐次核验只拦截新回源，不能修已命中的错价。会员折扣与结算不走此路径。 |
 | 商品已经命中新价，慢请求返回又命中旧价，重载网关也没用 | [公开价锁龄与换版](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-age) | 确认同一网关和键有过新价 HIT。只有 MISS 先查[等锁超时](../../../docs/scenarios/box-list-price-view.md#public-cache-lock-timeout)。版本同时控制键与源站，会员价另分范围。 |

@@ -55,6 +55,13 @@
 
 样例以服务端类型约束访客和版本，未实现 HTTP 签名、游标存储或有效期。从浏览器来的续页内容不能直接信任；经过可信解码后还要绑定身份、筛选、排序、时限和作用域。所有影响可见性、排序、到期活动、会员资格的变更都必须参与代号发布；异步更新和多存储不能只加一列就认为一致。
 
+<a id="legacy-quote-scope"></a>
+## 游客没传会员档，却从旧查价入口拿到零元价
+
+先检查价格服务地址和回包。若服务按访客分档，游客也应在服务端选定 public 后调用 `LoadScoped`，覆盖地址里的预设档位，并核对返回范围。只有无分档、全员同价的接口才用 `Load`。旧入口现在拒绝带档的地址或回包。解析出错或错档时暂停展示，修正后再查。单独调整并发合并键不能修正错误的回源参数。
+
+2026-12-24，Go 1.24.2、x/sync v0.19.0，进入 `labs/go-singleflight-price` 执行 `go test -mod=readonly -race -count=10 -v ./...`。预设会员档时旧入口发出 0 次请求，会员回包被拒，显式公开档覆盖重复参数后得到 1050 分。仅实测本机 HTTP 回环，未接生产鉴权。[迁移条件与证据](../../labs/go-singleflight-price/README.md#legacy-quote-scope) · [实现](../../labs/go-singleflight-price/price.go) · [断言](../../labs/go-singleflight-price/audience_test.go)
+
 <a id="scoped-price-flight"></a>
 
 ## 同一箱子并发回源：只合并同一种报价

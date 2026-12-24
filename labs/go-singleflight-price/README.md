@@ -7,7 +7,7 @@
 ## 怎么使用
 
 1. 准备 Go 1.24，加入 `golang.org/x/sync v0.19.0`。在同一进程中复用一个 `PriceLoader`，给它传入 HTTP Client、价格接口地址和回源超时。[模块依赖](go.mod) · [Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
-2. 查价时用 `loader.Load(ctx, sku)`。在加载器内部，对商品键调用 `Group.DoChan`，共享函数发出 `GET /price?sku=SKU-101` 并解析 `priceCents`。如果价格也取决于币种或租户，商品合并键应包含这些决定结果的字段。[加载器代码](price.go)
+2. 仅当上游对所有访客返回相同价格且没有报价档字段时用 `loader.Load(ctx, sku)`。分档服务改用 [LoadScoped](#legacy-quote-scope)。在加载器内部，对商品键调用 `Group.DoChan`，共享函数发出 `GET /price?sku=SKU-101` 并解析 `priceCents`。如果价格也取决于币种或租户，商品合并键应包含这些决定结果的字段。[加载器代码](price.go)
 3. 调用方通过 `select` 接收一个共享结果或响应自己的 `ctx.Done()`。回源使用独立的 5 秒超时，因此首个等待方取消后，已在等待的其他调用方还能收到价格。共享函数结束后，再调用会重新查询上游。每个进程各有自己的 `Group`。[DoChan 源码](https://github.com/golang/sync/blob/v0.19.0/singleflight/singleflight.go)
 
 ## 怎么运行和验证
@@ -54,3 +54,26 @@ go vet -mod=readonly ./...
 ```
 
 [并发测试](audience_test.go)：分别阻塞游客或会员的第一个 HTTP 响应，同范围第二个调用加入等待，同时另一范围必须先返回自己的价格。两种顺序都是 3 个调用、2 次 HTTP 请求，游客 1050 分、会员 0 分。错档或缺档响应拒绝；原首个调用取消和后续重新回源案例仍通过。2026-12-16，OpenAI 托管 Linux x86_64、Go 1.24.12 与官方 x/sync v0.19.0；仅合成回环报价，未验证真实认证、个性券、持久缓存、代理或集群。
+
+<a id="legacy-quote-scope"></a>
+## 游客没传会员档，为什么仍拿到了会员零元价？
+
+[盲盒列表](../../docs/scenarios/box-list-price-view.md#legacy-quote-scope)可能沿用旧的单价入口。合并键里没有会员档，配置的请求地址却预置了 `segment=member`，或者上游已开始返回会员报价。旧代码会把 0 分当成成功结果。修复位置在 [fetchPrice](price.go)，进入共享结果前同时检查请求和回包。
+
+| 接入方式 | 调用及失败处理 |
+| --- | --- |
+| 全站固定价格，接口没有分档 | 用 `Load(ctx, sku)`。地址只要带 segment 参数就拒绝发请求，响应出现 segment 字段也拒绝，即使值是 public 或 null。 |
+| 有会员档的列表，包括游客访问 | 业务服务核实资格后用 `LoadScoped(ctx, sku, "public")` 或可信的 member 档。同名预设参数全部替换为一个可信值，响应必须回显同档。 |
+
+这是接口约定收紧。已有服务若返回 public 字段值，先迁移调用方。错档时上层显示暂不可报价，不能把错误返回值 0 当免费，也不要自动换档重试。修正配置或响应后重新查询。若上游按会话暗中定价又不回显范围，旧接口无法识别，应停用它。
+
+2026-12-24 在 macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0 上执行上方分档测试命令和 go vet。[回环 HTTP 用例](audience_test.go)修复前在会员预设和会员回包两种情况下均记录 `legacy cents=0 err=<nil> HTTP=1`。修复后全套带竞态检测跑 10 次通过。
+
+| 用例 | 关键输出 |
+| --- | --- |
+| member-default、duplicate-default | `accepted=false HTTP=0` |
+| member-response、null-response、public-response | `accepted=false HTTP=1` |
+| legacy 无档报价 | `accepted=true HTTP=1`，核对 1050 分 |
+| TestScopedPriceReplacesPresetSegments | `one public segment, currency=CNY, cents=1050` |
+
+同档合并、异档隔离、取消等待和后续回源回归通过。只测单进程和合成报价，未验证真实鉴权、代理或多租户。[合并实现](https://raw.githubusercontent.com/golang/sync/v0.19.0/singleflight/singleflight.go) · [查询参数](https://pkg.go.dev/net/url) · [回环示例](https://raw.githubusercontent.com/golang/go/go1.24.2/src/net/http/httptest/example_test.go) · [JSON 解码](https://pkg.go.dev/encoding/json)

@@ -22,7 +22,7 @@ func NewPriceLoader(client *http.Client, endpoint url.URL, upstreamTimeout time.
 	return &PriceLoader{client: client, endpoint: endpoint, upstreamTimeout: upstreamTimeout}
 }
 
-// Load shares in-flight reads of the same SKU and lets each caller stop waiting independently.
+// Load is for legacy price services with no segment dimension. Use LoadScoped for tiered prices.
 func (loader *PriceLoader) Load(ctx context.Context, sku string) (int64, error) {
 	return loader.load(ctx, sku, "")
 }
@@ -62,7 +62,10 @@ func (loader *PriceLoader) fetchPrice(sku, segment string) (int64, error) {
 	defer cancel()
 
 	endpoint := loader.endpoint
-	query := endpoint.Query()
+	query, err := url.ParseQuery(endpoint.RawQuery)
+	if err != nil || (segment == "" && query.Has("segment")) {
+		return 0, fmt.Errorf("invalid price endpoint query for this pricing mode")
+	}
 	query.Set("sku", sku)
 	if segment != "" {
 		query.Set("segment", segment)
@@ -82,13 +85,17 @@ func (loader *PriceLoader) fetchPrice(sku, segment string) (int64, error) {
 	}
 
 	var quote struct {
-		PriceCents *int64 `json:"priceCents"`
-		Segment    string `json:"segment"`
+		PriceCents *int64          `json:"priceCents"`
+		Segment    json.RawMessage `json:"segment"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&quote); err != nil {
 		return 0, err
 	}
-	if segment != "" && quote.Segment != segment {
+	if segment == "" && quote.Segment != nil {
+		return 0, fmt.Errorf("tiered response requires LoadScoped")
+	}
+	var returned string
+	if segment != "" && (json.Unmarshal(quote.Segment, &returned) != nil || returned != segment) {
 		return 0, fmt.Errorf("price service returned a mismatched segment")
 	}
 	if quote.PriceCents == nil || *quote.PriceCents < 0 {
