@@ -8679,3 +8679,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25+36、Caffeine 3.3.1、回环 HTTP。可控时钟复现旧实现误收过期价。修复后两次拒绝迟到金额与缺价，零元第 499 毫秒可读，500 毫秒未命中，回源恢复 1590 分。原回归通过。未改变系统时钟，未验请求前时钟偏差或多节点同步。
 - Skill 格式、链接、72 场景和 1882 条标注用例通过。演练报价、缺价和零元寿命，未知起始偏差无法直接恢复。抽查运费与退款。未安装或调用客户端。
 - 回环服务退出，临时 JAR 与测试目录已清理，无新增 Docker 资源。检出待远端确认后回收。
+
+## 2026-12-25 06:30（北京时间，Mac）· 运费明细已换版，版号却没变
+
+- [运费封账](scenarios/shipment-reconciliation-freshness.md#freight-final-check)原例在更新版号前已核对明细，但版号触发器可能静默跳更或重新分摊。改为在最后一次写入后再核准整版。[修复提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6cf93da48075188c691f343695744b675842067b) · [运行与证据](../labs/sqlite-freight-rate-cardinality/README.md#freight-final-check)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 WAL。复现旧版号配新费用、总额仍为 1300 分但两票错分。修复后两次各 8 项通过，另一连接核对完整回滚、原批重试和同版重放。基础套价及清单 12 项回归通过。未验跨库和提交后的外部改账。
+- Skill 格式、链接、72 场景与 1884 条标注用例通过。演练版号跳更和同额错分，抽查撤档与退款。未安装或调用客户端。
+- 测试进程退出，临时文件库与目录已清理，无新增 Docker 资源。远端确认后回收检出。
