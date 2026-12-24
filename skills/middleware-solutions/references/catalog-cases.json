@@ -18799,5 +18799,21 @@
       "labs/logback-async-key-values/Verify.java",
       "labs/logback-async-key-values/verify.sh"
     ]
+  },
+  {
+    "question": "公开商品CSV脚本收到gzip，返回 200 还是不能解析。浏览器先访问时有这个问题，代理怎么改？",
+    "index_cues": [
+      "公开商品CSV脚本收到gzip",
+      "代理缓存压缩协商混用",
+      "Vary Accept-Encoding缓存分开"
+    ],
+    "scenarios": [
+      "public-catalog-cache-encoding"
+    ],
+    "evidence": [
+      "labs/nginx-catalog-cache-vary/README.md",
+      "labs/nginx-catalog-cache-vary/verify.sh",
+      "labs/nginx-catalog-cache-vary/verify.py"
+    ]
   }
 ]

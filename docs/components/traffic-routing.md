@@ -41,6 +41,10 @@ WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下
 响应头 `stale-if-error` 与代理指令不是可叠加的 503 回退限时器。运行 [NGINX 旧缓存宽限](../../labs/nginx-catalog-stale-deadline/README.md)，对比 1.28.0 在持续 503、启用指令和源站无响应头断开时的实际差异。
 
 
+### 公开商品目录按响应编码复用
+
+[公开商品 CSV 的压缩缓存](../scenarios/public-catalog-cache-encoding.md)：源站 gzip 与 identity 都声明 Vary，NGINX 代理暖缓存仍要分别核对编码和正文。
+
 ## OpenSSL
 
 [实测：整链有效期预警](../../labs/openssl-intermediate-expiry-window/README.md)：叶子的有效期未到不代表中间证书能覆盖业务窗口。
