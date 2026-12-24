@@ -37,3 +37,23 @@ try {
 释放第一单后前两单都在专用线程完成，两种策略下均检查线程池退出。这里是真的 JDK 线程池与提交行为，业务数据、请求线程由测试模拟，未测实际 HTTP、队列持久化或导出文件。
 
 [JDK 21 ThreadPoolExecutor](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html) · [CallerRunsPolicy](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.CallerRunsPolicy.html) · [AbortPolicy](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.AbortPolicy.html)
+
+<a id="forced-stop-pending"></a>
+
+## 强制停机后，为何已受理的排队导出一直在等？
+
+**解决什么问题？** 发货导出服务已把 B 放进线程池队列，停机超时后调用 `shutdownNow()`。工作线程退出并不代表所有任务凭证都完成。B 被移出队列、从未执行，但不主动处理会永久留着未完成的 Future。
+
+**怎么使用？** 先由服务停止接新任务，调用 `shutdown()`，给已接受的任务有限时间收尾。超时确需强制停机时，业务协调器处理 `shutdownNow()` 返回的**未启动任务**，不要丢掉返回值。在直接由 `ThreadPoolExecutor` 执行的入口，可用[带业务 ID 的 FutureTask](VerifyForcedStop.java)保留对应关系，对明确被取出的项 `cancel(false)`，并按业务合同记为未执行或安排重领。若使用框架包装、定时任务或其他执行器，返回的可能是包装任务，不能照搬强转。
+
+已启动的 A 不在排出的列表里，是否退出要看它是否响应中断；不能将中断等同于数据库回滚或文件未发布。若系统承诺跨重启继续执行，用持久任务记录、租约及完整成品核对，以原请求号处理重试。将 Future 标为取消只是本进程的结果，不能代替持久状态或证明所有副作用都没发生。
+
+无需第三方依赖，在仓库根运行：
+
+```sh
+java labs/jdk-bounded-order-export/VerifyForcedStop.java
+```
+
+2026-12-24 在托管 Debian 13 x86_64、OpenJDK 21.0.13.1 实测：一个正在运行的 A，一个已排队的 B。强停返回 B，线程池已终止，B 的 `get` 仍超时；显式取消后立即抛 `CancellationException`，B 从未执行。A 的测试体响应中断并失败，和 B 的未启动不同。正常 `shutdown()` 的对照中 A/B 均完成。无 HTTP、持久化、真实文件或不响应中断的任务实测。
+
+参考 [JDK 21 shutdownNow](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ExecutorService.html#shutdownNow())、[FutureTask 取消](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/FutureTask.html#cancel(boolean))、[OpenJDK 21u ThreadPoolExecutor 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/util/concurrent/ThreadPoolExecutor.java)。

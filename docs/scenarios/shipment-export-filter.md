@@ -110,3 +110,11 @@ Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完�
 **固定请求使用的 SQLite 快照。** 先把新报告建成单独文件并逐票校验，只切报告指针，不覆盖正在读取的数据库。每个导出请求只查一次指针，使用该版本的只读连接直到完成；不能拿最新指针给旧连接的结果贴版本。旧文件至少保留到旧请求全部结束。
 
 [接入与运行](../../labs/sqlite-shipment-snapshot-switch/README.md) · [实测代码](../../labs/sqlite-shipment-snapshot-switch/verify.py)。SQLite 3.55.0 双连接实测：旧读 7/000042，新读 8/000088，都是 200 分；等量错单的新候选被拒，8 继续可下载。仅验证单机文件与读连接，不含真实 API 或故障后持久化。
+
+<a id="jdk-forced-stop-pending"></a>
+
+## 发货导出已经受理，强停后查询为什么一直没结果？
+
+JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自动完成对应 Future。先有限等待正常排空；不得不强停时按稳定业务号处理每个被取出的任务，同时核实已启动任务是否交付或留下副作用。若要跨进程恢复，用持久任务与租约，不把 Future 当对外回执。
+
+[接入与运行](../../labs/jdk-bounded-order-export/README.md#forced-stop-pending) · [JDK 真线程池断言](../../labs/jdk-bounded-order-export/VerifyForcedStop.java)。实测线程池终止后 B 仍卡等待，显式取消后才结束；已运行 A 是响应中断失败，正常排空则两项都完成。未验证真实重启续跑、文件交付或强停外部资源。

@@ -609,6 +609,8 @@ docker run --rm --network none --entrypoint /bin/promtool \
 
 订单导出使用独立、有界工作队列；在接口受理处用 `AbortPolicy` 明确处理满载和停机拒绝。运行 [JDK 有界订单导出](../../labs/jdk-bounded-order-export/README.md)，对照 `CallerRunsPolicy` 满载转移到提交线程，以及停机后不完成的 Future。[JDK 21 API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html)
 
+[发货导出强停与未启动任务](../scenarios/shipment-export-filter.md#jdk-forced-stop-pending)：接收 shutdownNow 返回项，显式结束对应 Future；另查已运行任务。
+
 ## JDK ExecutorCompletionService
 
 导出协调线程先看完成的仓库分片，出错就保留旧版，完整核对后才发布。[实测：完成顺序与迟到分片](../../labs/jdk-completion-warehouse-result/README.md)。

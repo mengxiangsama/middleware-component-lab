@@ -19268,5 +19268,19 @@
         "order-receipt-durability"
       ]
     }
+  },
+  {
+    "question": "发货导出强停排队Future未完成，线程池结束却没有导出回执，应该处理哪些任务？",
+    "index_cues": [
+      "发货导出强停排队Future未完成",
+      "线程池结束却没有导出回执"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/jdk-bounded-order-export/README.md",
+      "labs/jdk-bounded-order-export/VerifyForcedStop.java"
+    ]
   }
 ]
