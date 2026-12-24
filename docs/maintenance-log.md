@@ -8588,3 +8588,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 选题：已有 JDK 固定出账日实验，明确未覆盖时区和结算截点。补月底关账的两个独立条件，区分写账事务与日历计算。查阅 [YearMonth 文档和示例](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/YearMonth.html)、[LocalDate](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html) 及 [OpenJDK YearMonth 源码](https://github.com/openjdk/jdk21u/blob/master/src/java.base/share/classes/java/time/YearMonth.java)；补组件入口、佣金场景和 Skill 用例。
 - 实测：托管 Debian 13 x86_64、OpenJDK 21.0.13.1，在 TZ=UTC 和 TZ=America/Los_Angeles 分别跑 `java labs/jdk-monthly-settlement-anchor/MonthClose.java`。显式北京时间的三月含 120 分首笔和 180 分末笔，边界 1ms 后就属于新的账期（恰好截止的 500 分只在四月）；时钟差 1ms、未知覆盖、覆盖差 1ms 均不放行。原 `SettlementSchedule.java` 回归通过；72 场景、1830 个检索用例与两组发现控制通过，未调用模型。
 - 范围与清理：仅 JDK 计算、合成流水及注入的可信覆盖，不实测凭据生成、生产调度、MySQL 写库、迟到政策或发布。源码直接运行，不生成 JAR；本轮临时目录删除，JAR 基线不变，未下载镜像（Docker 不可用），不碰共享缓存或用户电脑。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/485a79198001531328da25389a2aeab5670e1dc1)。
+
+## 2026-12-24 17:00（北京时间，Mac）· 组合支付两份明细同时漏掉零额行
+
+- [订单行核价](scenarios/order-price-reconciliation.md#full-payment-lines)原来只查计划与分录是否一致。新增可选的逐笔全行检查，适用于每笔收款都必须列出本单所有商品行的约定。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/182ce89f50f354c8380f31323b7d986f37ea750d) · [命令和输出](../labs/pandas-effective-price-at-order/README.md#full-payment-lines)
+- macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。普通与优化模式均复现 5 项合计对平，全行模式拒绝 5/6，补回零额通过，两单共 7 项。历史核价 1056 项检查通过。合成数据离线复核，未接真实支付或并发数据库。
+- 保留并发佣金月结更新后重验 Skill 格式、链接及 72 个场景和 1834 条标注用例。双侧缺项、每笔全行和多单混批均命中，按金额还原准付商品范围无证据。未安装或调用客户端。
+- 测试进程均已退出，隔离依赖和测试目录已清理。检出待远端确认后回收。
