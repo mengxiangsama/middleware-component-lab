@@ -19635,5 +19635,63 @@
         "order-price-reconciliation"
       ]
     }
+  },
+  {
+    "question": "商品搜索点了价格升序，便宜的错拼商品为什么排在最后？",
+    "index_cues": [
+      "低价优先时便宜的容错商品排最后"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/meilisearch-storefront/README.md",
+      "labs/meilisearch-storefront/verify.py",
+      "labs/meilisearch-storefront/verify_price_sort.py"
+    ]
+  },
+  {
+    "question": "站内搜索想把价格放在文字匹配度前面，怎么设置？",
+    "index_cues": [
+      "搜索结果价格优先于相关性"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/meilisearch-storefront/README.md",
+      "labs/meilisearch-storefront/verify.py",
+      "labs/meilisearch-storefront/verify_price_sort.py"
+    ]
+  },
+  {
+    "question": "键盘按价格升序，同价商品怎样按货号固定顺序？",
+    "index_cues": [
+      "站内搜索同价按货号排"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/meilisearch-storefront/README.md",
+      "labs/meilisearch-storefront/verify.py",
+      "labs/meilisearch-storefront/verify_price_sort.py"
+    ]
+  },
+  {
+    "question": "商品没传价格，搜索引擎能从商品标题自动还原缺失的真实售价吗？",
+    "index_cues": [
+      "从标题还原未提供的真实售价"
+    ],
+    "scenarios": [],
+    "evidence": [],
+    "nearby": {
+      "index_cues": [
+        "搜索结果价格优先于相关性"
+      ],
+      "scenarios": [
+        "product-title-search"
+      ]
+    }
   }
 ]

@@ -134,6 +134,7 @@ def main(*, exercise=verify, argv=None, with_endpoint=False):
                 cwd=directory, env=env, stdout=log, stderr=subprocess.STDOUT,
             )
             try:
+                print(f"Meilisearch pid={server.pid}")
                 wait_for_health(api, server)
                 if with_endpoint:
                     exercise(api, host, key)

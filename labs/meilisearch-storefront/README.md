@@ -8,7 +8,7 @@
 
 1. 创建 `products` 索引，以稳定的 SKU 字段 `id` 为主键。用 `PATCH /indexes/products/settings` 设置 `searchableAttributes: ["title"]`、`filterableAttributes: ["category", "in_stock"]` 和 `sortableAttributes: ["price_cents"]`。`in_stock` 使用 JSON 布尔值，价格用整数分。
 2. 通过 `POST /indexes/products/documents` 批量写入商品。建索引、改设置和写文档都返回 HTTP 202 与 `taskUid`。后续步骤开始前，用 `GET /tasks/{taskUid}` 等待上一项变成 `succeeded`。出现 `failed` 时检查任务的 `error`。
-3. 查询应用向 `POST /indexes/products/search` 发送以下请求。需要反向价格顺序时把 `asc` 改为 `desc`。默认排名规则中，相关性也会影响排序，因此应以实际关键词和数据核对顺序。
+3. 查询应用向 `POST /indexes/products/search` 发送以下请求。需要反向价格顺序时把 `asc` 改为 `desc`。默认排名规则中，相关性也会影响排序，若要求所有命中严格按价格排列，先看[错拼商品对照](#strict-price-order)。
 
 ```json
 {
@@ -93,3 +93,36 @@ sh labs/meilisearch-storefront/verify-mysql-projection.sh
 | v5 任务和进度均成功后强停 | 新进程判定无需更新，Meilisearch 任务总数不变，搜索仍为 v5 |
 
 未停止数据库或搜索服务，不是断电、跨机器接管、真实 HTTP 回包遗失或生产 CDC 验证。
+
+<a id="strict-price-order"></a>
+## 点了低价优先，为什么 39 元的键盘还排在 149 元后面？
+
+[站内商品搜索](../../docs/scenarios/product-title-search.md#strict-price-order)中，用户搜 `keyboard`。低价款标题是 `Keyboars Mini`，可以容错命中。另两款准确匹配，均为 149 元。默认排名中 `typo` 在 `sort` 之前。即使请求传了升序，也会先排准确匹配的两款。
+
+**建议怎么用？** 若运营要求准确匹配优先，保留默认规则并明确页面文案。若用户主动选择按价格排列，应在索引配置中把 `sort` 提到首位，保留其余规则相对顺序。代价是错拼命中的低价款也会排在精准匹配前面。
+
+1. 在建索引阶段读取 `GET /indexes/products/settings`，保留原配置。将整数分字段 price_cents 和稳定唯一的 id 加入 sortableAttributes。示例用小写 ASCII 货号，所有候选都有价格。
+2. 通过 `PATCH /indexes/products/settings` 更新 rankingRules。索引配置影响共享该索引的查询，不要随用户点击反复改配置。每步等待任务 succeeded，失败时核对任务错误和当前设置，再决定回退或重试。
+3. 列表接口沿用上面的类目与库存过滤，在请求中传 `"sort": ["price_cents:asc", "id:asc"]`。降序只改第一个方向。同价按货号区分。若要求调价后仍按首屏快照续页，另看[固定读者方案](../../docs/scenarios/product-title-search.md#lucene-pages)。
+
+### 验收与恢复
+
+在仓库根执行以下命令。脚本复用[独立服务和库存更新](verify.py)，再执行[冲突排序与回退断言](verify_price_sort.py)。这里只回退排名规则，所有测试数据和实例在退出时清理。
+
+```sh
+python3 -B labs/meilisearch-storefront/verify_price_sort.py --meilisearch /absolute/path/to/meilisearch
+```
+
+2026-12-24，macOS 26.5 arm64、CPython 3.13.7、Meilisearch 社区版 1.58.0，两个独立回环实例均得到以下结果，单位为分。
+
+```text
+default asc: [('kb-basic', 14900), ('kb-pro', 14900), ('kb-budget', 3900)]
+price first asc: [('kb-budget', 3900), ('kb-basic', 14900), ('kb-pro', 14900)]
+price first desc: [('kb-basic', 14900), ('kb-pro', 14900), ('kb-budget', 3900)]
+unchanged index pages: [('kb-budget', 3900), ('kb-basic', 14900), ('kb-pro', 14900)]
+ranking restored: [('kb-basic', 14900), ('kb-pro', 14900), ('kb-budget', 3900)]
+```
+
+同一批商品未变时，两页拼接与整页一致。恢复原排名规则并等待任务成功后，低价错拼款再次排最后。未验证并发改价、缺价、跨节点发布或真实库存同步。
+
+[排序示例](https://www.meilisearch.com/docs/learn/filtering_and_sorting/sort_search_results) · [排名规则](https://www.meilisearch.com/docs/learn/relevancy/ranking_rules) · [版本源码](https://raw.githubusercontent.com/meilisearch/meilisearch/v1.58.0/crates/milli/src/criterion.rs)

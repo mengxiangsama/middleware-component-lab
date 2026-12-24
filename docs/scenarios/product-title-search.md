@@ -17,7 +17,7 @@
 | 按价格继续浏览首次命中的所有商品 | 单机 Lucene 固定读者，以价格和唯一 SKU 续页。新搜索才看到新价格 | [命中数、改价翻页和游标过期](#lucene-pages) · [两个买家共用副本的截止时间与回收](#lucene-shared-expiry) |
 | 商品搜索进程退出，仍要续看首屏时的价格 | 同机保留已提交的 Lucene 目录和服务端游标。需要额外磁盘，不适合强制实时撤价 | [重启与重投第二页](#lucene-restart-pages) |
 | Java 本地目录按中文词组查标题，同时按完整 SKU 定位 | Lucene SmartCN 短语与 SKU 精确字段分开。更换索引端分词需按完整目录重建和验收 | [中文分词切换与回退](#analyzer-cutover)、[卡片正确但误召回](#postings-check)、[单机重启选版](#restart-selection)、[同机多进程发布](#local-publishers) |
-| 独立站内搜索，还要过滤类目、可售状态和价格排序 | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
+| 独立站内搜索，还要过滤类目、可售状态和[价格排序](#strict-price-order) | [Meilisearch 商品列表](../../labs/meilisearch-storefront/README.md)按 SKU 异步写入，等任务成功后查。需另行处理源库同步和索引延迟 | 1.58.0 于 2026-11-24 验证筛选、排序和缺货更新。未与此 SQLite 库联调，也未验证替换导入修复 |
 
 **先区分症状。** 同样的商品有多种写法，先看[按类目展开别名](#category-aliases)。旧词命中已改名的商品，要检查写入与索引一致性。只有中文片段搜不到，先比较完整标题、分词和子串语义。若错的是下架后的可售状态，另查[库存展示防乱序](stock-display-out-of-order.md)。
 
@@ -226,6 +226,13 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 **怎么用？** MySQL 保留源版本与应用进度，Meilisearch 按固定 SKU 主键替换或删除。单发布者确认任务成功才推进实际提交的版本；重启从差额重读，不从旧消息复制标题或删除操作。
 
 [运行与边界](../../labs/meilisearch-storefront/README.md#mysql-title-worker-crash) · [真实双引擎与强停验收](../../labs/meilisearch-storefront/verify_projection_crash.py)。已验应用进度提交前/后强停：同版只留一个商品、旧改名不盖新版删除、已确认不多发任务。不含结果未知的在途请求与多发布者。
+
+<a id="strict-price-order"></a>
+## 搜索选了低价优先，为什么便宜的商品还排在后面？
+
+先看便宜商品是否靠拼写容错命中。Meilisearch 默认先比较拼写错误数，适合更看重文本匹配的推荐列表。若用户要求严格按价格排，在索引配置里将 `sort` 移至排名首位，并把价格和唯一货号设为可排序字段。列表请求按价格、货号依次排序。这样会让便宜的错拼款超过精确匹配。配置变更要等异步任务成功，回退按保存的原规则恢复。
+
+2026-12-24，Meilisearch 1.58.0 本机实测。仓库根运行 `python3 -B labs/meilisearch-storefront/verify_price_sort.py --meilisearch /absolute/path/to/meilisearch`。升序时 39 元错拼款从末位移至首位，149 元两款按货号排列，恢复原规则后顺序还原。仅验静态翻页，调价中续页见下方 Lucene 方案。[配置与输出](../../labs/meilisearch-storefront/README.md#strict-price-order) · [服务与过滤](../../labs/meilisearch-storefront/verify.py) · [排序对照](../../labs/meilisearch-storefront/verify_price_sort.py)
 
 <a id="lucene-pages"></a>
 

@@ -72,7 +72,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 - Meilisearch 提供文档全文搜索、结构化过滤和可选的查询排序。适合商品列表按名称搜索、按库存和类目筛选。权威源在 MySQL 时另见[索引任务失败与最新版本补扫](../scenarios/product-title-search.md#mysql-title-projection)。 [进度提交前后强停](../scenarios/product-title-search.md#mysql-title-worker-crash)区分需要补扫和无需发新任务。
 - 商品应用按 SKU 写入 JSON 文档。为索引声明 `searchableAttributes`、`filterableAttributes` 和 `sortableAttributes`，并检查建索引、配置和文档写入的异步任务状态。查询端通过 `q`、`filter` 和 `sort` 组合搜索。 [搜索 API](https://www.meilisearch.com/docs/reference/api/search/search-with-post) · [任务状态](https://www.meilisearch.com/docs/reference/api/async-task-management/get-task)
-- 运行 [商品搜索实验](../../labs/meilisearch-storefront/README.md)，核对配置与写入任务成功、缺货或非目标类目的商品被过滤，以及两个在售商品按请求的价格顺序返回。将一个商品更新为缺货，再检查同一查询返回的 SKU。
+- 运行 [商品搜索实验](../../labs/meilisearch-storefront/README.md)，核对配置与写入任务成功、缺货或非目标类目的商品被过滤，以及两个在售商品按请求的价格顺序返回。将一个商品更新为缺货，再检查同一查询返回的 SKU。 [容错命中时严格按价格排](../scenarios/product-title-search.md#strict-price-order)。
 
 ## Redis
 

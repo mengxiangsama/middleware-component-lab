@@ -112,7 +112,7 @@
 | [Apache Lucene](search-cache.md#apache-lucene) | Java 嵌入式索引、近实时刷新、同义词分析。**本机实测** · [库存更新时管理新旧搜索视图](../../labs/lucene-nrt-stock/README.md) · [按同义短语搜索商品](../../labs/lucene-query-synonyms/README.md) · [区分命中数下限与精确结果](../../labs/lucene-match-count-threshold/README.md) · [搜索进程重启后续页](../scenarios/product-title-search.md#lucene-restart-pages) · [共享旧版的回收](../scenarios/product-title-search.md#lucene-shared-expiry)。 |
 | [scikit-learn](search-cache.md#scikit-learn) | 文本向量与相似度基线。**本机实测** · [中文商品类目预览及复核分流](../../labs/sklearn-catalog-category-review/README.md)。 |
 | [OpenSearch](search-cache.md#opensearch) | 索引管理、检索、聚合与批量操作。**联调实测** · [搭配 Python 用 PIT 导出订单](../../labs/opensearch-pit-pagination/README.md)。 |
-| [Meilisearch](search-cache.md#meilisearch) | 全文检索、异步索引、过滤和排序。**联调实测** · [商品搜索、库存过滤与价格排序](../../labs/meilisearch-storefront/README.md)。 |
+| [Meilisearch](search-cache.md#meilisearch) | 全文检索、异步索引、过滤和排序。**联调实测** · [商品搜索、库存过滤与价格排序](../../labs/meilisearch-storefront/README.md)。 · [低价款排在最后](../scenarios/product-title-search.md#strict-price-order) |
 | [Redis](search-cache.md#redis) | 键值缓存、计数、集合、排行、Streams、事务和 Functions。**联调实测** · [广播 Caffeine 失效](../../labs/spring-cache-caffeine/README.md#多实例改价通知与回源合并)。 · [订单回执主副确认](../scenarios/order-receipt-durability.md) |
 | [Redis Sorted Set](search-cache.md#有序集合积分排行) | 分数索引与排行。**联调实测** · [分界分同分的奖励策略](../../labs/redis-award-cutoff-ties/README.md) · [先到分者优先与补发](../scenarios/leaderboard-award-cutoff.md#first-to-score)。 |
 | [Redis 预留身份](search-cache.md#同-sku-新预留拒绝旧请求) | [限时购物车改数量](../scenarios/cart-hold-quantity.md)时核对预留 ID、版本与期限。**单机实测** · [新旧预留及多端竞争](../../labs/redis-cart-hold-identity/README.md#edit-revision)。 |
