@@ -110,7 +110,7 @@ PASS SQLite 3.50.4: reopened 6 intents/6 receipts, removed test directory
 
 1. 新库执行一次 [initialize_inbox](intents.py)，装入权威库存。使用单独的流 `lab:stock:intent-wakeups` 和组 `stock-decisions`，与旧版完整消息模式分开。受理入口先完成授权，调用 `accept`。预留号、SKU 和件数一旦受理就固定。同号同内容返回 `replay`，改量或换货拒绝，不能复用预留号表达新的意图。
 2. 受理提交后才调用 `wake`。发送超时可按原号再唤醒，也可等补扫。正常消费者用 `XREADGROUP`，接管者用 `XAUTOCLAIM`。将取得的单条记录和当前消费者名交给 `consume`。消息不携带数量，按号回读数据库。只有事务成功后才用[确认脚本](../redis-stream-owner-ack-guard/ack.lua)核对持有者与投递次数。沿用上文的消费者唯一命名及接管约束。
-3. 调度入口调用 `sweep(path, limit)`。每次只取一页，按受理顺序查缺少匹配回执的申请。每笔独立提交，再次扫从最早的未结记录开始。**不要对不断缩小的未结集合累加 OFFSET。** 正常消费与补扫都在 `BEGIN IMMEDIATE` 后按号重读，复用 [decide](reservation.py) 条件扣减并保存回执。竞争时两条路径都可能返回同一个结果，统计请按回执计数。补扫没有投递凭证，不执行 XACK。
+3. 调度入口调用 `sweep(path, limit)`。每次只取一页，[排除待核货号](#held-skus)后按受理顺序查缺少匹配回执的申请。每笔独立提交，再次扫从最早的未结记录开始。**不要对不断缩小的未结集合累加 OFFSET。** 正常消费与补扫都在 `BEGIN IMMEDIATE` 后按号重读，复用 [decide](reservation.py) 条件扣减并保存回执。竞争时两条路径都可能返回同一个结果，统计请按回执计数。补扫没有投递凭证，不执行 XACK。
 4. 写锁忙或提交结果不明时换连接读回执，限次退避后重试。某页中断后已提交的记录仍有效。缺失原单、内容冲突或坏消息要暂停对应处理并告警核查。不要把失败请求跳过后声称已清空积压。缺货 `SHORT` 是本例终态，补货后也不自动改成成功。
 
 ### 最小接线与核账
@@ -152,3 +152,32 @@ ORDER BY i.seq;
 测试使用独立连接核对提交结果。强停针对已写申请尚未发送的子进程。补扫与迟到消费在同一进程并发，只有一笔实际扣减。另验未知预留号不确认、非法字段不扣减、无匹配申请的回执触发约束后扣减回滚。命令行用例退出时删除临时库。未验证订单服务到库存受理之间的可靠交付、跨库原子性、多 SKU、取消或到期、数据库丢失、复制切换、持续调度和生产容量。申请及回执必须保留至不再可能有重试或迟到消息。
 
 参考 [XTRIM](https://valkey.io/commands/xtrim/) · [XREADGROUP](https://valkey.io/commands/xreadgroup/) · [XAUTOCLAIM 的删除列表](https://valkey.io/commands/xautoclaim/) · [Valkey 8.1.12 实现](https://github.com/valkey-io/valkey/blob/8.1.12/src/t_stream.c) · [上游消费者组用例](https://github.com/valkey-io/valkey/blob/8.1.12/tests/unit/type/stream-cgroups.tcl) · [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 隔离](https://www.sqlite.org/isolation.html)。
+
+<a id="held-skus"></a>
+
+## 首笔回执和原单不符，后面的商品一直漏扣怎么办？
+
+**建议隔离余额可疑的 SKU，同时保留核账入口。** 在独立库存、可异步确认的单品预留中，直接取第一条未结就处理，会在同一条冲突上反复失败。若共用库存池，应按整个池暂停。参见[方案比较](../../docs/scenarios/checkout-stock-reservation.md#held-skus)。
+
+1. 库存服务接入 [intents.py](intents.py)。SQLite 比对回执与原单，数量不符暂停该货号，货号不符暂停双方，缺原单暂停回执货号。`sweep` 在 LIMIT 之前排除这些货号，其他 SKU 继续处理。消息消费和补扫在写事务内再次检查，若选中后才出现冲突，当前调用仍报错，下次重新选页。
+2. 从同一实验目录在库存库上调用 `held_skus(path)` 查看待核货号，调用 `unresolved(path, 100)` 看前 100 笔未结申请。两次读取可能跨提交，仅用于排查。补扫返回空不能解除告警。用下列 SQL 核对差异，另查原始审批与出入库流水。不要照抄测试中的故障注入或直接改余额。
+3. 经授权修复后再用原号重试。补扫不确认消息，原消费者仍持有投递时可重读回执再确认。持有者已变则交接管者处理。每次裁决额外比对账表，适合小库。大表成本、同错的两份记录、整单联动与自动修复未验证。
+
+```sql
+SELECT r.event_id, i.sku, i.units, r.sku, r.units, r.result
+FROM receipt r LEFT JOIN intent i ON i.event_id=r.event_id
+WHERE i.event_id IS NULL OR r.sku<>i.sku OR r.units<>i.units;
+```
+
+用页首依赖从仓库根运行 [verify.sh](verify.sh)，查看 [mismatch 断言](verify_trim.py)。本次使用校验后从源码构建的二进制作为两个参数，默认命令也会按同一版本构建。
+
+```sh
+sh labs/valkey-stream-stock-reclaim/verify.sh
+```
+
+```text
+PASS orphan: no open intents but red still held
+PASS mismatch: green=6, held red/blue, pending=1; repaired red=4 blue=6 green=6 pending=0
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、Valkey 8.1.12 回环实例。三款各 7 件，首单红款扣 2 件后人为把回执改成蓝款。修复前页长 1 直接报错。修复后绿款未发消息仍扣 1 件，红蓝两款暂停，红款投递未确认。另验数量错配被拒。恢复已知原始回执后，补扫与红款迟到消费合计只扣一次，最终红 4、蓝 6、绿 6。最后单独删去首单模拟原单遗失，未结申请为空仍拦截红款。两次联调及原有强停、裁剪、竞争回归通过。

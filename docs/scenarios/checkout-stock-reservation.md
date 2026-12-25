@@ -83,6 +83,16 @@
 
 2026-12-18，macOS arm64、Valkey 8.1.12、SQLite 3.50.4。提交前强停后库存 7 → 7 → 5，提交后确认前强停为 7 → 5 → 5，两种情况各一份回执。并发抢一件只有一个成功。这组接管要求流中仍有正文。裁剪时见[按受理申请补扫](#trim-reconciliation)。未验证生产流量、集群切换或真实订单接入。只关心页面收到旧库存时查[展示快照](stock-display-out-of-order.md)。
 
+<a id="held-skus"></a>
+
+## 第一笔预留回执串货，怎样让其他商品继续补扫？
+
+**先找出受影响的货号，再分页。** 若红款申请的回执写成蓝款，两个余额都值得怀疑。暂停这两款的裁决与消息确认，让没有发出消息的绿款继续走[按申请补扫](#trim-reconciliation)。这要求库存按 SKU 独立核算。共享库存池或整单预留不能拆开处理。
+
+库存服务用 [held_skus](../../labs/valkey-stream-stock-reclaim/intents.py) 查待核货号，另用 `unresolved` 查申请。回执没有原单时，后者可能为空。核对原单与实际库存流水，获批修正后按原号重试，消费与补扫共用同一份回执。没有独立证据时保持暂停。
+
+[运行和核对命令](../../labs/valkey-stream-stock-reclaim/README.md#held-skus) · [联调断言](../../labs/valkey-stream-stock-reclaim/verify_trim.py)。2026-12-25 本机 Valkey 8.1.12 与 SQLite 3.50.4，页长 1 时绿款先扣一次，红款消息仍待确认，修复后重放未二扣。未验生产调度或自动修复。
+
 <a id="trim-reconciliation"></a>
 
 ## 预留流被裁剪，待处理为零，怎样确认没有漏扣库存？

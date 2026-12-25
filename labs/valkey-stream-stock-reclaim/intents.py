@@ -62,12 +62,35 @@ def wake(cmd, event_id):
     return cmd("XADD", STREAM, "*", "event_id", event_id)
 
 
+# A mismatched receipt makes both the requested and recorded balances suspect.
+# A receipt without an intake record also blocks its recorded SKU.
+HELD = """
+WITH mismatch AS (
+    SELECT i.sku AS requested, r.sku AS recorded
+    FROM receipt r LEFT JOIN intent i ON i.event_id=r.event_id
+    WHERE i.event_id IS NULL OR r.sku<>i.sku OR r.units<>i.units
+), held(sku) AS (
+    SELECT requested FROM mismatch WHERE requested IS NOT NULL
+    UNION SELECT recorded FROM mismatch
+)
+"""
+
+
+def held_skus(path):
+    """Report suspect balances even when no missing receipt can be processed."""
+    with closing(sqlite3.connect(path)) as db:
+        return [row[0] for row in db.execute(HELD + "SELECT sku FROM held ORDER BY sku")]
+
+
 def resolve(path, event_id):
     # A scan may have selected the ID before another worker committed its receipt.
     with write(path) as db:
         saved = db.execute("SELECT sku,units FROM intent WHERE event_id=?", (event_id,)).fetchone()
         if saved is None:
             raise LookupError("unknown request")
+        # A mismatch may have appeared after the scan, or this may be a live delivery.
+        if db.execute(HELD + "SELECT 1 FROM held WHERE sku=?", (saved[0],)).fetchone():
+            raise RuntimeError("inconsistent receipt: reconcile affected SKU before retry")
         result = decide(db, event_id, *saved)
         if result == "CONFLICT":
             raise RuntimeError("inconsistent receipt: reconcile before retry")
@@ -84,17 +107,24 @@ def consume(cmd, path, owner, entry):
 
 
 def unresolved(path, limit):
+    """Audit all unresolved requests, including held ones."""
+    return _page(path, limit, ready_only=False)
+
+
+def _page(path, limit, *, ready_only):
     if type(limit) is not int or not 1 <= limit <= 1000:
         raise ValueError("page size must be between 1 and 1000")
     with closing(sqlite3.connect(path)) as db:
-        return [row[0] for row in db.execute("""
-            SELECT i.event_id FROM intent i WHERE NOT EXISTS (
+        return [row[0] for row in db.execute(HELD + """
+            SELECT i.event_id FROM intent i
+            WHERE (?=0 OR i.sku NOT IN (SELECT sku FROM held))
+              AND NOT EXISTS (
                 SELECT 1 FROM receipt r WHERE r.event_id=i.event_id
                   AND r.sku=i.sku AND r.units=i.units
             ) ORDER BY i.seq LIMIT ?
-            """, (limit,))]
+            """, (int(ready_only), limit))]
 
 
 def sweep(path, limit=100):
     """Process one bounded page. Never ACK a delivery the sweep did not receive."""
-    return [(event_id, resolve(path, event_id)) for event_id in unresolved(path, limit)]
+    return [(event_id, resolve(path, event_id)) for event_id in _page(path, limit, ready_only=True)]

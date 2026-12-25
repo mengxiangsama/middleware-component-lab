@@ -20415,5 +20415,33 @@
       "labs/jackson-stock-quantity-coercion/Verify.java",
       "labs/jackson-stock-quantity-coercion/verify.sh"
     ]
+  },
+  {
+    "question": "库存补扫每次都卡在第一条错货号的回执，后面别的商品没发出消息怎么办？",
+    "index_cues": [
+      "预留回执串货挡住其他商品补扫"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/valkey-stream-stock-reclaim/README.md",
+      "labs/valkey-stream-stock-reclaim/intents.py",
+      "labs/valkey-stream-stock-reclaim/verify_trim.py"
+    ]
+  },
+  {
+    "question": "库存补扫返回空，只有扣减回执却找不到预留原单，能继续扣吗？",
+    "index_cues": [
+      "预留原单丢失补扫为空仍有回执"
+    ],
+    "scenarios": [
+      "checkout-stock-reservation"
+    ],
+    "evidence": [
+      "labs/valkey-stream-stock-reclaim/README.md",
+      "labs/valkey-stream-stock-reclaim/intents.py",
+      "labs/valkey-stream-stock-reclaim/verify_trim.py"
+    ]
   }
 ]

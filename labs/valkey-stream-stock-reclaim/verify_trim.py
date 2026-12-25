@@ -7,7 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Barrier
 
-from intents import GROUP, STREAM, accept, consume, initialize_inbox, resolve, sweep, unresolved, wake
+from intents import GROUP, STREAM, accept, consume, held_skus, initialize_inbox, resolve, sweep, unresolved, wake
 from reservation import decide
 from verify import run_case
 from verify_recovery import kill_parked
@@ -190,9 +190,58 @@ def exercise(path, cmd):
         equal(reopened.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 
+def mismatch(path, cmd):
+    initialize_inbox(path)
+    equal(cmd("XGROUP", "CREATE", STREAM, GROUP, "0-0", "MKSTREAM"), "OK")
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.executemany("INSERT INTO stock VALUES (?,?)", [("red", 7), ("blue", 7), ("green", 7)])
+        equal(accept(path, "first", "red", 2), "accepted")
+        equal(resolve(path, "first"), "RESERVED")
+        for sku in ("red", "blue", "green"):
+            equal(accept(path, sku, sku, 1), "accepted")
+        wake(cmd, "red")
+        held = receive(cmd, "worker")
+        # Simulate an incorrect historical import, without changing either stock balance.
+        db.execute("UPDATE receipt SET sku='blue' WHERE event_id='first'")
+        equal(held_skus(path), ["blue", "red"])
+        equal(unresolved(path, 1), ["first"])
+        equal(sweep(path, 1), [("green", "RESERVED")])
+        equal(state(db, "green"), (6, [("green", 1, "RESERVED")]))
+        rejected(RuntimeError, "reconcile", lambda: consume(cmd, path, "worker", held))
+        equal(pending(cmd), 1)
+        equal(state(db, "red"), (5, []))
+        equal(state(db, "blue"), (7, [("first", 2, "RESERVED")]))
+        equal(unresolved(path, 10), ["first", "red", "blue"])
+        equal(sweep(path, 1), [])  # No eligible work does not mean the audit is clear.
+        db.execute("UPDATE receipt SET sku='red', units=3 WHERE event_id='first'")
+        equal(held_skus(path), ["red"])
+        rejected(RuntimeError, "reconcile", lambda: resolve(path, "red"))
+        equal(pending(cmd), 1)
+        # Test repair only: first really debited red, as confirmed before fault injection.
+        db.execute("UPDATE receipt SET sku='red', units=2 WHERE event_id='first'")
+        equal(held_skus(path), [])
+        equal(sweep(path, 1), [("red", "RESERVED")])
+        equal(pending(cmd), 1)
+        equal(consume(cmd, path, "worker", held), ("RESERVED", 1))
+        equal(sweep(path, 1), [("blue", "RESERVED")])
+        equal(unresolved(path, 10), [])
+        equal(pending(cmd), 0)
+        equal(state(db, "red"), (4, [("first", 2, "RESERVED"), ("red", 1, "RESERVED")]))
+        equal(state(db, "blue"), (6, [("blue", 1, "RESERVED")]))
+        equal(state(db, "green"), (6, [("green", 1, "RESERVED")]))
+        db.execute("DELETE FROM intent WHERE event_id='first'")
+        equal(unresolved(path, 10), [])
+        equal(held_skus(path), ["red"])
+        rejected(RuntimeError, "reconcile", lambda: resolve(path, "red"))
+        print("PASS orphan: no open intents but red still held")
+        print("PASS mismatch: green=6, held red/blue, pending=1; repaired red=4 blue=6 green=6 pending=0")
+
+
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="valkey-trim-") as directory:
         root = Path(directory)
         run_case(root, sys.argv[1], sys.argv[2], exercise)
     equal(root.exists(), False)
     print(f"PASS SQLite {sqlite3.sqlite_version}: reopened 6 intents/6 receipts, removed test directory")
+    with TemporaryDirectory(prefix="valkey-mismatch-") as directory:
+        run_case(Path(directory), sys.argv[1], sys.argv[2], mismatch)

@@ -1237,7 +1237,7 @@ test ! -e "$lab_dir"
 
 ### 库存已扣，消息还没确认
 
-[预留消息未读即裁剪](../scenarios/checkout-stock-reservation.md#trim-reconciliation)时，库存端可先存申请，后按缺少的回执补扫。对照[待处理为零仍漏扣与发送前强停](../../labs/valkey-stream-stock-reclaim/README.md#trim-reconciliation)。
+[预留消息未读即裁剪](../scenarios/checkout-stock-reservation.md#trim-reconciliation)时，库存端可先存申请，后按缺少的回执补扫。对照[待处理为零仍漏扣与发送前强停](../../labs/valkey-stream-stock-reclaim/README.md#trim-reconciliation)。 回执不符时先[隔离两边货号](../scenarios/checkout-stock-reservation.md#held-skus)，再补其他商品。
 
 [异步库存预留接管](../scenarios/checkout-stock-reservation.md#worker-recovery)按预留号核对 SKU、数量和业务结果，再校验当前持有者。见 [Valkey Streams + SQLite 强停实测](../../labs/valkey-stream-stock-reclaim/README.md#worker-recovery)。
 
