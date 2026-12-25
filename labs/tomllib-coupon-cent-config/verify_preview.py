@@ -40,17 +40,39 @@ def verify(folder):
     preview = Preview(replace(v1))
     check(preview.quote(cart), (1, 28, False))
     check(preview.quote([("A", 14), ("A", 15)]), (1, 29, True))
+    one = (101, "A", 15)
+    check(preview.quote([one[1:]] * 2), (1, 30, True))
+    for repeated in (one, (101, "A", 14), (101, "B", 500)):
+        try:
+            preview.quote_cart([one, repeated])
+        except ValueError as exc:
+            check(str(exc), "duplicate cart line ID")
+        else:
+            raise AssertionError(repeated)
+    for invalid in (True, 0, -1, "101", None):
+        try:
+            preview.quote_cart([(invalid, "A", 29)])
+        except ValueError as exc:
+            check(str(exc), "invalid cart line ID")
+        else:
+            raise AssertionError(invalid)
+    check(preview.quote_cart([one]), (1, 15, False))
+    two = [one, (102, "A", 15)]
+    check(preview.quote_cart(two), (1, 30, True))
+    check(preview.quote_cart(reversed(two)), (1, 30, True))
+    print("same ID rejected; corrected 15/29 NO; distinct IDs and replay 30/29 YES")
+
     # Counterexample: a second read of scope after reload would add B to A.
     first_done, resume = Event(), Event()
 
     def lines():
-        yield cart[0]
+        yield (101, *cart[0])
         first_done.set()
         check(resume.wait(5), True)
-        yield cart[1]
+        yield (102, *cart[1])
 
     with ThreadPoolExecutor(max_workers=1) as pool:
-        ongoing = pool.submit(preview.quote, lines())
+        ongoing = pool.submit(preview.quote_cart, lines())
         try:
             check(first_done.wait(5), True)
             check(preview.reload(replace(v2)), True)

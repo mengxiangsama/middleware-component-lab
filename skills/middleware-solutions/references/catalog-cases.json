@@ -20583,5 +20583,33 @@
       "labs/mosquitto-warehouse-last-will/verify.py",
       "labs/mosquitto-warehouse-last-will/snapshot.py"
     ]
+  },
+  {
+    "question": "限品券预览重复购物车行导致误达标，怎么避免？",
+    "index_cues": [
+      "限品券预览重复购物车行导致误达标"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
+  },
+  {
+    "question": "同款同价两行算券门槛时要合并吗？",
+    "index_cues": [
+      "同款同价两行算券门槛"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_preview.py"
+    ]
   }
 ]

@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 限品券预览同一购物车行重复达标，或同价两行被去重 | [按行号验券](../../../docs/scenarios/coupon-scoped-threshold.md#cart-line-id) | 输入重复先重取购物车。行号都不同但适用范围变化时，查规则版本。 |
 | 扫码枪在遗嘱延迟内重连却已报离线，会话标志为零 | [会话先到期](../../../docs/scenarios/terminal-disconnect-status.md#early-expiry) | 结合 broker 到期记录判断。会话仍在却已发遗嘱，查同号慢重连。 |
 | 发货 CSV 父单被覆盖、漏整行或件数相同却串 SKU | [父单与发货明细](../../../docs/scenarios/shipment-file-import.md#csv-line-manifest) | 先确认是订单明细还是运单。每票一行按运单清单核对，合法零票还需独立封账。 |
 | 仓库手持机换连接后旧遗嘱覆盖新上线 | [按连接代次隔离主题](../../../docs/scenarios/terminal-disconnect-status.md#overlap) | 两个 Client ID 交接，监控能查到当前代次。同一 Client ID 短断见下行。 |

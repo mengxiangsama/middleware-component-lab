@@ -75,7 +75,22 @@ class Preview:
             self._rule = candidate
             return True
 
+    def quote_cart(self, selected_lines):
+        """Validate server-side (cart line ID, SPU, cents) before filtering by SPU."""
+        def checked_lines():
+            seen = set()
+            for line_id, spu, cents in selected_lines:
+                if type(line_id) is not int or line_id <= 0:
+                    raise ValueError("invalid cart line ID")
+                if line_id in seen:
+                    raise ValueError("duplicate cart line ID")
+                seen.add(line_id)
+                yield spu, cents
+
+        return self.quote(checked_lines())
+
     def quote(self, selected_lines):
+        """For rows already guaranteed unique by the caller."""
         with self._lock:
             rule = self._rule
         total = 0
