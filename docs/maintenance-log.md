@@ -8875,3 +8875,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.2、redis-py 5.2.1。两次回环验证六种非法版本与六种坏值，WATCH 和 Lua 到顶后均保留 2 件和原绝对期限。回归跨 SKU、同 SKU 冲突和换预留。未验真实库存、主从或集群。
 - Skill 格式与链接、72 场景及 1938 条用例通过。演练布尔版本与版本到顶，抽查库存回填和同日退款。未安装或调用客户端。
 - 三次启动的回环实例均已退出，隔离依赖、源码包和编译目录已清理。Docker 无法核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 06:30（北京时间，Mac）· 海外仓出库时间预检
+
+- [发货文件导入](scenarios/shipment-file-import.md#dispatch-zone)原示例固定北京时区。复用月台预约的时区校验，处理纽约仓发货回拨和跳时。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2b67484de5c6aa6864136e1d9abaf9ad129bf77f) · [命令与输出](../labs/openpyxl-warehouse-date-epoch/README.md#dispatch-zone)
+- macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。两次生成并读取 1900 和 1904 系统 XLSX，回拨时相同的钟表读数按两种偏移换算得 05:30 与 06:30 UTC。不存在、歧义未解、偏移矛盾均拒绝。回归北京仓和预约用例。偏移为测试数据，未接真实仓库或入库。
+- Skill 格式与链接、72 场景及 1940 条标注用例通过。演练出库时刻重复和跳时，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程退出，隔离依赖和临时工作簿已清理。Docker 未能核查，未使用。检出待远端确认后清理。
