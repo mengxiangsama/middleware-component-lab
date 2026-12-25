@@ -8840,3 +8840,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Tantivy 0.27.0。两次独立建索引，改名与重放后旧搜索器查标题 steel 仍为 1，新搜索器为 0，双字段为 2。原排序和高亮回归通过。只验单个 ASCII 字母数字词，未测中文分词或并发写入。
 - Skill 格式与本地链接、72 场景和 1928 条标注用例通过。演练描述误命中及旧搜索器，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，隔离依赖和临时索引已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 02:00（北京时间，Mac）· 游客查价收到两个档位
+
+- [列表报价](scenarios/box-list-price-view.md#quote-body)只解第一份对象或接受重复字段会误报零元。改为检查顶层键、档位和响应结尾，再共享结果。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a818346c7ec1bd099a03a9121d34f2e48652ee7a) · [命令与证据](../labs/go-singleflight-price/README.md#quote-body)
+- macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。回环 HTTP 六种异常原本都返回 0 分，修改后全部拒绝，重查得到 1050 分。全模块竞态检测十轮及 vet 通过。未对接生产鉴权或代理。
+- Skill 格式与本地链接、72 场景和 1930 条标注用例通过。演练双档位及多对象报价，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，本轮独立 Go 依赖和构建目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
