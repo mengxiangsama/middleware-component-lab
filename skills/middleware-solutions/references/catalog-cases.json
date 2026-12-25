@@ -21111,5 +21111,33 @@
       "labs/redis-cart-hold-identity/watch_edit.py",
       "labs/redis-cart-hold-identity/verify_watch.py"
     ]
+  },
+  {
+    "question": "纽约仓发货表回拨出现两个一点半，该记哪一个？",
+    "index_cues": [
+      "纽约仓发货表回拨出现两个一点半"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-warehouse-date-epoch/README.md",
+      "labs/openpyxl-warehouse-date-epoch/verify.py",
+      "labs/openpyxl-warehouse-date-epoch/verify_zones.py"
+    ]
+  },
+  {
+    "question": "海外仓出库时间落在跳过的一小时，要往后补吗？",
+    "index_cues": [
+      "海外仓出库时间落在跳过的一小时"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-warehouse-date-epoch/README.md",
+      "labs/openpyxl-warehouse-date-epoch/verify.py",
+      "labs/openpyxl-warehouse-date-epoch/verify_zones.py"
+    ]
   }
 ]

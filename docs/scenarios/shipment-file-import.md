@@ -411,3 +411,10 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 每个订单有多条明细时，要求合作方分别提供订单编号和明细编号。接收端在写入前调用 [reconcile](../../labs/python-csv-shipment-schema-gate/verify.py)，对照同批独立清单。缺少可信清单时只能检查文件结构，先暂存待核。每票一行的报表用[运单核对](#csv-manifest)，允许零票的完整快照另走[零票封账](#csv-zero-release)。
 
 运行 `python3 -B labs/python-csv-shipment-schema-gate/verify.py`。2026-12-25 CPython 3.13.7 实测，两个 SKU 对调、件数从 2+5 变成 3+4 均保持旧批，修正和换序重传均得到两行七件。[输入约定、输出与发布边界](../../labs/python-csv-shipment-schema-gate/README.md#line-check)
+
+<a id="dispatch-zone"></a>
+## 纽约仓出库表有两个凌晨一点半，怎样确认履约时间？
+
+固定北京仓沿用[整秒模板](#dispatch-seconds)。海外仓 XLSX 导入时先用 openpyxl 获取当地时间，再按仓库配置的时区校验。若有两个可能的 UTC 时刻，按该票出库凭据里的偏移选取，缺证据就待核。若时刻根本不存在，退回更正，不能擅自顺延。已有可信 UTC 原始事件时优先使用原始事件。
+
+[单元格校验](../../labs/openpyxl-warehouse-date-epoch/verify.py) · [跨仓示例](../../labs/openpyxl-warehouse-date-epoch/verify_zones.py) · [命令与证据](../../labs/openpyxl-warehouse-date-epoch/README.md#dispatch-zone)。2026-12-26，openpyxl 3.1.5 和 zoneinfo 实测两种日期系统的文件预检，未接真实仓库。
