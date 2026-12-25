@@ -20387,5 +20387,33 @@
       "labs/h2-refund-pending-line/Verify.java",
       "labs/h2-refund-pending-line/verify.sh"
     ]
+  },
+  {
+    "question": "仓库发来同一条库存 JSON，件数先写 7 又写 0，页面要显示售罄吗？",
+    "index_cues": [
+      "一条库存快照两个件数误售罄"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/jackson-stock-quantity-coercion/README.md",
+      "labs/jackson-stock-quantity-coercion/Verify.java",
+      "labs/jackson-stock-quantity-coercion/verify.sh"
+    ]
+  },
+  {
+    "question": "同一份库存消息里出现两个 SKU，最后一个正好是本店货号，能更新吗？",
+    "index_cues": [
+      "库存消息重复货号字段串货"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/jackson-stock-quantity-coercion/README.md",
+      "labs/jackson-stock-quantity-coercion/Verify.java",
+      "labs/jackson-stock-quantity-coercion/verify.sh"
+    ]
   }
 ]

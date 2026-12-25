@@ -24,6 +24,13 @@ sh labs/mysql-redis-stock-view/verify.sh
 
 **如果下架消息一直没到**：不能只防乱序，旧热键会继续显示可售。用[固定过期后回主库](../../labs/mysql-redis-stock-view/README.md#missed-delist)，Redis 命中与异步库存更新都不延期。真实 TTL 到期后，旧消息不建键，下一次回填才见到下架。此项不证明真实 Broker 无漏发或任何生产延迟上界，不能替代交易校验。
 
+<a id="stock-json"></a>
+## 一条库存消息里同时写了 7 件和 0 件，应该展示售罄吗？
+
+**拒绝整条快照，保留上次确认值并标记待核。** 在库存消费者接收原始 JSON 时，用独立 Jackson 解析器检测重复字段。若先转成普通 Map，重复信息可能已经丢失。只有单一货号匹配、数量合法的快照才进入后续版本检查。单独的整数 0 可以表示售罄。上次确认值仅供展示，下单仍查权威库存。
+
+[接入与实测](../../labs/jackson-stock-quantity-coercion/README.md#stock-json) · [解析及断言](../../labs/jackson-stock-quantity-coercion/Verify.java) · [执行脚本](../../labs/jackson-stock-quantity-coercion/verify.sh)。2026-12-25 本机 Jackson 3.3.0 验证坏输入保留 7 件，随后合法 0 件生效。两条各自合法的消息乱序仍按本页版本方案处理。本例未接消息队列或展示缓存。
+
 <a id="sqlite-stock-switch"></a>
 ## 门店库存快照已经换库，看板仍显示旧数
 

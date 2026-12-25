@@ -8,7 +8,7 @@
 
 ## Jackson 3
 
-库存数量必须是整数时，运行 [Jackson 严格数量](../../labs/jackson-stock-quantity-coercion/README.md)，区分默认数字强制转换、业务拒绝及有效的零件。
+库存数量必须是整数时，运行 [Jackson 严格数量](../../labs/jackson-stock-quantity-coercion/README.md)，区分默认数字强制转换、业务拒绝及合法的零库存。同一快照给出两个件数或货号时，先看[库存展示与错误售罄](../scenarios/stock-display-out-of-order.md#stock-json)。
 
 旧新两个 JSON 名称若写入同一运单字段，应先核对精确字符串，再绑定业务对象。运行 [Jackson 3 发货 ID 双写校验](../../labs/jackson-shipment-alias-conflict/README.md)，反转冲突顺序并区分完全相同的重复键。
 

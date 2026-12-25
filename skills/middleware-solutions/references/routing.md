@@ -13,6 +13,7 @@
 | 类目同名祖先换挂、空编号冒充父节点、移回后旧预览仍可确认 | [目录审计及叶子版本](../../../docs/scenarios/catalog-category-approval.md#ancestor-release) | 核对完整目录、祖先编号链和确认时的目标版本。单独检查草稿快照无法判断已经发布的目录变更。 |
 | 整片类目漏传、下线或叶子变父级，商品已挂入 | [类目发布与商品迁移](../../../docs/scenarios/catalog-category-approval.md#category-retirement) | 核对独立批准的全量目录和受影响的在售商品。先问目录和商品是否同一库。SQLite 文件实测无法证明 MySQL 或外部搜索同步。 |
 | 商品类目建议测试全对，标题只换大小写，或加了礼装还是满分 | [类目样本跨组同名](../../../docs/scenarios/catalog-category-approval.md#title-leakage) | 先确认要测新品还是回购老款。按族号和归一化标题排查，近似同款另核实。若问改名后能否确认旧建议，查[预览版本](../../../docs/scenarios/catalog-category-approval.md)。 |
+| 一条库存 JSON 含两个件数、重复货号或整条 null | [入库前拒绝歧义快照](../../../docs/scenarios/stock-display-out-of-order.md#stock-json) | 同一个对象重复字段先检查原文。多条合法消息先后抵达要查业务版本，不能靠字段校验排序。 |
 | 库存看板软链接切库不刷新，目标缺失或缺表 | [本地快照切换](../../../docs/scenarios/stock-display-out-of-order.md#sqlite-stock-switch) | 新文件要重建读连接，原文件提交再查游标。 |
 | 门店导出盘点表期间，补货已提交但本机库存看板不变 | [专用读连接](../../../docs/scenarios/stock-display-out-of-order.md#sqlite-reader) | 查未读完的游标和连接复用。跨设备事件乱序另查业务版本。 |
 | 库存应答无数量、货号错配，或第一次超时后零库存晚到 | [Core NATS 应答核对](../../../docs/scenarios/inventory-read-availability.md#stock-reply) | 先查请求地址和响应字段。若是旧库存事件覆盖已下架状态，另查事件版本。 |
