@@ -8784,3 +8784,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、SQLite JDBC 3.50.3.0 与 SQLite 3.50.3 两次文件库联调。独立连接持写锁，连续两次冲突后 Future 异常结束，保持 OPEN/9。重新登记后首次遇锁，释放后关单一次，再扫为空，重开 CLOSED/10。原改期、回滚和执行器回归通过。未验进程自动拉起、多单与外部告警。
 - Skill 格式、链接、72 场景和 1912 条标注用例通过。演练补扫停止与释放锁后重试，抽查运费撤档和退款。未安装或调用客户端。
 - 测试进程已退出，本轮临时 JAR、数据库和测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-25 21:00（北京时间，Mac）· 定向发券人数不变却换了会员
+
+- [定向券候选](scenarios/coupon-claim-quota.md#approved-members)原入口能拒绝坏行，但不能发现整行遗漏或等量换人。新增可选的独立批准名单核对，成功前不输出任何会员号。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/99bd01cd74bd566b9bc9ec41c615b547ae78844d) · [命令与证据](../labs/roaring-bitmap-coupon-audience/README.md#approved-members)
+- macOS 26.5 arm64、OpenJDK 25、RoaringBitmap 1.6.29，JUnit Console 1.12.2 两次运行模块 4 项测试通过。命令行错人时没有候选输出，纠正后按无符号顺序得到 12 和 18446744073709551615。另验整行遗漏、额外候选、重复批准、空集合及换序重算。未联调审批与真实发券。
+- Skill 格式、链接、72 场景和 1914 条标注用例通过。演练同数换人与候选漏行，抽查运费撤档和同日退款。未安装或调用客户端。
+- 进程已退出，测试清单、临时 JAR 和编译产物已清理。Docker 未能核查，未使用。检出待远端确认后回收。
