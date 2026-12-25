@@ -8868,3 +8868,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两次执行差异断言及整套 verify.sh 通过。验出等量互换、跨月移出、作废后消失、新增并列及旧版重读。仅本地合成数据，未接审批或 BI。
 - Skill 格式与链接检查、72 场景和 1936 条标注用例通过。演练人数不变和十二月移出，抽查库存回填与同日退款。未安装或调用客户端。
 - 进程已退出，测试库、隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 06:00（北京时间，Mac）· 限时购物车改量版本校验
+
+- [购物车改量](scenarios/cart-hold-quantity.md#revision-limit)原 WATCH 示例把布尔 True 认成 1，实测把 1 件改成 9 件。修复请求及存量检查，按同目录 Lua 的上限停止改量。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d6bb2c49d51916327335fd5c6c59a4f51f3e027f) · [运行与输出](../labs/redis-cart-hold-identity/README.md#revision-limit)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.2、redis-py 5.2.1。两次回环验证六种非法版本与六种坏值，WATCH 和 Lua 到顶后均保留 2 件和原绝对期限。回归跨 SKU、同 SKU 冲突和换预留。未验真实库存、主从或集群。
+- Skill 格式与链接、72 场景及 1938 条用例通过。演练布尔版本与版本到顶，抽查库存回填和同日退款。未安装或调用客户端。
+- 三次启动的回环实例均已退出，隔离依赖、源码包和编译目录已清理。Docker 无法核查，未使用。检出待远端确认后清理。
