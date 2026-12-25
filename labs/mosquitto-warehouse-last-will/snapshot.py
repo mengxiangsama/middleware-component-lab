@@ -50,6 +50,38 @@ def compare(port, read_logs):
             with observe(port, topic, "late-" + case) as late:
                 expect(take(late, case), (topic, expected, 1, True), "late snapshot")
                 print(f"{case} live={state.decode()} late={expected.decode()} retain=1")
+    overlap(port, separate=False)
+    overlap(port, separate=True)
+
+
+def overlap(port, *, separate):
+    """The control plane has assigned generation 2 to the replacement connection."""
+    case = "scoped" if separate else "shared"
+    root = f"warehouse/terminals/{case}"
+    previous = f"{root}/1/status" if separate else f"{root}/status"
+    current = f"{root}/2/status" if separate else previous
+    old, old_session = terminal(case + "-1", previous, retain=True)
+    new, new_session = terminal(case + "-2", current, retain=True)
+
+    with observe(port, root + "/#", case + "-audit") as audit:
+        with connected(old, port, old_session), connected(new, port, new_session):
+            publish(old, previous, b"online", retain=True)
+            expect(take(audit, case), (previous, b"online", 1, False), "old online")
+            publish(new, current, b"online", retain=True)
+            expect(take(audit, case), (current, b"online", 1, False), "replacement online")
+            # Old socket loss is detected only after the replacement is active.
+            old.socket().shutdown(socket.SHUT_RDWR)
+            expect(take(audit, case), (previous, b"offline-unexpected", 1, False), "old Will")
+            expect(new.is_connected(), True, "replacement still connected")
+            with observe(port, current, case + "-late") as late:
+                expected = b"online" if separate else b"offline-unexpected"
+                expect(take(late, case), (current, expected, 1, True), "after old Will")
+                new.socket().shutdown(socket.SHUT_RDWR)
+                expect(take(late, case), (current, b"offline-unexpected", 1, False), "current Will")
+            with observe(port, current, case + "-restart") as restart:
+                expect(take(restart, case), (current, b"offline-unexpected", 1, True), "final snapshot")
+            print(f"{case} replacement=connected after-old-will={expected.decode()} "
+                  "after-current-loss=offline-unexpected")
 
 
 if __name__ == "__main__":

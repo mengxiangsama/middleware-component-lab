@@ -70,3 +70,26 @@ planned-stop live=maintenance late=maintenance retain=1
 第一行是错误配置对照。实时监控已经收到离线，旧的保留值却仍是在线。第二行验证遗嘱替换快照，第三行验证正常下线的维护快照。原脚本也复跑通过。测试主动关闭 TCP，不测网络黑洞、重连竞争、broker 重启或实际硬件。
 
 [服务端](https://github.com/eclipse-mosquitto/mosquitto/releases/tag/v2.0.22) · [保留消息](https://mosquitto.org/man/mqtt-7.html) · [遗嘱接口](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html) · [客户端示例](https://raw.githubusercontent.com/eclipse-paho/paho.mqtt.python/v2.1.0/examples/client_sub.py)
+
+<a id="overlap"></a>
+
+## 新连接仍在线，为什么旧连接的遗嘱会让大屏报离线？
+
+**推荐按连接代次隔离保留消息。** 两个进程交接同一把扫码枪时，旧 TCP 连接可能在新连接上线后才断。共享主题只保留最后一次写入，迟到的旧遗嘱会覆盖新上线。若终端只能使用固定主题，先保证旧连接及其遗嘱已处理完再切换，或由权威服务核实后生成独立快照。[场景与取舍](../../docs/scenarios/terminal-disconnect-status.md#overlap)
+
+1. 连接管理端分配不复用的代次及不同 Client ID。终端用 [terminal](verify.py) 在连接前向 `warehouse/terminals/<id>/<代次>/status` 登记保留遗嘱，连接后在同一主题发布保留的 online。示例用 MQTT 5、QoS 1、遗嘱延迟 1 秒、会话期限 60 秒。
+2. 监控从权威记录读取当前代次，按 [overlap](snapshot.py) 只读当前主题。通配订阅仅作实验观察。实际切换时按代次过滤旧订阅中排队的回调，同一代次同状态重复投递不重复派单。查不到代次或快照就标未知并重查，不回退到旧代次。终端权限应限制在本代主题。
+3. 代价是额外的登记和历史主题清理。确认旧会话及遗嘱都已结束后才能清理旧保留值。已有连接绝不复用新代次。没有可信登记时，不能凭收到的先后顺序确定当前连接。
+
+采用上方独立环境和依赖，从仓库根执行。检查最后两行。
+
+```sh
+python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
+```
+
+```text
+shared replacement=connected after-old-will=offline-unexpected after-current-loss=offline-unexpected
+scoped replacement=connected after-old-will=online after-current-loss=offline-unexpected
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Paho MQTT 2.1.0、本机源码构建 Mosquitto 2.0.22。两次运行都先观察新上线，再关闭旧连接的 TCP，等旧遗嘱实际到达后才新订阅。第 2 代仍连接时，共享主题回放离线，分代主题回放在线。第 2 代也断开后，实时及再次新订阅均收到离线。原维护和异常断开用例通过。仅测不同 Client ID、预设代次、单节点回环连接。未测自动分配、授权、派单、旧主题清理、同 ID 恢复或重启持久化。[Mosquitto 遗嘱延迟实现](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/will_delay.c)

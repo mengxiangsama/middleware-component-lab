@@ -20443,5 +20443,33 @@
       "labs/valkey-stream-stock-reclaim/intents.py",
       "labs/valkey-stream-stock-reclaim/verify_trim.py"
     ]
+  },
+  {
+    "question": "仓库手持机换了连接，新会话明明在线，旧连接的离线遗嘱为什么让新大屏报离线？",
+    "index_cues": [
+      "仓库终端旧遗嘱覆盖新连接在线"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/snapshot.py",
+      "labs/mosquitto-warehouse-last-will/verify.py"
+    ]
+  },
+  {
+    "question": "扫码枪两条连接交接，怎样既挡住旧连接的遗嘱又能发现新连接掉线？",
+    "index_cues": [
+      "扫码枪换连接后识别当前代次断线"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/snapshot.py",
+      "labs/mosquitto-warehouse-last-will/verify.py"
+    ]
   }
 ]
