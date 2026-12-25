@@ -81,7 +81,7 @@ planned-stop live=maintenance late=maintenance retain=1
 2. 监控从权威记录读取当前代次，按 [overlap](snapshot.py) 只读当前主题。通配订阅仅作实验观察。实际切换时按代次过滤旧订阅中排队的回调，同一代次同状态重复投递不重复派单。查不到代次或快照就标未知并重查，不回退到旧代次。终端权限应限制在本代主题。
 3. 代价是额外的登记和历史主题清理。确认旧会话及遗嘱都已结束后才能清理旧保留值。已有连接绝不复用新代次。没有可信登记时，不能凭收到的先后顺序确定当前连接。
 
-采用上方独立环境和依赖，从仓库根执行。检查最后两行。
+采用上方独立环境和依赖，从仓库根执行。检查 shared 和 scoped 两行。
 
 ```sh
 python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
@@ -104,7 +104,7 @@ scoped replacement=connected after-old-will=online after-current-loss=offline-un
 2. 在 [resume](snapshot.py) 重新发布保留的 online 并等待确认。实际服务需要限次退避重连，按设备和状态变更去重。若旧遗嘱已送达，用恢复事件结束离线告警，保留中断历史。
 3. 快组在 broker 记录旧 TCP 关闭后、3 秒遗嘱延迟内恢复。等 5 秒再发一条不保留的测试标记，核对实时订阅在标记前没有收到离线，再用新订阅核对保留值。慢组设置 1 秒延迟，等实际收到离线后才恢复。两组再次关闭新连接的 TCP，核对实时通知和迟到快照都变成离线。
 
-使用上方依赖及独立环境，从仓库根运行，检查最后两行。快组未赶上窗口时断言会失败，先查本机负载和连接时序。
+使用上方依赖及独立环境，从仓库根运行，检查 resume-fast 和 resume-late 两行。快组未赶上窗口时断言会失败，先查本机负载和连接时序。
 
 ```sh
 python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
@@ -115,4 +115,25 @@ resume-fast session-present=1 old-will=0 snapshot=online next-loss=offline
 resume-late session-present=1 old-will=1 snapshot=online next-loss=offline
 ```
 
-2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0，两次独立回环联调结果一致。原维护、保留快照和不同 ID 交接回归通过。只测主动关闭 TCP、手动重连和单节点运行期间的通知。未验真实网络黑洞、会话提前到期、自动重连、重启持久化和外部派单。[连接处理源码](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/handle_connect.c) · [Paho 连接参数](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html)
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0，两次独立回环联调结果一致。原维护、保留快照和不同 ID 交接回归通过。只测主动关闭 TCP、手动重连和单节点运行期间的通知。会话提前到期见下节。未验真实网络黑洞、自动重连、重启持久化和外部派单。[连接处理源码](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/handle_connect.c) · [Paho 连接参数](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html)
+
+<a id="early-expiry"></a>
+## 设置了 10 秒延迟，为什么不到 10 秒就通知离线？
+
+[扫码枪离线监控](../../docs/scenarios/terminal-disconnect-status.md#early-expiry)需要短断缓冲时，同时检查会话期限和遗嘱延迟。会话先结束也会触发遗嘱。保留会话更久会占用 broker 资源，按可容忍的离线发现时间设定窗口。
+
+在 [terminal](verify.py) 将旧连接的 `expiry` 设为 1 秒，`delay` 设为 10 秒。[expired_session](snapshot.py) 关闭 TCP 后，实时订阅先收到离线，迟到订阅读到保留的离线。用同一 Client ID、`clean_start=False` 在 10 秒内完成连接，确认会话标志为零，并核实 broker 的到期日志。重新上报 online 后，实时订阅和新的订阅都看到在线。
+
+沿用上方独立环境，在仓库根运行并检查最后一行。
+
+```sh
+python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
+```
+
+```text
+expired-session early-will=1 retained=offline reconnect-before-delay=1 session-present=0 refreshed=online
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0，两次独立回环联调通过。时间从主动关闭 TCP 前起算，只断言先后关系。实验依赖该版本的到期日志文本。生产重连应退避，重新登记遗嘱，按代次去重并用新上线结束旧告警。未验证业务订阅重建、告警系统、断网探测耗时和 broker 重启。
+
+[官方会话清理实现](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.0.22/src/session_expiry.c) · [到期测试](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.0.22/test/broker/07-will-delay-session-expiry.py) · [MQTT 手册](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.0.22/man/mqtt.7.xml)

@@ -20555,5 +20555,33 @@
       "labs/python-csv-shipment-schema-gate/README.md",
       "labs/python-csv-shipment-schema-gate/verify.py"
     ]
+  },
+  {
+    "question": "扫码枪遗嘱延迟没到就报离线，同号重连怎么查？",
+    "index_cues": [
+      "扫码枪遗嘱延迟没到就报离线"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/verify.py",
+      "labs/mosquitto-warehouse-last-will/snapshot.py"
+    ]
+  },
+  {
+    "question": "终端同号重连会话标志为零，如何恢复监控？",
+    "index_cues": [
+      "终端同号重连会话标志为零"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/verify.py",
+      "labs/mosquitto-warehouse-last-will/snapshot.py"
+    ]
   }
 ]

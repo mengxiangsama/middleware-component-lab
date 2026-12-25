@@ -23,6 +23,13 @@
 
 [接入、运行和两组输出](../../labs/mosquitto-warehouse-last-will/README.md#resume) · [重连验证](../../labs/mosquitto-warehouse-last-will/snapshot.py)。2026-12-25，Mosquitto 2.0.22 与 Paho 2.1.0。两组都恢复了原会话，只有快组未见旧遗嘱。两组再次异常断开都收到新遗嘱。未实测真实派单和 broker 重启。
 
+<a id="early-expiry"></a>
+## 遗嘱延迟还没到，扫码枪怎么已经报离线？
+
+先看 broker 是否已结束旧会话。要容忍短断，让会话期限长于遗嘱延迟，并给重连留余量。若必须快速释放会话，就要接受可能提前发出离线通知。与[会话仍在的重连](#resume)对照，标志为零时按新会话重建所需订阅、重新发布保留上线并核对快照。仅凭标志不能断定到期原因。
+
+2026-12-25，Mosquitto 2.0.22 与 Paho 2.1.0 联调。会话期限 1 秒，遗嘱延迟 10 秒。同号在延迟内重连，旧遗嘱已经送达，新会话上线后大屏快照恢复。[连接配置](../../labs/mosquitto-warehouse-last-will/verify.py) · [断线与恢复断言](../../labs/mosquitto-warehouse-last-will/snapshot.py) · [命令、证据与限制](../../labs/mosquitto-warehouse-last-will/README.md#early-expiry)
+
 <a id="overlap"></a>
 
 ## 新终端已经上线，旧连接掉线却让大屏报离线

@@ -55,6 +55,7 @@ def compare(port, read_logs):
     overlap(port, separate=True)
     resume(port, read_logs, fast=True)
     resume(port, read_logs, fast=False)
+    expired_session(port, read_logs)
 
 
 def overlap(port, *, separate):
@@ -120,6 +121,33 @@ def resume(port, read_logs, *, fast):
         with observe(port, topic, name + "-final") as final:
             expect(take(final, name), (topic, b"offline-unexpected", 1, True), "final status")
         print(f"{name} session-present=1 old-will={int(not fast)} snapshot=online next-loss=offline")
+
+
+def expired_session(port, read_logs):
+    name = "expired-session"
+    topic = f"warehouse/terminals/{name}/status"
+    delay = 10
+    with observe(port, topic, name + "-live") as live:
+        old, session = terminal(name, topic, retain=True, delay=delay, expiry=1)
+        with connected(old, port, session, expected_session=False):
+            publish(old, topic, b"online", retain=True)
+            expect(take(live, name), (topic, b"online", 1, False), "initial status")
+            start = time.monotonic()
+            old.socket().shutdown(socket.SHUT_RDWR)
+        expect(take(live, name), (topic, b"offline-unexpected", 1, False), "early Will")
+        with observe(port, topic, name + "-late") as late:
+            expect(take(late, name), (topic, b"offline-unexpected", 1, True), "expired snapshot")
+        new, session = terminal(name, topic, retain=True)
+        with connected(new, port, session, clean_start=False, expected_session=False):
+            expect(time.monotonic() - start < delay, True, "new session before Will deadline")
+            wait_for(lambda: f"Expiring client {name} due to timeout." in read_logs(),
+                     "broker session expiry")
+            publish(new, topic, b"online", retain=True)
+            expect(take(live, name), (topic, b"online", 1, False), "fresh session online")
+            with observe(port, topic, name + "-final") as final:
+                expect(take(final, name), (topic, b"online", 1, True), "fresh snapshot")
+        print("expired-session early-will=1 retained=offline reconnect-before-delay=1 "
+              "session-present=0 refreshed=online")
 
 
 if __name__ == "__main__":

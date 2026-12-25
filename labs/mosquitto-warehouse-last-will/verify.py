@@ -43,13 +43,13 @@ def connected(client, port, properties=None, *, clean_start=True, expected_sessi
         client.loop_stop()
 
 
-def terminal(client_id, topic, *, retain=False, delay=DELAY_SECONDS):
+def terminal(client_id, topic, *, retain=False, delay=DELAY_SECONDS, expiry=60):
     client = new_client(client_id)
     will = Properties(PacketTypes.WILLMESSAGE)
     will.WillDelayInterval = delay
     client.will_set(topic, b"offline-unexpected", qos=1, retain=retain, properties=will)
     session = Properties(PacketTypes.CONNECT)
-    session.SessionExpiryInterval = 60
+    session.SessionExpiryInterval = expiry
     return client, session
 
 
