@@ -8791,3 +8791,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、RoaringBitmap 1.6.29，JUnit Console 1.12.2 两次运行模块 4 项测试通过。命令行错人时没有候选输出，纠正后按无符号顺序得到 12 和 18446744073709551615。另验整行遗漏、额外候选、重复批准、空集合及换序重算。未联调审批与真实发券。
 - Skill 格式、链接、72 场景和 1914 条标注用例通过。演练同数换人与候选漏行，抽查运费撤档和同日退款。未安装或调用客户端。
 - 进程已退出，测试清单、临时 JAR 和编译产物已清理。Docker 未能核查，未使用。检出待远端确认后回收。
+
+## 2026-12-25 21:30（北京时间，Mac）· 商品页库存失效后两个任务同时回填
+
+- [库存展示](scenarios/stock-display-out-of-order.md#refill-race)原示例停在 NOT_FOUND。本轮验证回填被拒时直接读回胜者，并说明旧快照先占空键的风险。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3640bd696fff7ba69a721680aa543be197adb315) · [运行与证据](../labs/memcached-cas-stock/README.md#refill-race)
+- macOS 26.5 arm64、Python 3.13.7、Memcached 1.6.46，双连接固定顺序，两次启动均通过原 CAS 回归和两种回填顺序。8 先写时旧令牌被拒，9 先写时仍为 9，停止竞争后删除并重载恢复至 8。未联调 MySQL 或验证并发删除。
+- Skill 格式与本地链接、72 场景和 1916 条标注用例通过。演练慢回填被拒和旧值先写，抽查运费撤档及同日退款。未安装或调用客户端。
+- 已确认本轮进程退出，套接字、下载包及编译目录已清理。Docker 未能核查，未使用。一次性检出待远端确认后清理。
