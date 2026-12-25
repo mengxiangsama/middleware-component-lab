@@ -8721,3 +8721,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0 两次回环联调。3 秒延迟内恢复未见旧遗嘱，先收到遗嘱再恢复时上线快照更新，两组再次异常断开均收到新遗嘱。维护、快照和不同 ID 交接回归通过。未验网络黑洞、自动重连、外部派单或重启持久化。
 - Skill 格式、链接、72 场景与 1894 条标注用例通过。演练短断抑制和会话恢复前已发遗嘱，抽查撤档和退款统计。未安装或调用客户端。
 - 本轮 broker 均退出，源码包、编译产物与隔离依赖已清理。Docker 未能核查，未使用。检出待远端确认后回收。
+
+## 2026-12-25 12:00（北京时间，Mac）· 售后终端恢复完整旧价库后能否开单
+
+- [离线退货计价](scenarios/catalog-sku-price-publication.md#restored-quote)原有导入检查无法识别指针和明细一起回退。增加读事务内按独立批准版及逐项金额核对的入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7e6e3e0950b023be94d8b4b6e24548e3e9adcfb8) · [命令与证据](../labs/lmdb-warehouse-price-generation/README.md#restored-quote)
+- macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36 两次实测。打开 v9 真实备份，金额与 v14 相同仍拒绝，补发重开后通过。缺批准、同版错价、超前版本和缺行均停用。原双写竞争、缺指针和快照回归通过。批准清单为固定双货号测试输入，未接审批服务或中心退款。
+- Skill 格式、链接、72 场景与 1896 条标注用例通过。演练整库回退与超前版本，抽查撤档和退款统计。未安装或调用客户端。
+- 临时源码、编译产物、测试库及备份已清理，进程退出。Docker 未能核查，未使用。检出待远端确认后回收。
