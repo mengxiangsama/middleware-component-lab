@@ -21001,5 +21001,33 @@
       "labs/go-singleflight-price/price.go",
       "labs/go-singleflight-price/response_test.go"
     ]
+  },
+  {
+    "question": "仓库一票实收零元另一票金额未填，能报零吗？",
+    "index_cues": [
+      "仓库一票实收零元另一票金额未填"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/pandas-warehouse-coverage/README.md",
+      "labs/pandas-warehouse-coverage/coverage_report.py",
+      "labs/pandas-warehouse-coverage/verify.py"
+    ]
+  },
+  {
+    "question": "对账表有钱却没有仓号，能发布其他仓的实收吗？",
+    "index_cues": [
+      "对账表有钱却没有仓号"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/pandas-warehouse-coverage/README.md",
+      "labs/pandas-warehouse-coverage/coverage_report.py",
+      "labs/pandas-warehouse-coverage/verify.py"
+    ]
   }
 ]

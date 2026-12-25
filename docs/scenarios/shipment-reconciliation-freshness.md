@@ -281,3 +281,10 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 常驻发货进程可被直接抓取时，给看板接入[积压规则](../../labs/prometheus-warehouse-missing-metric/rules.yml)。独立名单确定预期仓库和进程，Prometheus 仅对唯一、有限、非负整数的深度显示数量。缺失和无效都显示未知，分开排查。只关心完全停报时可沿用缺失告警，代价是无法发现值异常。批任务退出后保留的旧零值仍需按上面的业务成功时间检查。
 
 2026-12-25，Prometheus 3.16.0 对本机两个合成端点实际抓取，验证重复零、异常值、停报与恢复，未接真实队列或通知渠道。[回环实验](../../labs/prometheus-warehouse-missing-metric/verify_live.py) · [命令与结果](../../labs/prometheus-warehouse-missing-metric/README.md#queue-depth)
+
+<a id="fee-coverage"></a>
+## 一票零元、一票金额没填，仓库实收能报零吗？
+
+不能。对已核对票号的单批明细，在看板输出前用 [pandas 分仓汇总](../../labs/pandas-warehouse-coverage/coverage_report.py) 比较行数和已知金额数。整仓实收只读 fee_cents。部分缺值时保留已知小计供排查，未知和未上报分别标记。若有票据缺仓号，先暂停整批正式金额展示。若缺的是班次回执，改查[班表与补做](#shift-recovery)。金额齐全也不能证明数据新鲜。
+
+2026-12-26，pandas 2.2.3 实测，西仓已知小计 0、正式金额为空，补齐后为 125 分，倒序重算相同。[命令与覆盖范围](../../labs/pandas-warehouse-coverage/README.md#fee-coverage) · [业务断言](../../labs/pandas-warehouse-coverage/verify.py)。仅验证内存汇总，未接真实报表。
