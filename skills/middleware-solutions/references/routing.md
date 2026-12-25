@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 订单改期后旧回调仍在跑，或库存归还失败 | [按截止版本关单与补扫](../../../docs/scenarios/order-unpaid-timeout.md#revised-deadline) | 同一订单更新期限，查版本和到期条件。确有扣款却已关闭需另查渠道和退款。 |
 | 跨仓发货扫码同刻漏票，或截止前最后一笔没导出 | [按扫码瞬间和事件号续页](../../../docs/scenarios/shipment-header-pagination.md#scan-cutoff) | 每行一次扫码，先查时间精度、偏移和排序键。按发货主单分页另查先分页再展开。 |
 | 七日买家次日复核变零，跨日退款时间与账日冲突 | [跨日成功退款时间](../../../docs/scenarios/daily-sales-day-boundary.md#cross-day-clock) | 先固定付款窗口，核对退款观察截止日。注册批次收入另查 LTV。 |
 | 商品调价后搜不到标题，或价格排序和筛选矛盾 | [Lucene 整份文档替换](../../../docs/scenarios/product-title-search.md#price-document) | 先核对同一搜索视图内的词项和价格字段。仅跨页重复另查读者快照。 |

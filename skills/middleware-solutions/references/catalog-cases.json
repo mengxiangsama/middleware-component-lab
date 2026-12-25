@@ -20693,5 +20693,33 @@
       "labs/h2-warehouse-scan-offset/Verify.java",
       "labs/h2-warehouse-scan-offset/verify.sh"
     ]
+  },
+  {
+    "question": "订单延期后旧定时器还在跑，怎么防止提前关单？",
+    "index_cues": [
+      "订单延期后旧定时器还在跑"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/jdk-scheduler-replace-timeout/README.md",
+      "labs/jdk-scheduler-replace-timeout/RevisedDeadline.java",
+      "labs/jdk-scheduler-replace-timeout/verify-revision.sh"
+    ]
+  },
+  {
+    "question": "改期关单库存归还失败如何补扫？",
+    "index_cues": [
+      "改期关单库存归还失败"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/jdk-scheduler-replace-timeout/README.md",
+      "labs/jdk-scheduler-replace-timeout/RevisedDeadline.java",
+      "labs/jdk-scheduler-replace-timeout/verify-revision.sh"
+    ]
   }
 ]

@@ -13,6 +13,7 @@
 | 定时扫描 + MySQL / InnoDB 条件关单（推荐用于 MySQL 同库） | 扫描器找候选，关单事务重查条件；多 SKU 归还和关单同进退 | [MySQL 实测](../../labs/mysql-order-timeout/README.md)：8.0.46 真实行锁、多 SKU 回滚及 [8.4.13 已关但未释放的核查](#mysql-closed-holds)；另有 [有界分页补扫](../../labs/mysql-order-timeout/README.md#补扫遇到坏订单不要让同批后面的单一起卡住)，用[本机固定延迟执行器](../../labs/mysql-order-timeout/bounded_scan.py)验证坏单隔离 |
 | Quartz JDBC 集群 + MySQL 条件关单 | 已有共享调度库，希望执行者退出时由在线节点接手。仍需独立补扫和幂等事务 | [双 JVM 接管与未请求恢复的对照](#quartz-peer-recovery)，含提交边界和接管前付款 |
 | 定时扫描 + PostgreSQL 条件关单 | 不依赖消息系统；有重扫能力，延迟与扫描间隔、批量和积压有关 | [PostgreSQL 实测](../../labs/postgres-order-timeout-close/README.md)：已跑扫描 SQL 和本地事务，另测[整页库存锁超时后的续扫](#pg-shared-stock)、[多商品整单回滚](#pg-multi-sku)、[逆序死锁后有限重试](#pg-deadlock)和[原预留凭据核对与补缺](#pg-hold-receipt)。未接调度器 |
+| JDK 定时检查 + SQLite 文件库 | 单机订单改期，定时器只触发，库内条件关单。须另行安排补扫 | [旧回调、库存失败回滚和补扫](#revised-deadline) |
 | JDK 进程内定时检查 | 单实例预览、可丢本机定时器的场景；重启丢本机待执行任务，不能单独作商城可靠关单 | [JDK 实测](../../labs/jdk-scheduler-replace-timeout/README.md)：实际执行器队列与取消，同进程内订单状态夹具，不是数据库验证 |
 | JetStream 一次排程 + MySQL 扫描兜底 | 已有 NATS 且希望接近到期触发；Broker 定时唤醒，独立补扫处理漏发、迟到和停机，共用同一关单事务 | [真实 NATS + MySQL 联调](../../labs/nats-mysql-order-timeout/README.md)：到期、重投、漏发、停机后迟到唤醒 |
 | RocketMQ DELAY + MySQL 扫描兜底 | 已有 RocketMQ；消费者负责及时唤醒，未发送的订单由扫描补扫。先复用同一幂等关单事务 | [真实 RocketMQ + MySQL 联调](../../labs/rocketmq-mysql-order-timeout/README.md)：到期、重投、重复、漏发；非云 ONS 或 Broker 宕机测试 |
@@ -264,3 +265,10 @@ MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变
 两个失败原因要分开。补扫先读有上限的候选；在每个短事务里按订单主键跳过已有行锁，并复核到期和退避。被跳过的单不记失败，下轮再找；已确认预留缺行的单回退业务写入并持久化退避，正常单继续完成。单 worker 可用[单独退避](#一张坏单反复失败按批扫描总卡在开头)；只想绕过占锁且数据可信，使用[快速领取](#mysql-parallel-close)。
 
 [接入与命令](../../labs/mysql-order-timeout/README.md#parallel-retry) · [组合断言](../../labs/mysql-order-timeout/parallel_retry.py) · [事务](../../labs/mysql-order-timeout/retry_scan.py) · [启动](../../labs/mysql-order-timeout/verify.sh)。真实 MySQL 8.0.46：锁住的 1 没失败标，异常 2 进入退避，3 关单还库存；锁释放后 1 可关，核准修复后 2 只还一次。未接外部支付和调度服务。
+
+<a id="revised-deadline"></a>
+## 延长支付期限后，旧回调已经开始怎么办？
+
+先在同一订单上递增截止版本并提交新期限，再替换本机定时器。回调携带登记时的版本。即使取消成功，仍须在数据库同时核对待支付、版本一致、当前已到期。只在更新成功时归还库存，失败则整笔回滚。补扫使用库里的当前版本。需要跨实例调度时，比较上方持久化调度和消息方案。
+
+[Java 与 SQLite 联调](../../labs/jdk-scheduler-replace-timeout/RevisedDeadline.java) · [脚本](../../labs/jdk-scheduler-replace-timeout/verify-revision.sh) · [命令与证据](../../labs/jdk-scheduler-replace-timeout/README.md#revised-deadline)。2026-12-25，OpenJDK 25 与 SQLite 3.50.3 单机实测，延期后未关单，归还库存失败后补扫成功，重开库仍只归还一次。没有接入外部支付。
