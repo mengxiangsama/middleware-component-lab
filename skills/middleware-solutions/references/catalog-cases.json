@@ -20861,5 +20861,33 @@
       "labs/prometheus-warehouse-missing-metric/rules.yml",
       "labs/prometheus-warehouse-missing-metric/verify_live.py"
     ]
+  },
+  {
+    "question": "迁移后退款子号金额全对但未决变失败，待查为空能结案吗？",
+    "index_cues": [
+      "迁移后退款子号金额全对但未决变失败"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyIdentity.java"
+    ]
+  },
+  {
+    "question": "分笔退款已入账还拿旧快照验收为什么被拒？",
+    "index_cues": [
+      "分笔退款已入账还拿旧快照验收"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/BatchRefund.java",
+      "labs/h2-refund-pending-line/VerifyIdentity.java"
+    ]
   }
 ]

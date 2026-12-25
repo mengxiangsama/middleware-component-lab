@@ -201,6 +201,34 @@ final class BatchRefund extends Verify {
         return saved;
     }
 
+    // Capture before migration while writes are paused, never from the target copy.
+    record FrozenStatus(String ref, String status) {}
+    record Cutover(String payment, String id, List<FrozenStatus> states) {
+        Cutover { states = List.copyOf(states); }
+    }
+
+    static List<Child> inspectCutover(Connection c, String payment, String id,
+                                      List<ApprovedChild> approval, Cutover snapshot) throws SQLException {
+        if (snapshot == null || !Objects.equals(payment, snapshot.payment())
+                || !Objects.equals(id, snapshot.id()))
+            throw new IllegalArgumentException("wrong cutover identity");
+        var expected = new HashMap<String, String>();
+        for (var row : snapshot.states()) {
+            if (row.ref() == null || row.ref().isBlank() || row.status() == null
+                    || !Set.of("SUCCESS", "FAILED", "PENDING").contains(row.status())
+                    || expected.putIfAbsent(row.ref(), row.status()) != null)
+                throw new IllegalArgumentException("invalid cutover row");
+        }
+        // Reuse the rows from the same query rather than selecting pending IDs again.
+        var saved = inspectApproved(c, payment, id, approval);
+        for (var child : saved) {
+            if (!child.status().equals(expected.remove(child.ref())))
+                throw new IllegalStateException("split status mismatch");
+        }
+        if (!expected.isEmpty()) throw new IllegalStateException("extra cutover row");
+        return saved;
+    }
+
     static boolean settlePart(Connection c, PartResult evidence) throws SQLException {
         Objects.requireNonNull(evidence.outcome());
         if (evidence.payment() == null || evidence.payment().isBlank()

@@ -590,3 +590,31 @@ PASS clean query=[r2] paid=800 C2-held=200 replay=0
 两份坏副本只读核对前后明细一致。干净副本只查 r2，合成成功回执重复提交后重开，原批累计 800 分、C2 冻结 200 分、历史 1 分。另复跑 `--batch`、`--split`、`--split-crash`。未测试真实审批归档、在线迁移、原件与明细共同错误、真实查单或自动修复。
 
 官方参考　[H2 事务测试](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/test/org/h2/test/db/TestTransaction.java) · [隔离级别](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/main/org/h2/engine/IsolationLevel.java) · [文件库](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/docsrc/html/features.html)
+
+<a id="split-cutover"></a>
+## 子号金额没变，迁移时却丢了未决状态
+
+[分笔退款迁移](../../docs/scenarios/partial-refund-budget.md#split-cutover)中，冻结清单不含后来发生的状态变化。若要证明目标库保留了源库停写时的待查项，在恢复任务之前用 [BatchRefund.inspectCutover](BatchRefund.java) 做一次只读验收。
+
+1. 暂停该付款相关写入，等在途事务结束。独立保存源库的付款号、批号和全批子号状态，不能从待验库反推。沿用[原审批清单与连接要求](#split-identity)。同包调用示例如下，状态为合成输入，实际接入时必须核实来源与停写批次。
+2. 原申请、状态清单都一致才从返回值筛选未决。缺少可信快照、身份不符、重复子号、未知状态或任一差异均停下核查，不按差异自动补发。核实原件后重做迁移，再对整批验收。
+3. 恢复写入后不再拿旧快照判断新结果。按原子号复查，未知继续占额，已核实结果走原结算事务。没有实现跨库锁或快照采集，调用方必须保障停写。相同错误若已存在于两端，本检查无法识别。
+
+```java
+var cut = new BatchRefund.Cutover("pay", "S", java.util.List.of(
+    new BatchRefund.FrozenStatus("r1", "SUCCESS"),
+    new BatchRefund.FrozenStatus("r2", "PENDING"),
+    new BatchRefund.FrozenStatus("r3", "FAILED")));
+var pending = BatchRefund.inspectCutover(db, "pay", "S", approved, cut).stream()
+    .filter(row -> row.status().equals("PENDING")).map(BatchRefund.Child::ref).toList();
+```
+
+从仓库根目录执行 `sh labs/h2-refund-pending-line/verify.sh --identity`。2026-12-25，macOS 26.5 arm64、OpenJDK 25、H2 2.3.232，[文件库测试](VerifyIdentity.java)两次通过，新增及相关输出如下。
+
+```text
+PASS lost raw pending=[] blocked
+PASS stale cut blocked, updated cut pending=[]
+PASS clean query=[r2] paid=800 C2-held=200 replay=0
+```
+
+错误副本同步改掉 B 的状态和占位后，单验身份会放行空名单。新检查拒绝且明细未变。干净副本入账后，旧快照被拒，更新的合成快照通过，C2 仍冻结 200 分。另跑 `--batch`、`--split`、`--split-crash` 通过。未联调真实审批、迁移平台或渠道。

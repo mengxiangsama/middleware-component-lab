@@ -224,3 +224,10 @@ MySQL 默认按时间窗口会把同毫秒两条都计入第一行；先翻页�
 2026-12-24 在 OpenJDK 25、H2 2.3.232 文件库实测。漏掉唯一未决行时旧查询返回空，等额互换后误选 r3。两份副本均被拦下。干净副本只查 r2，合成回执重复处理未多退。未对接支付渠道。
 
 从仓库根执行 `sh labs/h2-refund-pending-line/verify.sh --identity`。[接入与输出](../../labs/h2-refund-pending-line/README.md#split-identity) · [核对入口](../../labs/h2-refund-pending-line/BatchRefund.java) · [文件库断言](../../labs/h2-refund-pending-line/VerifyIdentity.java)
+
+<a id="split-cutover"></a>
+## 迁移后子号和金额都对，但未决变成失败，可以结案吗？
+
+先暂停结案。若迁移把 B 的未决记录改成失败并清空行占位，[原申请核对](#split-identity)仍能通过。停写迁移时，在恢复查单调度前用 [inspectCutover](../../labs/h2-refund-pending-line/BatchRefund.java) 对照独立保存的同一时点全批状态，再筛未决。正常重启且原库可信时直接[按批找回](#h2-split-crash)，不用维护额外快照。在线迁移有并发更新时不能照搬停写验收。
+
+2026-12-25，OpenJDK 25、H2 2.3.232 文件库。错误副本返回空待查名单，新增检查将其拦下。干净副本只查 r2，重复合成回执未多记账。快照只证明两端记录相符，不能证明真实渠道结果。[命令与恢复边界](../../labs/h2-refund-pending-line/README.md#split-cutover) · [文件库用例](../../labs/h2-refund-pending-line/VerifyIdentity.java)
