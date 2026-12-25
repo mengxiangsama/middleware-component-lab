@@ -133,3 +133,10 @@ MySQL 8.0 的 TRUNCATE 隐式提交了已有运行回执并清空整张表，后
 **解决什么问题？** 渠道维表未同步，会丢掉真实实收；先过滤维表再左连又会把已知站外渠道和未归因合并成一类。首单为 ¥7、当天还有 ¥3 时，若指标定义为首次抽赏当日实收，不能只算第一笔。
 
 **建议怎么使用？** 先用全量有效抽赏历史定品类首付日，按报表日取付款事实并连接完整维表。分开目标渠道、待归因和明确排除，待归因不算未付款也不算新增。MySQL 实测总实收 ¥26；核准一笔 ¥7 属于 APP 的复购买家后，APP ¥15 → ¥22，已确认首日仍为 ¥10。 [接入与运行](../../labs/mysql-first-payment-attribution/README.md) · [统计 SQL](../../labs/mysql-first-payment-attribution/report.sql)。不代表实际 Quick BI 的口径或线上数据。
+
+<a id="first-changes"></a>
+## 更正后两类首付人数都没变，名单也一样吗？
+
+只看规模用[互斥拆分](#first-product-tie)。核对新增名单时，在发布前用 DuckDB 比较两版封批的全站首次付费日和首个品类。两人互换归属不会影响人数。查十二月时，只要新旧任一首日在十二月就保留两侧，才能查出移到十一月的会员。按统一身份核对，身份本身变更时还要回看映射记录。
+
+[差异 SQL](../../labs/duckdb-first-payment-scopes/first_changes.sql) · [断言](../../labs/duckdb-first-payment-scopes/verify_first_product.py) · [接入、命令和证据](../../labs/duckdb-first-payment-scopes/README.md#first-changes)。2026-12-26，DuckDB 1.4.4 本地实测，未联调 BI 或审批。

@@ -21055,5 +21055,33 @@
       "labs/pydantic-shipment-field-patch/README.md",
       "labs/pydantic-shipment-field-patch/verify.py"
     ]
+  },
+  {
+    "question": "更正付款归属后首付人数没变但名单换人，怎么查？",
+    "index_cues": [
+      "首付人数没变但名单换人"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/first_changes.sql",
+      "labs/duckdb-first-payment-scopes/verify_first_product.py"
+    ]
+  },
+  {
+    "question": "首付从十二月移回十一月，查十二月怎样保留移出者？",
+    "index_cues": [
+      "首付从十二月移回十一月"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/first_changes.sql",
+      "labs/duckdb-first-payment-scopes/verify_first_product.py"
+    ]
   }
 ]

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import duckdb
 
-from replay import first_products, load_batch, report
+from replay import first_changes, first_products, load_batch, report
 from verify_replay import DAY, END, MICROSECOND, MIDNIGHT, T1, T2, T3, rejects
 
 
@@ -18,9 +18,37 @@ def verify(db, batch, before, after):
     return rows
 
 
+def verify_changes():
+    dec = MIDNIGHT.date()
+    with duckdb.connect(":memory:") as db:
+        db.execute(Path(__file__).with_name("history.sql").read_text(encoding="utf-8"))
+        load_batch(db, 1, T1, [("D", "A", "draw", MIDNIGHT), ("M", "B", "mall", MIDNIGHT)], [])
+        load_batch(db, 2, T2, [], [], owner_changes=[("D", "A", 0, "B"), ("M", "B", 0, "A")])
+        assert report(db, 1, DAY, END) == report(db, 2, DAY, END)
+        assert first_products(db, 1, DAY, END) == first_products(db, 2, DAY, END)
+        swapped = [("A", dec, "draw", dec, "mall"), ("B", dec, "mall", dec, "draw")]
+        assert first_changes(db, 1, 2, DAY, END) == swapped
+        assert first_changes(db, 1, 2, DAY, dec) == []
+        load_batch(db, 3, T3, [
+            ("early", "A", "mall", MIDNIGHT - MICROSECOND),
+            ("C1", "C", "draw", MIDNIGHT),
+            ("C2", "C", "mall", MIDNIGHT),
+        ], [("void-D", "D")])
+        moved = ("A", dec, "mall", DAY, "mall")
+        assert first_changes(db, 2, 3, dec, END) == [
+            moved, ("B", dec, "draw", None, None), ("C", None, None, dec, "pending")]
+        assert first_changes(db, 2, 3, DAY, dec) == [moved]
+        assert first_changes(db, 1, 2, DAY, END) == swapped
+        assert first_changes(db, 3, 3, DAY, END) == []
+        with rejects(ValueError, "unknown batch"):
+            first_changes(db, 1, 4, DAY, END)
+        print("same totals: A draw->mall, B mall->draw; next: A Dec01->Nov30, B removed, C pending")
+
+
 def main():
     if not __debug__:
         raise RuntimeError("assertions required")
+    verify_changes()
     with duckdb.connect(":memory:") as db:
         db.execute("SET TimeZone='UTC'")
         db.execute(Path(__file__).with_name("history.sql").read_text(encoding="utf-8"))

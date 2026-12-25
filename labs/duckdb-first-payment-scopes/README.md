@@ -394,3 +394,24 @@ PASS DuckDB 1.4.4 payment owner history, temporary database removed
 - **审批边界**　两个号原来同属 A 且都是修订号 0。上游若把文本 `007` 错写成同样存在的 `7`，校验仍可能通过。对照中全站新增同为 1，抽赏首付却从应有的 0 变成 1。须用独立审批原件核对付款号及变更内容，本例没有验证真实审批、完整交付、多写入者、MySQL 联调或 BI 展示。
 
 [DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [窗口筛选](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [上游表宏用例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/catalog/function/test_table_macro.test) · [反连接](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)
+
+<a id="first-changes"></a>
+## 两人互换首付品类，日报人数没变，怎样发现？
+
+[首付名单核对](../../docs/scenarios/first-payment-cohort.md#first-changes)用在离线封批之后、覆盖报表之前。在同一历史库调用 [first_changes(db, before, after, start, end)](replay.py)，传两个已封批号和北京日期左闭右开区间。只关心规模可用上面的 first_products，逐人复核需要额外扫描两版历史。
+
+[差异查询](first_changes.sql)分别按当批的有效付款及统一身份保留最早一刻的所有品类，跨类并列记 pending。全外连接返回人、旧日、旧类、新日、新类。任一侧在区间内就检查差异，空侧表示那一版没有有效首付。相同首日和品类下的付款号替换不在输出内。身份拆并可能出现一侧缺失，应查审批再处理。
+
+从仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。[断言](verify_first_product.py)先用独立内存库交换两笔付款归属，原日报和互斥拆分逐行不变。下一批补入 A 的更早付款，作废 B 的唯一付款，新增 C 的跨类同刻付款。只查十二月仍列三人，只查十一月仅 A。后续 batch 输出属于原来的并列实验。
+
+```text
+same totals: A draw->mall, B mall->draw; next: A Dec01->Nov30, B removed, C pending
+batch=1 Nov30=(0, 0, 0, 0) Dec01=(3, 1, 1, 1)
+batch=2 Nov30=(1, 0, 1, 0) Dec01=(2, 1, 1, 0)
+batch=3 Nov30=(0, 0, 0, 0) Dec01=(3, 2, 1, 0)
+DuckDB 1.4.4 first product split and replay OK
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。未知批拒绝，同批对比为空，后续导入后重读原差异仍相同。失败时固定两批重查，按涉及的新旧日期重算覆盖，避免重复累加。仅验证本地单写者查询，未验证真实审批、多写者发布或 BI 刷新。
+
+[上游表宏测试](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/catalog/function/test_table_macro.test) · [全外连接](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [空值比较](https://duckdb.org/docs/1.4/sql/data_types/nulls.html)

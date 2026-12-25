@@ -265,3 +265,11 @@ def first_products(db, number, start, end):
     """Partition first_overall by product, keeping cross-product ties pending."""
     _check_report_range(db, number, start, end)
     return db.execute(FIRST_PRODUCTS, [number, number, start, end]).fetchall()
+
+
+def first_changes(db, before, after, start, end):
+    """Return both sides of each changed person if either first day is in range."""
+    for number in (before, after):
+        _check_report_range(db, number, start, end)
+    sql = Path(__file__).with_name("first_changes.sql").read_text(encoding="utf-8")
+    return db.execute(sql, [before, after, start, end]).fetchall()
