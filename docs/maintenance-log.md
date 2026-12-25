@@ -8833,3 +8833,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、ICU4J 79.1。旧版放行 U+200B、U+00A0、U+3164，修改后两次均拒绝纯占位前缀，保留组合图标、重音与 007。原前缀及 JDK 对照回归通过。仅验字段，未测承运商和打印机。
 - Skill 格式与本地链接、72 场景和 1926 条标注用例通过。演练只剩仓码和零宽空格，抽查库存回填与同日退款。未安装或调用客户端。
 - 进程已退出，临时 JAR 和复现目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 01:30（北京时间，Mac）· 商品标题加权后仍命中描述
+
+- [只搜标题](scenarios/product-title-search.md#title-scope)需要限定词项字段，原示例只调权重。补充商品改名后旧搜索器和描述命中的对照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7a288d060fd71a3316ac54623310e40527c106d4) · [命令与证据](../labs/tantivy-product-relevance/README.md#title-scope)
+- macOS 26.5 arm64、Python 3.13.7、Tantivy 0.27.0。两次独立建索引，改名与重放后旧搜索器查标题 steel 仍为 1，新搜索器为 0，双字段为 2。原排序和高亮回归通过。只验单个 ASCII 字母数字词，未测中文分词或并发写入。
+- Skill 格式与本地链接、72 场景和 1928 条标注用例通过。演练描述误命中及旧搜索器，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，隔离依赖和临时索引已清理。Docker 未能核查，未使用。检出待远端确认后清理。
