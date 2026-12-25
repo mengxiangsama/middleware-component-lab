@@ -8819,3 +8819,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、H2 2.3.232。文件库复现空待查名单，两轮 identity 均拒绝错误副本和入账后的旧快照。干净副本只查 r2，重放无新增入账。batch、split、split-crash 回归通过。状态快照和回执为合成输入，未联调迁移平台或支付渠道。
 - Skill 格式与本地链接、72 场景和 1922 条标注用例通过。演练状态误改、旧快照验收，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程已退出，临时 H2 库、JAR、编译目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-25 23:30（北京时间，Mac）· 对账时一班待复核，其他仓先出账
+
+- [按班隔离](scenarios/shipment-reconciliation-freshness.md#shift-review)解决整批重试时其他独立班次也无法出账的问题，默认仍整批提交。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0716eadb9c5acce0a693fef375cf42a412af8b41) · [命令与结果](../labs/apscheduler-reconciliation-coalescing/README.md#shift-review)
+- macOS 26.5 arm64、Python 3.13.7、APScheduler 3.11.3、SQLite 3.50.4。两轮均验证西仓被拒、东仓和北仓先出账、解除后只补西仓。未知错误整批回滚。原跨进程重启与两项调度测试通过。触发器模拟复核，未接真实审批或通知。
+- Skill 格式与本地链接、72 场景和 1924 条标注用例通过。演练一班待审及任务成功仍缺回执，抽查库存回填与同日退款。未安装或调用客户端。
+- 进程已退出，隔离依赖及临时库已清理。Docker 未能核查，未使用。检出待远端确认后清理。
