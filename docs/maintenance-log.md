@@ -8805,3 +8805,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.4.4。原类型回归与完整脚本通过，系统拒写及注入金额互换后旧文件字节不变、合计 15.20，重跑两次均为 16.20。未验多写者、真实磁盘耗尽及对象存储。
 - Skill 格式、本地链接、72 场景和 1918 条标注用例通过。演练旧表丢失和错票，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程已退出，临时依赖、Parquet 与测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-25 22:30（北京时间，Mac）· 仓库积压不能把异常值当作空队列
+
+- [常驻 Worker 积压](scenarios/shipment-reconciliation-freshness.md#queue-depth)只有缺失规则时仍会放过负数和重复上报。新增可展示数量与异常标记，保留原告警。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/81be24c114f4bc804c8ed430079dc2a2ea8aab12) · [命令与证据](../labs/prometheus-warehouse-missing-metric/README.md#queue-depth)
+- macOS 26.5 arm64、Python 3.13.7、Prometheus 3.16.0。实抓两个本机合成端点，A 依次为零、负数、小数、NaN、正无穷、重复零、缺失和恢复，B 始终为 5。测试副本每秒求值，原两分钟告警仅用 promtool 回归。未接真实队列或通知。
+- Skill 格式、本地链接、72 场景和 1920 条标注用例通过。演练负数和重复零，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程已退出，临时 TSDB、发布包、测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
