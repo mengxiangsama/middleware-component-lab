@@ -23,6 +23,41 @@ def rejected(pipe):
 
 
 def exercise(a, b):
+    key = "lab:cart:9:guard"
+    a.set(key, "R|1|1", px=30_000)
+    deadline = a.execute_command("PEXPIRETIME", key)
+    for revision in (True, 1.0, "1", 0, -1, 2147483648):
+        try:
+            apply(a, key, ("R", revision), 9)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid revision accepted")
+        assert a.get(key) == "R|1|1" and a.execute_command("PEXPIRETIME", key) == deadline
+    for bad in ("R|1|01", "R|1|１", "R|1|2147483648", "R|0|1", "R|1001|1", "R|1"):
+        a.set(key, bad, keepttl=True)
+        try:
+            apply(a, key, ("R", 1), 9)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid record overwritten")
+        assert a.get(key) == bad and a.execute_command("PEXPIRETIME", key) == deadline
+    print("PASS rejected 6 invalid revisions and 6 malformed records without changing value or expiry")
+
+    basket = "lab:cart:9:hash"
+    lua = a.register_script(Path(__file__).with_name("update_hold.lua").read_text())
+    a.set(key, "R|1|2147483646", keepttl=True)
+    a.hset(basket, "A", a.get(key))
+    assert a.execute_command("HPEXPIREAT", basket, deadline, "FIELDS", 1, "A") == [1]
+    for rev, qty, result in [(2147483646, 2, "UPDATED"), (2147483647, 9, "VERSION_LIMIT")]:
+        assert apply(a, key, ("R", rev), qty) == result
+        assert lua(keys=[basket], args=["A", "R", qty, rev]) == result
+        assert a.get(key) == a.hget(basket, "A") == "R|2|2147483647"
+        assert a.execute_command("PEXPIRETIME", key) == deadline
+        assert a.execute_command("HPEXPIRETIME", basket, "FIELDS", 1, "A") == [deadline]
+    print("PASS WATCH and Lua: UPDATED then VERSION_LIMIT, R|2|2147483647, same deadline")
+
     cart, sku_a, sku_b = "lab:cart:9", "lab:cart:9:A", "lab:cart:9:B"
     a.hset(cart, mapping={"A": "R-A|1|1", "B": "R-B|1|1"})
     with a.pipeline() as p:
@@ -93,7 +128,10 @@ def main(binary):
                             time.sleep(.03)
                     else:
                         raise RuntimeError("isolated Redis did not start")
-                    assert a.info("server")["redis_version"] == "7.4.12"
+                    server = a.info("server")
+                    if server["process_id"] != proc.pid or server["redis_version"] not in {"7.4.2", "7.4.12"}:
+                        raise RuntimeError("unexpected Redis process or version")
+                    print(f"Redis {server['redis_version']} redis-py {redis.__version__}")
                     exercise(a, b)
             except BaseException:
                 log.seek(0)
@@ -114,4 +152,6 @@ if __name__ == "__main__":
         raise SystemExit(143)
 
     signal.signal(signal.SIGTERM, interrupted)
+    if not __debug__:
+        raise RuntimeError("assertions required")
     main(Path(sys.argv[1]).resolve())

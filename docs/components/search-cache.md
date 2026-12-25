@@ -521,7 +521,7 @@ docker stop "$redis_cart_lab"
 
 ### 同 SKU 新预留拒绝旧请求
 
-字段存在和期限没变，不能证明还是同一次预留。运行 [Redis 预留身份校验](../../labs/redis-cart-hold-identity/README.md)，用真实 7.4.2 对照迟到请求、当前数量和截止时间。
+字段存在和期限没变，不能证明还是同一次预留。运行 [Redis 预留身份校验](../../labs/redis-cart-hold-identity/README.md)，用真实 7.4.2 对照迟到请求、当前数量和截止时间。 [改量版本类型和上限](../scenarios/cart-hold-quantity.md#revision-limit)覆盖独立键与 Hash 的到顶处理。
 
 [限时购物车改数量](../scenarios/cart-hold-quantity.md)进一步区分两台设备编辑同一预留的情况。[同一预留并发修改](../../labs/redis-cart-hold-identity/README.md#edit-revision)对照只比 ID 与同时比较版本，核对重试、原截止和过期后重加。实际占库存时看[改量回执与展示修复](../scenarios/cart-hold-quantity.md#stock-receipt)，只把 Redis 当展示层，字段过期后由库存服务核对归还。 [不同 SKU 的 WATCH 冲突](../../labs/redis-cart-hold-identity/README.md#watch-scope)区分 Hash 字段与独立键。
 

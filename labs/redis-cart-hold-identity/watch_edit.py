@@ -1,11 +1,21 @@
 """Optimistic edit for a dedicated, expiring Redis key per cart SKU."""
+import re
+
 from redis.exceptions import WatchError
+
+
+MAX_REVISION = 2147483647
+HOLD_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 def queue_edit(pipe, key, expected, qty):
     """Pipe already WATCHes key; expected is (hold_id, revision) from prior read."""
     if type(qty) is not int or not 1 <= qty <= 1000:
         raise ValueError("quantity outside sample limits")
+    if (not isinstance(expected, tuple) or len(expected) != 2
+            or not isinstance(expected[0], str) or not HOLD_ID.fullmatch(expected[0])
+            or type(expected[1]) is not int or not 1 <= expected[1] <= MAX_REVISION):
+        raise ValueError("invalid hold identity or revision")
     value = pipe.get(key)
     if value is None:
         return "MISSING"
@@ -15,10 +25,14 @@ def queue_edit(pipe, key, expected, qty):
     if deadline == -1:
         return "NO_DEADLINE"
     hold_id, current_qty, rev = value.split("|")
-    if not hold_id or not current_qty.isdecimal() or not rev.isdecimal():
+    if (not HOLD_ID.fullmatch(hold_id)
+            or not re.fullmatch(r"[1-9][0-9]{0,3}", current_qty) or int(current_qty) > 1000
+            or not re.fullmatch(r"[1-9][0-9]{0,9}", rev) or int(rev) > MAX_REVISION):
         raise ValueError("unexpected stored value")
     if expected != (hold_id, int(rev)):
         return "STALE"
+    if int(rev) == MAX_REVISION:
+        return "VERSION_LIMIT"
     pipe.multi()
     # XX guards existence; KEEPTTL retains the exact existing expiry.
     pipe.set(key, f"{hold_id}|{qty}|{int(rev)+1}", xx=True, keepttl=True)

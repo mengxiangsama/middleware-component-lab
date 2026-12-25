@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 预留改量版本传布尔值、达到上限 | [购物车改量](../../../docs/scenarios/cart-hold-quantity.md#revision-limit) | 先校验请求与已有值。实际冻结库存时另查同库回执。 |
 | 更正后首付人数不变，或有人移出本月 | [新增名单差异](../../../docs/scenarios/first-payment-cohort.md#first-changes) | 比两版首日和归属品类。要找同日同类的订单替换，另核付款明细。 |
 | 运单编辑时自提开关传两次或漏传备注 | [运单部分修改](../../../docs/scenarios/shipment-header-pagination.md#patch-keys) | 先校验原始请求。若是下游 CDC 缺列，另查发货事件行镜像。 |
 | 仓库实收部分未填、零元与缺报混淆，或金额缺仓号 | [实收覆盖](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-coverage) | 先检查本批明细和名单。旧批次仍在展示时另查成功时间，漏整票需独立清单。 |

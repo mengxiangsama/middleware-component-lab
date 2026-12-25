@@ -137,3 +137,10 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 **建议怎么使用？** 想保留 Hash 就继续在 Lua 内按字段核对预留身份和版本。如果独立改量多、无需多 SKU 原子写，考虑每 SKU 一个有期限的键。WATCH 只守当前商品，仍须校验预留号和编辑版本；`SET XX KEEPTTL` 只替换已有值并保留期限。
 
 [配置、运行及边界](../../labs/redis-cart-hold-identity/README.md#watch-scope) · [编辑代码](../../labs/redis-cart-hold-identity/watch_edit.py) · [真实 Redis 对照](../../labs/redis-cart-hold-identity/verify_watch.py)。拆键后不同 SKU 都写成，同 SKU 与换预留后旧请求仍受保护；未验集群和实际库存。
+
+<a id="revision-limit"></a>
+## 改量版本传 true 为什么能改第一版？到顶后能归一吗？
+
+在请求转换前保留原始类型，Python 中 True 和 1 比较相等。每 SKU 独立键的 [WATCH 编辑](../../labs/redis-cart-hold-identity/watch_edit.py)只接受范围内的整数版本，先校验再比较。Hash 方案在调用端也要先校验再转字符串。两者达到上限都停止改量，避免绕回旧版使迟到请求生效。
+
+[运行及证据](../../labs/redis-cart-hold-identity/README.md#revision-limit) · [双路径断言](../../labs/redis-cart-hold-identity/verify_watch.py)。2026-12-26 单机 Redis 7.4.2 实测，未验实际库存冻结，涉及扣库存时看[同库回执](#stock-receipt)。

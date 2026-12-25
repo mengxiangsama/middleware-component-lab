@@ -93,7 +93,7 @@ PASS expiry: no resurrection, new hold at revision 1 rejects old ID, regular ite
 2. 同一 SKU 冲突，重新读，按原意图处理。连接中断时写入结果可能未知，即便客户端报告 WATCH 失败也不要认定肯定没写；需要知道原操作是否受理时用权威回执。本例是展示改量，不作为扣库存或下单凭证。
 3. 多 SKU 要一起生效时不能拆成几个独立的成功回执；根据需要选同键脚本或 MySQL 事务。每 SKU 一个键也会产生更多键，列表读取与回收需单独设计和测试。
 
-在仓库根运行，准备 Redis 7.4.12 与 Python 3：
+在仓库根运行，准备 Redis 7.4.2 或 7.4.12 与 Python 3.10+：
 
 ```sh
 python3 -B labs/redis-cart-hold-identity/verify_watch.py /path/to/redis-server
@@ -101,4 +101,24 @@ python3 -B labs/redis-cart-hold-identity/verify_watch.py /path/to/redis-server
 
 [真实 Redis 回环验证](verify_watch.py)：同 Hash B 改成 3 导致 A 未写；拆键两次都生效，A=2、B=3，A 的绝对期限不变。同一 SKU 仍拒绝冲突；强制原预留到期并创建新预留后，旧写入和重放都不能改新值和期限。实测 Debian 13 Linux x86_64、Redis 7.4.12、redis-py 5.2.1，未覆盖集群、主从或网络中断。
 
-参考 [Redis 事务与 WATCH](https://redis.io/docs/latest/develop/using-commands/transactions/) · [SET](https://redis.io/docs/latest/commands/set/) · [官方事务测试](https://github.com/redis/redis/blob/7.4.12/tests/unit/multi.t)。
+参考 [Redis 事务与 WATCH](https://redis.io/docs/latest/develop/using-commands/transactions/) · [SET](https://redis.io/docs/latest/commands/set/) · [官方事务测试](https://raw.githubusercontent.com/redis/redis/7.4.2/tests/unit/multi.tcl)。
+
+<a id="revision-limit"></a>
+## 怎样防止错误版本改掉首版数量或越过上限？
+
+在[限时购物车](../../docs/scenarios/cart-hold-quantity.md#revision-limit)展示改量入口，先保留 JSON 原始类型。修复前用预留 R 的布尔版本 True 把 1 件改为 9 件，实际读回 R|9|2。现在 [apply](watch_edit.py) 要求传二元组，版本严格为 int，范围 1 至 2147483647，与 [Hash 脚本](update_hold.lua)的数字范围一致。Redis 客户端需开启 decode_responses=True。
+
+输入不合法先纠正，存量格式异常应告警核查，均会抛 ValueError。上限是本例业务约定。VERSION_LIMIT 时停止重试，不给原编号重置版本或续时，需要继续预留时由权威服务重新检查并发放新编号。旧请求继续使用旧编号，不能自动替换为新编号重试。
+
+2026-12-26，macOS 26.5 arm64，Python 3.13.7、redis-py 5.2.1，官方 Redis 7.4.2 源包用 Apple clang 21 编译。按上方命令给 [verify_watch.py](verify_watch.py) 传入该版本的 redis-server，两次回环实测一致。独立键拒绝六种错误版本和六种坏记录。独立键与 Hash 都从上限前一版改到 2 件，再改 9 件被拒，读回值和原绝对期限一致。
+
+```text
+Redis 7.4.2 redis-py 5.2.1
+PASS rejected 6 invalid revisions and 6 malformed records without changing value or expiry
+PASS WATCH and Lua: UPDATED then VERSION_LIMIT, R|2|2147483647, same deadline
+PASS WATCH hash: editing B aborted pending A even though field A never changed
+PASS per-SKU WATCH: B and A both committed; A deadline unchanged
+PASS same SKU conflicts and stale replays rejected; replacing a hold kept its new quantity/deadline
+```
+
+未验证版本到顶后的真实审批或主从切换。本次没有重跑 7.4.12。[SET 参数](https://raw.githubusercontent.com/redis/redis/7.4.2/src/commands/set.json) · [版本定义](https://raw.githubusercontent.com/redis/redis/7.4.2/src/version.h)

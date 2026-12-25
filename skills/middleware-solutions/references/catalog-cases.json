@@ -21083,5 +21083,33 @@
       "labs/duckdb-first-payment-scopes/first_changes.sql",
       "labs/duckdb-first-payment-scopes/verify_first_product.py"
     ]
+  },
+  {
+    "question": "购物车改量把 true 当成版本 1，怎么拦住？",
+    "index_cues": [
+      "购物车改量把 true 当成版本 1"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/watch_edit.py",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
+  },
+  {
+    "question": "预留编辑版本到顶还能重新从 1 开始吗？",
+    "index_cues": [
+      "预留编辑版本到顶"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/watch_edit.py",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
   }
 ]
