@@ -8798,3 +8798,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Memcached 1.6.46，双连接固定顺序，两次启动均通过原 CAS 回归和两种回填顺序。8 先写时旧令牌被拒，9 先写时仍为 9，停止竞争后删除并重载恢复至 8。未联调 MySQL 或验证并发删除。
 - Skill 格式与本地链接、72 场景和 1916 条标注用例通过。演练慢回填被拒和旧值先写，抽查运费撤档及同日退款。未安装或调用客户端。
 - 已确认本轮进程退出，套接字、下载包及编译目录已清理。Docker 未能核查，未使用。一次性检出待远端确认后清理。
+
+## 2026-12-25 22:00（北京时间，Mac）· 写入运单对账表失败时保留上版
+
+- [发货对账导出](scenarios/shipment-export-filter.md#settlement-replace)旧示例只验证了转换错误。在子进程限制文件大小后复现写入失败删除原表，改为同目录暂存、按票核对后替换。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b240d063d1a1c1953a36e2a9e8de06cd5adc7e30) · [复现与验证](../labs/arrow-csv-settlement-parquet/README.md#settlement-replace)
+- macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.4.4。原类型回归与完整脚本通过，系统拒写及注入金额互换后旧文件字节不变、合计 15.20，重跑两次均为 16.20。未验多写者、真实磁盘耗尽及对象存储。
+- Skill 格式、本地链接、72 场景和 1918 条标注用例通过。演练旧表丢失和错票，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程已退出，临时依赖、Parquet 与测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
