@@ -8756,3 +8756,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、Lucene 9.12.3。两次内存索引测试及文档命令通过。只更新排序列时筛价仍旧，替换时遗漏标题则搜不到 charger。完整重写和重放后，300 分以内只命中 000042。改名涨价后旧词消失。未验多写入者乱序与持久化恢复。
 - Skill 格式、链接、72 场景、1904 条标注用例通过。演练调价丢标题与低价过滤不符，抽查运费撤档和退款。未安装或调用客户端。
 - 测试进程均退出，临时 JAR 与测试目录已清理。Docker 未能核查，未使用。一次性检出待远端确认后清理。
+
+## 2026-12-25 17:00（北京时间，Mac）· 跨日退款账日与时刻矛盾，七日净买家是否归零
+
+- [七日净买家](scenarios/daily-sales-day-boundary.md#cross-day-clock)原时序核对只覆盖同日。新增可选跨日校验，按付款窗口和退款截止日定位受影响的结果。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce77305245996fc4d34a5a1be2fc02c8dd081f62) · [命令与证据](../labs/duckdb-distinct-buyer-rollup/README.md#cross-day-clock)
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库。7 日日末仍为 1，延长到 8 日复核时 r3 缺时刻或日期不符均暂缓净指标，毛实付不变。更正后为 0。回滚、只读重开、渠道统计、滚动和退款回归通过。未核验真实上游时钟。
+- Skill 格式和链接、72 个场景、1906 条标注用例通过。演练跨日时间冲突和延长复核，抽查运费撤档及同日退款。未安装或调用客户端。
+- 测试进程退出，临时数据库和依赖已清理。Docker 未能核查，未使用。检出待远端确认后回收。
