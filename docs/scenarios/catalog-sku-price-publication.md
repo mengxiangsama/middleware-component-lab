@@ -41,6 +41,16 @@
 
 [接入及输出](../../labs/lmdb-warehouse-price-generation/README.md#offline-release) · [导入器](../../labs/lmdb-warehouse-price-generation/publish.h) · [并发和重传](../../labs/lmdb-warehouse-price-generation/verify_release.c) · [原快照示例](../../labs/lmdb-warehouse-price-generation/verify.c)。获取 LMDB 0.9.36 源码后执行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。2026-12-24 本机实测 v11 残留键冲突时仍读 v10，两线程导入 v12 和 v13 后重开读 v13。仅验证两个固定货号，未联调中央发布服务。
 
+<a id="restored-quote"></a>
+
+### 售后终端恢复整库后，价签金额都对，能直接开退货单吗？
+
+**业务指定必须用本单批准版时，先从备份之外取得有效批准清单。** 旧库的生效指针和明细可能一起回退。即使两项价格碰巧相同，旧版也不能证明本次计价依据。仅要求显示最近一次完整快照时，可沿用[普通整版读取](#offline-release)。按原订单实付退款时，应回查订单结算明细，不用今天的价表推算。
+
+在 [approved_for_quote](../../labs/lmdb-warehouse-price-generation/publish.h) 核准版号及两项整数分，同一读事务内取价。缺批准、版号不同或金额不符就暂停。补齐经批准的整包后重新开读事务，不能沿用旧快照或缓存上次通过的判断。
+
+[执行步骤和输出](../../labs/lmdb-warehouse-price-generation/README.md#restored-quote) · [回档断言](../../labs/lmdb-warehouse-price-generation/verify_release.c) · [验证脚本](../../labs/lmdb-warehouse-price-generation/verify.sh)。2026-12-25 本机 LMDB 0.9.36 实测 v9 备份和未获本单批准的 v15 均被挡住，恢复 v14 后可计价。仅验证固定双货号，外部批准确认为测试输入。
+
 <a id="missing-active"></a>
 ## 仓库离线价格明细仍在，为什么重启后又接受了旧包？
 

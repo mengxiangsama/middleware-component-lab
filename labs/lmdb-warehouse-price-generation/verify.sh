@@ -12,6 +12,6 @@ mkdir "$scratch/db"
 cc -O2 -pthread -I"$lib" "$here/verify.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/verify"
 "$scratch/verify" "$scratch/db"
 
-mkdir "$scratch/release"
+mkdir "$scratch/release" "$scratch/backup"
 cc -O2 -pthread -I"$lib" "$here/verify_release.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/release-test"
-"$scratch/release-test" "$scratch/release"
+"$scratch/release-test" "$scratch/release" "$scratch/backup"

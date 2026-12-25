@@ -52,7 +52,7 @@ static void *send_one(void *arg) {
 }
 
 int main(int argc, char **argv) {
-    REQUIRE(argc == 2);
+    REQUIRE(argc == 3);
     open_catalog(argv[1]);
     const struct price_row first[] = {{"SKU-A", 1299}, {"SKU-B", 2099}};
     const struct price_row next[] = {{"SKU-B", 1899}, {"SKU-A", 1199}};
@@ -60,6 +60,7 @@ int main(int argc, char **argv) {
     const struct price_row duplicate[] = {first[0], first[0]};
     const struct price_row changed[] = {next[1], first[1]};
     REQUIRE(send_batch(9, first, 2) == ACTIVATED);
+    REQUIRE(!mdb_env_copy(env, argv[2]));
     MDB_txn *old = reader();
     REQUIRE(send_batch(10, next, 1) == INVALID_PACKAGE);
     REQUIRE(send_batch(10, duplicate, 2) == INVALID_PACKAGE);
@@ -139,8 +140,8 @@ int main(int argc, char **argv) {
     expect(txn, "active", NULL);
     expect(txn, "v13/SKU-A", "1199");
     expect(txn, "v13/SKU-B", "1899");
-    MDB_val approved = bytes("v13");
-    REQUIRE(!mdb_put(txn, db, &active, &approved, MDB_NOOVERWRITE));
+    MDB_val approved_tag = bytes("v13");
+    REQUIRE(!mdb_put(txn, db, &active, &approved_tag, MDB_NOOVERWRITE));
     REQUIRE(!mdb_txn_commit(txn));
     mdb_env_close(env);
     open_catalog(argv[1]);
@@ -154,5 +155,50 @@ int main(int argc, char **argv) {
     mdb_txn_abort(snapshot);
     mdb_env_close(env);
     puts("verified repair: reopened v13, v8 stale, v13 replay, v14 activated");
+
+    // Open the real v9 copy as a restored terminal. v14 happens to have identical prices.
+    const struct approval approved = {14, 1299, 2099};
+    const struct approval wrong = {14, 1299, 2100};
+    int matches = 1;
+    open_catalog(argv[2]);
+    old = reader();
+    expect(old, "active", "v9");
+    expect(old, "v9/SKU-A", "1299");
+    expect(old, "v9/SKU-B", "2099");
+    REQUIRE(!approved_for_quote(old, db, &approved, &matches) && !matches);
+    REQUIRE(send_batch(14, first, 2) == ACTIVATED);
+    REQUIRE(!approved_for_quote(old, db, &approved, &matches) && !matches);
+    mdb_txn_abort(old);
+    mdb_env_close(env);
+    puts("restored v9: same prices as v14, blocked before and during refresh");
+
+    open_catalog(argv[2]);
+    snapshot = reader();
+    REQUIRE(!approved_for_quote(snapshot, db, &approved, &matches) && matches);
+    expect(snapshot, "v14/SKU-A", "1299");
+    expect(snapshot, "v14/SKU-B", "2099");
+    REQUIRE(!approved_for_quote(snapshot, db, NULL, &matches) && !matches);
+    REQUIRE(!approved_for_quote(snapshot, db, &wrong, &matches) && !matches);
+    mdb_txn_abort(snapshot);
+    REQUIRE(send_batch(14, first, 2) == REPLAY);
+    REQUIRE(send_batch(15, next, 2) == ACTIVATED);
+    snapshot = reader();
+    REQUIRE(!approved_for_quote(snapshot, db, &approved, &matches) && !matches);
+    mdb_txn_abort(snapshot);
+
+    puts("reopened v14: approved 1299,2099; missing approval, wrong B and unapproved v15 blocked");
+
+    // Even with a matching approved version, a missing row is a storage failure.
+    const struct approval latest = {15, 1199, 1899};
+    REQUIRE(!mdb_txn_begin(env, NULL, 0, &txn));
+    MDB_val missing = bytes("v15/SKU-B");
+    REQUIRE(!mdb_del(txn, db, &missing, NULL));
+    REQUIRE(!mdb_txn_commit(txn));
+    snapshot = reader();
+    matches = 1;
+    REQUIRE(approved_for_quote(snapshot, db, &latest, &matches) == MDB_NOTFOUND && !matches);
+    mdb_txn_abort(snapshot);
+    puts("approved v15 with missing SKU-B: MDB_NOTFOUND, no quote");
+    mdb_env_close(env);
     return 0;
 }

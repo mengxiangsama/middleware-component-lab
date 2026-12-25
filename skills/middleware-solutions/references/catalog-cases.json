@@ -20499,5 +20499,35 @@
       "labs/mosquitto-warehouse-last-will/snapshot.py",
       "labs/mosquitto-warehouse-last-will/verify.py"
     ]
+  },
+  {
+    "question": "售后终端恢复了旧备份，生效版和两项价格都在，金额也和当前一样，能直接开退货单吗？",
+    "index_cues": [
+      "售后价库整库回档同价旧版"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c",
+      "labs/lmdb-warehouse-price-generation/verify.sh"
+    ]
+  },
+  {
+    "question": "拣货端同步了比批准版更新的价格包，退货时能直接用吗？",
+    "index_cues": [
+      "离线退货计价拒绝未批准新版"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_release.c",
+      "labs/lmdb-warehouse-price-generation/verify.sh"
+    ]
   }
 ]

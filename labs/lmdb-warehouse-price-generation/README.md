@@ -91,3 +91,27 @@ verified repair: reopened v13, v8 stale, v13 replay, v14 activated
 ```
 
 首次空库导入、写冲突回滚、双线程发布和快照回归通过。仅在临时库主动删除一个键，未模拟掉电、磁盘损坏或真实审批服务。
+
+<a id="restored-quote"></a>
+
+## 完整旧备份恢复后，如何避免退货单引用错误价版？
+
+**适合要求本单精确匹配批准版本的终端。** 正常导入会拒绝低版本，但恢复的旧库连最高版本记录也回退了。每次开单都在读事务中核对独立依据，代价是缺少有效批准时必须暂停计价。若只需展示本地最后快照，沿用页首读法。[比较适用条件](../../docs/scenarios/catalog-sku-price-publication.md#restored-quote)
+
+1. 调用方先从不随终端回档的可信来源取得本单批准清单，确认门店、币种、规则与有效期。示例 `struct approval` 只存版号与 SKU-A、SKU-B 的整数分。清单和本地数据一起回退时无法识别。
+2. 在退货服务开启只读事务，把同一事务传给 [approved_for_quote](publish.h)。仅当返回码为 0 且 `matches == 1` 时，才在该事务中读出两项价格并复制到单据。返回码非零先排查存储错误，缺行不当零元。关闭事务后不要复用结果授权下一单。
+3. 本地落后时暂停旧任务，取独立核准的完整包调用 `publish`。相同包重放不改数据。若本地更高或同版异价，保持停用并核对批准依据，不能靠强制降版恢复。写事务提交后要新开读事务，旧读者仍持有原快照。该检查只控制计价，不阻止下载和导入。
+
+按[源码与构建步骤](#offline-release)准备 Git、C 编译器、pthread 和 LMDB 0.9.36。在仓库根运行 [verify.sh](verify.sh)，传入 LMDB 源码根目录，核对末三行。
+
+```sh
+sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb
+```
+
+```text
+restored v9: same prices as v14, blocked before and during refresh
+reopened v14: approved 1299,2099; missing approval, wrong B and unapproved v15 blocked
+approved v15 with missing SKU-B: MDB_NOTFOUND, no quote
+```
+
+2026-12-25，macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36（028f61b）。[恢复实验](verify_release.c)用 [mdb_env_copy](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h) 将 v9 复制到空目录，原库推进到 v14 后单独打开副本。两版同为 1299、2099 分，副本仍拒绝 v14 的计价请求。补发 v14 后旧读事务仍被拒，重开后批准清单匹配通过。另验无批准、B 差一分、已导入 v15 却只批准 v14、批准 v15 后缺 B 均停用。两次运行含原快照、竞争写入及缺指针回归。未验证真实审批、动态货号、设备掉电或中心退款。

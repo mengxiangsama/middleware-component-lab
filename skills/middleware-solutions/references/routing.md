@@ -83,6 +83,7 @@
 | 改价后旧游标还在用，刚查过版本又为什么读到新版价格 | [JDBC 续页代号与行同快照](../../../docs/scenarios/box-list-price-view.md#versioned-price-cursor) | 同库原子更新，短事务读同一快照，旧游标请重刷；不是固定旧清单或真实 HTTP 的游标签名。 |
 | 复制 SKU 为礼品、预览后改价又改回、重复确认或复制中途等锁 | [按预览核对并整批复制](../../../docs/scenarios/catalog-sku-copy-identity.md#reviewed-copy) | 先确认是否接受写入时的最新价。复制按租户和原编号选择，只有预览仍有效才写入。推荐页价格回退见下一行，商品分类复核见[类目审批](../../../docs/scenarios/catalog-category-approval.md)。 |
 | 离线仓库重连后旧价格包晚到，同版价格冲突 | [终端整版导入](../../../docs/scenarios/catalog-sku-price-publication.md#offline-release) | 先确认是完整价表还是增量。在线页面过期回填另查版本缓存。 |
+| 恢复备份后本地价格齐全但版本旧，或终端已装未批准新版 | [按退货单批准版核价](../../../docs/scenarios/catalog-sku-price-publication.md#restored-quote) | 在读事务内核对独立清单。指针缺失先停导入，不能按最高键猜当前版。 |
 | 离线价库重开，明细还在却找不到生效版 | [非空库缺指针](../../../docs/scenarios/catalog-sku-price-publication.md#missing-active) | 先停导入，按独立清单核价。整库回档另需可信版本下限。 |
 | 商城改价清缓存后又显示旧价、未定价，或下架后仍有价 | [推荐页版本缓存](../../../docs/scenarios/catalog-sku-price-publication.md#price-cache) | 先核对主库聚合和 Java 空值。库里正确、旧查询晚写缓存时按列表版本读。会员券价另看访客视图，提交订单要重新核价。 |
 | HTTP 报价请求期间时钟后退，过期价或缺价仍被缓存 | [请求中回拨](../../../docs/scenarios/catalog-sku-price-publication.md#price-inflight-rollback) | 先确认请求开始时墙钟可信，扣除单调耗时。 |

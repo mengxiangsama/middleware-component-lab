@@ -46,6 +46,35 @@ static int current_version(MDB_txn *txn, MDB_dbi db, uint32_t *version) {
     return 0;
 }
 
+/* Supplied separately from the restored catalog, for the same store and currency. */
+struct approval {
+    uint32_t version, sku_a, sku_b;
+};
+
+/* Check once per quote, using its existing read transaction. Never cache this verdict. */
+static int approved_for_quote(MDB_txn *txn, MDB_dbi db,
+                              const struct approval *approved, int *matches) {
+    *matches = 0;
+    if (!approved || !approved->version) return 0;
+    uint32_t current;
+    int rc = current_version(txn, db, &current);
+    if (rc || current != approved->version) return rc;
+
+    const uint32_t cents[] = {approved->sku_a, approved->sku_b};
+    for (int i = 0; i < 2; ++i) {
+        char key[24], amount[11];
+        snprintf(key, sizeof key, "v%lu/SKU-%c", (unsigned long)current, 'A' + i);
+        snprintf(amount, sizeof amount, "%lu", (unsigned long)cents[i]);
+        MDB_val k = bytes(key), stored;
+        rc = mdb_get(txn, db, &k, &stored);
+        if (rc) return rc;
+        if (stored.mv_size != strlen(amount) || memcmp(stored.mv_data, amount, stored.mv_size))
+            return 0;
+    }
+    *matches = 1;
+    return 0;
+}
+
 /* Only inspect decision when the return code is zero. */
 static int publish(MDB_env *env, MDB_dbi db, uint32_t version,
                    const struct price_row *rows, size_t count, enum decision *out) {

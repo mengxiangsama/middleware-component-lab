@@ -290,7 +290,7 @@ Go Worker 把本地发货记录放在 bbolt 时，可用租户前缀限定键范
 
 ## LMDB
 
-在仓库终端维护可离线使用的定价副本时，可把新版本价格和生效标记放到一个写事务中。[价格版本切换](../../labs/lmdb-warehouse-price-generation/README.md)实测中止导入、同事务快照和重开后读取。有重传或并发导入时，见[整版查价防回退](../scenarios/catalog-sku-price-publication.md#offline-release)。 [离线价格明细仍在但缺生效标记](../scenarios/catalog-sku-price-publication.md#missing-active)。
+在仓库终端维护可离线使用的定价副本时，可把新版本价格和生效标记放到一个写事务中。[价格版本切换](../../labs/lmdb-warehouse-price-generation/README.md)实测中止导入、同事务快照和重开后读取。有重传或并发导入时，见[整版查价防回退](../scenarios/catalog-sku-price-publication.md#offline-release)。 [离线价格明细仍在但缺生效标记](../scenarios/catalog-sku-price-publication.md#missing-active)。 恢复完整旧备份后，在[退货计价入口核对批准版](../scenarios/catalog-sku-price-publication.md#restored-quote)。
 
 ## Apache TinkerPop TinkerGraph
 
