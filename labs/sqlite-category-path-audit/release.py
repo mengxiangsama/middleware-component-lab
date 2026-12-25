@@ -100,6 +100,13 @@ def bind(db, base, sku, expected_version, leaf):
                 raise ValueError("stale binding")
 
 
+def audited_paths(db, query, count):
+    rows = db.execute(query, {"max_depth": 32}).fetchall()
+    if len(rows) != count or any(row[1] != "valid" for row in rows):
+        raise ValueError("invalid parent chain")
+    return {key: (label, chain) for key, _, label, _, chain in rows}
+
+
 def publish(db, request_key, approval, delivered):
     """Return the committed revision, including for a replay after a later release."""
     text(request_key)
@@ -133,13 +140,13 @@ def publish(db, request_key, approval, delivered):
 
         db.execute("DELETE FROM staging_category")
         db.executemany("INSERT INTO staging_category VALUES (?,?,?)", nodes)
-        audited = db.execute(AUDIT, {"max_depth": 32}).fetchall()
-        if len(audited) != len(nodes) or any(r[1] != "valid" for r in audited):
-            raise ValueError("invalid parent chain")
-
-        # A leaf may disappear OR gain children while keeping the same ID.
+        # Both table names are fixed here. Reuse the same recursive walk on both snapshots.
+        previous = audited_paths(db, AUDIT.replace("staging_category", "public_category"), len(old_ids))
+        proposed = audited_paths(db, AUDIT, len(nodes))
+        # A surviving leaf can move under a different ancestor with an identical label.
+        unchanged = {key for key in leaves if key in previous and previous[key][1] == proposed[key][1]}
         affected = sorted(row for row in db.execute("SELECT sku, category_id, version FROM sku_assignment")
-                          if row[1] not in leaves)
+                          if row[1] not in unchanged)
         if affected != [move[:3] for move in moves]:
             raise ValueError("reapprove affected bindings")
         if any(target not in leaves for _, _, _, target in moves):
@@ -147,9 +154,8 @@ def publish(db, request_key, approval, delivered):
 
         revision = base + 1
         db.execute("DELETE FROM public_category")
-        paths = {row[0]: row[2] for row in audited}
         db.executemany("INSERT INTO public_category VALUES (?,?,?,?)",
-                       [(key, parent, name, paths[key]) for key, parent, name in nodes])
+                       [(key, parent, name, proposed[key][0]) for key, parent, name in nodes])
         db.executemany("UPDATE sku_assignment SET category_id=?, version=version+1 WHERE sku=?",
                        [(target, sku) for sku, _, _, target in moves])
         db.executemany("INSERT INTO retired_category VALUES (?,?)", [(key, revision) for key in retire])

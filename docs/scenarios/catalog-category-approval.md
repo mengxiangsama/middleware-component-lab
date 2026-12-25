@@ -62,3 +62,10 @@
 - 发布接口按[表结构](../../labs/sqlite-category-path-audit/release.sql)接入 [publish 与 bind](../../labs/sqlite-category-path-audit/release.py)。审批后新商品挂入、旧商品移走又移回，都要重查并补批。商品写入也要检查当前目录版本和叶子资格。写锁忙可限次重试，已提交的发布按同一请求键和内容取回原回执。
 - Python 3.11+、SQLite 3.37+，从仓库根运行 `python3 -B labs/sqlite-category-path-audit/verify_release.py`。见[检查脚本](../../labs/sqlite-category-path-audit/verify_release.py)及[接入、输出与官方依据](../../labs/sqlite-category-path-audit/README.md#category-retirement)。
 - 2026-12-22，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 本地 WAL 文件实测。四条路径全对仍拦下漏传，获批后外套 12→14、鞋 11→15，腰带 20 不变。双向争写及提交前后进程退出均核对通过。未验证权限、断电、外部搜索索引或跨库原子切换。
+
+<a id="same-label-move"></a>
+## 商品类目换到同名专区，原商品还要重审吗？
+
+如果商品适用范围取决于上级专区，即使叶子和直接父级没变，也要核对整条编号链。单机小目录沿用[目录与在售商品一起发布](#category-retirement)，每个受影响的 SKU 都需明确批准迁移或留在原叶子。只想让旧推荐失效时看[预览规则版本](#ancestor-release)。
+
+[发布代码](../../labs/sqlite-category-path-audit/release.py) · [审批与重放断言](../../labs/sqlite-category-path-audit/verify_release.py) · [命令和证据](../../labs/sqlite-category-path-audit/README.md#same-label-move)。2026-12-26，SQLite 3.50.4 本地文件实测，未接权限系统或线上目录。

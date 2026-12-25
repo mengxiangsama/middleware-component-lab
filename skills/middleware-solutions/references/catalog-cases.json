@@ -21139,5 +21139,33 @@
       "labs/openpyxl-warehouse-date-epoch/verify.py",
       "labs/openpyxl-warehouse-date-epoch/verify_zones.py"
     ]
+  },
+  {
+    "question": "商品类目换到同名专区，路径看起来没变还要重审吗？",
+    "index_cues": [
+      "商品类目换到同名专区"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
+  },
+  {
+    "question": "叶子编号不变但祖先换号，商品保留原类目要怎么批？",
+    "index_cues": [
+      "叶子编号不变但祖先换号"
+    ],
+    "scenarios": [
+      "catalog-category-approval"
+    ],
+    "evidence": [
+      "labs/sqlite-category-path-audit/README.md",
+      "labs/sqlite-category-path-audit/release.py",
+      "labs/sqlite-category-path-audit/verify_release.py"
+    ]
   }
 ]

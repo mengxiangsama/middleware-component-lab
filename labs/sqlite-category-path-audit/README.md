@@ -63,7 +63,7 @@ python3 -B labs/sqlite-category-path-audit/verify.py
 1. 空文件只初始化一次。在[实现](release.py)中用 `connect(path)` 打开各自连接，`initialize(db)` 启用 WAL 并创建[暂存表](staging.sql)和[正式表、退役记录及回执](release.sql)。每连接启用外键、`synchronous=FULL`，锁等待设为零，调用方负责关闭。读目录与商品用同一读事务，按编号关联，路径文字仅展示。
 2. 审批端从可信快照独立取得 `Approval(base, nodes, retire, moves)`。依次是审批所见目录版本、完整的编号/父编号/名称、批准删除的编号和每笔迁移的 SKU/旧编号/绑定版本/目标编号。**不能从收到的残缺上传反推审批清单**。首次发布基线为 0，唯一根为 1。示例用合成审批数据，没有实现鉴权、签名或审批工作流。
 3. 同步接口调用 `publish(db, request_key, approval, delivered)`。按编号比对整版内容，顺序可变，同数量换父级也拒绝。在 `BEGIN IMMEDIATE` 持有写事务期间先查历史回执，再核对基线、消失的编号与退役清单完全相同，禁止复用已退役编号。用[递归 SQL](audit.sql)检查每条路径，最多 32 条父边。审批明确允许的改名与移父级仍可发布。
-4. 找出所有不再指向新目录非根叶子的绑定，逐条比对批准清单与版本。替换目录、迁移商品并加一、登记退役版本和回执在一个事务完成。延迟外键到提交时校验，只保证引用存在，叶子资格由写入口判断。所有写者必须走受控入口，禁止直接修改表、删除回执或重置版本。
+4. 找出所有不再指向新目录非根叶子或[祖先编号链变更](#same-label-move)的绑定，逐条比对批准清单与版本。替换目录、迁移商品并加一、登记退役版本和回执在一个事务完成。延迟外键到提交时校验，只保证引用存在，叶子资格由写入口判断。所有写者必须走受控入口，禁止直接修改表、删除回执或重置版本。
 5. 商品编辑端用 `bind(db, base, sku, expected_version, leaf)`。新商品传 0，已有商品传读取时的绑定版本。只接受当前目录里的非根叶子。重复新增触发主键冲突，旧版本修改被拒绝。这个接口没有发布回执，响应不明时先查归类和版本，不能直接覆盖。
 
 ### 抢写、恢复和证据
@@ -79,6 +79,23 @@ exit before/after COMMIT -> 1/2; replay assignments [('belt', 20, 1), ('coat', 1
 retired [(12, 2)] integrity=ok foreign_key_check=clean
 ```
 
-该策略整表扫描并保存每次批准内容，适合小目录。仍是叶子的编号默认保留原商品，不能检测编号含义被偷换，也没有验证规则继承、物理断电、跨主机写入、MySQL 动态迁移或外部搜索索引同步。
+该策略整表扫描并保存每次批准内容，适合小目录。编号链未变且仍是叶子时默认保留原商品，不能检测编号含义被偷换，也没有验证规则继承、物理断电、跨主机写入、MySQL 动态迁移或外部搜索索引同步。
 
 [SQLite 3.50.4](https://www.sqlite.org/releaselog/3_50_4.html) · [事务与锁](https://www.sqlite.org/lang_transaction.html) · [读快照](https://www.sqlite.org/isolation.html) · [WAL](https://www.sqlite.org/wal.html) · [延迟外键](https://www.sqlite.org/foreignkeys.html) · [官方外键用例](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/fkey2.test) · [Python sqlite3](https://docs.python.org/3.13/library/sqlite3.html)
+
+<a id="same-label-move"></a>
+## 面包屑文字没变，为什么还要核对商品？
+
+[类目发布](../../docs/scenarios/catalog-category-approval.md#same-label-move)把运动（10）从专区 30 移到同名专区 31。鞋和服饰仍在运动下面，按显示路径、叶子资格或直接父级都查不出变化。修复前空迁移清单也能发布。
+
+在 [publish](release.py) 的写事务内，对正式表和暂存表分别执行[递归查询](audit.sql)，按从叶子到根的编号序列比较。审批端在 moves 逐件列明受影响的绑定。鞋移走又移回后，若批准留在 11，传入 ("shoe", 11, 3, 11)，提交后绑定版本升至 4。少列、多列或版本过期均回滚，刷新后重新审批。提交结果未知时用原键和原内容重试。
+
+按上方依赖从仓库根运行 `python3 -B labs/sqlite-category-path-audit/verify_release.py`。2026-12-26，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两次运行 [ancestry](verify_release.py)，均在临时 WAL 文件核对全部显示路径未变、运动的父编号变成 31、服饰版本升至 2、腰带仍为 1。关闭再打开后重放，五张表不变。
+
+```text
+same labels, ancestor 30->31: incomplete/extra/stale blocked; shoe v4 coat v2 belt v1 replay=2
+```
+
+多一次整树检查，适合小目录。只改名称且编号链不变不触发逐件复核，编号含义变动要另设审核。不会自动更新旧发布，历史误挂需另查原始审批并发起修正。未验证真实审批、继承规则或多库联动。
+
+[事务](https://www.sqlite.org/lang_transaction.html) · [外键测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/fkey2.test) · [递归查询说明](https://www.sqlite.org/lang_with.html)

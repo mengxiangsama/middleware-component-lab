@@ -68,6 +68,36 @@ def reject(db, message, function, *args):
     assert not db.in_transaction and snapshot(db) == before
 
 
+def ancestry(path):
+    # Both branches have the same label. The immediate parent of 11 and 12 stays 10.
+    old = OLD[:1] + ((30, 1, "专区"), (31, 1, "专区"), (10, 30, "运动")) + OLD[2:]
+    new = tuple((10, 31, name) if key == 10 else (key, parent, name)
+                for key, parent, name in old)
+    plan = Approval(1, new, (), (("shoe", 11, 1, 11), ("coat", 12, 1, 12)))
+    with closing(connect(path)) as db:
+        initialize(db)
+        publish(db, "initial", Approval(0, old, (), ()), old)
+        for sku, leaf, _ in BEFORE:
+            bind(db, 1, sku, 0, leaf)
+        labels = db.execute("SELECT category_id, path FROM public_category ORDER BY 1").fetchall()
+        for moves in [(), plan.moves[:1], plan.moves + (("belt", 20, 1, 20),)]:
+            reject(db, "reapprove affected bindings", publish, "move", replace(plan, moves=moves), new)
+        bind(db, 1, "shoe", 1, 20)
+        bind(db, 1, "shoe", 2, 11)
+        reject(db, "reapprove affected bindings", publish, "move", plan, new)
+        approved = replace(plan, moves=(("shoe", 11, 3, 11), plan.moves[1]))
+        assert publish(db, "move", approved, new) == 2
+        assert db.execute("SELECT category_id, path FROM public_category ORDER BY 1").fetchall() == labels
+        assert db.execute("SELECT parent_id FROM public_category WHERE category_id=10").fetchone() == (31,)
+        assert rows(db, "sku_assignment") == [("belt", 20, 1), ("coat", 12, 2), ("shoe", 11, 4)]
+        saved = snapshot(db)
+    with closing(connect(path)) as db:
+        assert publish(db, "move", approved, reversed(new)) == 2
+        assert snapshot(db) == saved
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        print("same labels, ancestor 30->31: incomplete/extra/stale blocked; shoe v4 coat v2 belt v1 replay=2")
+
+
 def invalid(path):
     seed(path)
     with closing(connect(path)) as db:
@@ -204,6 +234,7 @@ if __name__ == "__main__":
         print("Python", sys.version.split()[0], "SQLite", sqlite3.sqlite_version)
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()
+            ancestry(root / "ancestry.db")
             invalid(root / "invalid.db")
             concurrent(root)
             recover(root / "crash.db")
