@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 任务已退出，仍要知道哪些仓最近成功 | [Pushgateway 和 Prometheus 联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness) | 需要维护仓库名单、分组与时效。实测两个仓的抓取、告警和恢复 |
 | 只想保留最近一次写入的指标 | [按仓整组更新](../../labs/prometheus-pushgateway-warehouse-batch/README.md) | 适合查看历史结果。原样重推也会刷新推送时间，不能单独证明结果有效 |
-| 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。仅做过规则求值，无法识别仍在暴露的旧批次结果 |
+| 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。[实测无效样本和恢复](#queue-depth)，无法识别仍在暴露的旧批次结果 |
 | 最新对账为 0，还要发现早一班缺报 | [分别采集最近结果和班次回执](#shift-monitor) | MySQL、Pushgateway 与 Prometheus 真实联调。需要独立的排班清单和常驻采集端 |
 | 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
 | 同一班只换版本，旧结果仍显示零单 | [排班换版与采集清单交接](#schedule-handover) | 同一窗口内逐仓核对版本，清单与账本不一致时隐藏该仓班次结果 |
@@ -267,3 +267,10 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 ## 仓库有四班欠报，为什么不是连续漏了四班？
 
 **总欠报和连续漏报是两件事。** 用核准的计划顺序，在 MySQL 给每班标记是否到期且无回执，然后再分段。已报零差异或未到期的中间班不能连接两段缺报；真实休班没有计划，不凭空切段。最近到期班次补报后，当前连漏可以归零，但仍要补跑历史欠班。[接入与实测](../../labs/mysql-shipment-shift-coverage/README.md#missing-shift-runs) · [窗口查询](../../labs/mysql-shipment-shift-coverage/missing-runs.sql) · [实测断言](../../labs/mysql-shipment-shift-coverage/verify_missing_runs.py)。只验当前可见回执，审计截止证据仍用原有独立观测。
+
+<a id="queue-depth"></a>
+## 仓库积压出现负数，或同一进程报了两个零，还能判为空队列吗？
+
+常驻发货进程可被直接抓取时，给看板接入[积压规则](../../labs/prometheus-warehouse-missing-metric/rules.yml)。独立名单确定预期仓库和进程，Prometheus 仅对唯一、有限、非负整数的深度显示数量。缺失和无效都显示未知，分开排查。只关心完全停报时可沿用缺失告警，代价是无法发现值异常。批任务退出后保留的旧零值仍需按上面的业务成功时间检查。
+
+2026-12-25，Prometheus 3.16.0 对本机两个合成端点实际抓取，验证重复零、异常值、停报与恢复，未接真实队列或通知渠道。[回环实验](../../labs/prometheus-warehouse-missing-metric/verify_live.py) · [命令与结果](../../labs/prometheus-warehouse-missing-metric/README.md#queue-depth)

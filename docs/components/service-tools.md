@@ -550,7 +550,7 @@ Go 报价服务可以在一个 Prometheus Histogram 同时配置经典桶和原�
 
 ### 区分仓库积压为零和未上报
 
-预期 Worker 确实上报 0 时不算缺失；没有业务样本时显式标记未知。运行 [Prometheus 仓库积压缺失告警](../../labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。
+预期 Worker 确实上报 0 时不算缺失；没有业务样本时显式标记未知。运行 [Prometheus 仓库积压缺失告警](../../labs/prometheus-warehouse-missing-metric/README.md)，核对等待、触发和恢复。[负数和重复上报](../scenarios/shipment-reconciliation-freshness.md#queue-depth)应另标未知。
 
 [短时发货对账任务](../scenarios/shipment-reconciliation-freshness.md)退出后，网关仍会提供上次的值。用[真实抓取与告警](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness)区分业务时间过期、单仓缺报和网关停机。
 

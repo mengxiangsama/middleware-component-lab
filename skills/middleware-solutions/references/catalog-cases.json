@@ -20833,5 +20833,33 @@
       "labs/arrow-csv-settlement-parquet/verify.py",
       "labs/arrow-csv-settlement-parquet/verify.sh"
     ]
+  },
+  {
+    "question": "仓库积压上报负数，看板能按空队列处理吗？",
+    "index_cues": [
+      "仓库积压上报负数"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/prometheus-warehouse-missing-metric/README.md",
+      "labs/prometheus-warehouse-missing-metric/rules.yml",
+      "labs/prometheus-warehouse-missing-metric/verify_live.py"
+    ]
+  },
+  {
+    "question": "同一拣货进程上报两条零积压，能直接取最大值吗？",
+    "index_cues": [
+      "同一拣货进程上报两条零积压"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/prometheus-warehouse-missing-metric/README.md",
+      "labs/prometheus-warehouse-missing-metric/rules.yml",
+      "labs/prometheus-warehouse-missing-metric/verify_live.py"
+    ]
   }
 ]

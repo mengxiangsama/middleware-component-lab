@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 仓库积压为负数、小数，或同一进程同时报两个零 | [常驻 Worker 积压核对](../../../docs/scenarios/shipment-reconciliation-freshness.md#queue-depth) | 当前样本可用性与批任务成功时间分开判断。发货成功率还要检查请求计数与分母。 |
 | 运单对账写入中断丢失旧表，或转换后两票金额互换 | [对账 Parquet 发布](../../../docs/scenarios/shipment-export-filter.md#settlement-replace) | 只比较输入与落盘结果。供应商原件是否漏票要另核独立封账清单。 |
 | 库存失效后两个任务抢回填，或旧数量先占空键 | [库存展示回填竞争](../../../docs/scenarios/stock-display-out-of-order.md#refill-race) | 区分键存在与快照新旧。需要阻止旧下架事件回退时查业务版本。 |
 | 回流券候选人数正确但换人，或者少了整行 | [发券前核对批准名单](../../../docs/scenarios/coupon-claim-quota.md#approved-members) | 先核对同批候选集合。名单导出后退出另查当前授权。 |

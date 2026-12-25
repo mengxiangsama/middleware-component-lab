@@ -11,3 +11,18 @@ groups:
           severity: ticket
         annotations:
           summary: '订单积压指标缺失：{{ $labels.warehouse }}/{{ $labels.worker }}'
+      - record: warehouse_worker:pending_orders_checked
+        expr: |
+          max by (warehouse, worker) (
+            (warehouse_pending_orders >= 0)
+            and (warehouse_pending_orders < +Inf)
+            and (warehouse_pending_orders == floor(warehouse_pending_orders))
+          )
+          and on (warehouse, worker)
+            (count by (warehouse, worker) (warehouse_pending_orders) == 1)
+          and on (warehouse, worker) (warehouse_expected_worker == 1)
+      - record: warehouse_worker:pending_metric_invalid
+        expr: |
+          (group by (warehouse, worker) (warehouse_expected_worker == 1)
+            and on (warehouse, worker) warehouse_pending_orders)
+          unless on (warehouse, worker) warehouse_worker:pending_orders_checked
