@@ -8826,3 +8826,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、APScheduler 3.11.3、SQLite 3.50.4。两轮均验证西仓被拒、东仓和北仓先出账、解除后只补西仓。未知错误整批回滚。原跨进程重启与两项调度测试通过。触发器模拟复核，未接真实审批或通知。
 - Skill 格式与本地链接、72 场景和 1924 条标注用例通过。演练一班待审及任务成功仍缺回执，抽查库存回填与同日退款。未安装或调用客户端。
 - 进程已退出，隔离依赖及临时库已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 00:00（北京时间，Mac）· 面单截短后名字只剩占位符
+
+- [制单仓名](scenarios/shipment-label-title.md#name-content)在 10 字节预算下可只剩仓码和零宽空格。新增截短后的名称内容检查，换用获批短名恢复。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1284595dbc1d04ab6950db39d606e9a1c17cd06f) · [命令与证据](../labs/icu4j-shipment-label-byte-limit/README.md#name-content)
+- macOS 26.5 arm64、OpenJDK 25、ICU4J 79.1。旧版放行 U+200B、U+00A0、U+3164，修改后两次均拒绝纯占位前缀，保留组合图标、重音与 007。原前缀及 JDK 对照回归通过。仅验字段，未测承运商和打印机。
+- Skill 格式与本地链接、72 场景和 1926 条标注用例通过。演练只剩仓码和零宽空格，抽查库存回填与同日退款。未安装或调用客户端。
+- 进程已退出，临时 JAR 和复现目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
