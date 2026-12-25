@@ -8777,3 +8777,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、SQLite JDBC 3.50.3.0 与 SQLite 3.50.3 两次文件库联调。延期与旧版触发不关单，归还失败回滚到 OPEN/9，补扫、重复触发和重开库均为 CLOSED/10。迟到支付更新未覆盖关闭。原执行器回归通过。仅单机单商品，未验持续调度、跨机和渠道退款。
 - Skill 格式、链接、72 场景和 1910 条标注用例通过。演练旧回调及库存失败补扫，抽查运费撤档与同日退款。未安装或调用客户端。
 - 测试进程退出，临时 JAR、文件库和测试目录已清理。Docker 未能核查，未使用。检出待远端确认后回收。
+
+## 2026-12-25 20:30（北京时间，Mac）· 未支付订单周期补扫遇到写锁
+
+- 接续[单机订单补扫](scenarios/order-unpaid-timeout.md#busy-sweep)。原测试只扫一次，未验证写锁使周期任务停止后怎样恢复。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/abbca914c07a240ba288a5bcf6c195df5c8a56fc) · [运行与证据](../labs/jdk-scheduler-replace-timeout/README.md#busy-sweep)
+- macOS 26.5 arm64、OpenJDK 25、SQLite JDBC 3.50.3.0 与 SQLite 3.50.3 两次文件库联调。独立连接持写锁，连续两次冲突后 Future 异常结束，保持 OPEN/9。重新登记后首次遇锁，释放后关单一次，再扫为空，重开 CLOSED/10。原改期、回滚和执行器回归通过。未验进程自动拉起、多单与外部告警。
+- Skill 格式、链接、72 场景和 1912 条标注用例通过。演练补扫停止与释放锁后重试，抽查运费撤档和退款。未安装或调用客户端。
+- 测试进程已退出，本轮临时 JAR、数据库和测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
