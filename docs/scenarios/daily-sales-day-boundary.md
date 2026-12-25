@@ -123,6 +123,13 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 从仓库根运行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --net`。见[接入、命令和核对表](../../labs/duckdb-distinct-buyer-rollup/README.md#net-rolling-buyers)与[断言](../../labs/duckdb-distinct-buyer-rollup/verify_net_rolling.py)。2026-12-23 在 macOS arm64、Python 3.13.7、DuckDB 1.4.4 上实测。固定 1 至 7 日，毛实付 850 分。7 日日末净 830 分、3 位买家、1 位跨日复购。复核到 9 日变为 380 分、2 位买家、0 位跨日复购。使用合成输入和真实文件库，未接真实支付渠道、跨库封账或 BI。
 
 
+<a id="cross-day-clock"></a>
+## 次日复核七日净买家时，跨日退款时间与账日不符
+
+若跨日退款也需要逐笔核时，在 [timed_report](../../labs/duckdb-distinct-buyer-rollup/timed_report.py) 指定 `include_cross_day=True`。冻结七日付款范围，延长退款观察期。原单或退款时刻缺失、日期冲突、先后不明时，保留毛指标，暂停受影响窗口的五项净指标，按退款号回源更正。只有同日退款能提供时刻时，沿用[默认模式](#same-day-clock)，它依赖上游保证跨日日期可靠。
+
+[核对用例](../../labs/duckdb-distinct-buyer-rollup/verify_times.py) · [运行与输出](../../labs/duckdb-distinct-buyer-rollup/README.md#cross-day-clock)。2026-12-25 DuckDB 1.4.4 实测，7 日日末净买家为 1，延至 8 日复核时因 r3 待核，更正后为 0。未验证真实渠道时钟。
+
 <a id="same-day-clock"></a>
 ## 同日退款早于付款，七日净买家还能发吗？
 

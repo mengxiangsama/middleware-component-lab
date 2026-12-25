@@ -163,7 +163,7 @@ NET two same-day refunds leave one cent; total 18446744073709551615 buyers 3
 
 1. 沿用原单、成功退款、独立批准清单及每日封账。另在建库时执行一次 `timed_report.DDL`，为同日成功退款提供 `payment_clock(order_id, paid_at)` 和 `refund_clock(refund_id, refunded_at)`。每个主键一条，先消除重复投递，冲突需核实后再入库。
 2. 两列都用固定东八区业务时间，写入前统一换算，再保存为无时区的微秒 `TIMESTAMP`。用支付及退款成功时刻，不能拿消息到达时间代替。两边日期必须与原业务日一致。这里要求退款严格晚于付款，精度不足导致同刻也先待核。
-3. 调用 `timed_report(db, first, last, review_day=None)`，参数同原接口。单条 SQL 复用原结果，末尾新增 `pending_time_refunds`。核对七天付款范围内的同日成功退款，按退款号列出异常。复核日延长只增加退款观察期，不纳入新付款。跨日仍走原按日规则。
+3. 调用 `timed_report(db, first, last, review_day=None)`，参数同原接口。单条 SQL 复用原结果，末尾新增 `pending_time_refunds`。核对七天付款范围内的同日成功退款，按退款号列出异常。复核日延长只增加退款观察期，不纳入新付款。默认跨日仍走原按日规则。需要逐笔核时见[跨日复核](#cross-day-clock)。
 4. 有异常时五个净指标均为 `NULL`。结合原来的付款与退款待核日排查，不能把空值写成零。上游核实后在事务内更正，提交后从新快照重查。重复读取不写账，也不会自动更改退款状态。
 
 ### 怎么复现
@@ -185,3 +185,28 @@ snapshot held; corrected +1us: buyers=1, reviewed Dec 8=0; seal guard and reopen
 还验了时刻缺失、同刻、日期错位、回滚、缺封账和只读重开。未验时钟漂移、来源真实性、真实支付渠道、历史到达版本和大表性能。若上游只到秒，需另外取得可靠顺序证据，不能自行加一微秒放行。
 
 参考 [版本](https://api.github.com/repos/duckdb/duckdb/releases/tags/v1.4.4)、[事务](https://duckdb.org/docs/1.4/sql/statements/transactions)、[时间戳](https://duckdb.org/docs/1.4/sql/data_types/timestamp)、[官方聚合测试](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/aggregate/aggregates/test_sum.test)。
+
+<a id="cross-day-clock"></a>
+## 退款账日是 8 日，成功时刻却在 1 日，能把 2 日的买家扣掉吗？
+
+先暂停相关净指标。若有独立的付款和退款成功时刻，在[销售日报](../../docs/scenarios/daily-sales-day-boundary.md#cross-day-clock)查询层启用跨日核对。复用上方两张时刻表，为窗口内原单和截至复核日的成功退款补齐时间，使用同一东八区口径。代价是需要更多明细，缺时刻也会暂缓发布。
+
+```python
+from datetime import date
+from timed_report import timed_report
+
+end = date(2026, 12, 7)
+row = timed_report(db, end, end, date(2026, 12, 8), include_cross_day=True)[0]
+net_buyers, pending_ids = row[11], row[-1]
+```
+
+[查询](timed_report.py)按付款日选择原单，再按退款账日截至各行的观察日。仅延长观察期不会多算 8 日付款。异常时查 `pending_time_refunds` 及原有两组待核日。更正需核实来源，在事务中更新后从新快照重查。重复查询不能代替更正。只提供日期且上游能保证日期正确时，保留原来的按日统计。
+
+在仓库根执行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --times`，核对[跨日断言](verify_times.py)的两行输出。
+
+```text
+Dec 7 buyers=1; Dec 8 and reviewed Dec 7 held for r3; gross unchanged
+cross-day clocks corrected: reviewed buyers=0; wrong payment day held; rollback OK
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库。r3 全退 200 分，默认模式复核得零。开启跨日核对后，缺时刻或退款时间落在 1 日均待核，7 日原日末仍为 1。补正至 8 日零点后复核为零。付款时刻改错日期再次待核，回滚及只读重开后恢复。未验真实时间来源、数据到达历史与大表性能。

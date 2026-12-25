@@ -35,6 +35,35 @@ def held(db, ids):
     check(second[9:], (0, 0, 0, 0, 0, []))
 
 
+def cross_day(db):
+    def review():
+        row = timed_report(db, day(7), day(7), day(8), include_cross_day=True)[0]
+        check(row[4:7], (2, 300, 2))
+        return row[9:]
+
+    released = (0, 0, 0, 0, 0, [])
+    pending = (None,) * 5 + (["r3"],)
+    check(review(), pending)
+    db.execute("INSERT INTO payment_clock VALUES ('b', '2026-12-02 10:00:00')")
+    check(review(), pending)
+    db.execute("INSERT INTO refund_clock VALUES ('r3', '2026-12-01 01:00:00')")
+    check(timed_report(db, day(7), day(7), day(8))[0][9:], released)
+    check(review(), pending)
+    first, second = timed_report(db, day(7), day(8), include_cross_day=True)
+    check(first[9:], (1, 200, 1, 0, 0, []))
+    check(second[9:], pending)
+    print("Dec 7 buyers=1; Dec 8 and reviewed Dec 7 held for r3; gross unchanged")
+
+    db.execute("UPDATE refund_clock SET refunded_at='2026-12-08 00:00:00' WHERE refund_id='r3'")
+    check(review(), released)
+    db.execute("BEGIN")
+    db.execute("UPDATE payment_clock SET paid_at='2026-12-03 10:00:00' WHERE order_id='b'")
+    check(review(), pending)
+    db.rollback()
+    check(review(), released)
+    print("cross-day clocks corrected: reviewed buyers=0; wrong payment day held; rollback OK")
+
+
 def verify(path):
     with duckdb.connect(str(path)) as db:
         setup(db)
@@ -69,8 +98,11 @@ def verify(path):
         check(row[3], [day(3)])
         check(row[9:], (None,) * 5 + ([],))
         db.rollback()
+        cross_day(db)
     with duckdb.connect(str(path), read_only=True) as db:
         check(timed_report(db, day(7), day(7)), corrected)
+        check(timed_report(db, day(7), day(7), day(8), include_cross_day=True)[0][9:],
+              (0, 0, 0, 0, 0, []))
     print("snapshot held; corrected +1us: buyers=1, reviewed Dec 8=0; seal guard and reopen OK")
 
 

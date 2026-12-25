@@ -1,4 +1,4 @@
-"""Hold net metrics if a same-day success cannot be ordered after payment."""
+"""Hold net metrics if a selected refund cannot be ordered after payment."""
 from net_rolling import QUERY, parameters
 
 # Local business time in a single fixed offset (UTC+08), to microseconds.
@@ -9,18 +9,20 @@ CREATE TABLE refund_clock(refund_id VARCHAR PRIMARY KEY, refunded_at TIMESTAMP N
 
 TIMED = f"""
 WITH daily AS ({QUERY}), suspect AS (
-    SELECT r.order_id, r.refund_id, r.refund_day
+    SELECT p.paid_day, r.refund_id, r.refund_day
     FROM refund_fact r
-    JOIN payment_order p ON p.order_id = r.order_id AND p.paid_day = r.refund_day
+    JOIN payment_order p ON p.order_id = r.order_id
     LEFT JOIN payment_clock c ON c.order_id = p.order_id
     LEFT JOIN refund_clock t ON t.refund_id = r.refund_id
     WHERE r.state = 'SUCCESS' AND p.status = 'PAID'
+      AND (p.paid_day = r.refund_day OR CAST(? AS BOOLEAN))
       AND (CAST(c.paid_at AS DATE) IS DISTINCT FROM p.paid_day
         OR CAST(t.refunded_at AS DATE) IS DISTINCT FROM r.refund_day
         OR t.refunded_at <= c.paid_at)
 ), holds AS (
     SELECT d.as_of, list(s.refund_id ORDER BY s.refund_id) AS ids
-    FROM daily d JOIN suspect s ON s.refund_day BETWEEN d.as_of - 6 AND d.as_of
+    FROM daily d JOIN suspect s ON s.paid_day BETWEEN d.as_of - 6 AND d.as_of
+        AND s.refund_day <= d.through_day
     GROUP BY d.as_of
 )
 SELECT d.* REPLACE (
@@ -35,6 +37,8 @@ ORDER BY d.as_of
 """
 
 
-def timed_report(db, first, last, review_day=None):
+def timed_report(db, first, last, review_day=None, *, include_cross_day=False):
     """Same columns as report(), then the sorted IDs needing time reconciliation."""
-    return db.execute(TIMED, parameters(first, last, review_day)).fetchall()
+    if type(include_cross_day) is not bool:
+        raise ValueError("include_cross_day must be a boolean")
+    return db.execute(TIMED, [*parameters(first, last, review_day), include_cross_day]).fetchall()

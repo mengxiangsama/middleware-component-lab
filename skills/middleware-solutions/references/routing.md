@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 七日买家次日复核变零，跨日退款时间与账日冲突 | [跨日成功退款时间](../../../docs/scenarios/daily-sales-day-boundary.md#cross-day-clock) | 先固定付款窗口，核对退款观察截止日。注册批次收入另查 LTV。 |
 | 商品调价后搜不到标题，或价格排序和筛选矛盾 | [Lucene 整份文档替换](../../../docs/scenarios/product-title-search.md#price-document) | 先核对同一搜索视图内的词项和价格字段。仅跨页重复另查读者快照。 |
 | 限品券预览同一购物车行重复达标，或同价两行被去重 | [按行号验券](../../../docs/scenarios/coupon-scoped-threshold.md#cart-line-id) | 输入重复先重取购物车。行号都不同但适用范围变化时，查规则版本。 |
 | 扫码枪在遗嘱延迟内重连却已报离线，会话标志为零 | [会话先到期](../../../docs/scenarios/terminal-disconnect-status.md#early-expiry) | 结合 broker 到期记录判断。会话仍在却已发遗嘱，查同号慢重连。 |

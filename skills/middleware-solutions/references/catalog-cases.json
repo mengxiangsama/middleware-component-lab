@@ -20637,5 +20637,33 @@
       "labs/lucene-price-representation-update/README.md",
       "labs/lucene-price-representation-update/Verify.java"
     ]
+  },
+  {
+    "question": "跨日退款时刻与账日不符，七日净买家能发吗？",
+    "index_cues": [
+      "跨日退款时刻与账日不符"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "七日净买家次日复核待核但原日末正常，怎么查？",
+    "index_cues": [
+      "七日净买家次日复核待核"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
   }
 ]
