@@ -25,7 +25,7 @@ def at(day):
     return int(datetime(2026, 12, day, tzinfo=timezone.utc).timestamp())
 
 
-def launch(path):
+def launch(path, job=sweep):
     scheduler = BackgroundScheduler(timezone=timezone.utc)
     events = []
     done = threading.Event()
@@ -38,7 +38,7 @@ def launch(path):
     scheduler.start(paused=True)
     try:
         first = datetime.now(timezone.utc) - timedelta(minutes=3, seconds=15)
-        scheduler.add_job(sweep, "interval", minutes=1, coalesce=True,
+        scheduler.add_job(job, "interval", minutes=1, coalesce=True,
                           misfire_grace_time=600, next_run_time=first,
                           args=(path, at(24)))
         scheduler.resume()

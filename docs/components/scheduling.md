@@ -60,7 +60,7 @@
 
 ## APScheduler
 
-Python 对账任务恢复执行时可由 `misfire_grace_time` 决定哪些旧计划可以补跑，再设置 `coalesce` 选择合并为最近一次或逐次运行。运行 [APScheduler 仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)，用实际后台调度器和任务完成事件核对四个到期时间。[APScheduler 晚运行与合并](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)要核实每班都产出结果，见[停机后按班查缺](../scenarios/shipment-reconciliation-freshness.md#shift-recovery)。
+Python 对账任务恢复执行时可由 `misfire_grace_time` 决定哪些旧计划可以补跑，再设置 `coalesce` 选择合并为最近一次或逐次运行。运行 [APScheduler 仓库对账](../../labs/apscheduler-reconciliation-coalescing/README.md)，用实际后台调度器和任务完成事件核对四个到期时间。若一班待复核而其他班能先出账，见[按班隔离及只补缺班](../scenarios/shipment-reconciliation-freshness.md#shift-review)。[APScheduler 晚运行与合并](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)要核实每班都产出结果，见[停机后按班查缺](../scenarios/shipment-reconciliation-freshness.md#shift-recovery)。
 
 ## Quartz
 

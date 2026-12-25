@@ -20889,5 +20889,33 @@
       "labs/h2-refund-pending-line/BatchRefund.java",
       "labs/h2-refund-pending-line/VerifyIdentity.java"
     ]
+  },
+  {
+    "question": "西仓一班待复核，其他仓能否先出账？",
+    "index_cues": [
+      "西仓一班待复核"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_review.py"
+    ]
+  },
+  {
+    "question": "仓库对账任务执行成功仍有班次没回执，如何只补待复核班次？",
+    "index_cues": [
+      "仓库对账任务执行成功仍有班次没回执"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/apscheduler-reconciliation-coalescing/README.md",
+      "labs/apscheduler-reconciliation-coalescing/periods.py",
+      "labs/apscheduler-reconciliation-coalescing/verify_review.py"
+    ]
   }
 ]

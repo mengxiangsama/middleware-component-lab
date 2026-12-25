@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 对账任务成功但一班仍待复核，其他仓能否先出账 | [按班隔离](../../../docs/scenarios/shipment-reconciliation-freshness.md#shift-review) | 先确认各班可独立出账。要求整批一致时沿用整批回滚。 |
 | 退款迁移后金额与子号一致，未决却变成失败，或入账后仍用旧快照 | [停写点状态核对](../../../docs/scenarios/partial-refund-budget.md#split-cutover) | 缺行换号先核申请，状态另对停写快照。渠道最终结果仍需独立查询。 |
 | 仓库积压为负数、小数，或同一进程同时报两个零 | [常驻 Worker 积压核对](../../../docs/scenarios/shipment-reconciliation-freshness.md#queue-depth) | 当前样本可用性与批任务成功时间分开判断。发货成功率还要检查请求计数与分母。 |
 | 运单对账写入中断丢失旧表，或转换后两票金额互换 | [对账 Parquet 发布](../../../docs/scenarios/shipment-export-filter.md#settlement-replace) | 只比较输入与落盘结果。供应商原件是否漏票要另核独立封账清单。 |

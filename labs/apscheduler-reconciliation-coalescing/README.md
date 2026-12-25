@@ -86,3 +86,22 @@ two launches: 1 new receipt; restart: 0 new; total=4, future excluded
 第二条回执写入时用数据库触发器引发失败，第一条也回滚。解除故障后，东仓 22 日应发 001、实扫 002，数量相同仍检出漏扫和多扫各 1。西仓 23 日完全匹配，东仓 24 日封账且两边均空，均为零。东仓 23 日未封账，补封后两个进程并行启动，合计只补一条漏扫 1 票的回执。再重启没有新增，25 日尚未到期。
 
 只适合单机、小批量和冻结输入。未验证真实仓历缺失、封账后修订、锁超时、断电、大量积压、跨机或监控发布。错误班次需要另行审核更正，不能靠重扫覆盖。参考 [调度合并](https://apscheduler.readthedocs.io/en/3.x/userguide.html#missed-job-executions-and-coalescing)、[执行器源码](https://raw.githubusercontent.com/agronholm/apscheduler/3.11.3/src/apscheduler/executors/base.py)、[版本](https://pypi.org/pypi/APScheduler/3.11.3/json)、[事务](https://www.sqlite.org/lang_transaction.html)、[调度示例](https://raw.githubusercontent.com/agronholm/apscheduler/3.11.3/examples/schedulers/background.py)。
+
+<a id="shift-review"></a>
+## 西仓待复核时，东仓和北仓怎样先出账？
+
+仅当各班结果可独立使用时，给[对账任务](../../docs/scenarios/shipment-reconciliation-freshness.md#shift-review)注册 [sweep_independent](periods.py)。同批必须同时成功时继续用 `sweep`。两个入口共用到期、封账和缺回执条件。分班模式不缩短外层写锁持有时间，适合单机小批量。
+
+1. 用[原班表与安装命令](#shift-recovery)，在同一个设置了 PYTHONPATH 的子 shell 里运行 `python3 -B labs/apscheduler-reconciliation-coalescing/verify_review.py`。见[调度器与事件监听](verify_periods.py)及[完整输入和断言](verify_review.py)。
+2. 示例用 SQLite 的 AFTER INSERT 触发器模拟业务复核。只有事务仍有效、错误码为 SQLITE_CONSTRAINT_TRIGGER 且消息严格等于 `shift under review` 时才隔离。FAIL 可能保留已写行，必须先回滚到该班保存点再释放。其他异常向外抛出，外层事务回滚。生产应由受控审批状态决定是否拒绝，不能把任意数据库异常当作待复核。
+3. 返回值为本次新增班号和本次待复核班号。收到 EVENT_JOB_EXECUTED 后检查两份列表，再用上文 LEFT JOIN 查看未封账或缺回执的班次。事件丢失也可查库。未持久化复核原因，需到审批源核实。解除后按原班号重扫，已有回执不会重算。
+
+2026-12-25，macOS 26.5 arm64、Python 3.13.7、APScheduler 3.11.3、SQLite 3.50.4。两次运行均得到以下输出。
+
+```text
+unknown failure: rollback all
+scheduled: east missing=1, north matched, west held twice
+released: west unexpected=1, replay=0, open and future excluded
+```
+
+先直接调用并注入北仓未知错误，确认没有回执。之后四次真实启动后台调度器，使用固定班次和截止时间。独立连接读到东仓漏扫一票、北仓零差异。西仓两次被拒均无回执，放行后只补西仓多扫一票，再跑无新增。未封账与未来班次始终无回执。未验证真实审批、跨机调度或通知。[SQLite 保存点](https://www.sqlite.org/lang_savepoint.html)

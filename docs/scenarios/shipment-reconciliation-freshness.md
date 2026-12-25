@@ -37,6 +37,13 @@ sh labs/prometheus-pushgateway-warehouse-batch/verify-macos.sh
 仅限单网关、每仓单写者和可信成功时钟。旧任务晚到仍可覆盖新结果，需要在发布端按业务顺序串行。监控异常时先查业务回执，避免直接重做发货。涉及发货执行权与旧回执时查[发货任务超时重领](shipment-task-lease-recovery.md)。未接生产调度、实际对账账本、看板或 Alertmanager。
 
 
+<a id="shift-review"></a>
+## 一班待复核，其他仓能否先出账？
+
+只有各班独立、允许部分出账时才用 [sweep_independent](../../labs/apscheduler-reconciliation-coalescing/periods.py)。APScheduler 唤醒查缺任务，SQLite 在同一事务内为每班设保存点。仅约定的复核拒绝回滚该班，其他错误使整批失败。需要同批一致时用[默认整批回滚](#shift-recovery)。
+
+作业成功也要核对返回的待复核名单与班表。缺回执显示未知，解除复核后再扫。2026-12-25，APScheduler 3.11.3 与 SQLite 3.50.4 实测，西仓两次被拒期间东、北仓已有回执，放行后只补西仓。[运行与结果](../../labs/apscheduler-reconciliation-coalescing/README.md#shift-review) · [隔离与恢复用例](../../labs/apscheduler-reconciliation-coalescing/verify_review.py) · [调度入口](../../labs/apscheduler-reconciliation-coalescing/verify_periods.py)。未对接实际审批或告警。
+
 <a id="shift-recovery"></a>
 ## Python 对账服务跨日停机，怎么补齐漏班？
 
