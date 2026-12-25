@@ -8749,3 +8749,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7 两次实测。同号原样重复、换商品、换金额和五种非法编号均拒绝。修正后单行 15 分不可用，独立两行及倒序重算 30 分可用。并发改版、配置恢复与整分回归通过。未接真实购物车和核销。
 - Skill 格式、链接和 72 场景、1902 条标注用例通过。演练重复行与同价独立行，抽查运费撤档和退款。未安装或调用客户端。
 - 测试进程已退出，本轮临时配置和测试目录已清理。Docker 未能核查，未使用。检出待远端确认后回收。
+
+## 2026-12-25 15:30（北京时间，Mac）· 商品降价后筛价正常却搜不到标题
+
+- [商品搜索](scenarios/product-title-search.md#price-document)原 Lucene 示例只替换价格字段，直接套用到有标题的索引会丢失词项。补充完整商品快照恢复与重放。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/daaa4451cbccd89f28a9aacb7548e3f0062a78cf) · [命令与结果](../labs/lucene-price-representation-update/README.md#title-repair)
+- macOS 26.5 arm64、OpenJDK 25、Lucene 9.12.3。两次内存索引测试及文档命令通过。只更新排序列时筛价仍旧，替换时遗漏标题则搜不到 charger。完整重写和重放后，300 分以内只命中 000042。改名涨价后旧词消失。未验多写入者乱序与持久化恢复。
+- Skill 格式、链接、72 场景、1904 条标注用例通过。演练调价丢标题与低价过滤不符，抽查运费撤档和退款。未安装或调用客户端。
+- 测试进程均退出，临时 JAR 与测试目录已清理。Docker 未能核查，未使用。一次性检出待远端确认后清理。
