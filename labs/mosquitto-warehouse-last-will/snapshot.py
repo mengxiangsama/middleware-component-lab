@@ -1,6 +1,7 @@
 """Compare live and late monitoring of the same terminal on an isolated broker."""
 import argparse
 import socket
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from queue import Queue
@@ -52,6 +53,8 @@ def compare(port, read_logs):
                 print(f"{case} live={state.decode()} late={expected.decode()} retain=1")
     overlap(port, separate=False)
     overlap(port, separate=True)
+    resume(port, read_logs, fast=True)
+    resume(port, read_logs, fast=False)
 
 
 def overlap(port, *, separate):
@@ -82,6 +85,41 @@ def overlap(port, *, separate):
                 expect(take(restart, case), (current, b"offline-unexpected", 1, True), "final snapshot")
             print(f"{case} replacement=connected after-old-will={expected.decode()} "
                   "after-current-loss=offline-unexpected")
+
+
+def resume(port, read_logs, *, fast):
+    name = "resume-fast" if fast else "resume-late"
+    topic = f"warehouse/terminals/{name}/status"
+    delay = 3 if fast else 1
+    offline = (topic, b"offline-unexpected", 1, False)
+    with observe(port, topic, name + "-live") as live:
+        old, session = terminal(name, topic, retain=True, delay=delay)
+        with connected(old, port, session, expected_session=False):
+            publish(old, topic, b"online", retain=True)
+            expect(take(live, name), (topic, b"online", 1, False), "initial status")
+            start = time.monotonic()
+            old.socket().shutdown(socket.SHUT_RDWR)
+        wait_for(lambda: f"Client {name} closed its connection." in read_logs(), "old TCP close")
+        if not fast:
+            expect(take(live, name), offline, "old Will already published")
+        new, session = terminal(name, topic, retain=True)
+        with connected(new, port, session, clean_start=False, expected_session=True):
+            if fast:
+                expect(time.monotonic() - start < delay, True, "resume within Will delay")
+            publish(new, topic, b"online", retain=True)
+            expect(take(live, name), (topic, b"online", 1, False), "resumed status")
+            if fast:
+                # A marker after the old deadline catches an intervening stale Will.
+                time.sleep(delay + 2)
+                publish(new, topic, b"online-check")
+                expect(take(live, name), (topic, b"online-check", 1, False), "no old Will")
+            with observe(port, topic, name + "-late") as late:
+                expect(take(late, name), (topic, b"online", 1, True), "retained after resume")
+            new.socket().shutdown(socket.SHUT_RDWR)
+            expect(take(live, name), offline, "replacement Will")
+        with observe(port, topic, name + "-final") as final:
+            expect(take(final, name), (topic, b"offline-unexpected", 1, True), "final status")
+        print(f"{name} session-present=1 old-will={int(not fast)} snapshot=online next-loss=offline")
 
 
 if __name__ == "__main__":

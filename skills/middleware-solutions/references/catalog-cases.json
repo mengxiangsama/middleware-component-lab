@@ -20471,5 +20471,33 @@
       "labs/mosquitto-warehouse-last-will/snapshot.py",
       "labs/mosquitto-warehouse-last-will/verify.py"
     ]
+  },
+  {
+    "question": "扫码枪短暂断网，原 Client ID 很快重连，能不报离线又保留下次报警吗？",
+    "index_cues": [
+      "扫码枪同号快速重连抑制短断告警"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/snapshot.py",
+      "labs/mosquitto-warehouse-last-will/verify.py"
+    ]
+  },
+  {
+    "question": "仓库终端明明恢复了 MQTT 会话，为什么监控已经收到离线遗嘱？",
+    "index_cues": [
+      "仓库终端恢复会话前已发遗嘱"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/snapshot.py",
+      "labs/mosquitto-warehouse-last-will/verify.py"
+    ]
   }
 ]

@@ -24,14 +24,18 @@ def new_client(client_id):
 
 
 @contextmanager
-def connected(client, port, properties=None):
+def connected(client, port, properties=None, *, clean_start=True, expected_session=None):
     acknowledgments = Queue()
-    client.on_connect = lambda _, userdata, flags, reason, props: acknowledgments.put(reason)
-    client.connect(HOST, port, keepalive=10, clean_start=True, properties=properties)
+    client.on_connect = lambda _, userdata, flags, reason, props: acknowledgments.put(
+        (reason, flags.session_present)
+    )
+    client.connect(HOST, port, keepalive=10, clean_start=clean_start, properties=properties)
     client.loop_start()
     try:
-        reason = take(acknowledgments, "CONNACK")
+        reason, present = take(acknowledgments, "CONNACK")
         expect(reason.is_failure, False, f"CONNECT {reason}")
+        if expected_session is not None:
+            expect(present, expected_session, "CONNACK session present")
         yield client
     finally:
         if client.is_connected():
@@ -39,10 +43,10 @@ def connected(client, port, properties=None):
         client.loop_stop()
 
 
-def terminal(client_id, topic, *, retain=False):
+def terminal(client_id, topic, *, retain=False, delay=DELAY_SECONDS):
     client = new_client(client_id)
     will = Properties(PacketTypes.WILLMESSAGE)
-    will.WillDelayInterval = DELAY_SECONDS
+    will.WillDelayInterval = delay
     client.will_set(topic, b"offline-unexpected", qos=1, retain=retain, properties=will)
     session = Properties(PacketTypes.CONNECT)
     session.SessionExpiryInterval = 60

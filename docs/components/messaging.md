@@ -339,7 +339,7 @@ Mosquitto 提供 MQTT 发布订阅。设备端通过 Paho 用固定 Client ID �
 
 运行 [Mosquitto + Paho MQTT 离线指令](../../labs/mosquitto-offline-qos1/README.md)，核对离线发布、重新连接和清理会话三步。
 
-终端意外掉线时，可在连接前配置 MQTT 遗嘱。Mosquitto 按连接关闭原因决定是否发布状态消息。运行 [Mosquitto + Paho MQTT 5 遗嘱](../../labs/mosquitto-warehouse-last-will/README.md)，用实际监控订阅区分异常断开和正常 `DISCONNECT`。[MQTT 5.0 规范](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html) · [终端离线后新监控仍显示在线](../scenarios/terminal-disconnect-status.md) 新旧连接交接时看[按代次隔离遗嘱](../scenarios/terminal-disconnect-status.md#overlap)。
+终端意外掉线时，可在连接前配置 MQTT 遗嘱。Mosquitto 按连接关闭原因决定是否发布状态消息。运行 [Mosquitto + Paho MQTT 5 遗嘱](../../labs/mosquitto-warehouse-last-will/README.md)，用实际监控订阅区分异常断开和正常 `DISCONNECT`。[MQTT 5.0 规范](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html) · [终端离线后新监控仍显示在线](../scenarios/terminal-disconnect-status.md) 新旧连接交接时看[按代次隔离遗嘱](../scenarios/terminal-disconnect-status.md#overlap)。 同号重连见[短断告警和会话恢复](../scenarios/terminal-disconnect-status.md#resume)。
 
 ### 用保留消息提供当前仓库状态
 

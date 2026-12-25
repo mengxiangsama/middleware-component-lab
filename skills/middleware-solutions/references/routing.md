@@ -2,7 +2,8 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
-| 仓库手持机换连接后旧遗嘱覆盖新上线 | [按连接代次隔离主题](../../../docs/scenarios/terminal-disconnect-status.md#overlap) | 两个 Client ID 交接，监控能查到当前代次。同 ID 会话恢复取消遗嘱仍待验证。 |
+| 仓库手持机换连接后旧遗嘱覆盖新上线 | [按连接代次隔离主题](../../../docs/scenarios/terminal-disconnect-status.md#overlap) | 两个 Client ID 交接，监控能查到当前代次。同一 Client ID 短断见下行。 |
+| 同一终端短断重连不想误报，或恢复会话仍收到离线 | [比较恢复时刻与遗嘱发布](../../../docs/scenarios/terminal-disconnect-status.md#resume) | 看原会话是否恢复、遗嘱是否已经发出。离线指令补收另查订阅队列。 |
 | 终端断开后新监控仍见在线，维护状态未更新 | [仓库终端离线监控](../../../docs/scenarios/terminal-disconnect-status.md) | 区分实时遗嘱和迟到快照，不能从快照还原离线历史。 |
 | 同一生产环境两个集群都有同名订单实例，集中查询掩盖了缺报 | [订单抓取按集群核对](../../../docs/scenarios/order-service-monitoring.md#roster-cluster) | 先问是否集中求值、同号是否应该只有一个地址。名单有效且身份唯一才能按实例确认抓取。接单可用性、原 Pod 身份和工单关闭需要各自的证据。 |
 | 单集群批准名单没变，订单实例换址后告警消失，工单仍在复核 | [核对同一批准实例的抓取地址](../../../docs/scenarios/order-service-monitoring.md#approved-handover) | 先问每个逻辑实例是否只应有一个目标。两条可见序列即使都成功也缺少唯一抓取凭据。名单失效或授权缩容另看工单复核。 |

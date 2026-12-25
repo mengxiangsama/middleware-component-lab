@@ -93,3 +93,26 @@ scoped replacement=connected after-old-will=online after-current-loss=offline-un
 ```
 
 2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Paho MQTT 2.1.0、本机源码构建 Mosquitto 2.0.22。两次运行都先观察新上线，再关闭旧连接的 TCP，等旧遗嘱实际到达后才新订阅。第 2 代仍连接时，共享主题回放离线，分代主题回放在线。第 2 代也断开后，实时及再次新订阅均收到离线。原维护和异常断开用例通过。仅测不同 Client ID、预设代次、单节点回环连接。未测自动分配、授权、派单、旧主题清理、同 ID 恢复或重启持久化。[Mosquitto 遗嘱延迟实现](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/will_delay.c)
+
+<a id="resume"></a>
+
+## 为什么同一 Client ID 恢复了会话，监控有时仍会报离线？
+
+**建议分开核对两个时间点。** 会话还在，只说明 broker 能恢复它。遗嘱可能在此之前已经发出。能容忍短断的仓库，可以让会话期限长于遗嘱延迟，留出恢复窗口。若必须记录每一次短断，应另存连接事件。不同 ID 交接参见[分代主题](#overlap)。
+
+1. 在 [terminal](verify.py) 给每次连接重新设置 QoS 1 保留遗嘱。本例会话期限 60 秒。首次连接使用全新会话，异常断开后以同一 Client ID、`clean_start=False` 连接。仅在 CONNACK 成功后读取 `flags.session_present`。该标志为假时不能声称恢复成功。
+2. 在 [resume](snapshot.py) 重新发布保留的 online 并等待确认。实际服务需要限次退避重连，按设备和状态变更去重。若旧遗嘱已送达，用恢复事件结束离线告警，保留中断历史。
+3. 快组在 broker 记录旧 TCP 关闭后、3 秒遗嘱延迟内恢复。等 5 秒再发一条不保留的测试标记，核对实时订阅在标记前没有收到离线，再用新订阅核对保留值。慢组设置 1 秒延迟，等实际收到离线后才恢复。两组再次关闭新连接的 TCP，核对实时通知和迟到快照都变成离线。
+
+使用上方依赖及独立环境，从仓库根运行，检查最后两行。快组未赶上窗口时断言会失败，先查本机负载和连接时序。
+
+```sh
+python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
+```
+
+```text
+resume-fast session-present=1 old-will=0 snapshot=online next-loss=offline
+resume-late session-present=1 old-will=1 snapshot=online next-loss=offline
+```
+
+2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0，两次独立回环联调结果一致。原维护、保留快照和不同 ID 交接回归通过。只测主动关闭 TCP、手动重连和单节点运行期间的通知。未验真实网络黑洞、会话提前到期、自动重连、重启持久化和外部派单。[连接处理源码](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/handle_connect.c) · [Paho 连接参数](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html)
