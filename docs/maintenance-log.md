@@ -8714,3 +8714,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 与 Paho 2.1.0 两次回环联调。旧连接断开后新订阅仍见当前代在线，当前代断开后实时和新订阅读到离线。原异常、维护与保留快照回归通过。代次预设，未验同 ID 会话恢复、授权或持久化重启。
 - Skill 格式、链接、72 场景与 1892 条标注用例通过。演练旧遗嘱覆盖与新连接再掉线，抽查撤档和退款统计。未安装或调用客户端。
 - 临时 broker 已退出，源码包、编译产物、隔离依赖与测试目录已清理。Docker 不可核查，未使用。远端确认后回收本轮检出。
+
+## 2026-12-25 11:30（北京时间，Mac）· 扫码枪恢复会话后仍收到离线通知
+
+- 接续[同一 Client ID 的短断恢复](scenarios/terminal-disconnect-status.md#resume)。两组都拿到会话恢复标志，监控收到的旧遗嘱却不同。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/73634545aecfd0bdb3f80efaec8b51bcf677b0d4) · [命令与证据](../labs/mosquitto-warehouse-last-will/README.md#resume)
+- macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0 两次回环联调。3 秒延迟内恢复未见旧遗嘱，先收到遗嘱再恢复时上线快照更新，两组再次异常断开均收到新遗嘱。维护、快照和不同 ID 交接回归通过。未验网络黑洞、自动重连、外部派单或重启持久化。
+- Skill 格式、链接、72 场景与 1894 条标注用例通过。演练短断抑制和会话恢复前已发遗嘱，抽查撤档和退款统计。未安装或调用客户端。
+- 本轮 broker 均退出，源码包、编译产物与隔离依赖已清理。Docker 未能核查，未使用。检出待远端确认后回收。
