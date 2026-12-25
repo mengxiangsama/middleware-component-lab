@@ -8770,3 +8770,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、H2 2.5.252 两次独立内存库实测。时间单键续查跳过 B，默认精度把 C 舍入到截止点。纳秒列加事件号取回 A、B、C，重试仍得到 B，排除恰在截止点的 D。原跨时区读取回归通过。未验并发补录和下游交付。
 - Skill 格式、链接、72 场景及 1908 条标注用例通过。演练同刻翻页和截止前漏票，抽查运费撤档及同日退款。未安装或调用客户端。
 - 测试进程退出，临时 JAR 和测试目录已清理。Docker 未能核查，未使用。检出待远端确认后回收。
+
+## 2026-12-25 20:00（北京时间，Mac）· 订单延长付款期限后旧回调仍在执行
+
+- [未支付订单改期](scenarios/order-unpaid-timeout.md#revised-deadline)原 JDK 示例只在内存核对付款状态。增加真实数据库按版本、到期时间和状态关单并同步还库。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0936e8a5abcec6b279af91c9e8f9dd03fa772ed4) · [命令与结果](../labs/jdk-scheduler-replace-timeout/README.md#revised-deadline)
+- macOS 26.5 arm64、OpenJDK 25、SQLite JDBC 3.50.3.0 与 SQLite 3.50.3 两次文件库联调。延期与旧版触发不关单，归还失败回滚到 OPEN/9，补扫、重复触发和重开库均为 CLOSED/10。迟到支付更新未覆盖关闭。原执行器回归通过。仅单机单商品，未验持续调度、跨机和渠道退款。
+- Skill 格式、链接、72 场景和 1910 条标注用例通过。演练旧回调及库存失败补扫，抽查运费撤档与同日退款。未安装或调用客户端。
+- 测试进程退出，临时 JAR、文件库和测试目录已清理。Docker 未能核查，未使用。检出待远端确认后回收。
