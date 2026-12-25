@@ -20665,5 +20665,33 @@
       "labs/duckdb-distinct-buyer-rollup/timed_report.py",
       "labs/duckdb-distinct-buyer-rollup/verify_times.py"
     ]
+  },
+  {
+    "question": "跨仓扫码同一瞬间翻页漏票，怎么接着导出？",
+    "index_cues": [
+      "跨仓扫码同一瞬间翻页漏票"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/h2-warehouse-scan-offset/README.md",
+      "labs/h2-warehouse-scan-offset/Verify.java",
+      "labs/h2-warehouse-scan-offset/verify.sh"
+    ]
+  },
+  {
+    "question": "发货扫码截止前一纳秒被漏掉，为什么？",
+    "index_cues": [
+      "发货扫码截止前一纳秒被漏掉"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/h2-warehouse-scan-offset/README.md",
+      "labs/h2-warehouse-scan-offset/Verify.java",
+      "labs/h2-warehouse-scan-offset/verify.sh"
+    ]
   }
 ]

@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 跨仓发货扫码同刻漏票，或截止前最后一笔没导出 | [按扫码瞬间和事件号续页](../../../docs/scenarios/shipment-header-pagination.md#scan-cutoff) | 每行一次扫码，先查时间精度、偏移和排序键。按发货主单分页另查先分页再展开。 |
 | 七日买家次日复核变零，跨日退款时间与账日冲突 | [跨日成功退款时间](../../../docs/scenarios/daily-sales-day-boundary.md#cross-day-clock) | 先固定付款窗口，核对退款观察截止日。注册批次收入另查 LTV。 |
 | 商品调价后搜不到标题，或价格排序和筛选矛盾 | [Lucene 整份文档替换](../../../docs/scenarios/product-title-search.md#price-document) | 先核对同一搜索视图内的词项和价格字段。仅跨页重复另查读者快照。 |
 | 限品券预览同一购物车行重复达标，或同价两行被去重 | [按行号验券](../../../docs/scenarios/coupon-scoped-threshold.md#cart-line-id) | 输入重复先重取购物车。行号都不同但适用范围变化时，查规则版本。 |
