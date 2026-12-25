@@ -20945,5 +20945,33 @@
       "labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java",
       "labs/icu4j-shipment-label-byte-limit/VerifyTitle.java"
     ]
+  },
+  {
+    "question": "把标题权重调高仍搜到仅描述含词的商品，怎么只搜标题？",
+    "index_cues": [
+      "标题权重调高仍搜到仅描述含词的商品"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/tantivy-product-relevance/README.md",
+      "labs/tantivy-product-relevance/verify.py",
+      "labs/tantivy-product-relevance/verify_scope.py"
+    ]
+  },
+  {
+    "question": "商品改名后标题检索仍命中旧词，换搜索器才消失，怎么排查？",
+    "index_cues": [
+      "商品改名后标题检索仍命中旧词"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/tantivy-product-relevance/README.md",
+      "labs/tantivy-product-relevance/verify.py",
+      "labs/tantivy-product-relevance/verify_scope.py"
+    ]
   }
 ]

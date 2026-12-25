@@ -8,6 +8,7 @@
 
 | 业务要求 | 选择和代价 | 已验证范围 |
 | --- | --- | --- |
+| 标题加权后仍有描述命中 | [Tantivy 单词限定标题](#title-scope)，放弃描述召回 | 2026-12-26，Python 绑定 0.27.0 本地索引 |
 | 调价后标题消失或筛价与排序不符 | Lucene 按 SKU 重建整份商品文档。需能取得同版标题与价格 | [字段丢失、恢复和重放](#price-document) |
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
 | 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
@@ -293,3 +294,10 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 先在同一个搜索器里按标题、价格区间及两者组合查询。若只更新排序列，区间和卡片仍可能读旧价。若只用价格字段替换整份文档，标题会丢失。收到调价事件后按 SKU 取权威完整快照，由同一个构造器写入标题及三种价格字段。拿不到同版数据就暂缓更新。只在翻页时重漏另查[搜索续页](#lucene-pages)。
 
 [可运行示例](../../labs/lucene-price-representation-update/Verify.java) · [依赖、命令与逐阶段证据](../../labs/lucene-price-representation-update/README.md#title-repair)。2026-12-25，Lucene 9.12.3 单进程实测，恢复后搜 `charger` 且限定 300 分以内，只命中 000042。重复替换没有重复结果，改名涨价后旧词不再命中。未验证分布式同步。
+
+<a id="title-scope"></a>
+## 商品改名后旧词仍能搜到，是描述命中还是搜索器没换？
+
+先在同一新版索引上分别查询标题和两个字段。运营限定英文单词查标题时用 [title_term](../../labs/tantivy-product-relevance/verify.py)。希望通过材质描述找商品时保留双字段加权，标题权重再高也不会排除仅描述命中的商品。商品改名提交后 reload 并重新获取搜索器，避免一直查旧快照。
+
+2026-12-26，Tantivy Python 0.27.0 实测，改名后旧搜索器按标题查 steel 仍有 1 条，新搜索器按标题查为 0 条，搜两个字段为 2 条。相同更新再做一次也没有重复商品。[命令、输入与证据](../../labs/tantivy-product-relevance/README.md#title-scope) · [改名与回归](../../labs/tantivy-product-relevance/verify_scope.py)。没有验证中文分词、跨进程更新或线上服务。

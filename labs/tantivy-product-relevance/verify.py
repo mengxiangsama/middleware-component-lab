@@ -4,6 +4,8 @@ from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import re
+
 import tantivy
 
 
@@ -29,6 +31,13 @@ def create_index(index_path):
     writer.wait_merging_threads()
     index.reload()
     return index, schema
+
+
+def title_term(schema, keyword):
+    """One English catalog term, never a query-language expression."""
+    if not isinstance(keyword, str) or not re.fullmatch(r"[A-Za-z0-9]{1,32}", keyword):
+        raise ValueError("expected one ASCII alphanumeric term")
+    return tantivy.Query.term_query(schema, "title", keyword.lower())
 
 
 def ranked_documents(searcher, query):

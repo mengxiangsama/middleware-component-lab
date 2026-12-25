@@ -21,7 +21,7 @@
 
 ## Tantivy
 
-Python 应用可以直接维护 Tantivy 商品索引，并在查询时给标题和描述设置权重。运行 [Tantivy 商品相关性](../../labs/tantivy-product-relevance/README.md)，用同一个关键词对照两类字段权重带来的排名变化及描述高亮片段。[Tantivy Python](https://github.com/quickwit-oss/tantivy-py)
+Python 应用可以直接维护 Tantivy 商品索引，并在查询时给标题和描述设置权重。运行 [Tantivy 商品相关性](../../labs/tantivy-product-relevance/README.md)，用同一个关键词对照两类字段权重带来的排名变化及描述高亮片段。若要排除仅描述命中的商品，查[限定标题与刷新搜索器](../scenarios/product-title-search.md#title-scope)。[Tantivy Python](https://github.com/quickwit-oss/tantivy-py)
 
 ## Apache Lucene
 
