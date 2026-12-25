@@ -8847,3 +8847,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。回环 HTTP 六种异常原本都返回 0 分，修改后全部拒绝，重查得到 1050 分。全模块竞态检测十轮及 vet 通过。未对接生产鉴权或代理。
 - Skill 格式与本地链接、72 场景和 1930 条标注用例通过。演练双档位及多对象报价，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，本轮独立 Go 依赖和构建目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 03:00（北京时间，Mac）· 分仓实收部分缺失时不能报零
+
+- [实收覆盖](scenarios/shipment-reconciliation-freshness.md#fee-coverage)原示例只提示部分金额不能作整仓合计。新增按仓判断和未归仓拦截，分开小计和正式金额。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3d09b452b17461889a2efdfb0ea1a6dd3dec203b) · [命令与输出](../labs/pandas-warehouse-coverage/README.md#fee-coverage)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3。两次实测西仓已知小计为零而正式金额留空，补齐后 125 分，另验未归仓、空批、换序及正负越界。仅合成内存数据，未接真实看板或发布库。
+- Skill 格式与本地链接、72 场景和 1932 条标注用例通过。演练零元与缺值并存、未归仓金额，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程已退出，隔离依赖及临时测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
