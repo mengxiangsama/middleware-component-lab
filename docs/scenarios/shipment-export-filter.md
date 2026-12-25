@@ -68,6 +68,13 @@
 - 仓库根运行 `go -C labs/go-http-range-report-download test -count=1 -v`。见[接入及关键输出](../../labs/go-http-range-report-download/README.md#pinned-download)和[金额、重试及并发断言](../../labs/go-http-range-report-download/pinned_test.go)。
 - 2026-12-20，macOS arm64、APFS、Go 1.24.2。只看头部会拼成 1,010 分。核对原件后，39 字节前缀加 16 字节尾段交付 210 分。另验短读、同版 200、旧头新正文、并发和重复请求。只测回环 HTTP 和本机文件，未接对象存储、真实鉴权或跨机发布。Java 服务端和 MySQL 授权各自独立验证。
 
+<a id="settlement-replace"></a>
+## 运单对账表转换中断，怎样让上一版继续可查？
+
+供应商 CSV 已经核准、单机单写者、报表能放入内存时，用 [replace_with_validated](../../labs/arrow-csv-settlement-parquet/verify.py) 接在校验与下载服务之间。PyArrow 固定运单文本与两位金额，写同目录临时文件。DuckDB 从文件读回，逐票比较运单号、金额和出现次数，通过后才替换正式路径。失败保留原版并报告本批失败，不能把旧表当本次成功。若源文件也可能错，先按[日账清单](#daily-statement)核对。
+
+2026-12-25 在 Mac 上用 PyArrow 26.0.1 和 DuckDB 1.4.4 实测写入超限、注入错票及重跑。[运行脚本](../../labs/arrow-csv-settlement-parquet/verify.sh) · [结果与限制](../../labs/arrow-csv-settlement-parquet/README.md#settlement-replace)。未验证多写者版本裁决或对象存储。
+
 <a id="daily-statement"></a>
 ## 发货日账下载成功却少了一票，重算后的旧文件还会覆盖新版吗？
 

@@ -20805,5 +20805,33 @@
       "labs/memcached-cas-stock/verify.py",
       "labs/memcached-cas-stock/build-and-verify.sh"
     ]
+  },
+  {
+    "question": "运单对账表写到一半旧文件也没了，如何保留上版？",
+    "index_cues": [
+      "运单对账表写到一半旧文件也没了"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/arrow-csv-settlement-parquet/README.md",
+      "labs/arrow-csv-settlement-parquet/verify.py",
+      "labs/arrow-csv-settlement-parquet/verify.sh"
+    ]
+  },
+  {
+    "question": "运单对账转列式文件后两票金额互换，总额正确能发布吗？",
+    "index_cues": [
+      "运单对账转列式文件后两票金额互换"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/arrow-csv-settlement-parquet/README.md",
+      "labs/arrow-csv-settlement-parquet/verify.py",
+      "labs/arrow-csv-settlement-parquet/verify.sh"
+    ]
   }
 ]

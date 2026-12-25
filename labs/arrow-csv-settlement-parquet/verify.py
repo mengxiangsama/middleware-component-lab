@@ -1,6 +1,12 @@
+from collections import Counter
 from decimal import Decimal
+import errno
+import os
+import subprocess
+import sys
+from unittest.mock import patch
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import duckdb
 import pyarrow as pa
@@ -25,7 +31,85 @@ def parse(payload):
 
 def replace_with_validated(payload, path):
     rows = parse(payload)
-    parquet.write_table(rows, path)
+    path = Path(path)
+    with NamedTemporaryFile(dir=path.parent, suffix=".parquet", delete=False) as f:
+        candidate = Path(f.name)
+    try:
+        parquet.write_table(rows, candidate)
+        if parquet.read_schema(candidate) != rows.schema:
+            raise ValueError("unexpected Parquet schema")
+        expected = Counter(zip(rows["shipment_id"].to_pylist(), rows["amount"].to_pylist()))
+        with duckdb.connect() as database:
+            actual = database.execute(
+                "SELECT shipment_id, amount FROM read_parquet(?)", [str(candidate)]
+            ).fetchall()
+        if Counter(actual) != expected:
+            raise ValueError("settlement rows differ")
+        os.replace(candidate, path)
+    finally:
+        candidate.unlink(missing_ok=True)
+
+
+REVISED = GOOD.replace(b"19.90", b"20.90")
+
+
+def limited_write(path):
+    # Only the child process gets the smaller soft limit.
+    import resource
+    import signal
+
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    _, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (128, hard))
+    try:
+        replace_with_validated(REVISED, path)
+    except OSError as error:
+        if error.errno != errno.EFBIG:
+            raise
+    else:
+        raise AssertionError("write should exceed 128 bytes")
+
+
+def verify_recovery(path, original):
+    def check_previous():
+        assert list(path.parent.iterdir()) == [path]
+        assert path.read_bytes() == original
+        assert total(path) == Decimal("15.20")
+
+    def total(p):
+        with duckdb.connect() as db:
+            return db.execute("SELECT sum(amount) FROM read_parquet(?)", [str(p)]).fetchone()[0]
+
+    subprocess.run(
+        [sys.executable, "-B", "-c",
+         "from verify import limited_write; import sys; limited_write(sys.argv[1])",
+         str(path.resolve())],
+        cwd=Path(__file__).resolve().parent, check=True,
+    )
+    check_previous()
+    print("EFBIG: previous bytes intact, total=15.20")
+
+    # Inject a readable but wrong output. Both count and total still agree.
+    write = parquet.write_table
+
+    def swapped(rows, target):
+        write(rows.set_column(1, "amount", rows["amount"].take([1, 0, 2, 3])), target)
+
+    with patch.object(parquet, "write_table", swapped):
+        try:
+            replace_with_validated(REVISED, path)
+        except ValueError as error:
+            assert str(error) == "settlement rows differ"
+        else:
+            raise AssertionError("swapped amounts accepted")
+    check_previous()
+    print("swapped amounts: rejected, previous total=15.20")
+
+    for _ in range(2):
+        replace_with_validated(REVISED, path)
+        assert total(path) == Decimal("16.20")
+        assert list(path.parent.iterdir()) == [path]
+    print("retry and replay: total=16.20, no staging files")
 
 
 if __name__ == "__main__":
@@ -59,3 +143,8 @@ if __name__ == "__main__":
                 raise AssertionError("invalid settlement file replaced the old one")
     print(f"PyArrow {pa.__version__}, DuckDB {duckdb.__version__}: typed ID=000123, sum=15.20")
     print("implicit types lose the zero prefix; malformed cents and missing data preserve prior Parquet")
+    if sys.platform in ("darwin", "linux"):
+        with TemporaryDirectory(prefix="settlement-recovery-") as scratch:
+            result = Path(scratch) / "report.parquet"
+            replace_with_validated(GOOD, result)
+            verify_recovery(result, result.read_bytes())
