@@ -21029,5 +21029,31 @@
       "labs/pandas-warehouse-coverage/coverage_report.py",
       "labs/pandas-warehouse-coverage/verify.py"
     ]
+  },
+  {
+    "question": "运单修改时必须自提传了两次，一真一假能按最后一次保存吗？",
+    "index_cues": [
+      "必须自提传了两次"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/pydantic-shipment-field-patch/README.md",
+      "labs/pydantic-shipment-field-patch/verify.py"
+    ]
+  },
+  {
+    "question": "运单备注没传却被清空，怎么只关自提？",
+    "index_cues": [
+      "运单备注没传却被清空"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/pydantic-shipment-field-patch/README.md",
+      "labs/pydantic-shipment-field-patch/verify.py"
+    ]
   }
 ]

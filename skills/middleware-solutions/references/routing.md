@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 运单编辑时自提开关传两次或漏传备注 | [运单部分修改](../../../docs/scenarios/shipment-header-pagination.md#patch-keys) | 先校验原始请求。若是下游 CDC 缺列，另查发货事件行镜像。 |
 | 仓库实收部分未填、零元与缺报混淆，或金额缺仓号 | [实收覆盖](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-coverage) | 先检查本批明细和名单。旧批次仍在展示时另查成功时间，漏整票需独立清单。 |
 | 游客报价里有两个档位、重复金额或第二份报价 | [共享查价前检查回包](../../../docs/scenarios/box-list-price-view.md#quote-body) | 查原始响应体。地址预设会员参数另查旧入口隔离，资格由业务服务核实。 |
 | 提高标题权重后仍命中描述，改名后换搜索器才正常 | [标题词项与读快照](../../../docs/scenarios/product-title-search.md#title-scope) | 先用新搜索器限定标题。若主表已改而外部内容索引仍命中，另查写入和重建。 |

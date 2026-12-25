@@ -233,3 +233,10 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 若每行是一次扫码，按绝对时间和唯一事件号排序，续查时带回两项。保留原始精度，固定同一个排他截止点。若每行是发货主单，仍用上方先分页再展开的方案。活跃数据需额外固定快照，游标不能找回已越过的迟到记录。
 
 2026-12-25，H2 2.5.252 内存库、OpenJDK 25 实测。跨时区同刻两票分两页取全，截止前 1 纳秒保留，恰好截止排除。[JDBC 示例](../../labs/h2-warehouse-scan-offset/Verify.java) · [运行脚本](../../labs/h2-warehouse-scan-offset/verify.sh) · [条件、输出与重试](../../labs/h2-warehouse-scan-offset/README.md#scan-cutoff)
+
+<a id="patch-keys"></a>
+## 运单只关自提，怎么保留备注并防止同一字段写两遍？
+
+在运单明细编辑接口，先从原始 JSON 检查重复键，再用 Pydantic 严格校验。即使值相同也拒绝整次修改，避免不同解析器各取一值。只提交显式字段，没传备注就保留，明确传 null 才清空。若上游已转字典，这一步应移到首次解析处。数据库修订和通知另看本页运单号清空案例。
+
+[接入、运行与实测](../../labs/pydantic-shipment-field-patch/README.md#patch-keys) · [请求校验与回归](../../labs/pydantic-shipment-field-patch/verify.py)。2026-12-26，Pydantic 2.13.4 本地内存实测，未联调写库。
