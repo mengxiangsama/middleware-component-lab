@@ -13,3 +13,10 @@
 在生成承运请求前，读取同一版本的仓库目录，每仓一项。调用 `WarehouseTitle.prepare(directory, 16)` 后按仓码取标题。目录有重复码或首个完整字素放不下时整批停止，修正目录或审批短名后重试。不要截仓码、临时拼序号或由标题反推发货仓。
 
 从仓库根按[依赖、命令和实测](../../labs/icu4j-shipment-label-byte-limit/README.md#warehouse-code)准备 JAR，运行 `java --class-path "$jar" labs/icu4j-shipment-label-byte-limit/VerifyTitle.java`。两仓各占 16 字节，倒序重跑仍按原码区分。只验字段生成，未验证承运商接收、打印宽度或设备出纸。
+
+<a id="name-content"></a>
+## 仓名明明不空，制单截短后怎么只剩仓码？
+
+如果必须保留部分仓名，在[目录生成](../../labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java)时只检查字节截短后的名称部分。原名有“东仓”、成品有仓码，都不能说明中间保留了有效仓名。样例要求至少一个符合规则的字母、数字或图形字符。只有占位符时拒绝整批，换获批短名再生成。若业务允许仅展示仓码，应另按该模板契约处理。
+
+2026-12-26，OpenJDK 25、ICU4J 79.1，实测 10 字节预算下拦住零宽空格等占位前缀，换名后得到 `[B001] 东`。未验证渠道和打印效果。[复现命令与边界](../../labs/icu4j-shipment-label-byte-limit/README.md#name-content) · [断言](../../labs/icu4j-shipment-label-byte-limit/VerifyTitle.java)

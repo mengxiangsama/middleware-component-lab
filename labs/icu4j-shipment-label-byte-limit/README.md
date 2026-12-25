@@ -82,3 +82,21 @@ PASS reordered retry, duplicate/invalid code, newline, blank and malformed tail
 ```
 
 原前缀测试通过。JDK 25 对上文天城文样例的六字节预算返回空，和历史 JDK 21 输出不同。这里只比较给定样本。[ICU4J 边界实现](https://raw.githubusercontent.com/unicode-org/icu/release-79.1/icu4j/main/core/src/main/java/com/ibm/icu/text/BreakIterator.java)
+
+<a id="name-content"></a>
+## 截短后只剩仓码和空白怎么办？
+
+[制单必须保留仓名](../../docs/scenarios/shipment-label-title.md#name-content)时，在 [WarehouseTitle.prepare](WarehouseTitle.java) 调用字素截短后、拼仓码前判断保留内容。10 字节减去仓码区的 7 字节只剩 3 字节。原名以 U+200B 开头再接“东仓”，保留的只有零宽空格。旧版 `isBlank()` 仍会放行。校验原名或连仓码一起校验也会误判。
+
+- 本模板用 ICU4J UnicodeSet 要求至少一个字母、数字或具有 Extended_Pictographic、Emoji_Presentation 属性的码点。默认可忽略字符、未分配码点和单独的肤色修饰符不作依据。只检查，不删除字符，保留组合图标的连接符。
+- 纯标点名也会被拒，若允许此类名称需调整模板规则。不要自动跳过前导占位符。整批停止并审批短名，沿用原仓码和预算重试。并发改名时仍要校验目录版本。字符属性无法证明设备能打印字形。
+
+从仓库根执行上方[仓码示例的完整命令](#warehouse-code)，检查 [VerifyTitle.java](VerifyTitle.java) 输出中新增的一行。
+
+```text
+PASS placeholder-only rejected; 10 bytes: [B001] 东; accents and 007 preserved
+```
+
+2026-12-26，macOS 26.5 arm64、OpenJDK 25+36、ICU4J 79.1。修复前复现只剩 U+200B、U+00A0 或 U+3164 仍通过。修复后两次运行都拒绝上述前缀及单独的变体选择符、组合重音、连字符和肤色修饰符。获批短名“东仓”保留“东”，数字 007、组合重音字与完整组合图标回归通过。未接承运商或打印机。
+
+[ICU 属性](https://raw.githubusercontent.com/unicode-org/icu/release-79.1/icu4j/main/core/src/main/java/com/ibm/icu/lang/UProperty.java) · [集合实现](https://raw.githubusercontent.com/unicode-org/icu/release-79.1/icu4j/main/core/src/main/java/com/ibm/icu/text/UnicodeSet.java) · [官方属性测试](https://raw.githubusercontent.com/unicode-org/icu/release-79.1/icu4j/main/core/src/test/java/com/ibm/icu/dev/test/lang/UCharacterTest.java)

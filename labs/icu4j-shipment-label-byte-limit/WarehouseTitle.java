@@ -1,9 +1,17 @@
+import com.ibm.icu.text.UnicodeSet;
 import java.nio.charset.CharacterCodingException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 final class WarehouseTitle {
+    // A title needs a letter, number or pictograph after truncation.
+    // Ignore filler characters for this check only. Never strip a ZWJ from the name.
+    private static final UnicodeSet NAME_CONTENT = new UnicodeSet(
+            "[[[:L:][:N:][:Extended_Pictographic:][:Emoji_Presentation:]]"
+                    + "-[:Default_Ignorable_Code_Point:]-[:Cn:]-[:Emoji_Modifier:]]")
+            .freeze();
+
     record Warehouse(String code, String name) {}
 
     // Build the entire directory before handing anything to the label writer.
@@ -25,7 +33,7 @@ final class WarehouseTitle {
             }
             String prefix = "[" + code + "] "; // seven ASCII bytes
             String kept = LabelPrefix.fit(name, bytes - prefix.length());
-            if (kept.isBlank()) {
+            if (!NAME_CONTENT.containsSome(kept)) {
                 throw new IllegalArgumentException("approve a shorter name");
             }
             titles.put(code, prefix + kept);

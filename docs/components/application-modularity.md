@@ -42,7 +42,7 @@ Java 仓库后台可以用 ICU4J 的中文拼音 Collator 排列仓库名称，�
 
 ### 显示标题的 UTF-8 字节上限
 
-这里限制编码后的字节并保留完整字素簇，不等于标签的打印宽度。运行 [ICU4J 面单标题](../../labs/icu4j-shipment-label-byte-limit/README.md)，核对组合 emoji 和重音字。 [仓名截短后同名](../scenarios/shipment-label-title.md)时先给稳定仓码留出预算。
+这里限制编码后的字节并保留完整字素簇，不等于标签的打印宽度。运行 [ICU4J 面单标题](../../labs/icu4j-shipment-label-byte-limit/README.md)，核对组合 emoji 和重音字。 [仓名截短后同名](../scenarios/shipment-label-title.md)时先给稳定仓码留出预算。还要[单独核对截短后的名字](../scenarios/shipment-label-title.md#name-content)，避免只留下占位符。
 
 ## Guice
 

@@ -20917,5 +20917,33 @@
       "labs/apscheduler-reconciliation-coalescing/periods.py",
       "labs/apscheduler-reconciliation-coalescing/verify_review.py"
     ]
+  },
+  {
+    "question": "面单截短后只剩仓码，明明仓名不是空的，怎么拦？",
+    "index_cues": [
+      "面单截短后只剩仓码"
+    ],
+    "scenarios": [
+      "shipment-label-title"
+    ],
+    "evidence": [
+      "labs/icu4j-shipment-label-byte-limit/README.md",
+      "labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java",
+      "labs/icu4j-shipment-label-byte-limit/VerifyTitle.java"
+    ]
+  },
+  {
+    "question": "制单仓名只装下零宽空格，能否自动跳过再截？",
+    "index_cues": [
+      "制单仓名只装下零宽空格"
+    ],
+    "scenarios": [
+      "shipment-label-title"
+    ],
+    "evidence": [
+      "labs/icu4j-shipment-label-byte-limit/README.md",
+      "labs/icu4j-shipment-label-byte-limit/WarehouseTitle.java",
+      "labs/icu4j-shipment-label-byte-limit/VerifyTitle.java"
+    ]
   }
 ]
