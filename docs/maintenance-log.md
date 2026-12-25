@@ -8882,3 +8882,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。两次生成并读取 1900 和 1904 系统 XLSX，回拨时相同的钟表读数按两种偏移换算得 05:30 与 06:30 UTC。不存在、歧义未解、偏移矛盾均拒绝。回归北京仓和预约用例。偏移为测试数据，未接真实仓库或入库。
 - Skill 格式与链接、72 场景及 1940 条标注用例通过。演练出库时刻重复和跳时，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程退出，隔离依赖和临时工作簿已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 07:00（北京时间，Mac）· 类目移到同名专区时复核商品
+
+- [类目发布](scenarios/catalog-category-approval.md#same-label-move)原逻辑允许祖先换号后空清单发布。改为比对完整编号链，即使保留原叶子也核对受影响商品及版本。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bb823ce6d7900aa20d64fe3acb39d0941db1377d) · [命令与证据](../labs/sqlite-category-path-audit/README.md#same-label-move)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。先复现漏批，再两次验证少列、多列和旧版本均回滚，审批后鞋 v4、服饰 v2、腰带 v1，重开重放不变。路径审计、争写、进程退出恢复回归通过。未验真实授权、跨库或继承规则。
+- Skill 格式和链接、72 场景及 1942 条用例通过。演练同名移树和原叶保留，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程退出，临时数据库及目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
