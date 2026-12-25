@@ -8861,3 +8861,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Pydantic 2.13.4。隔离安装后两次运行，四种重复键均拒绝，修正重放保留备注，原有四个坏请求及缺省、关闭、清空回归通过。仅内存记录，未接网关或数据库。
 - Skill 格式、本地链接、72 场景和 1934 条用例通过。演练自提重复和备注漏传，抽查库存回填及退款。未安装或调用客户端。
 - 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 05:00（北京时间，Mac）· 首付人数相同也需要查名单变化
+
+- [首付新增](scenarios/first-payment-cohort.md#first-changes)按日合计无法识别两人互换品类。新增逐人比对两批首日和归属，区间任一侧命中就返回两侧。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8386c9e316090293dbb171fea1b7b65099b011fe) · [命令与证据](../labs/duckdb-first-payment-scopes/README.md#first-changes)
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两次执行差异断言及整套 verify.sh 通过。验出等量互换、跨月移出、作废后消失、新增并列及旧版重读。仅本地合成数据，未接审批或 BI。
+- Skill 格式与链接检查、72 场景和 1936 条标注用例通过。演练人数不变和十二月移出，抽查库存回填与同日退款。未安装或调用客户端。
+- 进程已退出，测试库、隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
