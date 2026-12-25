@@ -20749,5 +20749,33 @@
       "labs/jdk-scheduler-replace-timeout/RevisedDeadline.java",
       "labs/jdk-scheduler-replace-timeout/verify-revision.sh"
     ]
+  },
+  {
+    "question": "回流发券名单人数没变却换了人，怎么拦截？",
+    "index_cues": [
+      "回流发券名单人数没变却换了人"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/roaring-bitmap-coupon-audience/README.md",
+      "labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java",
+      "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java"
+    ]
+  },
+  {
+    "question": "定向券候选整行漏传能否先发剩下的人？",
+    "index_cues": [
+      "定向券候选整行漏传"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/roaring-bitmap-coupon-audience/README.md",
+      "labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java",
+      "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java"
+    ]
   }
 ]

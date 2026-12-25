@@ -51,3 +51,49 @@ var audience = RoaringBitmap.andNot(intersection, excluded);
 **建议怎么使用？** 直接使用 MySQL 无符号大整数时，按租户和活动分别调用 [ReturnAudience](src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java)。每行按制表符传十进制正整数和五个 0/1 标志，依次为回流、同意、退款、测试、屏蔽。用 [Roaring64NavigableMap](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/roaringbitmap/src/main/java/org/roaringbitmap/longlong/Roaring64NavigableMap.java) 无符号排序，取前两组交集，再剔除后三组。重复会员或非法行让整批失败。候选不代表发券成功，落库前仍要检查撤回。
 
 在仓库根运行 `./mvnw -B -ntp -f labs/roaring-bitmap-coupon-audience/pom.xml clean test`。2026-12-18 在 macOS arm64、JDK 21.0.5、Maven 3.9.11、RoaringBitmap 1.6.29 上 3 个测试通过，含[无符号边界与错误输入](src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)。[回流发券场景](../../docs/scenarios/coupon-claim-quota.md#targeted-audience)和[真库联调记录](../mysql-coupon-claim-quota/README.md#targeted-audience)另验两种撤回顺序。没有验证海量数据下的内存和速度。
+
+<a id="approved-members"></a>
+## 批准发给两人，导出也是两人，怎么发现换了会员？
+
+若已有独立批准的最终名单，给 [ReturnAudience](src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java) 传 `--approved FILE`。标准输入仍是上方六列数据。批准文件每行一个无前导零的正整数会员号，不能由待验文件反推。调用方先确认租户、活动、批次和文件完整性。程序只比较集合，双方都空会通过，不能用空文件证明审批已完成。
+
+先拒绝重复批准号，逐个确认批准会员都在候选位图里，再比较两边基数。这样能发现整行丢失和额外候选，代价是多维护一份位图。无参数模式仍只做资格筛选。下游先暂存输出，进程成功退出再交付，失败时丢弃临时结果并排查。重复计算不会发券，[发券端](../../docs/scenarios/coupon-claim-quota.md#targeted-audience)另做幂等和撤回复核。
+
+在仓库根用 JDK 17+、curl 与 POSIX shell 执行。测试两份人数都为 2 的输入。
+
+```sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  curl -fsSL https://repo.maven.apache.org/maven2/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar -o "$tmp/bitmap.jar"
+  src=labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience
+  javac --release 17 -cp "$tmp/bitmap.jar" -d "$tmp" "$src/ReturnAudience.java"
+  select_members() {
+    java -cp "$tmp:$tmp/bitmap.jar" io.github.middlewarelab.roaringaudience.ReturnAudience --approved "$tmp/approved"
+  }
+  printf '18446744073709551615\n12\n' > "$tmp/approved"
+  printf '12\t1\t1\t0\t0\t0\n4294967308\t1\t1\t0\t0\t0\n' > "$tmp/rows"
+  if select_members < "$tmp/rows" > "$tmp/out" 2> "$tmp/error"; then exit 1; fi
+  grep -q 'missing approved member' "$tmp/error"
+  test ! -s "$tmp/out"
+  echo 'same count, wrong member: rejected before output'
+  printf '18446744073709551615\t1\t1\t0\t0\t0\n12\t1\t1\t0\t0\t0\n' > "$tmp/rows"
+  select_members < "$tmp/rows" > "$tmp/out"
+  printf '12\n18446744073709551615\n' > "$tmp/expected"
+  cmp "$tmp/expected" "$tmp/out"
+  cat "$tmp/out"
+)
+```
+
+2026-12-25，macOS 26.5 arm64、OpenJDK 25、RoaringBitmap 1.6.29，以上命令输出如下。
+
+```text
+same count, wrong member: rejected before output
+12
+18446744073709551615
+```
+
+用 javac --release 17 和 JUnit Platform Console 1.12.2 两次运行本模块全部 4 个测试通过。[核对断言](src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)覆盖漏行、多行、同数换人、批准号重复或格式错误、双方为空和换序重跑。未验证两份输入同时出错、资格标志变化但候选不变、外部审批和真实发券。
+
+[上游说明](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/README.md) · [上游测试](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/roaringbitmap/src/test/java/org/roaringbitmap/longlong/TestRoaring64NavigableMap.java)

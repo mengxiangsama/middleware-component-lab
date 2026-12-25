@@ -29,6 +29,13 @@
 
 **按拿到锁后的时间判断。** 如果业务定义以实际受理为准，规则编辑和发券先锁同一活动。发券读取最新版本，再用**独立 SQL**取数据库当前时刻；不要在可能等锁的那条 SQL 同时取时间。若已经到期，回滚券和两份额度。已成功的同号请求仍返回原回执，不因过期变成失败。[MySQL 真实等锁、错误对照和复现命令](../../labs/mysql-coupon-claim-quota/README.md#validity-lock-clock) · [断言](../../labs/mysql-coupon-claim-quota/verify_validity.py)。
 
+<a id="approved-members"></a>
+## 回流券名单人数正确却换了会员，怎样避免错发？
+
+审批方已独立冻结同一租户、活动和批次的最终候选时，在圈人任务启用 `--approved`。先核对每个会员号和总人数，完全一致才输出。少人、多出会员或同数换人时整批暂停，核查来源后重跑。若只有单库实时规则，可直接按 SQL 筛选，不必为此复制一份清单。两种路径都要在[实际发券时复核当前授权](#targeted-audience)。
+
+[Java 入口](../../labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java) · [测试](../../labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java) · [命令与证据](../../labs/roaring-bitmap-coupon-audience/README.md#approved-members)。2026-12-25，RoaringBitmap 1.6.29，OpenJDK 25 实测，同数换人时标准输出为空，修正后两名候选按无符号编号输出。未联调审批系统或数据库发券。
+
 <a id="targeted-audience"></a>
 ## 回流定向券发放前后，会员撤回同意
 

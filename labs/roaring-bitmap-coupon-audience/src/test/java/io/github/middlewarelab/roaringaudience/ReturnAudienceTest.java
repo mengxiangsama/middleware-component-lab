@@ -44,4 +44,37 @@ class ReturnAudienceTest {
             assertTrue(ids.isEmpty());
         }
     }
+
+    @Test
+    void reconcileBeforeEmittingAnyMember() throws IOException {
+        var a = "12\t1\t1\t0\t0\t0\n";
+        var b = "18446744073709551615\t1\t1\t0\t0\t0\n";
+        var other = "4294967308\t1\t1\t0\t0\t0\n";
+        var approval = "18446744073709551615\n12\n";
+        var ids = new ArrayList<String>();
+        ReturnAudience.select(reader(a + other), ids::add);
+        assertEquals(List.of("12", "4294967308"), ids);
+        ids.clear();
+        for (String rows : List.of(a, a + other, a + b + other, "")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> ReturnAudience.select(reader(rows), reader(approval), ids::add));
+            assertTrue(ids.isEmpty());
+        }
+        for (String bad : List.of("12\n12\n", "", approval + "012\n")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> ReturnAudience.select(reader(a + b), reader(bad), ids::add));
+            assertTrue(ids.isEmpty());
+        }
+        for (String rows : List.of(b + a, a + b)) {
+            ReturnAudience.select(reader(rows), reader(approval), ids::add);
+            assertEquals(List.of("12", "18446744073709551615"), ids);
+            ids.clear();
+        }
+        ReturnAudience.select(reader("12\t1\t0\t0\t0\t0\n"), reader(""), ids::add);
+        assertTrue(ids.isEmpty());
+    }
+
+    private static BufferedReader reader(String value) {
+        return new BufferedReader(new StringReader(value));
+    }
 }

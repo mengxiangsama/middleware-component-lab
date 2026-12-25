@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 回流券候选人数正确但换人，或者少了整行 | [发券前核对批准名单](../../../docs/scenarios/coupon-claim-quota.md#approved-members) | 先核对同批候选集合。名单导出后退出另查当前授权。 |
 | 关单补扫遇写锁后停止，或重启补扫会不会多还库存 | [周期补扫失败与恢复](../../../docs/scenarios/order-unpaid-timeout.md#busy-sweep) | 查具体周期任务的 Future。旧回调误关延期订单另查截止版本。 |
 | 订单改期后旧回调仍在跑，或库存归还失败 | [按截止版本关单与补扫](../../../docs/scenarios/order-unpaid-timeout.md#revised-deadline) | 同一订单更新期限，查版本和到期条件。确有扣款却已关闭需另查渠道和退款。 |
 | 跨仓发货扫码同刻漏票，或截止前最后一笔没导出 | [按扫码瞬间和事件号续页](../../../docs/scenarios/shipment-header-pagination.md#scan-cutoff) | 每行一次扫码，先查时间精度、偏移和排序键。按发货主单分页另查先分页再展开。 |

@@ -3,6 +3,8 @@ package io.github.middlewarelab.roaringaudience;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 import org.roaringbitmap.longlong.Roaring64NavigableMap;
 
@@ -12,7 +14,20 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class ReturnAudience {
     private ReturnAudience() {}
 
+    private static long member(String text) {
+        long id = Long.parseUnsignedLong(text);
+        if (id == 0 || !Long.toUnsignedString(id).equals(text)) {
+            throw new IllegalArgumentException("expected a canonical positive member ID");
+        }
+        return id;
+    }
+
     static void select(BufferedReader rows, Consumer<String> output) throws IOException {
+        select(rows, null, output);
+    }
+
+    static void select(BufferedReader rows, BufferedReader approved, Consumer<String> output)
+            throws IOException {
         var seen = new Roaring64NavigableMap(false);
         var returning = new Roaring64NavigableMap(false);
         var consented = new Roaring64NavigableMap(false);
@@ -20,10 +35,7 @@ public final class ReturnAudience {
         for (String row; (row = rows.readLine()) != null;) {
             String[] fields = row.split("\t", -1);
             if (fields.length != 6) throw new IllegalArgumentException("expected six columns");
-            long id = Long.parseUnsignedLong(fields[0]);
-            if (id == 0 || !Long.toUnsignedString(id).equals(fields[0])) {
-                throw new IllegalArgumentException("expected a canonical positive member ID");
-            }
+            long id = member(fields[0]);
             if (seen.contains(id)) throw new IllegalArgumentException("duplicate member in snapshot");
             seen.addLong(id);
             for (int i = 1; i < fields.length; ++i) {
@@ -39,13 +51,33 @@ public final class ReturnAudience {
         }
         returning.and(consented);
         returning.andNot(excluded);
+        if (approved != null) {
+            var checked = new Roaring64NavigableMap(false);
+            for (String line; (line = approved.readLine()) != null;) {
+                long id = member(line);
+                if (checked.contains(id)) throw new IllegalArgumentException("duplicate approval");
+                if (!returning.contains(id)) throw new IllegalArgumentException("missing approved member");
+                checked.addLong(id);
+            }
+            if (checked.getLongCardinality() != returning.getLongCardinality()) {
+                throw new IllegalArgumentException("unexpected candidate");
+            }
+        }
         var selected = returning.getLongIterator();
         while (selected.hasNext()) output.accept(Long.toUnsignedString(selected.next()));
     }
 
     public static void main(String[] args) throws IOException {
         try (var rows = new BufferedReader(new InputStreamReader(System.in, UTF_8))) {
-            select(rows, System.out::println);
+            if (args.length == 0) {
+                select(rows, System.out::println);
+            } else if (args.length == 2 && "--approved".equals(args[0])) {
+                try (var approved = Files.newBufferedReader(Path.of(args[1]), UTF_8)) {
+                    select(rows, approved, System.out::println);
+                }
+            } else {
+                throw new IllegalArgumentException("usage: ReturnAudience [--approved FILE]");
+            }
             if (System.out.checkError()) throw new IOException("candidate output failed");
         }
     }
