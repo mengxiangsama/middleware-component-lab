@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -84,22 +86,61 @@ func (loader *PriceLoader) fetchPrice(sku, segment string) (int64, error) {
 		return 0, fmt.Errorf("price service returned HTTP %d", response.StatusCode)
 	}
 
-	var quote struct {
-		PriceCents *int64          `json:"priceCents"`
-		Segment    json.RawMessage `json:"segment"`
+	return decodePrice(response.Body, segment)
+}
+
+// Check decoded names before binding. Struct decoding alone lets a later key
+// replace an earlier price or segment, including case variants.
+func decodePrice(body io.Reader, segment string) (int64, error) {
+	dec := json.NewDecoder(body)
+	first, err := dec.Token()
+	if err != nil || first != json.Delim('{') {
+		return 0, fmt.Errorf("expected a price object")
 	}
-	if err := json.NewDecoder(response.Body).Decode(&quote); err != nil {
-		return 0, err
+	var cents *int64
+	var scope json.RawMessage
+	seen := make(map[string]bool)
+	for dec.More() {
+		token, err := dec.Token()
+		if err != nil {
+			return 0, err
+		}
+		name, ok := token.(string)
+		if !ok || seen[name] {
+			return 0, fmt.Errorf("invalid or repeated quote field")
+		}
+		seen[name] = true
+		switch name {
+		case "priceCents":
+			err = dec.Decode(&cents)
+		case "segment":
+			err = dec.Decode(&scope)
+		default:
+			if strings.EqualFold(name, "priceCents") || strings.EqualFold(name, "segment") {
+				return 0, fmt.Errorf("noncanonical quote field")
+			}
+			var ignored json.RawMessage
+			err = dec.Decode(&ignored)
+		}
+		if err != nil {
+			return 0, err
+		}
 	}
-	if segment == "" && quote.Segment != nil {
+	if last, err := dec.Token(); err != nil || last != json.Delim('}') {
+		return 0, fmt.Errorf("incomplete quote")
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return 0, fmt.Errorf("trailing quote data")
+	}
+	if segment == "" && scope != nil {
 		return 0, fmt.Errorf("tiered response requires LoadScoped")
 	}
 	var returned string
-	if segment != "" && (json.Unmarshal(quote.Segment, &returned) != nil || returned != segment) {
+	if segment != "" && (json.Unmarshal(scope, &returned) != nil || returned != segment) {
 		return 0, fmt.Errorf("price service returned a mismatched segment")
 	}
-	if quote.PriceCents == nil || *quote.PriceCents < 0 {
+	if cents == nil || *cents < 0 {
 		return 0, fmt.Errorf("price service returned an invalid price")
 	}
-	return *quote.PriceCents, nil
+	return *cents, nil
 }

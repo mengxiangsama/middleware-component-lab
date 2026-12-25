@@ -77,3 +77,25 @@ go vet -mod=readonly ./...
 | TestScopedPriceReplacesPresetSegments | `one public segment, currency=CNY, cents=1050` |
 
 同档合并、异档隔离、取消等待和后续回源回归通过。只测单进程和合成报价，未验证真实鉴权、代理或多租户。[合并实现](https://raw.githubusercontent.com/golang/sync/v0.19.0/singleflight/singleflight.go) · [查询参数](https://pkg.go.dev/net/url) · [回环示例](https://raw.githubusercontent.com/golang/go/go1.24.2/src/net/http/httptest/example_test.go) · [JSON 解码](https://pkg.go.dev/encoding/json)
+
+<a id="quote-body"></a>
+## 游客看到 0 分，原始报价出现两次档位怎么办？
+
+若接口约定一次只返回一个价格对象，在 [PriceLoader.fetchPrice](price.go) 内先调用 decodePrice，再把结果交给 singleflight。只把正文解到结构体，后一个字段可能覆盖前一个，单次 Decode 也可能读完第一份报价就返回。见[列表报价选型](../../docs/scenarios/box-list-price-view.md#quote-body)。
+
+- 例如 `{"segment":"member","segment":"public","priceCents":0}` 应报错。按解码后的顶层键判重，priceCents 和 segment 必须采用约定大小写。保留原有的非负整数分和档位核对。对象后只接受空白及 EOF。允许无关扩展字段，不检查嵌套业务语义。
+- 接入前让上游确认字段拼写和单对象契约。等到响应结束可能增加等待，沿用共享请求超时。若已有代理在前面重写了 JSON，需在第一次解析时做检查。示例没有限制响应字节数。
+- 先检查 error，再使用金额。错档或内容冲突时不写缓存、不换档，不能把错误零值当免费。同键在途请求共享结果，调用方可取消等待。修复后新请求可重新查询，不会自动补发。需要验证资格时仍由服务端决定档位。
+
+在仓库根进入模块，按 [HTTP 用例](response_test.go) 核对。
+
+```sh
+cd labs/go-singleflight-price
+go test -mod=readonly -race -count=1 -v -run TestAmbiguousQuoteRecovery ./...
+go test -mod=readonly -race -count=10 -timeout=65s ./...
+go vet -mod=readonly ./...
+```
+
+2026-12-26，macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。重复档位、重复金额、转义后同名、档位键大小写变体、第二个对象和无档报价后附带多余文本六例，修复前均为 `accepted ambiguous cents=0`，修复后均为 `rejected then recovered cents=1050 HTTP=2`。全套竞态检测十轮及 vet 通过。异常回包逐例串行，原并发合并与取消用例另跑。使用本地合成报价，未接生产鉴权或代理。
+
+[Go 解码实现](https://raw.githubusercontent.com/golang/go/go1.24.2/src/encoding/json/decode.go) · [Token 示例](https://raw.githubusercontent.com/golang/go/go1.24.2/src/encoding/json/example_test.go)

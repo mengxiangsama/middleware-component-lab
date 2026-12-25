@@ -20973,5 +20973,33 @@
       "labs/tantivy-product-relevance/verify.py",
       "labs/tantivy-product-relevance/verify_scope.py"
     ]
+  },
+  {
+    "question": "游客查价回包同时有会员档和公开档，零分能展示吗？",
+    "index_cues": [
+      "游客查价回包同时有会员档和公开档"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/response_test.go"
+    ]
+  },
+  {
+    "question": "商品查价一次返回两份报价，能直接取第一份吗？",
+    "index_cues": [
+      "商品查价一次返回两份报价"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/response_test.go"
+    ]
   }
 ]
