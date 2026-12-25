@@ -48,7 +48,7 @@ Debian 13 x86_64 云电脑、OpenJDK 21.0.13.1。等待队列中的任务设在�
 sh labs/jdk-scheduler-replace-timeout/verify-revision.sh
 ```
 
-2026-12-25，macOS 26.5 arm64、OpenJDK 25，两次实测末尾均为以下输出。JDK 25 另有本地库加载警告。
+2026-12-25，macOS 26.5 arm64、OpenJDK 25，原单次补扫版本两次实测结果如下。JDK 25 另有本地库加载警告。
 
 ```text
 SQLite 3.50.3
@@ -57,6 +57,26 @@ stale v2 ignored; release rollback OPEN/9; sweep and replay CLOSED/10
 reopened CLOSED/10; late payment rejected
 ```
 
-v2 延后 30 分钟，原回调和提前触发的 v2 都未关单。测试把 v3 改到过去，旧 v2 仍被拒绝。触发器令库存更新失败，状态和库存保持 OPEN/9。解除故障后扫描一次并重放，重新连接仍为 CLOSED/10。这里实际运行了一次补扫，未验证周期调度、断电恢复、多机竞争、支付先赢的数据库并发或真实渠道退款。
+v2 延后 30 分钟，原回调和提前触发的 v2 都未关单。测试把 v3 改到过去，旧 v2 仍被拒绝。触发器令库存更新失败，状态和库存保持 OPEN/9。解除故障后扫描一次并重放，重新连接仍为 CLOSED/10。本段只覆盖单次补扫，[周期调度见下节](#busy-sweep)。未验证断电恢复、多机竞争、支付先赢的数据库并发或真实渠道退款。
 
 [OpenJDK 定时器](https://github.com/openjdk/jdk/blob/jdk-25-ga/src/java.base/share/classes/java/util/concurrent/ScheduledThreadPoolExecutor.java) · [SQLite JDBC 用法](https://github.com/xerial/sqlite-jdbc/blob/3.50.3.0/USAGE.md) · [事务与回滚](https://www.sqlite.org/lang_transaction.html)
+
+<a id="busy-sweep"></a>
+## 写锁暂时拿不到，怎么避免漏关单或无限重试？
+
+给[单机订单补扫](../../docs/scenarios/order-unpaid-timeout.md#busy-sweep)单独保存周期任务的 Future。只要任务异常结束，线程池即使存活也不会再执行这一项。若要求跨进程自动接管，需要另配持久化调度。
+
+在 [PeriodicSweep](RevisedDeadline.java) 中每轮新开连接，先查到期版本，释放读连接后调用同一个条件关单事务。样例每个连接设置 `busy_timeout=80` 毫秒，采用 `scheduleWithFixedDelay`，结束后等 50 毫秒再扫。首次错误码 5（SQLITE_BUSY）留到下轮，成功后清零。连续两次或其他 SQL 错误直接抛出，避免一直重试。这些值只为缩短测试时间，实际按锁等待和容忍延迟确定。
+
+监控端检查 `isDone()` 和取消状态，再读取已结束任务的异常。核实原任务已结束、排查写锁后只登记一份新任务。示例在写锁仍在时明确重建一次，以便再验短时冲突。测试用队列和锁存器控制先后，线上应记录上次成功时间、错误和积压，避免阻塞调度线程。
+
+从仓库根运行上方[同一脚本](verify-revision.sh) `sh labs/jdk-scheduler-replace-timeout/verify-revision.sh`。2026-12-25，macOS 26.5 arm64、OpenJDK 25、SQLite JDBC 3.50.3.0、SQLite 3.50.3 文件库，两次运行在原输出中均新增以下两行。
+
+```text
+two SQLITE_BUSY failures: future failed, OPEN/9
+replacement: busy -> closed -> idle; stock released once
+```
+
+独立连接通过 BEGIN IMMEDIATE 占用写锁。旧任务结束时库存仍为 9。新任务首次遇锁后，持锁连接回滚，接着一次关单、一次空扫，重开文件库仍为 CLOSED/10。仅验证一个到期订单，未验证进程重启自动拉起、真实告警、多单公平性或渠道扣款。
+
+[周期异常语义](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html) · [错误码](https://www.sqlite.org/rescode.html) · [锁等待](https://www.sqlite.org/pragma.html) · [驱动参数](https://github.com/xerial/sqlite-jdbc/blob/3.50.3.0/src/main/java/org/sqlite/SQLiteConfig.java)

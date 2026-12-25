@@ -266,9 +266,16 @@ MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变
 
 [接入与命令](../../labs/mysql-order-timeout/README.md#parallel-retry) · [组合断言](../../labs/mysql-order-timeout/parallel_retry.py) · [事务](../../labs/mysql-order-timeout/retry_scan.py) · [启动](../../labs/mysql-order-timeout/verify.sh)。真实 MySQL 8.0.46：锁住的 1 没失败标，异常 2 进入退避，3 关单还库存；锁释放后 1 可关，核准修复后 2 只还一次。未接外部支付和调度服务。
 
+<a id="busy-sweep"></a>
+## 订单到期补扫遇写锁后停止，线程池还在运行
+
+检查补扫自己的 ScheduledFuture。JDK 固定延迟任务抛出异常后不会继续执行。单机 SQLite 可对短时写锁设置有限等待，下一次重新查到期订单。连续失败达到上限时暴露异常，排查后重新登记一个任务。补扫沿用[版本条件和归还事务](#revised-deadline)。需要跨机接管时再比较 Quartz 等持久化调度。
+
+2026-12-25，OpenJDK 25 与 SQLite 3.50.3 文件库实测，连续两次写锁冲突后任务停止，订单仍待支付。新任务首次遇锁，释放后关单一次，后续扫描为空。[周期任务实现](../../labs/jdk-scheduler-replace-timeout/RevisedDeadline.java) · [脚本与恢复证据](../../labs/jdk-scheduler-replace-timeout/README.md#busy-sweep)
+
 <a id="revised-deadline"></a>
 ## 延长支付期限后，旧回调已经开始怎么办？
 
-先在同一订单上递增截止版本并提交新期限，再替换本机定时器。回调携带登记时的版本。即使取消成功，仍须在数据库同时核对待支付、版本一致、当前已到期。只在更新成功时归还库存，失败则整笔回滚。补扫使用库里的当前版本。需要跨实例调度时，比较上方持久化调度和消息方案。
+先在同一订单上递增截止版本并提交新期限，再替换本机定时器。回调携带登记时的版本。即使取消成功，仍须在数据库同时核对待支付、版本一致、当前已到期。只在更新成功时归还库存，失败则整笔回滚。补扫使用库里的当前版本。遇写锁后不再执行时查[周期任务状态](#busy-sweep)。需要跨实例调度时，比较上方持久化调度和消息方案。
 
 [Java 与 SQLite 联调](../../labs/jdk-scheduler-replace-timeout/RevisedDeadline.java) · [脚本](../../labs/jdk-scheduler-replace-timeout/verify-revision.sh) · [命令与证据](../../labs/jdk-scheduler-replace-timeout/README.md#revised-deadline)。2026-12-25，OpenJDK 25 与 SQLite 3.50.3 单机实测，延期后未关单，归还库存失败后补扫成功，重开库仍只归还一次。没有接入外部支付。

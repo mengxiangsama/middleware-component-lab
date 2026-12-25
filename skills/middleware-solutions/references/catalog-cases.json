@@ -20721,5 +20721,33 @@
       "labs/jdk-scheduler-replace-timeout/RevisedDeadline.java",
       "labs/jdk-scheduler-replace-timeout/verify-revision.sh"
     ]
+  },
+  {
+    "question": "订单补扫遇写锁后不再执行，线程池还活着怎么办？",
+    "index_cues": [
+      "订单补扫遇写锁后不再执行"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/jdk-scheduler-replace-timeout/README.md",
+      "labs/jdk-scheduler-replace-timeout/RevisedDeadline.java",
+      "labs/jdk-scheduler-replace-timeout/verify-revision.sh"
+    ]
+  },
+  {
+    "question": "订单关单补扫锁释放后如何重试不重复还库？",
+    "index_cues": [
+      "订单关单补扫锁释放后如何重试"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/jdk-scheduler-replace-timeout/README.md",
+      "labs/jdk-scheduler-replace-timeout/RevisedDeadline.java",
+      "labs/jdk-scheduler-replace-timeout/verify-revision.sh"
+    ]
   }
 ]

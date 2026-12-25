@@ -40,7 +40,7 @@
 
 周期命令异常退出后，执行器仍可运行别的任务，但该命令被停止排队。运行 [JDK 周期库存轮询](../../labs/jdk-periodic-inventory-poll-failure/README.md) 核对已知暂时失败的恢复和意外错误的暴露。
 
-一次性本机检查被频繁改期时，可移除已取消的等待任务；已经开始的回调仍需核对权威业务状态。运行 [订单改期后旧任务的数据库核对](../scenarios/order-unpaid-timeout.md#revised-deadline)和[JDK 定时池替换订单检查](../../labs/jdk-scheduler-replace-timeout/README.md)，对照队列条目数量与已付款订单的状态。
+[订单补扫写锁冲突](../scenarios/order-unpaid-timeout.md#busy-sweep)时应观察具体周期任务的失败与恢复。一次性本机检查被频繁改期时，可移除已取消的等待任务；已经开始的回调仍需核对权威业务状态。运行 [订单改期后旧任务的数据库核对](../scenarios/order-unpaid-timeout.md#revised-deadline)和[JDK 定时池替换订单检查](../../labs/jdk-scheduler-replace-timeout/README.md)，对照队列条目数量与已付款订单的状态。
 
 ## Spring Scheduling
 

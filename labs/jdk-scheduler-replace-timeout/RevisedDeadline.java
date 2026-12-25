@@ -8,8 +8,14 @@ class RevisedDeadline {
         if (!ok) throw new AssertionError(message);
     }
 
+    static Connection open() throws SQLException {
+        var properties = new java.util.Properties();
+        properties.setProperty("busy_timeout", "80");
+        return DriverManager.getConnection(url, properties);
+    }
+
     static boolean closeDue(int revision) throws SQLException {
-        try (var db = DriverManager.getConnection(url);
+        try (var db = open();
              var close = db.prepareStatement("""
                 UPDATE orders SET state='CLOSED'
                 WHERE id=1 AND state='OPEN' AND revision=? AND due<=unixepoch()
@@ -35,6 +41,83 @@ class RevisedDeadline {
         try (var rs = s.executeQuery("SELECT state, revision, available FROM orders CROSS JOIN stock")) {
             check(rs.next() && state.equals(rs.getString(1)) && rs.getInt(2) == revision
                     && rs.getInt(3) == units && !rs.next(), state + "/" + revision + "/" + units);
+        }
+    }
+
+    static boolean sweep() throws SQLException {
+        int revision;
+        try (var db = open();
+             var candidate = db.createStatement();
+             var rs = candidate.executeQuery("""
+                 SELECT revision FROM orders WHERE id=1 AND state='OPEN' AND due<=unixepoch()
+                 """)) {
+            if (!rs.next()) return false;
+            revision = rs.getInt(1);
+        }
+        return closeDue(revision);
+    }
+
+    static class PeriodicSweep implements Runnable {
+        // Test probe only. Production code should emit counters instead.
+        final BlockingQueue<String> events = new ArrayBlockingQueue<>(8);
+        volatile int consecutiveBusy;
+
+        public void run() {
+            try {
+                boolean changed = sweep();
+                consecutiveBusy = 0;
+                events.offer(changed ? "closed" : "idle");
+            } catch (SQLException e) {
+                if (e.getErrorCode() != 5 || ++consecutiveBusy >= 2)
+                    throw new IllegalStateException("sweep stopped", e);
+                events.offer("busy");
+            }
+        }
+
+        void expectEvent(String event) throws InterruptedException {
+            check(event.equals(events.poll(5, TimeUnit.SECONDS)), "expected " + event);
+        }
+    }
+
+    static void verifyPeriodic(ScheduledThreadPoolExecutor pool, Statement locker) throws Exception {
+        locker.execute("BEGIN IMMEDIATE");
+        var blocked = new PeriodicSweep();
+        var stopped = pool.scheduleWithFixedDelay(blocked, 0, 50, TimeUnit.MILLISECONDS);
+        try {
+            stopped.get(5, TimeUnit.SECONDS);
+            throw new AssertionError("expected a failed task");
+        } catch (ExecutionException e) {
+            check(e.getCause().getCause() instanceof SQLException sql && sql.getErrorCode() == 5
+                    && blocked.consecutiveBusy == 2, "unexpected failure");
+        } finally {
+            stopped.cancel(false);
+        }
+        expect(locker, "OPEN", 3, 9);
+        System.out.println("two SQLITE_BUSY failures: future failed, OPEN/9");
+
+        // Test barrier: release the write lock only after the replacement's first busy result.
+        var unlock = new CountDownLatch(1);
+        var retry = new PeriodicSweep();
+        var task = pool.scheduleWithFixedDelay(() -> {
+            retry.run();
+            try {
+                check(unlock.await(5, TimeUnit.SECONDS), "unlock timeout");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }, 0, 50, TimeUnit.MILLISECONDS);
+        try {
+            retry.expectEvent("busy");
+            locker.execute("ROLLBACK");
+            unlock.countDown();
+            retry.expectEvent("closed");
+            retry.expectEvent("idle");
+            check(!task.isDone() && retry.consecutiveBusy == 0, "sweep did not recover");
+            System.out.println("replacement: busy -> closed -> idle; stock released once");
+        } finally {
+            unlock.countDown();
+            task.cancel(false);
         }
     }
 
@@ -81,12 +164,8 @@ class RevisedDeadline {
             }
             expect(s, "OPEN", 3, 9);
             s.execute("DROP TRIGGER fail_release");
-            int current;
-            try (var rs = s.executeQuery("SELECT revision FROM orders WHERE state='OPEN' AND due<=unixepoch()")) {
-                check(rs.next(), "missed due order");
-                current = rs.getInt(1);
-            }
-            check(closeDue(current) && !closeDue(current), "retry and duplicate");
+            verifyPeriodic(pool, s);
+            check(!closeDue(3), "duplicate after sweep");
             check(s.executeUpdate("UPDATE orders SET state='PAID' WHERE id=1 AND state='OPEN'") == 0,
                     "late payment overwrote closure");
             expect(s, "CLOSED", 3, 10);
@@ -96,11 +175,11 @@ class RevisedDeadline {
 
     public static void main(String[] args) throws Exception {
         url = "jdbc:sqlite:" + args[0];
-        try (var db = DriverManager.getConnection(url); var s = db.createStatement()) {
+        try (var db = open(); var s = db.createStatement()) {
             System.out.println("SQLite " + db.getMetaData().getDatabaseProductVersion());
             verify(s);
         }
-        try (var db = DriverManager.getConnection(url); var s = db.createStatement()) {
+        try (var db = open(); var s = db.createStatement()) {
             expect(s, "CLOSED", 3, 10);
             System.out.println("reopened CLOSED/10; late payment rejected");
         }
