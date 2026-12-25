@@ -29,6 +29,17 @@ def parse(payload):
         return staged
 
 
+def reconcile(payload, manifest):
+    """Require a nonempty, independently frozen list of (order, line, SKU, units)."""
+    staged = parse(payload)
+    expected = Counter(manifest)
+    actual = Counter((order, line, sku, units)
+                     for line, (order, sku, units, _) in staged.items())
+    if not expected or actual != expected:
+        raise ValueError("shipment mismatch")
+    return staged
+
+
 def encode(header, rows):
     text = io.StringIO(newline="")
     writer = csv.writer(text)
@@ -67,6 +78,33 @@ def main():
             raise AssertionError(expected)
         assert list(published) == ["previous"]
     print("duplicate/missing header, short/long row, repeated line rejected; previous batch unchanged")
+
+    manifest = [(PARENT, PARENT+"-1", "SKU-002", 2),
+                (PARENT, PARENT+"-2", "SKU-009", 5)]
+    swapped = [(*row[:2], rows[1-i][2], *row[3:]) for i, row in enumerate(rows)]
+    redistributed = [(*row[:3], units, row[4]) for row, units in zip(rows, ("3", "4"))]
+    for batch, expected in (
+        ([], manifest),
+        (rows[:1], manifest),
+        (swapped, manifest),
+        (redistributed, manifest),
+        (rows, manifest[:1]),
+        (rows, manifest + manifest[:1]),
+        ([], []),
+    ):
+        raw = encode(FIELDS, batch)
+        assert len(parse(raw)) == len(batch)
+        try:
+            published = reconcile(raw, expected)
+        except ValueError as exc:
+            assert str(exc) == "shipment mismatch"
+        else:
+            raise AssertionError("published an unconfirmed batch")
+        assert list(published) == ["previous"]
+    print("7 mismatches rejected; previous batch unchanged")
+    published = reconcile(accepted, manifest)
+    assert published == table == reconcile(encode(FIELDS, rows[::-1]), manifest)
+    print("corrected batch and reordered replay: 2 lines, 7 units")
 
 
 if __name__ == "__main__":

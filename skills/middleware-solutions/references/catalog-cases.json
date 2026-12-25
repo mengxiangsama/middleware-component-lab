@@ -20529,5 +20529,31 @@
       "labs/lmdb-warehouse-price-generation/verify_release.c",
       "labs/lmdb-warehouse-price-generation/verify.sh"
     ]
+  },
+  {
+    "question": "发货CSV父单被明细号覆盖，怎么保住两列？",
+    "index_cues": [
+      "发货CSV父单被明细号覆盖"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/python-csv-shipment-schema-gate/README.md",
+      "labs/python-csv-shipment-schema-gate/verify.py"
+    ]
+  },
+  {
+    "question": "发货CSV总件数没变但明细串SKU，整行漏传也能查吗？",
+    "index_cues": [
+      "发货CSV总件数没变但明细串SKU"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/python-csv-shipment-schema-gate/README.md",
+      "labs/python-csv-shipment-schema-gate/verify.py"
+    ]
   }
 ]

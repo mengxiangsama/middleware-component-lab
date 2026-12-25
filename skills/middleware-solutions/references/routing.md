@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货 CSV 父单被覆盖、漏整行或件数相同却串 SKU | [父单与发货明细](../../../docs/scenarios/shipment-file-import.md#csv-line-manifest) | 先确认是订单明细还是运单。每票一行按运单清单核对，合法零票还需独立封账。 |
 | 仓库手持机换连接后旧遗嘱覆盖新上线 | [按连接代次隔离主题](../../../docs/scenarios/terminal-disconnect-status.md#overlap) | 两个 Client ID 交接，监控能查到当前代次。同一 Client ID 短断见下行。 |
 | 同一终端短断重连不想误报，或恢复会话仍收到离线 | [比较恢复时刻与遗嘱发布](../../../docs/scenarios/terminal-disconnect-status.md#resume) | 看原会话是否恢复、遗嘱是否已经发出。离线指令补收另查订阅队列。 |
 | 终端断开后新监控仍见在线，维护状态未更新 | [仓库终端离线监控](../../../docs/scenarios/terminal-disconnect-status.md) | 区分实时遗嘱和迟到快照，不能从快照还原离线历史。 |

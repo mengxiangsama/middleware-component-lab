@@ -6,6 +6,7 @@
 
 | 方案 | 适用条件与取舍 | 本库证据 |
 | --- | --- | --- |
+| Python csv 核对父单和明细 | 内存能容纳的非空整批，有独立出库明细。无需数据库，发布需另做事务 | [同名列、整行丢失、SKU 互换](#csv-line-manifest) |
 | DuckDB 核对 CSV 与独立出库清单 | 单个承运账户、每票一行、单发布者。适合完整快照报表，不能代替交运登记 | [等量换单、错仓和回滚](#csv-manifest) |
 | DuckDB 按发布回执区分零票和未发布 | 有独立封账凭据，能串行发布完整快照 | [仅表头验收、提交前后退出和迟到重试](#csv-zero-release) |
 | JDK 严格校验本地化运费 | 已知模板语言和币种；先校验完整格式再转分 | [JDK 导入货币格式](#localized-freight-decimal) |
@@ -403,3 +404,10 @@ MySQL 重新打开外键检查不回扫已有记录。按承运账户加文本�
 用 JDK HttpClient 的 `ofByteArray` 发送固定的小表字节；否则用 `ofInputStream` 从同一不可变版本为每次发送打开新流。重放前确认接口约定，可先用原批次号查回执；只在明确允许重放时用同号同内容重发。接口应把同号异内容当冲突，不覆盖原结果。跨进程保存原件版本与业务回执，接口未承诺重放或原件丢失时不要换号自动重传。
 
 [回环 HTTP 实测、接入步骤及命令](../../labs/jdk-http-shipment-upload-replay/README.md) · [请求体和登记值断言](../../labs/jdk-http-shipment-upload-replay/Verify.java)。同路径换表和已耗尽旧流都被拒绝；原始字节重放返回原回执，原票累计只登记一次。该实验是单进程合成 CSV，不代表测过承运商 API 或生产落库。
+
+<a id="csv-line-manifest"></a>
+## 发货 CSV 的父单被覆盖，或者总件数正确却发错 SKU
+
+每个订单有多条明细时，要求合作方分别提供订单编号和明细编号。接收端在写入前调用 [reconcile](../../labs/python-csv-shipment-schema-gate/verify.py)，对照同批独立清单。缺少可信清单时只能检查文件结构，先暂存待核。每票一行的报表用[运单核对](#csv-manifest)，允许零票的完整快照另走[零票封账](#csv-zero-release)。
+
+运行 `python3 -B labs/python-csv-shipment-schema-gate/verify.py`。2026-12-25 CPython 3.13.7 实测，两个 SKU 对调、件数从 2+5 变成 3+4 均保持旧批，修正和换序重传均得到两行七件。[输入约定、输出与发布边界](../../labs/python-csv-shipment-schema-gate/README.md#line-check)
