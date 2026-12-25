@@ -8854,3 +8854,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3。两次实测西仓已知小计为零而正式金额留空，补齐后 125 分，另验未归仓、空批、换序及正负越界。仅合成内存数据，未接真实看板或发布库。
 - Skill 格式与本地链接、72 场景和 1932 条标注用例通过。演练零元与缺值并存、未归仓金额，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程已退出，隔离依赖及临时测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 04:30（北京时间，Mac）· 运单修改请求重复字段
+
+- [运单编辑](scenarios/shipment-header-pagination.md#patch-keys)中，直接解析会采纳最后一个自提开关。改为先拒绝重名，再提取显式修改，补齐场景与组件反查。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1b7721b8949636a8a0b7df2af6680f4f7b60c871) · [命令和实测输出](../labs/pydantic-shipment-field-patch/README.md#patch-keys)
+- macOS 26.5 arm64、Python 3.13.7、Pydantic 2.13.4。隔离安装后两次运行，四种重复键均拒绝，修正重放保留备注，原有四个坏请求及缺省、关闭、清空回归通过。仅内存记录，未接网关或数据库。
+- Skill 格式、本地链接、72 场景和 1934 条用例通过。演练自提重复和备注漏传，抽查库存回填及退款。未安装或调用客户端。
+- 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
