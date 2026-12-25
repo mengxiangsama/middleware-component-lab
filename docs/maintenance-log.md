@@ -8812,3 +8812,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Prometheus 3.16.0。实抓两个本机合成端点，A 依次为零、负数、小数、NaN、正无穷、重复零、缺失和恢复，B 始终为 5。测试副本每秒求值，原两分钟告警仅用 promtool 回归。未接真实队列或通知。
 - Skill 格式、本地链接、72 场景和 1920 条标注用例通过。演练负数和重复零，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程已退出，临时 TSDB、发布包、测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-25 23:00（北京时间，Mac）· 分笔退款迁移后漏查未决子单
+
+- [分笔退款迁移](scenarios/partial-refund-budget.md#split-cutover)只核申请时，未决变失败且占位被清空仍可通过。新增停写点状态比对。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ffe0afc2a2dbf3d2327d74c2ef55fe7216fbef5f) · [命令与证据](../labs/h2-refund-pending-line/README.md#split-cutover)
+- macOS 26.5 arm64、OpenJDK 25、H2 2.3.232。文件库复现空待查名单，两轮 identity 均拒绝错误副本和入账后的旧快照。干净副本只查 r2，重放无新增入账。batch、split、split-crash 回归通过。状态快照和回执为合成输入，未联调迁移平台或支付渠道。
+- Skill 格式与本地链接、72 场景和 1922 条标注用例通过。演练状态误改、旧快照验收，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程已退出，临时 H2 库、JAR、编译目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
