@@ -1261,7 +1261,7 @@ Hazelcast `IMap` 通过键分区。服务成员加入同一集群后，通过同
 
 ## Memcached
 
-服务副本可从同一个 Memcached 读取库存展示缓存，库存扣减由数据库处理。后台更新一个已有缓存键时，用 `gets` 读取值和 CAS 标识，`cas` 检查该版本后再写。应用收到 `EXISTS` 时重新读取并有限重试，键已过期或失效则依据数据库回填。运行 [Memcached CAS 库存展示实验](../../labs/memcached-cas-stock/README.md)，比较两个连接的写入结果和最后库存值。[Memcached 文本协议](https://docs.memcached.org/protocols/basic/)
+服务副本可从同一个 Memcached 读取库存展示缓存，库存扣减由数据库处理。后台更新一个已有缓存键时，用 `gets` 读取值和 CAS 标识，`cas` 检查该版本后再写。应用收到 `EXISTS` 时重新读取并有限重试，键消失后用完整快照尝试 [add 回填](../scenarios/stock-display-out-of-order.md#refill-race)，失败时重读，不再扣一次。旧值先写入仍可能胜出。运行 [Memcached CAS 库存展示实验](../../labs/memcached-cas-stock/README.md)，比较两个连接的写入结果和最后库存值。[Memcached 文本协议](https://docs.memcached.org/protocols/basic/)
 
 ### 核对活动缓存的 30 天边界
 

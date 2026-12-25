@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 库存失效后两个任务抢回填，或旧数量先占空键 | [库存展示回填竞争](../../../docs/scenarios/stock-display-out-of-order.md#refill-race) | 区分键存在与快照新旧。需要阻止旧下架事件回退时查业务版本。 |
 | 回流券候选人数正确但换人，或者少了整行 | [发券前核对批准名单](../../../docs/scenarios/coupon-claim-quota.md#approved-members) | 先核对同批候选集合。名单导出后退出另查当前授权。 |
 | 关单补扫遇写锁后停止，或重启补扫会不会多还库存 | [周期补扫失败与恢复](../../../docs/scenarios/order-unpaid-timeout.md#busy-sweep) | 查具体周期任务的 Future。旧回调误关延期订单另查截止版本。 |
 | 订单改期后旧回调仍在跑，或库存归还失败 | [按截止版本关单与补扫](../../../docs/scenarios/order-unpaid-timeout.md#revised-deadline) | 同一订单更新期限，查版本和到期条件。确有扣款却已关闭需另查渠道和退款。 |

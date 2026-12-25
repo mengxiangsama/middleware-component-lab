@@ -33,6 +33,10 @@ class TextClient:
             raise RuntimeError("Incomplete Memcached response")
         return response[:-2].decode("ascii")
 
+    def add_stock(self, count):
+        data = str(count).encode("ascii")
+        return self.command(f"add {STOCK} 0 {TTL} {len(data)}", data)
+
     def save_stock(self, count, token=None):
         data = str(count).encode("ascii")
         if token is None:
@@ -111,6 +115,42 @@ def verify_updates(a, b):
     print("cas after invalidation returned NOT_FOUND, get confirmed cache miss")
 
 
+def refill(client, snapshot):
+    """Use a complete quantity. Never repeat a decrement after a miss."""
+    status = client.add_stock(snapshot)
+    if status == "STORED":
+        return status, snapshot
+    expect(status, "NOT_STORED", "competing refill")
+    # Eviction between add and get must remain a miss, not an invented zero.
+    return status, client.read_stock()
+
+
+def verify_refill(a, b):
+    expect(a.save_stock(10), "STORED", "seed display")
+    _, old_token = a.read_stock(with_token=True)
+    expect(b.command(f"delete {STOCK}"), "DELETED", "invalidate")
+    expect(a.save_stock(9, old_token), "NOT_FOUND", "missing display")
+    expect(b.read_stock(), None, "second loader also misses")
+    # A has fetched 9. B fetches a later snapshot and finishes first.
+    expect(refill(b, 8), ("STORED", 8), "fast loader")
+    expect(refill(a, 9), ("NOT_STORED", 8), "slow loader reads winner")
+    expect(a.save_stock(9, old_token), "EXISTS", "pre-delete token")
+    expect(b.read_stock(), 8, "neither overwrite nor second decrement")
+    print("refill: NOT_FOUND -> B STORED 8 -> A NOT_STORED, old CAS EXISTS, final 8")
+
+    # A late stale snapshot can still win an empty key.
+    expect(b.command(f"delete {STOCK}"), "DELETED", "invalidate again")
+    expect(refill(a, 9), ("STORED", 9), "stale first")
+    expect(refill(b, 8), ("NOT_STORED", 9), "add cannot order snapshots")
+    expect(a.read_stock(), 9, "stale display")
+    print("stale first: A STORED 9 -> B NOT_STORED, final 9")
+    # Controlled repair with no competing writer and a fresh source snapshot.
+    expect(b.command(f"delete {STOCK}"), "DELETED", "discard stale entry")
+    expect(refill(b, 8), ("STORED", 8), "fresh reload")
+    expect(a.read_stock(), 8, "repaired display")
+    print("isolated repair: DELETED -> fresh STORED, final 8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", default="memcached", help="Memcached executable")
@@ -122,6 +162,7 @@ def main():
             print(wait_until_ready(server, socket_path))
             with connect(socket_path) as a, connect(socket_path) as b:
                 verify_updates(a, b)
+                verify_refill(a, b)
         finally:
             server.terminate()
             try:

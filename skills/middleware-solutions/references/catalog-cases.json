@@ -20777,5 +20777,33 @@
       "labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java",
       "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java"
     ]
+  },
+  {
+    "question": "库存展示慢回填收到 NOT_STORED，要再减一次吗？",
+    "index_cues": [
+      "库存展示慢回填收到 NOT_STORED"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/memcached-cas-stock/README.md",
+      "labs/memcached-cas-stock/verify.py",
+      "labs/memcached-cas-stock/build-and-verify.sh"
+    ]
+  },
+  {
+    "question": "库存展示旧快照先占空键，后来的新值能用 add 纠正吗？",
+    "index_cues": [
+      "库存展示旧快照先占空键"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/memcached-cas-stock/README.md",
+      "labs/memcached-cas-stock/verify.py",
+      "labs/memcached-cas-stock/build-and-verify.sh"
+    ]
   }
 ]

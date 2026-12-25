@@ -10,7 +10,7 @@
 | [SQLite 专用读连接](#sqlite-reader) | 仅限本地库存看板，导出时也要看到新提交 | 验证未读完游标与独立轮询，不涉及下架事件 |
 | MySQL Outbox + Redis Lua | 商品页依赖缓存且已有状态事件，允许事件送达前的延迟 | [真实 MySQL + Redis 示例](../../labs/mysql-redis-stock-view/README.md)，另验[未收到下架消息时的过期恢复](../../labs/mysql-redis-stock-view/README.md#missed-delist)，未连接消息中间件 |
 | MySQL Outbox + JetStream + Redis | 已用 JetStream 且希望代理中断后补投下架，仍允许中断时短暂看旧值 | [三组件实测](../../labs/mysql-redis-stock-view/README.md#jetstream-delist-recovery)：待发保留、真实重投、迟到旧库存不复活；非集群故障切换 |
-| Memcached CAS | 已有 Memcached，主要防两个写者覆盖同一个已有缓存键 | [Memcached 1.6.46 独立实测](../../labs/memcached-cas-stock/README.md)；CAS 不懂事件业务版本，不作为乱序联调证据 |
+| Memcached CAS | 已有 Memcached，防写者覆盖已有键，或[空键竞争回填](#refill-race) | [Memcached 1.6.46 独立实测](../../labs/memcached-cas-stock/README.md)；CAS 不懂事件业务版本，不作为乱序联调证据 |
 
 ## 最小接入与证据
 
@@ -129,3 +129,10 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention
 ```
 
 [MySQL＋Redis 实测与范围](../../labs/mysql-redis-stock-view/README.md#warehouse-version-retention) · [验证脚本](../../labs/mysql-redis-stock-view/verify_retention.py)。例程按 SKU 逐版回收，未验集群、跨区域、Redis 回档与 SQL 删除同时发生、长读吞吐或下单扣减。
+
+<a id="refill-race"></a>
+## 库存展示键失效，两个任务都查了库存，还要再减一次吗？
+
+不要重放扣减。已有 Memcached 且能接受短时旧值时，在展示层收到 `cas NOT_FOUND` 后，回源取已包含本次扣减的完整数量，调用 [refill](../../labs/memcached-cas-stock/verify.py)。`add` 返回 `NOT_STORED` 就重新读键。再次缺失时限次回源，仍失败显示未知，不能用零代替。
+
+2026-12-25，Memcached 1.6.46 双连接实测，先写 8 时迟到的 9 无法覆盖，反过来先写 9 时更新的 8 也无法纠正。[构建命令](../../labs/memcached-cas-stock/build-and-verify.sh) · [两种顺序与恢复证据](../../labs/memcached-cas-stock/README.md#refill-race)。数量来自固定输入，未接 MySQL。下架后不能接受旧值时，敏感读直接查主库。异步展示需要防乱序时比较上面的 MySQL Outbox + Redis Lua 方案，承担事件投递与版本管理成本。
