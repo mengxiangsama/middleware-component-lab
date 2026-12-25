@@ -20611,5 +20611,31 @@
       "labs/tomllib-coupon-cent-config/preview.py",
       "labs/tomllib-coupon-cent-config/verify_preview.py"
     ]
+  },
+  {
+    "question": "商品改价后标题搜不到，价格筛选却正常，如何恢复？",
+    "index_cues": [
+      "商品改价后标题搜不到"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-price-representation-update/README.md",
+      "labs/lucene-price-representation-update/Verify.java"
+    ]
+  },
+  {
+    "question": "商品按低价排第一却筛不出来，卡片还是旧价？",
+    "index_cues": [
+      "商品按低价排第一却筛不出来"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/lucene-price-representation-update/README.md",
+      "labs/lucene-price-representation-update/Verify.java"
+    ]
   }
 ]

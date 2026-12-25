@@ -35,7 +35,7 @@ Apache Lucene 是 Java 搜索库。应用直接管理索引目录、写入和搜
 
 ### 同步商品价格的三种索引表示
 
-同一价格若同时写入 DocValues、Point、StoredField，只更新排序列会造成筛选和展示不同步。运行 [Lucene 价格字段更新](../../labs/lucene-price-representation-update/README.md)，对照完整文档替换。
+同一价格若同时写入 DocValues、Point、StoredField，只更新排序列会造成筛选和展示不同步。运行 [Lucene 价格字段更新](../../labs/lucene-price-representation-update/README.md)，对照完整文档替换。[调价后搜不到标题](../scenarios/product-title-search.md#price-document)时还要查替换文档是否保留标题。
 
 
 ### 在搜索时展开商品同义短语

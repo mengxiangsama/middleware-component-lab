@@ -8,6 +8,7 @@
 
 | 业务要求 | 选择和代价 | 已验证范围 |
 | --- | --- | --- |
+| 调价后标题消失或筛价与排序不符 | Lucene 按 SKU 重建整份商品文档。需能取得同版标题与价格 | [字段丢失、恢复和重放](#price-document) |
 | 本地目录按词或短语搜，商品改名与索引一起提交 | SQLite FTS5 外部内容表加触发器。查询用索引，需要维护写入路径和存量一致性 | [初始化和普通改名](../../labs/sqlite-fts5-product-index/README.md)于 2026-12-03 在 SQLite 3.50.4 实测。2026-12-15 用同版本复跑，并验证[替换误命中、纠正和恢复](../../labs/sqlite-fts5-product-index/README.md#fts-import-repair) |
 | 小目录按字面找标题里的连续字符 | 用 `instr(title, ?) > 0` 直接查主表，省去同步，代价是扫描和区分大小写。切换查询语义前要让调用方知情 | [同次对照](../../labs/sqlite-fts5-product-index/verify_import.py)中，搜「充电器」能找到「轻便充电器」。默认 FTS5 短语查询在这条样本上无命中。2026-12-17 在 SQLite 3.50.4 单独复跑，未和 Lucene 联调 |
 | 同一类目的一件商品有不同叫法 | Lucene 在查询时展开等价短语。需有一致分词和可靠类目，另行验收别名 | [中文别名、误命中与撤回](#category-aliases) |
@@ -285,3 +286,10 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 小目录要求保留大小写、加号或中文片段时，列表和导出都传 `substring=True`，用主表扫描换取连续字符匹配。按词搜则两端都用默认 FTS5 短语。先核对同一批数据的命中 ID，再决定是否查索引或并发改名。不同请求没有共享快照。
 
 2026-12-24，SQLite 3.50.4 和 3.51.3 实测短语命中 1–5，字面只取 4、5，限一行时整份拒绝。改名后重查变为 1、5。只验证取数，未实现原文件续传。[接入和输出](../../labs/sqlite-fts5-product-index/README.md#literal-export) · [验证代码](../../labs/sqlite-fts5-product-index/verify_literal_export.py)
+
+<a id="price-document"></a>
+## 商品降价后搜不到标题，或者排第一却筛不出来
+
+先在同一个搜索器里按标题、价格区间及两者组合查询。若只更新排序列，区间和卡片仍可能读旧价。若只用价格字段替换整份文档，标题会丢失。收到调价事件后按 SKU 取权威完整快照，由同一个构造器写入标题及三种价格字段。拿不到同版数据就暂缓更新。只在翻页时重漏另查[搜索续页](#lucene-pages)。
+
+[可运行示例](../../labs/lucene-price-representation-update/Verify.java) · [依赖、命令与逐阶段证据](../../labs/lucene-price-representation-update/README.md#title-repair)。2026-12-25，Lucene 9.12.3 单进程实测，恢复后搜 `charger` 且限定 300 分以内，只命中 000042。重复替换没有重复结果，改名涨价后旧词不再命中。未验证分布式同步。
