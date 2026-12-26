@@ -8917,3 +8917,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、shopspring/decimal v1.6.0。两次执行模块测试，首券分 26 和 25 分，次券基数 75 分，门槛改成 76 或交换券序都拒绝。行换序不影响结果，重复券、超额和原单券回归通过。只验报价，未验多券并发核销。
 - Skill 格式与链接、72 场景及 1950 条标注用例通过。演练范围重叠和更换用券顺序，抽查库存回填及同日退款。未安装或调用客户端。
 - 测试进程退出，隔离 Go 模块和构建缓存已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 10:00（北京时间，Mac）· 多券建单争抢第二张券
+
+- 接续[限品券试算](scenarios/coupon-scoped-threshold.md#overlapping-coupons)，把 Go 的逐行结果交给 SQLite，在[单库建单](scenarios/coupon-scoped-threshold.md#coupon-atomic)时一并核销。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/34a63438d724f6ec22ddc286ad56ce5a0146164a) · [命令与证据](../labs/go-decimal-invoice-discount/README.md#coupon-atomic)
+- macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。原报价回归和两次双连接联调通过。AB 占锁时 CB 遇忙，重试因 B 已用而回滚 C，重开后仅一单，原号仍返回 1029 分。未验动态过期、支付和跨库核销。
+- Skill 格式与链接、72 场景及 1952 条标注用例通过。演练第二券失败和原号重试，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程已退出，独立 Go 缓存、报价文件和临时数据库已清理。Docker 未能核查，未使用。检出待远端确认后清理。
