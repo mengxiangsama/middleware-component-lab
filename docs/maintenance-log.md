@@ -8987,3 +8987,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。两轮及独立脚本通过。1099 分预算拒发，1100 分预算下已付 800 后退出，同总额换价被拒，原案补足 300，重试零新增。含固定积分和原规则回归，未验共用积分池及外部发放。
 - Skill 格式与链接、72 场景和 1970 条标注用例通过。演练并列第一和同总额改价，抽查库存回填和同日退款。未安装或调用客户端。
 - 回环实例已停止，源码、JAR、驱动、二进制及测试库已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-26 18:30（北京时间，Mac）· 月台 XML 清单尾空格重复计件
+
+- 旧版必填属性仍接受空号与尾空格。修复[月台清单](scenarios/shipment-file-import.md#dock-xml)的标识检查。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/69691175f712ec1f5464e3597880228e22c2db6f) · [命令和输出](../labs/lxml-dock-manifest-keys/README.md#identity)
+- macOS 26.5 arm64、Python 3.13.7、lxml 6.1.1、libxml2 2.14.6。修复前同票重复计成 7 件。修复后两轮拒绝九份异常标识，旧东仓 1 件保留。三项键与引用回归、同仓前导零区分及正确重交通过。未验数据库或跨批防重。
+- Skill 格式与链接、72 场景和 1972 条标注用例通过。演练尾空格与空运单，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
