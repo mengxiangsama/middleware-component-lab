@@ -162,7 +162,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Apache Avro
 
-发货金额事件在 Java 生产者与消费者之间传递时，可共享包含 `decimal` 逻辑类型的 Schema，并在两边注册 `DecimalConversion`。运行 [Avro 发货金额](../../labs/avro-shipment-fee-decimal/README.md)，核对正费用、冲减、零值往返，以及超出约定精度时的异常。[Avro 精确小数](https://avro.apache.org/docs/1.12.0/specification/#decimal)
+发货金额事件在 Java 生产者与消费者之间传递时，可共享包含 `decimal` 逻辑类型的 Schema，并在两边注册 `DecimalConversion`。运行 [Avro 发货金额](../../labs/avro-shipment-fee-decimal/README.md)，核对正费用、冲减、零值往返，以及超出约定精度时的异常。[Avro 精确小数](https://avro.apache.org/docs/1.12.0/specification/#decimal) [对账金额变十倍](../scenarios/shipment-reconciliation-freshness.md#fee-decimal)时检查两端小数位。
 
 **状态枚举演进**：运行 [Avro 发货状态回退](../../labs/avro-shipment-status-enum/README.md)，核对未知符号、reader 枚举默认值和发货通知分支。
 

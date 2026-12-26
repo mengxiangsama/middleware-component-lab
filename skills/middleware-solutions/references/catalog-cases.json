@@ -21195,5 +21195,33 @@
       "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
       "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
     ]
+  },
+  {
+    "question": "发货运费事件升级后金额放大十倍，为什么还能解码？",
+    "index_cues": [
+      "发货运费事件升级后金额放大十倍"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/avro-shipment-fee-decimal/README.md",
+      "labs/avro-shipment-fee-decimal/src/test/java/io/github/middlewarelab/avrodecimal/FeeReader.java",
+      "labs/avro-shipment-fee-decimal/src/test/java/io/github/middlewarelab/avrodecimal/FeeDecimalTest.java"
+    ]
+  },
+  {
+    "question": "运费消息从两位小数改成三位，能混着入账吗？",
+    "index_cues": [
+      "运费消息从两位小数改成三位"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/avro-shipment-fee-decimal/README.md",
+      "labs/avro-shipment-fee-decimal/src/test/java/io/github/middlewarelab/avrodecimal/FeeReader.java",
+      "labs/avro-shipment-fee-decimal/src/test/java/io/github/middlewarelab/avrodecimal/FeeDecimalTest.java"
+    ]
   }
 ]

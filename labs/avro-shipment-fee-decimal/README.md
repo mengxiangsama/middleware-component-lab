@@ -34,3 +34,20 @@
 
 - [Avro Decimal 逻辑类型](https://avro.apache.org/docs/1.12.0/specification/#decimal)
 - [Avro Java DecimalConversion](https://avro.apache.org/docs/1.12.0/api/java/org/apache/avro/Conversions.DecimalConversion.html)
+
+<a id="fee-decimal"></a>
+## 运费为什么变成十倍，怎样在入账前拦住？
+
+[发货对账](../../docs/scenarios/shipment-reconciliation-freshness.md#fee-decimal)固定使用人民币 decimal(8,2)。生产者改成三位小数后，138.400 的底层整数是 138400，消费者按两位解释就会得到 1384.00。规范要求精度和小数位匹配，本次 Java 读取消费端未主动拒绝这个反例。
+
+消费入口调用 [FeeReader.read](src/test/java/io/github/middlewarelab/avrodecimal/FeeReader.java)，传入单条原始二进制记录、实际写入 Schema 和本地读取 Schema。先核对记录名、字段类型、精度与小数位，再检查发货单号、币种、金额和消息是否读完。写入 Schema 应从可靠的消息版本映射取得，未知版本暂停处理。把当前模板同时传给两端无法识别历史数据的真实小数位。
+
+从仓库根按上方 Maven 命令运行，检查 FeeDecimalTest 三项通过。2026-12-26，macOS 26.5 arm64、OpenJDK 25、Avro 1.12.2，使用 javac --release 17 与 JUnit Console 1.12.2 两次运行。关键输出如下。
+
+```text
+unchecked 138.400 -> 1384.00; scale, precision and trailing byte blocked; corrected 138.40
+```
+
+两端都改三位也拒绝。另验精度扩大、非人民币、空白发货单号和尾随字节。纠正后读回 138.40。错误契约重试不会自行修复，需保留原消息及版本，核实金额后重发。落账前另用唯一调整事件号去重，避免并发重放或把同一票的多笔调整合并。已入账错额按账本记录核对后冲正。未验证版本服务、消息投递、并发落账或冲正。
+
+[规范](https://avro.apache.org/docs/1.12.0/specification/#decimal) · [转换源码](https://raw.githubusercontent.com/apache/avro/release-1.12.2/lang/java/avro/src/main/java/org/apache/avro/Conversions.java) · [上游用例](https://raw.githubusercontent.com/apache/avro/release-1.12.2/lang/java/avro/src/test/java/org/apache/avro/TestDecimalConversion.java)

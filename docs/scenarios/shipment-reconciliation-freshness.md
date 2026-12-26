@@ -288,3 +288,10 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 不能。对已核对票号的单批明细，在看板输出前用 [pandas 分仓汇总](../../labs/pandas-warehouse-coverage/coverage_report.py) 比较行数和已知金额数。整仓实收只读 fee_cents。部分缺值时保留已知小计供排查，未知和未上报分别标记。若有票据缺仓号，先暂停整批正式金额展示。若缺的是班次回执，改查[班表与补做](#shift-recovery)。金额齐全也不能证明数据新鲜。
 
 2026-12-26，pandas 2.2.3 实测，西仓已知小计 0、正式金额为空，补齐后为 125 分，倒序重算相同。[命令与覆盖范围](../../labs/pandas-warehouse-coverage/README.md#fee-coverage) · [业务断言](../../labs/pandas-warehouse-coverage/verify.py)。仅验证内存汇总，未接真实报表。
+
+<a id="fee-decimal"></a>
+## 运费事件升级后还能读，为什么 138.40 元变成了 1384 元？
+
+Java 对账消费者在汇总前先核对每条消息真实的写入 Schema 和约定的读取 Schema。人民币费用固定 decimal(8,2) 时，任一侧不符就隔离待核。若双方可以改协议，也可统一传整数分并明确币种和范围。文件导入另按原文检查金额。
+
+[校验入口](../../labs/avro-shipment-fee-decimal/src/test/java/io/github/middlewarelab/avrodecimal/FeeReader.java) · [真实编解码断言](../../labs/avro-shipment-fee-decimal/src/test/java/io/github/middlewarelab/avrodecimal/FeeDecimalTest.java) · [运行与结果](../../labs/avro-shipment-fee-decimal/README.md#fee-decimal)。2026-12-26，Avro 1.12.2 本地实测，未联调消息系统和账本。
