@@ -8938,3 +8938,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Polars 2.2.0。修复前复现 3 单 800 分并为一仓，修复后 01 仓 2 单 350 分、1 仓 1 单 450 分。两轮含重复查询、周界与扫描计划回归。未验重叠批次去重与并发发布。
 - Skill 格式和链接、72 场景与 1956 条标注用例通过。演练仓号合并及跨文件分周，抽查库存回填与同日退款。未安装或调用客户端。
 - 已退出测试进程，清理临时 CSV 与隔离依赖。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 12:00（北京时间，Mac）· 发货周报重导后运费多算
+
+- 分仓正确仍可能重复计票。补上[重叠批次验票](scenarios/shipment-reconciliation-freshness.md#weekly-overlap)，在筛状态和时间前检查同票矛盾。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6badf4be95223f6536e3932523da4d86bf3b77a2) · [命令和输出](../labs/polars-shipment-weekly/README.md#weekly-overlap)
+- macOS 26.5 arm64、Python 3.13.7、Polars 2.2.0。两轮四项通过，3 行 750 分还原为 2 单 450 分。换仓、变价、取消与跨周冲突均拦截，修正换序后重算一致。原分仓与周界、扫描计划和教程调用通过。限单商家一票一行，未验并发发布。
+- Skill 格式、链接、72 场景与 1958 条标注用例通过。演练重叠导出与取消冲突，抽查库存回填和同日退款。未安装或调用客户端。
+- 已退出测试进程，清理临时 CSV、隔离依赖及上轮空目录。Docker 未能核查，未使用。独立检出待远端确认后清理。
