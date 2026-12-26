@@ -21307,5 +21307,33 @@
       "labs/go-decimal-invoice-discount/redeem.py",
       "labs/go-decimal-invoice-discount/verify_redeem.py"
     ]
+  },
+  {
+    "question": "仓库终端价库映射满了，新版没写完还能按新版退货吗？",
+    "index_cues": [
+      "仓库终端价库映射满了"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_capacity.c"
+    ]
+  },
+  {
+    "question": "离线价包扩容后重发会重复生效吗？",
+    "index_cues": [
+      "离线价包扩容后重发"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_capacity.c"
+    ]
   }
 ]

@@ -102,7 +102,7 @@ verified repair: reopened v13, v8 stale, v13 replay, v14 activated
 2. 在退货服务开启只读事务，把同一事务传给 [approved_for_quote](publish.h)。仅当返回码为 0 且 `matches == 1` 时，才在该事务中读出两项价格并复制到单据。返回码非零先排查存储错误，缺行不当零元。关闭事务后不要复用结果授权下一单。
 3. 本地落后时暂停旧任务，取独立核准的完整包调用 `publish`。相同包重放不改数据。若本地更高或同版异价，保持停用并核对批准依据，不能靠强制降版恢复。写事务提交后要新开读事务，旧读者仍持有原快照。该检查只控制计价，不阻止下载和导入。
 
-按[源码与构建步骤](#offline-release)准备 Git、C 编译器、pthread 和 LMDB 0.9.36。在仓库根运行 [verify.sh](verify.sh)，传入 LMDB 源码根目录，核对末三行。
+按[源码与构建步骤](#offline-release)准备 Git、C 编译器、pthread 和 LMDB 0.9.36。在仓库根运行 [verify.sh](verify.sh)，传入 LMDB 源码根目录，核对下列三行。
 
 ```sh
 sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb
@@ -115,3 +115,22 @@ approved v15 with missing SKU-B: MDB_NOTFOUND, no quote
 ```
 
 2026-12-25，macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36（028f61b）。[恢复实验](verify_release.c)用 [mdb_env_copy](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h) 将 v9 复制到空目录，原库推进到 v14 后单独打开副本。两版同为 1299、2099 分，副本仍拒绝 v14 的计价请求。补发 v14 后旧读事务仍被拒，重开后批准清单匹配通过。另验无批准、B 差一分、已导入 v15 却只批准 v14、批准 v15 后缺 B 均停用。两次运行含原快照、竞争写入及缺指针回归。未验证真实审批、动态货号、设备掉电或中心退款。
+
+<a id="map-full"></a>
+
+## 离线价包导入撞到映射上限，扩容后能重发吗？
+
+可以。针对[单进程退货终端](../../docs/scenarios/catalog-sku-price-publication.md#map-full)，保留经核准的整包，在导入任务边界做一次受控重试。映射限制与磁盘剩余空间分别检查。
+
+1. [publish](publish.h) 写入返回 `MDB_MAP_FULL` 时已中止该写事务。返回码非零时忽略业务决策，禁止将失败包标为已装。新单在独立读事务调用 `approved_for_quote`，要求版号和两项金额都匹配。
+2. 暂停接单和导入，等本进程所有读写事务结束，释放对映射内数据的引用。确认地址空间和磁盘预算后调用 `mdb_env_set_mapsize`，检查返回码。扩容或重试再失败就停下告警，保留原包与版本供核查。
+3. 重走完整发布事务，不从某一行续写。提交成功才确认生效。回执丢失可再发，同版同价返回 REPLAY。新开读事务核价后放行。预计持续增长时提前规划容量和历史保留策略。
+
+从页首获取 LMDB 0.9.36 源码，准备 C 编译器和 pthread。在仓库根运行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。[容量测试](verify_capacity.c) 在独立目录把映射设为 256 KiB，保留连续批次直至真实写满，再扩至 4 MiB。核对末两行，首次失败版号随页大小等条件变化。
+
+```text
+MDB_MAP_FULL v695: v694 intact, both new rows absent, new quote blocked
+4 MiB: activated once, replay, reopened v695 approved
+```
+
+2026-12-26，macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36（028f61b），两次独立运行一致。旧快照、竞争发布、缺指针与回档回归通过。未验多进程映射同步、磁盘耗尽或断电。参见[映射调整前提](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h)和[官方事务示例](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/mtest.c)。

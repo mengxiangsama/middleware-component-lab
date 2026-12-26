@@ -169,3 +169,13 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 切库时若保留 Caffeine，先给替换库分配从未用过的代次。列表服务用代次、版号和 SKU 取价，补价前在同一连接锁定并复核前两项。有变化就丢弃整页再试一次。无法保证代次唯一时，停用旧缓存并直接查可信库的一致快照。
 
 [接入、命令和实测](../../labs/caffeine-bulk-product-prices/README.md#price-generation) · [批量读取](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) · [切库断言](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java)。2026-12-26，Caffeine 3.3.1 与 H2 2.5.252 双内存库实测，未演练生产灾备。
+
+<a id="map-full"></a>
+
+## 仓库终端价库映射满了，退货能先用新价吗？
+
+若要求按新批准版开单，先停该版计价。LMDB 写入报 `MDB_MAP_FULL` 时，[导入器](../../labs/lmdb-warehouse-price-generation/publish.h) 中止事务。旧快照可展示，不能据此批准新单。若业务允许旧版，仍须[按该单的批准清单核对](#restored-quote)。
+
+单进程排空读写事务，确认空间预算再增大映射，重发完整批准包。若其他版本抢先生效，遵循[版本裁决](#offline-release)，拒绝低版，隔离同版异价。新读事务核对通过后再恢复计价。
+
+2026-12-26，LMDB 0.9.36 单进程实测，v695 失败时 v694 完整，扩容后 v695 生效一次，重开核准。未验磁盘写满。[构建命令与证据](../../labs/lmdb-warehouse-price-generation/README.md#map-full) · [容量断言](../../labs/lmdb-warehouse-price-generation/verify_capacity.c)

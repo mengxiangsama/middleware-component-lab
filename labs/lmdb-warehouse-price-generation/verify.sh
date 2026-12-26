@@ -15,3 +15,7 @@ cc -O2 -pthread -I"$lib" "$here/verify.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratc
 mkdir "$scratch/release" "$scratch/backup"
 cc -O2 -pthread -I"$lib" "$here/verify_release.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/release-test"
 "$scratch/release-test" "$scratch/release" "$scratch/backup"
+
+mkdir "$scratch/capacity"
+cc -O2 -pthread -I"$lib" "$here/verify_capacity.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/capacity-test"
+"$scratch/capacity-test" "$scratch/capacity"
