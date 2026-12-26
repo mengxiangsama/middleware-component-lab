@@ -21623,5 +21623,33 @@
       "labs/python-decimal-referral-credit/verify.py",
       "labs/python-decimal-referral-credit/verify_totals.py"
     ]
+  },
+  {
+    "question": "商品改名已提交导出仍是旧标题，但重新搜索正确怎么办？",
+    "index_cues": [
+      "商品改名已提交导出仍是旧标题"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/search_export.py",
+      "labs/sqlite-fts5-product-index/verify_fresh_export.py"
+    ]
+  },
+  {
+    "question": "列表翻页时导出漏掉新商品，连接明明没有显式事务？",
+    "index_cues": [
+      "列表翻页时导出漏掉新商品"
+    ],
+    "scenarios": [
+      "product-title-search"
+    ],
+    "evidence": [
+      "labs/sqlite-fts5-product-index/README.md",
+      "labs/sqlite-fts5-product-index/search_export.py",
+      "labs/sqlite-fts5-product-index/verify_fresh_export.py"
+    ]
   }
 ]

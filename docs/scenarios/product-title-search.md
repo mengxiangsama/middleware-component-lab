@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 运营把商品 101 从 `USB charger` 改成 `compact adapter`，搜 `charger` 却还能看到 101 的新标题。修复时既要去掉误命中，又要保留确实叫 `desk charger` 的 102，并且下一批导入不能再写坏索引。
 
-**建议怎么使用？** 如果商品主表在 SQLite，先查主表、真实 `MATCH` 结果和导入 SQL。使用外部内容 FTS5 时，行号来自索引，显示的标题来自主表。确认是替换式写入漏删旧词后，先让所有导入路径按稳定商品 ID 做 UPSERT，再从核实过的主表重建索引并核对。只改以后的写法无法清理历史残留。若主表也回到旧值，先看[来源版本与删除记录](#source-revision)。
+**建议怎么使用？** 新搜索正确但导出仍旧时先查[列表游标](#fresh-export)。如果商品主表在 SQLite，先查主表、真实 `MATCH` 结果和导入 SQL。使用外部内容 FTS5 时，行号来自索引，显示的标题来自主表。确认是替换式写入漏删旧词后，先让所有导入路径按稳定商品 ID 做 UPSERT，再从核实过的主表重建索引并核对。只改以后的写法无法清理历史残留。若主表也回到旧值，先看[来源版本与删除记录](#source-revision)。
 
 ## 先确定搜索语义
 
@@ -301,3 +301,13 @@ sh labs/lucene-smartcn-catalog-title/verify.sh --publishers
 先在同一新版索引上分别查询标题和两个字段。运营限定英文单词查标题时用 [title_term](../../labs/tantivy-product-relevance/verify.py)。希望通过材质描述找商品时保留双字段加权，标题权重再高也不会排除仅描述命中的商品。商品改名提交后 reload 并重新获取搜索器，避免一直查旧快照。
 
 2026-12-26，Tantivy Python 0.27.0 实测，改名后旧搜索器按标题查 steel 仍有 1 条，新搜索器按标题查为 0 条，搜两个字段为 2 条。相同更新再做一次也没有重复商品。[命令、输入与证据](../../labs/tantivy-product-relevance/README.md#title-scope) · [改名与回归](../../labs/tantivy-product-relevance/verify_scope.py)。没有验证中文分词、跨进程更新或线上服务。
+
+<a id="fresh-export"></a>
+
+## 商品已改名，新搜索正确，为什么导出还在用旧标题？
+
+**建议** 在本机 SQLite 文件的导出入口，使用[独立只读连接](../../labs/sqlite-fts5-product-index/search_export.py)一次取齐有上限的结果。即使 `in_transaction=False`，列表没读完的 SELECT 也能让同一连接的下一次查询沿用旧快照。新连接的 FTS5 搜索正确时，先排查游标，避免无谓重建索引。
+
+已有确定空闲的专用连接可沿用 capture_titles。希望导出与打开列表那一刻完全一致时，应保留原始结果，重新查询可能看到更新。超限拒绝整次导出，缩小范围后重试。独立连接不会替列表释放 WAL，列表仍须自行关闭游标。
+
+从仓库根运行 `python3 -B labs/sqlite-fts5-product-index/verify_fresh_export.py`。核对旧列表仍含 102，新导出已去掉 102 并含 100、104。[测试](../../labs/sqlite-fts5-product-index/verify_fresh_export.py) · [接入和输出](../../labs/sqlite-fts5-product-index/README.md#fresh-export)。2026-12-26，Python 3.13.7、SQLite 3.50.4，本机 WAL 多连接，未验证跨机读副本。

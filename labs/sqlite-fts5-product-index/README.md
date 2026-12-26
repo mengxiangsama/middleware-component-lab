@@ -1,6 +1,6 @@
 # SQLite FTS5 为已有商品表维护全文索引
 
-本机商品工具已有一张 SQLite 商品表，运营需要按标题关键词搜索。FTS5 的外部内容表可以索引既有商品记录，继续用原表作为内容来源。新增搜索功能时先补齐历史索引，再用 SQLite 触发器随原表事务更新索引。批量导入请先看[替换写的误命中与修复](#fts-import-repair)，再按[商品标题搜索场景](../../docs/scenarios/product-title-search.md)选择全文或子串查询。旧批次可能晚到时，先看[按来源版本导入](#source-revision)。已有单源版本表时，先[核对当前快照并补装触发器](#version-guards)。多家供应商各自编号时，见[指定供稿方与切换](#supplier-authority)。[FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
+列表翻页时导出仍是旧标题，见[独立连接导出](#fresh-export)。本机商品工具已有一张 SQLite 商品表，运营需要按标题关键词搜索。FTS5 的外部内容表可以索引既有商品记录，继续用原表作为内容来源。新增搜索功能时先补齐历史索引，再用 SQLite 触发器随原表事务更新索引。批量导入请先看[替换写的误命中与修复](#fts-import-repair)，再按[商品标题搜索场景](../../docs/scenarios/product-title-search.md)选择全文或子串查询。旧批次可能晚到时，先看[按来源版本导入](#source-revision)。已有单源版本表时，先[核对当前快照并补装触发器](#version-guards)。多家供应商各自编号时，见[指定供稿方与切换](#supplier-authority)。[FTS5 外部内容表](https://sqlite.org/fts5.html#external_content_tables)
 
 | 组件 | 分工 |
 | --- | --- |
@@ -418,3 +418,36 @@ SQLite 3.50.4 temporary database removed
 ```
 
 官方参考　[FTS5](https://www.sqlite.org/fts5.html) · [分词测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/ext/fts5/test/fts5tokenizer.test) · [instr](https://www.sqlite.org/lang_corefunc.html) · [函数实现](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/src/func.c)
+
+<a id="fresh-export"></a>
+
+## 列表还没读完，如何导出已提交的商品改名？
+
+**建议** 在[商品搜索](../../docs/scenarios/product-title-search.md#fresh-export)的导出处理器调用 [capture_from_file](search_export.py)。传服务配置中的可信本地数据库路径。示例使用已有 products 表和 [FTS5 触发器](index.sql)，需要启用 FTS5 的 Python sqlite3、可正常读取 WAL 的文件环境。无需额外包。
+
+```python
+from search_export import capture_from_file
+
+rows = capture_from_file(catalog_path, "cable", 1000)
+# 返回后连接已关闭，再写响应。字面子串查询传 substring=True。
+```
+
+每次调用都以 mode=ro 打开新连接，用一个 SELECT 读取该语句开始时已提交的 ID 和标题。并发更新可能改变下次结果，要求重传同一份时应保留首次返回值。ExportTooLarge 时不发部分结果。遇到锁忙可限次重新读取，文件不存在或索引异常先查配置和数据。上限只管行数，另需约束标题长度和并发。此方法不适用于内存库。
+
+在仓库根运行[多连接回归](verify_fresh_export.py)和原有两组导出测试。
+
+```sh
+python3 -B labs/sqlite-fts5-product-index/verify_fresh_export.py
+python3 -B labs/sqlite-fts5-product-index/verify_export.py
+python3 -B labs/sqlite-fts5-product-index/verify_literal_export.py
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮新测试均得到以下输出。旧游标读完之前 TRUNCATE 检查点返回忙，之后返回 (0, 0, 0)。原有分页、超限与字面匹配回归通过。未测真实下载服务、连接池或网络盘。
+
+```text
+in_transaction=False; shared reader still sees 101/102/103
+cap=3 rejected; fresh=100/101/103/104; lamp=102; listing finished; WAL cleared
+uncommitted delete invisible; retry after rollback unchanged
+```
+
+[隐式读事务](https://sqlite.org/lang_transaction.html) · [只读 URI](https://sqlite.org/uri.html) · [Python 示例](https://docs.python.org/3.13/library/sqlite3.html#how-to-work-with-sqlite-uris) · [SQLite WAL 测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/wal.test)
