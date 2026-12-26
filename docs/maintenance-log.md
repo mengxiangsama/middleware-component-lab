@@ -9050,3 +9050,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4。两轮分别拦住六种字段空白、六种重复键、破损 JSON 和空根值。修正后仅入列一条，原时间和类型回归通过。屏蔽时间模块退出 2。只验进程内列表，未接扫码枪与消息队列。
 - Skill 格式和链接、74 场景与 1988 条标注用例通过。演练单号尾换行和时间重复，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 02:30（北京时间，Mac）· 扫码回执重传与同票复扫
+
+- 内存列表不能跨重启判重，按运单号又会吞掉复扫。新增[按来源和事件号去重](scenarios/shipment-scan-admission.md#scan-replay)，扫码和待发键同事务。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/36059177f762e0358d4f49594923d4db2a19c47c) · [运行与结果](../labs/jsonschema-shipment-timestamp/README.md#scan-replay)
+- macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4、SQLite 3.50.4。两轮及额外 20 次双连接竞争均只写一笔。待发写失败两表仍各 1 条，恢复重试及独立来源复扫后各 3 条。原格式回归通过，未接真实设备或消息代理。
+- Skill 格式和链接、74 场景与 1990 条标注用例通过。演练同票复扫和待发失败，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，临时数据库和隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
