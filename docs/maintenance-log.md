@@ -8994,3 +8994,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、lxml 6.1.1、libxml2 2.14.6。修复前同票重复计成 7 件。修复后两轮拒绝九份异常标识，旧东仓 1 件保留。三项键与引用回归、同仓前导零区分及正确重交通过。未验数据库或跨批防重。
 - Skill 格式与链接、72 场景和 1972 条标注用例通过。演练尾空格与空运单，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-26 20:30（北京时间，Mac）· 佣金按单截分报错与大额付款计提异常
+
+- [佣金计提](scenarios/commission-settlement-replay.md#credit-defaults)原先只指定精度，仍受进程默认异常策略和指数范围影响。复现 1.99 元抛 Inexact、100000.00 元算出 NaN 后固定计算环境。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4ab8937224348a380c479b38a10239b0f41d6fa0) · [运行命令与证据](../labs/python-decimal-referral-credit/README.md#credit-defaults)
+- macOS 26.5 arm64、CPython 3.13.7 decimal。三项单测通过，两轮分别计提 0.01 和 1000.00 元，另验上限、全额冲回和 1001 笔汇总。只验固定合同本地计算，未接数据库或支付渠道。
+- Skill 格式和链接、72 场景与 1974 条标注用例通过。按小单截分异常和大单非有限值检索，抽查库存回填及同日退款。未安装或调用客户端。
+- 测试进程已退出，独立测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
