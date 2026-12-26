@@ -21819,5 +21819,33 @@
       "labs/jsonschema-shipment-timestamp/scan.schema.json",
       "labs/jsonschema-shipment-timestamp/verify.py"
     ]
+  },
+  {
+    "question": "同票多次扫码不能去掉，回执重传却只能记一次怎么办？",
+    "index_cues": [
+      "同票多次扫码不能去掉"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/receipts.py",
+      "labs/jsonschema-shipment-timestamp/verify_receipts.py"
+    ]
+  },
+  {
+    "question": "扫码回执已存但待发记录写失败，怎样恢复？",
+    "index_cues": [
+      "扫码回执已存但待发记录写失败"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/receipts.py",
+      "labs/jsonschema-shipment-timestamp/verify_receipts.py"
+    ]
   }
 ]

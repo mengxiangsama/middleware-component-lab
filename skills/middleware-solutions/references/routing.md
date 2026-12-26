@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 扫码回执重传、同票复扫、待发写失败 | [来源事件号与持久收件](../../../docs/scenarios/shipment-scan-admission.md#scan-replay) | 区分设备重投与新的扫码动作。外部投递确认另查发货 Outbox。 |
 | 扫码回执缺时区、运单号尾换行或 JSON 同名字段 | [回执校验](../../../docs/scenarios/shipment-scan-admission.md) | 先查入列前的原始文本。已入库后按扫码时间翻页另查发货单分页。 |
 | 球星卡卖家标题尾号和标签不同，高分仍挂价 | [末尾卡号核验](../../../docs/scenarios/card-grade-return.md#title-number) | 只用于末尾固定卡号的来源。自由标题仍按可信标签和目录核对。 |
 | 配送员抢重叠合单，或领取回复丢失 | [合单整批领取](../../../docs/scenarios/shipment-dispatch-radius.md#batch-claim) | 查业务领取回执。后台发货任务租约到期另查任务接管。 |

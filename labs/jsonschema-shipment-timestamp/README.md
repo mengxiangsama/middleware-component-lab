@@ -1,6 +1,6 @@
 # Python jsonschema：扫码回执必须带合法时区
 
-**解决什么问题：**多仓扫描时间用于对账。没有时区的时间不能可靠换算，2 月 30 日不能按成功入库。Schema 写了 `format: date-time` 不等于 Python 在执行校验。即使传入 `FormatChecker()`，缺少相应的可选检查依赖也可能放过坏数据。
+**解决什么问题：**多仓扫描时间用于对账。重复上报另见[持久收件](#scan-replay)。没有时区的时间不能可靠换算，2 月 30 日不能按成功入库。Schema 写了 `format: date-time` 不等于 Python 在执行校验。即使传入 `FormatChecker()`，缺少相应的可选检查依赖也可能放过坏数据。
 
 **怎么使用：**用带 RFC 3339 依赖的校验器，在应用启动时确认一条已知坏时间确实被拒。[原始回执](#raw-scan)先检查重复字段，解码后执行 `iter_errors()`；有错误就返回字段路径，全部通过才提交给业务发布入口。
 
@@ -39,3 +39,35 @@ queue=1 tracking=000021 timestamp=2026-12-07T18:30:00+08:00
 ```
 
 [Python JSON 解码](https://docs.python.org/3.13/library/json.html) · [jsonschema 规则实现](https://raw.githubusercontent.com/python-jsonschema/jsonschema/v4.26.0/jsonschema/_keywords.py)
+
+<a id="scan-replay"></a>
+
+## 重传去重与待发记录如何一起提交？
+
+[扫码回执场景](../../docs/scenarios/shipment-scan-admission.md#scan-replay)中，先用 [SCHEMA](receipts.py) 初始化空库。每个工作线程独立打开同一文件，设置 isolation_level=None、timeout=4 和 PRAGMA foreign_keys=ON。用空闲连接调用 record。调用前不要再调用 admit_json 写列表。来源必须能区分独立发号设备，事件号须跨重试保持不变，新动作不得复用旧号。
+
+```python
+from receipts import record
+
+body = '{"tracking":"000021","scannedAt":"2026-12-07T18:30:00+08:00"}'
+result = record(db, "east", "001", body)
+```
+
+BEGIN IMMEDIATE 后查原始字段，再决定重放、冲突或新增。outbox 只存键，发布时需关联不可变的 scan 行。按来源与事件号保留原记录覆盖重试周期。接收成功不代表消息已送达，消费者也需按同一键去重。
+
+从仓库根在独立虚拟环境运行[文件库测试](verify_receipts.py)。
+
+```sh
+python3 -m pip install -r labs/jsonschema-shipment-timestamp/requirements.txt
+python3 -B labs/jsonschema-shipment-timestamp/verify.py
+python3 -B labs/jsonschema-shipment-timestamp/verify_receipts.py
+```
+
+2026-12-27，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、jsonschema 4.26.0、rfc3339-validator 0.1.4。两轮及额外 20 次文件库竞争均通过。两个连接同时提交 east/001，重开连接调整字段顺序重放。改号或改时间被拒。临时触发器中止 east/002 的待发写入，核对两表均无 002。重开后补交 002，再接收 west/001，两表键相同，外键检查无异常。未测断电、跨库或消息代理。
+
+```text
+concurrent stored=1 replay=1; reopened replay; conflicts=2 invalid=2
+rollback=1/1; retry and independent scans=3/3; memory queue=0
+```
+
+[SQLite 事务](https://sqlite.org/lang_transaction.html) · [上游锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test) · [Python SQLite 示例](https://docs.python.org/3.13/library/sqlite3.html)

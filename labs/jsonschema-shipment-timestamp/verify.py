@@ -43,12 +43,16 @@ def _unique_fields(pairs):
     return fields
 
 
-def admit_json(body: str):
+def decode_receipt(body: str):
     """Validate one raw receipt before any framework converts it to a mapping."""
     if not isinstance(body, str):
         raise TypeError("expected decoded JSON text")
+    return json.loads(body, object_pairs_hook=_unique_fields)
+
+
+def admit_json(body: str):
     try:
-        event = json.loads(body, object_pairs_hook=_unique_fields)
+        event = decode_receipt(body)
     except ValueError:
         return [("invalid_json_or_duplicate", [])]
     return admit(event)

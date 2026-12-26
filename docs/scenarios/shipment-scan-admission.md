@@ -6,6 +6,18 @@
 
 1. 启动时检查[契约](../../labs/jsonschema-shipment-timestamp/scan.schema.json)和缺时区反例。缺少实际时间检查能力则停止接收。Python 解码器查同名字段，jsonschema 检查字段集合、类型和格式，rfc3339-validator 检查日历和偏移。
 2. 从仓库根按[安装与实测](../../labs/jsonschema-shipment-timestamp/README.md#raw-scan)准备环境，运行 `python3 -B labs/jsonschema-shipment-timestamp/verify.py`。错误输入后列表应为空，修正后只有 000021 一条。字段内换行和 JSON 文档末尾换行分别处理。
-3. 坏回执交来源更正，不把缺失时区猜成本地时间。校验通过也要另查业务时间范围。并发重投需使用来源和事件号去重，单号不能区分多次扫描。需要持久发布时参考[业务行与待发事件同事务](shipment-outbox-event.md)。
+3. 坏回执交来源更正，不把缺失时区猜成本地时间。校验通过也要另查业务时间范围。并发重投见[来源和事件号去重](#scan-replay)，单号不能区分多次扫描。需要持久发布时参考[业务行与待发事件同事务](shipment-outbox-event.md)。
 
-2026-12-27，Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4。验证到进程内列表，未接扫码设备、数据库或消息队列。批量文件交付另查[发货文件导入](shipment-file-import.md)。
+2026-12-27，Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4。上述格式示例验证到进程内列表，未接扫码设备、数据库或消息队列。批量文件交付另查[发货文件导入](shipment-file-import.md)。
+
+<a id="scan-replay"></a>
+
+## 同票复扫要保留，扫码回执重传只能记一次，怎样区分？
+
+**建议** 单机采集服务共用一个 SQLite 文件，设备能为每次动作提供稳定事件号时，用 [record](../../labs/jsonschema-shipment-timestamp/receipts.py) 代替内存入列。以可信来源和事件号为联合主键。同票、同秒的两次动作也可分别保存。只做格式预检时可沿用上方示例。没有稳定事件号时不能凭单号或秒级时间认定重复。
+
+1. 从传输层取得来源和事件号，原始 JSON 仍只含 tracking、scannedAt。复用[解码和格式校验](../../labs/jsonschema-shipment-timestamp/verify.py)。格式失败不写库。
+2. 在同一事务写扫码记录和待发键。相同键重试先核对两个字段，完全相同返回 replay。时间按原文比较，等价时区的不同写法也会报冲突。保留原记录，另行核查，不能自动换号。
+3. 提交后才确认接收。写待发失败则整笔回滚，修复后原号重交。确认丢失也用原号重试。SQLite 同一时刻只有一个写者，锁忙应退避限次重试。各机独立文件无法跨机去重。
+
+按[运行与核对](../../labs/jsonschema-shipment-timestamp/README.md#scan-replay)安装依赖，执行[双连接回归](../../labs/jsonschema-shipment-timestamp/verify_receipts.py) `python3 -B labs/jsonschema-shipment-timestamp/verify_receipts.py`。2026-12-27，SQLite 3.50.4 与 jsonschema 4.26.0 本地联调，故障后两表各 1 条，修复和合法复扫后各 3 条。未验证真实设备或外部投递。
