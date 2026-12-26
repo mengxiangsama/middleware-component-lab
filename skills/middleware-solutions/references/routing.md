@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 按仓库周边距离找待合单运单、邻格漏单 | [配送半径](../../../docs/scenarios/shipment-dispatch-radius.md) | 已有收货坐标才算距离。确认发货地址版本另查地址快照。 |
 | 报价晚到不足一纳秒却命中、核价时间缺日期 | [订单核价原始时间](../../../docs/scenarios/order-price-reconciliation.md#raw-clock) | 先查转换前文本。合法的晚到修订保留原成交快照并分时点核对。 |
 | 仓库配额对象被当成整数、带标签的仓库名被误读 | [先核对 YAML 节点类型](../../../docs/scenarios/warehouse-quota-reload.md#quota-scalar) | 在构造值之前拦截。合法整数超设备上限另查容量清单。 |
 | 商品改名已提交，新搜索正确但导出仍旧 | [列表游标与独立导出](../../../docs/scenarios/product-title-search.md#fresh-export) | 若独立连接仍按旧词返回新标题，再查索引一致性。 |

@@ -2,7 +2,7 @@ import unittest
 
 import h3
 
-from shipment_cells import RESOLUTION, Shipment, filter_by_radius, group_by_cell, neighbor_candidates
+from shipment_cells import RESOLUTION, Shipment, complete_radius, filter_by_radius, group_by_cell, neighbor_candidates
 
 
 DEPOT = (31.2304, 121.4737)
@@ -18,6 +18,33 @@ SHIPMENTS = [
 class ShipmentNeighborhoodTest(unittest.TestCase):
     def setUp(self):
         self.cells = group_by_cell(SHIPMENTS)
+
+    def test_one_ring_misses_an_in_range_destination(self):
+        depot = (31.2302, 121.47)
+        edge = Shipment("edge", (31.2359119, 121.4688244))
+        cells = group_by_cell([edge])
+        self.assertEqual(h3.grid_distance(h3.latlng_to_cell(*depot, RESOLUTION), next(iter(cells))), 2)
+        self.assertEqual(neighbor_candidates(cells, depot), [])
+        distance = h3.great_circle_distance(depot, edge.location, unit="km")
+        self.assertAlmostEqual(distance, 0.64489543)
+        rows = [edge, Shipment("B", depot), Shipment("A", depot), SHIPMENTS[-1], edge]
+        matches = [("A", 0.0), ("B", 0.0), ("edge", distance)]
+        self.assertEqual(complete_radius(rows, depot, 0.65), matches)
+        self.assertEqual(complete_radius(reversed(rows), depot, distance), matches)
+        self.assertEqual(complete_radius(rows, depot, 0), matches[:2])
+        print(f"grid steps=2; one ring misses edge; full scan=A,B,edge ({distance:.6f} km)")
+
+    def test_bad_snapshot_fails_before_dispatch(self):
+        rows = [Shipment("A", DEPOT)]
+        for bad in [Shipment("A", (0, 0)), Shipment("B", (121, 31)),
+                    Shipment("B", (31, float("nan"))), Shipment("", DEPOT)]:
+            with self.assertRaises(ValueError):
+                complete_radius(rows + [bad], DEPOT, 0.65)
+        for radius in [-1, True, float("nan"), float("inf")]:
+            with self.assertRaises(ValueError):
+                complete_radius(rows, DEPOT, radius)
+        self.assertEqual(complete_radius(rows, DEPOT, 0.65), [("A", 0.0)])
+        print("invalid batches=8 rejected; corrected retry=A")
 
     def test_cell_groups(self):
         self.assertEqual(h3.latlng_to_cell(*DEPOT, RESOLUTION), "88309959d1fffff")

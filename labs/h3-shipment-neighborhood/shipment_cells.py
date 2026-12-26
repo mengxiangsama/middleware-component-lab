@@ -1,5 +1,6 @@
 """Bucket shipment destinations and filter a local dispatch candidate set."""
 
+from math import isfinite
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -39,3 +40,29 @@ def filter_by_radius(candidates, depot, radius_km):
         if distance <= radius_km:
             near.append((shipment.shipment_id, distance))
     return sorted(near, key=lambda match: (match[1], match[0]))
+
+
+def _number(value, bound):
+    return type(value) in (int, float) and -bound <= value <= bound
+
+
+def _point(point):
+    if (not isinstance(point, tuple) or len(point) != 2
+            or not _number(point[0], 90) or not _number(point[1], 180)):
+        raise ValueError("expected a (latitude, longitude) tuple")
+
+
+def complete_radius(shipments, depot, radius_km):
+    """Scan one depot's entire pending snapshot, never a prefiltered ring."""
+    _point(depot)
+    if (type(radius_km) not in (int, float) or radius_km < 0
+            or (type(radius_km) is float and not isfinite(radius_km))):
+        raise ValueError("expected a finite nonnegative radius in km")
+    unique = {}
+    for item in shipments:
+        if not isinstance(item.shipment_id, str) or not item.shipment_id.strip():
+            raise ValueError("missing shipment ID")
+        _point(item.location)
+        if unique.setdefault(item.shipment_id, item).location != item.location:
+            raise ValueError("conflicting locations in one snapshot")
+    return filter_by_radius(unique.values(), depot, radius_km)

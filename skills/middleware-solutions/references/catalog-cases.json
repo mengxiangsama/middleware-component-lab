@@ -21707,5 +21707,33 @@
       "labs/pandas-effective-price-at-order/reconcile.py",
       "labs/pandas-effective-price-at-order/verify_clock.py"
     ]
+  },
+  {
+    "question": "仓库附近650米内的运单怎样全部找出来合单？",
+    "index_cues": [
+      "仓库附近650米内的运单"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/shipment_cells.py",
+      "labs/h3-shipment-neighborhood/verify.py"
+    ]
+  },
+  {
+    "question": "配送合单只查一圈邻格漏单怎么办？",
+    "index_cues": [
+      "配送合单只查一圈邻格漏单"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/shipment_cells.py",
+      "labs/h3-shipment-neighborhood/verify.py"
+    ]
   }
 ]
