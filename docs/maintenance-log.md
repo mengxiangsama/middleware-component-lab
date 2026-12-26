@@ -8952,3 +8952,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、AnyIO 4.14.2、asyncio。原默认等待与弃等回归峰值 1 和 2。两轮后台任务峰值均为 1，同键只写一次，满额拒绝，文件冲突保留旧内容，下一份写入成功。未接 HTTP 或跨进程存储。
 - Skill 格式、链接、72 场景及 1960 条标注用例通过。演练导出取消与重连，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，临时文件与独立依赖已清理。Docker 未能核查，未使用。独立检出待远端确认后清理。
+
+## 2026-12-26 14:30（北京时间，Mac）· 库存查询收到重复 Retry-After
+
+- 旧例只取首值，零秒在前时忽略后续三十秒。[库存读取](scenarios/inventory-read-availability.md#ambiguous-retry)改为先核对全部值。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7e1851538eafe5d9c8aa501cb9bd596edad8db8f) · [命令与证据](../labs/jdk-http-retry-after-budget/README.md#ambiguous-retry)
+- macOS 26.5 arm64、OpenJDK 25+36，真实回环复现 429 后立即二次请求。修复后两轮四例均仅一次，保留 429 或 503。预算、单个日期、POST 及报价时钟偏差回归通过。库存用例记录等待计划，未接真实网关和库存系统。
+- Skill 格式与链接、72 场景和 1962 条标注用例通过。演练重复字段和合并秒数，抽查库存回填及同日退款。未安装或调用客户端。
+- 已关闭回环服务，测试进程退出，临时编译产物已清理。Docker 未能核查，未使用。检出待远端确认后清理。
