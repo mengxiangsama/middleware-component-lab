@@ -9071,3 +9071,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两轮均验证隔离写失败后未确认、坏消息三次交付只存一份、冲突另存且后续事件计入。格式、收件竞争与重发回归通过。未验人工纠正及多机。
 - Skill 格式和链接、74 场景及 1994 条标注用例通过。演练坏消息阻塞和同键异单，抽查库存回填和同日退款。未安装或调用客户端。
 - 两个本机 NATS 进程均已停止，临时库、流文件、发行包和隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 04:30（北京时间，Mac）· 消息服务重启后核实扫码枪在线状态
+
+- 之前只验运行期间的遗嘱和重连，补上[持久快照恢复和当前探活](scenarios/terminal-disconnect-status.md#restart)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/653478002029bd686d2c4b1576fe63c1f3731acb) · [命令和输出](../labs/mosquitto-warehouse-last-will/README.md#restart)
+- macOS 26.5 arm64、Python 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两次重启均恢复旧 online，匹配本次回复才确认在线，旧回复与重复消息无效。过期用已过截止值验证。保留遗嘱、维护、代次交接和会话恢复回归通过。未接真实设备或集群。
+- Skill 格式和链接、74 场景及 1996 条标注用例通过。演练重启后误在线及过期探活，抽查库存回填和同日退款。未安装或调用客户端。
+- 本轮代理进程均已退出，临时数据、源码、构建和依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
