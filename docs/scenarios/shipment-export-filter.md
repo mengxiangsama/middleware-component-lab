@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 仓库确认有发货单，导出非主播且排除指定渠道却是空表。先区分 SQL 成功但返回 0 行，与 SQL/参数绑定失败；不能用同一个结论处理两种症状。
 
-已有对账文件，下载时要区分[服务端单次读取遇换版](#single-download-version)、[客户端断线续传](#pinned-download)和[仓库日账少票、串票或旧版迟到](#daily-statement)。票数和金额都对但仓名仍旧时，查[仓库档案重算](#warehouse-refresh)。
+仍在生成文件且页面已关闭时，查[后台导出并发](#export-worker)。已有对账文件，下载时要区分[服务端单次读取遇换版](#single-download-version)、[客户端断线续传](#pinned-download)和[仓库日账少票、串票或旧版迟到](#daily-statement)。票数和金额都对但仓名仍旧时，查[仓库档案重算](#warehouse-refresh)。
 
 **建议怎么使用？** 成功但 0 条时，在同一批有权限的发货单上分三段数：基础条件 → 非主播 → 渠道。用同租户的 `NOT EXISTS` 排除已知主播，同时明确会员为空不属于已知普通会员。商品缺失和渠道为空应显示各自的待识别原因；只有经过业务和权限明确允许时，才把未知渠道送进普通导出。
 
@@ -133,3 +133,13 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 全局短锁内完成选版和该版读锁预约；再打开 SQLite 文件。清理器只移除符合保留政策且能独占的旧版。新指针仍可发布，旧请求读完释放锁后才允许删除。按原任务下载若已退休，返回原件不可用，不换成当前版。
 
 [依赖、锁顺序与结果](../../labs/sqlite-shipment-snapshot-switch/README.md#retirement-before-open) · [真实 SQLite 与 Linux flock](../../labs/sqlite-shipment-snapshot-switch/verify_retirement.py)。漏掉预约时确定性复现打开失败；修正后旧请求读 7/000042，新请求读 8/000088，保留清理互斥。单机测试，未实现 HTTP 或保留政策。
+
+<a id="export-worker"></a>
+
+## 发货报表页面关掉后，怎么让旧导出继续、又不挤爆写盘线程？
+
+单进程 Python 服务若要立即结束等待，同时限制同步导出数，让应用任务组负责写文件。请求仅提交和等结果。同一授权快照的重试复用任务，满额时拒绝其他任务，写完或失败后再放行。
+
+允许请求等到写完时，直接用 [AnyIO 默认等待](../../labs/anyio-export-thread-limit/verify.py) 更简单。只开弃等会让旧线程继续，实际并发可能越限。若文件已生成，改看[断点续传](#pinned-download)。Java 服务停机清队列另看[未启动任务](#jdk-forced-stop-pending)。
+
+2026-12-26，AnyIO 4.14.2、asyncio 单进程实测。直接弃等峰值 2，[后台任务](../../labs/anyio-export-thread-limit/verify_waiter.py)峰值 1，目标文件冲突后下一任务仍可写。未验 HTTP 断线或跨进程恢复。[接入、命令与结果](../../labs/anyio-export-thread-limit/README.md#export-worker)

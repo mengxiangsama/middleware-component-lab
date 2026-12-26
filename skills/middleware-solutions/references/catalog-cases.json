@@ -21391,5 +21391,33 @@
       "labs/polars-shipment-weekly/weekly_freight.py",
       "labs/polars-shipment-weekly/test_weekly_freight.py"
     ]
+  },
+  {
+    "question": "发货报表页面关掉后导出线程还在写，怎么限制并发？",
+    "index_cues": [
+      "发货报表页面关掉后导出线程还在写"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/anyio-export-thread-limit/README.md",
+      "labs/anyio-export-thread-limit/verify.py",
+      "labs/anyio-export-thread-limit/verify_waiter.py"
+    ]
+  },
+  {
+    "question": "导出断开后重连怎样复用同一份发货文件？",
+    "index_cues": [
+      "导出断开后重连怎样复用同一份发货文件"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/anyio-export-thread-limit/README.md",
+      "labs/anyio-export-thread-limit/verify.py",
+      "labs/anyio-export-thread-limit/verify_waiter.py"
+    ]
   }
 ]

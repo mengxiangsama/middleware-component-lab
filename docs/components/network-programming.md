@@ -131,6 +131,8 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 ## AnyIO
 
+[发货导出断开等待后限制并发](../scenarios/shipment-export-filter.md#export-worker)用应用任务组持有名额，同号复用结果。
+
 异步服务调用同步报表代码时，可以用 AnyIO 工作线程和共享容量预算。运行 [AnyIO 导出线程配额](../../labs/anyio-export-thread-limit/README.md)，对照等待取消和真实线程结束的区别。
 
 ## Node.js Worker Threads
