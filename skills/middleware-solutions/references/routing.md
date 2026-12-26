@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 扫码坏消息阻塞报表、同键异单 | [扫码异常隔离](../../../docs/scenarios/shipment-scan-admission.md#scan-quarantine) | 消费端保存原文后确认。隔离库不可写时保留重投，设备入口校验另查。 |
 | 扫码发布成功未清待发、报表入库后未 ACK | [扫码重发与重投](../../../docs/scenarios/shipment-scan-admission.md#scan-relay) | 分开检查本地待发、流消息和报表唯一键。设备首次上报另查收件。 |
 | 扫码回执重传、同票复扫、待发写失败 | [来源事件号与持久收件](../../../docs/scenarios/shipment-scan-admission.md#scan-replay) | 区分设备重投与新的扫码动作。外部投递确认另查发货 Outbox。 |
 | 扫码回执缺时区、运单号尾换行或 JSON 同名字段 | [回执校验](../../../docs/scenarios/shipment-scan-admission.md) | 先查入列前的原始文本。已入库后按扫码时间翻页另查发货单分页。 |

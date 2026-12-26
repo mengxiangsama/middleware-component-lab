@@ -95,3 +95,21 @@ deliveries=4 counted=2 conflict rejected; unacked=0
 同一运单有 001、002 两次扫码。第一次收到发布确认后故意跳过本地删除，重开源库再投。首次消费提交后故意不确认，audit 订阅等待 1 秒后收到同序号第二次交付。两次重复都未新增报表行，002 仍被记录。另在消费函数直接注入同键异号，原值不变。未实际杀进程，未测试代理重启、流过期、并发投递器或异常隔离。单条待确认限制用于复现，不是吞吐建议。
 
 [JetStream 示例](https://raw.githubusercontent.com/nats-io/nats.py/v2.13.1/nats/examples/jetstream.py) · [发布与订阅](https://raw.githubusercontent.com/nats-io/nats.py/v2.13.1/nats/src/nats/js/client.py) · [确认实现](https://raw.githubusercontent.com/nats-io/nats.py/v2.13.1/nats/src/nats/aio/msg.py) · [SQLite 事务](https://sqlite.org/lang_transaction.html)
+
+<a id="scan-quarantine"></a>
+
+## 坏扫码堵住单条待确认的订阅，怎样继续统计？
+
+接续[上面的安装和运行命令](#scan-relay)，同一脚本继续发布截断 JSON、001 的冲突运单和有效的 003。报表允许独立计数时，使用 [consume](relay.py) 的隔离分支。SQLite 连接使用 isolation_level=None，已有库需先部署 REPORT 中新增的 quarantine 表。正常事件按来源和事件号去重。异常按流名与序号保存原因和原始字节，写入提交并核对后才允许确认。重发产生新序号，会留下独立证据。每个流生命周期使用独立隔离表或增加实例标识，重建同名流不可直接复用旧键。
+
+2026-12-27，环境与上节一致，以下是[两次独立运行](verify_relay.py)均出现的追加输出。
+
+```text
+storage failed: blocked=2; invalid deliveries=3 quarantine=2 counted=3 unacked=0
+```
+
+1. 临时触发器拒绝首次隔离 INSERT，表为空，代理显示 1 条未确认、2 条待投递。数据库错误向上传递，调用方保留消息。生产中应退避、告警并在流保留期与投递次数耗尽前恢复。
+2. 重开连接移除临时故障。第二次交付已写入，故意不确认。再次重开仍有一行，第三次交付核对相同原文后确认。
+3. 脚本在退出清理前用 `SELECT seq,reason,body FROM quarantine ORDER BY seq` 核对 4 为 invalid、5 为 conflict 及两份原文。001 仍指向 000021，003 已入账，订阅待投和未确认均为零。
+
+隔离原文需限制访问和保留期。按来源对账后再决定是否纠正，不自动覆盖历史或换号重放。未模拟磁盘耗尽、并发消费者、人工修复或告警系统。

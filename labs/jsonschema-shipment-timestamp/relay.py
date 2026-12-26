@@ -1,6 +1,8 @@
 """Relay immutable local scans. Only the consumer database defines counted scans."""
 import json
 
+from jsonschema.exceptions import ValidationError
+
 from receipts import Conflict
 from verify import decode_receipt, strict
 
@@ -9,7 +11,11 @@ STREAM = "SCANS"
 REPORT = """CREATE TABLE counted(
     source TEXT NOT NULL, event_id TEXT NOT NULL,
     tracking TEXT NOT NULL, scanned_at TEXT NOT NULL,
-    PRIMARY KEY(source, event_id))"""
+    PRIMARY KEY(source, event_id));
+CREATE TABLE quarantine(
+    stream TEXT NOT NULL, seq INTEGER NOT NULL,
+    reason TEXT NOT NULL, body BLOB NOT NULL,
+    PRIMARY KEY(stream, seq))"""
 
 
 async def publish(db, js):
@@ -60,3 +66,26 @@ def count_once(db, data):
         if db.in_transaction:
             db.execute("ROLLBACK")
         raise
+
+
+def consume(db, msg):
+    """Use an idle autocommit connection dedicated to this stream lifetime."""
+    if db.in_transaction:
+        raise ValueError("idle connection required")
+    meta = msg.metadata
+    if meta.stream != STREAM or msg.subject != SUBJECT:
+        raise RuntimeError("unexpected scan route")
+    try:
+        return "new" if count_once(db, msg.data) else "duplicate"
+    except Conflict:
+        reason = "conflict"
+    except (ValueError, ValidationError):
+        reason = "invalid"
+
+    key = meta.stream, meta.sequence.stream
+    db.execute("""INSERT INTO quarantine VALUES(?,?,?,?)
+                  ON CONFLICT(stream,seq) DO NOTHING""", key + (reason, msg.data))
+    saved = db.execute("SELECT reason,body FROM quarantine WHERE stream=? AND seq=?", key)
+    if saved.fetchone() != (reason, msg.data):
+        raise RuntimeError("quarantine identity mismatch")
+    return reason

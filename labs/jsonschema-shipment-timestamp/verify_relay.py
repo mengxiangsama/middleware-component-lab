@@ -3,6 +3,7 @@ import asyncio
 import json
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -12,7 +13,7 @@ import nats
 from nats.js.api import ConsumerConfig, StorageType
 
 from receipts import Conflict, SCHEMA, record
-from relay import REPORT, STREAM, SUBJECT, confirm, count_once, publish
+from relay import REPORT, STREAM, SUBJECT, confirm, consume, count_once, publish
 from verify import valid
 from verify_receipts import connect
 
@@ -69,6 +70,46 @@ async def exercise(root, port):
         state = await js.consumer_info(STREAM, "audit")
         assert state.num_ack_pending == state.num_pending == 0
         print("deliveries=4 counted=2 conflict rejected; unacked=0")
+
+        bad = b'{"tracking":'
+        conflict = json.dumps(altered).encode()
+        tail = json.dumps(dict(json.loads(first.data), event_id="003")).encode()
+        for body in (bad, conflict, tail):
+            await js.publish(SUBJECT, body, stream=STREAM, timeout=2)
+        broken, = await sub.fetch(1, timeout=4)
+        assert broken.data == bad
+        with connect(report) as db:
+            db.execute("""CREATE TEMP TRIGGER unavailable BEFORE INSERT ON quarantine
+                          BEGIN SELECT RAISE(ABORT, 'offline'); END""")
+            try:
+                consume(db, broken)
+            except sqlite3.IntegrityError as exc:
+                assert str(exc) == "offline"
+            else:
+                raise AssertionError("storage failure ignored")
+            assert db.execute("SELECT count(*) FROM quarantine").fetchone() == (0,)
+        stalled = await js.consumer_info(STREAM, "audit")
+        assert stalled.num_ack_pending == 1 and stalled.num_pending == 2
+        retry, = await sub.fetch(1, timeout=5)
+        assert retry.metadata.sequence.stream == broken.metadata.sequence.stream
+        assert retry.metadata.num_delivered == 2
+        with connect(report) as db:
+            assert consume(db, retry) == "invalid"
+        # Reopen after saving the bad body, without an ACK.
+        with connect(report) as db:
+            assert db.execute("SELECT count(*) FROM quarantine").fetchone() == (1,)
+            for expected, attempts in (("invalid", 3), ("conflict", 1), ("new", 1)):
+                msg, = await sub.fetch(1, timeout=5)
+                assert msg.metadata.num_delivered == attempts
+                assert consume(db, msg) == expected
+                await msg.ack_sync()
+            assert db.execute("SELECT seq,reason,body FROM quarantine ORDER BY seq").fetchall() == [
+                (4, "invalid", bad), (5, "conflict", conflict)]
+            assert db.execute("SELECT event_id,tracking FROM counted ORDER BY event_id").fetchall() == [
+                ("001", "000021"), ("002", "000021"), ("003", "000021")]
+        state = await js.consumer_info(STREAM, "audit")
+        assert state.num_ack_pending == state.num_pending == 0
+        print("storage failed: blocked=2; invalid deliveries=3 quarantine=2 counted=3 unacked=0")
     finally:
         await nc.close()
 

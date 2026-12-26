@@ -33,3 +33,11 @@
 3. 同键异内容保留旧值，停止该条自动处理，先核查来源。实际服务应限制重试、隔离异常并告警，避免坏消息堵住后续消费。
 
 按[依赖与核对](../../labs/jsonschema-shipment-timestamp/README.md#scan-relay)运行[回环测试](../../labs/jsonschema-shipment-timestamp/verify_relay.py) `python3 -B labs/jsonschema-shipment-timestamp/verify_relay.py nats-server`。2026-12-27，SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。单机文件流实测，2 个事件、3 条流消息、4 次交付、2 行报表。未验多机容灾或实际设备。
+
+<a id="scan-quarantine"></a>
+
+## 一条坏扫码反复重投，后续报表怎么恢复？
+
+允许跳过异常、独立统计每条扫码时，在报表消费者拉取后调用 [consume](../../labs/jsonschema-shipment-timestamp/relay.py)，只在正常返回后执行 `await msg.ack_sync()`。格式错误、同来源同事件号却换了运单时，保留原报表，单独存下异常原文。若业务要求严格顺序，例如必须先入库再出库，应暂停关联业务并核查，不能直接放行。
+
+隔离库不可写时不确认，告警并恢复写入后等重投。确认丢失可重走同一逻辑。按[回环脚本](../../labs/jsonschema-shipment-timestamp/verify_relay.py)和[运行证据](../../labs/jsonschema-shipment-timestamp/README.md#scan-quarantine)核对。2026-12-27，NATS Server 2.11.8、nats-py 2.13.1、SQLite 3.50.4，坏消息三次交付只隔离一份，冲突另存一份，后续 003 计入报表。未验人工纠正重放。

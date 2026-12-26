@@ -140,7 +140,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Python jsonschema
 
-[扫码回执入列前](../scenarios/shipment-scan-admission.md)先查重复字段和运单号尾换行。报表多计先查[扫码重发与消费重投](../scenarios/shipment-scan-admission.md#scan-relay)。重传时再按[来源和扫码事件号](../scenarios/shipment-scan-admission.md#scan-replay)去重。需要合法时区时，参考[启用时间格式验证与启动自检](../../labs/jsonschema-shipment-timestamp/README.md)，核对有无可选依赖时的实际行为。
+[扫码回执入列前](../scenarios/shipment-scan-admission.md)先查重复字段和运单号尾换行。坏消息堵住扫码报表时看[消费端隔离](../scenarios/shipment-scan-admission.md#scan-quarantine)。报表多计先查[扫码重发与消费重投](../scenarios/shipment-scan-admission.md#scan-relay)。重传时再按[来源和扫码事件号](../scenarios/shipment-scan-admission.md#scan-replay)去重。需要合法时区时，参考[启用时间格式验证与启动自检](../../labs/jsonschema-shipment-timestamp/README.md)，核对有无可选依赖时的实际行为。
 
 多个仓库事件复用发货规则时，在最终契约收紧未知字段，避免把合法扩展一并拒绝。查看[仓库发货契约组合](../../labs/jsonschema-warehouse-event-compose/README.md)中的反例、拒绝条件和发布门禁。
 

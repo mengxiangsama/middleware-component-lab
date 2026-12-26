@@ -21875,5 +21875,33 @@
       "labs/jsonschema-shipment-timestamp/relay.py",
       "labs/jsonschema-shipment-timestamp/verify_relay.py"
     ]
+  },
+  {
+    "question": "扫码坏消息反复重投挡住后续报表，怎么办？",
+    "index_cues": [
+      "扫码坏消息反复重投挡住后续报表"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/relay.py",
+      "labs/jsonschema-shipment-timestamp/verify_relay.py"
+    ]
+  },
+  {
+    "question": "扫码报表同一事件号收到不同运单，怎么保留证据？",
+    "index_cues": [
+      "扫码报表同一事件号收到不同运单"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/relay.py",
+      "labs/jsonschema-shipment-timestamp/verify_relay.py"
+    ]
   }
 ]
