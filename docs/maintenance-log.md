@@ -9029,3 +9029,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、H3 Python 4.5.1、Core 4.5.0。实测 0.644895 公里相隔两步，一圈漏掉，全量命中。两轮各四项和独立调用通过，覆盖等距、冲突、去重和重试。合成坐标，未测路网或并发领取。
 - Skill 格式与链接、73 场景和 1982 条标注用例通过。演练半径查全与邻格漏单，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 00:30（北京时间，Mac）· 两名配送员领取重叠合单
+
+- 半径筛选无法防止重复领取。新增[整批条件领取与回执重试](scenarios/shipment-dispatch-radius.md#batch-claim)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8f55c36b734f524dc1dda2d5956ab5c225421de) · [命令和输出](../labs/h3-shipment-neighborhood/README.md#batch-claim)
+- macOS 26.5 arm64、Python 3.13.7、H3 Python 4.5.1、Core 4.5.0、SQLite 3.50.4。两轮及另 20 次双连接竞争均仅一方领走两单，另一方完整回滚。验证重连重试、过期版本、距离复查、刷新后领取及原筛选。未验跨机、外部通知和改派。
+- Skill 格式和链接、73 场景与 1984 条标注用例通过。演练重叠批次和领取回复丢失，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，隔离依赖和临时数据库已清理。Docker 未能核查，未使用。检出待推送核实后清理。
