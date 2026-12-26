@@ -1,4 +1,5 @@
 """Compare an order line with what was known then and with a later, fixed audit cut."""
+import re
 from collections import defaultdict
 from heapq import heappop, heappush
 from numbers import Integral
@@ -12,7 +13,16 @@ VERSION = SCOPE + ["effective_at", "revision"]
 MAX_AGE = pd.Timedelta(seconds=30)
 
 
+# Validate raw feed text before Timestamp can truncate fractional seconds.
+_WIRE_TIME = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])"
+)
+
+
 def _instant(value):
+    if isinstance(value, str) and not _WIRE_TIME.fullmatch(value):
+        raise ValueError("full timestamp with explicit offset and at most 9 fractional digits required")
     ts = pd.Timestamp(value)
     if pd.isna(ts) or ts.tzinfo is None:
         raise ValueError("timestamp with explicit offset required")

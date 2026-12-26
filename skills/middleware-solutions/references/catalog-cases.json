@@ -21679,5 +21679,33 @@
       "labs/pyyaml-warehouse-quota/quota.py",
       "labs/pyyaml-warehouse-quota/test_quota.py"
     ]
+  },
+  {
+    "question": "报价晚到不足一纳秒却算进下单价，怎么查？",
+    "index_cues": [
+      "报价晚到不足一纳秒却算进下单价"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/reconcile.py",
+      "labs/pandas-effective-price-at-order/verify_clock.py"
+    ]
+  },
+  {
+    "question": "订单核价只有时分秒没有日期，能直接重放吗？",
+    "index_cues": [
+      "订单核价只有时分秒没有日期"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/reconcile.py",
+      "labs/pandas-effective-price-at-order/verify_clock.py"
+    ]
   }
 ]

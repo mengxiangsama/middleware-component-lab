@@ -2,7 +2,7 @@
 
 **解决什么问题：** 报价每隔几秒变化。订单在 10:00:04 提交，上一报价是 1190 分，10:00:05 有新价 1490 分。按“时间最近”连接会把尚未生效的新价补给历史订单。
 
-**建议怎么使用？** 满件后整行换价时，[先选整版再按原行件数查档](#tier-pricing)。组合支付还要查[每笔收款分到了哪一行](#payment-lines)。同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
+**建议怎么使用？** 核价前先[验证原始时间](#raw-clock)。满件后整行换价时，[先选整版再按原行件数查档](#tier-pricing)。组合支付还要查[每笔收款分到了哪一行](#payment-lines)。同仓同款有不同价目表时，先[按下单时采用的价目表隔离](#price-book)。若订单叠加优惠，先[分开核对优惠前单价与行入账](../../docs/scenarios/order-price-reconciliation.md#discount-audit)。[联调示例与结果](../mysql-order-discount-allocation/README.md#discount-audit)使用 [discount_audit.py](discount_audit.py)。若只作废指定版本，看[按版本回退](#cancel-revision)。若上游允许暂停报价，先看[撤价和恢复](#withdrawal)。若只允许晚到或追溯改价，先看[按接收时点回放](#receipt-cut)。只核对给定报价表里的已生效价格时，先统一时区和主键类型，按订单时间、报价生效时间分别全表升序，不能把仓库列放在时间前面排序。用 `by=["warehouse", "sku"]` 隔离报价范围，`direction="backward"` 只取当时或之前，`tolerance=pd.Timedelta("30s")` 限制报价有效年龄。同仓同 SKU 同一生效时间有多个修订时，先按约定版本去重；找不到有效报价保留未知并送对账，别补 0 或借用别仓。
 
 下列命令在仓库根目录执行，使用 Python 3.13 和新虚拟环境。已有同名环境时请另选目录。
 
@@ -370,3 +370,27 @@ full: two orders, 2x3 + 1x1 = 7 assignments
 ```
 
 同一组合的多笔分录和重复导出没有增加覆盖数。只验证合成表离线计算，未接真实渠道或并发数据库。若收款本身整笔缺失且来源也没登记，仍需独立收款凭据。[分组计数](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.core.groupby.DataFrameGroupBy.size.html) · [连接校验](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.merge.html) · [分组实现](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/core/groupby/groupby.py)
+
+<a id="raw-clock"></a>
+
+## 下单前后只差一瞬，怎样避免把晚到报价提前？
+
+在[订单行历史核价](../../docs/scenarios/order-price-reconciliation.md#raw-clock)入口保留原始字符串，构造 DataFrame 时用 object 或字符串列。不要先调用 to_datetime 再检查。[时间解析](reconcile.py)接受完整年月日、T 或空格、时分秒、可选 1 到 9 位小数及 Z 或 ±HH:MM、±HHMM 偏移。已转为带时区对象时，调用方负责保证转换无损。
+
+下单时间是 `2026-12-19T10:00:04+08:00`。旧版误将 `2026-12-19T10:00:04.0000000001+08:00` 的接收时间截到同刻，三行参考价均为 1290。现在拒绝超精度的接收、生效、下单和复核截止文本，也拒绝缺日期及偏移分钟为 60 的输入。向来源确认后重交，不能自行舍入。合法同刻按已经收到处理。
+
+从仓库根在独立虚拟环境运行[边界用例](verify_clock.py)和[原回放](verify_replay.py)。
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_clock.py
+python3 -B labs/pandas-effective-price-at-order/verify_replay.py
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两轮边界输出一致，原七个 verify 脚本均通过，包括回放的 1056 次独立比对。仅验证离线计算，未测并发写入、生产日志和资金调整。
+
+```text
+rejected=6; late 1ns: then=1190 audit=1290; equal: then=1290; replay stable
+```
+
+[pandas 日期转换](https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html) · [2.2.3 时间戳实现](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/_libs/tslibs/timestamps.pyx) · [上游用例](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/scalar/timestamp/test_constructors.py)
