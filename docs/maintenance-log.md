@@ -8966,3 +8966,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1 和 DuckDB 1.5.0。旧查询复现两笔仅 700 分。两轮联调及独立脚本通过，空时间、错型与第 65537 行空金额均被拒，重发后两个时区会话均为两笔 1700 分。含零分及原跨日回归，未验完整性清单和并发换档。
 - Skill 格式、链接、72 场景及 1964 条标注用例通过。演练实收缺额与付款时间缺失，抽查库存回填与同日退款。未安装或调用客户端。
 - 进程退出，已清理隔离依赖与临时 Parquet。Docker 未能核查，未使用。检出待核实推送后清理。
+
+## 2026-12-26 15:30（北京时间，Mac）· 支付日报等额漏单与重单
+
+- 缺值检查不能识别漏一笔又重复一笔。新增[独立清单逐笔核对](scenarios/daily-sales-day-boundary.md#payment-manifest)，按支付号、时刻和分双向比较次数。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d9d6c485218d91e4e9fe0a1205ae99f38b0d23d5) · [命令与输出](../labs/arrow-duckdb-payment-day/README.md#payment-manifest)
+- macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。两轮联调与脚本均通过，汇总仍为两笔 1000 分时查到缺一多一。额外重放、时间和金额变动均拦截，重发后两次一致。含缺值与跨日回归。未验真实渠道清单及并发发布。
+- Skill 格式、链接、72 场景与 1966 条标注用例通过。演练等额漏重与错单，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，隔离依赖和 Parquet 已清理。Docker 未能核查，未使用。检出待推送核实后清理。
