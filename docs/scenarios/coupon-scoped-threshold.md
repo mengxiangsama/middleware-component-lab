@@ -119,3 +119,10 @@
 已经按 JSON 整数数组保存券范围、且只按单个 SPU 找候选时，可以试 InnoDB 多值索引与 `MEMBER OF`。明确分开全场、空范围和坏数据。新设计需要外键、反查或经常改成员时优先用关系表。候选结果不代表整单达门槛，结算仍复核适用商品金额和券状态。
 
 [接入、最小查询与运行](../../labs/mysql-coupon-scope/README.md#json-multivalue-scope) · [DDL](../../labs/mysql-coupon-scope/json-scope-index.sql) · [MySQL 实际匹配与 EXPLAIN](../../labs/mysql-coupon-scope/json_scope_index.py)。8.0.46 实测相邻大 ID 不混淆，空限定不放行，限定查询选择多值索引。未验线上迁移或性能。
+
+<a id="overlapping-coupons"></a>
+## 两张限品券部分重叠，第二张还能按原价凑门槛吗？
+
+先核实活动合同。允许按固定顺序叠加、门槛按前券扣减后的余额判定、每张必须足额抵扣时，在服务端报价入口逐券分摊。第二张只加总自己可用的商品行余额。若不允许叠加就比较单券，若要求自动选最省组合，这个入口只验证一种顺序。
+
+[Go 报价入口](../../labs/go-decimal-invoice-discount/coupons.go) · [门槛和换序断言](../../labs/go-decimal-invoice-discount/coupons_test.go) · [接入、命令与结果](../../labs/go-decimal-invoice-discount/README.md#overlapping-coupons)。2026-12-26，Go 1.24.2 与 shopspring/decimal v1.6.0 实测本地报价。单券加全单优惠的[数据库定稿](#discount-line-snapshot)不能证明多券核销已联调。

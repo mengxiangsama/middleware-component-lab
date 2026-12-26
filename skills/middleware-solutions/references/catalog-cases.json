@@ -21251,5 +21251,33 @@
       "labs/zstd-stock-event-dictionary/replay.py",
       "labs/zstd-stock-event-dictionary/verify.py"
     ]
+  },
+  {
+    "question": "两张限品券范围重叠，第二张还能按原价凑门槛吗？",
+    "index_cues": [
+      "两张限品券范围重叠"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/coupons.go",
+      "labs/go-decimal-invoice-discount/coupons_test.go"
+    ]
+  },
+  {
+    "question": "先用哪张券会影响能否叠加吗？",
+    "index_cues": [
+      "先用哪张券会影响能否叠加"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/coupons.go",
+      "labs/go-decimal-invoice-discount/coupons_test.go"
+    ]
   }
 ]

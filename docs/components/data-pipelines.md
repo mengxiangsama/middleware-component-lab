@@ -233,7 +233,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## shopspring/decimal
 
-结算系统需要把整单优惠分摊到商品行时，可用 Go `shopspring/decimal` 读取十进制金额，用 `QuoRem` 保留分币与余数。按余数和固定行 ID 补齐尾差，让对账和按行退款读同一份分摊结果。运行 [Go 整单优惠分摊](../../labs/go-decimal-invoice-discount/README.md)，核对各行合计、相同余数和异常金额。[Decimal.QuoRem API](https://pkg.go.dev/github.com/shopspring/decimal#Decimal.QuoRem) 单层接口按字符串排序。数字行号要与 MySQL 一致时，参见[限品券与满减的同余分摊](../scenarios/coupon-scoped-threshold.md#numeric-line-ties)。
+结算系统需要把整单优惠分摊到商品行时，可用 Go `shopspring/decimal` 读取十进制金额，用 `QuoRem` 保留分币与余数。按余数和固定行 ID 补齐尾差，让对账和按行退款读同一份分摊结果。运行 [Go 整单优惠分摊](../../labs/go-decimal-invoice-discount/README.md)，核对各行合计、相同余数和异常金额。[Decimal.QuoRem API](https://pkg.go.dev/github.com/shopspring/decimal#Decimal.QuoRem) 单层接口按字符串排序。数字行号要与 MySQL 一致时，参见[限品券与满减的同余分摊](../scenarios/coupon-scoped-threshold.md#numeric-line-ties)。 [范围重叠的限品券](../scenarios/coupon-scoped-threshold.md#overlapping-coupons)按上一步余额重算。
 
 ## JDK BigInteger
 

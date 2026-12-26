@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 两张限品券范围部分相同，换顺序后门槛不够 | [逐券验余额](../../../docs/scenarios/coupon-scoped-threshold.md#overlapping-coupons) | 先确认是否允许叠加、按券前还是券后验门槛。单券加全单满减另按组合规则算。 |
 | 库存事件缺字典后重放、旧字典发送新库存 | [本地库存展示](../../../docs/scenarios/stock-display-out-of-order.md#dictionary-replay) | 区分解压字典、事件格式和库存先后。结算占用另查权威库存。 |
 | 运费事件升级后能读但金额变十倍 | [发货对账金额契约](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-decimal) | 先核对 Avro 实际写入和读取的小数位。已收到 CSV 时查原文校验。 |
 | 商城列表换库后复用旧价格或补价时切库 | [同版换库](../../../docs/scenarios/catalog-sku-price-publication.md#price-generation) | 先查库代次和缓存键。结算仍需按交易规则重新核价。 |

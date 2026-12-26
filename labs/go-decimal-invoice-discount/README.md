@@ -93,3 +93,26 @@ Go vs MySQL: 37 matched including replay and reversed preview, 5 rejected on bot
 - [shopspring/decimal v1.6.0 发布说明](https://github.com/shopspring/decimal/releases/tag/v1.6.0)
 - [shopspring/decimal QuoRem API](https://pkg.go.dev/github.com/shopspring/decimal#Decimal.QuoRem)
 - [shopspring/decimal 金额文本用法](https://github.com/shopspring/decimal/blob/v1.6.0/README.md)
+
+<a id="overlapping-coupons"></a>
+## 限品券范围重叠，第二张还能不能用？
+
+[限品券报价](../../docs/scenarios/coupon-scoped-threshold.md#overlapping-coupons)先按服务端批准的用券顺序试算。仅适用于逐券判断剩余门槛、每张全额使用的合同。若按原价判断、券不能叠加或要求搜索最优顺序，需要另定规则。
+
+1. 结算服务冻结商品行、券顺序、券号和适用行，金额统一用整数分。调用 [AllocateCoupons](coupons.go)，输入 BasketLine 列表和有序的 ScopedCoupon 列表。沿用本例正整数行号与十亿分整单上限。
+2. 每张券只看自己范围内的余额，过门槛且足够抵扣才调用 [AllocateStacked](stacked.go) 分摊，整单满减传 0。每一步 Gross 是期初余额，Due 是下一步的基数。保存逐券逐行明细，最终应付只取最后一步。
+3. 任一张不满足时返回错误和空结果，不保留第一张的部分报价。同一输入可重算，商品顺序不影响分币。建单仍需按同一版本复核、用稳定请求号防重，在事务内统一核销或回滚。响应未知时先查原单。未验证多券持久化、抢券、退款或补偿。
+
+[两张券用例](coupons_test.go)中，行 2 和 10 各 100 分，行 11 的 900 分不参与。A 满 200 减 51，按数字行号分到 26 和 25。B 只适用行 10，满 75 减 20 恰好通过。若先扣 B，A 只剩 180 分可计。把 B 门槛改成 76 也不能靠行 11 凑足。
+
+2026-12-26，macOS 26.5 arm64、Go 1.24.2、shopspring/decimal v1.6.0。仓库根执行以下命令，两次通过，另验重复券号、越额、重复及未知行、零面额和原单券回归。
+
+```sh
+(cd labs/go-decimal-invoice-discount && go test -count=1 -v ./...)
+```
+
+```text
+A=26+25 B base=75 due=74/55/900; minimum 76 and reversed coupon order rejected
+```
+
+[QuoRem 源码](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/decimal.go) · [上游断言](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/decimal_test.go) · [金额示例](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/README.md)

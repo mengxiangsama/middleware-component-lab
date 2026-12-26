@@ -23,10 +23,11 @@ type Share struct {
 	Due    int64 // cents due, not a payment receipt
 }
 
+const maxGross int64 = 1_000_000_000
+
 // AllocateStacked follows the MySQL quote contract: coupon on eligible lines,
 // then an order-wide reduction on remaining balances. Both budgets are cents.
 func AllocateStacked(lines []OrderLine, coupon, promo int64) ([]Share, error) {
-	const maxGross int64 = 1_000_000_000
 	byKey := make(map[string]OrderLine, len(lines))
 	bases := make([]Line, 0, len(lines))
 	var gross, eligible int64
