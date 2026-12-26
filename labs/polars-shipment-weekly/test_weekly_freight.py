@@ -1,5 +1,6 @@
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import polars as pl
@@ -23,6 +24,22 @@ class WeeklyFreightTest(unittest.TestCase):
         ])
         self.assertEqual(result.schema["total_freight_fen"], pl.Int64)
         print(result)
+
+    def test_numeric_warehouse_codes_are_identifiers(self):
+        header = "shipment_id,warehouse,status,shipped_at_utc,freight_fen,carrier\n"
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for i, (code, cents) in enumerate([("01", 300), ("1", 450), ("01", 50)]):
+                (root / f"part-{i}.csv").write_text(
+                    header + f"S{i},{code},SHIPPED,2026-11-29T16:00:00Z,{cents},air\n",
+                    encoding="utf-8",
+                )
+            monday = date(2026, 11, 30)
+            query = weekly_warehouse_freight(root / "part-*.csv", monday, date(2026, 12, 7))
+            rows = query.collect().rows()
+            print("warehouse weekly:", [row[1:] for row in rows])
+            self.assertEqual(rows, [(monday, "01", 2, 350), (monday, "1", 1, 450)])
+            self.assertEqual(query.collect().rows(), rows)
 
     def test_optimized_plan_pushes_status_and_column_selection_into_csv_scan(self):
         report = weekly_warehouse_freight(EXPORTS, date(2026, 11, 23), date(2026, 12, 7))

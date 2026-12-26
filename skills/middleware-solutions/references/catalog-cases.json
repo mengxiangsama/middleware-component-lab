@@ -21335,5 +21335,33 @@
       "labs/lmdb-warehouse-price-generation/publish.h",
       "labs/lmdb-warehouse-price-generation/verify_capacity.c"
     ]
+  },
+  {
+    "question": "发货运费周报把仓号01和1合并了，怎么拆回两仓？",
+    "index_cues": [
+      "发货运费周报把仓号01和1合并"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/polars-shipment-weekly/README.md",
+      "labs/polars-shipment-weekly/weekly_freight.py",
+      "labs/polars-shipment-weekly/test_weekly_freight.py"
+    ]
+  },
+  {
+    "question": "跨文件按北京时间周一汇总各仓运费，周日 UTC 16 点算哪周？",
+    "index_cues": [
+      "跨文件按北京时间周一汇总各仓运费"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/polars-shipment-weekly/README.md",
+      "labs/polars-shipment-weekly/weekly_freight.py",
+      "labs/polars-shipment-weekly/test_weekly_freight.py"
+    ]
   }
 ]

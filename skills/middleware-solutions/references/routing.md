@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货周报总额正确但仓号前导零丢失，或周界偏移 | [按原仓号汇总北京时间周报](../../../docs/scenarios/shipment-reconciliation-freshness.md#weekly-warehouse) | 先查原 CSV 和时间口径。票据是否漏收另对独立清单。 |
 | 终端整版导入报 MDB_MAP_FULL，退货要求新版 | [价库扩容与整包重试](../../../docs/scenarios/catalog-sku-price-publication.md#map-full) | 核对错误码。磁盘空间耗尽或备份回档不能直接套用。 |
 | 同单多券部分失败、建单后丢回包 | [同库多券核销](../../../docs/scenarios/coupon-scoped-threshold.md#coupon-atomic) | 先区分试算和实际占券。支付后取消退券需另有补偿流程。 |
 | 两张限品券范围部分相同，换顺序后门槛不够 | [逐券验余额](../../../docs/scenarios/coupon-scoped-threshold.md#overlapping-coupons) | 先确认是否允许叠加、按券前还是券后验门槛。单券加全单满减另按组合规则算。 |

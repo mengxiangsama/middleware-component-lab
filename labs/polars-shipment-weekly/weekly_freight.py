@@ -20,7 +20,11 @@ def weekly_warehouse_freight(
     return (
         pl.scan_csv(
             csv_source,
-            schema_overrides={"shipped_at_utc": pl.String, "freight_fen": pl.Int64},
+            schema_overrides={
+                "warehouse": pl.String,
+                "shipped_at_utc": pl.String,
+                "freight_fen": pl.Int64,
+            },
         )
         .filter(pl.col("status") == "SHIPPED")
         .with_columns(
