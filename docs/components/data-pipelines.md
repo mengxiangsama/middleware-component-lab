@@ -261,7 +261,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## lxml XMLSchema
 
-用 XML Schema 的键和引用，拦住未登记月台、同站点重复包裹，再汇总。[实测：月台清单的身份约束](../../labs/lxml-dock-manifest-keys/README.md)。
+先[检查月台和运单标识](../scenarios/shipment-file-import.md#dock-xml)，再用 XML Schema 的键和引用，拦住未登记月台、同站点重复包裹，再汇总。[实测：月台清单的身份约束](../../labs/lxml-dock-manifest-keys/README.md)。
 
 ## lxml XSLT
 

@@ -21567,5 +21567,33 @@
       "labs/valkey-warehouse-leaderboard-ties/wallet.py",
       "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
     ]
+  },
+  {
+    "question": "月台XML运单尾空格导致同一票重复计件，怎样拦截？",
+    "index_cues": [
+      "月台XML运单尾空格"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/lxml-dock-manifest-keys/README.md",
+      "labs/lxml-dock-manifest-keys/manifest.xsd",
+      "labs/lxml-dock-manifest-keys/verify.py"
+    ]
+  },
+  {
+    "question": "月台清单空运单也能通过必填校验怎么办？",
+    "index_cues": [
+      "月台清单空运单"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/lxml-dock-manifest-keys/README.md",
+      "labs/lxml-dock-manifest-keys/manifest.xsd",
+      "labs/lxml-dock-manifest-keys/verify.py"
+    ]
   }
 ]
