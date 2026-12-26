@@ -21363,5 +21363,33 @@
       "labs/polars-shipment-weekly/weekly_freight.py",
       "labs/polars-shipment-weekly/test_weekly_freight.py"
     ]
+  },
+  {
+    "question": "发货周报两次导出有重叠，同一票运费算了两次怎么办？",
+    "index_cues": [
+      "发货周报两次导出有重叠"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/polars-shipment-weekly/README.md",
+      "labs/polars-shipment-weekly/weekly_freight.py",
+      "labs/polars-shipment-weekly/test_weekly_freight.py"
+    ]
+  },
+  {
+    "question": "周报同一发货单既发货又取消，能先过滤取消行吗？",
+    "index_cues": [
+      "周报同一发货单既发货又取消"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/polars-shipment-weekly/README.md",
+      "labs/polars-shipment-weekly/weekly_freight.py",
+      "labs/polars-shipment-weekly/test_weekly_freight.py"
+    ]
   }
 ]

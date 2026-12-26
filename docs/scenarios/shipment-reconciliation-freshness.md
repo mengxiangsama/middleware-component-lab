@@ -17,6 +17,7 @@
 | 需要核对每个班次有没有已提交结果 | [按计划逐班次核对回执](#shift-coverage) | MySQL 已测，缺回执不是已核对的零，不推断任务没启动 |
 | 单机对账跨日停机，重启要按班次追补 | [APScheduler 与 SQLite](#shift-recovery) | 冻结输入后按班查缺，未封账保留未知 |
 | 周末临时开仓，之后还要补做漏掉的对账 | [补班计划与原班次回执](#makeup-shift) | 固定区间核对开仓日，Quartz 即时补做与 MySQL 联调。需独立排班和冻结输入 |
+| 发货周报重导后多算运费 | [跨批验票再按仓汇总](#weekly-overlap) | Polars，同一商家的一票一行快照，五列可装入内存 |
 | 发货运费周报总额没错但少了一个仓 | [按原仓号和北京时间分周](#weekly-warehouse) | Polars，多份互不重叠的 CSV，仓号以原文为准 |
 | 按档位算运费，总额相符仍可能漏票或免错单 | [独立出库清单与费率核对](#freight-manifest) | SQLite 单库、固定计价版本、非空清单，另有[已计价账单的逐票关联](#fee-positional-join) |
 | 同票多笔同额运费、重传与部分冲销 | [按原收费行核对](#billing-lines) | DuckDB 同账期逐票复核，不能单靠票级合计证明每个行号真实 |
@@ -304,3 +305,13 @@ Java 对账消费者在汇总前先核对每条消息真实的写入 Schema 和�
 先看原始 CSV。若两者在仓库档案里是不同仓，且原文件仍有前导零，在[周报查询](../../labs/polars-shipment-weekly/weekly_freight.py)扫描时把仓号指定为字符串。已经合并的总数无法反推出分仓金额。若两者是同仓别名，应先按可信档案映射。若怀疑漏票，另用[独立清单](#freight-manifest)核对。
 
 在发货导出完成后、发布报表前，固定互不重叠的批次，按北京时间周一和原仓号汇总。从仓库根按[运行步骤与证据](../../labs/polars-shipment-weekly/README.md#weekly-warehouse)执行[回归测试](../../labs/polars-shipment-weekly/test_weekly_freight.py)。2026-12-26，Polars 2.2.0 实测同周总额均为 800 分，修复前只剩一个仓，修复后 01 仓两单 350 分、1 仓一单 450 分。未验并发发布或跨批去重。
+
+<a id="weekly-overlap"></a>
+
+## 发货周报两次导出有重叠，怎样避免同票运费算两次？
+
+对同一快照里每票应有一行的 CSV，调用[周报查询](../../labs/polars-shipment-weekly/weekly_freight.py)时传 `overlapping=True`。先对整批核对单号、仓号、状态、发货时间和金额，再筛已发货与报表周。否则取消行或移到上周的修订可能在验票前消失。冲突时整批停发，请源端确认后重导。
+
+已保证互不重叠时用[默认扫描](#weekly-warehouse)减少内存开销。一票允许多笔收费时改按[收费行](#billing-lines)核对，不能按票折叠。
+
+2026-12-26，Polars 2.2.0 实测 3 行 750 分还原为 2 单 450 分，四类冲突被拒。仅限一次查询的输入集，不保证多任务发布唯一。[步骤与结果](../../labs/polars-shipment-weekly/README.md#weekly-overlap) · [回归断言](../../labs/polars-shipment-weekly/test_weekly_freight.py)
