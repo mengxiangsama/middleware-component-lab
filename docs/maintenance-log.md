@@ -9057,3 +9057,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4、SQLite 3.50.4。两轮及额外 20 次双连接竞争均只写一笔。待发写失败两表仍各 1 条，恢复重试及独立来源复扫后各 3 条。原格式回归通过，未接真实设备或消息代理。
 - Skill 格式和链接、74 场景与 1990 条标注用例通过。演练同票复扫和待发失败，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，临时数据库和隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 03:00（北京时间，Mac）· 扫码事件重发与报表重投
+
+- 收件库有待发键，尚缺代理重投后的业务核对。补上[扫码报表消费去重](scenarios/shipment-scan-admission.md#scan-relay)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f4aef961ce7e3bfb95661383fab287a2d13240df) · [命令和输出](../labs/jsonschema-shipment-timestamp/README.md#scan-relay)
+- macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两轮真实回环均为两次扫码、三条流消息、四次交付、两行报表。跳过本地删除和首次 ACK，未杀进程。原收件与格式回归通过。未验多机或真实设备。
+- Skill 格式和链接、74 场景及 1992 条标注用例通过。演练发布后未清待发与消费未确认，抽查库存回填和同日退款。未安装或调用客户端。
+- 两个本机代理均已停止，临时库、流文件、发行包和隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
