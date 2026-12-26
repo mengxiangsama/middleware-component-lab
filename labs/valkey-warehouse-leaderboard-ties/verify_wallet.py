@@ -17,6 +17,8 @@ import psycopg
 
 from award import Rejected
 from filtered import keys
+from score_tiers import TierRule
+from settlement import seal_tiers
 from settlement import approve, prepare, publish, score, seal, seal_filtered, setup, write
 from verify import interrupt, isolated_server
 from verify_arrival import EVENTS, RULE as ARRIVAL_RULE, WON, alternate
@@ -325,6 +327,48 @@ def arrival_payout(root, opts, db):
     print("CHECK arrival balances", balances)
 
 
+def tier_payout(root, opts, db):
+    rule = TierRule(10, 21, 1, 3, expected=7, tiers=3, budget=6)
+    request = "tier-three"
+    path = root / "tiers.sqlite"
+    alternate_path = root / "other-tiers.sqlite"
+    db.execute("""INSERT INTO prize_account(tenant,member)
+                  SELECT 10, n::text FROM generate_series(1,7) AS t(n)""")
+    with isolated_server(*sys.argv[3:]) as cmd:
+        for ledger, policy in ((path, rule), (alternate_path, replace(rule, tiers=2))):
+            setup(ledger)
+            with write(ledger) as source:
+                for member, points in enumerate((100, 100, 90, 80, 80, 80, 70), 1):
+                    score(source, policy.scope, member, member, points)
+                assert seal_tiers(source, policy, 7) == "sealed"
+            proposal = prepare(ledger, cmd, policy.scope)
+            assert approve(ledger, proposal, request, "operator") == "approved"
+            with refused("not published"):
+                pay_round(ledger, db, policy.scope, request)
+            assert cmd("DEL", policy.key) == 1
+            _, rows = publish(ledger, cmd, policy.scope, request)
+            assert len(rows) == (6 if policy.tiers == 3 else 3)
+
+    # Stop after the first member of the third score tier commits.
+    crash(path, opts, "committed", "6", rule, request)
+    def credits():
+        return db.execute("""SELECT member,competition_rank,points FROM prize_credit
+                             WHERE tenant=10 ORDER BY seat""").fetchall()
+
+    expected = [("2", 1, 100), ("1", 1, 100), ("3", 3, 100),
+                ("6", 4, 100), ("5", 4, 100), ("4", 4, 100)]
+    assert credits() == expected[:4]
+    with refused("different payout plan"):
+        pay_round(alternate_path, db, rule.scope, request)
+    assert credits() == expected[:4]
+    assert pay_round(path, db, rule.scope, request) == (2, 6)
+    assert pay_round(path, db, rule.scope, request) == (0, 6)
+    assert credits() == expected
+    assert db.execute("""SELECT balance FROM prize_account WHERE tenant=10
+                         ORDER BY member""").fetchall() == [(100,)] * 6 + [(0,)]
+    print("PASS tiers: 400 committed, changed plan blocked, resumed 200, replay 0, total 600")
+
+
 def verify(port, data, password):
     opts = dict(host="127.0.0.1", port=port, user="lab", password=password, dbname="postgres",
                 connect_timeout=3, autocommit=True, options="-c statement_timeout=9000")
@@ -414,6 +458,7 @@ def verify(port, data, password):
         print("PASS balances", balances)
         filtered_payout(data.parent, opts, db)
         arrival_payout(data.parent, opts, db)
+        tier_payout(data.parent, opts, db)
 
 
 if __name__ == "__main__":

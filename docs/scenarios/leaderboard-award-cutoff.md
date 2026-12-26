@@ -7,7 +7,7 @@
 | 条件 | 选择与取舍 |
 | --- | --- |
 | 第五名并列都入围 | 名次等于严格高分人数加一，9 和 10 都是第五。六人需要六个名额，只有五个就停止确认，交运营处理。 |
-| 前三个不同分值全部入围 | [按分值分档](#score-tiers)，每档可有多名会员，预算按人数核对。 |
+| 前三个不同分值全部入围 | [按分值分档](#score-tiers)，每档可有多名会员，预算按人数核对。需要逐人到账时见[分档续发](#tier-wallet)。 |
 | 必须固定五席 | 示例按分数降序，同分时按数值 ID 降序，10 获得第五席。只在活动已约定这种规则时使用，其他规则需要对应的排序数据。 |
 | 同分时先达到最终分数的人优先 | 用[权威流水定先后](#first-to-score)。适合只有正加分的全员榜，不能只看首次参与或消息到达时间。 |
 | 已有 Redis 或 Valkey，只要排名预览 | [Redis 固定榜](../../labs/redis-award-cutoff-ties/README.md)适合榜单不再变化时分两次读。[Valkey 只读脚本](../../labs/valkey-warehouse-leaderboard-ties/verify.py)可一次取全分界组。两个引擎都能运行下述脚本。 |
@@ -73,7 +73,7 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 全员参评且不超过 100 人时，可用 Valkey 一次读冻结榜，对照独立成绩明细后，按分值选择，再用 SQLite 确认唯一名单。若只想按第 K 人扩同分，沿用[原预览](../../labs/valkey-warehouse-leaderboard-ties/verify.py)。[分档选人](../../labs/valkey-warehouse-leaderboard-ties/score_tiers.py) · [联调示例](../../labs/valkey-warehouse-leaderboard-ties/verify_tiers.py) · [接入与证据](../../labs/valkey-warehouse-leaderboard-ties/README.md#score-tiers)。
 
-执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey`。2026-12-24，Valkey 8.1.12 与 SQLite 3.50.4 实测预算不足和首席写入失败均无残留，两线程确认只留六席，缓存删除后可用原审批查回执。仅验证分档资格，未验证积分到账。
+执行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey`。2026-12-24，Valkey 8.1.12 与 SQLite 3.50.4 实测预算不足和首席写入失败均无残留，两线程确认只留六席，缓存删除后可用原审批查回执。此次仅验证分档资格。另见下方 Redis 路径的到账验证。
 
 <a id="durable-closure"></a>
 ## 运营审批后宕机，缓存也没了，怎样按原榜继续？
@@ -154,3 +154,13 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 - 新库用[结榜服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)初始化。重复流水序号、重复封榜、同一期次或同租户占用审批号均不允许直接覆盖。合规重试由服务先核对原内容。错批要整体回滚。
 - 旧库先在一致副本上[比对独立审批并升级](../../labs/valkey-warehouse-leaderboard-ties/upgrade_guards.py)。审批有差异、只有资格回执或结构不匹配时停止。已发一部分时，核对原资格及[逐人流水](#points-wallet)再补缺，不能按席位下标接着发。
 - [运行、核对 SQL 与输出](../../labs/valkey-warehouse-leaderboard-ties/README.md#history-guard) · [旧库对照](../../labs/valkey-warehouse-leaderboard-ties/verify_history.py) · [中断续发](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)。2026-12-22 本机 SQLite 3.50.4 分别联调 Redis 7.4.12 和 Valkey 8.1.12，原号重放仍为两期 6 席和 5 席。Redis 路径另接 PostgreSQL 17.8，三人入账后拦住错号，随后只补三人。使用合成归档，未接真实审批系统或第三方钱包。
+
+<a id="tier-wallet"></a>
+
+## 排行榜前三档都发奖，第三档发到一半宕机怎么办？
+
+如果按三个不同分值入围、每人固定奖 100 分，按原期次和审批号恢复。用 [分档规则](../../labs/valkey-warehouse-leaderboard-ties/score_tiers.py) 选出完整三档，保留比赛名次。并列第一占两个席位时，第三档可能是并列第四，不能再按名次截掉。
+
+小榜全员参评时，在[封榜与审批服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)用 SQLite 保存记录，Redis 复核冻结榜。发布后由[独立积分库](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)核对原计划与逐人流水，补缺后复查余额。只需要资格时用[分档确认](#score-tiers)。固定人数或按第 K 人扩同分用[原积分方案](#points-wallet)。不同档奖励金额不同仍待验。
+
+2026-12-26，Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8 联调。进程在第四人提交后退出，拒绝两档替代计划，原计划只补 200 分，重试新增零。[运行及证据](../../labs/valkey-warehouse-leaderboard-ties/README.md#tier-wallet) · [验收代码](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)

@@ -10,6 +10,7 @@ from psycopg.pq import TransactionStatus
 from arrival import ArrivalApproval, POLICY as ARRIVAL
 from award import Rejected, receipt
 from filtered import FilteredApproval
+from score_tiers import TierApproval
 from settlement import frozen
 
 
@@ -51,6 +52,8 @@ def released(path, scope, request):
         if isinstance(approved, FilteredApproval):
             # Pin the whole decision without copying non-winners into the wallet.
             identity = "roster-v1:" + sha256(identity.encode()).hexdigest()
+        elif isinstance(approved, TierApproval):
+            identity = "distinct-scores-v1:" + sha256(identity.encode()).hexdigest()
         elif isinstance(approved, ArrivalApproval):
             # Retain the decision identity without copying the full roster into the wallet.
             identity = ARRIVAL + ":" + sha256(identity.encode()).hexdigest()

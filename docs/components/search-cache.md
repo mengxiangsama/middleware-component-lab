@@ -1243,6 +1243,8 @@ test ! -e "$lab_dir"
 
 ### 按分数截榜并保留并列
 
+[分档奖励中断续发](../scenarios/leaderboard-award-cutoff.md#tier-wallet)用 Redis 复核冻结榜、SQLite 保存审批、PostgreSQL 核对个人余额。
+
 同分时有序集合的默认成员顺序未必等于业务 ID 顺序。运行 [Valkey 仓库排行榜](../../labs/valkey-warehouse-leaderboard-ties/README.md)，核对固定 K 名与末位同分全部展示的差别。[结榜名单确认](../scenarios/leaderboard-award-cutoff.md)另验 Valkey 与 SQLite 联调，覆盖[封榜后迟到加分与审批恢复](../scenarios/leaderboard-award-cutoff.md#durable-closure)。奖励按不同分值计算时，见[前三档全员入围](../scenarios/leaderboard-award-cutoff.md#score-tiers)。
 
 ### 搭配 Lettuce 跟踪商品价格

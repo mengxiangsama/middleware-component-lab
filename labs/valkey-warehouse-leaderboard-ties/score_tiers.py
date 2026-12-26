@@ -21,6 +21,10 @@ class TierRule:
             raise ValueError("invalid number of score tiers")
         self.full_board()  # Rule validates the scope, budget and bounded size.
 
+    @property
+    def key(self):
+        return self.full_board().key
+
     def full_board(self):
         # Set the read boundary to the entire approved population, never to tiers.
         return Rule(self.tenant, self.activity, self.period, self.version,

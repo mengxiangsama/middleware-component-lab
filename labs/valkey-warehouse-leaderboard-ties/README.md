@@ -468,7 +468,7 @@ receipt_id, rows = confirm(path, cmd, approved)
 
 - 首次确认要求冻结版本不再变动。Valkey 查询与 SQLite 写入之间没有跨库事务。缺键、人数不符或明细不符时先恢复原冻结版，不得按实时成绩重选。这里没有验证封榜来源的真实性。
 - 预算不足时整批停止，需重新安排预算和审批。写入首席后失败会整批回滚。重试使用同一批准对象，若 SQLite 已提交则逐席核对回执，无需再读缓存。同一期换规则即使成员重叠也不能覆盖。
-- 这是资格确认。未接入分档积分入账、外部发奖、已有审批恢复服务或冲正。不适用于大榜，不能截前 100 人冒充全量。
+- 此处只确认资格。另有[Redis 分档后发固定积分](#tier-wallet)。未验证外部发奖、已有审批恢复服务或冲正。不适用于大榜，不能截前 100 人冒充全量。
 
 ### 运行与结果
 
@@ -489,3 +489,27 @@ two confirmations: 1 release, 6 seats; rule switch blocked; cache-free retry OK
 ```
 
 参考 [有序集合](https://valkey.io/commands/zrange/)、[分数精度](https://valkey.io/commands/zadd/)、[官方测试](https://raw.githubusercontent.com/valkey-io/valkey/8.1.12/tests/unit/type/zset.tcl)、[版本](https://api.github.com/repos/valkey-io/valkey/releases/tags/8.1.12)。
+
+<a id="tier-wallet"></a>
+
+## 第三档多人并列，发完其中一人后进程退出，如何补发？
+
+**建议按原审批和个人流水恢复。** 适用全员参评、最多 100 人、最多 1000 笔正整数计分事件的封闭活动，允许逐人到账。此处档位只决定资格，奖励统一 100 分。要求整批同时可见或按不同档位发不同金额时，不直接用此方案。[选择入围规则](../../docs/scenarios/leaderboard-award-cutoff.md#tier-wallet)
+
+1. 用 [TierRule](score_tiers.py) 设置七人、三档、预算六人。按[封榜流程](settlement.py)在 SQLite 写事务中记入连续流水，用可信末序号调用 `seal_tiers`。七人依次得 100、100、90、80、80、80、70 分。Redis 有序集合供 `prepare` 核对整榜，`approve` 保存独立审批号与完整决议。人数超预算时停止。
+2. 调用 `publish`。冻结键丢失时从封账记录重建，已存在但不一致则停发。审批未发布时钱包拒绝入账。发布后用[独立钱包](wallet.py)的 `pay_round` 读取 SQLite 回执，固定包含分档决议摘要的计划。恢复时无需 Redis 在线。
+3. 在 PostgreSQL 用同一租户、活动、期次和会员的唯一流水防重。流水与个人余额一起提交，冲突则核对已有记录。失败按原标识重试，不能用新榜或改档计划覆盖已付记录。余额与流水不符先停发查账，真实冲正需另建流程。
+
+按[积分库依赖和初始化步骤](#points-wallet)准备非 root 环境，在仓库根执行：
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。[tier_payout](verify_wallet.py) 两轮核对七个账户和逐人流水。席位会员依次为 2、1、3、6、5、4，名次 1、1、3、4、4、4。第四笔提交后子进程退出，改成两档的另一份已发布回执被拒。按原审批补齐 5 和 4，最终六人各 100 分，7 号零分。
+
+```text
+PASS tiers: 400 committed, changed plan blocked, resumed 200, replay 0, total 600
+```
+
+本次未测试 Valkey 与积分库联调、第三方发放、跨机故障或真实封账认证。参考 [Redis 排序](https://redis.io/docs/latest/commands/zrange/)、[Redis 7.4.12 实现](https://raw.githubusercontent.com/redis/redis/7.4.12/src/t_zset.c)、[SQLite 事务](https://www.sqlite.org/lang_transaction.html) 和 [PostgreSQL 事务示例](https://www.postgresql.org/docs/17/tutorial-transactions.html)。

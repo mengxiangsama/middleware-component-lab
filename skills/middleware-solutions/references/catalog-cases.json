@@ -21503,5 +21503,37 @@
       "labs/arrow-duckdb-payment-day/check.py",
       "labs/arrow-duckdb-payment-day/verify_manifest.py"
     ]
+  },
+  {
+    "question": "排行榜前三档同分奖励发到一半宕机，怎么只补没到账的人？",
+    "index_cues": [
+      "排行榜前三档同分奖励发到一半宕机"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
+  },
+  {
+    "question": "榜单三档改两档后能沿用旧发奖流水吗？",
+    "index_cues": [
+      "榜单三档改两档"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
   }
 ]
