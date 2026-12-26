@@ -8910,3 +8910,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Zstandard 1.5.7、SQLite 3.50.4。两次验证无基线、字典缺失与错配、重开后第 41 版无法覆盖第 42 版下架、重复与冲突。争锁后重试旧字典的第 43 版成功，另仓不变。回归 48 条压缩样本。未接消息系统和字典分发服务。
 - Skill 格式与链接、72 场景及 1948 条用例通过。演练补放旧消息和旧字典传新库存，抽查库存回填与同日退款。未安装或调用客户端。
 - 进程已退出，临时训练样本、字典和数据库已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 09:30（北京时间，Mac）· 两张限品券的适用商品重叠
+
+- [限品券报价](scenarios/coupon-scoped-threshold.md#overlapping-coupons)原例只处理单券和全单优惠。新增固定顺序逐券验门槛，保留每步每行的分摊。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/09148fe13df83cad577c285e51df881d155d38fb) · [命令与输出](../labs/go-decimal-invoice-discount/README.md#overlapping-coupons)
+- macOS 26.5 arm64、Go 1.24.2、shopspring/decimal v1.6.0。两次执行模块测试，首券分 26 和 25 分，次券基数 75 分，门槛改成 76 或交换券序都拒绝。行换序不影响结果，重复券、超额和原单券回归通过。只验报价，未验多券并发核销。
+- Skill 格式与链接、72 场景及 1950 条标注用例通过。演练范围重叠和更换用券顺序，抽查库存回填及同日退款。未安装或调用客户端。
+- 测试进程退出，隔离 Go 模块和构建缓存已清理。Docker 未能核查，未使用。检出待远端确认后清理。
