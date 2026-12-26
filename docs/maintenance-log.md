@@ -9043,3 +9043,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、Python 3.13.7、RapidFuzz 3.14.7。两轮本机 HTTP 回环，六种异常标题均暂停整页，修正和重放各两笔。另验 480 种排列与冲突标签。未接真实市场或数据库。
 - Skill 格式和链接、73 场景及 1986 条标注用例通过。演练标题尾号与高分误挂价，抽查库存回填和同日退款。未安装或调用客户端。
 - 回环服务和测试进程已退出，隔离依赖、二进制和独立构建缓存已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 02:00（北京时间，Mac）· 扫码回执入列前校验
+
+- 复现单号与时间尾换行通过、重复键被覆盖。新增[扫码回执场景](scenarios/shipment-scan-admission.md)和原始 JSON 校验入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3cd51d6a8f757b6d3dcebbbdff9dc3b74163ef26) · [命令和输出](../labs/jsonschema-shipment-timestamp/README.md#raw-scan)
+- macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4。两轮分别拦住六种字段空白、六种重复键、破损 JSON 和空根值。修正后仅入列一条，原时间和类型回归通过。屏蔽时间模块退出 2。只验进程内列表，未接扫码枪与消息队列。
+- Skill 格式和链接、74 场景与 1988 条标注用例通过。演练单号尾换行和时间重复，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
