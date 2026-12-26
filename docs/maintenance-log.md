@@ -9001,3 +9001,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7 decimal。三项单测通过，两轮分别计提 0.01 和 1000.00 元，另验上限、全额冲回和 1001 笔汇总。只验固定合同本地计算，未接数据库或支付渠道。
 - Skill 格式和链接、72 场景与 1974 条标注用例通过。按小单截分异常和大单非有限值检索，抽查库存回填及同日退款。未安装或调用客户端。
 - 测试进程已退出，独立测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-26 21:30（北京时间，Mac）· 商品改名已提交，导出仍见旧标题
+
+- 列表未读完时，即使 in_transaction 为假也可能复用旧快照。新增[独立只读连接导出](scenarios/product-title-search.md#fresh-export)，保留原列表进度。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9f46f236dea02f554feeab207782edbbc97b54e3) · [命令与输出](../labs/sqlite-fts5-product-index/README.md#fresh-export)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 FTS5 与 WAL。两轮旧连接命中 101/102/103，新连接命中 100/101/103/104。超限拒绝、未提交删除不可见、回滚重试、列表结束后检查点及原有分页与字面匹配通过。未测线上连接池和跨机副本。
+- Skill 格式、链接、72 场景及 1976 条标注用例通过。演练改名导出旧标题及翻页漏新商品，抽查库存回填、同日退款。未安装或调用客户端。
+- 测试进程已退出，临时数据库和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
