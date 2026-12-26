@@ -21167,5 +21167,33 @@
       "labs/sqlite-category-path-audit/release.py",
       "labs/sqlite-category-path-audit/verify_release.py"
     ]
+  },
+  {
+    "question": "商城换价库后版本号相同，为什么列表还显示旧价？",
+    "index_cues": [
+      "商城换价库后版本号相同"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "商品列表补价时切库，命中的价格能继续拼吗？",
+    "index_cues": [
+      "商品列表补价时切库"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
   }
 ]

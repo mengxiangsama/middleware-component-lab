@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 商城列表换库后复用旧价格或补价时切库 | [同版换库](../../../docs/scenarios/catalog-sku-price-publication.md#price-generation) | 先查库代次和缓存键。结算仍需按交易规则重新核价。 |
 | 类目移到同名专区，原商品仍在相同叶子 | [复核已挂商品](../../../docs/scenarios/catalog-category-approval.md#same-label-move) | 对比完整编号链。只处理尚未确认的推荐时看祖先规则版本。 |
 | 海外仓 XLSX 发货时刻重复或不存在 | [出库时间核对](../../../docs/scenarios/shipment-file-import.md#dispatch-zone) | 已发生的出库要核对原始凭据。未来占位看[月台预约](../../../docs/scenarios/dock-slot-booking.md)。 |
 | 预留改量版本传布尔值、达到上限 | [购物车改量](../../../docs/scenarios/cart-hold-quantity.md#revision-limit) | 先校验请求与已有值。实际冻结库存时另查同库回执。 |

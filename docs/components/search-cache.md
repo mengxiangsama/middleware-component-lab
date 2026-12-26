@@ -1312,7 +1312,7 @@ Meta get 返回 W/Z 与空占位；只有有效值才能用于展示。运行 [�
 
 商品列表收集页面 SKU 后可一次调用 `LoadingCache.getAll`。实现 `CacheLoader.loadAll`，用 JDBC 参数绑定把缺失键送进同一条查询。运行 [Caffeine + H2 批量加载价格](../../labs/caffeine-bulk-product-prices/README.md)，核对重复键、部分命中、无记录和全部命中时的 SQL 参数。[Caffeine Loading](https://github.com/ben-manes/caffeine/wiki/Population#loading)
 
-同批改价时，缓存中的 A 和数据库补查的 B 可能来自不同版本。看[商城列表批量查价](../scenarios/catalog-sku-price-publication.md#bulk-price-version)和[版本冲突、撤价与查询失败实测](../../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。
+同批改价时，缓存中的 A 和数据库补查的 B 可能来自不同版本。看[商城列表批量查价](../scenarios/catalog-sku-price-publication.md#bulk-price-version)和[版本冲突、撤价与查询失败实测](../../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。 [不同价库版号相同](../scenarios/catalog-sku-price-publication.md#price-generation)时还需检查库代次。
 
 ### 热点商品详情异步刷新
 

@@ -27,14 +27,47 @@ class PublishedPricePageTest {
     @BeforeEach void open() throws SQLException {
         source.setURL("jdbc:h2:mem:" + UUID.randomUUID() + ";LOCK_TIMEOUT=10000;QUERY_STATISTICS=TRUE");
         writer = source.getConnection();
-        try (var sql = writer.createStatement()) {
-            sql.execute("CREATE TABLE price_head (id INT PRIMARY KEY, revision BIGINT NOT NULL CHECK(revision > 0))");
-            sql.execute("INSERT INTO price_head VALUES (1, 1)");
+        seed(writer, 10);
+        writer.setAutoCommit(false);
+        page = new PublishedPricePage(source::getConnection);
+    }
+
+    private static void seed(Connection db, long generation) throws SQLException {
+        try (var sql = db.createStatement()) {
+            sql.execute("CREATE TABLE price_head (id INT PRIMARY KEY, generation BIGINT NOT NULL CHECK(generation > 0), revision BIGINT NOT NULL CHECK(revision > 0))");
+            sql.execute("INSERT INTO price_head VALUES (1, " + generation + ", 1)");
             sql.execute("CREATE TABLE product_price (sku VARCHAR(32) PRIMARY KEY, cents INT CHECK(cents >= 0))");
             sql.execute("INSERT INTO product_price VALUES ('A',4900), ('B',5200), ('C',9900), ('FREE',0)");
         }
-        writer.setAutoCommit(false);
-        page = new PublishedPricePage(source::getConnection);
+    }
+
+    @Test void sameRevisionOnReplacementDatabase() throws SQLException {
+        var replacement = new JdbcDataSource();
+        replacement.setURL("jdbc:h2:mem:" + UUID.randomUUID());
+        try (var keep = replacement.getConnection(); var sql = keep.createStatement()) {
+            seed(keep, 11);
+            assertEquals(2, sql.executeUpdate("UPDATE product_price SET cents=cents+2000 WHERE sku IN ('A','B')"));
+            var expected = Map.of("A", OptionalInt.of(6900), "B", OptionalInt.of(7200));
+            for (boolean full : List.of(false, true)) {
+                var opens = new AtomicInteger();
+                // First two connections warm the old cache. Switch before head read or before refill.
+                var reader = new PublishedPricePage(() ->
+                        opens.incrementAndGet() <= (full ? 2 : 3)
+                                ? source.getConnection() : replacement.getConnection());
+                var warm = reader.read(full ? pair : List.of("A"));
+                assertEquals(OptionalInt.of(4900), warm.bySku().get("A"));
+                var current = reader.read(pair);
+                assertEquals(expected, current.bySku());
+                assertEquals(10L, warm.generation());
+                assertEquals(11L, current.generation());
+                assertEquals(1L, current.revision());
+                assertEquals(warm.revision(), current.revision());
+                assertEquals(full ? 4 : 6, opens.get());
+                assertEquals(current, reader.read(pair));
+                assertEquals(full ? 5 : 7, opens.get());
+                System.out.println("cutover v1 " + (full ? "full" : "partial") + " A=6900 B=7200");
+            }
+        }
     }
 
     @AfterEach void close() throws SQLException {

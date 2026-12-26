@@ -141,7 +141,7 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 
 **解决什么业务问题？** 页面复用已缓存的 A，只查漏掉的 B。两件同批涨价后，按 SKU 缓存能拼出旧 A=4900 分和新 B=6200 分。数据库从没发布过这个组合。
 
-**建议怎么使用？** 公开商品列表每次选的 SKU 不同、部分命中多且要求同版时，按目录版本和 SKU 批量取价。先读权威版本，缺项查询前再加锁核对。版号变化时放弃全部旧命中，整页最多重试一次。所有改价都要在同一事务先锁定并递增目录版本。无法统一写入口或改价频繁时优先直接读一致快照。固定列表重复聚合看[整页缓存](#price-cache)，确认下单需[另行核价](#checkout-price-read-view)。
+**建议怎么使用？** 公开商品列表每次选的 SKU 不同、部分命中多且要求同版时，按[库代次](#price-generation)、目录版本和 SKU 批量取价。先读权威版本，缺项查询前再加锁核对。版号变化时放弃全部旧命中，整页最多重试一次。所有改价都要在同一事务先锁定并递增目录版本。无法统一写入口或改价频繁时优先直接读一致快照。固定列表重复聚合看[整页缓存](#price-cache)，确认下单需[另行核价](#checkout-price-read-view)。
 
 - [列表入口与批量加载](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) · [建表、改价、竞争与恢复](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java) · [依赖与结果表](../../labs/caffeine-bulk-product-prices/README.md#bulk-price-version)。从仓库根执行 `./mvnw -B -ntp -f labs/caffeine-bulk-product-prices/pom.xml clean test`。
 - 2026-12-22 在 macOS 26.5 arm64 用 OpenJDK 17.0.16、21.0.5，Caffeine 3.3.1 和 H2 2.5.252 实测。读者等待发布事务，提交后为 5900、6200，回滚后为 4900、5200。连续两次切版时停显，新请求恢复。撤价、合法零分和缺行可区分。版本丢失或明细查询失败不交付半页。
@@ -162,3 +162,10 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 **解决什么问题？** 断线期间没有失效推送，重连也不补过去的通知。若本地值留存，Valkey 为 ¥219 时应用仍可能命中 ¥199。
 
 **建议怎么使用？** 发现失效通道断开就停止本地命中并清空关联缓存，重新启用追踪后再回填；恢复前按业务要求直读或标不可用。 [Valkey RESP3 实测](../../labs/valkey-tracking-reconnect-price/README.md) · [实际断线及 push 断言](../../labs/valkey-tracking-reconnect-price/check.py)。只测单节点、明确断线和顺序恢复；不保证网络静默失联检测、并发回填或生产驱动。
+
+<a id="price-generation"></a>
+## 价库切换后也叫第 1 版，商品列表还能用旧缓存吗？
+
+切库时若保留 Caffeine，先给替换库分配从未用过的代次。列表服务用代次、版号和 SKU 取价，补价前在同一连接锁定并复核前两项。有变化就丢弃整页再试一次。无法保证代次唯一时，停用旧缓存并直接查可信库的一致快照。
+
+[接入、命令和实测](../../labs/caffeine-bulk-product-prices/README.md#price-generation) · [批量读取](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) · [切库断言](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java)。2026-12-26，Caffeine 3.3.1 与 H2 2.5.252 双内存库实测，未演练生产灾备。
