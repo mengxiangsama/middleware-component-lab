@@ -143,7 +143,7 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 
 **解决什么问题？** 一批导出是北京时间本地墙钟，另一批是 UTC 时刻。合并不报错，全期 2,200 分没变，指定日却把 1,700 分算成了 700 分。
 
-**怎么使用？** 先核对每组文件的来源声明和列类型，分别把时区明确成真正的时刻，再由同一业务时区取日期。无时区不能猜，错配不发布。 [PyArrow 写入与 DuckDB 实测](../../labs/arrow-duckdb-payment-day/README.md) · [运行和断言](../../labs/arrow-duckdb-payment-day/check.py)。两路无重叠的合成数据，不是生产日报或渠道集成。
+**怎么使用？** 先[排查缺值](#payment-null)，核对每组文件的来源声明和列类型，分别把时区明确成真正的时刻，再由同一业务时区取日期。无时区不能猜，错配不发布。 [PyArrow 写入与 DuckDB 实测](../../labs/arrow-duckdb-payment-day/README.md) · [运行和断言](../../labs/arrow-duckdb-payment-day/check.py)。两路无重叠的合成数据，不是生产日报或渠道集成。
 
 <a id="iso-week-report"></a>
 
@@ -154,3 +154,11 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 **建议怎么使用？** 用北京时间周一作为周报主键，ISO 周标签用 MySQL `YEARWEEK(week_start,3)` 生成。选取跨年但连续的七天，从已去重的实付事实算周内独立买家，检查七天内每个来源都明确封账。缺报就暂不发布，不把它补成零。若指标要最近七天而不是自然周，用同页滚动窗口方案。
 
 [接入与运行](../../labs/mysql-sales-iso-week/README.md) · [周报 SQL](../../labs/mysql-sales-iso-week/weekly.sql) · [实测脚本](../../labs/mysql-sales-iso-week/verify.py)。MySQL 8.0.46 实测 2026-12-31 与 2027-01-01 同属 2026 第 53 周；补齐空日报后得 4 笔、1000 分、3 人。未接真实支付或 BI。
+
+<a id="payment-null"></a>
+
+## 支付日报笔数正确但实收少了，空金额可以填零吗？
+
+除非来源明确给出零分，否则暂停发布。DuckDB 的 `count(*)` 计入空金额那行，`sum(cents)` 会跳过它。缺付款时间也不能拿导出日代替。对已封存且互不重叠的两份 Parquet，在[按来源归日](#parquet-split-timestamp)前由 [PyArrow 分批检查](../../labs/arrow-duckdb-payment-day/check.py)金额和付款时间。代价是多读两列。若来源少了一整笔，仍需独立清单对账。
+
+2026-12-26，PyArrow 26.0.1 与 DuckDB 1.5.0 实测，旧查询把一笔 700 分加一笔未知金额报为两笔 700 分。新流程拒绝该批，源端补齐后两个会话时区都得到两笔 1700 分。替换日报要按[重算流程](#payment-rebuild)另行控制发布。[命令及输出](../../labs/arrow-duckdb-payment-day/README.md#payment-null) · [失败与恢复断言](../../labs/arrow-duckdb-payment-day/verify_contract.py)

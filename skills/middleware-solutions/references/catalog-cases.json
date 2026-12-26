@@ -21447,5 +21447,33 @@
       "labs/jdk-http-retry-after-budget/Verify.java",
       "labs/jdk-http-retry-after-budget/VerifyAmbiguous.java"
     ]
+  },
+  {
+    "question": "支付日报笔数正确但实收少了，Parquet 有空金额怎么办？",
+    "index_cues": [
+      "支付日报笔数正确但实收少了"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py",
+      "labs/arrow-duckdb-payment-day/verify_contract.py"
+    ]
+  },
+  {
+    "question": "支付导出缺付款时间可以归到文件当天吗？",
+    "index_cues": [
+      "支付导出缺付款时间"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py",
+      "labs/arrow-duckdb-payment-day/verify_contract.py"
+    ]
   }
 ]

@@ -9,3 +9,4 @@ export TMPDIR="$tmp" PYTHONNOUSERSITE=1
 python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: \
     --retries 1 --timeout 15 --target "$tmp/deps" -r "$lab/requirements.txt"
 PYTHONPATH="$tmp/deps" python3 -B "$lab/check.py"
+PYTHONPATH="$tmp/deps" python3 -B "$lab/verify_contract.py"

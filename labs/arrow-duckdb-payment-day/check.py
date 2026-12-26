@@ -22,8 +22,17 @@ def approved(path, contract):
     types = {"shanghai_wall": LOCAL, "utc_instant": UTC}
     if contract not in types:
         raise ValueError("unknown timestamp contract")
-    if pq.read_schema(path).field("paid_at").type != types[contract]:
-        raise ValueError("timestamp contract mismatch")
+    required = {"paid_at": types[contract], "cents": pa.int64()}
+    with pq.ParquetFile(path) as source:
+        schema = source.schema_arrow
+        for name, expected in required.items():
+            if schema.names.count(name) != 1 or schema.field(name).type != expected:
+                raise ValueError(f"{name} contract mismatch")
+        # Validate both columns before DuckDB can silently skip missing amounts.
+        for batch in source.iter_batches(columns=list(required)):
+            for name in required:
+                if batch.column(name).null_count:
+                    raise ValueError(f"missing {name}")
     return str(path)
 
 

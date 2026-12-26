@@ -383,7 +383,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Apache Arrow
 
-[统一新旧 Parquet 支付时间](../../labs/arrow-duckdb-payment-day/README.md)：PyArrow 保留时间语义，DuckDB 按来源规范后再做北京时间日报。
+[统一新旧 Parquet 支付时间](../../labs/arrow-duckdb-payment-day/README.md)：PyArrow 保留时间语义并[拦截金额和时间缺失](../scenarios/daily-sales-day-boundary.md#payment-null)，DuckDB 按来源规范后再做北京时间日报。
 
 字典批次导出时使用 [PyArrow 固定对账 schema](../../labs/arrow-parquet-late-fee/README.md)，避免首行缺字段造成 Parquet 整列丢失。
 
