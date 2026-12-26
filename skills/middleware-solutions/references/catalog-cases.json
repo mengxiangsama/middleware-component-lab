@@ -21419,5 +21419,33 @@
       "labs/anyio-export-thread-limit/verify.py",
       "labs/anyio-export-thread-limit/verify_waiter.py"
     ]
+  },
+  {
+    "question": "库存查询收到两条Retry-After，一条零秒一条三十秒，能马上重发吗？",
+    "index_cues": [
+      "库存查询收到两条Retry-After"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/jdk-http-retry-after-budget/README.md",
+      "labs/jdk-http-retry-after-budget/Verify.java",
+      "labs/jdk-http-retry-after-budget/VerifyAmbiguous.java"
+    ]
+  },
+  {
+    "question": "库存限流等待秒数被合成一行，能按第一个数字再查吗？",
+    "index_cues": [
+      "库存限流等待秒数被合成一行"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/jdk-http-retry-after-budget/README.md",
+      "labs/jdk-http-retry-after-budget/Verify.java",
+      "labs/jdk-http-retry-after-budget/VerifyAmbiguous.java"
+    ]
   }
 ]

@@ -419,7 +419,7 @@ Toxiproxy 在测试环境转发 TCP 连接，通过控制 API 动态添加或删
 
 配置含基础路径时，运行 [JDK URI 承运查询](../../labs/jdk-uri-shipment-endpoint/README.md)，区分目录末尾斜杠和相对路由开头斜杠，并核对业务响应。
 
-库存查询收到 429 或 503 时，应同时尊重 Retry-After 和应用剩余预算。[只读库存重试](../../labs/jdk-http-retry-after-budget/README.md)对照服务端建议、预算不足及实际请求次数。需要同时保护并发时先比较[库存读取方案](../scenarios/inventory-read-availability.md#read-budget)。 [日期型重试提示与本机时间偏差](../scenarios/carrier-quote-deadline.md#retry-origin-clock)另验可信同源 Date 的换算限制。
+库存查询收到 429 或 503 时，先[排除重复等待指示](../scenarios/inventory-read-availability.md#ambiguous-retry)，应同时尊重 Retry-After 和应用剩余预算。[只读库存重试](../../labs/jdk-http-retry-after-budget/README.md)对照服务端建议、预算不足及实际请求次数。需要同时保护并发时先比较[库存读取方案](../scenarios/inventory-read-availability.md#read-budget)。 [日期型重试提示与本机时间偏差](../scenarios/carrier-quote-deadline.md#retry-origin-clock)另验可信同源 Date 的换算限制。
 
 ### 用 If-Match 防止库存旧版本覆盖
 

@@ -6,7 +6,7 @@
 
 ## 怎么使用
 
-1. JDK HttpClient 发只读 GET，并在响应里读取 `Retry-After`。它可以是非负秒数，也可以是 HTTP 日期。演示解析常见的 RFC 1123 形式；若要完整兼容收到的 HTTP 日期，按规范再处理过时格式。日期用 UTC 计算，已过去的时间视为 0。
+1. JDK HttpClient 发只读 GET，并在响应里读取 `Retry-After`。先排除[多条等待建议](#ambiguous-retry)。它可以是非负秒数，也可以是 HTTP 日期。演示解析常见的 RFC 1123 形式；若要完整兼容收到的 HTTP 日期，按规范再处理过时格式。日期用 UTC 计算，已过去的时间视为 0。
 2. 先以单调时间扣掉已经耗费的总时间，再给下一次请求预留网络时间；若建议等待时间大于剩余可等时间，本次不重试。不要把服务端建议从 30 秒截断到 4 秒就发送。演示给决策 6 秒剩余、保留 2 秒请求预算，最多再发一次；实际应有截止时间和重试次数约束。
 3. 只对明确允许的操作重试，非法或缺少头部时由已选定的退避策略处理，本例直接保留错误状态。不要将 `Retry-After` 当成可以安全重发有副作用请求的证明。
 
@@ -40,3 +40,39 @@ java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/VerifyClockSk
 ```
 
 [最小代码和回环测例](VerifyClockSkew.java) 只需 Java 21，使用标准库 HttpClient 与真实回环源站。2026-12-23 托管 Debian 13 x86_64 / OpenJDK 21.0.13.1：给对照组注入本机快 90 秒，直减为负；按同源日期仍等待 1–2 秒，第二次拿到 SKU-42 的 1850 分。500 毫秒预算或不信任日期时都只发一次；原等待预算例程也通过。未测真实代理、系统时钟校准、供应商、生产额度系统或慢响应体。 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) · [JDK HttpClient](https://docs.oracle.com/en/java/javase/21/docs/api/java.net.http/java/net/http/HttpClient.html)。
+
+<a id="ambiguous-retry"></a>
+
+## 限流响应里同时有 0 秒和 30 秒，怎样避免提前再打库存服务？
+
+建议在[只读库存查询](../../docs/scenarios/inventory-read-availability.md#ambiguous-retry)的重试决策处检查全部值。[Verify.plan](Verify.java) 用 `allValues`，恰有一个值才继续解析。重复但相同也拒绝，这是本例的保守策略。单行 `0, 30` 无法解析为单个秒数或日期，也拒绝。不能简单按逗号拆分，合法日期也含逗号。
+
+请求失败时不更新库存缓存，保留错误并跟踪重复来源。修正响应后由后续独立请求重新判断。若代理已自行重试或只转发第一条，调用方无法还原，应同时核对代理日志和源站计数。此逻辑不授权重发扣库存请求。
+
+在仓库根用 JDK 21 及以上执行[回环测试](VerifyAmbiguous.java)，无需外部服务。
+
+```sh
+(
+  set -eu
+  cd labs/jdk-http-retry-after-budget
+  out=$(mktemp -d)
+  trap 'rm -r "$out"' EXIT
+  javac --release 21 --add-modules jdk.httpserver -d "$out" Verify.java VerifyAmbiguous.java VerifyClockSkew.java
+  for cls in Verify VerifyClockSkew VerifyAmbiguous; do
+    java --add-modules jdk.httpserver -cp "$out" "$cls"
+  done
+)
+```
+
+2026-12-26，macOS 26.5 arm64、OpenJDK 25+36，真实回环 HttpServer 第二次请求固定返回 200。旧实现取首值，出现 `429 hints=[0, 30] hits=2 result=200`。修复后两轮末四行均为：
+
+```text
+429 hints=[0, 30] hits=1 result=429
+503 hints=[30, 0] hits=1 result=503
+429 hints=[0, 0] hits=1 result=429
+503 hints=[0, 30] hits=1 result=503
+```
+
+前三行发送两个字段，末行是一个合并字符串。四例都没有提交等待计划。单值秒数、带逗号日期、超预算、非法值和 POST 回归通过。库存测试仅捕获等待计划，时钟偏移例程另验实际等待。未接真实库存系统、代理或并发限流服务。
+
+[RFC 9110 §10.2.3 与示例](https://www.rfc-editor.org/rfc/rfc9110.txt) · [HttpHeaders API](https://docs.oracle.com/en/java/javase/25/docs/api/java.net.http/java/net/http/HttpHeaders.html) · [OpenJDK 25 源码](https://raw.githubusercontent.com/openjdk/jdk/jdk-25%2B36/src/java.net.http/share/classes/java/net/http/HttpHeaders.java)

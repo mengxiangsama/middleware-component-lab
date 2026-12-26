@@ -24,9 +24,10 @@ public class Verify {
         if (!"GET".equals(response.request().method())
                 || (response.statusCode() != 429 && response.statusCode() != 503)
                 || remaining.compareTo(RESERVE) < 0) return Optional.empty();
-        var header = response.headers().firstValue("Retry-After");
-        if (header.isEmpty()) return Optional.empty();
-        String raw = header.get().trim();
+        // A date may contain a comma. Parse one complete value or decline the retry.
+        var hints = response.headers().allValues("Retry-After");
+        if (hints.size() != 1) return Optional.empty();
+        String raw = hints.get(0).trim();
         Duration delay;
         try {
             delay = raw.matches("[0-9]+")

@@ -36,7 +36,7 @@
 <a id="read-budget"></a>
 ## 服务端建议等 30 秒，页面只剩 6 秒怎么办？
 
-页面直接保留暂不可查，不能缩短等待后提前重发。接入 [JDK 决策代码](../../labs/jdk-http-retry-after-budget/Verify.java)，先为下一次请求留出 2 秒，再判断建议时间。应用内隔离示例遇到带 `Retry-After` 的 503 直接停止重试，未接入此等待算法。
+先检查[等待建议是否唯一](#ambiguous-retry)。页面直接保留暂不可查，不能缩短等待后提前重发。接入 [JDK 决策代码](../../labs/jdk-http-retry-after-budget/Verify.java)，先为下一次请求留出 2 秒，再判断建议时间。应用内隔离示例遇到带 `Retry-After` 的 503 直接停止重试，未接入此等待算法。
 
 运行 `java --add-modules jdk.httpserver labs/jdk-http-retry-after-budget/Verify.java`。2026-12-22 在同一 Mac 用 JDK 21.0.5 复跑[等待预算实验](../../labs/jdk-http-retry-after-budget/README.md)。秒数与绝对日期分别计划等待 2 秒和 3 秒，两次命中后均为 200。超预算、非法头和 POST 均只命中一次。只记录计划等待，未按该时长睡眠。
 
@@ -68,3 +68,11 @@
 - 只重发无副作用的库存读取，无写入需要补偿。展示结果不能保证下单成功。对预留、取消或扣减，另查[下单库存预留](checkout-stock-reservation.md)。若是下架后旧值又可见，查[库存事件与缓存版本](stock-display-out-of-order.md)。
 - 应用重试和代理切换叠加会放大源站请求。先选一层负责重发，再核算总调用时间和实际访问次数。已联调 Java 读取与单层 NGINX。等待预算算法单独验证。多层代理的端到端上限、跨副本总并发上限和真实库存数据一致性仍待验证。
 - [维护记录](../maintenance-log.md)可按日期和“库存”查证版本及范围。组件入口见[服务治理](../components/service-tools.md)和[流量路由](../components/traffic-routing.md)。
+
+<a id="ambiguous-retry"></a>
+
+## 库存查询收到两条 Retry-After，能按第一条零秒立即再查吗？
+
+建议保留 429 或 503，页面显示暂不可查，不能当作库存为零。把检查放在只读库存客户端[决定是否重发](../../labs/jdk-http-retry-after-budget/Verify.java)之前。重复字段或合并成一行的多个秒数都停止本次自动重试，记录异常并核对代理与源站。若只有一个合法建议，再按[剩余预算](#read-budget)判断。若服务不允许自动重试，直接透传失败即可。
+
+2026-12-26，OpenJDK 25 本机回环，先零秒再三十秒的 429 从两次请求降为一次。未验真实网关。[运行和结果](../../labs/jdk-http-retry-after-budget/README.md#ambiguous-retry) · [源站计数断言](../../labs/jdk-http-retry-after-budget/VerifyAmbiguous.java)

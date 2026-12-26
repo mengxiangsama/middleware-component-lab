@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 库存查询返回多条等待建议或一行多个秒数 | [重复限流头](../../../docs/scenarios/inventory-read-availability.md#ambiguous-retry) | 先查响应值数量与格式。单个合法日期中的逗号要保留。 |
 | 发货导出取消等待后旧线程仍写盘，新导出又开始 | [后台持有导出名额](../../../docs/scenarios/shipment-export-filter.md#export-worker) | 先区分生成中与已有文件下载。后者查固定版本续传。 |
 | 周报多份导出重叠，同一发货单状态冲突 | [跨批验票](../../../docs/scenarios/shipment-reconciliation-freshness.md#weekly-overlap) | 先确认一票一行。多笔合法收费要按收费行核对。 |
 | 发货周报总额正确但仓号前导零丢失，或周界偏移 | [按原仓号汇总北京时间周报](../../../docs/scenarios/shipment-reconciliation-freshness.md#weekly-warehouse) | 先查原 CSV 和时间口径。票据是否漏收另对独立清单。 |
