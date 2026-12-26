@@ -8889,3 +8889,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。先复现漏批，再两次验证少列、多列和旧版本均回滚，审批后鞋 v4、服饰 v2、腰带 v1，重开重放不变。路径审计、争写、进程退出恢复回归通过。未验真实授权、跨库或继承规则。
 - Skill 格式和链接、72 场景及 1942 条用例通过。演练同名移树和原叶保留，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程退出，临时数据库及目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 08:00（北京时间，Mac）· 商品列表换价库后复用相同版号
+
+- [批量查价](scenarios/catalog-sku-price-publication.md#price-generation)只用版号，切库时复现 A=4900、B=7200 的混价。缓存键与加锁复核均加入库代次。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/29655b3efcd2b0751cce9dbc94d7b3e329d933d2) · [命令与证据](../labs/caffeine-bulk-product-prices/README.md#price-generation)
+- macOS 26.5 arm64、OpenJDK 25、JUnit Console 1.12.2、Caffeine 3.3.1、H2 2.5.252。两次各 9 项通过，同版切换两个内存库，旧缓存全命中及部分命中都得到 6900、7200 分。回归争锁、回滚、撤价和失败重试。未验外部代次分配或灾备恢复。
+- Skill 格式与链接、72 场景及 1944 条标注用例通过。演练同版换库与补价时切库，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程退出，临时 JAR、编译产物与测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
