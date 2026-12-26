@@ -80,3 +80,28 @@ CNY v1=500 v2=600 reopened-v1=500 review=30 USD=20
 不验证历史输入完整性、审批真实性、跨进程并发发布或 MySQL 导出。测试结束删除临时库，业务重算需自行保留授权输入与版本。
 
 [DuckDB 示例](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.3/README.md) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [约束](https://duckdb.org/docs/1.4/sql/constraints.html)
+
+<a id="frozen"></a>
+
+## 如何防止历史复算时工作库换了流水？
+
+[钱包历史复算](../../docs/scenarios/wallet-event-codes.md#frozen)若依赖可改写的工作库，保留独立于工作库的单账户 Parquet 和核准分类清单。只需比较固定输入上的两个分类时沿用[版本示例](#revision)。本例适合能将单账户两份明细装入内存的离线复核。
+
+在仓库根目录，沿用上节 duckdb==1.4.3 独立环境，运行 [verify_frozen.py](verify_frozen.py)。
+
+```sh
+python3 -B labs/mysql-wallet-event-codes/verify_frozen.py
+```
+
+1. 用合成数据在变更前通过 COPY 留存一份 Parquet。生产应按独立报表记录绑定账期、账户、版本和文件，不接受用户指定路径。归档需要在读取期间保持不变，DuckDB 事务不保护外部文件。
+2. checked_report 按流水主键排序，比较列名、顺序、类型和所有字段，再核对指定版本的完整分类清单。示例拒绝空明细，零流水需另有确认凭据。核对和 [report](verify_classification.py) 必须共用同一连接和事务。
+3. 把 1 号换成 101 号时原汇总完全相同，逐行核对失败。恢复后分别改分类、传另一账户，两次都拒绝。再让第二连接在核对后提交金额变更，检查当前读数和后续重试。失败时回滚读取，不返回部分结果。重开仍不符应停报，核实并重新导入正确副本。测试只撤销临时库中的合成改动，不回写业务账本。
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7，两次独立文件库输出一致。next 是未做归档核对的直接查询。
+
+```text
+DuckDB 1.4.3 same-total swap=blocked rules=blocked wrong-account=blocked
+snapshot=500 next=777 next-check=blocked reopen=blocked restored=500
+```
+
+未覆盖归档和工作库同时出错、真实审批、上游漏记、大账单或多进程写入。[Parquet 读写示例](https://duckdb.org/docs/1.4/data/parquet/overview.html) · [事务范围](https://duckdb.org/docs/1.4/sql/statements/transactions.html)

@@ -21959,5 +21959,33 @@
       "labs/mysql-wallet-event-codes/classify.sql",
       "labs/mysql-wallet-event-codes/verify_classification.py"
     ]
+  },
+  {
+    "question": "钱包流水笔数和金额都没变，如何发现等额换单？",
+    "index_cues": [
+      "钱包流水笔数和金额都没变"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/verify_classification.py",
+      "labs/mysql-wallet-event-codes/verify_frozen.py"
+    ]
+  },
+  {
+    "question": "钱包历史复算刚核对完就有人改账，怎么避免读到新金额？",
+    "index_cues": [
+      "钱包历史复算刚核对完就有人改账"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/verify_classification.py",
+      "labs/mysql-wallet-event-codes/verify_frozen.py"
+    ]
   }
 ]

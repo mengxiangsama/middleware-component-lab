@@ -32,3 +32,13 @@
 在报表导入后，用 [publish 和 report](../../labs/mysql-wallet-event-codes/verify_classification.py) 核对审批清单、绑定租户和账户并指定版本。[分类 SQL](../../labs/mysql-wallet-event-codes/classify.sql) 分币种列出计入、明确排除和待核金额。缺版本直接报错，同号改规则必须换版本。示例将合作方入账加入第二版合并指标，不能把它解释为自助充值增长。
 
 在独立 Python 环境安装 duckdb==1.4.3，从根目录运行 `python3 -B labs/mysql-wallet-event-codes/verify_classification.py`。2026-12-27 两次文件库实测，重开后 CNY 新版 600、旧版仍为 500，未知 30 单列。[完整命令与证据](../../labs/mysql-wallet-event-codes/README.md#revision)。本组只读合成数据，未联调 MySQL 或审批系统。
+
+<a id="frozen"></a>
+
+## 钱包流水笔数和金额都没变，如何发现等额换单？
+
+**有独立留存明细时，在历史报表生成前逐行核对。** 仅比较金额、笔数或分类版本会漏掉同额换单。需要复现指定账期时，由授权服务选择该期该账户的只读 Parquet 和对应审批清单。缺少可信留存时只能说明当前读数，不能证明旧账未变。
+
+在 [checked_report](../../labs/mysql-wallet-event-codes/verify_frozen.py) 内核对工作库的账户明细与分类表，再用同一事务调用[版本汇总](../../labs/mysql-wallet-event-codes/verify_classification.py)。差异时中止出表，核实输入后重建离线副本。实时展示仅需一次一致读时可用[原 MySQL 方案](#statement-snapshot)，省去归档比对。
+
+[运行和证据](../../labs/mysql-wallet-event-codes/README.md#frozen) · 2026-12-27，DuckDB 1.4.3。两次实测均拦下等额换单和分类漂移。核对后另一连接改为 777，本次仍出 500，下次拒绝。只验单机留存副本，未验上游封账或跨库导出。
