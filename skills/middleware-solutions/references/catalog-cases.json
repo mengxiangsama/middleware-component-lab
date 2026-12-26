@@ -21595,5 +21595,33 @@
       "labs/lxml-dock-manifest-keys/manifest.xsd",
       "labs/lxml-dock-manifest-keys/verify.py"
     ]
+  },
+  {
+    "question": "佣金计提抛出Inexact，按单向下截分为什么失败？",
+    "index_cues": [
+      "佣金计提抛出Inexact"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/python-decimal-referral-credit/README.md",
+      "labs/python-decimal-referral-credit/verify.py",
+      "labs/python-decimal-referral-credit/verify_totals.py"
+    ]
+  },
+  {
+    "question": "大额付款佣金变成NaN，为什么小单正常？",
+    "index_cues": [
+      "大额付款佣金变成NaN"
+    ],
+    "scenarios": [
+      "commission-settlement-replay"
+    ],
+    "evidence": [
+      "labs/python-decimal-referral-credit/README.md",
+      "labs/python-decimal-referral-credit/verify.py",
+      "labs/python-decimal-referral-credit/verify_totals.py"
+    ]
   }
 ]

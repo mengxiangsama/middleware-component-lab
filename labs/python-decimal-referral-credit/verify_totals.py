@@ -1,12 +1,31 @@
 """Reconcile a closed set of signed postings under a low precision caller."""
-from decimal import Decimal, Inexact, ROUND_HALF_EVEN, localcontext
+from decimal import Decimal, DefaultContext, Inexact, ROUND_HALF_EVEN, localcontext
 
 from verify import booked_total, earned_credit
+
+
+def check_process_defaults():
+    # Standalone regression only. Never change process defaults in payment code.
+    original = DefaultContext.copy()
+    try:
+        DefaultContext.traps[Inexact] = True
+        assert earned_credit("1.99") == Decimal("0.01")
+        assert DefaultContext.traps[Inexact]
+        DefaultContext.clear_traps()
+        DefaultContext.Emax = 2
+        assert earned_credit("100000.00") == Decimal("1000.00")
+        assert earned_credit("9999999999.99") == Decimal("99999999.99")
+        assert DefaultContext.Emax == 2 and not any(DefaultContext.traps.values())
+    finally:
+        DefaultContext.Emax = original.Emax
+        DefaultContext.traps = original.traps
+    print("isolated defaults: 1.99 -> 0.01; 100000.00 -> 1000.00")
 
 
 def main():
     if not __debug__:
         raise RuntimeError("assertions required")
+    check_process_defaults()
     with localcontext() as ctx:
         ctx.prec = 2
         ctx.rounding = ROUND_HALF_EVEN

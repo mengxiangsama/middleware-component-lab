@@ -48,6 +48,8 @@ python3 -B labs/python-decimal-referral-credit/verify.py -v
 <a id="exact-credit-total"></a>
 ## 逐笔佣金正确，合计或全额冲回却丢分
 
+若错误发生在计提时，先查[单笔异常与非有限值](#credit-defaults)。
+
 若账本使用整数分，固定期间和账户后直接汇总分。Python 读取两位 Decimal 时，低精度上下文会影响加法和取负。在对账任务中用[整数分汇总](../../labs/python-decimal-referral-credit/verify.py)，经批准的全额冲回沿用原入账金额精确取负。部分退款另按下方合同规则处理。
 
 [接入与输出](../../labs/python-decimal-referral-credit/README.md#exact-credit-total) · [低精度断言](../../labs/python-decimal-referral-credit/verify_totals.py)。2026-12-25 CPython 3.13.7 实测 1.23 加 0.01 得 1.24，冲回首笔后余 0.01。仅验证已去重的合成流水算术，不覆盖数据库事务或退款审批。
@@ -114,3 +116,13 @@ MySQL 已有合适索引就直接按数据库游标查。若已有 Valkey 实发
 不能只看日历或任务状态。先按保存的结算年月和业务时区取 `[本月首日零点, 下月首日零点)`。表内使用业务生效时间，不用任务执行时间；时钟到结算边界且权威来源能证明明细版本完整覆盖这个范围，才可封存。重跑仍按原月份计算，不取机器当前月份。账期已过但来源尚未收齐时标记待关账，不当作零佣金。
 
 [JDK 21 日期边界与注入覆盖凭据的实测](../../labs/jdk-monthly-settlement-anchor/README.md#month-close-boundary) · [运行代码](../../labs/jdk-monthly-settlement-anchor/MonthClose.java)。末尾前 1ms 的记录在原月，恰好截止的记录只进下月；覆盖落后 1ms 也不放行。实际 MySQL 封存与回执仍需要独立事务，本例不声称已联调。
+
+<a id="credit-defaults"></a>
+
+## 为什么佣金按单截分抛 Inexact，或大额付款算出 NaN？
+
+**建议** 在付款成功、写待结算流水之前，先按合同验证金额，再用独立的 [earned_credit](../../labs/python-decimal-referral-credit/verify.py) 计算。这里仅针对人民币两位小数、每单 1% 向下截分。已有整数分时也可直接用非负分数整除 100，避免引入十进制上下文。可变费率或退款必须另按合同处理。
+
+只设精度会继承进程的默认异常和指数范围。正常截分会丢弃尾数，允许这一步舍入，但非法计算和溢出应立即失败。异常或非有限值禁止入账，不能当成零元。修正后先查原付款是否已记账，未记账再按原合同和原操作键重试，已错记的交财务复核。并发防重仍由业务库负责。
+
+在仓库根运行 `python3 -B labs/python-decimal-referral-credit/verify_totals.py`，核对 1.99 元计提 0.01 元，100000.00 元计提 1000.00 元。[回归脚本](../../labs/python-decimal-referral-credit/verify_totals.py) · [修复前后与边界](../../labs/python-decimal-referral-credit/README.md#credit-defaults)。2026-12-26，CPython 3.13.7 本地计算，未联调数据库和支付渠道。

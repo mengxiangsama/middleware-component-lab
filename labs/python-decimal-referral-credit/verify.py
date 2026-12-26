@@ -1,4 +1,6 @@
-from decimal import Context, Decimal, ROUND_DOWN, localcontext
+from decimal import (
+    Context, Decimal, InvalidOperation, Overflow, ROUND_DOWN, localcontext,
+)
 import re
 import sys
 import unittest
@@ -11,7 +13,11 @@ AMOUNT = re.compile(r"(?:0|[1-9][0-9]{0,9})\.[0-9]{2}")
 def earned_credit(paid_text):
     if not isinstance(paid_text, str) or not AMOUNT.fullmatch(paid_text):
         raise ValueError("expected nonnegative fixed-scale CNY text")
-    with localcontext(Context(prec=26)):
+    # At most 12 coefficient digits and four fractional places before rounding.
+    # Do not inherit traps or exponent bounds from a mutable DefaultContext.
+    policy = Context(prec=26, rounding=ROUND_DOWN, Emin=-26, Emax=26,
+                     clamp=0, flags=[], traps=[InvalidOperation, Overflow])
+    with localcontext(policy):
         return (Decimal(paid_text) * RATE).quantize(CENT, rounding=ROUND_DOWN)
 
 
