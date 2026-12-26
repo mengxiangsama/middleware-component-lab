@@ -40,6 +40,25 @@ class WarehouseQuotaTest(unittest.TestCase):
             with self.assertRaisesRegex(yaml.YAMLError, reason):
                 load_limits(self.path)
 
+    def test_tagged_mapping_cannot_replace_a_scalar(self):
+        def reload_plan(body):
+            self.path.write_text("warehouses: {" + body + ", west: 1}", encoding="utf-8")
+            return load_picking_limits(self.path, capacities={"east": 12, "west": 30})
+
+        active = reload_plan("east: 2")
+        for body in ("east: !!int {=: 12, other: 2}",
+                     "!!str {=: east, other: west}: 12",
+                     "east: !!int {=: 12, =: 2}"):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(yaml.YAMLError, "expected a scalar node"):
+                    active = reload_plan(body)
+                self.assertEqual(active, {"east": 2, "west": 1})
+
+        corrected = reload_plan("!!str east: !!int 9")
+        self.assertEqual(corrected, {"east": 9, "west": 1})
+        self.assertEqual(corrected, reload_plan("east: 9"))
+        print("tagged mappings rejected=3; retained=2/1; corrected=9/1")
+
     def test_boolean_quota_does_not_pass_int_check(self):
         self.path.write_text("warehouses:\n  east: true\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "positive integer"):

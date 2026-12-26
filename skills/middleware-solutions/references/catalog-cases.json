@@ -21651,5 +21651,33 @@
       "labs/sqlite-fts5-product-index/search_export.py",
       "labs/sqlite-fts5-product-index/verify_fresh_export.py"
     ]
+  },
+  {
+    "question": "仓库配额写成对象却变成整数，为什么没有拒绝发布？",
+    "index_cues": [
+      "仓库配额写成对象却变成整数"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_quota.py"
+    ]
+  },
+  {
+    "question": "仓库名带显式标签误读为东仓，如何保留旧配额？",
+    "index_cues": [
+      "仓库名带显式标签误读为东仓"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_quota.py"
+    ]
   }
 ]

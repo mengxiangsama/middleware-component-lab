@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 仓库配额对象被当成整数、带标签的仓库名被误读 | [先核对 YAML 节点类型](../../../docs/scenarios/warehouse-quota-reload.md#quota-scalar) | 在构造值之前拦截。合法整数超设备上限另查容量清单。 |
 | 商品改名已提交，新搜索正确但导出仍旧 | [列表游标与独立导出](../../../docs/scenarios/product-title-search.md#fresh-export) | 若独立连接仍按旧词返回新标题，再查索引一致性。 |
 | 按单计提抛 Inexact、大额付款佣金为 NaN | [佣金计算环境](../../../docs/scenarios/commission-settlement-replay.md#credit-defaults) | 先查单笔结果和进程默认设置。已入账金额正确而汇总少分，另查按分汇总。 |
 | 月台 XML 同票重复计件、空号或月台引用不存在 | [月台清单标识与复合键](../../../docs/scenarios/shipment-file-import.md#dock-xml) | 按文件内容核对。车辆预约时间重叠另查月台预约。 |

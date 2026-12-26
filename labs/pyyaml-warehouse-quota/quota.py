@@ -16,6 +16,12 @@ class StrictConfigLoader(yaml.SafeLoader):
             raise ConstructorError(None, None, "aliases not allowed", event.start_mark)
         return super().compose_node(parent, index)
 
+    def construct_scalar(self, node):
+        # SafeConstructor may extract just the "=" entry from a tagged mapping.
+        if not isinstance(node, yaml.ScalarNode):
+            raise ConstructorError(None, None, "expected a scalar node", node.start_mark)
+        return super().construct_scalar(node)
+
     def construct_mapping(self, node, deep=False):
         if not isinstance(node, yaml.MappingNode):
             return super().construct_mapping(node, deep)

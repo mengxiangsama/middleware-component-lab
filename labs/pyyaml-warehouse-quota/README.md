@@ -10,7 +10,7 @@
 
 1. 准备 Python 3.9+，在虚拟环境安装 `python -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt`。示例只支持 `warehouses:` 下的字符串仓库键和无前导零的正十进制整数配额。
 2. 用 [StrictConfigLoader](quota.py) 继承 `yaml.SafeLoader`，在构建映射时检查每个已解析键是否重复，再装配业务类型。不要用不受限的对象构造 Loader。这个配置子集不支持别名和合并键；若需要覆盖机制，应另行定义并测试优先级。
-3. 单份拣货配置先[核对必填仓和设备上限](#single-file-capacity)，再替换活动配置。对 `on` 等在此版本可能被当作布尔值的仓库名，加引号；`true` 不接受为整数额度。生产可在日志里输出文件位置及错误，不把保密配置整份打印出来。
+3. 单份拣货配置先[检查节点类型](#quota-scalar)，再[核对必填仓和设备上限](#single-file-capacity)，再替换活动配置。对 `on` 等在此版本可能被当作布尔值的仓库名，加引号；`true` 不接受为整数额度。生产可在日志里输出文件位置及错误，不把保密配置整份打印出来。
 
 ```sh
 python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
@@ -435,3 +435,34 @@ PASS negative control: rolling SQLite back too allows late again at 12/30
 - 第三次把 SQLite 也还原，旧号被当作新号再次登记了 42 件。**三份记录都回退时，此方案失效。** 本次只在同机选择性还原，未测试独立存储介质故障、断电、多机接管、并行集群或真实派单。只有旧备份，不能据此还原快照之后的发布回执。
 
 [etcd 恢复与修订提升](https://etcd.io/docs/v3.6/op-guide/recovery/) · [事务比较](https://etcd.io/docs/v3.6/learning/api/) · [SQLite 写事务](https://sqlite.org/lang_transaction.html) · [SQLite 打开模式](https://sqlite.org/uri.html) · [回到场景](../../docs/scenarios/warehouse-quota-reload.md#snapshot-recovery)
+
+<a id="quota-scalar"></a>
+
+## 为什么设备上限正确，东仓仍从 2 件意外变成 12 件？
+
+[仓区配额热更新](../../docs/scenarios/warehouse-quota-reload.md#quota-scalar)要求单一仓库名和整数额度。以下两份输入在旧实现中均得到东仓 12、西仓 1，其他字段被忽略。逐份作为独立文件读取。
+
+```yaml
+warehouses: {east: !!int {=: 12, other: 2}, west: 1}
+```
+
+```yaml
+warehouses: {!!str {=: east, other: west}: 12, west: 1}
+```
+
+[StrictConfigLoader](quota.py) 在构造标量前要求 ScalarNode。保留合法的显式标量标签，拒绝映射冒充单值，包括重复等号。调用方捕获 yaml.YAMLError、ValueError 和文件读取错误，停止本次切换，不在异常分支写默认值。修正为 `warehouses: {east: 9, west: 1}` 后重新加载。
+
+从仓库根目录在独立虚拟环境运行[文件测试](test_quota.py)和发布回归。
+
+```sh
+python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
+python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、PyYAML 6.0.3。旧版 13 项通过但误收上述文件。修复后两轮各 14 项通过，覆盖三种错误结构、修正重交、重复键、容量上限、迟到版本与请求快照。没有运行 etcd 或真实仓库设备。
+
+```text
+tagged mappings rejected=3; retained=2/1; corrected=9/1
+```
+
+[节点示例](https://pyyaml.org/wiki/PyYAMLDocumentation) · [6.0.3 标量构造](https://raw.githubusercontent.com/yaml/pyyaml/6.0.3/lib/yaml/constructor.py) · [节点组成](https://raw.githubusercontent.com/yaml/pyyaml/6.0.3/lib/yaml/composer.py)

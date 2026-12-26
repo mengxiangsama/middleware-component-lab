@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [MySQL InnoDB 固定版本](../../labs/mysql-warehouse-quota-revision/README.md) | 已用同一 MySQL 管理多仓配置，发布和读取需要避免混搭 | 真实写入、提交前回滚、过期编辑拒绝和跨发布固定版本；不要求引入配置中心 |
 | [ConfigParser 单独校验每个必填层](../../labs/configparser-picker-required-layer/README.md) | 已用 INI 区分全局基线和各仓必填覆盖 | 按路径打开默认层和本仓层；各自校验显式整数，无 `[DEFAULT]` 继承 |
-| [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。用[独立清单](#single-file-capacity)核对必填仓和设备上限。 |
+| [PyYAML 解析时拒绝重复键](../../labs/pyyaml-warehouse-quota/README.md) | 已用单份 YAML 存多个仓的配额 | 先[检查标量节点](#quota-scalar)。严格 SafeLoader 拒绝重复仓键、别名、合并键、布尔配额与含糊的整数写法。用[独立清单](#single-file-capacity)核对必填仓和设备上限。 |
 | [PyYAML 多文件与请求快照](#yaml-file-release) | 单一可信发布者，按仓拆成多个小文件，一个进程内有多条重载线程 | 已验半套文件、迟到线程和原版重发。整套旧备份恢复后，新进程缺乏可信版本下限。 |
 | [PyYAML ＋ etcd 拣货计划登记](#etcd-picking-admission) | 文件可能随备份回退，有独立的批准依据，能接受核查失败就暂停新增 | 核对版本和摘要，登记时再比较批准键修订及尝试号。同一 etcd 内有效。 |
 | [SQLite 独立记账与 etcd 快照恢复](#snapshot-recovery) | 文件与 etcd 可能一起回退，低频任务共用独立持久账 | 已验恢复后拦截旧额度和隔离缺回执的原号。独立账也回退则失效。 |
@@ -157,3 +157,13 @@ sh labs/pyyaml-warehouse-quota/verify-macos.sh
 已有 etcd，且所有登记入口共用同一台机器的 SQLite 文件时，可以用[计划换班流程](../../labs/etcd-packing-station-lease/README.md#station-handover)。控制端先在 SQLite 暂停登记并保存下一代，再按原修订和租约切换在线键。核对目标后只启用这一代。打包端在同一写事务中核对派单时的代次、进程和租约，再登记包裹。先提交的保留，暂停后旧任务不能写。代价是切换期间两班都要等，证据不符要人工核查。若派单和登记只用一个业务库，可直接在该库串行交接，无需专门引入 etcd。
 
 [业务事务](../../labs/etcd-packing-station-lease/handover.py) · [启动与网关](../../labs/etcd-packing-station-lease/verify.py) · [并发和恢复断言](../../labs/etcd-packing-station-lease/verify_handover.py)。指定 `ETCD_BIN` 后执行 `python3 -B labs/etcd-packing-station-lease/verify.py --handover`。2026-12-20 在 macOS arm64 联调 etcd 3.6.8 与 SQLite 3.50.4。P1 属早班，P2 由晚班登记一次，P3 只接受重新上岗的 A，交接异常时 P4 未写入。只验计划交接。租约自然失效不会自动撤销库内权限，未验跨机接管、打印面单或实物出库。
+
+<a id="quota-scalar"></a>
+
+## 仓库配额明明是一个对象，怎么被当成 12 件放行了？
+
+**建议** 在单文件重载入口调用 [load_picking_limits](../../labs/pyyaml-warehouse-quota/quota.py)，传入独立维护的设备容量。仓库名和额度必须是单值。PyYAML 6.0.3 读带显式标签的映射时，可能只取等号对应的值。即使 12 未超过设备上限，也不能用它替换原有的 2。
+
+先核对 YAML 节点，再检查重复键、正整数、仓库集合和容量。全部通过后才替换活动配置。失败保留旧版，首次加载失败则暂停接单。修正后重读整份，处理中请求继续用原快照。多个发布者竞争时另查[批准版本](#concurrent-publishers)，解析检查无法裁决先后。
+
+在独立环境按[安装与实测](../../labs/pyyaml-warehouse-quota/README.md#quota-scalar)准备依赖，运行 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota`，核对[回归](../../labs/pyyaml-warehouse-quota/test_quota.py)中东、西仓保持 2/1，修复后变为 9/1。2026-12-26，Python 3.13.7，本机文件实测，未联调调度器。
