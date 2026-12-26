@@ -8945,3 +8945,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Polars 2.2.0。两轮四项通过，3 行 750 分还原为 2 单 450 分。换仓、变价、取消与跨周冲突均拦截，修正换序后重算一致。原分仓与周界、扫描计划和教程调用通过。限单商家一票一行，未验并发发布。
 - Skill 格式、链接、72 场景与 1958 条标注用例通过。演练重叠导出与取消冲突，抽查库存回填和同日退款。未安装或调用客户端。
 - 已退出测试进程，清理临时 CSV、隔离依赖及上轮空目录。Docker 未能核查，未使用。独立检出待远端确认后清理。
+
+## 2026-12-26 13:30（北京时间，Mac）· 发货导出取消等待后限制写盘并发
+
+- 直接弃等会放走名额，旧线程仍在写。新增[后台持有配额](scenarios/shipment-export-filter.md#export-worker)和重连复用路径。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b35f2e5c95e0e38e673aec87d34bfe610ea24487) · [命令和证据](../labs/anyio-export-thread-limit/README.md#export-worker)
+- macOS 26.5 arm64、CPython 3.13.7、AnyIO 4.14.2、asyncio。原默认等待与弃等回归峰值 1 和 2。两轮后台任务峰值均为 1，同键只写一次，满额拒绝，文件冲突保留旧内容，下一份写入成功。未接 HTTP 或跨进程存储。
+- Skill 格式、链接、72 场景及 1960 条标注用例通过。演练导出取消与重连，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，临时文件与独立依赖已清理。Docker 未能核查，未使用。独立检出待远端确认后清理。
