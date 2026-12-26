@@ -21931,5 +21931,33 @@
       "labs/mosquitto-warehouse-last-will/snapshot.py",
       "labs/mosquitto-warehouse-last-will/restart.py"
     ]
+  },
+  {
+    "question": "充值分类改版后如何按旧口径复算同一批钱包流水？",
+    "index_cues": [
+      "充值分类改版后如何按旧口径复算"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/classify.sql",
+      "labs/mysql-wallet-event-codes/verify_classification.py"
+    ]
+  },
+  {
+    "question": "钱包分类表少了一条还能发布吗？",
+    "index_cues": [
+      "钱包分类表少了一条"
+    ],
+    "scenarios": [
+      "wallet-event-codes"
+    ],
+    "evidence": [
+      "labs/mysql-wallet-event-codes/README.md",
+      "labs/mysql-wallet-event-codes/classify.sql",
+      "labs/mysql-wallet-event-codes/verify_classification.py"
+    ]
   }
 ]

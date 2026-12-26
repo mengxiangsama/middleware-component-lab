@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 充值分类改版、钱包口径重算、映射缺行 | [分类版本](../../../docs/scenarios/wallet-event-codes.md#revision) | 固定同一份流水比较分类版本。查账时有人入账导致差异则看一致读。 |
 | 仓库终端在 MQTT 重启后仍显示在线、探活回复迟到 | [重启后的在线核实](../../../docs/scenarios/terminal-disconnect-status.md#restart) | 区分持久快照与本轮探活。只发生终端短断时另看会话恢复。 |
 | 扫码坏消息阻塞报表、同键异单 | [扫码异常隔离](../../../docs/scenarios/shipment-scan-admission.md#scan-quarantine) | 消费端保存原文后确认。隔离库不可写时保留重投，设备入口校验另查。 |
 | 扫码发布成功未清待发、报表入库后未 ACK | [扫码重发与重投](../../../docs/scenarios/shipment-scan-admission.md#scan-relay) | 分开检查本地待发、流消息和报表唯一键。设备首次上报另查收件。 |

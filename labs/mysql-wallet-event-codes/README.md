@@ -7,7 +7,7 @@
 1. 接入账户流水查询：从业务授权确定租户和账户，预编译绑定两者。对账取原码、币种、有符号最小单位金额、原备注；当前显示文字由 API/UI 当下映射，不覆盖记账描述。备注不是分类键，也不要向未授权受众显示可能敏感的原备注。
 2. SQL 先按租户与账户过滤，再按 `event_code, currency` 分组；金额不要用浮点或跨币种相加。Java 从 `SUM` 取精确值，再做受检范围转换。跨账户统计时同样要分别验证授权、资产口径和汇总范围。
 3. 读到未知码仍保留原码、金额与可见的审计信息，使用「未知类型 (99)」等回退文案。写入命令只接受其支持的代码，不把未知码归作充值。本例只验证识别结果，不是实际写入命令处理。
-4. 业务要「自助充值」时，本例显式选 4，CNY 得 500。若财务确认 11 也归到某个合并指标，可单独定义新映射并标明口径与生效时间；别从同名标签推导。只有标签的历史行先做可追溯对账，不按当前标签反填。持久映射表适用于映射由业务维护时；版本化发布在此未实测。
+4. 业务要「自助充值」时，本例显式选 4，CNY 得 500。若财务确认 11 也归到某个合并指标，可单独定义新映射并标明口径与生效时间；别从同名标签推导。只有标签的历史行先做可追溯对账，不按当前标签反填。持久映射表适用于映射由业务维护时；在线版本发布未验，离线复核见[分类版本](#revision)。
 
 ## 运行及核对
 
@@ -52,3 +52,31 @@ PASS overflow rejected, retry=960, signed entries retained
 - 另插入一条 Long.MAX_VALUE，令合计越界，整张单读取失败。测试数据再追加等额负流水，重新读取九条明细，合计回到 960。两笔都保留，不构成自动冲账授权。
 
 限单个 InnoDB 实例的短事务和合成数据。未测线上授权、超大账单、跨库或历史封账。参考 [JLS 窄化转换](https://docs.oracle.com/javase/specs/jls/se21/html/jls-5.html)、[Connector/J 类型](https://dev.mysql.com/doc/connector-j/en/connector-j-reference-type-conversions.html)、[InnoDB 一致读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)和 [MySQL 聚合函数](https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html)。
+
+<a id="revision"></a>
+
+## 同一份钱包流水如何保留两版充值口径？
+
+有冻结明细且只需要单写者离线复核时，给每份输入单独建库。把输入标识、租户、账户、指标和规则版本一起写入报表记录。本例只处理一个指标，不自动推断生效日期。沿用 [fixture.sql](fixture.sql) 的 INSERT 合成数据，在 DuckDB 单独建表。未从线上取数。
+
+1. 在 [publish](verify_classification.py) 传入候选行和独立核准的代码到布尔值清单。版本 1 仅计 4，明确排除 11。版本 2 经假设批准合并两者。99 暂无决定，仍保留在明细。租户 8 的同号规则单独维护。
+2. [复合主键与汇总](classify.sql) 限制每版每码一行。事务中按全量键值核对，漏行、等量换码和重复键均回滚。中断后按原清单重试，已成功的相同版本复用，内容不同则拒绝。纠错发新版本。禁止绕过发布入口直接改历史表。
+3. 从 report 进入，使用已授权的整数编号和明确版本。先核对版本存在，再左连接，避免缺版本被误报为全部待核。不要直接跳过检查调用 totals。核对 CNY 三组总和均为 630，USD 另计。若待核不为零，先查来源再决定能否出正式报表。
+
+在仓库根目录的独立 Python 环境执行。
+
+```sh
+python3 -m pip install duckdb==1.4.3
+python3 -B labs/mysql-wallet-event-codes/verify_classification.py
+```
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7。两次独立运行均在关闭重开后核对两个版本、跨租户与跨账户隔离、大编号和未知码。
+
+```text
+DuckDB 1.4.3 rollback=3 replay=unchanged conflict=rejected
+CNY v1=500 v2=600 reopened-v1=500 review=30 USD=20
+```
+
+不验证历史输入完整性、审批真实性、跨进程并发发布或 MySQL 导出。测试结束删除临时库，业务重算需自行保留授权输入与版本。
+
+[DuckDB 示例](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.3/README.md) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [约束](https://duckdb.org/docs/1.4/sql/constraints.html)

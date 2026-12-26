@@ -7,7 +7,7 @@
 | 方案 | 适用情况与取舍 |
 | --- | --- |
 | Java 显式代码＋MySQL 原始流水（推荐） | 业务代码已明确；无需修改历史备注。[Java / JDBC / MySQL 实测](../../labs/mysql-wallet-event-codes/README.md) |
-| 显式类别映射 | 有「自助充值」等业务报表口径时，按核准的代码集合汇总。示例验证单一规则；版本化映射表未实测。 |
+| 显式类别映射 | 有「自助充值」等业务报表口径时，按核准的代码集合汇总。线上查询只验单一规则。已有固定流水时可用 [DuckDB 版本映射](#revision)。 |
 | 按展示名或枚举顺序 | 不采用，改文案或重排会让旧记录含义漂移，且同名会把不同来源混算。 |
 
 [带租户与账户范围的查询和断言](../../labs/mysql-wallet-event-codes/WalletCodes.java) · [表结构及数据](../../labs/mysql-wallet-event-codes/fixture.sql)。合成代码 4 和 11 保持 500 与 100，同名合并的错误对照为 600；未知码保留 30，不加入自助充值。旧数据有缺码时先核对来源，不用当前标签猜。此处不改余额或撤销原交易；原账返还见[兑换撤销](wallet-redemption-reversal.md)。
@@ -22,3 +22,13 @@
 - SQL 汇总超出 long 范围时回滚，丢弃本次结果。核实金额范围或账本后重新读整张单，不能拼接前次明细。独立提交的多笔业务不会因快照自动成为一笔事务。跨库汇总、跨请求固定历史版本未验。
 
 从根目录运行 `sh labs/mysql-wallet-event-codes/verify.sh --snapshot`。2026-12-22 在 macOS arm64、JDK 21、MySQL 8.0.46、Connector/J 8.4.0 联调。自动提交读到 810/850，READ COMMITTED 事务读到 850/900，短只读可重复读得到 900/900，下一张为 960/960。见[依赖和实测](../../labs/mysql-wallet-event-codes/README.md#statement-snapshot)与[运行脚本](../../labs/mysql-wallet-event-codes/verify.sh)。
+
+<a id="revision"></a>
+
+## 充值分类改了，怎样按旧口径复算同一批流水？
+
+**先固定输入，再指定版本。** 有可重复读取的授权明细、单人离线复核时，用 DuckDB 在同一份明细上比较两套规则。实时账单仍用[同库一致读](#statement-snapshot)。只有展示名变化时继续按原码统计即可。没有保留历史输入时，改用旧规则查询今天的流水不能还原旧报表。
+
+在报表导入后，用 [publish 和 report](../../labs/mysql-wallet-event-codes/verify_classification.py) 核对审批清单、绑定租户和账户并指定版本。[分类 SQL](../../labs/mysql-wallet-event-codes/classify.sql) 分币种列出计入、明确排除和待核金额。缺版本直接报错，同号改规则必须换版本。示例将合作方入账加入第二版合并指标，不能把它解释为自助充值增长。
+
+在独立 Python 环境安装 duckdb==1.4.3，从根目录运行 `python3 -B labs/mysql-wallet-event-codes/verify_classification.py`。2026-12-27 两次文件库实测，重开后 CNY 新版 600、旧版仍为 500，未知 30 单列。[完整命令与证据](../../labs/mysql-wallet-event-codes/README.md#revision)。本组只读合成数据，未联调 MySQL 或审批系统。
