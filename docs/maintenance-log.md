@@ -9015,3 +9015,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PyYAML 6.0.3。旧版误收东仓 12，修复后两轮各 14 项测试通过。三种错误结构被拒，保留 2/1，正确重交后为 9/1。覆盖文件重载与请求快照，未验 etcd 或实际设备。
 - Skill 格式和链接、72 场景与 1978 条标注用例通过。演练额度和仓库名误读，抽查库存回填及同日退款。未安装或调用客户端。
 - 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-26 23:00（北京时间，Mac）· 订单核价误用晚到报价
+
+- 旧版截掉第十位小数，把晚到 0.1 纳秒的报价提前到下单时。补上[原始时间检查](scenarios/order-price-reconciliation.md#raw-clock)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1df2ea1abcfdf1b068943355cca61f4eb0bd95f2) · [命令与输出](../labs/pandas-effective-price-at-order/README.md#raw-clock)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两轮拒绝六种异常输入，晚到 1 纳秒时下单价 1190 分、复核价 1290 分，同刻接受新价。原七个脚本通过，未接线上报价或调账。
+- Skill 格式与链接、72 场景和 1980 条标注用例通过。演练亚纳秒晚到与缺日期，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
