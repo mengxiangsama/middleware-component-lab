@@ -101,7 +101,7 @@ Go vs MySQL: 37 matched including replay and reversed preview, 5 rejected on bot
 
 1. 结算服务冻结商品行、券顺序、券号和适用行，金额统一用整数分。调用 [AllocateCoupons](coupons.go)，输入 BasketLine 列表和有序的 ScopedCoupon 列表。沿用本例正整数行号与十亿分整单上限。
 2. 每张券只看自己范围内的余额，过门槛且足够抵扣才调用 [AllocateStacked](stacked.go) 分摊，整单满减传 0。每一步 Gross 是期初余额，Due 是下一步的基数。保存逐券逐行明细，最终应付只取最后一步。
-3. 任一张不满足时返回错误和空结果，不保留第一张的部分报价。同一输入可重算，商品顺序不影响分币。建单仍需按同一版本复核、用稳定请求号防重，在事务内统一核销或回滚。响应未知时先查原单。未验证多券持久化、抢券、退款或补偿。
+3. 任一张不满足时返回错误和空结果，不保留第一张的部分报价。同一输入可重算，商品顺序不影响分币。建单仍需按同一版本复核、用稳定请求号防重，在事务内统一核销或回滚。响应未知时先查原单。此试算本身不写库。单机建单见[多券核销](#coupon-atomic)，退款与补偿未验。
 
 [两张券用例](coupons_test.go)中，行 2 和 10 各 100 分，行 11 的 900 分不参与。A 满 200 减 51，按数字行号分到 26 和 25。B 只适用行 10，满 75 减 20 恰好通过。若先扣 B，A 只剩 180 分可计。把 B 门槛改成 76 也不能靠行 11 凑足。
 
@@ -116,3 +116,28 @@ A=26+25 B base=75 due=74/55/900; minimum 76 and reversed coupon order rejected
 ```
 
 [QuoRem 源码](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/decimal.go) · [上游断言](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/decimal_test.go) · [金额示例](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/README.md)
+
+<a id="coupon-atomic"></a>
+## 一单用两张券，第二张被抢走怎么办？
+
+[单机多券建单](../../docs/scenarios/coupon-scoped-threshold.md#coupon-atomic)要求整组券一起生效。适合可串行写入、同一 SQLite 文件管理报价和券的小店。仅展示优惠用前面的试算即可。
+
+1. 用 [Go 示例](cmd/quoteexample/main.go)生成 AB 与 CB 两个报价，均使用第二张券 B。服务端把已批准的分摊按用户和唯一报价号冻结，内容不可覆盖。只取最后一步应付 74、55、900 分求和。演示用受控 JSON 导入，不能接受客户端自报金额。
+2. 使用 [redeem.py](redeem.py) 的 DDL，开启外键。给 checkout 传空闲的默认 sqlite3 连接、已认证用户、稳定订单号与报价号。先查原订单，已有订单只接受原用户和原报价。新订单在 BEGIN IMMEDIATE 内读取有效报价、保存应付与全部分摊、停用报价，再按归属和未用条件逐券更新。
+3. 写锁忙时限次退避并重试整笔。券冲突则退出事务，重新选券报价，避免手工释放已回滚的券。报价标记恢复不代表券仍可用。提交结果未知时用原号重查。已提交后的取消需独立退券流程。
+
+仓库根执行，需 Go 1.24+、shopspring/decimal v1.6.0、Python 3.11+ 和 SQLite 3.37+。
+
+```sh
+(cd labs/go-decimal-invoice-discount && go test -count=1 ./... && go run ./cmd/quoteexample | python3 -B verify_redeem.py)
+```
+
+2026-12-26，macOS 26.5 arm64、Go 1.24.2、Python 3.13.7、SQLite 3.50.4。两次将实际 Go 输出交给[双连接测试](verify_redeem.py)，均得到以下结果。
+
+```text
+SQLITE_BUSY -> C rolled back on B conflict; AB=1029 replay=1029 orders=1
+```
+
+测试触发器在 A 写入后让另一连接争锁。AB 提交后重试 CB，观察到 C 被暂时写入，B 冲突后重开文件核对 C 未用，只有 AB 一单，分摊与 Go 原文一致。原号换报价、新号重复用 AB 均被拒。未验真实鉴权、报价动态过期、进程崩溃、支付和跨库事务。
+
+[写事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test) · [decimal 源码](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/decimal.go)

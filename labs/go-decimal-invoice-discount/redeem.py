@@ -1,0 +1,47 @@
+"""Single-store checkout of a trusted immutable quote. Order ID is the retry key."""
+import json
+
+DDL = """
+CREATE TABLE quote(
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, steps TEXT NOT NULL,
+    active INTEGER NOT NULL CHECK(active IN (0, 1))
+) STRICT;
+CREATE TABLE orders(
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL,
+    quote_id TEXT NOT NULL UNIQUE REFERENCES quote(id),
+    due INTEGER NOT NULL CHECK(due >= 0), steps TEXT NOT NULL
+) STRICT;
+CREATE TABLE coupon(
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, used_by TEXT REFERENCES orders(id)
+) STRICT;
+"""
+
+
+def checkout(db, owner, order, quote):
+    """Use an idle sqlite3 connection with default transaction handling and foreign keys on."""
+    if db.in_transaction or db.isolation_level is None or db.execute("PRAGMA foreign_keys").fetchone() != (1,):
+        raise ValueError("need idle transactional connection with foreign keys")
+    if any(type(x) is not str or not x.strip() for x in (owner, order, quote)):
+        raise ValueError("missing checkout identity")
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = db.execute("SELECT owner, quote_id, due FROM orders WHERE id=?", (order,)).fetchone()
+        if prior:
+            if prior[:2] != (owner, quote):
+                raise ValueError("order conflict")
+            return prior[2]
+
+        row = db.execute("SELECT steps FROM quote WHERE id=? AND owner=? AND active=1",
+                         (quote, owner)).fetchone()
+        if row is None:
+            raise ValueError("unavailable quote")
+        steps = json.loads(row[0])
+        due = sum(line["Due"] for line in steps[-1]["Shares"])
+        db.execute("INSERT INTO orders VALUES (?,?,?,?,?)", (order, owner, quote, due, row[0]))
+        db.execute("UPDATE quote SET active=0 WHERE id=?", (quote,))
+        for step in steps:
+            changed = db.execute("UPDATE coupon SET used_by=? WHERE id=? AND owner=? AND used_by IS NULL",
+                                 (order, step["CouponID"], owner))
+            if changed.rowcount != 1:
+                raise ValueError("coupon unavailable")
+        return due

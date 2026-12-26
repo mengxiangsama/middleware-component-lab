@@ -144,6 +144,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[多券建单](../scenarios/coupon-scoped-threshold.md#coupon-atomic)在单文件中用条件更新核销每张券，失败时连同订单回滚。
+
 [发货快照切版](../scenarios/shipment-export-filter.md#sqlite-published-read-version)：只替换发布指针，独立只读连接固定本次快照版本。 [打开前预约旧版](../scenarios/shipment-export-filter.md#sqlite-retirement-before-open) 防止在途读被回收漏算。
 
 [公开商品双入口选版](../scenarios/box-list-price-view.md#public-cache-entries)用同机 SQLite 保存当前版本，在预检完成后按旧版条件更新。[联调](../../labs/nginx-product-cache-lock/README.md#shared-selection)核对重复发布、迟到更新和锁住版本库时的公开响应。

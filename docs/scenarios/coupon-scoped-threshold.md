@@ -126,3 +126,10 @@
 先核实活动合同。允许按固定顺序叠加、门槛按前券扣减后的余额判定、每张必须足额抵扣时，在服务端报价入口逐券分摊。第二张只加总自己可用的商品行余额。若不允许叠加就比较单券，若要求自动选最省组合，这个入口只验证一种顺序。
 
 [Go 报价入口](../../labs/go-decimal-invoice-discount/coupons.go) · [门槛和换序断言](../../labs/go-decimal-invoice-discount/coupons_test.go) · [接入、命令与结果](../../labs/go-decimal-invoice-discount/README.md#overlapping-coupons)。2026-12-26，Go 1.24.2 与 shopspring/decimal v1.6.0 实测本地报价。单券加全单优惠的[数据库定稿](#discount-line-snapshot)不能证明多券核销已联调。
+
+<a id="coupon-atomic"></a>
+## 两单抢同一张券，怎样避免第二张失败却扣掉第一张？
+
+单机小店的冻结报价、券和订单共用 SQLite 文件时，先按[固定顺序报价](#overlapping-coupons)，再把建单、报价失效和所有券的条件更新放在同一写事务。更新不足一行就回滚全部。重试先查已提交订单，核对用户和报价，不能因报价已用就误报失败。它会串行写入。跨库券服务需另做预占与补偿。
+
+[Go 报价](../../labs/go-decimal-invoice-discount/cmd/quoteexample/main.go) · [SQLite 核销](../../labs/go-decimal-invoice-discount/redeem.py) · [双连接争写](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [接入、命令和输出](../../labs/go-decimal-invoice-discount/README.md#coupon-atomic)。2026-12-26，Go 1.24.2 和 SQLite 3.50.4 本地联调，未验支付或过期退券。

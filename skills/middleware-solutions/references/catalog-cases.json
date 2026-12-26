@@ -21279,5 +21279,33 @@
       "labs/go-decimal-invoice-discount/coupons.go",
       "labs/go-decimal-invoice-discount/coupons_test.go"
     ]
+  },
+  {
+    "question": "两单抢同一张券，第二张券核销失败会不会扣掉第一张？",
+    "index_cues": [
+      "第二张券核销失败会不会扣掉第一张"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
+  },
+  {
+    "question": "多券建单没收到回复，原报价已失效还能重试吗？",
+    "index_cues": [
+      "多券建单没收到回复"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
   }
 ]
