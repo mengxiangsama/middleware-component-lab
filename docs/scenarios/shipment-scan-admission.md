@@ -20,4 +20,16 @@
 2. 在同一事务写扫码记录和待发键。相同键重试先核对两个字段，完全相同返回 replay。时间按原文比较，等价时区的不同写法也会报冲突。保留原记录，另行核查，不能自动换号。
 3. 提交后才确认接收。写待发失败则整笔回滚，修复后原号重交。确认丢失也用原号重试。SQLite 同一时刻只有一个写者，锁忙应退避限次重试。各机独立文件无法跨机去重。
 
-按[运行与核对](../../labs/jsonschema-shipment-timestamp/README.md#scan-replay)安装依赖，执行[双连接回归](../../labs/jsonschema-shipment-timestamp/verify_receipts.py) `python3 -B labs/jsonschema-shipment-timestamp/verify_receipts.py`。2026-12-27，SQLite 3.50.4 与 jsonschema 4.26.0 本地联调，故障后两表各 1 条，修复和合法复扫后各 3 条。未验证真实设备或外部投递。
+按[运行与核对](../../labs/jsonschema-shipment-timestamp/README.md#scan-replay)安装依赖，执行[双连接回归](../../labs/jsonschema-shipment-timestamp/verify_receipts.py) `python3 -B labs/jsonschema-shipment-timestamp/verify_receipts.py`。2026-12-27，SQLite 3.50.4 与 jsonschema 4.26.0 本地联调，故障后两表各 1 条，修复和合法复扫后各 3 条。该收件测试未验证真实设备或外部投递。消息交付另看[重发与重投](#scan-relay)。
+
+<a id="scan-relay"></a>
+
+## 扫码上报两次，报表收到四次，怎么只算两笔？
+
+**建议** 报表在另一服务、已有 NATS JetStream 时，用 [SQLite 待发与消费明细](../../labs/jsonschema-shipment-timestamp/relay.py)。同机只有本地报表时直接查 scan 表即可。异步投递能分开采集与报表处理，但需要保留事件、监控积压并允许短暂延迟。
+
+1. 单投递器按待发键读取不可变扫码行，收到指定流的 PubAck 后才删除待发键。确认不明就保留并重发。相同事件重发会得到不同流序号。
+2. 报表从持久订阅拉取，按来源和事件号在独立库记录一次。提交后再确认。未 ACK 的消息到期可按原流序号重投。不能按流序号去重重发，也不能按运单号合并复扫。
+3. 同键异内容保留旧值，停止该条自动处理，先核查来源。实际服务应限制重试、隔离异常并告警，避免坏消息堵住后续消费。
+
+按[依赖与核对](../../labs/jsonschema-shipment-timestamp/README.md#scan-relay)运行[回环测试](../../labs/jsonschema-shipment-timestamp/verify_relay.py) `python3 -B labs/jsonschema-shipment-timestamp/verify_relay.py nats-server`。2026-12-27，SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。单机文件流实测，2 个事件、3 条流消息、4 次交付、2 行报表。未验多机容灾或实际设备。

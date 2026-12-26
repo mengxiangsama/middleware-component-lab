@@ -21847,5 +21847,33 @@
       "labs/jsonschema-shipment-timestamp/receipts.py",
       "labs/jsonschema-shipment-timestamp/verify_receipts.py"
     ]
+  },
+  {
+    "question": "扫码事件发出后本地没标成功，重发会重复计数吗？",
+    "index_cues": [
+      "扫码事件发出后本地没标成功"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/relay.py",
+      "labs/jsonschema-shipment-timestamp/verify_relay.py"
+    ]
+  },
+  {
+    "question": "扫码报表已提交但没ACK，重投如何不多算？",
+    "index_cues": [
+      "扫码报表已提交但没ACK"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/relay.py",
+      "labs/jsonschema-shipment-timestamp/verify_relay.py"
+    ]
   }
 ]

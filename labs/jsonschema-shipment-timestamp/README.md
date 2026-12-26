@@ -53,7 +53,7 @@ body = '{"tracking":"000021","scannedAt":"2026-12-07T18:30:00+08:00"}'
 result = record(db, "east", "001", body)
 ```
 
-BEGIN IMMEDIATE 后查原始字段，再决定重放、冲突或新增。outbox 只存键，发布时需关联不可变的 scan 行。按来源与事件号保留原记录覆盖重试周期。接收成功不代表消息已送达，消费者也需按同一键去重。
+BEGIN IMMEDIATE 后查原始字段，再决定重放、冲突或新增。outbox 只存键，发布时需关联不可变的 scan 行。按来源与事件号保留原记录覆盖重试周期。[发布和消费重试](#scan-relay)另测。接收成功不代表消息已送达，消费者也需按同一键去重。
 
 从仓库根在独立虚拟环境运行[文件库测试](verify_receipts.py)。
 
@@ -71,3 +71,27 @@ rollback=1/1; retry and independent scans=3/3; memory queue=0
 ```
 
 [SQLite 事务](https://sqlite.org/lang_transaction.html) · [上游锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test) · [Python SQLite 示例](https://docs.python.org/3.13/library/sqlite3.html)
+
+<a id="scan-relay"></a>
+
+## 发布确认和消费确认之间失败，报表怎么恢复？
+
+[扫码报表](../../docs/scenarios/shipment-scan-admission.md#scan-relay)沿用原收件库。[relay.py](relay.py) 的 publish 在事务外发布，只有返回非空键才用自动提交连接调用 confirm。报表库单独执行 REPORT 建表，消费端调用 count_once 后再 ack_sync。以 counted 的行数为准。扫码记录和消费明细需覆盖整个重放周期。
+
+在独立 Python 虚拟环境从仓库根运行。准备 [NATS Server 2.11.8](https://github.com/nats-io/nats-server/releases/tag/v2.11.8) 可执行文件，最后一个参数可替换为其路径。[脚本](verify_relay.py)自行启动回环随机端口和临时文件流，无需连接已有服务。
+
+```sh
+python3 -m pip install -r labs/jsonschema-shipment-timestamp/requirements.txt nats-py==2.13.1
+python3 -B labs/jsonschema-shipment-timestamp/verify_relay.py nats-server
+```
+
+2026-12-27，macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两轮均得到以下输出。
+
+```text
+PubAck before local confirm: stored=2 stream=3 pending=0
+deliveries=4 counted=2 conflict rejected; unacked=0
+```
+
+同一运单有 001、002 两次扫码。第一次收到发布确认后故意跳过本地删除，重开源库再投。首次消费提交后故意不确认，audit 订阅等待 1 秒后收到同序号第二次交付。两次重复都未新增报表行，002 仍被记录。另在消费函数直接注入同键异号，原值不变。未实际杀进程，未测试代理重启、流过期、并发投递器或异常隔离。单条待确认限制用于复现，不是吞吐建议。
+
+[JetStream 示例](https://raw.githubusercontent.com/nats-io/nats.py/v2.13.1/nats/examples/jetstream.py) · [发布与订阅](https://raw.githubusercontent.com/nats-io/nats.py/v2.13.1/nats/src/nats/js/client.py) · [确认实现](https://raw.githubusercontent.com/nats-io/nats.py/v2.13.1/nats/src/nats/aio/msg.py) · [SQLite 事务](https://sqlite.org/lang_transaction.html)
