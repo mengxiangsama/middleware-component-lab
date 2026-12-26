@@ -8903,3 +8903,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、JUnit Console 1.12.2、Avro 1.12.2。两次各三项通过。拒绝精度和小数位变化、非人民币、空白单号及尾随字节，修正读回 138.40。仅真实编解码，未接消息系统、注册中心或账本。
 - Skill 格式与链接、72 场景及 1946 条标注用例通过。演练十倍差额与运费小数位变更，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程退出，临时 JAR、编译产物与测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 09:00（北京时间，Mac）· 库存字典轮换后补放旧消息
+
+- [库存展示](scenarios/stock-display-out-of-order.md#dictionary-replay)原字典实验仅验证压缩与解码。新增本地看板消费入口，按仓库和 SKU 的业务版本裁决补放。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/29da5efaf38051621c6d028551e2d0249a997a75) · [命令与证据](../labs/zstd-stock-event-dictionary/README.md#dictionary-replay)
+- macOS 26.5 arm64、Python 3.13.7、Zstandard 1.5.7、SQLite 3.50.4。两次验证无基线、字典缺失与错配、重开后第 41 版无法覆盖第 42 版下架、重复与冲突。争锁后重试旧字典的第 43 版成功，另仓不变。回归 48 条压缩样本。未接消息系统和字典分发服务。
+- Skill 格式与链接、72 场景及 1948 条用例通过。演练补放旧消息和旧字典传新库存，抽查库存回填与同日退款。未安装或调用客户端。
+- 进程已退出，临时训练样本、字典和数据库已清理。Docker 未能核查，未使用。检出待远端确认后清理。
