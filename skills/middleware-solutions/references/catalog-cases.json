@@ -21791,5 +21791,33 @@
       "labs/rapidfuzz-card-catalog-gate/verify_page.py",
       "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
     ]
+  },
+  {
+    "question": "扫码回执运单号末尾换行也能入列，怎么拦？",
+    "index_cues": [
+      "扫码回执运单号末尾换行"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/scan.schema.json",
+      "labs/jsonschema-shipment-timestamp/verify.py"
+    ]
+  },
+  {
+    "question": "扫码时间重复字段被覆盖，怎样拒绝整条回执？",
+    "index_cues": [
+      "扫码时间重复字段被覆盖"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/jsonschema-shipment-timestamp/README.md",
+      "labs/jsonschema-shipment-timestamp/scan.schema.json",
+      "labs/jsonschema-shipment-timestamp/verify.py"
+    ]
   }
 ]
