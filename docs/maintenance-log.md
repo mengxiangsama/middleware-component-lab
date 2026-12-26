@@ -8931,3 +8931,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。两次写到 v695 报 MDB_MAP_FULL，v694 完整。排空事务扩至 4 MiB，重发、重复投递和重开核价通过。含快照、竞争、缺指针与回档回归。未验多进程扩容、磁盘耗尽和掉电。
 - Skill 格式、链接及 72 场景、1954 条标注用例通过。演练映射满退货及扩容重发，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，已清理临时价库、编译产物和 LMDB 源码副本。Docker 未能核查，未使用。独立检出待推送核实后清理。
+
+## 2026-12-26 11:00（北京时间，Mac）· 运费周报少一个仓
+
+- [周报查询](../labs/polars-shipment-weekly/README.md#weekly-warehouse)自动推断仓号为整数，导致总额正确却串仓。改为扫描时保留文本，补上[发货对账入口](scenarios/shipment-reconciliation-freshness.md#weekly-warehouse)与[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/576491586279b2cda938c8626e428e0ee835cc91)。
+- macOS 26.5 arm64、Python 3.13.7、Polars 2.2.0。修复前复现 3 单 800 分并为一仓，修复后 01 仓 2 单 350 分、1 仓 1 单 450 分。两轮含重复查询、周界与扫描计划回归。未验重叠批次去重与并发发布。
+- Skill 格式和链接、72 场景与 1956 条标注用例通过。演练仓号合并及跨文件分周，抽查库存回填与同日退款。未安装或调用客户端。
+- 已退出测试进程，清理临时 CSV 与隔离依赖。Docker 未能核查，未使用。检出待远端确认后清理。
