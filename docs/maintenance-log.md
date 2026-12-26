@@ -8959,3 +8959,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25+36，真实回环复现 429 后立即二次请求。修复后两轮四例均仅一次，保留 429 或 503。预算、单个日期、POST 及报价时钟偏差回归通过。库存用例记录等待计划，未接真实网关和库存系统。
 - Skill 格式与链接、72 场景和 1962 条标注用例通过。演练重复字段和合并秒数，抽查库存回填及同日退款。未安装或调用客户端。
 - 已关闭回环服务，测试进程退出，临时编译产物已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 15:00（北京时间，Mac）· 支付日报漏金额仍出账
+
+- 旧查询计入空金额行却忽略其金额。为[支付日报](scenarios/daily-sales-day-boundary.md#payment-null)增加分批预检。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4bea61f5aacda1c6515903dde9c63e1cb1569b8a) · [命令和输出](../labs/arrow-duckdb-payment-day/README.md#payment-null)
+- macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1 和 DuckDB 1.5.0。旧查询复现两笔仅 700 分。两轮联调及独立脚本通过，空时间、错型与第 65537 行空金额均被拒，重发后两个时区会话均为两笔 1700 分。含零分及原跨日回归，未验完整性清单和并发换档。
+- Skill 格式、链接、72 场景及 1964 条标注用例通过。演练实收缺额与付款时间缺失，抽查库存回填与同日退款。未安装或调用客户端。
+- 进程退出，已清理隔离依赖与临时 Parquet。Docker 未能核查，未使用。检出待核实推送后清理。
