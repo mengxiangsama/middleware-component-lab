@@ -9078,3 +9078,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两次重启均恢复旧 online，匹配本次回复才确认在线，旧回复与重复消息无效。过期用已过截止值验证。保留遗嘱、维护、代次交接和会话恢复回归通过。未接真实设备或集群。
 - Skill 格式和链接、74 场景及 1996 条标注用例通过。演练重启后误在线及过期探活，抽查库存回填和同日退款。未安装或调用客户端。
 - 本轮代理进程均已退出，临时数据、源码、构建和依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 05:30（北京时间，Mac）· 按历史口径复算充值
+
+- 既有统计固定业务码，补上[两版分类对同一批流水的影响](scenarios/wallet-event-codes.md#revision)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a93f12416dae7c24fc51bd727fda640db0e21301) · [命令和输出](../labs/mysql-wallet-event-codes/README.md#revision)
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.3。两次文件库重开后旧版 CNY 500、新版 600、待核 30，USD 20 单列。缺行、换码及重复键回滚，重试、同版冲突、租户和账户隔离回归通过。只复用合成明细，未联调 MySQL 或审批系统。
+- Skill 格式和链接、74 场景及 1998 条标注用例通过。演练按旧口径复算及分类缺行，抽查库存回填和同日退款。未安装或调用客户端。
+- 临时数据库及隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
