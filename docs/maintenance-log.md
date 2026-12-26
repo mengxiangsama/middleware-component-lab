@@ -9022,3 +9022,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两轮拒绝六种异常输入，晚到 1 纳秒时下单价 1190 分、复核价 1290 分，同刻接受新价。原七个脚本通过，未接线上报价或调账。
 - Skill 格式与链接、72 场景和 1980 条标注用例通过。演练亚纳秒晚到与缺日期，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 00:00（北京时间，Mac）· 配送合单漏掉半径内运单
+
+- 旧 H3 邻格示例缺少查全方案。新增[配送合单半径筛选](scenarios/shipment-dispatch-radius.md)，比较一圈初筛和完整快照逐单测距。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4cda55f19777c0cf63ac0885ced3f9d1ec50d45f) · [命令和输出](../labs/h3-shipment-neighborhood/README.md#complete-radius)
+- macOS 26.5 arm64、Python 3.13.7、H3 Python 4.5.1、Core 4.5.0。实测 0.644895 公里相隔两步，一圈漏掉，全量命中。两轮各四项和独立调用通过，覆盖等距、冲突、去重和重试。合成坐标，未测路网或并发领取。
+- Skill 格式与链接、73 场景和 1982 条标注用例通过。演练半径查全与邻格漏单，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
