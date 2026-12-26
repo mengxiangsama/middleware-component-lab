@@ -161,6 +161,16 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 如果按三个不同分值入围、每人固定奖 100 分，按原期次和审批号恢复。用 [分档规则](../../labs/valkey-warehouse-leaderboard-ties/score_tiers.py) 选出完整三档，保留比赛名次。并列第一占两个席位时，第三档可能是并列第四，不能再按名次截掉。
 
-小榜全员参评时，在[封榜与审批服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)用 SQLite 保存记录，Redis 复核冻结榜。发布后由[独立积分库](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)核对原计划与逐人流水，补缺后复查余额。只需要资格时用[分档确认](#score-tiers)。固定人数或按第 K 人扩同分用[原积分方案](#points-wallet)。不同档奖励金额不同仍待验。
+小榜全员参评时，在[封榜与审批服务](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)用 SQLite 保存记录，Redis 复核冻结榜。发布后由[独立积分库](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)核对原计划与逐人流水，补缺后复查余额。只需要资格时用[分档确认](#score-tiers)。固定人数或按第 K 人扩同分用[原积分方案](#points-wallet)。不同档奖励不同见[按档发积分](#graded-wallet)。
 
 2026-12-26，Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8 联调。进程在第四人提交后退出，拒绝两档替代计划，原计划只补 200 分，重试新增零。[运行及证据](../../labs/valkey-warehouse-leaderboard-ties/README.md#tier-wallet) · [验收代码](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)
+
+<a id="graded-wallet"></a>
+
+## 并列第一后下一名是第三名，该发第二档还是第三档积分？
+
+先核对活动承诺。如果按不同分值分档，100、100、90、80 分中，90 分排第三却属于第二档。若每人奖励相同，沿用[固定积分](#tier-wallet)。按比赛名次给奖或多人平分一档奖池时，不套用下面的单人标准。
+
+用 [GradedRule](../../labs/valkey-warehouse-leaderboard-ties/score_tiers.py) 在[封榜审批](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)前固定档位单价、人数和积分上限。Redis 复核榜单，SQLite 保留规则和名单，[PostgreSQL 钱包](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)按原案逐人补发。不能只看总额是否变化。
+
+2026-12-26，Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8 实测。六人需要 1100 分，1099 分预算在审批时被拒。已发 800 后拒绝同总额换方案，原案补 300，重试不再增加。[运行命令及证据](../../labs/valkey-warehouse-leaderboard-ties/README.md#graded-wallet) · [逐人核对](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)

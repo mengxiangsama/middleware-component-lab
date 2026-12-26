@@ -17,7 +17,7 @@ import psycopg
 
 from award import Rejected
 from filtered import keys
-from score_tiers import TierRule
+from score_tiers import GradedRule, TierRule
 from settlement import seal_tiers
 from settlement import approve, prepare, publish, score, seal, seal_filtered, setup, write
 from verify import interrupt, isolated_server
@@ -327,6 +327,57 @@ def arrival_payout(root, opts, db):
     print("CHECK arrival balances", balances)
 
 
+def graded_payout(root, opts, db):
+    rule = GradedRule(11, 21, 1, 3, 7, 3, 6, (300, 200, 100), 1100)
+    for points in ((300, 200), (300, 200, True), (300, 200, 2**31)):
+        try:
+            replace(rule, points=points)
+        except ValueError:
+            continue
+        raise AssertionError("invalid schedule accepted")
+    request = "graded"
+    path, changed = root / "graded.sqlite", root / "changed.sqlite"
+    db.execute("""INSERT INTO prize_account(tenant,member)
+                  SELECT 11, n::text FROM generate_series(1,7) AS t(n)""")
+    with isolated_server(*sys.argv[3:]) as cmd:
+        for ledger, policy in [(root / "short.sqlite", replace(rule, point_budget=1099)),
+                               (path, rule), (changed, replace(rule, points=(250, 240, 120)))]:
+            proposal = prepare_tiers(ledger, policy, cmd)
+            if policy.point_budget == 1099:
+                with refused("over point budget"):
+                    approve(ledger, proposal, request, "operator")
+                with refused("approval required"):
+                    publish(ledger, cmd, policy.scope, request)
+                continue
+            assert approve(ledger, proposal, request, "operator") == "approved"
+            publish(ledger, cmd, policy.scope, request)
+
+    def balances():
+        return [v for v, in db.execute("""SELECT balance FROM prize_account
+                                         WHERE tenant=11 ORDER BY member""").fetchall()]
+
+    crash(path, opts, "committed", "3", rule, request)
+    assert balances() == [300, 300, 200, 0, 0, 0, 0]
+    with refused("different payout plan"):
+        pay_round(changed, db, rule.scope, request)
+    assert pay_round(path, db, rule.scope, request) == (3, 6)
+    assert pay_round(path, db, rule.scope, request) == (0, 6)
+    assert balances() == [300, 300, 200, 100, 100, 100, 0]
+    assert db.execute("""SELECT competition_rank, points FROM prize_credit
+                         WHERE tenant=11 ORDER BY seat""").fetchall() == [
+        (1, 300), (1, 300), (3, 200), (4, 100), (4, 100), (4, 100)]
+    print("PASS graded: 1099 blocked, 800 committed, equal-total swap refused, +300, replay 0")
+
+
+def prepare_tiers(ledger, policy, cmd):
+    setup(ledger)
+    with write(ledger) as source:
+        for member, points in enumerate((100, 100, 90, 80, 80, 80, 70), 1):
+            score(source, policy.scope, member, member, points)
+        assert seal_tiers(source, policy, 7) == "sealed"
+    return prepare(ledger, cmd, policy.scope)
+
+
 def tier_payout(root, opts, db):
     rule = TierRule(10, 21, 1, 3, expected=7, tiers=3, budget=6)
     request = "tier-three"
@@ -336,12 +387,7 @@ def tier_payout(root, opts, db):
                   SELECT 10, n::text FROM generate_series(1,7) AS t(n)""")
     with isolated_server(*sys.argv[3:]) as cmd:
         for ledger, policy in ((path, rule), (alternate_path, replace(rule, tiers=2))):
-            setup(ledger)
-            with write(ledger) as source:
-                for member, points in enumerate((100, 100, 90, 80, 80, 80, 70), 1):
-                    score(source, policy.scope, member, member, points)
-                assert seal_tiers(source, policy, 7) == "sealed"
-            proposal = prepare(ledger, cmd, policy.scope)
+            proposal = prepare_tiers(ledger, policy, cmd)
             assert approve(ledger, proposal, request, "operator") == "approved"
             with refused("not published"):
                 pay_round(ledger, db, policy.scope, request)
@@ -459,6 +505,7 @@ def verify(port, data, password):
         filtered_payout(data.parent, opts, db)
         arrival_payout(data.parent, opts, db)
         tier_payout(data.parent, opts, db)
+        graded_payout(data.parent, opts, db)
 
 
 if __name__ == "__main__":

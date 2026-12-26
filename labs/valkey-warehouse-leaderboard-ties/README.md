@@ -494,7 +494,7 @@ two confirmations: 1 release, 6 seats; rule switch blocked; cache-free retry OK
 
 ## 第三档多人并列，发完其中一人后进程退出，如何补发？
 
-**建议按原审批和个人流水恢复。** 适用全员参评、最多 100 人、最多 1000 笔正整数计分事件的封闭活动，允许逐人到账。此处档位只决定资格，奖励统一 100 分。要求整批同时可见或按不同档位发不同金额时，不直接用此方案。[选择入围规则](../../docs/scenarios/leaderboard-award-cutoff.md#tier-wallet)
+**建议按原审批和个人流水恢复。** 适用全员参评、最多 100 人、最多 1000 笔正整数计分事件的封闭活动，允许逐人到账。此处档位只决定资格，奖励统一 100 分。要求整批同时可见时不适用。不同档位发不同积分时见[各档计价](#graded-wallet)。[选择入围规则](../../docs/scenarios/leaderboard-award-cutoff.md#tier-wallet)
 
 1. 用 [TierRule](score_tiers.py) 设置七人、三档、预算六人。按[封榜流程](settlement.py)在 SQLite 写事务中记入连续流水，用可信末序号调用 `seal_tiers`。七人依次得 100、100、90、80、80、80、70 分。Redis 有序集合供 `prepare` 核对整榜，`approve` 保存独立审批号与完整决议。人数超预算时停止。
 2. 调用 `publish`。冻结键丢失时从封账记录重建，已存在但不一致则停发。审批未发布时钱包拒绝入账。发布后用[独立钱包](wallet.py)的 `pay_round` 读取 SQLite 回执，固定包含分档决议摘要的计划。恢复时无需 Redis 在线。
@@ -513,3 +513,33 @@ PASS tiers: 400 committed, changed plan blocked, resumed 200, replay 0, total 60
 ```
 
 本次未测试 Valkey 与积分库联调、第三方发放、跨机故障或真实封账认证。参考 [Redis 排序](https://redis.io/docs/latest/commands/zrange/)、[Redis 7.4.12 实现](https://raw.githubusercontent.com/redis/redis/7.4.12/src/t_zset.c)、[SQLite 事务](https://www.sqlite.org/lang_transaction.html) 和 [PostgreSQL 事务示例](https://www.postgresql.org/docs/17/tutorial-transactions.html)。
+
+<a id="graded-wallet"></a>
+
+## 前三档每人分别奖 300、200、100 分，怎样避免并列超支？
+
+**按不同分值确定档序，用实际人数核对总额。** 适用于同档每人都拿完整奖励、允许逐人到账的全员小榜。[判断活动口径](../../docs/scenarios/leaderboard-award-cutoff.md#graded-wallet)时，先排除固定人数、固定单价和每档平分奖池。
+
+| 分值 | 比赛名次 | 人数 | 每人奖励 | 小计 |
+| --- | --- | ---: | ---: | ---: |
+| 100 | 1 | 2 | 300 | 600 |
+| 90 | 3 | 1 | 200 | 200 |
+| 80 | 4 | 3 | 100 | 300 |
+
+1. 沿用[封榜和固定奖励流程](#tier-wallet)，把规则换为 [GradedRule](score_tiers.py)。示例用 `GradedRule(11, 21, 1, 3, expected=7, tiers=3, budget=6, points=(300, 200, 100), point_budget=1100)`。每档必须有一个正整数单价，按分值从高到低排列。第七人 70 分不入围。
+2. [seal_tiers](settlement.py) 将规则和计分结果一起封存。Redis 复核整榜，审批先验人数再验实际总积分。预算不足拒绝审批，不截掉同档会员。须走新审批流程解决预算差额，禁止覆盖已封存规则。
+3. 发布后 [pay_round](wallet.py) 固定审批身份与单价表。按会员唯一流水和余额在同一事务入账。中途退出后重新提交原期次与审批号，不能改用新单价。若账实不符先暂停核查。上限只约束本期，不预占跨活动共享资金。
+
+按[钱包依赖和环境](#points-wallet)准备非 root 环境，从仓库根运行：
+
+```sh
+sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis --wallet
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、Redis 7.4.12、PostgreSQL 17.8、psycopg 3.3.2。[graded_payout](verify_wallet.py) 核对七人余额和六笔流水。审批预算 1099 时不能发布。预算正好时，第三人提交后子进程退出。换成 250、240、120 分仍合计 1100，钱包拒绝切换。恢复原案后会员 1 至 7 余额依次为 300、300、200、100、100、100、0。
+
+```text
+PASS graded: 1099 blocked, 800 committed, equal-total swap refused, +300, replay 0
+```
+
+固定积分和其他规则回归通过。未验外部发奖、跨活动共用积分池或整批原子可见性。组件资料沿用[固定积分联调](#tier-wallet)。

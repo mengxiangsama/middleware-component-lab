@@ -8,6 +8,8 @@ from filtered import valid_id, valid_score
 
 @dataclass(frozen=True)
 class TierRule:
+    policy = "distinct-scores-v1"
+
     tenant: int
     activity: int
     period: int
@@ -36,12 +38,35 @@ class TierRule:
 
 
 @dataclass(frozen=True)
+class GradedRule(TierRule):
+    policy = "graded-scores-v1"
+    points: tuple[int, ...]
+    point_budget: int
+
+    def __post_init__(self):
+        super().__post_init__()
+        if (type(self.points) is not tuple or len(self.points) != self.tiers
+                or any(type(p) is not int or not 0 < p < 2**31 for p in self.points)
+                or type(self.point_budget) is not int or not 0 < self.point_budget < 2**63):
+            raise ValueError("invalid tier awards")
+
+    def amounts(self, places):
+        # Competition ranks skip after ties. Count distinct scores instead.
+        scores = sorted({row[2] for row in places}, reverse=True)
+        rates = dict(zip(scores, self.points))
+        result = {member: rates[score] for _, member, score, _ in places}
+        if sum(result.values()) > self.point_budget:
+            raise Rejected("over point budget")
+        return result
+
+
+@dataclass(frozen=True)
 class TierApproval:
     rule: TierRule
     scores: tuple  # All rows, including non-winners, in score and numeric ID order.
 
     def payload(self):
-        return json.dumps(["distinct-scores-v1", astuple(self)], separators=(",", ":"))
+        return json.dumps([self.rule.policy, astuple(self)], separators=(",", ":"))
 
     def refresh(self, cmd):
         return review(cmd, self.rule, self.scores)
@@ -60,6 +85,8 @@ class TierApproval:
             selected.append((seat, member, score, rank))
         if len(selected) > self.rule.budget:
             raise Rejected("over budget")
+        if isinstance(self.rule, GradedRule):
+            self.rule.amounts(selected)
         return tuple(selected)
 
 

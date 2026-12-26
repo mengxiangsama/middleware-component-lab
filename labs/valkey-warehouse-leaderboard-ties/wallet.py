@@ -1,4 +1,4 @@
-"""Resume fixed points from a published round. The wallet owns its ledger and balance."""
+"""Resume approved points from a published round. The wallet owns its ledger and balance."""
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -10,7 +10,7 @@ from psycopg.pq import TransactionStatus
 from arrival import ArrivalApproval, POLICY as ARRIVAL
 from award import Rejected, receipt
 from filtered import FilteredApproval
-from score_tiers import TierApproval
+from score_tiers import GradedRule, TierApproval
 from settlement import frozen
 
 
@@ -48,16 +48,22 @@ def released(path, scope, request):
         if not published:
             raise Rejected("not published")
         prizes = {member: (seat, rank, POINTS) for seat, member, _, rank in published[1]}
+        schedule = POINTS
         identity = approved.payload()
         if isinstance(approved, FilteredApproval):
             # Pin the whole decision without copying non-winners into the wallet.
             identity = "roster-v1:" + sha256(identity.encode()).hexdigest()
         elif isinstance(approved, TierApproval):
-            identity = "distinct-scores-v1:" + sha256(identity.encode()).hexdigest()
+            identity = approved.rule.policy + ":" + sha256(identity.encode()).hexdigest()
+            if isinstance(approved.rule, GradedRule):
+                schedule = approved.rule.points
+                amounts = approved.rule.amounts(published[1])
+                prizes = {member: (seat, rank, amounts[member])
+                          for seat, member, _, rank in published[1]}
         elif isinstance(approved, ArrivalApproval):
             # Retain the decision identity without copying the full roster into the wallet.
             identity = ARRIVAL + ":" + sha256(identity.encode()).hexdigest()
-        manifest = json.dumps([request, identity, POINTS], separators=(",", ":"))
+        manifest = json.dumps([request, identity, schedule], separators=(",", ":"))
         return manifest, prizes
 
 

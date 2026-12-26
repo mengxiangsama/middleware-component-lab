@@ -11,7 +11,7 @@ import sqlite3
 
 from award import Approval, MAX_CANDIDATES, Rejected, Rule, confirm, initialize, receipt
 from filtered import FilteredApproval, from_manifests, prepare_filtered, roster
-from score_tiers import TierApproval, TierRule
+from score_tiers import GradedRule, TierApproval, TierRule
 from arrival import POLICY as ARRIVAL, encode_arrival, from_journal
 
 
@@ -150,7 +150,7 @@ def seal(db, rule, through):
 def tier_policy(rule):
     if not isinstance(rule, TierRule):
         raise ValueError("tier rule required")
-    return json.dumps({"type": "distinct-scores-v1", "rule": astuple(rule)},
+    return json.dumps({"type": rule.policy, "rule": astuple(rule)},
                       separators=(",", ":"))
 
 
@@ -215,8 +215,14 @@ def frozen(db, scope):
     policy = json.loads(row[0])
     scores = tuple(tuple(pair) for pair in json.loads(row[2]))
     if isinstance(policy, dict):
-        if policy.get("type") == "distinct-scores-v1":
-            rule = TierRule(*policy["rule"])
+        if policy.get("type") in (TierRule.policy, GradedRule.policy):
+            fields = policy["rule"]
+            if policy["type"] == GradedRule.policy:
+                if len(fields) != 9 or not isinstance(fields[7], list):
+                    raise Rejected("invalid tier schedule")
+                rule = GradedRule(*fields[:7], tuple(fields[7]), fields[8])
+            else:
+                rule = TierRule(*fields)
             if (rule.scope != scope or tier_policy(rule) != row[0]
                     or len(scores) != rule.expected or not 1 <= row[1] <= MAX_EVENTS):
                 raise Rejected("invalid tier snapshot")

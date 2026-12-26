@@ -21535,5 +21535,37 @@
       "labs/valkey-warehouse-leaderboard-ties/wallet.py",
       "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
     ]
+  },
+  {
+    "question": "排行榜并列第一后第二档发多少积分，怎样防止超预算？",
+    "index_cues": [
+      "排行榜并列第一后第二档发多少积分"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
+  },
+  {
+    "question": "榜单奖励总分不变但每档积分改了，能接着发吗？",
+    "index_cues": [
+      "榜单奖励总分不变但每档积分改了"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/valkey-warehouse-leaderboard-ties/README.md",
+      "labs/valkey-warehouse-leaderboard-ties/score_tiers.py",
+      "labs/valkey-warehouse-leaderboard-ties/settlement.py",
+      "labs/valkey-warehouse-leaderboard-ties/wallet.py",
+      "labs/valkey-warehouse-leaderboard-ties/verify_wallet.py"
+    ]
   }
 ]
