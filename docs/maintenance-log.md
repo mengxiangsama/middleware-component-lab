@@ -9085,3 +9085,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.3。两次文件库重开后旧版 CNY 500、新版 600、待核 30，USD 20 单列。缺行、换码及重复键回滚，重试、同版冲突、租户和账户隔离回归通过。只复用合成明细，未联调 MySQL 或审批系统。
 - Skill 格式和链接、74 场景及 1998 条标注用例通过。演练按旧口径复算及分类缺行，抽查库存回填和同日退款。未安装或调用客户端。
 - 临时数据库及隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 06:00（北京时间，Mac）· 钱包复算前核对历史明细
+
+- 旧口径复算依赖输入固定，增加[等额换单与核对后改账验证](scenarios/wallet-event-codes.md#frozen)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6dfae746b511eb7e64d9e2bf2913382025909e04) · [命令和输出](../labs/mysql-wallet-event-codes/README.md#frozen)
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.3、Parquet。两轮均拦截等额换单、分类变化和错账户。另一连接提交 777 后本次仍读 500，下一次及重开均拒绝，恢复副本后读 500。原分类回归通过，未验上游封账或审批。
+- Skill 格式和链接、74 场景及 2000 条标注用例通过。演练等额换单和核对后改账，抽查库存回填和同日退款。未安装或调用客户端。
+- 临时数据库、Parquet 及隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
