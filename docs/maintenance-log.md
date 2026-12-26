@@ -8896,3 +8896,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、JUnit Console 1.12.2、Caffeine 3.3.1、H2 2.5.252。两次各 9 项通过，同版切换两个内存库，旧缓存全命中及部分命中都得到 6900、7200 分。回归争锁、回滚、撤价和失败重试。未验外部代次分配或灾备恢复。
 - Skill 格式与链接、72 场景及 1944 条标注用例通过。演练同版换库与补价时切库，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程退出，临时 JAR、编译产物与测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 08:30（北京时间，Mac）· 发货费用小数位不一致
+
+- [发货对账](scenarios/shipment-reconciliation-freshness.md#fee-decimal)原例只验同一契约。实际三位写两位读把 138.400 读成 1384.00，新增读取前双端契约校验。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d5074dd02744b47167c83abcaeba0bf711302492) · [命令与证据](../labs/avro-shipment-fee-decimal/README.md#fee-decimal)
+- macOS 26.5 arm64、OpenJDK 25、JUnit Console 1.12.2、Avro 1.12.2。两次各三项通过。拒绝精度和小数位变化、非人民币、空白单号及尾随字节，修正读回 138.40。仅真实编解码，未接消息系统、注册中心或账本。
+- Skill 格式与链接、72 场景及 1946 条标注用例通过。演练十倍差额与运费小数位变更，抽查库存回填及同日退款。未安装或调用客户端。
+- 进程退出，临时 JAR、编译产物与测试目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
