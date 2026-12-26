@@ -44,6 +44,25 @@ def verify(binary):
                 ("7", "card-image-psa10", "PSA10", 98765, utc)]
     check(stage_tag_rows(page, [graded, first, graded], CATALOG), ([], expected))
     check(stage_tag_rows(fetch(binary, items), [first, graded], CATALOG), ([], expected))
+    def strict(rows, tags):
+        return stage_tag_rows(rows, tags, CATALOG, require_final_number=True)
+
+    prefix = TITLE.rsplit(None, 1)[0]
+    for title in [prefix + " 266", prefix + " 02660", prefix, "0266", None, prefix + " ０２６６"]:
+        bad = (*graded[:2], title, *graded[3:])
+        if title == prefix + " 266":
+            check(stage_tag_rows(page, [first, bad], CATALOG), ([], expected))
+        check(strict(page, [first, bad]), ([("7", "title_number_mismatch")], []))
+    check(strict(page, [first, graded, raw]), ([("7", "tag_conflict")], []))
+    check(strict(page, [first, graded, graded]), ([], expected))
+    check(strict(fetch(binary, items), [graded, first]), ([], expected))
+    try:
+        stage_tag_rows(page, [first, graded], CATALOG, require_final_number="false")
+    except ValueError as exc:
+        check(str(exc), "expected boolean title policy")
+    else:
+        raise AssertionError("ambiguous policy")
+    print("CHECK 266 vs 0266: default=2 strict=0 invalid=6 corrected=2 replay=2")
     print("CHECK invalid=4 duplicate_event=blocked missing=blocked title_change=blocked variant_change=blocked")
     print("CHECK corrected=007:raw:12345,7:PSA10:98765 duplicate=same replay=same")
 

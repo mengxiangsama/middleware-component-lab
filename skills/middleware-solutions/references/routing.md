@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 球星卡卖家标题尾号和标签不同，高分仍挂价 | [末尾卡号核验](../../../docs/scenarios/card-grade-return.md#title-number) | 只用于末尾固定卡号的来源。自由标题仍按可信标签和目录核对。 |
 | 配送员抢重叠合单，或领取回复丢失 | [合单整批领取](../../../docs/scenarios/shipment-dispatch-radius.md#batch-claim) | 查业务领取回执。后台发货任务租约到期另查任务接管。 |
 | 按仓库周边距离找待合单运单、邻格漏单 | [配送半径](../../../docs/scenarios/shipment-dispatch-radius.md) | 已有收货坐标才算距离。确认发货地址版本另查地址快照。 |
 | 报价晚到不足一纳秒却命中、核价时间缺日期 | [订单核价原始时间](../../../docs/scenarios/order-price-reconciliation.md#raw-clock) | 先查转换前文本。合法的晚到修订保留原成交快照并分时点核对。 |

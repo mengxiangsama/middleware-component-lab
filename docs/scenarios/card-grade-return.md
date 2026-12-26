@@ -22,7 +22,7 @@
 
 **解决什么业务问题？** 卖家标题匹配出一张满分图像版 PSA 10。完整目录里另一内部 ID 的年季、系列、球员、文本编号、变体及评级都一样，异名标题只得 8.511 分。只查过线结果会误把前者当成唯一，影响后续同评级涨跌。
 
-**建议怎么使用？** 如果来源已有可信且唯一的卡片映射，直接核对映射。需要标题辅助时，在[成交状态和时间核验](#intake-contract)之后、生成行情入库明细之前调用 [RapidFuzz 目录校验](../../labs/rapidfuzz-card-catalog-gate/verify.py)。用同一完整版本检查结构化身份是否唯一，并要求该 ID 自己通过标题检查。变体或评级缺失、同身份两号、只有其他评级过线都不能自动挂价。仅有照片无法鉴真或自动评级。
+**建议怎么使用？** 若渠道约定标题末尾必须是卡号，先[核对原文尾号](#title-number)。如果来源已有可信且唯一的卡片映射，直接核对映射。需要标题辅助时，在[成交状态和时间核验](#intake-contract)之后、生成行情入库明细之前调用 [RapidFuzz 目录校验](../../labs/rapidfuzz-card-catalog-gate/verify.py)。用同一完整版本检查结构化身份是否唯一，并要求该 ID 自己通过标题检查。变体或评级缺失、同身份两号、只有其他评级过线都不能自动挂价。仅有照片无法鉴真或自动评级。
 
 - 整页交付时按同一来源的原文事件号关联可信标签。挂牌跳过，任一成交待核对就暂缓整页。核准目录后传入新快照重试。旧快照仍然保留歧义。重复写库另查[成交回执](#page-replay)。
 - [依赖、接入和证据](../../labs/rapidfuzz-card-catalog-gate/README.md#catalog-identity) · [低分冲突与借分断言](../../labs/rapidfuzz-card-catalog-gate/verify_identity.py) · [真实回环行情页](../../labs/rapidfuzz-card-catalog-gate/verify_page.py) · [运行脚本](../../labs/rapidfuzz-card-catalog-gate/verify.sh)。仓库根运行 `sh labs/rapidfuzz-card-catalog-gate/verify.sh --page`。
@@ -86,3 +86,15 @@ Go 拉取端在模型前核对 HTTP、完整 JSON、字符串金额、空币种�
 **不能按字段名猜。** 采集 Go 服务保留两份候选的原始值，但不更改商品成交价。先确认该记录的确为成交、商品金额不含运费，再按市场和成交号读取已核验、同币种的最终单笔运费，才计算含运费到手价。没有凭证就未知，免邮必须有实付零证据。挂牌、税费、合并订单运费分摊不混算。
 
 [接入与运行](../../labs/go-card-feed-intake/README.md#paid-freight) · [金额函数](../../labs/go-card-feed-intake/delivered.go) · [回环核对](../../labs/go-card-feed-intake/delivered_test.go)。合成成交商品价 125.00，候选 0 或 9.90 均不采信；实付 8.50 得 133.50，真实免邮得 125.00，挂牌无到手成交价。未验真实市场字段或结算账单。
+
+<a id="title-number"></a>
+
+## 标题写 266，标签是 0266，为什么还会自动挂价？
+
+**建议** 仅当渠道规定标题最后一个空白分隔字段必须是完整卡号时，启用 [stage_tag_rows 的 require_final_number](../../labs/rapidfuzz-card-catalog-gate/verify_page.py)。样本中两种编号对应不同卡，但标题相似度仍达 94.118。仅提高阈值无法表达编号必须相同的规则。
+
+Go 用回环 HTTP 取成交页。Python 按事件号核对独立标签行，检查原文尾号，再用 RapidFuzz 和完整目录匹配。自由标题渠道沿用默认策略，避免把末尾年份或评级当卡号。可信唯一来源映射可以直接使用。尾号相同也不能替代版本和评级核验。
+
+按[运行方法](../../labs/rapidfuzz-card-catalog-gate/README.md#title-number)执行 [回归](../../labs/rapidfuzz-card-catalog-gate/verify_tags.py)。遇到 title_number_mismatch 时保留旧榜、暂停该页，回查来源修正后重读。重复计算得到同样两条内存明细。并发落库仍需来源与事件号唯一约束、版本冲突处理及整批事务。
+
+2026-12-27，Go 1.24.2、RapidFuzz 3.14.7，本机合成成交页与标签联调。未验证真实卖家格式、数据库入账或排行榜发布。

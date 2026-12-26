@@ -21763,5 +21763,33 @@
       "labs/h3-shipment-neighborhood/dispatch.py",
       "labs/h3-shipment-neighborhood/verify_dispatch.py"
     ]
+  },
+  {
+    "question": "球星卡标题末尾266和标签0266不一致，能挂成交价吗？",
+    "index_cues": [
+      "球星卡标题末尾266和标签0266不一致"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
+  },
+  {
+    "question": "卡号丢前导零但标题高分，怎样暂缓整页成交？",
+    "index_cues": [
+      "卡号丢前导零但标题高分"
+    ],
+    "scenarios": [
+      "card-grade-return"
+    ],
+    "evidence": [
+      "labs/rapidfuzz-card-catalog-gate/README.md",
+      "labs/rapidfuzz-card-catalog-gate/verify_page.py",
+      "labs/rapidfuzz-card-catalog-gate/verify_tags.py"
+    ]
   }
 ]

@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 同一球员、系列和编号可能有基础版、图像版、裸卡和评级卡。标题满分可能同时命中三张卡。更隐蔽的是两条目录记录的所有身份字段都相同，一条因标题为异名只得 8.511 分，筛过 75 分后看起来只剩一个 ID。
 
-**建议怎么使用？** 在行情导入时用 RapidFuzz 整理候选。对必须核验卖家标题的渠道，只有完整目录中结构化身份唯一，且该 ID 本身过线，才自动关联。已有经核实的一对一来源映射时可直接按映射处理，省去标题校验和误拒风险。[同评级涨跌场景与替代方案](../../docs/scenarios/card-grade-return.md#catalog-identity)逐行交付评级时先[排查成交标签冲突](#tag-conflict)。
+**建议怎么使用？** 在行情导入时用 RapidFuzz 整理候选。对必须核验卖家标题的渠道，只有完整目录中结构化身份唯一，且该 ID 本身过线，才自动关联。已有经核实的一对一来源映射时可直接按映射处理，省去标题校验和误拒风险。[同评级涨跌场景与替代方案](../../docs/scenarios/card-grade-return.md#catalog-identity)固定尾号渠道另查[标题卡号](#title-number)。逐行交付评级时先[排查成交标签冲突](#tag-conflict)。
 
 <a id="catalog-identity"></a>
 
@@ -82,3 +82,25 @@ CHECK corrected=007:raw:12345,7:PSA10:98765 duplicate=same replay=same
 前两行用相反顺序复现旧字典覆盖。改正后 `007` 归裸卡，`7` 归 PSA10，金额单位为万分之一。未核验真实供应商、评级真伪、并发发布或写库。
 
 [官方示例](https://raw.githubusercontent.com/rapidfuzz/RapidFuzz/v3.14.7/README.md) · [候选](https://raw.githubusercontent.com/rapidfuzz/RapidFuzz/v3.14.7/src/rapidfuzz/process_py.py) · [词集评分](https://raw.githubusercontent.com/rapidfuzz/RapidFuzz/v3.14.7/src/rapidfuzz/fuzz_py.py) · [测试](https://raw.githubusercontent.com/rapidfuzz/RapidFuzz/v3.14.7/tests/test_process.py) · [Go 回环示例](https://raw.githubusercontent.com/golang/go/go1.24.2/src/net/http/httptest/example_test.go)
+
+<a id="title-number"></a>
+
+## 如何拦住高分标题里少了一位零的卡号？
+
+[同评级成交归属](../../docs/scenarios/card-grade-return.md#title-number)中，若渠道明确规定标题由描述、空白和末尾卡号组成，在[逐行核对](verify_page.py)入口使用渠道配置指定策略。保持编号为文本，禁止转整数或自动补零。
+
+```python
+issues, facts = stage_tag_rows(page, tag_rows, catalog, require_final_number=True)
+```
+
+默认策略接受可信标签配自由标题。本例标签为 0266，标题末尾改为 266 后仍得 94.118 分，超过 75 分门槛。开启核对后按空白切出最后一个字段，和标签卡号原文比较。没有描述、缺号、异号或全角替换都要复核。仅适用于卡号本身不含空白的约定，无法证明标题其余信息正确。不要在重试时自动关闭此开关。
+
+仓库根运行 `sh labs/rapidfuzz-card-catalog-gate/verify.sh --page`，需 Python、pip 与 Go。脚本安装隔离依赖，构建 Go 入口，运行[标签测试](verify_tags.py)等。也可在独立虚拟环境安装 requirements.txt 并按脚本分步执行。
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7、RapidFuzz 3.14.7、Go 1.24.2。分步构建后两轮回环测试均得到以下结果。两笔成交和一笔挂牌中，一笔成交尾号有误时不交付任何明细。六种异常标题被拦，修正后重读仍为两笔。另验目录 480 种排列、冲突标签和未知状态。未连接真实市场。
+
+```text
+CHECK 266 vs 0266: default=2 strict=0 invalid=6 corrected=2 replay=2
+```
+
+[RapidFuzz 示例](https://raw.githubusercontent.com/rapidfuzz/RapidFuzz/v3.14.7/README.md) · [相似度实现](https://raw.githubusercontent.com/rapidfuzz/RapidFuzz/v3.14.7/src/rapidfuzz/fuzz_py.py) · [Go HTTP](https://pkg.go.dev/net/http)

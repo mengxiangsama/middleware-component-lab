@@ -7,7 +7,7 @@ import subprocess
 import sys
 from threading import Thread
 
-from verify import CATALOG, FAMILY, TITLE, build_catalog, check, resolve
+from verify import CATALOG, FAMILY, TITLE, ListingIdentity, build_catalog, check, resolve
 
 
 def stage_sales(rows, verified, catalog):
@@ -29,8 +29,10 @@ def stage_sales(rows, verified, catalog):
     return (issues, []) if issues else ([], facts)
 
 
-def stage_tag_rows(rows, tag_rows, catalog):
+def stage_tag_rows(rows, tag_rows, catalog, *, require_final_number=False):
     """Accept a page-local sequence before any event-keyed dict can discard conflicts."""
+    if type(require_final_number) is not bool:
+        raise ValueError("expected boolean title policy")
     if isinstance(tag_rows, Mapping):
         raise ValueError("original tag rows required")
     rows = tuple(rows)
@@ -45,6 +47,14 @@ def stage_tag_rows(rows, tag_rows, catalog):
         if event in verified and verified[event] != value:
             return [(event, "tag_conflict")], []
         verified[event] = value
+    if require_final_number:
+        # Only for feeds that guarantee a final, whitespace-separated card number.
+        # Compare before fuzzy normalization so leading zeros remain significant.
+        for event, (family, title, _, _) in verified.items():
+            parts = title.rsplit(None, 1) if isinstance(title, str) else []
+            if (not isinstance(family, ListingIdentity) or len(parts) != 2
+                    or parts[-1] != family.number):
+                return [(event, "title_number_mismatch")], []
     return stage_sales(rows, verified, catalog)
 
 
