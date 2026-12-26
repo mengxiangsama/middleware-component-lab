@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 支付日报笔数与金额都相符，怀疑等额漏单重单 | [独立清单逐笔核对](../../../docs/scenarios/daily-sales-day-boundary.md#payment-manifest) | 核对唯一付款号、时刻、分及重复次数。仅串天先查时间解释。 |
 | 支付导出单量正确但合计少钱，或出现空日期 | [先查金额和时间缺值](../../../docs/scenarios/daily-sales-day-boundary.md#payment-null) | 先区分零分和未知金额。字段完整但串天再查来源时区。 |
 | 库存查询返回多条等待建议或一行多个秒数 | [重复限流头](../../../docs/scenarios/inventory-read-availability.md#ambiguous-retry) | 先查响应值数量与格式。单个合法日期中的逗号要保留。 |
 | 发货导出取消等待后旧线程仍写盘，新导出又开始 | [后台持有导出名额](../../../docs/scenarios/shipment-export-filter.md#export-worker) | 先区分生成中与已有文件下载。后者查固定版本续传。 |

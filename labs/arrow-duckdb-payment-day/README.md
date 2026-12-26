@@ -5,7 +5,7 @@
 **怎么使用？** 导出端用 PyArrow 把旧文件的 `timestamp("us")` 和新文件的 `timestamp("us", tz="UTC")` 明确区分。对账端在聚合前[检查必填值](#payment-null)，核对文件来源契约和类型。DuckDB 先分别解释时间，再合并，同一个时刻显式转为北京时间后取日期。
 
 1. 来源批准清单为每组文件声明格式。旧源声明「按北京时间写出的墙钟」才可用上海时区解释；单靠无时区类型无法辨认它到底是北京、UTC 还是当地时间。未知格式、同名异义或类型不符时拒绝出新版，回到导出者核对。校验与读取应针对同一份不可变文件，示例不模拟原地换文件。
-2. 拆成两路。先绑定已核验的文件，再在同一个 DuckDB 本地作业执行 [示例聚合](check.py)。只对旧文件调用 `timezone('Asia/Shanghai', paid_at)`，把北京时间墙钟解释成时刻；新文件已是时刻，不再解释一次。两路统一后才合并。示例四笔是互斥付款，真实两路有重叠时还需要按付款身份去重。
+2. 拆成两路。先绑定已核验的文件，再在同一个 DuckDB 本地作业执行 [示例聚合](check.py)。只对旧文件调用 `timezone('Asia/Shanghai', paid_at)`，把北京时间墙钟解释成时刻；新文件已是时刻，不再解释一次。两路统一后才合并。示例四笔是互斥付款，若两路本应互斥却出现重叠，用[独立清单核对](#payment-manifest)后再决定是否重导。
 3. 后续按 `CAST(timezone('Asia/Shanghai', instant) AS DATE)` 归日，同时核对笔数和金额，不能仅比较全期金额。长期更简单的方案是统一产出有明确时刻语义的数据契约，并保留适配旧文件的只读过程。
 
 ```sql
@@ -53,3 +53,24 @@ reissued: 2 payments / 1700 cents in both zones; explicit zero preserved
 2026-12-26，macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。旧查询实测 12 月 22 日两笔 700 分。修复后空金额、空时间、字符串和浮点金额均被拦截，第 65537 行空金额也未漏过。补齐 1000 分后 UTC 和洛杉矶会话均得到两笔 1700 分。另验显式零分加 1000 分仍为两笔。未验证交易真实性、漏行、并发发布或对象存储。
 
 [DuckDB 聚合与空值](https://duckdb.org/docs/1.5/sql/functions/aggregates.html) · [Arrow 分批读取示例](https://arrow.apache.org/docs/python/generated/pyarrow.parquet.ParquetFile.html) · [26.0.1 实现](https://raw.githubusercontent.com/apache/arrow/apache-arrow-26.0.1/python/pyarrow/parquet/core.py)
+
+<a id="payment-manifest"></a>
+
+## 两笔合计 1000 分，如何发现两行其实是同一笔？
+
+**建议在合并后、按日汇总前核对独立账本。** 适用于一个商户、一个币种、同一封账范围且每个支付号只应出现一次的非空批次。仅需处理时区且来源已经逐笔核准时，沿用 `fixed` 可省去临时表和两次差集计算。[方案选择](../../docs/scenarios/daily-sales-day-boundary.md#payment-manifest)
+
+1. 在 [check.py](check.py) 调用 `reconciled(local, utc, manifest)`。前两份沿用页首格式，第三份由独立来源提供 UTC 时刻、Int64 分和字符串 `ref`。三份都要封存，使用明确的单文件路径。付款号区分大小写和前导零，只允许 ASCII 字母、数字、下划线及连字符。清单不得从被核对文件反推。
+2. PyArrow 预检三份文件。DuckDB 在独立连接内保留合并明细和清单，拒绝空清单与重复或不合规的清单编号。双向 `EXCEPT ALL` 按三列比较，保留重复次数。缺一多一也可能是同号改了时间或金额，需查原始记录。只有两侧差异都为空才从已核对的临时表汇总。
+3. 失败保留上次已发布结果，查明差异并重新获取同一批次，整批重算后替换。不能直接按号去重掩盖漏单。示例只返回结果，不执行换表。零交易日需要独立封账证明，不能靠空文件确认。
+
+使用页首依赖，在仓库根运行 `sh labs/arrow-duckdb-payment-day/verify.sh`，核对[末两行断言](verify_manifest.py)。
+
+```text
+same 2/1000: missing=1 extra=1; extra replay, time and amount drift blocked
+reissued 01 and 1: 2026-12-22 2/1000 twice; invalid ledgers blocked
+```
+
+2026-12-26，macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。两轮及独立脚本均通过。实际写读临时 Parquet，等额漏重、额外重放、偏一秒、差一分均被拒。更正后两次重算一致。清单为独立测试输入，未验证上游可信性、幂等发布或读取期间换档。
+
+[DuckDB 1.5 差集示例](https://duckdb.org/docs/1.5/sql/query_syntax/setops.html) · [集合运算实现](https://raw.githubusercontent.com/duckdb/duckdb/v1.5.0/src/execution/physical_plan/plan_set_operation.cpp)

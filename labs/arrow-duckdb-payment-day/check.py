@@ -18,11 +18,13 @@ def write(path, kind, values):
         schema=schema), path)
 
 
-def approved(path, contract):
+def approved(path, contract, *, require_ref=False):
     types = {"shanghai_wall": LOCAL, "utc_instant": UTC}
     if contract not in types:
         raise ValueError("unknown timestamp contract")
     required = {"paid_at": types[contract], "cents": pa.int64()}
+    if require_ref:
+        required["ref"] = pa.string()
     with pq.ParquetFile(path) as source:
         schema = source.schema_arrow
         for name, expected in required.items():
@@ -45,13 +47,45 @@ def aggregate(db, inner, parameters):
         """, parameters).fetchall()
 
 
-def fixed(db, local, utc):
-    return aggregate(db, """
-        SELECT timezone('Asia/Shanghai', paid_at) AS instant, cents
+def payment_rows(local, utc, *, require_ref=False):
+    fields = "ref, " if require_ref else ""
+    return f"""
+        SELECT {fields}timezone('Asia/Shanghai', paid_at) AS instant, cents
         FROM read_parquet(?)
         UNION ALL
-        SELECT paid_at AS instant, cents FROM read_parquet(?)
-    """, [approved(local, "shanghai_wall"), approved(utc, "utc_instant")])
+        SELECT {fields}paid_at AS instant, cents FROM read_parquet(?)
+    """, [approved(local, "shanghai_wall", require_ref=require_ref),
+          approved(utc, "utc_instant", require_ref=require_ref)]
+
+
+def fixed(db, local, utc):
+    return aggregate(db, *payment_rows(local, utc))
+
+
+def reconciled(local, utc, manifest):
+    """Compare one nonempty sealed batch to an independent UTC ledger."""
+    sql, paths = payment_rows(local, utc, require_ref=True)
+    ledger = approved(manifest, "utc_instant", require_ref=True)
+    with duckdb.connect(":memory:") as db:
+        db.execute("CREATE TEMP TABLE actual AS " + sql, paths)
+        db.execute("""
+            CREATE TEMP TABLE expected AS
+            SELECT ref, paid_at AS instant, cents FROM read_parquet(?)
+        """, [ledger])
+        total, distinct_ids, invalid = db.execute("""
+            SELECT count(*), count(DISTINCT ref),
+                   count(*) FILTER (WHERE NOT regexp_full_match(ref, '[A-Za-z0-9_-]+'))
+            FROM expected
+        """).fetchone()
+        if not total or distinct_ids != total or invalid:
+            raise ValueError("invalid ledger")
+        missing, extra = db.execute("""
+            SELECT (SELECT count(*) FROM (FROM expected EXCEPT ALL FROM actual)),
+                   (SELECT count(*) FROM (FROM actual EXCEPT ALL FROM expected))
+        """).fetchone()
+        if missing or extra:
+            raise ValueError(f"missing={missing} extra={extra}")
+        return aggregate(db, "SELECT instant, cents FROM actual", [])
 
 
 def verify(root):

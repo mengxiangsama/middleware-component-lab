@@ -21475,5 +21475,33 @@
       "labs/arrow-duckdb-payment-day/check.py",
       "labs/arrow-duckdb-payment-day/verify_contract.py"
     ]
+  },
+  {
+    "question": "支付日报漏一笔又重一笔，总额和笔数都对怎么查？",
+    "index_cues": [
+      "支付日报漏一笔又重一笔"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py",
+      "labs/arrow-duckdb-payment-day/verify_manifest.py"
+    ]
+  },
+  {
+    "question": "新旧支付文件合并后怎样发现同额错单？",
+    "index_cues": [
+      "新旧支付文件合并后怎样发现同额错单"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py",
+      "labs/arrow-duckdb-payment-day/verify_manifest.py"
+    ]
   }
 ]

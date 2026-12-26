@@ -159,6 +159,14 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 
 ## 支付日报笔数正确但实收少了，空金额可以填零吗？
 
-除非来源明确给出零分，否则暂停发布。DuckDB 的 `count(*)` 计入空金额那行，`sum(cents)` 会跳过它。缺付款时间也不能拿导出日代替。对已封存且互不重叠的两份 Parquet，在[按来源归日](#parquet-split-timestamp)前由 [PyArrow 分批检查](../../labs/arrow-duckdb-payment-day/check.py)金额和付款时间。代价是多读两列。若来源少了一整笔，仍需独立清单对账。
+除非来源明确给出零分，否则暂停发布。DuckDB 的 `count(*)` 计入空金额那行，`sum(cents)` 会跳过它。缺付款时间也不能拿导出日代替。对已封存且互不重叠的两份 Parquet，在[按来源归日](#parquet-split-timestamp)前由 [PyArrow 分批检查](../../labs/arrow-duckdb-payment-day/check.py)金额和付款时间。代价是多读两列。若来源少了一整笔，仍需[独立清单对账](#payment-manifest)。
 
 2026-12-26，PyArrow 26.0.1 与 DuckDB 1.5.0 实测，旧查询把一笔 700 分加一笔未知金额报为两笔 700 分。新流程拒绝该批，源端补齐后两个会话时区都得到两笔 1700 分。替换日报要按[重算流程](#payment-rebuild)另行控制发布。[命令及输出](../../labs/arrow-duckdb-payment-day/README.md#payment-null) · [失败与恢复断言](../../labs/arrow-duckdb-payment-day/verify_contract.py)
+
+<a id="payment-manifest"></a>
+
+## 支付日报漏一笔又重一笔，总额和笔数都对怎么查？
+
+如果支付号 01 和 1 各收 500 分，文件却把 01 写了两次，日报仍会显示两笔 1000 分。建议聚合前用独立封账明细逐笔验收。按[来源解释时间](#parquet-split-timestamp)，再对照付款号、时刻、整数分及出现次数。只做[字段检查](#payment-null)无法发现整行丢失。没有独立来源时只能排查重复，无法据此证明齐全。
+
+在汇总任务调用 [reconciled](../../labs/arrow-duckdb-payment-day/check.py)，有差异就停发并重取完整批次。2026-12-26，PyArrow 26.0.1 和 DuckDB 1.5.0 实测等额替换报缺一多一，补发后连续两次通过。仅验已封存的非空本地文件，未验真实渠道或并发发布。[运行和结果](../../labs/arrow-duckdb-payment-day/README.md#payment-manifest) · [清单断言](../../labs/arrow-duckdb-payment-day/verify_manifest.py)
