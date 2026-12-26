@@ -1,6 +1,6 @@
 # H3 按六边形网格归组仓库配送点
 
-要查全半径内运单，先看[一圈漏单与全量筛选](#complete-radius)。只需要局部候选时，可以先按 H3 网格给收货坐标分桶，再取仓库所在格及周边网格中的订单作为合单候选。配送规则有距离上限时，对候选逐单计算球面距离，保留符合范围的收货点。
+从候选进入领取时看[重叠合单竞争](#batch-claim)。要查全半径内运单，先看[一圈漏单与全量筛选](#complete-radius)。只需要局部候选时，可以先按 H3 网格给收货坐标分桶，再取仓库所在格及周边网格中的订单作为合单候选。配送规则有距离上限时，对候选逐单计算球面距离，保留符合范围的收货点。
 
 | 组件 | 在项目里的用法 |
 | --- | --- |
@@ -71,3 +71,29 @@ invalid batches=8 rejected; corrected retry=A
 ```
 
 未接真实订单、地图和派单系统。[H3 Python 4.5.1 实现](https://raw.githubusercontent.com/uber/h3-py/v4.5.1/src/h3/api/basic_int/__init__.py)
+
+<a id="batch-claim"></a>
+
+## 合单被抢或领取响应丢失时怎样恢复？
+
+[派单服务](../../docs/scenarios/shipment-dispatch-radius.md#batch-claim)用 [dispatch.py](dispatch.py) 中的 SCHEMA 初始化空库。示例限单仓，固定仓库坐标和 0.65 公里半径。pending 保存运单、坐标、版本与领取请求号。receipt 保存请求号、配送员和排序后的运单版本清单，成功后保持不变。不要复用运单号或请求号。
+
+每个请求独立打开连接，设置 isolation_level=None、timeout=4 和 PRAGMA foreign_keys=ON。先用 candidates 查询，用户确认后再用 claim 开短事务。BEGIN IMMEDIATE 期间不等待用户或调用外部接口。锁忙时退避限次重试，提交结果不明时重新连接，原样重试。请求号冲突交人工核查，不能自动换号掩盖冲突。
+
+从仓库根在独立虚拟环境运行[竞争脚本](verify_dispatch.py)，无需独立数据库服务。
+
+```sh
+python3 -m pip install -r labs/h3-shipment-neighborhood/requirements.txt
+python3 -B labs/h3-shipment-neighborhood/verify_dispatch.py
+```
+
+A 和 B 各选自己的单及公共单 Z。Z 距仓库约 645 米。双方读完后同时开始领取，先成功的一方拿走两单，另一方已写的第一单回滚。重新连接重放胜方请求。再变更剩余单版本，旧版和夹带远点的请求均失败。刷新后成功领走剩余一单，远点仍未分配。
+
+```text
+overlap: 1 winner, 2 assigned, losing batch rolled back; reopened replay
+changed request, stale version and far point rejected; refreshed=1; receipts=2
+```
+
+2026-12-27，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、H3 Python 4.5.1、Core 4.5.0。两轮独立运行并另做 20 次临时库竞争，核对归属、回执数和外键。重开连接验证重放，未注入网络故障、断电或跨机竞争。
+
+[SQLite 事务](https://sqlite.org/lang_transaction.html) · [上游锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test) · [Python 连接](https://docs.python.org/3.13/library/sqlite3.html)

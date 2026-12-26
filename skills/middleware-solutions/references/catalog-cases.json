@@ -21735,5 +21735,33 @@
       "labs/h3-shipment-neighborhood/shipment_cells.py",
       "labs/h3-shipment-neighborhood/verify.py"
     ]
+  },
+  {
+    "question": "两名配送员抢到重叠合单，怎样让失败的一批全部退回？",
+    "index_cues": [
+      "两名配送员抢到重叠合单"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch.py",
+      "labs/h3-shipment-neighborhood/verify_dispatch.py"
+    ]
+  },
+  {
+    "question": "合单领取回复丢失，怎样避免重派？",
+    "index_cues": [
+      "合单领取回复丢失"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch.py",
+      "labs/h3-shipment-neighborhood/verify_dispatch.py"
+    ]
   }
 ]
