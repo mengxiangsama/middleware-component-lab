@@ -8980,3 +8980,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。两轮联调与独立脚本通过。删除冻结键后从封账恢复，提交 400 分后进程退出，拒绝改档，原案只补 200 分，重试零新增。原固定席位、并列、名册及先达规则回归通过。未验各档不同金额或外部发奖。
 - Skill 格式与链接、72 场景和 1968 条标注用例通过。演练部分到账与改档重试，抽查库存回填及同日退款。未安装或调用客户端。
 - 临时服务已停止，已清理源码、JAR、二进制、驱动及测试库。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 18:00（北京时间，Mac）· 并列获奖按档计分和预算核对
+
+- 既有每人固定奖励无法表达各档单价。新增[分档积分](scenarios/leaderboard-award-cutoff.md#graded-wallet)并把单价和总额上限纳入审批。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ebb833d1e8209579dccc4e4d80705e53707366ea) · [核对命令与证据](../labs/valkey-warehouse-leaderboard-ties/README.md#graded-wallet)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。两轮及独立脚本通过。1099 分预算拒发，1100 分预算下已付 800 后退出，同总额换价被拒，原案补足 300，重试零新增。含固定积分和原规则回归，未验共用积分池及外部发放。
+- Skill 格式与链接、72 场景和 1970 条标注用例通过。演练并列第一和同总额改价，抽查库存回填和同日退款。未安装或调用客户端。
+- 回环实例已停止，源码、JAR、驱动、二进制及测试库已清理。Docker 未能核查，未使用。检出待推送核实后清理。
