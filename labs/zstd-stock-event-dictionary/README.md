@@ -19,7 +19,7 @@ zstd -d -D stock-v1.dict -c event.json.zst > decoded.json
 cmp event.json decoded.json
 ```
 
-从仓库根目录自动复验，需 Python 3 与 zstd CLI（实测 1.5.7）：
+从仓库根目录自动复验，需 Python 3.11+、SQLite 3.37+ 与 zstd CLI（实测 1.5.7）：
 
 ```sh
 python3 -B labs/zstd-stock-event-dictionary/verify.py
@@ -35,3 +35,22 @@ python3 -B labs/zstd-stock-event-dictionary/verify.py
 两种方案都逐条解压并核对原始字节；无字典或给错版本都失败，新旧帧分别用对应版本可读。Debian 13 x86_64、CPython 3.12.16；数据是合成样本，不代表生产压缩率或吞吐。本例不连接消息中间件；现有的 [流式压缩 CSV](../zstd-warehouse-csv-export/README.md)整份归档使用无字典方案，两种模式适用场景不同。
 
 参考：[Zstandard 官方小数据示例](https://github.com/facebook/zstd#the-case-for-small-data-compression) · [官方命令行文档](https://github.com/facebook/zstd/blob/v1.5.7/programs/zstd.1.md) · [官方字典压缩示例](https://github.com/facebook/zstd/blob/v1.5.7/examples/dictionary_compression.c)
+
+<a id="dictionary-replay"></a>
+## 找回旧字典后，补放消息会让下架商品恢复可售吗？
+
+[库存看板](../../docs/scenarios/stock-display-out-of-order.md#dictionary-replay)按仓库和 SKU 持久保存上架标记、数量和业务版本。适用于可信、大小受控、每条消息一个完整 JSON 快照的小型本地读库。只为降低传输量才需要字典，普通未压缩事件仍要检查业务版本。
+
+1. 用 [DDL 和 apply_frame](replay.py) 建表并接到消费入口。先从权威源初始化，缺行返回 NEED_BASELINE，不能从任意迟到消息建档。下架后也保留该行。
+2. 传空闲的默认 sqlite3 连接、可信标签到字典文件的映射、消息字典标签和帧。使用示例格式第 4 版，增加 listed 和 stockRevision。字典标签只决定如何解码。缺字典或解码失败时保留原消息，核对版本并补齐字典后重试。解析异常也不得当成零库存。
+3. BEGIN IMMEDIATE 后对同仓同 SKU 比较 stockRevision。旧版忽略，同版同值重复，同版异值停止并核查权威记录。更新同时写状态和数量。写锁忙时有界退避再试，提交后才确认消息。缺帧时要另做回源核对，不能用展示值扣库存。
+
+从仓库根运行 `python3 -B labs/zstd-stock-event-dictionary/verify.py`。2026-12-26，macOS 26.5 arm64、Python 3.13.7、zstd 1.5.7 和 SQLite 3.50.4。两次运行 [轮换测试](verify.py) 均通过，同时回归 48 条留出样本。
+
+```text
+reopen: v1/41 stale, v2/42 off, conflict blocked, busy retry v1/43 listed=1 qty=2, X unchanged
+```
+
+W 仓原为第 40 版 4 件。缺字典、错字典均未改写。第 42 版下架后重开文件，补放第 41 版的 5 件仍为下架、数量 0，同版异值也被拒绝。另一连接遇到 SQLITE_BUSY，释放锁后用旧字典重试第 43 版，才恢复上架 2 件。X 仓同 SKU 仍为 8 件。未验真实分发、消息确认、持续补扫和跨机恢复。
+
+[命令说明](https://raw.githubusercontent.com/facebook/zstd/v1.5.7/programs/zstd.1.md) · [字典解压示例](https://raw.githubusercontent.com/facebook/zstd/v1.5.7/examples/dictionary_decompression.c) · [SQLite 写事务](https://www.sqlite.org/lang_transaction.html)

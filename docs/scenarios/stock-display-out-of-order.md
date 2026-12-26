@@ -136,3 +136,10 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention
 不要重放扣减。已有 Memcached 且能接受短时旧值时，在展示层收到 `cas NOT_FOUND` 后，回源取已包含本次扣减的完整数量，调用 [refill](../../labs/memcached-cas-stock/verify.py)。`add` 返回 `NOT_STORED` 就重新读键。再次缺失时限次回源，仍失败显示未知，不能用零代替。
 
 2026-12-25，Memcached 1.6.46 双连接实测，先写 8 时迟到的 9 无法覆盖，反过来先写 9 时更新的 8 也无法纠正。[构建命令](../../labs/memcached-cas-stock/build-and-verify.sh) · [两种顺序与恢复证据](../../labs/memcached-cas-stock/README.md#refill-race)。数量来自固定输入，未接 MySQL。下架后不能接受旧值时，敏感读直接查主库。异步展示需要防乱序时比较上面的 MySQL Outbox + Redis Lua 方案，承担事件投递与版本管理成本。
+
+<a id="dictionary-replay"></a>
+## 库存消息缺字典，找回字典后还能补放吗？
+
+本地看板接收每仓每 SKU 的完整快照时，按消息指定的 Zstandard 字典解码，再由 SQLite 比较库存版本。下架也保留版本。旧字典可以承载更新的库存，不能拿字典编号排序。没有权威基线时暂停展示并回源，库存增减量不能直接跳过中间版本。
+
+[接入、命令和证据](../../labs/zstd-stock-event-dictionary/README.md#dictionary-replay) · [消费入口](../../labs/zstd-stock-event-dictionary/replay.py) · [字典轮换与争写](../../labs/zstd-stock-event-dictionary/verify.py)。2026-12-26，Zstandard 1.5.7 与 SQLite 3.50.4 本地文件联调，未接消息队列或 Redis。共享页面缓存仍按本页主库与 Redis 方案选型。

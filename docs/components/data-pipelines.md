@@ -325,7 +325,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 发货 CSV 可以经 Go 流式写成 `.csv.zst`，接收方再边解压边解析，核对发送端提供的记录数和原始字节摘要。运行 [Zstandard + Go 仓库 CSV](../../labs/zstd-warehouse-csv-export/README.md)，观察文件大小、带换行字段的记录数，以及截断或清单不符时的错误。 [klauspost/compress Zstandard](https://pkg.go.dev/github.com/klauspost/compress@v1.20.5/zstd)
 
-每条事件独立发送时可试共享字典，记得把字典下发的大小和旧版本保留算进去。[库存事件字典](../../labs/zstd-stock-event-dictionary/README.md)对照普通压缩、正确字典和不匹配的字典。
+每条事件独立发送时可试共享字典，记得把字典下发的大小和旧版本保留算进去。[库存事件字典](../../labs/zstd-stock-event-dictionary/README.md)对照普通压缩、正确字典和不匹配的字典。 [字典补齐后重放库存](../scenarios/stock-display-out-of-order.md#dictionary-replay)按业务版本防止重新上架。
 
 ### 核对拼接压缩帧的边界
 

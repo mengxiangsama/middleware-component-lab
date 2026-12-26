@@ -1,10 +1,15 @@
 """Train on historical synthetic events, then compress only a disjoint holdout."""
+from contextlib import closing
 import json
+import sqlite3
+
 from pathlib import Path
 import random
 import subprocess
 import tempfile
 import unittest
+
+from replay import DDL, apply_frame
 
 
 def zstd(*args, data=None, check=True):
@@ -41,6 +46,56 @@ def train(root, label, seed, dict_id):
 
 
 class StockDictionaryTest(unittest.TestCase):
+    def test_dictionary_rotation_does_not_order_inventory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            v1 = train(root, "history-v1", 11, 49011)
+            v2 = train(root, "history-v2", 12, 49012)
+            paths = {"v2": v2}
+            database = root / "display.db"
+
+            def frame(dictionary, rev, listed, qty):
+                row = json.loads(event(40000 + rev, random.Random(40)))
+                row.update(inventoryEventVersion=4, merchantWarehouseCode="W", merchantProductSku="A",
+                           stockRevision=rev, listed=listed, newAvailableQuantity=qty)
+                return zstd("-3", "-D", dictionary, "-c", data=json.dumps(row).encode()).stdout
+
+            def state(db):
+                return db.execute("SELECT revision, listed, quantity FROM display ORDER BY warehouse").fetchall()
+
+            late = frame(v1, 41, True, 5)
+            off = frame(v2, 42, False, 0)
+            newer = frame(v1, 43, True, 2)
+            with closing(sqlite3.connect(database)) as db:
+                db.execute(DDL)
+                self.assertEqual(apply_frame(db, paths, "v2", off), "NEED_BASELINE")
+                self.assertEqual(state(db), [])
+                with db:
+                    db.executemany("INSERT INTO display VALUES (?,?,?,?,?)",
+                                   [("W", "A", 40, 1, 4), ("X", "A", 7, 1, 8)])
+                self.assertEqual(apply_frame(db, paths, "v1", late), "NEED_DICTIONARY")
+                self.assertEqual(apply_frame(db, paths, "v2", late), "DECODE_FAILED")
+                self.assertEqual(state(db), [(40, 1, 4), (7, 1, 8)])
+                self.assertEqual(apply_frame(db, paths, "v2", off), "UPDATED")
+
+            paths["v1"] = v1
+            with closing(sqlite3.connect(database)) as db:
+                self.assertEqual(apply_frame(db, paths, "v1", late), "STALE")
+                self.assertEqual(apply_frame(db, paths, "v2", off), "DUPLICATE")
+                self.assertEqual(apply_frame(db, paths, "v1", frame(v1, 42, True, 6)), "CONFLICT")
+                self.assertEqual(state(db), [(42, 0, 0), (7, 1, 8)])
+                with closing(sqlite3.connect(database, timeout=0)) as worker:
+                    db.execute("BEGIN IMMEDIATE")
+                    with self.assertRaises(sqlite3.OperationalError) as busy:
+                        apply_frame(worker, paths, "v1", newer)
+                    self.assertEqual(busy.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+                    self.assertFalse(worker.in_transaction)
+                    self.assertEqual(state(db), [(42, 0, 0), (7, 1, 8)])
+                    db.rollback()
+                    self.assertEqual(apply_frame(worker, paths, "v1", newer), "UPDATED")
+                self.assertEqual(state(db), [(43, 1, 2), (7, 1, 8)])
+                print("reopen: v1/41 stale, v2/42 off, conflict blocked, busy retry v1/43 listed=1 qty=2, X unchanged")
+
     def test_holdout_frames_require_matching_dictionary(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)

@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 库存事件缺字典后重放、旧字典发送新库存 | [本地库存展示](../../../docs/scenarios/stock-display-out-of-order.md#dictionary-replay) | 区分解压字典、事件格式和库存先后。结算占用另查权威库存。 |
 | 运费事件升级后能读但金额变十倍 | [发货对账金额契约](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-decimal) | 先核对 Avro 实际写入和读取的小数位。已收到 CSV 时查原文校验。 |
 | 商城列表换库后复用旧价格或补价时切库 | [同版换库](../../../docs/scenarios/catalog-sku-price-publication.md#price-generation) | 先查库代次和缓存键。结算仍需按交易规则重新核价。 |
 | 类目移到同名专区，原商品仍在相同叶子 | [复核已挂商品](../../../docs/scenarios/catalog-category-approval.md#same-label-move) | 对比完整编号链。只处理尚未确认的推荐时看祖先规则版本。 |
