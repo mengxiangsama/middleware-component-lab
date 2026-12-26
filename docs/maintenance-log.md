@@ -8924,3 +8924,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。原报价回归和两次双连接联调通过。AB 占锁时 CB 遇忙，重试因 B 已用而回滚 C，重开后仅一单，原号仍返回 1029 分。未验动态过期、支付和跨库核销。
 - Skill 格式与链接、72 场景及 1952 条标注用例通过。演练第二券失败和原号重试，抽查库存回填及同日退款。未安装或调用客户端。
 - 进程已退出，独立 Go 缓存、报价文件和临时数据库已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-26 10:30（北京时间，Mac）· 离线退货价库映射满后重发
+
+- 原回档实验未覆盖导入时容量耗尽。新增[映射满后恢复计价](scenarios/catalog-sku-price-publication.md#map-full)，核对失败包无残留、旧版可读且不能替新版计价。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d21e82d06614f2d6ca2d8a8816424f7b38fc6d96) · [命令与输出](../labs/lmdb-warehouse-price-generation/README.md#map-full)
+- macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。两次写到 v695 报 MDB_MAP_FULL，v694 完整。排空事务扩至 4 MiB，重发、重复投递和重开核价通过。含快照、竞争、缺指针与回档回归。未验多进程扩容、磁盘耗尽和掉电。
+- Skill 格式、链接及 72 场景、1954 条标注用例通过。演练映射满退货及扩容重发，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，已清理临时价库、编译产物和 LMDB 源码副本。Docker 未能核查，未使用。独立检出待推送核实后清理。
