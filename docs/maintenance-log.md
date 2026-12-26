@@ -8973,3 +8973,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。两轮联调与脚本均通过，汇总仍为两笔 1000 分时查到缺一多一。额外重放、时间和金额变动均拦截，重发后两次一致。含缺值与跨日回归。未验真实渠道清单及并发发布。
 - Skill 格式、链接、72 场景与 1966 条标注用例通过。演练等额漏重与错单，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，隔离依赖和 Parquet 已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-26 16:30（北京时间，Mac）· 排行榜第三档部分到账后续发
+
+- 既有分档只验资格。接通封榜、审批、发布及[每人固定积分发放](scenarios/leaderboard-award-cutoff.md#tier-wallet)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cbe636f2dc8c6436b2b1626e44968a089c3e005a) · [命令与证据](../labs/valkey-warehouse-leaderboard-ties/README.md#tier-wallet)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8、psycopg 3.3.2。两轮联调与独立脚本通过。删除冻结键后从封账恢复，提交 400 分后进程退出，拒绝改档，原案只补 200 分，重试零新增。原固定席位、并列、名册及先达规则回归通过。未验各档不同金额或外部发奖。
+- Skill 格式与链接、72 场景和 1968 条标注用例通过。演练部分到账与改档重试，抽查库存回填及同日退款。未安装或调用客户端。
+- 临时服务已停止，已清理源码、JAR、二进制、驱动及测试库。Docker 未能核查，未使用。检出待远端确认后清理。
