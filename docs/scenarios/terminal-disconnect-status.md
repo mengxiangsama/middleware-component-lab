@@ -51,3 +51,13 @@ python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
 2026-12-24 使用 Mosquitto 2.0.22、Paho MQTT 2.1.0 实测。[原遗嘱测试](../../labs/mosquitto-warehouse-last-will/verify.py)验证正常断开和异常断开。[快照对照](../../labs/mosquitto-warehouse-last-will/snapshot.py)中，非保留遗嘱导致新订阅读到 online，保留遗嘱后读到 offline-unexpected，正常停机读到 maintenance。仅覆盖单节点运行期间的连接关闭和新订阅，未验证持久化恢复和跨连接乱序。
 
 [依赖](../../labs/mosquitto-warehouse-last-will/requirements.txt) · [命令、版本、输出和官方资料](../../labs/mosquitto-warehouse-last-will/README.md#late-monitor)
+
+<a id="restart"></a>
+
+## 消息服务重启后扫码枪还没连回来，大屏怎么已经显示在线？
+
+**先显示未知，核实当前连接后再恢复可用。** 保留消息可以跨重启恢复，原连接的遗嘱未必替换了旧 online。只做历史展示时标明最后上报时间即可。派工需要更及时的判断时，在监控重连后主动探活，代价是额外往返和终端改造。终端只能单向上报时可等下一次可信心跳，期间暂停派工。
+
+监控重新订阅后为每台设备生成限时请求，终端在独立主题回送请求号。只接受当前窗口的匹配回复一次，过期、重复和历史回复不刷新状态。当前探活不能保证派工时仍在线。多个连接交接还要[核对代次](#overlap)。
+
+[重启与核实代码](../../labs/mosquitto-warehouse-last-will/restart.py) · [配置、命令与结果](../../labs/mosquitto-warehouse-last-will/README.md#restart)。2026-12-27，Mosquitto 2.0.22、Paho 2.1.0。两次回环测试均从磁盘恢复旧 online，当前回复才确认在线。未接真实扫码枪或调度系统。

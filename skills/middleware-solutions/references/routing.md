@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 仓库终端在 MQTT 重启后仍显示在线、探活回复迟到 | [重启后的在线核实](../../../docs/scenarios/terminal-disconnect-status.md#restart) | 区分持久快照与本轮探活。只发生终端短断时另看会话恢复。 |
 | 扫码坏消息阻塞报表、同键异单 | [扫码异常隔离](../../../docs/scenarios/shipment-scan-admission.md#scan-quarantine) | 消费端保存原文后确认。隔离库不可写时保留重投，设备入口校验另查。 |
 | 扫码发布成功未清待发、报表入库后未 ACK | [扫码重发与重投](../../../docs/scenarios/shipment-scan-admission.md#scan-relay) | 分开检查本地待发、流消息和报表唯一键。设备首次上报另查收件。 |
 | 扫码回执重传、同票复扫、待发写失败 | [来源事件号与持久收件](../../../docs/scenarios/shipment-scan-admission.md#scan-replay) | 区分设备重投与新的扫码动作。外部投递确认另查发货 Outbox。 |

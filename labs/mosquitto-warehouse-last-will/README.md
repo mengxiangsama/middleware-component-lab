@@ -137,3 +137,26 @@ expired-session early-will=1 retained=offline reconnect-before-delay=1 session-p
 2026-12-25，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 和 Paho MQTT 2.1.0，两次独立回环联调通过。时间从主动关闭 TCP 前起算，只断言先后关系。实验依赖该版本的到期日志文本。生产重连应退避，重新登记遗嘱，按代次去重并用新上线结束旧告警。未验证业务订阅重建、告警系统、断网探测耗时和 broker 重启。
 
 [官方会话清理实现](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.0.22/src/session_expiry.c) · [到期测试](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.0.22/test/broker/07-will-delay-session-expiry.py) · [MQTT 手册](https://github.com/eclipse-mosquitto/mosquitto/blob/v2.0.22/man/mqtt.7.xml)
+
+<a id="restart"></a>
+
+## 服务重启后，如何核实仓库终端现在还在线？
+
+[终端监控](../../docs/scenarios/terminal-disconnect-status.md#restart)用于派工前，先把从磁盘恢复的 online 标为未知。沿用 [snapshot.py](snapshot.py) 的新订阅观察器，在 [restart.py](restart.py) 的 exercise 中接入监控和扫码枪。仓库根目录使用独立 Python 环境和支持持久化的本机 Mosquitto。
+
+```sh
+python3 -m pip install -r labs/mosquitto-warehouse-last-will/requirements.txt
+python3 -B labs/mosquitto-warehouse-last-will/restart.py "$(command -v mosquitto)"
+```
+
+1. 启用 persistence，指定独立的 persistence_location，关闭周期保存。扫码枪带保留遗嘱上线，保留发布 online 并等 PUBACK。向本次子进程发 SIGUSR1，等数据库文件出现后在设备仍连接时终止该进程（SIGKILL）。用同一数据目录在新回环端口重启。此时没有设备连接，新订阅却收到 retain 标志为真的 online。
+2. 监控在 warehouse/terminals/scanner-7 下订阅 reply。终端重连订阅 probe 后，监控以 QoS 1 发非保留的随机请求号，终端原样回送到 reply。classify 在 10 秒窗口内核对主题、非保留标志和请求号，匹配时清空待确认号。迟到的上轮回复不能确认，重复响应不续期。超时保留未知，退避后换新号再试。维护通知优先，取消待确认号。示例最后核对实时维护消息。
+3. 生产按设备串行更新状态，监控断线后清空旧窗口，限制并发探活数量。示例仅用匿名回环端口，实际需限制探活和回复主题的写入者，随机号只用于关联。未验身份授权、集群切换、定时重试或维护与探活竞争。
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两次独立运行末行一致。过期分支用同一条真实响应传入已过期的截止值，未等待网络超时。
+
+```text
+restart retained=online before=unknown old=ignored expired=ignored fresh=online duplicate=ignored stop=maintenance
+```
+
+[持久化配置](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/man/mosquitto.conf.5.xml) · [存盘实现](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/persist_write.c) · [保留消息测试](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/test/broker/04-retain-check-source-persist.py) · [信号说明](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/man/mosquitto.8.xml)

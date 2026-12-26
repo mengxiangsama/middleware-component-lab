@@ -21903,5 +21903,33 @@
       "labs/jsonschema-shipment-timestamp/relay.py",
       "labs/jsonschema-shipment-timestamp/verify_relay.py"
     ]
+  },
+  {
+    "question": "MQTT 重启后扫码枪没重连却显示在线，如何核实？",
+    "index_cues": [
+      "扫码枪没重连却显示在线"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/snapshot.py",
+      "labs/mosquitto-warehouse-last-will/restart.py"
+    ]
+  },
+  {
+    "question": "仓库终端旧探活回复迟到，能更新在线状态吗？",
+    "index_cues": [
+      "仓库终端旧探活回复迟到"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/snapshot.py",
+      "labs/mosquitto-warehouse-last-will/restart.py"
+    ]
   }
 ]
