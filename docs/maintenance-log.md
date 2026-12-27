@@ -9274,3 +9274,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。三次切库验证文字、小数、空值和重复余额均被拒绝，切回后恢复 0、9、4。导出游标和版本回归通过。未测多发布者或界面告警。
 - Skill 格式、链接、75 场景及 2052 条标注用例通过。演练异常数量与重复余额，抽查发货下载和同日退款。未安装或调用客户端。
 - 进程已退出，临时数据库、符号链接及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 04:00（北京时间，Mac）· 零分退件验收单防重
+
+- 同一仓储编号加尾空格曾让另一申请再次记件。对不允许首尾空白的编号增加[入口检查](scenarios/partial-refund-budget.md#receipt-padding)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e25ab58b61b519b8cd9ceacaa8d57317ddebaacf) · [命令和输出](../labs/h2-refund-pending-line/README.md#receipt-padding)
+- macOS 26.5 arm64、Corretto 21.0.5、H2 2.3.232。三次验证四类空白拒绝、精确复用唯一冲突、待验及重开对账。基线和共享付款回归通过。仓储和渠道决定为测试输入，未验证外部凭据真伪。
+- Skill 格式、链接、75 场景及 2054 条标注用例通过。演练尾空格与跨申请复用，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，临时库、JAR、编译产物及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
