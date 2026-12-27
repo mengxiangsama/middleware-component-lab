@@ -9141,3 +9141,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、Logback 1.5.38、SLF4J 2.0.17、Python 3.13.7。两次实测每次轮转两次，活动文件一条、归档两条，与普通文件逐条一致。文本和 JSON 回归通过，未验采集重放、窗口淘汰或崩溃恢复。
 - Skill 格式和链接、74 场景及 2014 条标注用例通过。演练发货缺行和归档合并，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，临时 JSONL、归档和 JAR 已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 14:00（北京时间，Mac）· 券包清空导致重复加载
+
+- 既有 Python 页面实验未覆盖同步监听重入，新增[券包客户端](scenarios/coupon-wallet-expiry.md#client-stop)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cae651e2596ad99ae7ada8ea5ef775e3991f2641) · [命令和输出](../labs/mysql-coupon-wallet-expiry/README.md#client-stop)
+- macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22。两轮真实回环 HTTP，各 10 次请求。两次清空均拦住重复加载，自动重读一次后暂停，手动恢复 53、52，切页取消旧请求，历史只显示 40。503 不自动重试。预设响应，未接真实界面或 MySQL。
+- Skill 格式和链接、74 场景及 2016 条标注用例通过。演练空列表重复加载和切页取消，抽查库存回填和同日退款。未安装或调用 Skill 客户端。
+- 测试进程和回环服务已退出，临时脚本和依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
