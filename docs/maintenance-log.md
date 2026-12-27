@@ -9183,3 +9183,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。同一 XLSX 的 A3 普通模式为 None，只读为 000099。两轮均拒收异号、公式、同号和数字零，清除后重交为三行四件。隐藏、筛选和原六项回归通过。未测真实供应商文件、Excel 界面或写库。
 - Skill 格式和链接、74 场景及 2026 条标注用例通过。演练合并区下行异号和公式，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，内存文件释放，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 19:30（北京时间，Mac）· 门店接单上限刷新停滞
+
+- 仍连接时刷新循环可能已停止，加入[本地快照有效期](scenarios/store-order-limit-reload.md#snapshot-age)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bcfd8a2fcc0fec29951d72661b319ba2ed4cf3bc) · [命令和输出](../labs/zookeeper-order-limit-watch/README.md#snapshot-age)
+- macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7 单节点双会话，两轮均验证过期停接、另一端重读可接 4、迟到结果被拒、重新核验后两端接 1 拒 2。断线、旧编辑和回执重启回归通过。未验跨主机或订单提交。
+- Skill 格式和链接、74 场景及 2028 条标注用例通过。演练刷新卡住和发布迟到，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，发行包、临时数据和编译产物已清理。Docker 未能核查，未使用。检出待推送核实后清理。
