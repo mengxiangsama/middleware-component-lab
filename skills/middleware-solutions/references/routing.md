@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货日志轮转后订单缺行 | [活动文件与归档](../../../docs/scenarios/shipment-async-log-state.md#window) | 先按事件查完整窗口。单行内状态矛盾查快照，是否已交运查业务凭据。 |
 | 发货 JSON 日志正文、参数与结构化状态不一致 | [落盘字段对照](../../../docs/scenarios/shipment-async-log-state.md#json-file) | 订单号正确时查参数快照。订单号丢失另查 MDC，真实交运状态另查业务记录。 |
 | 面单启用验码前已有待领任务、工位验码中换版 | [领取前复验](../../../docs/scenarios/shipment-label-download.md#qr-claim) | READY 仍可核对库内字节，CLAIMED 先查设备作业。未入队看下载验码。 |
 | 面单摘要正确但码印错、PDF 验码后换版 | [下载验码再入队](../../../docs/scenarios/shipment-label-download.md#qr-queue) | 先区分文件自身错码和签发变更。已交付设备的结果另查作业。 |

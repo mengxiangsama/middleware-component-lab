@@ -21,3 +21,13 @@
 在[异步输出示例](../../labs/logback-async-key-values/Verify.java)中启用 formattedMessage，按 mdc.order 找到同一笔订单，比较 arguments、kvpList 中的 status 和正文。若原文件正确而查询结果错误，再核对采集映射和重复投递。历史错行不要按当前订单状态回填，先找对应业务版本的事实记录。
 
 运行 [verify.sh](../../labs/logback-async-key-values/verify.sh)。[配置、命令与逐字段结果](../../labs/logback-async-key-values/README.md#json-file)。2026-12-27，OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38，两次落盘均复现只修字段仍有错参。未接远程采集或真实发货。
+
+<a id="window"></a>
+
+## 发货日志轮转后只剩最后一条，异步队列丢了吗？
+
+先在同一实例上保留稳定的文件快照。若用下例的固定窗口，按 history.2、history.1、active 从旧到新读，按订单号过滤，再按事件标识和业务版本对账。只查活动文件会漏掉已改名的行。时间分片或集中采集的项目应按实际分区和采集位置查，不能套用这个编号顺序。
+
+[后台写入示例](../../labs/logback-async-key-values/Verify.java)把同一批 O42 日志同时写到普通文件和轮转文件。[运行脚本](../../labs/logback-async-key-values/verify.sh)核对当前一条、归档两条，三条与普通文件逐行一致。[配置和证据](../../labs/logback-async-key-values/README.md#window)来自 2026-12-27 的 Logback 1.5.38 本机实验。
+
+归档齐全但检索缺行时查采集端是否跟踪改名后的文件，再按缺失事件重投并用事件 ID 去重。同一订单可多次改状态，不能按订单号去重。窗口已过期时回查业务记录，不能因为少一行就重新发货。未验证采集器或断电恢复。

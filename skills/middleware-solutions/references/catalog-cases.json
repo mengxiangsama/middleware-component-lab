@@ -22155,5 +22155,33 @@
       "labs/logback-async-key-values/Verify.java",
       "labs/logback-async-key-values/verify.sh"
     ]
+  },
+  {
+    "question": "发货日志轮转后只剩最后一条，是异步队列丢了吗？",
+    "index_cues": [
+      "发货日志轮转后只剩最后一条"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/Verify.java",
+      "labs/logback-async-key-values/verify.sh"
+    ]
+  },
+  {
+    "question": "按订单查发货日志如何合并归档和当前文件？",
+    "index_cues": [
+      "发货日志如何合并归档和当前文件"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/Verify.java",
+      "labs/logback-async-key-values/verify.sh"
+    ]
   }
 ]

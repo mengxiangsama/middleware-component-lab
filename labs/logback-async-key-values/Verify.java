@@ -5,6 +5,13 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.FileAppender;
 import ch.qos.logback.classic.encoder.JsonEncoder;
+import ch.qos.logback.core.rolling.FixedWindowRollingPolicy;
+import ch.qos.logback.core.rolling.RollingFileAppender;
+import ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy;
+import ch.qos.logback.core.util.Duration;
+import ch.qos.logback.core.util.FileSize;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -31,7 +38,9 @@ class Verify {
 
         final FileAppender<ILoggingEvent> file = new FileAppender<>();
 
-        Gate(LoggerContext context, String output) {
+        final RollingFileAppender<ILoggingEvent> rolling = new RollingFileAppender<>();
+
+        Gate(LoggerContext context, String output) throws java.io.IOException {
             setContext(context);
             setName("test-downstream");
             layout = new PatternLayout();
@@ -39,18 +48,46 @@ class Verify {
             layout.setPattern("%msg | %kvp | %X{order}");
             layout.start();
 
+            file.setContext(context);
+            file.setName("shipment-json");
+            file.setFile(output);
+            file.setEncoder(encoder(context));
+            file.start();
+            expect(file.isStarted(), true);
+
+            // A new, private directory prevents rotation of pre-existing archives.
+            Path dir = Files.createDirectory(Path.of(output + ".window"));
+            rolling.setContext(context);
+            rolling.setName("shipment-window");
+            rolling.setFile(dir.resolve("active.jsonl").toString());
+            rolling.setEncoder(encoder(context));
+            var window = new FixedWindowRollingPolicy();
+            window.setContext(context);
+            window.setParent(rolling);
+            window.setFileNamePattern(dir.resolve("history.%i.jsonl").toString());
+            window.setMinIndex(1);
+            window.setMaxIndex(2);
+            window.start();
+            rolling.setRollingPolicy(window);
+            var size = new SizeBasedTriggeringPolicy<ILoggingEvent>();
+            size.setContext(context);
+            // Force a check before every write, even within the same millisecond.
+            size.setCheckIncrement(Duration.buildByMilliseconds(0));
+            size.setMaxFileSize(new FileSize(1));
+            size.start();
+            rolling.setTriggeringPolicy(size);
+            rolling.start();
+            expect(rolling.isStarted(), true);
+        }
+
+        private static JsonEncoder encoder(LoggerContext context) {
             var encoder = new JsonEncoder();
             encoder.setContext(context);
             encoder.setWithFormattedMessage(true);
             encoder.setWithArguments(true);
             encoder.setWithKVPList(true);
             encoder.start();
-            file.setContext(context);
-            file.setName("shipment-json");
-            file.setFile(output);
-            file.setEncoder(encoder);
-            file.start();
-            expect(file.isStarted(), true);
+            return encoder;
         }
 
         @Override protected void append(ILoggingEvent event) {
@@ -62,6 +99,7 @@ class Verify {
                 }
                 lines.add(layout.doLayout(event));
                 file.doAppend(event);
+                rolling.doAppend(event);
             } catch (Exception e) {
                 failure.set(e);
             } finally {
@@ -71,6 +109,7 @@ class Verify {
 
         @Override public void stop() {
             super.stop();
+            rolling.stop();
             file.stop();
             layout.stop();
         }

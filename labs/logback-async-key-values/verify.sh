@@ -41,4 +41,16 @@ for row, (name, argument, status) in zip(events, checks):
     if any(row.get(key) != value for key, value in expected.items()):
         raise SystemExit("unexpected JSON fields for " + name)
     print(f"JSON {name}: formatted=PENDING argument={argument} status={status} order=O42")
+
+from pathlib import Path
+
+window = Path(sys.argv[1] + ".window")
+names = ["history.2.jsonl", "history.1.jsonl", "active.jsonl"]
+if sorted(p.name for p in window.iterdir()) != sorted(names):
+    raise SystemExit("unexpected archive set")
+for name, original in zip(names, events):
+    rows = (window / name).read_text(encoding="utf-8").splitlines()
+    if len(rows) != 1 or json.loads(rows[0]) != original:
+        raise SystemExit("missing, repeated or changed event in " + name)
+print("O42 active=1 archived=2 total=3 order=unsafe,field-only,safe")
 PY

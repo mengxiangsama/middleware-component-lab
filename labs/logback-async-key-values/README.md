@@ -47,7 +47,7 @@ safe PENDING | status="PENDING" | O42
 sh labs/logback-async-key-values/verify.sh
 ```
 
-2026-12-27，macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7，两次运行末三行一致。
+2026-12-27，macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7，两次运行的字段输出一致。
 
 ```text
 JSON unsafe: formatted=PENDING argument=SHIPPED status=SHIPPED order=O42
@@ -55,6 +55,24 @@ JSON field-only: formatted=PENDING argument=SHIPPED status=PENDING order=O42
 JSON safe: formatted=PENDING argument=PENDING status=PENDING order=O42
 ```
 
-第二条中，文本布局的正文和状态一致，但 arguments 仍引用改动后的值。第三条才同时固定两处。三个订单编号都保留 O42。闸门只为控制复现时序，实际调用在已确认的业务结果上取值即可。重试可能产生多条日志，不能据此累计发货次数。没有验证文件轮转、断电恢复、采集平台或其他 JSON 编码器。
+第二条中，文本布局的正文和状态一致，但 arguments 仍引用改动后的值。第三条才同时固定两处。三个订单编号都保留 O42。闸门只为控制复现时序，实际调用在已确认的业务结果上取值即可。重试可能产生多条日志，不能据此累计发货次数。文件轮转见下节。没有验证断电恢复、采集平台或其他 JSON 编码器。
 
 [JsonEncoder 实现](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-classic/src/main/java/ch/qos/logback/classic/encoder/JsonEncoder.java) · [官方编码测试](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-classic/src/test/java/ch/qos/logback/classic/encoder/JsonEncoderTest.java) · [SLF4J 事件构建接口](https://raw.githubusercontent.com/qos-ch/slf4j/v_2.0.17/slf4j-api/src/main/java/org/slf4j/spi/LoggingEventBuilder.java)
+
+<a id="window"></a>
+
+## 发货状态缺行时怎样核对轮转前后的记录？
+
+[发货排查](../../docs/scenarios/shipment-async-log-state.md#window)若只读活动文件，会把已经归档的两条日志误判为丢失。先保留同一批输入的单文件基准，只在隔离实验中双写。
+
+沿用上节依赖和命令。运行 `sh labs/logback-async-key-values/verify.sh`。[Verify.java](Verify.java) 在异步下游为 RollingFileAppender 单独配置相同的 JsonEncoder，FixedWindowRollingPolicy 只留编号 1 和 2，SizeBasedTriggeringPolicy 在写入前检查已有长度。实验设 1 字节和零检查间隔，让第二、三次写入各触发一次轮转，避免依赖等待时间。生产按容量和保留期选策略，勿照搬该阈值。
+
+[verify.sh](verify.sh) 等关闭后核对目录恰有三个文件，每个必须只有一行，解析后的 JSON 对象必须与基准对应行完全一致。最早的 unsafe 被移到 history.2.jsonl，field-only 在 history.1.jsonl，safe 在 active.jsonl。再轮转可能淘汰最旧文件。这里用三种不同模板区分输入，真实重试需要稳定事件标识。
+
+2026-12-27，macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7，两次末行均为
+
+    O42 active=1 archived=2 total=3 order=unsafe,field-only,safe
+
+只验证单进程正常关闭、两次轮转和字段保真。未测多进程共写、采集重放、窗口淘汰或崩溃恢复。
+
+[轮转实现](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/main/java/ch/qos/logback/core/rolling/RollingFileAppender.java) · [大小检查](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/main/java/ch/qos/logback/core/rolling/SizeBasedTriggeringPolicy.java) · [固定窗口](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/main/java/ch/qos/logback/core/rolling/FixedWindowRollingPolicy.java) · [官方测试](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/test/java/ch/qos/logback/core/rolling/SizeBasedRollingTest.java)

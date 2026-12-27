@@ -18,7 +18,7 @@ Go 报价服务面对反复超时时，可给 JSON 输出 Core 加上 `NewSample
 
 发货应用需要把普通运行日志交给后台线程时，可用 `AsyncAppender` 包装写文件或采集端的 appender。低于剩余容量阈值时可丢弃低级别日志，队列填满后是否阻塞调用线程由 `neverBlock` 决定。运行 [Logback 异步日志过载](../../labs/logback-async-overload/README.md)，在可控的慢下游验证 INFO 丢弃、WARN 入队及下游恢复后的顺序。[Logback AsyncAppender](https://logback.qos.ch/manual/appenders-async-sift.html#AsyncAppender)
 
-[发货异步日志状态快照](../scenarios/shipment-async-log-state.md)：同一条正文与结构化状态可能因可变对象而不一致。在业务线程取不可变字段，保留正常异步输出。若索引结果仍错，先比对[JSON 文件的正文、参数和状态](../scenarios/shipment-async-log-state.md#json-file)。
+[发货异步日志状态快照](../scenarios/shipment-async-log-state.md)：同一条正文与结构化状态可能因可变对象而不一致。在业务线程取不可变字段，保留正常异步输出。轮转后少行先查[归档和当前文件](../scenarios/shipment-async-log-state.md#window)。若索引结果仍错，先比对[JSON 文件的正文、参数和状态](../scenarios/shipment-async-log-state.md#json-file)。
 
 ## Python 日志队列
 
