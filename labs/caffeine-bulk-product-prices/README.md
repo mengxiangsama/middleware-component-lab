@@ -49,7 +49,7 @@ JUnit 在 JDBC 查询成功返回时记录参数集合，并断言本次总共�
 
 - **发布端**维护一条 `price_head(id=1, generation, revision)` 和按 SKU 唯一的 `product_price(sku, cents)`。先更新版本行拿锁，再改价格，两者同一事务提交或回滚。所有会影响公开结果的写入都走这个入口。示例用[测试夹具的 open 和 stage](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java)建表与发布。测试的固定加价只用于制造两版数据，重复提交会再次加价，不能用作业务幂等发布接口。
 - **列表服务**每个公开目录复用一个 [PublishedPricePage](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java)。传入返回新连接的工厂，连接默认读已提交数据。单页最多输入 100 项，返回映射按 SKU 去重。列表按自己的原顺序取回结果，重复 SKU 共用价格。价格键还需隔离不同店铺、币种、渠道和访问范围，本例都固定。
-- **读请求**先读当前已提交版本，即使缓存全部命中也检查。Caffeine 的 `getAll` 复用该版已有结果。缺项由 `loadAll` 用新 JDBC 事务在 READ COMMITTED 下 `SELECT ... FOR UPDATE` 锁定版本行，确认没切版，再用一条带参数的 `IN` 查缺项，提交后返回给缓存。只给缓存键加版本而不复核回源版本，仍可能把新价填到旧键。
+- **读请求**先读当前已提交版本，即使缓存全部命中也检查。Caffeine 的 `getAll` 复用该版已有结果。缺项由 `loadAll` 用新 JDBC 事务在 READ COMMITTED 下 `SELECT ... FOR UPDATE` 锁定版本行，确认没切版，再用一条[保留请求编号的参数化查询](#price-key)查缺项，提交后返回给缓存。只给缓存键加版本而不复核回源版本，仍可能把新价填到旧键。
 - **切版与失败**若锁到新版本，丢弃本次整页，连命中的 SKU 一起重读一次。再变则抛 `RevisionChanged`，让页面稍后刷新。版本行丢失或 SQL 失败时不返回部分价格，不把故障记作撤价。应先恢复可信数据，回档后不能复用旧的代次与版号组合。已读到完整旧版的在途请求可以结束，跨页快照和结算另作处理。
 
 ```java
@@ -100,3 +100,28 @@ cutover v1 full A=6900 B=7200
 部分命中时在锁定前切库，全命中对照在读版本前切库。再次读取只开一次查版本的连接。未测试外部代次服务、路由故障、备份恢复或多实例收敛。
 
 [Caffeine 批量读取](https://raw.githubusercontent.com/ben-manes/caffeine/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/LoadingCache.java) · [H2 锁说明](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/main/org/h2/res/help.csv) · [H2 事务测试](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/test/org/h2/test/db/TestTransaction.java)
+
+<a id="price-key"></a>
+## 同一页 A 有价格，b 却消失了，能按未上架处理吗？
+
+[商城列表](../../docs/scenarios/catalog-sku-price-publication.md#price-key)已缓存 A，数据库按忽略大小写的列匹配 b 并返回 B。旧版只拿库内编号构造键，实测请求 A、b 只得到 A=4900 分。单看 SQL 能查到 B，不能断定 b 没有报价。
+
+在 [PublishedPricePage.prices](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) 内，把缺失编号绑定到 VALUES，再关联价格表。一条明细查询保留每个请求与回行的对应关系。即使同时传 B 和 b，也能定位拼写不一致的那一对。此时抛出 SQLException，加载器回滚，不向缓存交付本批结果。暂停展示该页，核对目录中的规范编号后重查。版本冲突仍按原逻辑整页重读一次。数据库和缓存比较规则已统一时，普通 IN 查询更简单。
+
+2026-12-28，macOS 26.5 arm64、Corretto 21.0.5、Caffeine 3.3.1、H2 2.5.252。用 javac --release 17 和 JUnit Console 1.12.2 连跑三次，每次 10 项成功。可用上方 Maven 命令复现；也可把三个对应 JAR 分别命名为 caffeine.jar、h2.jar、junit.jar（Console Standalone），放入独立目录并把 d 指向该目录的绝对路径。在模块根目录执行：
+
+~~~sh
+out=$(mktemp -d)
+javac --release 17 -cp "$d/*" -d "$out" $(find src -name '*.java')
+java -jar "$d/junit.jar" execute --class-path "$out:$d/h2.jar:$d/caffeine.jar" --scan-class-path
+~~~
+
+[databaseAliasCannotSilentlyDropARequestedPrice](src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java) 在 H2 中将 SKU 改为 VARCHAR_IGNORECASE。A、b 部分命中和 B、b 同批均拒绝，纠正后重新查库，重复读结果一致。真正不存在的 UNKNOWN 仍无映射。输出如下。
+
+~~~text
+alias rejected; corrected A=4900 B=5200; replay stable; unknown absent
+~~~
+
+仅验证单进程版本化加载器。未测试 MySQL 排序规则、别名服务、执行计划或大表开销。文首普通批量示例仍要求精确键一致。
+
+[Caffeine 批量契约](https://raw.githubusercontent.com/ben-manes/caffeine/v3.3.1/caffeine/src/main/java/com/github/benmanes/caffeine/cache/CacheLoader.java) · [H2 忽略大小写比较](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/main/org/h2/value/ValueVarcharIgnoreCase.java) · [H2 字符列测试](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/test/org/h2/test/scripts/datatypes/varchar.sql)

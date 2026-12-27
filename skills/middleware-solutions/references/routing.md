@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 商品列表小写 SKU 在库里有价，批查却漏价 | [批量查价键核对](../../../docs/scenarios/catalog-sku-price-publication.md#price-key) | 先核对请求拼写和库内比较规则，另查撤价与发布版本。 |
 | 双券核销已返回金额，重开库却没有订单 | [建单事务模式](../../../docs/scenarios/coupon-scoped-threshold.md#checkout-mode) | 先查事务是否提交。只有预览金额变化时查优惠范围和叠券顺序。 |
 | 发货预览成功却缺运费、负运费或误报包邮 | [单笔预览金额](../../../docs/scenarios/carrier-create-unknown.md#preview-cents) | 多承运商竞价或两仓合计查[结算询价](../../../docs/scenarios/carrier-quote-deadline.md)，创建运单状态未知另查原单。 |
 | 海外首付批次因回拨提前收款或漏收早付 | [首付封批时刻](../../../docs/scenarios/first-payment-cohort.md#payment-fold) | 先核对原始偏移和批次，再按北京日统计。支付日报退款归属另查日报。 |

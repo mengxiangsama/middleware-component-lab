@@ -94,7 +94,8 @@ class PublishedPricePageTest {
 
     private long details() throws SQLException {
         return scalar("SELECT SUM(EXECUTION_COUNT) FROM INFORMATION_SCHEMA.QUERY_STATISTICS "
-                + "WHERE SQL_STATEMENT LIKE 'SELECT sku, cents FROM product_price WHERE sku IN (%'");
+                + "WHERE SQL_STATEMENT LIKE 'SELECT sku, cents FROM product_price WHERE sku IN (%' "
+                + "OR SQL_STATEMENT LIKE 'SELECT r.requested, p.sku, p.cents FROM product_price p %'");
     }
 
     @Test void oneMissQueryCanStillMixTwoCommittedReleases() throws SQLException {
@@ -199,6 +200,23 @@ class PublishedPricePageTest {
         }
         assertEquals(Map.of("A", OptionalInt.of(4900), "B", OptionalInt.of(5200)), page.read(pair).bySku());
         System.out.println("detail failure: no partial page, restored A=4900 B=5200");
+    }
+
+    @Test void databaseAliasCannotSilentlyDropARequestedPrice() throws SQLException {
+        try (var sql = writer.createStatement()) {
+            sql.execute("ALTER TABLE product_price ALTER COLUMN sku VARCHAR_IGNORECASE(32)");
+        }
+        assertEquals(OptionalInt.of(4900), page.read(List.of("A")).bySku().get("A"));
+        var error = assertThrows(SQLException.class, () -> page.read(List.of("A", "b")));
+        assertEquals("unexpected price key", error.getMessage());
+        assertThrows(SQLException.class, () -> page.read(List.of("B", "b")));
+        assertEquals(3, details());
+        var corrected = page.read(pair);
+        assertEquals(4, details());
+        assertEquals(Map.of("A", OptionalInt.of(4900), "B", OptionalInt.of(5200)), corrected.bySku());
+        assertEquals(corrected, page.read(pair));
+        assertFalse(page.read(List.of("UNKNOWN")).bySku().containsKey("UNKNOWN"));
+        System.out.println("alias rejected; corrected A=4900 B=5200; replay stable; unknown absent");
     }
 
     @Test void missingHeadStopsEvenAllHits() throws SQLException {

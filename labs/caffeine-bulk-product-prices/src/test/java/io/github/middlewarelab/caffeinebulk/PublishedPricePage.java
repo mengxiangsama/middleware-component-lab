@@ -106,8 +106,10 @@ final class PublishedPricePage {
 
     private static Map<Key, OptionalInt> prices(Connection db, Set<? extends Key> keys, Version version)
             throws SQLException {
-        String params = String.join(", ", Collections.nCopies(keys.size(), "?"));
-        String sql = "SELECT sku, cents FROM product_price WHERE sku IN (" + params + ")";
+        String params = String.join(", ", Collections.nCopies(keys.size(), "(CAST(? AS VARCHAR))"));
+        // Keep the requested spelling even when the database matches multiple aliases.
+        String sql = "SELECT r.requested, p.sku, p.cents FROM product_price p "
+                + "JOIN (VALUES " + params + ") r(requested) ON p.sku = r.requested";
         Map<Key, OptionalInt> prices = new HashMap<>();
         try (var query = db.prepareStatement(sql)) {
             int i = 1;
@@ -115,6 +117,8 @@ final class PublishedPricePage {
             try (var rows = query.executeQuery()) {
                 while (rows.next()) {
                     var key = new Key(version, rows.getString("sku"));
+                    if (!key.sku().equals(rows.getString("requested")))
+                        throw new SQLException("unexpected price key");
                     Integer cents = rows.getObject("cents", Integer.class);
                     prices.put(key, cents == null ? OptionalInt.empty() : OptionalInt.of(cents));
                 }

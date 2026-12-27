@@ -22861,5 +22861,33 @@
       "labs/go-decimal-invoice-discount/redeem.py",
       "labs/go-decimal-invoice-discount/verify_redeem.py"
     ]
+  },
+  {
+    "question": "商城列表小写SKU查得到却漏价怎么办？",
+    "index_cues": [
+      "商城列表小写SKU查得到却漏价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
+  },
+  {
+    "question": "商品批量查价同时传B和b只返回一个价格，是撤价吗？",
+    "index_cues": [
+      "商品批量查价同时传B和b"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/caffeine-bulk-product-prices/README.md",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java",
+      "labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java"
+    ]
   }
 ]

@@ -179,3 +179,10 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 单进程排空读写事务，确认空间预算再增大映射，重发完整批准包。若其他版本抢先生效，遵循[版本裁决](#offline-release)，拒绝低版，隔离同版异价。新读事务核对通过后再恢复计价。
 
 2026-12-26，LMDB 0.9.36 单进程实测，v695 失败时 v694 完整，扩容后 v695 生效一次，重开核准。未验磁盘写满。[构建命令与证据](../../labs/lmdb-warehouse-price-generation/README.md#map-full) · [容量断言](../../labs/lmdb-warehouse-price-generation/verify_capacity.c)
+
+<a id="price-key"></a>
+## 商城列表按小写 SKU 查得到记录，为什么缓存页却漏价？
+
+数据库可能忽略大小写，而 Java 缓存按字符串精确匹配。目录要求使用原始编号时，让批量查询同时返回请求编号和库内编号，逐对比较。不一致就拒绝整页，核对商品主数据后用正确编号重试。不能把错误当成撤价或免费。若业务允许别名，应先用权威映射统一编号，避免擅自转换大小写合并不同商品。
+
+[加载器](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) · [混合请求与恢复断言](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java) · [接入、命令和联测证据](../../labs/caffeine-bulk-product-prices/README.md#price-key)
