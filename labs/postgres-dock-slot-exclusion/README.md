@@ -721,3 +721,31 @@ PASS standby_no_overlap=23P01; active overlaps=0; incomplete receipts=0
 锁超时和故意拒写回执后原车仍在，原号并发重试只转正一次。另验 24 种登记顺序和锁等待跨过申请起点。将队列改成只查队首、按预约号排序、去掉版本判断、改用事务开始时间、去掉月台锁的五份独立副本，分别触发相应的测试失败。此实现取消时持锁遍历本台候补，适合短队列。未验证高负载、通知送达、跨台排队、候补改期、多车共享容量、真实门禁和旧库迁移。
 
 PostgreSQL 官方参考包括[行锁](https://www.postgresql.org/docs/17/explicit-locking.html)、[读已提交](https://www.postgresql.org/docs/17/transaction-iso.html)、[区间排他示例](https://www.postgresql.org/docs/17/rangetypes.html)与[事务时间和实时时钟](https://www.postgresql.org/docs/17/functions-datetime.html)。
+
+<a id="zone-move"></a>
+
+## 月台时区换版后怎样改约，才能在撞期时保住原位？
+
+[月台预约场景](../../docs/scenarios/dock-slot-booking.md#zone-move)中，司机要求维持当地九点。原位对应新版十点。若双方同意按绝对时刻到场，只更新展示。需要移动时，先复核司机选择，再让数据库裁决版本和时段。
+
+1. 在[联调脚本](verify_rule_change.py)的 prepare 中，按预约号回读有效记录的版本、月台及 UTC 端点，结合服务端保存的原回执及两版规则对象调用 [plan](../zoneinfo-dock-local-time/rule_change.py)。本例按实际一小时生成候选，给数据库传带时区的 UTC 时间。
+2. 调 [apply](booking.py) 传请求号、move、预约号、原版本、月台及新起止。条件更新只匹配未取消的原版本。[单车位约束](schema.sql)拒绝同月台重叠时，内层保存点撤销更新，外层仍提交 OCCUPIED 回执。调度先改动时版本不符，提交 STALE。
+3. 应答丢失时按相同请求号和原 UTC 参数重试，不用最新规则重算。改参数复用请求号会触发 KEY_CONFLICT。确认撞期后若时段腾空，先重读并重新确认，换新号提交。回执只代表该次操作，当前安排要另查。
+
+沿用[临时实例依赖](#dock-run)，本模式需 Python 3.11+、系统可读取洛杉矶和凤凰城时区，另在临时目录分别安装 tzdata 2024.2 和 2025.1。仓库根运行，包含原月台及当地起止时间回归。
+
+~~~sh
+sh labs/postgres-dock-slot-exclusion/verify.sh --rule-change
+~~~
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7，使用预下载的同版 JAR 和 wheel。UTC 与 Asia/Tokyo 两种进程时区下，真实回环数据库与两版时区数据均得到以下结果。
+
+    PostgreSQL=17.8 psycopg=3.3.2 btree_gist=1.7
+    PASS clash=OCCUPIED keep=13Z/v1 after_release=OCCUPIED reconfirm=12Z/v2 replay=v2
+    PASS dispatch=14Z/v2 driver_waited=STALE replay=STALE receipts=3
+
+核对脚本从 dock_slot 读取起止与版本。A 撞期后仍为 13:00–14:00 UTC，腾空后重放原拒绝，重新确认才改到 12:00–13:00，重复提交仍为版本 2。B 的调度员先持锁，[第三连接确认阻塞](verify_commands.py)后放行，司机请求未覆盖 14:00–15:00 的安排。最后从 dock_request 抽查三个请求的最终回执。
+
+预约和司机选择为测试数据，规则快照在处理期间固定。未覆盖规则热切换、原回执归档、司机鉴权、通知或多车容量改约。
+
+[PostgreSQL 区间约束](https://www.postgresql.org/docs/17/rangetypes.html) · [17.8 上游示例](https://raw.githubusercontent.com/postgres/postgres/REL_17_8/src/test/regress/sql/rangetypes.sql) · [Python 时区测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_zoneinfo/test_zoneinfo.py) · [巴拉圭规则变化](https://raw.githubusercontent.com/eggert/tz/2025a/NEWS)

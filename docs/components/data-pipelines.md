@@ -409,7 +409,7 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 ### 拦截月台预约的无效当地时间
 
-时区换版后[核对司机的改约选择](../scenarios/dock-slot-booking.md#zone-choice)，再提交容量检查。
+时区换版后[核对司机的改约选择](../scenarios/dock-slot-booking.md#zone-choice)，再用[单车位改约事务](../scenarios/dock-slot-booking.md#zone-move)核对版本和容量。
 
 [月台时间校验](../../labs/zoneinfo-dock-local-time/README.md)区分跳时与重复小时；先确定 UTC 预约区间，再送数据库做容量检查。单车位分别填写起止时刻时，查[跨回拨预约与改约](../scenarios/dock-slot-booking.md#local-booking)。既有预约切换时区库前先做[两版规则复核](../scenarios/dock-slot-booking.md#zone-upgrade)。
 

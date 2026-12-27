@@ -22463,5 +22463,35 @@
       "labs/zoneinfo-dock-local-time/rule_change.py",
       "labs/zoneinfo-dock-local-time/verify_choice.py"
     ]
+  },
+  {
+    "question": "月台时区换版改约撞期后原位还在吗？",
+    "index_cues": [
+      "月台时区换版改约撞期"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/postgres-dock-slot-exclusion/verify_rule_change.py",
+      "labs/postgres-dock-slot-exclusion/booking.py"
+    ]
+  },
+  {
+    "question": "月台司机确认新钟点时调度先改了预约怎么办？",
+    "index_cues": [
+      "月台司机确认新钟点时调度先改了预约"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/postgres-dock-slot-exclusion/verify_rule_change.py",
+      "labs/postgres-dock-slot-exclusion/booking.py"
+    ]
   }
 ]

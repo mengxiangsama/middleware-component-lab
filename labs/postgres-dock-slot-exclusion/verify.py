@@ -116,10 +116,14 @@ def verify(port, data, password):
         verify_transfer(options, conn)
         verify_preferred(options, conn)
         verify_waitlist(options, conn)
-        if sys.argv[3:] == ["--local-time"]:
+        if sys.argv[3:] in (["--local-time"], ["--rule-change"]):
             from verify_local import verify_local
 
             verify_local(options, conn)
+        if sys.argv[3:] == ["--rule-change"]:
+            from verify_rule_change import verify_rule_change
+
+            verify_rule_change(options, conn, Path(sys.argv[2]))
 
 
 if __name__ == "__main__":

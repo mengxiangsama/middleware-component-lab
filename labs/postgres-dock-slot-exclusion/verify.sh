@@ -2,8 +2,8 @@
 set -eu
 test "$(id -u)" != 0
 if [ "$#" -gt 0 ]; then
-    if [ "$#" -ne 1 ] || [ "$1" != "--local-time" ]; then
-        echo 'Usage: verify.sh [--local-time]' >&2
+    if [ "$#" -ne 1 ] || { [ "$1" != "--local-time" ] && [ "$1" != "--rule-change" ]; }; then
+        echo 'Usage: verify.sh [--local-time|--rule-change]' >&2
         exit 2
     fi
     python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Local time checks require Python 3.11+")'
@@ -50,7 +50,13 @@ test -f "$1"
 mkdir "$tmp/server"
 tar -xJf "$1" -C "$tmp/server"
 python3 -m pip --disable-pip-version-check install --only-binary=:all: --no-cache-dir --retries 1 --timeout 15 --target "$tmp/deps" -r "$here/../postgres-shipment-check-not-valid/requirements.txt"
-if [ "$mode" = "--local-time" ]; then
+if [ "$mode" = "--rule-change" ]; then
+    for version in 2024.2 2025.1; do
+        python3 -m pip --disable-pip-version-check install --only-binary=:all: --no-cache-dir \
+            --retries 1 --timeout 15 --target "$tmp/$version" "tzdata==$version"
+    done
+fi
+if [ -n "$mode" ]; then
     PYTHONPATH="$tmp/deps:$here/../zoneinfo-dock-local-time" PYTHONNOUSERSITE=1 \
         python3 -B "$here/verify.py" "$tmp/server" "$tmp" "$mode"
 else
