@@ -22323,5 +22323,33 @@
       "labs/openpyxl-shipment-merged-waybill/import_rows.py",
       "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
     ]
+  },
+  {
+    "question": "发货表合并运单下行还存着另一票，如何避免串单？",
+    "index_cues": [
+      "合并运单下行还存着另一票"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "发货表合并格看似空白却有公式，能直接继承上面的运单吗？",
+    "index_cues": [
+      "发货表合并格看似空白却有公式"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
   }
 ]

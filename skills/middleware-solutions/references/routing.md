@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 合并运单内下行还存着另一票或公式 | [核对合并前的单元格值](../../../docs/scenarios/shipment-file-import.md#merge-content) | 合并后读到空值仍需查原文件。看不到整行另查隐藏和筛选。 |
 | 发货 XLSX 没有隐藏行但保留筛选条件 | [全量复核前退回](../../../docs/scenarios/shipment-file-import.md#saved-filter) | 区分工作表、表格对象筛选与显式隐藏。导出权限另查发货导出。 |
 | 自提站内信插入中断，恢复时要不要重发 | [提交前后对照](../../../docs/scenarios/pickup-reminder.md#before-commit) | 区分事务内可见与提交成功。已隔离的坏消息另查死信。 |
 | 自提坏消息重启后要留证并补提醒 | [浏览死信与补扫](../../../docs/scenarios/pickup-reminder.md#dead-restart) | 已转入死信查浏览结果，正常消息未确认查原队列重投。 |

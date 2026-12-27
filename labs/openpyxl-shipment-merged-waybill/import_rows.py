@@ -1,5 +1,6 @@
 """Prepare an explicitly approved XLSX shipment template; no booking side effects."""
 from dataclasses import dataclass
+from io import BytesIO
 from typing import BinaryIO, Mapping
 
 from openpyxl import load_workbook
@@ -24,9 +25,31 @@ def text_id(cell) -> str:
     return value
 
 
+def check_followers(payload: bytes, anchors: Mapping[int, int]) -> None:
+    # Normal mode replaces lower cells with MergedCell, losing their original values.
+    if not anchors:
+        return
+    book = load_workbook(BytesIO(payload), read_only=True, data_only=False)
+    try:
+        sheet = book["发货明细"]
+        followers = {row for row, anchor in anchors.items() if row != anchor}
+        cells = sheet.iter_rows(min_row=2, max_row=max(anchors), min_col=1, max_col=1)
+        for row, (cell,) in enumerate(cells, 2):
+            if row in followers:
+                if cell.value is not None:
+                    raise ValueError(f"A{row}: 合并运单非首格必须为空")
+                followers.remove(row)
+        if followers:
+            raise ValueError("未读完合并运单范围")
+    finally:
+        book.close()
+
+
 def prepare_xlsx(source: BinaryIO, expected: Mapping[str, Line]) -> tuple[Line, ...]:
     """Return rows only after the complete sheet matches an independent roster."""
-    workbook = load_workbook(source, read_only=False, data_only=False)
+    source.seek(0)
+    payload = source.read()
+    workbook = load_workbook(BytesIO(payload), read_only=False, data_only=False)
     try:
         ws = workbook["发货明细"]
         if ws.sheet_state != "visible":
@@ -69,6 +92,7 @@ def prepare_xlsx(source: BinaryIO, expected: Mapping[str, Line]) -> tuple[Line, 
                     raise ValueError(f"{span.coord}: 运单合并范围重叠")
                 anchors[row] = span.min_row
 
+        check_followers(payload, anchors)
         for anchor in set(anchors.values()):
             text_id(ws.cell(anchor, 1))
 

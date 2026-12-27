@@ -73,6 +73,34 @@ def verify_filters():
     print("CHECK matched=3 roster=4 hidden=0 list/dynamic/table/mode=blocked cleared=4 repeat=4")
 
 
+def retained(value):
+    def change(sheet):
+        # Model a writer that declares the merge without clearing its lower cell.
+        sheet.unmerge_cells("A2:A3")
+        sheet["A3"] = value
+        sheet.merged_cells.add("A2:A3")
+    return change
+
+
+def verify_followers():
+    with xlsx(retained("000099")) as upload:
+        for streaming, expected in [(False, None), (True, "000099")]:
+            upload.seek(0)
+            book = load_workbook(upload, read_only=streaming, data_only=False)
+            try:
+                require(book.active["A3"].value == expected, "merge control")
+            finally:
+                book.close()
+
+    for value in ("000099", "=A2", "000042", 0):
+        blocked(retained(value), "A3: 合并运单非首格")
+    with xlsx() as corrected:
+        for _ in range(2):
+            corrected.seek(0)
+            require(prepare_xlsx(corrected, EXPECTED) == tuple(EXPECTED.values()), "clean merge")
+    print("CHECK A3 normal=None streaming=000099 blocked=4 corrected=3_lines/4_units")
+
+
 def verify():
     with xlsx(hidden_detail) as upload:
         book = load_workbook(upload)
@@ -113,3 +141,4 @@ def verify():
 if __name__ == "__main__":
     verify()
     verify_filters()
+    verify_followers()

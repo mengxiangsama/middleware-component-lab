@@ -260,6 +260,16 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 实际 XLSX 测得两票三行共 4 件；错误移动合并范围，件数仍等于 4，但第二条明细挂错票，被清单拦截。[使用方法、固定依赖与命令](../../labs/openpyxl-shipment-merged-waybill/README.md) · [整表解析门禁](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) · [验收](../../labs/openpyxl-shipment-merged-waybill/test_import_rows.py)。未联调写库或承运接口。如果能统一供应商模板，优先逐行填写文本运单号。
 
+<a id="merge-content"></a>
+
+## 合并运单的下行仍存着另一票，为什么全表核对还能通过？
+
+**先检查原文件中的非首格，再继承左上角。** 正常模式读取 A2:A3 时，A3 可能变成空占位。若 A2 恰好与批准清单一致，按 A2 填入两行再核对就看不到 A3 里残留的另一票。
+
+能修改上游时优先逐行填文本运单。兼容合并小表时，在 [prepare_xlsx](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) 对同一份字节再用只读模式检查 A 列。非首格还有值就整份退回，要求发货方按原始明细确认归属、清除残留后重交。不能直接打开另存并当作已复核。
+
+[复现脚本](../../labs/openpyxl-shipment-merged-waybill/verify_visibility.py) · [命令与对照结果](../../labs/openpyxl-shipment-merged-waybill/README.md#merge-content)。2026-12-27，openpyxl 3.1.5，旧实现放行了残留 000099 的文件。修正后另一票、公式、相同编号和数字零都被拒收。未测厂商客户端或数据库写入。
+
 <a id="visible-detail"></a>
 
 ## 发货表复核只看到三件，导入却有四件，能跳过隐藏行吗？
