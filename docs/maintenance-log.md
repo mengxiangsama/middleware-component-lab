@@ -9148,3 +9148,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22。两轮真实回环 HTTP，各 10 次请求。两次清空均拦住重复加载，自动重读一次后暂停，手动恢复 53、52，切页取消旧请求，历史只显示 40。503 不自动重试。预设响应，未接真实界面或 MySQL。
 - Skill 格式和链接、74 场景及 2016 条标注用例通过。演练空列表重复加载和切页取消，抽查库存回填和同日退款。未安装或调用 Skill 客户端。
 - 测试进程和回环服务已退出，临时脚本和依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 15:00（北京时间，Mac）· 券包跨页编号精度
+
+- 旧客户端把两张券读成同一个编号，改为保留[发券编号原文](scenarios/coupon-wallet-expiry.md#issue-id)，小编号也统一返回字符串。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a20e56e9b342af28c00ba10ec8ef3af8e53cbbab) · [命令和输出](../labs/mysql-coupon-wallet-expiry/README.md#issue-id)
+- macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22。先复现 9007199254740993 被读成 9007199254740992，再跑两轮回环 HTTP，各 16 次请求。跨页两键独立，上限文本通过，越界、小数、前导零均拒绝。暂停、恢复、切页取消和 503 回归通过。预设响应，未接网关、实际界面、MySQL 或核销。
+- Skill 格式和链接、74 场景及 2018 条标注用例通过。演练跨页编号相同和末位变化，抽查库存回填和同日退款。未安装或调用 Skill 客户端。
+- 回环服务及测试进程退出，临时脚本和依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
