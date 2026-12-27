@@ -1,7 +1,9 @@
-"""Single-process preview of one limited-scope coupon. Prices are server-side cents."""
+"""Local preview of one limited-scope coupon. Prices are server-side cents."""
+from contextlib import closing
 from dataclasses import dataclass
 from decimal import Context, Decimal, Inexact, InvalidOperation
 from pathlib import Path
+import sqlite3
 from threading import Lock
 import tomllib
 
@@ -58,23 +60,17 @@ def parse_rule(text):
     return Rule(revision, _cents(table["minimum"]), frozenset(codes))
 
 
-class Preview:
-    def __init__(self, path):
-        self._lock = Lock()
-        self._rule = parse_rule(Path(path).read_text(encoding="utf-8"))
+def _newer(candidate, current):
+    if candidate.revision < current.revision:
+        raise ValueError("stale revision")
+    if candidate.revision == current.revision:
+        if candidate != current:
+            raise ValueError("conflicting revision")
+        return False
+    return True
 
-    def reload(self, path):
-        candidate = parse_rule(Path(path).read_text(encoding="utf-8"))
-        with self._lock:
-            if candidate.revision < self._rule.revision:
-                raise ValueError("stale revision")
-            if candidate.revision == self._rule.revision:
-                if candidate != self._rule:
-                    raise ValueError("conflicting revision")
-                return False
-            self._rule = candidate
-            return True
 
+class _Quotes:
     def quote_cart(self, selected_lines):
         """Validate server-side (cart line ID, SPU, cents) before filtering by SPU."""
         def checked_lines():
@@ -91,8 +87,7 @@ class Preview:
 
     def quote(self, selected_lines):
         """For rows already guaranteed unique by the caller."""
-        with self._lock:
-            rule = self._rule
+        rule = self._snapshot()
         total = 0
         for spu, line_cents in selected_lines:
             if type(spu) is not str or not spu or spu != spu.strip():
@@ -102,3 +97,59 @@ class Preview:
             if spu in rule.spus:
                 total += line_cents
         return rule.revision, total, total >= rule.minimum
+
+
+class Preview(_Quotes):
+    def __init__(self, path):
+        self._lock = Lock()
+        self._rule = parse_rule(Path(path).read_text(encoding="utf-8"))
+
+    def reload(self, path):
+        candidate = parse_rule(Path(path).read_text(encoding="utf-8"))
+        with self._lock:
+            if not _newer(candidate, self._rule):
+                return False
+            self._rule = candidate
+            return True
+
+    def _snapshot(self):
+        with self._lock:
+            return self._rule
+
+
+class StoredPreview(_Quotes):
+    """One coupon per trusted local database. Bootstrap is an explicit operation."""
+
+    @classmethod
+    def bootstrap(cls, database, approved):
+        text = Path(approved).read_text(encoding="utf-8")
+        parse_rule(text)
+        with closing(sqlite3.connect(database)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE active_rule (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)")
+            db.execute("INSERT INTO active_rule VALUES (1, ?)", (text,))
+        return cls(database)
+
+    def __init__(self, database):
+        self._uri = Path(database).absolute().as_uri() + "?mode=rw"
+
+    @staticmethod
+    def _read(db):
+        row = db.execute("SELECT body FROM active_rule WHERE id=1").fetchone()
+        if row is None:
+            raise ValueError("missing approved rule")
+        return parse_rule(row[0])
+
+    def _snapshot(self):
+        with closing(sqlite3.connect(self._uri, uri=True)) as db:
+            return self._read(db)
+
+    def reload(self, path):
+        text = Path(path).read_text(encoding="utf-8")
+        candidate = parse_rule(text)
+        with closing(sqlite3.connect(self._uri, uri=True)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if not _newer(candidate, self._read(db)):
+                return False
+            db.execute("UPDATE active_rule SET body=? WHERE id=1", (text,))
+        return True

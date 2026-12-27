@@ -4,7 +4,7 @@
 
 **怎么使用？** 优先让 MySQL 按券范围匹配勾选行，再对行金额求和。服务端用最新报价计算建议券，创建订单时在同库事务内校验报价版本、重新计价、条件核销并建单。只有单券时可按实际可减排序。若还可叠加全单满减，先确定按券前还是券后判门槛，再把不选券也加入候选，比较最终应付。券和满减必须一起生效时，用同一组合版本发布，避免把分次查询的旧活动和新券拼成未发布过的价格。
 
-同一笔小计被重复算入门槛时，查[购物车行号](#cart-line-id)。若限品券改范围时突然可用，见[预览固定规则版本](#scoped-preview)。如果券额已经算好，查[建单保存各行分摊](#discount-line-snapshot)。报价和定稿把一分钱分给不同行时，查[行号排序和分层核对](#numeric-line-ties)。
+重启后旧门槛重新生效，查[规则恢复](#preview-restart)。同一笔小计被重复算入门槛时，查[购物车行号](#cart-line-id)。若限品券改范围时突然可用，见[预览固定规则版本](#scoped-preview)。如果券额已经算好，查[建单保存各行分摊](#discount-line-snapshot)。报价和定稿把一分钱分给不同行时，查[行号排序和分层核对](#numeric-line-ties)。
 
 | 方案 | 适合什么情况、有哪些取舍 | 证据 |
 | --- | --- | --- |
@@ -133,3 +133,13 @@
 单机小店的冻结报价、券和订单共用 SQLite 文件时，先按[固定顺序报价](#overlapping-coupons)，再把建单、报价失效和所有券的条件更新放在同一写事务。更新不足一行就回滚全部。重试先查已提交订单，核对用户和报价，不能因报价已用就误报失败。它会串行写入。跨库券服务需另做预占与补偿。
 
 [Go 报价](../../labs/go-decimal-invoice-discount/cmd/quoteexample/main.go) · [SQLite 核销](../../labs/go-decimal-invoice-discount/redeem.py) · [双连接争写](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [接入、命令和输出](../../labs/go-decimal-invoice-discount/README.md#coupon-atomic)。2026-12-26，Go 1.24.2 和 SQLite 3.50.4 本地联调，未验支付或过期退券。
+
+<a id="preview-restart"></a>
+
+## 限品券服务重启后，为什么原来不可用的券又显示可用？
+
+内存里的版本检查只能管到进程退出。若部署目录可能回退，单机预览可把最近接受的完整规则写进独立 SQLite 文件。重启后先从该库取规则，候选 TOML 只有更高版本且校验通过时才能替换。
+
+- 部署端保证配置始终最新时，沿用[内存快照](#scoped-preview)可省去每次预览的数据库读取和解析。必须跨机统一或实际核销时，沿用同库事务并在提交时复核。
+- [StoredPreview](../../labs/tomllib-coupon-cent-config/preview.py)只负责本地预览。数据库缺失时停止给出可用结论，先恢复可信版本。若数据库和配置一起回档，本方案无法发现。
+- [重启测试](../../labs/tomllib-coupon-cent-config/verify_restart.py) · [配置、命令与输出](../../labs/tomllib-coupon-cent-config/README.md#preview-restart)。2026-12-28，Python 3.13.7、SQLite 3.50.4。旧文件使内存版按 A 满 29 分通过，恢复版仍按 B 满 100 分拒绝 99 分。未接生产结算或跨机同步。

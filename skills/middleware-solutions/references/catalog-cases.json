@@ -22607,5 +22607,33 @@
       "labs/python-reproducible-gzip-export/archive.py",
       "labs/python-reproducible-gzip-export/test_archive.py"
     ]
+  },
+  {
+    "question": "限品券服务重启后旧门槛又生效怎么办？",
+    "index_cues": [
+      "限品券服务重启后旧门槛又生效"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_restart.py"
+    ]
+  },
+  {
+    "question": "优惠券配置文件回退后结算页又显示可用，怎样保留新版范围？",
+    "index_cues": [
+      "优惠券配置文件回退后结算页又显示可用"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/tomllib-coupon-cent-config/README.md",
+      "labs/tomllib-coupon-cent-config/preview.py",
+      "labs/tomllib-coupon-cent-config/verify_restart.py"
+    ]
   }
 ]

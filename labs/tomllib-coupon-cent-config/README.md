@@ -94,3 +94,38 @@ same ID rejected; corrected 15/29 NO; distinct IDs and replay 30/29 YES
 2026-12-25，macOS 26.5 arm64、CPython 3.13.7 标准库，两次运行均拒绝同号原样重复、改价、改商品和五种非法编号。修正后单行不达标，两行同款同价及倒序重算均达标。遍历时替换 TOML 文件，在途请求仍用旧版。未验证上游快照完整性、跨进程同步或真实下单。
 
 [解析器](https://github.com/python/cpython/blob/v3.13.7/Lib/tomllib/_parser.py) · [测试示例](https://github.com/python/cpython/blob/v3.13.7/Lib/test/test_tomllib/test_data.py) · [接口文档](https://github.com/python/cpython/blob/v3.13.7/Doc/library/tomllib.rst)
+
+<a id="preview-restart"></a>
+
+## 配置文件回退后，重启怎样避免限品券按旧门槛放行？
+
+[限品券预览](../../docs/scenarios/coupon-scoped-threshold.md#preview-restart)原有的内存版本号随进程退出而丢失。单机部署可能带回旧文件时，在发布目录外为一张券保留一个可信 SQLite 文件，保存完整 TOML。仅保存版本号无法恢复商品范围和门槛。
+
+1. 初次部署从核准的规则文件初始化一次。后续启动直接使用 [StoredPreview](preview.py)。禁止把初始化当作缺库时的自动降级。已初始化的表再次建表会报错，现有数据保留。
+2. 发布时调用 reload。先按原规则校验，再用 BEGIN IMMEDIATE 取得写入资格，读取当前版本并比较。旧版或同号异义抛出 ValueError，同号等价返回 False，新版提交后返回 True。恢复旧业务条件也要发新版本。锁超时后先重读，再有限重试。
+3. 每次 quote_cart 从数据库取一次完整规则，关闭连接后遍历服务端购物车。已开始的预览用旧版，之后的预览读新版。库打不开或规则损坏时应提示暂不可核价并查档。数据库与部署文件共同回档需另查外部发布记录。
+
+~~~python
+# 首次受控初始化时单独执行 StoredPreview.bootstrap(db, approved)
+from preview import StoredPreview
+preview = StoredPreview(db)
+revision, cents, eligible = preview.quote_cart([(1, "A", 29), (2, "B", 99)])
+~~~
+
+从仓库根使用带 sqlite3 的 Python 3.11+ 标准库运行[临时文件测试](verify_restart.py)。
+
+~~~sh
+python3 -B labs/tomllib-coupon-cent-config/verify_restart.py
+python3 -B -O labs/tomllib-coupon-cent-config/verify_restart.py
+python3 -B labs/tomllib-coupon-cent-config/verify_preview.py
+python3 -B labs/tomllib-coupon-cent-config/verify.py
+~~~
+
+2026-12-28，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。普通和优化模式均得到
+
+    inflight=v1 memory_restart=29/29:YES stored_restart=99/100:NO
+    missing_db=blocked conflict=blocked replay=unchanged v3=99/99:YES
+
+父进程读取第一行后，子进程把 A 满 29 分改为 B 满 100 分，提交后直接退出。父进程完成原预览，再把文件换回第一版并重建预览对象。持久版仍拒绝 99 分，第三版把 B 门槛调为 99 分后才通过。另验缺库、重复初始化、非法金额、同号冲突和重放。原并发预览、重复行与金额测试通过。未验证提交中断、断电、跨主机同步或真实核销。
+
+[SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [连接模式](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst) · [事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py) · [TOML 测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_tomllib/test_misc.py)
