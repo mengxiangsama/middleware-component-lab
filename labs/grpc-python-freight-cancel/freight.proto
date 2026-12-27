@@ -8,4 +8,4 @@ service Rates {
   rpc Lookup(QuoteRequest) returns (QuoteReply);
 }
 message QuoteRequest { string shipment_ref = 1; }
-message QuoteReply { int32 cents = 1; }
+message QuoteReply { optional int32 cents = 1; }

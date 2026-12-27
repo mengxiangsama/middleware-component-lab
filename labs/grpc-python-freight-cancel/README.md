@@ -15,7 +15,7 @@
 
 ## 运行与核对
 
-Python 3.12 和 pip，从仓库根目录运行：
+Python 3.12 或 3.13 和 pip，从仓库根目录运行：
 
 ```sh
 d=labs/grpc-python-freight-cancel
@@ -28,8 +28,25 @@ python3 -B -m grpc_tools.protoc -I "$d" --python_out="$work/stubs" --grpc_python
 python3 -B "$d/verify.py"
 ```
 
-Debian 13.7 x86_64、CPython 3.12.16、grpcio/grpcio-tools 1.76.0、protobuf 6.33.5，三次实测真实双跳回环 RPC。错误路径中外层超时后下游仍完成 ¥17.49 的查询；剩余预算与取消传播都接上后，超时或提前取消均未产出下游计算；普通请求仍得到 ¥17.49。
+2026-12-19 原版验证，Debian 13.7 x86_64、CPython 3.12.16、grpcio/grpcio-tools 1.76.0、protobuf 6.33.5，三次实测真实双跳回环 RPC。错误路径中外层超时后下游仍完成 ¥17.49 的查询；剩余预算与取消传播都接上后，超时或提前取消均未产出下游计算；普通请求仍得到 ¥17.49。
 
 [运行代码和断言](verify.py)用门闩模拟可停止的计价计算，未连接真实计价后端、数据库、TLS、移动端协议或跨机网络。回环无 TLS 仅用于实验。
 
 参考：[gRPC deadline](https://grpc.io/docs/guides/deadlines/) · [取消](https://grpc.io/docs/guides/cancellation/) · [Python 官方示例](https://github.com/grpc/grpc/tree/v1.76.0/examples/python/helloworld)。
+
+<a id="preview-cents"></a>
+## 计价成功却没传金额，怎样防止误显示包邮？
+
+[发货预览](../../docs/scenarios/carrier-create-unknown.md#preview-cents)只接受非负整数分。旧版普通 proto3 int32 在未赋值时读出零，旧测试新增空应答后复现 `retry accepted as 0 cents`。保留[协议](freight.proto)字段号 1，改用 optional int32。按上方命令重新生成存根，并让计价端对免费报价也显式赋值。若使用旧生产端，零值可能在序列化时省略。先升级生产端及中转服务，确认端到端保留零值，再启用严格校验。无法确认时先显示不可用。需同时表达多种拒价原因时可另行设计 oneof，本例未验证。
+
+在[预览服务](verify.py)的 Preview.Quote 中，取得下游结果后先检查 HasField("cents")，再判断负数。无效应答返回 DATA_LOSS，调用端停止展示本次价格并排查上游，不自动反复重试。修复后重查是只读操作。多次同时打开预览时，界面还需核对当前请求，防止旧响应覆盖新报价。
+
+2026-12-28，macOS 26.5 arm64、Python 3.13.7、grpcio 与 grpcio-tools 1.76.0、protobuf 6.33.5。按上方命令生成存根，运行验证脚本三次均输出：
+
+~~~text
+missing=DATA_LOSS negative=DATA_LOSS free=0 retry=1749 replay=1749
+~~~
+
+真实双跳回环中，漏传与负一分都返回错误，显式零分保留字段。修正同一运单引用后连查两次均为 1749 分，原 deadline、主动取消和正常报价断言通过。测试使用固定计价输入，未接真实承运商、混合版本链路或页面。
+
+[Protobuf 字段存在性](https://raw.githubusercontent.com/protocolbuffers/protobuf/main/docs/field_presence.md) · [gRPC 服务端示例](https://raw.githubusercontent.com/grpc/grpc/v1.76.0/examples/python/helloworld/greeter_server.py) · [Python HasField](https://raw.githubusercontent.com/protocolbuffers/protobuf/v33.5/python/google/protobuf/message.py)

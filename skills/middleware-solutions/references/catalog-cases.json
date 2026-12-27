@@ -22805,5 +22805,33 @@
       "labs/duckdb-first-payment-scopes/replay.py",
       "labs/duckdb-first-payment-scopes/verify_replay.py"
     ]
+  },
+  {
+    "question": "发货预览没返回运费却显示包邮怎么办？",
+    "index_cues": [
+      "发货预览没返回运费却显示包邮"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/grpc-python-freight-cancel/README.md",
+      "labs/grpc-python-freight-cancel/freight.proto",
+      "labs/grpc-python-freight-cancel/verify.py"
+    ]
+  },
+  {
+    "question": "运单预览收到负运费，修正报价后能重试吗？",
+    "index_cues": [
+      "运单预览收到负运费"
+    ],
+    "scenarios": [
+      "carrier-create-unknown"
+    ],
+    "evidence": [
+      "labs/grpc-python-freight-cancel/README.md",
+      "labs/grpc-python-freight-cancel/freight.proto",
+      "labs/grpc-python-freight-cancel/verify.py"
+    ]
   }
 ]

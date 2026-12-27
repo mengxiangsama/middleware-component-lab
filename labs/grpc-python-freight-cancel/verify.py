@@ -12,6 +12,7 @@ import freight_pb2_grpc as rpc
 
 @dataclass
 class Lookup:
+    cents: int | None = 1749
     started: Event = field(default_factory=Event)
     release: Event = field(default_factory=Event)
     stopped: Event = field(default_factory=Event)
@@ -35,7 +36,7 @@ class Rates(rpc.RatesServicer):
             if not context.is_active():
                 context.abort(grpc.StatusCode.CANCELLED, "stop rate computation")
             s.computed.set()
-            return pb.QuoteReply(cents=1749)
+            return pb.QuoteReply() if s.cents is None else pb.QuoteReply(cents=s.cents)
         finally:
             s.stopped.set()
 
@@ -54,11 +55,14 @@ class Preview(rpc.PreviewServicer):
         if not self.broken and not context.add_callback(call.cancel):
             call.cancel()  # Inbound call already terminated before installing the callback.
         try:
-            return call.result()
+            reply = call.result()
         except grpc.FutureCancelledError:
             context.abort(grpc.StatusCode.CANCELLED, "preview cancelled")
         except grpc.RpcError as error:
             context.abort(error.code(), "rate lookup did not complete")
+        if not reply.HasField("cents") or reply.cents < 0:
+            context.abort(grpc.StatusCode.DATA_LOSS, "missing or negative freight")
+        return reply
 
 
 @contextmanager
@@ -90,6 +94,9 @@ def deadline(call):
 def run():
     states = {key: Lookup() for key in ("wrong", "deadline", "cancel", "ok")}
     states["ok"].release.set()
+    for ref, cents in (("retry", None), ("negative", -1), ("free", 0)):
+        states[ref] = Lookup(cents=cents)
+        states[ref].release.set()
     with ExitStack() as stack:
         rate_channel = stack.enter_context(serving(rpc.add_RatesServicer_to_server, Rates(states)))
         rates = rpc.RatesStub(rate_channel)
@@ -100,6 +107,21 @@ def run():
 
         def call(stub, name, timeout):
             return stub.Quote.future(pb.QuoteRequest(shipment_ref=name), timeout=timeout)
+
+        for ref in ("retry", "negative"):
+            try:
+                invalid = call(clients[1], ref, 3).result(timeout=4)
+            except grpc.RpcError as exc:
+                assert exc.code() == grpc.StatusCode.DATA_LOSS, exc
+            else:
+                raise AssertionError(f"{ref} accepted as {invalid.cents} cents")
+        free = call(clients[1], "free", 3).result(timeout=4)
+        assert free.HasField("cents") and free.cents == 0
+        states["retry"].cents = 1749
+        for _ in range(2):
+            recovered = call(clients[1], "retry", 3).result(timeout=4)
+            assert recovered.HasField("cents") and recovered.cents == 1749
+        print("missing=DATA_LOSS negative=DATA_LOSS free=0 retry=1749 replay=1749")
 
         wrong = states["wrong"]
         pending = call(clients[0], "wrong", 1)

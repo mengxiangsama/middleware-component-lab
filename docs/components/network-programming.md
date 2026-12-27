@@ -77,7 +77,7 @@ gRPC 通过远程方法连接服务。用 [Protocol Buffers](#protocol-buffers) 
 
 运行 [订单查询调用库存实验](../../labs/grpc-deadline/README.md)，用两个本机服务验证完整响应、下游收到的截止时间和客户端超时。
 
-[Python gRPC 运费预览](../../labs/grpc-python-freight-cancel/README.md)：手动传剩余预算和提前取消，核对下游确实停止计算。
+[Python gRPC 运费预览](../../labs/grpc-python-freight-cancel/README.md)：手动传剩余预算和提前取消，核对下游确实停止计算。成功应答还要[区分未报价与免运费](../scenarios/carrier-create-unknown.md#preview-cents)。
 
 ### 搭配 grpc_health_probe 检查库存服务
 

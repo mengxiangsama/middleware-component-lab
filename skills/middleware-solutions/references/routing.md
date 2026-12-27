@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货预览成功却缺运费、负运费或误报包邮 | [单笔预览金额](../../../docs/scenarios/carrier-create-unknown.md#preview-cents) | 多承运商竞价或两仓合计查[结算询价](../../../docs/scenarios/carrier-quote-deadline.md)，创建运单状态未知另查原单。 |
 | 海外首付批次因回拨提前收款或漏收早付 | [首付封批时刻](../../../docs/scenarios/first-payment-cohort.md#payment-fold) | 先核对原始偏移和批次，再按北京日统计。支付日报退款归属另查日报。 |
 | 发货列表原始 JSON 有两单，Node 合并后少单或重页改量 | [订单编号和跨页冲突](../../../docs/scenarios/shipment-header-pagination.md#order-id-pages) | 原始查询已经缺行先查分页。订单下有多个包裹时不能按订单号折叠明细。 |
 | 零分退件凭据带空格，或另一申请复用验收单号 | [H2 验收单号防重](../../../docs/scenarios/partial-refund-budget.md#receipt-padding) | 逐申请独占验收单时适用。正额渠道退款及多申请共用一张收货单另行判断。 |

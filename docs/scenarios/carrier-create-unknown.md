@@ -184,6 +184,13 @@ python3 -B labs/python-carrier-create-unknown/verify.py
 
 <a id="grpc-freight-preview-cancel"></a>
 
+<a id="preview-cents"></a>
+## 发货预览没返回运费却显示包邮，怎么区分？
+
+只读运单预览按非负整数分报价时，建议在计价服务显式填写金额，预览服务转发前检查字段是否存在。只有明确的 0 分才显示免运费。漏传或负数显示报价不可用，核对上游后按原引用重查。不要触发创建运单。若运费支持负向调整，需要单独约定调整项。多家承运商选择或两仓合计另查[结算询价](carrier-quote-deadline.md)。
+
+[协议](../../labs/grpc-python-freight-cancel/freight.proto) · [预览入口与回归](../../labs/grpc-python-freight-cancel/verify.py) · [运行命令、旧版兼容与实测](../../labs/grpc-python-freight-cancel/README.md#preview-cents)
+
 ## 只读发货预览关闭后，怎样停止下游运费查询？
 
 预览查询不是创建运单。已有 Python gRPC 时，预览服务用本次 RPC 的剩余时间限制下游，用入站终止回调取消正在等待的下游调用，计价服务自己停止不再需要的工作。正常结果继续返回，失败不能当作 0 元。如果是在查已提交但回包丢失的创建动作，仍按原业务号复核，不能用取消推断未创建。
