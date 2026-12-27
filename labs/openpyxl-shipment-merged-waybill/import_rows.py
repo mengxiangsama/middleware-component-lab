@@ -49,6 +49,16 @@ def prepare_xlsx(source: BinaryIO, expected: Mapping[str, Line]) -> tuple[Line, 
                 span = f"{get_column_letter(dim.min)}:{get_column_letter(dim.max)}"
                 raise ValueError(f"发货明细包含隐藏列 {span}")
 
+        # This approval template permits filter arrows, but no saved filter columns.
+        # A client may apply the selection later even when all row flags are clear.
+        if ws.sheet_properties.filterMode:
+            raise ValueError("发货明细仍在筛选模式")
+        if ws.auto_filter.filterColumn:
+            raise ValueError("请清除工作表筛选条件并复核全部明细")
+        for table in ws.tables.values():
+            if table.autoFilter is not None and table.autoFilter.filterColumn:
+                raise ValueError("请清除表格筛选条件并复核全部明细")
+
         anchors = {}
         for span in ws.merged_cells.ranges:
             if not (span.min_col == span.max_col == 1

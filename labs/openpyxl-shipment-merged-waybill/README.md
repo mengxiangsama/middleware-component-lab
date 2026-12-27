@@ -68,3 +68,27 @@ CHECK corrected=3_lines/4_units repeat=identical changed_units=blocked
 验证的是文件中的显式隐藏标记。未启动 Excel，未验证客户端动态筛选、字号颜色、行高列宽造成的遮挡、人工签字或数据库写入。
 
 [官方仓库](https://foss.heptapod.net/openpyxl/openpyxl) · [行列与分组](https://openpyxl.readthedocs.io/en/stable/_modules/openpyxl/worksheet/dimensions.html) · [分组示例](https://openpyxl.readthedocs.io/en/stable/worksheet_properties.html) · [发行版](https://pypi.org/pypi/openpyxl/3.1.5/json)
+
+<a id="saved-filter"></a>
+
+## 隐藏标记全为空，复核清单仍可能少一件
+
+[合并运单全量复核](../../docs/scenarios/shipment-file-import.md#saved-filter)要求每条明细都经过确认。在 [import_rows.py](import_rows.py) 的隐藏检查后、运单继承前拒收 filterMode 和工作表或表格对象中的 filterColumn。仅有筛选范围可继续。规则偏保守，单为按钮样式保留的列设置也会触发退回。不要在导入端模拟 Excel 筛选。
+
+在隔离 Python 环境从仓库根运行，依赖见 [requirements.txt](requirements.txt)。
+
+~~~sh
+python3 -m pip install -r labs/openpyxl-shipment-merged-waybill/requirements.txt
+python3 -B labs/openpyxl-shipment-merged-waybill/verify_visibility.py
+python3 -B labs/openpyxl-shipment-merged-waybill/test_import_rows.py
+~~~
+
+[文件用例](verify_visibility.py)保存并重开 XLSX。工作表 A1:C4 的第二列只选 L-101 和 L-103，按文件里保存的编号集合计算为三件，L-102 的一件仍在合并区。旧实现放行了全表。另构造件数高于平均值的动态条件、B1:C4 表格自身的筛选以及工作页筛选模式，分别检查拒收原因。用户清除条件、保留下拉范围并重新确认后，仍按原批准清单逐行核对。
+
+2026-12-27，macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。原六项回归通过，隐藏检查与新增用例运行两次，末行均为
+
+    CHECK matched=3 roster=4 hidden=0 list/dynamic/table/mode=blocked cleared=4 repeat=4
+
+重复解析无写入。并发提交和重试仍需在下游事务按批次判重。未验证界面显示、动态条件实际重算或解析器未保留的扩展字段。
+
+[官方筛选示例](https://openpyxl.readthedocs.io/en/stable/filters.html) · [筛选模型](https://openpyxl.readthedocs.io/en/stable/_modules/openpyxl/worksheet/filters.html) · [表格模型](https://openpyxl.readthedocs.io/en/stable/_modules/openpyxl/worksheet/table.html) · [版本与项目来源](https://pypi.org/pypi/openpyxl/3.1.5/json)

@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货 XLSX 没有隐藏行但保留筛选条件 | [全量复核前退回](../../../docs/scenarios/shipment-file-import.md#saved-filter) | 区分工作表、表格对象筛选与显式隐藏。导出权限另查发货导出。 |
 | 自提站内信插入中断，恢复时要不要重发 | [提交前后对照](../../../docs/scenarios/pickup-reminder.md#before-commit) | 区分事务内可见与提交成功。已隔离的坏消息另查死信。 |
 | 自提坏消息重启后要留证并补提醒 | [浏览死信与补扫](../../../docs/scenarios/pickup-reminder.md#dead-restart) | 已转入死信查浏览结果，正常消息未确认查原队列重投。 |
 | 同一券包两张券编号末位不同，前端列表键却相同 | [发券编号精度](../../../docs/scenarios/coupon-wallet-expiry.md#issue-id) | 原始响应不同才查客户端解析。响应已缺行查服务端版本和翻页。 |

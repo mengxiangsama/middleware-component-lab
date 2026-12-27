@@ -1,5 +1,7 @@
 """Exercise the visibility policy on serialized three-column shipment files."""
 from openpyxl import load_workbook
+from openpyxl.worksheet.filters import AutoFilter, DynamicFilter, FilterColumn
+from openpyxl.worksheet.table import Table
 
 from import_rows import prepare_xlsx
 from test_import_rows import EXPECTED, xlsx
@@ -22,6 +24,53 @@ def blocked(change, reason):
 
 def hidden_detail(sheet):
     sheet.row_dimensions[3].hidden = True
+
+
+def limited(sheet):
+    sheet.auto_filter.ref = "A1:C4"
+    sheet.auto_filter.add_filter_column(1, ["L-101", "L-103"])
+
+
+def above_average(sheet):
+    sheet.auto_filter.ref = "A1:C4"
+    sheet.auto_filter.filterColumn.append(
+        FilterColumn(colId=2, dynamicFilter=DynamicFilter(type="aboveAverage"))
+    )
+
+
+def filtered_table(sheet):
+    selection = AutoFilter(ref="B1:C4")
+    selection.add_filter_column(0, ["L-101"])
+    sheet.add_table(Table(displayName="Lines", ref="B1:C4", autoFilter=selection))
+
+
+def verify_filters():
+    with xlsx(limited) as upload:
+        book = load_workbook(upload)
+        try:
+            sheet = book.active
+            allowed = set(sheet.auto_filter.filterColumn[0].filters.filter)
+            require(all(not sheet.row_dimensions[i].hidden for i in range(2, 5)), "hidden fixture")
+            selected = sum(row[2] for row in sheet.iter_rows(min_row=2, values_only=True)
+                           if row[1] in allowed)
+            require(selected == 3 and sum(x.units for x in EXPECTED.values()) == 4, "filter control")
+        finally:
+            book.close()
+
+    blocked(limited, "工作表筛选条件")
+    blocked(above_average, "工作表筛选条件")
+    blocked(filtered_table, "表格筛选条件")
+    blocked(lambda s: setattr(s.sheet_properties, "filterMode", True), "筛选模式")
+
+    def clear(sheet):
+        limited(sheet)
+        sheet.auto_filter.filterColumn.clear()
+
+    with xlsx(clear) as corrected:
+        for _ in range(2):
+            corrected.seek(0)
+            require(prepare_xlsx(corrected, EXPECTED) == tuple(EXPECTED.values()), "cleared filter")
+    print("CHECK matched=3 roster=4 hidden=0 list/dynamic/table/mode=blocked cleared=4 repeat=4")
 
 
 def verify():
@@ -63,3 +112,4 @@ def verify():
 
 if __name__ == "__main__":
     verify()
+    verify_filters()

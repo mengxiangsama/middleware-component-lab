@@ -268,6 +268,16 @@ sh labs/poi-shipment-literal-id/verify.sh --mysql
 
 [配置、输出及恢复](../../labs/openpyxl-shipment-merged-waybill/README.md#visible-detail) · [示例](../../labs/openpyxl-shipment-merged-waybill/verify_visibility.py)。2026-12-23，macOS arm64、Python 3.13.7、openpyxl 3.1.5，安装实验目录依赖后运行 `python3 -B labs/openpyxl-shipment-merged-waybill/verify_visibility.py`。已验隐藏明细、分组和默认隐藏拒收，改正后两次均为三行四件，改量被拦截。未验证 Excel 界面和写库幂等。
 
+<a id="saved-filter"></a>
+
+## 发货表没有隐藏行，但还留着筛选条件，可以导入吗？
+
+**要求人工逐行确认时，先退回清除筛选。** 合并运单模板中，按明细号筛选可能只匹配三件，原表和独立出库清单却都有四件。仅核查隐藏行不能确认操作员看过全表。不要替用户清条件后直接发货，也不要按筛选结果截取。
+
+在 [prepare_xlsx](../../labs/openpyxl-shipment-merged-waybill/import_rows.py) 读取合并区之前检查工作表和表格对象，清除筛选并重新复核后整份重交。只有下拉范围时继续做逐行清单核对。若业务允许部分发货，另取该批批准明细。无需人工复核的系统直连文件按双方约定判断是否接受筛选元数据。
+
+[复现脚本](../../labs/openpyxl-shipment-merged-waybill/verify_visibility.py) · [命令和结果](../../labs/openpyxl-shipment-merged-waybill/README.md#saved-filter)。2026-12-27，openpyxl 3.1.5 实测工作表列表条件、动态条件、表格条件和筛选模式均拒收。清除后两次均返回三行四件。仅验证文件解析，未操作 Excel 或写入业务库。
+
 <a id="strict-freight-replay"></a>
 
 ## 运费补录用 INSERT IGNORE 去重，为什么这票变成了零运费？

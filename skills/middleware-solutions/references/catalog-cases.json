@@ -22295,5 +22295,33 @@
       "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
       "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
     ]
+  },
+  {
+    "question": "发货表没有隐藏行却保留了筛选条件，可以导入吗？",
+    "index_cues": [
+      "发货表没有隐藏行却保留了筛选条件"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
+  },
+  {
+    "question": "发货明细表格筛选后只有三件，清单四件怎么办？",
+    "index_cues": [
+      "发货明细表格筛选后只有三件"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-merged-waybill/README.md",
+      "labs/openpyxl-shipment-merged-waybill/import_rows.py",
+      "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
+    ]
   }
 ]
