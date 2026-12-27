@@ -22521,5 +22521,33 @@
       "labs/pandas-effective-price-at-order/payment_lines.py",
       "labs/pandas-effective-price-at-order/verify_payment_lines.py"
     ]
+  },
+  {
+    "question": "库存服务切换后DNS缓存过期并发刷新，怎样避免重复查询？",
+    "index_cues": [
+      "库存服务切换后DNS缓存过期并发刷新"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/node-dns-stock-ttl/README.md",
+      "labs/node-dns-stock-ttl/verify.mjs",
+      "labs/node-dns-stock-ttl/verify.py"
+    ]
+  },
+  {
+    "question": "商品页库存域名解析临时失败后一直查不到怎么办？",
+    "index_cues": [
+      "商品页库存域名解析临时失败"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/node-dns-stock-ttl/README.md",
+      "labs/node-dns-stock-ttl/verify.mjs",
+      "labs/node-dns-stock-ttl/verify.py"
+    ]
   }
 ]

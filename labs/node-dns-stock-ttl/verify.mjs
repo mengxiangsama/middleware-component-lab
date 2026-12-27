@@ -3,9 +3,10 @@ import { Resolver } from 'node:dns/promises';
 
 class PositiveCache {
   #entries = new Map();
+  #pending = new Map();
 
-  constructor(resolver, now) {
-    this.resolver = resolver;
+  constructor(makeResolver, now) {
+    this.makeResolver = makeResolver;
     this.now = now; // elapsed milliseconds; use a monotonic clock in production.
   }
 
@@ -14,31 +15,68 @@ class PositiveCache {
     const saved = this.#entries.get(hostname);
     if (saved && started < saved.expiry) return [...saved.addresses];
     this.#entries.delete(hostname);
-    const answers = await this.resolver.resolve4(hostname, { ttl: true });
+    let request = this.#pending.get(hostname);
+    if (!request) {
+      request = this.#resolve(hostname, started).finally(() => {
+        this.#pending.delete(hostname);
+      });
+      this.#pending.set(hostname, request);
+    }
+    return [...await request];
+  }
+
+  async #resolve(hostname, started) {
+    const answers = await this.makeResolver().resolve4(hostname, { ttl: true });
     const addresses = answers.map(({ address }) => address);
     const lifetime = Math.min(...answers.map(({ ttl }) => ttl)) * 1000;
     if (lifetime > 0 && this.now() < started + lifetime) {
       this.#entries.set(hostname, { addresses, expiry: started + lifetime });
     }
-    return [...addresses];
+    return addresses;
   }
 }
 
 const port = Number(process.argv[2]);
 assert.ok(Number.isInteger(port) && port > 0 && port < 65536);
-const dns = new Resolver({ timeout: 400, tries: 1 });
-dns.setServers([`127.0.0.1:${port}`]);
+// Advancing the application clock does not advance a resolver's own cache.
+function makeResolver() {
+  const dns = new Resolver({ timeout: 1000, tries: 1 });
+  dns.setServers([`127.0.0.1:${port}`]);
+  return dns;
+}
 let elapsed = 0;
-const cache = new PositiveCache(dns, () => elapsed);
+const cache = new PositiveCache(makeResolver, () => elapsed);
 const stock = 'stock.lab.invalid';
-const initial = (await cache.addresses(stock)).sort();
+const burst = (host) => Array.from({ length: 8 }, () => cache.addresses(host));
+const [initial, ...peers] = await Promise.all(burst(stock));
+initial.sort();
+for (const peer of peers) {
+  assert.deepEqual(peer.sort(), initial);
+  assert.notEqual(peer, initial);
+}
 assert.deepEqual(initial, ['192.0.2.10', '192.0.2.11']);
 elapsed = 9999;
 assert.deepEqual((await cache.addresses(stock)).sort(), initial);
 elapsed = 10000;
-assert.deepEqual(await cache.addresses(stock), ['192.0.2.20']);
+const rotated = await Promise.all(burst(stock));
+for (const result of rotated) assert.deepEqual(result, ['192.0.2.20']);
 assert.deepEqual(await cache.addresses(stock), ['192.0.2.21']);
-await assert.rejects(cache.addresses('missing.lab.invalid'), { code: 'ENOTFOUND' });
-await assert.rejects(cache.addresses('retry.lab.invalid'), { code: 'ESERVFAIL' });
+const [, failed] = await Promise.all([
+  assert.rejects(cache.addresses('missing.lab.invalid'), { code: 'ENOTFOUND' }),
+  Promise.allSettled(burst('retry.lab.invalid')),
+]);
+for (const outcome of failed) {
+  assert.equal(outcome.status, 'rejected');
+  assert.equal(outcome.reason.code, 'ESERVFAIL');
+}
 assert.deepEqual(await cache.addresses('retry.lab.invalid'), ['192.0.2.30']);
 console.log('shortest A TTL expires the set; zero TTL not cached; SERVFAIL recovered separately from NXDOMAIN');
+console.log('burst=8 cold=shared expiry=shared zero=refetched SERVFAIL=8 recovered=1');
+
+const live = new PositiveCache(makeResolver, () => performance.now());
+const host = 'live.lab.invalid';
+assert.deepEqual(await live.addresses(host), ['192.0.2.40']);
+await new Promise(resolve => setTimeout(resolve, 1150));
+const updated = await Promise.all(Array.from({ length: 8 }, () => live.addresses(host)));
+for (const result of updated) assert.deepEqual(result, ['192.0.2.41']);
+console.log('real TTL=1s next burst=8 address=192.0.2.41');
