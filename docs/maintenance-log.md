@@ -9099,3 +9099,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、NGINX 1.28.0。补 Vary 后重启仍错，切新键正确，回退复发。初测发现恢复新键后仍会回源，改为逐次核对编码、正文、回源和最终命中。两次完整重跑均为两个 SKU 共 7 件，原双向预热回归通过。未验 CDN。
 - Skill 格式与链接、74 场景及 2002 条标注用例通过。演练补头未生效和回滚复发，抽查库存回填与同日退款。未安装或调用客户端。
 - 回环代理与源站已退出，临时源码、构建和缓存已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 09:00（北京时间，Mac）· 商品 CSV 临时绕过缓存读写
+
+- 暂关缓存原先缺少恢复验证。补上[停写、绕读和同时启用的对照](scenarios/public-catalog-cache-encoding.md#emergency)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ae74d88546b7288213be5f0e8a4034fe4e2a694c) · [命令和输出](../labs/nginx-catalog-cache-vary/README.md#emergency)
+- macOS 26.5 arm64、CPython 3.13.7、NGINX 1.28.0。两次完整运行均验证单独停写仍命中旧 gzip，单独绕读仍写入，同时开启四次均回源且正文正确。撤掉开关旧错误复现。双向预热和旧键切换回归通过。未验 CDN 或高峰容量。
+- Skill 格式与链接、74 场景及 2004 条标注用例通过。演练停写仍命中和绕读仍写入，抽查库存回填与同日退款。未安装或调用客户端。
+- 回环代理与源站均退出，临时源码、构建和缓存已清理。Docker 未能核查，未使用。检出待推送核实后清理。
