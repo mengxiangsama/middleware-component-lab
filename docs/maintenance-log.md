@@ -9155,3 +9155,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22。先复现 9007199254740993 被读成 9007199254740992，再跑两轮回环 HTTP，各 16 次请求。跨页两键独立，上限文本通过，越界、小数、前导零均拒绝。暂停、恢复、切页取消和 503 回归通过。预设响应，未接网关、实际界面、MySQL 或核销。
 - Skill 格式和链接、74 场景及 2018 条标注用例通过。演练跨页编号相同和末位变化，抽查库存回填和同日退款。未安装或调用 Skill 客户端。
 - 回环服务及测试进程退出，临时脚本和依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 17:30（北京时间，Mac）· 自提死信重启后保留证据与补信
+
+- 旧实验确认并取走死信，新增[只读浏览和改约补扫](scenarios/pickup-reminder.md#dead-restart)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1a5f612df128aefc0932a5c6efd6ddac80030d41) · [命令和输出](../labs/artemis-scheduled-shipment-delivery/README.md#dead-restart)
+- macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。两次正常重启，六次浏览都保留一条坏消息，旧版过时，补扫只建 203/v2。专项 2 项和模块 13 项通过。未验断电、进程强杀或外部短信。
+- Skill 格式和链接、74 场景及 2020 条标注用例通过。演练重启查死信和保留证据补发，抽查库存回填和同日退款。未安装或调用客户端。
+- 代理和测试进程退出，临时数据库、日志及模块构建产物已清理。Docker 未能核查，未使用。检出待推送核实后清理。
