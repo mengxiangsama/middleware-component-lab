@@ -9162,3 +9162,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。两次正常重启，六次浏览都保留一条坏消息，旧版过时，补扫只建 203/v2。专项 2 项和模块 13 项通过。未验断电、进程强杀或外部短信。
 - Skill 格式和链接、74 场景及 2020 条标注用例通过。演练重启查死信和保留证据补发，抽查库存回填和同日退款。未安装或调用客户端。
 - 代理和测试进程退出，临时数据库、日志及模块构建产物已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 18:00（北京时间，Mac）· 自提提醒插入后未提交就退出
+
+- 既有测试在 H2 提交后中断，补上[提交前的恢复分支](scenarios/pickup-reminder.md#before-commit)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c32c267e7f5b80bfd4c470c411782ab889da4c83) · [命令和输出](../labs/artemis-scheduled-shipment-delivery/README.md#before-commit)
+- macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。插入事务内读到 506/v1 后子 JVM 异常退出，重开为空，原消息恢复写入一次，补扫无新增。专项 2 项和模块 14 项通过。未验断电、独立数据库故障或外部短信。
+- Skill 格式和链接、74 场景及 2022 条标注用例通过。演练刚插入崩溃和提交前退出重投，抽查库存回填和同日退款。未安装或调用客户端。
+- 代理和测试子进程退出，临时数据库、日志及模块构建产物已清理。Docker 未能核查，未使用。检出待推送核实后清理。
