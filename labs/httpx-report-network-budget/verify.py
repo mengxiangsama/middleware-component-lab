@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+from unittest import TestCase
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -20,7 +22,26 @@ async def main():
         tasks.add(owner)
         try:
             request = await reader.readuntil(b"\r\n\r\n")
-            stall = request.split(b" ")[1] == b"/stall"
+            path = request.split(b" ")[1]
+            stall = path == b"/stall"
+            prefix = b"".join(PIECES[:2])
+            span = f"Content-Range: bytes 0-{len(prefix)-1}/{len(BODY)}\r\n".encode()
+            replies = {
+                b"/partial": (b"206 Partial Content", span, prefix),
+                b"/empty": (b"204 No Content", b"", b""),
+                b"/range": (b"200 OK", span, BODY),
+                b"/short": (b"200 OK", b"", prefix),
+                b"/wrong": (b"200 OK", b"", BODY.replace(b"120", b"920")),
+                b"/extra": (b"200 OK", b"", BODY + PIECES[1]),
+                b"/encoded": (b"200 OK", b"Content-Encoding: gzip\r\n", BODY),
+                b"/retry": (b"200 OK", b"", BODY),
+            }
+            if path in replies:
+                status, headers, body = replies[path]
+                writer.write(b"HTTP/1.1 " + status + b"\r\nConnection: close\r\n" + headers +
+                             b"\r\n" + body)
+                await writer.drain()
+                return
             writer.write(b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " +
                          str(len(BODY)).encode() + b"\r\n\r\n")
             await writer.drain()
@@ -47,15 +68,36 @@ async def main():
                 with TemporaryDirectory() as temp:
                     directory = Path(temp)
                     destination = directory / "report.csv"
+                    previous = b"previous verified report\n"
+                    destination.write_bytes(previous)
+                    checks = TestCase()
+
+                    async def fetch(path, budget):
+                        await download_report(
+                            client, root_url + path, destination, total_seconds=budget,
+                            expected_size=len(BODY), expected_sha256=hashlib.sha256(BODY).hexdigest(),
+                        )
+
+                    for path in ("/partial", "/empty", "/range", "/short", "/wrong", "/extra", "/encoded"):
+                        with checks.assertRaises(ValueError, msg=path):
+                            await fetch(path, 3)
+                        checks.assertEqual(destination.read_bytes(), previous)
+                        checks.assertFalse(list(directory.glob("*.part")))
+                    for _ in range(2):
+                        await fetch("/retry", 3)
+                        checks.assertEqual(destination.read_bytes(), BODY)
+                        checks.assertFalse(list(directory.glob("*.part")))
+                    cases.append("rejected=7 previous=kept retry=5 shipments replay=same")
+
                     start = monotonic()
-                    await download_report(client, root_url + "/paced", destination, total_seconds=None)
+                    await fetch("/paced", None)
                     assert monotonic() - start >= 0.6
                     assert destination.read_bytes() == BODY
                     cases.append("read timeout only: complete, exact CSV")
 
                     destination.write_bytes(b"previous verified report\n")
                     try:
-                        await download_report(client, root_url + "/paced", destination, total_seconds=0.35)
+                        await fetch("/paced", 0.35)
                     except TimeoutError:
                         assert destination.read_bytes() == b"previous verified report\n"
                         assert not list(directory.glob("*.part"))
@@ -64,7 +106,7 @@ async def main():
                         raise AssertionError("expected whole-body timeout")
 
                     try:
-                        await download_report(client, root_url + "/stall", destination, total_seconds=3)
+                        await fetch("/stall", 3)
                     except httpx.ReadTimeout:
                         assert destination.read_bytes() == b"previous verified report\n"
                         assert not list(directory.glob("*.part"))

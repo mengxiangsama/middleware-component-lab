@@ -143,3 +143,12 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 允许请求等到写完时，直接用 [AnyIO 默认等待](../../labs/anyio-export-thread-limit/verify.py) 更简单。只开弃等会让旧线程继续，实际并发可能越限。若文件已生成，改看[断点续传](#pinned-download)。Java 服务停机清队列另看[未启动任务](#jdk-forced-stop-pending)。
 
 2026-12-26，AnyIO 4.14.2、asyncio 单进程实测。直接弃等峰值 2，[后台任务](../../labs/anyio-export-thread-limit/verify_waiter.py)峰值 1，目标文件冲突后下一任务仍可写。未验 HTTP 断线或跨进程恢复。[接入、命令与结果](../../labs/anyio-export-thread-limit/README.md#export-worker)
+
+<a id="full-download"></a>
+## 整份下载发货报表只收到一票，能覆盖上次的文件吗？
+
+拒绝局部内容。小报表可整份重试时，在导出任务完成后、对账导入前，用 HTTPX 下载到同目录临时文件。只接收没有 Content-Range 的 200 原始表示，再按任务版本核对可信摘要和字节数。全部匹配才替换。旧文件保留时仍要把本次任务标为失败，避免误用昨天的运费。
+
+大文件需要续传时查[固定版本续传](#pinned-download)，允许按范围拼接并承担进度管理成本。没有独立清单时先补上游版本与摘要，单看状态和长度发现不了等长改价。若源文件本身漏单，回查导出筛选和分页。
+
+[下载代码](../../labs/httpx-report-network-budget/download.py) · [回环测试](../../labs/httpx-report-network-budget/verify.py) · [接入、命令与 2026-12-28 HTTPX 0.28.1 验证证据](../../labs/httpx-report-network-budget/README.md#full-download)

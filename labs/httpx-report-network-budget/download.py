@@ -1,5 +1,7 @@
 import asyncio
+import hashlib
 import os
+import re
 from pathlib import Path
 import tempfile
 
@@ -7,7 +9,12 @@ import httpx
 
 
 async def download_report(client: httpx.AsyncClient, url: str, destination: Path,
-                          *, total_seconds: float | None):
+                          *, total_seconds: float | None, expected_size: int,
+                          expected_sha256: str):
+    if expected_size <= 0 or not re.fullmatch("[0-9a-f]{64}", expected_sha256):
+        raise ValueError("invalid report manifest")
+    digest = hashlib.sha256()
+    received = 0
     stage = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -15,10 +22,19 @@ async def download_report(client: httpx.AsyncClient, url: str, destination: Path
         ) as out:
             stage = Path(out.name)
             async with asyncio.timeout(total_seconds):
-                async with client.stream("GET", url) as response:
+                async with client.stream("GET", url, headers={"Accept-Encoding": "identity"}) as response:
                     response.raise_for_status()
-                    async for chunk in response.aiter_bytes():
+                    if (response.status_code != 200 or "content-range" in response.headers
+                            or response.headers.get("content-encoding", "identity").lower() != "identity"):
+                        raise ValueError("expected a full identity response")
+                    async for chunk in response.aiter_raw():
+                        received += len(chunk)
+                        if received > expected_size:
+                            raise ValueError("report exceeds manifest size")
+                        digest.update(chunk)
                         out.write(chunk)
+                    if received != expected_size or digest.hexdigest() != expected_sha256:
+                        raise ValueError("report differs from manifest")
         os.replace(stage, destination)
     finally:
         if stage is not None:

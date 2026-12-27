@@ -22663,5 +22663,33 @@
       "labs/node-sku-collation-cursor/catalog.mjs",
       "labs/node-sku-collation-cursor/verify.mjs"
     ]
+  },
+  {
+    "question": "发货报表整份下载却返回206，能替换旧文件吗？",
+    "index_cues": [
+      "发货报表整份下载却返回206"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/httpx-report-network-budget/README.md",
+      "labs/httpx-report-network-budget/download.py",
+      "labs/httpx-report-network-budget/verify.py"
+    ]
+  },
+  {
+    "question": "发货CSV下载200但同长度运费变了怎么办？",
+    "index_cues": [
+      "发货CSV下载200但同长度运费变了"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/httpx-report-network-budget/README.md",
+      "labs/httpx-report-network-budget/download.py",
+      "labs/httpx-report-network-budget/verify.py"
+    ]
   }
 ]
