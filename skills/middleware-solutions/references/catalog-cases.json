@@ -22833,5 +22833,33 @@
       "labs/grpc-python-freight-cancel/freight.proto",
       "labs/grpc-python-freight-cancel/verify.py"
     ]
+  },
+  {
+    "question": "双券建单返回成功关闭连接后订单消失怎么办？",
+    "index_cues": [
+      "双券建单返回成功关闭连接后订单消失"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
+  },
+  {
+    "question": "多券核销连接模式错误，能用原单号重试吗？",
+    "index_cues": [
+      "多券核销连接模式错误"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
   }
 ]

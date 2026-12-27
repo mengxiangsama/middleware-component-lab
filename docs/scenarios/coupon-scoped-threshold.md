@@ -130,7 +130,7 @@
 <a id="coupon-atomic"></a>
 ## 两单抢同一张券，怎样避免第二张失败却扣掉第一张？
 
-单机小店的冻结报价、券和订单共用 SQLite 文件时，先按[固定顺序报价](#overlapping-coupons)，再把建单、报价失效和所有券的条件更新放在同一写事务。更新不足一行就回滚全部。重试先查已提交订单，核对用户和报价，不能因报价已用就误报失败。它会串行写入。跨库券服务需另做预占与补偿。
+建单返回金额但重开后查不到订单时，先查[事务模式](#checkout-mode)。单机小店的冻结报价、券和订单共用 SQLite 文件时，先按[固定顺序报价](#overlapping-coupons)，再把建单、报价失效和所有券的条件更新放在同一写事务。更新不足一行就回滚全部。重试先查已提交订单，核对用户和报价，不能因报价已用就误报失败。它会串行写入。跨库券服务需另做预占与补偿。
 
 [Go 报价](../../labs/go-decimal-invoice-discount/cmd/quoteexample/main.go) · [SQLite 核销](../../labs/go-decimal-invoice-discount/redeem.py) · [双连接争写](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [接入、命令和输出](../../labs/go-decimal-invoice-discount/README.md#coupon-atomic)。2026-12-26，Go 1.24.2 和 SQLite 3.50.4 本地联调，未验支付或过期退券。
 
@@ -143,3 +143,12 @@
 - 部署端保证配置始终最新时，沿用[内存快照](#scoped-preview)可省去每次预览的数据库读取和解析。必须跨机统一或实际核销时，沿用同库事务并在提交时复核。
 - [StoredPreview](../../labs/tomllib-coupon-cent-config/preview.py)只负责本地预览。数据库缺失时停止给出可用结论，先恢复可信版本。若数据库和配置一起回档，本方案无法发现。
 - [重启测试](../../labs/tomllib-coupon-cent-config/verify_restart.py) · [配置、命令与输出](../../labs/tomllib-coupon-cent-config/README.md#preview-restart)。2026-12-28，Python 3.13.7、SQLite 3.50.4。旧文件使内存版按 A 满 29 分通过，恢复版仍按 B 满 100 分拒绝 99 分。未接生产结算或跨机同步。
+
+<a id="checkout-mode"></a>
+## 双券建单已返回应付金额，为什么关连接后订单消失？
+
+单机 Go 报价与 SQLite 核销共用冻结报价时，在 Python 建单入口先检查事务模式。该实现依赖连接上下文提交显式开启的事务。Python 3.12 起若传入 autocommit=True，返回金额后仍可能没有提交。新版在写入前拒绝不兼容连接。只要报价时无需写订单；跨库核销另需预占与补偿。
+
+旧调用结果未知时先停止后续扣款，确认原事务已结束，再用独立连接按原订单号核对订单、报价和全部券。状态一致才重放或重试，出现部分落账先对账，禁止换号重扣。
+
+[核销入口](../../labs/go-decimal-invoice-discount/redeem.py) · [重开测试](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [配置、命令与实测](../../labs/go-decimal-invoice-discount/README.md#checkout-mode)

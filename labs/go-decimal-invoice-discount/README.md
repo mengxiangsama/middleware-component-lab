@@ -123,7 +123,7 @@ A=26+25 B base=75 due=74/55/900; minimum 76 and reversed coupon order rejected
 [单机多券建单](../../docs/scenarios/coupon-scoped-threshold.md#coupon-atomic)要求整组券一起生效。适合可串行写入、同一 SQLite 文件管理报价和券的小店。仅展示优惠用前面的试算即可。
 
 1. 用 [Go 示例](cmd/quoteexample/main.go)生成 AB 与 CB 两个报价，均使用第二张券 B。服务端把已批准的分摊按用户和唯一报价号冻结，内容不可覆盖。只取最后一步应付 74、55、900 分求和。演示用受控 JSON 导入，不能接受客户端自报金额。
-2. 使用 [redeem.py](redeem.py) 的 DDL，开启外键。给 checkout 传空闲的默认 sqlite3 连接、已认证用户、稳定订单号与报价号。先查原订单，已有订单只接受原用户和原报价。新订单在 BEGIN IMMEDIATE 内读取有效报价、保存应付与全部分摊、停用报价，再按归属和未用条件逐券更新。
+2. 使用 [redeem.py](redeem.py) 的 DDL，开启外键。给 checkout 传[符合事务要求的空闲 sqlite3 连接](#checkout-mode)、已认证用户、稳定订单号与报价号。先查原订单，已有订单只接受原用户和原报价。新订单在 BEGIN IMMEDIATE 内读取有效报价、保存应付与全部分摊、停用报价，再按归属和未用条件逐券更新。
 3. 写锁忙时限次退避并重试整笔。券冲突则退出事务，重新选券报价，避免手工释放已回滚的券。报价标记恢复不代表券仍可用。提交结果未知时用原号重查。已提交后的取消需独立退券流程。
 
 仓库根执行，需 Go 1.24+、shopspring/decimal v1.6.0、Python 3.11+ 和 SQLite 3.37+。
@@ -141,3 +141,37 @@ SQLITE_BUSY -> C rolled back on B conflict; AB=1029 replay=1029 orders=1
 测试触发器在 A 写入后让另一连接争锁。AB 提交后重试 CB，观察到 C 被暂时写入，B 冲突后重开文件核对 C 未用，只有 AB 一单，分摊与 Go 原文一致。原号换报价、新号重复用 AB 均被拒。未验真实鉴权、报价动态过期、进程崩溃、支付和跨库事务。
 
 [写事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test) · [decimal 源码](https://raw.githubusercontent.com/shopspring/decimal/v1.6.0/decimal.go)
+
+<a id="checkout-mode"></a>
+## 双券建单返回了 1029 分，为什么重开后没有订单？
+
+[限品券建单](../../docs/scenarios/coupon-scoped-threshold.md#checkout-mode)在 [checkout](redeem.py) 内用 BEGIN IMMEDIATE 争取写锁，靠连接上下文退出时提交或回滚。Python 3.12 起，autocommit=True 下该上下文不会提交，即使 isolation_level 仍有值。旧版实测返回 1029 分，连接仍在事务中，关闭后订单数为零。
+
+在专用连接上开启外键，禁止借用已有事务。Python 3.12+ 推荐显式配置如下，3.11 沿用默认事务模式并去掉 autocommit 参数。
+
+~~~python
+from contextlib import closing
+import sqlite3
+
+with closing(sqlite3.connect(path, autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)) as db:
+    db.execute("PRAGMA foreign_keys=ON")
+    due = checkout(db, owner, order, quote)
+~~~
+
+本例不支持 isolation_level=None，也不支持由驱动持续开启事务的 autocommit=False。配置错误应换连接，不能在调用方的事务中强行切换模式。争锁或第二张券不可用时按[整单回滚流程](#coupon-atomic)处理。
+
+按上节依赖在仓库根执行，新增连接模式测试需要 Python 3.12+，3.11 会跳过该项。
+
+~~~sh
+(cd labs/go-decimal-invoice-discount && go test -count=1 ./... && go run ./cmd/quoteexample | python3 -B verify_redeem.py)
+~~~
+
+2026-12-28，macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。真实 Go 报价传入[文件库测试](verify_redeem.py)，连续三次均输出：
+
+~~~text
+autocommit refused before write; retry=1029 replay=1029 orders=1 coupons=2
+~~~
+
+错误连接被拒后无事务、无订单，AB 报价仍有效，券占用数为零。换连接沿用原单号，重开再查只保留一单，两券归属同一单。原写锁竞争及第二张券冲突回滚也通过。未测进程强停、跨库核销或外部扣款。
+
+[Python 事务模式](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst) · [CPython 事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py)

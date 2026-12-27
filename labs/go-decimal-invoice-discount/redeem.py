@@ -1,5 +1,6 @@
 """Single-store checkout of a trusted immutable quote. Order ID is the retry key."""
 import json
+import sqlite3
 
 DDL = """
 CREATE TABLE quote(
@@ -19,7 +20,10 @@ CREATE TABLE coupon(
 
 def checkout(db, owner, order, quote):
     """Use an idle sqlite3 connection with default transaction handling and foreign keys on."""
-    if db.in_transaction or db.isolation_level is None or db.execute("PRAGMA foreign_keys").fetchone() != (1,):
+    # With autocommit=True, "with db" does not commit even an explicit BEGIN.
+    if (db.in_transaction or db.isolation_level is None
+            or (hasattr(db, "autocommit") and db.autocommit != sqlite3.LEGACY_TRANSACTION_CONTROL)
+            or db.execute("PRAGMA foreign_keys").fetchone() != (1,)):
         raise ValueError("need idle transactional connection with foreign keys")
     if any(type(x) is not str or not x.strip() for x in (owner, order, quote)):
         raise ValueError("missing checkout identity")
