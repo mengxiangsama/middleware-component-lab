@@ -9169,3 +9169,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。插入事务内读到 506/v1 后子 JVM 异常退出，重开为空，原消息恢复写入一次，补扫无新增。专项 2 项和模块 14 项通过。未验断电、独立数据库故障或外部短信。
 - Skill 格式和链接、74 场景及 2022 条标注用例通过。演练刚插入崩溃和提交前退出重投，抽查库存回填和同日退款。未安装或调用客户端。
 - 代理和测试子进程退出，临时数据库、日志及模块构建产物已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 18:30（北京时间，Mac）· 发货表无隐藏行仍保留筛选条件
+
+- 全量人工复核模板只验隐藏行列，旧版放行了按保存条件只匹配三件的四件清单。新增[筛选检查](scenarios/shipment-file-import.md#saved-filter)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/dd6458bdc1b3e262eb403638a4e55a3546b86e41) · [命令和输出](../labs/openpyxl-shipment-merged-waybill/README.md#saved-filter)
+- macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。两轮 XLSX 序列化重读，列表、动态条件、表格筛选和筛选模式均拒收，清除后重复解析均为三行四件。隐藏检查和原六项回归通过。未测 Excel 实际渲染、重算或写库。
+- Skill 格式和链接、74 场景及 2024 条标注用例通过。演练未隐藏仍有筛选和表格匹配少一件，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，内存文件释放，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
