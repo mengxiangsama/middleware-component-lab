@@ -9218,3 +9218,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、IANA 2024b 与 2025a、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。两种进程时区下均验证撞期保留原位、腾空后回放拒绝、重新确认成功及调度先改时旧请求等锁后失效。原月台和当地时间回归通过。未接真实司机、通知或规则热切换。
 - Skill 格式、链接、74 场景及 2036 条标注用例通过。演练换版撞期与调度抢先改约，抽查库存回填、同日退款。未安装或调用客户端。
 - PostgreSQL 已退出。临时数据、JAR、驱动与时区包已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-27 22:00（北京时间，Mac）· 组合支付对账保留渠道支付号
+
+- 原示例仅接收内存表。新增[收款 CSV 读取和逐笔核对](scenarios/order-price-reconciliation.md#receipt-csv)，避免推断类型后丢失支付号。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/bc3455d0a6c255c24ddce7c51904a64be3c0db57) · [命令和结果](../labs/pandas-effective-price-at-order/README.md#receipt-csv)
+- macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。普通和优化模式均从临时文件保留 007 和 NA，三行总额均平仍发现四处分配差异。错号、冲突、漏笔被拒。另七个核价脚本通过。数据为合成记录，未接真实渠道与退款。
+- Skill 格式、链接、74 场景及 2038 条标注用例通过。演练前导零丢失与 NA 误判，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，临时文件及独立依赖已清理。Docker 未能核查，未使用。检出待远端核实后清理。
