@@ -9295,3 +9295,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。回拨测试三次通过，拒绝两种未来付款，核对空库、修正封批、UTC 重放和重开后首付 2 人。完整回归通过。未接外部渠道或 BI。
 - Skill 格式、链接、75 场景及 2058 条标注用例通过。演练回拨提前入批和重复时刻，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，临时库、依赖及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 06:30（北京时间，Mac）· 运费预览区分缺价与免运费
+
+- 旧版未传金额仍返回零分。新增[预览金额检查](scenarios/carrier-create-unknown.md#preview-cents)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/95b4153d9a27475a403ef20521847308e804a059) · [命令和输出](../labs/grpc-python-freight-cancel/README.md#preview-cents)
+- macOS 26.5 arm64、Python 3.13.7、grpcio 与 grpcio-tools 1.76.0、protobuf 6.33.5。三次双跳回环验证漏传、负数、零分、修正后重查及原超时与取消用例。计价为固定输入，未接真实承运商或混合版本服务。
+- Skill 格式、链接、75 场景及 2060 条标注用例通过。演练缺价误报包邮和负价重查，抽查库存回填和同日退款。未安装或调用客户端。
+- 回环服务和进程已退出，生成存根、隔离依赖及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
