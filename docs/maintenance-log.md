@@ -9246,3 +9246,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、zlib 1.2.12。真实文件写入并注入读取异常，未发布残件，重试得到两单。两个线程竞争同名硬链接仅一个成功，获胜文件未变。三次各五项通过。未验断电、源清单完整性、网络盘或实际仓库交付。
 - Skill 格式和链接、74 场景及 2044 条标注用例通过。演练压缩中断缺单与同名竞争，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，临时 CSV、压缩包及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 01:00（北京时间，Mac）· 限品券重启后防止旧门槛重新生效
+
+- 内存版重建时会重新接受旧文件。新增[单机持久预览](scenarios/coupon-scoped-threshold.md#preview-restart)，保存已接受的完整规则。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8bb0026ac8300ec8fc1bea5341035ac636dbfd14) · [命令和输出](../labs/tomllib-coupon-cent-config/README.md#preview-restart)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。子进程提交第二版后直接退出，在途预览仍按第一版完成。配置文件回退后重建预览对象，持久版仍拒绝 99 分。普通及优化模式、金额与购物车回归通过。未验数据库共同回档、跨机同步或实际核销。
+- Skill 格式、链接、74 场景及 2046 条标注用例通过。演练重启与配置回退，抽查库存回填及同日退款。未安装或调用客户端。
+- 子进程退出，临时规则库和配置已清理。Docker 未能核查，未使用。检出待远端核实后清理。
