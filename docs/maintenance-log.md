@@ -9092,3 +9092,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.3、Parquet。两轮均拦截等额换单、分类变化和错账户。另一连接提交 777 后本次仍读 500，下一次及重开均拒绝，恢复副本后读 500。原分类回归通过，未验上游封账或审批。
 - Skill 格式和链接、74 场景及 2000 条标注用例通过。演练等额换单和核对后改账，抽查库存回填和同日退款。未安装或调用客户端。
 - 临时数据库、Parquet 及隔离依赖已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 08:30（北京时间，Mac）· 公开商品 CSV 修复后仍串编码
+
+- 原对照只从冷缓存开始。补上[旧缓存切换和回退](scenarios/public-catalog-cache-encoding.md#rollout)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c7733d1591fe507d213b22674b15fb09d1462037) · [命令和输出](../labs/nginx-catalog-cache-vary/README.md#rollout)
+- macOS 26.5 arm64、CPython 3.13.7、NGINX 1.28.0。补 Vary 后重启仍错，切新键正确，回退复发。初测发现恢复新键后仍会回源，改为逐次核对编码、正文、回源和最终命中。两次完整重跑均为两个 SKU 共 7 件，原双向预热回归通过。未验 CDN。
+- Skill 格式与链接、74 场景及 2002 条标注用例通过。演练补头未生效和回滚复发，抽查库存回填与同日退款。未安装或调用客户端。
+- 回环代理与源站已退出，临时源码、构建和缓存已清理。Docker 未能核查，未使用。检出待推送核实后清理。
