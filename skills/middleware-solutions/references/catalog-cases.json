@@ -22747,5 +22747,35 @@
       "labs/h2-refund-pending-line/Verify.java",
       "labs/h2-refund-pending-line/ZeroCash.java"
     ]
+  },
+  {
+    "question": "发货列表里Java长订单号到Node后两单变一单怎么办？",
+    "index_cues": [
+      "Java长订单号到Node后两单变一单"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/node-json-java-order-id/README.md",
+      "labs/node-json-java-order-id/orders.mjs",
+      "labs/node-json-java-order-id/verify.mjs",
+      "labs/node-json-java-order-id/Orders.java"
+    ]
+  },
+  {
+    "question": "发货翻页同一订单件数变了能覆盖吗？",
+    "index_cues": [
+      "发货翻页同一订单件数变了"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/node-json-java-order-id/README.md",
+      "labs/node-json-java-order-id/orders.mjs",
+      "labs/node-json-java-order-id/verify.mjs",
+      "labs/node-json-java-order-id/Orders.java"
+    ]
   }
 ]

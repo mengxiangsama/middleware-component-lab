@@ -22,6 +22,29 @@ node --test labs/node-json-java-order-id/verify.mjs
 | 同样数字 JSON，按原始十进制文本适配 | 三条订单都保留，指数写法和超界值拒绝 |
 | Java 直接输出字符串订单号 | 三条都保留，经过 JSON 往返仍不变 |
 
-实测：Debian 13 x86_64、OpenJDK 21.0.13.1、Node.js 24.22.3，两项测试。进程通过真实 JSON 字节交接，不连接数据库、HTTP 或浏览器。此例验证的是新旧编码行为，不表示生产系统已经错配。
+2026-12-04 原版实测：Debian 13 x86_64、OpenJDK 21.0.13.1、Node.js 24.22.3，两项测试。进程通过真实 JSON 字节交接，不连接数据库、HTTP 或浏览器。此例验证的是新旧编码行为，不表示生产系统已经错配。
 
 参考：[ECMAScript JSON.parse 规范](https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse) · [TC39 源文本示例](https://github.com/tc39/proposal-json-parse-with-source) · [Java Long API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Long.html)
+
+<a id="order-id-pages"></a>
+## 发货列表重复拉页后，能用最后一条覆盖前面的件数吗？
+
+[发货列表](../../docs/scenarios/shipment-header-pagination.md#order-id-pages)按固定快照、每单一个正整数总件数读取时，应拒绝同号不同量。旧版直接构造 Map，第一单件数从 1 变为 9 也会被接受。先明确上游提供的是汇总行，单个 JSON 对象不能含重复字段名。
+
+[Java 生产端](Orders.java)优先选 v2。Node 在获取原始响应后、推进分页游标之前调用[合并模块](orders.mjs)：
+
+~~~js
+import { mergePage, legacyReviver } from './orders.mjs';
+
+let index = new Map();
+function acceptPage(raw, legacy = false) {
+  const rows = JSON.parse(raw, legacy ? legacyReviver : undefined);
+  index = mergePage(index, rows);
+}
+~~~
+
+按页串行处理，成功才推进游标。重复同量不累加。缺少编号、编号不合契约、件数非法或同号异量会抛错，临时副本丢弃。保留上次成功位置，核对数据后重拉。快照已变则从新快照重新建表。每页复制已有索引，适合可放入内存的小清单。多写者、持久化游标和大批量导入需要额外的事务控制。
+
+2026-12-28，macOS 26.5 arm64、Corretto 21.0.5、Node.js 22.16.0。按上方命令运行[联测](verify.mjs)三次，每次均输出 `# pass 4`、`# fail 0`。Java 子进程实际输出新旧两种 JSON。第一页两单分别为 1 和 2 件，重拉不增加。下一页先出现第三单，随后遇到冲突或坏行，原索引仍只有两单。改正后按顺序得到 1、2、3 件。未连接真实 HTTP、数据库、浏览器，未验证跨进程发布。
+
+[V8 源文本测试](https://raw.githubusercontent.com/nodejs/node/v22.16.0/deps/v8/test/mjsunit/harmony/json-parse-with-source.js) · [JDK Long 源码](https://raw.githubusercontent.com/openjdk/jdk21u/master/src/java.base/share/classes/java/lang/Long.java) · [Node 测试命令](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/test.md)

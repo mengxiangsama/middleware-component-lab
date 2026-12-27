@@ -150,7 +150,7 @@ Protocol Buffers 用 `.proto` 定义可跨语言生成代码的消息结构。�
 
 ## Node.js JSON.parse
 
-对外传 Java 64 位标识符宜使用十进制字符串，不要经 JavaScript Number。运行 [Java 到 Node.js 的订单号示例](../../labs/node-json-java-order-id/README.md)，对照原始 JSON、映射冲突和迁移适配。
+[发货列表跨页合并](../scenarios/shipment-header-pagination.md#order-id-pages)要先检查编号是否碰撞。对外传 Java 64 位标识符宜使用十进制字符串，不要经 JavaScript Number。运行 [Java 到 Node.js 的订单号示例](../../labs/node-json-java-order-id/README.md)，对照原始 JSON、映射冲突和迁移适配。
 
 [MySQL＋Jackson＋Node 箱子点击联调](../../labs/mysql-jackson-box-drilldown/README.md)验证两个相邻 ID 的请求分别命中真实数据库两行。
 

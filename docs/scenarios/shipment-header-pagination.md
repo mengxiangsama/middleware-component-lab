@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 仓库列表一行代表一张发货单，一单可以没有运单，也可以有多条运单。先连明细再分页，会让同一张单占掉多个名额，甚至把一单的运单拆到两页；费用也可能重复累计。
 
-每行是一次跨仓扫码时，查[同刻续页与截止精度](#scan-cutoff)。本地压缩中断或重跑抢同名文件，看[发货归档发布](#gzip-publish)。成品已分段上传但不确定能否交付，先看[完成响应丢失](#multipart-completion)。只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
+发货列表在 Node 合并后少单时，查[订单号精度和重页冲突](#order-id-pages)。每行是一次跨仓扫码时，查[同刻续页与截止精度](#scan-cutoff)。本地压缩中断或重跑抢同名文件，看[发货归档发布](#gzip-publish)。成品已分段上传但不确定能否交付，先看[完成响应丢失](#multipart-completion)。只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
 
 **建议怎么使用？** MySQL 8.0/InnoDB 先选满足仓区、权限和查询条件的发货单，再按创建时间和发货单 ID 分页，最后只为当页补齐运单。总数与费用从同一批符合条件的发货单计算；按某个运单号找单但仍要看完整明细时，用 `EXISTS` 筛单，不要在展开运单的连接上过滤。
 
@@ -250,3 +250,12 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 本地不可覆盖的交付目录可用[同文件系统硬链接](../../labs/python-reproducible-gzip-export/archive.py)。两个任务竞争时，后发布者遇到同名冲突，先比对原批次及内容再决定是否算重传。允许替换的最新快照才考虑原子替换。对象存储另走[分段完成核实](#multipart-completion)。
 
 [故障与竞争测试](../../labs/python-reproducible-gzip-export/test_archive.py) · [命令和实测结果](../../labs/python-reproducible-gzip-export/README.md#gzip-publish)。2026-12-28，CPython 3.13.7、zlib 1.2.12，注入读错后重试得到两单，两个线程只发布一个完整成品。未验断电持久性、真实仓库交接或源清单本身漏行。
+
+<a id="order-id-pages"></a>
+## 原始响应有两单，为什么发货列表只剩一单？
+
+先对比原始 JSON 和 Node 索引。Java 长订单号经普通 Number 解析可能碰撞。新接口由 Java 用十进制字符串传输，旧数字接口只在保留原始响应文本且支持源文本解析时适配。已舍入的数据需重新拉取。
+
+只有同一固定快照中每单一行总件数时，才按精确订单号合并。相同件数重放无影响，件数冲突整页拒绝，保留旧索引和游标，核实后重试。拆包明细需按业务明细键处理。若查询阶段已经少单，先检查本页的主表分页方案。
+
+[Java 输出](../../labs/node-json-java-order-id/Orders.java) · [Node 合并入口](../../labs/node-json-java-order-id/orders.mjs) · [验证脚本](../../labs/node-json-java-order-id/verify.mjs) · [命令和实测](../../labs/node-json-java-order-id/README.md#order-id-pages)
