@@ -9211,3 +9211,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、tzdata 2024.2 与 2025.1。真实规则与合成预约在 UTC、Asia/Tokyo 下均拒绝四种过期快照，区分两个 23:30，跳时不接受原钟点。原复核脚本及三项测试通过。未接司机端、鉴权、通知和改约事务。
 - Skill 格式、链接、74 场景和 2034 条标注用例通过。演练旧页面确认与回拨选择，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程退出，临时时区包与测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 21:30（北京时间，Mac）· 月台时区换版后改约撞期与版本竞争
+
+- 上轮只校验司机选择。本轮把候选交给[单车位改约事务](scenarios/dock-slot-booking.md#zone-move)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b0d42bffaca334feeeedd89a53e7dc3a01f884dd) · [命令与证据](../labs/postgres-dock-slot-exclusion/README.md#zone-move)
+- macOS 26.5 arm64、CPython 3.13.7、IANA 2024b 与 2025a、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。两种进程时区下均验证撞期保留原位、腾空后回放拒绝、重新确认成功及调度先改时旧请求等锁后失效。原月台和当地时间回归通过。未接真实司机、通知或规则热切换。
+- Skill 格式、链接、74 场景及 2036 条标注用例通过。演练换版撞期与调度抢先改约，抽查库存回填、同日退款。未安装或调用客户端。
+- PostgreSQL 已退出。临时数据、JAR、驱动与时区包已清理。Docker 未能核查，未使用。检出待远端核实后清理。
