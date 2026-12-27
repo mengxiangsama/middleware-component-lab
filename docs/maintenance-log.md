@@ -9127,3 +9127,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3、H2 2.4.240。两次联调均在验码后换版时拒绝交付，旧入口写入的错码仍待核查，新签发文件首次交付后重试无正文。下载、文本竞争和强停恢复回归通过。未接打印机或真实渠道。
 - Skill 格式与链接、74 场景及 2010 条标注用例通过。演练存量错码和领取中换版，抽查库存回填与同日退款。未安装或调用客户端。
 - 回环服务已退出，临时数据库、JAR 和编译输出已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 11:30（北京时间，Mac）· 发货日志只修状态字段仍有错参
+
+- 现有内存布局看不出参数变化，补上[JSON 文件对照](scenarios/shipment-async-log-state.md#json-file)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ad2de650858025f2019f41897c184eed04c949a8) · [命令和输出](../labs/logback-async-key-values/README.md#json-file)
+- macOS 26.5 arm64、OpenJDK 25、Logback 1.5.38、SLF4J 2.0.17、Python 3.13.7。两次实测只改键值时正文和状态均为 PENDING，参数却是 SHIPPED，两处共用快照后全部一致。布局回归通过，未接远程采集或真实交运。
+- Skill 格式和链接、74 场景及 2012 条标注用例通过。演练发货正文与参数矛盾和只修字段，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，临时 JSONL 和 JAR 已清理。Docker 未能核查，未使用。检出待推送核实后清理。
