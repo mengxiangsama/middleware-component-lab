@@ -9190,3 +9190,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7 单节点双会话，两轮均验证过期停接、另一端重读可接 4、迟到结果被拒、重新核验后两端接 1 拒 2。断线、旧编辑和回执重启回归通过。未验跨主机或订单提交。
 - Skill 格式和链接、74 场景及 2028 条标注用例通过。演练刷新卡住和发布迟到，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，发行包、临时数据和编译产物已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 20:00（北京时间，Mac）· 订单监控工单等写锁时探测过期
+
+- 旧版在等锁前核验成功，目标回到 503 后仍会误关。改为[拿锁后复核](scenarios/order-service-monitoring.md#probe-lock)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ff8cfff31db0db275d6acceac3644ecd8c2ca82a) · [命令和输出](../labs/alertmanager-webhook/README.md#probe-lock)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两次回环 HTTP 与写锁竞争均验证等锁超过四秒后不关单，重启旧结果和错误实例被拒，新 200 只关一次。11 项本地回归通过。未联调 Prometheus、Alertmanager 或外部值班平台。
+- Skill 格式和链接、74 场景及 2030 条标注用例通过。演练工单写锁等待与恢复响应排队，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程及回环服务已退出，临时数据库和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
