@@ -65,3 +65,13 @@ JDK 17 或 21，使用[独立模块依赖](../../labs/artemis-scheduled-shipment
 **建议怎么使用？** 在 Artemis 为提醒地址设置有限重投和独立死信队列。H2 写失败回滚，预算内允许恢复；耗尽后保留消息供排查。修复后要按预约当前版本和截止重新判定，不批量回灌原消息。只用数据库补扫时，不需要死信队列，但要保留逐笔失败与补扫机制。
 
 [最小依赖、配置和核对](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-dead-letter) · [Artemis / H2 联调](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java)。实测非法版本进入死信、短暂数据库失败第二次写成、修复的旧版本被拦、新版本由补扫补建；不涉及真实短信。
+
+<a id="dead-restart"></a>
+
+## 门店重启后如何保留自提死信，又让改过时间的客户收到提醒？
+
+**把排查和补信分开。** 已进死信的消息用 QueueBrowser 只读查看。坏版本不能作为发送依据，站内信由预约库按当前有效版本补建。若原消息还在正常队列等待确认，按[普通重投](#pickup-restart)处理。单库扫描没有死信队列，直接检查预约和补扫结果。
+
+[代理配置](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java)保留队列与日志目录。[重启用例](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java)先让 203 的坏消息进入死信，再改约。恢复后旧版被拦，补扫只写 v2，第二次重启仍只有这一条，原死信仍可查。不要用死信条数代表未提醒人数。
+
+[复现和证据](../../labs/artemis-scheduled-shipment-delivery/README.md#dead-restart)来自 2026-12-27 的 Artemis 2.57.0 和 H2 2.5.252。仅验证同机正常重启，未验掉电、自动清退或外部短信。

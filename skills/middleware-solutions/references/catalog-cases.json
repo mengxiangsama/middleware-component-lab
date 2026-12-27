@@ -22239,5 +22239,33 @@
       "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
       "labs/mysql-coupon-wallet-expiry/verify_client.mjs"
     ]
+  },
+  {
+    "question": "门店自提死信重启后还在吗，如何不消费就检查？",
+    "index_cues": [
+      "自提死信重启后还在吗"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java"
+    ]
+  },
+  {
+    "question": "自提坏消息保留证据怎么补发改约后的提醒？",
+    "index_cues": [
+      "自提坏消息保留证据"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java"
+    ]
   }
 ]

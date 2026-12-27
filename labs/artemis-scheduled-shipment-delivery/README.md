@@ -205,3 +205,26 @@ busy first two: page=2 wrote 0, page=4 wrote 603; retry 601/v2 and 604, 602 canc
 | 201 已改约后重建旧版消息 | 消费判过时，不可见；当前 v2 由补扫建一条 |
 
 2026-12-23，OpenAI 托管 Linux x86_64、Corretto JDK 21.0.13.1、Maven 3.9.11。该云环境拉取 Surefire 依赖失败，实际用 Maven `test-compile` 编译、用 JUnit Platform Console 1.12.2 和 Maven 输出的测试 classpath 执行断言，不把 Surefire 启动前失败当成业务测试失败。只验证单节点死信路由、事务重投及本地站内信，没有验证死信跨重启持久性、真实短信、告警系统或自动重放工具。参考 [Artemis Redelivery / Dead Letter](https://artemis.apache.org/components/artemis/documentation/latest/undelivered-messages.html) 和 [Jakarta JMSContext](https://jakarta.ee/specifications/messaging/3.1/apidocs/jakarta.messaging/jakarta/jms/jmscontext)。
+
+<a id="dead-restart"></a>
+
+## 重启后怎样查自提死信而不拿走证据？
+
+[门店排查](../../docs/scenarios/pickup-reminder.md#dead-restart)需要保留原始异常供复核。上一用例的测试消费者会确认死信，本节改用只读浏览。先确认业务消息已进入独立的耐久死信队列，再决定是否需要补信。
+
+[代理配置](src/test/java/io/github/middlewarelab/artemis/TestBroker.java)复用同一组 NIO 日志与绑定目录，启用持久化及事务和非事务日志同步。按上节设置两次投递上限。[测试](src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java)使用持久消息、进程内传输和文件 H2，三次启动各浏览两遍。浏览不确认消息。真实并发队列会变化，不能把浏览当作冻结清单。补信以[预约状态和唯一键](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java)为准。
+
+在仓库根使用 JDK 21 与 Maven Wrapper，依赖见 [POM](pom.xml)。本次本机已有依赖，使用离线模式。首次联网运行去掉 -o。
+
+~~~sh
+./mvnw -o -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Djava.awt.headless=true -Dtest=PickupDeadLetterTest test
+./mvnw -o -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Djava.awt.headless=true test
+~~~
+
+2026-12-27，macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、Artemis 2.57.0、H2 2.5.252。专项 2 项和模块 13 项均通过。
+
+    203: boots=3 browses=6 DLQ=1 old=STALE notices=203/v2 repeat=IDLE
+
+首次启动时，版本 broken 导致两次消费回滚，预约改到 v2，站内信为空。第一次重启先核对仍无信，再用已核实的 v1 调用写入逻辑，得到 STALE。补扫生成 v2。第二次重启后查询仍只见 v2。各次浏览都只读到一条预约 203、标记 bad-203、版本 broken 的消息。仅覆盖同一 JVM 内代理正常停启、数据库连接重开和无并发清理的窗口，未验证进程强杀、磁盘故障或死信保留期限。
+
+[死信配置](https://raw.githubusercontent.com/apache/artemis/2.57.0/docs/user-manual/undelivered-messages.adoc) · [Artemis 浏览实现](https://raw.githubusercontent.com/apache/artemis/2.57.0/artemis-jms-client/src/main/java/org/apache/activemq/artemis/jms/client/ActiveMQQueueBrowser.java) · [JMS 浏览接口](https://raw.githubusercontent.com/jakartaee/messaging/master/api/src/main/java/jakarta/jms/QueueBrowser.java) · [H2 文件库](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/docsrc/html/features.html) · [官方浏览测试](https://raw.githubusercontent.com/apache/artemis/2.57.0/tests/jms-tests/src/test/java/org/apache/activemq/artemis/jms/tests/BrowserTest.java)

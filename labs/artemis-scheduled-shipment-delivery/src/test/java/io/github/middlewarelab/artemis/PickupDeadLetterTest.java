@@ -96,4 +96,70 @@ class PickupDeadLetterTest {
             broker.stop();
         }
     }
+    private static void browseOne(JMSContext context, String dead) throws Exception {
+        try (var browser = context.createBrowser(context.createQueue(dead))) {
+            var entries = browser.getEnumeration();
+            assertTrue(entries.hasMoreElements());
+            var archived = (Message) entries.nextElement();
+            assertEquals(203L, archived.getLongProperty("booking"));
+            assertEquals("bad-203", archived.getStringProperty("fixture_token"));
+            assertEquals("broken", archived.getStringProperty("revision"));
+            assertFalse(entries.hasMoreElements());
+        }
+    }
+
+    @Test
+    void keepEvidenceAcrossRestartsWhileRepairingTheCurrentBooking() throws Exception {
+        var service = store(data);
+        service.initialize();
+        String url = "vm://49";
+        String dead = QUEUE + ".dead";
+        long due = currentTimeMillis() - 1000;
+        var old = new Key(203, 1);
+        var current = new Key(203, 2);
+        for (int boot = 0; boot < 3; boot++) {
+            var broker = TestBroker.withDeadLetter(data, url, QUEUE, dead);
+            try {
+                broker.start();
+                try (var db = service.open();
+                     var factory = new ActiveMQConnectionFactory(url);
+                     var client = factory.createContext(JMSContext.AUTO_ACKNOWLEDGE);
+                     var worker = factory.createContext(JMSContext.SESSION_TRANSACTED);
+                     var consumer = worker.createConsumer(worker.createQueue(QUEUE))) {
+                    if (boot == 0) {
+                        ready(db, 203, due, due + 120_000);
+                        var bad = client.createMessage();
+                        bad.setLongProperty("booking", 203);
+                        bad.setStringProperty("fixture_token", "bad-203");
+                        bad.setStringProperty("revision", "broken");
+                        client.createProducer().setDeliveryMode(jakarta.jms.DeliveryMode.PERSISTENT)
+                                .send(client.createQueue(QUEUE), bad);
+                        for (int attempt = 1; attempt <= 2; attempt++) {
+                            var message = next(consumer);
+                            assertEquals(attempt, message.getIntProperty("JMSXDeliveryCount"));
+                            assertThrows(NumberFormatException.class, () -> service.consume(worker, message));
+                        }
+                        assertEquals(1, change(db, old, "READY", due));
+                    }
+                    assertNull(consumer.receive(300));
+                    browseOne(client, dead);
+                    if (boot < 2) assertEquals(Set.of(), notices(db));
+                    if (boot == 1) {
+                        // Use the reviewed booking record, never infer a version from the bad payload.
+                        assertEquals(STALE, service.deliver(old));
+                        assertEquals(WRITTEN, service.sweepOne());
+                    }
+                    if (boot > 0) {
+                        assertEquals(IDLE, service.sweepOne());
+                        assertEquals(Set.of(current), notices(db));
+                        assertTrue(service.visible(MEMBER, 203));
+                    }
+                    browseOne(client, dead);
+                }
+            } finally {
+                broker.stop();
+            }
+        }
+        System.out.println("203: boots=3 browses=6 DLQ=1 old=STALE notices=203/v2 repeat=IDLE");
+    }
 }
