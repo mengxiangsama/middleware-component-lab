@@ -43,7 +43,7 @@ WebSocket 的 HTTP/1.1 握手需要转发 `Upgrade` 和 `Connection`。计划下
 
 ### 公开商品目录按响应编码复用
 
-[公开商品 CSV 的压缩缓存](../scenarios/public-catalog-cache-encoding.md)：源站 gzip 与 identity 都声明 Vary，NGINX 代理暖缓存仍要分别核对编码和正文。
+[公开商品 CSV 的压缩缓存](../scenarios/public-catalog-cache-encoding.md)：源站 gzip 与 identity 都声明 Vary，NGINX 代理暖缓存仍要分别核对编码和正文。修复后仍串编码见[旧缓存切换](../scenarios/public-catalog-cache-encoding.md#rollout)。
 
 ## OpenSSL
 

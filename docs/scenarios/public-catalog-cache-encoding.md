@@ -11,3 +11,11 @@
 | 校验预压缩文件与原文同版 | 编码各自正确，但解压后行数或商品不同 | [Caddy 同版文件实测](../../labs/caddy-shipment-precompressed/README.md)，非 NGINX 缓存 |
 
 源站负责选编码和标记，NGINX 负责正确复用表示，客户端用冷、暖缓存各核对两次。运行 `sh labs/nginx-catalog-cache-vary/verify.sh`。NGINX 1.28.0 实测：漏 Vary 时 identity 命中 gzip；补齐后两种顺序都不会串，两个 SKU 和总量 7 一致。仅回环、合成公开 CSV。
+
+<a id="rollout"></a>
+
+## 商品 CSV 已补 Vary，为什么重启代理后同步脚本还是读不到原文？
+
+**先直连验证两种编码，再隔离旧缓存。** NGINX 重启后仍可能从磁盘读到修复前的 gzip。下载地址必须稳定时，给该公开路由的缓存键加新版本前缀，保留原有区分条件。代价是重新回源和新旧条目同时占用磁盘。能统一更新所有调用方时也可换版本 URL。只换代理键无法清掉下游缓存。
+
+在[配置与运行说明](../../labs/nginx-catalog-cache-vary/README.md#rollout)中核对两种正文，回滚其他配置时保留干净的键和源站修复。[本机对照](../../labs/nginx-catalog-cache-vary/verify.py)于 2026-12-27 使用 NGINX 1.28.0，旧键重启及回退均重现错发，新键恢复两个 SKU 共 7 件。未验 CDN 或生产流量。

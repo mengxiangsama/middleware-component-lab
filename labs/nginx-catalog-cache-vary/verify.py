@@ -18,6 +18,8 @@ CSV_BODY = "sku,name,units\n000021,球星卡,2\n000038,卡套,5\n".encode()
 COMPRESSED = gzip.compress(CSV_BODY, mtime=0)
 guard = threading.Lock()
 calls = Counter()
+fixed = threading.Event()
+CATALOG = "/release/catalog.csv"
 
 
 def stop(_signum, _frame):
@@ -40,7 +42,7 @@ class Origin(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if is_gzip:
             self.send_header("Content-Encoding", "gzip")
-        if self.path.startswith("/good/"):
+        if self.path.startswith("/good/") or (self.path == CATALOG and fixed.is_set()):
             self.send_header("Vary", "Accept-Encoding")
         self.end_headers()
         self.wfile.write(body)
@@ -62,13 +64,19 @@ def request(port, path, encoding="identity"):
 
 
 @contextmanager
-def nginx(backend_port):
+def nginx(backend_port, *, fresh_key=False):
     with socket.socket() as candidate:
         candidate.bind(("127.0.0.1", 0))
         nginx_port = candidate.getsockname()[1]
-    (base / "html").mkdir()
+    (base / "html").mkdir(exist_ok=True)
     (base / "html" / "ready").write_bytes(b"cache-vary-lab")
     template = Path(__file__).with_name("nginx.conf.template").read_text()
+    if fresh_key:
+        marker = "proxy_cache public_catalog;"
+        assert template.count(marker) == 1
+        template = template.replace(
+            marker, marker + '\n            proxy_cache_key "catalog-v2|$scheme|$proxy_host|$request_uri";'
+        )
     (base / "nginx.conf").write_text(template.replace("__PROXY__", str(nginx_port))
                                            .replace("__ORIGIN__", str(backend_port)))
     args = [binary, "-p", str(base) + "/", "-e", "stderr", "-c", "nginx.conf"]
@@ -86,6 +94,7 @@ def nginx(backend_port):
             else:
                 log.seek(0)
                 raise AssertionError(log.read())
+            print(f"nginx pid={proc.pid}")
             yield nginx_port
         finally:
             if proc.poll() is None:
@@ -100,12 +109,14 @@ def nginx(backend_port):
 def check_good(port, path, encoding, cache):
     status, hit, vary, returned, raw = request(port, path, encoding)
     expected_encoding = "gzip" if encoding == "gzip" else None
-    assert (status, hit, vary, returned) == (200, cache, "Accept-Encoding", expected_encoding)
+    assert (status, vary, returned) == (200, "Accept-Encoding", expected_encoding)
+    assert hit in (("MISS", "HIT") if cache == "either" else (cache,)), (encoding, hit, cache)
     assert raw == (COMPRESSED if expected_encoding else CSV_BODY)
     body = gzip.decompress(raw) if returned == "gzip" else raw
     assert body == CSV_BODY
     rows = list(csv.DictReader(body.decode().splitlines()))
     assert [(row["sku"], int(row["units"])) for row in rows] == [("000021", 2), ("000038", 5)]
+    return hit
 
 
 def exercise(port, upstream):
@@ -130,12 +141,54 @@ def exercise(port, upstream):
         print(f"Vary: {encodings}; both MISS then HIT; exact SKUs 000021/000038, 7 units")
 
 
+def rollout(upstream):
+    # Keep the origin, request URI and disk cache unchanged across proxy restarts.
+    with nginx(upstream) as port:
+        assert request(port, CATALOG, "gzip") == (200, "MISS", None, "gzip", COMPRESSED)
+        fixed.set()
+        check_good(upstream, CATALOG, "identity", None)
+        check_good(upstream, CATALOG, "gzip", None)
+        poisoned = (200, "HIT", None, "gzip", COMPRESSED)
+        assert request(port, CATALOG) == poisoned
+
+    with nginx(upstream) as port:
+        assert request(port, CATALOG) == poisoned
+    with guard:
+        assert calls[CATALOG, "identity"] == 1 and calls[CATALOG, "gzip"] == 2
+
+    with nginx(upstream, fresh_key=True) as port:
+        for cache in ("MISS", "HIT"):
+            for encoding in ("identity", "gzip"):
+                check_good(port, CATALOG, encoding, cache)
+
+    # A config rollback can expose the old object again before expiry.
+    with nginx(upstream) as port:
+        assert request(port, CATALOG) == poisoned
+    with nginx(upstream, fresh_key=True) as port:
+        expected = {"gzip": 3, "identity": 2}  # Includes the two direct requests.
+        sequence = []
+        for encoding in ("gzip", "gzip", "identity", "gzip", "identity", "gzip"):
+            hit = check_good(port, CATALOG, encoding, "either")
+            expected[encoding] += int(hit == "MISS")
+            sequence.append(hit)
+            with guard:
+                assert all(calls[CATALOG, key] == count for key, count in expected.items())
+        assert sequence[-2:] == ["HIT", "HIT"]
+        print("resume:", *sequence)
+    print("rollout: fixed-origin=ok restart=stale v2=MISS/HIT rollback=stale restored=ok units=7")
+
+
+if not __debug__:
+    raise RuntimeError("assertions required")
+
+
 with ThreadingHTTPServer(("127.0.0.1", 0), Origin) as backend:
     thread = threading.Thread(target=backend.serve_forever, kwargs={"poll_interval": 0.05})
     thread.start()
     try:
         with nginx(backend.server_port) as port:
             exercise(port, backend.server_port)
+        rollout(backend.server_port)
     finally:
         backend.shutdown()
         thread.join(timeout=3)

@@ -27,3 +27,32 @@ sh labs/nginx-catalog-cache-vary/verify.sh
 [实测代码](verify.py)未启用 NGINX 自身 gzip 模块，只测源站协商及 NGINX 代理缓存。未测外部 CDN、鉴权请求、范围下载、其他编码、真实商品 API 或正式发布。
 
 参考 [NGINX proxy_cache](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache)、[官方反向代理示例](https://nginx.org/en/docs/beginners_guide.html#proxy)与 [1.28.0 文件缓存源码](https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_file_cache.c)。
+
+<a id="rollout"></a>
+
+## 源站修好了，旧 gzip 如何退出使用？
+
+[公开商品同步](../../docs/scenarios/public-catalog-cache-encoding.md#rollout)需要保持请求路径时，先确认直连的 gzip 和 identity 均返回正确内容和 Vary。只在这个公开路由的 [location](nginx.conf.template) 中为缓存键加版本。示例只有一个公开站点，项目已有域名、查询参数或其他区分条件时要保留，不能直接缩减为示例字段。
+
+```nginx
+proxy_cache_key "catalog-v2|$scheme|$proxy_host|$request_uri";
+```
+
+在仓库根运行 [verify.sh](verify.sh)，需要 Python 3、C 编译器、make、curl 和 tar。
+
+```sh
+sh labs/nginx-catalog-cache-vary/verify.sh
+```
+
+[rollout](verify.py) 保持源站、请求路径和磁盘目录不变，代理进程按顺序使用回环临时端口。先让无 Vary 的 gzip 进入旧键，再修源站。直连正确后原文请求仍命中 gzip，代理重启也一样。换新键后每种编码各回源一次，再访问都命中。旧条目有效期内回退键会复发。恢复新键后同时核对字节、商品编号、数量和回源次数。恢复时依次请求 gzip、gzip、identity、gzip、identity、gzip。两次都观察到第一次命中后仍有回源，每次 MISS 都对应一次源站请求，最后两种表示均命中。不要把这组命中顺序当作其他环境的保证。
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7、NGINX 1.28.0，两次独立编译运行均通过原冷暖缓存对照和下列检查。
+
+```text
+resume: HIT MISS MISS HIT HIT HIT
+rollout: fixed-origin=ok restart=stale v2=MISS/HIT rollback=stale restored=ok units=7
+```
+
+新键需要预留回源容量。若配置回退必须保留旧键，应先让受影响的条目过期或对其受控失效，再复查两种顺序。此次未验证批量失效、滚动发布和外层代理。
+
+[缓存键配置](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_key) · [缓存实现](https://raw.githubusercontent.com/nginx/nginx/release-1.28.0/src/http/ngx_http_file_cache.c)

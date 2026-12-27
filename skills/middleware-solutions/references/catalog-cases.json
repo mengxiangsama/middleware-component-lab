@@ -21987,5 +21987,33 @@
       "labs/mysql-wallet-event-codes/verify_classification.py",
       "labs/mysql-wallet-event-codes/verify_frozen.py"
     ]
+  },
+  {
+    "question": "商品CSV补了Vary仍然收到gzip，重启代理就能好吗？",
+    "index_cues": [
+      "商品CSV补了Vary仍然收到gzip"
+    ],
+    "scenarios": [
+      "public-catalog-cache-encoding"
+    ],
+    "evidence": [
+      "labs/nginx-catalog-cache-vary/README.md",
+      "labs/nginx-catalog-cache-vary/verify.py",
+      "labs/nginx-catalog-cache-vary/verify.sh"
+    ]
+  },
+  {
+    "question": "商品目录代理回滚后脚本又读不到原文，如何恢复？",
+    "index_cues": [
+      "商品目录代理回滚后脚本又读不到原文"
+    ],
+    "scenarios": [
+      "public-catalog-cache-encoding"
+    ],
+    "evidence": [
+      "labs/nginx-catalog-cache-vary/README.md",
+      "labs/nginx-catalog-cache-vary/verify.py",
+      "labs/nginx-catalog-cache-vary/verify.sh"
+    ]
   }
 ]

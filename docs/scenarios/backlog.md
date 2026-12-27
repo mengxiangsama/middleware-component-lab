@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [公开商品 CSV](public-catalog-cache-encoding.md) | 多节点切换、外层 CDN 失效和回源容量 | 已验[单机旧缓存切换与回退](public-catalog-cache-encoding.md#rollout)。 |
 | [扫码回执](shipment-scan-admission.md) | 来源编号复用、多投递器抢占和隔离后的人工纠正 | 已验[坏消息隔离与恢复](shipment-scan-admission.md#scan-quarantine)、[JetStream 重发重投](shipment-scan-admission.md#scan-relay)、原始 JSON 与[同库去重和待发回滚](shipment-scan-admission.md#scan-replay)。 |
 | [配送合单半径](shipment-dispatch-radius.md) | 大批量空间索引召回、取消和改派 | 已验[同库整批领取](shipment-dispatch-radius.md#batch-claim)、H3 一圈漏单及全量球面距离，后续按同批全量结果比对索引候选。 |
 | [仓库终端离线监控](terminal-disconnect-status.md) | 代次分配、集群切换与探活调度 | 已验[单机重启探活](terminal-disconnect-status.md#restart)、[遗嘱与维护快照](../../labs/mosquitto-warehouse-last-will/README.md#late-monitor)，已验[不同 Client ID 交接](terminal-disconnect-status.md#overlap)，[同 ID 快慢重连](terminal-disconnect-status.md#resume)已验，[会话先到期](terminal-disconnect-status.md#early-expiry)已验 |
