@@ -47,3 +47,13 @@
 
 - MySQL [账户版本与到期检查](../../labs/mysql-coupon-wallet-expiry/live_page.py)决定能否续查。页面保留 [BoundedWalletView](../../labs/mysql-coupon-wallet-expiry/wallet_http.py)，只有当前请求的 `409 REFRESH_REQUIRED` 才走刷新流程。首次 `reloading` 只发送已生成的 `pending`。首页和后续页成功都不重置次数。再次失效返回 `paused`，清空列表、角标与游标，提示稍后手动刷新。迟到响应不能改回旧列表。
 - [运行入口](../../labs/mysql-coupon-wallet-expiry/verify_docker.py) · [两次换券、暂停和恢复断言](../../labs/mysql-coupon-wallet-expiry/verify_http.py) · [接入步骤和证据](../../labs/mysql-coupon-wallet-expiry/README.md#bounded-refresh)。2026-12-20 在 macOS arm64、Python 3.13.7 回环 HTTP 和 MySQL 8.4.13 验证。自动重读一次后再次失效，迟到的 #52 没有显示。写入停止后手动刷新，三页得到 `[57,56,55,54,53]`，可用/历史为 5/2。仅覆盖页面状态和真实查询，未测真实手机界面或多端限流。只读刷新无需反向核销，活动余量看[领券配额](coupon-claim-quota.md)，下单用券看[结算资格](coupon-scoped-threshold.md)。
+
+<a id="client-stop"></a>
+
+## 券包清空后又触发加载，切到历史还在查可用券
+
+**怎么处理？** 若用响应式列表，把触底和空列表回调都接到 [more](../../labs/mysql-coupon-wallet-expiry/wallet_client.mjs)。它只在列表就绪且有游标时续页。把列表、计数、游标和阶段一起替换，让同步监听器也看得到暂停状态。首页只由打开页面、用户切换页签或手动刷新触发，另允许[一次自动重读](#bounded-refresh)。
+
+切页先让旧请求失去修改页面的资格，再中止网络请求。这样既能减少无用传输，也不会把旧请求取消当成新页失败。只显示一屏时无需续页逻辑。要求保留原始清单时，取消和刷新都不能替代服务端快照。
+
+[回环用例](../../labs/mysql-coupon-wallet-expiry/verify_client.mjs) · [命令与结果](../../labs/mysql-coupon-wallet-expiry/README.md#client-stop)。2026-12-27，Node.js 22.16.0 和 @vue/reactivity 3.5.22，实测两次清空均未多发请求，手动恢复显示 53、52，切页后旧连接关闭，历史只显示 40。服务端按脚本返回数据，本次未联调 MySQL 或手机界面。

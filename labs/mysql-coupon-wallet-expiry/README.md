@@ -182,3 +182,38 @@ sh labs/mysql-coupon-wallet-expiry/verify.sh
 另有「靠后台更新成过期状态再分组」的做法，持久状态适合审计或索引；更新延迟时不能单独承担实时展示。未测生产券状态、定时器、MyBatis、实际核销、HTTP 分页持久快照或大型券包查询计划。
 
 官方资料：[MySQL CASE](https://dev.mysql.com/doc/refman/8.0/en/flow-control-functions.html#operator_case) · [当前时间与时区](https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html) · [一致性读](https://dev.mysql.com/doc/refman/8.0/en/innodb-consistent-read.html)。
+
+<a id="client-stop"></a>
+
+## 券包清空导致重复加载，切页时如何停掉旧请求？
+
+[券包场景](../../docs/scenarios/coupon-wallet-expiry.md#client-stop)中，若列表缩短会立即触发加载，先让加载入口判断状态，再考虑节流。节流只能推迟下一次触发。
+
+- 每个活动页面创建一个 [walletClient](wallet_client.mjs)，传入受信任的 API 源。打开或用户主动刷新调用 open('available')，切历史用 open('history')，卸载或退出登录用 close()。视图只读 state.value。按现有 [WalletAPI](wallet_http.py) 的路径和 Wallet-Cursor 请求头接入，实际会话由项目 HTTP 层提供。
+- 触底、空列表事件只调用 more()。shallowRef 一次替换整页，loading、paused、error 和 closed 都不能续页。首次续页 409 REFRESH_REQUIRED 自动重读一次，第二次暂停并提示手动刷新。示例遇 503 清屏等用户重试，区别于上节保留旧页的处理。只读操作无需反向用券。
+- 切换时 AbortController 取消旧请求，读取正文后和异常路径都检查请求身份。服务端可能已开始查询，不能据此认定 SQL 也停止了。
+
+从仓库根运行。需要 Node.js 22.16.0、npm 和 npm 仓库访问，依赖装在临时目录。仅运行客户端实验，无需数据库。
+
+~~~sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  cp labs/mysql-coupon-wallet-expiry/wallet_client.mjs labs/mysql-coupon-wallet-expiry/verify_client.mjs "$tmp/"
+  cd "$tmp"
+  npm install --no-audit --no-fund --ignore-scripts --no-package-lock --no-save @vue/reactivity@3.5.22
+  node verify_client.mjs
+)
+~~~
+
+[验证脚本](verify_client.mjs)在回环随机端口返回预设响应，实际运行 Vue 同步 watch 和 Node fetch。四次请求依次为首页、失效续页、自动首页、再次失效。两次清空引发的同步回调和在途重复触底都被挡住。手动恢复后读两页，再让服务端扣住新续页，切历史时确认旧响应未写完就关闭。最后检查 503 不触发自动重读。
+
+2026-12-27，macOS 26.5 arm64、Node.js 22.16.0、npm 10.9.2、@vue/reactivity 3.5.22，两次输出均为
+
+    paused requests=4 reload=1 blockedOnClear=2
+    manual=53,52 oldHTTP=cancelled history=40 unavailable=error requests=10
+
+未渲染浏览器或移动端组件，未验证认证、弱网或数据库取消。MySQL 历史实测见[连续换券](#bounded-refresh)，与本次客户端结果分开。
+
+[Vue 监听实现](https://raw.githubusercontent.com/vuejs/core/v3.5.22/packages/reactivity/src/watch.ts) · [Vue 测试](https://raw.githubusercontent.com/vuejs/core/v3.5.22/packages/reactivity/__tests__/watch.spec.ts) · [Node 全局接口](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/globals.md) · [Vue 官方示例](https://raw.githubusercontent.com/vuejs/docs/main/src/guide/essentials/watchers.md)

@@ -22183,5 +22183,33 @@
       "labs/logback-async-key-values/Verify.java",
       "labs/logback-async-key-values/verify.sh"
     ]
+  },
+  {
+    "question": "券包清空后又触发加载，怎么让它停下来？",
+    "index_cues": [
+      "券包清空后又触发加载"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
+      "labs/mysql-coupon-wallet-expiry/verify_client.mjs"
+    ]
+  },
+  {
+    "question": "券包切换页签怎么取消旧请求并保留历史券？",
+    "index_cues": [
+      "券包切换页签怎么取消旧请求"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
+      "labs/mysql-coupon-wallet-expiry/verify_client.mjs"
+    ]
   }
 ]
