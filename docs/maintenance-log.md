@@ -9225,3 +9225,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。普通和优化模式均从临时文件保留 007 和 NA，三行总额均平仍发现四处分配差异。错号、冲突、漏笔被拒。另七个核价脚本通过。数据为合成记录，未接真实渠道与退款。
 - Skill 格式、链接、74 场景及 2038 条标注用例通过。演练前导零丢失与 NA 误判，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，临时文件及独立依赖已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-27 22:30（北京时间，Mac）· 库存域名过期时合并并发解析
+
+- 旧脚本在本机推进应用时钟后仍得到旧地址。隔离测试解析器后，又复现同一批请求拿到不同地址。改为[按主机共享一次查询](scenarios/inventory-read-availability.md#dns-refresh)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/519a276d7cfd1d660eb5b128fa1e25d872f7733e) · [命令与结果](../labs/node-dns-stock-ttl/README.md#dns-refresh)
+- macOS 26.5 arm64、Node.js 22.16.0、c-ares 1.34.5、Python 3.13.7、dnslib 0.9.26。三次回环 UDP 验证，一秒有效期过后八个调用只刷新一次。另验最短 TTL、零 TTL、名称不存在与临时失败后恢复。未接库存 HTTP 服务与连接池。
+- Skill 格式、链接、74 场景及 2040 条标注用例通过。演练库存地址切换和解析失败，抽查库存回填、同日退款。未安装或调用客户端。
+- 运行前进程号快照因测试记录重名未保留。逐组核实测试进程退出，UDP 监听关闭，临时依赖已清理。Docker 未能核查，未使用。检出待远端核实后清理。
