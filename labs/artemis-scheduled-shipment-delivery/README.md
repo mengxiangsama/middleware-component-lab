@@ -12,7 +12,7 @@
 
 ## 运行验证
 
-在仓库根目录使用 JDK 17 运行。原顺序测试启动 Artemis 2.57.0 内存 Broker，经进程内连接收发真实 JMS 消息。全模块另含 H2 与持久队列测试，会启动一个独立子 JVM 并让它在指定位置异常退出。首次运行需要下载 Maven 依赖。
+在仓库根目录使用 JDK 17 运行。原顺序测试启动 Artemis 2.57.0 内存 Broker，经进程内连接收发真实 JMS 消息。全模块另含 H2 与持久队列测试，两个中断用例各启动一个独立子 JVM，在不同位置异常退出。首次运行需要下载 Maven 依赖。
 
 ```bash
 ./mvnw -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml clean test
@@ -228,3 +228,28 @@ busy first two: page=2 wrote 0, page=4 wrote 603; retry 601/v2 and 604, 602 canc
 首次启动时，版本 broken 导致两次消费回滚，预约改到 v2，站内信为空。第一次重启先核对仍无信，再用已核实的 v1 调用写入逻辑，得到 STALE。补扫生成 v2。第二次重启后查询仍只见 v2。各次浏览都只读到一条预约 203、标记 bad-203、版本 broken 的消息。仅覆盖同一 JVM 内代理正常停启、数据库连接重开和无并发清理的窗口，未验证进程强杀、磁盘故障或死信保留期限。
 
 [死信配置](https://raw.githubusercontent.com/apache/artemis/2.57.0/docs/user-manual/undelivered-messages.adoc) · [Artemis 浏览实现](https://raw.githubusercontent.com/apache/artemis/2.57.0/artemis-jms-client/src/main/java/org/apache/activemq/artemis/jms/client/ActiveMQQueueBrowser.java) · [JMS 浏览接口](https://raw.githubusercontent.com/jakartaee/messaging/master/api/src/main/java/jakarta/jms/QueueBrowser.java) · [H2 文件库](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/docsrc/html/features.html) · [官方浏览测试](https://raw.githubusercontent.com/apache/artemis/2.57.0/tests/jms-tests/src/test/java/org/apache/activemq/artemis/jms/tests/BrowserTest.java)
+
+<a id="before-commit"></a>
+
+## 自提站内信插入成功但事务未提交，怎样核实恢复结果？
+
+[自提提醒](../../docs/scenarios/pickup-reminder.md#before-commit)排障要区分插入和提交。保留 [consume](src/test/java/io/github/middlewarelab/artemis/PickupReminder.java) 的数据库优先顺序。先提交消息接收会失去原消息重投机会。
+
+[中断测试](src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java)用文件 H2 和持久 Artemis。预约和消息已提交，消费者收到原消息后，在隔离库的 AFTER INSERT 行触发器中核实自动提交已关闭，当前事务看得到唯一的 506/v1，再用 halt(74) 终止整个子 JVM。仅测试子进程启用故障注入，业务代码不要安装该触发器。
+
+父进程重开原文件，先核对站内信为空，再移除测试触发器并重开代理。只消费日志中恢复的消息，检查 JMSMessageID 与预约版本，确认没有额外投递，补扫不新增记录，会员仍可见 506/v1。另一用例在 H2 已提交 501 后异常退出，原消息恢复时返回 DUPLICATE。
+
+使用 [POM](pom.xml) 和 JDK 21，在仓库根运行。依赖已缓存时可离线执行，首次运行去掉 -o。
+
+~~~sh
+./mvnw -o -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Djava.awt.headless=true -Dtest=PickupRestartTest test
+./mvnw -o -B -ntp -f labs/artemis-scheduled-shipment-delivery/pom.xml -Djava.awt.headless=true test
+~~~
+
+2026-12-27，macOS 26.5 arm64、Corretto 21.0.5、Maven 3.9.11、H2 2.5.252、Artemis 2.57.0，专项两项与模块 14 项均通过。
+
+    halt=74 beforeCommit=1 reopened=0 original=WRITTEN visible=506/v1 sweep=IDLE
+
+本次在写入中断时连同嵌入库和代理一起退出，未验证独立数据库断连、物理断电、磁盘损坏或短信回执。
+
+[H2 行触发接口](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/main/org/h2/api/Trigger.java) · [H2 官方测试](https://raw.githubusercontent.com/h2database/h2database/version-2.5.252/h2/src/test/org/h2/test/db/TestTriggersConstraints.java) · [Artemis 持久化](https://raw.githubusercontent.com/apache/artemis/2.57.0/docs/user-manual/persistence.adoc) · [消息重投](https://raw.githubusercontent.com/apache/artemis/2.57.0/docs/user-manual/undelivered-messages.adoc)

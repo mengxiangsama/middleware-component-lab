@@ -22267,5 +22267,33 @@
       "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java",
       "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java"
     ]
+  },
+  {
+    "question": "门店自提提醒刚插入就崩溃，恢复后会漏发吗？",
+    "index_cues": [
+      "自提提醒刚插入就崩溃"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
+  },
+  {
+    "question": "自提站内信提交前退出，重投怎样防重复？",
+    "index_cues": [
+      "自提站内信提交前退出"
+    ],
+    "scenarios": [
+      "pickup-reminder"
+    ],
+    "evidence": [
+      "labs/artemis-scheduled-shipment-delivery/README.md",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java",
+      "labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java"
+    ]
   }
 ]

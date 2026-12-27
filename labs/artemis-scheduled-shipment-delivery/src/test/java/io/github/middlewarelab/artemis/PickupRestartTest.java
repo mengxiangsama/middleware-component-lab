@@ -99,18 +99,18 @@ class PickupRestartTest {
         }
     }
 
-    private static Properties interruptBeforeAck(Path data) throws Exception {
+    private static Properties interruptBeforeAck(Path data, Class<?> entry, int expectedExit) throws Exception {
         Path log = data.resolve("worker.log");
         var child = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-Djava.io.tmpdir=" + data, "-cp",
                 System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
-                InterruptedWorker.class.getName(), data.toString())
+                entry.getName(), data.toString())
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
             if (!child.waitFor(25, TimeUnit.SECONDS)) {
                 fail("child did not reach the interruption point: " + Files.readString(log));
             }
-            assertEquals(UNACKNOWLEDGED, child.exitValue(), Files.readString(log));
+            assertEquals(expectedExit, child.exitValue(), Files.readString(log));
         } finally {
             if (child.isAlive()) {
                 child.destroyForcibly();
@@ -127,7 +127,7 @@ class PickupRestartTest {
     @Test
     @Timeout(60)
     void recoverOverdueDeliveriesAndAnUnacknowledgedCommit(@TempDir Path data) throws Exception {
-        var ids = interruptBeforeAck(data);
+        var ids = interruptBeforeAck(data, InterruptedWorker.class, UNACKNOWLEDGED);
         long due = Long.parseLong(ids.getProperty("due"));
         long resume = Long.parseLong(ids.getProperty("resume"));
         assertTrue(currentTimeMillis() < due, "worker must exit before scheduled delivery");
@@ -191,5 +191,91 @@ class PickupRestartTest {
         }
         System.out.println("original IDs=5 duplicate=501,502 stale=503/v1 expired=504 written=505");
         System.out.println("scan=503/v2 visible=4 other member=0 reopened queue=0");
+    }
+
+    private static final Key IN_FLIGHT = new Key(506, 1);
+    private static final int BEFORE_COMMIT = 74;
+
+    // H2 loads the trigger again on recovery. Only arm it in the disposable child.
+    public static final class StopAfterInsert implements org.h2.api.Trigger {
+        private static boolean armed;
+
+        @Override
+        public void fire(java.sql.Connection db, Object[] before, Object[] after)
+                throws java.sql.SQLException {
+            if (!armed) return;
+            assertFalse(db.getAutoCommit());
+            assertEquals(Set.of(IN_FLIGHT), notices(db));
+            Runtime.getRuntime().halt(BEFORE_COMMIT);
+        }
+    }
+
+    public static final class WritingWorker {
+        public static void main(String[] args) throws Exception {
+            Path data = Path.of(args[0]);
+            var service = store(data);
+            service.initialize();
+            try (var db = service.open(); var sql = db.createStatement()) {
+                long due = currentTimeMillis() - 1000;
+                ready(db, 506, due, due + 120_000);
+                sql.execute("CREATE TRIGGER stop_write AFTER INSERT ON notice FOR EACH ROW CALL '"
+                        + StopAfterInsert.class.getName() + "'");
+            }
+            var broker = TestBroker.persistent(data, URL, QUEUE);
+            broker.start();
+            try (var factory = new ActiveMQConnectionFactory(URL);
+                 var sender = factory.createContext(JMSContext.SESSION_TRANSACTED);
+                 var worker = factory.createContext(JMSContext.SESSION_TRANSACTED);
+                 var consumer = worker.createConsumer(worker.createQueue(QUEUE))) {
+                var sent = schedule(sender, sender.createQueue(QUEUE), IN_FLIGHT, currentTimeMillis());
+                sender.commit();
+                var received = consumer.receive(4000);
+                assertNotNull(received);
+                assertEquals(sent.getJMSMessageID(), received.getJMSMessageID());
+                var ids = new Properties();
+                ids.setProperty("506", received.getJMSMessageID());
+                try (var out = Files.newOutputStream(data.resolve("sent.properties"))) {
+                    ids.store(out, "Original delivery");
+                }
+                StopAfterInsert.armed = true;
+                service.consume(worker, received);
+                fail("insert did not interrupt the child");
+            } finally {
+                broker.stop();
+            }
+        }
+    }
+
+    @Test
+    @Timeout(60)
+    void recoverInsertBeforeDatabaseCommit(@TempDir Path data) throws Exception {
+        var ids = interruptBeforeAck(data, WritingWorker.class, BEFORE_COMMIT);
+        var service = store(data);
+        try (var db = service.open(); var sql = db.createStatement()) {
+            assertEquals(Set.of(), notices(db));
+            sql.execute("DROP TRIGGER stop_write");
+        }
+        var broker = TestBroker.persistent(data, URL, QUEUE);
+        try {
+            broker.start();
+            try (var factory = new ActiveMQConnectionFactory(URL);
+                 var worker = factory.createContext(JMSContext.SESSION_TRANSACTED);
+                 var consumer = worker.createConsumer(worker.createQueue(QUEUE))) {
+                var recovered = consumer.receive(4000);
+                assertNotNull(recovered);
+                assertEquals(ids.getProperty("506"), recovered.getJMSMessageID());
+                assertEquals(IN_FLIGHT, key(recovered));
+                assertEquals(WRITTEN, service.consume(worker, recovered));
+                assertNull(consumer.receive(300));
+                assertEquals(IDLE, service.sweepOne());
+                try (var db = service.open()) {
+                    assertEquals(Set.of(IN_FLIGHT), notices(db));
+                    assertTrue(service.visible(MEMBER, 506));
+                }
+                System.out.println("halt=74 beforeCommit=1 reopened=0 original=WRITTEN visible=506/v1 sweep=IDLE");
+            }
+        } finally {
+            broker.stop();
+        }
     }
 }

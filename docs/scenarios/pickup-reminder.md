@@ -75,3 +75,13 @@ JDK 17 或 21，使用[独立模块依赖](../../labs/artemis-scheduled-shipment
 [代理配置](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/TestBroker.java)保留队列与日志目录。[重启用例](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupDeadLetterTest.java)先让 203 的坏消息进入死信，再改约。恢复后旧版被拦，补扫只写 v2，第二次重启仍只有这一条，原死信仍可查。不要用死信条数代表未提醒人数。
 
 [复现和证据](../../labs/artemis-scheduled-shipment-delivery/README.md#dead-restart)来自 2026-12-27 的 Artemis 2.57.0 和 H2 2.5.252。仅验证同机正常重启，未验掉电、自动清退或外部短信。
+
+<a id="before-commit"></a>
+
+## 自提提醒刚插入就崩溃，重启要不要再发？
+
+**让原消息重投，先核对预约和已提交的站内信。** 日志里看到了插入，仍可能只有写入事务自己读得到。按预约号和版本查库，仍然有效且没有信才写入。若已提交但没确认消息，走[已有记录判重](#pickup-restart)。没用消息队列的门店可按当前预约补扫，延迟取决于扫描周期。
+
+[消费入口](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupReminder.java)先提交 H2，再确认 Artemis 接收。重试和扫描走同一预约锁与唯一键，取消、改期和截止时间仍按当前记录判断。不要凭一次异常重新发布消息，也不要把站内信唯一性当成外部短信只发送一次的保证。
+
+[中断测试](../../labs/artemis-scheduled-shipment-delivery/src/test/java/io/github/middlewarelab/artemis/PickupRestartTest.java) · [命令与两种结果](../../labs/artemis-scheduled-shipment-delivery/README.md#before-commit)。2026-12-27，H2 2.5.252、Artemis 2.57.0，同一子 JVM 在事务内读到 506 后异常退出，重开时为空，原消息恢复后客户只见一条。未验断电和独立数据库故障。

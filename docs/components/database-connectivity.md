@@ -124,7 +124,7 @@ ShardingSphere-JDBC 把逻辑表 SQL 路由到数据节点，并合并返回结�
 
 [跨仓扫码时间](../../labs/h2-warehouse-scan-offset/README.md)与[发货扫码截止续页](../scenarios/shipment-header-pagination.md#scan-cutoff)实测 OffsetDateTime 的绑定、独立会话读取和 UTC 范围查询。
 
-[门店提货提醒](../scenarios/pickup-reminder.md)[保留死信时可按当前版本补扫](../scenarios/pickup-reminder.md#dead-restart)。用 H2 锁定预约、按版本写站内信，读取时隐藏旧信。见[文件库重开补扫、跳过忙行和 Artemis 消费重投](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-inbox)。 [接收未确认时进程退出](../scenarios/pickup-reminder.md#pickup-restart)后，用原文件中的站内信判重。一次只查一条却挡住其他预约改期时，对照[有序加锁和按主键加锁](../scenarios/pickup-reminder.md#pickup-backlog)。
+[门店提货提醒](../scenarios/pickup-reminder.md)写入中断时先区分[提交前后](../scenarios/pickup-reminder.md#before-commit)，[保留死信时可按当前版本补扫](../scenarios/pickup-reminder.md#dead-restart)。用 H2 锁定预约、按版本写站内信，读取时隐藏旧信。见[文件库重开补扫、跳过忙行和 Artemis 消费重投](../../labs/artemis-scheduled-shipment-delivery/README.md#pickup-inbox)。 [接收未确认时进程退出](../scenarios/pickup-reminder.md#pickup-restart)后，用原文件中的站内信判重。一次只查一条却挡住其他预约改期时，对照[有序加锁和按主键加锁](../scenarios/pickup-reminder.md#pickup-backlog)。
 
 测试连接先初始化再重连时，运行 [H2 夹具生命周期](../../labs/h2-shipment-fixture-lifetime/README.md)核对命名内存库、最后连接关闭及显式清理。
 
