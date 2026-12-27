@@ -64,19 +64,23 @@ def request(port, path, encoding="identity"):
 
 
 @contextmanager
-def nginx(backend_port, *, fresh_key=False):
+def nginx(backend_port, *, fresh_key=False, bypass=False, no_store=False):
     with socket.socket() as candidate:
         candidate.bind(("127.0.0.1", 0))
         nginx_port = candidate.getsockname()[1]
     (base / "html").mkdir(exist_ok=True)
     (base / "html" / "ready").write_bytes(b"cache-vary-lab")
     template = Path(__file__).with_name("nginx.conf.template").read_text()
+    marker = "proxy_cache public_catalog;"
+    assert template.count(marker) == 1
+    directives = [marker]
     if fresh_key:
-        marker = "proxy_cache public_catalog;"
-        assert template.count(marker) == 1
-        template = template.replace(
-            marker, marker + '\n            proxy_cache_key "catalog-v2|$scheme|$proxy_host|$request_uri";'
-        )
+        directives.append('proxy_cache_key "catalog-v2|$scheme|$proxy_host|$request_uri";')
+    if bypass:
+        directives.append("proxy_cache_bypass 1;")
+    if no_store:
+        directives.append("proxy_no_cache 1;")
+    template = template.replace(marker, "\n            ".join(directives))
     (base / "nginx.conf").write_text(template.replace("__PROXY__", str(nginx_port))
                                            .replace("__ORIGIN__", str(backend_port)))
     args = [binary, "-p", str(base) + "/", "-e", "stderr", "-c", "nginx.conf"]
@@ -178,6 +182,44 @@ def rollout(upstream):
     print("rollout: fixed-origin=ok restart=stale v2=MISS/HIT rollback=stale restored=ok units=7")
 
 
+def emergency(upstream):
+    # rollout left a bad default-key entry but a corrected origin.
+    warm = CATALOG
+    write_probe = "/good/write-probe.csv"
+    cold = "/good/uncached.csv"
+    poisoned = (200, "HIT", None, "gzip", COMPRESSED)
+    with guard:
+        before = calls[warm, "identity"]
+    with nginx(upstream, no_store=True) as port:
+        assert request(port, warm) == poisoned
+    with guard:
+        assert calls[warm, "identity"] == before
+
+    with nginx(upstream, bypass=True) as port:
+        check_good(port, write_probe, "identity", "BYPASS")
+    with nginx(upstream) as port:
+        check_good(port, write_probe, "identity", "HIT")
+    with guard:
+        assert calls[write_probe, "identity"] == 1
+
+    with nginx(upstream, bypass=True, no_store=True) as port:
+        for _ in range(2):
+            check_good(port, warm, "identity", "BYPASS")
+            check_good(port, cold, "gzip", "BYPASS")
+    with guard:
+        assert calls[warm, "identity"] == before + 2
+        assert calls[cold, "gzip"] == 2
+
+    with nginx(upstream) as port:
+        assert request(port, warm) == poisoned
+        check_good(port, cold, "gzip", "MISS")
+        check_good(port, cold, "gzip", "HIT")
+    with guard:
+        assert calls[warm, "identity"] == before + 2
+        assert calls[cold, "gzip"] == 3
+    print("no-store-only=stale bypass-only=saved both=4/4-origin restore=old-HIT,new-MISS/HIT")
+
+
 if not __debug__:
     raise RuntimeError("assertions required")
 
@@ -189,6 +231,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Origin) as backend:
         with nginx(backend.server_port) as port:
             exercise(port, backend.server_port)
         rollout(backend.server_port)
+        emergency(backend.server_port)
     finally:
         backend.shutdown()
         thread.join(timeout=3)

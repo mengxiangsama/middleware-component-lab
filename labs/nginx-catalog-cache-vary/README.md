@@ -56,3 +56,34 @@ rollout: fixed-origin=ok restart=stale v2=MISS/HIT rollback=stale restored=ok un
 新键需要预留回源容量。若配置回退必须保留旧键，应先让受影响的条目过期或对其受控失效，再复查两种顺序。此次未验证批量失效、滚动发布和外层代理。
 
 [缓存键配置](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_key) · [缓存实现](https://raw.githubusercontent.com/nginx/nginx/release-1.28.0/src/http/ngx_http_file_cache.c)
+
+<a id="emergency"></a>
+
+## 商品同步脚本急需原文，如何临时绕过有问题的代理缓存？
+
+先直连验证两种编码和商品内容。只有源站能承担全部请求时，才对[受影响的公开 CSV](../../docs/scenarios/public-catalog-cache-encoding.md#emergency)在原有代理 location 中同时加入下列指令。实验用固定值，实际应限定范围和时间，避免把开关交给任意客户端。
+
+```nginx
+proxy_cache_bypass 1;
+proxy_no_cache 1;
+```
+
+沿用上节依赖，从仓库根运行 [verify.sh](verify.sh)。
+
+```sh
+sh labs/nginx-catalog-cache-vary/verify.sh
+```
+
+[emergency](verify.py) 复用已修复的源站和原缓存目录，分别用旧路径和新路径核对读写。2026-12-27，macOS 26.5 arm64、CPython 3.13.7、NGINX 1.28.0，两次完整运行末行一致。
+
+```text
+no-store-only=stale bypass-only=saved both=4/4-origin restore=old-HIT,new-MISS/HIT
+```
+
+- 只停写时，原文请求命中旧 gzip，源站计数不变。只绕读时，另一新路径首次 BYPASS，恢复普通配置即 HIT，两次合计只回源一次。
+- 同时开启时，旧路径请求原文两次，新路径请求 gzip 两次，均为 BYPASS。逐次核对编码与解码后的两条 SKU，共 7 件。两条路径的回源计数各增加 2。
+- 直接撤掉开关，旧路径又命中错误正文，新路径先 MISS 再 HIT。绕过不会删除旧条目。恢复前按[新键切换](#rollout)隔离旧数据，复查冷暖响应和源站负载。若仍错误，先查源站及其他缓存层，避免盲目重试。
+
+stale 表示内容不适用，实际返回的缓存状态是 HIT。此例用独立进程依次加载配置，未验证在线重载、外层 CDN 或高峰容量。
+
+[NGINX 绕过读取](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache_bypass) · [禁止写入](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_no_cache)

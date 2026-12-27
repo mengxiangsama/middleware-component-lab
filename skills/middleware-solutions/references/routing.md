@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 公开商品 CSV 停写仍命中、绕读仍写入 | [临时绕过读写](../../../docs/scenarios/public-catalog-cache-encoding.md#emergency) | 先确认直连正确和回源余量。恢复缓存另看旧键切换。 |
 | 公开商品 CSV 补 Vary 后仍串编码，回滚复发 | [旧缓存切换](../../../docs/scenarios/public-catalog-cache-encoding.md#rollout) | 比较直连和暖缓存。两种编码都正确但商品不同则核对预压缩版本。 |
 | 钱包等额换单、历史复算核对后改账 | [归档明细核对](../../../docs/scenarios/wallet-event-codes.md#frozen) | 先查留存输入和审批清单。只比较分类口径时另看分类版本。 |
 | 充值分类改版、钱包口径重算、映射缺行 | [分类版本](../../../docs/scenarios/wallet-event-codes.md#revision) | 固定同一份流水比较分类版本。查账时有人入账导致差异则看一致读。 |

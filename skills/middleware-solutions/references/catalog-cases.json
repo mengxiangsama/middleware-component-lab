@@ -22015,5 +22015,33 @@
       "labs/nginx-catalog-cache-vary/verify.py",
       "labs/nginx-catalog-cache-vary/verify.sh"
     ]
+  },
+  {
+    "question": "商品CSV设了proxy_no_cache还命中旧压缩包怎么办？",
+    "index_cues": [
+      "商品CSV设了proxy_no_cache还命中旧压缩包"
+    ],
+    "scenarios": [
+      "public-catalog-cache-encoding"
+    ],
+    "evidence": [
+      "labs/nginx-catalog-cache-vary/README.md",
+      "labs/nginx-catalog-cache-vary/verify.py",
+      "labs/nginx-catalog-cache-vary/verify.sh"
+    ]
+  },
+  {
+    "question": "商品目录临时绕过缓存后怎么又缓存了？",
+    "index_cues": [
+      "商品目录临时绕过缓存后怎么又缓存了"
+    ],
+    "scenarios": [
+      "public-catalog-cache-encoding"
+    ],
+    "evidence": [
+      "labs/nginx-catalog-cache-vary/README.md",
+      "labs/nginx-catalog-cache-vary/verify.py",
+      "labs/nginx-catalog-cache-vary/verify.sh"
+    ]
   }
 ]
