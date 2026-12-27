@@ -22043,5 +22043,33 @@
       "labs/nginx-catalog-cache-vary/verify.py",
       "labs/nginx-catalog-cache-vary/verify.sh"
     ]
+  },
+  {
+    "question": "面单PDF收齐了但二维码扫出旧版，怎么拦？",
+    "index_cues": [
+      "面单PDF收齐了但二维码扫出旧版"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQr.java",
+      "labs/jdk-http-label-body-budget/VerifyQr.java"
+    ]
+  },
+  {
+    "question": "同页面单有两个二维码可以直接打印吗？",
+    "index_cues": [
+      "同页面单有两个二维码"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQr.java",
+      "labs/jdk-http-label-body-budget/VerifyQr.java"
+    ]
   }
 ]

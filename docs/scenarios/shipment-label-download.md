@@ -11,7 +11,7 @@
 | [工位领取与换版互斥](#claim) | 待打印任务已经存在，重复交付风险高于暂停核查的成本 | 首次领取后不再交付正文，需要另查实际设备作业。已验 H2 锁等待和强停恢复 |
 | [先查原承运引用](carrier-create-unknown.md) | 创建请求没有回包，尚未确认是否开单 | 先查清签发结果。不要把创建请求当下载重发 |
 
-若渠道每次会动态生成不同字节，或没有独立证据能把文件绑定到本次签发，先按渠道协议核验或转人工。不要把本次响应自己附带的摘要当成独立证明。真实承运商协议、PDF 内容识别和打印机出纸均未验证。
+若渠道每次会动态生成不同字节，或没有独立证据能把文件绑定到本次签发，先按渠道协议核验或转人工。不要把本次响应自己附带的摘要当成独立证明。真实承运商协议、任意 PDF 内容识别和打印机出纸均未验证。固定模板另见[渲染验码](#qr)。
 
 <a id="small-label"></a>
 
@@ -53,3 +53,13 @@
 JDK 21、H2 2.4.240，在仓库根运行 `sh labs/jdk-http-label-body-budget/verify.sh --claim`。[接入与输出](../../labs/jdk-http-label-body-budget/README.md#claim) · [观察行锁、核对字节和强停重开](../../labs/jdk-http-label-body-budget/VerifyClaim.java)。2026-12-22 在 macOS arm64 实测双连接争抢、两种换版顺序、错账号、等长错票、提交前后强停。提交前中断后可首领 4096 字节，提交后中断再试不返回正文。未测跨机、设备回执或实际出纸。
 
 相邻问题另见[同号旧包裹的迟到签收](shipment-order-line-allocation.md#scoped-label-identity)与[撤号后导出仍出现旧号](shipment-header-pagination.md#tracking-patches)。
+
+<a id="qr"></a>
+
+## 面单 PDF 完整，二维码却扫出旧版，怎么拦？
+
+**单页单码且码内含签发版本时，在下载校验后、入队前渲染再解码。** [LabelQr.check](../../labs/jdk-http-label-body-budget/LabelQr.java) 将解出的包裹号、运单号和版本与独立签发记录逐字比较。相比只验文件完整性，增加渲染成本，能发现模板填错或空白。只有运单号的码无法区分同号换版，仍需[按签发复核](#queue)。
+
+仅 MATCH 可进入下一步。无法读码、多码或不符时停下核查，换版后重新获取当前文件。重复验码不产生打印任务。实际入队仍需事务和唯一键，不能据此认定设备已打印。
+
+运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[合成样例](../../labs/jdk-http-label-body-budget/VerifyQr.java) · [依赖、命令及结果](../../labs/jdk-http-label-body-budget/README.md#qr)。2026-12-27，OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3，已验合成 PDF 渲染与解码，未与上面的文本队列或打印设备联调。

@@ -145,3 +145,29 @@ halt-after-commit -> CLAIMED owner=desk-A replayBytes=0 review-required
 提交前中断后仍能首领完整 4096 字节。提交后中断即使设备从未收到正文，也不会自动交付第二份。已领取的合成任务停在待核查状态。未验证打印机、补打审批、已领取任务解锁、历史数据丢失或跨机接管。
 
 [H2 行锁](https://h2database.com/html/commands.html#select) · [写入延迟](https://h2database.com/html/commands.html#set_write_delay) · [H2 2.4.240 会话表](https://github.com/h2database/h2database/blob/version-2.4.240/h2/src/main/org/h2/table/InformationSchemaTable.java) · [官方触发器示例](https://github.com/h2database/h2database/blob/version-2.4.240/h2/src/test/org/h2/samples/TriggerSample.java) · [OpenJDK 21.0.5 Runtime](https://github.com/openjdk/jdk21u/blob/jdk-21.0.5%2B11/src/java.base/share/classes/java/lang/Runtime.java)
+
+<a id="qr"></a>
+
+## 文件收齐后如何发现面单二维码填错？
+
+[面单入队前](../../docs/scenarios/shipment-label-download.md#qr)若渠道约定单页、单个普通 QR 且码内有版本，可在事务外调用 [LabelQr.check](LabelQr.java)。示例约定 `LABEL:P42:000031:2`，包裹号 P42、运单号 000031 和签发版本 2 均由可信记录传入。运单号保留前导零。仅有文件长度或码内不带版本时不得推断签发身份。
+
+1. PDFBox 加载不超过 1 MiB 的小文件，检查未加密、单页、UserUnit 为 1、裁剪框每边不超过 432 点。以 144 dpi 渲染第一页。这里只接收可信模板，字节和尺寸限制不能保证任意 PDF 的解码资源可控。生产需隔离解析进程并限制时间与内存。
+2. ZXing 从渲染像素读取 QR。只接受恰好解出一个且内容完全匹配的结果。多码检查只覆盖能解出的码，不能证明页面没有其他损坏码。多码版式、分段码或仅含运单号的模板需要另定规则。
+3. 无法解析、超时或任何非 MATCH 结果均不入队。按签发记录核实并重新获取文件，避免原样反复重试。通过后绑定同一份字节，入队时复核当前版本。原 H2 示例只处理小文本，不能直接传入 PDF。
+
+仓库根运行[脚本](verify-qr.sh)，需要 JDK 21 以上、curl、sha256sum 或 shasum。脚本临时下载并核对 PDFBox App 3.0.5 和 ZXing Core 3.5.3。[验证程序](VerifyQr.java)用 ZXing 生成测试码，由 PDFBox 写入 PDF，保存后从字节重新加载并渲染。
+
+```sh
+sh labs/jdk-http-label-body-budget/verify-qr.sh
+```
+
+2026-12-27，macOS 26.5 arm64、OpenJDK 25，两次独立运行末行一致。
+
+```text
+PDF 144dpi: match=2 wrong-issue=3 blank=blocked two-codes=blocked two-pages=blocked
+```
+
+同一正确文件先后两次通过。中间分别拒绝同号旧版、另一包裹、丢失前导零、空白页、正确码旁另有错码、双页。未验证真实渠道、文字地址、实体打印质量或扫码枪。
+
+[PDFBox 渲染](https://raw.githubusercontent.com/apache/pdfbox/3.0.5/pdfbox/src/main/java/org/apache/pdfbox/rendering/PDFRenderer.java) · [插图示例](https://raw.githubusercontent.com/apache/pdfbox/3.0.5/examples/src/main/java/org/apache/pdfbox/examples/pdmodel/AddImageToPDF.java) · [ZXing 多码读取](https://raw.githubusercontent.com/zxing/zxing/zxing-3.5.3/core/src/main/java/com/google/zxing/multi/qrcode/QRCodeMultiReader.java) · [PDFBox 加载接口](https://pdfbox.apache.org/3.0/migration.html)
