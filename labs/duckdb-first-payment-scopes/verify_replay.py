@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from tempfile import TemporaryDirectory
 
 import duckdb
@@ -219,6 +220,32 @@ def verify_signup_history(path):
         print("PASS negative control: batch 1 payments + batch 3 signups gives 1 instead of 0")
 
 
+def verify_fallback(path):
+    ny = ZoneInfo("America/New_York")
+    early = datetime(2026, 11, 1, 1, 45, tzinfo=ny, fold=0)
+    late = datetime(2026, 11, 1, 1, 15, tzinfo=ny, fold=1)
+    utc = timezone.utc
+    assert late.astimezone(utc) - early.astimezone(utc) == timedelta(minutes=30)
+    start, end = date(2026, 11, 1), date(2026, 11, 2)
+    with duckdb.connect(path) as db:
+        db.execute(Path(__file__).with_name("history.sql").read_text(encoding="utf-8"))
+        for future in (late, early.replace(fold=1)):
+            with rejects(ValueError, "payment later than its batch"):
+                load_batch(db, 1, early, [("future", "B", "mall", future)], [])
+            for table in ("payment_fact", "sealed_batch"):
+                assert db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+        rows = [("early", "A", "draw", early), ("equal", "B", "mall", late)]
+        assert load_batch(db, 1, late, rows, []) == "SEALED"
+        same = [(e, m, p, ts.astimezone(utc)) for e, m, p, ts in rows]
+        assert load_batch(db, 1, late.astimezone(utc), same, []) == "REPLAY"
+    with duckdb.connect(path, read_only=True) as db:
+        assert report(db, 1, start, end) == [(start, 2, 2, 1, 1, 0)]
+        assert batch_before(db, late.astimezone(utc) + MICROSECOND) == 1
+        with rejects(ValueError, "no batch"):
+            batch_before(db, late)
+    print("PASS fold: future=2 rejected, empty=0, UTC replay, Beijing first=2")
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run without Python optimization to enable assertions")
@@ -230,3 +257,4 @@ if __name__ == "__main__":
         with duckdb.connect(path, read_only=True) as connection:
             reopen(connection)
         verify_signup_history(str(Path(tmp) / "signup.duckdb"))
+        verify_fallback(str(Path(tmp) / "fallback.duckdb"))

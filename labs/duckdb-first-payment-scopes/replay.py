@@ -142,6 +142,8 @@ def load_batch(db, number, available_at, payments, voids, *, signups=(), identit
     """Import an ordered batch on an idle writer. Omitting the manifest trusts the input pairs."""
     require_batch(number)
     require_instant(available_at)
+    # Comparisons sharing one tzinfo object ignore fold during a clock rollback.
+    available_at = available_at.astimezone(timezone.utc)
     payments = list(_rows(payments, 4, "payment"))
     voids = _voids(voids)
     if void_manifest is not None:
@@ -167,7 +169,7 @@ def load_batch(db, number, available_at, payments, voids, *, signups=(), identit
         if not _key(member):
             raise ValueError("invalid payment member")
         require_instant(paid_at)
-        if paid_at > available_at:
+        if paid_at.astimezone(timezone.utc) > available_at:
             raise ValueError("payment later than its batch")
     db.begin()
     try:

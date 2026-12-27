@@ -22777,5 +22777,33 @@
       "labs/node-json-java-order-id/verify.mjs",
       "labs/node-json-java-order-id/Orders.java"
     ]
+  },
+  {
+    "question": "海外首付统计遇到夏令时回拨，为什么下一批的付款提前算进来了？",
+    "index_cues": [
+      "海外首付统计遇到夏令时回拨"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_replay.py"
+    ]
+  },
+  {
+    "question": "首付封批时同一个凌晨一点出现两次，如何判断付款先后？",
+    "index_cues": [
+      "首付封批时同一个凌晨一点出现两次"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_replay.py"
+    ]
   }
 ]

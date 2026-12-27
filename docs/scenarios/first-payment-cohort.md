@@ -140,3 +140,10 @@ MySQL 8.0 的 TRUNCATE 隐式提交了已有运行回执并清空整张表，后
 只看规模用[互斥拆分](#first-product-tie)。核对新增名单时，在发布前用 DuckDB 比较两版封批的全站首次付费日和首个品类。两人互换归属不会影响人数。查十二月时，只要新旧任一首日在十二月就保留两侧，才能查出移到十一月的会员。按统一身份核对，身份本身变更时还要回看映射记录。
 
 [差异 SQL](../../labs/duckdb-first-payment-scopes/first_changes.sql) · [断言](../../labs/duckdb-first-payment-scopes/verify_first_product.py) · [接入、命令和证据](../../labs/duckdb-first-payment-scopes/README.md#first-changes)。2026-12-26，DuckDB 1.4.4 本地实测，未联调 BI 或审批。
+
+<a id="payment-fold"></a>
+## 海外渠道首付提前入批，凌晨一点出现两次怎么办？
+
+导入付款前保留偏移量，按 UTC 时刻比较付款与资料可用时间。付款等于封批时刻可以收录，晚于它就拒绝整批。统计仍按北京日，不改成 UTC 日。首选上游直接给 UTC 或带偏移的时间。只有当地时间和地区名时，回拨重复区间还要知道是哪一次，无法确认就隔离核对。
+
+[导入入口](../../labs/duckdb-first-payment-scopes/replay.py) · [拒绝、重放与重开测试](../../labs/duckdb-first-payment-scopes/verify_replay.py) · [DuckDB 1.4.4 命令与证据](../../labs/duckdb-first-payment-scopes/README.md#payment-fold)

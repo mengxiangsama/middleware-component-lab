@@ -415,3 +415,26 @@ DuckDB 1.4.4 first product split and replay OK
 2026-12-26，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。未知批拒绝，同批对比为空，后续导入后重读原差异仍相同。失败时固定两批重查，按涉及的新旧日期重算覆盖，避免重复累加。仅验证本地单写者查询，未验证真实审批、多写者发布或 BI 刷新。
 
 [上游表宏测试](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/test/sql/catalog/function/test_table_macro.test) · [全外连接](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [空值比较](https://duckdb.org/docs/1.4/sql/data_types/nulls.html)
+
+<a id="payment-fold"></a>
+## 首付批次为什么会混入封批之后才发生的付款？
+
+[首付报表](../../docs/scenarios/first-payment-cohort.md#payment-fold)导入同一地区的付款与封批时间时，Python 对共享同一 tzinfo 对象的 datetime 直接比较会忽略 fold。2026-11-01 纽约第一次 01:45 是 05:45 UTC，第二次 01:15 已到 06:15 UTC。旧版按钟面先后误收了后一笔。
+
+在[导入函数](replay.py)调用 load_batch 前由上游提供带偏移的时间，或明确指定重复时段第一次 fold=0、第二次 fold=1。函数按 UTC 判断先后，DuckDB TIMESTAMPTZ 保存时刻，report 按北京日期出数。晚付数据应移入正确批次，未封存的批号可修正后重试。若旧批次已误封，按权威清单在隔离库重建并对账，不能篡改已发布快照。
+
+使用上述 Python 和 DuckDB 依赖，另需系统 IANA 时区库或 Python tzdata。运行：
+
+~~~sh
+sh labs/duckdb-first-payment-scopes/verify.sh
+~~~
+
+2026-12-28，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。[回拨测试](verify_replay.py)单独两次及完整脚本一次均输出：
+
+~~~text
+PASS fold: future=2 rejected, empty=0, UTC replay, Beijing first=2
+~~~
+
+两次分别尝试导入回拨后的 01:15 和 01:45，封批时间均为第一次 01:45。拒绝后批次表和支付表各零行。再以第二次 01:15 封批，先前的 01:45 及等于封批时间的付款均入库。切换为 UTC 重放同一批号没有新增记录。只读重开后北京 11 月 1 日全站首付 2 人，抽赏、商城各 1 人。按截止时刻选批仍使用严格小于，截止时间再加一微秒才选中该批。仅验证单写者本地文件库，未验证无偏移数据的推断、春季跳时、渠道接入或 BI 发布。
+
+[datetime 比较规则](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/datetime.rst) · [zoneinfo 回拨示例](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/zoneinfo.rst) · [DuckDB 时间类型源码](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/src/include/duckdb/common/types/timestamp.hpp)
