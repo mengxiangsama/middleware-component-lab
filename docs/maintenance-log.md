@@ -9309,3 +9309,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。三次实测错误连接写前拒绝，换连接原号重试、重开重放只留一单两券。争锁与第二张券冲突回滚通过。未接外部扣款，未验跨库核销。
 - Skill 格式、链接、75 场景及 2062 条标注用例通过。演练关连接丢单和原号重试，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，临时库、独立 Go 缓存和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 07:30（北京时间，Mac）· 商城列表批量查价漏项
+
+- 旧版忽略大小写查询 A、b 只返回 A。新增[请求与返回编号核对](scenarios/catalog-sku-price-publication.md#price-key)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2fb4cc2d2db82ad48bc9c4cc7bb32ab26d05d8c3) · [命令和输出](../labs/caffeine-bulk-product-prices/README.md#price-key)
+- macOS 26.5 arm64、Corretto 21.0.5、JUnit Console 1.12.2、Caffeine 3.3.1、H2 2.5.252。部分命中和同批别名均拒绝，纠正后 A=4900、B=5200，未知键仍缺失。明细计数覆盖新旧两条 SQL，10 项回归连续通过三次。未验 MySQL 和大表性能。
+- Skill 格式、链接、75 场景及 2064 条标注用例通过。演练小写 SKU 漏价和混合请求，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，内存库关闭，独立 JAR、编译产物及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
