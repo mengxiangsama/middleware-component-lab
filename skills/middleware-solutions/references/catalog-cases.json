@@ -22691,5 +22691,33 @@
       "labs/httpx-report-network-budget/download.py",
       "labs/httpx-report-network-budget/verify.py"
     ]
+  },
+  {
+    "question": "库存看板切库后数量是文字，能按零展示吗？",
+    "index_cues": [
+      "库存看板切库后数量是文字"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/verify.py",
+      "labs/sqlite-inventory-cache-data-version/verify_replace.py"
+    ]
+  },
+  {
+    "question": "库存快照同一SKU有两行，可以取第一条吗？",
+    "index_cues": [
+      "库存快照同一SKU有两行"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/sqlite-inventory-cache-data-version/README.md",
+      "labs/sqlite-inventory-cache-data-version/verify.py",
+      "labs/sqlite-inventory-cache-data-version/verify_replace.py"
+    ]
   }
 ]

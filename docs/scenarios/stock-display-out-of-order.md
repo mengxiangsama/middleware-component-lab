@@ -143,3 +143,10 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention
 本地看板接收每仓每 SKU 的完整快照时，按消息指定的 Zstandard 字典解码，再由 SQLite 比较库存版本。下架也保留版本。旧字典可以承载更新的库存，不能拿字典编号排序。没有权威基线时暂停展示并回源，库存增减量不能直接跳过中间版本。
 
 [接入、命令和证据](../../labs/zstd-stock-event-dictionary/README.md#dictionary-replay) · [消费入口](../../labs/zstd-stock-event-dictionary/replay.py) · [字典轮换与争写](../../labs/zstd-stock-event-dictionary/verify.py)。2026-12-26，Zstandard 1.5.7 与 SQLite 3.50.4 本地文件联调，未接消息队列或 Redis。共享页面缓存仍按本页主库与 Redis 方案选型。
+
+<a id="stock-row"></a>
+## 库存看板切库后数量是文字，或同一 SKU 出现两行
+
+单仓每个 SKU 一条整数余额时，在 StockWatcher.poll 切换缓存前拒绝重复余额和非整数。异常时显示不可用并告警。缺行显示未找到，零库存显示售罄。分仓或批次明细先按业务范围汇总，不能任选首行。可控写端优先约束唯一键与数量类型，读端检查用于防止历史库或外部快照结构漂移。
+
+[读取逻辑](../../labs/sqlite-inventory-cache-data-version/verify.py) · [切库回归](../../labs/sqlite-inventory-cache-data-version/verify_replace.py) · [接入与 SQLite 3.50.4 实测](../../labs/sqlite-inventory-cache-data-version/README.md#stock-row)

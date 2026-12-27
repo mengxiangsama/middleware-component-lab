@@ -75,7 +75,7 @@ deleted=missing, restored=0, reopened=9 PASS
 
 1. 使用受信任的本地目录和支持符号链接的文件系统。发布者先生成独立、完整、已关闭的 SQLite 文件，每版用不同路径，核对后在同目录创建临时链接，再用 os.replace 切换链接。单发布者负责切换，保留仍可能被读的旧版。不要替换打开的数据库文件，也不要只复制活动 WAL 库的主文件。
 2. 看板按逻辑路径创建 [StockWatcher](watcher.py)，例如 `StockWatcher("current")`，不要预先解析链接。单线程每轮 poll 开头解析目标，目标不变沿用原连接。目标改变就只读打开新库，首次查询成功才换连接与缓存。读完用 close 释放。解析后才发生的切换留到下一轮发现。
-3. 本例中数量 0 表示确实售罄，None 表示缺行。路径异常或 SQLite 查询失败应显示不可用并告警，不能回显旧数或补零。修正链接后再 poll。回切已知旧版也会生效，防止错误降版须由发布方另行核验版本。看板不能替代下单扣库存。
+3. 本例中数量 0 表示确实售罄，None 表示缺行。数量检查失败、路径异常或 SQLite 查询失败应显示不可用并告警，不能回显旧数或补零。修正链接后再 poll。回切已知旧版也会生效，防止错误降版须由发布方另行核验版本。看板不能替代下单扣库存。
 
 在仓库根目录用带 sqlite3 的 Python 3.9+ 跑[切库断言](verify_replace.py)，无外部服务。另跑上面两个命令回归固定文件和导出游标。
 
@@ -94,3 +94,29 @@ restored=9 rollback=4 SQLite 3.50.4 PASS
 B 重读仍为 0。断链不创建空库，缺表抛错。原看板切到 C 读到 9，再切回 A 读到 4。仅验证临时本地文件、单发布者与单线程顺序切换。未覆盖同路径覆盖、远程文件系统、并发发布、断电恢复、数据内容验真或版本审批。
 
 [只读 URI](https://www.sqlite.org/uri.html) · [连接内版本](https://www.sqlite.org/pragma.html#pragma_data_version) · [文件名与打开连接](https://www.sqlite.org/howtocorrupt.html) · [官方用例](https://raw.githubusercontent.com/sqlite/sqlite/master/test/dataversion1.test) · [链接解析](https://docs.python.org/3.13/library/pathlib.html)
+
+<a id="stock-row"></a>
+## 换库后如何避免把异常余额显示为库存？
+
+[库存看板](../../docs/scenarios/stock-display-out-of-order.md#stock-row)只接受一个 SKU 对应一条整数余额。普通 SQLite 表的 INTEGER 声明允许保存无法转换的文字。旧版取第一行，既可能返回 unknown，也可能掩盖第二条冲突余额。
+
+在 [watcher.py](watcher.py) 的 poll 外层捕获 ValueError 并显示不可用。不要把错误补零。刷新时 [read_units](verify.py) 对同一个 SKU 最多取两行。无行返回 None，只有一行且取回整数才接受，零有效。拒绝异常时不发布候选缓存。修正源数据并发布新文件后再轮询，持续失败需告警。若实际按仓位存多行，先确定仓位维度与汇总规则。
+
+使用 Python 3.9+ 自带 sqlite3，在仓库根目录运行：
+
+~~~sh
+python3 -B labs/sqlite-inventory-cache-data-version/verify_replace.py
+python3 -B labs/sqlite-inventory-cache-data-version/verify_cursor.py
+python3 -B labs/sqlite-inventory-cache-data-version/verify.py
+~~~
+
+2026-12-28，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。[切库测试](verify_replace.py)使用临时数据库和本地符号链接。旧版在文字库存处未抛错。修复后三次均输出：
+
+~~~text
+text fraction null duplicate rejected twice; recovered=0
+restored=9 rollback=4 SQLite 3.50.4 PASS
+~~~
+
+依次发布 unknown、1.5、NULL 和同一 SKU 两行（4 与 0），每种连续两次轮询均拒绝。切回有效库后依次读到 0、9、4。另两项回归覆盖删行后缺失、恢复为零、导出占用旧快照和提交信号。检查针对 SQLite 转换后的值，不验证原始文本格式、负数策略、库存真伪、多发布者竞争或 UI 告警。
+
+[SQLite 类型规则](https://www.sqlite.org/datatype3.html) · [官方类型测试](https://raw.githubusercontent.com/sqlite/sqlite/master/test/types.test) · [Python 查询接口](https://docs.python.org/3.13/library/sqlite3.html)

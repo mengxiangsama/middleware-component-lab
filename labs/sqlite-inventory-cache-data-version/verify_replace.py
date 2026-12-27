@@ -51,6 +51,21 @@ def main(root):
         publish(link, "bad.db")
         expect_error(watcher, sqlite3.OperationalError)
         print("missing=unavailable bad_schema=unavailable")
+        build(root / "text.db", "unknown")
+        build(root / "fraction.db", 1.5)
+        for name, rows in (("null.db", [(SKU, None)]),
+                           ("duplicate.db", [(SKU, 4), (SKU, 0)])):
+            with closing(sqlite3.connect(root / name)) as db, db:
+                db.execute("CREATE TABLE stock(sku TEXT, units INTEGER)")
+                db.executemany("INSERT INTO stock VALUES (?, ?)", rows)
+
+        for name in ("text.db", "fraction.db", "null.db", "duplicate.db"):
+            publish(link, name)
+            expect_error(watcher, ValueError)
+            expect_error(watcher, ValueError)
+        publish(link, "b.db")
+        assert watcher.poll() == 0
+        print("text fraction null duplicate rejected twice; recovered=0")
         publish(link, "c.db")
         assert watcher.poll() == 9
         publish(link, "a.db")

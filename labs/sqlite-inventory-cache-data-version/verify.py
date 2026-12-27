@@ -14,9 +14,13 @@ def data_version(db):
 
 
 def read_units(db):
-    with closing(db.execute("SELECT units FROM stock WHERE sku = ?", (SKU,))) as cursor:
-        row = cursor.fetchone()
-    return None if row is None else row[0]
+    with closing(db.execute("SELECT units FROM stock WHERE sku = ? LIMIT 2", (SKU,))) as cursor:
+        rows = cursor.fetchall()
+    if not rows:
+        return None
+    if len(rows) != 1 or type(rows[0][0]) is not int:
+        raise ValueError("expected one integer balance for this SKU")
+    return rows[0][0]
 
 
 def set_units(db, n):
