@@ -22435,5 +22435,33 @@
       "labs/alertmanager-webhook/watchdog_tickets.py",
       "labs/alertmanager-webhook/verify_probe.py"
     ]
+  },
+  {
+    "question": "月台时区换版后司机拿旧页面确认改约还能提交吗？",
+    "index_cues": [
+      "月台时区换版后司机拿旧页面确认改约"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_choice.py"
+    ]
+  },
+  {
+    "question": "月台时区回滚后司机选第二个23:30，怎样保持卸货时长？",
+    "index_cues": [
+      "月台时区回滚后司机选第二个23:30"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/zoneinfo-dock-local-time/README.md",
+      "labs/zoneinfo-dock-local-time/rule_change.py",
+      "labs/zoneinfo-dock-local-time/verify_choice.py"
+    ]
   }
 ]

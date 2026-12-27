@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 月台时区换版后司机拿旧页面确认、回滚后同一钟点出现两次 | [改约前核对司机选择](../../../docs/scenarios/dock-slot-booking.md#zone-choice) | 已有预约先核对版本和偏移，再进容量事务。只生成候选不表示已经抢到车位。 |
 | 订单监控同一工单有多次探测，旧成功晚于新失败 | [查探测登记顺序](../../../docs/scenarios/order-service-monitoring.md#probe-order) | 即使都在四秒内，较早登记的结果也不能关工单。单次探测等锁过久另查有效期。 |
 | 订单监控恢复探测在等工单写锁时失效 | [拿锁后复核](../../../docs/scenarios/order-service-monitoring.md#probe-lock) | 先核对目标身份与证据年龄。区分监控工单关闭和未支付订单关闭。 |
 | 门店接单上限停止刷新或读结果积压 | [快照有效期](../../../docs/scenarios/store-order-limit-reload.md#snapshot-age) | 连接健康时仍按核验时间判断。累计接单额度另查业务事务。 |

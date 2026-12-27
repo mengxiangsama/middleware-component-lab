@@ -74,3 +74,37 @@ CHECK invalid_receipts=4 rejected replay=same
 上一车占用 UTC [12:00, 13:00)，原约相邻无冲突，按新九点改约则完全重叠。另验 3 月 22 日旧规则两个 23:30，第一辆只变结束时间，第二辆起点也变。反向切回旧版，3 月出现双候选，10 月 5 日 00:30 无候选。四份矛盾回执均拒绝。撞期仅做区间计算，未测并发迁移、数据库写入或真实车队调度。
 
 [IANA 变更](https://raw.githubusercontent.com/eggert/tz/2025a/NEWS) · [官方数据包](https://raw.githubusercontent.com/python/tzdata/master/README.rst) · [独立载入](https://docs.python.org/3.13/library/zoneinfo.html) · [上游测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_zoneinfo/test_zoneinfo.py)
+
+<a id="zone-choice"></a>
+
+## 司机点确认前，预约版本或时区规则又变了怎么办？
+
+[月台改约](../../docs/scenarios/dock-slot-booking.md#zone-choice)先核对司机看到的选项是否仍有效。保留原占用用 keep，只有司机明确要维持原钟点时才选 local 并回传展示的 UTC 偏移。回拨时两个同名钟点必须分开选，跳时没有候选，需另约或明确保留原位。
+
+1. 服务端按[上节](#zone-upgrade)加载两版规则并调用 audit。把有效预约号、版本、原回执和两份规则对象组成 [Offer](rule_change.py)，保存在服务端并绑定司机。示例要求单进程复用同一对规则对象。重新加载同版文件也要求刷新，适合短时确认。跨进程需另做可信版本绑定。
+2. 接收选择时先鉴权，重读有效预约生成 current。调用 plan(offered, current, "local", timedelta(hours=-3)) 或 plan(offered, current, "keep")。不要接受客户端自行构造的快照。快照不匹配时重新展示，取消的预约不再生成候选。
+3. 返回值是 UTC 起止，按原实际时长计算。相同输入可重算。若仍在原时段，无需释放车位。若移动，写入端还须在事务中复核版本、规则及容量，同一确认重试沿用改约号，冲突后保留原位。只读函数本身无法阻止校验后的并发修改。
+
+仓库根运行[选择测试](verify_choice.py)，依赖与上节相同。
+
+~~~sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  for v in 2024.2 2025.1; do
+    python3 -m pip install --only-binary=:all: --no-cache-dir --target "$tmp/$v" "tzdata==$v"
+  done
+  for tz in UTC Asia/Tokyo; do
+    TZ="$tz" python3 -B labs/zoneinfo-dock-local-time/verify_choice.py "$tmp/2024.2" "$tmp/2025.1"
+  done
+)
+~~~
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7、tzdata 2024.2 与 2025.1。合成预约配合真实规则文件，两种进程时区均得到
+
+    keep=13:00Z local=12:00Z duration=60m replay=same
+    stale=4 rejected invalid=3 rejected
+    fold=02:30Z/03:30Z missing=rejected gap=keep-only
+
+预约号不同、预约版本变化、规则回退及同版重载均要求刷新。另拒绝保留原位却带偏移、使用旧偏移和未知动作。回拨当天第二个 23:30 从 UTC 03:30 开始，仍占用一小时。原规则复核脚本与三个当地时间测试通过。未验证实际页面、鉴权、改约写入或通知。

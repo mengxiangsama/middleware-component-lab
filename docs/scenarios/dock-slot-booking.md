@@ -7,7 +7,7 @@
 | 预约方式 | 方案与取舍 | 覆盖范围 |
 | --- | --- | --- |
 | 当地时间输入先转换 | [Python zoneinfo 建约前校验](#dock-local-time) | 回拨要求选择偏移、跳时拒绝；不代替数据库冲突检查 |
-| 已确认预约遇到时区政策变化 | [两版规则复核](#zone-upgrade) | 区分显示变化与重新占位，需保存原规则版本 |
+| 已确认预约遇到时区政策变化 | [两版规则复核](#zone-upgrade)与[司机选择校验](#zone-choice) | 区分显示变化与重新占位，需保存原规则版本 |
 | 司机分别选当地起点和终点，单车位实际建约或改约 | [Python 逐端校验与 PostgreSQL 事务](#local-booking)，重复时刻分别选偏移 | [实测两个 01:30、跨回拨撞期与改约回滚](../../labs/postgres-dock-slot-exclusion/README.md#local-booking) |
 | Java 收到当地时间、地区和偏移 | [在改约写入前校验三者一致](#jdk-dock-zone-offset) | 拒绝自动归一化，两个回拨小时分别转 UTC；未联调数据库 |
 | 新预约可接受多台，首选满了再看备选 | [按司机偏好选台](#preferred-docks)，锁定顺序与选择顺序分开 | [检修、并发和初次选台回执](../../labs/postgres-dock-slot-exclusion/README.md#preferred-docks) |
@@ -196,3 +196,13 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 接入 [swap_with_receipt](../../labs/postgres-dock-slot-exclusion/swap.py)，使用 [排他约束与回执表](../../labs/postgres-dock-slot-exclusion/swap.sql)。PostgreSQL 先锁请求号，再顺序锁两张预约；同内容等待后读原回执，同号改内容拒绝。回执写不成时两张预约都还在原位置。独立的通知或门禁仍需另外核验。
 
 运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，见[依赖和结果](../../labs/postgres-dock-slot-exclusion/README.md#swap-receipt)与[真实多连接验证](../../labs/postgres-dock-slot-exclusion/verify_swap_receipt.py)。2026-12-22 PostgreSQL 17.8 验证反序重放只交换一次，之后再换到 v3 时首单回查仍得 v2 两张预约的时段。未验证真实外部派车、跨台、旧库迁移或回执归档。
+
+<a id="zone-choice"></a>
+
+## 时区换版后，司机在旧页面上确认改约怎么办？
+
+**先复查预约和时区规则是否仍与展示时一致。** 车队约定绝对时刻时保留原占用，只更新提示。若约定当地钟点，司机确认前展示原占用的新当地起止、原钟点可选偏移和相应 UTC 区间。页面过期就重新展示，不能替司机沿用旧选择。
+
+在[两版复核](#zone-upgrade)和[改约事务](#booking-changes)之间接入 [plan](../../labs/zoneinfo-dock-local-time/rule_change.py)。它只为固定实际时长生成候选。亚松森仓原约 13:00 UTC，保留当地九点会改到 12:00 UTC，上一车可能还在卸货。提交时仍要核对预约版本与容量，冲突保留原位。
+
+[选择用例](../../labs/zoneinfo-dock-local-time/verify_choice.py) · [命令与输出](../../labs/zoneinfo-dock-local-time/README.md#zone-choice)。2026-12-27，Python 3.13.7，IANA 2024b 与 2025a。已测旧页面对应的快照失效、回拨选择和跳时拒绝。未接司机客户端、通知或数据库。

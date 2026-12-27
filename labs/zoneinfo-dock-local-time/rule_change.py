@@ -49,3 +49,33 @@ def audit(receipt: Receipt, old: ZoneInfo, new: ZoneInfo) -> Review:
     else:
         status = "STABLE"
     return Review(status, shown_start, shown_end, choices)
+
+
+@dataclass(frozen=True)
+class Offer:
+    """Trusted server snapshot for one active booking and two pinned rule objects."""
+    booking_id: str
+    revision: int
+    receipt: Receipt
+    original: ZoneInfo
+    active: ZoneInfo
+
+
+def plan(offered: Offer, current: Offer, choice: str,
+         offset: timedelta | None = None) -> tuple[datetime, datetime]:
+    """Return a proposed UTC interval only. No capacity check or reservation write."""
+    if (offered != current or offered.original is not current.original
+            or offered.active is not current.active):
+        raise ValueError("refresh offer")
+    receipt = current.receipt
+    review = audit(receipt, current.original, current.active)
+    if choice == "keep" and offset is None:
+        return receipt.start_utc, receipt.end_utc
+    if choice != "local" or offset is None:
+        raise ValueError("choose keep or a displayed local offset")
+    matches = [t for t in review.starts_for_original_clock
+               if t.astimezone(current.active).utcoffset() == offset]
+    if len(matches) != 1:
+        raise ValueError("unavailable local choice")
+    start = matches[0]
+    return start, start + (receipt.end_utc - receipt.start_utc)
