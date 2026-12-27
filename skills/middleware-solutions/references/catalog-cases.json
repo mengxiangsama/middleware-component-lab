@@ -22549,5 +22549,35 @@
       "labs/node-dns-stock-ttl/verify.mjs",
       "labs/node-dns-stock-ttl/verify.py"
     ]
+  },
+  {
+    "question": "库存DNS已经换址为什么长连接还在查旧实例？",
+    "index_cues": [
+      "库存DNS已经换址"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/node-dns-stock-ttl/README.md",
+      "labs/node-dns-stock-ttl/verify.mjs",
+      "labs/node-dns-stock-ttl/verify.py",
+      "labs/node-dns-stock-ttl/verify_pool.mjs"
+    ]
+  },
+  {
+    "question": "库存连接池切换后旧响应晚到会把有货改成售罄吗？",
+    "index_cues": [
+      "库存连接池切换后旧响应晚到"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/node-dns-stock-ttl/README.md",
+      "labs/node-dns-stock-ttl/verify.mjs",
+      "labs/node-dns-stock-ttl/verify.py",
+      "labs/node-dns-stock-ttl/verify_pool.mjs"
+    ]
   }
 ]

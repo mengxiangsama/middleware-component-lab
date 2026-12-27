@@ -35,7 +35,7 @@ Consul 让应用登记各个服务实例，并按健康状态发现可调用的�
 
 ## Node.js DNS
 
-[库存查询客户端并发刷新](../scenarios/inventory-read-availability.md#dns-refresh)时，按主机共用在途解析。应用自身管理地址缓存时，应遵守 A 记录的短 TTL 并区分 DNS 错误。[Node.js 地址缓存](../../labs/node-dns-stock-ttl/README.md)对照地址更新与真实 UDP 请求数。
+[库存查询客户端并发刷新](../scenarios/inventory-read-availability.md#dns-refresh)时，按主机共用在途解析。解析已更新却仍读旧库存时看[长连接换池](../scenarios/inventory-read-availability.md#dns-pool)。应用自身管理地址缓存时，应遵守 A 记录的短 TTL 并区分 DNS 错误。[Node.js 地址缓存](../../labs/node-dns-stock-ttl/README.md)对照地址更新与真实 UDP 请求数。
 
 ## etcd
 

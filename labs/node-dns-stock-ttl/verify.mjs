@@ -1,3 +1,4 @@
+import { verifyPool } from './verify_pool.mjs';
 import assert from 'node:assert/strict';
 import { Resolver } from 'node:dns/promises';
 
@@ -75,8 +76,12 @@ console.log('burst=8 cold=shared expiry=shared zero=refetched SERVFAIL=8 recover
 
 const live = new PositiveCache(makeResolver, () => performance.now());
 const host = 'live.lab.invalid';
-assert.deepEqual(await live.addresses(host), ['192.0.2.40']);
-await new Promise(resolve => setTimeout(resolve, 1150));
-const updated = await Promise.all(Array.from({ length: 8 }, () => live.addresses(host)));
-for (const result of updated) assert.deepEqual(result, ['192.0.2.41']);
-console.log('real TTL=1s next burst=8 address=192.0.2.41');
+const initialLive = await live.addresses(host);
+assert.deepEqual(initialLive, ['192.0.2.40']);
+await verifyPool(initialLive[0], async () => {
+  await new Promise(resolve => setTimeout(resolve, 1150));
+  const updated = await Promise.all(Array.from({ length: 8 }, () => live.addresses(host)));
+  for (const result of updated) assert.deepEqual(result, ['192.0.2.41']);
+  console.log('real TTL=1s next burst=8 address=192.0.2.41');
+  return updated[0][0];
+});
