@@ -9134,3 +9134,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、Logback 1.5.38、SLF4J 2.0.17、Python 3.13.7。两次实测只改键值时正文和状态均为 PENDING，参数却是 SHIPPED，两处共用快照后全部一致。布局回归通过，未接远程采集或真实交运。
 - Skill 格式和链接、74 场景及 2012 条标注用例通过。演练发货正文与参数矛盾和只修字段，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，临时 JSONL 和 JAR 已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 13:00（北京时间，Mac）· 发货日志轮转后只剩一条
+
+- 单文件实验无法区分归档与缺行，新增[固定窗口排查](scenarios/shipment-async-log-state.md#window)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/fff798c37f3733461c91de0f56ec82d52731ac4d) · [命令和输出](../labs/logback-async-key-values/README.md#window)
+- macOS 26.5 arm64、OpenJDK 25、Logback 1.5.38、SLF4J 2.0.17、Python 3.13.7。两次实测每次轮转两次，活动文件一条、归档两条，与普通文件逐条一致。文本和 JSON 回归通过，未验采集重放、窗口淘汰或崩溃恢复。
+- Skill 格式和链接、74 场景及 2014 条标注用例通过。演练发货缺行和归档合并，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，临时 JSONL、归档和 JAR 已清理。Docker 未能核查，未使用。检出待推送核实后清理。
