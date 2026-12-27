@@ -22579,5 +22579,33 @@
       "labs/node-dns-stock-ttl/verify.py",
       "labs/node-dns-stock-ttl/verify_pool.mjs"
     ]
+  },
+  {
+    "question": "发货清单gzip压缩中断后还能解压却少了订单，怎么防止误发？",
+    "index_cues": [
+      "发货清单gzip压缩中断"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/python-reproducible-gzip-export/README.md",
+      "labs/python-reproducible-gzip-export/archive.py",
+      "labs/python-reproducible-gzip-export/test_archive.py"
+    ]
+  },
+  {
+    "question": "两个导出任务同时发布同名发货压缩包，怎样保住先完成的文件？",
+    "index_cues": [
+      "同时发布同名发货压缩包"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/python-reproducible-gzip-export/README.md",
+      "labs/python-reproducible-gzip-export/archive.py",
+      "labs/python-reproducible-gzip-export/test_archive.py"
+    ]
   }
 ]

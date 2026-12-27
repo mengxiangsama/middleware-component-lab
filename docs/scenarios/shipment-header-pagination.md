@@ -2,7 +2,7 @@
 
 **解决什么业务问题？** 仓库列表一行代表一张发货单，一单可以没有运单，也可以有多条运单。先连明细再分页，会让同一张单占掉多个名额，甚至把一单的运单拆到两页；费用也可能重复累计。
 
-每行是一次跨仓扫码时，查[同刻续页与截止精度](#scan-cutoff)。成品已分段上传但不确定能否交付，先看[完成响应丢失](#multipart-completion)。只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
+每行是一次跨仓扫码时，查[同刻续页与截止精度](#scan-cutoff)。本地压缩中断或重跑抢同名文件，看[发货归档发布](#gzip-publish)。成品已分段上传但不确定能否交付，先看[完成响应丢失](#multipart-completion)。只想核对撤销后为什么仍有旧运单号，先看[全量与增量如何取当前值](#tracking-patches)。
 
 **建议怎么使用？** MySQL 8.0/InnoDB 先选满足仓区、权限和查询条件的发货单，再按创建时间和发货单 ID 分页，最后只为当页补齐运单。总数与费用从同一批符合条件的发货单计算；按某个运单号找单但仍要看完整明细时，用 `EXISTS` 筛单，不要在展开运单的连接上过滤。
 
@@ -240,3 +240,13 @@ sh labs/duckdb-shipment-cleared-label/verify.sh
 在运单明细编辑接口，先从原始 JSON 检查重复键，再用 Pydantic 严格校验。即使值相同也拒绝整次修改，避免不同解析器各取一值。只提交显式字段，没传备注就保留，明确传 null 才清空。若上游已转字典，这一步应移到首次解析处。数据库修订和通知另看本页运单号清空案例。
 
 [接入、运行与实测](../../labs/pydantic-shipment-field-patch/README.md#patch-keys) · [请求校验与回归](../../labs/pydantic-shipment-field-patch/verify.py)。2026-12-26，Pydantic 2.13.4 本地内存实测，未联调写库。
+
+<a id="gzip-publish"></a>
+
+## 发货清单压缩中断，为什么还能解压却少了一单？
+
+**让下游只读取正式文件名，压缩和关闭都成功后再创建这个名字。** 源文件读到一半抛错时，gzip 退出上下文仍可能给已写入的前半份清单补上合法尾部。即便解压通过，也要按封存批次核对单号和行数。
+
+本地不可覆盖的交付目录可用[同文件系统硬链接](../../labs/python-reproducible-gzip-export/archive.py)。两个任务竞争时，后发布者遇到同名冲突，先比对原批次及内容再决定是否算重传。允许替换的最新快照才考虑原子替换。对象存储另走[分段完成核实](#multipart-completion)。
+
+[故障与竞争测试](../../labs/python-reproducible-gzip-export/test_archive.py) · [命令和实测结果](../../labs/python-reproducible-gzip-export/README.md#gzip-publish)。2026-12-28，CPython 3.13.7、zlib 1.2.12，注入读错后重试得到两单，两个线程只发布一个完整成品。未验断电持久性、真实仓库交接或源清单本身漏行。

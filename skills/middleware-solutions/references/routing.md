@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货 gzip 能解压却缺单，或两个任务争用本地成品名 | [压缩中断与同名发布](../../../docs/scenarios/shipment-header-pagination.md#gzip-publish) | 查写入和发布顺序。源数据分页不全另查查询范围，公开商品 CSV 的 HTTP 压缩协商另查缓存。 |
 | 库存 DNS 已刷新，长连接仍指向旧实例或旧池响应晚到 | [库存连接池切换](../../../docs/scenarios/inventory-read-availability.md#dns-pool) | 先查实际复用的连接。若解析结果本身仍旧，先核对 TTL。 |
 | 商品页库存域名切换后仍取旧地址，或并发解析失败 | [库存客户端 DNS 刷新](../../../docs/scenarios/inventory-read-availability.md#dns-refresh) | 查解析器、应用缓存及连接池。已连到正确实例却返回过期数量时另查库存数据版本。 |
 | 组合支付渠道 CSV 读入后找不到支付号 007 或 NA | [收款文件逐笔核对](../../../docs/scenarios/order-price-reconciliation.md#receipt-csv) | 查支付号原文和收款归行。报价小数精度、运单号导入另查对应业务。 |

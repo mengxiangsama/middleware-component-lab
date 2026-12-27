@@ -1,8 +1,12 @@
+from concurrent.futures import ThreadPoolExecutor
 import gzip
+import os
 import hashlib
 from pathlib import Path
 import tempfile
+from threading import Barrier
 import unittest
+from unittest.mock import patch
 
 from archive import compress_report
 
@@ -49,3 +53,49 @@ class ReportArchiveTest(unittest.TestCase):
         damaged[-8] ^= 1  # corrupt trailer CRC, not the original business record
         with self.assertRaises(gzip.BadGzipFile):
             gzip.decompress(damaged)
+
+    def test_failed_read_never_publishes_partial_manifest(self):
+        output = self.root / "dispatch.csv.gz"
+        prefix = REPORT.split(b"S-102")[0]
+
+        def interrupt(source, stream, length):
+            stream.write(source.read(len(prefix)))
+            raise OSError("injected source read failure")
+
+        with patch("archive.shutil.copyfileobj", interrupt):
+            with self.assertRaisesRegex(OSError, "injected"):
+                compress_report(self.raw, output)
+        if output.exists():
+            self.assertEqual(gzip.decompress(output.read_bytes()), prefix)
+            self.fail("published a valid gzip with only S-101")
+        self.assertEqual(set(self.root.iterdir()), {self.raw})
+        compress_report(self.raw, output)
+        self.assertEqual(gzip.decompress(output.read_bytes()), REPORT)
+        print("interrupted=absent retry=S-101,S-102")
+
+    def test_same_name_publishers_do_not_replace_winner(self):
+        other = self.root / "correction.csv"
+        other.write_bytes(REPORT.replace(b"S-102,80", b"S-102,81"))
+        output = self.root / "dispatch.csv.gz"
+        ready = Barrier(2, timeout=5)
+        link = os.link
+
+        def together(staged, final):
+            self.assertFalse(output.exists())
+            self.assertIn(gzip.decompress(staged.read_bytes()), (REPORT, other.read_bytes()))
+            ready.wait()
+            link(staged, final)
+
+        def publish(source):
+            try:
+                compress_report(source, output)
+            except FileExistsError:
+                return None
+            return source
+
+        with patch("archive.os.link", together), ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(publish, (self.raw, other)))
+        winner, = [path for path in results if path is not None]
+        self.assertEqual(gzip.decompress(output.read_bytes()), winner.read_bytes())
+        self.assertEqual(set(self.root.iterdir()), {self.raw, other, output})
+        print("same_name=1 published, 1 conflict, winner intact")
