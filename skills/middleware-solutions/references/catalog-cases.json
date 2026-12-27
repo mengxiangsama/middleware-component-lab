@@ -22351,5 +22351,33 @@
       "labs/openpyxl-shipment-merged-waybill/import_rows.py",
       "labs/openpyxl-shipment-merged-waybill/verify_visibility.py"
     ]
+  },
+  {
+    "question": "门店接单上限刷新线程卡住但连接正常，还能一直按旧值放行吗？",
+    "index_cues": [
+      "门店接单上限刷新线程卡住"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
+  },
+  {
+    "question": "门店限单配置读完很久才发布，怎么避免旧值续期？",
+    "index_cues": [
+      "门店限单配置读完很久才发布"
+    ],
+    "scenarios": [
+      "store-order-limit-reload"
+    ],
+    "evidence": [
+      "labs/zookeeper-order-limit-watch/README.md",
+      "labs/zookeeper-order-limit-watch/LimitWorker.java",
+      "labs/zookeeper-order-limit-watch/Reconnect.java"
+    ]
   }
 ]

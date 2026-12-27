@@ -129,7 +129,7 @@ null paused, missing revision not recreated
 1. 每家门店一份判定状态。由生命周期管理代码调用 `connect` 并负责关闭返回的客户端。首次连接、`Disconnected` 和 `SyncConnected` 都不直接放行。短时断连留给原客户端重连。确认 `Expired` 后丢弃旧客户端，建新会话。鉴权失败先核查权限。
 2. Watch 回调只清空上限、作废旧读并唤醒刷新线程。由一个刷新循环用 `awaitChangeOrSweep` 等通知或超时，只有正常连接时才调用 `read().publish()`。读取沿用 [LimitEditor.observe](LimitEditor.java)，同时检查两节点的内容、最后修改事务并重新安装 Watch。网络读取不持有判定锁。
 3. 每次读取领取本地序号。配置通知、会话变化、新读取或成功发布都会使旧序号失效。晚到结果返回 `false`，即使重新连上也不能复活旧值。旧客户端回调还要匹配本地会话代次。这里的序号只在本进程有效。
-4. 每次接单前调用 `accepts(quantity)`。无配置、错配、值非法、读异常和合法上限 0 都不放行。遇到旧结果或暂时缺失时有界重试并保留定时补读，持续错配需要核查写入口。只有确认是全新门店才由管理端初始化。已经存在的店缺少管理节点，禁止自动重建。
+4. 每次接单前调用 `accepts(quantity)`。构造时还需传入[快照有效期](#snapshot-age)。无配置、错配、值非法、读异常和合法上限 0 都不放行。遇到旧结果或暂时缺失时有界重试并保留定时补读，持续错配需要核查写入口。只有确认是全新门店才由管理端初始化。已经存在的店缺少管理节点，禁止自动重建。
 5. 若接单判定与落单之间不允许规则变化，必须在业务写入端再次校验。网络物理断开到客户端处理事件存在间隔，本例不撤销已获准的在途请求。需要限定最长陈旧时间时还须另设新鲜度检查。
 
 ### 复现与验收
@@ -214,3 +214,29 @@ rewritten receipt UNKNOWN; current unchanged
 **2026-12-22 实测**　macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7。使用官方发行包，命令结束清理临时目录。单节点有序重启，未验证掉电、集群切主、跨机回档、真实权限和订单写入。受信回执与配置须属于同一数据历史。删除后伪造同内容节点或整库回退无法由版本检查排除。每次成功提交会增加一个节点，适合低频管理变更。生产需先定义保留期、归档和过期请求处置，不能直接用作无限增长的审计库。
 
 官方参考包括 [ZooKeeper 原子性和版本](https://zookeeper.apache.org/doc/r3.9.7/zookeeperProgrammers.html)、[multi 与 getData](https://zookeeper.apache.org/doc/r3.9.7/apidocs/zookeeper-server/org/apache/zookeeper/ZooKeeper.html)、[连接丢失后的请求识别](https://zookeeper.apache.org/doc/r3.9.7/recipes.html)及[快照与事务日志](https://zookeeper.apache.org/doc/r3.9.7/zookeeperAdmin.html)。
+
+<a id="snapshot-age"></a>
+
+## 连接正常但门店长时间没补读，如何让旧配置自行失效？
+
+[门店接单入口](../../docs/scenarios/store-order-limit-reload.md#snapshot-age)若要求定期确认配置，给每个进程的 [LimitWorker](LimitWorker.java) 传入最大有效毫秒数。只依赖 Watch 可以减少周期性读取，但不能发现刷新循环停滞。时限越短，短暂抖动导致拒单的概率越高。
+
+1. 用 new LimitWorker(path, maxAgeMillis) 创建，按上节连接并串行刷新。read 在调用 ZooKeeper 前记录 System.nanoTime()，不跨进程比较时间。
+2. publish 同时核对读取序号、连接状态和耗时。过期结果返回 false，不能用它重新计时。每次 accepts 也独立检查，年龄达到上限后连一单都不接。
+3. 定时补读和通知共用一次校验逻辑，失败时限制重试并告警。重新读回有效值才恢复。接单判定本身不写库，无需反向扣减。已经放行的订单仍需业务层处理。
+
+准备 JDK 21、curl 和 tar，在仓库根执行。脚本校验官方发行包并启动单节点回环实例，可通过 ZOOKEEPER_ARCHIVE 指向已下载的归档。
+
+~~~sh
+sh labs/zookeeper-order-limit-watch/verify.sh --reconnect
+~~~
+
+[Reconnect](Reconnect.java) 使用两个独立会话。测试用有效期 2000 毫秒，两端先允许 4，保持节点不变并等待 2100 毫秒，只给第二个客户端重新读回。第一端状态仍为 SyncConnected，却已拒绝 1 和 3，手中未发布的旧读也被拒绝。再将上限改为 1，两端重读后都接 1、拒 2。其余会话回归用 30000 毫秒。两组参数仅为实验值。
+
+2026-12-27，macOS 26.5 arm64、Corretto 21.0.5、ZooKeeper 3.9.7，两次输出均包含
+
+    age: connected stalled=paused refreshed=4 late=false both=1
+
+仅限制本进程从发起读取起的使用时间，不能证明服务器返回了全局最新值。未验证系统休眠、跨主机、订单事务和生产调度。
+
+[ZooKeeper Watch 文档](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-docs/src/main/resources/markdown/zookeeperProgrammers.md) · [客户端实现](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-server/src/main/java/org/apache/zookeeper/ZooKeeper.java) · [官方 Watch 测试](https://raw.githubusercontent.com/apache/zookeeper/release-3.9.7/zookeeper-server/src/test/java/org/apache/zookeeper/test/WatcherTest.java)

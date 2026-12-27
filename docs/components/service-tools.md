@@ -67,7 +67,7 @@ ZooKeeper 让分布式应用用带路径的 znode 保存小型协调数据。节
 
 **原生一次性 Watch**：运行 [ZooKeeper 门店接单上限](../../labs/zookeeper-order-limit-watch/README.md)，观察重新注册前的多次修改，以及用当前节点快照恢复。 [配置被删除后同名重建](../scenarios/store-order-limit-reload.md) 时，缺失或非法暂停，验证新值后恢复。若两个版本 0 导致旧页面覆盖新值，对照[管理版本与 multi 写入](../scenarios/store-order-limit-reload.md#stale-edit)。
 
-[门店断线期间调低接单上限](../scenarios/store-order-limit-reload.md#worker-session)时，恢复连接仍需核对当前值。见[短断、会话过期与无通知补读](../../labs/zookeeper-order-limit-watch/README.md#worker-session)。
+[门店断线期间调低接单上限](../scenarios/store-order-limit-reload.md#worker-session)时，恢复连接仍需核对当前值。连接正常但刷新停滞时，按[本地快照有效期](../scenarios/store-order-limit-reload.md#snapshot-age)暂停接单。见[短断、会话过期与无通知补读](../../labs/zookeeper-order-limit-watch/README.md#worker-session)。
 
 运营保存配置后断线，用[门店上限写回执](../scenarios/store-order-limit-reload.md#write-receipt)查原请求，另读当前值。见[原子写入、丢响应与重启实测](../../labs/zookeeper-order-limit-watch/README.md#write-receipt)。
 

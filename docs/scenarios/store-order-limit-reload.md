@@ -59,3 +59,13 @@ JDK 21，仓库根运行 `sh labs/zookeeper-order-limit-watch/verify.sh --write-
 - [接单判定与读结果失效](../../labs/zookeeper-order-limit-watch/LimitWorker.java) · [真实会话、补读与断言](../../labs/zookeeper-order-limit-watch/Reconnect.java) · [运行与结果](../../labs/zookeeper-order-limit-watch/README.md#worker-session)。准备 JDK 21，在仓库根执行 `sh labs/zookeeper-order-limit-watch/verify.sh --reconnect`。
 - 2026-12-22 在 macOS 26.5 arm64、Corretto 21.0.5 和 ZooKeeper 3.9.7 单节点实测。短断后读到 1 才接 1 单，迟到的 4 被拒。长断后服务端临时节点消失，原会话收到 `Expired`，新会话核对后接 2、拒 3。另验新店尚无管理节点时，靠超时补读发现已初始化的配置。
 - 回调尚未送达时仍可能用到旧值。示例不保证断网瞬间全店停接，不撤销在途订单，也未验证集群切主、真实落单或累计额度扣减。后台重试和人工核查不能自动重建丢失的管理版本。
+
+<a id="snapshot-age"></a>
+
+## 门店刷新线程卡住，ZooKeeper 还连着，旧上限能用多久？
+
+**按业务允许的最大核验间隔停接。** 若门店宁可暂时拒单，也不能无限期沿用旧配置，在 [LimitWorker](../../labs/zookeeper-order-limit-watch/LimitWorker.java) 创建时传入正毫秒数。每次判定都检查快照年龄，超时直接拒绝。不要只靠刷新线程自己发起停接，它也可能卡住。
+
+从发起成对读开始计时，网络等待和排队发布都占用有效期。超期结果不能延长旧上限。定期补读要早于到期，留出重试时间。恢复后重新核对两条记录再放行。断线仍按[会话恢复](#worker-session)立即作废缓存。若业务要求降额后绝不再按旧值写订单，需在权威写入点核验版本，单靠本地时限无法保证。
+
+[双会话用例](../../labs/zookeeper-order-limit-watch/Reconnect.java) · [运行和证据](../../labs/zookeeper-order-limit-watch/README.md#snapshot-age)。2026-12-27，ZooKeeper 3.9.7、JDK 21，两个客户端都曾核验上限 4。停止补读的客户端仍连接但拒单，另一端重读后允许 4。降额并重新核验后两端只允许 1。单机实测，未验证跨机同步停接、集群切主或订单提交。

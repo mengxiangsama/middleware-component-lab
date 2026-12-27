@@ -84,7 +84,7 @@ final class Reconnect {
         try (var writer = Verify.connect(port)) {
             new LimitEditor(writer, PATH, ZooDefs.Ids.OPEN_ACL_UNSAFE).provision(4);
         }
-        var worker = new LimitWorker(PATH);
+        var worker = new LimitWorker(PATH, 30_000);
         try (var client = worker.connect(address, TIMEOUT)) {
             connected(worker);
             client.create(LIVE, Verify.bytes("live"), ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL);
@@ -150,13 +150,49 @@ final class Reconnect {
         }
         try (var operator = Verify.connect(port)) {
             sweep(operator, address);
+            stalledRefresh(operator, address);
+        }
+    }
+
+    private static void stalledRefresh(ZooKeeper operator, String address) throws Exception {
+        String path = "/limit-age";
+        var editor = new LimitEditor(operator, path, ZooDefs.Ids.OPEN_ACL_UNSAFE);
+        editor.provision(4);
+        var stalled = new LimitWorker(path, 2_000);
+        var other = new LimitWorker(path, 2_000);
+        try (var a = stalled.connect(address, TIMEOUT); var b = other.connect(address, TIMEOUT)) {
+            connected(stalled);
+            connected(other);
+            Verify.equal(a.getSessionId() != b.getSessionId(), true);
+            refresh(stalled);
+            refresh(other);
+            var held = stalled.read();
+            Verify.equal(stalled.accepts(4), true);
+            Verify.equal(other.accepts(4), true);
+            // No node changes, no disconnect. Only one worker renews its snapshot.
+            Thread.sleep(2100);
+            refresh(other);
+            Verify.equal(stalled.state(), KeeperState.SyncConnected);
+            paused(stalled);
+            Verify.equal(other.accepts(4), true);
+            Verify.equal(held.publish(), false);
+            paused(stalled);
+            editor.change(editor.open().base(), 1);
+            await("other worker invalidated", () -> !other.accepts(1));
+            refresh(stalled);
+            refresh(other);
+            for (var worker : new LimitWorker[]{stalled, other}) {
+                Verify.equal(worker.accepts(1), true);
+                Verify.equal(worker.accepts(2), false);
+            }
+            System.out.println("age: connected stalled=paused refreshed=4 late=false both=1");
         }
     }
 
     private static void sweep(ZooKeeper operator, String address) throws Exception {
         String path = "/new-store";
         var editor = new LimitEditor(operator, path, ZooDefs.Ids.OPEN_ACL_UNSAFE);
-        var worker = new LimitWorker(path);
+        var worker = new LimitWorker(path, 30_000);
         try (var client = worker.connect(address, TIMEOUT)) {
             connected(worker);
             var timerMisses = new AtomicInteger();
