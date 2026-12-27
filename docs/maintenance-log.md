@@ -9267,3 +9267,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、HTTPX 0.28.1、httpcore 1.0.9。三次回环 HTTP 验证七类异常拒绝、重试五票、原超时回归。未接生产清单服务或对象存储。
 - Skill 格式和链接、75 场景及 2050 条标注用例通过。演练局部应答与等长改价，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程及回环服务已退出，临时文件、隔离依赖和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-28 03:30（北京时间，Mac）· 库存看板换库异常
+
+- 旧版取首行，会把文本直接返回给看板。新增[余额核验](scenarios/stock-display-out-of-order.md#stock-row)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e84a44a202b4240a02c449b040fff0858942c8dc) · [命令和输出](../labs/sqlite-inventory-cache-data-version/README.md#stock-row)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。三次切库验证文字、小数、空值和重复余额均被拒绝，切回后恢复 0、9、4。导出游标和版本回归通过。未测多发布者或界面告警。
+- Skill 格式、链接、75 场景及 2052 条标注用例通过。演练异常数量与重复余额，抽查发货下载和同日退款。未安装或调用客户端。
+- 进程已退出，临时数据库、符号链接及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
