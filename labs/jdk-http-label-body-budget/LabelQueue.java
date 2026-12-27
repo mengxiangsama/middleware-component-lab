@@ -86,10 +86,11 @@ final class LabelQueue {
         void verify(Issue issue, byte[] bytes) throws IOException;
     }
 
+    private static final ContentCheck DIGEST_ONLY = (issue, bytes) -> {};
     private final ContentCheck contentCheck;
 
     // Original text-only contract relies on the independent issue digest.
-    LabelQueue(String url) { this(url, (issue, bytes) -> {}); }
+    LabelQueue(String url) { this(url, DIGEST_ONLY); }
 
     LabelQueue(String url, ContentCheck contentCheck) {
         this.url = url;
@@ -138,11 +139,36 @@ final class LabelQueue {
     // Only the first successful commit returns bytes. Replays return the recorded owner only.
     Handoff claim(Issue expected, Ticket ticket) throws SQLException {
         Objects.requireNonNull(ticket);
+        if (contentCheck == DIGEST_ONLY) return grant(expected, ticket, null);
+
+        // Do not trust pre-upgrade READY rows. Release the lock before rendering.
+        record Preview(Handoff stopped, byte[] payload) {}
+        Preview snapshot = withIssue(expected.parcel(), (c, current) -> {
+            if (!expected.equals(current))
+                return new Preview(new Handoff(Decision.STALE, null, null), null);
+            Entry row = readEntry(c, current);
+            if (row == null) return new Preview(new Handoff(Decision.EMPTY, null, null), null);
+            if (row.owner() != null)
+                return new Preview(new Handoff(Decision.TAKEN, row.owner(), null), null);
+            return new Preview(null, row.payload());
+        });
+        if (snapshot.stopped() != null) return snapshot.stopped();
+        try {
+            contentCheck.verify(expected, snapshot.payload().clone());
+        } catch (IOException invalid) {
+            throw new SQLException("review stored label before handoff", invalid);
+        }
+        return grant(expected, ticket, snapshot.payload());
+    }
+
+    private Handoff grant(Issue expected, Ticket ticket, byte[] verified) throws SQLException {
         return withIssue(expected.parcel(), (c, current) -> {
             if (!expected.equals(current)) return new Handoff(Decision.STALE, null, null);
             Entry row = readEntry(c, current);
             if (row == null) return new Handoff(Decision.EMPTY, null, null);
             if (row.owner() != null) return new Handoff(Decision.TAKEN, row.owner(), null);
+            if (verified != null && !Arrays.equals(verified, row.payload()))
+                throw new SQLException("label changed during verification");
             try (var st = c.prepareStatement("""
                     UPDATE spool SET state='CLAIMED', station=?, request_id=?
                     WHERE parcel=? AND rev=? AND state='READY'

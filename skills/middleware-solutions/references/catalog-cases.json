@@ -22099,5 +22099,33 @@
       "labs/jdk-http-label-body-budget/LabelQr.java",
       "labs/jdk-http-label-body-budget/VerifyQrQueue.java"
     ]
+  },
+  {
+    "question": "面单启用验码前的待打印旧任务怎么领才安全？",
+    "index_cues": [
+      "面单启用验码前的待打印旧任务"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java",
+      "labs/jdk-http-label-body-budget/VerifyQrQueue.java"
+    ]
+  },
+  {
+    "question": "工位验完二维码还没领取就换版，旧票会交付吗？",
+    "index_cues": [
+      "工位验完二维码还没领取就换版"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQueue.java",
+      "labs/jdk-http-label-body-budget/VerifyQrQueue.java"
+    ]
   }
 ]

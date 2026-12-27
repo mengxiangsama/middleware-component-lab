@@ -69,5 +69,65 @@ final class VerifyQrQueue {
             check(!rows.next());
         }
         System.out.println("HTTP PDF: wrong-QR=EMPTY late=STALE current=QUEUED retry=REPLAY reopen=1 READY v4");
+        legacy(url, queue, fourth, good);
+    }
+
+    private static void legacy(String url, LabelQueue queue, LabelQueue.Issue fourth, byte[] good)
+            throws Exception {
+        var ticket = new LabelQueue.Ticket("desk-A", "request-4");
+        var fifth = VerifyQueue.issue(5, good); // same file digest, QR still says revision 4
+        var checked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var paused = new LabelQueue(url, (issue, body) -> {
+            verifyCode(issue, body);
+            checked.countDown();
+            try {
+                if (!release.await(10, TimeUnit.SECONDS)) throw new IOException("release timeout");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException(e);
+            }
+        });
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            var handoff = worker.submit(() -> paused.claim(fourth, ticket));
+            try {
+                check(checked.await(5, TimeUnit.SECONDS));
+                queue.publish(fifth);
+            } finally {
+                release.countDown();
+            }
+            var stale = handoff.get(5, TimeUnit.SECONDS);
+            check(stale.decision() == LabelQueue.Decision.STALE && stale.payload() == null);
+        }
+
+        // Reproduce a legacy writer that validated bytes but not the rendered QR.
+        var corrected = VerifyQr.label(1, "LABEL:P7:000031:6");
+        var sixth = VerifyQueue.issue(6, corrected);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/legacy", x -> VerifyQueue.reply(x, 200, good, null));
+        var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/legacy");
+        server.createContext("/corrected", x -> VerifyQueue.reply(x, 200, corrected, null));
+        server.start();
+        try (var http = HttpClient.newHttpClient()) {
+            check(new LabelQueue(url).fetch(http, uri, fifth, VerifyQueue.NORMAL) == LabelQueue.Result.QUEUED);
+            try {
+                queue.claim(fifth, new LabelQueue.Ticket("desk-A", "request-5"));
+                throw new AssertionError("legacy wrong QR delivered");
+            } catch (java.sql.SQLException failure) {
+                check(failure.getCause() instanceof IOException cause && "QR WRONG_ISSUE".equals(cause.getMessage()));
+            }
+            check(queue.lookup(fifth) == LabelQueue.Result.REPLAY);
+            queue.publish(sixth);
+            check(queue.fetch(http, uri.resolve("/corrected"), sixth, VerifyQueue.NORMAL) == LabelQueue.Result.QUEUED);
+        } finally {
+            server.stop(0);
+        }
+        var owner = new LabelQueue.Ticket("desk-B", "request-6");
+        var first = queue.claim(sixth, owner);
+        var replay = queue.claim(sixth, owner);
+        check(first.decision() == LabelQueue.Decision.GRANTED && Arrays.equals(first.payload(), corrected));
+        check(replay.decision() == LabelQueue.Decision.TAKEN && replay.payload() == null);
+        check(owner.equals(replay.owner()));
+        System.out.println("claim: replaced-after-check=STALE legacy-wrong-QR=blocked reissued=GRANTED retry=TAKEN bytes=0");
     }
 }

@@ -70,6 +70,16 @@ JDK 21、H2 2.4.240，在仓库根运行 `sh labs/jdk-http-label-body-budget/ver
 
 **同时核对文件、码和当前签发。** 若签发时就排错了版，文件摘要匹配仍会下载到错码。对于有可信签发清单、单码且不超过 4096 字节的固定 PDF，在 [LabelQueue.fetch](../../labs/jdk-http-label-body-budget/LabelQueue.java) 核对完整字节后调用 [LabelQr.check](../../labs/jdk-http-label-body-budget/LabelQr.java)，再锁包裹检查版本。验码消耗 CPU，放在持锁前。只需核对已有文件时用[独立验码](#qr)。
 
-错码停报该票并核实签发，旧版迟到改查当前版本。提交结果不明先查原包裹和版本，重复下载同一正确票只保留一行。READY 仅表示待打印，设备领取另见[工位互斥](#claim)。
+错码停报该票并核实签发，旧版迟到改查当前版本。提交结果不明先查原包裹和版本，重复下载同一正确票只保留一行。READY 仅表示待打印，小 PDF 领取另见[存量复验](#qr-claim)，基础竞争见[工位互斥](#claim)。
 
 从根运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[回环联调](../../labs/jdk-http-label-body-budget/VerifyQrQueue.java) · [命令和证据](../../labs/jdk-http-label-body-budget/README.md#qr-queue)。2026-12-27，OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3、H2 2.4.240。错码和迟到版零入队，重开文件库仅见第 4 版。未接承运商或真实打印机。
+
+<a id="qr-claim"></a>
+
+## 开启面单验码前已有待打印任务，怎样避免交出旧错票？
+
+**给所有 PDF 领取入口也配置验码。** 只改下载入口，存量 READY 仍可能包含摘要正确、码却印错的文件。单页单码且不超过 4096 字节时，用 [claim](../../labs/jdk-http-label-body-budget/LabelQueue.java) 读取待领副本，锁外验码，再锁包裹复核版本、领取状态和字节。多一次短事务和渲染，换版无需等验码结束。不能统一升级工位时先暂停领票，隔离存量核查。
+
+验码失败不交付，保留 READY 供核查。确认模板错误时重新签发，勿反复派发同一任务。换版先完成则返回 STALE，其他工位已领取则只返回归属。已提交却未收到文件时先查原作业，不能据此自动重打。
+
+运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[存量与换版测试](../../labs/jdk-http-label-body-budget/VerifyQrQueue.java) · [配置和输出](../../labs/jdk-http-label-body-budget/README.md#qr-claim)。2026-12-27，OpenJDK 25、H2 2.4.240、PDFBox 3.0.5、ZXing 3.5.3。已验单机领取，未验实际打印。

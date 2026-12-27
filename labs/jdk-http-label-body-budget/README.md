@@ -176,7 +176,7 @@ PDF 144dpi: match=2 wrong-issue=3 blank=blocked two-codes=blocked two-pages=bloc
 
 ## 如何让完整但印错码的 PDF 在入队前停下？
 
-[面单下载](../../docs/scenarios/shipment-label-download.md#qr-queue)的签发清单来自独立记录。若业务要求核对纸面二维码，在所有 PDF 写入入口使用 [VerifyQrQueue](VerifyQrQueue.java) 中的 `new LabelQueue(url, VerifyQrQueue::verifyCode)`。默认单参数构造仅沿用文本路径的摘要校验，不能混用。旧队列中已有的记录不会自动补验。
+[面单下载](../../docs/scenarios/shipment-label-download.md#qr-queue)的签发清单来自独立记录。若业务要求核对纸面二维码，在所有 PDF 写入入口使用 [VerifyQrQueue](VerifyQrQueue.java) 中的 `new LabelQueue(url, VerifyQrQueue::verifyCode)`。默认单参数构造仅沿用文本路径的摘要校验，不能混用。下载入口不会补验已存在的记录，参见[领取前复验](#qr-claim)。
 
 1. 复用 [分块响应](VerifyQueue.java)，JDK HttpClient 按 4096 字节硬上限接收无内容编码的正文。此上限比单独验码严格。不要仅扩大代码常量，[表结构](schema.sql)也限制长度。
 2. [fetch](LabelQueue.java) 先检查状态、长度和摘要，再将副本交给 PDFBox 和 ZXing。非 MATCH 或解析异常停止，不写 READY。原字节留给入队使用。下载时限不包含渲染与数据库等待，生产还需独立限制这些步骤。
@@ -195,6 +195,26 @@ sh labs/jdk-http-label-body-budget/verify.sh --claim
 HTTP PDF: wrong-QR=EMPTY late=STALE current=QUEUED retry=REPLAY reopen=1 READY v4
 ```
 
-第 2 版的摘要对应收到的文件，码却是第 1 版。第 3 版发出首字节后发布同号第 4 版，再放行其余字节。两次拒绝后表为空。第 4 版下载两次，关闭重开后通过 `SELECT parcel,rev,state,payload FROM spool` 核对唯一行 P7、4、READY 以及完整字节。合成单页、单 JVM 文件库，未验 PDF 作业领取、出纸或多机部署。
+第 2 版的摘要对应收到的文件，码却是第 1 版。第 3 版发出首字节后发布同号第 4 版，再放行其余字节。两次拒绝后表为空。第 4 版下载两次，关闭重开后通过 `SELECT parcel,rev,state,payload FROM spool` 核对唯一行 P7、4、READY 以及完整字节。合成单页、单 JVM 文件库，该入队步骤未验领取、出纸或多机部署。
 
 [H2 锁定读取源码](https://raw.githubusercontent.com/h2database/h2database/version-2.4.240/h2/src/main/org/h2/command/query/Select.java)
+
+<a id="qr-claim"></a>
+
+## 怎样拦住旧入口写入的错码面单？
+
+[存量面单](../../docs/scenarios/shipment-label-download.md#qr-claim)需要在交付前再次核对。沿用上节依赖，下载与领取都使用 `new LabelQueue(url, VerifyQrQueue::verifyCode)`。单参数构造保留给原文本示例，它只核对摘要，不提供二维码检查。测试刻意用它写入一份旧数据。
+
+1. [claim](LabelQueue.java) 首次锁包裹读取当前 READY 正文，提交读取事务后再渲染副本。非当前签发、无记录、已有领取人直接返回，不向调用方暴露正文。
+2. 验码异常不改领取状态。检查异常原因，错码转人工且暂停该票自动重试，不能把所有 SQLException 都当作锁冲突。示例没有自动隔离调度器。
+3. 通过后再次锁定，核对签发、状态和完整字节，提交领取后才返回正文。同一工位重试也只得归属。真实打印结果仍需另查。
+
+仓库根运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[legacy](VerifyQrQueue.java) 在第 4 版验码后阻塞工作线程，另一连接发布第 5 版。旧领取恢复后无正文。随后让旧入口把印着第 4 版的文件按第 5 版登记，摘要匹配，领取验码失败且任务仍待领。发布第 6 版后重新下载，首次领取字节与签发文件相同，重试无正文。
+
+2026-12-27，macOS 26.5 arm64、OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3、H2 2.4.240。两次独立运行末行一致。
+
+```text
+claim: replaced-after-check=STALE legacy-wrong-QR=blocked reissued=GRANTED retry=TAKEN bytes=0
+```
+
+另用 `sh labs/jdk-http-label-body-budget/verify.sh --claim` 回归文本工位竞争与提交前后退出。未验证 PDF 渲染进程崩溃、真实设备或跨机恢复。
