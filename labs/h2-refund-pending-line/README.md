@@ -618,3 +618,29 @@ PASS clean query=[r2] paid=800 C2-held=200 replay=0
 ```
 
 错误副本同步改掉 B 的状态和占位后，单验身份会放行空名单。新检查拒绝且明细未变。干净副本入账后，旧快照被拒，更新的合成快照通过，C2 仍冻结 200 分。另跑 `--batch`、`--split`、`--split-crash` 通过。未联调真实审批、迁移平台或渠道。
+
+<a id="receipt-padding"></a>
+## 零分退件的验收单号带空格，为什么唯一约束没有挡住？
+
+[部分退款](../../docs/scenarios/partial-refund-budget.md#receipt-padding)中，tiny/A 已凭 receipt-A 确认两件。旧版给另一行 declined/A 提交同号加尾空格，H2 VARCHAR 存下不同值，第二次验收竟然成功。此例约定验收单号在本库内独占且首尾不允许空白。
+
+在 [Verify.java](Verify.java) 的 ReturnEvidence 构造时检查首尾码点，按 Character.isWhitespace 或 isSpaceChar 拒绝，保留内部字符和大小写。不要静默修剪后自动通过。输入错误先核对来源，暂留 AWAITING_RETURN。精确复用由 UNIQUE 拦截，遇到 23505 回查原归属，不能换号绕过。同一申请相同决定与凭据重放不再计件，冲突转人工。历史数据若已有多种写法，先按仓储原单核账，避免直接合并。
+
+按文首依赖运行[切换申请与重开核账](ZeroCash.java)及相关回归：
+
+~~~sh
+sh labs/h2-refund-pending-line/verify.sh --zero-cash
+sh labs/h2-refund-pending-line/verify.sh
+sh labs/h2-refund-pending-line/verify.sh --shared-payment
+~~~
+
+2026-12-28，macOS 26.5 arm64、Corretto 21.0.5、H2 2.3.232。零分用例三次均有以下输出：
+
+~~~text
+PASS 4 padded receipts refused, declined/A still awaiting return, credited=0
+PASS reused receipt 23505, rejection changed no totals, B=0 and C=1 cent
+~~~
+
+前空格、尾空格、前制表符、尾不换行空格分别被拒绝。另一连接核对原凭据未变，新申请仍待验且累计 0 件 0 分。随后按独立拒收凭据结案，重开核账两行各 3 件 1 分，未决现金为零。基线和共享付款预算回归通过。真实本地 JDBC 事务，仓储验收及渠道结果由测试提供。未验证外部验真、跨库竞争或绕过 Java 直接写表。
+
+[H2 VARCHAR 源码](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/main/org/h2/value/ValueVarchar.java) · [官方 SQL 测试](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/test/org/h2/test/scripts/datatypes/varchar.sql) · [JDK 21 字符判断](https://raw.githubusercontent.com/openjdk/jdk21u/master/src/java.base/share/classes/java/lang/Character.java)

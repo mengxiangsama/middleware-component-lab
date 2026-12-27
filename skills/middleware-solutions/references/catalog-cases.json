@@ -22719,5 +22719,33 @@
       "labs/sqlite-inventory-cache-data-version/verify.py",
       "labs/sqlite-inventory-cache-data-version/verify_replace.py"
     ]
+  },
+  {
+    "question": "零分退件验收单号末尾多空格能重复记件吗？",
+    "index_cues": [
+      "零分退件验收单号末尾多空格"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java",
+      "labs/h2-refund-pending-line/ZeroCash.java"
+    ]
+  },
+  {
+    "question": "同一仓储回执换个退款申请又计入退件，怎么防重？",
+    "index_cues": [
+      "同一仓储回执换个退款申请又计入退件"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java",
+      "labs/h2-refund-pending-line/ZeroCash.java"
+    ]
   }
 ]

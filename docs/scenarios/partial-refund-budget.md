@@ -231,3 +231,12 @@ MySQL 默认按时间窗口会把同毫秒两条都计入第一行；先翻页�
 先暂停结案。若迁移把 B 的未决记录改成失败并清空行占位，[原申请核对](#split-identity)仍能通过。停写迁移时，在恢复查单调度前用 [inspectCutover](../../labs/h2-refund-pending-line/BatchRefund.java) 对照独立保存的同一时点全批状态，再筛未决。正常重启且原库可信时直接[按批找回](#h2-split-crash)，不用维护额外快照。在线迁移有并发更新时不能照搬停写验收。
 
 2026-12-25，OpenJDK 25、H2 2.3.232 文件库。错误副本返回空待查名单，新增检查将其拦下。干净副本只查 r2，重复合成回执未多记账。快照只证明两端记录相符，不能证明真实渠道结果。[命令与恢复边界](../../labs/h2-refund-pending-line/README.md#split-cutover) · [文件库用例](../../labs/h2-refund-pending-line/VerifyIdentity.java)
+
+<a id="receipt-padding"></a>
+## 零分退件换个申请，验收单号多一个空格就能再次记件？
+
+当仓储约定一张验收单只对应一次处理，且编号不允许首尾空白时，在构造 ReturnEvidence 时拒绝首尾空白。保留库内唯一约束，防止不同申请抢用同一规范编号。同一申请按原结果重放。输入有误就维持待验，核对仓储原单后重试，禁止直接补记已退件数。
+
+若一单可验收多笔申请，应由仓储提供稳定的验收明细标识并核对分配件数。若空格本身有意义，按上游编号契约比对。以上两种情况未在此例验证。
+
+[入口](../../labs/h2-refund-pending-line/Verify.java) · [跨申请测试](../../labs/h2-refund-pending-line/ZeroCash.java) · [命令与 H2 2.3.232 实测](../../labs/h2-refund-pending-line/README.md#receipt-padding)

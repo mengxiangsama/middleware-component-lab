@@ -127,6 +127,14 @@ final class ZeroCash extends Verify {
 
     static void rejection(Connection db, Connection other) throws SQLException {
         equal(reserve(db, "declined", "A", 2), WAIT);
+        for (String padded : List.of("receipt-A ", " receipt-A", "\treceipt-A", "receipt-A\u00a0")) {
+            reject("padded return reference",
+                    () -> decideReturn(db, "declined", "A", accepted("declined", padded)));
+            equal(line(other, "declined", false), HELD);
+            equal(attempt(other, "declined", "A"), WAIT);
+            equal(reference(other, "tiny", "A"), FIRST.reference());
+        }
+        System.out.println("PASS 4 padded receipts refused, declined/A still awaiting return, credited=0");
         sqlFailure("23505", () -> decideReturn(db, "declined", "A", accepted("declined", FIRST.reference())));
         equal(line(other, "declined", false), HELD);
         equal(attempt(other, "declined", "A"), WAIT);

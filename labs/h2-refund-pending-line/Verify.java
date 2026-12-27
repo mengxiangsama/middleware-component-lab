@@ -12,6 +12,12 @@ class Verify {
             if(lineId==null || lineId.isBlank() || requestId==null || requestId.isBlank() ||
                units<1 || reference==null || reference.isBlank() || decision==null)
                 throw new IllegalArgumentException("incomplete return evidence");
+            // Warehouse references have no boundary whitespace. Never silently rewrite an ID.
+            int first = reference.codePointAt(0);
+            int last = reference.codePointBefore(reference.length());
+            if (Character.isWhitespace(first) || Character.isSpaceChar(first)
+                    || Character.isWhitespace(last) || Character.isSpaceChar(last))
+                throw new IllegalArgumentException("padded return reference");
         }
     }
     record Line(int totalUnits,int paidCents,int refundedUnits,int refundedCents,String pending) {}
