@@ -9176,3 +9176,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。两轮 XLSX 序列化重读，列表、动态条件、表格筛选和筛选模式均拒收，清除后重复解析均为三行四件。隐藏检查和原六项回归通过。未测 Excel 实际渲染、重算或写库。
 - Skill 格式和链接、74 场景及 2024 条标注用例通过。演练未隐藏仍有筛选和表格匹配少一件，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程退出，内存文件释放，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 19:00（北京时间，Mac）· 合并运单下行仍存另一票
+
+- 旧版把 A3 当作空格，放行了残留另一运单的表。新增[合并区值检查](scenarios/shipment-file-import.md#merge-content)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1c2b4dd45d0072385792172f2058ab39fc6d18b9) · [命令和输出](../labs/openpyxl-shipment-merged-waybill/README.md#merge-content)
+- macOS 26.5 arm64、Python 3.13.7、openpyxl 3.1.5。同一 XLSX 的 A3 普通模式为 None，只读为 000099。两轮均拒收异号、公式、同号和数字零，清除后重交为三行四件。隐藏、筛选和原六项回归通过。未测真实供应商文件、Excel 界面或写库。
+- Skill 格式和链接、74 场景及 2026 条标注用例通过。演练合并区下行异号和公式，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，内存文件释放，隔离依赖和临时目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
