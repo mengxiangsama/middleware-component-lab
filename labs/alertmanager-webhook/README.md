@@ -270,3 +270,27 @@ python3 -B labs/alertmanager-webhook/verify_watchdog.py --instance-identity
 3. 示例的回环进程模拟同一个地址先报 503，再返回 B 的 200。核对真实 Alertmanager 发来 `resolved` 但工单仍开。重开同一 SQLite 库并把新工单配置改成 B 后，缺身份和 B 的 200 都不能关闭已绑定 A 的旧单；只有返回 A 的 200 才关闭一次。再次报 503 时，新工单绑定 B。
 
 2026-12-23，OpenAI 托管 Linux x86_64，Python 3.12.16、SQLite 3.55.0、Prometheus 3.16.0、Alertmanager 0.35.0。只有合成目标和单实例闭环。示例头 `X-Lab-Instance-UID` 只用于模拟，不是身份验证，生产不能信任任意上游或代理注入的响应头。生产需从可信的实例管理系统提前绑定生命周期标识，确保按受信通道观测并处理迟到告警、同址切换、真实退役、多 Worker 与无绑定旧单；这些不在本轮实测范围。参考 [Prometheus 实例与 up](https://prometheus.io/docs/concepts/jobs_instances/) 和 [Alertmanager Webhook](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)。
+
+<a id="probe-lock"></a>
+
+## 订单监控工单写入排队，怎样防止过期的 200 被采信？
+
+[订单监控场景](../../docs/scenarios/order-service-monitoring.md#probe-lock)用原工单上的实例身份和近期探测决定是否关单。示例有效期为四秒，SQLite 连接默认最多等锁五秒。旧逻辑在 UPDATE 之前计时，实际取写锁时可能已经过期。
+
+[处理器](watchdog_tickets.py)先拒绝明显无效的结果，再执行 BEGIN IMMEDIATE。取得写入资格后，按同一进程的单调时钟从探测开始重新计时。超过四秒直接退出事务，通过时才按工单号、开放状态和绑定身份更新。取锁本身超时会抛出数据库异常，调用方应退出事务后重新检查并在需要时发起新探测。
+
+从仓库根运行，仅需 Python 3.13 标准库。使用临时 SQLite 文件与回环随机端口，不需要运行监控服务。
+
+~~~sh
+python3 -B labs/alertmanager-webhook/verify_probe.py
+python3 -B -m unittest discover -s labs/alertmanager-webhook -p 'test*.py'
+~~~
+
+[验证脚本](verify_probe.py)构造告警回执并实际发起 HTTP 请求。取得 200 后另一连接占住写事务，目标改回 503 并再次请求核实。等待 4.15 秒确认关单仍未完成，再释放写锁。旧版 closed=True。2026-12-27，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4，最终两轮均得到
+
+    SQLite 3.50.4 first=200 now=503 age>4 closed=False
+    retry503=open wrongUID=open fresh200=closed repeat=ignored
+
+重新创建处理器后旧探测无效，错误身份不关单，新 200 关闭一次，重复回执不重开。另有 11 项本地回归通过。本次仅覆盖写锁等待后的更新判定，未验证提交阶段阻塞、长时间锁超时、并发新故障裁决、外部平台或监控全链路。四秒内目标也可能再次变化。
+
+[SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 实现](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/src/btree.c) · [Python 等锁参数](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst) · [官方事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py)

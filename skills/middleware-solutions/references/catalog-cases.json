@@ -22379,5 +22379,33 @@
       "labs/zookeeper-order-limit-watch/LimitWorker.java",
       "labs/zookeeper-order-limit-watch/Reconnect.java"
     ]
+  },
+  {
+    "question": "订单监控工单等写锁时探测过期，为什么服务又报503还关单？",
+    "index_cues": [
+      "订单监控工单等写锁时探测过期"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/watchdog_tickets.py",
+      "labs/alertmanager-webhook/verify_probe.py"
+    ]
+  },
+  {
+    "question": "订单服务恢复探测200排队太久还能关单吗？",
+    "index_cues": [
+      "订单服务恢复探测200排队太久"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/watchdog_tickets.py",
+      "labs/alertmanager-webhook/verify_probe.py"
+    ]
   }
 ]

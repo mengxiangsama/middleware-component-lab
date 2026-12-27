@@ -16,6 +16,8 @@ class Probe:
 
 
 class Tickets:
+    MAX_PROBE_AGE_SECONDS = 4
+
     def __init__(self, path, target, approved_uid=None):
         self.path, self.target = path, target
         self.approved_uid = approved_uid
@@ -65,10 +67,15 @@ class Tickets:
             return False
         if probe.instance_uid != observed_uid or (self.approved_uid is not None and observed_uid is None):
             return False
-        now = time.monotonic()
-        if status != 200 or not 0 <= now - probe.started <= 4:
+        if status != 200 or not 0 <= time.monotonic() - probe.started <= self.MAX_PROBE_AGE_SECONDS:
             return False
         with closing(sqlite3.connect(self.path)) as db, db:
+            # A different writer can hold SQLite longer than the probe is valid.
+            # Acquire the writer slot before deciding whether the evidence still counts.
+            db.execute("BEGIN IMMEDIATE")
+            now = time.monotonic()
+            if not 0 <= now - probe.started <= self.MAX_PROBE_AGE_SECONDS:
+                return False
             return db.execute("""UPDATE ticket SET closed=? WHERE id=? AND closed IS NULL
                               AND (SELECT instance_uid FROM ticket_identity WHERE ticket_id=ticket.id) IS ?""",
                               (now, probe.ticket_id, probe.instance_uid)).rowcount == 1

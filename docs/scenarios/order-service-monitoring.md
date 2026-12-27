@@ -196,3 +196,13 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 **建议怎么使用？** 工单打开时从已核定的目标配置绑定实例标识。恢复检查对受信目标重发探测，核对同一工单、地址、实例标识和响应新鲜度。更新核定配置只影响新工单；旧工单缺原身份时转人工。A 确认退役也应另记为退役处置，不写成探测恢复。如果工单的对象其实是入口服务整体，应另用服务级或有效副本覆盖检查，不套用逐实例关单策略。
 
 从仓库根运行 `python3 -B labs/alertmanager-webhook/verify_watchdog.py --instance-identity`。[依赖、接入与核对](../../labs/alertmanager-webhook/README.md#watchdog-instance-identity) · [真实抓取、通知和恢复测试](../../labs/alertmanager-webhook/verify_watchdog.py) · [SQLite 工单绑定](../../labs/alertmanager-webhook/watchdog_tickets.py)。
+
+<a id="probe-lock"></a>
+
+## 订单服务又报 503，为什么值班工单却按之前的 200 关闭了？
+
+**先看成功探测等了多久才写库。** 如果关单依赖近期成功，进入处理器时核验一次还不够。SQLite 的写入等待可能超过证据有效期。保留[实例身份检查](#watchdog-instance-identity)，由 [accept_probe](../../labs/alertmanager-webhook/watchdog_tickets.py) 先申请写事务，再检查这次探测是否仍有效。只需要告警通知的场景无需维护工单状态。
+
+等待后过期则保留原工单，释放事务后重新探测。新结果为 503 时继续跟进，只有同一实例的新成功才能关单。不要持锁访问网络。若数据库一直忙，记录失败、退避后重查工单，不能反复使用同一份 200。
+
+[回环 HTTP 与 SQLite 竞争用例](../../labs/alertmanager-webhook/verify_probe.py) · [复现、结果与边界](../../labs/alertmanager-webhook/README.md#probe-lock)。2026-12-27，Python 3.13.7、SQLite 3.50.4，旧版在等待超过四秒后误关，修正后保持开放。未接实际值班平台，本次未重跑 Prometheus 和 Alertmanager。
