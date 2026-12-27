@@ -9197,3 +9197,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两次回环 HTTP 与写锁竞争均验证等锁超过四秒后不关单，重启旧结果和错误实例被拒，新 200 只关一次。11 项本地回归通过。未联调 Prometheus、Alertmanager 或外部值班平台。
 - Skill 格式和链接、74 场景及 2030 条标注用例通过。演练工单写锁等待与恢复响应排队，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程及回环服务已退出，临时数据库和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 20:30（北京时间，Mac）· 订单监控探测乱序
+
+- 旧版在四秒内仍会让早先的成功覆盖后一次失败。现在[按工单登记探测编号](scenarios/order-service-monitoring.md#probe-order)，只接受最近登记的结果。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/827dc0819b8a9c591c26a0a29030e3999d96d72f) · [复现与输出](../labs/alertmanager-webhook/README.md#probe-order)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。回环 HTTP 先取 200 再取 503，倒序处理，旧成功不关工单。同库两个处理器以新登记为准。两次完整脚本及 11 项本地回归通过。未联调完整告警栈或外部平台。
+- Skill 格式、链接、74 场景及 2032 条标注用例通过。演练新失败先返回及新请求在途，抽查库存回填与同日退款。未安装或调用客户端。
+- 回环服务和测试进程已退出，临时数据库及测试目录已清理。Docker 未能核查，未使用。检出待核对推送后清理。
