@@ -9302,3 +9302,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、grpcio 与 grpcio-tools 1.76.0、protobuf 6.33.5。三次双跳回环验证漏传、负数、零分、修正后重查及原超时与取消用例。计价为固定输入，未接真实承运商或混合版本服务。
 - Skill 格式、链接、75 场景及 2060 条标注用例通过。演练缺价误报包邮和负价重查，抽查库存回填和同日退款。未安装或调用客户端。
 - 回环服务和进程已退出，生成存根、隔离依赖及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 07:00（北京时间，Mac）· 双券建单返回成功后丢单
+
+- 旧版放行 autocommit=True，返回 1029 分后关闭连接却没有订单。新增[事务模式检查](scenarios/coupon-scoped-threshold.md#checkout-mode)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/86dced8cb0da8a4d476d7f82fd2b0c8555f00ed6) · [命令和输出](../labs/go-decimal-invoice-discount/README.md#checkout-mode)
+- macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。三次实测错误连接写前拒绝，换连接原号重试、重开重放只留一单两券。争锁与第二张券冲突回滚通过。未接外部扣款，未验跨库核销。
+- Skill 格式、链接、75 场景及 2062 条标注用例通过。演练关连接丢单和原号重试，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，临时库、独立 Go 缓存和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
