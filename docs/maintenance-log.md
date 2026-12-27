@@ -9113,3 +9113,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3。两次独立运行均通过正确票重读，拒绝同号旧版、错包裹、前导零丢失、空白、双码和双页。JDK 小文件下载回归通过。合成 PDF，未联调文本队列、承运渠道或打印设备。
 - Skill 格式与链接、74 场景及 2006 条标注用例通过。演练二维码旧版和同页双码，抽查库存回填与同日退款。未安装或调用客户端。
 - 回环服务已退出，临时 JAR、编译输出和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
+
+## 2026-12-27 10:30（北京时间，Mac）· 面单下载验码再入队
+
+- 上轮只验文件渲染，本轮打通[HTTP 下载、二维码核对和 H2 入队](scenarios/shipment-label-download.md#qr-queue)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8a1d35181e2bdc224e1380b0531d7cb9ace9b0f5) · [命令和输出](../labs/jdk-http-label-body-budget/README.md#qr-queue)
+- macOS 26.5 arm64、OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3、H2 2.4.240。两次联调均拒绝摘要正确但码错的文件与迟到旧版。正确票下载两次，重开仅有一行 READY 且字节一致。独立验码、文本领取与强停恢复回归通过。仅回环合成小 PDF，未接打印设备或真实渠道。
+- Skill 格式与链接、74 场景及 2008 条标注用例通过。演练错码入队与验码后换版，抽查库存回填与同日退款。未安装或调用客户端。
+- 回环服务退出，临时数据库、JAR、编译输出和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
