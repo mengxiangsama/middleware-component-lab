@@ -2,6 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
+| [SKU 清单续页](sku-catalog-pagination.md) | 多节点共用版本、数据库排序一致性、旧版保留与回收 | 已验单进程 HTTP 同序续页与换版重读 |
 | [发货异步日志](shipment-async-log-state.md) | 实际采集端字段映射、重投去重与归档过期恢复 | 已验[单文件](shipment-async-log-state.md#json-file)及[本机固定窗口轮转](shipment-async-log-state.md#window)。 |
 | [公开商品 CSV](public-catalog-cache-encoding.md) | 多节点切换、外层 CDN 失效和回源容量 | 已验[临时绕读停写](public-catalog-cache-encoding.md#emergency)及[单机旧缓存切换与回退](public-catalog-cache-encoding.md#rollout)。 |
 | [扫码回执](shipment-scan-admission.md) | 来源编号复用、多投递器抢占和隔离后的人工纠正 | 已验[坏消息隔离与恢复](shipment-scan-admission.md#scan-quarantine)、[JetStream 重发重投](shipment-scan-admission.md#scan-relay)、原始 JSON 与[同库去重和待发回滚](shipment-scan-admission.md#scan-replay)。 |

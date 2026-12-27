@@ -1,0 +1,45 @@
+import { randomUUID } from 'node:crypto';
+
+export const collator = new Intl.Collator('zh-CN', { numeric: true });
+export const order = (a, b) => collator.compare(a, b) || (a < b ? -1 : a === b ? 0 : 1);
+
+// One warehouse, one fixed filter and one process. A cursor grants no access.
+export class Catalog {
+  #current;
+
+  constructor(ids) {
+    this.publish(ids);
+  }
+
+  publish(ids) {
+    if (!Array.isArray(ids)) throw new TypeError('expected an array of SKU IDs');
+    const rows = [...ids];
+    if (rows.some(id => typeof id !== 'string' || !/^SKU-[0-9]+$/.test(id))
+        || new Set(rows).size !== rows.length) {
+      throw new TypeError('invalid or duplicate SKU');
+    }
+    rows.sort(order);
+    if (this.#current && rows.length === this.#current.rows.length
+        && rows.every((id, i) => id === this.#current.rows[i])) return false;
+    const positions = new Map(rows.map((id, i) => [id, i]));
+    this.#current = { generation: randomUUID(), rows, positions };
+    return true;
+  }
+
+  page(params) {
+    const { generation, rows, positions } = this.#current;
+    let start = 0;
+    if (params.size) {
+      if (params.size !== 2 || !params.has('generation') || !params.has('after')) {
+        return [400, { error: 'invalid cursor' }];
+      }
+      if (params.get('generation') !== generation) return [409, { error: 'restart' }];
+      const index = positions.get(params.get('after'));
+      if (index === undefined) return [400, { error: 'unknown SKU' }];
+      start = index + 1;
+    }
+    const items = rows.slice(start, start + 3);
+    const next = start + items.length < rows.length ? { generation, after: items.at(-1) } : null;
+    return [200, { items, next }];
+  }
+}

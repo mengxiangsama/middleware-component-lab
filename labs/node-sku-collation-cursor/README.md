@@ -8,6 +8,25 @@
 node labs/node-sku-collation-cursor/verify.mjs
 ```
 
-无需第三方依赖。真实 Node.js 24.22.3 / Linux，用固定合成清单核对第一页为 2、10、000042；只用自然排序游标时第二页只有 103；补唯一 ID 比较后第二页为 42、103，两页覆盖全部且不重。这只验证单机静态列表、指定 locale 和实际 ICU，未验证并发写入、数据库索引或真实看板。
+无需第三方依赖。2026-12-08 原版验证，真实 Node.js 24.22.3 / Linux，用固定合成清单核对第一页为 2、10、000042；只用自然排序游标时第二页只有 103；补唯一 ID 比较后第二页为 42、103，两页覆盖全部且不重。这只验证单机静态列表、指定 locale 和实际 ICU，未验证并发写入、数据库索引或真实看板。
 
 [ECMAScript Intl.Collator](https://tc39.es/ecma402/#sec-intl.collator) · [Node.js ICU](https://nodejs.org/docs/latest-v24.x/api/intl.html) · [上游排序器测试目录](https://github.com/tc39/test262/tree/main/test/intl402/Collator)
+
+<a id="http-pages"></a>
+
+## 在两页之间插入 SKU-3，怎样发现旧游标已经不能继续？
+
+[仓库清单](../../docs/scenarios/sku-catalog-pagination.md)首次读取 SKU-2、SKU-10、SKU-000042。此时新增 SKU-3，它排在游标之前。只按原始编号和自然顺序继续，仍然只会看到 SKU-42、SKU-103。
+
+1. 在[服务端模块](catalog.mjs)用 new Catalog(ids) 建表，接收的是完整编号数组，编号格式为 SKU- 加 ASCII 数字。排序后以完整编号建立位置索引，代价是额外的线性内存。每页三个编号。发布新集合调用 publish(ids)。
+2. 在[回环接口](verify.mjs)中把 URLSearchParams 交给 page。返回的状态码和 JSON 必须一起处理。首请求 GET /skus，续页把 next 交给 URLSearchParams 构造查询串。409 时整次重来，400 时先修正参数。当前仅一份内存版本，重启后旧游标失效。
+3. 从仓库根运行 node labs/node-sku-collation-cursor/verify.mjs。需要支持 zh-CN 的 Node.js 22.16.0，使用临时回环端口。2026-12-28，macOS 26.5 arm64、ICU 77.1，三次均得到以下输出。
+
+    node=v22.16.0 icu=77.1 locale=zh-CN
+    visible_equal_but_ids_distinct=true page1=SKU-2,SKU-10,SKU-000042
+    broken_page2=SKU-103 fixed_page2=SKU-42,SKU-103
+    HTTP same=5 replay=stable invalid=400 changed=409 restart=6 rollback=409 empty=0
+
+测试先按完整编号核对两页，重发同一清单和拒绝错误结构、空编号及重复编号后重放第二页。切换清单后重读六个编号，恢复旧内容后再次拒绝最初游标。输入为合成数据，未验真实仓库同步、并发发布者或跨环境 ICU 升级。
+
+[Node ICU 支持](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/intl.md) · [HTTP 示例](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/http.md) · [服务端关闭测试](https://raw.githubusercontent.com/nodejs/node/v22.16.0/test/parallel/test-http-server-close-all.js) · [ECMA-402](https://tc39.es/ecma402/)

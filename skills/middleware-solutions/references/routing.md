@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 仓库 SKU 自然排序时前导零不同的编号漏行，或翻页中清单换版 | [SKU 续页](../../../docs/scenarios/sku-catalog-pagination.md) | 读取已有编号时保留原文。复制新 SKU 的长编号计算另查复制场景。 |
 | 限品券预览服务重启，旧门槛和商品范围再次生效 | [恢复已提交券规则](../../../docs/scenarios/coupon-scoped-threshold.md#preview-restart) | 先查规则存储。若只在同次遍历中混版，另查请求快照。领取限额和实际核销另行判断。 |
 | 发货 gzip 能解压却缺单，或两个任务争用本地成品名 | [压缩中断与同名发布](../../../docs/scenarios/shipment-header-pagination.md#gzip-publish) | 查写入和发布顺序。源数据分页不全另查查询范围，公开商品 CSV 的 HTTP 压缩协商另查缓存。 |
 | 库存 DNS 已刷新，长连接仍指向旧实例或旧池响应晚到 | [库存连接池切换](../../../docs/scenarios/inventory-read-availability.md#dns-pool) | 先查实际复用的连接。若解析结果本身仍旧，先核对 TTL。 |

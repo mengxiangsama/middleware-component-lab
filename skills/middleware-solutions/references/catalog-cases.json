@@ -22635,5 +22635,33 @@
       "labs/tomllib-coupon-cent-config/preview.py",
       "labs/tomllib-coupon-cent-config/verify_restart.py"
     ]
+  },
+  {
+    "question": "仓库SKU自然排序翻页漏掉前导零不同的商品怎么办？",
+    "index_cues": [
+      "仓库SKU自然排序翻页漏掉"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/catalog.mjs",
+      "labs/node-sku-collation-cursor/verify.mjs"
+    ]
+  },
+  {
+    "question": "SKU清单翻页期间插入新编号，怎样防止两页拼成不同版本？",
+    "index_cues": [
+      "SKU清单翻页期间插入新编号"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/catalog.mjs",
+      "labs/node-sku-collation-cursor/verify.mjs"
+    ]
   }
 ]
