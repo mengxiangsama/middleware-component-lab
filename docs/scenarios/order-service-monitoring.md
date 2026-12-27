@@ -206,3 +206,13 @@ python3 -B labs/prometheus-rules/verify_cluster.py
 等待后过期则保留原工单，释放事务后重新探测。新结果为 503 时继续跟进，只有同一实例的新成功才能关单。不要持锁访问网络。若数据库一直忙，记录失败、退避后重查工单，不能反复使用同一份 200。
 
 [回环 HTTP 与 SQLite 竞争用例](../../labs/alertmanager-webhook/verify_probe.py) · [复现、结果与边界](../../labs/alertmanager-webhook/README.md#probe-lock)。2026-12-27，Python 3.13.7、SQLite 3.50.4，旧版在等待超过四秒后误关，修正后保持开放。未接实际值班平台，本次未重跑 Prometheus 和 Alertmanager。
+
+<a id="probe-order"></a>
+
+## 订单监控新探测已经失败，四秒内的旧成功还能关工单吗？
+
+不能。两个处理器可能在同一有效期内探测同一实例。按返回时间采信最后一个响应，会让较早取得的 200 覆盖新一轮的 503。能保证每张工单只有一个请求且结果按序处理时，串行探测更简单。存在重叠时，建议在发请求前给工单登记唯一探测编号，关单时只接受最近登记的编号。
+
+[处理器](../../labs/alertmanager-webhook/watchdog_tickets.py)将编号写入工单所在 SQLite，代价是每次开始探测都要写库。后一次登记成功后，即使没有收到新响应也不回退到前一次结果。新探测丢失时保持开放，退避后重新登记。限制同一工单的发起频率，避免不断替换仍在途的探测。
+
+[回环 HTTP 测试](../../labs/alertmanager-webhook/verify_probe.py) · [接入、命令与证据](../../labs/alertmanager-webhook/README.md#probe-order)。2026-12-27 在 Python 3.13.7 与 SQLite 3.50.4 上验证，范围为同一数据库内的探测结果裁决，未联调外部平台。

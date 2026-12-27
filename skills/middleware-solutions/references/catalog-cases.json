@@ -22407,5 +22407,33 @@
       "labs/alertmanager-webhook/watchdog_tickets.py",
       "labs/alertmanager-webhook/verify_probe.py"
     ]
+  },
+  {
+    "question": "订单监控新探测503后旧200才到，工单还能关吗？",
+    "index_cues": [
+      "订单监控新探测503后旧200才到"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/watchdog_tickets.py",
+      "labs/alertmanager-webhook/verify_probe.py"
+    ]
+  },
+  {
+    "question": "订单监控两个处理器探测乱序，后一个还没响应能采信前一个吗？",
+    "index_cues": [
+      "订单监控两个处理器探测乱序"
+    ],
+    "scenarios": [
+      "order-service-monitoring"
+    ],
+    "evidence": [
+      "labs/alertmanager-webhook/README.md",
+      "labs/alertmanager-webhook/watchdog_tickets.py",
+      "labs/alertmanager-webhook/verify_probe.py"
+    ]
   }
 ]

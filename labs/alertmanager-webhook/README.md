@@ -294,3 +294,26 @@ python3 -B -m unittest discover -s labs/alertmanager-webhook -p 'test*.py'
 重新创建处理器后旧探测无效，错误身份不关单，新 200 关闭一次，重复回执不重开。另有 11 项本地回归通过。本次仅覆盖写锁等待后的更新判定，未验证提交阶段阻塞、长时间锁超时、并发新故障裁决、外部平台或监控全链路。四秒内目标也可能再次变化。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [SQLite 实现](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/src/btree.c) · [Python 等锁参数](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst) · [官方事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py)
+
+<a id="probe-order"></a>
+
+## 同一工单两个探测结果乱序，怎样避免旧成功覆盖新失败？
+
+[订单监控工单](../../docs/scenarios/order-service-monitoring.md#probe-order)可能在四秒内先恢复再失败。只有最近登记的探测才能提供关单证据。顺序以 SQLite 写事务提交为准，网络返回和处理器时钟都不能决定先后。
+
+1. 在内部 Worker 发 HTTP 请求前调用 [Tickets.begin_probe](watchdog_tickets.py)。它用 BEGIN IMMEDIATE 确认工单开放，再以工单号为键 [UPSERT](https://www.sqlite.org/lang_upsert.html) 到 latest_probe。返回 None 就停止。仅需 Python 3.13 标准库和支持 UPSERT 的 SQLite（3.24.0 起），初始化时自动建表。
+2. 提交登记后再请求目标，保留原 Probe 和本次响应，一起交给 accept_probe。它在原有进程、目标、实例、状态和时效检查之外，按编号和开放状态条件更新。每个请求只提交自己的结果，重试须重新登记。不要先取响应再补登记。
+3. 新登记先提交时，旧结果更新零行。新请求超时就退避重探。登记取锁失败时没有新编号，先复查工单再重试。若关单事务先完成，后续登记不会重开工单。新故障需走告警流程。升级时先停止旧版处理器，旧代码不会核对编号。
+
+从仓库根运行[验证脚本](verify_probe.py)，临时数据库与随机回环端口自动释放。
+
+~~~sh
+python3 -B labs/alertmanager-webhook/verify_probe.py ClosureTest.test_new_failure_supersedes_recent_success
+~~~
+
+2026-12-27，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。构造告警回执，真实请求同一实例，暂存第一次的 200，先处理第二次的 503，再交回第一次的结果。旧版在四秒内误关（closed=True）。修复后完整脚本运行两次都输出
+
+    new=503 delayed=200 age<4 closed=False
+    other_pending=open latest200=closed
+
+第二行验证同进程另一处理器成功登记后，先前的成功结果失效，最新成功才关闭工单。另通过写锁过期用例及 11 项本地回归。未覆盖跨库协调、真实网络乱序、Prometheus 到 Alertmanager 全链路或外部值班平台。

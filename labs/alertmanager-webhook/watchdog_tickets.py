@@ -12,6 +12,7 @@ class Probe:
     ticket_id: int
     target: str
     started: float
+    request_id: str
     instance_uid: str | None = None
 
 
@@ -29,6 +30,8 @@ class Tickets:
                 CREATE TABLE IF NOT EXISTS ticket_identity (
                     ticket_id INTEGER PRIMARY KEY, instance_uid TEXT NOT NULL,
                     FOREIGN KEY (ticket_id) REFERENCES ticket(id));
+                CREATE TABLE IF NOT EXISTS latest_probe (
+                    ticket_id INTEGER PRIMARY KEY REFERENCES ticket(id), request_id TEXT NOT NULL);
                 CREATE UNIQUE INDEX IF NOT EXISTS only_one_open ON ticket((1)) WHERE closed IS NULL;
             """)
 
@@ -51,14 +54,20 @@ class Tickets:
 
     def begin_probe(self, ticket_id):
         # The owned worker asks for proof only after a durable ticket exists.
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            # Serialize registration with closure. Never hold the writer during HTTP.
+            db.execute("BEGIN IMMEDIATE")
             found = db.execute("""SELECT instance_uid FROM ticket LEFT JOIN ticket_identity
                                ON ticket.id=ticket_identity.ticket_id
                                WHERE ticket.id=? AND ticket.closed IS NULL""",
                                (ticket_id,)).fetchone()
-        if found is None or (self.approved_uid is not None and found[0] is None):
-            return None
-        return Probe(self.boot, ticket_id, self.target, time.monotonic(), found[0])
+            if found is None or (self.approved_uid is not None and found[0] is None):
+                return None
+            request_id = uuid4().hex
+            db.execute("""INSERT INTO latest_probe(ticket_id, request_id) VALUES (?, ?)
+                       ON CONFLICT(ticket_id) DO UPDATE SET request_id=excluded.request_id""",
+                       (ticket_id, request_id))
+        return Probe(self.boot, ticket_id, self.target, time.monotonic(), request_id, found[0])
 
     def accept_probe(self, probe, observed_target, status, observed_uid=None):
         # Internal worker result, not an assertion accepted from the webhook.
@@ -77,8 +86,9 @@ class Tickets:
             if not 0 <= now - probe.started <= self.MAX_PROBE_AGE_SECONDS:
                 return False
             return db.execute("""UPDATE ticket SET closed=? WHERE id=? AND closed IS NULL
+                              AND (SELECT request_id FROM latest_probe WHERE ticket_id=ticket.id) = ?
                               AND (SELECT instance_uid FROM ticket_identity WHERE ticket_id=ticket.id) IS ?""",
-                              (now, probe.ticket_id, probe.instance_uid)).rowcount == 1
+                              (now, probe.ticket_id, probe.request_id, probe.instance_uid)).rowcount == 1
 
     def rows(self):
         with closing(sqlite3.connect(self.path)) as db:
