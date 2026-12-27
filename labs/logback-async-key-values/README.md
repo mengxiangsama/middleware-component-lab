@@ -5,7 +5,7 @@
 **怎么使用？** 在业务线程、记录事件时，从已确定的业务结果取不可变字段，例如状态枚举的 `name()`、运单文本和版本整数。占位符和 `addKeyValue` 用同一份值。不要把可变 DTO、Map 或 StringBuilder 直接交给后台格式化。若要从多个字段构建快照，先在业务事务或对象自身的一致读取边界内取值；浅复制容器不等于冻结内部对象。
 
 1. 加入 `org.slf4j:slf4j-api:2.0.17` 和 `ch.qos.logback:logback-classic:1.5.38`。已有 Spring Boot 日志依赖时先核对实际加载的版本与绑定，不再加入第二套绑定。
-2. 在已有 `logback.xml` 里用异步 appender 包一层原输出，给下游 `PatternLayout` 配 `%msg | %kvp | %X{order}%n`。切换前用自己的 encoder 复测，本文只验证 `%kvp`。队列丢弃与背压另见[异步队列实验](../logback-async-overload/README.md)。
+2. 在已有 `logback.xml` 里用异步 appender 包一层原输出，给下游 `PatternLayout` 配 `%msg | %kvp | %X{order}%n`。切换前用自己的 encoder 复测，下文另有[原生 JSON 落盘对照](#json-file)。队列丢弃与背压另见[异步队列实验](../logback-async-overload/README.md)。
 3. 在发货状态的日志调用点，把同一个不可变快照传给两处：
 
 ```java
@@ -18,13 +18,13 @@ log.atInfo().addArgument(status).addKeyValue("status", status)
 
 ## 运行与核对
 
-需 JDK 21、curl、sha256sum 和 Maven Central 下载网络，仓库根执行：
+当前脚本需 JDK 21 或更高、Python 3、curl、sha256sum 或 shasum 和 Maven Central 下载网络，仓库根执行：
 
 ```sh
 sh labs/logback-async-key-values/verify.sh
 ```
 
-[完整断言](Verify.java)用闸门让同一个后台 appender 暂停，记录 O42 的两条日志后，调用线程才改对象为 SHIPPED、MDC 为 O43。放开后台线程后，用真实 PatternLayout 检查：
+[完整断言](Verify.java)用闸门让同一个后台 appender 暂停，记录 O42 的日志后，调用线程才改对象为 SHIPPED、MDC 为 O43。放开后台线程后，用真实 PatternLayout 检查。以下保留最初两条结果，当前脚本在中间增加一条只修字段的对照。
 
 ```text
 unsafe PENDING | status="SHIPPED" | O42
@@ -34,3 +34,27 @@ safe PENDING | status="PENDING" | O42
 2026-12-24，Debian 13 x86_64、OpenJDK 21.0.13.1、SLF4J 2.0.17、Logback 1.5.38。两条都保留 O42，说明不是 MDC 串单；区别是 `%msg` 提前格式化，而 `%kvp` 在下游读取值。仅验证真实异步 appender 与内存输出，不含 Spring、JSON encoder、文件、日志平台、数据库事务和真实交运。
 
 参考 [SLF4J fluent API](https://www.slf4j.org/manual.html#fluent)、[Logback 布局转换词](https://logback.qos.ch/manual/layouts.html)、[AsyncAppender 源码](https://github.com/qos-ch/logback/blob/v_1.5.38/logback-classic/src/main/java/ch/qos/logback/classic/AsyncAppender.java)、[延迟处理准备](https://github.com/qos-ch/logback/blob/v_1.5.38/logback-classic/src/main/java/ch/qos/logback/classic/spi/LoggingEvent.java)及[键值输出源码](https://github.com/qos-ch/logback/blob/v_1.5.38/logback-classic/src/main/java/ch/qos/logback/classic/pattern/KeyValuePairConverter.java)。
+
+<a id="json-file"></a>
+
+## 发货日志按状态查询，如何确认文件里的原参数也正确？
+
+[发货状态检索](../../docs/scenarios/shipment-async-log-state.md#json-file)需要消费 JSON 时，先在采集前核实同一条记录的不同字段。[Verify.java](Verify.java) 用 AsyncAppender 把事件交给带闸门的下游，同时运行原 PatternLayout 和真实 FileAppender。文件使用 Logback 原生 JsonEncoder，显式开启 withFormattedMessage、withArguments 和 withKVPList。message 保留模板，格式化正文看 formattedMessage，状态在 kvpList 数组中。生产只保留检索必要的字段，参数含敏感数据时勿直接输出。
+
+按上节准备依赖，从仓库根运行 [verify.sh](verify.sh)。脚本核对三个 JAR，等后台写完并关闭文件，用 Python 标准库逐行解析临时 JSONL，断言恰有三条且字段逐项匹配，随后清理。
+
+```sh
+sh labs/logback-async-key-values/verify.sh
+```
+
+2026-12-27，macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7，两次运行末三行一致。
+
+```text
+JSON unsafe: formatted=PENDING argument=SHIPPED status=SHIPPED order=O42
+JSON field-only: formatted=PENDING argument=SHIPPED status=PENDING order=O42
+JSON safe: formatted=PENDING argument=PENDING status=PENDING order=O42
+```
+
+第二条中，文本布局的正文和状态一致，但 arguments 仍引用改动后的值。第三条才同时固定两处。三个订单编号都保留 O42。闸门只为控制复现时序，实际调用在已确认的业务结果上取值即可。重试可能产生多条日志，不能据此累计发货次数。没有验证文件轮转、断电恢复、采集平台或其他 JSON 编码器。
+
+[JsonEncoder 实现](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-classic/src/main/java/ch/qos/logback/classic/encoder/JsonEncoder.java) · [官方编码测试](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-classic/src/test/java/ch/qos/logback/classic/encoder/JsonEncoderTest.java) · [SLF4J 事件构建接口](https://raw.githubusercontent.com/qos-ch/slf4j/v_2.0.17/slf4j-api/src/main/java/org/slf4j/spi/LoggingEventBuilder.java)

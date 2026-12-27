@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 发货 JSON 日志正文、参数与结构化状态不一致 | [落盘字段对照](../../../docs/scenarios/shipment-async-log-state.md#json-file) | 订单号正确时查参数快照。订单号丢失另查 MDC，真实交运状态另查业务记录。 |
 | 面单启用验码前已有待领任务、工位验码中换版 | [领取前复验](../../../docs/scenarios/shipment-label-download.md#qr-claim) | READY 仍可核对库内字节，CLAIMED 先查设备作业。未入队看下载验码。 |
 | 面单摘要正确但码印错、PDF 验码后换版 | [下载验码再入队](../../../docs/scenarios/shipment-label-download.md#qr-queue) | 先区分文件自身错码和签发变更。已交付设备的结果另查作业。 |
 | 面单 PDF 收齐但二维码错票、多码或旧版 | [渲染验码](../../../docs/scenarios/shipment-label-download.md#qr) | 固定单码模板在下载后检查。扫码枪回执和设备作业状态另查。 |

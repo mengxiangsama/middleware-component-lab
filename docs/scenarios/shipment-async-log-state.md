@@ -10,4 +10,14 @@
 | 同步写日志 | 确认能承受调用线程等待输出，不需要解决业务对象本身的并发读取 | 本轮未实测同步落盘，不建议仅靠切同步修数据归属 |
 | 恢复 MDC 外层字段 | 订单编号真的被内层覆盖后删除时，属于编号上下文而不是业务状态快照 | [MDC 嵌套恢复实测](../../labs/logback-shipment-mdc-nested-scope/README.md) |
 
-在**发货状态日志调用点**取快照，SLF4J 负责构建日志事件，Logback 异步排队并格式化；排查时对照同一订单号的正文和状态字段。执行 [`sh labs/logback-async-key-values/verify.sh`](../../labs/logback-async-key-values/verify.sh)。真实 Logback 1.5.38 在阻塞下游再修改对象后，反例同一行正文 PENDING、字段 SHIPPED；修正两处均 PENDING，订单号始终 O42。未验 JSON 编码、远程采集或真实发货。
+在**发货状态日志调用点**取快照，SLF4J 负责构建日志事件，Logback 异步排队并格式化；排查时对照同一订单号的正文和状态字段。执行 [`sh labs/logback-async-key-values/verify.sh`](../../labs/logback-async-key-values/verify.sh)。真实 Logback 1.5.38 在阻塞下游再修改对象后，反例同一行正文 PENDING、字段 SHIPPED；修正两处均 PENDING，订单号始终 O42。该布局实验未验远程采集或真实发货。JSON 文件核对见下文。
+
+<a id="json-file"></a>
+
+## 发货日志只改了 addKeyValue，为什么 JSON 参数仍变成已发货？
+
+**先核对采集前的同一行 JSON。** Logback 原生 JsonEncoder 可同时保留消息模板、格式化正文、原参数和键值列表。如果只把状态字段换成字符串，正文与字段可能看起来都对，参数数组却仍记录后来的值。调用处用同一个不可变快照传给 addArgument 和 addKeyValue。只需要文本时沿用上面的布局，排查依赖参数的检索时再做文件对照。
+
+在[异步输出示例](../../labs/logback-async-key-values/Verify.java)中启用 formattedMessage，按 mdc.order 找到同一笔订单，比较 arguments、kvpList 中的 status 和正文。若原文件正确而查询结果错误，再核对采集映射和重复投递。历史错行不要按当前订单状态回填，先找对应业务版本的事实记录。
+
+运行 [verify.sh](../../labs/logback-async-key-values/verify.sh)。[配置、命令与逐字段结果](../../labs/logback-async-key-values/README.md#json-file)。2026-12-27，OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38，两次落盘均复现只修字段仍有错参。未接远程采集或真实发货。

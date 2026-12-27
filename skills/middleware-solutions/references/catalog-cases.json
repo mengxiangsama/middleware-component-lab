@@ -22127,5 +22127,33 @@
       "labs/jdk-http-label-body-budget/LabelQueue.java",
       "labs/jdk-http-label-body-budget/VerifyQrQueue.java"
     ]
+  },
+  {
+    "question": "发货日志正文待发货但JSON参数显示已发货，怎么排查？",
+    "index_cues": [
+      "发货日志正文待发货但JSON参数显示已发货"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/Verify.java",
+      "labs/logback-async-key-values/verify.sh"
+    ]
+  },
+  {
+    "question": "发货日志只改了addKeyValue为什么arguments还串状态？",
+    "index_cues": [
+      "发货日志只改了addKeyValue"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/Verify.java",
+      "labs/logback-async-key-values/verify.sh"
+    ]
   }
 ]

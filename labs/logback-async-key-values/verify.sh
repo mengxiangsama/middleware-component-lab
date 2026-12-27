@@ -15,5 +15,30 @@ if test -z "${LAB_LOGBACK_JARS:-}"; then
     -o "$temp/logback-core-$logback.jar" "$base/ch/qos/logback/logback-core/$logback/logback-core-$logback.jar" \
     -o "$temp/slf4j-api-$slf4j.jar" "$base/org/slf4j/slf4j-api/$slf4j/slf4j-api-$slf4j.jar"
 fi
-(cd "$jars"; sha256sum -c "$here/SHA256SUMS")
-java -cp "$jars/*" "$here/Verify.java"
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$jars"; sha256sum -c "$here/SHA256SUMS")
+else
+  (cd "$jars"; shasum -a 256 -c "$here/SHA256SUMS")
+fi
+java -cp "$jars/*" "$here/Verify.java" "$temp/events.jsonl"
+python3 -B - "$temp/events.jsonl" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    events = [json.loads(line) for line in stream]
+
+checks = [
+    ("unsafe", "SHIPPED", "SHIPPED"),
+    ("field-only", "SHIPPED", "PENDING"),
+    ("safe", "PENDING", "PENDING"),
+]
+if len(events) != len(checks):
+    raise SystemExit("incomplete or duplicated file")
+for row, (name, argument, status) in zip(events, checks):
+    expected = {"message": name + " {}", "formattedMessage": name + " PENDING",
+                "arguments": [argument], "kvpList": [{"status": status}], "mdc": {"order": "O42"}}
+    if any(row.get(key) != value for key, value in expected.items()):
+        raise SystemExit("unexpected JSON fields for " + name)
+    print(f"JSON {name}: formatted=PENDING argument={argument} status={status} order=O42")
+PY

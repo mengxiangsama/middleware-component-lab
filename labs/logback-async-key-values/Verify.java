@@ -3,6 +3,8 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.PatternLayout;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import ch.qos.logback.core.FileAppender;
+import ch.qos.logback.classic.encoder.JsonEncoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -22,18 +24,33 @@ class Verify {
     static class Gate extends AppenderBase<ILoggingEvent> {
         final CountDownLatch blocked = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
-        final CountDownLatch rendered = new CountDownLatch(2);
+        final CountDownLatch rendered = new CountDownLatch(3);
         final AtomicReference<Exception> failure = new AtomicReference<>();
         final List<String> lines = new ArrayList<>();
         final PatternLayout layout;
 
-        Gate(LoggerContext context) {
+        final FileAppender<ILoggingEvent> file = new FileAppender<>();
+
+        Gate(LoggerContext context, String output) {
             setContext(context);
             setName("test-downstream");
             layout = new PatternLayout();
             layout.setContext(context);
             layout.setPattern("%msg | %kvp | %X{order}");
             layout.start();
+
+            var encoder = new JsonEncoder();
+            encoder.setContext(context);
+            encoder.setWithFormattedMessage(true);
+            encoder.setWithArguments(true);
+            encoder.setWithKVPList(true);
+            encoder.start();
+            file.setContext(context);
+            file.setName("shipment-json");
+            file.setFile(output);
+            file.setEncoder(encoder);
+            file.start();
+            expect(file.isStarted(), true);
         }
 
         @Override protected void append(ILoggingEvent event) {
@@ -44,6 +61,7 @@ class Verify {
                     return;
                 }
                 lines.add(layout.doLayout(event));
+                file.doAppend(event);
             } catch (Exception e) {
                 failure.set(e);
             } finally {
@@ -53,18 +71,21 @@ class Verify {
 
         @Override public void stop() {
             super.stop();
+            file.stop();
             layout.stop();
         }
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length != 1) throw new IllegalArgumentException("expected a new JSONL output path");
+        java.nio.file.Files.createFile(java.nio.file.Path.of(args[0]));
         var ctx = new LoggerContext();
         try {
             ctx.setMDCAdapter(MDC.getMDCAdapter());
             ctx.start();
             var logger = ctx.getLogger("shipment");
             logger.setAdditive(false);
-            var downstream = new Gate(ctx);
+            var downstream = new Gate(ctx, args[0]);
             downstream.start();
             var async = new AsyncAppender();
             async.setContext(ctx);
@@ -84,13 +105,15 @@ class Verify {
                 logger.atInfo().addArgument(mutable).addKeyValue("status", mutable).log("unsafe {}");
                 // Use the immutable scalar captured at the business transition.
                 String snapshot = mutable.toString();
+                logger.atInfo().addArgument(mutable).addKeyValue("status", snapshot).log("field-only {}");
                 logger.atInfo().addArgument(snapshot).addKeyValue("status", snapshot).log("safe {}");
                 mutable.replace(0, mutable.length(), "SHIPPED");
                 MDC.put("order", "O43");
                 downstream.release.countDown();
-                await(downstream.rendered, "two layout results");
+                await(downstream.rendered, "three layout results");
                 if (downstream.failure.get() != null) throw downstream.failure.get();
                 expect(downstream.lines, List.of("unsafe PENDING | status=\"SHIPPED\" | O42",
+                                                 "field-only PENDING | status=\"PENDING\" | O42",
                                                  "safe PENDING | status=\"PENDING\" | O42"));
                 downstream.lines.forEach(System.out::println);
             } finally {
