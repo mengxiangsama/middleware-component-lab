@@ -22211,5 +22211,33 @@
       "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
       "labs/mysql-coupon-wallet-expiry/verify_client.mjs"
     ]
+  },
+  {
+    "question": "券包翻页后两个发券编号变成同一个，数据库末位不同怎么办？",
+    "index_cues": [
+      "券包翻页后两个发券编号变成同一个"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
+      "labs/mysql-coupon-wallet-expiry/verify_client.mjs"
+    ]
+  },
+  {
+    "question": "券包大整数ID末位被改了，转字符串能恢复吗？",
+    "index_cues": [
+      "券包大整数ID末位被改了"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
+      "labs/mysql-coupon-wallet-expiry/verify_client.mjs"
+    ]
   }
 ]

@@ -57,3 +57,13 @@
 切页先让旧请求失去修改页面的资格，再中止网络请求。这样既能减少无用传输，也不会把旧请求取消当成新页失败。只显示一屏时无需续页逻辑。要求保留原始清单时，取消和刷新都不能替代服务端快照。
 
 [回环用例](../../labs/mysql-coupon-wallet-expiry/verify_client.mjs) · [命令与结果](../../labs/mysql-coupon-wallet-expiry/README.md#client-stop)。2026-12-27，Node.js 22.16.0 和 @vue/reactivity 3.5.22，实测两次清空均未多发请求，手动恢复显示 53、52，切页后旧连接关闭，历史只显示 40。服务端按脚本返回数据，本次未联调 MySQL 或手机界面。
+
+<a id="issue-id"></a>
+
+## 券包两张券的编号只差一位，翻页后为什么变成同一个？
+
+**建议先比对响应原文。** 如果两页的 issue_id 原文不同，JavaScript 解析后却相同，先修编号传输，再考虑去重。推荐服务端在 JSON 序列化前输出十进制字符串，列表键、选中值和后续接口始终保留文本。若原文就错了，回查查询结果和网关转换，客户端无法补回丢失的位数。
+
+既有接口必须发数字时，[客户端](../../labs/mysql-coupon-wallet-expiry/wallet_client.mjs)从响应文本解析，读取原始数字片段，不对舍入后的 Number 做字符串转换。示例限定正的有符号 BIGINT。编号非法或运行时无法保留数字原文时清空并报错，不用猜测值发起核销。修复后清掉旧选择，重读首页。处理同一张券的重复请求仍需服务端幂等校验。
+
+[跨页验证](../../labs/mysql-coupon-wallet-expiry/verify_client.mjs) · [命令及前后结果](../../labs/mysql-coupon-wallet-expiry/README.md#issue-id)。2026-12-27，Node.js 22.16.0、@vue/reactivity 3.5.22，回环 HTTP 预设两页，旧版读出相同编号，修正后保留两张。未测实际网关、MySQL 联调、页面渲染或核销。

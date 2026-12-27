@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 同一券包两张券编号末位不同，前端列表键却相同 | [发券编号精度](../../../docs/scenarios/coupon-wallet-expiry.md#issue-id) | 原始响应不同才查客户端解析。响应已缺行查服务端版本和翻页。 |
 | 券包清空触发加载或切页仍在拉旧券 | [响应式监听和请求取消](../../../docs/scenarios/coupon-wallet-expiry.md#client-stop) | 先查列表回调和请求身份。服务端判定过期与前端取消是两步。 |
 | 发货日志轮转后订单缺行 | [活动文件与归档](../../../docs/scenarios/shipment-async-log-state.md#window) | 先按事件查完整窗口。单行内状态矛盾查快照，是否已交运查业务凭据。 |
 | 发货 JSON 日志正文、参数与结构化状态不一致 | [落盘字段对照](../../../docs/scenarios/shipment-async-log-state.md#json-file) | 订单号正确时查参数快照。订单号丢失另查 MDC，真实交运状态另查业务记录。 |

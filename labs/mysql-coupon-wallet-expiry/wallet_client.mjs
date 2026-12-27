@@ -1,5 +1,25 @@
 import { shallowRef } from '@vue/reactivity'
 
+// WalletAPI items are [issue_id, display_status]. Only the first column
+// is an identifier. Preserve numeric tokens before Number loses precision.
+function parseWallet(text) {
+  return JSON.parse(text, function (key, value, context) {
+    if (Array.isArray(this) && key === '0' && typeof value === 'number') {
+      if (!context?.source) throw Error('require string IDs or JSON source support')
+      return context.source
+    }
+    return value
+  })
+}
+
+function checkItem(row) {
+  if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string' ||
+      !/^[1-9][0-9]{0,18}$/.test(row[0]) || BigInt(row[0]) > 9223372036854775807n) {
+    throw Error('invalid positive BIGINT issue_id')
+  }
+  return row
+}
+
 // One controller per visible wallet. Authentication belongs to the HTTP adapter.
 export function walletClient(origin) {
   const empty = (phase, tab) => ({ phase, tab, items: [], totals: null, cursor: null })
@@ -20,7 +40,7 @@ export function walletClient(origin) {
         signal: controller.signal,
         headers: previous ? { 'Wallet-Cursor': previous.cursor } : {}
       })
-      const data = await response.json()
+      const data = parseWallet(await response.text())
       if (active !== controller) return 'obsolete'
       if (previous && response.status === 409 && data.error === 'REFRESH_REQUIRED') {
         if (!refreshed) {
@@ -33,7 +53,7 @@ export function walletClient(origin) {
       if (response.status !== 200 || !Array.isArray(data.items)) throw Error('wallet unavailable')
       state.value = {
         phase: 'ready', tab, totals: [data.available, data.history],
-        cursor: data.cursor, items: [...(previous?.items ?? []), ...data.items]
+        cursor: data.cursor, items: [...(previous?.items ?? []), ...data.items.map(checkItem)]
       }
       return 'ready'
     } catch {

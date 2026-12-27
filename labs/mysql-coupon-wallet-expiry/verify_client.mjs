@@ -13,6 +13,14 @@ const script = [page(51, 'a'), stale, page(52, 'b'), stale, page(53, 'c'),
   page(52, null), page(54, 'd'), null,
   [200, { items: [[40, 'USED']], available: 2, history: 1, cursor: null }],
   [503, { error: 'UNAVAILABLE' }]]
+// Emit exact wire digits. Building these IDs as JS numbers would mask the bug.
+const rawPage = (token, cursor) => JSON.stringify(page('ID', cursor)[1]).replace('"ID"', token)
+const high = rawPage('9007199254740993', 'large')
+const low = rawPage('9007199254740992', null)
+assert.equal(JSON.parse(high).items[0][0], JSON.parse(low).items[0][0])
+script.push([200, high], [200, low], page('9223372036854775807', null),
+  [200, rawPage('9223372036854775808', null)], [200, rawPage('1.0000000000000001', null)],
+  page('01', null))
 const server = createServer((req, res) => {
   calls.push([req.url, req.headers['wallet-cursor']])
   const reply = script.shift()
@@ -23,7 +31,7 @@ const server = createServer((req, res) => {
   }
   const [code, body] = reply ?? [500, {}]
   res.writeHead(code, { 'Content-Type': 'application/json' })
-  res.end(JSON.stringify(body))
+  res.end(typeof body === 'string' ? body : JSON.stringify(body))
 })
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
@@ -50,7 +58,7 @@ try {
   console.log('paused requests=4 reload=1 blockedOnClear=2')
   await view.open('available')
   await view.more()
-  assert.deepEqual(view.state.value.items.map(x => x[0]), [53, 52])
+  assert.deepEqual(view.state.value.items.map(x => x[0]), ['53', '52'])
   assert.equal(view.more(), 'ignored')
   await view.open('available')
   const old = view.more()
@@ -58,7 +66,7 @@ try {
   await view.open('history')
   assert.equal(await old, 'obsolete')
   assert.equal(await cancelled.promise, true)
-  assert.deepEqual(view.state.value.items, [[40, 'USED']])
+  assert.deepEqual(view.state.value.items, [['40', 'USED']])
   assert.equal(view.state.value.tab, 'history')
   assert.equal(await view.open('available'), 'error')
   assert.equal(view.more(), 'ignored')
@@ -66,6 +74,20 @@ try {
   assert.equal(view.state.value.phase, 'closed')
   assert.equal(calls.length, 10)
   console.log('manual=53,52 oldHTTP=cancelled history=40 unavailable=error requests=10')
+  await view.open('available')
+  await view.more()
+  assert.deepEqual(view.state.value.items.map(x => x[0]), ['9007199254740993', '9007199254740992'])
+  assert.deepEqual(view.state.value.totals, [2, 1])
+  assert.deepEqual(calls[11], ['/wallet/available/next', 'large'])
+  await view.open('available')
+  assert.equal(view.state.value.items[0][0], '9223372036854775807')
+  for (let i = 0; i < 3; i++) {
+    assert.equal(await view.open('available'), 'error')
+    assert.deepEqual(view.state.value.items, [])
+    assert.equal(view.more(), 'ignored')
+  }
+  assert.equal(calls.length, 16)
+  console.log('numericKeys=1 exactKeys=2 maxText=ok invalid=3 requests=16')
 } finally {
   stop()
   view.close()

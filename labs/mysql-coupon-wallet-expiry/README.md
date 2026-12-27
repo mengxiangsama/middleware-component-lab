@@ -209,7 +209,7 @@ sh labs/mysql-coupon-wallet-expiry/verify.sh
 
 [验证脚本](verify_client.mjs)在回环随机端口返回预设响应，实际运行 Vue 同步 watch 和 Node fetch。四次请求依次为首页、失效续页、自动首页、再次失效。两次清空引发的同步回调和在途重复触底都被挡住。手动恢复后读两页，再让服务端扣住新续页，切历史时确认旧响应未写完就关闭。最后检查 503 不触发自动重读。
 
-2026-12-27，macOS 26.5 arm64、Node.js 22.16.0、npm 10.9.2、@vue/reactivity 3.5.22，两次输出均为
+2026-12-27，macOS 26.5 arm64、Node.js 22.16.0、npm 10.9.2、@vue/reactivity 3.5.22，两次输出的前两行如下。后续新增的编号检查见[跨页编号](#issue-id)。
 
     paused requests=4 reload=1 blockedOnClear=2
     manual=53,52 oldHTTP=cancelled history=40 unavailable=error requests=10
@@ -217,3 +217,22 @@ sh labs/mysql-coupon-wallet-expiry/verify.sh
 未渲染浏览器或移动端组件，未验证认证、弱网或数据库取消。MySQL 历史实测见[连续换券](#bounded-refresh)，与本次客户端结果分开。
 
 [Vue 监听实现](https://raw.githubusercontent.com/vuejs/core/v3.5.22/packages/reactivity/src/watch.ts) · [Vue 测试](https://raw.githubusercontent.com/vuejs/core/v3.5.22/packages/reactivity/__tests__/watch.spec.ts) · [Node 全局接口](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/globals.md) · [Vue 官方示例](https://raw.githubusercontent.com/vuejs/docs/main/src/guide/essentials/watchers.md)
+
+<a id="issue-id"></a>
+
+## 两页发券编号合并后重复，如何查到精度损失？
+
+[券包场景](../../docs/scenarios/coupon-wallet-expiry.md#issue-id)的发券记录使用 BIGINT。若 [HTTP 适配器](verify_http.py)按数字返回编号，默认 JSON 解析可能让不同记录产生同一个列表键。优先约定字符串编号。兼容旧接口时，须拿到未被中间层重新序列化的原文。
+
+[wallet_client.mjs](wallet_client.mjs) 在 fetch 后用 response.text() 和 JSON.parse 的 reviver 读取 context.source。按当前二维数组协议，每行第一列为编号，保留为文本，其他列和角标保持原类型。仅接受 1 到 9223372036854775807 的规范十进制表示。若运行时没有数字原文能力，要求服务端发字符串。调用方需同步修改小编号的比较和缓存键，禁止再转 Number。
+
+按[上节](#client-stop)安装同一份临时依赖，运行 node verify_client.mjs。[用例](verify_client.mjs)直接构造两页原始数字，避免测试数据在发送前就被舍入。2026-12-27，macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22，先用旧客户端复现，再运行修正版本两次。
+
+    原始两页    9007199254740993, 9007199254740992
+    旧客户端    9007199254740992, 9007199254740992
+    修正后      "9007199254740993", "9007199254740992"
+    numericKeys=1 exactKeys=2 maxText=ok invalid=3 requests=16
+
+前十次请求回归暂停、恢复、切页取消及 503。新增六次覆盖两页、字符串上限、越界数字、会被舍入为整数的小数和带前导零的字符串。后三者均进入 error，列表为空，不自动重试。仅客户端和回环 HTTP 实测，服务端返回预设数据。
+
+[V8 解析实现](https://raw.githubusercontent.com/nodejs/node/v22.16.0/deps/v8/src/json/json-parser.cc) · [Node fetch](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/globals.md) · [ECMAScript 规范](https://raw.githubusercontent.com/tc39/ecma262/main/spec.html) · [TC39 原文示例](https://raw.githubusercontent.com/tc39/proposal-json-parse-with-source/master/README.md)
