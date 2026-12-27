@@ -9239,3 +9239,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、Python 3.13.7、dnslib 0.9.26。三次实测共享池仍读到零，切换后读到七，旧响应未覆盖展示变量。原 TTL、并发及故障恢复回归通过。两个地址映射到回环 HTTP 端口，未验生产网卡、TLS 或前端。
 - Skill 格式、链接、74 场景及 2042 条标注用例通过。演练换址仍查旧实例和旧池响应晚到，抽查库存回填、同日退款。未安装或调用客户端。
 - 进程基线已核对。临时 HTTP 和 UDP 服务、子进程均退出，独立依赖已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 00:00（北京时间，Mac）· 发货清单压缩中断后防止误发
+
+- 旧版在首单后读错仍留下可正常解压的单行残件。改为[压缩关闭后再发布正式文件](scenarios/shipment-header-pagination.md#gzip-publish)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/95a7db437db90135497b0f9d38718f010e7e585f) · [命令与结果](../labs/python-reproducible-gzip-export/README.md#gzip-publish)
+- macOS 26.5 arm64、CPython 3.13.7、zlib 1.2.12。真实文件写入并注入读取异常，未发布残件，重试得到两单。两个线程竞争同名硬链接仅一个成功，获胜文件未变。三次各五项通过。未验断电、源清单完整性、网络盘或实际仓库交付。
+- Skill 格式和链接、74 场景及 2044 条标注用例通过。演练压缩中断缺单与同名竞争，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程退出，临时 CSV、压缩包及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
