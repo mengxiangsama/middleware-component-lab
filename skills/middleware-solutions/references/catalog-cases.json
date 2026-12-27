@@ -22071,5 +22071,33 @@
       "labs/jdk-http-label-body-budget/LabelQr.java",
       "labs/jdk-http-label-body-budget/VerifyQr.java"
     ]
+  },
+  {
+    "question": "面单摘要正确但二维码印错，怎么阻止进打印队列？",
+    "index_cues": [
+      "面单摘要正确但二维码印错"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQr.java",
+      "labs/jdk-http-label-body-budget/VerifyQrQueue.java"
+    ]
+  },
+  {
+    "question": "PDF面单验码通过但已换版，迟到文件还能入队吗？",
+    "index_cues": [
+      "PDF面单验码通过但已换版"
+    ],
+    "scenarios": [
+      "shipment-label-download"
+    ],
+    "evidence": [
+      "labs/jdk-http-label-body-budget/README.md",
+      "labs/jdk-http-label-body-budget/LabelQr.java",
+      "labs/jdk-http-label-body-budget/VerifyQrQueue.java"
+    ]
   }
 ]

@@ -7,7 +7,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 
 final class VerifyQr {
-    private static byte[] label(int pages, String... values) throws Exception {
+    static byte[] label(int pages, String... values) throws Exception {
         try (var doc = new PDDocument()) {
             for (int n = 0; n < pages; n++) {
                 var page = new PDPage(new PDRectangle(360, 180));
@@ -16,7 +16,7 @@ final class VerifyQr {
                     int x = 15;
                     for (String value : values) {
                         var bits = new QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 300, 300);
-                        var image = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
+                        var image = new BufferedImage(300, 300, BufferedImage.TYPE_BYTE_BINARY);
                         for (int i = 0; i < 300; i++)
                             for (int j = 0; j < 300; j++)
                                 image.setRGB(i, j, bits.get(i, j) ? 0 : 0xffffff);

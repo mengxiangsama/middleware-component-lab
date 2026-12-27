@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 
 /** One database, one current issue per parcel. No printer calls here. */
 final class LabelQueue {
-    static final int LIMIT = 4096;  // Small, uncompressed text labels in this contract.
+    static final int LIMIT = 4096;  // Small HTTP bodies without content encoding.
     enum Result { QUEUED, REPLAY, STALE, EMPTY, CLAIMED }
     enum Decision { GRANTED, TAKEN, STALE, EMPTY }
     record Ticket(String station, String request) {
@@ -81,7 +81,20 @@ final class LabelQueue {
     }
 
     private final String url;
-    LabelQueue(String url) { this.url = url; }
+    @FunctionalInterface
+    interface ContentCheck {
+        void verify(Issue issue, byte[] bytes) throws IOException;
+    }
+
+    private final ContentCheck contentCheck;
+
+    // Original text-only contract relies on the independent issue digest.
+    LabelQueue(String url) { this(url, (issue, bytes) -> {}); }
+
+    LabelQueue(String url, ContentCheck contentCheck) {
+        this.url = url;
+        this.contentCheck = Objects.requireNonNull(contentCheck);
+    }
 
     // Resolve endpoint from trusted configuration and the original issue, never a new order.
     Result fetch(HttpClient http, URI endpoint, Issue expected, Duration budget)
@@ -102,6 +115,7 @@ final class LabelQueue {
         if (response.statusCode() != 200 || !response.headers().allValues("Content-Encoding").isEmpty())
             throw new IOException("unexpected response");
         if (!expected.matches(response.body())) throw new IOException("label mismatch");
+        contentCheck.verify(expected, response.body().clone()); // outside the issue lock
         return admit(expected, response.body());
     }
 

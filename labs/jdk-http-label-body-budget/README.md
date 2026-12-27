@@ -154,9 +154,9 @@ halt-after-commit -> CLAIMED owner=desk-A replayBytes=0 review-required
 
 1. PDFBox 加载不超过 1 MiB 的小文件，检查未加密、单页、UserUnit 为 1、裁剪框每边不超过 432 点。以 144 dpi 渲染第一页。这里只接收可信模板，字节和尺寸限制不能保证任意 PDF 的解码资源可控。生产需隔离解析进程并限制时间与内存。
 2. ZXing 从渲染像素读取 QR。只接受恰好解出一个且内容完全匹配的结果。多码检查只覆盖能解出的码，不能证明页面没有其他损坏码。多码版式、分段码或仅含运单号的模板需要另定规则。
-3. 无法解析、超时或任何非 MATCH 结果均不入队。按签发记录核实并重新获取文件，避免原样反复重试。通过后绑定同一份字节，入队时复核当前版本。原 H2 示例只处理小文本，不能直接传入 PDF。
+3. 无法解析、超时或任何非 MATCH 结果均不入队。按签发记录核实并重新获取文件，避免原样反复重试。通过后绑定同一份字节，入队时复核当前版本。原文本入口不验码，小 PDF 需要[显式启用校验](#qr-queue)。
 
-仓库根运行[脚本](verify-qr.sh)，需要 JDK 21 以上、curl、sha256sum 或 shasum。脚本临时下载并核对 PDFBox App 3.0.5 和 ZXing Core 3.5.3。[验证程序](VerifyQr.java)用 ZXing 生成测试码，由 PDFBox 写入 PDF，保存后从字节重新加载并渲染。
+仓库根运行[脚本](verify-qr.sh)，需要 JDK 21 以上、curl、sha256sum 或 shasum。脚本临时下载并核对 PDFBox App 3.0.5、ZXing Core 3.5.3 和联调用的 H2 2.4.240。[验证程序](VerifyQr.java)用 ZXing 生成测试码，由 PDFBox 写入 PDF，保存后从字节重新加载并渲染。
 
 ```sh
 sh labs/jdk-http-label-body-budget/verify-qr.sh
@@ -171,3 +171,30 @@ PDF 144dpi: match=2 wrong-issue=3 blank=blocked two-codes=blocked two-pages=bloc
 同一正确文件先后两次通过。中间分别拒绝同号旧版、另一包裹、丢失前导零、空白页、正确码旁另有错码、双页。未验证真实渠道、文字地址、实体打印质量或扫码枪。
 
 [PDFBox 渲染](https://raw.githubusercontent.com/apache/pdfbox/3.0.5/pdfbox/src/main/java/org/apache/pdfbox/rendering/PDFRenderer.java) · [插图示例](https://raw.githubusercontent.com/apache/pdfbox/3.0.5/examples/src/main/java/org/apache/pdfbox/examples/pdmodel/AddImageToPDF.java) · [ZXing 多码读取](https://raw.githubusercontent.com/zxing/zxing/zxing-3.5.3/core/src/main/java/com/google/zxing/multi/qrcode/QRCodeMultiReader.java) · [PDFBox 加载接口](https://pdfbox.apache.org/3.0/migration.html)
+
+<a id="qr-queue"></a>
+
+## 如何让完整但印错码的 PDF 在入队前停下？
+
+[面单下载](../../docs/scenarios/shipment-label-download.md#qr-queue)的签发清单来自独立记录。若业务要求核对纸面二维码，在所有 PDF 写入入口使用 [VerifyQrQueue](VerifyQrQueue.java) 中的 `new LabelQueue(url, VerifyQrQueue::verifyCode)`。默认单参数构造仅沿用文本路径的摘要校验，不能混用。旧队列中已有的记录不会自动补验。
+
+1. 复用 [分块响应](VerifyQueue.java)，JDK HttpClient 按 4096 字节硬上限接收无内容编码的正文。此上限比单独验码严格。不要仅扩大代码常量，[表结构](schema.sql)也限制长度。
+2. [fetch](LabelQueue.java) 先检查状态、长度和摘要，再将副本交给 PDFBox 和 ZXing。非 MATCH 或解析异常停止，不写 READY。原字节留给入队使用。下载时限不包含渲染与数据库等待，生产还需独立限制这些步骤。
+3. H2 事务锁住包裹并复核签发，再按包裹和版本去重。网络中断后可查 lookup，只有同一签发仍有效且为空时才重试原下载。码与签发矛盾时核实并重新签发，避免重复下载同一错误文件。
+
+沿用上节依赖，从仓库根运行。第一条包含独立验码和 PDF 联调，第二条回归原文本领取与强停恢复。
+
+```sh
+sh labs/jdk-http-label-body-budget/verify-qr.sh
+sh labs/jdk-http-label-body-budget/verify.sh --claim
+```
+
+2026-12-27，macOS 26.5 arm64、OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3、H2 2.4.240。两次独立回环联调末行一致。
+
+```text
+HTTP PDF: wrong-QR=EMPTY late=STALE current=QUEUED retry=REPLAY reopen=1 READY v4
+```
+
+第 2 版的摘要对应收到的文件，码却是第 1 版。第 3 版发出首字节后发布同号第 4 版，再放行其余字节。两次拒绝后表为空。第 4 版下载两次，关闭重开后通过 `SELECT parcel,rev,state,payload FROM spool` 核对唯一行 P7、4、READY 以及完整字节。合成单页、单 JVM 文件库，未验 PDF 作业领取、出纸或多机部署。
+
+[H2 锁定读取源码](https://raw.githubusercontent.com/h2database/h2database/version-2.4.240/h2/src/main/org/h2/command/query/Select.java)

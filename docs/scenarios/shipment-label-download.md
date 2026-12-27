@@ -62,4 +62,14 @@ JDK 21、H2 2.4.240，在仓库根运行 `sh labs/jdk-http-label-body-budget/ver
 
 仅 MATCH 可进入下一步。无法读码、多码或不符时停下核查，换版后重新获取当前文件。重复验码不产生打印任务。实际入队仍需事务和唯一键，不能据此认定设备已打印。
 
-运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[合成样例](../../labs/jdk-http-label-body-budget/VerifyQr.java) · [依赖、命令及结果](../../labs/jdk-http-label-body-budget/README.md#qr)。2026-12-27，OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3，已验合成 PDF 渲染与解码，未与上面的文本队列或打印设备联调。
+运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[合成样例](../../labs/jdk-http-label-body-budget/VerifyQr.java) · [依赖、命令及结果](../../labs/jdk-http-label-body-budget/README.md#qr)。2026-12-27，OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3，此组只验合成 PDF 渲染与解码。下载到入队另见[小 PDF 联调](#qr-queue)。
+
+<a id="qr-queue"></a>
+
+## 面单摘要正确但二维码印错，如何阻止进入待打印队列？
+
+**同时核对文件、码和当前签发。** 若签发时就排错了版，文件摘要匹配仍会下载到错码。对于有可信签发清单、单码且不超过 4096 字节的固定 PDF，在 [LabelQueue.fetch](../../labs/jdk-http-label-body-budget/LabelQueue.java) 核对完整字节后调用 [LabelQr.check](../../labs/jdk-http-label-body-budget/LabelQr.java)，再锁包裹检查版本。验码消耗 CPU，放在持锁前。只需核对已有文件时用[独立验码](#qr)。
+
+错码停报该票并核实签发，旧版迟到改查当前版本。提交结果不明先查原包裹和版本，重复下载同一正确票只保留一行。READY 仅表示待打印，设备领取另见[工位互斥](#claim)。
+
+从根运行 `sh labs/jdk-http-label-body-budget/verify-qr.sh`。[回环联调](../../labs/jdk-http-label-body-budget/VerifyQrQueue.java) · [命令和证据](../../labs/jdk-http-label-body-budget/README.md#qr-queue)。2026-12-27，OpenJDK 25、PDFBox 3.0.5、ZXing 3.5.3、H2 2.4.240。错码和迟到版零入队，重开文件库仅见第 4 版。未接承运商或真实打印机。
