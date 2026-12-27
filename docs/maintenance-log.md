@@ -9288,3 +9288,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、Node.js 22.16.0。新旧 JSON 进程间联测三次，四项均通过。核对大编号、重放、冲突整页拒绝和改正后恢复。未接数据库、HTTP 或浏览器。
 - Skill 格式、链接、75 场景及 2056 条标注用例通过。演练长编号合并和跨页改量，抽查库存回填和同日退款。未安装或调用客户端。
 - Java、Node 进程已退出，测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 05:30（北京时间，Mac）· 海外付款在回拨时的封批判断
+
+- 原版按纽约钟面顺序误收未来付款。改为[按实际时刻比较](scenarios/first-payment-cohort.md#payment-fold)，报表仍按北京日统计。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/523939de70e5a3a7d0339cac1f6cea1189f5a892) · [命令和输出](../labs/duckdb-first-payment-scopes/README.md#payment-fold)
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。回拨测试三次通过，拒绝两种未来付款，核对空库、修正封批、UTC 重放和重开后首付 2 人。完整回归通过。未接外部渠道或 BI。
+- Skill 格式、链接、75 场景及 2058 条标注用例通过。演练回拨提前入批和重复时刻，抽查库存回填和同日退款。未安装或调用客户端。
+- 进程已退出，临时库、依赖及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
