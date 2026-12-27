@@ -9260,3 +9260,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。三次回环 HTTP 确认同序编号都保留，旧游标返回 409，重读六项无遗漏。另验非法清单、重试、回滚与空页。合成数据，未接数据库、多节点或真实仓库。
 - Skill 格式、链接、75 场景及 2048 条标注用例通过。演练同序漏行和翻页间插入，抽查库存回填及同日退款。未安装或调用客户端。
 - HTTP 监听已关闭，进程退出，测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 03:00（北京时间，Mac）· 发货 CSV 整份下载
+
+- 旧版收到只含一票的 206 仍会覆盖旧报表。新增[整份核验](scenarios/shipment-export-filter.md#full-download)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/453d7e035ee3502488a24218a96a648b36046202) · [命令和输出](../labs/httpx-report-network-budget/README.md#full-download)
+- macOS 26.5 arm64、Python 3.13.7、HTTPX 0.28.1、httpcore 1.0.9。三次回环 HTTP 验证七类异常拒绝、重试五票、原超时回归。未接生产清单服务或对象存储。
+- Skill 格式和链接、75 场景及 2050 条标注用例通过。演练局部应答与等长改价，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程及回环服务已退出，临时文件、隔离依赖和测试目录已清理。Docker 未能核查，未使用。检出待推送核实后清理。
