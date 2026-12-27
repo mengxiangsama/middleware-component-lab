@@ -9232,3 +9232,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、c-ares 1.34.5、Python 3.13.7、dnslib 0.9.26。三次回环 UDP 验证，一秒有效期过后八个调用只刷新一次。另验最短 TTL、零 TTL、名称不存在与临时失败后恢复。未接库存 HTTP 服务与连接池。
 - Skill 格式、链接、74 场景及 2040 条标注用例通过。演练库存地址切换和解析失败，抽查库存回填、同日退款。未安装或调用客户端。
 - 运行前进程号快照因测试记录重名未保留。逐组核实测试进程退出，UDP 监听关闭，临时依赖已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-27 23:00（北京时间，Mac）· 库存域名换址后的 HTTP 长连接
+
+- 上轮只查解析结果。本轮[联调 DNS 刷新和 HTTP 连接池](scenarios/inventory-read-availability.md#dns-pool)，检查实际响应和旧读取晚到的影响。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/6906076897d58f80385136a533fc84f611348d7b) · [命令与证据](../labs/node-dns-stock-ttl/README.md#dns-pool)
+- macOS 26.5 arm64、Node.js 22.16.0、Python 3.13.7、dnslib 0.9.26。三次实测共享池仍读到零，切换后读到七，旧响应未覆盖展示变量。原 TTL、并发及故障恢复回归通过。两个地址映射到回环 HTTP 端口，未验生产网卡、TLS 或前端。
+- Skill 格式、链接、74 场景及 2042 条标注用例通过。演练换址仍查旧实例和旧池响应晚到，抽查库存回填、同日退款。未安装或调用客户端。
+- 进程基线已核对。临时 HTTP 和 UDP 服务、子进程均退出，独立依赖已清理。Docker 未能核查，未使用。检出待远端核实后清理。
