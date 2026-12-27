@@ -1,5 +1,8 @@
 """Read-only reconciliation of sealed merchandise receipts and their line assignments."""
+import csv
 from dataclasses import dataclass
+from pathlib import Path
+import re
 from numbers import Integral
 
 import pandas as pd
@@ -20,6 +23,32 @@ class Seal:
     payments: int
     cells: int
     entries: int
+
+
+def read_receipts(path):
+    """Parse a local UTF-8 export without inferring identifier or missing-value types."""
+    fields = ["batch_id", "currency", *PAYMENT, "order_id", "status", "received_cents"]
+    rows = []
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        try:
+            if next(reader, None) != fields:
+                raise ValueError("unexpected receipt header")
+            for row in reader:
+                if len(row) != len(fields) or any(
+                    not _identifier(v) or any(c in v for c in '\r\n\x00"') for v in row[:-1]
+                ):
+                    raise ValueError("invalid receipt fields")
+                cents = row[-1]
+                if not re.fullmatch(r"[1-9][0-9]{0,9}", cents) or int(cents) > LIMIT:
+                    raise ValueError("invalid receipt cents")
+                rows.append([*row[:-1], int(cents)])
+        except csv.Error as exc:
+            raise ValueError("malformed receipt CSV") from exc
+    if not rows:
+        raise ValueError("empty receipt export")
+    # Keep duplicates until the sealed batch and conflicting payloads are checked.
+    return pd.DataFrame(rows, columns=fields, dtype=object)
 
 
 def _identifier(value):

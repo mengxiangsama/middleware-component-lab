@@ -394,3 +394,38 @@ rejected=6; late 1ns: then=1190 audit=1290; equal: then=1290; replay stable
 ```
 
 [pandas 日期转换](https://pandas.pydata.org/docs/reference/api/pandas.to_datetime.html) · [2.2.3 时间戳实现](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/_libs/tslibs/timestamps.pyx) · [上游用例](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/scalar/timestamp/test_constructors.py)
+
+<a id="receipt-csv"></a>
+
+## 收款 CSV 的支付号变成数值或缺失，怎样重新核对组合支付？
+
+[订单行对账](../../docs/scenarios/order-price-reconciliation.md#receipt-csv)要保留原始支付号。示例渠道允许字面值 NA，且 007 与 7 是不同编号。默认 read_csv 会在这组数据上把前者当缺失、后者中的 007 当数值。若只需固定文本类型，可显式指定 dtype 和 keep_default_na=False 并另外校验结构。这里在构造 DataFrame 前就检查每行宽度和分值，便于整批拒绝。
+
+在财务批处理接入 [read_receipts(path)](payment_lines.py)。只接受本地 UTF-8 文件，可带 BOM。固定表头、顺序和示例数据如下。
+
+~~~csv
+batch_id,currency,channel,merchant,payment_id,order_id,status,received_cents
+B1,CNY,card,shop,007,1,SUCCESS,100
+B1,CNY,wallet,shop,NA,1,SUCCESS,97
+B1,CNY,card,shop,007,1,SUCCESS,100
+~~~
+
+1. 标识非空，不含首尾空白、换行、双引号或 NUL。金额是无前导零的 ASCII 正整数分，上限十亿分。保留所有重投记录。表头不符、行宽错误或分值不合规时停止，保留原文件，要求重新交付。
+2. 按[收款证据约定](#payment-lines)，把返回表作为 payments 传入 audit_payments。必须同时检查来源声明的封账数量、批次、币种、状态及归属。文件解析成功本身不能证明收款成功。
+3. 本例每笔支付必须覆盖每行，启用 require_all_lines=True。相同记录重送一次仍算两笔收款。同号异额、缺一笔或把 007 换成 7 均拒绝。只读重跑，发现差异回查分录，不自动调账。更正另封新批。
+
+用本页开头的 Python 3.13 独立环境及[固定依赖](requirements.txt)，从仓库根运行[核对示例](verify_payment_lines.py)。
+
+~~~sh
+python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py
+python3 -B -O labs/pandas-effective-price-at-order/verify_payment_lines.py
+~~~
+
+2026-12-27，macOS 26.5 arm64、CPython 3.13.7、pandas 2.2.3、NumPy 2.2.6。两次均从临时文件读入合成渠道记录，得到
+
+    CSV inferred=7/missing preserved=007/NA rows=3 receipts=2 replay=same
+    CSV line_delta=0/0/0 crossed=4 wrong_id/conflict/missing=rejected
+
+卡和钱包在前两行各相差一分，方向相反，行总额无法暴露差异。另验乱序去重后结果不变。仅适用于可装入内存的单批商品款，未接真实渠道、验真服务或退款流程。
+
+[pandas CSV 参数](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.read_csv.html) · [pandas 缺失值用例](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/io/parser/test_na_values.py) · [Python CSV 文档](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/csv.rst) · [Python CSV 测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_csv.py)

@@ -9,6 +9,7 @@
 | 同仓同款有零售价、会员价，或不同渠道使用不同价目表 | [按原行价目表核价](#price-book)。需要保留原标识，不能从成交金额猜所属价目表。 |
 | 满十件后整行换价，新版撤掉批发档 | [先选完整报价版本，再按原行件数核价](#tier-pricing)。依赖整版报价和原始件数，不能用分档增量或退款后的数量代替。 |
 | 优惠后金额低于报价，或整单实收正确却怀疑行间错记 | [分开核对单价与商品行入账](#discount-audit)。要有定稿分摊和独立的行级账，只有整单回执时不能判断行间差异。 |
+| 渠道收款文件中支付号 007 或 NA 读入后丢失 | [原样读取支付号再核对归行](#receipt-csv) |
 | 组合支付，逐行总额正确仍怀疑渠道记错 | [把每笔收款对到原行](#payment-lines)。保留独立分配计划和实际分录，才能查出渠道间相抵。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
 | 某仓某款收到暂停报价通知，之后可能重新定价 | [按撤价和恢复事件回放](#withdrawal)。需要明确的动作、接收日志和修订顺序。撤价期间不再用旧报价计算差额。 |
@@ -167,3 +168,13 @@ python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py
 如果源系统本身只有纳秒精度且偏移明确，可以直接传带时区的时间对象。上游已截断时无法逆推先后，需找原始接收日志。来源要求更高精度时，应另定可比较的精确时间表示与同刻排序规则，本例拒绝该批。保留原成交快照，按同一复核截止和固定批次重跑，勿据此自动调账。
 
 从仓库根按[依赖与输出](../../labs/pandas-effective-price-at-order/README.md#raw-clock)准备环境，运行 [时间边界回归](../../labs/pandas-effective-price-at-order/verify_clock.py) `python3 -B labs/pandas-effective-price-at-order/verify_clock.py`。2026-12-26，pandas 2.2.3，晚到 1 纳秒时下单参考价 1190 分，事后复核 1290 分。同刻则下单参考价 1290 分。未接线上报价源。
+
+<a id="receipt-csv"></a>
+
+## 渠道收款 CSV 里明明有 007 和 NA，为什么对账找不到这两笔钱？
+
+**回到原文件，按渠道约定读取支付号。** 若渠道把 007 和 7 当作不同支付号，事后补零可能串单。只有合同明确 NA 是有效编号，才按原文保留。渠道把它当缺失标志时应先隔离核实。
+
+在财务导入环节用 [read_receipts](../../labs/pandas-effective-price-at-order/payment_lines.py) 读取收款，再把来源封账计数、独立分配计划和实际分录交给[逐笔逐行核对](#payment-lines)。已有可信文本表可直接核对。缺原件时不要猜测支付号，也不要仅凭总额相等销账。
+
+[测试数据及调用](../../labs/pandas-effective-price-at-order/verify_payment_lines.py) · [文件格式、命令与证据](../../labs/pandas-effective-price-at-order/README.md#receipt-csv)。2026-12-27，Python 3.13.7、pandas 2.2.3，临时 CSV 实际读入并核对，三行总额均平，发现四处渠道分配差异。未接真实渠道。

@@ -1,9 +1,13 @@
 """Verify the two independent axes of a split-payment audit, including with -O."""
 from dataclasses import replace
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
 import pandas as pd
 
-from payment_lines import CELL, PAYMENT, Seal, audit_payments
+from payment_lines import CELL, PAYMENT, Seal, audit_payments, read_receipts
 from verify_replay import at, orders
 from verify_withdrawal import check, history
 
@@ -31,6 +35,52 @@ def evidence(batch="B1", *, corrected=False):
     return dict(seal=Seal(batch, "SEALED", 2, 6, 7), payments=receipts, plan=plan, entries=entries)
 
 
+def check_export(run, original):
+    header = "batch_id,currency,channel,merchant,payment_id,order_id,status,received_cents\n"
+    card = "B1,CNY,card,shop,007,1,SUCCESS,100\n"
+    wallet = "B1,CNY,wallet,shop,NA,1,SUCCESS,97\n"
+    reject = TestCase().assertRaises
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "receipts.csv"
+
+        def parse(text):
+            path.write_text(text, encoding="utf-8-sig")
+            return read_receipts(path)
+
+        receipts = parse(header + card + wallet + card)
+        guessed = pd.read_csv(path)
+        check(guessed.payment_id.iloc[0] == 7 and pd.isna(guessed.payment_id.iloc[1]), "inference")
+        check(receipts.payment_id.tolist() == ["007", "NA", "007"], "literal IDs")
+
+        def source(name):
+            frame = original[name].copy()
+            frame.loc[frame.channel == "wallet", "payment_id"] = "NA"
+            return frame
+
+        def audit(rows):
+            return run(payments=rows, plan=source("plan"), entries=source("entries"),
+                       require_all_lines=True)
+
+        lines, cells = audit(receipts)
+        check(lines.paid_delta.tolist() == [0, 0, 0], "line totals")
+        check(cells.assignment_delta.tolist() == [-1, 1, 0, 1, -1, 0], "allocation")
+        check(cells.payment_id.tolist() == ["007"] * 3 + ["NA"] * 3, "payment keys")
+        for before, after in zip((lines, cells), audit(parse(header + wallet + card))):
+            pd.testing.assert_frame_equal(before, after)
+        reject(ValueError, audit, parse(header + card.replace("007", "7") + wallet))
+        reject(ValueError, audit, parse(header + card + wallet + card.replace("100", "101")))
+        reject(ValueError, audit, parse(header + card))
+        for text in (header, header.replace("channel", "merchant") + card,
+                     header + card.replace("007", ""), header + card.replace("007", "00\x007"),
+                     header + card.replace(",100", ""), header + card.replace(",100", ",100,"),
+                     header + '"unfinished'):
+            reject(ValueError, parse, text)
+        for bad in ("0", "-1", "01", "1.0", "1e2", "１００", "1000000001"):
+            reject(ValueError, parse, header + card.replace("100", bad))
+        print("CSV inferred=7/missing preserved=007/NA rows=3 receipts=2 replay=same")
+        print("CSV line_delta=0/0/0 crossed=4 wrong_id/conflict/missing=rejected")
+
+
 def verify():
     sale = orders([("1", str(i), "E", sku, at(4), price)
                    for i, sku, price in [(1, "001", 51), (2, "001", 51), (3, "002", 49)]])
@@ -50,6 +100,7 @@ def verify():
     def run(cut=6, **changes):
         return audit_payments(sale, prices, at(cut), frozen, **(original | changes))
 
+    check_export(run, original)
     lines, cells = run()
     check(lines.paid_delta.tolist() == [0, 0, 0], "line amounts")
     check(lines.posted_cents.tolist() == [50, 50, 97], "posted totals")

@@ -22493,5 +22493,33 @@
       "labs/postgres-dock-slot-exclusion/verify_rule_change.py",
       "labs/postgres-dock-slot-exclusion/booking.py"
     ]
+  },
+  {
+    "question": "组合支付对账读CSV后支付号007变成7，怎么核对？",
+    "index_cues": [
+      "组合支付对账读CSV后支付号007变成7"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
+  },
+  {
+    "question": "渠道收款文件里的支付号NA被当成空值怎么办？",
+    "index_cues": [
+      "渠道收款文件里的支付号NA被当成空值"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
   }
 ]
