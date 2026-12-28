@@ -14,7 +14,7 @@ promtool test rules labs/prometheus-warehouse-missing-metric/rules.test.yml
 ## 接入步骤
 
 1. 从独立配置或控制面导出 `warehouse_expected_worker{warehouse,worker}=1`，不要与被监控 Worker 共用唯一的采集生存来源。退役 Worker 从预期清单移除，对预期清单本身另做告警。
-2. Worker 应持续导出 `warehouse_pending_orders{warehouse,worker}`，队列空时明确导出 0。两侧需有一致的稳定标识；给测试数据添加 namespace/tenant 后，匹配标签也要覆盖这些作用域。
+2. Worker 应持续导出 `warehouse_pending_orders{warehouse,worker}`，队列空时明确导出 0。两侧需有一致的稳定标识；给测试数据添加 namespace/tenant 后，分组和匹配标签都要覆盖这些作用域。
 3. 规则用 `unless on(warehouse,worker)` 保留预期存在但实测找不到的行；判断的是是否有样本而非数值真假。确认 dashboard 也保留未知状态，不无条件补 0。
 4. 用 `for: 2m` 阻止瞬时缺失报警；窗口按业务调整。测试在 2 分钟处显式输入 `stale`，所以规则立即看不到该序列。真实抓取与服务发现的失效标记、回看窗口和求值间隔会影响多久被观察到。
 
@@ -28,7 +28,7 @@ promtool test rules labs/prometheus-warehouse-missing-metric/rules.test.yml
 | 4m | 仅 A 触发告警 | 5 |
 | 5m | A 重新上报 0，告警解除 | 5 |
 
-用真实 `promtool` 求值器验证合成时间序列，未联调采集器、Alertmanager、通知送达或生产数据。
+2026-12-04 原版用真实 `promtool` 求值器验证合成时间序列，未联调采集器、Alertmanager、通知送达或生产数据。
 
 [Prometheus 规则测试](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/) · [集合运算](https://prometheus.io/docs/prometheus/latest/querying/operators/#logical-set-binary-operators) · [官方测试样例](https://github.com/prometheus/prometheus/blob/v3.16.0/cmd/promtool/testdata/unittest.yml) · [3.16.0 官方发布](https://github.com/prometheus/prometheus/releases/tag/v3.16.0)
 
@@ -67,3 +67,28 @@ recovered orders_checked b=5
 ```
 
 A 依次上报 0、−1、1.5、NaN、+Inf、不同来源的两个 0、无此序列、单个 0。B 始终为 5。该实验未等待两分钟通知，也没有接入真实队列或仪表盘。[比较和集合运算](https://prometheus.io/docs/prometheus/latest/querying/operators/) · [floor 函数](https://prometheus.io/docs/prometheus/latest/querying/functions/) · [上游测试原文](https://raw.githubusercontent.com/prometheus/prometheus/v3.16.0/cmd/promtool/testdata/unittest.yml)
+
+<a id="roster-switch"></a>
+## 清单发布时换了实例，积压缺报告警还能按时触发吗？
+
+[发货对账监控](../../docs/scenarios/shipment-reconciliation-freshness.md#roster-switch)里，原规则的 unless 会保留左侧清单的 instance 等来源标签。旧版[时间线测试](rules.test.yml)在第 1 分钟得到新旧两条缺报记录，第 2 分钟没有触发告警。新来源的等待计时开始得更晚。
+
+在[记录规则](rules.yml)中只对值为 1 的预期清单按 warehouse、worker 做 group，然后再判断是否缺报。任一副本声明存在就纳入预期。真实积压仍要求唯一有效样本，不能把两条业务数据合并成正常值。若来源观点冲突，陈旧副本可能延长缺报告警。退役时应让所有副本撤销预期。部署前核对下游按 instance 分派的路由，切换规则本身可能改变既有告警身份。
+
+在 PATH 放置同版 Prometheus 和 promtool，从仓库根运行文首两条命令和[本机抓取脚本](verify_live.py)：
+
+~~~sh
+python3 -B labs/prometheus-warehouse-missing-metric/verify_live.py
+~~~
+
+2026-12-28，macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。4 条规则语法通过，原有及新增时间线连续三次通过。第 1 分钟只有一条缺报记录，第 2 分钟触发，第 3 分钟恢复上报 0 后解除。
+
+真实回环服务每秒抓取和求值，保留完整两分钟等待。合成清单通过 replica 标签依次模拟旧副本、双副本、新副本，API 核对三阶段及触发时 activeAt 一致。恢复上报后活动告警清空。原八种样本检查也通过。
+
+~~~text
+handover old -> both -> new: same activeAt, firing=1, recovered=0
+~~~
+
+未验证真实队列、服务发现切换、Alertmanager 分组或通知送达。
+
+[告警身份与计时](https://raw.githubusercontent.com/prometheus/prometheus/v3.16.0/rules/alerting.go) · [集合运算](https://raw.githubusercontent.com/prometheus/prometheus/v3.16.0/docs/querying/operators.md) · [上游用例](https://raw.githubusercontent.com/prometheus/prometheus/v3.16.0/cmd/promtool/testdata/unittest.yml)

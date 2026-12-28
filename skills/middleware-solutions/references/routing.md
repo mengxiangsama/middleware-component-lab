@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 积压缺报已满两分钟，清单换实例后又开始等待 | [清单切换与告警计时](../../../docs/scenarios/shipment-reconciliation-freshness.md#roster-switch) | 只合并预期清单副本。实际积压重复上报仍要查异常。 |
 | 商品列表小写 SKU 在库里有价，批查却漏价 | [批量查价键核对](../../../docs/scenarios/catalog-sku-price-publication.md#price-key) | 先核对请求拼写和库内比较规则，另查撤价与发布版本。 |
 | 双券核销已返回金额，重开库却没有订单 | [建单事务模式](../../../docs/scenarios/coupon-scoped-threshold.md#checkout-mode) | 先查事务是否提交。只有预览金额变化时查优惠范围和叠券顺序。 |
 | 发货预览成功却缺运费、负运费或误报包邮 | [单笔预览金额](../../../docs/scenarios/carrier-create-unknown.md#preview-cents) | 多承运商竞价或两仓合计查[结算询价](../../../docs/scenarios/carrier-quote-deadline.md)，创建运单状态未知另查原单。 |

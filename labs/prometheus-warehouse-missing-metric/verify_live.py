@@ -82,6 +82,57 @@ def exercise(url, worker):
             raise AssertionError(stage)
 
 
+def handover(api, source, queue):
+    """Keep the real two-minute hold while the roster changes labels."""
+    opener = build_opener(ProxyHandler({}))
+
+    def request(path):
+        with opener.open(api + path, timeout=3) as response:
+            return json.load(response)["data"]
+
+    def wait_for(state, seconds, replicas, active=None):
+        end = time.monotonic() + seconds
+        selector = 'warehouse_expected_worker{worker="a",replica!=""}'
+        while time.monotonic() < end:
+            time.sleep(0.5)
+            samples = request("query?" + urlencode({"query": selector}))["result"]
+            if {s["metric"]["replica"] for s in samples} != set(replicas):
+                continue
+            alerts = request("alerts")["alerts"]
+            if not state and not alerts:
+                return
+            if len(alerts) != 1:
+                continue
+            alert = alerts[0]
+            if alert["labels"] != {"warehouse": "hz", "worker": "a", "severity": "ticket",
+                                   "alertname": "WarehousePendingMetricMissing"}:
+                raise AssertionError(alert)
+            if active is not None and alert["activeAt"] != active:
+                raise AssertionError("missing timer restarted")
+            if alert["state"] == state:
+                return alert["activeAt"]
+        raise AssertionError((state, replicas))
+
+    def publish(*replicas):
+        payload = ''.join(
+            f'warehouse_expected_worker{{warehouse="hz",worker="a",replica="{name}"}} 1\n'
+            for name in replicas)
+        source.metrics = lambda: (payload + 'warehouse_expected_worker{warehouse="hz",worker="b"} 1\n').encode()
+
+    publish("old")
+    queue.metrics = lambda: b'warehouse_pending_orders{warehouse="hz",worker="b"} 5\n'
+    start = wait_for("pending", 15, ["old"])
+    publish("old", "new")
+    wait_for("pending", 15, ["old", "new"], start)
+    publish("new")
+    wait_for("pending", 15, ["new"], start)
+    wait_for("firing", 135, ["new"], start)
+    queue.metrics = lambda: (b'warehouse_pending_orders{warehouse="hz",worker="a"} 0\n'
+                             b'warehouse_pending_orders{warehouse="hz",worker="b"} 5\n')
+    wait_for(None, 15, ["new"], start)
+    print("handover old -> both -> new: same activeAt, firing=1, recovered=0")
+
+
 if __name__ == "__main__":
     roster = b'warehouse_expected_worker{warehouse="hz",worker="a"} 1\n' \
              b'warehouse_expected_worker{warehouse="hz",worker="b"} 1\n'
@@ -90,3 +141,4 @@ if __name__ == "__main__":
         configure(directory, source, queue)
         with serve(directory) as api:
             exercise(api, queue)
+            handover(api, source, queue)

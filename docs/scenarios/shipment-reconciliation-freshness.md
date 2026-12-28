@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 任务已退出，仍要知道哪些仓最近成功 | [Pushgateway 和 Prometheus 联调](../../labs/prometheus-pushgateway-warehouse-batch/README.md#result-freshness) | 需要维护仓库名单、分组与时效。实测两个仓的抓取、告警和恢复 |
 | 只想保留最近一次写入的指标 | [按仓整组更新](../../labs/prometheus-pushgateway-warehouse-batch/README.md) | 适合查看历史结果。原样重推也会刷新推送时间，不能单独证明结果有效 |
-| 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。[实测无效样本和恢复](#queue-depth)，无法识别仍在暴露的旧批次结果 |
+| 常驻发货 Worker 要区分空队列和停止上报 | [预期 Worker 对照规则](../../labs/prometheus-warehouse-missing-metric/README.md) | 可以直接抓取时按仓和 Worker 检查。[清单副本切换](#roster-switch) · [实测无效样本和恢复](#queue-depth)，无法识别仍在暴露的旧批次结果 |
 | 最新对账为 0，还要发现早一班缺报 | [分别采集最近结果和班次回执](#shift-monitor) | MySQL、Pushgateway 与 Prometheus 真实联调。需要独立的排班清单和常驻采集端 |
 | 早班晚到，仍要看最近已到期班次 | [按开班时间选到期计划](#latest-due) | 依赖独立清单与可信回执。缺报留空，推送端仍可能被覆盖 |
 | 同一班只换版本，旧结果仍显示零单 | [排班换版与采集清单交接](#schedule-handover) | 同一窗口内逐仓核对版本，清单与账本不一致时隐藏该仓班次结果 |
@@ -315,3 +315,10 @@ Java 对账消费者在汇总前先核对每条消息真实的写入 Schema 和�
 已保证互不重叠时用[默认扫描](#weekly-warehouse)减少内存开销。一票允许多笔收费时改按[收费行](#billing-lines)核对，不能按票折叠。
 
 2026-12-26，Polars 2.2.0 实测 3 行 750 分还原为 2 单 450 分，四类冲突被拒。仅限一次查询的输入集，不保证多任务发布唯一。[步骤与结果](../../labs/polars-shipment-weekly/README.md#weekly-overlap) · [回归断言](../../labs/polars-shipment-weekly/test_weekly_freight.py)
+
+<a id="roster-switch"></a>
+## 发货积压缺报已满两分钟，为什么清单切换后还在等待？
+
+常驻任务的预期清单有冗余来源时，先按仓库和 Worker 固定告警身份，再扣除实际上报者。否则实例地址变化会让同一次缺报重新计时。要求交接期间至少一个来源持续声明该 Worker。若清单本身断流，需要单独监控清单可用性。若各来源代表不同租户或分片，则必须保留这些维度。短时批任务的结果时效另看本页 Pushgateway 方案。
+
+[规则](../../labs/prometheus-warehouse-missing-metric/rules.yml) · [切换时间线](../../labs/prometheus-warehouse-missing-metric/rules.test.yml) · [回环脚本](../../labs/prometheus-warehouse-missing-metric/verify_live.py) · [接入命令和实测](../../labs/prometheus-warehouse-missing-metric/README.md#roster-switch)

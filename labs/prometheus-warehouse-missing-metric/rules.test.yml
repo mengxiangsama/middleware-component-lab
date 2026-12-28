@@ -45,3 +45,34 @@ tests:
       - alertname: WarehousePendingMetricMissing
         eval_time: 5m
         exp_alerts: []
+  - name: roster handover keeps one pending timer
+    interval: 1m
+    input_series:
+      - series: 'warehouse_expected_worker{warehouse="hz",worker="a",instance="old"}'
+        values: '1 1 stale _ _'
+      - series: 'warehouse_expected_worker{warehouse="hz",worker="a",instance="new"}'
+        values: '_ 1 1 1 1'
+      - series: 'warehouse_pending_orders{warehouse="hz",worker="a"}'
+        values: '_ _ _ 0 0'
+    promql_expr_test:
+      - expr: warehouse_worker:pending_metric_missing
+        eval_time: 1m
+        exp_samples:
+          - labels: 'warehouse_worker:pending_metric_missing{warehouse="hz",worker="a"}'
+            value: 1
+    alert_rule_test:
+      - alertname: WarehousePendingMetricMissing
+        eval_time: 1m
+        exp_alerts: []
+      - alertname: WarehousePendingMetricMissing
+        eval_time: 2m
+        exp_alerts:
+          - exp_labels:
+              warehouse: hz
+              worker: a
+              severity: ticket
+            exp_annotations:
+              summary: '订单积压指标缺失：hz/a'
+      - alertname: WarehousePendingMetricMissing
+        eval_time: 3m
+        exp_alerts: []
