@@ -23277,5 +23277,35 @@
       "labs/pandas-warehouse-coverage/coverage_report.py",
       "labs/pandas-warehouse-coverage/verify_tickets.py"
     ]
+  },
+  {
+    "question": "发货事件里出现两个运单号，怎么在发布前拦住？",
+    "index_cues": [
+      "发货事件里出现两个运单号"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/jsonschema-warehouse-event-compose/README.md",
+      "labs/jsonschema-warehouse-event-compose/outbound.py",
+      "labs/jsonschema-warehouse-event-compose/verify_payload.py",
+      "labs/jsonschema-warehouse-event-compose/warehouse-dispatched.schema.json"
+    ]
+  },
+  {
+    "question": "出库事件仓码末尾换行为什么校验还通过？",
+    "index_cues": [
+      "出库事件仓码末尾换行"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/jsonschema-warehouse-event-compose/README.md",
+      "labs/jsonschema-warehouse-event-compose/outbound.py",
+      "labs/jsonschema-warehouse-event-compose/verify_payload.py",
+      "labs/jsonschema-warehouse-event-compose/warehouse-dispatched.schema.json"
+    ]
   }
 ]

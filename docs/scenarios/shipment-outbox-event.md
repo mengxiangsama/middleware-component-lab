@@ -6,7 +6,7 @@
 
 ## 建议怎么使用？
 
-先保证**业务行和待发事件（Outbox）在同一数据库事务内写入**。如果旧表依赖 AFTER 触发器，只用 RETURNING 的稳定主键定位该行；在同一个连接重读最终件数，按读回值写待发事件，再提交。投递端只读已提交记录。每条事件设计稳定 ID，消费端按该 ID 幂等。数据库里有一条待发记录不等于消息已经送达。
+先保证**业务行和待发事件（Outbox）在同一数据库事务内写入**。如果旧表依赖 AFTER 触发器，只用 RETURNING 的稳定主键定位该行；在同一个连接重读最终件数，按读回值写待发事件，再提交。投递端只读已提交记录。每条事件设计稳定 ID，消费端按该 ID 幂等。数据库里有一条待发记录不等于消息已经送达。若问题是同一份出库 JSON 带两个运单号，先看[发布前原文校验](#warehouse-json)。
 
 | 方案 | 适用条件与取舍 | 已验证与未验证 |
 | --- | --- | --- |
@@ -205,3 +205,14 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 不能拿一组的 ACK 当所有组的确认。Redis 8.2 用 `XACKDEL ... ACKED` 只在所有现有组读到并确认后删正文，且每组应在业务落库之后确认。提前登记必需组，不能拿它做历史补数或无限期保留。
 
 [Redis 8.2.2 + SQLite 的接入步骤和实测](../../labs/redis-stream-multi-group-cleanup/README.md) · [两组账与重领断言](../../labs/redis-stream-multi-group-cleanup/verify.py)。直接 XDEL 后只有仓库 12 件；ACKED 则仓库和计费各 12 件，计费重领只认原回执。后来再建计费组已找不到删掉的正文。
+
+<a id="warehouse-json"></a>
+## 发货事件里出现两个运单号，为什么校验通过后下游仍可能拿错号？
+
+**建议** 仓库出库服务若使用 shipmentId、trackingNo、warehouseCode 三字段契约，在交给发布接口前校验最终 JSON 文本。普通解析会保留最后一个同名值，校验通过后转发的原文却仍有两个值。若只有解析完的字典，必须把检查前移到第一次解析时。
+
+1. 用 [publish_if_valid](../../labs/jsonschema-warehouse-event-compose/outbound.py) 接收原文和发布回调。Python 在构造字典前检查重复键，jsonschema 再按[组合契约](../../labs/jsonschema-warehouse-event-compose/warehouse-dispatched.schema.json)校验字段和仓码长度。合法文本原样交给回调。只需验证无歧义的内部对象时可复用[契约组合测试](../../labs/jsonschema-warehouse-event-compose/verify.py)。
+2. 返回错误时隔离事件，记录事件标识和错误类型。凭已提交出库记录核实运单及仓号，再按业务更正流程生成新版本。不要任取第一个或最后一个值，不要反复投递原错报文。回调抛错时先查投递结果，按稳定事件 ID 重试并由下游判重。
+3. 这个三字段契约不含件数或事件 ID，不能直接替换本页其他 Outbox 示例的消息体。它只检查单份原文，不能保证事务一致、重复投递只处理一次或仓号真实存在。入站扫码另看[扫码回执校验](shipment-scan-admission.md)。
+
+2026-12-28，Python 3.13.7 与 jsonschema 4.26.0 实测。[原文测试](../../labs/jsonschema-warehouse-event-compose/verify_payload.py)两轮均拦截七份错误输入，合法原文保留 000423。见[命令与输出](../../labs/jsonschema-warehouse-event-compose/README.md#raw-json)。仅使用内存回调，未联调数据库或消息队列。

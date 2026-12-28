@@ -1,22 +1,13 @@
 """Validate the final outbound payload before passing it to a publisher."""
 import json
 from copy import deepcopy
-from pathlib import Path
 from unittest import TestCase, main
 
 from jsonschema import Draft202012Validator
 
-SCHEMA = json.loads(Path(__file__).with_name("warehouse-dispatched.schema.json").read_text())
-Draft202012Validator.check_schema(SCHEMA)
-VALIDATOR = Draft202012Validator(SCHEMA)
+from outbound import SCHEMA, publish_if_valid
+
 ORDER = {"shipmentId": "S-101", "trackingNo": "000423", "warehouseCode": "HZ-01"}
-
-
-def publish_if_valid(payload: str, publish) -> list:
-    errors = list(VALIDATOR.iter_errors(json.loads(payload)))
-    if not errors:
-        publish(payload)
-    return errors
 
 
 class WarehouseContractTest(TestCase):
