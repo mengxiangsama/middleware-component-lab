@@ -38,3 +38,37 @@ def summarize(raw, expected):
     # Unassigned tickets could belong to any warehouse in this batch.
     report["fee_cents"] = report["known_cents"].where(complete & unassigned.empty)
     return report, unassigned
+
+
+def reconcile_tickets(raw, manifest, expected, batch):
+    """One closed snapshot, one charge per ticket, independent manifest of ticket ownership."""
+    def valid(key):
+        return isinstance(key, str) and bool(key) and key.strip() == key
+
+    if not valid(batch) or manifest.empty:
+        raise ValueError("need an identified batch and a nonempty manifest")
+    keys = ["batch", "ticket", "warehouse"]
+    facts = keys + ["fee_cents"]
+    for frame, columns in ((manifest, keys), (raw, facts)):
+        if not frame.columns.is_unique or set(frame.columns) != set(columns):
+            raise ValueError("unexpected snapshot columns")
+        for field in keys:
+            if not all(valid(key) for key in frame[field]):
+                raise ValueError("invalid identity")
+        if not frame["batch"].eq(batch).all():
+            raise ValueError("wrong batch")
+    if raw["fee_cents"].dtype != pd.Int64Dtype():
+        raise TypeError("expected nullable Int64 cents")
+    if manifest["ticket"].duplicated().any():
+        raise ValueError("duplicate manifest ticket")
+
+    unique = raw.drop_duplicates(subset=facts)
+    if unique["ticket"].duplicated().any():
+        raise ValueError("conflicting ticket facts")
+    # Join on ownership too. A ticket moved to another warehouse cannot balance the batch.
+    matched = manifest.merge(unique, on=keys, how="outer", indicator=True, validate="one_to_one")
+    missing = int(matched["_merge"].eq("left_only").sum())
+    extra = int(matched["_merge"].eq("right_only").sum())
+    if missing or extra:
+        raise ValueError(f"missing={missing} extra={extra}")
+    return summarize(matched, expected)

@@ -23249,5 +23249,33 @@
       "labs/h3-shipment-neighborhood/dispatch.py",
       "labs/h3-shipment-neighborhood/verify_pickup.py"
     ]
+  },
+  {
+    "question": "分仓运费行数没变却漏票，重复上报怎么查？",
+    "index_cues": [
+      "分仓运费行数没变却漏票"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/pandas-warehouse-coverage/README.md",
+      "labs/pandas-warehouse-coverage/coverage_report.py",
+      "labs/pandas-warehouse-coverage/verify_tickets.py"
+    ]
+  },
+  {
+    "question": "仓库实收票号归错仓，汇总前如何发现？",
+    "index_cues": [
+      "仓库实收票号归错仓"
+    ],
+    "scenarios": [
+      "shipment-reconciliation-freshness"
+    ],
+    "evidence": [
+      "labs/pandas-warehouse-coverage/README.md",
+      "labs/pandas-warehouse-coverage/coverage_report.py",
+      "labs/pandas-warehouse-coverage/verify_tickets.py"
+    ]
   }
 ]

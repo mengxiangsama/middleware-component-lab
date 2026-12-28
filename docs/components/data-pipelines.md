@@ -421,7 +421,7 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 ## pandas
 
-对账需要区分真实零、金额未知和未上报时，运行 [pandas 到账覆盖](../../labs/pandas-warehouse-coverage/README.md)，核对分组保留的源行和金额。[分开已知小计和整仓实收](../scenarios/shipment-reconciliation-freshness.md#fee-coverage)，有金额未归仓时暂停本批金额发布。
+对账需要区分真实零、金额未知和未上报时，运行 [pandas 到账覆盖](../../labs/pandas-warehouse-coverage/README.md)，核对分组保留的源行和金额。[分开已知小计和整仓实收](../scenarios/shipment-reconciliation-freshness.md#fee-coverage)，有金额未归仓时暂停本批金额发布。重传可能掩盖缺票时先做[逐票核对](../scenarios/shipment-reconciliation-freshness.md#ticket-coverage)。
 
 组合支付对账出现空支付号或前导零丢失时，先查[收款 CSV 原文和归行](../scenarios/order-price-reconciliation.md#receipt-csv)。
 

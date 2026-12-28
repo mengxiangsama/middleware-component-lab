@@ -78,6 +78,7 @@
 | 预留改量版本传布尔值、达到上限 | [购物车改量](../../../docs/scenarios/cart-hold-quantity.md#revision-limit) | 先校验请求与已有值。实际冻结库存时另查同库回执。 |
 | 更正后首付人数不变，或有人移出本月 | [新增名单差异](../../../docs/scenarios/first-payment-cohort.md#first-changes) | 比两版首日和归属品类。要找同日同类的订单替换，另核付款明细。 |
 | 运单编辑时自提开关传两次或漏传备注 | [运单部分修改](../../../docs/scenarios/shipment-header-pagination.md#patch-keys) | 先校验原始请求。若是下游 CDC 缺列，另查发货事件行镜像。 |
+| 分仓实收行数相同但重传掩盖漏票、票号归错仓 | [封账清单逐票核对](../../../docs/scenarios/shipment-reconciliation-freshness.md#ticket-coverage) | 先查独立出单清单。整票存在且只缺金额时查实收覆盖。 |
 | 仓库实收部分未填、零元与缺报混淆，或金额缺仓号 | [实收覆盖](../../../docs/scenarios/shipment-reconciliation-freshness.md#fee-coverage) | 先检查本批明细和名单。旧批次仍在展示时另查成功时间，漏整票需独立清单。 |
 | 游客报价里有两个档位、重复金额或第二份报价 | [共享查价前检查回包](../../../docs/scenarios/box-list-price-view.md#quote-body) | 查原始响应体。地址预设会员参数另查旧入口隔离，资格由业务服务核实。 |
 | 提高标题权重后仍命中描述，改名后换搜索器才正常 | [标题词项与读快照](../../../docs/scenarios/product-title-search.md#title-scope) | 先用新搜索器限定标题。若主表已改而外部内容索引仍命中，另查写入和重建。 |

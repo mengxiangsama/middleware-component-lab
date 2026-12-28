@@ -284,6 +284,15 @@ SQLite 标量子查询只取第一行，没行时返回 NULL；不能用 COALESC
 
 2026-12-25，Prometheus 3.16.0 对本机两个合成端点实际抓取，验证重复零、异常值、停报与恢复，未接真实队列或通知渠道。[回环实验](../../labs/prometheus-warehouse-missing-metric/verify_live.py) · [命令与结果](../../labs/prometheus-warehouse-missing-metric/README.md#queue-depth)
 
+<a id="ticket-coverage"></a>
+## 分仓实收行数没变，一票重传抵掉一票漏报怎么发现？
+
+**建议** 每批每票只有一笔实收、且有独立封账明细时，在看板汇总前调用 [reconcile_tickets](../../labs/pandas-warehouse-coverage/coverage_report.py)。用批次、票号和所属仓核对，再算金额。只有已在上游逐票核对的批次才直接走[金额覆盖](#fee-coverage)。只有仓库名单或总行数时无法证明没有漏票。
+
+- 同票同仓同金额重传只计一次。票号按原字符串匹配，001 和 1 分开。错批、换仓、缺票、多票或同票不同金额均停止本批发布。核对两端原始数据，补齐后用完整快照重算，不按到达顺序挑一条。
+- 数据齐全后仍须检查金额。整票存在但金额为空时只保留已知小计。两端同时漏票、金额本身填错或多个版本抢发都需要额外控制。
+- 2026-12-28，pandas 2.2.3 在本机内存实测。三行输入仍能把东仓 350 分算成 200 分且标为完整。逐票核对拒绝该批，补票后东仓 350 分、西仓 0 分，乱序重传结果不变。[运行命令与结果](../../labs/pandas-warehouse-coverage/README.md#ticket-coverage) · [核对脚本](../../labs/pandas-warehouse-coverage/verify_tickets.py)
+
 <a id="fee-coverage"></a>
 ## 一票零元、一票金额没填，仓库实收能报零吗？
 
