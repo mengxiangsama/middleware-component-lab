@@ -9323,3 +9323,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。4 条规则、三次时间线通过。回环实测每秒抓取和求值，合成清单切换时 activeAt 不变，完整等待两分钟后触发一条，恢复 0 后解除。八种样本回归通过。未接真实队列和 Alertmanager。
 - Skill 格式、链接、75 场景及 2066 条标注用例通过。演练告警延迟和双副本重复缺报，抽查库存回填和同日退款。未安装或调用客户端。
 - 回环服务和测试进程已退出，临时 TSDB、独立发行包和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 10:30（北京时间，Mac）· 手持机重传会掩盖盘亏吗？
+
+- 原 Counter 示例依赖上游去重，一件重发两次可误报平账。新增[盘点场景](scenarios/warehouse-stocktake-reconciliation.md)，比较已去重清单和 SQLite 持久流水。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ec6bab82a5165ab70680fa953a79b29496cbdf1b) · [运行命令与输出](../labs/python-counter-inventory-balance/README.md#scan-ledger)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4，独立文件两轮实测。两连接同时写同一流水只计一次，重开仍少一件。锁忙后重试保留东仓少一件、西仓多一件。同号四个版本阻止出表，新批次独立。原 Counter 回归盈亏各五件。未接真实设备，未测自动封账或跨店合并。
+- Skill 格式、内部链接、76 个场景及 2069 条标注用例通过。演练重传、冲突、分仓差额，跨店分摊仍无匹配。抽查库存回填及同日退款。未安装或调用客户端。
+- 测试进程已退出，临时库和测试目录已清理。Docker 未能核查，未使用。独立检出待远端核实后清理。
