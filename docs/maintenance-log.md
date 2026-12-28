@@ -9491,3 +9491,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。缺名册、缺标记、断号及未补齐均阻断。补齐后东仓少一件。两轮各 12 次完成与封账竞争，原扫码、封账补传及 NumPy 2.3.5 分仓计价回归通过。未接真实设备，未验跨库同步。
 - Skill 格式与链接通过，77 个场景和 2116 条标注用例通过。演练零扫码及完成标记早于流水，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 05:30（北京时间，Mac）· 盘点封账后迟到件归档
+
+- 仅拒收迟到流水会缺少复核证据。接收接口[按原批区分新流水与同号变更](scenarios/warehouse-stocktake-reconciliation.md#late)，归档成功后才回复。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/f605a50b3439ee66cb377e677ff3b569b12c9b4f) · [命令和输出](../labs/python-counter-inventory-balance/README.md#late)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮各 8 连接重发同一迟到件只留一条，另验写入失败、丢弃回包及多种件数。原表仍为东仓少一件。扫码、名册、封账及 NumPy 2.3.5 计价回归通过。未接设备或审批调账。
+- Skill 格式与链接通过，77 个场景和 2118 条标注用例通过。演练封账后补传与同号改件数，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
