@@ -7,6 +7,8 @@ from zipfile import ZipFile
 
 import openpyxl
 
+from statement import validate
+
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 
@@ -25,21 +27,6 @@ def manufacture_cached_fixture(before, after):
                 result.text = "10"  # stale (was 5*2); actual literal inputs are 7 and 2
                 content = ET.tostring(sheet)
             target.writestr(item, content)
-
-
-def validate(sheet, row):
-    ref, quantity, cents, displayed = sheet[row][:4]
-    if ref.data_type != "s" or not ref.value:
-        raise ValueError(f"{ref.coordinate}: shipment ID must be literal text")
-    for cell in (quantity, cents):
-        if cell.data_type != "n" or type(cell.value) is not int or cell.value < 1:
-            raise ValueError(f"{cell.coordinate}: expected a positive literal integer")
-    total = quantity.value * cents.value
-    if displayed.data_type == "f":
-        return (ref.value, total, "formula ignored")
-    if type(displayed.value) is not int or displayed.value != total:
-        raise ValueError(f"{displayed.coordinate}: declared cents do not match")
-    return (ref.value, total, "literal checked")
 
 
 def main():

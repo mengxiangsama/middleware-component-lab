@@ -29,6 +29,7 @@
 | 订单监控同一工单有多次探测，旧成功晚于新失败 | [查探测登记顺序](../../../docs/scenarios/order-service-monitoring.md#probe-order) | 即使都在四秒内，较早登记的结果也不能关工单。单次探测等锁过久另查有效期。 |
 | 订单监控恢复探测在等工单写锁时失效 | [拿锁后复核](../../../docs/scenarios/order-service-monitoring.md#probe-lock) | 先核对目标身份与证据年龄。区分监控工单关闭和未支付订单关闭。 |
 | 门店接单上限停止刷新或读结果积压 | [快照有效期](../../../docs/scenarios/store-order-limit-reload.md#snapshot-age) | 连接健康时仍按核验时间判断。累计接单额度另查业务事务。 |
+| 发货结算表合计没错但件数单价反了，或公式缓存过期 | [结算底单核对](../../../docs/scenarios/shipment-file-import.md#settlement-inputs) | 用独立底单核对两个输入，区分合计公式和输入公式。 |
 | 合并运单内下行还存着另一票或公式 | [核对合并前的单元格值](../../../docs/scenarios/shipment-file-import.md#merge-content) | 合并后读到空值仍需查原文件。看不到整行另查隐藏和筛选。 |
 | 发货 XLSX 没有隐藏行但保留筛选条件 | [全量复核前退回](../../../docs/scenarios/shipment-file-import.md#saved-filter) | 区分工作表、表格对象筛选与显式隐藏。导出权限另查发货导出。 |
 | 自提站内信插入中断，恢复时要不要重发 | [提交前后对照](../../../docs/scenarios/pickup-reminder.md#before-commit) | 区分事务内可见与提交成功。已隔离的坏消息另查死信。 |

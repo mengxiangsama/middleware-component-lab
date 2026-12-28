@@ -23337,5 +23337,33 @@
       "labs/numpy-inventory-cent-overflow/verify_snapshot.py",
       "labs/numpy-inventory-cent-overflow/value.py"
     ]
+  },
+  {
+    "question": "发货结算件数单价写反但金额没变，怎样查出来？",
+    "index_cues": [
+      "发货结算件数单价写反但金额没变"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-formula-cache/README.md",
+      "labs/openpyxl-shipment-formula-cache/statement.py",
+      "labs/openpyxl-shipment-formula-cache/verify_statement.py"
+    ]
+  },
+  {
+    "question": "发货结算表公式缓存过期，导入如何核对？",
+    "index_cues": [
+      "发货结算表公式缓存过期"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-formula-cache/README.md",
+      "labs/openpyxl-shipment-formula-cache/statement.py",
+      "labs/openpyxl-shipment-formula-cache/verify_statement.py"
+    ]
   }
 ]
