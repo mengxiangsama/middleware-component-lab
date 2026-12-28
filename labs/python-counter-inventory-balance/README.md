@@ -101,3 +101,31 @@ disputed batch blocked; explicit empty manifest east -2
 ```
 
 用两个线程和独立文件库连接同时提交封账与一笔清单外扫码，逐次检查两种允许结果。写入成功则旧清单封账失败，核对新清单后重新封账。封账成功则补传被拒。另按固定顺序覆盖两条路径。未验证设备侧清单生成、断电恢复或多节点封账。
+
+<a id="devices"></a>
+## 设备没上传，是零件还是没完成？
+
+[盘点接收服务](../../docs/scenarios/warehouse-stocktake-reconciliation.md#devices)在开盘前拿到 A、B 两台设备的可信名单。账面 3 件，A 扫两笔各一件，B 没有扫码。目标是等 B 明确完成、A 的两笔原始记录和独立清单全部到齐，再认定少一件。
+
+1. 本机文件库使用 [ledger.py](ledger.py)。启动时执行 initialize(path) 建表，开盘前调用 `register(path, batch, ["A", "B"])`，成功后才开放接收。顺序不同的同一名单可重发，不能中途缩减。批次号不复用。
+2. 设备号不含冒号，每批从 1 起逐笔连续编号，重传保留原号。接收端按设备身份校验后调用 `accept(path, batch, "A:1", "east", "001", 1)`。设备停扫后独立发送最后序号，调用 `finish(path, batch, "A", 2)` 和 `finish(path, batch, "B", 0)`。序号按流水笔数计，与每笔包含几件无关。相同标记重发安全，未知设备或改号被拒，冲突须隔离复核，原标记不会自动失效。
+3. 服务端固定调用 `seal(path, batch, book, manifest, require_devices=True)`。默认模式允许未登记名册的旧流程，适合已有上游完成证明的场合。SQLite 写事务内检查全部标记、独立明细的设备与序号、去重后的接收记录，再由 Counter 算差异。未完成不写结果。锁忙或回包丢失重试原请求。若名册或最终序号本身错误，暂停本批并另开批次复核。
+4. 这是封账校验，接收接口不会主动拦截所有错误设备流水。错误流水会阻止明细匹配。未实现终端认证、设备自动发现、故障设备替换或库存调整。
+
+仓库根运行[验证程序](verify_devices.py)，只需 Python 3.13 及内置 SQLite。
+
+~~~sh
+python3 -B labs/python-counter-inventory-balance/verify_devices.py
+python3 -B labs/python-counter-inventory-balance/verify_seal.py
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两次独立文件库实测均输出
+
+~~~text
+no_roster=blocked offline=blocked zero=confirmed gap=blocked missing_upload=blocked replay=east:-1
+12 completion/seal races converged; explicit empty=east:-3 3.50.4
+~~~
+
+每轮另用 12 个空批次让完成标记与封账竞争。先封账只能拒绝或读到已提交的标记，完成后重试均为东仓少 3 件。原有 20 次封账与补传竞争回归通过。
+
+[SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [重复插入处理](https://www.sqlite.org/lang_upsert.html) · [SQLite 官方测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/upsert1.test) · [Python 事务示例](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst)

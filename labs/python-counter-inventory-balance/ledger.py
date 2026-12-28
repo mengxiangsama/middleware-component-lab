@@ -27,6 +27,12 @@ def initialize(path):
             )
         """)
         db.execute("""
+            CREATE TABLE IF NOT EXISTS devices (
+                batch TEXT NOT NULL, device TEXT NOT NULL, final_seq INTEGER,
+                PRIMARY KEY (batch, device)
+            ) WITHOUT ROWID
+        """)
+        db.execute("""
             CREATE TRIGGER IF NOT EXISTS reject_late_scan BEFORE INSERT ON scans
             WHEN EXISTS (SELECT 1 FROM sealed WHERE batch = NEW.batch)
             BEGIN
@@ -38,6 +44,66 @@ def initialize(path):
 def require_id(value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("nonblank string ID required")
+
+
+def register(path, batch, devices):
+    """Freeze a nonempty roster before accepting the first scan."""
+    require_id(batch)
+    if not isinstance(devices, (list, tuple)) or not devices:
+        raise ValueError("explicit device list required")
+    for device in devices:
+        require_id(device)
+        if ":" in device:
+            raise ValueError("reserved separator")
+    if len(set(devices)) != len(devices):
+        raise ValueError("duplicate device")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = {row[0] for row in db.execute("SELECT device FROM devices WHERE batch=?", (batch,))}
+        if prior == set(devices):
+            return
+        if prior or db.execute(
+            "SELECT 1 FROM scans WHERE batch=? UNION ALL SELECT 1 FROM sealed WHERE batch=? LIMIT 1",
+            (batch, batch),
+        ).fetchone():
+            raise ManifestMismatch("cannot change roster", batch)
+        db.executemany("INSERT INTO devices(batch, device) VALUES (?, ?)",
+                       [(batch, device) for device in devices])
+
+
+def finish(path, batch, device, last):
+    """The device declares its final contiguous sequence 1..last, including zero."""
+    require_id(batch)
+    require_id(device)
+    if type(last) is not int or not 0 <= last < 2**63:
+        raise ValueError("invalid last sequence")
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        changed = db.execute("""
+            UPDATE devices SET final_seq=? WHERE batch=? AND device=? AND final_seq IS NULL
+        """, (last, batch, device)).rowcount
+        if not changed and db.execute(
+            "SELECT final_seq FROM devices WHERE batch=? AND device=?", (batch, device)
+        ).fetchone() != (last,):
+            raise ManifestMismatch("unknown device or changed marker", device)
+
+
+def _check_devices(db, batch, declared, required):
+    limits = dict(db.execute("SELECT device, final_seq FROM devices WHERE batch=?", (batch,)))
+    if not limits:
+        if required:
+            raise ManifestMismatch("missing roster", batch)
+        return  # Original mode: externally completed manifest.
+    if None in limits.values():
+        raise ManifestMismatch("missing device completion", batch)
+    # Distinct canonical IDs within the ranges plus full cardinality prove no gaps.
+    for event in declared:
+        device, _, seq = event.partition(":")
+        if (device not in limits or not seq.isascii() or not seq.isdecimal()
+                or seq.startswith("0") or len(seq) > 19 or int(seq) > limits[device]):
+            raise ManifestMismatch("unexpected device sequence", event)
+    if len(declared) != sum(limits.values()):
+        raise ManifestMismatch("missing sequence", batch)
 
 
 def validate_scan(batch, event, warehouse, sku, units):
@@ -96,7 +162,7 @@ class ManifestMismatch(Exception):
     pass
 
 
-def seal(path, batch, expected_rows, manifest, *, timeout=5):
+def seal(path, batch, expected_rows, manifest, *, timeout=5, require_devices=False):
     """Compare an independent final list of (event, warehouse, sku, units) to receipts."""
     require_id(batch)
     expected = count(expected_rows)
@@ -112,6 +178,7 @@ def seal(path, batch, expected_rows, manifest, *, timeout=5):
 
     with closing(connect(path, timeout)) as db, db:
         db.execute("BEGIN IMMEDIATE")
+        _check_devices(db, batch, declared, require_devices)
         prior = db.execute(
             "SELECT snapshot, report FROM sealed WHERE batch=?", (batch,)
         ).fetchone()
