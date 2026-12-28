@@ -22960,5 +22960,33 @@
       "labs/python-counter-inventory-balance/README.md",
       "labs/python-counter-inventory-balance/verify.py"
     ]
+  },
+  {
+    "question": "盘点封账时手持机还在补传，怎么保证不漏计？",
+    "index_cues": [
+      "盘点封账时手持机还在补传"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/ledger.py",
+      "labs/python-counter-inventory-balance/verify_seal.py"
+    ]
+  },
+  {
+    "question": "盘点封账回包丢失，重新提交会不会改写差异表？",
+    "index_cues": [
+      "盘点封账回包丢失"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/ledger.py",
+      "labs/python-counter-inventory-balance/verify_seal.py"
+    ]
   }
 ]
