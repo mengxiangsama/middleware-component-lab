@@ -9470,3 +9470,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。两轮回环 HTTP 实测旧版 7 项和新版 6 项，重发与错误发布不挤掉旧版。内容切回后最早游标返回 409。默认模式回归通过。未验多节点共享或定时过期。
 - Skill 格式与链接通过，77 个场景和 2110 条标注用例通过。演练盘点续读与旧版回收，抽查库存回填及订单超时。未安装或调用客户端。
 - 回环 HTTP 服务已关闭，测试进程退出，临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 03:00（北京时间，Mac）· 大批量配送半径召回
+
+- H3 一圈邻格漏单，多次扫描又要反复计算全量距离。新增[三维索引加球面复核](scenarios/shipment-dispatch-radius.md#radius-index)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/15c2171ba71bf7c6c36cf7e85cce1b21a36f01fb) · [命令和输出](../labs/h3-shipment-neighborhood/README.md#radius-index)
+- macOS 26.5 arm64、Python 3.13.7、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1、Core 4.5.0。两轮各 50,006 个去重运单，7 个查询与全量结果逐项一致。跨线查询 4 个候选保留 3 个。原半径、领取、退回与取货回归通过。未验性能收益或在线更新。
+- Skill 格式与链接通过，77 个场景和 2112 条标注用例通过。演练大批量合单与跨线漏单，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时目录、依赖与测试库已清理。Docker 未能核查，未使用。检出待远端核实后清理。
