@@ -2,7 +2,7 @@
 
 | 场景 | 候选和缺口 | 当前验证状态 |
 | --- | --- | --- |
-| [配送路由编辑](carrier-routing-edit.md) | 验证生产数据库隔离、配置审计及缓存刷新 | 已验 SQLite 旧表单和写入时版本冲突 |
+| [配送路由编辑](carrier-routing-edit.md) | 验证生产数据库隔离、同号并发及缓存刷新 | 已验 SQLite 旧表单、写入冲突及[审计回执与回滚](carrier-routing-edit.md#receipt) |
 | [盘点扫码](warehouse-stocktake-reconciliation.md) | 设备名册与完成标记缺失、迟到件持久归档待验。跨店合并和分摊缺业务规则 | 已验单机重放、冲突阻断、清单封账与补传竞争及[分仓计价](warehouse-stocktake-reconciliation.md#valuation)。成本审批和调整待验 |
 | [SKU 清单续页](sku-catalog-pagination.md) | 多节点共用版本、数据库排序一致性、旧版保留与回收 | 已验单进程 HTTP 同序续页与换版重读 |
 | [发货异步日志](shipment-async-log-state.md) | 实际采集端字段映射、重投去重与归档过期恢复 | 已验[单文件](shipment-async-log-state.md#json-file)及[本机固定窗口轮转](shipment-async-log-state.md#window)。 |

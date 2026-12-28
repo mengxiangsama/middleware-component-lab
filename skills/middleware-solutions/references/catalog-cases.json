@@ -23479,5 +23479,33 @@
       "labs/duckdb-parquet-report/snapshot.py",
       "labs/duckdb-parquet-report/verify_empty.py"
     ]
+  },
+  {
+    "question": "配送时限保存回包丢失，后来别人改为八天，原请求成功了吗？",
+    "index_cues": [
+      "配送时限保存回包丢失"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_audit.py"
+    ]
+  },
+  {
+    "question": "配送配置审计失败回滚如何验证时限和操作记录一起撤销？",
+    "index_cues": [
+      "配送配置审计失败回滚"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_audit.py"
+    ]
   }
 ]

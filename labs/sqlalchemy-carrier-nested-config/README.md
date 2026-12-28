@@ -66,3 +66,30 @@ flush conflict rolled back; confirmed v4 edit: v5 days=8 fallback=false
 实测使用本机 sqlite3 默认事务模式，两个会话按固定顺序交错提交。其他隔离级别下数据库也可能先报锁忙或序列化失败，应回滚后重读。未运行浏览器、线上数据库或跨节点配置刷新。
 
 [版本列文档](https://docs.sqlalchemy.org/en/21/orm/versioning.html) · [官方版本冲突测试](https://raw.githubusercontent.com/sqlalchemy/sqlalchemy/rel_2_1_9/test/orm/test_versioning.py)
+
+<a id="receipt"></a>
+## 保存结果不明时如何查回原操作？
+
+[配送路由场景](../../docs/scenarios/carrier-routing-edit.md#receipt)中，甲把 3 天改到 5 天后丢失响应，乙随后改到 8 天。只查现值无法判断甲的操作。需要追溯时使用 [save](audit.py) 和独立的 route_receipt 表。若只需拒绝过期修改，沿用上面的版本列即可。
+
+1. 测试使用新库，导入 audit 后调用 Base.metadata.create_all。已有版本列的库须先迁移回执表，路由和请求号为联合主键。保持路由 ID 稳定且不复用。所有更新入口都应走此事务，历史缺口无法倒推。
+2. 后台先鉴权，从可信身份取 actor。前端为一次确认生成唯一请求号并保存原参数。调用 `save(engine, "east", "A", "alice", 1, days=5)`。命令依次记录原版本、天数和备用仓开关，未改字段为 null。另存目标字段旧值、操作者和提交版本。不接受无变化请求。
+3. SQLAlchemy 先按版本写路由，再写回执，SQLite 一起提交。回执失败时修复原因后原样重试。超时或竞争报错先回滚，开新事务查原号，核对身份和命令后才能返回历史版本。查不到时仍须核对当前版本，已变化就重新确认并换号。纠错也要以最新版本另提请求，不能直接覆盖后续修改。
+4. 限制回执读写，至少覆盖重试及追溯周期。删掉记录会失去原结果。这里没有防篡改、批量写入保护或缓存刷新，也没有实测并发抢同号、真实网络故障和线上数据库。
+
+从仓库根在独立虚拟环境执行[回归](verify_audit.py)，不要开启 Python 优化模式。
+
+~~~sh
+python3 -m pip install -r labs/sqlalchemy-carrier-nested-config/requirements.txt
+python3 -B labs/sqlalchemy-carrier-nested-config/verify_audit.py
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4。文件库触发器确认路由已写到第 2 版后阻断回执插入。独立会话核实回滚，移除触发器后重试，丢弃返回值，再次改版并断开连接池后重放。两轮均为
+
+~~~text
+receipt failure rolled back: v1 days=3 receipts=0
+A replay=v2 current=v3 days=8 history=alice:3->5,bob:5->8
+conflicts, stale form and no-op rejected: receipts=2
+~~~
+
+[官方事务示例](https://docs.sqlalchemy.org/en/21/orm/session_transaction.html)及上节版本冲突测试。
