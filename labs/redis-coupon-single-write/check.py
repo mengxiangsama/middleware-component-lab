@@ -1,5 +1,7 @@
 """Local Redis only. No production clients or data."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 import socket
 import subprocess
 import sys
@@ -24,27 +26,67 @@ def exercise(call):
         assert command("GET", "legacy:receipts") == "old-format"
     print("legacy: two WRONGTYPE errors, quota 5 -> 3 -> 1; no receipt")
 
-    def reserve(key, request, qty):
-        return call("--eval", str(script), key, ",", request, qty)
+    def reserve(key, request, qty, owner="001"):
+        return call("--eval", str(script), key, ",", request, qty, owner)
 
     assert command("SET", "bad-format", "old-format") == "OK"
     assert reserve("bad-format", "R1", "2") == "UNAVAILABLE"
     assert command("GET", "bad-format") == "old-format"
     assert reserve("missing", "R1", "2") == "UNAVAILABLE"
     assert command("EXISTS", "missing") == "0"
-    assert command("HSET", "bad-quota", "remaining", "7x") == "1"
+    assert command("HSET", "bad-quota", "remaining_v2", "7x") == "1"
     assert reserve("bad-quota", "R1", "2") == "UNAVAILABLE"
     assert command("HLEN", "bad-quota") == "1"
-    assert command("HGET", "bad-quota", "remaining") == "7x"
-    assert command("HSET", "coupon:g9", "remaining", "5") == "1"
+    assert command("HGET", "bad-quota", "remaining_v2") == "7x"
+    assert command("HSET", "coupon:g9", "remaining_v2", "5") == "1"
     assert reserve("coupon:g9", "R1", "02") == "INVALID_REQUEST"
     assert reserve("coupon:g9", "R1", "2") == "RESERVED"
     assert reserve("coupon:g9", "R1", "2") == "RESERVED"
     assert reserve("coupon:g9", "R1", "1") == "CONFLICT"
     assert reserve("coupon:g9", "R2", "4") == "SOLD_OUT"
-    assert command("HMGET", "coupon:g9", "remaining", "request:R1") == "3\n2"
+    assert command("HMGET", "coupon:g9", "remaining_v2", "request:R1") == "3\n001:2"
     assert command("HLEN", "coupon:g9") == "2"
-    print("single HSET: quota 5 -> 3, one receipt R1=2; retry same, conflict and sold-out don't write")
+    print("single HSET: quota 5 -> 3, one receipt R1=001:2; retry same, conflict and sold-out don't write")
+
+    assert command("HSET", "legacy", "remaining", "3", "request:R", "2") == "2"
+    assert reserve("legacy", "R", "2") == "UNAVAILABLE"
+    assert command("HSET", "legacy", "remaining_v2", "3") == "1"
+    assert reserve("legacy", "R", "2") == "UNAVAILABLE"
+    assert command("HSET", "broken", "remaining_v2", "3", "request:R", "2") == "2"
+    assert reserve("broken", "R", "2") == "UNAVAILABLE"
+    assert command("HGET", "broken", "remaining_v2") == "3"
+    assert call("--eval", str(script), "coupon:g9", ",", "R1", "2") == "INVALID_REQUEST"
+    for bad in ("", "a:b", "x" * 65):
+        assert reserve("coupon:g9", "R1", "2", bad) == "INVALID_REQUEST"
+
+    def race(key, ids, failure):
+        assert command("HSET", key, "remaining_v2", "1") == "1"
+        gate = Barrier(2, timeout=3)
+
+        def attempt(pair):
+            request, account = pair
+            gate.wait()
+            return reserve(key, request, "1", account)
+
+        with ThreadPoolExecutor(2) as clients:
+            results = list(clients.map(attempt, ids))
+        assert sorted(results) == sorted(["RESERVED", failure]), results
+        request, owner = ids[results.index("RESERVED")]
+        assert reserve(key, request, "1", owner) == "RESERVED"
+        assert reserve(key, request, "2", owner) == "CONFLICT"
+        assert reserve(key, "late", "1", owner) == "SOLD_OUT"
+        assert command("HLEN", key) == "2"
+        assert command("HMGET", key, "remaining_v2", "request:" + request) == "0\n" + owner + ":1"
+
+    race("same", [("R", "001"), ("R", "1")], "CONFLICT")
+    race("different", [("A", "001"), ("B", "1")], "SOLD_OUT")
+    race("retry", [("R", "001"), ("R", "001")], "RESERVED")
+    print("same ID: conflict; distinct IDs: sold out; identical retries: both reserved")
+    print("each race: remaining=0, one owner receipt; old and malformed formats blocked")
+
+
+if not __debug__:
+    raise RuntimeError("run without -O")
 
 
 with TemporaryDirectory(prefix="redis-coupon-") as root:
@@ -77,6 +119,8 @@ with TemporaryDirectory(prefix="redis-coupon-") as root:
                 time.sleep(0.05)
             else:
                 raise RuntimeError("test server did not become ready")
+            assert f"process_id:{proc.pid}" in call("INFO", "server").splitlines()
+            print("isolated Redis PID", proc.pid, flush=True)
             exercise(call)
         finally:
             if proc.poll() is None:

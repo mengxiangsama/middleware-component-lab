@@ -23096,5 +23096,33 @@
       "labs/arrow-duckdb-payment-day/check.py",
       "labs/arrow-duckdb-payment-day/verify_partitions.py"
     ]
+  },
+  {
+    "question": "领券两个账号同请求号都预留成功，怎么防止串回执？",
+    "index_cues": [
+      "领券两个账号同请求号都预留成功"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/reserve.lua",
+      "labs/redis-coupon-single-write/check.py"
+    ]
+  },
+  {
+    "question": "Redis抢最后一份券同号重试，售罄后还应成功吗？",
+    "index_cues": [
+      "Redis抢最后一份券同号重试"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/reserve.lua",
+      "labs/redis-coupon-single-write/check.py"
+    ]
   }
 ]

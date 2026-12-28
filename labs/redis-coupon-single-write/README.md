@@ -6,8 +6,8 @@
 
 ## 在哪里接入
 
-1. 创建一个新发布代的 Hash（例如 `coupon:g9`），由受控管理流程初始化 `remaining=5`。不要用脚本自动修复、重建未知代的键，也不要拿另一活动的回执当本代。应用须先校验活动、账户和已授权的请求；每次逻辑预留固定请求号和数量。
-2. 服务用 `EVAL` 或部署后的 `EVALSHA` 调用 [reserve.lua](reserve.lua)，传一个键、原请求号和十进制整数件数。示例上限为一百万，仅为安全限定 Lua 数值域。类型、字段格式、原回执和余量检查都在第一条写入之前完成。脚本只负责 Redis 内的预留，不扣持久库存。
+1. 创建一个新发布代的 Hash（例如 `coupon:g9`），由受控管理流程初始化 `remaining_v2=5`。不要用脚本自动修复、重建未知代的键，也不要拿另一活动的回执当本代。应用须先校验活动、账户和已授权的请求；每次逻辑预留固定请求号和数量。
+2. 服务用 `EVAL` 或部署后的 `EVALSHA` 调用 [reserve.lua](reserve.lua)，传一个键，再依次传本代唯一请求号、十进制整数件数和服务端认证得到的账户 ID。示例上限为一百万，仅为安全限定 Lua 数值域。类型、字段格式、原回执和余量检查都在第一条写入之前完成。脚本只负责 Redis 内的预留，不扣持久库存。
 3. `RESERVED` 是本代请求的预留回执，不表示当前余量，也不代表真实发券；`CONFLICT`、`INVALID_REQUEST`、`SOLD_OUT`、`UNAVAILABLE` 均不写。已有坏键时停止本代入口，对照权威记录修复；超时优先查原回执，不换号重扣。示例未实现回执过期、代次切换、释放、每人限领和回执容量治理。上线前应明确这些边界。
 
 示例需要 Redis 8.2.2 的 `redis-server`、`redis-cli` 与 Python 3；在仓库根运行：
@@ -20,7 +20,7 @@ sh labs/redis-coupon-single-write/verify.sh
 
 ## 如何核对结果
 
-2026-12-24，托管 Debian 13 x86_64、Redis 8.2.2、CPython 3.12。用真实 Redis 分别执行命令并读回状态：
+旧版记录（当时只以请求号和数量判重）。2026-12-24，托管 Debian 13 x86_64、Redis 8.2.2、CPython 3.12。用真实 Redis 分别执行命令并读回状态：
 
 | 路径 | 余量 | 回执 |
 | --- | --- | --- |
@@ -30,4 +30,26 @@ sh labs/redis-coupon-single-write/verify.sh
 
 不存在、类型错或余量格式错时同样不写。实验只验证单节点和串行命令、实际 Redis 前后状态；未测故障切换、持久化、集群、用户限额或线上接口，不能据此保证崩溃后仍有回执。测试实例不启用持久化，结束停止隔离进程并清理本轮文件。
 
-[Redis Lua 文档和示例](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/) · [Lua 错误处理](https://redis.io/docs/latest/develop/programmability/lua-api/#rediscallcommand-arg) · [多字段 HSET](https://redis.io/docs/latest/commands/hset/) · [Redis 8.2.2 源码](https://github.com/redis/redis/blob/8.2.2/src/script_lua.c)。
+[Redis Lua 文档和示例](https://redis.io/docs/latest/develop/programmability/eval-intro/) · [Lua 错误处理](https://redis.io/docs/latest/develop/programmability/lua-api/#rediscallcommand-arg) · [多字段 HSET](https://redis.io/docs/latest/commands/hset/) · [Redis 8.2.2 源码](https://github.com/redis/redis/blob/8.2.2/src/script_lua.c)。
+
+<a id="account"></a>
+## 两个账户请求号相同，谁真正预留成功？
+
+仅用于[短期优惠券预留](../../docs/scenarios/coupon-claim-quota.md#redis-account)。原实现依赖上游保证请求归属，实测只剩一份时，001 和 1 使用同号同量都会拿到 RESERVED。新实现将账户和数量绑定到同一条请求回执。
+
+- 每个租户、活动、发布代使用独立新键。服务端校验活动仍开放、账户有资格，再将已认证账户传入脚本。请求号必须在本代全局唯一。若客户端只提供账户内唯一编号，先由服务端分配稳定的全局请求号。两个标识各为 1 至 64 个 ASCII 字母、数字、下划线或连字符，保留前导零。
+- 例如预先在全新代初始化 remaining_v2 为 5。Lua 调用参数为 `KEYS[1]=coupon:g9`、`ARGV=[R1, 2, 001]`（均为字符串）。成功后 `HMGET coupon:g9 remaining_v2 request:R1` 应为 3 和 `001:2`。网络超时用相同代、账户、请求号和数量限次重试。即使余量已为零，匹配的回执仍优先返回。
+- 同号换人或换量返回 CONFLICT，不换号绕过。缺账户参数拒绝。旧 remaining 字段、混合代或命中的旧式纯数量回执返回 UNAVAILABLE，需停写核账。不要给旧键直接补字段。切换前停止旧写入，按权威记录确认剩余量和在途请求，旧请求仍按原代核查，禁止跨代重扣。回执不能在重试窗口内被单独删除、过期或驱逐。
+- 不同请求号仍可能由同一人多次提交。每人限领、持久发券与失败补偿由权威业务库处理。Redis 记录丢失时停止接单并对账，不能假定预留未发生。
+
+从仓库根运行上方脚本。[验证程序](check.py)用两个线程同时启动独立 redis-cli，检查回复、余量和回执归属。2026-12-28，macOS 26.5 arm64、CPython 3.13.7、官方 Redis 8.2.2 源码本机编译，三轮真实回环均得到
+
+~~~text
+single HSET: quota 5 -> 3, one receipt R1=001:2; retry same, conflict and sold-out don't write
+same ID: conflict; distinct IDs: sold out; identical retries: both reserved
+each race: remaining=0, one owner receipt; old and malformed formats blocked
+~~~
+
+最后一份的三组竞争分别为不同账户同号、不同账户不同号、同一账户原样重放。每组 HLEN 均为 2（余量和一条回执）。同时回归错误类型、非法数量和同号换量。未验证集群、切代联调、故障切换或真实账户鉴权。
+
+[Redis 8.2.2 脚本实现](https://raw.githubusercontent.com/redis/redis/8.2.2/src/script_lua.c) · [官方脚本用例](https://raw.githubusercontent.com/redis/redis/8.2.2/tests/unit/scripting.tcl)

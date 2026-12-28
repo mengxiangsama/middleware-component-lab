@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 两个账号同请求号都收到预留成功 | [领券预留回执归属](../../../docs/scenarios/coupon-claim-quota.md#redis-account) | 先确认是否只是 Redis 预留。不同请求号下每人限领查 MySQL |
 | 新运费报表已下载，旧任务后完成又改回旧价 | [客户端分版本发布](../../../docs/scenarios/shipment-export-filter.md#versioned-download) | 先区分并行整份下载和单次请求跨换版，完整性检查不能判断先后 |
 | 承运商同一回执里写了两个运单号 | [原始字段和别名冲突](../../../docs/scenarios/shipment-scan-admission.md#carrier-alias) | 同一 JSON 内的字段重复和整条消息重投分别处理 |
 | 盘点出表后还有补传，或封账回执丢失 | [盘点封账](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#seal) | 需独立完成清单。仅查询差异不能冻结结果 |
