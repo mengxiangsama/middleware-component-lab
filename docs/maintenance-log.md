@@ -9414,3 +9414,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、jsonschema 4.26.0。修复前两份异常原文进入回调，修复后两轮各拦截七份异常原文，合法运单号 000423 原样保留。另验回调异常上抛和原四项回归。只用内存回调，未联调消息队列或数据库。
 - Skill 格式与链接检查通过，77 个场景、2094 条标注用例通过。演练两个运单号及仓码尾换行，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，临时依赖和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 20:00（北京时间，Mac）· 盘点封账后按仓和 SKU 分别计价
+
+- 件数相抵会掩盖分仓成本差异，按行套用乱序价格还会把盈亏算反。新增[分仓计价](scenarios/warehouse-stocktake-reconciliation.md#valuation)，按批次保存首次计价明细与两侧金额。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/0017a85a21f5fc0fcb8c3ee8d7ba0cabbd8771b2) · [命令和输出](../labs/numpy-inventory-cent-overflow/README.md#valuation)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 与 NumPy 2.3.5。两轮本机文件联调，盘盈 500 分、盘亏 1200 分，净亏 700 分。缺价和越界不写入，并发异价仅一份结果。另验原三项金额测试和 20 次封账补传竞争。未接实际成本审批或财务系统。
+- Skill 格式与链接检查通过，77 个场景、2096 条标注用例通过。演练件数相抵仍亏损和单价错行，抽查库存回填与同日退款。未安装或调用客户端。
+- 测试进程已退出，临时依赖、测试目录和数据库已清理。Docker 未能核查，未使用。检出待远端核实后清理。
