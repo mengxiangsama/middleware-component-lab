@@ -22988,5 +22988,31 @@
       "labs/python-counter-inventory-balance/ledger.py",
       "labs/python-counter-inventory-balance/verify_seal.py"
     ]
+  },
+  {
+    "question": "发货XLSX备注换行太多，字数不多也得拆吗？",
+    "index_cues": [
+      "发货XLSX备注换行太多"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-note-handoff/README.md",
+      "labs/openpyxl-shipment-note-handoff/verify.py"
+    ]
+  },
+  {
+    "question": "发货交接备注超过253个换行符，怎么保留空行？",
+    "index_cues": [
+      "发货交接备注超过253个换行符"
+    ],
+    "scenarios": [
+      "shipment-header-pagination"
+    ],
+    "evidence": [
+      "labs/openpyxl-shipment-note-handoff/README.md",
+      "labs/openpyxl-shipment-note-handoff/verify.py"
+    ]
   }
 ]

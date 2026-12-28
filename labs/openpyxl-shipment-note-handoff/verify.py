@@ -8,18 +8,24 @@ from openpyxl import Workbook, load_workbook
 
 
 LIMIT = 32767
+MAX_LF = 253
 SUMMARY = ("shipment", "mode", "note", "part_count")
 PARTS = ("shipment", "part_no", "text")
 
 
 def chunks(text):
-    start = units = 0
-    for i, char in enumerate(text):
-        cost = 2 if ord(char) > 0xFFFF else 1
-        if units + cost > LIMIT:
+    start = units = feeds = i = 0
+    while i < len(text):
+        # Keep CRLF together even when the length limit falls between the two.
+        end = i + (2 if text.startswith("\r\n", i) else 1)
+        cost = 2 if ord(text[i]) > 0xFFFF else end - i
+        lf = int(text[end - 1] == "\n")
+        if units + cost > LIMIT or feeds + lf > MAX_LF:
             yield text[start:i]
-            start, units = i, 0
+            start, units, feeds = i, 0, 0
         units += cost
+        feeds += lf
+        i = end
     if start < len(text):
         yield text[start:]
 
@@ -67,6 +73,9 @@ def verify_candidate(path, sheets):
             for row in book[title].iter_rows():
                 if any(cell.data_type == "f" for cell in row):
                     raise ValueError("formula in literal export")
+                if any(isinstance(cell.value, str) and cell.value.count("\n") > MAX_LF
+                       for cell in row):
+                    raise ValueError("too many line feeds")
                 actual.append(tuple(cell.value for cell in row))
             if actual != expected:
                 raise ValueError(f"readback changed: {title}")
@@ -84,6 +93,40 @@ def publish(target, entries):
         os.replace(candidate, target)
     finally:
         candidate.unlink(missing_ok=True)
+
+
+def multiline(root):
+    target = root / "lines.xlsx"
+    edge = "行\n" * 253
+    notes = [("001", edge), ("002", edge + "\n尾 "), ("003", "\n" * 507),
+             ("004", "字" * (LIMIT - 1) + "😀" + edge + "\n末")]
+    assert list(chunks("字" * (LIMIT - 1) + "\r\n")) == ["字" * (LIMIT - 1), "\r\n"]
+    publish(target, notes)
+    book = load_workbook(target, read_only=True)
+    try:
+        summary = list(book["Shipments"].values)[1:]
+        parts = list(book["Note Parts"].values)[1:]
+        assert summary[0] == ("001", "INLINE", edge, 0)
+        for (key, source), row, expected in zip(notes[1:], summary[1:], [2, 3, 3], strict=True):
+            assert row == (key, "PARTS", None, expected)
+            rows = [item for item in parts if item[0] == key]
+            assert [item[1] for item in rows] == list(range(1, expected + 1))
+            assert "".join(item[2] for item in rows) == source
+            for _, _, value in rows:
+                assert value.count("\n") <= 253 and len(value.encode("utf-16-le")) <= 65534
+    finally:
+        book.close()
+    previous = target.read_bytes()
+    # Reproduce a bad planner. Equality on readback alone cannot detect this.
+    with patch(__name__ + ".chunks", lambda note: iter([note])):
+        try:
+            publish(target, [notes[1]])
+        except ValueError as error:
+            assert str(error) == "too many line feeds"
+        else:
+            raise AssertionError("published a cell containing 254 line feeds")
+    assert previous == target.read_bytes() and not list(root.glob(".note-export-*"))
+    print("LF 253 inline, 254 -> 2 parts, 507 -> 3; mixed limits exact; invalid candidate rejected")
 
 
 def demo(root):
@@ -142,3 +185,4 @@ if __name__ == "__main__":
         raise SystemExit("run without -O")
     with TemporaryDirectory(prefix="xlsx-shipment-notes-") as tmp:
         demo(Path(tmp))
+        multiline(Path(tmp))

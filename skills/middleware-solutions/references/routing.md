@@ -459,4 +459,4 @@
 
 删掉旧 Redis 消费者后发货漏单、正文仍在且待确认归零时，查[先接管再退役](../../../docs/scenarios/shipment-task-lease-recovery.md#retire-consumer)。若正文已被裁剪则查同页裁剪补扫。
 
-发货 Excel 行数没少，但长备注缺尾字时，查[单格上限与分段回读](../../../docs/scenarios/shipment-header-pagination.md#long-shipment-note)。若整张单的多票包裹占多行，另读同页明细分表方案。
+发货 Excel 行数没少，但长备注缺尾字或短备注换行过多时，查[单格上限与分段回读](../../../docs/scenarios/shipment-header-pagination.md#long-shipment-note)。若整张单的多票包裹占多行，另读同页明细分表方案。
