@@ -10,7 +10,16 @@ export class Catalog {
   #previous;
   #keepPrevious;
 
-  constructor(ids, { keepPrevious = false } = {}) {
+  #windowNs;
+  #expiresAt;
+
+  constructor(ids, { keepPrevious = false, previousTtlMs } = {}) {
+    if (previousTtlMs !== undefined) {
+      if (!keepPrevious || !Number.isSafeInteger(previousTtlMs) || previousTtlMs <= 0) {
+        throw new TypeError('previousTtlMs requires keepPrevious and a positive safe integer');
+      }
+      this.#windowNs = BigInt(previousTtlMs) * 1_000_000n;
+    }
     if (typeof keepPrevious !== 'boolean') throw new TypeError('expected boolean keepPrevious');
     this.#keepPrevious = keepPrevious;
     this.publish(ids);
@@ -28,12 +37,20 @@ export class Catalog {
         && rows.every((id, i) => id === this.#current.rows[i])) return false;
     const positions = new Map(rows.map((id, i) => [id, i]));
     const next = { generation: randomUUID(), rows, positions };
-    if (this.#keepPrevious) this.#previous = this.#current;
+    if (this.#keepPrevious && this.#current) {
+      this.#previous = this.#current;
+      if (this.#windowNs !== undefined) this.#expiresAt = process.hrtime.bigint() + this.#windowNs;
+    }
     this.#current = next;
     return true;
   }
 
   page(params) {
+    // Check before looking up the cursor. Reads never renew a retired generation.
+    if (this.#expiresAt !== undefined && process.hrtime.bigint() >= this.#expiresAt) {
+      this.#previous = undefined;
+      this.#expiresAt = undefined;
+    }
     const requested = params.get('generation');
     const snapshot = this.#previous && requested === this.#previous.generation
       ? this.#previous : this.#current;

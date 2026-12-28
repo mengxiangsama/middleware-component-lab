@@ -23647,5 +23647,33 @@
       "labs/python-counter-inventory-balance/ledger.py",
       "labs/python-counter-inventory-balance/verify_late.py"
     ]
+  },
+  {
+    "question": "SKU旧版续页限时，换版后只让原盘点任务再读两秒怎么做？",
+    "index_cues": [
+      "SKU旧版续页限时"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/catalog.mjs",
+      "labs/node-sku-collation-cursor/verify-expiry.mjs"
+    ]
+  },
+  {
+    "question": "盘点清单重发不能延长旧版，怎样核对过期游标返回409？",
+    "index_cues": [
+      "盘点清单重发不能延长旧版"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/catalog.mjs",
+      "labs/node-sku-collation-cursor/verify-expiry.mjs"
+    ]
   }
 ]

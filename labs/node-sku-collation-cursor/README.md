@@ -44,7 +44,7 @@ const [status, body] = catalog.page(url.searchParams); // 已鉴权的查询接�
 
 - 首次不传参数。续页只回传原 next，服务端先选版本再找编号。失败重试替换同一页，旧页不会续到新版。找不到该版中的编号返回 400，检查游标来源。
 - 仅在不同的合法清单发布成功时轮换。乱序重发、重复编号导致的发布失败都不会挤掉旧版。A → B → A 时，最后的 A 是新版本，最初 A 已被移出索引。收到 409 要从头读，避免拼接。
-- 常驻数据为当前及上一版，发布时还要给候选清单留内存。回收指解除引用，不保证立即释放内存。没有时间上限，长期不更新时旧编号仍可见。若要求即时撤回，用默认模式。多次快速换版仍可能打断盘点，多实例和持久快照需另行设计。
+- 常驻数据为当前及上一版，发布时还要给候选清单留内存。回收指解除引用，不保证立即释放内存。只设置 keepPrevious 时没有时间上限，长期不更新时旧编号仍可见。需要期限时用[限时续读](#expiry)。若要求即时撤回，用默认模式。多次快速换版仍可能打断盘点，多实例和持久快照需另行设计。
 
 无需安装依赖。从仓库根执行[保留模式测试](verify-retained.mjs)及[默认模式回归](verify.mjs)。
 
@@ -60,3 +60,35 @@ HTTP retained=7 current=6 replay=stable wrong_anchor=400
 HTTP A->B->A evicted_A=409 retained_B=6 new_A=true empty=0 evicted_B=409
 HTTP same=5 replay=stable invalid=400 changed=409 restart=6 rollback=409 empty=0
 ~~~
+
+<a id="expiry"></a>
+## 只允许在换版后短时间读旧页，如何防止重试续期？
+
+[SKU 盘点](../../docs/scenarios/sku-catalog-pagination.md#expiry)允许旧任务短暂读完原版，但即使没有第三版也必须停止提供过期编号。单进程内每个授权范围复用一个 [Catalog](catalog.mjs)。用以下配置替换上节的构造调用，2 秒仅为测试值。
+
+~~~js
+const catalog = new Catalog(ids, { keepPrevious: true, previousTtlMs: 2000 });
+~~~
+
+- 时限单位为毫秒，只接受正安全整数。立即撤回时关闭 keepPrevious。省略 previousTtlMs 则沿用上一节的按版本数回收。
+- 仅不同的合法清单发布成功时，用进程高精度相对时间设置上一版的截止点。同内容乱序重发、非法发布、反复读页都不延后截止点。若提前再次换版，最早版本立即失效。
+- 每次查询先检查截止点，到期解除旧引用，旧游标返回 409。空闲时不主动清内存。该判断以服务端处理请求的时刻为准。重启后旧游标不能继续，按最新清单重新分页。未验多节点、主机休眠计时或客户端缓存撤回。
+
+无需安装依赖。从仓库根运行[限时测试](verify-expiry.mjs)，并回归上节的两种模式。
+
+~~~sh
+node labs/node-sku-collation-cursor/verify-expiry.mjs
+node labs/node-sku-collation-cursor/verify-retained.mjs
+node labs/node-sku-collation-cursor/verify.mjs
+~~~
+
+2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。两轮使用[回环 HTTP 服务](loopback.mjs)和真实计时。换版后等待 1100 毫秒，重发、拒绝坏清单并各读一次新旧页。再等 1050 毫秒，确认实际经过至少 2 秒后重试。两轮输出均为
+
+~~~text
+HTTP old=SKU-4 current=SKU-5 replay_no_extension=true expired=409 restart=current
+HTTP fresh_window=true old_cursor_revived=false second_change=409
+~~~
+
+内容切回后最早游标仍失效，再发布空清单验证提前回收。定时等待可能受调度影响，测试不保证精确到毫秒的响应时间。
+
+[Node.js 相对计时示例](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/process.md) · [定时等待](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/timers.md)

@@ -25,4 +25,13 @@
 
 [版本选择实现](../../labs/node-sku-collation-cursor/catalog.mjs)最多持有两版编号和位置索引。SKU旧清单回收后续页返回 409，放弃旧分页结果，从首页重新加载。已扫描的实物记录应独立保存，重读后对差异做人工核对，示例只处理编号清单。
 
-2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。仓库根执行 `node labs/node-sku-collation-cursor/verify-retained.mjs`。[回环 HTTP 实测](../../labs/node-sku-collation-cursor/verify-retained.mjs)原清单 7 项、新清单 6 项，内容切回时最早游标返回 409。[接入和输出](../../labs/node-sku-collation-cursor/README.md#previous)。未验跨进程共享或按时间过期。
+2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。仓库根执行 `node labs/node-sku-collation-cursor/verify-retained.mjs`。[回环 HTTP 实测](../../labs/node-sku-collation-cursor/verify-retained.mjs)原清单 7 项、新清单 6 项，内容切回时最早游标返回 409。[接入和输出](../../labs/node-sku-collation-cursor/README.md#previous)。该模式未验跨进程共享。需要时间限制时见[限时续读](#expiry)。
+
+<a id="expiry"></a>
+## SKU旧版续页限时，怎样避免重复请求让旧编号一直可见？
+
+若盘点只允许短暂过渡，查询服务使用 [Catalog](../../labs/node-sku-collation-cursor/catalog.mjs) 的 keepPrevious 和 previousTtlMs。有效期从新清单替换旧清单时起算，最多保留上一版。读请求和盘点清单重发不能延长旧版有效期。下架即不可见时选默认换版重读。允许一直读到下一次换版时可省略时限。
+
+旧游标过期返回 409，客户端从首页重读。已扫实物记录独立保存，需按最新清单核对。这里限制服务端查询，不撤回客户端已经取得的页面。每次请求仍需鉴权。
+
+[参数、命令和输出](../../labs/node-sku-collation-cursor/README.md#expiry) · [限时回环测试](../../labs/node-sku-collation-cursor/verify-expiry.mjs)。2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。实测 2 秒窗口内旧页显示 SKU-4，新页显示 SKU-5。到期后仅旧游标被拒。未验跨机共享和休眠恢复。
