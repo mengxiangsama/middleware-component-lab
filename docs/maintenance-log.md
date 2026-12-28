@@ -9344,3 +9344,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5 双次实写回读。253 次换行保留一格，254 和 507 次分别拆两段、三段。混合表情原样恢复，缺段或换行超限保留旧文件。另验 168 组拆段边界。未验桌面 Excel 显示、打印或并发发布。
 - Skill 格式、链接、76 场景和 2073 条标注用例通过。短备注换行和连续空行均定位到示例，抽查库存回填和退款。未安装或调用客户端。
 - 测试进程已退出，本轮依赖和临时 XLSX 已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-28 14:00（北京时间，Mac）· 承运商回执重复字段
+
+- 旧入口会用最后一个 shipmentId 覆盖前值，甚至掩盖新旧字段冲突。补齐[运单字段迁移](scenarios/shipment-scan-admission.md#carrier-alias)的原文检查和检索路径。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5fbf728118e2d6c62da3f9892ffbf9a1c3ddd6b5) · [命令与复现](../labs/pydantic-shipment-alias-migration/README.md)
+- macOS 26.5 arm64、CPython 3.13.7、Pydantic 2.13.4。两轮各四项通过，保留等值双写和前导零，拒绝重复、转义重名及别名冲突。另测冲突样本 24 种字段排列均拒绝。未接真实承运商、队列或数据库。
+- Skill 格式、链接、76 场景与 2075 条标注用例通过。同名覆盖与双写冲突均定位到原文入口，抽查库存回填与同日退款。未安装或调用客户端。
+- 测试进程已退出，独立依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
