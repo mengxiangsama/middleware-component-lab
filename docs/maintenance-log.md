@@ -9484,3 +9484,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。普通与优化模式均拦截缺件、额外文件、清单重名、错批及异额重发。补齐后 3 次交付、2 份文件、2 笔收款，检出 4 处分配差异。核价目录全部验证脚本通过。未接真实渠道，未验并发落地与来源认证。
 - Skill 格式与链接通过，77 个场景和 2114 条标注用例通过。演练收款分片缺件及同名异额重发，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 05:00（北京时间，Mac）· 盘点设备离线与零扫码
+
+- 独立流水清单无法识别整台设备缺席。增加[设备名册及完成标记](scenarios/warehouse-stocktake-reconciliation.md#devices)，核对最终序号再封账。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cdfd6d65d442b2eb9040568abbb58f97b35d7c83) · [命令和输出](../labs/python-counter-inventory-balance/README.md#devices)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。缺名册、缺标记、断号及未补齐均阻断。补齐后东仓少一件。两轮各 12 次完成与封账竞争，原扫码、封账补传及 NumPy 2.3.5 分仓计价回归通过。未接真实设备，未验跨库同步。
+- Skill 格式与链接通过，77 个场景和 2116 条标注用例通过。演练零扫码及完成标记早于流水，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
