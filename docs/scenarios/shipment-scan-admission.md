@@ -10,6 +10,16 @@
 
 2026-12-27，Python 3.13.7、jsonschema 4.26.0、rfc3339-validator 0.1.4。上述格式示例验证到进程内列表，未接扫码设备、数据库或消息队列。批量文件交付另查[发货文件导入](shipment-file-import.md)。
 
+<a id="carrier-alias"></a>
+
+## 承运商回执改字段名，怎样防止状态串到另一张运单？
+
+只有接收 shipment_id 或 shipmentId 加 status 的通知才用[别名迁移方案](../../labs/pydantic-shipment-alias-migration/README.md)。上面的扫码时间契约适用于 tracking 和 scannedAt。两类消息都要在原始 JSON 入口检查重复键。
+
+将原文传给 [canonical](../../labs/pydantic-shipment-alias-migration/verify.py)。同名出现两次即拒绝，两个不同别名各出现一次则要求文本逐字相等。通过后只输出 shipmentId 和 status，再按事件推进状态。冲突先隔离并请来源更正，不按顺序猜测。单号无法区分同一票的多次通知。
+
+按教程安装后运行 `python3 -B labs/pydantic-shipment-alias-migration/verify.py`。2026-12-28，CPython 3.13.7 与 Pydantic 2.13.4 四项测试通过。覆盖原文解析、双写冲突和修正后归一化，未接真实承运商、队列和业务库。
+
 <a id="scan-replay"></a>
 
 ## 同票复扫要保留，扫码回执重传只能记一次，怎样区分？

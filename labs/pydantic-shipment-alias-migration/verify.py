@@ -25,8 +25,26 @@ class Notice(BaseModel):
         return normalized
 
 
+class DuplicateField(ValueError):
+    pass
+
+
+def unique_fields(pairs):
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise DuplicateField("duplicate notification field")
+        result[name] = value
+    return result
+
+
 def canonical(payload):
-    return json.loads(Notice.model_validate_json(payload).model_dump_json(by_alias=True))
+    if isinstance(payload, bytes):
+        payload = payload.decode("utf-8")
+    if not isinstance(payload, str):
+        raise TypeError("raw notification JSON required")
+    data = json.loads(payload, object_pairs_hook=unique_fields)
+    return Notice.model_validate(data).model_dump(mode="json", by_alias=True)
 
 
 class AliasTest(unittest.TestCase):
@@ -38,6 +56,27 @@ class AliasTest(unittest.TestCase):
         ):
             with self.subTest(message=message):
                 self.assertEqual(canonical(message), {"shipmentId": "000123", "status": "ACCEPTED"})
+
+    def test_duplicate_keys_cannot_hide_an_alias_conflict(self):
+        for message in (
+            '{"shipmentId":"000123","shipmentId":"000124","status":"ACCEPTED"}',
+            '{"shipment_id":"000123","shipment_id":"000123","status":"ACCEPTED"}',
+            '{"shipment_id":"000123","shipmentId":"000124","shipmentId":"000123","status":"ACCEPTED"}',
+            r'{"shipmentId":"000123","shipment\u0049d":"000124","status":"ACCEPTED"}',
+            '{"shipmentId":"000123","status":"ACCEPTED","status":"FAILED"}',
+        ):
+            with self.subTest(message=message), self.assertRaises(DuplicateField):
+                canonical(message.encode("utf-8"))
+
+    def test_reject_preparsed_input_and_recover_with_corrected_raw_notice(self):
+        corrected = {"shipmentId": "000123", "status": "ACCEPTED"}
+        with self.assertRaises(TypeError):
+            canonical(corrected)
+        with self.assertRaises(json.JSONDecodeError):
+            canonical(b'{"shipmentId":')
+        with self.assertRaises(UnicodeDecodeError):
+            canonical(b"\xff")
+        self.assertEqual(canonical(json.dumps(corrected).encode()), corrected)
 
     def test_conflicts_numeric_ids_and_unknown_fields_fail_closed(self):
         with self.assertRaisesRegex(ValidationError, "conflicting shipment ID aliases"):

@@ -23014,5 +23014,31 @@
       "labs/openpyxl-shipment-note-handoff/README.md",
       "labs/openpyxl-shipment-note-handoff/verify.py"
     ]
+  },
+  {
+    "question": "承运商回执重复写了两个shipmentId，为什么只剩最后一票？",
+    "index_cues": [
+      "承运商回执重复写了两个shipmentId"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/pydantic-shipment-alias-migration/README.md",
+      "labs/pydantic-shipment-alias-migration/verify.py"
+    ]
+  },
+  {
+    "question": "运单号新旧字段双写不一致，状态该记在哪张单？",
+    "index_cues": [
+      "运单号新旧字段双写不一致"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/pydantic-shipment-alias-migration/README.md",
+      "labs/pydantic-shipment-alias-migration/verify.py"
+    ]
   }
 ]

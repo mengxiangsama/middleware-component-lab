@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 承运商同一回执里写了两个运单号 | [原始字段和别名冲突](../../../docs/scenarios/shipment-scan-admission.md#carrier-alias) | 同一 JSON 内的字段重复和整条消息重投分别处理 |
 | 盘点出表后还有补传，或封账回执丢失 | [盘点封账](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#seal) | 需独立完成清单。仅查询差异不能冻结结果 |
 | 扫码回执丢了怕多算，或不同仓库盈亏抵消 | [盘点流水与分仓差额](../../../docs/scenarios/warehouse-stocktake-reconciliation.md) | 先确认批次与稳定流水号。多店离线冲突合并、自动分摊仍是缺口 |
 | 积压缺报已满两分钟，清单换实例后又开始等待 | [清单切换与告警计时](../../../docs/scenarios/shipment-reconciliation-freshness.md#roster-switch) | 只合并预期清单副本。实际积压重复上报仍要查异常。 |
