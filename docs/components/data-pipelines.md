@@ -277,6 +277,8 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Python Counter
 
+[盘点扫码重传与分仓盈亏](../scenarios/warehouse-stocktake-reconciliation.md)按流水判断重放，按仓和 SKU 列差额。
+
 分仓 SKU 的偏差不能用总净额替代。[有符号盘点差](../../labs/python-counter-inventory-balance/README.md)对照减号只保留正值和 subtract 的完整两侧差额。
 
 ## Python csv

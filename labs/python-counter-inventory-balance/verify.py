@@ -4,7 +4,8 @@ from collections import Counter
 def count(rows):
     result = Counter()
     for warehouse, sku, units in rows:
-        if not warehouse or not sku or type(units) is not int or units < 0:
+        if (not all(isinstance(key, str) and key.strip() for key in (warehouse, sku))
+                or type(units) is not int or units < 0):
             raise ValueError("expected nonnegative integer units and complete key")
         result[warehouse, sku] += units
     return result

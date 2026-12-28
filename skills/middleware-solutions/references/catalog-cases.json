@@ -18108,10 +18108,10 @@
     "evidence": [],
     "nearby": {
       "index_cues": [
-        "盘点导出期间看板库存不刷新"
+        "同一盘点流水出现不同件数"
       ],
       "scenarios": [
-        "stock-display-out-of-order"
+        "warehouse-stocktake-reconciliation"
       ]
     }
   },
@@ -22918,6 +22918,47 @@
       "labs/prometheus-warehouse-missing-metric/rules.yml",
       "labs/prometheus-warehouse-missing-metric/rules.test.yml",
       "labs/prometheus-warehouse-missing-metric/verify_live.py"
+    ]
+  },
+  {
+    "question": "手持机丢了回执，盘点扫码重传掩盖盘亏怎么办？",
+    "index_cues": [
+      "盘点扫码重传掩盖盘亏"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/ledger.py",
+      "labs/python-counter-inventory-balance/verify_ledger.py"
+    ]
+  },
+  {
+    "question": "同一盘点流水出现不同件数，还能出表吗？",
+    "index_cues": [
+      "同一盘点流水出现不同件数"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/ledger.py",
+      "labs/python-counter-inventory-balance/verify_ledger.py"
+    ]
+  },
+  {
+    "question": "盘点总数相同但分仓盈亏抵消，已去重怎么查？",
+    "index_cues": [
+      "盘点总数相同但分仓盈亏抵消"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/verify.py"
     ]
   }
 ]

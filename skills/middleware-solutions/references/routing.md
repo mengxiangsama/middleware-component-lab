@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 扫码回执丢了怕多算，或不同仓库盈亏抵消 | [盘点流水与分仓差额](../../../docs/scenarios/warehouse-stocktake-reconciliation.md) | 先确认批次与稳定流水号。多店离线冲突合并、自动分摊仍是缺口 |
 | 积压缺报已满两分钟，清单换实例后又开始等待 | [清单切换与告警计时](../../../docs/scenarios/shipment-reconciliation-freshness.md#roster-switch) | 只合并预期清单副本。实际积压重复上报仍要查异常。 |
 | 商品列表小写 SKU 在库里有价，批查却漏价 | [批量查价键核对](../../../docs/scenarios/catalog-sku-price-publication.md#price-key) | 先核对请求拼写和库内比较规则，另查撤价与发布版本。 |
 | 双券核销已返回金额，重开库却没有订单 | [建单事务模式](../../../docs/scenarios/coupon-scoped-threshold.md#checkout-mode) | 先查事务是否提交。只有预览金额变化时查优惠范围和叠券顺序。 |

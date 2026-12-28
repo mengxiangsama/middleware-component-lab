@@ -144,6 +144,8 @@ H2 是 Java SQL 数据库，可用 JDBC 以嵌入式方式运行。需要在重�
 
 ## SQLite
 
+[盘点扫码重传与分仓盈亏](../scenarios/warehouse-stocktake-reconciliation.md)按流水判断重放，按仓和 SKU 列差额。
+
 [多券建单](../scenarios/coupon-scoped-threshold.md#coupon-atomic)在单文件中用条件更新核销每张券，失败时连同订单回滚。
 
 [发货快照切版](../scenarios/shipment-export-filter.md#sqlite-published-read-version)：只替换发布指针，独立只读连接固定本次快照版本。 [打开前预约旧版](../scenarios/shipment-export-filter.md#sqlite-retirement-before-open) 防止在途读被回收漏算。
