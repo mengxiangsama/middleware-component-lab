@@ -9477,3 +9477,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1、Core 4.5.0。两轮各 50,006 个去重运单，7 个查询与全量结果逐项一致。跨线查询 4 个候选保留 3 个。原半径、领取、退回与取货回归通过。未验性能收益或在线更新。
 - Skill 格式与链接通过，77 个场景和 2112 条标注用例通过。演练大批量合单与跨线漏单，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时目录、依赖与测试库已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 04:00（北京时间，Mac）· 组合支付收款分片缺件
+
+- 首份文件已包含全部付款时，业务笔数无法证明其余文件到齐。增加[独立分片清单及补传核对](scenarios/order-price-reconciliation.md#receipt-parts)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/867ddad956b21d23ca3c4589de616844395ca20b) · [命令和输出](../labs/pandas-effective-price-at-order/README.md#receipt-parts)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。普通与优化模式均拦截缺件、额外文件、清单重名、错批及异额重发。补齐后 3 次交付、2 份文件、2 笔收款，检出 4 处分配差异。核价目录全部验证脚本通过。未接真实渠道，未验并发落地与来源认证。
+- Skill 格式与链接通过，77 个场景和 2114 条标注用例通过。演练收款分片缺件及同名异额重发，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
