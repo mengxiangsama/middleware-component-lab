@@ -23124,5 +23124,33 @@
       "labs/redis-coupon-single-write/reserve.lua",
       "labs/redis-coupon-single-write/check.py"
     ]
+  },
+  {
+    "question": "支付关闭原因未知但原单金额少一分，还能按未付关单核查吗？",
+    "index_cues": [
+      "支付关闭原因未知但原单金额少一分"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/verify.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_partial.py"
+    ]
+  },
+  {
+    "question": "全退核查后收到币种不一致的关闭证据，重试能冲掉吗？",
+    "index_cues": [
+      "全退核查后收到币种不一致的关闭证据"
+    ],
+    "scenarios": [
+      "payment-notify-idempotency"
+    ],
+    "evidence": [
+      "labs/sqlite-closed-payment-reconciliation/README.md",
+      "labs/sqlite-closed-payment-reconciliation/verify.py",
+      "labs/sqlite-closed-payment-reconciliation/verify_partial.py"
+    ]
   }
 ]

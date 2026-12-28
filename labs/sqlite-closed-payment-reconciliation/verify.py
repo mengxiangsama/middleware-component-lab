@@ -132,10 +132,16 @@ def classify(fact, trade, currency, amount_minor, state):
     if fact.trade != trade:
         # Never attach a different transaction to this order.
         raise ValueError("transaction identity mismatch")
+    # UNKNOWN concerns the reason for closure. Independently verified
+    # original-order fields may already contradict the local record.
+    if fact.currency is not None and fact.currency != currency:
+        return "CONFLICT"
+    if fact.amount_minor is not None and (
+            type(fact.amount_minor) is not int or fact.amount_minor != amount_minor):
+        return "CONFLICT"
     if fact.kind == "UNKNOWN":
         return "NEED_EVIDENCE"
-    if (fact.currency != currency or type(fact.amount_minor) is not int
-            or fact.amount_minor != amount_minor):
+    if fact.currency is None or fact.amount_minor is None:
         return "CONFLICT"
     if fact.kind == "EXPIRED_UNPAID" and state == "PENDING":
         return "CHECK_UNPAID_CLOSE"

@@ -12,12 +12,12 @@
 
 | 输入证据 | 当前分类（均非执行指令） |
 | --- | --- |
-| 仅有 `TRADE_CLOSED` 或查询不足 | `NEED_EVIDENCE`，继续核查，不改变订单 |
+| 关闭原因未知且已提供的原单字段无矛盾 | `NEED_EVIDENCE`，继续核查，不改变订单 |
 | 权威证据确认未付款已关闭，且本地待付 | `CHECK_UNPAID_CLOSE`，交由关单侧重新核对到期、支付竞争及当前库存预留 |
 | 权威证据确认已付后全退，且本地已付 | `CHECK_FULL_REFUND`，对账核验已发生的退款；不是再次退款 |
 | 可信证据或本地状态冲突 | `CONFLICT`，人工处理；其他交易的证据拒绝挂到本单 |
 
-`BEGIN IMMEDIATE` 内读取订单，再使用订单主键和 UPSERT 更新一条对账记录。同一订单核查依据未变时，弱信息不会覆盖已核实的分类。若[订单后来确认付款或更换交易](#order-review-change)，旧结论转人工复核。冲突需人工解决，不因重试消失。写入只读订单、不改预留。实际执行方须重新读取可信证据和业务状态，不可按分类表直接执行。此处 SQLite 单写事务适合本机验证，不等同于多节点订单库中的并发和故障策略。
+`BEGIN IMMEDIATE` 内读取订单，再使用订单主键和 UPSERT 更新一条对账记录。同一订单核查依据未变时，无矛盾的弱信息不会覆盖已核实的分类。若[订单后来确认付款或更换交易](#order-review-change)，旧结论转人工复核。冲突需人工解决，不因重试消失。写入只读订单、不改预留。实际执行方须重新读取可信证据和业务状态，不可按分类表直接执行。此处 SQLite 单写事务适合本机验证，不等同于多节点订单库中的并发和故障策略。
 
 ```sh
 python3 -B labs/sqlite-closed-payment-reconciliation/verify.py
@@ -25,7 +25,7 @@ python3 -B labs/sqlite-closed-payment-reconciliation/verify.py
 
 Python 3.12.16 / SQLite 3.53.1、Debian 13 x86_64、2026-12-08：分别核对未付、全退和仅状态；异额、异币转冲突，交易号错配拒绝。两条并发调用各用独立连接，同一订单只保留一条对账记录；强制回滚后另一连接看到零条，重试一条；独立重读订单及预留与种子数据相同。没有运行渠道 SDK、真实签名、对账单、退款、回库或消息；对账执行方未实现。临时目录自动删除。
 
-[支付宝 App 支付文档（交易状态）](https://developer.alibaba.com/docs/doc.htm?articleId=106448&docType=1&treeId=204) · [SQLite 事务](https://sqlite.org/lang_transaction.html) · [SQLite UPSERT](https://sqlite.org/lang_upsert.html) · [支付场景方案](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)
+[支付宝 App 支付文档（交易状态）](https://developer.alibaba.com/docs/doc.htm?articleId=106448&docType=1&treeId=204) · [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [SQLite UPSERT](https://www.sqlite.org/lang_upsert.html) · [支付场景方案](../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)
 
 <a id="order-review-change"></a>
 
@@ -229,3 +229,29 @@ python3 -B labs/sqlite-closed-payment-reconciliation/verify_wal_handoff.py
 2026-12-23 在 OpenAI 托管 Linux x86_64、Python 3.12.16、SQLite 3.55.0 实测。主文件反例结构检查通过，却漏 `late` 并把 `one` 显示为未付，本次批准批次拒绝。旧计划配旧清单能通过，仍漏后来付款；该旧清单不能用于当前计划。真实 Online Backup 保留 `late` 和 `one` 的已付状态，不包含另一连接未提交的订单。候选迁移一条历史核查，重跑零条；原库未改。不接真实支付、库存、网络源或实际发布。
 
 参考 [SQLite WAL 与持久状态](https://sqlite.org/wal.html) · [Online Backup API](https://sqlite.org/backup.html) · [Python sqlite3 backup](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.Connection.backup)。
+
+<a id="partial"></a>
+## 关闭原因还没查清，已核实的原单金额却少一分
+
+在[关闭通知对账](../../docs/scenarios/payment-notify-idempotency.md#partial-close)中，把“关闭原因未明”和“金额未提供”分开。仅将可信适配器已独立核实的原订单金额与币种传入 [Fact 和 queue](verify.py)。金额是原单的整数最小货币单位，不能拿单次退款、优惠后另一个口径的金额或未验签的回调直接比较。缺失用 None，零不是缺失。
+
+~~~python
+# 在实验目录中，db 指向已初始化且含订单的 SQLite 文件
+from verify import Fact, queue
+
+route = queue(db, Fact("a", "tx-a", amount_minor=1989))
+~~~
+
+先检查交易身份，错配拒绝挂单。UNKNOWN 下只要已提供的金额或币种有矛盾就返回 CONFLICT。已给字段相符只能维持既有核查或等待证据，不能证明未付款或全退。明确声明未付关闭或全退时仍需齐全的两个字段。
+
+在仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_partial.py`。[验证程序](verify_partial.py)在临时文件内建表并通过独立连接重读，2026-12-28 在 macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 两次输出
+
+~~~text
+1990 vs 1989: rollback kept review; retry and replay CONFLICT
+CNY vs USD: refund review blocked; wrong trade rejected; float blocked
+concurrent close and mismatch: one review row per order; orders and holds unchanged
+~~~
+
+旧版先登记未付核查，再传 1989 分或 USD，仍返回 CHECK_UNPAID_CLOSE。新版写入回滚时保持之前结果，原证据重试才转人工，后续重放不会清除冲突。两个连接竞争时早提交的一方可能先看到待核查，最终库中仅留一条冲突分类。执行方需再次核对当前记录，不能凭先前返回值操作资金或库存。
+
+旧表仅保存分类，升级代码无法反推出曾被忽略的证据。应暂停受影响任务，按原始可信凭据复核后重放，凭据缺失时保留人工核查。示例未实现历史证据存档、真实渠道查询或已执行动作的补偿。参考 [SQLite 3.50.4 UPSERT 测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/upsert1.test)。

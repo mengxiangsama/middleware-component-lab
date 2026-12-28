@@ -218,6 +218,7 @@
 | 未付款订单到期，预留行数对但货不对、凭据缺失或补缺时撞上付款 | [按原预留凭据核对](../../../docs/scenarios/order-unpaid-timeout.md#pg-hold-receipt) | 先区分下单扣库与关单归还。须有独立实际占用凭据且未释放才考虑补缺。付款结果不明先查[支付对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，下单时扣错另查[结算扣库](../../../docs/scenarios/checkout-stock-reservation.md)。 |
 | 未付款订单商品顺序相反、同品多行或第二件被锁，会不会只还一件 | [PostgreSQL 多商品整单关单](../../../docs/scenarios/order-unpaid-timeout.md#pg-multi-sku) | 同库、预留冻结才按本单汇总并统一顺序归还。已经部分释放先核对账实，不能照例重加。已付款退货查[部分退款](../../../docs/scenarios/partial-refund-budget.md)。 |
 | 扫描到期未付款订单，前百单都在等库存锁、整页没关掉一单或多单同时还同一 SKU | [PostgreSQL 逐单回滚和翻页补扫](../../../docs/scenarios/order-unpaid-timeout.md#pg-shared-stock) | PostgreSQL 每单一个 SKU，同库按最后候选续读。MySQL 多工作进程见[跳过订单锁](../../../docs/scenarios/order-unpaid-timeout.md#mysql-parallel-close)。不涵盖跨库或渠道退款。 |
+| 关闭原因还在查，已核实原单少一分或币种不一致 | [原单证据冲突](../../../docs/scenarios/payment-notify-idempotency.md#partial-close) | 核对同笔原金额，不能用部分退款额替代 |
 | 商城订单未支付、到期怎么关单 | [未付款关单](../../../docs/scenarios/order-unpaid-timeout.md) | 若已经真实扣款或只拿到支付宝 `TRADE_CLOSED`，先查[闭单与退款对账](../../../docs/scenarios/payment-notify-idempotency.md#closed-reconciliation)，不能用本地关单推断未扣款。 |
 | 面单上的两个仓库截成同名、中文仓名超长或组合表情被切开 | [制单前按字节保留仓码与完整字素](../../../docs/scenarios/shipment-label-title.md) | 先问字段编码和仓码是否允许展示。文件长度限制与打印宽度另查。 |
 | 已开单，下载面单卡在 200、同号换版或两个工位重复点下载 | [面单下载与待打印入队](../../../docs/scenarios/shipment-label-download.md) | 先查是否已签发。只查小文件收齐看 JDK。要拦旧版并去重，先问能否取得可信签发清单。创建无回包查原引用，已送打印机无回执需查设备，库内未验出纸。 |

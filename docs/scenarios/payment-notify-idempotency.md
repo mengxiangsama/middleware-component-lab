@@ -69,6 +69,13 @@ SDK 签名是离线验证。[Java + MySQL 同库迟到收款例程](../../labs/m
 - **单机测试或对账小工具**：用 [SQLite 对账分类](../../labs/sqlite-closed-payment-reconciliation/README.md)在同一事务保存每单的一条核查记录。如果现有系统使用 PostgreSQL，沿用上方事务与订单门禁思路，而不是额外引入 SQLite；这段规则未与上方 PostgreSQL 示例联调。
 - **最小验证**：装 Python 3.12 后运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify.py`。2026-12-08 自有云 SQLite 3.53.1：仅状态留待查，确认未付与全退走不同分支；两个连接重放只留一条分类，回滚后重试保留一条，原订单和预留未被更新。异额、异币或其他交易不会放行。未连支付宝、未实测付款归还或外部工作流。
 
+<a id="partial-close"></a>
+### 关闭原因未明，原单金额或币种已确认不符，还能留在未付核查吗？
+
+先比对同一交易的可信原单字段。只缺信息时继续查证，已核实的字段相互矛盾时转人工，不能继续沿用未付或全退核查。若只有关闭状态，仍不能推断付款结果。退款金额与原单金额不能混用。
+
+用 [queue](../../labs/sqlite-closed-payment-reconciliation/verify.py) 合并分类。仓库根运行 `python3 -B labs/sqlite-closed-payment-reconciliation/verify_partial.py`。2026-12-28，SQLite 3.50.4 本机文件[实测](../../labs/sqlite-closed-payment-reconciliation/verify_partial.py)一分差异、币种冲突、回滚后重试与双连接竞争。冲突重放后仍保留，订单与预留未改。[证据与历史复查](../../labs/sqlite-closed-payment-reconciliation/README.md#partial)。未接实际渠道，未执行退款或关单。
+
 <a id="order-review-change"></a>
 
 ### 已排进未付款核查，后来确认付款，怎样撤掉旧结论？
