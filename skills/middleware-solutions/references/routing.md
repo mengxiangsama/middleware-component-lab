@@ -7,6 +7,7 @@
 | 新运费报表已下载，旧任务后完成又改回旧价 | [客户端分版本发布](../../../docs/scenarios/shipment-export-filter.md#versioned-download) | 先区分并行整份下载和单次请求跨换版，完整性检查不能判断先后 |
 | 承运商同一回执里写了两个运单号 | [原始字段和别名冲突](../../../docs/scenarios/shipment-scan-admission.md#carrier-alias) | 同一 JSON 内的字段重复和整条消息重投分别处理 |
 | 盘点出表后还有补传，或封账回执丢失 | [盘点封账](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#seal) | 需独立完成清单。仅查询差异不能冻结结果 |
+| 盘点数量相抵仍亏钱、按行套用乱序成本 | [盘点分仓计价](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#valuation) | 核对封账差异及本批核准成本，订单成交价另查订单对账。 |
 | 扫码回执丢了怕多算，或不同仓库盈亏抵消 | [盘点流水与分仓差额](../../../docs/scenarios/warehouse-stocktake-reconciliation.md) | 先确认批次与稳定流水号。多店离线冲突合并、自动分摊仍是缺口 |
 | 积压缺报已满两分钟，清单换实例后又开始等待 | [清单切换与告警计时](../../../docs/scenarios/shipment-reconciliation-freshness.md#roster-switch) | 只合并预期清单副本。实际积压重复上报仍要查异常。 |
 | 商品列表小写 SKU 在库里有价，批查却漏价 | [批量查价键核对](../../../docs/scenarios/catalog-sku-price-publication.md#price-key) | 先核对请求拼写和库内比较规则，另查撤价与发布版本。 |

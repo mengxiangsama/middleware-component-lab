@@ -23307,5 +23307,35 @@
       "labs/jsonschema-warehouse-event-compose/verify_payload.py",
       "labs/jsonschema-warehouse-event-compose/warehouse-dispatched.schema.json"
     ]
+  },
+  {
+    "question": "盘点总件数没差为什么还亏钱？",
+    "index_cues": [
+      "盘点总件数没差为什么还亏钱"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/numpy-inventory-cent-overflow/README.md",
+      "labs/numpy-inventory-cent-overflow/valuation.py",
+      "labs/numpy-inventory-cent-overflow/verify_snapshot.py",
+      "labs/numpy-inventory-cent-overflow/value.py"
+    ]
+  },
+  {
+    "question": "盘点单价顺序错了盈亏算反了，怎么核对？",
+    "index_cues": [
+      "盘点单价顺序错了盈亏算反了"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/numpy-inventory-cent-overflow/README.md",
+      "labs/numpy-inventory-cent-overflow/valuation.py",
+      "labs/numpy-inventory-cent-overflow/verify_snapshot.py",
+      "labs/numpy-inventory-cent-overflow/value.py"
+    ]
   }
 ]
