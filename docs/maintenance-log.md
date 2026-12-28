@@ -9400,3 +9400,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 和 H3 Python 4.5.1、Core 4.5.0。双连接两轮共 24 次竞争，每批只有一条终态。另验错误身份、第二单版本变化、重复确认和换人后迟到请求。半径、领取和退回回归通过。未验旧库迁移、实物交接与扫码设备。
 - Skill 格式和链接检查通过，77 个场景、2090 条标注用例通过。演练取货与退回竞写和重复确认，抽查库存回填和同日退款。未安装或调用客户端。
 - 测试进程已退出，依赖、临时库与测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 19:00（北京时间，Mac）· 分仓实收重传掩盖漏票
+
+- 原汇总依赖上游逐票核对，行数相同也可能漏票。补齐[独立封账清单与实收逐票比对](scenarios/shipment-reconciliation-freshness.md#ticket-coverage)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/89c00fb55b68b43818967ac0c8e515a2cec61147) · [命令和输出](../labs/pandas-warehouse-coverage/README.md#ticket-coverage)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3 与 NumPy 2.5.5。两轮合成明细实测，重传抵掉漏票使东仓误报 200 分，拦截后补齐恢复 350 分。另验错仓、错批、金额冲突及乱序重传，原汇总回归通过。未验两端共同遗漏、真实出单与报表发布。
+- Skill 格式与链接检查通过，77 个场景、2092 条标注用例通过。演练等行数漏票与票号归错仓，抽查库存回填和同日退款。未安装或调用客户端。
+- 测试进程已退出，临时依赖和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
