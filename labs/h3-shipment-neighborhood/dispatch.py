@@ -7,7 +7,9 @@ DEPOT = (31.2302, 121.47)
 RADIUS_KM = 0.65
 SCHEMA = """
 CREATE TABLE receipt(request TEXT NOT NULL PRIMARY KEY, rider TEXT NOT NULL, lines TEXT NOT NULL);
-CREATE TABLE released(request TEXT NOT NULL PRIMARY KEY REFERENCES receipt(request));
+CREATE TABLE disposition(request TEXT NOT NULL PRIMARY KEY REFERENCES receipt(request),
+                         result TEXT NOT NULL CHECK(result IN ('released','picked_up')));
+CREATE VIEW released AS SELECT request FROM disposition WHERE result='released';
 CREATE TABLE pending(id TEXT NOT NULL PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL,
                      version INTEGER NOT NULL, claimed_by TEXT REFERENCES receipt(request));
 """
@@ -42,7 +44,7 @@ def claim(db, request, rider, selected):
         if prior is not None:
             if tuple(prior) != (rider, payload):
                 raise ValueError("request content differs")
-            outcome = "released" if was_released(db, request) else "replay"
+            outcome = terminal_result(db, request) or "replay"
         else:
             db.execute("INSERT INTO receipt VALUES(?,?,?)", (request, rider, payload))
             for key, version in sorted(lines):
@@ -63,12 +65,22 @@ def claim(db, request, rider, selected):
         raise
 
 
-def was_released(db, request):
-    return db.execute("SELECT 1 FROM released WHERE request=?", (request,)).fetchone() is not None
+def terminal_result(db, request):
+    row = db.execute("SELECT result FROM disposition WHERE request=?", (request,)).fetchone()
+    return row[0] if row else None
 
 
 def release(db, request, rider):
-    """Return an entire uncollected batch using its original claim ID and authenticated rider."""
+    """Return a whole uncollected batch using its original claim ID and authenticated rider."""
+    return _finish(db, request, rider, "released")
+
+
+def pickup(db, request, rider):
+    """Record collection once. A repeat observation is never another handover."""
+    return _finish(db, request, rider, "picked_up")
+
+
+def _finish(db, request, rider, action):
     if db.in_transaction or any(type(k) is not str or not k.strip() for k in (request, rider)):
         raise ValueError("need an idle connection and both identifiers")
     db.execute("BEGIN IMMEDIATE")
@@ -76,17 +88,27 @@ def release(db, request, rider):
         prior = db.execute("SELECT rider, lines FROM receipt WHERE request=?", (request,)).fetchone()
         if prior is None or prior[0] != rider:
             raise Unavailable(request)
-        if not was_released(db, request):
+        result = terminal_result(db, request)
+        if result is not None and result != action:
+            raise Unavailable(request)
+        if result is None:
             for key, version in json.loads(prior[1]):
-                changed = db.execute(
-                    "UPDATE pending SET claimed_by=NULL, version=version+1 "
-                    "WHERE id=? AND claimed_by=? AND version=? AND version < 9223372036854775807",
-                    (key, request, version))
-                if changed.rowcount != 1:
+                if action == "released":
+                    changed = db.execute(
+                        "UPDATE pending SET claimed_by=NULL, version=version+1 "
+                        "WHERE id=? AND claimed_by=? AND version=? AND version < 9223372036854775807",
+                        (key, request, version))
+                    if changed.rowcount != 1:
+                        raise Unavailable(key)
+                elif not db.execute(
+                        "SELECT 1 FROM pending WHERE id=? AND claimed_by=? AND version=?",
+                        (key, request, version)).fetchone():
                     raise Unavailable(key)
-            db.execute("INSERT INTO released VALUES(?)", (request,))
+            db.execute("INSERT INTO disposition VALUES(?,?)", (request, action))
         db.execute("COMMIT")
-        return "released"
+        if result == "picked_up":
+            return "already_picked_up"
+        return action
     except BaseException:
         if db.in_transaction:
             db.execute("ROLLBACK")

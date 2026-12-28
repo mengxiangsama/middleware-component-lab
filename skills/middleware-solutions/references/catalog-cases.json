@@ -23221,5 +23221,33 @@
       "labs/h3-shipment-neighborhood/dispatch.py",
       "labs/h3-shipment-neighborhood/verify_release.py"
     ]
+  },
+  {
+    "question": "配送员确认取货和退回同时提交，会不会又被别人领走？",
+    "index_cues": [
+      "确认取货和退回同时提交"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch.py",
+      "labs/h3-shipment-neighborhood/verify_pickup.py"
+    ]
+  },
+  {
+    "question": "配送合单重复确认取货，怎么核对之前是否成功？",
+    "index_cues": [
+      "配送合单重复确认取货"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch.py",
+      "labs/h3-shipment-neighborhood/verify_pickup.py"
+    ]
   }
 ]

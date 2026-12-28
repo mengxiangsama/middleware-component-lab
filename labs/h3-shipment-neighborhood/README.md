@@ -102,7 +102,7 @@ changed request, stale version and far point rejected; refreshed=1; receipts=2
 
 ## 取货前整批退回，后来的人能否安全再领？
 
-沿用[整批领取](#batch-claim)的连接配置。按[退回场景](../../docs/scenarios/shipment-dispatch-radius.md#batch-release)在退回接口调用 [release(db, request, rider)](dispatch.py)，request 是原领取号。新库用 SCHEMA，旧库需先补建 released 表并升级所有领取入口，未验证在线迁移。两类回执都要保留，禁止回收请求号。
+沿用[整批领取](#batch-claim)的连接配置。按[退回场景](../../docs/scenarios/shipment-dispatch-radius.md#batch-release)在退回接口调用 [release(db, request, rider)](dispatch.py)，request 是原领取号。新库用 SCHEMA，当前 released 是 disposition 的只读视图。旧版 released 表需先核对并迁移历史退回数据，所有写入口同步升级。未验证旧库迁移，不要混用版本。两类回执都要保留，禁止回收请求号。
 
 在仓库根目录的独立虚拟环境运行[验证脚本](verify_release.py)。脚本使用临时 SQLite 文件，复用 [connect](verify_dispatch.py)。
 
@@ -122,3 +122,33 @@ old claim=released; late return kept second owner on A and B; receipts=2
 2026-12-28，macOS 26.5 arm64、Python 3.13.7、H3 Python 4.5.1、Core 4.5.0 与 SQLite 3.50.4。独立运行两轮，另回归距离与重叠领取。锁忙时限次退避再试。测试以重新连接代替回复丢失，未注入断网或断电，未接真实取货与身份系统。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [H3 距离接口](https://h3geo.org/docs/api/misc/)
+
+<a id="pickup"></a>
+
+## 同一批运单同时确认取货和退回，会重新放回候选池吗？
+
+在[合单交接](../../docs/scenarios/shipment-dispatch-radius.md#pickup)时使用 [pickup 与 release](dispatch.py)。沿用[领取连接配置](#batch-claim)，以 SCHEMA 初始化新库。两条路径都先用 BEGIN IMMEDIATE 取得写权限。disposition 以领取号作主键，整批只有一个结果。领取号不可回收。
+
+从仓库根目录的独立虚拟环境运行[验证脚本](verify_pickup.py)。
+
+```sh
+python3 -m pip install -r labs/h3-shipment-neighborhood/requirements.txt
+python3 -B labs/h3-shipment-neighborhood/verify_pickup.py
+```
+
+两单 A、B 起初均为版本 1，归 batch。测试重连后执行 `SELECT * FROM disposition`，再核对 [owners](verify_release.py) 和 H3 候选结果。
+
+| 先提交 | 终态与业务核对 |
+| --- | --- |
+| 取货确认 | picked_up。两单继续归 batch，候选为空，退回报 Unavailable。首次 pickup 返回 picked_up，重复返回 already_picked_up。原 claim 重放只报告 picked_up。 |
+| 退回 | released。候选为 A、B 各版本 2，新人领取后归 next。旧 pickup 报 Unavailable，不动新归属。 |
+
+锁忙时限次退避。确认结果未知时用原身份及原领取明细重放 claim 查询已知成功的领取，不能用新号重新交货。若不知道原领取是否成功，不要用有写入能力的 claim 做只读查询，应在鉴权后查 receipt 与 disposition。
+
+```text
+wrong rider and changed second shipment blocked; no terminal receipt
+duplicate pickup acknowledged once; late pickup kept new owner after return
+12 pickup vs return races; one terminal receipt each; no split batches
+```
+
+2026-12-28，macOS 26.5 arm64，Python 3.13.7，SQLite 3.50.4，H3 Python 4.5.1、Core 4.5.0。两轮各 12 次双连接竞争，不假设胜方顺序。另固定验证已退回后换人和重复取货后的迟到退回。距离、领取和退回脚本回归通过。未接仓库设备，未验证实物只交付一次。参考[写锁与事务](https://www.sqlite.org/lang_transaction.html)。
