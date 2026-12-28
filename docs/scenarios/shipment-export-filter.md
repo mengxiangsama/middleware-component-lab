@@ -152,3 +152,10 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 大文件需要续传时查[固定版本续传](#pinned-download)，允许按范围拼接并承担进度管理成本。没有独立清单时先补上游版本与摘要，单看状态和长度发现不了等长改价。若源文件本身漏单，回查导出筛选和分页。
 
 [下载代码](../../labs/httpx-report-network-budget/download.py) · [回环测试](../../labs/httpx-report-network-budget/verify.py) · [接入、命令与 2026-12-28 HTTPX 0.28.1 验证证据](../../labs/httpx-report-network-budget/README.md#full-download)
+
+<a id="versioned-download"></a>
+## 运费重算后，迟到的旧下载会覆盖新报表吗？
+
+会。即使两版都经过[整份核验](#full-download)，最后写入同一路径的也可能是旧版。若能控制读取端，按租户、业务日和报表范围隔离目录，让任务服务分配递增版本。用 [HTTPX 下载并按版发布](../../labs/httpx-report-network-budget/download.py)，所有下载结束后再选最高已发布版。需要指定版本就只认该版本成功，不能自动降级。若必须固定路径，应由单一发布者串行核对版本，示例未实现该协调服务。
+
+同版同内容重用，异内容冲突需暂停核账。失败重试沿用原清单。代价是多份文件占用空间，目录需要支持硬链接。2026-12-28 在 macOS arm64 以 HTTPX 0.28.1 [回环实测](../../labs/httpx-report-network-budget/verify_versions.py)，第 9 版晚于第 10 版完成仍选中运费 920 分，冲突和损坏响应未覆盖成品。[命令、输出及边界](../../labs/httpx-report-network-budget/README.md#versions)。未验跨机或对象存储。

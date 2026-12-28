@@ -39,3 +39,32 @@ async def download_report(client: httpx.AsyncClient, url: str, destination: Path
     finally:
         if stage is not None:
             stage.unlink(missing_ok=True)
+
+
+def latest_report(directory: Path) -> Path:
+    """One private, append-only directory per report series. Read after writers finish."""
+    versions = (p for p in directory.iterdir()
+                if re.fullmatch(r"[0-9]{19}[.]csv", p.name))
+    latest = max(versions, key=lambda p: p.name, default=None)
+    if latest is None:
+        raise FileNotFoundError("no published version")
+    return latest
+
+
+async def download_version(client: httpx.AsyncClient, url: str, directory: Path,
+                           *, version: int, total_seconds: float | None,
+                           expected_size: int, expected_sha256: str) -> Path:
+    """Publish exactly one immutable file per trusted, increasing revision."""
+    if type(version) is not int or not 0 < version < 10**19:
+        raise ValueError("invalid report version")
+    target = directory / f"{version:019d}.csv"
+    with tempfile.TemporaryDirectory(dir=directory, prefix=".download-") as temp:
+        candidate = Path(temp) / "verified.csv"
+        await download_report(client, url, candidate, total_seconds=total_seconds,
+                              expected_size=expected_size, expected_sha256=expected_sha256)
+        try:
+            os.link(candidate, target)
+        except FileExistsError:
+            if target.read_bytes() != candidate.read_bytes():
+                raise ValueError("conflicting report version") from None
+    return target

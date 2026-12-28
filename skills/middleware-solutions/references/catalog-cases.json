@@ -23040,5 +23040,33 @@
       "labs/pydantic-shipment-alias-migration/README.md",
       "labs/pydantic-shipment-alias-migration/verify.py"
     ]
+  },
+  {
+    "question": "运费重算后旧下载覆盖新报表，两份摘要都对怎么办？",
+    "index_cues": [
+      "运费重算后旧下载覆盖新报表"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/httpx-report-network-budget/README.md",
+      "labs/httpx-report-network-budget/download.py",
+      "labs/httpx-report-network-budget/verify_versions.py"
+    ]
+  },
+  {
+    "question": "同版发货报表并发下载内容不同，能覆盖先到的文件吗？",
+    "index_cues": [
+      "同版发货报表并发下载内容不同"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/httpx-report-network-budget/README.md",
+      "labs/httpx-report-network-budget/download.py",
+      "labs/httpx-report-network-budget/verify_versions.py"
+    ]
   }
 ]

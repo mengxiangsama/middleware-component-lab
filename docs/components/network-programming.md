@@ -186,7 +186,7 @@ Linux 追加模式忽略定位；补写固定字段用非追加句柄和字节�
 
 ## 区分单次读取与整份报表预算
 
-[发货报表整份下载](../scenarios/shipment-export-filter.md#full-download)先核对状态、长度与摘要。HTTPX 的读取超时不会限制多个正常小分片的累计耗时。运行 [HTTPX 发货报表下载](../../labs/httpx-report-network-budget/README.md)，在回环 HTTP 流上对照单次静默与整体到期，并核对旧报表不被截断下载覆盖。
+[发货报表整份下载](../scenarios/shipment-export-filter.md#full-download)先核对状态、长度与摘要。并行重算还要[分版本发布](../scenarios/shipment-export-filter.md#versioned-download)。HTTPX 的读取超时不会限制多个正常小分片的累计耗时。运行 [HTTPX 发货报表下载](../../labs/httpx-report-network-budget/README.md)，在回环 HTTP 流上对照单次静默与整体到期，并核对旧报表不被截断下载覆盖。
 
 ### 限制下载后的解码体大小
 

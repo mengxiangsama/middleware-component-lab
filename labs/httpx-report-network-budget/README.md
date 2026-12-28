@@ -42,7 +42,7 @@ await download_report(client, url, destination, total_seconds=30,
                       expected_size=manifest["bytes"], expected_sha256=manifest["sha256"])
 ~~~
 
-请求 identity 编码，拒绝非 200、带 Content-Range 或非 identity 编码的响应。逐块计算摘要，超长提前终止，读完再检查长度及摘要。网络超时可对同一版本有限退避重试。内容不符时先核对版本与来源，禁止继续导入。重复下载同版本结果一致。多个任务共用目标时需另行串行化并检查版本，单次替换不能阻止旧任务晚到覆盖。
+请求 identity 编码，拒绝非 200、带 Content-Range 或非 identity 编码的响应。逐块计算摘要，超长提前终止，读完再检查长度及摘要。网络超时可对同一版本有限退避重试。内容不符时先核对版本与来源，禁止继续导入。重复下载同版本结果一致。多个任务共用目标时需另行串行化并检查版本，单次替换不能阻止旧任务晚到覆盖。允许改读取路径时优先用[分版本发布](#versions)。
 
 2026-12-28，macOS 26.5 arm64，CPython 3.13.7，HTTPX 0.28.1、httpcore 1.0.9。按上方命令连续运行三次，真实回环 HTTP/1.1 均输出：
 
@@ -56,3 +56,40 @@ single chunk stalls: ReadTimeout, old CSV preserved
 七项分别为 206、204、200 携带范围头、短文件、运费 120 等长改为 920、追加重复行和声明 gzip。每次均断言旧文件字节不变、无残留 .part。完整响应重试及重放都逐字节匹配五票。清单来自测试基准，未验证清单服务、生产鉴权、对象存储、并发写入或断电恢复。
 
 [HTTPX 状态判断](https://raw.githubusercontent.com/encode/httpx/0.28.1/httpx/_models.py) · [异步流](https://raw.githubusercontent.com/encode/httpx/0.28.1/docs/async.md) · [上游测试](https://raw.githubusercontent.com/encode/httpx/0.28.1/tests/models/test_responses.py) · [HTTP 语义](https://www.rfc-editor.org/rfc/rfc9110.html)
+
+<a id="versions"></a>
+## 同一张报表重算后，旧下载最后完成怎么办？
+
+两版文件都可能通过各自的清单校验。一个固定路径只适合单写者按版本顺序交付。可调整读取端时，用 [download_version](download.py) 分版本发布。任务服务必须提供可信、严格递增且不复用的正整数版号（最多 19 位）、该版的原始字节数与摘要。不要用下载完成时间排序。
+
+为每个租户、报表范围和业务日预建独立的受控目录。小文件全部核验通过后，在同一文件系统用 [os.link](https://docs.python.org/3.13/library/os.html) 创建固定宽度版号文件。文件已存在则逐字节比较，相同返回原路径，不同报冲突。要求本地卷支持硬链接，发布后不改写、不删除。若不支持就停止交付，不能退回覆盖写。
+
+~~~python
+from download import download_version, latest_report
+
+published = await download_version(
+    client, url, directory, version=manifest["version"], total_seconds=30,
+    expected_size=manifest["bytes"], expected_sha256=manifest["sha256"],
+)
+# 全部任务结束后再选择当前可用最高版，单次调用可能返回旧版路径
+selected = latest_report(directory)
+~~~
+
+需要指定版本的任务只使用对应成功结果。读取最高已发布版适合允许看旧版的场景。若新版失败，应显示失败，不能把旧文件当本次成功。目录为空抛 FileNotFoundError。并发遍历不保证看到正在发布的文件。相同版号不同内容要停止对账，核对上游再发更高版，先到者不一定正确。网络错误仅用原清单限次重试。进程异常残留的隐藏目录不参与选版。
+
+从仓库根按上方 requirements 安装，运行[并发验证](verify_versions.py)和原有回归。
+
+~~~sh
+python3 -B labs/httpx-report-network-budget/verify_versions.py
+python3 -B labs/httpx-report-network-budget/verify.py
+~~~
+
+2026-12-28，macOS 26.5 arm64、CPython 3.13.7、HTTPX 0.28.1、httpcore 1.0.9。回环 HTTP/1.1 服务阻塞旧请求，等新文件发布后再返回旧内容。两次运行均输出
+
+~~~text
+shared path: S-101 regressed from 920 to 120
+v9 late; v10 S-101=920; replay unchanged; conflict and corrupt v11 rejected
+same version race: one winner, one conflict, no temporary files
+~~~
+
+原七类拒绝、重放及超时回归通过。仅验单进程异步请求与本机临时目录，未验多机、进程崩溃、断电持久性或自动回收。版本越多占用空间越大，长期运行要另行设计读者保护和清理。
