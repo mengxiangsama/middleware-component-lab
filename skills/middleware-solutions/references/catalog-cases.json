@@ -23507,5 +23507,33 @@
       "labs/sqlalchemy-carrier-nested-config/audit.py",
       "labs/sqlalchemy-carrier-nested-config/verify_audit.py"
     ]
+  },
+  {
+    "question": "SKU换版后继续盘点，能把开盘时那七项读完吗？",
+    "index_cues": [
+      "SKU换版后继续盘点"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/catalog.mjs",
+      "labs/node-sku-collation-cursor/verify-retained.mjs"
+    ]
+  },
+  {
+    "question": "SKU旧清单回收后续页报 409，切回相同内容能用原游标吗？",
+    "index_cues": [
+      "SKU旧清单回收后续页"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/catalog.mjs",
+      "labs/node-sku-collation-cursor/verify-retained.mjs"
+    ]
   }
 ]

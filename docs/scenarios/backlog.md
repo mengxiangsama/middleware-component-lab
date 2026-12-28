@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | [配送路由编辑](carrier-routing-edit.md) | 验证生产数据库隔离、同号并发及缓存刷新 | 已验 SQLite 旧表单、写入冲突及[审计回执与回滚](carrier-routing-edit.md#receipt) |
 | [盘点扫码](warehouse-stocktake-reconciliation.md) | 设备名册与完成标记缺失、迟到件持久归档待验。跨店合并和分摊缺业务规则 | 已验单机重放、冲突阻断、清单封账与补传竞争及[分仓计价](warehouse-stocktake-reconciliation.md#valuation)。成本审批和调整待验 |
-| [SKU 清单续页](sku-catalog-pagination.md) | 多节点共用版本、数据库排序一致性、旧版保留与回收 | 已验单进程 HTTP 同序续页与换版重读 |
+| [SKU 清单续页](sku-catalog-pagination.md) | 多节点共用版本、数据库排序一致性、按时过期 | 已验单进程 HTTP 同序续页、换版重读及[保留上一版与回收](sku-catalog-pagination.md#previous) |
 | [发货异步日志](shipment-async-log-state.md) | 实际采集端字段映射、重投去重与归档过期恢复 | 已验[单文件](shipment-async-log-state.md#json-file)及[本机固定窗口轮转](shipment-async-log-state.md#window)。 |
 | [公开商品 CSV](public-catalog-cache-encoding.md) | 多节点切换、外层 CDN 失效和回源容量 | 已验[临时绕读停写](public-catalog-cache-encoding.md#emergency)及[单机旧缓存切换与回退](public-catalog-cache-encoding.md#rollout)。 |
 | [扫码回执](shipment-scan-admission.md) | 承运商原文透传、来源编号复用、多投递器抢占和隔离后的人工纠正 | 已验[运单别名冲突](shipment-scan-admission.md#carrier-alias)、[坏消息隔离与恢复](shipment-scan-admission.md#scan-quarantine)、[JetStream 重发重投](shipment-scan-admission.md#scan-relay)、原始 JSON 与[同库去重和待发回滚](shipment-scan-admission.md#scan-replay)。 |

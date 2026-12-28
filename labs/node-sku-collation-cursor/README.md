@@ -30,3 +30,33 @@ node labs/node-sku-collation-cursor/verify.mjs
 测试先按完整编号核对两页，重发同一清单和拒绝错误结构、空编号及重复编号后重放第二页。切换清单后重读六个编号，恢复旧内容后再次拒绝最初游标。输入为合成数据，未验真实仓库同步、并发发布者或跨环境 ICU 升级。
 
 [Node ICU 支持](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/intl.md) · [HTTP 示例](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/http.md) · [服务端关闭测试](https://raw.githubusercontent.com/nodejs/node/v22.16.0/test/parallel/test-http-server-close-all.js) · [ECMA-402](https://tc39.es/ecma402/)
+
+<a id="previous"></a>
+## 盘点中换了一次清单，怎样让两批人各读各的？
+
+[盘点清单](../../docs/scenarios/sku-catalog-pagination.md#previous)原有 7 个编号。第一页末尾是 SKU-000042。新清单删除它和 SKU-42，新增 SKU-3。按新版继续会丢失原任务的 SKU-42。若允许读取上一版，在单个仓库和固定筛选范围内复用一个 [Catalog](catalog.mjs)。
+
+~~~js
+const catalog = new Catalog(ids, { keepPrevious: true });
+catalog.publish(updatedIds); // 数据源提交完整新清单后调用
+const [status, body] = catalog.page(url.searchParams); // 已鉴权的查询接口
+~~~
+
+- 首次不传参数。续页只回传原 next，服务端先选版本再找编号。失败重试替换同一页，旧页不会续到新版。找不到该版中的编号返回 400，检查游标来源。
+- 仅在不同的合法清单发布成功时轮换。乱序重发、重复编号导致的发布失败都不会挤掉旧版。A → B → A 时，最后的 A 是新版本，最初 A 已被移出索引。收到 409 要从头读，避免拼接。
+- 常驻数据为当前及上一版，发布时还要给候选清单留内存。回收指解除引用，不保证立即释放内存。没有时间上限，长期不更新时旧编号仍可见。若要求即时撤回，用默认模式。多次快速换版仍可能打断盘点，多实例和持久快照需另行设计。
+
+无需安装依赖。从仓库根执行[保留模式测试](verify-retained.mjs)及[默认模式回归](verify.mjs)。
+
+~~~sh
+node labs/node-sku-collation-cursor/verify-retained.mjs
+node labs/node-sku-collation-cursor/verify.mjs
+~~~
+
+2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。两轮使用本机随机端口，逐项断言旧版三页和新版两页，并发请求各自第二页。切回后再发布空清单，验证 B 也被回收。默认模式仍在首次换版时返回 409。未测多写者和真实盘点设备。
+
+~~~text
+HTTP retained=7 current=6 replay=stable wrong_anchor=400
+HTTP A->B->A evicted_A=409 retained_B=6 new_A=true empty=0 evicted_B=409
+HTTP same=5 replay=stable invalid=400 changed=409 restart=6 rollback=409 empty=0
+~~~

@@ -20,7 +20,7 @@
 | 零分退件凭据带空格，或另一申请复用验收单号 | [H2 验收单号防重](../../../docs/scenarios/partial-refund-budget.md#receipt-padding) | 逐申请独占验收单时适用。正额渠道退款及多申请共用一张收货单另行判断。 |
 | 库存看板切库后数量是文字或同一 SKU 两行 | [快照行核验](../../../docs/scenarios/stock-display-out-of-order.md#stock-row) | 仅适用于每个 SKU 一条余额。分仓明细要先确定汇总范围。 |
 | 整份下载发货 CSV 却只收到一部分，或运费被等长改写 | [整份下载核验](../../../docs/scenarios/shipment-export-filter.md#full-download) | 断点续传另查版本固定；源数据本来就缺单要查筛选与分页。 |
-| 仓库 SKU 自然排序时前导零不同的编号漏行，或翻页中清单换版 | [SKU 续页](../../../docs/scenarios/sku-catalog-pagination.md) | 读取已有编号时保留原文。复制新 SKU 的长编号计算另查复制场景。 |
+| 仓库 SKU 自然排序时前导零不同的编号漏行，或翻页中清单换版 | [SKU 续页](../../../docs/scenarios/sku-catalog-pagination.md) | 读取已有编号时保留原文。区分换版重读和保留上一版盘点。复制新 SKU 的长编号计算另查复制场景。 |
 | 限品券预览服务重启，旧门槛和商品范围再次生效 | [恢复已提交券规则](../../../docs/scenarios/coupon-scoped-threshold.md#preview-restart) | 先查规则存储。若只在同次遍历中混版，另查请求快照。领取限额和实际核销另行判断。 |
 | 发货 gzip 能解压却缺单，或两个任务争用本地成品名 | [压缩中断与同名发布](../../../docs/scenarios/shipment-header-pagination.md#gzip-publish) | 查写入和发布顺序。源数据分页不全另查查询范围，公开商品 CSV 的 HTTP 压缩协商另查缓存。 |
 | 库存 DNS 已刷新，长连接仍指向旧实例或旧池响应晚到 | [库存连接池切换](../../../docs/scenarios/inventory-read-availability.md#dns-pool) | 先查实际复用的连接。若解析结果本身仍旧，先核对 TTL。 |

@@ -7,7 +7,12 @@ export const order = (a, b) => collator.compare(a, b) || (a < b ? -1 : a === b ?
 export class Catalog {
   #current;
 
-  constructor(ids) {
+  #previous;
+  #keepPrevious;
+
+  constructor(ids, { keepPrevious = false } = {}) {
+    if (typeof keepPrevious !== 'boolean') throw new TypeError('expected boolean keepPrevious');
+    this.#keepPrevious = keepPrevious;
     this.publish(ids);
   }
 
@@ -22,18 +27,23 @@ export class Catalog {
     if (this.#current && rows.length === this.#current.rows.length
         && rows.every((id, i) => id === this.#current.rows[i])) return false;
     const positions = new Map(rows.map((id, i) => [id, i]));
-    this.#current = { generation: randomUUID(), rows, positions };
+    const next = { generation: randomUUID(), rows, positions };
+    if (this.#keepPrevious) this.#previous = this.#current;
+    this.#current = next;
     return true;
   }
 
   page(params) {
-    const { generation, rows, positions } = this.#current;
+    const requested = params.get('generation');
+    const snapshot = this.#previous && requested === this.#previous.generation
+      ? this.#previous : this.#current;
+    const { generation, rows, positions } = snapshot;
     let start = 0;
     if (params.size) {
       if (params.size !== 2 || !params.has('generation') || !params.has('after')) {
         return [400, { error: 'invalid cursor' }];
       }
-      if (params.get('generation') !== generation) return [409, { error: 'restart' }];
+      if (requested !== generation) return [409, { error: 'restart' }];
       const index = positions.get(params.get('after'));
       if (index === undefined) return [400, { error: 'unknown SKU' }];
       start = index + 1;
