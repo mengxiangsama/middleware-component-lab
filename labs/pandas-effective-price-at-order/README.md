@@ -429,3 +429,38 @@ python3 -B -O labs/pandas-effective-price-at-order/verify_payment_lines.py
 卡和钱包在前两行各相差一分，方向相反，行总额无法暴露差异。另验乱序去重后结果不变。仅适用于可装入内存的单批商品款，未接真实渠道、验真服务或退款流程。
 
 [pandas CSV 参数](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.read_csv.html) · [pandas 缺失值用例](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/io/parser/test_na_values.py) · [Python CSV 文档](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/csv.rst) · [Python CSV 测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_csv.py)
+
+<a id="receipt-parts"></a>
+## 组合支付对账时，怎样区分少一份文件和同一份重发？
+
+[订单行核账](../../docs/scenarios/order-price-reconciliation.md#receipt-parts)中，独立封账的两份 CSV 都应到齐。即使少的那份只包含重复付款，交付仍不完整。若渠道承诺单文件，用上节的单文件入口即可。
+
+1. 渠道按批次独立提供不可变清单，每项是文件名和原始字节的 SHA-256 小写十六进制摘要。接收端把每次交付保存到不同目录，保留原文件名和原字节，限制为受控暂存区内的小文件。不要用收到的文件生成期望摘要。
+2. 在对账任务用 [read_parts](payment_lines.py) 读取固定批次的所有到件路径。逐份校验后用同一份字节解析，避免校验后重新打开文件。沿用单文件表头和字段限制。每份至少一行。同名重投也逐次校验，通过后只拼一次。跨文件的重复行交给业务核对，不能按金额提前去重。
+3. 把返回表传给原有 audit_payments，继续检查封账数、订单归属及分配。缺件等补传，再对整个批次重跑。多件、错批和内容冲突先隔离复核。示例只读，不自动调账。并发到件须由上游先冻结目录清单。未验来源认证、并发落地、超大文件或渠道接口。
+
+~~~python
+payments = read_parts(seal.batch_id, manifest, deliveries)
+lines, cells = audit_payments(sale, prices, cutoff, frozen, seal=seal,
+                              payments=payments, plan=plan, entries=entries,
+                              require_all_lines=True)
+~~~
+
+从仓库根在独立环境运行[完整样例](verify_payment_lines.py)。
+
+~~~sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py
+python3 -B -O labs/pandas-effective-price-at-order/verify_payment_lines.py
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两种模式均在临时目录读写真实 CSV。先核实首份单独可通过业务核对，再检查缺第二份、额外文件、重名清单、错批及同名异额重发。补齐并乱序重发后与单文件逐行一致。关键输出如下。
+
+~~~text
+parts missing/extra/duplicate_manifest/wrong_batch/changed_retry=rejected
+parts restored=2 deliveries=3 rows=3 payments=2
+CSV inferred=7/missing preserved=007/NA rows=3 receipts=2 replay=same
+CSV line_delta=0/0/0 crossed=4 wrong_id/conflict/missing=rejected
+~~~
+
+[Python 文件摘要](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/hashlib.rst) · [CSV 测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_csv.py) · [pandas 拼接测试](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/reshape/concat/test_concat.py) · [concat 示例](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.concat.html)

@@ -1,5 +1,7 @@
 """Read-only reconciliation of sealed merchandise receipts and their line assignments."""
 import csv
+from hashlib import sha256
+from io import StringIO
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -27,24 +29,60 @@ class Seal:
 
 def read_receipts(path):
     """Parse a local UTF-8 export without inferring identifier or missing-value types."""
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        return _parse_receipts(stream)
+
+
+def read_parts(batch_id, manifest, deliveries):
+    """Trusted independent list of (basename, SHA-256 hex) and local staged paths."""
+    if not _identifier(batch_id):
+        raise ValueError("invalid receipt batch")
+    expected = {}
+    for name, digest in manifest:
+        if (not _identifier(name) or Path(name).name != name or name in expected
+                or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)):
+            raise ValueError("invalid receipt manifest")
+        expected[name] = digest
+    if not expected:
+        raise ValueError("empty receipt manifest")
+
+    parts = {}
+    for delivery in deliveries:
+        path = Path(delivery)
+        name = path.name
+        if name not in expected:
+            raise ValueError("unexpected receipt part")
+        payload = path.read_bytes()
+        if sha256(payload).hexdigest() != expected[name]:
+            raise ValueError("receipt part mismatch")
+        if name not in parts:
+            frame = _parse_receipts(StringIO(payload.decode("utf-8-sig"), newline=""))
+            if not frame.batch_id.eq(batch_id).all():
+                raise ValueError("mixed receipt batches")
+            parts[name] = frame
+    if parts.keys() != expected.keys():
+        raise ValueError("missing receipt part")
+    return pd.concat([parts[name] for name in expected], ignore_index=True)
+
+
+def _parse_receipts(stream):
     fields = ["batch_id", "currency", *PAYMENT, "order_id", "status", "received_cents"]
     rows = []
-    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
-        try:
-            if next(reader, None) != fields:
-                raise ValueError("unexpected receipt header")
-            for row in reader:
-                if len(row) != len(fields) or any(
-                    not _identifier(v) or any(c in v for c in '\r\n\x00"') for v in row[:-1]
-                ):
-                    raise ValueError("invalid receipt fields")
-                cents = row[-1]
-                if not re.fullmatch(r"[1-9][0-9]{0,9}", cents) or int(cents) > LIMIT:
-                    raise ValueError("invalid receipt cents")
-                rows.append([*row[:-1], int(cents)])
-        except csv.Error as exc:
-            raise ValueError("malformed receipt CSV") from exc
+    reader = csv.reader(stream, strict=True)
+    try:
+        if next(reader, None) != fields:
+            raise ValueError("unexpected receipt header")
+        for row in reader:
+            if len(row) != len(fields) or any(
+                not _identifier(v) or any(c in v for c in '\r\n\x00"') for v in row[:-1]
+            ):
+                raise ValueError("invalid receipt fields")
+            cents = row[-1]
+            if not re.fullmatch(r"[1-9][0-9]{0,9}", cents) or int(cents) > LIMIT:
+                raise ValueError("invalid receipt cents")
+            rows.append([*row[:-1], int(cents)])
+    except csv.Error as exc:
+        raise ValueError("malformed receipt CSV") from exc
     if not rows:
         raise ValueError("empty receipt export")
     # Keep duplicates until the sealed batch and conflicting payloads are checked.

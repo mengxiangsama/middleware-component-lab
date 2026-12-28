@@ -25,7 +25,7 @@
 | 发货 gzip 能解压却缺单，或两个任务争用本地成品名 | [压缩中断与同名发布](../../../docs/scenarios/shipment-header-pagination.md#gzip-publish) | 查写入和发布顺序。源数据分页不全另查查询范围，公开商品 CSV 的 HTTP 压缩协商另查缓存。 |
 | 库存 DNS 已刷新，长连接仍指向旧实例或旧池响应晚到 | [库存连接池切换](../../../docs/scenarios/inventory-read-availability.md#dns-pool) | 先查实际复用的连接。若解析结果本身仍旧，先核对 TTL。 |
 | 商品页库存域名切换后仍取旧地址，或并发解析失败 | [库存客户端 DNS 刷新](../../../docs/scenarios/inventory-read-availability.md#dns-refresh) | 查解析器、应用缓存及连接池。已连到正确实例却返回过期数量时另查库存数据版本。 |
-| 组合支付渠道 CSV 读入后找不到支付号 007 或 NA | [收款文件逐笔核对](../../../docs/scenarios/order-price-reconciliation.md#receipt-csv) | 查支付号原文和收款归行。报价小数精度、运单号导入另查对应业务。 |
+| 组合支付渠道 CSV 读入后找不到支付号 007 或 NA | [收款文件逐笔核对](../../../docs/scenarios/order-price-reconciliation.md#receipt-csv) | 查支付号原文和收款归行。文件缺件或同名重发时先验分片清单。报价小数精度、运单号导入另查对应业务。 |
 | 月台时区换版后司机确认改约，上一车未走或调度抢先改期 | [改约事务和结果回放](../../../docs/scenarios/dock-slot-booking.md#zone-move) | 已有时段写入冲突看原位与版本。尚未提交选择时先核对展示快照。 |
 | 月台时区换版后司机拿旧页面确认、回滚后同一钟点出现两次 | [改约前核对司机选择](../../../docs/scenarios/dock-slot-booking.md#zone-choice) | 已有预约先核对版本和偏移，再进容量事务。只生成候选不表示已经抢到车位。 |
 | 订单监控同一工单有多次探测，旧成功晚于新失败 | [查探测登记顺序](../../../docs/scenarios/order-service-monitoring.md#probe-order) | 即使都在四秒内，较早登记的结果也不能关工单。单次探测等锁过久另查有效期。 |

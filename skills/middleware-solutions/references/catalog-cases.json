@@ -23563,5 +23563,33 @@
       "labs/h3-shipment-neighborhood/radius_index.py",
       "labs/h3-shipment-neighborhood/verify_index.py"
     ]
+  },
+  {
+    "question": "渠道收款分片缺件，两笔197分都对为什么不能确认交付完成？",
+    "index_cues": [
+      "渠道收款分片缺件"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
+  },
+  {
+    "question": "组合支付重发文件被替换，同名异额能直接取最后一份吗？",
+    "index_cues": [
+      "组合支付重发文件被替换"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
   }
 ]

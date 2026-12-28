@@ -1,13 +1,14 @@
 """Verify the two independent axes of a split-payment audit, including with -O."""
 from dataclasses import replace
 
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 import pandas as pd
 
-from payment_lines import CELL, PAYMENT, Seal, audit_payments, read_receipts
+from payment_lines import CELL, PAYMENT, Seal, audit_payments, read_parts, read_receipts
 from verify_replay import at, orders
 from verify_withdrawal import check, history
 
@@ -61,7 +62,28 @@ def check_export(run, original):
             return run(payments=rows, plan=source("plan"), entries=source("entries"),
                        require_all_lines=True)
 
-        lines, cells = audit(receipts)
+        # Independent sealed export: A already covers both payments. B is a replay.
+        first, second = path.parent / "a.csv", path.parent / "b.csv"
+        a = (header + card + wallet).encode("utf-8-sig")
+        b = (header + card).encode()
+        manifest = [("a.csv", sha256(a).hexdigest()), ("b.csv", sha256(b).hexdigest())]
+        first.write_bytes(a)
+        second.write_bytes(b)
+        audit(read_receipts(first))  # Business totals alone cannot detect B missing.
+        reject(ValueError, read_parts, "B1", manifest, [first, first])
+        reject(ValueError, read_parts, "B1", manifest, [first, second, path])
+        reject(ValueError, read_parts, "B1", manifest * 2, [first, second])
+        reject(ValueError, read_parts, "B2", manifest, [first, second])
+        retry = path.parent / "retry"
+        retry.mkdir()
+        changed = retry / second.name
+        changed.write_bytes(b.replace(b"100", b"101"))
+        reject(ValueError, read_parts, "B1", manifest, [first, second, changed])
+        combined = read_parts("B1", manifest, [second, first, second])
+        pd.testing.assert_frame_equal(combined, receipts)
+        lines, cells = audit(combined)
+        print("parts missing/extra/duplicate_manifest/wrong_batch/changed_retry=rejected")
+        print("parts restored=2 deliveries=3 rows=3 payments=2")
         check(lines.paid_delta.tolist() == [0, 0, 0], "line totals")
         check(cells.assignment_delta.tolist() == [-1, 1, 0, 1, -1, 0], "allocation")
         check(cells.payment_id.tolist() == ["007"] * 3 + ["NA"] * 3, "payment keys")

@@ -9,6 +9,7 @@
 | 同仓同款有零售价、会员价，或不同渠道使用不同价目表 | [按原行价目表核价](#price-book)。需要保留原标识，不能从成交金额猜所属价目表。 |
 | 满十件后整行换价，新版撤掉批发档 | [先选完整报价版本，再按原行件数核价](#tier-pricing)。依赖整版报价和原始件数，不能用分档增量或退款后的数量代替。 |
 | 优惠后金额低于报价，或整单实收正确却怀疑行间错记 | [分开核对单价与商品行入账](#discount-audit)。要有定稿分摊和独立的行级账，只有整单回执时不能判断行间差异。 |
+| 渠道分多份交付，收款笔数齐了但不确定文件是否到齐 | [先验分片清单再核账](#receipt-parts)，需要独立封账清单。 |
 | 渠道收款文件中支付号 007 或 NA 读入后丢失 | [原样读取支付号再核对归行](#receipt-csv) |
 | 组合支付，逐行总额正确仍怀疑渠道记错 | [把每笔收款对到原行](#payment-lines)。保留独立分配计划和实际分录，才能查出渠道间相抵。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
@@ -178,3 +179,12 @@ python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py
 在财务导入环节用 [read_receipts](../../labs/pandas-effective-price-at-order/payment_lines.py) 读取收款，再把来源封账计数、独立分配计划和实际分录交给[逐笔逐行核对](#payment-lines)。已有可信文本表可直接核对。缺原件时不要猜测支付号，也不要仅凭总额相等销账。
 
 [测试数据及调用](../../labs/pandas-effective-price-at-order/verify_payment_lines.py) · [文件格式、命令与证据](../../labs/pandas-effective-price-at-order/README.md#receipt-csv)。2026-12-27，Python 3.13.7、pandas 2.2.3，临时 CSV 实际读入并核对，三行总额均平，发现四处渠道分配差异。未接真实渠道。
+
+<a id="receipt-parts"></a>
+## 渠道收款分片缺件，为什么笔数和总额都对？
+
+第一份已列出银行卡和钱包两笔共 197 分。第二份只含重投，漏掉它仍能通过业务计数。若交付约定要求整批到齐，在渠道文件落地后先用 [read_parts](../../labs/pandas-effective-price-at-order/payment_lines.py) 对照独立清单，再按[收款分配](#payment-lines)核账。单份完整交付可沿用 [read_receipts](#receipt-csv)。
+
+组合支付重发文件被替换时整批停止，保留各次到件，核实来源后按新批更正。单纯缺件补齐后再读，不能从本地文件反推应收清单。清单本身未经确认时仍待核查。
+
+[安装、运行与输出](../../labs/pandas-effective-price-at-order/README.md#receipt-parts) · [分片与单文件对照](../../labs/pandas-effective-price-at-order/verify_payment_lines.py)。2026-12-29，Python 3.13.7、pandas 2.2.3。实测缺件被拦，补齐后 3 次交付对应 2 份文件、3 行、2 笔款，仍发现 4 处分配差异。未接真实渠道。
