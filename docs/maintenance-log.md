@@ -9337,3 +9337,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4 本地文件。两轮各 20 次双连接竞争，无已接收流水遗漏。固定顺序验证清单不符拒封、封账后拒收迟到件、原请求重试取回差异表、改账面拒绝。原扫码与 Counter 回归通过。未验设备侧清单生成、自动归档及多机。
 - Skill 格式、链接、76 场景与 2071 条标注用例通过。补传竞争、封账回执丢失均定位到封账代码和验证，抽查库存回填与退款。未安装或调用客户端。
 - 测试进程已退出，临时库及测试目录已清理。Docker 未能核查，未使用。独立检出待远端核实后清理。
+
+## 2026-12-28 13:00（北京时间，Mac）· 发货交接备注的换行上限
+
+- 旧示例只按长度拆分，短备注含 254 次换行仍在单格。补齐[发货备注导出](scenarios/shipment-header-pagination.md#long-shipment-note)的换行限制与回读检查。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b6f0cb221e648be4cfe6a1090f5a2a1f7144eed4) · [命令与证据](../labs/openpyxl-shipment-note-handoff/README.md#line-feeds)
+- macOS 26.5 arm64、CPython 3.13.7、openpyxl 3.1.5 双次实写回读。253 次换行保留一格，254 和 507 次分别拆两段、三段。混合表情原样恢复，缺段或换行超限保留旧文件。另验 168 组拆段边界。未验桌面 Excel 显示、打印或并发发布。
+- Skill 格式、链接、76 场景和 2073 条标注用例通过。短备注换行和连续空行均定位到示例，抽查库存回填和退款。未安装或调用客户端。
+- 测试进程已退出，本轮依赖和临时 XLSX 已清理。Docker 未能核查，未使用。检出待远端确认后清理。
