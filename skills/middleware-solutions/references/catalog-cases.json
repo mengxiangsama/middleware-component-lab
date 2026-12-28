@@ -23675,5 +23675,33 @@
       "labs/node-sku-collation-cursor/catalog.mjs",
       "labs/node-sku-collation-cursor/verify-expiry.mjs"
     ]
+  },
+  {
+    "question": "订单日报跨日迁单，怎样避免先删原日暂时少一单？",
+    "index_cues": [
+      "订单日报跨日迁单"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_move.py"
+    ]
+  },
+  {
+    "question": "订单改日期两天重复计数，如何在发布时预防？",
+    "index_cues": [
+      "订单改日期两天重复计数"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_move.py"
+    ]
   }
 ]

@@ -82,3 +82,45 @@ v3 restored 001; missing head with existing detail blocked
 ```
 
 2026-12-29，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两轮使用临时 Parquet 和持久库，第 1 版在缺文件清单、错日、错版、金额非零及实际有行时保持 700 分。第 2 版确认清零，关闭连接再打开，旧版与同版冲突均未恢复明细。第 3 版恢复订单 001。另回归文件裁剪和写入失败回滚。未模拟断电或生产审批。
+
+<a id="move"></a>
+## 订单更正归属日，怎样避免两个日报分别提交？
+
+[跨日迁单](../../docs/scenarios/daily-sales-day-boundary.md#order-move)时，先删旧日会暂时丢单，先加新日会暂时重算。两天在同一 DuckDB 文件、订单号全局唯一且只改一单日期时，用 [move_order](snapshot.py)。仅修订单日仍用 publish，省去双日全量比对。
+
+1. 来源先审批两份不可变的完整 Parquet 文件清单。两天都必须已有发布记录，新版分别高于各自旧版。移走最后一单需另附[零单确认](#empty-day)。使用专用空闲连接和单写入队列。
+2. 如下调用，参数 src_file 和 dst_file 指向双方新版文件。程序先生成只移动 001 的预期明细，再在同一事务应用两份清单。按日期、订单号、渠道和分值双向 EXCEPT ALL，拒绝金额不变但其他单号被替换。明细、两日发布记录和迁单回执一起提交或回滚。
+3. 回包丢失后两版仍为当前版本时可原样重放。单边重放、旧版本或错误迁单号均拒绝。已有后续版本时查 order_moves 和源账，不要盲目提升版号。两日一起读用一条查询或同一读事务，独立查询可能跨过提交时刻。
+
+~~~python
+from datetime import date
+from snapshot import DayExport, EmptyApproval, move_order
+
+a, b = date(2026, 11, 24), date(2026, 11, 25)
+source = DayExport(a, 2, (src_file,), 0, 0, EmptyApproval(a, 2))
+target = DayExport(b, 2, (dst_file,), 2, 1000)
+move_order(db, "001", source, target)
+~~~
+
+在独立 Python 环境从仓库根运行[完整示例](verify_move.py)，脚本创建临时文件并在退出前重新打开数据库核对。
+
+~~~sh
+python3 -m pip install -r labs/duckdb-parquet-report/requirements.txt
+python3 -B labs/duckdb-parquet-report/verify_move.py
+~~~
+
+~~~sql
+SELECT business_day, revision, order_count, cents FROM order_day_head ORDER BY business_day;
+SELECT business_day FROM published WHERE order_id = '001';
+SELECT * FROM order_moves WHERE order_id = '001';
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两次均输出
+
+~~~text
+partial replay, equal-total swap and missing order rolled back: 700+300
+reader snapshot=700+300 next transaction=0+1000
+reopened v2: 0+1000 order=001 copies=1 receipts=1 stale blocked 1.4.4
+~~~
+
+未验证多写者、断电恢复或真实封账来源。两个整日明细须有足够空间用于暂存和比对。[事务示例](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [Parquet 读取](https://duckdb.org/docs/1.4/data/parquet/overview.html)
