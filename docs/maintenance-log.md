@@ -9358,3 +9358,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、HTTPX 0.28.1、httpcore 1.0.9。两轮回环 HTTP 和本地文件实测，第 9 版晚到仍选第 10 版 920 分。同版重放复用，异内容竞争一胜一冲突，损坏新版未发布。原七类拒绝与超时回归通过。未验跨机、断电或旧文件回收。
 - Skill 格式、链接、76 场景及 2077 条标注用例通过。旧版覆盖和同版冲突均定位到示例，抽查库存回填与退款。未安装或调用客户端。
 - 回环服务与测试进程退出，报表、独立依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 15:00（北京时间，Mac）· 支付日报目录覆盖金额
+
+- 旧版在 cents=900 目录下把 300 分明细和 350 分清单都算成 1800 分，逐笔核对误放行。新旧明细与清单均[只读文件内业务列](scenarios/daily-sales-day-boundary.md#payment-directory)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3dd838e114a132e071386df3f4e6d9e8668d4fbf) · [命令与证据](../labs/arrow-duckdb-payment-day/README.md#physical-columns)
+- macOS 26.5 arm64、CPython 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。本地 Parquet 两轮及完整 verify.sh 通过。三类同名目录均拦截差异，更正清单后两次均为两笔 300 分。缺值、时区与逐笔差异回归通过。未验真实上游、对象存储或并发换档。
+- Skill 格式、链接、76 场景及 2079 条标注用例通过。金额变目录值和分区错账均定位到示例，抽查库存回填与同日退款。未安装或调用客户端。
+- 进程退出，临时文件和独立依赖已清理。Docker 未能核查，未使用。检出待远端确认后清理。
