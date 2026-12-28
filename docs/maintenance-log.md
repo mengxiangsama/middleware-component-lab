@@ -9316,3 +9316,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、JUnit Console 1.12.2、Caffeine 3.3.1、H2 2.5.252。部分命中和同批别名均拒绝，纠正后 A=4900、B=5200，未知键仍缺失。明细计数覆盖新旧两条 SQL，10 项回归连续通过三次。未验 MySQL 和大表性能。
 - Skill 格式、链接、75 场景及 2064 条标注用例通过。演练小写 SKU 漏价和混合请求，抽查库存回填和同日退款。未安装或调用客户端。
 - 进程已退出，内存库关闭，独立 JAR、编译产物及测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-28 09:30（北京时间，Mac）· 发货积压缺报清单切换
+
+- 原规则在清单双副本重叠时记录两条缺报，切换后第 2 分钟没有告警。改为[按仓库和 Worker 保持告警身份](scenarios/shipment-reconciliation-freshness.md#roster-switch)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ce91d38798f9b35e96496732f18198d997a9f9b5) · [命令和输出](../labs/prometheus-warehouse-missing-metric/README.md#roster-switch)
+- macOS 26.5 arm64、Python 3.13.7、Prometheus 与 promtool 3.16.0。4 条规则、三次时间线通过。回环实测每秒抓取和求值，合成清单切换时 activeAt 不变，完整等待两分钟后触发一条，恢复 0 后解除。八种样本回归通过。未接真实队列和 Alertmanager。
+- Skill 格式、链接、75 场景及 2066 条标注用例通过。演练告警延迟和双副本重复缺报，抽查库存回填和同日退款。未安装或调用客户端。
+- 回环服务和测试进程已退出，临时 TSDB、独立发行包和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
