@@ -7,6 +7,7 @@ DEPOT = (31.2302, 121.47)
 RADIUS_KM = 0.65
 SCHEMA = """
 CREATE TABLE receipt(request TEXT NOT NULL PRIMARY KEY, rider TEXT NOT NULL, lines TEXT NOT NULL);
+CREATE TABLE released(request TEXT NOT NULL PRIMARY KEY REFERENCES receipt(request));
 CREATE TABLE pending(id TEXT NOT NULL PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL,
                      version INTEGER NOT NULL, claimed_by TEXT REFERENCES receipt(request));
 """
@@ -41,7 +42,7 @@ def claim(db, request, rider, selected):
         if prior is not None:
             if tuple(prior) != (rider, payload):
                 raise ValueError("request content differs")
-            outcome = "replay"
+            outcome = "released" if was_released(db, request) else "replay"
         else:
             db.execute("INSERT INTO receipt VALUES(?,?,?)", (request, rider, payload))
             for key, version in sorted(lines):
@@ -56,6 +57,36 @@ def claim(db, request, rider, selected):
             outcome = "claimed"
         db.execute("COMMIT")
         return outcome
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
+def was_released(db, request):
+    return db.execute("SELECT 1 FROM released WHERE request=?", (request,)).fetchone() is not None
+
+
+def release(db, request, rider):
+    """Return an entire uncollected batch using its original claim ID and authenticated rider."""
+    if db.in_transaction or any(type(k) is not str or not k.strip() for k in (request, rider)):
+        raise ValueError("need an idle connection and both identifiers")
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        prior = db.execute("SELECT rider, lines FROM receipt WHERE request=?", (request,)).fetchone()
+        if prior is None or prior[0] != rider:
+            raise Unavailable(request)
+        if not was_released(db, request):
+            for key, version in json.loads(prior[1]):
+                changed = db.execute(
+                    "UPDATE pending SET claimed_by=NULL, version=version+1 "
+                    "WHERE id=? AND claimed_by=? AND version=? AND version < 9223372036854775807",
+                    (key, request, version))
+                if changed.rowcount != 1:
+                    raise Unavailable(key)
+            db.execute("INSERT INTO released VALUES(?)", (request,))
+        db.execute("COMMIT")
+        return "released"
     except BaseException:
         if db.in_transaction:
             db.execute("ROLLBACK")

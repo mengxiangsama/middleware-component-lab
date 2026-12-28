@@ -23193,5 +23193,33 @@
       "labs/sqlalchemy-carrier-nested-config/README.md",
       "labs/sqlalchemy-carrier-nested-config/verify.py"
     ]
+  },
+  {
+    "question": "配送员退回合单后旧列表还能领吗？",
+    "index_cues": [
+      "配送员退回合单"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch.py",
+      "labs/h3-shipment-neighborhood/verify_release.py"
+    ]
+  },
+  {
+    "question": "合单退回重试会撤掉新配送员的领取吗？",
+    "index_cues": [
+      "合单退回重试"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch.py",
+      "labs/h3-shipment-neighborhood/verify_release.py"
+    ]
   }
 ]

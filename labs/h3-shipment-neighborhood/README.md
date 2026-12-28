@@ -97,3 +97,28 @@ changed request, stale version and far point rejected; refreshed=1; receipts=2
 2026-12-27，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、H3 Python 4.5.1、Core 4.5.0。两轮独立运行并另做 20 次临时库竞争，核对归属、回执数和外键。重开连接验证重放，未注入网络故障、断电或跨机竞争。
 
 [SQLite 事务](https://sqlite.org/lang_transaction.html) · [上游锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test) · [Python 连接](https://docs.python.org/3.13/library/sqlite3.html)
+
+<a id="batch-release"></a>
+
+## 取货前整批退回，后来的人能否安全再领？
+
+沿用[整批领取](#batch-claim)的连接配置。按[退回场景](../../docs/scenarios/shipment-dispatch-radius.md#batch-release)在退回接口调用 [release(db, request, rider)](dispatch.py)，request 是原领取号。新库用 SCHEMA，旧库需先补建 released 表并升级所有领取入口，未验证在线迁移。两类回执都要保留，禁止回收请求号。
+
+在仓库根目录的独立虚拟环境运行[验证脚本](verify_release.py)。脚本使用临时 SQLite 文件，复用 [connect](verify_dispatch.py)。
+
+```sh
+python3 -m pip install -r labs/h3-shipment-neighborhood/requirements.txt
+python3 -B labs/h3-shipment-neighborhood/verify_release.py
+```
+
+先让 Lin 领 A、B。人为改变 B 版本后退回失败，A 的更新也回滚。仅在测试中还原夹具，再让两个连接同时退回同批。用 candidates 核对两单版本均从 1 到 2，Wu 用旧列表失败，刷新后再领。重开连接重放 Lin 的两个请求，用 `SELECT id, version, claimed_by FROM pending ORDER BY id` 核对两行仍为版本 2、领取号 second。receipt 有两条，released 只有 first。
+
+```text
+wrong rider and unknown request rejected; version conflict kept both assigned
+two releases, one version bump per shipment; stale selection rejected
+old claim=released; late return kept second owner on A and B; receipts=2
+```
+
+2026-12-28，macOS 26.5 arm64、Python 3.13.7、H3 Python 4.5.1、Core 4.5.0 与 SQLite 3.50.4。独立运行两轮，另回归距离与重叠领取。锁忙时限次退避再试。测试以重新连接代替回复丢失，未注入断网或断电，未接真实取货与身份系统。
+
+[SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [H3 距离接口](https://h3geo.org/docs/api/misc/)
