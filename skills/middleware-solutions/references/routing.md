@@ -2,6 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
+| 运营修改承运商时限没保存，或把别人改的备用仓覆盖了 | [配送路由编辑](../../../docs/scenarios/carrier-routing-edit.md) | 区分嵌套变更跟踪、页面版本和提交竞争。询价超时另查询价流程 |
 | 两个账号同请求号都收到预留成功 | [领券预留回执归属](../../../docs/scenarios/coupon-claim-quota.md#redis-account) | 先确认是否只是 Redis 预留。不同请求号下每人限领查 MySQL |
 | 新运费报表已下载，旧任务后完成又改回旧价 | [客户端分版本发布](../../../docs/scenarios/shipment-export-filter.md#versioned-download) | 先区分并行整份下载和单次请求跨换版，完整性检查不能判断先后 |
 | 承运商同一回执里写了两个运单号 | [原始字段和别名冲突](../../../docs/scenarios/shipment-scan-admission.md#carrier-alias) | 同一 JSON 内的字段重复和整条消息重投分别处理 |

@@ -23152,5 +23152,46 @@
       "labs/sqlite-closed-payment-reconciliation/verify.py",
       "labs/sqlite-closed-payment-reconciliation/verify_partial.py"
     ]
+  },
+  {
+    "question": "修改配送时限覆盖备用仓开关，怎么避免？",
+    "index_cues": [
+      "修改配送时限覆盖备用仓开关"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/edit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_edit.py"
+    ]
+  },
+  {
+    "question": "承运商路由旧表单覆盖新版，为什么配了版本列也没拦住？",
+    "index_cues": [
+      "承运商路由旧表单覆盖新版"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/edit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_edit.py"
+    ]
+  },
+  {
+    "question": "配送时限改了刷新还是三天，为什么提交不报错？",
+    "index_cues": [
+      "配送时限改了刷新还是三天"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/verify.py"
+    ]
   }
 ]
