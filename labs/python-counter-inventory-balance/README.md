@@ -84,7 +84,7 @@ report = seal(path, "d", [("east", "001", 2)], manifest)
 
 - BEGIN IMMEDIATE 让写入和封账依次执行。缺行、多行、同数换号、内容不同或声明重号抛 ManifestMismatch。检查来源，补传漏项后按原流水重试。已收同号多版本抛 DisputedScan，留待复核。锁忙沿用限次退避。
 - 表 sealed 按批次保存按仓与 SKU 汇总的账面、排序后的事件明细和结果。重试允许清单换序，已封批次不接受不同输入。可用 `SELECT report FROM sealed WHERE batch = ?` 核对持久结果。确实没有任何扫码且所有设备已确认时才传空清单，此时全部账面数计为短缺。
-- 封账后 accept 仅对原样重传返回 replay，其他输入返回 closed，不写入。调用方负责另存迟到件并人工复核。[SQLite 插入触发器](https://www.sqlite.org/lang_createtrigger.html)还会拒绝直接 INSERT。只允许应用按追加协议访问，未防任意 SQL 修改、删除或移除触发器。
+- 封账后 accept 仅对原样重传返回 replay，其余合法上报先写[迟到件档案](#late)，返回 closed，不写入正式扫码表。调用方保留原始报文并人工复核。[SQLite 插入触发器](https://www.sqlite.org/lang_createtrigger.html)还会拒绝直接 INSERT。只允许应用按追加协议访问，未防任意 SQL 修改、删除或移除触发器。
 
 从仓库根运行[封账验证](verify_seal.py)，依赖同上，无需预建文件。
 
@@ -129,3 +129,28 @@ no_roster=blocked offline=blocked zero=confirmed gap=blocked missing_upload=bloc
 每轮另用 12 个空批次让完成标记与封账竞争。先封账只能拒绝或读到已提交的标记，完成后重试均为东仓少 3 件。原有 20 次封账与补传竞争回归通过。
 
 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html) · [重复插入处理](https://www.sqlite.org/lang_upsert.html) · [SQLite 官方测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/upsert1.test) · [Python 事务示例](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst)
+
+<a id="late"></a>
+## 盘点表已出，迟到件怎样留给复核人员？
+
+[盘点封账](../../docs/scenarios/warehouse-stocktake-reconciliation.md#late)后仅拒收会让复核人员无法追溯迟到内容。沿用 [ledger.py](ledger.py) 的文件库，服务启动时执行 initialize(path) 创建 late_scans。升级前已被拒绝的记录不会自动补回，需按留存原件重送。
+
+1. 接收接口调用 `accept(path, batch, event, warehouse, sku, units)`。在同一 SQLite 写事务中判断是否封账并归档。封账前仍走原入账逻辑。封账后完全匹配原流水则返回 replay，不生成待核记录。
+2. 归档的 changed 表示原批已有同号但内容不同，new 表示原批没有该流水号。分类只与正式记录比较。批次、流水号、仓、SKU 和件数完全相同只留一次，同号不同件数分别保留。只保存结构化内容，不统计上报次数。
+3. 收到 closed 后提示原批未入账。锁忙或归档写入失败抛异常，不确认成功。先修复再原样重发。复核入口调用 `late_scans(path, batch)`，按流水号比对各版本和原始凭据，不按到达顺序挑选。直接写 scans 会被触发器拒绝，无法代替接收接口。
+
+从仓库根运行[独立文件库验证](verify_late.py)，只需 Python 3.13 和内置 SQLite。
+
+~~~sh
+python3 -B labs/python-counter-inventory-balance/verify_late.py
+python3 -B labs/python-counter-inventory-balance/verify_seal.py
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮均用触发器阻断归档，确认无记录后移除，重试并丢弃响应，再次提交仍只有一条。随后 8 个连接并发补传同一新流水，再补另一件数。重开后待核共 3 条，正式流水仍为 1 条。
+
+~~~text
+archive failure raised; retry and replay kept one changed observation
+8 concurrent retries=1 new row; variants=3 scans=1 sealed=east:-1
+~~~
+
+另验其他批次不可见。未实现复核审批、留存期限和自动调账。参见上节 SQLite 写事务与重复插入资料。

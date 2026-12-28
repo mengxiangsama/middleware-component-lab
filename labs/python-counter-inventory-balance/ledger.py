@@ -33,6 +33,15 @@ def initialize(path):
             ) WITHOUT ROWID
         """)
         db.execute("""
+            CREATE TABLE IF NOT EXISTS late_scans (
+                batch TEXT NOT NULL, event TEXT NOT NULL,
+                warehouse TEXT NOT NULL, sku TEXT NOT NULL,
+                units INTEGER NOT NULL CHECK (units > 0),
+                reason TEXT NOT NULL CHECK (reason IN ('new', 'changed')),
+                PRIMARY KEY (batch, event, warehouse, sku, units)
+            ) WITHOUT ROWID
+        """)
+        db.execute("""
             CREATE TRIGGER IF NOT EXISTS reject_late_scan BEFORE INSERT ON scans
             WHEN EXISTS (SELECT 1 FROM sealed WHERE batch = NEW.batch)
             BEGIN
@@ -121,7 +130,17 @@ def accept(path, batch, event, warehouse, sku, units, *, timeout=5):
             original = db.execute("""
                 SELECT 1 FROM scans WHERE batch=? AND event=? AND warehouse=? AND sku=? AND units=?
             """, (batch, event, warehouse, sku, units)).fetchone()
-            return "replay" if original else "closed"
+            if original:
+                return "replay"
+            # Classify against the frozen ledger, never against other late deliveries.
+            db.execute("""
+                INSERT INTO late_scans(batch, event, warehouse, sku, units, reason)
+                VALUES (?, ?, ?, ?, ?, CASE WHEN EXISTS (
+                    SELECT 1 FROM scans WHERE batch=? AND event=?
+                ) THEN 'changed' ELSE 'new' END)
+                ON CONFLICT(batch, event, warehouse, sku, units) DO NOTHING
+            """, (batch, event, warehouse, sku, units, batch, event))
+            return "closed"
         inserted = db.execute("""
             INSERT INTO scans VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(batch, event, warehouse, sku, units) DO NOTHING
@@ -133,6 +152,16 @@ def accept(path, batch, event, warehouse, sku, units, *, timeout=5):
     if variants > 1:
         return "conflict"
     return "accepted" if inserted else "replay"
+
+
+def late_scans(path, batch):
+    """Distinct late observations for review, not adjustments to the sealed count."""
+    require_id(batch)
+    with closing(connect(path)) as db:
+        return db.execute("""
+            SELECT event, warehouse, sku, units, reason FROM late_scans
+            WHERE batch=? ORDER BY event, warehouse, sku, units
+        """, (batch,)).fetchall()
 
 
 class DisputedScan(Exception):

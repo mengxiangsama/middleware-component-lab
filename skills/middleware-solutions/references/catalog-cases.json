@@ -23619,5 +23619,33 @@
       "labs/python-counter-inventory-balance/ledger.py",
       "labs/python-counter-inventory-balance/verify_devices.py"
     ]
+  },
+  {
+    "question": "盘点封账后补传归档，怎么保留记录不改差异表？",
+    "index_cues": [
+      "盘点封账后补传归档"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/ledger.py",
+      "labs/python-counter-inventory-balance/verify_late.py"
+    ]
+  },
+  {
+    "question": "已封账扫码同号改件数，反复重传要留几条待核记录？",
+    "index_cues": [
+      "已封账扫码同号改件数"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/ledger.py",
+      "labs/python-counter-inventory-balance/verify_late.py"
+    ]
   }
 ]

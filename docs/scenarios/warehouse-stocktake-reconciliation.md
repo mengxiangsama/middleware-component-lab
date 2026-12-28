@@ -29,7 +29,7 @@
 
 1. 先按设备名册收齐本批完成标记与独立的最终流水明细。缺设备或清单未知就继续等待，不能用接收库反推应收清单。此处从外部提供完整清单开始验证。
 2. SQLite 在同一个写事务内核对流水号、仓、SKU 和件数，再保存输入快照与差异表。补传先提交时，清单少列一笔就拒绝封账。补齐或查清差异后再试。存在同号冲突则先复核。
-3. 封账先提交时，同内容重传可以确认。收到 closed 时保留迟到原件，转人工核实或新批复盘，不能按已入账确认。封账响应丢失可重发原请求取回结果，换账面数量或换清单会被拒绝。
+3. 封账先提交时，同内容重传可以确认。收到 closed 时查[迟到件档案](#late)，保留迟到原件，转人工核实或新批复盘，不能按已入账确认。封账响应丢失可重发原请求取回结果，换账面数量或换清单会被拒绝。
 
 [并发验证代码](../../labs/python-counter-inventory-balance/verify_seal.py) · [命令与输出](../../labs/python-counter-inventory-balance/README.md#seal)。2026-12-28，同上 Mac 与 SQLite 版本，两轮各 20 次竞争。未验跨机协作、迟到件自动归档或库存调整。
 
@@ -52,3 +52,12 @@
 接收服务使用 [register、finish 和 seal](../../labs/python-counter-inventory-balance/ledger.py)，封账固定传 `require_devices=True`。盘点完成标记先到流水未齐时，不出正式差异表。等补齐原流水后重试，不得把设备从名册删掉。需设备逐批连续编号，跳号合法的系统另用独立明细清单。
 
 [命令与证据](../../labs/python-counter-inventory-balance/README.md#devices) · [双连接测试](../../labs/python-counter-inventory-balance/verify_devices.py)。2026-12-29，macOS arm64、Python 3.13.7、SQLite 3.50.4。两轮均拒绝缺名册、缺完成标记和断号。补齐后东仓少一件，重复封账结果一致。未验真实手持机或跨库同步。
+
+<a id="late"></a>
+## 盘点封账后补传归档，怎样保留证据又不改变原差异表？
+
+若终端会离线重传，在接收接口用 [accept](../../labs/python-counter-inventory-balance/ledger.py)。封账后原样重发返回 replay。已封账扫码同号改件数或出现新流水时，SQLite 将不同内容存入 late_scans，提交后返回 closed。它表示原批拒收入账。若只关心已经封账的数字，重读原封账结果即可，别把待核记录加回去。
+
+复核人员按批次查 late_scans，保留原始凭据。写入失败让终端按原号重试。查明确有差异时另开复盘批，不能直接改旧表。[命令与证据](../../labs/python-counter-inventory-balance/README.md#late) · [并发与失败测试](../../labs/python-counter-inventory-balance/verify_late.py)。
+
+2026-12-29，Python 3.13.7、SQLite 3.50.4，两轮各 8 个连接重复提交同一迟到件，均只新增一条。另验归档失败后重试和同号多种件数，原表仍为东仓少一件。未验设备端原始报文留存或自动调整库存。
