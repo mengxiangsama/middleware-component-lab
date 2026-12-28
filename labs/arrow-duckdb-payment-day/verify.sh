@@ -11,3 +11,4 @@ python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=
 PYTHONPATH="$tmp/deps" python3 -B "$lab/check.py"
 PYTHONPATH="$tmp/deps" python3 -B "$lab/verify_contract.py"
 PYTHONPATH="$tmp/deps" python3 -B "$lab/verify_manifest.py"
+PYTHONPATH="$tmp/deps" python3 -B "$lab/verify_partitions.py"

@@ -56,6 +56,7 @@
 | 月台 XML 同票重复计件、空号或月台引用不存在 | [月台清单标识与复合键](../../../docs/scenarios/shipment-file-import.md#dock-xml) | 按文件内容核对。车辆预约时间重叠另查月台预约。 |
 | 榜单同分多人，各档积分不同，担心总额超支或中途改价 | [按分值核算每档奖励](../../../docs/scenarios/leaderboard-award-cutoff.md#graded-wallet) | 先确认按分数档还是按比赛名次。固定奖励另走原流程。 |
 | 排行榜按不同分值入围，逐人加分时宕机或改档 | [按原分档决议续发](../../../docs/scenarios/leaderboard-award-cutoff.md#tier-wallet) | 每人固定奖励。若各档金额不同，不能直接套用。 |
+| 支付文件移进分区目录后金额改变，清单也显示相符 | [目录同名列覆盖](../../../docs/scenarios/daily-sales-day-boundary.md#payment-directory) | 先确认字段是否写在文件内，再查两侧读取规则 |
 | 支付日报笔数与金额都相符，怀疑等额漏单重单 | [独立清单逐笔核对](../../../docs/scenarios/daily-sales-day-boundary.md#payment-manifest) | 核对唯一付款号、时刻、分及重复次数。仅串天先查时间解释。 |
 | 支付导出单量正确但合计少钱，或出现空日期 | [先查金额和时间缺值](../../../docs/scenarios/daily-sales-day-boundary.md#payment-null) | 先区分零分和未知金额。字段完整但串天再查来源时区。 |
 | 库存查询返回多条等待建议或一行多个秒数 | [重复限流头](../../../docs/scenarios/inventory-read-availability.md#ambiguous-retry) | 先查响应值数量与格式。单个合法日期中的逗号要保留。 |

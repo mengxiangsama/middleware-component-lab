@@ -10,10 +10,10 @@
 
 ```sql
 SELECT timezone('Asia/Shanghai', paid_at) AS instant, cents
-FROM read_parquet(?)
+FROM read_parquet(?, hive_partitioning=false)
 UNION ALL
 SELECT paid_at AS instant, cents
-FROM read_parquet(?)
+FROM read_parquet(?, hive_partitioning=false)
 ```
 
 [Arrow timestamp 类型](https://arrow.apache.org/docs/python/generated/pyarrow.timestamp.html) · [Parquet 时间逻辑类型](https://github.com/apache/parquet-format/blob/master/LogicalTypes.md#timestamp) · [DuckDB 时间类型](https://duckdb.org/docs/stable/sql/data_types/timestamp) · [DuckDB timezone 函数](https://duckdb.org/docs/stable/sql/functions/timestamptz)
@@ -43,7 +43,7 @@ sh labs/arrow-duckdb-payment-day/verify.sh
 
 1. `approved` 要求唯一的 `cents` 列为 Int64 整数分，唯一的 `paid_at` 列符合该来源时间类型。PyArrow 只选这两列逐批检查，任一空值都停止。显式零分仍参与计数，是否允许零元交易由上游规则决定。
 2. 两份都通过后，DuckDB 再读文件并归日。预检增加读取开销，无法防止校验后被并发换档。遇到异常保留旧报表并标明时段，隔离问题文件，要求源端按原批次补发完整快照。重算后核对笔数和分再替换，不能追加。
-3. 依赖见 [requirements.txt](requirements.txt)。在仓库根执行 `sh labs/arrow-duckdb-payment-day/verify.sh`，核对 [缺值与重发测试](verify_contract.py) 末两行。
+3. 依赖见 [requirements.txt](requirements.txt)。在仓库根执行 `sh labs/arrow-duckdb-payment-day/verify.sh`，核对 [缺值与重发测试](verify_contract.py) 的输出。
 
 ```text
 missing cents/time and wrong types blocked; row 65537 blocked
@@ -61,10 +61,10 @@ reissued: 2 payments / 1700 cents in both zones; explicit zero preserved
 **建议在合并后、按日汇总前核对独立账本。** 适用于一个商户、一个币种、同一封账范围且每个支付号只应出现一次的非空批次。仅需处理时区且来源已经逐笔核准时，沿用 `fixed` 可省去临时表和两次差集计算。[方案选择](../../docs/scenarios/daily-sales-day-boundary.md#payment-manifest)
 
 1. 在 [check.py](check.py) 调用 `reconciled(local, utc, manifest)`。前两份沿用页首格式，第三份由独立来源提供 UTC 时刻、Int64 分和字符串 `ref`。三份都要封存，使用明确的单文件路径。付款号区分大小写和前导零，只允许 ASCII 字母、数字、下划线及连字符。清单不得从被核对文件反推。
-2. PyArrow 预检三份文件。DuckDB 在独立连接内保留合并明细和清单，拒绝空清单与重复或不合规的清单编号。双向 `EXCEPT ALL` 按三列比较，保留重复次数。缺一多一也可能是同号改了时间或金额，需查原始记录。只有两侧差异都为空才从已核对的临时表汇总。
+2. PyArrow 预检三份文件。[禁用目录分区推断](#physical-columns)后，DuckDB 在独立连接内保留合并明细和清单，拒绝空清单与重复或不合规的清单编号。双向 `EXCEPT ALL` 按三列比较，保留重复次数。缺一多一也可能是同号改了时间或金额，需查原始记录。只有两侧差异都为空才从已核对的临时表汇总。
 3. 失败保留上次已发布结果，查明差异并重新获取同一批次，整批重算后替换。不能直接按号去重掩盖漏单。示例只返回结果，不执行换表。零交易日需要独立封账证明，不能靠空文件确认。
 
-使用页首依赖，在仓库根运行 `sh labs/arrow-duckdb-payment-day/verify.sh`，核对[末两行断言](verify_manifest.py)。
+使用页首依赖，在仓库根运行 `sh labs/arrow-duckdb-payment-day/verify.sh`，核对[逐笔核对输出](verify_manifest.py)。
 
 ```text
 same 2/1000: missing=1 extra=1; extra replay, time and amount drift blocked
@@ -74,3 +74,25 @@ reissued 01 and 1: 2026-12-22 2/1000 twice; invalid ledgers blocked
 2026-12-26，macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。两轮及独立脚本均通过。实际写读临时 Parquet，等额漏重、额外重放、偏一秒、差一分均被拒。更正后两次重算一致。清单为独立测试输入，未验证上游可信性、幂等发布或读取期间换档。
 
 [DuckDB 1.5 差集示例](https://duckdb.org/docs/1.5/sql/query_syntax/setops.html) · [集合运算实现](https://raw.githubusercontent.com/duckdb/duckdb/v1.5.0/src/execution/physical_plan/plan_set_operation.cpp)
+
+<a id="physical-columns"></a>
+## 为什么放进 cents=900 目录后，明细和清单一起变了？
+
+已封存文件内的付款号、付款时间和分是本例的依据。即使传入明确的文件路径，DuckDB 也可能从上级目录推断 Hive 分区。同名时，两边可能同时读到目录值。PyArrow 用 ParquetFile 预检文件内列，无法替后续 SQL 决定从哪里读取。
+
+[支付日报入口](../../docs/scenarios/daily-sales-day-boundary.md#payment-directory)的 [payment_rows 与 reconciled](check.py) 在旧源、新源和清单三处都显式使用 `read_parquet(?, hive_partitioning=false)`，只对当前读取生效。仍需独立清单，单独调用 fixed 只验证列并汇总。若业务字段只存于目录，先另行定义分区类型、来源和冲突规则，不可直接套用本方案。
+
+从仓库根执行 `sh labs/arrow-duckdb-payment-day/verify.sh`。看[目录对照测试](verify_partitions.py)末四行。
+
+~~~text
+auto: files=1800 ledger=1800; physical totals 300 vs 350
+cents=900 mismatch blocked; reissued 2026-12-22 2/300 twice
+ref=OTHER mismatch blocked; reissued 2026-12-22 2/300 twice
+paid_at=2026-12-25 mismatch blocked; reissued 2026-12-22 2/300 twice
+~~~
+
+2026-12-28，macOS 26.5 arm64、CPython 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。旧版实测两笔文件内合计 300 分，清单合计 350 分，旧对账却通过并报 1800 分。新入口在三类目录下都拒绝第二笔 200 与 250 分的差异。确认来源并补发正确清单后，同一封存输入两次重算均得 12 月 22 日两笔 300 分。只验证本机合成 Parquet，不覆盖并发换档或真实渠道。
+
+若曾从同名分区目录读数，先暂停发布并保留旧版。按原批次逐笔复核独立来源，不能为过校验修改清单。差异查清后重算受影响日期，再按发布流程替换。
+
+参考 [DuckDB 分区示例](https://duckdb.org/docs/1.5/data/partitioning/hive_partitioning.html) · [1.5.0 多文件读取实现](https://raw.githubusercontent.com/duckdb/duckdb/v1.5.0/src/common/multi_file/multi_file_reader.cpp) · [PyArrow ParquetFile](https://arrow.apache.org/docs/python/generated/pyarrow.parquet.ParquetFile.html)

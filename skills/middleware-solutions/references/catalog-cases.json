@@ -23068,5 +23068,33 @@
       "labs/httpx-report-network-budget/download.py",
       "labs/httpx-report-network-budget/verify_versions.py"
     ]
+  },
+  {
+    "question": "支付日报金额变成目录名，为什么清单也通过了？",
+    "index_cues": [
+      "支付日报金额变成目录名"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py",
+      "labs/arrow-duckdb-payment-day/verify_partitions.py"
+    ]
+  },
+  {
+    "question": "支付Parquet移到分区目录后对账错误，怎么恢复？",
+    "index_cues": [
+      "支付Parquet移到分区目录后对账错误"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/arrow-duckdb-payment-day/README.md",
+      "labs/arrow-duckdb-payment-day/check.py",
+      "labs/arrow-duckdb-payment-day/verify_partitions.py"
+    ]
   }
 ]

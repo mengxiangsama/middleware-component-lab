@@ -163,6 +163,13 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 
 2026-12-26，PyArrow 26.0.1 与 DuckDB 1.5.0 实测，旧查询把一笔 700 分加一笔未知金额报为两笔 700 分。新流程拒绝该批，源端补齐后两个会话时区都得到两笔 1700 分。替换日报要按[重算流程](#payment-rebuild)另行控制发布。[命令及输出](../../labs/arrow-duckdb-payment-day/README.md#payment-null) · [失败与恢复断言](../../labs/arrow-duckdb-payment-day/verify_contract.py)
 
+<a id="payment-directory"></a>
+## 支付日报金额变成目录名，为什么连独立清单都没报错？
+
+先确认付款号、时刻和金额是否完整写在 Parquet 内。若是，在[新旧明细和清单三处读取](../../labs/arrow-duckdb-payment-day/check.py)都禁用 Hive 分区推断，再做[逐笔核对](#payment-manifest)。只修明细会让清单仍受路径影响。若字段只在目录中，需另行定义分区契约。
+
+2026-12-28，PyArrow 26.0.1 与 DuckDB 1.5.0 在 macOS arm64 [实写本地文件](../../labs/arrow-duckdb-payment-day/verify_partitions.py)。旧版在 cents=900 下把 300 分和 350 分都读成 1800 分。修复后拒绝差异，保留旧日报，查清来源后重算得到两笔 300 分。[运行、输出和恢复步骤](../../labs/arrow-duckdb-payment-day/README.md#physical-columns)。未验对象存储或并发换档。
+
 <a id="payment-manifest"></a>
 
 ## 支付日报漏一笔又重一笔，总额和笔数都对怎么查？

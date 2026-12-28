@@ -51,9 +51,9 @@ def payment_rows(local, utc, *, require_ref=False):
     fields = "ref, " if require_ref else ""
     return f"""
         SELECT {fields}timezone('Asia/Shanghai', paid_at) AS instant, cents
-        FROM read_parquet(?)
+        FROM read_parquet(?, hive_partitioning=false)
         UNION ALL
-        SELECT {fields}paid_at AS instant, cents FROM read_parquet(?)
+        SELECT {fields}paid_at AS instant, cents FROM read_parquet(?, hive_partitioning=false)
     """, [approved(local, "shanghai_wall", require_ref=require_ref),
           approved(utc, "utc_instant", require_ref=require_ref)]
 
@@ -70,7 +70,7 @@ def reconciled(local, utc, manifest):
         db.execute("CREATE TEMP TABLE actual AS " + sql, paths)
         db.execute("""
             CREATE TEMP TABLE expected AS
-            SELECT ref, paid_at AS instant, cents FROM read_parquet(?)
+            SELECT ref, paid_at AS instant, cents FROM read_parquet(?, hive_partitioning=false)
         """, [ledger])
         total, distinct_ids, invalid = db.execute("""
             SELECT count(*), count(DISTINCT ref),
