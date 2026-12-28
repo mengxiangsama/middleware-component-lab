@@ -23395,5 +23395,33 @@
       "labs/redis-coupon-single-write/check.py",
       "labs/redis-coupon-single-write/reserve.lua"
     ]
+  },
+  {
+    "question": "领券冻结余额和可结转份数不一致，如何对账？",
+    "index_cues": [
+      "领券冻结余额和可结转份数不一致"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/reconcile.py",
+      "labs/redis-coupon-single-write/check.py"
+    ]
+  },
+  {
+    "question": "领券切代发现预留回执丢失，还能启用新额度吗？",
+    "index_cues": [
+      "领券切代发现预留回执丢失"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/reconcile.py",
+      "labs/redis-coupon-single-write/check.py"
+    ]
   }
 ]

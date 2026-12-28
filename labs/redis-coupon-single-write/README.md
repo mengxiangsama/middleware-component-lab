@@ -70,3 +70,23 @@ freeze 3 twice; prior owner replayed; conflict and new request blocked
 ~~~
 
 2026-12-28，macOS 26.5 arm64、CPython 3.13.7、本机编译官方 Redis 8.2.2。四轮独立回环服务各验 16 次竞争，另验零余量冻结、重复冻结、冻结后同号换人或换量及异常格式。原先的错类型、售罄、同号重放与抢最后一份回归通过。无持久化，未模拟切主、回执丢失或新代自动发放。
+
+<a id="reconcile"></a>
+## 怎样核对冻结余量和最终发券结果？
+
+在[新代启用前](../../docs/scenarios/coupon-claim-quota.md#redis-reconcile)做只读核对。适用于小批次、每个请求整笔成功或整笔永久作废、作废可返还且尚未回补的单代活动。部分成功、跨代累计限额、回执已过期或其他途径发券时，不能直接套用。
+
+1. 先按[冻结步骤](#freeze)停止旧代新增预留。发券端须停止新写、排清在途并独立封账。SQLite 示例表定义见[联调脚本](check.py)的 verify_cutover。campaign 以代号标识初始额度和封账标记，issue 以代号和请求号唯一，保留账户原文、数量、最终状态。不得从 Redis 反推发券账。
+2. 调用 [carry_candidate(path, generation, read_hash)](reconcile.py)。generation 同时标识 Redis 键和发券账代号。read_hash 返回 HGETALL 解码后的字符串映射，示例用 redis-cli 的 RESP3 JSON 输出。全量读取占用内存，不适合大键。函数用一个 SQLite 只读事务读取封账头和明细。两边没有分布式快照，必须保证核对期间不变。
+3. 仅当全部预留逐笔匹配，且已发份数加作废份数加冻结余量等于初始额度，才返回余额加作废数。Hold、读失败或连接超时都不得发布。排查后整批重算，不能将多次结果累加。切换程序还需另行校验权限并防止重复发布。
+
+从仓库根按上文配置二进制，运行 `sh labs/redis-coupon-single-write/verify.sh`，核对最后两行。
+
+~~~text
+open, pending, lost, changed owner, extra receipt and wrong balance blocked
+quota=5 issued=2 void=1 frozen=2 candidate=3; replay unchanged
+~~~
+
+2026-12-28，macOS 26.5 arm64、Python 3.13.7、Redis 8.2.2、SQLite 3.50.4。四个独立实例均验证未冻结、未封账与在途阻断，随后把 B 的一份改为最终作废，候选数为 3。删除 A 的回执、把账户 001 改为 1、增加多余回执或改动余额均被拦截。只在测试中还原夹具，重算仍为 3。另回归冻结与预留竞争共 64 次。未测实际渠道、主从切换或自动启用。
+
+[Redis 全量读取](https://redis.io/docs/latest/commands/hgetall/) · [Redis Hash 测试](https://raw.githubusercontent.com/redis/redis/8.2.2/tests/unit/type/hash.tcl) · [SQLite 事务](https://www.sqlite.org/lang_transaction.html) · [锁测试](https://raw.githubusercontent.com/sqlite/sqlite/version-3.50.4/test/lock.test)

@@ -125,6 +125,70 @@ def exercise(call):
     print("16 freeze vs reserve races: frozen + reserved = 5; retries stable")
 
 
+
+def verify_cutover(call, path):
+    import json
+    import sqlite3
+    from contextlib import closing
+
+    from reconcile import Hold, carry_candidate
+
+    key = "coupon:audit"
+    assert call("HSET", key, "remaining_v2", "5") == "1"
+    for request, units, owner in (("A", "2", "001"), ("B", "1", "1")):
+        assert call("--eval", str(script), key, ",", request, units, owner) == "RESERVED"
+
+    def read_hash(generation):
+        return json.loads(call("-3", "--json", "HGETALL", generation))
+
+    def blocked(reason):
+        try:
+            carry_candidate(path, key, read_hash)
+        except Hold as exc:
+            assert str(exc) == reason, exc
+            return
+        raise AssertionError("unexpected quota suggestion")
+
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.executescript("""
+            CREATE TABLE campaign(generation TEXT PRIMARY KEY, quota INTEGER, closed INTEGER);
+            CREATE TABLE issue(generation TEXT, request TEXT, owner TEXT, units INTEGER,
+                               status TEXT, PRIMARY KEY(generation, request));
+            INSERT INTO campaign VALUES('coupon:audit', 5, 0);
+            INSERT INTO issue VALUES('coupon:audit','A','001',2,'issued'),
+                                    ('coupon:audit','B','1',1,'pending'),
+                                    ('other','B','1',1,'issued');
+        """)
+        blocked("not frozen")
+        assert call("--eval", str(script.with_name("freeze.lua")), key) == "FROZEN:2"
+        blocked("unsealed ledger")
+        # Fault injection: a premature completion flag must not hide a pending issue.
+        db.execute("UPDATE campaign SET closed=1")
+        blocked("unresolved reservation")
+        db.execute("UPDATE campaign SET closed=0")
+        db.execute("UPDATE issue SET status='void' WHERE generation=? AND request='B'", (key,))
+        db.execute("UPDATE campaign SET closed=1")
+
+    original = read_hash(key)
+    assert carry_candidate(path, key, read_hash) == 3
+    assert call("HDEL", key, "request:A") == "1"
+    blocked("receipt mismatch")
+    # Corrupt just the owner, leaving the total unchanged.
+    assert call("HSET", key, "request:A", "1:2") == "1"
+    blocked("receipt mismatch")
+    # Restore fixture values only, never auto-repair from the other side.
+    call("HSET", key, "request:A", "001:2", "request:C", "001:1")
+    blocked("unbalanced generation")
+    call("HDEL", key, "request:C")
+    call("HSET", key, "remaining_v2", "frozen:3")
+    blocked("unbalanced generation")
+    call("HSET", key, "remaining_v2", "frozen:2")
+    assert carry_candidate(path, key, read_hash) == 3
+    assert read_hash(key) == original
+    print("open, pending, lost, changed owner, extra receipt and wrong balance blocked")
+    print("quota=5 issued=2 void=1 frozen=2 candidate=3; replay unchanged")
+
+
 if not __debug__:
     raise RuntimeError("run without -O")
 
@@ -162,6 +226,7 @@ with TemporaryDirectory(prefix="redis-coupon-") as root:
             assert f"process_id:{proc.pid}" in call("INFO", "server").splitlines()
             print("isolated Redis PID", proc.pid, flush=True)
             exercise(call)
+            verify_cutover(call, Path(root) / "issue.db")
         finally:
             if proc.poll() is None:
                 proc.terminate()
