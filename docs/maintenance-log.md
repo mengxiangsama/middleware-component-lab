@@ -9365,3 +9365,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、PyArrow 26.0.1、DuckDB 1.5.0。本地 Parquet 两轮及完整 verify.sh 通过。三类同名目录均拦截差异，更正清单后两次均为两笔 300 分。缺值、时区与逐笔差异回归通过。未验真实上游、对象存储或并发换档。
 - Skill 格式、链接、76 场景及 2079 条标注用例通过。金额变目录值和分区错账均定位到示例，抽查库存回填与同日退款。未安装或调用客户端。
 - 进程退出，临时文件和独立依赖已清理。Docker 未能核查，未使用。检出待远端确认后清理。
+
+## 2026-12-28 15:30（北京时间，Mac）· 领券同号跨账户冲突
+
+- 账户 001 和 1 同号同量均取回旧脚本的成功回执。新代[绑定预留账户](scenarios/coupon-claim-quota.md#redis-account)，需传可信账户并使用 remaining_v2，禁止复用旧代。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cb08ed4c358f8d2f27f5a6d32008e3510b17c69a) · [命令与证据](../labs/redis-coupon-single-write/README.md#account)
+- macOS 26.5 arm64、CPython 3.13.7、Redis 8.2.2 官方源码编译。更新旧格式断言后三轮回环通过。同号异人冲突、异号抢最后一份和同账户重放均只扣一次，核对余量与回执归属。错误类型回归通过。未验真实发券、切代或故障切换。
+- Skill 格式、链接、76 场景和 2081 条标注用例通过。演练同号串回执与售罄重试，抽查库存回填和退款。未安装或调用客户端。
+- Redis 测试进程退出，临时目录、发行包与编译产物已清理。Docker 未能核查，未使用。检出在远端确认后清理。
