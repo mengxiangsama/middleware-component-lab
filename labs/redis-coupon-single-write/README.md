@@ -8,7 +8,7 @@
 
 1. 创建一个新发布代的 Hash（例如 `coupon:g9`），由受控管理流程初始化 `remaining_v2=5`。不要用脚本自动修复、重建未知代的键，也不要拿另一活动的回执当本代。应用须先校验活动、账户和已授权的请求；每次逻辑预留固定请求号和数量。
 2. 服务用 `EVAL` 或部署后的 `EVALSHA` 调用 [reserve.lua](reserve.lua)，传一个键，再依次传本代唯一请求号、十进制整数件数和服务端认证得到的账户 ID。示例上限为一百万，仅为安全限定 Lua 数值域。类型、字段格式、原回执和余量检查都在第一条写入之前完成。脚本只负责 Redis 内的预留，不扣持久库存。
-3. `RESERVED` 是本代请求的预留回执，不表示当前余量，也不代表真实发券；`CONFLICT`、`INVALID_REQUEST`、`SOLD_OUT`、`UNAVAILABLE` 均不写。已有坏键时停止本代入口，对照权威记录修复；超时优先查原回执，不换号重扣。示例未实现回执过期、代次切换、释放、每人限领和回执容量治理。上线前应明确这些边界。
+3. `RESERVED` 是本代请求的预留回执，不表示当前余量，也不代表真实发券；`CONFLICT`、`INVALID_REQUEST`、`SOLD_OUT`、`UNAVAILABLE` 均不写。已有坏键时停止本代入口，对照权威记录修复；超时优先查原回执，不换号重扣。[旧代冻结](#freeze)后无回执的新请求返回 FROZEN。示例未实现回执过期、完整代次切换、释放、每人限领和回执容量治理。上线前应明确这些边界。
 
 示例需要 Redis 8.2.2 的 `redis-server`、`redis-cli` 与 Python 3；在仓库根运行：
 
@@ -53,3 +53,20 @@ each race: remaining=0, one owner receipt; old and malformed formats blocked
 最后一份的三组竞争分别为不同账户同号、不同账户不同号、同一账户原样重放。每组 HLEN 均为 2（余量和一条回执）。同时回归错误类型、非法数量和同号换量。未验证集群、切代联调、故障切换或真实账户鉴权。
 
 [Redis 8.2.2 脚本实现](https://raw.githubusercontent.com/redis/redis/8.2.2/src/script_lua.c) · [官方脚本用例](https://raw.githubusercontent.com/redis/redis/8.2.2/tests/unit/scripting.tcl)
+
+<a id="freeze"></a>
+## 活动换代前，如何停止旧代扣减并保留回执？
+
+在[旧代停写](../../docs/scenarios/coupon-claim-quota.md#redis-freeze)时，仅允许受控管理入口执行 [freeze.lua](freeze.lua)。先升级所有[预留脚本](reserve.lua)调用端以识别冻结状态，确保该代只有这两条写入路径，没有过期、淘汰或人工改数。前一版只接受数字余量，冻结后会返回 UNAVAILABLE，不能用它查询历史结果。
+
+- 冻结脚本只收一个键，不收其他参数。例如在隔离实例上用 redis-cli 的 `--eval labs/redis-coupon-single-write/freeze.lua coupon:g9`。在同一次脚本执行中检查格式并以一次 HSET 将 remaining_v2 从 3 改成 frozen:3。重复冻结返回 FROZEN:3，不清空回执。不提供解冻或覆盖旧代的操作。
+- 用 `HMGET coupon:g9 remaining_v2 request:R1` 核对 frozen:3 和 001:2。预留脚本先校验状态及回执，再拒绝新扣减。旧格式、坏余量或缺键返回 UNAVAILABLE。冻结结果只用于核账，不证明所有回执完整。锁定新代开放流程直到权威数据核对完毕。
+
+从仓库根运行上文的 `sh labs/redis-coupon-single-write/verify.sh`。在已有回归之后，[双客户端测试](check.py)每次用 16 个不同的测试键，两个线程各起一个 redis-cli 同时提交冻结和预留。验证允许的两种顺序和对应回执，重试后再读余额。
+
+~~~text
+freeze 3 twice; prior owner replayed; conflict and new request blocked
+16 freeze vs reserve races: frozen + reserved = 5; retries stable
+~~~
+
+2026-12-28，macOS 26.5 arm64、CPython 3.13.7、本机编译官方 Redis 8.2.2。四轮独立回环服务各验 16 次竞争，另验零余量冻结、重复冻结、冻结后同号换人或换量及异常格式。原先的错类型、售罄、同号重放与抢最后一份回归通过。无持久化，未模拟切主、回执丢失或新代自动发放。

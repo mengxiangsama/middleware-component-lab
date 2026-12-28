@@ -84,6 +84,46 @@ def exercise(call):
     print("same ID: conflict; distinct IDs: sold out; identical retries: both reserved")
     print("each race: remaining=0, one owner receipt; old and malformed formats blocked")
 
+    def freeze(key):
+        return call("--eval", str(script.with_name("freeze.lua")), key)
+
+    for key in ("bad-format", "legacy", "bad-quota", "missing"):
+        assert freeze(key) == "UNAVAILABLE"
+    for bad in ("frozen:01", "frozen:", "frozen:1000001"):
+        command("HSET", "invalid", "remaining_v2", bad)
+        assert freeze("invalid") == reserve("invalid", "R", "1") == "UNAVAILABLE"
+        assert command("HGET", "invalid", "remaining_v2") == bad
+    assert freeze("same") == "FROZEN:0"
+    assert freeze("coupon:g9") == freeze("coupon:g9") == "FROZEN:3"
+    assert reserve("coupon:g9", "R1", "2") == "RESERVED"
+    assert reserve("coupon:g9", "R1", "2", "1") == "CONFLICT"
+    assert reserve("coupon:g9", "R1", "1") == "CONFLICT"
+    assert reserve("coupon:g9", "new", "1") == "FROZEN"
+    assert command("HLEN", "coupon:g9") == "2"
+    assert command("HMGET", "coupon:g9", "remaining_v2", "request:R1") == "frozen:3\n001:2"
+    print("freeze 3 twice; prior owner replayed; conflict and new request blocked")
+
+    for i in range(16):
+        key = f"cut:{i}"
+        assert command("HSET", key, "remaining_v2", "5") == "1"
+        gate = Barrier(2, timeout=3)
+
+        def attempt(action):
+            gate.wait()
+            return freeze(key) if action == "stop" else reserve(key, "late", "2")
+
+        with ThreadPoolExecutor(2) as pool:
+            stopped, result = pool.map(attempt, ("stop", "take"))
+        assert (stopped, result) in (("FROZEN:5", "FROZEN"), ("FROZEN:3", "RESERVED"))
+        assert freeze(key) == stopped
+        assert reserve(key, "late", "2") == result
+        assert reserve(key, "other", "1") == "FROZEN"
+        receipt = command("HGET", key, "request:late")
+        assert receipt == ("001:2" if result == "RESERVED" else "")
+        assert int(stopped.split(":")[1]) + (2 if receipt else 0) == 5
+        assert int(command("HLEN", key)) == 1 + bool(receipt)
+    print("16 freeze vs reserve races: frozen + reserved = 5; retries stable")
+
 
 if not __debug__:
     raise RuntimeError("run without -O")

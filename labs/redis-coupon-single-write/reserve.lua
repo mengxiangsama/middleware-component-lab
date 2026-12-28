@@ -22,7 +22,9 @@ end
 local key = KEYS[1]
 if redis.call('TYPE', key).ok ~= 'hash' then return 'UNAVAILABLE' end
 if redis.call('HEXISTS', key, 'remaining') == 1 then return 'UNAVAILABLE' end
-local remaining = count(redis.call('HGET', key, 'remaining_v2'))
+local value = redis.call('HGET', key, 'remaining_v2')
+local frozen = value and string.match(value, '^frozen:(%d+)$')
+local remaining = count(frozen or value)
 if not remaining then return 'UNAVAILABLE' end
 local field = 'request:' .. request
 local original = redis.call('HGET', key, field)
@@ -32,6 +34,7 @@ if original then
     if owner ~= account or units ~= ARGV[2] then return 'CONFLICT' end
     return 'RESERVED'
 end
+if frozen then return 'FROZEN' end
 if remaining < qty then return 'SOLD_OUT' end
 
 -- No writes before this command. The account is opaque, including leading zeros.

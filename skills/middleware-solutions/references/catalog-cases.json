@@ -23365,5 +23365,35 @@
       "labs/openpyxl-shipment-formula-cache/statement.py",
       "labs/openpyxl-shipment-formula-cache/verify_statement.py"
     ]
+  },
+  {
+    "question": "领券切代旧额度还在扣，怎样停下来？",
+    "index_cues": [
+      "领券切代旧额度还在扣"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/freeze.lua",
+      "labs/redis-coupon-single-write/check.py",
+      "labs/redis-coupon-single-write/reserve.lua"
+    ]
+  },
+  {
+    "question": "领券冻结后超时请求怎么查原回执？",
+    "index_cues": [
+      "领券冻结后超时请求"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/redis-coupon-single-write/README.md",
+      "labs/redis-coupon-single-write/freeze.lua",
+      "labs/redis-coupon-single-write/check.py",
+      "labs/redis-coupon-single-write/reserve.lua"
+    ]
   }
 ]

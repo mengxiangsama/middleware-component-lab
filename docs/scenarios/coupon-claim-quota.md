@@ -127,12 +127,23 @@
 
 运行 `bash labs/memcached-coupon-expiry/verify.sh --mysql-lifecycle`。[依赖、流程与对账](../../labs/mysql-coupon-claim-quota/README.md#cached-lifecycle) · [联调代码](../../labs/mysql-coupon-claim-quota/verify_cached_lifecycle.py)。2026-12-21 用 Memcached 1.6.46、MySQL 8.0.46 真实联调：旧 v1 文案仍在，但停领不出页面，重开只用 v3；已发 2 张，两个会员争最后一张只发 1 张，原成功回执不变。不包括自然截止、真实客户端、缓存失联或主从切换。
 
+<a id="redis-freeze"></a>
+## 领券活动切换时，怎么让旧额度停扣，又能确认超时请求？
+
+**建议** 已用单节点 Redis 做短期预留时，先用[管理端冻结脚本](../../labs/redis-coupon-single-write/freeze.lua)封存同一代的余量，再核对历史预留。仅停止页面入口或读一次余量仍有请求在途。若已由 MySQL 统一裁决限领与发券，应直接用同库活动状态控制，不必增加 Redis。
+
+1. 管理端指定原活动代的 Hash。冻结与[预留](../../labs/redis-coupon-single-write/reserve.lua)在同一实例串行执行。5 份中若先成功预留 2 份，则冻结 3 份。冻结先完成则保留 5 份，新请求返回 FROZEN。
+2. 冻结超时按原键重试。领取端按原代、原账户、原号、原量重查。回执匹配仍返回 RESERVED，异人或异量返回 CONFLICT。FROZEN 表示旧代已冻结且没有该请求号的回执，不能由此推断外部发券失败。回执有丢失可能时先停发对账。
+3. 按权威发券和在途记录确认可用额度后再开放新代。不要把旧请求改投新代，也不要把冻结数直接当成新代配额。单节点封存无法代替跨代去重和切主恢复。
+
+[运行命令与输出](../../labs/redis-coupon-single-write/README.md#freeze) · [并发验证](../../labs/redis-coupon-single-write/check.py)。2026-12-28，Redis 8.2.2 本机四轮共 64 次预留与冻结竞争，冻结余量加成功预留量始终等于初始额度。未联调真实发券或新代启用。
+
 <a id="redis-account"></a>
 ## 领券只剩一份，两个账户同号怎么都显示预留成功？
 
 仅按请求号和数量匹配时，另一账户也可能拿到成功回执。短期预留用[账户绑定脚本](../../labs/redis-coupon-single-write/reserve.lua)，服务端传入可信账户，按活动代和请求号查回执。同账户同量可重放，换账户或数量返回冲突。新请求才检查余量，最后[一次写入](#redis-quota-single-write)。需要每人限领或长期可追溯的发券结果，仍用本页 MySQL 事务。
 
-新代用 remaining_v2，不能复用无账户的旧回执。超时按原代原请求重查。切换前核对在途预留，不能按新请求再扣。见[参数、恢复与证据](../../labs/redis-coupon-single-write/README.md#account)及[并发验证](../../labs/redis-coupon-single-write/check.py)。
+新代用 remaining_v2，不能复用无账户的旧回执。超时按原代原请求重查。切换前先[冻结旧代并核对在途预留](#redis-freeze)，不能按新请求再扣。见[参数、恢复与证据](../../labs/redis-coupon-single-write/README.md#account)及[并发验证](../../labs/redis-coupon-single-write/check.py)。
 
 从仓库根运行 `sh labs/redis-coupon-single-write/verify.sh`。2026-12-28 在 macOS arm64 用 Redis 8.2.2 单节点实测，两个账户同号仅一方成功，另一方冲突。异号竞争剩一份时另一方售罄。同账户原样重试只扣一次。未接实际发券、账号系统或集群。
 
