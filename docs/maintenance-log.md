@@ -9498,3 +9498,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮各 8 连接重发同一迟到件只留一条，另验写入失败、丢弃回包及多种件数。原表仍为东仓少一件。扫码、名册、封账及 NumPy 2.3.5 计价回归通过。未接设备或审批调账。
 - Skill 格式与链接通过，77 个场景和 2118 条标注用例通过。演练封账后补传与同号改件数，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 06:00（北京时间，Mac）· SKU 盘点旧清单限时续页
+
+- 单靠换版次数，长期不更新时旧编号仍可见。增加[从换版时起算的有效期](scenarios/sku-catalog-pagination.md#expiry)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4cece09ceeaed2f4b48e70977ce3496695bf5125) · [命令和输出](../labs/node-sku-collation-cursor/README.md#expiry)
+- macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。回环 HTTP 两轮均在 2 秒内读到旧版 SKU-4 和新版 SKU-5，重发未续期，到期旧游标返回 409。默认模式及按版本数保留回归通过。未验多节点与休眠恢复。
+- Skill 格式与链接通过，77 个场景和 2120 条标注用例通过。演练限时续页与清单重发，抽查库存回填及订单超时。未安装或调用客户端。
+- 回环服务与测试进程均退出，临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
