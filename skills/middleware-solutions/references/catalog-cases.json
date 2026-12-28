@@ -23423,5 +23423,33 @@
       "labs/redis-coupon-single-write/reconcile.py",
       "labs/redis-coupon-single-write/check.py"
     ]
+  },
+  {
+    "question": "订单日报重导后金额翻倍，按日期过滤怎么还算上旧文件？",
+    "index_cues": [
+      "订单日报重导后金额翻倍"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_snapshot.py"
+    ]
+  },
+  {
+    "question": "订单日报旧分片混入，发布失败如何保留上版？",
+    "index_cues": [
+      "订单日报旧分片混入"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_snapshot.py"
+    ]
   }
 ]
