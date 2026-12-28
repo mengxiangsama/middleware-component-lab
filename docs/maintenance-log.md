@@ -9372,3 +9372,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Redis 8.2.2 官方源码编译。更新旧格式断言后三轮回环通过。同号异人冲突、异号抢最后一份和同账户重放均只扣一次，核对余量与回执归属。错误类型回归通过。未验真实发券、切代或故障切换。
 - Skill 格式、链接、76 场景和 2081 条标注用例通过。演练同号串回执与售罄重试，抽查库存回填和退款。未安装或调用客户端。
 - Redis 测试进程退出，临时目录、发行包与编译产物已清理。Docker 未能核查，未使用。检出在远端确认后清理。
+
+## 2026-12-28 17:00（北京时间，Mac）· 关闭原因未明时的原单冲突
+
+- 旧入口忽略已核实的一分差异和币种冲突，保留未付核查。现在[先比对已提供的原单字段](scenarios/payment-notify-idempotency.md#partial-close)，有矛盾转人工。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/d64c4b60533bb211275103532d30bbf845ff92a4) · [命令与输出](../labs/sqlite-closed-payment-reconciliation/README.md#partial)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。临时文件两次实测，回滚后重试、冲突重放和双连接竞争均符合预期，订单与预留未改。原五脚本通过。未接真实渠道，未执行资金或库存动作，旧记录需凭原证据复查。
+- Skill 格式、链接、76 场景和 2083 条标注用例通过。金额与币种矛盾均定位到冲突核查，抽查库存回填与同日退款。未安装或调用客户端。
+- 测试进程退出，临时库与目录已清理。Docker 未能核查，未使用。检出待远端确认后清理。
