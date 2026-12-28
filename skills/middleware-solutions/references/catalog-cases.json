@@ -23451,5 +23451,33 @@
       "labs/duckdb-parquet-report/snapshot.py",
       "labs/duckdb-parquet-report/verify_snapshot.py"
     ]
+  },
+  {
+    "question": "订单日报零单还是文件没到，怎么区分？",
+    "index_cues": [
+      "订单日报零单还是文件没到"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_empty.py"
+    ]
+  },
+  {
+    "question": "订单日报清零后旧版又回来了，怎么防止？",
+    "index_cues": [
+      "订单日报清零后旧版又回来了"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_empty.py"
+    ]
   }
 ]

@@ -64,6 +64,7 @@
 | 月台 XML 同票重复计件、空号或月台引用不存在 | [月台清单标识与复合键](../../../docs/scenarios/shipment-file-import.md#dock-xml) | 按文件内容核对。车辆预约时间重叠另查月台预约。 |
 | 榜单同分多人，各档积分不同，担心总额超支或中途改价 | [按分值核算每档奖励](../../../docs/scenarios/leaderboard-award-cutoff.md#graded-wallet) | 先确认按分数档还是按比赛名次。固定奖励另走原流程。 |
 | 排行榜按不同分值入围，逐人加分时宕机或改档 | [按原分档决议续发](../../../docs/scenarios/leaderboard-award-cutoff.md#tier-wallet) | 每人固定奖励。若各档金额不同，不能直接套用。 |
+| 订单日报删除最后一单或零单与未发布难区分 | [零单更正](../../../docs/scenarios/daily-sales-day-boundary.md#order-empty) | 核对独立封账决定与发布版本，不能把空目录解释为零。 |
 | 订单日报重导后翻倍，或同日旧分片混入 | [按版发布整日订单](../../../docs/scenarios/daily-sales-day-boundary.md#order-reexport) | 先核对下单日及导出版本。支付时刻归日与目录字段覆盖另查。 |
 | 支付文件移进分区目录后金额改变，清单也显示相符 | [目录同名列覆盖](../../../docs/scenarios/daily-sales-day-boundary.md#payment-directory) | 先确认字段是否写在文件内，再查两侧读取规则 |
 | 支付日报笔数与金额都相符，怀疑等额漏单重单 | [独立清单逐笔核对](../../../docs/scenarios/daily-sales-day-boundary.md#payment-manifest) | 核对唯一付款号、时刻、分及重复次数。仅串天先查时间解释。 |
