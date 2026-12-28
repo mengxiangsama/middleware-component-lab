@@ -54,10 +54,18 @@ def _point(point):
 
 def complete_radius(shipments, depot, radius_km):
     """Scan one depot's entire pending snapshot, never a prefiltered ring."""
+    validate_query(depot, radius_km)
+    return filter_by_radius(unique_snapshot(shipments), depot, radius_km)
+
+
+def validate_query(depot, radius_km):
     _point(depot)
     if (type(radius_km) not in (int, float) or radius_km < 0
             or (type(radius_km) is float and not isfinite(radius_km))):
         raise ValueError("expected a finite nonnegative radius in km")
+
+
+def unique_snapshot(shipments):
     unique = {}
     for item in shipments:
         if not isinstance(item.shipment_id, str) or not item.shipment_id.strip():
@@ -65,4 +73,4 @@ def complete_radius(shipments, depot, radius_km):
         _point(item.location)
         if unique.setdefault(item.shipment_id, item).location != item.location:
             raise ValueError("conflicting locations in one snapshot")
-    return filter_by_radius(unique.values(), depot, radius_km)
+    return tuple(unique.values())

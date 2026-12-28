@@ -152,3 +152,41 @@ duplicate pickup acknowledged once; late pickup kept new owner after return
 ```
 
 2026-12-28，macOS 26.5 arm64，Python 3.13.7，SQLite 3.50.4，H3 Python 4.5.1、Core 4.5.0。两轮各 12 次双连接竞争，不假设胜方顺序。另固定验证已退回后换人和重复取货后的迟到退回。距离、领取和退回脚本回归通过。未接仓库设备，未验证实物只交付一次。参考[写锁与事务](https://www.sqlite.org/lang_transaction.html)。
+
+<a id="radius-index"></a>
+## 大批运单反复查半径，怎样少算距离又避免邻格漏单？
+
+[配送合单](../../docs/scenarios/shipment-dispatch-radius.md#radius-index)要反复查询同一批待配送点，且快照能装入内存时，在预览服务复用 [RadiusIndex](radius_index.py)。只查一次或频繁换批时先用[全量计算](shipment_cells.py)。索引需要额外内存和建树时间，半径大时也可能退化为全量。
+
+~~~python
+from radius_index import RadiusIndex
+from shipment_cells import Shipment
+
+snapshot = [Shipment("across", (0, -179.999)), Shipment("outside", (0, 179.99312))]
+index = RadiusIndex(snapshot)
+print(index.query((0, 179.999), 0.65))  # 只留下 across，距离单位为公里
+~~~
+
+- 建树前按运单号去重，同号异址拒绝整批。按纬度、经度传入角度值，转成单位球三维坐标，让跨线和近极地区域仍能按直线距离查邻居。
+- 单位球弦长不超过对应的圆心角。H3 使用约 6371.007 公里的球半径，索引取更宽的 `radius_km / 6300 + 1e-12`，额外余量用于浮点舍入。cKDTree 的 eps 设为零。半径达到 12600 公里直接遍历全量。最终始终用 H3 未舍入距离判断，等于上限也入选。同距按运单号排序。不要直接派发 candidates 的结果。
+- 以批次版本隔离索引，构建成功后再发布。失败时保留旧对象供旧批次重试，新批次可回退到相同输入的全量计算。预览重试不写领取记录。多写者需要另做版本裁决，领取冲突按[整批领取](#batch-claim)重新选单。
+
+在仓库根的独立 Python 3.13 环境中执行[对照测试](verify_index.py)。仅索引方案需要[额外依赖](requirements-index.txt)。
+
+~~~sh
+python3 -m pip install -r labs/h3-shipment-neighborhood/requirements-index.txt
+python3 -B labs/h3-shipment-neighborhood/verify_index.py
+python3 -B labs/h3-shipment-neighborhood/verify.py
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7。两轮固定种子的合成快照均输出
+
+~~~text
+scipy 1.15.3 numpy 2.2.6 h3 {'c': '4.5.0', 'python': '4.5.1'}
+unique=50006 full_matches=7 candidates=4 kept=A,B,across
+pole=hit boundary=in below=out conflict=old_snapshot_preserved
+~~~
+
+7 组查询分别覆盖跨线、近极点、邻格外的 edge、恰在边界、半径调低一个浮点间隔、零半径及大范围回退。按完整有序列表比对编号和距离。4 个候选只对应跨线那一次查询，其中 outside 被复核剔除。另验空批和重复编号冲突。未测耗时收益、路网距离或跨节点一致性。
+
+[SciPy 查询示例](https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.spatial.cKDTree.query_ball_point.html) · [官方树测试](https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/spatial/tests/test_kdtree.py) · [H3 球半径](https://raw.githubusercontent.com/uber/h3/v4.5.0/src/h3lib/include/constants.h) · [H3 距离实现](https://raw.githubusercontent.com/uber/h3/v4.5.0/src/h3lib/lib/latLng.c)

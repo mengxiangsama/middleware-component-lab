@@ -1442,7 +1442,7 @@ Spring Session 让 Servlet 应用把 `HttpSession` 存到共享 Redis。各实�
 
 ## H3
 
-[配送半径内不能漏单](../scenarios/shipment-dispatch-radius.md)时，小批量逐单计算球面距离。需要让配送员领取整批时看[H3 与 SQLite 竞争验证](../scenarios/shipment-dispatch-radius.md#batch-claim)。[整批退回后重新领取](../scenarios/shipment-dispatch-radius.md#batch-release)需刷新候选版本。[取货确认和退回](../scenarios/shipment-dispatch-radius.md#pickup)由同库唯一终态裁决。只需局部候选时，可以用 H3 把经纬度映射到固定分辨率的网格，在中心格和邻格内找候选，再按原始坐标的球面距离筛选。运行 [H3 配送点归组](../../labs/h3-shipment-neighborhood/README.md)，核对分桶、一圈候选和距离剔除。[H3 GridDisk](https://h3geo.org/docs/api/traversal/#griddisk)
+[配送半径内不能漏单](../scenarios/shipment-dispatch-radius.md)时，小批量逐单计算球面距离。反复查询同批运单看[SciPy 三维索引与 H3 复核](../scenarios/shipment-dispatch-radius.md#radius-index)。需要让配送员领取整批时看[H3 与 SQLite 竞争验证](../scenarios/shipment-dispatch-radius.md#batch-claim)。[整批退回后重新领取](../scenarios/shipment-dispatch-radius.md#batch-release)需刷新候选版本。[取货确认和退回](../scenarios/shipment-dispatch-radius.md#pickup)由同库唯一终态裁决。只需局部候选时，可以用 H3 把经纬度映射到固定分辨率的网格，在中心格和邻格内找候选，再按原始坐标的球面距离筛选。运行 [H3 配送点归组](../../labs/h3-shipment-neighborhood/README.md)，核对分桶、一圈候选和距离剔除。[H3 GridDisk](https://h3geo.org/docs/api/traversal/#griddisk)
 
 ## ClickHouse
 

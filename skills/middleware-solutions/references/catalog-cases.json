@@ -23535,5 +23535,33 @@
       "labs/node-sku-collation-cursor/catalog.mjs",
       "labs/node-sku-collation-cursor/verify-retained.mjs"
     ]
+  },
+  {
+    "question": "配送大批量半径召回，同一快照反复查650米怎样减少逐单计算？",
+    "index_cues": [
+      "配送大批量半径召回"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/radius_index.py",
+      "labs/h3-shipment-neighborhood/verify_index.py"
+    ]
+  },
+  {
+    "question": "跨日期变更线合单漏单，仓库和收货点经度一正一负怎么查？",
+    "index_cues": [
+      "跨日期变更线合单漏单"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/radius_index.py",
+      "labs/h3-shipment-neighborhood/verify_index.py"
+    ]
   }
 ]
