@@ -496,3 +496,5 @@
 - 盲盒列表实时查价时货号与请求不符，查[回包 SKU](../../../docs/scenarios/box-list-price-view.md#sku-echo)。历史订单查当时生效价走订单核价。
 
 - 新客 LTV 因商城与抽奖重复上报同笔支付而偏高，先查[收款流水重叠](../../../docs/scenarios/signup-payment-ltv.md#capture)。若是退款发生日与实收日不同，再查净额窗口。
+
+- 盲盒列表并发查价被短超时拖累或 503 后要重试，查[Java 报价等待隔离](../../../docs/scenarios/box-list-price-view.md#java-quote)。实际下单价格核对走订单核价。

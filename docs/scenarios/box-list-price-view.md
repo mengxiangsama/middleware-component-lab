@@ -97,7 +97,7 @@
 
 **建议怎么使用？** 允许短暂旧价，只想减轻源站压力时，用单网关缓存锁，按能容忍的旧价时间设置缓存期限，并给额外回源留容量。要求换版后新请求不被旧响应覆盖时，先发布可按版本读取的不可变报价，再由网关把同一个可信版本写进缓存键和回源头。仅重载配置仍会共用原键。无法保证版本对应时，绕过共享缓存，直接向权威价格服务查询。
 
-接在商品列表的公开 GET 与报价服务之间。重试保持同一版本，缺版要明确失败，回滚发布用新代号指向确认过的内容。已在处理的旧请求仍能拿到 ¥199。若旧价来自应用本地缓存，见[推荐页版本与 Caffeine](catalog-sku-price-publication.md#price-cache)。会员专享价参见[按报价范围合并](#scoped-price-flight)，下单时重新核价。
+接在商品列表的公开 GET 与报价服务之间。重试保持同一版本，缺版要明确失败，回滚发布用新代号指向确认过的内容。已在处理的旧请求仍能拿到 ¥199。若一个列表请求超时导致其他请求也失败，查[Java 报价等待隔离](#java-quote)。若旧价来自应用本地缓存，见[推荐页版本与 Caffeine](catalog-sku-price-publication.md#price-cache)。会员专享价参见[按报价范围合并](#scoped-price-flight)，下单时重新核价。
 
 [配置、命令、输出与边界](../../labs/nginx-product-cache-lock/README.md#lock-age) · [三组实测](../../labs/nginx-product-cache-lock/verify_age.py) · [模板](../../labs/nginx-product-cache-lock/nginx.conf.template) · [网关启动](../../labs/nginx-product-cache-lock/verify.py)。2026-12-18，macOS arm64、NGINX 1.28.0、Python 3.13.7 回环报价源站。每组回源两次，共用键最终 HIT ¥199，按版本分键最终 HIT ¥219。只测单机受控切换，真实报价发布、多网关一致性和在途响应撤回均未验证。
 
@@ -151,3 +151,10 @@ python3 -B labs/nginx-product-cache-lock/verify_refill.py --nginx /path/to/nginx
 拒绝整份错价，展示暂不可报价。采用支持回显的服务时，在 [Go 共享查价](../../labs/go-singleflight-price/price.go) 中用 NewSKUPriceLoader 核对货号和报价档位。旧服务允许不回显时只能检查主动返回的货号，无法证明缺字段时价格归属。修复后按原键重查，不把错误当作免费。
 
 [串价复现](../../labs/go-singleflight-price/sku_test.go) · [接入与证据](../../labs/go-singleflight-price/README.md#sku-echo)。2026-12-29，Go 1.24.2、x/sync v0.19.0，本机 HTTP 七例均拒绝异常后查回 1050 分，未验外部报价库。
+
+<a id="java-quote"></a>
+## 列表查价一个超时全部失败，源站 503 又该怎么重试？
+
+Java 单实例需要短时缓存成功报价时，用 Caffeine 按 SKU 和版本共享加载，对每个等待者单独限时。先看[直接修改共享等待结果的反例](../../labs/caffeine-async-caller-timeout/Verify.java)。若源站返回 503，按[HTTP 例程](../../labs/caffeine-async-caller-timeout/HttpQuote.java)让共享加载失败并移除，再在预算内重查原版本。只需合并在途请求的 Go 服务可使用本页 singleflight 方案。
+
+[验证脚本](../../labs/caffeine-async-caller-timeout/verify.sh) · [运行命令与证据](../../labs/caffeine-async-caller-timeout/README.md#http-retry)（2026-12-29，Caffeine 3.3.1、JDK 21）。回环 HTTP 实测短等待超时后另一请求拿到 219 分，新版 503 后重试得到 259 分。未验证跨实例协调与实际报价源。

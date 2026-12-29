@@ -24015,5 +24015,35 @@
       "labs/pandas-cohort-day-window/test_cohort.py",
       "labs/pandas-cohort-day-window/verify_captures.py"
     ]
+  },
+  {
+    "question": "列表查价一个超时全部失败，Java 如何隔离等待者？",
+    "index_cues": [
+      "列表查价一个超时全部失败"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/caffeine-async-caller-timeout/README.md",
+      "labs/caffeine-async-caller-timeout/Verify.java",
+      "labs/caffeine-async-caller-timeout/HttpQuote.java",
+      "labs/caffeine-async-caller-timeout/verify.sh"
+    ]
+  },
+  {
+    "question": "报价回源503后缓存重试，如何防止变成免费？",
+    "index_cues": [
+      "报价回源503后缓存重试"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/caffeine-async-caller-timeout/README.md",
+      "labs/caffeine-async-caller-timeout/Verify.java",
+      "labs/caffeine-async-caller-timeout/HttpQuote.java",
+      "labs/caffeine-async-caller-timeout/verify.sh"
+    ]
   }
 ]
