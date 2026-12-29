@@ -9597,3 +9597,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、Caffeine 3.3.1。脚本与三次独立运行均复现第一版短等待超时但另一个请求读到 219 分，新版 503 失败项清除后重查得 259 分，共三次 HTTP。未接生产报价与跨实例缓存。
 - Skill 格式与链接通过，77 个场景和 2146 条标注用例通过。演练等待超时与 503 恢复，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，回环服务、临时 JAR 和目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 22:00（北京时间，Mac）· 发货事件归档后重传
+
+- 原登记依赖在线待发记录。新增[本地归档回执与同票重传](scenarios/shipment-outbox-event.md#archive)，防止清理后失去核对依据。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a0dcb4d5785195f99edd833be3c03826bdc46c9a) · [命令和输出](../labs/sqlite-returning-trigger-outbox/README.md#archive)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。常规与优化模式各 11 项通过。归档重开换规格后仍返回 12 件，待发 0、回执 1。删除失败整笔回滚，双连接锁忙后可重试，确认号跨票复用受阻。仅本地文件库，未验外部投递与回执到期。
+- Skill 格式与链接通过，77 个场景和 2148 条标注用例通过。演练发货归档重传与中断恢复，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件库和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
