@@ -9519,3 +9519,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22。两轮回环 HTTP 与 Vue 响应式测试，旧连接关闭，新页仅 201、202，重登后旧退出不影响 301。暂停、取消和大编号回归通过。服务端预设响应，未验真实身份、MySQL 或移动端。
 - Skill 格式与链接通过，77 个场景和 2124 条标注用例通过。演练券包退出清空与换号旧券回显，抽查库存回填及订单超时。未安装或调用客户端。
 - 回环服务与测试进程已退出，临时依赖和本轮缓存已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 08:30（北京时间，Mac）· 配送时限双击保存
+
+- 两次保存都可能查不到正在写入的回执。新增[版本冲突回滚后再核对原请求](scenarios/carrier-routing-edit.md#parallel)，避免误报或覆盖他人改动。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9287398ece74ff8554e1a826fb5f70c86f13f6e1) · [命令和输出](../labs/sqlalchemy-carrier-nested-config/README.md#parallel)
+- macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4。两轮各 20 次竞争，更新行数为 1 和 0。相同请求取得同版，改内容或换人被拒，异号旧版仍冲突。嵌套编辑、版本和回执回归通过。未验生产库与缓存刷新。
+- Skill 格式与链接通过，77 个场景和 2126 条标注用例通过。演练配送同号并发与双击冲突，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
