@@ -75,7 +75,7 @@ flush conflict rolled back; confirmed v4 edit: v5 days=8 fallback=false
 1. 测试使用新库，导入 audit 后调用 Base.metadata.create_all。已有版本列的库须先迁移回执表，路由和请求号为联合主键。保持路由 ID 稳定且不复用。所有更新入口都应走此事务，历史缺口无法倒推。
 2. 后台先鉴权，从可信身份取 actor。前端为一次确认生成唯一请求号并保存原参数。调用 `save(engine, "east", "A", "alice", 1, days=5)`。命令依次记录原版本、天数和备用仓开关，未改字段为 null。另存目标字段旧值、操作者和提交版本。不接受无变化请求。
 3. SQLAlchemy 先按版本写路由，再写回执，SQLite 一起提交。回执失败时修复原因后原样重试。超时或竞争报错先回滚，开新事务查原号，核对身份和命令后才能返回历史版本。查不到时仍须核对当前版本，已变化就重新确认并换号。纠错也要以最新版本另提请求，不能直接覆盖后续修改。
-4. 限制回执读写，至少覆盖重试及追溯周期。删掉记录会失去原结果。这里没有防篡改、批量写入保护或缓存刷新，也没有实测并发抢同号、真实网络故障和线上数据库。
+4. 限制回执读写，至少覆盖重试及追溯周期。删掉记录会失去原结果。这里没有防篡改、批量写入保护或缓存刷新，未验真实网络故障和线上数据库。同号竞争另见[双连接测试](#parallel)。
 
 从仓库根在独立虚拟环境执行[回归](verify_audit.py)，不要开启 Python 优化模式。
 
@@ -93,3 +93,29 @@ conflicts, stale form and no-op rejected: receipts=2
 ~~~
 
 [官方事务示例](https://docs.sqlalchemy.org/en/21/orm/session_transaction.html)及上节版本冲突测试。
+
+<a id="parallel"></a>
+## 同一张配送配置表单同时提交两次，如何避免把重试当作别人改版？
+
+在[配送路由编辑](../../docs/scenarios/carrier-routing-edit.md#parallel)页面为一次确认保留同一个请求号。两个请求都读到第 1 版，均准备把时限从 3 天改成 5 天。版本列限制只有一个更新生效。若只需要提醒重新加载，原 stage_edit 已够用。要让两次提交取得一致结果，使用上节的[事务回执](audit.py)。
+
+1. 先鉴权，使用可信操作者标识。两次调用都传 `save(engine, "east", "A", "alice", 1, days=5)`。首次查询发现已有回执时仍按原规则比对。
+2. 两个请求都未查到时，后写者可能遇到 StaleDataError。退出原事务后再用独立会话读同一路由和请求号，匹配才返回原版号。这个分支只查一次，不再执行更新。若同号改为 8 天或换了操作者，拒绝复用。换号却仍拿旧版提交则保留版本冲突。
+3. 锁忙、连接中断及其他写入错误向上抛出，不能直接当成功。恢复后先核对原请求，别用新号盲重试。回执保留期应覆盖重试窗口。
+
+在仓库根使用独立 Python 环境运行[并发验证](verify_parallel.py)及[回执回归](verify_audit.py)。
+
+~~~sh
+python3 -m pip install -r labs/sqlalchemy-carrier-nested-config/requirements.txt
+python3 -B labs/sqlalchemy-carrier-nested-config/verify_parallel.py
+python3 -B labs/sqlalchemy-carrier-nested-config/verify_audit.py
+~~~
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4，sqlite3 默认事务模式。测试用[执行事件](https://docs.sqlalchemy.org/en/21/core/events.html)让两个线程到达实际 UPDATE 后再一起放行。独立会话核对时限、版号和唯一回执。两轮分别输出
+
+~~~text
+20 races: UPDATE rowcounts 1/0, one receipt per route, winner replay stable
+same command=5 double v2; changed command or actor=10 rejected; other key=5 stale
+~~~
+
+每轮 5 对同命令都返回第 2 版，10 对异内容或异操作者拒绝后写者，5 对不同编号仍报告版本冲突。每对更新行数分别为 1 和 0。未验其他数据库的锁等待、序列化失败或跨节点缓存。

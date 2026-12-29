@@ -27,4 +27,11 @@ python3 -B labs/sqlalchemy-carrier-nested-config/verify_edit.py
 
 只关心现值时重读即可。需要确认责任人和原结果时，在所有保存入口用[带回执的事务](../../labs/sqlalchemy-carrier-nested-config/audit.py)替代直接提交。按路由和请求号查原版本，当前值另读。代价是额外写表和保留历史。配置与回执必须在同一库提交，不能用异步日志替代。
 
-按[依赖与回执核对步骤](../../labs/sqlalchemy-carrier-nested-config/README.md#receipt)准备环境，再运行 [verify_audit.py](../../labs/sqlalchemy-carrier-nested-config/verify_audit.py)。2026-12-29 本机 SQLAlchemy 2.1.9 和 SQLite 3.50.4 实测配送配置审计失败回滚到第 1 版，重试成功。乙再改成 8 天后，甲的重放仍返回第 2 版，当前第 3 版不变。不同操作者不能沿用原号。未验并发抢同号或生产权限。
+按[依赖与回执核对步骤](../../labs/sqlalchemy-carrier-nested-config/README.md#receipt)准备环境，再运行 [verify_audit.py](../../labs/sqlalchemy-carrier-nested-config/verify_audit.py)。2026-12-29 本机 SQLAlchemy 2.1.9 和 SQLite 3.50.4 实测配送配置审计失败回滚到第 1 版，重试成功。乙再改成 8 天后，甲的重放仍返回第 2 版，当前第 3 版不变。不同操作者不能沿用原号。并发抢同号见[双击保存](#parallel)，未验生产权限。
+
+<a id="parallel"></a>
+## 配送时限双击提交版本冲突，怎么判断是不是同一次保存？
+
+配送配置同号并发保存时，两边可能都在回执写入前查到空结果。保存接口使用 [save](../../labs/sqlalchemy-carrier-nested-config/audit.py)。遇到版本冲突，先回滚再开新会话查回执。路由、请求号、操作者、原版本和改动都相同才返回已提交的版号。无回执时让用户重读确认，不能自动改成当前版本重试。若每次点击各自生成编号，只能按两个独立编辑处理。
+
+[两连接竞争测试](../../labs/sqlalchemy-carrier-nested-config/verify_parallel.py) · [运行与计数核对](../../labs/sqlalchemy-carrier-nested-config/README.md#parallel)。2026-12-29，SQLAlchemy 2.1.9、SQLite 3.50.4。两轮各 20 次竞争，完全相同的请求都收到第 2 版，每条路由只增加一份回执。未验证生产数据库隔离和线上鉴权。

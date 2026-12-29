@@ -2,7 +2,7 @@
 
 | 用户在问什么 | 优先查 | 不要越界 |
 | --- | --- | --- |
-| 运营修改承运商时限没保存，或把别人改的备用仓覆盖了 | [配送路由编辑](../../../docs/scenarios/carrier-routing-edit.md) | 区分嵌套变更跟踪、页面版本和提交竞争。保存后又改版要查原操作时看同事务回执。询价超时另查询价流程 |
+| 运营修改承运商时限没保存，或把别人改的备用仓覆盖了 | [配送路由编辑](../../../docs/scenarios/carrier-routing-edit.md) | 区分嵌套变更跟踪、页面版本和提交竞争。保存后又改版要查原操作时看同事务回执。双击保存先分辨同号重试与独立编辑。询价超时另查询价流程 |
 | 领券冻结后余额与可结转份数不符、回执丢失 | [逐笔核账](../../../docs/scenarios/coupon-claim-quota.md#redis-reconcile) | 需要独立、已封账的发券结果。单笔预留重查另看冻结脚本。 |
 | 领券切代仍有请求在途，停扣后要查原回执 | [旧代冻结](../../../docs/scenarios/coupon-claim-quota.md#redis-freeze) | Redis 短期预留的停写与重放。实际发券看权威库。 |
 | 两个账号同请求号都收到预留成功 | [领券预留回执归属](../../../docs/scenarios/coupon-claim-quota.md#redis-account) | 先确认是否只是 Redis 预留。不同请求号下每人限领查 MySQL |

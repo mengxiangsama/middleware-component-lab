@@ -3,6 +3,8 @@ import json
 
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from sqlalchemy.orm.exc import StaleDataError
+
 from edit import Base, Route, stage_edit
 
 
@@ -21,12 +23,28 @@ def save(engine, route_id, request_id, actor, version, *, days=None, fallback=No
         if not isinstance(key, str) or not key.strip():
             raise ValueError("missing identity")
     command = json.dumps([version, days, fallback], allow_nan=False)
+    try:
+        return _save_once(engine, route_id, request_id, actor, version, days, fallback, command)
+    except StaleDataError:
+        # The failed transaction has rolled back. A duplicate may have won the UPDATE.
+        with Session(engine) as db:
+            receipt = db.get(Receipt, (route_id, request_id))
+            if receipt is None:
+                raise
+            return _replay(receipt, actor, command)
+
+
+def _replay(receipt, actor, command):
+    if (receipt.actor, receipt.command) != (actor, command):
+        raise ValueError("request id reused")
+    return receipt.revision
+
+
+def _save_once(engine, route_id, request_id, actor, version, days, fallback, command):
     with Session(engine) as db, db.begin():
         receipt = db.get(Receipt, (route_id, request_id))
         if receipt is not None:
-            if (receipt.actor, receipt.command) != (actor, command):
-                raise ValueError("request id reused")
-            return receipt.revision
+            return _replay(receipt, actor, command)
 
         current = db.get(Route, route_id)
         before = current.config if current else None

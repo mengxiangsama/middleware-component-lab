@@ -23731,5 +23731,33 @@
       "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
       "labs/mysql-coupon-wallet-expiry/verify_session.mjs"
     ]
+  },
+  {
+    "question": "配送配置同号并发保存，相同请求能否都拿到新版？",
+    "index_cues": [
+      "配送配置同号并发保存"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_parallel.py"
+    ]
+  },
+  {
+    "question": "配送时限双击提交版本冲突，怎样分辨重复请求和另一人修改？",
+    "index_cues": [
+      "配送时限双击提交版本冲突"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_parallel.py"
+    ]
   }
 ]
