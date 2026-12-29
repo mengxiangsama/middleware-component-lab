@@ -1,5 +1,7 @@
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -12,6 +14,10 @@ class Verify {
         .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+        .withCoercionConfig(String.class, config -> config
+            .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+            .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
         .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
         .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
         .enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
@@ -31,7 +37,25 @@ class Verify {
         if (!expected.equals(actual)) throw new AssertionError("expected=" + expected + "; got=" + actual);
     }
 
+    static void verifyTextSku() {
+        // Compare identical spellings so a different-SKU guard cannot mask coercion.
+        for (String sku : new String[]{"21", "21.5", "true"}) {
+            Stock current = new Stock(sku, 7);
+            String malformed = "{\"sku\":" + sku + ",\"units\":0}";
+            try {
+                importStock(malformed, current);
+                throw new AssertionError("non-text SKU accepted: " + malformed);
+            } catch (JacksonException expected) {
+                equals(7, current.units());
+            }
+            String valid = "{\"sku\":\"" + sku + "\",\"units\":0}";
+            equals(new Stock(sku, 0), importStock(valid, current));
+        }
+        System.out.println("SKU: 3 non-text rejected at 7; 3 matching strings applied at 0");
+    }
+
     public static void main(String[] args) {
+        verifyTextSku();
         var fractional = """
             {"sku":"000021","units":3.75}
             """;

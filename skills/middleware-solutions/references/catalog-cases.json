@@ -24215,5 +24215,33 @@
       "labs/python-counter-inventory-balance/review.py",
       "labs/python-counter-inventory-balance/verify_review.py"
     ]
+  },
+  {
+    "question": "库存快照数字货号误售罄，如何保留旧值？",
+    "index_cues": [
+      "库存快照数字货号误售罄"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/jackson-stock-quantity-coercion/README.md",
+      "labs/jackson-stock-quantity-coercion/Verify.java",
+      "labs/jackson-stock-quantity-coercion/verify.sh"
+    ]
+  },
+  {
+    "question": "库存消息布尔货号，能匹配同名文本吗？",
+    "index_cues": [
+      "库存消息布尔货号"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/jackson-stock-quantity-coercion/README.md",
+      "labs/jackson-stock-quantity-coercion/Verify.java",
+      "labs/jackson-stock-quantity-coercion/verify.sh"
+    ]
   }
 ]

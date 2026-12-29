@@ -27,7 +27,7 @@ sh labs/mysql-redis-stock-view/verify.sh
 <a id="stock-json"></a>
 ## 一条库存消息里同时写了 7 件和 0 件，应该展示售罄吗？
 
-**拒绝整条快照，保留上次确认值并标记待核。** 在库存消费者接收原始 JSON 时，用独立 Jackson 解析器检测重复字段。若先转成普通 Map，重复信息可能已经丢失。只有单一货号匹配、数量合法的快照才进入后续版本检查。单独的整数 0 可以表示售罄。上次确认值仅供展示，下单仍查权威库存。
+**拒绝整条快照，保留上次确认值并标记待核。** 在库存消费者接收原始 JSON 时，用独立 Jackson 解析器检测重复字段。若先转成普通 Map，重复信息可能已经丢失。先确认[货号是原始文本](#text-sku)。只有单一货号匹配、数量合法的快照才进入后续版本检查。单独的整数 0 可以表示售罄。上次确认值仅供展示，下单仍查权威库存。
 
 [接入与实测](../../labs/jackson-stock-quantity-coercion/README.md#stock-json) · [解析及断言](../../labs/jackson-stock-quantity-coercion/Verify.java) · [执行脚本](../../labs/jackson-stock-quantity-coercion/verify.sh)。2026-12-25 本机 Jackson 3.3.0 验证坏输入保留 7 件，随后合法 0 件生效。两条各自合法的消息乱序仍按本页版本方案处理。本例未接消息队列或展示缓存。
 
@@ -157,3 +157,8 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention
 本机 Lucene 串行写入时，用[带版本的下架文档](../../labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/StockVersionTest.java)保留判断依据，展示查询过滤下架状态。若只是旧读者还看到之前的库存，检查[搜索器刷新与提交](../../labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/InventoryRefreshTest.java)。若读的是 Redis 缓存，改看本页主库回填路径。
 
 [操作步骤、命令与证据](../../labs/lucene-nrt-stock/README.md#delist)（2026-12-29，Lucene 9.12.3）。重开后旧消息和同版冲突均未恢复展示，更新版本才重新上架。未验多写者或消息系统联调。
+
+<a id="text-sku"></a>
+### 数字货号把同名文本 SKU 误改为售罄怎么办？
+
+要求文本货号时，在绑定原始消息时拒绝数字与布尔值，再比较货号并检查版本。旧展示保留待核，合法文本货号仍允许整数 0。2026-12-30，Jackson 3.3.0 实测原逻辑误收三种类型，修复后均保留 7 件。见[配置与证据](../../labs/jackson-stock-quantity-coercion/README.md#text-sku)、[解析与断言](../../labs/jackson-stock-quantity-coercion/Verify.java)和[运行脚本](../../labs/jackson-stock-quantity-coercion/verify.sh)。仅验 JVM 内快照，消息隔离与回查另行接入。

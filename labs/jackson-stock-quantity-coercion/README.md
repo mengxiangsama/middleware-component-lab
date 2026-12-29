@@ -31,3 +31,24 @@ strict mapping + domain guard rejects 12 invalid inputs, retains 7; integer 0 ap
 ```
 
 2026-12-25，macOS 26.5 arm64、OpenJDK 25+36、Jackson Core 和 Databind 3.3.0、Annotations 2.23。旧入口实测重复数量和重复货号都能把 7 件改成 0，整条 null 抛空指针。修复后连续两次运行，原有六种坏输入及新增的数量重复（三种）、货号重复、双对象和整条 null 均被拒绝，每次仍为 7 件。随后合法整数 0 生效。仅验证 JVM 内快照更新，未验证隔离队列、权威回查或并发更新。
+
+<a id="text-sku"></a>
+## 数字货号 21 能更新文本货号 "21" 的库存吗？
+
+当消息契约规定货号为文本时，拒收数字货号。若按绑定后的字符串比对，错误消息也可能把商品标成售罄。对确实允许数字编码的来源，另做明确的映射，不能凭数值猜回前导零。
+
+在库存消费者的[专用 mapper](Verify.java) 上对 String.class 配置 withCoercionConfig，拒绝 Integer、Float 和 Boolean 三类输入。它影响此 mapper 的所有字符串字段，适合这个独立的库存快照类型。必须传入原始 JSON，不能先把字段转为字符串。通过后仍须核对目标 SKU、数量、版本和重复事件。拒收时保留旧展示并隔离原文，待上游更正后按版本重放。不要用旧展示直接承诺可售量。
+
+从仓库根按页首依赖执行 [verify.sh](verify.sh)：
+
+```sh
+sh labs/jackson-stock-quantity-coercion/verify.sh
+```
+
+2026-12-30，macOS 26.5 arm64、Corretto 21.0.5、Jackson Core 和 Databind 3.3.0、Annotations 2.23。修复前向各自同名文本 SKU 发出 0 件快照，数字 21、浮点 21.5 和布尔 true 都把 7 件覆盖成 0。修复后两次运行均输出：
+
+```text
+SKU: 3 non-text rejected at 7; 3 matching strings applied at 0
+```
+
+每个反例只把货号加上引号就可更新到 0，原 12 个坏输入仍拒收。仅验证 JVM 内绑定和替换，未验隔离队列和并发版本控制。[输入类型](https://javadoc.io/static/tools.jackson.core/jackson-databind/3.3.0/tools.jackson.databind/tools/jackson/databind/cfg/CoercionInputShape.html) · [官方转换用例](https://github.com/FasterXML/jackson-databind/blob/jackson-databind-3.3.0/src/test/java/tools/jackson/databind/convert/CoerceMiscScalarsTest.java)

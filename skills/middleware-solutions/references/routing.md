@@ -510,3 +510,5 @@
 - 承运商询价排队来不及等响应，查[本地额度预约](../../../docs/scenarios/quote-request-quota.md#quote-dispatch)。多个入口共用总额另查同页共享限流。
 
 - 盘点补传已归档，复核意见冲突或回包丢失，查[逐条复核决定](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#review-decision)。尚未封账的流水冲突先核原始扫码。
+
+- 库存快照的数字或布尔货号误匹配同名文本，查[文本货号校验](../../../docs/scenarios/stock-display-out-of-order.md#text-sku)。合法快照乱序仍需核对版本。
