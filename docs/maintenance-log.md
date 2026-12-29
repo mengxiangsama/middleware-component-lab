@@ -9667,3 +9667,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。普通及竞态各 24 项通过，vet 通过。改发 900 分仍指向原 100 分，消费前 0 笔，消费后 1 笔，删除原文后拒绝确认。未验跨集群恢复及真实支付。
 - Skill 格式、链接与 77 个场景、2166 条用例通过。演练改分重试和重复确认，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程及本机 JetStream 服务已退出，SQLite 文件、独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 07:30（北京时间，Mac）· 两批支付积分交错入流
+
+- 接续单笔回执，原有独占区间会拒绝合法交错。新增[独立发布明细核账](scenarios/paid-order-reward.md#interleaved)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/ededb925c870c025fce1f8d240da5431fd7450ae) · [运行及结果](../labs/nats-jetstream-sqlite/README.md#interleaved)
+- macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。普通和竞态各 25 项及 vet 通过。序号 1、3 属于目标批，另一批同分订单未掩盖 D 漏发。重查 A+C 为 125 分，外批占用 D 后停止出报告。未接真实封账或离线归档。
+- Skill 格式与链接、77 个场景及 2168 条用例通过。演练多批交错和外批遮蔽，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程及本机 JetStream 服务已退出，SQLite 文件、独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
