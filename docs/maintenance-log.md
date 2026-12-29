@@ -9555,3 +9555,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - 下载 25 秒超时，调整到 120 秒后实跑通过。指定本地 JAR 两轮结果相同，错误摘要拒绝，基础与共享付款回归通过。
 - Skill 格式与链接通过，77 个场景和 2134 条标注用例通过。演练付款锁超时与重试额度被占，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时 JAR、classes、文件库及目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 17:30（北京时间，Mac）· 库存查询多地址换序
+
+- 单地址换池未覆盖 DNS 顺序变化。补上[当前地址仍有效时复用、摘除时切池](scenarios/inventory-read-availability.md#dns-membership)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a9e786b3fad6d413acaa5856aeadf04c6f1e3d19) · [命令和输出](../labs/node-dns-stock-ttl/README.md#membership)
+- macOS 26.5 arm64、Node.js 22.16.0、Python 3.13.7、dnslib 0.9.26。三轮回环 UDP 和 HTTP 实测，每轮四次查询，节点尾号 40、40、41、41，第二和第四次复用连接。单地址、慢响应和临时失败回归通过。只适用于可互换节点的串行读取，未验多地址并发排空、TLS、真实副本一致性。
+- Skill 格式与链接通过，77 个场景和 2136 条标注用例通过。演练库存地址轮换和仅换序重连，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
