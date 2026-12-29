@@ -19,8 +19,10 @@ elif [ "$#" -eq 1 ] && [ "$1" = --split-crash ]; then
     mode=split-crash
 elif [ "$#" -eq 1 ] && [ "$1" = --identity ]; then
     mode=identity
+elif [ "$#" -eq 1 ] && [ "$1" = --busy ]; then
+    mode=busy
 elif [ "$#" -ne 0 ]; then
-    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment | --batch | --split | --split-crash | --identity]' >&2
+    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment | --batch | --split | --split-crash | --identity | --busy]' >&2
     exit 2
 fi
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -30,7 +32,11 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 url=https://repo.maven.apache.org/maven2/com/h2database/h2/2.3.232/h2-2.3.232.jar
-curl -qfLsS --proto '=https' --max-time 25 "$url" -o "$tmp/h2.jar"
+if [ -n "${H2_JAR:-}" ]; then
+    cp -- "$H2_JAR" "$tmp/h2.jar"
+else
+    curl -qfLsS --proto '=https' --max-time 120 "$url" -o "$tmp/h2.jar"
+fi
 digest=8dae62d22db8982c3dcb3826edb9c727c5d302063a67eef7d63d82de401f07d3
 if command -v sha256sum >/dev/null 2>&1; then
     (cd "$tmp" && echo "$digest  h2.jar" | sha256sum -c -)
@@ -40,8 +46,10 @@ fi
 mkdir "$tmp/classes"
 javac --class-path "$tmp/h2.jar" -d "$tmp/classes" \
     "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" \
-    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java" "$here/VerifyIdentity.java"
-if [ "$mode" = identity ]; then
+    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java" "$here/VerifyIdentity.java" "$here/VerifyBusy.java"
+if [ "$mode" = busy ]; then
+    java --class-path "$tmp/classes:$tmp/h2.jar" VerifyBusy "$here/schema.sql" "$tmp/busy"
+elif [ "$mode" = identity ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" VerifyIdentity "$here/schema.sql" "$tmp"
 elif [ "$mode" = split-crash ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" SplitRecovery "$here/schema.sql" "$tmp"

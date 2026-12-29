@@ -23843,5 +23843,33 @@
       "labs/jq-warehouse-scan-overrides/guard.py",
       "labs/jq-warehouse-scan-overrides/verify_guard.py"
     ]
+  },
+  {
+    "question": "退款等付款锁超时，H2 回滚后能用原号再试吗？",
+    "index_cues": [
+      "退款等付款锁超时"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/SharedPayment.java",
+      "labs/h2-refund-pending-line/VerifyBusy.java"
+    ]
+  },
+  {
+    "question": "部分退款重试时额度被占，要不要沿用上次余额？",
+    "index_cues": [
+      "部分退款重试时额度被占"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/SharedPayment.java",
+      "labs/h2-refund-pending-line/VerifyBusy.java"
+    ]
   }
 ]

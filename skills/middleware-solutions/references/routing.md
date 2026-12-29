@@ -484,3 +484,5 @@
 - 扫码后更新运单导致包裹消失或同版状态相冲突，查[回调落库](../../../docs/scenarios/shipment-scan-admission.md#callback)。若仅翻页时少显示包裹，先核对发货单分页。
 
 - 仓区停扫被全局默认值覆盖查[仓区开关](../../../docs/scenarios/warehouse-quota-reload.md#guard)。单票扫码回执字段重复则查扫码回执入列前校验。
+
+- 退款申请在本地预占时等付款锁超时，查[原号重试与重算余额](../../../docs/scenarios/partial-refund-budget.md#busy)。若请求已发给渠道，须先查渠道结果。

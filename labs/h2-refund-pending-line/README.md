@@ -14,7 +14,7 @@
 sh labs/h2-refund-pending-line/verify.sh
 ```
 
-H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由合成测试提供；不连支付接口或线上库。脚本在独立临时目录下载固定版本 JAR、编译示例，退出清理 JAR 和 classes，不使用共享 Maven 缓存。
+H2 2.3.232 和 Java JDBC 用真实数据库执行事务，支付渠道结果由合成测试提供；不连支付接口或线上库。脚本在独立临时目录下载固定版本 JAR、编译示例，退出清理 JAR 和 classes，默认不使用共享 Maven 缓存。已有相同版本 JAR 时，可按[本地依赖运行方式](#busy)指定只读来源。
 
 ## 在哪里接入
 
@@ -310,7 +310,7 @@ PASS reopened audit: tiny=2 local + 1 cash, declined=1 local + 2 cash, each 3 un
 2. [reserve](Verify.java) 先锁订单行。以 `(line_id,id)` 查旧申请，件数一致直接返回原记录。即使当前余额为 0 也允许回放。若接外部渠道，必须为这个组合保留稳定、全局唯一的渠道退款号，不能把行内申请号单独当作跨行唯一号。
 3. 零分只写 `AWAITING_RETURN` 并占本行未决位置。可信终态交给 `decideReturn`，详见[验收与拒收](#zero-cash-return)。其他行仍可申请。正额才调用 `checkBudget`，按已锁行查原付款并执行 `SELECT ... FOR UPDATE`。使用独占的自动提交连接和 `READ_COMMITTED`，取得付款锁后**另发一条查询**，汇总本付款所有 `PENDING` 和 `SUCCESS` 的金额。付款余额不足就回滚，不建立申请，也不把 999 分自动改成 998 分。
 4. 本节逐行现金写入按一条订单行、再一条付款的顺序加锁。持有付款锁后不再锁第二条商品行。渠道调用在提交之后进行。结算 `settle` 将已核实的终态和行累计一起提交。只有明确失败并成功提交后才释放现金占用。结果未知保留 `PENDING`。不要只统计 `pending_id`，成功记录已经清掉该标识。
-5. 付款锁等待超时，先换连接查原申请。确认未创建且未发送后，用原号重试，重新核对件数与余额。若是提交断线且不知是否发出，请看[按原号恢复](#commit-cut)。不要直接换号。并发量大或历史记录多时，按申请明细重算要衡量扫描成本和锁等待时间。
+5. [付款锁等待超时](#busy)，先换连接查原申请。确认未创建且未发送后，用原号重试，重新核对件数与余额。若是提交断线且不知是否发出，请看[按原号恢复](#commit-cut)。不要直接换号。并发量大或历史记录多时，按申请明细重算要衡量扫描成本和锁等待时间。
 
 ### 复现和核账
 
@@ -644,3 +644,32 @@ PASS reused receipt 23505, rejection changed no totals, B=0 and C=1 cent
 前空格、尾空格、前制表符、尾不换行空格分别被拒绝。另一连接核对原凭据未变，新申请仍待验且累计 0 件 0 分。随后按独立拒收凭据结案，重开核账两行各 3 件 1 分，未决现金为零。基线和共享付款预算回归通过。真实本地 JDBC 事务，仓储验收及渠道结果由测试提供。未验证外部验真、跨库竞争或绕过 Java 直接写表。
 
 [H2 VARCHAR 源码](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/main/org/h2/value/ValueVarchar.java) · [官方 SQL 测试](https://raw.githubusercontent.com/h2database/h2database/version-2.3.232/h2/src/test/org/h2/test/scripts/datatypes/varchar.sql) · [JDK 21 字符判断](https://raw.githubusercontent.com/openjdk/jdk21u/master/src/java.base/share/classes/java/lang/Character.java)
+
+<a id="busy"></a>
+## 退款等付款锁超时，原号重试还能用原来的余额吗？
+
+必须重新算。单机 H2 在渠道调用前用 [reserve](Verify.java) 先锁商品行再锁付款。若等待付款锁时收到 [50200](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/api/ErrorCode.java)，回滚整个本地事务并关闭连接。不能从错误码推断渠道结果。若提交或发送结果不明，先走[查原申请](#commit-cut)。
+
+在新连接核实本地未建单且确认未发送后，用同一行、同一申请号和件数限次退避重试。重新持锁读取额度，其他申请未决时继续扣减可用额。余额不足就停止，等权威结果确认失败释放额度后再评估。不要在事务中等待渠道，也不要更换申请号。
+
+[实测程序](VerifyBusy.java)用独立连接持有付款锁，将 [LOCK_TIMEOUT](https://h2database.github.io/html/commands.html#set_lock_timeout) 设为 250 毫秒以复现冲突。实付 1000 分，历史已退 1 分。B 等锁失败后，第三连接在 B 连接关闭前已能锁住商品行，且无申请、无冻结。关库重开，A 抢先占 1 分，B 需要 999 分而仅剩 998 分。输入 A 已失败的合成结果后，B 重试和重放总共只冻结一次。
+
+2026-12-29，macOS 26.5 arm64、Corretto 21.0.5、H2 2.3.232 文件库。仓库根运行：
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --busy
+sh labs/h2-refund-pending-line/verify.sh --shared-payment
+sh labs/h2-refund-pending-line/verify.sh
+```
+
+网络慢时可先将 H2_JAR 环境变量设为已有 h2-2.3.232.jar 的绝对路径。[脚本](verify.sh)复制到临时目录后按同一固定摘要核对，校验失败即退出。指定本地包两次实测输出一致：
+
+```text
+h2.jar: OK
+50200: B absent, line unlocked, held=0
+reopen: prior=1 A=1 available=998 B=999 rejected
+A failed: B replayed, held=999 once, available=0
+CLEANUP: wrapper removes H2 JAR, compiled classes and isolated file database
+```
+
+共享付款及基础回归通过。未测真实支付渠道、自动重试调度、锁超时后的跨机恢复或 MySQL 错误码。
