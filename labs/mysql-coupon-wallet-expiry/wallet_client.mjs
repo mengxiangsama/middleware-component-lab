@@ -1,4 +1,4 @@
-import { shallowRef } from '@vue/reactivity'
+import { computed, shallowRef } from '@vue/reactivity'
 
 // WalletAPI items are [issue_id, display_status]. Only the first column
 // is an identifier. Preserve numeric tokens before Number loses precision.
@@ -84,4 +84,37 @@ export function walletClient(origin) {
       state.value = empty('closed', null)
     }
   }
+}
+
+// Keep the view binding, but give callbacks a capability for only one login.
+export function walletSessions(origin) {
+  const current = shallowRef(null)
+  const state = computed(() => current.value?.state.value ??
+    { phase: 'closed', tab: null, items: [], totals: null, cursor: null })
+
+  function begin() {
+    const old = current.value
+    const client = walletClient(origin)
+    current.value = client
+    old?.close()
+
+    async function invoke(action) {
+      if (current.value !== client) return 'obsolete'
+      const result = await action()
+      return current.value === client ? result : 'obsolete'
+    }
+
+    return {
+      open: tab => invoke(() => client.open(tab)),
+      more: () => invoke(() => client.more()),
+      end() {
+        if (current.value !== client) return 'obsolete'
+        current.value = null
+        client.close()
+        return 'closed'
+      }
+    }
+  }
+
+  return { state, begin }
 }

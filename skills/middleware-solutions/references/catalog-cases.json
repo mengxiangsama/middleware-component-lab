@@ -23703,5 +23703,33 @@
       "labs/duckdb-parquet-report/snapshot.py",
       "labs/duckdb-parquet-report/verify_move.py"
     ]
+  },
+  {
+    "question": "券包退出登录清空后旧刷新又启动，怎么阻止？",
+    "index_cues": [
+      "券包退出登录清空"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
+      "labs/mysql-coupon-wallet-expiry/verify_session.mjs"
+    ]
+  },
+  {
+    "question": "切换账号后旧券又出现，旧页面关闭还把新券清空怎么办？",
+    "index_cues": [
+      "切换账号后旧券又出现"
+    ],
+    "scenarios": [
+      "coupon-wallet-expiry"
+    ],
+    "evidence": [
+      "labs/mysql-coupon-wallet-expiry/README.md",
+      "labs/mysql-coupon-wallet-expiry/wallet_client.mjs",
+      "labs/mysql-coupon-wallet-expiry/verify_session.mjs"
+    ]
   }
 ]

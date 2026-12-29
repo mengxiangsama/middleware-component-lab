@@ -37,6 +37,7 @@
 | 自提站内信插入中断，恢复时要不要重发 | [提交前后对照](../../../docs/scenarios/pickup-reminder.md#before-commit) | 区分事务内可见与提交成功。已隔离的坏消息另查死信。 |
 | 自提坏消息重启后要留证并补提醒 | [浏览死信与补扫](../../../docs/scenarios/pickup-reminder.md#dead-restart) | 已转入死信查浏览结果，正常消息未确认查原队列重投。 |
 | 同一券包两张券编号末位不同，前端列表键却相同 | [发券编号精度](../../../docs/scenarios/coupon-wallet-expiry.md#issue-id) | 原始响应不同才查客户端解析。响应已缺行查服务端版本和翻页。 |
+| 券包换账号后旧券回显或新列表被旧页面清空 | [换号隔离](../../../docs/scenarios/coupon-wallet-expiry.md#login-switch) | 区分跨登录的延迟回调与同一登录的页签切换。服务端身份校验另查。 |
 | 券包清空触发加载或切页仍在拉旧券 | [响应式监听和请求取消](../../../docs/scenarios/coupon-wallet-expiry.md#client-stop) | 先查列表回调和请求身份。服务端判定过期与前端取消是两步。 |
 | 发货日志轮转后订单缺行 | [活动文件与归档](../../../docs/scenarios/shipment-async-log-state.md#window) | 先按事件查完整窗口。单行内状态矛盾查快照，是否已交运查业务凭据。 |
 | 发货 JSON 日志正文、参数与结构化状态不一致 | [落盘字段对照](../../../docs/scenarios/shipment-async-log-state.md#json-file) | 订单号正确时查参数快照。订单号丢失另查 MDC，真实交运状态另查业务记录。 |

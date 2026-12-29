@@ -236,3 +236,50 @@ sh labs/mysql-coupon-wallet-expiry/verify.sh
 前十次请求回归暂停、恢复、切页取消及 503。新增六次覆盖两页、字符串上限、越界数字、会被舍入为整数的小数和带前导零的字符串。后三者均进入 error，列表为空，不自动重试。仅客户端和回环 HTTP 实测，服务端返回预设数据。
 
 [V8 解析实现](https://raw.githubusercontent.com/nodejs/node/v22.16.0/deps/v8/src/json/json-parser.cc) · [Node fetch](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/globals.md) · [ECMAScript 规范](https://raw.githubusercontent.com/tc39/ecma262/main/spec.html) · [TC39 原文示例](https://raw.githubusercontent.com/tc39/proposal-json-parse-with-source/master/README.md)
+
+<a id="login-switch"></a>
+## 券包复用页面时，如何让旧登录的回调失效？
+
+[换号场景](../../docs/scenarios/coupon-wallet-expiry.md#login-switch)中，取消正在加载的旧尾页还不够。旧页面卸载和定时刷新可能在新账号登录后才执行。若始终只有一次登录，直接用 walletClient 即可。复用视图时用 [walletSessions](wallet_client.mjs) 为每次登录创建独立对象。
+
+~~~js
+const sessions = walletSessions(origin) // 视图只读 sessions.state.value
+function onSignedIn() {
+  const login = sessions.begin()
+  return {
+    refresh: () => login.open('available'),
+    loadMore: () => login.more(),
+    signOut: () => login.end()
+  }
+}
+~~~
+
+1. 身份切换开始时同步调用旧对象的 signOut。新会话就绪后再调用 onSignedIn 并执行返回对象的 refresh。回调捕获当次 login，不要在旧回调中查找最新对象。即使同一账号重登也创建新对象。
+2. begin 先替换响应式视图的数据来源，再关闭旧请求。旧对象返回 obsolete 时忽略结果。退出后列表为空，计数和游标均为空值。新请求失败保持新会话，手动重读，不恢复旧券。已发送的 SQL 是否停止仍取决于服务端。
+3. 认证上下文、清除持久化缓存、校验游标归属由应用负责。这个控制器只处理页面状态，不能据此认定服务端已阻止跨账号查询。
+
+从仓库根运行[回环验证](verify_session.mjs)，需要 Node.js 22.16.0 和 npm。
+
+~~~sh
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  cp labs/mysql-coupon-wallet-expiry/{wallet_client,verify_session,verify_client}.mjs "$tmp/"
+  cd "$tmp"
+  npm install --no-audit --no-fund --ignore-scripts --no-package-lock --no-save @vue/reactivity@3.5.22
+  node verify_session.mjs
+  node verify_client.mjs
+)
+~~~
+
+2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、npm 10.9.2、@vue/reactivity 3.5.22。两次运行均实际监听回环随机端口，挂起旧续页，新登录后核对连接关闭、各请求的游标头和响应式列表。服务端按顺序返回预设券号。
+
+~~~text
+switch cleared=true oldHTTP=cancelled stale_callbacks=ignored new=201,202 requests=4
+logout cleared=true relogin=301 old_end=ignored requests=5
+~~~
+
+原有连续失效暂停、切页取消与大编号解析回归通过。未接真实登录服务、MySQL 或手机界面。
+
+[Vue computed 示例](https://vuejs.org/api/reactivity-core.html) · [3.5.22 计算属性测试](https://raw.githubusercontent.com/vuejs/core/v3.5.22/packages/reactivity/__tests__/computed.spec.ts) · [Node HTTP 示例](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/http.md)

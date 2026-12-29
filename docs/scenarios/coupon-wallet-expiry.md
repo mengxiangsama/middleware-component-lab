@@ -54,7 +54,7 @@
 
 **怎么处理？** 若用响应式列表，把触底和空列表回调都接到 [more](../../labs/mysql-coupon-wallet-expiry/wallet_client.mjs)。它只在列表就绪且有游标时续页。把列表、计数、游标和阶段一起替换，让同步监听器也看得到暂停状态。首页只由打开页面、用户切换页签或手动刷新触发，另允许[一次自动重读](#bounded-refresh)。
 
-切页先让旧请求失去修改页面的资格，再中止网络请求。这样既能减少无用传输，也不会把旧请求取消当成新页失败。只显示一屏时无需续页逻辑。要求保留原始清单时，取消和刷新都不能替代服务端快照。
+不同登录共用页面时先看[换号隔离](#login-switch)。切页先让旧请求失去修改页面的资格，再中止网络请求。这样既能减少无用传输，也不会把旧请求取消当成新页失败。只显示一屏时无需续页逻辑。要求保留原始清单时，取消和刷新都不能替代服务端快照。
 
 [回环用例](../../labs/mysql-coupon-wallet-expiry/verify_client.mjs) · [命令与结果](../../labs/mysql-coupon-wallet-expiry/README.md#client-stop)。2026-12-27，Node.js 22.16.0 和 @vue/reactivity 3.5.22，实测两次清空均未多发请求，手动恢复显示 53、52，切页后旧连接关闭，历史只显示 40。服务端按脚本返回数据，本次未联调 MySQL 或手机界面。
 
@@ -67,3 +67,12 @@
 既有接口必须发数字时，[客户端](../../labs/mysql-coupon-wallet-expiry/wallet_client.mjs)从响应文本解析，读取原始数字片段，不对舍入后的 Number 做字符串转换。示例限定正的有符号 BIGINT。编号非法或运行时无法保留数字原文时清空并报错，不用猜测值发起核销。修复后清掉旧选择，重读首页。处理同一张券的重复请求仍需服务端幂等校验。
 
 [跨页验证](../../labs/mysql-coupon-wallet-expiry/verify_client.mjs) · [命令及前后结果](../../labs/mysql-coupon-wallet-expiry/README.md#issue-id)。2026-12-27，Node.js 22.16.0、@vue/reactivity 3.5.22，回环 HTTP 预设两页，旧版读出相同编号，修正后保留两张。未测实际网关、MySQL 联调、页面渲染或核销。
+
+<a id="login-switch"></a>
+## 切换账号后旧券又出现，或者旧页面卸载清掉新账号的券怎么办？
+
+同一登录内切页用[请求取消](#client-stop)。如果多个登录复用一个视图，改用 [walletSessions](../../labs/mysql-coupon-wallet-expiry/wallet_client.mjs)。每次登录生成独立操作对象，列表绑定统一的 state。旧对象的刷新、触底、退出都失效，避免延迟回调再发请求或清空新列表。
+
+券包退出登录清空列表、两个计数与游标，重新登录从首页开始。认证层须先结束旧登录的视图操作，等新身份确认再加载。服务端仍须验证每次访问的账号及游标归属。
+
+[运行方法和证据](../../labs/mysql-coupon-wallet-expiry/README.md#login-switch) · [测试脚本](../../labs/mysql-coupon-wallet-expiry/verify_session.mjs)。2026-12-29，Node.js 22.16.0、Vue 响应式库 3.5.22，两轮本机 HTTP 验证新列表仅有 201、202，旧回调不能清掉重登后的 301。响应由测试服务预设，未验实际认证、移动端或数据库联调。
