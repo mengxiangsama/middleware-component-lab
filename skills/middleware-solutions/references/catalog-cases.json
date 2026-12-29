@@ -23957,5 +23957,33 @@
       "labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java",
       "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java"
     ]
+  },
+  {
+    "question": "盲盒报价回包串货号，游客拿到其他商品零元价能否共享？",
+    "index_cues": [
+      "盲盒报价回包串货号"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/sku_test.go"
+    ]
+  },
+  {
+    "question": "商品查价没回显SKU，如何拒绝缺字段的价格？",
+    "index_cues": [
+      "商品查价没回显SKU"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/sku_test.go"
+    ]
   }
 ]

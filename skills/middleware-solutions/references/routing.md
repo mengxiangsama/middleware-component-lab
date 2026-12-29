@@ -492,3 +492,5 @@
 - 搜索结果中已下架商品重新出现，查[库存索引版本与刷新](../../../docs/scenarios/stock-display-out-of-order.md#lucene-stock)。按价格翻页重复则查商品搜索快照。
 
 - 回流券候选没换人但排除原因变化，检查[冻结资格明细](../../../docs/scenarios/coupon-claim-quota.md#frozen-flags)。实际发券前的撤回复核另查同页当前资格。
+
+- 盲盒列表实时查价时货号与请求不符，查[回包 SKU](../../../docs/scenarios/box-list-price-view.md#sku-echo)。历史订单查当时生效价走订单核价。

@@ -14,6 +14,7 @@ import (
 )
 
 type PriceLoader struct {
+	requireSKU      bool
 	calls           singleflight.Group
 	client          *http.Client
 	endpoint        url.URL
@@ -22,6 +23,14 @@ type PriceLoader struct {
 
 func NewPriceLoader(client *http.Client, endpoint url.URL, upstreamTimeout time.Duration) *PriceLoader {
 	return &PriceLoader{client: client, endpoint: endpoint, upstreamTimeout: upstreamTimeout}
+}
+
+// NewSKUPriceLoader requires the upstream to echo the requested SKU.
+// Its singleflight group is independent of loaders accepting older responses.
+func NewSKUPriceLoader(client *http.Client, endpoint url.URL, upstreamTimeout time.Duration) *PriceLoader {
+	loader := NewPriceLoader(client, endpoint, upstreamTimeout)
+	loader.requireSKU = true
+	return loader
 }
 
 // Load is for legacy price services with no segment dimension. Use LoadScoped for tiered prices.
@@ -43,6 +52,9 @@ func (loader *PriceLoader) load(ctx context.Context, sku, segment string) (int64
 		return 0, err
 	}
 
+	if strings.TrimSpace(sku) == "" || strings.ContainsRune(sku, '\uFFFD') {
+		return 0, fmt.Errorf("invalid SKU")
+	}
 	key := url.Values{"sku": {sku}, "segment": {segment}}.Encode()
 	result := loader.calls.DoChan(key, func() (any, error) {
 		return loader.fetchPrice(sku, segment)
@@ -86,12 +98,12 @@ func (loader *PriceLoader) fetchPrice(sku, segment string) (int64, error) {
 		return 0, fmt.Errorf("price service returned HTTP %d", response.StatusCode)
 	}
 
-	return decodePrice(response.Body, segment)
+	return decodePrice(response.Body, segment, sku, loader.requireSKU)
 }
 
 // Check decoded names before binding. Struct decoding alone lets a later key
 // replace an earlier price or segment, including case variants.
-func decodePrice(body io.Reader, segment string) (int64, error) {
+func decodePrice(body io.Reader, segment, sku string, requireSKU bool) (int64, error) {
 	dec := json.NewDecoder(body)
 	first, err := dec.Token()
 	if err != nil || first != json.Delim('{') {
@@ -99,6 +111,7 @@ func decodePrice(body io.Reader, segment string) (int64, error) {
 	}
 	var cents *int64
 	var scope json.RawMessage
+	var echoed *string
 	seen := make(map[string]bool)
 	for dec.More() {
 		token, err := dec.Token()
@@ -111,12 +124,14 @@ func decodePrice(body io.Reader, segment string) (int64, error) {
 		}
 		seen[name] = true
 		switch name {
+		case "sku":
+			err = dec.Decode(&echoed)
 		case "priceCents":
 			err = dec.Decode(&cents)
 		case "segment":
 			err = dec.Decode(&scope)
 		default:
-			if strings.EqualFold(name, "priceCents") || strings.EqualFold(name, "segment") {
+			if strings.EqualFold(name, "sku") || strings.EqualFold(name, "priceCents") || strings.EqualFold(name, "segment") {
 				return 0, fmt.Errorf("noncanonical quote field")
 			}
 			var ignored json.RawMessage
@@ -138,6 +153,9 @@ func decodePrice(body io.Reader, segment string) (int64, error) {
 	var returned string
 	if segment != "" && (json.Unmarshal(scope, &returned) != nil || returned != segment) {
 		return 0, fmt.Errorf("price service returned a mismatched segment")
+	}
+	if (requireSKU || seen["sku"]) && (echoed == nil || *echoed != sku) {
+		return 0, fmt.Errorf("missing or mismatched quote SKU")
 	}
 	if cents == nil || *cents < 0 {
 		return 0, fmt.Errorf("price service returned an invalid price")

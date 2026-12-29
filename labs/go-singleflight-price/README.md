@@ -4,6 +4,8 @@
 
 热点商品的缓存刚失效时，同一个 API 实例可能同时收到多个查价请求。让它们按商品键共享一次 HTTP 回源，可以减少上游收到的重复请求。Go 的 `singleflight.Group` 负责合并在途调用，`net/http` 负责向价格服务查询。每个调用方可以单独停止等待，共享请求按自己的超时结束。
 
+上游可以回显货号时，优先用[要求回显 SKU 的加载器](#sku-echo)，避免相同档位下串价。
+
 ## 怎么使用
 
 1. 准备 Go 1.24，加入 `golang.org/x/sync v0.19.0`。在同一进程中复用一个 `PriceLoader`，给它传入 HTTP Client、价格接口地址和回源超时。[模块依赖](go.mod) · [Go 包文档](https://pkg.go.dev/golang.org/x/sync@v0.19.0/singleflight)
@@ -99,3 +101,29 @@ go vet -mod=readonly ./...
 2026-12-26，macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。重复档位、重复金额、转义后同名、档位键大小写变体、第二个对象和无档报价后附带多余文本六例，修复前均为 `accepted ambiguous cents=0`，修复后均为 `rejected then recovered cents=1050 HTTP=2`。全套竞态检测十轮及 vet 通过。异常回包逐例串行，原并发合并与取消用例另跑。使用本地合成报价，未接生产鉴权或代理。
 
 [Go 解码实现](https://raw.githubusercontent.com/golang/go/go1.24.2/src/encoding/json/decode.go) · [Token 示例](https://raw.githubusercontent.com/golang/go/go1.24.2/src/encoding/json/example_test.go)
+
+<a id="sku-echo"></a>
+## 游客查的是 0012，却收到商品 12 的零元报价怎么办？
+
+在共享结果交给等待者之前，核对回包顶层 sku。合并键隔离请求，无法发现上游串货号。若接口保证回显，服务启动时按固定报价来源复用 [NewSKUPriceLoader](price.go)，例如：
+
+```go
+loader := NewSKUPriceLoader(client, endpoint, 3*time.Second)
+cents, err := loader.LoadScoped(ctx, "0012", "public")
+```
+
+- 无分档的服务仍调用 Load。档位必须由服务端核实。示例以原始字符串精确匹配，保留前导零，货号不接受空白串或 Unicode 替换字符。全数字货号也必须回显字符串。解码时拒绝大小写变体、重复键、null、数字和不同货号。
+- 老服务可继续用 NewPriceLoader，允许缺少 sku，但只要返回该字段就必须匹配。缺少回显时不能证明商品身份。两种加载器有独立的合并组。多租户、币种或地区不同价时还需按维度隔离。
+- err 非空时不能展示或缓存返回的零值。上游修复后在请求预算内按原商品和档位重查，不降级到宽松模式。合法回显且金额为 0 时正常展示。只读查价无需补偿，支付前另核成交价。
+
+2026-12-29，macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。在仓库根执行：
+
+```sh
+go -C labs/go-singleflight-price test -v -run 'TestQuoteSKU|TestStrictQuote'
+go -C labs/go-singleflight-price test -race -count=10 ./...
+go -C labs/go-singleflight-price vet ./...
+```
+
+[回环 HTTP 对照](sku_test.go)的七个输入中，修复前六个错误接受零价，转义重复键已有拦截。修复后七个都输出 `rejected then recovered SKU=0012 cents=1050 HTTP=2`。另验严格模式无档报价缺失货号被拒、正确零价通过，原并发合并与取消回归十轮及 vet 通过。异常回包逐例串行，未联调生产鉴权、代理和缓存。
+
+[上游合并实现](https://github.com/golang/sync/blob/v0.19.0/singleflight/singleflight.go) · [盲盒列表报价选型](../../docs/scenarios/box-list-price-view.md#sku-echo)

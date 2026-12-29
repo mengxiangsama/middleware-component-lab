@@ -58,7 +58,7 @@
 <a id="quote-body"></a>
 ## 游客查价同时返回会员档和公开档，零元能展示吗？
 
-先停用这次报价。Go 服务在 [fetchPrice](../../labs/go-singleflight-price/price.go) 内核对整个响应，确认金额和档位没有歧义后才共享结果。失败时展示暂不可报价，修正后按原档重查。分档接口用 LoadScoped，只有确实无档的服务才用[旧入口](#legacy-quote-scope)。这一检查不替代资格审核或结算定价。
+若档位正确但商品不符，查[回显货号](#sku-echo)。先停用这次报价。Go 服务在 [fetchPrice](../../labs/go-singleflight-price/price.go) 内核对整个响应，确认金额和档位没有歧义后才共享结果。失败时展示暂不可报价，修正后按原档重查。分档接口用 LoadScoped，只有确实无档的服务才用[旧入口](#legacy-quote-scope)。这一检查不替代资格审核或结算定价。
 
 2026-12-26，Go 1.24.2、x/sync v0.19.0 本机回环 HTTP 实测。六种错误回包原先均被当成 0 分，修复后均拒绝，下一次回源得到 1050 分。[运行及证据](../../labs/go-singleflight-price/README.md#quote-body) · [回包与重查用例](../../labs/go-singleflight-price/response_test.go)。未接真实会员服务。
 
@@ -144,3 +144,10 @@ python3 -B labs/nginx-product-cache-lock/verify_refill.py --nginx /path/to/nginx
 ```
 
 [接入、配置、对照输出与限制](../../labs/nginx-product-cache-lock/README.md#checked-refill)。2026-12-21，macOS arm64、NGINX 1.28.0、Python 3.13.7。真实单入口和双缓存，合成报价源。直接回源时 B 在源站修复后仍命中 199 元。未测清单分发、清退已有错价、与双入口版本库串联或真实结算。
+
+<a id="sku-echo"></a>
+## 盲盒列表查价回了其他货号的零元价，能否共享？
+
+拒绝整份错价，展示暂不可报价。采用支持回显的服务时，在 [Go 共享查价](../../labs/go-singleflight-price/price.go) 中用 NewSKUPriceLoader 核对货号和报价档位。旧服务允许不回显时只能检查主动返回的货号，无法证明缺字段时价格归属。修复后按原键重查，不把错误当作免费。
+
+[串价复现](../../labs/go-singleflight-price/sku_test.go) · [接入与证据](../../labs/go-singleflight-price/README.md#sku-echo)。2026-12-29，Go 1.24.2、x/sync v0.19.0，本机 HTTP 七例均拒绝异常后查回 1050 分，未验外部报价库。
