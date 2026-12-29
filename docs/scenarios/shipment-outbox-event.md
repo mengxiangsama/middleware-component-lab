@@ -29,7 +29,7 @@
 
 ## 发货登记没收到回包，重传时包装规格变了
 
-先区分仓库登记、消息投递和承运商开单。若仓库按首次成功提交时的规格结算，一票一行且保留原事件，可在 SQLite 登记接口用[原号核对并返回首次件数](../../labs/sqlite-returning-trigger-outbox/register.py)。同号必须比原 SKU 和包数，即使总件数相等也不能放过改单。锁忙退避后重试整笔，缺事件或件数不符先核查。若按贴标时刻计件，应另存贴标快照。
+先区分仓库登记、消息投递和承运商开单。若仓库按首次成功提交时的规格结算，一票一行且保留原事件或[归档回执](#archive)，可在 SQLite 登记接口用[原号核对并返回首次件数](../../labs/sqlite-returning-trigger-outbox/register.py)。同号必须比原 SKU 和包数，即使总件数相等也不能放过改单。锁忙退避后重试整笔，事件和回执均无或件数不符先核查。若按贴标时刻计件，应另存贴标快照。
 
 [2026-12-19 本机实测与命令](../../labs/sqlite-returning-trigger-outbox/README.md#producer-replay)和[中断及竞争用例](../../labs/sqlite-returning-trigger-outbox/verify_replay.py)覆盖 SQLite 3.50.4 文件库。3 包从每包 4 件变为 6 件，提交后退出再重传仍为 12 件，提交前退出再首次落库则为 18 件。已发未标记看 [MySQL 与 JetStream 重投](../../labs/nats-mysql-shipment-outbox/README.md)。若是承运商建单后没应答，转[按原引用查单](carrier-create-unknown.md)，本地登记回执无法证明承运商已接单。
 
@@ -216,3 +216,10 @@ PubAck 只证明 Broker 接收过，不能当成下游入账。对一个必达�
 3. 这个三字段契约不含件数或事件 ID，不能直接替换本页其他 Outbox 示例的消息体。它只检查单份原文，不能保证事务一致、重复投递只处理一次或仓号真实存在。入站扫码另看[扫码回执校验](shipment-scan-admission.md)。
 
 2026-12-28，Python 3.13.7 与 jsonschema 4.26.0 实测。[原文测试](../../labs/jsonschema-warehouse-event-compose/verify_payload.py)两轮均拦截七份错误输入，合法原文保留 000423。见[命令与输出](../../labs/jsonschema-warehouse-event-compose/README.md#raw-json)。仅使用内存回调，未联调数据库或消息队列。
+
+<a id="archive"></a>
+## 发货待发事件归档后重传，如何避免再发一次？
+
+单库一票一行且运单号不复用时，收到可信确认后在[同一事务中写回执、删待发行](../../labs/sqlite-returning-trigger-outbox/register.py)。重传查原始 SKU、包数和回执件数。若两种凭据同时存在或都找不到，暂停核对。不能仅凭事件消失就判定已投递。
+
+[表结构](../../labs/sqlite-returning-trigger-outbox/verify.py) · [故障与竞争测试](../../labs/sqlite-returning-trigger-outbox/verify_replay.py) · [接入命令及证据](../../labs/sqlite-returning-trigger-outbox/README.md#archive)。2026-12-29，SQLite 3.50.4 实测重开后仍返回 12 件，未新增待发。仅测本地归档，外部确认由测试提供。

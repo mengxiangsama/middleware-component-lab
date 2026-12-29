@@ -24045,5 +24045,35 @@
       "labs/caffeine-async-caller-timeout/HttpQuote.java",
       "labs/caffeine-async-caller-timeout/verify.sh"
     ]
+  },
+  {
+    "question": "发货待发事件归档后重传，怎么返回首次件数？",
+    "index_cues": [
+      "发货待发事件归档后重传"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/sqlite-returning-trigger-outbox/README.md",
+      "labs/sqlite-returning-trigger-outbox/register.py",
+      "labs/sqlite-returning-trigger-outbox/verify_replay.py",
+      "labs/sqlite-returning-trigger-outbox/verify.py"
+    ]
+  },
+  {
+    "question": "发货归档中断恢复，删除失败后还能重试吗？",
+    "index_cues": [
+      "发货归档中断恢复"
+    ],
+    "scenarios": [
+      "shipment-outbox-event"
+    ],
+    "evidence": [
+      "labs/sqlite-returning-trigger-outbox/README.md",
+      "labs/sqlite-returning-trigger-outbox/register.py",
+      "labs/sqlite-returning-trigger-outbox/verify_replay.py",
+      "labs/sqlite-returning-trigger-outbox/verify.py"
+    ]
   }
 ]

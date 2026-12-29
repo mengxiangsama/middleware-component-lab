@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from register import ReceiptMismatch, RequestConflict, _record, register
+from register import archive_confirmed, ReceiptMismatch, RequestConflict, _record, register
 from verify import SCHEMA, connect
 
 
@@ -61,6 +61,63 @@ class RegistrationTest(unittest.TestCase):
         db = self.open_db()
         db.execute("UPDATE sku_pack SET pieces_per_pack = 6 WHERE sku = '000042'")
         return db
+
+    def test_archive_reopen(self):
+        line, pieces = register(self.db, *self.request)
+        ack = (self.request[0], line, pieces, "delivery-1")
+        with self.assertRaises(ReceiptMismatch):
+            archive_confirmed(self.db, self.request[0], line, 11, "wrong")
+        self.assertTrue(archive_confirmed(self.db, *ack))
+        self.db.close()
+        db = self.open_db()
+        db.execute("UPDATE sku_pack SET pieces_per_pack=6")
+        self.assertFalse(archive_confirmed(db, *ack))
+        with self.assertRaises(ReceiptMismatch):
+            archive_confirmed(db, *ack[:-1], "different")
+        self.assertEqual(register(db, *self.request), (1, 12))
+        with self.assertRaises(RequestConflict):
+            register(db, self.request[0], self.request[1], 2)
+        self.assertEqual(self.snapshot()[1], [])
+        with closing(connect(self.path)) as reader:
+            self.assertEqual(reader.execute("SELECT * FROM delivery_receipt").fetchall(),
+                             [(1, "delivery-1", 12)])
+        db.execute("INSERT INTO outbox VALUES (1,12)")
+        with self.assertRaises(ReceiptMismatch):
+            register(db, *self.request)
+        print("archive: replay=(1,12), queued=0, receipts=1, dual evidence blocked")
+
+    def test_replay_during_archive(self):
+        register(self.db, *self.request)
+        other = self.open_db()
+        other.execute("PRAGMA busy_timeout=0")
+        self.db.execute("BEGIN IMMEDIATE")
+        self.db.execute("INSERT INTO delivery_receipt VALUES (1,'delivery-1',12)")
+        with self.assertRaises(sqlite3.OperationalError) as busy:
+            register(other, *self.request)
+        self.assertEqual(busy.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+        self.db.execute("DELETE FROM outbox WHERE line_id=1")
+        self.db.execute("COMMIT")
+        self.assertEqual(register(other, *self.request), (1, 12))
+        self.assertEqual(self.snapshot()[1], [])
+        print("archive overlap: SQLITE_BUSY -> replay=(1,12) queued=0")
+
+    def test_archive_failure_and_recovery(self):
+        register(self.db, *self.request)
+        ack = (self.request[0], 1, 12, "delivery-1")
+        self.db.execute("""CREATE TRIGGER fail_delete BEFORE DELETE ON outbox
+                           BEGIN SELECT RAISE(ABORT, 'stop archive'); END""")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "stop archive"):
+            archive_confirmed(self.db, *ack)
+        self.assertEqual(self.snapshot()[1], [(1, 12)])
+        with closing(connect(self.path)) as reader:
+            self.assertEqual(reader.execute("SELECT * FROM delivery_receipt").fetchall(), [])
+        self.db.execute("DROP TRIGGER fail_delete")
+        self.assertTrue(archive_confirmed(self.db, *ack))
+        register(self.db, "000034", self.request[1], 3)
+        with self.assertRaises(sqlite3.IntegrityError):
+            archive_confirmed(self.db, "000034", 2, 12, "delivery-1")
+        self.assertEqual(self.snapshot()[1], [(2, 12)])
+        print("archive rollback: queued=1 receipts=0; retry OK; reused confirmation blocked")
 
     def test_exit_before_commit(self):
         db = self.interrupt_and_change_size("before", 71)

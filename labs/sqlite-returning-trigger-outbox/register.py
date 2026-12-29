@@ -12,8 +12,11 @@ class ReceiptMismatch(Exception):
 
 def _read_receipt(db, number):
     return db.execute("""
-        SELECT l.id, l.sku, l.packs, l.pieces, o.pieces
+        SELECT l.id, l.sku, l.packs, l.pieces,
+               CASE WHEN o.line_id IS NULL THEN r.pieces
+                    WHEN r.line_id IS NULL THEN o.pieces END
           FROM shipment_line AS l LEFT JOIN outbox AS o ON o.line_id = l.id
+          LEFT JOIN delivery_receipt AS r ON r.line_id = l.id
          WHERE l.shipment_no = ?
     """, (number,)).fetchone()
 
@@ -56,6 +59,35 @@ def register(db, number, sku, packs):
         receipt = _record(db, number, sku, packs)
         db.execute("COMMIT")
         return receipt
+    except BaseException:
+        if db.in_transaction:
+            db.execute("ROLLBACK")
+        raise
+
+
+def archive_confirmed(db, number, expected_line, expected_pieces, confirmation):
+    """Caller has independently verified an acknowledgement for this exact event."""
+    if (type(expected_line) is not int or type(expected_pieces) is not int
+            or not isinstance(confirmation, str) or not confirmation.strip()
+            or confirmation != confirmation.strip()):
+        raise ValueError("invalid confirmation")
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        row = _read_receipt(db, number)
+        if (row is None or row[0] != expected_line or row[3] != expected_pieces
+                or row[4] != expected_pieces or expected_pieces <= 0):
+            raise ReceiptMismatch(number)
+        prior = db.execute("SELECT confirmation FROM delivery_receipt WHERE line_id=?",
+                           (expected_line,)).fetchone()
+        if prior is None:
+            db.execute("INSERT INTO delivery_receipt(line_id, confirmation, pieces) VALUES (?, ?, ?)",
+                       (expected_line, confirmation, expected_pieces))
+            if db.execute("DELETE FROM outbox WHERE line_id=?", (expected_line,)).rowcount != 1:
+                raise ReceiptMismatch(number)
+        elif prior != (confirmation,):
+            raise ReceiptMismatch(number)
+        db.execute("COMMIT")
+        return prior is None
     except BaseException:
         if db.in_transaction:
             db.execute("ROLLBACK")

@@ -24,6 +24,11 @@ CREATE TABLE outbox (
     line_id INTEGER PRIMARY KEY REFERENCES shipment_line(id),
     pieces INTEGER NOT NULL
 );
+CREATE TABLE delivery_receipt (
+    line_id INTEGER PRIMARY KEY REFERENCES shipment_line(id),
+    confirmation TEXT NOT NULL UNIQUE,
+    pieces INTEGER NOT NULL CHECK (pieces > 0)
+);
 """
 
 

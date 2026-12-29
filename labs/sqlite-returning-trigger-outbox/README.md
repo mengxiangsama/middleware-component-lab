@@ -50,11 +50,11 @@ python3 -B labs/sqlite-returning-trigger-outbox/verify.py
 
 ### 接入与核对
 
-适用于单库、一票一个 SKU、运单号永不复用、业务行和事件在重试期内都保留且不可改写的场景。多仓重号或一票多行要重新定义业务键。直接重复 INSERT 只得到唯一键错误。按运单号忽略冲突又会把同票改包数当成成功。
+适用于单库、一票一个 SKU、运单号永不复用、业务行不可改写、重试期内保留事件或[归档回执](#archive)的场景。多仓重号或一票多行要重新定义业务键。直接重复 INSERT 只得到唯一键错误。按运单号忽略冲突又会把同票改包数当成成功。
 
 1. 沿用 [表、触发器与连接配置](verify.py)。每个写入者用独立连接、开启外键、显式控制事务。传入文本运单号、文本 SKU 和正整数包数。调用方不包外层事务。
-2. `BEGIN IMMEDIATE` 取得写权限后按运单号查明细，左联待发事件。首次登记仅取 `RETURNING id`，结束语句后通过 `INSERT ... SELECT` 把触发器最终件数写入事件。核对两边均为相同正整数，提交成功才返回。事件写失败或乘积溢出为浮点数时回滚。
-3. 已有明细时先比原 SKU 和包数。同号异参抛出 `RequestConflict`，保留现场并核对原单。输入相同但事件缺失或数量不符抛出 `ReceiptMismatch`，先查原始单据和投递记录，不能直接补发。两边一起被改成相同的错误值需要独立凭据才能识别。
+2. `BEGIN IMMEDIATE` 取得写权限后按运单号查明细，左联待发事件和归档回执。首次登记仅取 `RETURNING id`，结束语句后通过 `INSERT ... SELECT` 把触发器最终件数写入事件。核对两边均为相同正整数，提交成功才返回。事件写失败或乘积溢出为浮点数时回滚。
+3. 已有明细时先比原 SKU 和包数。同号异参抛出 `RequestConflict`，保留现场并核对原单。输入相同但事件和回执同时缺失、同时存在或数量不符抛出 `ReceiptMismatch`，先查原始单据和投递记录，不能直接补发。两边一起被改成相同的错误值需要独立凭据才能识别。
 4. 写锁竞争可能在开始时返回 `SQLITE_BUSY`。回滚日志模式下读者也可能阻塞提交，此时示例显式回滚仍活动的事务。调用方对锁忙做有上限的退避，整笔重试。回包不明时换连接用原号原参数查验，避免换号重复登记。
 
 以下最小调用可在 `labs/sqlite-returning-trigger-outbox/` 下用 Python 运行。内存库仅演示接入，下面的中断测试使用独立文件库。
@@ -96,6 +96,33 @@ macOS 26.5 arm64，CPython 3.13.7，SQLite 3.50.4。[8 个用例](verify_replay.
 
 原始 [RETURNING 对照](verify.py)在两种模式下也复跑通过，明细与事件分别为 12/0 和 12/12。另在内存副本中只把每包 4 件改为 5 件，保留期望值 12。旧版用 `assert` 核对，`python3 -O` 下实际 15 件仍打印 PASS。现用显式检查，同条件下报 `AssertionError` 并退出 1。
 
-仅验证本地写入和进程退出。未覆盖整机断电、自动调度退避、合法清理事件后的长期去重或外部投递。已发未标记、消息重投等问题见[发货事件场景](../../docs/scenarios/shipment-outbox-event.md)。
+上述历史实验仅验证本地写入和进程退出。未覆盖整机断电、自动调度退避、合法清理事件后的长期去重或外部投递。已发未标记、消息重投等问题见[发货事件场景](../../docs/scenarios/shipment-outbox-event.md)。
 
 官方依据见 [SQLite 3.50.4](https://www.sqlite.org/releaselog/3_50_4.html)、[事务与锁忙](https://www.sqlite.org/lang_transaction.html)、[双连接锁测试](https://github.com/sqlite/sqlite/blob/version-3.50.4/test/lock3.test)、[算术溢出](https://www.sqlite.org/lang_expr.html)和 [Python 子进程退出](https://docs.python.org/3.13/library/os.html#os._exit)。
+
+<a id="archive"></a>
+## 已投递的事件移出待发表后，同票重传还能返回原件数吗？
+
+若待发表不大，保留原事件更简单。需要缩小待发表时，可以保留不可变的发货明细和一份本地投递回执。这里每票只有一个事件，行号与运单号永久不复用。适用于单库自管待发表，不能直接套用在仍需读取这些行的 CDC 链路。
+
+1. 旧库上线前单独执行 [SCHEMA](verify.py) 中新增的 CREATE TABLE delivery_receipt，保留已有表，不重跑整段建表。已有待发记录仍可核对。旧事件已删且无独立凭据时暂停核查，不凭明细推造投递成功。
+2. 投递方在事务外核实最终确认及其与原事件的绑定，才调用 [archive_confirmed](register.py)，依次传入独立连接、运单号、原行号、原件数、全局唯一确认号。结果不明先查投递记录。写回执和删待发行同事务提交，首次返回 True，同凭据重试返回 False。错件数、换确认号、跨票复用确认号均停止处理。
+3. 登记只接受待发行或归档回执之一且件数一致。锁忙时有限退避，原号重试整笔。删除失败会连回执一起回滚，先排除故障再用同一凭据重试归档。仍需下游按稳定事件 ID 去重，尤其是投递已成功但本地尚未记账时。
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。在仓库根运行[文件库测试](verify_replay.py)：
+
+```sh
+python3 -B labs/sqlite-returning-trigger-outbox/verify.py
+python3 -B labs/sqlite-returning-trigger-outbox/verify_replay.py
+python3 -B -O labs/sqlite-returning-trigger-outbox/verify_replay.py
+```
+
+普通与优化模式各 11 项通过。原票 3 包，每包 4 件。归档后重开库改为每包 6 件，同票仍取 12 件，独立连接查到一个回执、零条待发。删除故障和双连接交错分别得到：
+
+```text
+archive rollback: queued=1 receipts=0; retry OK; reused confirmation blocked
+archive: replay=(1,12), queued=0, receipts=1, dual evidence blocked
+archive overlap: SQLITE_BUSY -> replay=(1,12) queued=0
+```
+
+确认号来自测试输入。未验真实消息投递、凭据验真、旧库迁移、回执到期清除或断电恢复。
