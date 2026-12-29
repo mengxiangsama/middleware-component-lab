@@ -9569,3 +9569,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 17.0.16、Lucene 9.12.3 两轮文件索引重开。旧上架、重复下架、同版改状态与数量均未恢复展示，版本 12 恢复 5 件。旧搜索器与提交回归通过。只验串行消费，未验崩溃或真实消息源。
 - Skill 格式与链接通过，77 个场景和 2138 条标注用例通过。演练下架重放与索引重开，抽查退款付款锁及订单超时。未安装或调用客户端。
 - 测试进程退出，临时索引、target、临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 19:30（北京时间，Mac）· 定向发券资格明细核对
+
+- 候选人相同也可能掩盖已排除会员的同意变化。新增[冻结资格明细复核](scenarios/coupon-claim-quota.md#frozen-flags)，只核候选的入口保留。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2fa9c7ddc07d09af38d60555ffd94abd19d0b2cb) · [命令和输出](../labs/roaring-bitmap-coupon-audience/README.md#frozen)
+- macOS 26.5 arm64、OpenJDK 17.0.16、RoaringBitmap 1.6.29。只核批准号仍输出 12，增加明细核对后零输出并报错。两轮各 5 项通过，覆盖排除原因改变、全零行、重复及重排。未验外部审批和发券。
+- Skill 格式与链接通过，77 个场景和 2140 条标注用例通过。演练名单不变但资格改变及排除原因变动，抽查退款付款锁和订单超时。未安装或调用客户端。
+- 测试进程退出，测试清单、target、临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
