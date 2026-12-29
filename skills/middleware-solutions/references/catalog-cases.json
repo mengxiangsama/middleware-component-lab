@@ -23901,5 +23901,33 @@
       "labs/node-dns-stock-ttl/verify.mjs",
       "labs/node-dns-stock-ttl/verify.py"
     ]
+  },
+  {
+    "question": "搜索索引下架后旧库存又上架，如何保留下架版本？",
+    "index_cues": [
+      "搜索索引下架后旧库存又上架"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/lucene-nrt-stock/README.md",
+      "labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/InventoryRefreshTest.java",
+      "labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/StockVersionTest.java"
+    ]
+  },
+  {
+    "question": "Lucene库存重启后收到旧消息，如何拦住旧上架状态？",
+    "index_cues": [
+      "Lucene库存重启后收到旧消息"
+    ],
+    "scenarios": [
+      "stock-display-out-of-order"
+    ],
+    "evidence": [
+      "labs/lucene-nrt-stock/README.md",
+      "labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/InventoryRefreshTest.java",
+      "labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/StockVersionTest.java"
+    ]
   }
 ]

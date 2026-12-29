@@ -488,3 +488,5 @@
 - 退款申请在本地预占时等付款锁超时，查[原号重试与重算余额](../../../docs/scenarios/partial-refund-budget.md#busy)。若请求已发给渠道，须先查渠道结果。
 
 - 商品页库存查询反复重连，先区分[多地址换序](../../../docs/scenarios/inventory-read-availability.md#dns-membership)与旧节点被摘除。库存写回顺序错误另查库存回填。
+
+- 搜索结果中已下架商品重新出现，查[库存索引版本与刷新](../../../docs/scenarios/stock-display-out-of-order.md#lucene-stock)。按价格翻页重复则查商品搜索快照。

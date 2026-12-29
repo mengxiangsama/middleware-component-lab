@@ -1,6 +1,6 @@
 # 商品下架后，旧库存消息不能让页面恢复可售
 
-**解决什么业务问题？** 商品下架后，Redis 收到更旧的「在售、库存 5」。它不能覆盖已收到的下架状态，也不能在缓存键消失后让商品重新显示成可售。
+**解决什么业务问题？** 搜索结果重新出现已下架商品时，先看[索引版本与刷新](#lucene-stock)。商品下架后，Redis 收到更旧的「在售、库存 5」。它不能覆盖已收到的下架状态，也不能在缓存键消失后让商品重新显示成可售。
 
 **建议怎么使用？** 已有 Redis 和库存事件时，在 MySQL 同事务记录带版本的状态/库存快照，Redis 用 Lua 确保状态和数量整份更新。缓存缺失只读主库回填，加载标识和版本下限拦截迟到回填；热键只在主库回填时重设有效期，以便漏掉下架消息后仍能重新核对。如果不能接受异步延迟，敏感读取直接查主库；能不能下单始终由权威库存决定。
 
@@ -150,3 +150,10 @@ sh labs/mysql-redis-stock-view/verify.sh --warehouse-retention
 单仓每个 SKU 一条整数余额时，在 StockWatcher.poll 切换缓存前拒绝重复余额和非整数。异常时显示不可用并告警。缺行显示未找到，零库存显示售罄。分仓或批次明细先按业务范围汇总，不能任选首行。可控写端优先约束唯一键与数量类型，读端检查用于防止历史库或外部快照结构漂移。
 
 [读取逻辑](../../labs/sqlite-inventory-cache-data-version/verify.py) · [切库回归](../../labs/sqlite-inventory-cache-data-version/verify_replace.py) · [接入与 SQLite 3.50.4 实测](../../labs/sqlite-inventory-cache-data-version/README.md#stock-row)
+
+<a id="lucene-stock"></a>
+## 搜索服务重开索引后，旧库存消息让已下架商品重新出现怎么办？
+
+本机 Lucene 串行写入时，用[带版本的下架文档](../../labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/StockVersionTest.java)保留判断依据，展示查询过滤下架状态。若只是旧读者还看到之前的库存，检查[搜索器刷新与提交](../../labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/InventoryRefreshTest.java)。若读的是 Redis 缓存，改看本页主库回填路径。
+
+[操作步骤、命令与证据](../../labs/lucene-nrt-stock/README.md#delist)（2026-12-29，Lucene 9.12.3）。重开后旧消息和同版冲突均未恢复展示，更新版本才重新上架。未验多写者或消息系统联调。
