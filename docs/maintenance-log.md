@@ -9653,3 +9653,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.4.4。真实 Parquet 联调，0/3 行不符时保留原 15.20，确认零单重放后可换成 4 行 16.20。写入超限及错票回归通过。未验真实封账和多写者。
 - Skill 格式及链接、77 个场景及 2162 条用例通过。演练表头漏传与确认零单，抽查库存回填和订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 05:30（北京时间，Mac）· 超时关单前已部分归还库存
+
+- 原占用凭据无法说明剩余占用。新增[提前归还转复核](scenarios/order-unpaid-timeout.md#pg-prior-release)，同时保护补扫和补缺。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/60cf41cca65870ac29471de18f8cca4a7933477c) · [命令与输出](../labs/postgres-order-timeout-close/README.md#prior-release)
+- macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。实测等锁后提前归还提交，异常单转复核，邻单关闭，重扫及补缺后 A/B 仍为 13/23。另一笔提前释放回滚后仅归还一次。多 SKU 回归通过。未验跨库与审批裁决，依赖完整释放登记和统一锁序。
+- Skill 格式及链接、77 个场景及 2164 条用例通过。演练提前归还和补缺重试，抽查库存回填及超时未付款。未安装或调用客户端。
+- 本轮六次临时实例均退出并删除数据，清理两次下载的 JAR、解包目录与驱动。Docker 未能核查，未使用。检出待远端核实后清理。
