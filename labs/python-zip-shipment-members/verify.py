@@ -16,6 +16,15 @@ NEW = b"tracking,units\n000021,2\n000038,5\n"
 META = b'{"batch":"B-01","rows":2}'
 
 
+def unique_fields(pairs):
+    fields = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError("duplicate batch field")
+        fields[name] = value
+    return fields
+
+
 def import_batch(path):
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
@@ -29,7 +38,10 @@ def import_batch(path):
             if member.is_dir() or stat.S_ISLNK(mode) or member.file_size > 32 * 1024:
                 raise ValueError("unsupported ZIP member")
         contents = {member.filename: archive.read(member) for member in entries}
-    meta = json.loads(contents["batch.json"])
+    meta = json.loads(contents["batch.json"], object_pairs_hook=unique_fields)
+    # bool is an int subclass, and 1.0 also compares equal to 1.
+    if not isinstance(meta, dict) or type(meta.get("rows")) is not int:
+        raise ValueError("expected integer batch row count")
     rows = csv.DictReader(io.StringIO(contents["shipment.csv"].decode("utf-8")))
     if rows.fieldnames != ["tracking", "units"]:
         raise ValueError("unexpected CSV header")

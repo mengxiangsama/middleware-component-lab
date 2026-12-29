@@ -500,3 +500,5 @@
 - 盲盒列表并发查价被短超时拖累或 503 后要重试，查[Java 报价等待隔离](../../../docs/scenarios/box-list-price-view.md#java-quote)。实际下单价格核对走订单核价。
 
 - 发货待发表清理后重传，查[本地归档回执](../../../docs/scenarios/shipment-outbox-event.md#archive)。承运商是否已实际开单需按渠道查单。
+
+- 发货 ZIP 只有一份清单，但 rows 重复或为 true，查[清单行数校验](../../../docs/scenarios/shipment-export-filter.md#manifest-rows)。若报表本身少票，需另对可信运单明细。

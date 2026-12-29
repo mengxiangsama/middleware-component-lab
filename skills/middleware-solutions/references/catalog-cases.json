@@ -24075,5 +24075,33 @@
       "labs/sqlite-returning-trigger-outbox/verify_replay.py",
       "labs/sqlite-returning-trigger-outbox/verify.py"
     ]
+  },
+  {
+    "question": "发货包清单布尔行数，true 为什么能过？",
+    "index_cues": [
+      "发货包清单布尔行数"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/python-zip-shipment-members/README.md",
+      "labs/python-zip-shipment-members/verify.py",
+      "labs/python-zip-shipment-members/verify_contract.py"
+    ]
+  },
+  {
+    "question": "发货包清单重复行数字段，最后一个正确能收吗？",
+    "index_cues": [
+      "发货包清单重复行数字段"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/python-zip-shipment-members/README.md",
+      "labs/python-zip-shipment-members/verify.py",
+      "labs/python-zip-shipment-members/verify_contract.py"
+    ]
   }
 ]

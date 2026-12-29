@@ -106,7 +106,7 @@
 
 ## ZIP 里的发货表都读到了，为什么还不能发布？
 
-Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完整。先在目标目录暂存，用 ZipFile 再打开，并按独立清单核对成员清单和内容，通过才原子换版。已有 Python 链路可复用[成员核对](../../labs/python-zip-shipment-members/README.md)；需要端到端确认下载的是原成品时还应按[原对象整份核对](#pinned-download)比对可信摘要。
+Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完整。先在目标目录暂存，用 ZipFile 再打开，并按独立清单核对成员清单和内容，通过才原子换版。清单字段异常时查[行数误收](#manifest-rows)。已有 Python 链路可复用[成员核对](../../labs/python-zip-shipment-members/README.md)；需要端到端确认下载的是原成品时还应按[原对象整份核对](#pinned-download)比对可信摘要。
 
 [接入与命令](../../labs/jdk-shipment-zip-directory/README.md) · [Java 校验断言](../../labs/jdk-shipment-zip-directory/Verify.java)。2026-12-21 OpenJDK 21 Linux 实测：两张 CSV 可流式读取但 ZIP 缺中央目录，另测多交和金额更改均保留旧版；仅合格归档换到 900/400 分。无实际 HTTP、掉电或并发发布验证。
 
@@ -159,3 +159,8 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 会。即使两版都经过[整份核验](#full-download)，最后写入同一路径的也可能是旧版。若能控制读取端，按租户、业务日和报表范围隔离目录，让任务服务分配递增版本。用 [HTTPX 下载并按版发布](../../labs/httpx-report-network-budget/download.py)，所有下载结束后再选最高已发布版。需要指定版本就只认该版本成功，不能自动降级。若必须固定路径，应由单一发布者串行核对版本，示例未实现该协调服务。
 
 同版同内容重用，异内容冲突需暂停核账。失败重试沿用原清单。代价是多份文件占用空间，目录需要支持硬链接。2026-12-28 在 macOS arm64 以 HTTPX 0.28.1 [回环实测](../../labs/httpx-report-network-budget/verify_versions.py)，第 9 版晚于第 10 版完成仍选中运费 920 分，冲突和损坏响应未覆盖成品。[命令、输出及边界](../../labs/httpx-report-network-budget/README.md#versions)。未验跨机或对象存储。
+
+<a id="manifest-rows"></a>
+### 发货 ZIP 的清单行数能重复或写成 true 吗？
+
+按整数契约接收时，两种都拒收。ZIP 成员唯一仍可能有同名 JSON 字段。在入库前用 [Python 导入函数](../../labs/python-zip-shipment-members/verify.py) 查重、检查整数类型并逐票核对，要求上游更正后重传。要证明文件来自指定来源，还需独立的可信凭据。2026-12-29，CPython 3.13.7 本地 ZIP [回归](../../labs/python-zip-shipment-members/verify_contract.py) 验证拒收后更正得到 000021 共 2 件，见[命令与输出](../../labs/python-zip-shipment-members/README.md#manifest-rows)。未验证数据库并发防重。
