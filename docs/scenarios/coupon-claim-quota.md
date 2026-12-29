@@ -32,7 +32,7 @@
 <a id="approved-members"></a>
 ## 回流券名单人数正确却换了会员，怎样避免错发？
 
-审批方已独立冻结同一租户、活动和批次的最终候选时，在圈人任务启用 `--approved`。先核对每个会员号和总人数，完全一致才输出。少人、多出会员或同数换人时整批暂停，核查来源后重跑。若只有单库实时规则，可直接按 SQL 筛选，不必为此复制一份清单。两种路径都要在[实际发券时复核当前授权](#targeted-audience)。
+若人数和会员号都没变却要核查排除依据，查[全量资格明细](#frozen-flags)。审批方已独立冻结同一租户、活动和批次的最终候选时，在圈人任务启用 `--approved`。先核对每个会员号和总人数，完全一致才输出。少人、多出会员或同数换人时整批暂停，核查来源后重跑。若只有单库实时规则，可直接按 SQL 筛选，不必为此复制一份清单。两种路径都要在[实际发券时复核当前授权](#targeted-audience)。
 
 [Java 入口](../../labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java) · [测试](../../labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java) · [命令与证据](../../labs/roaring-bitmap-coupon-audience/README.md#approved-members)。2026-12-25，RoaringBitmap 1.6.29，OpenJDK 25 实测，同数换人时标准输出为空，修正后两名候选按无符号编号输出。未联调审批系统或数据库发券。
 
@@ -164,3 +164,10 @@
 不要把 Lua 原子执行理解为脚本报错会回滚。先扣两份再写回执时，旧格式的回执键可能导致第二步报错；同号重试仍然找不到回执，会再次扣减。Redis 做短期预留时，一代活动的余量和请求回执可放进同一个 Hash，完成格式、旧回执、余量检查后，只用一次多字段 `HSET` 一起写。发券和每人限领仍以同库事务为准。
 
 [Redis 8.2.2 实测和运行命令](../../labs/redis-coupon-single-write/README.md) · [预留脚本](../../labs/redis-coupon-single-write/reserve.lua)。错误路径余量 5→3→1，没有回执；改用单次写后同号重放仍是 3，且只留一条回执。这是进程存续期间的合成预留测试，不保证宕机持久。
+
+<a id="frozen-flags"></a>
+## 定向发券排除原因被改，为什么候选名单仍相同？
+
+已经因退款被排除的人即使撤回同意，仍不会出现在候选中。要复核审批依据，在输出前用 [RoaringBitmap 对照全量冻结行](../../labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java)，再核对最终批准号。发生变化时停止发布，合法变更须重新审批。不能用旧快照替代[发券时的授权核对](#targeted-audience)。
+
+[运行命令与结果](../../labs/roaring-bitmap-coupon-audience/README.md#frozen) · [断言](../../labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)。2026-12-29，RoaringBitmap 1.6.29，实测只验批准号会输出 12，增加明细检查后拒绝整批。未连接真实审批和发券服务。

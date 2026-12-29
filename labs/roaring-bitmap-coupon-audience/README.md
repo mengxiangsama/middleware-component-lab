@@ -1,6 +1,6 @@
 # RoaringBitmap 计算优惠券活动的发放人群
 
-回访用户活动只给符合条件且已同意接收活动的会员发券。退款用户、测试账号和人工排除名单需要剔除。将各来源的用户编号放入 Java RoaringBitmap，可以批量计算交集和差集，得到该时点的候选名单和人数。真正发券前，按[回流资格复核](#targeted-audience)处理名单导出后的变化。
+回访用户活动只给符合条件且已同意接收活动的会员发券。退款用户、测试账号和人工排除名单需要剔除。将各来源的用户编号放入 Java RoaringBitmap，可以批量计算交集和差集，得到该时点的候选名单和人数。需核对被排除会员的资格变化时，查[冻结明细](#frozen)。真正发券前，按[回流资格复核](#targeted-audience)处理名单导出后的变化。
 
 | 输入或组件 | 在项目中的分工 |
 | --- | --- |
@@ -97,3 +97,45 @@ same count, wrong member: rejected before output
 用 javac --release 17 和 JUnit Platform Console 1.12.2 两次运行本模块全部 4 个测试通过。[核对断言](src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)覆盖漏行、多行、同数换人、批准号重复或格式错误、双方为空和换序重跑。未验证两份输入同时出错、资格标志变化但候选不变、外部审批和真实发券。
 
 [上游说明](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/README.md) · [上游测试](https://github.com/RoaringBitmap/RoaringBitmap/blob/1.6.29/roaringbitmap/src/test/java/org/roaringbitmap/longlong/TestRoaring64NavigableMap.java)
+
+<a id="frozen"></a>
+## 回流券名单未变，怎样发现排除原因或同意状态变了？
+
+会员 4294967308 因退款被排除，后来同意标志从 1 变 0。两次名单都只有会员 12，仅核对批准号无法发现差异。需要复现审批依据时，在[圈人程序](src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java)中同时传入 `--approved` 和 `--frozen`。只关心最终人员集合时，原来的 `--approved` 即可。
+
+1. 由上游独立冻结同租户、同活动、同一批次的全量资格明细及最终批准号。明细无表头，按制表符分隔会员号、回流、同意、退款、测试、屏蔽。输入快照采用相同格式，批准文件每行一个会员号。
+2. 六个位图分别记录会员存在性和五个标志。先按会员核对，重复、缺失、多出或标志改变均阻断输出，再复用批准号核对。全零会员也要保留。额外内存随冻结明细增长，大名单先测容量。
+3. 失败暂停该批次。若合法撤回造成差异，应保留撤回并重新审批，绝不能拿旧同意值覆盖当前授权。仅文件传输出错时可修复并重跑。示例用原文件作一致性对照，不代表恢复了授权。生产要固定不可变输入，输出写临时文件，成功后才发布。发券时另行检查当前资格和幂等键。
+
+2026-12-29，macOS 26.5 arm64、OpenJDK 17.0.16、RoaringBitmap 1.6.29。仓库根执行，依赖未缓存时去掉 `-o`，自定义 Maven 本地库时同步调整 jar 路径。
+
+```sh
+./mvnw -o -B -ntp -f labs/roaring-bitmap-coupon-audience/pom.xml clean verify
+(
+  set -eu
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  lab=labs/roaring-bitmap-coupon-audience
+  jar="$HOME/.m2/repository/org/roaringbitmap/RoaringBitmap/1.6.29/RoaringBitmap-1.6.29.jar"
+  select_members() {
+    java -cp "$lab/target/classes:$jar" io.github.middlewarelab.roaringaudience.ReturnAudience --approved "$tmp/approved" "$@"
+  }
+  printf '12\n' > "$tmp/approved"
+  printf '12\t1\t1\t0\t0\t0\n4294967308\t1\t1\t1\t0\t0\n' > "$tmp/frozen"
+  printf '12\t1\t1\t0\t0\t0\n4294967308\t1\t0\t1\t0\t0\n' > "$tmp/changed"
+  select_members < "$tmp/changed"
+  if select_members --frozen "$tmp/frozen" < "$tmp/changed" > "$tmp/out" 2>"$tmp/err"; then exit 1; fi
+  grep -q 'qualification changed at column 3' "$tmp/err"
+  test ! -s "$tmp/out"
+  echo 'consent changed: rejected before output'
+  select_members --frozen "$tmp/frozen" < "$tmp/frozen"
+)
+```
+
+```text
+12
+consent changed: rejected before output
+12
+```
+
+[模块测试](src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java)两轮各 5 项通过，覆盖同意变化、退款换测试排除、全零行漏传、重复、多行、批准号不符及换序重跑。未验证上游冻结可信性、两份文件同时出错或真实发券。

@@ -74,6 +74,41 @@ class ReturnAudienceTest {
         assertTrue(ids.isEmpty());
     }
 
+    @Test
+    void unchangedCandidatesCanHideChangedQualifications() throws IOException {
+        String eligible = "12\t1\t1\t0\t0\t0\n";
+        String excluded = "4294967308\t1\t1\t1\t0\t0\n";
+        String zero = "18446744073709551615\t0\t0\t0\t0\t0\n";
+        String frozen = eligible + excluded + zero;
+        var ids = new ArrayList<String>();
+        for (String other : List.of("4294967308\t1\t0\t1\t0\t0\n",
+                "4294967308\t1\t1\t0\t1\t0\n", "4294967308\t0\t1\t1\t0\t1\n")) {
+            String changed = eligible + other + zero;
+            ReturnAudience.select(reader(changed), reader("12\n"), ids::add);
+            assertEquals(List.of("12"), ids);
+            ids.clear();
+            var failure = assertThrows(IllegalArgumentException.class, () ->
+                    ReturnAudience.select(reader(changed), reader("12\n"), reader(frozen), ids::add));
+            assertTrue(failure.getMessage().startsWith("qualification changed"));
+            assertTrue(ids.isEmpty());
+        }
+        for (String invalid : List.of(eligible + excluded, frozen + zero, frozen + "99\t0\t0\t0\t0\t0\n")) {
+            assertThrows(IllegalArgumentException.class, () ->
+                    ReturnAudience.select(reader(invalid), reader("12\n"), reader(frozen), ids::add));
+            assertThrows(IllegalArgumentException.class, () ->
+                    ReturnAudience.select(reader(frozen), reader("12\n"), reader(invalid), ids::add));
+            assertTrue(ids.isEmpty());
+        }
+        assertThrows(IllegalArgumentException.class, () ->
+                ReturnAudience.select(reader(frozen), reader("13\n"), reader(frozen), ids::add));
+        assertTrue(ids.isEmpty());
+        for (String valid : List.of(zero + eligible + excluded, frozen)) {
+            ReturnAudience.select(reader(valid), reader("12\n"), reader(frozen), ids::add);
+            assertEquals(List.of("12"), ids);
+            ids.clear();
+        }
+    }
+
     private static BufferedReader reader(String value) {
         return new BufferedReader(new StringReader(value));
     }

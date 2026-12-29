@@ -490,3 +490,5 @@
 - 商品页库存查询反复重连，先区分[多地址换序](../../../docs/scenarios/inventory-read-availability.md#dns-membership)与旧节点被摘除。库存写回顺序错误另查库存回填。
 
 - 搜索结果中已下架商品重新出现，查[库存索引版本与刷新](../../../docs/scenarios/stock-display-out-of-order.md#lucene-stock)。按价格翻页重复则查商品搜索快照。
+
+- 回流券候选没换人但排除原因变化，检查[冻结资格明细](../../../docs/scenarios/coupon-claim-quota.md#frozen-flags)。实际发券前的撤回复核另查同页当前资格。

@@ -23929,5 +23929,33 @@
       "labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/InventoryRefreshTest.java",
       "labs/lucene-nrt-stock/src/test/java/io/github/middlewarelab/lucene/StockVersionTest.java"
     ]
+  },
+  {
+    "question": "回流券名单没变但资格标志变了，怎样查出撤回同意？",
+    "index_cues": [
+      "回流券名单没变但资格标志变了"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/roaring-bitmap-coupon-audience/README.md",
+      "labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java",
+      "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java"
+    ]
+  },
+  {
+    "question": "定向发券排除原因被改，导出前怎么拦住？",
+    "index_cues": [
+      "定向发券排除原因被改"
+    ],
+    "scenarios": [
+      "coupon-claim-quota"
+    ],
+    "evidence": [
+      "labs/roaring-bitmap-coupon-audience/README.md",
+      "labs/roaring-bitmap-coupon-audience/src/main/java/io/github/middlewarelab/roaringaudience/ReturnAudience.java",
+      "labs/roaring-bitmap-coupon-audience/src/test/java/io/github/middlewarelab/roaringaudience/ReturnAudienceTest.java"
+    ]
   }
 ]
