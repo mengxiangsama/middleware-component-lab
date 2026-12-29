@@ -9512,3 +9512,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两轮本地 Parquet 与文件库验证，单边重放、等额换单和漏单回滚。同一读事务保持 700 与 300 分，新事务看到 0 与 1000 分。重开后 001 仍一笔。分区、单日重导和零单回归通过。未验多写者和上游审批。
 - Skill 格式与链接通过，77 个场景和 2122 条标注用例通过。演练跨日迁单和防重复计数，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 08:00（北京时间，Mac）· 券包换号后旧回调隔离
+
+- 取消在途请求无法阻止旧页面稍后又刷新或清屏。新增[按登录隔离操作](scenarios/coupon-wallet-expiry.md#login-switch)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/86c1c8c5db37839845caf42f7b51509b82cef471) · [命令和输出](../labs/mysql-coupon-wallet-expiry/README.md#login-switch)
+- macOS 26.5 arm64、Node.js 22.16.0、@vue/reactivity 3.5.22。两轮回环 HTTP 与 Vue 响应式测试，旧连接关闭，新页仅 201、202，重登后旧退出不影响 301。暂停、取消和大编号回归通过。服务端预设响应，未验真实身份、MySQL 或移动端。
+- Skill 格式与链接通过，77 个场景和 2124 条标注用例通过。演练券包退出清空与换号旧券回显，抽查库存回填及订单超时。未安装或调用客户端。
+- 回环服务与测试进程已退出，临时依赖和本轮缓存已清理。Docker 未能核查，未使用。检出待远端核实后清理。
