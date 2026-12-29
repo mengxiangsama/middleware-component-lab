@@ -342,7 +342,7 @@ two ranges one path: one winner, same-range retry stable, no temporary file
 | 单批范围已有独立保证，只查业务字段 | [原在线清单](#reward-manifest)或 [V1 归档](#reward-archive)可复用。V1 的批号来自调用者提供的清单，没有保留每条消息的批次声明。 |
 | 单批区间需要逐条核实，原文仍在 | 选 `requireBatch.auditManifest`。先检查整段发布声明，再用同一个 SQLite 只读快照核账。 |
 | 原流可能先于核账被清理 | 预先选定 V2，封存每条声明，另库登记回执。之后可离线核对。不能用清单批号给旧文件补填来源。 |
-| 多批次合法交错，或没有可信首尾序号 | 当前例子无法证明单批完整性。需另取可信的逐条发布明细核对，不能任意过滤外批或缩小范围。 |
+| 多批次合法交错 | 有可信首尾序号和独立发布明细时，使用[交错批次核对](#interleaved)。缺证据时不能任意过滤外批或缩小范围。 |
 
 ### 发布、核账与恢复
 
@@ -435,3 +435,34 @@ removed original: verification blocked, awards=1 balance=100 SQLite 3.51.1
 ```
 
 [服务端去重](https://github.com/nats-io/nats-server/blob/v2.12.2/server/stream.go) · [消息头定义](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/message.go) · [按序号取消息](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go)
+
+<a id="interleaved"></a>
+## 两批积分交错发布，总数对了，怎么查出本批漏发的订单？
+
+本批应发 A、C、D，流中却是本批 A、外批 B、本批 C。即使 B 和 D 都是 50 分，条数与合计也不能证明 D 发过。只有一笔回执时用[原文核对](#publication-receipt)。区间确实由一批独占时继续用[单批检查](#reward-batch)。以下方案要求各批订单和事件互不重叠，且能独立证明整个区间的归属。
+
+在封账后的核对任务中调用 [auditInterleaved](interleaved.go)，沿用[支付方清单与账本比较](manifest.go)。传入支付方只读库、积分只读库、JetStream 客户端、目标清单描述和发布方封存的明细：
+
+```go
+report, err := auditInterleaved(ctx, payments, reader, js, manifest, releases)
+```
+
+1. 支付方冻结应奖名单和数量。发布方提供可信建流时间、连续首尾序号及每个存储序号对应的批号、批内发布号、冻结奖励。重试返回相同序号时仍是一项。导入 map 之前先拒绝重复序号，不能从待核消息反推清单。
+2. 沿用[区间读取](audit.go)一次读取全部原文，最多 100 条、正文合计 8 MiB。核对每条批号、消息号和序列化字节，包括其他批次。缺失、错配或跨批共用订单或事件都不出报告。合法时仅把目标批次交给账本比较，保留原序号。
+3. 检查 Orders 的 Publication 和 Ledger，并检查 Unexpected。未在区间找到和未入账分开处理。只读重查不会消费或补发。遇到冲突查冻结记录和原文，账本尚未入账时查在途与隔离记录，不按数量差直接补分。每次重查使用新的账本快照。
+
+仓库根执行[联调用例](interleaved_test.go)，需 Go 1.24、CGO 和 C 编译器。测试使用本机回环 JetStream、临时 SQLite 支付清单和积分库。
+
+```sh
+go -C labs/nats-jetstream-sqlite test -mod=readonly -count=1 -v -run '^TestInterleavedRewards$' ./...
+```
+
+2026-12-30，macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。旧独占模式拒绝混批。新模式识别序号 1、3，发现 D 漏发，外批明细缺失、错批、错号、错正文均拒绝。消费三条后重查两次，本批会员仍为 125 分。外批随后发布 D 原文，扩展核对范围后触发归属冲突，第四条仍待消费。
+
+```text
+before: A=1 C=3 D=NOT_IN_RANGE pending=3 awards=0
+after: A+C=125 D=NO_POSTING global awards=3
+foreign D rejected, pending=1
+```
+
+发布明细由测试独立构造，未验证真实封账、在线并发换代、跨流或离线归档。参考 [GetMsg 用例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go) 与 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)。

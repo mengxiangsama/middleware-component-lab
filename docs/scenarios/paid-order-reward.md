@@ -90,7 +90,7 @@
 
 **先查原序号上的批号。** 只有单笔回执时先[核对发布号和正文](#publication-receipt)。 上批已给 A 加了 100 分。本批用相同发布号重发同一笔奖励，JetStream 返回旧序号。原文的事件、订单、会员和积分全对，当前账本也能匹配，但无法据此确认本批有过新发布。
 
-- 只问一单是否已入账，查[奖励流水](../../labs/nats-jetstream-sqlite/reward.go)。有可信的单批独占区间，只核对业务字段，可沿用[应奖清单](#reward-manifest)。必须核实每条发布的批号时，用[带批号的发布与校验](../../labs/nats-jetstream-sqlite/batch.go)，代价是约束发布头和批次范围。多批合法交错不能套用。
+- 只问一单是否已入账，查[奖励流水](../../labs/nats-jetstream-sqlite/reward.go)。有可信的单批独占区间，只核对业务字段，可沿用[应奖清单](#reward-manifest)。必须核实每条发布的批号时，用[带批号的发布与校验](../../labs/nats-jetstream-sqlite/batch.go)，代价是约束发布头和批次范围。多批合法交错时查[独立发布明细](#interleaved)。
 - 发布端把批号和批内发布号组合去重，重试保持不变。核账端从完整区间读回每条 `Reward-Batch`，缺失、重复或混批就停止。要跨保留期复核，用 [V2 归档与独立回执](../../labs/nats-jetstream-sqlite/archive.go)逐条保留批号，旧 V1 无法补证。先查支付底单和原回执，不能靠缩小范围、自动补发或冲正消除差异。
 - [命令与实测](../../labs/nats-jetstream-sqlite/README.md#reward-batch) · [混批、重试和删流断言](../../labs/nats-jetstream-sqlite/batch_test.go)。2026-12-22，macOS arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、SQLite 3.51.1。混合区间被拒绝，另行纠正并重放后仍只有 100 分。删除临时流后仍能区分本批未见与已发未入账。只验证发布者声明，未验证其身份、真实封账或跨机恢复。
 
@@ -112,3 +112,8 @@
 ## 订单积分同号重发改了分值，怎样判断实际发出哪一版？
 
 用[单笔发布回执核对](../../labs/nats-jetstream-sqlite/batch.go)比对可信建流时间、原序号、批号、发布号和冻结正文。冲突或原文缺失先暂停确认，查账本和发布记录，不自动补发。整批完整性另查[应奖清单](#reward-manifest)。2026-12-30 NATS Server 2.12.2 与 SQLite 3.51.1 [本机联调](../../labs/nats-jetstream-sqlite/batch_test.go)，改发 900 分仍指向 100 分原文，消费后余额 100。见[命令和证据](../../labs/nats-jetstream-sqlite/README.md#publication-receipt)。未验跨集群恢复。
+
+<a id="interleaved"></a>
+## 订单积分多批交错发布，怎么发现漏发？
+
+有可信连续范围和独立逐条发布记录时，用[交错核账](../../labs/nats-jetstream-sqlite/interleaved.go)先核对全部序号，再取本批对照支付方应奖清单和积分账本。其他批次占用本批订单或事件时先停报复核。缺少封账证据不能靠过滤批号推断漏发。2026-12-30 NATS Server 2.12.2 与 SQLite 3.51.1 [实测](../../labs/nats-jetstream-sqlite/interleaved_test.go)，总条数和总积分一致仍查出 D 未发，重查没有补发。见[接入和输出](../../labs/nats-jetstream-sqlite/README.md#interleaved)。未验真实封账服务。

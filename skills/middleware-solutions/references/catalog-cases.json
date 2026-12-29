@@ -24327,5 +24327,33 @@
       "labs/nats-jetstream-sqlite/batch.go",
       "labs/nats-jetstream-sqlite/batch_test.go"
     ]
+  },
+  {
+    "question": "订单积分多批交错发布，总额正确还会漏单吗？",
+    "index_cues": [
+      "订单积分多批交错发布"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/interleaved.go",
+      "labs/nats-jetstream-sqlite/interleaved_test.go"
+    ]
+  },
+  {
+    "question": "积分外批消息掩盖漏发，如何查清单归属？",
+    "index_cues": [
+      "积分外批消息掩盖漏发"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/interleaved.go",
+      "labs/nats-jetstream-sqlite/interleaved_test.go"
+    ]
   }
 ]
