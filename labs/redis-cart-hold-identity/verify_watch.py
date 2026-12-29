@@ -22,6 +22,50 @@ def rejected(pipe):
     raise AssertionError("watched write unexpectedly committed")
 
 
+def reply_loss(config, observer):
+    """Cut the real client connection around its packed MULTI/SET/EXEC."""
+    key = "lab:cart:9:disconnect"
+    for fault, stored, replay in [
+        ("before", "R|1|1", "UPDATED"),
+        ("after", "R|5|2", "STALE"),
+        ("race", "R|7|2", "STALE"),
+    ]:
+        observer.set(key, "R|1|1", px=30_000)
+        deadline = observer.execute_command("PEXPIRETIME", key)
+
+        class FaultConnection(redis.Connection):
+            def send_packed_command(self, commands, **kwargs):
+                packet = list(commands) if not isinstance(commands, bytes) else [commands]
+                if b"$4\r\nEXEC\r\n" not in b"".join(packet):
+                    return super().send_packed_command(packet, **kwargs)
+                if fault == "race":
+                    assert apply(observer, key, ("R", 1), 7) == "UPDATED"
+                    return super().send_packed_command(packet, **kwargs)
+                if fault == "after":
+                    super().send_packed_command(packet, **kwargs)
+                    end = time.monotonic() + 2
+                    while observer.get(key) != stored:
+                        if time.monotonic() >= end:
+                            raise AssertionError("no committed edit observed")
+                        time.sleep(.005)
+                # Drop the socket before the pipeline reads any response.
+                self.disconnect()
+                raise ConnectionError("injected disconnect")
+
+        pool = redis.ConnectionPool(connection_class=FaultConnection, **config)
+        try:
+            with redis.Redis(connection_pool=pool) as client:
+                result = apply(client, key, ("R", 1), 5)
+        finally:
+            pool.disconnect()
+        assert observer.get(key) == stored
+        assert apply(observer, key, ("R", 1), 5) == replay
+        assert observer.get(key) == ("R|5|2" if fault == "before" else stored)
+        assert observer.execute_command("PEXPIRETIME", key) == deadline
+        print(f"{fault}: {result}, observed {stored}, replay {replay}, deadline unchanged")
+        assert result == ("CONFLICT" if fault == "race" else "UNKNOWN")
+
+
 def exercise(a, b):
     key = "lab:cart:9:guard"
     a.set(key, "R|1|1", px=30_000)
@@ -133,6 +177,7 @@ def main(binary):
                         raise RuntimeError("unexpected Redis process or version")
                     print(f"Redis {server['redis_version']} redis-py {redis.__version__}")
                     exercise(a, b)
+                    reply_loss(config, b)
             except BaseException:
                 log.seek(0)
                 print(log.read()[-2500:], file=sys.stderr)

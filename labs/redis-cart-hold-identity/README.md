@@ -122,3 +122,30 @@ PASS same SKU conflicts and stale replays rejected; replacing a hold kept its ne
 ```
 
 未验证版本到顶后的真实审批或主从切换。本次没有重跑 7.4.12。[SET 参数](https://raw.githubusercontent.com/redis/redis/7.4.2/src/commands/set.json) · [版本定义](https://raw.githubusercontent.com/redis/redis/7.4.2/src/version.h)
+
+<a id="watch-unknown"></a>
+## 购物车改量断线后，能告诉用户“修改冲突，没改成功”吗？
+
+不能仅凭 WatchError 下结论。redis-py 5.2.1 在连接中断和 EXEC 因被监视键变化而取消时都可能抛出该异常。旧版把两种断线都报成 CONFLICT，包括已从 1 件改成 5 件的情况。
+
+独立 SKU 键的改量接口调用 [apply](watch_edit.py)。仅将该客户端版本的空 EXEC 返回对应的 `Watched variable changed.` 判为 CONFLICT。连接、超时及未识别的 WatchError 返回 UNKNOWN。异常文案依赖版本，升级时重跑下面的对照。不要用客户端的无条件重试包装整个改量流程。
+
+- UNKNOWN 时从权威节点重读，允许重试时只有限次提交原预留 ID、原版本、原目标数量。已变版或换号则停止，展示当前值，交用户确认。当前值相同也不能证明哪个请求生效。
+- CONFLICT 时本次事务取消，重新加载后再决定是否发起新操作。要证明原操作是否成功，需要与写入一同持久化的请求回执。
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.2、redis-py 5.2.1。在隔离 Python 环境准备依赖，把 REDIS_SERVER 指向本地 7.4.2 可执行文件，仓库根运行：
+
+```sh
+python3 -m pip install redis==5.2.1
+python3 -B labs/redis-cart-hold-identity/verify_watch.py "$REDIS_SERVER"
+```
+
+[回环测试](verify_watch.py)两次结果一致：
+
+```text
+before: UNKNOWN, observed R|1|1, replay UPDATED, deadline unchanged
+after: UNKNOWN, observed R|5|2, replay STALE, deadline unchanged
+race: CONFLICT, observed R|7|2, replay STALE, deadline unchanged
+```
+
+测试客户端在发送事务前，或另一连接确认提交后且本端读取回包前，主动断开套接字并注入连接异常。竞争组由另一客户端先改到 7 件。Redis 执行、读回和绝对期限核对均为实测，未模拟公网丢包、主从切换或库存扣减。参见 [Redis 事务](https://redis.io/docs/latest/develop/using-commands/transactions/) 与 [redis-py 5.2.1 实现](https://github.com/redis/redis-py/blob/v5.2.1/redis/client.py)。

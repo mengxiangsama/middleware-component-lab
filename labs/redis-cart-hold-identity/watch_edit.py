@@ -1,7 +1,7 @@
 """Optimistic edit for a dedicated, expiring Redis key per cart SKU."""
 import re
 
-from redis.exceptions import WatchError
+from redis.exceptions import ConnectionError, TimeoutError, WatchError
 
 
 MAX_REVISION = 2147483647
@@ -47,5 +47,11 @@ def apply(client, key, expected, qty):
             if state is not None:
                 return state
             return "UPDATED" if pipe.execute() == [True] else "MISSING"
-    except WatchError:
-        return "CONFLICT"
+    except WatchError as exc:
+        # redis-py 5.2.1 also wraps transport failures in WatchError.
+        # Recognize only the null EXEC reply. Unknown variants stay uncertain.
+        if exc.args == ("Watched variable changed.",):
+            return "CONFLICT"
+        return "UNKNOWN"
+    except (ConnectionError, TimeoutError):
+        return "UNKNOWN"

@@ -24131,5 +24131,33 @@
       "labs/duckdb-distinct-buyer-rollup/timed_report.py",
       "labs/duckdb-distinct-buyer-rollup/verify_times.py"
     ]
+  },
+  {
+    "question": "购物车改量回包丢失，代表没改成功吗？",
+    "index_cues": [
+      "购物车改量回包丢失"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/watch_edit.py",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
+  },
+  {
+    "question": "购物车改量断线后重试，会覆盖另一端的新数量吗？",
+    "index_cues": [
+      "购物车改量断线后重试"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/watch_edit.py",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
   }
 ]

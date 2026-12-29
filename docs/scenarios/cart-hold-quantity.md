@@ -144,3 +144,8 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 在请求转换前保留原始类型，Python 中 True 和 1 比较相等。每 SKU 独立键的 [WATCH 编辑](../../labs/redis-cart-hold-identity/watch_edit.py)只接受范围内的整数版本，先校验再比较。Hash 方案在调用端也要先校验再转字符串。两者达到上限都停止改量，避免绕回旧版使迟到请求生效。
 
 [运行及证据](../../labs/redis-cart-hold-identity/README.md#revision-limit) · [双路径断言](../../labs/redis-cart-hold-identity/verify_watch.py)。2026-12-26 单机 Redis 7.4.2 实测，未验实际库存冻结，涉及扣库存时看[同库回执](#stock-receipt)。
+
+<a id="watch-unknown"></a>
+### 购物车改量回包丢失，还能重试吗？
+
+独立 SKU 键的 [WATCH 改量](../../labs/redis-cart-hold-identity/watch_edit.py) 返回 UNKNOWN 时先读当前预留。允许重试时保留原 ID、版本和目标数量，禁止自动跟进新版覆盖别人的修改。需证明下单占用结果时走[库存回执](#stock-receipt)。2026-12-30 Redis 7.4.2、redis-py 5.2.1 [断线与并发对照](../../labs/redis-cart-hold-identity/verify_watch.py)实测提交后断线读回 5 件，旧版重试被拒，期限未延长。见[运行与证据](../../labs/redis-cart-hold-identity/README.md#watch-unknown)。限单机回环客户端注入故障，未验故障转移。

@@ -504,3 +504,5 @@
 - 发货 ZIP 只有一份清单，但 rows 重复或为 true，查[清单行数校验](../../../docs/scenarios/shipment-export-filter.md#manifest-rows)。若报表本身少票，需另对可信运单明细。
 
 - 退款在截止日前成功、次日入账影响七日净买家，查[事后核对](../../../docs/scenarios/daily-sales-day-boundary.md#cutoff-audit)。办理退款本身另查退款流程。
+
+- 购物车改量后断线或未收到回包，先查[改量结果未知](../../../docs/scenarios/cart-hold-quantity.md#watch-unknown)。下单库存占用另核对权威回执。
