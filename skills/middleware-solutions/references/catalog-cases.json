@@ -24271,5 +24271,33 @@
       "labs/arrow-csv-settlement-parquet/verify.py",
       "labs/arrow-csv-settlement-parquet/verify.sh"
     ]
+  },
+  {
+    "question": "订单关单前已部分释放库存，还能整单恢复吗？",
+    "index_cues": [
+      "订单关单前已部分释放库存"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py"
+    ]
+  },
+  {
+    "question": "超时关单重复归还库存，如何阻断补缺重试？",
+    "index_cues": [
+      "超时关单重复归还库存"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py"
+    ]
   }
 ]

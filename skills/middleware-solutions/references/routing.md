@@ -514,3 +514,5 @@
 - 库存快照的数字或布尔货号误匹配同名文本，查[文本货号校验](../../../docs/scenarios/stock-display-out-of-order.md#text-sku)。合法快照乱序仍需核对版本。
 
 - 供应商运单对账 CSV 只剩表头，查[独立行数与零单发布](../../../docs/scenarios/shipment-export-filter.md#settlement-count)。订单销售日报另按支付渠道封账。
+
+- 未付款订单关单前已经归还部分库存，查[关单转复核](../../../docs/scenarios/order-unpaid-timeout.md#pg-prior-release)。仅缺预留行时还要确认是否仍全量占用。

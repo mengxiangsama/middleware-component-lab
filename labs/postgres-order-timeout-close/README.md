@@ -251,3 +251,29 @@ temp_removed=True
 对照在安装触发器前运行，强制回滚到 A/B 为 10/20。七单分别为错量、多行、缺行、错量兼缺行、无凭据、凭据缺行和行号错配。下一页正常拆行单归还 3/1。七单中只有纯缺行单可补，第一次等 B 超时后仍缺第二行，再次修复与扫描竞争只归还 2/3。另一笔缺行单第一次修复同样超时，重试时等到了付款提交，此后再次扫描也不补不还。还差一微秒到期的订单保持待付。最后一组在等锁时把 B 改成 A，错单仍待付，同页正常单归还 B 一件。
 
 [锁后重查](https://www.postgresql.org/docs/17/transaction-iso.html) · [逐条语句的可见性](https://www.postgresql.org/docs/17/xfunc-volatility.html) · [集合差](https://www.postgresql.org/docs/17/queries-union.html) · [上游 EXCEPT 示例](https://github.com/postgres/postgres/blob/REL_17_8/src/test/regress/sql/union.sql) · [自定义错误码](https://www.postgresql.org/docs/17/plpgsql-errors-and-messages.html)
+
+<a id="prior-release"></a>
+## 订单仍待付，仓库已归还一件，到期还能整单恢复库存吗？
+
+先暂停该单自动关单。原始凭据只能证明最初占用了多少。若同库另有部分释放路径，在[占用凭据方案](#hold-receipt)上登记已释放记录。只要有一笔已提交，整单转复核，不用原件数或推算的差额更新库存。能保证只在整单关闭时释放的系统，可保留原来的整单方案。
+
+1. 新建隔离库按上节安装 [multi_schema.sql](multi_schema.sql) 和 [receipt.sql](receipt.sql)。历史库先停受影响的扫描与修复，核对并补齐历史释放凭据后再启用。空表无法发现未登记的归还，证据不全的订单应单独冻结。
+2. 所有释放入口在 READ COMMITTED 下先锁定仍待付的订单行，未命中就退出。按稳定释放号写 prior_release 并在同一事务更新库存，失败整笔回滚。重放先查释放号并核对原内容，不重复加库存。表只记录已释放事实，释放资格和可退数量由上游核准，禁止随意删改记录。
+3. 关单触发器拿到订单锁后检查释放记录。发现记录抛 P7501，扫描器回滚本单并加入 review，继续处理邻单。补缺调用也要回滚。复核按订单号查 prior_release、hold_receipt 和实际库存流水，确认剩余占用与付款状态后再走审批。示例未实现付款侧冻结、人工裁决或差额释放。
+
+在仓库根用上节依赖运行 [竞争测试](verify_receipt.py)：
+
+```sh
+sh labs/postgres-order-timeout-close/verify.sh --receipt
+sh labs/postgres-order-timeout-close/verify.sh --multi
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。新 schema 初始 A/B 为 10/20。独立连接确认关单已等锁，先提交 A 一件，正常邻单再还 2/3。异常单仍待付，删去其第二行后补缺也被回滚。另一单的提前释放回滚，随后关单仅归还一次。
+
+```text
+PASS prior A=1 committed while waiting: early review, normal CLOSED A=13 B=23
+PASS prior release: repair rolled back, rescan review, unchanged A=13 B=23
+PASS prior release rolled back: undo CLOSED once A=15 B=26
+```
+
+仅验同库单实例，未接仓储或支付系统。[读已提交](https://www.postgresql.org/docs/17/transaction-iso.html) · [触发器](https://www.postgresql.org/docs/17/plpgsql-trigger.html) · [函数快照](https://www.postgresql.org/docs/17/xfunc-volatility.html)

@@ -9,9 +9,24 @@ CREATE TABLE hold_receipt (
     PRIMARY KEY (order_id, line_no)
 );
 
+-- A trusted release writer locks the pending order first, then records
+-- the release and credits inventory in the same transaction. Never infer
+-- the remainder from this table: even one release requires reconciliation.
+CREATE TABLE prior_release (
+    release_id text PRIMARY KEY,
+    order_id text NOT NULL,
+    line_no int NOT NULL,
+    units int NOT NULL CHECK (units > 0),
+    FOREIGN KEY (order_id, line_no) REFERENCES hold_receipt
+);
+CREATE INDEX prior_release_order ON prior_release (order_id);
+
 CREATE FUNCTION check_hold_receipt()
 RETURNS trigger LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
 BEGIN
+    IF EXISTS (SELECT 1 FROM prior_release WHERE order_id = OLD.id) THEN
+        RAISE EXCEPTION 'prior release for order %', OLD.id USING ERRCODE = 'P7501';
+    END IF;
     -- Unique line numbers on both sides: equal counts plus containment
     -- give exact equality, including split lines of the same SKU.
     IF (SELECT count(*) FROM hold_receipt WHERE order_id = OLD.id) <> OLD.expected_lines

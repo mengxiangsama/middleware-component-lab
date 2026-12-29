@@ -212,7 +212,7 @@ java labs/jdk-scheduler-replace-timeout/ReplaceTimeoutCheck.java
 
 **解决什么业务问题？** 两行五件的总数没变，实际预留 A 两件、B 三件却被记成 A 四件、B 一件。另一单丢了一行，人工补缺还会和扫描或付款竞争。
 
-**建议怎么使用？** PostgreSQL 同库整单关闭，有独立且冻结的实际占用凭据时，在订单锁内按行号、SKU、件数核对。错单回滚进复核名单，扫描继续。核准只缺行且原占用仍完整时，在一个事务里补缺并调用原关单函数。超时整单回滚，付款先提交则不补不还。明细可信时用[基础多商品方案](#pg-multi-sku)可省去凭据存储和比对。缺可信凭据、可能已部分归还或[支付结果存疑](payment-notify-idempotency.md#closed-reconciliation)时先对账。
+**建议怎么使用？** PostgreSQL 同库整单关闭，有独立且冻结的实际占用凭据时，在订单锁内按行号、SKU、件数核对。错单回滚进复核名单，扫描继续。已有释放记录时先看[部分归还隔离](#pg-prior-release)。核准只缺行且原占用仍完整时，在一个事务里补缺并调用原关单函数。超时整单回滚，付款先提交则不补不还。明细可信时用[基础多商品方案](#pg-multi-sku)可省去凭据存储和比对。缺可信凭据、可能已部分归还或[支付结果存疑](payment-notify-idempotency.md#closed-reconciliation)时先对账。
 
 [核对触发器与修复函数](../../labs/postgres-order-timeout-close/receipt.sql) · [分页与复核名单](../../labs/postgres-order-timeout-close/paged_close.py) · [恢复调用与并发断言](../../labs/postgres-order-timeout-close/verify_receipt.py) · [启动脚本](../../labs/postgres-order-timeout-close/verify.sh) · [依赖、接入与结果核对](../../labs/postgres-order-timeout-close/README.md#hold-receipt)
 
@@ -279,3 +279,8 @@ MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变
 先在同一订单上递增截止版本并提交新期限，再替换本机定时器。回调携带登记时的版本。即使取消成功，仍须在数据库同时核对待支付、版本一致、当前已到期。只在更新成功时归还库存，失败则整笔回滚。补扫使用库里的当前版本。遇写锁后不再执行时查[周期任务状态](#busy-sweep)。需要跨实例调度时，比较上方持久化调度和消息方案。
 
 [Java 与 SQLite 联调](../../labs/jdk-scheduler-replace-timeout/RevisedDeadline.java) · [脚本](../../labs/jdk-scheduler-replace-timeout/verify-revision.sh) · [命令与证据](../../labs/jdk-scheduler-replace-timeout/README.md#revised-deadline)。2026-12-25，OpenJDK 25 与 SQLite 3.50.3 单机实测，延期后未关单，归还库存失败后补扫成功，重开库仍只归还一次。没有接入外部支付。
+
+<a id="pg-prior-release"></a>
+### 未付款订单已部分释放，到期补扫如何避免重复加库存？
+
+同库存在提前归还时，用[释放记录和关单触发器](../../labs/postgres-order-timeout-close/receipt.sql)保护定时扫描与人工补缺。所有释放方先锁待付订单，在同一事务登记和归还。关单发现已释放记录就回滚转复核，原占用凭据不能单独证明剩余量。2026-12-30 PostgreSQL 17.8 [并发验证](../../labs/postgres-order-timeout-close/verify_receipt.py)中，提前归还 1 件后异常单不再加库存，邻单照常关闭。见[接入、命令和输出](../../labs/postgres-order-timeout-close/README.md#prior-release)。未验证跨库、历史凭据完整性及后续裁决。

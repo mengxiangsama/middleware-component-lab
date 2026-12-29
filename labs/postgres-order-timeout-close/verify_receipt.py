@@ -146,8 +146,62 @@ def change_while_waiting(gate, worker, observer, pool):
     print("PASS wrong SKU committed while waiting: review late-edit, neighbor CLOSED A=15 B=25")
 
 
+def prior_release_race(gate, worker, observer, pool):
+    for name in ("early", "normal"):
+        add(observer, name, ORIGINAL)
+        receipt(observer, name, ORIGINAL)
+    before = stock(observer)
+    # A separate schema keeps the whole scan to these two orders.
+    with gate.transaction():
+        locked = gate.execute("SELECT id FROM orders WHERE id='early' AND status='PENDING' FOR UPDATE")
+        assert locked.fetchone() == ("early",)
+        gate.execute("INSERT INTO prior_release VALUES ('rel-1','early',1,1)")
+        gate.execute("UPDATE inventory SET available=available+1 WHERE sku='A'")
+        waiting = pool.submit(scan_page, worker, Cursor(DUE), page_size=3,
+                              lock_ms=6000, close_sql=MULTI)
+        observe_wait(observer, waiting, worker.info.backend_pid, gate.info.backend_pid)
+        assert stock(observer) == before
+    assert waiting.result(timeout=7) == Batch(("normal",), (), (), None, ("early",))
+    assert stock(observer) == {"A": 13, "B": 23}
+    assert states(observer) == {"early": "PENDING", "normal": "CLOSED"}
+    print("PASS prior A=1 committed while waiting: early review, normal CLOSED A=13 B=23")
+
+    observer.execute("DELETE FROM reservation WHERE order_id='early' AND line_no=2")
+    try:
+        restore(worker, "early")
+    except psycopg.DatabaseError as exc:
+        assert exc.sqlstate == "P7501" and "prior release" in str(exc)
+    else:
+        raise AssertionError("repair would release twice")
+    require_idle(worker)
+    assert rows(observer, "early") == [(1, "A", 2)]
+    assert scan_page(worker, Cursor(DUE), close_sql=MULTI) == Batch((), (), (), None, ("early",))
+    assert stock(observer) == {"A": 13, "B": 23}
+    print("PASS prior release: repair rolled back, rescan review, unchanged A=13 B=23")
+
+    add(observer, "undo", ORIGINAL)
+    receipt(observer, "undo", ORIGINAL)
+    with gate.transaction(force_rollback=True):
+        assert gate.execute("SELECT id FROM orders WHERE id='undo' AND status='PENDING' "
+                            "FOR UPDATE").fetchone() == ("undo",)
+        gate.execute("INSERT INTO prior_release VALUES ('rel-2','undo',1,1)")
+        gate.execute("UPDATE inventory SET available=available+1 WHERE sku='A'")
+        waiting = pool.submit(close, worker, "undo")
+        observe_wait(observer, waiting, worker.info.backend_pid, gate.info.backend_pid)
+    assert waiting.result(timeout=7) == "closed"
+    assert close(worker, "undo") == "unchanged"
+    assert stock(observer) == {"A": 15, "B": 26}
+    assert observer.execute("SELECT release_id FROM prior_release").fetchall() == [("rel-1",)]
+    print("PASS prior release rolled back: undo CLOSED once A=15 B=26")
+
+
 def check_receipt(config):
     with psycopg.connect(**config, autocommit=True) as setup:
+        setup.execute("CREATE SCHEMA released")
+        setup.execute("SET search_path TO released")
+        setup.execute((HERE / "multi_schema.sql").read_text())
+        setup.execute((HERE / "receipt.sql").read_text())
+        setup.execute("INSERT INTO inventory VALUES ('A',10),('B',20)")
         setup.execute("CREATE SCHEMA receipts")
         setup.execute("SET search_path TO receipts")
         setup.execute((HERE / "multi_schema.sql").read_text())
@@ -163,3 +217,6 @@ def check_receipt(config):
         quarantine(worker, observer)
         retry_and_race(gate, worker, replay, observer, pool)
         change_while_waiting(gate, worker, observer, pool)
+        for connection in (gate, worker, observer):
+            connection.execute("SET search_path TO released")
+        prior_release_race(gate, worker, observer, pool)
