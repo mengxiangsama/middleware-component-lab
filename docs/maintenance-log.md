@@ -9526,3 +9526,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4。两轮各 20 次竞争，更新行数为 1 和 0。相同请求取得同版，改内容或换人被拒，异号旧版仍冲突。嵌套编辑、版本和回执回归通过。未验生产库与缓存刷新。
 - Skill 格式与链接通过，77 个场景和 2126 条标注用例通过。演练配送同号并发与双击冲突，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 14:00（北京时间，Mac）· 发货 CSV 重复计件
+
+- 原多对一校验挡不住左侧重复，补上[按承运商、订单与明细号查重](scenarios/shipment-file-import.md#line-guard)和双向入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/c1233a93b0f0bcf6adf585a1cb8864fa251f647e) · [命令和输出](../labs/pandas-shipment-join-guard/README.md#line-guard)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。重放明细从 4 件变 6 件，重复头变 7 件。拒绝重放、改 SKU、改数量及空行号，保留跨订单与跨承运商同号。修正后两次均 4 件，缺头与空键回归通过。未验跨批入库。
+- Skill 格式与链接通过，77 个场景和 2128 条标注用例通过。演练重复明细和重复头，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
