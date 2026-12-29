@@ -9632,3 +9632,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、x/time v0.14.0。普通和竞态各三项及 vet 通过。真实令牌桶和回环 HTTP 核对预算不足、等待取消均未出站，下一笔仅发一次，1250 分。未接真实渠道或跨实例共享额度。
 - Skill 格式、链接与 77 个场景、2156 条用例通过。演练超时和归还预约，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程及回环服务已退出，独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 02:00（北京时间，Mac）· 盘点迟到件复核竞争
+
+- 归档后缺少未决清单，同流水多种件数可能一起销项。新增[逐条复核决定与重放](scenarios/warehouse-stocktake-reconciliation.md#review-decision)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/782468d3b8d89440a6ff93bc1021a0f7953af113) · [命令和输出](../labs/python-counter-inventory-balance/README.md#review-decision)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。六个验证脚本通过。两连接竞争仅接受一次，3 件记录仍待核。锁忙、插入失败及回包丢失后重试，最终 2 条决定，原封账东仓少 1 件。未验授权、复盘工单与调账。
+- Skill 格式、链接与 77 个场景、2158 条用例通过。演练复核冲突与审批回包丢失，抽查库存回填和订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件库和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
