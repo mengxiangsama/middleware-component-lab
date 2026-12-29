@@ -14,7 +14,7 @@ python3 -B labs/pandas-shipment-join-guard/verify.py
 
 1. 分别给 CSV 两侧的承运商、订单号、明细号等身份列声明字符串类型，禁止类型推断丢前导零。样例显式使用 `keep_default_na=False`，这样像 `NA` 一类实际编码不会被默认解释为空值；另行拒绝空串、纯空白及显式空值。
 2. 明细对订单头是多对一，用 `merge(on=["carrier", "order_ref"], how="left", validate="many_to_one", indicator=True)`。右侧同键重复就拒绝整份输入，不随机挑一行。
-3. 检查 `_merge`，有 `left_only` 就报出未匹配的来源行；全部匹配才计算数量或写入。需要拒绝重复明细时，单独按真实明细标识做校验；关联校验不会替你做业务去重。
+3. 检查 `_merge`，有 `left_only` 就报出未匹配的来源行；全部匹配才计算数量或写入。合并前先按[明细标识](#line-guard)拒绝重复行，关联校验只约束右侧唯一性。
 4. pandas 默认可以把两边空键匹配到一起，不能把它当成有效关联。示例也没有把不同承运商给出的同名字段解释成同一个业务 ID。
 
 ## 如何核对
@@ -22,3 +22,26 @@ python3 -B labs/pandas-shipment-join-guard/verify.py
 正常 CSV 得到 3 行 4 件，A/B 承运商虽然订单号相同，但各有自己的运单号。复制 A 的订单头，没加校验会得到 5 行 7 件，打开校验拒绝；遗漏 B 的头或两边键为空也拒绝。真实 pandas 在内存中解析测试 CSV，不连接供应商或业务数据库。
 
 [pandas 2.2.3 merge 文档](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.merge.html) · [pandas 官方 merge 测试](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge.py)
+
+<a id="line-guard"></a>
+## 同一批发货导出有重叠，怎样防止重复计件？
+
+假设同一承运商的同一订单内，行号唯一且不可拆分。将本批各文件按固定顺序拼接，再调用 [checked_merge](verify.py)。先拒绝空行号，用 [duplicated](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.duplicated.html) 对承运商、订单号、行号三列设置 `keep=False`，一次报告所有重复位置（拼接后的数据记录从 1 开始，不含表头，与 DataFrame 索引无关）。标识按原文比较，纯空白无效。若允许分包，要先约定包裹级标识。
+
+[复现重叠](verify_lines.py)把 A 的第一条 2 件明细又带入一次，订单头仍唯一，多对一关联也会算出 6 件。同号同内容、改 SKU 或改数量都阻断整批，核实源文件后完整重导，不能随意保留第一行。相同行号跨承运商或跨订单可以共存。
+
+2026-12-29，macOS 26.5 arm64，Python 3.13.7、pandas 2.2.3、NumPy 2.2.6，独立环境运行：
+
+```sh
+python3 -m pip install pandas==2.2.3 numpy==2.2.6
+python3 -B labs/pandas-shipment-join-guard/verify.py
+python3 -B labs/pandas-shipment-join-guard/verify_lines.py
+```
+
+```text
+pandas 2.2.3: accepted 3 lines/4 units; unchecked duplicate yields 5 lines/7 units; duplicate, unmatched, null and blank keys rejected
+unchecked lines: 6 units; replay/SKU/quantity conflicts rejected at [1, 4]
+blank refs rejected; other order accepted; corrected batch twice: 3 lines/4 units each
+```
+
+两次重算各得 4 件。这里只验证内存预检，未验证跨批并发写入。落库仍需唯一约束及事务内核对既有内容。无写入时失败无需冲销。返回[发货文件导入](../../docs/scenarios/shipment-file-import.md#line-guard)。

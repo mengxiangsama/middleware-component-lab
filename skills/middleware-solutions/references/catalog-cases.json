@@ -23759,5 +23759,33 @@
       "labs/sqlalchemy-carrier-nested-config/audit.py",
       "labs/sqlalchemy-carrier-nested-config/verify_parallel.py"
     ]
+  },
+  {
+    "question": "发货明细重复导入多算件数，两份 CSV 重叠怎么查？",
+    "index_cues": [
+      "发货明细重复导入多算件数"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/pandas-shipment-join-guard/README.md",
+      "labs/pandas-shipment-join-guard/verify.py",
+      "labs/pandas-shipment-join-guard/verify_lines.py"
+    ]
+  },
+  {
+    "question": "承运商订单头重复放大发货数量，拼表前怎么拒绝？",
+    "index_cues": [
+      "承运商订单头重复放大发货数量"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/pandas-shipment-join-guard/README.md",
+      "labs/pandas-shipment-join-guard/verify.py",
+      "labs/pandas-shipment-join-guard/verify_lines.py"
+    ]
   }
 ]

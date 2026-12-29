@@ -25,6 +25,13 @@ def checked_merge(lines, headers):
         keys = rows[KEYS]
         if keys.isna().any().any() or keys.apply(lambda col: col.str.strip().eq("")).any().any():
             raise ValueError("blank join key")
+    refs = lines["line_ref"]
+    if refs.isna().any() or refs.str.strip().eq("").any():
+        raise ValueError("blank line reference")
+    duplicates = lines.duplicated(subset=KEYS + ["line_ref"], keep=False)
+    if duplicates.any():
+        positions = [i for i, duplicate in enumerate(duplicates, 1) if duplicate]
+        raise ValueError(f"duplicate line records: {positions}")
     result = lines.merge(headers, on=KEYS, how="left",
                          validate="many_to_one", indicator=True)
     if not result["_merge"].eq("both").all():
