@@ -25,6 +25,10 @@ class Authority(BaseResolver):
                 1: [("192.0.2.10", 30), ("192.0.2.11", 10)],
                 2: [("192.0.2.20", 0)],
             }.get(n, [("192.0.2.21", 20)])
+        elif host == "multi.lab.invalid.":
+            # Zero TTL forces a fresh answer at every selection.
+            order = {1: (40, 41), 2: (41, 40), 3: (41,), 4: (40, 41)}[n]
+            answers = [(f"192.0.2.{suffix}", 0) for suffix in order]
         elif host == "live.lab.invalid.":
             answers = [("192.0.2.40" if n == 1 else "192.0.2.41", 1)]
         elif host == "retry.lab.invalid." and n > 1:
@@ -52,7 +56,7 @@ class ResolverTest(unittest.TestCase):
             server.server.server_close()
             self.assertFalse(server.thread.is_alive())
         expected = {"stock.lab.invalid.": 3, "missing.lab.invalid.": 1,
-                    "retry.lab.invalid.": 2, "live.lab.invalid.": 2}
+                    "retry.lab.invalid.": 2, "live.lab.invalid.": 2, "multi.lab.invalid.": 4}
         self.assertEqual(dict(authority.counts), expected)
         print(json.dumps(expected))
 

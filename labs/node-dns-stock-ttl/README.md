@@ -4,6 +4,8 @@
 
 库存查询服务滚动更新后，DNS 可能已经指向新地址，但应用还保存着旧的多个地址。如果客户端固定缓存很久，可能向已下线的旧实例发请求。这里用 Node.js 的真实 DNS 查询取得 A 记录及 TTL，整组按最短的 TTL 到期，不把临时解析失败当成域名不存在。
 
+若 DNS 同时返回多个可互换地址，先看[按成员变化换池](#membership)。
+
 ## 怎么使用
 
 1. `Resolver.resolve4(hostname, { ttl: true })` 返回 IPv4 地址和对应 TTL 秒数。已有代码若使用 `dns.lookup()`，注意它走系统名称解析，本例是显式 DNS 查询，两者不能直接当作同一接口。
@@ -73,3 +75,18 @@ python3 -B labs/node-dns-stock-ttl/verify.py
 [回环 DNS](verify.py)先回答 .40，一秒有效期后八个调用共享一次刷新得到 .41。createConnection 用这两个文档地址选择两个 127.0.0.1 随机端口。实际请求经过 HTTP/1.1，测试控制旧响应的释放时机。共享池仍拿到零，新池读到七，再放行旧池慢响应，展示值仍为七。关闭退休池后，新池仍复用成功。展示值是进程内变量。未验证真实网卡换址、前端渲染、TLS、代理或多地址选择。
 
 [Node HTTP 文档](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/http.md) · [Agent 实现](https://raw.githubusercontent.com/nodejs/node/v22.16.0/lib/_http_agent.js) · [上游复用测试](https://raw.githubusercontent.com/nodejs/node/v22.16.0/test/parallel/test-http-agent-keepalive.js) · [dnslib 服务端](https://raw.githubusercontent.com/paulc/dnslib/0.9.26/dnslib/server.py)
+
+<a id="membership"></a>
+## 库存服务返回多个 A 记录，顺序变了需要重连吗？
+
+仅当各副本允许等价读取、顺序不表示优先级且连接健康时，才建议保留仍在集合中的当前地址。这样能减少无效重连，但流量可能集中在一个节点。若依赖 DNS 轮转分流、权重或快速读到最新库存，应另用负载均衡或版本校验。地址仍在集合中不代表库存最新。
+
+在每次发起串行读取前，通过 [PositiveCache](verify.mjs) 取得尚有效的地址集合，再调用 [selectPool](verify_pool.mjs)。首选第一个地址。当前地址被摘除时创建专用 Agent，旧地址重新加入时不主动切回。空集合或解析失败停止此次读取，后续重新解析，不把失败显示成库存零。仅限同一逻辑源、无排队和在途请求时销毁旧池；并发场景需先停止派发并排空旧池，参考上文单地址实验。不能用来重试库存扣减。
+
+按页首安装依赖，在仓库根执行 `python3 -B labs/node-dns-stock-ttl/verify.py`（使用装有 dnslib 的解释器）。2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、Python 3.13.7、dnslib 0.9.26，三次均输出：
+
+```text
+multi queries=4 selected=40,40,41,41 reused=false,true,false,true stock=0,0,7,7
+```
+
+[回环 UDP 服务](verify.py)依次返回尾号 [40,41]、[41,40]、[41]、[40,41]，TTL 为零，服务端计到四次查询。两个文档地址映射到回环 HTTP 随机端口。第二次仍读 0，说明仅换序不会追随排头副本；第三次摘除 40 才读到 7，第四次复用 41 的连接。以不同返回值辨认节点，未验真实副本同步、健康探测、TLS 或多地址并发迁移。

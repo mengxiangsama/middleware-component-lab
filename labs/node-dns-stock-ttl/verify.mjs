@@ -84,4 +84,4 @@ await verifyPool(initialLive[0], async () => {
   for (const result of updated) assert.deepEqual(result, ['192.0.2.41']);
   console.log('real TTL=1s next burst=8 address=192.0.2.41');
   return updated[0][0];
-});
+}, () => live.addresses('multi.lab.invalid'));

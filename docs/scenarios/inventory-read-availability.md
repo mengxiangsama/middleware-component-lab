@@ -92,6 +92,15 @@
 
 ## 库存 DNS 已经换址，为什么商品页仍从旧实例读到零库存？
 
+若只是多个 A 记录调换顺序，先查[地址集合与复用](#dns-membership)。
+
 **先查请求是否复用了旧连接。** 解析结果已经换新时，继续缩短 TTL 无法让已连接的套接字换目标。单地址切换时，将新读取交给新地址专用的 HTTP Agent。旧池停止接单，等已发请求完成后再关闭。页面接收响应前检查请求所属池，丢弃退休池的迟到结果。低频查询也可禁用复用，代价是每次建连。
 
 [DNS 刷新](../../labs/node-dns-stock-ttl/verify.mjs) · [连接池和展示值检查](../../labs/node-dns-stock-ttl/verify_pool.mjs) · [启动入口](../../labs/node-dns-stock-ttl/verify.py) · [命令与结果](../../labs/node-dns-stock-ttl/README.md#dns-pool)。2026-12-27，Node.js 22.16.0、dnslib 0.9.26。实际回环 HTTP 与 UDP 联调，旧池回零后展示仍为七件。测试用地址映射到两个本机端口，未验证生产路由或库存数据一致性。
+
+<a id="dns-membership"></a>
+## 库存服务多地址轮换，怎么避免每次换序都重连？
+
+单个商品串行查询、各副本等价且无需按 DNS 顺序分流时，先[刷新地址集合](../../labs/node-dns-stock-ttl/verify.mjs)，再[判断当前地址是否仍在集合中](../../labs/node-dns-stock-ttl/verify_pool.mjs)。只换序继续复用，被摘除才切池。它不能保证读到最新值，也不适用于必须跟随优先级的来源。
+
+[命令和实测](../../labs/node-dns-stock-ttl/README.md#membership) · [回环服务](../../labs/node-dns-stock-ttl/verify.py)。2026-12-29，Node.js 22.16.0 与 dnslib 0.9.26，四次 UDP 查询后 HTTP 依次命中 40、40、41、41。未验证多地址并发排空与 TLS。

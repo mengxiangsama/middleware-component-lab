@@ -13,9 +13,9 @@ function poolFor(ports) {
   return agent;
 }
 
-function read(agent, selected, path = '/stock') {
+function read(agent, selected, path = '/stock', hostname = 'live.lab.invalid') {
   return new Promise((resolve, reject) => {
-    const req = get({ hostname: 'live.lab.invalid', agent, selected, path }, res => {
+    const req = get({ hostname, agent, selected, path }, res => {
       let body = '';
       res.on('error', reject);
       res.on('data', chunk => { body += chunk; });
@@ -26,7 +26,44 @@ function read(agent, selected, path = '/stock') {
   });
 }
 
-export async function verifyPool(initial, refresh) {
+// One origin, serialized reads, interchangeable replicas, no queued requests.
+function selectPool(current, addresses, ports) {
+  if (!addresses.length) throw new Error('empty stock address set');
+  if (current && addresses.includes(current.address)) return current;
+  const next = { address: addresses[0], agent: poolFor(ports) };
+  current?.agent.destroy(); // All reads on the old pool have finished.
+  return next;
+}
+
+async function verifyMembership(ports, resolve) {
+  let active;
+  try {
+    const old = '192.0.2.40';
+    const next = '192.0.2.41';
+    const steps = [
+      [[old, next], old, 'old:0', false],
+      [[next, old], old, 'old:0', true],
+      [[next], next, 'new:7', false],
+      [[old, next], next, 'new:7', true],
+    ];
+    for (const [expected, address, body, reuse] of steps) {
+      const answers = await resolve();
+      assert.deepEqual(answers, expected);
+      const previous = active;
+      active = selectPool(active, answers, ports);
+      assert.equal(active.address, address);
+      assert.equal(active === previous, reuse);
+      assert.deepEqual(await read(active.agent, active.address, '/stock', 'multi.lab.invalid'),
+        [body, reuse]);
+    }
+    assert.throws(() => selectPool(active, [], ports), /empty stock address set/);
+    console.log('multi queries=4 selected=40,40,41,41 reused=false,true,false,true stock=0,0,7,7');
+  } finally {
+    active?.agent.destroy();
+  }
+}
+
+export async function verifyPool(initial, refresh, resolveMulti) {
   const ports = new Map();
   const servers = [];
   const shared = poolFor(ports);
@@ -76,6 +113,7 @@ export async function verifyPool(initial, refresh) {
     assert.equal(displayed, 'new:7');
     oldPool.destroy();
     assert.deepEqual(await read(newPool, next), ['new:7', true]);
+    await verifyMembership(ports, resolveMulti);
     console.log('shared=old:0 reused=true rotated=new:7 late=old:0 displayed=new:7 after_drain=new:7');
   } finally {
     for (const agent of [shared, oldPool, newPool]) agent.destroy();

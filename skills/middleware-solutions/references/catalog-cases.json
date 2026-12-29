@@ -23871,5 +23871,35 @@
       "labs/h2-refund-pending-line/SharedPayment.java",
       "labs/h2-refund-pending-line/VerifyBusy.java"
     ]
+  },
+  {
+    "question": "库存服务多地址轮换，旧地址被摘除后怎么切池？",
+    "index_cues": [
+      "库存服务多地址轮换"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/node-dns-stock-ttl/README.md",
+      "labs/node-dns-stock-ttl/verify_pool.mjs",
+      "labs/node-dns-stock-ttl/verify.mjs",
+      "labs/node-dns-stock-ttl/verify.py"
+    ]
+  },
+  {
+    "question": "库存DNS只换顺序就重连，串行查询能继续复用吗？",
+    "index_cues": [
+      "库存DNS只换顺序就重连"
+    ],
+    "scenarios": [
+      "inventory-read-availability"
+    ],
+    "evidence": [
+      "labs/node-dns-stock-ttl/README.md",
+      "labs/node-dns-stock-ttl/verify_pool.mjs",
+      "labs/node-dns-stock-ttl/verify.mjs",
+      "labs/node-dns-stock-ttl/verify.py"
+    ]
   }
 ]

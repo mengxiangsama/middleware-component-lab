@@ -486,3 +486,5 @@
 - 仓区停扫被全局默认值覆盖查[仓区开关](../../../docs/scenarios/warehouse-quota-reload.md#guard)。单票扫码回执字段重复则查扫码回执入列前校验。
 
 - 退款申请在本地预占时等付款锁超时，查[原号重试与重算余额](../../../docs/scenarios/partial-refund-budget.md#busy)。若请求已发给渠道，须先查渠道结果。
+
+- 商品页库存查询反复重连，先区分[多地址换序](../../../docs/scenarios/inventory-read-availability.md#dns-membership)与旧节点被摘除。库存写回顺序错误另查库存回填。
