@@ -210,3 +210,30 @@ cross-day clocks corrected: reviewed buyers=0; wrong payment day held; rollback 
 ```
 
 2026-12-25，macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库。r3 全退 200 分，默认模式复核得零。开启跨日核对后，缺时刻或退款时间落在 1 日均待核，7 日原日末仍为 1。补正至 8 日零点后复核为零。付款时刻改错日期再次待核，回滚及只读重开后恢复。未验真实时间来源、数据到达历史与大表性能。
+
+<a id="cutoff-audit"></a>
+## 退款在午夜前成功，次日才入账，昨天的净买家还能发布吗？
+
+若合同要求成功日与账日一致，事后复核时对矛盾记录暂缓发布五项净指标。若允许跨日入账且只按账日统计，沿用按日查询。仅想核对观察期内已入账退款的时间顺序，使用[跨日核对](#cross-day-clock)。
+
+在日报发布前，将同一东八区业务时间的成功时刻和账日一起载入前述表，保留截止日之后已知的退款记录。调用 [timed_report](timed_report.py) 的 `audit_cutoff=True`，它同时开启跨日核对。对付款窗口内的原单，若退款账日或成功时刻所在日已到截止范围，时序异常就列入 `pending_time_refunds`。原有扣款仍只用账日，避免提前扣减。该模式使用当前快照，不能还原历史当时可见的信息。缺失未来记录或其时刻时无法提前识别。
+
+```python
+from datetime import date
+from timed_report import timed_report
+
+end = date(2026, 12, 7)
+row = timed_report(db, end, end, audit_cutoff=True)[0]
+print(row[11], row[-1])  # 净买家、待核退款号
+```
+
+核实 r3 的渠道成功时刻，若账日有误须同时更正事实、审批明细与两天封账，若时刻有误则更正时刻表。事务提交后重开快照，检查全部待核列表再发布。重查只读，发布端另需版本防重。
+
+仓库根执行 `sh labs/duckdb-distinct-buyer-rollup/verify.sh --times`，在[断言](verify_times.py)中核对：
+
+```text
+late posting: Dec 6 buyers=1; Dec 7 gross=300, net held r3; Dec 8 held r3
+midnight restored: Dec 7 buyers=1; Dec 8 buyers=0
+```
+
+2026-12-29，macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库。直接运行脚本对应的四个 Python 入口。8 日账的 200 分退款时刻前移到 7 日 23:59:59.999999，原账日核对仍报 1 人，复核暂缓，毛额仍为 300 分。重复查询一致，回滚至 8 日零点后只读重开通过。未验渠道取时、真实封账与并发发布。[时间类型](https://duckdb.org/docs/1.4/sql/data_types/timestamp.html) · [列替换](https://duckdb.org/docs/1.4/sql/expressions/star.html)

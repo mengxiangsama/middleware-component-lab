@@ -18,10 +18,10 @@ def check(actual, expected):
 def setup(db):
     load(db, [("a", day(1), "app", "A", 100), ("b", day(2), "app", "B", 200)],
          [("a", day(1), "app", "A", 100), ("b", day(2), "app", "B", 200)],
-         [(day(i), int(i <= 2)) for i in range(1, 9)])
+         [(day(i), int(1 <= i <= 2)) for i in range(0, 9)])
     refunds(db, [("r1", "a", day(1), 60), ("r2", "a", day(1), 40), ("r3", "b", day(8), 200)],
             [("r1", "a", day(1), 60), ("r2", "a", day(1), 40), ("r3", "b", day(8), 200)],
-            [(day(i), {1: 2, 8: 1}.get(i, 0)) for i in range(1, 9)])
+            [(day(i), {1: 2, 8: 1}.get(i, 0)) for i in range(0, 9)])
     db.execute(DDL)
     db.execute("INSERT INTO payment_clock VALUES ('a', '2026-12-01 10:00:00')")
     db.execute("""INSERT INTO refund_clock VALUES ('r1', '2026-12-01 09:59:59.999999'),
@@ -64,6 +64,29 @@ def cross_day(db):
     print("cross-day clocks corrected: reviewed buyers=0; wrong payment day held; rollback OK")
 
 
+def cutoff_audit(db):
+    """A later posting can flag an earlier report but cannot debit it."""
+    def rows():
+        return timed_report(db, day(6), day(8), audit_cutoff=True)
+
+    baseline = rows()
+    check([row[11] for row in baseline], [1, 1, 0])
+    db.execute("BEGIN")
+    db.execute("UPDATE refund_clock SET refunded_at='2026-12-07 23:59:59.999999' WHERE refund_id='r3'")
+    # Posting-day reporting remains available even when the later audit holds.
+    check(timed_report(db, day(6), day(8), include_cross_day=True)[1], baseline[1])
+    before, affected, after = rows()
+    check(before, baseline[0])
+    check(affected[:9], baseline[1][:9])
+    for row in (affected, after):
+        check(row[9:], (None,) * 5 + (["r3"],))
+    check(rows(), [before, affected, after])
+    print("late posting: Dec 6 buyers=1; Dec 7 gross=300, net held r3; Dec 8 held r3")
+    db.rollback()
+    check(rows(), baseline)
+    print("midnight restored: Dec 7 buyers=1; Dec 8 buyers=0")
+
+
 def verify(path):
     with duckdb.connect(str(path)) as db:
         setup(db)
@@ -99,8 +122,10 @@ def verify(path):
         check(row[9:], (None,) * 5 + ([],))
         db.rollback()
         cross_day(db)
+        cutoff_audit(db)
     with duckdb.connect(str(path), read_only=True) as db:
         check(timed_report(db, day(7), day(7)), corrected)
+        check([row[11] for row in timed_report(db, day(6), day(8), audit_cutoff=True)], [1, 1, 0])
         check(timed_report(db, day(7), day(7), day(8), include_cross_day=True)[0][9:],
               (0, 0, 0, 0, 0, []))
     print("snapshot held; corrected +1us: buyers=1, reviewed Dec 8=0; seal guard and reopen OK")

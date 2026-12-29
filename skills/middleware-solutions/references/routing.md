@@ -502,3 +502,5 @@
 - 发货待发表清理后重传，查[本地归档回执](../../../docs/scenarios/shipment-outbox-event.md#archive)。承运商是否已实际开单需按渠道查单。
 
 - 发货 ZIP 只有一份清单，但 rows 重复或为 true，查[清单行数校验](../../../docs/scenarios/shipment-export-filter.md#manifest-rows)。若报表本身少票，需另对可信运单明细。
+
+- 退款在截止日前成功、次日入账影响七日净买家，查[事后核对](../../../docs/scenarios/daily-sales-day-boundary.md#cutoff-audit)。办理退款本身另查退款流程。

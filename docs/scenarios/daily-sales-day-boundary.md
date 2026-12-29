@@ -206,3 +206,8 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 要求订单号全局唯一，两天已发布且只有一个写入者。只允许指定一单改日期。已经重复入账、金额同时变化或多单迁移时，先核实源账，不能套用这个示例。支付时间归属也不能从订单日期推算。
 
 [依赖、接入及查询命令](../../labs/duckdb-parquet-report/README.md#move) · [两连接实测](../../labs/duckdb-parquet-report/verify_move.py)。2026-12-29，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。同一读事务保持 700 和 300 分，下一事务看到 0 和 1000 分。重开重放仍仅一笔 001。未接正式审批和多机写入。
+
+<a id="cutoff-audit"></a>
+### 退款成功跨午夜错账，如何复核七日净买家？
+
+要求成功日与账日一致时，在发布前使用 [DuckDB 事后核对](../../labs/duckdb-distinct-buyer-rollup/timed_report.py) 的 `audit_cutoff=True`。晚入账的成功退款可能暴露早一天的冲突。保留毛额，净指标暂缓，按退款号查证后重跑。若只关心截止日前入账记录，用[原跨日核对](#cross-day-clock)。2026-12-29 DuckDB 1.4.4 文件库[实测](../../labs/duckdb-distinct-buyer-rollup/verify_times.py)覆盖午夜前一微秒、回滚和重开，见[命令与输出](../../labs/duckdb-distinct-buyer-rollup/README.md#cutoff-audit)。依赖当前快照已有次日退款，无法发现尚未到达的数据。

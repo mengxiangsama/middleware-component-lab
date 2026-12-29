@@ -24103,5 +24103,33 @@
       "labs/python-zip-shipment-members/verify.py",
       "labs/python-zip-shipment-members/verify_contract.py"
     ]
+  },
+  {
+    "question": "退款入账晚于报表截止日，要改昨天的净买家吗？",
+    "index_cues": [
+      "退款入账晚于报表截止日"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
+  },
+  {
+    "question": "退款成功跨午夜错账，七日净买家能发吗？",
+    "index_cues": [
+      "退款成功跨午夜错账"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-distinct-buyer-rollup/README.md",
+      "labs/duckdb-distinct-buyer-rollup/timed_report.py",
+      "labs/duckdb-distinct-buyer-rollup/verify_times.py"
+    ]
   }
 ]
