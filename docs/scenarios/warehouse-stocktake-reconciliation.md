@@ -58,6 +58,11 @@
 
 若终端会离线重传，在接收接口用 [accept](../../labs/python-counter-inventory-balance/ledger.py)。封账后原样重发返回 replay。已封账扫码同号改件数或出现新流水时，SQLite 将不同内容存入 late_scans，提交后返回 closed。它表示原批拒收入账。若只关心已经封账的数字，重读原封账结果即可，别把待核记录加回去。
 
-复核人员按批次查 late_scans，保留原始凭据。写入失败让终端按原号重试。查明确有差异时另开复盘批，不能直接改旧表。[命令与证据](../../labs/python-counter-inventory-balance/README.md#late) · [并发与失败测试](../../labs/python-counter-inventory-balance/verify_late.py)。
+只查未处理项时看[复核决定](#review-decision)。复核人员按批次查 late_scans，保留原始凭据。写入失败让终端按原号重试。查明确有差异时另开复盘批，不能直接改旧表。[命令与证据](../../labs/python-counter-inventory-balance/README.md#late) · [并发与失败测试](../../labs/python-counter-inventory-balance/verify_late.py)。
 
 2026-12-29，Python 3.13.7、SQLite 3.50.4，两轮各 8 个连接重复提交同一迟到件，均只新增一条。另验归档失败后重试和同号多种件数，原表仍为东仓少一件。未验设备端原始报文留存或自动调整库存。
+
+<a id="review-decision"></a>
+### 盘点迟到件复核冲突，怎样避免同号多种件数被一起销项？
+
+只查原件用[迟到归档](#late)。单机复核后台用 [SQLite 决定表](../../labs/python-counter-inventory-balance/review.py) 逐批次、流水、仓、SKU 和件数登记。首个提交生效，回包丢失按原请求号和内容重传。2026-12-30 SQLite 3.50.4 [实测](../../labs/python-counter-inventory-balance/verify_review.py)两人竞争后另一个件数仍待核，锁忙和写失败恢复后原封账不变。见[接入与证据](../../labs/python-counter-inventory-balance/README.md#review-decision)。未验人员授权、复盘工单和调账。

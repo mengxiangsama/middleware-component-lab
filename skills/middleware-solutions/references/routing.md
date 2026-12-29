@@ -508,3 +508,5 @@
 - 购物车改量后断线或未收到回包，先查[改量结果未知](../../../docs/scenarios/cart-hold-quantity.md#watch-unknown)。下单库存占用另核对权威回执。
 
 - 承运商询价排队来不及等响应，查[本地额度预约](../../../docs/scenarios/quote-request-quota.md#quote-dispatch)。多个入口共用总额另查同页共享限流。
+
+- 盘点补传已归档，复核意见冲突或回包丢失，查[逐条复核决定](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#review-decision)。尚未封账的流水冲突先核原始扫码。

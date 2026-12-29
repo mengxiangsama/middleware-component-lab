@@ -153,4 +153,40 @@ archive failure raised; retry and replay kept one changed observation
 8 concurrent retries=1 new row; variants=3 scans=1 sealed=east:-1
 ~~~
 
-另验其他批次不可见。未实现复核审批、留存期限和自动调账。参见上节 SQLite 写事务与重复插入资料。
+另验其他批次不可见。该轮只验归档。后续见[本地复核决定](#review-decision)，留存期限和自动调账仍未验。参见上节 SQLite 写事务与重复插入资料。
+
+<a id="review-decision"></a>
+## 同号补传 2 件和 3 件，两人同时复核怎么办？
+
+若只需原始凭据，沿用 [late_scans](ledger.py)。若要分派未处理项，在同一 SQLite 文件中另存复核决定，按批次、流水、仓、SKU 和件数锁定一条补传内容。不要按流水号整组销项。此方案适合单机、每条内容只接受一次最终决定的流程。
+
+在复核后台启动时先执行 ledger.initialize，再执行 [initialize_reviews](review.py)。列表从 pending 读取。操作员核实原始凭据后，服务端从已认证会话取得人员标识，为本次操作保存全局唯一请求号。以下示例假定已存在对应补传：
+
+```python
+from review import initialize_reviews, pending, decide
+
+initialize_reviews(path)
+print(pending(path, "day"))
+result = decide(path, "day", "A:1", "east", "001", 2,
+                request_id="req-ann", reviewer="ann", action="recount", evidence="photo-8")
+```
+
+- SQLite 用 BEGIN IMMEDIATE 串行检查与写入，复合主键限制一条决定，外键指向归档。recorded 表示提交。recount 表示建议另开复盘批，dismiss 表示无需复盘。两者都不修改封账或库存。
+- 回包丢失时原样重传，replay 表示已提交。request_conflict 表示同号内容改变，停止重试。already_decided 时重读决定，not_found 时核对批次和原始归档。锁忙可退避后有限次重试，其他写入错误先排查原因再按原号恢复。
+- 需要撤销、双人会签或多节点协调时，应另建审批历史和授权流程。示例没有校验人员身份、凭据真实性，也不自动创建复盘工单。
+
+仓库根运行[复核回归](verify_review.py)，依赖 Python 3.13 标准库。
+
+```sh
+python3 -B labs/python-counter-inventory-balance/verify_late.py
+python3 -B labs/python-counter-inventory-balance/verify_review.py
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4 临时文件库。两连接对 2 件记录提交相反决定，只有一次成功，3 件仍待核。后者锁忙和插入失败后恢复，丢弃回包再重试不新增，重开后东仓仍少一件。
+
+```text
+two reviewers: recorded=1 already_decided=1 replay=1 pending_units=3
+busy + failed insert recovered: reviews=2 pending=0 archived=2 sealed=east:-1
+```
+
+[SQLite 事务](https://sqlite.org/lang_transaction.html) · [外键](https://sqlite.org/foreignkeys.html)

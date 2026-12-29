@@ -24187,5 +24187,33 @@
       "labs/go-rate-carrier-reservations/dispatch.go",
       "labs/go-rate-carrier-reservations/dispatch_test.go"
     ]
+  },
+  {
+    "question": "盘点迟到件复核冲突，同号不同件数会一起销项吗？",
+    "index_cues": [
+      "盘点迟到件复核冲突"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/review.py",
+      "labs/python-counter-inventory-balance/verify_review.py"
+    ]
+  },
+  {
+    "question": "盘点补传审批回包丢失，重试会重复记录吗？",
+    "index_cues": [
+      "盘点补传审批回包丢失"
+    ],
+    "scenarios": [
+      "warehouse-stocktake-reconciliation"
+    ],
+    "evidence": [
+      "labs/python-counter-inventory-balance/README.md",
+      "labs/python-counter-inventory-balance/review.py",
+      "labs/python-counter-inventory-balance/verify_review.py"
+    ]
   }
 ]
