@@ -9604,3 +9604,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。常规与优化模式各 11 项通过。归档重开换规格后仍返回 12 件，待发 0、回执 1。删除失败整笔回滚，双连接锁忙后可重试，确认号跨票复用受阻。仅本地文件库，未验外部投递与回执到期。
 - Skill 格式与链接通过，77 个场景和 2148 条标注用例通过。演练发货归档重传与中断恢复，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件库和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 23:00（北京时间，Mac）· 发货 ZIP 清单行数误收
+
+- 同名成员检查无法发现单份 JSON 内重复字段。修正[收件校验](scenarios/shipment-export-filter.md#manifest-rows)，保留原两票回归。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b2020c98d7c6d16c0bf156288b89fb534903408d) · [命令和结果](../labs/python-zip-shipment-members/README.md#manifest-rows)
+- macOS 26.5 arm64、CPython 3.13.7。实测旧逻辑误收重复 rows、true 和 1.0，修复后常规及优化模式各 3 项通过，更正重传得到 000021 共 2 件。仅临时 ZIP，未验网关与并发入库。
+- Skill 格式、链接与 77 个场景、2150 条用例通过。演练布尔行数和重复行数字段，抽查库存回填与超时未付款。未安装或调用客户端。
+- 测试进程退出，临时 ZIP和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
