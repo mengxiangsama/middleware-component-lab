@@ -9618,3 +9618,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库。四个 Python 入口通过。午夜前一微秒触发 r3 待核，毛额 300 分不变，回滚、只读重开后 7 日和 8 日分别 1 人和 0 人。未验真实渠道和发布。
 - Skill 格式、链接与 77 个场景、2152 条用例通过。演练晚入账与跨午夜错账，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 01:00（北京时间，Mac）· 购物车改量断线
+
+- [独立 SKU WATCH](scenarios/cart-hold-quantity.md#watch-unknown) 原来将已提交但回包丢失误报冲突。新增 UNKNOWN 与原版本重试对照。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/7eabf3556c5e4cf8750ad7891f7d74933fd7b2cf) · [命令和输出](../labs/redis-cart-hold-identity/README.md#watch-unknown)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.2、redis-py 5.2.1。单机客户端注入断线，实测发送前仍 1 件，提交后 5 件，竞争组 7 件。原版本重试只在发送前断线组生效，期限均保持。两次 WATCH 回归及 Lua 回归通过。未验主从切换、真实网络故障与库存扣减。
+- Skill 格式、链接及 77 个场景、2154 条用例通过。演练丢回包与断线重试，抽查库存回填和超时未付款。未安装或调用客户端。
+- 5 个本机 Redis 实例均已退出，独立源码、编译产物、依赖及临时数据已清理。Docker 未能核查，未使用。检出待远端核实后清理。
