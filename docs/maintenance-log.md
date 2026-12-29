@@ -9639,3 +9639,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。六个验证脚本通过。两连接竞争仅接受一次，3 件记录仍待核。锁忙、插入失败及回包丢失后重试，最终 2 条决定，原封账东仓少 1 件。未验授权、复盘工单与调账。
 - Skill 格式、链接与 77 个场景、2158 条用例通过。演练复核冲突与审批回包丢失，抽查库存回填和订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件库和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 03:00（北京时间，Mac）· 库存快照误售罄
+
+- 原示例约束件数，仍会将 21、21.5 和 true 绑定为同名文本 SKU，实测从 7 件误改为 0。补上[专用 Jackson 文本类型校验](scenarios/stock-display-out-of-order.md#text-sku)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/022291182447ff9de41de1d8b1fdfdf82af9fc64) · [命令与证据](../labs/jackson-stock-quantity-coercion/README.md#text-sku)
+- macOS 26.5 arm64、Corretto 21.0.5、Jackson 3.3.0、Annotations 2.23。两轮均拒绝三种非文本，允许同名文本更新到 0，原 12 项坏输入回归通过。仅 JVM 内快照，未验队列和并发替换。
+- Skill 格式与链接、77 个场景及 2160 条用例通过。演练数字与布尔货号，抽查库存回填和订单超时。未安装或调用客户端。
+- 测试进程退出，脚本下载的 Jackson JAR 和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
