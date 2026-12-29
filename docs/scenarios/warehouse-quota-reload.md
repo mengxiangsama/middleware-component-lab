@@ -1,6 +1,6 @@
 # 仓区配额热更新：错误配置不能覆盖上一次有效值
 
-**解决什么业务问题？** 东仓的设备一次只允许拣货 12 件；全局默认 80 件。若东仓配置没挂载、没写配额，或者 YAML 中误写了第二个东仓条目，发布后不能把实际配额变大。
+**解决什么业务问题？** 如果是停扫后又被全局开关覆盖，查[扫码开关预检](#guard)。东仓的设备一次只允许拣货 12 件；全局默认 80 件。若东仓配置没挂载、没写配额，或者 YAML 中误写了第二个东仓条目，发布后不能把实际配额变大。
 
 **建议怎么使用？** 配额由运营后台写同一 MySQL 时，用整版事务发布，切换活动版本后每个请求固定读一版。若仅通过文件部署，在独立对象中解析并校验，成功才替换活动配额。两种方式都不允许缺仓时回退到默认 80；无合法旧值时停止接单。
 
@@ -167,3 +167,10 @@ sh labs/pyyaml-warehouse-quota/verify-macos.sh
 先核对 YAML 节点，再检查重复键、正整数、仓库集合和容量。全部通过后才替换活动配置。失败保留旧版，首次加载失败则暂停接单。修正后重读整份，处理中请求继续用原快照。多个发布者竞争时另查[批准版本](#concurrent-publishers)，解析检查无法裁决先后。
 
 在独立环境按[安装与实测](../../labs/pyyaml-warehouse-quota/README.md#quota-scalar)准备依赖，运行 `python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota`，核对[回归](../../labs/pyyaml-warehouse-quota/test_quota.py)中东、西仓保持 2/1，修复后变为 9/1。2026-12-26，Python 3.13.7，本机文件实测，未联调调度器。
+
+<a id="guard"></a>
+## 仓区扫码开关为什么在发布后重新开启？
+
+若仓区使用 JSON 布尔开关，在发布前对原文运行 [Python 与 jq 预检](../../labs/jq-warehouse-scan-overrides/guard.py)。仅用 jq 的字段存在性判断能保留显式 false，但会把拼错的开关当作缺省。重要仓区要求显式配置，允许继承的仓区才能使用默认值。失败整批拒绝，修复后重算。
+
+[复现误开启](../../labs/jq-warehouse-scan-overrides/verify_guard.py) · [命令、清单约束及证据](../../labs/jq-warehouse-scan-overrides/README.md#guard)。2026-12-29，jq-1.7.1-apple 与 Python 3.13.7，10 种坏输入无候选输出。只验布尔开关渲染，数值配额仍按上文的上限和整版切换规则处理。

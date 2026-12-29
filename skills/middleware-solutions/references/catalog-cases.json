@@ -23815,5 +23815,33 @@
       "labs/sqlite-shipment-upsert-preserve-parcels/verify.py",
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py"
     ]
+  },
+  {
+    "question": "东仓扫码关闭后又自动开启，如何检查仓区配置？",
+    "index_cues": [
+      "东仓扫码关闭后又自动开启"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/jq-warehouse-scan-overrides/README.md",
+      "labs/jq-warehouse-scan-overrides/guard.py",
+      "labs/jq-warehouse-scan-overrides/verify_guard.py"
+    ]
+  },
+  {
+    "question": "扫码开关拼错继承全局值，怎样阻止发布？",
+    "index_cues": [
+      "扫码开关拼错继承全局值"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/jq-warehouse-scan-overrides/README.md",
+      "labs/jq-warehouse-scan-overrides/guard.py",
+      "labs/jq-warehouse-scan-overrides/verify_guard.py"
+    ]
   }
 ]
