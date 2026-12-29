@@ -9583,3 +9583,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0 回环 HTTP 实测。修复前七例中六例误收零价，修复后七例均拒绝再查回 1050 分，正确回显零价通过。竞态检测十轮及 vet 通过。未接生产报价源。
 - Skill 格式与链接通过，77 个场景和 2142 条标注用例通过。演练货号不符与缺失，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试服务已退出，临时 Go 依赖、编译缓存和测试目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 20:30（北京时间，Mac）· 新客消费重复上报
+
+- 两个来源的事件号都唯一仍可能重复计算同一笔钱。补齐[成功收款重叠检查](scenarios/signup-payment-ltv.md#capture)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cf3707b96efc39895ee5c756681a4248bab168fb) · [命令和输出](../labs/pandas-cohort-day-window/README.md#capture)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两轮均拦住同一流水，按给定归属重算，首日实收 1800→900 分，固定两人分母，人均 900→450 分。模块 10 项通过。未验渠道归属、拆分收款或 MySQL 联调。
+- Skill 格式与链接通过，77 个场景和 2144 条标注用例通过。演练商城抽奖重复上报与 LTV 重计，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
