@@ -9660,3 +9660,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。实测等锁后提前归还提交，异常单转复核，邻单关闭，重扫及补缺后 A/B 仍为 13/23。另一笔提前释放回滚后仅归还一次。多 SKU 回归通过。未验跨库与审批裁决，依赖完整释放登记和统一锁序。
 - Skill 格式及链接、77 个场景及 2164 条用例通过。演练提前归还和补缺重试，抽查库存回填及超时未付款。未安装或调用客户端。
 - 本轮六次临时实例均退出并删除数据，清理两次下载的 JAR、解包目录与驱动。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 06:30（北京时间，Mac）· 订单积分同号改分重发
+
+- 重复确认可能仍指向原消息。新增[单笔发布回执核对](scenarios/paid-order-reward.md#publication-receipt)，分开核对原文和是否入账。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/51839843c5b6bb4c3eac0bcf21c33cd33b4a24e4) · [命令与输出](../labs/nats-jetstream-sqlite/README.md#publication-receipt)
+- macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。普通及竞态各 24 项通过，vet 通过。改发 900 分仍指向原 100 分，消费前 0 笔，消费后 1 笔，删除原文后拒绝确认。未验跨集群恢复及真实支付。
+- Skill 格式、链接与 77 个场景、2166 条用例通过。演练改分重试和重复确认，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程及本机 JetStream 服务已退出，SQLite 文件、独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
