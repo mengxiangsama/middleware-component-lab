@@ -9590,3 +9590,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。两轮均拦住同一流水，按给定归属重算，首日实收 1800→900 分，固定两人分母，人均 900→450 分。模块 10 项通过。未验渠道归属、拆分收款或 MySQL 联调。
 - Skill 格式与链接通过，77 个场景和 2144 条标注用例通过。演练商城抽奖重复上报与 LTV 重计，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 21:00（北京时间，Mac）· 列表报价等待超时与回源失败
+
+- 原实验用受控 Future 演示取消影响，新增[回环 HTTP 实测与选型](scenarios/box-list-price-view.md#java-quote)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/40bcaa129a19426385822c42cdc8e4ef9cdeb42e) · [命令和输出](../labs/caffeine-async-caller-timeout/README.md#http-retry)
+- macOS 26.5 arm64、Corretto 21.0.5、Caffeine 3.3.1。脚本与三次独立运行均复现第一版短等待超时但另一个请求读到 219 分，新版 503 失败项清除后重查得 259 分，共三次 HTTP。未接生产报价与跨实例缓存。
+- Skill 格式与链接通过，77 个场景和 2146 条标注用例通过。演练等待超时与 503 恢复，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，回环服务、临时 JAR 和目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
