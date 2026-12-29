@@ -4,6 +4,8 @@
 
 发货扫描回调只想把运单从“已接收”改成“已扫描”。但 `INSERT OR REPLACE` 遇到唯一冲突时会先删除冲突行；运单主键即便写回相同的值，旧头被删除时仍会触发包裹外键的 `ON DELETE CASCADE`。目标是更新状态和版本，保留原有两条包裹明细和总共 7 件商品。
 
+仅允许更新已登记运单或需要区分同版冲突时，先看[回调事务](#callback)。下方 UPSERT 适用于允许创建新运单且已确认内部 ID 映射的写入。
+
 ## 怎么使用
 
 1. 在每个使用 SQLite 的连接初始化时开启并核对 `PRAGMA foreign_keys = ON`。示例以 `tracking` 为唯一业务键，将包裹关联到运单头的内部主键；实际多承运商场景应按自己的唯一规则建键。
@@ -27,3 +29,29 @@ python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify.py
 经 CPython 3.12.16 / SQLite 3.53.1 / Debian 13 x86_64 测试：两个真实文件库都由另一个连接核对。REPLACE 与 UPSERT 都能得到内部 ID 501、运单 `000021`、版本 2、已扫描，且外键检查均返回空；REPLACE 后包裹为 0、总数 0，UPSERT 后仍为 101/102、7 件；迟到版本 1 不改变结果。未验证其他数据库、真实承运方或生产连接池。
 
 参考：[SQLite 冲突处理](https://sqlite.org/lang_conflict.html) · [SQLite UPSERT](https://sqlite.org/lang_upsert.html) · [SQLite 外键动作](https://sqlite.org/foreignkeys.html#fk_actions) · [SQLite 官方 UPSERT 测试](https://github.com/sqlite/sqlite/blob/master/test/upsert1.test)
+
+<a id="callback"></a>
+## 只更新已有运单，同版本却收到两种状态怎么办？
+
+在[扫码回执](../../docs/scenarios/shipment-scan-admission.md#callback)完成来源与字段校验后，若上游提供单调递增的整数版本和完整状态快照，调用 [apply](verify_callback.py)。样例假设单一来源、单号不复用。不适用于必须逐步执行的增量动作。多承运商要将来源纳入所有唯一键与查询。
+
+1. 建库时执行 [SCHEMA](verify.py) 和示例中的 REVIEW 建表语句。每个回调用独立连接，开启外键，用 [BEGIN IMMEDIATE](https://sqlite.org/lang_transaction.html) 在读版本前取得写权限。只更新状态和版本，避免删除父行。SQLite 同时只有一个写者，事务内不要调用外部服务。
+2. 更高版本更新，同版同值返回 replay，更旧版本忽略。同版异值保留已提交状态，把双方状态写入 review，重复冲突只记一条。仅比较当前版，不追溯历史版本。核实权威状态后用更高版本修正，不能凭到达顺序判断真伪。
+3. 未知单号返回 unknown，交由上游暂存、核对原单后重投。事务失败不确认消费，遇锁忙可限次退避后从头重试。提交回包丢失可重放同一快照。若已用 REPLACE 删掉明细，须从可靠底单恢复后核对件数，重放状态不能重建包裹。
+
+2026-12-29，macOS 26.5 arm64、CPython 3.13.7、自带 SQLite 3.50.4，无额外依赖。在仓库根执行：
+
+```sh
+python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify.py
+python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py
+```
+
+第一条复现 REPLACE 后 0 件与 UPSERT 后 7 件，第二条从 accepted 版本 1 开始，两个线程同时提交相同回调，再两次送入冲突状态。独立连接复核，两次运行结果一致：
+
+```text
+concurrent: ['replay', 'updated'] late: stale missing: unknown
+review: [('000021', 2, 'scanned', 'returned')]
+after callbacks: ((501, '000021', 2, 'scanned'), [(101, 2), (102, 5)], 7, [])
+```
+
+仅实测本机文件库。未联调消息系统、承运商、人工纠正或锁忙重试。

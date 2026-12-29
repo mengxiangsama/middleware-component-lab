@@ -480,3 +480,5 @@
 发货 Excel 行数没少，但长备注缺尾字或短备注换行过多时，查[单格上限与分段回读](../../../docs/scenarios/shipment-header-pagination.md#long-shipment-note)。若整张单的多票包裹占多行，另读同页明细分表方案。
 
 - 发货 CSV 拼表多算件数先查[明细与订单头唯一性](../../../docs/scenarios/shipment-file-import.md#line-guard)。查询列表翻页少单再看发货单分页。
+
+- 扫码后更新运单导致包裹消失或同版状态相冲突，查[回调落库](../../../docs/scenarios/shipment-scan-admission.md#callback)。若仅翻页时少显示包裹，先核对发货单分页。

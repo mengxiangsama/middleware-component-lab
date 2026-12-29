@@ -232,7 +232,7 @@ SQLite 将关系数据存入本地文件。适合单机工具、门店应用和�
 
 ### 更新运单时不要级联清空包裹
 
-只更新运单头状态时，用 UPSERT 更新允许的字段，而不是 `INSERT OR REPLACE`。[保留包裹与件数](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md)对照相同主键和无孤立行时，既有包裹仍可能被级联删除。
+仅更新已登记运单时用[回调事务](../scenarios/shipment-scan-admission.md#callback)。允许新增时，用 UPSERT 更新允许的字段，而不是 `INSERT OR REPLACE`。[保留包裹与件数](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md)对照相同主键和无孤立行时，既有包裹仍可能被级联删除。
 
 ### 在提交时检查运单与包裹的外键
 

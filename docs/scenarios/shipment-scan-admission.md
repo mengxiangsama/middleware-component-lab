@@ -1,6 +1,6 @@
 # 仓库扫码回执怎么拦住错误单号和时间？
 
-**解决什么问题？** 扫码枪把换行写进单号或时间，或一条 JSON 中出现两个不同的扫码时间。旧入口会接收尾换行，普通解码还可能只留下最后一次赋值，造成对账串票或跨日。
+**解决什么问题？** 若扫码已通过校验，更新状态却丢了包裹，查[运单回调事务](#callback)。扫码枪把换行写进单号或时间，或一条 JSON 中出现两个不同的扫码时间。旧入口会接收尾换行，普通解码还可能只留下最后一次赋值，造成对账串票或跨日。
 
 **建议怎么使用？** 对约定六位数字文本单号、带时区时间的来源，在 HTTP 接收层拿到原始 JSON 文本后调用 [admit_json](../../labs/jsonschema-shipment-timestamp/verify.py)。保留前导零，重复字段即拒绝整条。只有上游已经检查过重复键时才直接给 admit 传对象。已覆盖的字段无法从字典恢复。
 
@@ -51,3 +51,10 @@
 允许跳过异常、独立统计每条扫码时，在报表消费者拉取后调用 [consume](../../labs/jsonschema-shipment-timestamp/relay.py)，只在正常返回后执行 `await msg.ack_sync()`。格式错误、同来源同事件号却换了运单时，保留原报表，单独存下异常原文。若业务要求严格顺序，例如必须先入库再出库，应暂停关联业务并核查，不能直接放行。
 
 隔离库不可写时不确认，告警并恢复写入后等重投。确认丢失可重走同一逻辑。按[回环脚本](../../labs/jsonschema-shipment-timestamp/verify_relay.py)和[运行证据](../../labs/jsonschema-shipment-timestamp/README.md#scan-quarantine)核对。2026-12-27，NATS Server 2.11.8、nats-py 2.13.1、SQLite 3.50.4，坏消息三次交付只隔离一份，冲突另存一份，后续 003 计入报表。未验人工纠正重放。
+
+<a id="callback"></a>
+## 扫码更新运单后包裹消失，重放还能恢复吗？
+
+不能靠重放状态找回已删除的明细。先对照[相同主键下 REPLACE 与 UPSERT](../../labs/sqlite-shipment-upsert-preserve-parcels/verify.py)，检查外键级联删除。允许新增时可用 UPSERT。对只允许更新已登记运单的 SQLite 消费者，建议在独立的[状态回调事务](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)中按版本原地更新，同版异值写复核表。前提是来源已校验并提供版本化全量状态，不能把扫码时间直接当版本。
+
+[命令与实测输出](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback)（2026-12-29，SQLite 3.50.4）。并发重放后保留两包 7 件，重复冲突只记一次。仅测数据库端，未与上文消息链路联调。

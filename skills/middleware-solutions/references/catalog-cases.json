@@ -23787,5 +23787,33 @@
       "labs/pandas-shipment-join-guard/verify.py",
       "labs/pandas-shipment-join-guard/verify_lines.py"
     ]
+  },
+  {
+    "question": "扫码更新运单后包裹消失，如何避免级联删除？",
+    "index_cues": [
+      "扫码更新运单后包裹消失"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py"
+    ]
+  },
+  {
+    "question": "运单回调同版本状态冲突，要不要覆盖已扫描状态？",
+    "index_cues": [
+      "运单回调同版本状态冲突"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py"
+    ]
   }
 ]
