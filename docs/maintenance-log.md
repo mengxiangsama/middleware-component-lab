@@ -9533,3 +9533,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。重放明细从 4 件变 6 件，重复头变 7 件。拒绝重放、改 SKU、改数量及空行号，保留跨订单与跨承运商同号。修正后两次均 4 件，缺头与空键回归通过。未验跨批入库。
 - Skill 格式与链接通过，77 个场景和 2128 条标注用例通过。演练重复明细和重复头，抽查库存回填及订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 15:30（北京时间，Mac）· 扫码回调保留包裹
+
+- 原 UPSERT 可插入未知运单，未区分同版异值。为仅允许更新的消费者增加[回调事务](scenarios/shipment-scan-admission.md#callback)与检索入口。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/80f3a6204919de352da40cd7ed31e9d474574d90) · [命令和输出](../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮并发同版均一更新一重放，重复异值只留一条复核记录，迟到无覆盖，未知单未新增，独立连接核到两包 7 件。回归 REPLACE 后 0 件与 UPSERT 后 7 件。未联调消息或实测锁忙恢复。
+- Skill 格式与链接通过，77 个场景和 2130 条标注用例通过。演练扫码更新丢包裹与同版冲突，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件库和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
