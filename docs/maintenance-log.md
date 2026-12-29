@@ -9611,3 +9611,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7。实测旧逻辑误收重复 rows、true 和 1.0，修复后常规及优化模式各 3 项通过，更正重传得到 000021 共 2 件。仅临时 ZIP，未验网关与并发入库。
 - Skill 格式、链接与 77 个场景、2150 条用例通过。演练布尔行数和重复行数字段，抽查库存回填与超时未付款。未安装或调用客户端。
 - 测试进程退出，临时 ZIP和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-29 23:30（北京时间，Mac）· 退款晚入账与七日净买家
+
+- 原账日核对无法提示次日入账的历史冲突。增加[可选事后复核](scenarios/daily-sales-day-boundary.md#cutoff-audit)，按退款号暂缓净指标。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/370d6332266d78c552e53a25b631497bc2baecb1) · [命令与输出](../labs/duckdb-distinct-buyer-rollup/README.md#cutoff-audit)
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4 文件库。四个 Python 入口通过。午夜前一微秒触发 r3 待核，毛额 300 分不变，回滚、只读重开后 7 日和 8 日分别 1 人和 0 人。未验真实渠道和发布。
+- Skill 格式、链接与 77 个场景、2152 条用例通过。演练晚入账与跨午夜错账，抽查库存回填及订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
