@@ -14,6 +14,23 @@ class Row(NamedTuple):
     per_registration: Optional[Decimal]
 
 
+CAPTURE_KEY = ["provider", "merchant", "capture_id"]
+
+
+def audit_captures(signups, payments, closed, **window):
+    """One complete successful capture per row. Reject overlap before cohort filtering."""
+    if not payments.columns.is_unique or not set(CAPTURE_KEY).issubset(payments.columns):
+        raise ValueError("missing or ambiguous capture columns")
+    for name in CAPTURE_KEY:
+        if not all(isinstance(v, str) and v and v == v.strip() for v in payments[name]):
+            raise ValueError(f"invalid capture identity: {name}")
+    repeated = payments.duplicated(subset=CAPTURE_KEY, keep=False)
+    if repeated.any():
+        positions = [i for i, flag in enumerate(repeated, 1) if flag]
+        raise ValueError(f"repeated capture at records {positions}")
+    return audit(signups, payments, closed, **window)
+
+
 def audit(signups, payments, closed, *, first, end, today, horizon, fixed):
     """Key rows by (scope, cohort date or None, day number), just like the SQL result."""
     if type(horizon) is not int or horizon < 0 or first >= end or type(fixed) is not bool:

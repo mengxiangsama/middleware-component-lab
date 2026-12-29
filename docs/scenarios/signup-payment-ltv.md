@@ -1,6 +1,6 @@
 # 新客首日花了多少，和累计 LTV 有什么区别？
 
-**解决什么业务问题？** 看板不应把首日总消费和按注册用户累计平均的 LTV 混作同一指标，也不能只把付过钱的人当分母。
+**解决什么业务问题？** 商城与抽奖上报同笔支付时，先查[跨源收款重复](#capture)。看板不应把首日总消费和按注册用户累计平均的 LTV 混作同一指标，也不能只把付过钱的人当分母。
 
 **建议怎么使用？** 按北京时间的注册日建队列；从支付生效时刻区分首日、次日以及累计窗口。首日总额是 D0 实收合计；LTV0 是这笔合计除以原注册人数；LTV1 是 D0+D1 合计除以原注册人数。两路支付来源或任一日期未完成时，先显示「待统计」；汇总时只用完整队列的金额和注册人数。
 
@@ -118,3 +118,10 @@ sh labs/mysql-cohort-payment-ltv/verify.sh --cumulative-net
 **解决什么问题？** MySQL `TIMESTAMP` 的比较边界跟随会话时区。旧导出在共享池改时区后即使回滚并归还，下一次借用同一物理连接也可能在错误时区查询；付款笔数甚至相同。
 
 **建议怎么使用？** 用固定 UTC 的报表数据源，按注册业务日计算半开窗口再转 UTC，并在同一借用连接发现会话漂移时拒出报表。不能改旧导出时用独立池；能改就把显示时区转换移出 JDBC 会话。 [HikariCP + MySQL 实测](../../labs/hikaricp-mysql-report-time-zone/README.md)（[Java 例程](../../labs/hikaricp-mysql-report-time-zone/Verify.java)）中两笔 130 分误变成两笔 100 分，双池隔离恢复。此证据只覆盖实收归日，不代替注册队列和双源封账验证。
+
+<a id="capture"></a>
+## 新客 LTV 同笔收款算两次，两个来源的事件号还不同怎么办？
+
+如果每行是一笔完整成功收款，在汇总前用[机构、商户、收款流水号检查重叠](../../labs/pandas-cohort-day-window/audit.py)。重复时暂停发布，核实归属后重算。仅有来源内部编号时不能自动判重。不同机构同号、同额也可能是独立收款。
+
+[运行与证据](../../labs/pandas-cohort-day-window/README.md#capture) · [重算示例](../../labs/pandas-cohort-day-window/verify_captures.py) · [回归测试](../../labs/pandas-cohort-day-window/test_cohort.py)。2026-12-29，pandas 2.2.3 离线实测，两人注册，首日人均从误算的 900 分纠正为 450 分。未核验真实渠道或数据库发布。

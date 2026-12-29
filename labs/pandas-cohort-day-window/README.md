@@ -6,7 +6,7 @@
 
 预期是 7 个注册成员的某批次，首日总消费 9 分，次日新增 198 分；累计到次日 207 分，不被当成首日消费。
 
-核对 MySQL 报表时，直接看[同一快照下复算两路实收](#same-snapshot)。以下是单一支付源的离线示例。
+商城和抽奖可能上报同笔成功收款时，先做[跨源收款检查](#capture)。核对 MySQL 报表时，直接看[同一快照下复算两路实收](#same-snapshot)。以下是单一支付源的离线示例。
 
 ## 怎么使用
 
@@ -81,3 +81,30 @@ Debian 13 x86_64 云电脑、CPython 3.12.16、pandas 2.2.3，合成数据与真
 范围仅限北京时间、正向实收、小批量数据与本例 SQL 精度。两边汇总一致不能证明逐笔支付归属、来源完整性或批次一致。未验生产 BI、跨库快照、大规模长事务、退款和极端精度下的数据库除法。上方旧 pandas 样本中 A、B、C 三人付款，MySQL 首批只有一人付款。两例都得到 7 人 9 分，不能当作同一批数据的交叉验证。
 
 官方资料见 [MySQL 精确值舍入](https://dev.mysql.com/doc/refman/8.4/en/precision-math-rounding.html)、[InnoDB 一致读](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)、[Python Decimal 取整规则](https://docs.python.org/3.13/library/decimal.html#rounding-modes)、[pandas 时间解析](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/core/tools/datetimes.py)和[合并验证示例](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge.py)。
+
+<a id="capture"></a>
+## 商城和抽奖各报一次同笔支付，为什么新客人均翻倍？
+
+来源内的事件号唯一，无法证明两笔钱独立。若一行表示一笔完整成功收款，且渠道保证商户内收款流水号唯一，合并两个来源后用 [audit_captures](audit.py) 代替 audit，参数不变。适用同一租户、币种、金额单位和冻结批次。只有已确认来源互斥时才直接用原入口。
+
+1. 在原始支付行补上 provider（支付机构）、merchant（渠道商户号）、capture_id（成功收款流水号）。三列用权威原始文本，保留前导零，禁止缺失和首尾空白。不能用订单号、金额相同或时间相近推断同笔。
+2. 在注册队列过滤前，用 [duplicated](https://pandas.pydata.org/pandas-docs/version/2.2.3/reference/api/pandas.DataFrame.duplicated.html) 标记完整三列键的所有重复行，按输入顺序从 1 报告位置。即使会员或金额不同也要暂停整批。不同商户或机构可以同号。再按原规则核对来源事件号、完成标记和分母。
+3. 核查渠道流水和归属后生成新的完整批次，重新确认两源封账，再从头复算。不能默认保留第一行，也不要把重复上报当退款。已发布错误数据需另走版本纠正流程。输入必须固定，示例只返回内存结果，不并发发布。
+
+2026-12-29，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。仓库根在独立环境运行：
+
+```sh
+python3 -m pip install pandas==2.2.3 numpy==2.2.6
+python3 -B labs/pandas-cohort-day-window/verify_captures.py
+python3 -B -m unittest discover -s labs/pandas-cohort-day-window -v
+```
+
+[对照示例](verify_captures.py)中两人注册，仅 A 支付 900 分。事件 m1、d9 指向同一流水，原入口算成 1800 分。给定核实后的商城归属重算，两轮均输出（单位分）：
+
+```text
+unchecked D0=1800 LTV0=900.00
+repeated capture at records [1, 2]
+corrected twice D0=900 registered=2 LTV0=450.00
+```
+
+[10 项测试](test_cohort.py)通过，含同号不同商户、流水前导零、改金额、改会员及缺封账。未验真实流水映射、跨批重叠、退款或 MySQL 联调。一个收款拆成多行分摊时须先核对分摊总额与收款，不可直接使用本规则。

@@ -433,7 +433,7 @@ Hive 风格目录的编号是业务标识时，不让 Arrow 自动推断成数�
 
 核对多承运商发货明细时，按承运商和订单号关联订单头，校验多对一并拒绝空键，避免重复头扩大件数。运行 [pandas 发货关联校验](../../labs/pandas-shipment-join-guard/README.md)，对照[发货文件导入](../scenarios/shipment-file-import.md#line-guard)中正常 4 件、重复明细 6 件与重复头 7 件。
 
-按日计算新用户消费时，先固定注册批次人口，再在完整观察窗口计算分日金额和累计 LTV。运行 [pandas 首日消费与累计 LTV](../../labs/pandas-cohort-day-window/README.md)，对照首日 9 分与累计 207 分的不同含义。 与 MySQL 人均不一致时按[同批 LTV 复核](../scenarios/signup-payment-ltv.md#same-snapshot)检查截点、双源完整性和舍入。
+双源可能重复上报时先查[成功收款流水](../scenarios/signup-payment-ltv.md#capture)。按日计算新用户消费时，先固定注册批次人口，再在完整观察窗口计算分日金额和累计 LTV。运行 [pandas 首日消费与累计 LTV](../../labs/pandas-cohort-day-window/README.md)，对照首日 9 分与累计 207 分的不同含义。 与 MySQL 人均不一致时按[同批 LTV 复核](../scenarios/signup-payment-ltv.md#same-snapshot)检查截点、双源完整性和舍入。
 
 ## Polars
 

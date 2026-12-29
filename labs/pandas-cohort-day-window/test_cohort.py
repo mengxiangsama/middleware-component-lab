@@ -103,3 +103,28 @@ class CohortWindowTest(unittest.TestCase):
     def test_same_day_different_spenders_are_distinct_from_registration_count(self):
         self.assertEqual(PAYMENTS.loc[1:3, "member_id"].nunique(), 3)
         self.assertEqual(cohort_totals(SIGNUPS, PAYMENTS, DAY, END, 0), (7, [9]))
+
+
+class CaptureTest(unittest.TestCase):
+    def test_shared_capture_identity(self):
+        from audit import audit_captures
+        from verify_captures import CLOSED, OPTIONS, PAYMENTS, SIGNUPS, TOTAL
+
+        def run(rows, closed=CLOSED):
+            return audit_captures(SIGNUPS, rows, closed, **OPTIONS)[TOTAL]
+
+        for rows in (PAYMENTS, PAYMENTS.assign(cents=[900, 901]),
+                     PAYMENTS.assign(member_id=["A", "outside"]),
+                     PAYMENTS.assign(stream="mall")):
+            with self.assertRaisesRegex(ValueError, "repeated capture"):
+                run(rows)
+        for bad in (None, "", "001 ", 1):
+            with self.assertRaisesRegex(ValueError, "invalid capture identity"):
+                run(PAYMENTS.assign(capture_id=["001", bad]))
+        with self.assertRaisesRegex(ValueError, "missing or ambiguous"):
+            run(PAYMENTS.drop(columns="provider"))
+        for key, values in (("provider", ["p", "q"]), ("merchant", ["store", "other"]),
+                            ("capture_id", ["001", "1"])):
+            rows = PAYMENTS.assign(event_id="same", **{key: values})
+            self.assertEqual(run(rows).first, 1800)
+            self.assertIsNone(run(rows, CLOSED[:1]).first)

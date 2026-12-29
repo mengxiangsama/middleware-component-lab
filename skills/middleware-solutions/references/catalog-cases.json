@@ -23985,5 +23985,35 @@
       "labs/go-singleflight-price/price.go",
       "labs/go-singleflight-price/sku_test.go"
     ]
+  },
+  {
+    "question": "商城抽奖重复上报同笔支付，新客首日消费怎么复算？",
+    "index_cues": [
+      "商城抽奖重复上报同笔支付"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/audit.py",
+      "labs/pandas-cohort-day-window/test_cohort.py",
+      "labs/pandas-cohort-day-window/verify_captures.py"
+    ]
+  },
+  {
+    "question": "新客LTV同笔收款算两次，来源事件号不同如何查重？",
+    "index_cues": [
+      "新客LTV同笔收款算两次"
+    ],
+    "scenarios": [
+      "signup-payment-ltv"
+    ],
+    "evidence": [
+      "labs/pandas-cohort-day-window/README.md",
+      "labs/pandas-cohort-day-window/audit.py",
+      "labs/pandas-cohort-day-window/test_cohort.py",
+      "labs/pandas-cohort-day-window/verify_captures.py"
+    ]
   }
 ]
