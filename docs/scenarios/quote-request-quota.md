@@ -6,6 +6,7 @@
 
 | 已有条件 | 选型与取舍 |
 | --- | --- |
+| 单进程承运商询价允许短暂排队，还要给响应留时间 | [Go 本地预约](#quote-dispatch)，按账号复用令牌桶，不提供跨实例配额或门店保底。 |
 | 多个入口共用供应商账号，要求固定窗口内同时检查总量和单店上限 | [Redisson + Valkey 双层限流](../../labs/redisson-shared-rate/README.md#account-and-shop)。拒绝时两边都不扣，需要共享存储、准确时钟和统一策略。门店上限不能保证每家都有保底份额。 |
 | 准入没有超限，供应商却多收到一次请求 | [授权后的单次发送](#outbound-attempt)。限制底层 HTTP 重发。应用要重试时重新申请，断连可能拿不到报价。 |
 | 客户端已关重试，代理只记一次成功，主备却分别计次 | [核对 NGINX 切备](#proxy-attempt)。按尝试收费时关闭该路径的透明切换，显式重试再申请。 |
@@ -114,3 +115,8 @@ VALKEY_SERVER=/absolute/path/to/valkey-server ./mvnw -B -ntp -f labs/redisson-sh
 - [SupplierQuotes](../../labs/redisson-shared-rate/src/main/java/io/github/middlewarelab/redisson/SupplierQuotes.java) 指向代理。两个入口共用账号和固定窗策略，Redisson 调 Valkey 脚本同时核对总量与单店额度。502 后不退额，允许再试且有剩余时间时，换入口也要重新调用 `quote`。429 等待额度恢复，策略缺失的 503 须核对配置后再开放。
 - [依赖、命令、日志与证据](../../labs/redisson-shared-rate/README.md#proxy-attempt) · [主备接收与共享计数断言](../../labs/redisson-shared-rate/src/test/java/io/github/middlewarelab/redisson/ProxyQuotaIT.java)。仓库根目录设置 `NGINX_BIN` 和 `VALKEY_SERVER` 后运行 `./mvnw -B -ntp -f labs/redisson-shared-rate/pom.xml -Dtest=ProxyQuotaIT clean verify`。
 - 2026-12-21，macOS arm64，JDK 17.0.16 / 21.0.5、Redisson 4.8.0、Valkey 8.1.12、HttpClient 5.6.5、NGINX 1.28.0。默认一次授权得到一条 `502, 200` 上游序列，主备各收一次。关闭切备后，两次授权对应两条独立访问，先 502 再 200。随后两次 429 及一次缺策略 503 均未进入代理。仅验同 JVM 两个客户端、一跳代理和回环合成主备，未验证真实账单、多级重试或按收包时刻严格限额。
+
+<a id="quote-dispatch"></a>
+### 承运商询价排队超时，还要发出请求吗？
+
+单进程只读询价在出站前用 [DispatchQuote](../../labs/go-rate-carrier-reservations/dispatch.go) 先扣除响应预算，再申请预约。取消时尽早归还，发出后超时不返还额度，重试重新准入。跨实例按账号计费仍需上面的共享限流。2026-12-30 Go 1.24.2、x/time v0.14.0 [实测](../../labs/go-rate-carrier-reservations/dispatch_test.go)预算不足和排队取消均未发出请求，下一笔回环 HTTP 收到 1250 分。见[接入、命令和证据](../../labs/go-rate-carrier-reservations/README.md#dispatch)。未验供应商计费。

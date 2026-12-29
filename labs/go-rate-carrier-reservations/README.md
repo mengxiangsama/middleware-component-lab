@@ -28,3 +28,35 @@ go test -mod=readonly -count=1 -v ./...
 | 预约了 1 秒后的请求，在提交预约后 250 毫秒取消 | 下一笔从取消时刻起等 750 毫秒，仍赶得上原来 1 秒的发送时刻 |
 
 在 Go 1.24.2、x/time v0.14.0 上实测通过。v0.14.0 的 Go 模块要求为 1.24.0。[x/time v0.14.0 go.mod](https://go.googlesource.com/time/+/refs/tags/v0.14.0/go.mod)
+
+<a id="dispatch"></a>
+## 排队能赶上发送时间，来不及等报价怎么办？
+
+在单进程询价 worker 出站前调用 [DispatchQuote](dispatch.go)。若只约束最晚开始时间，可直接用上面的 ReserveQuote。若要在页面超时前拿到响应，从请求截止时间扣除为下游保留的耗时，再预约。预算应参考实际请求延迟和回包处理成本，不能保证供应商按时响应。
+
+```go
+// limiter 在账号初始化时创建并复用。send 用传入的上下文发起一次只读请求。
+err := DispatchQuote(ctx, limiter, 3*time.Second, send)
+```
+
+- 传有截止时间的上下文和正预算。预约太晚返回 ErrBudget，页面可提示暂时无法报价。排队被取消时尽早归还预约，后续已有预约时未必能全额归还。唤醒后再查取消状态与剩余时间，过时令牌不保证返还。
+- 发送使用原上下文，不能用排队截止时间限制整个 HTTP 响应。发送后即使超时也不返还额度。若重试需再次准入，仍受原截止时间限制。回调本身要限制重定向与重试，不应用于创建运单。
+- 多实例各自有桶，无法保证共享账号总额。参见[共享限流与单次发送](../../docs/scenarios/quote-request-quota.md#outbound-attempt)。
+
+仓库根执行[回环测试](dispatch_test.go)，需要 Go 1.24，竞态检测另需支持的平台和 C 编译器。
+
+```sh
+go -C labs/go-rate-carrier-reservations test -mod=readonly -count=1 -v ./...
+go -C labs/go-rate-carrier-reservations test -mod=readonly -count=1 -v -race ./...
+go -C labs/go-rate-carrier-reservations vet -mod=readonly ./...
+```
+
+2026-12-30，macOS 26.5 arm64、Go 1.24.2、x/time v0.14.0。普通与竞态模式各三项通过，vet 通过。测试桶每 5 秒补一个令牌，首个已用。真实等待中观察到预约再取消，下一笔在原时段收到 1250 分。以下 HTTP 数为本机服务累计收件次数。
+
+```text
+slot 5s, deadline 6s, response budget 3s: rejected, HTTP=0
+pending quote canceled: reservation returned, HTTP=0
+next quote: HTTP=1, cents=1250
+```
+
+未接真实承运商，未验跨进程计费或调度长停顿。[预约实现](https://github.com/golang/time/blob/v0.14.0/rate/rate.go) · [Go 上下文](https://pkg.go.dev/context#WithDeadline)

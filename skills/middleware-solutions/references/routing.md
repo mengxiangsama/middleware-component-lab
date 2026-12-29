@@ -506,3 +506,5 @@
 - 退款在截止日前成功、次日入账影响七日净买家，查[事后核对](../../../docs/scenarios/daily-sales-day-boundary.md#cutoff-audit)。办理退款本身另查退款流程。
 
 - 购物车改量后断线或未收到回包，先查[改量结果未知](../../../docs/scenarios/cart-hold-quantity.md#watch-unknown)。下单库存占用另核对权威回执。
+
+- 承运商询价排队来不及等响应，查[本地额度预约](../../../docs/scenarios/quote-request-quota.md#quote-dispatch)。多个入口共用总额另查同页共享限流。

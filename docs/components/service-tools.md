@@ -162,7 +162,7 @@ Spring Framework 的 `@ConcurrencyLimit` 可以限制某个受代理方法正在
 
 ## Go rate
 
-Go 询价 Worker 可用 `x/time/rate` 为每个承运商账户预约请求时刻，任务超期或提前取消时归还额度。运行 [Go rate 承运商询价](../../labs/go-rate-carrier-reservations/README.md)，用固定时刻核对取消前后的实际等待。 [Go rate API](https://pkg.go.dev/golang.org/x/time@v0.14.0/rate)
+Go 询价 Worker 可用 `x/time/rate` 为每个承运商账户预约请求时刻，任务超期或提前取消时归还额度。运行 [Go rate 承运商询价](../../labs/go-rate-carrier-reservations/README.md)，用固定时刻核对取消前后的预约延迟。另见[响应预算和回环询价](../scenarios/quote-request-quota.md#quote-dispatch)。 [Go rate API](https://pkg.go.dev/golang.org/x/time@v0.14.0/rate)
 
 ## Failsafe
 
