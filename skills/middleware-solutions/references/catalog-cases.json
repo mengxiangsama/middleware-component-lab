@@ -24299,5 +24299,33 @@
       "labs/postgres-order-timeout-close/receipt.sql",
       "labs/postgres-order-timeout-close/verify_receipt.py"
     ]
+  },
+  {
+    "question": "积分发布同号改分值，实际发出哪版？",
+    "index_cues": [
+      "积分发布同号改分值"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/batch.go",
+      "labs/nats-jetstream-sqlite/batch_test.go"
+    ]
+  },
+  {
+    "question": "订单送积分收到重复确认，能证明到账吗？",
+    "index_cues": [
+      "订单送积分收到重复确认"
+    ],
+    "scenarios": [
+      "paid-order-reward"
+    ],
+    "evidence": [
+      "labs/nats-jetstream-sqlite/README.md",
+      "labs/nats-jetstream-sqlite/batch.go",
+      "labs/nats-jetstream-sqlite/batch_test.go"
+    ]
   }
 ]

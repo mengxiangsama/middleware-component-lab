@@ -274,3 +274,45 @@ func TestRewardBatchArchive(t *testing.T) {
 	expect(t, reader, 100, "SELECT sum(points) FROM balances")
 	t.Log("archive missing/foreign second batch refused; receipt unchanged; balance=100")
 }
+
+func TestRewardPublicationReceipt(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	q := newQueue(t, 2)
+	db, reader := auditDB(t)
+	var version string
+	must(t, reader.QueryRow("select sqlite_version()").Scan(&version))
+	created := provisioned(t, q)
+	a := award{"E1", "A", 42, 100}
+	changed := award{"E1", "A", 42, 900}
+	first, err := publishClosedReward(ctx, q.js, "batch1", "p1", a)
+	must(t, err)
+	must(t, verifyRewardReceipt(ctx, q.js, created, "batch1", "p1", a, first))
+	dup, err := publishClosedReward(ctx, q.js, "batch1", "p1", changed)
+	must(t, err)
+	if !dup.Duplicate || dup.Sequence != first.Sequence || first.Sequence != 1 {
+		t.Fatal(first, dup)
+	}
+	check := func(number string, want award) error {
+		return verifyRewardReceipt(ctx, q.js, created, "batch1", number, want, dup)
+	}
+	if check("p1", changed) == nil || check("p2", a) == nil ||
+		verifyRewardReceipt(ctx, q.js, created.Add(time.Second), "batch1", "p1", a, dup) == nil {
+		t.Fatal("changed body, publication number or stream accepted")
+	}
+	must(t, check("p1", a))
+	q.check(t, 0, 1)
+	expect(t, reader, 0, "SELECT count(*) FROM awards")
+	t.Log("duplicate seq=1: requested 900 refused, original 100 verified, pending=1 awards=0")
+	q.apply(t, db, 1, 1, credited)
+	q.check(t, 0, 0)
+	stream, err := q.js.Stream(ctx, streamName)
+	must(t, err)
+	must(t, stream.DeleteMsg(ctx, first.Sequence))
+	if check("p1", a) == nil {
+		t.Fatal("missing original accepted")
+	}
+	expect(t, reader, 1, "SELECT count(*) FROM awards")
+	expect(t, reader, 100, "SELECT points FROM balances WHERE member_id=42")
+	t.Log("removed original: verification blocked, awards=1 balance=100", "SQLite", version)
+}

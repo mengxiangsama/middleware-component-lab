@@ -88,7 +88,7 @@
 
 ## 支付积分逐单都匹配，怎么发现用的是上批的消息？
 
-**先查原序号上的批号。** 上批已给 A 加了 100 分。本批用相同发布号重发同一笔奖励，JetStream 返回旧序号。原文的事件、订单、会员和积分全对，当前账本也能匹配，但无法据此确认本批有过新发布。
+**先查原序号上的批号。** 只有单笔回执时先[核对发布号和正文](#publication-receipt)。 上批已给 A 加了 100 分。本批用相同发布号重发同一笔奖励，JetStream 返回旧序号。原文的事件、订单、会员和积分全对，当前账本也能匹配，但无法据此确认本批有过新发布。
 
 - 只问一单是否已入账，查[奖励流水](../../labs/nats-jetstream-sqlite/reward.go)。有可信的单批独占区间，只核对业务字段，可沿用[应奖清单](#reward-manifest)。必须核实每条发布的批号时，用[带批号的发布与校验](../../labs/nats-jetstream-sqlite/batch.go)，代价是约束发布头和批次范围。多批合法交错不能套用。
 - 发布端把批号和批内发布号组合去重，重试保持不变。核账端从完整区间读回每条 `Reward-Batch`，缺失、重复或混批就停止。要跨保留期复核，用 [V2 归档与独立回执](../../labs/nats-jetstream-sqlite/archive.go)逐条保留批号，旧 V1 无法补证。先查支付底单和原回执，不能靠缩小范围、自动补发或冲正消除差异。
@@ -107,3 +107,8 @@
 **扩大订阅不是补读历史。** 若在线组已经提交了某队列的进度，新增 Tag 只改变接下来哪些消息能被这一组看到。先查缺的是历史还是新消息；历史用独立只读组或支付账本对账，按原业务事件号核实漏发项，不把对账直接变成发奖。消除旧订阅与新订阅混跑后，核对每条队列的新事件。
 
 [配置、运行和边界](../../labs/rocketmq-consumer-start/README.md#same-group-tag-widen) · [真实 Broker 核对代码](../../labs/rocketmq-consumer-start/StartOffsets.java) · [运行脚本](../../labs/rocketmq-consumer-start/verify.py)。RocketMQ 5.3.4 Remoting 实测：原组位点越过 B1 后，扩大 Tag 只收到新 B2、A3；独立核账组仍读到 B1、B2。未连接云实例、生产账本或重置任何位点。
+
+<a id="publication-receipt"></a>
+## 订单积分同号重发改了分值，怎样判断实际发出哪一版？
+
+用[单笔发布回执核对](../../labs/nats-jetstream-sqlite/batch.go)比对可信建流时间、原序号、批号、发布号和冻结正文。冲突或原文缺失先暂停确认，查账本和发布记录，不自动补发。整批完整性另查[应奖清单](#reward-manifest)。2026-12-30 NATS Server 2.12.2 与 SQLite 3.51.1 [本机联调](../../labs/nats-jetstream-sqlite/batch_test.go)，改发 900 分仍指向 100 分原文，消费后余额 100。见[命令和证据](../../labs/nats-jetstream-sqlite/README.md#publication-receipt)。未验跨集群恢复。

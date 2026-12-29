@@ -347,7 +347,7 @@ two ranges one path: one winner, same-range retry stable, no temporary file
 ### 发布、核账与恢复
 
 1. **支付侧**固定商户、批号和[独立应奖清单](manifest.go)。另在可信记录中固定证据版本、建流时间和封闭区间。沿用 `ORDERS`、`orders.paid`、文件存储和 `LimitsPolicy`，清单和发布范围分别为 1 至 100 条，原文合计最多 8 MiB。多个发布者要先协调独占区间，示例只检测混入，不负责分配区间。
-2. **投递器**调用 [publishClosedReward](batch.go)。批号和批内发布号分别用 1 至 64 个 ASCII 字母、数字、点、下划线或连字符，首字符为字母或数字。业务事件号和订单号保留在原正文中。消息头 `Reward-Batch` 填批号，`Nats-Msg-Id` 为 `批号:批内发布号`。同一发布超时重试时必须复用原号、批号和正文。保存 PubAck，遇到重复确认要查原序号。新发布号不能作为重复加分的理由。
+2. **投递器**调用 [publishClosedReward](batch.go)。批号和批内发布号分别用 1 至 64 个 ASCII 字母、数字、点、下划线或连字符，首字符为字母或数字。业务事件号和订单号保留在原正文中。消息头 `Reward-Batch` 填批号，`Nats-Msg-Id` 为 `批号:批内发布号`。同一发布超时重试时必须复用原号、批号和正文。保存 PubAck，遇到重复确认要查原序号，见[核实单笔发布](#publication-receipt)。新发布号不能作为重复加分的理由。
 3. **核账任务**用 [GetMsg 逐条读回](audit.go)。同一次读取中的消息头和正文一起检查。每条都要有唯一、拼写准确、值与清单完全一致的 `Reward-Batch`。即使清单外的订单也不能跳过。缺头、空值、重复值、大小写变体或外批会返回带序号的 `errBatchEvidence`，不给部分报告，也不生成新归档。检查的是 nats.go 解码后的声明，不验证发布者身份、发布号前缀或上游是否把整批都标错。
 4. **封存和复核**在淘汰前调用 [V2 封存](archive.go)，最多 12 MiB。每条记录保留已核实的批号、序号、主题和正文。沿用[独立回执流程](#reward-archive)，仅在封存成功后登记。相同内容重试复用，冲突时不覆盖。核账按事先选定的版本读取，V1 和 V2 不互相替代。回执、清单、范围或任一行不符都中止。只剩 V1 或缺少可信回执时，保留缺口并找独立原件。
 5. **纠正时**先保留原区间和错误序号，查原发布记录、在途状态和账本。只在另有授权及独立确认的纠正范围时再投。保持业务事件和订单身份，由[消费事务](reward.go)判重并在提交后 ACK。核账本身不拉取消费、不确认、不补发、不撤销已入账的积分。若两次发布是不同奖励，此处的一单一次约束不适用。
@@ -403,3 +403,35 @@ archive missing/foreign second batch refused; receipt unchanged; balance=100
 本例限同机单节点、单商户、小批次。它没有验证真实支付封账、跨机接管、生产权限、断电恢复或自动追缴。业务接入与其他选型见[订单送积分](../../docs/scenarios/paid-order-reward.md#reward-batch)。
 
 官方资料见 [JetStream 消息头与去重](https://docs.nats.io/nats-concepts/jetstream/headers)、[服务端按消息号查重](https://github.com/nats-io/nats-server/blob/v2.12.2/server/stream.go)、[nats.go 消息头](https://github.com/nats-io/nats.go/blob/v1.47.0/nats.go)、[GetMsg 示例](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go)和 [SQLite 读事务](https://www.sqlite.org/lang_transaction.html)。
+
+<a id="publication-receipt"></a>
+## 同一发布号把 100 分改成 900 分，重复确认算改成功吗？
+
+不能据此认定 900 分已发出。需要逐笔证明发布内容时，在投递端收到 PubAck 后、将发布任务标记为已核实前，调用 [verifyRewardReceipt](batch.go)。只关心积分是否到账时查 SQLite 奖励流水，整批查漏仍需[独立应奖清单](#reward-manifest)。
+
+```go
+ack, err := publishClosedReward(ctx, js, batch, number, frozen)
+if err != nil {
+    return err
+}
+return verifyRewardReceipt(ctx, js, created, batch, number, frozen, ack)
+```
+
+- created 取自可信建流记录。批号、批内发布号和 frozen 来自冻结的业务决定。保留原回执和请求关联。需允许读取流信息和原消息，采用本例 LimitsPolicy。复用[区间读取](audit.go)按回执序号查单条，核对流代次、主题、唯一批号头、唯一消息号及完整正文。增加读请求，发布者必须沿用同一序列化方式，字节不同即暂停。
+- 查证失败保留待核状态。网络错误可按原回执有限重查。原文已删、流已换代或内容不符则查独立发布证据和账本，不能直接改号补发。并发消费者可能已入账，核查不执行消费、确认、撤销或加分。
+- 成功只说明读取时该序号内容与请求相符，不证明本次创建了新记录。不能识别保留创建时间的克隆，也不覆盖真实审批、跨集群容灾和退款。
+
+仓库根运行[单笔与账本联调](batch_test.go)。需要 Go 1.24、开启 CGO 和 C 编译器，依赖见 [go.mod](go.mod)。服务在测试进程内仅监听回环地址。
+
+```sh
+go -C labs/nats-jetstream-sqlite test -mod=readonly -count=1 -v -run '^TestRewardPublicationReceipt$' ./...
+```
+
+2026-12-30，macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。去重窗口内改分重试得到序号 1，900 分核对失败，原 100 分核对通过。错发布号和不符的建流时间均拒绝。消费前仍待投 1 条，消费后删除测试原文，查证受阻，账本仍为一笔。
+
+```text
+duplicate seq=1: requested 900 refused, original 100 verified, pending=1 awards=0
+removed original: verification blocked, awards=1 balance=100 SQLite 3.51.1
+```
+
+[服务端去重](https://github.com/nats-io/nats-server/blob/v2.12.2/server/stream.go) · [消息头定义](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/message.go) · [按序号取消息](https://github.com/nats-io/nats.go/blob/v1.47.0/jetstream/test/stream_test.go)

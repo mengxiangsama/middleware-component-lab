@@ -516,3 +516,5 @@
 - 供应商运单对账 CSV 只剩表头，查[独立行数与零单发布](../../../docs/scenarios/shipment-export-filter.md#settlement-count)。订单销售日报另按支付渠道封账。
 
 - 未付款订单关单前已经归还部分库存，查[关单转复核](../../../docs/scenarios/order-unpaid-timeout.md#pg-prior-release)。仅缺预留行时还要确认是否仍全量占用。
+
+- 订单送积分收到重复发布确认，查[回执对应哪版正文](../../../docs/scenarios/paid-order-reward.md#publication-receipt)。确认到账需查奖励流水。
