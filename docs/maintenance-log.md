@@ -9646,3 +9646,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Corretto 21.0.5、Jackson 3.3.0、Annotations 2.23。两轮均拒绝三种非文本，允许同名文本更新到 0，原 12 项坏输入回归通过。仅 JVM 内快照，未验队列和并发替换。
 - Skill 格式与链接、77 个场景及 2160 条用例通过。演练数字与布尔货号，抽查库存回填和订单超时。未安装或调用客户端。
 - 测试进程退出，脚本下载的 Jackson JAR 和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 03:30（北京时间，Mac）· 运单对账只有表头
+
+- 复现表头覆盖 4 行正式账单。新增[独立行数核对](scenarios/shipment-export-filter.md#settlement-count)，缺少控制数时禁止清空。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a109b456c3e14dcc22f544c6e08d79005ae770eb) · [命令与证据](../labs/arrow-csv-settlement-parquet/README.md#expected-rows)
+- macOS 26.5 arm64、Python 3.13.7、PyArrow 26.0.1、DuckDB 1.4.4。真实 Parquet 联调，0/3 行不符时保留原 15.20，确认零单重放后可换成 4 行 16.20。写入超限及错票回归通过。未验真实封账和多写者。
+- Skill 格式及链接、77 个场景及 2162 条用例通过。演练表头漏传与确认零单，抽查库存回填和订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
