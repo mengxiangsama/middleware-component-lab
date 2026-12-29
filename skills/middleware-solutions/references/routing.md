@@ -512,3 +512,5 @@
 - 盘点补传已归档，复核意见冲突或回包丢失，查[逐条复核决定](../../../docs/scenarios/warehouse-stocktake-reconciliation.md#review-decision)。尚未封账的流水冲突先核原始扫码。
 
 - 库存快照的数字或布尔货号误匹配同名文本，查[文本货号校验](../../../docs/scenarios/stock-display-out-of-order.md#text-sku)。合法快照乱序仍需核对版本。
+
+- 供应商运单对账 CSV 只剩表头，查[独立行数与零单发布](../../../docs/scenarios/shipment-export-filter.md#settlement-count)。订单销售日报另按支付渠道封账。

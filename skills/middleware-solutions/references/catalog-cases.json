@@ -24243,5 +24243,33 @@
       "labs/jackson-stock-quantity-coercion/Verify.java",
       "labs/jackson-stock-quantity-coercion/verify.sh"
     ]
+  },
+  {
+    "question": "运单对账CSV只剩表头，能覆盖上版吗？",
+    "index_cues": [
+      "运单对账CSV只剩表头"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/arrow-csv-settlement-parquet/README.md",
+      "labs/arrow-csv-settlement-parquet/verify.py",
+      "labs/arrow-csv-settlement-parquet/verify.sh"
+    ]
+  },
+  {
+    "question": "运单对账确认零单，如何安全发布空表？",
+    "index_cues": [
+      "运单对账确认零单"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/arrow-csv-settlement-parquet/README.md",
+      "labs/arrow-csv-settlement-parquet/verify.py",
+      "labs/arrow-csv-settlement-parquet/verify.sh"
+    ]
   }
 ]

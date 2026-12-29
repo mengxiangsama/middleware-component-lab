@@ -71,7 +71,7 @@
 <a id="settlement-replace"></a>
 ## 运单对账表转换中断，怎样让上一版继续可查？
 
-供应商 CSV 已经核准、单机单写者、报表能放入内存时，用 [replace_with_validated](../../labs/arrow-csv-settlement-parquet/verify.py) 接在校验与下载服务之间。PyArrow 固定运单文本与两位金额，写同目录临时文件。DuckDB 从文件读回，逐票比较运单号、金额和出现次数，通过后才替换正式路径。失败保留原版并报告本批失败，不能把旧表当本次成功。若源文件也可能错，先按[日账清单](#daily-statement)核对。
+供应商 CSV 已经核准、单机单写者、报表能放入内存时，用 [replace_with_validated](../../labs/arrow-csv-settlement-parquet/verify.py) 接在校验与下载服务之间。调用时传入[独立核准的 expected_rows](#settlement-count)。PyArrow 固定运单文本与两位金额，行数通过后写同目录临时文件。DuckDB 从文件读回，逐票比较运单号、金额和出现次数，通过后才替换正式路径。失败保留原版并报告本批失败，不能把旧表当本次成功。若源文件也可能错，先按[日账清单](#daily-statement)核对。
 
 2026-12-25 在 Mac 上用 PyArrow 26.0.1 和 DuckDB 1.4.4 实测写入超限、注入错票及重跑。[运行脚本](../../labs/arrow-csv-settlement-parquet/verify.sh) · [结果与限制](../../labs/arrow-csv-settlement-parquet/README.md#settlement-replace)。未验证多写者版本裁决或对象存储。
 
@@ -164,3 +164,8 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 ### 发货 ZIP 的清单行数能重复或写成 true 吗？
 
 按整数契约接收时，两种都拒收。ZIP 成员唯一仍可能有同名 JSON 字段。在入库前用 [Python 导入函数](../../labs/python-zip-shipment-members/verify.py) 查重、检查整数类型并逐票核对，要求上游更正后重传。要证明文件来自指定来源，还需独立的可信凭据。2026-12-29，CPython 3.13.7 本地 ZIP [回归](../../labs/python-zip-shipment-members/verify_contract.py) 验证拒收后更正得到 000021 共 2 件，见[命令与输出](../../labs/python-zip-shipment-members/README.md#manifest-rows)。未验证数据库并发防重。
+
+<a id="settlement-count"></a>
+### 运单对账 CSV 只有表头，可以清空上一版吗？
+
+仅同批独立清单确认零单才允许换版。否则保持上版并标明本批失败。用[发布函数](../../labs/arrow-csv-settlement-parquet/verify.py)先比行数再逐票核对落盘结果，同数错票仍需[源明细对账](#daily-statement)。2026-12-30，PyArrow 26.0.1 与 DuckDB 1.4.4 本机联调，少行保留原 15.20，确认零行重放后再发布得到 16.20。见[运行脚本](../../labs/arrow-csv-settlement-parquet/verify.sh)和[命令及证据](../../labs/arrow-csv-settlement-parquet/README.md#expected-rows)。限单机单写者，未接真实供应商封账。
