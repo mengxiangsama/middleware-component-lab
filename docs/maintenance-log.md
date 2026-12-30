@@ -9835,3 +9835,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。重连找回两条，已读和取消后只剩新补位车。拒写提醒回滚，原号并发重试只写一次。月台默认回归通过，未验真实司机端、外部短信或多车位候补。
 - Skill 格式与链接、77 个场景及 2214 条用例通过。演练转正漏提醒与取消残留，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时 PostgreSQL、JAR、驱动和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 04:30（北京时间，Mac）· 盘点清单跨进程续页
+
+- 进程内版本重启即失，文本顺序也不同。[SQLite 保存自然排序行号和版本](scenarios/sku-catalog-pagination.md#stored)，同机查询进程可续读。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a0ee958d7a82d86ad95eb1eda370aafcf598deda) · [命令与输出](../labs/node-sku-collation-cursor/README.md#stored)
+- macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1、SQLite 3.49.1。两轮回环 HTTP 实测同序跨页、写失败保留旧页、换版和切回均拒绝旧游标。内存版三脚本回归通过，未验跨主机或并发发布。
+- Skill 格式与链接、77 个场景及 2216 条用例通过。演练重启续页与同序漏行，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
