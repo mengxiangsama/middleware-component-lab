@@ -9730,3 +9730,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4。五脚本通过，缓存用例两次验证晚回填读到 5 天、回执重放保留备用仓、漏通知后到期读到 7 天。时钟可控，未测跨进程通知和线上延迟。
 - Skill 格式与链接、77 个场景及 2184 条用例通过。演练接单仍读旧值和旧查询晚到，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 13:30（北京时间，Mac）· 配送配置跨进程刷新
+
+- 单进程缓存无法直接感知另一进程的提交。新增[订阅与重连补读](scenarios/carrier-routing-edit.md#pg-notify)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/20a99007a31fa5ce6becae4f76381dd26a753bf6) · [命令与输出](../labs/sqlalchemy-carrier-nested-config/README.md#pg-notify)
+- macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、psycopg 3.3.2、PostgreSQL 17.8。两次双进程联调，在线读到 5 天，重连读到 7 天，再更新至 9 天。五组 SQLite 和五组 PostgreSQL 回归通过。未验跨机或主库切换。
+- Skill 格式与链接、77 个场景及 2186 条用例通过。演练跨进程刷新和断线漏通知，抽查库存回填与订单超时。未安装或调用客户端。
+- 七次 PostgreSQL 实例均退出，临时数据库、JAR、驱动、依赖和解包目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
