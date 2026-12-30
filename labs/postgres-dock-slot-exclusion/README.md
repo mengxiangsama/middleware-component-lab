@@ -749,3 +749,29 @@ sh labs/postgres-dock-slot-exclusion/verify.sh --rule-change
 预约和司机选择为测试数据，规则快照在处理期间固定。未覆盖规则热切换、原回执归档、司机鉴权、通知或多车容量改约。
 
 [PostgreSQL 区间约束](https://www.postgresql.org/docs/17/rangetypes.html) · [17.8 上游示例](https://raw.githubusercontent.com/postgres/postgres/REL_17_8/src/test/regress/sql/rangetypes.sql) · [Python 时区测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_zoneinfo/test_zoneinfo.py) · [巴拉圭规则变化](https://raw.githubusercontent.com/eggert/tz/2025a/NEWS)
+
+<a id="promotion-inbox"></a>
+## 补位后取消仍显示未读提醒，怎样避免司机白跑？
+
+**解决什么业务问题？** A 取消后 B、D 补位。即使提交后应用断线，两条提醒都应可查。D 已读、B 又取消且 C 补上时，未读列表应只剩 C。
+
+**建议怎么使用？** 复用[单车位自动候补](#waitlist)。在独立新库按顺序装 schema.sql、[waitlist.sql](waitlist.sql)。已有库需迁移新增表和视图，部署前的补位不会自动生成提醒。只展示当前预约可直接查询 reservation。
+
+1. [waitlist.py](waitlist.py) 的 _promote 用 [WITH 与 RETURNING](https://www.postgresql.org/docs/17/queries-with.html) 仅为实际转正行写入预约号和新版本。直接约上不写。任一提醒或回执写失败，原车取消和所有补位一起回滚。临时故障恢复后以原请求号、原参数有限重试。
+2. 司机打开预约页或重连时，服务端按已授权的预约号查询。下面的 B 为隔离库示例，实际用绑定参数。视图只显示当前仍在该版本、已约、未开始且未读的记录。先展示再确认，掉线可能重复展示，用预约号和版本去重。
+3. 展示后用独立 READ COMMITTED 连接调用 `mark_seen(conn, "east", "B", 2)`。与取消共用月台行锁。返回 True 代表这次写入已读，False 时刷新，可能已读或已失效。取消后保留历史记录。查询后仍可能取消，出发前需复查当前状态。
+
+```sql
+SELECT booking, revision, dock, slot FROM standby.unread_promotion WHERE booking='B';
+SELECT booking, revision, seen_at FROM standby.promotion_notice WHERE booking='B';
+```
+
+按[运行方法](#dock-run)准备 Python、curl、unzip 和 tar，从仓库根执行 `sh labs/postgres-dock-slot-exclusion/verify.sh`。脚本建立并清理临时库。[验证脚本](verify_waitlist.py)在库内断言，2026-12-31 macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2 输出：
+
+```text
+PASS inbox: reconnect B+D, D seen once, cancelled B hidden, only C unread
+PASS notice failure: X retained, Y waiting, concurrent retry created one Y v2 notice
+PASS standby_no_overlap=23P01; active overlaps=0; incomplete receipts=0
+```
+
+以两个数据库连接先后读取模拟页面重连。拒写 Y 提醒后原车 X 保位，解除故障再并发重试只生成一条提醒。未测真实司机端、鉴权、短信送达、已读记录归档或多车位候补。

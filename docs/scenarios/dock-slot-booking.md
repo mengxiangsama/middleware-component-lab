@@ -49,7 +49,7 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 
 1. 在支持候补的预约入口使用[独立表与区间排他约束](../../labs/postgres-dock-slot-exclusion/waitlist.sql)和 [apply_waitlist](../../labs/postgres-dock-slot-exclusion/waitlist.py)。服务负责核实司机、月台和授权，PostgreSQL 锁定该月台后再检查时段。只允许一个入口管理同一资源。
 2. 取消、自动补位、请求回执一起提交。先撤候补则跳过该车，先转正则旧退出请求返回 `STALE`。等锁跨过起点的候补失效。锁超时或回执写失败都不释放原位，原号原参数重试。重放返回历史结果，放行前另查当前状态和版本。
-3. 整个队列在月台锁内逐项核对，适合短队列。优先保证较早登记且能放下的申请，长单可能长期等待。仅适用于单车位，不保证安排最多车辆。二次确认、通知、改期保留顺位、跨台候补或多车共享需另外设计。
+3. 整个队列在月台锁内逐项核对，适合短队列。优先保证较早登记且能放下的申请，长单可能长期等待。仅适用于单车位，不保证安排最多车辆。[站内提醒](#promotion-inbox)可与补位一起提交。二次确认、短信送达、改期保留顺位、跨台候补或多车共享需另外设计。
 
 在仓库根运行 `sh labs/postgres-dock-slot-exclusion/verify.sh`，见[依赖、调用、回执和现状核对 SQL](../../labs/postgres-dock-slot-exclusion/README.md#waitlist)及[并发测试](../../labs/postgres-dock-slot-exclusion/verify_waitlist.py)。2026-12-22，macOS 26.5 arm64，Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。真实多连接验证取消回滚保住原位、提交后 B 和 D 先于新车获位、24 种登记顺序、退出竞争和到期跨锁。原申请回执仍是 `WAITING v1`，B 转正后为 `BOOKED v2`，再取消为 `CANCELLED v3`。合成预约，未接真实门禁。
 
@@ -216,3 +216,12 @@ sh labs/postgres-dock-slot-exclusion/verify.sh
 单车位用 PostgreSQL 排他约束拒绝重叠。撞期后原位和版本不变。对方离开后，重试旧请求仍返回原结果，重新取得司机确认后用新请求号。若调度已提交新版本，旧确认返回 STALE，重读当前安排再通知司机。多车共享不能照用单车位约束。
 
 [联调脚本](../../labs/postgres-dock-slot-exclusion/verify_rule_change.py) · [运行与核对](../../labs/postgres-dock-slot-exclusion/README.md#zone-move)。2026-12-27，PostgreSQL 17.8、Python 3.13.7、IANA 2024b 和 2025a，已验证撞期、重试、重新确认成功和真实锁等待。未接司机端或通知。
+
+<a id="promotion-inbox"></a>
+## 月台候补转正漏通知，司机重连怎样找回？
+
+**解决什么业务问题？** 原车取消后两辆车自动补位。历史申请回执仍写着等待中，司机断线后可能不知道已经约上。已取消的预约也不该继续提示到场。
+
+**建议怎么使用？** 单库、单车位、司机同意自动补位且会打开预约页时，用 [PostgreSQL 提醒表与未读视图](../../labs/postgres-dock-slot-exclusion/waitlist.sql) 和[补位与已读事务](../../labs/postgres-dock-slot-exclusion/waitlist.py)。只关心当前结果可直接查[预约状态](#waitlist)，省去已读记录。要求司机离线也及时知晓时，仍需外部投递和回执。
+
+[运行、输出和接入边界](../../labs/postgres-dock-slot-exclusion/README.md#promotion-inbox) · [断线、取消和写失败测试](../../labs/postgres-dock-slot-exclusion/verify_waitlist.py)。2026-12-31 本机 PostgreSQL 17.8、psycopg 3.3.2 实测。仅站内未读状态，未验证短信或司机到场。

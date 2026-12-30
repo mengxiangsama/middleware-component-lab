@@ -66,11 +66,32 @@ def _promote(conn, dock):
     """, (dock,)).fetchall()
     for booking_id, in queue:
         conn.execute("""
-            UPDATE standby.reservation AS candidate SET state='BOOKED', revision=revision+1
-            WHERE candidate.id=%s AND candidate.state='WAITING'
-            AND NOT EXISTS (
-                SELECT 1 FROM standby.reservation AS active
-                WHERE active.dock=candidate.dock AND active.state='BOOKED'
-                  AND active.slot && candidate.slot
+            WITH promoted AS (
+                UPDATE standby.reservation AS candidate SET state='BOOKED', revision=revision+1
+                WHERE candidate.id=%s AND candidate.state='WAITING'
+                AND NOT EXISTS (
+                    SELECT 1 FROM standby.reservation AS active
+                    WHERE active.dock=candidate.dock AND active.state='BOOKED'
+                      AND active.slot && candidate.slot
+                )
+                RETURNING id, revision
             )
+            INSERT INTO standby.promotion_notice (booking, revision)
+            SELECT id, revision FROM promoted
         """, (booking_id,))
+
+
+def mark_seen(conn, dock, booking, revision):
+    """After display, on an authorized booking. Never confirms dispatch or delivery."""
+    with conn.transaction():
+        if conn.execute("SHOW transaction_isolation").fetchone() != ("read committed",):
+            raise ValueError("use READ COMMITTED")
+        conn.execute("SELECT id FROM standby.dock WHERE id=%s FOR UPDATE", (dock,)).fetchone()
+        row = conn.execute("""
+            UPDATE standby.promotion_notice n SET seen_at=clock_timestamp()
+            FROM standby.unread_promotion u
+            WHERE u.dock=%s AND u.booking=%s AND u.revision=%s
+              AND (n.booking, n.revision) = (u.booking, u.revision)
+            RETURNING n.booking
+        """, (dock, booking, revision)).fetchone()
+        return row is not None

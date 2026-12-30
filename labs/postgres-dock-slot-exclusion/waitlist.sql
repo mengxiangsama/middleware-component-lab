@@ -18,3 +18,17 @@ CREATE TABLE standby.reservation (
         WHERE (state = 'BOOKED')
 );
 CREATE INDEX standby_queue ON standby.reservation (dock, ticket) WHERE state = 'WAITING';
+
+-- Durable inbox for automatic promotions only. Keep the record after cancellation.
+CREATE TABLE standby.promotion_notice (
+    booking text NOT NULL REFERENCES standby.reservation(id),
+    revision bigint NOT NULL,
+    seen_at timestamptz,
+    PRIMARY KEY (booking, revision)
+);
+
+CREATE VIEW standby.unread_promotion AS
+SELECT n.booking, n.revision, r.dock, r.slot
+FROM standby.promotion_notice n
+JOIN standby.reservation r ON (r.id, r.revision) = (n.booking, n.revision)
+WHERE n.seen_at IS NULL AND r.state='BOOKED' AND lower(r.slot)>statement_timestamp();

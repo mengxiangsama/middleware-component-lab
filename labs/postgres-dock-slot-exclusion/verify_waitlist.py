@@ -11,7 +11,7 @@ from psycopg import sql
 from psycopg.errors import CheckViolation, ExclusionViolation, LockNotAvailable
 
 from verify_commands import race_booking
-from waitlist import apply_waitlist
+from waitlist import apply_waitlist, mark_seen
 
 
 def verify_waitlist(options, db):
@@ -61,6 +61,7 @@ def verify_waitlist(options, db):
     assert race(cancel("A"), join("late"), released, rollback=True) == queued
     assert receipt("cancel-A") is None and active("east") == [("A", 1), ("R", 1)]
     assert state("B") == state("D") == queued
+    assert db.execute("SELECT * FROM standby.promotion_notice").fetchall() == []
     assert race(cancel("A"), join("new"), released) == queued
     assert active("east") == [("B", 2), ("D", 2), ("R", 1)]
     assert all(state(key) == queued for key in ("C", "long", "late", "new"))
@@ -77,7 +78,23 @@ def verify_waitlist(options, db):
     assert apply("leave-B", "withdraw", "B", 1, "east") == stale
     assert apply("cancel-old", "cancel", "B", 1, "east") == stale
     assert apply(*cancel("A")) == released
+    unread = "SELECT booking, revision FROM standby.unread_promotion WHERE dock='east' ORDER BY booking"
+    with psycopg.connect(**options) as phone:
+        assert phone.execute(unread).fetchall() == [("B", 2), ("D", 2)]
+    # Lost response before acknowledgement: both notices survive reconnect.
+    with psycopg.connect(**options) as phone:
+        assert phone.execute(unread).fetchall() == [("B", 2), ("D", 2)]
+        assert not mark_seen(phone, "west", "D", 2)
+        assert not mark_seen(phone, "east", "D", 1)
+        assert mark_seen(phone, "east", "D", 2)
+        assert not mark_seen(phone, "east", "D", 2)
+        assert phone.execute(unread).fetchall() == [("B", 2)]
     assert apply(*cancel("B", version=2)) == ("CANCELLED", 3)
+    assert db.execute(unread).fetchall() == [("C", 2)]
+    assert not mark_seen(db, "east", "B", 2)
+    assert db.execute("SELECT booking, seen_at IS NOT NULL FROM standby.promotion_notice "
+                      "ORDER BY booking").fetchall() == [("B", False), ("C", False), ("D", True)]
+    print("PASS inbox: reconnect B+D, D seen once, cancelled B hidden, only C unread")
     assert state("C") == promoted and state("long") == queued
     assert db.execute(check_b).fetchone() == ("WAITING", 1, "CANCELLED", 3)
     assert apply(*cancel("R")) == released and state("long") == queued
@@ -126,8 +143,20 @@ def verify_waitlist(options, db):
         raise AssertionError("receipt write must fail after promotion")
     assert receipt(release[0]) is None and state("X") == booked and state("Y") == queued
     db.execute("ALTER TABLE standby.dock_request DROP CONSTRAINT reject_receipt")
+    assert db.execute("SELECT * FROM standby.promotion_notice WHERE booking='Y'").fetchall() == []
+    db.execute("ALTER TABLE standby.promotion_notice ADD CONSTRAINT reject_y CHECK (booking <> 'Y')")
+    try:
+        apply(*release)
+    except CheckViolation as exc:
+        assert exc.diag.constraint_name == "reject_y"
+    else:
+        raise AssertionError("notice failure must roll back cancellation")
+    assert receipt(release[0]) is None and state("X") == booked and state("Y") == queued
+    db.execute("ALTER TABLE standby.promotion_notice DROP CONSTRAINT reject_y")
     assert race(release, release, released) == released
     assert state("Y") == promoted and receipt(release[0]) == released
+    assert db.execute("SELECT revision FROM standby.promotion_notice WHERE booking='Y'").fetchall() == [(2,)]
+    print("PASS notice failure: X retained, Y waiting, concurrent retry created one Y v2 notice")
     print("PASS 55P03 and receipt 23514: X retained, Y waiting, no receipt; same key twice -> Y v2")
 
     # All 24 arrival orders: the first full-length or middle request excludes both

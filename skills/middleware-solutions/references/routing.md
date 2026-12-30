@@ -564,3 +564,5 @@
 - 配送改址后附近列表仍有旧单、已领运单从半径索引移除，查[配送预览增量更新](../../../docs/scenarios/shipment-dispatch-radius.md#radius-changes)。实际归属冲突看同页整批领取。
 
 - 运单退回后旧列表还能领吗、运单坐标没变领取版本已过期，查[预览与领取版本](../../../docs/scenarios/shipment-dispatch-radius.md#preview-claim)。只排查地址变化导致漏单时看同页增量预览。
+
+- 月台候补转正漏通知、补位后取消仍显示未读提醒，查[月台站内提醒](../../../docs/scenarios/dock-slot-booking.md#promotion-inbox)。司机二次确认与外部短信送达仍待验。

@@ -24973,5 +24973,35 @@
       "labs/h3-shipment-neighborhood/dispatch_preview.py",
       "labs/h3-shipment-neighborhood/verify_preview.py"
     ]
+  },
+  {
+    "question": "月台候补转正漏通知，断线后怎么找回？",
+    "index_cues": [
+      "月台候补转正漏通知"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/waitlist.py",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py",
+      "labs/postgres-dock-slot-exclusion/waitlist.sql"
+    ]
+  },
+  {
+    "question": "补位后取消仍显示未读提醒，怎样避免司机白跑？",
+    "index_cues": [
+      "补位后取消仍显示未读提醒"
+    ],
+    "scenarios": [
+      "dock-slot-booking"
+    ],
+    "evidence": [
+      "labs/postgres-dock-slot-exclusion/README.md",
+      "labs/postgres-dock-slot-exclusion/waitlist.py",
+      "labs/postgres-dock-slot-exclusion/verify_waitlist.py",
+      "labs/postgres-dock-slot-exclusion/waitlist.sql"
+    ]
   }
 ]
