@@ -9828,3 +9828,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1 与 Core 4.5.0。两轮双连接交错，已领、退回、移出和移回均拒绝旧批次，刷新后领取及重试通过。六脚本回归。未验在线订阅与跨节点同步。
 - Skill 格式与链接、77 个场景及 2212 条用例通过。演练原址退回与版本过期，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 03:00（北京时间，Mac）· 卸货月台候补转正后找回站内提醒
+
+- 历史回执仍显示等待，断线司机可能漏看补位。[转正和提醒同事务提交](scenarios/dock-slot-booking.md#promotion-inbox)，按当前预约版本过滤未读。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/41e189ab85abc4c1685ca4f6c35f0b7f9bb728a4) · [命令与输出](../labs/postgres-dock-slot-exclusion/README.md#promotion-inbox)
+- macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、btree_gist 1.7、psycopg 3.3.2。重连找回两条，已读和取消后只剩新补位车。拒写提醒回滚，原号并发重试只写一次。月台默认回归通过，未验真实司机端、外部短信或多车位候补。
+- Skill 格式与链接、77 个场景及 2214 条用例通过。演练转正漏提醒与取消残留，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时 PostgreSQL、JAR、驱动和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
