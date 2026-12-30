@@ -70,3 +70,12 @@
 **显示 MySQL 已批准的完整语言包。** Nacos 提供传输内容；远端同一版本且正文摘要一致才能用，否则回到批准正文。无可信批准记录就隐藏两条，不靠候选或旧缓存。少改文案时也可直接从 MySQL 读；只靠本地备份不能防备份回退。
 
 [接入和运行](../../labs/mysql-promotion-release-authority/README.md#nacos-mysql-authority) · [Java 渲染](../../labs/mysql-promotion-release-authority/NacosAuthority.java) · [联调断言](../../labs/mysql-promotion-release-authority/run.py) · [脚本](../../labs/nacos-startup-config-gate/verify.sh)。Nacos 3.3.1＋MySQL 8.0.46 实测，新 JVM 遇远端旧版、同版异文和未批新版都使用 v4；批准 v5 后远端回退也不降版。只验真实 HTTP 读取与合成审批，不是 Nacos SDK 回调或真实页面联调。
+
+<a id="view-clear"></a>
+## 活动提示清空后旧金额又出现，如何拦住迟到的回调？
+
+**解决什么业务问题？** 新请求的剩余金额为 0.004，按两位小数规则必须隐藏。旧请求的 12.34 随后返回，可能导致活动横幅隐藏但详情残留，或两处旧值重新出现。
+
+**建议怎么使用？** Swing 界面允许加载时短暂空白时，在发请求、换账号或离开页面时清空两处内容，结果返回时只接受当前请求的首次完成。同步组装只需处理[金额精度和空结果](#request-amount)。若旧版来自配置重发，应检查发布版本，不能靠页面请求顺序解决。
+
+[模板输出](../../labs/jdk-localized-template-reload/Verify.java) → [控件接入与断言](../../labs/jdk-localized-template-reload/VerifyView.java) → [运行及证据](../../labs/jdk-localized-template-reload/README.md#view-clear)。2026-12-30，JDK 17 和 21 无窗口验证了 Swing 控件状态，未验浏览器或移动端。

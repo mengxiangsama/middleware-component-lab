@@ -24775,5 +24775,33 @@
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py"
     ]
+  },
+  {
+    "question": "活动提示清空后旧金额又出现，如何挡住旧请求？",
+    "index_cues": [
+      "活动提示清空后旧金额又出现"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java",
+      "labs/jdk-localized-template-reload/VerifyView.java"
+    ]
+  },
+  {
+    "question": "活动横幅隐藏但详情残留，怎么同时清掉两处？",
+    "index_cues": [
+      "活动横幅隐藏但详情残留"
+    ],
+    "scenarios": [
+      "localized-promotion-template"
+    ],
+    "evidence": [
+      "labs/jdk-localized-template-reload/README.md",
+      "labs/jdk-localized-template-reload/Verify.java",
+      "labs/jdk-localized-template-reload/VerifyView.java"
+    ]
   }
 ]

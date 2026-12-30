@@ -73,3 +73,38 @@ CHECK raw_end=null incomplete=14 notices=0 retry=0 recovered=2
 每种顺序均验起止两端分别缺值、空串、空白、不换行空格、窄不换行空格、零宽空格和混合方向标记。缺失请求重试仍为空，下一次有效请求两处恢复。含窄空格的上午和下午文本及真实零金额保留。原金额、八类坏包和重排断言通过。未验证真实页面、配置中心或并发响应顺序。
 
 [MessageFormat](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/text/MessageFormat.html) · [OpenJDK 实现](https://raw.githubusercontent.com/openjdk/jdk21u/master/src/java.base/share/classes/java/text/MessageFormat.java) · [空白字符](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Character.html) · [官方示例](https://docs.oracle.com/javase/tutorial/i18n/format/messageFormat.html)
+
+<a id="view-clear"></a>
+## 活动提示返回空结果后，怎么避免旧金额重新出现？
+
+**解决什么业务问题？** 服务已经隐藏无法精确显示的金额，客户端仍可能保留先前的文本，或被较慢的回调覆盖。验收时同时核对横幅、详情的文本和可见属性，确认真实零金额仍能恢复。
+
+**建议怎么使用？** 一个页面持有一个 [View](VerifyView.java)，两个 JLabel 由同一事件线程更新。适用于可以在请求期间隐藏旧内容的 Swing 页面。每次重试创建新标记，不能只比较活动编号，同一活动的余额也会变。
+
+1. 在事件线程调用 `Object token = view.begin()` 清空并隐藏两处。后台取得 [Templates.render](Verify.java) 的不可变映射后调用 `view.complete(token, result)`。失败或取消时传空映射。
+2. 回调进入事件队列后再比较标记，首次匹配即使结果为空也消耗标记。旧成功、旧失败和重复回调均不会改变当前显示。字段缺失时整对隐藏。换号、卸载或取消后不再等待时在事件线程调用 `view.reset()`。
+3. 数据修复后发新请求。取消后台工作可减少开销，已经入队的回调仍须校验。这里没有业务写入，无需补偿交易。
+
+只需要带 java.desktop 的完整 JDK。从仓库根运行，编译产物写入独立临时目录。
+
+```sh
+(
+  set -eu
+  out=$(mktemp -d)
+  trap 'rm -rf -- "$out"' EXIT
+  src=labs/jdk-localized-template-reload
+  javac -J-Djava.awt.headless=true -encoding UTF-8 -d "$out" "$src/Verify.java" "$src/VerifyView.java"
+  java -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$out" Verify
+  java -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$out" VerifyView
+)
+```
+
+2026-12-30，macOS 26.5 arm64，Microsoft OpenJDK 17.0.16 和 Corretto 21.0.5。原模板回归通过，两版控件验证均输出：
+
+```text
+0.004 then late and duplicate callbacks: both empty and hidden
+zero then stale error: both visible, remaining=0,00
+partial pair and detached page: both empty and hidden
+```
+
+测试按指定顺序提交回调，在真实 Swing 事件线程读取控件状态。没有打开窗口或验证屏幕绘制、网络时序、浏览器、移动端及 Nacos 联调。参考 [事件派发线程](https://docs.oracle.com/javase/tutorial/uiswing/concurrency/dispatch.html)与 [JLabel](https://docs.oracle.com/en/java/javase/17/docs/api/java.desktop/javax/swing/JLabel.html)。

@@ -550,3 +550,5 @@
 - 运单回调锁忙耗尽后重投、扫码状态入库后漏发确认，看[状态快照重投](../../../docs/scenarios/shipment-scan-admission.md#callback-redelivery)。按扫描流水做报表去重则查同页 scan-relay。
 
 - 未登记运单堵住后续签收、运单补登记后恢复隔离快照，查[运单隔离和恢复](../../../docs/scenarios/shipment-scan-admission.md#callback-handoff)。原始报文无法解析则看同页坏消息隔离。
+
+- 活动提示清空后旧金额又出现、活动横幅隐藏但详情残留，看[请求顺序与双控件清除](../../../docs/scenarios/localized-promotion-template.md#view-clear)。配置平台推送旧文案则查同页发布版本。

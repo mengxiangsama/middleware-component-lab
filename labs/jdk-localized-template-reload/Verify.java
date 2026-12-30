@@ -116,6 +116,12 @@ public final class Verify {
         if (seen.size() != 4) throw new IllegalArgumentException("missing arguments");
     }
 
+    static Templates sampleTemplates() throws IOException {
+        var templates = new Templates();
+        templates.apply(bundle(GOOD, REORDERED));
+        return templates;
+    }
+
     private static String bundle(String banner, String detail) {
         return "banner=" + banner + "\ndetail=" + detail + "\n";
     }
