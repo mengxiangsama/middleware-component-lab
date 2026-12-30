@@ -24551,5 +24551,33 @@
       "labs/redis-award-cutoff-ties/approval.py",
       "labs/redis-award-cutoff-ties/verify.py"
     ]
+  },
+  {
+    "question": "配送时限改完接单仍读旧值，库内已经更新怎么办？",
+    "index_cues": [
+      "配送时限改完接单仍读旧值"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_cache.py"
+    ]
+  },
+  {
+    "question": "路由缓存旧查询晚到，能覆盖新策略吗？",
+    "index_cues": [
+      "路由缓存旧查询晚到"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_cache.py"
+    ]
   }
 ]

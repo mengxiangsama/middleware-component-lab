@@ -2,7 +2,7 @@
 
 ## 解决什么业务问题？
 
-东仓高优先级订单的配送时限原为 3 天。甲打开备用仓，乙在早先打开的页面把时限改成 5 天。乙提交整份旧配置可能关闭备用仓。也可能只改了内存中的嵌套字典，接单服务仍读到 3 天。验收要用独立会话读回两个字段。
+东仓高优先级订单的配送时限原为 3 天。甲打开备用仓，乙在早先打开的页面把时限改成 5 天。乙提交整份旧配置可能关闭备用仓。也可能只改了内存中的嵌套字典，接单服务仍读到 3 天。验收要用独立会话读回两个字段。若数据库正确但接单仍读旧值，查[路由缓存刷新](#route-cache)。
 
 ## 建议怎么使用？
 
@@ -35,3 +35,10 @@ python3 -B labs/sqlalchemy-carrier-nested-config/verify_edit.py
 配送配置同号并发保存时，两边可能都在回执写入前查到空结果。保存接口使用 [save](../../labs/sqlalchemy-carrier-nested-config/audit.py)。遇到版本冲突，先回滚再开新会话查回执。路由、请求号、操作者、原版本和改动都相同才返回已提交的版号。无回执时让用户重读确认，不能自动改成当前版本重试。若每次点击各自生成编号，只能按两个独立编辑处理。
 
 [两连接竞争测试](../../labs/sqlalchemy-carrier-nested-config/verify_parallel.py) · [运行与计数核对](../../labs/sqlalchemy-carrier-nested-config/README.md#parallel)。2026-12-29，SQLAlchemy 2.1.9、SQLite 3.50.4。两轮各 20 次竞争，完全相同的请求都收到第 2 版，每条路由只增加一份回执。未验证生产数据库隔离和线上鉴权。
+
+<a id="route-cache"></a>
+## 已经保存成 5 天，为什么接单还是 3 天？
+
+先用独立会话读库。库内仍是 3 天时排查嵌套更新与回滚。若库内是 5 天、旧查询却在提交后才返回，单纯清缓存仍可能写回 3 天。编辑和接单共用一个进程、允许短暂旧读时，用 [RouteCache](../../labs/sqlalchemy-carrier-nested-config/route_cache.py) 记录最低可用版本，提交后拒绝较旧回填，漏通知靠固定有效期重读。不能容忍旧读时，接单直接在业务事务内复核当前版本。
+
+[线程竞争与过期测试](../../labs/sqlalchemy-carrier-nested-config/verify_cache.py) · [2026-12-30 SQLAlchemy 2.1.9、SQLite 3.50.4 运行记录](../../labs/sqlalchemy-carrier-nested-config/README.md#route-cache)。未验跨节点通知。

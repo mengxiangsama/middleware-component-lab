@@ -119,3 +119,28 @@ same command=5 double v2; changed command or actor=10 rejected; other key=5 stal
 ~~~
 
 每轮 5 对同命令都返回第 2 版，10 对异内容或异操作者拒绝后写者，5 对不同编号仍报告版本冲突。每对更新行数分别为 1 和 0。未验其他数据库的锁等待、序列化失败或跨节点缓存。
+
+<a id="route-cache"></a>
+## 配送配置已提交，旧查询晚到会覆盖新版吗？
+
+仅在同一进程、固定路由、版本只增且允许短暂旧读时使用。每条路由共用一个 [RouteCache](route_cache.py)。示例在授权后调用 `cache = RouteCache(engine, "east", 10)`，保存用 `cache.edit("A", "alice", 1, days=5)`，接单读 `cache.get()` 的 revision、days 和 west_fallback。
+
+1. edit 复用[事务回执](audit.py)，保存成功后取已知版本最大值。回执重放不降版。保存失败不通知，版本冲突重读确认，提交结果未知用原号原参数核对。
+2. 未命中用[新会话](https://docs.sqlalchemy.org/en/21/orm/session_basics.html)读完整快照，数据库查询期间不持缓存锁。回填时在锁内检查版本与期限，拒绝旧值后再试一次。数据库异常直接上抛，两次都拿不到可用结果则暂停接单，不回退旧配置。
+3. 使用[单调时钟](https://docs.python.org/3/library/time.html#time.monotonic)，从查询开始计时，命中不续期。提交到通知之间仍有窗口。漏通知时可能读旧到过期，示例 10 秒须按可接受延迟调整。无法撤回已交给调用方的旧策略。回档、删后重建和多进程需另行处理。
+
+沿用本页依赖，从仓库根运行[文件库测试](verify_cache.py)。
+
+```sh
+python3 -B labs/sqlalchemy-carrier-nested-config/verify_cache.py
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4。两次均得到
+
+```text
+late v1 returned v2/5 days; replay and stale edit kept v3/5 days/fallback on
+missed notice: t=9 v3; t=10 v4/7 days/fallback on
+two expired reads: unavailable
+```
+
+真实线程在读到第 1 版后暂停，另一线程提交并缓存第 2 版，恢复后两方都读到 5 天。第 3 版打开备用仓后，旧回执不改缓存。直接写库模拟漏通知，用可控时钟推进到第 10 秒，读到第 4 版的 7 天并保留备用仓。慢读同样以可控时钟模拟，未测线上延迟和跨节点缓存。返回[配送路由编辑](../../docs/scenarios/carrier-routing-edit.md#route-cache)。

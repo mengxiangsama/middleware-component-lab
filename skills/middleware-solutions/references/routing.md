@@ -534,3 +534,5 @@
 - 排行榜同分奖励在恢复后少人，审批和资格却相同，查[按封榜分数复算](../../../docs/scenarios/leaderboard-award-cutoff.md#recheck-ties)。只想选固定席位时先核对活动规则。
 
 - 排行榜分数和发奖名单一起恢复到旧版本，本地重算也一致，查[发分前核对独立审批原件](../../../docs/scenarios/leaderboard-award-cutoff.md#award-archive)。仅名单漏人可先按封榜分数复算。
+
+- 配送时限改完接单仍读旧值，先用新会话核实落库。数据库已更新时查[路由缓存与回填](../../../docs/scenarios/carrier-routing-edit.md#route-cache)，库内仍旧时查同页嵌套编辑和版本冲突。
