@@ -9821,3 +9821,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1 与 Core 4.5.0。两轮各两批，每批七组查询对照全量。改址、领取移除、退回、重放和六类拒绝通过。五脚本回归，单发布者合成变更，未联调领取或在线订阅。
 - Skill 格式与链接、77 个场景及 2210 条用例通过。演练改址残留与已领移除，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 02:30（北京时间，Mac）· 运单原址退回后防止旧列表误领
+
+- 空间查询仅返回编号与距离，提交时补读版本会误用新状态。[列表保留原版本](scenarios/shipment-dispatch-radius.md#preview-claim)，刷新仍全量读取，按变化更新索引。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a4fe86e7c027d95db9fb285f4948dc475ce7f062) · [命令与输出](../labs/h3-shipment-neighborhood/README.md#preview-claim)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1 与 Core 4.5.0。两轮双连接交错，已领、退回、移出和移回均拒绝旧批次，刷新后领取及重试通过。六脚本回归。未验在线订阅与跨节点同步。
+- Skill 格式与链接、77 个场景及 2212 条用例通过。演练原址退回与版本过期，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
