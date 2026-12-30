@@ -290,6 +290,15 @@ MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变
 
 **解决什么业务问题？** 仓库提前归还部分库存后，订单状态仍为 PENDING。付款回调只比较状态就可能确认一笔无法足量履约的订单。
 
-**建议怎么使用？** 若库存与订单同库、提前归还都有可信记录，在 [PostgreSQL 付款触发器](../../labs/postgres-order-timeout-close/receipt.sql)检查释放记录。命中时回滚本地状态变更并转复核。无提前归还路径时，可沿用条件更新。定时扫描和延时消息都不能替代付款入口检查。
+**建议怎么使用？** 若库存与订单同库、提前归还都有可信记录，在 [PostgreSQL 付款触发器](../../labs/postgres-order-timeout-close/receipt.sql)检查释放记录。命中时回滚本地状态变更并[保存付款复核记录](#pg-payment-decision)。无提前归还路径时，可沿用条件更新。定时扫描和延时消息都不能替代付款入口检查。
 
 [竞争测试](../../labs/postgres-order-timeout-close/verify_receipt.py) · [命令和核对步骤](../../labs/postgres-order-timeout-close/README.md#payment-release)。2026-12-30 PostgreSQL 17.8 单机实测。PENDING 仅表示本地未确认，禁止据此推断渠道未扣款或引导再次支付。
+
+<a id="pg-payment-decision"></a>
+## 库存已退付款复核漏单，怎样避免支付回调重发重复建复核单？
+
+**解决什么业务问题？** 库存已部分归还，付款更新被拒绝。如果只在内存返回复核结果，服务中断后可能无据可查。同一交易的多次通知只应留一条记录，同一订单的第二笔实收则要单独核实。
+
+**建议怎么使用？** 已确认实收且订单和库存同库时，用 [PostgreSQL 交易记录](../../labs/postgres-order-timeout-close/receipt.sql)保存首次处理结果。在 [record_payment](../../labs/postgres-order-timeout-close/verify_receipt.py) 外层事务提交后才确认接收。已有可靠收件箱的项目可复用其唯一键和事务，避免两处重复派单。仅凭订单号无法区分重发和第二笔实收。
+
+[运行、复核查询与证据](../../labs/postgres-order-timeout-close/README.md#payment-decision)。2026-12-30 PostgreSQL 17.8 本机验证。渠道事件为测试输入，未联调扣款、审批或退款。

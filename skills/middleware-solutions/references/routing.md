@@ -554,3 +554,5 @@
 - 活动提示清空后旧金额又出现、活动横幅隐藏但详情残留，看[请求顺序与双控件清除](../../../docs/scenarios/localized-promotion-template.md#view-clear)。配置平台推送旧文案则查同页发布版本。
 
 - 提前退库存后付款回调、预留已释放还能标已付吗，查[待付单的释放记录与付款竞争](../../../docs/scenarios/order-unpaid-timeout.md#pg-payment-release)。若已关单且渠道已扣款，还须核实外部交易并处理补偿。
+
+- 库存已退付款复核漏单、支付回调重发重复建复核单，见[交易号和本地处理结果](../../../docs/scenarios/order-unpaid-timeout.md#pg-payment-decision)。渠道是否扣款仍须单独查证。

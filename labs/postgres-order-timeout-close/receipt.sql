@@ -77,3 +77,15 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION restore_and_close(text, timestamptz) FROM PUBLIC;
+
+-- One row per verified capture. A review row is the durable local work item.
+-- Keep the original decision immutable after commit, even after manual processing.
+CREATE TABLE payment_decision (
+    account text NOT NULL CHECK (account <> ''),
+    charge_id text NOT NULL CHECK (charge_id <> ''),
+    order_id text NOT NULL REFERENCES orders,
+    amount_minor bigint NOT NULL CHECK (amount_minor > 0),
+    currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+    decision text NOT NULL CHECK (decision IN ('review', 'paid')),
+    PRIMARY KEY (account, charge_id)
+);

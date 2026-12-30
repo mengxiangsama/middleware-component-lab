@@ -259,6 +259,91 @@ def payment_race(gate, worker, observer, pool):
     print("PASS payment first: late release skipped, PAID A=16 B=26")
 
 
+def _decide(con, account, charge, name, amount, currency):
+    # Called inside an outer transaction. Claim the transaction key before touching the order.
+    inserted = con.execute("""
+        INSERT INTO payment_decision VALUES (%s,%s,%s,%s,%s,'review')
+        ON CONFLICT (account, charge_id) DO NOTHING RETURNING charge_id
+    """, (account, charge, name, amount, currency)).fetchone()
+    if not inserted:
+        # Separate statement for a fresh READ COMMITTED snapshot after a concurrent insert.
+        row = con.execute("""
+            SELECT order_id, amount_minor, currency, decision FROM payment_decision
+            WHERE account=%s AND charge_id=%s
+        """, (account, charge)).fetchone()
+        if not row or row[:3] != (name, amount, currency):
+            raise ValueError("payment identity conflict")
+        return row[3]
+
+    # pay() now uses a savepoint. P7501 rolls back only the order update.
+    if pay(con, name) != "paid":
+        return "review"  # includes a new charge on an already closed or paid order
+    con.execute("UPDATE payment_decision SET decision='paid' WHERE account=%s AND charge_id=%s",
+                (account, charge))
+    return "paid"
+
+
+def record_payment(con, account, charge, name, amount, currency):
+    """For verified captures with stable channel/merchant scope and integer minor units."""
+    require_idle(con)
+    if not all(isinstance(x, str) and x.strip() for x in (account, charge, name, currency)):
+        raise ValueError("expected nonblank text identifiers")
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("invalid minor units")
+    with con.transaction():
+        return _decide(con, account, charge, name, amount, currency)
+
+
+def durable_review(gate, worker, observer, pool):
+    event = ("channel/shop", "007", "released", 1250, "CNY")
+    lookup = "SELECT charge_id, order_id, decision FROM payment_decision ORDER BY charge_id"
+    try:
+        record_payment(worker, event[0], 7, *event[2:])
+    except ValueError as exc:
+        assert "text identifiers" in str(exc)
+    else:
+        raise AssertionError("numeric charge ID accepted")
+    with gate.transaction(force_rollback=True):
+        assert _decide(gate, *event) == "review"
+    assert observer.execute(lookup).fetchall() == []
+    with gate.transaction():
+        assert _decide(gate, *event) == "review"
+        other = pool.submit(record_payment, worker, *event)
+        observe_wait(observer, other, worker.info.backend_pid, gate.info.backend_pid)
+        assert observer.execute(lookup).fetchall() == []
+    assert other.result(timeout=7) == "review"
+    assert record_payment(observer, *event) == "review"
+    assert observer.execute(lookup).fetchall() == [("007", "released", "review")]
+    print("PASS concurrent callbacks and lost response: one review for 007, order PENDING")
+
+    add(observer, "fresh", ORIGINAL)
+    receipt(observer, "fresh", ORIGINAL)
+    for changed in (("fresh", 1250, "CNY"), ("released", 1251, "CNY"), ("released", 1250, "USD")):
+        try:
+            record_payment(worker, *event[:2], *changed)
+        except ValueError as exc:
+            assert str(exc) == "payment identity conflict"
+        else:
+            raise AssertionError("conflicting payment accepted")
+    new = (event[0], "008", "fresh", 1250, "CNY")
+    with gate.transaction(force_rollback=True):
+        assert _decide(gate, *new) == "paid"
+    assert states(observer)["fresh"] == "PENDING"
+    assert observer.execute(lookup).fetchall() == [("007", "released", "review")]
+    assert record_payment(worker, *new) == "paid"
+    assert record_payment(observer, *new) == "paid"
+    assert record_payment(worker, event[0], "009", *new[2:]) == "review"
+    assert record_payment(worker, event[0], "010", "normal", 1250, "CNY") == "review"
+    assert observer.execute(lookup).fetchall() == [
+        ("007", "released", "review"), ("008", "fresh", "paid"),
+        ("009", "fresh", "review"), ("010", "normal", "review")]
+    status = states(observer)
+    assert (status["released"], status["fresh"], status["normal"]) == ("PENDING", "PAID", "CLOSED")
+    assert stock(observer) == {"A": 16, "B": 26}
+    print("PASS 3 conflicts rejected, rollback then retry 008 paid once")
+    print("PASS second charge 009 and closed order 010: review, stock A=16 B=26")
+
+
 def check_receipt(config):
     with psycopg.connect(**config, autocommit=True) as setup:
         setup.execute("CREATE SCHEMA released")
@@ -285,3 +370,4 @@ def check_receipt(config):
             connection.execute("SET search_path TO released")
         prior_release_race(gate, worker, observer, pool)
         payment_race(gate, worker, observer, pool)
+        durable_review(gate, worker, observer, pool)

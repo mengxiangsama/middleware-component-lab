@@ -24831,5 +24831,33 @@
       "labs/postgres-order-timeout-close/receipt.sql",
       "labs/postgres-order-timeout-close/verify_receipt.py"
     ]
+  },
+  {
+    "question": "库存已退付款复核漏单，怎么留下记录？",
+    "index_cues": [
+      "库存已退付款复核漏单"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py"
+    ]
+  },
+  {
+    "question": "支付回调重发重复建复核单怎么办？",
+    "index_cues": [
+      "支付回调重发重复建复核单"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py"
+    ]
   }
 ]

@@ -287,7 +287,7 @@ PASS prior release rolled back: undo CLOSED once A=15 B=26
 
 - 提前归还方先锁待付订单，再在同一事务写 prior_release 和增加可售量。付款先提交时，等待方重新检查待付条件，跳过已付款订单。
 - 释放先提交时，付款触发器抛 P7501。回滚后返回 review，重复回调仍复核，关单也不能整单回补。释放事务回滚时允许付款。付款分支只检查已登记的释放，不证明原预留完整，也不能发现绕过登记的出库。
-- 实际接入需在失败事务外保留渠道交易号和复核任务。核对渠道实收、库存流水和剩余占用，再决定补足库存履约或退款。不要盲目重试扣款。示例只返回复核结果，未实现持久工单、查单、补货或退款。
+- 实际接入需在失败事务外保留渠道交易号和复核任务。核对渠道实收、库存流水和剩余占用，再决定补足库存履约或退款。不要盲目重试扣款。单独调用 pay 只返回复核结果。下节增加[本地持久记录](#payment-decision)，未实现外部工单、查单、补货或退款。
 
 在仓库根运行，沿用本页隔离实例脚本和固定依赖。第二条回归原多 SKU 方案。
 
@@ -305,3 +305,31 @@ PASS payment first: late release skipped, PAID A=16 B=26
 ```
 
 核对 orders.status、prior_release.order_id 和 inventory.available。三笔新订单中只有第一笔留下释放记录，A 只增加 1，B 不变。未测跨库和真实渠道。参考 [PostgreSQL 读已提交](https://www.postgresql.org/docs/17/transaction-iso.html)与 [触发器函数](https://www.postgresql.org/docs/17/plpgsql-trigger.html)。
+
+<a id="payment-decision"></a>
+## 付款更新回滚，怎样留下复核记录？
+
+**解决什么业务问题？** 部分库存已释放时，订单更新抛 P7501。需要保留实收事件，同时避免重复回调反复建立待办。
+
+**建议怎么使用？** 在[上节](#payment-release)同一受信 schema 使用 [payment_decision 表](receipt.sql)。回调验签、核实实收金额和订单归属后，用独立空闲的 autocommit 连接调用 [record_payment](verify_receipt.py)。只处理已存在订单。使用稳定的渠道商户账户标识和原始文本交易号，保留前导零。金额用最小货币单位的正整数。
+
+1. READ COMMITTED 外层事务先插入一条默认 review 的记录。并发同键等待后用下一条查询读已提交结果。订单、金额或币种不同则报冲突，保留原记录，调用方需保存冲突事件并告警。
+2. 新交易在嵌套事务中执行 pay。命中 P7501 时只回滚到保存点，外层仍能提交 review。更新成功则订单和 paid 记录一起提交。已关单或已付款订单收到另一笔实收时另留 review，不能按订单号吞掉。
+3. 外层失败则两者一起回滚，不能提前确认。提交响应未知时按原键原内容再投。返回的是首次处理决定，后续审批状态需另记。持续依赖可靠上游重投或持久收件箱，不能仅靠回调内存重试。
+
+在测试事务提交后用独立连接查询。示例退出时自动清库，可在 [durable_review](verify_receipt.py) 中对照断言。
+
+```sql
+SELECT account, charge_id, order_id, amount_minor, currency
+FROM payment_decision WHERE decision = 'review' ORDER BY account, charge_id;
+```
+
+沿用上节命令 `sh labs/postgres-order-timeout-close/verify.sh --receipt`。2026-12-30，macOS 26.5 arm64，Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。两次运行均得到：
+
+```text
+PASS concurrent callbacks and lost response: one review for 007, order PENDING
+PASS 3 conflicts rejected, rollback then retry 008 paid once
+PASS second charge 009 and closed order 010: review, stock A=16 B=26
+```
+
+复核查询应有 007、009、010 三条。008 成功后原样重送仍返回 paid。另验数字交易号拒绝、复核事务回滚后重送。用独立连接重放模拟回包丢失，未中断网络，未验真实渠道和跨库事务。参考 [INSERT 冲突处理](https://www.postgresql.org/docs/17/sql-insert.html)与 [psycopg 嵌套事务](https://github.com/psycopg/psycopg/blob/3.3.2/docs/basic/transactions.rst)。
