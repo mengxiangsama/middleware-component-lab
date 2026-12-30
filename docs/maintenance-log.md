@@ -9674,3 +9674,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、NATS Server 2.12.2、nats.go 1.47.0、go-sqlite3 1.14.33、SQLite 3.51.1。普通和竞态各 25 项及 vet 通过。序号 1、3 属于目标批，另一批同分订单未掩盖 D 漏发。重查 A+C 为 125 分，外批占用 D 后停止出报告。未接真实封账或离线归档。
 - Skill 格式与链接、77 个场景及 2168 条用例通过。演练多批交错和外批遮蔽，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程及本机 JetStream 服务已退出，SQLite 文件、独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 08:00（北京时间，Mac）· 发货合计变负
+
+- 订单关联成功仍能混入负数或发生求和回绕。[纯出库件数预检](scenarios/shipment-file-import.md#units-range)保留原文并检查整批范围。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/e74680d681122685afda9fb99f4ae127e0e89454) · [命令与输出](../labs/pandas-shipment-join-guard/README.md#units-range)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.6.0。修复前复现负合计，修复后拒绝 11 种非法数量和累计越界，恰达上限通过，修正后两次各 4 件。关联、重复行回归通过。未验证跨批写库。
+- Skill 格式与链接、77 个场景及 2170 条用例通过。演练发货件数溢出和负数抵消，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
