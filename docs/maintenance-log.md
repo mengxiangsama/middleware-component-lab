@@ -9751,3 +9751,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。两轮验证第二张失败整批回滚、锁忙重试、原号重放保留新单用券、终态冲突。Go 单测、竞态、vet 及原建单回归通过。支付结果为测试输入，未验渠道或过期退券。
 - Skill 格式与链接、77 个场景及 2190 条用例通过。演练双券退回和旧通知重放，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程已退出，临时 SQLite 库已删除，独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 16:30（北京时间，Mac）· 首付更正错移付款
+
+- 两笔付款同属一人且修订相同，误转另一笔时全站新增人数仍正确。补上[付款号与归属审批核对](scenarios/first-payment-cohort.md#owner-approval)，防止抽赏首付误增。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2d808c3c62159be1700c2091819afc3a165297dc) · [命令与输出](../labs/duckdb-first-payment-scopes/README.md#owner-approval)
+- macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两轮验证错单、漏行、多行、换序、错批重试与重开核对。六个脚本及文档示例通过。单写者，合成审批清单，未接真实审批源或 BI。
+- Skill 格式与链接、77 个场景及 2192 条用例通过。演练首付错移和审批漏行，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
