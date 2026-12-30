@@ -24945,5 +24945,33 @@
       "labs/h3-shipment-neighborhood/radius_index.py",
       "labs/h3-shipment-neighborhood/verify_index.py"
     ]
+  },
+  {
+    "question": "运单退回后旧列表还能领吗，同址退回如何防止误领？",
+    "index_cues": [
+      "运单退回后旧列表还能领吗"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch_preview.py",
+      "labs/h3-shipment-neighborhood/verify_preview.py"
+    ]
+  },
+  {
+    "question": "运单坐标没变领取版本已过期，整批怎么恢复？",
+    "index_cues": [
+      "运单坐标没变领取版本已过期"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/dispatch_preview.py",
+      "labs/h3-shipment-neighborhood/verify_preview.py"
+    ]
   }
 ]

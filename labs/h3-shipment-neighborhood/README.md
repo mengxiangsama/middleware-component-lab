@@ -225,3 +225,42 @@ updates: 2 batches x 7 full comparisons, 6 rejected, replay and compaction OK
 ```
 
 第 42 批 A 改回、B 退回、new 移除。每批 7 组查询均与全量编号顺序和距离相同，包括跨日期变更线、极点附近和半径边界。另验重建前后一致及旧快照不变。变更为合成输入，未验证真实订阅、跨节点发布、领取链路联调或性能收益。参考 [SciPy 半径查询](https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.spatial.cKDTree.query_ball_point.html)及 [H3 球面距离](https://github.com/uber/h3/blob/v4.5.0/src/h3lib/lib/latLng.c)。
+
+<a id="preview-claim"></a>
+## 运单坐标没变领取版本已过期，如何防止旧列表误领？
+
+**解决什么业务问题？** 骑手漏看一次领取和退回，附近列表的距离和顺序完全相同。按旧版本提交必须整批失败，不能留下部分归属或成功回执。
+
+**建议怎么使用？** 单仓、内存可容纳待送清单时，在列表服务用 [DispatchPreview](dispatch_preview.py)。沿用 [dispatch.py](dispatch.py) 的 SCHEMA、固定仓库和 650 米半径。使用启用外键、isolation_level=None 的空闲连接。地址修改和退回都必须在写事务中递增逐单版本，编号不可重用或重置版本。
+
+```python
+from dispatch_preview import DispatchPreview
+from dispatch import claim
+
+view = DispatchPreview(db)
+shown = view.offer()
+# 示例选第一单。服务端按原展示记录取回所选编号与版本。
+if shown:
+    result = claim(db, request_id, authenticated_rider, shown[:1])
+view = DispatchPreview(db, view)
+```
+
+每次刷新用一次 SELECT 读取未领行，和前一份比较，仅增删或移动的点更新 SciPy 索引，H3 复核距离。同址退回也更新选择版本。索引批号只在本地递增，不能提交给 claim。变更积累过多可省略第二个参数重建。一次性查询可直接用 candidates 全量计算。
+
+- [领取事务](https://www.sqlite.org/lang_transaction.html)重查位置并按版本和未领状态更新。Unavailable 时刷新、重新选择并用新请求号。回复丢失则用原请求号、原骑手和原选择重试，不能偷偷换成新版本。
+- 从仓库根在独立 Python 环境执行[双连接测试](verify_preview.py)，临时文件库退出即删。
+
+```sh
+python3 -m pip install -r labs/h3-shipment-neighborhood/requirements-index.txt
+python3 -B labs/h3-shipment-neighborhood/verify_preview.py
+```
+
+2026-12-31，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、NumPy 2.2.6、SciPy 1.15.3、H3 Python 4.5.1 / Core 4.5.0。两次输出一致：
+
+```text
+return B:1->2 same point, stale batch rejected, A free
+move out/in B:3->4, four conflicts rolled back, A:1+B:4 claimed, replay OK
+SQLite 3.50.4
+```
+
+B 被占、原址退回、移出、移回四次旧请求均无回执。刷新后 A 与 B 归同一新请求，重试返回 replay，待领列表为空。测试按固定顺序交错两个连接，未验跨节点同步、客户端防篡改或吞吐量。

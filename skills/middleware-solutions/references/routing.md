@@ -562,3 +562,5 @@
 - 恢复报价后组合支付差额、报价恢复要重摊优惠吗，查[原分摊与渠道归行](../../../docs/scenarios/order-price-reconciliation.md#restore-payments)。只查单价则看同页撤销作废。
 
 - 配送改址后附近列表仍有旧单、已领运单从半径索引移除，查[配送预览增量更新](../../../docs/scenarios/shipment-dispatch-radius.md#radius-changes)。实际归属冲突看同页整批领取。
+
+- 运单退回后旧列表还能领吗、运单坐标没变领取版本已过期，查[预览与领取版本](../../../docs/scenarios/shipment-dispatch-radius.md#preview-claim)。只排查地址变化导致漏单时看同页增量预览。

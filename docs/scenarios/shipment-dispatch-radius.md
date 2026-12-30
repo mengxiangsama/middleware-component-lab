@@ -2,7 +2,7 @@
 
 **解决什么问题？** 配送员从仓库出发。按仓库所在网格加一圈邻格查找，可能漏掉实际在半径内的收货点。目标是列出指定仓库同一份待配送快照中所有球面距离不超过 0.65 公里的运单，每个运单号只出现一次。
 
-**建议怎么使用？** 反复查询且运单有改址或领取时，看[增量预览](#radius-changes)。小批量且不能漏单时，给 [complete_radius](../../labs/h3-shipment-neighborhood/shipment_cells.py) 传完整快照。H3 按原始经纬度计算球面距离，按未舍入的距离升序，同距按运单号排序。不要先删掉邻格外的记录。
+**建议怎么使用？** 要从附近列表直接领单，先看[保留预览时的领取版本](#preview-claim)。反复查询且运单有改址或领取时，看[增量预览](#radius-changes)。小批量且不能漏单时，给 [complete_radius](../../labs/h3-shipment-neighborhood/shipment_cells.py) 传完整快照。H3 按原始经纬度计算球面距离，按未舍入的距离升序，同距按运单号排序。不要先删掉邻格外的记录。
 
 | 已验做法 | 适用条件 | 代价与限制 |
 | --- | --- | --- |
@@ -70,3 +70,12 @@
 **建议怎么使用？** 同仓单发布者能提供连续完整批次，变更量小而查询频繁时，用 [DispatchSnapshot](../../labs/h3-shipment-neighborhood/radius_index.py) 复用原树、屏蔽旧坐标并复核全部新增或改址点。变更多时重建[静态索引](#radius-index)。无法保证增量完整时取可信全量快照。预览不锁库存或运单，[整批领取](#batch-claim)仍要核对当前状态与版本。
 
 [更新步骤与输出](../../labs/h3-shipment-neighborhood/README.md#radius-changes) · [逐项全量对照](../../labs/h3-shipment-neighborhood/verify_index.py)。2026-12-31 本机 SciPy 1.15.3 与 H3 Python 4.5.1 实测。未接在线变更流。
+
+<a id="preview-claim"></a>
+## 运单退回后旧列表还能领吗？
+
+**解决什么业务问题？** 两次刷新之间，其他骑手领走又退回同一单。坐标和编号都没变，旧选择仍应失效。若提交时只按编号补查最新版本，就会把旧选择当作新确认。
+
+**建议怎么使用？** 给同仓反复查询的列表用 [DispatchPreview](../../labs/h3-shipment-neighborhood/dispatch_preview.py)，从同一条 SQLite 查询冻结坐标与逐单版本。把选中的编号和原版本一起交给[整批领取](#batch-claim)。冲突后刷新并重新确认。小批一次性查询可直接用 dispatch.candidates，省去索引维护。
+
+[接入、运行与核对](../../labs/h3-shipment-neighborhood/README.md#preview-claim) · [双连接验证](../../labs/h3-shipment-neighborhood/verify_preview.py)。2026-12-31 本机 SQLite 3.50.4、SciPy 1.15.3、H3 Python 4.5.1 联调，覆盖同址退回、改址往返和领取重试。每次刷新仍读全量，未验在线订阅。
