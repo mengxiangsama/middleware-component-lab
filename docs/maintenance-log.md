@@ -9842,3 +9842,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1、SQLite 3.49.1。两轮回环 HTTP 实测同序跨页、写失败保留旧页、换版和切回均拒绝旧游标。内存版三脚本回归通过，未验跨主机或并发发布。
 - Skill 格式与链接、77 个场景及 2216 条用例通过。演练重启续页与同序漏行，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 05:00（北京时间，Mac）· 盘点旧清单重试不能覆盖新批次
+
+- 写锁无法保证来源顺序。[按来源批号发布全量 SKU](scenarios/sku-catalog-pagination.md#ordered-publish)，同内容只推进批号并保留游标。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5c6e8460d9475632c2da54631ce321297bd11198) · [命令与输出](../labs/node-sku-collation-cursor/README.md#ordered-publish)
+- macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1、SQLite 3.49.1。两轮同机双进程锁忙后拒绝旧批，验证同批重放与冲突、写失败回滚、空清单防旧写。另四个脚本回归通过。未验跨机与上游批号分配。
+- Skill 格式与链接、77 个场景及 2218 条用例通过。演练清单晚到与同批冲突，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
