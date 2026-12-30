@@ -128,3 +128,28 @@ rollback=old pages intact changed=409 restored=409 new=6 empty=0
 ~~~
 
 实测文本排序首页与期望不同。第三行触发写失败后原两页不变。新增 SKU-3 后重读六行，随后恢复原集合也不接受最早游标。另验重复编号、残缺游标、未知编号与空表。未测跨主机、并发发布、机器断电或真实盘点终端。
+
+<a id="ordered-publish"></a>
+## SKU 同一批次两份清单冲突，锁忙重试会覆盖新数据吗？
+
+**解决什么业务问题？** 第 12 批写入期间，第 11 批抢锁失败。重试时须保留第 12 批。第 14 批即使内容相同，也要拒绝随后到达的第 13 批，同时让仓管员沿原游标继续读。
+
+**建议怎么使用？** 在导入端以 [publishBatch](stored.mjs) 替代单发布者的 publish。沿用[同机连接和查询方式](#stored)，使用独立新库。所有写者统一版本、排序规则与授权范围。原单发布者库须停旧写、按可信全量和批号重建再切换，旧代码无法识别新约束。当前实现拒绝在已有清单的库上混用两种入口。
+
+~~~js
+import { publishBatch } from './stored.mjs';
+const result = publishBatch(writer, 12, ['SKU-1', 'SKU-2', 'SKU-3', 'SKU-4', 'SKU-6']);
+~~~
+
+- 批号为来源分配的正安全整数。只收全量，因此允许跳号。写端在 [BEGIN IMMEDIATE](https://sqlite.org/lang_transaction.html) 取得写锁后读取 source_batch。小于当前批号返回 stale，停止重试。同批同集合返回 replay，同批不同集合返回 conflict，保留当前清单并隔离来件复核。只比对最新批次，不留历史回执。
+- 较新批次内容相同返回 advanced，仅推进批号。内容变化返回 published，批号、清单与游标版本一起提交。查询仍走 page，409 时从头读。用 `SELECT revision FROM source_batch` 与 `SELECT id FROM sku ORDER BY pos` 在同一读事务内核对。
+- [SQLITE_BUSY](https://sqlite.org/rescode.html#busy) 时在事务外有限退避，原批号原清单重试整个调用。失去回执也按原批重试，若已 stale 只能确认有更新批次。写失败先处理故障，不要改大批号强行重发。
+
+从仓库根运行 `node labs/node-sku-collation-cursor/verify-publish.mjs`。沿用内置实验性 node:sqlite，无第三方包。2026-12-31，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1、SQLite 3.49.1。[验证脚本](verify-publish.mjs)两轮输出一致：
+
+~~~text
+11=busy 12=published retry11=stale 12=replay/conflict
+14=advanced 13=stale tail=SKU-4,SKU-6 rollback=14 retry=15 empty=16
+~~~
+
+临时触发器在第 12 批写首行时启动独立进程争写。第 15 批第二行故意失败后，数据库仍为第 14 批，原游标可读。解除故障重试成功，切回旧内容也不恢复早期游标。第 16 批空清单抵挡旧批次重放。未验证多机、持续争锁、上游批号可信度或备份回退。

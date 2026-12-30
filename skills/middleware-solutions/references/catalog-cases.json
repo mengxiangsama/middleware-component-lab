@@ -25033,5 +25033,33 @@
       "labs/node-sku-collation-cursor/verify-stored.mjs",
       "labs/node-sku-collation-cursor/catalog.mjs"
     ]
+  },
+  {
+    "question": "盘点旧清单晚到覆盖新版，锁忙后怎么重试？",
+    "index_cues": [
+      "盘点旧清单晚到覆盖新版"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/stored.mjs",
+      "labs/node-sku-collation-cursor/verify-publish.mjs"
+    ]
+  },
+  {
+    "question": "SKU同一批次两份清单冲突，应该保留哪份？",
+    "index_cues": [
+      "SKU同一批次两份清单冲突"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/stored.mjs",
+      "labs/node-sku-collation-cursor/verify-publish.mjs"
+    ]
   }
 ]

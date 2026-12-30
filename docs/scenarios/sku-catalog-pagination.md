@@ -6,6 +6,8 @@
 
 同一台机器的查询进程会重启时，可选[SQLite 持久化清单](#stored)。
 
+同机多个进程可能乱序写入时，先看[按来源批次发布](#ordered-publish)。
+
 ## 选型与接入
 
 - 静态清单可只用[完整比较器](../../labs/node-sku-collation-cursor/verify.mjs)续页。支持换版时用 [Catalog](../../labs/node-sku-collation-cursor/catalog.mjs)。Node.js 的 Intl.Collator 与 ICU 负责数字自然顺序，原始 ASCII 编号区分同序项。发布时先拒绝重复编号，再排序并构建位置索引。
@@ -46,3 +48,12 @@
 **建议怎么使用？** 同机、单发布者、固定仓库和筛选条件，且允许换版重读时，用 [SQLite 存当前版本和行号](../../labs/node-sku-collation-cursor/stored.mjs)。发布端沿用[自然排序和编号次序](../../labs/node-sku-collation-cursor/catalog.mjs)，查询进程只按行号取下一页。无需跨进程时内存版更简单，换版仍想读旧页可用[单进程保留上一版](#previous)。
 
 [接入与运行证据](../../labs/node-sku-collation-cursor/README.md#stored) · [跨进程 HTTP 测试](../../labs/node-sku-collation-cursor/verify-stored.mjs)。2026-12-31 本机 Node.js 22.16.0 与 SQLite 3.49.1 实测，发布失败保留旧页，成功换版后旧游标返回 409。未验证跨机共享。
+
+<a id="ordered-publish"></a>
+## 盘点旧清单晚到覆盖新版，怎样挡住重试？
+
+**解决什么业务问题？** 第 11 批导入慢，等第 12 批提交后才重试。即使数据库每次只允许一个进程写，迟到批次仍可能让已下架的 SKU 重新出现。
+
+**建议怎么使用？** 同机多个导入进程共享一个 SQLite 文件，上游能按仓库和筛选范围提供递增批号及全量清单时，使用 [publishBatch](../../labs/node-sku-collation-cursor/stored.mjs)。批号决定能否发布，清单内容决定游标是否失效。没有可信顺序时，先核对来源，或由能保证顺序的[单发布者](#stored)统一写入。不要按到达时间编号。
+
+[接入、冲突处理和核对](../../labs/node-sku-collation-cursor/README.md#ordered-publish) · [双进程竞争脚本](../../labs/node-sku-collation-cursor/verify-publish.mjs)。2026-12-31 本机 Node.js 22.16.0、SQLite 3.49.1 实测。未验证批号生成、跨机共享或增量消息。

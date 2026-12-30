@@ -199,7 +199,7 @@ CREATE SUBSCRIPTION lab_orders_sub
 
 ## Node.js Intl.Collator
 
-盘点服务重启后要继续翻页，见[SQLite 保存清单版本与行号](../scenarios/sku-catalog-pagination.md#stored)。[仓库 SKU 清单翻页](../scenarios/sku-catalog-pagination.md)时，显示相同排序位次不代表行身份相同。[实测：自然顺序 SKU 分页](../../labs/node-sku-collation-cursor/README.md)，验证独立唯一二级键。允许继续读取旧编号时见[保留上一版](../scenarios/sku-catalog-pagination.md#previous)或[限时续读](../scenarios/sku-catalog-pagination.md#expiry)。
+盘点清单发布乱序时，用[来源批次拒绝旧写入](../scenarios/sku-catalog-pagination.md#ordered-publish)。盘点服务重启后要继续翻页，见[SQLite 保存清单版本与行号](../scenarios/sku-catalog-pagination.md#stored)。[仓库 SKU 清单翻页](../scenarios/sku-catalog-pagination.md)时，显示相同排序位次不代表行身份相同。[实测：自然顺序 SKU 分页](../../labs/node-sku-collation-cursor/README.md)，验证独立唯一二级键。允许继续读取旧编号时见[保留上一版](../scenarios/sku-catalog-pagination.md#previous)或[限时续读](../scenarios/sku-catalog-pagination.md#expiry)。
 
 ## NumPy
 

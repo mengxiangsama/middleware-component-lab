@@ -8,30 +8,49 @@ function transaction(db, begin, run) {
     db.exec('COMMIT');
     return result;
   } catch (error) {
-    db.exec('ROLLBACK');
+    if (db.isTransaction) db.exec('ROLLBACK');
     throw error;
   }
 }
 
 // One file per authorized scope. A single publisher supplies complete snapshots.
 export function publish(db, ids) {
-  const rows = sortedIds(ids);
+  return write(db, sortedIds(ids), null);
+}
+
+// Each source revision denotes a full snapshot, never a delta or arrival timestamp.
+export function publishBatch(db, revision, ids) {
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new TypeError('invalid revision');
+  return write(db, sortedIds(ids), revision);
+}
+
+function write(db, rows, revision) {
   return transaction(db, 'BEGIN IMMEDIATE', () => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS catalog (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
                                          generation TEXT NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS source_batch (singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                                              revision INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS sku (pos INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE) STRICT;
     `);
     const old = db.prepare('SELECT generation FROM catalog').get();
+    const last = db.prepare('SELECT revision FROM source_batch').get();
+    if (old && Boolean(last) !== (revision !== null)) throw new Error('publication mode mismatch');
+    if (last && revision < last.revision) return 'stale';
     const previous = db.prepare('SELECT id FROM sku ORDER BY pos').all();
-    if (old && previous.length === rows.length && previous.every((r, i) => r.id === rows[i])) {
-      return false;
+    const same = old && previous.length === rows.length && previous.every((r, i) => r.id === rows[i]);
+    if (last && revision === last.revision) return same ? 'replay' : 'conflict';
+    if (revision !== null) {
+      db.prepare('INSERT INTO source_batch VALUES (1, ?) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision')
+        .run(revision);
     }
+    // A new source batch with identical content advances the fence, not the page generation.
+    if (same) return revision === null ? false : 'advanced';
     db.exec('DELETE FROM sku; DELETE FROM catalog');
     db.prepare('INSERT INTO catalog VALUES (1, ?)').run(randomUUID());
     const insert = db.prepare('INSERT INTO sku VALUES (?, ?)');
     rows.forEach((id, index) => insert.run(index + 1, id));
-    return true;
+    return revision === null ? true : 'published';
   });
 }
 

@@ -568,3 +568,5 @@
 - 月台候补转正漏通知、补位后取消仍显示未读提醒，查[月台站内提醒](../../../docs/scenarios/dock-slot-booking.md#promotion-inbox)。司机二次确认与外部短信送达仍待验。
 
 - 盘点服务重启继续翻页、数据库字典序漏掉同序SKU，查[同机清单行号续页](../../../docs/scenarios/sku-catalog-pagination.md#stored)。跨主机共享仍待验。
+
+- 盘点旧清单晚到覆盖新版、SKU同一批次两份清单冲突，查[清单发布顺序](../../../docs/scenarios/sku-catalog-pagination.md#ordered-publish)。商品库存数量回填乱序另查库存展示。
