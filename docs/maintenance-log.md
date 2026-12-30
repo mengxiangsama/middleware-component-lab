@@ -9723,3 +9723,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次联调对照库发给 110 人，核对原件的库拒发，恢复后并发重试只发 11100 分。测试文件同机合成，未验真实审批来源与异地保管。
 - Skill 格式与链接、77 个场景及 2182 条用例通过。演练分数共同回档和原件冲突，抽查库存回填与订单超时。未安装或调用客户端。
 - 回环 Redis 与测试进程退出，临时库、源码、压缩包和编译产物已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 13:00（北京时间，Mac）· 配送时限提交后仍读旧值
+
+- 补齐[配送路由单进程缓存刷新](scenarios/carrier-routing-edit.md#route-cache)，避免旧会话查询晚到覆盖新版。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/de74fedb51cd0b1658041aea4f3e1ede67a198a8) · [命令与输出](../labs/sqlalchemy-carrier-nested-config/README.md#route-cache)
+- macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、SQLite 3.50.4。五脚本通过，缓存用例两次验证晚回填读到 5 天、回执重放保留备用仓、漏通知后到期读到 7 天。时钟可控，未测跨进程通知和线上延迟。
+- Skill 格式与链接、77 个场景及 2184 条用例通过。演练接单仍读旧值和旧查询晚到，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
