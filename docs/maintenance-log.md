@@ -9709,3 +9709,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。回环 HTTP 恰好 65536 字节零价通过，分块及 gzip 超限均拒绝，重查得 1050 分。全模块测试、十轮竞态检测及 vet 通过。未接生产代理或缓存。
 - Skill 格式与链接、77 个场景及 2178 条用例通过。演练列表查价响应过大和解压后超限，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程及回环服务已退出，独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 11:00（北京时间，Mac）· 并列第五漏发
+
+- 多份名单一致仍可能漏人，发布与发分前[按冻结分数复算](scenarios/leaderboard-award-cutoff.md#recheck-ties)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2d363e1bdda0a970867b877c5f26fdf9858dcc78) · [命令与输出](../labs/redis-award-cutoff-ties/README.md#recheck-ties)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次联调拒绝缺人的 110 人名单，修正后并发重试共 11100 分。未验第三方钱包或原始分数一起回档。
+- Skill 格式与链接、77 个场景及 2180 条用例通过。演练同分漏人和名单同步出错，抽查库存回填与订单超时。未安装或调用客户端。
+- 回环 Redis 与测试进程退出，临时库、源码、压缩包和编译产物已清理。Docker 未能核查，未使用。检出待远端核实后清理。
