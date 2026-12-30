@@ -9758,3 +9758,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。两轮验证错单、漏行、多行、换序、错批重试与重开核对。六个脚本及文档示例通过。单写者，合成审批清单，未接真实审批源或 BI。
 - Skill 格式与链接、77 个场景及 2192 条用例通过。演练首付错移和审批漏行，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 17:00（北京时间，Mac）· 扫码回调提交被阻塞
+
+- 待办中锁忙后如何重试缺少实证。补齐[写锁与提交冲突恢复](scenarios/shipment-scan-admission.md#callback-busy)，避免晚重试覆盖签收状态。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2e083ae43e2ac61a6609b50ace07b709934868cd) · [命令与输出](../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-busy)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮验证写锁耗尽、长读阻塞提交后回滚重试、新版先到和表缺失不重试。保留两包 7 件，原 UPSERT、并发与复核脚本通过。退避回调控制解锁，未验 WAL、消息确认或真实承运商。
+- Skill 格式与链接、77 个场景及 2194 条用例通过。演练写锁超时和读事务阻塞，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件与目录已清理，无新增依赖。Docker 未能核查，未使用。检出待远端核实后清理。
