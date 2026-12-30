@@ -9772,3 +9772,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次单机联调，同一流序号真实投递三次，运单从 v1 更新到 v2，保留两包 7 件，待确认归零。原三个脚本通过。主动省略 ACK，未测网络分区、集群或真实承运商。
 - Skill 格式与链接、77 个场景及 2196 条用例通过。演练锁忙重投和入库后漏确认，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程与两个 NATS 子进程均已退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 19:00（北京时间，Mac）· 未登记运单阻塞签收
+
+- 上轮未知单会占用唯一待确认额度。新增[隔离后确认与补登记恢复](scenarios/shipment-scan-admission.md#callback-handoff)，允许后续单独立签收。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/871659b5c3b1d1d26f62741a0936891aedeea513) · [命令与输出](../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-handoff)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次联调验证库忙不确认、隔离后漏确认重投、下一票签收、手工恢复两次和同序号异文拒绝。原四脚本通过。单机单流，未接审批或集群。
+- Skill 格式与链接、77 个场景及 2198 条用例通过。演练未登记堵塞与补登记恢复，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程与三个 NATS 子进程均已退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
