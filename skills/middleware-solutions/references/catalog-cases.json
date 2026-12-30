@@ -25003,5 +25003,35 @@
       "labs/postgres-dock-slot-exclusion/verify_waitlist.py",
       "labs/postgres-dock-slot-exclusion/waitlist.sql"
     ]
+  },
+  {
+    "question": "盘点服务重启继续翻页，原游标还能用吗？",
+    "index_cues": [
+      "盘点服务重启继续翻页"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/stored.mjs",
+      "labs/node-sku-collation-cursor/verify-stored.mjs",
+      "labs/node-sku-collation-cursor/catalog.mjs"
+    ]
+  },
+  {
+    "question": "数据库字典序漏掉同序SKU，如何保留前导零？",
+    "index_cues": [
+      "数据库字典序漏掉同序SKU"
+    ],
+    "scenarios": [
+      "sku-catalog-pagination"
+    ],
+    "evidence": [
+      "labs/node-sku-collation-cursor/README.md",
+      "labs/node-sku-collation-cursor/stored.mjs",
+      "labs/node-sku-collation-cursor/verify-stored.mjs",
+      "labs/node-sku-collation-cursor/catalog.mjs"
+    ]
   }
 ]

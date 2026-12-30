@@ -92,3 +92,39 @@ HTTP fresh_window=true old_cursor_revived=false second_change=409
 内容切回后最早游标仍失效，再发布空清单验证提前回收。定时等待可能受调度影响，测试不保证精确到毫秒的响应时间。
 
 [Node.js 相对计时示例](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/process.md) · [定时等待](https://raw.githubusercontent.com/nodejs/node/v22.16.0/doc/api/timers.md)
+
+<a id="stored"></a>
+## 查询进程重启后，盘点员怎样从下一页接着读？
+
+**解决什么业务问题？** 同一清单在进程重启后应接受原游标，同时避免数据库字典序把 SKU-10 放到 SKU-2 前。自然顺序相同的两个编号也要各出现一次。
+
+**建议怎么使用？** 单机、低频全量发布、允许清单换版后重新盘点时采用 [stored.mjs](stored.mjs)。只保存当前版本。每个已授权仓库和筛选范围使用独立本地文件，先完成首次发布再开放读请求。仅单进程且能接受重启重读时用内存版，省去写盘和锁等待。
+
+在清单发布任务中用可写连接，在查询服务用同一文件的只读连接。以下片段在实验目录的 ES 模块内使用，file 为服务端选定路径，ids 是完整编号数组，params 为请求的 URLSearchParams。
+
+~~~js
+import { DatabaseSync } from 'node:sqlite';
+import { publish, page } from './stored.mjs';
+
+const writer = new DatabaseSync(file);
+try { publish(writer, ids); } finally { writer.close(); }
+
+const reader = new DatabaseSync(file, { readOnly: true });
+try {
+  const [status, body] = page(reader, params);
+  console.log(status, body);
+} finally { reader.close(); }
+~~~
+
+- 发布时复用 [sortedIds](catalog.mjs) 校验、排序，再用 [BEGIN IMMEDIATE](https://sqlite.org/lang_transaction.html) 整批替换版本和行号。重发同一集合保留版本，写失败整体回滚。遇锁忙时有限退避后重试整个操作，单发布者须保证先后顺序。全量排序和重写适合中小清单。
+- 查询在同一读事务核对版本、用 after 原编号查行号、按行号取四行返回前三行。第四行只用于判断是否有下一页。原样传回 next，重试替换原页。400 检查游标，409 丢弃旧页从头读。实物扫码记录另存。数据库备份回退可能复活旧游标，恢复时应另发新版本。
+- 从仓库根运行 `node labs/node-sku-collation-cursor/verify-stored.mjs`。无需第三方依赖。该版本的 [node:sqlite](https://github.com/nodejs/node/blob/v22.16.0/doc/api/sqlite.md) 仍为实验性同步 API，耗时操作会阻塞事件循环。
+
+2026-12-31，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1、SQLite 3.49.1。[测试](verify-stored.mjs)每页启动新的回环 HTTP 查询进程，使用同一临时文件库。两轮输出一致：
+
+~~~text
+HTTP restart: SKU-2 SKU-10 SKU-000042 | SKU-42 SKU-73
+rollback=old pages intact changed=409 restored=409 new=6 empty=0
+~~~
+
+实测文本排序首页与期望不同。第三行触发写失败后原两页不变。新增 SKU-3 后重读六行，随后恢复原集合也不接受最早游标。另验重复编号、残缺游标、未知编号与空表。未测跨主机、并发发布、机器断电或真实盘点终端。

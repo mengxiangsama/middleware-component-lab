@@ -4,6 +4,8 @@
 
 **建议怎么使用？** 单仓、固定筛选、能装入内存且不频繁更新的编号清单，采用自然排序加原始编号作为次序，再让游标绑定清单版本。相同版本内每个编号恰好出现一次，默认换版就要求重读。若盘点以开始时的清单为准，可[保留上一版](#previous)继续读。
 
+同一台机器的查询进程会重启时，可选[SQLite 持久化清单](#stored)。
+
 ## 选型与接入
 
 - 静态清单可只用[完整比较器](../../labs/node-sku-collation-cursor/verify.mjs)续页。支持换版时用 [Catalog](../../labs/node-sku-collation-cursor/catalog.mjs)。Node.js 的 Intl.Collator 与 ICU 负责数字自然顺序，原始 ASCII 编号区分同序项。发布时先拒绝重复编号，再排序并构建位置索引。
@@ -35,3 +37,12 @@
 旧游标过期返回 409，客户端从首页重读。已扫实物记录独立保存，需按最新清单核对。这里限制服务端查询，不撤回客户端已经取得的页面。每次请求仍需鉴权。
 
 [参数、命令和输出](../../labs/node-sku-collation-cursor/README.md#expiry) · [限时回环测试](../../labs/node-sku-collation-cursor/verify-expiry.mjs)。2026-12-29，macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1。实测 2 秒窗口内旧页显示 SKU-4，新页显示 SKU-5。到期后仅旧游标被拒。未验跨机共享和休眠恢复。
+
+<a id="stored"></a>
+## 盘点服务重启继续翻页，怎样保留原来的顺序？
+
+**解决什么业务问题？** 第一页末尾是 SKU-000042，第二页要从 SKU-42 开始。重启后重新生成版本会让盘点员从头读，改用数据库文本比较又会改变顺序。
+
+**建议怎么使用？** 同机、单发布者、固定仓库和筛选条件，且允许换版重读时，用 [SQLite 存当前版本和行号](../../labs/node-sku-collation-cursor/stored.mjs)。发布端沿用[自然排序和编号次序](../../labs/node-sku-collation-cursor/catalog.mjs)，查询进程只按行号取下一页。无需跨进程时内存版更简单，换版仍想读旧页可用[单进程保留上一版](#previous)。
+
+[接入与运行证据](../../labs/node-sku-collation-cursor/README.md#stored) · [跨进程 HTTP 测试](../../labs/node-sku-collation-cursor/verify-stored.mjs)。2026-12-31 本机 Node.js 22.16.0 与 SQLite 3.49.1 实测，发布失败保留旧页，成功换版后旧游标返回 409。未验证跨机共享。

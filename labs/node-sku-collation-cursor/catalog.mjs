@@ -3,6 +3,17 @@ import { randomUUID } from 'node:crypto';
 export const collator = new Intl.Collator('zh-CN', { numeric: true });
 export const order = (a, b) => collator.compare(a, b) || (a < b ? -1 : a === b ? 0 : 1);
 
+export function sortedIds(ids) {
+  if (!Array.isArray(ids)) throw new TypeError('expected an array of SKU IDs');
+  const rows = [...ids];
+  if (rows.some(id => typeof id !== 'string' || !/^SKU-[0-9]+$/.test(id))
+      || new Set(rows).size !== rows.length) {
+    throw new TypeError('invalid or duplicate SKU');
+  }
+  rows.sort(order);
+  return rows;
+}
+
 // One warehouse, one fixed filter and one process. A cursor grants no access.
 export class Catalog {
   #current;
@@ -26,13 +37,7 @@ export class Catalog {
   }
 
   publish(ids) {
-    if (!Array.isArray(ids)) throw new TypeError('expected an array of SKU IDs');
-    const rows = [...ids];
-    if (rows.some(id => typeof id !== 'string' || !/^SKU-[0-9]+$/.test(id))
-        || new Set(rows).size !== rows.length) {
-      throw new TypeError('invalid or duplicate SKU');
-    }
-    rows.sort(order);
+    const rows = sortedIds(ids);
     if (this.#current && rows.length === this.#current.rows.length
         && rows.every((id, i) => id === this.#current.rows[i])) return false;
     const positions = new Map(rows.map((id, i) => [id, i]));
