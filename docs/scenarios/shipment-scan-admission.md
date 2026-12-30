@@ -76,3 +76,12 @@
 **建议怎么使用？** 已有 JetStream 且接收可信版本快照时，用[拉取消费者](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_jetstream.py)调用 [SQLite 版本事务](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)，写入成功或核实已处理后再确认。若来源能可靠重送可沿用上节本地事务。报表要保留每一次扫描时改看[按流水去重](#scan-relay)，不能只保留最新状态。
 
 [命令和结果](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-redelivery)。2026-12-30，NATS Server 2.11.8 与 SQLite 3.50.4 单机联调。同一流序号送达三次，版本只推进一次，保留两包 7 件。未测集群故障或真实承运商。
+
+<a id="callback-handoff"></a>
+## 未登记运单堵住后续签收，能先处理其他单吗？
+
+**解决什么业务问题？** 消费者只允许一条待确认消息，000022 的扫码快照先于底单到达。一直重试会拖住 000021 的签收，直接丢弃又会漏掉扫码。
+
+**建议怎么使用？** 允许不同运单独立推进且有人接管待处理记录时，先在 SQLite 持久保存未登记单的原文，再确认 JetStream。运单补登记后恢复隔离快照，复用[版本比较](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)。写库失败继续留在消息端。要求全局严格顺序时应暂停并修复前单。报文格式错误另查[坏消息隔离](#scan-quarantine)。
+
+[接入与核对](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-handoff) · [消费及人工恢复入口](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py)。2026-12-30，NATS Server 2.11.8 和 SQLite 3.50.4 单机实测，未接生产复核系统。

@@ -24747,5 +24747,33 @@
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_jetstream.py"
     ]
+  },
+  {
+    "question": "未登记运单堵住后续签收，能先处理其他单吗？",
+    "index_cues": [
+      "未登记运单堵住后续签收"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py"
+    ]
+  },
+  {
+    "question": "运单补登记后恢复隔离快照，操作两次会怎样？",
+    "index_cues": [
+      "运单补登记后恢复隔离快照"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py"
+    ]
   }
 ]

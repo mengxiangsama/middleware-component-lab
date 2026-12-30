@@ -24,23 +24,28 @@ def apply(db, tracking, rev, status, *, timeout=5.0):
     """Input has already passed source, identity, version and status validation."""
     with closing(connect(db, timeout=timeout)) as con, con:
         con.execute("BEGIN IMMEDIATE")
-        row = con.execute("SELECT rev, status FROM shipment WHERE tracking = ?",
-                          (tracking,)).fetchone()
-        if row is None:
-            return "unknown"
-        if rev < row[0]:
-            return "stale"
-        if rev == row[0]:
-            if status == row[1]:
-                return "replay"
-            con.execute("""
-                INSERT INTO review VALUES (?, ?, ?, ?)
-                ON CONFLICT(tracking, rev, stored, received) DO NOTHING
-            """, (tracking, rev, row[1], status))
-            return "review"
-        con.execute("UPDATE shipment SET rev = ?, status = ? WHERE tracking = ?",
-                    (rev, status, tracking))
-        return "updated"
+        return apply_locked(con, tracking, rev, status)
+
+
+def apply_locked(con, tracking, rev, status):
+    """Caller holds BEGIN IMMEDIATE through the complete decision."""
+    row = con.execute("SELECT rev, status FROM shipment WHERE tracking = ?",
+                      (tracking,)).fetchone()
+    if row is None:
+        return "unknown"
+    if rev < row[0]:
+        return "stale"
+    if rev == row[0]:
+        if status == row[1]:
+            return "replay"
+        con.execute("""
+            INSERT INTO review VALUES (?, ?, ?, ?)
+            ON CONFLICT(tracking, rev, stored, received) DO NOTHING
+        """, (tracking, rev, row[1], status))
+        return "review"
+    con.execute("UPDATE shipment SET rev = ?, status = ? WHERE tracking = ?",
+                (rev, status, tracking))
+    return "updated"
 
 
 def deliver_snapshot(db, tracking, rev, status, *, pause=time.sleep):

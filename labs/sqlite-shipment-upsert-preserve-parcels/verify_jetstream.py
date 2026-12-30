@@ -84,7 +84,7 @@ async def exercise(root, port):
         await nc.close()
 
 
-def run(binary):
+def run(binary, scenario=exercise):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
         log = root / "server.log"
@@ -97,7 +97,7 @@ def run(binary):
                     match = re.search(r"Listening for client connections on 127[.]0[.]0[.]1:([0-9]+)", text)
                     if match and "Server is ready" in text:
                         print("local server pid", proc.pid, "port", match[1])
-                        asyncio.run(exercise(root, int(match[1])))
+                        asyncio.run(scenario(root, int(match[1])))
                         break
                     if proc.poll() is not None:
                         raise RuntimeError("isolated NATS exited")

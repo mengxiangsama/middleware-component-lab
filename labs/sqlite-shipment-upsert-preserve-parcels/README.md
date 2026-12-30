@@ -109,3 +109,30 @@ delivery 3: replay, parcels=2 units=7 pending=0 ack_pending=0 stream=1
 ```
 
 消费者积压和待确认数均归零，流仍保存一条消息。测试使用真实超时重投，主动省略 ACK，未杀进程、未模拟网络分区，未联调承运商、发布端事务或隔离流程。参考 [消费者配置](https://docs.nats.io/nats-concepts/jetstream/consumers)、[客户端确认实现](https://github.com/nats-io/nats.py/blob/v2.13.1/nats/src/nats/aio/msg.py)。
+
+<a id="callback-handoff"></a>
+## 未登记运单先隔离，补登记后如何恢复？
+
+**解决什么业务问题？** 前一票无底单，占满 JetStream 唯一待确认额度。目标是保留这票的可信全量快照，让下一票先签收，再由操作员核实并恢复前一票。
+
+**建议怎么使用？** 沿用[上一节](#callback-redelivery)的服务端、Python 依赖和单消费者配置。将 [consume 和 handle](verify_handoff.py) 接在来源及字段校验之后。每个流生命周期独占一个数据库，流重建须换库或另加不可复用的流代次。流序号只识别同一次发布的重投，发布端换序号重发要另做业务去重。
+
+1. 在同一个写事务内查隔离记录并调用 [apply_locked](verify_callback.py)。未登记则保存序号和原文，提交后才确认。此时 ACK 表示责任已转给本地待办。库忙时本例让服务端超时重投。长期不可写仍会阻塞，需要报警和恢复存储。
+2. 若隔离提交后漏发 ACK，再次收到同序号同原文只确认接管，哪怕此时已有底单也不自动放行。隔离序号对应不同原文时拒绝。生产需限制原文访问与保留期。
+3. 用 `SELECT seq FROM held WHERE resolution IS NULL` 查未结项。核对原件、补登记后由授权人员调用 `handle(db, seq)`。仍未知就保留待办，已更新、同版相同或过期则在同一事务写结论。重复操作返回原结论。同版异值仍需复核，示例不自动裁决。
+
+在仓库根运行，临时文件库由脚本创建并清理。
+
+```sh
+python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py nats-server
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次真实联调输出一致。
+
+```text
+store busy: held=0 pending=1 ack_pending=1
+handoff replay: 000022 held, 000021 delivered, ack_pending=0
+manual retry twice: 000022 scanned v2, resolved=1, units=7
+```
+
+第一行验证库忙时未确认。第二行验证故意省略 ACK 后真实重投，000022 仍是已登记的 v1，000021 已签收。第三行验证恢复两次只留一条已结记录，原两包共 7 件。另验隔离序号异文拒绝。未验证人工授权、跨流迁移、多人操作或集群切换。参考 [JetStream 待确认额度与重投](https://docs.nats.io/nats-concepts/jetstream/consumers)及 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)。

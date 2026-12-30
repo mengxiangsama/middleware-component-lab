@@ -548,3 +548,5 @@
 - 运单回调写锁超时或扫码状态提交被读事务挡住，看[状态快照整笔重试](../../../docs/scenarios/shipment-scan-admission.md#callback-busy)。若包裹已被级联删除，查同页回调事务和底单恢复。
 
 - 运单回调锁忙耗尽后重投、扫码状态入库后漏发确认，看[状态快照重投](../../../docs/scenarios/shipment-scan-admission.md#callback-redelivery)。按扫描流水做报表去重则查同页 scan-relay。
+
+- 未登记运单堵住后续签收、运单补登记后恢复隔离快照，查[运单隔离和恢复](../../../docs/scenarios/shipment-scan-admission.md#callback-handoff)。原始报文无法解析则看同页坏消息隔离。
