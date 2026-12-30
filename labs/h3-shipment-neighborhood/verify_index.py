@@ -6,8 +6,47 @@ import h3
 import numpy
 import scipy
 
-from radius_index import RadiusIndex
+from radius_index import DispatchSnapshot, RadiusIndex
 from shipment_cells import Shipment, complete_radius
+
+
+def check_updates(rows, queries):
+    from unittest import TestCase
+
+    case = TestCase()
+    center = (0, 179.999)
+    original = DispatchSnapshot(40, rows)
+    current = {s.shipment_id: s for s in rows}
+    updates = [Shipment("A", (0, 170)), Shipment("outside", center),
+               Shipment("new", (0, -179.999))]
+    changed = original.advance(41, upserts=updates, removed=["B"])
+    current.update((s.shipment_id, s) for s in updates)
+    del current["B"]
+    assert changed.advance(41, upserts=reversed(updates), removed=["B"]) is changed
+    assert [k for k, _ in original.query(center, .65)] == ["A", "B", "across"]
+    assert [k for k, _ in changed.query(center, .65)] == ["outside", "across", "new"]
+    for version, patch in [(40, {}), (43, {}), (41, {"removed": ["B"]}),
+                           (42, {"upserts": updates, "removed": ["new"]}),
+                           (42, {"upserts": [Shipment("new", (91, 0))]}),
+                           (42, {"removed": "outside"})]:
+        with case.assertRaises(ValueError):
+            changed.advance(version, **patch)
+    for point, radius in queries:
+        assert changed.query(point, radius) == complete_radius(current.values(), point, radius)
+
+    returned = [Shipment("B", center), Shipment("A", center)]
+    latest = changed.advance(42, upserts=returned, removed=["new"])
+    compacted = latest.compact()
+    assert compacted.advance(42, upserts=returned, removed=["new"]) is compacted
+    current.update((s.shipment_id, s) for s in returned)
+    del current["new"]
+    for point, radius in queries:
+        expected = complete_radius(current.values(), point, radius)
+        assert latest.query(point, radius) == compacted.query(point, radius) == expected
+    assert [k for k, _ in compacted.query(center, .65)] == ["A", "B", "outside", "across"]
+    assert [k for k, _ in changed.query(center, .65)] == ["outside", "across", "new"]
+    print("v40=A,B,across v41=outside,across,new v42=A,B,outside,across")
+    print("updates: 2 batches x 7 full comparisons, 6 rejected, replay and compaction OK")
 
 
 def verify():
@@ -32,6 +71,7 @@ def verify():
                (depot, 12600)]
     for point, radius in queries:
         assert index.query(point, radius) == complete_radius(rows, point, radius)
+    check_updates(rows, queries)
     found = index.query(depot, 0.65)
     assert [item[0] for item in found] == ["A", "B", "across"]
     assert "pole" in dict(index.query((89.999, 0), 0.65))
@@ -52,4 +92,6 @@ def verify():
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("enable assertions")
     verify()

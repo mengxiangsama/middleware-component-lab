@@ -24917,5 +24917,33 @@
       "labs/pandas-effective-price-at-order/discount_audit.py",
       "labs/pandas-effective-price-at-order/verify_payment_lines.py"
     ]
+  },
+  {
+    "question": "配送改址后附近列表仍有旧单，怎么查全移入的单？",
+    "index_cues": [
+      "配送改址后附近列表仍有旧单"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/radius_index.py",
+      "labs/h3-shipment-neighborhood/verify_index.py"
+    ]
+  },
+  {
+    "question": "已领运单从半径索引移除，退回时怎么加回？",
+    "index_cues": [
+      "已领运单从半径索引移除"
+    ],
+    "scenarios": [
+      "shipment-dispatch-radius"
+    ],
+    "evidence": [
+      "labs/h3-shipment-neighborhood/README.md",
+      "labs/h3-shipment-neighborhood/radius_index.py",
+      "labs/h3-shipment-neighborhood/verify_index.py"
+    ]
   }
 ]

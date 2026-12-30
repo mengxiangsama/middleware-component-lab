@@ -190,3 +190,38 @@ pole=hit boundary=in below=out conflict=old_snapshot_preserved
 7 组查询分别覆盖跨线、近极点、邻格外的 edge、恰在边界、半径调低一个浮点间隔、零半径及大范围回退。按完整有序列表比对编号和距离。4 个候选只对应跨线那一次查询，其中 outside 被复核剔除。另验空批和重复编号冲突。未测耗时收益、路网距离或跨节点一致性。
 
 [SciPy 查询示例](https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.spatial.cKDTree.query_ball_point.html) · [官方树测试](https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/spatial/tests/test_kdtree.py) · [H3 球半径](https://raw.githubusercontent.com/uber/h3/v4.5.0/src/h3lib/include/constants.h) · [H3 距离实现](https://raw.githubusercontent.com/uber/h3/v4.5.0/src/h3lib/lib/latLng.c)
+
+<a id="radius-changes"></a>
+## 改址、领取和退回后如何刷新配送预览？
+
+**解决什么业务问题？** 650 米范围内的 A 改远，B 已被领取，原来在范围外的 outside 改近，另有新单 new。静态结果既有多余项又有缺项。要求按每批最终状态查全，旧批仍可复查。
+
+**建议怎么使用？** 在每仓串行的快照发布器中使用 [DispatchSnapshot](radius_index.py)。上游提供连续版本及每单在该批的最终处置。先从完整待配送清单建树，更新成功才替换引用。查询方取一次快照并返回该版本号。示例片段沿用 [check_updates](verify_index.py) 的 rows 和 center。
+
+```python
+current = DispatchSnapshot(40, rows)
+changes = [Shipment("A", (0, 170)), Shipment("outside", center),
+           Shipment("new", (0, -179.999))]
+current = current.advance(41, upserts=changes, removed=["B"])
+near = current.query(center, 0.65)
+```
+
+- SciPy 从原树取候选，凡有变更的编号先排除，再合入变更中仍待送的最新坐标。H3 按未舍入距离筛选、排序。每批复制累计变更表，每次查询也要扫描该表。变更多时调用 `current = current.compact()` 重建树，保留最近批的重放依据。
+- 最近增量批同内容换序重发返回原对象。旧批、断档、同版异内容、非法坐标或同单增删冲突时停止发布。缺批按序补齐，无法确认时重取全量。初始快照没有上一批明细，不能据此判断同版重发。连续编号也无法发现批内漏行。
+- 领取、退回交易提交后再生成变更。单次查询或小清单可直接全量计算。多发布者需另做协调，不能用本地版本号替代数据库领取条件。
+
+从仓库根在独立 Python 环境运行：
+
+```sh
+python3 -m pip install -r labs/h3-shipment-neighborhood/requirements-index.txt
+python3 -B labs/h3-shipment-neighborhood/verify_index.py
+```
+
+2026-12-31，macOS 26.5 arm64、Python 3.13.7、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1、Core 4.5.0。初始去重后 50,006 单。两轮关键输出相同：
+
+```text
+v40=A,B,across v41=outside,across,new v42=A,B,outside,across
+updates: 2 batches x 7 full comparisons, 6 rejected, replay and compaction OK
+```
+
+第 42 批 A 改回、B 退回、new 移除。每批 7 组查询均与全量编号顺序和距离相同，包括跨日期变更线、极点附近和半径边界。另验重建前后一致及旧快照不变。变更为合成输入，未验证真实订阅、跨节点发布、领取链路联调或性能收益。参考 [SciPy 半径查询](https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.spatial.cKDTree.query_ball_point.html)及 [H3 球面距离](https://github.com/uber/h3/blob/v4.5.0/src/h3lib/lib/latLng.c)。
