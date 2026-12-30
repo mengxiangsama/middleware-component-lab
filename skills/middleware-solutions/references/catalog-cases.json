@@ -24887,5 +24887,35 @@
       "labs/pandas-effective-price-at-order/reconcile.py",
       "labs/pandas-effective-price-at-order/verify_reinstatement.py"
     ]
+  },
+  {
+    "question": "恢复报价后组合支付差额，为什么合计仍对得上？",
+    "index_cues": [
+      "恢复报价后组合支付差额"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/discount_audit.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
+  },
+  {
+    "question": "报价恢复要重摊优惠吗？",
+    "index_cues": [
+      "报价恢复要重摊优惠吗"
+    ],
+    "scenarios": [
+      "order-price-reconciliation"
+    ],
+    "evidence": [
+      "labs/pandas-effective-price-at-order/README.md",
+      "labs/pandas-effective-price-at-order/payment_lines.py",
+      "labs/pandas-effective-price-at-order/discount_audit.py",
+      "labs/pandas-effective-price-at-order/verify_payment_lines.py"
+    ]
   }
 ]

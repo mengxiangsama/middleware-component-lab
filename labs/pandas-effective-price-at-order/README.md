@@ -492,4 +492,33 @@ delete void control: B checkout=1290 instead of 1190, correct review delta=-100
 invalid reversals, repeated void and wrong book rejected, duplicate and old cut unchanged
 ```
 
-第 7 秒截止的旧批再次计算仍为两行 1190 分，恢复消息不会提前出现。仅验证合成输入下的单价回放，未覆盖多次撤销、真实接收日志、折扣分摊联动或并发发布。参考 [pandas 时序匹配](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.merge_asof.html)及[对应版本测试](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py)。
+第 7 秒截止的旧批再次计算仍为两行 1190 分，恢复消息不会提前出现。仅验证合成输入下的单价回放，未覆盖多次撤销、真实接收日志或并发发布。折扣和收款核对见[恢复后的组合支付](#restore-payments)。参考 [pandas 时序匹配](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.merge_asof.html)及[对应版本测试](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py)。
+
+<a id="restore-payments"></a>
+## 报价恢复后，为什么实付金额仍然对得上？
+
+**解决什么业务问题？** 第 4 秒按 51 分成交的两行商品，第 7 秒收到 61 分修订，第 8 秒作废，第 9 秒撤销作废。原优惠与收款没有变化，事后参考单价却变了。
+
+**建议怎么使用？** 对冻结优惠的人民币订单，渠道封批后将同一时间范围的两份通知传给[收款核对入口](payment_lines.py)。它经过[原分摊校验](discount_audit.py)调用[核价函数](reconcile.py)。若来源可能撤销作废却没有完整日志，暂停发布核价结果。省略恢复参数表示按永久作废处理。
+
+1. 在 [check_restored_quotes](verify_payment_lines.py) 里，传入 `cancellations=voids, restorations=undo, require_all_lines=True`。本例要求每笔收款覆盖全部订单行，包括显式零。按原版本和首次作废时间对应恢复记录，错配或缺作废表时整批拒绝。
+2. 看 `then_delta` 和 `audit_delta` 分辨下单时与复核时的单价差。保持冻结的券和活动分摊不变，用 `paid_delta` 看行实付，用 `assignment_delta` 查到每笔款的每行分录。单价差不能直接当退款金额。
+3. 原批保留。渠道确认错记后另出 B2 更正分录，重新核实独立计划与实收。重复投递相同恢复记录不改变报告。重跑第 8 秒旧批不提前看到恢复。
+
+在独立 Python 环境从仓库根运行：
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_payment_lines.py
+python3 -B -O labs/pandas-effective-price-at-order/verify_payment_lines.py
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。正常和优化模式关键输出相同，金额单位为分。
+
+```text
+restore omitted=0/0/0 supplied=-10/-10/0 checkout=0/0/0
+frozen net=50/50/97 paid_delta=0/0/0 crossed=4
+B2 crossed=0 unit_delta=-10/-10/0 invalid links rejected, replay unchanged
+```
+
+银行卡 100 分、钱包 97 分，三行净额合计 197 分。B2 消除了四处渠道分配差，复核单价差仍为 −10、−10、0。只验合成数据的本地计算，未接真实支付渠道或执行退款。参考 [pandas 合并基数检查](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.DataFrame.merge.html)。

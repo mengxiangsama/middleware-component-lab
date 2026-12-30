@@ -11,6 +11,7 @@
 | 优惠后金额低于报价，或整单实收正确却怀疑行间错记 | [分开核对单价与商品行入账](#discount-audit)。要有定稿分摊和独立的行级账，只有整单回执时不能判断行间差异。 |
 | 渠道分多份交付，收款笔数齐了但不确定文件是否到齐 | [先验分片清单再核账](#receipt-parts)，需要独立封账清单。 |
 | 渠道收款文件中支付号 007 或 NA 读入后丢失 | [原样读取支付号再核对归行](#receipt-csv) |
+| 报价恢复后复核组合支付 | [分开看单价、实付和渠道差额](#restore-payments)。沿用原成交分摊。 |
 | 组合支付，逐行总额正确仍怀疑渠道记错 | [把每笔收款对到原行](#payment-lines)。保留独立分配计划和实际分录，才能查出渠道间相抵。 |
 | 供应商撤销先前的作废通知 | [分时点恢复原修订](#reinstate)，保留作废期间的真实选价。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
@@ -198,3 +199,12 @@ python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py
 **建议怎么使用？** 查误撤报价恢复后历史差价时，保留作废和恢复两条独立记录，把[恢复日志传给 reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)。恢复只改变获知后的可用性，不能盖过后续生效的报价。永久作废用[原回退路径](#cancel-revision)。重新定价则发布新修订。
 
 [复现与断言](../../labs/pandas-effective-price-at-order/verify_reinstatement.py) · [运行与核对](../../labs/pandas-effective-price-at-order/README.md#reinstate)。2026-12-30，pandas 2.2.3 离线验证。B 当时差额为零，恢复后复核差额为 −100 分。只供核查，未接真实供应商。
+
+<a id="restore-payments"></a>
+## 报价恢复要重摊优惠吗？
+
+**解决什么业务问题？** 复查恢复报价后组合支付差额时，银行卡与钱包合计 197 分，三行实付也都能对上。只传作废记录会漏掉两行单价差异，只看行合计又会漏掉四处渠道错记。
+
+**建议怎么使用？** 订单优惠已冻结时，保留原分摊。把作废和恢复记录同时传给 [audit_payments](../../labs/pandas-effective-price-at-order/payment_lines.py)，分别核对单价、行实付和每笔收款的归属。只有行级分录时用 [audit_discounted](../../labs/pandas-effective-price-at-order/discount_audit.py)，无法据此判断渠道错记。仅查单价用[恢复回放](#reinstate)。
+
+[案例与断言](../../labs/pandas-effective-price-at-order/verify_payment_lines.py) · [执行与核对](../../labs/pandas-effective-price-at-order/README.md#restore-payments)。2026-12-30 pandas 2.2.3 离线实测。修正渠道分录后两行单价差异仍在，不能自动据此退款。

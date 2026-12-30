@@ -103,6 +103,41 @@ def check_export(run, original):
         print("CSV line_delta=0/0/0 crossed=4 wrong_id/conflict/missing=rejected")
 
 
+def check_restored_quotes(run):
+    from verify_cancellation import cancellations
+
+    voids = cancellations([("E", "001", at(0), 2, at(8))])
+    undo = voids.assign(restored_at=at(9))
+    args = dict(cancellations=voids, restorations=undo, require_all_lines=True)
+    prior, cells = run(cut=8, **args)
+    omitted, _ = run(cut=9, cancellations=voids, require_all_lines=True)
+    restored, after = run(cut=9, **args)
+    check(prior.audit_delta.tolist() == omitted.audit_delta.tolist() == [0, 0, 0], "void cut")
+    check(restored.audit_delta.tolist() == [-10, -10, 0], "restored unit prices")
+    check(restored.then_delta.tolist() == [0, 0, 0], "checkout prices")
+    fixed = ["gross", "coupon_part", "promo_part", "paid", "posted_cents", "paid_delta"]
+    pd.testing.assert_frame_equal(prior[fixed], restored[fixed])
+    check(restored.paid.tolist() == [50, 50, 97] and restored.paid_delta.eq(0).all(), "frozen net")
+    pd.testing.assert_frame_equal(cells, after)
+    check(after.assignment_delta.ne(0).sum() == 4, "crossed payments must remain visible")
+    print("restore omitted=0/0/0 supplied=-10/-10/0 checkout=0/0/0")
+    print("frozen net=50/50/97 paid_delta=0/0/0 crossed=4")
+
+    # Correct only the journal, not the prices. The two discrepancies are independent.
+    fixed_lines, fixed_cells = run(cut=9, **args, **evidence("B2", corrected=True))
+    check(fixed_cells.assignment_delta.eq(0).all(), "corrected assignments")
+    check(fixed_lines.audit_delta.tolist() == [-10, -10, 0], "unit differences remain")
+    with TestCase().assertRaisesRegex(ValueError, "unknown or unordered"):
+        run(cut=9, **(args | {"restorations": undo.assign(cancelled_at=at(7))}))
+    with TestCase().assertRaisesRegex(ValueError, "restoration requires"):
+        run(cut=9, restorations=undo)
+    replay, again = run(cut=9, **(args | {"restorations": pd.concat([undo, undo])}))
+    pd.testing.assert_frame_equal(restored, replay)
+    pd.testing.assert_frame_equal(after, again)
+    pd.testing.assert_frame_equal(prior, run(cut=8, **args)[0])
+    print("B2 crossed=0 unit_delta=-10/-10/0 invalid links rejected, replay unchanged")
+
+
 def verify():
     sale = orders([("1", str(i), "E", sku, at(4), price)
                    for i, sku, price in [(1, "001", 51), (2, "001", 51), (3, "002", 49)]])
@@ -123,6 +158,7 @@ def verify():
         return audit_payments(sale, prices, at(cut), frozen, **(original | changes))
 
     check_export(run, original)
+    check_restored_quotes(run)
     lines, cells = run()
     check(lines.paid_delta.tolist() == [0, 0, 0], "line amounts")
     check(lines.posted_cents.tolist() == [50, 50, 97], "posted totals")

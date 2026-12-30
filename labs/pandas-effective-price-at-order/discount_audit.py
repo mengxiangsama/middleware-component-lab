@@ -38,7 +38,7 @@ def _attach(left, right):
 
 
 def audit_discounted(orders, prices, reviewed_at, frozen, postings, *, cancellations=None,
-                     require_price_book=False):
+                     require_price_book=False, restorations=None):
     """Require complete batches of sealed orders, frozen allocations and independently
     posted merchandise amounts. Compare unit snapshots to quotes and line totals
     to obligations. The review cut controls quote visibility, not settlement time.
@@ -63,6 +63,6 @@ def audit_discounted(orders, prices, reviewed_at, frozen, postings, *, cancellat
 
     # A missing/withdrawn quote cannot overwrite the independently known net.
     quotes = reconcile(orders, prices, reviewed_at, require_action=True, cancellations=cancellations,
-                       require_price_book=require_price_book)
+                       require_price_book=require_price_book, restorations=restorations)
     checks["paid_delta"] = checks.posted_cents - checks.paid
     return _attach(quotes, checks.drop(columns=["extended", "snapshot_cents"]))

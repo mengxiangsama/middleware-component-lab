@@ -136,7 +136,8 @@ def _pair(left, right, keys):
 
 
 def audit_payments(orders, prices, reviewed_at, frozen, seal, payments, plan, entries, *,
-                   cancellations=None, require_price_book=False, require_all_lines=False):
+                   cancellations=None, require_price_book=False, require_all_lines=False,
+                   restorations=None):
     """Return line and payment-by-line differences for one closed CNY batch.
 
     Each payment belongs to one order. Plan rows and observed journal entries
@@ -164,7 +165,8 @@ def audit_payments(orders, prices, reviewed_at, frozen, seal, payments, plan, en
             raise ValueError(f"receipt differs from {field}")
 
     lines = audit_discounted(orders, prices, reviewed_at, frozen, _sum(cells, LINE, "posted_cents"),
-                             cancellations=cancellations, require_price_book=require_price_book)
+                             cancellations=cancellations, restorations=restorations,
+                             require_price_book=require_price_book)
     lines = _pair(lines, _sum(cells, LINE, "planned_cents"), LINE)
     if not lines.paid.eq(lines.planned_cents).all():
         raise ValueError("plan differs from frozen lines")

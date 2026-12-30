@@ -558,3 +558,5 @@
 - 库存已退付款复核漏单、支付回调重发重复建复核单，见[交易号和本地处理结果](../../../docs/scenarios/order-unpaid-timeout.md#pg-payment-decision)。渠道是否扣款仍须单独查证。
 
 - 报价作废通知被撤销、误撤报价恢复后历史差价，查[按接收时间恢复原修订](../../../docs/scenarios/order-price-reconciliation.md#reinstate)。新发报价或暂停销售看同页版本和撤价规则。
+
+- 恢复报价后组合支付差额、报价恢复要重摊优惠吗，查[原分摊与渠道归行](../../../docs/scenarios/order-price-reconciliation.md#restore-payments)。只查单价则看同页撤销作废。
