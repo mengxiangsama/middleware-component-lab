@@ -24523,5 +24523,33 @@
       "labs/redis-award-cutoff-ties/approval.py",
       "labs/redis-award-cutoff-ties/verify.py"
     ]
+  },
+  {
+    "question": "排行榜封榜分数一起回档，本地复算通过能发分吗？",
+    "index_cues": [
+      "排行榜封榜分数一起回档"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/approval.py",
+      "labs/redis-award-cutoff-ties/verify.py"
+    ]
+  },
+  {
+    "question": "奖励审批原件与本地名单不符，能继续重试吗？",
+    "index_cues": [
+      "奖励审批原件与本地名单不符"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/approval.py",
+      "labs/redis-award-cutoff-ties/verify.py"
+    ]
   }
 ]

@@ -1,6 +1,6 @@
 """Run a throwaway real Redis and compare top-N and cutoff-tie policies."""
 from cutoff import preview
-from approval import approve, initialize, pay, publish, receipt
+from approval import approve, initialize, pay, pay_from_archive, publish, receipt
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -160,6 +160,13 @@ with TemporaryDirectory(prefix="redis-award-cutoff-") as folder:
             equal(sorted(results), ["approved", "decision conflict"])
             decision["request"] = ["req1", "req2"][results.index("approved")]
             print("concurrent=1 approved, 1 conflict")
+            # Build from the independent close and accepted request, before deleting Redis.
+            original = dict(policy="ties-v1", key=large, seats=5, budget=111,
+                            scores=sorted(frozen.items(), key=lambda p: (p[1], p[0]), reverse=True),
+                            winners=winners, reward="local-100-v1")
+            archive = Path(folder) / "approved.json"
+            envelope = ["award-v1", decision["round_id"], decision["request"], "ops1", original]
+            archive.write_bytes(json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode())
             # Existing eligibility-only approvals must never opt in implicitly.
             legacy = Path(folder) / "eligibility-only.sqlite"
             initialize(legacy)
@@ -266,12 +273,46 @@ publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
             replace_payload(payload, published=True)
             equal(publish(path, round_id, request), "replay")
             print("missing tied member: publish blocked, matching 110 rows blocked, credits=0")
+            # Lower the final tied score below Z. All local copies now agree on 110.
+            restored = json.loads(payload)
+            last, score = restored["scores"].pop(-2)
+            equal((last, score), (winners[-1][0], 100))
+            restored["scores"].append([last, 98])
+            restored["winners"].pop()
+            stale = json.dumps(restored, separators=(",", ":"))
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE approval SET payload=? WHERE round_id=?", (stale, round_id))
+                db.execute("UPDATE publication SET payload=? WHERE round_id=?", (stale, round_id))
+                db.execute("DELETE FROM eligibility WHERE round_id=? AND seat=111", (round_id,))
+            copy = Path(folder) / "local-only.sqlite"
+            with closing(sqlite3.connect(path)) as db, closing(sqlite3.connect(copy)) as other:
+                db.backup(other)
+                equal(pay(copy, round_id, request), "paid")
+                equal(other.execute("SELECT count(*) FROM credit").fetchone(), (110,))
+
+            def reject_archive(blob, reason="approval archive mismatch"):
+                try:
+                    pay_from_archive(path, round_id, request, blob)
+                except ValueError as exc:
+                    equal(str(exc), reason)
+                else:
+                    raise AssertionError("unverified payout")
+
+            reject_archive(archive.read_bytes())
+            with closing(sqlite3.connect(path)) as db:
+                equal(db.execute("SELECT count(*) FROM payout").fetchone(), (0,))
+                equal(db.execute("SELECT count(*) FROM credit").fetchone(), (0,))
+            replace_payload(payload, published=True)
+            reject_archive(None, "approval archive required")
+            reject_archive(archive.read_bytes().replace(b'ops1', b'ops2'))
+            print("coherent rollback: local-only=110 archived=blocked credits=0")
             credit_crash = """
 import os, sys
-from approval import pay
-pay(*sys.argv[1:], after_credit=lambda n: os._exit(74) if n == 57 else None)
+from pathlib import Path
+from approval import pay_from_archive
+pay_from_archive(*sys.argv[1:4], Path(sys.argv[4]).read_bytes(), after_credit=lambda n: os._exit(74) if n == 57 else None)
 """
-            child = subprocess.run([sys.executable, "-B", "-c", credit_crash, str(path), round_id, request],
+            child = subprocess.run([sys.executable, "-B", "-c", credit_crash, str(path), round_id, request, str(archive)],
                                    cwd=Path(__file__).resolve().parent, timeout=10)
             equal(child.returncode, 74)
             with closing(sqlite3.connect(path)) as db:
@@ -282,11 +323,13 @@ pay(*sys.argv[1:], after_credit=lambda n: os._exit(74) if n == 57 else None)
 
             def retry_payment(_):
                 ready.wait()
-                return pay(path, round_id, request)
+                return pay_from_archive(path, round_id, request, archive.read_bytes())
 
             with ThreadPoolExecutor(max_workers=2) as pool:
                 equal(sorted(pool.map(retry_payment, range(2))), ["paid", "replay"])
-            equal(pay(path, round_id, request), "replay")
+            equal(pay_from_archive(path, round_id, request, archive.read_bytes()), "replay")
+            reject_archive(archive.read_bytes().replace(b'tenant7:', b'tenant8:'))
+            print("archived recovery: 111 paid once, wrong round replay blocked")
             with closing(sqlite3.connect(path)) as db:
                 equal(db.execute("SELECT count(*) FROM payout").fetchone(), (1,))
                 equal(db.execute("SELECT count(*), sum(points) FROM credit").fetchone(), (111, 11100))

@@ -108,7 +108,7 @@ concurrent=published+replay seats=111 rank5=107 changed_rank=blocked
 [场景与选型](../../docs/scenarios/leaderboard-award-cutoff.md#paged-points)。若单机积分活动可以接受整批串行写入，且资格库就是积分账本，可把整期奖励放在一个 SQLite 事务里。一个文件只能用于一个租户和一种积分账户体系。需要独立钱包时，另看[小榜按人续发](../../docs/scenarios/leaderboard-award-cutoff.md#points-wallet)，两条路径不能同时给同一期发分。
 
 1. 用 [initialize](approval.py) 初始化专用库。审批人核准固定每人 100 分时，在上方 approve 调用中显式传 local_points=True，审批记录固定奖励规则 local-100-v1。budget 仍以人数计，111 人须准备 11100 分。默认只批资格，旧决定不能在重试时升级。
-2. Redis 核榜、SQLite 审批并完成 publish 后，调用 `pay(path, round_id, request)`。仅传期次与原审批请求号，不接受调用方改名单或传分值。事务内核对审批、发布回执及全部资格，写一份 payout 和逐人 credit。期次加会员、期次加席位分别唯一。earned 按会员汇总历期已获积分，不含消费扣减。
+2. 若同库分数与审批可能一起回档，改用[独立原件核对](#award-archive)。仅信任本库时，Redis 核榜、SQLite 审批并完成 publish 后，调用 `pay(path, round_id, request)`。仅传期次与原审批请求号，不接受调用方改名单或传分值。事务内核对审批、发布回执及全部资格，写一份 payout 和逐人 credit。期次加会员、期次加席位分别唯一。earned 按会员汇总历期已获积分，不含消费扣减。
 3. 锁忙或响应丢失时按原号有限重试。已有记录必须和名单逐项一致才返回 replay。若资格或流水不符，先停发核账，不自动覆盖。触发器拒绝普通 UPDATE 和 DELETE，不防管理员改库或整库回档。误发冲正需要独立审批与反向流水，本例未实现。
 
 在仓库根运行 `sh labs/valkey-warehouse-leaderboard-ties/verify.sh redis` 或上方 verify.py 命令。依赖与审批相同。[断言](verify.py)在退出清理前逐人核对。项目中可用以下查询检查本期人数、最低分、最高分与总分，示例结果为 111、100、100、11100。
@@ -142,3 +142,19 @@ paid+replay members=111 each=100 total=11100 delete=blocked rank_change=blocked
 ```
 
 测试用原快照撤销人为故障，重试确认 111 人各一笔。实际遇到差异先停发，独立复核分数、规则和流水，再按原号恢复；已经误发的转人工对账，不能删流水重发。未验原分数和规则同时回档、外部钱包及冲正。返回[排行榜奖励](../../docs/scenarios/leaderboard-award-cutoff.md#recheck-ties)。
+
+<a id="award-archive"></a>
+## 分数和名单同时回档，本地复算仍然通过
+
+适用于全员参评、同分都发、每人 100 分的本地活动。独立保存的审批原件必须可信且与当前期次绑定。Redis 删榜后不再回源。由服务端读取审批文件，调用 [pay_from_archive(path, round_id, request, archive)](approval.py)，archive 为原始字节。限制该流程只能走此入口，旧 pay 没有外部比对。
+
+1. 按[示例](verify.py)从独立封榜记录和确认的审批输入生成数组 `["award-v1", round_id, request, reviewer, decision]`。decision 包括 policy、key、seats、budget、scores、winners、reward。用 Python `json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()` 序列化。格式不同也拒绝。不要从待修库重新导出作证明。
+2. 在 [SQLite 写事务](https://www.sqlite.org/lang_transaction.html)中先复算，再核对原件，最后核对资格、发放回执与明细。差异转人工复核，确认流水后按原请求号重试。不要删除已有发放记录。
+3. 从仓库根执行本页运行命令。2026-12-30，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4，两次本机联调。将最后一名并列会员从 100 分改为 98 分，审批、发布及资格同步减一。仅信任本库的副本发了 110 人，核对文件的库无回执、无流水。
+
+```text
+coherent rollback: local-only=110 archived=blocked credits=0
+archived recovery: 111 paid once, wrong round replay blocked
+```
+
+还原测试数据后，缺原件、审核人错误均拒绝。第 57 笔后进程退出，两个连接重试只入账一次，共 11100 分。跨期重放被拒。文件来自合成数据，与库同机，未验证审批来源、异地保管、两端一起回档或外部冲正。返回[排行榜奖励](../../docs/scenarios/leaderboard-award-cutoff.md#award-archive)。

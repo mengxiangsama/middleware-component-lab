@@ -176,6 +176,18 @@ def publish(path, round_id, request, *, after_seat=None):
 
 
 def pay(path, round_id, request, *, after_credit=None):
+    """Local-only mode: assumes the approval store is authoritative."""
+    return _pay(path, round_id, request, None, after_credit)
+
+
+def pay_from_archive(path, round_id, request, archive, *, after_credit=None):
+    """Require a separately retained v1 approval, including on replay."""
+    if type(archive) is not bytes or not archive:
+        raise ValueError("approval archive required")
+    return _pay(path, round_id, request, archive, after_credit)
+
+
+def _pay(path, round_id, request, archive, after_credit):
     """One local points domain per database. Earned totals derive from postings."""
     with closing(sqlite3.connect(path, isolation_level=None)) as db:
         db.execute("PRAGMA foreign_keys=ON")
@@ -187,6 +199,11 @@ def pay(path, round_id, request, *, after_credit=None):
             if not approved or approved != published or approved[0] != request:
                 raise ValueError("matching publication required")
             data = checked_decision(approved[2])
+            if archive is not None:
+                envelope = ["award-v1", round_id, *approved[:2], data]
+                local = json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()
+                if local != archive:
+                    raise ValueError("approval archive mismatch")
             if data.get("reward") != "local-100-v1":
                 raise ValueError("points not approved")
             expected = [(seat, m, rank) for seat, (m, rank) in enumerate(data["winners"], 1)]

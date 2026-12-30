@@ -180,4 +180,11 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 
 恢复时可能把同一份残缺名单复制给多张表。采用并列全入围、保留完整封榜分数时，在发布和[本地积分入账](#paged-points)前调用 [checked_decision](../../labs/redis-award-cutoff-ties/approval.py)，由分数重算边界与所有名次。发现差异暂停整批，先核对原始封榜和已有流水。固定席位活动另用已公布的决胜规则。
 
-[故障注入](../../labs/redis-award-cutoff-ties/verify.py) · [2026-12-30 Redis 7.4.12 与 SQLite 3.50.4 证据](../../labs/redis-award-cutoff-ties/README.md#recheck-ties)。若原始分数与名单一起被改成相符数据，仍需外部封榜凭证。
+[故障注入](../../labs/redis-award-cutoff-ties/verify.py) · [2026-12-30 Redis 7.4.12 与 SQLite 3.50.4 证据](../../labs/redis-award-cutoff-ties/README.md#recheck-ties)。若原始分数与名单一起被改成相符数据，仍需[独立封榜凭证](#award-archive)。
+
+<a id="award-archive"></a>
+## 封榜分数和名单一起回档，怎样避免按旧结果发分？
+
+有独立留存的权威审批原件时，首次发放、失败重试和查询式重放统一调用 [pay_from_archive](../../labs/redis-award-cutoff-ties/approval.py)。先对照原期次、请求号、审核人、完整分数和规则，再提交本地积分。原件缺失或有差异就暂停，不能退回仅信任本库的 pay。仅有名单损坏而分数可信时可用[同库复算](#recheck-ties)。
+
+[故障对照](../../labs/redis-award-cutoff-ties/verify.py) · [2026-12-30 Redis 7.4.12 与 SQLite 3.50.4 证据](../../labs/redis-award-cutoff-ties/README.md#award-archive)。适用本地固定积分，不解决发放流水丢失后如何判断外部到账。
