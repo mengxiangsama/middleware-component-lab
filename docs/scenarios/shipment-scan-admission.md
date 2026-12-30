@@ -66,4 +66,13 @@
 
 **建议怎么使用？** 对已登记运单的可信全量快照，在消息确认前调用 [deliver_snapshot](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)。每次重新读版本，签收 v3 已入库时扫描 v2 返回 `stale`。低竞争且允许等待时可只用上节单次事务。持续争用先排查长事务，增量事件不能照搬跳过旧版的规则。
 
-[运行与恢复步骤](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-busy) · [双连接断言](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py)。2026-12-30 实测 SQLite 3.50.4 回滚日志模式，未联调消息队列。
+[运行与恢复步骤](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-busy) · [双连接断言](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py)。2026-12-30 实测 SQLite 3.50.4 回滚日志模式。消息联调见[后续验证](#callback-redelivery)。
+
+<a id="callback-redelivery"></a>
+## 运单回调锁忙耗尽后重投，如何避免漏处理和重复更新？
+
+**解决什么业务问题？** 扫码状态写库失败时过早确认会丢更新。扫码状态入库后漏发确认，消息又会送达。
+
+**建议怎么使用？** 已有 JetStream 且接收可信版本快照时，用[拉取消费者](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_jetstream.py)调用 [SQLite 版本事务](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)，写入成功或核实已处理后再确认。若来源能可靠重送可沿用上节本地事务。报表要保留每一次扫描时改看[按流水去重](#scan-relay)，不能只保留最新状态。
+
+[命令和结果](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-redelivery)。2026-12-30，NATS Server 2.11.8 与 SQLite 3.50.4 单机联调。同一流序号送达三次，版本只推进一次，保留两包 7 件。未测集群故障或真实承运商。

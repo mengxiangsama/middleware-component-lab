@@ -24719,5 +24719,33 @@
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py"
     ]
+  },
+  {
+    "question": "运单回调锁忙耗尽后重投，如何确认没有漏更新？",
+    "index_cues": [
+      "运单回调锁忙耗尽后重投"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_jetstream.py"
+    ]
+  },
+  {
+    "question": "扫码状态入库后漏发确认，消息再次送达会重复写吗？",
+    "index_cues": [
+      "扫码状态入库后漏发确认"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_jetstream.py"
+    ]
   }
 ]

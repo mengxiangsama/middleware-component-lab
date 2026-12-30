@@ -81,3 +81,31 @@ schema error: no retry
 ```
 
 仅验本机文件库，未验 WAL、消息确认、跨机重投或承运商接口。参考 [SQLite 事务与提交失败](https://www.sqlite.org/lang_transaction.html)和 [Python sqlite3 连接上下文](https://docs.python.org/3.13/library/sqlite3.html#how-to-use-the-connection-context-manager)。
+
+<a id="callback-redelivery"></a>
+## 运单状态已写入但没确认，重投后怎么处理？
+
+**解决什么业务问题？** 第一次投递时写锁一直被占用，第二次数据库已提交但消费者没有发 ACK。要求最终可查扫描状态、包裹不变，且消费者没有待确认消息。
+
+**建议怎么使用？** 已有 JetStream 时，在[拉取消费循环](verify_jetstream.py)中将校验过的运单号、版本和完整状态交给 [deliver_snapshot](verify_callback.py)。用工作线程执行阻塞事务，返回后才调用 `ack_sync`。本例为单个持久消费者，文件流、显式确认、`AckWait=1s`、`MaxAckPending=1`，用于复现超时，实际等待时间须覆盖正常处理和本地重试。
+
+1. 锁忙三次耗尽，保留未确认消息，原单仍是 accepted v1。解锁后等待服务端超时重投。
+2. 同一流序号再次送达，更新到 scanned v2 并提交。故意跳过确认，再次拉取。若确认结果未知，也要允许重复投递。
+3. 重读同版同值返回 replay，此时确认。只有已更新、同版同值或可信旧版可以走这条确认路径。未知运单与同版异值在示例中抛错，须核对登记或复核记录。长期故障需另设重投上限、告警和持久隔离，避免占满未确认额度。
+
+在独立 Python 环境准备 [NATS Server 2.11.8](https://github.com/nats-io/nats-server/releases/tag/v2.11.8)，将可执行文件放在该环境 PATH 中。从仓库根运行，末尾参数也可换成可执行文件路径。脚本启动独立服务，只监听回环随机端口，退出后清理临时库与流。
+
+```sh
+python3 -m pip install nats-py==2.13.1
+python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify_jetstream.py nats-server
+```
+
+2026-12-30，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次独立运行关键输出相同。
+
+```text
+busy: accepted v1, ack_pending=1
+delivery 2: scanned v2, ack_pending=1
+delivery 3: replay, parcels=2 units=7 pending=0 ack_pending=0 stream=1
+```
+
+消费者积压和待确认数均归零，流仍保存一条消息。测试使用真实超时重投，主动省略 ACK，未杀进程、未模拟网络分区，未联调承运商、发布端事务或隔离流程。参考 [消费者配置](https://docs.nats.io/nats-concepts/jetstream/consumers)、[客户端确认实现](https://github.com/nats-io/nats.py/blob/v2.13.1/nats/src/nats/aio/msg.py)。
