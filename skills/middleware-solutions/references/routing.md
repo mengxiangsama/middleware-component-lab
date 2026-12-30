@@ -530,3 +530,5 @@
 - 旧退款仍在，想恢复行关联或有多个候选，查[按审批核对未决退款](../../../docs/scenarios/partial-refund-budget.md#restore-pointer)。仅拦截新单查同页未决标识缺失。
 
 - 列表报价只返回一件商品却带大量扩展数据，或 gzip 解压后变大，查[单价正文上限](../../../docs/scenarios/box-list-price-view.md#quote-size)。正常大小但货号不符查同页货号回显。
+
+- 排行榜同分奖励在恢复后少人，审批和资格却相同，查[按封榜分数复算](../../../docs/scenarios/leaderboard-award-cutoff.md#recheck-ties)。只想选固定席位时先核对活动规则。

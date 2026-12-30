@@ -128,3 +128,17 @@ paid+replay members=111 each=100 total=11100 delete=blocked rank_change=blocked
 只验证本机合成数据的积分账本。未对接第三方钱包、真实审批、兑换消费或生产账户。
 
 [SQLite 触发器](https://www.sqlite.org/lang_createtrigger.html) · [SQLite 汇总](https://www.sqlite.org/lang_aggfunc.html)
+
+<a id="recheck-ties"></a>
+## 同分会员漏发，审批和资格表却完全一致
+
+只适用于每人固定 100 分、同分全部入围的本地账本。Redis 在审批时用于[核对排序](https://redis.io/docs/latest/commands/zrange/)，SQLite 保存全榜分数与决策。删榜后仍可按原期次和请求号调用 [publish 和 pay](approval.py)。两者在[写事务](https://www.sqlite.org/lang_transaction.html)内复用 standings，从保存的分数重新计算第 N 项分界及并列名次，逐人核对名单和名次类型，再检查资格及已有流水。代价是每次在锁内对全榜排序，适合小型活动。
+
+按本页运行命令执行 [verify.py](verify.py)。2026-12-30，macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4，独立回环实例联调两次。前四人各占一名，107 人并列第五。移除最后一名后旧版可发布；单独让审批、发布及资格同时缺这人，旧版也可入账。修复后两处都拒绝，布尔值冒充第一名也被拒绝。
+
+```text
+missing tied member: publish blocked, matching 110 rows blocked, credits=0
+paid+replay members=111 each=100 total=11100 delete=blocked rank_change=blocked
+```
+
+测试用原快照撤销人为故障，重试确认 111 人各一笔。实际遇到差异先停发，独立复核分数、规则和流水，再按原号恢复；已经误发的转人工对账，不能删流水重发。未验原分数和规则同时回档、外部钱包及冲正。返回[排行榜奖励](../../docs/scenarios/leaderboard-award-cutoff.md#recheck-ties)。

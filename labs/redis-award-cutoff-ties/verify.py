@@ -222,6 +222,30 @@ publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
 
             equal(state(), (1, 0, 0))
             print("exit73 after seat 51: approval=1 publication=0 eligibility=0")
+            # Simulate a broken recovery that drops one tied member.
+            damaged = json.loads(payload)
+            damaged["winners"].pop()
+            short = json.dumps(damaged, separators=(",", ":"))
+
+            def replace_payload(value, published=False):
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("UPDATE approval SET payload=? WHERE round_id=?", (value, round_id))
+                    if published:
+                        db.execute("UPDATE publication SET payload=? WHERE round_id=?", (value, round_id))
+                        if value == short:
+                            db.execute("DELETE FROM eligibility WHERE round_id=? AND seat=111", (round_id,))
+                        else:
+                            db.execute("INSERT INTO eligibility VALUES(?,?,?,?)",
+                                       (round_id, 111, *winners[-1]))
+
+            bad_rank = json.loads(payload)
+            bad_rank["winners"][0][1] = True
+            replace_payload(json.dumps(bad_rank))
+            refuses(round_id, request, "invalid frozen decision")
+            replace_payload(short)
+            refuses(round_id, request, "invalid frozen decision")
+            equal(state(), (1, 0, 0))
+            replace_payload(payload)
             start = Barrier(2, timeout=10)
 
             def resume(_):
@@ -233,6 +257,15 @@ publish(*sys.argv[1:], after_seat=lambda n: os._exit(73) if n == 51 else None)
             equal(publish(path, round_id, request), "replay")
             equal(state(), (1, 1, 111))
             deny_pay("matching publication required", "wrong")
+            replace_payload(short, published=True)
+            equal(state(), (1, 1, 110))
+            deny_pay("invalid frozen decision")
+            with closing(sqlite3.connect(path)) as db:
+                equal(db.execute("SELECT count(*) FROM payout").fetchone(), (0,))
+                equal(db.execute("SELECT count(*) FROM credit").fetchone(), (0,))
+            replace_payload(payload, published=True)
+            equal(publish(path, round_id, request), "replay")
+            print("missing tied member: publish blocked, matching 110 rows blocked, credits=0")
             credit_crash = """
 import os, sys
 from approval import pay

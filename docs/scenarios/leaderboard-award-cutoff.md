@@ -25,7 +25,7 @@
 
 1. 结榜服务提供租户、活动、期次、不可复用的冻结版本和独立的应到人数。预览接口调用[只读脚本](../../labs/valkey-warehouse-leaderboard-ties/cutoff.lua)，一次核对人数、找第 K 项分数、检查候选规模并读取所有不低于该分的会员。名额有限也要先取全并列组。
 2. 在[确认服务](../../labs/valkey-warehouse-leaderboard-ties/award.py)中保留规则和候选。未提交时，缺榜、候选变动或超预算都不写资格。确认时在 SQLite 写锁内再查回执，保存本期唯一表头和逐人明细。并发同请求返回同一结果，换规则或版本不能重发一批。提交前失败用原请求重试，提交后即使榜单已删也能查回执。
-3. 确认只生成入围名单。分页名单同库发分看[整批入账](#paged-points)。独立钱包区分[全榜续发](#points-wallet)和[按名册续发](#filtered-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，手工补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
+3. 确认只生成入围名单。审批名单与资格一起漏人看[并列复算](#recheck-ties)。分页名单同库发分看[整批入账](#paged-points)。独立钱包区分[全榜续发](#points-wallet)和[按名册续发](#filtered-wallet)。按参与先后截取记录看[前后 N 次候选](draw-window-candidates.md)，固定浏览版本看[邀请榜翻页](invite-contribution-ranking.md)，手工补发积分看[资格和流水对账](loyalty-grant-reconciliation.md)。
 
 ## 运行与证据
 
@@ -174,3 +174,10 @@ sh labs/valkey-warehouse-leaderboard-ties/verify.sh valkey
 用 [GradedRule](../../labs/valkey-warehouse-leaderboard-ties/score_tiers.py) 在[封榜审批](../../labs/valkey-warehouse-leaderboard-ties/settlement.py)前固定档位单价、人数和积分上限。Redis 复核榜单，SQLite 保留规则和名单，[PostgreSQL 钱包](../../labs/valkey-warehouse-leaderboard-ties/wallet.py)按原案逐人补发。不能只看总额是否变化。
 
 2026-12-26，Redis 7.4.12、SQLite 3.50.4、PostgreSQL 17.8 实测。六人需要 1100 分，1099 分预算在审批时被拒。已发 800 后拒绝同总额换方案，原案补 300，重试不再增加。[运行命令及证据](../../labs/valkey-warehouse-leaderboard-ties/README.md#graded-wallet) · [逐人核对](../../labs/valkey-warehouse-leaderboard-ties/verify_wallet.py)
+
+<a id="recheck-ties"></a>
+## 审批与资格一致，为何并列第五仍少发？
+
+恢复时可能把同一份残缺名单复制给多张表。采用并列全入围、保留完整封榜分数时，在发布和[本地积分入账](#paged-points)前调用 [checked_decision](../../labs/redis-award-cutoff-ties/approval.py)，由分数重算边界与所有名次。发现差异暂停整批，先核对原始封榜和已有流水。固定席位活动另用已公布的决胜规则。
+
+[故障注入](../../labs/redis-award-cutoff-ties/verify.py) · [2026-12-30 Redis 7.4.12 与 SQLite 3.50.4 证据](../../labs/redis-award-cutoff-ties/README.md#recheck-ties)。若原始分数与名单一起被改成相符数据，仍需外部封榜凭证。

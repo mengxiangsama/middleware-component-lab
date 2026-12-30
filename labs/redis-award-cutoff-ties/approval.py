@@ -53,15 +53,11 @@ def receipt(path, round_id):
         return lookup(db, round_id)
 
 
-def approve(path, redis, *, round_id, key, request, reviewer, frozen, reviewed,
-            seats, budget, page_size, local_points=False):
-    """Trusted closure supplies the complete member->points mapping and policy."""
-    if not all(isinstance(x, str) and x.strip() for x in (round_id, key, request, reviewer)):
-        raise ValueError("missing identity")
+def standings(frozen, seats, budget):
     if not frozen or any(not isinstance(m, str) or not m or type(s) is not int
                          or not 0 <= s < 2**53 for m, s in frozen.items()):
         raise ValueError("invalid frozen scores")
-    if any(type(n) is not int or n <= 0 for n in (seats, budget, page_size)):
+    if any(type(n) is not int or n <= 0 for n in (seats, budget)):
         raise ValueError("invalid limits")
 
     scores = sorted(frozen.items(), key=lambda row: (row[1], row[0]), reverse=True)
@@ -75,6 +71,35 @@ def approve(path, redis, *, round_id, key, request, reviewer, frozen, reviewed,
             rank = position
             previous = points
         expected.append((member, rank))
+    return scores, expected
+
+
+def checked_decision(payload):
+    """Recompute the complete tied group even when all derived copies agree."""
+    try:
+        data = json.loads(payload)
+        if data["policy"] != "ties-v1":
+            raise ValueError
+        scores, winners = standings(dict(data["scores"]), data["seats"], data["budget"])
+        if len(winners) > data["budget"]:
+            raise ValueError
+        # Compare JSON types too: Python equality alone treats True as rank 1.
+        if (json.dumps(scores) != json.dumps(data["scores"])
+                or json.dumps(winners) != json.dumps(data["winners"])):
+            raise ValueError
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("invalid frozen decision") from exc
+    return data
+
+
+def approve(path, redis, *, round_id, key, request, reviewer, frozen, reviewed,
+            seats, budget, page_size, local_points=False):
+    """Trusted closure supplies the complete member->points mapping and policy."""
+    if not all(isinstance(x, str) and x.strip() for x in (round_id, key, request, reviewer)):
+        raise ValueError("missing identity")
+    if type(page_size) is not int or page_size <= 0:
+        raise ValueError("invalid limits")
+    scores, expected = standings(frozen, seats, budget)
     if len(expected) > budget or expected != reviewed:
         raise ValueError("review mismatch")
     if type(local_points) is not bool:
@@ -124,10 +149,7 @@ def publish(path, round_id, request, *, after_seat=None):
             approved = lookup(db, round_id)
             if approved is None or approved[0] != request:
                 raise ValueError("matching approval required")
-            data = json.loads(approved[2])
-            if (data["policy"] != "ties-v1"
-                    or not 0 < len(data["winners"]) <= data["budget"]):
-                raise ValueError("invalid decision")
+            data = checked_decision(approved[2])
             expected = [(seat, member, rank)
                         for seat, (member, rank) in enumerate(data["winners"], 1)]
             saved = db.execute("""SELECT request, reviewer, payload FROM publication
@@ -164,8 +186,8 @@ def pay(path, round_id, request, *, after_credit=None):
                                       WHERE round_id=?""", (round_id,)).fetchone()
             if not approved or approved != published or approved[0] != request:
                 raise ValueError("matching publication required")
-            data = json.loads(approved[2])
-            if data.get("reward") != "local-100-v1" or data["policy"] != "ties-v1":
+            data = checked_decision(approved[2])
+            if data.get("reward") != "local-100-v1":
                 raise ValueError("points not approved")
             expected = [(seat, m, rank) for seat, (m, rank) in enumerate(data["winners"], 1)]
             actual = db.execute("""SELECT seat, member, rank FROM eligibility

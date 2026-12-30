@@ -24495,5 +24495,33 @@
       "labs/go-singleflight-price/price.go",
       "labs/go-singleflight-price/limit_test.go"
     ]
+  },
+  {
+    "question": "并列第五审批漏人，删榜后怎么核对？",
+    "index_cues": [
+      "并列第五审批漏人"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/approval.py",
+      "labs/redis-award-cutoff-ties/verify.py"
+    ]
+  },
+  {
+    "question": "奖励名单和资格一起改错，两份一致就能发分吗？",
+    "index_cues": [
+      "奖励名单和资格一起改错"
+    ],
+    "scenarios": [
+      "leaderboard-award-cutoff"
+    ],
+    "evidence": [
+      "labs/redis-award-cutoff-ties/README.md",
+      "labs/redis-award-cutoff-ties/approval.py",
+      "labs/redis-award-cutoff-ties/verify.py"
+    ]
   }
 ]
