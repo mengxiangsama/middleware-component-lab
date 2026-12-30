@@ -9807,3 +9807,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。九脚本通过，恢复示例两次一致。作废期间 1190 分，恢复后复核 1290 分，错册与错误时间拒绝，旧批回放不变。离线合成输入，每版仅支持一次作废恢复，未接供应商。
 - Skill 格式与链接、77 个场景及 2206 条用例通过。演练撤销作废和历史差价，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 23:00（北京时间，Mac）· 恢复报价与组合支付差额
+
+- 单价核对已支持恢复，折扣和收款入口仍缺恢复参数。新增[原分摊、渠道归行和单价差对照](scenarios/order-price-reconciliation.md#restore-payments)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/581a9744dadd1ca600415d9581da8224112d4e50) · [命令与输出](../labs/pandas-effective-price-at-order/README.md#restore-payments)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。九脚本通过，组合支付另验重跑和优化模式。复核差额 −10、−10、0 分，行实付不变，四处渠道错记更正后价差仍在。仅离线合成输入，未接渠道或执行退款。
+- Skill 格式与链接、77 个场景及 2208 条用例通过。演练报价恢复与优惠重摊，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
