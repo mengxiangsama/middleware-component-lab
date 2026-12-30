@@ -9765,3 +9765,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4。两轮验证写锁耗尽、长读阻塞提交后回滚重试、新版先到和表缺失不重试。保留两包 7 件，原 UPSERT、并发与复核脚本通过。退避回调控制解锁，未验 WAL、消息确认或真实承运商。
 - Skill 格式与链接、77 个场景及 2194 条用例通过。演练写锁超时和读事务阻塞，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件与目录已清理，无新增依赖。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 18:00（北京时间，Mac）· 运单状态写库与消息确认
+
+- 接续锁忙回调，核对[写库失败和提交后漏确认](scenarios/shipment-scan-admission.md#callback-redelivery)能否恢复。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1a0ba9557822e544d4ec989031f392840ee3c149) · [命令与输出](../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-redelivery)
+- macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次单机联调，同一流序号真实投递三次，运单从 v1 更新到 v2，保留两包 7 件，待确认归零。原三个脚本通过。主动省略 ACK，未测网络分区、集群或真实承运商。
+- Skill 格式与链接、77 个场景及 2196 条用例通过。演练锁忙重投和入库后漏确认，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程与两个 NATS 子进程均已退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
