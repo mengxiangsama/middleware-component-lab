@@ -25091,5 +25091,35 @@
       "labs/logback-async-key-values/verify_replay.py",
       "labs/logback-async-key-values/Verify.java"
     ]
+  },
+  {
+    "question": "发货日志隔天重跑重复统计，重启后怎么去重？",
+    "index_cues": [
+      "发货日志隔天重跑重复统计"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/history.py",
+      "labs/logback-async-key-values/verify_history.py",
+      "labs/logback-async-key-values/verify.sh"
+    ]
+  },
+  {
+    "question": "迟到冲突撤回已发货计数，怎么保留复核依据？",
+    "index_cues": [
+      "迟到冲突撤回已发货计数"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/history.py",
+      "labs/logback-async-key-values/verify_history.py",
+      "labs/logback-async-key-values/verify.sh"
+    ]
   }
 ]

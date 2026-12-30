@@ -104,3 +104,42 @@ O42 conflict: accepted=E1,E2 review=E3 SHIPPED=0 both orders
 ~~~
 
 另验旧格式缺事件标识时拒绝整批。实测本机异步写盘、固定窗口轮转和离线读取，事件为合成数据。未接远程采集器，未验跨批去重、报表发布、归档过期恢复或真实交运。
+
+<a id="history"></a>
+## 迟到冲突撤回已发货计数，重启后怎样避免再算一次？
+
+**解决什么业务问题？** 两次导入间进程已退出。E3 首次为 SHIPPED，后来同一版本又出现 PENDING。应从已发货事件数中扣除 E3，同时保留两个取值。再收到原文件也不能把它恢复成已发货。
+
+**建议怎么使用？** 已有[单批核对](#replay)且需要保留跨批结果时，在离线报表任务中为每个来源和统计范围使用一个独立本地库。串行写入，单个文件能放入内存。只跑一次可直接用原内存方案。
+
+在实验目录导入 [history.py](history.py)，db_path 指向专用文件，paths 为已关闭的日志文件 Path 列表。沿用 [reconcile.py](reconcile.py) 的字段和校验规则。
+
+~~~python
+import duckdb
+from history import ingest, report
+
+with duckdb.connect(db_path) as db:
+    ingest(db, paths)
+    rows = report(db)
+    shipped = sum(not disputed and status == "SHIPPED"
+                  for _, _, _, status, disputed in rows)
+    review = {row[0] for row in rows if row[-1]}
+~~~
+
+- 用事件号、订单号、版本、状态组成主键，[完全相同的内容跳过](https://duckdb.org/docs/1.4/sql/statements/insert.html)。同号多种内容全部保留。report 按事件号统计不同内容数量，超过一种则整组进入复核。用记录中的业务版本查事实库，不能凭重投次数裁决。
+- 所有输入文件共用[一次事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)。坏行导致整批回滚，修复后原批重跑。提交后丢回执也可重跑。查询失败时重新读取全量结果，禁止把新统计继续累加到旧报表。历史明细删除或备份回退可能让冲突消失。
+- 在仓库根用独立 Python 环境执行。保留原脚本默认行为，显式开启跨批实验。
+
+~~~sh
+python3 -m pip install duckdb==1.4.4
+LAB_LOG_HISTORY=1 sh labs/logback-async-key-values/verify.sh
+~~~
+
+2026-12-31，macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7、DuckDB 1.4.4。[验证脚本](verify_history.py)由四个先后退出的 Python 进程读取真实轮转文件和同一个临时数据库，两轮输出一致：
+
+~~~text
+restart + reverse replay + failed batch: accepted=3 shipped=1
+late conflict + original replay: accepted=2 shipped=0 review=E3 variants=2
+~~~
+
+先导入三事件并倒序重读。下一批先写入矛盾记录，再读缺事件号的文件，失败后重开库仍有三个有效事件。重试正确输入后仅剩 E1、E2 有效。脚本退出清理测试库。未测跨机器并发、远程采集、报表替换发布、过期归档恢复或人工裁决。

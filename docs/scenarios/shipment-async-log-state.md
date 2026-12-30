@@ -41,4 +41,13 @@
 
 **建议怎么使用？** 对同一来源、固定范围的文件快照，用[稳定事件编号与业务版本](../../labs/logback-async-key-values/Verify.java)重建报表。[核对程序](../../labs/logback-async-key-values/reconcile.py)仅合并同号同内容的事件。同号不同内容全部列入复核，不按抵达顺序选状态。若同一行内正文与字段不符，先查[记录点快照](#json-file)。发货事实和补偿以业务记录为准。
 
-[命令与实测输出](../../labs/logback-async-key-values/README.md#replay) · [正逆序与缺标识测试](../../labs/logback-async-key-values/verify_replay.py)。2026-12-31 本机 Logback 1.5.38 与 Python 3.13.7 联调。只核对本批离线文件，不覆盖在线采集或归档过期。
+[命令与实测输出](../../labs/logback-async-key-values/README.md#replay) · [正逆序与缺标识测试](../../labs/logback-async-key-values/verify_replay.py)。2026-12-31 本机 Logback 1.5.38 与 Python 3.13.7 联调。只核对本批离线文件，不覆盖在线采集或归档过期。下一批还会重投时见[持久核对](#history)。
+
+<a id="history"></a>
+## 发货日志隔天重跑重复统计，后来的冲突怎样纠正？
+
+**解决什么业务问题？** 昨天 E3 已计入发货事件，今天重采时出现同号不同状态。只按事件号忽略重复会掩盖矛盾，累加两批又会多算。
+
+**建议怎么使用？** 同一来源、同一统计范围、单机串行导入时，用 [DuckDB 保存每种事件内容](../../labs/logback-async-key-values/history.py)，按最新核对结果整体替换统计。只有一种内容才计入，冲突的两种记录留给人工复核。能一次取齐原文件时可用[单批核对](#replay)，无需维护数据库。
+
+[运行与核对](../../labs/logback-async-key-values/README.md#history) · [四进程验证](../../labs/logback-async-key-values/verify_history.py)。2026-12-31 本机 Logback 1.5.38、DuckDB 1.4.4 联调。只修正日志报表，未改变订单或验证远程采集。

@@ -59,3 +59,9 @@ for mode in replay conflict; do
   java -cp "$jars/*" "$here/Verify.java" "$temp/$mode.jsonl" "$mode"
 done
 python3 -B "$here/verify_replay.py" "$temp/replay.jsonl" "$temp/conflict.jsonl"
+
+if [ "${LAB_LOG_HISTORY:-0}" = 1 ]; then
+  for phase in initial retry rollback conflict; do
+    python3 -B "$here/verify_history.py" "$temp" "$phase"
+  done
+fi
