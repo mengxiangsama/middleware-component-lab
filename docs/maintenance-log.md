@@ -9814,3 +9814,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。九脚本通过，组合支付另验重跑和优化模式。复核差额 −10、−10、0 分，行实付不变，四处渠道错记更正后价差仍在。仅离线合成输入，未接渠道或执行退款。
 - Skill 格式与链接、77 个场景及 2208 条用例通过。演练报价恢复与优惠重摊，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 01:00（北京时间，Mac）· 配送预览改址和领取
+
+- 旧索引固定快照，改址后可能漏单或多单。新增[按批更新预览与重建](scenarios/shipment-dispatch-radius.md#radius-changes)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2eb22d207ebc5e874e47c41a2407c7e1ec654cda) · [命令与输出](../labs/h3-shipment-neighborhood/README.md#radius-changes)
+- macOS 26.5 arm64、Python 3.13.7、SciPy 1.15.3、NumPy 2.2.6、H3 Python 4.5.1 与 Core 4.5.0。两轮各两批，每批七组查询对照全量。改址、领取移除、退回、重放和六类拒绝通过。五脚本回归，单发布者合成变更，未联调领取或在线订阅。
+- Skill 格式与链接、77 个场景及 2210 条用例通过。演练改址残留与已领移除，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
