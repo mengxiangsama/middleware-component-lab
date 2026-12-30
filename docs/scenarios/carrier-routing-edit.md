@@ -2,7 +2,7 @@
 
 ## 解决什么业务问题？
 
-东仓高优先级订单的配送时限原为 3 天。甲打开备用仓，乙在早先打开的页面把时限改成 5 天。乙提交整份旧配置可能关闭备用仓。也可能只改了内存中的嵌套字典，接单服务仍读到 3 天。验收要用独立会话读回两个字段。若数据库正确但接单仍读旧值，查[路由缓存刷新](#route-cache)。
+东仓高优先级订单的配送时限原为 3 天。甲打开备用仓，乙在早先打开的页面把时限改成 5 天。乙提交整份旧配置可能关闭备用仓。也可能只改了内存中的嵌套字典，接单服务仍读到 3 天。验收要用独立会话读回两个字段。编辑和接单分属不同进程时查[通知与重连](#pg-notify)。若数据库正确但接单仍读旧值，查[路由缓存刷新](#route-cache)。
 
 ## 建议怎么使用？
 
@@ -42,3 +42,10 @@ python3 -B labs/sqlalchemy-carrier-nested-config/verify_edit.py
 先用独立会话读库。库内仍是 3 天时排查嵌套更新与回滚。若库内是 5 天、旧查询却在提交后才返回，单纯清缓存仍可能写回 3 天。编辑和接单共用一个进程、允许短暂旧读时，用 [RouteCache](../../labs/sqlalchemy-carrier-nested-config/route_cache.py) 记录最低可用版本，提交后拒绝较旧回填，漏通知靠固定有效期重读。不能容忍旧读时，接单直接在业务事务内复核当前版本。
 
 [线程竞争与过期测试](../../labs/sqlalchemy-carrier-nested-config/verify_cache.py) · [2026-12-30 SQLAlchemy 2.1.9、SQLite 3.50.4 运行记录](../../labs/sqlalchemy-carrier-nested-config/README.md#route-cache)。未验跨节点通知。
+
+<a id="pg-notify"></a>
+## 配送配置跨进程刷新，断线漏通知怎么办？
+
+编辑和接单共用 PostgreSQL、只需要最新值时，编辑事务通过触发器通知接单进程。每次先订阅再读当前版本，之后收到通知或等到超时都回查数据库。版本升高时复用[本地缓存](#route-cache)重新加载。断线重连后先完成补读再接单。低频且可等到过期时，只用本地有效期更简单。要求逐版审计时保留持久回执，不能靠通知追溯历史。
+
+[触发器与订阅](../../labs/sqlalchemy-carrier-nested-config/notify_routes.py) · [双进程验证](../../labs/sqlalchemy-carrier-nested-config/verify_notify.py) · [2026-12-30 PostgreSQL 17.8 命令与证据](../../labs/sqlalchemy-carrier-nested-config/README.md#pg-notify)。仅同机两个进程，未测跨主机故障切换。

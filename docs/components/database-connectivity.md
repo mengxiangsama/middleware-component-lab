@@ -272,7 +272,7 @@ Node.js 或浏览器中的运单列表可以在 PGlite 中读取本地 PostgreSQ
 
 ## SQLAlchemy
 
-[接单仍读旧时限](../scenarios/carrier-routing-edit.md#route-cache)先区分落库失败和缓存晚回填。[嵌套路由 JSON 变更跟踪](../../labs/sqlalchemy-carrier-nested-config/README.md)对照 MutableDict 就地嵌套编辑、显式替换与已提交的读回。多人保存另见[路由版本冲突](../scenarios/carrier-routing-edit.md)，双击提交查[并发回执核对](../scenarios/carrier-routing-edit.md#parallel)，回包不明时查[同事务回执](../scenarios/carrier-routing-edit.md#receipt)。
+[配送路由跨进程刷新](../scenarios/carrier-routing-edit.md#pg-notify)用 PostgreSQL 通知加重连补读。[接单仍读旧时限](../scenarios/carrier-routing-edit.md#route-cache)先区分落库失败和缓存晚回填。[嵌套路由 JSON 变更跟踪](../../labs/sqlalchemy-carrier-nested-config/README.md)对照 MutableDict 就地嵌套编辑、显式替换与已提交的读回。多人保存另见[路由版本冲突](../scenarios/carrier-routing-edit.md)，双击提交查[并发回执核对](../scenarios/carrier-routing-edit.md#parallel)，回包不明时查[同事务回执](../scenarios/carrier-routing-edit.md#receipt)。
 
 Python 服务用 ORM 对象保存发货库存时，可以配置 `version_id_col`，提交更新时核对数据库中的版本。运行 [SQLAlchemy 库存版本](../../labs/sqlalchemy-stock-version/README.md)，验证两个会话保留同一旧版本、第一笔更新提交、第二笔因过期被拒和重新读取后再处理库存。[SQLAlchemy 版本计数器](https://docs.sqlalchemy.org/en/21/orm/versioning.html)
 

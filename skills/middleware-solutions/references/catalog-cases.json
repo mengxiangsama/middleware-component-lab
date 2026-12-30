@@ -24579,5 +24579,33 @@
       "labs/sqlalchemy-carrier-nested-config/audit.py",
       "labs/sqlalchemy-carrier-nested-config/verify_cache.py"
     ]
+  },
+  {
+    "question": "配送配置跨进程刷新，怎么避免回滚也刷新？",
+    "index_cues": [
+      "配送配置跨进程刷新"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_notify.py"
+    ]
+  },
+  {
+    "question": "接单进程断线漏掉路由通知，重连能补读吗？",
+    "index_cues": [
+      "接单进程断线漏掉路由通知"
+    ],
+    "scenarios": [
+      "carrier-routing-edit"
+    ],
+    "evidence": [
+      "labs/sqlalchemy-carrier-nested-config/README.md",
+      "labs/sqlalchemy-carrier-nested-config/audit.py",
+      "labs/sqlalchemy-carrier-nested-config/verify_notify.py"
+    ]
   }
 ]

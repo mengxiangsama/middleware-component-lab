@@ -536,3 +536,5 @@
 - 排行榜分数和发奖名单一起恢复到旧版本，本地重算也一致，查[发分前核对独立审批原件](../../../docs/scenarios/leaderboard-award-cutoff.md#award-archive)。仅名单漏人可先按封榜分数复算。
 
 - 配送时限改完接单仍读旧值，先用新会话核实落库。数据库已更新时查[路由缓存与回填](../../../docs/scenarios/carrier-routing-edit.md#route-cache)，库内仍旧时查同页嵌套编辑和版本冲突。
+
+- 配送路由改完，另一个接单进程没收到更新或断线重连后还在用旧时限，查[跨进程刷新](../../../docs/scenarios/carrier-routing-edit.md#pg-notify)。同进程旧查询晚到看该页缓存回填。

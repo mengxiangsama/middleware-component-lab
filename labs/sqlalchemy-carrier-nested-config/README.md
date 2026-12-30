@@ -144,3 +144,29 @@ two expired reads: unavailable
 ```
 
 真实线程在读到第 1 版后暂停，另一线程提交并缓存第 2 版，恢复后两方都读到 5 天。第 3 版打开备用仓后，旧回执不改缓存。直接写库模拟漏通知，用可控时钟推进到第 10 秒，读到第 4 版的 7 天并保留备用仓。慢读同样以可控时钟模拟，未测线上延迟和跨节点缓存。返回[配送路由编辑](../../docs/scenarios/carrier-routing-edit.md#route-cache)。
+
+<a id="pg-notify"></a>
+## 另一个接单进程如何及时读到新时限？
+
+共用 PostgreSQL 主库、路由已存在且版本递增时，复用 [save](audit.py) 和 [RouteCache](route_cache.py)。本例使用固定表和专用监听连接，需要能创建函数与触发器。只要求最终看到最新策略，允许提交到刷新之间短暂旧读。
+
+1. 在建表后通过一次迁移执行 [install](notify_routes.py)。UPDATE 语句级触发器发送空载荷 [NOTIFY](https://www.postgresql.org/docs/17/sql-notify.html)。提交后才可见，回滚不生效。通知只提示回查，多次变更可合并。
+2. 接单进程用独立自动提交连接进入 subscribe，等 [LISTEN](https://www.postgresql.org/docs/17/sql-listen.html) 生效再读版本。poll 等待通知或超时，均用主库版本推进最低可用版号。其他路由的变更也会唤醒监听方，大量路由场景要评估回查成本。
+3. 监听连接失效时由调用方暂停依赖新配置的接单，退避重建订阅并先补读。不要等待旧消息重发。保存应答不明时按原请求号重放。缓存刷新失败不撤销已提交配置。严格要求按最新策略履约时，仍需在业务事务内核对版本。
+
+从仓库根在独立 Python 环境运行。需要非 root 账号、PostgreSQL 17.8 的 bin/initdb、bin/postgres 与 lib，使用对应版本的 pg_config。脚本复用[隔离实例启动器](../postgres-order-timeout-close/verify.py)，只启动临时回环实例。
+
+```sh
+python3 -m pip install -r labs/sqlalchemy-carrier-nested-config/requirements.txt -r labs/postgres-order-timeout-close/requirements.txt
+python3 -B labs/sqlalchemy-carrier-nested-config/verify_notify.py "$(dirname "$(pg_config --bindir)")"
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、SQLAlchemy 2.1.9、psycopg 3.3.2、PostgreSQL 17.8。两次用已校验的临时发行包根目录作为上述脚本参数。[双进程测试](verify_notify.py)均输出
+
+```text
+rollback quiet; committed v2/5 days notified; replay quiet
+offline v2; resubscribe v3/7 days without replay; live v4/9 days
+temp_removed=True
+```
+
+初始 3 天。编辑子进程提交后接单端读到 5 天，回滚及同号重放的 200 毫秒观察期没有通知。主动关闭监听后改成 7 天，旧缓存仍为 5 天；重订阅即读到 7 天，后续在线变更读到 9 天。未测网络分区、重连调度、跨机复制与主库切换。返回[配送路由](../../docs/scenarios/carrier-routing-edit.md#pg-notify)。

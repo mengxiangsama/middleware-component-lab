@@ -99,7 +99,7 @@ def run(config, data):
           "both competing updates blocked and returned no row; rollback kept PENDING/stock7, retry released once; "
           "future PENDING/stock7")
 
-def main(bin_root, mode=None):
+def main(bin_root, mode=None, *, exercise=run):
     with TemporaryDirectory(prefix="postgres-order-timeout-") as tmp:
         root = Path(tmp)
         data = root / "data"
@@ -133,7 +133,7 @@ def main(bin_root, mode=None):
                     raise RuntimeError("local isolated PostgreSQL did not start")
                 config = dict(host="127.0.0.1", port=port, dbname="postgres", user="lab",
                               password=password, connect_timeout=3)
-                run(config, data)
+                exercise(config, data)
                 if mode == "--paging":
                     from verify_paging import check_paging
                     check_paging(config)
