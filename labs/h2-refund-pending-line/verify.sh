@@ -19,10 +19,12 @@ elif [ "$#" -eq 1 ] && [ "$1" = --split-crash ]; then
     mode=split-crash
 elif [ "$#" -eq 1 ] && [ "$1" = --identity ]; then
     mode=identity
+elif [ "$#" -eq 1 ] && [ "$1" = --orphan ]; then
+    mode=orphan
 elif [ "$#" -eq 1 ] && [ "$1" = --busy ]; then
     mode=busy
 elif [ "$#" -ne 0 ]; then
-    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment | --batch | --split | --split-crash | --identity | --busy]' >&2
+    echo 'usage: verify.sh [--restart | --crash | --commit-cut | --zero-cash | --shared-payment | --batch | --split | --split-crash | --identity | --busy | --orphan]' >&2
     exit 2
 fi
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -46,8 +48,10 @@ fi
 mkdir "$tmp/classes"
 javac --class-path "$tmp/h2.jar" -d "$tmp/classes" \
     "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" \
-    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java" "$here/VerifyIdentity.java" "$here/VerifyBusy.java"
-if [ "$mode" = busy ]; then
+    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java" "$here/VerifyIdentity.java" "$here/VerifyBusy.java" "$here/VerifyOrphan.java"
+if [ "$mode" = orphan ]; then
+    java --class-path "$tmp/classes:$tmp/h2.jar" VerifyOrphan "$here/schema.sql" "$tmp/orphan"
+elif [ "$mode" = busy ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" VerifyBusy "$here/schema.sql" "$tmp/busy"
 elif [ "$mode" = identity ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" VerifyIdentity "$here/schema.sql" "$tmp"

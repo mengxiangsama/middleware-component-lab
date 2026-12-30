@@ -103,7 +103,7 @@ final class BatchRefund extends Verify {
                 if (attempt(c, key, id) != null)
                     throw new IllegalArgumentException("request ID used on single line");
                 int units = quantities.get(key);
-                int cents = refundCents(entry.getValue(), units);
+                int cents = reserveCents(c, key, entry.getValue(), units);
                 if (cents <= 0) throw new IllegalArgumentException("batch requires positive cash on every line");
                 parts.put(key, new Attempt(units, cents, "PENDING"));
             }

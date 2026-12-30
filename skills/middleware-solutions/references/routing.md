@@ -524,3 +524,5 @@
 - 发货 CSV 订单头都匹配，合计却变负或负数冲减出库，查[明细件数与整批上限](../../../docs/scenarios/shipment-file-import.md#units-range)。重复行放大件数查同页明细重叠。
 
 - 发货 CSV 分次导出有重叠，或提交回执丢失需要重传，查[按业务行跨批入库](../../../docs/scenarios/shipment-file-import.md#persist-lines)。同批重复行仍应在关联前拒绝。
+
+- 退款或零分退件仍在等待，订单行却显示空闲，查[未决标识缺失](../../../docs/scenarios/partial-refund-budget.md#missing-pointer)。查不到原申请时另按重启恢复流程核实外部凭据。

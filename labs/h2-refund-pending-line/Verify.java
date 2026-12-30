@@ -124,6 +124,22 @@ class Verify {
         }
     }
 
+    // Called only for a new request, while holding the order_line write lock.
+    static int reserveCents(Connection c, String key, Line line, int units) throws SQLException {
+        int cents = refundCents(line, units);
+        try (var q = c.prepareStatement("""
+                SELECT 1 FROM refund_attempt
+                WHERE line_id=? AND status IN ('PENDING','AWAITING_RETURN')
+                FETCH FIRST ROW ONLY
+                """)) {
+            q.setString(1, key);
+            try (var rows = q.executeQuery()) {
+                if (rows.next()) throw new IllegalStateException("reconcile missing pending pointer");
+            }
+        }
+        return cents;
+    }
+
     static int refundCents(Line line, int units) {
         if(line.pending!=null) throw new IllegalStateException("another refund is unresolved");
         if(units<1 || units>line.totalUnits-line.refundedUnits) throw new IllegalArgumentException("invalid units");
@@ -149,7 +165,7 @@ class Verify {
                    !old.status.equals("RETURNED_NO_CASH") && !old.status.equals("RETURN_REJECTED"))
                     throw new IllegalStateException("reconcile legacy zero amount");
             } else {
-                int cents=refundCents(line,units);
+                int cents=reserveCents(c,key,line,units);
                 if (cents > 0) checkBudget(c, key, cents);
                 String state=cents==0 ? "AWAITING_RETURN" : "PENDING";
                 update(c,"INSERT INTO refund_attempt(line_id,id,units,cents,status) VALUES(?,?,?,?,?)",

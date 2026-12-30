@@ -4,7 +4,7 @@
 
 **解决什么业务问题？** 商品行 3 件、优惠后实付 10 元。A 先退 1 件，冻结 3.33 元，但结果不明。如果这时按 A 已成功算 B 的 2 件退款，B 是 6.67 元。若 A 后来失败，单独退两件应为 6.66 元。还要防止本地写入失败后只改了退款状态，订单行却仍卡在未决。
 
-**建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住本行下一笔，并继续占用原付款额度。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
+**建议怎么使用？** 单机 H2 用一个短事务保存原申请 ID、冻结金额和订单行未决标识。结果未知就挡住本行下一笔，并继续占用原付款额度。核实渠道结果后，再用一个短事务一起更新申请状态与订单行累计值。两个入口都使用独占的自动提交连接，[本地写入失败后按阶段恢复](#transaction-recovery)。若原申请仍在但行指针为空，查[新单拦截](#missing-pointer)。若写进程被强停，先看[提交返回后仍丢失记录的反例](#crash-recovery)。
 
 若按件分摊为 0 分，先看[零分退件与尾差](#zero-cash-return)。其他行也在退款时，见[同一付款下的多行预算](#shared-payment)。整单受理后按渠道结果选择[统一结算](#batch-refund)或[分笔确认](#split-refund)。若分笔入账时进程退出，见[按付款和批号找回待查子号](#split-crash)。
 
@@ -673,3 +673,23 @@ CLEANUP: wrapper removes H2 JAR, compiled classes and isolated file database
 ```
 
 共享付款及基础回归通过。未测真实支付渠道、自动重试调度、锁超时后的跨机恢复或 MySQL 错误码。
+
+<a id="missing-pointer"></a>
+## 恢复后未决标识丢了，怎样避免重复占件？
+
+适用于同库保存订单行和退款申请、所有写入方先锁行的服务。继续使用稳定的原申请号。新号进入 [reserveCents](Verify.java) 时，先按原规则检查件数、金额与行标识，再查询该行是否还有 PENDING 或 AWAITING_RETURN。发现任何一条就抛错回滚。[多行受理](BatchRefund.java)复用同一检查。沿用 READ_COMMITTED 和[行锁](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv)，增加一次按行查询，未测长历史下的开销。
+
+在 JDK 21 环境沿用本页 H2 依赖，从仓库根运行[恢复测试](VerifyOrphan.java)。
+
+```sh
+sh labs/h2-refund-pending-line/verify.sh --orphan
+```
+
+2026-12-30，macOS 26.5 arm64、Corretto 21.0.5、H2 2.3.232。测试主动清空两个行标识再关闭重开，模拟不完整恢复。旧代码接受了第二笔 333 分。修改后独立连接核对申请总数仍为 2，三行累计未动。
+
+```text
+reopened: cash, zero and batch blocked; original attempts: 2
+A failed after reconciliation; B replay: 333 cents pending
+```
+
+测试已知原单 A，手工恢复其标识并注入确定失败结果，随后 B 可冻结 333 分，重复提交仍是同一笔。零分退件仍待验收。实际处理先停写、核实原始凭证与外部结果，不能照抄测试更新语句猜测归属。未知时继续冻结，已成功时按原号入账。未调用支付或仓储系统，未验证两表同时丢失后的自动修复。返回[部分退款](../../docs/scenarios/partial-refund-budget.md#missing-pointer)。

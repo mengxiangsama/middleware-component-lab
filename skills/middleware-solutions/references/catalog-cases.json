@@ -24411,5 +24411,33 @@
       "labs/pandas-shipment-join-guard/import_lines.py",
       "labs/pandas-shipment-join-guard/verify_import.py"
     ]
+  },
+  {
+    "question": "退款未决标识丢失，旧单仍在处理中可以新开吗？",
+    "index_cues": [
+      "退款未决标识丢失"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java",
+      "labs/h2-refund-pending-line/VerifyOrphan.java"
+    ]
+  },
+  {
+    "question": "零分退件待验收却能再退，恢复后如何拦截？",
+    "index_cues": [
+      "零分退件待验收却能再退"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/Verify.java",
+      "labs/h2-refund-pending-line/VerifyOrphan.java"
+    ]
   }
 ]
