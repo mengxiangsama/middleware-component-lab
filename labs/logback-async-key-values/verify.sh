@@ -54,3 +54,8 @@ for name, original in zip(names, events):
         raise SystemExit("missing, repeated or changed event in " + name)
 print("O42 active=1 archived=2 total=3 order=unsafe,field-only,safe")
 PY
+
+for mode in replay conflict; do
+  java -cp "$jars/*" "$here/Verify.java" "$temp/$mode.jsonl" "$mode"
+done
+python3 -B "$here/verify_replay.py" "$temp/replay.jsonl" "$temp/conflict.jsonl"

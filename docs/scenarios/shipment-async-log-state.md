@@ -4,6 +4,8 @@
 
 **建议怎么使用？** 如果发货服务已用 SLF4J + Logback，保持原异步输出，调用日志前从已确认结果拿不可变状态，给正文及键值字段共用。不要把可变订单对象或可变字符串直接放到 `addKeyValue`。需要账务级审计或可靠下游消息，另用[同事务 Outbox](shipment-outbox-event.md)，不把运行日志当交运凭证。
 
+若原文件逐行正确，重投后计数却翻倍，先看[按事件核对](#replay)。
+
 | 方案 | 何时选 | 证据 |
 | --- | --- | --- |
 | 异步日志 + 调用点取不可变字段 | 保持后台写日志，不让后续修改污染旧事件 | [依赖、命令与输出](../../labs/logback-async-key-values/README.md) · [实测代码](../../labs/logback-async-key-values/Verify.java) |
@@ -31,3 +33,12 @@
 [后台写入示例](../../labs/logback-async-key-values/Verify.java)把同一批 O42 日志同时写到普通文件和轮转文件。[运行脚本](../../labs/logback-async-key-values/verify.sh)核对当前一条、归档两条，三条与普通文件逐行一致。[配置和证据](../../labs/logback-async-key-values/README.md#window)来自 2026-12-27 的 Logback 1.5.38 本机实验。
 
 归档齐全但检索缺行时查采集端是否跟踪改名后的文件，再按缺失事件重投并用事件 ID 去重。同一订单可多次改状态，不能按订单号去重。窗口已过期时回查业务记录，不能因为少一行就重新发货。未验证采集器或断电恢复。
+
+<a id="replay"></a>
+## 发货日志重投后重复计数，同一事件还有两种状态，怎么算？
+
+**解决什么业务问题？** 同一订单的两次待发货记录可以是不同事件，归档重读又会把同一事件带回多次。按订单号去重会少算，逐行累加会多算。
+
+**建议怎么使用？** 对同一来源、固定范围的文件快照，用[稳定事件编号与业务版本](../../labs/logback-async-key-values/Verify.java)重建报表。[核对程序](../../labs/logback-async-key-values/reconcile.py)仅合并同号同内容的事件。同号不同内容全部列入复核，不按抵达顺序选状态。若同一行内正文与字段不符，先查[记录点快照](#json-file)。发货事实和补偿以业务记录为准。
+
+[命令与实测输出](../../labs/logback-async-key-values/README.md#replay) · [正逆序与缺标识测试](../../labs/logback-async-key-values/verify_replay.py)。2026-12-31 本机 Logback 1.5.38 与 Python 3.13.7 联调。只核对本批离线文件，不覆盖在线采集或归档过期。

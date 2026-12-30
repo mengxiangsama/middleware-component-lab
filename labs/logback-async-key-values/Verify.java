@@ -116,7 +116,8 @@ class Verify {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) throw new IllegalArgumentException("expected a new JSONL output path");
+        if (args.length != 1 && !(args.length == 2 && List.of("replay", "conflict").contains(args[1])))
+            throw new IllegalArgumentException("expected a new JSONL path and optional replay or conflict mode");
         java.nio.file.Files.createFile(java.nio.file.Path.of(args[0]));
         var ctx = new LoggerContext();
         try {
@@ -140,6 +141,18 @@ class Verify {
                 logger.info("gate");
                 await(downstream.blocked, "appender worker reached gate");
                 MDC.put("order", "O42");
+                if (args.length == 2) {
+                    for (int version = 1; version <= 3; version++) {
+                        MDC.put("event", "E" + version);
+                        MDC.put("version", Integer.toString(version));
+                        String status = version == 3 && args[1].equals("replay") ? "SHIPPED" : "PENDING";
+                        logger.atInfo().addArgument(status).addKeyValue("status", status).log("shipment {}");
+                    }
+                    downstream.release.countDown();
+                    await(downstream.rendered, "three shipment events");
+                    if (downstream.failure.get() != null) throw downstream.failure.get();
+                    return;
+                }
                 var mutable = new StringBuilder("PENDING");
                 logger.atInfo().addArgument(mutable).addKeyValue("status", mutable).log("unsafe {}");
                 // Use the immutable scalar captured at the business transition.
@@ -156,6 +169,8 @@ class Verify {
                                                  "safe PENDING | status=\"PENDING\" | O42"));
                 downstream.lines.forEach(System.out::println);
             } finally {
+                MDC.remove("event");
+                MDC.remove("version");
                 MDC.remove("order");
                 downstream.release.countDown();
                 async.stop();

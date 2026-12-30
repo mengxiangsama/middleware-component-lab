@@ -570,3 +570,5 @@
 - 盘点服务重启继续翻页、数据库字典序漏掉同序SKU，查[同机清单行号续页](../../../docs/scenarios/sku-catalog-pagination.md#stored)。跨主机共享仍待验。
 
 - 盘点旧清单晚到覆盖新版、SKU同一批次两份清单冲突，查[清单发布顺序](../../../docs/scenarios/sku-catalog-pagination.md#ordered-publish)。商品库存数量回填乱序另查库存展示。
+
+- 发货日志重投后重复计数、同一发货事件两种状态，查[日志重放核对](../../../docs/scenarios/shipment-async-log-state.md#replay)。补交运或业务消息补发应另查发货事实与 Outbox。

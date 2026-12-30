@@ -25061,5 +25061,35 @@
       "labs/node-sku-collation-cursor/stored.mjs",
       "labs/node-sku-collation-cursor/verify-publish.mjs"
     ]
+  },
+  {
+    "question": "发货日志重投后重复计数，同一订单多次变更怎么保留？",
+    "index_cues": [
+      "发货日志重投后重复计数"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/reconcile.py",
+      "labs/logback-async-key-values/verify_replay.py",
+      "labs/logback-async-key-values/Verify.java"
+    ]
+  },
+  {
+    "question": "同一发货事件两种状态，能按最后一条算吗？",
+    "index_cues": [
+      "同一发货事件两种状态"
+    ],
+    "scenarios": [
+      "shipment-async-log-state"
+    ],
+    "evidence": [
+      "labs/logback-async-key-values/README.md",
+      "labs/logback-async-key-values/reconcile.py",
+      "labs/logback-async-key-values/verify_replay.py",
+      "labs/logback-async-key-values/Verify.java"
+    ]
   }
 ]

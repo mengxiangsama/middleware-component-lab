@@ -76,3 +76,31 @@ JSON safe: formatted=PENDING argument=PENDING status=PENDING order=O42
 只验证单进程正常关闭、两次轮转和字段保真。未测多进程共写、采集重放、窗口淘汰或崩溃恢复。
 
 [轮转实现](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/main/java/ch/qos/logback/core/rolling/RollingFileAppender.java) · [大小检查](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/main/java/ch/qos/logback/core/rolling/SizeBasedTriggeringPolicy.java) · [固定窗口](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/main/java/ch/qos/logback/core/rolling/FixedWindowRollingPolicy.java) · [官方测试](https://raw.githubusercontent.com/qos-ch/logback/v_1.5.38/logback-core/src/test/java/ch/qos/logback/core/rolling/SizeBasedRollingTest.java)
+
+<a id="replay"></a>
+## 发货日志重投后，如何保留不同事件并隔离状态冲突？
+
+**解决什么业务问题？** O42 的 E1、E2 都是 PENDING，E3 是 SHIPPED。轮转文件重读一遍应仍有三个事件。若另一份 E3 写成 PENDING，应列出两个版本的内容供复核，避免按最后一行判定已发货。
+
+**建议怎么使用？** 单一来源、稳定事件编号、能装入内存的封闭批次，使用 Python 标准库[离线核对](reconcile.py)。只排查漏文件可先看[轮转窗口](#window)。需要连续消费去重时另需持久记录与消费进度。
+
+1. 在发货服务记录状态前，把同一业务事实的订单号、稳定事件号和正整数版本写入 [MDC](https://logback.qos.ch/manual/mdc.html) 的 order、event、version，结束后恢复原上下文。重试复用原事件号。沿用上文 [JSON 输出](#json-file)，模板固定为 shipment {}，状态参数和键值使用同一不可变字符串。示例只支持 PENDING 与 SHIPPED。
+2. 在报表任务读取已经关闭的完整文件快照，传入 Path 列表。按事件号汇总订单、版本和状态，忽略日志时间与线程。冲突集合里保留各个不同取值。下例在实验目录导入，paths 由调用方提供。
+
+~~~python
+from reconcile import reconcile
+
+accepted, conflicts = reconcile(paths)
+shipped_events = sum(status == "SHIPPED" for _, _, status in accepted.values())
+~~~
+
+3. 缺字段、坏行或同一行状态不一致时中止，保留旧报表，修复输入后全批重算并替换。禁止把重算值再次累加。复核冲突时按事件号回查业务版本，不因日志冲突重发货。计数单位是事件，同一订单可出现多次。缺失的整个事件要靠独立业务清单发现。
+
+仓库根执行 `sh labs/logback-async-key-values/verify.sh`，依赖沿用上节。[Java 示例](Verify.java)两次独立写出轮转文件，[测试](verify_replay.py)重复读取并交换输入顺序。2026-12-31，macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7。两轮末尾均为
+
+~~~text
+O42 replay: 6 rows -> 3 events, PENDING=2 SHIPPED=1
+O42 conflict: accepted=E1,E2 review=E3 SHIPPED=0 both orders
+~~~
+
+另验旧格式缺事件标识时拒绝整批。实测本机异步写盘、固定窗口轮转和离线读取，事件为合成数据。未接远程采集器，未验跨批去重、报表发布、归档过期恢复或真实交运。
