@@ -9681,3 +9681,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.6.0。修复前复现负合计，修复后拒绝 11 种非法数量和累计越界，恰达上限通过，修正后两次各 4 件。关联、重复行回归通过。未验证跨批写库。
 - Skill 格式与链接、77 个场景及 2170 条用例通过。演练发货件数溢出和负数抵消，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 08:30（北京时间，Mac）· 跨批发货明细重传
+
+- 上轮只验批内数量，无法识别两份有效文件中的重叠行。新增[按业务行登记](scenarios/shipment-file-import.md#persist-lines)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3f9430058df45a8bdf0a910e14537262af680595) · [命令与输出](../labs/pandas-shipment-join-guard/README.md#persist-lines)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.6.0、SQLite 3.50.4。四个脚本通过。并发导入共 4 件，三类冲突回滚，锁忙后重试及模拟丢回执后共 7 件。未测跨机与真实出库。
+- Skill 格式与链接、77 个场景及 2172 条用例通过。演练跨批重复和回执丢失，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
