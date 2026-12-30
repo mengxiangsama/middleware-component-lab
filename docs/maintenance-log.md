@@ -9800,3 +9800,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。两轮凭据测试验证同键并发、异单或异金额及异币种冲突、外层回滚、第二笔实收及已关单复核，多 SKU 回归通过。独立连接重放模拟回包丢失，未接渠道、审批或退款。
 - Skill 格式与链接、77 个场景及 2204 条用例通过。演练复核漏单和重复派单，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试和 PostgreSQL 进程均退出，临时库、JAR、解包目录和驱动已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 22:30（北京时间，Mac）· 误作废报价恢复后的历史核价
+
+- 待办中撤销作废缺少回放，直接删除原记录会改写下单时可见价。新增[按恢复获知时间重新选价](scenarios/order-price-reconciliation.md#reinstate)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1ab841839aa6d2fd0ed9dd18fe385d34527f5cad) · [命令与输出](../labs/pandas-effective-price-at-order/README.md#reinstate)
+- macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。九脚本通过，恢复示例两次一致。作废期间 1190 分，恢复后复核 1290 分，错册与错误时间拒绝，旧批回放不变。离线合成输入，每版仅支持一次作废恢复，未接供应商。
+- Skill 格式与链接、77 个场景及 2206 条用例通过。演练撤销作废和历史差价，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
