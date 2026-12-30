@@ -24383,5 +24383,33 @@
       "labs/pandas-shipment-join-guard/verify.py",
       "labs/pandas-shipment-join-guard/verify_units.py"
     ]
+  },
+  {
+    "question": "发货明细跨批重复入库，两份 CSV 有重叠怎么办？",
+    "index_cues": [
+      "发货明细跨批重复入库"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/pandas-shipment-join-guard/README.md",
+      "labs/pandas-shipment-join-guard/import_lines.py",
+      "labs/pandas-shipment-join-guard/verify_import.py"
+    ]
+  },
+  {
+    "question": "发货文件提交后丢回执，重传会多算件数吗？",
+    "index_cues": [
+      "发货文件提交后丢回执"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/pandas-shipment-join-guard/README.md",
+      "labs/pandas-shipment-join-guard/import_lines.py",
+      "labs/pandas-shipment-join-guard/verify_import.py"
+    ]
   }
 ]

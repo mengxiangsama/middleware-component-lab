@@ -522,3 +522,5 @@
 - 两批订单积分交错进入同一流，条数吻合但怀疑漏发，查[交错批次核账](../../../docs/scenarios/paid-order-reward.md#interleaved)。仅单条回执重试查同页发布号。
 
 - 发货 CSV 订单头都匹配，合计却变负或负数冲减出库，查[明细件数与整批上限](../../../docs/scenarios/shipment-file-import.md#units-range)。重复行放大件数查同页明细重叠。
+
+- 发货 CSV 分次导出有重叠，或提交回执丢失需要重传，查[按业务行跨批入库](../../../docs/scenarios/shipment-file-import.md#persist-lines)。同批重复行仍应在关联前拒绝。
