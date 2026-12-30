@@ -24607,5 +24607,33 @@
       "labs/sqlalchemy-carrier-nested-config/audit.py",
       "labs/sqlalchemy-carrier-nested-config/verify_notify.py"
     ]
+  },
+  {
+    "question": "双券下单进程强停，原单号能重试吗？",
+    "index_cues": [
+      "双券下单进程强停"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
+  },
+  {
+    "question": "订单存在但一张券未核销，可以直接返回成功吗？",
+    "index_cues": [
+      "订单存在但一张券未核销"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
   }
 ]

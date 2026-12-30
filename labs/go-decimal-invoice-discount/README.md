@@ -124,7 +124,7 @@ A=26+25 B base=75 due=74/55/900; minimum 76 and reversed coupon order rejected
 
 1. 用 [Go 示例](cmd/quoteexample/main.go)生成 AB 与 CB 两个报价，均使用第二张券 B。服务端把已批准的分摊按用户和唯一报价号冻结，内容不可覆盖。只取最后一步应付 74、55、900 分求和。演示用受控 JSON 导入，不能接受客户端自报金额。
 2. 使用 [redeem.py](redeem.py) 的 DDL，开启外键。给 checkout 传[符合事务要求的空闲 sqlite3 连接](#checkout-mode)、已认证用户、稳定订单号与报价号。先查原订单，已有订单只接受原用户和原报价。新订单在 BEGIN IMMEDIATE 内读取有效报价、保存应付与全部分摊、停用报价，再按归属和未用条件逐券更新。
-3. 写锁忙时限次退避并重试整笔。券冲突则退出事务，重新选券报价，避免手工释放已回滚的券。报价标记恢复不代表券仍可用。提交结果未知时用原号重查。已提交后的取消需独立退券流程。
+3. 写锁忙时限次退避并重试整笔。券冲突则退出事务，重新选券报价，避免手工释放已回滚的券。报价标记恢复不代表券仍可用。提交结果未知时用[原号重查整单](#checkout-interruption)。已提交后的取消需独立退券流程。
 
 仓库根执行，需 Go 1.24+、shopspring/decimal v1.6.0、Python 3.11+ 和 SQLite 3.37+。
 
@@ -175,3 +175,23 @@ autocommit refused before write; retry=1029 replay=1029 orders=1 coupons=2
 错误连接被拒后无事务、无订单，AB 报价仍有效，券占用数为零。换连接沿用原单号，重开再查只保留一单，两券归属同一单。原写锁竞争及第二张券冲突回滚也通过。未测进程强停、跨库核销或外部扣款。
 
 [Python 事务模式](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/sqlite3.rst) · [CPython 事务测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_sqlite3/test_transactions.py)
+
+<a id="checkout-interruption"></a>
+## 双券建单中断后，看到订单就算成功吗？
+
+只适用于可信、不可变的 Go 报价及同库核销。重试窗口内保留原报价正文和券归属。按上节命令生成 AB、CB 两份报价并运行[中断测试](verify_redeem.py)。[checkout](redeem.py) 在同一个写事务里重读订单。已存在时先核对用户和报价号，再用 replay_amount 检查原报价已停用、分摊文本一致、末步逐行应付合计和全部占券归属。旧库可另建 coupon(used_by) 索引，减少按订单找券的扫描。
+
+2026-12-30，macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。用真实 Go 输出运行两轮，均得到
+
+```text
+before exit=71 retry=1029 replay=1029 orders=1 coupons=2
+before recovery faults=6 blocked; original replay=1029
+after exit=72 retry=1029 replay=1029 orders=1 coupons=2
+after recovery faults=6 blocked; original replay=1029
+```
+
+- 子进程在 A 券更新触发器内直接退出。重开后无订单、报价有效、两券都未占用。提交后回包前退出则重开已有一单，报价停用、两券归同一单。两种情况都按原号重试，最终只有一单，应付 1029 分。
+- 单独在数据库副本中注入少一张券、券主变化、应付被改、订单快照变化、报价重新启用、多一张券。修复前少券仍返回成功，修复后六类全部拒绝且副本未变。异常由测试注入，进程中断本身未造成半单。
+- 冲突时隔离订单，核对原始报价与核销流水，再按业务授权修复。已退券的订单需独立状态机。未验断电、整库回档、真实支付或跨库一致性。
+
+[SQLite 原子提交](https://www.sqlite.org/atomiccommit.html) · [限品优惠券场景](../../docs/scenarios/coupon-scoped-threshold.md#checkout-interruption)

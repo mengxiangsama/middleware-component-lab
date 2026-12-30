@@ -15,7 +15,23 @@ CREATE TABLE orders(
 CREATE TABLE coupon(
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, used_by TEXT REFERENCES orders(id)
 ) STRICT;
+CREATE INDEX coupon_order ON coupon(used_by);
 """
+
+
+def replay_amount(db, owner, order, quote, due, stored):
+    # The original quote is immutable and retained for the entire replay window.
+    row = db.execute("SELECT steps FROM quote WHERE id=? AND owner=? AND active=0",
+                     (quote, owner)).fetchone()
+    if row is None or stored != row[0]:
+        raise ValueError("checkout receipt mismatch")
+    steps = json.loads(stored)
+    expected = sorted((step["CouponID"], owner) for step in steps)
+    assigned = db.execute("SELECT id, owner FROM coupon WHERE used_by=? ORDER BY id",
+                          (order,)).fetchall()
+    if assigned != expected or due != sum(line["Due"] for line in steps[-1]["Shares"]):
+        raise ValueError("checkout receipt mismatch")
+    return due
 
 
 def checkout(db, owner, order, quote):
@@ -29,11 +45,11 @@ def checkout(db, owner, order, quote):
         raise ValueError("missing checkout identity")
     with db:
         db.execute("BEGIN IMMEDIATE")
-        prior = db.execute("SELECT owner, quote_id, due FROM orders WHERE id=?", (order,)).fetchone()
+        prior = db.execute("SELECT owner, quote_id, due, steps FROM orders WHERE id=?", (order,)).fetchone()
         if prior:
             if prior[:2] != (owner, quote):
                 raise ValueError("order conflict")
-            return prior[2]
+            return replay_amount(db, owner, order, quote, prior[2], prior[3])
 
         row = db.execute("SELECT steps FROM quote WHERE id=? AND owner=? AND active=1",
                          (quote, owner)).fetchone()

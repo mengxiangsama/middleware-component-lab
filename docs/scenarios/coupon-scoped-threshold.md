@@ -130,7 +130,7 @@
 <a id="coupon-atomic"></a>
 ## 两单抢同一张券，怎样避免第二张失败却扣掉第一张？
 
-建单返回金额但重开后查不到订单时，先查[事务模式](#checkout-mode)。单机小店的冻结报价、券和订单共用 SQLite 文件时，先按[固定顺序报价](#overlapping-coupons)，再把建单、报价失效和所有券的条件更新放在同一写事务。更新不足一行就回滚全部。重试先查已提交订单，核对用户和报价，不能因报价已用就误报失败。它会串行写入。跨库券服务需另做预占与补偿。
+建单返回金额但重开后查不到订单时，先查[事务模式](#checkout-mode)。单机小店的冻结报价、券和订单共用 SQLite 文件时，先按[固定顺序报价](#overlapping-coupons)，再把建单、报价失效和所有券的条件更新放在同一写事务。更新不足一行就回滚全部。重试先查已提交订单，[核对用户、报价、应付金额和全部用券](#checkout-interruption)，不能因报价已用就误报失败。它会串行写入。跨库券服务需另做预占与补偿。
 
 [Go 报价](../../labs/go-decimal-invoice-discount/cmd/quoteexample/main.go) · [SQLite 核销](../../labs/go-decimal-invoice-discount/redeem.py) · [双连接争写](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [接入、命令和输出](../../labs/go-decimal-invoice-discount/README.md#coupon-atomic)。2026-12-26，Go 1.24.2 和 SQLite 3.50.4 本地联调，未验支付或过期退券。
 
@@ -152,3 +152,10 @@
 旧调用结果未知时先停止后续扣款，确认原事务已结束，再用独立连接按原订单号核对订单、报价和全部券。状态一致才重放或重试，出现部分落账先对账，禁止换号重扣。
 
 [核销入口](../../labs/go-decimal-invoice-discount/redeem.py) · [重开测试](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [配置、命令与实测](../../labs/go-decimal-invoice-discount/README.md#checkout-mode)
+
+<a id="checkout-interruption"></a>
+## 双券下单进程退出，怎样区分重试和人工核对？
+
+订单、不可变报价和券在同一 SQLite 文件时，结算服务用原用户、订单号与报价号重试 [checkout](../../labs/go-decimal-invoice-discount/redeem.py)。未提交则整笔重试，已提交则核对分摊快照、应付金额、报价状态和实际占券集合。少券、多券、错归属都应停止，不能凭订单存在就返回成功，也不能盲目补扣。
+
+[子进程中断与异常副本](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [2026-12-30 Go 报价与 SQLite 3.50.4 联调](../../labs/go-decimal-invoice-discount/README.md#checkout-interruption)。仅核对本地建单，不判断支付到账，取消退券和跨库补偿需另行设计。

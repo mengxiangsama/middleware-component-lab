@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -16,7 +17,66 @@ def connect(path):
     return db
 
 
+CHILD = """
+import os, sys
+from verify_redeem import connect, checkout
+
+db = connect(sys.argv[1])
+if sys.argv[2] == "before":
+    db.create_function("stop_now", 0, lambda: os._exit(71))
+    db.execute("CREATE TEMP TRIGGER stop_a AFTER UPDATE ON coupon WHEN NEW.id='A' "
+               "BEGIN SELECT stop_now(); END")
+amount = checkout(db, "U", "one", "AB")
+os._exit(72 if amount == 1029 else 73)
+"""
+
+
 class RedemptionTest(unittest.TestCase):
+    def test_interrupted_checkout(self):
+        for stage, code in (("before", 71), ("after", 72)):
+            with self.subTest(stage=stage), TemporaryDirectory() as work:
+                path = Path(work) / "shop.db"
+                with closing(connect(path)) as db, db:
+                    db.executescript(DDL)
+                    db.executemany("INSERT INTO coupon VALUES (?, 'U', NULL)", [("A",), ("B",)])
+                    db.execute("INSERT INTO quote VALUES ('AB','U',?,1)", (json.dumps(quotes["AB"]),))
+                child = subprocess.run([sys.executable, "-B", "-c", CHILD, str(path), stage],
+                                       cwd=Path(__file__).resolve().parent, timeout=10)
+                self.assertEqual(child.returncode, code)
+
+                def state(db):
+                    return (db.execute("SELECT id, due FROM orders").fetchall(),
+                            db.execute("SELECT active FROM quote").fetchone()[0],
+                            db.execute("SELECT id, used_by FROM coupon ORDER BY id").fetchall())
+
+                paid = ([("one", 1029)], 0, [("A", "one"), ("B", "one")])
+                empty = ([], 1, [("A", None), ("B", None)])
+                with closing(connect(path)) as db:
+                    self.assertEqual(state(db), empty if stage == "before" else paid)
+                    for _ in range(2):
+                        self.assertEqual(checkout(db, "U", "one", "AB"), 1029)
+                        self.assertEqual(state(db), paid)
+                    self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+                    print(f"{stage} exit={code} retry=1029 replay=1029 orders=1 coupons=2")
+
+                    # Independent recovery faults, never produced by either clean reopen above.
+                    for sql in ("UPDATE coupon SET used_by=NULL WHERE id='B'",
+                                "UPDATE coupon SET owner='V' WHERE id='A'",
+                                "UPDATE orders SET due=1",
+                                "UPDATE orders SET steps='[]'",
+                                "UPDATE quote SET active=1",
+                                "INSERT INTO coupon VALUES('C','U','one')"):
+                        with closing(connect(":memory:")) as copy:
+                            db.backup(copy)
+                            with copy:
+                                copy.execute(sql)
+                            broken = list(copy.iterdump())
+                            with self.assertRaisesRegex(ValueError, "checkout receipt mismatch"):
+                                checkout(copy, "U", "one", "AB")
+                            self.assertEqual(list(copy.iterdump()), broken)
+                    self.assertEqual(checkout(db, "U", "one", "AB"), 1029)
+                    print(f"{stage} recovery faults=6 blocked; original replay=1029")
+
     @unittest.skipUnless(hasattr(sqlite3, "LEGACY_TRANSACTION_CONTROL"), "Python 3.12+")
     def test_transaction_mode(self):
         with TemporaryDirectory() as work:
