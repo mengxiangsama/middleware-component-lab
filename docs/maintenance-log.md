@@ -9793,3 +9793,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。两轮凭据测试覆盖释放提交、回滚、付款先提交与重复回调，另跑多 SKU 回归。仅同库完整登记，未接真实渠道、工单与退款。
 - Skill 格式与链接、77 个场景及 2202 条用例通过。演练释放后付款与预留复核，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试和 PostgreSQL 进程均退出，临时库、JAR、解包目录和驱动已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 20:30（北京时间，Mac）· 付款复核记录与重发
+
+- 上轮拦截已释放订单的付款，但仅返回 review。新增[按账户和交易号持久记录首次决定](scenarios/order-unpaid-timeout.md#pg-payment-decision)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/9e10ce1b021a8a01f85021d6d87387d8d8d44c33) · [命令与输出](../labs/postgres-order-timeout-close/README.md#payment-decision)
+- macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。两轮凭据测试验证同键并发、异单或异金额及异币种冲突、外层回滚、第二笔实收及已关单复核，多 SKU 回归通过。独立连接重放模拟回包丢失，未接渠道、审批或退款。
+- Skill 格式与链接、77 个场景及 2204 条用例通过。演练复核漏单和重复派单，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试和 PostgreSQL 进程均退出，临时库、JAR、解包目录和驱动已清理。Docker 未能核查，未使用。检出待远端核实后清理。
