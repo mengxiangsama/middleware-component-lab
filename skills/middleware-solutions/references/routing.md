@@ -526,3 +526,5 @@
 - 发货 CSV 分次导出有重叠，或提交回执丢失需要重传，查[按业务行跨批入库](../../../docs/scenarios/shipment-file-import.md#persist-lines)。同批重复行仍应在关联前拒绝。
 
 - 退款或零分退件仍在等待，订单行却显示空闲，查[未决标识缺失](../../../docs/scenarios/partial-refund-budget.md#missing-pointer)。查不到原申请时另按重启恢复流程核实外部凭据。
+
+- 旧退款仍在，想恢复行关联或有多个候选，查[按审批核对未决退款](../../../docs/scenarios/partial-refund-budget.md#restore-pointer)。仅拦截新单查同页未决标识缺失。

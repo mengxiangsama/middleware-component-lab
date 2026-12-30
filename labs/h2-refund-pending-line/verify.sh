@@ -48,7 +48,7 @@ fi
 mkdir "$tmp/classes"
 javac --class-path "$tmp/h2.jar" -d "$tmp/classes" \
     "$here/Verify.java" "$here/CrashRecovery.java" "$here/CommitDisconnect.java" \
-    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java" "$here/VerifyIdentity.java" "$here/VerifyBusy.java" "$here/VerifyOrphan.java"
+    "$here/ZeroCash.java" "$here/SharedPayment.java" "$here/BatchRefund.java" "$here/VerifyBatch.java" "$here/VerifySplit.java" "$here/SplitRecovery.java" "$here/VerifyIdentity.java" "$here/VerifyBusy.java" "$here/VerifyOrphan.java" "$here/RestorePointer.java"
 if [ "$mode" = orphan ]; then
     java --class-path "$tmp/classes:$tmp/h2.jar" VerifyOrphan "$here/schema.sql" "$tmp/orphan"
 elif [ "$mode" = busy ]; then

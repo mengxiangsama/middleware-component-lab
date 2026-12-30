@@ -692,4 +692,22 @@ reopened: cash, zero and batch blocked; original attempts: 2
 A failed after reconciliation; B replay: 333 cents pending
 ```
 
-测试已知原单 A，手工恢复其标识并注入确定失败结果，随后 B 可冻结 333 分，重复提交仍是同一笔。零分退件仍待验收。实际处理先停写、核实原始凭证与外部结果，不能照抄测试更新语句猜测归属。未知时继续冻结，已成功时按原号入账。未调用支付或仓储系统，未验证两表同时丢失后的自动修复。返回[部分退款](../../docs/scenarios/partial-refund-budget.md#missing-pointer)。
+初版测试已知原单 A，手工恢复其标识并注入确定失败结果。当前脚本改走[审批核对](#restore-pointer)，随后 B 可冻结 333 分，重复提交仍是同一笔。零分退件仍待验收。实际处理先停写、核实原始凭证与外部结果，不能依据待修数据猜测归属。未知时继续冻结，已成功时按原号入账。未调用支付或仓储系统，未验证两表同时丢失后的自动修复。返回[部分退款](../../docs/scenarios/partial-refund-budget.md#missing-pointer)。
+
+<a id="restore-pointer"></a>
+## 只补回未决关联，怎样避免重复冻结？
+
+先暂停相关写入，保留原库与独立凭证。只处理原行标识缺失、其余账本已核对的单行正额退款。把独立审批中的付款号、行号、申请号、申请前行快照、件数与分数交给 [RestorePointer.restore](RestorePointer.java)，使用独占自动提交连接和 READ_COMMITTED。
+
+1. [锁定订单行](https://github.com/h2database/h2database/blob/version-2.3.232/h2/src/main/org/h2/res/help.csv)，核对付款归属、快照及原分摊。所有未决记录中必须仅有这一笔，包含待验收退件和批次子单在内的其他候选都会阻断恢复。
+2. 再锁付款，原申请已占预算，新增占用按零核查。只写空标识，返回 true。相同关联重放返回 false。遇到冲突保留原记录转人工核账。锁忙或提交结果不明时重新读取并用同一审批复核，不改号重发。
+3. 恢复后仍是 PENDING。按原渠道号核实结果，再走既有结算。原申请缺失、零分和批次不适用。本例不校验凭证来源、不重建整本流水，也不代替对账。
+
+2026-12-30，macOS 26.5 arm64、Corretto 21.0.5、H2 2.3.232。沿用[上节命令](#missing-pointer)运行 [VerifyOrphan](VerifyOrphan.java)，新增输出如下。
+
+```text
+wrong identity, amount, ambiguity and short budget blocked
+A restored once at exact budget; 333 pending, B blocked
+```
+
+测试注入错号、错付款、金额差一分、两个同额候选及仅剩 332 分的预算。拒绝后标识仍为空。可用上限恢复到 333 分后只关联一次，换连接重试仍冻结 333 分。模拟 A 最终失败后 B 占用该行，旧审批不能覆盖 B。测试中删除额外候选仅用于撤掉人为故障，线上保留全部凭据。返回[场景](../../docs/scenarios/partial-refund-budget.md#restore-pointer)。

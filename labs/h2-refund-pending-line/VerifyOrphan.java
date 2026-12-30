@@ -35,12 +35,40 @@ final class VerifyOrphan extends Verify {
             }
             System.out.println("reopened: cash, zero and batch blocked; original attempts: 2");
 
-            // Fixture only: restore the known pointer and supply a synthetic final failure.
-            update(db, "UPDATE order_line SET pending_id='A' WHERE id='failure'");
+            var before = new Line(3, 1000, 0, 0, null);
+            var approved = new RestorePointer.Approval("failure", "failure", "A", before, 1, 333);
+            String mismatch = "no unique matching cash attempt";
+            ZeroCash.reject(mismatch, () -> RestorePointer.restore(db,
+                    new RestorePointer.Approval("failure", "failure", "X", before, 1, 333)));
+            ZeroCash.reject("allocation conflict", () -> RestorePointer.restore(db,
+                    new RestorePointer.Approval("failure", "failure", "A", before, 1, 334)));
+            ZeroCash.reject("line belongs to different payment", () -> RestorePointer.restore(db,
+                    new RestorePointer.Approval("late", "failure", "A", before, 1, 333)));
+            update(db, "INSERT INTO refund_attempt(line_id,id,units,cents,status) VALUES(?,?,?,?,?)",
+                   "failure", "other", 1, 333, "PENDING");
+            ZeroCash.reject(mismatch, () -> RestorePointer.restore(db, approved));
+            equal(line(reader, "failure", false), before);
+            // Remove only the deliberately injected duplicate in this disposable fixture.
+            update(db, "DELETE FROM refund_attempt WHERE line_id='failure' AND id='other'");
+            update(db, "UPDATE payment_budget SET prior_refunded_cents=668 WHERE id='failure'");
+            ZeroCash.reject("insufficient payment budget", () -> RestorePointer.restore(db, approved));
+            equal(line(reader, "failure", false), before);
+            update(db, "UPDATE payment_budget SET prior_refunded_cents=667 WHERE id='failure'");
+            equal(RestorePointer.restore(db, approved), true);
+            try (var retry = connect()) {
+                equal(RestorePointer.restore(retry, approved), false);
+            }
+            equal(line(reader, "failure", false), new Line(3, 1000, 0, 0, "A"));
+            equal(attempt(reader, "failure", "A"), new Attempt(1, 333, "PENDING"));
+            ZeroCash.reject("another refund is unresolved", () -> reserve(db, "failure", "B", 1));
+            System.out.println("wrong identity, amount, ambiguity and short budget blocked");
+            System.out.println("A restored once at exact budget; 333 pending, B blocked");
             equal(settle(db, "failure", "A", Result.FAILED), true);
             equal(reserve(db, "failure", "B", 1), new Attempt(1, 333, "PENDING"));
             equal(reserve(db, "failure", "B", 1), attempt(reader, "failure", "B"));
             equal(line(reader, "failure", false), new Line(3, 1000, 0, 0, "B"));
+            ZeroCash.reject("line snapshot conflict", () -> RestorePointer.restore(db, approved));
+            equal(line(reader, "failure", false).pending(), "B");
             System.out.println("A failed after reconciliation; B replay: 333 cents pending");
         }
     }

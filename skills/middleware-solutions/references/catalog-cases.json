@@ -24439,5 +24439,33 @@
       "labs/h2-refund-pending-line/Verify.java",
       "labs/h2-refund-pending-line/VerifyOrphan.java"
     ]
+  },
+  {
+    "question": "退款未决标识如何恢复，会重复冻结吗？",
+    "index_cues": [
+      "退款未决标识如何恢复"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/RestorePointer.java",
+      "labs/h2-refund-pending-line/VerifyOrphan.java"
+    ]
+  },
+  {
+    "question": "同一商品行有两笔未决退款，可以按金额选一笔吗？",
+    "index_cues": [
+      "同一商品行有两笔未决退款"
+    ],
+    "scenarios": [
+      "partial-refund-budget"
+    ],
+    "evidence": [
+      "labs/h2-refund-pending-line/README.md",
+      "labs/h2-refund-pending-line/RestorePointer.java",
+      "labs/h2-refund-pending-line/VerifyOrphan.java"
+    ]
   }
 ]

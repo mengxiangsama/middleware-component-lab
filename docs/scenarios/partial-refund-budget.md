@@ -251,6 +251,13 @@ MySQL 默认按时间窗口会把同毫秒两条都计入第一行；先翻页�
 <a id="missing-pointer"></a>
 ## 订单行显示空闲，旧退款还在等待，能开新单吗？
 
-暂停该行的新申请。付款预算有余也不能证明商品件数可用，零分退件甚至不占用金额。H2 中在持有订单行锁时核查未决申请，发现未决标识丢失就整笔拒绝，包括多行申请。按原号查明渠道或仓储结果，经复核恢复对应关系，再走原单结算。
+暂停该行的新申请。付款预算有余也不能证明商品件数可用，零分退件甚至不占用金额。H2 中在持有订单行锁时核查未决申请，发现未决标识丢失就整笔拒绝，包括多行申请。按原号查明渠道或仓储结果，经复核[恢复单行正额申请对应关系](#restore-pointer)，再走原单结算。
 
 [单行检查](../../labs/h2-refund-pending-line/Verify.java) · [多行接入](../../labs/h2-refund-pending-line/BatchRefund.java) · [重开文件库测试](../../labs/h2-refund-pending-line/VerifyOrphan.java) · [2026-12-30 H2 2.3.232 命令与证据](../../labs/h2-refund-pending-line/README.md#missing-pointer)。若原申请也丢失，此检查无法识别，不能凭本地空记录重发。
+
+<a id="restore-pointer"></a>
+## 同一行有两笔未决退款，怎样找回原关联？
+
+多笔候选时保持停写，逐笔核账，不能凭金额相等或时间最近挑一笔。仅单行正额申请、唯一未决记录仍在、原始凭证可独立复核时，用 [H2 恢复事务](../../labs/h2-refund-pending-line/RestorePointer.java) 只补回行标识。原金额仍占用，未知结果继续等待。没有独立凭证时维持[新单拦截](#missing-pointer)。
+
+[恢复与重放测试](../../labs/h2-refund-pending-line/VerifyOrphan.java) · [2026-12-30 H2 2.3.232 运行证据](../../labs/h2-refund-pending-line/README.md#restore-pointer)。审批和渠道结果使用测试数据，未验证自动获取。
