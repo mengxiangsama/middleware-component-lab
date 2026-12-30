@@ -9779,3 +9779,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次联调验证库忙不确认、隔离后漏确认重投、下一票签收、手工恢复两次和同序号异文拒绝。原四脚本通过。单机单流，未接审批或集群。
 - Skill 格式与链接、77 个场景及 2198 条用例通过。演练未登记堵塞与补登记恢复，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程与三个 NATS 子进程均已退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 19:30（北京时间，Mac）· 活动提示清空后旧金额又出现
+
+- 服务返回空结果后，旧请求仍可能恢复上一次金额。补齐[Swing 双控件清除与回调顺序](scenarios/localized-promotion-template.md#view-clear)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4f2e2adb1aab62aaf2a80b2140562ad9786791cd) · [命令与输出](../labs/jdk-localized-template-reload/README.md#view-clear)
+- macOS 26.5 arm64、Microsoft OpenJDK 17.0.16 和 Corretto 21.0.5。两版原模板回归和双控件验证通过，另跑文档命令。按指定顺序提交旧成功、旧失败、重复回调及页面离开后的响应，核对文本、可见属性和真实零金额恢复。无窗口，未验屏幕绘制、浏览器或网络。
+- Skill 格式与链接、77 个场景及 2200 条用例通过。演练旧金额回显与详情残留，抽查库存回填与订单超时。未安装或调用客户端。
+- JVM 已退出，临时 class 文件与目录已清理，无新增依赖。Docker 未能核查，未使用。检出待远端核实后清理。
