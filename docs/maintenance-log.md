@@ -9688,3 +9688,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.6.0、SQLite 3.50.4。四个脚本通过。并发导入共 4 件，三类冲突回滚，锁忙后重试及模拟丢回执后共 7 件。未测跨机与真实出库。
 - Skill 格式与链接、77 个场景及 2172 条用例通过。演练跨批重复和回执丢失，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，临时文件、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 09:00（北京时间，Mac）· 未决退款标识丢失
+
+- 不完整恢复后旧申请仍在，原实现却能再次冻结 333 分。[单行和多行受理](scenarios/partial-refund-budget.md#missing-pointer)在行锁内核查未决申请。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8c2a91204fd069227e12a00914b60f035facdda2) · [命令与输出](../labs/h2-refund-pending-line/README.md#missing-pointer)
+- macOS 26.5 arm64、Corretto 21.0.5、H2 2.3.232。12 种模式通过。重开后正额、零分、多行新单均被拒，保留两笔原申请。恢复原标识并模拟确认失败后 B 重放仍为 333 分。未接渠道或仓库，未测自动修复。
+- Skill 格式与链接、77 个场景及 2174 条用例通过。演练未决标识丢失与零分重复占件，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时 JAR 副本、编译产物、文件库和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
