@@ -54,4 +54,30 @@ review: [('000021', 2, 'scanned', 'returned')]
 after callbacks: ((501, '000021', 2, 'scanned'), [(101, 2), (102, 5)], 7, [])
 ```
 
-仅实测本机文件库。未联调消息系统、承运商、人工纠正或锁忙重试。
+仅实测本机文件库。未联调消息系统、承运商或人工纠正。锁忙见[后续验证](#callback-busy)。
+
+<a id="callback-busy"></a>
+## 扫码状态写入遇到锁冲突怎么办？
+
+**解决什么业务问题？** 运单 000021 有两包共 7 件。扫描 v2 可能拿不到写锁，也可能已更新但提交失败。两种情况都要保留回调，避免误确认或覆盖后到的签收 v3。
+
+**建议怎么使用？** 在消费者校验来源、单号及单调版本之后，对已登记运单调用 [deliver_snapshot](verify_callback.py)。沿用 [shipment 与 parcel](verify.py) 和上节 review 表。若没有可靠重投通道，先持久保存输入。
+
+- 每次独立连接，锁等待参数为 50 毫秒。先用 `BEGIN IMMEDIATE` 再比较版本。长读事务在 DELETE 日志模式下可阻塞提交。Python 连接上下文提交失败会尝试回滚，外层关闭连接后才退避。只对精确的 `SQLITE_BUSY` 重试，两次间隔分别为 10 和 20 毫秒，最多尝试三次。这些参数用于复现，不能当作请求总时限。
+- `updated`、`replay`、`stale` 分别表示已更新、同版相同、已有新版。按业务规则确认已处理的快照。同版异值查 review，未知运单先核对登记。三次耗尽或其他数据库异常向上抛出，保留原消息，排查锁持有者或修复表结构后重投。提交回包丢失仍按原版本重送。
+- 2026-12-30，macOS 26.5 arm64，CPython 3.13.7 自带 SQLite 3.50.4，无需安装依赖。在仓库根运行下列命令，另跑上节两条命令回归。
+
+```sh
+python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py
+```
+
+[测试](verify_busy.py)用两个真实连接持锁与写入，在退避回调中控制解锁或插入新版，未测实际睡眠时长。两轮输出一致，末尾空列表表示无外键违规。最后在临时库移除表，验证非锁错误直接返回。
+
+```text
+writer busy: 3 attempts exhausted, still accepted v1
+commit busy: rolled back to v1, retry updated v2, replay
+late retry: stale, retained ((501, '000021', 3, 'delivered'), [(101, 2), (102, 5)], 7, [])
+schema error: no retry
+```
+
+仅验本机文件库，未验 WAL、消息确认、跨机重投或承运商接口。参考 [SQLite 事务与提交失败](https://www.sqlite.org/lang_transaction.html)和 [Python sqlite3 连接上下文](https://docs.python.org/3.13/library/sqlite3.html#how-to-use-the-connection-context-manager)。

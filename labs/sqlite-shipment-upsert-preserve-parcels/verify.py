@@ -28,8 +28,8 @@ WHERE excluded.rev > shipment.rev
 """
 
 
-def connect(db):
-    con = sqlite3.connect(db)
+def connect(db, *, timeout=5.0):
+    con = sqlite3.connect(db, timeout=timeout)
     con.execute("PRAGMA foreign_keys = ON")
     assert con.execute("PRAGMA foreign_keys").fetchone() == (1,)
     return con

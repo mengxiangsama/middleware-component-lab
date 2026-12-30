@@ -544,3 +544,5 @@
 - 同库双券订单已确认未付关闭，旧取消重放怕误退新单用券，查[按原订单整批退券](../../../docs/scenarios/coupon-scoped-threshold.md#return-pair)。付款未确定先查原单，已付款退款另看活动规则。
 
 - 首付更正错移同名付款、付款归属审批漏行，查[按批核对原付款与新旧账号](../../../docs/scenarios/first-payment-cohort.md#owner-approval)。若整笔付款无效，改查同页作废配对。
+
+- 运单回调写锁超时或扫码状态提交被读事务挡住，看[状态快照整笔重试](../../../docs/scenarios/shipment-scan-admission.md#callback-busy)。若包裹已被级联删除，查同页回调事务和底单恢复。

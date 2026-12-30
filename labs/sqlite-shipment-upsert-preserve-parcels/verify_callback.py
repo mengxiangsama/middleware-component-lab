@@ -4,6 +4,8 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
+import sqlite3
+import time
 
 from verify import SCHEMA, connect, outcome
 
@@ -18,9 +20,9 @@ CREATE TABLE review (
 """
 
 
-def apply(db, tracking, rev, status):
+def apply(db, tracking, rev, status, *, timeout=5.0):
     """Input has already passed source, identity, version and status validation."""
-    with closing(connect(db)) as con, con:
+    with closing(connect(db, timeout=timeout)) as con, con:
         con.execute("BEGIN IMMEDIATE")
         row = con.execute("SELECT rev, status FROM shipment WHERE tracking = ?",
                           (tracking,)).fetchone()
@@ -39,6 +41,18 @@ def apply(db, tracking, rev, status):
         con.execute("UPDATE shipment SET rev = ?, status = ? WHERE tracking = ?",
                     (rev, status, tracking))
         return "updated"
+
+
+def deliver_snapshot(db, tracking, rev, status, *, pause=time.sleep):
+    """Three attempts. The caller retains the delivery if the last one fails."""
+    for delay in (0.01, 0.02, None):
+        try:
+            return apply(db, tracking, rev, status, timeout=0.05)
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_BUSY or delay is None:
+                raise
+        # apply has rolled back and closed its connection before we wait.
+        pause(delay)
 
 
 def main():

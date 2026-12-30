@@ -24691,5 +24691,33 @@
       "labs/duckdb-first-payment-scopes/replay.py",
       "labs/duckdb-first-payment-scopes/verify_owner.py"
     ]
+  },
+  {
+    "question": "运单回调写锁超时，重试会覆盖签收吗？",
+    "index_cues": [
+      "运单回调写锁超时"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py"
+    ]
+  },
+  {
+    "question": "扫码状态提交被读事务挡住，还能从头重试吗？",
+    "index_cues": [
+      "扫码状态提交被读事务挡住"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py"
+    ]
   }
 ]

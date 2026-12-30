@@ -58,3 +58,12 @@
 不能靠重放状态找回已删除的明细。先对照[相同主键下 REPLACE 与 UPSERT](../../labs/sqlite-shipment-upsert-preserve-parcels/verify.py)，检查外键级联删除。允许新增时可用 UPSERT。对只允许更新已登记运单的 SQLite 消费者，建议在独立的[状态回调事务](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)中按版本原地更新，同版异值写复核表。前提是来源已校验并提供版本化全量状态，不能把扫码时间直接当版本。
 
 [命令与实测输出](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback)（2026-12-29，SQLite 3.50.4）。并发重放后保留两包 7 件，重复冲突只记一次。仅测数据库端，未与上文消息链路联调。
+
+<a id="callback-busy"></a>
+## 运单回调写锁超时，晚重试会覆盖新状态吗？
+
+**解决什么业务问题？** 另一写入占锁，或扫码状态提交被读事务挡住，消费者不能把失败当成功。退避期间运单可能已经签收。
+
+**建议怎么使用？** 对已登记运单的可信全量快照，在消息确认前调用 [deliver_snapshot](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)。每次重新读版本，签收 v3 已入库时扫描 v2 返回 `stale`。低竞争且允许等待时可只用上节单次事务。持续争用先排查长事务，增量事件不能照搬跳过旧版的规则。
+
+[运行与恢复步骤](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-busy) · [双连接断言](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_busy.py)。2026-12-30 实测 SQLite 3.50.4 回滚日志模式，未联调消息队列。
