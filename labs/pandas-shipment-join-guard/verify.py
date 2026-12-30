@@ -16,7 +16,8 @@ B,000123,000900-B
 
 
 def read(csv, ids):
-    return pd.read_csv(StringIO(csv), dtype=dict.fromkeys(ids, "string"),
+    return pd.read_csv(StringIO(csv), engine="python",
+                       dtype=dict.fromkeys([*ids, "units"], "string"),
                        keep_default_na=False)
 
 
@@ -38,6 +39,21 @@ def checked_merge(lines, headers):
         missing = result.loc[result["_merge"].eq("left_only"), "line_ref"].tolist()
         raise ValueError(f"unmatched order lines: {missing}")
     assert len(result) == len(lines)
+    # This outbound feed stores both line counts and batch totals as signed BIGINT.
+    limit = 2**63 - 1
+    counts = []
+    total = 0
+    for position, token in enumerate(result["units"], 1):
+        if (not isinstance(token, str) or not 1 <= len(token) <= 19
+                or token.startswith("0") or not token.isascii() or not token.isdecimal()
+                or int(token) > limit):
+            raise ValueError(f"invalid units at record {position}")
+        count = int(token)
+        total += count
+        if total > limit:
+            raise ValueError(f"batch units overflow at record {position}")
+        counts.append(count)
+    result["units"] = pd.array(counts, dtype="int64")
     return result.drop(columns="_merge")
 
 
@@ -65,7 +81,7 @@ def main():
 
     duplicated = pd.concat([headers, headers.iloc[[0]]], ignore_index=True)
     unchecked = lines.merge(duplicated, on=KEYS, how="left")
-    assert len(unchecked) == 5 and unchecked["units"].sum() == 7
+    assert len(unchecked) == 5 and unchecked["units"].astype("int64").sum() == 7
     rejects(lambda: checked_merge(lines, duplicated), pd.errors.MergeError, "not unique")
     rejects(lambda: checked_merge(lines, headers.iloc[[0]]), ValueError, "unmatched")
     # pandas null keys can match each other; don't accept this as a valid identity.

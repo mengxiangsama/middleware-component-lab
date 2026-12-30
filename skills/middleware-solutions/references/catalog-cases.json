@@ -24355,5 +24355,33 @@
       "labs/nats-jetstream-sqlite/interleaved.go",
       "labs/nats-jetstream-sqlite/interleaved_test.go"
     ]
+  },
+  {
+    "question": "发货明细数量溢出，订单头匹配为何合计变负？",
+    "index_cues": [
+      "发货明细数量溢出"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/pandas-shipment-join-guard/README.md",
+      "labs/pandas-shipment-join-guard/verify.py",
+      "labs/pandas-shipment-join-guard/verify_units.py"
+    ]
+  },
+  {
+    "question": "发货件数负数抵消，能混入纯出库 CSV 吗？",
+    "index_cues": [
+      "发货件数负数抵消"
+    ],
+    "scenarios": [
+      "shipment-file-import"
+    ],
+    "evidence": [
+      "labs/pandas-shipment-join-guard/README.md",
+      "labs/pandas-shipment-join-guard/verify.py",
+      "labs/pandas-shipment-join-guard/verify_units.py"
+    ]
   }
 ]

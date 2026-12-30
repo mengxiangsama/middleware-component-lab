@@ -10,7 +10,7 @@ def main():
     retry = lines.iloc[[0]]
     overlap = pd.concat([lines, retry])
     inflated = overlap.merge(headers, on=KEYS, validate="many_to_one")
-    assert inflated["units"].sum() == 6
+    assert inflated["units"].astype("int64").sum() == 6
     for extra in (retry, retry.assign(sku="OTHER"), retry.assign(units=9)):
         batch = pd.concat([lines, extra])
         rejects(lambda: checked_merge(batch, headers), ValueError,

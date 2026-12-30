@@ -45,3 +45,23 @@ blank refs rejected; other order accepted; corrected batch twice: 3 lines/4 unit
 ```
 
 两次重算各得 4 件。这里只验证内存预检，未验证跨批并发写入。落库仍需唯一约束及事务内核对既有内容。无写入时失败无需冲销。返回[发货文件导入](../../docs/scenarios/shipment-file-import.md#line-guard)。
+
+<a id="units-range"></a>
+## 发货合计变成负数
+
+订单头匹配只能证明关联关系。纯出库文件在汇总前调用上述 read 和 checked_merge，取返回表的 units 求和。约定每行用无前导零的 ASCII 正整数，单行与整批都不超过 9223372036854775807。若允许拆零或退货，先另定单位及方向。
+
+[读取实现](verify.py)采用 [pandas 2.2.3 解析器](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/io/parsers/readers.py)的 Python 引擎和 [字符串类型](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.read_csv.html)，保留科学计数、空字符等原文供拒收。用 Python 整数累计到首个越界记录就拒绝，避免[定长整数求和回绕](https://numpy.org/doc/stable/reference/generated/numpy.sum.html)。只对本批正数求和有效，跨批合计须重新检查。
+
+2026-12-30，macOS 26.5 arm64，Python 3.13.7，pandas 2.2.3，NumPy 2.6.0。原三行首件数改成上限，旧逻辑合计 -9223372036854775807，改成 -1 得 1，改成 1e2 得 102.0。修复后运行上面的两个脚本仍得原结果，再跑[数量回归](verify_units.py)。
+
+```sh
+python3 -B labs/pandas-shipment-join-guard/verify_units.py
+```
+
+```text
+invalid lines rejected: 11; batch overflow rejected at record 2
+accepted total: 9223372036854775807; corrected twice: 4 units each
+```
+
+序号从第一条数据算起。上限加 1 在第二行拒绝，首行改为上限减 2 后三行恰好达标。失败未写库，修正后两次各得 4 件。未测并发入库或退货冲销。返回[场景](../../docs/scenarios/shipment-file-import.md#units-range)。

@@ -520,3 +520,5 @@
 - 订单送积分收到重复发布确认，查[回执对应哪版正文](../../../docs/scenarios/paid-order-reward.md#publication-receipt)。确认到账需查奖励流水。
 
 - 两批订单积分交错进入同一流，条数吻合但怀疑漏发，查[交错批次核账](../../../docs/scenarios/paid-order-reward.md#interleaved)。仅单条回执重试查同页发布号。
+
+- 发货 CSV 订单头都匹配，合计却变负或负数冲减出库，查[明细件数与整批上限](../../../docs/scenarios/shipment-file-import.md#units-range)。重复行放大件数查同页明细重叠。
