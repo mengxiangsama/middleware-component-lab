@@ -9863,3 +9863,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7、DuckDB 1.4.4。两轮各四进程顺序导入、重读、失败回滚与冲突重放，已发货事件数从一变零，保留两种内容。默认回归通过。未验远程采集、跨机并发或人工裁决。
 - Skill 格式与链接、77 个场景及 2222 条用例通过。演练隔天重跑与迟到冲突，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，JAR、轮转文件、DuckDB 临时库、驱动及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 07:00（北京时间，Mac）· 发货 ZIP 重传与跨批防重
+
+- 总件数相同也可能逐票不符。[回执与逐票明细一起入库](scenarios/shipment-export-filter.md#zip-receipt)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/a3d1ccf1fe6cf50d87f38f05f3b89ce42e62a5c6) · [命令与输出](../labs/python-zip-shipment-members/README.md#zip-receipt)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。两轮双连接只收一次，调序重传成功，互换件数拒收，跨批重票整批回滚，更正后共三票八件。原归档和清单回归通过，另验优化模式。未验多来源和跨机并发。
+- Skill 格式与链接、77 个场景及 2224 条用例通过。演练并发入库与换批重票，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，ZIP、SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
