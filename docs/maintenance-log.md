@@ -9849,3 +9849,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Node.js 22.16.0、ICU 77.1、SQLite 3.49.1。两轮同机双进程锁忙后拒绝旧批，验证同批重放与冲突、写失败回滚、空清单防旧写。另四个脚本回归通过。未验跨机与上游批号分配。
 - Skill 格式与链接、77 个场景及 2218 条用例通过。演练清单晚到与同批冲突，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 06:00（北京时间，Mac）· 发货日志重投去重与冲突复核
+
+- 按订单号去重会少算不同事件。[按事件标识核对轮转文件](scenarios/shipment-async-log-state.md#replay)，同号异值隔离。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/280c36110e84bd94e72ffc7da7ba5848c5e7b6bc) · [命令与输出](../labs/logback-async-key-values/README.md#replay)
+- macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7。两轮异步落盘，六行重放保留三事件，正逆序均隔离 E3，缺标识拒绝。原字段及轮转回归通过。未接在线采集器，未验跨批去重和真实交运。
+- Skill 格式与链接、77 个场景及 2220 条用例通过。演练重投多计与同号冲突，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，三份 JAR、JSONL 及轮转文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
