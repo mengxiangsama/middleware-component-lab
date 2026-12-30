@@ -24635,5 +24635,33 @@
       "labs/go-decimal-invoice-discount/redeem.py",
       "labs/go-decimal-invoice-discount/verify_redeem.py"
     ]
+  },
+  {
+    "question": "双券未付取消整批退券，如何避免只退一张？",
+    "index_cues": [
+      "双券未付取消整批退券"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
+  },
+  {
+    "question": "旧取消通知不能退掉新单的券，重放时查什么？",
+    "index_cues": [
+      "旧取消通知不能退掉新单的券"
+    ],
+    "scenarios": [
+      "coupon-scoped-threshold"
+    ],
+    "evidence": [
+      "labs/go-decimal-invoice-discount/README.md",
+      "labs/go-decimal-invoice-discount/redeem.py",
+      "labs/go-decimal-invoice-discount/verify_redeem.py"
+    ]
   }
 ]

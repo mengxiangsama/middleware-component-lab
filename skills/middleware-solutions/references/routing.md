@@ -540,3 +540,5 @@
 - 配送路由改完，另一个接单进程没收到更新或断线重连后还在用旧时限，查[跨进程刷新](../../../docs/scenarios/carrier-routing-edit.md#pg-notify)。同进程旧查询晚到看该页缓存回填。
 
 - 双券建单写了一半退出、提交没回包或重开后只核销一张，查[原订单与券归属核对](../../../docs/scenarios/coupon-scoped-threshold.md#checkout-interruption)。连接模式不提交查同页事务模式。
+
+- 同库双券订单已确认未付关闭，旧取消重放怕误退新单用券，查[按原订单整批退券](../../../docs/scenarios/coupon-scoped-threshold.md#return-pair)。付款未确定先查原单，已付款退款另看活动规则。

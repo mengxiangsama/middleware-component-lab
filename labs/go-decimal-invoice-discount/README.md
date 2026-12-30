@@ -124,7 +124,7 @@ A=26+25 B base=75 due=74/55/900; minimum 76 and reversed coupon order rejected
 
 1. 用 [Go 示例](cmd/quoteexample/main.go)生成 AB 与 CB 两个报价，均使用第二张券 B。服务端把已批准的分摊按用户和唯一报价号冻结，内容不可覆盖。只取最后一步应付 74、55、900 分求和。演示用受控 JSON 导入，不能接受客户端自报金额。
 2. 使用 [redeem.py](redeem.py) 的 DDL，开启外键。给 checkout 传[符合事务要求的空闲 sqlite3 连接](#checkout-mode)、已认证用户、稳定订单号与报价号。先查原订单，已有订单只接受原用户和原报价。新订单在 BEGIN IMMEDIATE 内读取有效报价、保存应付与全部分摊、停用报价，再按归属和未用条件逐券更新。
-3. 写锁忙时限次退避并重试整笔。券冲突则退出事务，重新选券报价，避免手工释放已回滚的券。报价标记恢复不代表券仍可用。提交结果未知时用[原号重查整单](#checkout-interruption)。已提交后的取消需独立退券流程。
+3. 写锁忙时限次退避并重试整笔。券冲突则退出事务，重新选券报价，避免手工释放已回滚的券。报价标记恢复不代表券仍可用。提交结果未知时用[原号重查整单](#checkout-interruption)。已提交后的未付取消见[整批退券](#return-pair)。
 
 仓库根执行，需 Go 1.24+、shopspring/decimal v1.6.0、Python 3.11+ 和 SQLite 3.37+。
 
@@ -195,3 +195,19 @@ after recovery faults=6 blocked; original replay=1029
 - 冲突时隔离订单，核对原始报价与核销流水，再按业务授权修复。已退券的订单需独立状态机。未验断电、整库回档、真实支付或跨库一致性。
 
 [SQLite 原子提交](https://www.sqlite.org/atomiccommit.html) · [限品优惠券场景](../../docs/scenarios/coupon-scoped-threshold.md#checkout-interruption)
+
+<a id="return-pair"></a>
+## 两张券一起退，旧关单通知不能影响下一单
+
+适用于同库、原报价不可变且活动允许两券恢复使用的订单。在支付结果处理服务中先核实用户、订单、报价与终态凭证，只有确认不可能再收款才传 CLOSED_UNPAID，已付款传 PAID。仅本地超时不足以退券。示例使用新建数据库，已有库需先增加 [outcome 表并核对历史终态](redeem.py)，不可默认旧单都未付。
+
+1. 调用 `finalize(db, owner, order, quote, evidence, state)`。凭证号全库唯一，重试保持不变。[写事务](https://www.sqlite.org/lang_transaction.html)内先查原凭证，重复返回 replay，矛盾则停下核对，不能让后到消息覆盖既有终态。
+2. 首次处理核对整单分摊和实际券归属，再登记结果。仅未付关闭按原订单和券主条件逐张释放。任意一张失败整笔回滚。写锁忙时限次退避，提交结果未知用原凭证重查。新订单另用有效报价。原订单建单重试返回已关闭。
+3. 沿用上节 Go 报价命令，运行 [test_final_outcome](verify_redeem.py)。2026-12-30，macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4，两轮均输出
+
+```text
+unknown blocked; B failure rolled back A; busy retry released AB
+old closure replay: A free, B+C held by paid order two, active quotes=0
+```
+
+第一单 AB 应付 1029 分，B 释放失败后两券仍属第一单且没有终态回执。写锁释放后重试，两券可用。第二单 CB 使用 B 后，重开文件并重放第一单关闭凭证，B、C 仍属第二单，两份报价均失效。两个相反终态的迟到请求均被拒绝。终态为模拟输入，未验证真实渠道竞态、过期券、支付后退款或跨库补偿。返回[限品优惠券](../../docs/scenarios/coupon-scoped-threshold.md#return-pair)。

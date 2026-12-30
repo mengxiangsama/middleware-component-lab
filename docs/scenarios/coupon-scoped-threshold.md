@@ -22,7 +22,7 @@
 
 2026-12-08 在真实 MySQL 8.0.46 上核对混合商品、恰到门槛、重新定价以及两种错误 SQL 的结果。同日另测共享购物车锁的改价、同券并发、核销回滚和重复提交。该次没有验证促销。2026-12-09 另用真实 MySQL 验证一张券叠一档整单满减的报价：110 元按券前门槛选 15 元券、按券后选 10 元券，按券后降一分则不选券更省。同日另验一档活动的版本修改与下单争锁、旧版本拒绝、确认选项事务落单和重试回放。[按行分摊和部分退款](../../labs/mysql-partial-refund-budget/README.md#line-allocation)使用另一套隔离 MySQL 夹具验证整数尾差与退款预算，不等同于上述结算下单例程已联通支付或售后。同日还验证可变限品券规则的独立 [MySQL 事务](../../labs/mysql-coupon-scope/README.md#coupon-policy-version)，不等同于券规则和活动一起改；2026-12-10 另验同库联动发布、回滚、双向争锁及重复提交。未验证多活动、Java Mapper、锁超时重试或跨库。参见 [MySQL InnoDB](../components/database-connectivity.md#mysql-innodb)、[后续待办](backlog.md)。
 
-如果问题发生在**订单已经占券后**，例如未付款超时如何退券、旧关单重投会不会退掉下一单的券，先看[原占用退券方案](order-unpaid-timeout.md#timeout-coupon-return)与[独立 MySQL 8.0 实测](../../labs/mysql-timeout-coupon-return/README.md)。它不决定优惠门槛或已付款退款后的退券规则。
+如果问题发生在**订单已经占券后**，例如未付款超时如何退券、旧关单重投会不会退掉下一单的券，单机 SQLite 双券看[整批退券](#return-pair)，MySQL 看[原占用退券方案](order-unpaid-timeout.md#timeout-coupon-return)与[独立 MySQL 8.0 实测](../../labs/mysql-timeout-coupon-return/README.md)。它不决定优惠门槛或已付款退款后的退券规则。
 
 如果不是购物车使用资格，而是[到期券从券包两个页签消失](coupon-wallet-expiry.md)，统一券包展示状态，结算仍按当前时间校验。
 
@@ -159,3 +159,10 @@
 订单、不可变报价和券在同一 SQLite 文件时，结算服务用原用户、订单号与报价号重试 [checkout](../../labs/go-decimal-invoice-discount/redeem.py)。未提交则整笔重试，已提交则核对分摊快照、应付金额、报价状态和实际占券集合。少券、多券、错归属都应停止，不能凭订单存在就返回成功，也不能盲目补扣。
 
 [子进程中断与异常副本](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [2026-12-30 Go 报价与 SQLite 3.50.4 联调](../../labs/go-decimal-invoice-discount/README.md#checkout-interruption)。仅核对本地建单，不判断支付到账，取消退券和跨库补偿需另行设计。
+
+<a id="return-pair"></a>
+## 双券订单未付款关闭后，旧通知重放会退掉新单的券吗？
+
+仅适用于同库且两张券都允许恢复使用的活动。确认付款通道已关闭且未付款后，调用 [finalize](../../labs/go-decimal-invoice-discount/redeem.py) 原子记录终态并释放原订单持有的全部券。原报价保持失效。重复通知先核对终态凭证，不再操作券。结果未知继续占用，支付和关单证据冲突则停止并核账。
+
+[回滚与复用测试](../../labs/go-decimal-invoice-discount/verify_redeem.py) · [2026-12-30 Go 报价、SQLite 3.50.4 证据](../../labs/go-decimal-invoice-discount/README.md#return-pair)。未接真实支付。需要同时处理到期扫描和库存时，另看 [MySQL 关单退券](order-unpaid-timeout.md#timeout-coupon-return)。

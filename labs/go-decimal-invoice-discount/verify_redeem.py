@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from redeem import DDL, checkout
+from redeem import DDL, checkout, finalize
 
 
 def connect(path):
@@ -32,6 +32,58 @@ os._exit(72 if amount == 1029 else 73)
 
 
 class RedemptionTest(unittest.TestCase):
+    def test_final_outcome(self):
+        with TemporaryDirectory() as work:
+            path = Path(work) / "outcome.db"
+            with closing(connect(path)) as db:
+                db.executescript(DDL)
+                with db:
+                    db.executemany("INSERT INTO coupon VALUES (?, 'U', NULL)", [("A",), ("B",), ("C",)])
+                    db.executemany("INSERT INTO quote VALUES (?, 'U', ?, 1)",
+                                   [(key, json.dumps(quotes[key])) for key in ("AB", "CB")])
+                self.assertEqual(checkout(db, "U", "one", "AB"), 1029)
+                close = ("U", "one", "AB", "closure1", "CLOSED_UNPAID")
+                with self.assertRaisesRegex(ValueError, "unconfirmed"):
+                    finalize(db, *close[:-1], "UNKNOWN")
+                db.execute("""CREATE TEMP TRIGGER fail_b BEFORE UPDATE ON coupon
+                              WHEN OLD.id='B' AND NEW.used_by IS NULL
+                              BEGIN SELECT RAISE(ABORT,'release blocked'); END""")
+                with self.assertRaisesRegex(sqlite3.IntegrityError, "release blocked"):
+                    finalize(db, *close)
+                self.assertEqual(db.execute("SELECT count(*) FROM outcome").fetchone(), (0,))
+                self.assertEqual(checkout(db, "U", "one", "AB"), 1029)
+                db.execute("DROP TRIGGER fail_b")
+                with closing(connect(path)) as second:
+                    db.execute("BEGIN IMMEDIATE")
+                    try:
+                        with self.assertRaises(sqlite3.OperationalError) as busy:
+                            finalize(second, *close)
+                        self.assertEqual(busy.exception.sqlite_errorcode, sqlite3.SQLITE_BUSY)
+                    finally:
+                        db.rollback()
+                self.assertEqual(finalize(db, *close), "CLOSED_UNPAID")
+                self.assertEqual(db.execute("SELECT count(*) FROM coupon WHERE used_by IS NOT NULL")
+                                 .fetchone(), (0,))
+                self.assertEqual(checkout(db, "U", "two", "CB"), 1029)
+                paid = ("U", "two", "CB", "payment2", "PAID")
+                self.assertEqual(finalize(db, *paid), "PAID")
+
+            with closing(connect(path)) as db:
+                self.assertEqual(finalize(db, *close), "replay")
+                self.assertEqual(finalize(db, *paid), "replay")
+                with self.assertRaisesRegex(ValueError, "already closed"):
+                    checkout(db, "U", "one", "AB")
+                with self.assertRaisesRegex(ValueError, "outcome conflict"):
+                    finalize(db, "U", "one", "AB", "late", "PAID")
+                with self.assertRaisesRegex(ValueError, "outcome conflict"):
+                    finalize(db, "U", "two", "CB", "late2", "CLOSED_UNPAID")
+                self.assertEqual(db.execute("SELECT id, used_by FROM coupon ORDER BY id").fetchall(),
+                                 [("A", None), ("B", "two"), ("C", "two")])
+                self.assertEqual(db.execute("SELECT sum(active) FROM quote").fetchone(), (0,))
+                self.assertEqual(db.execute("SELECT count(*) FROM outcome").fetchone(), (2,))
+                print("unknown blocked; B failure rolled back A; busy retry released AB")
+                print("old closure replay: A free, B+C held by paid order two, active quotes=0")
+
     def test_interrupted_checkout(self):
         for stage, code in (("before", 71), ("after", 72)):
             with self.subTest(stage=stage), TemporaryDirectory() as work:
