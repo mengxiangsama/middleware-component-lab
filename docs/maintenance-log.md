@@ -9716,3 +9716,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次联调拒绝缺人的 110 人名单，修正后并发重试共 11100 分。未验第三方钱包或原始分数一起回档。
 - Skill 格式与链接、77 个场景及 2180 条用例通过。演练同分漏人和名单同步出错，抽查库存回填与订单超时。未安装或调用客户端。
 - 回环 Redis 与测试进程退出，临时库、源码、压缩包和编译产物已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 12:00（北京时间，Mac）· 发奖前核对独立审批文件
+
+- 接续并列漏人复算，同库分数和名单同时变化仍可能漏人。新增[独立文件比对](scenarios/leaderboard-award-cutoff.md#award-archive)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/43068dd6df4c38da9fda56593816b8301a5ca25f) · [命令与输出](../labs/redis-award-cutoff-ties/README.md#award-archive)
+- macOS 26.5 arm64、Python 3.13.7、Redis 7.4.12、SQLite 3.50.4。两次联调对照库发给 110 人，核对原件的库拒发，恢复后并发重试只发 11100 分。测试文件同机合成，未验真实审批来源与异地保管。
+- Skill 格式与链接、77 个场景及 2182 条用例通过。演练分数共同回档和原件冲突，抽查库存回填与订单超时。未安装或调用客户端。
+- 回环 Redis 与测试进程退出，临时库、源码、压缩包和编译产物已清理。Docker 未能核查，未使用。检出待远端核实后清理。
