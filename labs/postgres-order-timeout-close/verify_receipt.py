@@ -195,6 +195,70 @@ def prior_release_race(gate, worker, observer, pool):
     print("PASS prior release rolled back: undo CLOSED once A=15 B=26")
 
 
+def pay(con, name):
+    # Only decide the local order transition. Keep the payment event for reconciliation.
+    try:
+        with con.transaction():
+            changed = con.execute("UPDATE orders SET status='PAID' "
+                                  "WHERE id=%s AND status='PENDING' RETURNING id", (name,))
+            return "paid" if changed.fetchone() else "unchanged"
+    except psycopg.Error as exc:
+        if exc.sqlstate != "P7501":
+            raise
+        return "review"
+
+
+def release_one(con, name):
+    with con.transaction():
+        if not con.execute("SELECT id FROM orders WHERE id=%s AND status='PENDING' "
+                           "FOR UPDATE", (name,)).fetchone():
+            return False
+        con.execute("INSERT INTO prior_release VALUES (%s,%s,1,1)", ("rel-" + name, name))
+        con.execute("UPDATE inventory SET available=available+1 WHERE sku='A'")
+        return True
+
+
+def payment_race(gate, worker, observer, pool):
+    for name in ("released", "reverted", "paidfirst"):
+        add(observer, name, ORIGINAL)
+        receipt(observer, name, ORIGINAL)
+    assert stock(observer) == {"A": 15, "B": 26}
+    for name, rollback in (("released", False), ("reverted", True)):
+        with gate.transaction(force_rollback=rollback):
+            assert release_one(gate, name)
+            waiting = pool.submit(pay, worker, name)
+            observe_wait(observer, waiting, worker.info.backend_pid, gate.info.backend_pid)
+        if rollback:
+            assert waiting.result(timeout=7) == "paid"
+            assert pay(worker, name) == "unchanged"
+            assert close(worker, name) == "unchanged"
+            assert states(observer)[name] == "PAID"
+        else:
+            assert waiting.result(timeout=7) == "review"
+            assert pay(worker, name) == "review"
+            try:
+                close(worker, name)
+            except psycopg.DatabaseError as exc:
+                assert exc.sqlstate == "P7501" and "prior release" in str(exc)
+            else:
+                raise AssertionError("prior release must still block closure")
+            assert states(observer)[name] == "PENDING"
+        assert stock(observer) == {"A": 16, "B": 26}
+    print("PASS prior release committed: payment twice and close review, PENDING A=16 B=26")
+    print("PASS prior release rolled back: PAID once, close unchanged A=16 B=26")
+
+    with gate.transaction():
+        assert pay(gate, "paidfirst") == "paid"
+        waiting = pool.submit(release_one, worker, "paidfirst")
+        observe_wait(observer, waiting, worker.info.backend_pid, gate.info.backend_pid)
+    assert waiting.result(timeout=7) is False
+    assert states(observer)["paidfirst"] == "PAID"
+    assert observer.execute("SELECT order_id FROM prior_release ORDER BY 1").fetchall() == [
+        ("early",), ("released",)]
+    assert stock(observer) == {"A": 16, "B": 26}
+    print("PASS payment first: late release skipped, PAID A=16 B=26")
+
+
 def check_receipt(config):
     with psycopg.connect(**config, autocommit=True) as setup:
         setup.execute("CREATE SCHEMA released")
@@ -220,3 +284,4 @@ def check_receipt(config):
         for connection in (gate, worker, observer):
             connection.execute("SET search_path TO released")
         prior_release_race(gate, worker, observer, pool)
+        payment_race(gate, worker, observer, pool)

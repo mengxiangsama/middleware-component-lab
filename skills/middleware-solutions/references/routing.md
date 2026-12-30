@@ -552,3 +552,5 @@
 - 未登记运单堵住后续签收、运单补登记后恢复隔离快照，查[运单隔离和恢复](../../../docs/scenarios/shipment-scan-admission.md#callback-handoff)。原始报文无法解析则看同页坏消息隔离。
 
 - 活动提示清空后旧金额又出现、活动横幅隐藏但详情残留，看[请求顺序与双控件清除](../../../docs/scenarios/localized-promotion-template.md#view-clear)。配置平台推送旧文案则查同页发布版本。
+
+- 提前退库存后付款回调、预留已释放还能标已付吗，查[待付单的释放记录与付款竞争](../../../docs/scenarios/order-unpaid-timeout.md#pg-payment-release)。若已关单且渠道已扣款，还须核实外部交易并处理补偿。

@@ -259,7 +259,7 @@ temp_removed=True
 
 1. 新建隔离库按上节安装 [multi_schema.sql](multi_schema.sql) 和 [receipt.sql](receipt.sql)。历史库先停受影响的扫描与修复，核对并补齐历史释放凭据后再启用。空表无法发现未登记的归还，证据不全的订单应单独冻结。
 2. 所有释放入口在 READ COMMITTED 下先锁定仍待付的订单行，未命中就退出。按稳定释放号写 prior_release 并在同一事务更新库存，失败整笔回滚。重放先查释放号并核对原内容，不重复加库存。表只记录已释放事实，释放资格和可退数量由上游核准，禁止随意删改记录。
-3. 关单触发器拿到订单锁后检查释放记录。发现记录抛 P7501，扫描器回滚本单并加入 review，继续处理邻单。补缺调用也要回滚。复核按订单号查 prior_release、hold_receipt 和实际库存流水，确认剩余占用与付款状态后再走审批。示例未实现付款侧冻结、人工裁决或差额释放。
+3. 关单触发器拿到订单锁后检查释放记录。发现记录抛 P7501，扫描器回滚本单并加入 review，继续处理邻单。补缺调用也要回滚。复核按订单号查 prior_release、hold_receipt 和实际库存流水，确认剩余占用与付款状态后再走审批。[付款入口也核对提前归还](#payment-release)。未实现人工裁决或差额释放。
 
 在仓库根用上节依赖运行 [竞争测试](verify_receipt.py)：
 
@@ -277,3 +277,31 @@ PASS prior release rolled back: undo CLOSED once A=15 B=26
 ```
 
 仅验同库单实例，未接仓储或支付系统。[读已提交](https://www.postgresql.org/docs/17/transaction-iso.html) · [触发器](https://www.postgresql.org/docs/17/plpgsql-trigger.html) · [函数快照](https://www.postgresql.org/docs/17/xfunc-volatility.html)
+
+<a id="payment-release"></a>
+## 提前退库存后付款回调到达怎么办？
+
+**解决什么业务问题？** 原关单保护只拦截 CLOSED。对照测试先归还 A 一件，再按待付状态更新，仍得到 PAID。希望两条路径在同一订单上串行，无论哪方等待，都依据已提交的结果重新决定。
+
+**建议怎么使用？** 仅适用于同库、READ COMMITTED、稳定订单号和完整释放登记。按顺序在空的受信 schema 加载 [多行表](multi_schema.sql) 与 [凭据及触发器](receipt.sql)。在验签、核对交易和持久接收付款事件后，调用 [pay](verify_receipt.py) 所示的独立事务。
+
+- 提前归还方先锁待付订单，再在同一事务写 prior_release 和增加可售量。付款先提交时，等待方重新检查待付条件，跳过已付款订单。
+- 释放先提交时，付款触发器抛 P7501。回滚后返回 review，重复回调仍复核，关单也不能整单回补。释放事务回滚时允许付款。付款分支只检查已登记的释放，不证明原预留完整，也不能发现绕过登记的出库。
+- 实际接入需在失败事务外保留渠道交易号和复核任务。核对渠道实收、库存流水和剩余占用，再决定补足库存履约或退款。不要盲目重试扣款。示例只返回复核结果，未实现持久工单、查单、补货或退款。
+
+在仓库根运行，沿用本页隔离实例脚本和固定依赖。第二条回归原多 SKU 方案。
+
+```sh
+sh labs/postgres-order-timeout-close/verify.sh --receipt
+sh labs/postgres-order-timeout-close/verify.sh --multi
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、PostgreSQL 17.8、psycopg 3.3.2。接续前一节 A/B 为 15/26 的状态，用独立连接观察阻塞后才结束持锁事务。两次运行第一条命令的末段均为：
+
+```text
+PASS prior release committed: payment twice and close review, PENDING A=16 B=26
+PASS prior release rolled back: PAID once, close unchanged A=16 B=26
+PASS payment first: late release skipped, PAID A=16 B=26
+```
+
+核对 orders.status、prior_release.order_id 和 inventory.available。三笔新订单中只有第一笔留下释放记录，A 只增加 1，B 不变。未测跨库和真实渠道。参考 [PostgreSQL 读已提交](https://www.postgresql.org/docs/17/transaction-iso.html)与 [触发器函数](https://www.postgresql.org/docs/17/plpgsql-trigger.html)。

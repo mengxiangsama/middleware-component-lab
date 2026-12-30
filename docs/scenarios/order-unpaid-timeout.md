@@ -283,4 +283,13 @@ MySQL 用 `TIMESTAMPDIFF(SECOND, 截止, 检查时间)` 会把负的小数秒变
 <a id="pg-prior-release"></a>
 ### 未付款订单已部分释放，到期补扫如何避免重复加库存？
 
-同库存在提前归还时，用[释放记录和关单触发器](../../labs/postgres-order-timeout-close/receipt.sql)保护定时扫描与人工补缺。所有释放方先锁待付订单，在同一事务登记和归还。关单发现已释放记录就回滚转复核，原占用凭据不能单独证明剩余量。2026-12-30 PostgreSQL 17.8 [并发验证](../../labs/postgres-order-timeout-close/verify_receipt.py)中，提前归还 1 件后异常单不再加库存，邻单照常关闭。见[接入、命令和输出](../../labs/postgres-order-timeout-close/README.md#prior-release)。未验证跨库、历史凭据完整性及后续裁决。
+提前退库存后付款回调到达，先看[付款复核](#pg-payment-release)。同库存在提前归还时，用[释放记录和关单触发器](../../labs/postgres-order-timeout-close/receipt.sql)保护定时扫描与人工补缺。所有释放方先锁待付订单，在同一事务登记和归还。关单发现已释放记录就回滚转复核，原占用凭据不能单独证明剩余量。2026-12-30 PostgreSQL 17.8 [并发验证](../../labs/postgres-order-timeout-close/verify_receipt.py)中，提前归还 1 件后异常单不再加库存，邻单照常关闭。见[接入、命令和输出](../../labs/postgres-order-timeout-close/README.md#prior-release)。未验证跨库、历史凭据完整性及后续裁决。
+
+<a id="pg-payment-release"></a>
+## 订单仍待付，预留已释放还能标已付吗？
+
+**解决什么业务问题？** 仓库提前归还部分库存后，订单状态仍为 PENDING。付款回调只比较状态就可能确认一笔无法足量履约的订单。
+
+**建议怎么使用？** 若库存与订单同库、提前归还都有可信记录，在 [PostgreSQL 付款触发器](../../labs/postgres-order-timeout-close/receipt.sql)检查释放记录。命中时回滚本地状态变更并转复核。无提前归还路径时，可沿用条件更新。定时扫描和延时消息都不能替代付款入口检查。
+
+[竞争测试](../../labs/postgres-order-timeout-close/verify_receipt.py) · [命令和核对步骤](../../labs/postgres-order-timeout-close/README.md#payment-release)。2026-12-30 PostgreSQL 17.8 单机实测。PENDING 仅表示本地未确认，禁止据此推断渠道未扣款或引导再次支付。

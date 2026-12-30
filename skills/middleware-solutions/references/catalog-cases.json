@@ -24803,5 +24803,33 @@
       "labs/jdk-localized-template-reload/Verify.java",
       "labs/jdk-localized-template-reload/VerifyView.java"
     ]
+  },
+  {
+    "question": "提前退库存后付款回调，怎么防止缺货履约？",
+    "index_cues": [
+      "提前退库存后付款回调"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py"
+    ]
+  },
+  {
+    "question": "预留已释放还能标已付吗？",
+    "index_cues": [
+      "预留已释放还能标已付吗"
+    ],
+    "scenarios": [
+      "order-unpaid-timeout"
+    ],
+    "evidence": [
+      "labs/postgres-order-timeout-close/README.md",
+      "labs/postgres-order-timeout-close/receipt.sql",
+      "labs/postgres-order-timeout-close/verify_receipt.py"
+    ]
   }
 ]

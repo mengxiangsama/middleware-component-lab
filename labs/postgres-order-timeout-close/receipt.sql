@@ -27,6 +27,11 @@ BEGIN
     IF EXISTS (SELECT 1 FROM prior_release WHERE order_id = OLD.id) THEN
         RAISE EXCEPTION 'prior release for order %', OLD.id USING ERRCODE = 'P7501';
     END IF;
+    -- A recorded release blocks either terminal transition. The stricter
+    -- row comparison below only protects the inventory credit on close.
+    IF NEW.status = 'PAID' THEN
+        RETURN NEW;
+    END IF;
     -- Unique line numbers on both sides: equal counts plus containment
     -- give exact equality, including split lines of the same SKU.
     IF (SELECT count(*) FROM hold_receipt WHERE order_id = OLD.id) <> OLD.expected_lines
@@ -45,6 +50,10 @@ $$;
 -- Cover the existing close_expired path too, including old scanners.
 CREATE TRIGGER check_before_close BEFORE UPDATE OF status ON orders
 FOR EACH ROW WHEN (OLD.status = 'PENDING' AND NEW.status = 'CLOSED')
+EXECUTE FUNCTION check_hold_receipt();
+
+CREATE TRIGGER check_before_payment BEFORE UPDATE OF status ON orders
+FOR EACH ROW WHEN (OLD.status = 'PENDING' AND NEW.status = 'PAID')
 EXECUTE FUNCTION check_hold_receipt();
 
 -- Operator-only action after confirming the original hold is still outstanding.
