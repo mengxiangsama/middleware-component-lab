@@ -9744,3 +9744,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。两轮子进程退出，提交前回滚，提交后重放，最终一单两券 1029 分。六种额外副本故障被拒。原连接及争锁回归、Go 测试、竞态及 vet 通过。未验断电或真实支付。
 - Skill 格式与链接、77 个场景及 2188 条用例通过。演练双券强停和缺券重放，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程已退出，临时 SQLite 库已删除，独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-30 15:30（北京时间，Mac）· 未付双券订单取消
+
+- 接续双券建单，补齐[终态回执与整批退券](scenarios/coupon-scoped-threshold.md#return-pair)，防止旧取消误退新单。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/cad9a73ac0d7e336bce1da84653d72855b517e54) · [命令与输出](../labs/go-decimal-invoice-discount/README.md#return-pair)
+- macOS 26.5 arm64、Go 1.24.2、shopspring/decimal 1.6.0、Python 3.13.7、SQLite 3.50.4。两轮验证第二张失败整批回滚、锁忙重试、原号重放保留新单用券、终态冲突。Go 单测、竞态、vet 及原建单回归通过。支付结果为测试输入，未验渠道或过期退券。
+- Skill 格式与链接、77 个场景及 2190 条用例通过。演练双券退回和旧通知重放，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程已退出，临时 SQLite 库已删除，独立 Go 缓存、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
