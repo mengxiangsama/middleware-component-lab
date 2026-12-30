@@ -24663,5 +24663,33 @@
       "labs/go-decimal-invoice-discount/redeem.py",
       "labs/go-decimal-invoice-discount/verify_redeem.py"
     ]
+  },
+  {
+    "question": "首付更正错移同名付款，全站人数没变怎么识别？",
+    "index_cues": [
+      "首付更正错移同名付款"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_owner.py"
+    ]
+  },
+  {
+    "question": "付款归属审批漏行，重放时怎么核对？",
+    "index_cues": [
+      "付款归属审批漏行"
+    ],
+    "scenarios": [
+      "first-payment-cohort"
+    ],
+    "evidence": [
+      "labs/duckdb-first-payment-scopes/README.md",
+      "labs/duckdb-first-payment-scopes/replay.py",
+      "labs/duckdb-first-payment-scopes/verify_owner.py"
+    ]
   }
 ]

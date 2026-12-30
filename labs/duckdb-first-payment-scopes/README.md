@@ -391,7 +391,7 @@ PASS DuckDB 1.4.4 payment owner history, temporary database removed
 
 - 第 2 批只改 `007`，旧读事务结束后才可见。第 3 批将 B 合入 A。第 4 批把这笔付款从 B 改回 A，第 5 批拆号，付款仍归 A。此时旧指令虽然原号仍匹配 A，修订号 0 已过期，单独送和夹在混合批次里都被拒绝。
 - 第 6 批按修订号 4 将 `007` 改给 B，另将 `7` 改给 C。第 7 批作废 `007` 后只剩 C 在当天首次付费。第 8 批将 `7` 还给老客 A，当天新增归零。只读重开仍可查到各版，源表三笔都保留 A。
-- **审批边界**　两个号原来同属 A 且都是修订号 0。上游若把文本 `007` 错写成同样存在的 `7`，校验仍可能通过。对照中全站新增同为 1，抽赏首付却从应有的 0 变成 1。须用独立审批原件核对付款号及变更内容，本例没有验证真实审批、完整交付、多写入者、MySQL 联调或 BI 展示。
+- **审批边界**　两个号原来同属 A 且都是修订号 0。上游若把文本 `007` 错写成同样存在的 `7`，未传[归属清单](#owner-approval)时校验仍可能通过。对照中全站新增同为 1，抽赏首付却从应有的 0 变成 1。须用独立审批原件核对付款号及变更内容，本例没有验证真实审批、完整交付、多写入者、MySQL 联调或 BI 展示。
 
 [DuckDB 1.4.4](https://github.com/duckdb/duckdb/releases/tag/v1.4.4) · [窗口筛选](https://duckdb.org/docs/1.4/sql/query_syntax/qualify.html) · [上游表宏用例](https://github.com/duckdb/duckdb/blob/v1.4.4/test/sql/catalog/function/test_table_macro.test) · [反连接](https://duckdb.org/docs/1.4/sql/query_syntax/from.html) · [事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)
 
@@ -438,3 +438,34 @@ PASS fold: future=2 rejected, empty=0, UTC replay, Beijing first=2
 两次分别尝试导入回拨后的 01:15 和 01:45，封批时间均为第一次 01:45。拒绝后批次表和支付表各零行。再以第二次 01:15 封批，先前的 01:45 及等于封批时间的付款均入库。切换为 UTC 重放同一批号没有新增记录。只读重开后北京 11 月 1 日全站首付 2 人，抽赏、商城各 1 人。按截止时刻选批仍使用严格小于，截止时间再加一微秒才选中该批。仅验证单写者本地文件库，未验证无偏移数据的推断、春季跳时、渠道接入或 BI 发布。
 
 [datetime 比较规则](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/datetime.rst) · [zoneinfo 回拨示例](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/zoneinfo.rst) · [DuckDB 时间类型源码](https://raw.githubusercontent.com/duckdb/duckdb/v1.4.4/src/include/duckdb/common/types/timestamp.hpp)
+
+<a id="owner-approval"></a>
+### 付款改归属前核对审批，重开后复核旧批
+
+**解决什么业务问题？** 两笔有效付款属于同一账号，误转其中一笔也能通过外键和修订检查。
+
+**建议怎么使用？** 在单流单写入的批次导入器中，从独立审批源读取清单，保持编号为文本。不能把待导入行复制成审批。接续 [setup](verify_owner.py) 的第一批，第二批仅移动商城付款。
+
+```python
+from datetime import timedelta
+from replay import OwnerManifest, load_batch
+from verify_owner import T1, setup
+
+setup(db)  # 空的 DuckDB 测试连接
+approved = OwnerManifest(2, (("007", "A", 0, "B"),))
+incoming = [("007", "A", 0, "B")]
+result = load_batch(db, 2, T1 + timedelta(days=1), [], [],
+                    owner_changes=incoming, owner_manifest=approved)
+approved.audit(db)
+```
+
+- 在 [load_batch](replay.py) 写入或判断重放之前，逐行检查类型，按批号和四列完整比对，允许换序。传 `OwnerManifest(2, ())` 表示确认本批没有归属变更，省略参数表示信任上游选单。清单只覆盖归属变更。
+- 错单、漏行、多行或目标不符时，核对两端原件再重送完整批次。提交结果未知时重开连接，按原时间、原批号、原清单及原内容重试，已封且一致应返回 `REPLAY`。在新快照调用 `audit`，未知批与已封空批分开处理。已封错批先停发，用当前修订号另批纠正并重算受影响日期，保留旧版。
+- 2026-12-30，macOS 26.5 arm64，Python 3.13.7，DuckDB 1.4.4。安装本目录 requirements.txt 中的依赖后，在此运行 `python3 -B verify_owner.py`。12 月 1 日依次列付费、全站首付、抽赏首付、商城首付、注册当天付费人数。第一行是省略清单的错误对照。
+
+```text
+CONTROL upstream sent 7 instead of 007: Dec 1 (2, 1, 1, 1, 1)
+PASS approved 007, reopen and replay: Dec 1 (2, 1, 0, 1, 1)
+```
+
+另验两行换序、错批重放拒绝及后续改归属后核对旧批。未验证审批真实性、多写者或下游刷新。参考 DuckDB 1.4 [事务](https://duckdb.org/docs/1.4/sql/statements/transactions)及 [Python 连接](https://duckdb.org/docs/1.4/clients/python/dbapi)。

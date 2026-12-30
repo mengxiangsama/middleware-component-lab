@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 import duckdb
 
-from replay import VoidManifest, load_batch, report
+from replay import OwnerManifest, VoidManifest, load_batch, report
 from verify_replay import DAY, MICROSECOND, MIDNIGHT, T1, rejects
 
 
@@ -143,7 +143,46 @@ def void_and_replay(db, reader):
     print("PASS batch 6 reordered REPLAY; omitted, stale or changed conflicts; void 007 keeps 7; no revival")
 
 
+def verify_approval():
+    approval = OwnerManifest(2, (MOVE,))
+    empty = OwnerManifest(2, ())
+    wrong = ("7", "A", 0, "B")
+    with rejects(ValueError, "duplicate"):
+        OwnerManifest(2, (MOVE, MOVE))
+    with TemporaryDirectory() as tmp:
+        path = str(Path(tmp) / "approved.duckdb")
+        with duckdb.connect(path) as db:
+            setup(db)
+            for rows in [[], [wrong], [MOVE, wrong], [("007", "A", 0, "C")],
+                         [("007", "C", 0, "B")], [("007", "A", 1, "B")]]:
+                with rejects(ValueError, "owner manifest mismatch"):
+                    seal(db, 2, rows, owner_manifest=approval)
+            with rejects(ValueError, "invalid payment owner change"):
+                seal(db, 2, [("007", "A", False, "B")], owner_manifest=approval)
+            with rejects(ValueError, "unknown batch"):
+                empty.audit(db)
+            assert seal(db, 2, [MOVE], owner_manifest=approval) == "SEALED"
+            assert daily(db, 2) == CORRECTED
+        with duckdb.connect(path) as db:
+            approval.audit(db)
+            with rejects(ValueError, "owner manifest mismatch"):
+                OwnerManifest(2, (wrong,)).audit(db)
+            with rejects(ValueError, "owner manifest mismatch"):
+                seal(db, 2, [MOVE], owner_manifest=OwnerManifest(3, (MOVE,)))
+            assert seal(db, 2, [MOVE], owner_manifest=approval) == "REPLAY"
+            pair = (("007", "B", 2, "A"), ("7", "A", 0, "C"))
+            both = OwnerManifest(3, pair)
+            assert seal(db, 3, pair[::-1], owner_manifest=both) == "SEALED"
+            both.audit(db)
+            assert seal(db, 4, owner_manifest=OwnerManifest(4, ())) == "SEALED"
+            OwnerManifest(4, ()).audit(db)
+            approval.audit(db)
+            assert daily(db, 2) == CORRECTED
+            print("PASS approved 007, reopen and replay: Dec 1", daily(db, 2))
+
+
 def verify():
+    verify_approval()
     control()
     with TemporaryDirectory(prefix="owner-change-") as tmp:
         path = str(Path(tmp) / "history.duckdb")

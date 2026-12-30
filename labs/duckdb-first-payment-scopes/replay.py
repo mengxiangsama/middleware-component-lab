@@ -137,9 +137,47 @@ def check_owner_changes(db, number):
         raise ValueError("invalid or stale payment owner change")
 
 
+def _owner_rows(owner_changes, number):
+    changes = list(_rows(owner_changes, 4, "payment owner change"))
+    for event, previous, revision, target in changes:
+        if (not all(_key(key) for key in (event, previous, target)) or previous == target
+                or type(revision) is not int or not 0 <= revision < number):
+            raise ValueError("invalid payment owner change")
+    return changes
+
+
+@dataclass(frozen=True)
+class OwnerManifest:
+    """Independently approved payment transfers for one batch."""
+
+    batch_no: int
+    changes: tuple[tuple[str, str, int, str], ...]
+
+    def __post_init__(self):
+        require_batch(self.batch_no)
+        rows = _owner_rows(self.changes, self.batch_no)
+        if len({row[0] for row in rows}) != len(rows):
+            raise ValueError("duplicate payment in owner manifest")
+        object.__setattr__(self, "changes", tuple(sorted(rows)))
+
+    def check(self, number, rows):
+        if number != self.batch_no or tuple(sorted(rows)) != self.changes:
+            raise ValueError("owner manifest mismatch")
+
+    def audit(self, db):
+        rows = db.execute("""
+            SELECT c.event_id, c.expected_member, c.expected_revision, c.new_member
+            FROM sealed_batch b LEFT JOIN payment_owner_change c USING (batch_no)
+            WHERE b.batch_no = ?
+        """, [self.batch_no]).fetchall()
+        if not rows:
+            raise ValueError("unknown batch")
+        self.check(self.batch_no, [] if rows == [(None,) * 4] else rows)
+
+
 def load_batch(db, number, available_at, payments, voids, *, signups=(), identities=(),
-               void_manifest=None, owner_changes=()):
-    """Import an ordered batch on an idle writer. Omitting the manifest trusts the input pairs."""
+               void_manifest=None, owner_changes=(), owner_manifest=None):
+    """Import an ordered batch on an idle writer. Without a corresponding manifest, trust upstream selection."""
     require_batch(number)
     require_instant(available_at)
     # Comparisons sharing one tzinfo object ignore fold during a clock rollback.
@@ -154,11 +192,11 @@ def load_batch(db, number, available_at, payments, voids, *, signups=(), identit
     assignments = list(_rows(identities, 2, "identity"))
     if any(not _key(member) or not _key(person) for member, person in assignments):
         raise ValueError("invalid identity assignment")
-    changes = list(_rows(owner_changes, 4, "payment owner change"))
-    for event, previous, revision, target in changes:
-        if (not all(_key(key) for key in (event, previous, target)) or previous == target
-                or type(revision) is not int or not 0 <= revision < number):
-            raise ValueError("invalid payment owner change")
+    changes = _owner_rows(owner_changes, number)
+    if owner_manifest is not None:
+        if not isinstance(owner_manifest, OwnerManifest):
+            raise ValueError("invalid owner manifest")
+        owner_manifest.check(number, changes)
     available_day = available_at.astimezone(timezone(timedelta(hours=8))).date()
     for member, day in signups:
         if not _key(member) or type(day) is not date or day > available_day:

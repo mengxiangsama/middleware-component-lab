@@ -114,7 +114,7 @@
 
 **建议怎么使用？** 有完整批次、稳定付款号和独立核准的更正时，选 DuckDB 离线逐笔复核。保留原付款，在计算首付前按所查批次更正这一笔的账号，再映射到人、重算双方全部有效历史。需留存并重扫明细。两号是同一人用[整号合并](#identity-history)，付款本身无效用[按原号作废](#void-keys)。本方案不转移资金，也不能证明当时看板显示值。
 
-- 新库装[归属变更表和查询](../../labs/duckdb-first-payment-scopes/history.sql)。给 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传 `owner_changes=[("007", "A", 0, "B")]`。后续指令引用上次改号的批号。旧指令、同批作废或目标未知时整批回滚，已封批纠错另开新批。同一批重试核对完整内容。若上游已把 `007` 写成另一个有效号 `7`，需要独立证据才能发现。
+- 新库装[归属变更表和查询](../../labs/duckdb-first-payment-scopes/history.sql)。给 [load_batch](../../labs/duckdb-first-payment-scopes/replay.py) 传 `owner_changes=[("007", "A", 0, "B")]`。后续指令引用上次改号的批号。旧指令、同批作废或目标未知时整批回滚，已封批纠错另开新批。同一批重试核对完整内容。若上游已把 `007` 写成另一个有效号 `7`，可在导入前[核对独立审批清单](#owner-approval)。
 - Python 3.12 或 3.13 加 pip，在仓库根运行 `sh labs/duckdb-first-payment-scopes/verify.sh`。见[接入片段与结果](../../labs/duckdb-first-payment-scopes/README.md#payment-owner)、[八批断言](../../labs/duckdb-first-payment-scopes/verify_owner.py)和[运行入口](../../labs/duckdb-first-payment-scopes/verify.sh)。
 - 2026-12-20，macOS arm64、DuckDB 1.4.4。12 月 1 日付费人数由 1 变 2，全站首付由 0 变 1，商城首付仍为 1。已验读快照、合并时改号、拆回、迟到旧指令、重放、作废和只读重开。未验审批真实性、多写入者和线上 BI。
 
@@ -147,3 +147,12 @@ MySQL 8.0 的 TRUNCATE 隐式提交了已有运行回执并清空整张表，后
 导入付款前保留偏移量，按 UTC 时刻比较付款与资料可用时间。付款等于封批时刻可以收录，晚于它就拒绝整批。统计仍按北京日，不改成 UTC 日。首选上游直接给 UTC 或带偏移的时间。只有当地时间和地区名时，回拨重复区间还要知道是哪一次，无法确认就隔离核对。
 
 [导入入口](../../labs/duckdb-first-payment-scopes/replay.py) · [拒绝、重放与重开测试](../../labs/duckdb-first-payment-scopes/verify_replay.py) · [DuckDB 1.4.4 命令与证据](../../labs/duckdb-first-payment-scopes/README.md#payment-fold)
+
+<a id="owner-approval"></a>
+### 首付更正错移同名付款，为什么全站人数没变？
+
+**解决什么业务问题？** 商城付款 `007` 和抽赏付款 `7` 都在 A 名下，修订号都是 0。误把后一笔改给 B，全站首付仍是 1，抽赏首付却多了 1 人。付款归属审批漏行也不能靠汇总发现。
+
+**建议怎么使用？** 单笔改归属且有独立审批时，在 [DuckDB 封批入口](../../labs/duckdb-first-payment-scopes/replay.py) 传入 `owner_manifest`，核对批号及全部付款号、原账号、修订号、新账号。仅校验修订号能挡住过期指令，无法区分这两笔。缺少可信原件时先暂停争议批次发布。账号合并和付款作废分别走身份映射和作废流程。
+
+[运行与重试步骤](../../labs/duckdb-first-payment-scopes/README.md#owner-approval) · [错单对照与重开断言](../../labs/duckdb-first-payment-scopes/verify_owner.py)。2026-12-30 在 DuckDB 1.4.4 单写者环境用合成审批数据验证，未接真实审批系统。

@@ -542,3 +542,5 @@
 - 双券建单写了一半退出、提交没回包或重开后只核销一张，查[原订单与券归属核对](../../../docs/scenarios/coupon-scoped-threshold.md#checkout-interruption)。连接模式不提交查同页事务模式。
 
 - 同库双券订单已确认未付关闭，旧取消重放怕误退新单用券，查[按原订单整批退券](../../../docs/scenarios/coupon-scoped-threshold.md#return-pair)。付款未确定先查原单，已付款退款另看活动规则。
+
+- 首付更正错移同名付款、付款归属审批漏行，查[按批核对原付款与新旧账号](../../../docs/scenarios/first-payment-cohort.md#owner-approval)。若整笔付款无效，改查同页作废配对。
