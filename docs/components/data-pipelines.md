@@ -311,7 +311,7 @@ CSV 或 API 对账日先用严格解析拒绝无效日期，文件名统一使�
 
 ## Python zipfile
 
-接收归档报表时先核对成员清单和唯一性，再用已核准成员读取。运行 [ZIP 发货报表成员验收](../../labs/python-zip-shipment-members/README.md)，看同名报表和多缺成员的拒绝。另查[清单行数误收](../scenarios/shipment-export-filter.md#manifest-rows)。
+发货包重传时先看[同批逐票核对与跨批防重](../scenarios/shipment-export-filter.md#zip-receipt)。接收归档报表时先核对成员清单和唯一性，再用已核准成员读取。运行 [ZIP 发货报表成员验收](../../labs/python-zip-shipment-members/README.md)，看同名报表和多缺成员的拒绝。另查[清单行数误收](../scenarios/shipment-export-filter.md#manifest-rows)。
 
 ## Go bufio.Scanner
 

@@ -40,3 +40,42 @@ python3 -B -O labs/python-zip-shipment-members/verify_contract.py
 修复前单行 000021 的清单分别写 `"rows":2,"rows":1`、`"rows":true`、`"rows":1.0` 均误收 2 件。修复后首条命令仍输出 PASS（两票 7 件），后两条各 3 项 OK。重复键（含转义同名）、非整数及数目不符均被拒，改回单个整数 1 得到 `corrected batch: (['000021'], 2)`。仅测本地临时 ZIP，未联调网关、并发入库或签名。
 
 [JSON 重名字段](https://docs.python.org/3.13/library/json.html#repeated-names-within-an-object) · [布尔类型](https://docs.python.org/3.13/library/stdtypes.html#boolean-type-bool) · [CPython 解码用例](https://github.com/python/cpython/blob/v3.13.7/Lib/test/test_json/test_decode.py)
+
+<a id="zip-receipt"></a>
+## 发货包换批号重复导入，怎样保住原记录？
+
+**解决什么业务问题？** A 批的 000021 为 2 件、000038 为 5 件。两个任务同时收 A，只应入库一次。B 批先写新票 000099，第二票却是 000021，必须连第一票也撤回。
+
+**建议怎么使用？** 对单来源、单机、运单号永久唯一的小包，在文件接收服务完成授权和暂存后，用 [read_lines](verify.py) 读取已校验的同一份明细。预期批号由可信任务提供。仅核对报表可沿用 import_batch。要保存接收结果则接入 [receive](receive.py)，使用 Python 标准库，在实验目录导入：
+
+~~~python
+import sqlite3
+from contextlib import closing
+from receive import SCHEMA, receive
+
+with closing(sqlite3.connect(db_path, isolation_level=None, timeout=3)) as db:
+    db.execute("PRAGMA foreign_keys=ON")
+    # 仅首次建空库时执行 db.executescript(SCHEMA)
+    result = receive(db, zip_path, expected_batch)
+~~~
+
+- 明细不可空，运单是保留前导零的 ASCII 数字串。共享读取函数要求件数为 ASCII 数字、介于 1 与 2^63−1，拒绝空白、下划线等宽松整数写法。
+- 每个任务独立连接，在 [BEGIN IMMEDIATE](https://sqlite.org/lang_transaction.html) 后检查回执。新批次一次提交回执和所有明细，返回 accepted。断线后按原批号和内容重试，逐票相同返回 replay，不比较 ZIP 字节或行序。
+- 冲突整批回滚，查明原因再处理。已收批次禁止覆盖，未收批次移除重票并更正清单后可重传。锁忙时有限退避重试整个调用。保留回执和原始明细，删除会破坏防重。核对时用 `SELECT batch, tracking, units FROM shipment ORDER BY batch, tracking` 和 `SELECT batch FROM receipt`。
+
+仓库根运行[入库测试](verify_receive.py)和原有回归，无第三方依赖。
+
+~~~sh
+python3 -B labs/python-zip-shipment-members/verify_receive.py
+python3 -B labs/python-zip-shipment-members/verify.py
+python3 -B labs/python-zip-shipment-members/verify_contract.py
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。两轮临时 ZIP 和文件库实测，入库及清单测试另用 -O 通过：
+
+~~~text
+race=accepted+replay reordered=replay swapped=conflict retained=2/7
+overlap=rollback corrected=3/8
+~~~
+
+同批互换件数仍是 7 件，被拒后原两票未变。B 失败后没有回执，更正后共三票 8 件。未测真实网关、来源验真、多库或承运商复用编号。

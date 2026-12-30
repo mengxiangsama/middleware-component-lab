@@ -26,6 +26,13 @@ def unique_fields(pairs):
 
 
 def import_batch(path):
+    lines = read_lines(path, "B-01")
+    return sorted(lines), sum(lines.values())
+
+
+def read_lines(path, expected_batch):
+    if not isinstance(expected_batch, str) or not expected_batch.strip():
+        raise ValueError("missing expected batch")
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
         counts = Counter(info.filename for info in entries)
@@ -45,18 +52,18 @@ def import_batch(path):
     rows = csv.DictReader(io.StringIO(contents["shipment.csv"].decode("utf-8")))
     if rows.fieldnames != ["tracking", "units"]:
         raise ValueError("unexpected CSV header")
-    seen = set()
-    units = 0
+    lines = {}
     for row in rows:
         name = row["tracking"]
-        qty = int(row["units"])
-        if set(row) != {"tracking", "units"} or not name or qty < 1 or name in seen:
+        text = row["units"]
+        if (set(row) != {"tracking", "units"} or not name or not name.strip() or name in lines
+                or not text or not text.isascii() or not text.isdecimal()
+                or not 1 <= int(text) < 2**63):
             raise ValueError("invalid shipment row")
-        seen.add(name)
-        units += qty
-    if meta != {"batch": "B-01", "rows": len(seen)}:
+        lines[name] = int(text)
+    if meta != {"batch": expected_batch, "rows": len(lines)}:
         raise ValueError("batch metadata does not match this exercise")
-    return sorted(seen), units
+    return lines
 
 
 def pack(path, members):

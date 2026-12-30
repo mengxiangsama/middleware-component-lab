@@ -25121,5 +25121,35 @@
       "labs/logback-async-key-values/verify_history.py",
       "labs/logback-async-key-values/verify.sh"
     ]
+  },
+  {
+    "question": "同一发货ZIP并发入库，回执丢了能重传吗？",
+    "index_cues": [
+      "同一发货ZIP并发入库"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/python-zip-shipment-members/README.md",
+      "labs/python-zip-shipment-members/receive.py",
+      "labs/python-zip-shipment-members/verify_receive.py",
+      "labs/python-zip-shipment-members/verify.py"
+    ]
+  },
+  {
+    "question": "发货包换批号重复导入，新票也要回滚吗？",
+    "index_cues": [
+      "发货包换批号重复导入"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/python-zip-shipment-members/README.md",
+      "labs/python-zip-shipment-members/receive.py",
+      "labs/python-zip-shipment-members/verify_receive.py",
+      "labs/python-zip-shipment-members/verify.py"
+    ]
   }
 ]

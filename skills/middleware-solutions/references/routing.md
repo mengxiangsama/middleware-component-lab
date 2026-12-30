@@ -574,3 +574,5 @@
 - 发货日志重投后重复计数、同一发货事件两种状态，查[日志重放核对](../../../docs/scenarios/shipment-async-log-state.md#replay)。补交运或业务消息补发应另查发货事实与 Outbox。
 
 - 发货日志隔天重跑重复统计、迟到冲突撤回已发货计数，查[跨批日志核对](../../../docs/scenarios/shipment-async-log-state.md#history)。业务交运结果仍需回查业务库。
+
+- 同一发货ZIP并发入库、发货包换批号重复导入，查[压缩包回执和逐票核对](../../../docs/scenarios/shipment-export-filter.md#zip-receipt)。仅行数类型错误查同页清单校验。

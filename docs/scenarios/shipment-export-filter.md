@@ -106,7 +106,7 @@
 
 ## ZIP 里的发货表都读到了，为什么还不能发布？
 
-Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完整。先在目标目录暂存，用 ZipFile 再打开，并按独立清单核对成员清单和内容，通过才原子换版。清单字段异常时查[行数误收](#manifest-rows)。已有 Python 链路可复用[成员核对](../../labs/python-zip-shipment-members/README.md)；需要端到端确认下载的是原成品时还应按[原对象整份核对](#pinned-download)比对可信摘要。
+Java 下载端如果需要正式 ZIP，别把流式读完成员当成归档完整。先在目标目录暂存，用 ZipFile 再打开，并按独立清单核对成员清单和内容，通过才原子换版。清单字段异常时查[行数误收](#manifest-rows)，重复上传看[并发入库防重](#zip-receipt)。已有 Python 链路可复用[成员核对](../../labs/python-zip-shipment-members/README.md)；需要端到端确认下载的是原成品时还应按[原对象整份核对](#pinned-download)比对可信摘要。
 
 [接入与命令](../../labs/jdk-shipment-zip-directory/README.md) · [Java 校验断言](../../labs/jdk-shipment-zip-directory/Verify.java)。2026-12-21 OpenJDK 21 Linux 实测：两张 CSV 可流式读取但 ZIP 缺中央目录，另测多交和金额更改均保留旧版；仅合格归档换到 900/400 分。无实际 HTTP、掉电或并发发布验证。
 
@@ -169,3 +169,12 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 ### 运单对账 CSV 只有表头，可以清空上一版吗？
 
 仅同批独立清单确认零单才允许换版。否则保持上版并标明本批失败。用[发布函数](../../labs/arrow-csv-settlement-parquet/verify.py)先比行数再逐票核对落盘结果，同数错票仍需[源明细对账](#daily-statement)。2026-12-30，PyArrow 26.0.1 与 DuckDB 1.4.4 本机联调，少行保留原 15.20，确认零行重放后再发布得到 16.20。见[运行脚本](../../labs/arrow-csv-settlement-parquet/verify.sh)和[命令及证据](../../labs/arrow-csv-settlement-parquet/README.md#expected-rows)。限单机单写者，未接真实供应商封账。
+
+<a id="zip-receipt"></a>
+## 同一发货 ZIP 并发入库，换批号再传会重复吗？
+
+**解决什么业务问题？** 供应商没有收到回执又上传，另一批还夹带已收运单。只核对票数和总件数会漏掉两票互换件数的变更。
+
+**建议怎么使用？** 单来源、运单号不复用、单机小批量时，先用[成员和逐票读取](../../labs/python-zip-shipment-members/verify.py)验证文件，再用 [SQLite 回执和运单唯一约束](../../labs/python-zip-shipment-members/receive.py)整批入库。相同内容换行序可重试，同批改变逐票件数或跨批重票均拒收。只验文件可停在[清单校验](#manifest-rows)。多承运商复用编号时先明确唯一范围。
+
+[接入步骤与结果](../../labs/python-zip-shipment-members/README.md#zip-receipt) · [双连接测试](../../labs/python-zip-shipment-members/verify_receive.py)。2026-12-31 本机 CPython 3.13.7、SQLite 3.50.4 实测，未接真实供应商或跨机写入。
