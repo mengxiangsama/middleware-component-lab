@@ -9856,3 +9856,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7。两轮异步落盘，六行重放保留三事件，正逆序均隔离 E3，缺标识拒绝。原字段及轮转回归通过。未接在线采集器，未验跨批去重和真实交运。
 - Skill 格式与链接、77 个场景及 2220 条用例通过。演练重投多计与同号冲突，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，三份 JAR、JSONL 及轮转文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 06:30（北京时间，Mac）· 发货日志跨批重跑与迟到冲突
+
+- 仅在批内去重会漏掉下批矛盾。[DuckDB 跨批核对](scenarios/shipment-async-log-state.md#history)保留不同内容，冲突事件退出统计。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4c41a501a1610427ec4d6f5239a18596eccf042d) · [命令与输出](../labs/logback-async-key-values/README.md#history)
+- macOS 26.5 arm64、OpenJDK 25、SLF4J 2.0.17、Logback 1.5.38、Python 3.13.7、DuckDB 1.4.4。两轮各四进程顺序导入、重读、失败回滚与冲突重放，已发货事件数从一变零，保留两种内容。默认回归通过。未验远程采集、跨机并发或人工裁决。
+- Skill 格式与链接、77 个场景及 2222 条用例通过。演练隔天重跑与迟到冲突，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，JAR、轮转文件、DuckDB 临时库、驱动及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
