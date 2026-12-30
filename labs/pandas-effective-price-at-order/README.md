@@ -464,3 +464,32 @@ CSV line_delta=0/0/0 crossed=4 wrong_id/conflict/missing=rejected
 ~~~
 
 [Python 文件摘要](https://raw.githubusercontent.com/python/cpython/v3.13.7/Doc/library/hashlib.rst) · [CSV 测试](https://raw.githubusercontent.com/python/cpython/v3.13.7/Lib/test/test_csv.py) · [pandas 拼接测试](https://raw.githubusercontent.com/pandas-dev/pandas/v2.2.3/pandas/tests/reshape/concat/test_concat.py) · [concat 示例](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.concat.html)
+
+<a id="reinstate"></a>
+## 作废通知发错后，怎样恢复报价并保留历史？
+
+**解决什么业务问题？** 供应商撤销了作废通知，核价人员既要解释作废期间的成交，也要按当前已知资料复查。删除原记录会让两次核价都套用恢复后的价格。
+
+**建议怎么使用？** 当来源能证明原版本和两次首次获知时间时，在离线核价任务固定同批输入，使用 [reconcile](reconcile.py) 的可选参数。每个修订只允许一个作废区间。永久作废可继续省略 restorations。
+
+1. 在 [示例](verify_reinstatement.py) 中，`voids` 按仓、SKU、生效时刻、修订号和 `cancelled_at` 定位作废通知。`undo = voids.assign(restored_at=at(8))` 表示第 8 秒收到撤销通知。时间必须带时区。多价目表时四表都带 price_book 并启用 require_price_book。
+2. 调用 `reconcile(lines, events, at(9), cancellations=voids, restorations=undo)`。下单时点从作废起排除原版本，到恢复时重新按原优先级参选。复核按截止时已知的恢复记录选价，仍限制生效时间。恢复不会刷新原报价年龄。
+3. 按订单和行号核对 then_cents、audit_cents 与 audit_delta。order_quote_restored_at 记录下单选中的版本在复核截止前已知的恢复时刻。完全相同的重投可重跑。错册、错作废时刻、恢复不晚于作废或同版多个区间中止整批，核对来源后另出更正批，保留旧结果。
+
+在独立 Python 环境从仓库根执行：
+
+```sh
+python3 -m pip install -r labs/pandas-effective-price-at-order/requirements.txt
+python3 -B labs/pandas-effective-price-at-order/verify_reinstatement.py
+python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py
+```
+
+2026-12-30，macOS 26.5 arm64、Python 3.13.7、pandas 2.2.3、NumPy 2.2.6。第一条验证脚本两次输出一致，四单分别在第 4、7、8、9 秒成交。
+
+```text
+void at 7, restore at 8: checkout=1290/1190/1290/1490 review=1290/1290/1290/1490
+delete void control: B checkout=1290 instead of 1190, correct review delta=-100
+invalid reversals, repeated void and wrong book rejected, duplicate and old cut unchanged
+```
+
+第 7 秒截止的旧批再次计算仍为两行 1190 分，恢复消息不会提前出现。仅验证合成输入下的单价回放，未覆盖多次撤销、真实接收日志、折扣分摊联动或并发发布。参考 [pandas 时序匹配](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.merge_asof.html)及[对应版本测试](https://github.com/pandas-dev/pandas/blob/v2.2.3/pandas/tests/reshape/merge/test_merge_asof.py)。

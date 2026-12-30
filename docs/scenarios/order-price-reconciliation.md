@@ -12,6 +12,7 @@
 | 渠道分多份交付，收款笔数齐了但不确定文件是否到齐 | [先验分片清单再核账](#receipt-parts)，需要独立封账清单。 |
 | 渠道收款文件中支付号 007 或 NA 读入后丢失 | [原样读取支付号再核对归行](#receipt-csv) |
 | 组合支付，逐行总额正确仍怀疑渠道记错 | [把每笔收款对到原行](#payment-lines)。保留独立分配计划和实际分录，才能查出渠道间相抵。 |
+| 供应商撤销先前的作废通知 | [分时点恢复原修订](#reinstate)，保留作废期间的真实选价。 |
 | 供应商仅作废一条错误修订，允许恢复之前的有效报价 | [按作废日志回退](#cancel-revision)。要能指明原版本和获知作废的时点。无需改写历史成交价。 |
 | 某仓某款收到暂停报价通知，之后可能重新定价 | [按撤价和恢复事件回放](#withdrawal)。需要明确的动作、接收日志和修订顺序。撤价期间不再用旧报价计算差额。 |
 | 只有定价，且有逐条报价的生效、接收时间和修订号 | 推荐[按两个时点回放](../../labs/pandas-effective-price-at-order/README.md#receipt-cut)。可以区分晚到修订与原有差异，需要可靠的接收历史和可复现的输入批次。 |
@@ -188,3 +189,12 @@ python3 -B labs/pandas-effective-price-at-order/verify_cancellation.py
 组合支付重发文件被替换时整批停止，保留各次到件，核实来源后按新批更正。单纯缺件补齐后再读，不能从本地文件反推应收清单。清单本身未经确认时仍待核查。
 
 [安装、运行与输出](../../labs/pandas-effective-price-at-order/README.md#receipt-parts) · [分片与单文件对照](../../labs/pandas-effective-price-at-order/verify_payment_lines.py)。2026-12-29，Python 3.13.7、pandas 2.2.3。实测缺件被拦，补齐后 3 次交付对应 2 份文件、3 行、2 笔款，仍发现 4 处分配差异。未接真实渠道。
+
+<a id="reinstate"></a>
+## 报价作废通知被撤销，能直接删除作废记录吗？
+
+**解决什么业务问题？** 第 7 秒作废了 1290 分的修订，订单 B 当时按 1190 分成交。第 8 秒恢复原修订。删除作废记录会把 B 下单时的可见报价也改成 1290 分。
+
+**建议怎么使用？** 查误撤报价恢复后历史差价时，保留作废和恢复两条独立记录，把[恢复日志传给 reconcile](../../labs/pandas-effective-price-at-order/reconcile.py)。恢复只改变获知后的可用性，不能盖过后续生效的报价。永久作废用[原回退路径](#cancel-revision)。重新定价则发布新修订。
+
+[复现与断言](../../labs/pandas-effective-price-at-order/verify_reinstatement.py) · [运行与核对](../../labs/pandas-effective-price-at-order/README.md#reinstate)。2026-12-30，pandas 2.2.3 离线验证。B 当时差额为零，恢复后复核差额为 −100 分。只供核查，未接真实供应商。

@@ -75,8 +75,8 @@ def _table(frame, ids, clock, amounts, *, received_by=None):
     return result
 
 
-def _cancellation_times(log, quotes, cut, scope, version):
-    # This feed only voids an exact version, permanently. An unknown target
+def _cancellation_times(log, quotes, cut, scope, version, *, reversible=False):
+    # Each cancellation targets an exact version. An unknown target
     # cannot safely be interpreted as a suspension or a request to drop a SKU.
     if not log.columns.is_unique or set(log.columns) != set(version + ["cancelled_at"]):
         raise ValueError("expected a version key and cancelled_at")
@@ -85,6 +85,8 @@ def _cancellation_times(log, quotes, cut, scope, version):
     voids = voids.loc[voids.cancelled_at <= cut].reset_index(drop=True)
     keys = _table(voids, scope, "effective_at", ["revision"])
     keys["cancelled_at"] = voids.cancelled_at
+    if reversible and keys.drop_duplicates().duplicated(version).any():
+        raise ValueError("ambiguous repeated cancellation")
     first = keys.sort_values("cancelled_at").drop_duplicates(version)
     matched = first.merge(quotes[version + ["received_at", "rank"]], on=version,
                           how="left", validate="one_to_one", indicator=True)
@@ -95,11 +97,37 @@ def _cancellation_times(log, quotes, cut, scope, version):
     return dict(zip(matched["rank"], matched.cancelled_at))
 
 
-def _at_order_after_cancellations(lines, quotes, cancelled, scope):
-    # A running maximum cannot decrease. Sweep orders in time order instead.
-    # Each version enters once and is discarded when it reaches the top
-    # and its cancellation is known. An empty heap really means no quote.
+def _restoration_times(log, quotes, cut, scope, version, cancelled):
+    fields = version + ["cancelled_at", "restored_at"]
+    if not log.columns.is_unique or set(log.columns) != set(fields):
+        raise ValueError("expected exact cancellation and restoration timestamps")
+    rows = log.copy().reset_index(drop=True)
+    rows["restored_at"] = _timestamps(rows.restored_at)
+    rows = rows.loc[rows.restored_at <= cut].reset_index(drop=True)
+    keys = _table(rows, scope, "effective_at", ["revision"])
+    keys["cancelled_at"] = _timestamps(rows.cancelled_at)
+    keys["restored_at"] = rows.restored_at
+    matched = keys.drop_duplicates().merge(quotes[version + ["rank"]], on=version,
+                                           how="left", validate="many_to_one")
+    restored = {}
+    for row in matched.itertuples(index=False):
+        if cancelled.get(row.rank) != row.cancelled_at or row.restored_at <= row.cancelled_at:
+            raise ValueError("unknown or unordered cancellation reversal")
+        if row.rank in restored:
+            raise ValueError("multiple restorations of one version")
+        restored[row.rank] = row.restored_at
+    return restored
+
+
+def _at_order_after_cancellations(lines, quotes, cancelled, scope, restored):
+    # A cancelled version may already have been popped. Reinsert it at
+    # restoration with its original priority, never before its effective time.
     arrivals = quotes.assign(start=quotes[["effective_at", "received_at"]].max(axis=1))
+    if restored:
+        again = arrivals.loc[list(restored)].copy()
+        again["start"] = _timestamps(max(row.start, restored[row.rank])
+                                     for row in again.itertuples(index=False))
+        arrivals = pd.concat([arrivals, again], ignore_index=True)
     pending = arrivals.sort_values("start").itertuples(index=False)
     event = next(pending, None)
     identity = attrgetter(*scope)
@@ -110,7 +138,12 @@ def _at_order_after_cancellations(lines, quotes, cancelled, scope):
             heappush(heaps[identity(event)], -event.rank)
             event = next(pending, None)
         heap = heaps[identity(line)]
-        while heap and -heap[0] in cancelled and cancelled[-heap[0]] <= line.ordered_at:
+        while heap:
+            top = -heap[0]
+            if top not in cancelled or cancelled[top] > line.ordered_at:
+                break
+            if top in restored and restored[top] <= line.ordered_at:
+                break
             heappop(heap)
         picks.append(-heap[0] if heap else -1)
     # rank is the original RangeIndex label. reindex(-1) inserts a missing
@@ -151,7 +184,7 @@ def _compare(lines, joined):
 
 
 def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellations=None,
-              require_price_book=False):
+              require_price_book=False, restorations=None):
     """Compare at order and review. SET publishes cents, WITHDRAW suspends
     pricing for this warehouse/SKU until a higher-priority SET is visible.
     Use require_action=True for withdrawal-aware feeds to reject a missing
@@ -160,13 +193,19 @@ def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellation
     from every input cannot silently enable legacy warehouse/SKU matching.
     For targeted voids, supply a separate cancellations table with the version key
     and cancelled_at (the first instant the void was known to the system).
+    Optional restorations repeat that key and add restored_at. Only one
+    cancellation interval is allowed per version in this mode.
     """
-    if "cancelled_at" in prices.columns:
+    if restorations is not None and cancellations is None:
+        raise ValueError("restoration requires cancellation history")
+    if "cancelled_at" in prices.columns or "restored_at" in prices.columns:
         raise ValueError("pass a separate cancellations table")
     if (require_action or cancellations is not None) and "action" not in prices.columns:
         raise ValueError("missing action column")
     # Never silently discard a book column, including one supplied only on voids.
     frames = [orders, prices] if cancellations is None else [orders, prices, cancellations]
+    if restorations is not None:
+        frames.append(restorations)
     scoped = require_price_book or any("price_book" in f for f in frames)
     if scoped and not all("price_book" in f for f in frames):
         raise ValueError("missing price_book column")
@@ -185,19 +224,25 @@ def reconcile(orders, prices, reviewed_at, *, require_action=False, cancellation
     quotes = quotes.sort_values(["effective_at", "revision"]).reset_index(drop=True)
     quotes["rank"] = quotes.index
     lines = lines.sort_values(["ordered_at", *LINE]).reset_index(drop=True)
-    cancelled = {} if cancellations is None else _cancellation_times(cancellations, quotes, cut, scope, version)
+    cancelled = {} if cancellations is None else _cancellation_times(
+        cancellations, quotes, cut, scope, version, reversible=restorations is not None)
+    restored = ({} if restorations is None else
+                _restoration_times(restorations, quotes, cut, scope, version, cancelled))
     if cancelled:
-        selected = _at_order_after_cancellations(lines, quotes, cancelled, scope)
+        selected = _at_order_after_cancellations(lines, quotes, cancelled, scope, restored)
     else:
         selected = _lookup(lines, quotes, scope, at_order=True)
     if cancellations is not None:
         # Evidence at review, not information the buyer had at checkout.
         lines["order_quote_cancelled_at"] = pd.array(
             [cancelled.get(rank, pd.NaT) for rank in selected["rank"]], dtype="datetime64[ns, UTC]")
+    if restorations is not None:
+        lines["order_quote_restored_at"] = pd.array(
+            [restored.get(rank, pd.NaT) for rank in selected["rank"]], dtype="datetime64[ns, UTC]")
     then = _compare(lines, selected)
     # All orders in this view share one review cut. Exclude only versions
     # cancelled by that cut and still match on each order's effective time.
-    audit = _compare(lines, _lookup(lines, quotes.drop(index=list(cancelled)), scope, at_order=False))
+    audit = _compare(lines, _lookup(lines, quotes.drop(index=list(cancelled.keys() - restored.keys())), scope, at_order=False))
     lines["snapshot_missing"] = lines.snapshot_cents.isna()
     lines["reviewed_at"] = cut
     return pd.concat([lines, then.add_prefix("then_"), audit.add_prefix("audit_")], axis=1)
