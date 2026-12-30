@@ -3,6 +3,7 @@ package price
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,11 @@ import (
 
 	"golang.org/x/sync/singleflight"
 )
+
+// This endpoint returns a single small quote, including optional metadata.
+const maxQuoteBytes = 64 << 10
+
+var errQuoteTooLarge = errors.New("price response exceeds 64 KiB")
 
 type PriceLoader struct {
 	requireSKU      bool
@@ -98,7 +104,13 @@ func (loader *PriceLoader) fetchPrice(sku, segment string) (int64, error) {
 		return 0, fmt.Errorf("price service returned HTTP %d", response.StatusCode)
 	}
 
-	return decodePrice(response.Body, segment, sku, loader.requireSKU)
+	// The extra byte distinguishes a real EOF at the limit from truncation.
+	body := &io.LimitedReader{R: response.Body, N: maxQuoteBytes + 1}
+	cents, err := decodePrice(body, segment, sku, loader.requireSKU)
+	if body.N == 0 {
+		return 0, errQuoteTooLarge
+	}
+	return cents, err
 }
 
 // Check decoded names before binding. Struct decoding alone lets a later key

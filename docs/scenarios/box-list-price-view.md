@@ -158,3 +158,10 @@ python3 -B labs/nginx-product-cache-lock/verify_refill.py --nginx /path/to/nginx
 Java 单实例需要短时缓存成功报价时，用 Caffeine 按 SKU 和版本共享加载，对每个等待者单独限时。先看[直接修改共享等待结果的反例](../../labs/caffeine-async-caller-timeout/Verify.java)。若源站返回 503，按[HTTP 例程](../../labs/caffeine-async-caller-timeout/HttpQuote.java)让共享加载失败并移除，再在预算内重查原版本。只需合并在途请求的 Go 服务可使用本页 singleflight 方案。
 
 [验证脚本](../../labs/caffeine-async-caller-timeout/verify.sh) · [运行命令与证据](../../labs/caffeine-async-caller-timeout/README.md#http-retry)（2026-12-29，Caffeine 3.3.1、JDK 21）。回环 HTTP 实测短等待超时后另一请求拿到 219 分，新版 503 后重试得到 259 分。未验证跨实例协调与实际报价源。
+
+<a id="quote-size"></a>
+## 列表查一件商品，报价正文过大还要显示价格吗？
+
+上游约定小型单价对象时，用 [Go 回源读取限制](../../labs/go-singleflight-price/price.go) 在共享结果返回前拦截超限响应。错误应标为报价不可用，不得把错误返回的零值参与展示、排序或写入缓存。超时只限制等待时间，不能限制快速返回的字节数。批量报价要单独约定条数与体积。
+
+[回环 HTTP 测试](../../labs/go-singleflight-price/limit_test.go) · [2026-12-30 Go 1.24.2 验证记录](../../labs/go-singleflight-price/README.md#quote-size)。示例上限 64 KiB，实测分块及自动解压超限后重查，未接真实列表服务。

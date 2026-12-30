@@ -4,7 +4,7 @@
 
 热点商品的缓存刚失效时，同一个 API 实例可能同时收到多个查价请求。让它们按商品键共享一次 HTTP 回源，可以减少上游收到的重复请求。Go 的 `singleflight.Group` 负责合并在途调用，`net/http` 负责向价格服务查询。每个调用方可以单独停止等待，共享请求按自己的超时结束。
 
-上游可以回显货号时，优先用[要求回显 SKU 的加载器](#sku-echo)，避免相同档位下串价。
+先约定[单价正文上限](#quote-size)。上游可以回显货号时，优先用[要求回显 SKU 的加载器](#sku-echo)，避免相同档位下串价。
 
 ## 怎么使用
 
@@ -127,3 +127,28 @@ go -C labs/go-singleflight-price vet ./...
 [回环 HTTP 对照](sku_test.go)的七个输入中，修复前六个错误接受零价，转义重复键已有拦截。修复后七个都输出 `rejected then recovered SKU=0012 cents=1050 HTTP=2`。另验严格模式无档报价缺失货号被拒、正确零价通过，原并发合并与取消回归十轮及 vet 通过。异常回包逐例串行，未联调生产鉴权、代理和缓存。
 
 [上游合并实现](https://github.com/golang/sync/blob/v0.19.0/singleflight/singleflight.go) · [盲盒列表报价选型](../../docs/scenarios/box-list-price-view.md#sku-echo)
+
+<a id="quote-size"></a>
+## 单价响应分块传输或解压后过大
+
+在 [fetchPrice](price.go) 收到 HTTP 200 后限制交给 JSON 解码器的字节数。示例约定整个单价正文最多 65536 字节，包括扩展字段与尾部空白。上线前按接口契约调整 maxQuoteBytes。旧实现会接受超出一字节的零价和携带大扩展字段的压缩零价。
+
+使用 [io.LimitedReader](https://pkg.go.dev/io#LimitedReader) 多读一个字节，结合原有的尾部 EOF 检查，避免把截断位置当成结束。无需依赖 Content-Length。[Go 默认传输层](https://github.com/golang/go/blob/go1.24.2/src/net/http/transport.go) 自动解压 gzip 时，这里限制的是解压后的正文。自行协商压缩时须将限制放到解压之后。此值不代表进程内存或网络流量的硬上限。
+
+调用方先判断错误，再使用分值。同键等待者共享本次调用，失败不写价；服务恢复后可按剩余时限重查，持续超限应修正上游，不循环重试。无持久写入需要补偿。
+
+```sh
+go -C labs/go-singleflight-price test -v -run TestQuoteBodyBudget
+go -C labs/go-singleflight-price test -race -count=10 ./...
+go -C labs/go-singleflight-price vet ./...
+```
+
+2026-12-30，macOS 26.5 arm64、Go 1.24.2、x/sync v0.19.0。[回环服务](limit_test.go)固定货号 0012、公开档，分别验证合法零价、分块超限和 gzip 扩展字段。后两组各重新请求一次，返回 1050 分。全模块测试、十轮竞态检测及 vet 通过。
+
+```text
+65536 bytes accepted: 0 cents
+chunked rejected then recovered: 1050 cents, HTTP=2
+gzip rejected then recovered: 1050 cents, HTTP=2
+```
+
+未测多实例、真实代理和超限时的并发等待。返回[列表查价](../../docs/scenarios/box-list-price-view.md#quote-size)。

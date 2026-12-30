@@ -24467,5 +24467,33 @@
       "labs/h2-refund-pending-line/RestorePointer.java",
       "labs/h2-refund-pending-line/VerifyOrphan.java"
     ]
+  },
+  {
+    "question": "列表查价响应过大，分块传输怎么限制？",
+    "index_cues": [
+      "列表查价响应过大"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/limit_test.go"
+    ]
+  },
+  {
+    "question": "报价解压后超限，怎样避免把错误显示为零元？",
+    "index_cues": [
+      "报价解压后超限"
+    ],
+    "scenarios": [
+      "box-list-price-view"
+    ],
+    "evidence": [
+      "labs/go-singleflight-price/README.md",
+      "labs/go-singleflight-price/price.go",
+      "labs/go-singleflight-price/limit_test.go"
+    ]
   }
 ]
