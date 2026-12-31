@@ -9919,3 +9919,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.2、redis-py 5.2.1。两轮共 24 次删除与改量竞争均仅一方成功，删除重试不影响重加，其他商品数量和截止时间不变。WATCH 断线及 Lua 改量回归通过。未验库存解冻、删除回执或集群切换。
 - Skill 格式与链接、77 个场景及 2238 条用例通过。演练旧页面删除与并发改量，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，Redis 测试实例、源码包、编译产物、客户端依赖及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 18:00（北京时间，Mac）· 仓库配额错误标签后的重载恢复
+
+- 原实现抛出三种超出文档范围的异常，可能中断后续重载。[限定配置标签](scenarios/warehouse-quota-reload.md#tag-reload)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/3ffd27a1700a86ff7b6a57d02b091a699b5b27b9) · [命令与输出](../labs/pyyaml-warehouse-quota/README.md#tag-reload)
+- macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3。清单和东仓文件六种坏输入均保留旧快照，冷启动停单，修正后两实例切换到 18/24，原请求保持 12/30。普通与优化模式各 15 项通过。未验真实调度、设备或 etcd。
+- Skill 格式与链接、77 个场景及 2240 条用例通过。演练配额不更新与标签错误，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，临时配置文件、PyYAML 依赖及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
