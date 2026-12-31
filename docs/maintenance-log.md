@@ -9891,3 +9891,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两轮三终端回环联调，B 两次无应答后退避，A、C 仍在线。旧回复和错主题被拒，恢复后回到正常周期。单终端、重启、快照、遗嘱回归通过。未验真实设备或集群容量。
 - Skill 格式与链接、77 个场景及 2230 条用例通过。演练重连集中探活与无响应退避，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，本轮回环实例、源码包、构建目录、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 12:00（北京时间，Mac）· 订单日报双向迁单
+
+- 等额错换能通过日汇总核对，新增[按批准清单核对两天订单归属](scenarios/daily-sales-day-boundary.md#order-moves)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/8e9c0a37c8ff536063528cefbf1b53b560947887) · [命令与输出](../labs/duckdb-parquet-report/README.md#order-moves)
+- macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。两轮真实 Parquet 互换，拒绝等额错换和单侧推进，读事务不见半批，重开整批重放保留两张回执，拒绝部分重放。分区查询、整日替换、零单与单笔迁移回归通过。未验多写者、审批来源或三日联动。
+- Skill 格式与链接、77 个场景及 2232 条用例通过。演练跨日纠错与两日互换，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，Parquet、DuckDB 临时库、驱动及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
