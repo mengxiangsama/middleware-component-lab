@@ -578,3 +578,5 @@
 - 同一发货ZIP并发入库、发货包换批号重复导入，查[压缩包回执和逐票核对](../../../docs/scenarios/shipment-export-filter.md#zip-receipt)。仅行数类型错误查同页清单校验。
 
 - 不同快递公司运单号相同被去重、发货ZIP传错承运商，查[承运商范围内的批次回执](../../../docs/scenarios/shipment-export-filter.md#carrier-receipt)。单一来源可看同页单来源入库。
+
+- 扫码枪探活成功后又断网、终端心跳回复迟到误派工，查[单终端探活超时](../../../docs/scenarios/terminal-disconnect-status.md#periodic)。重启恢复旧值看同页重启探活。

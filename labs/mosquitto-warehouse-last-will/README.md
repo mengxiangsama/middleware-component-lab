@@ -160,3 +160,46 @@ restart retained=online before=unknown old=ignored expired=ignored fresh=online 
 ```
 
 [持久化配置](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/man/mosquitto.conf.5.xml) · [存盘实现](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/src/persist_write.c) · [保留消息测试](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/test/broker/04-retain-check-source-persist.py) · [信号说明](https://raw.githubusercontent.com/eclipse-mosquitto/mosquitto/v2.0.22/man/mosquitto.8.xml)
+
+<a id="periodic"></a>
+## 终端心跳回复迟到误派工，怎么让在线状态按时失效？
+
+**解决什么业务问题？** 扫码枪曾经回复过探活，之后只收请求不回业务应答。即使发布端收到 PUBACK，也不能一直把终端列为可用。
+
+**建议怎么使用？** 复用[重启探活](#restart)的独立请求与回复主题。已有监控服务在同一事件循环内串行处理每台设备的计时、回复和维护指令。只需最后上报状态时可用保留消息，省去持续往返。多连接交接另需核对代次。
+
+在实验目录用 [Probe](probe.py) 初始化单台设备。以下两个函数分别由现有调度器和回复处理器调用，sender 为已连接的 Paho 客户端。先确认订阅成功，再启动计时。
+
+~~~python
+from probe import Probe
+from restart import PING, REPLY
+
+probe = Probe(REPLY, interval=1.0, timeout=0.6)
+
+def tick(sender):
+    token = probe.poll()
+    if token is not None:
+        sender.publish(PING, token, qos=1, retain=False)
+    return probe.state()
+
+def on_reply(message):
+    return probe.accept((message.topic, message.payload, message.qos, message.retain))
+~~~
+
+- 示例按单调时钟每秒最多发一次，终端向 REPLY 原样返回请求号，双方都不保留消息。每次只接受一个匹配回复，处理时距发起须小于 0.6 秒。上次成功的在线状态最多保持到上次发起后 1.6 秒。调度迟到不补跑，派工前重新读取 state()，未知时暂停。生产间隔按网络往返和容许的误判窗口设置。
+- 监控断连或收到可信离线通知后调用 reset()，断连期间停发。维护指令调用 maintenance(True)，撤销未决请求。解除维护调用 maintenance(False)，从未知开始。维护标志仅保存在进程内，进程重启应先恢复维护策略。请求号只关联回复，需另做主题授权。
+- 从仓库根在独立 Python 环境运行，mosquitto 为支持 MQTT 5 的本机可执行文件。脚本只启动临时回环实例。
+
+~~~sh
+python3 -m pip install -r labs/mosquitto-warehouse-last-will/requirements.txt
+python3 -B labs/mosquitto-warehouse-last-will/verify_probe.py "$(command -v mosquitto)"
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、[Mosquitto 2.0.22](https://mosquitto.org/files/source/mosquitto-2.0.22.tar.gz) 本机无 TLS 构建、[Paho MQTT](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html) 2.1.0。[测试](verify_probe.py)两次均实际等待应答窗口过期，随后在下一次探活中再次发送迟到回复，末两行一致：
+
+~~~text
+probe online -> silence=unknown late=ignored retry=online duplicate=ignored
+maintenance pending=cancelled reply=ignored resume=unknown fresh=online reset=unknown
+~~~
+
+维护消息先到，随后同一请求的真实回复被忽略。连接重置分支直接调用 reset()。未测真实扫码枪、网络黑洞、大规模轮询、集群切换或实际派工。

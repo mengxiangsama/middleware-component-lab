@@ -25181,5 +25181,33 @@
       "labs/python-zip-shipment-members/verify_carrier.py",
       "labs/python-zip-shipment-members/verify.py"
     ]
+  },
+  {
+    "question": "扫码枪探活成功后又断网，多久停止派工？",
+    "index_cues": [
+      "扫码枪探活成功后又断网"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/probe.py",
+      "labs/mosquitto-warehouse-last-will/verify_probe.py"
+    ]
+  },
+  {
+    "question": "终端心跳回复迟到误派工，维护时怎么拦住？",
+    "index_cues": [
+      "终端心跳回复迟到误派工"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/probe.py",
+      "labs/mosquitto-warehouse-last-will/verify_probe.py"
+    ]
   }
 ]
