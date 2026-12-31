@@ -588,3 +588,5 @@
 - 运单回调同版本冲突堵队列、隔离的扫码状态与底单冲突，查[同版异值接管](../../../docs/scenarios/shipment-scan-admission.md#callback-conflict)。若无底单则看同页补登记。
 
 - 仓库价库扩容后另一进程读不到新价、退货计价遇到MDB_MAP_RESIZED，查[读进程重新映射](../../../docs/scenarios/catalog-sku-price-publication.md#map-resized)。写入方报 MDB_MAP_FULL 查同页导入扩容。
+
+- 旧页面删除购物车误删重加商品、购物车移除和改数量同时提交，查[按预留身份与版本移除](../../../docs/scenarios/cart-hold-quantity.md#remove-hold)。实际冻结库存时另查同页库存回执。

@@ -149,3 +149,12 @@ sh labs/redis-cart-hold-identity/verify-macos.sh
 ### 购物车改量回包丢失，还能重试吗？
 
 独立 SKU 键的 [WATCH 改量](../../labs/redis-cart-hold-identity/watch_edit.py) 返回 UNKNOWN 时先读当前预留。允许重试时保留原 ID、版本和目标数量，禁止自动跟进新版覆盖别人的修改。需证明下单占用结果时走[库存回执](#stock-receipt)。2026-12-30 Redis 7.4.2、redis-py 5.2.1 [断线与并发对照](../../labs/redis-cart-hold-identity/verify_watch.py)实测提交后断线读回 5 件，旧版重试被拒，期限未延长。见[运行与证据](../../labs/redis-cart-hold-identity/README.md#watch-unknown)。限单机回环客户端注入故障，未验故障转移。
+
+<a id="remove-hold"></a>
+## 旧页面删除购物车误删重加商品
+
+**解决什么业务问题？** 购物车移除和改数量同时提交，或用户删后又加回同款时，迟到的删除请求不应抹掉新操作。
+
+**建议怎么使用？** 只记录限时购物意向时，在删除接口调用 [Redis Lua](../../labs/redis-cart-hold-identity/remove_hold.lua)。同时匹配用户看到的预留 ID 和版本再删除该字段。只改件数用原改量脚本。涉及真实冻结或必须证明哪次操作成功时，参考[库存与回执](#stock-receipt)，另行实现库存释放事务。
+
+同版先成功者生效。回包丢失后只用原参数重试，发现已改量或重加时刷新页面，由用户重新确认。[竞争测试](../../labs/redis-cart-hold-identity/verify_watch.py) · [运行与证据](../../labs/redis-cart-hold-identity/README.md#remove-hold)。2026-12-31，Redis 7.4.2 单机两连接验证，未验真实库存释放或集群切换。

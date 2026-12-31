@@ -25323,5 +25323,33 @@
       "labs/lmdb-warehouse-price-generation/publish.h",
       "labs/lmdb-warehouse-price-generation/verify_resize.c"
     ]
+  },
+  {
+    "question": "旧页面删除购物车误删重加商品，怎样保护新预留？",
+    "index_cues": [
+      "旧页面删除购物车误删重加商品"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/remove_hold.lua",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
+  },
+  {
+    "question": "购物车移除和改数量同时提交，应该以哪次为准？",
+    "index_cues": [
+      "购物车移除和改数量同时提交"
+    ],
+    "scenarios": [
+      "cart-hold-quantity"
+    ],
+    "evidence": [
+      "labs/redis-cart-hold-identity/README.md",
+      "labs/redis-cart-hold-identity/remove_hold.lua",
+      "labs/redis-cart-hold-identity/verify_watch.py"
+    ]
   }
 ]

@@ -149,6 +149,66 @@ def exercise(a, b):
     print("PASS same SKU conflicts and stale replays rejected; replacing a hold kept its new quantity/deadline")
 
 
+def removal(a, b):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    basket = "lab:cart:9:remove"
+    remove = a.register_script(Path(__file__).with_name("remove_hold.lua").read_text())
+    update = b.register_script(Path(__file__).with_name("update_hold.lua").read_text())
+
+    def put(sku, value):
+        b.hset(basket, sku, value)
+        assert b.execute_command("HPEXPIRE", basket, 60000, "FIELDS", 1, sku) == [1]
+        return expiry(sku)
+
+    def expiry(sku):
+        return b.execute_command("HPEXPIRETIME", basket, "FIELDS", 1, sku)[0]
+
+    def drop():
+        return remove(keys=[basket], args=["A", "R", 1])
+
+    def edit():
+        return update(keys=[basket], args=["A", "R", 5, 1])
+
+    other = put("B", "S|9|2")
+    b.hset(basket, "A", "R|1|1")
+    assert drop() == "NO_DEADLINE"
+    for bad in ("R|1", "R|0|1", "R|1|01"):
+        deadline = put("A", bad)
+        assert drop() == "BAD_VALUE" and b.hget(basket, "A") == bad and expiry("A") == deadline
+    deadline = put("A", "R|1|1")
+    assert remove(keys=[basket], args=["A", "R", "01"]) == "INVALID"
+    assert edit() == "UPDATED" and drop() == "VERSION_CONFLICT"
+    assert b.hget(basket, "A") == "R|5|2" and expiry("A") == deadline
+    put("A", "R|1|1")
+    assert drop() == "REMOVED" and edit() == "MISSING" and drop() == "MISSING"
+    deadline = put("A", "NEW|1|1")
+    assert drop() == "STALE"
+    assert b.hget(basket, "A") == "NEW|1|1" and expiry("A") == deadline
+    print("remove: edit wins -> VERSION_CONFLICT, retry -> MISSING, re-add -> STALE")
+
+    gate = Barrier(2, timeout=4)
+
+    def race(action):
+        gate.wait()
+        return action()
+
+    with ThreadPoolExecutor(2) as workers:
+        for _ in range(12):
+            deadline = put("A", "R|1|1")  # reset isolated fixture between completed races
+            left = workers.submit(race, drop)
+            right = workers.submit(race, edit)
+            result = left.result(), right.result()
+            if result == ("REMOVED", "MISSING"):
+                assert b.hget(basket, "A") is None
+            else:
+                assert result == ("VERSION_CONFLICT", "UPDATED")
+                assert b.hget(basket, "A") == "R|5|2" and expiry("A") == deadline
+    assert b.hget(basket, "B") == "S|9|2" and expiry("B") == other
+    print("12 remove/edit races: one winner each, sibling value and deadline unchanged")
+
+
 def main(binary):
     with (tempfile.TemporaryDirectory(prefix="redis-watch-cart-") as work,
           closing(socket.socket()) as sock):
@@ -176,8 +236,10 @@ def main(binary):
                     if server["process_id"] != proc.pid or server["redis_version"] not in {"7.4.2", "7.4.12"}:
                         raise RuntimeError("unexpected Redis process or version")
                     print(f"Redis {server['redis_version']} redis-py {redis.__version__}")
+                    print('isolated server pid', proc.pid, 'port', port)
                     exercise(a, b)
                     reply_loss(config, b)
+                    removal(a, b)
             except BaseException:
                 log.seek(0)
                 print(log.read()[-2500:], file=sys.stderr)

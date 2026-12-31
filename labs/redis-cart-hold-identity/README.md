@@ -149,3 +149,34 @@ race: CONFLICT, observed R|7|2, replay STALE, deadline unchanged
 ```
 
 测试客户端在发送事务前，或另一连接确认提交后且本端读取回包前，主动断开套接字并注入连接异常。竞争组由另一客户端先改到 7 件。Redis 执行、读回和绝对期限核对均为实测，未模拟公网丢包、主从切换或库存扣减。参见 [Redis 事务](https://redis.io/docs/latest/develop/using-commands/transactions/) 与 [redis-py 5.2.1 实现](https://github.com/redis/redis-py/blob/v5.2.1/redis/client.py)。
+
+<a id="remove-hold"></a>
+## 旧页面移除商品时，怎样保护另一台设备的新操作？
+
+**解决什么业务问题？** 直接 HDEL 会删掉当前商品，即使另一端已改量或重加。只比预留 ID 会漏掉改量，只比版本会漏掉重加后又从第一版开始的情况。
+
+**建议怎么使用？** 对带字段期限、值为 ID|数量|版本 的购物意向 Hash，在删除接口按已认证用户确定购物车键。新预留 ID 不得复用，同一预留每次改量必须推进版本。正常改量用 [update_hold.lua](update_hold.lua)，移除单独调用 [remove_hold.lua](remove_hold.lua)，不把数量零解释成删除。
+
+~~~python
+from pathlib import Path
+remove = client.register_script(Path("labs/redis-cart-hold-identity/remove_hold.lua").read_text())
+result = remove(keys=[basket], args=[sku, seen_hold_id, seen_revision])
+~~~
+
+版本必须先验证为正整数，拒绝布尔值。脚本在 Redis 内核对字段内容和截止时间再 HDEL。REMOVED 表示删除成功，MISSING 只说明已不存在，不能证明谁删除。超时后读取当前状态，必要时原参数重试。遇到 VERSION_CONFLICT 或 STALE 时停止，不能自动换新版本重删。INVALID 检查请求，BAD_VALUE 或 NO_DEADLINE 保留原记录供排查。删除最后一个字段会连同空 Hash 消失。
+
+在独立 Python 环境准备 [Redis 7.4.2](https://github.com/redis/redis/tree/7.4.2) 的 redis-server，从仓库根运行。脚本自动启动回环随机端口实例并清理。
+
+~~~sh
+python3 -m pip install redis==5.2.1
+python3 -B labs/redis-cart-hold-identity/verify_watch.py /path/to/redis-server
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.2、redis-py 5.2.1，两轮[实测](verify_watch.py)末两行相同。
+
+~~~text
+remove: edit wins -> VERSION_CONFLICT, retry -> MISSING, re-add -> STALE
+12 remove/edit races: one winner each, sibling value and deadline unchanged
+~~~
+
+先分别固定两种提交顺序。改量先到保留 5 件和原期限，移除先到则改量不能复活。重加为 NEW|1|1，旧 R 的第一版删除被拒。再用两条连接并发执行，每轮 12 次，逐次核对胜者和字段状态，最后确认 B 仍为 9 件且绝对截止不变。另测无期限、坏值和畸形版本。未验删除回执、主从切换或库存解冻。参考 [HDEL](https://redis.io/docs/latest/commands/hdel/) 与 [字段绝对期限](https://redis.io/docs/latest/commands/hpexpiretime/)。
