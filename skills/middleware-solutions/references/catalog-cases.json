@@ -25209,5 +25209,35 @@
       "labs/mosquitto-warehouse-last-will/probe.py",
       "labs/mosquitto-warehouse-last-will/verify_probe.py"
     ]
+  },
+  {
+    "question": "大屏重连扫码枪同时探活，如何分批发送？",
+    "index_cues": [
+      "大屏重连扫码枪同时探活"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/fleet.py",
+      "labs/mosquitto-warehouse-last-will/verify_fleet.py",
+      "labs/mosquitto-warehouse-last-will/probe.py"
+    ]
+  },
+  {
+    "question": "掉线终端反复探活拖慢正常设备，如何退避？",
+    "index_cues": [
+      "掉线终端反复探活拖慢正常设备"
+    ],
+    "scenarios": [
+      "terminal-disconnect-status"
+    ],
+    "evidence": [
+      "labs/mosquitto-warehouse-last-will/README.md",
+      "labs/mosquitto-warehouse-last-will/fleet.py",
+      "labs/mosquitto-warehouse-last-will/verify_fleet.py",
+      "labs/mosquitto-warehouse-last-will/probe.py"
+    ]
   }
 ]

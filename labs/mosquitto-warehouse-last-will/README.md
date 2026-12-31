@@ -203,3 +203,43 @@ maintenance pending=cancelled reply=ignored resume=unknown fresh=online reset=un
 ~~~
 
 维护消息先到，随后同一请求的真实回复被忽略。连接重置分支直接调用 reset()。未测真实扫码枪、网络黑洞、大规模轮询、集群切换或实际派工。
+
+<a id="fleet"></a>
+## 掉线终端反复探活拖慢正常设备，怎么控制发送频率？
+
+**解决什么业务问题？** 三台扫码枪都到期，B 连续不应答。A、C 要继续刷新，B 保持未知，直到有效回复。迟到的旧请求号或错发到其他终端主题的回复不能恢复在线。
+
+**建议怎么使用？** 在单个监控事件循环复用 [Fleet](fleet.py)，每个可信终端根主题对应一个 [Probe](probe.py)。先订阅回复并恢复维护标记，再开始轮询。沿用[单终端](#periodic)的非保留请求与回复契约。在实验目录导入，sender 为已连接的 Paho 客户端：
+
+~~~python
+from fleet import Fleet
+
+roots = ["warehouse/terminals/" + key for key in "ABC"]
+fleet = Fleet(roots, batch=1, gap=0.08, interval=0.8, timeout=0.55, max_interval=2.4)
+
+def tick(sender):
+    for topic, token in fleet.poll():
+        sender.publish(topic, token, qos=1, retain=False)
+
+def on_reply(msg):
+    return fleet.accept((msg.topic, msg.payload, msg.qos, msg.retain))
+~~~
+
+- 串行处理 tick 与回复。每批最多发一条，两批选择时间至少相距 80 毫秒。额度用完后下批从下一台开始，跳过维护和未到期设备。限制的是调度请求数，不限制 MQTT 重传或实际网络吞吐。每次最多扫描整份设备清单。
+- 以发起时刻为基准，超时后间隔翻倍，最大 2.4 秒。及时回答后恢复 0.8 秒。队列等待不会延长在线证据。正常时所有设备一轮的批次数乘以批间隔应小于正常周期，并留出处理和网络余量。容量不足会使健康设备显示未知，不能靠延长旧回复有效期掩盖。
+- 发布失败时不立即循环重发，按未收到回复处理。监控断连后暂停发送并调用 fleet.reset()。按根主题调用 fleet.devices[root].maintenance(True) 或 state()。恢复订阅后重新确认，不能凭保留上线消息派工。
+
+按[周期探活](#periodic)准备依赖，在仓库根执行：
+
+~~~sh
+python3 -B labs/mosquitto-warehouse-last-will/verify_fleet.py "$(command -v mosquitto)"
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22 本机无 TLS 构建、[Paho MQTT](https://eclipse.dev/paho/files/paho.mqtt.python/html/client.html) 2.1.0。[三终端脚本](verify_fleet.py)两轮末尾均为：
+
+~~~text
+MQTT scanners=3 batch=1 gap>=79ms A+C online while B silent
+B retry>=1.59s then>=2.39s stale+wrong-topic rejected recovered<1.6s reset=unknown,unknown,maintenance
+~~~
+
+真实回环消息，测试进程控制三组收发客户端。在 B 第三次探活时检查 A、C 在线。输出是调度间隔断言的界限。重置直接调用 reset，未模拟网络黑洞，未验多监控实例协调、真实终端、集群或大规模负载。

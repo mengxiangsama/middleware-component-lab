@@ -67,6 +67,15 @@ python3 labs/mosquitto-warehouse-last-will/snapshot.py "$(command -v mosquitto)"
 
 **解决什么业务问题？** 一次回复只能证明当时能应答。终端程序卡住时 MQTT 连接可能还在，下一次探活超时后应暂停派工。维护期间的旧回复不能重新启用设备。
 
-**建议怎么使用？** 设备能双向通信、需要持续确认时，在监控端给每台终端维护一个[探活状态](../../labs/mosquitto-warehouse-last-will/probe.py)。由事件循环定期检查，超时显示未知，只在当前请求及时收到匹配回复时恢复在线。维护优先于回复，解除后重新确认。只需异常断开告警时沿用遗嘱，重启后只查一次可选[单次探活](#restart)。
+**建议怎么使用？** 设备能双向通信、需要持续确认时，在监控端给每台终端维护一个[探活状态](../../labs/mosquitto-warehouse-last-will/probe.py)。由事件循环定期检查，超时显示未知，只在当前请求及时收到匹配回复时恢复在线。维护优先于回复，解除后重新确认。多个终端同时到期时可[分批探活](#fleet)。只需异常断开告警时沿用遗嘱，重启后只查一次可选[单次探活](#restart)。
 
 [命令与证据](../../labs/mosquitto-warehouse-last-will/README.md#periodic) · [回环联调](../../labs/mosquitto-warehouse-last-will/verify_probe.py)。2026-12-31 本机 Mosquitto 2.0.22、Paho MQTT 2.1.0 实测连接仍在但不应答、迟到和维护竞争。没有实测物理断网或派工系统。
+
+<a id="fleet"></a>
+## 大屏重连扫码枪同时探活，怎样避免无应答终端占满发送额度？
+
+**解决什么业务问题？** 监控重新订阅后，所有终端都需要确认。一台持续不答时，仍要让其他设备及时刷新，避免向整批设备同时发请求。
+
+**建议怎么使用？** 单监控实例、设备清单固定时，让 [Fleet](../../labs/mosquitto-warehouse-last-will/fleet.py) 轮流选择到期设备，限制每批数量与批次间隔。每台设备的[探活状态](../../labs/mosquitto-warehouse-last-will/probe.py)独立计算超时和退避，恢复后回到正常周期。代价是失联终端恢复后可能要多等一段时间才能确认。设备少且重连瞬时流量可接受时，沿用[单台定期复查](#periodic)。
+
+[配置、运行与证据](../../labs/mosquitto-warehouse-last-will/README.md#fleet) · [三终端测试](../../labs/mosquitto-warehouse-last-will/verify_fleet.py)。2026-12-31，Mosquitto 2.0.22、Paho MQTT 2.1.0 本机回环实测，未做生产容量评估。
