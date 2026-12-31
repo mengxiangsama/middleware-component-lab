@@ -9912,3 +9912,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。两轮双进程实测 MDB_MAP_RESIZED，拒绝旧版和分值偏差，批准版通过。快照、发布竞争、回档、映射满回归通过。未验多线程排空、上游审批或真实退款。
 - Skill 格式与链接、77 个场景及 2236 条用例通过。演练价库扩容与退货计价错误，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，LMDB 临时库、编译产物、上游源码检出和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 17:00（北京时间，Mac）· 防止旧页面删除新加购
+
+- 改量脚本不处理删除，直接 HDEL 会误删已替换的预留。[按身份和版本移除](scenarios/cart-hold-quantity.md#remove-hold)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/b8b8fc25a5e55179ac468cd330db60ed3e5700c2) · [命令与输出](../labs/redis-cart-hold-identity/README.md#remove-hold)
+- macOS 26.5 arm64、CPython 3.13.7、Redis 7.4.2、redis-py 5.2.1。两轮共 24 次删除与改量竞争均仅一方成功，删除重试不影响重加，其他商品数量和截止时间不变。WATCH 断线及 Lua 改量回归通过。未验库存解冻、删除回执或集群切换。
+- Skill 格式与链接、77 个场景及 2238 条用例通过。演练旧页面删除与并发改量，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，Redis 测试实例、源码包、编译产物、客户端依赖及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
