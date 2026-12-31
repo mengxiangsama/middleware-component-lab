@@ -25267,5 +25267,33 @@
       "labs/duckdb-parquet-report/snapshot.py",
       "labs/duckdb-parquet-report/verify_moves.py"
     ]
+  },
+  {
+    "question": "运单回调同版本冲突堵队列，如何让下一票先签收？",
+    "index_cues": [
+      "运单回调同版本冲突堵队列"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py"
+    ]
+  },
+  {
+    "question": "隔离的扫码状态与底单冲突，重投怎么防止重复登记？",
+    "index_cues": [
+      "隔离的扫码状态与底单冲突"
+    ],
+    "scenarios": [
+      "shipment-scan-admission"
+    ],
+    "evidence": [
+      "labs/sqlite-shipment-upsert-preserve-parcels/README.md",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
+      "labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py"
+    ]
   }
 ]

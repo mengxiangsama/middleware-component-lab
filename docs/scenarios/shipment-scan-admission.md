@@ -85,3 +85,12 @@
 **建议怎么使用？** 允许不同运单独立推进且有人接管待处理记录时，先在 SQLite 持久保存未登记单的原文，再确认 JetStream。运单补登记后恢复隔离快照，复用[版本比较](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)。写库失败继续留在消息端。要求全局严格顺序时应暂停并修复前单。报文格式错误另查[坏消息隔离](#scan-quarantine)。
 
 [接入与核对](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-handoff) · [消费及人工恢复入口](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py)。2026-12-30，NATS Server 2.11.8 和 SQLite 3.50.4 单机实测，未接生产复核系统。
+
+<a id="callback-conflict"></a>
+## 运单回调同版本冲突堵队列
+
+**解决什么业务问题？** 已签收的运单收到同版“已扫码”，无限重投会占住唯一待确认额度，直接覆盖会让状态倒退。
+
+**建议怎么使用？** 允许各票独立推进且有复核人员时，在 [JetStream 消费入口](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py) 调用 [SQLite 版本判断](../../labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py)，将冲突双方和原文一起持久化再确认。隔离的扫码状态与底单冲突时保留原状态，人工重试仍冲突就保持待办。必须严格按全流顺序处理时暂停消费并核实来源。没有底单看[补登记](#callback-handoff)。
+
+[依赖、命令和证据](../../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-conflict)。2026-12-31，NATS Server 2.11.8 与 SQLite 3.50.4 单机联调，覆盖隔离写失败、漏确认重投与后续签收。未验人工裁决系统。

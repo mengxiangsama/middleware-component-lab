@@ -136,3 +136,36 @@ manual retry twice: 000022 scanned v2, resolved=1, units=7
 ```
 
 第一行验证库忙时未确认。第二行验证故意省略 ACK 后真实重投，000022 仍是已登记的 v1，000021 已签收。第三行验证恢复两次只留一条已结记录，原两包共 7 件。另验隔离序号异文拒绝。未验证人工授权、跨流迁移、多人操作或集群切换。参考 [JetStream 待确认额度与重投](https://docs.nats.io/nats-concepts/jetstream/consumers)及 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)。
+
+<a id="callback-conflict"></a>
+## 同版异值回调如何让后续运单继续签收？
+
+**解决什么业务问题？** 000021 已签收 v3，又收到已扫码 v3。消费者只有一个待确认名额，如何保留争议且让 000022 继续处理？
+
+**建议怎么使用？** 允许不同运单独立处理时，复用[隔离表及单流约束](#callback-handoff)。仅接收来源和字段已校验的全量快照。无需继续处理后续单时，可直接暂停核查，省去本地待办管理。
+
+1. 拉取后调用 [consume](verify_handoff.py)。handle 用 BEGIN IMMEDIATE 串行检查。在同一事务中，[apply_locked](verify_callback.py) 按单号、版本和双方状态去重复核记录，handle 按流序号保存原文。任一写失败均不确认，修复后等重投。
+2. 提交后才 ACK。漏确认重投命中同序号同原文时只确认接管。换序号重发可能另建待办。流重建必须隔离数据库。
+3. 在本地测试库用下列查询分别核对冲突、未结项和当前状态。人工调用 handle(db, seq) 仍返回 review 时不结项。向权威来源核实后通过更高版本更正，再核对旧待办。不要靠重发异值覆盖签收。需监控未结项积压并限制原文访问。
+
+~~~sql
+SELECT tracking, rev, stored, received FROM review;
+SELECT seq FROM held WHERE resolution IS NULL;
+SELECT tracking, rev, status FROM shipment ORDER BY tracking;
+~~~
+
+准备 [NATS Server 2.11.8](https://github.com/nats-io/nats-server/releases/tag/v2.11.8) 放入独立环境 PATH，从仓库根运行。脚本在临时库内断言后清理，只监听回环随机端口。
+
+~~~sh
+python3 -m pip install nats-py==2.13.1
+python3 -B labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py nats-server
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1，两次末尾输出一致。
+
+~~~text
+hold failed: review=0 pending=1 ack_pending=1
+conflict x3: review=1 open=1 both delivered v3 units=7 ack_pending=0
+~~~
+
+第一次用触发器拒绝隔离写入，复核表也回滚。第二次提交后故意省略 ACK，第三次确认后下一票完成。原两包 7 件不变，冲突待办仍开放。未模拟磁盘损坏、真实承运商、集群故障或人工审批。参考 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)和 [JetStream 消费者](https://docs.nats.io/nats-concepts/jetstream/consumers)。

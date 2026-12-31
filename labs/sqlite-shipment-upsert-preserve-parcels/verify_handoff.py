@@ -1,4 +1,4 @@
-"""Hand unknown shipments to a SQLite inbox before acknowledging JetStream."""
+"""Hand unknown shipments and conflicting snapshots to a SQLite inbox before acknowledging JetStream."""
 import asyncio
 from contextlib import closing
 import json
@@ -39,9 +39,10 @@ def handle(db, seq, body=None):
 
         doc = json.loads(body)
         result = apply_locked(con, doc["tracking"], doc["rev"], doc["status"])
+        if result in ("unknown", "review") and prior is None:
+            con.execute("INSERT INTO held(seq, body) VALUES (?, ?)", (seq, body))
+            return "held"
         if result == "unknown":
-            if prior is None:
-                con.execute("INSERT INTO held(seq, body) VALUES (?, ?)", (seq, body))
             return "held"
         if prior is not None and result in ("updated", "replay", "stale"):
             con.execute("UPDATE held SET resolution=? WHERE seq=?", (result, seq))
@@ -118,6 +119,42 @@ async def exercise(root, port):
             assert con.execute("SELECT rev,status FROM shipment WHERE id=502").fetchone() == (2, "scanned")
         assert outcome(db)[1:] == ([(101, 2), (102, 5)], 7, [])
         print("manual retry twice: 000022 scanned v2, resolved=1, units=7")
+
+        conflict = b'{"tracking":"000021","rev":3,"status":"scanned"}'
+        next_order = b'{"tracking":"000022","rev":3,"status":"delivered"}'
+        disputed = (await js.publish(SUBJECT, conflict, stream=STREAM)).seq
+        await js.publish(SUBJECT, next_order, stream=STREAM)
+        with closing(connect(db)) as con:
+            con.execute("""CREATE TRIGGER reject_hold BEFORE INSERT ON held
+                           BEGIN SELECT RAISE(ABORT, 'hold failed'); END""")
+            try:
+                await consume(db, await receive(conflict, 1))
+            except sqlite3.IntegrityError as exc:
+                assert str(exc) == "hold failed"
+            else:
+                raise AssertionError("incomplete handoff")
+            assert con.execute("SELECT * FROM review").fetchall() == []
+            assert con.execute("SELECT seq FROM held WHERE resolution IS NULL").fetchall() == []
+            con.execute("DROP TRIGGER reject_hold")
+        info = await sub.consumer_info()
+        assert (info.num_pending, info.num_ack_pending) == (1, 1)
+        print("hold failed: review=0 pending=1 ack_pending=1")
+
+        assert await consume(db, await receive(conflict, 2), omit_ack=True) == "held"
+        assert await consume(db, await receive(conflict, 3)) == "held"
+        assert await consume(db, await receive(next_order, 1)) == "updated"
+        info = await sub.consumer_info()
+        assert (info.num_pending, info.num_ack_pending) == (0, 0)
+        assert handle(db, disputed) == "review"
+        with closing(connect(db)) as con:
+            assert con.execute("SELECT * FROM review").fetchall() == [
+                ("000021", 3, "delivered", "scanned")]
+            assert con.execute("SELECT * FROM held WHERE resolution IS NULL").fetchall() == [
+                (disputed, conflict, None)]
+            assert con.execute("SELECT tracking, rev, status FROM shipment ORDER BY id").fetchall() == [
+                ("000021", 3, "delivered"), ("000022", 3, "delivered")]
+        assert outcome(db)[1:] == ([(101, 2), (102, 5)], 7, [])
+        print("conflict x3: review=1 open=1 both delivered v3 units=7 ack_pending=0")
     finally:
         await nc.close()
 

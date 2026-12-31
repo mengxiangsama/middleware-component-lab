@@ -584,3 +584,5 @@
 - 大屏重连扫码枪同时探活、掉线终端反复探活拖慢正常设备，查[分批调度与退避](../../../docs/scenarios/terminal-disconnect-status.md#fleet)。只查单台设备应答过期看同页周期探活。
 
 - 多笔订单跨日纠错、两天订单互换归属日期，查[双向迁单](../../../docs/scenarios/daily-sales-day-boundary.md#order-moves)。区分订单归属与收付款发生时间。
+
+- 运单回调同版本冲突堵队列、隔离的扫码状态与底单冲突，查[同版异值接管](../../../docs/scenarios/shipment-scan-admission.md#callback-conflict)。若无底单则看同页补登记。
