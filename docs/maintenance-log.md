@@ -9877,3 +9877,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。两轮四连接并发，两家同号各入库一次且各重放一次。错投拒收、跨批重票回滚、跨承运商引用回执失败。原单来源、归档、清单回归通过，另验优化模式。未验真实鉴权或同一承运商循环用号。
 - Skill 格式与链接、77 个场景及 2226 条用例通过。演练跨公司同号和错投，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，ZIP、SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 11:00（北京时间，Mac）· 终端停止应答后暂停派工
+
+- 一次成功不能证明终端一直可用。[周期探活与维护优先](scenarios/terminal-disconnect-status.md#periodic)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/005fe267242afcdcf46b515bb78b915f9132965c) · [命令与输出](../labs/mosquitto-warehouse-last-will/README.md#periodic)
+- macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两轮回环实测超时转未知、过期和重复回复拒绝、维护后重新确认。重启、保留快照及遗嘱回归通过。未接真实设备或派工系统。
+- Skill 格式与链接、77 个场景及 2228 条用例通过。演练探活后失联和回复迟到，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，本轮回环实例、源码包、构建目录、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
