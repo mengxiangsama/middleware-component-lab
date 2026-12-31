@@ -9870,3 +9870,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。两轮双连接只收一次，调序重传成功，互换件数拒收，跨批重票整批回滚，更正后共三票八件。原归档和清单回归通过，另验优化模式。未验多来源和跨机并发。
 - Skill 格式与链接、77 个场景及 2224 条用例通过。演练并发入库与换批重票，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，ZIP、SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 08:00（北京时间，Mac）· 两家承运商同号发货包分别入库
+
+- 单来源唯一键误拒另一家同号运单。[清单与任务核对、回执和运单按承运商隔离](scenarios/shipment-export-filter.md#carrier-receipt)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/1fc3db0db72ad559aa2bb9a233128e986f4aa212) · [命令与输出](../labs/python-zip-shipment-members/README.md#carrier-receipt)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。两轮四连接并发，两家同号各入库一次且各重放一次。错投拒收、跨批重票回滚、跨承运商引用回执失败。原单来源、归档、清单回归通过，另验优化模式。未验真实鉴权或同一承运商循环用号。
+- Skill 格式与链接、77 个场景及 2226 条用例通过。演练跨公司同号和错投，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，ZIP、SQLite 文件及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
