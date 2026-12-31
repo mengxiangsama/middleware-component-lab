@@ -25351,5 +25351,33 @@
       "labs/redis-cart-hold-identity/remove_hold.lua",
       "labs/redis-cart-hold-identity/verify_watch.py"
     ]
+  },
+  {
+    "question": "拣货配额改对后仍不更新，怎么恢复接单？",
+    "index_cues": [
+      "拣货配额改对后仍不更新"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_release.py"
+    ]
+  },
+  {
+    "question": "仓库配额重载遇到错误类型标签，怎样保留上次有效配额？",
+    "index_cues": [
+      "仓库配额重载遇到错误类型标签"
+    ],
+    "scenarios": [
+      "warehouse-quota-reload"
+    ],
+    "evidence": [
+      "labs/pyyaml-warehouse-quota/README.md",
+      "labs/pyyaml-warehouse-quota/quota.py",
+      "labs/pyyaml-warehouse-quota/test_release.py"
+    ]
   }
 ]

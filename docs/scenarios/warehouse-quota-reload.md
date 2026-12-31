@@ -174,3 +174,12 @@ sh labs/pyyaml-warehouse-quota/verify-macos.sh
 若仓区使用 JSON 布尔开关，在发布前对原文运行 [Python 与 jq 预检](../../labs/jq-warehouse-scan-overrides/guard.py)。仅用 jq 的字段存在性判断能保留显式 false，但会把拼错的开关当作缺省。重要仓区要求显式配置，允许继承的仓区才能使用默认值。失败整批拒绝，修复后重算。
 
 [复现误开启](../../labs/jq-warehouse-scan-overrides/verify_guard.py) · [命令、清单约束及证据](../../labs/jq-warehouse-scan-overrides/README.md#guard)。2026-12-29，jq-1.7.1-apple 与 Python 3.13.7，10 种坏输入无候选输出。只验布尔开关渲染，数值配额仍按上文的上限和整版切换规则处理。
+
+<a id="tag-reload"></a>
+## 拣货配额改对后仍不更新
+
+**解决什么业务问题？** 仓库配额重载遇到错误类型标签时，解析可能抛出调用方未处理的异常，后续更正就没有机会生效。先检查重载任务是否还在运行。
+
+**建议怎么使用？** 使用 PyYAML 文件发布时，在[配额解析器](../../labs/pyyaml-warehouse-quota/quota.py)调用类型构造器前限制标签。在[重载入口](../../labs/pyyaml-warehouse-quota/release.py)按次处理失败，保留当前快照，冷启动缺有效配置则停单。恢复完整文件和[清单](#yaml-file-release)后重载。若问题是并发发布先后顺序，改查[批准版本](#concurrent-publishers)。
+
+[实测用例](../../labs/pyyaml-warehouse-quota/test_release.py) · [运行命令和结果](../../labs/pyyaml-warehouse-quota/README.md#tag-reload)。2026-12-31，PyYAML 6.0.3 本机实测清单和配额文件六种错误组合，未接实际调度器。

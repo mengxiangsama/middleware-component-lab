@@ -16,6 +16,18 @@ class StrictConfigLoader(yaml.SafeLoader):
             raise ConstructorError(None, None, "aliases not allowed", event.start_mark)
         return super().compose_node(parent, index)
 
+    def construct_object(self, node, deep=False):
+        # Restrict tags before dispatch: some built-in constructors assume
+        # the scalar already matched their implicit resolver's grammar.
+        if node.tag == "tag:yaml.org,2002:bool":
+            # Keep existing key/quantity diagnostics for ordinary booleans.
+            if self.construct_scalar(node).lower() not in self.bool_values:
+                raise ConstructorError(None, None, "invalid boolean", node.start_mark)
+        elif node.tag not in {"tag:yaml.org,2002:map", "tag:yaml.org,2002:str",
+                              "tag:yaml.org,2002:int"}:
+            raise ConstructorError(None, None, "unsupported config tag", node.start_mark)
+        return super().construct_object(node, deep=deep)
+
     def construct_scalar(self, node):
         # SafeConstructor may extract just the "=" entry from a tagged mapping.
         if not isinstance(node, yaml.ScalarNode):

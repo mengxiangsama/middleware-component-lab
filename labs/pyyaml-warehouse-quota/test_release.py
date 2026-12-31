@@ -39,6 +39,37 @@ class ReleaseTest(unittest.TestCase):
             for name in ("east.yaml", "west.yaml", "release.yaml"):
                 (Path(tmp) / name).replace(self.root / name)
 
+    def test_reload_continues_after_malformed_scalar_tags(self):
+        cold = Quotas(self.root)
+        rejected = 0
+        for bad in ("!!bool 9", "!!timestamp bad", '!!float ""'):
+            for location in ("revision", "east"):
+                contents = files(bad if location == "east" else 18, 24)
+                hashes = {name: sha256(data).hexdigest() for name, data in contents.items()}
+                for name, data in contents.items():
+                    (self.root / f"{name}.yaml").write_bytes(data)
+                revision = bad if location == "revision" else "2"
+                header = f"revision: {revision}\n" + yaml.safe_dump({"sha256": hashes})
+                (self.root / "release.yaml").write_text(header, encoding="utf-8")
+                for store in (self.store, cold):
+                    with self.assertRaises(yaml.YAMLError):
+                        store.reload()
+                rejected += 1
+                self.assertIs(self.store.snapshot(), self.old)
+                self.assertEqual(picks(self.store.snapshot()), (12, 30))
+                with self.assertRaises(RuntimeError):
+                    cold.snapshot()
+
+        self.copy_bundle(2, files("!!int 18", 24))
+        for store in (self.store, cold):
+            plan = store.reload()
+            self.assertEqual(picks(plan), (18, 24))
+            self.assertIs(store.reload(), plan)
+        self.assertEqual(picks(self.old), (12, 30))
+        self.assertEqual(rejected, 6)
+        print("tags: rejected=6 retained=12/30 cold=blocked")
+        print("repaired v2=18/24 replay=same in-flight=12/30")
+
     def test_partial_delivery_and_recovery(self):
         staged = self.root / "staged"
         staged.mkdir()

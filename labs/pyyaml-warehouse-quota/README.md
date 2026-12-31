@@ -450,7 +450,7 @@ warehouses: {east: !!int {=: 12, other: 2}, west: 1}
 warehouses: {!!str {=: east, other: west}: 12, west: 1}
 ```
 
-[StrictConfigLoader](quota.py) 在构造标量前要求 ScalarNode。保留合法的显式标量标签，拒绝映射冒充单值，包括重复等号。调用方捕获 yaml.YAMLError、ValueError 和文件读取错误，停止本次切换，不在异常分支写默认值。修正为 `warehouses: {east: 9, west: 1}` 后重新加载。
+[StrictConfigLoader](quota.py) 在构造标量前要求 ScalarNode。允许配置所需的显式字符串和十进制整数标签，拒绝映射冒充单值，包括重复等号。调用方捕获 yaml.YAMLError、ValueError 和文件读取错误，停止本次切换，不在异常分支写默认值。修正为 `warehouses: {east: 9, west: 1}` 后重新加载。
 
 从仓库根目录在独立虚拟环境运行[文件测试](test_quota.py)和发布回归。
 
@@ -466,3 +466,29 @@ tagged mappings rejected=3; retained=2/1; corrected=9/1
 ```
 
 [节点示例](https://pyyaml.org/wiki/PyYAMLDocumentation) · [6.0.3 标量构造](https://raw.githubusercontent.com/yaml/pyyaml/6.0.3/lib/yaml/constructor.py) · [节点组成](https://raw.githubusercontent.com/yaml/pyyaml/6.0.3/lib/yaml/composer.py)
+
+<a id="tag-reload"></a>
+## 错误标签导致配额重载中断，如何继续接收修正？
+
+**解决什么业务问题？** 原解析器读取东仓配额时，分别把 `!!bool 9`、`!!timestamp bad`、`!!float ""` 交给 PyYAML 6.0.3 内置构造器，实测抛出 KeyError、AttributeError、IndexError。只捕获预期配置错误的循环会中断。即使文件摘要匹配也有这个问题。
+
+**建议怎么使用？** 仅处理本例仓库配置时，用 [StrictConfigLoader](quota.py) 限定映射、字符串和十进制整数。布尔值先校验拼写，再由业务校验拒绝布尔仓名或额度。时间、浮点等无关类型直接拒绝。只修改专用加载器。其他业务若需要日期或浮点数，应按各自格式校验。
+
+在每次文件通知或定期复查时调用 [Quotas.reload](release.py)。在单次调用边界捕获 yaml.YAMLError、ValueError 和 OSError，记录文件位置和错误类别，保留旧快照并继续等待下一轮。首次加载失败则暂停拣货。若任务已经退出，先恢复重载任务。修正时由可信发布者重新交付整包和清单，同版同内容重复加载复用快照。处理中请求继续用入场时取得的对象。
+
+独立 Python 环境中从仓库根运行[文件回归](test_release.py)。
+
+~~~sh
+python3 -m pip install -r labs/pyyaml-warehouse-quota/requirements.txt
+python3 -B -m unittest discover -s labs/pyyaml-warehouse-quota -v
+python3 -B -O -m unittest discover -s labs/pyyaml-warehouse-quota -v
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、PyYAML 6.0.3，两次各 15 项通过。核对输出中的两行。
+
+~~~text
+tags: rejected=6 retained=12/30 cold=blocked
+repaired v2=18/24 replay=same in-flight=12/30
+~~~
+
+三种标签分别写入发布版本和东仓文件，六次均触发 yaml.YAMLError。新旧实例在修正后均能加载 v2。实测本地文件和快照，未测守护进程拉起、设备联动或 etcd。参考 [PyYAML 构造器](https://github.com/yaml/pyyaml/blob/6.0.3/lib/yaml/constructor.py)和[加载器文档](https://pyyaml.org/wiki/PyYAMLDocumentation)。

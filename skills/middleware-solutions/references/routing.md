@@ -590,3 +590,5 @@
 - 仓库价库扩容后另一进程读不到新价、退货计价遇到MDB_MAP_RESIZED，查[读进程重新映射](../../../docs/scenarios/catalog-sku-price-publication.md#map-resized)。写入方报 MDB_MAP_FULL 查同页导入扩容。
 
 - 旧页面删除购物车误删重加商品、购物车移除和改数量同时提交，查[按预留身份与版本移除](../../../docs/scenarios/cart-hold-quantity.md#remove-hold)。实际冻结库存时另查同页库存回执。
+
+- 拣货配额改对后仍不更新、仓库配额重载遇到错误类型标签，查[拒绝异常标签后恢复](../../../docs/scenarios/warehouse-quota-reload.md#tag-reload)。若加载成功却混用新旧值，核对同页文件发布清单和请求快照。
