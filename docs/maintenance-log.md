@@ -9898,3 +9898,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4。两轮真实 Parquet 互换，拒绝等额错换和单侧推进，读事务不见半批，重开整批重放保留两张回执，拒绝部分重放。分区查询、整日替换、零单与单笔迁移回归通过。未验多写者、审批来源或三日联动。
 - Skill 格式与链接、77 个场景及 2232 条用例通过。演练跨日纠错与两日互换，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，Parquet、DuckDB 临时库、驱动及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 13:30（北京时间，Mac）· 签收回调同版异值接管
+
+- 原先同版本冲突可能一直占据唯一待确认名额。[隔离原文后继续下一票](scenarios/shipment-scan-admission.md#callback-conflict)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/2314c5896470a0b1e12340f0f4a17a5d32d9088d) · [命令与输出](../labs/sqlite-shipment-upsert-preserve-parcels/README.md#callback-conflict)
+- macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次回环联调，触发器拒绝隔离写时复核回滚，提交后漏确认再投只留一条争议，随后另一单签收。原包裹、并发版本、锁忙、重投与补登记回归通过。未验人工裁决、真实承运商或集群。
+- Skill 格式与链接、77 个场景及 2234 条用例通过。演练冲突堵塞与隔离重投，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，NATS 服务与下载包、SQLite 临时库、流数据、客户端依赖及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
