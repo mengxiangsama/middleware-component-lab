@@ -582,3 +582,5 @@
 - 扫码枪探活成功后又断网、终端心跳回复迟到误派工，查[单终端探活超时](../../../docs/scenarios/terminal-disconnect-status.md#periodic)。重启恢复旧值看同页重启探活。
 
 - 大屏重连扫码枪同时探活、掉线终端反复探活拖慢正常设备，查[分批调度与退避](../../../docs/scenarios/terminal-disconnect-status.md#fleet)。只查单台设备应答过期看同页周期探活。
+
+- 多笔订单跨日纠错、两天订单互换归属日期，查[双向迁单](../../../docs/scenarios/daily-sales-day-boundary.md#order-moves)。区分订单归属与收付款发生时间。

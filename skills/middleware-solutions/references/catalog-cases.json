@@ -25239,5 +25239,33 @@
       "labs/mosquitto-warehouse-last-will/verify_fleet.py",
       "labs/mosquitto-warehouse-last-will/probe.py"
     ]
+  },
+  {
+    "question": "多笔订单跨日纠错，两天总额不变怎么查错单？",
+    "index_cues": [
+      "多笔订单跨日纠错"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_moves.py"
+    ]
+  },
+  {
+    "question": "两天订单互换归属日期，怎么防止只改一边？",
+    "index_cues": [
+      "两天订单互换归属日期"
+    ],
+    "scenarios": [
+      "daily-sales-day-boundary"
+    ],
+    "evidence": [
+      "labs/duckdb-parquet-report/README.md",
+      "labs/duckdb-parquet-report/snapshot.py",
+      "labs/duckdb-parquet-report/verify_moves.py"
+    ]
   }
 ]

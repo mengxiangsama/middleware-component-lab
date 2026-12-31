@@ -203,7 +203,7 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 
 订单 001 的 700 分从 24 日改归 25 日。分两次发布可能造成短暂漏单或重复。若只是同一天的修订，沿用[整日重导](#order-reexport)。若是订单改日期两天重复计数的风险，在首次更正前改用 [move_order](../../labs/duckdb-parquet-report/snapshot.py)，由一个 DuckDB 事务更新两天的完整快照、版号和回执。
 
-要求订单号全局唯一，两天已发布且只有一个写入者。只允许指定一单改日期。已经重复入账、金额同时变化或多单迁移时，先核实源账，不能套用这个示例。支付时间归属也不能从订单日期推算。
+要求订单号全局唯一，两天已发布且只有一个写入者。本接口只允许指定一单改日期。多单见[双向迁单](#order-moves)。已经重复入账或金额同时变化时，先核实源账，不能套用这个示例。支付时间归属也不能从订单日期推算。
 
 [依赖、接入及查询命令](../../labs/duckdb-parquet-report/README.md#move) · [两连接实测](../../labs/duckdb-parquet-report/verify_move.py)。2026-12-29，macOS 26.5 arm64、Python 3.13.7、DuckDB 1.4.4。同一读事务保持 700 和 300 分，下一事务看到 0 和 1000 分。重开重放仍仅一笔 001。未接正式审批和多机写入。
 
@@ -211,3 +211,12 @@ ISO 风格的周规则下，2027 年 1 月 1 日会落在 2026 周所属年。�
 ### 退款成功跨午夜错账，如何复核七日净买家？
 
 要求成功日与账日一致时，在发布前使用 [DuckDB 事后核对](../../labs/duckdb-distinct-buyer-rollup/timed_report.py) 的 `audit_cutoff=True`。晚入账的成功退款可能暴露早一天的冲突。保留毛额，净指标暂缓，按退款号查证后重跑。若只关心截止日前入账记录，用[原跨日核对](#cross-day-clock)。2026-12-29 DuckDB 1.4.4 文件库[实测](../../labs/duckdb-distinct-buyer-rollup/verify_times.py)覆盖午夜前一微秒、回滚和重开，见[命令与输出](../../labs/duckdb-distinct-buyer-rollup/README.md#cutoff-audit)。依赖当前快照已有次日退款，无法发现尚未到达的数据。
+
+<a id="order-moves"></a>
+## 两天订单互换归属日期
+
+**解决什么业务问题？** 多笔订单跨日纠错时，两天笔数和总额可能都没变。即使两天各有两笔 300 分的订单，也要能拒绝换错订单号的导出。
+
+**建议怎么使用？** 报表发布前取得独立审批的两个方向的订单号和两个日期的完整新版 Parquet。由单写入队列调用 [move_orders](../../labs/duckdb-parquet-report/snapshot.py)，DuckDB 按清单推算预期明细，同一事务核对并发布两日和回执。一笔用 [move_order](#order-move)，仅一天内部更正用[单日重导](#order-reexport)，避免重读两天数据。
+
+两日已有发布版本且订单号全局唯一时适用。任一侧失败均回滚，重试须带齐双向清单。跨三天、同时更改金额或存在重复订单时先回源对账。2026-12-31 在 macOS arm64、DuckDB 1.4.4 验证等额错换、并发读和重开重放，见[示例](../../labs/duckdb-parquet-report/verify_moves.py)和[安装、核对及证据](../../labs/duckdb-parquet-report/README.md#order-moves)。

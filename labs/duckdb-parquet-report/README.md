@@ -124,3 +124,38 @@ reopened v2: 0+1000 order=001 copies=1 receipts=1 stale blocked 1.4.4
 ~~~
 
 未验证多写者、断电恢复或真实封账来源。两个整日明细须有足够空间用于暂存和比对。[事务示例](https://duckdb.org/docs/1.4/sql/statements/transactions.html) · [Parquet 读取](https://duckdb.org/docs/1.4/data/parquet/overview.html)
+
+<a id="order-moves"></a>
+## 多笔订单跨日纠错
+
+**解决什么业务问题？** 24 日的 001 应和 25 日的 003 交换归属。如果实际换了 002 和 004，每天仍有两笔共 600 分，汇总核对发现不了错误。
+
+**建议怎么使用？** 在订单导出封账后、日报对外可见前，用独立审批的清单校验两日完整导出。不要从待校验文件反推审批清单。仅改单日用[整日发布](#reexport)。两日均已发布且只调整归属日期时，按下例在专用空闲连接调用。left、right 是两份 DayExport，包含日期、新版号、不可变文件列表、笔数和分值合计，清空某日还需[零单确认](#empty-day)。
+
+~~~python
+from snapshot import move_orders
+move_orders(db, left, right, ["001"], ["003"])  # 左往右、右往左
+~~~
+
+[实现](snapshot.py)要求每个指定订单在全库只出现一次且位于原日。按清单修改预期日期，用双向 EXCEPT ALL 比较两份 Parquet 发布后的日期、单号、渠道和金额。两日版号必须一起前进，失败时整批回滚。读两天用同一读事务。回包丢失且两版仍为当前版时，整批重放会核对全部回执，少传一笔也拒绝。已有更新版时先按双方版号核查回执和源账，不自动回退。
+
+从仓库根目录在独立 Python 环境执行[实验](verify_moves.py)。脚本创建临时文件库和真实 Parquet，退出时清理。接入时可在自己的测试库核对以下两张表。
+
+~~~sh
+python3 -m pip install -r labs/duckdb-parquet-report/requirements.txt
+python3 -B labs/duckdb-parquet-report/verify_moves.py
+~~~
+
+~~~sql
+SELECT business_day, order_id, amount_cents FROM published ORDER BY 1,2;
+SELECT order_id, src, src_rev, dst, dst_rev FROM order_moves ORDER BY 1;
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、DuckDB 1.4.4，两次输出一致。
+
+~~~text
+600+600 wrong swap rejected, reader 001,002|003,004 -> 002,003|001,004
+reopen replay=ok subset=rejected receipts=2 totals=600+600
+~~~
+
+错换、单侧升版、重复单号、反向申报和缺单均保留旧版。读连接在原事务内仍见旧归属，结束后看到整批新版。重开数据库并调换左右参数与对应清单后仍识别同批。仅验单进程单写者和两日互换，未验上游审批真实性、多写者或三日以上联动。参考 [DuckDB 事务](https://duckdb.org/docs/1.4/sql/statements/transactions.html)。

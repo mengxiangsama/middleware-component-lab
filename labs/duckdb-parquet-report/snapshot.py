@@ -109,10 +109,20 @@ class DayExport:
 
 def move_order(db, order_id, source, target):
     """Correct only the date of one globally unique order between two published days."""
-    if not isinstance(order_id, str) or not order_id.strip() or source.day == target.day:
+    return move_orders(db, source, target, [order_id], [])
+
+
+def move_orders(db, source, target, forward, reverse):
+    """Move exactly the listed orders between two days. Both lists come from approval."""
+    if source.day == target.day or not all(isinstance(ids, (tuple, list)) for ids in (forward, reverse)):
         raise ValueError("invalid move")
     days = [source.day, target.day]
-    key = [order_id, source.day, source.revision, target.day, target.revision]
+    plan = [(oid, a.day, a.revision, b.day, b.revision)
+            for a, b, ids in ((source, target, forward), (target, source, reverse)) for oid in ids]
+    keys = [row[0] for row in plan]
+    if (not keys or any(not isinstance(k, str) or not k.strip() for k in keys)
+            or len(keys) != len(set(keys))):
+        raise ValueError("missing or duplicate order")
     with _transaction(db):
         db.execute("""CREATE TABLE IF NOT EXISTS order_moves(
             order_id VARCHAR, src DATE, src_rev BIGINT, dst DATE, dst_rev BIGINT,
@@ -120,19 +130,33 @@ def move_order(db, order_id, source, target):
         if db.execute("SELECT count(*) FROM order_day_head WHERE business_day IN (?, ?)",
                       days).fetchone()[0] != 2:
             raise ValueError("both days must be published")
-        prior = db.execute("SELECT business_day FROM published WHERE order_id=?", [order_id]).fetchall()
+        db.execute("CREATE TEMP TABLE planned AS SELECT * FROM order_moves WHERE false")
+        db.executemany("INSERT INTO planned VALUES (?, ?, ?, ?, ?)", plan)
+
+        def misplaced(column):
+            return db.execute(f"""SELECT m.order_id FROM planned m
+                LEFT JOIN published p ON p.order_id=m.order_id
+                GROUP BY m.order_id, m.{column}
+                HAVING count(p.order_id) <> 1 OR min(p.business_day) IS DISTINCT FROM m.{column}
+                LIMIT 1""").fetchone()
+
+        wrong_source = misplaced("src")
         db.execute("""CREATE TEMP TABLE expected_move AS
-            SELECT CASE WHEN order_id=? THEN ? ELSE business_day END AS business_day,
-                   order_id, channel, amount_cents
-            FROM published WHERE business_day IN (?, ?)""", [order_id, target.day, *days])
+            SELECT coalesce(m.dst, p.business_day) AS business_day,
+                   p.order_id, p.channel, p.amount_cents
+            FROM published p LEFT JOIN planned m ON p.order_id=m.order_id
+            WHERE p.business_day IN (?, ?)""", days)
         outcomes = [_publish_day(db, part.day, part.revision, part.files, part.rows, part.cents,
                                  empty_approval=part.approval) for part in (source, target)]
         if outcomes == ["replay", "replay"]:
-            if not db.execute("""SELECT 1 FROM order_moves WHERE order_id=? AND src=? AND src_rev=?
-                                 AND dst=? AND dst_rev=?""", key).fetchone():
-                raise ValueError("no matching move receipt")
-        elif outcomes == ["published", "published"] and prior == [(source.day,)]:
-            db.execute("INSERT INTO order_moves VALUES (?, ?, ?, ?, ?)", key)
+            receipts = db.execute("""SELECT * FROM order_moves
+                WHERE (src=? AND src_rev=? AND dst=? AND dst_rev=?)
+                   OR (dst=? AND dst_rev=? AND src=? AND src_rev=?)""",
+                [source.day, source.revision, target.day, target.revision] * 2).fetchall()
+            if set(receipts) != set(plan):
+                raise ValueError("move receipts differ from plan")
+        elif outcomes == ["published", "published"] and not wrong_source:
+            db.execute("INSERT INTO order_moves SELECT * FROM planned")
         else:
             raise ValueError("both revisions must advance from a unique source order")
         diff = db.execute("""WITH actual AS (
@@ -141,8 +165,8 @@ def move_order(db, order_id, source, target):
             (SELECT * FROM actual EXCEPT ALL SELECT * FROM expected_move)
             UNION ALL
             (SELECT * FROM expected_move EXCEPT ALL SELECT * FROM actual)""", days).fetchone()
-        locations = db.execute("SELECT business_day FROM published WHERE order_id=?", [order_id]).fetchall()
-        if diff or locations != [(target.day,)]:
+        if diff or misplaced("dst"):
             raise ValueError("unexpected order changes")
+        db.execute("DROP TABLE planned")
         db.execute("DROP TABLE expected_move")
         return outcomes[0]
