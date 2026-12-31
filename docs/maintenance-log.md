@@ -9905,3 +9905,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4、NATS Server 2.11.8、nats-py 2.13.1。两次回环联调，触发器拒绝隔离写时复核回滚，提交后漏确认再投只留一条争议，随后另一单签收。原包裹、并发版本、锁忙、重投与补登记回归通过。未验人工裁决、真实承运商或集群。
 - Skill 格式与链接、77 个场景及 2234 条用例通过。演练冲突堵塞与隔离重投，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，NATS 服务与下载包、SQLite 临时库、流数据、客户端依赖及临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 15:30（北京时间，Mac）· 离线退货计价跟随价库扩容
+
+- 原实验仅覆盖写端映射满。[读进程重新映射并复核批准价](scenarios/catalog-sku-price-publication.md#map-resized)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/5fee38963fd1399d572aa53472476b01cd98f870) · [命令与输出](../labs/lmdb-warehouse-price-generation/README.md#map-resized)
+- macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36。两轮双进程实测 MDB_MAP_RESIZED，拒绝旧版和分值偏差，批准版通过。快照、发布竞争、回档、映射满回归通过。未验多线程排空、上游审批或真实退款。
+- Skill 格式与链接、77 个场景及 2236 条用例通过。演练价库扩容与退货计价错误，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，LMDB 临时库、编译产物、上游源码检出和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
