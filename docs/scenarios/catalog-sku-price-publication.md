@@ -186,3 +186,12 @@ MySQL REPEATABLE READ 的普通 SELECT 可继续读旧快照，锁定读取的�
 数据库可能忽略大小写，而 Java 缓存按字符串精确匹配。目录要求使用原始编号时，让批量查询同时返回请求编号和库内编号，逐对比较。不一致就拒绝整页，核对商品主数据后用正确编号重试。不能把错误当成撤价或免费。若业务允许别名，应先用权威映射统一编号，避免擅自转换大小写合并不同商品。
 
 [加载器](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePage.java) · [混合请求与恢复断言](../../labs/caffeine-bulk-product-prices/src/test/java/io/github/middlewarelab/caffeinebulk/PublishedPricePageTest.java) · [接入、命令和联测证据](../../labs/caffeine-bulk-product-prices/README.md#price-key)
+
+<a id="map-resized"></a>
+## 仓库价库扩容后另一进程读不到新价
+
+**解决什么业务问题？** 导入端已切换新版，退货开单进程却在开启读事务时收到 MDB_MAP_RESIZED。沿用上次查价可能按旧版退款。
+
+**建议怎么使用？** 同机共享 LMDB 目录时，在退货计价入口暂停放行，确认本进程所有事务和映射引用已释放，再[采用已提交的映射大小](../../labs/lmdb-warehouse-price-generation/verify_resize.c)，新开事务[核对批准版和每件商品分值](../../labs/lmdb-warehouse-price-generation/publish.h)。仅核价成功才能继续。无法排空时停单并受控重启后复核。写端容量不足另看[导入扩容](#map-full)。
+
+2026-12-31，LMDB 0.9.36 在 macOS arm64 两个单线程进程实测，旧版和一分钱差异均拦截。[构建命令和输出](../../labs/lmdb-warehouse-price-generation/README.md#map-resized)。未验多线程协调或真实退款。

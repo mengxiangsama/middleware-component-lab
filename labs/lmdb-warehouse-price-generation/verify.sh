@@ -19,3 +19,7 @@ cc -O2 -pthread -I"$lib" "$here/verify_release.c" "$lib/mdb.c" "$lib/midl.c" -o 
 mkdir "$scratch/capacity"
 cc -O2 -pthread -I"$lib" "$here/verify_capacity.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/capacity-test"
 "$scratch/capacity-test" "$scratch/capacity"
+
+mkdir "$scratch/resize"
+cc -O2 -pthread -I"$lib" "$here/verify_resize.c" "$lib/mdb.c" "$lib/midl.c" -o "$scratch/resize-test"
+"$scratch/resize-test" "$scratch/resize"

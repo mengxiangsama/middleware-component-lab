@@ -586,3 +586,5 @@
 - 多笔订单跨日纠错、两天订单互换归属日期，查[双向迁单](../../../docs/scenarios/daily-sales-day-boundary.md#order-moves)。区分订单归属与收付款发生时间。
 
 - 运单回调同版本冲突堵队列、隔离的扫码状态与底单冲突，查[同版异值接管](../../../docs/scenarios/shipment-scan-admission.md#callback-conflict)。若无底单则看同页补登记。
+
+- 仓库价库扩容后另一进程读不到新价、退货计价遇到MDB_MAP_RESIZED，查[读进程重新映射](../../../docs/scenarios/catalog-sku-price-publication.md#map-resized)。写入方报 MDB_MAP_FULL 查同页导入扩容。

@@ -25295,5 +25295,33 @@
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_callback.py",
       "labs/sqlite-shipment-upsert-preserve-parcels/verify_handoff.py"
     ]
+  },
+  {
+    "question": "仓库价库扩容后另一进程读不到新价，可以沿用上次退款价吗？",
+    "index_cues": [
+      "仓库价库扩容后另一进程读不到新价"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_resize.c"
+    ]
+  },
+  {
+    "question": "退货计价遇到MDB_MAP_RESIZED，怎么核对批准版？",
+    "index_cues": [
+      "退货计价遇到MDB_MAP_RESIZED"
+    ],
+    "scenarios": [
+      "catalog-sku-price-publication"
+    ],
+    "evidence": [
+      "labs/lmdb-warehouse-price-generation/README.md",
+      "labs/lmdb-warehouse-price-generation/publish.h",
+      "labs/lmdb-warehouse-price-generation/verify_resize.c"
+    ]
   }
 ]

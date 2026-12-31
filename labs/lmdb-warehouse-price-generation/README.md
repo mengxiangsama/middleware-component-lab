@@ -126,7 +126,7 @@ approved v15 with missing SKU-B: MDB_NOTFOUND, no quote
 2. 暂停接单和导入，等本进程所有读写事务结束，释放对映射内数据的引用。确认地址空间和磁盘预算后调用 `mdb_env_set_mapsize`，检查返回码。扩容或重试再失败就停下告警，保留原包与版本供核查。
 3. 重走完整发布事务，不从某一行续写。提交成功才确认生效。回执丢失可再发，同版同价返回 REPLAY。新开读事务核价后放行。预计持续增长时提前规划容量和历史保留策略。
 
-从页首获取 LMDB 0.9.36 源码，准备 C 编译器和 pthread。在仓库根运行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。[容量测试](verify_capacity.c) 在独立目录把映射设为 256 KiB，保留连续批次直至真实写满，再扩至 4 MiB。核对末两行，首次失败版号随页大小等条件变化。
+从页首获取 LMDB 0.9.36 源码，准备 C 编译器和 pthread。在仓库根运行 `sh labs/lmdb-warehouse-price-generation/verify.sh /path/to/lmdb`。[容量测试](verify_capacity.c) 在独立目录把映射设为 256 KiB，保留连续批次直至真实写满，再扩至 4 MiB。核对以下两行，首次失败版号随页大小等条件变化。
 
 ```text
 MDB_MAP_FULL v695: v694 intact, both new rows absent, new quote blocked
@@ -134,3 +134,27 @@ MDB_MAP_FULL v695: v694 intact, both new rows absent, new quote blocked
 ```
 
 2026-12-26，macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36（028f61b），两次独立运行一致。旧快照、竞争发布、缺指针与回档回归通过。未验多进程映射同步、磁盘耗尽或断电。参见[映射调整前提](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h)和[官方事务示例](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/mtest.c)。
+
+<a id="map-resized"></a>
+## 退货计价遇到 MDB_MAP_RESIZED 怎么恢复？
+
+**解决什么业务问题？** 仓库导入进程扩容并写过原映射边界后，一直开着旧环境的另一个进程可能无法开始读事务。不能把读失败当作免费，也不能继续使用上次退款价。
+
+**建议怎么使用？** 能预估增长时先预留足够映射。需要在线跟随扩容时，参考[独占读进程的 quote](verify_resize.c)。只适用于可信本机共享目录、有独立批准清单且能排空本进程事务的情况。
+
+1. 读端开启事务返回 MDB_MAP_RESIZED 时停止使用旧结果。确保本进程没有任何活动事务或借用的映射数据。多线程环境需要阻止新事务进入并等待已有事务结束，本例单线程，无此协调实现。
+2. 调用 mdb_env_set_mapsize(env, 0) 采用已提交的映射大小，重新开始一次读事务。再次失败则停单告警，检查空间和导入进度，不循环扩容。写端报 MDB_MAP_FULL 时用[整包重试](#map-full)。
+3. 在新事务内调用 [approved_for_quote](publish.h) 比对生效版本和两个 SKU 的整数分。调用方仅在返回码为零且 allowed 为真时放行。重复核价只读，实际退款另做业务单号去重。
+
+按页首命令获取 LMDB 0.9.36 源码，准备 C 编译器、pthread 和 POSIX 进程支持。从仓库根执行并核对末两行。
+
+~~~sh
+sh labs/lmdb-warehouse-price-generation/verify.sh /tmp/lmdb-0.9.36
+~~~
+
+~~~text
+reader: MDB_MAP_RESIZED, adopted map, v1 blocked
+v3000: 3000+3100 approved, one-cent mismatch blocked
+~~~
+
+2026-12-31，macOS 26.5 arm64、Apple clang 21.0.0、LMDB 0.9.36（028f61b）。两个独立临时库结果相同。父进程在 256 KiB 映射下拒绝提前使用 v3000。子进程独立打开环境，扩到 4 MiB 并提交至 v3000。父进程实际收到映射变化错误，重新映射后拒绝 v1，允许新版 3000 和 3100 分，拒绝第二件多一分的清单。未验并发多写者扩容、断电或上游审批。参考 [LMDB 映射接口](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/lmdb.h)和[事务示例](https://github.com/LMDB/lmdb/blob/LMDB_0.9.36/libraries/liblmdb/mtest.c)。
