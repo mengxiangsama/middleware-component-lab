@@ -175,6 +175,15 @@ JDK 线程池的 `shutdownNow()` 会返回未启动的队列任务，并不自�
 
 **解决什么业务问题？** 供应商没有收到回执又上传，另一批还夹带已收运单。只核对票数和总件数会漏掉两票互换件数的变更。
 
-**建议怎么使用？** 单来源、运单号不复用、单机小批量时，先用[成员和逐票读取](../../labs/python-zip-shipment-members/verify.py)验证文件，再用 [SQLite 回执和运单唯一约束](../../labs/python-zip-shipment-members/receive.py)整批入库。相同内容换行序可重试，同批改变逐票件数或跨批重票均拒收。只验文件可停在[清单校验](#manifest-rows)。多承运商复用编号时先明确唯一范围。
+**建议怎么使用？** 单来源、运单号不复用、单机小批量时，先用[成员和逐票读取](../../labs/python-zip-shipment-members/verify.py)验证文件，再用 [SQLite 回执和运单唯一约束](../../labs/python-zip-shipment-members/receive.py)整批入库。相同内容换行序可重试，同批改变逐票件数或跨批重票均拒收。只验文件可停在[清单校验](#manifest-rows)。多承运商复用编号时看[同号运单按承运商区分](#carrier-receipt)。
 
 [接入步骤与结果](../../labs/python-zip-shipment-members/README.md#zip-receipt) · [双连接测试](../../labs/python-zip-shipment-members/verify_receive.py)。2026-12-31 本机 CPython 3.13.7、SQLite 3.50.4 实测，未接真实供应商或跨机写入。
+
+<a id="carrier-receipt"></a>
+## 不同快递公司运单号相同被去重，怎样分别入库？
+
+**解决什么业务问题？** 两家公司都传 A 批的 000021。按运单号全局防重会误拒第二家，单按批号查回执也会把两份文件混在一起。
+
+**建议怎么使用？** 同一个本机库接收多家公司时，由已授权的接收任务确定承运商，先[核对压缩包清单](../../labs/python-zip-shipment-members/verify.py)，再用 [SQLite 复合主键和外键](../../labs/python-zip-shipment-members/receive.py)隔离回执与运单。每家独立库可继续用[单来源方案](#zip-receipt)。同一家循环使用运单号时还需独立的运单身份。
+
+[接入、命令与输出](../../labs/python-zip-shipment-members/README.md#carrier-receipt) · [四连接竞争测试](../../labs/python-zip-shipment-members/verify_carrier.py)。2026-12-31 本机 CPython 3.13.7、SQLite 3.50.4 实测。未接真实身份系统或跨机数据库。

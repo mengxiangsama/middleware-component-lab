@@ -576,3 +576,5 @@
 - 发货日志隔天重跑重复统计、迟到冲突撤回已发货计数，查[跨批日志核对](../../../docs/scenarios/shipment-async-log-state.md#history)。业务交运结果仍需回查业务库。
 
 - 同一发货ZIP并发入库、发货包换批号重复导入，查[压缩包回执和逐票核对](../../../docs/scenarios/shipment-export-filter.md#zip-receipt)。仅行数类型错误查同页清单校验。
+
+- 不同快递公司运单号相同被去重、发货ZIP传错承运商，查[承运商范围内的批次回执](../../../docs/scenarios/shipment-export-filter.md#carrier-receipt)。单一来源可看同页单来源入库。

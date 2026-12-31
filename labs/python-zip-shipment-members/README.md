@@ -79,3 +79,35 @@ overlap=rollback corrected=3/8
 ~~~
 
 同批互换件数仍是 7 件，被拒后原两票未变。B 失败后没有回执，更正后共三票 8 件。未测真实网关、来源验真、多库或承运商复用编号。
+
+<a id="carrier-receipt"></a>
+## 发货 ZIP 传错承运商，怎样避免串用另一家的回执？
+
+**解决什么业务问题？** EAST 和 WEST 同时使用批次 A、运单 000021，分别报 2 件和 5 件。两份都要保留，各自重试只返回原结果，任何一家的失败都不能改动另一家的记录。
+
+**建议怎么使用？** 在接收服务先从可信任务取得稳定的承运商代码和批次，再调用 [receive_carrier](receive.py)。沿用[单来源连接](#zip-receipt)的空闲连接设置，每个连接开启外键。在独立空库一次性执行 db.executescript(CARRIER_SCHEMA)。原单来源库不能直接套用新表，须先核对旧数据归属或继续分库。
+
+~~~python
+from receive import CARRIER_SCHEMA, receive_carrier
+
+result = receive_carrier(db, zip_path, "A", "EAST")
+~~~
+
+- [清单读取](verify.py)要求 batch.json 如 `{"carrier":"EAST","batch":"A","rows":1}`。承运商代码为大写字母开头的 1 至 32 位大写字母、数字或下划线。文件声明必须匹配接收任务，不能拿文件声明当身份凭据。
+- 回执唯一键为承运商和批号，运单唯一键为承运商和运单号。[复合外键](https://sqlite.org/foreignkeys.html#fk_composite)禁止明细引用另一家回执。锁忙或回执丢失时用原任务和原明细有限重试。同一家同批改件数或跨批重票时整批回滚，核对差异后再处理。传错来源时先核对任务和文件，禁止自动改投。
+- 按 `SELECT carrier,batch,tracking,units FROM shipment ORDER BY carrier,batch,tracking` 核对。保留承运商维度做汇总和后续关联。若同一家公司内部还会复用编号，应先明确唯一的交运身份。
+
+从仓库根用 Python 标准库运行[并发测试](verify_carrier.py)，另跑上节三条命令检查原单来源流程。
+
+~~~sh
+python3 -B labs/python-zip-shipment-members/verify_carrier.py
+~~~
+
+2026-12-31，macOS 26.5 arm64、CPython 3.13.7、SQLite 3.50.4。两轮四连接并发和额外 -O 模式均通过：
+
+~~~text
+A/000021: EAST=2 WEST=5 accepted=2 replay=2 wrong carrier rejected
+EAST/B rolled back, WEST/B accepted, foreign receipt rejected
+~~~
+
+EAST 的 B 批第二票重复，第一票及回执一起回滚。WEST 的 B 批随后成功，直接借用该回执插入 EAST 明细被外键拒绝。仅验同机独立文件库与合成 ZIP，未验生产鉴权、历史数据迁移或多机写入。

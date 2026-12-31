@@ -30,7 +30,7 @@ def import_batch(path):
     return sorted(lines), sum(lines.values())
 
 
-def read_lines(path, expected_batch):
+def read_lines(path, expected_batch, *, carrier=None):
     if not isinstance(expected_batch, str) or not expected_batch.strip():
         raise ValueError("missing expected batch")
     with zipfile.ZipFile(path) as archive:
@@ -61,7 +61,10 @@ def read_lines(path, expected_batch):
                 or not 1 <= int(text) < 2**63):
             raise ValueError("invalid shipment row")
         lines[name] = int(text)
-    if meta != {"batch": expected_batch, "rows": len(lines)}:
+    expected = {"batch": expected_batch, "rows": len(lines)}
+    if carrier is not None:
+        expected["carrier"] = carrier
+    if meta != expected:
         raise ValueError("batch metadata does not match this exercise")
     return lines
 

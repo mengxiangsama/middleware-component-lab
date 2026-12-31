@@ -25151,5 +25151,35 @@
       "labs/python-zip-shipment-members/verify_receive.py",
       "labs/python-zip-shipment-members/verify.py"
     ]
+  },
+  {
+    "question": "不同快递公司运单号相同被去重，同批号也要分别收吗？",
+    "index_cues": [
+      "不同快递公司运单号相同被去重"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/python-zip-shipment-members/README.md",
+      "labs/python-zip-shipment-members/receive.py",
+      "labs/python-zip-shipment-members/verify_carrier.py",
+      "labs/python-zip-shipment-members/verify.py"
+    ]
+  },
+  {
+    "question": "发货ZIP传错承运商，会串用回执吗？",
+    "index_cues": [
+      "发货ZIP传错承运商"
+    ],
+    "scenarios": [
+      "shipment-export-filter"
+    ],
+    "evidence": [
+      "labs/python-zip-shipment-members/README.md",
+      "labs/python-zip-shipment-members/receive.py",
+      "labs/python-zip-shipment-members/verify_carrier.py",
+      "labs/python-zip-shipment-members/verify.py"
+    ]
   }
 ]
