@@ -9884,3 +9884,10 @@ OpenAI 云端 Debian 13 x86_64、Python 3.12.16、MySQL 8.0.46、PyMySQL 1.1.2�
 - macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两轮回环实测超时转未知、过期和重复回复拒绝、维护后重新确认。重启、保留快照及遗嘱回归通过。未接真实设备或派工系统。
 - Skill 格式与链接、77 个场景及 2228 条用例通过。演练探活后失联和回复迟到，抽查库存回填与订单超时。未安装或调用客户端。
 - 测试进程退出，本轮回环实例、源码包、构建目录、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
+
+## 2026-12-31 11:30（北京时间，Mac）· 监控重连后分批探活
+
+- 统一到期会集中发包。[轮询限量与单机独立退避](scenarios/terminal-disconnect-status.md#fleet)。[示例提交](https://github.com/mengxiangsama/middleware-component-lab/commit/4847a003d66f444c8f4ee6427b556c3e61475ce3) · [命令与输出](../labs/mosquitto-warehouse-last-will/README.md#fleet)
+- macOS 26.5 arm64、CPython 3.13.7、Mosquitto 2.0.22、Paho MQTT 2.1.0。两轮三终端回环联调，B 两次无应答后退避，A、C 仍在线。旧回复和错主题被拒，恢复后回到正常周期。单终端、重启、快照、遗嘱回归通过。未验真实设备或集群容量。
+- Skill 格式与链接、77 个场景及 2230 条用例通过。演练重连集中探活与无响应退避，抽查库存回填与订单超时。未安装或调用客户端。
+- 测试进程退出，本轮回环实例、源码包、构建目录、依赖和临时目录已清理。Docker 未能核查，未使用。检出待远端核实后清理。
